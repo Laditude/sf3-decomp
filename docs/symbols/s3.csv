@@ -1,0 +1,50 @@
+module,address,name,comment
+1ST.BIN,0x06012238,face_queue_read,SF3X hook face_queue
+1ST.BIN,0x06012FF8,load_texture,SF3X hook x014_tex
+X002.BIN,0x0602A078,game_state_reset,SF3X hook sf3x_hook_reset
+X002.BIN,0x0602A0F0,force_member_enum,SF3X hook x012_deploy_enum
+X002.BIN,0x0602A174,save_unpack,SF3X hook sf3x_hook_unpack
+X002.BIN,0x0602A3F8,get_char_record,getCharacter (SF3X getchar.s replaces 0x0602A3F8-0x0602A46C)
+X002.BIN,0x0602A630,force_nibble_get,
+X002.BIN,0x0602A678,force_nibble_set,
+X002.BIN,0x0602A9AC,force_member_list,member lists stop at 60 ids
+X002.BIN,0x0602B074,friendship_get,
+X002.BIN,0x0602B0F0,friendship_add,
+X002.BIN,0x0602B14C,friendship_set,
+X002.BIN,0x0602D54C,item_table,items 0-299; SF3X moves it to 0x060F6740 (400 entries)
+X007.BIN,0x06054A30,battle_preload_unit_sprites,SF3X hook x007_preload
+X007.BIN,0x06054CE0,battle_hud_face,SF3X hook x007_hud_face
+X007.BIN,0x06055114,battle_start_objects,static objects at battle start
+X007.BIN,0x0605A1D0,battle_turn_list,export 0; 60 = end-of-round marker
+X007.BIN,0x0605B67C,battle_place_static_objects,SF3X hook x007_place
+X007.BIN,0x0605B87C,cutscene_actors_place,"clears the object table, places actors from 61"
+X007.BIN,0x0605B998,unit_object_alloc,SF3X hook x007_alloc
+X007.BIN,0x0605B9C8,unit_object_addr_of,SF3X hook x007_addr_of
+X007.BIN,0x0605B9D8,unit_object_clear,SF3X hook x007_clear
+X007.BIN,0x0605B9F4,unit_object_lookup,SF3X hook x007_lookup
+X007.BIN,0x0605CCE0,figure_table,"192 x (sector, size/16) HUD figures"
+X007.BIN,0x0605D840,party_sprite_set_slots,by character id
+X007.BIN,0x0605D930,enemy_sprite_set_slots,16 slots
+X007.BIN,0x0605DCD0,unit_object_table,"192 x u32 object pointers, by unit id"
+X008.BIN,0x0605AF48,face_draw,
+X013.BIN,0x0608030C,combat_snapshot,SF3X hook x013_snapshot
+X013.BIN,0x06085FDC,friendship_pair_rate,SF3X hook x013_pair_rate
+X013.BIN,0x06086428,friendship_support_bonus_list,SF3X hook x013_bonus_list
+X014.BIN,0x0608AC48,combat_light_setup,"PD drops the 0x06014354(.,10,9) call"
+X014.BIN,0x06098AC8,combat_model_for_unit,SF3X hook x014_model
+X014.BIN,0x06098E3C,unit_kind_flag,SF3X hook x014_kind_flag
+X014.BIN,0x0609A1BC,combat_shade_ramp_tables,S2/S3/PD shading; S1 differs
+X017.BIN,0x0608D640,face_select,SF3X: sf3x_face_select
+X017.BIN,0x0608D690,face_draw,
+X024.BIN,0x0028D628,church_promote,SF3X hook x024_promote
+X026.BIN,0x06078348,party_screen_build_lists,SF3X hook x026_lists
+X026.BIN,0x0607837C,party_screen_load_faces,SF3X hook x026_faces
+X026.BIN,0x06079290,party_screen_cursor_move,SF3X hook x026_move
+X026.BIN,0x06079880,party_screen_info_panel,SF3X hook x026_panel
+X026.BIN,0x06079F20,party_screen_ab_action,SF3X hook x026_action
+X031.BIN,0x0604D7F4,stats_row_find,SF3X stub at 0x0604CD58
+X032.BIN,0x0608DF90,bup_write_wrapper,SF3X hook sf3x_hook_write
+X032.BIN,0x0608E00C,bup_read_wrapper,SF3X hook sf3x_hook_read
+X032.BIN,0x0608E13C,bup_verify_wrapper,SF3X hook sf3x_hook_verify
+X033.BIN,0x06079030,stats_row_find,SF3X stub at 0x06078594
+X044.BIN,0x0607CB18,equip_screen_model_for_char,SF3X hook x044_model
