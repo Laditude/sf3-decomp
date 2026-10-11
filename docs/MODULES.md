@@ -33,7 +33,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X039, X049 | Identical across S2/S3/PD; loaded by the ending and opening scenes. Likely the movie player | likely |
 | X044 | Equip-screen 3D model | known |
 | X045 | Model helper used by menus and combat | likely |
-| X046 | Stats/level-up related (Garosh fix touches it) | likely |
+| X046 | Combat-scene test driver (export 0), a spell/effect id table, and a **copy of X002's scene table** (0x060479B0, 168 rows); the Garosh fix also touches it | known |
 | X004, X009, X016, X048 | Not yet identified | — |
 
 ## Load addresses, exports and loaders

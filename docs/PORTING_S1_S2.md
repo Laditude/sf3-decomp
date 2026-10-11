@@ -68,6 +68,7 @@ Jump-table slots, S1/S2 → S3 (does slot k point at the matching function in bo
   (V1.003: 0x4B94), S1 0x47A4 (original JP: 0x4798). S3 has 169 rows. Each ported scene becomes a
   new row pointing at new files (new ids at the end of the merged directory). The table is
   fixed-size inside X002, so it will move to the cartridge the way SF3X moved the item table.
+  **X046 has an identical copy** (0x060479B0, 168 rows): update or redirect both.
 - **SF3Tools (Synival), `Rika\SF3Tools_v2024-11-10`:** full C# source (`src/SF3Lib`) with table
   layouts and per-scenario offsets for X002 (items, spells, presets, load list, warps, weapon
   ranks, attack resist, stat boosts), X013, X019, X031/X033 and X1 (battle header, slots, AI,
