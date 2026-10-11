@@ -102,7 +102,11 @@ Status: **open** = not yet in the merged build (nothing is yet).
 
 | Issue | Status |
 |---|---|
-| Frame-rate drop in HQ after Battle 1 in Beetle (seen since build 6; Mednafen 1.29 measured full speed in Chris's state) | Open: needs a measured repro in both emulators |
+| Frame-rate drop in HQ after Battle 1 in Beetle (seen since build 6) | Gone in build 10 (Chris, 11 Oct) |
+| Hang after Battle 2's boss with a large force ("GENERAL UNDEFINED INSTRUCTION"): X007's victory list overran its 78-entry stack buffer (60 members + 48 empty enemy slots counted as guests) | Fixed in build 11 (cartridge hook x007_guests); in-game test pending |
+| Reserves faces made from NPC portraits had garbage top rows (portrait read buffer 0x060B0000 not free) | Fixed in build 11 (read into the cartridge); in-game test pending |
+| Some Reserves faces show the wrong (red) image: Stella, Varlant, Fafhard and others | Open: need a state with the Reserves screen open |
+| Defenda, Black Knight and Brute have no walking animation | Their monster sprites don't animate either; not a bug |
 | Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9 for SF3X's own reads; build 10 is installed but untested. The PD's battle-start queue wait (X007) covers the game's own reads too: port it |
 | Active party refills to 12 from reserves (extra characters get benched by id) | Open: design decision |
 | Masked Mage "joined the force" message not shown | Open: needs a safe message path |
