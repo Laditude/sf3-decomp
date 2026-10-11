@@ -48,7 +48,10 @@ EXTRA = [  # from build_sf3x.py, ROSTER.md and the SF3X sources
     ('X017.BIN', 0x0608D690, 'face_draw', ''), ('X008.BIN', 0x0605AF48, 'face_draw', ''),
     ('X033.BIN', 0x06079030, 'stats_row_find', 'SF3X stub at 0x06078594'),
     ('X031.BIN', 0x0604D7F4, 'stats_row_find', 'SF3X stub at 0x0604CD58'),
-    ('X014.BIN', 0x0608AC48, 'combat_light_setup', 'PD drops the 0x06014354(.,10,9) call'),
+    ('X014.BIN', 0x0608AC48, 'combat_frame_task', 'per-frame combat task; PD drops its debug counter and weather tick'),
+    ('X014.BIN', 0x0608FFD4, 'combat_weather_tick', 'S3 weather particles (PARIN, BTLA8, KUNIEI); cut on the PD'),
+    ('X014.BIN', 0x06098F28, 'spell_effect_slot', 'spell -> EFFECT.BIN slot table; Thanatos 0x29 = slot 22 (PD 69)'),
+    ('1ST.BIN', 0x06014354, 'debug_print_number', 'prints only when debug byte 0x06023A1E is set'),
     ('X014.BIN', 0x0609A1BC, 'combat_shade_ramp_tables', 'S2/S3/PD shading; S1 differs'),
 ]
 
