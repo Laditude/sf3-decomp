@@ -1,0 +1,16 @@
+# Game data never goes in the repo: players supply their own discs.
+*.cue
+*.iso
+*.chd
+/emu/fixtures/
+/ext/
+/out/
+**/out/
+*.mc*
+*.bkr
+*.bup
+# Python / build leftovers
+__pycache__/
+*.pyc
+*.o
+*.elf

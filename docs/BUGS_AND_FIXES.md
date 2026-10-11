@@ -1,0 +1,108 @@
+# Bugs and fixes register
+
+Every known bug and fix, so the merged campaign can carry them as one coherent patch instead of a
+stack of separate patcher mods. Sources: the SF3Translation V25.1 patch wizard (`Patches\*\metadata.json`,
+11 Oct 2026), the SF3X notes, and the S3 vs PD engine comparison (`ENGINE_S3_VS_PD.md`).
+
+**How each fix reaches the merged game.** S1 and S2 content will run on the S3/PD engine, so:
+
+- **Engine fixes** must be in our engine code.
+- **S1/S2 engine fixes** only matter if the S3/PD engine doesn't already behave correctly. Each
+  needs a check, not a port.
+- **Content fixes** (scene, battle or map files) are re-applied when that content is ported.
+
+Status: **open** = not yet in the merged build (nothing is yet).
+
+## 1. Engine fixes for the S3/PD engine
+
+| Fix | Patch module(s) | Discs patched | Notes |
+|---|---|---|---|
+| Garosh levelling (loses stats at 20–29 after final promotion) | X031, X033, X046 | S3, PD | Stat-growth code |
+| Irene healer XP after final promotion | X013 | S3, PD | |
+| Kraken head/arms ignore Support and Slow | X019 | S2, PD | Needed for S2 content on our engine; check S3's X019 (same code as PD) |
+| Unpromoted characters play promoted battle music | X007 | S3 | Check whether the PD already fixed it (PD's X007 has 2 changed functions) |
+| Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | |
+| Thanatos combat animation changed on the PD | X014 | PD | Decide which animation we keep |
+| PD 60-character limit | X002 | PD | Superseded by SF3X's roster extension |
+
+## 2. Scenario 1 / 2 engine fixes: does the S3/PD engine already behave correctly?
+
+| Fix | S1/S2 module | Check on our engine |
+|---|---|---|
+| Critical hit / counter 3% on characters, not weapons | S1 X002, X013 | S3 rules already (patch says "match Sc2 and beyond") |
+| Weapon 2nd/3rd affinity bonuses ignored (Holy, Demon …) | S1 X013 | Verify S3's X013 applies all bonuses |
+| Ratchet gets priest healing XP | S1 X013 | Verify for Ratchet in S3's table |
+| Party members suffer enemy weaknesses (shared ids) | S1, S2 X013 | Verify S3; matters more once ids above 60 exist |
+| Titan's arms can't die at exactly 5000/4000 HP; JP-version Orb kill | S1 X013 | Titan is S1-only: its special code must be ported, fixed |
+| Hagane gets little MP at 21–30 | S1 X031, X033 | Stat-curve data for the merged roster |
+| Hero placed in reserve (Leader Always Active, in testing) | S1, S2 X002 | Check S3's auto-fill; ties into SF3X's "active party refills to 12" |
+| Illusion on Penguin Flash instead of Plasma Shell | S2 X013 | S3 rules already ("match Sc3") |
+| Reserves usable in shops / blacksmith | S1 X023 + scenes | S3 already |
+
+## 3. Content fixes to re-apply when porting scenes and battles
+
+| Fix | Files | Scenario |
+|---|---|---|
+| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 |
+| Storich HQ chicken appears unearned; Benetram as Vagabond advisor on revisit | X1STRI_H | S1 |
+| Conrad's HP in Battle 20 reflects his state (cosmetic) | X1BTL120 | S1 |
+| Irene survivable on Insane in Battle 6 (self-heal once, 15% land effect) | X1BTL106, HRRAIL.MPD | S1 |
+| Silver Ring missing from HQ stash when inventories full | X1SERM23 | S2 |
+| Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 |
+| Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 |
+| Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 |
+| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | S3 |
+| Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | S3 |
+
+## 4. Optional changes (choose per campaign)
+
+| Change | Files | Scenario |
+|---|---|---|
+| Titan defeatable with the Orb (JP behaviour) | S1 X013 | S1 |
+| Kahn controllable in Battle 11 | X1BTL111 | S1 |
+| Donhort controllable | X1BTL214–219 | S2 |
+| S1 characters keep their real weapons in S2's final battle | X1BTL229 | S2 |
+| Penn / Penko join at level 9 | X031, X033 | S1 / S2 |
+| Silver Beak craftable in S1 | ITEM_CG, X002, blacksmith scenes | S1 |
+| Gameshark weapons (Moogie Arrow) | X1BTL116 | S1 |
+| Walcuray silent in Battles 4 and 28 | X1BTL304, 328 | S3 |
+| Centaur movement in sand/desert eased | every X1BTL / S1 X012 | all |
+| Haggle 75%, or haggle items become deals | X023 | all |
+
+## 5. Quality of life
+
+| Change | Files | Scenario |
+|---|---|---|
+| Blacksmith interface like S1, with gold shown | X027 / blacksmith scenes | S2, S3 |
+| Blacksmith shows the item before you pay | X027 / blacksmith scenes | all |
+| Bookcase (Biographical Encyclopedia) alphabetical | X025 | S2, S3 |
+| Difficulty options and sound test without clearing the game | X018 | all |
+| Reserves accessible in town menus | X017 | all |
+| Enemy HP of 600+ shown instead of ??? | X011, X015, X017 | all |
+| Jane can change weapon in the PD | X002 | PD |
+
+## 6. Art and data
+
+| Change | Files |
+|---|---|
+| Dantares' Paladin field sprite (from the PD) | S3 CBP01.CHP |
+| Jane holds the right weapon | CBF59, CBP59, X8PC59X |
+| Rogan's sprite usable when added | CBP41 / CBF41 |
+| PD portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane; mouths not animated) | FACE32*, FACE64*, KAO* |
+| English title, loading, chapter and menu images | LOGO, NOWLOAD, STTL1, PD menu SPRs, ILLUST.ILD |
+| English translation (text, menu alignment) | X5 files; X003, X011, X017, X032, X044 |
+
+## 7. SF3X issues (from the SF3X README and testing)
+
+| Issue | Status |
+|---|---|
+| Frame-rate drop in HQ after Battle 1 in Beetle (seen since build 6; Mednafen 1.29 measured full speed in Chris's state) | Open: needs a measured repro in both emulators |
+| Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9; never tested in game (installed build is 8) |
+| Active party refills to 12 from reserves (extra characters get benched by id) | Open: design decision |
+| Masked Mage "joined the force" message not shown | Open: needs a safe message path |
+| Extra characters absent from HQ scenes | Open: needs the scene compiler |
+| Menus other than Reserves stop at 60 members | Open |
+| Gracia-based and promoted-base recruits start promoted | Open: class work |
+| 11 recruits on their base's graphics (art only on S1/PD discs, or none) | Open |
+| SGL max polygons lowered 1500 → 1000 by SF3X (1ST.BIN 0xC152) | Check for missing polygons in busy scenes |
+| Developer debug mode (TCRF) | Patch exists for every disc; keep for testing builds only |
