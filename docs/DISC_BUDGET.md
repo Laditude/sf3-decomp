@@ -51,3 +51,22 @@ all under 1,300. A merged disc needs far more, likely 2,000–3,000. The RAM rig
 is in use (1ST.BIN variables from 0x06028310), so the array has to move. The RAM cartridge
 (required anyway) is the obvious place, and then only the array pointer and the 1,300 change. The
 alternative is packing many small files into container files, which means changing every loader.
+
+### Raising it: design (not yet implemented)
+
+- **The init function:** 1ST 0x06011B54 starts the CD file system. It fills the directory-table
+  header at 0x06024610 (+4 = 1300 from the `mov.w` literal at 0x06011BE6, +8 = array 0x06024620
+  from the literal at 0x06011C0C), then calls the file-system init 0x06019828(9, 0x0602258C,
+  0x06024610) until it succeeds; on error -23 it calls the BIOS routine at [0x0600026C]. The boot
+  code calls it through the literal at 0x060102B8.
+- **Patch:** change the two literals (entry count, array address) to a larger table elsewhere.
+- **Where the table can go:** the init runs before SF3X starts (SF3X's own code and data are loaded
+  through the file system), so the RAM cartridge is not yet set up (ASR0/AREF):
+  1. **Low work RAM (0x00200000–0x002FFFFF):** usable at once, if a free 24–36 KB region exists
+     (2,000–3,000 entries × 12 bytes). Needs a RAM map from save states (X5 text loads at
+     0x00200000, X024 at 0x0028C000).
+  2. **The cartridge:** point the 0x060102B8 call at a stub that does SF3X's cartridge set-up
+     (ASR0 = 0x23301FF0, AREF = 0x13) before jumping to 0x06011B54. The stub has to live in
+     1ST.BIN itself (a code cave), since nothing else is loaded yet.
+- **Test:** the disc builder's test disc (1,387 entries) should open `_T199.BIN` once the patch
+  is in.
