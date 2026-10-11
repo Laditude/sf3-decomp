@@ -20,10 +20,16 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Garosh levelling (loses stats at 20–29 after final promotion) | X031, X033, X046 | S3, PD | Stat-growth code |
 | Irene healer XP after final promotion | X013 | S3, PD | |
 | Kraken head/arms ignore Support and Slow | X019 | S2, PD | Needed for S2 content on our engine; check S3's X019 (same code as PD) |
-| Unpromoted characters play promoted battle music | X007 | S3 | Check whether the PD already fixed it (PD's X007 has 2 changed functions) |
+| Unpromoted characters play promoted battle music | X007 06056698 | S3 | The PD did not fix it (it dropped per-tier music); fix S3's tier lookup |
 | Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | |
 | Thanatos combat animation changed on the PD | X014 | PD | Decide which animation we keep |
 | PD 60-character limit | X002 | PD | Superseded by SF3X's roster extension |
+| Poison can push current HP below 0 | X013 060810B8 | (PD fixed it) | Port the PD's clamp through `hp_add` (docs/pd_changes/battle.md) |
+| Battle start doesn't wait for the CD read queue after the sprite preload | X007 0605A1D0 | (PD fixed it) | Port the PD's call to 1ST 0x060120D8; likely the root of SF3X's battle-start freeze |
+| Turn-list stack buffer of 78 entries can overflow (force + allied guests); worse with SF3X ids to 126 | X007 0605A1D0 | (PD: 128) | Port, sized at least 189 |
+| HUD keeps the last hovered unit's face after map-cursor mode | X007 0605A1D0 | (PD fixed it) | Port (with SF3X hook 5) |
+| Dead allied guests included in the command-0x61 unit list | X002 0602A958 | (PD fixed it) | Port |
+| Blizzard / status 0x40 hit movement type 5 flyers | X013 0608443C, 06085D00 | (PD fixed it) | Port (gameplay change) |
 
 ## 2. Scenario 1 / 2 engine fixes: does the S3/PD engine already behave correctly?
 
@@ -97,7 +103,7 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Issue | Status |
 |---|---|
 | Frame-rate drop in HQ after Battle 1 in Beetle (seen since build 6; Mednafen 1.29 measured full speed in Chris's state) | Open: needs a measured repro in both emulators |
-| Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9; never tested in game (installed build is 8) |
+| Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9 for SF3X's own reads; build 10 is installed but untested. The PD's battle-start queue wait (X007) covers the game's own reads too: port it |
 | Active party refills to 12 from reserves (extra characters get benched by id) | Open: design decision |
 | Masked Mage "joined the force" message not shown | Open: needs a safe message path |
 | Extra characters absent from HQ scenes | Open: needs the scene compiler |
