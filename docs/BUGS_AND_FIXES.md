@@ -24,11 +24,11 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | |
 | Thanatos combat animation changed on the PD | X014 | PD | Decide which animation we keep |
 | PD 60-character limit | X002 | PD | Superseded by SF3X's roster extension |
-| Poison can push current HP below 0 | X013 060810B8 | (PD fixed it) | Port the PD's clamp through `hp_add` (docs/pd_changes/battle.md) |
-| Battle start doesn't wait for the CD read queue after the sprite preload | X007 0605A1D0 | (PD fixed it) | Port the PD's call to 1ST 0x060120D8; likely the root of SF3X's battle-start freeze |
-| Turn-list stack buffer of 78 entries can overflow (force + allied guests); worse with SF3X ids to 126 | X007 0605A1D0 | (PD: 128) | Port, sized at least 189 |
+| Poison can push current HP below 0 | X013 060810B8 | (PD fixed it) | **Fixed in SF3X build 13** (hook on the unit-down call clamps HP at 0) |
+| Battle start doesn't wait for the CD read queue after the sprite preload | X007 0605A1D0 | (PD fixed it) | **Fixed in SF3X build 13** (map loader hook waits for the queue first, as the PD) |
+| Turn-list stack buffer of 78 entries can overflow (force + allied guests); worse with SF3X ids to 126 | X007 0605A1D0 | (PD: 128) | **Fixed in SF3X builds 11 and 13:** both lists written into it are capped at the buffer |
 | HUD keeps the last hovered unit's face after map-cursor mode | X007 0605A1D0 | (PD fixed it) | Port (with SF3X hook 5) |
-| Dead allied guests included in the command-0x61 unit list | X002 0602A958 | (PD fixed it) | Port |
+| Dead allied guests included in the command-0x61 unit list | X002 0602A958 | (PD fixed it) | **Fixed in SF3X build 11** (guest-list hook requires HP > 0) |
 | Blizzard / status 0x40 hit movement type 5 flyers | X013 0608443C, 06085D00 | (PD fixed it) | Port (gameplay change) |
 
 ## 2. Scenario 1 / 2 engine fixes: does the S3/PD engine already behave correctly?
