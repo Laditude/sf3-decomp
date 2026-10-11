@@ -60,3 +60,17 @@ Jump-table slots, S1/S2 → S3 (does slot k point at the matching function in bo
    - Dialogue (X5): S1's older layout is converted to S3's.
    - Maps (MPD) and sprites (CHR/CHP): checked for format differences.
    - Monsters, items and spells: merged into the S3 tables with new ids.
+
+## Scene load table and reference tools
+
+- **Scene load table (X002):** 16 bytes per scene: location id, X1 file id, CHP, X5 file id, music,
+  MPD file id, unknown, CHR file id (all 16-bit). S3 at X002 offset 0x57D0, PD 0x58BC, S2 0x4BD8
+  (V1.003: 0x4B94), S1 0x47A4 (original JP: 0x4798). S3 has 169 rows. Each ported scene becomes a
+  new row pointing at new files (new ids at the end of the merged directory). The table is
+  fixed-size inside X002, so it will move to the cartridge the way SF3X moved the item table.
+- **SF3Tools (Synival), `Rika\SF3Tools_v2024-11-10`:** full C# source (`src/SF3Lib`) with table
+  layouts and per-scenario offsets for X002 (items, spells, presets, load list, warps, weapon
+  ranks, attack resist, stat boosts), X013, X019, X031/X033 and X1 (battle header, slots, AI,
+  spawn zones, treasure, NPCs, enters, warps, custom movement, tile movement, arrows). Resources
+  per scenario (`Resources/S1…PD`: characters, classes, items, monsters, specials, spells, file
+  indexes, load list). This is the reference for every data table we merge.
