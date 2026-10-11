@@ -29,7 +29,25 @@ python tools/sh2/disasm.py X026.BIN 06078000 06078000 06078200
 ```
 
 Python 3.10+. The SF3X build (`patches/sf3x/build.bat`) uses the precompiled code in
-`patches/sf3x/bin/`. Rebuilding that code needs an SH-2 GCC (`patches/sf3x/src/Makefile`).
+`patches/sf3x/bin/`. To rebuild that code (from PowerShell; the toolchain lives in
+`P:\Projects\Modding - SF3 Project\Toolchain`, see below):
+
+```
+powershell -ExecutionPolicy Bypass -File patches/sf3x/make_code.ps1            # into bin/
+powershell -ExecutionPolicy Bypass -File patches/sf3x/make_code.ps1 -Out <dir>  # elsewhere
+```
+
+## Toolchain (installed 11 Oct 2026, portable, no system changes)
+
+| Tool | Folder under `Toolchain\` | Source |
+|---|---|---|
+| SH-2 GCC 14.2.0 (`sh2eb-elf-*`) + make 4.4.1 | `sh-gcc-14.2.0` | github.com/willll/Saturn-SDK-GCC-SH2, release gcc_14.2.0_2 |
+| Temurin JDK 21.0.12.1 | `jdk-21.0.12.1+1` | github.com/adoptium/temurin21-binaries |
+| Ghidra 12.1.4 | `ghidra_12.1.4_PUBLIC` | github.com/NationalSecurityAgency/ghidra |
+
+`bin/` was compiled with an earlier GCC. GCC 14.2 builds the same sources: assembly and the X002
+in-place functions come out byte-identical, the compiled C differs slightly, so new builds need
+testing in the game.
 
 ## Status
 
