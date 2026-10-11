@@ -28,13 +28,14 @@ def main():
     files = sorted(os.path.join(src, f) for f in os.listdir(src) if f.upper().endswith('.BIN'))
     os.makedirs(o.project_dir, exist_ok=True)
     env = dict(os.environ, JAVA_HOME=o.java, PATH=os.path.join(o.java, 'bin') + os.pathsep + os.environ['PATH'])
-    cmd = [os.path.join(o.ghidra, 'support', 'analyzeHeadless.bat'), os.path.abspath(o.project_dir), 'SF3']
+    cmd = [os.path.join(o.ghidra, 'support', 'analyzeHeadless.bat'), os.path.abspath(o.project_dir), 'SF3/' + o.tag]
     for f in files: cmd += ['-import', f]
-    cmd += ['-processor', LANG, '-loader', 'BinaryLoader', '-folderPath', '/' + o.tag, '-overwrite',
+    cmd += ['-processor', LANG, '-loader', 'BinaryLoader', '-overwrite',
             '-scriptPath', HERE, '-preScript', 'SF3Setup.java', src]
     if o.no_analysis: cmd.append('-noanalysis')
     print(f'{len(files)} modules -> {o.project_dir} /{o.tag}')
-    sys.exit(subprocess.run(cmd, env=env).returncode)
+    # stdin closed: the .bat ends with "pause" on errors and would wait for a key
+    sys.exit(subprocess.run(cmd, env=env, stdin=subprocess.DEVNULL).returncode)
 
 
 if __name__ == '__main__':
