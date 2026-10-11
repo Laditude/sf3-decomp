@@ -1,0 +1,205 @@
+"""Headless libretro frontend for the Beetle Saturn core: run the game from a save state with
+scripted input, take screenshots and states. No window; nothing on the user's desktop.
+
+    python libretro_host.py GAME.cue --state FILE [--frames N] [--shot out.png] [--save out.state]
+                            [--press "A:10,START:5,..."]
+
+Library use:
+    h = Host(core_dll, system_dir, save_dir, options)
+    h.load_game(cue); h.load_state(path)
+    h.run(60); h.hold('A', 4); h.screenshot('x.png'); h.save_state('y.state')
+
+The core and BIOS are private copies (Toolchain/libretro), so the user's RetroArch is untouched.
+States in RetroArch's format (RASTATE + MEM chunk) and raw core states both load.
+"""
+import ctypes as C, os, sys, struct, zlib, argparse
+
+TOOLS = 'P:/Projects/Modding - SF3 Project/Toolchain/libretro'
+DEFAULT_OPTIONS = {   # Chris's RetroArch "Beetle Saturn.opt"
+    'beetle_saturn_cart': 'Extended RAM (4MB)', 'beetle_saturn_region': 'Auto Detect',
+    'beetle_saturn_autortc': 'enabled', 'beetle_saturn_autortc_lang': 'english',
+    'beetle_saturn_cdimagecache': 'disabled', 'beetle_saturn_midsync': 'enabled',
+    'beetle_saturn_deinterlacer': 'weave', 'beetle_saturn_horizontal_blend': 'disabled',
+    'beetle_saturn_horizontal_overscan': '0', 'beetle_saturn_initial_scanline': '8',
+    'beetle_saturn_last_scanline': '231', 'beetle_saturn_initial_scanline_pal': '16',
+    'beetle_saturn_last_scanline_pal': '271', 'beetle_saturn_shared_int': 'disabled',
+    'beetle_saturn_shared_ext': 'disabled', 'beetle_saturn_mesh_transparency': 'disabled',
+    'beetle_saturn_multitap_port1': 'disabled', 'beetle_saturn_multitap_port2': 'disabled',
+}
+# RetroPad ids (libretro.h)
+PAD = {'B': 0, 'Y': 1, 'SELECT': 2, 'START': 3, 'UP': 4, 'DOWN': 5, 'LEFT': 6, 'RIGHT': 7,
+       'A': 8, 'X': 9, 'L': 10, 'R': 11, 'L2': 12, 'R2': 13}
+
+ENV = C.CFUNCTYPE(C.c_bool, C.c_uint, C.c_void_p)
+VIDEO = C.CFUNCTYPE(None, C.c_void_p, C.c_uint, C.c_uint, C.c_size_t)
+AUDIO = C.CFUNCTYPE(None, C.c_int16, C.c_int16)
+AUDIO_BATCH = C.CFUNCTYPE(C.c_size_t, C.c_void_p, C.c_size_t)
+POLL = C.CFUNCTYPE(None)
+INPUT = C.CFUNCTYPE(C.c_int16, C.c_uint, C.c_uint, C.c_uint, C.c_uint)
+LOG = C.CFUNCTYPE(None, C.c_int, C.c_char_p)
+
+
+class GameInfo(C.Structure):
+    _fields_ = [('path', C.c_char_p), ('data', C.c_void_p), ('size', C.c_size_t), ('meta', C.c_char_p)]
+
+
+class Variable(C.Structure):
+    _fields_ = [('key', C.c_char_p), ('value', C.c_char_p)]
+
+
+class Geometry(C.Structure):
+    _fields_ = [('base_width', C.c_uint), ('base_height', C.c_uint), ('max_width', C.c_uint),
+                ('max_height', C.c_uint), ('aspect_ratio', C.c_float)]
+
+
+class Timing(C.Structure):
+    _fields_ = [('fps', C.c_double), ('sample_rate', C.c_double)]
+
+
+class AVInfo(C.Structure):
+    _fields_ = [('geometry', Geometry), ('timing', Timing)]
+
+
+class Host:
+    def __init__(self, core=os.path.join(TOOLS, 'mednafen_saturn_libretro.dll'),
+                 system=os.path.join(TOOLS, 'system'), saves=os.path.join(TOOLS, 'saves'),
+                 options=None, verbose=False):
+        self.lib = C.CDLL(core)
+        self.options = dict(DEFAULT_OPTIONS, **(options or {}))
+        self._opt_bufs = {}
+        self._system = C.c_char_p(system.encode()); self._saves = C.c_char_p(saves.encode())
+        self.pixfmt = 0; self.frame = None; self.size = (0, 0); self.buttons = set(); self.verbose = verbose
+        self._cbs = [ENV(self._env), VIDEO(self._video), AUDIO(lambda l, r: None),
+                     AUDIO_BATCH(lambda p, n: n), POLL(lambda: None), INPUT(self._input), LOG(self._log)]
+        self._logcb = (C.c_void_p * 1)(C.cast(self._cbs[6], C.c_void_p))
+        L = self.lib
+        L.retro_set_environment(self._cbs[0]); L.retro_set_video_refresh(self._cbs[1])
+        L.retro_set_audio_sample(self._cbs[2]); L.retro_set_audio_sample_batch(self._cbs[3])
+        L.retro_set_input_poll(self._cbs[4]); L.retro_set_input_state(self._cbs[5])
+        L.retro_init()
+        L.retro_serialize_size.restype = C.c_size_t
+        L.retro_serialize.restype = C.c_bool; L.retro_unserialize.restype = C.c_bool
+        L.retro_load_game.restype = C.c_bool
+
+    # ---- callbacks ------------------------------------------------------------------------
+    def _log(self, level, fmt):
+        if self.verbose: print('[core]', fmt.decode('latin1', 'replace').rstrip())
+
+    def _env(self, cmd, data):
+        cmd &= 0xFFFF   # strip RETRO_ENVIRONMENT_EXPERIMENTAL
+        if cmd == 3:                       # GET_CAN_DUPE
+            C.cast(data, C.POINTER(C.c_bool))[0] = True; return True
+        if cmd == 9:                       # GET_SYSTEM_DIRECTORY
+            C.cast(data, C.POINTER(C.c_char_p))[0] = self._system.value; return True
+        if cmd == 31:                      # GET_SAVE_DIRECTORY
+            C.cast(data, C.POINTER(C.c_char_p))[0] = self._saves.value; return True
+        if cmd == 10:                      # SET_PIXEL_FORMAT
+            self.pixfmt = C.cast(data, C.POINTER(C.c_int))[0]; return True
+        if cmd == 15:                      # GET_VARIABLE
+            v = C.cast(data, C.POINTER(Variable))[0]
+            key = v.key.decode()
+            if key in self.options:
+                buf = self._opt_bufs.setdefault(key, C.c_char_p(self.options[key].encode()))
+                C.cast(data, C.POINTER(Variable))[0].value = buf.value
+                return True
+            return False
+        if cmd == 17:                      # GET_VARIABLE_UPDATE
+            C.cast(data, C.POINTER(C.c_bool))[0] = False; return True
+        if cmd == 27:                      # GET_LOG_INTERFACE
+            C.memmove(data, self._logcb, C.sizeof(C.c_void_p)); return True
+        if cmd == 52:                      # GET_CORE_OPTIONS_VERSION: legacy variables
+            C.cast(data, C.POINTER(C.c_uint))[0] = 0; return True
+        if cmd == 47:                      # GET_AUDIO_VIDEO_ENABLE: video only
+            C.cast(data, C.POINTER(C.c_int))[0] = 1; return True
+        if cmd in (11, 16, 35, 8, 44, 32, 37, 34, 42, 18, 36):   # descriptors, variables, info: accepted
+            return True
+        return False
+
+    def _video(self, data, w, h, pitch):
+        if not data: return
+        n = pitch * h
+        self.frame = (C.string_at(data, n), w, h, pitch)
+
+    def _input(self, port, device, index, id_):
+        if port == 0 and device == 1:     # RETRO_DEVICE_JOYPAD
+            return 1 if id_ in self.buttons else 0
+        return 0
+
+    # ---- control --------------------------------------------------------------------------
+    def load_game(self, path):
+        self._game = GameInfo(path.encode(), None, 0, None)
+        if not self.lib.retro_load_game(C.byref(self._game)): raise RuntimeError('core refused the game')
+        av = AVInfo(); self.lib.retro_get_system_av_info(C.byref(av)); self.fps = av.timing.fps
+
+    def run(self, frames=1):
+        for _ in range(frames): self.lib.retro_run()
+
+    def hold(self, button, frames=4, release=4):
+        self.buttons = {PAD[b] for b in button.split('+')}
+        self.run(frames); self.buttons = set(); self.run(release)
+
+    def state_bytes(self):
+        n = self.lib.retro_serialize_size(); buf = C.create_string_buffer(n)
+        if not self.lib.retro_serialize(buf, n): raise RuntimeError('serialize failed')
+        return buf.raw
+
+    def load_state(self, path_or_bytes):
+        d = open(path_or_bytes, 'rb').read() if isinstance(path_or_bytes, str) else path_or_bytes
+        if d[:7] == b'RASTATE':
+            p = 8
+            while p + 8 <= len(d):
+                tag, ln = d[p:p + 4], struct.unpack('<I', d[p + 4:p + 8])[0]
+                if tag == b'MEM ': d = d[p + 8:p + 8 + ln]; break
+                p += 8 + ((ln + 7) & ~7)
+        buf = C.create_string_buffer(d, len(d))
+        if not self.lib.retro_unserialize(buf, len(d)): raise RuntimeError('unserialize failed')
+
+    def save_state(self, path):
+        d = self.state_bytes()
+        out = b'RASTATE\x01' + b'MEM ' + struct.pack('<I', len(d)) + d + b'\0' * ((8 - len(d) % 8) % 8) + b'END \0\0\0\0'
+        open(path, 'wb').write(out)
+
+    def screenshot(self, path):
+        if not self.frame: raise RuntimeError('no frame yet')
+        data, w, h, pitch = self.frame
+        rows = []
+        for y in range(h):
+            row = data[y * pitch:y * pitch + (w * (4 if self.pixfmt == 1 else 2))]
+            if self.pixfmt == 1:          # XRGB8888 (little-endian B, G, R, X)
+                rgb = bytearray(w * 3); rgb[0::3] = row[2::4]; rgb[1::3] = row[1::4]; rgb[2::3] = row[0::4]
+            else:                          # RGB565 / 0RGB1555
+                px = struct.unpack('<%dH' % w, row); rgb = bytearray()
+                for p in px:
+                    if self.pixfmt == 2: r, g, b = (p >> 11) << 3, ((p >> 5) & 63) << 2, (p & 31) << 3
+                    else: r, g, b = ((p >> 10) & 31) << 3, ((p >> 5) & 31) << 3, (p & 31) << 3
+                    rgb += bytes((r, g, b))
+            rows.append(b'\0' + bytes(rgb))
+        ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+        open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
+                               + ch(b'IDAT', zlib.compress(b''.join(rows))) + ch(b'IEND', b''))
+
+    def close(self):
+        self.lib.retro_unload_game(); self.lib.retro_deinit()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('game'); ap.add_argument('--state'); ap.add_argument('--frames', type=int, default=60)
+    ap.add_argument('--shot'); ap.add_argument('--save'); ap.add_argument('--press', default='')
+    ap.add_argument('-v', action='store_true')
+    o = ap.parse_args()
+    h = Host(verbose=o.v)
+    h.load_game(o.game)
+    if o.state: h.load_state(o.state)
+    for step in filter(None, o.press.split(',')):
+        b, n = (step.split(':') + ['4'])[:2]
+        if b == 'WAIT': h.run(int(n))
+        else: h.hold(b, int(n))
+    h.run(o.frames)
+    if o.shot: h.screenshot(o.shot); print('screenshot', o.shot, h.frame[1], 'x', h.frame[2])
+    if o.save: h.save_state(o.save); print('state', o.save)
+    h.close()
+
+
+if __name__ == '__main__':
+    main()
