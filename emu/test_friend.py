@@ -19,7 +19,7 @@ ADDR = {'.nib_get': 0x0602A630, '.nib_set': 0x0602A678, '.enum': 0x0602A9AC,
 SIZE = {'.fr_get': 0x7C, '.fr_add': 0x5C, '.fr_set': 0x58}
 SEC = {}
 for name in ADDR:
-    subprocess.run(['sh-elf-objcopy', '-O', 'binary', '-j', name, ELF, '/tmp/claude-0/sec.bin'], check=True)
+    subprocess.run([os.environ.get('SH_CROSS', 'sh-elf-') + 'objcopy', '-O', 'binary', '-j', name, ELF, '/tmp/claude-0/sec.bin'], check=True)
     SEC[name] = open('/tmp/claude-0/sec.bin', 'rb').read()
 for k, n in SIZE.items(): check(len(SEC[k]) <= n, f'{k} fits its slot ({len(SEC[k])} <= {n})')
 GET, ADD, SET = 0x0602B074, 0x0602B0F0, 0x0602B14C

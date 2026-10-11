@@ -14,7 +14,7 @@ EVENT_NAMES = {0x08: 'init', 0x38: 'start', 0x44: 'pre_battle', 0x50: 'turn', 0x
 LOOKUP, ADDR_OF, ALLOC, CUTSCENE_PLACE, ALLOC_PLACE = 0x0605450C, 0x0605453C, 0x06054530, 0x06070060, 0x0607006C
 
 def disasm(path, base):
-    out = subprocess.run(['sh-elf-objdump', '-D', '-b', 'binary', '-m', 'sh2', f'--adjust-vma={base:#x}', '-EB', path],
+    out = subprocess.run([os.environ.get('SH_CROSS', 'sh-elf-') + 'objdump', '-D', '-b', 'binary', '-m', 'sh2', f'--adjust-vma={base:#x}', '-EB', path],
                          capture_output=True, text=True).stdout.splitlines()
     ins = []
     for l in out:

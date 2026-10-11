@@ -1,10 +1,10 @@
-import random, subprocess
+import os, random, subprocess
 from harness import *
 ELF = '/home/claude/sf3/patches/sf3x/src/x002_inplace.elf'
 def sections(elf):
     out = {}
     for name in ('.nib_get', '.nib_set', '.enum'):
-        subprocess.run(['sh-elf-objcopy', '-O', 'binary', '-j', name, elf, '/tmp/claude-0/sec.bin'], check=True)
+        subprocess.run([os.environ.get('SH_CROSS', 'sh-elf-') + 'objcopy', '-O', 'binary', '-j', name, elf, '/tmp/claude-0/sec.bin'], check=True)
         out[name] = open('/tmp/claude-0/sec.bin', 'rb').read()
     return out
 SEC = sections(ELF)
