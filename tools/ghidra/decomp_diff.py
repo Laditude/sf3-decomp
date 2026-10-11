@@ -10,7 +10,7 @@ pairs too (no diff output for them, but their C is exported).
 """
 import os, re, sys, argparse, subprocess, difflib, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'sh2'))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'sh2'))
 from moddiff import compare
 from disasm import Module, find_base
 from import_all import find
