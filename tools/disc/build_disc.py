@@ -1,0 +1,234 @@
+"""Build a Saturn disc image from a base disc plus replaced and added files.
+
+    python build_disc.py BASE.cue OUT_PREFIX [--replace NAME=path ...] [--add NAME=path ...] [--manifest m.json]
+
+BASE.cue: Redump layout (Track 1 and Track 2 in separate .bin files) or one .bin holding both tracks
+(SF3Translation's output). Track 1 is MODE1/2352.
+Writes "OUT_PREFIX (Track 1).bin", "OUT_PREFIX (Track 2).bin" and "OUT_PREFIX.cue".
+
+Rules that keep every existing file id (the game names files by root-directory position):
+- replaced files keep their place; bigger ones move to the end of Track 1;
+- added files go at the end of the directory, so their names must sort after every existing name
+  (ISO 9660 order; '_' sorts after letters, so a leading '_' always works);
+- an added file whose content is identical to a file already on the disc shares its sectors.
+The root directory is rewritten (moved to the end of the track when it outgrows its sectors), the
+CDDA2 entry is re-pointed at the audio track, and EDC/ECC are generated for every sector written.
+Unchanged sectors are copied byte for byte.
+
+--manifest: JSON {"replace": {"NAME": "path"}, "add": {"NAME": "path"}}; paths relative to the file.
+"""
+import os, sys, struct, json, hashlib, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'patches', 'sf3x'))
+from iso_patch import build_sector, SECTOR, DATA
+
+PREGAP = 150                     # Track 2 pregap sectors (2 seconds)
+GFS_LIMIT = 1300                 # root-directory entries the game's file system reads (incl. . and ..)
+ISO_CHARS = set('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.')
+
+
+def parse_cue(path):
+    """-> list of tracks: dict(file, mode, index0, index1) with byte offsets into their file."""
+    base = os.path.dirname(os.path.abspath(path)); tracks = []; cur_file = None
+    msf = lambda t: (int(t[0:2]) * 60 + int(t[3:5])) * 75 + int(t[6:8])
+    for ln in open(path, encoding='utf-8', errors='replace'):
+        p = ln.strip().split()
+        if not p: continue
+        if p[0] == 'FILE':
+            cur_file = os.path.join(base, ln.split('"')[1])
+        elif p[0] == 'TRACK':
+            tracks.append(dict(file=cur_file, mode=p[2], index0=None, index1=None))
+        elif p[0] == 'INDEX':
+            tracks[-1]['index' + str(int(p[1]))] = msf(p[2]) * SECTOR
+    return tracks
+
+
+class Track1:
+    def __init__(self, path, length):
+        f = open(path, 'rb'); self.raw = bytearray(f.read(length)); f.close()
+        assert len(self.raw) % SECTOR == 0
+        self.dirty = set()
+
+    def nsect(self): return len(self.raw) // SECTOR
+    def user(self, lba): return bytes(self.raw[lba * SECTOR + 16: lba * SECTOR + 16 + DATA])
+
+    def write(self, lba, payload):
+        while lba >= self.nsect(): self.raw += b'\0' * SECTOR
+        self.raw[lba * SECTOR:(lba + 1) * SECTOR] = build_sector(lba, payload.ljust(DATA, b'\0'))
+
+    def read_file(self, lba, size):
+        return b''.join(self.user(lba + i) for i in range((size + DATA - 1) // DATA))[:size]
+
+
+def records(t1, lba, size):
+    """Directory records in order: (raw bytes)."""
+    out = []
+    for s in range((size + DATA - 1) // DATA):
+        sec = t1.user(lba + s); p = 0
+        while p < DATA and sec[p]:
+            out.append(bytes(sec[p:p + sec[p]])); p += sec[p]
+    return out
+
+
+def rec_name(r): return r[33:33 + r[32]]
+def rec_extent(r): return struct.unpack('<I', r[2:6])[0]
+def rec_size(r): return struct.unpack('<I', r[10:14])[0]
+
+
+def set_extent_size(r, extent, size):
+    r = bytearray(r)
+    r[2:10] = struct.pack('<I', extent) + struct.pack('>I', extent)
+    r[10:18] = struct.pack('<I', size) + struct.pack('>I', size)
+    return bytes(r)
+
+
+def make_record(template, name, extent, size):
+    """A file record like `template` (date, flags) for `name` (ISO form NAME.EXT;1)."""
+    n = name.encode('ascii'); ln = 33 + len(n); ln += ln & 1
+    r = bytearray(ln); r[0] = ln
+    r[1] = template[1]
+    r[18:25] = template[18:25]; r[25] = 0; r[26] = template[26]; r[27] = template[27]
+    r[28:32] = template[28:32]; r[32] = len(n); r[33:33 + len(n)] = n
+    return set_extent_size(bytes(r), extent, size)
+
+
+def pack_dir(recs):
+    """Pack records into sectors (no record crosses a sector boundary)."""
+    secs, cur = [], bytearray()
+    for r in recs:
+        if len(cur) + len(r) > DATA: secs.append(bytes(cur)); cur = bytearray()
+        cur += r
+    secs.append(bytes(cur))
+    return secs
+
+
+def iso_name(name):
+    n = name.upper()
+    if not set(n) <= ISO_CHARS or n.count('.') != 1 or len(n.split('.')[0]) > 8 or len(n.split('.')[1]) > 3:
+        raise SystemExit(f'{name}: use an 8.3 name of A-Z, 0-9 and _')
+    return n + ';1'
+
+
+def build(base_cue, out_prefix, replace, add):
+    tracks = parse_cue(base_cue)
+    t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
+    if t2i and t2i['file'] == t1i['file']:
+        t1_len = t2i['index0'] if t2i['index0'] is not None else t2i['index1'] - PREGAP * SECTOR
+    else:
+        t1_len = os.path.getsize(t1i['file'])
+    t1 = Track1(t1i['file'], t1_len)
+    orig_len = t1.nsect()
+    pvd = bytearray(t1.user(16)); assert pvd[1:6] == b'CD001'
+    root = pvd[156:190]
+    root_lba, root_size = rec_extent(root), rec_size(root)
+    recs = records(t1, root_lba, root_size)
+    dot, dotdot, files = recs[0], recs[1], recs[2:]
+    if any(r[25] & 2 for r in files): raise SystemExit('subdirectories are not supported')
+    names = [rec_name(r).decode('latin1') for r in files]
+    plain = [n.split(';')[0] for n in names]
+    if names != sorted(names): print('warning: base directory is not in ISO order')
+
+    content = {}                       # sha1 -> (extent, size) of data already on the disc
+    by_name = {}
+    for i, r in enumerate(files):
+        if plain[i] == 'CDDA2': continue
+        e, s = rec_extent(r), rec_size(r)
+        if e + (s + DATA - 1) // DATA <= orig_len:
+            by_name[plain[i]] = i
+
+    # replacements
+    for name, path in replace.items():
+        n = name.upper()
+        if n not in by_name: raise SystemExit(f'{n}: not on the base disc')
+        i = by_name[n]; r = files[i]; data = open(path, 'rb').read()
+        e, s = rec_extent(r), rec_size(r)
+        have, need = (s + DATA - 1) // DATA, (len(data) + DATA - 1) // DATA
+        ne = e if need <= have else t1.nsect()
+        for k in range(need): t1.write(ne + k, data[k * DATA:(k + 1) * DATA])
+        files[i] = set_extent_size(r, ne, len(data))
+        print(f'replace {n}: {s} -> {len(data)} bytes ' + ('in place' if ne == e else f'moved to {ne}'))
+
+    # index existing content for sharing (after replacements)
+    for n, i in by_name.items():
+        r = files[i]
+        content.setdefault(hashlib.sha1(t1.read_file(rec_extent(r), rec_size(r))).hexdigest(),
+                           (rec_extent(r), rec_size(r)))
+
+    # additions
+    last = names[-1]
+    template = files[by_name.get('1ST.BIN', 0)]
+    shared = 0
+    for name in sorted(add, key=lambda x: iso_name(x)):
+        iname = iso_name(name)
+        if iname.split(';')[0] in plain: raise SystemExit(f'{name}: already on the disc (use --replace)')
+        if iname <= last: raise SystemExit(f'{name}: must sort after {last} to keep file ids (try a leading _)')
+        data = open(add[name], 'rb').read(); h = hashlib.sha1(data).hexdigest()
+        if h in content:
+            e, _ = content[h]; shared += 1
+        else:
+            e = t1.nsect()
+            for k in range((len(data) + DATA - 1) // DATA or 1): t1.write(e + k, data[k * DATA:(k + 1) * DATA])
+            content[h] = (e, len(data))
+        files.append(make_record(template, iname, e, len(data))); last = iname
+
+    # Track 2 (audio, with its 150-sector pregap) as it will be written
+    audio = b''
+    if t2i:
+        with open(t2i['file'], 'rb') as f:
+            if t2i['file'] == t1i['file']: f.seek(t1_len)
+            audio = f.read()
+    # root directory: rewrite in place if it fits, else at the end
+    data_end = t1.nsect()
+    n_secs = len(pack_dir([dot, dotdot] + files))          # record sizes don't depend on extents
+    have = (root_size + DATA - 1) // DATA
+    new_root = root_lba if n_secs <= have else data_end
+    track1_sectors = max(data_end, new_root + n_secs)
+    for i, r in enumerate(files):                          # CDDA2 -> Track 2's first audio sector
+        if rec_name(r).split(b';')[0] == b'CDDA2':
+            files[i] = set_extent_size(r, track1_sectors + PREGAP, rec_size(r))
+    dsize = n_secs * DATA
+    secs = pack_dir([set_extent_size(dot, new_root, dsize), set_extent_size(dotdot, new_root, dsize)] + files)
+    for k in range(max(n_secs, have if new_root == root_lba else 0)):
+        t1.write(new_root + k, secs[k] if k < len(secs) else b'')
+    # PVD: volume size (both tracks), root record; path tables (one entry: the root)
+    vol = t1.nsect() + len(audio) // SECTOR
+    pvd[80:88] = struct.pack('<I', vol) + struct.pack('>I', vol)
+    pvd[156:190] = set_extent_size(root, new_root, dsize)
+    t1.write(16, bytes(pvd))
+    lpt = struct.unpack('<I', pvd[140:144])[0]; mpt = struct.unpack('>I', pvd[148:152])[0]
+    pl = bytearray(t1.user(lpt)); pl[2:6] = struct.pack('<I', new_root); t1.write(lpt, bytes(pl))
+    pm = bytearray(t1.user(mpt)); pm[2:6] = struct.pack('>I', new_root); t1.write(mpt, bytes(pm))
+
+    # write Track 1, Track 2 (with its pregap), cue
+    out1, out2 = f'{out_prefix} (Track 1).bin', f'{out_prefix} (Track 2).bin'
+    open(out1, 'wb').write(t1.raw)
+    if t2i: open(out2, 'wb').write(audio)
+    b1, b2 = os.path.basename(out1), os.path.basename(out2)
+    cue = f'FILE "{b1}" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n'
+    if t2i:
+        cue += f'FILE "{b2}" BINARY\n  TRACK 02 AUDIO\n    INDEX 00 00:00:00\n    INDEX 01 00:02:00\n'
+    open(out_prefix + '.cue', 'w', newline='\n').write(cue)
+    if len(files) + 2 > GFS_LIMIT:
+        print(f'warning: {len(files) + 2} directory entries; the unpatched game reads only {GFS_LIMIT} '
+              f'(1ST.BIN 0x06011BA4, see docs/DISC_BUDGET.md)')
+    print(f'{len(files)} files ({len(add)} added, {shared} sharing existing sectors, {len(replace)} replaced); '
+          f'root directory {n_secs} sectors at {new_root}; Track 1 {t1.nsect()} sectors '
+          f'({t1.nsect() - orig_len:+d}); wrote {out1}')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('base'); ap.add_argument('out')
+    ap.add_argument('--replace', action='append', default=[]); ap.add_argument('--add', action='append', default=[])
+    ap.add_argument('--manifest')
+    o = ap.parse_args()
+    rep = dict(x.split('=', 1) for x in o.replace); add = dict(x.split('=', 1) for x in o.add)
+    if o.manifest:
+        m = json.load(open(o.manifest)); d = os.path.dirname(os.path.abspath(o.manifest))
+        rep.update({k: os.path.join(d, v) for k, v in m.get('replace', {}).items()})
+        add.update({k: os.path.join(d, v) for k, v in m.get('add', {}).items()})
+    build(o.base, o.out, rep, add)
+
+
+if __name__ == '__main__':
+    main()

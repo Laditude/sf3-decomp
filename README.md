@@ -14,7 +14,7 @@ save files and test fixtures out.
 |---|---|
 | `docs/` | Campaign order, disc budget, S3 vs PD engine comparison, bugs and fixes register |
 | `patches/sf3x/` | SF3X, the Scenario 3 engine extension (builds 1–10). Start with its `README.md`, `ROSTER.md` |
-| `tools/disc/` | `iso.py` (ISO9660 reader for Saturn track images), `survey.py` (file list, duplicates, budget) |
+| `tools/disc/` | `iso.py` (ISO9660 reader), `survey.py` (file list, duplicates, budget), `build_disc.py` (disc builder: replace/add files, shared sectors, file ids kept) |
 | `tools/sh2/` | `disasm.py` (SH-2 disassembler, module bases, functions), `moddiff.py`, `engine_diff.py` |
 | `tools/` | Dialogue decoder (`x5decode.py`), save and RAM tools, recolouring, scene survey, `sh2emu.py` |
 | `emu/` | Test harness: SF3X checks in `sh2emu.py` and Mednafen drivers (`emu/med/`) |
