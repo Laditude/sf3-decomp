@@ -94,8 +94,8 @@ it applies to S1's X014 after "Mod Essentials" frees space), then reviewed funct
   S2, S3 and the PD. S1 is the odd one out, and S1 content running on the S3 engine gets the newer
   lighting without any change.
 - **The PD's per-battle colour tint:** a table at X014 0x0609A258 of `battle id, R, G, B`
-  (16.16) keyed 401–410. It is probably dead code on the PD itself: the lookup uses the remapped
-  stage id 4401–4410. The mechanism is worth porting with our own keys. S3's one hard-coded tint
+  (16.16) keyed 401â€“410. It is probably dead code on the PD itself: the lookup uses the remapped
+  stage id 4401â€“4410. The mechanism is worth porting with our own keys. S3's one hard-coded tint
   (SD_30.MPD, R and B halved) can become an entry.
 - **Corrected 11 Oct:** S3 0x0608AC48 is the per-frame combat task, not a light set-up. The call
   the PD dropped there is a debug counter (it prints only in debug mode), and the PD also dropped
