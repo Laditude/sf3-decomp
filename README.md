@@ -51,6 +51,7 @@ testing in the game.
 
 ## Status
 
-- SF3X build 10 is the latest source. The patch wizard currently has build 8 installed.
+- SF3X build 10 is the latest source, installed in the patch wizard's `Custom Mods` (four variants;
+  build 8 moved to `C:\SF3\Translation\SF3X old builds`). Not yet tested in the game.
 - Started 11 Oct 2026 as a copy of the claude.ai work folder `sf3x_project_2026-10-11`. That
   folder stays as it was.
