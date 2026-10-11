@@ -98,3 +98,33 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def hunks(ma, ea, mb, eb, context=0):
+    """Instruction-level differences between two versions of one function, with moved addresses
+    shown symbolically (callees and data by their module-relative or RAM address)."""
+    import difflib
+    from disasm import decode, is_ram
+
+    def rows(m, e):
+        out = []
+        for pc in sorted(m.funcs[e]['code']):
+            ins = decode(m.w(pc), pc); s = str(ins)
+            if ins.lit is not None and m.inside(ins.lit):
+                v = m.l(ins.lit) if ins.litsize == 4 else m.w(ins.lit)
+                reg = ins.ops.rsplit(',', 1)[1]
+                if ins.litsize == 4 and (m.inside(v) or is_ram(v)): s = f'{ins.mn} =<addr>,{reg}'
+                else: s = f'{ins.mn} ={v:#x},{reg}'
+            elif ins.target is not None: s = ins.mn
+            out.append((pc, s))
+        return out
+
+    a, b = rows(ma, ea), rows(mb, eb)
+    sm = difflib.SequenceMatcher(None, [s for _, s in a], [s for _, s in b], autojunk=False)
+    out = []
+    for t, i1, i2, j1, j2 in sm.get_opcodes():
+        if t == 'equal': continue
+        out.append(f'      {t}:')
+        out += [f'        A {pc:08X}  {s}' for pc, s in a[i1:i2]]
+        out += [f'        B {pc:08X}  {s}' for pc, s in b[j1:j2]]
+    return out

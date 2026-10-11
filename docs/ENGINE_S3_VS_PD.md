@@ -60,8 +60,11 @@ PD), game state (X002) and the script library (X022). The full list is in
 - **Consequence:** a build on the PD's modules as they are has no Reserves screen. S3's X026 is an
   overlay at 0x06078000, so it can be loaded on a PD-based engine as long as its file ids and
   message ids are re-pointed (needed for every module on a merged disc anyway).
-- **Still to confirm on screen:** exactly what the PD's X026 shows (most likely Battle Mode's
-  member selection). Its layout may be a useful reference for the new selection UI.
+- **Confirmed by Chris's screenshot:** the PD's X026 is Battle Mode's member selection. The
+  chosen members are on the left, a 3×3 portrait grid on the right scrolls through all 60
+  characters, and the selected character's stats, magic and equipment are below. This is a
+  reference for the new selection UI.
+- **Decision (Chris, 11 Oct 2026):** use S3's Reserves screen and S3's equip screen.
 
 ### X044: the equip-screen model became the Character Viewer
 
@@ -81,21 +84,44 @@ PD), game state (X002) and the script library (X022). The full list is in
 - **The PD's own 60-character limit:** in X002 ("60 Character Limit" patch). SF3X replaces this
   mechanism.
 
+### Combat-scene lighting (X014)
+
+Traced from the community S1 lighting patch (an S1 `X014.BIN.DFR` "Palette changes from Scn1 -> PD";
+it applies to S1's X014 after "Mod Essentials" frees space).
+
+- **Shading palette and ramp tables:** the data the patch writes into S1 is already in the X014 of
+  S2, S3 and the PD. S1 is the odd one out, and S1 content running on the S3 engine gets the newer
+  lighting without any change.
+- **Per-battle colour tint (PD only):** the PD added a table at X014 0x0609A258 (read via 0x06090194)
+  of `battle id, R, G, B` in 16.16 fixed point, for battles 401–410 (its Special Battles; e.g. 407
+  is R 1.0, G 0.5, B 0.5). S3 has no such table. The S1 patch adds its own per-id tint table
+  (RGB555) for S1.
+- **Light position:** the function at S3 0x0608AC48 (PD 0x0608AD14) differs only in one call that
+  the PD dropped (`0x0608ABF4()`, then `1ST:0x06014354(result, 10, 9)`). The S1 patch also no-ops
+  S1's light-position call, and removes a 150% light-vector boost (S1 0x06094480, a function that
+  is identical in S3 and the PD).
+- **For the campaign:** port the PD's tint mechanism, give every battle its own tint, and decide on
+  the light-position call after comparing it on screen.
+
 ### Not yet identified
 
-- **Where "lighting" and "camera" live.** The ten maps both discs share (S3CHUR, S3HONJ, FIELD,
-  …) are byte-identical, so the PD did not change their map data. If the PD looks different, the
-  change is in code (1ST.BIN 0601293C, X005, X006, X046 are candidates) or in the PD's own maps.
-- **What each changed battle function does** (X013/X014 balance or fixes). Next step: name the
-  functions in Ghidra and compare the two in an emulator.
+- **Camera.** The ten maps both discs share (S3CHUR, S3HONJ, FIELD, …) are byte-identical, so any
+  camera difference is in code (candidates: 1ST.BIN 0601293C, X005 0603E2C8, X006, X046 06040060).
+- **What each changed battle function does** (X013/X014 balance or fixes). Every change is listed
+  at instruction level in `engine_s3_vs_pd_hunks.txt` (52 changed functions, plus those added and
+  removed). Next step: name them in Ghidra and check them in an emulator.
 
-## Recommended base
+## Base decision: Scenario 3, with the PD's changes ported in
 
-- **Code:** the PD's modules where the PD changed behaviour (battle, save, game state, script
-  library), and S3's X026, X044 and the HQ scene flow. The re-pointing tool that this needs is
-  required for the merged disc anyway, since every file id and message id changes there.
-- **SF3X hooks:** those in modules the PD left unchanged move with the function map
-  (`moddiff.compare` gives S3 → PD addresses). The few in changed functions (X013, X014, X032) are
-  redone by hand.
-- **Decision point:** once the X013/X014 changes are named. If they turn out to be small, the
-  alternative of S3's modules plus the PD's changes ported in is equally cheap.
+| | S3 base + PD changes | PD base + S3 pieces |
+|---|---|---|
+| Campaign features (HQ, Reserves, equip model, church, shops, chapter flow, force switching, multi-force battle) | All present and in use by 169 S3 scenes | Reserves and equip model replaced; 16 other S3 functions removed (X014 10, X002 2, X032 2, X007 1, X013 1); each must be restored |
+| PD improvements | 52 changed + ~15 added functions, each ported once understood | Included, but PD-only special cases come too (tints keyed to battles 401–410, the Thanatos animation the community reverts) |
+| SF3X (builds 1–10) | Unchanged | Of the build-8 patch sites: 80 move mechanically, 43 data/free-space sites to re-check, 22 to redo (15 in X026/X044 functions the PD removed, 7 in changed functions) |
+| Community patches | Mostly written for S3 | Fewer exist for PD |
+| Porting S1/S2 scenes | Same structure as S3's scenes | Same, plus PD's changed HQ/save flow |
+
+**Recommendation: build on S3.** The PD's gains are a short, enumerated list, and every one has to
+be understood before it is adopted either way. The PD's losses (Reserves, equip model, campaign
+save flow) are the parts the campaign needs most. Nothing from the PD gets missed by accident:
+`engine_diff.py` lists every function it changed.

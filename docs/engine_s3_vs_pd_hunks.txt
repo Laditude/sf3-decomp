@@ -1,0 +1,3399 @@
+# S3 -> PD structural changes, instruction level (addresses shown as <addr>)
+
+## 1ST.BIN S3 0601293C -> PD 0601293C (similarity 0.98, 1424 bytes)
+      replace:
+        A 06012DB6  mov.l =<addr>,r8
+        A 06012DB8  mov.l @r8,r1
+        A 06012DBA  tst r1,r1
+        A 06012DBC  bt/s
+        A 06012DBE  mov #0,r6
+        B 06012DB6  mov.l =<addr>,r0
+      delete:
+        A 06012DC6  movt r5
+      delete:
+        A 06012DCC  mov #1,r1
+      replace:
+        A 06012DD0  mov.l r1,@r8
+        A 06012DD2  mov.l =<addr>,r1
+        A 06012DD4  mov.l @r1,r0
+        A 06012DD6  cmp/eq #1,r0
+        A 06012DD8  bf/s
+        A 06012DDA  movt r6
+        A 06012DDC  mov.l =<addr>,r0
+        A 06012DDE  mov #0,r5
+        A 06012DE0  jsr @r0
+        A 06012DE2  movt r4
+        A 06012DE4  mov.l =<addr>,r2
+        A 06012DE6  mov #30,r1
+        A 06012DE8  mov.l r1,@r2
+        A 06012DEA  mov.l =<addr>,r2
+        A 06012DEC  mov #0,r1
+        A 06012DEE  bra
+        A 06012DF0  mov.l r1,@r2
+        B 06012DC4  nop
+
+## X001.BIN S3 060F605C -> PD 060F605C (similarity 0.71, 772 bytes)
+      delete:
+        A 060F6068  mov.l r14,@-r15
+      replace:
+        A 060F6072  mov.l =<addr>,r14
+        B 060F6070  mov.l =<addr>,r11
+        B 060F6072  mov.l =<addr>,r10
+      insert:
+        B 060F6078  mov.l =<addr>,r9
+      replace:
+        A 060F60CA  bf/s
+        B 060F60CC  bt/s
+      delete:
+        A 060F60CE  bra
+        A 060F60D0  nop
+      replace:
+        A 060F60F0  mov.l =0x1e1,r4
+        A 060F60F2  jsr @r14
+        B 060F60EE  mov.l =0x1a4,r4
+        B 060F60F0  jsr @r11
+      replace:
+        A 060F6150  jsr @r13
+        B 060F6114  jsr @r10
+      delete:
+        A 060F6154  mov.l =<addr>,r0
+        A 060F6156  jsr @r0
+        A 060F6158  nop
+        A 060F615A  mov.l =<addr>,r8
+        A 060F615C  jsr @r8
+        A 060F615E  mov #32,r4
+        A 060F6160  jsr @r8
+        A 060F6162  mov #40,r4
+        A 060F6164  jsr @r8
+        A 060F6166  mov #31,r4
+        A 060F6168  mov.l =<addr>,r8
+        A 060F616A  mov #20,r6
+        A 060F616C  mov #32,r5
+        A 060F616E  jsr @r8
+        A 060F6170  mov #31,r4
+        A 060F6172  mov #20,r6
+        A 060F6174  mov #40,r5
+        A 060F6176  jsr @r8
+        A 060F6178  mov #31,r4
+        A 060F617A  mov #20,r6
+        A 060F617C  mov #31,r5
+        A 060F617E  jsr @r8
+        A 060F6180  mov #31,r4
+        A 060F6182  mov #20,r6
+        A 060F6184  mov #40,r5
+        A 060F6186  jsr @r8
+        A 060F6188  mov #32,r4
+        A 060F618A  mov #20,r6
+        A 060F618C  mov #31,r5
+        A 060F618E  jsr @r8
+        A 060F6190  mov #32,r4
+        A 060F6192  mov #30,r6
+        A 060F6194  mov #31,r5
+        A 060F6196  jsr @r8
+        A 060F6198  mov #40,r4
+        A 060F619A  mov.l =<addr>,r8
+        A 060F619C  mov.w =0x180,r4
+        A 060F619E  jsr @r8
+        A 060F61A0  mov #54,r5
+        A 060F61A2  mov.w =0x188,r4
+        A 060F61A4  jsr @r8
+        A 060F61A6  mov #109,r5
+        A 060F61A8  mov.w =0x190,r4
+        A 060F61AA  jsr @r8
+        A 060F61AC  mov #45,r5
+        A 060F61AE  mov.w =0x198,r4
+        A 060F61B0  jsr @r8
+        A 060F61B2  mov #59,r5
+        A 060F61B4  mov.w =0x87,r11
+        A 060F61B6  mov.l =<addr>,r8
+        A 060F61B8  mov r11,r5
+        A 060F61BA  jsr @r8
+        A 060F61BC  mov #0,r4
+        A 060F61BE  mov.w =0x88,r10
+        A 060F61C0  mov r10,r5
+        A 060F61C2  jsr @r8
+        A 060F61C4  mov #1,r4
+        A 060F61C6  mov.w =0x89,r9
+        A 060F61C8  mov r9,r5
+        A 060F61CA  jsr @r8
+        A 060F61CC  mov #2,r4
+        A 060F61CE  mov.w =0x8a,r5
+        A 060F61D0  jsr @r8
+        A 060F61D2  mov #3,r4
+        A 060F61D4  mov.w =0x8b,r5
+        A 060F61D6  jsr @r8
+        A 060F61D8  mov #4,r4
+        A 060F61DA  mov r11,r5
+        A 060F61DC  jsr @r8
+        A 060F61DE  mov #5,r4
+        A 060F61E0  mov r10,r5
+        A 060F61E2  jsr @r8
+        A 060F61E4  mov #6,r4
+        A 060F61E6  mov r9,r5
+        A 060F61E8  jsr @r8
+        A 060F61EA  mov #7,r4
+      replace:
+        A 060F61F8  mov.l =0xa6,r1
+        B 060F6124  mov.l =0x1c,r1
+      replace:
+        A 060F6216  mov.l =0x2ca,r4
+        A 060F6218  jsr @r14
+        B 060F6142  mov.l =0x20a,r4
+        B 060F6144  jsr @r11
+      replace:
+        A 060F6224  mov.l =0x1ca,r4
+        A 060F6226  jsr @r14
+        B 060F6150  mov.l =0x18d,r4
+        B 060F6152  jsr @r11
+      replace:
+        A 060F622C  mov.l =<addr>,r7
+        A 060F622E  jsr @r7
+        B 060F6158  jsr @r13
+      replace:
+        A 060F6244  mov.l =0x2cb,r4
+        A 060F6246  jsr @r14
+        B 060F61E4  mov.l =0x20b,r4
+        B 060F61E6  jsr @r11
+      replace:
+        A 060F625A  jsr @r13
+        B 060F61FA  jsr @r10
+      replace:
+        A 060F6262  jsr @r13
+        B 060F6202  jsr @r10
+      delete:
+        A 060F6276  mov.l =<addr>,r4
+        A 060F6278  jsr @r13
+      insert:
+        B 060F6218  jsr @r10
+        B 060F621A  mov r12,r4
+      delete:
+        A 060F627E  mov.l =<addr>,r4
+        A 060F6280  jsr @r13
+      insert:
+        B 060F6220  jsr @r10
+        B 060F6222  mov r12,r4
+      replace:
+        A 060F6286  mov.l =0x1db,r4
+        A 060F6288  jsr @r12
+        B 060F6226  mov.l =0x19e,r4
+        B 060F6228  jsr @r9
+      replace:
+        A 060F628E  mov.l =0xe5,r4
+        A 060F6290  jsr @r12
+        B 060F622E  mov.l =0xb7,r4
+        B 060F6230  jsr @r9
+      replace:
+        A 060F629C  mov.l =<addr>,r7
+        A 060F629E  jsr @r7
+        B 060F623C  jsr @r13
+      delete:
+        A 060F6342  mov.l =<addr>,r4
+        A 060F6344  jsr @r13
+      insert:
+        B 060F624E  jsr @r10
+        B 060F6250  mov r12,r4
+      delete:
+        A 060F634A  mov.l =<addr>,r4
+        A 060F634C  jsr @r13
+      insert:
+        B 060F6256  jsr @r10
+        B 060F6258  mov r12,r4
+      replace:
+        A 060F6352  mov.l =0x1d7,r4
+        A 060F6354  jsr @r12
+        B 060F625C  mov.l =0x19a,r4
+        B 060F625E  jsr @r9
+      replace:
+        A 060F6360  mov.l =<addr>,r7
+        A 060F6362  jsr @r7
+        B 060F626A  jsr @r13
+      replace:
+        A 060F6378  mov.l =0x2cb,r4
+        A 060F637A  jsr @r14
+        B 060F6280  mov.l =0x20b,r4
+        B 060F6282  jsr @r11
+      replace:
+        A 060F638C  mov.l =0x1c5,r4
+        A 060F638E  jsr @r12
+        B 060F6294  mov.l =0x188,r4
+        B 060F6296  jsr @r9
+      replace:
+        A 060F6394  mov.l =0x1c6,r4
+        A 060F6396  jsr @r12
+        B 060F629C  mov.l =0x189,r4
+        B 060F629E  jsr @r9
+      replace:
+        A 060F639C  mov.l =0x1ca,r4
+        A 060F639E  jsr @r12
+        B 060F62A4  mov.l =0x18d,r4
+        B 060F62A6  jsr @r9
+      replace:
+        A 060F63A4  mov.l =0x1cd,r4
+        A 060F63A6  jsr @r12
+        B 060F62AC  mov.l =0x190,r4
+        B 060F62AE  jsr @r9
+      replace:
+        A 060F63B2  mov.l =<addr>,r7
+        A 060F63B4  jsr @r7
+        B 060F62BA  jsr @r13
+      replace:
+        A 060F63D8  mov.l =0x2e3,r4
+        A 060F63DA  jsr @r14
+        B 060F62DE  mov.l =0x20d,r4
+        B 060F62E0  jsr @r11
+      replace:
+        A 060F63E0  mov.l =0x2cb,r4
+        A 060F63E2  jsr @r12
+        B 060F62E6  mov.l =0x20b,r4
+        B 060F62E8  jsr @r9
+      replace:
+        A 060F63F4  mov.l =0x1e1,r4
+        A 060F63F6  jsr @r12
+        B 060F62FA  mov.l =0x1a4,r4
+        B 060F62FC  jsr @r9
+      replace:
+        A 060F63FC  mov.l =0x1cd,r4
+        A 060F63FE  jsr @r12
+        B 060F6302  mov.l =0x190,r4
+        B 060F6304  jsr @r9
+      replace:
+        A 060F6404  mov.l =0x1d0,r4
+        A 060F6406  jsr @r12
+        B 060F630A  mov.l =0x193,r4
+        B 060F630C  jsr @r9
+      replace:
+        A 060F640C  mov.l =0x1e4,r4
+        A 060F640E  jsr @r12
+        B 060F6312  mov.l =0x1a7,r4
+        B 060F6314  jsr @r9
+      replace:
+        A 060F6414  mov.l =0x1d1,r4
+        A 060F6416  jsr @r12
+        B 060F631A  mov.l =0x194,r4
+        B 060F631C  jsr @r9
+
+## X002.BIN S3 0602A958 -> PD 0602A958 (similarity 0.88, 72 bytes)
+      replace:
+        A 0602A96E  mov.w =0x97,r1
+        A 0602A970  mov.b @(r0,r1),r1
+        B 0602A96E  mov r0,r2
+        B 0602A970  mov.w =0x82,r0
+        B 0602A972  mov.w @(r0,r2),r1
+        B 0602A974  cmp/pl r1
+        B 0602A976  bf
+        B 0602A978  mov.w =0x97,r0
+        B 0602A97A  mov.b @(r0,r2),r1
+
+## X002.BIN S3 0602B3D4 -> PD 0602B3E0 (similarity 0.84, 736 bytes)
+      replace:
+        A 0602B478  mov #0,r8
+        B 0602B484  mov #0,r9
+      replace:
+        A 0602B48C  add r8,r5
+        B 0602B498  add r9,r5
+      replace:
+        A 0602B490  add r8,r1
+        B 0602B49C  add r9,r1
+      replace:
+        A 0602B494  add #1,r8
+        B 0602B4A0  add #1,r9
+      replace:
+        A 0602B498  cmp/gt r6,r8
+        B 0602B4A4  cmp/gt r6,r9
+      replace:
+        A 0602B4E4  mov r12,r7
+        B 0602B4F0  mov r10,r5
+      replace:
+        A 0602B4F0  mov r12,r7
+        B 0602B4FC  mov r10,r5
+      delete:
+        A 0602B4FC  mov r10,r5
+      insert:
+        B 0602B50C  mov r12,r7
+      replace:
+        A 0602B622  mov #0,r8
+        B 0602B62E  mov #0,r9
+      replace:
+        A 0602B626  mov.l =<addr>,r9
+        A 0602B628  mov r8,r5
+        B 0602B632  mov.l =<addr>,r8
+        B 0602B634  mov r9,r5
+      replace:
+        A 0602B630  mov r8,r5
+        A 0602B632  jsr @r9
+        B 0602B63C  mov r9,r5
+        B 0602B63E  jsr @r8
+      replace:
+        A 0602B636  add #1,r8
+        B 0602B642  add #1,r9
+      replace:
+        A 0602B63A  cmp/gt r1,r8
+        B 0602B646  cmp/gt r1,r9
+      replace:
+        A 0602B63E  mov r8,r5
+        A 0602B640  mov #0,r8
+        B 0602B64A  mov r9,r5
+        B 0602B64C  mov #0,r9
+      replace:
+        A 0602B644  mov r1,r9
+        B 0602B650  mov r1,r8
+      replace:
+        A 0602B648  mov r8,r5
+        B 0602B654  mov r9,r5
+      replace:
+        A 0602B64E  add #1,r8
+        A 0602B650  cmp/gt r9,r8
+        B 0602B65A  add #1,r9
+        B 0602B65C  cmp/gt r8,r9
+      insert:
+        B 0602B668  mov.w =0x200,r6
+      delete:
+        A 0602B65E  mov r10,r5
+      replace:
+        A 0602B662  mov.l =<addr>,r8
+        A 0602B664  mov #20,r6
+        B 0602B66E  mov.l =<addr>,r4
+      delete:
+        A 0602B668  mov r8,r4
+        A 0602B66A  mov.w =0x160,r6
+        A 0602B66C  mov.w =0x1cc,r1
+        A 0602B66E  mov r10,r5
+        A 0602B670  add r1,r5
+        A 0602B672  add #32,r8
+      replace:
+        A 0602B676  jsr @r11
+        A 0602B678  mov r8,r4
+        A 0602B67A  mov.w =0x2940,r6
+        B 0602B674  mov.w =0x2890,r6
+      delete:
+        A 0602B688  mov #81,r8
+        A 0602B68A  mov.w =0x380,r11
+        A 0602B68C  mov.l =<addr>,r10
+        A 0602B68E  mov #119,r9
+        A 0602B690  mov r8,r4
+        A 0602B692  jsr @r10
+        A 0602B694  add r11,r4
+        A 0602B696  add #1,r8
+        A 0602B698  cmp/gt r9,r8
+        A 0602B69A  bf
+      delete:
+        A 0602B6A4  bra
+        A 0602B6A6  nop
+      delete:
+        A 0602B6F2  mov #3,r5
+      delete:
+        A 0602B6F6  mov #28,r4
+        A 0602B6F8  mov #3,r5
+        A 0602B6FA  jsr @r8
+        A 0602B6FC  mov #124,r4
+        A 0602B6FE  mov.w =0x80,r4
+        A 0602B700  jsr @r8
+        A 0602B702  mov #3,r5
+        A 0602B704  mov.l =<addr>,r9
+        A 0602B706  jsr @r9
+      replace:
+        A 0602B710  mov.w =0x81b,r4
+        A 0602B712  mov.l =<addr>,r0
+        A 0602B714  jsr @r0
+        A 0602B716  nop
+        A 0602B718  tst r0,r0
+        A 0602B71A  bt
+        A 0602B71C  mov.w =0xa8,r4
+        A 0602B71E  jsr @r8
+        A 0602B720  mov #0,r5
+        A 0602B722  mov #0,r8
+        A 0602B724  mov r9,r12
+        B 0602B696  mov #0,r9
+        B 0602B698  mov r8,r12
+      replace:
+        A 0602B72A  mov r8,r4
+        A 0602B72C  mov r0,r9
+        B 0602B69E  mov r9,r4
+        B 0602B6A0  mov r0,r10
+      replace:
+        A 0602B730  mov r9,r10
+        A 0602B732  add r1,r10
+        A 0602B734  mov.w @r10,r1
+        B 0602B6A4  mov r10,r8
+        B 0602B6A6  add r1,r8
+        B 0602B6A8  mov.w @r8,r1
+      replace:
+        A 0602B73A  mov r8,r4
+        B 0602B6AE  mov r9,r4
+      replace:
+        A 0602B742  mov r9,r1
+        B 0602B6B6  mov r10,r1
+      replace:
+        A 0602B74A  add #1,r8
+        A 0602B74C  mov.w r1,@r10
+        B 0602B6BE  add #1,r9
+        B 0602B6C0  mov.w r1,@r8
+      replace:
+        A 0602B750  mov.b r1,@(r0,r9)
+        B 0602B6C4  mov.b r1,@(r0,r10)
+      replace:
+        A 0602B754  cmp/gt r1,r8
+        B 0602B6C8  cmp/gt r1,r9
+
+## X002.BIN S3 0602BACC -> PD 0602BA74 (similarity 0.71, 28 bytes)
+      replace:
+        A 0602BAD6  shll2 r8
+        A 0602BAD8  add r8,r8
+        B 0602BA7E  tst r0,r0
+        B 0602BA80  bt/s
+        B 0602BA82  mov r8,r1
+        B 0602BA84  shll2 r1
+        B 0602BA86  add r1,r1
+      replace:
+        A 0602BAE0  add r8,r4
+        B 0602BA8E  add r1,r4
+
+## X002.BIN S3 0602BAF0 -> PD 0602BAA0 (similarity 0.77, 36 bytes)
+      replace:
+        A 0602BAFE  shll2 r8
+        A 0602BB00  add r8,r8
+        B 0602BAAE  tst r0,r0
+        B 0602BAB0  bt/s
+        B 0602BAB2  mov r8,r1
+        B 0602BAB4  shll2 r1
+        B 0602BAB6  add r1,r1
+      replace:
+        A 0602BB04  add r8,r4
+        B 0602BABA  add r1,r4
+
+## X002.BIN S3 0602C7E4 -> PD 0602C79C (similarity 0.97, 1044 bytes)
+      replace:
+        A 0602C80A  mov.l =0x0,r1
+        B 0602C7C2  mov.l =0x1b,r1
+      replace:
+        A 0602C82E  mov.l =0x1de,r4
+        B 0602C7E6  mov.l =0x1a1,r4
+      replace:
+        A 0602C83C  mov.l =0x1e1,r4
+        B 0602C7F4  mov.l =0x1a4,r4
+      insert:
+        B 0602C86C  mov.l =<addr>,r1
+        B 0602C86E  jsr @r1
+        B 0602C870  nop
+      insert:
+        B 0602C8D8  mov.l =<addr>,r1
+        B 0602C8DA  jsr @r1
+        B 0602C8DC  nop
+      replace:
+        A 0602CAD2  mov.l =0x1de,r4
+        B 0602CA9A  mov.l =0x1a1,r4
+      replace:
+        A 0602CC78  mov.l =0x1cb,r4
+        B 0602CC40  mov.l =0x18e,r4
+      replace:
+        A 0602CC80  mov.l =0x1cf,r4
+        B 0602CC48  mov.l =0x192,r4
+      replace:
+        A 0602CC88  mov.l =0x1d3,r4
+        B 0602CC50  mov.l =0x196,r4
+      replace:
+        A 0602CC90  mov.l =0x1d6,r4
+        B 0602CC58  mov.l =0x199,r4
+      replace:
+        A 0602CC98  mov.l =0x1d7,r4
+        B 0602CC60  mov.l =0x19a,r4
+      replace:
+        A 0602CCC4  mov.l =0x1ca,r4
+        B 0602CC8C  mov.l =0x18d,r4
+      replace:
+        A 0602CCCC  mov.l =0x1cd,r4
+        B 0602CC94  mov.l =0x190,r4
+      replace:
+        A 0602CCD4  mov.l =0x1ce,r4
+        B 0602CC9C  mov.l =0x191,r4
+      replace:
+        A 0602CCDC  mov.l =0x1cf,r4
+        B 0602CCA4  mov.l =0x192,r4
+      replace:
+        A 0602CCE4  mov.l =0x1d0,r4
+        B 0602CCAC  mov.l =0x193,r4
+      replace:
+        A 0602CCEC  mov.l =0x1d1,r4
+        B 0602CCB4  mov.l =0x194,r4
+
+## X002.BIN S3 0602D1D0 -> PD 0602D120 (similarity 0.59, 288 bytes)
+      insert:
+        B 0602D124  mov.l r10,@-r15
+        B 0602D126  mov.l r11,@-r15
+      insert:
+        B 0602D12C  add r3,r15
+      replace:
+        A 0602D1E4  mov r2,r9
+        B 0602D13A  mov r2,r11
+      replace:
+        A 0602D1EA  add r1,r9
+        B 0602D140  add r1,r11
+      replace:
+        A 0602D1F0  add r3,r15
+        B 0602D146  mov r4,r10
+      replace:
+        A 0602D1F6  nop
+        B 0602D14C  mov #0,r9
+      replace:
+        A 0602D200  mov.l =0x1cc,r4
+        B 0602D156  mov.l =0x18f,r4
+      replace:
+        A 0602D210  mov.l =<addr>,r1
+        A 0602D212  jsr @r1
+        B 0602D166  mov.l =<addr>,r8
+        B 0602D168  jsr @r8
+      insert:
+        B 0602D176  jsr @r8
+        B 0602D178  mov #2,r4
+      replace:
+        A 0602D226  bf
+        B 0602D180  bt
+        B 0602D182  bra
+        B 0602D184  nop
+      replace:
+        A 0602D232  mov #0,r1
+        A 0602D234  mov.l r1,@r4
+        B 0602D190  mov.l r9,@r4
+      insert:
+        B 0602D1B0  mov.w =0x100,r1
+        B 0602D1B2  and r10,r1
+        B 0602D1B4  tst r1,r1
+        B 0602D1B6  bf/s
+        B 0602D1B8  extu.b r10,r4
+        B 0602D1BA  bra
+        B 0602D1BC  nop
+        B 0602D1BE  mov #10,r1
+        B 0602D1C0  cmp/hi r1,r4
+        B 0602D1C2  bf/s
+        B 0602D1C4  mov r4,r1
+        B 0602D1C6  bra
+        B 0602D1C8  nop
+        B 0602D1CA  add r1,r1
+        B 0602D1CC  mova
+        B 0602D1CE  mov.w @(r0,r1),r1
+        B 0602D1D0  add r1,r0
+        B 0602D1D2  jmp @r0
+        B 0602D1D4  nop
+      replace:
+        A 0602D25A  bt
+        A 0602D25C  mov.l =0x1ad,r4
+        B 0602D2FA  bt/s
+        B 0602D2FC  tst r10,r10
+        B 0602D2FE  bf
+        B 0602D300  mov.l =0x17f,r4
+        B 0602D302  mov.l =<addr>,r0
+        B 0602D304  jsr @r0
+        B 0602D306  mov #-1,r5
+        B 0602D308  mov r0,r9
+        B 0602D30A  mov.l =<addr>,r1
+        B 0602D30C  mov.l @r1,r1
+        B 0602D30E  tst r1,r1
+        B 0602D310  bt/s
+        B 0602D312  tst r9,r9
+        B 0602D314  bf
+        B 0602D316  mov.l =0x17d,r4
+        B 0602D318  mov.l =<addr>,r0
+        B 0602D31A  jsr @r0
+        B 0602D31C  mov #-1,r5
+        B 0602D31E  mov r0,r9
+        B 0602D320  mov.l =<addr>,r1
+        B 0602D322  mov.l @r1,r1
+        B 0602D324  tst r1,r1
+        B 0602D326  bt/s
+        B 0602D328  tst r9,r9
+        B 0602D32A  bf
+        B 0602D32C  mov.l =0x17b,r4
+        B 0602D32E  mov.l =<addr>,r0
+        B 0602D330  jsr @r0
+        B 0602D332  mov #-1,r5
+        B 0602D334  mov r0,r9
+        B 0602D336  mov.l =<addr>,r1
+        B 0602D338  mov.l @r1,r1
+        B 0602D33A  tst r1,r1
+        B 0602D33C  bt/s
+        B 0602D33E  tst r9,r9
+        B 0602D340  bf
+        B 0602D342  mov.l =0x17c,r4
+        B 0602D344  mov.l =<addr>,r0
+        B 0602D346  jsr @r0
+        B 0602D348  mov #-1,r5
+        B 0602D34A  mov r0,r9
+        B 0602D34C  mov.l =<addr>,r1
+        B 0602D34E  mov.l @r1,r1
+        B 0602D350  tst r1,r1
+        B 0602D352  bt/s
+        B 0602D354  tst r9,r9
+        B 0602D356  bf
+        B 0602D358  mov.l =0x171,r4
+      replace:
+        A 0602D264  mov.l =0xc8,r4
+        B 0602D360  tst r9,r9
+        B 0602D362  bf
+        B 0602D364  mov.l =0x90,r4
+      replace:
+        A 0602D276  mov #1,r8
+        A 0602D278  mov.l r8,@r1
+        B 0602D376  mov #1,r9
+        B 0602D378  mov.l r9,@r1
+      insert:
+        B 0602D37E  mov.b r1,@r2
+      replace:
+        A 0602D280  mov.l =0x191,r4
+        A 0602D282  mov.l =<addr>,r0
+        A 0602D284  jsr @r0
+        A 0602D286  mov.b r1,@r2
+        A 0602D288  mov.w =0x100,r5
+        A 0602D28A  mov.l =<addr>,r4
+        A 0602D28C  mov.l =<addr>,r0
+        A 0602D28E  jsr @r0
+        A 0602D290  nop
+        A 0602D292  mov.l =<addr>,r1
+        A 0602D294  jsr @r1
+        A 0602D296  mov #39,r4
+        A 0602D298  mov.l =<addr>,r1
+        A 0602D29A  jsr @r1
+        A 0602D29C  nop
+        A 0602D29E  mov.l =<addr>,r5
+        A 0602D2A0  mov r9,r1
+        B 0602D382  mov r11,r1
+      replace:
+        A 0602D2AA  mov.l =<addr>,r9
+        A 0602D2AC  jsr @r9
+        A 0602D2AE  mov r8,r4
+        B 0602D38C  mov.l =<addr>,r8
+        B 0602D38E  jsr @r8
+        B 0602D390  mov r9,r4
+        B 0602D392  mov.l =0x10000,r4
+        B 0602D394  mov.l =<addr>,r10
+        B 0602D396  jsr @r10
+        B 0602D398  nop
+        B 0602D39A  jsr @r8
+        B 0602D39C  mov r9,r4
+      replace:
+        A 0602D2C6  jsr @r9
+        A 0602D2C8  mov r8,r4
+        A 0602D2CA  mov.l =<addr>,r1
+        A 0602D2CC  mov #30,r5
+        A 0602D2CE  jsr @r1
+        A 0602D2D0  mov #115,r4
+        B 0602D3B4  jsr @r8
+        B 0602D3B6  mov r9,r4
+        B 0602D3B8  jsr @r10
+        B 0602D3BA  mov r9,r4
+      insert:
+        B 0602D3D2  mov.l @r15+,r11
+        B 0602D3D4  mov.l @r15+,r10
+
+## X002.BIN S3-only 0602CDC0 (168 bytes)
+## X002.BIN S3-only 0602D1A8 (22 bytes)
+## X002.BIN PD-only 0602CD88 (54 bytes)
+
+## X005.BIN S3 0603E2C8 -> PD 0603E2C8 (similarity 0.99, 2104 bytes)
+      insert:
+        B 0603EA96  bt/s
+        B 0603EA98  cmp/eq #9,r0
+      replace:
+        A 0603EA9A  mov r3,r1
+        B 0603EA9E  mov.l =<addr>,r13
+        B 0603EAA0  mov.l @r13,r1
+      replace:
+        A 0603EA9E  mov.b @r1,r0
+        B 0603EAA4  mov.b @r1,r2
+        B 0603EAA6  mov #64,r0
+        B 0603EAA8  or r0,r2
+      replace:
+        A 0603EAA2  or #64,r0
+        B 0603EAAC  mov.b r2,@r1
+
+## X006.BIN S3 06045B28 -> PD 06045B28 (similarity 0.98, 382 bytes)
+      insert:
+        B 06045B34  jsr @r1
+        B 06045B36  add #-36,r15
+        B 06045B38  mov.l =<addr>,r1
+      replace:
+        A 06045B3C  bt/s
+        A 06045B3E  add #-36,r15
+        A 06045B40  mov.l =<addr>,r1
+        A 06045B42  jsr @r1
+        A 06045B44  nop
+        B 06045B42  bt
+
+## X007.BIN S3 060594CC -> PD 06059458 (similarity 0.95, 146 bytes)
+      replace:
+        A 0605954E  mov.l =0x1de,r4
+        B 060594DA  mov.l =0x1a1,r4
+      insert:
+        B 060594F0  mov.l =<addr>,r0
+        B 060594F2  jsr @r0
+        B 060594F4  nop
+      replace:
+        A 06059584  mov.l =0x97e,r4
+        B 06059516  mov.l =0x86f,r4
+
+## X007.BIN S3 0605A1D0 -> PD 0605A164 (similarity 0.97, 2766 bytes)
+      replace:
+        A 0605A1E0  mov.w =0xff5c,r3
+        B 0605A174  mov.w =0xfef8,r3
+      insert:
+        B 0605A1AA  mov.l =<addr>,r0
+        B 0605A1AC  jsr @r0
+        B 0605A1AE  nop
+      replace:
+        A 0605A260  mov.l =0x1d5,r4
+        B 0605A1FA  mov.l =0x198,r4
+      replace:
+        A 0605A32C  bt/s
+        B 0605A2C6  bt
+      insert:
+        B 0605A2DE  mov.w =0x100,r2
+        B 0605A2E0  bra
+      delete:
+        A 0605A346  mov.w =0x100,r2
+      insert:
+        B 0605A35A  mov.b @(r0,r2),r4
+      delete:
+        A 0605A34C  bra
+        A 0605A34E  mov.b @(r0,r2),r4
+      replace:
+        A 0605A572  mov.w =0xa0,r13
+        B 0605A50E  mov.w =0x104,r13
+      replace:
+        A 0605A5BC  mov.w =0xa0,r0
+        B 0605A558  mov.w =0x104,r0
+      replace:
+        A 0605A5C6  mov.w =0xa0,r0
+        B 0605A562  mov.w =0x104,r0
+      replace:
+        A 0605A5CE  mov.w =0xa0,r13
+        B 0605A56A  mov.w =0x104,r13
+      replace:
+        A 0605A600  mov.w =0xa0,r0
+        B 0605A59C  mov.w =0x104,r0
+      replace:
+        A 0605A63A  mov.w =0xa0,r13
+        B 0605A5D6  mov.w =0x104,r13
+      replace:
+        A 0605A64E  mov.w =0xa0,r13
+        B 0605A5EA  mov.w =0x104,r13
+      replace:
+        A 0605A712  mov.w =0xa0,r0
+        B 0605A6AE  mov.w =0x104,r0
+      replace:
+        A 0605A718  mov.w =0xa0,r0
+        B 0605A6B4  mov.w =0x104,r0
+      replace:
+        A 0605A7F0  mov.l =<addr>,r0
+        A 0605A7F2  jsr @r0
+        B 0605A78C  mov.l =<addr>,r13
+        B 0605A78E  jsr @r13
+      replace:
+        A 0605A7F6  mov.l =<addr>,r0
+        A 0605A7F8  jsr @r0
+        B 0605A792  mov.l =<addr>,r1
+        B 0605A794  jsr @r1
+        B 0605A796  mov r10,r4
+        B 0605A798  mov.l =<addr>,r1
+        B 0605A79A  mov.w =0x104,r0
+        B 0605A79C  mov.l @(r0,r15),r4
+        B 0605A79E  jsr @r1
+        B 0605A7A0  mov #1,r5
+        B 0605A7A2  mov.l =<addr>,r13
+        B 0605A7A4  jsr @r13
+      insert:
+        B 0605A7B6  mov.l =<addr>,r1
+        B 0605A7B8  jsr @r1
+        B 0605A7BA  mov r10,r4
+        B 0605A7BC  bra
+        B 0605A7BE  nop
+      replace:
+        A 0605A882  mov.w =0xa0,r0
+        B 0605A842  mov.w =0x104,r0
+      replace:
+        A 0605A8D6  mov.w =0x9c,r13
+        B 0605A896  mov.w =0x100,r13
+      replace:
+        A 0605A8F4  mov.w =0x9c,r13
+        B 0605A8B4  mov.w =0x100,r13
+      replace:
+        A 0605A904  mov.w =0xa0,r13
+        B 0605A8C4  mov.w =0x104,r13
+      replace:
+        A 0605A96E  mov.w =0xa0,r13
+        B 0605A92E  mov.w =0x104,r13
+      replace:
+        A 0605A9A6  mov.w =0xa0,r0
+        B 0605A966  mov.w =0x104,r0
+      replace:
+        A 0605AAD0  mov.w =0xa0,r13
+        B 0605AA90  mov.w =0x104,r13
+      replace:
+        A 0605AAEE  mov.l =0x1cd,r4
+        B 0605AAAE  mov.l =0x190,r4
+      replace:
+        A 0605AAF4  mov.l =0x1ce,r4
+        B 0605AAB4  mov.l =0x191,r4
+      replace:
+        A 0605AAFC  mov.l =0x1cf,r4
+        B 0605AABC  mov.l =0x192,r4
+      replace:
+        A 0605AB44  mov.w =0xa0,r0
+        B 0605AB04  mov.w =0x104,r0
+      replace:
+        A 0605AC48  mov.w =0xa0,r13
+        B 0605AC08  mov.w =0x104,r13
+      replace:
+        A 0605ADB8  mov.l =0x1bf,r4
+        B 0605AD78  mov.l =0x182,r4
+      replace:
+        A 0605AE84  mov.l =0x954,r4
+        B 0605AE44  mov.l =0x845,r4
+      replace:
+        A 0605AFAA  mov.w =0xa4,r3
+        B 0605AF6A  mov.w =0x108,r3
+
+## X007.BIN S3-only 06056698 (156 bytes)
+
+## X008.BIN S3 06059F24 -> PD 06059F24 (similarity 0.92, 208 bytes)
+      replace:
+        A 06059FD0  mov r3,r1
+        A 06059FD2  add #44,r1
+        A 06059FD4  mov #0,r2
+        A 06059FD6  mov.w r2,@r1
+        A 06059FD8  mov r3,r1
+        A 06059FDA  add #46,r1
+        A 06059FDC  mov.w r2,@r1
+        B 06059FD0  mov r3,r2
+        B 06059FD2  add #44,r2
+        B 06059FD4  mov #0,r1
+        B 06059FD6  mov.w r1,@r2
+        B 06059FD8  add #46,r3
+        B 06059FDA  mov.w @r3,r1
+        B 06059FDC  mov.w =0x4000,r2
+        B 06059FDE  or r2,r1
+        B 06059FE0  mov.w r1,@r3
+
+## X011.BIN S3 0606B6A4 -> PD 0606B6A4 (similarity 0.92, 208 bytes)
+      replace:
+        A 0606B750  mov r3,r1
+        A 0606B752  add #44,r1
+        A 0606B754  mov #0,r2
+        A 0606B756  mov.w r2,@r1
+        A 0606B758  mov r3,r1
+        A 0606B75A  add #46,r1
+        A 0606B75C  mov.w r2,@r1
+        B 0606B750  mov r3,r2
+        B 0606B752  add #44,r2
+        B 0606B754  mov #0,r1
+        B 0606B756  mov.w r1,@r2
+        B 0606B758  add #46,r3
+        B 0606B75A  mov.w @r3,r1
+        B 0606B75C  mov.w =0x4000,r2
+        B 0606B75E  or r2,r1
+        B 0606B760  mov.w r1,@r3
+
+## X012.BIN S3 0607337C -> PD 0607337C (similarity 0.88, 118 bytes)
+      insert:
+        B 06073384  mov.l r12,@-r15
+      replace:
+        A 0607338A  exts.w r4,r4
+        B 0607338C  exts.w r4,r12
+      insert:
+        B 06073390  mov #-84,r5
+      replace:
+        A 06073390  mov #-84,r5
+        B 06073394  mov r12,r4
+      insert:
+        B 060733EA  mov.l =<addr>,r0
+        B 060733EC  mov #-8,r5
+        B 060733EE  jsr @r0
+        B 060733F0  mov r12,r4
+        B 060733F2  cmp/eq #73,r0
+        B 060733F4  bf/s
+        B 060733F6  mov #2,r1
+        B 060733F8  mov.w r1,@r9
+      insert:
+        B 060733FC  mov.l @r15+,r12
+
+## X012.BIN S3 06075F88 -> PD 06075F88 (similarity 0.61, 60 bytes)
+      replace:
+        A 06075F8E  mov.l @r1,r3
+        A 06075F90  mov r3,r1
+        A 06075F92  add #24,r1
+        A 06075F94  mov.w @r1,r2
+        A 06075F96  mov #109,r1
+        A 06075F98  cmp/gt r1,r2
+        A 06075F9A  bf/s
+        B 06075F8E  mov.l @r1,r1
+      delete:
+        A 06075F9E  mov.w =0x102,r0
+        A 06075FA0  mov.b @(r0,r3),r1
+        A 06075FA2  extu.b r1,r1
+        A 06075FA4  cmp/eq r1,r4
+        A 06075FA6  bf/s
+        A 06075FA8  mov #0,r0
+        A 06075FAA  mov.l =<addr>,r1
+        A 06075FAC  mov.l @r1,r1
+      insert:
+        B 06075F9E  lds.l @r15+,pr
+      delete:
+        A 06075FBE  lds.l @r15+,pr
+
+## X012.BIN S3 06076968 -> PD 06076944 (similarity 0.96, 392 bytes)
+      insert:
+        B 06076A42  mov.l =<addr>,r8
+      replace:
+        A 06076A68  mov.l =<addr>,r12
+        A 06076A6A  jsr @r12
+        B 06076A46  jsr @r8
+      replace:
+        A 06076A72  jsr @r12
+        B 06076A4E  jsr @r8
+      insert:
+        B 06076A52  mov r0,r8
+      replace:
+        A 06076A7A  mov.b @r1,r1
+        B 06076A58  mov.b @r1,r0
+      replace:
+        A 06076A7E  and r1,r10
+        B 06076A5C  and r0,r10
+      replace:
+        A 06076A86  mov r0,r8
+        B 06076A64  mov.l @(24,r15),r1
+      delete:
+        A 06076D18  mov.l @(24,r15),r1
+
+## X013.BIN S3 0608030C -> PD 0608030C (similarity 0.83, 698 bytes)
+      delete:
+        A 06080318  mov.l r14,@-r15
+      replace:
+        A 0608041A  mov.l @r9,r1
+        A 0608041C  mov r1,r0
+        B 06080418  mov.l @r9,r2
+        B 0608041A  mov r2,r0
+      replace:
+        A 06080420  bt
+        B 0608041E  bt/s
+        B 06080420  mov #127,r1
+        B 06080422  cmp/gt r1,r2
+        B 06080424  bf
+      replace:
+        A 06080426  mov r1,r4
+        B 0608042A  mov r2,r4
+      delete:
+        A 060804EA  mov #0,r12
+      replace:
+        A 060804EE  mov.w =0xa4,r14
+        A 060804F0  mov.w =0xa6,r13
+        B 060804F0  mov #0,r9
+        B 060804F2  mov.w =0xa4,r13
+        B 060804F4  mov #1,r12
+      replace:
+        A 060804F6  mov.l @r1,r9
+        B 060804FA  mov.l @r1,r8
+      replace:
+        A 060804FC  mov.w r1,@(r0,r9)
+        B 06080500  mov.w r1,@(r0,r8)
+      replace:
+        A 06080500  cmp/gt r1,r10
+        B 06080504  cmp/gt r1,r9
+      replace:
+        A 06080504  mov r10,r12
+        B 06080508  mov r9,r10
+      replace:
+        A 0608050C  cmp/gt r1,r10
+        B 06080510  cmp/gt r1,r9
+      replace:
+        A 06080510  mov r10,r12
+        A 06080512  add #68,r12
+        B 06080514  mov r9,r10
+        B 06080516  add #68,r10
+      replace:
+        A 06080518  mov r12,r4
+        A 0608051A  mov r0,r8
+        A 0608051C  tst r8,r8
+        A 0608051E  bt/s
+        B 0608051C  mov r10,r4
+        B 0608051E  mov r0,r7
+        B 06080520  tst r7,r7
+        B 06080522  bf/s
+      replace:
+        A 06080522  add r9,r3
+        A 06080524  mov.w r12,@r3
+        B 06080526  bra
+        B 06080528  nop
+        B 0608052A  add r8,r3
+        B 0608052C  mov.w r10,@r3
+      replace:
+        A 0608057E  mov.w =0xa2,r0
+        A 06080580  mov.b @(r0,r8),r1
+        B 06080586  mov.w =0xa2,r1
+        B 06080588  mov.b @(r0,r1),r1
+      replace:
+        A 06080588  mov r8,r0
+        A 0608058A  mov.b @(r0,r14),r1
+        B 06080590  mov.b @(r0,r13),r1
+      replace:
+        A 060805BA  mov.b @(r0,r13),r1
+        B 060805C0  mov.w =0xa6,r1
+        B 060805C2  mov.b @(r0,r1),r1
+      replace:
+        A 060805D2  mov r8,r1
+        B 060805DA  mov #127,r1
+        B 060805DC  cmp/gt r1,r10
+        B 060805DE  bf/s
+        B 060805E0  mov #0,r1
+        B 060805E2  mov r7,r1
+      replace:
+        A 060805D6  mov.b @r1,r1
+        A 060805D8  extu.b r1,r2
+        B 060805E6  mov.b @r1,r2
+        B 060805E8  extu.b r2,r3
+        B 060805EA  cmp/eq r13,r3
+        B 060805EC  bt/s
+        B 060805EE  mov r2,r1
+        B 060805F0  add #-73,r1
+        B 060805F2  extu.b r1,r1
+        B 060805F4  cmp/hi r12,r1
+        B 060805F6  bf
+      replace:
+        A 060805DC  cmp/eq r1,r2
+        B 060805FA  cmp/eq r1,r3
+      replace:
+        A 060805E0  cmp/eq r13,r2
+        A 060805E2  bt
+        A 060805E4  mov.w =0xa2,r0
+        A 060805E6  cmp/eq r0,r2
+        A 060805E8  bt
+        A 060805EA  mov.w =0xb9,r1
+        A 060805EC  cmp/eq r1,r2
+        A 060805EE  bt
+        A 060805F0  mov.w =0xbb,r1
+        A 060805F2  cmp/eq r1,r2
+        B 060805FE  mov r2,r1
+        B 06080600  add #-75,r1
+        B 06080602  extu.b r1,r1
+        B 06080604  cmp/hi r12,r1
+        B 06080606  bf/s
+        B 06080608  mov r3,r0
+        B 0608060A  cmp/eq #77,r0
+      replace:
+        A 060805F6  cmp/eq r14,r2
+        A 060805F8  bf
+        A 060805FA  mov.l =<addr>,r0
+        A 060805FC  jsr @r0
+        A 060805FE  mov #0,r4
+        A 06080600  tst r0,r0
+        B 0608060E  mov r2,r1
+        B 06080610  add #-123,r1
+        B 06080612  extu.b r1,r1
+        B 06080614  cmp/hi r12,r1
+        B 06080616  bf/s
+        B 06080618  mov r2,r1
+        B 0608061A  add #-125,r1
+        B 0608061C  extu.b r1,r1
+        B 0608061E  cmp/hi r12,r1
+        B 06080620  bf/s
+        B 06080622  cmp/eq #127,r0
+      replace:
+        A 06080606  add r8,r1
+        B 06080628  add r7,r1
+      insert:
+        B 0608062E  bra
+      replace:
+        A 0608060E  add #1,r10
+        B 06080670  mov.w =0x9a,r0
+        B 06080672  mov.b r1,@(r0,r7)
+        B 06080674  add #1,r9
+      replace:
+        A 06080612  cmp/gt r1,r10
+        B 06080678  cmp/gt r1,r9
+      delete:
+        A 06080622  mov.l @r15+,r14
+
+## X013.BIN S3 060810B8 -> PD 060810D8 (similarity 0.84, 146 bytes)
+      replace:
+        A 060810F6  mov.l =0x919,r12
+        B 06081116  mov.l =0x80a,r12
+      replace:
+        A 060810FE  mov.l =<addr>,r3
+        A 06081100  jsr @r3
+        B 0608111E  mov.l =<addr>,r2
+        B 06081120  jsr @r2
+      replace:
+        A 06081104  mov.w =0x82,r1
+        A 06081106  mov r11,r2
+        A 06081108  add r1,r2
+        A 0608110A  mov.w @r2,r1
+        A 0608110C  sub r8,r1
+        A 0608110E  mov.w r1,@r2
+        A 06081110  exts.w r1,r1
+        B 06081124  neg r8,r5
+        B 06081126  mov.l =<addr>,r0
+        B 06081128  jsr @r0
+        B 0608112A  mov r9,r4
+        B 0608112C  mov.w =0x82,r0
+        B 0608112E  mov.w @(r0,r11),r1
+      replace:
+        A 0608112A  mov.l =<addr>,r3
+        A 0608112C  jsr @r3
+        B 06081148  mov.l =<addr>,r2
+        B 0608114A  jsr @r2
+
+## X013.BIN S3 0608443C -> PD 0608445C (similarity 0.83, 294 bytes)
+      replace:
+        A 06084470  mov.l =0x8c6,r5
+        B 06084490  mov.l =0x7b7,r5
+      replace:
+        A 0608449E  mov.l =0x8d8,r5
+        B 060844BE  mov.l =0x7c9,r5
+      replace:
+        A 060844C6  mov.l =0x8da,r5
+        B 060844E6  mov.l =0x7cb,r5
+      replace:
+        A 060844F0  mov.l =0x8be,r5
+        B 06084510  mov.l =0x7af,r5
+      delete:
+        A 060844F4  mov.l =<addr>,r10
+      delete:
+        A 060844FA  jsr @r10
+        A 060844FC  exts.w r6,r6
+        A 060844FE  mov.l =<addr>,r9
+        A 06084500  mov.w @r9,r0
+        A 06084502  cmp/eq #68,r0
+        A 06084504  bf/s
+        A 06084506  cmp/eq #36,r0
+        A 06084508  mov.l =<addr>,r8
+        A 0608450A  mov.l =<addr>,r1
+        A 0608450C  mov.l @r8,r5
+        A 0608450E  mov #36,r4
+        A 06084510  jsr @r1
+        A 06084512  exts.w r5,r5
+        A 06084514  mov.l =0x8f3,r4
+      replace:
+        A 0608451A  exts.w r4,r4
+        A 0608451C  mov #1,r6
+        A 0608451E  mov.l @r8,r5
+        A 06084520  mov #64,r4
+        A 06084522  jsr @r10
+        A 06084524  exts.w r5,r5
+        A 06084526  mov.w @r9,r0
+        B 0608451C  exts.w r6,r6
+        B 0608451E  mov.l =<addr>,r8
+        B 06084520  mov.w @r8,r0
+        B 06084522  cmp/eq #68,r0
+        B 06084524  bf
+        B 06084526  mov.l =<addr>,r0
+        B 06084528  jsr @r0
+        B 0608452A  movt r4
+        B 0608452C  mov.w @r8,r0
+      replace:
+        A 06084532  mov.w @r9,r0
+        B 06084538  mov.w @r8,r0
+      replace:
+        A 06084546  mov.w @r9,r0
+        B 0608454C  mov.w @r8,r0
+      insert:
+        B 0608455E  mov.w @r8,r0
+        B 06084560  cmp/eq #76,r0
+        B 06084562  bf
+        B 06084564  mov.l =<addr>,r1
+        B 06084566  jsr @r1
+        B 06084568  movt r4
+
+## X013.BIN S3 06085458 -> PD 060852DC (similarity 0.93, 324 bytes)
+      insert:
+        B 060852F0  mov #0,r10
+      insert:
+        B 060852FC  mov.l =<addr>,r1
+        B 060852FE  mov.w @r1,r1
+        B 06085300  cmp/pl r1
+        B 06085302  bf/s
+      delete:
+        A 06085478  mov.l =<addr>,r1
+        A 0608547A  mov.w @r1,r0
+        A 0608547C  cmp/eq #1,r0
+        A 0608547E  bf/s
+        A 06085480  mov #0,r10
+      replace:
+        A 060854BA  mov.w @r3,r0
+        A 060854BC  cmp/eq #1,r0
+        B 0608533E  mov.w @r3,r1
+        B 06085340  cmp/pl r1
+      replace:
+        A 060854FA  mov.w @r1,r0
+        A 060854FC  cmp/eq #1,r0
+        B 0608537E  mov.w @r1,r1
+        B 06085380  cmp/pl r1
+      replace:
+        A 0608553E  mov.l =0x8e9,r4
+        B 060853C2  mov.l =0x7da,r4
+      replace:
+        A 06085582  mov.l =0x8ea,r4
+        B 06085406  mov.l =0x7db,r4
+
+## X013.BIN S3 06085A18 -> PD 0608589C (similarity 0.81, 294 bytes)
+      replace:
+        A 06085A30  bt
+        B 060858B4  bf
+        B 060858B6  bra
+        B 060858B8  nop
+      insert:
+        B 060858E6  jsr @r1
+        B 060858E8  nop
+      replace:
+        A 06085A60  nop
+        B 060858EC  mov.b @r10,r1
+      insert:
+        B 060858F4  jsr @r1
+        B 060858F6  nop
+      replace:
+        A 06085A6A  nop
+        B 060858FA  mov.b @r10,r1
+      insert:
+        B 06085902  jsr @r1
+        B 06085904  nop
+      replace:
+        A 06085A74  nop
+        B 06085908  mov.b @r10,r1
+      insert:
+        B 06085910  jsr @r1
+        B 06085912  nop
+      replace:
+        A 06085A7E  nop
+        B 06085916  mov.b @r10,r1
+      insert:
+        B 0608591E  jsr @r1
+        B 06085920  nop
+      replace:
+        A 06085A88  nop
+        B 06085924  mov.b @r10,r1
+      replace:
+        A 06085A92  nop
+        B 0608592E  mov #0,r4
+      replace:
+        A 06085A9C  nop
+        B 06085938  mov #0,r4
+      replace:
+        A 06085AA6  nop
+        B 06085942  mov #0,r4
+      insert:
+        B 0608594A  bra
+        B 0608594C  mov #0,r4
+        B 0608594E  bf
+        B 06085950  mov.l =<addr>,r1
+      replace:
+        A 06085AB0  mov #0,r4
+        B 06085954  nop
+      delete:
+        A 06085AB6  bf
+        A 06085AB8  mov.l =<addr>,r1
+        A 06085ABA  bra
+        A 06085ABC  nop
+      insert:
+        B 06085968  jsr @r1
+        B 0608596A  nop
+      replace:
+        A 06085ACE  nop
+        B 0608596E  mov.b @r10,r1
+      insert:
+        B 06085976  jsr @r1
+        B 06085978  nop
+      insert:
+        B 0608597C  mov.b @r10,r1
+        B 0608597E  bf/s
+        B 06085980  cmp/eq #76,r0
+        B 06085982  mov.l =<addr>,r1
+        B 06085984  jsr @r1
+      replace:
+        A 06085ADA  bf
+        B 06085988  bra
+        B 0608598A  mov.b @r10,r1
+        B 0608598C  bf/s
+        B 0608598E  movt r4
+      replace:
+        A 06085AF2  mov.l =0x8d1,r4
+        B 060859A6  mov.l =0x7c2,r4
+      replace:
+        A 06085B22  bf
+        B 060859D6  bt
+        B 060859D8  bra
+        B 060859DA  nop
+
+## X013.BIN S3 06085D00 -> PD 06085BBC (similarity 0.89, 104 bytes)
+      replace:
+        A 06085D3A  extu.b r1,r0
+        A 06085D3C  cmp/eq #6,r0
+        A 06085D3E  bt/s
+        A 06085D40  mov #1,r6
+        B 06085BF6  mov #1,r2
+        B 06085BF8  add #-5,r1
+        B 06085BFA  extu.b r1,r1
+        B 06085BFC  cmp/hi r2,r1
+        B 06085BFE  bf/s
+        B 06085C00  movt r6
+      replace:
+        A 06085D56  mov.l =0x8f3,r4
+        B 06085C16  mov.l =0x7e4,r4
+
+## X013.BIN S3-only 06085010 (350 bytes)
+## X013.BIN PD-only 06085024 (16 bytes)
+## X013.BIN PD-only 06086838 (96 bytes)
+
+## X014.BIN S3 060892C8 -> PD 0608934C (similarity 0.88, 700 bytes)
+      insert:
+        B 060893B8  mov.l @r1,r2
+        B 060893BA  mov.w =0x10b,r0
+        B 060893BC  mov.b @(r0,r2),r1
+        B 060893BE  tst r1,r1
+        B 060893C0  bt/s
+        B 060893C2  tst r2,r2
+        B 060893C4  mov.l =0x1300000,r10
+        B 060893C6  mov.l =0x300000,r11
+        B 060893C8  bt/s
+        B 060893CA  mov r2,r1
+        B 060893CC  add #70,r1
+        B 060893CE  mov.w @r1,r2
+        B 060893D0  mov.w =0x207f,r1
+        B 060893D2  cmp/eq r1,r2
+        B 060893D4  bt
+        B 060893D6  mov.l =<addr>,r1
+      delete:
+        A 06089336  mov.w =0x10b,r0
+        A 06089338  mov.b @(r0,r1),r1
+      insert:
+        B 060893DE  add #70,r1
+        B 060893E0  bra
+        B 060893E2  nop
+        B 060893E4  mov.w @r1,r2
+        B 060893E6  mov.w =0x207f,r1
+        B 060893E8  cmp/eq r1,r2
+        B 060893EA  bt/s
+      replace:
+        A 06089344  mov.l =0x1300000,r10
+        A 06089346  mov.l =0x300000,r11
+        B 060893F2  mov.l =0x800000,r10
+        B 060893F4  mov.l =0x400000,r11
+      replace:
+        A 0608934A  nop
+        A 0608934C  bf
+        B 060893F8  tst r14,r14
+        B 060893FA  bf/s
+        B 060893FC  mov r2,r0
+      delete:
+        A 06089354  mov r2,r0
+      replace:
+        A 0608938E  bf
+        B 0608943C  bf/s
+        B 0608943E  mov r4,r0
+      delete:
+        A 06089394  mov r4,r0
+      replace:
+        A 0608953C  mov.l @r1,r2
+        A 0608953E  tst r2,r2
+        A 06089540  bt
+        A 06089542  mov r2,r0
+        A 06089544  mov.w =0x1a7,r1
+        A 06089546  mov.b @(r0,r1),r1
+        B 060895E8  mov.l @r1,r1
+      insert:
+        B 060895EC  bt/s
+        B 060895EE  add #70,r1
+        B 060895F0  mov.w @r1,r2
+        B 060895F2  mov.w =0x20a4,r1
+        B 060895F4  cmp/eq r1,r2
+        B 060895F6  bf/s
+        B 060895F8  mov #0,r3
+        B 060895FA  movt r3
+        B 060895FC  mov.w =0x2049,r1
+        B 060895FE  cmp/eq r1,r2
+        B 06089600  bf
+        B 06089602  movt r3
+        B 06089604  mov.w =0x204a,r1
+        B 06089606  cmp/eq r1,r2
+        B 06089608  bf
+        B 0608960A  movt r3
+        B 0608960C  mov.w =0x2091,r1
+        B 0608960E  cmp/eq r1,r2
+        B 06089610  bf
+        B 06089612  movt r3
+        B 06089614  mov.w =0x204b,r1
+        B 06089616  cmp/eq r1,r2
+        B 06089618  bf
+        B 0608961A  movt r3
+        B 0608961C  mov.w =0x207b,r1
+        B 0608961E  cmp/eq r1,r2
+        B 06089620  bf
+        B 06089622  movt r3
+        B 06089624  mov.w =0x207c,r1
+        B 06089626  cmp/eq r1,r2
+        B 06089628  bf
+        B 0608962A  movt r3
+        B 0608962C  mov.w =0x207e,r1
+        B 0608962E  cmp/eq r1,r2
+        B 06089630  bf
+        B 06089632  movt r3
+        B 06089634  mov.w =0x207f,r1
+        B 06089636  cmp/eq r1,r2
+        B 06089638  bf
+        B 0608963A  movt r3
+        B 0608963C  tst r3,r3
+      replace:
+        A 0608954E  mov.l =0xff800000,r1
+        B 06089642  mov.l =0xffec0000,r1
+      replace:
+        A 06089552  mov.l =0x800000,r11
+        B 06089646  mov.l =0x140000,r11
+
+## X014.BIN S3 0608AC48 -> PD 0608AD14 (similarity 0.98, 530 bytes)
+      delete:
+        A 0608AC52  mov.l =<addr>,r0
+        A 0608AC54  jsr @r0
+        A 0608AC56  nop
+        A 0608AC58  mov.l =<addr>,r1
+        A 0608AC5A  mov #9,r6
+        A 0608AC5C  mov #10,r5
+        A 0608AC5E  jsr @r1
+        A 0608AC60  mov r0,r4
+      delete:
+        A 0608AC70  mov.l =<addr>,r1
+        A 0608AC72  jsr @r1
+        A 0608AC74  nop
+
+## X014.BIN S3 0608B984 -> PD 0608BA2C (similarity 0.89, 426 bytes)
+      replace:
+        A 0608BA1E  mov r0,r2
+        B 0608BAC6  mov r0,r8
+      insert:
+        B 0608BAD0  mov r10,r1
+        B 0608BAD2  bra
+        B 0608BAD4  mov #90,r0
+        B 0608BAD6  add #70,r1
+        B 0608BAD8  mov.w @r1,r2
+        B 0608BADA  mov.w =0x207f,r1
+        B 0608BADC  cmp/eq r1,r2
+        B 0608BADE  bf/s
+      replace:
+        A 0608BA2C  cmp/gt r0,r2
+        B 0608BAE4  cmp/gt r0,r8
+      replace:
+        A 0608BA30  mov r0,r2
+        B 0608BAE8  mov r0,r8
+      replace:
+        A 0608BA74  mov #30,r2
+        B 0608BB2C  mov #30,r8
+      replace:
+        A 0608BA84  cmp/gt r1,r2
+        B 0608BB3C  cmp/gt r1,r8
+      replace:
+        A 0608BA88  mov #20,r2
+        B 0608BB40  mov #20,r8
+      replace:
+        A 0608BA92  mov #0,r2
+        B 0608BB4A  mov #0,r8
+      replace:
+        A 0608BA98  mov #0,r2
+        B 0608BB50  mov #0,r8
+      replace:
+        A 0608BA9E  mov #0,r2
+        B 0608BB56  mov #0,r8
+      replace:
+        A 0608BAA4  mov #0,r2
+        B 0608BB5C  mov #0,r8
+      replace:
+        A 0608BAAA  mov #0,r2
+        B 0608BB62  mov #0,r8
+      replace:
+        A 0608BAB0  mov #0,r2
+        B 0608BB68  mov #0,r8
+        B 0608BB6A  cmp/eq #74,r0
+        B 0608BB6C  bf
+        B 0608BB6E  mov #0,r8
+        B 0608BB70  cmp/eq #75,r0
+        B 0608BB72  bf
+        B 0608BB74  mov #0,r8
+        B 0608BB76  mov.l =<addr>,r1
+        B 0608BB78  mov #12,r6
+        B 0608BB7A  mov #10,r5
+        B 0608BB7C  jsr @r1
+        B 0608BB7E  mov r8,r4
+      replace:
+        A 0608BAB6  mov r2,r4
+        B 0608BB84  mov r8,r4
+      replace:
+        A 0608BB08  mov.l =0x19c,r4
+        B 0608BBD6  mov.l =0x160,r4
+
+## X014.BIN S3 0608DD08 -> PD 0608DDD8 (similarity 0.90, 374 bytes)
+      insert:
+        B 0608DE9E  mov.w =0x204b,r4
+        B 0608DEA0  cmp/eq r4,r2
+        B 0608DEA2  bf
+        B 0608DEA4  movt r10
+        B 0608DEA6  mov.w =0x207b,r5
+        B 0608DEA8  cmp/eq r5,r2
+        B 0608DEAA  bf
+        B 0608DEAC  movt r10
+        B 0608DEAE  mov.w =0x207e,r6
+        B 0608DEB0  cmp/eq r6,r2
+        B 0608DEB2  bf
+        B 0608DEB4  movt r10
+        B 0608DEB6  mov.w =0x207f,r7
+        B 0608DEB8  cmp/eq r7,r2
+        B 0608DEBA  bf
+        B 0608DEBC  movt r10
+        B 0608DEBE  mov.w =0x2091,r3
+        B 0608DEC0  cmp/eq r3,r2
+        B 0608DEC2  bf
+        B 0608DEC4  movt r10
+        B 0608DEC6  mov.l =<addr>,r1
+        B 0608DEC8  mov.l @r1,r1
+        B 0608DECA  add #70,r1
+        B 0608DECC  mov.w @r1,r1
+        B 0608DECE  cmp/eq r4,r1
+        B 0608DED0  bf
+        B 0608DED2  mov #0,r10
+        B 0608DED4  cmp/eq r5,r1
+        B 0608DED6  bf
+        B 0608DED8  mov #0,r10
+        B 0608DEDA  cmp/eq r6,r1
+        B 0608DEDC  bf
+        B 0608DEDE  mov #0,r10
+        B 0608DEE0  bra
+        B 0608DEE2  cmp/eq r7,r1
+        B 0608DF14  bf
+        B 0608DF16  mov #0,r10
+        B 0608DF18  cmp/eq r3,r1
+        B 0608DF1A  bf
+        B 0608DF1C  mov #0,r10
+
+## X014.BIN S3 060900F8 -> PD 06090014 (similarity 0.56, 180 bytes)
+      delete:
+        A 06090108  add #-4,r15
+      replace:
+        A 0609010C  mov.l @(36,r15),r9
+        B 06090026  mov.l @(32,r15),r9
+      replace:
+        A 06090110  extu.w r7,r7
+        A 06090112  mov.l r7,@r15
+        B 0609002A  extu.w r7,r14
+      replace:
+        A 06090116  mov.l =<addr>,r12
+        A 06090118  mov #31,r13
+        A 0609011A  mov r13,r14
+        A 0609011C  mov.w =0x8000,r11
+        B 0609002E  mov.l =<addr>,r11
+        B 06090030  mov #31,r12
+        B 06090032  mov r12,r13
+      replace:
+        A 06090120  sub r9,r14
+        B 06090036  sub r9,r13
+      replace:
+        A 0609012E  jsr @r12
+        B 06090044  jsr @r11
+      delete:
+        A 06090138  mov.l @r15,r1
+      insert:
+        B 06090050  mov r14,r1
+      replace:
+        A 06090140  mov r14,r5
+        A 06090142  jsr @r12
+        B 06090056  mov r13,r5
+        B 06090058  jsr @r11
+      delete:
+        A 06090148  mov.l =<addr>,r1
+        A 0609014A  mov.l @r1,r1
+        A 0609014C  add #26,r1
+        A 0609014E  mov.w @r1,r2
+        A 06090150  mov.l =0x1ac,r1
+        A 06090152  cmp/eq r1,r2
+        A 06090154  bf/s
+      replace:
+        A 0609015A  rotl r1
+        A 0609015C  movt r1
+        A 0609015E  mov r4,r3
+        A 06090160  add r1,r3
+        A 06090162  shar r3
+        A 06090164  mov r3,r2
+        A 06090166  shll8 r2
+        B 06090062  shll8 r1
+        B 06090064  shll2 r1
+        B 06090066  mov r4,r2
+      replace:
+        A 0609016A  mov r4,r1
+        A 0609016C  shll2 r1
+        A 0609016E  add r1,r1
+        A 06090170  shll2 r1
+        A 06090172  or r11,r1
+        A 06090174  or r1,r2
+        A 06090176  bra
+        B 0609006A  add r2,r2
+        B 0609006C  shll2 r2
+        B 0609006E  mov.w =0x8000,r3
+      replace:
+        A 0609017A  mov r4,r2
+        A 0609017C  shll8 r2
+        A 0609017E  shll2 r2
+        A 06090180  mov r4,r1
+        A 06090182  shll2 r1
+        A 06090184  add r1,r1
+        A 06090186  shll2 r1
+        A 06090188  or r11,r1
+        A 0609018A  or r1,r2
+        A 0609018C  or r4,r2
+        A 0609018E  mov.w r2,@r6
+        B 06090072  or r2,r1
+        B 06090074  or r4,r1
+        B 06090076  mov.w r1,@r6
+      replace:
+        A 06090192  cmp/gt r13,r7
+        B 0609007A  cmp/gt r12,r7
+      delete:
+        A 06090198  add #4,r15
+
+## X014.BIN S3 060901BC -> PD 06090198 (similarity 0.89, 550 bytes)
+      insert:
+        B 060901A8  mov r4,r10
+        B 060901AA  mov.l =<addr>,r1
+        B 060901AC  mov.l @r1,r1
+        B 060901AE  mov.l =<addr>,r0
+        B 060901B0  add #24,r1
+        B 060901B2  jsr @r0
+        B 060901B4  mov.w @r1,r5
+        B 060901B6  mov r0,r10
+      replace:
+        A 060901D0  mov r4,r14
+        B 060901BC  mov r10,r4
+      insert:
+        B 06090230  add #8,r15
+        B 06090232  mov.l =<addr>,r8
+        B 06090234  jsr @r8
+        B 06090236  mov #1,r4
+        B 06090238  mov.l =<addr>,r9
+        B 0609023A  mov r10,r5
+        B 0609023C  jsr @r9
+        B 0609023E  mov r0,r4
+        B 06090240  jsr @r8
+        B 06090242  mov #15,r4
+        B 06090244  mov r10,r5
+        B 06090246  jsr @r9
+        B 06090248  mov r0,r4
+      replace:
+        A 06090250  add #8,r15
+        B 06090256  mov #0,r1
+      delete:
+        A 06090262  mov #0,r1
+      insert:
+        B 060902DC  mov.l =<addr>,r14
+      replace:
+        A 060902F6  mov.l =<addr>,r10
+        B 060902FC  mov.w =0x8000,r11
+        B 060902FE  mov r14,r10
+      delete:
+        A 06090336  mov.w =0x8000,r11
+      delete:
+        A 0609036C  mov.w =0x8000,r11
+      delete:
+        A 0609038A  mov.l =<addr>,r4
+      replace:
+        A 0609038E  nop
+        B 06090390  mov r14,r4
+      delete:
+        A 06090408  mov.l =0x1a3,r1
+        A 0609040A  cmp/eq r1,r14
+        A 0609040C  bf/s
+        A 0609040E  mov #1,r1
+        A 06090410  mov.b r1,@r2
+        A 06090412  mov.l =0x20,r1
+        A 06090414  cmp/eq r1,r14
+        A 06090416  bf/s
+        A 06090418  mov #1,r1
+        A 0609041A  mov.b r1,@r2
+        A 0609041C  mov.l =0x18b,r1
+        A 0609041E  cmp/eq r1,r14
+        A 06090420  bf/s
+        A 06090422  mov #1,r1
+        A 06090424  mov.b r1,@r2
+        A 06090426  mov.w =0x7cf,r1
+        A 06090428  cmp/eq r1,r14
+        A 0609042A  bf/s
+        A 0609042C  mov #1,r1
+        A 0609042E  mov.b r1,@r2
+        A 06090430  mov.l =<addr>,r1
+        A 06090432  jsr @r1
+        A 06090434  nop
+
+## X014.BIN S3 06094A10 -> PD 06094C08 (similarity 0.86, 2044 bytes)
+      replace:
+        A 06094A20  mov.w =0xff40,r3
+        B 06094C18  mov.w =0xff3c,r3
+      replace:
+        A 06094EBC  mov.w =0xb4,r13
+        B 060950B4  mov.w =0xb8,r13
+      replace:
+        A 06094EC6  mov.w =0xb8,r13
+        B 060950BE  mov.w =0xbc,r13
+      replace:
+        A 06094ED4  mov.w =0xbc,r13
+        B 060950CC  mov.w =0xc0,r13
+      replace:
+        A 06094F12  mov.w =0xbc,r13
+        B 0609510A  mov.w =0xc0,r13
+      insert:
+        B 0609513C  mov.w =0xc0,r13
+        B 0609513E  mov.l @r0,r1
+        B 06095140  add r15,r13
+        B 06095142  mov.l @r13,r0
+        B 06095144  add r6,r1
+        B 06095146  mov.l r1,@r0
+        B 06095148  mov.w =0xbc,r13
+        B 0609514A  mov.l @r14,r1
+        B 0609514C  add r15,r13
+        B 0609514E  add r6,r1
+        B 06095150  mov.l r1,@r14
+        B 06095152  mov.l @r13,r0
+        B 06095154  add #64,r8
+      delete:
+        A 06094F52  mov.l @r14,r1
+      delete:
+        A 06094F56  add r6,r1
+        A 06094F58  mov.l r1,@r14
+      replace:
+        A 06094F5C  add #64,r8
+        B 06095168  add #64,r9
+      replace:
+        A 06094F6A  mov.w =0xb4,r13
+        A 06094F6C  add r15,r13
+        A 06094F6E  mov.l @r13,r0
+        A 06094F70  add #64,r9
+        A 06094F72  mov.w =0xb4,r13
+        A 06094F74  mov.l @r0,r1
+        A 06094F76  add r15,r13
+        A 06094F78  mov.l @r13,r0
+        A 06094F7A  add r6,r1
+        A 06094F7C  mov.l r1,@r0
+        A 06094F7E  mov.w =0xb4,r13
+        B 06095176  mov.w =0xb8,r13
+      replace:
+        A 06094F8A  mov.w =0xb8,r13
+        B 06095182  mov.w =0xbc,r13
+      replace:
+        A 06094F96  mov.w =0xbc,r13
+        B 0609518E  mov.w =0xc0,r13
+      replace:
+        A 06095060  mov.w =0x103,r0
+        B 06095258  mov.w =0x103,r1
+        B 0609525A  add r12,r1
+        B 0609525C  mov.w =0xb4,r13
+        B 0609525E  add r15,r13
+        B 06095260  mov.l r1,@r13
+      replace:
+        A 06095064  mov.b r14,@(r0,r12)
+        A 06095066  mov.w =0x114,r0
+        B 06095264  mov.w =0xb4,r0
+        B 06095266  add r15,r0
+        B 06095268  mov.w =0x114,r1
+      replace:
+        A 0609506A  mov.w r2,@(r0,r12)
+        B 0609526C  mov #0,r5
+        B 0609526E  mov.l @r0,r13
+        B 06095270  mov.b r14,@r13
+        B 06095272  mov r12,r0
+        B 06095274  mov.w r2,@(r0,r1)
+      delete:
+        A 06095074  mov #0,r5
+      replace:
+        A 0609507A  mov.l =<addr>,r0
+        A 0609507C  jsr @r0
+        B 06095282  mov.l =<addr>,r13
+        B 06095284  jsr @r13
+      replace:
+        A 06095080  mov r0,r13
+        B 06095288  mov.w =0xc0,r13
+        B 0609528A  add r15,r13
+        B 0609528C  mov.l r0,@r13
+      replace:
+        A 06095090  mov.w =0x1a8,r0
+        B 0609529C  mov.w =0x1a8,r3
+        B 0609529E  mov r12,r0
+      insert:
+        B 060952A2  mov r15,r11
+      replace:
+        A 06095096  mov r15,r11
+        B 060952A6  mov.w =0xc0,r13
+      replace:
+        A 060950A2  mov.l r1,@(r0,r12)
+        B 060952B2  mov.l r1,@(r0,r3)
+      replace:
+        A 060950AA  mov.w =0x1ac,r0
+        B 060952BA  mov.w =0x1ac,r3
+      replace:
+        A 060950B6  mov.l r1,@(r0,r12)
+        B 060952C6  mov.l r1,@(r0,r3)
+      replace:
+        A 060950BE  mov.w =0x1b0,r0
+        B 060952CE  mov.w =0x1b0,r3
+      replace:
+        A 060950CA  mov.l r1,@(r0,r12)
+        B 060952DA  mov.l r1,@(r0,r3)
+      replace:
+        A 060950CE  mov r13,r5
+        B 060952DE  add r15,r13
+        B 060952E0  mov.l @r13,r5
+      insert:
+        B 060952F0  mov r0,r2
+      replace:
+        A 060950E4  mov.l r0,@r10
+        B 060952F8  mov.l r2,@r10
+        B 060952FA  mov.w =0xc0,r0
+      replace:
+        A 060950E8  mov r13,r5
+        B 060952FE  mov.l @(r0,r15),r5
+      insert:
+        B 0609530C  mov r0,r2
+      replace:
+        A 060950FC  mov.l r0,@r9
+        B 06095314  mov.l r2,@r9
+        B 06095316  mov.w =0xc0,r13
+      replace:
+        A 06095100  mov r13,r5
+        B 0609531A  add r15,r13
+        B 0609531C  mov.l @r13,r5
+      insert:
+        B 0609532A  mov r0,r2
+      replace:
+        A 06095114  mov.l r0,@r3
+        B 06095332  mov.l r2,@r3
+      replace:
+        A 06095176  mov.w @r3,r2
+        A 06095178  mov.w =0x2057,r1
+        A 0609517A  cmp/eq r1,r2
+        B 06095394  mov.w @r3,r1
+        B 06095396  mov.w =0x2057,r7
+        B 06095398  cmp/eq r7,r1
+      replace:
+        A 06095190  mov.w =0x2090,r1
+        B 060953AE  mov.w =0x20a6,r1
+      replace:
+        A 06095194  bf/s
+        A 06095196  mov r12,r3
+        A 06095198  mov.w =0x285,r4
+        A 0609519A  mov.l =<addr>,r0
+        A 0609519C  jsr @r0
+        A 0609519E  nop
+        A 060951A0  tst r0,r0
+        A 060951A2  bf/s
+        A 060951A4  mov r12,r3
+        B 060953B2  bf
+      delete:
+        A 060951AA  add #70,r3
+      replace:
+        A 060951AE  mov.w =0x20a6,r1
+        B 060953BA  mov.w =0x2056,r1
+      delete:
+        A 06095222  mov #1,r1
+        A 06095224  mov.w =0x10f,r0
+        A 06095226  mov.b r1,@(r0,r12)
+        A 06095228  mov.w @r3,r2
+        A 0609522A  mov.w =0x2056,r1
+        A 0609522C  cmp/eq r1,r2
+        A 0609522E  bf/s
+      replace:
+        A 06095232  mov.w =0x103,r0
+        A 06095234  mov.b r1,@(r0,r12)
+        A 06095236  mov.w @r3,r2
+        A 06095238  mov.w =0x2057,r1
+        A 0609523A  cmp/eq r1,r2
+        B 0609542C  mov.w =0xb4,r0
+        B 0609542E  mov.l @(r0,r15),r13
+        B 06095430  mov.b r1,@r13
+        B 06095432  mov.w @r3,r1
+        B 06095434  cmp/eq r7,r1
+      replace:
+        A 0609524C  mov #0,r1
+        A 0609524E  mov.w =0x103,r0
+        A 06095250  mov.b r1,@(r0,r12)
+        A 06095252  mov.w @r3,r2
+        A 06095254  mov.w =0x20b9,r1
+        A 06095256  cmp/eq r1,r2
+        A 06095258  bf/s
+        A 0609525A  mov r12,r9
+        B 06095446  mov r12,r2
+      replace:
+        A 06095262  add #68,r9
+        A 06095264  mov.w @r9,r0
+        B 0609544E  add #68,r2
+        B 06095450  mov.w @r2,r0
+      replace:
+        A 06095272  mov.w @r9,r0
+        B 0609545E  mov.w @r2,r0
+      delete:
+        A 06095276  bf/s
+        A 06095278  mov #1,r1
+        A 0609527A  mov.w =0x10d,r0
+        A 0609527C  mov.b r1,@(r0,r12)
+        A 0609527E  mov.w @r3,r1
+        A 06095280  mov.w =0x2034,r7
+        A 06095282  cmp/eq r7,r1
+        A 06095284  bf/s
+        A 06095286  mov #1,r1
+        A 06095288  mov.w =0x10d,r0
+        A 0609528A  mov.b r1,@(r0,r12)
+        A 0609528C  mov.w @r3,r2
+        A 0609528E  mov.w =0x2035,r1
+        A 06095290  cmp/eq r1,r2
+        A 06095292  bf/s
+        A 06095294  mov #1,r1
+        A 06095296  mov.w =0x10d,r0
+        A 06095298  mov.b r1,@(r0,r12)
+        A 0609529A  mov.w @r3,r2
+        A 0609529C  mov.w =0x2066,r1
+        A 0609529E  cmp/eq r1,r2
+      replace:
+        A 060952AE  cmp/eq r7,r1
+        B 06095470  mov.w =0x2034,r3
+        B 06095472  cmp/eq r3,r1
+        B 06095474  bf/s
+        B 06095476  mov #1,r1
+        B 06095478  mov.w =0x10d,r0
+        B 0609547A  mov.b r1,@(r0,r12)
+        B 0609547C  mov.w @r8,r2
+        B 0609547E  mov.w =0x2035,r1
+        B 06095480  cmp/eq r1,r2
+        B 06095482  bf/s
+        B 06095484  mov #1,r1
+        B 06095486  mov.w =0x10d,r0
+        B 06095488  mov.b r1,@(r0,r12)
+        B 0609548A  mov.w @r8,r2
+        B 0609548C  mov.w =0x2066,r1
+        B 0609548E  cmp/eq r1,r2
+        B 06095490  bf/s
+        B 06095492  mov #1,r1
+        B 06095494  mov.w =0x10d,r0
+        B 06095496  mov.b r1,@(r0,r12)
+        B 06095498  mov.w @r8,r2
+        B 0609549A  mov.w =0x20a4,r1
+        B 0609549C  cmp/eq r1,r2
+        B 0609549E  bf/s
+        B 060954A0  mov #1,r1
+        B 060954A2  mov.w =0x10d,r0
+        B 060954A4  mov.b r1,@(r0,r12)
+        B 060954A6  mov.w @r8,r2
+        B 060954A8  mov.w =0x2049,r1
+        B 060954AA  cmp/eq r1,r2
+        B 060954AC  bf/s
+        B 060954AE  mov #1,r1
+        B 060954B0  mov.w =0x10d,r0
+        B 060954B2  mov.b r1,@(r0,r12)
+        B 060954B4  mov.w @r8,r2
+        B 060954B6  mov.w =0x204a,r1
+        B 060954B8  cmp/eq r1,r2
+        B 060954BA  bf/s
+        B 060954BC  mov #1,r1
+        B 060954BE  mov.w =0x10d,r0
+        B 060954C0  mov.b r1,@(r0,r12)
+        B 060954C2  mov.w @r8,r1
+        B 060954C4  cmp/eq r3,r1
+      delete:
+        A 060952C0  bf
+        A 060952C2  mov.l =<addr>,r5
+        A 060952C4  mov.l =<addr>,r0
+        A 060952C6  jsr @r0
+        A 060952C8  mov r12,r4
+        A 060952CA  mov.w @r9,r0
+        A 060952CC  cmp/eq #15,r0
+        A 060952CE  bf/s
+        A 060952D0  cmp/eq #37,r0
+        A 060952D2  mov.l =<addr>,r5
+        A 060952D4  mov.l =<addr>,r0
+        A 060952D6  jsr @r0
+        A 060952D8  mov r12,r4
+        A 060952DA  mov.w @r9,r0
+        A 060952DC  cmp/eq #37,r0
+        A 060952DE  bf
+        A 060952E0  mov.l =<addr>,r5
+        A 060952E2  mov.l =<addr>,r0
+        A 060952E4  jsr @r0
+        A 060952E6  mov r12,r4
+        A 060952E8  mov.w @r9,r0
+        A 060952EA  cmp/eq #34,r0
+      insert:
+        B 060954E8  cmp/eq #15,r0
+        B 060954EA  bf/s
+        B 060954EC  cmp/eq #37,r0
+        B 060954EE  mov.l =<addr>,r5
+        B 060954F0  mov.l =<addr>,r0
+        B 060954F2  jsr @r0
+        B 060954F4  mov r12,r4
+        B 060954F6  mov.w @r8,r0
+        B 060954F8  cmp/eq #37,r0
+        B 060954FA  bf
+        B 060954FC  mov.l =<addr>,r5
+        B 060954FE  mov.l =<addr>,r0
+        B 06095500  jsr @r0
+        B 06095502  mov r12,r4
+        B 06095504  mov.w @r8,r0
+        B 06095506  cmp/eq #34,r0
+        B 06095508  bf/s
+      replace:
+        A 06095300  bf/s
+        A 06095302  cmp/eq #14,r0
+        B 0609550C  mov.l =<addr>,r5
+        B 0609550E  mov.l =<addr>,r0
+        B 06095510  jsr @r0
+        B 06095512  mov r12,r4
+        B 06095514  mov.w @r8,r0
+        B 06095516  cmp/eq #55,r0
+        B 06095518  bf
+      insert:
+        B 06095526  bf/s
+        B 06095528  cmp/eq #38,r0
+        B 0609552A  mov.l =<addr>,r1
+        B 0609552C  jsr @r1
+        B 0609552E  mov r12,r4
+        B 06095530  mov.w @r8,r0
+        B 06095532  bra
+        B 06095534  cmp/eq #38,r0
+      delete:
+        A 0609531A  cmp/eq #38,r0
+        A 0609531C  bf/s
+        A 0609531E  cmp/eq #52,r0
+        A 06095320  mov.l =<addr>,r1
+        A 06095322  jsr @r1
+        A 06095324  mov r12,r4
+        A 06095326  mov.w @r8,r0
+        A 06095328  bra
+      replace:
+        A 0609537E  mov.w =0xc0,r3
+        B 06095592  mov.w =0xc4,r3
+
+## X014.BIN S3 06095C40 -> PD 06095E54 (similarity 0.78, 954 bytes)
+      replace:
+        A 06095C5A  mov r5,r9
+        B 06095E6E  mov r5,r12
+      replace:
+        A 06095C94  mov #0,r10
+        B 06095EA8  mov #0,r13
+        B 06095EAA  mov.w =0x130,r10
+        B 06095EAC  add r15,r10
+        B 06095EAE  mov.l r13,@r10
+      replace:
+        A 06095CA2  add #1,r10
+        B 06095EBC  mov.w =0x130,r10
+      replace:
+        A 06095CA8  cmp/gt r7,r10
+        B 06095EC2  add r15,r10
+      insert:
+        B 06095ED0  mov.w @r0+,r1
+      replace:
+        A 06095CB8  mov.w @r0+,r1
+        B 06095ED4  mov.w r1,@r2
+        B 06095ED6  mov.l @r10,r13
+        B 06095ED8  add #1,r13
+        B 06095EDA  mov.l r13,@r10
+        B 06095EDC  mov.w =0x130,r10
+        B 06095EDE  add r15,r10
+        B 06095EE0  mov.l @r10,r10
+        B 06095EE2  cmp/gt r7,r10
+        B 06095EE4  bf/s
+      delete:
+        A 06095CBC  bf/s
+        A 06095CBE  mov.w r1,@r2
+      replace:
+        A 06095CE8  mov.l =<addr>,r14
+        B 06095F10  mov.l =<addr>,r0
+      replace:
+        A 06095CEC  jsr @r14
+        A 06095CEE  mov r9,r4
+        B 06095F14  jsr @r0
+        B 06095F16  mov r12,r4
+      insert:
+        B 06095F1A  mov.l =<addr>,r9
+        B 06095F1C  jsr @r9
+        B 06095F1E  mov.l @(44,r11),r4
+      replace:
+        A 06095CF4  jsr @r8
+        A 06095CF6  mov.l @(44,r11),r4
+        A 06095CF8  mov.l =<addr>,r10
+        A 06095CFA  mov.l r0,@r10
+        B 06095F22  mov.l r0,@r8
+      replace:
+        A 06095D00  jsr @r8
+        B 06095F28  jsr @r9
+      replace:
+        A 06095D04  mov.l r0,@(4,r10)
+        B 06095F2C  mov.l r0,@(4,r8)
+      replace:
+        A 06095D0A  jsr @r8
+        B 06095F32  jsr @r9
+      replace:
+        A 06095D0E  mov.l r0,@(8,r10)
+        A 06095D10  mov.l @r9,r1
+        A 06095D12  mov.l =<addr>,r5
+        A 06095D14  mov.l r1,@r5
+        A 06095D16  mov.l @(4,r9),r1
+        A 06095D18  mov.l r1,@(4,r5)
+        A 06095D1A  mov.l @(8,r9),r1
+        A 06095D1C  mov.l r1,@(8,r5)
+        B 06095F36  mov.l r0,@(8,r8)
+        B 06095F38  mov.w =0x14d,r4
+        B 06095F3A  mov.l =<addr>,r0
+        B 06095F3C  jsr @r0
+        B 06095F3E  nop
+        B 06095F40  tst r0,r0
+        B 06095F42  bt/s
+        B 06095F44  mov #0,r1
+        B 06095F46  mov.l =<addr>,r2
+        B 06095F48  mov.l r1,@r2
+        B 06095F4A  mov.l =0xffff6667,r1
+        B 06095F4C  mov.l r1,@(4,r2)
+        B 06095F4E  mov.l =0xcccc,r1
+        B 06095F50  bra
+        B 06095F52  mov.l r1,@(8,r2)
+        B 06095F98  mov.l @r12,r1
+        B 06095F9A  mov.l =<addr>,r2
+        B 06095F9C  mov.l r1,@r2
+        B 06095F9E  mov.l @(4,r12),r1
+        B 06095FA0  mov.l r1,@(4,r2)
+        B 06095FA2  mov.l @(8,r12),r1
+        B 06095FA4  mov.l r1,@(8,r2)
+      replace:
+        A 06095D2A  mov.l r1,@r9
+        A 06095D2C  mov.l r1,@(4,r9)
+        B 06095FB2  mov.l r1,@r12
+        B 06095FB4  mov.l r1,@(4,r12)
+      replace:
+        A 06095D30  mov.l r1,@(8,r9)
+        A 06095D32  jsr @r14
+        A 06095D34  mov r9,r4
+        B 06095FB8  mov.l r1,@(8,r12)
+        B 06095FBA  mov.l =<addr>,r5
+        B 06095FBC  mov.l =<addr>,r0
+        B 06095FBE  jsr @r0
+        B 06095FC0  mov r12,r4
+        B 06095FC2  mov.l =<addr>,r4
+      replace:
+        A 06095D3A  mov r10,r4
+        B 06095FC8  mov r11,r8
+      delete:
+        A 06095D5A  mov r11,r8
+      delete:
+        A 06095D64  mov r11,r10
+        A 06095D66  add r1,r10
+        A 06095D68  mov.l r9,@r10
+        A 06095D6A  mov.w =0xa8,r1
+      delete:
+        A 06095D6E  mov.w =0x130,r12
+        A 06095D70  add r15,r12
+        A 06095D72  mov.l r1,@r12
+      insert:
+        B 06095FF6  mov.l r1,@r13
+        B 06095FF8  mov.w =0x130,r10
+        B 06095FFA  add r15,r10
+        B 06095FFC  mov.w =0xa8,r1
+        B 06095FFE  mov r11,r12
+        B 06096000  add r1,r12
+      replace:
+        A 06095D7C  mov.l @r13,r12
+        B 06096006  mov.l @r10,r13
+      insert:
+        B 0609600A  mov.l r9,@r13
+      insert:
+        B 0609600E  mov.w =0x12c,r10
+        B 06096010  add r15,r10
+        B 06096012  mov.l r1,@r10
+      delete:
+        A 06095D86  mov.l r1,@r13
+        A 06095D88  mov.w =0x12c,r12
+        A 06095D8A  add r15,r12
+      replace:
+        A 06095D92  mov.l @r12,r13
+        B 0609601E  mov.l @r13,r10
+      replace:
+        A 06095D96  mov.l r9,@r13
+        B 06096022  mov.l r9,@r10
+      delete:
+        A 06095D9A  mov.w =0x124,r12
+        A 06095D9C  add r15,r12
+        A 06095D9E  mov.l r1,@r12
+      replace:
+        A 06095DA4  mov.l @r13,r12
+        A 06095DA6  mov.l r9,@r12
+        B 0609602A  mov.l r1,@r13
+        B 0609602C  mov.w =0x124,r10
+        B 0609602E  add r15,r10
+        B 06096030  mov.l @r10,r13
+        B 06096032  mov.l r9,@r13
+      replace:
+        A 06095DC6  mov r10,r7
+        A 06095DC8  mov.l @r7,r4
+        A 06095DCA  bra
+        A 06095DCC  cmp/eq r9,r4
+        A 06095E3C  bt
+        A 06095E3E  mov.l @(8,r7),r6
+        A 06095E40  mov.l =<addr>,r0
+        A 06095E42  jsr @r0
+        A 06095E44  mov.l @(4,r7),r5
+        A 06095E46  mov.w =0x130,r13
+        A 06095E48  add r15,r13
+        A 06095E4A  mov.l @r13,r7
+        B 06096052  mov.w =0x130,r10
+        B 06096054  add r15,r10
+        B 06096056  mov.l @r10,r7
+      replace:
+        A 06095E5A  mov.w =0x12c,r12
+        A 06095E5C  add r15,r12
+        A 06095E5E  mov.l @r12,r7
+        B 06096066  mov r12,r7
+        B 06096068  mov.l @r7,r4
+        B 0609606A  cmp/eq r9,r4
+        B 0609606C  bt
+        B 0609606E  mov.l @(8,r7),r6
+        B 06096070  mov.l =<addr>,r0
+        B 06096072  jsr @r0
+        B 06096074  mov.l @(4,r7),r5
+        B 06096076  mov.w =0x12c,r13
+        B 06096078  add r15,r13
+        B 0609607A  mov.l @r13,r7
+      replace:
+        A 06095E7E  mov.w =0x124,r13
+        A 06095E80  add r15,r13
+        A 06095E82  mov.l @r13,r7
+        B 0609609A  mov.w =0x124,r10
+        B 0609609C  add r15,r10
+        B 0609609E  mov.l @r10,r7
+      insert:
+        B 06096100  mov.w =0x130,r13
+        B 06096102  add r15,r13
+        B 06096104  mov.l r10,@r13
+      replace:
+        A 06095EE8  mov.w =0x12c,r12
+        A 06095EEA  add r15,r12
+        A 06095EEC  mov.l r1,@r12
+        B 0609610A  mov.w =0x12c,r13
+        B 0609610C  add r15,r13
+        B 0609610E  mov.l r1,@r13
+      replace:
+        A 06095EF2  mov.w =0x130,r13
+        A 06095EF4  add r15,r13
+        A 06095EF6  mov.l r12,@r13
+        A 06095EF8  mov.w =0x132,r13
+        A 06095EFA  add r15,r13
+        B 06096114  exts.w r12,r8
+      replace:
+        A 06095EFE  mov.w =0x12c,r12
+        A 06095F00  mov.w @r13,r8
+        A 06095F02  add r15,r12
+        B 06096118  mov.w =0x12c,r10
+        B 0609611A  bra
+        B 0609611C  add r15,r10
+        B 06096184  mov r8,r5
+      replace:
+        A 06095F08  mov.l @r12,r7
+        B 0609618A  mov.l @r10,r7
+      insert:
+        B 06096194  jsr @r14
+      delete:
+        A 06095F14  jsr @r14
+        A 06095F16  mov r8,r5
+      replace:
+        A 06095F34  mov.w =0x130,r12
+        A 06095F36  add r15,r12
+        A 06095F38  add #1,r10
+        B 060961B4  mov.w =0x130,r10
+        B 060961B6  add r15,r10
+        B 060961B8  mov.l @r10,r13
+        B 060961BA  add #1,r13
+        B 060961BC  mov.l r13,@r10
+        B 060961BE  mov.w =0x130,r10
+        B 060961C0  add r15,r10
+        B 060961C2  mov.l @r10,r10
+      delete:
+        A 06095F3C  mov.l @r12,r13
+      delete:
+        A 06095F40  add r9,r13
+      replace:
+        A 06095F44  mov.l r13,@r12
+        B 060961CA  add r9,r12
+      delete:
+        A 06095F6A  bra
+      replace:
+        A 0609601E  mov.w =0x12c,r12
+        B 0609625C  mov.w =0x12c,r13
+      replace:
+        A 06096030  add r15,r12
+        B 0609626E  add r15,r13
+      replace:
+        A 06096034  mov.l r0,@r12
+        B 06096272  mov.l r0,@r13
+      replace:
+        A 06096038  mov.w =0x128,r13
+        A 0609603A  add r15,r13
+        A 0609603C  mov.l @r13,r0
+        B 06096276  mov.w =0x128,r10
+        B 06096278  add r15,r10
+        B 0609627A  mov.l @r10,r0
+
+## X014.BIN S3 06097DBC -> PD 06098008 (similarity 0.97, 92 bytes)
+      delete:
+        A 06097DDE  cmp/eq r1,r2
+        A 06097DE0  bt
+        A 06097DE2  mov.w =0x20b9,r1
+
+## X014.BIN S3 06098AC8 -> PD 06098D0C (similarity 0.88, 158 bytes)
+      delete:
+        A 06098B3A  mov.w =0x2070,r1
+        A 06098B3C  cmp/eq r1,r8
+        A 06098B3E  bf
+        A 06098B40  mov.w =0x2f4,r8
+        A 06098B42  mov.w =0x2080,r1
+        A 06098B44  cmp/eq r1,r8
+        A 06098B46  bf
+        A 06098B48  mov.w =0x2a4,r8
+        A 06098B4A  mov.w =0x209c,r1
+        A 06098B4C  cmp/eq r1,r8
+        A 06098B4E  bf
+        A 06098B50  mov.w =0x384,r8
+        A 06098B52  mov.w =0x20a7,r1
+        A 06098B54  cmp/eq r1,r8
+        A 06098B56  bf/s
+        A 06098B58  mov r8,r0
+        A 06098B5A  mov.w =0x324,r8
+
+## X014.BIN S3-only 0608ABF4 (50 bytes)
+## X014.BIN S3-only 0608FEA4 (150 bytes)
+## X014.BIN S3-only 0608FF70 (70 bytes)
+## X014.BIN S3-only 0608FFD4 (224 bytes)
+## X014.BIN S3-only 06090464 (4 bytes)
+## X014.BIN S3-only 06090468 (52 bytes)
+## X014.BIN S3-only 060904AC (74 bytes)
+## X014.BIN S3-only 06090B0C (184 bytes)
+## X014.BIN S3-only 060930A4 (336 bytes)
+## X014.BIN S3-only 06098F94 (4 bytes)
+## X014.BIN PD-only 06090098 (246 bytes)
+## X014.BIN PD-only 06090434 (4 bytes)
+## X014.BIN PD-only 06090438 (58 bytes)
+## X014.BIN PD-only 06090480 (144 bytes)
+## X014.BIN PD-only 060930D4 (782 bytes)
+## X014.BIN PD-only 060991A4 (4 bytes)
+
+## X017.BIN S3 06088060 -> PD 06088060 (similarity 0.92, 208 bytes)
+      replace:
+        A 0608810C  mov r3,r1
+        A 0608810E  add #44,r1
+        A 06088110  mov #0,r2
+        A 06088112  mov.w r2,@r1
+        A 06088114  mov r3,r1
+        A 06088116  add #46,r1
+        A 06088118  mov.w r2,@r1
+        B 0608810C  mov r3,r2
+        B 0608810E  add #44,r2
+        B 06088110  mov #0,r1
+        B 06088112  mov.w r1,@r2
+        B 06088114  add #46,r3
+        B 06088116  mov.w @r3,r1
+        B 06088118  mov.w =0x4000,r2
+        B 0608811A  or r2,r1
+        B 0608811C  mov.w r1,@r3
+
+## X018.BIN S3 06088FE0 -> PD 06088FE0 (similarity 0.98, 420 bytes)
+      replace:
+        A 0608904E  mov.l =0x2b3,r1
+        B 0608904E  mov.l =0x229,r1
+      replace:
+        A 0608905C  mov.l =0x20a,r1
+        B 0608905C  mov.l =0x20b,r1
+      replace:
+        A 060890EE  mov.w =0xa7,r1
+        B 060890EE  mov #28,r1
+      replace:
+        A 06089172  mov.w =0xa2,r1
+        B 06089172  mov #23,r1
+
+## X022.BIN S3 06072CA8 -> PD 06072CA8 (similarity 0.99, 176 bytes)
+      replace:
+        A 06072D4A  mov #2,r1
+        B 06072D4A  movt r1
+
+## X022.BIN S3 0607387C -> PD 0607387C (similarity 1.00, 2058 bytes)
+      replace:
+        A 0607390A  mov #2,r1
+        B 0607390A  movt r1
+
+## X023.BIN S3 060787E4 -> PD 060787E4 (similarity 0.92, 208 bytes)
+      replace:
+        A 06078890  mov r3,r1
+        A 06078892  add #44,r1
+        A 06078894  mov #0,r2
+        A 06078896  mov.w r2,@r1
+        A 06078898  mov r3,r1
+        A 0607889A  add #46,r1
+        A 0607889C  mov.w r2,@r1
+        B 06078890  mov r3,r2
+        B 06078892  add #44,r2
+        B 06078894  mov #0,r1
+        B 06078896  mov.w r1,@r2
+        B 06078898  add #46,r3
+        B 0607889A  mov.w @r3,r1
+        B 0607889C  mov.w =0x4000,r2
+        B 0607889E  or r2,r1
+        B 060788A0  mov.w r1,@r3
+
+## X024.BIN S3 0028C060 -> PD 0028C060 (similarity 0.92, 208 bytes)
+      replace:
+        A 0028C10C  mov r3,r1
+        A 0028C10E  add #44,r1
+        A 0028C110  mov #0,r2
+        A 0028C112  mov.w r2,@r1
+        A 0028C114  mov r3,r1
+        A 0028C116  add #46,r1
+        A 0028C118  mov.w r2,@r1
+        B 0028C10C  mov r3,r2
+        B 0028C10E  add #44,r2
+        B 0028C110  mov #0,r1
+        B 0028C112  mov.w r1,@r2
+        B 0028C114  add #46,r3
+        B 0028C116  mov.w @r3,r1
+        B 0028C118  mov.w =0x4000,r2
+        B 0028C11A  or r2,r1
+        B 0028C11C  mov.w r1,@r3
+
+## X027.BIN S3 060787CC -> PD 060787CC (similarity 0.92, 208 bytes)
+      replace:
+        A 06078878  mov r3,r1
+        A 0607887A  add #44,r1
+        A 0607887C  mov #0,r2
+        A 0607887E  mov.w r2,@r1
+        A 06078880  mov r3,r1
+        A 06078882  add #46,r1
+        A 06078884  mov.w r2,@r1
+        B 06078878  mov r3,r2
+        B 0607887A  add #44,r2
+        B 0607887C  mov #0,r1
+        B 0607887E  mov.w r1,@r2
+        B 06078880  add #46,r3
+        B 06078882  mov.w @r3,r1
+        B 06078884  mov.w =0x4000,r2
+        B 06078886  or r2,r1
+        B 06078888  mov.w r1,@r3
+
+## X032.BIN S3 0608849C -> PD 060884D8 (similarity 0.87, 80 bytes)
+      insert:
+        B 060884E2  mov.l =<addr>,r1
+        B 060884E4  mov.b @r1,r1
+        B 060884E6  extu.b r1,r1
+        B 060884E8  tst r1,r1
+        B 060884EA  bt/s
+      insert:
+        B 060884EE  mov.l =<addr>,r5
+        B 060884F0  mov r15,r4
+        B 060884F2  mov.l =<addr>,r0
+        B 060884F4  jsr @r0
+        B 060884F6  add #36,r4
+        B 060884F8  bra
+        B 060884FA  mov r15,r2
+
+## X032.BIN S3 06088544 -> PD 060885A0 (similarity 0.99, 1232 bytes)
+      insert:
+        B 060885C8  mov.l =<addr>,r1
+        B 060885CA  mov.b @r1,r1
+        B 060885CC  extu.b r1,r1
+        B 060885CE  tst r1,r1
+        B 060885D0  bt/s
+        B 060885D2  mov r15,r8
+      replace:
+        A 0608856E  mov r15,r8
+        B 060885D6  add #8,r8
+        B 060885D8  mov.l =<addr>,r0
+        B 060885DA  jsr @r0
+        B 060885DC  mov r8,r4
+        B 060885DE  add #8,r8
+        B 060885E0  mov #0,r1
+        B 060885E2  mov.b r1,@r8
+        B 060885E4  mov #0,r13
+        B 060885E6  bra
+        B 060885E8  mov.l r13,@(20,r15)
+        B 060885EA  mov.l =<addr>,r5
+
+## X032.BIN S3 06088FC0 -> PD 06089044 (similarity 0.86, 174 bytes)
+      replace:
+        A 06088FD4  mov r5,r8
+        B 06089058  mov.l =<addr>,r1
+        B 0608905A  mov.b @r1,r1
+        B 0608905C  extu.b r1,r1
+        B 0608905E  tst r1,r1
+        B 06089060  bt/s
+        B 06089062  mov r5,r9
+      replace:
+        A 06088FD8  mov.l =<addr>,r11
+        B 06089066  mov.l =<addr>,r4
+      replace:
+        A 06088FDE  mov r11,r4
+        A 06088FE0  mov r11,r1
+        A 06088FE2  add #7,r1
+        A 06088FE4  add #48,r8
+        A 06088FE6  mov.b r8,@r1
+        B 0608906C  nop
+        B 0608906E  bra
+        B 06089070  nop
+        B 06089072  mov.l =<addr>,r5
+        B 06089074  mov.l =<addr>,r8
+        B 06089076  mov.l =<addr>,r0
+        B 06089078  jsr @r0
+        B 0608907A  mov r8,r4
+        B 0608907C  add #7,r8
+        B 0608907E  mov r9,r1
+        B 06089080  add #48,r1
+        B 06089082  mov.b r1,@r8
+        B 06089084  mov.l =<addr>,r11
+
+## X032.BIN S3 0608A474 -> PD 0608A4A0 (similarity 0.72, 208 bytes)
+      replace:
+        A 0608A488  mov #0,r12
+        A 0608A48A  mov.l =<addr>,r11
+        B 0608A4B4  mov #0,r11
+        B 0608A4B6  mov.l =<addr>,r12
+      replace:
+        A 0608A48E  mov.b r1,@r11
+        A 0608A490  mov r11,r13
+        B 0608A4BA  mov.b r1,@r12
+        B 0608A4BC  mov r12,r13
+      replace:
+        A 0608A496  mov r11,r14
+        B 0608A4C2  mov r12,r14
+      replace:
+        A 0608A4C0  mov.b r0,@r11
+        B 0608A4EC  mov.b r0,@r12
+      replace:
+        A 0608A4D0  mov.b @r11,r1
+        B 0608A4FC  mov.b @r12,r1
+      replace:
+        A 0608A4EA  cmp/ge r2,r12
+        B 0608A516  cmp/ge r2,r11
+      replace:
+        A 0608A4EE  mov #0,r6
+        A 0608A4F0  mov.w =0xf0cf,r8
+        A 0608A4F2  mov.w =0x100,r4
+        A 0608A4F4  mov r2,r5
+        A 0608A4F6  mov.l @r0,r7
+        A 0608A4F8  mov r7,r1
+        B 0608A51A  mov #0,r7
+        B 0608A51C  mov.w =0xf33,r4
+        B 0608A51E  mov.w =0xffff,r5
+        B 0608A520  mov.w =0x100,r6
+        B 0608A522  mov.l @r0,r3
+        B 0608A524  mov r3,r1
+      replace:
+        A 0608A500  mov r1,r3
+        A 0608A502  shlr2 r3
+        A 0608A504  shlr2 r3
+        A 0608A506  mov r3,r2
+        A 0608A508  add r8,r2
+        A 0608A50A  mov #1,r1
+        A 0608A50C  cmp/hi r1,r2
+        B 0608A52C  shlr2 r1
+        B 0608A52E  shlr2 r1
+        B 0608A530  cmp/eq r4,r1
+      replace:
+        A 0608A510  mov r7,r1
+        A 0608A512  mov.w =0xf33,r1
+        A 0608A514  cmp/eq r1,r3
+        A 0608A516  bf/s
+        A 0608A518  mov r7,r1
+        B 0608A534  mov r3,r1
+      replace:
+        A 0608A51E  extu.w r1,r1
+        A 0608A520  cmp/eq r4,r1
+        B 0608A53A  and r5,r1
+        B 0608A53C  cmp/eq r6,r1
+      replace:
+        A 0608A524  add #1,r12
+        A 0608A526  add #1,r6
+        A 0608A528  cmp/ge r5,r6
+        B 0608A540  add #1,r11
+        B 0608A542  add #1,r7
+        B 0608A544  cmp/ge r2,r7
+      delete:
+        A 0608A536  mov r12,r0
+      insert:
+        B 0608A554  mov r11,r0
+
+## X032.BIN S3 0608A67C -> PD 0608A698 (similarity 0.75, 126 bytes)
+      replace:
+        A 0608A694  mov.l =<addr>,r11
+        B 0608A6B0  mov.l =<addr>,r10
+      replace:
+        A 0608A698  mov.b r1,@r11
+        A 0608A69A  mov r11,r13
+        B 0608A6B4  mov.b r1,@r10
+        B 0608A6B6  mov r10,r13
+      replace:
+        A 0608A6AA  mov r0,r10
+        B 0608A6C6  mov r0,r11
+      replace:
+        A 0608A6B6  tst r10,r10
+        B 0608A6D2  tst r11,r11
+      replace:
+        A 0608A6C4  mov.b r0,@r11
+        B 0608A6E0  mov.b r0,@r10
+      replace:
+        A 0608A6D4  mov.b @r11,r2
+        A 0608A6D6  mov r11,r3
+        B 0608A6F0  mov.l =<addr>,r1
+        B 0608A6F2  mov.b @r1,r1
+        B 0608A6F4  extu.b r1,r1
+        B 0608A6F6  tst r1,r1
+        B 0608A6F8  bt/s
+        B 0608A6FA  mov r10,r1
+        B 0608A6FC  mov.b @r10,r2
+        B 0608A6FE  mov.b @r13,r3
+        B 0608A700  add #2,r1
+        B 0608A702  add r3,r2
+        B 0608A704  bra
+        B 0608A706  mov.b r2,@r1
+        B 0608A708  mov.b @r10,r2
+        B 0608A70A  mov r10,r3
+      delete:
+        A 0608A6E0  add #48,r15
+      insert:
+        B 0608A718  add #48,r15
+      insert:
+        B 0608A71C  mov.l =<addr>,r1
+        B 0608A71E  mov.b @r1,r0
+      insert:
+        B 0608A72C  rts
+      delete:
+        A 0608A6F6  rts
+        A 0608A6F8  exts.b r1,r0
+
+## X032.BIN S3 0608A7CC -> PD 0608A810 (similarity 0.90, 732 bytes)
+      replace:
+        A 0608A7DE  exts.b r4,r14
+        A 0608A7E0  exts.b r5,r13
+        A 0608A7E2  mov #0,r12
+        B 0608A822  exts.b r4,r13
+        B 0608A824  exts.b r5,r11
+        B 0608A826  mov #0,r14
+      replace:
+        A 0608A828  mov #-1,r11
+        A 0608A82A  mov.l r11,@r1
+        B 0608A86C  mov #-1,r12
+        B 0608A86E  mov.l r12,@r1
+      replace:
+        A 0608A836  mov r13,r5
+        B 0608A87A  mov r11,r5
+      replace:
+        A 0608A83C  mov r14,r4
+        B 0608A880  mov r13,r4
+      replace:
+        A 0608A84C  mov r13,r0
+        B 0608A890  mov r11,r0
+      replace:
+        A 0608A8A6  mov r0,r12
+        A 0608A8A8  tst r12,r12
+        B 0608A8EA  mov r0,r14
+        B 0608A8EC  tst r14,r14
+      replace:
+        A 0608A92C  mov r12,r4
+        B 0608A926  mov r14,r4
+      insert:
+        B 0608A958  mov.l =<addr>,r1
+        B 0608A95A  jsr @r1
+        B 0608A95C  nop
+        B 0608A95E  mov.l =<addr>,r1
+        B 0608A960  jsr @r1
+        B 0608A962  mov #1,r4
+      insert:
+        B 0608A968  mov.l =<addr>,r12
+      replace:
+        A 0608A96E  mov r14,r5
+        A 0608A970  mov.l =<addr>,r0
+        A 0608A972  jsr @r0
+        A 0608A974  mov r13,r4
+        B 0608A976  mov r11,r0
+        B 0608A978  cmp/eq #8,r0
+        B 0608A97A  bf/s
+        B 0608A97C  mov r13,r5
+        B 0608A97E  mov.l =<addr>,r1
+        B 0608A980  mov #15,r6
+        B 0608A982  mov.l =<addr>,r4
+        B 0608A984  jsr @r1
+        B 0608A986  mov #20,r5
+        B 0608A988  mov r13,r5
+        B 0608A98A  bra
+        B 0608A98C  mov #0,r4
+        B 0608AA00  mov r11,r4
+        B 0608AA02  jsr @r12
+        B 0608AA04  nop
+      replace:
+        A 0608A98E  mov r12,r4
+        B 0608AA1E  mov r14,r4
+      replace:
+        A 0608A99E  mov r12,r5
+        B 0608AA2E  mov r14,r5
+      replace:
+        A 0608A9F0  tst r14,r14
+        B 0608AA80  tst r13,r13
+      replace:
+        A 0608A9F4  mov r13,r0
+        B 0608AA84  mov r11,r0
+      replace:
+        A 0608AA3C  mov.l =<addr>,r11
+        A 0608AA3E  mov.b @r11,r0
+        B 0608AACC  mov.l =<addr>,r12
+        B 0608AACE  mov.b @r12,r0
+      replace:
+        A 0608AA4E  mov r13,r5
+        B 0608AADE  mov r11,r5
+      replace:
+        A 0608AA5E  mov r13,r5
+        B 0608AAEE  mov r11,r5
+      replace:
+        A 0608AA64  mov r14,r4
+        B 0608AAF4  mov r13,r4
+      replace:
+        A 0608AA8A  mov.b r1,@r11
+        B 0608AB1A  mov.b r1,@r12
+      replace:
+        A 0608AABE  mov r12,r4
+        B 0608AB4E  mov r14,r4
+      replace:
+        A 0608AAD2  mov r13,r5
+        B 0608AB62  mov r11,r5
+      replace:
+        A 0608AAD6  mov r14,r4
+        B 0608AB66  mov r13,r4
+
+## X032.BIN S3 0608ACDC -> PD 0608AD58 (similarity 0.97, 504 bytes)
+      insert:
+        B 0608AD8E  mov.l =<addr>,r3
+        B 0608AD90  mov.l @r3,r0
+        B 0608AD92  cmp/eq #-1,r0
+        B 0608AD94  bf/s
+        B 0608AD96  mov #0,r11
+      delete:
+        A 0608AD18  mov.l =<addr>,r3
+        A 0608AD1A  extu.b r1,r2
+        A 0608AD1C  mov.l @r3,r1
+        A 0608AD1E  cmp/eq r2,r1
+        A 0608AD20  bt/s
+      insert:
+        B 0608ADA2  extu.b r1,r1
+      replace:
+        A 0608AD28  mov.l r2,@r3
+        B 0608ADA6  mov.l r1,@r3
+
+## X032.BIN S3 0608B948 -> PD 0608B9D0 (similarity 0.88, 502 bytes)
+      replace:
+        A 0608B988  mov.l =0xf321,r1
+        B 0608BA10  mov.l =0xf331,r1
+      insert:
+        B 0608BA22  mov.l =0xf321,r1
+        B 0608BA24  cmp/eq r1,r2
+        B 0608BA26  bt/s
+        B 0608BA28  mov #72,r6
+      replace:
+        A 0608B99E  mov.l =0xf331,r1
+        B 0608BA2E  mov.l =0xf332,r1
+      replace:
+        A 0608B9A2  bt/s
+        B 0608BA32  bf/s
+      insert:
+        B 0608BA36  bra
+        B 0608BA38  nop
+      insert:
+        B 0608BA50  jsr @r9
+        B 0608BA52  mov r13,r5
+        B 0608BA54  mov r14,r1
+        B 0608BA56  add #70,r1
+        B 0608BA58  mov.l =<addr>,r10
+        B 0608BA5A  mov #-2,r7
+        B 0608BA5C  mov #12,r6
+        B 0608BA5E  mov.b @r1,r4
+        B 0608BA60  mov r13,r5
+        B 0608BA62  extu.b r4,r4
+        B 0608BA64  mov.l =0x19f,r1
+        B 0608BA66  jsr @r10
+        B 0608BA68  add r1,r4
+        B 0608BA6A  mov r14,r1
+        B 0608BA6C  add #71,r1
+        B 0608BA6E  mov #-2,r8
+        B 0608BA70  mov #88,r7
+        B 0608BA72  mov r13,r6
+        B 0608BA74  mov.b @r1,r4
+        B 0608BA76  mov #2,r5
+        B 0608BA78  extu.b r4,r4
+        B 0608BA7A  mov.l =<addr>,r1
+        B 0608BA7C  jsr @r1
+        B 0608BA7E  mov.l r8,@-r15
+        B 0608BA80  mov r14,r1
+        B 0608BA82  add #34,r1
+        B 0608BA84  mov.b @r1,r1
+        B 0608BA86  tst r1,r1
+        B 0608BA88  bt/s
+        B 0608BA8A  add #4,r15
+        B 0608BA8C  mov.w =0x80,r6
+        B 0608BA8E  mov.l =<addr>,r4
+        B 0608BA90  mov #13,r7
+        B 0608BA92  jsr @r9
+        B 0608BA94  mov r13,r5
+        B 0608BA96  mov.w =0x8a,r6
+        B 0608BA98  mov.l =0x2d,r4
+        B 0608BA9A  mov r8,r7
+        B 0608BA9C  jsr @r10
+        B 0608BA9E  mov r13,r5
+        B 0608BAA0  mov.w =0xba,r6
+        B 0608BAA2  mov.l =<addr>,r4
+        B 0608BAA4  bra
+        B 0608BAA6  mov r8,r7
+        B 0608BAA8  mov.l =<addr>,r4
+        B 0608BAAA  mov.l =<addr>,r9
+      replace:
+        A 0608BAB4  mov.l =0x20a,r8
+        B 0608BBA4  mov.l =0x20b,r8
+      delete:
+        A 0608BAD0  mov.l =0x2d,r4
+        A 0608BAD2  mov r10,r7
+        A 0608BAD4  jsr @r11
+        A 0608BAD6  mov r13,r5
+        A 0608BAD8  mov.w =0xba,r6
+
+## X032.BIN S3 0608D874 -> PD 0608D96C (similarity 0.92, 208 bytes)
+      replace:
+        A 0608D920  mov r3,r1
+        A 0608D922  add #44,r1
+        A 0608D924  mov #0,r2
+        A 0608D926  mov.w r2,@r1
+        A 0608D928  mov r3,r1
+        A 0608D92A  add #46,r1
+        A 0608D92C  mov.w r2,@r1
+        B 0608DA18  mov r3,r2
+        B 0608DA1A  add #44,r2
+        B 0608DA1C  mov #0,r1
+        B 0608DA1E  mov.w r1,@r2
+        B 0608DA20  add #46,r3
+        B 0608DA22  mov.w @r3,r1
+        B 0608DA24  mov.w =0x4000,r2
+        B 0608DA26  or r2,r1
+        B 0608DA28  mov.w r1,@r3
+
+## X032.BIN S3 0608DAC4 -> PD 0608DB94 (similarity 0.78, 188 bytes)
+      delete:
+        A 0608DACC  mov.l r12,@-r15
+      replace:
+        A 0608DAD0  mov.l @(24,r15),r2
+        A 0608DAD2  mov.l @(28,r15),r11
+        A 0608DAD4  mov r4,r12
+        A 0608DAD6  mov.l @(32,r15),r10
+        B 0608DB9E  mov.l @(20,r15),r2
+        B 0608DBA0  mov.l @(24,r15),r11
+        B 0608DBA2  mov.l @(28,r15),r10
+      replace:
+        A 0608DADE  mov.l @(40,r15),r3
+        B 0608DBAA  mov.l @(36,r15),r3
+      replace:
+        A 0608DB0E  mov.l @(36,r15),r0
+        B 0608DBDA  mov.l @(32,r15),r0
+      delete:
+        A 0608DB16  cmp/pz r9
+        A 0608DB18  bf/s
+        A 0608DB1A  tst r10,r10
+        A 0608DB1C  mov.l =<addr>,r5
+        A 0608DB1E  mov.l =<addr>,r1
+        A 0608DB20  mov r9,r4
+        A 0608DB22  add r1,r4
+        A 0608DB24  mov.l =<addr>,r1
+        A 0608DB26  jsr @r1
+        A 0608DB28  nop
+      delete:
+        A 0608DB2E  mov r10,r0
+      replace:
+        A 0608DB38  mov.l =<addr>,r6
+        A 0608DB3A  mov.l r11,@-r15
+        B 0608DBEE  mov.l =<addr>,r1
+        B 0608DBF0  mov r9,r6
+        B 0608DBF2  add r1,r6
+      replace:
+        A 0608DB40  mov r12,r4
+        B 0608DBF8  mov.l r11,@-r15
+      delete:
+        A 0608DB4A  mov r12,r4
+      replace:
+        A 0608DB5C  bf
+        A 0608DB5E  mov.l =<addr>,r5
+        B 0608DC12  bf/s
+        B 0608DC14  mov r9,r5
+        B 0608DC16  mov.l =<addr>,r1
+      replace:
+        A 0608DB62  nop
+        B 0608DC1A  add r1,r5
+      delete:
+        A 0608DB74  mov.l @r15+,r12
+
+## X032.BIN S3-only 0608A144 (88 bytes)
+## X032.BIN S3-only 0608D9F4 (156 bytes)
+## X032.BIN PD-only 060881EC (8 bytes)
+## X032.BIN PD-only 060881F8 (8 bytes)
+## X032.BIN PD-only 0608A1E8 (4 bytes)
+## X032.BIN PD-only 0608DAF4 (116 bytes)
+
+## X033.BIN S3 0607807C -> PD 06078088 (similarity 0.87, 612 bytes)
+      replace:
+        A 060781D8  mov.l =<addr>,r7
+        A 060781DA  mov.l =0xf331,r1
+        B 060781E4  mov.l =<addr>,r3
+        B 060781E6  mov.l =0xf332,r1
+      replace:
+        A 060781DE  mov #3,r3
+        A 060781E0  mov.l @r7,r2
+        B 060781EA  mov #1,r7
+        B 060781EC  mov.l @r3,r2
+      replace:
+        A 060781F0  mov.b r3,@(r0,r2)
+        A 060781F2  mov.l @r7,r1
+        B 060781FC  mov.b r7,@(r0,r2)
+        B 060781FE  mov.l @r3,r1
+      replace:
+        A 060781F6  mov.b r3,@(r0,r1)
+        B 06078202  mov.b r7,@(r0,r1)
+      insert:
+        B 06078206  mov.l @r3,r2
+      delete:
+        A 060781FC  mov.l @r7,r2
+        A 060781FE  mov #1,r3
+      replace:
+        A 0607822C  mov.l @r7,r1
+        B 06078236  mov.l @r3,r1
+      replace:
+        A 06078232  mov.l @r7,r1
+        B 0607823C  mov.l @r3,r1
+      replace:
+        A 06078236  mov.b r3,@(r0,r1)
+        A 06078238  mov.l @r7,r1
+        B 06078240  mov.b r7,@(r0,r1)
+        B 06078242  mov.l @r3,r1
+      replace:
+        A 0607823C  mov.b r3,@(r0,r1)
+        A 0607823E  mov.l @r7,r1
+        B 06078246  mov.b r7,@(r0,r1)
+        B 06078248  mov.l @r3,r1
+      replace:
+        A 06078242  mov.b r3,@(r0,r1)
+        A 06078244  mov.l @r7,r1
+        B 0607824C  mov.b r7,@(r0,r1)
+        B 0607824E  mov.l @r3,r1
+      replace:
+        A 06078248  mov.b r3,@(r0,r1)
+        B 06078252  mov.b r7,@(r0,r1)
+      replace:
+        A 0607824C  mov.l @r7,r2
+        B 06078256  mov.l @r3,r2
+      replace:
+        A 06078254  mov.l @r7,r1
+        B 0607825E  mov.l @r3,r1
+      replace:
+        A 0607825A  mov.l @r7,r1
+        B 06078264  mov.l @r3,r1
+      replace:
+        A 0607825E  mov.b r3,@(r0,r1)
+        A 06078260  mov.l @r7,r1
+        B 06078268  mov.b r7,@(r0,r1)
+        B 0607826A  mov.l @r3,r1
+      replace:
+        A 06078268  mov.l @r7,r2
+        B 06078272  mov.l @r3,r2
+      replace:
+        A 0607827C  mov.l @r7,r1
+        B 06078286  mov.l @r3,r1
+      replace:
+        A 06078288  mov.b r3,@(r0,r1)
+        B 06078292  mov.b r7,@(r0,r1)
+      insert:
+        B 060782B4  mov #0,r4
+        B 060782B6  jsr @r8
+        B 060782B8  mov #1,r4
+        B 060782BA  jsr @r8
+        B 060782BC  mov #6,r4
+        B 060782BE  jsr @r8
+        B 060782C0  mov #14,r4
+        B 060782C2  jsr @r8
+        B 060782C4  mov #20,r4
+        B 060782C6  jsr @r8
+        B 060782C8  mov #22,r4
+        B 060782CA  jsr @r8
+        B 060782CC  mov #30,r4
+        B 060782CE  jsr @r8
+        B 060782D0  mov #38,r4
+        B 060782D2  jsr @r8
+      replace:
+        A 060782B2  mov #32,r4
+        B 060782DC  mov #49,r4
+      replace:
+        A 060782B6  mov #40,r4
+        A 060782B8  jsr @r8
+        A 060782BA  mov #42,r4
+        B 060782E0  mov #59,r4
+      insert:
+        B 060782E6  mov.w =0x15a,r4
+      replace:
+        A 060782C2  add #44,r15
+        A 060782C4  mov #7,r1
+        B 060782EA  mov.l =<addr>,r8
+        B 060782EC  mov #0,r1
+        B 060782EE  jsr @r8
+      insert:
+        B 060782F2  mov.w =0x15b,r4
+        B 060782F4  jsr @r8
+        B 060782F6  nop
+      insert:
+        B 060782FE  add #44,r15
+
+## X033.BIN PD-only 0607905C (372 bytes)
+
+## X046.BIN S3 06040060 -> PD 06040060 (similarity 0.72, 928 bytes)
+      replace:
+        A 06040070  add #-4,r15
+        B 06040070  add #-8,r15
+      replace:
+        A 06040076  mov.l =0xf,r2
+        B 06040076  mov #100,r2
+      replace:
+        A 0604007A  mov.l =<addr>,r8
+        B 0604007A  mov.l =<addr>,r9
+      replace:
+        A 06040080  jsr @r8
+        B 06040080  jsr @r9
+      replace:
+        A 0604008C  jsr @r8
+        B 0604008C  jsr @r9
+      replace:
+        A 06040098  jsr @r8
+        B 06040098  jsr @r9
+      replace:
+        A 0604009C  mov r0,r9
+        B 0604009C  mov r0,r8
+      replace:
+        A 060400A8  mov r9,r1
+        B 060400A8  mov r8,r1
+      replace:
+        A 060400AE  jsr @r8
+        B 060400AE  jsr @r9
+      replace:
+        A 060400B4  mov #0,r9
+        B 060400B4  mov #0,r8
+      replace:
+        A 060400B8  mov.b r9,@(r0,r1)
+        B 060400B8  mov.b r8,@(r0,r1)
+      replace:
+        A 060400BC  jsr @r8
+        B 060400BC  jsr @r9
+      replace:
+        A 060400C8  jsr @r8
+        B 060400C8  jsr @r9
+      replace:
+        A 060400D4  jsr @r8
+        B 060400D4  jsr @r9
+      replace:
+        A 060400E8  jsr @r8
+        B 060400E8  jsr @r9
+      replace:
+        A 060400F2  mov.b r9,@r1
+        B 060400F2  mov.b r8,@r1
+      replace:
+        A 060400F6  jsr @r8
+        B 060400F6  jsr @r9
+      replace:
+        A 06040102  jsr @r8
+        B 06040102  jsr @r9
+      replace:
+        A 0604010E  jsr @r8
+        B 0604010E  jsr @r9
+      replace:
+        A 06040122  jsr @r8
+        B 06040122  jsr @r9
+      replace:
+        A 0604012C  mov.b r9,@r1
+        B 0604012C  mov.b r8,@r1
+      replace:
+        A 06040130  jsr @r8
+        B 06040130  jsr @r9
+      replace:
+        A 0604013C  jsr @r8
+        B 0604013C  jsr @r9
+      replace:
+        A 06040148  jsr @r8
+        B 06040148  jsr @r9
+      replace:
+        A 0604015C  jsr @r8
+        B 0604015C  jsr @r9
+      replace:
+        A 06040166  mov.b r9,@r1
+        B 06040166  mov.b r8,@r1
+      replace:
+        A 0604016A  jsr @r8
+        B 0604016A  jsr @r9
+      replace:
+        A 06040176  jsr @r8
+        B 06040176  jsr @r9
+      replace:
+        A 06040182  jsr @r8
+        B 06040182  jsr @r9
+      replace:
+        A 06040190  jsr @r8
+        B 06040190  jsr @r9
+      replace:
+        A 0604019E  jsr @r8
+        B 0604019E  jsr @r9
+      replace:
+        A 060401AA  jsr @r8
+        B 060401AA  jsr @r9
+      replace:
+        A 060401B6  jsr @r8
+        B 060401B6  jsr @r9
+      replace:
+        A 060401C4  jsr @r8
+        B 060401C4  jsr @r9
+      replace:
+        A 060401D0  jsr @r8
+        B 060401D0  jsr @r9
+      replace:
+        A 060401D8  mov.w =0xa0,r9
+        A 060401DA  mov.w r9,@(r0,r1)
+        A 060401DC  jsr @r8
+        B 060401D8  mov.w =0xa0,r8
+        B 060401DA  mov.w r8,@(r0,r1)
+        B 060401DC  jsr @r9
+      replace:
+        A 060401E4  mov.w r9,@r1
+        B 060401E4  mov.w r8,@r1
+      insert:
+        B 060401E8  mov.l =<addr>,r8
+        B 060401EA  jsr @r8
+        B 060401EC  mov r9,r10
+        B 060401EE  mov.w =0x15a,r4
+        B 060401F0  jsr @r8
+        B 060401F2  nop
+        B 060401F4  mov.w =0x15b,r4
+        B 060401F6  jsr @r8
+        B 060401F8  nop
+      replace:
+        A 060401F8  bt
+        A 060401FA  mov.l =<addr>,r2
+        A 060401FC  mov.b @r2,r1
+        A 060401FE  tst r1,r1
+        A 06040200  bt/s
+        A 06040202  mov #0,r3
+        B 0604020A  bf
+      replace:
+        A 06040208  mov.l =0x1e2,r4
+        A 0604020A  jsr @r8
+        A 0604020C  mov.b r3,@r2
+        A 0604020E  mov.l =<addr>,r5
+        A 06040210  mov.l =0x301,r4
+        B 06040210  mov.l =0x1a5,r4
+      replace:
+        A 06040216  mov #20,r8
+        B 06040216  mov.l =<addr>,r9
+        B 06040218  mov.l =0x210,r4
+        B 0604021A  jsr @r8
+        B 0604021C  mov r9,r5
+      replace:
+        A 0604021C  mov r8,r4
+        A 0604021E  mov.l =<addr>,r1
+        A 06040220  mov r8,r5
+        A 06040222  jsr @r1
+        A 06040224  mov #115,r4
+        A 06040226  mov.l =<addr>,r1
+        A 06040228  bra
+        A 0604022A  mov r8,r4
+        A 0604027C  mov.l =<addr>,r1
+        A 0604027E  jsr @r1
+        A 06040280  mov #20,r14
+        B 06040222  nop
+        B 06040224  mov.l =0x20d,r4
+        B 06040226  jsr @r8
+        B 06040228  mov r9,r5
+      replace:
+        A 0604028C  mov #77,r9
+        B 06040234  nop
+        B 06040236  mov.l =<addr>,r1
+        B 06040238  bra
+        B 0604023A  mov.l @r1,r1
+        B 06040294  mov #0,r3
+        B 06040296  mov.l r3,@r1
+      replace:
+        A 06040298  mov.l @r1,r1
+        A 0604029A  mov #0,r3
+        A 0604029C  mov.l r3,@r1
+        A 0604029E  mov.l =<addr>,r1
+        A 060402A0  mov #1,r0
+        A 060402A2  mov.b r0,@r1
+        B 060402A2  mov #1,r3
+        B 060402A4  mov.b r3,@r1
+      replace:
+        A 060402A8  nop
+        B 060402AA  mov #20,r14
+        B 060402AC  mov.l =<addr>,r0
+        B 060402AE  mov.l @r0,r1
+        B 060402B0  add #26,r1
+      replace:
+        A 060402AC  mov.l @r3,r1
+        A 060402AE  add #26,r1
+        A 060402B0  mov.l =<addr>,r0
+        A 060402B2  jsr @r0
+        B 060402B4  jsr @r3
+      replace:
+        A 060402C2  nop
+        B 060402C4  mov #90,r9
+      replace:
+        A 060402CA  mov.l =<addr>,r8
+        A 060402CC  jsr @r8
+        B 060402CC  jsr @r10
+      replace:
+        A 060402D4  mov #90,r3
+        A 060402D6  mov.w r3,@r1
+        A 060402D8  jsr @r8
+        B 060402D4  mov.w r9,@r1
+        B 060402D6  jsr @r10
+      replace:
+        A 060402E0  mov.w r9,@(r0,r11)
+        B 060402DE  mov #77,r8
+        B 060402E0  mov.w r8,@(r0,r11)
+      replace:
+        A 060402E4  jsr @r8
+        B 060402E4  jsr @r10
+      replace:
+        A 060402EC  mov #90,r0
+        A 060402EE  mov.w r0,@r1
+        A 060402F0  jsr @r8
+        B 060402EC  mov.w r9,@r1
+        B 060402EE  jsr @r10
+      replace:
+        A 060402F6  mov.w r9,@(r0,r11)
+        B 060402F4  mov.w r8,@(r0,r11)
+      replace:
+        A 060402FA  jsr @r8
+        B 060402F8  jsr @r10
+      replace:
+        A 06040302  mov #90,r3
+        A 06040304  mov.w r3,@r1
+        A 06040306  jsr @r8
+        B 06040300  mov.w r9,@r1
+        B 06040302  jsr @r10
+      replace:
+        A 0604030C  mov.w r9,@(r0,r11)
+        B 06040308  mov.w r8,@(r0,r11)
+      replace:
+        A 06040310  jsr @r8
+        B 0604030C  jsr @r10
+      replace:
+        A 06040318  mov #90,r0
+        A 0604031A  mov.w r0,@r1
+        A 0604031C  jsr @r8
+        B 06040314  mov.w r9,@r1
+        B 06040316  jsr @r10
+      replace:
+        A 06040322  mov.w r9,@(r0,r11)
+        B 0604031C  mov.w r8,@(r0,r11)
+      replace:
+        A 06040326  jsr @r8
+        B 06040320  jsr @r10
+      replace:
+        A 0604032E  mov #80,r3
+        A 06040330  mov.w r3,@r1
+        A 06040332  jsr @r8
+        B 06040328  mov #80,r9
+        B 0604032A  mov.w r9,@r1
+        B 0604032C  jsr @r10
+      replace:
+        A 06040338  mov #50,r9
+        A 0604033A  mov.w r9,@(r0,r11)
+        B 06040332  mov #50,r8
+        B 06040334  mov.w r8,@(r0,r11)
+      replace:
+        A 0604033E  jsr @r8
+        B 06040338  jsr @r10
+      replace:
+        A 06040346  mov #80,r0
+        A 06040348  mov.w r0,@r1
+        A 0604034A  jsr @r8
+        B 06040340  mov.w r9,@r1
+        B 06040342  jsr @r10
+      replace:
+        A 06040350  mov.w r9,@(r0,r11)
+        B 06040348  mov.w r8,@(r0,r11)
+      replace:
+        A 06040358  mov.w @r1,r12
+        B 06040350  mov.w @r1,r13
+      replace:
+        A 06040366  mov r0,r11
+        B 0604035E  mov r0,r12
+      replace:
+        A 0604036A  mov r12,r4
+        B 06040362  mov r13,r4
+      replace:
+        A 06040372  mov r0,r10
+        A 06040374  mov.l =<addr>,r3
+        B 0604036A  mov r0,r11
+        B 0604036C  mov.l =<addr>,r0
+      replace:
+        A 06040378  mov.l @r3,r1
+        B 06040370  mov.l @r0,r1
+      replace:
+        A 06040386  mov.l =<addr>,r0
+        A 06040388  mov.l @r0,r1
+        B 0604037E  mov.l =<addr>,r3
+        B 06040380  mov.l @r3,r1
+      replace:
+        A 06040394  mov r0,r13
+        B 0604038C  mov.l r0,@(4,r15)
+      insert:
+        B 0604039A  mov.l @(4,r15),r5
+      insert:
+        B 0604039E  jsr @r1
+      replace:
+        A 060403A6  jsr @r1
+        A 060403A8  mov r13,r5
+        A 060403AA  cmp/eq r10,r11
+        B 060403A2  cmp/eq r11,r12
+      replace:
+        A 060403B0  mov r12,r4
+        B 060403A8  mov r13,r4
+      replace:
+        A 060403B6  mov.l =<addr>,r3
+        A 060403B8  mov.w @r3,r1
+        B 060403AE  mov.l =<addr>,r0
+        B 060403B0  mov.w @r0,r1
+      replace:
+        A 060403CC  mov.l =<addr>,r0
+        A 060403CE  mov.l @r0,r2
+        A 060403D0  mov.w =0xfa,r7
+        A 060403D2  mov #0,r1
+        A 060403D4  mov r2,r0
+        B 060403C4  mov.l =<addr>,r3
+        B 060403C6  mov.l @r3,r1
+        B 060403C8  mov.w =0xfa,r2
+        B 060403CA  add r2,r1
+        B 060403CC  mov #0,r0
+      replace:
+        A 060403D8  mov.b r1,@(r0,r7)
+        B 060403D0  mov.b r0,@r1
+      replace:
+        A 060403FE  mov #0,r2
+        A 06040400  mov.b r2,@r1
+        B 060403F6  mov #0,r0
+        B 060403F8  mov.b r0,@r1
+      replace:
+        A 06040406  mov.b r2,@r1
+        B 060403FE  mov #0,r3
+        B 06040400  mov.b r3,@r1
+      delete:
+        A 06040424  mov r13,r7
+      delete:
+        A 0604042E  mov r12,r5
+      replace:
+        A 06040438  mov r14,r4
+        B 0604042E  mov r13,r5
+      insert:
+        B 0604043C  mov.l @(8,r15),r7
+        B 0604043E  mov r14,r4
+
