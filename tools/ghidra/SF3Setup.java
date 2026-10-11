@@ -1,6 +1,7 @@
 // Sets up an SF3 code module imported as a raw binary: maps resident code next to it, creates the
 // function entries found by tools/sh2/disasm.py and applies the project's names.
-// Run as a headless -preScript with one argument: the module's .setup file (see prepare.py).
+// Run as a headless -preScript with one argument: the folder holding <program name>.setup files
+// (see prepare.py). The program is moved to the BASE address the setup file gives.
 //@category SF3
 
 import ghidra.app.script.GhidraScript;
@@ -17,14 +18,21 @@ public class SF3Setup extends GhidraScript {
     @Override
     protected void run() throws Exception {
         String[] args = getScriptArgs();
-        File setup = new File(args[0]);
-        File dir = setup.getParentFile();
+        File dir = new File(args[0]);
+        File setup = new File(dir, currentProgram.getName() + ".setup");
+        if (!setup.exists()) { println("SF3Setup: no " + setup); return; }
         List<String> lines = Files.readAllLines(setup.toPath());
         int funcs = 0, names = 0;
         for (String line : lines) {
             String[] p = line.trim().split(" ", 3);
             if (p.length < 2) continue;
             switch (p[0]) {
+                case "BASE": {                        // BASE addr: rebase the imported image
+                    Address base = toAddr(Long.parseLong(p[1], 16));
+                    if (!currentProgram.getImageBase().equals(base))
+                        currentProgram.setImageBase(base, true);
+                    break;
+                }
                 case "BLOCK": {                       // BLOCK name file base
                     String[] q = line.trim().split(" ");
                     byte[] bytes = Files.readAllBytes(new File(dir, q[2]).toPath());
