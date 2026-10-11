@@ -87,29 +87,27 @@ PD), game state (X002) and the script library (X022). The full list is in
 ### Combat-scene lighting (X014)
 
 Traced from the community S1 lighting patch (an S1 `X014.BIN.DFR` "Palette changes from Scn1 -> PD";
-it applies to S1's X014 after "Mod Essentials" frees space).
+it applies to S1's X014 after "Mod Essentials" frees space), then reviewed function by function
+(`pd_changes/X014.md`).
 
 - **Shading palette and ramp tables:** the data the patch writes into S1 is already in the X014 of
   S2, S3 and the PD. S1 is the odd one out, and S1 content running on the S3 engine gets the newer
   lighting without any change.
-- **Per-battle colour tint (PD only):** the PD added a table at X014 0x0609A258 (read via 0x06090194)
-  of `battle id, R, G, B` in 16.16 fixed point, for battles 401â€“410 (its Special Battles; e.g. 407
-  is R 1.0, G 0.5, B 0.5). S3 has no such table. The S1 patch adds its own per-id tint table
-  (RGB555) for S1.
-- **Light position:** the function at S3 0x0608AC48 (PD 0x0608AD14) differs only in one call that
-  the PD dropped (`0x0608ABF4()`, then `1ST:0x06014354(result, 10, 9)`). The S1 patch also no-ops
-  S1's light-position call, and removes a 150% light-vector boost (S1 0x06094480, a function that
-  is identical in S3 and the PD).
-- **For the campaign:** port the PD's tint mechanism, give every battle its own tint, and decide on
-  the light-position call after comparing it on screen.
+- **The PD's per-battle colour tint:** a table at X014 0x0609A258 of `battle id, R, G, B`
+  (16.16) keyed 401–410. It is probably dead code on the PD itself: the lookup uses the remapped
+  stage id 4401–4410. The mechanism is worth porting with our own keys. S3's one hard-coded tint
+  (SD_30.MPD, R and B halved) can become an entry.
+- **Corrected 11 Oct:** S3 0x0608AC48 is the per-frame combat task, not a light set-up. The call
+  the PD dropped there is a debug counter (it prints only in debug mode), and the PD also dropped
+  S3's weather particles. No PD lighting change applies to S3 content.
+- **For the campaign:** port the tint mechanism and give every battle its own tint.
 
 ### Not yet identified
 
 - **Camera.** The ten maps both discs share (S3CHUR, S3HONJ, FIELD, â€¦) are byte-identical, so any
   camera difference is in code (candidates: 1ST.BIN 0601293C, X005 0603E2C8, X006, X046 06040060).
-- **What each changed battle function does** (X013/X014 balance or fixes). Every change is listed
-  at instruction level in `engine_s3_vs_pd_hunks.txt` (52 changed functions, plus those added and
-  removed). Next step: name them in Ghidra and check them in an emulator.
+- **What each changed function does:** reviewed per module in `docs/pd_changes/` (X014 done: no
+  bug fixes, mostly PD content; Thanatos and big-boss framing are the general changes).
 
 ## Base decision: Scenario 3, with the PD's changes ported in
 

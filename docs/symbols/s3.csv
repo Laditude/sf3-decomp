@@ -1,6 +1,7 @@
 module,address,name,comment
 1ST.BIN,0x06012238,face_queue_read,SF3X hook face_queue
 1ST.BIN,0x06012FF8,load_texture,SF3X hook x014_tex
+1ST.BIN,0x06014354,debug_print_number,prints only when debug byte 0x06023A1E is set
 X002.BIN,0x0602A078,game_state_reset,SF3X hook sf3x_hook_reset
 X002.BIN,0x0602A0F0,force_member_enum,SF3X hook x012_deploy_enum
 X002.BIN,0x0602A174,save_unpack,SF3X hook sf3x_hook_unpack
@@ -30,9 +31,11 @@ X008.BIN,0x0605AF48,face_draw,
 X013.BIN,0x0608030C,combat_snapshot,SF3X hook x013_snapshot
 X013.BIN,0x06085FDC,friendship_pair_rate,SF3X hook x013_pair_rate
 X013.BIN,0x06086428,friendship_support_bonus_list,SF3X hook x013_bonus_list
-X014.BIN,0x0608AC48,combat_light_setup,"PD drops the 0x06014354(.,10,9) call"
+X014.BIN,0x0608AC48,combat_frame_task,per-frame combat task; PD drops its debug counter and weather tick
+X014.BIN,0x0608FFD4,combat_weather_tick,"S3 weather particles (PARIN, BTLA8, KUNIEI); cut on the PD"
 X014.BIN,0x06098AC8,combat_model_for_unit,SF3X hook x014_model
 X014.BIN,0x06098E3C,unit_kind_flag,SF3X hook x014_kind_flag
+X014.BIN,0x06098F28,spell_effect_slot,spell -> EFFECT.BIN slot table; Thanatos 0x29 = slot 22 (PD 69)
 X014.BIN,0x0609A1BC,combat_shade_ramp_tables,S2/S3/PD shading; S1 differs
 X017.BIN,0x0608D640,face_select,SF3X: sf3x_face_select
 X017.BIN,0x0608D690,face_draw,
