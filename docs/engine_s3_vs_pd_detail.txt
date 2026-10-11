@@ -1,0 +1,289 @@
+== 1ST.BIN (base 06004000): 405 identical, 2 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 0601293C -> 0601293C  similarity 0.98  1424 bytes
+== X001.BIN (base 060F6000): 0 identical, 1 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 060F605C -> 060F605C  similarity 0.71  772 bytes
+== X002.BIN (base 0602A000): 68 identical, 4 renumbered only, 2 value, 6 structural, 2 only A, 1 only B
+   value      0602BBB4 -> 0602BB6C: mov.l =0x2b,r1 => mov.l =0xe,r1
+   value      0602C6F8 -> 0602C6B0: mov #2,r14 => mov #5,r14; mov.l =0x1,r0 => mov.l =0x17,r0
+   structural 0602A958 -> 0602A958  similarity 0.88  72 bytes
+   structural 0602B3D4 -> 0602B3E0  similarity 0.84  736 bytes
+   structural 0602BACC -> 0602BA74  similarity 0.71  28 bytes
+   structural 0602BAF0 -> 0602BAA0  similarity 0.77  36 bytes
+   structural 0602C7E4 -> 0602C79C  similarity 0.97  1044 bytes
+   structural 0602D1D0 -> 0602D120  similarity 0.59  288 bytes
+   only A     0602CDC0  168 bytes
+   only A     0602D1A8  22 bytes
+   only B     0602CD88  54 bytes
+== X005.BIN (base 0603C900): 77 identical, 0 renumbered only, 1 value, 1 structural, 0 only A, 0 only B
+   value      0603D964 -> 0603D964: mov.w =0x17d,r1 => mov.w =0x16c,r1; mov.w =0x181,r1 => mov.w =0x17d,r1
+   structural 0603E2C8 -> 0603E2C8  similarity 0.99  2104 bytes
+== X006.BIN (base 06043D00): 72 identical, 1 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 06045B28 -> 06045B28  similarity 0.98  382 bytes
+== X007.BIN (base 06054500): 82 identical, 12 renumbered only, 0 value, 2 structural, 1 only A, 0 only B
+   structural 060594CC -> 06059458  similarity 0.95  146 bytes
+   structural 0605A1D0 -> 0605A164  similarity 0.97  2766 bytes
+   only A     06056698  156 bytes
+== X008.BIN (base 06054500): 65 identical, 19 renumbered only, 1 value, 1 structural, 0 only A, 0 only B
+   value      0605A06C -> 0605A074: mov.l =0x12a48,r1 => mov.l =0x12a32,r1
+   structural 06059F24 -> 06059F24  similarity 0.92  208 bytes
+== X011.BIN (base 06068000): 39 identical, 3 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 0606B6A4 -> 0606B6A4  similarity 0.92  208 bytes
+== X012.BIN (base 06070000): 178 identical, 0 renumbered only, 0 value, 3 structural, 0 only A, 0 only B
+   structural 0607337C -> 0607337C  similarity 0.88  118 bytes
+   structural 06075F88 -> 06075F88  similarity 0.61  60 bytes
+   structural 06076968 -> 06076944  similarity 0.96  392 bytes
+== X013.BIN (base 06080000): 78 identical, 40 renumbered only, 0 value, 6 structural, 1 only A, 2 only B
+   structural 0608030C -> 0608030C  similarity 0.83  698 bytes
+   structural 060810B8 -> 060810D8  similarity 0.84  146 bytes
+   structural 0608443C -> 0608445C  similarity 0.83  294 bytes
+   structural 06085458 -> 060852DC  similarity 0.93  324 bytes
+   structural 06085A18 -> 0608589C  similarity 0.81  294 bytes
+   structural 06085D00 -> 06085BBC  similarity 0.89  104 bytes
+   only A     06085010  350 bytes
+   only B     06085024  16 bytes
+   only B     06086838  96 bytes
+== X014.BIN (base 06088000): 294 identical, 11 renumbered only, 4 value, 10 structural, 10 only A, 6 only B
+   value      06098CC4 -> 06098ED4: mov.l =0xffffe353,r1 => mov.l =0xffffe251,r1
+   value      06098D34 -> 06098F44: mov.w =0x3b0,r0 => mov.w =0x3c0,r0
+   value      06098DBC -> 06098FCC: mov #4,r11 => mov #5,r11
+   value      06098F28 -> 06099138: mov #74,r2 => mov #78,r2
+   structural 060892C8 -> 0608934C  similarity 0.88  700 bytes
+   structural 0608AC48 -> 0608AD14  similarity 0.98  530 bytes
+   structural 0608B984 -> 0608BA2C  similarity 0.89  426 bytes
+   structural 0608DD08 -> 0608DDD8  similarity 0.90  374 bytes
+   structural 060900F8 -> 06090014  similarity 0.56  180 bytes
+   structural 060901BC -> 06090198  similarity 0.89  550 bytes
+   structural 06094A10 -> 06094C08  similarity 0.86  2044 bytes
+   structural 06095C40 -> 06095E54  similarity 0.78  954 bytes
+   structural 06097DBC -> 06098008  similarity 0.97  92 bytes
+   structural 06098AC8 -> 06098D0C  similarity 0.88  158 bytes
+   only A     0608ABF4  50 bytes
+   only A     0608FEA4  150 bytes
+   only A     0608FF70  70 bytes
+   only A     0608FFD4  224 bytes
+   only A     06090464  4 bytes
+   only A     06090468  52 bytes
+   only A     060904AC  74 bytes
+   only A     06090B0C  184 bytes
+   only A     060930A4  336 bytes
+   only A     06098F94  4 bytes
+   only B     06090098  246 bytes
+   only B     06090434  4 bytes
+   only B     06090438  58 bytes
+   only B     06090480  144 bytes
+   only B     060930D4  782 bytes
+   only B     060991A4  4 bytes
+== X017.BIN (base 06088000): 36 identical, 4 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 06088060 -> 06088060  similarity 0.92  208 bytes
+== X018.BIN (base 06088000): 9 identical, 1 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 06088FE0 -> 06088FE0  similarity 0.98  420 bytes
+== X022.BIN (base 06070000): 107 identical, 0 renumbered only, 3 value, 2 structural, 0 only A, 0 only B
+   value      06074358 -> 06074358: mov #2,r1 => mov #1,r8; cmp/gt r1,r11 => cmp/gt r8,r11; mov #1,r4 => mov r8,r4
+   value      06074450 -> 06074450: add #-40,r15 => add #-28,r15; mov.l r1,@(28,r3) => mov.l r1,@(20,r3); mov.l @(28,r1),r1 => mov.l @(20,r1),r1; add #40,r15 => add #28,r15
+   value      06075130 -> 06075130: add #-32,r15 => add #-24,r15; mov #2,r7 => mov #-1,r2; mov #-1,r2 => mov #1,r7; mov.l r2,@(12,r1) => mov.l r2,@(8,r1); mov.l r0,@(24,r15) => mov.l r0,@(16,r15); mov.l @(24,r15),r0 => mov.l @(16,r15),r0; mov.l @(12,r1),r1 => mov.l @(8,r1),r1; mov.l @(12,r1),r0 => mov.l @(8,r1),r0
+   structural 06072CA8 -> 06072CA8  similarity 0.99  176 bytes
+   structural 0607387C -> 0607387C  similarity 1.00  2058 bytes
+== X023.BIN (base 06078000): 44 identical, 6 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 060787E4 -> 060787E4  similarity 0.92  208 bytes
+== X024.BIN (base 0028C000): 19 identical, 0 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 0028C060 -> 0028C060  similarity 0.92  208 bytes
+== X025.BIN (base 06078000): 3 identical, 1 renumbered only, 2 value, 0 structural, 0 only A, 0 only B
+   value      06078058 -> 06078058: mov.l =0x4e6,r1 => mov.l =0x3d1,r1
+   value      060785E0 -> 060785E0: mov.l =0x426,r4 => mov.l =0x311,r4; mov.l =0x535,r1 => mov.l =0x420,r1; mov.l =0x5f0,r1 => mov.l =0x4db,r1; mov.l =0x64e,r1 => mov.l =0x539,r1; mov.l =0x6ad,r1 => mov.l =0x598,r1; mov.l =0x42b,r8 => mov.l =0x316,r8
+== X026.BIN (base 06078000): 6 identical, 0 renumbered only, 0 value, 3 structural, 45 only A, 17 only B
+   structural 06078104 -> 06078104  similarity 0.90  186 bytes
+   structural 06078D78 -> 06078A54  similarity 0.79  598 bytes
+   structural 06079B78 -> 06078F6C  similarity 0.84  848 bytes
+   only A     0607824C  184 bytes
+   only A     06078348  32 bytes
+   only A     0607837C  406 bytes
+   only A     06078554  314 bytes
+   only A     06078704  1198 bytes
+   only A     060790A4  168 bytes
+   only A     06079160  268 bytes
+   only A     06079290  104 bytes
+   only A     06079880  650 bytes
+   only A     06079F20  1088 bytes
+   only A     0607A418  298 bytes
+   only A     0607A580  26 bytes
+   only A     0607A67C  66 bytes
+   only A     0607A70C  970 bytes
+   only A     0607ABC4  600 bytes
+   only A     0607AEA0  150 bytes
+   only A     0607AF68  60 bytes
+   only A     0607AFC8  76 bytes
+   only A     0607B028  38 bytes
+   only A     0607B058  60 bytes
+   only A     0607B0A8  560 bytes
+   only A     0607B380  78 bytes
+   only A     0607B3DC  666 bytes
+   only A     0607B6DC  242 bytes
+   only A     0607B7F4  158 bytes
+   only A     0607B8B0  254 bytes
+   only A     0607B9E8  150 bytes
+   only A     0607BACC  228 bytes
+   only A     0607BBE8  64 bytes
+   only A     0607BC78  18 bytes
+   only A     0607BC90  260 bytes
+   only A     0607BE50  150 bytes
+   only A     0607BF20  96 bytes
+   only A     0607BF94  132 bytes
+   only A     0607C044  944 bytes
+   only A     0607C4B8  60 bytes
+   only A     0607C4FC  38 bytes
+   only A     0607C530  180 bytes
+   only A     0607C5F0  628 bytes
+   only A     0607CC54  334 bytes
+   only A     0607CDC4  130 bytes
+   only A     0607CE58  1160 bytes
+   only A     0607D3E8  146 bytes
+   only A     0607D49C  208 bytes
+   only A     0607D584  82 bytes
+   only B     06078224  164 bytes
+   only B     060782FC  222 bytes
+   only B     06078400  208 bytes
+   only B     060784DC  654 bytes
+   only B     06078820  358 bytes
+   only B     060789B0  48 bytes
+   only B     06078D48  188 bytes
+   only B     06078E14  302 bytes
+   only B     0607932C  604 bytes
+   only B     060795F0  796 bytes
+   only B     06079984  134 bytes
+   only B     06079A28  550 bytes
+   only B     06079C98  528 bytes
+   only B     06079EFC  150 bytes
+   only B     06079F9C  188 bytes
+   only B     0607A348  4 bytes
+   only B     0607A34C  4 bytes
+== X027.BIN (base 06078000): 34 identical, 4 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 060787CC -> 060787CC  similarity 0.92  208 bytes
+== X032.BIN (base 06088000): 86 identical, 2 renumbered only, 0 value, 10 structural, 2 only A, 4 only B
+   structural 0608849C -> 060884D8  similarity 0.87  80 bytes
+   structural 06088544 -> 060885A0  similarity 0.99  1232 bytes
+   structural 06088FC0 -> 06089044  similarity 0.86  174 bytes
+   structural 0608A474 -> 0608A4A0  similarity 0.72  208 bytes
+   structural 0608A67C -> 0608A698  similarity 0.75  126 bytes
+   structural 0608A7CC -> 0608A810  similarity 0.90  732 bytes
+   structural 0608ACDC -> 0608AD58  similarity 0.97  504 bytes
+   structural 0608B948 -> 0608B9D0  similarity 0.88  502 bytes
+   structural 0608D874 -> 0608D96C  similarity 0.92  208 bytes
+   structural 0608DAC4 -> 0608DB94  similarity 0.78  188 bytes
+   only A     0608A144  88 bytes
+   only A     0608D9F4  156 bytes
+   only B     060881EC  8 bytes
+   only B     060881F8  8 bytes
+   only B     0608A1E8  4 bytes
+   only B     0608DAF4  116 bytes
+== X033.BIN (base 06078000): 12 identical, 0 renumbered only, 0 value, 1 structural, 0 only A, 1 only B
+   structural 0607807C -> 06078088  similarity 0.87  612 bytes
+   only B     0607905C  372 bytes
+== X044.BIN (base 06078000): 2 identical, 0 renumbered only, 1 value, 0 structural, 78 only A, 24 only B
+   value      0607D984 -> 06078CA0: mov.l =0xffffe648,r1 => mov.l =0xffffe539,r1
+   only A     0607803C  20 bytes
+   only A     0607812C  126 bytes
+   only A     060781D0  1098 bytes
+   only A     06078768  320 bytes
+   only A     06078980  132 bytes
+   only A     06078A3C  72 bytes
+   only A     06078AB0  330 bytes
+   only A     06078C30  96 bytes
+   only A     06078CA8  234 bytes
+   only A     06078DD8  1594 bytes
+   only A     060795CC  210 bytes
+   only A     060796C8  298 bytes
+   only A     06079900  240 bytes
+   only A     06079A00  632 bytes
+   only A     06079CF0  568 bytes
+   only A     06079FE8  48 bytes
+   only A     0607A028  134 bytes
+   only A     0607A0F0  114 bytes
+   only A     0607A16C  84 bytes
+   only A     0607A1C4  138 bytes
+   only A     0607A2A8  564 bytes
+   only A     0607A500  632 bytes
+   only A     0607A7A0  618 bytes
+   only A     0607AB2C  410 bytes
+   only A     0607ACFC  238 bytes
+   only A     0607AE24  98 bytes
+   only A     0607AE9C  990 bytes
+   only A     0607B2B4  224 bytes
+   only A     0607B3E0  56 bytes
+   only A     0607B420  88 bytes
+   only A     0607B48C  60 bytes
+   only A     0607B4DC  136 bytes
+   only A     0607B590  264 bytes
+   only A     0607B718  146 bytes
+   only A     0607B938  100 bytes
+   only A     0607B9BC  108 bytes
+   only A     0607BA48  122 bytes
+   only A     0607BB68  62 bytes
+   only A     0607BBB0  52 bytes
+   only A     0607BC5C  38 bytes
+   only A     0607BC94  22 bytes
+   only A     0607BCB4  308 bytes
+   only A     0607BE98  194 bytes
+   only A     0607BF64  14 bytes
+   only A     0607BF78  118 bytes
+   only A     0607C0B4  378 bytes
+   only A     0607C2C4  14 bytes
+   only A     0607C2D8  34 bytes
+   only A     0607C308  44 bytes
+   only A     0607C358  62 bytes
+   only A     0607C3BC  136 bytes
+   only A     0607C460  46 bytes
+   only A     0607C500  56 bytes
+   only A     0607C5B8  48 bytes
+   only A     0607C6B8  58 bytes
+   only A     0607C738  26 bytes
+   only A     0607C75C  26 bytes
+   only A     0607C77C  26 bytes
+   only A     0607C7DC  66 bytes
+   only A     0607C834  146 bytes
+   only A     0607C8E0  146 bytes
+   only A     0607C9C8  60 bytes
+   only A     0607CA44  40 bytes
+   only A     0607CA74  34 bytes
+   only A     0607CAA8  42 bytes
+   only A     0607CB18  158 bytes
+   only A     0607CC04  100 bytes
+   only A     0607CCA8  100 bytes
+   only A     0607CD14  88 bytes
+   only A     0607D004  228 bytes
+   only A     0607D0EC  296 bytes
+   only A     0607D268  204 bytes
+   only A     0607D334  306 bytes
+   only A     0607D4B4  122 bytes
+   only A     0607D534  260 bytes
+   only A     0607D784  182 bytes
+   only A     0607D840  100 bytes
+   only A     0607DA5C  694 bytes
+   only B     060780A4  622 bytes
+   only B     06078420  192 bytes
+   only B     060784EC  26 bytes
+   only B     0607850C  280 bytes
+   only B     060786B4  50 bytes
+   only B     060787FC  364 bytes
+   only B     060789C8  414 bytes
+   only B     06078D9C  662 bytes
+   only B     060790F4  170 bytes
+   only B     060791EC  386 bytes
+   only B     060793D0  548 bytes
+   only B     06079654  28 bytes
+   only B     0607969C  242 bytes
+   only B     060797CC  320 bytes
+   only B     0607994C  868 bytes
+   only B     06079D54  138 bytes
+   only B     06079E00  116 bytes
+   only B     06079E8C  98 bytes
+   only B     06079F00  208 bytes
+   only B     0607A000  330 bytes
+   only B     0607A194  146 bytes
+   only B     0607A230  124 bytes
+   only B     0607A2E8  32 bytes
+   only B     0607A384  1228 bytes
+== X045.BIN (base 060A0000): 6 identical, 0 renumbered only, 2 value, 0 structural, 0 only A, 0 only B
+   value      060A02A0 -> 060A02A0: mov.w =0x140,r1 => mov.w =0x142,r1; mov.w =0x141,r1 => mov.w =0x143,r1
+   value      060A0468 -> 060A0468: mov.w =0xcd,r1 => mov.w =0xcf,r1; mov.w =0xce,r1 => mov.w =0xd0,r1
+== X046.BIN (base 06040000): 28 identical, 5 renumbered only, 0 value, 1 structural, 0 only A, 0 only B
+   structural 06040060 -> 06040060  similarity 0.72  928 bytes
