@@ -11,6 +11,8 @@ the gallery and `SF3_PREM` saves. Those are not ported.
 
 ## Recommended: port (bug fixes)
 
+Status 12 Oct: 1, 2, 3 and 5 are in SF3X build 13 (3 as caps on both lists written into the buffer, 5 as part of build 11's guest-list hook); 4 is still to do.
+
 | # | Fix | Module |
 |---|---|---|
 | 1 | Battle start waits for the CD read queue after the sprite preload (likely the root of SF3X's battle-start freeze) | X007 |
@@ -24,7 +26,7 @@ the gallery and `SF3_PREM` saves. Those are not ported.
 | # | Change | Module | Recommendation |
 |---|---|---|---|
 | 6 | Blizzard's secondary status no longer hits movement-type-5 flyers (type 6 already immune) | X013 | Port: consistent with S3's own flying rules elsewhere |
-| 7 | Thanatos's combat animation: PD version (EFFECT.BIN slot 69) or S3's (slot 22) | X014 | Preference |
+| 7 | Thanatos's combat animation: PD version (EFFECT.BIN slot 69) or S3's (slot 22) | X014 | **Chris: PD version.** Needs PD data, so it goes into the merged-disc build (read from the player's PD disc), not into a patch |
 | 8 | Per-battle colour tint for combat scenes (dead code on the PD itself; we key it on our battles) | X014 | Port as a new feature, with our own table |
 | 9 | Big-boss camera and placement (affects S3's Bulzome and Dark Kraken) | X014 | Compare on screen first |
 | 10 | Menu bitmaps redrawn every pass (flag 0x4000) | X011 + 5 others | A/B on screen |

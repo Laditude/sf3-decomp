@@ -1,0 +1,123 @@
+"""Regression checks of SF3X on Chris's Beetle save states (emulator: tools/sh2emu.py via emu/beetle.py).
+
+    python test_states.py [BUILD_OUT] [STATES_DIR]
+
+BUILD_OUT: a test-roster build's out folder (default patches/sf3x/out/b13t0). STATES_DIR: the save
+states (default P:/Projects/Modding - SF3 Project/Work/states). Uses state 5 (Battle 2, boss alive)
+and state 7 (Reserves screen, page 4). The build's data file, WRAM code and module edits are
+written into the state's memory, so any build can be checked against the same states.
+"""
+import sys, struct, os
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
+from beetle import load
+from iso import Iso
+
+SF3X = os.path.join(HERE, '..', 'patches', 'sf3x')
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SF3X, 'out', 'b13t0')
+STATES = sys.argv[2] if len(sys.argv) > 2 else 'P:/Projects/Modding - SF3 Project/Work/states'
+DISC = 'P:/Projects/Modding - SF3 Project/SF3Sync/GS-9203_V1.001.bin'
+CANARY = bytes([0xAB, 0xCD]) * 64
+fails = 0
+
+
+def ok(cond, msg):
+    global fails
+    print(('ok:   ' if cond else 'FAIL: ') + msg)
+    fails += 0 if cond else 1
+
+
+def state(n): return os.path.join(STATES, f'GS-9203_V1.001 b10.state{n}')
+
+
+def fresh(n):
+    """State n with this build's SF3X data file, WRAM code and (state 5) X007/X013 edits."""
+    c, _ = load(state(n))
+    c.write_bytes(0x02431000, open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read())
+    c.write_bytes(0x060F9300, open(os.path.join(SF3X, 'bin', 'sf3x_wram.bin'), 'rb').read())
+    c.wl(0x060367EC, 0x02431000 + c.rl(0x02431000 + 0x0C))          # XV_META for this data file
+    if n == 5:
+        for mod, base in (('X007.BIN', 0x06054500), ('X013.BIN', 0x06080000)):
+            for ln in open(os.path.join(OUT, mod + '.DFR'), encoding='utf-8'):
+                f = ln.split(';')[0].strip().split(',')
+                if len(f) == 3: c.write_bytes(base + int(f[0], 16), bytes.fromhex(f[2]))
+    for a in (0x060111C0, 0x060128E8): c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
+    return c
+
+
+def hp(c, unit): return struct.unpack('>h', c.read_bytes(c.call(0x0602A084, unit) + 0x82, 2))[0]
+
+
+# 1. battle start: the map loader waits for the CD read queue first (PD fix, build 13)
+c = fresh(5); calls = []
+c.stubs[0x060120D8] = lambda cpu: (calls.append(('wait',)), cpu.r.__setitem__(0, 0))
+c.stubs[0x0602A00C] = lambda cpu: (calls.append(('map', cpu.r[4], cpu.r[5])), cpu.r.__setitem__(0, 7))
+r = c.call(c.rl(0x0605A380), 1, 0x55)
+ok(calls == [('wait',), ('map', 1, 0x55)] and r == 7, f'battle start: wait, then map loader with its arguments ({calls})')
+
+# 2. defeated-units list stays inside the turn list's 78-halfword buffer (build 13)
+c = fresh(5); c.ww(c.call(0x0602A084, 128) + 0x82, 0)
+buf = 0x060FC000
+c.write_bytes(buf + 2 * 78, CANARY)
+n = c.call(c.rl(0x0605AE38), buf)
+ok(n == 1 and c.rw(buf) == 128 and c.rw(buf + 2) == 0xFFFF, 'defeated list with the boss down: [128]')
+ok(c.call(c.rl(0x0605AE38), 0) == 1, 'defeated list with no buffer only counts')
+x007 = [e for e in Iso(DISC).walk() if e['name'] == 'X007.BIN'][0]
+d = Iso(DISC).read(x007['lba'], x007['size'])
+side_off, gs_off, hp_off, flag_off = (struct.unpack_from('>h', d, a - 0x06054500)[0]
+                                      for a in (0x06059C00, 0x06059C02, 0x06059C04, 0x06059C06))
+side = c.rb(c.rl(0x0602A054) + gs_off)
+for u in list(range(0, 60)) + list(range(128, 188)):
+    r_ = c.call(0x0602A084, u); c.wb(r_ + side_off, side); c.ww(r_ + hp_off, 0); c.wb(r_ + flag_off, 1)
+n = c.call(c.rl(0x0605AE38), buf)
+ok(n == 77 and c.rw(buf + 2 * 77) == 0xFFFF and c.read_bytes(buf + 2 * 78, len(CANARY)) == CANARY,
+   f'120 defeated units: capped at {n} + end mark, nothing past the buffer')
+
+# 3. poison: negative HP is clamped before the unit-down call (PD fix, build 13)
+c = fresh(5); seen = []
+c.stubs[0x0608116C] = lambda cpu: (seen.append((cpu.r[4], cpu.r[5], hp(c, cpu.r[4]))), cpu.r.__setitem__(0, 0))
+c.ww(c.call(0x0602A084, 129) + 0x82, (-5) & 0xFFFF)
+c.call(c.rl(0x06081168), 129, 0)
+ok(seen == [(129, 0, 0)], f'poison down: unit down called with HP 0 ({seen})')
+
+# 4. victory list: force list + allied guests within the buffer (build 11)
+c = fresh(5); c.ww(c.call(0x0602A084, 128) + 0x82, 0)
+for a in (0x060120D8, 0x060124F4, 0x060124BC, 0x060124DC, 0x06012238, 0x06012510):
+    c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
+n1 = c.call(0x0602A0F0, 0, buf)
+c.write_bytes(buf + 2 * 78, CANARY); c.r[15] = buf
+n2 = c.call(c.rl(0x0605AE48), buf + 2 * n1)
+ok(n1 + n2 + 1 <= 78 and c.rw(buf + 2 * (n1 + n2)) == 0xFFFF and c.read_bytes(buf + 2 * 78, len(CANARY)) == CANARY,
+   f'victory list: force {n1} + guests {n2} + end mark within 78')
+for u in range(0x80 + 12, 0x80 + 62):
+    r_ = c.call(0x0602A084, u); c.wb(r_ + 0x97, 0); c.ww(r_ + 0x82, 10)
+c.r[15] = buf
+n2 = c.call(c.rl(0x0605AE48), buf + 2 * n1)
+ok(n1 + n2 == 77 and c.read_bytes(buf + 2 * 78, len(CANARY)) == CANARY, f'50 live guests: capped at {n2}')
+
+# 5. Reserves faces: every page of the test roster gets a valid face (build 12)
+disc = Iso(DISC); files = {e['dirindex']: e for e in disc.walk()}
+def fdata(i): e = files[i]; return disc.read(e['lba'], e['size'])
+c = fresh(7)
+def file_load(cpu): cpu.write_bytes(cpu.r[5], fdata(cpu.r[4])); cpu.r[0] = 0
+def part_load(cpu): cpu.write_bytes(cpu.r[5], fdata(cpu.r[4])[cpu.r[6]:cpu.r[6] + cpu.r[7]]); cpu.r[0] = 0
+for a in (0x060120D8, 0x0607837C): c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
+c.stubs[0x060124F4] = c.stubs[0x060124BC] = file_load
+c.stubs[0x06012510] = c.stubs[0x060124DC] = part_load
+c.wl(0x0249F000, 0)                                   # empty the halved-portrait cache
+sym = {l.split()[2].lstrip('_'): int(l.split()[0], 16) for l in open(os.path.join(SF3X, 'bin', 'cart_symbols.txt'))}
+c.max_steps = 200_000_000
+c.call(sym['x026_lists'])
+full = []
+for k in range(127):
+    v = struct.unpack('>h', c.read_bytes(0x02462000 + 2 * k, 2))[0]
+    if v <= 0: break
+    full.append(v)
+for p in range(0, len(full), 9):
+    for k, v in enumerate(full[p:p + 9] + [-1]): c.write_bytes(0x0607E580 + 2 * k, struct.pack('>h', v))
+    c.call(sym['x026_faces'])
+missing = [cid for cid in full if struct.unpack('>i', c.read_bytes(0x02450000 + cid * 16, 4))[0] <= 0]
+ok(len(full) == 61 and not missing, f'Reserves faces: {len(full)} members over {(len(full) + 8) // 9} pages; without a face: {missing}')
+
+print('all passed' if not fails else f'{fails} FAILED')
+sys.exit(1 if fails else 0)
