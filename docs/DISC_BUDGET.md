@@ -33,3 +33,21 @@ Each battle's sprite sheet (`XBTLnnn.CHR`) contains the field sprites of every u
 so the same monster's sprites appear in every battle it fights in. CHR files total 91 MB across the
 four discs. Sharing sprites between battles needs an engine change. It's worth doing only if the
 budget gets tight.
+
+## File-count limit (found 11 Oct 2026)
+
+The game addresses files by their position in the root directory. At boot, 1ST.BIN calls the file
+system's init at 0x06019828 with 9 open files, the work area at 0x0602258C, and a directory table
+at 0x06024610:
+
+| Field | Value |
+|---|---|
+| type (+0) | 0: ids only, no names; 12 bytes per entry |
+| entries (+4) | **1300**, set at S3 1ST.BIN 0x06011BA4 (`mov.w` literal 0x514 at 0x06011BE6) |
+| array (+8) | 0x06024620 – 0x06028310 |
+
+The S1 and S2 directories have 1,192 and 1,278 files, and S3's has 1,184, plus "." and ".." each,
+all under 1,300. A merged disc needs far more, likely 2,000–3,000. The RAM right after the array
+is in use (1ST.BIN variables from 0x06028310), so the array has to move. The RAM cartridge
+(required anyway) is the obvious place, and then only the array pointer and the 1,300 change. The
+alternative is packing many small files into container files, which means changing every loader.
