@@ -3,12 +3,13 @@
     python engine_diff.py DISC_A DISC_B [--detail out.txt] [--json out.json]
 
 DISC_A/DISC_B: Track 1 .bin (2352 or 2048-byte sectors) or .iso. Run on the original discs to see
-Sega's own changes; translated discs give the same function counts.
+Sega's own changes; translated discs give the same function counts. Compare translated discs when
+one side is Scenario 1 (English), so the message banks share text.
 
 Two kinds of difference are not counted as behaviour changes:
 - file ids: modules name files by their position in the root directory, so a literal that points
   at the same file name on both discs is a renumbering;
-- message ids: literals that select the same text in both discs' shared message bank (X5HNSNOP),
+- message ids: literals that select the same text in both discs' shared message bank (any X5 file),
   or that move by the bank's most common offset between the two discs.
 What remains is listed per function: "value" (same instructions, different constants) and
 "structural" (instructions added or removed), plus functions found on only one disc.
@@ -28,14 +29,18 @@ def read_disc(path):
     iso = Iso(path); files = {}; dirindex = {}
     for e in iso.walk():
         dirindex[e['dirindex']] = e['name']
-        if e['name'] == '1ST.BIN' or (e['name'].startswith('X0') and e['name'].endswith('.BIN')) \
-                or e['name'] == 'X5HNSNOP.BIN':
+        if e['name'] == '1ST.BIN' or (e['name'].startswith('X0') and e['name'].endswith('.BIN')):
             files[e['name']] = iso.read(e['lba'], e['size'])
+        elif e['name'].startswith('X5') and 'BANK' not in files:   # every X5 file carries the shared bank
+            files['BANK'] = iso.read(e['lba'], e['size'])
     return files, dirindex
 
 
-def load(data, name):
-    m = Module(data, FIXED_BASE.get(name) or find_base(data)); m.find_functions(); return m
+def load(data, name, other=None):
+    """Module at its load address; if it can't be found from this copy, use the other disc's."""
+    base = FIXED_BASE.get(name) or find_base(data) or (other is not None and find_base(other)) or None
+    if base is None: raise SystemExit(f'{name}: load address not found')
+    m = Module(data, base); m.find_functions(); return m
 
 
 def main():
@@ -43,8 +48,8 @@ def main():
     ap.add_argument('--detail'); ap.add_argument('--json')
     o = ap.parse_args()
     fa, da = read_disc(o.a); fb, db = read_disc(o.b)
-    bank_a = [to_text(s['codes']) for s in X5(fa['X5HNSNOP.BIN']).all_strings()]
-    bank_b = [to_text(s['codes']) for s in X5(fb['X5HNSNOP.BIN']).all_strings()]
+    bank_a = [to_text(s['codes']) for s in X5(fa['BANK']).all_strings()]
+    bank_b = [to_text(s['codes']) for s in X5(fb['BANK']).all_strings()]
     pos_b = {}
     for i, s in enumerate(bank_b): pos_b.setdefault(s, i)
     shift = collections.Counter(pos_b[s] - i for i, s in enumerate(bank_a) if s in pos_b and s and i >= 0x200)
@@ -61,8 +66,8 @@ def main():
         return False
 
     lines, summary = [], {}
-    for name in sorted(n for n in fa if n in fb and n != 'X5HNSNOP.BIN'):
-        a, b = load(fa[name], name), load(fb[name], name)
+    for name in sorted(n for n in fa if n in fb and n != 'BANK'):
+        a, b = load(fa[name], name, fb[name]), load(fb[name], name, fa[name])
         pairs, removed, added, sa, sb = compare(a, b)
         renum, value, struct = 0, [], []
         for e, (c, r) in sorted(pairs.items()):
