@@ -22,8 +22,9 @@ Per row, from the S2 disc (the player's) and the S3 disc:
   map (MPD)   header converted to S3 layout (mpd.py); CHR copied unchanged
   battle id   the row's third column (game state +0x18, non-zero = battle): kept; battle ids are one
               numbering across the scenarios (S2 from 41, S3 from 81)
-Bank data _2B0000.BIN ("data" of bank 2): 'SF3B', version, monster count, stats offset, then S2's
-monster stat records (X019 +0x0C, 0x4C each); the ported banks carry S2's monster names (S2 messages
+Bank data <prefix>B0000.BIN (the bank's "data"): 'SF3B', version 2, monster count, stats offset, battle
+music offset (0 = none), then the source's monster stat records (X019, 0x4C each) and its battle music
+by monster as (monster, music) pairs ending in 0xFF; the ported banks carry its monster names (S2 messages
 0x5FB + id at S3's 0x648 + id). SF3X loads the file to the cart and points battles at its stats.
 File map (scenes.json "file_maps" S2, one merged id per S2 file id): files this port adds; modules and
 engine-shared files (X5JINMEI, ITEM_CG.DAT, DEBUG.FNT) by name; S2 files identical to an S3 file
@@ -48,7 +49,7 @@ S3_DISC = x5lib.DISCS['S3']
 # name prefix, scenario bank, loader thunk source index (cart/hooks.s), default fallback row
 SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
-               stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62),
+               stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
 }
@@ -250,8 +251,18 @@ def main():
     x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
     stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]
     bdname = SRC['prefix'] + 'B0000.BIN'
-    files[bdname] = b'SF3B' + struct.pack('>III', 1, SRC['monsters'], 0x10) + stats
-    rep.append('bank data %s: %d monster stat records (%s X019)' % (bdname, SRC['monsters'], tag))
+    # battle music by monster (S3's X007 reads (monster, music) byte pairs ending in 0xFF, default 5): from
+    # the source X007's per-monster table (S2 0x0605D510, 192 bytes), docs/MUSIC_AUDIT.md
+    pairs = b''
+    if SRC.get('music'):
+        x007 = os.path.join(a.work, tag, 'X007.BIN')
+        base7 = int(open(x007 + '.setup').read().split()[1], 16); m = open(x007, 'rb').read()
+        t = m[SRC['music'] - base7:SRC['music'] - base7 + 192]
+        pairs = b''.join(bytes([k, v]) for k, v in enumerate(t) if v != 5 and k < 0xFF) + bytes([0xFF, 0])
+    head = 0x14
+    files[bdname] = (b'SF3B' + struct.pack('>IIII', 2, SRC['monsters'], head, (head + len(stats)) if pairs else 0)
+                     + stats + pairs)
+    rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs' % (bdname, SRC['monsters'], tag, len(pairs) // 2 - 1 if pairs else 0))
     order = sorted(files)
     fid = {n: s3n + k for k, n in enumerate(order)}
     added = {}

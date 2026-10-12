@@ -261,12 +261,13 @@ ok(n <= 60 and c.read_bytes(buf + 120, len(CANARY)) == CANARY and n == min(full,
 #     bank points the stats table at its bank data ('SF3B' at 0x02700000 + 0x10000 * bank); bank 0 not
 c = fresh(5); c.wl(0x060367F4, 0x02400000)
 c.stubs[0x060124F4] = lambda cpu: (c.wl(0x060A0000, 0x060A0EB0), cpu.r.__setitem__(0, 100))
-c.write_bytes(0x02720000, b'SF3B' + struct.pack('>III', 1, 191, 0x10))
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIII', 2, 191, 0x14, 0x100))
 res = []
 for bank in (0, 2):
-    c.wb(0x02401000 + 0x6000, bank); c.call(csym['x019_load'], 0x1D5, 0x060A0000, 0, 0); res.append(c.rl(0x060A0000))
-want = [0x060A0EB0, 0x02720010 if struct.unpack_from('>I', df, 0xF0)[0] else 0x060A0EB0]
-ok(res == want, f'monster banks: stats table bank 0 {res[0]:#x}, bank 2 {res[1]:#x}')
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['x019_load'], 0x1D5, 0x060A0000, 0, 0); res.append((c.rl(0x060A0000), c.rl(0x06056750)))
+banked = struct.unpack_from('>I', df, 0xF0)[0] != 0
+want = [(0x060A0EB0, 0x0605D6D4), (0x02720014, 0x02720100) if banked else (0x060A0EB0, 0x0605D6D4)]
+ok(res == want, 'monster banks: stats table / battle music list, bank 0 %s, bank 2 %s' % tuple(f'{a:#x}/{b:#x}' for a, b in res))
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
