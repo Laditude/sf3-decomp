@@ -1,0 +1,169 @@
+# Engine notes (findings log)
+
+A running log of how Shining Force III's engine works, for anyone hacking or translating the games.
+Addresses are **Scenario 3, GS-9203 V1.001** (the US translation's base) unless a disc is named; S1/S2
+and the Premium Disc (PD) differ. Each entry says how sure it is: **verified** (seen working in the
+emulator), **code** (read from the disassembly), **inferred**. Topic documents hold the detail; this
+log collects the facts and points to them. Added 12 Oct 2026 unless dated otherwise.
+
+## Memory map and modules
+
+- Module load addresses and roles: `MODULES.md`. Scene files (X1*.BIN) load at 0x0605E000; X012
+  and X022 share 0x06070000 (battle library vs. cutscene library: only one is loaded at a time);
+  X033 (0x06078000) overlaps X012, so scenes can use it in battle only inside a cutscene.
+- **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
+  0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
+  0x060312A0), 0x7F at 0x06030EF0. SF3X keeps characters 60–126 on the cartridge
+  (`patches/sf3x/ROSTER.md`). Record fields:
+
+  | Offset | Field |
+  |---|---|
+  | +0x00 | name |
+  | +0x10 (u16) / +0x12 | max HP (cap 999) / max MP (cap 250) |
+  | +0x13 | level |
+  | +0x14 / +0x15 / +0x16 | attack / defence / agility (cap 250) |
+  | +0x24..+0x29 | 3 spells {id, level} |
+  | +0x72 | class shown (SF3X, `CLASSES.md`) |
+  | +0x78 | class (the game's; every rule reads it); monsters: monster id |
+  | +0x7C / +0x7E | map position |
+  | +0x82 / +0x84 | current HP / MP |
+  | +0x95 | EXP 0..99 (100+ = level-up pending) |
+  | +0x96 | AI-controlled flag (set for side-0 monsters) |
+  | +0x97 | side (0 = player side) |
+  | +0x98 | battle group = placement table it belongs to (\|0x80 = reserve, hidden) |
+  | +0x99 | on the battlefield |
+
+- **Game state** (pointer at 0x0602A054, S3 0x06030C50; S2 0x06030320): +0x10/+0x12 scene and
+  entry, +0x18 battle id, +0x100 force leader, +0x101/+0x102 scenario / active force (below),
+  +0x103 multi-front mode, +0x11F a counter X007 raises each round (only while +0x101 = +0x102),
+  +0x120 + (battle id & 0x7F) battle results.
+- Event flags: 512 bytes at 0x06030FA0, flag n = byte n >> 3, bit n & 7 (X002 0x0602A090 tests,
+  0x0602A09C sets, 0x0602A0A8 clears). Battle-won flags 0x380 + battle id. Census: `BANKS.md`.
+- Force membership: a nibble per character (X002 0x0602A0FC reads it; & 7 = force 1–4, 0 = none).
+  X002 0x0602A0F0(mode, out) lists the force (mode 1: active), 0x0602A114 joins, 0x0602A12C benches.
+
+## Scenario number, active force and leader (game state +0x100..+0x103)
+
+- (verified) **+0x101/+0x102 = the scenario the engine runs as**: 1 Synbios's story, 2 Medion's,
+  3 Julian's. S3 saves have 3/3, S2's 2/2. S3's engine still carries S1/S2 code paths keyed on it
+  (read in 1ST, X002, X006–X009, X011–X014, X018, X021, X022, X026, X031, X033, X039, X044, X046,
+  X049). A battle deploys every placement table but only units of group +0x101 get map objects and
+  turns: with the wrong number a battle runs its turns with nothing on screen.
+- (code) +0x102 is the controlled force where it differs: battles with id > 109 use only the table
+  of +0x102; S3's scenes change +0x102 mid-game (X1DREAM: 1, 2, 3 across the dreams; X1LECHA: the
+  force the player picks, then re-lists the force, probably the leader-switch scene).
+- (code) **+0x100 = the force leader's character id** (S3 7 Julian, S2 0x14 Medion, PD battles 0
+  Synbios: its pre-battle scene X1BTLPRE sets 0, 1, 1; X1F3BKUP sets 3/3 and joins 7, 31, 32, 40, 42).
+- SF3X build 24 keeps these bytes per scenario bank (`BANKS.md`).
+
+## Battles
+
+### Placement tables (code; detail in `BATTLE_TABLES.md`)
+- Battle scene header slot 3 (+0x24) points at a structure P: P+0 → 5 table pointers (index 1–5),
+  P+8 → per-table spawn-point flags, **P+0x0C → u16[16] "do not attack" mask per side, P+0x10 →
+  u16[16] "support" mask per side**.
+- Tables 1–3: the layout for Synbios's, Medion's and Julian's force. S2 battles fill table 2, S3's
+  table 3, the PD's table 1; 12 S3 battles fill 1+2+3. **Table 4 = a second front** (11 S2 and 8 S3
+  battles). Index 5 is only used by S3 battle 11 (flag 0x244 swaps in an alternate layout).
+  S1's battle header has no table pointer at +0x24 (different layout).
+- Each table is a fixed 0x1022-byte block: s16 counts (slots, regions, target points, paths, spawn
+  points), 52 slots of 0x34 bytes from +0x0A, regions at +0xA9A, AI target points +0xBBA, paths
+  +0xC3A, spawn points +0xEFA.
+- Slot fields: +0 id (−1 force member position, −3 override slot, −2 placeholder, 0x5B guest
+  character, 0x5F forced to side 9, else a monster id), +2/+4 x/y, +6 held/drop item, +12 character
+  id for 0x5B/−3, +13 group (≥ 2 = reserve: hidden until a script brings it in), +15 starting AI
+  mode, +16 facing (bits 5–7) and "boss" bit 4, **+17 side**, +19..+34 four AI triggers, +35..+46
+  AI orders, +48 flags (0x40 inert / not needed for victory, 0x1000 no full heal), +50 target unit.
+- Deployment X012 export 8 (0x06074BF8): characters whose force nibble = table index fill that
+  table's −1 slots; monster units are numbered 0x80, 0x81… in placement order across tables 1–4
+  (0x5B guests take no number). **Scene scripts refer to monster units by these numbers**, so
+  adding or removing slots shifts them.
+
+### Sides and control (code)
+- Player-controlled: side 0 or 7, not AI-flagged, no status effect (X007 0x0605A792). Side-0
+  monsters are AI allies. Side 3 is never a target (staged actors).
+- Who attacks whom comes from the per-side masks (X012 0x06074920): two AI armies fighting each
+  other needs data only. Examples: S2 battle 218 (Basanda's side 1 vs the Rainblood pieces, side 4);
+  S2 222–226 (Domaric's White Knights, side 6, allied with the player).
+- Multi-front battles: once a scene sets flag 0x22D, X007 0x06056D68 switches +0x101 between 4 and
+  the scenario's force each round (with a fade), or with +0x103 = 3 rotates forces 1–3 (S3
+  battles 28/29). Scripts move units between fronts or bring in reserves with X012 export 25
+  (0x06075D0C). The writer of +0x103 is not found yet.
+
+### Results and loss conditions (code)
+- Results: 1 victory, 2 defeat, 62 retreat (like Egress). Scene header stubs 5 (battle start), 6
+  (before each turn) and 8 (after each action) can return a result directly; stub 31
+  (0x0605E174) runs every frame of a unit's turn.
+- Victory (X007 0x0605A470): every monster dead except sides 0, 3, 6, 7, 8, 9, flag-0x40 units and
+  reserves.
+- Hard-coded defeats in X007: the leader (+0x100) at 0 HP (0x0605A40A); unit 31 Gracia at 0 HP
+  (0x0605A42A, S3 only); **after every action, units 0, 20, 31 or 7 (Synbios, Medion, Gracia,
+  Julian) at 0 HP, deployed or not** (0x0605ACA8, with a per-character defeat cut-in). After a
+  defeat those four go back to 1 HP (0x0605AEB4).
+- Everything else is scripted per battle: S3 battle 9's Melinda is a side-0 AI ally; its
+  after-action stub returns 62 when she falls (X1BTL309 0x0605EB80). S2 223–226 return 2 when
+  Domaric (unit 0x93) falls. X013's Melinda checks (0x060834A4, 0x060845AC) only pick a message.
+  There is no per-battle list of required units.
+
+### Turn loop and scene stubs
+- X007 0x0605A3C4: per unit, X012 0x06076968 (the unit's turn), then the loss checks, then the
+  victory scan of monsters 0x80–0xBB.
+- Battle scene files start with 12-byte slots (`mov.l @(1),r0; jmp @r0; nop; .long target` or
+  data). S1/S2 battle files have 36, S3's 40: S3's engine calls the extra four at 0x0605E1EC,
+  0x1F8, 0x204, 0x210 (X012 0x06074910, 0x06075D00, 0x060758CC; X007 0x06054AD4, 0x06054C68).
+  Known slots: 4 init, 5 battle start, 6 before a turn, 8 after an action, 9 victory, 10 defeat,
+  11 egress, 26 before deployment (0 = skip the default), 27 after deployment, 31 per frame of a
+  turn, 32 data (map objects per active force).
+
+## EXP, levels and promotion (code; detail in `EXP_PROMOTION.md`)
+
+- **Who earns EXP in battle:** S3: any character id 0–59 (X013 0x06081474), whatever its side or
+  control; monsters never. S1/S2: a character on the player side (+0x97 = 0), which is how S1's
+  characters earn EXP as AI allies in S2's final battle. SF3X widens S3's id check for its
+  extension characters.
+- Flow: X013 adds EXP (0x06087E80, support bonus 0x060807C6) and queues combat-script command 9;
+  X014 0x0608D2A0 shows "Gains N experience points", adds to +0x95 and calls 0x0608D4F4, which levels
+  up through X031 (0x0604D4F0) and then shows the level-up screen only if the character has a force
+  nibble. A character in no force levels up silently. After a level-up EXP = (EXP − 100) × 7/10.
+- No "add EXP" function exists; callers write +0x95. Silent tools (X033, file 0x1DF, loaded to
+  0x06078000 by scenes): export 1 set class (0x060785CC), export 2 level to N (0x06078D90), export 3
+  apply pending EXP (0x06078D2C). X008 export 19 applies EXP with the field level-up screen.
+- **Silent promotion exists:** S3's X1BTLAHL raises Julian and Gracia to level 10/20 and promotes them
+  with set class. Set class writes +0x78, resets level and EXP, copies the class row (specials,
+  weapon types), runs the 0 → 1 level-up (promotion bonuses, spells), refills HP/MP; SF3X's hook
+  also writes +0x72. The church (X024 0x0028D628) only decides; the second-promotion table is X024
+  0x0028E1F4.
+- Refugee/villager EXP rewards are S1/S2 scene code: S2 X1BTL56 (after Elbesem Plains) and X1BTL219,
+  S1 X1TWN108 (after S1's switching-point battle).
+
+## Sprites and rendering
+
+- (verified) Battle sprite sheet (scene row CHR) loads at 0x00210000 and is registered by X005's
+  export 0x0603C96C (→ 0x0603D258): offsets become absolute pointers in place; sprite slots:
+  0x06042AF0[sprite id] = slot (0x3F free), 0x060429E0[slot] = directory entry (0x18 bytes: id, w,
+  h, flags, +16 frame table, +20 second table). Frame tables sit in the sheet's first 8 KB.
+- (verified) The party's sprite sets are allocated **downward from 0x00290000** (pointer
+  0x0605DBB4): 10 S2 characters reached 0x00266E90. S3's largest battle sheet ends at 0x0025BE44,
+  so the two never meet in S3; five S2 sheets (and three S1 sheets) are bigger, and their last
+  sets were overwritten. SF3X build 25 moves those frames to the cart (`cart/banks.c`
+  chr_register).
+- (verified) The master CPU builds per-frame **draw jobs for the slave CPU** in a double-buffered
+  queue: write pointer 0x060FFC48 (gbr 0x060FFC00 + 0x48), reset each frame to *(0x0602149C); the
+  frame-end job is posted by 0x0600E722. A frame that posts no jobs draws nothing.
+- 0x060111C0(n): wait n frames; 0x0600E722: frame wait (polls gbr + 19, set by the V-blank
+  interrupt). 0x06016ED4(src, dst, bytes): copy through SH-2 DMAC channel 0. X006 waits on byte
+  0x06048892 in its map streaming (0x06045148).
+- Monster map sprite id = 0xC8 + X005 alias(monster id) (X007 0x06054E44; alias table pointer
+  X005 0x0604141C). MPD header: S3 24 words, S2 22 (`PORT_S2.md` §6–7).
+
+## Scene table and scripts
+
+- Scene table rows (16 bytes: location, X1, battle id, X5, music, MPD, ?, CHR), pointer at
+  0x06030260 (SF3X), X002 scene loader 0x0602CE78; warps `PORT_S2.md`.
+- Dialogue banks (X5) and message ids: `TEXT_BANKS.md`.
+
+## Tools
+
+- `emu/` (Beetle Saturn via libretro, save-state upgrade, smoke tests), `tools/sh2/` (disassembler),
+  sh2emu (SH-2 interpreter fed from save states; frame waits, CD loads and DMA stubbed).
+- SF3Tools by Rika (C# source, table layouts per scenario) agrees with most table layouts above.
