@@ -205,5 +205,22 @@ s7 = c.call(csym['sp_slot'], 0, 0x100, 0); a7 = c.rw(0x06087F50)
 ok(s69 == 0xFFFFFFFF and a69 in (0x30, 0x60, 0x70) and s7 == 0 and a7 == 0x80,
    f'special animation: Brute (monster look) slot {s69:#x} anim {a69:#x}; Julian slot {s7} anim {a7:#x}')
 
+# 12. file loads of ported scenes (build 22, cart/hooks.s port_load): thunk 0x02431200 + 8 * loader
+#     maps the scene's (S2) file id through the data file's port map, other arguments and the stack
+#     untouched; without a map, or for an unmapped id, the id goes through unchanged
+c = fresh(5); got = []
+for k, a in enumerate((0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510)):
+    c.stubs[a] = lambda cpu, k=k: (got.append((k, cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7])), cpu.r.__setitem__(0, 0))
+df = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read()
+pm = struct.unpack_from('>I', df, 0x44)[0]
+tab = struct.unpack_from('>I', df, pm)[0] if pm else 0
+cnt = struct.unpack_from('>H', df, tab)[0] if tab else 0
+probe = [i for i in range(cnt) if struct.unpack_from(">H", df, tab + 2 + 2 * i)[0] not in (0xFFFF, i)][:1] or [0x81]
+want = [struct.unpack_from('>H', df, tab + 2 + 2 * i)[0] if i < cnt else i for i in probe]
+c.call(0x02431200 + 8 * 2, probe[0], 0x11, 0x22, 0x33)
+c.call(0x02431200 + 8 * 5, 0x7FFF, 0x44, 0, 0)
+ok(got == [(2, want[0], 0x11, 0x22, 0x33), (5, 0x7FFF, 0x44, 0, 0)],
+   f'port loads: {"map" if cnt else "no map"}; S2 id {probe[0]:#x} -> {got[0][1]:#x} via loader 2, out-of-range id unchanged ({got})')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

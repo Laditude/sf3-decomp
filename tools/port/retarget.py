@@ -264,6 +264,7 @@ class Port:
             nm = self.id2name.get(v) if isinstance(v, int) else None
             rec = dict(pc=f'{pc:08X}', loader=f'{t:08X}', src_id=v, name=nm, dst_id=self.name2id3.get(nm) if nm else None,
                        source=src[0] if src else None)
+            if src and src[0] == 'lit': rec['lit'], rec['size'] = f'{src[1]:08X}', src[2]
             if nm and nm.startswith('X0') and rec['dst_id'] is not None and src and src[0] == 'lit':
                 lit, size = src[1], src[2]
                 if load_by_lit[lit] == lit_users[lit]:
@@ -323,7 +324,8 @@ def main():
         s = Scene(open(path, 'rb').read(), name=fn)
         for pc, e, t, v, src in p.reg_flow(s):
             if v in p.modid and t is not None and 0x06004000 <= t < 0x06022000: seen[t] += 1
-    Port.known_loaders = {t for t, n in seen.items() if n >= 2}
+    # plus every 1ST loader entry (scene data loads by id: sprite sheets, ENEMYS.CHP in HQ scenes)
+    Port.known_loaders = {t for t, n in seen.items() if n >= 2} | {0x06012234, 0x06012498, 0x060124B8, 0x060124D8, 0x060124F0, 0x0601250C}
     if o.all:
         coverage(p, sdir, out); return
     for sc in o.scenes:

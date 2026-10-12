@@ -327,14 +327,58 @@ Earlier rounds of this check found and fixed real errors:
 - The debug-mode location banner shows a wrong name for scenes past 168 (a 169-entry table). This only
   affects debug mode.
 
-## 7. Recommended next step
+## 7. A whole S2 town in S3: Balsamo (12 scenes)
 
-1. **A town with dialogue and NPCs** (X12BAL): message-id shift through `x5refs.apply_shift`,
-   NPC sprites from the S2 CHR, warps to merged location ids.
+`tools/port/port_scenes.py WORK --rows 62-73 --first 170 --fallback 50` ports S2 rows 62–73 (town,
+houses, shops, church, HQ) as merged scenes 170–181; `build_sf3x.py --port WORK/port/S2scenes/scenes.json`
+adds their rows and file map; the test image is `Work\images\s2town` (94 added files).
+
+**Checked in Beetle** (S3 field state jumped to each scene): the town's opening cutscene plays
+(camera pan over the burning town, S2 portraits, all dialogue lines correct: "What was that...?",
+"That was too big to ignore...", "...Some clue to be found here in Balsamo. Let's look around."),
+then the player walks and inspects; a house, the church (pews, priest, walking NPC) and the HQ load.
+Every warp of the town resolves to the right merged scene (X002's resolver called for each exit id).
+
+What the port needed beyond §6:
+- **Message ids in the place-name list** (header +0x60, 12-byte entries; X008 0x06055C42 cycles
+  through it): "Headquarters", "Church", "Weapon Shop"… are ids in the bank's *shared* range, where
+  S2 and S3 number differently. Shared-range ids (place names, the current-message global, X003
+  slot 14's r4) map to the S3 id with the same text, or the S2 string is appended to the ported bank.
+  r5–r7 of X003 slot 14 are window parameters (0x81, 0x90, 0xA0), not message ids.
+- **Dialogue-range ids stored to scene variables** (the HQ keeps a conversation's first id at
+  0x0605F990) are renumbered too (reported per site).
+- **Warps** (X002 0x0602C706): the scene's warp table is a list of 32-bit words. A section header
+  (bits 14..9 zero) holds the *current* scene number; entries hold the entry point (bits 31..27),
+  a flag that disables the exit when set (bits 26..15; 0x7FF/0xFFF = none), the exit id (bits 14..9)
+  and the destination scene (bits 8..0). An exit id with no entry uses the section's first exit with
+  entry 0. Both numbers are 9 bits: **merged scenes must stay below 0x1FF** (enough for ~350).
+  Some tables end with 0xFFFFFFFF instead of a 0x1FF section.
+- **File loads by id** (the HQ crashed: it reads S2's ENEMYS.CHP/ENEMYS2.CHP at S2 offsets, and
+  CBF*.CHP sprite sheets by ids from a data table). SF3X build 22 adds loader thunks at fixed cart
+  addresses (`cart/hooks.s` port_load, 0x02431200 + 8 × (8 × source + loader)). The port tool points
+  every loader literal of a ported scene at them and keeps the scene's own (S2) file ids, undoing
+  retarget's module-id rewrites. The thunk maps r4 through the data file's port map (+0x44) and jumps to
+  the 1ST loader with everything else untouched; an unmapped id goes through unchanged and is
+  noted at 0x02462220. The map: files the port adds, modules and X5JINMEI/ITEM_CG.DAT/DEBUG.FNT by
+  name, S3-identical files by SHA-1, and every S2 sprite sheet (.CHP/.SPR, 19 MB), because
+  table-driven ids can't be found statically.
+- retarget.py now records every call to the six S2 loaders (0x06012234, 0x06012498, 0x060124B8,
+  0x060124D8, 0x060124F0, 0x0601250C) and the literal address of each file id.
+
+**Not done yet** (each a converter step for the unified builder):
+- Location ids and music ids keep S2's numbers (location 0x31 is an S3 place, music 0x10 an S3 track).
+- The S2 HQ lists the force with X002's enumerator into a 0x84-byte stack buffer (the battle-end bug
+  of build 14) — needs the enum_short treatment for ported scenes once the force can exceed 60.
+- Character ids (Julian 0x1F → 7), flags (S2 story flags overlap S3's), the S2 overworld (row 9),
+  battles and monster banks.
+- The debug banner names scenes past 168 from a 169-entry table (debug mode only).
+
+## 8. Recommended next step
+
+1. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp
+   tables), to design the merged flag space. Ported towns cannot keep their state without it.
 2. **Fix `disasm.exports()`** (slots beyond 0x400 and pointer entries), then re-run engine_diff and
    update S1_S2_GAPS A4. The X022 "shims" are not needed for S2.
-3. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp
-   tables), to design the merged flag space. Ported towns cannot keep their state without it.
-4. **Battles:** retarget X1BTL201 first (no X022 loads), then make the 168 "assumed X012" references
+3. **Battles:** retarget X1BTL201 first (no X022 loads), then make the 168 "assumed X012" references
    certain by tracing the header events in the emulator. Monster banks stay a prerequisite for real
    battle ports.
