@@ -257,17 +257,24 @@ full = c.call(0x0602A0F0, 0, 0x060FD000)
 ok(n <= 60 and c.read_bytes(buf + 120, len(CANARY)) == CANARY and n == min(full, 60),
    f'port force list: {n} of {full} members listed, nothing past 120 bytes')
 
-# 15. monster banks (build 23, cart/banks.c x019_load): after X007 loads X019, a ported scenario's
-#     bank points the stats table at its bank data ('SF3B' at 0x02700000 + 0x10000 * bank); bank 0 not
+# 15. monster banks (build 23, cart/banks.c): after X007 loads X019 a ported scenario's bank points the
+#     stats table at its bank data ('SF3B' at 0x02700000 + 0x10000 * bank); at battle start
+#     (x007_preload) X005's alias and X007's music list, sprite sets, HUD figures and ENEMY*.CHP ids
+#     follow the bank; bank 0 gets S3's alias back
 c = fresh(5); c.wl(0x060367F4, 0x02400000)
 c.stubs[0x060124F4] = lambda cpu: (c.wl(0x060A0000, 0x060A0EB0), cpu.r.__setitem__(0, 100))
-c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIII', 2, 191, 0x14, 0x100))
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 3, 191, 0x28, 0x100, 0x200, 0x300, 0x400) + struct.pack('>HHHH', 1360, 1361, 1362, 0))
+c.write_bytes(0x02720200, bytes([0x9C, 0x42, 0xFF, 0]))
+WORDS = (0x060A0000, 0x06056750, 0x0604141C, 0x06054D70, 0x06054C74, 0x06054D74, 0x06054CD0, 0x06054CD4)
+s3w = tuple(c.rl(a) for a in WORDS[1:])
 res = []
-for bank in (0, 2):
-    c.wb(0x02401000 + 0x6000, bank); c.call(csym['x019_load'], 0x1D5, 0x060A0000, 0, 0); res.append((c.rl(0x060A0000), c.rl(0x06056750)))
+for bank in (2, 0):
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['x019_load'], 0x1D5, 0x060A0000, 0, 0); c.call(csym['bank_battle_start'])
+    res.append(tuple(c.rl(a) for a in WORDS))
 banked = struct.unpack_from('>I', df, 0xF0)[0] != 0
-want = [(0x060A0EB0, 0x0605D6D4), (0x02720014, 0x02720100) if banked else (0x060A0EB0, 0x0605D6D4)]
-ok(res == want, 'monster banks: stats table / battle music list, bank 0 %s, bank 2 %s' % tuple(f'{a:#x}/{b:#x}' for a, b in res))
+want2 = (0x02720028, 0x02720100, 0x02720200, 0x02720300, 0x02720400, 1360, 1361, 1362) if banked else (0x060A0EB0,) + s3w
+ok(res[0] == want2 and res[1][0] == 0x060A0EB0 and res[1][2] == 0x06041824 and s3w[1] == 0x06041824,
+   'monster banks: bank 2 ' + ' '.join(f'{v:#x}' for v in res[0]) + '; bank 0 stats/alias ' + f'{res[1][0]:#x}/{res[1][2]:#x}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

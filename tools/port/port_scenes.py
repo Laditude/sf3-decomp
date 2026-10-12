@@ -49,7 +49,9 @@ S3_DISC = x5lib.DISCS['S3']
 # name prefix, scenario bank, loader thunk source index (cart/hooks.s), default fallback row
 SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
-               stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510),
+               stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510,
+               # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
+               gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
 }
@@ -259,12 +261,37 @@ def main():
         base7 = int(open(x007 + '.setup').read().split()[1], 16); m = open(x007, 'rb').read()
         t = m[SRC['music'] - base7:SRC['music'] - base7 + 192]
         pairs = b''.join(bytes([k, v]) for k, v in enumerate(t) if v != 5 and k < 0xFF) + bytes([0xFF, 0])
-    head = 0x14
-    files[bdname] = (b'SF3B' + struct.pack('>IIII', 2, SRC['monsters'], head, (head + len(stats)) if pairs else 0)
-                     + stats + pairs)
-    rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs' % (bdname, SRC['monsters'], tag, len(pairs) // 2 - 1 if pairs else 0))
+    gfx = SRC.get('gfx')
+    if gfx:                                         # graphics tables (docs/MONSTER_GRAPHICS_S2.md 4.1)
+        x007 = os.path.join(a.work, tag, 'X007.BIN')
+        base7 = int(open(x007 + '.setup').read().split()[1], 16); m7 = open(x007, 'rb').read()
+        o = gfx['alias'] - base7; e = o
+        while m7[e] != 0xFF: e += 2
+        g_alias = m7[o:e + 2]
+        g_hud = m7[gfx['hud'] - base7:gfx['hud'] - base7 + 0x300]
+        g_sets = m7[gfx['sets'] - base7:gfx['sets'] - base7 + 0x300]
+        for i in gfx['files']:                      # S2's ENEMY*.CHP ride along (also as sprite sheets)
+            if i not in s2ids and i in s2meta and shared(i) is None:
+                nm = s2meta[i]['name']; name = SRC['prefix'] + f'F{i:04X}.' + nm.rsplit('.', 1)[-1]
+                files[name] = read(i); s2ids[i] = name
+    bdname = SRC['prefix'] + 'B0000.BIN'
+    files[bdname] = b''                             # filled in once file ids are known
     order = sorted(files)
     fid = {n: s3n + k for k, n in enumerate(order)}
+    # bank data: 'SF3B', version 3, monster count, then offsets of stats, music, alias, HUD, sets and the
+    # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c)
+    head = 0x28; body = stats; offs = [head]
+    music_off = head + len(body) if pairs else 0; body += pairs
+    al = hud = st = 0; fids = (0, 0, 0)
+    if gfx:
+        al = head + len(body); body += g_alias + bytes(-len(g_alias) % 4)
+        hud = head + len(body); body += g_hud
+        st = head + len(body); body += g_sets
+        fids = tuple(fid.get(s2ids.get(i), 0) if s2ids.get(i) else (shared(i) or 0) for i in gfx['files'])
+    files[bdname] = (b'SF3B' + struct.pack('>IIIIIII', 3, SRC['monsters'], head, music_off, al, hud, st)
+                     + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0) + body)
+    rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s'
+               % (bdname, SRC['monsters'], tag, len(pairs) // 2 - 1 if pairs else 0, 'yes' if gfx else 'no', fids))
     added = {}
     for r, row, ids in scene_rows:
         for c, n in ids.items(): added[row[c]] = fid[n]
