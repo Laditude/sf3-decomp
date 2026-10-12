@@ -56,6 +56,29 @@ def to_s3(d):
     return bytes(o)
 
 
+TINT = 3                            # header word 3: {s16 r, g, b} added to the light ramp (word 1) at map init
+
+
+def zero_tint(d):
+    """S3's X006 adds the three halfwords header word 3 points at to every entry of the map's light ramp
+    when the map loads (0x060440F6 -> 0x06046760); S2 and S3 maps hold small tints there (or zeros).
+    S1's X006 never reads word 3 that way, and 47 of S1's 109 maps hold other values there ((-1, -1,
+    -1), (486, -1, 485) for HEYA1: pink rooms, (-1, -1, 43) for HOME: purple). For S1's maps the word
+    is pointed at a zero triple, written after the texture-id list of the S3 header (to_s3's free
+    space). S3-layout header expected. -> (bytes, changed)"""
+    pp, h = header(d)
+    w = list(struct.unpack_from('>%dI' % S3_WORDS, d, h))
+    o = w[TINT] - BASE
+    if d[o:o + 6] == bytes(6): return bytes(d), False
+    at = w[18] - BASE + 4                          # after to_s3's list {0xFFFF, 0}
+    at = (at + 1) & ~1
+    if at + 6 > 0x2000 or d[at:at + 6] != bytes(6):
+        raise ValueError(f'no free room for a zero tint at {at:#x}')
+    d = bytearray(d)
+    struct.pack_into('>I', d, h + 4 * TINT, BASE + at)
+    return bytes(d), True
+
+
 CHUNKS = 0x2000                     # chunk directory: {u32 address (file at 0x00290000), u32 size} per chunk
 
 

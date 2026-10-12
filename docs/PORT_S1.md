@@ -34,6 +34,11 @@ Plan (A1, chosen 12 Oct 2026):
   are S1's in bank 1: Benetram's lines use S1's portrait (bank data version 5 actor faces: actor 0x18
   -> bank face 169 = S1 KAO024.DAT; checked in Beetle: "I guess a lot has happened since I left the
   Synbios army." shows it, where S3's face 0x18 is Waltz). No character record is shared.
+- **Status (12 Oct 2026): done.** Placed figures take their sprite from the scene's sprite sheet by
+  code (X005 slot 2 creates the object with the code as its sprite key; S1's sheets carry 0x39 in
+  XASPI_H, XEND3 and XLAST1.CHR), so bank 1 shows S1's PC58 with no change: in X1ASPI_H's opening
+  cutscene the figure that walks in matches native S1. Titan (0x23) and Domaric (0x25) appear only in
+  X1CHOU00, a test town whose sheet (XTOWNTST.CHR) has neither, so S1 never showed them either.
 - Extension characters as cutscene speakers and actors (A2) are not needed for S1's scenes, but new
   content needs them (recruitment scenes for monster-based characters, episodes led by Varlant or
   Spiriel): to be built with the scene compiler.
@@ -121,9 +126,14 @@ not handled yet.
     0x060A0000 on this 0x80 map, which S3 never copied; fixed with §4c (chunk 19 -> 20).
 - **After §4c and the native mappings (12 Oct 2026): 135 of 137 rows run** (X1OP101 hands over to
   scene 39 by itself, as S1's opening does); the 2 faults are X1ENDING (parked) and X1BALSA (needs
-  S1's story flags). No S1 field scene calls the stub any more. Seen on the screenshots, for the
-  visual pass: X1HOME and X1HEYA1 have purple/pink tints (scene lighting or palettes: compare with
-  S1 running natively); X1RAIL1 is still loading at frame 480 (master in the CD wait).
+  S1's story flags). No S1 field scene calls the stub any more. Seen on the screenshots: X1HOME and
+  X1HEYA1 had purple/pink tints: S3 adds a per-map light tint from header word 3, which S1 never
+  used (47 S1 maps hold other values there); fixed with `mpd.zero_tint` (compared with S1 running
+  natively, `ENGINE_NOTES.md` map light ramp). X1RAIL1 is still loading at frame 480 (master in the
+  CD wait): to check.
+- **Native S1 reference** (scratchpad `s1boot.py`, `s1jump.py`): the translated S1 disc boots in
+  Beetle; a new game reaches scene 38 → 39; scenes are entered as in S3's debug jump (game state
+  *(0x06028854) +0x10, mode 999 at *(0x0602886C)+4).
 - Address map fix: S1's X008 work memory (0x0605E3D0-0x0605EFFF) lies in what was treated as the
   scene area (S2/S3 scenes start at 0x0605E000, S1's at 0x0605F000), so its votes were dropped;
   now 0x0605E400 -> 0x0605CC90 etc. (S1 X008 slot 18 transplants with it).
@@ -161,10 +171,9 @@ off. Traced with per-frame work-RAM diffs and both CPUs' registers from Beetle s
 
 ## 5. Next
 
-1. Visual pass over the S1 field scenes against S1 running natively (tints, X1RAIL1's load);
+1. Visual pass over the S1 field scenes against S1 running natively (tints fixed; X1RAIL1's load);
    interactive checks of churches (promotion reloads the leader's sprite through S3 X008
    0x060559E4) and the room/shop displays (X003 slot 10).
-2. The cutscene actors of §1 (A1: S1 handles inside S1's scenes).
-3. Battles: 35 files, 31-slot headers and 72-unit tables to S3's layout, terrain tables, S1's X012
+2. Battles: 35 files, 31-slot headers and 72-unit tables to S3's layout, terrain tables, S1's X012
    slots (`S1_S2_GAPS.md` A2), monster bank 1 (142 monsters), S1-only items.
-4. S1's minigame maps' chunk 19 (§4c) when the minigames are ported.
+3. S1's minigame maps' chunk 19 (§4c) when the minigames are ported.
