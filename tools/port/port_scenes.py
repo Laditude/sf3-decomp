@@ -66,7 +66,10 @@ SOURCES = {
                # S1 engine data scenes read through a library's data slot: copied to the bank's cart data
                # (X008 10: each character's field sprite parts, 60 x 52 bytes, S1 file ids)
                data_slots=(('X008', 10, 60 * 52),),
-               faces=dict(table=0x060755BC, n=256, npc=0x0602B20C)),
+               faces=dict(table=0x060755BC, n=256, npc=0x0602B20C,
+                          # S1's cutscenes use actor 0x18 for Benetram (a portrait-only speaker, no record):
+                          # in bank 1 that actor's portrait is S1's face 0x18 (KAO024.DAT), not Waltz's
+                          actors={0x18: 0x18})),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
 }
@@ -383,7 +386,7 @@ def main():
     if fz:                                          # portraits (PORT_S2.md §13): the source's face files ride along
         x22s = open(os.path.join(a.work, tag, 'X022.BIN'), 'rb').read()
         s2t = [struct.unpack_from('>III', x22s, fz['table'] - 0x06070000 + 12 * k) for k in range(fz['n'])]
-        for i, z_, sz_ in s2t[120:]:
+        for i, z_, sz_ in s2t[120:] + [s2t[f] for f in fz.get('actors', {}).values()]:
             if i in s2meta and i not in s2ids and shared(i) is None:
                 name = SRC['prefix'] + f'F{i:04X}.' + s2meta[i]['name'].rsplit('.', 1)[-1]
                 files[name] = read(i); s2ids[i] = name
@@ -393,8 +396,9 @@ def main():
     fid = {n: s3n + k for k, n in enumerate(order)}
     # bank data: 'SF3B', version 3, monster count, then offsets of stats, music, alias, HUD, sets and the
     # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c); version 4 adds the offsets of the
-    # bank's face table, NPC face table and leader-face pairs (cart/faces.c)
-    head = 0x34 if fz else 0x28; body = stats; offs = [head]
+    # bank's face table, NPC face table and leader-face pairs (cart/faces.c); version 5 adds actor-face
+    # pairs (actors whose portrait is the source's own)
+    head = 0x38 if fz else 0x28; body = stats; offs = [head]
     n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
@@ -403,7 +407,7 @@ def main():
         hud = head + len(body); body += g_hud
         st = head + len(body); body += g_sets
         fids = tuple(fid.get(s2ids.get(i), 0) if s2ids.get(i) else (shared(i) or 0) for i in gfx['files'])
-    face_off = npc_off = lead_off = 0; face_rep = ''
+    face_off = npc_off = lead_off = act_off = 0; face_rep = ''
     if fz:
         x22m = open(os.path.join(a.work, 'S3', 'X022.BIN'), 'rb').read()
         s3t = [struct.unpack_from('>III', x22m, S3_FACES - 0x06070000 + 12 * k) for k in range(300)]
@@ -423,6 +427,11 @@ def main():
             if k is None:
                 k = next(k for k in range(168, 300) if tab[k] is None); tab[k] = s3t[g]
             lpairs.append((g, k))
+        apairs = []
+        for actor, f in sorted(fz.get('actors', {}).items()):   # actors whose portrait is the source's own
+            i, z_, sz_ = s2t[f]
+            k = next(k for k in range(168, 300) if tab[k] is None)
+            tab[k] = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_); apairs.append((actor, k))
         tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
         npc = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
         o = 0
@@ -431,12 +440,13 @@ def main():
         face_off = head + len(body); body += tab
         npc_off = head + len(body); body += npc
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
-        face_rep = f', faces: own table (S2-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs)
+        act_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in apairs) + bytes([0xFF, 0xFF, 0, 0])
+        face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '')
     if tblob:
         if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
-    hdr = struct.pack('>IIIIIII', 4 if fz else 3, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
-    if fz: hdr += struct.pack('>III', face_off, npc_off, lead_off)
+    hdr = struct.pack('>IIIIIII', 5 if fz else 3, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
+    if fz: hdr += struct.pack('>IIII', face_off, npc_off, lead_off, act_off)
     files[bdname] = b'SF3B' + hdr + body
     rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
                % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))

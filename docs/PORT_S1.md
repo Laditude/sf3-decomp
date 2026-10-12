@@ -26,10 +26,17 @@ rejected: ids 0-59 are the engine's characters (cutscene actors, portraits by id
 menus); Medion's force appears throughout S3 and S2 (Medion's name alone 3,686 times in S2's text)
 and the working S2 port uses the same ids.
 
-Plan:
+Plan (A1, chosen 12 Oct 2026):
 - Names in dialogue: the port writes S1's names out as text (`charmap.name_codes`, as for S2).
-- The four cutscene actors become NPC actors with their own sprite, portrait (the bank's face table,
-  `PORT_S2.md` §13) and name; their actor references in those scenes are renumbered.
+- The four cutscene actors keep their S1 numbers as **actor handles inside S1's own scenes** only:
+  there they have no record, force value or battle role (Benetram is a portrait-only speaker, never
+  placed; PC58, Titan and Domaric are placed figures with no portrait that never speak). Their looks
+  are S1's in bank 1: Benetram's lines use S1's portrait (bank data version 5 actor faces: actor 0x18
+  -> bank face 169 = S1 KAO024.DAT; checked in Beetle: "I guess a lot has happened since I left the
+  Synbios army." shows it, where S3's face 0x18 is Waltz). No character record is shared.
+- Extension characters as cutscene speakers and actors (A2) are not needed for S1's scenes, but new
+  content needs them (recruitment scenes for monster-based characters, episodes led by Varlant or
+  Spiriel): to be built with the scene compiler.
 - Story characters that later fight or join (and S1/S2's shared ones: Garvin and Domaric are S1
   0x22/0x25 and S2 0x2F/0x2E) get SF3X extension ids (60-126), one per character for all scenarios.
 
