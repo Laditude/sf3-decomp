@@ -184,8 +184,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   slave stack top about 0x06002000 (idle at 0x06001DE8). SGL work area at 0x060FFC00 (GBR): matrix
   stack pointer +0x1C, depth +0x20, draw-job queue write pointer +0x48 (each frame from
   *(0x0602149C) = 0x060EE228). Matrix stack base 0x060F9DA8 (1ST variable 0x060214A8; S3 allows 40
-  levels, S1 20). X005 object pool from 0x060FA000. Below the pool a stack used in interrupt context
-  normally stays within 0x296 bytes; SF3X's work-RAM code sits under it at 0x060F9300-0x060F9D6A.
+  levels, S1 20). X005 object pool from 0x060FA000. SF3X's work-RAM code sits just below the matrix
+  stack at 0x060F9300-0x060F9D6A.
+- (verified) SGL's buffer table in 1ST (0x06021480): 0x060FFC00 work area (GBR), 0x06001E00 slave
+  stack, 0x060CC000, 0x060D0698 z-sort bucket heads (0x800 bytes; current pointer GBR+0x38),
+  0x060D0E98 polygon records (36 bytes each, linked to the previous record of the same bucket; the
+  slave's write pointer is kept in GBR+0x34 between jobs and in r11 during one), 0x060EB628
+  transformed vertices (+0x10 used), 0x060ED628, 0x060EE228 draw-job queue, 0x25A78000 (VDP1
+  VRAM), 0x060FA000 object pool, 0x060F9DA8 matrix stack. Nothing bounds the polygon records: a
+  job with a bad polygon count runs past 0x060EB628 into everything above.
+- (verified) Draw-job queue records: {0x30, function, argument} = call (e.g. X006 0x06044E38);
+  {0x14, 5 words copied from the model's PDATA, 12-word matrix} = polygon model, done on the slave
+  by 1ST 0x06015EEC (per polygon: 3 normal rows by mac.l, a 9-way jump table at 0x06016270 by the
+  attribute's sort mode, `dt` on the count at sp+16 of the slave stack). Beetle save states hold
+  both CPUs' registers (sections SH2-M / SH2-S, variables R and PC) and VDP1's state, which is how
+  the S1 runaway was traced.
 - (verified) Interrupt vectors at 0x06000000 (VBR); the V-blank handler entries point at SGL stubs
   around 0x06000840.
 
@@ -254,6 +267,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (verified) X008 slot 10 points at each character's field sprite parts: 60 x 52 bytes {u32 file id,
   then per promotion tier {offset, size} pairs} (0x0605C250). S1's HQ-type scenes load every force
   member's field sprite with it, downward from 0x00290000 (as S3 allocates party sprite sets).
+- (verified) X008 slot 21 (0x060574D4) loads character c's field sprite (r5 = 0: at once through
+  1ST 0x060129FC; 1: into 0x002E8000 through 1ST 0x06012758 with a callback) from a 60 x 52-byte
+  table at 0x0605C660 indexed by c. **S3 keeps the function unexported** at X008 0x060559E4 (same
+  arguments; its scene start, X008 slot 0, loads the leader with it): a table at 0x0605B0F4 of 60
+  28-byte entries {u16 character id, u16 file id, per promotion tier {u32, u16 sector offset (x
+  0x800), u16 size (x 16)}}, tier from X002 0x0602A1BC, loads through 1ST 0x060124DC / 0x06012238.
+- (verified) X003 slot 10 (0x060357CC) returns a cleared 48-byte display record or 0, from a ring of
+  256 at 0x0603A360 (cursor 0x060395F8; free when +4 is 0). **S3's X003 slot 10** (0x0603757C) keeps
+  the contract with a free list (head 0x0603C1C0, tail 0x0603C1C4) over a pool from *(0x0603AF7C) to
+  *(0x0603C2F8), returning records whose +4 is 0 to the list first. Slot 11 (link the record into a
+  list: +4 = r6, clear bit 15 of +46) is byte-identical on both.
 - (verified) Sprite sheets (CHR) have S3's format. Portraits: X022 face table 0x060755BC (256
   entries; characters below 120, NPC faces from 120), NPC table X002 0x0602B20C; S1 KAO024.DAT is
   Benetram's portrait where S3's KAO024.DAT is Waltz's.
@@ -264,9 +288,29 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   map. S3's X006 (0x060442A0) takes a streaming map's models from chunk 1 (0x0029210C) only when bit
   0x80 is set, else from chunk 20 copied to 0x060A0000 (+0xA0/+0xA4 of the map state). S3's
   streaming maps: chunk 1 empty, surface block (0xCF00 bytes) in chunk 2, models in chunk 20 (45
-  maps), or 0x80 with models in chunk 1 (14). S1's streaming maps keep models in chunk 1 and the
-  surface in chunk 2, and 50 of 58 lack 0x80 (S1's engine always reads chunk 1): on S3's engine they
-  walk an empty model table and fault (X006 0x06044368). The port sets 0x80 (`mpd.model_flag`).
+  maps), or 0x80 with models in chunk 1 (14). The two layouts differ in where the table is meant to
+  be: with 0x80 (and on still maps) chunk 1 is read in place and its PDATA pointers are 0x0029xxxx;
+  chunk 20 is copied to 0x060A0000 and its pointers are 0x060Axxxx. X006 0x06044280 copies chunk 20
+  whenever its size is non-zero; the surface block's address comes from chunk 2's directory entry
+  (X006 0x06044308, base 0x060A0000 when chunk 2 is empty), and the chunk directory pointer is
+  0x060486F0. Model entries are 60 bytes: 8 PDATA pointers chosen by distance, then position (+0x20),
+  angles, scale, +0x38, flags +0x3A (X006 0x06044C78 loop).
+- (verified) **S1's X006** (0x06046000; 0x06046474-0x06046580) chooses the table as S3 does (streaming
+  without 0x80: 0x060A000C, else in place; the count is always read from 0x00292108 first) but fills
+  0x060A0000 differently: without 0x80 it copies chunk 1 there and then chunk 19 (if any) over
+  0x00292100; with 0x80 it copies chunk 19. Every S1 scene links a helper that animates model
+  attributes (PDATA +12/+16) through the *other* table: 0x80 set → 0x060A000C, else 0x0029210C.
+  S1 maps: 49 streaming without 0x80 keep the table in chunk 1 laid out for 0x060A0000 (S2's unused
+  MUHASI.MPD too); 8 streaming with 0x80 have it in place, as S3's, and Z_AS.MPD also a 3-model chunk
+  19 for 0x060A0000 (X1Z_AS's helper reads it); chunk 19 of the no-0x80 maps NASU00, TNKA00, TORI00,
+  TURI00, FED06 is a 0x22E-byte block that is not a model table (S1 X009/X049 read 0x00292102).
+- (verified) On S3's engine the 49 either fault on an empty table (no 0x80: chunk 20 is empty, X006
+  0x06044368) or, with 0x80 set, read the table in place while its pointers aim at whatever the
+  previous map left at 0x060A0000: garbage models, and in 16 scenes a polygon job whose data makes the
+  slave's polygon loop run for ever, writing polygon records upward from the buffer over all of work
+  RAM-H in about 10 frames (SF3X's code, the vectors, the stacks), then a runaway. The port points
+  chunk 20's directory entry at the chunk S1 copies (`mpd.model_chunk`: chunk 1 without 0x80, which
+  keeps its address with size 0 as S3's own maps; chunk 19 with 0x80); no data moves.
 
 ## Tools
 

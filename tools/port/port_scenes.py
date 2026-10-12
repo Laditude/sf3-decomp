@@ -65,8 +65,12 @@ SOURCES = {
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11)),
                # S1 exports whose function S3 still has, unexported: S1 X005 5 = S3's internal set-script; S1
                # churches call X024 (loaded at S3's 0x0028C000 by retarget) slots 0-6 as S3's churches do:
-               # slot 5 was rewritten for S3 but has the same place in the flow (PORT_S1.md §3)
-               native={('X005', 5): 0x0603DBD4, ('X024', 5): 0x0028C03C},
+               # slot 5 was rewritten for S3 but has the same place in the flow; S1 X008 21 (load character
+               # c's field sprite, r5 = 0 at once / 1 into 0x002E8000) = S3 X008 0x060559E4, which S3's
+               # scene start uses for the leader (S3 file ids, its own table); S1 X003 10 (a cleared 48-byte
+               # display record from a pool) = S3 X003 10 rewritten as a free list (PORT_S1.md §3)
+               native={('X005', 5): 0x0603DBD4, ('X024', 5): 0x0028C03C, ('X008', 21): 0x060559E4,
+                       ('X003', 10): 0x06036878},
                # S1 engine data scenes read through a library's data slot: copied to the bank's cart data
                # (X008 10: each character's field sprite parts, 60 x 52 bytes, S1 file ids)
                data_slots=(('X008', 10, 60 * 52),),
@@ -342,8 +346,8 @@ def main():
             rep.append(f'{x1n} row {r} (battle {row["chp"]}): own copy {name}, monsters '
                        + ', '.join(f'{a}->{b}' for a, b in swaps.items()) + f' in {k} slots')
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
-        md, mf = mpd.model_flag(mpd.to_s3(read(row['mpd'])))          # S1 streaming maps: models in chunk 1
-        if mf and row['mpd'] not in flagged: flagged.add(row['mpd']); rep.append(f'{by[row["mpd"]]["name"]}: models in chunk 1, flag 0x80 set')
+        md, mf = mpd.model_chunk(mpd.to_s3(read(row['mpd'])))         # S1 streaming maps: what S1 copies to 0x060A0000
+        if mf and row['mpd'] not in flagged: flagged.add(row['mpd']); rep.append(f'{by[row["mpd"]]["name"]}: model table for 0x060A0000, {mf}')
         ids['mpd'] = put('mpd', row['mpd'], md)
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
         scene_rows.append((r, row, ids))
