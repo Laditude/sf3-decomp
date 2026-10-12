@@ -333,5 +333,29 @@ c.wb(r7 + 0x98, 3)
 dep = c.rw(c.call(csym['x007_unit_after'], 7) + 0x82)                 # deployed and down: down
 ok(und > 0 and dep == 0, f'required units: Julian down but not deployed -> HP {und}; deployed -> HP {dep}')
 
+# 19. portraits in ported banks (build 29, cart/faces.c): with bank data version 4 the bank's face
+#     table replaces X022's in memory (S3's comes back in other banks), X002 slot 67 reads the bank's
+#     NPC table and gives bank numbers for second-tier characters (256 + c) and the leader
+c = fresh(5); c.wl(0x060367F4, 0x02400000); gs = c.rl(0x0602A054)
+bank = lambda b: c.wb(0x02401000 + 0x6000, b)
+tab = b''.join(struct.pack('>III', 0xED if k == 0 else 1000 + k, 0, 0x1000) for k in range(300))
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 4, 0, 0x34, 0, 0, 0, 0) + bytes(8)
+              + struct.pack('>III', 0x100, 0x1000, 0x1100))
+c.write_bytes(0x02720100, tab)
+c.write_bytes(0x02721000, struct.pack('>hBBhBB', 5, 130, 0, -1, 0, 0))
+c.write_bytes(0x02721100, struct.pack('>HHHH', 0xF0, 180, 0xFFFF, 0))
+s3tab = b''.join(struct.pack('>III', 0xED + k % 60, 0, 0x1000) for k in range(300))
+c.write_bytes(0x060765B0, s3tab)                                         # X022 in memory, S3's layout
+e120 = lambda: c.rl(0x060765B0 + 12 * 120)
+r3 = c.call(0x0602A084, 3); c.wb(r3 + 0x78, 80)                         # character 3, second promotion
+c.wb(gs + 0x102, 2)
+res = []
+for b in (2, 0):
+    bank(b); c.call(csym['faces_sync'])
+    res.append((e120(), c.call(csym['x002_actor_face'], 3), c.call(csym['x002_actor_face'], 60), c.rl(0x0602B9F8)))
+banked = struct.unpack_from('>I', df, 0xF0)[0] != 0
+ok(not banked or res == [(1120, 259, 180, 0x02721000), (0xED, 123, 0xF0, 0x0602D3B0)],
+   f'portraits: bank 2 (face 120 file, tier-2 char 3, leader, NPC table) {res[0]}; bank 0 {res[1]}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

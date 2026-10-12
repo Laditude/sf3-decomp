@@ -52,6 +52,7 @@ SOURCES = {
                stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510,
                monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
                charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
+               faces=dict(table=0x06075754, n=256, npc=0x0602CD14),   # X022 face files, X002 NPC faces
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
@@ -66,6 +67,9 @@ ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out),
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
 S3_MONSTER_NAMES = 0x648
+S3_FACES = 0x060765B0                # X022: 300 x {file id, offset?, size}; character c = c + 60 x tier
+TIER2 = ((256, 44), (226, 16))      # bank face numbers for S3's tier-2 character faces (cart/faces.c)
+LEADER_FACES = (0xF6, 0xF0, 0xB4, 0xD9)   # X002 0x0602B918: actor 60 (the leader) by force and battle
 
 
 def rows_arg(s):
@@ -315,13 +319,23 @@ def main():
             if i not in s2ids and i in s2meta and shared(i) is None:
                 nm = s2meta[i]['name']; name = SRC['prefix'] + f'F{i:04X}.' + nm.rsplit('.', 1)[-1]
                 files[name] = read(i); s2ids[i] = name
+    fz = SRC.get('faces')
+    if fz:                                          # portraits (PORT_S2.md §13): the source's face files ride along
+        x22s = open(os.path.join(a.work, tag, 'X022.BIN'), 'rb').read()
+        s2t = [struct.unpack_from('>III', x22s, fz['table'] - 0x06070000 + 12 * k) for k in range(fz['n'])]
+        for i, z_, sz_ in s2t[120:]:
+            if i in s2meta and i not in s2ids and shared(i) is None:
+                name = SRC['prefix'] + f'F{i:04X}.' + s2meta[i]['name'].rsplit('.', 1)[-1]
+                files[name] = read(i); s2ids[i] = name
     bdname = SRC['prefix'] + 'B0000.BIN'
     files[bdname] = b''                             # filled in once file ids are known
     order = sorted(files)
     fid = {n: s3n + k for k, n in enumerate(order)}
     # bank data: 'SF3B', version 3, monster count, then offsets of stats, music, alias, HUD, sets and the
-    # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c)
-    head = 0x28; body = stats; offs = [head]
+    # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c); version 4 adds the offsets of the
+    # bank's face table, NPC face table and leader-face pairs (cart/faces.c)
+    head = 0x34 if fz else 0x28; body = stats; offs = [head]
+    n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
     if gfx:
@@ -329,10 +343,40 @@ def main():
         hud = head + len(body); body += g_hud
         st = head + len(body); body += g_sets
         fids = tuple(fid.get(s2ids.get(i), 0) if s2ids.get(i) else (shared(i) or 0) for i in gfx['files'])
-    files[bdname] = (b'SF3B' + struct.pack('>IIIIIII', 3, SRC['monsters'], head, music_off, al, hud, st)
-                     + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0) + body)
-    rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s'
-               % (bdname, SRC['monsters'], tag, len(pairs) // 2 - 1 if pairs else 0, 'yes' if gfx else 'no', fids))
+    face_off = npc_off = lead_off = 0; face_rep = ''
+    if fz:
+        x22m = open(os.path.join(a.work, 'S3', 'X022.BIN'), 'rb').read()
+        s3t = [struct.unpack_from('>III', x22m, S3_FACES - 0x06070000 + 12 * k) for k in range(300)]
+        tab = [None] * 300
+        tab[:120] = s3t[:120]                       # characters, tiers 0 and 1 (unified ids)
+        for k in range(120, fz['n']):               # the source's NPC faces, at the source's numbers
+            i, z_, sz_ = s2t[k]
+            if i in s2meta: tab[k] = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_)
+        c = 0
+        for base, n in TIER2:                       # S3's tier-2 character faces where the source has none
+            for k in range(base, base + n):
+                if tab[k] is not None: raise SystemExit(f'face {k} is in use: tier-2 codes overlap')
+                tab[k] = s3t[120 + c]; c += 1
+        lpairs = []
+        for g in LEADER_FACES:                      # the leader's faces, S3 numbers -> the bank's
+            k = next((k for k in range(120, 300) if tab[k] and tab[k][0] == s3t[g][0] and tab[k][1:] == s3t[g][1:]), None)
+            if k is None:
+                k = next(k for k in range(168, 300) if tab[k] is None); tab[k] = s3t[g]
+            lpairs.append((g, k))
+        tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
+        npc = x002[fz['npc'] - 0x0602A000:]
+        o = 0
+        while struct.unpack_from('>h', npc, o)[0] != -1: o += 4
+        npc = npc[:o + 4]
+        face_off = head + len(body); body += tab
+        npc_off = head + len(body); body += npc
+        lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
+        face_rep = f', faces: own table (S2-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs)
+    hdr = struct.pack('>IIIIIII', 4 if fz else 3, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
+    if fz: hdr += struct.pack('>III', face_off, npc_off, lead_off)
+    files[bdname] = b'SF3B' + hdr + body
+    rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
+               % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))
     added = {}
     for r, row, ids in scene_rows:
         for c, n in ids.items(): added[row[c]] = fid[n]
