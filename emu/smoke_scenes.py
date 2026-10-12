@@ -26,6 +26,7 @@ from beetle import load
 from nav import sheet
 
 CRASH = [(0x0601056C, 0x060105A0, 'error loop'), (0x06010610, 0x06010636, 'undefined instruction')]
+CODE = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000), (0x22400000, 0x22800000)]   # WRAM-H, WRAM-L, cart
 ENUM, JOIN, BENCH = 0x0602A0F0, 0x0602A114, 0x0602A12C   # X002: list force (mode, out), join, active -> reserve
 
 
@@ -93,9 +94,14 @@ def main():
         tmp = os.path.join(out, f's{r["scene"]}.state'); h.save_state(tmp)       # kept for inspection
         c, s = load(tmp)
         crash = next((n for lo, hi, n in CRASH if lo <= c.pc <= hi), '')
+        if not crash and not any(lo <= c.pc < hi for lo, hi in CODE):
+            crash = 'PC outside code memory'               # ran off into data (no exception taken)
+        now = h.r16(gs + 0x10)
+        if not crash and now != r['scene'] and now >= 0x400:
+            crash = f'scene number corrupted ({now})'
         e = dict(scene=r['scene'], note=r.get('note', ''), pc=f'{c.pc:08X}', crash=crash,
                  now=h.r16(gs + 0x10), miss=c.rl(0x02462220))
-        if crash:                       # 1ST's handler pushed r8 and pr on the exception frame (PC, SR)
+        if crash in ('error loop', 'undefined instruction'):   # 1ST's handler pushed r8 and pr on the exception frame
             sp = c.r[15]; e['fault_pc'] = f'{c.rl(sp + 8):08X}'; e['fault_pr'] = f'{c.rl(sp):08X}'
             crash += f" at {e['fault_pc']} (pr {e['fault_pr']})"
         res.append(e); shots += pair
