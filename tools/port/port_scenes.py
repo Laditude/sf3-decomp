@@ -285,7 +285,9 @@ def main():
         ported[r] = e
     if not ported: raise SystemExit('nothing ported')
     fb = a.fallback_row if a.fallback_row in ported else (SRC['fallback'] if SRC['fallback'] in ported else min(ported))
-    table = [ported.get(r, dict(ported[fb], note=f'{tag} scene {r}: not ported (files of {fb})')) for r in range(SRC['rows'])]
+    # at least 64 rows: scene numbers past the source's table (the PD's backup extra jumps to 43) then load
+    # the fallback scene instead of reading whatever follows the table
+    table = [ported.get(r, dict(ported[fb], note=f'{tag} scene {r}: not ported (files of {fb})')) for r in range(max(SRC['rows'], 64))]
     rep.append('bank %d: %d of %d %s scenes ported, the others use the files of scene %d' % (SRC['bank'], len(ported), SRC['rows'], tag, fb))
     json.dump({'banks': {str(SRC['bank']): {'rows': table, 'data': fid[bdname]}}, 'file_maps': {tag: fmap}},
               open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
