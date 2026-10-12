@@ -455,6 +455,16 @@ unmapped literal). What battles needed:
   the 0xCF00 block in chunk 20: S3 3, S2 7, e.g. BTL42 of battle 202, flags 0x8F). Next step: diff
   X012/X014's render-setup reads (camera, unit models, X8PC files for characters 20–29) between an
   S3 battle and this one; try an S2 battle whose map has S3's majority layout.
+  Further findings (with S2's force joined): battle 202's intro plays correctly (Medion's group, S2
+  sprites, dialogue) up to "He is worthy of capture... masked monks to the north. Which should we deal
+  with first?" (a choice that in S2 decides the next battle), then black, while the enemy AI keeps
+  running (X012 0x06076968 is the per-unit AI routine, one frame wait per decision). Battle 201 shows
+  only a dark sky from the start (no map, no units); 204/205 (S3-majority map layout) are black at
+  the end too. S3's Battle 2 entered the same way plays through. Ruled out: stub meanings (the 36
+  shared stubs match per index), the 6 "assumed X012" references of battle 202 (patched to their X022
+  readings: no change), the slave CPU (idle in both), a VDP2 fade. Differences: flags 0x107 (set in
+  S3's battle) and 0x114; GFS stream pointer 0x060225C0. Next: ground truth from the S2 disc itself
+  (boot S2, new game: its first battle is 201).
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
