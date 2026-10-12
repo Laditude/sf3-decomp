@@ -42,15 +42,18 @@ TOWN = ['X008', 'X021', 'X022']
 CMP = ('cmp/eq', 'cmp/hs', 'cmp/ge', 'cmp/hi', 'cmp/gt', 'tst', 'cmp/pl', 'cmp/pz')
 
 
+S3_LOADERS = (0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510)
+
+
 class Port:
-    def __init__(self, work, min_conf=0.6):
-        self.work = work; self.min_conf = min_conf
-        xp = os.path.join(work, 'port', 'xlate_S2_S3.json')
+    def __init__(self, work, min_conf=0.6, src='S2'):
+        self.work = work; self.min_conf = min_conf; self.src = src
+        xp = os.path.join(work, 'port', f'xlate_{src}_S3.json')
         if not os.path.exists(xp):
             os.makedirs(os.path.dirname(xp), exist_ok=True)
-            Xlate.build(work).save(xp)
+            Xlate.build(work, src=src).save(xp)
         self.x = Xlate.load(xp)
-        self.f2 = json.load(open(os.path.join(work, 'S2', 'files.json'), encoding='utf-8'))
+        self.f2 = json.load(open(os.path.join(work, src, 'files.json'), encoding='utf-8'))
         self.f3 = json.load(open(os.path.join(work, 'S3', 'files.json'), encoding='utf-8'))
         self.id2name = {f['dirindex']: f['name'] for f in self.f2}
         self.name2id3 = {f['name']: f['dirindex'] for f in self.f3}
@@ -314,10 +317,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('work'); ap.add_argument('scenes', nargs='*'); ap.add_argument('--all', action='store_true')
     ap.add_argument('--out'); ap.add_argument('--min-conf', type=float, default=0.6)
+    ap.add_argument('--src', default='S2', help='source disc tag: S2 or PD (WORK/<src>, xlate_<src>_S3.json)')
     o = ap.parse_args()
-    out = o.out or os.path.join(o.work, 'port', 'S2'); os.makedirs(out, exist_ok=True)
-    p = Port(o.work, o.min_conf)
-    sdir = os.path.join(o.work, 'S2', 'X1')
+    out = o.out or os.path.join(o.work, 'port', o.src); os.makedirs(out, exist_ok=True)
+    p = Port(o.work, o.min_conf, o.src)
+    sdir = os.path.join(o.work, o.src, 'X1')
     # loaders: every 1ST function some S2 scene passes a module id to
     seen = collections.Counter()
     for fn, path in scene_files(sdir):
@@ -325,7 +329,7 @@ def main():
         for pc, e, t, v, src in p.reg_flow(s):
             if v in p.modid and t is not None and 0x06004000 <= t < 0x06022000: seen[t] += 1
     # plus every 1ST loader entry (scene data loads by id: sprite sheets, ENEMYS.CHP in HQ scenes)
-    Port.known_loaders = {t for t, n in seen.items() if n >= 2} | {0x06012234, 0x06012498, 0x060124B8, 0x060124D8, 0x060124F0, 0x0601250C}
+    Port.known_loaders = {t for t, n in seen.items() if n >= 2} | {a for a, v in p.x.fn.get('1ST', {}).items() if v[0] in S3_LOADERS}
     if o.all:
         coverage(p, sdir, out); return
     for sc in o.scenes:
