@@ -1,0 +1,175 @@
+"""Character ids in ported scene files: rewrite a source scenario's character ids to the unified ones
+(docs/PORT_S2.md §10, docs/ENGINE_NOTES.md). S2 uses 0x1F for Julian and 0x28 for Gracia, where S3
+(whose ids the unified game keeps) has Julian 7 and Gracia 0x1F.
+
+Where a scene names a character (S3 engine, after retarget.py; slots from docs/SCENE_API.md):
+  - arguments: `mov #id,r4` (r5 for the second actor of some calls) feeding a call to an X022 (field
+    and cutscene library) or X002 (game state) export that takes an actor or character id, or a face
+    id (faces 0-59 are the characters' portraits: S2 KAO040.DAT is S3 KAO031.DAT, Gracia);
+  - actor placement lists (24-byte records, s16 code <= 59 = that character) passed to X022 8/9 and,
+    in field scenes, the header's list (slot 3);
+  - talk table keys (field header slot 1: keys < 0x10000 are actor ids);
+  - battle placement slots (0x5B guest and -3 override slots: character id at slot +12).
+Every site is changed once, with the map applied simultaneously ({0x1F: 7, 0x28: 0x1F} never chains).
+remap(data, kind, cmap) -> (new bytes, counts, sites)."""
+import struct
+
+B = 0x0605E000
+X022, X002 = 0x06070000, 0x0602A000
+X022_R4 = {11, 12, 16, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+           41, 42, 43, 44, 45, 47, 49, 83, 84, 93, 95, 96}
+X022_R4 |= {26, 27, 98, 99, 100, 101}               # face id (faces 0-59 are the characters' portraits)
+X022_R5 = {42, 43}                                  # second actor (turn toward, face each other)
+X022_R6 = {24, 25}                                  # face id (say_face)
+X022_TABLES = {8, 9}                               # r4 = actor placement list
+X002_R4 = {11, 23, 24, 25, 27, 64, 67,             # character id in r4: the record, force ops, and every
+           34, 35, 36, 37, 42, 43, 45, 46, 47, 48,  # export that passes r4 to the record getter 0x0602A3F8
+           53, 55, 56, 57, 58, 59, 60, 61, 62, 63, 78, 81}   # (items, equipment, class, stats)
+X002_R4X4 = {21, 22}                               # 4 x character id (first force-value flag)
+CALLS = (0x400B, 0x402B)                           # jsr @rn, jmp @rn (tail call)
+
+
+def _w(d, k): return d[k] << 8 | d[k + 1]
+
+
+def _writes(w, reg):
+    """does instruction word w write register `reg`? (SH-2; errs towards yes)"""
+    t, n, lo = w >> 12, (w >> 8) & 15, w & 15
+    if n != reg: return False
+    if t in (0x3, 0x5, 0x6, 0x7, 0x9, 0xD, 0xE): return True
+    if t == 0x2: return lo in (0x4, 0x5, 0x6, 0x9, 0xA, 0xB, 0xD)   # mov.x Rm,@-Rn; and/xor/or; xtrct
+    if t == 0x4: return w & 0xF0FF not in CALLS
+    if t == 0x0: return lo in (0x2, 0x9, 0xA, 0xC, 0xD, 0xE)       # stc/movt/sts/mov.x @(r0,Rm),Rn
+    return False
+
+
+def _is_call(w): return w & 0xF0FF in CALLS or w >> 12 == 0xB or w & 0xF0FF == 0x0003   # jsr/jmp/bsr/bsrf
+
+
+def _arg_site(d, i, reg):
+    """offset of the `mov #imm,reg` that sets `reg` for the call at i, or None if unsure"""
+    ds = _w(d, i + 2)                               # the delay slot runs before the call
+    if ds >> 8 == 0xE0 | reg: return i + 2
+    if _writes(ds, reg): return None
+    for j in range(i - 2, max(-2, i - 40), -2):
+        w = _w(d, j)
+        if j >= 2 and _is_call(_w(d, j - 2)): return None   # j is another call's delay slot
+        if w >> 8 == 0xE0 | reg: return j
+        if _writes(w, reg) or _is_call(w) or w in (0x000B, 0x002B) or w >> 12 == 0xA: return None
+    return None
+
+
+def _call_target(d, i):
+    """the address a `jsr @rn` at i calls, when rn (r0-r7) comes from a `mov.l @(disp,PC),rn` just before"""
+    n = (_w(d, i) >> 8) & 15
+    for j in range(i - 2, max(-2, i - 40), -2):
+        x = _w(d, j)
+        if x >> 12 == 0xD and (x >> 8) & 15 == n:
+            a = ((j + 4) & ~3) + 4 * (x & 0xFF)
+            return struct.unpack_from('>I', d, a)[0] if a + 4 <= len(d) else None
+        if _writes(x, n) or (j != i - 2 and _is_call(x)): return None
+    return None
+
+
+def _saved_reg_targets(d):
+    """{offset of `jsr @rn`: address} for calls through r8-r14, which scenes load with a function address
+    once at the start of a function and keep across calls. A forward pass: a PC-relative load sets the
+    register, any other write forgets it, and a push (`mov.l rn,@-r15`, the next function's prologue)
+    forgets it; pops (early-return epilogues) keep it, since code after them is the same function.
+    Literal pool words are skipped (a message id such as 0x08CC would read as a write to r8)."""
+    known, out, pool = {}, {}, set()
+    for j in range(0, len(d) - 1, 2):              # literal pools are data: words PC-relative loads read
+        x = _w(d, j)
+        if x >> 12 == 0x9: pool.add(j + 4 + 2 * (x & 0xFF))
+        elif x >> 12 == 0xD: a = ((j + 4) & ~3) + 4 * (x & 0xFF); pool |= {a, a + 2}
+    for j in range(0, len(d) - 1, 2):
+        if j in pool: continue
+        x = _w(d, j); n = (x >> 8) & 15
+        if x & 0xF0FF == 0x400B and n in known: out[j] = known[n]; continue
+        if x >> 12 == 0xD and n >= 8:
+            a = ((j + 4) & ~3) + 4 * (x & 0xFF)
+            if a + 4 <= len(d): known[n] = struct.unpack_from('>I', d, a)[0]
+            continue
+        if x & 0xF00F == 0x2006 and n == 15: known.pop((x >> 4) & 15, None); continue   # push rm
+        if x & 0xF00F == 0x6006 and (x >> 4) & 15 == 15: continue                        # pop rn
+        if n >= 8 and _writes(x, n): known.pop(n, None)
+    return out
+
+
+def _pc_literal(d, j, reg):
+    """the value a `mov.l @(disp,PC),reg` at j loads, or None"""
+    x = _w(d, j)
+    if x >> 8 != 0xD0 | reg: return None
+    a = ((j + 4) & ~3) + 4 * (x & 0xFF)
+    return struct.unpack_from('>I', d, a)[0] if a + 4 <= len(d) else None
+
+
+def remap(data, kind, cmap):
+    d = bytearray(data); cnt = {'args': 0, 'actors': 0, 'talk': 0, 'battle': 0}; sites = []; done = set()
+    if not cmap: return bytes(d), cnt, sites
+    x4 = {4 * k: 4 * v for k, v in cmap.items()}
+
+    def put8(o, m, what):
+        if o in done or d[o] not in m: return
+        sites.append((o, what, d[o], m[d[o]])); d[o] = m[d[o]]; done.add(o); cnt[what.split()[0]] += 1
+
+    def put16(o, what):
+        v = struct.unpack_from('>h', d, o)[0]
+        if o in done or v not in cmap: return
+        sites.append((o, what, v, cmap[v])); struct.pack_into('>h', d, o, cmap[v]); done.add(o); cnt[what.split()[0]] += 1
+
+    tables = set(); saved = _saved_reg_targets(d)
+    for i in range(0, len(d) - 3, 2):
+        if _w(d, i) & 0xF0FF not in CALLS: continue
+        t = saved.get(i) or _call_target(d, i)
+        if t is None: continue
+        regs = []
+        if X022 <= t < X022 + 12 * 110 and (t - X022) % 12 == 0:
+            s, lib = (t - X022) // 12, 'X022'
+            if s in X022_R4: regs.append((4, cmap))
+            if s in X022_R5: regs.append((5, cmap))
+            if s in X022_R6: regs.append((6, cmap))
+            if s in X022_TABLES:                    # the list pointer: a literal loaded into r4 nearby
+                for j in [i + 2] + list(range(i - 2, max(-2, i - 40), -2)):
+                    v = _pc_literal(d, j, 4)
+                    if v is not None: tables.add(v); break
+                    if _writes(_w(d, j), 4): break
+        elif X002 <= t < X002 + 12 * 90 and (t - X002) % 12 == 0:
+            s, lib = (t - X002) // 12, 'X002'
+            if s in X002_R4: regs.append((4, cmap))
+            if s in X002_R4X4: regs.append((4, x4))
+        else:
+            continue
+        for reg, m in regs:
+            j = _arg_site(d, i, reg)
+            if j is not None: put8(j + 1, m, f'args {lib}.{s} r{reg}')
+    header = len(d) >= 0x6C and struct.unpack_from('>I', d, 0)[0] == 0xD001402B
+    if kind == 'field' and header:
+        tables.add(struct.unpack_from('>I', d, 0x24)[0])
+    for t in sorted(tables):
+        o = t - B
+        while 0 <= o and o + 24 <= len(d):
+            code = struct.unpack_from('>h', d, o)[0]
+            if code == -1: break
+            put16(o, f'actors list {t:08X}')
+            o += 24
+    if kind == 'field' and header:                  # talk table keys
+        o = struct.unpack_from('>I', d, 0x0C)[0] - B
+        while 0 <= o and o + 12 <= len(d):
+            key = struct.unpack_from('>I', d, o)[0]
+            if key == 0xFFFF0000: break
+            if key < 0x10000: put16(o + 2, 'talk key')
+            o += 12
+    if kind == 'battle' and header:                 # placement slots naming a character
+        rl = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a <= B + len(d) - 4 else 0
+        q = rl(rl(B + 0x24))
+        for ti in range(5):
+            t = rl(q + 4 * ti) if q else 0
+            if not t or not B <= t < B + len(d) - 0x0A: continue
+            n = struct.unpack_from('>h', d, t - B)[0]
+            if not 0 < n or t - B + 0x0A + 0x34 * n > len(d): continue
+            for k in range(n):
+                s = t - B + 0x0A + 0x34 * k
+                sid = struct.unpack_from('>h', d, s)[0]
+                if sid == 0x5B or (sid == -3 and d[s + 12] <= 59): put8(s + 12, cmap, f'battle table {ti} slot {k}')
+    return bytes(d), cnt, sites

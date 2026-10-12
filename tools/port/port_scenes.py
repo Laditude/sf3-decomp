@@ -41,7 +41,7 @@ import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
 from iso import Iso
-import mpd, x5lib, x5port, x5refs
+import mpd, x5lib, x5port, x5refs, charmap
 
 S3_DISC = x5lib.DISCS['S3']
 # per source disc: scene table (X002 offset, rows), current-message global, X003 slot 14 (system window),
@@ -51,6 +51,7 @@ SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
                stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510,
                monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
+               charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
@@ -237,6 +238,12 @@ def main():
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
             redirect_loads(d, rj, rep, x1n, SRC['thunk'])
+            if SRC.get('charmap'):                    # character ids -> the unified (S3) ids
+                nd, cc, cs = charmap.remap(bytes(d), 'battle' if x1n.startswith('X1BTL') else 'field', SRC['charmap'])
+                d = bytearray(nd)
+                if cs:
+                    rep.append(f'  {x1n}: character ids: ' + ', '.join(f'{k} {v}' for k, v in cc.items() if v)
+                               + ' (' + ', '.join(sorted({f'{a_:X}->{b_:X}' for o_, w_, a_, b_ in cs})) + ')')
             literal_ids.update(f_['src_id'] for f_ in rj.get('files', []) if isinstance(f_.get('src_id'), int))
             # ids the flow analysis loses where branches merge before one loader call (HQ: ENEMYS.CHP
             # or ENEMYS2.CHP): a sprite file's id loaded straight into r4 near a loader literal
