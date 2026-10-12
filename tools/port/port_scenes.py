@@ -74,7 +74,10 @@ SOURCES = {
                # pairings the address map got wrong (arguments differ): S1's own function instead.
                # X012 20 (unit, spell, level, ...) was paired with S3 X012 15 (unit, spell id, ...): battles
                # 109-111 and 198 ran away (PORT_S1.md §6)
-               force_transplants=(('X012', 20),),
+               # X022 36 (unit, on/off: sprite flash) was paired with S3's unexported 0x06071CA8 (unit, on/off,
+               # colour) at 0.5 (X1BTL102); X012 47 (battle AI search, 4 + 6 stack arguments: X1BTL115) was
+               # paired with the middle of an S3 function
+               force_transplants=(('X012', 20), ('X022', 36), ('X012', 47)),
                # ... with its inner routine (S1 0x060724C4 calls the battle header's slot 29 and takes S1's
                # arguments; the address map paired it with S3 0x06072438 at 0.74)
                force_copy=(('X012', 0x060724C4),),
@@ -322,12 +325,14 @@ def main():
                    + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes')
     # engine functions the source has and S3 lacks (transplant.py), and a stub for other unmapped calls
     tblob, tcall, tnoop, tdata, tslots, tforce = b'', {}, None, {}, {}, set()
+    tmod = {}                                   # stub address -> source module (X012/X022 slots share addresses)
     if SRC.get('transplants'):
         load = BANK_DATA(SRC['bank']) + TRANSPLANT_AT; wanted = []
         for mname, slot in SRC['transplants']:
             mp = os.path.join(a.work, tag, mname + '.BIN'); md = open(mp, 'rb').read()
             mb = int(open(mp + '.setup').read().split()[1], 16)
             entry = struct.unpack_from('>I', md, 12 * slot + 8)[0]; wanted.append((mname, entry)); tcall[mb + 12 * slot] = entry
+            tmod[mb + 12 * slot] = mname
         tz = SRC.get('terrain'); tdat = ()
         if tz:
             wanted += [(tz['module'], e) for e in tz['slots'].values()]; tdat = [(tz['module'],) + tuple(tz['data'])]
@@ -335,7 +340,7 @@ def main():
             mp = os.path.join(a.work, tag, mname + '.BIN'); md = open(mp, 'rb').read()
             mb = int(open(mp + '.setup').read().split()[1], 16)
             entry = struct.unpack_from('>I', md, 12 * slot + 8)[0]; wanted.append((mname, entry))
-            tcall[mb + 12 * slot] = entry; tforce.add(mb + 12 * slot)
+            tcall[mb + 12 * slot] = entry; tforce.add(mb + 12 * slot); tmod[mb + 12 * slot] = mname
         tblob, tnew, trep = transplant.build(a.work, tag, wanted, load, data=tdat,
                                              force={e for m_, e in SRC.get('force_copy', ())})
         tslots = {k: tnew[e] for k, e in tz['slots'].items()} if tz else {}
@@ -373,6 +378,7 @@ def main():
                     if ref['status'] == 'unmapped' and int(ref['src'], 16) in tdata:     # a data slot: its copy
                         struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, tdata[int(ref['src'], 16)]); tc += 1; continue
                     v = int(ref['src'], 16)
+                    if v in tmod and ref.get('module') != tmod[v]: continue    # the other overlay's slot
                     if ref['where'] == 'code' and v in tforce:   # a mapping the address map got wrong: the source's own
                         struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, tcall[v]); tc += 1; continue
                     if ref['status'] != 'unmapped' or ref['where'] != 'code' or 'call' not in ref['roles']: continue

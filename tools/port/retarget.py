@@ -125,7 +125,8 @@ class Port:
         the overlay follows those calls (and direct loads of X012/X022); a function with no switch
         of its own inherits the state at its call sites; failing that, X022-only slots it calls are
         evidence; otherwise X012 is assumed. -> (state_at(func, pc) -> (module, why), entry ctx)"""
-        BEGIN, END = 0x0602A000 + 68 * 12, 0x0602A000 + 69 * 12
+        x002 = self.x.mod['X002']['s2_base']            # the source disc's X002 (S1: 0x06028800)
+        BEGIN, END = x002 + 68 * 12, x002 + 69 * 12
         m = s.m; trans = collections.defaultdict(list); sites = []
         loadpc = {pc: self.modid[v] for pc, t, v, src in lds if v in self.modid and self.modid[v] in ('X012', 'X022')}
         for e, f in m.funcs.items():
@@ -215,6 +216,8 @@ class Port:
             hits = {}; whys = set()
             for pc, e, role in us:
                 mods, why = resident(e, pc)
+                if battle and why != 'assumed' and self.x.exact_in(mods[-2], v) is not None:
+                    mods = mods[:-1]                    # a slot/function of the known resident module: never the other's
                 key = tuple(mods); whys.add(why)
                 if key not in hits: hits[key] = self.x.translate(v, key)
             dsts = {h.dst for h in hits.values()}
