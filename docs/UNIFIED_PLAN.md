@@ -30,7 +30,7 @@ Players supply their own translated discs; the project ships tools, code and its
 | Items (300) | merge | 400 now, named (build 20); 511 needs a cart-based lookup (deferred until the merged count is known) |
 | Dialogue banks | per ported scene | **Tools done** (`tools/text`, `TEXT_BANKS.md`): byte-exact encoder, S3-layout banks for ported scenes |
 | Monsters (one byte, 212 in S3) | ~364 + PD bosses | Designed (`MONSTER_BANKS.md`): per-battle banks |
-| Scene code (S1/S2 engine calls) | all ported scenes | Agent prototype for S2 in progress (`PORT_S2.md`); S1 needs a converter too (`S1_S2_GAPS.md` §2) |
+| Scene code (S1/S2 engine calls) | all ported scenes | S2: retargeting tools done, **first S2 scene (X12BAL_7) runs in S3**; MPD header converter (`PORT_S2.md` §6). S1 needs a converter too (`S1_S2_GAPS.md` §2) |
 | Battle end with a 60-member force | — | Fixed (build 14) |
 
 ## Order of work
