@@ -41,7 +41,7 @@ import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
 from iso import Iso
-import mpd, x5lib, x5port, x5refs, charmap, transplant
+import mpd, x5lib, x5port, x5refs, charmap, transplant, s1layout
 
 S3_DISC = x5lib.DISCS['S3']
 # per source disc: scene table (X002 offset, rows), current-message global, X003 slot 14 (system window),
@@ -55,14 +55,22 @@ SOURCES = {
                faces=dict(table=0x06075754, n=256, npc=0x0602CD14),   # X022 face files, X002 NPC faces
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
-    # S1 (US V1.001): scene files in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3); battles not yet;
-    # monster stats (X019) not yet decoded (battles); character names in every bank at 0x137 (no X5JINMEI)
+    # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
+    # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
-               stats=0, prefix='_S', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
+               stats=0x0C, prefix='_S', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
+               # monster map sprites come from each battle's own sheet under 0xC8 + alias: S1's alias table
+               # (X007 0x0605E068); S1 has no ENEMY*.CHP; combat music by monster: X007 0x0605E49C (142 bytes,
+               # S1's music ids play the same songs on S3, docs/MUSIC_AUDIT.md)
+               gfx=dict(alias=0x0605E068), music=0x0605E49C, music_n=142,
+               # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
+               terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
+                            data=(0x0607B65C, 0x0607B91C)),
                names_bank=('X5ASPI_1.BIN', 0x137), charmap={}, map_tint=False,
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
-               transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11)),
+               transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11),
+                            ('X007', 20)),         # X007 20: refresh unit c's map sprite (X1BTL102)
                # S1 exports whose function S3 still has, unexported: S1 X005 5 = S3's internal set-script; S1
                # churches call X024 (loaded at S3's 0x0028C000 by retarget) slots 0-6 as S3's churches do:
                # slot 5 was rewritten for S3 but has the same place in the flow; S1 X008 21 (load character
@@ -273,14 +281,18 @@ def main():
         rep.append(f'{x5n}: {kind} bank, dialogue 0x{fstart:X}.. shift {shift:+d}; shared-range ids '
                    + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes')
     # engine functions the source has and S3 lacks (transplant.py), and a stub for other unmapped calls
-    tblob, tcall, tnoop, tdata = b'', {}, None, {}
+    tblob, tcall, tnoop, tdata, tslots = b'', {}, None, {}, {}
     if SRC.get('transplants'):
         load = BANK_DATA(SRC['bank']) + TRANSPLANT_AT; wanted = []
         for mname, slot in SRC['transplants']:
             mp = os.path.join(a.work, tag, mname + '.BIN'); md = open(mp, 'rb').read()
             mb = int(open(mp + '.setup').read().split()[1], 16)
             entry = struct.unpack_from('>I', md, 12 * slot + 8)[0]; wanted.append((mname, entry)); tcall[mb + 12 * slot] = entry
-        tblob, tnew, trep = transplant.build(a.work, tag, wanted, load)
+        tz = SRC.get('terrain'); tdat = ()
+        if tz:
+            wanted += [(tz['module'], e) for e in tz['slots'].values()]; tdat = [(tz['module'],) + tuple(tz['data'])]
+        tblob, tnew, trep = transplant.build(a.work, tag, wanted, load, data=tdat)
+        tslots = {k: tnew[e] for k, e in tz['slots'].items()} if tz else {}
         tcall = {stub: tnew[e] for stub, e in tcall.items()}
         for (mname, slot), addr in SRC.get('native', {}).items():
             mp = os.path.join(a.work, tag, mname + '.BIN')
@@ -306,6 +318,9 @@ def main():
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
             redirect_loads(d, rj, rep, x1n, SRC['thunk'])
+            if tslots and s1layout.header_slots(bytes(d), X1BASE) == s1layout.S3_BATTLE_SLOTS:   # terrain rules
+                for k, addr in tslots.items(): struct.pack_into('>I', d, 12 * k + 8, addr)
+                rep.append(f'  {x1n}: battle slots ' + ', '.join(f'{k} -> {v:08X}' for k, v in sorted(tslots.items())))
             if tnoop:                                  # calls retarget could not map: transplants or the stub
                 tc = tn = 0
                 for ref in rj.get('refs', []):
@@ -379,11 +394,11 @@ def main():
     bdname = SRC['prefix'] + 'B0000.BIN'
     # battle music by monster (S3's X007 reads (monster, music) byte pairs ending in 0xFF, default 5): from
     # the source X007's per-monster table (S2 0x0605D510, 192 bytes), docs/MUSIC_AUDIT.md
-    pairs = b''
+    pairs = bytes([0xFF, 0]) if SRC.get('music_default') else b''
     if SRC.get('music'):
         x007 = os.path.join(a.work, tag, 'X007.BIN')
         base7 = int(open(x007 + '.setup').read().split()[1], 16); m = open(x007, 'rb').read()
-        t = m[SRC['music'] - base7:SRC['music'] - base7 + 192]
+        t = m[SRC['music'] - base7:SRC['music'] - base7 + SRC.get('music_n', 192)]
         pairs = b''.join(bytes([k, v]) for k, v in enumerate(t) if v != 5 and k < 0xFF) + bytes([0xFF, 0])
     gfx = SRC.get('gfx')
     if gfx:                                         # graphics tables (docs/MONSTER_GRAPHICS_S2.md 4.1)
@@ -392,9 +407,9 @@ def main():
         o = gfx['alias'] - base7; e = o
         while m7[e] != 0xFF: e += 2
         g_alias = m7[o:e + 2]
-        g_hud = m7[gfx['hud'] - base7:gfx['hud'] - base7 + 0x300]
-        g_sets = m7[gfx['sets'] - base7:gfx['sets'] - base7 + 0x300]
-        for i in gfx['files']:                      # S2's ENEMY*.CHP ride along (also as sprite sheets)
+        g_hud = m7[gfx['hud'] - base7:gfx['hud'] - base7 + 0x300] if gfx.get('hud') else b''
+        g_sets = m7[gfx['sets'] - base7:gfx['sets'] - base7 + 0x300] if gfx.get('sets') else b''
+        for i in gfx.get('files', ()):                      # S2's ENEMY*.CHP ride along (also as sprite sheets)
             if i not in s2ids and i in s2meta and shared(i) is None:
                 nm = s2meta[i]['name']; name = SRC['prefix'] + f'F{i:04X}.' + nm.rsplit('.', 1)[-1]
                 files[name] = read(i); s2ids[i] = name
@@ -420,9 +435,10 @@ def main():
     al = hud = st = 0; fids = (0, 0, 0)
     if gfx:
         al = head + len(body); body += g_alias + bytes(-len(g_alias) % 4)
-        hud = head + len(body); body += g_hud
-        st = head + len(body); body += g_sets
-        fids = tuple(fid.get(s2ids.get(i), 0) if s2ids.get(i) else (shared(i) or 0) for i in gfx['files'])
+        if g_hud: hud = head + len(body); body += g_hud
+        if g_sets: st = head + len(body); body += g_sets
+        fids = tuple(fid.get(s2ids.get(i), 0) if s2ids.get(i) else (shared(i) or 0) for i in gfx.get('files', ())) + (0, 0, 0)
+        fids = fids[:3]
     face_off = npc_off = lead_off = act_off = 0; face_rep = ''
     if fz:
         x22m = open(os.path.join(a.work, 'S3', 'X022.BIN'), 'rb').read()

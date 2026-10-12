@@ -10,8 +10,11 @@ same alignment modulo 4, so its PC-relative loads and branches still work. Each 
     too (transitively);
   - else unresolved (reported; the literal keeps the source value).
 Functions must not branch out of their extent (checked).
-build(work, src, wanted, load_addr): wanted = [(module, entry)] (modules overlap: X007/X008, X012/X022)
--> (blob, {source entry: new address}, report lines)."""
+Data blocks (data = [(module, lo, hi)]): source module bytes copied after the functions; literals
+pointing into a block, and 32-bit words inside a block pointing into a block or a copied function,
+move with it (S1's X012 terrain tables, PORT_S1.md §6).
+build(work, src, wanted, load_addr, data=()): wanted = [(module, entry)] (modules overlap: X007/X008,
+X012/X022) -> (blob, {source entry or block start: new address}, report lines)."""
 import os, sys, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'sh2')); sys.path.insert(0, HERE)
@@ -33,7 +36,7 @@ def ctx(n):
     return [n] + ([m for m in FIELD if m != n] if n not in ('X007', 'X011', 'X012', 'X013', 'X014', 'X015') else []) +         ['1ST', 'X001', 'X002', 'X003', 'X004', 'X005', 'X006']
 
 
-def build(work, src, wanted, load_addr, min_conf=0.6):
+def build(work, src, wanted, load_addr, min_conf=0.6, data=()):
     xl = Xlate.load(os.path.join(work, 'port', f'xlate_{src}_S3.json'))
     mods = _modules(work, src); parsed = {}
     def module_of(a, prefer=None):
@@ -60,7 +63,7 @@ def build(work, src, wanted, load_addr, min_conf=0.6):
         for a, sz in f['lits'].items():
             if sz != 4: continue
             v = m.l(a)
-            if lo <= v < hi or v in info or not is_ram(v): continue
+            if lo <= v < hi or v in info or not is_ram(v) or any(dl <= v < dh for dm, dl, dh in data): continue
             h = xl.translate(v, ctx(n))
             if h.dst is not None and h.conf >= min_conf: continue
             vm = module_of(v, n)
@@ -71,13 +74,29 @@ def build(work, src, wanted, load_addr, min_conf=0.6):
         while (load_addr + len(blob)) % 4 != lo % 4: blob += b'\x00\x09'[:1] if False else b'\x00'
         new[e] = load_addr + len(blob); blob += m.d[lo - m.base:hi - m.base]
         while len(blob) % 4: blob += b'\x00'
+    blocks = []                                     # (lo, hi, new address)
+    for dm, dl, dh in data:
+        dd, db = mods[dm]
+        while len(blob) % 4: blob += bytes(1)
+        blocks.append((dl, dh, load_addr + len(blob))); new[dl] = load_addr + len(blob)
+        blob += dd[dl - db:dh - db]
+    def moved(v):
+        for dl, dh, at in blocks:
+            if dl <= v < dh: return at + v - dl
+        return new.get(v)
+    for dl, dh, at in blocks:                       # pointers inside the blocks
+        for o in range(0, dh - dl - 3, 4):
+            v = struct.unpack_from('>I', blob, at - load_addr + o)[0]
+            nv = moved(v) if is_ram(v) else None
+            if nv is not None: struct.pack_into('>I', blob, at - load_addr + o, nv)
+        rep.append(f'{src} data {dl:08X}-{dh:08X} -> {at:08X}')
     for e in order:
         n, m, f, lo, hi = info[e]; at = new[e]; un = []
         for a, sz in f['lits'].items():
             if sz != 4: continue
             v = m.l(a); o = at - load_addr + (a - lo)
             if lo <= v < hi: nv = at + (v - lo)
-            elif v in new: nv = new[v]
+            elif moved(v) is not None: nv = moved(v)
             elif not is_ram(v): continue                # a constant
             else:
                 h = xl.translate(v, ctx(n))
