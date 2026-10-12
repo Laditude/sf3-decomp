@@ -152,5 +152,30 @@ c.call(wsym['sf3x_class_refresh_all'])
 shown = [c.rb(0x06033BE0 + 0xB0 * i + 0x72) for i in (0, 7, 31)]
 ok(shown == [0x20, 0x6B, 0x6C], f'class shown after a load: Synbios/Julian/Gracia {[hex(x) for x in shown]}')
 
+# 8. specials 0x100..0x1FF (build 16): override rows, power, effect, status flags and names; units
+#    without overrides get exactly the original lists
+csym = {l.split()[2].lstrip('_'): int(l.split()[0], 16) for l in open(os.path.join(SF3X, 'bin', 'cart_symbols.txt'))}
+c = fresh(5)
+for a in (0x060137BC,): c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 3)       # rand(8) -> 3
+b1, b2 = 0x060FC000, 0x060FC100
+same = True
+for u in [i for i in range(60) if c.rb(0x06033BE0 + 0xB0 * i)] + [0x80, 0x83]:
+    if u == 7: continue
+    for mask in (1, 2):
+        n1 = c.call(0x060839D4, u, mask, b1); n2 = c.call(csym['sp_candidates'], u, mask, b2)
+        if n1 != n2 or c.read_bytes(b1, 4 * n1) != c.read_bytes(b2, 4 * n2): same = False
+ok(same, 'specials: units without overrides get the original candidate lists')
+n = c.call(csym['sp_candidates'], 7, 1, b2)
+lst = [c.rl(b2 + 4 * k) for k in range(n)]
+ok(0x100 in lst, f'specials: Julian (override) can fire {[hex(x) for x in lst]}')
+c.ww(0x06087EB4, 0x100); c.wl(0x06087E98, 0x80)
+pw = c.call(csym['sp_power'], 0) & 0xFFFF
+res = (c.rb(c.call(0x0602A084, 0x80) + 0x8D) ^ 0x80) - 0x80
+ok(pw == 40 * (100 - res) // 100 + (c.call(0x0608288C, 0x100) & 0xFFFF) or pw == 40 * (100 - res) // 100, f'specials: fixed power 40 vs resist {res} -> {pw}')
+ok(c.call(csym['sp_effect'], 0x100) == 0x8300 and c.call(csym['sp_effect'], 0x1FF) == 0xFFFFFFFF, 'specials: effect descriptor 0x8300, none for an undefined id')
+ok(c.call(csym['sp_member'], 0x100, 0x06087158) == 1 and c.call(csym['sp_member'], 0x100, 0x060871B4) == 0,
+   'specials: status flags (sleep yes, poison no)')
+ok(read_msg(0xC00 + 0x100) == 'Test Wave' and read_msg(0xC00 + 0x1C) == read_msg(0x71B + 0x1C), f'special names: {read_msg(0xC00 + 0x100)!r}, {read_msg(0xC00 + 0x1C)!r}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
