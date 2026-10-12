@@ -436,7 +436,12 @@ unmapped literal). What battles needed:
   thought she'd never leave.") and, about 10,000 frames in, places its units: every enemy has S2's
   stats (record max HP = S2 X019, not S3). After the intro's last choice ("Which should we deal with
   first?") the screen stays black (display on, CPU in the frame wait), with or without the monster
-  graphics tables: whether the battle is playable is not confirmed yet.
+  graphics tables: whether the battle is playable is not confirmed yet. Findings so far: the battle
+  loop (X012 0x06076968: frame wait, then the scene's stub 0x174 each frame) runs; S2's stub 0x174
+  returns 0 at once; VDP2 display on, no colour offset (CLOFEN 0x73, offsets 0), BGON 0x111E; inputs
+  (Start, A, B, directions) change nothing on screen. So the 3D view is not drawn: next, compare the
+  VDP1 command list and X012's draw state with an S3 battle (state 5), and check how S3 battles hand
+  the screen from the intro (X022) back to X012.
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
