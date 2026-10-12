@@ -27,9 +27,9 @@ Players supply their own translated discs; the project ships tools, code and its
 | Characters (60) | S1/S2/PD extras | Done (SF3X ids 61–126) |
 | Classes (107) | + S1/S2 P2 + new | **Done** (build 15): 255 |
 | Specials (256, ~9 free) | S1/S2/PD + new | **Done** (build 16): 512 |
-| Items (300) | merge | 400 now; 511 needs a cart-based lookup (deferred until the merged count is known) |
+| Items (300) | merge | 400 now, named (build 20); 511 needs a cart-based lookup (deferred until the merged count is known) |
+| Dialogue banks | per ported scene | **Tools done** (`tools/text`, `TEXT_BANKS.md`): byte-exact encoder, S3-layout banks for ported scenes |
 | Monsters (one byte, 212 in S3) | ~364 + PD bosses | Designed (`MONSTER_BANKS.md`): per-battle banks |
-| Dialogue banks (2560 strings / X5) | per scene | Agent audit + encoder in progress (`TEXT_BANKS.md`) |
 | Scene code (S1/S2 engine calls) | all ported scenes | Agent prototype for S2 in progress (`PORT_S2.md`); S1 needs a converter too (`S1_S2_GAPS.md` §2) |
 | Battle end with a 60-member force | — | Fixed (build 14) |
 

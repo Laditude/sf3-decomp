@@ -189,5 +189,11 @@ def read_msg2(mid):
 n2 = (read_msg2(0xC00 + 0x100), read_msg2(0xC00 + 0x1C), read_msg2(0xB00 + 0x6B), read_msg2(0xB00 + 0x20))
 ok(n2 == ('Test Wave', 'Thunder Shock', 'Swordmaster', 'Hero'), f'names in messages (nested reader): {n2}')
 
+# 10. item names and descriptions (build 20): items 300+ named from the data file (they used to show
+#     monster names), game items through the new bases unchanged
+it = (read_msg(0xE00 + 0x0C) == read_msg(0x51C + 0x0C), read_msg(0xE00 + 300), read_msg2(0xE00 + 301),
+      read_msg(0x1000 + 300)[:15], read_msg(0x1000 + 0x0C) == read_msg(0x3A6 + 0x0C))
+ok(it == (True, 'Test Blade', 'Test Herb', 'SF3X test item:', True), f'item names/descriptions: {it}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
