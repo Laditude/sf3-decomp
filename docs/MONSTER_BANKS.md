@@ -84,3 +84,21 @@ binaries:
 - Whether any scene creates enemies mid-battle through X012 after X045 has replaced X019 (enemies
   would then read code as stats). The cases checked go through X022.
 - Sprite ids above 455: check they don't collide with other sprite-id ranges.
+
+## Implemented (SF3X build 23, 12 Oct 2026)
+
+The bank follows the **scenario bank** (`docs/BANKS.md`) instead of a per-battle table: battles of
+bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
+
+- **Stats:** each ported scenario has a bank data file (`_2B0000.BIN`, `_PB0000.BIN`: 'SF3B', version
+  2, count, stats offset, music offset), written by `tools/port/port_scenes.py` from the player's
+  disc (S2 X019 +0x0C, 191 records; PD X019 +0xEB0, 212 records, 30 differ from S3's). `cart_boot`
+  loads it to the cart (0x02700000 + 0x10000 × bank); a hook on X007's X019 load (literal 0x0605A39C)
+  points 0x060A0000 at the bank's records. Checked: S2 battle 202's enemies have S2's stats.
+- **Names:** the ported dialogue banks carry the scenario's names at 0x648 + id (S2 0x5FB + id,
+  PD 0x539 + id).
+- **Battle music by monster:** S2's per-monster table (X007 0x0605D510, 192 bytes) becomes S3's
+  (monster, music) pair list (85 pairs, 0xFF end) in the bank data; the same hook points X007's
+  literal 0x06056750 at it. The party table stays S3's (S2 indexes its own differently).
+- **Not yet:** sprites, HUD figures, models, portraits and the other side tables in the inventory
+  above (research: `docs/MONSTER_GRAPHICS_S2.md`), S2's hard-coded special cases.
