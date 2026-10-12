@@ -22,6 +22,9 @@ Per row, from the S2 disc (the player's) and the S3 disc:
   map (MPD)   header converted to S3 layout (mpd.py); CHR copied unchanged
   battle id   the row's third column (game state +0x18, non-zero = battle): kept; battle ids are one
               numbering across the scenarios (S2 from 41, S3 from 81)
+Bank data _2B0000.BIN ("data" of bank 2): 'SF3B', version, monster count, stats offset, then S2's
+monster stat records (X019 +0x0C, 0x4C each); the ported banks carry S2's monster names (S2 messages
+0x5FB + id at S3's 0x648 + id). SF3X loads the file to the cart and points battles at its stats.
 File map (scenes.json "file_maps" S2, one merged id per S2 file id): files this port adds; modules and
 engine-shared files (X5JINMEI, ITEM_CG.DAT, DEBUG.FNT) by name; S2 files identical to an S3 file
 (WORK/S2/files.json, WORK/S3/files.json SHA-1); S2 files the scenes load by literal id and every S2
@@ -50,6 +53,8 @@ PORT_THUNKS = 0x02431200            # cart/hooks.s: + 8 * (8 * source + loader);
 ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out), up to 126 with SF3X
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
+S2_MONSTERS = 191                   # S2 X019: 191 stat records (0x4C bytes) from +0x0C; names 0x5FB + id
+S2_MONSTER_NAMES, S3_MONSTER_NAMES = 0x5FB, 0x648
 
 
 def rows_arg(s):
@@ -165,6 +170,8 @@ def main():
         fam_start, tname = x5port.S3_FAMILY[kind]
         t = x5lib.X5(s3x5[tname], tname); src = banks[x5n]
         strings = [list(x) for x in t.strings[:fam_start]] + [list(x) for x in src.strings[fstart:]]
+        for k in range(1, S2_MONSTERS):                 # monster names: S2's, as bank 2 battles use S2's monster
+            strings[S3_MONSTER_NAMES + k] = list(src.strings[S2_MONSTER_NAMES + k])   # ids and stats
         shift = fam_start - fstart
         by_text = {}
         for k in range(fam_start - 1, 0, -1): by_text[tuple(t.strings[k])] = k
@@ -229,6 +236,11 @@ def main():
             name = f'_2F{i:04X}.' + nm.rsplit('.', 1)[-1]
             files[name] = read(i); s2ids[i] = name
             rep.append(f'added {nm} (S2 file {i:#x}' + (', loaded by id' if i in literal_ids else '') + f') as {name}')
+    # bank data (cart/banks.c, loaded to the cart at boot): S2's monster stats for bank 2's battles
+    x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
+    stats = x019[0x0C:0x0C + 0x4C * S2_MONSTERS]
+    files['_2B0000.BIN'] = b'SF3B' + struct.pack('>III', 1, S2_MONSTERS, 0x10) + stats
+    rep.append(f'bank data _2B0000.BIN: {S2_MONSTERS} monster stat records (S2 X019)')
     order = sorted(files)
     fid = {n: s3n + k for k, n in enumerate(order)}
     added = {}
@@ -253,7 +265,7 @@ def main():
     fb = a.fallback_row if a.fallback_row in ported else min(ported)
     table = [ported.get(r, dict(ported[fb], note=f'S2 scene {r}: not ported (files of {fb})')) for r in range(S2_ROWS)]
     rep.append(f'bank 2: {len(ported)} of {S2_ROWS} S2 scenes ported, the others use the files of scene {fb}')
-    json.dump({'banks': {'2': {'rows': table}}, 'file_maps': {'S2': fmap}},
+    json.dump({'banks': {'2': {'rows': table, 'data': fid['_2B0000.BIN']}}, 'file_maps': {'S2': fmap}},
               open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     rep += [f'file {fid[n]} {n} {len(files[n])}' for n in order]
     open(os.path.join(out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
