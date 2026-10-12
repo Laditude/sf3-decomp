@@ -69,12 +69,12 @@ functions and data S3 no longer has:
 |---|---|---|
 | X005 slot 5 (0x0603ED48) | 136 calls, every field scene | set an object's script: obj+0 = script, clears +4, +95, +99, +100 (and the sprite's +67) |
 | X008 slot 18 (0x0605B700) | 50 calls, 18 scenes | — |
-| X008 slot 21 (0x060574D4) | 14 | — |
+| X008 slot 21 (0x060574D4) | 14 | load character c's field sprite (r5 = 0: at once, 1: into 0x002E8000 with a callback); churches reload the leader's after a promotion. **= S3 X008 0x060559E4** (unexported; S3's scene start loads the leader with it): native mapping |
 | X008 slot 10 (data, 0x0605C250) | 11 | an X008 table scenes read (sprite file streaming) |
 | X002 slot 73 (0x0602A27C) | 16 | — |
 | X024 slot 5 | 13 | — |
 | X022 slot 11 (0x0607082C) | 11 | — |
-| X003 slot 10 (0x060357CC) | 10 | — |
+| X003 slot 10 (0x060357CC) | 10 | allocate a cleared 48-byte display record (VDP1 sprite/window: the caller fills +8..+46, then X003 slot 11 links it; slot 11 is byte-identical on S1 and S3) or 0; S1 takes it from a ring of 256 in its X003 data (0x0603A360). X1MY_BAR, X1MY_RM, X1MY_RM2, X1RINOIN, X1SHOP_T, two calls each. **= S3 X003 slot 10** (0x0603757C: the same contract over a free list; the code differs, so the address map gave none): native mapping |
 | 1ST 0x06011B68 | 22 (low confidence) | — |
 
 **Transplants** (`tools/port/transplant.py`): such functions are copied from S1's module into the
@@ -87,7 +87,7 @@ memory 0x0605C660 and 0x0605E400, a low-RAM buffer at 0x002E8000, an X003 refere
 
 S1 source settings: scene table above, current-message global 0x06022144, system window X003 slot
 14 (0x06034BA8), monster names from bank string 0x44A (142 monsters), character names at 0x137 in
-every bank (no X5JINMEI), loader thunk source 1, prefix `_1`, bank 1. Faces: S1's X022 table
+every bank (no X5JINMEI), loader thunk source 1, prefix `_S`, bank 1. Faces: S1's X022 table
 0x060755BC (256 entries, characters below 120, NPC faces from 120) and NPC table X002 0x0602B20C,
 through the bank face numbering of `PORT_S2.md` §13. Battles, monster stats and S1's MPD format are
 not handled yet.
@@ -97,7 +97,8 @@ not handled yet.
 - First run from portal 0x1C7 (Aspia hall) was invalid: the hall's opening cutscene holds off scene
   changes, so every scene showed the hall. Portal 0x1C8 lands in X1BAL_1 (empty start event).
 - 137 rows: 91 ran, 46 faulted. 43 faults were S1's streaming maps (models in chunk 1 without
-  flag 0x80, `ENGINE_NOTES.md` map files): fixed in the port (`mpd.model_flag`, 40 maps).
+  flag 0x80, `ENGINE_NOTES.md` map files): first fixed by setting 0x80, which was wrong (§4c);
+  now the table moves to chunk 20 (`mpd.model_chunk`, 40 maps).
 - **Correction (stricter check):** the smoke test counted a scene as running when the CPU had left
   the 1ST error loops, but 16 S1 rows had run into invalid memory without an exception (PC
   0x000000D3, 0xDEF70618 …, scene numbers corrupted). `smoke_scenes.py` now fails a PC outside work
@@ -114,54 +115,56 @@ not handled yet.
     creates only while flag 0x408 is set (cond 0x1408; S1 and S3 read the 0x1000 bit alike: set =
     the flag must be set). In S1's story 0x408 is set before Balsamo; the smoke test enters with
     blank S1 flags.
-  - X1YAKATA: X008 slot 14 (cell table lookup through X006 0x06043D54) follows a bad pointer. Its
-    map has S1-only chunks 17/18 like the maps that run; open.
-  - X1Z_AS: faults in its own code (0x06061F80); open.
+  - X1YAKATA: X008 slot 14 (cell table lookup through X006 0x06043D54) followed a bad pointer:
+    the stale model table of §4c; runs since that fix.
+  - X1Z_AS: faulted in its own code (0x06061F80): S1's scene helper reads the 3-model chunk 19 at
+    0x060A0000 on this 0x80 map, which S3 never copied; fixed with §4c (chunk 19 -> 20).
+- **After §4c and the native mappings (12 Oct 2026): 135 of 137 rows run** (X1OP101 hands over to
+  scene 39 by itself, as S1's opening does); the 2 faults are X1ENDING (parked) and X1BALSA (needs
+  S1's story flags). No S1 field scene calls the stub any more. Seen on the screenshots, for the
+  visual pass: X1HOME and X1HEYA1 have purple/pink tints (scene lighting or palettes: compare with
+  S1 running natively); X1RAIL1 is still loading at frame 480 (master in the CD wait).
 - Address map fix: S1's X008 work memory (0x0605E3D0-0x0605EFFF) lies in what was treated as the
   scene area (S2/S3 scenes start at 0x0605E000, S1's at 0x0605F000), so its votes were dropped;
   now 0x0605E400 -> 0x0605CC90 etc. (S1 X008 slot 18 transplants with it).
 - S1 X005 slot 5 calls go to S3's own unexported set-script (0x0603DBD4), the same function.
 
-## 4c. The runaway S1 scenes: a stack runs through SF3X's code (12 Oct 2026, open)
+## 4c. The runaway S1 scenes: model tables read from stale memory (12 Oct 2026, solved)
 
-Traced on X1BOCHI (row 90) with per-frame checks in Beetle and the SH-2 interpreter:
-- At frame ~310 after entering the scene, the whole of SF3X's work-RAM code (0x060F9300-0x060F9D6A)
-  is overwritten with stack contents: frame-pointer chains from 0x060F9EC0 down to 0x060F8FD8,
-  return addresses into SGL's interrupt stubs (0x0600083C, 0x0600094A) and 1ST. A stack whose top
-  is near 0x060FA000 (the X005 object pool starts there), which S3 normally uses less than 0x296
-  bytes of, runs over 4 KB deep. The SH-2 DMA channels, SCU DMA and the CD transfer table show no
-  transfer there, and two frames of main-task code (interpreter, write watch) don't write there:
-  it is interrupt-context or slave work.
-- Afterwards any SF3X hook jumps into garbage: the draw-job queue pointer (0x060FFC48) and SGL's
-  work area at 0x060FFC00 turn to garbage at frame 320, the vector table (0x06000000-0x06003C48)
-  is overwritten, and the CPU runs off at frame 321.
-- The same overwrite happens in BOCHIM (row 91), counted as running only because nothing called an
-  SF3X hook within the test window: likely every scene on a flagged S1 streaming map is affected.
-- S3's own streaming maps with models in chunk 1 (AHIRU, AHIRU2, ASBRK3, BEER) leave SF3X's code
-  intact for 600 frames: the deep stack comes from S1's map data on S3's engine.
-- Correction: it is **not a stack**. The overwritten words hold almost no return addresses (only
-  library stub addresses), and a canary test (memory filled with 0xA5 from 0x060F0000 to the pool
-  at 0x060FA000, SF3X's code excluded) shows nothing below 0x060F9DA8 (the matrix stack base) is
-  touched for 300 frames, then between frames 300 and 315 **everything from 0x060F0000 up** is
-  written at once: a single sudden write of 40 KB or more (the lower end not yet measured), not a
-  gradual leak or a deep stack. The content mixes self-linked pointers (0x060F8FD8 … 0x060F9EC0)
-  and old code bytes.
-- Tools for continuing (scratchpad scripts, all on the unified image and the b10 state 4):
-  `corrupt.py`/`gbrwatch.py`/`wramframe.py <scene>` find the first bad frame and save the state
-  before it; `watch.py` resumes that state in the SH-2 interpreter from the frame-wait frame
-  (stack frame: PR at sp+8, r14..r8 at sp+12..; stubs for 1ST 0x060111C0 frame wait, 0x060120D8 CD
-  wait, 0x060128E8 sound, 0x0601ED24 CD file server) with a write watch; `heapwatch.py` runs the
-  canary test. Beetle's state loader does not restore GBR; the core has no hardware watchpoint.
-- Next: measure the lower end of the write and its exact frame, then catch the writer: run the
-  frame before in the interpreter with the write watch on 0x060F0000-0x060FA000 (main task), and if
-  nothing triggers, the V-blank handler (vector 0x40) and the slave's draw jobs. Suspects: S3's
-  streaming code handling S1's map data (S1-only chunks 17/18), a block decompressed or copied with a
-  bad size.
+Symptom (X1BOCHI, row 90, and 15 more): about 310 frames after entering the scene, SF3X's work-RAM
+code (0x060F9300-0x060F9D6A) is overwritten, then the vectors and SGL's work area, and the CPU runs
+off. Traced with per-frame work-RAM diffs and both CPUs' registers from Beetle states:
+- It is no stack and no single copy: from frame 308 (the first frame the map is drawn, after X008
+  slot 0 loads it) a write grows 7-20 KB per frame from 0x060D0E98 upward. The records are SGL
+  polygon records (36 bytes, linked per z-bucket, bucket heads at 0x060D0698); the writer is the
+  **slave** CPU in 1ST 0x06015EEC with its write pointer in r11, one job that never ends: its polygon
+  count (slave stack +16) was 0x1FFFFEA5 and its source pointers walked from 1ST's code through all
+  of work RAM-H. VDP1 was idle throughout (EDSR 3).
+- The job came from a map model whose PDATA pointer led to garbage: the draw-job queue held polygon
+  jobs with PDATA fields {0, 0, 1, 0x10000, 0}.
+- Cause: S1's streaming maps keep their model table in chunk 1, laid out for 0x060A0000 (pointers
+  0x060Axxxx; S1's engine copies the chunk there). The port had set flag 0x80, which makes S3 read
+  chunk 1 in place, so every model pointed into whatever the previous map left at 0x060A0000 (here
+  S3's 0xCF00 surface block of the portal room). All 40 of the port's S1 streaming maps were affected,
+  not only the 16 that ran away: they drew stale geometry.
+- Fix: `mpd.model_chunk` points chunk 20's directory entry, which S3 copies to 0x060A0000, at the
+  chunk S1's own X006 copies there: chunk 1 on the 49 maps without 0x80, chunk 19 on Z_AS.MPD (0x80;
+  read by the helper every S1 scene links) (`ENGINE_NOTES.md` map files). X1BOCHI then runs 900
+  frames with SF3X's code intact and draws the graveyard correctly; the 16 runaways, X1YAKATA and
+  X1Z_AS run.
+- Not replicated: S1 also copies chunk 19 over 0x00292100 on five maps without 0x80 (NASU00, TNKA00,
+  TORI00, TURI00, FED06: a 0x22E-byte block, not a model table; S1's X009/X049 read 0x00292102,
+  probably the minigames). Their field scenes run; check when the minigames are ported.
+- Tools (scratchpad): `extent.py <scene> <f0> <f1>` (work-RAM diff per frame, runs of changes),
+  `cpus.py` (both SH-2s' registers per frame from the state), `vdp1.py`, `job.py` (states and RAM
+  dumps around a frame), `mpdclass.py` / `mpdsurvey.py` (chunk layouts of every disc's maps).
 
 ## 5. Next
 
-1. First S1 scene running in S3 (Aspia castle hall, S1 row 128): transplants wired into the port,
-   then the smoke test over all field scenes.
-2. The cutscene actors of §1.
-3. Battles: 72-slot tables to S3's layout, terrain tables, S1's X012 slots (`S1_S2_GAPS.md` A2),
-   monster bank 1.
+1. Visual pass over the S1 field scenes against S1 running natively (tints, X1RAIL1's load);
+   interactive checks of churches (promotion reloads the leader's sprite through S3 X008
+   0x060559E4) and the room/shop displays (X003 slot 10).
+2. The cutscene actors of §1 (A1: S1 handles inside S1's scenes).
+3. Battles: 35 files, 31-slot headers and 72-unit tables to S3's layout, terrain tables, S1's X012
+   slots (`S1_S2_GAPS.md` A2), monster bank 1 (142 monsters), S1-only items.
+4. S1's minigame maps' chunk 19 (§4c) when the minigames are ported.

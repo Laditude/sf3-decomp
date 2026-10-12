@@ -59,16 +59,35 @@ def to_s3(d):
 CHUNKS = 0x2000                     # chunk directory: {u32 address (file at 0x00290000), u32 size} per chunk
 
 
-def model_flag(d):
-    """S1 streaming maps (header flag 0x02) keep their models in chunk 1 and the surface block in
-    chunk 2 without flag 0x80. S3's field engine (X006 0x060442A0) reads a streaming map's models from
-    chunk 1 only with flag 0x80, else from chunk 20 copied to 0x060A0000 (empty here: the engine then
-    walks garbage). S3 has the same layout with 0x80 set (BTLA8.MPD). -> (bytes, changed)"""
+COPY_AT = 0x060A0000                # X006 copies chunk 20 here (streaming maps without flag 0x80)
+
+
+def model_chunk(d):
+    """S1 streaming maps (header flag 0x02) on S3's engine. Both engines read the model table at
+    0x060A000C without flag 0x80 and in place at 0x0029210C with it, but they fill 0x060A0000
+    differently: S3's X006 (0x06044280) copies chunk 20 there; S1's X006 (0x06046546) copies chunk 1
+    without 0x80 (then chunk 19 over 0x00292100) and chunk 19 with 0x80. S1's scenes all link a
+    helper that animates model attributes through the other table (0x80: 0x060A000C, else in place).
+    So chunk 20's directory entry takes the chunk S1 copies:
+      - no 0x80: chunk 1 (its table's PDATA pointers are 0x060Axxxx); chunk 1 keeps its address with
+        size 0, as S3's own streaming maps (49 S1 maps);
+      - 0x80 with a chunk 19 laid out for 0x060A0000 (Z_AS.MPD: 3 models X1Z_AS animates).
+    No data moves; the surface block stays chunk 2 (X006 reads its address from the directory). Maps
+    whose chunk is not laid out for 0x060A0000 are left alone. -> (bytes, None or 'chunk k -> 20')"""
     pp, h = header(d); flag = d[h]
-    size = lambda k: struct.unpack_from('>I', d, CHUNKS + 8 * k + 4)[0]
-    if not (flag & 2) or flag & 0x80 or not size(1) or size(20): return d, False
-    d = bytearray(d); d[h] |= 0x80
-    return bytes(d), True
+    ent = lambda k: struct.unpack_from('>II', d, CHUNKS + 8 * k)
+    if not (flag & 2) or ent(20)[1]: return d, None
+    k = 19 if flag & 0x80 else 1
+    a, s = ent(k)
+    if not s or s > 0x10000: return d, None
+    o = a - BASE; n = struct.unpack_from('>H', d, o + 8)[0]
+    inside = lambda v: COPY_AT <= v < COPY_AT + s
+    if not inside(struct.unpack_from('>I', d, o)[0]) or not n or not inside(struct.unpack_from('>I', d, o + 12)[0]):
+        return d, None
+    d = bytearray(d)
+    struct.pack_into('>II', d, CHUNKS + 8 * 20, a, s)
+    if k == 1: struct.pack_into('>II', d, CHUNKS + 8 * 1, a, 0)
+    return bytes(d), f'chunk {k} -> 20'
 
 
 def main():
