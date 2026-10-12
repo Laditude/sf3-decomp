@@ -295,6 +295,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (X006 0x06044308, base 0x060A0000 when chunk 2 is empty), and the chunk directory pointer is
   0x060486F0. Model entries are 60 bytes: 8 PDATA pointers chosen by distance, then position (+0x20),
   angles, scale, +0x38, flags +0x3A (X006 0x06044C78 loop).
+- (verified) **Map light ramp**: header word 1 points at 32 colours (the Gouraud ramp, e.g. 0x1D07 …
+  0x5AF6 grey); X006 copies it to 0x060488D6 (S1 0x0604A1F0) scaled by slot 13's factor and writes
+  it to VDP1 (0x25C7FF00); map polygons are RGB textures with Gouraud shading from it. **S3 adds a
+  tint at map load**: the three s16 at header word 3 are added to every ramp entry (X006 0x060440F6
+  -> 0x06046760, clamped; slot 25 = the same at run time). S2 and S3 maps hold small tints or zeros;
+  S1's X006 never reads word 3 that way and 47 of S1's 109 maps hold other values there (HEYA1
+  (486, -1, 485): pink rooms; HOME (-1, -1, 43): purple). The port points word 3 of S1 maps at a
+  zero triple (`mpd.zero_tint`). Palette 3 (word 17 -> CRAM +0x600 when word 7's list is empty) is
+  separate; S1 never writes +0x600.
+- (verified) Text variables in dialogue (X003): S1 prints string base + value with var 1 character
+  (record) or monster (0x44A + n), var 2 item 0x34A, var 3 class 0x19C, var 4 spell 0x316, var 6
+  place 0x593, var 7 ability 0x4D7, var 8 0x182 (S3: class 0x19F, spell 0x4D2, place 0x20A, ability
+  0x71B, items 0x51C). Ported banks carry S3's shared range (`x5port.py`), so S1 values print S3's
+  names: classes, spells, abilities and items share ids except S1's Gladius (66), Dark Rapier (124)
+  and Pulsar Shot (195). The "Railhead Indoors 1"-style banner on entering a scene is the debug
+  location banner (place string 0x593 + scene number), not shown in normal play.
 - (verified) **S1's X006** (0x06046000; 0x06046474-0x06046580) chooses the table as S3 does (streaming
   without 0x80: 0x060A000C, else in place; the count is always read from 0x00292108 first) but fills
   0x060A0000 differently: without 0x80 it copies chunk 1 there and then chunk 19 (if any) over

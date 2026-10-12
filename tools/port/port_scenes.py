@@ -59,7 +59,7 @@ SOURCES = {
     # monster stats (X019) not yet decoded (battles); character names in every bank at 0x137 (no X5JINMEI)
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
                stats=0, prefix='_S', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
-               names_bank=('X5ASPI_1.BIN', 0x137), charmap={},
+               names_bank=('X5ASPI_1.BIN', 0x137), charmap={}, map_tint=False,
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11)),
@@ -347,6 +347,7 @@ def main():
                        + ', '.join(f'{a}->{b}' for a, b in swaps.items()) + f' in {k} slots')
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
         md, mf = mpd.model_chunk(mpd.to_s3(read(row['mpd'])))         # S1 streaming maps: what S1 copies to 0x060A0000
+        if SRC.get('map_tint') is False: md = mpd.zero_tint(md)[0]    # S1's engine applies no header tint
         if mf and row['mpd'] not in flagged: flagged.add(row['mpd']); rep.append(f'{by[row["mpd"]]["name"]}: model table for 0x060A0000, {mf}')
         ids['mpd'] = put('mpd', row['mpd'], md)
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
