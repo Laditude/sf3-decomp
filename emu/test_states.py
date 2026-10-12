@@ -287,5 +287,28 @@ want2 = (0x02720028, 0x02720100, 0x02720200, 0x02720300, 0x02720400, 1360, 1361,
 ok(res[0] == want2 and res[1][0] == 0x060A0EB0 and res[1][2] == 0x06041824 and s3w[1] == 0x06041824,
    'monster banks: bank 2 ' + ' '.join(f'{v:#x}' for v in res[0]) + '; bank 0 stats/alias ' + f'{res[1][0]:#x}/{res[1][2]:#x}')
 
+# 16. battle sprite sheets (build 25, cart/banks.c chr_register): a sheet whose frames reach past S3's
+#     largest is registered in place, and its frames from 0x4A000 on are copied to the cart and the
+#     frame tables point there; a small sheet, or one outside battle, is registered as the game does
+def sheet(far):
+    d = bytearray(0x60000)
+    for k, (fr, tab) in enumerate(((0x1000, 0x100), (far, 0x140))):     # two entries, one frame each
+        struct.pack_into('>HHHHHHHHII', d, 0x18 * k, 0x1F0 + k, 40, 40, 0x400, 0x1428, 0, 0, 0, tab, 0x180)
+        struct.pack_into('>II', d, tab, fr, 0)
+        d[fr:fr + 8] = bytes([0x11 * (k + 1)] * 8)
+    struct.pack_into('>H', d, 0x30, 0xFFFF)
+    return bytes(d)
+res = []
+for far, battle in ((0x50000, 1), (0x40000, 1), (0x50000, 0)):
+    c = fresh(5); c.wl(0x060367F4, 0x02400000)
+    c.ww(c.rl(0x0602A054) + 0x18, battle)
+    c.write_bytes(0x00210000, sheet(far)); c.write_bytes(0x02600000 + far, bytes(8))
+    c.call(csym['chr_register'], 0x00210000)
+    near, farp = c.rl(c.rl(0x00210000 + 16)), c.rl(c.rl(0x00210000 + 0x18 + 16))
+    res.append((near, farp, c.read_bytes(farp, 8) == bytes([0x22] * 8)))
+ok(res == [(0x00211000, 0x02650000, True), (0x00211000, 0x00250000, True), (0x00211000, 0x00260000, True)],
+   'battle sprite sheets: big sheet ' + ', '.join(f'{a:#x}/{b:#x}' for a, b, _ in res[:1]) + ' (frame past 0x4A000 on the cart); '
+   'small sheet and outside battle stay in place ' + str(res[1:]))
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

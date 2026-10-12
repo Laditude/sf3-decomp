@@ -479,6 +479,18 @@ unmapped literal). What battles needed:
   Synbios/1). S3's X007 also loses a battle when unit 31 (Gracia) falls (S2's X007 does not):
   hook `x007_unit_req` (literal 0x0605A46C) checks the leader instead in banks 1/2. With that,
   battle 201 plays: dock map, Medion's force and the enemies (S2 stats) take turns.
+- **Big sprite sheets (build 25).** In battle 202 the Grewart Leader and his six soldiers were drawn
+  as horizontal stripes. The battle's sprite sheet (CHR, 0x00210000) is 431,056 bytes; the party's
+  sprite sets are allocated downward from 0x00290000 (10 S2 characters reached 0x00266E90) and
+  overwrote the sheet's last 75 KB. S3's largest battle sheet ends at 0x0025BE44, so S3 never
+  meets this; five S2 sheets do (202, 203, 213, 52B, 63; S1: 102, 106, 198). SF3X hooks X005's
+  sheet-register export (0x0603C96C, all callers): such a sheet is registered in place as usual,
+  then its frames from offset 0x4A000 on are copied to the cart (0x02600000) and its frame tables
+  (always in the first 8 KB) point there. A first version registered a whole cart copy: battle
+  202's intro then drew its actors with Medion's sprite, so the sheet stays where S3 keeps it.
+  Battle 202 now plays with its intro (Spiriel's knights) and battle phase drawn correctly.
+  **Still wrong:** the Masked Priest (monster 0x5C, sprite 0x124, 48×40) is drawn as stripes; its
+  frames are intact, so this is a sprite-format difference of that one S2 set (to study).
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
