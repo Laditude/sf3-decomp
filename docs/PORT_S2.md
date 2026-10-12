@@ -444,7 +444,27 @@ Still missing for S2 battles: monster sprites and models for the 32 ids whose lo
 (the side tables in `MONSTER_BANKS.md`), S2's battle music tables (X007, `MUSIC_AUDIT.md` §2),
 S2's battle-id special cases (68, 69, 71…), and the two faults above.
 
-## 10. Recommended next step
+## 10. The Premium Disc as bank 3
+
+The PD runs a close relative of S3's engine (most modules differ by a few bytes; X044, X026, X046 more).
+`extract.py WORK PD`, `xlate.py WORK --src PD`, `retarget.py WORK --src PD` and `port_scenes.py WORK
+--src PD` (now parameterised per source disc: scene table, message global, system window, monster
+names and stats, file prefix `_P`, bank 3, loader thunk set 2) port all 30 PD rows: 10 bonus battles
+(P01–P10), the pre-battle scene, the PD map, menus and extras. All literals map except a handful in
+the menu extras. PD monster names sit at 0x539 + id, its X019 has S3's layout with 30 records
+changed (PD bosses): bank 3 gets its own stats and names like bank 2. `build_sf3x.py` takes several
+`--port` files; `tools/build_unified.py` builds S3 + S2 + PD (764 added files, 1,950 directory
+entries, 284,468 sectors of 360,000).
+
+**Smoke test** (portal 0x1C3 → PD map): 23 of 30 run. Faults: PD battles P02/P03, P04/P06, P10 (scene
+code walking a map model table at 0x060A000C: at the fault that page holds a model chunk in a layout
+the scene doesn't expect; S2 battle 207 faults the same way), scene 2 (dream) and 19 (viewer). PD's
+battle model overlays differ from S3's (X044 48 KB vs 28 KB, X014, X045), so PD battles probably
+need PD-specific engine behaviour; not yet studied. PD battle ids are 0x79–0x7F and 0x23–0x25; the
+last three overlap S1's battle-id range (shared battle-won flags 0x380 + id) — to settle when S1 is
+ported. Battle-stub defaults (§9) apply only to banks 1 and 2: PD battle scenes have S3's 40 stubs.
+
+## 11. Recommended next step
 
 1. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp
    tables), to design the merged flag space. Ported towns cannot keep their state without it.

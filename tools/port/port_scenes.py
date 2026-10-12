@@ -42,19 +42,25 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc')); 
 from iso import Iso
 import mpd, x5lib, x5port, x5refs
 
-S2_DISC = x5lib.DISCS['S2']; S3_DISC = x5lib.DISCS['S3']
-S2_TABLE, S2_ROWS = 0x4BD8, 206
+S3_DISC = x5lib.DISCS['S3']
+# per source disc: scene table (X002 offset, rows), current-message global, X003 slot 14 (system window),
+# monster names (first message id; S3's are 0x648 + id) and stat records (X019: offset, count), file
+# name prefix, scenario bank, loader thunk source index (cart/hooks.s), default fallback row
+SOURCES = {
+    'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
+               stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62),
+    'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
+               stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
+}
 X1BASE = 0x0605E000
 FLAG_FUNCS = {0x0602A090, 0x0602A09C, 0x0602A0A8}       # X002 slots 12-14 (test/set/clear flag), both discs
 KIND = {'chr': 'C', 'mpd': 'M', 'chp': 'P', 'x1': 'S', 'x5': 'T', 'file': 'F'}
-S2_LOADERS = [0x06012234, 0x06012498, 0x060124B8, 0x060124D8, 0x060124F0, 0x0601250C]   # 1ST, S2 addresses
 S3_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # the same, S3
 PORT_THUNKS = 0x02431200            # cart/hooks.s: + 8 * (8 * source + loader); source 0 = S2; entry 6: force list
 ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out), up to 126 with SF3X
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
-S2_MONSTERS = 191                   # S2 X019: 191 stat records (0x4C bytes) from +0x0C; names 0x5FB + id
-S2_MONSTER_NAMES, S3_MONSTER_NAMES = 0x5FB, 0x648
+S3_MONSTER_NAMES = 0x648
 
 
 def rows_arg(s):
@@ -65,7 +71,6 @@ def rows_arg(s):
     return out
 
 
-SYSWIN_S2 = 0x060360A8      # S2 X003 slot 14 (system window): r4 = message id, r5-r7 window parameters
 
 
 def place_names(d):
@@ -99,15 +104,15 @@ def set_sites(d, sites, f, rep, name):
         struct.pack_into('>I' if s_['size'] == 4 else '>H', d, a_, f(s_['value']))
 
 
-def redirect_loads(d, retarget_json, rep, name):
+def redirect_loads(d, retarget_json, rep, name, thunk=0):
     """Point the scene's loader calls at the SF3X thunks and put back the S2 ids that retarget.py
     rewrote to S3 module ids (the thunk maps every id the scene passes)."""
     n = ne = 0
     for o, reg, a_, v, sz in x5refs.literal_loads(bytes(d), X1BASE):
         if sz == 4 and v in S3_LOADERS:
-            struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * S3_LOADERS.index(v)); n += 1
+            struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * (8 * thunk + S3_LOADERS.index(v))); n += 1
         elif sz == 4 and v == ENUM:         # force list into a 60-entry stack buffer: the capped list
-            struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * 6); ne += 1
+            struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * (8 * thunk + 6)); ne += 1
     for f in retarget_json.get('files', []):
         if f.get('status') == 'rewritten' and f.get('lit'):
             a_ = int(f['lit'], 16) - X1BASE
@@ -119,22 +124,27 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('work'); ap.add_argument('--rows', required=True); ap.add_argument('--fallback-row', type=lambda v: int(v, 0))
     ap.add_argument('--out'); ap.add_argument('--base-count', type=int)
+    ap.add_argument('--src', default='S2', choices=sorted(SOURCES), help='source disc (scenario bank: S2 2, PD 3)')
     a = ap.parse_args()
+    SRC = SOURCES[a.src]; tag = a.src
     out = a.out or os.path.join(a.work, 'port', 'S2scenes'); mod = os.path.join(out, 'mod')
     os.makedirs(mod, exist_ok=True)
     for n in os.listdir(mod): os.remove(os.path.join(mod, n))      # no stale files from an earlier run
     rows = rows_arg(a.rows)
-    s2 = Iso(S2_DISC); s2f = list(s2.walk()); by = {e['dirindex']: e for e in s2f}
+    s2 = Iso(x5lib.DISCS[tag]); s2f = list(s2.walk()); by = {e['dirindex']: e for e in s2f}
+    from xlate import Xlate
+    xl = Xlate.load(os.path.join(a.work, 'port', 'xlate_%s_S3.json' % tag))
+    SRC_LOADERS = {a_ for a_, v in xl.fn.get('1ST', {}).items() if v[0] in S3_LOADERS}   # the source's 1ST loaders
     s3n = a.base_count or max(e['dirindex'] for e in Iso(S3_DISC).walk()) + 1
     x002 = s2.read(next(e for e in s2f if e['name'] == 'X002.BIN')['lba'], next(e for e in s2f if e['name'] == 'X002.BIN')['size'])
     read = lambda fid: s2.read(by[fid]['lba'], by[fid]['size'])
-    banks = x5port.disc_banks('S2'); _, fam = x5port.families(banks)
+    banks = x5port.disc_banks(tag); _, fam = x5port.families(banks)
     sprite_ids = {e['dirindex'] for e in s2f if e['name'].endswith(('.CHP', '.CHR', '.SPR'))}
     s3x5 = {n: d for n, i, d in x5lib.iter_x5('S3')}
     files, rep, scene_rows, shifts, done, literal_ids, s2ids = {}, [], [], {}, {}, set(), {}
 
     def put(kind, fid, data):
-        name = f'_2{KIND[kind]}{fid:04X}.' + ('BIN' if kind in ('x1', 'x5') else kind.upper())
+        name = SRC['prefix'] + f'{KIND[kind]}{fid:04X}.' + ('BIN' if kind in ('x1', 'x5') else kind.upper())
         if name in files and files[name] != data: raise SystemExit(f'{name}: two different contents')
         files[name] = data
         return name
@@ -142,7 +152,7 @@ def main():
     # pass 1: rows, their banks and every message id their scene files use
     info, need = [], collections.defaultdict(set)
     for r in rows:
-        row = dict(zip(COLS, struct.unpack_from('>8H', x002, S2_TABLE + 16 * r)))
+        row = dict(zip(COLS, struct.unpack_from('>8H', x002, SRC['table'] + 16 * r)))
         x1n, x5n = by[row['x1']]['name'], by[row['x5']]['name']
         kind, fstart, _ = fam[x5n]
         if kind == 'outlier':
@@ -150,13 +160,13 @@ def main():
             continue
         orig = read(row['x1'])
         hi = len(banks[x5n].strings)
-        dia = x5refs.scan_scene(orig, X1BASE, fstart, hi, x5refs.CURMSG['S2'])
-        low = x5refs.scan_scene(orig, X1BASE, 1, fstart, x5refs.CURMSG['S2'])
+        dia = x5refs.scan_scene(orig, X1BASE, fstart, hi, SRC['curmsg'])
+        low = x5refs.scan_scene(orig, X1BASE, 1, fstart, SRC['curmsg'])
         # dialogue range: stored to the message global, passed to a call (not the flag functions), or
         # stored elsewhere (scene variables holding a conversation's first id; reported)
         sites = [s_ for s_ in dia if s_['use'] in ('curmsg', 'store') or (s_['use'].startswith('arg') and s_['target'] not in FLAG_FUNCS)]
         rep += [f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} stored to a variable: renumbered as a message' for s_ in dia if s_['use'] == 'store']
-        sites += [s_ for s_ in low if s_['use'] == 'curmsg' or (s_['use'] == 'arg r4' and s_['target'] == SYSWIN_S2)]
+        sites += [s_ for s_ in low if s_['use'] == 'curmsg' or (s_['use'] == 'arg r4' and s_['target'] == SRC['syswin'])]
         for s_ in dia:
             if s_ not in sites: rep.append(f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} ({s_["use"]}) left alone')
         names = place_names(orig)
@@ -170,8 +180,8 @@ def main():
         fam_start, tname = x5port.S3_FAMILY[kind]
         t = x5lib.X5(s3x5[tname], tname); src = banks[x5n]
         strings = [list(x) for x in t.strings[:fam_start]] + [list(x) for x in src.strings[fstart:]]
-        for k in range(1, S2_MONSTERS):                 # monster names: S2's, as bank 2 battles use S2's monster
-            strings[S3_MONSTER_NAMES + k] = list(src.strings[S2_MONSTER_NAMES + k])   # ids and stats
+        for k in range(1, SRC['monsters']):             # monster names: the source's, as its bank's battles use
+            strings[S3_MONSTER_NAMES + k] = list(src.strings[SRC['names'] + k])   # its monster ids and stats
         shift = fam_start - fstart
         by_text = {}
         for k in range(fam_start - 1, 0, -1): by_text[tuple(t.strings[k])] = k
@@ -189,22 +199,22 @@ def main():
     # pass 3: scene files
     for r, row, x1n, x5n, sites, names in info:
         if x1n not in done:
-            rp = os.path.join(a.work, 'port', 'S2', x1n)
+            rp = os.path.join(a.work, 'port', tag, x1n)
             if not os.path.exists(rp): raise SystemExit(f'{rp}: run retarget.py WORK {x1n} first')
             d = bytearray(open(rp, 'rb').read())
             set_sites(d, sites, idmap[x5n], rep, x1n)
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
-            redirect_loads(d, rj, rep, x1n)
+            redirect_loads(d, rj, rep, x1n, SRC['thunk'])
             literal_ids.update(f_['src_id'] for f_ in rj.get('files', []) if isinstance(f_.get('src_id'), int))
             # ids the flow analysis loses where branches merge before one loader call (HQ: ENEMYS.CHP
             # or ENEMYS2.CHP): a sprite file's id loaded straight into r4 near a loader literal
             ol = list(x5refs.literal_loads(read(row['x1']), X1BASE))
-            lpc = [o_ for o_, r_, a_, v_, z_ in ol if z_ == 4 and v_ in S2_LOADERS]
+            lpc = [o_ for o_, r_, a_, v_, z_ in ol if z_ == 4 and v_ in SRC_LOADERS]
             for o_, r_, a_, v_, z_ in ol:
                 if r_ == 4 and v_ in sprite_ids and any(abs(o_ - q) < 0x200 for q in lpc): literal_ids.add(v_)
-            for s_ in x5refs.scan_scene(read(row['x1']), X1BASE, 2, len(by) + 2, x5refs.CURMSG['S2']):
-                if s_['use'] == 'arg r4' and s_['target'] in S2_LOADERS: literal_ids.add(s_['value'])
+            for s_ in x5refs.scan_scene(read(row['x1']), X1BASE, 2, len(by) + 2, SRC['curmsg']):
+                if s_['use'] == 'arg r4' and s_['target'] in SRC_LOADERS: literal_ids.add(s_['value'])
             done[x1n] = bytes(d)
             rep.append(f'{x1n}: {len(sites)} message ids in code, {len(names)} place names')
         ids = {}
@@ -217,7 +227,7 @@ def main():
         scene_rows.append((r, row, ids))
     # S2 files the scenes load by literal id: modules and engine-shared data by name, S3-identical
     # files by content, others added as _2F<id>
-    s2list = json.load(open(os.path.join(a.work, 'S2', 'files.json'), encoding='utf-8'))
+    s2list = json.load(open(os.path.join(a.work, tag, 'files.json'), encoding='utf-8'))
     s3list = json.load(open(os.path.join(a.work, 'S3', 'files.json'), encoding='utf-8'))
     s3name = {f_['name']: f_['dirindex'] for f_ in s3list}; s3sha = {f_['sha1']: f_['dirindex'] for f_ in s3list}
     s2meta = {f_['dirindex']: f_ for f_ in s2list}
@@ -233,14 +243,15 @@ def main():
     for i in sorted(carry):
         if i in s2meta and i not in s2ids and shared(i) is None:
             nm = s2meta[i]['name']
-            name = f'_2F{i:04X}.' + nm.rsplit('.', 1)[-1]
+            name = SRC['prefix'] + f'F{i:04X}.' + nm.rsplit('.', 1)[-1]
             files[name] = read(i); s2ids[i] = name
             rep.append(f'added {nm} (S2 file {i:#x}' + (', loaded by id' if i in literal_ids else '') + f') as {name}')
     # bank data (cart/banks.c, loaded to the cart at boot): S2's monster stats for bank 2's battles
     x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
-    stats = x019[0x0C:0x0C + 0x4C * S2_MONSTERS]
-    files['_2B0000.BIN'] = b'SF3B' + struct.pack('>III', 1, S2_MONSTERS, 0x10) + stats
-    rep.append(f'bank data _2B0000.BIN: {S2_MONSTERS} monster stat records (S2 X019)')
+    stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]
+    bdname = SRC['prefix'] + 'B0000.BIN'
+    files[bdname] = b'SF3B' + struct.pack('>III', 1, SRC['monsters'], 0x10) + stats
+    rep.append('bank data %s: %d monster stat records (%s X019)' % (bdname, SRC['monsters'], tag))
     order = sorted(files)
     fid = {n: s3n + k for k, n in enumerate(order)}
     added = {}
@@ -253,19 +264,19 @@ def main():
         v = added.get(i)
         if v is None: v = shared(i)
         fmap.append(0xFFFF if v is None else v)
-    rep.append(f'file map: {sum(v != 0xFFFF for v in fmap)} of {len(fmap)} S2 ids on the merged disc')
+    rep.append(f'file map: {sum(v != 0xFFFF for v in fmap)} of {len(fmap)} {tag} ids on the merged disc')
     for n in order: open(os.path.join(mod, n), 'wb').write(files[n])
     ported = {}
     for r, row, ids in scene_rows:
-        e = {'note': f'S2 scene {r} ({by[row["x1"]]["name"]})'}
+        e = {'note': f'{tag} scene {r} ({by[row["x1"]]["name"]})'}
         for c in COLS:
             e[c] = fid[ids[c]] if c in ids else '0x%X' % row[c]
         ported[r] = e
     if not ported: raise SystemExit('nothing ported')
-    fb = a.fallback_row if a.fallback_row in ported else min(ported)
-    table = [ported.get(r, dict(ported[fb], note=f'S2 scene {r}: not ported (files of {fb})')) for r in range(S2_ROWS)]
-    rep.append(f'bank 2: {len(ported)} of {S2_ROWS} S2 scenes ported, the others use the files of scene {fb}')
-    json.dump({'banks': {'2': {'rows': table, 'data': fid['_2B0000.BIN']}}, 'file_maps': {'S2': fmap}},
+    fb = a.fallback_row if a.fallback_row in ported else (SRC['fallback'] if SRC['fallback'] in ported else min(ported))
+    table = [ported.get(r, dict(ported[fb], note=f'{tag} scene {r}: not ported (files of {fb})')) for r in range(SRC['rows'])]
+    rep.append('bank %d: %d of %d %s scenes ported, the others use the files of scene %d' % (SRC['bank'], len(ported), SRC['rows'], tag, fb))
+    json.dump({'banks': {str(SRC['bank']): {'rows': table, 'data': fid[bdname]}}, 'file_maps': {tag: fmap}},
               open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     rep += [f'file {fid[n]} {n} {len(files[n])}' for n in order]
     open(os.path.join(out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
