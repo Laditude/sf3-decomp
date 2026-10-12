@@ -424,8 +424,25 @@ unmapped literal). What battles needed:
   faulting PC) and an SH-2 trace resumed from a save state taken frames before the fault (loads
   served from the image, frame/CD/VDP waits stubbed).
 
-**Checked:** S2 battle 202 plays its intro (Imperial knights and General Spiriel, S2 dialogue,
-"Basanda: I thought she'd never leave."), then the battle map with the force deployed.
+- **Monster stats and names** (first part of `MONSTER_BANKS.md`): S2's X019 is pure data with the
+  same 0x4C records (191, table at +0x0C). The port writes them to bank data file `_2B0000.BIN`,
+  SF3X loads it to the cart at boot (0x02700000 + 0x10000 × bank), and a hook on X007's X019 load
+  (literal 0x0605A39C) points the stats table at it in bank 2. S3's X019 code stays. The ported
+  banks carry S2's monster names (S2 0x5FB + id → S3 0x648 + id). Same-id monsters are much weaker in
+  S2 (monster 0x94: 16 HP vs 56; 0x6C: 120 vs 390), so this restores S2's balance.
+
+**Checked:**
+- S2 battle 202 plays its intro (Imperial knights and General Spiriel, S2 dialogue, "Basanda: I
+  thought she'd never leave.") and, about 10,000 frames in, places its units: every enemy has S2's
+  stats (record max HP = S2 X019, not S3).
+- Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
+  (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
+  0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
+  either way (battle 202 needs ~10,000).
+
+Still missing for S2 battles: monster sprites and models for the 32 ids whose look differs from S3's
+(the side tables in `MONSTER_BANKS.md`), S2's battle music tables (X007, `MUSIC_AUDIT.md` §2),
+S2's battle-id special cases (68, 69, 71…), and the two faults above.
 
 ## 10. Recommended next step
 
