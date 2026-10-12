@@ -124,13 +124,14 @@ game chose special 0x100 for a monster with an override (trigger forced to 100%)
 X014's per-special animation table (0x06098D50, 121 entries) compares the full id, so new ids fall
 back to the default animation; X045's battle-cry lookup is keyed the same way.
 
-**Constraint found:** a **monster** given a special its combat model has no animation for crashes
-the combat scene (Beetle: "DMA ADDRESS ERROR" / "GENERAL UNDEFINED INSTRUCTION"), and it does so
-with a game special (0x1C) as well, so it is not about the new ids. `sp_slot` already falls back to
-the normal attack animation where the monster's own slot held no special, but the effect overlay
-still needs what the model provides. Give monsters only specials their model supports (the editor
-should list, per monster model, the specials it has in the game). Characters' models have the
-slot-special animations (save-editor experience: most specials work on any character).
+**Crash found and fixed (build 19):** the combat-scene crash first seen with a monster was not a
+model limitation. A battle message that embeds a special's name (text code 7, e.g. "<unit>'s
+<special>!") goes through X003's *nested* message reader (0x06039494 / 0x060394F4), which builds
+15/16 had not hooked: with the name base moved to 0xC00 it read past the text bank. Build 19
+hooks both readers (`sf3x_msg_open2`, `sf3x_msg_byte2`); class names in messages (text code 0x13,
+e.g. promotion messages) had the same problem and are fixed with it. `sp_slot` still gives a
+monster the normal attack animation where its own slot held no special, since a monster's model
+only has the special animations of the specials it really has.
 
 **Not yet seen live:** a party character firing a new special in Beetle (the test battle had no
 target in Julian's reach). Do this with one of the saves you're collecting, or a debug battle.

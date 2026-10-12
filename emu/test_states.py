@@ -177,5 +177,17 @@ ok(c.call(csym['sp_member'], 0x100, 0x06087158) == 1 and c.call(csym['sp_member'
    'specials: status flags (sleep yes, poison no)')
 ok(read_msg(0xC00 + 0x100) == 'Test Wave' and read_msg(0xC00 + 0x1C) == read_msg(0x71B + 0x1C), f'special names: {read_msg(0xC00 + 0x100)!r}, {read_msg(0xC00 + 0x1C)!r}')
 
+# 9. names inside messages (text codes 7 and 0x13) use X003's nested reader: same virtual ids
+def read_msg2(mid):
+    c.call(wsym['sf3x_msg_open2'], mid)
+    out = ''
+    for _ in range(24):
+        code = c.call(0x06039470) & 0xFFFF
+        if code == 0: break
+        out += chr(code) if 0x20 <= code < 0x7F else '{%04X}' % code
+    return out
+n2 = (read_msg2(0xC00 + 0x100), read_msg2(0xC00 + 0x1C), read_msg2(0xB00 + 0x6B), read_msg2(0xB00 + 0x20))
+ok(n2 == ('Test Wave', 'Thunder Shock', 'Swordmaster', 'Hero'), f'names in messages (nested reader): {n2}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

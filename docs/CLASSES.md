@@ -48,7 +48,8 @@ Battle HUD/unit windows (X011 ×2, X015), battle and field equip windows (X007, 
 member list (X008), status screens (X017 ×4), shop/church/blacksmith/Reserves member windows
 (X023, X024 ×2, X026 ×2, X027), HQ advisor list (X025), member list (X035), save-slot summary
 (X032: the summary stores the shown class), debug lists (X018 ×2), text code 0x13 (X003) and its
-callers (X022 ×3, scenes X1LECHA, X1LEMO3J). Checked in Beetle: Julian's battle HUD reads
+callers (X022 ×3, scenes X1LECHA, X1LEMO3J). Names inside messages go through X003's nested reader
+(0x06039494/0x060394F4), hooked since build 19 (builds 15–18 crashed on such messages). Checked in Beetle: Julian's battle HUD reads
 "Julian Swordmaster L5" on the test roster; other units keep the game's names.
 
 ## Not done yet
