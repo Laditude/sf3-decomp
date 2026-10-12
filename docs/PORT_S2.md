@@ -463,8 +463,22 @@ unmapped literal). What battles needed:
   the end too. S3's Battle 2 entered the same way plays through. Ruled out: stub meanings (the 36
   shared stubs match per index), the 6 "assumed X012" references of battle 202 (patched to their X022
   readings: no change), the slave CPU (idle in both), a VDP2 fade. Differences: flags 0x107 (set in
-  S3's battle) and 0x114; GFS stream pointer 0x060225C0. Next: ground truth from the S2 disc itself
-  (boot S2, new game: its first battle is 201).
+  S3's battle) and 0x114; GFS stream pointer 0x060225C0.
+  **Cause (build 24): the scenario number.** Game state +0x101/+0x102 hold the scenario the engine
+  runs as (S3 3, S2 2; +0x100 is the force leader: S3 7 = Julian, S2 0x14 = Medion), read by most
+  modules (X002, X007, X012, X014, X026, X044 …): S3's engine keeps S1/S2 paths keyed on it. A battle
+  scene's header slot 3 (+0x24) points at per-force placement tables, index 1 = Synbios's force,
+  2 = Medion's, 3 = Julian's, 4 = another: S2 battles fill table 2 (11 also table 4), S3's table 3 (8
+  also 4; 12 multi-force battles 1+2+3), the PD's table 1 (its pre-battle scene X1BTLPRE sets leader 0,
+  scenario 1). X012's unit turn (0x06076968) takes table [+0x101]: with 3 in an S2 battle it found
+  none and ended every turn in one frame without drawing (the slave CPU's draw queue at 0x060FFC44
+  held only the frame job; X007's turn loop ran 100+ rounds). Found by comparing with the S2 disc
+  (battle 201 on the original: map and units from the first frame) and profiling the battle loop in
+  sh2emu. Fix: each bank has its own leader/scenario bytes (`cart/banks.c` bank_state: saved on a
+  bank change, the bank's defaults from `campaign.json` "banks" on its first entry: S2 Medion/2, PD
+  Synbios/1). S3's X007 also loses a battle when unit 31 (Gracia) falls (S2's X007 does not):
+  hook `x007_unit_req` (literal 0x0605A46C) checks the leader instead in banks 1/2. With that,
+  battle 201 plays: dock map, Medion's force and the enemies (S2 stats) take turns.
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing

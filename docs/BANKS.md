@@ -1,4 +1,4 @@
-# Scenario banks (SF3X build 23)
+# Scenario banks (SF3X builds 23–24)
 
 The unified campaign runs scenes from all four discs on the S3 engine. Each scenario's scene files
 were written against their own **scene numbers** (warps, scripted scene changes, battle exits) and
@@ -43,14 +43,25 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
   (+0x6100, 4 × 512 bytes) are part of SF3X's persistent block, which the compressed save stores
   with the game. After a save is read or a new game starts, `bank_apply` points the scene table at
   the saved bank. The live flags are the game's own (saved as usual).
+- **Leader and scenario (build 24).** Game state +0x100 is the force leader's character id (X007
+  loses the battle when that unit falls), +0x101/+0x102 the scenario number S3's engine runs as (1
+  Synbios, 2 Medion, 3 Julian); most modules read it, and battle scenes pick their force's placement
+  table by it (`docs/PORT_S2.md` §9). S3's own scenes change +0x102 mid-game (X1DREAM: 1, 2, 3;
+  X1LECHA: the force the player picks). Each bank keeps its own three bytes: on a bank change the old
+  bank's go to the persistent block (+0x6900, 4 × 4 bytes) and the new bank's come back, or, on the
+  bank's first entry, its defaults from `campaign.json` `banks` (S2: Medion 0x14, scenario 2; PD:
+  Synbios 0, scenario 1, as its pre-battle scene sets them). In banks 1/2 S3's extra loss check on
+  unit 31 (Gracia) reads the leader instead (`x007_unit_req`).
 
 ## Data (`build_sf3x.py`)
 
 - Data file header +0xF0: offset of the bank block: u16 banks, u16 portals, u16 shared flags, u16 0;
-  banks × {u8 bank, u8 0, u16 rows, u32 rows offset}; portals × {u8 bank, u8 0, u16 scene, u16 entry,
+  banks × {u8 bank, u8 scenario (0 = keep), u16 rows, u32 rows offset, u16 bank data file id,
+  u16 0x8000 | leader (0 = keep)}; portals × {u8 bank, u8 0, u16 scene, u16 entry,
   u16 0}; u16 shared flag ids; then each bank's scene rows (16 bytes: location, X1, CHP, X5, music,
   MPD, ?, CHR).
-- `campaign.json`: `portals` and `shared_flags` (`"test": true` entries: test-roster builds only).
+- `campaign.json`: `portals`, `shared_flags` (`"test": true` entries: test-roster builds only) and
+  `banks` (each bank's leader and scenario on first entry).
 - `--port scenes.json` (from `port_scenes.py`): `banks` (rows per bank) and `file_maps` (the file-id
   map that ported scenes' loads go through, build 22).
 
