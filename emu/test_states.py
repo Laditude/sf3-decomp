@@ -241,9 +241,20 @@ if bo:
     want = ((2, pt[2], pt[3]), pt[0], 0x02431000 + tab, 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
     ok(there == want,
        f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flag {there[4]}')
+    # the leader / scenario bytes (game state +0x100..+0x102) follow the bank: the bank entry's defaults
+    # on first entry, the old bank's own values back on return
+    ent = next((df[bo + 8 + 12 * i:bo + 20 + 12 * i] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), bytes(12))
+    s3gs = (7, 3, 3); lead = struct.unpack_from('>H', ent, 10)[0]
+    want_gs = ((lead & 0xFF) if lead & 0x8000 else 7, ent[1] or 3, ent[1] or 3)
+    in2 = tuple(c.rb(gs + 0x100 + i) for i in range(3))
+    unit = lambda: c.call(csym['x007_unit_req'], 31)
+    req2 = unit() == c.call(0x0602A084, in2[0])
+    ok(in2 == want_gs and req2, f'banks: in bank {pt[0]} leader/scenario {in2} (want {want_gs}); unit 31 check reads the leader: {req2}')
     setflag(0x111, 1); c.ww(gs + 0x10, 0x1C1); c.call(csym['scene_load'], 0)
     back = (c.rb(0x02401000 + 0x6000), c.rl(0x06030260) in (before, bank0), flag(0x50), flag(0x110), flag(0x111))
     ok(back == (0, True, 1, 1, 1), f'banks: portal 0x1C1 back to bank 0: (bank, table, flag 0x50, 0x110, 0x111 set in bank 2) {back}')
+    gs0 = tuple(c.rb(gs + 0x100 + i) for i in range(3))
+    ok(gs0 == s3gs and unit() == c.call(0x0602A084, 31), f'banks: back in bank 0 leader/scenario {gs0}, unit 31 checked as itself')
 else:
     ok(loads == [(2, 0x1C0, 0)] and c.rl(0x06030260) == before and flag(0x50) == 1,
        f'banks: no bank block, a portal number passes through unchanged ({loads})')
