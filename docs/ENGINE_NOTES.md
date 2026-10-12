@@ -227,6 +227,28 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   62… in order. Scenes use memory past their file (zero-initialised data) and must end below
   0x06068000 (X011/X021). Engine calls scenes make: `SCENE_API.md`; the event compiler: `SCENE_COMPILER.md`.
 
+## Scenario 1's engine (US V1.001; `PORT_S1.md`)
+
+- (verified) Module addresses: X002 0x06028800 (S3 0x0602A000), X003 0x06034B00 (0x06036800), X005
+  0x0603DC00 (0x0603C900), X007/X008 0x06056000 (0x06054500), X022/X012 0x06070000 (same). S1's
+  X022 numbers 66 of its 90 slots differently from S3's. Current-message global 0x06022144.
+- (verified) Scene files load at **0x0605F000**. Field header: 7 slots (0 init, 1 talk, 2 actors,
+  3 entry points, 4 start event, 5/6 object lookup): S3's 9 without warps (slot 2) and place names
+  (slot 8). Battle header: 31 slots, battle tables through +0x18, up to 72 units per table.
+- (verified) **Warps** are one table in X002 (0x0602DBB8: 785 words, 154 sections headed by the
+  scene number), read by 0x0602A630, which is S3's resolver with the table taken from X002.
+- (verified) Scene table at X002 offset 0x47A4, 173 rows, S3's 16-byte layout.
+- (verified) X005 slot 5 (0x0603ED48): set an object's script (obj+0 = script; clears +4, +95, +99,
+  +100 and the sprite's +67). S3 has no such export.
+- (verified) X008 slot 10 points at each character's field sprite parts: 60 x 52 bytes {u32 file id,
+  then per promotion tier {offset, size} pairs} (0x0605C250). S1's HQ-type scenes load every force
+  member's field sprite with it, downward from 0x00290000 (as S3 allocates party sprite sets).
+- (verified) Sprite sheets (CHR) have S3's format. Portraits: X022 face table 0x060755BC (256
+  entries; characters below 120, NPC faces from 120), NPC table X002 0x0602B20C; S1 KAO024.DAT is
+  Benetram's portrait where S3's KAO024.DAT is Waltz's.
+- (verified) Character names sit at string 0x137 of every dialogue bank (S1 has no X5JINMEI);
+  monster names from 0x44A.
+
 ## Tools
 
 - `emu/` (Beetle Saturn via libretro, save-state upgrade, smoke tests), `tools/sh2/` (disassembler),
