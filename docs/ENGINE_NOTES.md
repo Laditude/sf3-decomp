@@ -35,7 +35,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 - **Game state** (pointer at 0x0602A054, S3 0x06030C50; S2 0x06030320): +0x10/+0x12 scene and
   entry, +0x18 battle id, +0x100 force leader, +0x101/+0x102 scenario / active force (below),
-  +0x103 multi-front mode, +0x11F a counter X007 raises each round (only while +0x101 = +0x102),
+  +0x103 multi-front mode (copied from the scene-table row's column 6 by the scene loader, X002
+  0x0602CB5E), +0x11F the round counter (raised each round while +0x101 = +0x102),
   +0x120 + (battle id & 0x7F) battle results.
 - Event flags: 512 bytes at 0x06030FA0, flag n = byte n >> 3, bit n & 7 (X002 0x0602A090 tests,
   0x0602A09C sets, 0x0602A0A8 clears). Battle-won flags 0x380 + battle id. Census: `BANKS.md`.
@@ -105,7 +106,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - Multi-front battles: once a scene sets flag 0x22D, X007 0x06056D68 switches +0x101 between 4 and
   the scenario's force each round (with a fade), or with +0x103 = 3 rotates forces 1–3 (S3
   battles 28/29). Scripts move units between fronts or bring in reserves with X012 export 25
-  (0x06075D0C). The writer of +0x103 is not found yet.
+  (0x06075D0C). +0x103 comes from the scene table (column 6); S2 also used 2 (battle 68) and 7
+  (battle 69), which S3's engine doesn't handle (`S2_BATTLE_RULES.md`).
+- Force value bit 3 (0x8) = benched; the force list (X002 0x0602A0F0) modes: 0 whole force of
+  +0x102, 1 its active members, 2 its benched members, 3 deployed in group +0x101, 4 on the
+  battlefield, 5 any force; mode > 5 = active members of force (mode & 7).
 
 ### Results and loss conditions (code)
 - Results: 1 victory, 2 defeat, 62 retreat (like Egress). Scene header stubs 5 (battle start), 6

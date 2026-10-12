@@ -50,6 +50,7 @@ S3_DISC = x5lib.DISCS['S3']
 SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
                stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510,
+               monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
@@ -123,6 +124,25 @@ def redirect_loads(d, retarget_json, rep, name, thunk=0):
     rep.append(f'  {name}: {n} loader literals -> port thunks, {ne} force-list calls -> capped list')
 
 
+def swap_monsters(d, swaps):
+    """Battle scene file: replace monster ids in its placement tables (header slot 3 -> P -> up to 5
+    table pointers; tables: s16 count, 52-byte slots from +0x0A, id at slot +0; docs/BATTLE_TABLES.md).
+    Returns (new bytes, slots changed)."""
+    B = 0x0605E000; d = bytearray(d); k = 0
+    rl = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a <= B + len(d) - 4 else 0
+    q = rl(rl(B + 0x24))
+    for ti in range(5):
+        t = rl(q + 4 * ti) if q else 0
+        if not t or not B <= t < B + len(d) - 0x1022: continue
+        n = struct.unpack_from('>h', d, t - B)[0]
+        if not 0 < n <= 52: continue
+        for i in range(n):
+            o = t - B + 0x0A + 0x34 * i
+            m = struct.unpack_from('>h', d, o)[0]
+            if m in swaps: struct.pack_into('>h', d, o, swaps[m]); k += 1
+    return bytes(d), k
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('work'); ap.add_argument('--rows', required=True); ap.add_argument('--fallback-row', type=lambda v: int(v, 0))
@@ -145,6 +165,14 @@ def main():
     sprite_ids = {e['dirindex'] for e in s2f if e['name'].endswith(('.CHP', '.CHR', '.SPR'))}
     s3x5 = {n: d for n, i, d in x5lib.iter_x5('S3')}
     files, rep, scene_rows, shifts, done, literal_ids, s2ids = {}, [], [], {}, {}, set(), {}
+
+    def monster_swaps(bid):
+        """S2 X012 0x06075354: in battles 71-76 (X1BTL230, shared by 70-76) placed monster 23 and 19
+        become entries of two byte tables indexed by battle id (S2 X012 0x0607BA11 / 0x0607BA19)."""
+        lo, hi, tabs = SRC['monster_swaps']
+        if not lo <= bid <= hi: return None
+        e = next(e for e in s2f if e['name'] == 'X012.BIN'); x = s2.read(e['lba'], e['size'])
+        return {m: x[t - 0x06070000 + bid] for m, t in tabs}
 
     def put(kind, fid, data):
         name = SRC['prefix'] + f'{KIND[kind]}{fid:04X}.' + ('BIN' if kind in ('x1', 'x5') else kind.upper())
@@ -224,6 +252,12 @@ def main():
         for c in ('x1', 'x5', 'mpd', 'chr'):          # column 'chp' is the battle id (game state +0x18), not a file
             if row[c]: s2ids[row[c]] = None           # S2 ids the port adds (merged id filled in below)
         ids['x1'] = put('x1', row['x1'], done[x1n])
+        swaps = SRC.get('monster_swaps') and monster_swaps(row['chp'])
+        if swaps:                                     # S2 X012 swaps monsters by battle id: a copy per row
+            name = SRC['prefix'] + f'V{r:04X}.BIN'
+            files[name], k = swap_monsters(done[x1n], swaps); ids['x1'] = name
+            rep.append(f'{x1n} row {r} (battle {row["chp"]}): own copy {name}, monsters '
+                       + ', '.join(f'{a}->{b}' for a, b in swaps.items()) + f' in {k} slots')
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
         ids['mpd'] = put('mpd', row['mpd'], mpd.to_s3(read(row['mpd'])))
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
