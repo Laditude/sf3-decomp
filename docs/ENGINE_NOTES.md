@@ -39,7 +39,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   +0x120 + (battle id & 0x7F) battle results.
 - Event flags: 512 bytes at 0x06030FA0, flag n = byte n >> 3, bit n & 7 (X002 0x0602A090 tests,
   0x0602A09C sets, 0x0602A0A8 clears). Battle-won flags 0x380 + battle id. Census: `BANKS.md`.
-- Force membership: a nibble per character (X002 0x0602A0FC reads it; & 7 = force 1–4, 0 = none).
+- Force membership (code, verified with saves): a nibble per character **inside the event-flag
+  array**: flags 4·id .. 4·id+3 (byte id >> 1 of 0x06030FA0), so flags 0x000–0x0EF are the nibbles of
+  characters 0–59 (X002 0x0602A0FC reads, taking 4·id). 1–3 = Synbios's, Medion's, Julian's force
+  (4 = a fourth group), 0 = none. Late S3 saves hold all three forces at once (force 1: ids 0–3, 5,
+  8–10, 18, 19; force 2: 20–23, 27, 29, 37; force 3: 7, 31, 32, 40, 42); a battle deploys into table
+  f the characters whose nibble is f. SF3X keeps the nibbles of ids 60–126 on the cart.
   X002 0x0602A0F0(mode, out) lists the force (mode 1: active), 0x0602A114 joins, 0x0602A12C benches.
 
 ## Scenario number, active force and leader (game state +0x100..+0x103)
@@ -54,6 +59,18 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   force the player picks, then re-lists the force, probably the leader-switch scene).
 - (code) **+0x100 = the force leader's character id** (S3 7 Julian, S2 0x14 Medion, PD battles 0
   Synbios: its pre-battle scene X1BTLPRE sets 0, 1, 1; X1F3BKUP sets 3/3 and joins 7, 31, 32, 40, 42).
+- (verified, Chris's saves; `tools/sf3save.py` decodes them, game state = save +0x0C)
+  | Save | +0x100 | +0x101/+0x102 | +0x103 | battle |
+  |---|---|---|---|---|
+  | Remotest, Synbios chosen | 0 | 1 / 1 | 0 | – |
+  | Remotest, Julian | 7 | 3 / 3 | 0 | – |
+  | Julian vs Medion (Remotest Gate) | 7 | 3 / 3 | 4 | 0x6B (107) |
+  | Penultimate battle, Synbios's turn | 0 | 1 / 1 | 3 | 0x6C (108) |
+  | Penultimate battle, Medion's turn | 0x14 | 2 / 2 | 3 | 0x6C |
+  | Penultimate battle, Julian's turn | 7 | 3 / 3 | 3 | 0x6C |
+
+  So S3's leader switch makes the engine run as Scenario 1 with Synbios as leader, and the
+  three-force battle (+0x103 = 3) rotates all three bytes with the active force.
 - SF3X build 24 keeps these bytes per scenario bank (`BANKS.md`).
 
 ## Battles
