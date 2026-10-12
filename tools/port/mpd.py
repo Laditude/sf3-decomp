@@ -56,6 +56,21 @@ def to_s3(d):
     return bytes(o)
 
 
+CHUNKS = 0x2000                     # chunk directory: {u32 address (file at 0x00290000), u32 size} per chunk
+
+
+def model_flag(d):
+    """S1 streaming maps (header flag 0x02) keep their models in chunk 1 and the surface block in
+    chunk 2 without flag 0x80. S3's field engine (X006 0x060442A0) reads a streaming map's models from
+    chunk 1 only with flag 0x80, else from chunk 20 copied to 0x060A0000 (empty here: the engine then
+    walks garbage). S3 has the same layout with 0x80 set (BTLA8.MPD). -> (bytes, changed)"""
+    pp, h = header(d); flag = d[h]
+    size = lambda k: struct.unpack_from('>I', d, CHUNKS + 8 * k + 4)[0]
+    if not (flag & 2) or flag & 0x80 or not size(1) or size(20): return d, False
+    d = bytearray(d); d[h] |= 0x80
+    return bytes(d), True
+
+
 def main():
     a = sys.argv[1:]
     if not a: print(__doc__); sys.exit(1)

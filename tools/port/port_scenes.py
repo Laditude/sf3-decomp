@@ -62,7 +62,9 @@ SOURCES = {
                names_bank=('X5ASPI_1.BIN', 0x137), charmap={},
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
-               transplants=(('X005', 5), ('X008', 15), ('X002', 73), ('X022', 11)),
+               transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11)),
+               # S1 exports whose function S3 still has, unexported: S1 X005 5 = S3's internal set-script
+               native={('X005', 5): 0x0603DBD4},
                # S1 engine data scenes read through a library's data slot: copied to the bank's cart data
                # (X008 10: each character's field sprite parts, 60 x 52 bytes, S1 file ids)
                data_slots=(('X008', 10, 60 * 52),),
@@ -187,6 +189,7 @@ def main():
     sprite_ids = {e['dirindex'] for e in s2f if e['name'].endswith(('.CHP', '.CHR', '.SPR'))}
     s3x5 = {n: d for n, i, d in x5lib.iter_x5('S3')}
     files, rep, scene_rows, shifts, done, literal_ids, s2ids = {}, [], [], {}, {}, set(), {}
+    flagged = set()
 
     def monster_swaps(bid):
         """S2 X012 0x06075354: in battles 71-76 (X1BTL230, shared by 70-76) placed monster 23 and 19
@@ -273,6 +276,10 @@ def main():
             entry = struct.unpack_from('>I', md, 12 * slot + 8)[0]; wanted.append((mname, entry)); tcall[mb + 12 * slot] = entry
         tblob, tnew, trep = transplant.build(a.work, tag, wanted, load)
         tcall = {stub: tnew[e] for stub, e in tcall.items()}
+        for (mname, slot), addr in SRC.get('native', {}).items():
+            mp = os.path.join(a.work, tag, mname + '.BIN')
+            tcall[int(open(mp + '.setup').read().split()[1], 16) + 12 * slot] = addr
+            rep.append(f'{tag} {mname} slot {slot} -> S3 {addr:08X} (the same function, not exported)')
         tblob += bytes(-len(tblob) % 4); tnoop = load + len(tblob); tblob += bytes([0x00, 0x0B, 0xE0, 0x00])   # rts; mov #0,r0
         rep += trep
         for mname, slot, size in SRC.get('data_slots', ()):     # data: a copy and a word pointing at it
@@ -333,7 +340,9 @@ def main():
             rep.append(f'{x1n} row {r} (battle {row["chp"]}): own copy {name}, monsters '
                        + ', '.join(f'{a}->{b}' for a, b in swaps.items()) + f' in {k} slots')
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
-        ids['mpd'] = put('mpd', row['mpd'], mpd.to_s3(read(row['mpd'])))
+        md, mf = mpd.model_flag(mpd.to_s3(read(row['mpd'])))          # S1 streaming maps: models in chunk 1
+        if mf and row['mpd'] not in flagged: flagged.add(row['mpd']); rep.append(f'{by[row["mpd"]]["name"]}: models in chunk 1, flag 0x80 set')
+        ids['mpd'] = put('mpd', row['mpd'], md)
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
         scene_rows.append((r, row, ids))
     # S2 files the scenes load by literal id: modules and engine-shared data by name, S3-identical
