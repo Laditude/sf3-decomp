@@ -178,6 +178,29 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - Monster map sprite id = 0xC8 + X005 alias(monster id) (X007 0x06054E44; alias table pointer
   X005 0x0604141C). MPD header: S3 24 words, S2 22 (`PORT_S2.md` §6–7).
 
+## Characters and portraits
+
+- (verified) Character records: ids 0-59 at 0x06033BE0 + 0xB0 × id (getter X002 0x0602A3F8, also
+  monsters 0x80+); +0x78 class, +0x82 HP, +0x98 deployment (0 = not in this battle, table | 0x80 =
+  placed but hidden until a script brings the unit in). Names: X5JINMEI string 0x13A + id.
+- (verified) **S2 has two Julians**: id 7 (S3's, unused by S2's scenes) and id 0x1F (the one S2's
+  scenes and battles use); S2's Gracia is 0x28. S3: Julian 7, Gracia 0x1F. Ported S2 scenes are
+  remapped (`tools/port/charmap.py`, `PORT_S2.md` §12).
+- (verified) **Actor → portrait** (X002 slot 67, S3 0x0602B918): 0x800 | n → face n; actor 60 (the
+  leader) → by +0x102: 1 → 0xF6, 2 → 0xF0, 3 → 0xB4 after battle 93, else 0xD9; character c ≤ 59 →
+  **c + 60 × tier**, tier from X002 slot 37 (class byte +0x78: > 71 → 2, > 31 → 1, else 0); actor 61+
+  → the NPC table 0x0602D3B0 ({s16 key, u8 face, u8}, key = the actor's sprite data +0x22, ended by
+  -1). S2 (0x0602B614): the same with one promotion tier (c or c + 60) and its own NPC table
+  0x0602CD14.
+- (verified) **Face → file**: X022 table 0x060765B0 (S2 0x06075754), 12 bytes per face {u32 file id,
+  0, size}; face ids above 299 are refused (X022 slot 98). S3: faces 0-179 are three tiers over
+  KAO000-KAO059 (the file holds every tier), NPC faces from 180 (KAO060 on); 21 slots have no file
+  (263-279, 293-296; entries all 0xFF). S2: characters 0-40 (+60 promoted) over KAO000-KAO040, NPC faces from 120
+  (KAO041 on). 53 of S2's 67 NPC faces have an identical S3 file; the S2 and S3 NPC tables share no
+  key → face pair, so ported S2 NPCs need S2's table (open, build 29).
+- (verified) Scene code keeps function addresses in r8-r14 across calls (`jsr @r8` many times after
+  one load); static tools that resolve call targets must track them per function.
+
 ## Scene table and scripts
 
 - Scene table rows (16 bytes: location, X1, battle id, X5, music, MPD, ?, CHR), pointer at

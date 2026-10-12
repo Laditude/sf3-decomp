@@ -217,7 +217,7 @@ Earlier rounds of this check found and fixed real errors:
 | **GFS file ids** (directory position) | r4 of the 1ST loaders 0x060124B8/0x060124F0 (S3 0x060124BC/0x060124F4; r5 = destination). Seen 223 times: 161 load modules (X023, X025, X026, X033, X017, X032, X024, X012/X022…), 17 load S2-only sprite sets (XB205EV.CHR, XCHIKA.CHR…), 44 load ITEM_CG.DAT, X5JINMEI.BIN, DEBUG.FNT and ENDLOGO.SPR. X002 slots 68/69 load X022/X012 by id inside the engine. | All differ: S2 module ids 0x160–0x17F, S3 0x1C4–0x1E6. | **Implemented for module loads** (16/32-bit literal used only as that r4 → S3 id of the same name). Data files need the merged disc's directory: a name → id map at build time. Same-name files (ITEM_CG.DAT, X5JINMEI.BIN) differ in content, so decide per file. The scene table rows (below) hold more ids. |
 | **Message ids** | (a) r4 of X003 slot 14 (system window). Town banks: S2 0x87B "finds {n} gold coins" = S3 0x914 (+0x99, the shift engine_diff found). (b) A 32-bit literal stored to (S2 0x06023970)+0x14 before X012/X022 slot 19 (dialogue). X1BTL202 0x925 = "Although the enemy is divided into two armies…", X1BTL201 0x8F2. (c) Probably NPC talk tables in data. | X5 layout differs. Shared prefix: S2 X5JINMEI has 1,536 strings and S3 1,792; banks start to differ at 0x300 (S2) and 0x21C (S3). Battle banks and town banks keep scene text at different ranges. | Rebuild each ported scene's X5 in S3 layout: S3's shared part, then the S2 scene strings. Renumber ids by text equality for the shared part and by offset for scene text. Patch (a) and (b) literals: (b) is always a 32-bit pool literal. `x5decode.all_strings()` never decodes the last block (ids ≥ 0x900 in S2 battle banks); decode block 9 manually, as done here. |
 | **Event flags** | r4 of X002 slot 12 (test, 1,925 calls), 13 (set, 1,774) and 14 (clear, 656). Bit array (id & 0xFFF)/8 at S2 0x06030670, S3 0x06030FA0 (4,096 flags, 512 bytes, the same size). Also treasure-table `flagUsed`, and probably NPC/warp tables. | Ranges overlap: S2 0–0xFFF, S3 0–0xF11, top ids identical (0x110–0x113, 0x13E = system flags; 0x103 = in battle). | Partition: keep the system flags; move S2 story flags into an unused block, or a second bank on the cartridge. Needs a flag-usage census of both discs (the r4 lists above). Immediates up to 127 are `mov #imm`; larger ids are 16-bit literals, so patch the pool word. |
-| **Character ids** | r4 of X022 actor functions (slots 26–47…; top values 0x14 Medion, 0x15 Campbell, 0x3D+ = cutscene actors), X002 slot 11 (character record), battle slot tables. | 58 of 60 identical (SF3Tools). 0x1F is Julian (S2) vs Gracia (S3); 0x3B differs. | Remap 0x1F → 7 (S3's Julian). 121 actor calls in 5 scenes pass `mov #0x1F,r4`, patchable in place. Battle tables and NPC tables need the same. |
+| **Character ids** | r4 of X022 actor functions (slots 26–47…; top values 0x14 Medion, 0x15 Campbell, 0x3D+ = cutscene actors), X002 slot 11 (character record), battle slot tables. | 58 of 60 identical (SF3Tools). 0x1F is Julian (S2) vs Gracia (S3); S2's Gracia is 0x28; 0x3B differs. | **Implemented (build 28): `tools/port/charmap.py`, §12.** 0x1F → 7 and 0x28 → 0x1F at 210 sites in 10 ported scenes. |
 | **Monster ids** | Battle slot tables (unit +0x78, byte) via header +0x24. | 191 vs 212 records; 159 id+name equal, 32 differ (some only renamed). | Monster banks (S1_S2_GAPS #1). Leave battle tables alone until the bank loader exists. |
 | **Item ids** | Treasure tables (+0x0A), shop/give calls. X002 slot 41 masks to 9 bits in S3 (byte in S2). | S2's 256 items all equal in S3 (300). | No remap. |
 | **Spell ids** | Battle/AI data. | 60 of 61 equal; 0x21 Breath of Wind vs S3 laser. | Drop or remap 0x21 only. |
@@ -545,3 +545,44 @@ ported. Battle-stub defaults (§9) apply only to banks 1 and 2: PD battle scenes
 3. **Battles:** retarget X1BTL201 first (no X022 loads), then make the 168 "assumed X012" references
    certain by tracing the header events in the emulator. Monster banks stay a prerequisite for real
    battle ports.
+
+## 12. Character ids (build 28, 12 Oct 2026)
+
+The unified game keeps S3's character ids. S2 numbers two characters differently, and its name bank
+shows why: S2 has **two Julians**, id 7 (S3's, unused in S2) and id 0x1F (the one S2's scenes use),
+and puts Gracia at 0x28 (names: X5JINMEI 0x13A + id on both discs). S3 has Julian at 7 and Gracia at
+0x1F. Without a remap, a ported S2 scene that names Julian gets Gracia's record, portrait and name.
+
+`tools/port/charmap.py` rewrites S2's ids during the port (`port_scenes.py`, map
+`{0x1F: 7, 0x28: 0x1F}` in `SOURCES['S2']`, applied simultaneously so nothing is changed twice):
+
+| Where | What is rewritten |
+|---|---|
+| Call arguments | `mov #id,rN` that sets r4 (r5 for the second actor of X022 42/43, r6 for X022 24/25's face) for a call to an X022 export taking an actor or face id (16, 18-25, 26/27, 28-45, 47, 49, 83, 84, 93, 95, 96, 98-101), or an X002 export taking a character id (11, 23-25, 27, 64, 67, and the 22 exports that pass r4 to the record getter 0x0602A3F8: 34-37, 42, 43, 45-48, 53, 55-63, 78, 81); X002 21/22 take 4 × id (0x7C → 0x1C) |
+| Actor lists | 24-byte placement records passed to X022 8/9 and the field header's list (slot 3) |
+| Talk tables | keys < 0x10000 (actor ids) |
+| Battle tables | 0x5B guest and -3 override slots (character id at slot +12) |
+
+Two things the scanner has to get right, both found while checking its output:
+- **Calls through saved registers.** Scenes often load a function address into r8-r14 once and call
+  it many times (`jsr @r8; mov #31,r4`). A forward pass tracks those registers per function (a push
+  starts a new function; literal-pool words are skipped, since a message id such as 0x08CC decodes as
+  a write to r8). Without it, a third of the sites were missed.
+- **Battle files call two libraries at 0x06070000:** X022 inside cutscene brackets, X012 (AI,
+  pathfinding, coordinates) outside. Every remapped battle site was checked to be cutscene code.
+
+Faces follow the same ids: a character's portrait is face id + 60 × promotion tier on both engines
+(`ENGINE_NOTES.md`), so S2's explicit face 40 (Gracia) is S3's face 31 — S2 `KAO040.DAT` is
+byte-identical to S3 `KAO031.DAT`.
+
+Result: 210 sites in 10 ported scene files (X1BTL213 65 + its guest slot, X1HNSN01 55 + 1 actor,
+X1ELBEJI 25, X1BTL53 20 + 1, X1HNEND 16 + 1, X1ELINB 14, X1UMI 5, X1S_DECK 4, X1FNKA00 1, X1ATBTL2
+1 actor), plus 6 in X1DREAM, which the port skips (its bank has its own layout). Port report lines: `<file>: character ids: …`.
+
+**Checked in Beetle** (build 28): S2 scene 133 (X1ELBEJI) shows Julian's portrait for his lines
+(face 0x43 = 7 + 60, promoted, not Gracia's 0x5B); S2 battle 53 (X1BTL213) places record 7
+(name "Julian") as a hidden reserve of table 2 (unit +0x98 = 0x82) until the script brings him in,
+and leaves record 31 (Gracia) alone.
+
+Open: S1's colliding story NPCs (Benetram 0x18, Wilmer 0x20, Palsis 0x30, PC58 0x39, possibly
+Algernon 0x1E) need a decision before S1 is ported (S3's party members hold those ids).
