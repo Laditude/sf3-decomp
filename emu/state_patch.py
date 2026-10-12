@@ -97,7 +97,7 @@ def find_gfs_dir(blob, files, offs=None):
     (FAD, size, unit, gap, fn, atr) indexed by file id. Found by matching runs of file sizes."""
     offs = offsets(blob) if offs is None else offs
     ram = read(blob, 0x06000000, 0x100000, offs)
-    by_id = {e['dirindex']: e['size'] for e in files}
+    by_id = {e['dirindex']: e['size'] for e in files if e['dirindex'] < 1100}   # entries the game surely loaded
     ids = sorted(i for i in by_id if i + 2 in by_id and i + 1 in by_id)
     for k in ids[len(ids) // 3::7][:20]:          # a few probes from the middle of the directory
         pat = struct.pack('>I', by_id[k])
@@ -152,6 +152,20 @@ def gfs_dir_writes(blob, image, offs=None):
         writes.append((0x060243F0, struct.pack('>I', count)))
         if w32(0x0602262C) == base and w32(0x06022630) == w32(0x060243F0):
             writes.append((0x06022630, struct.pack('>I', count)))
+    elif base == 0x06024620 and count > w32(0x06024614):
+        # more than the game's 1300: the table moves to the cart, as SF3X's boot does with a 4 MB cart
+        # (cart/boot.c big_directory: header capacity 4096, table 0x227F0000, GFS reload)
+        if count > 4096: raise RuntimeError('more than 4096 directory entries')
+        loaded = w32(0x060243F0)
+        old = {e['dirindex']: ram[base - 0x06000000 + 12 * e['dirindex'] + 8:base - 0x06000000 + 12 * e['dirindex'] + 12]
+               for e in files if e['dirindex'] < loaded}
+        tab = bytearray(12 * count)
+        for e in files:
+            struct.pack_into('>II', tab, 12 * e['dirindex'], e['lba'] + 150, e['size'])
+            tab[12 * e['dirindex'] + 8:12 * e['dirindex'] + 12] = old.get(e['dirindex'], bytes(4))
+        writes = [w for w in writes if not base <= w[0] < base + 12 * 4096]
+        writes += [(0x027F0000, bytes(tab)), (0x06024614, struct.pack('>II', 4096, 0x227F0000)),
+                   (0x06022628, struct.pack('>III', 4096, 0x227F0000, count)), (0x060367E8, struct.pack('>I', count))]
     return base, writes, handles
 
 

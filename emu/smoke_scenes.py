@@ -1,0 +1,88 @@
+"""Smoke test of ported scenes: jump to each from a field state, run, look for crashes.
+
+    python -I smoke_scenes.py IMAGE STATE BUILD_OUT SCENES_JSON [--frames 480] [--out DIR] [--only 62,63]
+                              [--portal 0x1C0]
+
+IMAGE: test image prefix (IMAGE.cue / "IMAGE (Track 1).bin", from make_image.py). STATE: a field save
+state of the base build (e.g. Work/states/... b10.state4). BUILD_OUT: the SF3X patcher folder the
+image was made with (its data file and DFRs go into the state, state_patch.upgrade). SCENES_JSON:
+tools/port/port_scenes.py's scenes.json: a bank's rows (build 23) or merged rows with "scene" numbers.
+With banks, --portal (a campaign.json portal into the bank) is taken once from the field state and
+the resulting state is the start for every scene, which is then entered by its own number.
+
+Per scene: the upgraded state is loaded, game state +0x10/+0x12 = scene/entry 0 and mode 999
+(*(0x0602A06C)+4) start the scene change, FRAMES frames run with the confirm button tapped every 90
+frames (dialogue moves on). Recorded: the master CPU's PC at the end (crash if in 1ST's error loops),
+the scene number, the last file id the SF3X loader thunk could not map (PORT_MISS 0x02462220), and
+two screenshots (half way, end). Writes DIR/smoke.json, DIR/smoke.txt and contact sheets
+DIR/sheet_NN.png (12 scenes per sheet, two shots each, in smoke.txt order).
+"""
+import os, sys, json, struct, argparse, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from state_patch import load_blob, upgrade, patch
+from libretro_host import Host
+from beetle import load
+from nav import sheet
+
+CRASH = [(0x0601056C, 0x060105A0, 'error loop'), (0x06010610, 0x06010636, 'undefined instruction')]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image'); ap.add_argument('state'); ap.add_argument('build'); ap.add_argument('scenes')
+    ap.add_argument('--frames', type=int, default=480); ap.add_argument('--out'); ap.add_argument('--only'); ap.add_argument('--portal')
+    a = ap.parse_args()
+    out = a.out or os.path.join(os.path.dirname(a.scenes), 'smoke'); os.makedirs(out, exist_ok=True)
+    js = json.load(open(a.scenes, encoding='utf-8'))
+    if 'banks' in js:
+        (bank, b), = js['banks'].items()
+        rows = [dict(r, scene=k) for k, r in enumerate(b['rows']) if 'not ported' not in r.get('note', '')]
+    else: rows = js['rows']
+    if a.only: rows = [r for r in rows if r['scene'] in {int(x, 0) for x in a.only.split(',')}]
+    blob = upgrade(load_blob(a.state), a.build, debug=True, image=a.image + ' (Track 1).bin', verbose=False)
+    blob = patch(blob, [(0x02462220, bytes(4))])                    # PORT_MISS clear
+    h = Host(); h.load_game(a.image + '.cue')
+    if a.portal:                                                    # into the bank once, through a portal
+        h.load_state(blob); h.run(2)
+        gs = h.r32(0x0602A054)
+        h.write(gs + 0x10, struct.pack('>HH', int(a.portal, 0), 0))
+        h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+        h.run(600)
+        p = os.path.join(out, 'portal.png'); h.screenshot(p)
+        blob = h.state_bytes()
+        print(f'portal {a.portal}: now scene {h.r16(gs + 0x10)}', flush=True)
+    res, shots = [], []
+    for r in rows:
+        h.load_state(blob); h.run(2)
+        gs = h.r32(0x0602A054)
+        h.write(gs + 0x10, struct.pack('>HH', r['scene'], 0))
+        h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+        pair = []
+        for f in range(a.frames):
+            if f % 90 == 45: h.buttons = {0}
+            if f % 90 == 51: h.buttons = set()
+            h.run(1)
+            if f in (a.frames // 2, a.frames - 1):
+                p = os.path.join(out, f's{r["scene"]}_{f:04d}.png'); h.screenshot(p); pair.append(p)
+        tmp = os.path.join(tempfile.gettempdir(), 'smoke_state.bin'); h.save_state(tmp)
+        c, s = load(tmp)
+        crash = next((n for lo, hi, n in CRASH if lo <= c.pc <= hi), '')
+        e = dict(scene=r['scene'], note=r.get('note', ''), pc=f'{c.pc:08X}', crash=crash,
+                 now=h.r16(gs + 0x10), miss=c.rl(0x02462220))
+        res.append(e); shots += pair
+        print(f"{e['scene']} {e['note'][:40]:40} pc {e['pc']} {crash or 'ok'} now {e['now']} miss {e['miss']:#x}", flush=True)
+    h.close()
+    json.dump(res, open(os.path.join(out, 'smoke.json'), 'w', encoding='utf-8'), indent=1)
+    with open(os.path.join(out, 'smoke.txt'), 'w', encoding='utf-8') as f:
+        for k, e in enumerate(res):
+            f.write(f"sheet {k // 12:02d} #{k % 12:2d}  scene {e['scene']}  {e['note']}  pc {e['pc']} {e['crash'] or 'ok'}"
+                    f"  scene now {e['now']}  miss {e['miss']:#x}\n")
+    for k in range(0, len(shots), 24):
+        sheet(shots[k:k + 24], os.path.join(out, f'sheet_{k // 24:02d}.png'), cols=6)
+    bad = [e for e in res if e['crash']]
+    print(f'{len(res)} scenes, {len(bad)} crashed: ' + ', '.join(str(e['scene']) for e in bad))
+
+
+if __name__ == '__main__':
+    main()

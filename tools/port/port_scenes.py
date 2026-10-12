@@ -1,21 +1,18 @@
-"""Port a group of S2 scenes to the S3 engine: files for the merged disc plus their scene rows.
+"""Port S2 scenes to the S3 engine as the S2 scenario bank: files for the merged disc plus the bank's rows.
 
-    python -I port_scenes.py WORK --rows 62-73 --first 170 [--fallback 50] [--out DIR]
+    python -I port_scenes.py WORK --rows 62-73 [--fallback-row 62] [--out DIR]
 
-WORK as for retarget.py (WORK/S2 from extract.py, WORK/port/S2/<scene>.BIN from retarget.py; missing
-scenes are retargeted here). --rows: S2 scene-table rows (S2 X002 +0x4BD8, 16 bytes each), as a list
-or ranges ("62-73,9"). They become merged scenes --first, --first+1, ... in that order.
+WORK as for retarget.py (WORK/S2 from extract.py, WORK/port/S2/<scene>.BIN from retarget.py). --rows:
+the S2 scene-table rows to port (S2 X002 +0x4BD8, 16 bytes each), as a list or ranges ("62-73,9").
+The scenes keep their S2 scene numbers: SF3X build 23 runs them in scenario bank 2 (docs/BANKS.md),
+so warps, scripted scene changes and battles need no renumbering. The bank's table has all 206 S2
+rows; a row not ported gets --fallback-row's files (default: the first ported row).
 
 Per row, from the S2 disc (the player's) and the S3 disc:
   scene (X1)  the retargeted file, then
               - message ids: the first id of each conversation, loaded as a literal and stored to the
                 current-message global or passed to a call (tools/text/x5refs), moved by the shift of
                 the ported bank; loads that feed X002's flag functions are never touched
-              - warp table (header +0x18): 32-bit words; a section header (bits 14..9 zero) names the
-                scene it belongs to, entries carry the destination scene in bits 8..0 (X002
-                0x0602C6FC reads them, 9 bits: merged scenes must stay below 0x1FF). Section keys and
-                destinations are renumbered; a destination outside --rows goes to --fallback (or keeps
-                its S2 number, reported)
   text (X5)   the bank rebuilt in S3 layout (tools/text/x5port: S3's shared messages + the bank's
               dialogue at the S3 family start)
               - file loads: every call to a 1ST file loader goes to an SF3X thunk instead (cart/hooks.s
@@ -31,8 +28,8 @@ Each S2 file is written once as _2<kind><S2 file id, 4 hex>.<ext> (kind C chr, M
 T text): names sort after every S3 name, so build_disc appends them and their ids are the S3
 directory size + their rank in name order (--base-count to override).
 Writes DIR/mod/ (the files, a patch-wizard style folder for emu/make_image.py), DIR/scenes.json
-(rows and file map for build_sf3x.py --port) and DIR/report.txt. Not converted yet: location ids and music
-ids (S2 values kept), Julian 0x1F -> 7, NPC/battle tables.
+(bank 2's rows and the file map, for build_sf3x.py --port) and DIR/report.txt. Not converted yet:
+location ids and music ids (S2 values kept), Julian 0x1F -> 7, NPC/battle tables.
 """
 import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -108,42 +105,15 @@ def redirect_loads(d, retarget_json, rep, name):
     rep.append(f'  {name}: {n} loader literals -> port thunks')
 
 
-def warp_remap(d, mapping, fallback, rep, name):
-    """Renumber the warp table's section keys and destinations (in place on bytearray d)."""
-    tp = struct.unpack_from('>I', d, 0x18)[0]
-    if not X1BASE <= tp < X1BASE + len(d): return
-    o = tp - X1BASE
-    for _ in range(512):
-        w = struct.unpack_from('>I', d, o)[0]
-        dest = w & 0x1FF
-        if w == 0xFFFFFFFF: break                        # some tables end without a 0x1FF section
-        if w & 0x7E00 == 0:                              # section header: the scene it belongs to
-            if dest == 0x1FF: break
-            if dest in mapping:
-                struct.pack_into('>I', d, o, (w & ~0x1FF) | mapping[dest])
-            else:
-                rep.append(f'  {name}: warp section for S2 scene {dest} kept (not ported)')
-        elif dest != 0x1FF:
-            new = mapping.get(dest, fallback)
-            if new is None:
-                rep.append(f'  {name}: warp to S2 scene {dest} kept (not ported, no fallback)')
-            else:
-                struct.pack_into('>I', d, o, (w & ~0x1FF) | new)
-                if dest not in mapping: rep.append(f'  {name}: warp to S2 scene {dest} -> fallback {new}')
-        o += 4
-
-
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('work'); ap.add_argument('--rows', required=True); ap.add_argument('--first', type=lambda v: int(v, 0), required=True)
-    ap.add_argument('--fallback', type=lambda v: int(v, 0)); ap.add_argument('--out'); ap.add_argument('--base-count', type=int)
+    ap.add_argument('work'); ap.add_argument('--rows', required=True); ap.add_argument('--fallback-row', type=lambda v: int(v, 0))
+    ap.add_argument('--out'); ap.add_argument('--base-count', type=int)
     a = ap.parse_args()
     out = a.out or os.path.join(a.work, 'port', 'S2scenes'); mod = os.path.join(out, 'mod')
     os.makedirs(mod, exist_ok=True)
     for n in os.listdir(mod): os.remove(os.path.join(mod, n))      # no stale files from an earlier run
     rows = rows_arg(a.rows)
-    mapping = {r: a.first + k for k, r in enumerate(rows)}
-    if max(mapping.values()) >= 0x1FF: raise SystemExit('merged scene numbers must stay below 0x1FF (warp tables hold 9 bits)')
     s2 = Iso(S2_DISC); s2f = list(s2.walk()); by = {e['dirindex']: e for e in s2f}
     s3n = a.base_count or max(e['dirindex'] for e in Iso(S3_DISC).walk()) + 1
     x002 = s2.read(next(e for e in s2f if e['name'] == 'X002.BIN')['lba'], next(e for e in s2f if e['name'] == 'X002.BIN')['size'])
@@ -165,7 +135,9 @@ def main():
         row = dict(zip(COLS, struct.unpack_from('>8H', x002, S2_TABLE + 16 * r)))
         x1n, x5n = by[row['x1']]['name'], by[row['x5']]['name']
         kind, fstart, _ = fam[x5n]
-        if kind == 'outlier': raise SystemExit(f'{x5n}: special bank layout, not ported automatically')
+        if kind == 'outlier':
+            rep.append(f'SKIPPED S2 scene {r} ({x1n}): {x5n} has its own layout (not ported automatically)')
+            continue
         orig = read(row['x1'])
         hi = len(banks[x5n].strings)
         dia = x5refs.scan_scene(orig, X1BASE, fstart, hi, x5refs.CURMSG['S2'])
@@ -210,7 +182,6 @@ def main():
             d = bytearray(open(rp, 'rb').read())
             set_sites(d, sites, idmap[x5n], rep, x1n)
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
-            warp_remap(d, mapping, a.fallback, rep, x1n)
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
             redirect_loads(d, rj, rep, x1n)
             literal_ids.update(f_['src_id'] for f_ in rj.get('files', []) if isinstance(f_.get('src_id'), int))
@@ -268,14 +239,18 @@ def main():
         fmap.append(0xFFFF if v is None else v)
     rep.append(f'file map: {sum(v != 0xFFFF for v in fmap)} of {len(fmap)} S2 ids on the merged disc')
     for n in order: open(os.path.join(mod, n), 'wb').write(files[n])
-    js = []
+    ported = {}
     for r, row, ids in scene_rows:
-        e = {'note': f'S2 scene {r} ({by[row["x1"]]["name"]}), port_scenes.py', 'scene': mapping[r]}
+        e = {'note': f'S2 scene {r} ({by[row["x1"]]["name"]})'}
         for c in COLS:
             e[c] = fid[ids[c]] if c in ids else (0 if c == 'chp' else '0x%X' % row[c])
-        js.append(e)
-    json.dump({'first': a.first, 'rows': js, 'file_maps': {'S2': fmap}}, open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
-    rep += [f'scene {mapping[r]} = S2 scene {r} {by[row["x1"]]["name"]}' for r, row, ids in scene_rows]
+        ported[r] = e
+    if not ported: raise SystemExit('nothing ported')
+    fb = a.fallback_row if a.fallback_row in ported else min(ported)
+    table = [ported.get(r, dict(ported[fb], note=f'S2 scene {r}: not ported (files of {fb})')) for r in range(S2_ROWS)]
+    rep.append(f'bank 2: {len(ported)} of {S2_ROWS} S2 scenes ported, the others use the files of scene {fb}')
+    json.dump({'banks': {'2': {'rows': table}}, 'file_maps': {'S2': fmap}},
+              open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     rep += [f'file {fid[n]} {n} {len(files[n])}' for n in order]
     open(os.path.join(out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     print(f'{len(rows)} scenes, {len(files)} files (ids {s3n}-{s3n + len(files) - 1}) -> {out}')

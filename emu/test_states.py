@@ -222,5 +222,31 @@ c.call(0x02431200 + 8 * 5, 0x7FFF, 0x44, 0, 0)
 ok(got == [(2, want[0], 0x11, 0x22, 0x33), (5, 0x7FFF, 0x44, 0, 0)],
    f'port loads: {"map" if cnt else "no map"}; S2 id {probe[0]:#x} -> {got[0][1]:#x} via loader 2, out-of-range id unchanged ({got})')
 
+# 13. scenario banks (build 23, cart/banks.c): a portal scene number switches the bank before the
+#     scene loads (table pointer, scene/entry, flags swapped except the shared ones); back again
+c = fresh(5); loads = []
+c.stubs[0x0602CE78] = lambda cpu: (loads.append((cpu.r[4], c.rw(c.rl(0x0602A054) + 0x10), c.rw(c.rl(0x0602A054) + 0x12))), cpu.r.__setitem__(0, 0))
+c.wl(0x060367F4, 0x02400000)                                       # XV_CART (set at boot on the real run)
+bo = struct.unpack_from('>I', df, 0xF0)[0]
+gs = c.rl(0x0602A054); flag = lambda n: c.rb(0x06030FA0 + (n >> 3)) >> (n & 7) & 1
+def setflag(n, v): c.wb(0x06030FA0 + (n >> 3), (c.rb(0x06030FA0 + (n >> 3)) & ~(1 << (n & 7))) | (v << (n & 7)))
+setflag(0x50, 1); setflag(0x110, 1); setflag(0x111, 0); before = c.rl(0x06030260)
+c.ww(gs + 0x10, 0x1C0); c.call(csym['scene_load'], 2)
+if bo:
+    nb, npt = struct.unpack_from('>HH', df, bo)
+    pt = struct.unpack_from('>BBHH', df, bo + 8 + 8 * nb)                 # portal 0x1C0
+    tab = next((struct.unpack_from('>I', df, bo + 8 + 8 * i + 4)[0] for i in range(nb) if df[bo + 8 + 8 * i] == pt[0]), None)
+    bank0 = 0x027E0000 if struct.unpack_from('>I', df, 0x3C)[0] else 0x0602F7D0
+    there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x50), flag(0x110))
+    want = ((2, pt[2], pt[3]), pt[0], 0x02431000 + tab, 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
+    ok(there == want,
+       f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flag {there[4]}')
+    setflag(0x111, 1); c.ww(gs + 0x10, 0x1C1); c.call(csym['scene_load'], 0)
+    back = (c.rb(0x02401000 + 0x6000), c.rl(0x06030260) in (before, bank0), flag(0x50), flag(0x110), flag(0x111))
+    ok(back == (0, True, 1, 1, 1), f'banks: portal 0x1C1 back to bank 0: (bank, table, flag 0x50, 0x110, 0x111 set in bank 2) {back}')
+else:
+    ok(loads == [(2, 0x1C0, 0)] and c.rl(0x06030260) == before and flag(0x50) == 1,
+       f'banks: no bank block, a portal number passes through unchanged ({loads})')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
