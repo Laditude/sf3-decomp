@@ -178,6 +178,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - Monster map sprite id = 0xC8 + X005 alias(monster id) (X007 0x06054E44; alias table pointer
   X005 0x0604141C). MPD header: S3 24 words, S2 22 (`PORT_S2.md` §6–7).
 
+## Work-RAM layout (S3, observed in Beetle states)
+
+- (verified) Stacks: master main stack just below 0x06100000 (frame waits at about 0x060FFAE0);
+  slave stack top about 0x06002000 (idle at 0x06001DE8). SGL work area at 0x060FFC00 (GBR): matrix
+  stack pointer +0x1C, depth +0x20, draw-job queue write pointer +0x48 (each frame from
+  *(0x0602149C) = 0x060EE228). Matrix stack base 0x060F9DA8 (1ST variable 0x060214A8; S3 allows 40
+  levels, S1 20). X005 object pool from 0x060FA000. Below the pool a stack used in interrupt context
+  normally stays within 0x296 bytes; SF3X's work-RAM code sits under it at 0x060F9300-0x060F9D6A.
+- (verified) Interrupt vectors at 0x06000000 (VBR); the V-blank handler entries point at SGL stubs
+  around 0x06000840.
+
 ## Characters and portraits
 
 - (verified) Character records: ids 0-59 at 0x06033BE0 + 0xB0 × id (getter X002 0x0602A3F8, also
