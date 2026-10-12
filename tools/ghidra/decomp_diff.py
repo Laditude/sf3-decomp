@@ -26,8 +26,12 @@ def load(path, name, other):
 
 
 def export(ghidra, java, project_dir, tag, module, addrs, out):
-    lst = os.path.join(out, f'{tag}_{module}.list')
-    open(lst, 'w').write('\n'.join(f'{a:08X}' for a in addrs) + '\n')
+    """addrs: function addresses, or 'all' for every function in the module"""
+    os.makedirs(out, exist_ok=True)
+    lst = 'all'
+    if addrs != 'all':
+        lst = os.path.join(out, f'{tag}_{module}.list')
+        open(lst, 'w', encoding='utf-8').write('\n'.join(f'{a:08X}' for a in addrs) + '\n')
     env = dict(os.environ, JAVA_HOME=java, PATH=os.path.join(java, 'bin') + os.pathsep + os.environ['PATH'])
     cmd = [os.path.join(ghidra, 'support', 'analyzeHeadless.bat'), os.path.abspath(project_dir), f'SF3/{tag}',
            '-process', module, '-noanalysis', '-readOnly', '-scriptPath', HERE,

@@ -178,6 +178,36 @@ class Host:
         open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0))
                                + ch(b'IDAT', zlib.compress(b''.join(rows))) + ch(b'IEND', b''))
 
+    # ---- memory: work RAM-L (0x00200000) and -H (0x06000000), as the core's SYSTEM_RAM block
+    # (L at offset 0, H at 0x100000), stored as little-endian 16-bit words -----------------
+    def _ram(self):
+        L = self.lib
+        L.retro_get_memory_data.restype = C.c_void_p; L.retro_get_memory_size.restype = C.c_size_t
+        return L.retro_get_memory_data(2)
+
+    @staticmethod
+    def _off(addr):
+        a = addr & 0x0FFFFFFF
+        if 0x06000000 <= a < 0x06100000: return 0x100000 + a - 0x06000000
+        if 0x00200000 <= a < 0x00300000: return a - 0x00200000
+        raise ValueError(f'{addr:08X} is not work RAM')
+
+    def read(self, addr, n):
+        base, o = self._ram(), self._off(addr)
+        s, e = o & ~1, (o + n + 1) & ~1
+        raw = bytearray(C.string_at(base + s, e - s)); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
+        return bytes(raw[o - s:o - s + n])
+
+    def write(self, addr, data):
+        base, o = self._ram(), self._off(addr)
+        s, e = o & ~1, (o + len(data) + 1) & ~1
+        cur = bytearray(self.read(addr - (o - s), e - s)); cur[o - s:o - s + len(data)] = data
+        cur[0::2], cur[1::2] = cur[1::2], cur[0::2]
+        C.memmove(base + s, bytes(cur), e - s)
+
+    def r16(self, a): return int.from_bytes(self.read(a, 2), 'big')
+    def r32(self, a): return int.from_bytes(self.read(a, 4), 'big')
+
     def close(self):
         self.lib.retro_unload_game(); self.lib.retro_deinit()
 
