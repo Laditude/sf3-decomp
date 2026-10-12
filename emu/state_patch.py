@@ -204,6 +204,20 @@ def scene_table_writes(blob, df, offs=None):
     return [(0x027E0000, bytes(rows)), (0x06030260, struct.pack('>I', 0x027E0000))]
 
 
+def bank_data_writes(df, image):
+    """Each scenario bank's data file to the cart (0x02700000 + 0x10000 * bank), as cart/banks.c
+    bank_boot does at boot (build 23): bank block at data file +0xF0, 12-byte bank entries."""
+    from iso import Iso
+    bo = struct.unpack_from('>I', df, 0xF0)[0] if len(df) >= 0xF4 else 0
+    if not bo or not image: return []
+    by = {e['dirindex']: e for e in Iso(image).walk()}; iso = Iso(image); out = []
+    for i in range(struct.unpack_from('>H', df, bo)[0]):
+        b, fid = df[bo + 8 + 12 * i], struct.unpack_from('>H', df, bo + 8 + 12 * i + 8)[0]
+        if fid and 0 < b < 4 and fid in by and by[fid]['size'] <= 0x10000:
+            out.append((0x02700000 + 0x10000 * b, iso.read(by[fid]['lba'], by[fid]['size'])))
+    return out
+
+
 def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
     """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
     from iso import Iso
@@ -229,6 +243,7 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
     if debug: writes.append((0x06023A1E, b'\x01'))
     writes += class_shown_writes(blob, df, offs)   # record +0x72, as the game sets it after a load (build 15)
     writes += scene_table_writes(blob, df, offs)   # scene table on the cart, as cart/boot.c does at boot (build 18)
+    writes += bank_data_writes(df, image)          # scenario banks' data files (build 23)
     gfs = ''
     if image:
         base, w, n = gfs_dir_writes(blob, image, offs); writes += w
