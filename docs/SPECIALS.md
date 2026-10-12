@@ -11,7 +11,7 @@ re-read from the binary for this document.
 |---|---|---|---|---|
 | A | **X013 0x06086D18** (PD 0x06086BF4) — verified | 256 × 4 bytes | b0 trigger mask (bit 0 attack, bit 1 counter); b1 min power, or **100 = fixed-power mode**; b2 mid power, or the **element** in fixed mode; b3 max power, or the **fixed power** | power 0x060829F0; candidate list 0x060839D4. Literals 0x06082B0C, 0x06083AA8 (verified). SF3Tools: Unknown1 / DamageCalc / ExtraPow / Pow |
 | B | X013 status lists from 0x0608711C: 0-terminated byte lists of special ids | — | drain 0x0608711C; death, 1 roll 0x06087128; death, 2 rolls 0x06087140; (unused copy 0x06087148); freeze 0x06087150; sleep 0x06087158; slow 0x06087160; paralyse 0x0608716C; charm 0x06087180; confuse 0x06087188; illusion 0x0608719C; antimagic 0x060871AC; poison 0x060871B4; unknown (empty) 0x060871BC; penetrate armour 0x060871C0 (+30% of target DEF); banned for some monster classes 0x060871C8 | membership test 0x06082608; status applied in 0x06083590, **first match only** (order: slow, sleep, confuse, illusion, antimagic, paralyse, poison, charm, ?, freeze) |
-| C | X013 0x060871DC / 0x060871E4 | 2 × 8 | trigger % by number of eligible specials (3/20/30/40/50), attack and counter; plus attacker +0xAA, ±20 friendship, status modifiers, capped at 100 (0x06082CE4) | SF3Tools "Critrate" |
+| C | X013 0x060871DC / 0x060871E4 | 2 × 8 | trigger % by number of eligible specials (3/20/30/40/50), attack and counter; plus attacker +0xAA, **+20 if the attacker's weapon is effective against the defender, −20 the other way round** (X013 0x06081754, called both ways, verified), then support/friendship bonuses (0x060863E4, types 2 and 8) and status modifiers, capped at 100 (0x06082CE4) | SF3Tools "Critrate" |
 | D | X013 0x060827A2… (immediates) | — | which candidate fires: 2 → 40/60, 3 → 30/30/40, 4 → 20/20/25/35 (later slots favoured) | SF3Tools "SpecialChance" |
 | E | **X013 0x06087B0C** (PD 0x060879F8, identical) — verified | 216 × {u16 id, u16 descriptor} | bits 0–7 **effect type** (0–36), bits 8–11 **variant** (0–10 used); missing id = no effect overlay | linear search 0x060869CC (count 0xD7/0xD8 in code); literal 0x06086A08 (verified); result to X014 0x0609D36C |
 | F | **X014 0x0609B164** (PD 0x0609B24C) | 37 × s16 | effect type → EFFECT.BIN slot (69 slots of 0x8000, shared with spells; spells use 0x0609B0D0) | 0x06098F28: `(desc & 0xFF) % 37` |
@@ -73,9 +73,13 @@ variant. New looks need new or modified EFFECT.BIN overlays (SH-2 code), which i
 
 ## 4. Adding specials
 
-1. **Now, no engine change:** edit the 251 existing specials and reuse ids nothing references
-   (a "used by" scan over X033 rows, items and monster records will show which are free; S1/S2/PD
-   specials missing from S3 need ids too).
+1. **Now, no engine change:** edit the 251 existing specials and reuse ids nothing references.
+   Scan of S3 data (X033 stat rows +0x4E..0x59, 143 rows; X002 items with stat type 0x12, 300
+   items; X019 monsters +40..+49): **240 of the 251 are referenced** — 99 by weapons only, 93 by
+   characters only, 24 by monsters only, 24 shared. Never referenced: 0x05, 0x06, 0x07, 0x0C, 0x0D,
+   0x0E, 0x0F, 0x85, 0xB1, 0xB2, 0xB7 (0x0D and 0x0F have hard-coded behaviour; the low ids may
+   too). With the three free ids that leaves **about 9 usable ids**, so new specials in any number
+   need step 2. S1/S2/PD specials missing from S3 need ids as well.
 2. **More than 256 specials (16-bit ids).** Much of the code is already 16-bit (current specials
    at 0x06087EB4/0x06087EB6, u32 candidate buffer with `shll2` indexing, u16 descriptor key, X014
    0x0609D142/0x0609D0BA). What breaks:
