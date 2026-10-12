@@ -31,13 +31,13 @@ def state(n): return os.path.join(STATES, f'GS-9203_V1.001 b10.state{n}')
 
 
 def fresh(n):
-    """State n with this build's SF3X data file, WRAM code and (state 5) X002/X007/X013 edits."""
+    """State n with this build's SF3X data file, WRAM code and (state 5) X002/X003/X007/X013 edits."""
     c, _ = load(state(n))
     c.write_bytes(0x02431000, open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read())
     c.write_bytes(0x060F9300, open(os.path.join(SF3X, 'bin', 'sf3x_wram.bin'), 'rb').read())
     c.wl(0x060367EC, 0x02431000 + c.rl(0x02431000 + 0x0C))          # XV_META for this data file
     if n == 5:
-        for mod, base in (('X002.BIN', 0x0602A000), ('X007.BIN', 0x06054500), ('X013.BIN', 0x06080000)):
+        for mod, base in (('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800), ('X007.BIN', 0x06054500), ('X013.BIN', 0x06080000)):
             for ln in open(os.path.join(OUT, mod + '.DFR'), encoding='utf-8'):
                 f = ln.split(';')[0].strip().split(',')
                 if len(f) == 3 and f[1]: c.write_bytes(base + int(f[0], 16), bytes.fromhex(f[2]))
@@ -133,6 +133,24 @@ ok(hook != 0x0602A0F0 and nfull >= 60 and n == 60 and same and c.read_bytes(buf 
 n4 = c.call(hook, 4, buf); full4 = c.call(0x0602A0F0, 4, big)
 ok(n4 == full4 < 60 and struct.unpack('>h', c.read_bytes(buf + 2 * n4, 2))[0] == -1,
    f'short list ({n4} deployed) keeps its end mark')
+
+# 7. class names (build 15): an extra class's name comes from the data file through the text reader,
+#    the game's classes from the game's messages; the class shown (+0x72) follows the class block
+wsym = {l.split()[2].lstrip('_'): int(l.split()[0], 16) for l in open(os.path.join(SF3X, 'bin', 'symbols.txt'))}
+c = fresh(5)
+def read_msg(mid):
+    c.call(wsym['sf3x_msg_open'], mid)
+    out = ''
+    for _ in range(24):
+        code = c.call(0x060392CC) & 0xFFFF
+        if code == 0: break
+        out += chr(code) if 0x20 <= code < 0x7F else '{%04X}' % code
+    return out
+names = (read_msg(0xB00 + 0x6B), read_msg(0xB00 + 0x20), read_msg(0x19F + 0x20))
+ok(names[0] == 'Swordmaster' and names[1] == names[2] == 'Hero', f'class names read: {names}')
+c.call(wsym['sf3x_class_refresh_all'])
+shown = [c.rb(0x06033BE0 + 0xB0 * i + 0x72) for i in (0, 7, 31)]
+ok(shown == [0x20, 0x6B, 0x6C], f'class shown after a load: Synbios/Julian/Gracia {[hex(x) for x in shown]}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
