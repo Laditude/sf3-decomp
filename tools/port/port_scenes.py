@@ -55,6 +55,12 @@ SOURCES = {
                faces=dict(table=0x06075754, n=256, npc=0x0602CD14),   # X022 face files, X002 NPC faces
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
+    # S1 (US V1.001): scene files in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3); battles not yet;
+    # monster stats (X019) not yet decoded (battles); character names in every bank at 0x137 (no X5JINMEI)
+    'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
+               stats=0, prefix='_1', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
+               names_bank=('X5ASPI_1.BIN', 0x137), charmap={},
+               faces=dict(table=0x060755BC, n=256, npc=0x0602B20C)),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
 }
@@ -192,9 +198,15 @@ def main():
         x1n, x5n = by[row['x1']]['name'], by[row['x5']]['name']
         kind, fstart, _ = fam[x5n]
         if kind == 'outlier':
-            rep.append(f'SKIPPED S2 scene {r} ({x1n}): {x5n} has its own layout (not ported automatically)')
+            rep.append(f'SKIPPED {tag} scene {r} ({x1n}): {x5n} has its own layout (not ported automatically)')
             continue
-        orig = read(row['x1'])
+        if SRC.get('layout'):                       # S1: scene files converted to S3's layout first
+            lp = os.path.join(a.work, tag, SRC['layout'], x1n)
+            if not os.path.exists(lp):
+                rep.append(f'SKIPPED {tag} scene {r} ({x1n}): not converted (battle scene)'); continue
+            orig = open(lp, 'rb').read()
+        else:
+            orig = read(row['x1'])
         hi = len(banks[x5n].strings)
         dia = x5refs.scan_scene(orig, X1BASE, fstart, hi, SRC['curmsg'])
         low = x5refs.scan_scene(orig, X1BASE, 1, fstart, SRC['curmsg'])
@@ -207,9 +219,10 @@ def main():
             if s_ not in sites: rep.append(f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} ({s_["use"]}) left alone')
         names = place_names(orig)
         need[x5n] |= {s_['value'] for s_ in sites if s_['value'] < fstart} | {v for o, v in names if v < fstart}
-        info.append((r, row, x1n, x5n, sites, names))
+        info.append((r, row, x1n, x5n, sites, names, orig))
     # character names in dialogue (code 0x11): for the unified roster (charmap.name_codes)
-    nm_src = charmap.names(banks['X5JINMEI.BIN']) if SRC.get('charmap') else None
+    nb, nbase = SRC.get('names_bank', ('X5JINMEI.BIN', charmap.NAME_BASE))
+    nm_src = charmap.names(banks[nb], nbase) if 'charmap' in SRC else None
     nm_dst = charmap.names(x5lib.X5(s3x5['X5JINMEI.BIN'], 'X5JINMEI.BIN')) if nm_src else None
     # pass 2: banks (S3 shared part, the bank's dialogue at the S3 family start, then S2 shared-range
     # strings the scenes use that S3's shared part lacks); id maps
@@ -240,7 +253,7 @@ def main():
         rep.append(f'{x5n}: {kind} bank, dialogue 0x{fstart:X}.. shift {shift:+d}; shared-range ids '
                    + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes')
     # pass 3: scene files
-    for r, row, x1n, x5n, sites, names in info:
+    for r, row, x1n, x5n, sites, names, orig in info:
         if x1n not in done:
             rp = os.path.join(a.work, 'port', tag, x1n)
             if not os.path.exists(rp): raise SystemExit(f'{rp}: run retarget.py WORK {x1n} first')
@@ -258,11 +271,11 @@ def main():
             literal_ids.update(f_['src_id'] for f_ in rj.get('files', []) if isinstance(f_.get('src_id'), int))
             # ids the flow analysis loses where branches merge before one loader call (HQ: ENEMYS.CHP
             # or ENEMYS2.CHP): a sprite file's id loaded straight into r4 near a loader literal
-            ol = list(x5refs.literal_loads(read(row['x1']), X1BASE))
+            ol = list(x5refs.literal_loads(orig, X1BASE))
             lpc = [o_ for o_, r_, a_, v_, z_ in ol if z_ == 4 and v_ in SRC_LOADERS]
             for o_, r_, a_, v_, z_ in ol:
                 if r_ == 4 and v_ in sprite_ids and any(abs(o_ - q) < 0x200 for q in lpc): literal_ids.add(v_)
-            for s_ in x5refs.scan_scene(read(row['x1']), X1BASE, 2, len(by) + 2, SRC['curmsg']):
+            for s_ in x5refs.scan_scene(orig, X1BASE, 2, len(by) + 2, SRC['curmsg']):
                 if s_['use'] == 'arg r4' and s_['target'] in SRC_LOADERS: literal_ids.add(s_['value'])
             done[x1n] = bytes(d)
             rep.append(f'{x1n}: {len(sites)} message ids in code, {len(names)} place names')
@@ -371,7 +384,7 @@ def main():
                 k = next(k for k in range(168, 300) if tab[k] is None); tab[k] = s3t[g]
             lpairs.append((g, k))
         tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
-        npc = x002[fz['npc'] - 0x0602A000:]
+        npc = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
         o = 0
         while struct.unpack_from('>h', npc, o)[0] != -1: o += 4
         npc = npc[:o + 4]

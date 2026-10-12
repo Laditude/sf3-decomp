@@ -1,0 +1,94 @@
+# Porting Scenario 1 (started 12 Oct 2026)
+
+Scenario 1 (US release MK-81383 V1.001, the translated disc in `tools/text/x5lib.py` DISCS) becomes
+scenario bank 1, as S2 became bank 2 (`PORT_S2.md`). S1's engine is older than S2's and differs more
+from S3's: scene files load elsewhere, their headers differ, warps live in X002, battles use bigger
+tables, and some engine functions S1's scenes call are gone from S3. Background: `S1_S2_GAPS.md`,
+`PORTING_S1_S2.md`.
+
+## 1. Character ids (decided 12 Oct 2026: option A)
+
+S1 numbers its party as S3 does (Synbios's force 0x00-0x13, and the S2/S3 characters it shares:
+Gracia 0x1F, Rogan, Edmund, Honesty, Produn, Spiriel, Jane). It gives 26 ids that S3 assigns to party
+members (mostly Medion's force) to its own people. The census (`s1census`, all 169 scene files and 82
+dialogue banks; S1 calls translated to S3 slots):
+
+| Use | Ids |
+|---|---|
+| Names in dialogue only (code 0x11) | 0x19 Conrad, 0x1C Tristus, 0x1D Margaret, 0x1E Algernon, 0x20 Wilmer, 0x21 Braff, 0x22 Garvin, 0x26 Bulzome, 0x27 Saraband, 0x28 Elbesem, 0x2B Imperial, 0x2C Republic, 0x2D Empire, 0x2E Malorie, 0x2F Flagard, 0x30 Palsis, 0x34 Vandal |
+| Cutscene actors | 0x18 Benetram (X1ASPI_H, X1END3, X1Z_AS), 0x39 "PC58" (the same three files), 0x23 Titan and 0x25 Domaric (X1CHOU00 actor list) |
+| Battle units | none: S1's 43 battle tables place only Synbios's force as guests (0x04, 0x06, 0x07, 0x0A, 0x12) |
+| Unused | 0x33 PC52, 0x36-0x38 PC55-57, 0x3A PC59 |
+
+Decision (Chris): **each story character gets its own id**, never one of S3's party ids, so every
+character keeps one id across scenarios. Renumbering S3's Medion force instead was considered and
+rejected: ids 0-59 are the engine's characters (cutscene actors, portraits by id, force values,
+menus); Medion's force appears throughout S3 and S2 (Medion's name alone 3,686 times in S2's text)
+and the working S2 port uses the same ids.
+
+Plan:
+- Names in dialogue: the port writes S1's names out as text (`charmap.name_codes`, as for S2).
+- The four cutscene actors become NPC actors with their own sprite, portrait (the bank's face table,
+  `PORT_S2.md` §13) and name; their actor references in those scenes are renumbered.
+- Story characters that later fight or join (and S1/S2's shared ones: Garvin and Domaric are S1
+  0x22/0x25 and S2 0x2F/0x2E) get SF3X extension ids (60-126), one per character for all scenarios.
+
+## 2. Scene file layout (`tools/port/s1layout.py`)
+
+- S1 loads scene files at **0x0605F000** (S3 0x0605E000).
+- **Field header: 7 slots** (0 init, 1 talk table, 2 actor placement, 3 entry points, 4 scene-start
+  event, 5/6 object lookup). S3 has 9: it adds warps (slot 2) and place names (slot 8). Found by the
+  header offsets each engine module reads (S1: +0x18 by X008/X012, +0x24 X007/X008 …).
+- **Warps**: one table in S1's X002 (0x0602DBB8, 785 words, 154 sections headed by the scene number),
+  read by S1's resolver 0x0602A630, which is S3's 0x0602C6F8 with the table pointer taken from X002
+  instead of the scene header. Same word format.
+- **Battle header: 31 slots**, battle tables through +0x18 (S3 +0x24), up to 72 units (S3 52).
+- Scene table: S1 X002 offset 0x47A4, 173 rows in S3's 16-byte layout.
+
+The converter builds S3's header, then the scene's warp sections and an empty place-name list, then
+S1's body; every pointer into the scene (code literals, data words, header slots by number) moves
+with it (−0xFE0 or so; the scene's work memory past its end keeps its place relative to the body).
+All 133 field scenes convert (13,153 code literals and 7,299 data words relocated); battles (35
+files) not yet. Output: `WORK/S1/X1S3`, which `retarget.py --src S1` reads.
+
+## 3. Engine references (`retarget.py --src S1`, `xlate_S1_S3.json`)
+
+S1 → S3 address map: S1's X002 loads at 0x06028800 (S3 0x0602A000), X003 0x06034B00 (0x06036800),
+X005 0x0603DC00 (0x0603C900), X007/X008 0x06056000 (0x06054500); X022 renumbers 66 of its 90 slots.
+Of 23,043 engine references in the 133 field scenes, 22,701 map (98.5%). The rest are S1 engine
+functions and data S3 no longer has:
+
+| S1 reference | Uses | What it is |
+|---|---|---|
+| X005 slot 5 (0x0603ED48) | 136 calls, every field scene | set an object's script: obj+0 = script, clears +4, +95, +99, +100 (and the sprite's +67) |
+| X008 slot 18 (0x0605B700) | 50 calls, 18 scenes | — |
+| X008 slot 21 (0x060574D4) | 14 | — |
+| X008 slot 10 (data, 0x0605C250) | 11 | an X008 table scenes read (sprite file streaming) |
+| X002 slot 73 (0x0602A27C) | 16 | — |
+| X024 slot 5 | 13 | — |
+| X022 slot 11 (0x0607082C) | 11 | — |
+| X003 slot 10 (0x060357CC) | 10 | — |
+| 1ST 0x06011B68 | 22 (low confidence) | — |
+
+**Transplants** (`tools/port/transplant.py`): such functions are copied from S1's module into the
+bank's cartridge data with their own references translated (and callees with no S3 counterpart
+copied too). All of the above are small leaf functions without branches out of their code (22-164
+bytes; 648 bytes together). Still to map by hand: the S1 engine data some of them touch (X008 work
+memory 0x0605C660 and 0x0605E400, a low-RAM buffer at 0x002E8000, an X003 reference).
+
+## 4. Port (`port_scenes.py --src S1`)
+
+S1 source settings: scene table above, current-message global 0x06022144, system window X003 slot
+14 (0x06034BA8), monster names from bank string 0x44A (142 monsters), character names at 0x137 in
+every bank (no X5JINMEI), loader thunk source 1, prefix `_1`, bank 1. Faces: S1's X022 table
+0x060755BC (256 entries, characters below 120, NPC faces from 120) and NPC table X002 0x0602B20C,
+through the bank face numbering of `PORT_S2.md` §13. Battles, monster stats and S1's MPD format are
+not handled yet.
+
+## 5. Next
+
+1. First S1 scene running in S3 (Aspia castle hall, S1 row 128): transplants wired into the port,
+   then the smoke test over all field scenes.
+2. The cutscene actors of §1.
+3. Battles: 72-slot tables to S3's layout, terrain tables, S1's X012 slots (`S1_S2_GAPS.md` A2),
+   monster bank 1.

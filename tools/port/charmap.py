@@ -186,9 +186,10 @@ NAME_CODE = 0x11                                    # dialogue: name of characte
 NAME_BASE = 0x13A                                   # X5JINMEI: character names from id 0
 
 
-def names(x5jinmei):
-    """character names 0-59 of a disc's X5JINMEI (x5lib.X5) as code tuples"""
-    return [tuple(c for c in x5jinmei.strings[NAME_BASE + i] if c) for i in range(60)]
+def names(bank, base=NAME_BASE):
+    """character names 0-59 of a disc's name bank (x5lib.X5; S2/S3 X5JINMEI at 0x13A, S1 every bank at
+    0x137) as code tuples"""
+    return [tuple(c for c in bank.strings[base + i] if c) for i in range(60)]
 
 
 def name_codes(codes, src_names, dst_names, cmap):

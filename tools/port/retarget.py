@@ -317,11 +317,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('work'); ap.add_argument('scenes', nargs='*'); ap.add_argument('--all', action='store_true')
     ap.add_argument('--out'); ap.add_argument('--min-conf', type=float, default=0.6)
-    ap.add_argument('--src', default='S2', help='source disc tag: S2 or PD (WORK/<src>, xlate_<src>_S3.json)')
+    ap.add_argument('--src', default='S2', help='source disc tag: S2, PD or S1 (WORK/<src>, xlate_<src>_S3.json; S1 scenes from WORK/S1/X1S3)')
     o = ap.parse_args()
     out = o.out or os.path.join(o.work, 'port', o.src); os.makedirs(out, exist_ok=True)
     p = Port(o.work, o.min_conf, o.src)
-    sdir = os.path.join(o.work, o.src, 'X1')
+    sdir = os.path.join(o.work, o.src, 'X1S3' if o.src == 'S1' else 'X1')   # S1: s1layout.py's S3-layout copies
     # loaders: every 1ST function some S2 scene passes a module id to
     seen = collections.Counter()
     for fn, path in scene_files(sdir):
