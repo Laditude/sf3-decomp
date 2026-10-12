@@ -1,0 +1,78 @@
+# Scenes (event compiler)
+
+Each folder here is one scene or event, built into the unified disc by `tools/scenes/build_scenes.py`
+(the `scenes` step of `tools/build_unified.py`). A scene starts from an existing Scenario 3 room or
+town (its map, sprites, music, NPCs and its own scripts), and adds actors, talk events, scene-start
+events and dialogue. Nothing from the game's discs is stored here: the build reads the base scene from
+your own S3 disc.
+
+## Files
+
+```
+scenes/<name>/scene.json   what the scene is built from and what it adds
+scenes/<name>/text.txt     its dialogue
+scenes/<name>/*.c          its events (C, using scenes/sdk/sf3.h)
+```
+
+`scene.json`:
+
+| Key | Meaning |
+|---|---|
+| `scene` | the new scene's number in Scenario 3's scene table (170 on; 169 is a test row) |
+| `base` | the S3 scene row it starts from (map, sprites, NPCs, scripts, dialogue bank) |
+| `actors` | NPCs to add: `name`, `sprite` (a sprite id from the room's sheet, e.g. one of the base NPCs'), `x`, `y`, `z` (16.16 fixed: `0x02700000` = 624 units; a map cell is 32 units), `angle` (`0x4000` = 90°), `script` (`"base"` = the base NPCs' idle script) |
+| `talk` | `{actor, call}`: talking to the actor runs the C function `call` |
+| `on_enter` | a C function run when the scene starts (after the base scene's own start event) |
+| `row` | overrides for the scene row: `location` (decides the place-name banner), `music`, … |
+| `text` | the dialogue file (default `text.txt`) |
+| `sources` | the C files |
+| `test` | `true`: test builds only |
+
+`text.txt`: one message per `@label`; the build names it `MSG_label` for the C code.
+
+```
+@greet
+First line of the window.
+Second line.
+
+An empty line starts a new page.{pause} {pause} pauses.
+```
+
+## Events in C
+
+```c
+#include "sf3.h"
+#include "scene_gen.h"              // ACTOR_<name>, MSG_<label>
+
+void talk_veteran(void)
+{
+    cutscene_begin();               // every event that talks or moves actors runs in a cutscene
+    actor_turn_toward(ACTOR_VETERAN, LEADER);
+    say_lines(ACTOR_VETERAN, MSG_greet, 1);
+    if (ask_yes_no(ACTOR_VETERAN)) {
+        say_lines(ACTOR_VETERAN, MSG_yes, 1);
+        join_force(0x30);           // "{name} the {class} joins the force!"
+        flag_set(0xF80);
+    }
+    cutscene_end();
+}
+```
+
+The calls available so far are in `scenes/sdk/sf3.h`: flags, cutscene bracket, dialogue (`say`,
+`say_keep`, `say_lines`), yes/no, actors (turn, animate, emote, walk), fades, waits, sound, join,
+items. Every engine function the game's own scenes use is documented in `docs/SCENE_API.md`; more
+wrappers are added as scenes need them.
+
+**Flags:** SF3Sync's own event flags start at 0xF80 (Scenario 3 uses up to 0xF11).
+
+## Building and testing
+
+`python -I tools/build_unified.py WORK IMAGE --test-roster --debug-patch <patch> --steps scenes,sf3x,image`
+rebuilds the scenes, the SF3X data (scene rows, portals) and the test disc. Test scenes are reached
+through test portals in `patches/sf3x/campaign.json` (`test_recruit`: portal 0x1C5).
+
+## Example: `test_recruit`
+
+An Aspia castle room (S3 row 78) as scene 170 with an old soldier who asks to join; on Yes, Leon
+joins the force. Checked in the emulator (12 Oct 2026): the dialogue, the Yes/No choice, the join
+message and jingle, the flag and Leon's force membership.

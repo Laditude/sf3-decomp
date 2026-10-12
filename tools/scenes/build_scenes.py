@@ -1,0 +1,201 @@
+"""SF3Sync event compiler: build the scenes under scenes/ into scene files for the unified disc.
+
+    python -I build_scenes.py OUT [--base-count N] [--only NAME,...] [--scenes DIR]
+
+Each scenes/<name>/ holds scene.json, text (text.txt) and C sources. A scene starts from a base scene
+of Scenario 3 (its scene-table row number): its scene file, dialogue bank, map, sprites and music. The
+build reads those from the player's S3 disc (tools/text/x5lib.py DISCS), adds the scene's actors, talk
+entries and messages, compiles its C code with sh-gcc against scenes/sdk/sf3.h and appends it after
+the base scene's file and the memory the base scene uses past its end (scene files end below
+0x06068000, where X011/X021 load). The header's talk table (slot 1) and actor list (slot 3) are
+re-pointed at the new tables.
+
+scene.json:
+  scene      new row number in Scenario 3's bank (170 on; 169 is scenes_ext.json's test row)
+  base       S3 scene row the scene starts from
+  actors     [{name, sprite, x, y, z, angle, script ("base" = the base scene's first actor's)}]:
+             placed after the base actors; ACTOR_<name> is its actor id
+  talk       [{actor, call}]: talking to the actor runs the C function `call` (void, no arguments)
+  on_enter   a C function run when the scene starts, after the base scene's own start event (it runs
+             before the engine fades the scene in: call fade_in() before showing anything)
+  row        overrides for the scene-table row (location, music, mpd, chr, ...); the location id
+             decides the place-name banner shown when the player arrives from another location
+  text       messages, one per "@label" (MSG_<label> = its id): a line break is a line break, an
+             empty line starts a new page, {pause} pauses, other {XXXX} codes pass through
+  sources    C files (they include sf3.h and the generated scene_gen.h)
+  test       true: test builds only
+
+Writes OUT/mod/ (files _ZS<scene>.BIN and _ZT<scene>.BIN, ids from --base-count + rank, as
+build_disc appends them after the other added files), OUT/scenes.json (rows for build_sf3x.py
+--port) and OUT/report.txt.
+"""
+import os, sys, json, struct, argparse, subprocess, tempfile, shutil, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..', '..')
+sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
+from iso import Iso
+import x5lib
+
+TOOLCHAIN = os.environ.get('SF3_TOOLCHAIN', 'P:/Projects/Modding - SF3 Project/Toolchain/sh-gcc-14.2.0')
+CC = os.path.join(TOOLCHAIN, 'sh2eb-elf', 'bin', 'sh2eb-elf-')
+CFLAGS = ['-m2', '-mb', '-Os', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fno-tree-loop-distribute-patterns',
+          '-fno-pic', '-fomit-frame-pointer', '-Wall', '-Wno-unused-function']
+B = 0x0605E000
+LIMIT = 0x06068000                 # X011 / X021 load address: scene files end below it
+S3_TABLE, S3_ROWS = 0x57D0, 169    # scene table in S3's X002
+COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
+num = lambda v: int(v, 0) if isinstance(v, str) else int(v)
+
+
+def tool(name): return CC + name + ('.exe' if os.name == 'nt' else '')
+
+
+def run(cmd, cwd=None):
+    env = dict(os.environ); env['PATH'] = os.path.dirname(CC) + os.pathsep + env.get('PATH', '')
+    r = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+    if r.returncode: raise SystemExit(' '.join(os.path.basename(c) for c in cmd[:1]) + ' failed:\n' + r.stdout + r.stderr)
+    return r.stdout
+
+
+def text_messages(path):
+    """[(label, codes)] from a text file: '@label' starts a message; '#' lines are comments."""
+    msgs, cur = [], None
+    for line in open(path, encoding='utf-8').read().splitlines():
+        if line.startswith('#'): continue
+        if line.startswith('@'):
+            cur = [line[1:].strip(), []]; msgs.append(cur); continue
+        if cur is not None: cur[1].append(line)
+    out = []
+    for label, lines in msgs:
+        while lines and not lines[-1].strip(): lines.pop()
+        text, prev_blank = '', False
+        for i, l in enumerate(lines):
+            if not l.strip(): prev_blank = True; continue
+            if text: text += '{0001}' if prev_blank else '{0003}'
+            text += l.rstrip(); prev_blank = False
+        text = text.replace('{pause}', '{0005}') + '{0002}'
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', label): raise SystemExit(f'{path}: bad label @{label}')
+        out.append((label, x5lib.text_to_codes(text)))
+    return out
+
+
+def build_one(sdir, cfg, iso, by, x002, rep):
+    name = os.path.basename(sdir)
+    row = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(cfg['base']))))
+    x1 = bytearray(iso.read(by[row['x1']]['lba'], by[row['x1']]['size']))
+    x5 = x5lib.X5(iso.read(by[row['x5']]['lba'], by[row['x5']]['size']), by[row['x5']]['name'])
+    rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
+    if rl(B) != 0xD001402B: raise SystemExit(f'{name}: base scene {cfg["base"]} has no field header')
+    end = B + len(x1)
+    # the base scene's tables
+    talk_at, actor_at = rl(B + 0x0C), rl(B + 0x24)
+    talk = []
+    a = talk_at
+    while rl(a) != 0xFFFF0000: talk.append(x1[a - B:a - B + 12]); a += 12
+    actors, a = [], actor_at
+    while struct.unpack_from('>h', x1, a - B)[0] != -1: actors.append(x1[a - B:a - B + 24]); a += 24
+    base_script = struct.unpack_from('>I', actors[0], 4)[0] if actors else 0
+    start5 = rl(B + 0x3C + 8)                        # header slot 5 (stub at +0x3C): the scene-start event
+    # memory the base scene uses past its file (its zero-initialised data): literals pointing there
+    post = [v for v in (struct.unpack_from('>I', x1, i)[0] for i in range(0, len(x1) - 3, 2)) if end <= v < LIMIT]
+    origin = ((max([end] + post) + 0x400) + 0xFF) & ~0xFF
+    # actor ids: the base list's non-character entries are 61, 62...; then ours
+    next_id = 61 + sum(1 for e in actors if struct.unpack_from('>h', e, 0)[0] > 59)
+    ids, new_actors = {}, []
+    for ac in cfg.get('actors', []):
+        code = num(ac['sprite'])
+        if code <= 59: ids[ac['name']] = code
+        else: ids[ac['name']] = next_id; next_id += 1
+        scr = base_script if ac.get('script', 'base') == 'base' else num(ac['script'])
+        new_actors.append(struct.pack('>hHIiiiHH', code, num(ac.get('cond', 0xFFFF)), scr, num(ac['x']),
+                                      num(ac.get('y', 0)), num(ac['z']), num(ac.get('angle', 0)), 0))
+    # messages
+    msgs = text_messages(os.path.join(sdir, cfg.get('text', 'text.txt'))) if cfg.get('text', 'text.txt') else []
+    first = len(x5.strings)
+    strings = [list(s) for s in x5.strings] + [list(c) for _, c in msgs]
+    x5data = x5lib.encode(strings, x5.font_base, x5.font_kanji, check=False)
+    if len(x5data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{name}: dialogue bank too big ({len(x5data)} bytes)')
+    # generated sources
+    tmp = tempfile.mkdtemp(prefix='sf3scene_')
+    try:
+        h = ['/* generated by tools/scenes/build_scenes.py from scene.json and the text file */', '#pragma once']
+        h += [f'#define ACTOR_{n} {v}' for n, v in ids.items()]
+        h += [f'#define MSG_{lab} 0x{first + i:X}' for i, (lab, _) in enumerate(msgs)]
+        open(os.path.join(tmp, 'scene_gen.h'), 'w').write('\n'.join(h) + '\n')
+        calls = sorted({t['call'] for t in cfg.get('talk', [])} | ({cfg['on_enter']} if cfg.get('on_enter') else set()))
+        words = lambda b: ', '.join(f'0x{x:08X}' for x in struct.unpack(f'>{len(b) // 4}I', b))
+        g = ['#include "sf3.h"', '#include "scene_gen.h"'] + [f'extern void {c}(void);' for c in calls]
+        g += ['#define TBL __attribute__((section(".text.tables"), aligned(4), used))',
+              'const u32 scene_talk_table[] TBL = {']
+        g += ['    ' + words(e) + ',' for e in talk]
+        for t in cfg.get('talk', []):
+            g.append(f'    ACTOR_{t["actor"]}, 0x{num(t.get("cond", 0xFFFF)):04X}0000, (u32)&{t["call"]},')
+        g += ['    0xFFFF0000, 0, 0', '};', 'const u32 scene_actor_table[] TBL = {']
+        g += ['    ' + words(e) + ',' for e in actors + new_actors]
+        g += ['    0xFFFF0000, 0, 0, 0, 0, 0', '};']
+        if cfg.get('on_enter'):                  # header slot 5 (scene start): the base's, then ours
+            g += [f'void scene_start(void) {{ ((void (*)(void))0x{start5:08X})(); {cfg["on_enter"]}(); }}']
+        open(os.path.join(tmp, 'scene_gen.c'), 'w').write('\n'.join(g) + '\n')
+        ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
+        open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
+        srcs = [os.path.join(tmp, 'scene_gen.c')] + [os.path.join(sdir, s) for s in cfg.get('sources', [])]
+        inc = ['-I', os.path.join(ROOT, 'scenes', 'sdk'), '-I', tmp, '-I', sdir]
+        libgcc = run([tool('gcc'), '-m2', '-mb', '-print-libgcc-file-name']).strip()
+        elf = os.path.join(tmp, 'scene.elf')
+        run([tool('gcc')] + CFLAGS + inc + srcs + ['-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
+        blob_path = os.path.join(tmp, 'scene.bin')
+        run([tool('objcopy'), '-O', 'binary', '-j', '.text', elf, blob_path])
+        blob = open(blob_path, 'rb').read()
+        syms = {}
+        for line in run([tool('nm'), elf]).splitlines():
+            p = line.split()
+            if len(p) == 3: syms[p[2].lstrip('_')] = int(p[0], 16)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if origin + len(blob) > LIMIT: raise SystemExit(f'{name}: code ends at 0x{origin + len(blob):08X}, past 0x{LIMIT:08X}')
+    x1 += bytes(origin - end) + blob
+    struct.pack_into('>I', x1, 0x0C, syms['scene_talk_table'])
+    struct.pack_into('>I', x1, 0x24, syms['scene_actor_table'])
+    if cfg.get('on_enter'): struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
+    rep.append(f'{name}: scene {cfg["scene"]} from S3 row {cfg["base"]} ({by[row["x1"]]["name"]}, {by[row["x5"]]["name"]}); '
+               f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
+               f'{len(new_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
+               f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)')
+    return row, bytes(x1), x5data
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('out'); ap.add_argument('--base-count', type=int); ap.add_argument('--only')
+    ap.add_argument('--scenes', default=os.path.join(ROOT, 'scenes')); ap.add_argument('--no-test', action='store_true')
+    a = ap.parse_args()
+    iso = Iso(x5lib.DISCS['S3']); files = list(iso.walk()); by = {e['dirindex']: e for e in files}
+    x002e = next(e for e in files if e['name'] == 'X002.BIN'); x002 = iso.read(x002e['lba'], x002e['size'])
+    base_count = a.base_count or max(by) + 1
+    names = sorted(d for d in os.listdir(a.scenes) if os.path.exists(os.path.join(a.scenes, d, 'scene.json')))
+    if a.only: names = [n for n in names if n in a.only.split(',')]
+    built, rep, cfgs = [], [], {}
+    for n in names:
+        cfg = json.load(open(os.path.join(a.scenes, n, 'scene.json'), encoding='utf-8'))
+        if a.no_test and cfg.get('test'): continue
+        row, x1, x5 = build_one(os.path.join(a.scenes, n), cfg, iso, by, x002, rep)
+        built.append((num(cfg['scene']), row, x1, x5)); cfgs[num(cfg['scene'])] = cfg
+    mod = os.path.join(a.out, 'mod'); os.makedirs(mod, exist_ok=True)
+    for f in os.listdir(mod): os.remove(os.path.join(mod, f))
+    out_files = {}
+    for sc, row, x1, x5 in built:
+        out_files[f'_ZS{sc:04X}.BIN'] = x1; out_files[f'_ZT{sc:04X}.BIN'] = x5
+    fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
+    for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
+    rows = []
+    for sc, row, x1, x5 in built:
+        r = dict(row); r['x1'] = fid[f'_ZS{sc:04X}.BIN']; r['x5'] = fid[f'_ZT{sc:04X}.BIN']
+        r.update({k: num(v) for k, v in cfgs[sc].get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
+        rows.append(dict(scene=sc, note=f'compiled scene {sc}', **r))
+    json.dump({'rows': rows}, open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
+    open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
+    print('\n'.join(rep)); print(f'{len(built)} scenes, files {", ".join(f"{k}={v}" for k, v in sorted(fid.items()))}')
+
+
+if __name__ == '__main__':
+    main()
