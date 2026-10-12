@@ -100,5 +100,13 @@ bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
 - **Battle music by monster:** S2's per-monster table (X007 0x0605D510, 192 bytes) becomes S3's
   (monster, music) pair list (85 pairs, 0xFF end) in the bank data; the same hook points X007's
   literal 0x06056750 at it. The party table stays S3's (S2 indexes its own differently).
-- **Not yet:** sprites, HUD figures, models, portraits and the other side tables in the inventory
-  above (research: `docs/MONSTER_GRAPHICS_S2.md`), S2's hard-coded special cases.
+- **Map sprites, sprite sets, HUD figures** (`docs/MONSTER_GRAPHICS_S2.md` 4.1–4.2, 4.5): bank data
+  version 3 carries S2's sprite alias (34 pairs), HUD-figure and sprite-set tables (X007) and the
+  merged ids of S2's ENEMY.CHP / ENEMYS.CHP / ENEMYS2.CHP. `bank_battle_start` (called from the
+  `x007_preload` hook on every battle entry, fresh or resumed) points X005's alias word and X007's
+  table / file-id words at them, and puts S3's alias back in other banks; the music list moved
+  there too. SF3X's own look code (`battle.c`, `facegen.c`) reads S3's alias directly
+  (`s3_mon_sprite`). Checked: the words are set in S2 battle 202 (test_states.py 26/26).
+- **Open:** in S2 battle 202, after the intro's last choice the screen stays black (display on,
+  units placed with S2 stats, CPU in the frame wait) with or without the graphics tables: not yet
+  understood. Combat models and portraits (4.3–4.4) are not done; S2's hard-coded special cases.
