@@ -39,8 +39,10 @@ new no-weapon fighter on Monk/Master Monk.
   apply: monster checks read +0x78 only.
 - `characters`: S3 names (0–59) or extension-character names/ids (61–126). A tier entry is a new
   class name, a game class id (`"0x21"`), or `null` (the game's).
-- `"test": true` on a class or assignment: test-roster builds only. The two current entries are
-  placeholders until the real class list is written.
+- `"test": true` on a class or assignment: test-roster builds only.
+- Since 12 Oct 2026 both lists come from the roster sheet (`patches/sf3x/roster.csv` →
+  `tools_roster.py`): 167 class names on the sheet, 82 of them game classes, 83 new (0x6B–0xBD), so
+  66 ids remain. Names over 14 characters go through the script's `SHORT` table (provisional).
 
 ## Patched displays (all verified against the S3 binaries; DFR old bytes checked at build)
 

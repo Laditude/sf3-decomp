@@ -371,5 +371,22 @@ banked = struct.unpack_from('>I', df, 0xF0)[0] != 0
 ok(not banked or res == [(1120, 259, 180, 0x02721000), (0xED, 123, 0xF0, 0x0602D3B0)],
    f'portraits: bank 2 (face 120 file, tier-2 char 3, leader, NPC table) {res[0]}; bank 0 {res[1]}')
 
+# 20. dialogue faces 300-511 (build 31, cart/faces.c): with X022 in memory faces_sync points X022's
+#     four table literals and four limits at the cart table; the data file's +0xF8 block fills 300+
+c = fresh(7)
+x022_in = c.rl(0x060765B0) == 0xED and c.rl(0x06074CB4) == 0x060765B0
+dsize = c.rl(0x02431000 + 8); at = (dsize + 3) & ~3
+c.write_bytes(0x02431000 + at, struct.pack('>HH', 300, 1) + c.read_bytes(0x060765B0 + 12 * 3, 12))
+c.wl(0x02431000 + 0xF8, at)
+c.call(csym['faces_sync'])
+lits = [c.rl(a) for a in (0x06073D60, 0x06074C30, 0x06074CB4, 0x06074D3C)]
+lims = [c.rw(a) for a in (0x0607391A, 0x06074C2A, 0x06074CB0, 0x06074D36)]
+st = [c.call(0x06074C44, f) & 0xFFFFFFFF for f in (3, 300, 301, 511, 512)]
+same3 = c.read_bytes(0x02562000 + 12 * 300, 12) == c.read_bytes(0x060765B0 + 12 * 3, 12)
+ok(x022_in and lits == [0x02562000] * 4 and lims == [511] * 4 and same3 and st[1] != 0xFFFFFFFF
+   and st[2] == st[3] == 0xFFFFFFFF and st[4] == 0xFFFFFFFD,
+   f'dialogue faces: X022 in memory {x022_in}, literals {[hex(x) for x in lits]}, limits {lims}, '
+   f'state of faces 3/300/301/511/512 {[hex(x) for x in st]}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

@@ -145,10 +145,44 @@ class Module:
                         pass
                 if ins.kind in ('br', 'ret', 'jumpr'):
                     if ins.kind == 'br': todo.append(ins.target)
+                    if ins.mn == 'jmp' and ins.ops == '@r0':        # a switch: its cases are code too
+                        for t, at in self.switch_table(pc):
+                            todo.append(t); lits[at] = 2
                     if self.inside(pc + 2): code.add(pc + 2)  # delay slot
                     break
                 pc += 2
         return code, lits, calls
+
+    def switch_table(self, pc):
+        """GCC's switch at a `jmp @r0` (pc): mova @(T),r0; mov.w @(r0,rN),rN; add rN,r0; jmp @r0, the
+        index bounded before it by `mov #n,rA` ... `cmp/hi rA,rB` (n + 1 cases). -> [(case address,
+        table entry address)], [] for anything else."""
+        if not all(self.inside(pc - k) for k in (2, 4, 6)): return []
+        mova, ld, add = (decode(self.w(pc - k), pc - k) for k in (6, 4, 2))
+        if mova.mn != 'mova' or ld.mn != 'mov.w' or not ld.ops.startswith('@(r0,') or add.mn != 'add': return []
+        rn = ld.ops.split(',')[-1]
+        if add.ops != f'{rn},r0': return []
+        n = None
+        for k in range(8, 40, 2):                  # the bound: cmp/hi rA,rB with rA = #n
+            x = decode(self.w(pc - k), pc - k) if self.inside(pc - k) else None
+            if x is None or x.kind in ('ret', 'jumpr'): break   # (a bra to the default case is fine)
+            if x.mn == 'cmp/hi':
+                ra = x.ops.split(',')[0]
+                for j in range(k + 2, k + 30, 2):
+                    y = decode(self.w(pc - j), pc - j) if self.inside(pc - j) else None
+                    if y is None: break
+                    if y.mn == 'mov' and y.ops.endswith(',' + ra) and y.ops.startswith('#'):
+                        n = int(y.ops[1:].split(',')[0], 0) + 1; break
+                break
+        if n is None or not 0 < n <= 256: return []
+        t0 = mova.target; out = []
+        for i in range(n):
+            at = t0 + 2 * i
+            if not self.inside(at): return []
+            off = self.w(at); off -= 0x10000 if off & 0x8000 else 0
+            if not self.inside(t0 + off) or (t0 + off) & 1: return []
+            out.append((t0 + off, at))
+        return out
 
     def find_functions(self, extra=()):
         seeds = set(extra) | {t for _, t in exports(self.d) if self.inside(t)}
