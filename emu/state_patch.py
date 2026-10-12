@@ -163,6 +163,23 @@ def class_shown_writes(blob, df, offs=None):
     return out
 
 
+def scene_table_writes(blob, df, offs=None):
+    """The scene load table moved to the cart with the data file's scene block (+0x3C), as
+    cart/boot.c scene_table does at boot: the game's 169 rows, then the block's rows (location
+    0xFFFF = a copy of game scene +2), and X002's pointer 0x06030260 -> 0x027E0000."""
+    offs = offsets(blob) if offs is None else offs
+    o = struct.unpack_from('>I', df, 0x3C)[0] if len(df) >= 0x40 else 0
+    if not o: return []
+    n = struct.unpack_from('>H', df, o)[0]
+    game = read(blob, 0x0602F7D0, 169 * 16, offs)
+    rows = bytearray(game + df[o + 2:o + 2 + 16 * n])
+    for k in range(169, 169 + n):
+        r = rows[16 * k:16 * k + 16]
+        if r[0:2] == bytes([0xFF, 0xFF]) and struct.unpack_from('>H', r, 2)[0] < 169:
+            src = struct.unpack_from('>H', r, 2)[0]; rows[16 * k:16 * k + 16] = rows[16 * src:16 * src + 16]
+    return [(0x027E0000, bytes(rows)), (0x06030260, struct.pack('>I', 0x027E0000))]
+
+
 def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
     """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
     from iso import Iso
@@ -187,6 +204,7 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
         writes += [(base + o, new) for o, old, new in recs]; applied.append(mod)
     if debug: writes.append((0x06023A1E, b'\x01'))
     writes += class_shown_writes(blob, df, offs)   # record +0x72, as the game sets it after a load (build 15)
+    writes += scene_table_writes(blob, df, offs)   # scene table on the cart, as cart/boot.c does at boot (build 18)
     gfs = ''
     if image:
         base, w, n = gfs_dir_writes(blob, image, offs); writes += w
