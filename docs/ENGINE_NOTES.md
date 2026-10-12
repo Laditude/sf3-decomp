@@ -136,6 +136,28 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Known slots: 4 init, 5 battle start, 6 before a turn, 8 after an action, 9 victory, 10 defeat,
   11 egress, 26 before deployment (0 = skip the default), 27 after deployment, 31 per frame of a
   turn, 32 data (map objects per active force).
+- (verified) **Battle header sizes**: S3 45 entries (data at 1, 2 warps, 3 placement root, 21, 32),
+  S2 41, S1 31 (data at 1, 2, 20). S1 slot k = S3 slot k for k < 2, k + 1 from 2 on (matched through
+  the engine functions that read each slot), as in field headers. Slots 33-44 in S2/S3 battles:
+  33, 34, 36 `return 0`; 35 `return`; 41, 43 `return -1`; 42 `*(s16 *)r4 = -1; return 0`; 44
+  `return (s8)r4`; **37-40 the battle's terrain rules**: the same code in every S3 battle (and 37/38
+  in S2's) reading tables in the battle file: 37 (unit, buf) fills 16 movement costs per terrain type
+  from 16 bytes per movement type (unit +0x51; flying units, +0x97, cost 1 everywhere), 38 (unit,
+  terrain) land effect 0/15/30 %, 39 and 40 per-unit-pair checks (S3: list membership / a value per
+  character id of the other unit). S3's X012 calls them at 0x06073628 (37), 0x060784D4/0x06079B68
+  (39), 0x06077258/0x060772AE/0x06077354 (40); X011/X013 call 38.
+- (verified) **S1 keeps these rules in X012** with global tables: 0x06070F4C (= slot 37), 0x06070FF4
+  (= 38), 0x06071048 (= 39, keyed by the other unit's class, attribute -8), 0x060710A8 (= 40,
+  key/value lists by class); tables 0x0607B65C-0x0607B91C (13 movement types x 16 bytes, byte
+  lists, key/value lists, two pointer arrays); the unit attribute getter 0x0607A3D8 (S3 0x0607AE64;
+  code 0x80 | offset reads a byte of the record: -47 = +0x51, 23 = +0x97). S3's callers pass the
+  same arguments as S1's.
+- (verified) **Placement tables in S1** have S3's root (P) and slot format but 72 slots: regions
+  +0xEAA, AI target points +0xFCA, paths +0x104A, spawn points +0x130A (72 x 4 bytes), 0x142A bytes (S1 X012
+  constants; S3 +0xA9A, +0xBBA, +0xC3A, +0xEFA, 0x1022). S1's 35 battles use at most 47 slots.
+- (verified) S1's monster records (X019) have S3's format: 142 x 0x4C from +0x0C. S1's monster
+  sprite alias is in X007 (0x0605E068, byte pairs, as S2's); S1 has no ENEMY*.CHP (map sprites come
+  from each battle's sheet under 0xC8 + alias) and no per-monster music table.
 
 ## EXP, levels and promotion (code; detail in `EXP_PROMOTION.md`)
 

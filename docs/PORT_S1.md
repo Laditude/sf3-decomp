@@ -129,8 +129,8 @@ not handled yet.
   S1's story flags). No S1 field scene calls the stub any more. Seen on the screenshots: X1HOME and
   X1HEYA1 had purple/pink tints: S3 adds a per-map light tint from header word 3, which S1 never
   used (47 S1 maps hold other values there); fixed with `mpd.zero_tint` (compared with S1 running
-  natively, `ENGINE_NOTES.md` map light ramp). X1RAIL1 is still loading at frame 480 (master in the
-  CD wait): to check.
+  natively, `ENGINE_NOTES.md` map light ramp). X1RAIL1 was black at frame 480: it opens with the
+  "Chapter 2" title card (frames ~350-650), as natively.
 - **Native S1 reference** (scratchpad `s1boot.py`, `s1jump.py`): the translated S1 disc boots in
   Beetle; a new game reaches scene 38 → 39; scenes are entered as in S3's debug jump (game state
   *(0x06028854) +0x10, mode 999 at *(0x0602886C)+4).
@@ -169,9 +169,37 @@ off. Traced with per-frame work-RAM diffs and both CPUs' registers from Beetle s
   `cpus.py` (both SH-2s' registers per frame from the state), `vdp1.py`, `job.py` (states and RAM
   dumps around a frame), `mpdclass.py` / `mpdsurvey.py` (chunk layouts of every disc's maps).
 
+## 6. Battles (12 Oct 2026, in progress)
+
+**Header.** S1 battle files have 31 header entries (data at 1, 2 and 20), S2's 41, S3's 45 (data at
+1, 2, 3, 21 and 32). Matching the S1 and S3 functions that read each slot (address map) gives the
+field rule again: S1 slot k = S3 slot k for k < 2, k + 1 from 2 on (S3 slot 2 = warps). S3 slots
+32-44 have no S1 source; in S2/S3 battles they hold:
+- 32: data (map objects per active force; 16 zero bytes in most battles);
+- 33, 34, 36: `return 0`; 35: `return`; 41, 43: `return -1`; 42: `*(s16 *)r4 = -1, return 0`;
+  44: `return (s8)r4`;
+- 37-40: the battle's terrain rules, the same library code in every S3 battle with per-battle
+  tables: 37 movement cost per terrain type for a unit (fills 16 halfwords), 38 land effect (0, 15,
+  30 %), 39 and 40 per-unit-pair checks. S1 has these as X012 functions with global tables:
+  37 = 0x06070F4C, 38 = 0x06070FF4, 39 = 0x06071048, 40 = 0x060710A8 (tables 0x0607B65C-0x0607B91C:
+  13 movement types x 16 bytes, byte lists and key/value lists with pointer arrays). 37/38 are the
+  same algorithm; S3 changed 39/40 to key on the other unit's id where S1 keys on its class. S3's
+  callers pass the same arguments (two unit ids, or a unit and a buffer), so S1 battles get S1's
+  own functions in these slots (transplanted with their table block) and keep S1's rules.
+
+**Placement tables.** Same root (P: 5 table pointers, spawn flags, two side masks) and the same
+0x34-byte unit slot from +0x0A, but S1 has 72 slots: regions +0xEAA, AI target points +0xFCA,
+paths +0x104A, spawn points +0x130A (72 x 4), 0x142A bytes (S3 52 slots: +0xA9A, +0xBBA, +0xC3A, +0xEFA,
+0x1022). Every later section moves by -0x410; S1 battles use at most 46 slots.
+
+**Steps:** transplant data blocks (`transplant.py`); `s1layout.convert_battle` (header, defaults,
+tables, pointer relocation); the port wires slots 37-40 to the transplants; monster bank 1 (S1's
+X019 records, names at 0x44A, models/sprites); X012 slot mapping for S1 battle scripts
+(`S1_S2_GAPS.md` A2); Titan's arm/Orb logic; S1-only items; smoke test with S1's force.
+
 ## 5. Next
 
-1. Visual pass over the S1 field scenes against S1 running natively (tints fixed; X1RAIL1's load);
+1. Visual pass over the S1 field scenes against S1 running natively (tints fixed, X1RAIL1 fine);
    interactive checks of churches (promotion reloads the leader's sprite through S3 X008
    0x060559E4) and the room/shop displays (X003 slot 10).
 2. Battles: 35 files, 31-slot headers and 72-unit tables to S3's layout, terrain tables, S1's X012
