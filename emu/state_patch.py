@@ -145,6 +145,24 @@ def gfs_dir_writes(blob, image, offs=None):
     return base, writes, handles
 
 
+def class_shown_writes(blob, df, offs=None):
+    """Record +0x72 (the class shown, SF3X build 15) for characters 0..59 and the cartridge's
+    61..126, from the data file's class block (+0x34), as src/sf3x.c sf3x_class_refresh_all does
+    after a save is read. A data file without the block gives +0x72 = +0x78."""
+    offs = offsets(blob) if offs is None else offs
+    o = struct.unpack_from('>I', df, 0x34)[0] if len(df) >= 0x38 else 0
+    blk = df[o:o + 0x180] if o else None
+    out = []
+    for i in list(range(60)) + list(range(61, 127)):
+        rec = 0x06033BE0 + 0xB0 * i if i < 60 else 0x02401000 + 0xB0 * (i - 60)
+        r = read(blob, rec, 0xB0, offs)
+        if i > 60 and not r[0]: continue
+        c = r[0x78]; tier = 0 if c < 0x20 else 1 if c < 0x48 else 2
+        if blk and blk[3 * i + tier] != 0xFF: c = blk[3 * i + tier]
+        out.append((rec + 0x72, bytes([c])))
+    return out
+
+
 def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
     """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
     from iso import Iso
@@ -168,6 +186,7 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
             recs = [r for r in recs if r[0] < 0x6E8]   # (items, icons); its code is written above
         writes += [(base + o, new) for o, old, new in recs]; applied.append(mod)
     if debug: writes.append((0x06023A1E, b'\x01'))
+    writes += class_shown_writes(blob, df, offs)   # record +0x72, as the game sets it after a load (build 15)
     gfs = ''
     if image:
         base, w, n = gfs_dir_writes(blob, image, offs); writes += w
