@@ -100,3 +100,37 @@ variant. New looks need new or modified EFFECT.BIN overlays (SH-2 code), which i
 - Whether all overlays use the variant consistently; exact meaning of animation events 4 and 5.
 - What the X045 table really is; why table E has key 0x103; how monster records fill +0x38..0x3B.
 - PD addresses beyond tables A, E and F not cross-checked.
+
+## 6. SF3X build 16: specials 0x100..0x1FF
+
+**Data:** `patches/sf3x/specials_ext.json` → data file +0x38 (`cart/specials.c`):
+- `specials`: name (1–14 ASCII), triggers (attack/counter), power `[min, mid, max]` or
+  `{"fixed": n, "element": e}` (elements: 0 earth/none, 1 fire, 2 ice, 3 spark, 4 wind, 5 light,
+  6 dark), `status` list (first that applies wins, as the game), `drain`, `death` (1/2 rolls),
+  `penetrate`, `monster_ban`, `effect` `[type 0..36, variant 0..15]` (an existing overlay) or null.
+- Overrides (no record storage needed): `characters` (character + game class → 4 weapon slots × 3
+  specials), `items` (a weapon's special), `monsters` (monster id → 4 specials). Specials by name or
+  game id. `"test": true` entries are test-roster only (current placeholder: "Test Wave" on Julian).
+
+**Hooks (X013; ids below 0x100 go to the originals):** candidate list 0x060839D4 (also X013 export
+10, used by X017's status list), slot/animation 0x06083AAC, power 0x060829F0, status-list test
+0x06082608, effect descriptor 0x060869CC. Names: message 0xC00 + id (X003 text code 7, X017 status
+list, X046), served like class names.
+
+**Checked:** sh2emu on state 5 — units without overrides get exactly the original candidate lists;
+Julian's list has 0x100; fixed power 40 vs 15% resistance → 34; descriptor 0x8300; sleep flag set,
+poison not; names "Test Wave" and the game's "Thunder Shock" (0x1C) through the new base. Beetle: the
+game chose special 0x100 for a monster with an override (trigger forced to 100%) through the hooks.
+X014's per-special animation table (0x06098D50, 121 entries) compares the full id, so new ids fall
+back to the default animation; X045's battle-cry lookup is keyed the same way.
+
+**Constraint found:** a **monster** given a special its combat model has no animation for crashes
+the combat scene (Beetle: "DMA ADDRESS ERROR" / "GENERAL UNDEFINED INSTRUCTION"), and it does so
+with a game special (0x1C) as well, so it is not about the new ids. `sp_slot` already falls back to
+the normal attack animation where the monster's own slot held no special, but the effect overlay
+still needs what the model provides. Give monsters only specials their model supports (the editor
+should list, per monster model, the specials it has in the game). Characters' models have the
+slot-special animations (save-editor experience: most specials work on any character).
+
+**Not yet seen live:** a party character firing a new special in Beetle (the test battle had no
+target in Julian's reach). Do this with one of the saves you're collecting, or a debug battle.
