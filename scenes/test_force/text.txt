@@ -1,0 +1,5 @@
+@episode
+(Test) Leon leads a force of his own,
+with his own purse.
+@back
+(Test) Back to the army.

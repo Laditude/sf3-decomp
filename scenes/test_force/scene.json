@@ -1,0 +1,9 @@
+{
+  "note": "Force-context test (SF3X build 27): on entering, plays a short episode as a temporary force (force value 5, its own store 5, Leon as leader), then restores. Results in flags 0xF90.. (tools: emu checks). Reached through test portal 0x1C6.",
+  "scene": 171,
+  "base": 78,
+  "test": true,
+  "on_enter": "force_test",
+  "text": "text.txt",
+  "sources": ["events.c"]
+}

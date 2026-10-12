@@ -230,31 +230,33 @@ c.wl(0x060367F4, 0x02400000)                                       # XV_CART (se
 bo = struct.unpack_from('>I', df, 0xF0)[0]
 gs = c.rl(0x0602A054); flag = lambda n: c.rb(0x06030FA0 + (n >> 3)) >> (n & 7) & 1
 def setflag(n, v): c.wb(0x06030FA0 + (n >> 3), (c.rb(0x06030FA0 + (n >> 3)) & ~(1 << (n & 7))) | (v << (n & 7)))
-setflag(0x50, 1); setflag(0x110, 1); setflag(0x111, 0); before = c.rl(0x06030260)
+setflag(0x250, 1); setflag(0x110, 1); setflag(0x111, 0); setflag(0x54, 1); before = c.rl(0x06030260)
 c.ww(gs + 0x10, 0x1C0); c.call(csym['scene_load'], 2)
 if bo:
     nb, npt = struct.unpack_from('>HH', df, bo)
     pt = struct.unpack_from('>BBHH', df, bo + 8 + 12 * nb)                # portal 0x1C0 (bank entries: 12 bytes)
     tab = next((struct.unpack_from('>I', df, bo + 8 + 12 * i + 4)[0] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), None)
     bank0 = 0x027E0000 if struct.unpack_from('>I', df, 0x3C)[0] else 0x0602F7D0
-    there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x50), flag(0x110))
+    there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x250), flag(0x110) and flag(0x54))
     want = ((2, pt[2], pt[3]), pt[0], 0x02431000 + tab, 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
     ok(there == want,
-       f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flag {there[4]}')
+       f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flags (system, force value) {there[4]}')
     # the leader / scenario bytes (game state +0x100..+0x102) follow the bank: the bank entry's defaults
     # on first entry, the old bank's own values back on return
     ent = next((df[bo + 8 + 12 * i:bo + 20 + 12 * i] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), bytes(12))
     s3gs = (7, 3, 3); lead = struct.unpack_from('>H', ent, 10)[0]
     want_gs = ((lead & 0xFF) if lead & 0x8000 else 7, ent[1] or 3, ent[1] or 3)
     in2 = tuple(c.rb(gs + 0x100 + i) for i in range(3))
-    unit = lambda: c.call(csym['x007_unit_req'], 31)
-    req2 = unit() == c.call(0x0602A084, in2[0])
-    ok(in2 == want_gs and req2, f'banks: in bank {pt[0]} leader/scenario {in2} (want {want_gs}); unit 31 check reads the leader: {req2}')
+    ok(in2 == want_gs, f'banks: in bank {pt[0]} leader/scenario {in2} (want {want_gs})')
     setflag(0x111, 1); c.ww(gs + 0x10, 0x1C1); c.call(csym['scene_load'], 0)
-    back = (c.rb(0x02401000 + 0x6000), c.rl(0x06030260) in (before, bank0), flag(0x50), flag(0x110), flag(0x111))
-    ok(back == (0, True, 1, 1, 1), f'banks: portal 0x1C1 back to bank 0: (bank, table, flag 0x50, 0x110, 0x111 set in bank 2) {back}')
+    back = (c.rb(0x02401000 + 0x6000), c.rl(0x06030260) in (before, bank0), flag(0x250), flag(0x110), flag(0x111))
+    ok(back == (0, True, 1, 1, 1), f'banks: portal 0x1C1 back to bank 0: (bank, table, flag 0x250, 0x110, 0x111 set in bank 2) {back}')
     gs0 = tuple(c.rb(gs + 0x100 + i) for i in range(3))
-    ok(gs0 == s3gs and unit() == c.call(0x0602A084, 31), f'banks: back in bank 0 leader/scenario {gs0}, unit 31 checked as itself')
+    g31 = c.call(0x0602A084, 31); c.wb(g31 + 0x98, 3)
+    own = c.call(csym['x007_unit_req'], 31) == g31
+    c.wb(g31 + 0x98, 0); c.ww(g31 + 0x82, 0)
+    standin = c.call(csym['x007_unit_req'], 31) != g31 and c.rw(c.call(csym['x007_unit_req'], 31) + 0x82) > 0
+    ok(gs0 == s3gs and own and standin, f'banks: back in bank 0 leader/scenario {gs0}; Gracia check: deployed -> her record {own}, not deployed -> alive stand-in {standin}')
 else:
     ok(loads == [(2, 0x1C0, 0)] and c.rl(0x06030260) == before and flag(0x50) == 1,
        f'banks: no bank block, a portal number passes through unchanged ({loads})')
@@ -309,6 +311,27 @@ for far, battle in ((0x50000, 1), (0x40000, 1), (0x50000, 0)):
 ok(res == [(0x00211000, 0x02650000, True), (0x00211000, 0x00250000, True), (0x00211000, 0x00260000, True)],
    'battle sprite sheets: big sheet ' + ', '.join(f'{a:#x}/{b:#x}' for a, b, _ in res[:1]) + ' (frame past 0x4A000 on the cart); '
    'small sheet and outside battle stay in place ' + str(res[1:]))
+
+# 17. force context (build 27, cart/force.c): stores follow the controlled force; ctx push/set/pop;
+#     store_merge adds the stores together
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054); gold = lambda: c.rl(gs + 0x0C)
+c.write_bytes(0x02401000 + 0x6910, bytes(0x1700))                     # no force-context data yet
+c.wl(gs + 0x0C, 1000); c.call(csym['store_sync'])                      # adopted as force 3's store
+c.call(csym['ctx_push']); c.call(csym['store_bind'], 5, 5); c.call(csym['ctx_set'], 5, 0x30)
+inside = (gold(), c.rb(gs + 0x100), c.rb(gs + 0x102)); c.wl(gs + 0x0C, 77)
+c.call(csym['ctx_pop']); after = (gold(), c.rb(gs + 0x100), c.rb(gs + 0x102))
+c.call(csym['store_merge']); merged = gold()
+ok(inside == (0, 0x30, 5) and after[0] == 1000 and after[2] == 3 and merged == 1077,
+   f'force context: inside {inside}, after pop {after}, merged gold {merged}')
+
+# 18. required units (build 27, cart/rules.c): S3's protagonist checks count only deployed units
+c = fresh(5); r7 = c.call(0x0602A084, 7)
+c.wb(r7 + 0x98, 0); c.ww(r7 + 0x82, 0)
+und = c.rw(c.call(csym['x007_unit_after'], 7) + 0x82)                 # not deployed: alive
+c.wb(r7 + 0x98, 3)
+dep = c.rw(c.call(csym['x007_unit_after'], 7) + 0x82)                 # deployed and down: down
+ok(und > 0 and dep == 0, f'required units: Julian down but not deployed -> HP {und}; deployed -> HP {dep}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

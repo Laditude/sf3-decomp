@@ -192,6 +192,7 @@ def main():
         r = dict(row); r['x1'] = fid[f'_ZS{sc:04X}.BIN']; r['x5'] = fid[f'_ZT{sc:04X}.BIN']
         r.update({k: num(v) for k, v in cfgs[sc].get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
         rows.append(dict(scene=sc, note=f'compiled scene {sc}', **r))
+    rows.sort(key=lambda r: r['scene'])
     json.dump({'rows': rows}, open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     print('\n'.join(rep)); print(f'{len(built)} scenes, files {", ".join(f"{k}={v}" for k, v in sorted(fid.items()))}')
