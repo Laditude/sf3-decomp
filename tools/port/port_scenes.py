@@ -208,6 +208,9 @@ def main():
         names = place_names(orig)
         need[x5n] |= {s_['value'] for s_ in sites if s_['value'] < fstart} | {v for o, v in names if v < fstart}
         info.append((r, row, x1n, x5n, sites, names))
+    # character names in dialogue (code 0x11): for the unified roster (charmap.name_codes)
+    nm_src = charmap.names(banks['X5JINMEI.BIN']) if SRC.get('charmap') else None
+    nm_dst = charmap.names(x5lib.X5(s3x5['X5JINMEI.BIN'], 'X5JINMEI.BIN')) if nm_src else None
     # pass 2: banks (S3 shared part, the bank's dialogue at the S3 family start, then S2 shared-range
     # strings the scenes use that S3's shared part lacks); id maps
     idmap = {}
@@ -226,8 +229,12 @@ def main():
             key = tuple(src.strings[k])
             if key in by_text: m[k] = by_text[key]
             else: m[k] = len(strings); strings.append(list(src.strings[k])); extra += 1
+        nn = 0
+        for k in range(fam_start, len(strings) if nm_src else 0):
+            strings[k], c_ = charmap.name_codes(strings[k], nm_src, nm_dst, SRC['charmap']); nn += c_
         data = x5lib.encode(strings, t.font_base, t.font_kanji, check=False)
         if len(data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{x5n}: ported bank too big ({len(data)})')
+        if nn: rep.append(f'{x5n}: {nn} character names in dialogue for the unified roster')
         idmap[x5n] = (lambda k, m=m, fstart=fstart, shift=shift: m[k] if k < fstart else k + shift)
         shifts[x5n] = data
         rep.append(f'{x5n}: {kind} bank, dialogue 0x{fstart:X}.. shift {shift:+d}; shared-range ids '

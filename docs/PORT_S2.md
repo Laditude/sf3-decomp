@@ -584,6 +584,17 @@ X1ELBEJI 25, X1BTL53 20 + 1, X1HNEND 16 + 1, X1ELINB 14, X1UMI 5, X1S_DECK 4, X1
 (name "Julian") as a hidden reserve of table 2 (unit +0x98 = 0x82) until the script brings him in,
 and leaves record 31 (Gracia) alone.
 
+**Names in dialogue.** The message code 0x11 P prints the name of character P - 1 from its record
+(`tools/text/x5lib.py`), and the unified records are S3's. S2's dialogue names characters this way
+about 1,500 times (Medion alone 3,686 codes on the disc). S2 and S3 agree on the names of ids 0-59
+except Julian and Gracia and 13 S2 story names that S3 gives to party members (0x2B Imperial, 0x2C
+Republic, 0x2D Empire, 0x2E Domaric, 0x2F Garvin, 0x30 Arrawnt, 0x33 Dessheren, 0x34 Bulzome,
+0x36 Saraband, 0x37 Barrand, 0x38 Headland, 0x39 Destonia, 0x3A Staff of Besem). The port
+(`charmap.name_codes`) keeps names that agree, moves Julian's and Gracia's codes to their unified ids,
+and writes the 13 story names out as text (from the player's S2 disc): 191 codes in 24 banks. No S2
+battle places those 13 ids as units, and no scene calls name them. Checked in Beetle: S2 scene 133's
+"So, what you're saying, Julian, is the Empire and Saraband…" (it read "Gracia" before).
+
 Open: S1's colliding story NPCs (Benetram 0x18, Wilmer 0x20, Palsis 0x30, PC58 0x39, possibly
 Algernon 0x1E) need a decision before S1 is ported (S3's party members hold those ids).
 

@@ -180,3 +180,34 @@ def remap(data, kind, cmap):
                 sid = struct.unpack_from('>h', d, s)[0]
                 if sid == 0x5B or (sid == -3 and d[s + 12] <= 59): put8(s + 12, cmap, f'battle table {ti} slot {k}')
     return bytes(d), cnt, sites
+
+
+NAME_CODE = 0x11                                    # dialogue: name of character P - 1, from its record
+NAME_BASE = 0x13A                                   # X5JINMEI: character names from id 0
+
+
+def names(x5jinmei):
+    """character names 0-59 of a disc's X5JINMEI (x5lib.X5) as code tuples"""
+    return [tuple(c for c in x5jinmei.strings[NAME_BASE + i] if c) for i in range(60)]
+
+
+def name_codes(codes, src_names, dst_names, cmap):
+    """A dialogue string's character-name codes (0x11, id + 1) for the unified roster, whose records
+    are S3's: the same name at the same id is kept; a remapped character gets its new id; any other
+    name (S2's story characters at ids S3 gives to party members) is written out as text.
+    -> (codes, names changed)"""
+    import x5lib
+    out, k, n = [], 0, 0
+    while k < len(codes):
+        c = codes[k]
+        if c == 0:
+            out += codes[k:]; break
+        if c == NAME_CODE and k + 1 < len(codes):
+            i = codes[k + 1] - 1
+            if 0 <= i < 60 and src_names[i] != dst_names[i]:
+                j = cmap.get(i)
+                out += [NAME_CODE, j + 1] if j is not None and dst_names[j] == src_names[i] else list(src_names[i])
+                n += 1; k += 2; continue
+        p = x5lib.CTRL_PARAMS.get(c, 0) if c < 0x20 else 0
+        out += codes[k:k + 1 + p]; k += 1 + p
+    return out, n
