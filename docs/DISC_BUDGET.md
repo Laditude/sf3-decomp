@@ -52,7 +52,20 @@ is in use (1ST.BIN variables from 0x06028310), so the array has to move. The RAM
 (required anyway) is the obvious place, and then only the array pointer and the 1,300 change. The
 alternative is packing many small files into container files, which means changing every loader.
 
-### Raising it: design (not yet implemented)
+### Raised in SF3X build 17
+
+`src/sf3x.c` `big_directory()`: SF3X's boot (X001 entry, after the cartridge is set up) checks the
+count the boot's init read (1ST stores it at 0x060243F0). If it is the full 1300 and a 4 MB cart is
+present, it points the directory header at a 4096-entry table at 0x227F0000 (top 48 KB of the
+cart) and calls 1ST 0x0601A8C8 (reset, load the root directory, set it current) again. Files the
+boot loads before that (1ST, X001, the data file) have low ids, which the 1300-entry table covers.
+Discs with fewer files are untouched. State words: 0x060367E8 = entries read, 0x060367E4 = first
+word of the last file (a check). **The merged disc therefore needs the 4 MB cartridge.**
+
+Checked in Beetle: a test disc with 1406 entries (220 `_Tnnn.BIN` added) boots to the title, reads
+1406 entries, and loads file 1405 ("SF3X..."); the normal 1186-entry disc keeps the game's table.
+
+### Original design notes
 
 - **The init function:** 1ST 0x06011B54 starts the CD file system. It fills the directory-table
   header at 0x06024610 (+4 = 1300 from the `mov.w` literal at 0x06011BE6, +8 = array 0x06024620
