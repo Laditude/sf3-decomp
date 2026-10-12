@@ -31,16 +31,16 @@ def state(n): return os.path.join(STATES, f'GS-9203_V1.001 b10.state{n}')
 
 
 def fresh(n):
-    """State n with this build's SF3X data file, WRAM code and (state 5) X007/X013 edits."""
+    """State n with this build's SF3X data file, WRAM code and (state 5) X002/X007/X013 edits."""
     c, _ = load(state(n))
     c.write_bytes(0x02431000, open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read())
     c.write_bytes(0x060F9300, open(os.path.join(SF3X, 'bin', 'sf3x_wram.bin'), 'rb').read())
     c.wl(0x060367EC, 0x02431000 + c.rl(0x02431000 + 0x0C))          # XV_META for this data file
     if n == 5:
-        for mod, base in (('X007.BIN', 0x06054500), ('X013.BIN', 0x06080000)):
+        for mod, base in (('X002.BIN', 0x0602A000), ('X007.BIN', 0x06054500), ('X013.BIN', 0x06080000)):
             for ln in open(os.path.join(OUT, mod + '.DFR'), encoding='utf-8'):
                 f = ln.split(';')[0].strip().split(',')
-                if len(f) == 3: c.write_bytes(base + int(f[0], 16), bytes.fromhex(f[2]))
+                if len(f) == 3 and f[1]: c.write_bytes(base + int(f[0], 16), bytes.fromhex(f[2]))
     for a in (0x060111C0, 0x060128E8): c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
     return c
 
@@ -118,6 +118,21 @@ for p in range(0, len(full), 9):
     c.call(sym['x026_faces'])
 missing = [cid for cid in full if struct.unpack('>i', c.read_bytes(0x02450000 + cid * 16, 4))[0] <= 0]
 ok(len(full) == 61 and not missing, f'Reserves faces: {len(full)} members over {(len(full) + 8) // 9} pages; without a face: {missing}')
+
+# 6. force lists for 120-byte buffers (X002 0x0602B7FC at battle end, four X008 callers): at most
+#    60 halfwords, no end mark when full (build 14; the end mark had hit 0x0602B7FC's saved PR)
+c = fresh(5)
+hook = c.rl(0x0602B90C)
+big = 0x060FC400; c.write_bytes(big, bytes([0xFF]) * 0x200)
+nfull = c.call(0x0602A0F0, 0, big)
+c.write_bytes(buf, bytes(120) + CANARY)
+n = c.call(hook, 0, buf)
+same = c.read_bytes(buf, 120) == c.read_bytes(big, 120)
+ok(hook != 0x0602A0F0 and nfull >= 60 and n == 60 and same and c.read_bytes(buf + 120, len(CANARY)) == CANARY,
+   f'battle-end list: {nfull} members -> {n} listed in 120 bytes, nothing past the buffer')
+n4 = c.call(hook, 4, buf); full4 = c.call(0x0602A0F0, 4, big)
+ok(n4 == full4 < 60 and struct.unpack('>h', c.read_bytes(buf + 2 * n4, 2))[0] == -1,
+   f'short list ({n4} deployed) keeps its end mark')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
