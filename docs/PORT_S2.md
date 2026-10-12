@@ -1,0 +1,315 @@
+# Porting Scenario 2 scene files to the Scenario 3 engine (first prototype)
+
+Status 12 Oct 2026. Translated discs GS-9188 V2.000 (S2) and GS-9203 V1.001 (S3). Nothing here has
+been run in an emulator yet: the converted scene is checked statically only.
+
+**Result in one paragraph.** S2 scene files reach the engine only through 32-bit literal-pool words
+(and a few data tables): no PC-relative branch leaves a scene file. A translation table built from
+the two discs maps **44,866 of 44,905** engine references in the 194 S2 scene files (99.9 %). The
+remainder is 39 references (33 addresses): scene-chosen buffers in work RAM and one unused
+leftover file (X1SAR_S2: 17 references, 13 addresses). **174 of 194 scenes map completely.** The prototype rewrites
+X12BAL_7 (a small S2 town room) with every reference mapped and every rewritten value checked
+against S3's own slots, functions and scene usage. Engine addresses are the easy part. File ids,
+message ids, flags, location ids and the Julian/monster ids still need converters. Section 3 lists
+the evidence for each.
+
+## 0. Tools (all in `tools/port/`, game data only under `Work\`)
+
+| Tool | What it does |
+|---|---|
+| `extract.py WORK TAG DISC [--base-from S3]` | Extracts modules (+ `.setup` BASE), `X1/`, `X5/` and `files.json` (name, GFS id, LBA, size, SHA-1) to `WORK/TAG/`. |
+| `xlate.py WORK [--csv F]` | Builds the S2→S3 table `WORK/port/xlate_S2_S3.json` (40 s). Library: `Xlate.load(json).translate(addr, resident_modules)` returns a hit with destination, method, confidence and notes. |
+| `x1scan.py SCENE.BIN` | Finds a scene's code, its engine literals (with role: call / deref / arg / value) and engine-looking data words. |
+| `retarget.py WORK SCENE...` | Writes `WORK/port/S2/<scene>.BIN` (converted), `.json` and `.txt` (one line per reference). |
+| `retarget.py WORK --all` | Coverage over every S2 scene: `WORK/port/S2/coverage.json` and `coverage.txt` (20 s). |
+| `tables.py WORK` | Prints the Markdown tables used below, from the JSON outputs. |
+
+Run order on a fresh machine: `extract.py … S3 <S3 disc>`, then `extract.py … S2 <S2 disc> --base-from S3`,
+then `xlate.py`, then `retarget.py`. Always use `python -I`.
+
+## 1. How S2 scene files reference the engine
+
+- **Layout.** Scenes load at 0x0605E000 and own the area up to 0x06068000 (file + work variables;
+  the largest S2 scene ends at 0x06066930). The header is a run of 12-byte jump stubs
+  (`d001 402b 0009 0009 <target>`) for event handlers, mixed with table pointers. SF3Tools gives the
+  pointer offsets: treasure +0x0C, warps +0x18, NPCs or battle table +0x24, enters +0x30,
+  arrows +0x60.
+  - X1BTL99 is byte-identical on both discs, loads at 0x06060000, and was built against an older
+    engine. It is excluded everywhere.
+  - X1SAR_S2, X1FIELD and X1YSKI00 are not in S2's scene table.
+- **Only absolute literals.** Over all S2 scenes there is not a single `bsr`/`bra`/`bt`/`bf`, and no
+  `bsrf`/`braf`, whose target lies outside the file. Every engine reference is a 32-bit literal
+  loaded by `mov.l @(disp,PC),Rn`.
+  - Roles of those literals: 35,434 calls (`jsr @Rn`), 6,285 dereferences, 2,907 plain values
+    (callbacks compared or stored), 799 arguments (buffers and callbacks passed to engine functions).
+  - Retargeting therefore never changes code size or layout. It overwrites literal words in place.
+- **Targets.** Of the 44,905 references:
+  - 17,632 go to 1ST functions and variables, called directly;
+  - 7,335 to X002, the 76-entry jump table plus 5 "data slots";
+  - 9,191 to X022 (towns) and 210 to X012 (battles), the overlay at 0x06070000;
+  - 2,769 to X005, 750 to X006 and 938 to X003, whose load addresses all differ in S3;
+  - 5,332 to RAM outside any module: 1ST variables, buffers, the battle map at 0x060B8000;
+  - a few hundred to the scene-loaded overlays (X017, X023, X024, X025, X026, X032, X033).
+- **Data slots.** Some jump-table entries are not stubs but `pointer, 0, 0`, for example X002
+  slot 7 = `0602A054` → the game-state pointer. Scenes read the pointer through the slot address.
+  `disasm.exports()` skips them, which shifts every later index. The new tools index slots as
+  offset/12.
+- **Data pointers.** Some data tables hold engine addresses: function-pointer tables, and literal
+  pools of leaf functions the code finder does not reach.
+- **Finding references reliably.**
+  1. Code is found by recursive descent from the header stubs, `bsr` targets and words that point
+     at prologues (`tools/sh2/disasm.Module`).
+  2. Then comes a *prologue sweep*: any `mov.l rN,@-r15`/`sts.l pr,@-r15` outside known code whose
+     walk decodes cleanly to a return without running into known code or pools.
+  3. This finds 11,346 functions (2,987 by the sweep), 53 % of the scene bytes.
+  4. A literal counts as an engine reference only if a decoded instruction loads it; its role comes
+     from how the loaded register is used.
+  5. Other aligned words that look like engine addresses are only *candidates*. They are rewritten
+     when they are exactly a jump-table slot or function entry, or an address the engine itself
+     uses (votes), with confidence ≥ 0.8. 234 were rewritten, 190 already correct and 399 left as
+     look-alikes, mostly coordinates such as `0x06000016`.
+
+## 2. The translation table
+
+### 2.1 How addresses are matched (highest priority first)
+
+1. **Jump-table slot.** The S2 slot's target function is paired with an S3 function (below), then
+   looked up in S3's jump table.
+   - Results: `same` index, `moved`, or `data slot` (pointer entries paired by index, shifted like
+     their neighbours).
+   - "Unexported" (the function exists but has no S3 slot: call it directly) no longer occurs for
+     S2.
+2. **Function.** `moddiff.compare` pairs functions by masked signature, then by similarity. The new
+   tools add three fixes:
+   - functions are seeded with every address the modules and scenes of that disc call through a
+     register (1ST's SGL routines have no prologue, so 1ST went from 404 to 673 functions);
+   - ties inside groups of identical signatures are broken by the local code shift (this fixed
+     1ST 0x06014340/0x06014374, which had been swapped);
+   - in slot families the shift of byte-identical neighbours is applied.
+   - Match kinds: `bytes` (identical code bytes), `identical` (identical apart from moved
+     addresses), `shape` (same instructions, some constants differ), `similar` (ratio).
+3. **Byte pattern.** For a data address or a mid-function entry, a 16 to 32-byte window found
+   exactly once in the S3 module.
+4. **Engine votes.** For every paired function, the two instruction streams are aligned. Each RAM
+   literal S2 loads votes for the literal S3 loads at the same instruction.
+   - Votes are kept per voter module and only those from resident modules count. X009 keeps
+     variables at 0x060B85DC (+0x1010 in S3), where battles keep the map, which must not move.
+5. **Scene votes.** Library functions compiled into every scene, the same code on both discs, are
+   paired by masked signature and literal list. This is independent of the module pairing and is
+   used to confirm or contradict it (§2.4).
+6. **Interpolation and pages.** An address between two voted neighbours with the same shift gets
+   that shift (confidence 0.7 inside a run of 3 or more). A 4 KB page that scenes on both discs use,
+   with no engine vote moving it, keeps its address (0.6).
+7. **Manual** (`xlate.MANUAL`, checked by hand):
+   - X002 slots 73 and 75: item counter +1/−1. S2 keeps a byte array at 0x06030870; S3 packs the
+     counters (0x0602C140/0x0602C1A0). Same slot, same meaning.
+   - 1ST 0x06011548 → 0x06011560: S3 put `rts` in front of this pad-repeat routine; S3's own scenes
+     call the stub.
+
+Confidence: 1.0 for byte-identical, 0.95 identical, 0.8 shape, 0.4 + 0.4 × ratio for similar, +0.1
+when scene votes agree. A contradicting scene vote caps it at 0.3. `retarget.py` rewrites from 0.6
+up.
+
+### 2.2 Overlays: which module sits at a shared address
+
+Modules share load addresses, so one literal can mean different things:
+- 0x06070000: X012 or X022;
+- 0x06054800: X007 or X008;
+- 0x06078000: X023, X025, X026 or X033;
+- 0x06088000: X014, X017, X018, X032 or X035;
+- 0x060A0000: S2's X019 data, X049, or a plain buffer.
+
+The tool decides per reference:
+- **Always resident:** 1ST, X001 to X006. **Towns** add X008, X021 and X022. **Battles** add X007,
+  X011 to X015. Every module the scene loads itself is added on top.
+- **Battle files, X012 vs X022.** X002 slot 68 (S2 0x0602B6D8) is *begin cutscene*: if flag 0x103
+  ("in battle") is set, it loads X022 (file 0x173) over X012 and calls X022 slot 1. Slot 69 ends the
+  cutscene and reloads X012 (0x16A). The tool follows these calls, and explicit loads, through each
+  function in address order. Functions without a switch of their own inherit the state at their
+  call sites. A function that reloads one module must have run under the other. Calls to X022-only
+  slots (64 and up) count as evidence. 168 references (0.4 %) still rest on the "otherwise X012"
+  assumption; each is flagged with the X022 reading.
+
+### 2.3 Module summary
+
+| Module | S2 base | S3 base | file id S2→S3 | slots: same / moved / data / unexported / none | functions: bytes / identical / shape / similar / none | scene refs |
+|---|---|---|---|---|---|---|
+| 1ST | 06004000 | 06004000 | 0x2→0x2 | – | 639 / 0 / 0 / 15 / 19 | 17632 (4 unmapped) |
+| X001 | **060FD000** | 060F6000 | 0x160→0x1c4 | 1 / 0 / 0 / 0 / 0 | 0 / 0 / 1 / 1 / 0 | – |
+| X002 | 0602A000 | 0602A000 | 0x161→0x1c5 | 64 / 0 / 5 / 1 / 6 | 52 / 0 / 9 / 11 / 6 | 7335 |
+| X003 | 06036000 | 06036800 | 0x162→0x1c6 | 43 / 0 / 0 / 0 / 0 | 69 / 1 / 2 / 14 / 18 | 938 |
+| X004 | 06048000 | 06048000 | 0x163→0x1c7 | 36 / 0 / 0 / 0 / 0 | 68 / 0 / 0 / 0 / 0 | 16 |
+| X005 | 0603C100 | 0603C900 | 0x164→0x1c8 | 35 / 0 / 4 / 0 / 0 | 68 / 0 / 7 / 7 / 0 | 2769 (4) |
+| X006 | 06044800 | 06043D00 | 0x165→0x1c9 | 17 / 14 / 0 / 0 / 0 | 61 / 0 / 6 / 12 / 2 | 750 (1) |
+| X007 | 06054800 | 06054500 | 0x166→0x1ca | 17 / 6 / 1 / 0 / 2 | 69 / 0 / 11 / 15 / 14 | 82 |
+| X008 | 06054800 | 06054500 | 0x167→0x1cb | 21 / 0 / 0 / 0 / 0 | 68 / 0 / 15 / 16 / 3 | 158 |
+| X011 | 06068000 | 06068000 | 0x169→0x1cd | 18 / 0 / 9 / 0 / 0 | 48 / 0 / 3 / 2 / 0 | 4 |
+| X012 | 06070000 | 06070000 | 0x16a→0x1ce | 61 / 0 / 1 / 0 / 2 | 157 / 0 / 0 / 41 / 13 | 210 |
+| X013 | 06080000 | 06080000 | 0x16b→0x1cf | 10 / 0 / 0 / 0 / 2 | 53 / 1 / 29 / 41 / 14 | 2 |
+| X014 | 06088000 | 06088000 | 0x16c→0x1d0 | 0 / 74 / 0 / 0 / 10 | 216 / 0 / 29 / 81 / 56 | – |
+| X021 | 06068000 | 06068000 | 0x172→0x1d6 | 11 / 0 / 8 / 0 / 0 | 32 / 0 / 2 / 0 / 0 | 31 |
+| X022 | 06070000 | 06070000 | 0x173→0x1d7 | 26 / 66 / 0 / 0 / 0 | 93 / 0 / 6 / 5 / 9 | 9191 |
+| X023–X026, X033 | 06078000 | 06078000 | 0x174–0x177, 0x17a → 0x1d8–0x1db, 0x1df | X033: 3 +1, 4 −1; others same | mostly bytes | 147 |
+| X024 | 0028C000 | 0028C000 | 0x175→0x1d9 | 7 same | 17 / 0 / 0 / 2 / 5 | 240 |
+| X032 | 06088000 | 06088000 | 0x179→0x1de | 25 / 0 / 1 / 0 / 0 | 99 / 0 / 4 / 8 / 13 | 53 |
+| X046 | **06060000** | 06040000 | 0x17d→0x1e4 | 6 / 0 / 0 / 0 / 1 | – | – |
+| X048 | 06049000 | 06048D00 | 0x17e→0x1e5 | 1 same | 4 bytes | – |
+| X049 | **060A0000** | 06048D00 | 0x17f→0x1e6 | 1 same | 151 / 0 / 0 / 4 / 0 | 6 (X1ENDING) |
+
+The full list, with every S2 function, slot and voted address, is `Work\port\xlate_S2_S3.json`
+(also `.csv`). It holds 3,301 function pairs, 666 slots, 1,835 pooled and 2,995 module-internal RAM
+addresses, 173 scene-vote addresses and 82 shared pages. It is generated from the discs, so it is
+not committed.
+
+**Slots that move (S2 → S3).**
+- X022: 0–25 same, 26–35 +2, 36–42 +3, 43–54 +6, 55–91 +15. All 92 S2 slots have an S3 slot.
+- X006: 17 +2, 18–30 +3.
+- X007: 18–19, 21 and 23–25 −1; data slot 20 → 19.
+- X033: 3 +1, 4 −1. X018: 4 +1.
+- X014: shifts +1 to +8 throughout. Scenes never call X014.
+- X003, X005, X006, X007, X008, X048 and X049 load elsewhere in S3, so even same-index slots get new
+  addresses (+0x800 for X003/X005, −0x300 for X007/X008/X048).
+
+**RAM that moved**, from votes:
+- 1ST work variables move by region: +0x90 around 0x06021400 (pad input 0x0602141C/1E/2A →
+  0x060214AC/AE/BA), +0x180 around 0x06023800–0x06023A00 (text/window state 0x06023950/60/70 →
+  0x06023AD0/E0/F0, 0x0602389C → 0x06023A1C).
+- X002's tables: event flags 0x06030670 → 0x06030FA0, game state 0x06030320 → 0x06030C50.
+- 0x06053800 → 0x06053500, with X007/X008.
+- Unchanged: the scene work page 0x060A0000 (0x060A0008/0C in every scene), 0x060B0000–0x060B9FFF
+  for scene use (map array 0x060B8000, stride 64, the same in both engines), 0x060FFCxx and low-RAM
+  0x00290000/0x0029210C.
+
+### 2.4 Cross-check with scene votes
+
+There are 173 engine addresses that shared scene library code fixes independently. The module-derived
+table agrees for 68 functions, 61 slots, 6 module data addresses and 29 RAM addresses. Four differ,
+and all four are context cases that `translate()` resolves:
+- 0x060A0000/08/0C are X049 addresses in S2's X1ENDING but a buffer everywhere else;
+- 0x0604B000 → 0x0604AD00 follows X048/X049's −0x300 move.
+
+Earlier rounds of this check found and fixed real errors:
+- a swapped 1ST pair;
+- the X022 and X012 slots beyond 0x400 (next section);
+- X009's RAM leaking into battle addresses.
+
+### 2.5 Findings that correct earlier docs and tools
+
+- **`disasm.exports()` scans only the first 0x400 bytes.** Jump tables are longer. S2 X022 has 92
+  slots and S3 X022 107; S3 X012 has 75 (MODULES.md says 74); S3 X014 92 (86); S3 X002 84 (77).
+  - S1_S2_GAPS A4 ("S2 X022 slots 71–82 not exported on S3, 83–85 no match, add export stubs")
+    is an artifact of that limit. All S2 X022 slots map to existing S3 slots, 55–91 at +15.
+  - The PORTING_S1_S2 slot counts and engine_diff export counts are affected the same way.
+  - Fix suggested: scan stubs until the first non-stub, non-pointer entry. `tools/port/xlate.jump_table`
+    does this.
+- **Pointer entries in jump tables.** `exports()` skips them. They exist in X002, X005, X007, X011,
+  X012, X021 and X032.
+- **`tools/ghidra/prepare.py` on S2.**
+  - It crashes on X019 (S2's X019 is a data file with no jump table).
+  - Its fixed X001 base 0x060F6000 is S3's. S2's X001 is at 0x060FD000.
+  - `extract.py` works around both; `Work\S2\X001.BIN.setup` was corrected by hand.
+- MODULES.md's X049 base 0x06048D00 is S3's. In S2, X049 loads at 0x060A0000 and X046 at 0x06060000.
+
+## 3. Other id spaces a converter must remap
+
+| Id space | Where it appears in scene files (evidence) | S2 vs S3 | How to detect / convert |
+|---|---|---|---|
+| **GFS file ids** (directory position) | r4 of the 1ST loaders 0x060124B8/0x060124F0 (S3 0x060124BC/0x060124F4; r5 = destination). Seen 223 times: 161 load modules (X023, X025, X026, X033, X017, X032, X024, X012/X022…), 17 load S2-only sprite sets (XB205EV.CHR, XCHIKA.CHR…), 44 load ITEM_CG.DAT, X5JINMEI.BIN, DEBUG.FNT and ENDLOGO.SPR. X002 slots 68/69 load X022/X012 by id inside the engine. | All differ: S2 module ids 0x160–0x17F, S3 0x1C4–0x1E6. | **Implemented for module loads** (16/32-bit literal used only as that r4 → S3 id of the same name). Data files need the merged disc's directory: a name → id map at build time. Same-name files (ITEM_CG.DAT, X5JINMEI.BIN) differ in content, so decide per file. The scene table rows (below) hold more ids. |
+| **Message ids** | (a) r4 of X003 slot 14 (system window). Town banks: S2 0x87B "finds {n} gold coins" = S3 0x914 (+0x99, the shift engine_diff found). (b) A 32-bit literal stored to (S2 0x06023970)+0x14 before X012/X022 slot 19 (dialogue). X1BTL202 0x925 = "Although the enemy is divided into two armies…", X1BTL201 0x8F2. (c) Probably NPC talk tables in data. | X5 layout differs. Shared prefix: S2 X5JINMEI has 1,536 strings and S3 1,792; banks start to differ at 0x300 (S2) and 0x21C (S3). Battle banks and town banks keep scene text at different ranges. | Rebuild each ported scene's X5 in S3 layout: S3's shared part, then the S2 scene strings. Renumber ids by text equality for the shared part and by offset for scene text. Patch (a) and (b) literals: (b) is always a 32-bit pool literal. `x5decode.all_strings()` never decodes the last block (ids ≥ 0x900 in S2 battle banks); decode block 9 manually, as done here. |
+| **Event flags** | r4 of X002 slot 12 (test, 1,925 calls), 13 (set, 1,774) and 14 (clear, 656). Bit array (id & 0xFFF)/8 at S2 0x06030670, S3 0x06030FA0 (4,096 flags, 512 bytes, the same size). Also treasure-table `flagUsed`, and probably NPC/warp tables. | Ranges overlap: S2 0–0xFFF, S3 0–0xF11, top ids identical (0x110–0x113, 0x13E = system flags; 0x103 = in battle). | Partition: keep the system flags; move S2 story flags into an unused block, or a second bank on the cartridge. Needs a flag-usage census of both discs (the r4 lists above). Immediates up to 127 are `mov #imm`; larger ids are 16-bit literals, so patch the pool word. |
+| **Character ids** | r4 of X022 actor functions (slots 26–47…; top values 0x14 Medion, 0x15 Campbell, 0x3D+ = cutscene actors), X002 slot 11 (character record), battle slot tables. | 58 of 60 identical (SF3Tools). 0x1F is Julian (S2) vs Gracia (S3); 0x3B differs. | Remap 0x1F → 7 (S3's Julian). 121 actor calls in 5 scenes pass `mov #0x1F,r4`, patchable in place. Battle tables and NPC tables need the same. |
+| **Monster ids** | Battle slot tables (unit +0x78, byte) via header +0x24. | 191 vs 212 records; 159 id+name equal, 32 differ (some only renamed). | Monster banks (S1_S2_GAPS #1). Leave battle tables alone until the bank loader exists. |
+| **Item ids** | Treasure tables (+0x0A), shop/give calls. X002 slot 41 masks to 9 bits in S3 (byte in S2). | S2's 256 items all equal in S3 (300). | No remap. |
+| **Spell ids** | Battle/AI data. | 60 of 61 equal; 0x21 Breath of Wind vs S3 laser. | Drop or remap 0x21 only. |
+| **Location / warp ids** | Warp table (+0x18) `map` byte, scene-table column 0 (location id; several rows share one: S2 48, 49, 83…). | Separate S2/S3 numbering; S3 has 169 rows, S2 206. | Allocate new location ids in the merged table and rewrite warp `map` bytes and any scene-change calls (mode 999 + scene/entry in the game-state struct; see debug scene select). |
+| **Sprite / CHR ids** | NPC table +0x00 sprite id; actor sprite arguments. | S2 CB*.CHP, CBF*.CHP and X*.CHR sets differ from S3's. | Map by file name and content hash. S2-only sets become new files. |
+| **Music / sound** | Scene-table music column (S2 0x0B–0xF8). 1ST 0x060128D8 → 0x060128E8 takes r4 0–0x282 with the same top ids on both discs (0x20C, 0xF0). | Command numbering looks shared; the sound data on disc differs. | Listening check needed; probably remap only music ids, through a per-scenario sequence bank. |
+
+## 4. Prototype: X12BAL_7
+
+- **Why this file.** X12BAL_7 is a small real town room: S2 scene-table row 69 (counting from 0), location 49,
+  files X52BAL2 / BAL_27.MPD / XS2BAL.CHR, music 0x10. It has 7,616 bytes, 25 functions, 58 engine
+  literals (40 distinct), one data pointer and no module loads. Output: `Work\port\S2\X12BAL_7.BIN`
+  (+ `.txt` and `.json`).
+- **Result.** 31 literals rewritten, 28 already correct, nothing unmapped. 1ST functions move 0 to
+  +0x90, X005 slots +0x800, 1ST variables +0x180, 0x06053800 → 0x06053500.
+  - Every rewritten value is an S3 jump-table slot (12), an S3 function entry (34) or an address S3
+    scenes use themselves (13).
+  - File size and layout are unchanged; only literal words differ.
+- **Also converted** (same checks pass):
+  - X12BAL_9 (loads X023 by id 0x174 → 0x1D8);
+  - X1BTL202 (380 literals, 233 rewritten, overlay switching inside the intro cutscene; 4 page-rule
+    buffer addresses).
+
+**Still needed to load it in S3:**
+1. **Files on the merged disc:** the converted X1, an X5 rebuilt in S3 layout (§3), BAL_27.MPD and
+   XS2BAL.CHR (S2-only). The MPD and CHR formats are not yet compared with S3's.
+2. **A scene-table row:** 16 bytes, at X002 0x57D0 (169 rows) and in X046's copy (0x060479B0).
+   Fields: new location id, X1 id, CHP 0, X5 id, music, MPD id, 0, CHR id.
+   - The table is fixed-size: move it to the cartridge, or reuse a dead row for a first test.
+   - The debug scene select (X018 0x06088FE0) can jump there without warps.
+3. **Its tables:**
+   - warp `map` bytes (0x45) → merged location ids;
+   - treasure: item 1, flag 0xFFFF;
+   - the enter table is position-only.
+4. **Behaviour check** of the non-identical functions it calls (next list): X005 slots 11, 20 and 28,
+   1ST 0x06016D7C.
+
+**S3 functions that exist but behave differently from S2's**, most-used first:
+- X002 slots 68/69 (1,187 uses, begin/end cutscene): same logic, S3 file ids. Fine.
+- 1ST 0x06016D7C → 0x06016E04 (426): S3 adds a 4-instruction preamble.
+- 1ST 0x06013B00 → 0x06013A80 (234) and the frame wait 0x060111B4 → 0x060111C0 (152): frame and
+  register changes.
+- X005 slot 11 (205): actor limit 64 → 80.
+- X005 slots 20/28 (197/192): an id bound of 90 or 150 → 300 (probably sprite entries).
+- X012 slot 33 (51): `cmp/ge` → `cmp/gt` (boundary changed).
+- X012 slot 25: limit 36 → 61.
+- X002 slot 37: limit 64 → 72. Slot 41: item ids 8 → 9 bits. Slot 1: constant 0x9E → 0xE5.
+- X002 slots 73/75: packed item counters (manual mapping).
+- 1ST 0x06011548: retired in S3. The ported scene calls S3's stub, as S3's scenes do.
+- X006 slots 11/27: new VDP2 colour-RAM writes.
+- X032/X033/X025/X024/X008 slot entries: register allocation plus small constant changes
+  (X033: 0xF321 → 0xF331).
+
+`Work\port\tables.md` has the full list with use counts.
+
+## 5. Coverage over all S2 scene files (194; X1BTL99 excluded)
+
+| | references | distinct S2 addresses |
+|---|---|---|
+| code literals into the engine | 44,905 | 670 |
+| rewritten (moved in S3) | 24,855 | 258 |
+| already correct (same address in S3) | 20,011 | 379 |
+| unmapped | 39 | 33 |
+| of the mapped: battle overlay assumed X012 | 168 | – |
+| data words: rewritten / correct / left as look-alike | 234 / 190 / 399 | – |
+| module file loads rewritten / other file loads | 161 / 62 | – |
+
+- **By target.** 1ST 17,632 (4 unmapped). X002 7,335. X022 9,191. X005 2,769 (4). X006 750 (1).
+  X003 938. RAM 5,302 mapped (30 not). Everything else is fully mapped.
+- **Unmapped, grouped:**
+  - **13 addresses (17 uses) in X1SAR_S2.** It is not in S2's scene table and references
+    1ST/X005/X006 data that S2's own engine no longer has (an older build).
+  - **15 scene-chosen work-RAM-L buffers** (16 uses, 0x00222000–0x00296F60, e.g. X1FED68 0x00294FE0,
+    X1SUWAN 0x0027FF00), plus 0x060E0000, 0x060F0000 and 0x25C60000 (VDP1). These are load
+    destinations no engine code names, and S3 scenes do not use those pages. Check them against S3's
+    low-RAM map (X5 and CHR areas) before reusing them.
+  - **2 references into non-resident overlay regions** (0x06079800 in X1SO_1FA/X1SO_B1A, 0x060A1F80
+    in X1B_ROYA).
+- **Per scene.** 174 scenes are fully mapped. 19 have 1 to 3 unmapped references, X1SAR_S2 has 13.
+  `coverage.txt` lists each scene.
+
+## 6. Recommended next step
+
+1. **Make one ported scene load in S3:** X12BAL_7 via the debug scene select.
+   - Build the X5 converter (S3 shared bank + S2 scene strings, message renumbering), copy BAL_27.MPD
+     and XS2BAL.CHR, and repoint one unused S3 scene-table row (and X046's copy) at the new files.
+   - Test with an image from `emu/make_image.py` in the headless Beetle harness.
+   - This settles the MPD/CHR format question and checks the RAM-page assumptions in practice.
+2. **Fix `disasm.exports()`** (slots beyond 0x400 and pointer entries), then re-run engine_diff and
+   update S1_S2_GAPS A4. The X022 "shims" are not needed for S2.
+3. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp
+   tables), to design the merged flag space. Ported towns cannot keep their state without it.
+4. **Battles:** retarget X1BTL201 first (no X022 loads), then make the 168 "assumed X012" references
+   certain by tracing the header events in the emulator. Monster banks stay a prerequisite for real
+   battle ports.

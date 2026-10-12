@@ -79,3 +79,5 @@ literal. Coincidental matches are possible.
 | X046 | 06040000 | 36012 | 7 | 0x1e4 | 1ST, X001, X013, X039 |  |
 | X048 | 06048D00 | 1772 | 1 | 0x1e5 | X013 | X1BTL306 |
 | X049 | 06048D00 | 26268 | 1 | 0x1e6 |  | X1BTL306, X1ENDING |
+
+Note (PORT_S2.md): load addresses differ by scenario; S2 loads X001 at 0x060FD000, X049 at 0x060A0000 and X046 at 0x06060000 (the table above is S3's).
