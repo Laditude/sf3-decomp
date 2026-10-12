@@ -234,8 +234,8 @@ setflag(0x50, 1); setflag(0x110, 1); setflag(0x111, 0); before = c.rl(0x06030260
 c.ww(gs + 0x10, 0x1C0); c.call(csym['scene_load'], 2)
 if bo:
     nb, npt = struct.unpack_from('>HH', df, bo)
-    pt = struct.unpack_from('>BBHH', df, bo + 8 + 8 * nb)                 # portal 0x1C0
-    tab = next((struct.unpack_from('>I', df, bo + 8 + 8 * i + 4)[0] for i in range(nb) if df[bo + 8 + 8 * i] == pt[0]), None)
+    pt = struct.unpack_from('>BBHH', df, bo + 8 + 12 * nb)                # portal 0x1C0 (bank entries: 12 bytes)
+    tab = next((struct.unpack_from('>I', df, bo + 8 + 12 * i + 4)[0] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), None)
     bank0 = 0x027E0000 if struct.unpack_from('>I', df, 0x3C)[0] else 0x0602F7D0
     there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x50), flag(0x110))
     want = ((2, pt[2], pt[3]), pt[0], 0x02431000 + tab, 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
@@ -256,6 +256,17 @@ n = c.call(0x02431200 + 8 * 6, 0, buf)
 full = c.call(0x0602A0F0, 0, 0x060FD000)
 ok(n <= 60 and c.read_bytes(buf + 120, len(CANARY)) == CANARY and n == min(full, 60),
    f'port force list: {n} of {full} members listed, nothing past 120 bytes')
+
+# 15. monster banks (build 23, cart/banks.c x019_load): after X007 loads X019, a ported scenario's
+#     bank points the stats table at its bank data ('SF3B' at 0x02700000 + 0x10000 * bank); bank 0 not
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+c.stubs[0x060124F4] = lambda cpu: (c.wl(0x060A0000, 0x060A0EB0), cpu.r.__setitem__(0, 100))
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>III', 1, 191, 0x10))
+res = []
+for bank in (0, 2):
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['x019_load'], 0x1D5, 0x060A0000, 0, 0); res.append(c.rl(0x060A0000))
+want = [0x060A0EB0, 0x02720010 if struct.unpack_from('>I', df, 0xF0)[0] else 0x060A0EB0]
+ok(res == want, f'monster banks: stats table bank 0 {res[0]:#x}, bank 2 {res[1]:#x}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
