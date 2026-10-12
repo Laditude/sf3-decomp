@@ -132,6 +132,8 @@ def gfs_dir_writes(blob, image, offs=None):
         old_fad, old_size = struct.unpack_from('>II', ram, a)
         new_fad = e['lba'] + 150
         writes.append((base + 12 * e['dirindex'], struct.pack('>II', new_fad, e['size'])))
+        if e['dirindex'] >= struct.unpack_from('>I', ram, 0x060243F0 - 0x06000000)[0] and base == 0x06024620:
+            writes.append((base + 12 * e['dirindex'] + 8, bytes(4)))      # added file: unit, gap, fn, atr 0
         if old_fad == new_fad or not old_fad: continue
         key, end = struct.pack('>III', e['dirindex'], old_fad, old_size), old_fad + (old_size + 0x7FF) // 0x800
         h = ram.find(key)
@@ -142,6 +144,14 @@ def gfs_dir_writes(blob, image, offs=None):
                     v = struct.unpack_from('>I', ram, w)[0]
                     if old_fad <= v <= end: writes.append((0x06000000 + w, struct.pack('>I', v - old_fad + new_fad)))
             h = ram.find(key, h + 1)
+    # entries GFS read at boot (1ST 0x06011B54 stores the count at 0x060243F0; GFS's current directory
+    # 0x06022628 = capacity, table, count): an image with added files needs the bigger count in both
+    w32 = lambda a: struct.unpack_from('>I', ram, a - 0x06000000)[0]
+    count = max(e['dirindex'] for e in files) + 1
+    if base == 0x06024620 and w32(0x060243F0) < count <= w32(0x06024614):
+        writes.append((0x060243F0, struct.pack('>I', count)))
+        if w32(0x0602262C) == base and w32(0x06022630) == w32(0x060243F0):
+            writes.append((0x06022630, struct.pack('>I', count)))
     return base, writes, handles
 
 

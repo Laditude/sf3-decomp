@@ -1,7 +1,7 @@
 # Porting Scenario 2 scene files to the Scenario 3 engine (first prototype)
 
-Status 12 Oct 2026. Translated discs GS-9188 V2.000 (S2) and GS-9203 V1.001 (S3). Nothing here has
-been run in an emulator yet: the converted scene is checked statically only.
+Status 12 Oct 2026. Translated discs GS-9188 V2.000 (S2) and GS-9203 V1.001 (S3). The converted
+X12BAL_7 runs in S3 in Beetle (§6).
 
 **Result in one paragraph.** S2 scene files reach the engine only through 32-bit literal-pool words
 (and a few data tables): no PC-relative branch leaves a scene file. A translation table built from
@@ -299,13 +299,38 @@ Earlier rounds of this check found and fixed real errors:
 - **Per scene.** 174 scenes are fully mapped. 19 have 1 to 3 unmapped references, X1SAR_S2 has 13.
   `coverage.txt` lists each scene.
 
-## 6. Recommended next step
+## 6. First S2 scene running in S3 (12 Oct 2026)
 
-1. **Make one ported scene load in S3:** X12BAL_7 via the debug scene select.
-   - Build the X5 converter (S3 shared bank + S2 scene strings, message renumbering), copy BAL_27.MPD
-     and XS2BAL.CHR, and repoint one unused S3 scene-table row (and X046's copy) at the new files.
-   - Test with an image from `emu/make_image.py` in the headless Beetle harness.
-   - This settles the MPD/CHR format question and checks the RAM-page assumptions in practice.
+**X12BAL_7 loads and plays in S3** (Beetle, SF3X test roster + debug, field state 4 jumped to scene
+170): the room renders, Julian walks with camera and collision, and the field menu opens.
+
+- **Files** (test image `Work\images\s2room`, added with `emu/make_image.py`, which now adds whole files
+  whose names are not on the disc): `_2C0069.CHR` = XS2BAL.CHR unchanged, `_2M0069.MPD` = BAL_27.MPD
+  converted by `tools/port/mpd.py`, `_2X10069.BIN` = the retargeted scene, `_2X50069.BIN` =
+  X52BAL2 rebuilt by `tools/text/x5port.py` (shift +0x9A; this room prints no dialogue). New ids
+  1186–1189 follow S3's 1186 entries in name order.
+- **Scene row:** `scenes_ext.json` test row 170 (location 0x31, music 0x10, CHP 0), served from the
+  cart's scene table (SF3X build 18).
+- **Bisection** with mixed rows (S2 code on an S3 map, S3 code on the S2 map, S2 sprites under S3
+  code) showed the S2 scene code and the S2 CHR run unchanged; only the MPD needed converting.
+- **MPD header.** S3's header has 24 words, S2's 22: S3 inserts palette 3 (word 17, 0x200 bytes to
+  CRAM +0x600, used when word 7's list is empty) and a 0xFFFF-terminated texture-id list (word 18)
+  after palette 2. S2 words 17–21 are S3 words 19–23. Unconverted, S3's X006 0x06044410 passes word 23
+  (an S2 constant) to X005 and crashes. `mpd.py` writes the S3 header into the free space below 0x2000
+  (palette 3 = palette 2, empty list) and repoints the header pointer; nothing else moves. All 119
+  S2 maps are S2 layout; the S3 disc's only S2-layout maps (BTL42, MUHASI, SNIOKI) are unused leftovers.
+  Chunk data (models, surfaces, textures) needed no change for this room.
+- **State upgrades with added files** (`emu/state_patch.gfs_dir_writes`): GFS keeps the loaded entry
+  count at 0x060243F0 and in its current directory (0x06022630), and the records past the old count hold
+  0x01 filler in their unit/gap/fn/atr bytes. All three are now written for added files. Without them
+  the game shows "CD READ ERROR".
+- The debug-mode location banner shows a wrong name for scenes past 168 (a 169-entry table). This only
+  affects debug mode.
+
+## 7. Recommended next step
+
+1. **A town with dialogue and NPCs** (X12BAL): message-id shift through `x5refs.apply_shift`,
+   NPC sprites from the S2 CHR, warps to merged location ids.
 2. **Fix `disasm.exports()`** (slots beyond 0x400 and pointer entries), then re-run engine_diff and
    update S1_S2_GAPS A4. The X022 "shims" are not needed for S2.
 3. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp

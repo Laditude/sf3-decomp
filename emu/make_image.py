@@ -7,7 +7,8 @@ BASE.cue is the translated disc (e.g. GS-9203_V1.001.cue); each MOD_FOLDER is a 
 a wizard mod (e.g. ".../stage14/SF3X Engine Test Roster/GS-9203" or the wizard's
 "Patches/Enable Debug Mode/GS-9203"). Every DFR record's old bytes are checked. A record with an
 empty old column appends (zero-padded to its offset), as the wizard does. Writes OUT_NAME.cue and
-its tracks, and the patched files in OUT_NAME_files/.
+its tracks, and the patched files in OUT_NAME_files/. A whole file whose name is not on the disc is
+added (build_disc's rules: the name must sort after every existing one, e.g. a leading '_').
 """
 import os, sys, json, shutil, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +38,7 @@ def main():
             p = os.path.join(m, fn)
             if fn.upper().endswith('.DFR'): edits.setdefault(fn[:-4], []).extend(dfr_records(p))
             else: whole[fn] = p
-    rep = {}
+    rep, add = {}, {}
     for name, ed in edits.items():
         e = files[name]; d = bytearray(iso.read(e['lba'], e['size']))
         for o, a, b in ed:
@@ -47,10 +48,10 @@ def main():
             d[o:o + len(b)] = b
         open(os.path.join(outd, name), 'wb').write(d); rep[name] = name
     for name, p in whole.items():
-        shutil.copy(p, os.path.join(outd, name)); rep[name] = name
+        shutil.copy(p, os.path.join(outd, name)); (rep if name in files else add)[name] = name
     man = os.path.join(outd, 'manifest.json')
-    json.dump({'replace': rep}, open(man, 'w', encoding='utf-8'), indent=1)
-    print(len(rep), 'files patched')
+    json.dump({'replace': rep, 'add': add}, open(man, 'w', encoding='utf-8'), indent=1)
+    print(len(rep), 'files patched,', len(add), 'added')
     subprocess.run([sys.executable, '-I', os.path.join(DISC, 'build_disc.py'), cue, out, '--manifest', man], check=True)
 
 
