@@ -98,7 +98,15 @@ not handled yet.
   changes, so every scene showed the hall. Portal 0x1C8 lands in X1BAL_1 (empty start event).
 - 137 rows: 91 ran, 46 faulted. 43 faults were S1's streaming maps (models in chunk 1 without
   flag 0x80, `ENGINE_NOTES.md` map files): fixed in the port (`mpd.model_flag`, 40 maps).
-- After that: 133 of 137 run. The 4 faults:
+- **Correction (stricter check):** the smoke test counted a scene as running when the CPU had left
+  the 1ST error loops, but 16 S1 rows had run into invalid memory without an exception (PC
+  0x000000D3, 0xDEF70618 …, scene numbers corrupted). `smoke_scenes.py` now fails a PC outside work
+  RAM / cart and a scene number that changed by itself. True count: **116 run, 5 fault, 16 run away**:
+  X1TWN108, X1TWN08B, X1BTL019, X1BOCHI, X1YAKA3, X1YAKA4, X1FURAIN, X1CHOU00, X1INKA00,
+  X1SHIEF2/3/4, X1SAMPLE (3 rows, S1's test scene), plus X1SHIEF1 faulting. Object-script VM checked:
+  29 of S1's 47 opcodes map to the same handler, 15 share the unused-opcode handler on both
+  discs, opcodes 0, 29 and 31 have handlers the map could not pair (to read).
+- Before that correction: 133 of 137 run. The 4 faults:
   - X1ENDING (S1's ending sequence: loads battle and ending modules, calls a 1ST function S3 lacks).
     Not needed as is: the campaign continues past S1's ending; parked with the opening and dream.
   - X1BALSA (Balsamo): **story state, not the port.** The start event plays the first-visit
