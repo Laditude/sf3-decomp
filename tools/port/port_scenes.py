@@ -41,7 +41,7 @@ import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
 from iso import Iso
-import mpd, x5lib, x5port, x5refs, charmap
+import mpd, x5lib, x5port, x5refs, charmap, transplant
 
 S3_DISC = x5lib.DISCS['S3']
 # per source disc: scene table (X002 offset, rows), current-message global, X003 slot 14 (system window),
@@ -58,8 +58,14 @@ SOURCES = {
     # S1 (US V1.001): scene files in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3); battles not yet;
     # monster stats (X019) not yet decoded (battles); character names in every bank at 0x137 (no X5JINMEI)
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
-               stats=0, prefix='_1', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
+               stats=0, prefix='_S', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
                names_bank=('X5ASPI_1.BIN', 0x137), charmap={},
+               # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
+               # calls into S1's libraries go to a stub that returns 0
+               transplants=(('X005', 5), ('X008', 15), ('X002', 73), ('X022', 11)),
+               # S1 engine data scenes read through a library's data slot: copied to the bank's cart data
+               # (X008 10: each character's field sprite parts, 60 x 52 bytes, S1 file ids)
+               data_slots=(('X008', 10, 60 * 52),),
                faces=dict(table=0x060755BC, n=256, npc=0x0602B20C)),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
@@ -73,6 +79,8 @@ ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out),
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
 S3_MONSTER_NAMES = 0x648
+TRANSPLANT_AT = 0x8000              # bank data offset of transplanted engine functions (cart/banks.c: 64 KB a bank)
+BANK_DATA = lambda b: 0x02700000 + 0x10000 * b      # cart/banks.c BANK_DATA(b)
 S3_FACES = 0x060765B0                # X022: 300 x {file id, offset?, size}; character c = c + 60 x tier
 TIER2 = ((256, 44), (226, 16))      # bank face numbers for S3's tier-2 character faces (cart/faces.c)
 LEADER_FACES = (0xF6, 0xF0, 0xB4, 0xD9)   # X002 0x0602B918: actor 60 (the leader) by force and battle
@@ -252,6 +260,26 @@ def main():
         shifts[x5n] = data
         rep.append(f'{x5n}: {kind} bank, dialogue 0x{fstart:X}.. shift {shift:+d}; shared-range ids '
                    + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes')
+    # engine functions the source has and S3 lacks (transplant.py), and a stub for other unmapped calls
+    tblob, tcall, tnoop, tdata = b'', {}, None, {}
+    if SRC.get('transplants'):
+        load = BANK_DATA(SRC['bank']) + TRANSPLANT_AT; wanted = []
+        for mname, slot in SRC['transplants']:
+            mp = os.path.join(a.work, tag, mname + '.BIN'); md = open(mp, 'rb').read()
+            mb = int(open(mp + '.setup').read().split()[1], 16)
+            entry = struct.unpack_from('>I', md, 12 * slot + 8)[0]; wanted.append((mname, entry)); tcall[mb + 12 * slot] = entry
+        tblob, tnew, trep = transplant.build(a.work, tag, wanted, load)
+        tcall = {stub: tnew[e] for stub, e in tcall.items()}
+        tblob += bytes(-len(tblob) % 4); tnoop = load + len(tblob); tblob += bytes([0x00, 0x0B, 0xE0, 0x00])   # rts; mov #0,r0
+        rep += trep
+        for mname, slot, size in SRC.get('data_slots', ()):     # data: a copy and a word pointing at it
+            mp = os.path.join(a.work, tag, mname + '.BIN'); md = open(mp, 'rb').read()
+            mb = int(open(mp + '.setup').read().split()[1], 16)
+            ptr = struct.unpack_from('>I', md, 12 * slot)[0]
+            tblob += bytes(-len(tblob) % 4); cell = load + len(tblob)
+            tblob += struct.pack('>I', cell + 4) + md[ptr - mb:ptr - mb + size]
+            tdata[mb + 12 * slot] = cell
+            rep.append(f'{tag} {mname} slot {slot}: {size} bytes of data from {ptr:08X} -> {cell + 4:08X} (slot word {cell:08X})')
     # pass 3: scene files
     for r, row, x1n, x5n, sites, names, orig in info:
         if x1n not in done:
@@ -262,6 +290,18 @@ def main():
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
             redirect_loads(d, rj, rep, x1n, SRC['thunk'])
+            if tnoop:                                  # calls retarget could not map: transplants or the stub
+                tc = tn = 0
+                for ref in rj.get('refs', []):
+                    if ref['status'] == 'unmapped' and int(ref['src'], 16) in tdata:     # a data slot: its copy
+                        struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, tdata[int(ref['src'], 16)]); tc += 1; continue
+                    if ref['status'] != 'unmapped' or ref['where'] != 'code' or 'call' not in ref['roles']: continue
+                    v = int(ref['src'], 16); nv = tcall.get(v, tnoop if ref['kind'] == 'slot' else None)
+                    if nv is None: continue
+                    struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, nv)
+                    if nv == tnoop: tn += 1; rep.append(f'  {x1n}: call {v:08X} ({ref["module"]} {ref["method"]}) -> stub')
+                    else: tc += 1
+                if tc or tn: rep.append(f'  {x1n}: {tc} calls -> transplanted functions, {tn} -> stub')
             if SRC.get('charmap'):                    # character ids -> the unified (S3) ids
                 nd, cc, cs = charmap.remap(bytes(d), 'battle' if x1n.startswith('X1BTL') else 'field', SRC['charmap'])
                 d = bytearray(nd)
@@ -313,7 +353,7 @@ def main():
             nm = s2meta[i]['name']
             name = SRC['prefix'] + f'F{i:04X}.' + nm.rsplit('.', 1)[-1]
             files[name] = read(i); s2ids[i] = name
-            rep.append(f'added {nm} (S2 file {i:#x}' + (', loaded by id' if i in literal_ids else '') + f') as {name}')
+            rep.append(f'added {nm} ({tag} file {i:#x}' + (', loaded by id' if i in literal_ids else '') + f') as {name}')
     # bank data (cart/banks.c, loaded to the cart at boot): S2's monster stats for bank 2's battles
     x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
     stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]
@@ -392,6 +432,9 @@ def main():
         npc_off = head + len(body); body += npc
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
         face_rep = f', faces: own table (S2-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs)
+    if tblob:
+        if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
+        body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
     hdr = struct.pack('>IIIIIII', 4 if fz else 3, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
     if fz: hdr += struct.pack('>III', face_off, npc_off, lead_off)
     files[bdname] = b'SF3B' + hdr + body
