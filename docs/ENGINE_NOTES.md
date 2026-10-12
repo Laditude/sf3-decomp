@@ -195,9 +195,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (verified) **Face → file**: X022 table 0x060765B0 (S2 0x06075754), 12 bytes per face {u32 file id,
   0, size}; face ids above 299 are refused (X022 slot 98). S3: faces 0-179 are three tiers over
   KAO000-KAO059 (the file holds every tier), NPC faces from 180 (KAO060 on); 21 slots have no file
-  (263-279, 293-296; entries all 0xFF). S2: characters 0-40 (+60 promoted) over KAO000-KAO040, NPC faces from 120
-  (KAO041 on). 53 of S2's 67 NPC faces have an identical S3 file; the S2 and S3 NPC tables share no
-  key → face pair, so ported S2 NPCs need S2's table (open, build 29).
+  (263-279, 293-296; entries all 0xFF). S2 (256 entries): characters 0-40 (+60 promoted) over
+  KAO000-KAO040, NPC faces at 120-167, 180-198, 220-225, 250 and 255 (KAO041-KAO112); 16 of those
+  files have no identical S3 file. The S2 and S3 NPC tables share no key → face pair: with S3's
+  tables a ported S2 scene shows promoted characters or nothing for its NPCs. SF3X build 29 gives a
+  ported bank its own face numbering (`PORT_S2.md` §13, `cart/faces.c`).
+- (verified) X022 is loaded with the field scene's modules (X002 0x0602CC98, just before
+  `scene_load(1)`) and, in battle, by X002 slot 68 (cutscene begin; ported battle scenes that load it
+  themselves call slot 68 right after). Its face table is the file's last 3,600 bytes.
 - (verified) Scene code keeps function addresses in r8-r14 across calls (`jsr @r8` many times after
   one load); static tools that resolve call targets must track them per function.
 

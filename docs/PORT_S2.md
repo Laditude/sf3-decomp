@@ -586,3 +586,36 @@ and leaves record 31 (Gracia) alone.
 
 Open: S1's colliding story NPCs (Benetram 0x18, Wilmer 0x20, Palsis 0x30, PC58 0x39, possibly
 Algernon 0x1E) need a decision before S1 is ported (S3's party members hold those ids).
+
+## 13. Portraits (SF3X build 29, 12 Oct 2026)
+
+A portrait is a face number (`ENGINE_NOTES.md`, characters and portraits). S2 and S3 number them
+differently above the characters: S2's NPC faces start at 120, where S3 keeps its characters' second
+promotion tier, and S3's own NPC faces start at 180. S2's X002 also has its own NPC table (sprite →
+face). Ported S2 scenes ran on S3's tables, so an S2 NPC showed a promoted character's portrait or
+none at all. S2's scenes pass face numbers as constants, through helper functions and from data, so
+rewriting them in the scene code cannot catch them all.
+
+Instead, bank 2 keeps S2's numbers (bank data version 4, written by `port_scenes.py`):
+
+| Part | Content |
+|---|---|
+| Face table (300 × 12 bytes) | 0-119: S3's character faces (tiers 0 and 1, unified ids); S2's NPC faces at S2's numbers, each pointing at the identical S3 file or at the S2 file added to the disc (16 files); S3's second-tier faces at numbers S2 doesn't use (256-299, then 226-241) |
+| NPC face table | S2's X002 table (95 entries), as it is |
+| Leader faces | S3's leader faces (actor 60: 0xF6, 0xF0, 0xB4, 0xD9) → the bank's numbers (186, 180, 120, 157: the same files) |
+
+SF3X (`cart/faces.c`, hooks on X002 slots 67 and 68):
+- X022's face table in memory is the bank's while X022 is loaded in that bank (installed in
+  `scene_load`, which runs right after a field scene loads X022, and after slot 68, which loads X022
+  in battle). S3's table is saved on the cart and put back in other banks when X022 hasn't been
+  reloaded since.
+- X002 slot 67 (actor → face) reads the bank's NPC table (its literal 0x0602B9F8 is set on every
+  call) and returns the bank's numbers for second-tier characters and the leader.
+
+Character faces in scene code still go through the character id remap (§12; S2 face 40 → 31, and
+100 → 91 for the promoted tier).
+
+**Checked** (build 29): S2 scene 136 (X1HNSN00, the ship) shows the captain's portrait for face 149
+(S2 `KAO069.DAT`, the same file as S3 `KAO088.DAT`; S3's table would give character 29's second-tier
+portrait); the bank's table is in X022 in bank 2 (face 120 → file 297) and S3's again after a portal
+back to S3 (face 120 → 237); slot 67 uses S2's NPC table in bank 2. `test_states.py` check 19.

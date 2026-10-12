@@ -18,7 +18,7 @@ B = 0x0605E000
 X022, X002 = 0x06070000, 0x0602A000
 X022_R4 = {11, 12, 16, 18, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
            41, 42, 43, 44, 45, 47, 49, 83, 84, 93, 95, 96}
-X022_R4 |= {26, 27, 98, 99, 100, 101}               # face id (faces 0-59 are the characters' portraits)
+X022_FACE_R4 = {26, 27, 98, 99, 100, 101}           # face id (character c's portrait: c + 60 x tier)
 X022_R5 = {42, 43}                                  # second actor (turn toward, face each other)
 X022_R6 = {24, 25}                                  # face id (say_face)
 X022_TABLES = {8, 9}                               # r4 = actor placement list
@@ -104,10 +104,16 @@ def _pc_literal(d, j, reg):
     return struct.unpack_from('>I', d, a)[0] if a + 4 <= len(d) else None
 
 
+def face_map(cmap):
+    """character faces at both of S2's tiers: c and c + 60"""
+    return {**cmap, **{k + 60: v + 60 for k, v in cmap.items()}}
+
+
 def remap(data, kind, cmap):
     d = bytearray(data); cnt = {'args': 0, 'actors': 0, 'talk': 0, 'battle': 0}; sites = []; done = set()
     if not cmap: return bytes(d), cnt, sites
     x4 = {4 * k: 4 * v for k, v in cmap.items()}
+    fmap = face_map(cmap)
 
     def put8(o, m, what):
         if o in done or d[o] not in m: return
@@ -127,8 +133,9 @@ def remap(data, kind, cmap):
         if X022 <= t < X022 + 12 * 110 and (t - X022) % 12 == 0:
             s, lib = (t - X022) // 12, 'X022'
             if s in X022_R4: regs.append((4, cmap))
+            if s in X022_FACE_R4: regs.append((4, fmap))
             if s in X022_R5: regs.append((5, cmap))
-            if s in X022_R6: regs.append((6, cmap))
+            if s in X022_R6: regs.append((6, fmap))
             if s in X022_TABLES:                    # the list pointer: a literal loaded into r4 nearby
                 for j in [i + 2] + list(range(i - 2, max(-2, i - 40), -2)):
                     v = _pc_literal(d, j, 4)
