@@ -195,5 +195,15 @@ it = (read_msg(0xE00 + 0x0C) == read_msg(0x51C + 0x0C), read_msg(0xE00 + 300), r
       read_msg(0x1000 + 300)[:15], read_msg(0x1000 + 0x0C) == read_msg(0x3A6 + 0x0C))
 ok(it == (True, 'Test Blade', 'Test Herb', 'SF3X test item:', True), f'item names/descriptions: {it}')
 
+# 11. monster-look characters (build 21): specials use the normal attack animation (their combat
+#     model is the monster's, without weapon-slot special animations); party models keep 0x80..
+c = fresh(5)
+c.wl(0x06087E84, 69); c.wb(0x06087F40, 0); c.ww(0x06087F50, 0)
+s69 = c.call(csym['sp_slot'], 0, 5, 0) & 0xFFFFFFFF; a69 = c.rw(0x06087F50)
+c.wl(0x06087E84, 7); c.ww(0x06087F50, 0)
+s7 = c.call(csym['sp_slot'], 0, 0x100, 0); a7 = c.rw(0x06087F50)
+ok(s69 == 0xFFFFFFFF and a69 in (0x30, 0x60, 0x70) and s7 == 0 and a7 == 0x80,
+   f'special animation: Brute (monster look) slot {s69:#x} anim {a69:#x}; Julian slot {s7} anim {a7:#x}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

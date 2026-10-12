@@ -2,12 +2,13 @@
 
 ## 12 Oct 2026 (overnight session)
 
-### Done and installed (Custom Mods: SF3X build 20, four variants)
+### Done and installed (Custom Mods: SF3X build 21, four variants)
 
 | Build | What | Checked |
 |---|---|---|
 | 14 | **Battle 2 hang fixed.** The end of every battle (won or lost) listed the force into a 60-entry stack buffer; with 60 members the list's end mark overwrote the return address (→ 0xFFFFAF92). Five callers (X002, X008 ×4) now get a capped list. Same latent bug in the PD. | Beetle from your state 5: boss defeated (victory scenes) and battle lost (church) both run on; build 13 crashes at the same point. |
 | 15 | **Classes beyond 107** (`docs/CLASSES.md`). The game's class stays in record +0x78 (all rules unchanged); the class shown lives in +0x72 (proven unused). 27 name displays read it; names for 0x6B–0xFF come from `classes_ext.json`. 149 new ids available. | Beetle: battle HUD reads "Julian Swordmaster L5" with the test roster; test_states.py. |
+| 21 | **Monster-look characters' specials** use the normal attack animation (their combat model is the monster's, without weapon-slot special animations), as monsters' new specials already did. | test_states.py 21/21. |
 | 20 | **Item names/descriptions for items 300+** (they showed monster names: 0x51C + 300 = monster 0). `items_ext.json` items take `name`/`desc`; one names block (data file +0x40) now serves class, special and item names (13 + 13 item sites patched). | test_states.py 20/20; Beetle: the item list shows "Test Blade" with its description. |
 | 19 | **Fix: names inside messages.** Builds 15–18 crashed when a battle message embedded a special's name (any special firing, incl. Critical Hit) or a class name (promotions): X003's nested message reader wasn't hooked. X033's cart copy moved to cart code (WRAM space). | test_states.py 19/19 incl. names in messages; Beetle: a monster fires a new special ("Test Wave": damage, sleep, name) and the battle carries on. |
 | 18 | **More than 169 scenes**: the scene load table moves to the cart (game rows copied at boot + rows from `scenes_ext.json`); X002 reads it through one pointer, scene numbers are 16-bit. The 1300-file directory step moved into cart code (`cart/boot.c`). | Beetle: jumping to scene 169 (test row = copy of scene 5) loads Battle 2 exactly as scene 5. |
