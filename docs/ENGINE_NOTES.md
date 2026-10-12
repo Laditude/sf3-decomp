@@ -182,7 +182,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 - Scene table rows (16 bytes: location, X1, battle id, X5, music, MPD, ?, CHR), pointer at
   0x06030260 (SF3X), X002 scene loader 0x0602CE78; warps `PORT_S2.md`.
-- Dialogue banks (X5) and message ids: `TEXT_BANKS.md`.
+- Dialogue banks (X5) and message ids: `TEXT_BANKS.md`. In dialogue strings {0003} breaks a line,
+  {0001} starts a new page, {0005} pauses, {0002} ends the message.
+- (verified, 12 Oct 2026) **Field scene header** (9 slots of 12 bytes from 0x0605E000): 0 init,
+  1 talk table, 2 warps, 3 actor placement, 4 entry points ({s16 id, s16 flag, s16 x, y, z, angle,
+  …} 16 bytes), 5 scene-start event (runs before the engine fades the scene in), 6/7 scene-object
+  lookup, 8 place-name list. **Talk table**: 12-byte entries {u32 key, u16 condition flag (0xFFFF
+  always), u16 0, u32 action}, ended by key 0xFFFF0000; key < 0x10000 = actor id, action = message id
+  or handler address (a void function); other keys: map-cell interactions, treasure (action
+  0x01000000 | item), HQ members (0x0101xxxx). X008 copies the pointer to 0x06023AA0 + 16 at scene
+  start. **Actor placement**: 24-byte records {s16 code (≤ 59 = that character, else a sprite id),
+  u16 flag, u32 object script, fixed x, y, z, u16 angle, u16 0}, ended by −1; others get actor ids 61,
+  62… in order. Scenes use memory past their file (zero-initialised data) and must end below
+  0x06068000 (X011/X021). Engine calls scenes make: `SCENE_API.md`; the event compiler: `SCENE_COMPILER.md`.
 
 ## Tools
 
