@@ -175,6 +175,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   sprite +4 = 0x42C and +28 = 0x1798, or 0x428 and -1); S3's nearest (unexported 0x06071CA8) takes a
   third argument, a colour. S1 X012 slot 47 (0x0607997C) is a battle AI search (r4-r7 and 6 stack
   arguments, a 0x23C-byte frame) with no S3 counterpart.
+- (code, verified) **X012 slot 0** (0x06070AD8; unit, ..., 5th argument a grid buffer): the movement
+  and path search. It first fills the buffer with 0x1000 halfwords of 0xFFFF (8 KB, 0x0607080C), so a
+  caller that passes a wrong buffer wipes 8 KB of whatever is there: S1 battle 114 called S3 X012 slot
+  47 with S1's arguments (its literal had been taken for data), which passed 0x0605DC00 down to
+  slot 0, and the fill erased the battle scene (0x0605E000..) at the first enemy turn.
 - (verified) S1's monster records (X019) have S3's format: 142 x 0x4C from +0x0C. S1's monster
   sprite alias is in X007 (0x0605E068, byte pairs, as S2's); S1 has no ENEMY*.CHP (map sprites come
   from each battle's sheet under 0xC8 + alias) and no per-monster music table.
@@ -246,6 +251,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 ## Characters and portraits
 
+- (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
+  (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,
+  0x06074D3C) and refuses faces above 299 in four functions (limit words 0x0607391A, 0x06074C2A,
+  0x06074CB0, 0x06074D36: the dialogue face routine 0x0607388C, the loads 0x06074BB4 / 0x06074CC0 and
+  slot 98 0x06074C44, which returns -3 out of range, -1 no file). With the cartridge they point at a
+  512-entry table on the cart after every X022 load; extension character c's face at tier t is
+  300 + 66 t + (c - 61) (`characters_ext.json` 'dialogue_faces').
 - (verified) Character records: ids 0-59 at 0x06033BE0 + 0xB0 × id (getter X002 0x0602A3F8, also
   monsters 0x80+); +0x78 class, +0x82 HP, +0x98 deployment (0 = not in this battle, table | 0x80 =
   placed but hidden until a script brings the unit in). Names: X5JINMEI string 0x13A + id.
@@ -353,6 +365,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   names: classes, spells, abilities and items share ids except S1's Gladius (66), Dark Rapier (124)
   and Pulsar Shot (195). The "Railhead Indoors 1"-style banner on entering a scene is the debug
   location banner (place string 0x593 + scene number), not shown in normal play.
+- (code, verified) **Map hooks** (X006 slot 3, S3 0x060444AC = S1 0x060466F8, byte-identical): a list
+  of {u32 index, u32 function} pairs ending with -1 is written into X006's hook table (S3 0x060486D0,
+  S1 0x0604A060; 4 bytes per index). Hook 0 runs per frame when the map state's flag 1 is set; hooks
+  1 and 2 replace the default map-surface routines. S3 tests and calls each of 1 and 2 on its own
+  (0x06044F36 / 0x06044F4C, defaults 0x06047C5C ...); S1 calls hook 1 and then hook 2 without a test
+  in place of both defaults (0x06047138). Hook 6 (0x060486E8) runs in X006's frame function.
+  S1 scenes on animated maps (X1GDI4-6, X1HNSN00, X1HRRAIL, battles 109, 110, 198) install all three:
+  their hook 1 draws up to 64 map objects from X006's work tables.
+- (verified) **X006 work buffers** (past the module's file; S1 0x06049104 and S3 0x06047448 set their
+  pointers in the same order): S1 0x0604A800 / S3 0x06048D00 (0x2000), map objects 64 x 10 bytes
+  {s16 flag (< 0 = none), s16 x, y, z, ...} S1 0x0604C800 / S3 0x0604AD00, 64 x 20 bytes (model:
+  PDATA pointer and attributes, drawn through 1ST 0x06015740) S1 0x0604CA80 / S3 0x0604AF80, then
+  0x4B00 bytes S1 0x0604CF80 / S3 0x0604B480. Ported S1 hooks that kept S1's addresses read
+  unrelated memory as 64 models and queued garbage polygon jobs: the slave's polygon loop ran away
+  (battles 109, 110, 198; `xlate.RAM_MANUAL`).
 - (verified) **S1's X006** (0x06046000; 0x06046474-0x06046580) chooses the table as S3 does (streaming
   without 0x80: 0x060A000C, else in place; the count is always read from 0x00292108 first) but fills
   0x060A0000 differently: without 0x80 it copies chunk 1 there and then chunk 19 (if any) over
@@ -380,4 +407,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   no interrupts and no slave: besides the frame wait (1ST 0x060111C0) and the V-blank flag stub
   (0x0600443C, sets GBR+19), X006's frame function polls GBR+19 directly (0x06045BB0 loop, calling
   the empty 0x06045B24): stub that to clear the flag.
+- (verified) GCC's switch in SF3 code: `mov #n,rA` ... `cmp/hi rA,rB` (bound, with a `bra` to the
+  default), `mova @(T),r0; mov.w @(r0,rB),rB; add rB,r0; jmp @r0`, then n + 1 s16 offsets from T.
+  `tools/sh2/disasm.py` follows these (12 Oct 2026); before, case bodies reached only through a table
+  were missed and their literals were never translated by the ports (S1 battle 114's AI call).
 - SF3Tools by Rika (C# source, table layouts per scenario) agrees with most table layouts above.

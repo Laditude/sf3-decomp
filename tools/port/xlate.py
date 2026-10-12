@@ -88,6 +88,13 @@ MANUAL = {
                                       'S3 scenes call the stub, so ported scenes do too'),
 }
 
+# work buffers past a module's file (bss), checked by hand: source disc -> [(lo, hi, destination lo, note)]
+RAM_MANUAL = {
+    'S1': [(0x0604A800, 0x0604C800, 0x06048D00, 'X006 buffer 0x2000 (S1 0x06049104 / S3 0x06047448 set the pointers)'),
+           (0x0604C800, 0x0604CA80, 0x0604AD00, 'X006 map objects: 64 x 10 bytes (flag, position)'),
+           (0x0604CA80, 0x0604CF80, 0x0604AF80, 'X006 map objects: 64 x 20 bytes (model)'),
+           (0x0604CF80, 0x06051A80, 0x0604B480, 'X006 buffer 0x4B00')],
+}
 
 def jump_table(m):
     """[(k, slot address, 'code'|'data', target or pointer)] by 12-byte index from the module start.
@@ -565,6 +572,8 @@ class Xlate:
         """addr: source address. modules: source modules resident when the reference runs, in order of
         preference (None = any module covering addr). Returns the best Hit; scene votes confirm or
         contradict it."""
+        for lo, hi, dl, note in RAM_MANUAL.get(self.t.get('src'), ()):
+            if lo <= addr < hi: return Hit(addr, dl + addr - lo, None, 'ram', 'manual: ' + note, 0.9)
         allc = self.module_at(addr)
         cands = allc if modules is None else [c for c in modules if c in allc]
         exact = [h for h in (self.exact_in(c, addr) for c in cands) if h is not None]
