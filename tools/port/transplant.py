@@ -28,6 +28,11 @@ def _modules(work, src):
     return out
 
 
+FIELD = ['X008', 'X021', 'X022']     # resident with field scenes (X007/X008 and X012/X022 share addresses)
+def ctx(n):
+    return [n] + ([m for m in FIELD if m != n] if n not in ('X007', 'X011', 'X012', 'X013', 'X014', 'X015') else []) +         ['1ST', 'X001', 'X002', 'X003', 'X004', 'X005', 'X006']
+
+
 def build(work, src, wanted, load_addr, min_conf=0.6):
     xl = Xlate.load(os.path.join(work, 'port', f'xlate_{src}_S3.json'))
     mods = _modules(work, src); parsed = {}
@@ -56,7 +61,7 @@ def build(work, src, wanted, load_addr, min_conf=0.6):
             if sz != 4: continue
             v = m.l(a)
             if lo <= v < hi or v in info or not is_ram(v): continue
-            h = xl.translate(v, [n, '1ST', 'X001', 'X002', 'X003', 'X004', 'X005', 'X006'])
+            h = xl.translate(v, ctx(n))
             if h.dst is not None and h.conf >= min_conf: continue
             vm = module_of(v, n)
             if vm and v in funcs(vm).funcs and xl.fn.get(vm, {}).get(v, (None,))[0] is None: todo.append((vm, v))
@@ -75,7 +80,7 @@ def build(work, src, wanted, load_addr, min_conf=0.6):
             elif v in new: nv = new[v]
             elif not is_ram(v): continue                # a constant
             else:
-                h = xl.translate(v, [n, '1ST', 'X001', 'X002', 'X003', 'X004', 'X005', 'X006'])
+                h = xl.translate(v, ctx(n))
                 nv = h.dst if h.dst is not None and h.conf >= min_conf else None
             if nv is None: un.append(f'{v:08X}'); continue
             struct.pack_into('>I', blob, o, nv)

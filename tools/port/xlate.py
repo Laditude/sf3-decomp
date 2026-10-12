@@ -39,6 +39,7 @@ from disasm import Module, decode, exports, is_ram
 from moddiff import compare
 
 SCENE_LO, SCENE_HI = 0x0605E000, 0x06068000      # scene file + its work area (S2/S3)
+SCENE_LO_OF = {'S1': 0x0605F000}                   # S1 loads scenes 4 KB higher: below is X008's work memory
 
 
 def read_base(path):
@@ -236,8 +237,9 @@ def scene_votes(work, src, dst, log=print, min_tokens=6):
     from x1scan import Scene, scene_files
     def collect(tag):
         groups = collections.defaultdict(collections.Counter)
+        lo = SCENE_LO_OF.get(tag, SCENE_LO)                 # S1's scene files load at 0x0605F000
         for fn, path in scene_files(os.path.join(work, tag, 'X1')):
-            s = Scene(open(path, 'rb').read(), name=fn)
+            s = Scene(open(path, 'rb').read(), base=lo, name=fn)
             for e in s.m.funcs:
                 t = tuple(s.m.signature(e))
                 if len(t) < min_tokens: continue
@@ -246,7 +248,7 @@ def scene_votes(work, src, dst, log=print, min_tokens=6):
                     x = decode(s.m.w(pc), pc)
                     if x.litsize == 4 and s.m.inside(x.lit):
                         v = s.m.l(x.lit)
-                        vec.append(v if is_ram(v) and not (SCENE_LO <= v < SCENE_HI) else None)
+                        vec.append(v if is_ram(v) and not (lo <= v < SCENE_HI) else None)
                 if any(v is not None for v in vec): groups[t][tuple(vec)] += 1
         return groups
     ga, gb = collect(src), collect(dst)
@@ -307,6 +309,7 @@ class Xlate:
         A, fa = load_side(work, src); B, fb = load_side(work, dst)
         tbl = dict(src=src, dst=dst, work=os.path.abspath(work), modules={}, functions={}, slots={},
                    module_data={}, global_data={})
+        slo = SCENE_LO_OF.get(src, SCENE_LO)
         mvotes = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
         gvotes = collections.defaultdict(collections.Counter)
         gmod = collections.defaultdict(lambda: collections.defaultdict(collections.Counter))
@@ -332,7 +335,7 @@ class Xlate:
                 rows.append([f'{e:08X}', f'{c:08X}', kind, round(r, 3), size_a, len(b.funcs[c]['code']) * 2])
                 for va, vb in aligned_literals(a, e, b, c):
                     if a.inside(va): mvotes[name][va][vb] += 1
-                    elif is_ram(va) and not (SCENE_LO <= va < SCENE_HI): gvotes[va][vb] += 1; gmod[name][va][vb] += 1
+                    elif is_ram(va) and not (slo <= va < SCENE_HI): gvotes[va][vb] += 1; gmod[name][va][vb] += 1
             tbl['functions'][name] = rows
             fmap = {int(r[0], 16): (int(r[1], 16) if r[1] else None, r[2]) for r in rows}
             dslots = collections.defaultdict(list); bdata = {}
@@ -353,7 +356,7 @@ class Xlate:
                         sb_, tb = bdata[k]
                         srows.append([k, f'{sa_:08X}', f'{t:08X}', (sb_ - b.base) // 12, f'{sb_:08X}', f'{tb:08X}', 'data', 'pointer'])
                         if a.inside(t): mvotes[name][t][tb] += 1
-                        elif not (SCENE_LO <= t < SCENE_HI): gvotes[t][tb] += 1; gmod[name][t][tb] += 1
+                        elif not (slo <= t < SCENE_HI): gvotes[t][tb] += 1; gmod[name][t][tb] += 1
                     else: srows.append([k, f'{sa_:08X}', f'{t:08X}', None, None, None, 'none', 'pointer'])
                     continue
                 c, kind = fmap.get(t, (None, 'none'))

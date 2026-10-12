@@ -92,6 +92,28 @@ every bank (no X5JINMEI), loader thunk source 1, prefix `_1`, bank 1. Faces: S1'
 through the bank face numbering of `PORT_S2.md` §13. Battles, monster stats and S1's MPD format are
 not handled yet.
 
+## 4b. Smoke test (`emu/smoke_scenes.py`, test portal 0x1C8 = a quiet S1 room)
+
+- First run from portal 0x1C7 (Aspia hall) was invalid: the hall's opening cutscene holds off scene
+  changes, so every scene showed the hall. Portal 0x1C8 lands in X1BAL_1 (empty start event).
+- 137 rows: 91 ran, 46 faulted. 43 faults were S1's streaming maps (models in chunk 1 without
+  flag 0x80, `ENGINE_NOTES.md` map files): fixed in the port (`mpd.model_flag`, 40 maps).
+- After that: 133 of 137 run. The 4 faults:
+  - X1ENDING (S1's ending sequence: loads battle and ending modules, calls a 1ST function S3 lacks).
+    Not needed as is: the campaign continues past S1's ending; parked with the opening and dream.
+  - X1BALSA (Balsamo): **story state, not the port.** The start event plays the first-visit
+    cutscene while flag 0x400 is clear; that cutscene uses actor 73, which the placement list
+    creates only while flag 0x408 is set (cond 0x1408; S1 and S3 read the 0x1000 bit alike: set =
+    the flag must be set). In S1's story 0x408 is set before Balsamo; the smoke test enters with
+    blank S1 flags.
+  - X1YAKATA: X008 slot 14 (cell table lookup through X006 0x06043D54) follows a bad pointer. Its
+    map has S1-only chunks 17/18 like the maps that run; open.
+  - X1Z_AS: faults in its own code (0x06061F80); open.
+- Address map fix: S1's X008 work memory (0x0605E3D0-0x0605EFFF) lies in what was treated as the
+  scene area (S2/S3 scenes start at 0x0605E000, S1's at 0x0605F000), so its votes were dropped;
+  now 0x0605E400 -> 0x0605CC90 etc. (S1 X008 slot 18 transplants with it).
+- S1 X005 slot 5 calls go to S3's own unexported set-script (0x0603DBD4), the same function.
+
 ## 5. Next
 
 1. First S1 scene running in S3 (Aspia castle hall, S1 row 128): transplants wired into the port,

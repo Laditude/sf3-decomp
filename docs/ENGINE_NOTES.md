@@ -248,6 +248,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Benetram's portrait where S3's KAO024.DAT is Waltz's.
 - (verified) Character names sit at string 0x137 of every dialogue bank (S1 has no X5JINMEI);
   monster names from 0x44A.
+- (verified) **Map files (MPD)**: chunk directory at file offset 0x2000, {u32 address (the file at
+  0x00290000), u32 size} per chunk; header flag byte (header word 0, top byte) bit 0x02 = streaming
+  map. S3's X006 (0x060442A0) takes a streaming map's models from chunk 1 (0x0029210C) only when bit
+  0x80 is set, else from chunk 20 copied to 0x060A0000 (+0xA0/+0xA4 of the map state). S3's
+  streaming maps: chunk 1 empty, surface block (0xCF00 bytes) in chunk 2, models in chunk 20 (45
+  maps), or 0x80 with models in chunk 1 (14). S1's streaming maps keep models in chunk 1 and the
+  surface in chunk 2, and 50 of 58 lack 0x80 (S1's engine always reads chunk 1): on S3's engine they
+  walk an empty model table and fault (X006 0x06044368). The port sets 0x80 (`mpd.model_flag`).
 
 ## Tools
 
