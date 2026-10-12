@@ -139,9 +139,24 @@ Traced on X1BOCHI (row 90) with per-frame checks in Beetle and the SH-2 interpre
   SF3X hook within the test window: likely every scene on a flagged S1 streaming map is affected.
 - S3's own streaming maps with models in chunk 1 (AHIRU, AHIRU2, ASBRK3, BEER) leave SF3X's code
   intact for 600 frames: the deep stack comes from S1's map data on S3's engine.
-- Next: find the code on that stack (catch the overflow from a clean state with the interrupt
-  path, or bound the S1 map feature that triggers it: the S1-only chunks 17/18 are the first
-  suspect), then fix it in the map conversion.
+- Correction: it is **not a stack**. The overwritten words hold almost no return addresses (only
+  library stub addresses), and a canary test (memory filled with 0xA5 from 0x060F0000 to the pool
+  at 0x060FA000, SF3X's code excluded) shows nothing below 0x060F9DA8 (the matrix stack base) is
+  touched for 300 frames, then between frames 300 and 315 **everything from 0x060F0000 up** is
+  written at once: a single sudden write of 40 KB or more (the lower end not yet measured), not a
+  gradual leak or a deep stack. The content mixes self-linked pointers (0x060F8FD8 … 0x060F9EC0)
+  and old code bytes.
+- Tools for continuing (scratchpad scripts, all on the unified image and the b10 state 4):
+  `corrupt.py`/`gbrwatch.py`/`wramframe.py <scene>` find the first bad frame and save the state
+  before it; `watch.py` resumes that state in the SH-2 interpreter from the frame-wait frame
+  (stack frame: PR at sp+8, r14..r8 at sp+12..; stubs for 1ST 0x060111C0 frame wait, 0x060120D8 CD
+  wait, 0x060128E8 sound, 0x0601ED24 CD file server) with a write watch; `heapwatch.py` runs the
+  canary test. Beetle's state loader does not restore GBR; the core has no hardware watchpoint.
+- Next: measure the lower end of the write and its exact frame, then catch the writer: run the
+  frame before in the interpreter with the write watch on 0x060F0000-0x060FA000 (main task), and if
+  nothing triggers, the V-blank handler (vector 0x40) and the slave's draw jobs. Suspects: S3's
+  streaming code handling S1's map data (S1-only chunks 17/18), a block decompressed or copied with a
+  bad size.
 
 ## 5. Next
 
