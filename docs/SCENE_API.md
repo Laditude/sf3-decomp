@@ -1,0 +1,1113 @@
+# Scene API: engine functions S3 scene files call
+
+Research notes for the SF3Sync scene SDK (C, sh-gcc), 12 Oct 2026. Shining Force III Scenario 3, GS-9203 V1.001
+(the US translation's base). Static analysis: module disassembly plus a census of the calls made by all 168 S3 scene files
+(X1BTL99 excluded). Nothing was run in the emulator. Each row is marked **code** (read in the disassembly),
+**usage** (inferred from call sites) or **guess**.
+
+## How scene code calls the engine
+
+- **Calls go through jump-table stubs.** Every module starts with 12-byte stubs (`mov.l @(1),r0; jmp @r0; nop; nop;
+  .long target`), and slot k is at base + 12k. Scenes always call the stub address, never the target, so an SDK should
+  call stubs too. Some tables also hold data entries (pointer, 0, 0):
+  - X002: slots 7, 8, 9, 33, 72, 76, 77;
+  - X005: slots 24, 25, 27, 32;
+  - X012: slot 5.
+- **Calling convention: Hitachi/GCC SH.** Arguments go in r4–r7, then on the stack at @r15, @(4,r15)…; the result
+  comes back in r0. r8–r14 are callee-saved. Scenes load each stub address as a 32-bit literal and `jsr` to it.
+- **Units and angles.**
+  - Positions are 16.16 fixed point: x = obj+12, y (height) = obj+16, z = obj+20.
+  - A map cell is 32 units (0x200000) on the battle grid (see X022 slot 96).
+  - Angles are u16, 0x10000 = 360°. The camera calls take degrees as 16.16 instead (0x5A0000 = 90°).
+- **Actor ids** (resolved by X008 slot 1 in the field, X007 slot 1 in battle):
+  - 0–59: characters (unit record = X002 slot 11);
+  - 60: the force leader's portrait (X002 slot 67);
+  - 61 and up: the scene's own actors, placed from a table by X022 slot 8/9;
+  - 0x80–0xBB: monster units in battle, in placement order.
+- **Message ids.** Each scene has its own X5 bank. Ids below the bank's dialogue start are shared system messages
+  (X5JINMEI, e.g. 0x38 "joins the force!").
+- **Overlay context** (same address, different module):
+  - Field/town scenes run with X022 at 0x06070000.
+  - Battle scenes run with X012 there, and get X022 only inside a cutscene bracket. Three things open one:
+    - X002 slot 68, closed by slot 69;
+    - X007 export 17 (0x060545CC), which hides the battle HUD, calls scene stub 16 and then X002 slot 68 (battle
+      intros);
+    - a direct `1ST 0x060124BC(0x1D7, 0)` load, undone by `(0x1CE, 0)`.
+  - Calling an X022 slot outside that bracket in a battle runs X012's function at the same slot.
+  - With all three switches followed through the scene call graph, battle scenes make 5,291 X022 calls, only 176
+    X012 calls and 99 of unknown context.
+  - At 0x06054500 the field has X008 and battles have X007; only slots 1, 4 and 5 mean the same in both.
+  - X023/X025/X026/X027/X033/X044 share 0x06078000, and X014/X017/X018/X032/X035 share 0x06088000. Scenes load the
+    one they need with 1ST 0x060124BC(file id, dest) and call it right away.
+  - X033 overlaps X012, so in battle it is only usable inside a cutscene.
+
+## Census (calls from scene files)
+
+| Module | Most-called slots (calls) |
+|---|---|
+| X022 | 0 (5680), 36 (3327), 19 (3297), 40 (2151), 28 (2125), 32 (1799), 42 (1572), 33 (1264), 37 (1097), 30 (1001), 44 (923), 35 (824), 34 (703), 29 (630), 83 (599), 95 (506), 84 (470), 43 (453), 53 (410), 49 (301), 62 (284), 69 (280), 54 (279), 38 (217), 24 (204), 71 (202), 55 (196), 67 (195), 8 (190), 61 (176), 63 (164), 4 (144), 18 (139), 51 (133), 58 (113), 93 (109) |
+| X002 | 12 (1426), 13 (1390), 11 (1280), 68 (1204), 69 (1184), 14 (586), 80 (221), 79 (216), 70 (134), 20 (115), 21 (101), 16 (94), 17 (84), 41 (66), 36 (61), 43 (51), 73 (49), 37 (45), 65 (42), 1 (41) |
+| X003 | 23 (837), 14 (499), 39 (448), 22 (51), 18 (37), 4 (35), 2 (19), 19 (16) |
+| X005 | 4 (373), 22 (335), 5 (284), 28 (188), 20 (173), 11 (171), 36 (68), 1 (60), 2 (47), 9 (26) |
+| X006 | 29 (188), 27 (164), 16 (84), 15 (84), 6 (66), 3 (50), 26 (48) |
+| X008 / X007 (0x06054500) | 1 (147), 18 (70), 12 (64), 2 (38), 5 (23), 20 (21), 11 (16): the battle-scene sites reach X007 |
+| X012 (true battle context) | 44 (≈37), 54 (23), 37 (23), 56 (22), 55 (15), 33 (13), 1 (11), 74 (10), 2 (10), 34 (9), 43 (8), 3 (7), 25 (7), 62 (7), 52 (6), 39 (5), 11 (4) |
+| others | X024 3/4 (96 each), 1/2/7 (32); X033 0/1/2; X017/X032/X035 slot 0 (54); X039 0/2 (movies); X045: no scene calls |
+| 1ST (direct) | 0x060142E8 (4381), 0x06014354 (2664), 0x06005530 (1790), 0x06015650 (1412), 0x060128E8 (1387), 0x06009BCC, 0x06010C64, 0x06015620, 0x06009ADC, 0x0601431C, 0x0600CC60, 0x06014090, 0x0600E59C, 0x0600A6AC, 0x06010D14, 0x06009A64, 0x060111C0 (559) … |
+
+## A typical event (X1ASPI_H 0x0605E15C, decoded)
+
+```c
+X002_begin_cutscene();                  // X002 slot 68 (loads/initialises X022 if needed)
+actor_face(45, 7);                      // X022 slot 42: NPC 45 turns to Julian
+MSG = 0x9A9;                            // *(u32*)0x06023B04: "Currently, {n} dragon(s) will join…"
+msg_param(count_dragons(3), 5);         // X003 slot 23 (value, parameter 5 = {0016})
+say_keep(45, 128);                      // X022 slot 18: 0x9A9
+say_keep(45, 128);                      //               0x9AA "Do you know how I recruit dragons?"
+if (ask_yes_no(7, 0) != 0) {            // X022 slot 93: 0 = Yes
+    say_keep(45, 128); say_keep(45, 128); say_keep(45, 128);
+    say(45, 128);                       // X022 slot 19: last line closes the portrait
+} else {
+    MSG = 0x96E; say_keep(45, 128);
+}
+X002_end_cutscene();                    // X002 slot 69
+```
+
+Walking someone somewhere is
+`actor_set_anim(a,2); actor_walk_to(a,x,z); actor_wait_move(a); actor_set_anim(a,1);` (X022 slots 36, 33, 34, 36).
+Scripted moves are `actor_run_script(a, script); actor_wait_script(a);` (slots 30, 32).
+A gesture is `actor_set_anim(a,3 or 4); actor_wait_anim(a);` (slots 36, 37).
+
+
+## SDK categories (where each job lives)
+
+"X022 n" = X022 slot n (field, or battle inside a cutscene bracket); "X012 n" = battle outside a bracket;
+"1ST 0x…" = direct call. Details are in the module sections below.
+
+| Category | Calls |
+|---|---|
+| **Cutscene bracket** | X002 68 begin / 69 end (in battle: loads X022 / reloads X012). X022 8 `cutscene_start(table)` = wipe sprites, place actors from a table, begin. In battle, X007 export 17 (0x060545CC) hides the HUD and then calls X002 68. |
+| **Dialogue** | Message id → `*(u32*)0x06023B04`, then X022 18 `say_keep` / 19 `say` (one call per message, auto-increment); 24/25 explicit face; 26/27 at a screen position. Text arguments: X003 23 `msg_arg_set(value, type)` (1 unit name, 2 item, 3 class, 4 spell, 5 number, 6 location…). System boxes: X003 14 `msg_window(id, x, y, flags)`, close with X003 39. Inside windows: X003 2/4 open/close, 18 print message, 19 print number. |
+| **Choices** | X022 93 `ask_yes_no(actor, pos)` in the field/cutscenes (0 = Yes). X024 4 `ask_yes_no(msg, menu)` in churches (needs X024 loaded). Name entry: X017 0. Shops: X023 1/2; blacksmith X027 0; HQ: X025 0, X026 1; save: X032 9. |
+| **Portraits** | X022 16 preload, 20/21 open/close, 23 forget; by face id 99–105. Actor → face: X002 67. |
+| **Actors** | Place: X022 8/9 (24-byte ActorPlace lists); raw: X005 2 `obj_create(0x1000\|sprite, x, y, z)` + `*X008_5(id) = obj`. Look up: X022 28 (or X008 1). Move: X022 33/34 (walk_to + wait), 35 teleport/hide, 29 speed, 30/32 run script + wait, 83/84 scripted with target/argument, 66–69 and 87–92 raw objects. Face: X022 42 turn toward (blocking), 43 face each other, 44 turn to angle. Animate: X022 36 (1 idle, 2 walk, 3 nod, 4 shake), 37/38 wait. Effects: X022 39 hop, 40 squash-stretch, 95 emote balloon, 45 poof exit, 46–48 tint. Remove: X005 12 + clear `*X008_5(id)`. Object script language: X005 section 2. |
+| **Camera** | X022 49 follow actor, 53 move/snap, 54 wait, 51/52 speed, 56–58 rotate/yaw, 61–65 eye/target rig, 55 camera object + 69 timed move; distance at *(X005 data slot 32)+4; shake X005 36. |
+| **Screen / fades / waits** | X022 0 `wait(frames)`; 1ST 0x060111C0 wait n frames. Fades: 1ST 0x0601423C fade to black, 0x06014260 fade in, 0x06014284 white (args: `*(0x06023AF0)` mask, `*(0x06023AF4)` frames), 0x06014090 wait. Tints: X022 71/70, flash X022 73 + 74. Lighting/sky: X006 25/27/24/30. |
+| **Flags and variables** | X002 12/13/14/15 test/set/clear/toggle (bit array 0x06030FA0, 4,096 flags). Byte variables at flag ids: X002 16/17/18/19. Per-scenario bytes: X002 79/80. Battle won: flag 0x380 + battle id. |
+| **Inventory / gold** | X002 43 give to character (−1 full), 44 give to the force, 46 remove, 45 equip, 41 item data, 73/75 depot add/remove. With message and jingle: X022 13 (force) / 14 (character). Gold = game state +0x0C (s32, clamp 999,999; no function). |
+| **Force** | X002 23 join, 27 set force / leave (0), 25/24 bench/unbench, 26 resize party, 20 list members, 21/22 raw nibble (r4 = 4 × id). With the "joins the force!" message and jingle: X022 11/12. Leader/scenario: X002 83, game state +0x100..+0x102. Stats: X002 55–63, 36 recalc, 65 heal force; X033 1 set class, 2 level to N (overlay). |
+| **Battle control** | X012 25 move a unit to group/table (bring in reserves, second front) + X007 export 16 appear effect; X012 37 AI mode, 62 AI points, 44/34 slot param/flags, 33 region check, 73 tile free, 11/12 terrain/height, 54–56 occupancy, 1–3/52/74 ranges. Unit records: X002 11. Results are returned by header stubs 5/6/8 (1 victory, 2 defeat, 62 retreat). Scene hook stubs X012 calls: X012 section 4. In a cutscene: X022 96 writes an actor's position back to its unit record. |
+| **Scene change / warp** | Write an exit id to `*(u32*)(*(u32*)0x0602A06C + 4)` (X002 data slot 9; 0x309 = title). X002 70 only prefetches the destination. X002 2 resolves an exit to scene/entry. X002 1 reloads the current scene's files (93 = reload the X5 text bank after an overlay used 0x200000). |
+| **Sound / music** | 1ST 0x060128E8 `sound_cmd(id)`: ≤ 0xFF music (0 stop, 0xF0 fade out), 0x100–0x1FF jingles (0x107 join, 0x108 item), 0x200+ effects. 1ST 0x0601276C waits for a jingle. X002 3 plays the scene's own track. Script opcode 30 plays a sound from an object script. |
+| **Files** | 1ST 0x060124BC load (async; dest 0 = prefetch), 0x060120D8 wait, 0x060124F4 load and wait. Module file ids: X017 0x1D3, X022 0x1D7, X023 0x1D8, X024 0x1D9, X025 0x1DA, X026 0x1DB, X027 0x1DC, X032 0x1DE, X033 0x1DF, X039 0x1E1 (movies: X039 0/2), X012 0x1CE. Character sprites: X022 4; X008 20 (after a class change). |
+| **Tasks / misc** | 1ST 0x06010C64 `task_add(fn, prio)` / 0x06010D14 `task_remove(fn)` (per-frame callbacks), 0x0600E820 rand16, 0x060137BC rand_n(n). Debug prints (0x060142E8/0x06014354/0x0601431C) only print in debug mode. |
+
+
+## X022: field/cutscene script library (0x06070000, 107 slots)
+
+Loaded in towns and the field, and in battles only between X002 slot 68 (begin cutscene) and slot 69 (end cutscene).
+Slot k is called through the stub at 0x06070000 + 12k (`((void(*)())(0x06070000 + 12*k))(...)`).
+"Actor" = an actor id resolved through X008 slot 1 (0x0605450C, actor lookup): 0–59 characters, 61+ the scene's
+NPC/cutscene actors (placed by slot 8/9 tables), 0x80+ monsters in battle. A missing actor makes most slots do
+nothing (slot 28 returns a dummy object and prints a debug message). Coordinates are 16.16 fixed point
+(`fix`): x = obj+12, y (height) = obj+16, z = obj+20; 0x10000000 parks an actor off the map. Angles are u16,
+0x10000 = 360°, so 0x4000 is 90°. "async" = starts something and returns at once; "blocks" = waits frames.
+Counts are call sites in the 168 S3 scene files (`n`, scenes `s`).
+
+### Dialogue, portraits and choices
+
+The message to show is a global: `*(u32 *)0x06023B04` (= 0x06023AF0 + 0x14). Scenes store the first id of a
+conversation there (1,010 stores), then each say call prints it with X003 slot 14 and adds 1. The block at
+0x06023AF0 holds: +0 fade screen mask (115 set at cutscene start), +4 fade length (30 frames), +8 skip flag
+(nonzero: waits and messages are skipped; cleared at cutscene start, no scene sets it), +0x14 current message.
+The speaker argument `who` is: an actor id (bits 0–11), plus 0x1000 to force the window right of the actor or
+0x2000 to the left; -1 means no speaker (window centred, no portrait); 0x800 | face shows portrait `face` with no actor.
+The portrait comes from X002 slot 67 (actor → face id: 0x800|n → n; 60 → the scenario leader's face; 61+ →
+the NPC sprite's face from table 0x0602D3B0). `pflags` is passed to the portrait window: 128 (0x80) at 2,326
+of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on screen is not identified; use 128.
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 17 | 0x06070E48 | msg_set | `void msg_set(u32 id)` | *(0x06023B04) = id. Scenes usually store it themselves. | code | unused (scenes write the global) |
+| 19 | 0x0607101C | say | `void say(s32 who, u32 pflags)` | Slot 18, then closes the speaker's portrait (slot 21). The main "character speaks one message" call. The window sits next to the speaker's projected screen position, clamped to the screen; size from X003 slot 30 (measure). | code | X1ASBRK3@0605F534(52,128) (3297/139) |
+| 18 | 0x06070E54 | say_keep | `void say_keep(s32 who, u32 pflags)` | Opens the speaker's portrait (slot 20) and prints the current message (X003 slot 14, r7=1), msg++; leaves the portrait open, so a run of `say_keep…say` keeps one portrait up. Skips everything except msg++ while the skip flag is set. | code | X1ASPI_H@0605E18C(45,128) (139/42) |
+| 24 | 0x06071040 | say_face | `void say_face(s32 who, u32 pflags, u32 face)` | Like slot 19 with an explicit face id (r6: 230, 50, 208, 180…) instead of the actor's own; closes it after. | code | X1PARIN@0605F528(62,128,230) (204/30) |
+| 25 | 0x06071060 | say_face_keep | `void say_face_keep(s32 who, u32 pflags, u32 face)` | Slot 24 without closing. | code | – |
+| 26 | 0x06071270 | say_at | `void say_at(u32 face, u32 pflags, s32 dx, s32 dy)` | Message plus portrait `face` at screen offset (dx, dy) from the centre (160,120); closes the portrait after. | code | X1BTL315@0605E51E(180,128,180,180) (24/2) |
+| 27 | 0x06071290 | say_at_keep | same | Slot 26 without closing. | code | – |
+| 93 | 0x06070BC0 | ask_yes_no | `int ask_yes_no(s32 actor, s32 pos)` | Waits for the pad (0x060214AC) to be released, opens the Yes/No window (X021 export 0, 0x0606809C), placed by the leader's screen position when pos = 0 (pos -1 → 0, other = explicit placement), closes it (X003 slot 39), then `actor` nods (anim 3) for Yes or shakes its head (anim 4) and waits. **Returns 0 = Yes, nonzero = No** (X1ASPI_H: nonzero → explanation, 0 → "you know"). | code+usage | X1ASPI_H@0605E19A(7,0) (109/55) |
+| 16 | 0x06070CC8 | portrait_preload | `void portrait_preload(s32 actor)` | Starts an asynchronous CD load of the actor's face (slot 99) unless cached or skipping. Avoids a pause at the next say. | code | X1BORO@0605E34A(64) (91/18) |
+| 20 | 0x06070D08 | portrait_open | `void portrait_open(s32 actor, s32 x, s32 y, u32 pflags)` | Opens the actor's portrait window at screen (x, y) (42,52 = top-left), loading it if needed (slot 100). | code | X1ASPI_C@0605EE7C(31,42,52,880) (95/29) |
+| 21 | 0x06070D88 | portrait_close | `void portrait_close(s32 actor)` | Closes the actor's portrait window (0x06074170). | code | X1ASPI_C@0605EF42(31) (48/16) |
+| 22 | 0x06070E24 | portrait_set | `void portrait_set(s32 actor, s32 n)` | 0x06074D4C(face, n): changes the open portrait (expression/frame?). | guess | unused |
+| 23 | 0x06070DA8 | portrait_forget | `void portrait_forget(s32 actor)` | Drops the actor's face from the two-entry cache at 0x06023B08 and frees it (0x060741DC). | code | X1ASPI_C@0605EF48(31) (32/16) |
+| 98 | 0x06074C44 | face_status | `int face_status(u32 face)` | -3 if face > 299; otherwise a load state; scenes test for -1. | code (partial) | X1DESUTO@0605E65C(210) (4/2) |
+| 99 | 0x06074CC0 | face_prefetch | `void face_prefetch(u32 face, int n)` | Asynchronous CD read (1ST 0x060124DC) of the face file listed in table 0x060765B0 (12 bytes per face), at most 3 in flight. | code | X1DESUTO@0605EE70(210,3) |
+| 100 | 0x06074BB4 | face_load | `void face_load(u32 face)` | Synchronous load of the face into 0x060B9000 (1ST 0x06012510). | code | X1BEERIN@0605E2F4(118) (8/8) |
+| 101 | 0x0607387C | portrait_open_face | `int portrait_open_face(u32 face, s32 x, s32 y, int r7, u32 pflags /*stack*/)` | Opens a portrait window by face id (what slots 20/24/26 use). | code | X1BEERIN@0605E304(118,42,52,1) (8/8) |
+| 102 | 0x06074170 | portrait_close_face | `void portrait_close_face(u32 face)` | Closes it (X003 slot 4 for its window). | code | internal |
+| 103 | 0x060741DC | face_free | `void face_free(u32 face)` | Releases a cached face. | code (partial) | internal |
+| 104 | 0x06074358 | portraits_close_all | `void portraits_close_all(void)` | Used by slot 2. | code | internal |
+| 105 | 0x06074B74 | portrait_find | `int portrait_find(u32 face)` | Index of an open portrait. | code | internal |
+| 106 | 0x06075130 | face_viewer_debug | – | Debug portrait viewer (debug prints). | code | – |
+
+### Force, items (with the standard message and jingle)
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 11 | 0x060708C4 | join_force | `void join_force(u32 chr, u32 flags)` | Joins `chr` (X002 slot 23); with flags & 0x100 it instead sets the character's force nibble to the active force (X002 slot 22, game state +0x102). Sets message parameters (class name: X003 slot 23(class,3); name: slot 23(chr,1)), shows system message 0x38 + (flags & 15) "{name} the {class} joins the force!" (X003 slot 14 at 0xA0,0x78), plays jingle 0x107 (0x103 if flags & 0x80) through 1ST 0x060128E8, waits for 1ST 0x0601276C (end of jingle?), 2 frames, closes the window (X003 slot 39). | code | X1BTL315@0605E5DE(53,1) (18/14) |
+| 12 | 0x06070990 | join_force2 | `void join_force2(u32 chr1, u32 chr2)` | Joins one or two characters; message 0x38 (one) or 0x3A (two); jingle 0x107. | code | unused |
+| 13 | 0x06070A4C | give_item_force | `int give_item_force(u32 item, s32 msg)` | X002 slot 44 finds a member with room and adds `item`; -1 if nobody has room (returns -1, no message). msg 0: "{leader} receives the {item}" (0x3B), plus "…hands are full, so he gives {member} the {item}" (0x3C) when the receiver is not the leader; msg -1: silent; other: that message id. Jingle 0x108. Returns the receiver's character id. | code | X1ASBRK3@0605EA84(121,0) (2/2) |
+| 14 | 0x06070B14 | give_item_to | `int give_item_to(u32 item, s32 msg, u32 chr)` | X002 slot 43(chr, item); -1 if full. msg 0: "{chr} finds the {item}" (0x3D); -1 silent; else custom id. Jingle 0x108. Returns chr or -1. | code | X1BTL330@0605E4E4(0x11E,0,…) (30/10) |
+
+### Actors (by actor id)
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 8 | 0x06070814 | cutscene_start | `void cutscene_start(const ActorPlace *table)` | Frees every sprite object (slot 94), 1ST 0x060120D8, then X008 slot 3 (field_actors_init): clears the actor table, puts the leader back at its saved position (not in battle), places the table's actors as ids 61, 62… and rebuilds the camera rig. Waits 1 frame, snaps the camera rig onto the leader (game state +0x100), then **calls X002 slot 68 (begin cutscene)**. The usual first call of a staged event. Table: 24-byte records `{s16 code (-1 ends; ≤59 = that character); s16 cond (-1 always, 0x1000\|f flag set, f flag clear); u32 *script; fix x, y, z; s16 angle}`. | code | X1BARRIE@0605E6BA(0x060631C8) (190/140) |
+| 9 | 0x06070898 | actors_add | `void actors_add(const ActorPlace *table)` | X008 slot 4 (next free id in 61..90) + slot 2 (place the table from that id) without clearing; existing actors with the same id are moved. | code | X1ASBRK3@0605E4BE(0x06062B98) (79/48) |
+| 28 | 0x060714D8 | actor_get | `Obj *actor_get(s32 actor)` | Object pointer (X008 slot 1); missing: debug print and a dummy object 0x060773C0. Scenes then read obj+12/16/20 (position) or obj+8 (angle). | code | X1BARRIE@0605E6F6(31) (2125/163) |
+| 29 | 0x06071518 | actor_set_speed | `void actor_set_speed(s32 actor, fix speed, fix accel)` | obj+52 = speed, obj+56 = second rate used by the move code (X005 slot 4). Typical (0x20000, 0x10000), (0x40000, 0x20000). | code (meaning: usage) | X1ASBRK3@0605E246(7,0x20000,0x10000) (630/86) |
+| 33 | 0x060715B8 | actor_walk_to | `void actor_walk_to(s32 actor, fix x, fix z)` | async: obj+99 = 0, X005 slot 4(obj, x, obj.y, z) sets the move target. Usually after `actor_set_anim(a,2)`, followed by slot 34. | code | X1PARIN@0605EFFA(31,0x3D00000,0x5100000) (1264/131) |
+| 34 | 0x060715F0 | actor_wait_move | `void actor_wait_move(s32 actor)` | blocks until the move target is reached (X005 slot 20, ≤300 frames). Usually followed by `actor_set_anim(a,1)`. | code | X1ASBRK3@0605F5AA(52) (703/128) |
+| 35 | 0x06071610 | actor_set_pos | `void actor_set_pos(s32 actor, fix x, fix z)` | Teleport: resets the script (X005 slot 22), zero velocity, sets x and z, clears the move target. (0x10000000, 0x10000000) hides the actor off the map (461 sites). | code | X1DESUTO@0605F7C8(62,0x1B00000,0x12C0000) (824/126) |
+| 30 | 0x0607153C | actor_run_script | `void actor_run_script(s32 actor, const s32 *script)` | async: obj+98 \|= 1, X005 slot 5 starts an object script (word code in scene data: paths, gestures). | code | X1BARRIE@0605E910(7,0x06062E3C) (1001/81) |
+| 31 | 0x0607156C | actor_stop | `void actor_stop(s32 actor)` | obj+98 \|= 1, X005 slot 22: back to the idle script. | code | X1ATBTL2@0605E2C4(62) (27/9) |
+| 32 | 0x06071598 | actor_wait_script | `void actor_wait_script(s32 actor)` | blocks until the script reaches its end opcode (16) (X005 slot 28, ≤300 frames). Used after slots 30, 40, 83, 84. | code | X1DESUTO@0605F58A(40) (1799/77) |
+| 83 | 0x06071978 | actor_run_script_tgt | `void actor_run_script_tgt(s32 actor, u32 target_flags, const s32 *script)` | obj+108 = actor (target & 0xFF); unless flags & 0x10000: obj+104 = 40, copy target's speed (accel × 2), obj+97 = 0; then run script. Party members walking after the leader: (31, 0x10007, script). | code | X1BORO@0605F632(7,0x10031,0x060641C8) (599/34) |
+| 84 | 0x060719E0 | actor_run_script_arg | `void actor_run_script_arg(s32 actor, s16 arg, const s32 *script)` | obj+104 = arg (an angle: 0, ±0x4000, 0x8000…), then run script. | code | X1BORO@0605E52C(31,0,0x060641DC) (470/29) |
+| 36 | 0x0607165C | actor_set_anim | `void actor_set_anim(s32 actor, int anim)` | X005 slot 6: `anim & 0x7F` indexes the sprite sheet's animation table (0x80 keeps the frame counter). The pattern is consistent across scenes. **1** is the default idle (stepping in place); actor placement sets it, and scenes restore it after walking. **2** is set before every walk (777 × directly before slot 33). **3** (nod, the Yes reaction in slot 93) and **4** (head shake, the No reaction) are one-shots followed by slot 37. 0 is a still pose (124 scenes set actor 62 to 0 right after cutscene_start); 5–9 are rare, sheet-specific poses. | code+usage | X1DESUTO@0605F954(62,5) (3327/144) |
+| 37 | 0x06071680 | actor_wait_anim | `void actor_wait_anim(s32 actor)` | blocks until the sprite's animation state byte changes (≤90 frames): wait for a one-shot to end. | code | X1DESUTO@0605F994(62) (1097/81) |
+| 38 | 0x060716E0 | actor_wait_anim_id | `void actor_wait_anim_id(s32 actor, int anim)` | blocks while the current animation == anim (≤90 frames). | code | X1PARIN@0605EE60(43,3) (217/27) |
+| 39 | 0x06071748 | actor_hop | `void actor_hop(s32 actor, int h)` | obj+0x5D \|= 2, vertical velocity obj+0x2C = −5.0 × h (h 1–3): a jump. | code | X1ASBRK3@0605EFF2(14,1) (69/25) |
+| 40 | 0x06071778 | actor_boing | `void actor_boing(s32 actor, int n)` | Runs a built-in script (0x06075CDC + (3−n)×128) of SET/ADD on scale x/y (script fields 9/10) with WAITs: n (1–3) damped **squash-and-stretch** cycles, the springy "reaction" effect. async; follow with slot 32. | code | X1ASBRK3@0605F546(52,3) (2151/93) |
+| 41 | 0x060718FC | actor_sprite_mode | `void actor_sprite_mode(s32 actor, int m)` | m 0/1/2 rewrites two words of the sprite's animation header (+4 = 0x428/0x42C/0x42A, +28 = −1/0x1798). Visual meaning unknown. | code (meaning: unknown) | X1BORO@0605EA58(66,1) (60/23) |
+| 42 | 0x060717B8 | actor_turn_toward | `void actor_turn_toward(s32 actor, s32 other)` | X005 slot 18: **blocks** (≤60 frames) while `actor` turns toward `other` (≤0x1000 per frame). | code | X1PARIN@0605EDB4(7,56) (1572/133) |
+| 43 | 0x060717F0 | actors_face_each_other | `void actors_face_each_other(s32 a, s32 b)` | X005 slot 17: **blocks** (≤60 frames) while both turn toward each other. | code | X1PARIN@0605EE06(31,7) (453/111) |
+| 44 | 0x06071828 | actor_turn_to | `void actor_turn_to(s32 actor, u16 angle)` | blocks: turns obj+8 toward the angle by at most 0x1000 per frame. 0, 0x4000, 0x8000, 0xC000 = the four directions. | code | X1ASBRK3@0605F56A(52,0x5000) (923/97) |
+| 95 | 0x06072C3C | actor_emote | `void actor_emote(s32 actor, int icon)` | Spawns a balloon object (sprite 0x1187, X005 slot 2) at the actor; animation = icon & 15, the balloon follows the actor (obj+108) and removes itself (script 0x06076578). icon 0 (257 sites), 8, 7, 5, 6, 9, 4, 11, 10 (presumably "!", "?", "…" etc.; frames not mapped). async. | code+usage | X1PARIN@0605EE68(56,7) (506/103) |
+| 45 | 0x0607188C | actor_vanish_fx | `void actor_vanish_fx(s32 actor)` | Spawns an effect object (sprite 0x1186) at the actor (script 0x06075E60) and gives the actor script 0x06075E74, which parks it off the map. A "poof" exit. | code+guess | X1BARRIE@0605F266(62) (26/19) |
+| 46 | 0x06071ABC | tint_begin | `void tint_begin(void)` | Allocates a colour table (1ST 0x06013C38/0x06013A80) for per-actor tinting and starts task 0x06071A8C. | code | X1BTL305@0605FB84 (8/7) |
+| 47 | 0x06071B80 | actor_tint | `void actor_tint(s32 actor, int on, u16 c0, u16 c1, u16 c2 /*stack*/, u16 c3 /*stack*/)` | on=1: tints the actor's sprite with RGB555 colours (0x4210 neutral, 0x2108 dark); on=0 removes. | usage | X1BTL305@0605FC88(128,1,0x2108,0x2108) (21/7) |
+| 48 | 0x06071C4C | tint_end | `void tint_end(void)` | Stops the task, frees the table. | code | X1BTL305@0605FF24 (8/7) |
+| 94 | 0x060707CC | sprites_free_all | `void sprites_free_all(void)` | X005 slot 12 (obj_free) on every live sprite object (kind 1) in the 80-object pool: wipes all actors. Used by slot 8 and once per battle cutscene. The actor table entries are not cleared (slot 8 re-initialises it). | code | X1BTL305@0605EDEC (17/17, battle) |
+| 96 | 0x06071A10 | unit_sync_grid | `void unit_sync_grid(u32 unit)` | Battle: writes the unit record's map cell (+0x7C x, +0x7E y, +0x7D height from the 0x060B6000 map) from its actor's position. Use after moving a unit in a cutscene. | code | X1BTL304@0605E3EC(128) (30/14, battle only) |
+
+### Raw objects, map objects
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 86 | 0x06072AD4 | mapobj_get | `Obj *mapobj_get(u16 id)` | Map (MPD) object by id through X006 slot 5; gives it the idle script 0x06076574. Missing: debug print, dummy. | code | X1JASN00@0605E1AC(0x2198) (8/5) |
+| 66 | 0x060726BC | obj_move_to | `void obj_move_to(Obj *o, fix x, fix y, fix z)` | async move (X005 slot 4). | code | X1IWAOKA@0605EDCC (3/3) |
+| 67 | 0x060726E0 | obj_wait_move | `void obj_wait_move(Obj *o)` | blocks until the target is cleared (≤900 frames). | code | X1BARRIE@0605E97C (195/25) |
+| 68 | 0x06072764 | obj_set_pos3 | `void obj_set_pos3(Obj *o, fix x, fix y, fix z)` | Teleport with y. | code | X1BARRIE@0605ED04 (38/9) |
+| 69 | 0x060727B0 | obj_move_frames | `void obj_move_frames(Obj *o, fix x, fix y, fix z, int frames /*stack*/)` | async: speed = distance / frames, then move. With slot 55's camera object or camera-rig objects this is the usual timed camera pan. | code | X1BARRIE@0605E976(cam,0x3F00000,0xFF540000,0x5210000) (280/26) |
+| 87–92 | 0x06072B1C… | obj_run_script / obj_stop / obj_wait_script / obj_walk_to(o,x,z) / obj_wait_move2 / obj_set_pos(o,x,z) | `(Obj *o, …)` | Raw-pointer versions of slots 30, 31, 32, 33, 34, 35. | code | X1BTL305@0605FC66 (87: 11/3) |
+| 75–82 | 0x0607287C… | sobj_get / sobj_set_speed / sobj_run_script / sobj_stop / sobj_wait_script / sobj_walk_to / sobj_wait_move / sobj_set_pos | `(s32 id, …)` | Same set for scene-defined objects: id < 0x4000 via the scene header stub at 0x0605E048, ≥ 0x4000 via 0x0605E054 (id − 0x4000). | code | unused |
+
+### Camera
+
+The camera is an X005 object (*(0x0607752C), from X005 slot 29 at cutscene start); its view angles are the
+s16 pair at *(X005 data slot 32 = 0x0603CA80) (+0 pitch, +2 yaw, ×360/0x10000) and scenes write the
+camera distance directly to view+4 (199 sites, e.g. 0xFE980000 = −360.0).
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 49 | 0x06071E68 | camera_follow | `void camera_follow(s32 actor, int smooth)` | Camera runs its follow script with target = actor; smooth = 0 snaps to the actor. | code | X1ASBRK3@0605E7A6(79,1) (301/89) |
+| 50 | 0x06071EBC | camera_follow_sobj | `void camera_follow_sobj(s32 id, int smooth)` | Same for a scene object (see 75–82). | code | unused |
+| 59 | 0x0607233C | camera_follow_obj | `void camera_follow_obj(Obj *o, int smooth)` | Same for a raw object. | code | X1RYUTA@06060EFE (2/1) |
+| 51 | 0x06071F2C | camera_set_speed | `void camera_set_speed(fix speed, fix accel)` | camera +52/+56. | code | X1ASBRK3@0605EE7E(0x20000,0x10000) (133/50) |
+| 52 | 0x06071F3C | camera_reset_speed | `void camera_reset_speed(void)` | Restores the values saved at cutscene start. | code | X1BTL303@0605ECB6 (1/1) |
+| 53 | 0x06071F5C | camera_move | `void camera_move(fix x, fix y, fix z, int glide)` | Stops the camera script; −1 keeps a coordinate; glide = 0 snaps, 1 starts a move (X005 slot 4). | code | X1BARRIE@0605E6C6(0x3F00000,−1,0x2700000,0) (410/98) |
+| 54 | 0x06071FEC | camera_wait | `void camera_wait(void)` | blocks until the camera arrives (X005 slot 20). | code | X1ASBRK3@0605EEC0 (279/70) |
+| 55 | 0x06072008 | camera_obj | `Obj *camera_obj(void)` | Returns the camera object (for slots 66–69). | code | X1ASBRK3@0605EDA4 (196/78) |
+| 56 | 0x06072014 | camera_rotate | `void camera_rotate(fix d_pitch, fix d_yaw, int frames, s8 mode)` | async: rotates the view angles by the given degrees (16.16: 0x5A0000 = 90°) over `frames`, with a per-frame task (0x06072110); mode stored at 0x060776B8. | code (partial) | X1ASBRK3@0605EEAA(0,−200°,200,0) (72/25) |
+| 57 | 0x06072274 | camera_wait_rotate | `void camera_wait_rotate(void)` | blocks until the rotation ends (≤150 frames). | code | X1DST_C@0605E5A4 (2/1) |
+| 58 | 0x060722B0 | camera_yaw_to | `void camera_yaw_to(fix deg, int frames)` | Turns the yaw to an absolute angle (0, 90°, 180°, 270° …) by the shortest way (slot 56). | code | X1ASBRK3@0605F304(0x140000,40) (113/41) |
+| 61 | 0x060725C0 | camrig_start | `void camrig_start(void)` | Starts a per-frame task that aims the camera from an "eye" object at a "target" object. | code | X1AHIRU@06060592 (176/131) |
+| 62 | 0x0607260C | camrig_bind | `void camrig_bind(Obj *eye, Obj *target, int init)` | Sets the two objects; init = 1 places them at the current camera eye (0x06023AE0) and target (0x06023AD0). Then move them with slots 66–69. | code | X1AHIRU@0606059C(eye,tgt,0) (284/130) |
+| 63 | 0x0607268C | camrig_stop | `void camrig_stop(void)` | Stops the task. | code | X1AHIRU@060605F6 (164/129) |
+| 64 / 65 | 0x060726A4 / 0x060726B0 | camrig_hold / camrig_release | `void (void)` | Flag 0x060776A4 = 1 / 0: while set, the objects copy the camera instead of driving it. | code | X1BORO@0605F3D4 (37/17, 33/17) |
+
+### Screen colour, waits
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 0 | 0x0607053C | wait | `void wait(int frames)` | 1ST 0x060111C0 (wait n frames) unless the skip flag (0x06023AF8) is set. Values 10, 20, 30, 15, 60… | code | X1ASBRK3@0605F5FA(60) (5680/147) |
+| 71 | 0x0607141C | fade_color | `void fade_color(s16 r, s16 g, s16 b)` | Colour-offset fade toward (r,g,b) (−255..255) with the default mask/length (0x06023AF0/0x06023AF4) via 1ST 0x0601417C (fade_start); async, wait with 1ST 0x06014090. (0,0,0) normal, (255,255,255) white, (31,31,31), negatives darken. | code | X1DESUTO@0605FAF6(64,−32,0) (202/42) |
+| 70 | 0x060713F4 | fade_color_ex | `void fade_color_ex(u32 mask, int frames, s16 r, s16 g, s16 b /*stack*/)` | Same with explicit mask and length. | code | unused |
+| 74 | 0x06071494 | flash_wait | `void flash_wait(void)` | blocks until the slot-73 colour sequence ends (*(0x06021944), the sequence pointer, is 0). Ordinary fades are waited for with 1ST 0x06014090. | code | X1BTL305@0605F17E (7/2) |
+| 73 | 0x06071460 | flash | `void flash(int speed)` | Sets a step in the colour sequence table 0x06075CC8 (speed/4 + 1) and starts it (1ST 0x060141A4): a flash. | code (partial) | X1BTL305@0605F126(1) (11/4) |
+| 72 | 0x0607144C | set_color_base | `void set_color_base(s16 a, s16 b, s16 c)` | Writes three s16 at 0x0602194C (cutscene start sets 0,0,0). | guess | unused |
+
+### Set-up and loading (mostly internal)
+
+| Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
+|---|---|---|---|---|---|---|
+| 1 | 0x0607055C | x022_begin | `void x022_begin(void)` | Run by X002 slot 68: clears flag 0x138 (if it was clear: 1ST 0x060120D8, 0x06011F7C and clears flag 0x107), sets flag 0x116, fade block (mask 115, 30 frames, skip 0), resets portraits (slot 97), saves the camera object/script/speeds, starts task 0x06070504, clears flag 0x132, slot 72(0,0,0), copies the view angles. | code | not called by scenes |
+| 2 | 0x060706A8 | x022_end | `void x022_end(void)` | Run by X002 slot 69: stops the task, clears flag 0x10D, closes portraits, restores the camera, clears flag 0x116, marks the face cache 0x060B9000 empty, X003 slot 24. | code | not called by scenes |
+| 3 | 0x06070740 | load_file | `void load_file(u32 file_id)` | 1ST 0x060124BC(id, 0). | code | unused |
+| 4 | 0x06071D78 | load_char_sprites | `void load_char_sprites(const u16 *list, void *dest)` | List of {char id, variant} pairs ended by −1: loads each character's sprite set (table 0x06075EE0, 60 × 28 bytes, row chosen by X002 slot 37(char) and variant & 1) to low RAM at dest (0x2D0000, 0x245000…), with a bounds check (debug message on overflow). | code | X1AS_MEE@0605E15C(0x06061948,0x240000) (144/78) |
+| 5 | 0x06070754 | load_sprite_sheet | `void load_sprite_sheet(u32 file_id)` | Loads the file to 0x00210000 (1ST 0x060124F4) and registers sheets at 0x002E8000 and 0x00210000 (X005 slot 9). | code | unused |
+| 6 / 7 | 0x06070788 / 0x0607079C | – | `void (void)` | X002 slot 1(11) / X002 slot 1(12) (+ re-register sheets). | code | X1MAYA2 (1 each) |
+| 10 | 0x060708B8 | set_0x06023AB0 | `void (void *p)` | *(0x06023AB0) = p (a scene data table). | code (meaning unknown) | X1ASPI_H@0605E32C(0x060622B0) (27/23) |
+| 15, 60, 85 | – | – | – | `rts` (empty). | code | – |
+| 97 | 0x06072CA8 | portraits_reset | `void (void)` | Clears the portrait tables (slot 1). | code | internal |
+
+
+## X012: the battle library battle scripts call (S3, 0x06070000)
+
+Static analysis, 12 Oct 2026. Shining Force III Scenario 3 (GS-9203 V1.001). X012 is file 0x1CE. It is loaded at
+0x06070000 for the whole battle and has 75 jump-table slots (slot k at 0x06070000 + 12k; slot 5 is a data entry).
+The confidence column uses these values: `code` means read in the disassembly, `usage` means inferred from call
+sites, and `guess` means not confirmed. "gist" means the body was skimmed rather than fully traced.
+
+### 1. First: almost none of the census's "X012" calls are X012 calls
+
+The census attributed overlay context through X002 slot 68/69 only. Battle scenes also load X022 in two other ways:
+
+- **X007 export 17 (0x060545CC → 0x060569F8), "begin battle cutscene".** It hides the battle UI and objects and builds
+  a cutscene camera object (0x0605DC8C). It calls scene stub 16 (0x0605E0C0) and then X002 slot 68, which loads
+  X022 because flag 0x103 is set. Battle intros use it: the init stub 4 runs the intro, for example
+  X1BTL305 0x0605E294 → 0x0605E584. Seven scenes call it.
+- **Direct loads.** 1ST `gfs_load(0x1D7, 0)` loads X022 (17 sites) and `gfs_load(0x1CE, 0)` loads X012 (7 sites).
+  The intros end with `gfs_load(0x1CE,0)` and then X002 slot 69.
+
+`census2.py` adds these switches, and `census3.py` then marks the functions that call wait(n) or say(actor, 128)
+as cutscene code. With both, the battle-scene calls into 0x06070000 split as follows:
+
+| | original census | corrected |
+|---|---|---|
+| X022 context | 3,777 | **5,291** |
+| X012 context | 1,294 | **176** |
+| unknown | 495 | 99 (61 of them X012-like: AI hooks, after-action code) |
+
+So the counts in the task (slot 0 ×259, 36 ×157, 28 ×146, 19 ×143, 40 ×116, 42 ×101 …) are X022 calls:
+wait, actor_set_anim, actor_get, say, actor_bounce, actor_face, and so on. The real X012 traffic from scenes is
+small, and it is nearly all AI and battle control:
+
+| slot | real X012 calls (known + likely) | | slot | real X012 calls |
+|---|---|---|---|---|
+| 54 occ_clear | 21 + 2 | | 1 range_clear | 10 + 1 |
+| 37 set AI mode | 20 + 3 | | 74 block hostiles | 10 |
+| 56 occ_get | 19 + 3 | | 2 / 3 range cell clear/set | 8+2 / 2+5 |
+| 55 occ_build | 14 + 1 | | 25 move unit to group | 7 |
+| 44 slot param | 4 + 33 | | 34 slot flags | 7 + 2 |
+| 33 region check | 7 + 6 | | 52 move range | 6 |
+| 43 point in triangle | 7 + 1 | | 39 AI approach/attack | 5 |
+| 62 AI points | 7 | | 11 terrain | 4 |
+| singles | 18, 20, 35*, 45, 49, 51, 58, 59, 61, 64, 65, 66, 67, 68, 73 ×2 | | | |
+
+(\*) Slot 35 has one call, and it is probably a scene bug. X1BTL308@0605E284 calls 0x060701A4(0x94, 0x10000000,
+0x10000000): that is X022 actor_set_pos (move the actor off-screen). But the cutscene helper it just called
+(0x06061930) has already reloaded X012 (begin 0x06061A1A, end 0x06061B3C). So X012's AI strategy slot 35 runs,
+with 0x10000000 as its map pointers. It only runs when unit 0x94 is dead but still flagged on the field; this was
+not tested.
+
+The unknown-context calls of slots 28 (×20, X1BTL330–339 0x0605ECD0, a per-frame task reading obj+12/+20) and 62
+(×18, args (?,?,0)) match X022 actor_get and camrig_bind. They are cutscene code reached through task or function
+pointers.
+
+### 2. X012 slot k is not X022 slot k
+
+X012's low slots have nothing in common with X022's. X022 is the actor/camera/text library. X012 holds map grids,
+pathfinding, targeting, AI and deployment. **No X012 slot shows text, moves the camera, fades or waits on a
+timer.** The battle loop (X007) and the scene's own hooks run unit animation, not X012.
+
+| slot | X022 (cutscene) | X012 (battle) |
+|---|---|---|
+| 0 | wait(frames) | movement-cost flood fill (x, y, mp, attr, out, mode) |
+| 1 / 2 | x022_begin / x022_end | clear 64×64 range map / clear one cell |
+| 3 / 4 | load_file / load_char_sprites | set range cell / range map from cost map |
+| 8 | cutscene_start(actor table) | **battle deployment** (X007 only) |
+| 11 | join_force | map terrain nibble |
+| 16, 18, 19 | portrait_preload, say_keep, say | weapon targets, spell targets, item targets |
+| 28–35 | actor_get … actor_set_pos | pathfinding (23/28–31), region test (33), slot flags (34), AI strategy (35) |
+| 36–44 | anim, face, turn | placement-slot AI data: triggers, mode, masks, point-in-triangle, slot param |
+| 49–59 | camera | AI strategies, occupancy map, weapon range |
+| 62–69 | camera rig, obj moves | AI points, move range, home table, region mask, target candidates |
+| 70–74 | fades, flash | monster init, clear status, tile free, block hostiles |
+
+**Context rules for the SDK:**
+
+- In a battle, an X022 call outside a cutscene bracket runs the X012 function in the same slot. That usually means
+  wild pointer writes (the X1BTL308 case above). The SDK should make the two libraries different C types or headers.
+- To talk or animate during a battle, open a bracket with X007 export 17 (battle-aware: hides the HUD and calls
+  stub 16), or with X002 slot 68. Close it with X002 slot 69, which reloads X012 when flag 0x103 is set.
+- X012 calls are valid anywhere in battle outside the bracket. That covers every header stub except the intro part
+  of stub 4, and every AI hook stub (§4).
+- X012 calls are never valid in towns, and in battle they are not valid inside a bracket.
+- X033 (0x06078000) overlaps X012's upper half, so it can only be used inside a bracket.
+
+### 3. Data the exports work on
+
+- **Unit record** (X002 slot 11, 0xB0 bytes). X012 reaches the fields through 0x0607AE34(unit, off), which returns
+  `&rec[0x80+off]`; it has a byte getter (0x0607AE64), a signed word getter (0x0607AE78) and a long getter
+  (0x0607AEB4).
+  - **+0x74 u32 AI word** (set at deploy and by slot 25):
+    - bits 0–3: AI mode (slot 37). Modes 0–3 select order set m (slot +35+3m); 15 is the default (attack the
+      nearest).
+    - bits 8–11: mask of fired region triggers (slots 41, 42, 68).
+    - bits 24–31: written by slot 72; 0xFF at deploy (AI target/state, `guess`).
+  - +0x88: movement points.
+  - +0x2C: equipment list (slot 59).
+  - +0x9B..+0xA9: status bytes (slot 71).
+  - +0xA5: "skip next turn".
+- **Placement slot**: 52 bytes, found by 0x06075818(unit) for the active table (see `BATTLE_TABLES.md` §1).
+  - +2/+4: home position.
+  - +15: initial AI mode.
+  - +16: bit 0x10 = boss.
+  - +19..+34: 4 triggers {cond/region, action|flags, param, next mode}.
+  - +35..+46: orders.
+  - +48: u16 flags (slot 34).
+  - +50: s16 param (slot 44).
+- **Grids are 64×64, indexed y*64+x.**
+  - 0x060B6000: u16 attribute map, passed as `attr`. Low nibble = terrain type (slot 11), high byte = height
+    (slot 12), bit 0x80 = blocked (slot 74 sets it).
+  - 0x060B9000: u8 range/highlight map, passed as `range` (slots 1–4, 6, 7, 13–15).
+  - 0x060BA000: u16 movement-cost map, passed as `cost` (slots 0 and 6).
+  - *(0x0607B9F0): u8 occupancy map, unit id or 0xFF (slots 54–56).
+  - 0x0607BB00: path work buffer.
+  - 0x060C8000: turn-order list (slot 24).
+- **Globals.**
+  - 0x0607BAE8/0x0607BAEC: two AI points {s16 x, s16 y}, AI target bytes 0 and 1 (slot 62).
+  - 0x0607FF30: the next monster unit id at deploy.
+  - 0x0607BAE0: "range already computed" state.
+- **AI decision signature** shared by slots 22, 32, 35, 39, 45, 48–51, 53, 60, 61, 63 and the scene AI hooks:
+  `int f(s16 unit, u16 *cost, u16 *attr, AiAction *act, void *turnctx, int mode)` (the last two on the stack).
+  - It returns 1 when it has chosen an action.
+  - `act->cmd` (s16 +0): 99 = wait/end; others seen 4, 10.
+  - `act->tgt` (s16 +8): -1 = none.
+  - X007 calls slot 22 with (unit, 0x060BA000, 0x060B6000, act, local).
+  - Example: the X1BTL311 stub-19 hook at 0x0606144C calls slot 39 with mode 2, and otherwise sets cmd 99.
+
+### 4. Scene hook stubs X012 calls (the SDK must supply them; default `return 0`)
+
+| stub (addr) | called from (X012) | role |
+|---|---|---|
+| 19 (0x0605E0E4) | 0x060787A0 | per-unit AI override `(unit, cost, attr, act, ctx)`; 1 = handled. X1BTL311 0x0606144C |
+| 20 (0x0605E0F0), 34 (0x0605E198) | AI strategy chain 0x06077F.. (after slots 49/35) | custom AI strategies, same signature |
+| 22 (0x0605E108) | slot 24 | per-unit round hook, gates slot 10 (reinforcements) |
+| 25 (0x0605E12C) | slot 10, 0x060760DE | placement filter |
+| 26, 27 | slot 8 | before deployment (0 = skip the default) / after deployment |
+| 29 (0x0605E15C), 30 (0x0605E168) | target collection 0x06071AEC, slot 18 | targeting overrides (-1 = default) |
+| 31 (0x0605E174) | slot 24 | round hook `(turnlist, cost, attr)`; nonzero aborts |
+| 33 (0x0605E18C) | 0x060780DE | AI strategy |
+| 35 (0x0605E1A4) | slot 52 (phase 1 before, 0 after) | move-range hook `(unit, attr, phase)` |
+| 36, 37, 39, 40 | 0x060799BE, slot 65, 0x060784D4, 0x06077258 | AI/move-cost hooks (37 receives the cost table 0x0607FF10) |
+| 41 (0x0605E1EC) | 0x060747EC | unit-list override `(out, side, group)`; -1 = default |
+| 43 (0x0605E204), 44 (0x0605E210) | 0x06075C1C, 0x06075818 | monster → alternate slot; unit-id remap (identity in most scenes) |
+
+In S3 battle files, stubs 37–40, 42 and 44 point at shared helper code compiled into each scene; for example,
+X1BTL303 0x06061FB0 uses slots 1, 54, 55, 56, 2 and 3.
+
+### 5. Export table
+
+Types: `s16 unit` = unit id (0–59 characters, 0x80–0xBB monsters). `fix` = 16.16 fixed point. Grids are as in §3.
+X012 has no coordinate arguments in fixed point: map coordinates are cells (0–63).
+
+#### Battle control (what battle scripts call)
+
+| slot | address | proposed name | C prototype | behaviour | conf | example |
+|---|---|---|---|---|---|---|
+| 25 | 0x06075D0C | unit_move_to_group | `int unit_move_to_group(s16 unit, u8 group, s16 spawnsel)` | Moves a unit to table `group` (1–5): picks a free spawn point of that table (P+0x08 flag bytes; `spawnsel` low nibble filters, ≤0 = any) and sets +0x7C/+0x7E, +0x98 = group, +0x99 = 1, +0xA5 = 1. If the unit belongs to another table it uses that table's -3 slot (0x06075C1C). It reloads the AI mode from slot+15 and the region mask (slot 68). Returns 1 if placed, 0 if no free point or more than 60 units. Synchronous, with no map object; scenes follow it with X007 export 16 (0x060545C0, appear effect). This also brings in reserves. | code | X1BTL303@0605E3F2 |
+| 37 | 0x06073CB0 | unit_set_ai_mode | `void unit_set_ai_mode(s16 unit, int mode)` | +0x74 low nibble = mode (0–3 order sets, 15 default). Seen with 1, 15, 0, 2. | code | X1BTL301@060621A6 (unit, 1) |
+| 62 | 0x060707F4 | ai_set_point | `void ai_set_point(int k, s16 x, s16 y)` | The global AI point k (0/1) at 0x0607BAE8+4k; AI target bytes 0/1 refer to it. | code | X1BTL311@060618E4 |
+| 44 | 0x06075EEC | unit_slot_param | `s16 unit_slot_param(s16 unit)` | Placement slot +50 (0 if no slot). The AI uses it as a target unit (target byte 2). S3 battle scripts use it as a per-monster **event flag** set when the unit dies (X1BTL301 0x0605E410: dead monsters with record id 95 → set flag). | code | X1BTL301@0605E43C |
+| 34 | 0x06075ECC | unit_slot_flags | `u16 unit_slot_flags(s16 unit)` | Placement slot +48 (0 if none). Scripts test 0x40 (inert, not counted for victory) when counting live enemies. X007 also calls it. | code | X1BTL308@0605E2CA |
+| 33 | 0x06076130 | region_check | `int region_check(int region, s16 *ally_ids, s16 *ally_n, s16 *other_ids, s16 *other_n /*stack*/)` | Region `region` of the active table (+0xA9A, triangle or quad). Returns 1 if a live side-0 unit stands in it; region ≥ count → 0. Optionally lists side-0 units (r5, r6), and, when r7 ≠ 0, units of sides 1–6 (r7, stack). Flag 0x139 excludes some units (0x06076F90). | code | X1BTL316@060611B8 (3,0,0,0) |
+| 43 | 0x0607653C | point_in_triangle | `int point_in_triangle(s16 px, s16 py, s16 x1, s16 y1, s16 x2 /*stack*/, s16 y2, s16 x3, s16 y3)` | Cell-coordinate point test used by regions. | code (gist) | X1BTL304@060628C8 |
+| 73 | 0x060753FC | tile_is_free | `int tile_is_free(s16 x, s16 y)` | 1 if no live unit of the active group (force list, then monsters 0x80–0xBB) stands on (x,y). | code | X1BTL308@06060D28 (35,38) |
+| 11 | 0x06074388 | map_terrain | `int map_terrain(const u16 *attr, s16 x, s16 y)` | attr[y*64+x] & 15. X013 uses it too. X1BTL319 tests 2/4/7 on 0x060B6000 to set flags. | code | X1BTL319@0606117A |
+| 12 | 0x06074370 | map_height | `int map_height(const u16 *attr, s16 x, s16 y)` | High byte of the attr cell (height). | code | – |
+| 57 | 0x06075A7C | unit_is_boss | `int unit_is_boss(s16 unit)` | Side ≠ 0 and slot+16 & 0x10. X007 also calls it. | code | – |
+| 27 | 0x06075A3C | find_boss | `s16 find_boss(void)` | The first monster 0x80–0xBB with unit_is_boss, else 0x80. | code | – |
+| 46 | 0x060757FC | unit_has_slot | `int unit_has_slot(s16 unit)` | 1 if the unit has a placement slot in the active table. | code | – |
+| 66 | 0x06075AC0 | unit_home_table | `int unit_home_table(s16 unit)` | Table 1–4 the unit was placed from (0x5B guests by char id); -1 if none. | code | X1BTL317@060628C4 |
+| 67 | 0x06075B6C | table_first_monster | `s16 table_first_monster(int table)` | 0x80 + the monsters of the tables before `table` (0x5B slots excluded). | code | X1BTL317@060628CC |
+| 68 | 0x06076E30 | unit_update_region_mask | `void unit_update_region_mask(s16 unit)` | For each slot trigger with a region condition (bit 7 clear) it tests the region (0x06076F10) and stores the hit mask in +0x74 bits 8–11 (slot 42). | code | X1BTL317@06062A14 |
+| 40 | 0x06076EC4 | unit_has_region_triggers | `int unit_has_region_triggers(s16 unit)` | 1 if any of the 4 triggers has a region condition. | code | – |
+| 36 | 0x06073F0C | ai_trigger_action | `int ai_trigger_action(s16 unit, int k)` | slot+20+4k & 15. | code | – |
+| 38 | 0x06073F30 | ai_trigger_param | `int ai_trigger_param(s16 unit, int k)` | slot+21+4k. | code | – |
+| 41 | 0x06073D98 | unit_get_trigger_mask | `int unit_get_trigger_mask(s16 unit)` | +0x74 bits 8–11. | code | – |
+| 42 | 0x06073DB0 | unit_set_trigger_mask | `void unit_set_trigger_mask(s16 unit, int m)` | Sets +0x74 bits 8–11. | code | – |
+| 72 | 0x06073E64 | unit_set_ai_byte3 | `void unit_set_ai_byte3(s16 unit, int v)` | +0x74 bits 24–31 (0xFF at deploy; set by the AI strategies after choosing a move). | code (meaning guess) | – |
+| 71 | 0x0607595C | unit_clear_status | `void unit_clear_status(s16 unit)` | Zeroes +0x9B..+0xA4 and +0xA6..+0xA9 (status effects); +0xA5 is kept. | code | – |
+| 70 | 0x0607534C | monster_init | `void monster_init(s16 unit, int monster_id)` | Clears the 0xB0 record and copies monster stats from *0x060A0000 + id×76 (X019/X045). Used by deployment; units < 0x80 are ignored. | code | – |
+| 69 | 0x06074920 | list_candidates | `int list_candidates(s16 unit, s16 *out, int mode)` | Live, on-field units of the active group by side: mode 2 = sides this unit attacks (P+0x0C mask, never side 3), otherwise its own side plus the P+0x10 support mask. Confused or charmed units (+0xA4/+0x9F/+0xA8) are handled specially. Stub 41 can override. Returns the count; the list is -1 terminated. | code | – |
+
+#### Engine-side battle flow (called by X007, rarely useful to scripts)
+
+| slot | address | proposed name | C prototype | behaviour | conf | example |
+|---|---|---|---|---|---|---|
+| 8 | 0x06074BF8 | battle_deploy | `void battle_deploy(void)` | Deploys tables 1–4 (see `BATTLE_TABLES.md`). Called by X007 once after stub 4; stubs 26 and 27 run around it. The census's 7 "slot 8" sites are X022 cutscene_start. | code | X007 0x0605A288 |
+| 9 | 0x060759EC | battle_tables_mask | `u8 battle_tables_mask(void)` | Bit k set for each non-null table k = 1–4. | code | – |
+| 24 | 0x06076968 | round_begin | `int round_begin(s16 *turnlist /*0x060C8000*/, u16 *cost, u16 *attr)` | Sets flag 0x247 during the call. Runs slot 26 (region triggers), waits 1 frame, calls scene stub 31 (nonzero aborts with that value), then calls per-unit stub 22 and reinforcements (slot 10). It builds the turn list. Called by X007 0x0605A3DE. `ENGINE_NOTES` calls this "the unit's turn", but its arguments are a list and the two grids. | code (gist) | – |
+| 26 | 0x06076D90 | region_triggers_round | `int region_triggers_round(void)` | For each region of the active table, sets flags 0x200/0x210/0x250/0x260+k when side-0 units are inside (slot 33 + 0x06076F10). Battle 90 has a special case. | code (gist) | – |
+| 22 | 0x06070384 | ai_decide | `int ai_decide(s16 unit, u16 *cost, u16 *attr, AiAction *act, void *ctx)` | The full AI decision for a unit. It checks side, status and triggers, follows triggers (slots 36/38/37), then runs the strategies (39, 0x06076EC4 …). Called by X007 0x060585C6. | code (gist) | – |
+| 10 | 0x060755A0 | unit_place_reserve | `int unit_place_reserve(s16 unit, ?, ?, ?)` | Called from slot 24 when a reserve unit's turn condition matches. It uses the AI target point, move range (slot 65), slot 64, stub 25 and tile_is_free (slot 73), then sets +0xAF/+0xA5 (puts a reinforcement on the map). | guess | – |
+| 5 | 0x0607FF10 (data) | – | – | A data entry: the address of X012's BSS move-cost table (built by 0x06070844, passed to stub 37). | code | – |
+
+#### Grids, ranges and paths (AI hooks use these)
+
+| slot | address | proposed name | C prototype | behaviour | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 0x06070AD8 | cost_fill | `void cost_fill(s16 x, s16 y, int mp, const u16 *attr, u16 *cost_out /*stack*/, int mode /*stack*/)` | Movement-cost flood fill from (x,y) over the attr map, up to mp, using the terrain cost table 0x0607FF10. 0xFFFF = unreachable; attr bit 0x80 blocks. Only X012 itself calls it (0x0607364A); no module or scene calls the slot. **Not wait().** | code (gist) | – |
+| 6 | 0x06070F20 | unit_move_range_maps | `void unit_move_range_maps(s16 unit, u8 *range, u16 *cost, const u16 *attr)` | Cost fill for the unit (0x06073740), clears cells around large units, then slot 4. X007 calls it with (unit, 0x060B9000, 0x060BA000, 0x060B6000). | code | – |
+| 52 | 0x060736A0 | unit_move_range | `void unit_move_range(s16 unit, u8 *range, u16 *attr)` | Stub 35 (phase 1), block hostiles (slot 74), slot 65 from the unit's cell with +0x88 movement, unblock, stub 35 (phase 0). Sets 0x0607BAE0 = 2. | code | X1BTL309@0606147C |
+| 65 | 0x06073560 | move_range_from | `void move_range_from(s16 unit, s16 x, s16 y, u8 *range, const u16 *attr /*stack*/, int mp64 /*stack*/, int flags /*stack*/)` | Move range from a given cell. It checks slot flags, slot param and flags, and calls stub 37 with the cost table. | code (gist) | X1BTL328@06063434 |
+| 74 | 0x06074468 | block_hostiles | `void block_hostiles(u16 *attr, s16 unit, int on)` | Sets (on = 1) or clears the blocked bit on the cells of every unit the given unit attacks (side 9 excluded via mask 0xFDFF). Uses flag 0x246 while running. Scenes bracket their own range checks with it. | code (gist) | X1BTL309@06061472 (attr, 0x84, 1) |
+| 1 | 0x06070E3C | range_clear | `void range_clear(u8 *range)` | All 64×64 cells = 0xFF (via slot 2). | code | X1BTL303@06061FFC |
+| 2 | 0x06070E84 | range_cell_clear | `void range_cell_clear(u8 *range, s16 x, s16 y)` | range[y*64+x] = 0xFF. | code | X1BTL303@06061D46 (map,26,40) |
+| 3 | 0x06070E98 | range_cell_set | `void range_cell_set(u8 *range, s16 x, s16 y)` | range[y*64+x] = 1. | code | X1BTL302@06061132 |
+| 4 | 0x06070EAC | range_from_cost | `void range_from_cost(u8 *range, const u16 *cost)` | Clear, then 1 where cost ≠ 0xFFFF. (The census's slot 4 sites are X022 load_char_sprites.) | code | – |
+| 54 | 0x06072FBC | occ_clear | `void occ_clear(void)` | Occupancy map *(0x0607B9F0) = 0xFF. | code | X1BTL303@06062002 |
+| 55 | 0x06072FF8 | occ_build | `void occ_build(s16 unit, int mode)` | Paints unit ids into the occupancy map: mode 3 = every side except 3; mode 2 = sides the unit attacks; else its own side plus supported sides. Large units cover more cells. Battle 101 special case. | code | X1BTL309@06061454 (u,3) |
+| 56 | 0x060731D4 | occ_get | `int occ_get(s16 x, s16 y)` | The unit id at (x,y), or 0xFF (also 0xFF off map). | code | X1BTL309@0606145C (29,43) |
+| 23 | 0x0607134C | path_search | `int path_search(s16 x, s16 y, s16 *dirs, int a, int b /*stack*/)` | Grid path search; writes direction codes (0–7, -1 end). -1 = no path. | code (gist) | – |
+| 28 | 0x06071130 | unit_path_to | `void unit_path_to(s16 unit, s16 x, s16 y, s16 *xy_out, int a /*stack*/, int b /*stack*/)` | Waypoints between the unit's cell and (x,y) as (x,y) pairs; (-1,-1) = none. | code (gist) | – |
+| 29 | 0x060711B0 | unit_path_to_partial | same as 28 | Like 28, but cut after a random 1–3 legs (random(140): <50 / <90 / else), stopping where slot 11 gives 10. | code (gist) | – |
+| 30 | 0x060712B8 | path_dirs | `void path_dirs(int unused, s16 x, s16 y, s16 *dirs, int a, int b)` | Slot 23 into `dirs`, then post-processed (0x06071868). | code | – |
+| 31 | 0x060712FC | path_xy | `void path_xy(s16 x, s16 y, s16 *xy_out, int a, int b)` | Slot 23 into 0x0607BB00, then converted to waypoints. | code | – |
+| 59 | 0x0607337C | unit_weapon_range | `int unit_weapon_range(s16 unit, s16 *min, s16 *max)` | Min/max reach from the equipped items (+0x2C list, X002 slot 41 item records). | code (gist) | X1BTL309@0606117E |
+| 13 | 0x06071FA8 | mark_weapon_range | `int mark_weapon_range(s16 unit, int flag, u8 *range, const u16 *attr)` | Marks the weapon reach around the unit (height-aware). X007: (u, 0, 0x060B9000, 0x060B6000). | code | – |
+| 14 | 0x06072088 | mark_spell_range | `int mark_spell_range(s16 unit, int spell, int level, int flag, u8 *range /*stack*/, const u16 *attr /*stack*/)` | Spell reach (X002 slot 39 spell table). | code | – |
+| 15 | 0x060721C0 | mark_item_range | `int mark_item_range(s16 unit, int item, int flag, u8 *range, const u16 *attr /*stack*/)` | Item → spell (+0x16) and level (+0x17), then slot 14. | code | – |
+| 7 | 0x06071098 | attack_overlay | `void attack_overlay(s16 unit, u8 *range, const u16 *attr)` | For each reachable cell, marks the weapon reach (slot 17 shapes). | code (gist) | – |
+| 17 | 0x0607233C | mark_shape | `void mark_shape(s16 x, s16 y, int h, int shape, …, u8 *out /*stack*/, const u16 *attr /*stack*/)` | Shape table 0x0607B97C: {(dx, dy, dh max) list, count}. | code (gist) | – |
+| 16 | 0x06072214 | list_weapon_targets | `int list_weapon_targets(s16 unit, s16 *out, u8 *range, const u16 *attr)` | Candidates in weapon reach; keeps ids ≤ 0x7F other than the unit itself; -1 terminated, returns the count. | code (gist) | – |
+| 18 | 0x06072438 | list_spell_targets | `int list_spell_targets(s16 unit, int spell, int level, …)` | Uses stub 30, occupancy (54/55/56) and candidates (69); returns the count. | code (gist) | X1BTL329@06061844 |
+| 19 | 0x060722F0 | list_item_targets | `int list_item_targets(s16 unit, int item, …)` | Item's spell (+0x16) and level (+0x17), then slot 18. **Not say().** | code | – |
+| 20 | 0x0607277C | best_area_cell | `int best_area_cell(s16 x, s16 y, …)` | Area-of-effect search over the shape table (0x0607B97C/0x0607B980); used by the strategies. | guess | X1BTL309@060611CA |
+| 21 | 0x06072984 | list_targets_hd | `int list_targets_hd(s16 unit, int item)` | Weapon range plus height differences on 0x060B6000; used by X013 (×3). | guess | – |
+| 47 | 0x06074078 | list_targets_for | `int list_targets_for(s16 unit, int spell_or_-1, int ?, s16 *out)` | Slot 69 with the mode taken from the spell type (X002 slot 39 byte 0: 2 → attack). | guess | – |
+| 58 | 0x06072C30 | side_units_area | `int side_units_area(…, int side)` | Lists the units of a side (flag 0x246) and tests them against an area (0x06072B48). | guess | X1BTL328@06063404 |
+| 64 | 0x06072CCC | area_scan | `int area_scan(s16 x, s16 y, …, int r7)` | Uses slots 11 and 58 over a shape. | guess | X1BTL328@0606344C |
+
+#### AI strategies (signature from §3)
+
+| slot | address | proposed name | behaviour | conf | example |
+|---|---|---|---|---|---|
+| 39 | 0x0607A13C | ai_approach_attack | Gets the AI target position (0x06073A5C), approaches (slot 63) and acts (slot 45). Scene AI hooks call it with mode 2. | code (gist) | X1BTL311@06061480 |
+| 45 | 0x0607A284 | ai_move_and_act | Large planner (0x2A4-byte frame): picks a cell and an action. | guess | X1BTL328@06063216 |
+| 63 | 0x06079F74 | ai_move_toward_target | Uses the mode/order/target-byte getters (0x06073C9C/0x0607397C/0x06073A20). | guess | – |
+| 51 | 0x060781CC | ai_follow_order | Order target byte → slot 39; slot 28 path; respects flag 0x40. | guess | X1BTL331@06060BA6 |
+| 32 | 0x0607AC74 | ai_return_home | Slot 53 with mode 1. | code | – |
+| 53 | 0x0607AC90 | ai_return_home_ex | If the unit is in its home group, heads for its slot position (+2/+4), else slot 45. | code (gist) | – |
+| 35 | 0x06079520 | ai_strategy_magic | Spell/item use: X002 slot 41, slot 18 targets, slots 20 and 28; returns 0 if +0x9F is set. | guess | (X1BTL308 bug site) |
+| 48 | 0x06078B20 | ai_strategy_weapon | Weapon attack via slots 52, 59, 20, 28. | guess | – |
+| 49 | 0x06078F10 | ai_strategy_spell | Spell table (X002 slot 39), slot 18. | guess | X1BTL329@060613C0 |
+| 50 | 0x0607AEC8 | ai_strategy_big | Slots 55, 18 and 20, plus 0x06079D34. | guess | – |
+| 60 | 0x0607751C | ai_eval_attack | Weapon and spell reach evaluation (0x06072010/0x06072100, slot 18). | guess | – |
+| 61 | 0x06078D48 | ai_strategy_item | Slots 52, 59, 20, 28, 72. | guess | X1BTL328@060631B0 |
+
+### 6. Notes for the SDK
+
+- The battle-script API proper is small: the "Battle control" table plus occupancy (54/55/56), ranges (1–3, 52, 74)
+  and AI points (62). Everything that looks like "dialogue in battle" is X022 inside a cutscene bracket. That
+  belongs in the X022 header together with X007 export 17 (begin battle cutscene) and X002 slots 68/69.
+- None of these exports block. Slot 24 is the exception: it waits 1 frame, and only the engine calls it.
+- AI hook stubs (19, 20, 33, 34 …) run inside the X007 turn with X012 resident. They must not call X022, wait or
+  print text.
+- Map coordinates are cells (0–63). Unit ids are as in the census. Monster numbers shift when placement tables
+  change.
+- Census helpers: `census2.py`/`census3.py` (corrected overlay context, `census3.pkl`), `report2.py 'X012'` /
+  `'X012?unk'`, `fn2.py` (tags X012 slot targets), `skim.py`.
+
+
+## Scene API research: X002, X003, small overlays, 1ST
+
+Shining Force III Scenario 3 (GS-9203 V1.001), static analysis only, 12 Oct 2026.
+Confidence: **code** = read in the disassembly; **usage** = inferred from call sites (census of the
+168 S3 scene files); **guess**. Examples are `SCENE@PC(r4,r5,r6,r7)` with `?` = not a constant.
+
+### Conventions for a C SDK
+
+- SH-2 GCC ABI: arguments r4–r7, a 5th/6th argument at `@(0,r15)`/`@(4,r15)` at the call, return in
+  r0, r8–r14 callee-saved. Scenes always `jsr` the **jump-table stub** (module base + 12·slot), never
+  the target, so the SDK should do the same (SF3X hooks targets, not stubs).
+  - X002 base 0x0602A000, X003 0x06036800, X024 0x0028C000, X023/X025/X026/X027/X033/X044 0x06078000,
+    X017/X032/X035 0x06088000, X039 0x060C0100, X045 0x060A0000.
+  - Slot address = base + 12·k (data slots count too). Example: flag_test = `0x0602A090`.
+- Overlays are loaded by the scene with 1ST `0x060124BC(file_id, dest)` (asynchronous) and
+  `0x060120D8()` (wait), or `0x060124F4` (load and wait). Ids: X017 0x1D3, X023 0x1D8, X024 0x1D9,
+  X025 0x1DA, X026 0x1DB, X027 0x1DC, X032 0x1DE, X033 0x1DF, X039 0x1E1, X045 0x1E3.
+  Which overlay a census slot belongs to (per scene): see the X023/X025/X026/X027/X033 section.
+- Game state: `*(u32*)0x0602A054` (X002 data slot 7) = 0x06030C50.
+
+#### Game-state fields used by scenes (additions to ENGINE_NOTES)
+
+| Offset | Meaning | Conf. |
+|---|---|---|
+| +0x04 (u32) | play time in frames (save pack copies 0x060214CC, cap 0x0CDFE5C4) | code |
+| **+0x0C (s32)** | **gold**. No X002 function: scenes add and clamp to 0..999,999 themselves (X1ASPI_C 0x0605E06C); the church gold window prints it | code |
+| +0x10 / +0x12 (u16) | scene / entry (written by warp resolve, slot 2) | code |
+| +0x14 (u16) | save-point scene: churches copy +0x10 here before saving (X1ASPI_C 0x0605E226) | code |
+| +0x18 | battle id | doc |
+| +0xF4 (&3) | index for X002 slot 6's per-chapter file table 0x060303CC | code |
+| +0x100 / +0x101 / +0x102 | leader / scenario / active force (slot 83 sets all three) | code |
+
+#### Character record fields used by these exports
+
+| Offset | Meaning | Conf. |
+|---|---|---|
+| +0x2C / +0x2E (u16) | equipped weapon / accessory item word | code |
+| +0x30..+0x37 (u16 ×4) | inventory; item word bits 0–8 = item id, 0x4000 = flag set/cleared by slots 47/48 (probably "broken") | code / guess |
+| +0x5A..+0x5D | allowed weapon types (slots 42, 64) | code |
+| +0x62.. (4 × 4 bytes) | weapon-skill entries {type, level, …} (slot 53, stat recompute) | code |
+| +0x82 / +0x84 | current HP / MP (slots 55/56, 65) | code |
+| +0x9B..+0xAF | status effects, cleared by slot 65 | code |
+
+Item table 0x0602D54C, 24 bytes per item (≤ 0x1FF): +0 u16 price, +2 type (type/10: 0 = not
+equipment, 1–9 = weapon, ≥10 = accessory, slot 66), +3 flags (0x10 rare: counted by "deals", slot 50),
++4 equip restrictions (1 promoted, 2 second promotion, 4/8/16 special checks), +6/+7 AT/DF bonus,
++22 spell/use byte (slot 49).
+
+### X002 (game state, base 0x0602A000)
+
+Census counts are calls from scene files. Slots with no count are not called by scenes but are listed
+when they are useful for an SDK.
+
+| Slot | Target | Proposed name | C prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|
+| 0 | 0602C7E4 | (engine main loop) | – | not for scenes | guess | – |
+| 1 (41) | 0602CE78 | scene_load_files | `int scene_load_files(int mode)` | Loads files of the **current** scene row (game state +0x10): 0 prefetch X1/X5/CHR (dest 0) and set flag 0x107; 1 prefetch MPD; **2 MPD (row+10) → 0x00290000**; 3 X1 → 0x0605E000, X5 → 0x00200000, CHR → 0x00210000 (skipped when already resident), set flag 0x107; 11 prefetch CHR; **12 CHR → 0x00210000**; **93 X5 → 0x00200000** (reload the text bank after an overlay used 0x200000); 99 file 0xE5 → 0x002D0000. Queued loads: follow with 1ST 060120D8. Returns 0 | code | X1ASPI_H@0605E0F2(93) |
+| 2 | 0602C6F8 | warp_resolve | `int warp_resolve(int exit_id)` | Looks the exit up in the scene's warp table (header +0x18), writes +0x10/+0x12, returns the scene or 999. 0x309 = scene 1 entry 2 | code | – |
+| 3 (13) | 0602D120 | play_scene_music | `void play_scene_music(void)` | sound_cmd(scene row +8) then the sound pump 0x0601293C | code | X1ASBRK3@0605F1A8 |
+| 4 | 0602D02C | prefetch_mpd | `void (void)` | prefetches the row's MPD and file 0xE5 | code | – |
+| 6 (1) | 0602D068 | chapter_file_id | `int (void)` | `*(0x060303CC + 4·(gs+0xF4 & 3))`, a file id X002 loads to 0x2E0000 | code | X1OPMOV@0605E22A |
+| 7 | data | game_state ptr | `*(u32*)0x0602A054` = 0x06030C50 | | code | |
+| 8 | data | system bytes | 0x0602D38C; +12 = 99 at boot, X032 tests it (save slot in use?) | | guess | |
+| 9 | data | field state | 0x060304B0; **+4 (u32) = exit request**: X008 ends the field loop with that exit id when non-zero and clears it. Church "quit" writes 0x309 | | code | X1ASPI_C 0x0605E292 |
+| 10 | 0602BBB4 | game_state_reset | `void (void)` | (symbols s3.csv) | doc | – |
+| **11** (1280) | 0602A3F8 | get_unit_record | `u8 *get_unit(int id)` | 0–59 characters (0x06033BE0 + 0xB0·id), 0x7F temp record 0x06030EF0, 0x80–0xBB monsters; other ids print a debug error | code | X1ASPI_C@0605F08C(12) |
+| **12** (1426) | 0602A4BC | flag_test | `int flag_test(int id)` | 0/1, id & 0xFFF in the bit array 0x06030FA0 | code | X1AHIRU@0605EAEC(0x113) |
+| **13** (1390) | 0602A4FC | flag_set | `void flag_set(int id)` | | code | X1ASBRK3@0605E210(0x138) |
+| **14** (586) | 0602A530 | flag_clear | `void flag_clear(int id)` | | code | X1ASBRK3@0605E478(0x12F) |
+| 15 | 0602A568 | flag_toggle | `int (int id)` | returns the new bit | code | – |
+| 16 (94) | 0602A5A8 | flagbyte_get | `u8 flagbyte_get(int id)` | the whole byte holding flag id (byte (id&0xFFF)>>3): scenes keep 8-bit variables at flag ids 0xCE0, 0x2E0, 0x2E8, 0xD00, 0x2C0… | code | X1BTL318@06060B98(0x2E0) |
+| 17 (84) | 0602A5C4 | flagbyte_set | `void flagbyte_set(int id, u8 v)` | | code | X1BTL327@06061CC4(0xD08,20) |
+| 18 / 19 | 0602A5DC / 0602A608 | flagbyte_inc / dec | `u8 (int id)` | +1 (saturates at 255) / −1 (stops at 0), returns the new value | code | – |
+| **20** (115) | 0602A9AC | force_list | `int force_list(int mode, u16 *out)` | Characters 0–59 with force nibble f: mode 0 f&7 = active force (+0x102); **1 battle party** (not reserve); 2 reserve; 3 record +0x98 = +0x101 (deployed group); 4 on the battlefield (+0x99); 5 any force; ≥6: force (mode&7), not reserve. Writes ids, −1-terminated, if out ≠ NULL; returns the count. 60-entry lists: buffer ≥ 122 bytes | code | X1LEMIN1@0606002E(0,0) |
+| 21 (101) | 0602A630 | force_nibble_get | `int (int nib)` | **r4 = 4 × character id** (the nibble's flag id). Bits 0–2 force (1 Synbios, 2 Medion, 3 Julian, 4 fourth group), **bit 3 = reserve** | code | X1ASPI_H@0605E774(56 = char 14) |
+| 22 (5) | 0602A678 | force_nibble_set | `void (int nib, int value)` | r4 = 4 × id | code | X1BTL315@0605E28C(212,0) |
+| 23 (2) | 0602A6D0 | force_join | `void force_join(int char_id)` | nibble = active force (+0x102); | 8 (reserve) when the battle party already has 12 | code | X1DORA@060603F2(47) |
+| 24 | 0602A730 | force_unbench | `void (int char_id)` | if in reserve: when the party has 12, benches the weakest (slot 26 with 11), then clears bit 3 | code | – |
+| 25 | 0602A784 | force_bench | `void (int char_id)` | sets bit 3 | code | – |
+| 26 | 0602A7B4 | force_party_resize | `void (int n)` | 0x0602A840: benches the lowest effective level (never the leader or Gracia 31) / unbenches the highest until the battle party has n (X026 uses 12) | code | – |
+| 27 (3) | 0602A7C8 | force_set | `void force_set(int char_id, int force)` | keeps the reserve bit; force 0 = leave | code | X1BTL307@0605E392(48,0) |
+| 28 | 0602B074 | friendship_get | `int (int a, int b)` | 0 if same or different forces, −1 if an id > 59 | code | – |
+| 29 | 0602B0F0 | friendship_add | `(a, b, delta)` | (symbols) | doc | – |
+| 30–32 | 0602B304 / 0602B374 / 0602B3D4 | save pack / unpack | | save-data conversion (30 writes play time; 31 = save_unpack in s3.csv) | code / doc | – |
+| 33 | data | char_records | 0x06033BE0 | | code | |
+| 34 / 35 | 0602A46C / 0602A494 | record_backup / record_restore | `void (int id)` | copy the record to / from the temp record 0x06030EF0 (id 0x7F) | code | – |
+| 36 (61) | 0602AB00 | unit_recalc | `void unit_recalc(int id)` | recomputes AT/DF/AGI/… from base stats, equipment, weapon skill, specials. Battle scenes call it on monsters (0x8A, 0x8B…) after changing them | code | X1BTL303@0606193C(0x8A) |
+| 37 (45) | 0602B044 | promotion_tier | `int (int char_id)` | class > 71 → 2, > 31 → 1, else 0 | code | X1ASBRK3@0605E4C4(14) |
+| 38 | 0602B788 | get_leader | `int (void)` | game state +0x100 | code | – |
+| 39 | 0602C3C0 | spell_data | `u8 *(int spell)` | 0x0602F16C + 20·spell | code | – |
+| 40 | 0602C3E0 | learn_spell | `(int char_id, int spell)` | raises the spell's level if known, else fills a free slot (+0x24) | code (partly) | – |
+| 41 (66) | 0602BC48 | item_data | `u8 *item_data(int item)` | 0x0602D54C + 24·(item & 0x1FF); scenes read the price `*(u16*)` | code | X1ASPI_C@0605E84E |
+| 42 | 0602BC84 | can_equip | `int (int char_id, int item)` | 0 OK; −1 not equipment; −2 weapon type; −3/−4 item restrictions; −5 needs promotion; −6 needs 2nd promotion | code | – |
+| **43** (51) | 0602BD6C | give_item | `int give_item(int char_id, int item)` | first empty inventory slot (+0x30); returns 0–3 or **−1 = full** | code | X1ASPI_C@0605F268 |
+| 44 | 0602BDA4 | give_item_force | `int (int item)` | tries the leader, then the battle party, then reserve; returns the receiving char id or −1 | code | – |
+| 45 (16) | 0602BE80 | equip | `int equip(int char_id, int inv_slot)` | moves inventory slot → weapon/accessory slot (swaps if occupied), recalc; −1 if not equippable | code | X1ASPI_C@0605F25C(?,3) |
+| 46 (3) | 0602BF18 | remove_item | `int remove_item(int char_id, int inv_slot)` | clears and compacts the inventory, recalc, returns 0 | code | X1SHOP_T@06061EB2(0) |
+| 47 / 48 | 0602BF84 / 0602BFB4 | item_flag_set / clear | `int (int char_id, int inv_slot)` | sets / clears 0x4000 in the item word (−1 if empty). Probably broken/repaired | code / guess | – |
+| 49 | 0602BFE4 | item_use_value | `int (int item)` | byte from the spell table for item +22 | code | – |
+| 50–52 | 0602C220 / 0602C270 / 0602C2C4 | deals_add / count / remove | `(int item[, int mode])` | counters 0x06030DF0 (data slot 77); add counts only rare items (flags 0x10) | code | – |
+| 53 | 0602C008 | weapon_skill_entry | `u8 *(int char_id)` | entry at +0x62 matching the equipped weapon's type, or 0 | code | – |
+| 55 | 0602C450 | add_hp | `int (int char_id, int delta)` | current HP clamped 0..max HP; returns new value | code | – |
+| 56 | 0602C4A0 | add_mp | same | current MP 0..max MP | code | – |
+| 57 / 58 | 0602C4F4 / 0602C53C | add_max_hp / add_max_mp | same | caps 999 / 250 | code | – |
+| 59 / 60 / 61 | 0602C584 / 0602C5CC / 0602C614 | add_at / add_df / add_agi | same | cap 250 | code | – |
+| 62 / 63 | 0602C65C / 0602C6A4 | add_+0x17 / add_+0x18 | same | cap 9 (movement?) | code / guess | – |
+| 64 | 0602B79C | weapon_type_index | `int (int char_id)` | | code | – |
+| 65 (42) | 0602B7FC | force_heal | `int force_heal(int index)` | for the active force (mode 0 list) entry *index* or all (−1): HP/MP to max if alive (dead stay at 0), clears statuses, recalc; returns the count. Used after battles | code | X1BTL301@0605E270(−1) |
+| 66 | 0602BE40 | item_equip_kind | `int (int item)` | −1 none, 0 weapon, 1 accessory | code | – |
+| 67 | 0602B918 | unit_graphic_id? | | | guess | – |
+| **68** (1204) | 0602BA24 | cutscene_begin | `void cutscene_begin(void)` | if flag 0x103 (in battle): load X022 (0x1D7 → 0x06070000, waits); then X022 slot 1 (0x0607000C). Takes no arguments (r4 is overwritten with 0x103 first) | code | X1AHIRU@0606053A |
+| **69** (1184) | 0602BA60 | cutscene_end | `void cutscene_end(void)` | X022 slot 2, then in battle reload X012 (0x1CE) | code | X1AHIRU@060605FC |
+| 70 (134) | 0602D15C | prefetch_exit | `void prefetch_exit(int exit_id)` | resolves the exit, prefetches the destination's files (slot 1 mode 0), restores +0x10/+0x12. Does **not** warp | code | X1ASBRK3@0605E21C(6) |
+| 71 (1) | 0602D1D0 | opening sequence | | X1OPMOV only (loads 0x1CC, fades, plays music) | guess | X1OPMOV@0605E1AE |
+| 72 | data | 0x06030BD0 | | used by X007 only | code | |
+| 73 (49) | 0602C2F8 | depot_add | `void depot_add(int item)` | counter +1 in 0x060311A0. Battles 330–339 put item 0x11E there when the unit's bag is full ("…sent to storage" message, then slot 73) | code | X1BTL330@0605E538(0x11E) |
+| 74 | 0602C32C | depot_count | `int (int item, int mode)` | mode 0 any, 1 only if flags & 0x30 | code | – |
+| 75 (1) | 0602C38C | depot_remove | `void (int item)` | −1 | code | X1SHOP_T@06061E52 |
+| 76 / 77 | data | counters | 0x060311A0 depot, 0x06030DF0 deals (packed; get 0x0602C140(tbl,item), set 0x0602C1A0(tbl,item,v); items ≤ 299) | | code | |
+| 78 | 0602A7F8 | effective_level | `int (int char_id)` | level +10 if promoted, +20 more if 2nd promotion (chars ≤ 59) | code | – |
+| 79 (216) | 0602BACC | scenario_var_get | `u8 (int n)` | flag byte at base + 8n, base = {0, 0, 0x180, 0xE80}[+0x102 & 3]: per-scenario byte variables | code | X1ASPI_H@06060416 |
+| 80 (221) | 0602BAF0 | scenario_var_set | `void (int n, u8 v)` | | code | X1DST_J@0605E2DA(0,135) |
+| 81 | 0602A958 | list_allied_monsters | `int (u16 *out)` | monsters 0x80–0xBB with side 0 | code | – |
+| 82 (20) | 0602C6EC | scene_cache_invalidate | `void (void)` | `*(0x0603664C) = −1`: the X1 file is reloaded next time | code | X1ASPI_H@0605EA8E |
+| 83 (15) | 0602BB1C | set_scenario | `void set_scenario(int n)` | n = 0 cycles +0x101 1→2→3; else +0x101 = n; n = 1/2/3 also sets leader 0/20/7 and +0x102 = n | code | X1BTL328@0605E9B0(3) |
+
+Most-used flag ids (census): test 0x113, 0x110, 0x13E, 0x11E, 0x103 (in battle), 0x114, 0x22D;
+set 0x138, 0x137, 0x22E, 0x201; clear 0x141, 0x13A, 0x135, 0x139. Engine meanings known: 0x103 in
+battle, 0x107 scene files resident, 0x109 set around saving, 0x15F second promotions allowed, 0x160
+new game initialised (X033 slot 6), 0x210 tested by the blacksmith, 0x22D multi-front, 0x380 + id
+battle won. The 0x110–0x141 system flags need X005/X008 analysis.
+
+### X003 (text and windows, base 0x06036800)
+
+| Slot | Target | Proposed name | C prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|
+| 0 | 06036A70 | text_init? | `(int)` | X026 calls it with 0 | guess | – |
+| 2 (19) | 06036FBC | window_open_se | `void *window_open_se(int cx, int cy, int w, int h, int style /*stack*/)` | SE 0x203, then slot 3 | code | X1ASPI_C@0605E0C2(?,?,84,28) |
+| 3 (1) | 06037000 | window_open | same | 12 windows × 56 bytes at 0x0603BEC0; (cx,cy) = centre; returns the handle or 0 | code | X1LECHA@06062988(160,172,236,?) |
+| 4 (35) | 06037324 | window_close_se | `void (void *win)` | SE 0x203, then slot 5 | code | X1ASPI_C@0605E0AE |
+| 5 (1) | 06037348 | window_close | `void (void *win)` | close animation, frees its elements | code | X1LECHA@06062B42 |
+| 6 (3) | 060373C8 | window_clear | `void (void *win)` | removes the text elements | code | X1SHOP_T@06061C4C |
+| 7 | 06037408 | window_remove_tag | `(win, tag)` | | code | – |
+| 8 / 9 (1+1) | 06037448 / 060374B4 | window_remove_rect / window_move_rect | `(win, x0, y0, x1, y1@stack[, dx, dy])` | | code | X1LECHA@060629EE |
+| 10 / 11 (3+2) | 0603757C / 0603752C | element_alloc / element_attach | `void *()`, `(win, elem, type)` | low-level, used by X1SHOP_T only | code | X1SHOP_T@060613C4 |
+| **14** (499) | 06039E04 | **msg_window** | `void msg_window(int msg_id, int x, int y, int flags)` | Expands message msg_id (text args, slot 23), opens a window sized to the text and prints it. **flags**: bit 0 wait until the text is fully typed; bit 7 (x,y) = top-left (else centre, clamped to 312×232); bits 8–11 window style. Clears the text args afterwards. Close with slot 39 or 4. Typical: (msg, 87, 20, 0x81) top message box; (0x914 "{leader} finds {n} gold coins", 160, 144, 1) | code | X1ASCASL@0605FD7A(0x914,160,144,1) |
+| 15 / 16 / 17 | 06038F88 / 06039078 / 06038F48 | print_string variants | `(char *s, void *win, int x, int y)` | | code | – |
+| 18 (37) | 060390B0 | print_msg | `void print_msg(int msg_id, void *win, int x, int y)` | expands msg_id and prints it inside an open window (y = −1: top border line) | code | X1ASPI_C@0605E0D2(0xA14 "GOLD",?,0,−1) |
+| 19 (16) | 06039200 | print_number | `void print_number(int value, int digits, void *win, int x, int y /*stack*/)` | | code | X1ASPI_C@0605E0F2(gold,6,win,8; y 15) |
+| 20 / 21 | 060391D0 / 06039230 | number print variants | | | code | – |
+| 22 (51) | 060397D4 | msg_args_clear | `void (void)` | clears the 8 text arguments | code | X1BTL330@0605E4EE |
+| **23** (837) | 060397F8 | **msg_arg_set** | `void msg_arg_set(int value, int type)` | stores into the first free of 8 slots (0x0603C620 values, 0x0603C658 types). The expander takes the argument **by type**: 1 unit name (char ≤ 59 or monster), 2 item, 3 class, 4 spell, 5 number, 6 location, 7 special, 8 friendship level (codes 0x12–0x19, TEXT_BANKS.md) | code | X1BTL330@0605E4F6(0x11E,2) |
+| 24 (4) | 060388FC | text_style_reset | `void (void)` | colour 7, size 16, … | code | X1LECHA@0606299C |
+| 30 | 06039D44 | msg_measure | `(int msg, int *w, int *h)` | | code | – |
+| 31 | 06039C94 | msg_to_buffer | | used by X033 for default names (TEXT_BANKS) | doc | – |
+| 32 / 33 / 34 (1 each) | 0603A854 / 0603A8EC / 0603A958 | window graphic element create / set / free | | X024 creates (win,0,78,15) and frees with 34 | guess | X1LECHA@060629B4 |
+| **39** (448) | 06037698 | **windows_close_all** | `void (void)` | closes every open window marked auto-close (byte +55): message boxes from slot 14 | code | X1ASPI_C@0605EC32 |
+
+Gold window recipe (every church): `w = X003_2(x, y, 84, 28, 0); X003_18(GOLD_label, w, 0, −1);
+X003_18(G_label, w, 72, 15); X003_19(gs->gold, 6, w, 8, 15)` (label ids are per bank: 0xA14/0xA15 in
+X1ASPI_C, 0x972/0x973 in BEER_C).
+
+### Overlays at 0x06078000 (per scene, which module the census slot is)
+
+The census groups `X023/X026/X033/X044#1` (63 calls) split into X033 1 (35), X026 1 (16) and X023 1
+(11); `#0` (25) into X025 0 (16) and X027 0 (8); `#2` (14) into X023 2 (13) and X033 2 (1). Assigned
+by the overlay each calling function loads (`q_ovl2.py 06078000`).
+
+
+| Scene family | Overlay loaded | Slots called |
+|---|---|---|
+| `*_C` churches (16) + X1LECHA/LECHA2, X1HOWIN, X1FNKA01/6 | X033 (with X024 at 0x0028C000, X032+X017 at 0x06088000, file 0xE5 → 0x2D0000) | X033 1 |
+| `*_J`/`*_H` HQs | X025 then X026 | X025 0, X026 1(0) |
+| `*IN`, `*RM*`, `*_I`, X1SC3000, X1SHOP_T | X023 + X027 | X023 1, 2; X027 0 |
+| X1GL_J | X033 | X033 2(43,11) |
+| X1BTLAHL | X033 | X033 1(31,0x58), (7,0x20), (7,0x48) |
+
+#### X023 shops (file 0x1D8)
+
+| Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|
+| 0 | 06078D14 | shop_gfx_init | `()` | icon textures; not called by scenes | code | – |
+| 1 (11) | 06078E40 | weapon_shop | `void weapon_shop(int keeper, int shop_id, int msg_greet, int msg_common)` | mode 0 (0x0607F1CC), runs the shop 0x0607919C(shop_id, msg). shop ids 4–13 | code / usage (X1SHOP_T greeting 0x970 "crafted by first class artisans") | X1BEERIN@0605E21C(86,6,0x9C1,0x9B8) |
+| 2 (13) | 06078E8C | item_shop | same | mode 1, shop ids 101–113 | code / usage (0x99D "supplies for a long journey") | X1BEERIN@0605E28C(87,106,0x9EE,0x9B8) |
+
+r4 (2, 8, 61–87) is probably the shopkeeper's actor/face id (guess); r7 is shared by both shops of
+a town (probably the farewell line).
+
+#### X025 / X026 / X027
+
+| Module | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|---|
+| X025 (0x1DA) | 0 (16) | 06078058 | hq_advisor_menu | `void (void)` | HQ advisor / bookcase menu. Scenes first load file 0x300 → 0x200000 (HQ text), then reload their own X5 with X002 slot 1(93) | usage | X1ASPI_H@0605E0EC |
+| X026 (0x1DB) | 0 | 0607A580 | party_screen_exit | `void (void)` | X003 0(0), X002 26(12), cleanup | code | – |
+| X026 | 1 (16) | 0607A5A8 | party_screen | `void party_screen(int mode)` | HQ party/reserve screen; scenes pass 0 | usage | X1ASPI_H@0605E60A(0) |
+| X027 (0x1DC) | 0 (8) | 0607B608 | blacksmith | `void blacksmith(int msg_greet)` | blacksmith service (flag 0x210 selects the path) | code / usage | X1BEERIN@0605E312(0x983) |
+
+#### X033 (file 0x1DF; EXP_PROMOTION.md has the detail)
+
+| Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|
+| 0 | 0607807C | init_default_names | `()` | names of chars 0–59 from messages 0x13A+id (new game) | code | – |
+| 1 (35) | 060785CC | set_class | `int set_class(int char_id, int cls)` | promote / set class (−1 error); churches compare with −1 | doc / code | X1BTLAHL@0605FA40(31,0x58) |
+| 2 (1) | 06078D90 | level_to | `void level_to(int char_id, int level)` | | doc | X1GL_J@0605EC4C(43,11) |
+| 3 | 06078D2C | apply_pending_exp | `(int char_id)` | | doc | – |
+| 5 | 06078F20 | promotion_preview | | church only (via X024 5) | doc | – |
+| 6 | 06078354 | new_game_force_setup | `()` | if flag 0x160 clear: joins the starting members | code | – |
+
+#### X024 church (0x0028C000, file 0x1D9, 16 church scenes run one template)
+
+| Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|
+| 0 (14) | 0028C590 | church_gfx_init | `int (void)` | icon textures (0x28DA9C → 0x060BE000), icon menu set-up via X021 | code | X1ASPI_C@0605F0B6 |
+| 1 (32) | 0028CD8C | church_list_init | `void (int mode)` | lists the force (X002 20 mode 0) into 0x28E680, portraits (X017 6); mode 0 also prints a line through X022 20 | code | X1ASPI_C@0605EBF2(1) |
+| 2 (32) | 0028C72C | church_select_member | `int (int mode, int cursor, int arg)` | member list window with portrait; returns the list index or −1 | code / usage | X1ASPI_C@0605E6EC(1,0) |
+| 3 (96) | 0028CE64 | church_close | `void (int keep)` | closes the church windows (X003 4/34) | code | X1ASPI_C@0605EC44(0) |
+| **4** (96) | 0028D2F8 | **ask_yes_no** | `int ask_yes_no(int msg_id, int menu)` | X003 14(msg, 87, 20, 0x81) + X021 slot 14 YES/NO icon menu (1, menu) + X003 39. **Returns 0 = yes**, non-zero = no/cancel. menu 100/105/115 seen | code / usage | X1ASPI_C@0605E212(msg,115) |
+| 5 (16) | 0028D748 | church_promote_ui | `int (int index)` | promotion screen for list entry index (X024 7 + X033 5) | code | X1ASPI_C@0605ED1E |
+| 6 (16) | 0028CD78 | church_set_msgs | `void (int a, int b)` | stores two message ids (both = the same id in all scenes) | code | X1ASPI_C@0605E592(0xA11,0xA11) |
+| 7 (32) | 0028D628 | church_can_promote | `int (int char_id, int *new_class)` | 0 OK, −1 top tier/not eligible, −2 level too low, −3 flag 0x15F clear (see EXP_PROMOTION.md) | code | X1ASPI_C@0605EC5E |
+
+Church save flow (X1ASPI_C 0x0605E1F8): ask_yes_no(save?) → windows_close_all → gs+0x14 = gs+0x10
+→ wait loads → flag 0x109 set → **X032 slot 9** (save) → flag 0x109 clear → ask_yes_no(continue?);
+"no" writes 0x309 to field state +4 (data slot 9), music 0xF0, X022 0(30) → back to the title.
+
+#### 0x06088000 overlays, X039, X045
+
+| Module | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
+|---|---|---|---|---|---|---|---|
+| X017 (0x1D3) | 0 (54) | 06088248 | name_entry | `void name_entry(int char_id)` | name-entry screen; X1DREAM calls it for ids 1–57 after 0x99E "name the rest of your companions?" | usage | X1DREAM@0605E608(1) |
+| X017 | 3 (1) | 06088C4C | ? | returns a value | – | guess | X1DREAM@0605EF24 |
+| X017 | 5 / 6 / 7 | 0608A16C / 0608D5C8 / 0608D690 | prompt / face_select / face_draw | used by X032 and X024 | symbols / code | – |
+| X032 (0x1DE) | 9 (16) | 0608A340 | save_game | `s8 save_game(void)` | church save dialog (X017 5, backup RAM write); result in r0 (signed byte) | usage / code | X1ASPI_C@0605E244 |
+| X032 | 10, 11, 17, 24 (1 each) | 0608A55C… | save/load helpers | X1DREAM only | guess | X1DREAM@0605EF0E(1) |
+| X039 (0x1E1) | 0 (8) | 060C0140 | movie_start | `int movie_start(int file_id, int start)` | waits for loads, opens the movie file and starts playback at *start*; −1 if a movie is already running | code | X1EPILOG@0605E68A(0x1C0,39) |
+| X039 | 1 | 060C02D8 | movie_stop | `void (void)` | | code | – |
+| X039 | 2 (8) | 060C0350 | movie_wait | `void (void)` | waits until playback ends | code | X1EPILOG@0605E696 |
+| X039 | 3 | 060C03AC | movie_status | `int (void)` | | code | – |
+| X045 (0x1E3) | 0 / 1 | 060A02A0 / 060A0468 | model helper | | **no scene call sites** (X011/X014/X021/X046 only) | census | – |
+
+### 1ST (direct calls)
+
+Counts = scene call sites. SGL names are by behaviour (matrix stack at gbr+28, divider at 0xFFFFFF00).
+
+| Address | Count | Name | Prototype | Behaviour | Conf. |
+|---|---|---|---|---|---|
+| 060142E8 | 4381 | debug_print | `(char *s, int x, int y)` | prints only if debug byte 0x06023A1E is set: SDK can drop these | code |
+| 06014354 | 2664 | debug_print_dec | `(int v, int x, int y)` | same, decimal | code |
+| 0601431C | 924 | debug_print_hex | `(int v, int x, int y)` | same, hex | code |
+| 06005530 | 1790 | slDivFX | `FIXED (FIXED a, FIXED b)` | (b << 16) / a with the SH-2 divider | code |
+| 06015620 / 06015650 / 06015676 | 931 / 1412 / 489 | slPushMatrix / slPopMatrix / slPushUnitMatrix | `int (void)` | 40-deep stack | code |
+| 060156F0 | 532 | slScale | `(FIXED sx, sy, sz)` | 1.0 skipped | code |
+| 06015740 | 354 | sprite draw command | `(void *spr, ...)` | slDispSprite-like | guess |
+| 060128E8 | 1387 | **sound_cmd** | `void sound_cmd(int id)` | queue: ≤ 0xFF music (0 stop, 0xF0 fade out, 0xFB stop slot 2…), 0x100–0x1FF jingle, 0x200–0x295 effect (MUSIC_AUDIT.md) | code |
+| 06009BCC | 985 | slCalcPoint | `(FIXED x, y, z, FIXED out[3])` | current matrix × point | code |
+| 06009A64 / 06009ADC / 06009B54 | 574 / 925 / 540 | slRotX / slRotY / slRotZ | `(ANGLE a)` | | code |
+| 0600CC60 / 0600A274 | 791 / 356 | slLoadMatrix / slGetMatrix | `(MATRIX m)` | | code |
+| 06010C64 | 981 | task_add | `void task_add(void (*fn)(), int prio)` | 20 per-frame callbacks at 0x06024340 {fn, −1, prio}; re-adding updates; prio 0x100 usual | code |
+| 06010D14 | 615 | task_remove | `void task_remove(void (*fn)())` | | code |
+| 06014090 | 737 | **fade_wait** | `void (void)` | waits while the fade counter 0x06021940 ≠ 0 (max 300 frames) | code |
+| 0600E59C | 733 | set_sys_byte | `(int idx, int v)` | `*(u8*)(0x060FFDC8 + idx) = v`, idx −7..5: VDP2 priority-style shadow bytes | guess |
+| 0600A6AC | 640 | slMulFX | `FIXED (FIXED a, FIXED b)` | | code |
+| 060111C0 | 559 | **wait_frames** | `void (int n)` | | code (doc) |
+| 06016E04 | 478 | **dma_copy** | `void (void *dst, void *src, int bytes)` | SCU DMA (D0R = src, D0W = dst); palettes to colour RAM 0x25F00800 (0x200 bytes), VRAM 0x25E20000 | code |
+| 060055BC | 441 | slTranslate | `(FIXED x, y, z)` | | code |
+| **06014260** | 381 | **fade_in** | `void (int layers, int frames)` | colour offset back to 0; scenes pass `*(0x06023AF0)`, `*(0x06023AF4)` (layer mask, frames; 115 = 0x73) | code |
+| **0601423C** | 219 | **fade_to_black** | `void (int layers, int frames)` | target −255 | code |
+| 06014284 / 060142A8 | 19 / – | fade_to_white / fade_dim | `(layers, frames)` | +255 / −64 | code |
+| 0601420C / 060140D0 | – | fade_to_level / fade_start | `(layers, frames, level)` / `(layers, frames, s16 rgb[3])` | 999 = keep component | code |
+| 0600C91C | 379 | slCheckOnScreen-like | `int (FIXED *pos, FIXED size)` | ≥ 0 visible | guess |
+| **0600E820** | 375 | **rand16** | `int (void)` | LCG ×0x41C64E6D + 0x3039, returns the top 16 bits | code |
+| **060137BC** | 62 | **rand_n** | `int rand_n(int n)` | 0..n−1 (0 if n ≤ 0) | code |
+| 0600A6F0 | 332 | slAtan | `ANGLE (FIXED x, FIXED y)` | | code |
+| 06013C38 | 316 | vdp1_slot_find_free | `int (void)` | first free of 0x280 VDP1 character slots | code |
+| 06013A80 | 316 | vdp1_slot_alloc | `int (int slot, int w, int h, int mode, ...stack)` | registers a w×h texture | guess |
+| 06013C7C | 308 | text_cell_addr | `void *(int x, int y)` | 0x25E58000 + y·128 + 2x (debug text layer) | code |
+| **060120D8** | 303 | **load_wait** | `int (void)` | waits until the 16-entry load queue 0x06024400 is empty | code |
+| 0600FAE8 | 289 | SGL matrix helper | | | guess |
+| 0600CB34 | 238 | SGL number → text cells | | | guess |
+| 06020E14 | 229 | __sdivsi3 | `int (int a, int b)` | | code |
+| **060124BC** | 202 | **file_load** | `void file_load(int file_id, void *dest)` | queued (async) GFS read; dest 0 = prefetch only (guess) | code |
+| 060124F4 | 42 | file_load_wait | `int (int file_id, void *dest)` | load + load_wait | code |
+| 060124DC / 06012510 | – / 107 | file_load_ex / + wait | `(id, dest, r6, r7)` | extra size/offset words | guess |
+| 06009BF8 | 207 | slLookAt | `(FIXED cam[3], FIXED target[3], ANGLE)` | scenes pass 0x06023AE0 / 0x06023AD0 (scene camera globals) | guess |
+| 0601276C | 151 | jingle_wait | `void (void)` | waits for the jingle timer 0x06028318 (≤ 300 frames; a button press ends it after 30) | code |
+| 06016ED4 | 121 | cpu_copy | `(src, dst, n)` | ENGINE_NOTES | doc |
+
+Other useful globals: pad input 0x060214AC (scenes test `& 0x800`), 0x06023AF0 scene-system
+block (+0 fade layers, +4 fade frames, +0x14 current message id for X022 talk), 0x060214CC frame
+counter.
+
+### Notes for the SDK
+
+- **Messages:** set arguments with X003 23 (type 1 unit, 2 item, 5 number…), then X003 14(msg, x, y,
+  flags) for a system box, or the X022 talk path (current-message global) for cutscene dialogue; close
+  with X003 39.
+- **Choices:** in the field and in cutscenes use X022 slot 93 (`ask_yes_no(actor, pos)`, 0 = yes, 109
+  sites). Churches use X024 4 (needs X024 at 0x0028C000). The X021 slot 14 icon menu (0x060680A8) is the
+  generic icon menu behind it (X021 is resident in the field).
+- **Items:** X002 43 (to a character, −1 = full), 44 (whole force), 73 (to the depot when full),
+  45 equip, 46 remove. **Gold:** read/write game state +0x0C, clamp to 999,999.
+- **Force:** 23 join, 27 set/leave, 25/24 bench/unbench, 20 list, 21/22 raw nibble (4 × id).
+- **Scene change:** write an exit id to `(*(u32*)0x0602A06C)+4`; X002 70 only prefetches.
+- **Music:** 1ST 060128E8 (≤ 0xFF music, 0xF0 fade out) or X002 3 for the scene's own track.
+- **Fades:** 06014260 / 0601423C with `*(0x06023AF0)`, `*(0x06023AF4)`, then 06014090.
+
+
+## X005 / X006 / X008 scene API (Shining Force III Scenario 3)
+
+Static analysis of the S3 disc modules (`Work/S3/X005.BIN` base 0x0603C900, `X006.BIN` 0x06043D00,
+`X008.BIN` 0x06054500, `X007.BIN` 0x06054500). Jump-table slot k sits at base + 12k. Call counts are
+from the census of the 168 S3 scene files (`report.py`).
+
+Confidence: **code** = read in the disassembly; **usage** = inferred from call sites; **guess**.
+All coordinates are 16.16 fixed point (`fixed`). Angles are u16 (0x10000 = 360°, 0x4000 = 90°, 0xB6 ≈ 1°).
+
+### 0. Important caveats
+
+- **0x06054500 holds X008 in the field and X007 in battle.** The census tags battle-scene calls as
+  "X008", but they reach X007's table. Only slots 1, 4, 5 (actor table) have the same meaning in both.
+  Slots 16, 17, 18 and 20 differ completely (section 4.2).
+- **X005 is always resident**, and X006 (map) is too. X005 calls X008/X007 slot 14 (collision) from
+  its script opcodes 8 and 24, so field scripts need the 0x06054500 overlay loaded.
+- Blocking calls (X005 slots 17–20 and 28) loop on `wait_frames(1)` (1ST 0x060111C0). Call them from a
+  scene task or script thread, never from a V-blank or task callback.
+- The X005 interpreter writes resolved jump labels back into the script (op 13/14/15/12). **Scripts
+  must be in RAM** and must not be shared between objects while they hold unresolved labels.
+
+### 1. X005: objects, sprites, camera
+
+Object pool: 80 objects × 0x74 bytes at 0x060FA000 (data slot 27). A slot is free when `+0 script == 0`.
+The per-frame task 0x0603E2C8 (priority 0x10A) runs each live object: callback `+0x70`, then its
+script (unless `+0x63` is set), then movement toward `+0x3C..+0x44`. The draw task is 0x0603DEFC
+(priority 0x100). Global flag 0x10F turns off all object drawing.
+
+#### 1.1 Export table
+
+| slot | address | proposed name | C prototype | behaviour | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 0603D7CC | x005_init | `void x005_init(void)` | Clears the pool (0x910 longs), camera target = NULL, default camera angles (pitch 0xEC00) and distance (-512.0), shake off. Starts tasks 0x0603E2C8 (scripts) and 0x0603DEFC (draw), loads the shadow texture. Called by the X007 and X008 init code. | code | X008 0x060553A2 |
+| 1 | 0603D158 | sprite_get_entry | `SpriteDir *sprite_get_entry(int sprite_id)` | Returns `0x060429E0[0x06042AF0[id]]`, the directory entry, or NULL (slot 63) if the id is not registered. Scenes test r0 to check that a sheet is loaded. | code | X1ASPI_H@0605E51E |
+| 2 | 0603D964 | obj_create | `Obj *obj_create(int code, fixed x, fixed y, fixed z)` | Allocates an object (slot 11). `code = kind<<12 \| sprite_id`. Kind 1 creates a sprite instance (0x0603CB08), sets +0x58, +0x5C = 1 and anim 0. Sprite ids 0xC7, 0x11F, 0x166, 0x17D and 0x181 become kind 4 (no sprite, +0x18 = 16.0). Sprite id 0x127 becomes kind 8. Other kinds get no sprite. Then: position (slot 3), script = END (0x0604156C), scale 1.0, +0x34 = 4.0, +0x38 = 2.0, +0x4C = 2.0, +0x48 = 0x4000, +0x5D = 3, +0x62 = 1, angle +8 = 0x8000. +0x18 = half the sprite height (entry byte +9). Returns NULL when the pool is full; if sprite creation fails, prints a debug error and plays sound 0x202. Codes seen: 0x1186, 0x1196, 0x112C… | code | X1BTLAHL@0605FAB2(0x1196,0x100000,0,0x10000) |
+| 3 | 0603EBAC | obj_set_pos | `void obj_set_pos(Obj*, fixed x, fixed y, fixed z)` | Writes +0x0C/+0x10/+0x14, cancels the move target (+0x3C..+0x44 = 0x80000000) and zeroes +0x28..+0x30. Scenes don't call it directly; X022 does. | code | X022 |
+| 4 | 0603EBD0 | obj_move_to | `void obj_move_to(Obj*, fixed x, fixed y, fixed z)` | **Non-blocking.** Sets the move target. Within 1.0 of it, the object snaps there at once. Sets the axis byte +0x5E (16/17/18 = the dominant axis). When +0x60 is 0 the target is adjusted using +0x34/+0x38, probably for easing. The interpreter task moves the object each frame at speed +0x34. Pair it with slot 20. | code | X1BTL304@0605F556(o,0x4100000,0xFE580000,0x3900000) |
+| 5 | 0603DBD4 | obj_set_script | `void obj_set_script(Obj*, u32 *script)` | +0 = script, pc +4 = 0. Clears +0x63 (pause), +0x64 (loop counter), +0x5F (condition) and the sprite's frame byte +0x43. Ignores a NULL object. In debug mode it reports scripts above `*(0x060214A8)`. | code | X1ASPI_H@0605EBA2(o,0x06062EEC) |
+| 6 | 0603DC4C | obj_set_anim | `void obj_set_anim(Obj*, int anim)` | Kind 1 only: 0x0603D5BC(sprite, anim). `anim & 0x7F` indexes the sprite's animation table. Bit 0x80 keeps the frame counter. Returns 0, or -1 for a missing animation. Scenes use 0 = stand and 1 = walk. | code | X1BTL316@0605EC8E(o,1) |
+| 7 | 0603DC74 | obj_set_sprite | `void obj_set_sprite(Obj*, int sprite_id)` | Kind 1 only. If id ≥ 0, sets sprite+0x22 = id. Then 0x0603D534 rebinds the frame and animation tables and w/h from the directory. All 21 scene calls pass -1: they rebind after reloading a sheet, for example the new class sprite after a church promotion. | code | X1ASPI_C@0605F208(o,-1) |
+| 8 | 0603D194 | sprite_register_entry | `void sprite_register_entry(SpriteDir *e, u8 *sheet)` | Assigns a slot (0x06042AF0[id] → 0x060429E0[slot] = e). Relocates the null-terminated pointer lists at +0x10 and +0x14 by `sheet`, once (skipped if already > 0x1FFFFF). An entry with variant byte +0x0A and id ≤ 59 registers only if X002#37(id) == variant. X002#37 returns the promotion tier from class byte +0x78: 0 if ≤ 31, 1 if 32–71, 2 if > 71. | code | (slot 9) |
+| 9 | 0603D258 | sprite_register_sheet | `void sprite_register_sheet(u8 *sheet)` | Walks 24-byte directory entries until id == -1 and calls slot 8 for each. Bases seen: 0x00210000 (scene CHR), 0x00240000, 0x002E8000 (character reload, X008#20). | code | X1DLMA_J@0605E494(0x210000) |
+| 10 | 0603D28C | sprite_unregister_sheet | `void sprite_unregister_sheet(u8 *sheet)` | Frees the slots of every id in the sheet. | code | — |
+| 11 | 0603D8E0 | obj_alloc | `Obj *obj_alloc(void)` | Returns the first free object, or NULL. **No initialisation**: freed objects are zeroed, so the caller fills every field. Every scene calls this once, from a scene-local spawner (e.g. X1AHIRU 0x0605E3C0) that builds its scene objects field by field. | code | X1AHIRU@0605E446 |
+| 12 | 0603D904 | obj_free | `void obj_free(Obj*)` | Kind 1: frees the sprite instance (0x0603CC10). Then zeroes all 0x74 bytes. **Does not clear the X008/X007 actor-table entry**; scenes do that through X008#5. | code | X1BTL316@0605EAFE |
+| 13 | 060413D4 | camera_set_target | `void camera_set_target(Obj*)` | 0x06041880 = obj. X008#3 points it at the camera-follow object. | code | X008 0x0605629C |
+| 14 | 0603D8A8 | camera_set_bounds | `void camera_set_bounds(const s16 b[4])` | 0x060418B0[i] = b[i] << 16. Script op 11 (follow) clamps to it. Order is probably xmin, zmin, xmax, zmax. | code (order guess) | X1BTL328@06060A72 |
+| 15 | 0603D8C4 | player_set_bounds | `void player_set_bounds(const s16 b[4])` | 0x06041890[i] = b[i] << 16. Script op 25 clamps to it. | code / guess | X1BTL328@06060A7E |
+| 16 | 060409A4 | obj_set_callback | `void obj_set_callback(Obj*, void (*fn)(void))` | +0x70 = fn, called every frame before the script. The current object is `*(Obj**)0x06042AE4`. | code | — |
+| 17 | 060409B4 | obj_face_each_other | `void obj_face_each_other(Obj *a, Obj *b)` | **Blocking**, at most 60 frames. Turns a toward b and b toward a (angle +8) by at most ±0x1000 per frame. | code | — |
+| 18 | 06040A68 | obj_turn_toward | `void obj_turn_toward(Obj *a, Obj *target)` | Blocking, at most 60 frames. Turns only a. | code | — |
+| 19 | 06040AE8 | obj_turn_screen | `void obj_turn_screen(Obj*, s16 rel)` | Blocking. Target angle = camera yaw (0x060418C2) + rel + 0x8000, so the turn is relative to the screen. | code | — |
+| 20 | 0603E244 | obj_wait_move | `void obj_wait_move(Obj*)` | Blocks, at most 300 frames, until the move target is cleared. If +0x5D ≠ 0, only X and Z are checked. | code | X1AHIRU@0605F206 |
+| 21 | 0603DCA8 | obj_script_player | `void obj_script_player(Obj*)` | set_script(0x06041570 = `[24, 0,1, 12,0xFFFF,0]`): pad-controlled walking. | code | — |
+| 22 | 0603DCC0 | obj_stop | `void obj_stop(Obj*)` | set_script(0x060415A8 = `[16]`). Stops the script but **not** a pending move. Scenes clear +0x3C..+0x44 themselves (X1AHIRU 0x0605F220). | code | X1AHIRU@0605F14E |
+| 23 | 0603DCD8 | obj_script_follow | `void obj_script_follow(Obj*)` | set_script(0x0604158C = `[11, 0,1, 12,0xFFFF,0]`): follows +0x6C (camera rig). | code | — |
+| 24 | data 060418C0 | camera_angles | `struct { s16 pitch, yaw, roll; }` | Defaults: pitch 0xEC00 (≈ -28°), yaw 0. X008#3 sets yaw = gamestate+0x116 + 0x800. | code | — |
+| 25 | data 060418A0 | camera_dist | `fixed[2]` | Both -512.0 at init. The camera update reads +0; +4 is used by debug camera mode (slot 30). | code / guess | — |
+| 26 | 0603FB04 | input_poll_action | `int input_poll_action(void)` | Tests the pad edge word 0x060214B0 against the user-mapped button masks at gamestate +0x108/+0x104/+0x110. Sets X002#9 struct +8/+12/+16. Returns 1 if any matched. Used by script op 26 and inside op 24. | code | — |
+| 27 | data 060FA000 | obj_pool | `Obj[80]` | The object pool. | code | X006, X008 |
+| 28 | 0603DCF0 | obj_wait_script | `void obj_wait_script(Obj*)` | Blocks, at most 300 frames, until `script[pc] == 16` (END reached). | code | X1AHIRU@0605F186 |
+| 29 | 060413E0 | camera_get_target | `Obj *camera_get_target(void)` | Returns `*(Obj**)0x06041880`. X022 changes the rig's follow speed (+0x34/+0x38) and followed object (+0x6C). | code | X1HNSNOP@060604E2 |
+| 30 | 06041280 | debug_camera_begin | `void debug_camera_begin(void)` | Sets flags 0x108 and 0x10C, clears 0x10D. Writes the active camera block (*slot 32): pitch/dist 0xEC00/-512.0, or the saved values if flag 0x137 is set; speeds 4; +0x14 = 0x2000; +0x18 = -384.0. 11 town scenes call it from a flag-0x100 free-camera debug task (pad rotates the camera). | code / guess | X1BORO@060621B4 |
+| 31 | 0604131C | debug_camera_end | `void debug_camera_end(void)` | Restores flag 0x125 from gamestate+0x11B. Clears flags 0x108, 0x10C, 0x10D, 0x133 and 0x134. If flag 0x137 is clear, gamestate+0x11E = 0. Speeds 2. | code / guess | X1BORO@060621DC |
+| 32 | data → 06043300 | camera_params | `CamParams*` | Active camera block: +0 s16 pitch, +2 s16 yaw, +4 fixed distance, +8/+0x0C/+0x10 int speeds, +0x14 s16 (0x2000), +0x18 fixed (-384.0). | code / guess | X022 0x06072088 |
+| 33 | 0603D124 | sprite_table_reset | `void sprite_table_reset(void)` | Clears the 64 slots and sets all 1024 ids to 63 (free). | code | X008 init |
+| 34, 35, 37, 38 | 060413F0/F4/EC/F8 | stub | `void f(void)` | Empty (`rts`). | code | — |
+| 36 | 06040B60 | camera_shake | `void camera_shake(fixed amplitude, int n)` | n ≠ 0: random camera jitter of `amplitude` world units each frame (camera update 0x06041150). The ramp counter at 0x0604331C counts down, but it interpolates between two equal values, so the amplitude never decays. n = 0 turns the shake off. Scenes use e.g. (0x30000, 8) and later (0, 8). | code | X1BTL305@0605FCC2(0x30000,8) |
+| 39 | 060413FC | monster_sprite_alias | `int monster_sprite_alias(int id)` | Looks up byte pairs at 0x06041824 (0xFF ends the list). Returns the alias, or the id unchanged. | code | X007 0x06054E44 |
+
+#### 1.2 Object layout (`Obj`, 0x74 bytes)
+
+Offsets are confirmed by obj_create, the interpreter and the script field table (op 21/22/23 index k).
+
+| off | k | type | meaning |
+|---|---|---|---|
+| 0x00 | 0 | u32* | script (0 = free slot) |
+| 0x04 | 1 | s16 | pc (word index) |
+| 0x06 | 2 | s16 | model index (kind 6, X006#5) |
+| 0x08 | 3 | u16 | facing angle (0x8000 default) |
+| 0x0A | 4 | s16 | ? |
+| 0x0C/0x10/0x14 | 5/6/7 | fixed | x / y / z |
+| 0x18 | 8 | fixed | height / radius (sprite h/2, 16.0 for kind 4, 3.0 for kind 6) |
+| 0x1C/0x20/0x24 | 9/10/11 | fixed | scale x/y/z (1.0) |
+| 0x28/0x2C/0x30 | 12/13/14 | fixed | velocity / step (zeroed by set_pos) |
+| 0x34 | 15 | fixed | move speed (4.0; camera rig 8.0) |
+| 0x38 | 16 | fixed | second speed / acceleration (2.0) |
+| 0x3C/0x40/0x44 | 17/18/19 | fixed | move target x/y/z (0x80000000 = none) |
+| 0x48 | 20 | u32 | 0x4000 (?) |
+| 0x4C | 21 | fixed | 2.0 (?) |
+| 0x50, 0x54 | 22, 23 | u32 | ? (0x54 = 0 at create) |
+| 0x58 | 24 | Sprite* | sprite instance (kind 1) |
+| 0x5C | 25 | u8 | kind in low nibble: 0 = not drawn (hidden), 1 = sprite, 2/5/7 = other draw paths, 4 = marker, 6 = map model (drawn by X006), 8 = special. Bit 0x80 = draw shadow. |
+| 0x5D | 26 | u8 | flags: ≠ 0 means arrival ignores Y (3 by default; the camera rig adds 0x10) |
+| 0x5E | 27 | u8 | movement axis code (16/17/18) |
+| 0x5F | 28 | u8 | condition flag (set by ops 17–20, 23; tested by 14/15) |
+| 0x60 | 29 | u8 | 0 = eased move target |
+| 0x61 | 30 | u8 | 1 if flag 0x22E is set, else 3 (X008 placement) |
+| 0x62 | 31 | u8 | 1 |
+| 0x63 | 32 | u8 | script paused if ≠ 0 |
+| 0x64 | 33 | s16 | loop counter (op 12) |
+| 0x66 | 34 | s16 | wait counter (op 0) |
+| 0x68/0x6A | 35/36 | s16 | home x / z (integer; op 8 wander centre) |
+| 0x6C | 37 | Obj* | parent / followed object |
+| 0x70 | 38 | fn* | per-frame callback (slot 16) |
+
+**SpriteDir** (24-byte sheet directory entry): +0 s16 id (-1 ends the list), +2 s16 w, +4 s16 h, +6/+7 u8,
++9 u8 height, +0x0A u8 class variant, +0x0C u32, +0x10 frame-list pointer, +0x14 animation-list pointer.
+The last two are sheet-relative until registered. Sprite instance (0x44 bytes, 0x0603CB08): +0x20 VDP1
+handle, +0x22 sprite id, +0x24 current animation, +0x28/+0x2A frame counters, +0x2C animation table,
++0x30 frame table, +0x34/+0x36 w/h, +0x3C current animation number.
+
+### 2. X005 object script VM (interpreter 0x0603E2C8, handlers 0x060415F4[64])
+
+A script is an array of u32 words; pc indexes words. Each frame the interpreter keeps dispatching
+opcodes until one yields (writes 0 to 0x06042AE0). A word **> 63 is skipped** (pc += 1), which is how
+labels work. Handlers read their operands through `*(u32**)0x060429D0`.
+
+Jump targets (ops 12–15): an operand with bit 31 clear is a word index. With bit 31 set, the
+interpreter searches the first 1024 script words for `operand & 0xBFFFFFFF`. It **overwrites the
+operand** with index+1 and jumps to the word after the label (or overwrites it with 0 if not found).
+So a label is the word `0x80000000|id`, and a jump to it is `0x80000000|id` or `0xC0000000|id`.
+
+| op | words | name | semantics | conf |
+|---|---|---|---|---|
+| 0 | 2 | WAIT n | wait counter = n-1, pc += 2, yield (n frames) | code |
+| 1 | 1 | WAIT_MOVE | if move done: pc += 1 and continue, else yield | code |
+| 2 | 4 | SETPOS x,y,z | X005#3 | code |
+| 3 | 4 | MOVETO x,y,z | X005#4 (absolute) | code |
+| 4 | 4 | MOVEBY dx,dy,dz | move to current position + d | code |
+| 5 | 4 | MOVELOCAL dx,dy,dz | d rotated by RotY(0x4000 - facing), then move-to | code |
+| 6 | 3 | MOVEFWD dang,dist | move dist in direction facing + dang | code |
+| 7 | 3 | MOVEDIR ang,dist | move dist in absolute direction ang | code |
+| 8 | 4 | WANDER base,rand,radius | random walk: random heading, step base + rand·r. Checks collision (0x0603EDAC, X008/X007#14). Turns back toward home (+0x68/+0x6A) outside radius. Skipped in battle (flag 0x103). | code |
+| 9 | 4 | WANDER2 a,b,c | random-heading walk variant (rand, 0x0603EDAC) | code / guess |
+| 10 | 1 | KEEP_DIST | push/follow the parent (+0x6C) using both radii (+0x18 × +0x1C) | code / guess |
+| 11 | 1 | FOLLOW | move toward the parent's position, clamped to the camera bounds (X005#14). This is the camera rig. | code |
+| 12 | 3 | LOOP n,target | n = 0xFFFF loops forever. Otherwise ++counter(+0x64); while < n jump, else counter = 0 and pc += 3. | code |
+| 13 | 2 | GOTO target | | code |
+| 14 | 2 | IF target | jump if cond (+0x5F) ≠ 0, else pc += 2 | code |
+| 15 | 2 | IFNOT target | jump if cond == 0 | code |
+| 16 | 1 | END | script = 0x06041730 (`[16,…]`), pc = 0, yield. X005#28 waits for this. Also the default for unused opcodes 32, 33 and 35–46. | code |
+| 17 | 2 | TESTFLAG f | cond = X002#12(f) | code |
+| 18 | 2 | TESTSET f | cond = flag f, then set f | code |
+| 19 | 2 | TESTCLR f | cond = flag f, then clear f | code |
+| 20 | 2 | TOGGLE f | cond = flag f, then flip f | code |
+| 21 | 3 | SET k,v | field[k] = v (table 0x06041780, k = 0..38, offsets in §1.2) | code |
+| 22 | 3 | ADD k,v | field[k] += v | code |
+| 23 | 3 | CMP k,v | cond = (field[k] == v) | code |
+| 24 | 1 | PLAYER | one frame of pad control (0x06023AC1/C3 directions, camera-relative, 8.0/3.0 speed, walk animation via X005#6, collision 0x06041744, X005#26) | code |
+| 25 | 1 | PLAYER2 | pad control variant: avoids actors (X008#1 up to id 0xBF), clamps to X005#15 bounds | code / guess |
+| 26 | 1 | POLL | X005#26 | code |
+| 27 | 1 | DELETE | X005#12 on self, yield | code |
+| 28 | 2 | ANIM a | X005#6(self, a & 0xFF) | code |
+| 29 | 2 | NOP2 | skip one operand | code |
+| 30 | 2 | SOUND id | sound_cmd(id) (1ST 0x060128E8) | code |
+| 31 | 2 | JUMPSCRIPT p | script = p, pc = 0 (chain) | code |
+| 34 | 2 | CALL fn | `r = fn(self)`. r ≠ 0: yield and call again next frame (wait until 0). r = 0: pc += 2, unless fn changed pc. | code |
+| > 63 | 1 | label / no-op | pc += 1 | code |
+
+Examples. X022 0x06075CDC `[22,9,-0x2000, 22,10,0x1000, 0,1, …]` squashes and stretches the scale
+each frame. X022 0x06075E74 `[21,5,0x10000000, 21,7,0x10000000, 21,17,0x80000000, …, 30,547, 16]` parks
+the actor far away, clears the target, plays sound 547 and ends. X022 0x06076578 `[21,31,2, 21,25,65,
+34,0x06072BD8, 0,1, 12,30,0, 27]` is CALL, WAIT 1, LOOP 30× and then DELETE (kind 65 = sprite | 0x40).
+
+### 3. X006: map / field engine
+
+Map header pointer: `*(u8**)0x06048700` (MPD, S3 24-word layout). Block grid pointer: 0x060489AC.
+Tile-attribute (walk) map: 0x002CE200.
+
+| slot | address | proposed name | C prototype | behaviour | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 06043EC4 | map_init | `void map_init(void)` | 0x06044040 (header, light block, hooks cleared) and starts the per-frame task 0x06043EEC (priority 0x105). | code | X007 0x06056A26 |
+| 1 | 06043EEC | map_frame | `void map_frame(void)` | Calls 0x06044E44: streaming, hooks, draw. | code | — |
+| 2 | 06043F00 | map_load_default | `void (void)` | gfs_load2(file 0xD8, 0x00290000) | code / guess | — |
+| 3 | 060444AC | map_set_hooks | `void map_set_hooks(const struct{int idx; void(*fn)(void);} *l)` | 0x060486D0[idx] = fn until idx == -1. Hook 0 replaces the polygon-map draw (0x06044BE0), 1 the block update (0x06047C5C), 2 the block draw (0x060481F0), 6 the light/sky setup in 0x06045B28. Hooks 3, 5 and 7 are extra per-frame callbacks around drawing. | code | X1AHIRU@0605E174({3,0x0605E070},{-1}) |
+| 4 | 060444D0 | — | `s16 f(void)` | returns *(s16*)0x060486F4 | code | — |
+| 5 | 06046150 | obj_create_map_model | `Obj *obj_create_map_model(u16 model)` | X005#11, then kind 6, +6 = model, +0x18 = 3.0, scale 1, speeds 4.0/2.0, script 0 | code | — |
+| 6 | 060463B8 | map_request_refresh | `void map_request_refresh(s8 mode)` | 0x0604897C = 0x80\|mode, 0x0604898C = 2, waits 1–2 frames, 0x060489B0 = 1. Scenes use mode 4 after editing tiles; X007 uses 2. | code | X1BTL301@06061974(4) |
+| 7 | 06043EB0 | map_get_coll | `void *f(void)` | *(0x06048710) or NULL (collision/height data; used by X008#14) | code / guess | — |
+| 8 | 06048448 | map_get_attr_map | `u8 *f(void)` | 0x002CE200 if header flag 2, else NULL | code | — |
+| 9 | 06048464 | — | `void f(int i, s16 out[2])` | copies 2 × s16 from 0x06002000 + 8i | code | — |
+| 10 | 0604850C | — | `u32 f(void)` | header +0x5C | code | — |
+| 11 | 0604716C | map_debug_rebuild | `void (void)` | rebuilds the visible-block table. Only called by the scenes' built-in debug map editor (flag 0x111). | code / guess | X1BORO@06060398 |
+| 12 | 0604648C | map_get_block | `u8 *map_get_block(s16 bx, s16 bz)` | 12-byte block record or NULL (debug editor) | code | X1BTL301@0605EF04 |
+| 13 | 060445A8 | light_set_level | `void (int level)` | recomputes the 32 light-table entries from header+4 colours via 0x060467F0 | code / guess | — |
+| 14 | 06048190 | map_stream_busy | `int (void)` | sum of 3 streaming status bytes; decrements 0x060489A8 | code | X1BORO@06060478 |
+| 15 | 060481C4 | map_rebuild_blocks | `void (void)` | 0x06047D38 (resets block caches at 0x002BC000…) + 0x06047EF8 (rebuild from the grid) | code | X1BORO@0605E26C |
+| 16 | 060481E0 | map_invalidate_stream | `void (void)` | 0x0604896C = 999, forcing visible blocks to re-stream next frame | code | X1BORO@0605E266 |
+| 17 | 06048644 | — | `u16 f(void)` | *(0x060489E8) | code | X1BTL303@0605E89A |
+| 18 | 06048650 | map_refresh_state | `s8 f(void)` | *(0x0604897C) | code | X1DORA@06060E18 |
+| 19 | 06044604 | texanim_pause | `s16 f(int idx, int pause)` | sets (pause ≠ 0) or clears bit 0x8000 of texture-animation state[idx] (0x06048750). Returns the old state, or -1 if idx ≥ count. | code | X1D_FACT@0605EF5A(1,1) |
+| 20 | 06044640 | texanim_set_frame | `void f(int idx, s16 frame)` | state[idx] = frame; texture id from the header+0x18 animation list → 0x060487C0[idx] | code | X1D_PORT@0605E846(i,4) |
+| 21 | 0604537C | — | `s16 f(void)` | header +0x54 | code | — |
+| 22 | 0604538C | map_set_visible_rect | `void f(u8 on, s16 xmin, s16 zmin, s16 xmax, s16 zmax /*stack*/)` | With on = 1, objects drawn by slot 31 are culled outside the rectangle (integer world units). Interior rooms call it every frame. | code | X1BEERIN@0605EC52(1,…) |
+| 23 | 060453C8 | — | `void f(s16)` | camera-vector math (0x06023AD0/AE0) | guess | — |
+| 24 | 0604452C | gouraud_set | `void gouraud_set(int idx, u16 rgb555)` | DMA 4 copies to VDP1 VRAM 0x25C7FF00 + 8·idx (Gouraud table) | code | X1BTL302@0605E4B8 |
+| 25 | 060454B4 | light_tint | `void light_tint(s16 dr, s16 dg, s16 db)` | adds the offsets to all 32 light-table entries (light+0x26), then uploads (0x0604456C) | code | X1LEMO_C@0605F85A(-8,-8,-8) |
+| 26 | 0604847C | map_rebuild_attrs | `void (void)` | rebuilds the 0x002CE200 tile-attribute map from the block grid | code | X1BTL301@0606196E |
+| 27 | 06045D28 | light_set_vector | `void light_set_vector(fixed x, fixed y, fixed z)` | light+0/+4/+8. Initial value from header +0x4C/+0x4E/+0x50. Applied each frame in 0x06045B28 (translate, RotY(+0x0C), light). | code (meaning: usage) | X1AHIRU@0605E088 |
+| 28 | 06045E20 | — | `void (void)` | *(s8*)0x0604874C = -1 | code | — |
+| 29 | 06045E2C | light_get | `Light *light_get(void)` | 0x060488B0: +0 fixed[3] vector, +0x0C s16 angle (hdr +0x52), +0x1C/+0x1E s16 (hdr +0x56/+0x58), +0x20/+0x22 s16, +0x26 u16[32] RGB555 light table. Almost every scene's built-in light debug editor ("R G B", "Pnts/TPol/DPol") stores the pointer at init. | code | X1AHIRU@0605F92C |
+| 30 | 06045E38 | map_reload_backdrop | `void (void)` | Rebuilds the sky/back colour gradient from header +0x1C (colour pair and line range) into CRAM 0x25F00600 and the line-colour table at VRAM 0x25E59C00. If the spec is -1, DMAs the 512-byte palette (hdr +0x44) to CRAM+0x600. Use it after a scene has overwritten CRAM. | code | X1BARRIE@06060F54 |
+| 31 | 06044A1C | map_draw_obj | `void (Obj*, s8)` | draws an object (header +0x24/+0x28 models), honouring the slot-22 rectangle | code / guess | — |
+| 32 | 06044B90 | map_draw_obj2 | `void (Obj*)` | draws the header+0x2C model at the object (shadow?) | guess | — |
+| 33 | 0604851C | — | `void *f(void)` | *(0x060489F4) (debug editor) | code | X1BORO@06060488 |
+
+Map-edit sequence used by 27 scenes to open doors or gates or change terrain (X1BTL301 0x06061800):
+copy tile words into the block grid (0x060A0000 or the MPD at 0x00292000+0x10), fill 0x060B9000[4096] with
+0xFF, then call X006#26, then X006#6(4), then X006#16, then X006#15.
+
+### 4. X008: field actors (0x06054500, field only)
+
+Actor table: 0x0605C5B0, 192 × Obj*. Ids 0–59 are force characters (7 = Julian), 61–90 scene actors
+(X008#3 places the scene list from 61), 71+ HQ placements, 128+ monsters (battle).
+
+#### 4.1 Export table (field)
+
+| slot | address | proposed name | C prototype | behaviour | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 06055380 | field_init | `void (void)` | X002#1(2), X005#33, X005#0, X005#9(0x210000)… | code (partial) | — |
+| 1 | 06056360 | actor_get | `Obj *actor_get(unsigned id)` | table[id], or NULL for id > 191 | code | X1BEER@0605F734(7) |
+| 2 | 06055FE8 | actors_place | `void actors_place(const ActorPlace *l, int first_id)` | 24-byte records: `{s16 code (-1 ends); s16 cond; u32 *script; fixed x,y,z; s16 angle}`. cond: -1 = always; 0x1000\|f = needs flag f set; f = needs f clear. code ≤ 59: actor id = code (character). Otherwise actor id = first_id++. If the actor exists it is moved (X005#3); otherwise created with X005#2(code\|0x1000). Then: anim 1, random frame phase, angle, script, home (+0x68/+0x6A) = start position, +0x61 = 1 if flag 0x22E is set, else 3. The list is remembered in 0x06023AA0[4]. | code | X1ASPI_H@0605E598(l,71) |
+| 3 | 060561E8 | field_actors_init | `void field_actors_init(const ActorPlace *l)` | Clears the actor table and the 4 list slots. Unless flag 0x103 is set, places the leader (gamestate +0x100) at the saved position (gs +0x1C/+0x20/+0x24, angle +0x28). Then actors_place(l, 61), wait 1 frame. Creates the camera rig: X005#2(0, leader pos), +0x6C = leader, speeds 8.0/4.0, +0x5D \|= 0x10, script follow. Then X005#13(rig) and camera yaw = gs+0x116 + 0x800. Not called by scenes (scene loader). | code | — |
+| 4 | 06056304 | actor_alloc_id | `int (void)` | highest used id in 61..90, plus 1; -1 if 90 is taken | code | (battle: X007) |
+| 5 | 06056334 | actor_slot | `Obj **actor_slot(int id)` | &table[id] | code | X1ASPI_H@0605EC5A(71) |
+| 6 | 0605AD84 | fx_hide | `void (int i)` | 0x0605CCA0[i]->kind = 0 | code / guess | — |
+| 7 | 0605ACCC | fx_play_a | `void (int i)` | sound/frame sequence 0x0605B330 on effect object i | guess | — |
+| 8 | 0605AD30 | fx_play_b | `void (int i)` | sound 0x20D and frame list 0x0605B350 | guess | — |
+| 9 | 0605A48C | — | `(… 2 stack args)` | list/window helper | guess | — |
+| 10 | 0605A510 | — | `(…)` | window helper (X003#10). Called by X024 (church). | guess | X024 |
+| 11 | 0605A5D8 | icons_load | `int (void)` | loads texture descriptor 0x0605B2DC ("T_") to 0x060BF000 and makes four 8×8-cell VDP1 sprites (0x0605CC90/0x0605CC60) | code | X1ASPI_C@0605ED12 |
+| 12 | 0605A5A8 | icons_free | `int (void)` | releases the 4 sprites (0x060139F8) | code | X1ASPI_C@0605EC9A |
+| 13 | 0605A50C | stub | `int (void)` | returns 0 | code | — |
+| 14 | 0605477C | map_collide | `int (Obj*, vec*)` | collision test against X006#7 data. Used by X005 ops 8 and 24. | code / guess | X005 0x0603F492 |
+| 15 | 06059A40 | — | `(…)` | large; flag 0x22E (probably talk/search) | guess | — |
+| 16 | 0605A6E4 | status_window_open | `(int a, int char)` | X002#66, character record, window 0x0605B2D8 | guess | — |
+| 17 | 0605AA54 | status_window_close | `void (void)` | X003#4 on 0x0605B2D8, then slot 12 | code | — |
+| 18 | 0605A454 | char_count_item | `int (int char_id, int item)` | Counts the character's 4 halfwords at record+0x30 (low 9 bits) equal to `item`. The 19 HQ-scene calls pass only r4 and ignore r0, so in the field they **do nothing**. They look like a leftover of X007#18 (delete unit object). | code | X1ASPI_H@0606068A |
+| 19 | 06057674 | field_level_up | `(…)` | applies EXP with the field level-up screen (ENGINE_NOTES) | usage | — |
+| 20 | 060559E4 | char_load_sprite | `void (int char_id, int async)` | Table 0x0605B0F4 (60 × 28 bytes) indexed by char and promotion tier (X002#37) gives (sector, size/16). Loads that sheet to 0x002E8000: async through the face queue (0x06012238), whose callback 0x060559D0 calls X005#9 to register the sheet, or sync (0x060124DC). Church scenes then call X005#7(obj,-1). | code | X1ASPI_C@0605F1FA(c,1) |
+| 21 | 06055F30 | place_names_start | `void (void)` | Reads the scene header +0x60 list (12-byte entries, terminated by -1/-2) and gamestate+0x119, then starts task 0x06055BB4 (place-name banners). | code | X1DLMANT@0605E094 |
+
+Scene-local wrappers (each scene has a copy, X1AHIRU 0x0605F0F0–0x0605F290) take an NPC id (≤ 0x3FFF:
+scene NPC table lookup 0x0605EE14; otherwise id-0x4000 through 0x0605EE6C) and call X005 #5, #22,
+#28, #4 (y = current y), #20, or "warp" (#22, then set x/z and clear the target).
+
+#### 4.2 Battle scenes: the same addresses reach X007
+
+| slot | X007 target | meaning | conf | example |
+|---|---|---|---|---|
+| 1 | 0605B9F4 | unit_object_lookup(id ≤ 191), table 0x0605DCD0 | code | X1BTL303@0605E648(138) |
+| 2 | 0605B67C | battle_place_static_objects | code (symbol) | — |
+| 4 | 0605B998 | alloc id 61..90 | code | X1BTL316@0605E922 |
+| 5 | 0605B9C8 | &table[id] | code | X1BTL316@0605EB04 |
+| 16 | 06056620 | unit_vanish(id, 0): scale -1/16 and spin for 3 frames, then delete (0x06055070), then X003#23(id,1) | code | X1BTL303@0605E3FE |
+| 17 | 060569F8 | battle_field_reinit(0): X005#33/#0, X006#0, scene entry 0x0605E000, X006#6(2), camera object… | code / guess | X1BTL305@0605E596 |
+| 18 | 06055070 | unit_object_delete(id): ids 0–59 and 128–187 → X005#12, then clears the entry | code | X1BTL328@060608A6(174) |
+| 20 | 06054E14 | unit_sprite_refresh(id): lookup, 0x06054DB4, X005#7(obj,-1) | code | X1BTL321@0605E634 |
+
+### 5. Notes for the SDK
+
+- Spawning an NPC: `o = obj_create(0x1000|sprite, x, y, z); obj_set_anim(o, 1); o->angle = a;
+  obj_set_script(o, script); *actor_slot(id) = o;`. Alternatively, use X008#2 with a placement list
+  (handles flags and ids).
+- Moving: `obj_move_to(o,x,y,z); obj_wait_move(o);`, or script `[3,x,y,z, 1, 16]` followed by
+  `obj_wait_script(o)`.
+- Removing an actor: `obj_free(o); *actor_slot(id) = 0;`. Hiding without freeing: set the low nibble of
+  +0x5C to 0 (as X008#6 does).
+- Map edits: §3 sequence. Lighting: X006 #27, #24, #25, #13. Sky: X006#30. Shake: X005#36.
+
+## Open questions
+
+- The emote balloon numbers (X022 slot 95, icon 0–11) are not mapped to pictures. The sprite is 0x1187: render its
+  frames, or check in the emulator.
+- The meaning of the portrait flags (0x80/0x800, usually 128) and of X022 slot 41's three sprite modes is not known.
+- X022 slot 10 (`*(0x06023AB0) = p`, 27 sites, a scene table) has no known reader yet.
+- Several X012 AI-strategy slots and slots 10, 20, 21, 47, 58 and 64 are marked guess.
+- Two likely scene bugs:
+  - X1BTL308@0605E284 calls X022 actor_set_pos after X012 has been reloaded, so X012 slot 35 runs instead.
+  - HQ scenes call X008 slot 18 (count items) with one argument and ignore the result, probably a leftover call to
+    X007's delete-unit.
+- Tools (scratchpad `sceneapi/`):
+  - `census.py` / `report.py MOD [slots]` give the call-site census;
+  - `census2.py` / `census3.py` / `report2.py` give the corrected battle context;
+  - `fn.py MOD ADDR` prints an annotated function;
+  - `seq.py X022#n r5` shows which calls come before and after a slot;
+  - `jt.py MOD` dumps a jump table;
+  - `*.lst` are full module listings.

@@ -491,6 +491,22 @@ unmapped literal). What battles needed:
   Battle 202 now plays with its intro (Spiriel's knights) and battle phase drawn correctly.
   **Still wrong:** the Masked Priest (monster 0x5C, sprite 0x124, 48×40) is drawn as stripes; its
   frames are intact, so this is a sprite-format difference of that one S2 set (to study).
+- **S2's own battle rules (build 26).** A scan of S2's and S3's engines for reads of the battle id
+  (game state +0x18) and the multi-front mode (+0x103, copied from the scene table's column 6 by
+  the scene loader) found nine behaviours S2 keys on its own ids that S3 lacks. Ports:
+  - battles 71–76 share X1BTL230 with 70; S2's X012 swaps two monsters per id (23 and 19, from
+    two byte tables in S2's X012). `port_scenes.py` gives each row its own copy with the swaps
+    applied (`_2V<row>.BIN`, the values read from the player's S2 X012);
+  - battle 68 (front mode 2): the second front is deployed from Medion's benched members, units
+    brought in at a spawn point on Medion's front appear at (37, 24) and later at y = 4 × round − 16,
+    reinforcements return every round, and the battle-start sprite list includes benched members;
+    battle 77 shares the reinforcement rule. `cart/rules.c` with hooks on X012's deploy filter,
+    spawn target and per-round unit record calls, and on the existing sprite preload hook;
+  - battle 69 (front mode 7, S2's final battle with S1's characters as stand-ins: unit lists,
+    character mapping, Soul Steal removed for them, a battle-start snapshot) is left for the
+    force-context work: the plan is to make S1's characters real force-1 members and use S3's
+    multi-force mode, which makes most of it unnecessary.
+  Full table with addresses: `S2_BATTLE_RULES.md`.
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
