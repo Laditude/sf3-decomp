@@ -1,0 +1,28 @@
+{
+  "note": "Event compiler test: an Aspia room (S3 scene 78, X1A_RM01) as a new scene 170 with one more NPC, an old soldier who asks to join; yes -> a character joins the force (Leon, 0x30, for the test save). Reached through test portal 0x1C5 (campaign.json), entry 1: the NPC stands one tile in front of that door.",
+  "scene": 170,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "VETERAN",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ],
+  "talk": [
+    {
+      "actor": "VETERAN",
+      "call": "talk_veteran"
+    }
+  ],
+  "text": "text.txt",
+  "sources": [
+    "events.c"
+  ],
+  "on_enter": "enter_test"
+}

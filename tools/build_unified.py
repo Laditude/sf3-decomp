@@ -2,7 +2,7 @@
 (bank 3) scene.
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
-                               [--patches DIR] [--steps extract,xlate,retarget,port,sf3x,image]
+                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,image]
 
 WORK: a folder outside the repository (receives game data extracted from your discs). OUT_IMAGE:
 image prefix to write (OUT_IMAGE.cue and its tracks). The translated discs are the ones named in
@@ -17,6 +17,7 @@ Steps (each skipped when its output exists, unless named in --steps):
             (PD file ids follow S2's: --base-count)
   sf3x      patches/sf3x/build_sf3x.py S3_SRC WORK/build/sf3x --port <S2bank>/scenes.json --port
             <PDbank>/scenes.json --patcher WORK/build/stage  (plus --test-roster)
+  scenes    tools/scenes/build_scenes.py WORK/scenes (the event compiler: scenes/), after the ports' files
   image     emu/make_image.py <S3 cue> OUT_IMAGE <SF3X Engine (Test Roster)/GS-9203> [debug patch]
             WORK/port/S2bank/mod WORK/port/PDbank/mod
 In the game: S3 plays as before; campaign.json's portals (scene numbers 0x1C0+) lead into S2's bank
@@ -83,6 +84,12 @@ def main():
                  '--fallback-row', fallback, '--base-count', str(base), '--out', out])
         base += len(os.listdir(os.path.join(out, 'mod')))      # the next disc's files sort after these
         outs.append(out)
+    # compiled scenes (scenes/, tools/scenes/build_scenes.py): their files sort after the ports'
+    out = os.path.join(W, 'scenes')
+    if 'scenes' in force or 'port' in force or not os.path.exists(os.path.join(out, 'scenes.json')):
+        run([os.path.join(HERE, 'scenes', 'build_scenes.py'), out, '--base-count', str(base)]
+            + ([] if a.test_roster else ['--no-test']))
+    outs.append(out)
     stage = os.path.join(W, 'build', 'stage')
     if need('sf3x', os.path.join(stage, 'SF3X Engine' + (' Test Roster' if a.test_roster else ''))):
         os.makedirs(stage, exist_ok=True)

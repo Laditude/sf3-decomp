@@ -1,0 +1,16 @@
+# One message per @label. A line break in the text is a line break in the window; an empty line
+# starts a new page; {pause} pauses. The end of the message is added by the build.
+@greet
+I served Aspia's guard for thirty years.
+Now the guard is gone,{pause} and so is my post.
+
+I've been waiting for someone worth
+following. Will you take an old soldier
+along?
+@yes
+Ha!{pause} Then lead on. My sword is yours.
+@no
+Then I'll keep waiting.{pause} Someone
+will need an old soldier, sooner or later.
+@again
+Watch your flank out there.

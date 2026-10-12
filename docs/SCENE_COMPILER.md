@@ -42,13 +42,35 @@ Why C first: everything the engine does is reachable on day one (the same calls 
 scenes make), the compiler checks types, and sh-gcc's output is small enough for the 0x0605E000
 area. The script layer then covers the everyday cases without limiting what a scene can do.
 
+## 2b. Built so far (12 Oct 2026)
+
+Version 1 works on top of an existing S3 scene (see `scenes/README.md`): the base scene's file keeps
+its own code and tables (Sega's per-scene framework: NPC scripts, map objects, its events), and the
+build appends the new scene's compiled C after the base file and the memory the base uses past its
+end, then re-points the header:
+
+- field scene header (12-byte slots; `docs/SCENE_API.md`): 0 init, 1 talk table, 2 warps, 3 actor
+  placement, 4 entry points, 5 scene-start event, 6/7 scene-object lookup, 8 place-name list;
+- talk table: 12-byte entries {u32 key, u16 condition flag (0xFFFF = always), u16 0, u32 action}
+  ended by key 0xFFFF0000. Key < 0x10000 = actor id; action = a message id or a handler address.
+  Other keys are map interactions, treasure (action 0x01000000 | item) and the HQ member entries
+  (0x0101xxxx). X008 copies the pointer to 0x06023AA0 + 16 at scene start;
+- actor placement: 24-byte records {s16 code (≤ 59 = that character, else a sprite id), u16
+  condition flag, u32 object script, fixed x, y, z, u16 angle, u16 0}, ended by code −1; non-character
+  actors get ids 61, 62… in order;
+- scene-start events run before the engine fades the scene in.
+
+Checked in the emulator: a new scene (170) from an Aspia castle room with an added NPC, whose
+scene-start event says new dialogue, asks Yes/No and makes Leon join (flag set, force value 3).
+The talk-table binding has the format of the base scene's own entries; walking the leader to the
+NPC by script was not automated.
+
 ## 3. Milestones
 
-1. **Scene API names** (research running): the ~40 most-called exports named and typed.
-2. **Hello scene**: a new room with one NPC who talks (two messages, a portrait), reached by a test
-   portal; built entirely from repository sources.
-3. **Recruitment scene**: talk, yes/no choice, a flag, the character joins the active force with
-   the join animation and a level set silently.
+1. **Scene API names**: done (`SCENE_API.md`).
+2. **Hello scene**: done (test_recruit, scene 170).
+3. **Recruitment scene**: done for talk, yes/no, flag and join; silent level set and the post-battle
+   recruitment check (count surviving monsters of a type) still to add.
 4. **Edited dialogue in an existing scene**: replace or add messages in a ported or S3 scene's bank
    (message ids stay stable for its code).
 5. **Battle scene**: a small map with a placement table, sides and a scripted victory condition;
