@@ -241,18 +241,26 @@ paths +0x104A, spawn points +0x130A (72 x 4), 0x142A bytes (S3 52 slots: +0xA9A,
   - Smoke test after the second pass: 107 and 108 run; field scenes unchanged (171 of 173 rows,
     X1ENDING and X1BALSA as before).
 
+- Third pass (12 Oct 2026):
+  - 109, 110, 198 (and the fields X1GDI4-6, X1HNSN00, X1HRRAIL): with S1 X006 slot 3 stubbed out
+    the battle ran 6000 frames (stubbing slots 11, 12, 14, 23, 27 changed nothing). Slot 3 installs
+    the scene's map hooks (`ENGINE_NOTES.md`, map hooks); the scene's hook 1 draws up to 64 map
+    objects from X006's work tables, whose S1 addresses (0x0604C800, 0x0604CA80) had no vote and
+    were left as they were, so S3 drew unrelated memory as models and the slave's polygon loop ran
+    away. `xlate.RAM_MANUAL` maps S1's X006 work buffers to S3's (same sizes, same set-up order).
+  - 114: the scene wipe was X012 slot 0's 8 KB grid fill on a buffer at 0x0605DC00. The battle AI
+    function at 0x060600B8 dispatches through a switch table; the disassembler did not follow
+    switch tables, so 464 instructions of case bodies were invisible, and their call of S1 X012
+    slot 47 was read as a data word and kept S1's address: S3's slot 47 ran with S1's arguments.
+    `tools/sh2/disasm.py` follows GCC switch tables now; the call goes to the slot 47 transplant.
+    S2 and PD outputs are unchanged byte for byte.
+  - Smoke test after the third pass (image with all three): **all 36 battle rows run 6000 frames**
+    (114 past its first enemy turn; 109 draws its train car with the crates); field scenes 171 of
+    173 (X1ENDING parked, X1BALSA needs S1's story flags), as before.
+
 **Open:**
-- Battles still faulting:
-  - 109, 110, 198 (GDI/GDI5 maps, but the map is not the cause: 109 on battle 103's map faults the
-    same way): the slave's polygon job runs away about 120 frames after the battle map loads and
-    takes the master's stack with it; the model table is intact and the show/hide bits are not the
-    cause (clearing them changes nothing). Only these three scripts call S1 X006 slots 11, 12, 14
-    and 27 (map surface/cell edits; 12, 14, 27 byte-identical on S3, 11 the same algorithm).
-  - 114: faults at its first combat (attack) scene, frame ~4480: while the engine loads a monster
-    combat model (X8PC805, S3's model for that alias index), the battle scene's memory
-    (0x0605E000..) is filled with 0xFF, and X012 then reads the placement root (header slot 3) as
-    0xFFFFFFFF. Combat scenes are the next S1 battle item: the battles that "run" may simply not
-    reach an attack in 6000 frames.
+- The smoke test enters each battle with Synbios's force and taps confirm; most battles may not
+  reach an attack in 6000 frames, so combat scenes are still largely untested.
 - Combat (attack) scenes: S1's monsters show S3's model for the same alias index; S1's battle
   backgrounds (X4EN bitmaps) and combat stage numbers (X2ST, S1 100-112) collide with S3's
   (`S1_S2_GAPS.md` C); the same model question is open for S2.
