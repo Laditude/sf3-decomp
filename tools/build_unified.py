@@ -1,5 +1,5 @@
-"""Build the unified test disc: Scenario 3 + SF3X + every portable Scenario 2 (bank 2) and Premium Disc
-(bank 3) scene.
+"""Build the unified test disc: Scenario 3 + SF3X + every portable Scenario 2 (bank 2), Premium Disc
+(bank 3) and Scenario 1 field scene (bank 1, docs/PORT_S1.md).
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
                                [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,image]
@@ -23,7 +23,7 @@ Steps (each skipped when its output exists, unless named in --steps):
 In the game: S3 plays as before; campaign.json's portals (scene numbers 0x1C0+) lead into S2's bank
 (the test roster build includes test portals 0x1C0 -> S2 Balsamo, 0x1C2 -> a quiet S2 room).
 """
-import os, sys, json, struct, argparse, subprocess
+import os, re, sys, json, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..')
 sys.path.insert(0, os.path.join(HERE, 'disc')); sys.path.insert(0, os.path.join(HERE, 'text'))
@@ -38,7 +38,7 @@ def run(args, cwd=None):
     subprocess.run(PY + args, check=True, cwd=cwd)
 
 
-TABLES = {'S2': (0x4BD8, 206), 'PD': (0x58BC, 30)}     # scene table: X002 offset, rows
+TABLES = {'S2': (0x4BD8, 206), 'PD': (0x58BC, 30), 'S1': (0x47A4, 173)}     # scene table: X002 offset, rows
 
 
 def scene_rows(tag):
@@ -69,13 +69,19 @@ def main():
         run([os.path.join(port, 'extract.py'), W, 'S2', x5lib.DISCS['S2'], '--base-from', 'S3'])
     if need('extract', os.path.join(W, 'PD', 'files.json')):
         run([os.path.join(port, 'extract.py'), W, 'PD', x5lib.DISCS['PD'], '--base-from', 'S3'])
-    for tag in ('S2', 'PD'):
+    if need('extract', os.path.join(W, 'S1', 'files.json')):
+        run([os.path.join(port, 'extract.py'), W, 'S1', x5lib.DISCS['S1'], '--base-from', 'S3'])
+    for tag in ('S2', 'PD', 'S1'):
         if need('xlate', os.path.join(W, 'port', f'xlate_{tag}_S3.json')):
             run([os.path.join(port, 'xlate.py'), W, '--src', tag])
     base = max(e['dirindex'] for e in Iso(x5lib.DISCS['S3']).walk()) + 1
     outs = []
-    for tag, fallback in (('S2', '62'), ('PD', '0')):
+    if 'retarget' in force or not os.path.exists(os.path.join(W, 'S1', 'X1S3', 'report.txt')):
+        run([os.path.join(port, 's1layout.py'), W])           # S1 field scenes in S3's layout (docs/PORT_S1.md)
+    for tag, fallback in (('S2', '62'), ('PD', '0'), ('S1', '128')):
         rows, names = scene_rows(tag)
+        if tag == 'S1':                                       # converted scenes only (battles not yet)
+            names = [n for n in names if os.path.exists(os.path.join(W, 'S1', 'X1S3', n))]
         if 'retarget' in force or any(not os.path.exists(os.path.join(W, 'port', tag, n)) for n in names):
             run([os.path.join(port, 'retarget.py'), W, '--src', tag] + names)
         out = os.path.join(W, 'port', f'{tag}bank')
@@ -103,6 +109,15 @@ def main():
         mods += [os.path.join(o, 'mod') for o in outs]
         cue = os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
         run([os.path.join(ROOT, 'emu', 'make_image.py'), cue, a.image] + mods)
+        # every ported file must sit at the id its scene rows use: the disc's ids follow name order, so
+        # each port's file prefix has to sort after the previous port's (S2 _2, PD _P, S1 _S, scenes _Z)
+        ids = {x['dirindex']: x['name'] for x in Iso(a.image + ' (Track 1).bin').walk()}
+        for o in outs[:-1]:
+            for line in open(os.path.join(o, 'report.txt'), encoding='utf-8'):
+                m = re.match(r'file (\d+) (\S+) \d+', line)
+                if m and ids.get(int(m.group(1))) != m.group(2):
+                    raise SystemExit(f'{o}: file {m.group(2)} is id {m.group(1)} in the port but '
+                                     f'{ids.get(int(m.group(1)))} on the disc (file prefixes out of order?)')
     print('unified test disc:', a.image + '.cue')
 
 
