@@ -29,7 +29,7 @@ Effort: S small, M medium, L large.
   - **Port S2's versions into SF3X** (genuinely missing on S3; S2 uses them too, S2 slot 49 in battles 202, 207, 209, 215, 222, 226 and 228):
     - S1 slot 51 (2 KB; battles 11 and 12) = S2 slot 49 (84% similar);
     - S1 slot 56 (battles 12, 14, 19, 23 and 28) = S2 slot 54.
-- **A4: X022 (town/cutscene library).**
+- **A4: X022 (town/cutscene library).** *Corrected by `PORT_S2.md`: `disasm.exports()` only scanned the first 0x400 bytes; S2 X022 has 92 slots and S3's 107, and every S2 slot has an S3 slot (55–91 move by +15), so S2 needs no shims or export stubs here. The notes below predate that.*
   - **Renumbered:** S2 slots 26–70 sit 2–15 slots later in S3.
   - **Not exported on S3:** S2 slots 71, 74, 75 and 77–82 match S3 functions that S3 doesn't export (slot 80: 131 uses, slot 78: 77). **Add export stubs.**
   - **No match:** S2 slots 83–85 and S1 slots 81–83 have no S3 counterpart (≤ 4 uses each). **Shims.**
