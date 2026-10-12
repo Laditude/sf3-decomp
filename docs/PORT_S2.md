@@ -450,9 +450,11 @@ unmapped literal). What battles needed:
   characters 20–29 deploy and the intro shows Medion's group, **but after the intro the screen is
   still black** with an empty VDP1 list: X012's battle renderer draws nothing, while X022 drew the
   intro on the same map. S3 battles entered the same way render, so the difference is in S2's battle
-  data — first suspect: the battle MPD's chunks that S3's battle renderer reads (only the header is
-  converted), then the S2 CHR/models. Next step: diff X012's render-setup reads between an S3 battle
-  and this one.
+  data. Checked and ruled out: the battle MPD chunk layout. Both discs use both layouts (chunk 1 =
+  0, chunk 2 = 0xCF00 surface block, chunk 20 = models: S3 35 maps, S2 30; models in chunk 1 with
+  the 0xCF00 block in chunk 20: S3 3, S2 7, e.g. BTL42 of battle 202, flags 0x8F). Next step: diff
+  X012/X014's render-setup reads (camera, unit models, X8PC files for characters 20–29) between an
+  S3 battle and this one; try an S2 battle whose map has S3's majority layout.
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
