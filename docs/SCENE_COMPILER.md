@@ -1,0 +1,63 @@
+# Scene compiler (design draft, 12 Oct 2026)
+
+Goal: write new scenes for the unified campaign — recruitment scenes, rewritten or new dialogue,
+new events, towns and battles — as source files in the repository, built into scene files the
+engine loads like its own. Nothing from Sega's data is needed to build them; they only call the
+engine on the player's disc.
+
+## 1. What a scene file is
+
+A scene (`X1*.BIN`) is SH-2 code and data loaded at 0x0605E000 when the game enters its scene-table
+row. It starts with 12-byte header slots: most are stubs the engine calls at fixed moments
+(initialise, every frame, talk to an NPC, battle start, before a turn, after an action, victory,
+defeat…), some are data pointers (NPC tables, warp table, battle placement tables and side masks).
+The code calls engine functions through the export tables at the start of the resident modules
+(X002, X003, X005, X008, X022 in the field, X012 in battle, X033 for joins…). Its dialogue lives in
+the row's X5 text bank, by message id. Detail: `PORT_S2.md`, `BATTLE_TABLES.md`, `TEXT_BANKS.md`.
+
+## 2. Approach: C with an engine SDK, plus a script layer
+
+The SH-2 toolchain that builds SF3X (`Toolchain/sh-gcc-14.2.0`) can build scenes too:
+
+- **`scenes/sdk/scene.h`** — the engine API: one inline wrapper per export (dialogue, choices,
+  actors, camera, fades, flags, items, force, battles, scene changes), with names and argument
+  meanings from the export census (`SCENE_API.md`, being researched), plus SF3X's cart API (force
+  context, silent EXP and promotion, `FORCE_CONTEXT.md`).
+- **`scenes/sdk/scene.ld` and a header source** — link at 0x0605E000; the header's slots are
+  filled from a table in the scene source (`SCENE_HEADER(.init = ..., .talk = ...)`), unused slots
+  get the engine's default stubs. Field and battle headers differ (battle: 40 slots on S3's
+  engine, with placement tables and side masks).
+- **Dialogue** — written as text next to the code (`scenes/<name>/text.txt`: one message per id,
+  with speaker and portrait markers); `tools/text/x5encode.py` builds the X5 bank (S3's shared
+  part plus the scene's own messages) and a header of message-id constants for the C code.
+- **Battles** — placement tables, sides and masks, AI orders and required units from a JSON file
+  (`scenes/<name>/battle.json`), checked against the 0x1022-byte table layout.
+- **Build** — `tools/scenes/build_scenes.py` compiles every scene, encodes its text, and adds
+  scene-table rows (`scenes_ext.json` for bank 0 or a bank's rows) so portals, warps and debug
+  scene select reach them. The files go on the test disc like ported ones (`build_unified.py`).
+- **Script layer, later** — a small text format for the common cases (say, ask, move, join, give,
+  fight) that generates the C. Recruitment and dialogue-only scenes won't need any C.
+
+Why C first: everything the engine does is reachable on day one (the same calls the game's own
+scenes make), the compiler checks types, and sh-gcc's output is small enough for the 0x0605E000
+area. The script layer then covers the everyday cases without limiting what a scene can do.
+
+## 3. Milestones
+
+1. **Scene API names** (research running): the ~40 most-called exports named and typed.
+2. **Hello scene**: a new room with one NPC who talks (two messages, a portrait), reached by a test
+   portal; built entirely from repository sources.
+3. **Recruitment scene**: talk, yes/no choice, a flag, the character joins the active force with
+   the join animation and a level set silently.
+4. **Edited dialogue in an existing scene**: replace or add messages in a ported or S3 scene's bank
+   (message ids stay stable for its code).
+5. **Battle scene**: a small map with a placement table, sides and a scripted victory condition;
+   then a battle with a temporary force (force context API).
+6. **Script layer** for the common cases.
+
+## 4. Open questions
+
+- Dialogue banks are 64 KB (`TEXT_BANKS.md`): a new scene gets its own bank; editing a busy
+  existing bank may need a second one.
+- New maps (MPD) and sprite sheets are out of scope for now: new scenes reuse existing maps and
+  sprites (S1/S2/S3/PD), which covers recruitment scenes, events and most new battles.
