@@ -122,6 +122,27 @@ not handled yet.
   now 0x0605E400 -> 0x0605CC90 etc. (S1 X008 slot 18 transplants with it).
 - S1 X005 slot 5 calls go to S3's own unexported set-script (0x0603DBD4), the same function.
 
+## 4c. The runaway S1 scenes: a stack runs through SF3X's code (12 Oct 2026, open)
+
+Traced on X1BOCHI (row 90) with per-frame checks in Beetle and the SH-2 interpreter:
+- At frame ~310 after entering the scene, the whole of SF3X's work-RAM code (0x060F9300-0x060F9D6A)
+  is overwritten with stack contents: frame-pointer chains from 0x060F9EC0 down to 0x060F8FD8,
+  return addresses into SGL's interrupt stubs (0x0600083C, 0x0600094A) and 1ST. A stack whose top
+  is near 0x060FA000 (the X005 object pool starts there), which S3 normally uses less than 0x296
+  bytes of, runs over 4 KB deep. The SH-2 DMA channels, SCU DMA and the CD transfer table show no
+  transfer there, and two frames of main-task code (interpreter, write watch) don't write there:
+  it is interrupt-context or slave work.
+- Afterwards any SF3X hook jumps into garbage: the draw-job queue pointer (0x060FFC48) and SGL's
+  work area at 0x060FFC00 turn to garbage at frame 320, the vector table (0x06000000-0x06003C48)
+  is overwritten, and the CPU runs off at frame 321.
+- The same overwrite happens in BOCHIM (row 91), counted as running only because nothing called an
+  SF3X hook within the test window: likely every scene on a flagged S1 streaming map is affected.
+- S3's own streaming maps with models in chunk 1 (AHIRU, AHIRU2, ASBRK3, BEER) leave SF3X's code
+  intact for 600 frames: the deep stack comes from S1's map data on S3's engine.
+- Next: find the code on that stack (catch the overflow from a clean state with the interrupt
+  path, or bound the S1 map feature that triggers it: the S1-only chunks 17/18 are the first
+  suspect), then fix it in the map conversion.
+
 ## 5. Next
 
 1. First S1 scene running in S3 (Aspia castle hall, S1 row 128): transplants wired into the port,

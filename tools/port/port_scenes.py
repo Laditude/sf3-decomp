@@ -63,8 +63,10 @@ SOURCES = {
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11)),
-               # S1 exports whose function S3 still has, unexported: S1 X005 5 = S3's internal set-script
-               native={('X005', 5): 0x0603DBD4},
+               # S1 exports whose function S3 still has, unexported: S1 X005 5 = S3's internal set-script; S1
+               # churches call X024 (loaded at S3's 0x0028C000 by retarget) slots 0-6 as S3's churches do:
+               # slot 5 was rewritten for S3 but has the same place in the flow (PORT_S1.md §3)
+               native={('X005', 5): 0x0603DBD4, ('X024', 5): 0x0028C03C},
                # S1 engine data scenes read through a library's data slot: copied to the bank's cart data
                # (X008 10: each character's field sprite parts, 60 x 52 bytes, S1 file ids)
                data_slots=(('X008', 10, 60 * 52),),
