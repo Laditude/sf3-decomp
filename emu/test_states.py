@@ -118,6 +118,9 @@ c.stubs[0x06012510] = c.stubs[0x060124DC] = part_load
 c.wl(0x0249F000, 0)                                   # empty the halved-portrait cache
 sym = {l.split()[2].lstrip('_'): int(l.split()[0], 16) for l in open(os.path.join(SF3X, 'bin', 'cart_symbols.txt'))}
 c.max_steps = 200_000_000
+# build 32: ids the roster no longer defines leave the force when a save is read (the state's test
+# roster may hold ids since removed from characters_ext.json)
+c.call(sym['retire_undefined'], c.rl(0x060367F4) + 0x1000)
 c.call(sym['x026_lists'])
 full = []
 for k in range(127):
@@ -387,6 +390,22 @@ ok(x022_in and lits == [0x02562000] * 4 and lims == [511] * 4 and same3 and st[1
    and st[2] == st[3] == 0xFFFFFFFF and st[4] == 0xFFFFFFFD,
    f'dialogue faces: X022 in memory {x022_in}, literals {[hex(x) for x in lits]}, limits {lims}, '
    f'state of faces 3/300/301/511/512 {[hex(x) for x in st]}')
+
+# 21. movement types (build 32): an extension character's own movement type (characters_ext.json
+#     'movement', character table byte 7) replaces its stats row's at battle start (X007 preload)
+c = fresh(5)
+for a in (0x060120D8, 0x060124F4, 0x060124BC, 0x060124DC, 0x06012238, 0x06012510):
+    c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
+cx = __import__('json').load(open(os.path.join(SF3X, 'characters_ext.json'), encoding='utf-8'))
+want = {ch['id']: ['Unknown', 'Normal', 'Centaur', 'Beast', 'Tank', 'Flying', 'Floating', 'Aquatic', 'Archer',
+                   'Bowknight', 'Elf', 'Mage', 'Healer'].index(ch['movement']) for ch in cx['characters'] if 'movement' in ch}
+s3_before = [c.rb(0x06033BE0 + 0xB0 * i + 0x51) for i in range(60)]
+c.call(csym['x007_preload'])
+got = {i: c.rb(c.call(0x0602A084, i) + 0x51) for i in want}
+bad = {i: (got[i], v) for i, v in want.items() if got[i] != v}
+ok(not bad and [c.rb(0x06033BE0 + 0xB0 * i + 0x51) for i in range(60)] == s3_before,
+   f'movement types: {len(want)} extension characters set ({sum(1 for v in want.values() if v == 6)} floating, '
+   f'{sum(1 for v in want.values() if v == 5)} flying); wrong {bad}; S3 characters unchanged')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
