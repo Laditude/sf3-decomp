@@ -73,10 +73,8 @@ opening plays. Entered from bank 2, the ported S2 scenes run under their own S2 
 
 ## Still to do
 
-- **Force membership is in the flags** (0x000–0x0EF: one nibble per character, `ENGINE_NOTES.md`),
-  so today each bank has its own force. S3's own model is one roster with three forces (late S3
-  saves hold all three); the campaign will want the nibbles shared across banks (one roster, each
-  scenario's battles deploy their force) — to settle with the force-context design.
+- Force membership (flags 0x000–0x0EF) is shared by all banks since build 27: one roster
+  (`FORCE_CONTEXT.md`).
 
 - Story flags that should carry between scenarios (e.g. a character's fate) map via portals' scripts
   or a mapping list, once the campaign is laid out.

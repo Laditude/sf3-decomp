@@ -60,7 +60,9 @@ void talk_veteran(void)
 
 The calls available so far are in `scenes/sdk/sf3.h`: flags, cutscene bracket, dialogue (`say`,
 `say_keep`, `say_lines`), yes/no, actors (turn, animate, emote, walk), fades, waits, sound, join,
-items. Every engine function the game's own scenes use is documented in `docs/SCENE_API.md`; more
+items, unit records (`unit`, `unit_hp`, `monsters_alive`), silent `give_exp` / `level_to` /
+`set_class`, and the force context (`ctx_push`, `ctx_set`, `ctx_join`, `ctx_pop`, `store_bind`,
+`store_merge`; `docs/FORCE_CONTEXT.md`). Every engine function the game's own scenes use is documented in `docs/SCENE_API.md`; more
 wrappers are added as scenes need them.
 
 **Flags:** SF3Sync's own event flags start at 0xF80 (Scenario 3 uses up to 0xF11).

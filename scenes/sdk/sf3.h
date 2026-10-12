@@ -85,4 +85,51 @@ static inline void join_force(int chr) { CALL2(X022(11), chr, 0); }
 /* give an item to the force with "{leader} receives the {item}"; returns the receiver or -1 */
 static inline int give_item(int item)  { return CALLR2(X022(13), item, 0); }
 
+/* ---- unit records ---------------------------------------------------------------------------- */
+/* record of a character (0-59, SF3X 60-126) or a battle monster (0x80-0xBB, kept until the next
+ * battle): +0x13 level, +0x78 class / monster id, +0x82 HP, +0x95 EXP (docs/ENGINE_NOTES.md) */
+static inline u8 *unit(int id) { return ((u8 *(*)(s32))X002(11))(id); }
+static inline int unit_hp(int id) { u8 *r = unit(id); return r ? (s16)(r[0x82] << 8 | r[0x83]) : 0; }
+/* monsters of a kind still standing after the last battle (e.g. "one Mega Loader left alive") */
+static inline int monsters_alive(int monster)
+{
+    int n = 0, id;
+    for (id = 0x80; id <= 0xBB; id++) { u8 *r = unit(id); if (r && r[0x78] == monster && unit_hp(id) > 0) n++; }
+    return n;
+}
+
+/* ---- levels and classes, silently (X033, loaded over 0x06078000: field scenes only) ------------ */
+static inline void x033_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1DF, (void *)0x06078000); }
+static inline void level_to(int chr, int level) { x033_load(); CALL2(0x06078000 + 12 * 2, chr, level); }
+/* set class: level and EXP back to 0, promotion bonuses, spells, HP/MP refilled (as S3's own
+ * promotions in X1BTLAHL); SF3X keeps the displayed class in step */
+static inline void set_class(int chr, int cls) { x033_load(); CALL2(0x06078000 + 12 * 1, chr, cls); }
+/* EXP with the level-ups it earns, without screens (the record's +0x95, X033 export 3) */
+static inline void give_exp(int chr, int n)
+{
+    u8 *r = unit(chr);
+    if (!r) return;
+    x033_load();
+    while (n > 0) {
+        int add = n > 100 ? 100 : n;
+        r[0x95] += add; n -= add;
+        CALL1(0x06078000 + 12 * 3, chr);
+    }
+}
+
+/* ---- force context (SF3X scene API, cart build 27+; docs/FORCE_CONTEXT.md) -------------------- */
+#define SF3X_API(k) (0x024312C0 + 12 * (k))
+/* save who is played, every character's force and the store bindings (4 deep); -1 if full */
+static inline int  ctx_push(void)                  { return ((s32 (*)(void))SF3X_API(0))(); }
+static inline void ctx_pop(void)                   { CALL0(SF3X_API(1)); }
+/* play as force value `force` (1 Synbios's, 2 Medion's, 3 Julian's, 4-15 others) led by `leader` */
+static inline void ctx_set(int force, int leader)  { CALL2(SF3X_API(2), force, leader); }
+/* put a character in a force (0 = none); keeps the bench bit */
+static inline void ctx_join(int chr, int force)    { CALL2(SF3X_API(3), chr, force); }
+/* a force's gold and item storage come from store n (0-19); -1 = its own (store = force value) */
+static inline void store_bind(int force, int n)    { CALL2(SF3X_API(4), force, n); }
+/* from now on all forces share one store holding everything (S3's united army) */
+static inline void store_merge(void)               { CALL0(SF3X_API(5)); }
+static inline int  sf3x_version(void)              { return ((s32 (*)(void))SF3X_API(7))(); }
+
 #endif

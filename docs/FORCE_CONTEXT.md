@@ -69,6 +69,27 @@ silently (S3 does it for Julian and Gracia).
    scene asks "Watch Varlant?", and on yes pushes the context, sets the force and starts the battle;
    the battle's end scene pops it.
 
+## 2b. Built (SF3X build 27, 12 Oct 2026)
+
+- **One roster:** the force-value flags 0x000–0x0EF are shared by all scenario banks
+  (`campaign.json` shared_flags; the bank switch now merges a 512-byte shared mask).
+- **Stores** (`cart/force.c`): 20 stores of gold + item storage in the persistent block (saved with
+  the game). Force value f uses store f unless bound to another; after `store_merge()` all share
+  store 0 (gold added, item counters added). The game's gold and storage always belong to the
+  controlled force: they are swapped on every scene load, bank change and context call.
+- **Context:** `ctx_push()` / `ctx_pop()` (4 deep: leader, scenario/force bytes, every force value,
+  store bindings), `ctx_set(force, leader)`, `ctx_join(id, force)`, `store_bind(force, store)`.
+  Scenes call them through SF3X's scene API table (`scenes/sdk/sf3.h`, fixed addresses
+  0x024312C0 + 12k).
+- **Required units** (`cart/rules.c`): Synbios, Medion, Gracia and Julian count for S3's defeat
+  checks only when deployed in the battle; `campaign.json` "battles": {id: {"required": [...]}} adds
+  units whose fall loses that battle.
+- **Toolkit:** `monsters_alive(kind)` (post-battle checks such as "one Mega Loader left"),
+  `give_exp`, `level_to`, `set_class` (silent, X033), `unit(id)` records.
+
+Checked: emulator scene `test_force` (switch to a temporary force led by Leon with its own purse,
+restore, purse kept for next time); test_states.py 30/30 (stores, merge, required units).
+
 ## 3. To check before building
 
 - What +0x103 = 4 does in the Julian vs Medion battle (Chris's save): how the other force's
