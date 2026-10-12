@@ -19,7 +19,9 @@ Per row, from the S2 disc (the player's) and the S3 disc:
                 port_load, 0x02431200 + 8 * loader), which turns the S2 file id in r4 into the merged
                 disc's id through the port map; ids in the scene stay S2's (retarget's module-id
                 rewrites are undone), so ids from data tables are covered too
-  map (MPD)   header converted to S3 layout (mpd.py); CHR, CHP copied unchanged
+  map (MPD)   header converted to S3 layout (mpd.py); CHR copied unchanged
+  battle id   the row's third column (game state +0x18, non-zero = battle): kept; battle ids are one
+              numbering across the scenarios (S2 from 41, S3 from 81)
 File map (scenes.json "file_maps" S2, one merged id per S2 file id): files this port adds; modules and
 engine-shared files (X5JINMEI, ITEM_CG.DAT, DEBUG.FNT) by name; S2 files identical to an S3 file
 (WORK/S2/files.json, WORK/S3/files.json SHA-1); S2 files the scenes load by literal id and every S2
@@ -44,7 +46,8 @@ FLAG_FUNCS = {0x0602A090, 0x0602A09C, 0x0602A0A8}       # X002 slots 12-14 (test
 KIND = {'chr': 'C', 'mpd': 'M', 'chp': 'P', 'x1': 'S', 'x5': 'T', 'file': 'F'}
 S2_LOADERS = [0x06012234, 0x06012498, 0x060124B8, 0x060124D8, 0x060124F0, 0x0601250C]   # 1ST, S2 addresses
 S3_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # the same, S3
-PORT_THUNKS = 0x02431200            # cart/hooks.s: + 8 * (8 * source + loader); source 0 = S2
+PORT_THUNKS = 0x02431200            # cart/hooks.s: + 8 * (8 * source + loader); source 0 = S2; entry 6: force list
+ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out), up to 126 with SF3X
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
 
@@ -94,15 +97,17 @@ def set_sites(d, sites, f, rep, name):
 def redirect_loads(d, retarget_json, rep, name):
     """Point the scene's loader calls at the SF3X thunks and put back the S2 ids that retarget.py
     rewrote to S3 module ids (the thunk maps every id the scene passes)."""
-    n = 0
+    n = ne = 0
     for o, reg, a_, v, sz in x5refs.literal_loads(bytes(d), X1BASE):
         if sz == 4 and v in S3_LOADERS:
             struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * S3_LOADERS.index(v)); n += 1
+        elif sz == 4 and v == ENUM:         # force list into a 60-entry stack buffer: the capped list
+            struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * 6); ne += 1
     for f in retarget_json.get('files', []):
         if f.get('status') == 'rewritten' and f.get('lit'):
             a_ = int(f['lit'], 16) - X1BASE
             struct.pack_into('>H' if f['size'] == 2 else '>I', d, a_, f['src_id'])
-    rep.append(f'  {name}: {n} loader literals -> port thunks')
+    rep.append(f'  {name}: {n} loader literals -> port thunks, {ne} force-list calls -> capped list')
 
 
 def main():
@@ -196,13 +201,12 @@ def main():
             done[x1n] = bytes(d)
             rep.append(f'{x1n}: {len(sites)} message ids in code, {len(names)} place names')
         ids = {}
-        for c in ('x1', 'x5', 'mpd', 'chr', 'chp'):
+        for c in ('x1', 'x5', 'mpd', 'chr'):          # column 'chp' is the battle id (game state +0x18), not a file
             if row[c]: s2ids[row[c]] = None           # S2 ids the port adds (merged id filled in below)
         ids['x1'] = put('x1', row['x1'], done[x1n])
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
         ids['mpd'] = put('mpd', row['mpd'], mpd.to_s3(read(row['mpd'])))
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
-        if row['chp']: ids['chp'] = put('chp', row['chp'], read(row['chp']))
         scene_rows.append((r, row, ids))
     # S2 files the scenes load by literal id: modules and engine-shared data by name, S3-identical
     # files by content, others added as _2F<id>
@@ -243,7 +247,7 @@ def main():
     for r, row, ids in scene_rows:
         e = {'note': f'S2 scene {r} ({by[row["x1"]]["name"]})'}
         for c in COLS:
-            e[c] = fid[ids[c]] if c in ids else (0 if c == 'chp' else '0x%X' % row[c])
+            e[c] = fid[ids[c]] if c in ids else '0x%X' % row[c]
         ported[r] = e
     if not ported: raise SystemExit('nothing ported')
     fb = a.fallback_row if a.fallback_row in ported else min(ported)

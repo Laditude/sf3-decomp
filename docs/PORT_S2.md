@@ -397,7 +397,37 @@ renumbers warps or scenes, and writes all 206 S2 rows as bank 2 (a row not porte
 - The same smoke test with §7's merged numbering also passed (no crash), but there S2's opening
   jumped to S3 scene 47, which is the problem banks solve.
 
-## 9. Recommended next step
+## 9. S2 battles in bank 2
+
+All 53 S2 battle rows are ported with the same tool (retarget: 44 battle scene files, 4 with an
+unmapped literal). What battles needed:
+
+- **The scene row's third column is the battle id**, not a CHP file: X002's main loop (0x0602CC4E)
+  copies it to game state +0x18 and loads the battle modules when it is non-zero. Battle ids are
+  one numbering across the scenarios (S2 41–80, S3 81 on): X007 records a result per battle at game
+  state +0x120 + (id & 0x7F) and sets the battle-won flag 0x380 + (id & 0x7F), so `campaign.json`
+  shares flags 0x380–0x3FF across banks. Both engines special-case some of their own battle ids
+  (S3 X012/X013/X019: 90, 98–103, 108, >109; S2 X012/X013: 68, 69, 71…): S2's special cases are not
+  in the S3 engine yet.
+- **S3 battle scenes have four more header stubs** than S1/S2's 36: 0x1EC, 0x1F8, 0x204 and 0x210,
+  which S3's engine calls at those fixed scene addresses (X012 0x06074910, 0x06075D00, 0x060758CC;
+  X007 0x06054AD4, 0x06054C68). In an S2 battle scene those addresses are code: X012 0x06075818
+  called into the middle of X1BTL201's intro handler, which ran the cutscene and then unbalanced the
+  stack (return to 0). Most S3 battles' stubs are defaults (−1; *(s16 *)r4 = −1 and 0; −1; the unit
+  id unchanged). SF3X build 23 hooks the five call sites (`cart/banks.c` bstub_*): in a ported
+  scenario's bank they return those defaults. Hook budget: the event slots went from 16 to 8 (1 in
+  use) to keep the WRAM region within its 2,728 bytes.
+- **Force lists.** 40 S2 scenes (HQs, churches, battles) list the force into 120-byte stack buffers
+  with X002 0x0602A0F0, which lists up to 126 with SF3X's extension characters. The port redirects
+  those calls to thunk entry 6 (0x02431230), the capped list (`enum_short`).
+- Found with `emu/smoke_scenes.py` (crash = PC in 1ST's error loops; the exception frame gives the
+  faulting PC) and an SH-2 trace resumed from a save state taken frames before the fault (loads
+  served from the image, frame/CD/VDP waits stubbed).
+
+**Checked:** S2 battle 202 plays its intro (Imperial knights and General Spiriel, S2 dialogue,
+"Basanda: I thought she'd never leave."), then the battle map with the force deployed.
+
+## 10. Recommended next step
 
 1. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp
    tables), to design the merged flag space. Ported towns cannot keep their state without it.

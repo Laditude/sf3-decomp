@@ -64,6 +64,8 @@ opening plays. Entered from bank 2, the ported S2 scenes run under their own S2 
 
 - Story flags that should carry between scenarios (e.g. a character's fate) map via portals' scripts
   or a mapping list, once the campaign is laid out.
-- Music ids per bank: the scene rows keep each scenario's music ids, which the S3 sound table reads
-  as S3 tracks (`docs/MUSIC_AUDIT.md`). Location ids need nothing more (see above).
+- Music: none needed for scenes. S2's 50 music ids play byte-identical songs under the same ids on S3
+  and the PD (S1 too, except id 0x09 → S3 0x07), `docs/MUSIC_AUDIT.md`. Battle music is chosen by
+  X007 per monster/party table and needs banking with the monster banks; 13 S2 sound-effect ids
+  changed in S3 (listening pass, then rewrite at port time). Location ids need nothing more.
 - Debug mode's scene select and banner know bank 0 only.

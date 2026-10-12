@@ -248,5 +248,14 @@ else:
     ok(loads == [(2, 0x1C0, 0)] and c.rl(0x06030260) == before and flag(0x50) == 1,
        f'banks: no bank block, a portal number passes through unchanged ({loads})')
 
+# 14. ported scenes' force lists (build 23, cart/hooks.s port_enum): thunk entry 6 lists at most 60
+#     members into the scene's 120-byte buffer (S2 HQs, churches and battles list the force on the stack)
+c = fresh(5); buf = 0x060FC000
+c.write_bytes(buf + 120, CANARY)
+n = c.call(0x02431200 + 8 * 6, 0, buf)
+full = c.call(0x0602A0F0, 0, 0x060FD000)
+ok(n <= 60 and c.read_bytes(buf + 120, len(CANARY)) == CANARY and n == min(full, 60),
+   f'port force list: {n} of {full} members listed, nothing past 120 bytes')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

@@ -70,6 +70,9 @@ def main():
         crash = next((n for lo, hi, n in CRASH if lo <= c.pc <= hi), '')
         e = dict(scene=r['scene'], note=r.get('note', ''), pc=f'{c.pc:08X}', crash=crash,
                  now=h.r16(gs + 0x10), miss=c.rl(0x02462220))
+        if crash:                       # 1ST's handler pushed r8 and pr on the exception frame (PC, SR)
+            sp = c.r[15]; e['fault_pc'] = f'{c.rl(sp + 8):08X}'; e['fault_pr'] = f'{c.rl(sp):08X}'
+            crash += f" at {e['fault_pc']} (pr {e['fault_pr']})"
         res.append(e); shots += pair
         print(f"{e['scene']} {e['note'][:40]:40} pc {e['pc']} {crash or 'ok'} now {e['now']} miss {e['miss']:#x}", flush=True)
     h.close()
