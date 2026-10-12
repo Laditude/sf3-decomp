@@ -439,9 +439,12 @@ unmapped literal). What battles needed:
   graphics tables: whether the battle is playable is not confirmed yet. Findings so far: the battle
   loop (X012 0x06076968: frame wait, then the scene's stub 0x174 each frame) runs; S2's stub 0x174
   returns 0 at once; VDP2 display on, no colour offset (CLOFEN 0x73, offsets 0), BGON 0x111E; inputs
-  (Start, A, B, directions) change nothing on screen. So the 3D view is not drawn: next, compare the
-  VDP1 command list and X012's draw state with an S3 battle (state 5), and check how S3 battles hand
-  the screen from the intro (X022) back to X012.
+  (Start, A, B, directions) change nothing on screen. VDP1's command list ends after its four setup
+  commands (an S3 battle has polygons there). **Cause: no allied unit was deployed** (X002 0x0602A0F0
+  mode 1 lists only map-object slots 70 and 71): S2's battle tables place S2's characters (Medion's
+  force), and the test enters S2 battles from an S3 save whose force is Julian's. Not a port bug; the
+  smoke test needs an S2 force (S2 characters joined) to show S2 battles, and the campaign will
+  have to decide which force fights S2's battles when coming from S3.
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
