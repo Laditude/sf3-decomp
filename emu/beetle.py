@@ -60,6 +60,10 @@ def load(path, cpu_name='SH2-M'):
     regs = struct.unpack('<' + 'I' * (len(cpu['R']) // 4), cpu['R'])
     c.r[:16] = list(regs[:16])
     c.pc = struct.unpack('<I', cpu['PC'][:4])[0]
+    if 'Pipe_ID' in cpu:                 # PC is the fetch address: the decode stage holds PC - 4
+        if struct.unpack('<I', cpu['Pipe_ID'])[0] & 0xFFFF == c.rw(c.pc - 4): c.pc -= 4
+    if 'CtrlRegs' in cpu: c.sr, c.gbr, c.vbr = struct.unpack('<3I', cpu['CtrlRegs'])
+    if 'SysRegs' in cpu: c.mach, c.macl, c.pr = struct.unpack('<3I', cpu['SysRegs'])
     return c, s
 
 

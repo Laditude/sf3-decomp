@@ -598,7 +598,10 @@ class Xlate:
                 best.note = (best.note + '; ' if best.note else '') +                     f'scene votes ({n}/{total}) keep {dst:08X}: scenes where {best.module} is not loaded there'
             elif n * 2 > total:
                 best.note = (best.note + '; ' if best.note else '') + f'scene votes say {dst:08X} ({n}/{total})'
-                best.conf = min(best.conf, 0.3)
+                # one vote does not overrule a code pairing (S1: 1ST 0x06011B68 -> 0x06011564 by shape, the
+                # vote 0x06011560 is the previous function's rts)
+                if n >= 2 or not any(f'({k})' in best.method for k in ('bytes', 'identical', 'shape')):
+                    best.conf = min(best.conf, 0.3)
         elif sv and best.dst is None:
             dst, n, total, nf = sv
             best.note = (best.note + '; ' if best.note else '') + f'scene votes only: {dst:08X} ({n}/{total})'

@@ -155,6 +155,26 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (verified) **Placement tables in S1** have S3's root (P) and slot format but 72 slots: regions
   +0xEAA, AI target points +0xFCA, paths +0x104A, spawn points +0x130A (72 x 4 bytes), 0x142A bytes (S1 X012
   constants; S3 +0xA9A, +0xBBA, +0xC3A, +0xEFA, 0x1022). S1's 35 battles use at most 47 slots.
+- (code, verified) **Frame callbacks** (1ST): 20 entries of 8 bytes at 0x06024340 {u32 function, s16
+  -1 = active, u16 mode}; 0x06010C64(fn, mode) adds, 0x06010D14(fn) removes, 0x06010E00(mode) calls
+  the active entries whose mode & 0xFF00 matches. Mode 0 runs from 1ST 0x06010FF0 (the V-blank
+  handler, with the pad read), mode 0x100 from the frame wait (0x0601129C; re-entry is caught by the
+  flag 0x06021521 and an endless loop at 0x06010E46). A callback must be removed before its module
+  is replaced: X012 and X022 swap at 0x06070000 at each cutscene begin/end (X002 slots 68/69).
+- (code, verified) **X022 sprite colour effects** (S3 slots 46-48): 46 allocates a 16 x 16 buffer
+  (0x06077580), fills 128 colours with 0x4210 and adds the mode-0 callback 0x06071A8C (copies the
+  colours through 1ST 0x06016E04 while GBR+19 is clear); 47 (unit, on, colour...) sets an entry of
+  32 (0x06077540, through 0x06071CA8); 48 clears the entries and removes the callback. A battle
+  cutscene that calls 46 and then returns to the battle without 48 leaves the callback in the list,
+  and the next V-blank runs X012's bytes at 0x06071A8C: S1 battle 108 ported with S1 X022 48 read
+  as X012 48 → 46 did exactly that (the 1ST loop then faulted on a clobbered r8).
+- (verified) **S1 battle cutscenes** use S1 X002 slots 68/69 (0x06028B30/0x06028B3C; the same slot
+  numbers as S3, S1's X002 base) to begin and end; S1 X022 slot 11 (0x0607082C; r4 character, r5:
+  bit 7 picks jingle 0x103 or 0x107, low 4 bits + 0x38 the message) announces a character joining
+  (S3 has no counterpart); S1 X022 slot 36 (0x0607140C) flashes a unit's sprite on/off (obj+92 == 1:
+  sprite +4 = 0x42C and +28 = 0x1798, or 0x428 and -1); S3's nearest (unexported 0x06071CA8) takes a
+  third argument, a colour. S1 X012 slot 47 (0x0607997C) is a battle AI search (r4-r7 and 6 stack
+  arguments, a 0x23C-byte frame) with no S3 counterpart.
 - (verified) S1's monster records (X019) have S3's format: 142 x 0x4C from +0x0C. S1's monster
   sprite alias is in X007 (0x0605E068, byte pairs, as S2's); S1 has no ENEMY*.CHP (map sprites come
   from each battle's sheet under 0xC8 + alias) and no per-monster music table.
@@ -354,4 +374,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 - `emu/` (Beetle Saturn via libretro, save-state upgrade, smoke tests), `tools/sh2/` (disassembler),
   sh2emu (SH-2 interpreter fed from save states; frame waits, CD loads and DMA stubbed).
+- (verified) Beetle's SH-2 state: `PC` is the fetch address; the decode stage (`Pipe_ID`, low 16
+  bits = the opcode at PC - 4) holds the instruction about to run, so a replay starts at PC - 4.
+  `CtrlRegs` = SR, GBR, VBR; `SysRegs` = MACH, MACL, PR (`emu/beetle.py` loads them). A replay has
+  no interrupts and no slave: besides the frame wait (1ST 0x060111C0) and the V-blank flag stub
+  (0x0600443C, sets GBR+19), X006's frame function polls GBR+19 directly (0x06045BB0 loop, calling
+  the empty 0x06045B24): stub that to clear the flag.
 - SF3Tools by Rika (C# source, table layouts per scenario) agrees with most table layouts above.

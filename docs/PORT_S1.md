@@ -217,22 +217,42 @@ paths +0x104A, spawn points +0x130A (72 x 4), 0x142A bytes (S3 52 slots: +0xA9A,
   the battle header's slot 29). `transplant.py` can now force a copy over a mapping and translates S1
   scene-header addresses with s1layout's slot maps; the port's `force_transplants`/`force_copy`.
   **30 of 36 run.**
+- Second pass (12 Oct 2026): three port errors in which module sits at 0x06070000 (X012 in battle,
+  X022 during a cutscene; `retarget.contexts`):
+  - The cutscene begin/end calls that switch the overlay were looked for at S3's X002 addresses
+    (0x0602A000 + 68/69 x 12); S1's X002 is at 0x06028800, so no S1 battle function had a known
+    state and every overlay call without other evidence was taken as X012. 418 references now read
+    as X022 (e.g. 96 calls of S1 X022 slot 19). Battle 108 had called S1 X022 48 as X012 48 -> S3
+    46, which at run time was X022's colour-effect start: it left a V-blank callback in 1ST's list
+    that ran X012's bytes once the battle reloaded X012 (`ENGINE_NOTES.md`, frame callbacks).
+  - Where the state was known, a slot the resident module has but S3 lacks fell back to the other
+    module's same-numbered slot: S1 X022 slot 11 ("character joins", no S3 counterpart) became X012
+    11 -> S3 9, whose callee reached X007's placement with the list 7 (battle 107). It is now
+    unmapped and goes to the transplant (battles 107, 110, 111, 117 and one more call).
+  - `port_scenes` matched transplants by address only; X012 and X022 share their slot addresses,
+    so the forced transplant of X012 slot 20 also took X022 slot 20 calls (0x060700F0) in about 30
+    field scenes (churches, shops, HQ rooms) and S1 X022 47 calls in battles. Transplants now apply
+    to references of their own module.
+  - The address map let one scene vote overrule a byte-identical or same-shape pairing (S1 X022 57
+    -> S3 74, 1ST 0x06011B68 -> 0x06011564: the vote was the previous function's `rts`); one vote no
+    longer does. New forced transplants: S1 X022 36 (unit sprite flash: S3's nearest takes a colour
+    argument, X1BTL102) and X012 47 (battle AI search; its pairing was the middle of an S3 function,
+    X1BTL115).
+  - Smoke test after the second pass: 107 and 108 run; field scenes unchanged (171 of 173 rows,
+    X1ENDING and X1BALSA as before).
 
 **Open:**
-- Six battles still fault:
+- Battles still faulting:
   - 109, 110, 198 (GDI/GDI5 maps, but the map is not the cause: 109 on battle 103's map faults the
     same way): the slave's polygon job runs away about 120 frames after the battle map loads and
     takes the master's stack with it; the model table is intact and the show/hide bits are not the
     cause (clearing them changes nothing). Only these three scripts call S1 X006 slots 11, 12, 14
     and 27 (map surface/cell edits; 12, 14, 27 byte-identical on S3, 11 the same algorithm).
-  - 107: X007's object placement (0x0605B67C, through SF3X's x007_place) faults on its list; the
-    scene's own call passes a valid list, so the bad call comes from another path.
   - 114: faults at its first combat (attack) scene, frame ~4480: while the engine loads a monster
     combat model (X8PC805, S3's model for that alias index), the battle scene's memory
     (0x0605E000..) is filled with 0xFF, and X012 then reads the placement root (header slot 3) as
     0xFFFFFFFF. Combat scenes are the next S1 battle item: the battles that "run" may simply not
     reach an attack in 6000 frames.
-  - 108 (1ST 0x06010E66): not looked at yet.
 - Combat (attack) scenes: S1's monsters show S3's model for the same alias index; S1's battle
   backgrounds (X4EN bitmaps) and combat stage numbers (X2ST, S1 100-112) collide with S3's
   (`S1_S2_GAPS.md` C); the same model question is open for S2.

@@ -30,12 +30,23 @@ def ok(cond, msg):
 def state(n): return os.path.join(STATES, f'GS-9203_V1.001 b10.state{n}')
 
 
+def x033_copy(c):
+    """the cart's X033 copy as this build's boot makes it (cart/boot.c x033_copy): the state's copy is
+    from the build that saved it, and its hooks point into that build's WRAM code"""
+    x = bytearray(open(os.path.join(OUT, 'X033.BIN'), 'rb').read()[:0x5C90])
+    df = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read(); r = struct.unpack_from('>I', df, 0x30)[0]
+    while (n := struct.unpack_from('>H', df, r)[0]) != 0xFFFF:
+        struct.pack_into('>I', x, n, struct.unpack_from('>I', x, n)[0] - 0x06078000 + 0x02442000); r += 2
+    c.write_bytes(0x02442000, bytes(x))
+
+
 def fresh(n):
     """State n with this build's SF3X data file, WRAM code and (state 5) X002/X003/X007/X013 edits."""
     c, _ = load(state(n))
     c.write_bytes(0x02431000, open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read())
     c.write_bytes(0x060F9300, open(os.path.join(SF3X, 'bin', 'sf3x_wram.bin'), 'rb').read())
     c.wl(0x060367EC, 0x02431000 + c.rl(0x02431000 + 0x0C))          # XV_META for this data file
+    x033_copy(c)
     if n == 5:
         for mod, base in (('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800), ('X007.BIN', 0x06054500), ('X013.BIN', 0x06080000)):
             for ln in open(os.path.join(OUT, mod + '.DFR'), encoding='utf-8'):
@@ -117,7 +128,8 @@ for p in range(0, len(full), 9):
     for k, v in enumerate(full[p:p + 9] + [-1]): c.write_bytes(0x0607E580 + 2 * k, struct.pack('>h', v))
     c.call(sym['x026_faces'])
 missing = [cid for cid in full if struct.unpack('>i', c.read_bytes(0x02450000 + cid * 16, 4))[0] <= 0]
-ok(len(full) == 61 and not missing, f'Reserves faces: {len(full)} members over {(len(full) + 8) // 9} pages; without a face: {missing}')
+n_ext = len(__import__('json').load(open(os.path.join(SF3X, 'characters_ext.json'), encoding='utf-8'))['characters'])
+ok(len(full) == n_ext and not missing, f'Reserves faces: {len(full)} members (of {n_ext}) over {(len(full) + 8) // 9} pages; without a face: {missing}')
 
 # 6. force lists for 120-byte buffers (X002 0x0602B7FC at battle end, four X008 callers): at most
 #    60 halfwords, no end mark when full (build 14; the end mark had hit 0x0602B7FC's saved PR)
@@ -147,10 +159,12 @@ def read_msg(mid):
         out += chr(code) if 0x20 <= code < 0x7F else '{%04X}' % code
     return out
 names = (read_msg(0xB00 + 0x6B), read_msg(0xB00 + 0x20), read_msg(0x19F + 0x20))
-ok(names[0] == 'Swordmaster' and names[1] == names[2] == 'Hero', f'class names read: {names}')
+ok(names[0] == 'Soldier' and names[1] == names[2] == 'Hero', f'class names read: {names}')
 c.call(wsym['sf3x_class_refresh_all'])
+# roster.csv (12 Oct 2026): Synbios and Julian show Swordsman (game class 0x00) at their first
+# promotion, Gracia her game class (Godchild 0x34)
 shown = [c.rb(0x06033BE0 + 0xB0 * i + 0x72) for i in (0, 7, 31)]
-ok(shown == [0x20, 0x6B, 0x6C], f'class shown after a load: Synbios/Julian/Gracia {[hex(x) for x in shown]}')
+ok(shown == [0x00, 0x00, 0x34], f'class shown after a load: Synbios/Julian/Gracia {[hex(x) for x in shown]}')
 
 # 8. specials 0x100..0x1FF (build 16): override rows, power, effect, status flags and names; units
 #    without overrides get exactly the original lists
@@ -187,7 +201,7 @@ def read_msg2(mid):
         out += chr(code) if 0x20 <= code < 0x7F else '{%04X}' % code
     return out
 n2 = (read_msg2(0xC00 + 0x100), read_msg2(0xC00 + 0x1C), read_msg2(0xB00 + 0x6B), read_msg2(0xB00 + 0x20))
-ok(n2 == ('Test Wave', 'Thunder Shock', 'Swordmaster', 'Hero'), f'names in messages (nested reader): {n2}')
+ok(n2 == ('Test Wave', 'Thunder Shock', 'Soldier', 'Hero'), f'names in messages (nested reader): {n2}')
 
 # 10. item names and descriptions (build 20): items 300+ named from the data file (they used to show
 #     monster names), game items through the new bases unchanged
