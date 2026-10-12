@@ -192,10 +192,49 @@ field rule again: S1 slot k = S3 slot k for k < 2, k + 1 from 2 on (S3 slot 2 = 
 paths +0x104A, spawn points +0x130A (72 x 4), 0x142A bytes (S3 52 slots: +0xA9A, +0xBBA, +0xC3A, +0xEFA,
 0x1022). Every later section moves by -0x410; S1 battles use at most 46 slots.
 
-**Steps:** transplant data blocks (`transplant.py`); `s1layout.convert_battle` (header, defaults,
-tables, pointer relocation); the port wires slots 37-40 to the transplants; monster bank 1 (S1's
-X019 records, names at 0x44A, models/sprites); X012 slot mapping for S1 battle scripts
-(`S1_S2_GAPS.md` A2); Titan's arm/Orb logic; S1-only items; smoke test with S1's force.
+**Done (12 Oct 2026):**
+- `s1layout.convert_battle`: all 35 S1 battles in S3's layout (header, defaults, tables in place,
+  pointer relocation; the table length was first taken as 0x1432, which lost the table pointer
+  behind the last table: 0x142A is right).
+- `transplant.py` copies data blocks; the port points battle slots 37-40 at S1's terrain functions
+  and their tables; S1 X007 slot 20 (refresh a unit's map sprite, X1BTL102) transplanted.
+- Monster bank 1 (`_SB0000.BIN`): S1's 142 X019 records, its combat music by monster (X007
+  0x0605E49C; S1's music ids play the same songs on S3), its sprite alias (X007 0x0605E068). Every
+  monster of the checked battles has its map sprite in the battle's own sheet under 0xC8 + S1 alias.
+- HUD figures: S1 has none; bank 1 carries S3's table with each S1 monster's alias index pointing at
+  S3's figure for the monster of the same name (85 indices; 29 S1-only names have none yet).
+- SF3X build 30: banks with an alias but no sprite sets get no "extra monster" preloads (S3's
+  campaign variables 0x180 + 8k loaded garbage sets through S1's alias; battle 103 faulted).
+- Engine references in the battle scripts: 7,862 rewritten, 69 unmapped (all but X007 slot 20 and
+  7 without votes covered by native mappings and transplants).
+- Checked in Beetle (Synbios's force joined): battle 101 (Saraband, scripted: the monks flee, then
+  scene 51 as in S1), 102 (harbour) and 103 (Railhead road: intro, then the soldiers on the map).
+
+- Battle smoke test (36 rows, Synbios's force joined, 6000 frames each): 29 ran on the first pass;
+  battle 111 (and the spell-area routine generally) fixed by transplanting S1's own X012 slot 20 and
+  its inner routine (0x060724C4): the address map had paired them with S3 functions that take
+  different arguments (S3 slot 15 takes a spell id where S1's takes spell and level; S1's inner calls
+  the battle header's slot 29). `transplant.py` can now force a copy over a mapping and translates S1
+  scene-header addresses with s1layout's slot maps; the port's `force_transplants`/`force_copy`.
+  **30 of 36 run.**
+
+**Open:**
+- Six battles still fault:
+  - 109, 110, 198 (GDI/GDI5 maps, but the map is not the cause: 109 on battle 103's map faults the
+    same way): the slave's polygon job runs away about 120 frames after the battle map loads and
+    takes the master's stack with it; the model table is intact and the show/hide bits are not the
+    cause (clearing them changes nothing). Only these three scripts call S1 X006 slots 11, 12, 14
+    and 27 (map surface/cell edits; 12, 14, 27 byte-identical on S3, 11 the same algorithm).
+  - 107: X007's object placement (0x0605B67C, through SF3X's x007_place) faults on its list; the
+    scene's own call passes a valid list, so the bad call comes from another path.
+  - 108 (1ST 0x06010E66) and 114 (X012 0x06074040): not looked at yet.
+- Combat (attack) scenes: S1's monsters show S3's model for the same alias index; S1's battle
+  backgrounds (X4EN bitmaps) and combat stage numbers (X2ST, S1 100-112) collide with S3's
+  (`S1_S2_GAPS.md` C); the same model question is open for S2.
+- Titan's arm/Orb logic (S1 X013 tests monster 0x6A in six places, four in functions with no S3
+  counterpart; one battle).
+- S1-only items (Gladius, Dark Rapier, Negate Cane, Spark Blade, Elbesem Orb key) need new item ids.
+- S1-only monster HUD figures (29 names).
 
 ## 5. Next
 

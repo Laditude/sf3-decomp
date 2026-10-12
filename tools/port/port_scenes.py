@@ -62,7 +62,7 @@ SOURCES = {
                # monster map sprites come from each battle's own sheet under 0xC8 + alias: S1's alias table
                # (X007 0x0605E068); S1 has no ENEMY*.CHP; combat music by monster: X007 0x0605E49C (142 bytes,
                # S1's music ids play the same songs on S3, docs/MUSIC_AUDIT.md)
-               gfx=dict(alias=0x0605E068), music=0x0605E49C, music_n=142,
+               gfx=dict(alias=0x0605E068, hud='by name'), music=0x0605E49C, music_n=142,
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
@@ -71,6 +71,13 @@ SOURCES = {
                # calls into S1's libraries go to a stub that returns 0
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11),
                             ('X007', 20)),         # X007 20: refresh unit c's map sprite (X1BTL102)
+               # pairings the address map got wrong (arguments differ): S1's own function instead.
+               # X012 20 (unit, spell, level, ...) was paired with S3 X012 15 (unit, spell id, ...): battles
+               # 109-111 and 198 ran away (PORT_S1.md §6)
+               force_transplants=(('X012', 20),),
+               # ... with its inner routine (S1 0x060724C4 calls the battle header's slot 29 and takes S1's
+               # arguments; the address map paired it with S3 0x06072438 at 0.74)
+               force_copy=(('X012', 0x060724C4),),
                # S1 exports whose function S3 still has, unexported: S1 X005 5 = S3's internal set-script; S1
                # churches call X024 (loaded at S3's 0x0028C000 by retarget) slots 0-6 as S3's churches do:
                # slot 5 was rewritten for S3 but has the same place in the flow; S1 X008 21 (load character
@@ -144,6 +151,39 @@ def set_sites(d, sites, f, rep, name):
                        'also loaded at ' + ', '.join('%08X' % u for u in sorted(users[a_] - pcs)))
             continue
         struct.pack_into('>I' if s_['size'] == 4 else '>H', d, a_, f(s_['value']))
+
+
+S3_ALIAS, S3_HUD = 0x0603C900 + 0x4F24, 0x0605CCE0   # S3 X005 0x06041824 sprite alias, X007 HUD figures
+
+
+def alias_pairs(m, base, addr):
+    """byte pairs (id, index) ending in 0xFF -> dict"""
+    o = addr - base; a = {}
+    while m[o] != 0xFF: a[m[o]] = m[o + 1]; o += 2
+    return a
+
+
+def hud_by_name(work, src_alias, src_names, s3_names, n):
+    """HUD figure table (ENEMY.CHP, 192 x {u16 sector, u16 size/16}, indexed by sprite alias) for a
+    source without HUD figures (S1): S3's table, with each source monster's alias index pointing at
+    S3's figure for the monster of the same name. -> (bytes, matched, unmatched names)"""
+    x5m = open(os.path.join(work, 'S3', 'X005.BIN'), 'rb').read(); x7m = open(os.path.join(work, 'S3', 'X007.BIN'), 'rb').read()
+    a3 = alias_pairs(x5m, 0x0603C900, S3_ALIAS)
+    hud = bytearray(x7m[S3_HUD - 0x06054500:S3_HUD - 0x06054500 + 0x300])
+    s3hud = bytes(hud)
+    by3 = {}
+    for m3, nm in enumerate(s3_names):
+        by3.setdefault(nm, m3)
+    done, miss = set(), []
+    for m in range(1, n):
+        nm = src_names[m]
+        if not nm or nm in ('?', '???'): continue
+        m3 = m if m < len(s3_names) and s3_names[m] == nm else by3.get(nm)
+        if m3 is None: miss.append(nm); continue
+        i1, i3 = src_alias.get(m, m), a3.get(m3, m3)
+        if i1 in done or i1 >= 192 or i3 >= 192: continue
+        hud[4 * i1:4 * i1 + 4] = s3hud[4 * i3:4 * i3 + 4]; done.add(i1)
+    return bytes(hud), len(done), sorted(set(miss))
 
 
 def redirect_loads(d, retarget_json, rep, name, thunk=0):
@@ -281,7 +321,7 @@ def main():
         rep.append(f'{x5n}: {kind} bank, dialogue 0x{fstart:X}.. shift {shift:+d}; shared-range ids '
                    + ', '.join(f'{k:X}->{v:X}' for k, v in sorted(m.items())) + f' ({extra} appended); {len(data)} bytes')
     # engine functions the source has and S3 lacks (transplant.py), and a stub for other unmapped calls
-    tblob, tcall, tnoop, tdata, tslots = b'', {}, None, {}, {}
+    tblob, tcall, tnoop, tdata, tslots, tforce = b'', {}, None, {}, {}, set()
     if SRC.get('transplants'):
         load = BANK_DATA(SRC['bank']) + TRANSPLANT_AT; wanted = []
         for mname, slot in SRC['transplants']:
@@ -291,7 +331,13 @@ def main():
         tz = SRC.get('terrain'); tdat = ()
         if tz:
             wanted += [(tz['module'], e) for e in tz['slots'].values()]; tdat = [(tz['module'],) + tuple(tz['data'])]
-        tblob, tnew, trep = transplant.build(a.work, tag, wanted, load, data=tdat)
+        for mname, slot in SRC.get('force_transplants', ()):     # replace the address map's pairing
+            mp = os.path.join(a.work, tag, mname + '.BIN'); md = open(mp, 'rb').read()
+            mb = int(open(mp + '.setup').read().split()[1], 16)
+            entry = struct.unpack_from('>I', md, 12 * slot + 8)[0]; wanted.append((mname, entry))
+            tcall[mb + 12 * slot] = entry; tforce.add(mb + 12 * slot)
+        tblob, tnew, trep = transplant.build(a.work, tag, wanted, load, data=tdat,
+                                             force={e for m_, e in SRC.get('force_copy', ())})
         tslots = {k: tnew[e] for k, e in tz['slots'].items()} if tz else {}
         tcall = {stub: tnew[e] for stub, e in tcall.items()}
         for (mname, slot), addr in SRC.get('native', {}).items():
@@ -326,8 +372,11 @@ def main():
                 for ref in rj.get('refs', []):
                     if ref['status'] == 'unmapped' and int(ref['src'], 16) in tdata:     # a data slot: its copy
                         struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, tdata[int(ref['src'], 16)]); tc += 1; continue
+                    v = int(ref['src'], 16)
+                    if ref['where'] == 'code' and v in tforce:   # a mapping the address map got wrong: the source's own
+                        struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, tcall[v]); tc += 1; continue
                     if ref['status'] != 'unmapped' or ref['where'] != 'code' or 'call' not in ref['roles']: continue
-                    v = int(ref['src'], 16); nv = tcall.get(v, tnoop if ref['kind'] == 'slot' else None)
+                    nv = tcall.get(v, tnoop if ref['kind'] == 'slot' else None)
                     if nv is None: continue
                     struct.pack_into('>I', d, int(ref['at'], 16) - X1BASE, nv)
                     if nv == tnoop: tn += 1; rep.append(f'  {x1n}: call {v:08X} ({ref["module"]} {ref["method"]}) -> stub')
@@ -407,7 +456,15 @@ def main():
         o = gfx['alias'] - base7; e = o
         while m7[e] != 0xFF: e += 2
         g_alias = m7[o:e + 2]
-        g_hud = m7[gfx['hud'] - base7:gfx['hud'] - base7 + 0x300] if gfx.get('hud') else b''
+        g_hud = m7[gfx['hud'] - base7:gfx['hud'] - base7 + 0x300] if isinstance(gfx.get('hud'), int) else b''
+        if gfx.get('hud') == 'by name':                 # no HUD figures in the source: S3's of the same monster
+            s3b = x5lib.X5(s3x5['X5SAMPLE.BIN'], 'X5SAMPLE.BIN').strings; srcb = banks[SRC['names_bank'][0]].strings
+            txt = lambda x: x5lib.codes_to_text(x)
+            g_hud, nh, miss = hud_by_name(a.work, alias_pairs(m7, base7, gfx['alias']),
+                                          [txt(srcb[SRC['names'] + k]) for k in range(SRC['monsters'])],
+                                          [txt(s3b[S3_MONSTER_NAMES + k]) for k in range(212)], SRC['monsters'])
+            rep.append(f'HUD figures: {nh} alias indices point at the S3 figure of the same monster; no S3 monster named '
+                       + ', '.join(miss))
         g_sets = m7[gfx['sets'] - base7:gfx['sets'] - base7 + 0x300] if gfx.get('sets') else b''
         for i in gfx.get('files', ()):                      # S2's ENEMY*.CHP ride along (also as sprite sheets)
             if i not in s2ids and i in s2meta and shared(i) is None:

@@ -36,7 +36,21 @@ def ctx(n):
     return [n] + ([m for m in FIELD if m != n] if n not in ('X007', 'X011', 'X012', 'X013', 'X014', 'X015') else []) +         ['1ST', 'X001', 'X002', 'X003', 'X004', 'X005', 'X006']
 
 
-def build(work, src, wanted, load_addr, min_conf=0.6, data=()):
+S1_HDR = (0x0605F000, 31)            # S1 scene header: base, entries (battle 31, field 7)
+
+
+def header_addr(v, module):
+    """an S1 scene-header address -> the same slot in S3's layout (s1layout's maps), else None"""
+    import s1layout
+    base, n = S1_HDR
+    if not base <= v < base + 12 * n: return None
+    k, r = divmod(v - base, 12)
+    battle = module in ('X007', 'X011', 'X012', 'X013', 'X014', 'X015')
+    m = s1layout.BATTLE_MAP if battle else s1layout.FIELD_MAP
+    return s1layout.S3_BASE + 12 * m[k] + r if k in m else None
+
+
+def build(work, src, wanted, load_addr, min_conf=0.6, data=(), force=()):
     xl = Xlate.load(os.path.join(work, 'port', f'xlate_{src}_S3.json'))
     mods = _modules(work, src); parsed = {}
     def module_of(a, prefer=None):
@@ -64,9 +78,11 @@ def build(work, src, wanted, load_addr, min_conf=0.6, data=()):
             if sz != 4: continue
             v = m.l(a)
             if lo <= v < hi or v in info or not is_ram(v) or any(dl <= v < dh for dm, dl, dh in data): continue
+            if src == 'S1' and header_addr(v, n) is not None: continue
+            vm = module_of(v, n)
+            if v in force and vm: todo.append((vm, v)); continue
             h = xl.translate(v, ctx(n))
             if h.dst is not None and h.conf >= min_conf: continue
-            vm = module_of(v, n)
             if vm and v in funcs(vm).funcs and xl.fn.get(vm, {}).get(v, (None,))[0] is None: todo.append((vm, v))
     blob = bytearray(); new = {}
     for e in order:                                 # place: same alignment modulo 4
@@ -98,6 +114,7 @@ def build(work, src, wanted, load_addr, min_conf=0.6, data=()):
             if lo <= v < hi: nv = at + (v - lo)
             elif moved(v) is not None: nv = moved(v)
             elif not is_ram(v): continue                # a constant
+            elif src == 'S1' and header_addr(v, n) is not None: nv = header_addr(v, n)
             else:
                 h = xl.translate(v, ctx(n))
                 nv = h.dst if h.dst is not None and h.conf >= min_conf else None
