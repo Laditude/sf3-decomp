@@ -26,12 +26,34 @@ from beetle import load
 from nav import sheet
 
 CRASH = [(0x0601056C, 0x060105A0, 'error loop'), (0x06010610, 0x06010636, 'undefined instruction')]
+ENUM, JOIN, BENCH = 0x0602A0F0, 0x0602A114, 0x0602A12C   # X002: list force (mode, out), join, active -> reserve
+
+
+def join_force(blob, ids):
+    """Bench every active member, then join `ids` (active while fewer than 12 are): the calls run in
+    sh2emu on the state and their memory writes are replayed into it (S2 battles deploy S2's
+    characters only, so a test from an S3 save needs S2's force)."""
+    tmp = os.path.join(tempfile.gettempdir(), 'smoke_join.bin'); open(tmp, 'wb').write(blob)
+    c, _ = load(tmp)
+    writes = []
+    c.write_hook = lambda adr, n, v: writes.append((adr, n, v))
+    buf = 0x060FD000
+    n = c.call(ENUM, 1, buf)
+    for k in [c.rw(buf + 2 * i) for i in range(n)]:
+        if k < 60: c.call(BENCH, k)
+    for k in ids: c.call(JOIN, k)
+    final = {}
+    for adr, n_, v in writes:
+        if 0x06000000 <= adr < 0x06100000 and not 0x060FC000 <= adr < 0x06100000:   # not the stack / scratch
+            for i in range(n_): final[adr + i] = (v >> (8 * (n_ - 1 - i))) & 0xFF
+    return patch(blob, [(adr, bytes([b])) for adr, b in sorted(final.items())])
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('state'); ap.add_argument('build'); ap.add_argument('scenes')
     ap.add_argument('--frames', type=int, default=480); ap.add_argument('--out'); ap.add_argument('--only'); ap.add_argument('--portal')
+    ap.add_argument('--join', help='bench the active members and join these character ids (e.g. S2 battles: 20,21,...)')
     a = ap.parse_args()
     out = a.out or os.path.join(os.path.dirname(a.scenes), 'smoke'); os.makedirs(out, exist_ok=True)
     js = json.load(open(a.scenes, encoding='utf-8'))
@@ -52,6 +74,9 @@ def main():
         p = os.path.join(out, 'portal.png'); h.screenshot(p)
         blob = h.state_bytes()
         print(f'portal {a.portal}: now scene {h.r16(gs + 0x10)}', flush=True)
+    if a.join:                                                      # a scenario's own force for its battles
+        blob = join_force(blob, [int(x, 0) for x in a.join.split(',')])
+        print('force: benched the active members, joined', a.join, flush=True)
     res, shots = [], []
     for r in rows:
         h.load_state(blob); h.run(2)
@@ -65,7 +90,7 @@ def main():
             h.run(1)
             if f in (a.frames // 2, a.frames - 1):
                 p = os.path.join(out, f's{r["scene"]}_{f:04d}.png'); h.screenshot(p); pair.append(p)
-        tmp = os.path.join(tempfile.gettempdir(), 'smoke_state.bin'); h.save_state(tmp)
+        tmp = os.path.join(out, f's{r["scene"]}.state'); h.save_state(tmp)       # kept for inspection
         c, s = load(tmp)
         crash = next((n for lo, hi, n in CRASH if lo <= c.pc <= hi), '')
         e = dict(scene=r['scene'], note=r.get('note', ''), pc=f'{c.pc:08X}', crash=crash,

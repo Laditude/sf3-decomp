@@ -445,6 +445,14 @@ unmapped literal). What battles needed:
   force), and the test enters S2 battles from an S3 save whose force is Julian's. Not a port bug; the
   smoke test needs an S2 force (S2 characters joined) to show S2 battles, and the campaign will
   have to decide which force fights S2's battles when coming from S3.
+  `emu/smoke_scenes.py --join 20,21,...` benches the active members and joins S2's characters (X002
+  0x0602A12C / 0x0602A114 run in sh2emu, their writes replayed into the state). With that, S2's
+  characters 20–29 deploy and the intro shows Medion's group, **but after the intro the screen is
+  still black** with an empty VDP1 list: X012's battle renderer draws nothing, while X022 drew the
+  intro on the same map. S3 battles entered the same way render, so the difference is in S2's battle
+  data — first suspect: the battle MPD's chunks that S3's battle renderer reads (only the header is
+  converted), then the S2 CHR/models. Next step: diff X012's render-setup reads between an S3 battle
+  and this one.
 - Smoke test of all 53 S2 battles (3,000 frames each, confirm tapped): **2 faults**, battle 207
   (scene code walking a map model table via the MPD-flag path to 0x060A000C) and battle 228 (jump to
   0x00620063); 31 were still on a dark loading/intro screen at frame 3,000, which says nothing
