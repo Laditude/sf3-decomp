@@ -2,10 +2,11 @@
 
 ## 12 Oct 2026 (overnight session)
 
-### Done and installed (Custom Mods: SF3X build 21, four variants)
+### Done and installed (Custom Mods: SF3X build 22, four variants)
 
 | Build | What | Checked |
 |---|---|---|
+| 22 | **First Scenario 2 content running on the S3 engine** (`docs/PORT_S2.md` §6–7). The S2 town of Balsamo (12 scenes: town, houses, shops, church, HQ) is ported by `tools/port/port_scenes.py`: retargeted code, S3-layout dialogue banks with renumbered message ids, MPD header converter, warps renumbered. SF3X adds loader thunks so ported scenes load their own files by S2 id (port map in the data file). | Beetle: the town's opening cutscene plays with correct S2 dialogue and portraits, walking/inspecting works, church and HQ load; every warp resolves to the right scene; test_states.py 22/22. |
 | 14 | **Battle 2 hang fixed.** The end of every battle (won or lost) listed the force into a 60-entry stack buffer; with 60 members the list's end mark overwrote the return address (→ 0xFFFFAF92). Five callers (X002, X008 ×4) now get a capped list. Same latent bug in the PD. | Beetle from your state 5: boss defeated (victory scenes) and battle lost (church) both run on; build 13 crashes at the same point. |
 | 15 | **Classes beyond 107** (`docs/CLASSES.md`). The game's class stays in record +0x78 (all rules unchanged); the class shown lives in +0x72 (proven unused). 27 name displays read it; names for 0x6B–0xFF come from `classes_ext.json`. 149 new ids available. | Beetle: battle HUD reads "Julian Swordmaster L5" with the test roster; test_states.py. |
 | 21 | **Monster-look characters' specials** use the normal attack animation (their combat model is the monster's, without weapon-slot special animations), as monsters' new specials already did. | test_states.py 21/21. |
@@ -33,10 +34,8 @@ Both new configs only contain placeholders marked `"test"` (test-roster builds o
   test discs; `emu/nav.py` scripts inputs.
 
 ### In progress
-- **S2 → S3 scene retargeting prototype** (agent): address translation table + retarget tool,
-  `tools/port/`, `docs/PORT_S2.md`.
-- **Dialogue banks** (agent): X5 format across S1/S2/S3/PD, shared vs scene ranges, an encoder,
-  `tools/text/`, `docs/TEXT_BANKS.md`.
+- **S2 port:** flag/location census for the merged flag space, then the S2 overworld and battles
+  (`docs/PORT_S2.md` §8).
 
 ### Waiting on you (none of it blocks)
 - The class list (names, tiers, characters); the specials you want.
