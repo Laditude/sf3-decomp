@@ -373,7 +373,31 @@ What the port needed beyond §6:
   battles and monster banks.
 - The debug banner names scenes past 168 from a 169-entry table (debug mode only).
 
-## 8. Recommended next step
+## 8. All S2 field scenes, as scenario bank 2 (build 23)
+
+The merged numbering of §7 cannot handle scene numbers and flag ids that scene code holds in 8-bit
+immediates (`mov #47,r1` before writing game state +0x10, flag ids below 128 for X002 slots 12–14).
+So S2 keeps its own numbers in **scenario bank 2** (`docs/BANKS.md`): `port_scenes.py` no longer
+renumbers warps or scenes, and writes all 206 S2 rows as bank 2 (a row not ported uses the files of
+`--fallback-row`).
+
+    python -I retarget.py WORK <every S2 field X1>
+    python -I port_scenes.py WORK --rows <153 field rows> --fallback-row 62 --out WORK/port/S2bank
+    python -I build_sf3x.py <S3 disc> OUT --test-roster --port WORK/port/S2bank/scenes.json
+    python -I make_image.py <S3 cue> Work/images/s2bank <OUT patcher folder> <debug patch> WORK/port/S2bank/mod
+    python -I smoke_scenes.py Work/images/s2bank <field state> <OUT patcher folder> WORK/port/S2bank/scenes.json --portal 0x1C2
+
+- **Ported:** 148 of the 153 non-battle rows (the 5 skipped use the special name bank X5JINMEI:
+  opening, dream, ending). 463 files added (directory 1649 entries: the 4 MB cart's 4096-entry table).
+- **Smoke test** (`emu/smoke_scenes.py`): portal 0x1C2 from the S3 field state into bank 2, then each
+  scene by its own S2 number, 480 frames with the confirm button tapped. **148 scenes, no crash, no
+  missing file.** S2's opening scene 46 hands over to 47 by its own script. 130 end on a visible scene
+  (towns, harbour, ship deck, churches, HQs, castle, the sea); 15 show the player on a dark map
+  (dark rooms or entry 0 not being a real entrance), 3 stay black (49 SAR_W, 105 STAMPN, 141 S_WJI5).
+- The same smoke test with §7's merged numbering also passed (no crash), but there S2's opening
+  jumped to S3 scene 47, which is the problem banks solve.
+
+## 9. Recommended next step
 
 1. **Flag and location-id census** of both discs (the r4 lists of X002 slots 12/13/14, warp
    tables), to design the merged flag space. Ported towns cannot keep their state without it.

@@ -2,10 +2,11 @@
 
 ## 12 Oct 2026 (overnight session)
 
-### Done and installed (Custom Mods: SF3X build 22, four variants)
+### Done and installed (Custom Mods: SF3X build 23, four variants)
 
 | Build | What | Checked |
 |---|---|---|
+| 23 | **Scenario banks** (`docs/BANKS.md`): each scenario keeps its own scene numbers and event flags; portals (scene numbers 0x1C0+, `campaign.json`) cross between them; flags swap per bank except the shared system range 0x100–0x1FF (engine flag census); bank state saved with the game. **All 148 non-battle S2 scenes ported** as bank 2. | Beetle smoke test (`emu/smoke_scenes.py`): 148 S2 scenes entered from S3 through a portal, no crash, no missing file; test_states.py 24/24 (portal round trip with flags). |
 | 22 | **First Scenario 2 content running on the S3 engine** (`docs/PORT_S2.md` §6–7). The S2 town of Balsamo (12 scenes: town, houses, shops, church, HQ) is ported by `tools/port/port_scenes.py`: retargeted code, S3-layout dialogue banks with renumbered message ids, MPD header converter, warps renumbered. SF3X adds loader thunks so ported scenes load their own files by S2 id (port map in the data file). | Beetle: the town's opening cutscene plays with correct S2 dialogue and portraits, walking/inspecting works, church and HQ load; every warp resolves to the right scene; test_states.py 22/22. |
 | 14 | **Battle 2 hang fixed.** The end of every battle (won or lost) listed the force into a 60-entry stack buffer; with 60 members the list's end mark overwrote the return address (→ 0xFFFFAF92). Five callers (X002, X008 ×4) now get a capped list. Same latent bug in the PD. | Beetle from your state 5: boss defeated (victory scenes) and battle lost (church) both run on; build 13 crashes at the same point. |
 | 15 | **Classes beyond 107** (`docs/CLASSES.md`). The game's class stays in record +0x78 (all rules unchanged); the class shown lives in +0x72 (proven unused). 27 name displays read it; names for 0x6B–0xFF come from `classes_ext.json`. 149 new ids available. | Beetle: battle HUD reads "Julian Swordmaster L5" with the test roster; test_states.py. |

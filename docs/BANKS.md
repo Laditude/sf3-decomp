@@ -28,8 +28,17 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
 - **Flags.** Event flags are a 512-byte bit array at 0x06030FA0 (flag n: byte n >> 3, bit
   1 << (n & 7); X002 slots 12/13/14). On a bank change the live array is stored as the old bank's
   and the new bank's array is loaded. The flags in `campaign.json` `shared_flags` keep their values
-  across the change: the S3 system flags 0x103 (in battle), 0x110–0x113 and 0x13E so far. A flag
-  census of all four discs will settle the shared list.
+  across the change (0x100–0x1FF, below).
+- **Flags the engine clears itself.** On every scene entry X002 (0x0602D088) clears flags
+  0x200–0x2FF; when the scene's location id (scene row column 0) differs from the previous scene's,
+  it also clears 0x300–0x37F, sets 0x12F and resets the place-name cycle. Location ids are per
+  scenario, so a bank change marks the previous location unknown (0x060303DC = -1): the first scene
+  of the new bank always counts as a new location.
+- **Engine flag census** (static scan of every engine module's calls to X002 slots 12–14 with a
+  constant id): S3 uses 129 flags, S2 86, almost all in 0x100–0x17F with the same ids in both
+  engines (in battle 0x103, menus, chapter state), so **0x100–0x1FF is shared**. Others the engine
+  touches: 0x200–0x2FF (scene-local, see above), and X031/X033's character-join flags 0x405–0x951
+  (story: per bank).
 - **Saving.** The current bank (persistent block +0x6000) and the inactive banks' flags
   (+0x6100, 4 × 512 bytes) are part of SF3X's persistent block, which the compressed save stores
   with the game. After a save is read or a new game starts, `bank_apply` points the scene table at
@@ -53,8 +62,8 @@ opening plays. Entered from bank 2, the ported S2 scenes run under their own S2 
 
 ## Still to do
 
-- Flag census, then the real shared-flag list (and whether some flags map between scenarios rather
-  than being shared).
-- Location ids and music ids per bank (the scene rows keep each scenario's values; the engine reads
-  location ids for place names and music ids for its sound table).
+- Story flags that should carry between scenarios (e.g. a character's fate) map via portals' scripts
+  or a mapping list, once the campaign is laid out.
+- Music ids per bank: the scene rows keep each scenario's music ids, which the S3 sound table reads
+  as S3 tracks (`docs/MUSIC_AUDIT.md`). Location ids need nothing more (see above).
 - Debug mode's scene select and banner know bank 0 only.
