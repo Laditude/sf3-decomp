@@ -131,7 +131,10 @@ model limitation. A battle message that embeds a special's name (text code 7, e.
 hooks both readers (`sf3x_msg_open2`, `sf3x_msg_byte2`); class names in messages (text code 0x13,
 e.g. promotion messages) had the same problem and are fixed with it. `sp_slot` still gives a
 monster the normal attack animation where its own slot held no special, since a monster's model
-only has the special animations of the specials it really has.
+only has the special animations of the specials it really has; since build 21 characters with a
+monster's look (whose combat model is the monster's) always use the normal attack animation for
+specials. Effect overlays that wait for an animation event the animation lacks (projectile types:
+Sonic Wave, Dimension, ...) still stall the combat scene: the editor must test or flag those pairs.
 
 **Not yet seen live:** a party character firing a new special in Beetle (the test battle had no
 target in Julian's reach). Do this with one of the saves you're collecting, or a debug battle.
