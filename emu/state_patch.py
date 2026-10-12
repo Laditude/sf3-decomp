@@ -1,0 +1,177 @@
+"""Edit Beetle/Mednafen save states: write bytes into work RAM or the RAM cartridge, or move a
+state onto another SF3X build.
+
+    from state_patch import load_blob, patch, upgrade
+    blob = upgrade(load_blob('x.state'), 'patches/sf3x/out/b13t0', debug=True, image='b13 (Track 1).bin')
+    host.load_state(blob)          # emu/libretro_host.py, with that disc image loaded
+
+upgrade() installs a build into a state saved on another build: the SF3X data file into the
+cartridge, the WRAM code block, the character-table pointer, and the build's .DFR edits for every
+module and scene file that is in memory at the time (recognised by its original header). The
+module's own variables are left alone. debug=True also sets the debug flag (0x06023A1E).
+image= re-points GFS's cached directory (file FADs and sizes) at the disc the state will run with;
+without it, any file whose sectors moved between the two builds loads garbage.
+"""
+import os, sys, struct
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
+
+REGIONS = [  # (section, variable, base address, size); all stored as little-endian 16-bit words
+    ('MAIN', 'WorkRAMH', 0x06000000, 0x100000), ('MAIN', 'WorkRAML', 0x00200000, 0x100000),
+    ('CART_EXTRAM', 'LO', 0x02400000, 0x200000), ('CART_EXTRAM', 'HI', 0x02600000, 0x200000)]
+DISC = 'P:/Projects/Modding - SF3 Project/SF3Sync/GS-9203_V1.001.bin'
+BASES = {'1ST.BIN': 0x06004000, 'X001.BIN': 0x060F6000, 'X002.BIN': 0x0602A000, 'X003.BIN': 0x06036800,
+         'X007.BIN': 0x06054500, 'X008.BIN': 0x06054500, 'X011.BIN': 0x06068000, 'X012.BIN': 0x06070000,
+         'X013.BIN': 0x06080000, 'X014.BIN': 0x06088000, 'X015.BIN': 0x0609D800, 'X017.BIN': 0x06088000,
+         'X021.BIN': 0x06068000, 'X024.BIN': 0x0028C000, 'X026.BIN': 0x06078000, 'X031.BIN': 0x0604C800,
+         'X032.BIN': 0x06088000, 'X033.BIN': 0x06078000, 'X044.BIN': 0x06078000}
+SCENE_BASE = 0x0605E000
+
+
+def load_blob(path):
+    d = open(path, 'rb').read()
+    if d[:7] == b'RASTATE':
+        p = 8
+        while p + 8 <= len(d):
+            tag, ln = d[p:p + 4], struct.unpack('<I', d[p + 4:p + 8])[0]
+            if tag == b'MEM ': return d[p + 8:p + 8 + ln]
+            p += 8 + ((ln + 7) & ~7)
+    return d
+
+
+def offsets(blob):
+    """(section, variable) -> (offset of the data in blob, size)"""
+    assert blob[:8] == b'MDFNSVST'
+    p, out = 32, {}
+    while p + 36 <= len(blob):
+        name = blob[p:p + 32].rstrip(b'\0').decode('latin1'); ln = struct.unpack('<I', blob[p + 32:p + 36])[0]
+        q, end = p + 36, p + 36 + ln
+        while q < end:
+            nl = blob[q]; vn = blob[q + 1:q + 1 + nl].decode('latin1')
+            vs = struct.unpack('<I', blob[q + 1 + nl:q + 5 + nl])[0]
+            out[(name, vn)] = (q + 5 + nl, vs); q += 5 + nl + vs
+        p = end
+    return out
+
+
+def _locate(offs, addr, n):
+    a = addr & 0x1FFFFFFF if addr >= 0x20000000 else addr
+    for sec, var, base, size in REGIONS:
+        if base <= a and a + n <= base + size:
+            o, s = offs[(sec, var)]
+            return o, a - base
+    raise ValueError(f'{addr:08X}+{n} is not in work RAM or the cartridge')
+
+
+def read(blob, addr, n, offs=None):
+    offs = offs or offsets(blob)
+    o, rel = _locate(offs, addr, n)
+    s, e = rel & ~1, (rel + n + 1) & ~1
+    raw = bytearray(blob[o + s:o + e]); raw[0::2], raw[1::2] = raw[1::2], raw[0::2]
+    return bytes(raw[rel - s:rel - s + n])
+
+
+def patch(blob, writes):
+    """writes: [(address, bytes)] -> new blob"""
+    b = bytearray(blob); offs = offsets(blob)
+    for addr, data in writes:
+        o, rel = _locate(offs, addr, len(data))
+        s, e = rel & ~1, (rel + len(data) + 1) & ~1
+        cur = bytearray(b[o + s:o + e]); cur[0::2], cur[1::2] = cur[1::2], cur[0::2]
+        cur[rel - s:rel - s + len(data)] = data
+        cur[0::2], cur[1::2] = cur[1::2], cur[0::2]
+        b[o + s:o + e] = cur
+    return bytes(b)
+
+
+def _dfr(path):
+    out = []
+    for ln in open(path, encoding='utf-8-sig'):
+        f = [x.strip() for x in ln.split(';')[0].split(',')]
+        if len(f) == 3 and f[1]: out.append((int(f[0], 16), bytes.fromhex(f[1]), bytes.fromhex(f[2])))
+    return out
+
+
+def find_gfs_dir(blob, files, offs=None):
+    """Address of GFS's directory table in work RAM-H: 12-byte GFS_DIR_ID records
+    (FAD, size, unit, gap, fn, atr) indexed by file id. Found by matching runs of file sizes."""
+    offs = offsets(blob) if offs is None else offs
+    ram = read(blob, 0x06000000, 0x100000, offs)
+    by_id = {e['dirindex']: e['size'] for e in files}
+    ids = sorted(i for i in by_id if i + 2 in by_id and i + 1 in by_id)
+    for k in ids[len(ids) // 3::7][:20]:          # a few probes from the middle of the directory
+        pat = struct.pack('>I', by_id[k])
+        o = ram.find(pat)
+        while o >= 0:
+            if (o - 4) % 4 == 0 and all(ram[o + 12 * j:o + 12 * j + 4] == struct.pack('>I', by_id[k + j]) for j in (1, 2)):
+                base = 0x06000000 + o - 4 - 12 * k
+                hits = sum(ram[base - 0x06000000 + 12 * i + 4:base - 0x06000000 + 12 * i + 8] == struct.pack('>I', s)
+                           for i, s in by_id.items() if 0 <= base - 0x06000000 + 12 * i + 8 <= len(ram))
+                if hits >= 0.8 * len(by_id): return base
+            o = ram.find(pat, o + 1)
+    return None
+
+
+GFS_HANDLE = 0xA8   # bytes in one GFS file handle (fid, FAD, size, attributes, then the stream's FADs)
+
+
+def gfs_dir_writes(blob, image, offs=None):
+    """Writes that point GFS at `image`: its cached directory (FAD = LBA + 150, size per file id)
+    and every open file handle (fid, FAD, size, then absolute FADs of the stream), whose FADs move
+    by the file's shift. A state saved with one disc build otherwise reads the wrong sectors when
+    run with another (S3 keeps ENEMY.CHP and the combat-model files open through a battle)."""
+    from iso import Iso
+    offs = offsets(blob) if offs is None else offs
+    files = [e for e in Iso(image).walk() if 'dirindex' in e]
+    base = find_gfs_dir(blob, files, offs)
+    if base is None: raise RuntimeError('GFS directory table not found in work RAM')
+    ram = read(blob, 0x06000000, 0x100000, offs)
+    writes, handles = [], 0
+    for e in files:
+        a = base + 12 * e['dirindex'] - 0x06000000
+        old_fad, old_size = struct.unpack_from('>II', ram, a)
+        new_fad = e['lba'] + 150
+        writes.append((base + 12 * e['dirindex'], struct.pack('>II', new_fad, e['size'])))
+        if old_fad == new_fad or not old_fad: continue
+        key, end = struct.pack('>III', e['dirindex'], old_fad, old_size), old_fad + (old_size + 0x7FF) // 0x800
+        h = ram.find(key)
+        while h >= 0:
+            if h % 4 == 0 and not base - 0x06000000 <= h < base - 0x06000000 + 12 * (len(files) + 2):
+                handles += 1
+                for w in range(h + 4, min(h + GFS_HANDLE, len(ram) - 3), 4):
+                    v = struct.unpack_from('>I', ram, w)[0]
+                    if old_fad <= v <= end: writes.append((0x06000000 + w, struct.pack('>I', v - old_fad + new_fad)))
+            h = ram.find(key, h + 1)
+    return base, writes, handles
+
+
+def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
+    """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
+    from iso import Iso
+    sf3x_bin = sf3x_bin or os.path.join(HERE, '..', 'patches', 'sf3x', 'bin')
+    iso = Iso(disc); files = {e['name']: e for e in iso.walk()}
+    offs = offsets(blob)
+    df = open(os.path.join(out_dir, 'BIBLIOGR.TXT'), 'rb').read()
+    writes = [(0x02431000, df), (0x060F9300, open(os.path.join(sf3x_bin, 'sf3x_wram.bin'), 'rb').read()),
+              (0x060367EC, struct.pack('>I', 0x02431000 + struct.unpack('>I', df[0x0C:0x10])[0]))]
+    applied = []
+    for fn in sorted(os.listdir(out_dir)):
+        if not fn.endswith('.DFR'): continue
+        mod = fn[:-4]
+        base = BASES.get(mod, SCENE_BASE if mod.startswith('X1') else None)
+        if base is None or mod not in files: continue
+        e = files[mod]; head = iso.read(e['lba'], min(e['size'], 0x80))
+        ram = read(blob, base, len(head), offs)
+        if sum(x == y for x, y in zip(head, ram)) < len(head) * 0.9: continue     # not in memory now
+        recs = _dfr(os.path.join(out_dir, fn))
+        if mod == 'X001.BIN':      # the SF3X block (0x6E8-) holds run-time tables filled at boot
+            recs = [r for r in recs if r[0] < 0x6E8]   # (items, icons); its code is written above
+        writes += [(base + o, new) for o, old, new in recs]; applied.append(mod)
+    if debug: writes.append((0x06023A1E, b'\x01'))
+    gfs = ''
+    if image:
+        base, w, n = gfs_dir_writes(blob, image, offs); writes += w
+        gfs = f'; GFS directory at {base:08X} and {n} open file handles re-pointed'
+    if verbose: print('state upgraded: data file, WRAM code; module edits for', ', '.join(applied) or 'none',
+                      '; debug on' if debug else '', gfs)
+    return patch(blob, writes)
