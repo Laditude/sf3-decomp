@@ -2,12 +2,14 @@
 
 ## 12 Oct 2026 (overnight session)
 
-### Done and installed (Custom Mods: SF3X build 16, four variants)
+### Done and installed (Custom Mods: SF3X build 18, four variants)
 
 | Build | What | Checked |
 |---|---|---|
 | 14 | **Battle 2 hang fixed.** The end of every battle (won or lost) listed the force into a 60-entry stack buffer; with 60 members the list's end mark overwrote the return address (→ 0xFFFFAF92). Five callers (X002, X008 ×4) now get a capped list. Same latent bug in the PD. | Beetle from your state 5: boss defeated (victory scenes) and battle lost (church) both run on; build 13 crashes at the same point. |
 | 15 | **Classes beyond 107** (`docs/CLASSES.md`). The game's class stays in record +0x78 (all rules unchanged); the class shown lives in +0x72 (proven unused). 27 name displays read it; names for 0x6B–0xFF come from `classes_ext.json`. 149 new ids available. | Beetle: battle HUD reads "Julian Swordmaster L5" with the test roster; test_states.py. |
+| 18 | **More than 169 scenes**: the scene load table moves to the cart (game rows copied at boot + rows from `scenes_ext.json`); X002 reads it through one pointer, scene numbers are 16-bit. The 1300-file directory step moved into cart code (`cart/boot.c`). | Beetle: jumping to scene 169 (test row = copy of scene 5) loads Battle 2 exactly as scene 5. |
+| 17 | **More than 1300 files** (`docs/DISC_BUDGET.md`): with a 4 MB cart, SF3X's boot re-reads the root directory into a 4096-entry table on the cart when the game's 1300 are full. | Beetle: 1406-entry test disc boots and loads file 1405; normal disc untouched. |
 | 16 | **Specials 0x100–0x1FF** (`docs/SPECIALS.md` §6). Definitions + overrides (character/class, weapon item, monster) in `specials_ext.json`; five X013 hooks; names via the same text extension. | test_states.py 18/18; Beetle: the game picked special 0x100 through the hooks. |
 
 Both new configs only contain placeholders marked `"test"` (test-roster builds only): classes
@@ -31,8 +33,6 @@ Both new configs only contain placeholders marked `"test"` (test-roster builds o
   `tools/port/`, `docs/PORT_S2.md`.
 - **Dialogue banks** (agent): X5 format across S1/S2/S3/PD, shared vs scene ranges, an encoder,
   `tools/text/`, `docs/TEXT_BANKS.md`.
-- **File-count limit** (me): directory table on the cartridge, re-read by SF3X's boot after the
-  cartridge is set up (no 1ST.BIN code cave needed).
 
 ### Waiting on you (none of it blocks)
 - The class list (names, tiers, characters); the specials you want.
