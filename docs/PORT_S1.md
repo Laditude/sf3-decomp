@@ -227,7 +227,12 @@ paths +0x104A, spawn points +0x130A (72 x 4), 0x142A bytes (S3 52 slots: +0xA9A,
     and 27 (map surface/cell edits; 12, 14, 27 byte-identical on S3, 11 the same algorithm).
   - 107: X007's object placement (0x0605B67C, through SF3X's x007_place) faults on its list; the
     scene's own call passes a valid list, so the bad call comes from another path.
-  - 108 (1ST 0x06010E66) and 114 (X012 0x06074040): not looked at yet.
+  - 114: faults at its first combat (attack) scene, frame ~4480: while the engine loads a monster
+    combat model (X8PC805, S3's model for that alias index), the battle scene's memory
+    (0x0605E000..) is filled with 0xFF, and X012 then reads the placement root (header slot 3) as
+    0xFFFFFFFF. Combat scenes are the next S1 battle item: the battles that "run" may simply not
+    reach an attack in 6000 frames.
+  - 108 (1ST 0x06010E66): not looked at yet.
 - Combat (attack) scenes: S1's monsters show S3's model for the same alias index; S1's battle
   backgrounds (X4EN bitmaps) and combat stage numbers (X2ST, S1 100-112) collide with S3's
   (`S1_S2_GAPS.md` C); the same model question is open for S2.
