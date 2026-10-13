@@ -2,7 +2,7 @@
 (bank 3) and Scenario 1 field scene (bank 1, docs/PORT_S1.md).
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
-                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,fixes,video,image]
+                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,music,sf3x,fixes,video,image]
                                [--keep-videos]
 
 WORK: a folder outside the repository (receives game data extracted from your discs). OUT_IMAGE:
@@ -21,6 +21,8 @@ Steps (each skipped when its output exists, unless named in --steps):
   scenes    tools/scenes/build_scenes.py WORK/scenes (the event compiler: scenes/), after the ports' files
   fixes     tools/fixes/build_fixes.py WORK/build/fixes: SF3Sync's own versions of the fixes and options
             it carries from other patch sets (PD portraits, ...), made from the player's discs
+  music     tools/music/stha.py WORK/build/music --stha STHA: Shining the Holy Ark's songs as new music
+            ids 0x48.. (only with the player's StHA disc; build_sf3x.py gets --music and the files' first id)
   video     tools/video/placeholders.py WORK/build/video/GS-9203: S3's opening and ending movies as
             generated black clips, X1ENDING's clip offsets (not with --keep-videos)
   image     emu/make_image.py <S3 cue> OUT_IMAGE <SF3X Engine (Test Roster)/GS-9203> [debug patch]
@@ -67,6 +69,8 @@ def main():
     ap.add_argument('--s3-src', default=x5lib.DISCS['S3']); ap.add_argument('--test-roster', action='store_true')
     ap.add_argument('--debug-patch'); ap.add_argument('--steps', default='')
     ap.add_argument('--keep-videos', action='store_true', help="S3's own movies (no placeholders)")
+    ap.add_argument('--stha', default=os.path.join(ROOT, '..', 'Shining the Holy Ark (USA).bin'),
+                    help="the player's Shining the Holy Ark disc (its music; skipped when absent)")
     a = ap.parse_args()
     W = os.path.abspath(a.work); force = set(filter(None, a.steps.split(',')))
     port = os.path.join(HERE, 'port')
@@ -103,12 +107,21 @@ def main():
         run([os.path.join(HERE, 'scenes', 'build_scenes.py'), out, '--base-count', str(base)]
             + ([] if a.test_roster else ['--no-test']))
     outs.append(out)
+    base += len(os.listdir(os.path.join(out, 'mod')))
+    # Shining the Holy Ark's music (tools/music/stha.py), when the player has the disc: its files sort
+    # after the compiled scenes' (prefix _ZZH), so they take the ids from `base` on
+    music = os.path.join(W, 'build', 'music')
+    if a.stha and os.path.exists(a.stha):
+        if need('music', os.path.join(music, 'music.json')):
+            run([os.path.join(HERE, 'music', 'stha.py'), music, '--stha', a.stha])
+    else: music = None
     stage = os.path.join(W, 'build', 'stage')
     if need('sf3x', os.path.join(stage, 'SF3X Engine' + (' Test Roster' if a.test_roster else ''))):
         os.makedirs(stage, exist_ok=True)
         sf3x = os.path.join(ROOT, 'patches', 'sf3x')
         run([os.path.join(sf3x, 'build_sf3x.py'), a.s3_src, os.path.join(W, 'build', 'sf3x'), os.path.join(sf3x, 'items_ext.json'),
              '--patcher', stage] + sum((['--port', os.path.join(o, 'scenes.json')] for o in outs), [])
+            + (['--music', os.path.join(music, 'music.json'), '--music-base', str(base)] if music else [])
             + (['--test-roster'] if a.test_roster else []), cwd=sf3x)
     fixes = os.path.join(W, 'build', 'fixes')
     if need('fixes', os.path.join(fixes, 'report.txt')):
@@ -122,11 +135,19 @@ def main():
         if a.debug_patch: mods.append(a.debug_patch)
         if not a.keep_videos: mods.append(video)
         mods += [os.path.join(o, 'mod') for o in outs]
+        if music: mods.append(os.path.join(music, 'GS-9203'))
         cue = os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
         run([os.path.join(ROOT, 'emu', 'make_image.py'), cue, a.image] + mods)
         # every ported file must sit at the id its scene rows use: the disc's ids follow name order, so
         # each port's file prefix has to sort after the previous port's (S2 _2, PD _P, S1 _S, scenes _Z)
         ids = {x['dirindex']: x['name'] for x in Iso(a.image + ' (Track 1).bin').walk()}
+        if music:
+            js = json.load(open(os.path.join(music, 'music.json'), encoding='utf-8'))
+            names = sorted(n for x in js['songs'] for n in (x['seq'], x['ton']))
+            for i, n in enumerate(names):
+                if ids.get(base + i) != n:
+                    raise SystemExit(f'music file {n} is id {[k for k, v in ids.items() if v == n]} on the disc, '
+                                     f'expected {base + i} (build_sf3x --music-base)')
         for o in outs[:-1]:
             for line in open(os.path.join(o, 'report.txt'), encoding='utf-8'):
                 m = re.match(r'file (\d+) (\S+) \d+', line)
