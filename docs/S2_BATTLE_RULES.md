@@ -18,9 +18,14 @@ battle (hands-on), and the scene's own +0x2C swap (it restores it itself).
 **Other S2 rules (build 43):** M1 done: S3's snapshot effect immunity for ids 0x91, 0xA2, 0xA6, 0xB9,
 0xBB and 0xA4 (S3's bosses) is undone in banks 1 and 2 (`x013_snapshot` keeps those monsters' +0x9A
 high nibble as it was; S1's and S2's X013 have no such rule, the PD's has S3's). M7 done (the Kraken
-fix, at port time). M3 moot (Fiale only as an inert actor). M5 noted, not fixed: S3's Melinda check
-(0x76) would skip message 0x8C5 for S2's Masked Monk, only when its +0x46 is 1. M6 (X014 value for
-0xA3 Hedva, graphics, battle 212) not looked at.
+fix, at port time). M3 moot (Fiale only as an inert actor). M5 moot (build 46 check): S3's Melinda
+check (0x76, X013 0x060834EA / 0x060845D6) only changes which defeat message a unit with +0x46 = 1 gets
+(0x8C5 "{name} is broken..." instead of 0x8C4 "is utterly destroyed!"); S2's Masked Monk 0x76 has
++0x46 = 0 in its record, so it gets S2's message either way. M6 left as noted (cosmetic): S2's X014
+0x0608D6DC (callers 0x0608D828, 0x0608D97C) returns a per-unit pair for the combat scene next to the
+0x3DE-0x3E5 ids (likely a voice or cut-in clip): units 14 and 38 a random entry of 9 / 6 from
+0x06098EC4, monster 0xA3 Hedva the fixed 0x1333 (0x06098F00); S3's X014 has no such function, so
+Hedva's combat in battle 212 lacks it.
 
 Method: a register-tracking scan of every S2 and S3 module (Work/S2, Work/S3, linear sweep so
 jump-table code is included) for loads of game state +0x18 (battle id), +0x10 (scene), +0x103 and
