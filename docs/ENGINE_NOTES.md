@@ -325,7 +325,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the empty slot (inventory words 0), so 511 items. The extended-item index builder (0x0602C0B4)
   scans rows 0..299 only. The depot and "deals" counters (X002 0x0602C140 get / 0x0602C1A0 set:
   4-bit packed per id, byte counters for flagged items from index 0x96, 256-byte arrays) reject ids
-  above 0x12B: items 300+ cannot be stored yet.
+  above 0x12B. Build 38: X002's six wrappers (deals add/get/remove 0x0602C220/0x0602C270/0x0602C2C4,
+  storage add/get/remove 0x0602C2F8/0x0602C32C/0x0602C38C) are the only callers; their literals now
+  go to cart/force.c item_count_get/_set, which keep 4-bit counters for items 300+ per store.
 - (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past
