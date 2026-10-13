@@ -1,0 +1,13 @@
+{
+  "note": "Event compiler test: the join message (X022 11, \"{name} the {class} joins the force!\") for S3 and SF3X extension characters, one after another when the scene starts. The Aspia room of test_recruit (S3 scene 78) as scene 172, reached through test portal 0x1CA (campaign.json), entry 1.",
+  "scene": 172,
+  "base": 78,
+  "test": true,
+  "actors": [],
+  "talk": [],
+  "text": "text.txt",
+  "sources": [
+    "events.c"
+  ],
+  "on_enter": "enter_test"
+}

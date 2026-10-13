@@ -131,5 +131,16 @@ static inline void store_bind(int force, int n)    { CALL2(SF3X_API(4), force, n
 /* from now on all forces share one store holding everything (S3's united army) */
 static inline void store_merge(void)               { CALL0(SF3X_API(5)); }
 static inline int  sf3x_version(void)              { return ((s32 (*)(void))SF3X_API(7))(); }
+/* an extension character (61-126) gets its record from the roster (characters_ext.json) at `level`
+ * (below 1: 1): 0 = created, -1 = not defined (cart build 42) */
+static inline int  create_char(int chr, int level)  { return ((s32 (*)(s32, s32))SF3X_API(8))(chr, level); }
+/* a character joins with "{name} the {class} joins the force!" and the jingle; an extension
+ * character whose record is still empty is created first, at `level` */
+static inline void recruit(int chr, int level)
+{
+    u8 *r = unit(chr);
+    if (chr > 60 && r && !r[0]) create_char(chr, level);
+    join_force(chr);
+}
 
 #endif

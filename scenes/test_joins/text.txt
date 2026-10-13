@@ -1,0 +1,4 @@
+# Join messages for different kinds of character (docs/SF3X_OPEN_ISSUES.csv 2).
+@intro
+Join test: Leon, Garvin, Piper, Yasha,
+Varlant and Dongo, in that order.
