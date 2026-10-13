@@ -175,6 +175,25 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   sprite +4 = 0x42C and +28 = 0x1798, or 0x428 and -1); S3's nearest (unexported 0x06071CA8) takes a
   third argument, a colour. S1 X012 slot 47 (0x0607997C) is a battle AI search (r4-r7 and 6 stack
   arguments, a 0x23C-byte frame) with no S3 counterpart.
+- (code, verified) **Combat scenery** (X014): the stage (3D ground) and background of a combat
+  scene come from a table keyed by the battle map's file id (game state +0x1A, s16), S3 0x06099EDC:
+  16-byte records {u32 map file id, u32 stage, u16 background, u16 mode (1-3), u16 flag, u16 -1},
+  ended by -1; key 0x20 in front mode 2 reads as 0x7CF. Stage = an X2ST file's directory index, or
+  (above 0x05FFFFFF) a pointer to 8 per-terrain X2ST indexes (X2ST900-907 for open maps); the
+  default list (no record) is at 0x06099E9C. 0x06090468(key) finds the record **or returns the first
+  record** (S3: MUHASI.MPD, stage X2ST001, background 1), so every battle on a map the table does
+  not list gets that scenery; 0x060904AC(key, terrain) the stage, 0x0609050C the background, and
+  0x06090524(n) loads BTLENKEI.DAT (file 0x22) entry n (64 KB at n << 16). S2's X014 has the same
+  layout at 0x060999A0 (46 records, S2 file ids, S2's X2ST files and BTLENKEI entries). S1's X014 is
+  organised differently (per-battle X4EN bitmaps, 256 x 256 x 15-bit + 0x200); not traced yet.
+  Seen in Beetle: S1 battle 103's combats (Railhead road) play on record 0's ship deck.
+  The PD's X014 (table 0x0609A110, 11 records, BTLENKEI.DAT is file 9 there with entries 41-50)
+  keys its PD battles by 0x0608FFC0(map, battle id) = 4401-4410, stages X2ST401-410.
+- (verified) **S2's X2ST stage files do not run on S3's X014**: same container (chunk table, chunk
+  0 textures, 1 and 2 model data) and the parsing function at S3 0x06097030 is S2 0x060964B0 with
+  only addresses changed, but S2's chunk 2 starts {0x44, 0x14, 6, 0x4800} where S3's starts {0x14,
+  5, 0x3800}; S2 X2ST001 faults at X014 0x060971A2 (a pointer read from the loaded stage), S3's
+  X2ST001 on the same map runs. Not converted yet.
 - (code, verified) **X012 slot 0** (0x06070AD8; unit, ..., 5th argument a grid buffer): the movement
   and path search. It first fills the buffer with 0x1000 halfwords of 0xFFFF (8 KB, 0x0607080C), so a
   caller that passes a wrong buffer wipes 8 KB of whatever is there: S1 battle 114 called S3 X012 slot

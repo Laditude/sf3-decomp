@@ -54,7 +54,10 @@ SOURCES = {
                charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
                faces=dict(table=0x06075754, n=256, npc=0x0602CD14),   # X022 face files, X002 NPC faces
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
-               gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82))),
+               gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82)),
+               # combat scenery (X014): S2's table of stage and background per battle map, its own X2ST
+               # stages and BTLENKEI.DAT backgrounds (entries after a 0x800-byte header) ride along
+               scenery=dict(table=0x060999A0, bg='BTLENKEI.DAT', bg_skip=0x800)),
     # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
     # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
@@ -484,6 +487,35 @@ def main():
             if i in s2meta and i not in s2ids and shared(i) is None:
                 name = SRC['prefix'] + f'F{i:04X}.' + s2meta[i]['name'].rsplit('.', 1)[-1]
                 files[name] = read(i); s2ids[i] = name
+    sc = SRC.get('scenery'); scen = None
+    if sc:                                          # combat scenery (ENGINE_NOTES.md: X014 table by map file)
+        x14 = open(os.path.join(a.work, tag, 'X014.BIN'), 'rb').read(); b14 = 0x06088000
+        recs, o = [], sc['table'] - b14
+        while struct.unpack_from('>I', x14, o)[0] != 0xFFFFFFFF: recs.append(x14[o:o + 16]); o += 16
+        mpd_of = {row['mpd']: ids['mpd'] for r_, row, ids in scene_rows}
+        def scen_file(i):                           # the S3 file of the same content, or the source's added
+            if shared(i) is not None: return shared(i)
+            if not s2ids.get(i):
+                name = SRC['prefix'] + f'F{i:04X}.' + s2meta[i]['name'].rsplit('.', 1)[-1]
+                files[name] = read(i); s2ids[i] = name
+            return s2ids[i]
+        # S2's X2ST stages crash S3's X014 (a different layout after loading: to convert); until then
+        # every map gets S3's per-terrain stages (X2ST900-907, S3's default list), S2's own backgrounds
+        s3x14 = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read()
+        s3generic = list(struct.unpack_from('>8I', s3x14, 0x06099E9C - b14))
+        keep = []
+        for rec in recs:
+            key, stage = struct.unpack_from('>II', rec)
+            if key not in mpd_of: continue          # a map no ported scene uses
+            if sc.get('own_stages'):
+                terr = stage > 0x05FFFFFF
+                stages = list(struct.unpack_from('>8I', x14, stage - b14)) if terr else [stage]
+                keep.append((mpd_of[key], [scen_file(x) for x in stages], rec[8:16], terr))
+            else:
+                keep.append((mpd_of[key], s3generic, rec[8:16], True))
+        bgi = next(i for i, f_ in s2meta.items() if f_['name'] == sc['bg'])
+        bgname = SRC['prefix'] + 'K0000.DAT'; files[bgname] = read(bgi)[sc.get('bg_skip', 0):]
+        scen = (keep, bgname, len(recs))
     bdname = SRC['prefix'] + 'B0000.BIN'
     files[bdname] = b''                             # filled in once file ids are known
     order = sorted(files)
@@ -491,8 +523,9 @@ def main():
     # bank data: 'SF3B', version 3, monster count, then offsets of stats, music, alias, HUD, sets and the
     # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c); version 4 adds the offsets of the
     # bank's face table, NPC face table and leader-face pairs (cart/faces.c); version 5 adds actor-face
-    # pairs (actors whose portrait is the source's own)
-    head = 0x38 if fz else 0x28; body = stats; offs = [head]
+    # pairs (actors whose portrait is the source's own); version 6 (every bank) adds the combat scenery
+    # (X014's stage and background per battle map; cart/banks.c scenery)
+    head = 0x3C; body = stats; offs = [head]    # version 6: header through +0x38 (scenery)
     n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
@@ -537,11 +570,24 @@ def main():
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
         act_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in apairs) + bytes([0xFF, 0xFF, 0, 0])
         face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '')
+    scen_off = 0
+    if scen:                                        # version 6: {u16 count, u16 background file, records, -1,
+        keep, bgname, nsrc = scen                   # per-terrain stage lists}; pointers cache-through cart
+        scen_off = head + len(body); n = len(keep)
+        lists_at = 0x22700000 + 0x10000 * SRC['bank'] + scen_off + 4 + 16 * (n + 1)
+        fidv = lambda v: fid[v] if isinstance(v, str) else v
+        recb, lists = b'', b''
+        for key_name, stages, tail, terr in keep:
+            st_ = lists_at + len(lists) if terr else fidv(stages[0])
+            if terr: lists += b''.join(struct.pack('>I', fidv(x)) for x in stages)
+            recb += struct.pack('>II', fid[key_name], st_) + tail
+        body += struct.pack('>HH', n, fid[bgname]) + recb + bytes([0xFF] * 4) + bytes(12) + lists
+        rep.append(f'combat scenery: {n} of {nsrc} {tag} maps (stage and background per map), backgrounds {bgname}')
     if tblob:
         if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
-    hdr = struct.pack('>IIIIIII', 5 if fz else 3, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
-    if fz: hdr += struct.pack('>IIII', face_off, npc_off, lead_off, act_off)
+    hdr = struct.pack('>IIIIIII', 6, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
+    hdr += struct.pack('>IIIII', face_off, npc_off, lead_off, act_off, scen_off)
     files[bdname] = b'SF3B' + hdr + body
     rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
                % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))

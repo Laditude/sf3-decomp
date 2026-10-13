@@ -107,6 +107,17 @@ bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
   table / file-id words at them, and puts S3's alias back in other banks; the music list moved
   there too. SF3X's own look code (`battle.c`, `facegen.c`) reads S3's alias directly
   (`s3_mon_sprite`). Checked: the words are set in S2 battle 202 (test_states.py 26/26).
+- **Combat scenery** (build 33, `ENGINE_NOTES.md`): bank data version 6 (every bank; header through
+  +0x38) adds a scenery block at +0x38: {u16 count, u16 merged id of the bank's background file,
+  16-byte records as X014's table (map file id, stage or cache-through pointer to 8 per-terrain
+  stages, background, mode, flag, -1), -1 record, per-terrain lists}. `bank_battle_start` points X014's
+  table literal (0x060904A0) at it and the two background-file literals (0x06090548, 0x060905D0) at
+  the bank's file, and puts S3's back in other banks. S2: 41 of S2's 46 maps (the others are not used
+  by a ported scene), S2's BTLENKEI.DAT entries as `_2K0000.DAT` (without its 0x800-byte header).
+  **S2's own X2ST stages fault in S3's X014** (same container, different data after loading; checked
+  with S2 battle 41: S3's X2ST001 runs, S2's X2ST001 faults 125 frames into the combat), so for now
+  every S2 map uses S3's per-terrain stages (X2ST900-907) under S2's background. PD and S1 have no
+  block yet (S3's table, first record).
 - **Open:** in S2 battle 202, after the intro's last choice the screen stays black (display on,
   units placed with S2 stats, CPU in the frame wait) with or without the graphics tables: not yet
   understood. Combat models and portraits (4.3–4.4) are not done; S2's hard-coded special cases.
