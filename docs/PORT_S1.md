@@ -267,7 +267,7 @@ paths +0x104A, spawn points +0x130A (72 x 4), 0x142A bytes (S3 52 slots: +0xA9A,
 - Titan's arm/Orb logic (S1 X013 tests monster 0x6A in six places, four in functions with no S3
   counterpart; one battle).
 - S1-only items (Gladius, Dark Rapier, Negate Cane, Spark Blade, Elbesem Orb key) need new item ids.
-- S1-only monster HUD figures (29 names).
+- S1-only monster HUD figures: done in build 36 for the monsters S1 fields (Sniper Elf, Refugee, Garosh; Elbesem Statue has no sprite).
 
 ## 5. Next
 

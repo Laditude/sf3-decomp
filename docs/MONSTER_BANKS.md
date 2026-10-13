@@ -114,16 +114,22 @@ bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
   table literal (0x060904A0) at it and the two background-file literals (0x06090548, 0x060905D0) at
   the bank's file, and puts S3's back in other banks. S2: 41 of S2's 46 maps (the others are not used
   by a ported scene), S2's BTLENKEI.DAT entries as `_2K0000.DAT` (without its 0x800-byte header).
-  **S2's own X2ST stages fault in S3's X014** (same container, different data after loading; checked
-  with S2 battle 41: S3's X2ST001 runs, S2's X2ST001 faults 125 frames into the combat), so for now
-  every S2 map uses S3's per-terrain stages (X2ST900-907) under S2's background.
+  **S2's stages** (build 36): its own X2ST files, converted (`s2_stage`, ENGINE_NOTES.md X2ST);
+  the ones that convert to S3's file of the same number use S3's.
   **PD** (build 33): its ten bonus battles share PD_MAP.MPD and its X014 tells them apart by battle id,
   so the PD block is keyed by battle id (count | 0x8000, each record followed by its own -1 record):
   `bank_battle_start` points X014 at the current battle's record, which X014 then uses for any map.
   PD stages (X2ST401-410) have S3's layout and run; backgrounds are the PD's BTLENKEI.DAT (51 entries).
   **S1** (build 34): S1's 27 listed maps with their own backgrounds (X4EN, converted to BTLENKEI
   entries: `_SK0000.DAT`, 22 pictures), S3's open-sky entry 7 for the 15 open-field maps and the one
-  empty X4EN; stages S3's per-terrain ones (S1's own have the older layout).
+  empty X4EN. **Stages** (build 36): S1's own (31 X2ST files, `s1_stage`: floor page halved to S3's
+  width, palette and texture directory as S3's), picked by S1's scenery tables; maps S1 does not list
+  use S1's per-terrain stages X2ST900-907.
+- **HUD figures** (build 36): S1 monsters with no S3 figure get one made from their S1 map sprite
+  (`chpset.hud_set`) unless S3's figure at that index already has all its frames: Sniper Elf, the
+  Refugee at index 0x4B, Garosh, in `_SH0000.CHP`. The bank's HUD table marks them with sector bit 15
+  and bank data +0x26 names the file; `cart/battle.c x007_hud_face` asks `banks.c bank_hud_face`
+  for monsters. Elbesem Statue has no map sprite (part of its map) and keeps S3's Guardian Pillar slot.
 - **Combat models** (build 34, bank data version 7, +0x3C): X014's monster-to-model byte pairs; S2
   and PD used S3's pairs until build 35. **PD** (build 35): its own byte pairs (X014 0x0609CF78); 8
   PD-only files ride along (Kraken Leg/Arm, Dark Dragon, Iom x2, Zeon, Darksol, Thanatos 2). **S2** (build 35): S2's own pairs (X014 0x0609A528) with the
