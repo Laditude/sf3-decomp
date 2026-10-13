@@ -579,5 +579,78 @@ if hands:
 else:
     ok(not bo, 'hand-overs: none listed')
 
+# 31. S3 bug fixes (build 42): kill EXP tier step at class > 0x47 (+30); Elbesem Staff blunt sparks; boss
+#     rules only for enemy units; party resize never refills; the leader is put back in the active party;
+#     map-cursor mode from the action menu restores the sprite and the HUD face (the PD's fix)
+def apply_dfr(c, mod, base):
+    for ln in open(os.path.join(OUT, mod + '.DFR'), encoding='utf-8'):
+        f = ln.split(';')[0].strip().split(',')
+        if len(f) == 3 and f[1]: c.write_bytes(base + int(f[0], 16), bytes.fromhex(f[2]))
+
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+from sh2emu import MAGIC_RET
+def stop(tag, out):
+    def f(cpu): out.append(tag); cpu.pr = MAGIC_RET
+    return f
+# kill EXP (X013 0x06082268): attacker *0x06087E84, target *0x06087E98, table index = attacker's
+# effective level - target's level + 2 (0..7); 0x06020E14 stubbed to pass the table value through
+c.stubs[0x06020E14] = lambda cpu: cpu.r.__setitem__(0, cpu.r[4])
+a_rec, t_rec = c.call(0x0602A084, 0), c.call(0x0602A084, 0x80)
+c.wl(0x06087E84, 0); c.wl(0x06087E98, 0x80); c.wl(0x06087E78, 1); c.ww(t_rec + 0x82, 5)
+kill = []
+for cls, alv, tlv in ((0x44, 10, 20), (0x50, 1, 30), (0x10, 20, 20)):
+    c.wb(a_rec + 0x78, cls); c.wb(a_rec + 0x13, alv); c.wb(t_rec + 0x13, tlv); c.wl(0x06087E90, 0)
+    c.call(0x06082268); kill.append(c.rl(0x06087E90))
+# boss rule, both sites: from the patched compare to the boss path (flag 0x135 test) or the normal one
+boss = []
+for unit, cls in ((0, 0x56), (0, 0x6A), (0x80, 0x56), (0x80, 0xA4), (0x80, 0x60)):
+    rec = c.call(0x0602A084, unit); c.wb(rec + 0x78, cls); c.wl(0x06087E98, unit)
+    out = []
+    c.stubs[0x06080446] = stop('boss', out); c.stubs[0x060804C4] = stop('normal', out)
+    c.r[9] = 0x06087E98; c.r[2] = rec; c.r[12] = 0xA4; c.call(0x06080430)
+    c.stubs[0x06083BB0] = stop('boss', out); c.stubs[0x06083C00] = stop('normal', out)
+    c.r[13] = rec; c.call(0x06083B98)
+    boss.append(tuple(out))
+for a in (0x06080446, 0x060804C4, 0x06083BB0, 0x06083C00): del c.stubs[a]
+want_boss = [('normal', 'normal'), ('normal', 'normal'), ('boss', 'boss'), ('boss', 'boss'), ('normal', 'normal')]
+# hit sparks (X014 0x060907B0): a scene unit (+68 = character id) whose weapon has the type under test
+apply_dfr(c, 'X014.BIN', 0x06088000)
+unitobj = 0x060A9000; c.ww(unitobj + 68, 0); c.ww(a_rec + 0x2C, 300)
+row = c.call(0x0602A1EC, 300)
+sparks = []
+for t in (0x3F, 0x3C, 0x3E, 0x0B, 0x48, 0x40):
+    c.wb(row + 2, t); sparks.append(c.call(0x060907B0, unitobj))
+ok(kill == [500, 440, 0x1F4] and boss == want_boss and sparks == [2, 2, 2, 1, 3, 1],
+   f'bug fixes: kill EXP (P1 0x44 lv10 vs 20, P2 0x50 lv1 vs 30, base) {kill} (want [500, 440, 500]); '
+   f'boss rule (party 0x56/0x6A, enemy 0x56/0xA4/0x60) {boss}; sparks (Elbesem, Rod, Ankh, Sword, Shell, 0x40) {sparks}')
+
+# party: no refill, the leader always active
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054); force = c.rb(gs + 0x102); lead = c.rb(gs + 0x100)
+buf = 0x060A9100
+def active(): return c.call(0x0602A9AC, 1, buf)
+members = [c.rw(buf + 2 * i) for i in range(active())]
+others = [m for m in members if m not in (lead, 0x1F)]
+n0 = len(members)
+for m in others[:2]: c.call(0x0602A12C, m)                # bench two
+n1 = active(); c.call(0x0602A138, 12); n2 = active()           # resize: no refill
+c.call(0x0602A12C, lead); benched = c.call(0x0602A0FC, lead * 4) & 8 != 0
+c.call(csym['leader_active']); back = c.call(0x0602A0FC, lead * 4) & 8 == 0
+ok(n1 == n0 - 2 and n2 == n1 and benched and back,
+   f'party: {n0} active, 2 benched -> {n1}; resize(12) -> {n2} (no refill); leader {lead:#x} benched {benched}, back {back}')
+
+# map-cursor mode from the action menu (cart/battle.c x007_cursor_mode_c)
+c = fresh(5); c.wl(0x060367F4, 0x02400000); seq = []
+c.stubs[0x06054E14] = lambda cpu: (seq.append(('sprite', cpu.r[4])), cpu.r.__setitem__(0, 0))
+c.stubs[0x0603C948] = lambda cpu: (seq.append(('obj', cpu.r[4], cpu.r[5])), cpu.r.__setitem__(0, 0))
+c.stubs[0x06054CE0] = lambda cpu: (seq.append(('face', cpu.r[4])), cpu.r.__setitem__(0, 0))
+frame = 0x060A9200; c.wl(frame + 0xA0, 0x060ABCD0); res = []
+for ret in (5, 999):
+    c.stubs[0x06058EB8] = lambda cpu, ret=ret: (seq.append(('cursor', cpu.r[4])), cpu.r.__setitem__(0, ret))
+    seq.clear(); r = c.call(csym['x007_cursor_mode_c'], 3, frame); res.append((r, list(seq)))
+ok(res == [(5, [('sprite', 3), ('obj', 0x060ABCD0, 1), ('cursor', 3), ('face', 3)]),
+           (999, [('sprite', 3), ('obj', 0x060ABCD0, 1), ('cursor', 3)])],
+   f'map-cursor mode: {res}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

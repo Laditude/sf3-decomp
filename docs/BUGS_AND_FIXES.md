@@ -29,7 +29,10 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Turn-list stack buffer of 78 entries can overflow (force + allied guests); worse with SF3X ids to 126 | X007 0605A1D0 | (PD: 128) | **Fixed in SF3X builds 11 and 13:** both lists written into it are capped at the buffer |
 | Force-member list overruns 120-byte stack buffers: the enumerator writes up to 60 ids + a -1 end mark (61 halfwords); with 60 members listed the end mark lands on the caller's saved return address. Crashes at the end of every battle (X002 0602B7FC, won or lost) and in four field functions (X008) | X002 0602B7FC; X008 0605946C, 060594D4, 06059940, 06059A4E | none (the PD's enumerator and callers are identical) | **Fixed in SF3X build 14** (hook 33 `enum_short`: those callers get at most 60 halfwords, no end mark when full; all five use the count). Only reachable with a full 60-member list, so the stock games never hit it |
 | Mode-3 force lists (members on the current battle side) into small stack buffers: 16 entries in X007 060594D4, 30 in X013 0608649A | X007, X013 | none | Latent: fine at stock deployment sizes. Must be widened before battles deploy more than 15 units (the "more unit slots" work) |
-| HUD keeps the last hovered unit's face after map-cursor mode | X007 0605A1D0 | (PD fixed it) | Port (with SF3X hook 5) |
+| HUD keeps the last hovered unit's face after map-cursor mode | X007 0605A1D0 | (PD fixed it) | **Fixed in SF3X build 42** (hook `x007_cursor_mode` on the call at 0x0605A7F6: the unit's sprite restored before, the HUD face again after, through hook 5) |
+| Kill EXP uses S1/S2's tier boundary: P1 classes 0x40-0x47 count as P2, P2 gets +20 instead of +30 | X013 060822C4/CE | none | **Fixed in SF3X build 42** (two constants: > 0x47, +20; now as damage EXP and X002 0x0602A7F8) |
+| Boss rules (Abdark 0x56, Colossus 0x6A, Kraken Head 0xA4 with flag 0x135) also fire for party units with those class ids: David (Commando 0x56), Unoma (Hermit 0x6A) | X013 06080432, 06083B9A | PD: snapshot only, party units skip the block | **Fixed in SF3X build 42** (both compares in place: the id test comes first, party units take the normal path) |
+| Elbesem Staff (type 0x3F) shows sword hit sparks | X014 060907B0 | none | **Fixed in SF3X build 42** (types 0x3C-0x3F by one range test in the same 12 bytes) |
 | Dead allied guests included in the command-0x61 unit list | X002 0602A958 | (PD fixed it) | **Fixed in SF3X build 11** (guest-list hook requires HP > 0) |
 | Blizzard / status 0x40 hit movement type 5 flyers | X013 0608443C, 06085D00 | (PD fixed it) | Port (gameplay change) |
 
@@ -43,7 +46,7 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Party members suffer enemy weaknesses (shared ids) | S1, S2 X013 | Verify S3; matters more once ids above 60 exist |
 | Titan's arms can't die at exactly 5000/4000 HP; JP-version Orb kill | S1 X013 | Titan is S1-only: its special code must be ported, fixed |
 | Hagane gets little MP at 21–30 | S1 X031, X033 | Stat-curve data for the merged roster |
-| Hero placed in reserve (Leader Always Active, in testing) | S1, S2 X002 | Check S3's auto-fill; ties into SF3X's "active party refills to 12" |
+| Hero placed in reserve (Leader Always Active, in testing) | S1, S2 X002 | S3's resize never benches the leader or Gracia. **SF3X build 42:** the actual leader (game state +0x100) can't be moved in Reserves and is put back in the active party before a battle deploys |
 | Illusion on Penguin Flash instead of Plasma Shell | S2 X013 | S3 rules already ("match Sc3") |
 | Reserves usable in shops / blacksmith | S1 X023 + scenes | S3 already |
 
@@ -110,7 +113,7 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Some Reserves faces red garbage (Stella, Varlant, Braff, Tybalt, Crewart on page 4): the 62 KB face area filled up while paging, later faces failed and their cells drew garbage | Fixed in build 12: 768 KB area, plus a fallback face; all 61 test-roster faces checked across every page in sh2emu (state 7) |
 | Defenda, Black Knight and Brute have no walking animation | Their monster sprites don't animate either; not a bug |
 | Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9 for SF3X's own reads; build 10 is installed but untested. The PD's battle-start queue wait (X007) covers the game's own reads too: port it |
-| Active party refills to 12 from reserves (extra characters get benched by id) | Open: design decision |
+| Active party refills to 12 from reserves (extra characters get benched by id) | **Fixed in build 42** (Chris: leader always active, no auto-fill): resize only trims, the leader stays active |
 | Masked Mage "joined the force" message not shown | Open: needs a safe message path |
 | Extra characters absent from HQ scenes | Open: needs the scene compiler |
 | Menus other than Reserves stop at 60 members | Open |
