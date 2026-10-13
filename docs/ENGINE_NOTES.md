@@ -677,6 +677,18 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   SF3's bank-2 TONs hold one mixer, velocity, PEG and PLFO table each, then the voice, then samples.
   A layer's sample address only reaches its own bank's area: an offset into the 512 KB mirror plays
   silence and one wrapping past 1 MB plays noise (Beetle, 13 Oct 2026), so banks can't share samples.
+- (verified, 13 Oct 2026) **EFFECT.BIN overlays are linked per disc.** S3's and the PD's slot 22
+  (Thanatos) are the same 18,098 bytes except 143 aligned words: 61 distinct work-RAM addresses
+  (1ST functions and data, which moved between the discs) and MGCIRCLE.BIN's file id (S3 0x19C, PD
+  0x160) at +0x77C/+0x79C. The PD's slot 69 (its Thanatos) uses only addresses its slot 22 uses, so
+  that map relinks it for S3 (build 52). X014's spell table (S3 0x0609B0D0, 74 x s16): spell 0x29 ->
+  slot 22; no other spell or effect type (0x0609B164) uses slot 22.
+- (code, 13 Oct 2026) **X013 status 0x40** (0x06085D00, r4 != 0 skips a terrain test through X022
+  0x06070084): skipped for movement type (record +0x51) 6 on S3, 5 and 6 on the PD; sets the status
+  (0x06081538(64, unit, 1)), 0x0608151C(36, unit), message 0x8F3. Spell 68's handler (0x06084508)
+  set the status itself on S3. Record +0x9A (status nibbles) of party units is never reset on S3; the
+  PD zeroes it in every combat snapshot (0x0608030C). Spell 0x0D's handler (0x06085458) takes its
+  level index from 0x06087E94 (Panic sets 1, Ink 0) and tests == 1 on S3, > 0 on the PD.
 - (verified, 13 Oct 2026) **Sound pump details:** the id map's song number is used as a byte; a group
   loaded from CD plays from SEQ bank 3, group 0 from bank 2. The four music tables are reached only
   through 1ST's five pool words (no other module points into 0x06021558-0x0602190B). X018's sound
