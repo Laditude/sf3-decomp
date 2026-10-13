@@ -714,5 +714,25 @@ for bank in (0, 2, 1):
     c.call(csym['x013_snapshot']); imm.append(c.rb(r + 0x9A))
 ok(imm == [0xF5, 0x05, 0x05], f'S3 immunity ids: +0x9A after the snapshot in banks 0/2/1 {[hex(x) for x in imm]} (want 0xf5, 0x5, 0x5)')
 
+# 35. after battle 69 (build 43, cart/rules.c x007_battle_heal): the guests listed by the scene (flag
+#     byte 0x50 count, ids from 0x51) get the force heal if alive, stay down if not, keep their force
+#     values and leave the battle (+0x96..+0x99 cleared); other battles: the original heal only
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054); flags = 0x06030FA0
+nib = lambda i: c.call(0x0602A0FC, i * 4) & 15
+res = []
+for bank, battle in ((2, 69), (2, 68)):
+    c.wb(0x02401000 + 0x6000, bank); c.ww(gs + 0x18, battle); c.wb(gs + 0x102, 2)
+    c.wb(flags + 0x50, 2); c.wb(flags + 0x51, 9); c.wb(flags + 0x52, 3)
+    alive, dead = c.call(0x0602A084, 9), c.call(0x0602A084, 3)
+    c.ww(alive + 0x82, 5); c.wb(alive + 0x84, 0); c.ww(dead + 0x82, 0)
+    for r_ in (alive, dead): c.write_bytes(r_ + 0x96, bytes([1, 1, 2, 1]))
+    before = (nib(9), nib(3))
+    c.call(csym['x007_battle_heal'], 0xFFFFFFFF)
+    res.append((c.rw(alive + 0x82) == c.rw(alive + 0x10), c.rb(alive + 0x84) == c.rb(alive + 0x12), c.rw(dead + 0x82),
+                (nib(9), nib(3)) == before, bytes(c.read_bytes(alive + 0x96, 4)).hex()))
+ok(res[0] == (True, True, 0, True, '00000000') and not res[1][0] and res[1][2] == 0 and res[1][4] == '01010201',
+   f'after battle 69: (alive at max HP, MP, dead HP, force values kept, battle fields) {res[0]}; battle 68 {res[1]}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
