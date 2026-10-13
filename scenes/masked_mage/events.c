@@ -16,8 +16,7 @@ void enter_masked_mage(void)
     if (flag_test(F_PIPER_JOIN)) {
         fade_in();              /* scene-start events run before the engine fades the scene in */
         cutscene_begin();
-        /* @mage, @mage2: Piper isn't on the map; the window is centred, with Piper's portrait once
-         * characters_ext.json gives Piper a dialogue face (none yet: the name heads the text) */
+        /* @mage, @mage2: Piper isn't on the map; the window is centred, with Piper's portrait */
         say_face_lines(NOBODY, EXT_FACE(PIPER, 0), MSG_mage, 2);
         say_lines(LEADER, MSG_leader, 1);
         recruit(PIPER, 1);      /* the record exists (the join rule made it at the boss's level) */

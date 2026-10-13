@@ -18,11 +18,11 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 
 | Fix | Patch module(s) | Discs patched | Notes |
 |---|---|---|---|
-| Garosh levelling (loses stats at 20–29 after final promotion) | X031, X033, X046 | S3, PD | Stat-growth code |
+| Garosh levelling (loses stats at 20–29 after final promotion) | X031, X033, X046 | S3, PD | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): his stats row (character 36, class 0x4C; X033 row 119, copies in X031 and X046) has 0x0C where its growth curve goes on to 0x79; set to 0x79 (same result as the wizard's fix) |
 | Irene healer XP after final promotion | X013 | S3, PD | **Fixed in SF3X build 45:** X013's healer-class list (0x060825CC) gains Irene's final class 0x4E through its three callers (`cart/rules.c x013_healer`); the wizard's own patch rewrites the code SF3X's special-attack hook uses |
 | Kraken head/arms ignore Support and Slow | X019 | S2, PD | **Applied at port time (build 43):** `port_scenes.py` `stat_fixes` for banks 2 (records 0xA4, 0xA5) and 3 (0x49, 0xA4), +0x3E = 0x1919 as the wizard's patch. S3's own records 0xA4/0xA5 have the same zeros, but no S3 battle table places them (checked, build 46): nothing to fix there |
-| Unpromoted characters play promoted battle music | X007 06056698 | S3 | The PD did not fix it (it dropped per-tier music); fix S3's tier lookup |
-| Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | |
+| Unpromoted characters play promoted battle music | X007 06056698 | S3 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): X007 0x0605D714 (party music, force x tier) gets S2's unpromoted tracks: 0x01 for Synbios's force, 0x03 for Medion's (Julian has none) |
+| Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): X012's two difficulty flag literals (0x06075126) were in the wrong order (0x11D, 0x11C); swapped (the wizard's Difficulty Fix) |
 | Thanatos combat animation changed on the PD | X014 | PD | Decide which animation we keep |
 | PD 60-character limit | X002 | PD | Superseded by SF3X's roster extension |
 | Poison can push current HP below 0 | X013 060810B8 | (PD fixed it) | **Fixed in SF3X build 13** (hook on the unit-down call clamps HP at 0) |
@@ -64,8 +64,8 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 | Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 |
 | Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 |
 | Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 |
-| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | S3 |
-| Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | S3 |
+| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the wizard's own patch, applied by the build from the player's wizard install (it works with SF3Sync unchanged). Needs flag 0xC49 (Stella spared in S2), which S3 sets from an imported S2 save: SF3Sync's S2 outcome still has to reach it (open) |
+| Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | **Fixed in SF3X build 47:** a monster receiver (the boss fell on its own turn) becomes the force leader (`cart/rules.c ruins_reward_*`, hooks on the three reward literals of all ten battles) |
 
 ## 4. Optional changes (choose per campaign)
 
@@ -89,7 +89,7 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 | Blacksmith interface like S1, with gold shown | X027 / blacksmith scenes | S2, S3 |
 | Blacksmith shows the item before you pay | X027 / blacksmith scenes | all |
 | Bookcase (Biographical Encyclopedia) alphabetical | X025 | S2, S3 |
-| Difficulty options and sound test without clearing the game | X018 | all |
+| Difficulty options and sound test without clearing the game | X018 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): X018 offers them while 0x060214D1 is set (X032 sets it for a cleared save; X018 is its only reader); its five reads load 1 instead (the wizard's way) |
 | Reserves accessible in town menus | X017 | all |
 | Enemy HP of 600+ shown instead of ??? | X011, X015, X017 | all |
 | Jane can change weapon in the PD | X002 | PD |
@@ -98,11 +98,11 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 
 | Change | Files |
 |---|---|
-| Dantares' Paladin field sprite (from the PD) | S3 CBP01.CHP |
-| Jane holds the right weapon | CBF59, CBP59, X8PC59X |
-| Rogan's sprite usable when added | CBP41 / CBF41 |
-| PD portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane; mouths not animated) | FACE32*, FACE64*, KAO* |
-| English title, loading, chapter and menu images | LOGO, NOWLOAD, STTL1, PD menu SPRs, ILLUST.ILD |
+| Dantares' Paladin field sprite (from the PD) | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the PD's CBP01.CHP, from the player's PD disc |
+| Jane holds the right weapon | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the PD's CBF59.CHP, CBP59.CHP and X8PC59X.BIN (Jane's combat model; S3's is a 2-byte stub) |
+| Rogan's sprite usable when added | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): CBPnn sprite sets start with character id nn; CBP41's six sets said 0x36, now 41 |
+| PD portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane; mouths not animated) | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the PD's FACE32A/C/D, FACE64A/B/C/D/M and KAO files (000, 001, 006, 007, 020, 042, 059, 131) from the player's PD disc, plus the tables that point into them: X022's dialogue faces for Jane, Irene's and Edmund's final tiers; the 64x64 slot tables in X008, X017 and X025, where S3 shows Jane's final promotion from another character's slot (the PD has its own slots 62 / 182) |
+| English title, loading, chapter and menu images | LOGO, NOWLOAD, STTL1, PD menu SPRs, ILLUST.ILD | Not included (Chris, 13 Oct 2026) |
 | English translation (text, menu alignment) | X5 files; X003, X011, X017, X032, X044 |
 
 ## 7. SF3X issues (from the SF3X README and testing)

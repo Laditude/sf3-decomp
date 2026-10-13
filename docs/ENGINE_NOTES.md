@@ -412,6 +412,18 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the S1 runaway was traced.
 - (verified) Interrupt vectors at 0x06000000 (VBR); the V-blank handler entries point at SGL stubs
   around 0x06000840.
+- (code, build 47) **Portrait files.** Dialogue: X022's face table (file 0x65B0, 300 x {file id, offset,
+  size}; face c + 60 x tier for characters). 64x64 status / HQ / encyclopedia portraits: FACE64A/B/C
+  (characters 0-19 / 20-39 / 40-59, 0x2000-byte slots; FACE64D = A, B and C back to back; FACE64M = NPC
+  portraits, parameter 0x80|n), file by `c / 20` (X017 0x0608D60C), slot from a table [file][character]
+  [tier] of offsets (X017 0x0608D8C8; copies in X008 and X025). S3's Jane (59) final promotion points at
+  FACE64C slot 2 (another character's); the PD adds slots 62 / 182 for it. FACE32A-D (menu faces) and
+  KAO files: FACE32 files carry their own offset table at the top. The PD's portrait files drop into S3
+  (`tools/fixes`).
+- (code) 0x060214D1: set by X032 when it finds a cleared save; X018 (options) offers the difficulty
+  options and the sound test only while it is set. 0x060214D0: X001's debug boot sets it.
+- (code) CBPnn.CHP (battle-map sprite sets of character nn): each 0x800-aligned set starts with the
+  character id (CBP41 has 0x36 in S3: the Rogan sprite fix).
 - (verified, build 44) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long
   there) against the frame's count at GBR+116 (0x060FFC74; 1ST 0x06009964 for sprites, 0x06016F76 for
   models). The count goes up by a whole model's polygons after the check, so a frame can pass the

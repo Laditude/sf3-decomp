@@ -2,7 +2,7 @@
 (bank 3) and Scenario 1 field scene (bank 1, docs/PORT_S1.md).
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
-                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,video,image]
+                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,fixes,video,image]
                                [--keep-videos]
 
 WORK: a folder outside the repository (receives game data extracted from your discs). OUT_IMAGE:
@@ -19,6 +19,8 @@ Steps (each skipped when its output exists, unless named in --steps):
   sf3x      patches/sf3x/build_sf3x.py S3_SRC WORK/build/sf3x --port <S2bank>/scenes.json --port
             <PDbank>/scenes.json --patcher WORK/build/stage  (plus --test-roster)
   scenes    tools/scenes/build_scenes.py WORK/scenes (the event compiler: scenes/), after the ports' files
+  fixes     tools/fixes/build_fixes.py WORK/build/fixes: SF3Sync's own versions of the fixes and options
+            it carries from other patch sets (PD portraits, ...), made from the player's discs
   video     tools/video/placeholders.py WORK/build/video/GS-9203: S3's opening and ending movies as
             generated black clips, X1ENDING's clip offsets (not with --keep-videos)
   image     emu/make_image.py <S3 cue> OUT_IMAGE <SF3X Engine (Test Roster)/GS-9203> [debug patch]
@@ -108,11 +110,15 @@ def main():
         run([os.path.join(sf3x, 'build_sf3x.py'), a.s3_src, os.path.join(W, 'build', 'sf3x'), os.path.join(sf3x, 'items_ext.json'),
              '--patcher', stage] + sum((['--port', os.path.join(o, 'scenes.json')] for o in outs), [])
             + (['--test-roster'] if a.test_roster else []), cwd=sf3x)
+    fixes = os.path.join(W, 'build', 'fixes')
+    if need('fixes', os.path.join(fixes, 'report.txt')):
+        run([os.path.join(HERE, 'fixes', 'build_fixes.py'), fixes])
     video = os.path.join(W, 'build', 'video', 'GS-9203')
     if not a.keep_videos and need('video', os.path.join(video, 'F33ED.CPK')):
         run([os.path.join(HERE, 'video', 'placeholders.py'), video])
     if 'image' in force or not os.path.exists(a.image + '.cue'):
-        mods = [os.path.join(stage, 'SF3X Engine' + (' Test Roster' if a.test_roster else ''), 'GS-9203')]
+        mods = [os.path.join(stage, 'SF3X Engine' + (' Test Roster' if a.test_roster else ''), 'GS-9203'),
+                os.path.join(fixes, 'GS-9203')]
         if a.debug_patch: mods.append(a.debug_patch)
         if not a.keep_videos: mods.append(video)
         mods += [os.path.join(o, 'mod') for o in outs]
