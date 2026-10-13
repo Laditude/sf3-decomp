@@ -63,6 +63,11 @@ SOURCES = {
                             stage_convert=True),
                # combat models: S2's X014 maps monsters through {s16 monster, s16 model} pairs (0x06097E7C)
                models=dict(pairs=0x0609A528),
+               # code patches (file, address, old, new): battle 69 (X1BTL229) takes its S1 guests from
+               # ids 0-19 in force 1; S2 wanted them benched (force value 9: S2 imported S1's force as
+               # reserves), the unified roster has S1's force active or benched
+               code_patches=[('X1BTL229.BIN', 0x06061876, '8d09', '8d00',
+                              'guest choice: force 1, active or benched (bt/s to the next instruction)')],
                # items (tools/port/items.py): S2's table, names, descriptions, shops; its six ruin maps
                # become items of their own; X1AIRO gives one (X022 slot 13)
                items=dict(table=0x0602CE9C, n=256, names=0x4FB, descs=0x3BE, shops=0x0607D4C4, base=0x0605E000,
@@ -606,6 +611,12 @@ def main():
                 ch_ = items.remap_sites(d, read(row['x1']), itm['base'], itm.get('sites', ()), x1n, iremap, itm.get('extra'))
                 if nt_ or ch_:
                     rep.append(f'  {x1n}: items: {nt_} treasure rows' + ''.join(f', literal {a_:08X} {o_:#x}->{n_:#x}' for a_, o_, n_ in ch_))
+            for f_, a_, old_, new_, why_ in SRC.get('code_patches', ()):
+                if f_ != x1n: continue
+                o_ = a_ - X1BASE; old_, new_ = bytes.fromhex(old_), bytes.fromhex(new_)
+                if bytes(d[o_:o_ + len(old_)]) != old_: raise SystemExit(f'{x1n} {a_:08X}: {bytes(d[o_:o_ + len(old_)]).hex()}, expected {old_.hex()}')
+                d[o_:o_ + len(new_)] = new_
+                rep.append(f'  {x1n}: {a_:08X} {why_}')
             done[x1n] = bytes(d)
             rep.append(f'{x1n}: {len(sites)} message ids in code, {len(names)} place names')
         ids = {}
