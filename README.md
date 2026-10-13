@@ -11,7 +11,9 @@ save files and test fixtures out.
 **Apply SF3Sync on its own.** No other patches can be applied together with this patch unless
 this README names them. Fixes from other patch sets that the campaign needs are built into SF3Sync
 itself (`docs/BUGS_AND_FIXES.md`). Named exceptions: the SF3Translation English translation the
-Scenario 3 base disc carries, and the patch wizard's "Enable Debug Mode" (testing only).
+Scenario 3 base disc carries, and the patch wizard's "Enable Debug Mode" (testing only). The build
+(`tools/fixes/build_fixes.py`) makes its fixes from the player's own discs, and takes one wizard patch
+as it is from the player's wizard install (Edmund Redemption Scene; `--wizard`).
 
 ## Layout
 

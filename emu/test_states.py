@@ -779,5 +779,15 @@ ok(dfr19.get(0x0B54, '') not in ('', '060A0E68') and before == ref and (ext is N
    f'X019 force-2 count: call -> {dfr19.get(0x0B54)}; count {before} (members of force 2: {ref}; ids 20-39 only: {old}); '
    f'+ extension {ext} benched in force 2: {after}')
 
+# 38. Ruins of the Wise reward (build 47, cart/rules.c ruins_reward_*): a monster receiver becomes the force
+#     leader; a character receiver is kept. The battle file's reward functions are stubbed (not loaded here)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054); lead = c.rb(gs + 0x100); got = []
+for t in (0x0605E404, 0x0605E5A0, 0x0605E73C):
+    c.stubs[t] = (lambda t_: lambda cpu: got.append((t_, cpu.r[4], cpu.r[5] & 0xFFFF)))(t)
+c.call(csym['ruins_reward_s'], 3, 0x85); c.call(csym['ruins_reward_m'], 4, 21); c.call(csym['ruins_reward_j'], 10, 0x80)
+ok(got == [(0x0605E404, 3, lead), (0x0605E5A0, 4, 21), (0x0605E73C, 10, lead)],
+   f'Ruins reward receiver: {[(hex(a), b, c_) for a, b, c_ in got]} (leader {lead})')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

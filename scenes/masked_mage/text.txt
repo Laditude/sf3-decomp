@@ -1,8 +1,6 @@
-# The Masked Mage's join after battle 2 (placeholder lines: rewrite freely). Piper has no dialogue
-# portrait yet (characters_ext.json dialogue_faces), so the speaker's name heads the window the way
-# S3 names off-screen speakers ({0009}{0004}{0008}{0006}Name:{0007}).
+# The Masked Mage's join after battle 2 (placeholder lines: rewrite freely). Piper's dialogue portrait
+# is the Bulzome masked monk's (face 221, characters_ext.json dialogue_faces).
 @mage
-{0009}{0004}{0008}{0006}Masked Mage:{0007}
 Wait...{pause} please.
 
 The Sect gave me this mask and a staff,
@@ -10,7 +8,6 @@ and sent me to hold the harbour.
 They never told me who I was fighting.
 
 @mage2
-{0009}{0004}{0008}{0006}Masked Mage:{0007}
 You could have finished me,{pause} and you didn't.
 Let me fight beside you instead.
 
