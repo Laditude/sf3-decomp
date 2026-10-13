@@ -675,6 +675,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   samples), +0x18 direct send level/pan (reg 11's high byte), **+0x19 base note**, +0x1A fine tune
   (signed; StHA detunes a second layer with it for chorus). Voice: 4 bytes, byte 2 = layers - 1.
   SF3's bank-2 TONs hold one mixer, velocity, PEG and PLFO table each, then the voice, then samples.
+  A layer's sample address only reaches its own bank's area: an offset into the 512 KB mirror plays
+  silence and one wrapping past 1 MB plays noise (Beetle, 13 Oct 2026), so banks can't share samples.
 - (verified, 13 Oct 2026) **Sound pump details:** the id map's song number is used as a byte; a group
   loaded from CD plays from SEQ bank 3, group 0 from bank 2. The four music tables are reached only
   through 1ST's five pool words (no other module points into 0x06021558-0x0602190B). X018's sound

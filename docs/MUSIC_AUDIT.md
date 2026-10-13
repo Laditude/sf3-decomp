@@ -416,11 +416,13 @@ the song S3 plays as 0x07/0x08. S1's 0x10 is MURBFLD.SEQ, which has the same con
   base note +12). Loops under 400 samples keep their rate (a halved odd loop detunes). Five songs were
   still over 47,104 bytes; their largest samples (StHA voices 4, 11, 15, 16: 13,900-22,100 samples) go
   to a quarter rate there (0x48, 0x4A, 0x4F, 0x60, 0x6A). 1.55 MB for all 96 files.
-- **Not used:** six StHA samples are also in SF3's resident SOUND.TON (three byte-identical: StHA
-  voices 2, 6 and the drum layer at 0x3B7F6; three at another amplitude), but SF3's voices around
-  them differ (envelopes, base notes), so StHA's voices are kept. Reusing those samples from bank 0
-  (a bank-2 layer addressing bank-0 data) would free 10-17 KB in the large songs and keep them at full
-  quality; it depends on how the driver forms the slot address (not checked).
+- **SF3's copies of StHA samples can't be shared:** six StHA samples are also in SF3's resident
+  SOUND.TON (three byte-identical: StHA voices 2, 6 and the drum layer at 0x3B7F6; three at another
+  amplitude; the track CSV's sizes assumed reusing them). SF3's voices around them differ (envelopes;
+  base notes up to an octave apart), so its programs can't stand in. A bank-2 layer can't address
+  bank-0 data either (tested on 0x4B, StHA voice 6 = SOUND.TON voice 15): an offset reaching the
+  sound-RAM mirror (bank 2 + 0x1A800 + x = 0x8B000 + x) plays nothing, one wrapping past 1 MB
+  (0x9A800 + x) plays noise. So each TON carries its own samples.
 - **Ids:** 0x48-0x77 in disc order (MUSIC00#0 first, the jingles last; `Work/build/music/report.txt`
   lists them). Volume 100 each.
 - **Tables:** `cart/boot.c music_tables` (data file +0xEC from `build_sf3x.py --music`): the four tables
