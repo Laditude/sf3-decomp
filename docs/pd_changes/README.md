@@ -25,17 +25,17 @@ Status 12 Oct: 1, 2, 3 and 5 are in SF3X build 13 (3 as caps on both lists writt
 
 | # | Change | Module | Recommendation |
 |---|---|---|---|
-| 6 | Blizzard's secondary status no longer hits movement-type-5 flyers (type 6 already immune) | X013 | Port: consistent with S3's own flying rules elsewhere |
-| 7 | Thanatos's combat animation: PD version (EFFECT.BIN slot 69) or S3's (slot 22) | X014 | **Chris: PD version.** Needs PD data, so it goes into the merged-disc build (read from the player's PD disc), not into a patch |
+| 6 | Blizzard's secondary status no longer hits movement-type-5 flyers (type 6 already immune) | X013 | **Ported, SF3X build 52** |
+| 7 | Thanatos's combat animation: PD version (EFFECT.BIN slot 69) or S3's (slot 22) | X014 | **Done, build 52** (`tools/fixes/build_fixes.py` thanatos_pd, from the player's PD disc) |
 | 8 | Per-battle colour tint for combat scenes (dead code on the PD itself; we key it on our battles) | X014 | Port as a new feature, with our own table |
 | 9 | Big-boss camera and placement (affects S3's Bulzome and Dark Kraken) | X014 | Compare on screen first |
 | 10 | Menu bitmaps redrawn every pass (flag 0x4000) | X011 + 5 others | A/B on screen |
 | 11 | VDP2 plane clear 28 → 32 rows | 1ST | A/B on screen |
 | 12 | Field shadows also hidden on tile attribute 9 | X005 | A/B on screen |
 | 13 | Map "BG" effect script advances every frame | X006 | A/B on screen |
-| 14 | Party status modifier reset at each combat snapshot | X013 | Likely a fix; confirm |
-| 15 | Spell 0x0D (Confuse/Panic/Ink) at levels 3–4 treated as level ≥ 1 | X013 | A fix if anything casts it above level 2 |
-| 16 | Combat flag set only for enemy targets (fixes a class/monster id collision) | X013 | Confirm what X014 does with it |
+| 14 | Party status modifier reset at each combat snapshot | X013 | **Ported, SF3X build 52** (cart/battle.c x013_snapshot) |
+| 15 | Spell 0x0D (Confuse/Panic/Ink) at levels 3–4 treated as level ≥ 1 | X013 | **Ported, SF3X build 52** (no unit casts it above level 2 yet) |
+| 16 | Combat flag set only for enemy targets (fixes a class/monster id collision) | X013 | **Done, SF3X build 42** (the boss-rule fix: id test first) |
 | 17 | Music interrupts: S3 ducks music and plays an overlay; the PD pauses and resumes | 1ST | Keep S3 unless listening shows otherwise |
 | 18 | PD starting levels lowered (15/17 → 10) | X033 | Not for the campaign (S3 data) |
 

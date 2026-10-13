@@ -824,5 +824,30 @@ if mo:
 else:
     print('skip: music tables (no music block in this build)')
 
+# 40. The PD's X013 changes (build 52, docs/pd_changes/README.md 6, 14, 15):
+#     6: status 0x40 (X013 0x06085D00) spares movement types 5 and 6, and spell 68 goes through that check;
+#     14: party units' status nibbles (+0x9A) are 0 after each combat snapshot (cart/battle.c x013_snapshot);
+#     15: the Confuse-family level index tests > 0
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+calls = []
+for t in (0x06081538, 0x0608151C, 0x060815C4):
+    c.stubs[t] = (lambda t_: lambda cpu: calls.append((t_, cpu.r[4] & 0xFFFF)))(t)
+unit = 0; rec = c.call(0x0602A084, unit); c.wl(0x06087E98, unit)
+got = {}
+for mt in (0, 5, 6, 7):
+    c.wb(rec + 0x51, mt); calls.clear(); c.call(0x06085D00, 1)
+    got[mt] = any(t == 0x06081538 and a == 64 for t, a in calls)
+x013 = bytes(c.read_bytes(0x06084508, 12)) + bytes(c.read_bytes(0x0608459C, 4))
+conf = [c.rw(a) for a in (0x0608547C, 0x060854BC, 0x060854FC)]
+c.stubs[0x0608030C] = lambda cpu: None                 # the game's snapshot itself (not under test)
+for i in (0, 7, 59): c.wb(c.call(0x0602A084, i) + 0x9A, 0x37)
+mon = c.call(0x0602A084, 0x80); c.wb(mon + 0x9A, 0xF7)
+c.call(csym['x013_snapshot'])
+nib = [c.rb(c.call(0x0602A084, i) + 0x9A) for i in (0, 7, 59)] + [c.rb(mon + 0x9A)]
+ok(got == {0: True, 5: False, 6: False, 7: True} and x013[:6] == bytes.fromhex('d024400be401') and
+   x013[12:] == bytes.fromhex('06085d00') and conf == [0x4015] * 3 and nib == [0, 0, 0, 0xF7],
+   f'PD X013: status 0x40 by movement type {got}; spell 68 -> {x013.hex()}; Confuse tests {[hex(x) for x in conf]}; '
+   f'+0x9A after snapshot (party 0, 7, 59; monster 0x80) {[hex(x) for x in nib]}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

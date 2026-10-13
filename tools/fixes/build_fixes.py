@@ -169,6 +169,58 @@ def pd_sprites(s3, pd, out):
         out.file(n, pd.read(n), 'PD sprites (Dantares Paladin, Jane)')
 
 
+# ---- Thanatos's combat animation (PD change 7, docs/pd_changes/README.md) ------------------------
+EFFECT_SLOT = 0x8000                    # EFFECT.BIN: 32 KB overlays, loaded to 0x06048D00 and run (docs/SPECIALS.md)
+OVERLAY = (0x06048D00, 0x06048D00 + EFFECT_SLOT)
+THANATOS = (22, 69)                     # X014's spell table: spell 0x29 -> S3 slot 22 (no other spell or
+                                        # effect type uses it), PD slot 69 (a variant of its slot 22)
+OVERLAY_FILE_IDS = (0x77C, 0x79C)       # slot 22's file-id words (MGCIRCLE.BIN: S3 0x19C, PD 0x160)
+
+
+def outside(s):
+    """work-RAM addresses an overlay's aligned words point at outside the overlay itself"""
+    return {v for v in struct.unpack(f'>{EFFECT_SLOT // 4}I', s)
+            if 0x06000000 <= v < 0x06100000 and not OVERLAY[0] <= v < OVERLAY[1]}
+
+
+def thanatos_pd(s3, pd, out):
+    """The PD's Thanatos animation (Chris: PD version): the PD's EFFECT.BIN slot 69 replaces S3's slot
+    22. The PD links its overlays to its own 1ST addresses; slot 22 is on both discs, linked to each,
+    so the aligned words where the two differ map the PD's addresses (and MGCIRCLE.BIN's file id) to
+    S3's. Slot 69 is relinked with that map, and every outside address it then uses must be one S3's
+    slot 22 already uses (SystemExit otherwise)."""
+    e3, ep = s3.read('EFFECT.BIN'), pd.read('EFFECT.BIN')
+    sl = lambda e, k: e[k * EFFECT_SLOT:(k + 1) * EFFECT_SLOT]
+    a, b, c = sl(e3, THANATOS[0]), sl(ep, THANATOS[0]), bytearray(sl(ep, THANATOS[1]))
+    remap, other = {}, []
+    for o in range(0, EFFECT_SLOT, 4):
+        va, vb = struct.unpack_from('>I', a, o)[0], struct.unpack_from('>I', b, o)[0]
+        if va == vb: continue
+        if 0x06000000 <= vb < 0x06100000:
+            if remap.setdefault(vb, va) != va: raise SystemExit(f'EFFECT.BIN slot 22: PD {vb:08X} maps to two S3 addresses')
+        else: other.append(o)
+    if other != list(OVERLAY_FILE_IDS):
+        raise SystemExit(f'EFFECT.BIN slot 22: unexpected differences between the discs at {[hex(o) for o in other]}')
+    n = 0
+    for o in range(0, EFFECT_SLOT, 4):
+        v = struct.unpack_from('>I', c, o)[0]
+        if v in remap: struct.pack_into('>I', c, o, remap[v]); n += 1
+    for o in OVERLAY_FILE_IDS:
+        if c[o:o + 4] != b[o:o + 4]: raise SystemExit(f'EFFECT.BIN slot 69 +{o:X}: not the file id slot 22 has')
+        c[o:o + 4] = a[o:o + 4]
+    extra = outside(bytes(c)) - outside(a)
+    if extra: raise SystemExit(f'EFFECT.BIN slot 69 uses addresses S3 slot 22 does not: {sorted(hex(x) for x in extra)}')
+    base, k, runs = THANATOS[0] * EFFECT_SLOT, 0, 0
+    while k < EFFECT_SLOT:                 # DFR records for the differing runs (gaps under 8 bytes merged)
+        if c[k] == a[k]: k += 1; continue
+        j = k
+        while j < EFFECT_SLOT and (c[j] != a[j] or any(c[x] != a[x] for x in range(j, min(j + 8, EFFECT_SLOT)))): j += 1
+        out.edit('EFFECT.BIN', base + k, bytes(c[k:j]), "Thanatos: the PD's animation (its slot 69, relinked to S3)")
+        runs += 1; k = j
+    out.rep.append(f'EFFECT.BIN: Thanatos slot 22 <- PD slot 69 ({n} address words relinked, {len(OVERLAY_FILE_IDS)} '
+                   f'file ids; {runs} runs)')
+
+
 # ---- the wizard's own patches, taken as they are where they work with SF3Sync unchanged -----------
 WIZARD = r'C:\SF3\Translation\SF3Translation\SF3PatchWizardV25.1\Patches'
 # patch folder -> files: Edmund's redemption scene (S3 battle 12's before-turn handler: the ending's
@@ -206,6 +258,7 @@ def main():
     garosh_growth(s3, out)
     unpromoted_music(s3, out)
     rogan_sprite(s3, out)
+    thanatos_pd(s3, pd, out)
     wizard_as_is(s3, a.wizard, out)
     out.write(a.out)
     print('\n'.join(out.rep))
