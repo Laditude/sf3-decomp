@@ -39,7 +39,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x0602CB5E), +0x11F the round counter (raised each round while +0x101 = +0x102),
   +0x120 + (battle id & 0x7F) the rounds a won battle took (X007 0x0605AF48 copies +0x11F there,
   then sets flag 0x380 + (id & 0x7F); X002 0x0602B488 copies the 128 bytes with the state). Only
-  128 battle ids, which every bank shares (the flags are per bank): S1 0x01-0x21 and 0x79-0x7B, PD
+  128 battle ids, which every bank shares (the battle-won flags are shared flags, campaign.json): S1
+  0x01-0x21 and 0x79-0x7B, PD
   0x23-0x28 (its battles 1-3 moved from 0x79-0x7B at port time) and 0x7C-0x7F, S2 0x29-0x4F, S3
   0x51-0x77. Free: 0x22, 0x50, 0x78 (BANKS.md, battle ids).
 - Event flags: 512 bytes at 0x06030FA0, flag n = byte n >> 3, bit n & 7 (X002 0x0602A090 tests,
@@ -419,6 +420,20 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 - Scene table rows (16 bytes: location, X1, battle id, X5, music, MPD, ?, CHR), pointer at
   0x06030260 (SF3X), X002 scene loader 0x0602CE78; warps `PORT_S2.md`.
+- (verified, 13 Oct 2026) **Scene changes.** A scene asks for one by writing to the field state's +4
+  (0x060304B0, pointer at 0x0602A06C); X008's field loop takes it only while it runs (not while the
+  scene's event script or a message window holds the game) and clears it. X002 0x0602C6F8 (slot 2)
+  resolves it: 999 keeps game state +0x10/+0x12 as the scene set them (scripted changes write scene
+  and entry, then 999); 0x309 = scene 1 entry 2 (title); otherwise the current scene's section of the
+  warp table (header +0x18) is searched for the exit id (or 63 = any), skipping entries whose guard
+  flag (bits 26..15, 0x7FF = none) is **set**; no match = the section's first entry, entry 0. The
+  loader (slot 1) is then called from X002 0x0602C904 / 0x0602CB30 (phase 0) and 0x0602CC9E (phase 1).
+  X002 70 (prefetch_exit, 0x0602D15C) resolves an exit, calls the loader with phase 0 for the
+  destination and restores +0x10/+0x12, so anything keyed on "the scene being loaded" must skip that
+  caller (SF3X hooks it separately: `scene_prefetch`).
+- (verified) **New game:** each disc's X002 game reset (slot 10) clears the state and starts at a
+  fixed scene: S3 0x2B entry 4 and S2 0x2E (X1OP201) entry 1, both after calling the character set-up
+  overlay at 0x06078000; S1 0x26 (X1OP101) entry 1, then S1 X002 0x06028E70(0) and leader byte 0.
 - Dialogue banks (X5) and message ids: `TEXT_BANKS.md`. In dialogue strings {0003} breaks a line,
   {0001} starts a new page, {0005} pauses, {0002} ends the message.
 - (verified, 12 Oct 2026) **Field scene header** (9 slots of 12 bytes from 0x0605E000): 0 init,

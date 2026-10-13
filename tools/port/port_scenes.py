@@ -131,9 +131,9 @@ SOURCES = {
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0,
                # battle ids: the PD's battles 1-3 (0x79-0x7B) are S1's too (its second visits); S1 keeps
-               # them, the PD's move to free ids. Battle ids key the rounds table (game state +0x120 + id
-               # & 0x7F, shared by every bank), SF3X's battle rules and the scenery below; the battle-won
-               # flags (0x380 + id) are per bank. No PD scene names its battle ids in code
+               # them, the PD's move to free ids. Battle ids key the battle-won flags (0x380 + id, shared by
+               # every bank: campaign.json), the rounds table (game state +0x120 + id & 0x7F), SF3X's battle
+               # rules and the scenery below. No PD scene names its battle ids in code
                battle_ids={0x79: 0x26, 0x7A: 0x27, 0x7B: 0x28},
                # combat scenery: the PD's ten bonus battles share PD_MAP.MPD (0x16A); its X014 turns the
                # battle id into the key (pairs at 0x0609A0A8): keyed by battle id here. PD stages have S3's

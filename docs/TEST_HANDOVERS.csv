@@ -1,0 +1,11 @@
+Hand-over,Campaign rows,You play,Trigger,Should happen next,Your notes
+A,3 → 4,Medion (S2 opening),"After S2 battle 1, leave the docks (X1SNIOKI, the exit into Saraband West)","S1's opening plays (X1OP101), then Synbios in Saraband",
+B,6 → 7,Synbios,Walk from the Republic side (X1SARA2) into the Imperial district (X1SARA3),"Medion arrives in Saraband West, where he left the docks",
+C,8 → 9,Medion,"Go to the Imperial command center: the guards turn you away and the explosions start","Synbios enters the Imperial district (""This is the Imperial district!""); its events lead into S1 battle 1",
+D,11 → 12,Synbios,"After S1 battle 2, leave Saraband (X1SARA06, the exit towards battle 3)",Medion in Saraband West after the attack,
+E,12 → 13,Medion,"Enter the command center, hear the generals out, then leave it",S1 battle 3 starts,
+F,15 → 16,Synbios,"Leave Balsamo (X1BALSA, the exit towards battle 4)",Medion outside the command center in Saraband West,
+G,19 → 20,Medion,Win S2 battle 3,S1 battle 4 starts,
+,,,,,
+How to start,"Load P:\Projects\Modding - SF3 Project\Work\images\unified28.cue in Beetle Saturn (Cartridge = Extended RAM 4MB). From an S3 save open the debug menu (Scn) and pick scene 0x1C9 (457): S2's opening, where a new S2 game starts.",,,,
+Each hand-over fires once,"and is saved with the game; reload a save from before it to see it again. Characters, levels and forces are the S3 save's (test roster), not the scenarios' starting parties.",,,,
