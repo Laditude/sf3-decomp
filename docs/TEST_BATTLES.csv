@@ -39,7 +39,7 @@ S3,33-42,0x21-0x2A,X1BTL330-339.BIN (Ruins of the Wise),0x6E-0x77,"build 47: tes
 S3,15,0x0F,X1BTL312.BIN (S3 battle 12),0x5C,"build 47: not run","Edmund's redemption (the wizard patch): needs flag 0xC49 (Stella spared in S2). From an S3 save that imported such an S2 save: keep Edmund alive and defeat the masked monk boss",
 ,,,,,,,
 How to reach,,,,,,,
-1,"Load P:\Projects\Modding - SF3 Project\Work\images\unified40.cue in Beetle Saturn (Cartridge = Extended RAM 4MB). It has the debug patch and the test roster. unified37nr.cue: the same without the test roster (for joins).",,,,,,
+1,"Load P:\Projects\Modding - SF3 Project\Work\images\unified41.cue in Beetle Saturn (Cartridge = Extended RAM 4MB). It has the debug patch and the test roster. unified37nr.cue: the same without the test roster (for joins).",,,,,,
 2,"From an S3 save, open the debug menu (in battle: cancel to map-cursor mode, press Start; Scn = scene select).",,,,,,
 3,"Enter the scenario's bank through its portal scene: S1 = 0x1C8 (456, a quiet S1 room), S2 = 0x1C2 (450, a quiet S2 room).",,,,,,
 4,"Then open Scn again and pick the bank scene number from this list (scene numbers count inside the bank).",,,,,,
