@@ -318,6 +318,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 ## Work-RAM layout (S3, observed in Beetle states)
 
+- (verified) **Items, build 37:** getItem (X002 0x0602BC48) jumps to a stub in the X001 block
+  (0x060F6700); the stub reads 512 rows of 24 bytes on the cartridge (0x02570000) once sf3x_boot has
+  filled them (rows word at 0x060F6728), X002's own 300 rows before that (the game-state reset looks
+  items up before X001's entry) or without a cartridge. Icon offsets: 512 x 4 at 0x060F6740. Item 0 is
+  the empty slot (inventory words 0), so 511 items. The extended-item index builder (0x0602C0B4)
+  scans rows 0..299 only. The depot and "deals" counters (X002 0x0602C140 get / 0x0602C1A0 set:
+  4-bit packed per id, byte counters for flagged items from index 0x96, 256-byte arrays) reject ids
+  above 0x12B: items 300+ cannot be stored yet.
+- (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
+  0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
+  timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past
+  1300 then waits forever (the bank data load at boot hung). Retrying after a short pause works.
+
 - (verified) Stacks: master main stack just below 0x06100000 (frame waits at about 0x060FFAE0);
   slave stack top about 0x06002000 (idle at 0x06001DE8). SGL work area at 0x060FFC00 (GBR): matrix
   stack pointer +0x1C, depth +0x20, draw-job queue write pointer +0x48 (each frame from
