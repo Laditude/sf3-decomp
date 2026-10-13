@@ -517,5 +517,35 @@ for bank in (2, 0):
 ok(lit == 0x02560C00 and (not banked or (res[0][2] == 0x22720244 and res[0][0] == 0 and res[1] == s3ptr)),
    f'shops: X023 literal {lit:#x}; bank 2 shop 2 list at {res[0][2]:#x}; bank 0 = S3 pointers {res[1] == s3ptr}')
 
+# 28. S1's Titan (build 40, cart/rules.c x013_after_hit, through S3's empty after-hit call in X013): in
+#     bank 1, a hit leaving monster 0x6A at <= 5000 HP breaks the right arm (flag 0x2F0), at <= 4000 the
+#     left (0x2F1) and raises the "no damage" barrier (+0x9A low nibble 7), once; other banks: nothing
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+fx = []
+c.stubs[0x0608151C] = lambda cpu: (fx.append(('fx', cpu.r[4])), cpu.r.__setitem__(0, 0))
+c.stubs[0x060815C4] = lambda cpu: (fx.append(('msg', cpu.r[4])), cpu.r.__setitem__(0, 0))
+c.stubs[0x060813DC] = lambda cpu: cpu.r.__setitem__(0, 0)
+snap = 0x060A8000; c.wl(0x06086A0C, snap)
+unit = 0x80; rec = c.call(0x0602A084, unit); c.wb(rec + 0x78, 0x6A); c.wb(rec + 0x9A, 0x20); c.wl(0x06087E98, unit)
+flag = lambda n: c.rb(0x06030FA0 + (n >> 3)) >> (n & 7) & 1
+for n in (0x2F0, 0x2F1): c.wb(0x06030FA0 + (n >> 3), c.rb(0x06030FA0 + (n >> 3)) & ~(1 << (n & 7)))
+res = []
+for bank, hp in ((0, 3000), (1, 6000), (1, 4500), (1, 3900), (1, 3000)):
+    c.wb(0x02401000 + 0x6000, bank); c.ww(snap + 2, hp); c.call(csym['x013_after_hit'])
+    res.append((flag(0x2F0), flag(0x2F1), c.rb(rec + 0x9A)))
+ok(res == [(0, 0, 0x20), (0, 0, 0x20), (1, 0, 0x20), (1, 1, 0x27), (1, 1, 0x27)] and [m for m in fx if m[0] == 'msg'] == [('msg', 0x94E), ('msg', 0x94F)],
+   f'Titan: (right arm, left arm, +0x9A) after hits {res}; messages {[hex(m[1]) for m in fx if m[0] == "msg"]}')
+
+# 29. S1 battle 28's dam team (build 40, cart/rules.c): with front mode 2 in bank 1, a benched member of the
+#     controlled force counts as a member of table 4 while it deploys (S1's engine rule; S2 battle 68 too)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054); f0 = c.rb(gs + 0x102)
+a13 = 0x06030FA0 + (13 >> 1); c.wb(a13, (c.rb(a13) & 0x0F) | (f0 | 8) << 4)   # character 13: benched in the force
+res = []
+for bank, front in ((1, 2), (1, 0), (0, 2)):
+    c.wb(0x02401000 + 0x6000, bank); c.wb(gs + 0x103, front); c.wl(0x02560400, 4)
+    res.append(c.call(csym['deploy_nibble'], 13 * 4) & 0xFF)
+ok(res[0] == 4 and res[1] != 4 and res[2] != 4, f'battle 28 dam team: benched member as table 4 (bank 1, mode 2 / mode 0 / bank 0): {res}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

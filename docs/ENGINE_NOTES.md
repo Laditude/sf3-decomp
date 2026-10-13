@@ -328,6 +328,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   above 0x12B. Build 38: X002's six wrappers (deals add/get/remove 0x0602C220/0x0602C270/0x0602C2C4,
   storage add/get/remove 0x0602C2F8/0x0602C32C/0x0602C38C) are the only callers; their literals now
   go to cart/force.c item_count_get/_set, which keep 4-bit counters for items 300+ per store.
+- (verified, research) **Titan** (S1 battle 28): S1's barrier is record +0x9A = 3 (invulnerable), raised
+  after the left arm breaks (S1 X013 0x0608256C after each hit: right arm when HP passes 5000, left at
+  4000; X014 0x0608B894 sets +0x9A); the US Orb code skips Titan (the patch wizard's "Titan defeatable
+  with Orb" removes that). S3's X013 has no Titan code: it calls an empty function (0x06082584) from
+  the same three places (literals 0x06083448, 0x060847EC, 0x06085450); its generic barrier is +0x9A's
+  low nibble (7 = no damage) and its Orb (spell 0x2C, 0x0608423C) clears it on any target. Build 40
+  hooks the empty call (cart/rules.c x013_after_hit).
 - (verified) **Shops** (X023): the shop table is 41 pointers to 0-ended u32 item lists (index = shop
   id % 100, + 20 above 99), read through one literal (S3 0x0607AF70 -> 0x0607D718; S1 0x0607AC5C ->
   0x0607DA2C; S2 0x0607ADC0 -> 0x0607D4C4). Ported scenes call X023 with their scenario's shop ids,

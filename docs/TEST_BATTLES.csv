@@ -16,6 +16,8 @@ S2,124,0x7C,X1BTL56.BIN,none (scene on a battle map),ran without a fault,As abov
 S2,160,0xA0,X1BTL63.BIN,none (scene on a battle map),ran without a fault,As above,
 S2,173,0xAD,X1BTL65.BIN,none (scene on a battle map),ran without a fault,As above,
 S2,175,0xAF,X1BTL65.BIN (second row),none (scene on a battle map),ran without a fault,As above,
+S1,33,0x21,X1BTL128.BIN,0x1C (S1 battle 28: Titan),"build 40","Bench a few force members first: the dam team (second front) should deploy from them. Titan: right arm breaks at 5000 HP, left at 4000 (message each), then attacks do no damage until the Elbesem Orb is used on him",
+S1,any town,,,—,"build 39","Open a shop in an S1 town and an S2 town: the stock should be that scenario's own (S1/S2 lists), not S3's",
 ,,,,,,,
 How to reach,,,,,,,
 1,"Load P:\Projects\Modding - SF3 Project\Work\images\unified22.cue in Beetle Saturn (Cartridge = Extended RAM 4MB). It has the debug patch and the test roster.",,,,,,
