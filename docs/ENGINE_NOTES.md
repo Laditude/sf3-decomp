@@ -553,6 +553,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   chunk 20's directory entry at the chunk S1 copies (`mpd.model_chunk`: chunk 1 without 0x80, which
   keeps its address with size 0 as S3's own maps; chunk 19 with 0x80); no data moves.
 
+## Items (S3 data; layout in `WEAPON_TYPES_AUDIT.md` 2.1)
+
+- (verified, 13 Oct 2026) X5SAMPLE (and the banks that share its layout): item names at 0x51C + id,
+  descriptions ("Type - effects") at 0x3A6 + id, weapon/item type names at 0x81B + type (type 1 reads
+  "Regular Weapon"). Item +0x03 flags (SF3Tools' names): 0x01 cursed, 0x02 can crack, 0x04 healing
+  item, 0x08 cannot unequip, 0x10 rare (sold to the deals list), 0x20 rare message only, 0x40
+  higher-tier healing; 0x80 is set on some consumables (Medical Herb), meaning unknown. Icons:
+  ITEM_CG.DAT at X011's 300 offsets, palette X003 +0x4780. `tools/items/export_items.py` writes the
+  merged table with icons as a workbook (Work folder).
+- (verified) **Shining the Holy Ark** text: X2SAMPLE.MES and chunk 0 of every map file (M*.MDX, a
+  table of {offset, size} chunks) are SF3's X5 Huffman format with a 3-word header {font, context
+  table, block table}, loaded at 0x00218000; blocks hold up to 256 strings and the last runs to the
+  context table. Item n (210): name 0x48D + n, type/effect line 0x3BB + n; its icon is entry n of X07's
+  table A (palette X09 +0x64).
+
 ## Tools
 
 - `emu/` (Beetle Saturn via libretro, save-state upgrade, smoke tests), `tools/sh2/` (disassembler),

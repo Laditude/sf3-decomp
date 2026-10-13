@@ -436,9 +436,11 @@ def main():
         iremap, inew = items.item_map(tag, srows, [txt_(nb_[itm['names'] + i]) for i in range(itm['n'])],
                                       [txt_(nb_[itm['descs'] + i]) for i in range(itm['n'])],
                                       s3rows, [txt_(s3b_[items.S3_NAMES + i]) for i in range(300)])
-        for it in inew:
-            r_ = bytes.fromhex(it['row'])
-            it['icon_from'] = it['src'] if 0xE9 <= it['src'] <= 0xEE else items.icon_from(r_, s3rows)   # maps: S3's maps' icons
+        s3names_ = {txt_(s3b_[items.S3_NAMES + i]): i for i in range(1, 300)}
+        for it in inew:                             # icon: S3's item of the same name (the bound Elbesem Orb),
+            r_ = bytes.fromhex(it['row'])           # S3's maps' for the ruin maps, else the nearest weapon
+            it['icon_from'] = (s3names_[it['name']] if it['name'] in s3names_ else
+                               it['src'] if 0xE9 <= it['src'] <= 0xEE else items.icon_from(r_, s3rows))
         x23s = open(os.path.join(a.work, tag, 'X023.BIN'), 'rb').read()
         ishops = items.shop_lists(x23s, 0x06078000, itm['shops'], iremap)
         rep.append(f'items: {len(iremap)} {tag} ids remapped: ' + ', '.join(
