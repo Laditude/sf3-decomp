@@ -40,8 +40,9 @@ location ids and music ids (S2 values kept), Julian 0x1F -> 7, NPC/battle tables
 import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
+sys.path.insert(0, os.path.join(HERE, '..', 'video'))
 from iso import Iso
-import mpd, x5lib, x5port, x5refs, charmap, transplant, s1layout, chpset, items
+import mpd, x5lib, x5port, x5refs, charmap, transplant, s1layout, chpset, items, film
 
 S3_DISC = x5lib.DISCS['S3']
 # per source disc: scene table (X002 offset, rows), current-message global, X003 slot 14 (system window),
@@ -75,6 +76,9 @@ SOURCES = {
                # S1's music ids play the same songs on S3, docs/MUSIC_AUDIT.md)
                gfx=dict(alias=0x0605E068, hud='by name'), music=0x0605E49C, music_n=142,
                lookalikes='s1_lookalikes.json',
+               # ending movies: X1ENDING plays END01-END33 (S1 ids 0x78-0x98) from a table of (file id,
+               # parameter) pairs; they all become one generated 160x112 placeholder (tools/video/film.py)
+               video=dict(scene='X1ENDING.BIN', ids=(0x78, 0x98), size=(160, 112)),
                # items (tools/port/items.py): S1's table (X002), names, descriptions, shops (X023); the
                # bound Elbesem Orb (AI scans in battles 111/112, the advisor hint in 122) and the six ruin
                # maps (ruin checks) are code literals; X1RINJIN's storage fallback deposits S1's bound Orb
@@ -892,8 +896,22 @@ def main():
         scen = (keep, bgname, len(recs), bool(bk))
     bdname = SRC['prefix'] + 'B0000.BIN'
     files[bdname] = b''                             # filled in once file ids are known
+    vid, vname = SRC.get('video'), None
+    if vid and vid['scene'] in done:                # the ending's movies -> one generated placeholder clip
+        vname = SRC['prefix'] + 'V0000.CPK'; files[vname] = film.film(*vid['size'], 2997, 1, 0)
     order = sorted(files)
     fid = {n: s3n + k for k, n in enumerate(order)}
+    if vname:                                       # its clip table: (u32 file id, u32 parameter) pairs, -1 ends
+        xn = next(i_['x1'] for r_, row_, i_ in scene_rows if by[row_['x1']]['name'] == vid['scene'])
+        d_, lo, hi, tab_ = bytearray(files[xn]), vid['ids'][0], vid['ids'][1], None
+        for o_ in range(0, len(d_) - 8, 4):
+            k_ = o_
+            while k_ + 8 <= len(d_) and lo <= struct.unpack_from('>I', d_, k_)[0] <= hi: k_ += 8
+            if k_ - o_ >= 64 and struct.unpack_from('>i', d_, k_)[0] == -1: tab_ = (o_, (k_ - o_) // 8); break
+        if not tab_: raise SystemExit(f'{vid["scene"]}: no movie table ({lo:#x}-{hi:#x})')
+        for k_ in range(tab_[1]): struct.pack_into('>I', d_, tab_[0] + 8 * k_, fid[vname])
+        files[xn] = bytes(d_)
+        rep.append(f'{vid["scene"]}: {tab_[1]} movies at {X1BASE + tab_[0]:08X} -> placeholder {vname} (file {fid[vname]})')
     # bank data: 'SF3B', version 3, monster count, then offsets of stats, music, alias, HUD, sets and the
     # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c); version 4 adds the offsets of the
     # bank's face table, NPC face table and leader-face pairs (cart/faces.c); version 5 adds actor-face

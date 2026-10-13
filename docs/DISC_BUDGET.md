@@ -27,6 +27,26 @@ rounded up to whole 2048-byte sectors.
 - **The community is making a new intro and ending;** we re-encode them at a lower bitrate to fit
   what's left.
 
+### Built (13 Oct 2026)
+
+- `tools/video/film.py` writes Sega FILM files with Cinepak video from generated black frames (no disc
+  data): the layout the Saturn encoder wrote (24-bit frame length = size − 8, 2 zero bytes after the
+  frame header, 112-line strips, a one-entry V4 codebook). One frame per clip is enough: X009 (the
+  opening player) honours a sample's duration, and X049 (the ending player) returns when the clip ends.
+  An **empty** movie hangs X009 (it waits for the end with no timeout), so SEGALOGO.CPK stays.
+- `tools/video/placeholders.py` → a mod folder (`build_unified.py` step `video`): F33OP.CPK (one
+  320×224 frame, 5 s; 18,628 bytes for 27.9 MB) and F33ED.CPK (8 one-frame 240×112 clips 4 sectors
+  apart; 64 KB for 171 MB), plus X1ENDING.BIN.DFR moving S3's 7 clip offsets (3 mov.w and 4 mov.l
+  pool words, old bytes checked) to the new clips.
+- S1's ending (`port_scenes.py` `video`): X1ENDING's 32 (file id, parameter) entries pointed at S1's
+  END01–END33 ids, which are S3 sprite files on the merged disc; they all play one generated 160×112
+  clip (`_SV0000.CPK`, 4.7 KB).
+- **Repack** (`tools/disc/build_disc.py`, default): the space replaced files give up is filled with
+  files from the end of Track 1, then the track is cut. unified29: 1,301 files moved, Track 1 324,620 →
+  227,614 sectors (444.6 MiB; 445.2 MiB with Track 2), about 258 MiB below the 80-minute limit.
+- Not yet: the S2 ending (its X1ENDING is not ported; EDCPK.DAT has no caller) and the PD's and
+  S1/S2's openings (no caller: S3's X002 plays only F33OP).
+
 ## Structural duplication
 
 Each battle's sprite sheet (`XBTLnnn.CHR`) contains the field sprites of every unit in that battle,

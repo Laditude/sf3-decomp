@@ -88,6 +88,15 @@ MANUAL = {
                                       'S3 scenes call the stub, so ported scenes do too'),
 }
 
+# the same, for one source disc only: source disc -> {(module, source address): (destination, note)}
+MANUAL_SRC = {
+    'S1': {('1ST', 0x06017660): (0x0601700C, 'register a callback (r4 function, r5 argument, r6) in the 20-entry '
+                                             'table, interrupts masked: S1 calls set_imask, S3 inlines the SR '
+                                             'writes (S1 X1ENDING jumped to 0 without it)'),
+           ('1ST', 0x0601A9EC): (0x0601B2D0, 'CD status query (command 0x50; results +2, +4, +6 to r6, r5, r4); '
+                                             'the automatic pairing chose 0x0601DCCC by its first 16 bytes')},
+}
+
 # work buffers past a module's file (bss), checked by hand: source disc -> [(lo, hi, destination lo, note)]
 RAM_MANUAL = {
     'S1': [(0x0604A800, 0x0604C800, 0x06048D00, 'X006 buffer 0x2000 (S1 0x06049104 / S3 0x06047448 set the pointers)'),
@@ -457,8 +466,9 @@ class Xlate:
 
     def exact_in(self, name, addr):
         """addr is a jump-table slot or function entry of source module `name` -> Hit, else None."""
-        if (name, addr) in MANUAL:
-            d, note = MANUAL[(name, addr)]
+        man = {**MANUAL, **MANUAL_SRC.get(self.t.get('src'), {})}
+        if (name, addr) in man:
+            d, note = man[(name, addr)]
             return Hit(addr, d, name, 'slot' if addr < self.mod[name]['s2_base'] + 12 * self.mod[name]['src_slots'] + 0x40
                        and name != '1ST' else 'func', 'manual', 0.9, note=note, func=addr)
         if name in self.slot and addr in self.slot[name]:

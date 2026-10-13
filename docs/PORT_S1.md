@@ -125,6 +125,12 @@ not handled yet.
 - Before that correction: 133 of 137 run. The 4 faults:
   - X1ENDING (S1's ending sequence: loads battle and ending modules, calls a 1ST function S3 lacks).
     Not needed as is: the campaign continues past S1's ending; parked with the opening and dream.
+    **Runs since 13 Oct 2026:** the "missing" function is S3's 0x0601700C (register a callback with
+    interrupts masked; S1 0x06017660 calls set_imask where S3 inlines it), and S1's CD status query
+    0x0601A9EC is S3's 0x0601B2D0 (retarget had picked 0x0601DCCC by its first 16 bytes; X1DREAM,
+    X1LOGO and X1SAMPLE use it too). Both are hand mappings for S1 only (`xlate.py` MANUAL_SRC). Its 32
+    movies play one generated placeholder (`DISC_BUDGET.md`); the credits run and the scene hands
+    over to X1AS_OKU (scene 125) at 440 s.
   - X1BALSA (Balsamo): **story state, not the port.** The start event plays the first-visit
     cutscene while flag 0x400 is clear; that cutscene uses actor 73, which the placement list
     creates only while flag 0x408 is set (cond 0x1408; S1 and S3 read the 0x1000 bit alike: set =
