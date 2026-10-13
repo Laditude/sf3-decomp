@@ -441,5 +441,27 @@ ok(not banked or (res[0] == ('d10c410b6403', csym['x014_model_file'], 0xD4, 2001
                   and res[1] == ('d10c6803381c', 0xFFFFE353, 0xD2, None, 0x20D3 - 0x1CAD, 0x358)),
    f'bank combat models: bank 2 {res[0]}; bank 0 {res[1]}')
 
+# 24. a bank's own HUD figures (build 36, cart/banks.c bank_hud_face): a monster whose entry in the bank's
+#     HUD table has sector bit 15 loads its figure from the bank's figure file (bank data +0x26); other
+#     monsters and bank 0 go to X007's own loader
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+loads, own = [], []
+c.stubs[0x060124DC] = lambda cpu: (loads.append((cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7])), cpu.r.__setitem__(0, 0))
+c.stubs[0x06054CE0] = lambda cpu: (own.append(cpu.r[4]), cpu.r.__setitem__(0, 0))
+c.stubs[0x0603CAD4] = lambda cpu: cpu.r.__setitem__(0, {0x32: 7, 0x15: 8}.get(cpu.r[4], 0))
+hudt = bytearray(0x300); struct.pack_into('>HH', hudt, 4 * 7, 0x8003, 0x3A0); struct.pack_into('>HH', hudt, 4 * 8, 0x0123, 0x200)
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 8, 0, 0x44, 0, 0, 0x100, 0) + struct.pack('>HHHH', 0, 0, 0, 2050) + bytes(0x1C))
+c.write_bytes(0x02720100, bytes(hudt))
+unit = next(i for i in range(128, 188) if c.rb(c.call(0x0602A084, i)) or True)
+rec = c.call(0x0602A084, unit)
+res = []
+for bank, mon in ((2, 0x32), (2, 0x15), (0, 0x32)):
+    del loads[:], own[:]
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['bank_battle_start']); c.wb(rec + 0x78, mon)
+    c.call(csym['x007_hud_face'], unit)
+    res.append((list(loads), list(own)))
+ok(not banked or res == [([(2050, 0x002E8000, 3 * 0x800, 0x3A00)], []), ([], [unit]), ([], [unit])],
+   f'bank HUD figures: own figure, S3 figure, bank 0: {res}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

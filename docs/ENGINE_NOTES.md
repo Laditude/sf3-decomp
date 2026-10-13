@@ -189,13 +189,28 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Seen in Beetle: S1 battle 103's combats (Railhead road) play on record 0's ship deck.
   The PD's X014 (table 0x0609A110, 11 records, BTLENKEI.DAT is file 9 there with entries 41-50)
   keys its PD battles by 0x0608FFC0(map, battle id) = 4401-4410, stages X2ST401-410.
-- (verified) **S2's X2ST stage files do not run on S3's X014**: same container (chunk table, chunk
-  0 textures, 1 and 2 model data) and the parsing function at S3 0x06097030 is S2 0x060964B0 with
-  only addresses changed, but S2's chunk 2 starts {0x44, 0x14, 6, 0x4800} where S3's starts {0x14,
-  5, 0x3800}; S2 X2ST001 faults at X014 0x060971A2 (a pointer read from the loaded stage), S3's
-  X2ST001 on the same map runs. Dropping that word (S3's layout) is not enough: the model chunk
-  differs too (*(0x0609CFDC), copied from the combat object's +12/+24, then points into texture
-  data). Not converted yet; S1's stages have the same extra word and a texture chunk twice S3's.
+- (verified) **X2ST stage files** (combat floors): a 0x800-byte directory of {offset, size, size
+  rounded to sectors, 0} and three chunks. Chunk 0: the floor page, 256 colours (colour 0 = 0, bit 15
+  on the others) and 256 x 128 8-bit pixels (0x8200 bytes). Chunk 1: placements, {8, size} then
+  32-byte records of 16.16 values (position, rotation, scale 1.0). Chunk 2: the texture directory,
+  {0x14, count, total bytes, 0, 0}, 8-byte entries {w, h, offset / 8, (w / 8) << 8 | h} for 16-bit
+  textures, then their word-LZSS data. **S2's** chunk 2 has two more words: one in front (0x14 + 8 x
+  count, where the data starts) and the data's byte length before the data. Chunks 0 and 1 are S3's.
+  Without the length word dropped, the texture data is misread and X014 faults (0x060971A2, the old
+  experiment); with both dropped (port_scenes.py s2_stage) the 22 S2 stages whose floor equals S3's
+  same-numbered stage become S3's files byte for byte (padding aside). S3's own X2ST037 and X2ST910
+  still have S2's layout (unused). **S1's** chunk 0 is a 4-byte header ("0  \n" / "1  \n"), 128 or
+  256 colours (bit 15 clear) and a 512 x 128 page; S2's copy of S1's wooden floor (X2ST002) is that
+  page at half the width over the same floor, so the engine stretches the 256-wide page; chunk 2 as
+  S2's. Converted (s1_stage): page halved (pixel pairs averaged to the nearest page colour), palette
+  as S3's, chunk 2 as S2's. S1's scenery n picks its stage from X014 tables: n < 0x100 -> 0x06097BB0[n]
+  (X2STnnn), 0x1nn -> 0x06097C64[nn] (X2ST1nn), 0x200 | terrain -> 0x06097C28[terrain] (X2ST900-914).
+- (verified) **Battle-HUD figures** (ENEMY.CHP) are the monster's map sprite set (ENEMYS.CHP) with
+  more frames and a third animation: S3's Goblin HUD set has 32 frames, its map set 12, which are HUD
+  frames 20-31; animation table +0x14 of the entry: HUD {idle, walk, action on frames 0-19}, map
+  {idle, walk}; scripts are {u16 frame, u16 time} pairs up to a command >= 0xF0. S1 has no HUD
+  figures; its map sets sit in each battle's sheet (X*.CHR) under id 0xC8 + alias. A map set with a
+  third animation (the walk again) works as a HUD set (tools/port/chpset.py).
 - (verified) **S1's combat scenery**: X014 0x0609216C(map, terrain): map 0xA7 (GDI.MPD) by terrain
   from 0x06097B70; Z_AS.MPD on terrain 1/12 -> 0x10C; else the pairs {u32 map file, u32 scenery} at
   0x06097A8C (28, -1 end); not listed -> 0x200 | terrain. Scenery n: 0x2nn -> X2ST(900 + nn) (table
