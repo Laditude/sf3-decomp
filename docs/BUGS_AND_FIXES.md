@@ -19,7 +19,7 @@ Status: **open** = not yet in the merged build (nothing is yet).
 |---|---|---|---|
 | Garosh levelling (loses stats at 20–29 after final promotion) | X031, X033, X046 | S3, PD | Stat-growth code |
 | Irene healer XP after final promotion | X013 | S3, PD | |
-| Kraken head/arms ignore Support and Slow | X019 | S2, PD | Needed for S2 content on our engine; check S3's X019 (same code as PD) |
+| Kraken head/arms ignore Support and Slow | X019 | S2, PD | **Applied at port time (build 43):** `port_scenes.py` `stat_fixes` for banks 2 (records 0xA4, 0xA5) and 3 (0x49, 0xA4), +0x3E = 0x1919 as the wizard's patch. S3's own record 0xA4 has the same zeros; the wizard doesn't patch S3 (whether an S3 battle fields it is unchecked) |
 | Unpromoted characters play promoted battle music | X007 06056698 | S3 | The PD did not fix it (it dropped per-tier music); fix S3's tier lookup |
 | Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | |
 | Thanatos combat animation changed on the PD | X014 | PD | Decide which animation we keep |

@@ -705,5 +705,14 @@ ok(seen == want_map and sp == want_sp and e7 and enemy_ok and own_lost,
    f'battle 69: unit index {[hex(x) for x in seen]}; spells {sp}; mode-7 sprite list has S1 force {s1} {e7}; '
    f'enemy Synbios down -> no loss {enemy_ok}, own Synbios down -> loss {own_lost}')
 
+# 34. S3's effect immunity for its own boss ids (snapshot, +0x9A |= 0xF0) is undone in banks 1 and 2
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+imm = []
+for bank in (0, 2, 1):
+    c.wb(0x02401000 + 0x6000, bank)
+    r = c.call(0x0602A084, 0x80); c.wb(r + 0x78, 0x91); c.wb(r + 0x9A, 0x05)
+    c.call(csym['x013_snapshot']); imm.append(c.rb(r + 0x9A))
+ok(imm == [0xF5, 0x05, 0x05], f'S3 immunity ids: +0x9A after the snapshot in banks 0/2/1 {[hex(x) for x in imm]} (want 0xf5, 0x5, 0x5)')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

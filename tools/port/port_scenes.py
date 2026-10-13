@@ -68,6 +68,9 @@ SOURCES = {
                # reserves), the unified roster has S1's force active or benched
                code_patches=[('X1BTL229.BIN', 0x06061876, '8d09', '8d00',
                               'guest choice: force 1, active or benched (bt/s to the next instruction)')],
+               # monster record fixes (record, field, old, new): the community "Kraken Support and Slow
+               # Fix" (patch wizard; Kraken Head and Arm, +0x3E)
+               stat_fixes=[(0xA4, 0x3E, '0000', '1919'), (0xA5, 0x3E, '0000', '1919')],
                # items (tools/port/items.py): S2's table, names, descriptions, shops; its six ruin maps
                # become items of their own; X1AIRO gives one (X022 slot 13)
                items=dict(table=0x0602CE9C, n=256, names=0x4FB, descs=0x3BE, shops=0x0607D4C4, base=0x0605E000,
@@ -150,7 +153,8 @@ SOURCES = {
                scenery=dict(table=0x0609A110, bg='BTLENKEI.DAT', bg_skip=0, own_stages=True,
                             battle_keys=(0x0609A0A8, 10, 0x16A)),
                # combat models: the PD's X014 has its own monster -> model byte pairs (0x0609CF78, lookup 0x06099FF0)
-               models=dict(bytepairs=0x0609CF78)),
+               models=dict(bytepairs=0x0609CF78),
+               stat_fixes=[(0x49, 0x3E, '0000', '1919'), (0xA4, 0x3E, '0000', '1919')]),   # the Kraken fix
 }
 X1BASE = 0x0605E000
 FLAG_FUNCS = {0x0602A090, 0x0602A09C, 0x0602A0A8}       # X002 slots 12-14 (test/set/clear flag), both discs
@@ -660,6 +664,14 @@ def main():
     # bank data (cart/banks.c, loaded to the cart at boot): S2's monster stats for bank 2's battles
     x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
     stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]
+    if SRC.get('stat_fixes'):                       # community fixes to the source's monster records
+        st_ = bytearray(stats)
+        for m_, f_, old_, new_ in SRC['stat_fixes']:
+            o_ = 0x4C * m_ + f_; old_, new_ = bytes.fromhex(old_), bytes.fromhex(new_)
+            if bytes(st_[o_:o_ + len(old_)]) != old_: raise SystemExit(f'{tag} monster {m_:#x} +{f_:#x}: {bytes(st_[o_:o_ + len(old_)]).hex()}, expected {old_.hex()}')
+            st_[o_:o_ + len(new_)] = new_
+        stats = bytes(st_)
+        rep.append(f'monster record fixes: {len(SRC["stat_fixes"])}')
     if iremap:
         stats, k_ = items.remap_x019(stats, SRC['monsters'], iremap)
         rep.append(f'items: {k_} item fields of {tag} monster records remapped')
