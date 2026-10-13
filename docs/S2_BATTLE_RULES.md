@@ -8,8 +8,12 @@ units on the player's side (S3's rule, `deployed` in rules.c). G is not needed: 
 scans force-list mode 4 (everyone deployed, any force), which includes the guests. The scene's guest
 choice takes force 1 active or benched (port patch at X1BTL229 0x06061876; S2 wanted value 9). AI vs
 AI in Beetle: S1's Cybel, Grace, Masqurin and Eldar fight Medion's force, 21 combat scenes, no fault.
-Still open: after the battle (HP/MP of the S1 characters, Chris's "death is final"), the scene's
-+0x2C swap, and whether the S1 characters' level-ups show.
+After the battle (Chris): the S1 characters keep their EXP; the living get HP and MP back, the fallen
+stay down and are revived at a church as usual. X007's end-of-battle heal (X002 65, literal
+0x0605B014) is hooked: in battle 69 the scene's guests (flag byte 0x50 count, ids from 0x51) count as
+members of the played force for a second heal, then their force values come back and their battle
+fields (+0x96..+0x99) are cleared. Still open: whether the S1 characters' level-ups show during the
+battle (hands-on), and the scene's own +0x2C swap (it restores it itself).
 
 **Other S2 rules (build 43):** M1 done: S3's snapshot effect immunity for ids 0x91, 0xA2, 0xA6, 0xB9,
 0xBB and 0xA4 (S3's bosses) is undone in banks 1 and 2 (`x013_snapshot` keeps those monsters' +0x9A
