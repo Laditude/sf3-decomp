@@ -553,6 +553,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   chunk 20's directory entry at the chunk S1 copies (`mpd.model_chunk`: chunk 1 without 0x80, which
   keeps its address with size 0 as S3's own maps; chunk 19 with 0x80); no data moves.
 
+## SF3X hook table (build 42)
+
+- Up to 128 hooks (`src/hooklist.py` MAX_HOOKS; a thunk is `bra hook_common; mov #k,r0`, k <= 127).
+  `hook_common` (src/wrap.s) takes hooks 0-63 from the data file's table at +0x100 (it ends where the
+  cart code starts, +0x200, a fixed address scenes link against) and hooks 64+ from a second table
+  whose address - 0x100 is at data file +0xEC, so r0 stays 4 x k on both paths (`cart_event` reads
+  it). Each hook costs 8 bytes of WRAM (thunk + fallback); the WRAM region has ~8 KB free.
+
 ## Party, boss rules and hit sparks (build 42)
 
 - (verified) X002 join (slot 23, 0x0602A6D0) puts a new member in reserve when 12 are active, else in
