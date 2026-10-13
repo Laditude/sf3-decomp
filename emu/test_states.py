@@ -664,5 +664,46 @@ c.r[0] = 70; r70 = c.call(hc, 0x1234); c.r[0] = 5; r5 = c.call(hc, 0x55)
 ok(seen == [('second', 280, 0x1234), ('first', 20, 0x55)] and (r70, r5) == (1, 2),
    f'hook dispatch: hook 70 -> second table, hook 5 -> first table: {seen}')
 
+# 33. S2 battle 69 (build 43, cart/rules.c): stand-in mapping for X012 0x06075AC0, the S1 characters'
+#     spell filter, the front-mode-7 sprite list, and the after-action check counting the player's side
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054)
+def in_bank(b, battle): c.wb(0x02401000 + 0x6000, b); c.ww(gs + 0x18, battle)
+seen = []
+c.stubs[0x06075AC0] = lambda cpu: (seen.append(cpu.r[4]), cpu.r.__setitem__(0, 0))
+c.stubs[0x0607AE64] = lambda cpu: cpu.r.__setitem__(0, 1 if (cpu.r[5] == 23 and cpu.r[4] >= 0x80) else 0)
+for s in range(0x84, 0x8B): c.wb(c.call(0x0602A084, s) + 8, 0xFF)
+c.wb(c.call(0x0602A084, 0x86) + 8, 9)                         # Eldar stands in for 0x86
+for b, bt in ((2, 69), (2, 68), (0, 69)):
+    in_bank(b, bt)
+    for u in (9, 0x86, 0x90, 22): c.call(csym['x012_unit_index'], u)
+want_map = [0x86, 0x86, 0x90, 22] + [9, 0x86, 0x90, 22] * 2
+def spells_stub(cpu):
+    for k, v in enumerate((5, 2, 1, 4, 0x0D, 3)): c.wb(cpu.r[6] + k, v)
+    cpu.r[0] = 3
+c.stubs[0x0607792C] = spells_stub
+buf = 0x060A9800; sp = []
+for b, bt, u in ((2, 69, 9), (2, 69, 25), (2, 68, 9)):
+    in_bank(b, bt); n = c.call(csym['x012_spells'], u, 0, buf); sp.append([c.rb(buf + k) for k in range(2 * n)])
+want_sp = [[1, 3, 0x0D, 3], [5, 2, 1, 4, 0x0D, 3], [5, 2, 1, 4, 0x0D, 3]]
+# E7: during the original preload the S1 characters (force 1) list as active members of force 2
+in_bank(2, 69); c.wb(gs + 0x103, 7); c.wb(gs + 0x102, 2)
+nib = lambda i: c.call(0x0602A0FC, i * 4) & 15
+before = [nib(i) for i in range(20)]
+listed = []
+c.stubs[0x06054A30] = lambda cpu: (listed.append([c.rw(0x060A9A00 + 2 * k) for k in range(c.call(0x0602A0F0, 1, 0x060A9A00))]), cpu.r.__setitem__(0, 0))
+c.call(csym['preload_rules'])
+after = [nib(i) for i in range(20)]
+s1 = [i for i in range(20) if before[i] & 7 == 1]
+e7 = bool(listed) and all(i in listed[0] for i in s1) and after == before and c.rb(gs + 0x103) == 7
+# the after-action check: Synbios on the enemy side (+0x97 = 1) at 0 HP doesn't lose the battle
+r0 = c.call(0x0602A084, 0); c.wb(r0 + 0x98, 2); c.wb(r0 + 0x97, 1); c.ww(r0 + 0x82, 0)
+enemy_ok = struct.unpack('>h', c.read_bytes(c.call(csym['x007_unit_after'], 0) + 0x82, 2))[0] > 0
+c.wb(r0 + 0x97, 0)
+own_lost = struct.unpack('>h', c.read_bytes(c.call(csym['x007_unit_after'], 0) + 0x82, 2))[0] <= 0
+ok(seen == want_map and sp == want_sp and e7 and enemy_ok and own_lost,
+   f'battle 69: unit index {[hex(x) for x in seen]}; spells {sp}; mode-7 sprite list has S1 force {s1} {e7}; '
+   f'enemy Synbios down -> no loss {enemy_ok}, own Synbios down -> loss {own_lost}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

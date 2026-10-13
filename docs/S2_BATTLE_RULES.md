@@ -1,5 +1,16 @@
 # S2 battle-id special cases vs the S3 engine (static analysis, 12 Oct 2026)
 
+**Battle 69 on S3's engine (SF3X build 43, cart/rules.c):** E7 (sprite sets: the S1 characters in
+force 1 list as active members of the played force during the original preload), H (X012 0x06075AC0,
+six literals: a unit maps to the stand-in whose +8 names it, S2's rule), I (X012 0x0607792C, literal
+0x06073558: no Soul Steal, level 4 cast as 3, for ids 0-19) and the after-action check counting only
+units on the player's side (S3's rule, `deployed` in rules.c). G is not needed: S3's list function
+scans force-list mode 4 (everyone deployed, any force), which includes the guests. The scene's guest
+choice takes force 1 active or benched (port patch at X1BTL229 0x06061876; S2 wanted value 9). AI vs
+AI in Beetle: S1's Cybel, Grace, Masqurin and Eldar fight Medion's force, 21 combat scenes, no fault.
+Still open: after the battle (HP/MP of the S1 characters, Chris's "death is final"), the scene's
++0x2C swap, and whether the S1 characters' level-ups show.
+
 Method: a register-tracking scan of every S2 and S3 module (Work/S2, Work/S3, linear sweep so
 jump-table code is included) for loads of game state +0x18 (battle id), +0x10 (scene), +0x103 and
 their compares; pairs by `moddiff.compare` (S2 → S3 function). No accessor functions exist: every
