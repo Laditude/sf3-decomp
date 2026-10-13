@@ -144,6 +144,6 @@ bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
   the others; other banks get S3's code back. A stand-in in `tools/port/s1_lookalikes.json` overrides
   an S1 monster's model. The 14 S1 names still on their own number are monsters S1 never fields
   (dummy model files).
-- **Open:** in S2 battle 202, after the intro's last choice the screen stays black (display on,
-  units placed with S2 stats, CPU in the frame wait) with or without the graphics tables: not yet
-  understood. Combat models and portraits (4.3–4.4) are not done; S2's hard-coded special cases.
+- **Open:** S2's hard-coded monster special cases (`S2_BATTLE_RULES.md`). Done since this list was
+  written: battle 202's black screen (build 25, sprite sheet placement), portraits (build 29),
+  combat models (build 35), combat floors (build 36).
