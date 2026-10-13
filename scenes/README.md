@@ -52,7 +52,8 @@ void talk_veteran(void)
     if (ask_yes_no(ACTOR_VETERAN)) {
         say_lines(ACTOR_VETERAN, MSG_yes, 1);
         join_force(0x30);           // "{name} the {class} joins the force!"
-        flag_set(0xF80);
+        flag_set(0xF80);            // an extension character (61-126): recruit(id, level) creates its
+                                    // record first, then joins with the same message
     }
     cutscene_end();
 }

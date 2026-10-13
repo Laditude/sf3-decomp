@@ -114,7 +114,7 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Defenda, Black Knight and Brute have no walking animation | Their monster sprites don't animate either; not a bug |
 | Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9 for SF3X's own reads; build 10 is installed but untested. The PD's battle-start queue wait (X007) covers the game's own reads too: port it |
 | Active party refills to 12 from reserves (extra characters get benched by id) | **Fixed in build 42** (Chris: leader always active, no auto-fill): resize only trims, the leader stays active |
-| Masked Mage "joined the force" message not shown | Open: needs a safe message path |
+| Masked Mage "joined the force" message not shown | **Path in build 42:** compiled scenes show the join for any character (`recruit()`, checked with 6 kinds incl. monster looks); a battle join rule with `announce_flag` creates the character and leaves the message to the next compiled scene. The Masked Mage still joins silently until its scene is written |
 | Extra characters absent from HQ scenes | Open: needs the scene compiler |
 | Menus other than Reserves stop at 60 members | Open |
 | Gracia-based and promoted-base recruits start promoted | Open: class work |
