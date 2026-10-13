@@ -71,6 +71,13 @@ NPC by script was not automated.
 2. **Hello scene**: done (test_recruit, scene 170).
 3. **Recruitment scene**: done for talk, yes/no, flag and join; silent level set and the post-battle
    recruitment check (count surviving monsters of a type) still to add.
+   **Join messages (build 42):** `recruit(chr, level)` (sf3.h) creates an extension character's record
+   (scene API 8, `create_char`) when it is empty and joins with X022 11's message and jingle. Checked
+   with `scenes/test_joins` (scene 172, test portal 0x1CA): Leon, Garvin, Piper (monster look), Yasha,
+   Varlant and Dongo each show "{name} the {class} joins the force!" with SF3X's names and classes.
+   Joins after a battle: the victory handler runs with X012 loaded (X022's message can't run there),
+   so a join rule with `announce_flag` (characters_ext.json) creates the character and sets that flag,
+   and the next compiled scene calls `recruit()`.
 4. **Edited dialogue in an existing scene**: replace or add messages in a ported or S3 scene's bank
    (message ids stay stable for its code).
 5. **Battle scene**: a small map with a placement table, sides and a scripted victory condition;
