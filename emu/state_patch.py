@@ -219,6 +219,34 @@ def bank_data_writes(df, image):
     return out
 
 
+X001_BASE, ITEM_STUB_ROWS = 0x060F6000, 0x728
+
+
+def sf3x_block_writes(out_dir, sf3x_bin, x002_rows, x011):
+    """The SF3X part of the X001 block as sf3x_boot leaves it (build 37): the stub, icons, WRAM code
+    and item recipe from the build's X001.BIN; the icon offsets (X011's 300 + the recipe's) in the
+    block and the item rows (X002's 300 + the recipe's) on the cartridge, the stub reading them
+    (sf3x.c items_init). x002_rows: X002's 300 x 24-byte table; x011: X011.BIN from the disc."""
+    blk = bytearray(open(os.path.join(out_dir, 'X001.BIN'), 'rb').read())
+    sym = {l.split()[2].lstrip('_'): int(l.split()[0], 16) for l in open(os.path.join(sf3x_bin, 'symbols.txt'))}
+    rp = struct.unpack_from('>I', blk, sym['sf3x_item_recipe'] - X001_BASE)[0]
+    r = bytes(blk[rp - X001_BASE:])
+    n, icf, off, rows_addr, icons_addr = struct.unpack_from('>HHIII', r, 0)
+    rows = bytearray(x002_rows[:300 * 24]) + bytearray(x002_rows[:24]) * (n - 300)
+    icons = bytearray(x011[off:off + 1200]) + bytearray(x011[off:off + 4]) * (n - 300)
+    p = 16
+    while struct.unpack_from('>H', r, p)[0] != 0xFFFF:
+        i, c, ic = struct.unpack_from('>HHH', r, p); ns = r[p + 6]
+        if i < n:
+            if c < n: rows[i * 24:i * 24 + 24] = rows[c * 24:c * 24 + 24]; icons[i * 4:i * 4 + 4] = icons[c * 4:c * 4 + 4]
+            if ic < n: icons[i * 4:i * 4 + 4] = icons[ic * 4:ic * 4 + 4]
+            for k in range(ns):
+                if r[p + 8 + 2 * k] < 24: rows[i * 24 + r[p + 8 + 2 * k]] = r[p + 9 + 2 * k]
+        p += 8 + 2 * ns
+    struct.pack_into('>I', blk, ITEM_STUB_ROWS, rows_addr)
+    return [(X001_BASE + 0x700, bytes(blk[0x700:])), (icons_addr, bytes(icons)), (rows_addr, bytes(rows))]
+
+
 def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
     """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
     from iso import Iso
@@ -226,8 +254,9 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
     iso = Iso(disc); files = {e['name']: e for e in iso.walk()}
     offs = offsets(blob)
     df = open(os.path.join(out_dir, 'BIBLIOGR.TXT'), 'rb').read()
-    writes = [(0x02431000, df), (0x060F9300, open(os.path.join(sf3x_bin, 'sf3x_wram.bin'), 'rb').read()),
-              (0x060367EC, struct.pack('>I', 0x02431000 + struct.unpack('>I', df[0x0C:0x10])[0]))]
+    x011 = iso.read(files['X011.BIN']['lba'], files['X011.BIN']['size'])
+    writes = [(0x02431000, df), (0x060367EC, struct.pack('>I', 0x02431000 + struct.unpack('>I', df[0x0C:0x10])[0]))]
+    writes += sf3x_block_writes(out_dir, sf3x_bin, read(blob, 0x0602D54C, 300 * 24, offs), x011)
     applied = []
     for fn in sorted(os.listdir(out_dir)):
         if not fn.endswith('.DFR'): continue

@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
 from beetle import load
 from iso import Iso
+from state_patch import sf3x_block_writes
 
 SF3X = os.path.join(HERE, '..', 'patches', 'sf3x')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SF3X, 'out', 'b13t0')
@@ -19,6 +20,7 @@ STATES = sys.argv[2] if len(sys.argv) > 2 else 'P:/Projects/Modding - SF3 Projec
 DISC = 'P:/Projects/Modding - SF3 Project/SF3Sync/GS-9203_V1.001.bin'
 CANARY = bytes([0xAB, 0xCD]) * 64
 fails = 0
+_iso = Iso(DISC); _e = next(e for e in _iso.walk() if e['name'] == 'X011.BIN'); X011 = _iso.read(_e['lba'], _e['size'])
 
 
 def ok(cond, msg):
@@ -44,7 +46,8 @@ def fresh(n):
     """State n with this build's SF3X data file, WRAM code and (state 5) X002/X003/X007/X013 edits."""
     c, _ = load(state(n))
     c.write_bytes(0x02431000, open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read())
-    c.write_bytes(0x060F9300, open(os.path.join(SF3X, 'bin', 'sf3x_wram.bin'), 'rb').read())
+    for a, d in sf3x_block_writes(OUT, os.path.join(SF3X, 'bin'), c.read_bytes(0x0602D54C, 300 * 24), X011):
+        c.write_bytes(a, d)                                         # X001 block + item tables (build 37)
     c.wl(0x060367EC, 0x02431000 + c.rl(0x02431000 + 0x0C))          # XV_META for this data file
     x033_copy(c)
     if n == 5:
@@ -462,6 +465,19 @@ for bank, mon in ((2, 0x32), (2, 0x15), (0, 0x32)):
     res.append((list(loads), list(own)))
 ok(not banked or res == [([(2050, 0x002E8000, 3 * 0x800, 0x3A00)], []), ([], [unit]), ([], [unit])],
    f'bank HUD figures: own figure, S3 figure, bank 0: {res}')
+
+# 25. 512 items (build 37): getItem (X002 0x0602BC48 -> the X001-block stub) reads the cartridge's rows
+#     (0x02570000, X002's 300 + the recipe's, as sf3x_boot fills them); without them (rows word 0) X002's
+#     own 300 rows, ids from 300 as item 0
+c = fresh(5)
+ROWS = 0x02570000
+res = [c.call(0x0602BC48, i) for i in (5, 299, 300, 511, 0x4000 | 450)]
+same = c.read_bytes(ROWS + 5 * 24, 24) == c.read_bytes(0x0602D54C + 5 * 24, 24)
+c.wl(0x060F6728, 0)
+old = [c.call(0x0602BC48, i) for i in (5, 350)]
+ok(res == [ROWS + 5 * 24, ROWS + 299 * 24, ROWS + 300 * 24, ROWS + 511 * 24, ROWS + 450 * 24] and same
+   and old == [0x0602D54C + 5 * 24, 0x0602D54C],
+   f'512 items: cartridge rows {[hex(x) for x in res]} (row 5 = X002 row 5: {same}); without: {[hex(x) for x in old]}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
