@@ -130,6 +130,11 @@ SOURCES = {
                           actors={0x18: 0x18})),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0,
+               # battle ids: the PD's battles 1-3 (0x79-0x7B) are S1's too (its second visits); S1 keeps
+               # them, the PD's move to free ids. Battle ids key the rounds table (game state +0x120 + id
+               # & 0x7F, shared by every bank), SF3X's battle rules and the scenery below; the battle-won
+               # flags (0x380 + id) are per bank. No PD scene names its battle ids in code
+               battle_ids={0x79: 0x26, 0x7A: 0x27, 0x7B: 0x28},
                # combat scenery: the PD's ten bonus battles share PD_MAP.MPD (0x16A); its X014 turns the
                # battle id into the key (pairs at 0x0609A0A8): keyed by battle id here. PD stages have S3's
                # layout (X2ST401-410 PD-only); BTLENKEI.DAT 51 entries, no header
@@ -868,6 +873,7 @@ def main():
         if bk:                                      # keyed by battle id: (battle, record) per pair, then the map's
             at, n, mkey = bk                        # own record for any other battle (key 0xFFFF)
             bpairs = [struct.unpack_from('>hh', x14, at - b14 + 4 * k) for k in range(n)]
+            bpairs = [(SRC.get('battle_ids', {}).get(bt, bt), kk) for bt, kk in bpairs]   # moved battle ids
             byk = {struct.unpack_from('>I', r_)[0]: r_ for r_ in recs}
             recs = [struct.pack('>I', bt) + byk[kk][4:] for bt, kk in bpairs if kk in byk]
             if mkey in byk: recs.append(struct.pack('>I', 0xFFFF) + byk[mkey][4:])
@@ -991,6 +997,9 @@ def main():
         e = {'note': f'{tag} scene {r} ({by[row["x1"]]["name"]})'}
         for c in COLS:
             e[c] = fid[ids[c]] if c in ids else '0x%X' % row[c]
+        if row['chp'] in SRC.get('battle_ids', {}):   # the battle id, moved (SOURCES)
+            e['chp'] = '0x%X' % SRC['battle_ids'][row['chp']]
+            rep.append(f'{tag} scene {r}: battle id {row["chp"]:#x} -> {e["chp"]}')
         ported[r] = e
     if not ported: raise SystemExit('nothing ported')
     fb = a.fallback_row if a.fallback_row in ported else (SRC['fallback'] if SRC['fallback'] in ported else min(ported))
