@@ -479,5 +479,24 @@ ok(res == [ROWS + 5 * 24, ROWS + 299 * 24, ROWS + 300 * 24, ROWS + 511 * 24, ROW
    and old == [0x0602D54C + 5 * 24, 0x0602D54C],
    f'512 items: cartridge rows {[hex(x) for x in res]} (row 5 = X002 row 5: {same}); without: {[hex(x) for x in old]}')
 
+# 26. storage and "deals" counters for items 300-511 (build 38, cart/force.c item_count_get/_set through
+#     X002's counter wrappers): an item 300+ can be deposited, counted and taken out; its count follows
+#     the controlled force's store like S3's own counters (items below 300 still use S3's)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+gs = c.rl(0x0602A054)
+DEP_ADD, DEP_GET, DEP_DEL, DEAL_GET = 0x0602C2F8, 0x0602C32C, 0x0602C38C, 0x0602C270
+c.call(csym['store_sync'])
+c.call(DEP_ADD, 350); c.call(DEP_ADD, 350); c.call(DEP_ADD, 0x54)
+r1 = (c.call(DEP_GET, 350, 0), c.call(DEP_GET, 0x54, 0) >= 1)
+c.call(DEP_DEL, 350); r2 = c.call(DEP_GET, 350, 0)
+for _ in range(12): c.call(DEP_ADD, 511)
+r3 = c.call(DEP_GET, 511, 0)
+f0 = c.rb(gs + 0x102); c.wb(gs + 0x102, (f0 + 1) & 15); c.call(csym['store_sync'])
+r4 = c.call(DEP_GET, 350, 0)                         # the other force's store: none
+c.wb(gs + 0x102, f0); c.call(csym['store_sync'])
+r5 = c.call(DEP_GET, 350, 0)
+ok(r1 == (2, True) and r2 == 1 and r3 == 9 and r4 == 0 and r5 == 1 and c.call(DEAL_GET, 350, 0) == 0,
+   f'items 300+ in storage: 2 deposited {r1}, one taken {r2}, capped at 9 {r3}, other force {r4}, back {r5}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
