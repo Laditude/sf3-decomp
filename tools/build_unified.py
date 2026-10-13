@@ -2,7 +2,8 @@
 (bank 3) and Scenario 1 field scene (bank 1, docs/PORT_S1.md).
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
-                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,image]
+                               [--patches DIR] [--steps extract,xlate,retarget,port,scenes,sf3x,video,image]
+                               [--keep-videos]
 
 WORK: a folder outside the repository (receives game data extracted from your discs). OUT_IMAGE:
 image prefix to write (OUT_IMAGE.cue and its tracks). The translated discs are the ones named in
@@ -18,8 +19,11 @@ Steps (each skipped when its output exists, unless named in --steps):
   sf3x      patches/sf3x/build_sf3x.py S3_SRC WORK/build/sf3x --port <S2bank>/scenes.json --port
             <PDbank>/scenes.json --patcher WORK/build/stage  (plus --test-roster)
   scenes    tools/scenes/build_scenes.py WORK/scenes (the event compiler: scenes/), after the ports' files
+  video     tools/video/placeholders.py WORK/build/video/GS-9203: S3's opening and ending movies as
+            generated black clips, X1ENDING's clip offsets (not with --keep-videos)
   image     emu/make_image.py <S3 cue> OUT_IMAGE <SF3X Engine (Test Roster)/GS-9203> [debug patch]
-            WORK/port/S2bank/mod WORK/port/PDbank/mod
+            [video placeholders] WORK/port/S2bank/mod WORK/port/PDbank/mod ... (the disc builder repacks
+            Track 1: the space the movies gave up is filled from the end)
 In the game: S3 plays as before; campaign.json's portals (scene numbers 0x1C0+) lead into S2's bank
 (the test roster build includes test portals 0x1C0 -> S2 Balsamo, 0x1C2 -> a quiet S2 room).
 """
@@ -60,6 +64,7 @@ def main():
     ap.add_argument('work'); ap.add_argument('image')
     ap.add_argument('--s3-src', default=x5lib.DISCS['S3']); ap.add_argument('--test-roster', action='store_true')
     ap.add_argument('--debug-patch'); ap.add_argument('--steps', default='')
+    ap.add_argument('--keep-videos', action='store_true', help="S3's own movies (no placeholders)")
     a = ap.parse_args()
     W = os.path.abspath(a.work); force = set(filter(None, a.steps.split(',')))
     port = os.path.join(HERE, 'port')
@@ -103,9 +108,13 @@ def main():
         run([os.path.join(sf3x, 'build_sf3x.py'), a.s3_src, os.path.join(W, 'build', 'sf3x'), os.path.join(sf3x, 'items_ext.json'),
              '--patcher', stage] + sum((['--port', os.path.join(o, 'scenes.json')] for o in outs), [])
             + (['--test-roster'] if a.test_roster else []), cwd=sf3x)
+    video = os.path.join(W, 'build', 'video', 'GS-9203')
+    if not a.keep_videos and need('video', os.path.join(video, 'F33ED.CPK')):
+        run([os.path.join(HERE, 'video', 'placeholders.py'), video])
     if 'image' in force or not os.path.exists(a.image + '.cue'):
         mods = [os.path.join(stage, 'SF3X Engine' + (' Test Roster' if a.test_roster else ''), 'GS-9203')]
         if a.debug_patch: mods.append(a.debug_patch)
+        if not a.keep_videos: mods.append(video)
         mods += [os.path.join(o, 'mod') for o in outs]
         cue = os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
         run([os.path.join(ROOT, 'emu', 'make_image.py'), cue, a.image] + mods)

@@ -52,7 +52,7 @@ Research notes for the SF3Sync scene SDK (C, sh-gcc), 12 Oct 2026. Shining Force
 | X006 | 29 (188), 27 (164), 16 (84), 15 (84), 6 (66), 3 (50), 26 (48) |
 | X008 / X007 (0x06054500) | 1 (147), 18 (70), 12 (64), 2 (38), 5 (23), 20 (21), 11 (16): the battle-scene sites reach X007 |
 | X012 (true battle context) | 44 (≈37), 54 (23), 37 (23), 56 (22), 55 (15), 33 (13), 1 (11), 74 (10), 2 (10), 34 (9), 43 (8), 3 (7), 25 (7), 62 (7), 52 (6), 39 (5), 11 (4) |
-| others | X024 3/4 (96 each), 1/2/7 (32); X033 0/1/2; X017/X032/X035 slot 0 (54); X039 0/2 (movies); X045: no scene calls |
+| others | X024 3/4 (96 each), 1/2/7 (32); X033 0/1/2; X017/X032/X035 slot 0 (54); X039 0/2 (voice streams); X045: no scene calls |
 | 1ST (direct) | 0x060142E8 (4381), 0x06014354 (2664), 0x06005530 (1790), 0x06015650 (1412), 0x060128E8 (1387), 0x06009BCC, 0x06010C64, 0x06015620, 0x06009ADC, 0x0601431C, 0x0600CC60, 0x06014090, 0x0600E59C, 0x0600A6AC, 0x06010D14, 0x06009A64, 0x060111C0 (559) … |
 
 ## A typical event (X1ASPI_H 0x0605E15C, decoded)
@@ -99,7 +99,7 @@ A gesture is `actor_set_anim(a,3 or 4); actor_wait_anim(a);` (slots 36, 37).
 | **Battle control** | X012 25 move a unit to group/table (bring in reserves, second front) + X007 export 16 appear effect; X012 37 AI mode, 62 AI points, 44/34 slot param/flags, 33 region check, 73 tile free, 11/12 terrain/height, 54–56 occupancy, 1–3/52/74 ranges. Unit records: X002 11. Results are returned by header stubs 5/6/8 (1 victory, 2 defeat, 62 retreat). Scene hook stubs X012 calls: X012 section 4. In a cutscene: X022 96 writes an actor's position back to its unit record. |
 | **Scene change / warp** | Write an exit id to `*(u32*)(*(u32*)0x0602A06C + 4)` (X002 data slot 9; 0x309 = title). X002 70 only prefetches the destination. X002 2 resolves an exit to scene/entry. X002 1 reloads the current scene's files (93 = reload the X5 text bank after an overlay used 0x200000). |
 | **Sound / music** | 1ST 0x060128E8 `sound_cmd(id)`: ≤ 0xFF music (0 stop, 0xF0 fade out), 0x100–0x1FF jingles (0x107 join, 0x108 item), 0x200+ effects. 1ST 0x0601276C waits for a jingle. X002 3 plays the scene's own track. Script opcode 30 plays a sound from an object script. |
-| **Files** | 1ST 0x060124BC load (async; dest 0 = prefetch), 0x060120D8 wait, 0x060124F4 load and wait. Module file ids: X017 0x1D3, X022 0x1D7, X023 0x1D8, X024 0x1D9, X025 0x1DA, X026 0x1DB, X027 0x1DC, X032 0x1DE, X033 0x1DF, X039 0x1E1 (movies: X039 0/2), X012 0x1CE. Character sprites: X022 4; X008 20 (after a class change). |
+| **Files** | 1ST 0x060124BC load (async; dest 0 = prefetch), 0x060120D8 wait, 0x060124F4 load and wait. Module file ids: X017 0x1D3, X022 0x1D7, X023 0x1D8, X024 0x1D9, X025 0x1DA, X026 0x1DB, X027 0x1DC, X032 0x1DE, X033 0x1DF, X039 0x1E1 (voice streams: X039 0/2; movies are X009 and X049), X012 0x1CE. Character sprites: X022 4; X008 20 (after a class change). |
 | **Tasks / misc** | 1ST 0x06010C64 `task_add(fn, prio)` / 0x06010D14 `task_remove(fn)` (per-frame callbacks), 0x0600E820 rand16, 0x060137BC rand_n(n). Debug prints (0x060142E8/0x06014354/0x0601431C) only print in debug mode. |
 
 
@@ -749,10 +749,10 @@ Church save flow (X1ASPI_C 0x0605E1F8): ask_yes_no(save?) → windows_close_all 
 | X017 | 5 / 6 / 7 | 0608A16C / 0608D5C8 / 0608D690 | prompt / face_select / face_draw | used by X032 and X024 | symbols / code | – |
 | X032 (0x1DE) | 9 (16) | 0608A340 | save_game | `s8 save_game(void)` | church save dialog (X017 5, backup RAM write); result in r0 (signed byte) | usage / code | X1ASPI_C@0605E244 |
 | X032 | 10, 11, 17, 24 (1 each) | 0608A55C… | save/load helpers | X1DREAM only | guess | X1DREAM@0605EF0E(1) |
-| X039 (0x1E1) | 0 (8) | 060C0140 | movie_start | `int movie_start(int file_id, int start)` | waits for loads, opens the movie file and starts playback at *start*; −1 if a movie is already running | code | X1EPILOG@0605E68A(0x1C0,39) |
-| X039 | 1 | 060C02D8 | movie_stop | `void (void)` | | code | – |
-| X039 | 2 (8) | 060C0350 | movie_wait | `void (void)` | waits until playback ends | code | X1EPILOG@0605E696 |
-| X039 | 3 | 060C03AC | movie_status | `int (void)` | | code | – |
+| X039 (0x1E1) | 0 (8) | 060C0140 | voice_start | `int voice_start(int file_id, int start)` | waits for loads, opens a PCM voice stream (VOICEEG.DAT 0x1C0: clips at sectors 0, 39, 82, 111, 198) and starts it at sector *start*; −1 if one is already running. Not a movie player (movies: X009, X049; ENGINE_NOTES.md) | code | X1EPILOG@0605E68A(0x1C0,39) |
+| X039 | 1 | 060C02D8 | voice_stop | `void (void)` | | code | – |
+| X039 | 2 (8) | 060C0350 | voice_wait | `void (void)` | waits until the stream ends | code | X1EPILOG@0605E696 |
+| X039 | 3 | 060C03AC | voice_status | `int (void)` | | code | – |
 | X045 (0x1E3) | 0 / 1 | 060A02A0 / 060A0468 | model helper | | **no scene call sites** (X011/X014/X021/X046 only) | census | – |
 
 ### 1ST (direct calls)

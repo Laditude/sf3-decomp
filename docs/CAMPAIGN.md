@@ -186,7 +186,7 @@ Tested: `test_states.py` 30 (the list run in order through `scene_load`: targets
 hand-over stays the plain move); in Beetle with two test entries patched into a state's cart RAM (S2
 X12BAL_7 → Balsamo handed over to S1 X1BAL_1, whose exit then resumed S2 at Balsamo 62.11).
 
-**To play them (unified28 and later):** from an S3 save, debug menu → Scn → **0x1C9 (457)**: the test
+**To play them (unified30 and later):** from an S3 save, debug menu → Scn → **0x1C9 (457)**: the test
 portal to S2's opening (bank 2 scene 46 entry 1, where a new S2 game starts). Play on from there.
 Characters, levels and forces are the save's (the test roster), not the scenarios' starting parties:
 those need the join levels and kits (Chris's CSV, then a new-game set-up per scenario).

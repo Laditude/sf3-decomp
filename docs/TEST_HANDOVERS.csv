@@ -7,5 +7,5 @@ E,12 → 13,Medion,"Enter the command center, hear the generals out, then leave 
 F,15 → 16,Synbios,"Leave Balsamo (X1BALSA, the exit towards battle 4)",Medion outside the command center in Saraband West,
 G,19 → 20,Medion,Win S2 battle 3,S1 battle 4 starts,
 ,,,,,
-How to start,"Load P:\Projects\Modding - SF3 Project\Work\images\unified28.cue in Beetle Saturn (Cartridge = Extended RAM 4MB). From an S3 save open the debug menu (Scn) and pick scene 0x1C9 (457): S2's opening, where a new S2 game starts.",,,,
+How to start,"Load P:\Projects\Modding - SF3 Project\Work\images\unified30.cue in Beetle Saturn (Cartridge = Extended RAM 4MB). From an S3 save open the debug menu (Scn) and pick scene 0x1C9 (457): S2's opening, where a new S2 game starts.",,,,
 Each hand-over fires once,"and is saved with the game; reload a save from before it to see it again. Characters, levels and forces are the S3 save's (test roster), not the scenarios' starting parties.",,,,

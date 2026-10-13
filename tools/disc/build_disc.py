@@ -1,6 +1,7 @@
 """Build a Saturn disc image from a base disc plus replaced and added files.
 
     python build_disc.py BASE.cue OUT_PREFIX [--replace NAME=path ...] [--add NAME=path ...] [--manifest m.json]
+                         [--no-repack]
 
 BASE.cue: Redump layout (Track 1 and Track 2 in separate .bin files) or one .bin holding both tracks
 (SF3Translation's output). Track 1 is MODE1/2352.
@@ -10,7 +11,10 @@ Rules that keep every existing file id (the game names files by root-directory p
 - replaced files keep their place; bigger ones move to the end of Track 1;
 - added files go at the end of the directory, so their names must sort after every existing name
   (ISO 9660 order; '_' sorts after letters, so a leading '_' always works);
-- an added file whose content is identical to a file already on the disc shares its sectors.
+- an added file whose content is identical to a file already on the disc shares its sectors;
+- repack (default): space that replaced files give up (a smaller file in place, or the old extent of
+  one that moved) is filled with files from the end of Track 1, lowest hole first, and the track is
+  cut after the last file. Files are found through the directory, so only extents change.
 The root directory is rewritten (moved to the end of the track when it outgrows its sectors), the
 CDDA2 entry is re-pointed at the audio track, and EDC/ECC are generated for every sector written.
 Unchanged sectors are copied byte for byte.
@@ -109,7 +113,33 @@ def iso_name(name):
     return n + ';1'
 
 
-def build(base_cue, out_prefix, replace, add):
+def compact(t1, files, keep_below, root_lba, root_secs):
+    """Moves files from the end of Track 1 into holes below them (lowest first; records sharing an
+    extent move together) and cuts the track after the last file. -> (files moved, sectors saved)"""
+    secs = lambda r: (rec_size(r) + DATA - 1) // DATA
+    groups = {}
+    for i, r in enumerate(files):
+        if rec_name(r).split(b';')[0] == b'CDDA2' or not rec_size(r): continue
+        groups.setdefault(rec_extent(r), []).append(i)
+    size = {e: max(secs(files[i]) for i in ix) for e, ix in groups.items()}
+    used = sorted([(0, keep_below), (root_lba, root_lba + root_secs)] + [(e, e + n) for e, n in size.items()])
+    holes, end = [], 0
+    for a, b in used:
+        if a > end: holes.append([end, a])
+        end = max(end, b)
+    before, moved, place = t1.nsect(), 0, {}
+    for e in sorted(groups, reverse=True):
+        n = size[e]; h = next((h for h in holes if h[1] - h[0] >= n and h[0] < e), None)
+        if not h: place[e] = e; continue
+        for k in range(n): t1.write(h[0] + k, t1.user(e + k))
+        for i in groups[e]: files[i] = set_extent_size(files[i], h[0], rec_size(files[i]))
+        place[e] = h[0]; h[0] += n; moved += 1
+    last = max([keep_below, root_lba + root_secs] + [place[e] + size[e] for e in groups])
+    del t1.raw[last * SECTOR:]
+    return moved, before - last
+
+
+def build(base_cue, out_prefix, replace, add, repack=True):
     tracks = parse_cue(base_cue)
     t1i, t2i = tracks[0], tracks[1] if len(tracks) > 1 else None
     if t2i and t2i['file'] == t1i['file']:
@@ -171,6 +201,10 @@ def build(base_cue, out_prefix, replace, add):
             content[h] = (e, len(data))
         files.append(make_record(template, iname, e, len(data))); last = iname
 
+    moved = None
+    if repack:
+        first = min(rec_extent(r) for r in files if rec_size(r) and rec_name(r).split(b';')[0] != b'CDDA2')
+        moved = compact(t1, files, first, root_lba, (root_size + DATA - 1) // DATA)
     # Track 2 (audio, with its 150-sector pregap) as it will be written
     audio = b''
     if t2i:
@@ -211,6 +245,7 @@ def build(base_cue, out_prefix, replace, add):
     if len(files) + 2 > GFS_LIMIT:
         print(f'warning: {len(files) + 2} directory entries; the unpatched game reads only {GFS_LIMIT} '
               f'(1ST.BIN 0x06011BA4, see docs/DISC_BUDGET.md)')
+    if moved: print(f'repack: {moved[0]} files moved into freed space, Track 1 {moved[1]} sectors shorter')
     print(f'{len(files)} files ({len(add)} added, {shared} sharing existing sectors, {len(replace)} replaced); '
           f'root directory {n_secs} sectors at {new_root}; Track 1 {t1.nsect()} sectors '
           f'({t1.nsect() - orig_len:+d}); wrote {out1}')
@@ -220,14 +255,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('base'); ap.add_argument('out')
     ap.add_argument('--replace', action='append', default=[]); ap.add_argument('--add', action='append', default=[])
-    ap.add_argument('--manifest')
+    ap.add_argument('--manifest'); ap.add_argument('--no-repack', action='store_true')
     o = ap.parse_args()
     rep = dict(x.split('=', 1) for x in o.replace); add = dict(x.split('=', 1) for x in o.add)
     if o.manifest:
         m = json.load(open(o.manifest)); d = os.path.dirname(os.path.abspath(o.manifest))
         rep.update({k: os.path.join(d, v) for k, v in m.get('replace', {}).items()})
         add.update({k: os.path.join(d, v) for k, v in m.get('add', {}).items()})
-    build(o.base, o.out, rep, add)
+    build(o.base, o.out, rep, add, not o.no_repack)
 
 
 if __name__ == '__main__':

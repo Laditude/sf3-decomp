@@ -431,6 +431,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   X002 70 (prefetch_exit, 0x0602D15C) resolves an exit, calls the loader with phase 0 for the
   destination and restores +0x10/+0x12, so anything keyed on "the scene being loaded" must skip that
   caller (SF3X hooks it separately: `scene_prefetch`).
+- (verified, 13 Oct 2026) **Movies** (Sega FILM 1.09, Cinepak, raw PCM audio; `DISC_BUDGET.md` for
+  the placeholders). S3 X002 0x0602D1D0 (boot and attract loop) loads X009 (0x1CC) at 0x06037000 and
+  calls it with (file, skippable): SEGALOGO (0x1AD, 0) from the second pass on, F33OP (0xC8, −1) every
+  pass; byte 0x060214D0 nonzero skips both. X009 (Sega's "CPK Version 1.25") loops until the movie
+  ends, an error, or Start (only when skippable): **no timeout**, so an empty movie hangs; it honours
+  a sample's duration. X1ENDING loads X049 (0x1E6) at 0x06048D00 and calls X049.0(file, sector offset,
+  …) per clip; X049 returns when a clip ends (at most 5,400 frame-waits) and picks its display path by
+  width × height (> 0x5000). S3's ending (F33ED, 0xC7, 8 clips joined on sector boundaries) plays
+  offsets 0, 0x2343, 0x5AA6, 0x7E00, 0xAFD8, 0xD16E, then 0x10962 or 0x12912 by flag 0xCF1; its length
+  comes from the credits task (0x0605EF18, list 0x0606083C; the `*` line sets 0x0606307C). S1's
+  X1ENDING plays a table of (file id, parameter) pairs (END01–33, END23 unused), S2's a table of (sector
+  offset, parameter) into EDCPK.DAT. X039 is a PCM voice-stream player (X1EPILOG, VOICEEG.DAT), not a
+  movie player.
 - (verified) **New game:** each disc's X002 game reset (slot 10) clears the state and starts at a
   fixed scene: S3 0x2B entry 4 and S2 0x2E (X1OP201) entry 1, both after calling the character set-up
   overlay at 0x06078000; S1 0x26 (X1OP101) entry 1, then S1 X002 0x06028E70(0) and leader byte 0.
