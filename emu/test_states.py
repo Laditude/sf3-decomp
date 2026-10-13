@@ -755,5 +755,14 @@ for bank, battle in ((2, 69), (2, 68)):
 ok(res[0] == (True, True, 0, True, '00000000') and not res[1][0] and res[1][2] == 0 and res[1][4] == '01010201',
    f'after battle 69: (alive at max HP, MP, dead HP, force values kept, battle fields) {res[0]}; battle 68 {res[1]}')
 
+# 36. Irene Healer XP fix (build 45, cart/rules.c x013_healer): X013's healer-class list (0x060825CC) through
+#     its three callers' literals, plus Irene's final class 0x4E
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+dfr = {int(f[0], 16): f[2] for f in (ln.split(';')[0].strip().split(',') for ln in open(os.path.join(OUT, 'X013.BIN.DFR'), encoding='utf-8')) if len(f) == 3}
+lits = [dfr.get(o, '').upper() for o in (0x1F90, 0x2428, 0x4B64)]
+hl = {cls: c.call(csym['x013_healer'], cls) for cls in (0x4E, 0x03, 0x26, 0x50, 0x07, 0x4F)}
+ok(len(set(lits)) == 1 and lits[0] and lits[0] != '060825CC' and hl == {0x4E: 1, 0x03: 1, 0x26: 1, 0x50: 1, 0x07: 0, 0x4F: 0},
+   f'Irene healer XP: callers -> {lits}; healer by class {hl}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
