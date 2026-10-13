@@ -42,30 +42,34 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 
 | Fix | S1/S2 module | Check on our engine |
 |---|---|---|
-| Critical hit / counter 3% on characters, not weapons | S1 X002, X013 | S3 rules already (patch says "match Sc2 and beyond") |
-| Weapon 2nd/3rd affinity bonuses ignored (Holy, Demon …) | S1 X013 | Verify S3's X013 applies all bonuses |
-| Ratchet gets priest healing XP | S1 X013 | Verify for Ratchet in S3's table |
-| Party members suffer enemy weaknesses (shared ids) | S1, S2 X013 | Verify S3; matters more once ids above 60 exist |
-| Titan's arms can't die at exactly 5000/4000 HP; JP-version Orb kill | S1 X013 | Titan is S1-only: its special code must be ported, fixed |
-| Hagane gets little MP at 21–30 | S1 X031, X033 | Stat-curve data for the merged roster |
+| Critical hit / counter 3% on characters, not weapons | S1 X002, X013 | **Resolved by S3's engine** (checked build 49): ported S1/S2 battles run on S3's X002/X013, which have the S2-and-later rule |
+| Weapon 2nd/3rd affinity bonuses ignored (Holy, Demon …) | S1 X013 | **Resolved by S3's engine** (checked build 49): S3 X013 0x060816E0 collects both (type, power) pairs of the weapon and the accessory (item rows +0x0A..+0x0D) and 0x06081754 applies all four; S1's functions (0x060815B4, 0x06081648) have no S3 counterpart |
+| Ratchet gets priest healing XP | S1 X013 | **Resolved by S3's engine** (checked build 49): S1's healer list has Ratchet's Steam classes (0x0A, 0x2A); S3's (X013 0x060825CC) has neither, nor his final 0x53 |
+| Party members suffer enemy weaknesses (shared ids) | S1, S2 X013 | **Resolved by S3's engine** (checked build 49): S3 X013 tests a target's id against the demon/undead lists only for monsters (unit > 127, 0x06081838); S1/S2 tested party classes too |
+| Titan's arms can't die at exactly 5000/4000 HP; JP-version Orb kill | S1 X013 | **Resolved** (checked build 49): SF3X's own Titan rule (build 40, `cart/rules.c x013_after_hit`) breaks the arms at HP <= 5000 / <= 4000, the fixed behaviour |
+| Hagane gets little MP at 21–30 | S1 X031, X033 | **Resolved by S3's data** (checked build 49): S1's Hagane row (class 0x2C) has 0x1A at +0x10 where S3's row, used by the merged roster, has the corrected 0x24 |
 | Hero placed in reserve (Leader Always Active, in testing) | S1, S2 X002 | S3's resize never benches the leader or Gracia. **SF3X build 42:** the actual leader (game state +0x100) can't be moved in Reserves and is put back in the active party before a battle deploys |
-| Illusion on Penguin Flash instead of Plasma Shell | S2 X013 | S3 rules already ("match Sc3") |
+| Illusion on Penguin Flash instead of Plasma Shell | S2 X013 | **Resolved by S3's engine** (checked build 49): S3's Illusion list (X013 0x0608719C) has 0xC3 (Plasma Shell), not 0xC1 |
 | Reserves usable in shops / blacksmith | S1 X023 + scenes | S3 already |
 
 ## 3. Content fixes to re-apply when porting scenes and battles
 
-| Fix | Files | Scenario |
-|---|---|---|
-| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 |
-| Storich HQ chicken appears unearned; Benetram as Vagabond advisor on revisit | X1STRI_H | S1 |
-| Conrad's HP in Battle 20 reflects his state (cosmetic) | X1BTL120 | S1 |
-| Irene survivable on Insane in Battle 6 (self-heal once, 15% land effect) | X1BTL106, HRRAIL.MPD | S1 |
-| Silver Ring missing from HQ stash when inventories full | X1SERM23 | S2 |
-| Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 |
-| Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 |
-| Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 |
-| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the wizard's own patch, applied by the build from the player's wizard install (it works with SF3Sync unchanged). The patch's flags are battle 12's own: 0xC49 = the escape through the ruins (set in the battle when the force carries the Mountain Map, item 0xEB), 0xC47/0xC48 Edmund's state. The "Stella spared in S2" condition the wizard names comes from S2's outcome flags, which build 48 shares across scenarios (`CAMPAIGN.md`, Shared story outcomes) |
-| Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | **Fixed in SF3X build 47:** a monster receiver (the boss fell on its own turn) becomes the force leader (`cart/rules.c ruins_reward_*`, hooks on the three reward literals of all ten battles) |
+Build 49: the port extracts S1/S2 scene files with the wizard's scene fixes applied as they are (they work on
+the player's own discs unchanged; `tools/fixes/wizard.py` SCENE_FIXES, applied by `tools/port/extract.py`),
+so conversion, retargeting and item renumbering carry them. Status per row in the last column.
+
+| Fix | Files | Scenario | Status |
+|---|---|---|---|
+| Elbesem Orb non-functional if Kahn's inventory full | X1RINJIN | S1 | Done by the port itself (S1 items: Rinjin's storage fallback gives the working Orb, 0xEF) |
+| Storich HQ chicken appears unearned; Benetram as Vagabond advisor on revisit | X1STRI_H | S1 | Done (build 49, wizard scene fix) |
+| Conrad's HP in Battle 20 reflects his state (cosmetic) | X1BTL120 | S1 | Left out: cosmetic (the wizard's General category); it rewrites the battle header stub the S1 conversion reads |
+| Irene survivable on Insane in Battle 6 (self-heal once, 15% land effect) | X1BTL106, HRRAIL.MPD | S1 | Left out: an optional balance change (wizard QoL, off by default) |
+| Silver Ring missing from HQ stash when inventories full | X1SERM23 | S2 | Not needed: only S2 v1.003; the S2 disc used is v2.000 |
+| Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 | Done (build 49, wizard scene fix) |
+| Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 | Done (build 49, wizard scene fix); S2's flags stay per bank, so the clash was still there |
+| Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 | Done (build 49, wizard scene fix; its recalculation sits beside SF3Sync's battle 69 rules) |
+| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | S3 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the wizard's own patch, applied by the build from the player's wizard install (it works with SF3Sync unchanged). The patch's flags are battle 12's own: 0xC49 = the escape through the ruins (set in the battle when the force carries the Mountain Map, item 0xEB), 0xC47/0xC48 Edmund's state. The "Stella spared in S2" condition the wizard names comes from S2's outcome flags, which build 48 shares across scenarios (`CAMPAIGN.md`, Shared story outcomes) |
+| Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | S3 | **Fixed in SF3X build 47:** a monster receiver (the boss fell on its own turn) becomes the force leader (`cart/rules.c ruins_reward_*`, hooks on the three reward literals of all ten battles) |
 
 ## 4. Optional changes (choose per campaign)
 
