@@ -594,7 +594,7 @@ when they are useful for an SDK.
 | 23 (2) | 0602A6D0 | force_join | `void force_join(int char_id)` | nibble = active force (+0x102); | 8 (reserve) when the battle party already has 12 | code | X1DORA@060603F2(47) |
 | 24 | 0602A730 | force_unbench | `void (int char_id)` | if in reserve: when the party has 12, benches the weakest (slot 26 with 11), then clears bit 3 | code | – |
 | 25 | 0602A784 | force_bench | `void (int char_id)` | sets bit 3 | code | – |
-| 26 | 0602A7B4 | force_party_resize | `void (int n)` | 0x0602A840: benches the lowest effective level (never the leader or Gracia 31) / unbenches the highest until the battle party has n (X026 uses 12) | code | – |
+| 26 | 0602A7B4 | force_party_resize | `void (int n)` | 0x0602A840: benches the lowest effective level (never the leader or Gracia 31) until the battle party has n (X026 uses 12). S3 also unbenched the highest when fewer than n were active; SF3X build 42 turns that off (no auto-fill) | code | – |
 | 27 (3) | 0602A7C8 | force_set | `void force_set(int char_id, int force)` | keeps the reserve bit; force 0 = leave | code | X1BTL307@0605E392(48,0) |
 | 28 | 0602B074 | friendship_get | `int (int a, int b)` | 0 if same or different forces, −1 if an id > 59 | code | – |
 | 29 | 0602B0F0 | friendship_add | `(a, b, delta)` | (symbols) | doc | – |

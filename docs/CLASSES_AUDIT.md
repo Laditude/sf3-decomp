@@ -329,9 +329,13 @@ monster models).
 ## 5. Bugs and quirks found on the way
 
 * **Kill EXP (X013 0x06082268)** uses the S1/S2 boundary 0x40 and only +20 for P2. Keep it for
-  vanilla balance or fix it to use the tier.
+  vanilla balance or fix it to use the tier. **Fixed in SF3X build 42** (> 0x47, +30 in all, as
+  damage EXP).
 * **David (Commando 0x56) and Unoma (Hermit 0x6A)** match the Abdark/Colossus boss checks in
-  X013 0x0608030C/0x06083AAC when they are the current unit.
+  X013 0x0608030C/0x06083AAC when they are the current unit. **Fixed in SF3X build 42:** both
+  compares test the unit id first (enemies only). Remapping the class ids instead was rejected: a
+  class id is used by stats rows, promotions, names, equip lists and saves, while these two checks
+  are meant for monsters, whose +0x78 holds the monster id.
 * **The X026 window 0x0607B7F4** shows "class+0x20" for any character of level ≥ 10, even
   promoted ones.
 * **The X027 forge test** is `class > 0x48`, not ≥ 0x48.

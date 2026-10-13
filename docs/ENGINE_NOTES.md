@@ -553,6 +553,25 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   chunk 20's directory entry at the chunk S1 copies (`mpd.model_chunk`: chunk 1 without 0x80, which
   keeps its address with size 0 as S3's own maps; chunk 19 with 0x80); no data moves.
 
+## Party, boss rules and hit sparks (build 42)
+
+- (verified) X002 join (slot 23, 0x0602A6D0) puts a new member in reserve when 12 are active, else in
+  the active party; unbench (slot 24, 0x0602A730) first benches the weakest when 12 are active (slot 26
+  with 11). Only resize (slot 26, 0x0602A840) refilled, from the Reserves exit (X026 0x0607A588) and an
+  X003 menu case (0x0603AEF4); SF3X makes it trim only (branch at 0x0602A872 to the end).
+- (verified) X026 refuses A on the cells in 0x0607ECD0 (col,row of the hero 0/0x14/7 and of Gracia,
+  set by its grid builder 0x06078554 from the hard-coded ids) with sound 0x202. SF3X refuses A on the
+  actual leader's cell (game state +0x100) the same way, and `leader_active` (force.c) puts a benched
+  leader back through slot 24 when the Reserves screen opens and before a force deploys.
+- (verified) The boss rule in the combat snapshot (X013 0x06080432) and in 0x06083AAC (0x06083B9A)
+  compares record +0x78 of the current unit (*0x06087E98) with 0x56, 0x6A and 0xA4, then flag 0x135:
+  the snapshot then forces X014's flag byte (pointer 0x06088510) to 1, 0x06083AAC stores 0x60 instead
+  of 0x30. A non-match runs the normal test (the snapshot: *r11, or X012 0x060700FC > 1). The PD
+  routes party units past the snapshot's whole block; SF3X adds the id test in place in both.
+- (verified) Hit sparks (X014 0x060907B0): class 2 (blunt) for no weapon and types 0x20, 0x21, 0x32-0x34,
+  0x3C-0x3F (since build 42 by `type >> 2 == 15`), 0x46, 0x47, 0x50, 0x5A; 3 for 0x48 (shell); 1 for
+  everything else.
+
 ## Items (S3 data; layout in `WEAPON_TYPES_AUDIT.md` 2.1)
 
 - (verified, 13 Oct 2026) X5SAMPLE (and the banks that share its layout): item names at 0x51C + id,
