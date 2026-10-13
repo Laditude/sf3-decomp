@@ -11,14 +11,15 @@ stack of separate patcher mods. Sources: the SF3Translation V25.1 patch wizard (
   needs a check, not a port.
 - **Content fixes** (scene, battle or map files) are re-applied when that content is ported.
 
-Status: **open** = not yet in the merged build (nothing is yet).
+Status: **open** = not yet in the merged build. SF3Sync is applied on its own (no other patches unless the
+README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be in this build.
 
 ## 1. Engine fixes for the S3/PD engine
 
 | Fix | Patch module(s) | Discs patched | Notes |
 |---|---|---|---|
 | Garosh levelling (loses stats at 20–29 after final promotion) | X031, X033, X046 | S3, PD | Stat-growth code |
-| Irene healer XP after final promotion | X013 | S3, PD | |
+| Irene healer XP after final promotion | X013 | S3, PD | **Fixed in SF3X build 45:** X013's healer-class list (0x060825CC) gains Irene's final class 0x4E through its three callers (`cart/rules.c x013_healer`); the wizard's own patch rewrites the code SF3X's special-attack hook uses |
 | Kraken head/arms ignore Support and Slow | X019 | S2, PD | **Applied at port time (build 43):** `port_scenes.py` `stat_fixes` for banks 2 (records 0xA4, 0xA5) and 3 (0x49, 0xA4), +0x3E = 0x1919 as the wizard's patch. S3's own record 0xA4 has the same zeros; the wizard doesn't patch S3 (whether an S3 battle fields it is unchecked) |
 | Unpromoted characters play promoted battle music | X007 06056698 | S3 | The PD did not fix it (it dropped per-tier music); fix S3's tier lookup |
 | Difficulty options ordered and named (Standard, Hard, Harder, Insane) | X012 | all | |

@@ -8,6 +8,11 @@ forces every few battles, with some battles fought by more than one force (see `
 patches carry only this project's code and data. `.gitignore` keeps disc images, extracted files,
 save files and test fixtures out.
 
+**Apply SF3Sync on its own.** No other patches can be applied together with this patch unless
+this README names them. Fixes from other patch sets that the campaign needs are built into SF3Sync
+itself (`docs/BUGS_AND_FIXES.md`). Named exceptions: the SF3Translation English translation the
+Scenario 3 base disc carries, and the patch wizard's "Enable Debug Mode" (testing only).
+
 ## Layout
 
 | Path | Contents |
@@ -51,7 +56,7 @@ testing in the game.
 
 ## Status
 
-- SF3X build 10 is the latest source, installed in the patch wizard's `Custom Mods` (four variants;
-  build 8 moved to `C:\SF3\Translation\SF3X old builds`). Not yet tested in the game.
+- SF3X build 45 is the latest source (`docs/PROGRESS.md`); test images are built with
+  `tools/build_unified.py`. The patch wizard's `Custom Mods` hold build 23 (four variants).
 - Started 11 Oct 2026 as a copy of the claude.ai work folder `sf3x_project_2026-10-11`. That
   folder stays as it was.
