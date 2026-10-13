@@ -177,7 +177,7 @@ def main():
             'Category', 'Flags', 'Requirements', 'Range', 'Attack', 'Defense', 'Attack rank', 'Spell rank',
             'Effective 1', 'Power 1', 'Effective 2', 'Power 2']
     for k in range(1, 5): head += [f'Modifier {k}', f'Value {k}']
-    head += ['Use: spell', 'Use: level', 'Notes', 'Row (hex)']
+    head += ['Use: spell', 'Use: level', 'Notes', 'Row (hex)', 'Your notes']
     ws.append(head)
     for i in sorted(rows):
         r = rows[i]
@@ -208,7 +208,7 @@ def main():
     for i in sorted(icons):
         if i: sf3_by_icon.setdefault(tuple(icons[i]), []).append(i)
     ws2 = wb.create_sheet('StHA items')
-    ws2.append(['#', 'Icon', 'Name', 'Type / effect (StHA text)', 'Same icon as SF3 item'])
+    ws2.append(['#', 'Icon', 'Name', 'Type / effect (StHA text)', 'Same icon as SF3 item', 'Use in SF3Sync? / your notes'])
     for n, (nm, ds) in enumerate(st):
         same = ', '.join(f'0x{k:03X} {names[k]}' for k in sf3_by_icon.get(tuple(sticons[n]), []))
         ws2.append([n, None, nm, ds, same])
