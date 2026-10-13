@@ -669,6 +669,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   higher-tier healing; 0x80 is set on some consumables (Medical Herb), meaning unknown. Icons:
   ITEM_CG.DAT at X011's 300 offsets, palette X003 +0x4780. `tools/items/export_items.py` writes the
   merged table with icons as a workbook (Work folder).
+- (verified, 13 Oct 2026) **TON layers** (SF3 and StHA, Sega's tone format): 0x20 bytes: start note,
+  end note, SCSP slot registers 0-10 (+0x02 reg 0: bits 6-5 loop mode, 4 8-bit PCM, 3-0 sample
+  address 19-16; +0x04 address 15-0, relative to the TON; +0x06 loop start, +0x08 loop end, in
+  samples), +0x18 direct send level/pan (reg 11's high byte), **+0x19 base note**, +0x1A fine tune
+  (signed; StHA detunes a second layer with it for chorus). Voice: 4 bytes, byte 2 = layers - 1.
+  SF3's bank-2 TONs hold one mixer, velocity, PEG and PLFO table each, then the voice, then samples.
+- (verified, 13 Oct 2026) **Sound pump details:** the id map's song number is used as a byte; a group
+  loaded from CD plays from SEQ bank 3, group 0 from bank 2. The four music tables are reached only
+  through 1ST's five pool words (no other module points into 0x06021558-0x0602190B). X018's sound
+  test keeps its row limits at 0x06089FFC (u32 each: music 0x47, jingles 9, effects 0x95, 0x222).
 - (verified) **Shining the Holy Ark** text: X2SAMPLE.MES and chunk 0 of every map file (M*.MDX, a
   table of {offset, size} chunks) are SF3's X5 Huffman format with a 3-word header {font, context
   table, block table}, loaded at 0x00218000; blocks hold up to 256 strings and the last runs to the

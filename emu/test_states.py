@@ -789,5 +789,40 @@ c.call(csym['ruins_reward_s'], 3, 0x85); c.call(csym['ruins_reward_m'], 4, 21); 
 ok(got == [(0x0605E404, 3, lead), (0x0605E5A0, 4, 21), (0x0605E73C, 10, lead)],
    f'Ruins reward receiver: {[(hex(a), b, c_) for a, b, c_ in got]} (leader {lead})')
 
+# 39. New music (build 51, cart/boot.c music_tables): with a music block (data file +0xEC) the sound pump's
+#     four tables move to the cart with the game's entries first, and one group, tone, id-map run and
+#     volume per new id; the five 1ST pool words point at them. Skipped for builds without --music
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+df = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read(); mo = struct.unpack_from('>I', df, 0xEC)[0]
+if mo:
+    n, first = struct.unpack_from('>HH', df, mo); ent = [struct.unpack_from('>HHB', df, mo + 4 + 6 * k) for k in range(n)]
+    game = [c.rl(a) for a in (0x06012EE0, 0x06012EEC, 0x06012FC8, 0x06012FDC)]
+    g0 = bytes(c.read_bytes(0x06021558, 31 * 8)); t0 = bytes(c.read_bytes(0x06021650, 48)); v0 = bytes(c.read_bytes(0x0602182C, 0x48))
+    c.wb(0x24FFFFFF, 0x5C)            # the 4 MB cartridge's id byte (not in the state's memory map)
+    c.call(csym['music_tables'])
+    idm, vol, grp, ton = (c.rl(a) for a in (0x06012EE0, 0x06012EEC, 0x06012FC8, 0x06012FDC))
+    def lookup(mid):                  # the pump's search: first group listing the id -> (group, song)
+        p = idm
+        while (g := c.rw(p)) != 0xFFFF:
+            p += 2
+            while (i := c.rw(p)) != 0xFFFF:
+                if i == mid: return g, c.rw(p + 2)
+                p += 4
+            p += 2
+        return None
+    look = {mid: lookup(mid) for mid in (0x01, 0x1D, 0x47, first, first + n - 1, first + n)}
+    last = n - 1
+    ok(game == [0x06021680, 0x0602182C, 0x06021558, 0x06021650] and c.rl(0x06012FC0) == vol and grp >> 20 == 0x025
+       and bytes(c.read_bytes(grp, 31 * 8)) == g0 and bytes(c.read_bytes(ton, 48)) == t0 and bytes(c.read_bytes(vol, 0x48)) == v0
+       and look[0x01] is not None and look[0x1D] is not None and look[0x47] is not None
+       and look[first] == (31, 0) and look[first + n - 1] == (31 + last, 0) and look[first + n] is None
+       and c.rl(grp + 8 * (31 + last)) == ent[last][0] and c.rl(grp + 8 * (31 + last) + 4) == 12 + last
+       and c.rl(ton + 4 * (12 + last)) == ent[last][1] and c.rb(vol + first + last) == ent[last][2],
+       f'music tables: pool words {[hex(x) for x in game]} -> {[hex(x) for x in (idm, vol, grp, ton)]}; '
+       f'lookup {dict((hex(k), v) for k, v in look.items())}; last group {hex(c.rl(grp + 8 * (31 + last)))}/'
+       f'{c.rl(grp + 8 * (31 + last) + 4)}, tone {hex(c.rl(ton + 4 * (12 + last)))}, volume {c.rb(vol + first + last)}')
+else:
+    print('skip: music tables (no music block in this build)')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

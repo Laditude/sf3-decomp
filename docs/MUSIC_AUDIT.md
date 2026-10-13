@@ -401,6 +401,38 @@ the song S3 plays as 0x07/0x08. S1's 0x10 is MURBFLD.SEQ, which has the same con
    SF3's delay effect.
 6. **Sizes per group:** SEQ ≤ 24,576 bytes and TON ≤ 47,104, and a per-id volume byte.
 
+### 4.4 Built (build 51, 13 Oct 2026)
+
+- **Converter:** `tools/music/stha.py` (the `music` step of `tools/build_unified.py`, only when the
+  player's StHA disc is there). StHA's music: MUSIC00-06.MDT (a DSP program, 0xA80 bytes, then a SEQ
+  bank), JINGLE.SEQ, tone banks MUSIC00.TON (23 voices, every song but one) and MUSIC01.TON. 48
+  distinct songs (36 music, 12 jingles); MUSIC06.MDT's one song (MUSIC01.TON, 127 KB at 8-bit) is
+  left out. StHA's driver is Ver-2.10 (Jul 1996), SF3's 2.2.0; the songs parse with §1.4's event set.
+- **Each song is a group of its own:** a one-song SEQ bank and a TON with only the voices it plays
+  (the layers its keys reach), for tone bank 2. Every StHA channel that changes program also sends
+  CC 0x20 (always 0), so the conversion is in place: bank 0 -> 2, programs renumbered. The TON's
+  mixer/velocity/PEG/PLFO tables are StHA's (124 bytes).
+- **Samples:** 8-bit, half rate ([1 2 1]/4 low-pass, every second sample from the loop start's parity;
+  base note +12). Loops under 400 samples keep their rate (a halved odd loop detunes). Five songs were
+  still over 47,104 bytes; their largest samples (StHA voices 4, 11, 15, 16: 13,900-22,100 samples) go
+  to a quarter rate there (0x48, 0x4A, 0x4F, 0x60, 0x6A). 1.55 MB for all 96 files.
+- **Not used:** six StHA samples are also in SF3's resident SOUND.TON (three byte-identical: StHA
+  voices 2, 6 and the drum layer at 0x3B7F6; three at another amplitude), but SF3's voices around
+  them differ (envelopes, base notes), so StHA's voices are kept. Reusing those samples from bank 0
+  (a bank-2 layer addressing bank-0 data) would free 10-17 KB in the large songs and keep them at full
+  quality; it depends on how the driver forms the slot address (not checked).
+- **Ids:** 0x48-0x77 in disc order (MUSIC00#0 first, the jingles last; `Work/build/music/report.txt`
+  lists them). Volume 100 each.
+- **Tables:** `cart/boot.c music_tables` (data file +0xEC from `build_sf3x.py --music`): the four tables
+  move to the cart (0x02574000, 1.8 KB) with the game's entries first, then group 31+k {SEQ, tone 12+k},
+  tone 12+k {TON}, the id map run "31+k, id, 0, -1", volume per id; the five pool words point there.
+- **Sound test:** X018's music limit (0x06089FFC, a table of row maxima {music 0x47, jingles 9,
+  effects 0x95, 0x222}) becomes 0x77.
+- **Checked:** `test_states.py` 39 (tables and lookups); unified43 cold-booted in Beetle, ids queued
+  at the title: 0x48, 0x4D, 0x6A load groups 31/36/65 and tones 12/17/46 and play (rms 600-1300 against
+  SF3's 0x1D at 1,864). A/B of 0x4B with StHA's original 16-bit voices: average spectra correlate
+  0.993 (0.86 / 0.62 an octave off), same level. Previews: `Work/music/preview/`.
+
 ## 5. Oddities found
 
 - **The S3 id map lists two C31.SEQ songs that do not exist.** It maps 0x44 → #2 and 0x38 → #3,

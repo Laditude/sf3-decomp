@@ -15,6 +15,10 @@ Scenario 3 base disc carries, and the patch wizard's "Enable Debug Mode" (testin
 (`tools/fixes/build_fixes.py`) makes its fixes from the player's own discs, and takes one wizard patch
 as it is from the player's wizard install (Edmund Redemption Scene; `--wizard`).
 
+**Shining the Holy Ark's music (optional).** With the player's Shining the Holy Ark disc, the build
+adds its 48 songs as new music ids 0x48-0x77 (sound test and future scenes; `tools/music/stha.py`,
+`docs/MUSIC_AUDIT.md` 4.4). Without that disc the step is skipped and nothing else changes.
+
 ## Layout
 
 | Path | Contents |
@@ -58,7 +62,7 @@ testing in the game.
 
 ## Status
 
-- SF3X build 45 is the latest source (`docs/PROGRESS.md`); test images are built with
+- SF3X build 51 is the latest source (`docs/PROGRESS.md`); test images are built with
   `tools/build_unified.py`. The patch wizard's `Custom Mods` hold build 23 (four variants).
 - Started 11 Oct 2026 as a copy of the claude.ai work folder `sf3x_project_2026-10-11`. That
   folder stays as it was.
