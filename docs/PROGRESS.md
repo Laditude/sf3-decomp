@@ -1,8 +1,8 @@
 # Progress log
 
-## 12 Oct 2026 (overnight session)
+## 12–13 Oct 2026
 
-### Done (SF3X build 26; build 23 installed in Custom Mods)
+### Done (SF3X build 36; build 23 installed in Custom Mods)
 
 | Build | What | Checked |
 |---|---|---|
