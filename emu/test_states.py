@@ -764,5 +764,20 @@ hl = {cls: c.call(csym['x013_healer'], cls) for cls in (0x4E, 0x03, 0x26, 0x50, 
 ok(len(set(lits)) == 1 and lits[0] and lits[0] != '060825CC' and hl == {0x4E: 1, 0x03: 1, 0x26: 1, 0x50: 1, 0x07: 0, 0x4F: 0},
    f'Irene healer XP: callers -> {lits}; healer by class {hl}')
 
+# 37. X019's room for Pappets' beasts (build 46, cart/rules.c x019_force2_count): every member of force 2,
+#     not only ids 20-39; X019's one call (literal 0x060A0B54) goes through the cart
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+dfr19 = {int(f[0], 16): f[2] for f in (ln.split(';')[0].strip().split(',') for ln in open(os.path.join(OUT, 'X019.BIN.DFR'), encoding='utf-8')) if len(f) == 3} if os.path.exists(os.path.join(OUT, 'X019.BIN.DFR')) else {}
+nib = lambda i: c.call(0x0602A0FC, i << 2) & 0xF
+ref = sum(1 for i in list(range(60)) + [i for i in range(61, 127) if c.rb(c.call(0x0602A084, i))] if nib(i) & 7 == 2)
+old = sum(1 for i in range(20, 40) if nib(i) & 7 == 2)
+ext = next((i for i in range(61, 127) if c.rb(c.call(0x0602A084, i)) and nib(i) & 7 != 2), None)
+before = c.call(csym['x019_force2_count'])
+if ext is not None: c.call(0x0602A108, ext << 2, 2 | 8)       # an extension character benched in force 2
+after = c.call(csym['x019_force2_count'])
+ok(dfr19.get(0x0B54, '') not in ('', '060A0E68') and before == ref and (ext is None or after == before + 1),
+   f'X019 force-2 count: call -> {dfr19.get(0x0B54)}; count {before} (members of force 2: {ref}; ids 20-39 only: {old}); '
+   f'+ extension {ext} benched in force 2: {after}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

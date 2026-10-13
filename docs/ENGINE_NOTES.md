@@ -307,7 +307,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   +0x98 = 0).
 - (code) Deployment is X019's (0x060A0034, 0x060A06E8: base 0xE80; 0x060A0A30: base 0x180, all fixed,
   not by scenario): a placement-table entry for monster 0xBC ("Monster") or 0xB7 ("Ally Dragon")
-  becomes the next stored ally (special case: battle 108). S1/S2 battle tables have no such entries.
+  becomes the next stored ally (special case: battle 108) while room = 12 - force size: Medion's
+  (X019 0x060A0E68: ids 20-39 in force 2, benched too; SF3X build 46 counts every member) or Julian's
+  active members (force 3). With a full force none join (no 13th place). S3 tables: Julian's table 3
+  has 7 "Ally Dragon" spots in almost every battle; Medion's table 2 has 4-5 "Monster" spots only in
+  328 and 330-339 (PD: 5). S1/S2 battle tables have no such entries.
   X007 0x06054B7C loads the stored allies' sprites at battle start; the HQ room (X1ASPI_H, NPC 45)
   counts and shows them (0x9A9-0x9AE).
 
