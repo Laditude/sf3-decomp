@@ -250,17 +250,17 @@ c.wl(0x060367F4, 0x02400000)                                       # XV_CART (se
 bo = struct.unpack_from('>I', df, 0xF0)[0]
 gs = c.rl(0x0602A054); flag = lambda n: c.rb(0x06030FA0 + (n >> 3)) >> (n & 7) & 1
 def setflag(n, v): c.wb(0x06030FA0 + (n >> 3), (c.rb(0x06030FA0 + (n >> 3)) & ~(1 << (n & 7))) | (v << (n & 7)))
-setflag(0x250, 1); setflag(0x110, 1); setflag(0x111, 0); setflag(0x54, 1); before = c.rl(0x06030260)
+setflag(0x250, 1); setflag(0x110, 1); setflag(0x111, 0); setflag(0x54, 1); setflag(0x423, 1); setflag(0x88A, 1); before = c.rl(0x06030260)
 c.ww(gs + 0x10, 0x1C0); c.call(csym['scene_load'], 2)
 if bo:
     nb, npt = struct.unpack_from('>HH', df, bo)
     pt = struct.unpack_from('>BBHH', df, bo + 8 + 12 * nb)                # portal 0x1C0 (bank entries: 12 bytes)
     tab = next((struct.unpack_from('>I', df, bo + 8 + 12 * i + 4)[0] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), None)
     bank0 = 0x027E0000 if struct.unpack_from('>I', df, 0x3C)[0] else 0x0602F7D0
-    there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x250), flag(0x110) and flag(0x54))
+    there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x250), flag(0x110) and flag(0x54) and flag(0x423) and flag(0x88A))
     want = ((2, pt[2], pt[3]), pt[0], 0x02431000 + tab, 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
     ok(there == want,
-       f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flags (system, force value) {there[4]}')
+       f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flags (system, force value, S1/S2 story outcomes 0x423/0x88A) {there[4]}')
     # the leader / scenario bytes (game state +0x100..+0x102) follow the bank: the bank entry's defaults
     # on first entry, the old bank's own values back on return
     ent = next((df[bo + 8 + 12 * i:bo + 20 + 12 * i] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), bytes(12))

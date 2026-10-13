@@ -173,7 +173,8 @@ def pd_sprites(s3, pd, out):
 WIZARD = r'C:\SF3\Translation\SF3Translation\SF3PatchWizardV25.1\Patches'
 # patch folder -> files: Edmund's redemption scene (S3 battle 12's before-turn handler: the ending's
 # trigger and cleared flags, and a win once the masked monk boss is gone, so Edmund can survive). It
-# needs flag 0xC49 (Stella spared in S2; S3 sets it from an imported S2 save).
+# uses battle 12's own flags (0xC49: the escape, set when the force carries the Mountain Map); the
+# Stella condition the wizard names comes from S2's outcome flags (shared, docs/CAMPAIGN.md).
 WIZARD_AS_IS = {'Edmund Redemption Scene': ['X1BTL312.BIN']}
 
 
