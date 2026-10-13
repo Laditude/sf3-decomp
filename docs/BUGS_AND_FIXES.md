@@ -64,7 +64,7 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 | Syntesis can be in reserve at the arrest, losing the Saraband Key | X1SAR_E5 | S2 |
 | Battle 27 barrels vanish on reload (flags shared with enemies) | X1BTL227 | S2 |
 | Final battle: S1 characters' stats ignore equipment until first turn | X1BTL229 | S2 |
-| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the wizard's own patch, applied by the build from the player's wizard install (it works with SF3Sync unchanged). Needs flag 0xC49 (Stella spared in S2), which S3 sets from an imported S2 save: SF3Sync's S2 outcome still has to reach it (open) |
+| Edmund's redemption scene restored (Stella spared, Edmund alive) | X1BTL312 | **Done in build 47** (`tools/fixes/build_fixes.py`, the `fixes` step of `build_unified.py`): the wizard's own patch, applied by the build from the player's wizard install (it works with SF3Sync unchanged). The patch's flags are battle 12's own: 0xC49 = the escape through the ruins (set in the battle when the force carries the Mountain Map, item 0xEB), 0xC47/0xC48 Edmund's state. The "Stella spared in S2" condition the wizard names comes from S2's outcome flags, which build 48 shares across scenarios (`CAMPAIGN.md`, Shared story outcomes) |
 | Ruins of the Wise: no reward if the boss dies on its own turn | X1BTL330–339 | **Fixed in SF3X build 47:** a monster receiver (the boss fell on its own turn) becomes the force leader (`cart/rules.c ruins_reward_*`, hooks on the three reward literals of all ten battles) |
 
 ## 4. Optional changes (choose per campaign)

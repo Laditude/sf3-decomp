@@ -420,6 +420,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   FACE64C slot 2 (another character's); the PD adds slots 62 / 182 for it. FACE32A-D (menu faces) and
   KAO files: FACE32 files carry their own offset table at the top. The PD's portrait files drop into S3
   (`tools/fixes`).
+- (code, build 48) **Story outcomes across scenarios**: S1, S2, S3 and the PD use one id space for the
+  outcomes they pass on (S2 reads S1's flags 0x405-0x52D under the same ids, S3 S1's and S2's, the PD
+  S3's 0xCF0/0xCF1). S3's new game (X1DREAM, rows 1, 2, 163) imports them from a save or asks yes/no
+  questions (X5DREAM 0x970-0x98F) that set them and join characters (X002 0x0602A114). List and owners:
+  `CAMPAIGN.md`, Shared story outcomes.
+- (code) S3 battle 12 (X1BTL312) keeps its own flags: 0xC47/0xC48 Edmund (unit 0x8E) fled / fell, 0xC49
+  the escape (after-action: a unit at the exit with item 0xEB, the Mountain Map, in the active force),
+  0xC4A the escape shown; before-turn (0x0605E294) plays "The army escapes the ruins" (0x9BB).
 - (code) 0x060214D1: set by X032 when it finds a cleared save; X018 (options) offers the difficulty
   options and the sound test only while it is set. 0x060214D0: X001's debug boot sets it.
 - (code) CBPnn.CHP (battle-map sprite sets of character nn): each 0x800-aligned set starts with the

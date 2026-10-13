@@ -215,6 +215,71 @@ rule set 0xFA0 and made Piper (level 16, not in the force), the move to 49 went 
 Julian's reply, "Piper the Priest joins the force!" with the jingle, then 49.5 (S3's own talk), Piper
 active in the force, 0xFA0 clear.
 
+## Shared story outcomes (SF3X build 48)
+
+The campaign tracks event flags as one scenario (Chris, 13 Oct 2026): what happened in S1 or S2 is
+simply true later, with no save import. The games already use one id space for the outcomes they pass
+on: S2 reads S1's outcome flags under the same ids, S3 reads S1's and S2's, the PD reads S3's. A real
+import copies them; S3's and the PD's new-game dream scene X1DREAM ("Would you prefer to remind me
+what happened in your previous adventures?", X5DREAM 0x96E-0x98F: "Did you save ...?", "Did you
+become allies with ...?", "Did you defeat Stella?") sets the same flags from yes/no answers and joins
+the characters asked about.
+
+Found by classifying every flag call (X002 test/set/clear) in all four discs' scene files (the
+questionnaires X1DREAM and the PD's X1F3BKUP left out): an id set by one scenario and read by another
+is an outcome. Each of these has one owner, so sharing can't mix two meanings. Character force values
+(0x000-0x0EF), the system flags (0x100-0x1FF) and the battle-won flags (0x380-0x3FF) were shared
+already; the in-battle region flags (0x200-0x2FF) and location flags (0x300-0x37F) also appear in
+several scenarios but are reset per battle or scene, so they stay per bank.
+
+| Flag | Set by | Read by |
+|---|---|---|
+| 0x405 | S1 X1BAL_3.BIN | S1 X1BAL_3.BIN; S2 X12BAL.BIN, X1DUSTY.BIN |
+| 0x412 | S1 X1BTL102.BIN | S1 X1BTL102.BIN, X1BTL103.BIN, X1SARA6.BIN, X1S_RM23.BIN; S2 X1AIRO.BIN, X1AIROIN.BIN, X1BTL223.BIN, X1BTL63.BIN... |
+| 0x413 | S1 X1BTL102.BIN | S1 X1BTL102.BIN; S2 X1SAR_E5.BIN |
+| 0x420 | S1 X1TWN08B.BIN, X1TWN108.BIN | S2 X1FED45.BIN |
+| 0x421 | S1 X1TWN08B.BIN, X1TWN108.BIN | S1 X1TWN108.BIN; S2 X1FED45.BIN |
+| 0x422 | S1 X1TWN08B.BIN | S1 X1TWN108.BIN; S2 X1FED45.BIN |
+| 0x423 | S1 X1BTL108.BIN | S1 X1BTL108.BIN, X1GDI6.BIN, X1TWN08B.BIN, X1TWN108.BIN; S2 X1FED45.BIN, X1ST2IN.BIN |
+| 0x424 | S1 X1BTL108.BIN | S1 X1BTL108.BIN, X1GDI6.BIN, X1TWN08B.BIN, X1TWN108.BIN; S2 X1FED45.BIN, X1ST2IN.BIN |
+| 0x425 | S1 X1BTL108.BIN | S1 X1BTL108.BIN, X1GDI6.BIN, X1TWN08B.BIN, X1TWN108.BIN; S2 X1FED45.BIN, X1ST2IN.BIN |
+| 0x426 | S1 X1BTL108.BIN | S1 X1BTL108.BIN, X1GDI6.BIN, X1TWN08B.BIN, X1TWN108.BIN; S2 X1FED45.BIN, X1ST2IN.BIN |
+| 0x427 | S1 X1BTL108.BIN | S1 X1BTL108.BIN, X1GDI6.BIN, X1TWN08B.BIN, X1TWN108.BIN; S2 X1FED45.BIN, X1ST2IN.BIN |
+| 0x42a | S1 X1BTL115.BIN | S2 X1EV210.BIN |
+| 0x42e | S1 X1BOCHIM.BIN | S1 X1BOCHIM.BIN |
+| 0x45e | (only the questionnaire) | S1 X1ASPI_H.BIN, X1GDI4.BIN, X1GDI5.BIN, X1GDI6.BIN...; S2 X1ANAJI.BIN, X1DUSJI.BIN, X1S_WJI.BIN |
+| 0x461 | (only the questionnaire) | S1 X1BAKA.BIN |
+| 0x462 | (only the questionnaire) | S1 X1BAKAIN.BIN |
+| 0x463 | S1 X1BAKAIN.BIN | S1 X1BAKAIN.BIN; S2 X1ANAJI.BIN, X1DUSJI.BIN, X1S_WJI.BIN |
+| 0x46d | S1 X1STRI.BIN | S1 X1STRI.BIN; S2 X1ANAJI.BIN, X1DUSJI.BIN, X1ST2OLD.BIN, X1S_WJI.BIN; S3 X1ASBRK3.BIN |
+| 0x46f | S1 X1ASPI_H.BIN, X1STRI_H.BIN | S1 X1STRI.BIN; S2 X1ST2OLD.BIN |
+| 0x489 | S1 X1BTL118.BIN | S1 X1BTL118.BIN; S2 X1BTL226.BIN, X1BTL65.BIN, X1MGMA02.BIN, X1ST2OLD.BIN... |
+| 0x518 | (only the questionnaire) | S1 X1BTL120.BIN, X1RINJIN.BIN; S2 X1AIROIN.BIN, X1BTL223.BIN, X1BTL224.BIN, X1BTL225.BIN...; S3 X1GL_J.BIN |
+| 0x52d | S1 X1BTL127.BIN | S1 X1BTL127.BIN, X1INKA00.BIN; S3 X1BTL24.BIN, X1BTL315.BIN |
+| 0x81b | S2 X1BTL206.BIN | S2 X1BTL206.BIN, X1B_LAND.BIN, X1B_RM01.BIN, X1B_YAKA.BIN...; S3 X1BTL311.BIN, X1BTL91.BIN, X1BTL92.BIN, X1GL_J.BIN... |
+| 0x831 | S2 X1LINE.BIN | S2 X12BALJI.BIN, X1AIRO.BIN, X1BTL227.BIN, X1BTL228.BIN...; S3 X1LEMIN1.BIN |
+| 0x859 | S2 X1EV210.BIN |  |
+| 0x88a | S2 X1BTL216.BIN | S2 X1BTL216.BIN, X1BTL56.BIN, X1ELTIN.BIN |
+| 0x88b | S2 X1BTL216.BIN | S2 X1BTL216.BIN, X1BTL56.BIN, X1ELTIN.BIN |
+| 0x88c | S2 X1BTL216.BIN | S2 X1BTL216.BIN, X1BTL56.BIN, X1ELTIN.BIN |
+| 0x88d | S2 X1BTL216.BIN | S2 X1BTL216.BIN, X1BTL56.BIN, X1ELTIN.BIN |
+| 0x88e | S2 X1BTL216.BIN | S2 X1BTL216.BIN, X1BTL56.BIN, X1ELTIN.BIN |
+| 0x8f2 | S2 X1AIRO.BIN | S2 X1AIRO.BIN, X1AIROJI.BIN, X1BTL227.BIN, X1BTL228.BIN...; S3 X1LEMIN1.BIN |
+| 0x8f3 | S2 X1AIROJI.BIN, X1STJI.BIN, X1SWA_JI.BIN | S2 X1AIROJI.BIN, X1BTL227.BIN, X1BTL228.BIN, X1BTL230.BIN...; S3 X1ASBRK3.BIN, X1LEMIN1.BIN |
+| 0x944 | S2 X1STIN.BIN |  |
+| 0xcf0 | S3 X1BTL329.BIN | PD X1BTLPRE.BIN; S3 X1BTL329.BIN |
+| 0xcf1 | S3 X1BTL329.BIN | PD X1BTLPRE.BIN; S3 X1ENDING.BIN, X1FEDEND.BIN, X1JASN00.BIN |
+
+0x45E, 0x461, 0x462 and 0x518 are set only by the questionnaires among the scene calls (in play
+they come some other way, if at all); sharing them costs nothing. `campaign.json` `shared_flags`.
+
+**When the campaign reaches S3's opening** (not yet placed): X1DREAM must not run its questionnaire
+or import ("continue your previous adventure?" / "remind me ...?"), which would overwrite these
+outcomes. The same for the PD's X1DREAM / X1F3BKUP if the PD's start is used. To do with the S3
+hand-over.
+
+Tested: `test_states.py` 13 (a bank switch keeps 0x423 and 0x88A).
+
 ## Notes for the engine work
 
 - **Sync battles:** S1 B8 + S2 B5, S1 B15 + S2 B10, and a three-force S3 B30 with new BX battles for

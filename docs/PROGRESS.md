@@ -2,10 +2,11 @@
 
 ## 12–13 Oct 2026
 
-### Done (SF3X build 47; build 23 installed in Custom Mods)
+### Done (SF3X build 48; build 23 installed in Custom Mods)
 
 | Build | What | Checked |
 |---|---|---|
+| 48 | **Story outcomes carry across scenarios.** The flags S2 reads from S1, S3 from S1 and S2, and the PD from S3 (the ones a save import or S3's dream questionnaire would set) are shared between the scenario banks: 35 ids, each with one owner (`CAMPAIGN.md`). S3's X1DREAM questionnaire has to be bypassed when the campaign reaches S3's opening. Corrected: battle 12's flag 0xC49 is its own escape flag (Mountain Map), not an S2 import. | test_states.py 54/54 (13 now checks 0x423 and 0x88A across a bank switch). |
 | 47 | **The wizard's fixes, SF3Sync's way.** New `fixes` build step (`tools/fixes/build_fixes.py`): PD portraits (the PD's portrait files from the player's PD disc, X022's face entries, and the 64x64 slot tables in X008/X017/X025 for Jane's final promotion); Dantares's Paladin sprite and Jane's sprites/combat model (the PD's files); difficulty options and sound test always offered (X018's five reads, the patch's way); difficulty order (X012), Garosh's growth row, unpromoted battle music, Rogan's sprite ids (each checked to give the same bytes as the wizard's patch); Edmund's redemption (the wizard's own patch, from the player's install). SF3X build 47: Ruins of the Wise reward goes to the force leader when the boss falls on its own turn. Piper's dialogue portrait: the masked monk's (face 221). English artwork not included. | test_states.py 54/54 (new: 38 Ruins receiver). unified39 built with SF3X + fixes (no old-byte clashes); AI vs AI S3 battles 302 and 330: no faults; Masked Mage scene with the portrait (Beetle). |
 | 46 | **Pappets' beasts respect a full force with the merged roster.** X019's room for the "Monster" ally spots counted only Medion's own ids 20-39; it now counts every member of his force. S3's Kraken records checked: no S3 battle places them. | test_states.py 53/53 (new: 37 force-2 count); AI vs AI on unified38, S3 battles 328 and 330: no faults. |
 | 45 | **Irene Healer XP fix; SF3Sync applies on its own.** README: no other patches together with SF3Sync unless it names them (Chris); fixes the campaign wants are carried in the build. X013's healer list gains Irene's final class through its callers. Frank's beast recruiting shelved (Chris). | test_states.py 52/52 (new: 36 Irene healer XP); AI vs AI on unified38, S3 battles 302 and 304: 13 combat scenes, no faults. |
