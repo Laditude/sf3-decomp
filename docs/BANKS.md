@@ -54,8 +54,8 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
   unit 31 (Gracia) reads the leader instead (`x007_unit_req`).
 
 - **Battle ids (13 Oct 2026).** A scene row's battle id (column 2, game state +0x18) keys the
-  battle-won flag 0x380 + id (per bank), the rounds table at game state +0x120 + (id & 0x7F) (one for
-  all banks), SF3X's battle rules (`campaign.json` `battles`, by id alone), keyed combat scenery and the
+  battle-won flag 0x380 + id and the rounds table at game state +0x120 + (id & 0x7F) (both shared by
+  all banks: the flags are in `campaign.json` `shared_flags`), SF3X's battle rules (`campaign.json` `battles`, by id alone), keyed combat scenery and the
   PD's tint table. So every battle keeps one id across the banks:
 
   | Scenario | Ids | Count |
@@ -72,13 +72,17 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
 
 ## Data (`build_sf3x.py`)
 
-- Data file header +0xF0: offset of the bank block: u16 banks, u16 portals, u16 shared flags, u16 0;
-  banks × {u8 bank, u8 scenario (0 = keep), u16 rows, u32 rows offset, u16 bank data file id,
+- Data file header +0xF0: offset of the bank block: u16 banks, u16 portals, u16 shared flags, u16
+  hand-overs; banks × {u8 bank, u8 scenario (0 = keep), u16 rows, u32 rows offset, u16 bank data file id,
   u16 0x8000 | leader (0 = keep)}; portals × {u8 bank, u8 0, u16 scene, u16 entry,
-  u16 0}; u16 shared flag ids; then each bank's scene rows (16 bytes: location, X1, CHP, X5, music,
-  MPD, ?, CHR).
-- `campaign.json`: `portals`, `shared_flags` (`"test": true` entries: test-roster builds only) and
-  `banks` (each bank's leader and scenario on first entry).
+  u16 0}; u16 shared flag ids; hand-overs × {u8 bank, u8 target bank (| 0x80 = resume), u16 from scene,
+  u16 to scene, u16 scene, u16 entry, u16 0} (build 41); then each bank's scene rows (16 bytes:
+  location, X1, CHP, X5, music, MPD, ?, CHR).
+- `campaign.json`: `portals`, `handovers` (`CAMPAIGN.md`), `shared_flags` (`"test": true` entries:
+  test-roster builds only) and `banks` (each bank's leader and scenario on first entry).
+- Persistent block (build 41): +0x6010 16 bytes, hand-over k done = bit k; +0x6020 4 × {u16 scene + 1
+  (0 = none), u16 entry}, where each bank resumes. Cart scratch 0x02560D00: bank << 16 | the scene
+  loaded last (reset by `bank_apply` after a reset or a save is read).
 - `--port scenes.json` (from `port_scenes.py`): `banks` (rows per bank) and `file_maps` (the file-id
   map that ported scenes' loads go through, build 22).
 

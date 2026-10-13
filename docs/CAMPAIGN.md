@@ -155,6 +155,42 @@ changes. **SYNC** rows are battles fought by more than one force at once.
 | 147 | **SYNC: BX (new)** | **SYNC: BX (new)** | **SYNC: B30** |
 | 148 | | | B31 |
 
+## Hand-overs (SF3X build 41)
+
+A hand-over is a move inside one scenario that the campaign replaces: the first time the game moves in
+bank `bank` from scene `from` to scene `to` (a warp the player walks through, or a scene's scripted
+change), it goes to the other scenario instead. Either a fixed place (`go`: bank, scene, entry), or
+`resume`: where that scenario was left at its own last hand-over. The move it replaced is remembered
+as this scenario's resume point, so each scenario carries on where it stopped. Each hand-over fires
+once (done bits and resume points are in the persistent block, saved with the game). Data:
+`campaign.json` `handovers`; code: `cart/banks.c` (`scene_load`, before portals). Leader, scenario
+bytes, flags, gold and storage follow the bank as for portals (`BANKS.md`).
+
+The first ones (campaign rows 1-20):
+
+| | Campaign rows | Move (bank: scene → scene) | Goes to |
+|---|---|---|---|
+| A | 3 → 4 | S2: docks X1SNIOKI 47 → Saraband West 48 (exit 2, the first time) | S1's opening, X1OP101 38 entry 1 (a new S1 game's start) |
+| B | 6 → 7 | S1: X1SARA2 41 → Imperial district X1SARA3 43 | S2 where A left it (Saraband West 48.14) |
+| C | 8 → 9 | S2: X1SAR_W 48 → 49 (the explosions: X1SAR_W sets flag 0x800 and changes to 49.16 after Medion is turned away at the command center) | S1 where B left it (X1SARA3 43.1, whose events lead to battle 1) |
+| D | 11 → 12 | S1: X1SARA06 54 → battle 3 (8) (leaving Saraband after battle 2) | S2 where C left it (49.16, after the attack) |
+| E | 12 → 13 | S2: command center X1S_WJI 51 → 49 (after the generals' conversation) | S1 where D left it (battle 3) |
+| F | 15 → 16 | S1: X1BALSA 58 → battle 4 (9) (leaving Balsamo) | S2 where E left it (49.13) |
+| G | 19 → 20 | S2: battle 3 X1BTL203 (9) won → 77 | S1 where F left it (battle 4) |
+
+Found from each scene's warp table and scripted changes (`warps`: X002 0x0602C6F8 resolves an exit id
+through the scene's sections, `ENGINE_NOTES.md`) and the dialogue ("This is the Imperial district!"
+is X5SARA3's; X5SAR_W has the explosions).
+
+Tested: `test_states.py` 30 (the list run in order through `scene_load`: targets, resume points, a done
+hand-over stays the plain move); in Beetle with two test entries patched into a state's cart RAM (S2
+X12BAL_7 → Balsamo handed over to S1 X1BAL_1, whose exit then resumed S2 at Balsamo 62.11).
+
+**To play them (unified28 and later):** from an S3 save, debug menu → Scn → **0x1C9 (457)**: the test
+portal to S2's opening (bank 2 scene 46 entry 1, where a new S2 game starts). Play on from there.
+Characters, levels and forces are the save's (the test roster), not the scenarios' starting parties:
+those need the join levels and kits (Chris's CSV, then a new-game set-up per scenario).
+
 ## Notes for the engine work
 
 - **Sync battles:** S1 B8 + S2 B5, S1 B15 + S2 B10, and a three-force S3 B30 with new BX battles for

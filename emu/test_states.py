@@ -547,5 +547,37 @@ for bank, front in ((1, 2), (1, 0), (0, 2)):
     res.append(c.call(csym['deploy_nibble'], 13 * 4) & 0xFF)
 ok(res[0] == 4 and res[1] != 4 and res[2] != 4, f'battle 28 dam team: benched member as table 4 (bank 1, mode 2 / mode 0 / bank 0): {res}')
 
+# 30. hand-overs (build 41, cart/banks.c, campaign.json "handovers"): the data file's list, run in order
+#     through scene_load (X002's loader stubbed): each listed move goes to its target, a resume to where
+#     the target bank was left; a done hand-over does not fire again; the prefetch path skips portals
+c = fresh(5); c.wl(0x060367F4, 0x02400000); loads = []
+c.stubs[0x0602CE78] = lambda cpu: (loads.append((c.rb(0x02401000 + 0x6000), c.rw(c.rl(0x0602A054) + 0x10), c.rw(c.rl(0x0602A054) + 0x12))), cpu.r.__setitem__(0, 0))
+bo = struct.unpack_from('>I', df, 0xF0)[0]
+hands = []
+if bo:
+    nb, npt, nsh, nh = struct.unpack_from('>HHHH', df, bo)
+    ho = bo + 8 + 12 * nb + 8 * npt + 2 * nsh
+    hands = [struct.unpack_from('>BBHHHH', df, ho + 12 * i) for i in range(nh)]
+if hands:
+    gs = c.rl(0x0602A054); c.write_bytes(0x02401000 + 0x6010, bytes(0x20)); c.wl(0x02560D00, 0xFFFFFFFF)
+    c.wb(0x02401000 + 0x6000, hands[0][0]); resume = {}; got, want = [], []
+    def go(scene, entry):
+        c.ww(gs + 0x10, scene); c.ww(gs + 0x12, entry); c.call(csym['scene_load'], 0)
+        return loads[-1]
+    for b, t, fr, to, sc, en in hands[:3]:
+        if c.rb(0x02401000 + 0x6000) != b: break
+        go(fr, 1); got.append(go(to, 7))
+        want.append((t & 0x7F,) + (resume[t & 0x7F] if t & 0x80 else (sc, en))); resume[b] = (to, 7)
+    b, t, fr, to = hands[0][:4]
+    c.wb(0x02401000 + 0x6000, b); c.wl(0x02560D00, b << 16 | fr); c.ww(gs + 0x10, to); c.call(csym['scene_load'], 0)
+    again = loads[-1][:2] == (b, to)
+    c.ww(gs + 0x10, 0x1C0); n0 = len(loads); r0 = c.call(csym['scene_prefetch'], 0)
+    c.ww(gs + 0x10, 5); c.call(csym['scene_prefetch'], 0)
+    pre = r0 == 0 and len(loads) == n0 + 1 and loads[-1][1] == 5
+    ok(got == want and again and pre, f'hand-overs: {len(hands)} listed; first {len(got)}: (bank, scene, entry) {got} (want {want}); '
+                                      f'a done one stays the move {again}; prefetch: portal skipped, scene loaded {pre}')
+else:
+    ok(not bo, 'hand-overs: none listed')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
