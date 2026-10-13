@@ -413,17 +413,33 @@ ok(not bad and [c.rb(0x06033BE0 + 0xB0 * i + 0x51) for i in range(60)] == s3_bef
 c = fresh(5); c.wl(0x060367F4, 0x02400000)
 x014_in = c.rl(0x060904A0) == 0x06099EDC and c.rl(0x06090548) == 0x22
 blk = struct.pack('>HH', 1, 1234) + struct.pack('>IIHHHH', 999, 700, 5, 2, 0, 0xFFFF) + bytes([0xFF] * 4) + bytes(12)
-c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 6, 0, 0x3C, 0, 0, 0, 0) + bytes(8) + struct.pack('>IIIII', 0, 0, 0, 0, 0x100))
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 7, 0, 0x40, 0, 0, 0, 0) + bytes(8) + struct.pack('>IIIIII', 0, 0, 0, 0, 0x100, 0x200))
 c.write_bytes(0x02720100, blk)
+c.write_bytes(0x02720200, bytes([0x31, 0x12, 0xFF, 0]))          # version 7: monster 0x31 shows model 0x12
 res = []
 for bank in (2, 0):
     c.wb(0x02401000 + 0x6000, bank); c.call(csym['bank_battle_start'])
     c.wl(c.rl(0x0602A054) + 0x18, 0); c.ww(c.rl(0x0602A054) + 0x1A, 999)
-    res.append((c.rl(0x060904A0), c.rl(0x06090548), c.rl(0x060905D0), c.call(0x06090468, 999), c.call(0x0609050C, 999) & 0xFFFF))
+    res.append((c.rl(0x060904A0), c.rl(0x06090548), c.rl(0x060905D0), c.call(0x06090468, 999), c.call(0x0609050C, 999) & 0xFFFF,
+                c.call(0x06099DE0, 0x31), c.call(0x06099DE0, 0x7B)))
 banked = struct.unpack_from('>I', df, 0xF0)[0] != 0
-ok(x014_in and (not banked or (res[0] == (0x22720104, 1234, 1234, 0x22720104, 5)
-                               and res[1][:3] == (0x06099EDC, 0x22, 0x22) and res[1][3] == 0x06099EDC)),
-   f'combat scenery: bank 2 table/background files/lookup {[hex(x) for x in res[0]]}; bank 0 {[hex(x) for x in res[1]]}')
+ok(x014_in and (not banked or (res[0] == (0x22720104, 1234, 1234, 0x22720104, 5, 0x12, 0x7B)
+                               and res[1][:3] == (0x06099EDC, 0x22, 0x22) and res[1][3] == 0x06099EDC and res[1][5:] == (0x31, 0x47))),
+   f'combat scenery and models: bank 2 {[hex(x) for x in res[0]]}; bank 0 {[hex(x) for x in res[1]]}')
+
+# 23. a bank's own combat models (build 35, bank data version 8 +0x40): models past S3's 0xD2 are the
+#     bank's files; X014's model count grows and its model -> file step calls the cart (hooks.s
+#     x014_model_file); bank 0 gets S3's code, literal and count back
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 8, 0, 0x44, 0, 0, 0, 0) + bytes(8) + struct.pack('>IIIIIII', 0, 0, 0, 0, 0x100, 0x200, 0x300))
+c.write_bytes(0x02720300, struct.pack('>HHHH', 0xD2, 2, 2001, 2002))
+res = []
+for bank in (2, 0):
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['bank_battle_start'])
+    res.append((c.read_bytes(0x06098CF0, 6).hex(), c.rl(0x06098D24), c.call(0x06098D3C),
+                c.call(c.rl(0x06098D24), 0x20D2) if bank else None, c.call(csym['model_file_c'], 0x20D3), c.call(csym['model_file_c'], 0x2005)))
+ok(not banked or (res[0] == ('d10c410b6403', csym['x014_model_file'], 0xD4, 2001, 2002, 0x358)
+                  and res[1] == ('d10c6803381c', 0xFFFFE353, 0xD2, None, 0x20D3 - 0x1CAD, 0x358)),
+   f'bank combat models: bank 2 {res[0]}; bank 0 {res[1]}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

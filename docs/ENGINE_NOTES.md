@@ -193,7 +193,64 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0 textures, 1 and 2 model data) and the parsing function at S3 0x06097030 is S2 0x060964B0 with
   only addresses changed, but S2's chunk 2 starts {0x44, 0x14, 6, 0x4800} where S3's starts {0x14,
   5, 0x3800}; S2 X2ST001 faults at X014 0x060971A2 (a pointer read from the loaded stage), S3's
-  X2ST001 on the same map runs. Not converted yet.
+  X2ST001 on the same map runs. Dropping that word (S3's layout) is not enough: the model chunk
+  differs too (*(0x0609CFDC), copied from the combat object's +12/+24, then points into texture
+  data). Not converted yet; S1's stages have the same extra word and a texture chunk twice S3's.
+- (verified) **S1's combat scenery**: X014 0x0609216C(map, terrain): map 0xA7 (GDI.MPD) by terrain
+  from 0x06097B70; Z_AS.MPD on terrain 1/12 -> 0x10C; else the pairs {u32 map file, u32 scenery} at
+  0x06097A8C (28, -1 end); not listed -> 0x200 | terrain. Scenery n: 0x2nn -> X2ST(900 + nn) (table
+  0x06097C28), 0x1nn -> the 100 series (0x06097C64), else X2STnnn (0x06097BB0); its background is
+  X4ENnnn.BIN: a 256-colour palette (0x200 bytes, bit 15 clear, colour 0 a real colour) and 256 x 512
+  8-bit pixels, uncompressed, the same picture format as S3's BTLENKEI.DAT entries (palette with colour
+  0 = 0 and bit 15 set on the others, pixels word-LZSS compressed, `tools/port/wlzss.py`). Of S1's 36
+  battle maps 15 are not listed (open-field battles on generic stages).
+- (verified) **Combat models** (X014 0x06099DE0): a monster's model is a byte-pair lookup (monster,
+  model; 0xFF end; literal 0x06099E00, S3's 14 pairs at 0x0609CED0, e.g. the five Thief variants
+  0x7B-0x7F -> 0x47), else the monster id itself; then 0x2000 | model -> X8PC(700 + model).
+- (code, verified) **Combat model -> file** (S3 X014 0x06098CC4, exported as an X014 slot): a model
+  value <= 0x1FFF is a character's (value / 16 indexes 0x06098C24); above, the file id is value -
+  0x1CAD (literal 0xFFFFE353 at 0x06098D24, used at 0x06098CF0: `mov.l @(lit),r1; mov r0,r8; add
+  r1,r8`), i.e. 0x353 + m. The monster path caps m below 0x06098D3C()'s count, 0x425 - 0x353 = 0xD2
+  (end literal 0x06098D4C), else model 0. Other uses of the model value (0x06098DD4 kind list at
+  0x0609AEAC, 0x06098EEC scale list at 0x0609AF64) are lists keyed by the full value: models past
+  0xD2 just get the defaults. 0x2070, 0x2080, 0x209C, 0x20A7 become character models (0x2F4, 0x2A4,
+  0x384, 0x324).
+- (code, verified) **S1's monster -> model** (S1 X014 0x06091ED4) is a chain of compares, not a table
+  (0x06091F4A..0x06092022: `cmp/eq #imm,r0` or a `mov.w` literal, then `mov #model,r8`; 27 pairs, e.g.
+  Commander 0x5D -> 1, Thief Commander 0x5E -> 0x31, Battalion Leader 0x60 -> 0x42, Karna 0x86 ->
+  0x3D, Eric 0x87 -> 5, Tyrin 0x88 -> 0x4E, Randolf 0x89 -> 0x14), then Titan (0x6A) -> 0x4004 / 0x4003
+  by its record's +0x46 bits, then 0x2000 | m as S3. **S1's X8PC files** have S3's format with four
+  chunks and no -1 after the directory; S3 adds -1 (and often chunks 4-6). S1's X8PC795 plus -1 at
+  +0x40 is byte-identical to S3's. 59 of S1's 7xx/8xx model files are dummies ("dummy
+": monsters S1
+  never fields, e.g. Gladiator, Horseman, Chariot, Catapult); of the rest, 67 monsters use a model whose
+  first four chunks equal an S3 file, 31 one S3 has a newer version of, 8 (Sniper Elf, the five
+  Refugees, Elbesem Statue, Garosh) have no S3 counterpart.
+- (code, verified) **S2's monster -> model** (S2 X014 0x06097E7C): halfword pairs {monster, model}
+  at 0x0609A528 (-1 end, first match), else the monster's own number; then 0x2000 | m as S3. S2's
+  X8PC files have S3's layout (extra on-demand chunks, -1 after the directory). With S2's mapping 133
+  S2 monsters use a model file identical to one of S3's, 17 S3's newer version of the same monster,
+  6 an S2-only file (Garosh, Kraken Arm, Kraken Leg, Garvin, "Monster", "Water"). S3's pairs, which
+  the S2 bank used before build 35, gave S2 monsters numbered past S3's (0x76-0xBD) unrelated models.
+- (verified) **The PD's monster -> model**: S3's code (lookup 0x06099FF0) with its own byte pairs at
+  0x0609CF78 (13 pairs: 0x4C/0x4D -> 0x4B, 0x7D -> 0x7C, 0x87-0x8B dragons ...; S3's Thief pairs
+  0x7B-0x7F -> 0x47 are not there). Its bonus-battle bosses have PD-only model files at S3's numbers:
+  Kraken Leg/Arm (773/774), Dark Dragon (775), Iom (823, 824), Zeon (826), Darksol (827), Thanatos 2
+  (902); with S3's pairs they showed S3's villagers and thieves.
+- (code, verified) **Combat model chunks** (S3 X014): the load state machine reads directory entries
+  0-3 to *0x0609A52C, *0x0609A530, *0x0609A534 (= *0x0609CF94) and *0x0609A538 (= *0x0609CF98,
+  0x2E8000 or 0x2B8000) (0x06094AD8). Chunk 3 holds the animation list: seven words, then from +28
+  records {u16 frames | 0x1000, u16, u16 id (0, 0x10, 0x20 ...), u16, u32 offset in the chunk}, -1
+  end (0x06094DDC: offsets made absolute). Records with 0x1000 are **on-demand** animations: their
+  ids go to the combat object's list at +0x11C (12-byte entries, -1 end) and each one's {offset,
+  space} come from directory entries 4, 5, ... in order (0x06094AC0); playing one loads that part of
+  the file to 0x060A0000 (0x060953AC, 0x0609547C, loader 0x060124DC) and decompresses it
+  (0x06099D24) when the read is done (0x06095528). S3's files have exactly one extra chunk per
+  flagged record (Dwarf X8PC720: ids 0x30, 0x50 flagged, chunks 4-5). S1's files have the same
+  flagged records but no extra chunks (S1's Dwarf chunks 0-3 equal S3's): without entries X014 loads
+  stale offsets and faults in the decompressor (1ST error loop 0x06010592; S1 battles 102 Garosh,
+  119 Sniper Elf, model 0x20D9 on the stack). Converted S1 models (port_scenes.py s1_model) turn
+  flagged records into copies of the first ordinary animation.
 - (code, verified) **X012 slot 0** (0x06070AD8; unit, ..., 5th argument a grid buffer): the movement
   and path search. It first fills the buffer with 0x1000 halfwords of 0xFFFF (8 KB, 0x0607080C), so a
   caller that passes a wrong buffer wipes 8 KB of whatever is there: S1 battle 114 called S3 X012 slot

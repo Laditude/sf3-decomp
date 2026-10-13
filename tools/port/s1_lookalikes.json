@@ -1,0 +1,4 @@
+{
+  "_comment": "Stand-ins: an S1 monster name -> the S3 monster whose HUD figure and combat model it uses (port_scenes.py, bank 1). Combat models otherwise follow S1's own monster -> model chain: the same model in S3, S3's newer version of it, or S1's own model file (Sniper Elf, the Refugees, Elbesem Statue, Garosh ride along); an entry here overrides that. HUD figures go by name: S1 names without an S3 namesake: Abdark, Aspia Knight, Aspia Soldier, Battalion Leader, Commander, Elbesem Statue, Eric, Force Commander, Garosh, Karna, Randolf, Refugee, Sniper Elf, Thief Commander, Tyrin; S1 never fields Blue, Brover, Catapult, Chariot, Conrad, Demon Mage, Dragon Knight, Gladiator, Horseman, Impostor, Mad Muscle, Monk, Saint, Wyrm (dummy model files).",
+  "Aspia Knight": "Aspinia Knight"
+}
