@@ -328,6 +328,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   above 0x12B. Build 38: X002's six wrappers (deals add/get/remove 0x0602C220/0x0602C270/0x0602C2C4,
   storage add/get/remove 0x0602C2F8/0x0602C32C/0x0602C38C) are the only callers; their literals now
   go to cart/force.c item_count_get/_set, which keep 4-bit counters for items 300+ per store.
+- (verified) **Shops** (X023): the shop table is 41 pointers to 0-ended u32 item lists (index = shop
+  id % 100, + 20 above 99), read through one literal (S3 0x0607AF70 -> 0x0607D718; S1 0x0607AC5C ->
+  0x0607DA2C; S2 0x0607ADC0 -> 0x0607D4C4). Ported scenes call X023 with their scenario's shop ids,
+  whose S3 lists differ (24 of S1's 25 used ids, all of S2's). Build 39 points the literal at a cart
+  copy filled per bank (cart/banks.c shops_sync).
+- (verified) **Item ids across scenarios:** S1's and S2's item tables (S1 X002 0x0602B328, S2
+  0x0602CE9C; 256 rows of 24 bytes; names 0x34A / 0x4FB + id, descriptions 0x216 / 0x3BE + id) match
+  S3's by name and data at the same id except S1's Gladius, Dark Rapier, Pulsar Shot, Negate Cane,
+  Spark Blade, the bound Elbesem Orb (S3's 0xEF Orb plus flag 0x08) and both scenarios' six ruin maps
+  (rows equal, names and ruins differ). S1's engine read 8-bit item ids; its scene code loads them as
+  16-bit pool words, so ids above 0xFF work there.
 - (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past

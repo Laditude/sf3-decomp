@@ -498,5 +498,24 @@ r5 = c.call(DEP_GET, 350, 0)
 ok(r1 == (2, True) and r2 == 1 and r3 == 9 and r4 == 0 and r5 == 1 and c.call(DEAL_GET, 350, 0) == 0,
    f'items 300+ in storage: 2 deposited {r1}, one taken {r2}, capped at 9 {r3}, other force {r4}, back {r5}')
 
+# 27. shops per scenario bank (build 39, cart/banks.c shops_sync): X023's shop table literal points at the
+#     cart's copy (0x02560C00), which holds the current bank's lists (bank data version 9, +0x44) or S3's
+#     own pointers (data file +0xFC)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+x023 = open(os.path.join(OUT, 'X023.BIN'), 'rb').read()
+lit = struct.unpack_from('>I', x023, 0x0607AF70 - 0x06078000)[0]
+s3ptr = list(struct.unpack_from('>41I', x023, 0x0607D718 - 0x06078000))
+blk = bytearray(0x200); struct.pack_into('>I', blk, 4 * 2, 0x22720144 + 0x100)
+struct.pack_into('>III', blk, 0x100, 0x1D0, 0x54, 0)
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 9, 0, 0x48, 0, 0, 0, 0) + bytes(8)
+              + struct.pack('>IIIIIIII', 0, 0, 0, 0, 0, 0, 0, 0x144))
+c.write_bytes(0x02720144, bytes(blk))
+res = []
+for bank in (2, 0):
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['bank_apply'])
+    res.append([c.rl(0x02560C00 + 4 * i) for i in range(41)])
+ok(lit == 0x02560C00 and (not banked or (res[0][2] == 0x22720244 and res[0][0] == 0 and res[1] == s3ptr)),
+   f'shops: X023 literal {lit:#x}; bank 2 shop 2 list at {res[0][2]:#x}; bank 0 = S3 pointers {res[1] == s3ptr}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

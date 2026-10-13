@@ -41,7 +41,7 @@ import os, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
 from iso import Iso
-import mpd, x5lib, x5port, x5refs, charmap, transplant, s1layout, chpset
+import mpd, x5lib, x5port, x5refs, charmap, transplant, s1layout, chpset, items
 
 S3_DISC = x5lib.DISCS['S3']
 # per source disc: scene table (X002 offset, rows), current-message global, X003 slot 14 (system window),
@@ -61,7 +61,11 @@ SOURCES = {
                scenery=dict(table=0x060999A0, bg='BTLENKEI.DAT', bg_skip=0x800, own_stages=True,
                             stage_convert=True),
                # combat models: S2's X014 maps monsters through {s16 monster, s16 model} pairs (0x06097E7C)
-               models=dict(pairs=0x0609A528)),
+               models=dict(pairs=0x0609A528),
+               # items (tools/port/items.py): S2's table, names, descriptions, shops; its six ruin maps
+               # become items of their own; X1AIRO gives one (X022 slot 13)
+               items=dict(table=0x0602CE9C, n=256, names=0x4FB, descs=0x3BE, shops=0x0607D4C4, base=0x0605E000,
+                          sites=[('X1AIRO.BIN', 0x0605E152, 0xED)])),
     # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
     # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
@@ -71,6 +75,19 @@ SOURCES = {
                # S1's music ids play the same songs on S3, docs/MUSIC_AUDIT.md)
                gfx=dict(alias=0x0605E068, hud='by name'), music=0x0605E49C, music_n=142,
                lookalikes='s1_lookalikes.json',
+               # items (tools/port/items.py): S1's table (X002), names, descriptions, shops (X023); the
+               # bound Elbesem Orb (AI scans in battles 111/112, the advisor hint in 122) and the six ruin
+               # maps (ruin checks) are code literals; X1RINJIN's storage fallback deposits S1's bound Orb
+               # (a known S1 bug): the Orb Zero brings back (0xEF) instead
+               items=dict(table=0x0602B328, n=256, names=0x34A, descs=0x216, shops=0x0607DA2C, base=0x0605F000,
+                          sites=[('X1BTL111.BIN', 0x0605FEF4, 0xE5), ('X1BTL111.BIN', 0x06060100, 0xE5),
+                                 ('X1BTL112.BIN', 0x06060730, 0xE5), ('X1BTL112.BIN', 0x06060992, 0xE5),
+                                 ('X1BTL122.BIN', 0x0605F940, 0xE5), ('X1RINJIN.BIN', 0x0605F742, 0xE5),
+                                 ('X1BTL105.BIN', 0x0605F69A, 0xE9), ('X1BTL107.BIN', 0x0605F5AE, 0xEA),
+                                 ('X1BTL114.BIN', 0x0605F49E, 0xEB), ('X1BTL117.BIN', 0x0605F4A6, 0xEC),
+                                 ('X1BTL122.BIN', 0x0606089A, 0xED), ('X1BTL122.BIN', 0x06060D84, 0xED),
+                                 ('X1BTL127.BIN', 0x0605FC8A, 0xEE)],
+                          extra={('X1RINJIN.BIN', 0x0605F742): 0xEF}),
                # combat models: S1's monster -> model compare chain (X014 0x06091ED4) and its X8PC files
                models=dict(chain=(0x06091F4A, 0x06092022)),
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
@@ -397,6 +414,26 @@ def main():
     s3x5 = {n: d for n, i, d in x5lib.iter_x5('S3')}
     files, rep, scene_rows, shifts, done, literal_ids, s2ids = {}, [], [], {}, {}, set(), {}
     flagged = set()
+    itm = SRC.get('items'); iremap, inew, ishops = {}, [], None
+    if itm:                                         # item ids (tools/port/items.py)
+        txt_ = x5lib.codes_to_text
+        s3b_ = x5lib.X5(s3x5['X5SAMPLE.BIN'], 'X5SAMPLE.BIN').strings
+        nb_ = banks[SRC['names_bank'][0] if 'names_bank' in SRC else max(banks, key=lambda k: len(banks[k].strings))].strings
+        x2s = open(os.path.join(a.work, tag, 'X002.BIN'), 'rb').read()
+        x2b = int(open(os.path.join(a.work, tag, 'X002.BIN.setup')).read().split()[1], 16)
+        x23 = open(os.path.join(a.work, 'S3', 'X002.BIN'), 'rb').read()
+        s3rows = items.rows(x23, 0x0602A000, items.S3_ROWS, 300)
+        srows = items.rows(x2s, x2b, itm['table'], itm['n'])
+        iremap, inew = items.item_map(tag, srows, [txt_(nb_[itm['names'] + i]) for i in range(itm['n'])],
+                                      [txt_(nb_[itm['descs'] + i]) for i in range(itm['n'])],
+                                      s3rows, [txt_(s3b_[items.S3_NAMES + i]) for i in range(300)])
+        for it in inew:
+            r_ = bytes.fromhex(it['row'])
+            it['icon_from'] = it['src'] if 0xE9 <= it['src'] <= 0xEE else items.icon_from(r_, s3rows)   # maps: S3's maps' icons
+        x23s = open(os.path.join(a.work, tag, 'X023.BIN'), 'rb').read()
+        ishops = items.shop_lists(x23s, 0x06078000, itm['shops'], iremap)
+        rep.append(f'items: {len(iremap)} {tag} ids remapped: ' + ', '.join(
+            f'{k:#x}->{v:#x} ({next((n_["name"] for n_ in inew if n_["src"] == k), "S3")})' for k, v in sorted(iremap.items())))
 
     def monster_swaps(bid):
         """S2 X012 0x06075354: in battles 71-76 (X1BTL230, shared by 70-76) placed monster 23 and 19
@@ -553,6 +590,11 @@ def main():
                 if r_ == 4 and v_ in sprite_ids and any(abs(o_ - q) < 0x200 for q in lpc): literal_ids.add(v_)
             for s_ in x5refs.scan_scene(orig, X1BASE, 2, len(by) + 2, SRC['curmsg']):
                 if s_['use'] == 'arg r4' and s_['target'] in SRC_LOADERS: literal_ids.add(s_['value'])
+            if itm and iremap:                        # item ids (tools/port/items.py)
+                nt_ = items.remap_treasure(d, X1BASE, iremap)
+                ch_ = items.remap_sites(d, read(row['x1']), itm['base'], itm.get('sites', ()), x1n, iremap, itm.get('extra'))
+                if nt_ or ch_:
+                    rep.append(f'  {x1n}: items: {nt_} treasure rows' + ''.join(f', literal {a_:08X} {o_:#x}->{n_:#x}' for a_, o_, n_ in ch_))
             done[x1n] = bytes(d)
             rep.append(f'{x1n}: {len(sites)} message ids in code, {len(names)} place names')
         ids = {}
@@ -596,6 +638,9 @@ def main():
     # bank data (cart/banks.c, loaded to the cart at boot): S2's monster stats for bank 2's battles
     x019 = read(next(e for e in s2f if e['name'] == 'X019.BIN')['dirindex'])
     stats = x019[SRC['stats']:SRC['stats'] + 0x4C * SRC['monsters']]
+    if iremap:
+        stats, k_ = items.remap_x019(stats, SRC['monsters'], iremap)
+        rep.append(f'items: {k_} item fields of {tag} monster records remapped')
     bdname = SRC['prefix'] + 'B0000.BIN'
     # battle music by monster (S3's X007 reads (monster, music) byte pairs ending in 0xFF, default 5): from
     # the source X007's per-monster table (S2 0x0605D510, 192 bytes), docs/MUSIC_AUDIT.md
@@ -849,7 +894,7 @@ def main():
     # pairs (actors whose portrait is the source's own); version 6 (every bank) adds the combat scenery
     # (X014's stage and background per battle map; cart/banks.c scenery); version 7 the combat-model
     # pairs; version 8 the bank's own model files ({u16 first model, u16 count, u16 file ids})
-    head = 0x44; body = stats; offs = [head]    # version 8: header through +0x40
+    head = 0x48; body = stats; offs = [head]    # version 9: header through +0x44 (shops)
     n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
@@ -916,11 +961,16 @@ def main():
             if by_battle: recb += bytes([0xFF] * 4) + bytes(12)
         body += struct.pack('>HH', n | (0x8000 if by_battle else 0), fid[bgname]) + recb + bytes([0xFF] * 4) + bytes(12) + lists
         rep.append(f'combat scenery: {n} of {nsrc} {tag} maps (stage and background per map), backgrounds {bgname}')
+    shops_off = 0
+    if ishops:                                      # version 9: the bank's shop lists (X023's table, cart/banks.c)
+        shops_off = head + len(body)
+        body += items.shop_block(ishops, 0x22700000 + 0x10000 * SRC['bank'] + shops_off)
+        rep.append(f'shops: {sum(1 for l_ in ishops if l_ is not None)} {tag} shop lists')
     if tblob:
         if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
-    hdr = struct.pack('>IIIIIII', 8, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
-    hdr += struct.pack('>IIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off)
+    hdr = struct.pack('>IIIIIII', 9, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
+    hdr += struct.pack('>IIIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off, shops_off)
     files[bdname] = b'SF3B' + hdr + body
     rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
                % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))
@@ -948,7 +998,7 @@ def main():
     # the fallback scene instead of reading whatever follows the table
     table = [ported.get(r, dict(ported[fb], note=f'{tag} scene {r}: not ported (files of {fb})')) for r in range(max(SRC['rows'], 64))]
     rep.append('bank %d: %d of %d %s scenes ported, the others use the files of scene %d' % (SRC['bank'], len(ported), SRC['rows'], tag, fb))
-    json.dump({'banks': {str(SRC['bank']): {'rows': table, 'data': fid[bdname]}}, 'file_maps': {tag: fmap}},
+    json.dump({'banks': {str(SRC['bank']): {'rows': table, 'data': fid[bdname]}}, 'file_maps': {tag: fmap}, 'items': inew},
               open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     rep += [f'file {fid[n]} {n} {len(files[n])}' for n in order]
     open(os.path.join(out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')

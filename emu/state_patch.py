@@ -227,7 +227,18 @@ def sf3x_block_writes(out_dir, sf3x_bin, x002_rows, x011):
     and item recipe from the build's X001.BIN; the icon offsets (X011's 300 + the recipe's) in the
     block and the item rows (X002's 300 + the recipe's) on the cartridge, the stub reading them
     (sf3x.c items_init). x002_rows: X002's 300 x 24-byte table; x011: X011.BIN from the disc."""
-    blk = bytearray(open(os.path.join(out_dir, 'X001.BIN'), 'rb').read())
+    if os.path.exists(os.path.join(out_dir, 'X001.BIN')):
+        blk = bytearray(open(os.path.join(out_dir, 'X001.BIN'), 'rb').read())
+    else:                                           # a patcher folder: S3's X001 + its DFR records
+        from iso import Iso
+        iso = Iso(DISC); e = next(f for f in iso.walk() if f['name'] == 'X001.BIN')
+        blk = bytearray(iso.read(e['lba'], e['size']))
+        for ln in open(os.path.join(out_dir, 'X001.BIN.DFR'), encoding='utf-8-sig'):   # records past the
+            f = [x.strip() for x in ln.split(';')[0].split(',')]                        # file end too
+            if len(f) != 3 or not f[2]: continue
+            o, new = int(f[0], 16), bytes.fromhex(f[2])
+            if len(blk) < o + len(new): blk += bytes(o + len(new) - len(blk))
+            blk[o:o + len(new)] = new
     sym = {l.split()[2].lstrip('_'): int(l.split()[0], 16) for l in open(os.path.join(sf3x_bin, 'symbols.txt'))}
     rp = struct.unpack_from('>I', blk, sym['sf3x_item_recipe'] - X001_BASE)[0]
     r = bytes(blk[rp - X001_BASE:])
@@ -257,6 +268,8 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
     x011 = iso.read(files['X011.BIN']['lba'], files['X011.BIN']['size'])
     writes = [(0x02431000, df), (0x060367EC, struct.pack('>I', 0x02431000 + struct.unpack('>I', df[0x0C:0x10])[0]))]
     writes += sf3x_block_writes(out_dir, sf3x_bin, read(blob, 0x0602D54C, 300 * 24, offs), x011)
+    so = struct.unpack('>I', df[0xFC:0x100])[0]
+    if so: writes.append((0x02560C00, df[so:so + 41 * 4]))    # X023's shop table: S3's, as boot leaves it (build 39)
     applied = []
     for fn in sorted(os.listdir(out_dir)):
         if not fn.endswith('.DFR'): continue
