@@ -280,6 +280,37 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   sprite alias is in X007 (0x0605E068, byte pairs, as S2's); S1 has no ENEMY*.CHP (map sprites come
   from each battle's sheet under 0xC8 + alias) and no per-monster music table.
 
+### Monster recruits (code; Pappets' beasts, Cyclops' dragons)
+- (code) **The battle files carry it**, not the engine: the same library in S3's 34 battles
+  X1BTL306-399 (not 301-305, 329) and the PD's 10, none in S1's or S2's. Addresses below for X1BTL306
+  (scene base 0x0605E000; the code moves per battle). The after-action stub (header slot 8,
+  0x0605E428) calls the recruit routine (0x06062014) with the acting unit.
+- (code) Tamer (0x06061D20): {-1, -1, 39, 45}[game state +0x102 & 3]: scenario 2 (Medion's group)
+  Pappets (39), 3 (Julian's) Cyclops (45); Synbios's (1) has none.
+- (code) Table (S3: 30 entries x 8 bytes {s16 tamer, s16 monster, s16 stored id, s16 index}, -1 end;
+  the PD's has 31): Cyclops takes monsters 0x29, 0x82, 0x71, 0x83, 0x86, 0x87-0x8B and stores dragon
+  ids 0x87-0x8B; Pappets takes 20 beast ids (0x0F, 0x5C, 0x2D, 0x72, 0x67, 0x1D, 0x1E, 0x26, 0x12,
+  0x11, 0x2E, 0x36, 0x6D, 0x5D, 0x2A, 0x08, 0x1B, 0x2B, 0x3B, 0x03) and stores them as they are.
+  The index picks the growl: 0x983 "Gyaaaaaoooon!!", or 0x984 "Grrururururu!!" for index <= 4 while
+  flag 0x103 is set (0x06061FC8).
+- (code) Storage: 8 slots of flag-byte variables (X002 16/17) through X002 79/80 (get i / set i, v;
+  0x0602BACC / 0x0602BAF0), base {0, 0, 0x180, 0xE80}[+0x102 & 3] + 8 i. Scenario 0/1's base 0 would
+  be flags 0-63: Synbios's force has no storage either. X001's debug new game fills dragons 0x87-0x8B
+  (and 0x180-0x198 with beasts).
+- (code) Recruit (0x06062014): first every recruited ally (monster unit with +0x0F bit 7) that fell is
+  taken out of storage ("will leave our army and will not return"). Then, if the acting unit is the
+  tamer, X007's action record (*0x060545E4) is an attack (+0 = 0) that did damage (+6 > 0) on a
+  monster (+8 > 127) now at 0 HP, its id (+0x78) is in the table, and fewer than 8 are stored: it is
+  stored at once, and a cutscene shows the growl, 0x980 "Will you add {name} to the force?", yes/no;
+  yes: it walks to the tamer, hides, 0x981 "{tamer} recruits {name} into the force!", jingle 0x107;
+  no: 0x982 "{name} is released", taken back out, sound 0x103. The unit leaves the field (+0x99,
+  +0x98 = 0).
+- (code) Deployment is X019's (0x060A0034, 0x060A06E8: base 0xE80; 0x060A0A30: base 0x180, all fixed,
+  not by scenario): a placement-table entry for monster 0xBC ("Monster") or 0xB7 ("Ally Dragon")
+  becomes the next stored ally (special case: battle 108). S1/S2 battle tables have no such entries.
+  X007 0x06054B7C loads the stored allies' sprites at battle start; the HQ room (X1ASPI_H, NPC 45)
+  counts and shows them (0x9A9-0x9AE).
+
 ## EXP, levels and promotion (code; detail in `EXP_PROMOTION.md`)
 
 - **Who earns EXP in battle:** S3: any character id 0–59 (X013 0x06081474), whatever its side or
@@ -377,6 +408,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the S1 runaway was traced.
 - (verified) Interrupt vectors at 0x06000000 (VBR); the V-blank handler entries point at SGL stubs
   around 0x06000840.
+- (verified, build 44) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long
+  there) against the frame's count at GBR+116 (0x060FFC74; 1ST 0x06009964 for sprites, 0x06016F76 for
+  models). The count goes up by a whole model's polygons after the check, so a frame can pass the
+  limit (1368 at 1000 in S1 battle row 6) and only models that start past it are dropped. Combat
+  scenes set GBR+136 again from 1ST's constant (word 0x06010152; S3 1500, SF3X 1000), so a test has to
+  patch the constant, not only GBR+136. The polygon records (0x060D0E98) are two halves of 1506 x 36
+  bytes: sized for 1500. The draw-job queue from 0x060EE228 grows with the number of jobs, not with
+  the limit: busiest battles measured (portals 0x1C2 rows 7, 21; 0x1C8 rows 6, 13; 6000 frames AI vs
+  AI) peak at 0x060F2174 (16 KB below X001 at 0x060F6000) at either limit, and the SF3X block was
+  never written. Same frames at 1000 and 1500: pixel-identical. Build 44 keeps S3's 1500.
 
 ## Characters and portraits
 

@@ -68,6 +68,13 @@ wrappers are added as scenes need them.
 
 **Flags:** SF3Sync's own event flags start at 0xF80 (Scenario 3 uses up to 0xF11).
 
+**After a battle** (`masked_mage`): a battle join rule with `announce_flag` creates the character and
+sets the flag; a detour in `patches/sf3x/campaign.json` (a hand-over to its own bank with `"flag"`)
+sends the battle's move to its after-battle scene to the compiled scene instead, which calls
+`recruit()` and ends with `goto_scene(scene, entry)` to where the battle was going. Pick an entry of
+the base scene that its start event ignores (X1HARBOR's reacts to 4 and 5; the scene uses 1). Flags
+in use: 0xF80 (test_recruit), 0xF90-0xF92 (test_force), 0xFA0 (Piper's join).
+
 ## Building and testing
 
 `python -I tools/build_unified.py WORK IMAGE --test-roster --debug-patch <patch> --steps scenes,sf3x,image`

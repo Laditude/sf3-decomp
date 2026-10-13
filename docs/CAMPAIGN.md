@@ -191,6 +191,30 @@ portal to S2's opening (bank 2 scene 46 entry 1, where a new S2 game starts). Pl
 Characters, levels and forces are the save's (the test roster), not the scenarios' starting parties:
 those need the join levels and kits (Chris's CSV, then a new-game set-up per scenario).
 
+### Detours (SF3X build 44)
+
+A hand-over whose `go` bank is its own bank is a **detour**: no bank switch and nothing to resume; the
+move goes to `go`'s scene and entry instead, and that scene carries the story on itself (a compiled
+scene ends with `goto_scene`, `scenes/sdk/sf3.h`). Any hand-over can have a condition, `"flag": n`:
+it only fires while event flag n is set; while the flag is clear the move happens as usual and the
+hand-over stays armed. Data file: the entry's last word is flag + 1 (0 = none).
+
+| | Move (bank: scene → scene) | Flag | Goes to |
+|---|---|---|---|
+| Masked Mage | S3: battle 2 X1BTL302 (5) won → X1HARBOR (49) entry 5 | 0xFA0 (Piper's join rule, `announce_flag`) | `scenes/masked_mage` (173) entry 1, which shows the join and goes on to 49.5 |
+
+The pattern for any join after a battle: the battle's join rule (`characters_ext.json`) gets an
+`announce_flag`, so it creates the character without joining; a detour on the battle's move to its
+after-battle scene, with that flag, goes to a compiled scene that calls `recruit()` and then
+`goto_scene()` to where the battle was going. The message and the join happen in one cutscene, before
+the player has control, and only when the rule held.
+
+Tested: `test_states.py` 30b (flag clear: the plain move, still armed; set: the detour, then done); in
+Beetle (unified37) battle 302 won with the masked monk down and Julian holding the Battle Blade: the
+rule set 0xFA0 and made Piper (level 16, not in the force), the move to 49 went to 173, Piper's lines,
+Julian's reply, "Piper the Priest joins the force!" with the jingle, then 49.5 (S3's own talk), Piper
+active in the force, 0xFA0 clear.
+
 ## Notes for the engine work
 
 - **Sync battles:** S1 B8 + S2 B5, S1 B15 + S2 B10, and a three-force S3 B30 with new BX battles for

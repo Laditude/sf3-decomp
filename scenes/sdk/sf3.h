@@ -49,6 +49,18 @@ static inline void say_lines(int who, u32 first, int n)
     while (n-- > 1) say_keep(who);
     say(who);
 }
+/* a face that isn't the speaker's own, e.g. a character who isn't on the map: the window by actor
+ * `who`, the portrait `face` (S3: character c is face c + 60 x promotion tier; SF3Sync's characters
+ * 61-126 EXT_FACE(c, tier)) */
+#define EXT_FACE(chr, tier) (300 + 66 * (tier) + (chr) - 61)
+static inline void say_face_keep(int who, int face) { ((void (*)(s32, u32, s32))X022(25))(who, PORTRAIT, face); }
+static inline void say_face(int who, int face)      { ((void (*)(s32, u32, s32))X022(24))(who, PORTRAIT, face); }
+static inline void say_face_lines(int who, int face, u32 first, int n)
+{
+    MSG = first;
+    while (n-- > 1) say_face_keep(who, face);
+    say_face(who, face);
+}
 /* yes/no window by the leader; `who` nods or shakes its head. 1 = yes */
 static inline int ask_yes_no(int who) { return CALLR2(X022(93), who, 0) == 0; }
 
@@ -74,6 +86,16 @@ static inline void actor_walk_to(int a, fixed x, fixed z)
 #define FADE_FRAMES (*(volatile s32 *)0x06023AF4)
 static inline void fade_in(void)  { CALL2(0x06014260, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
 static inline void fade_out(void) { CALL2(0x0601423C, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
+
+/* ---- scene change ---------------------------------------------------------------------------- */
+/* go to scene `scene` (this bank's scene table) at entry `entry` when the event returns: the field
+ * loop takes the request (exit 999 = the scene and entry set in the game state, X002 slot 2) */
+static inline void goto_scene(int scene, int entry)
+{
+    *(volatile u16 *)(GAME_STATE + 0x10) = scene;
+    *(volatile u16 *)(GAME_STATE + 0x12) = entry;
+    *(volatile u32 *)(*(u8 *volatile *)0x0602A06C + 4) = 999;
+}
 
 /* ---- waits, sound --------------------------------------------------------------------------- */
 static inline void wait_frames(int n)  { CALL1(X022(0), n); }

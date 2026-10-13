@@ -1,0 +1,12 @@
+{
+  "note": "The Masked Mage (Piper, id 77) joins after S3 battle 2. Its join rule (characters_ext.json: X1BTL302 victory, the masked monk at unit 128 defeated with Julian's Battle Blade) creates the character and sets flag 0xFA0; the campaign.json detour then sends the move X1BTL302 -> X1HARBOR here instead (once), and this scene shows the join and goes on to X1HARBOR entry 5, where S3's own after-battle talk plays. The harbour (S3 row 49) as scene 173, entry 1 (X1HARBOR's start event only reacts to entries 4 and 5).",
+  "scene": 173,
+  "base": 49,
+  "actors": [],
+  "talk": [],
+  "text": "text.txt",
+  "sources": [
+    "events.c"
+  ],
+  "on_enter": "enter_masked_mage"
+}

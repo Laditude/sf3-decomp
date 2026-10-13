@@ -114,10 +114,10 @@ Status: **open** = not yet in the merged build (nothing is yet).
 | Defenda, Black Knight and Brute have no walking animation | Their monster sprites don't animate either; not a bug |
 | Freeze starting a battle with extra characters (CD read queue) | Fixed in build 9 for SF3X's own reads; build 10 is installed but untested. The PD's battle-start queue wait (X007) covers the game's own reads too: port it |
 | Active party refills to 12 from reserves (extra characters get benched by id) | **Fixed in build 42** (Chris: leader always active, no auto-fill): resize only trims, the leader stays active |
-| Masked Mage "joined the force" message not shown | **Path in build 42:** compiled scenes show the join for any character (`recruit()`, checked with 6 kinds incl. monster looks); a battle join rule with `announce_flag` creates the character and leaves the message to the next compiled scene. The Masked Mage still joins silently until its scene is written |
+| Masked Mage "joined the force" message not shown | **Done in build 44:** after battle 2, when the join rule holds, `scenes/masked_mage` shows the join on the harbour (Piper's lines, Julian's reply, "Piper the Priest joins the force!") and goes on to S3's after-battle talk; reached through a conditional detour (`CAMPAIGN.md`). The same pattern serves any join after a battle (build 42: `recruit()`, `announce_flag`). Piper has no dialogue portrait yet (`dialogue_faces`) |
 | Extra characters absent from HQ scenes | Open: needs the scene compiler |
 | Menus other than Reserves stop at 60 members | Open |
 | Gracia-based and promoted-base recruits start promoted | Open: class work |
 | 11 recruits on their base's graphics (art only on S1/PD discs, or none) | Open |
-| SGL max polygons lowered 1500 → 1000 by SF3X (1ST.BIN 0xC152) | Check for missing polygons in busy scenes |
+| SGL max polygons lowered 1500 → 1000 by SF3X (1ST.BIN 0xC152) | **Back to S3's 1500 in build 44.** Measured in the busiest test battles (`ENGINE_NOTES.md`, SGL polygon limit): the limit bounds the polygon records (sized for 1500), not the job queue that grows toward SF3X's block; the queue peaks 16 KB below it at either limit and the block is never written. At 1000 an S1 battle asked for more than 1000 polygons in 21% of frames (up to 1368); those frames still drew the same as at 1500 (the count passes the limit by a whole model), so nothing visible was lost there, but heavier scenes could drop models |
 | Developer debug mode (TCRF) | Patch exists for every disc; keep for testing builds only |
