@@ -652,5 +652,17 @@ ok(res == [(5, [('sprite', 3), ('obj', 0x060ABCD0, 1), ('cursor', 3), ('face', 3
            (999, [('sprite', 3), ('obj', 0x060ABCD0, 1), ('cursor', 3)])],
    f'map-cursor mode: {res}')
 
+# 32. hook dispatch (build 42): hooks 64 and up come from the data file's second table (+0xEC holds its
+#     address - 0x100); r0 stays 4 x k (cart_event reads it); below 64 the first table as before
+c = fresh(5); seen = []
+hc = int(next(l.split()[0] for l in open(os.path.join(SF3X, 'bin', 'symbols.txt')) if l.split()[-1].lstrip('_') == 'hook_common'), 16)
+tab2 = 0x060A9400
+c.wl(0x024310EC, tab2 - 0x100); c.wl(tab2 + 4 * (70 - 64), 0x060A9600); c.wl(0x02431100 + 4 * 5, 0x060A9604)
+c.stubs[0x060A9600] = lambda cpu: (seen.append(('second', cpu.r[0], cpu.r[4])), cpu.r.__setitem__(0, 1))
+c.stubs[0x060A9604] = lambda cpu: (seen.append(('first', cpu.r[0], cpu.r[4])), cpu.r.__setitem__(0, 2))
+c.r[0] = 70; r70 = c.call(hc, 0x1234); c.r[0] = 5; r5 = c.call(hc, 0x55)
+ok(seen == [('second', 280, 0x1234), ('first', 20, 0x55)] and (r70, r5) == (1, 2),
+   f'hook dispatch: hook 70 -> second table, hook 5 -> first table: {seen}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
