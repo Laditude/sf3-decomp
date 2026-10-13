@@ -407,5 +407,23 @@ ok(not bad and [c.rb(0x06033BE0 + 0xB0 * i + 0x51) for i in range(60)] == s3_bef
    f'movement types: {len(want)} extension characters set ({sum(1 for v in want.values() if v == 6)} floating, '
    f'{sum(1 for v in want.values() if v == 5)} flying); wrong {bad}; S3 characters unchanged')
 
+# 22. combat scenery (build 33, cart/banks.c scenery): at battle start a version-6 bank points X014's
+#     scenery table (literal 0x060904A0) and background file (0x06090548 / 0x060905D0) at its own;
+#     X014's lookup then finds the bank's record; bank 0 gets S3's back
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+x014_in = c.rl(0x060904A0) == 0x06099EDC and c.rl(0x06090548) == 0x22
+blk = struct.pack('>HH', 1, 1234) + struct.pack('>IIHHHH', 999, 700, 5, 2, 0, 0xFFFF) + bytes([0xFF] * 4) + bytes(12)
+c.write_bytes(0x02720000, b'SF3B' + struct.pack('>IIIIIII', 6, 0, 0x3C, 0, 0, 0, 0) + bytes(8) + struct.pack('>IIIII', 0, 0, 0, 0, 0x100))
+c.write_bytes(0x02720100, blk)
+res = []
+for bank in (2, 0):
+    c.wb(0x02401000 + 0x6000, bank); c.call(csym['bank_battle_start'])
+    c.wl(c.rl(0x0602A054) + 0x18, 0); c.ww(c.rl(0x0602A054) + 0x1A, 999)
+    res.append((c.rl(0x060904A0), c.rl(0x06090548), c.rl(0x060905D0), c.call(0x06090468, 999), c.call(0x0609050C, 999) & 0xFFFF))
+banked = struct.unpack_from('>I', df, 0xF0)[0] != 0
+ok(x014_in and (not banked or (res[0] == (0x22720104, 1234, 1234, 0x22720104, 5)
+                               and res[1][:3] == (0x06099EDC, 0x22, 0x22) and res[1][3] == 0x06099EDC)),
+   f'combat scenery: bank 2 table/background files/lookup {[hex(x) for x in res[0]]}; bank 0 {[hex(x) for x in res[1]]}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
