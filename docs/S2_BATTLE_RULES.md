@@ -11,6 +11,13 @@ AI in Beetle: S1's Cybel, Grace, Masqurin and Eldar fight Medion's force, 21 com
 Still open: after the battle (HP/MP of the S1 characters, Chris's "death is final"), the scene's
 +0x2C swap, and whether the S1 characters' level-ups show.
 
+**Other S2 rules (build 43):** M1 done: S3's snapshot effect immunity for ids 0x91, 0xA2, 0xA6, 0xB9,
+0xBB and 0xA4 (S3's bosses) is undone in banks 1 and 2 (`x013_snapshot` keeps those monsters' +0x9A
+high nibble as it was; S1's and S2's X013 have no such rule, the PD's has S3's). M7 done (the Kraken
+fix, at port time). M3 moot (Fiale only as an inert actor). M5 noted, not fixed: S3's Melinda check
+(0x76) would skip message 0x8C5 for S2's Masked Monk, only when its +0x46 is 1. M6 (X014 value for
+0xA3 Hedva, graphics, battle 212) not looked at.
+
 Method: a register-tracking scan of every S2 and S3 module (Work/S2, Work/S3, linear sweep so
 jump-table code is included) for loads of game state +0x18 (battle id), +0x10 (scene), +0x103 and
 their compares; pairs by `moddiff.compare` (S2 → S3 function). No accessor functions exist: every
