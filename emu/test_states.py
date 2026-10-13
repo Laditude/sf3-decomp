@@ -579,6 +579,27 @@ if hands:
 else:
     ok(not bo, 'hand-overs: none listed')
 
+# 30b. conditional detours (build 44): a hand-over to its own bank with a flag (last word = flag + 1)
+#      lets the move through while the flag is clear (and stays armed), goes to its scene and entry
+#      once the flag is set, and is done after that (campaign.json: the Masked Mage after battle 302)
+dets = [(i,) + struct.unpack_from('>BBHHHHH', df, ho + 12 * i) for i in range(len(hands))] if hands else []
+dets = [d for d in dets if d[2] == d[1] and d[7]]
+if dets:
+    i, b, t, fr, to, sc, en, fw = dets[0]
+    fl = fw - 1; fa = 0x06030FA0 + (fl >> 3); done = lambda: c.rb(0x02401000 + 0x6010 + (i >> 3)) >> (i & 7) & 1
+    c.write_bytes(0x02401000 + 0x6010, bytes(0x20)); c.wb(0x02401000 + 0x6000, b)
+    def move():
+        c.wl(0x02560D00, b << 16 | fr); c.ww(gs + 0x10, to); c.ww(gs + 0x12, 5); c.call(csym['scene_load'], 0)
+        return loads[-1]
+    c.wb(fa, c.rb(fa) & ~(1 << (fl & 7))); r_clear = move(); d_clear = done()
+    c.wb(fa, c.rb(fa) | 1 << (fl & 7)); r_set = move(); d_set = done()
+    r_again = move()
+    ok(r_clear == (b, to, 5) and not d_clear and r_set == (b, sc, en) and d_set and r_again == (b, to, 5),
+       f'detour {i} (bank {b}, {fr} -> {to}, flag {fl:#x}): flag clear {r_clear} armed {not d_clear}; '
+       f'set {r_set} (want {(b, sc, en)}) done {bool(d_set)}; again {r_again}')
+else:
+    ok(not any(h[0] == h[1] for h in hands), 'detours: none listed')
+
 # 31. S3 bug fixes (build 42): kill EXP tier step at class > 0x47 (+30); Elbesem Staff blunt sparks; boss
 #     rules only for enemy units; party resize never refills; the leader is put back in the active party;
 #     map-cursor mode from the action menu restores the sprite and the HUD face (the PD's fix)

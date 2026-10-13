@@ -78,6 +78,12 @@ NPC by script was not automated.
    Joins after a battle: the victory handler runs with X012 loaded (X022's message can't run there),
    so a join rule with `announce_flag` (characters_ext.json) creates the character and sets that flag,
    and the next compiled scene calls `recruit()`.
+   **First post-battle scene (build 44):** `scenes/masked_mage` (173, on the harbour, S3 row 49). A
+   conditional detour (`campaign.json`, `CAMPAIGN.md` Detours) sends battle 2's move to the harbour
+   there only when Piper's rule held; the scene shows the lines and the join in one cutscene and ends
+   with `goto_scene(49, 5)`, where S3's own after-battle talk plays. New SDK calls: `goto_scene`,
+   `say_face` / `say_face_keep` / `say_face_lines` (a portrait that isn't the speaker's, or `NOBODY`
+   for a centred window), `EXT_FACE(chr, tier)`. Checked in Beetle.
 4. **Edited dialogue in an existing scene**: replace or add messages in a ported or S3 scene's bank
    (message ids stay stable for its code).
 5. **Battle scene**: a small map with a placement table, sides and a scripted victory condition;
