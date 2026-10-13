@@ -532,9 +532,8 @@ entries, 284,468 sectors of 360,000).
 code walking a map model table at 0x060A000C: at the fault that page holds a model chunk in a layout
 the scene doesn't expect; S2 battle 207 faults the same way), scene 2 (dream) and 19 (viewer). PD's
 battle model overlays differ from S3's (X044 48 KB vs 28 KB, X014, X045), so PD battles probably
-need PD-specific engine behaviour; not yet studied. PD battle ids are 0x79–0x7F and 0x23–0x25; the
-last three overlap S1's battle-id range (shared battle-won flags 0x380 + id) — to settle when S1 is
-ported. Battle-stub defaults (§9) apply only to banks 1 and 2: PD battle scenes have S3's 40 stubs.
+need PD-specific engine behaviour; not yet studied. PD battle ids are 0x79–0x7F and 0x23–0x25; S1
+also uses 0x79–0x7B, so the port moves the PD's battles 1–3 to 0x26–0x28 (`BANKS.md`, battle ids). Battle-stub defaults (§9) apply only to banks 1 and 2: PD battle scenes have S3's 40 stubs.
 
 ## 11. Recommended next step
 
@@ -595,8 +594,8 @@ and writes the 13 story names out as text (from the player's S2 disc): 191 codes
 battle places those 13 ids as units, and no scene calls name them. Checked in Beetle: S2 scene 133's
 "So, what you're saying, Julian, is the Empire and Saraband…" (it read "Gracia" before).
 
-Open: S1's colliding story NPCs (Benetram 0x18, Wilmer 0x20, Palsis 0x30, PC58 0x39, possibly
-Algernon 0x1E) need a decision before S1 is ported (S3's party members hold those ids).
+S1's colliding story NPCs (Benetram 0x18, Wilmer 0x20, Palsis 0x30, PC58 0x39, Algernon 0x1E): settled,
+see PORT_S1.md §1 (names written out; 0x18 and 0x39 are actor handles only in S1's own scenes).
 
 ## 13. Portraits (SF3X build 29, 12 Oct 2026)
 

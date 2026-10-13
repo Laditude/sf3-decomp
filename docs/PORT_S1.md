@@ -39,6 +39,16 @@ Plan (A1, chosen 12 Oct 2026):
   XASPI_H, XEND3 and XLAST1.CHR), so bank 1 shows S1's PC58 with no change: in X1ASPI_H's opening
   cutscene the figure that walks in matches native S1. Titan (0x23) and Domaric (0x25) appear only in
   X1CHOU00, a test town whose sheet (XTOWNTST.CHR) has neither, so S1 never showed them either.
+- **Rechecked against the roster (13 Oct 2026): no remap needed.** Every use of 0x18 and 0x39 in the
+  retargeted X1ASPI_H, X1END3 and X1Z_AS is an X022 actor call (say 19 ×10 for 0x18; actor_get 28,
+  scripts 30/32, walk 33/34, set_pos 35, anim 36/37, boing 40, turns 42/43/44, script_tgt 83) or a code in
+  an actor list (0x39 ×3); none is an X002 record, force or item call, so S3's Waltz (0x18) and Turk
+  (0x39) are never read or written. The sprite comes from the scene sheet by code: S1's 0x39 sheet
+  sprite is a blue-haired swordsman with a blue cloak (XASPI_H, XEND3, XLAST1.CHR). X1END3 also places
+  Medion's team (0x14-0x17), which S1 numbers as S3 does. X1END3's 0x18 calls name an actor no list
+  places (native S1 behaves the same). The roster's ids for S1's story characters (Benetram 99, Palsis
+  94, Wilmer 106, Braff 105, Garvin 61, Domaric 115) are for new content where they fight, join or
+  speak in compiled scenes.
 - Extension characters as cutscene speakers and actors (A2) are not needed for S1's scenes, but new
   content needs them (recruitment scenes for monster-based characters, episodes led by Varlant or
   Spiriel): to be built with the scene compiler.

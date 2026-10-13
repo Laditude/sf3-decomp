@@ -37,7 +37,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   entry, +0x18 battle id, +0x100 force leader, +0x101/+0x102 scenario / active force (below),
   +0x103 multi-front mode (copied from the scene-table row's column 6 by the scene loader, X002
   0x0602CB5E), +0x11F the round counter (raised each round while +0x101 = +0x102),
-  +0x120 + (battle id & 0x7F) battle results.
+  +0x120 + (battle id & 0x7F) the rounds a won battle took (X007 0x0605AF48 copies +0x11F there,
+  then sets flag 0x380 + (id & 0x7F); X002 0x0602B488 copies the 128 bytes with the state). Only
+  128 battle ids, which every bank shares (the flags are per bank): S1 0x01-0x21 and 0x79-0x7B, PD
+  0x23-0x28 (its battles 1-3 moved from 0x79-0x7B at port time) and 0x7C-0x7F, S2 0x29-0x4F, S3
+  0x51-0x77. Free: 0x22, 0x50, 0x78 (BANKS.md, battle ids).
 - Event flags: 512 bytes at 0x06030FA0, flag n = byte n >> 3, bit n & 7 (X002 0x0602A090 tests,
   0x0602A09C sets, 0x0602A0A8 clears). Battle-won flags 0x380 + battle id. Census: `BANKS.md`.
 - Force membership (code, verified with saves): a nibble per character **inside the event-flag

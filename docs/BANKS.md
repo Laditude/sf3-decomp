@@ -53,6 +53,23 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
   Synbios 0, scenario 1, as its pre-battle scene sets them). In banks 1/2 S3's extra loss check on
   unit 31 (Gracia) reads the leader instead (`x007_unit_req`).
 
+- **Battle ids (13 Oct 2026).** A scene row's battle id (column 2, game state +0x18) keys the
+  battle-won flag 0x380 + id (per bank), the rounds table at game state +0x120 + (id & 0x7F) (one for
+  all banks), SF3X's battle rules (`campaign.json` `battles`, by id alone), keyed combat scenery and the
+  PD's tint table. So every battle keeps one id across the banks:
+
+  | Scenario | Ids | Count |
+  |---|---|---|
+  | S1 | 0x01-0x21, 0x79-0x7B (second visits) | 36 |
+  | PD | 0x23-0x25 (battles 8-10), 0x26-0x28 (battles 1-3, moved from 0x79-0x7B by `port_scenes.py` `battle_ids`), 0x7C-0x7F (4-7) | 10 |
+  | S2 | 0x29-0x4F | 39 |
+  | S3 | 0x51-0x77 | 39 |
+  | Free | 0x22, 0x50, 0x78 | 3 |
+
+  No PD scene names its battle ids or battle-won flags in code (scan of all 30 PD scene files), so the
+  move is the scene rows plus the scenery keys. New battles beyond three need a wider rounds table
+  (or rounds kept per bank) and bank-qualified battle rules.
+
 ## Data (`build_sf3x.py`)
 
 - Data file header +0xF0: offset of the bank block: u16 banks, u16 portals, u16 shared flags, u16 0;
