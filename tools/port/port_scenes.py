@@ -72,9 +72,18 @@ SOURCES = {
                # Fix" (patch wizard; Kraken Head and Arm, +0x3E)
                stat_fixes=[(0xA4, 0x3E, '0000', '1919'), (0xA5, 0x3E, '0000', '1919')],
                # items (tools/port/items.py): S2's table, names, descriptions, shops; its six ruin maps
-               # become items of their own; X1AIRO gives one (X022 slot 13)
+               # become items of their own; X1AIRO gives one (X022 slot 13); the story battles test for the
+               # maps where a ruins entrance is (a local "does the force carry item r4" over X002 20/11, then
+               # an entry handler that also sets flags; build 50, found by the item audit)
                items=dict(table=0x0602CE9C, n=256, names=0x4FB, descs=0x3BE, shops=0x0607D4C4, base=0x0605E000,
-                          sites=[('X1AIRO.BIN', 0x0605E152, 0xED)])),
+                          sites=[('X1AIRO.BIN', 0x0605E152, 0xED),
+                                 ('X1BTL202.BIN', 0x0605FB3A, 0xE9), ('X1BTL203.BIN', 0x0605F86C, 0xE9),
+                                 ('X1BTL203.BIN', 0x0606142E, 0xE9), ('X1BTL209.BIN', 0x0605FA12, 0xEA),
+                                 ('X1BTL209.BIN', 0x06061252, 0xEA), ('X1BTL214.BIN', 0x0605EE1A, 0xEB),
+                                 ('X1BTL214.BIN', 0x0606063A, 0xEB), ('X1BTL217.BIN', 0x0605EF8C, 0xEC),
+                                 ('X1BTL217.BIN', 0x0606070C, 0xEC), ('X1BTL224.BIN', 0x0605ECB6, 0xED),
+                                 ('X1BTL224.BIN', 0x0606052E, 0xED), ('X1BTL227.BIN', 0x0605E264, 0xEE),
+                                 ('X1BTL227.BIN', 0x0605E6EC, 0xEE), ('X1BTL227.BIN', 0x06060808, 0xEE)])),
     # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
     # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,

@@ -386,6 +386,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Spark Blade, the bound Elbesem Orb (S3's 0xEF Orb plus flag 0x08) and both scenarios' six ruin maps
   (rows equal, names and ruins differ). S1's engine read 8-bit item ids; its scene code loads them as
   16-bit pool words, so ids above 0xFF work there.
+- (verified, 13 Oct 2026) **Ruins, per scenario.** Each scenario has six Ruin Maps (items 0xE9-0xEE,
+  one per chapter; S1's and S2's are renumbered by the port). A map opens its ruins on a story
+  battle's field while the force carries it (S1 105, 107, 114, 117, 122, 127; S2 202/203, 209, 214, 217,
+  224, 227: a local "does the force carry item r4" over X002 20/11, then a reveal that sets a flag).
+  The map ruins themselves are field scenes without a battle id and without warps (their scripts
+  leave): S1 rows 161-166 (X1SHIEF1-5, X1ZOKU00: Dwarf Hill, Blue, Highlands, Lookover x2, Catacomb),
+  S3 rows 157-162 (X1JASN00 for Destonia and Foothill, whose own X1ZEEE / X1ZOKU are not in the table;
+  X1DEKA Dormant, X1TM_OC Baersol, X1YAMIDA Darkness, X1TROCCO Mine). The ruins **battles** are
+  multi-floor dungeons: S3's Ruins of the Wise L1-L10 (X1BTL330-339, ids 0x6E-0x77, rows 33-42; each
+  floor's warp exit 1 leads to the next floor, exit 2 back out to scene 119), S2's Ruins 1st-7th
+  floor, Bottom floor and two unnamed (X1BTL230 ids 0x46-0x4C as battles 70-76 with S2's monster swaps,
+  X1BTL237 ids 0x4D-0x4F; bank rows 36-45; X1LVD_A/B are their fields), and S1's Ancient Shrine 1-4
+  (X1BTL130-133, ids 0x1E-0x21, rows 152-155; X1SHIEF1-4 rows 156-159 are their fields). Only S3's
+  floors give per-stage rewards to a receiver (0x0605E404/5A0/73C, SF3X build 47 fix); S2's Bottom
+  floor deposits item 0xF5 in storage when nobody carries it; S1's shrine gives none.
 - (verified) **GFS root re-read race:** cart/boot.c big_directory's GFS_LOAD_ROOT (1ST 0x0601A8C8 ->
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past

@@ -12,7 +12,10 @@ maps (each scenario's ruins test for their own maps).
 Remapped where the port finds item ids: treasure rows of every scene (event table at header +0x0C:
 12-byte rows, type 0x100 chest / 0x101 hidden, item at +0x0A), the bank's monster records (X019:
 weapon +28, accessory +30, items +32..+38, drop +58), code literals at listed sites (16-bit pool
-words; found by the bytes around the site in the source file) and the shop lists (X023)."""
+words; found by the bytes around the site in the source file: S1's bound Orb and ruin-map checks, S2's
+ruin-map checks in its story battles and X1AIRO's gift, build 50) and the shop lists (X023). Ids the
+item audit found elsewhere were left alone on purpose (battle-placement held items use no remapped
+id; other matches are not items)."""
 import json, os, struct
 
 HERE = os.path.dirname(os.path.abspath(__file__))
