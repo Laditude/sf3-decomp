@@ -31,7 +31,7 @@ binaries:
 | X007 0x0605CCE0 (literal 0x06054D70) | 192 × 4 | HUD figure in ENEMY.CHP, by sprite index | re-point to a larger copy in the cart |
 | X007 0x0605CFE0 (literal 0x06054C74) | 192 × 4 | sprite set in ENEMYS.CHP / ENEMYS2.CHP, by sprite index | re-point |
 | X014 0x0609CED0 (literal 0x06099E00) | 14 pairs | monster → model alias | re-point |
-| X014 0x06098D3C / 0x06098CC4 | 210 models, file = model + 0x353 | X8PC700–909 | bank-aware base and count |
+| X014 0x06098D3C / 0x06098CC4 | 210 models, file = model + 0x353 | X8PC700–909 | bank-aware (build 35: a bank's own models past 0xD2, cart hook) |
 | X014 0x0609AEFC (literal 0x06098EDC) | 51 ids | unit kind flag | re-point |
 | X014 0x0609AF64 (literal 0x06098F1C) | 45 pairs | combat scale | re-point |
 | X007 0x0605D6D4 (literal 0x06056750) | 31 pairs | enemy → battle music | re-point |
@@ -116,8 +116,28 @@ bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
   by a ported scene), S2's BTLENKEI.DAT entries as `_2K0000.DAT` (without its 0x800-byte header).
   **S2's own X2ST stages fault in S3's X014** (same container, different data after loading; checked
   with S2 battle 41: S3's X2ST001 runs, S2's X2ST001 faults 125 frames into the combat), so for now
-  every S2 map uses S3's per-terrain stages (X2ST900-907) under S2's background. PD and S1 have no
-  block yet (S3's table, first record).
+  every S2 map uses S3's per-terrain stages (X2ST900-907) under S2's background.
+  **PD** (build 33): its ten bonus battles share PD_MAP.MPD and its X014 tells them apart by battle id,
+  so the PD block is keyed by battle id (count | 0x8000, each record followed by its own -1 record):
+  `bank_battle_start` points X014 at the current battle's record, which X014 then uses for any map.
+  PD stages (X2ST401-410) have S3's layout and run; backgrounds are the PD's BTLENKEI.DAT (51 entries).
+  **S1** (build 34): S1's 27 listed maps with their own backgrounds (X4EN, converted to BTLENKEI
+  entries: `_SK0000.DAT`, 22 pictures), S3's open-sky entry 7 for the 15 open-field maps and the one
+  empty X4EN; stages S3's per-terrain ones (S1's own have the older layout).
+- **Combat models** (build 34, bank data version 7, +0x3C): X014's monster-to-model byte pairs; S2
+  and PD used S3's pairs until build 35. **PD** (build 35): its own byte pairs (X014 0x0609CF78); 8
+  PD-only files ride along (Kraken Leg/Arm, Dark Dragon, Iom x2, Zeon, Darksol, Thanatos 2). **S2** (build 35): S2's own pairs (X014 0x0609A528) with the
+  same per-file rules as S1 below; its 6 S2-only files ride along unchanged (S3's layout). **S1** (build 35): S1's own monster -> model chain (X014, read from the
+  player's disc), then per model file: the same model in S3 (67 monsters), else S3's newer version of
+  the same monster (31), else S3's monster of the same name, else S1's own file rides along
+  (`_SMnnnn.BIN`, converted: -1 after the directory) as a model past S3's 0xD2: Sniper Elf, the five
+  Refugees, Elbesem Statue, Garosh (8 files, 0xD2-0xD9). Bank data version 8, +0x40: {u16 first
+  model, u16 count, u16 merged file ids}; at battle start `scenery()` raises X014's model end
+  (0x06098D4C) by the count and turns its model -> file step (0x06098CF0) into a call of
+  `hooks.s x014_model_file`, which returns the bank's file for those models and S3's 0x353 + m for
+  the others; other banks get S3's code back. A stand-in in `tools/port/s1_lookalikes.json` overrides
+  an S1 monster's model. The 14 S1 names still on their own number are monsters S1 never fields
+  (dummy model files).
 - **Open:** in S2 battle 202, after the intro's last choice the screen stays black (display on,
   units placed with S2 stats, CPU in the frame wait) with or without the graphics tables: not yet
   understood. Combat models and portraits (4.3–4.4) are not done; S2's hard-coded special cases.

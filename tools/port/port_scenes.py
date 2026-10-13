@@ -57,7 +57,12 @@ SOURCES = {
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82)),
                # combat scenery (X014): S2's table of stage and background per battle map, its own X2ST
                # stages and BTLENKEI.DAT backgrounds (entries after a 0x800-byte header) ride along
-               scenery=dict(table=0x060999A0, bg='BTLENKEI.DAT', bg_skip=0x800)),
+               # own_stages=False: S2's X2ST stages fault in S3's X014 even with the texture directory
+               # converted (s2_stage; the model chunk differs too): S3's per-terrain stages for now
+               scenery=dict(table=0x060999A0, bg='BTLENKEI.DAT', bg_skip=0x800, own_stages=False,
+                            stage_convert=True),
+               # combat models: S2's X014 maps monsters through {s16 monster, s16 model} pairs (0x06097E7C)
+               models=dict(pairs=0x0609A528)),
     # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
     # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
@@ -66,6 +71,9 @@ SOURCES = {
                # (X007 0x0605E068); S1 has no ENEMY*.CHP; combat music by monster: X007 0x0605E49C (142 bytes,
                # S1's music ids play the same songs on S3, docs/MUSIC_AUDIT.md)
                gfx=dict(alias=0x0605E068, hud='by name'), music=0x0605E49C, music_n=142,
+               lookalikes='s1_lookalikes.json',
+               # combat models: S1's monster -> model compare chain (X014 0x06091ED4) and its X8PC files
+               models=dict(chain=(0x06091F4A, 0x06092022)),
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
@@ -95,12 +103,24 @@ SOURCES = {
                # S1 engine data scenes read through a library's data slot: copied to the bank's cart data
                # (X008 10: each character's field sprite parts, 60 x 52 bytes, S1 file ids)
                data_slots=(('X008', 10, 60 * 52),),
+               # combat scenery: S1's X014 maps a battle map file to a scenery number (pairs at
+               # 0x06097A8C, -1 end; 0x1nn = 100 + nn) whose background is X4ENnnn.BIN (palette + 256 x 512
+               # 8-bit pixels, uncompressed): converted into BTLENKEI-style entries (word-LZSS); stages:
+               # S3's per-terrain ones (S1's X2ST not tried on S3's X014)
+               scenery=dict(s1_table=0x06097A8C),
                faces=dict(table=0x060755BC, n=256, npc=0x0602B20C,
                           # S1's cutscenes use actor 0x18 for Benetram (a portrait-only speaker, no record):
                           # in bank 1 that actor's portrait is S1's face 0x18 (KAO024.DAT), not Waltz's
                           actors={0x18: 0x18})),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
-               stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0),
+               stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0,
+               # combat scenery: the PD's ten bonus battles share PD_MAP.MPD (0x16A); its X014 turns the
+               # battle id into the key (pairs at 0x0609A0A8): keyed by battle id here. PD stages have S3's
+               # layout (X2ST401-410 PD-only); BTLENKEI.DAT 51 entries, no header
+               scenery=dict(table=0x0609A110, bg='BTLENKEI.DAT', bg_skip=0, own_stages=True,
+                            battle_keys=(0x0609A0A8, 10, 0x16A)),
+               # combat models: the PD's X014 has its own monster -> model byte pairs (0x0609CF78, lookup 0x06099FF0)
+               models=dict(bytepairs=0x0609CF78)),
 }
 X1BASE = 0x0605E000
 FLAG_FUNCS = {0x0602A090, 0x0602A09C, 0x0602A0A8}       # X002 slots 12-14 (test/set/clear flag), both discs
@@ -111,6 +131,7 @@ ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out),
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
 S3_MONSTER_NAMES = 0x648
+S3_MODELS_N = 0xD2          # X014 combat models 0x2000 + m: files 0x353 + m, m < 0x425 - 0x353 (0x06098D3C)
 TRANSPLANT_AT = 0x8000              # bank data offset of transplanted engine functions (cart/banks.c: 64 KB a bank)
 BANK_DATA = lambda b: 0x02700000 + 0x10000 * b      # cart/banks.c BANK_DATA(b)
 S3_FACES = 0x060765B0                # X022: 300 x {file id, offset?, size}; character c = c + 60 x tier
@@ -169,10 +190,11 @@ def alias_pairs(m, base, addr):
     return a
 
 
-def hud_by_name(work, src_alias, src_names, s3_names, n):
+def hud_by_name(work, src_alias, src_names, s3_names, n, by_model=None):
     """HUD figure table (ENEMY.CHP, 192 x {u16 sector, u16 size/16}, indexed by sprite alias) for a
     source without HUD figures (S1): S3's table, with each source monster's alias index pointing at
-    S3's figure for the monster of the same name. -> (bytes, matched, unmatched names)"""
+    S3's figure for the monster of the same name, else (by_model: source monster -> S3 monster) of the
+    S3 monster whose combat model it shows. -> (bytes, matched, unmatched names)"""
     x5m = open(os.path.join(work, 'S3', 'X005.BIN'), 'rb').read(); x7m = open(os.path.join(work, 'S3', 'X007.BIN'), 'rb').read()
     a3 = alias_pairs(x5m, 0x0603C900, S3_ALIAS)
     hud = bytearray(x7m[S3_HUD - 0x06054500:S3_HUD - 0x06054500 + 0x300])
@@ -185,6 +207,7 @@ def hud_by_name(work, src_alias, src_names, s3_names, n):
         nm = src_names[m]
         if not nm or nm in ('?', '???'): continue
         m3 = m if m < len(s3_names) and s3_names[m] == nm else by3.get(nm)
+        if m3 is None: m3 = (by_model or {}).get(m)
         if m3 is None: miss.append(nm); continue
         i1, i3 = src_alias.get(m, m), a3.get(m3, m3)
         if i1 in done or i1 >= 192 or i3 >= 192: continue
@@ -225,6 +248,77 @@ def swap_monsters(d, swaps):
             m = struct.unpack_from('>h', d, o)[0]
             if m in swaps: struct.pack_into('>h', d, o, swaps[m]); k += 1
     return bytes(d), k
+
+
+def s1_background(d):
+    """S1 X4ENnnn.BIN (256-colour palette + 0x20000 bytes of 8-bit pixels) -> a 64 KB BTLENKEI.DAT entry
+    as S3's (palette, then the pixels word-LZSS compressed). S3's palettes keep colour 0 transparent and
+    set bit 15 on the others: pixels using colour 0 move to an unused slot. None -> a black entry."""
+    import wlzss
+    if d is None: return bytes(0x200) + wlzss.compress([0] * 0x10000) + bytes(0)
+    pal = list(struct.unpack('>256H', d[:0x200])); px = bytearray(d[0x200:0x20200])
+    use = collections.Counter(px)
+    if use[0]:
+        free = min(range(1, 256), key=lambda k: (use[k], k))
+        if use[free]: raise SystemExit('S1 background: no free palette slot for colour 0')
+        pal[free] = pal[0]; px = px.replace(bytes(1), bytes([free]))
+    pal[0] = 0
+    pal = [p | 0x8000 if k else 0 for k, p in enumerate(pal)]
+    data = struct.pack('>256H', *pal) + wlzss.compress(list(struct.unpack('>65536H', bytes(px))))
+    if len(data) > 0x10000: raise SystemExit(f'S1 background: {len(data):#x} bytes after compression')
+    return data + bytes(0x10000 - len(data))
+
+
+def model_chain(x014, base, lo, hi):
+    """S1's X014 maps a monster to its combat model with a chain of compares (0x06091F4A..0x06092022):
+    cmp/eq #imm,r0 (88ii), or mov.w @(disp,PC),r1 (91dd) then cmp/eq r1,r8, each followed by bf and
+    mov #imm,r8 (E8ii) or movt r8 (0829: 1). -> [(monster, model)] in order (each applies to the last's result)."""
+    out, cur = [], None
+    for pc in range(lo, hi, 2):
+        op = struct.unpack_from('>H', x014, pc - base)[0]
+        if op >> 8 == 0x88: cur = op & 0xFF
+        elif op >> 8 == 0x91: cur = struct.unpack_from('>H', x014, pc + 4 + 2 * (op & 0xFF) - base)[0]
+        elif op >> 8 == 0xE8 and cur is not None: out.append((cur, op & 0xFF)); cur = None
+        elif op == 0x0829 and cur is not None: out.append((cur, 1)); cur = None
+    return out
+
+
+def model_body(d):
+    """A combat model file (X8PCnnn.BIN: a 0x800-byte directory of {offset, size, space, 0} chunks): its
+    first four chunks. S1's files have four; S2's and S3's may add more and end the directory with -1."""
+    if d is None or len(d) <= 0x800: return None
+    return b''.join(d[o:o + s] for o, s in (struct.unpack_from('>II', d, 16 * k) for k in range(4)))
+
+
+def s1_model(d):
+    """S1 X8PCnnn.BIN -> S3's layout: -1 after its four directory entries (S1's 795 then equals S3's).
+    Chunk 3's animation records ({u16 frames | 0x1000 on demand, u16, u16 id, u16, u32 offset} from +28,
+    -1 end): S3 loads each on-demand animation from a directory entry past the fourth (X014 0x06094AC0,
+    0x060953AC), which S1's files do not have, and X014 faults decompressing whatever it finds. Those
+    records become copies of the first ordinary animation with frames (id kept). -> (bytes, records changed)"""
+    d = bytearray(d); struct.pack_into('>I', d, 0x40, 0xFFFFFFFF)
+    o, s = struct.unpack_from('>II', d, 48)
+    recs, p = [], o + 28
+    while p + 12 <= o + s and struct.unpack_from('>h', d, p)[0] != -1: recs.append(p); p += 12
+    base = next((r for r in recs if not d[r] & 0x10 and struct.unpack_from('>H', d, r)[0]), None)
+    k = 0
+    for r in recs:
+        if d[r] & 0x10 and base is not None:
+            idn = d[r + 4:r + 6]; d[r:r + 12] = d[base:base + 12]; d[r + 4:r + 6] = idn; k += 1
+    return bytes(d), k
+
+
+def s2_stage(d):
+    """S2 X2ST stage -> S3's layout: chunk 2 (the texture directory) has one more word in front of
+    S3's header {0x14, count, total bytes, 0, 0, 8-byte entries} (0x14 + 8 x count, where the data after
+    the entries starts); dropped, the chunk shrinks by 4 (ENGINE_NOTES.md, combat scenery)."""
+    d = bytearray(d)
+    o, sz, al, z = struct.unpack_from('>IIII', d, 32)
+    w0, w1, n = struct.unpack_from('>III', d, o)
+    if sz < 8 or w1 != 0x14 or w0 != 0x14 + 8 * n: return bytes(d)         # not S2's layout
+    d[o:o + sz] = d[o + 4:o + sz] + bytes(4)
+    struct.pack_into('>I', d, 36, sz - 4)
+    return bytes(d)
 
 
 def main():
@@ -458,7 +552,90 @@ def main():
         base7 = int(open(x007 + '.setup').read().split()[1], 16); m = open(x007, 'rb').read()
         t = m[SRC['music'] - base7:SRC['music'] - base7 + SRC.get('music_n', 192)]
         pairs = b''.join(bytes([k, v]) for k, v in enumerate(t) if v != 5 and k < 0xFF) + bytes([0xFF, 0])
-    gfx = SRC.get('gfx')
+    gfx = SRC.get('gfx'); g_own = []; g_models = None
+    sm = SRC.get('models')
+    if (gfx and gfx.get('hud') == 'by name') or sm:   # combat models (and S1's HUD figures by name below)
+        s3b = x5lib.X5(s3x5['X5SAMPLE.BIN'], 'X5SAMPLE.BIN').strings
+        srcb = banks[SRC['names_bank'][0] if 'names_bank' in SRC else info[0][3]].strings   # monster names: any scene bank
+        txt = lambda x: x5lib.codes_to_text(x)
+        la = json.load(open(os.path.join(HERE, SRC['lookalikes']), encoding='utf-8')) if SRC.get('lookalikes') else {}
+        # combat models (X014: byte pairs monster -> model at 0x0609CED0, others their own id). With
+        # SRC['models']: the source's own monster -> model mapping (S1: X014's compare chain; S2: its
+        # halfword pairs), then per model file: the same model in S3, else S3's version of the same
+        # monster, else S3's monster of the monster's name, else the source's file rides along (a model
+        # past S3's, cart/banks.c x014_model_file; S1's converted). A stand-in in the lookalikes file
+        # wins; unused monsters (dummy files) go by name. Without it: by name
+        src_n = [txt(srcb[SRC['names'] + k]) for k in range(SRC['monsters'])]
+        s3_n = [txt(s3b[S3_MONSTER_NAMES + k]) for k in range(212)]
+        x14m = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read(); o_ = 0x0609CED0 - 0x06088000; mp3 = {}
+        while x14m[o_] != 0xFF: mp3[x14m[o_]] = x14m[o_ + 1]; o_ += 2
+        by3 = {}
+        for m3, nm in enumerate(s3_n): by3.setdefault(nm, m3)
+        s3iso_ = Iso(S3_DISC); s3x8 = {}; s3real = set()
+        for e in sorted(s3iso_.walk(), key=lambda e: e['name']):
+            if e['name'][:4] == 'X8PC' and e['name'][4:7].isdigit() and 0 <= int(e['name'][4:7]) - 700 < S3_MODELS_N:
+                d_ = s3iso_.read(e['lba'], e['size'])
+                if model_body(d_) is None: continue
+                s3real.add(int(e['name'][4:7]) - 700)
+                s3x8.setdefault(model_body(d_) if sm and sm.get('chain') else d_, int(e['name'][4:7]) - 700)
+        def by_name(m):
+            nm = la.get(src_n[m], src_n[m])
+            if not nm or nm in ('?', '???'): return None
+            m3 = m if m < len(s3_n) and s3_n[m] == nm else by3.get(nm)
+            return None if m3 is None or mp3.get(m3, m3) not in s3real else mp3.get(m3, m3)
+        own = {}; how = collections.Counter()
+        if sm:
+            x14s = os.path.join(a.work, tag, 'X014.BIN'); x14b = open(x14s, 'rb').read()
+            b14 = int(open(x14s + '.setup').read().split()[1], 16)
+            if sm.get('chain'): chain = model_chain(x14b, b14, *sm['chain'])
+            elif sm.get('pairs'):                   # S2: {s16 monster, s16 model}, -1 end; first match wins
+                o_ = sm['pairs'] - b14; chain = []
+                while struct.unpack_from('>h', x14b, o_)[0] != -1: chain.append(struct.unpack_from('>hh', x14b, o_)); o_ += 4
+            else:                                   # PD: byte pairs as S3's, 0xFF end
+                o_ = sm['bytepairs'] - b14; chain = []
+                while x14b[o_] != 0xFF: chain.append((x14b[o_], x14b[o_ + 1])); o_ += 2
+            srcx8 = {e['name']: e['dirindex'] for e in s2f if e['name'].startswith('X8PC')}
+        mp, mm = [], []
+        for m in range(1, min(SRC['monsters'], 0xFF)):
+            k = None
+            if sm and src_n[m] not in la:
+                md = m
+                for c_, v_ in chain:
+                    if md == c_:
+                        md = v_
+                        if not sm.get('chain'): break
+                i = srcx8.get(f'X8PC{700 + md:03d}.BIN')
+                d_ = read(i) if i is not None else None
+                body_ = model_body(d_)
+                if body_ is not None:
+                    key_ = body_ if sm.get('chain') else d_
+                    if key_ in s3x8: k = s3x8[key_]; how['the same model in S3'] += 1
+                    elif md < len(s3_n) and md < len(src_n) and s3_n[md] == src_n[md] and mp3.get(md, md) in s3real:
+                        k = mp3.get(md, md); how["S3's version"] += 1
+                    else:
+                        k = by_name(m)
+                        if k is None:
+                            own.setdefault(md, (len(own), i, src_n[m])); k = S3_MODELS_N + own[md][0]
+                            how[f'{tag} model'] += 1
+                        else: how['by name'] += 1
+            if k is None:
+                k = by_name(m)
+                if k is None:
+                    if src_n[m] and src_n[m] not in ('?', '???'): mm.append(src_n[m])
+                    continue
+            if k != m: mp.append((m, k))
+        if len(own) > 0xFF - S3_MODELS_N: raise SystemExit(f'{len(own)} {tag} combat models: room for {0xFF - S3_MODELS_N}')
+        g_own = []; ondemand = []
+        for md, (n_, i, nm) in sorted(own.items(), key=lambda x: x[1][0]):
+            name = SRC['prefix'] + f'M{md:04X}.BIN'; g_own.append(name)
+            if sm.get('chain'): files[name], k_ = s1_model(read(i))       # S1's layout -> S3's
+            else: files[name], k_ = read(i), 0                           # S2's files have S3's layout
+            if k_: ondemand.append(f'{nm} {k_}')
+        g_models = b''.join(bytes(x) for x in mp) + bytes([0xFF, 0])
+        rep.append(f'combat models: {len(mp)} pairs' + (f' ({", ".join(f"{v} {k}" for k, v in how.items())})' if how else '')
+                   + (f'; {tag} model files carried: ' + ', '.join(f'X8PC{700 + md:03d} ({nm}) as model {S3_MODELS_N + n_:#x}' for md, (n_, i, nm) in sorted(own.items(), key=lambda x: x[1][0])) if own else '')
+                   + (f' (on-demand animations, which S1 files lack, play the first animation: {", ".join(ondemand)})' if ondemand else '')
+                   + (f'; own number (no model found): {", ".join(sorted(set(mm)))}' if mm else ''))
     if gfx:                                         # graphics tables (docs/MONSTER_GRAPHICS_S2.md 4.1)
         x007 = os.path.join(a.work, tag, 'X007.BIN')
         base7 = int(open(x007 + '.setup').read().split()[1], 16); m7 = open(x007, 'rb').read()
@@ -466,13 +643,18 @@ def main():
         while m7[e] != 0xFF: e += 2
         g_alias = m7[o:e + 2]
         g_hud = m7[gfx['hud'] - base7:gfx['hud'] - base7 + 0x300] if isinstance(gfx.get('hud'), int) else b''
-        if gfx.get('hud') == 'by name':                 # no HUD figures in the source: S3's of the same monster
-            s3b = x5lib.X5(s3x5['X5SAMPLE.BIN'], 'X5SAMPLE.BIN').strings; srcb = banks[SRC['names_bank'][0]].strings
-            txt = lambda x: x5lib.codes_to_text(x)
+        if gfx.get('hud') == 'by name':
+            # HUD figures: S3's of the monster of the same name, else of the S3 monster whose model the
+            # source monster shows
+            owner = {}
+            for m3, nm in enumerate(s3_n):
+                if nm and nm not in ('?', '???'): owner.setdefault(mp3.get(m3, m3), m3)
+            kof = dict(mp)
             g_hud, nh, miss = hud_by_name(a.work, alias_pairs(m7, base7, gfx['alias']),
-                                          [txt(srcb[SRC['names'] + k]) for k in range(SRC['monsters'])],
-                                          [txt(s3b[S3_MONSTER_NAMES + k]) for k in range(212)], SRC['monsters'])
-            rep.append(f'HUD figures: {nh} alias indices point at the S3 figure of the same monster; no S3 monster named '
+                                          [la.get(n_, n_) for n_ in src_n], s3_n, SRC['monsters'],
+                                          {m: owner[kof.get(m, m)] for m in range(1, min(SRC['monsters'], 0xFF))
+                                           if kof.get(m, m) in owner and (sm or m in kof)})
+            rep.append(f'HUD figures: {nh} alias indices point at the S3 figure of the same monster (or of its model); none for '
                        + ', '.join(miss))
         g_sets = m7[gfx['sets'] - base7:gfx['sets'] - base7 + 0x300] if gfx.get('sets') else b''
         for i in gfx.get('files', ()):                      # S2's ENEMY*.CHP ride along (also as sprite sheets)
@@ -488,7 +670,33 @@ def main():
                 name = SRC['prefix'] + f'F{i:04X}.' + s2meta[i]['name'].rsplit('.', 1)[-1]
                 files[name] = read(i); s2ids[i] = name
     sc = SRC.get('scenery'); scen = None
-    if sc:                                          # combat scenery (ENGINE_NOTES.md: X014 table by map file)
+    if sc and sc.get('s1_table'):                   # S1: map -> scenery number -> X4EN background
+        x14 = open(os.path.join(a.work, tag, 'X014.BIN'), 'rb').read(); b14 = 0x06088000
+        s3x14 = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read()
+        s3generic = list(struct.unpack_from('>8I', s3x14, 0x06099E9C - b14))
+        mpd_of = {row['mpd']: ids['mpd'] for r_, row, ids in scene_rows}
+        byname = {f_['name']: i for i, f_ in s2meta.items()}
+        o, pairs_ = sc['s1_table'] - b14, []
+        while struct.unpack_from('>i', x14, o)[0] != -1: pairs_.append(struct.unpack_from('>II', x14, o)); o += 8
+        # entry 0: S1's generic battles (maps its table does not list: 0x200 | terrain) and empty X4EN files
+        # get S3's open-sky background (BTLENKEI.DAT entry 7, as S3's own generic battle maps)
+        s3iso = Iso(S3_DISC); s3e = {x_['name']: x_ for x_ in s3iso.walk()}
+        sky = s3iso.read(s3e['BTLENKEI.DAT']['lba'] + 7 * 32, 0x10000)
+        ents, bgi, keep, missing = [sky], {}, [], []
+        keep.append((0, s3generic, struct.pack('>HHHH', 0, 2, 0, 0xFFFF), True))   # first record: X014's fallback
+        for mp, n in pairs_:
+            if mp not in mpd_of: continue
+            name = f'X4EN{n if n < 0x100 else 100 + (n & 0xFF):03d}.BIN'
+            if name not in bgi:
+                d_ = read(byname[name]) if name in byname else b''
+                if len(d_) >= 0x20200: bgi[name] = len(ents); ents.append(s1_background(d_))
+                else: bgi[name] = 0; missing.append(name)
+            keep.append((mpd_of[mp], s3generic, struct.pack('>HHHH', bgi[name], 2, 0, 0xFFFF), True))
+        bgname = SRC['prefix'] + 'K0000.DAT'; files[bgname] = b''.join(ents)
+        scen = (keep, bgname, len(pairs_), False)
+        rep.append(f'S1 backgrounds: {len(ents) - 1} converted' + (f', empty {", ".join(sorted(set(missing)))} (S3 sky)' if missing else '')
+                   + f'; battle maps without S1 scenery: {sorted(set(by[m_]["name"] for m_ in mpd_of if m_ not in dict(pairs_) and by[m_]["name"].startswith(("BTL", "SARA")) )) or "none"}')
+    elif sc:                                        # combat scenery (ENGINE_NOTES.md: X014 table by map file)
         x14 = open(os.path.join(a.work, tag, 'X014.BIN'), 'rb').read(); b14 = 0x06088000
         recs, o = [], sc['table'] - b14
         while struct.unpack_from('>I', x14, o)[0] != 0xFFFFFFFF: recs.append(x14[o:o + 16]); o += 16
@@ -497,13 +705,23 @@ def main():
             if shared(i) is not None: return shared(i)
             if not s2ids.get(i):
                 name = SRC['prefix'] + f'F{i:04X}.' + s2meta[i]['name'].rsplit('.', 1)[-1]
-                files[name] = read(i); s2ids[i] = name
+                data = read(i)
+                if sc.get('stage_convert') and s2meta[i]['name'].startswith('X2ST'): data = s2_stage(data)
+                files[name] = data; s2ids[i] = name
             return s2ids[i]
         # S2's X2ST stages crash S3's X014 (a different layout after loading: to convert); until then
         # every map gets S3's per-terrain stages (X2ST900-907, S3's default list), S2's own backgrounds
         s3x14 = open(os.path.join(a.work, 'S3', 'X014.BIN'), 'rb').read()
         s3generic = list(struct.unpack_from('>8I', s3x14, 0x06099E9C - b14))
         keep = []
+        bk = sc.get('battle_keys')
+        if bk:                                      # keyed by battle id: (battle, record) per pair, then the map's
+            at, n, mkey = bk                        # own record for any other battle (key 0xFFFF)
+            bpairs = [struct.unpack_from('>hh', x14, at - b14 + 4 * k) for k in range(n)]
+            byk = {struct.unpack_from('>I', r_)[0]: r_ for r_ in recs}
+            recs = [struct.pack('>I', bt) + byk[kk][4:] for bt, kk in bpairs if kk in byk]
+            if mkey in byk: recs.append(struct.pack('>I', 0xFFFF) + byk[mkey][4:])
+            mpd_of = {struct.unpack_from('>I', r_)[0]: struct.unpack_from('>I', r_)[0] for r_ in recs}
         for rec in recs:
             key, stage = struct.unpack_from('>II', rec)
             if key not in mpd_of: continue          # a map no ported scene uses
@@ -515,7 +733,7 @@ def main():
                 keep.append((mpd_of[key], s3generic, rec[8:16], True))
         bgi = next(i for i, f_ in s2meta.items() if f_['name'] == sc['bg'])
         bgname = SRC['prefix'] + 'K0000.DAT'; files[bgname] = read(bgi)[sc.get('bg_skip', 0):]
-        scen = (keep, bgname, len(recs))
+        scen = (keep, bgname, len(recs), bool(bk))
     bdname = SRC['prefix'] + 'B0000.BIN'
     files[bdname] = b''                             # filled in once file ids are known
     order = sorted(files)
@@ -524,8 +742,9 @@ def main():
     # merged ids of ENEMY.CHP, ENEMYS.CHP, ENEMYS2.CHP (cart/banks.c); version 4 adds the offsets of the
     # bank's face table, NPC face table and leader-face pairs (cart/faces.c); version 5 adds actor-face
     # pairs (actors whose portrait is the source's own); version 6 (every bank) adds the combat scenery
-    # (X014's stage and background per battle map; cart/banks.c scenery)
-    head = 0x3C; body = stats; offs = [head]    # version 6: header through +0x38 (scenery)
+    # (X014's stage and background per battle map; cart/banks.c scenery); version 7 the combat-model
+    # pairs; version 8 the bank's own model files ({u16 first model, u16 count, u16 file ids})
+    head = 0x44; body = stats; offs = [head]    # version 8: header through +0x40
     n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
@@ -536,6 +755,13 @@ def main():
         fids = tuple(fid.get(s2ids.get(i), 0) if s2ids.get(i) else (shared(i) or 0) for i in gfx.get('files', ())) + (0, 0, 0)
         fids = fids[:3]
     face_off = npc_off = lead_off = act_off = 0; face_rep = ''
+    models_off = 0
+    if g_models is not None:                        # version 7: combat-model pairs
+        models_off = head + len(body); body += g_models + bytes(-len(g_models) % 4)
+    mfiles_off = 0
+    if g_own:
+        mfiles_off = head + len(body)
+        body += struct.pack('>HH', S3_MODELS_N, len(g_own)) + b''.join(struct.pack('>H', fid[n_]) for n_ in g_own) + bytes(2 * (len(g_own) & 1))
     if fz:
         x22m = open(os.path.join(a.work, 'S3', 'X022.BIN'), 'rb').read()
         s3t = [struct.unpack_from('>III', x22m, S3_FACES - 0x06070000 + 12 * k) for k in range(300)]
@@ -572,22 +798,24 @@ def main():
         face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '')
     scen_off = 0
     if scen:                                        # version 6: {u16 count, u16 background file, records, -1,
-        keep, bgname, nsrc = scen                   # per-terrain stage lists}; pointers cache-through cart
-        scen_off = head + len(body); n = len(keep)
-        lists_at = 0x22700000 + 0x10000 * SRC['bank'] + scen_off + 4 + 16 * (n + 1)
+        keep, bgname, nsrc, by_battle = scen        # per-terrain stage lists}; pointers cache-through cart.
+        scen_off = head + len(body); n = len(keep)  # Keyed by battle id (count | 0x8000): each record has its
+        size = 32 if by_battle else 16              # own -1 record after it, and X014 is pointed at that one
+        lists_at = 0x22700000 + 0x10000 * SRC['bank'] + scen_off + 4 + size * n + 16
         fidv = lambda v: fid[v] if isinstance(v, str) else v
         recb, lists = b'', b''
         for key_name, stages, tail, terr in keep:
             st_ = lists_at + len(lists) if terr else fidv(stages[0])
             if terr: lists += b''.join(struct.pack('>I', fidv(x)) for x in stages)
-            recb += struct.pack('>II', fid[key_name], st_) + tail
-        body += struct.pack('>HH', n, fid[bgname]) + recb + bytes([0xFF] * 4) + bytes(12) + lists
+            recb += struct.pack('>II', key_name if by_battle or isinstance(key_name, int) else fid[key_name], st_) + tail
+            if by_battle: recb += bytes([0xFF] * 4) + bytes(12)
+        body += struct.pack('>HH', n | (0x8000 if by_battle else 0), fid[bgname]) + recb + bytes([0xFF] * 4) + bytes(12) + lists
         rep.append(f'combat scenery: {n} of {nsrc} {tag} maps (stage and background per map), backgrounds {bgname}')
     if tblob:
         if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
-    hdr = struct.pack('>IIIIIII', 6, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
-    hdr += struct.pack('>IIIII', face_off, npc_off, lead_off, act_off, scen_off)
+    hdr = struct.pack('>IIIIIII', 8, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], 0)
+    hdr += struct.pack('>IIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off)
     files[bdname] = b'SF3B' + hdr + body
     rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
                % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))
