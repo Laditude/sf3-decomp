@@ -372,6 +372,19 @@ pr = {k: purse(*k) for k in ((1, 0x26, 0), (2, 0x2E, 0), (0, 0, 0), (0, 1, 0), (
 ok(pr[(0, 0x2B, 0)] == (1, 1300) and all(v[0] == 0 for k, v in pr.items() if k != (0, 0x2B, 0)),
    f'one purse from Scenario 3 on: (bank, scene, new game pending) -> (merged, gold) {pr}')
 
+# 17c. combat backdrop layer (build 59, cart/banks.c x006_map_view): in S1's bank a map loaded for a
+#      battle gets map-header bit 0x08 (NBG0 bitmap for X007's backdrop) before X006's display set-up;
+#      S1 field scenes on the same map and other banks' maps are left as they are
+def mapview(bank, battle, b0=0x27):
+    c = fresh(5); c.wl(0x060367F4, 0x02400000); g_ = c.rl(0x0602A054); seen = []
+    c.stubs[0x06045504] = lambda cpu: (seen.append(cpu.rb(cpu.rl(0x06048700))), cpu.r.__setitem__(0, 0))
+    c.wb(0x02401000 + 0x6000, bank); c.ww(g_ + 0x18, battle)
+    c.wl(0x06048700, 0x002F0000); c.wb(0x002F0000, b0)
+    c.call(csym['x006_map_view'])
+    return seen
+mv = [mapview(1, 1), mapview(1, 0), mapview(0, 81, 0x0F), mapview(2, 41, 0x07)]
+ok(mv == [[0x2F], [0x27], [0x0F], [0x07]], f'combat backdrop layer: S1 battle, S1 field, S3 battle, S2 battle -> header byte 0 seen by X006 {mv}')
+
 # 18. required units (build 27, cart/rules.c): S3's protagonist checks count only deployed units
 c = fresh(5); r7 = c.call(0x0602A084, 7)
 c.wb(r7 + 0x98, 0); c.ww(r7 + 0x82, 0)
