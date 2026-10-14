@@ -67,6 +67,14 @@ def classify(d, base, o, n, regvals, curmsg):
         if w & 0xF0FF == 0x400B:                               # jsr @Rm (+ delay slot)
             m = (w >> 8) & 15
             ds = struct.unpack_from('>H', d, q + 2)[0] if q + 4 <= len(d) else 0
+            # the id stored to the message global in the delay slot, i.e. just before the call runs
+            # (S1 X1OP103 0x0605F9D2: jsr @r13; mov.l r1,@(20,r2)); missed until 14 Oct 2026
+            if ds >> 12 == 1 and (ds >> 4) & 15 == n:          # mov.l Rn,@(disp,Rm2)
+                m2 = (ds >> 8) & 15
+                if regvals.get((m2, q + 2)) is not None and regvals[(m2, q + 2)] + (ds & 15) * 4 == curmsg:
+                    return 'curmsg', None
+            if ds >> 12 == 2 and ds & 15 == 2 and (ds >> 4) & 15 == n and regvals.get(((ds >> 8) & 15, q + 2)) == curmsg:
+                return 'curmsg', None                          # mov.l Rn,@Rm2
             reg = n
             if ds >> 12 == 6 and ds & 15 == 3 and (ds >> 4) & 15 == n:   # mov Rn,Rx in delay slot
                 reg = (ds >> 8) & 15
