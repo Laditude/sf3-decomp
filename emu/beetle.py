@@ -7,15 +7,25 @@ Maps (addresses as sh2emu sees them; it folds the 0x2xxxxxxx cache-through mirro
 work RAM-H 0x06000000, work RAM-L 0x00200000, 4 MB RAM cartridge 0x02400000 (LO) + 0x02600000 (HI),
 VDP1 VRAM 0x05C00000, VDP2 VRAM 0x05E00000, VDP2 CRAM 0x05F00000.
 """
-import os, sys, struct, gzip
+import os, sys, struct, gzip, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
 from sh2emu import SH2
 
 
+def rzip(d):
+    """RetroArch's compressed state: "#RZIPv" 1 "#", u32 chunk size, u64 total, then {u32 size, zlib data}"""
+    p, out = 20, bytearray()
+    while p + 4 <= len(d):
+        n = struct.unpack_from('<I', d, p)[0]; p += 4
+        out += zlib.decompress(d[p:p + n]); p += n
+    return bytes(out)
+
+
 def sections(path):
     d = open(path, 'rb').read()
     if d[:2] == b'\x1f\x8b': d = gzip.decompress(d)
+    if d[:8] == b'#RZIPv\x01#': d = rzip(d)
     if d[:7] == b'RASTATE':
         p = 8
         while p + 8 <= len(d):

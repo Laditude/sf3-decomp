@@ -474,7 +474,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   to the farewell. X1DREAM 0x0605E3D8 turns debug mode on in Gabriel's room from a button code (pad
   word 0x060214BA = 0x150; sets 0x06023AC2 too and plays effect 0x246). The same flag makes the
   battle load play effect 0x200 once per unit placed and the CD queue print its state (1ST
-  0x06011D24), so builds with the Enable Debug Mode patch beep while battles load.
+  0x06011D24), so builds with the Enable Debug Mode patch beep while battles load. Just before the
+  question X1DREAM calls **X033 slot 6** (0x06078048 -> 0x06078354): unless flag 0x160 is set, it
+  joins the S1 starters (and, unless 0x161, the S2 ones) and sets the no-import defaults: S1's
+  outcomes (set 0x412, 0x420, 0x423-0x427, 0x42A, 0x45E, 0x463, 0x46F, 0x489, 0x52D; clear 0x405,
+  0x421, 0x422, 0x46D, 0x518) and S2's (0x81B clear, 0x831 and 0x88A-0x88E set, ...); it always
+  returns 0x102 in r0. S2's X033 slot 6 sets the same S1 defaults (not 0x45E, 0x52D); the PD's is
+  S3's. The questionnaire's effects (0x0605F3AE-0x0605F9C8; S1 part up to 0x0605F741, then
+  +0x102 = 2 for the S2 part): `NEW_GAME.md`, `campaign.json` Medion's quiz.
+- (verified 14 Oct 2026) **Voice clips:** X039 slot 0 (0x060C0100: r4 file id, r5 sector offset into
+  it) streams a PCM clip; slot 2 (0x060C0350) waits for its end, frame by frame while byte 0x06024600
+  (the CD is streaming; 1ST's CD queue stands aside meanwhile) is set. S1 scenes X1MARO_H, X1OBHONJ,
+  X1RINJIN, X1STRI_H and X1S_RM02 (the egg in a Saraband house: one of 9 clips at random, sectors
+  0x57B-0x5FD) play S1's VOICE.DAT (S1 file 0x145, 4.8 MB, same header layout as S3's). S3 X1DORA
+  plays S3's VOICE.DAT (0x1BF); S2 none. A ported scene passing S1's id streamed S3's file 0x145
+  (KAO088.DAT, 6 KB) and waited for good (Chris, unified56); build 57 maps the id (port thunk 7).
 - (code) S3 battle 12 (X1BTL312) keeps its own flags: 0xC47/0xC48 Edmund (unit 0x8E) fled / fell, 0xC49
   the escape (after-action: a unit at the exit with item 0xEB, the Mountain Map, in the active force),
   0xC4A the escape shown; before-turn (0x0605E294) plays "The army escapes the ruins" (0x9BB).
@@ -644,6 +658,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (486, -1, 485): pink rooms; HOME (-1, -1, 43): purple). The port points word 3 of S1 maps at a
   zero triple (`mpd.zero_tint`). Palette 3 (word 17 -> CRAM +0x600 when word 7's list is empty) is
   separate; S1 never writes +0x600.
+- (verified 14 Oct 2026) **Map light direction and the per-vertex light cache**: header word 2 points
+  at two s16 angles; X006 copies them to 0x060488D0/D2 (S1 0x0604A0B0/B2) at map init, and slot 11
+  (0x0604716C; S1 0x06048F14, the same code) rotates (0, 0, 1) by Y = D2 then X = D0 into 0x060489C0
+  (S1 0x0604A340) and fills a per-vertex light cache (0x060489A0, 0x1081 bytes) through 0x06046660
+  (S1 0x0604850C). S3's battle scenes may set their own ramp and angles (X1BTL302: X006 0x06043E20 per
+  ramp entry, angles 9125 1788 to struct +32/+34, then 0x0605E648(-4, -6, -16)), so a later battle's
+  state can hold an earlier one's values. **S2/S3 add a back-light step**: with bit 0x20 of the
+  header's first byte set (S3 X006 0x060466AC), vertices facing away from the light get lower
+  indices. S1's light function has no such step and S1's X006 never tests the bit (it tests byte 0
+  bits 0x01/0x02/0x08/0x10/0x14 and byte 1 bits 0x04/0x80), but 51 of S1's 109 maps set it: on S3's
+  engine S1 battle 1 (BTL01, header 0x27) came out dark (Chris: like S3B1's dusk), every cache entry 0.
+  Cleared, S3's cache equals S1's own (both builders run in sh2emu on their own states; S1 natively:
+  shading mean 16.2-16.6 out of 32 in battle 1, ours 13.9 before). The port clears it for S1 maps
+  (`mpd.clear_backlight`). Byte 1 bit 0x02 (S3: per-vertex light per polygon, 0x0604739E) is set on
+  108 of S1's and all of S2's maps and matches what their engines always do; left alone.
 - (verified) Text variables in dialogue (X003): S1 prints string base + value with var 1 character
   (record) or monster (0x44A + n), var 2 item 0x34A, var 3 class 0x19C, var 4 spell 0x316, var 6
   place 0x593, var 7 ability 0x4D7, var 8 0x182 (S3: class 0x19F, spell 0x4D2, place 0x20A, ability

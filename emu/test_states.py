@@ -242,6 +242,17 @@ c.call(0x02431200 + 8 * 5, 0x7FFF, 0x44, 0, 0)
 ok(got == [(2, want[0], 0x11, 0x22, 0x33), (5, 0x7FFF, 0x44, 0, 0)],
    f'port loads: {"map" if cnt else "no map"}; S2 id {probe[0]:#x} -> {got[0][1]:#x} via loader 2, out-of-range id unchanged ({got})')
 
+# 12b. voice clips (build 57): thunk entry 7 of a source goes to X039 0 (0x060C0100, r4 file id, r5 sector
+#      offset) with the id mapped like a file load: S1's VOICE.DAT (S1 file 0x145) is the merged disc's copy
+voice = []
+c.stubs[0x060C0100] = lambda cpu: (voice.append((cpu.r[4], cpu.r[5])), cpu.r.__setitem__(0, 0))
+t1 = struct.unpack_from('>I', df, pm + 4)[0] if pm else 0
+n1 = struct.unpack_from('>H', df, t1)[0] if t1 else 0
+want_v = struct.unpack_from('>H', df, t1 + 2 + 2 * 0x145)[0] if 0x145 < n1 else None
+got.clear(); c.call(0x02431200 + 8 * (8 * 1 + 7), 0x145, 0x57B); c.call(0x02431200 + 8 * (8 * 1 + 0), 0x145, 0)
+ok(want_v not in (None, 0xFFFF) and voice == [(want_v, 0x57B)] and got and got[0][1] == want_v,
+   f'voice clip thunk (S1): file 0x145 -> {voice} (map {want_v if want_v is None else hex(want_v)}; loader thunk gives {got[:1]})')
+
 # 13. scenario banks (build 23, cart/banks.c): a portal scene number switches the bank before the
 #     scene loads (table pointer, scene/entry, flags swapped except the shared ones); back again
 c = fresh(5); loads = []
@@ -606,59 +617,71 @@ if dets:
 else:
     ok(not any(h[0] == h[1] for h in hands), 'detours: none listed')
 
-# 30c. the scenario select (build 54, cart/banks.c dream_fade): before X1DREAM's exit sound command, with a new game
-#      pending and S3's new-game scene (0x2B.4) still set, Gabriel asks each choice in turn (speech
-#      X022 19, Yes/No X1DREAM 0x0605E480, 0 = Yes; "again" after the last No); a portal becomes the exit's
-#      scene, S3's 0 keeps 0x2B.4; single-scenario byte set, pending cleared. The title exit (0.1) and a
-#      loaded save (nothing pending) only fade
+# 30c. the scenario select (builds 54-57, cart/banks.c dream_ask / dream_fade): with a new game pending and S3's
+#      new-game scene (0x2B.4) still set, Gabriel asks each choice in turn (speech X022 19, Yes/No X1DREAM
+#      0x0605E480, 0 = Yes; "again" after the last No); a portal becomes the exit's scene, S3's 0 keeps 0x2B.4;
+#      single-scenario byte set, pending cleared. dream_ask (X1DREAM's call before its synchronicity question,
+#      X033 slot 6 first) returns nonzero for S3's choice only (the question's condition, build 57); a choice
+#      clears the shared outcome flags from its id up and asks its own quiz (Medion: S1's outcomes). dream_fade
+#      (the exits) asks only if dream_ask did not; the title exit and a loaded save only fade
 sel = struct.unpack_from('>I', df, 0xE8)[0]
 if sel:
     gs = c.rl(0x0602A054); c.wb(0x02401000 + 0x6000, 0)
-    m0, nch = struct.unpack_from('>HH', df, sel)
-    portals = [struct.unpack_from('>H', df, sel + 8 + 4 * i)[0] for i in range(nch)]
-    said, fades, answers = [], [], []
+    m0, nch, spk = struct.unpack_from('>HHH', df, sel)
+    rows = [struct.unpack_from('>HHHH', df, sel + 8 + 8 * i) for i in range(nch)]
+    portals = [r[0] for r in rows]
+    nb, npt, nsh = struct.unpack_from('>HHH', df, bo)
+    shared = [struct.unpack_from('>H', df, bo + 8 + 12 * nb + 8 * npt + 2 * i)[0] & 0xFFF for i in range(nsh)]
+    said, fades, answers, preps = [], [], [], []
     c.stubs[0x060700E4] = lambda cpu: (said.append(c.rl(0x06023B04)), cpu.r.__setitem__(0, 0))
     c.stubs[0x0605E480] = lambda cpu: cpu.r.__setitem__(0, answers.pop(0) if answers else 0)
     c.stubs[0x060128E8] = lambda cpu: (fades.append(cpu.r[4]), cpu.r.__setitem__(0, 0))
-    def dream(pending, scene, entry, ans):
-        said.clear(); fades.clear(); answers[:] = ans
+    c.stubs[0x06078048] = lambda cpu: (preps.append(1), cpu.r.__setitem__(0, 0x102))
+    flag = lambda f: c.call(0x0602A090, f) != 0
+    def start(pending, scene, entry, ans):
+        said.clear(); fades.clear(); preps.clear(); answers[:] = ans
         c.wl(0x02560D04, pending); c.wb(0x02401000 + 0x6030, 0); c.ww(gs + 0x10, scene); c.ww(gs + 0x12, entry)
-        c.call(csym['dream_fade'], 0xF5)
+        for f in shared:
+            if f >= 0x400: c.call(0x0602A09C, f)            # S3's defaults stand in: every outcome set
+    def fade(pending, scene, entry, ans):
+        start(pending, scene, entry, ans); c.call(csym['dream_fade'], 0xF5)
         return list(said), list(fades), (c.rw(gs + 0x10), c.rw(gs + 0x12)), c.rl(0x02560D04), c.rb(0x02401000 + 0x6030)
-    second = dream(1, 0x2B, 4, [1, 0])
-    third = dream(1, 0x2B, 4, [1, 1, 0])
-    again = dream(1, 0x2B, 4, [1] * nch + [0])
-    title, cont = dream(1, 0, 1, []), dream(0, 0x2B, 4, [])
-    want3 = (portals[2], 0) if portals[2] else (0x2B, 4)
-    ok(second == ([m0, m0 + 2, m0 + 3], [0xF5], (portals[1], 0), 0, 1) and third[2] == want3 and third[4] == 1
+    def ask(ans):
+        start(1, 0x2B, 4, ans); r = c.call(csym['dream_ask']); n = len(said)
+        c.call(csym['dream_fade'], 0xF5)
+        return r, list(said[:n]), len(said) - n, (c.rw(gs + 0x10), c.rw(gs + 0x12)), len(preps)
+    second = fade(1, 0x2B, 4, [1, 0])
+    again = fade(1, 0x2B, 4, [1] * nch + [0])
+    title, cont = fade(1, 0, 1, []), fade(0, 0x2B, 4, [])
+    ok(second[0][:3] == [m0, m0 + 2, m0 + 3] and second[1:] == ([0xF5], (portals[1], 0), 0, 1)
        and again[0][-2:] == [m0 + 1, m0 + 2] and again[2] == (portals[0], 0)
        and title == ([], [0xF5], (0, 1), 1, 0) and cont == ([], [0xF5], (0x2B, 4), 0, 0),
-       f'scenario select in Gabriel\'s room: {nch} choices, portals {[hex(x) for x in portals]}; No, Yes -> {second}; '
-       f'third choice -> {third[2]} (want {want3}); none, then the first -> {again[0][-2:]} {again[2]}; title exit {title}; '
-       f'loaded save {cont}')
-    # build 56: dream_ask (X1DREAM's call before its synchronicity question) asks first; a story other
-    # than S3's holds debug mode (0x06023A1E, the question's condition) back until the exit's sound
-    # command, S3's keeps it; the exit then asks nothing more
-    preps = []
-    c.stubs[0x06078048] = lambda cpu: (preps.append(1), cpu.r.__setitem__(0, 0))
-    def ask(debug, ans):
-        said.clear(); fades.clear(); preps.clear(); answers[:] = ans
-        c.wl(0x02560D04, 1); c.wl(0x02560D10, 0); c.wb(0x02401000 + 0x6030, 0)
-        c.ww(gs + 0x10, 0x2B); c.ww(gs + 0x12, 4); c.wb(0x06023A1E, debug)
-        c.call(csym['dream_ask'])
-        mid = (len(preps), list(said), c.rb(0x06023A1E), c.rl(0x02560D10))
-        n_said = len(said)
-        c.call(csym['dream_fade'], 0xF5)
-        return mid, (len(said) - n_said, list(fades), c.rb(0x06023A1E), c.rl(0x02560D10)), (c.rw(gs + 0x10), c.rw(gs + 0x12))
-    s3i = portals.index(0) if 0 in portals else None
-    first = ask(1, [0])
-    julian = ask(1, [1] * s3i + [0]) if s3i is not None else None
-    plain = ask(0, [0])
-    ok(first[0][:1] == (1,) and first[0][1] == [m0, m0 + 2] and first[0][2:] == (0, 0x101)
-       and first[1] == (0, [0xF5], 1, 0) and first[2] == (portals[0], 0)
-       and (julian is None or (julian[0][2:] == (1, 0) and julian[1][2:] == (1, 0) and julian[2] == (0x2B, 4)))
-       and plain[0][2:] == (0, 0) and plain[1][2:] == (0, 0),
-       f'select before the synchronicity question: first story {first}; S3 {julian}; no debug mode {plain}')
+       f'scenario select in Gabriel\'s room: {nch} choices, portals {[hex(x) for x in portals]}; No, Yes -> {second[2]}; '
+       f'none, then the first -> {again[0][-2:]} {again[2]}; title exit {title}; loaded save {cont}')
+    res = []
+    for i, (portal, clr, quiz, _) in enumerate(rows):
+        r, s_, more, scene, prep = ask([1] * i + [0] + [0] * 40)        # this choice, then Yes to every quiz question
+        cleared_ok = all(not flag(f) for f in shared if clr and f >= clr)   # from the choice's id up: clear
+        res.append((i, r, scene, more, prep, cleared_ok, len(s_) - (i + 2)))
+    ok(all((x[1] != 0) == (portals[x[0]] == 0) and x[3] == 0 and x[4] == 1 and x[5] for x in res)
+       and all(x[2] == ((portals[x[0]], 0) if portals[x[0]] else (0x2B, 4)) for x in res),
+       f'select before the synchronicity question: per choice (index, X1DREAM asks, scene, exit asks again, '
+       f'X033 slot 6 ran, outcomes cleared, quiz lines) {res}')
+    qi = next((i for i, r_ in enumerate(rows) if r_[2]), None)
+    if qi is not None:                                    # Medion's quiz: X1DREAM's S1 part, flags only
+        def quiz(ans):
+            ask([1] * qi + [0] + ans)
+            return {f: int(flag(f)) for f in (0x405, 0x412, 0x413, 0x423, 0x427, 0x42E, 0x45E, 0x461, 0x463, 0x46D, 0x46F, 0x489, 0x518, 0x52D)}
+        allyes = quiz([0] * 30)
+        allno = quiz([0] + [1] * 30)                      # remind me: Yes; every question No
+        refuse = quiz([1])                                # remind me: No -> S2's own defaults stay
+        want_yes = {0x405: 1, 0x412: 0, 0x413: 0, 0x423: 0, 0x427: 0, 0x42E: 1, 0x45E: 1, 0x461: 1, 0x463: 1, 0x46D: 1,
+                    0x46F: 1, 0x489: 1, 0x518: 1, 0x52D: 1}
+        want_no = {0x405: 0, 0x412: 1, 0x413: 1, 0x423: 1, 0x427: 1, 0x42E: 0, 0x45E: 0, 0x461: 1, 0x463: 0, 0x46D: 0,
+                   0x46F: 0, 0x489: 0, 0x518: 0, 0x52D: 0}
+        ok(allyes == want_yes and allno == want_no and all(v == 1 for v in refuse.values()),
+           f'Medion\'s quiz: all Yes {allyes == want_yes} ({allyes}); all No {allno == want_no} ({allno}); '
+           f'"remind me" No keeps S2\'s defaults {refuse}')
 else:
     ok(True, 'scenario select: none in this build')
 

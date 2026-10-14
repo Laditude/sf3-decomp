@@ -53,15 +53,25 @@ leader.
   A portal answer becomes the exit's scene (that bank's new game); Scenario 3 (portal 0) keeps 0x2B
   entry 4, S3's opening. Checked by cold boot (unified51): S1 to X1OP101, the PD to its opening, S3
   to the ship; the heroes' names kept.
-- **Before the synchronicity question (build 56):** after the name entry X1DREAM calls 0x06078048
-  (0x0605F37C, literal 0x0605F42C) and then, in debug mode only (byte 0x06023A1E), asks "Would you
-  prefer to remind me what happened in your previous adventures?" (0x96E); Yes leads to the S1/S2
-  questions (0x96F-0x990, which set the synchronicity flags), No and no debug mode to the farewell.
-  Retail players reach it with the button code that turns debug mode on in this room (X1DREAM
-  0x0605E3D8: pad word 0x060214BA = 0x150). The select now runs from that call (`dream_ask`, hook
-  69), so the choice comes first; for every story but S3's, debug mode is held back (cart scratch
-  0x02560D10 = 0x100 | the flag) and X1DREAM skips the question; `dream_fade` gives it back at the
-  exit's sound command and still asks the select if `dream_ask` didn't (any other path to the exit).
+- **Before the synchronicity questions (builds 56-57):** after the name entry X1DREAM calls X033
+  slot 6 (0x0605F37C, literal 0x0605F42C: S3's defaults for S1's and S2's outcomes when no save is
+  imported; S2's own new game sets the same ones for S1's, the PD's all of them) and then asks
+  "Would you prefer to remind me what happened in your previous adventures?" (0x96E); Yes leads to
+  the S1/S2 questions (0x96F-0x990), which set those outcome flags and join the characters asked
+  about. Originally only in debug mode (byte 0x06023A1E; X1DREAM 0x0605E3D8 turns it on from a
+  button code in this room, pad word 0x060214BA = 0x150). The select now runs from that call
+  (`dream_ask`, hook 69), and since build 57 X1DREAM asks when the call returns nonzero
+  (`build_sf3x.py dream_edits`: 0x0605F382 `mov r0,r1; nop` in place of the debug byte's load):
+  `dream_ask` returns nonzero for Julian's story only, so his players always get the questions;
+  without a cartridge X033 slot 6 itself returns 0x102 and plain S3 asks by default too.
+- **Each story's outcomes (build 57):** a choice first clears the shared outcome flags from its
+  own story on (`campaign.json` `clear_outcomes_from`; S1 0x400: every outcome, S2 0x800: S2's and
+  later ones), so Synbios's game no longer starts with S3's guesses about S1 (0x412, 0x420,
+  0x423-0x427, 0x42A, 0x45E, 0x463, 0x46F, 0x489, 0x52D were set) and Medion's no longer with S2's
+  own (0x831, 0x88A-0x88E). Then its own questions (`quiz`, data file select block; `cart/banks.c
+  dream_quiz`): Medion gets "remind me...?" and X1DREAM's S1 part (0x970-0x980 and the egg
+  questions 0x979/0x97A when the chicken followed), flags only (joins don't apply: S2's new game
+  sets its own force). The PD keeps S3's defaults (the same as its own).
 - **When it asks:** only on a new game. The file menu's reset (X1DREAM's call and X032's two,
   `sf3x_hook_reset`) sets `NEWGAME_PENDING` (cart scratch 0x02560D04); Continue reads a save, which
   clears it; the title exit (scene 0.1) and loaded saves only fade. Build 53/early 54's scene 174
