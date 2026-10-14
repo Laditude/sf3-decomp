@@ -386,12 +386,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Spark Blade, the bound Elbesem Orb (S3's 0xEF Orb plus flag 0x08) and both scenarios' six ruin maps
   (rows equal, names and ruins differ). S1's engine read 8-bit item ids; its scene code loads them as
   16-bit pool words, so ids above 0xFF work there.
+- (verified, 14 Oct 2026) **Map ruins are fights inside the story battles.** Each chapter's Ruin
+  Map opens a ruins front in one story battle: S1 105/107/114/117/122/127, S2 203/209/214/217/224/227,
+  S3 303/306/312/316/319/323 (maps 0xE9-0xEE in that order). The ruins are placement table 4 (thieves,
+  guards, barrels; BATTLE_TABLES.md 3), deployed when the force carries the map (S3 306's start stub:
+  flag 0x305). A unit ending its action on an entrance region tile (S3/S2: attribute 0x060B8000[z*64+x]
+  type 6) is moved to the other front by X012 0x0607012C, and the stub sets 0x22D, so rounds alternate
+  (S3 306's advisor: "thieves are after the treasure"). S1 105 opens its entrance by rewriting tile
+  (24,33) to region 0x1A once flag 0x40D is set (0x40C closes it: 0x3B). S3 306 headless (unified45
+  and the b10 image alike): the thief waits two ruins rounds, then heads off and is gone by round 9.
+  Chests (talk-table treasure) and barrel/thief held items of all 18 match the source discs by name
+  after the port. Unit positions are tile << 8 (+0x7C x, +0x7E z).
 - (verified, 13 Oct 2026) **Ruins, per scenario.** Each scenario has six Ruin Maps (items 0xE9-0xEE,
   one per chapter; S1's and S2's are renumbered by the port). A map opens its ruins on a story
   battle's field while the force carries it (S1 105, 107, 114, 117, 122, 127; S2 202/203, 209, 214, 217,
   224, 227: a local "does the force carry item r4" over X002 20/11, then a reveal that sets a flag).
-  The map ruins themselves are field scenes without a battle id and without warps (their scripts
-  leave): S1 rows 161-166 (X1SHIEF1-5, X1ZOKU00: Dwarf Hill, Blue, Highlands, Lookover x2, Catacomb),
+  The field scenes named after the ruins have no battle id and no warps (their scripts leave): S1 rows 161-166 (X1SHIEF1-5, X1ZOKU00: Dwarf Hill, Blue, Highlands, Lookover x2, Catacomb),
   S3 rows 157-162 (X1JASN00 for Destonia and Foothill, whose own X1ZEEE / X1ZOKU are not in the table;
   X1DEKA Dormant, X1TM_OC Baersol, X1YAMIDA Darkness, X1TROCCO Mine). The ruins **battles** are
   multi-floor dungeons: S3's Ruins of the Wise L1-L10 (X1BTL330-339, ids 0x6E-0x77, rows 33-42; each
