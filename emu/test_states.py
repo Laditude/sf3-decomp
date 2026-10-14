@@ -356,6 +356,22 @@ c.call(csym['store_merge']); merged = gold()
 ok(inside == (0, 0x30, 5) and after[0] == 1000 and after[2] == 3 and merged == 1077,
    f'force context: inside {inside}, after pop {after}, merged gold {merged}')
 
+# 17b. one purse from Scenario 3 on (build 57, cart/banks.c scene_load): a scene load in S1's or S2's
+#      bank keeps the forces' stores apart; in S3's bank (bank 0) the title (0), Gabriel's room (1) and
+#      a pending new game don't merge, the first story scene does (force 1's 300 gold + force 3's 1000)
+def purse(bank, scene, pending):
+    c = fresh(5); c.wl(0x060367F4, 0x02400000); g_ = c.rl(0x0602A054)
+    c.stubs[0x0602CE78] = lambda cpu: cpu.r.__setitem__(0, 0)
+    c.write_bytes(0x02401000 + 0x6910, bytes(0x1700)); c.wb(0x02401000 + 0x6000, bank)
+    c.wl(0x02560D04, pending); c.wl(0x02560D00, 0xFFFFFFFF)
+    c.wb(g_ + 0x102, 1); c.wl(g_ + 0x0C, 300); c.call(csym['store_sync'])
+    c.wb(g_ + 0x102, 3); c.call(csym['store_sync']); c.wl(g_ + 0x0C, 1000)
+    c.ww(g_ + 0x10, scene); c.ww(g_ + 0x12, 1); c.call(csym['scene_load'], 0)
+    return c.rb(0x02401000 + 0x6910 + 1), c.rl(g_ + 0x0C)
+pr = {k: purse(*k) for k in ((1, 0x26, 0), (2, 0x2E, 0), (0, 0, 0), (0, 1, 0), (0, 0x2B, 1), (0, 0x2B, 0))}
+ok(pr[(0, 0x2B, 0)] == (1, 1300) and all(v[0] == 0 for k, v in pr.items() if k != (0, 0x2B, 0)),
+   f'one purse from Scenario 3 on: (bank, scene, new game pending) -> (merged, gold) {pr}')
+
 # 18. required units (build 27, cart/rules.c): S3's protagonist checks count only deployed units
 c = fresh(5); r7 = c.call(0x0602A084, 7)
 c.wb(r7 + 0x98, 0); c.ww(r7 + 0x82, 0)
