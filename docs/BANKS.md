@@ -85,6 +85,12 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
   loaded last (reset by `bank_apply` after a reset or a save is read).
 - `--port scenes.json` (from `port_scenes.py`): `banks` (rows per bank) and `file_maps` (the file-id
   map that ported scenes' loads go through, build 22).
+- Bank data files (`<prefix>B0000.BIN`, 'SF3B', loaded to the cart at 0x02700000 + 0x10000 × bank at
+  boot): the header grows by one offset per version (`port_scenes.py`, the comment above `head`).
+  Version 11 (build 61), +0x4C: the source disc's place names, {u16 count, u16 offset per scene (0 =
+  none)}, then 0-ended code strings; the file menu shows them for the bank's saves through virtual
+  messages 0x1300 + 0x100 (bank - 1) + scene (`src/sf3x.c bank_place`, `cart/save.c sf3x_slot_draw`).
+  Strings that every bank needs at once stay out of the main data file, which must fit 64 KB.
 
 ## Tested (Beetle, 12 Oct 2026)
 

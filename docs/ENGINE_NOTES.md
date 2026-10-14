@@ -520,6 +520,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0xC4A the escape shown; before-turn (0x0605E294) plays "The army escapes the ruins" (0x9BB).
 - (code) 0x060214D1: set by X032 when it finds a cleared save; X018 (options) offers the difficulty
   options and the sound test only while it is set. 0x060214D0: X001's debug boot sets it.
+- (code, build 61) **X032's save slots.** The list (0x06088544) reads every save through the BUP read
+  wrapper (0x06088E6C -> 0x0608E00C, buffer *0x06097C54) and keeps up to 80 records of 76 bytes from
+  0x06099CE0: +0 the file name (11 bytes, copied from the BUP directory entry, 0x06096BBC + n),
+  +28..+32 the date, +34 COMPLETE, +35 broken, +70 class, +71 level, +72 scene (u16), +74 save type.
+  0x0608B948 (called from 0x0608A9AA, pool 0x0608AB28) draws the slot the menu points at (r4 the
+  record table, r5 the window, slot index byte 0x0609F9F4) by type: 0xF310 / 0xF321 (S1/S2 import
+  files) class, "Lv", level, "Scenario" (message 0x2D) and the strings "1" / "2" (0x0608B930,
+  0x0608B934), no place; 0xF331 the same plus message 0x20A + scene right-aligned at x 0xC4 (width
+  0x0603695C) and "3" (0x0608B938); 0xF390 "Secret File". Draw calls: 0x060368D8 message (r4 id, r5
+  window, r6 x, r7 y), 0x060368C0 ASCII string, 0x060368E4 number. The place base and the "3" are
+  literals (0x0608BB88, 0x0608BB90) read at the call. Each disc keeps its place names in the shared
+  part of every text bank at its own base: S1 0x593, S2 0x1E5, S3 0x20A, PD 0x20B (+ scene). The
+  engine writes every save with S3's type, so SF3Sync's bank saves showed S3 places and "Scenario 3";
+  `cart/save.c sf3x_slot_draw` (hook 71) points the two literals at the bank's place names (virtual
+  messages 0x1300 + 0x100 (bank - 1) + scene from the bank data file, `src/sf3x.c bank_place`) and
+  "1" / "2" / "PD" for the call.
 - (code) CBPnn.CHP (battle-map sprite sets of character nn): each 0x800-aligned set starts with the
   character id (CBP41 has 0x36 in S3: the Rogan sprite fix).
 - (verified, build 44) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long

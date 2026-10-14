@@ -50,7 +50,7 @@ S3_DISC = x5lib.DISCS['S3']
 # name prefix, scenario bank, loader thunk source index (cart/hooks.s), default fallback row
 SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
-               stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510,
+               stats=0x0C, prefix='_2', bank=2, thunk=0, places=0x1E5, fallback=62, music=0x0605D510,
                monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
                charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
                # new game (bank data version 10, cart/banks.c bank_new_game): X033's initial-info table
@@ -91,7 +91,7 @@ SOURCES = {
     # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
     # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
-               stats=0x0C, prefix='_S', bank=1, thunk=1, fallback=128, layout='X1S3', x002=0x06028800,
+               stats=0x0C, prefix='_S', bank=1, thunk=1, places=0x593, fallback=128, layout='X1S3', x002=0x06028800,
                # monster map sprites come from each battle's own sheet under 0xC8 + alias: S1's alias table
                # (X007 0x0605E068); S1 has no ENEMY*.CHP; combat music by monster: X007 0x0605E49C (142 bytes,
                # S1's music ids play the same songs on S3, docs/MUSIC_AUDIT.md)
@@ -157,7 +157,7 @@ SOURCES = {
                           # in bank 1 that actor's portrait is S1's face 0x18 (KAO024.DAT), not Waltz's
                           actors={0x18: 0x18})),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
-               stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0,
+               stats=0xEB0, prefix='_P', bank=3, thunk=2, places=0x20B, fallback=0,
                # new game: the PD's reset starts its opening X1HNSNOP (scene 0x0E entry 4); its X033 slot 0
                # joins a 12-member roster at its end. Jane (59) is left out: her row's class 0x6B
                # (Innovandal, the PD's 108th class) has no class on S3's engine
@@ -993,7 +993,7 @@ def main():
     # pairs (actors whose portrait is the source's own); version 6 (every bank) adds the combat scenery
     # (X014's stage and background per battle map; cart/banks.c scenery); version 7 the combat-model
     # pairs; version 8 the bank's own model files ({u16 first model, u16 count, u16 file ids})
-    head = 0x4C; body = stats; offs = [head]    # version 10: header through +0x48 (new game)
+    head = 0x50; body = stats; offs = [head]    # version 11: header through +0x4C (place names)
     n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
@@ -1095,8 +1095,25 @@ def main():
     if tblob:
         if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
-    hdr = struct.pack('>IIIIIII', 10, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
-    hdr += struct.pack('>IIIIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off, shops_off, ng_off)
+    # version 11: place names (message places + scene; every text bank of the disc holds them) for the file
+    # menu's save slots, which run with S3's messages loaded (cart/save.c, src/sf3x.c bank_place):
+    # {u16 count, u16 offset per scene from the block (0 = none)}, then 0-ended code strings
+    body += bytes(-(head + len(body)) % 4)
+    places_off = head + len(body)
+    pb = max(banks.values(), key=lambda x: len(x.strings)).strings
+    names_ = [list(pb[SRC['places'] + r]) if SRC['places'] + r < len(pb) else [] for r in range(SRC['rows'])]
+    names_ = [n_[:n_.index(0)] if 0 in n_ else n_ for n_ in names_]
+    pt, ps = struct.pack('>H', len(names_)), b''
+    for n_ in names_:
+        at = 2 + 2 * len(names_) + len(ps)
+        pt += struct.pack('>H', at if n_ else 0)
+        if n_: ps += b''.join(struct.pack('>H', x) for x in n_ + [0])
+    body += pt + ps + bytes(-len(pt + ps) % 4)
+    rep.append(f'place names: {sum(1 for n_ in names_ if n_)} of {len(names_)} scenes (message {SRC["places"]:#x} + scene)')
+    if head + len(body) > 0x10000: raise SystemExit(f'bank data {bdname} larger than 64 KB ({head + len(body)})')
+    hdr = struct.pack('>IIIIIII', 11, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
+    hdr += struct.pack('>IIIIIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off, shops_off, ng_off,
+                       places_off)
     bad = [n_ for n_, v_ in (('faces', face_off), ('npc faces', npc_off), ('leader faces', lead_off), ('actor faces', act_off),
                               ('scenery', scen_off), ('models', models_off), ('model files', mfiles_off), ('shops', shops_off),
                               ('new game', ng_off)) if v_ % 4]
