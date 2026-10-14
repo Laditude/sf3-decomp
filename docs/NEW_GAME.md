@@ -48,6 +48,9 @@ movie), then X1DREAM (the questionnaire). The other X032 calls of the reset are 
   data (version 10, +0x48: {u16 start scene, u16 entry, u8 joins, 3 x 0, join ids padded to 4,
   rows, 0xFF}), converted for the merged roster. Left out: S2's spare Julian (id 7, used by the
   merged Julian) and the PD's Jane (class 0x6B, which S3's engine lacks).
+- **One scenario at a time:** a game started from the select (any choice) sets the persistent
+  byte +0x6030 (saved with the game), and the campaign's hand-overs don't apply to it. Games that
+  reach the campaign another way (today: the test portals) keep them.
 - **Play builds:** test portals stay in the list as dead entries (bank 0xFF), so the new-game
   portals keep their numbers in every build.
 
