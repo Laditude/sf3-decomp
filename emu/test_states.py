@@ -574,8 +574,14 @@ if hands:
     c.ww(gs + 0x10, 0x1C0); n0 = len(loads); r0 = c.call(csym['scene_prefetch'], 0)
     c.ww(gs + 0x10, 5); c.call(csym['scene_prefetch'], 0)
     pre = r0 == 0 and len(loads) == n0 + 1 and loads[-1][1] == 5
-    ok(got == want and again and pre, f'hand-overs: {len(hands)} listed; first {len(got)}: (bank, scene, entry) {got} (want {want}); '
-                                      f'a done one stays the move {again}; prefetch: portal skipped, scene loaded {pre}')
+    # build 53: a game started from the scenario select (persistent +0x6030 = 1) plays one scenario: the
+    # same first move, not done yet, stays the move
+    c.write_bytes(0x02401000 + 0x6010, bytes(0x20)); c.wb(0x02401000 + 0x6030, 1)
+    c.wb(0x02401000 + 0x6000, b); c.wl(0x02560D00, b << 16 | fr); c.ww(gs + 0x10, to); c.call(csym['scene_load'], 0)
+    single = loads[-1][:2] == (b, to); c.wb(0x02401000 + 0x6030, 0)
+    ok(got == want and again and pre and single, f'hand-overs: {len(hands)} listed; first {len(got)}: (bank, scene, entry) {got} (want {want}); '
+                                      f'a done one stays the move {again}; prefetch: portal skipped, scene loaded {pre}; '
+                                      f'single-scenario game: no hand-over {single}')
 else:
     ok(not bo, 'hand-overs: none listed')
 
