@@ -30,7 +30,7 @@ Status 12 Oct: 1, 2, 3 and 5 are in SF3X build 13 (3 as caps on both lists writt
 | 8 | Per-battle colour tint for combat scenes (dead code on the PD itself; we key it on our battles) | X014 | Port as a new feature, with our own table |
 | 9 | Big-boss camera and placement (affects S3's Bulzome and Dark Kraken) | X014 | Compare on screen first |
 | 10 | Menu bitmaps redrawn every pass (flag 0x4000) | X011 + 5 others | A/B on screen |
-| 11 | VDP2 plane clear 28 → 32 rows | 1ST | A/B on screen |
+| 11 | VDP2 plane clear 28 → 32 rows | 1ST | **Ported, SF3X build 62** (one literal, `build_sf3x.py`): rows 28–31 of the plane held zeros in all 13 field, battle and combat states checked, so nothing else lives there |
 | 12 | Field shadows also hidden on tile attribute 9 | X005 | A/B on screen |
 | 13 | Map "BG" effect script advances every frame | X006 | A/B on screen |
 | 14 | Party status modifier reset at each combat snapshot | X013 | **Ported, SF3X build 52** (cart/battle.c x013_snapshot) |
