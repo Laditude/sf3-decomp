@@ -219,6 +219,24 @@ def place_names(d):
     return out
 
 
+def talk_ids(d):
+    """(offset, message id) of the talk table's message actions (field header slot 1, +0x0C: 12-byte
+    entries {u32 key, u16 condition, u16 0, u32 action}, ended by key 0xFFFF0000). Message actions come
+    only with actor keys (< 0x10000) and are 0x100-0xFFFF on all four discs; other actions are
+    handlers (0x06xxxxxx), treasure (0x0100xxxx), indices under 0x0101xxxx keys, and S1's HQ scenes'
+    small values under actor keys (X1FURAIN, X1HNSN00: 0x34-0x43). Build 54: the port shifted code
+    literals only, so plain NPC lines read S3's shared range ("?", "Size")."""
+    p = struct.unpack_from('>I', d, 0x0C)[0]
+    if not X1BASE <= p < X1BASE + len(d) - 12: return []
+    out, o = [], p - X1BASE
+    while o + 12 <= len(d):
+        key, act = struct.unpack_from('>I', d, o)[0], struct.unpack_from('>I', d, o + 8)[0]
+        if key == 0xFFFF0000: return out
+        if key < 0x10000 and 0x100 <= act < 0x10000: out.append((o + 8, act))
+        o += 12
+    return []                                         # no end mark: not a talk table
+
+
 def set_sites(d, sites, f, rep, name):
     """Rewrite the literal-pool words of message sites to f(value). A pool word that another load
     shares (the same constant used as something else) is left alone and reported."""
@@ -516,7 +534,8 @@ def main():
         for s_ in dia:
             if s_ not in sites: rep.append(f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} ({s_["use"]}) left alone')
         names = place_names(orig)
-        need[x5n] |= {s_['value'] for s_ in sites if s_['value'] < fstart} | {v for o, v in names if v < fstart}
+        talks = [] if x1n.startswith('X1BTL') else talk_ids(orig)
+        need[x5n] |= {s_['value'] for s_ in sites if s_['value'] < fstart} | {v for o, v in names + talks if v < fstart}
         info.append((r, row, x1n, x5n, sites, names, orig))
     # character names in dialogue (code 0x11): for the unified roster (charmap.name_codes)
     nb, nbase = SRC.get('names_bank', ('X5JINMEI.BIN', charmap.NAME_BASE))
@@ -594,6 +613,9 @@ def main():
             d = bytearray(open(rp, 'rb').read())
             set_sites(d, sites, idmap[x5n], rep, x1n)
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
+            talks = [] if x1n.startswith('X1BTL') else talk_ids(bytes(d))
+            for o, v in talks: struct.pack_into('>I', d, o, idmap[x5n](v))
+            if talks: rep.append(f'  {x1n}: {len(talks)} talk-table message ids renumbered')
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
             redirect_loads(d, rj, rep, x1n, SRC['thunk'])
             if tslots and s1layout.header_slots(bytes(d), X1BASE) == s1layout.S3_BATTLE_SLOTS:   # terrain rules
@@ -1006,10 +1028,14 @@ def main():
             k = next(k for k in range(168, 300) if tab[k] is None)
             tab[k] = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_); apairs.append((actor, k))
         tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
-        npc = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
-        o = 0
-        while struct.unpack_from('>h', npc, o)[0] != -1: o += 4
-        npc = npc[:o + 4]
+        # the source's NPC table {s16 sprite key, u8 face, u8 face} (S1/S2) in S3's layout: S3's X002 slot 67
+        # steps 6 bytes and reads u16 faces at +2/+4 (0x0602B9CA, 0x0602BA0E). Build 54: the 4-byte table was
+        # copied as it was, so every NPC portrait in banks 1 and 2 read a wrong face (nothing showed)
+        src_npc = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
+        o, npc = 0, b''
+        while struct.unpack_from('>h', src_npc, o)[0] != -1:
+            k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc, o); npc += struct.pack('>hHH', k_, f0_, f1_); o += 4
+        npc += struct.pack('>hHH', -1, 0, 0)
         face_off = head + len(body); body += tab
         npc_off = head + len(body); body += npc
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])

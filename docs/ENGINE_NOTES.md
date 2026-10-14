@@ -122,7 +122,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (before each turn) and 8 (after each action) can return a result directly; stub 31
   (0x0605E174) runs every frame of a unit's turn.
 - Victory (X007 0x0605A470): every monster dead except sides 0, 3, 6, 7, 8, 9, flag-0x40 units and
-  reserves.
+  reserves. (verified 14 Oct 2026: zeroing +0x82 of every on-field enemy gives the victory at the
+  next turn's end, with the battle's own victory scene; S1 X1BTL105 then shows about 2,000 black
+  frames before the next scene, 102.)
 - Hard-coded defeats in X007: the leader (+0x100) at 0 HP (0x0605A40A); unit 31 Gracia at 0 HP
   (0x0605A42A, S3 only); **after every action, units 0, 20, 31 or 7 (Synbios, Medion, Gracia,
   Julian) at 0 HP, deployed or not** (0x0605ACA8, with a per-character defeat cut-in). After a
@@ -495,9 +497,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (verified) **Actor → portrait** (X002 slot 67, S3 0x0602B918): 0x800 | n → face n; actor 60 (the
   leader) → by +0x102: 1 → 0xF6, 2 → 0xF0, 3 → 0xB4 after battle 93, else 0xD9; character c ≤ 59 →
   **c + 60 × tier**, tier from X002 slot 37 (class byte +0x78: > 71 → 2, > 31 → 1, else 0); actor 61+
-  → the NPC table 0x0602D3B0 ({s16 key, u8 face, u8}, key = the actor's sprite data +0x22, ended by
-  -1). S2 (0x0602B614): the same with one promotion tier (c or c + 60) and its own NPC table
-  0x0602CD14.
+  → the NPC table 0x0602D3B0 (**6-byte entries {s16 key, u16 face, u16 face}**, key = the actor's
+  sprite data +0x22, ended by -1; slot 67 steps 6 at 0x0602B9CA and reads the u16 at +2 + 2 x r11,
+  corrected 14 Oct 2026). S2 (0x0602B614): the same with one promotion tier (c or c + 60) and its own
+  NPC table 0x0602CD14 in **4-byte entries {s16 key, u8 face, u8 face}** (steps 4 at 0x0602B686), as S1's
+  (0x0602B20C); a ported bank's table must be widened (build 54).
 - (verified) **Face → file**: X022 table 0x060765B0 (S2 0x06075754), 12 bytes per face {u32 file id,
   0, size}; face ids above 299 are refused (X022 slot 98). S3: faces 0-179 are three tiers over
   KAO000-KAO059 (the file holds every tier), NPC faces from 180 (KAO060 on); 21 slots have no file
@@ -518,7 +522,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x06030260 (SF3X), X002 scene loader 0x0602CE78; warps `PORT_S2.md`.
 - (verified, 13 Oct 2026) **Scene changes.** A scene asks for one by writing to the field state's +4
   (0x060304B0, pointer at 0x0602A06C); X008's field loop takes it only while it runs (not while the
-  scene's event script or a message window holds the game) and clears it. X002 0x0602C6F8 (slot 2)
+  scene's event script, a message window or the field menu holds the game) and clears it. (verified
+  14 Oct 2026, `emu/story_run.py`: with the player in control and the menu closed, an exit id written
+  there is taken on the next frame, like walking onto the exit.) Field state **+0x0B** (0x060304BB)
+  is 1 while the field menu is open, which only happens with the player in control: in S1's
+  X1OP103 it first appears 554 frames after the opening's last message, never during the 18,800
+  frames of cutscene before it (confirm tapped every 40 frames throughout). X002 0x0602C6F8 (slot 2)
   resolves it: 999 keeps game state +0x10/+0x12 as the scene set them (scripted changes write scene
   and entry, then 999); 0x309 = scene 1 entry 2 (title); otherwise the current scene's section of the
   warp table (header +0x18) is searched for the exit id (or 63 = any), skipping entries whose guard
@@ -551,7 +560,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   lookup, 8 place-name list. **Talk table**: 12-byte entries {u32 key, u16 condition flag (0xFFFF
   always), u16 0, u32 action}, ended by key 0xFFFF0000; key < 0x10000 = actor id, action = message id
   or handler address (a void function); other keys: map-cell interactions, treasure (action
-  0x01000000 | item), HQ members (0x0101xxxx). X008 copies the pointer to 0x06023AA0 + 16 at scene
+  0x01000000 | item), HQ members (0x0101xxxx). (14 Oct 2026, all four discs' field scenes) message
+  actions occur only under actor keys and are 0x100-0xFFFF; 0x0101xxxx keys carry small indices, and
+  S1's HQ-type scenes (X1FURAIN, X1HNSN00) put 0x34-0x43 under actor keys. A port that shifts a
+  bank's dialogue ids has to shift these too (build 54). X008 copies the pointer to 0x06023AA0 + 16 at scene
   start. **Actor placement**: 24-byte records {s16 code (≤ 59 = that character, else a sprite id),
   u16 flag, u32 object script, fixed x, y, z, u16 angle, u16 0}, ended by −1; others get actor ids 61,
   62… in order. Scenes use memory past their file (zero-initialised data) and must end below
@@ -697,9 +709,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   set-up: names, the initial-info rows (0x0607D4E6, 32 bytes each, ended by 0xFF), then gold 500,
   scenario 3, config bytes, the stereo setting, joins 7/31/32/40/42 and leader 7. S1's X033 joins
   nobody (its reset joins Synbios), S2's joins Medion (leader 0x14), the PD's 12 members. 1ST resets
-  the state at boot (0x06010260, before SF3X loads); the title runs as scene 0x2B and New Game goes on
-  to scene 0 entry 1 (X1OPMOV, then X1DREAM) without another reset; the title's load isn't one of
-  X002's hooked scene changes. **1ST's file loader (0x060124F4) always returns 16**, not the size:
+  the state at boot (0x06010260, before SF3X loads). **Corrected 14 Oct 2026 (cold boot, build 54):**
+  the boot shows scene 0.0 then 0x2B.4 (X1HNSNOP as the attract), both loaded outside X002's scene
+  loader; Start loads 0.1, **X1OPMOV, which is the title** (its start event loops the title picture
+  and the attract until Start, then exit 2 -> scene 1); Start again loads 1.1, **X1DREAM, Gabriel's
+  room**, which calls the reset itself (0x0605EFB8, pool 0x0605F0C8) and then X032's file menu
+  (Begin / Continue / Copy / Delete). After Begin, X1DREAM plays Gabriel's new-game lines and the
+  name entry (Start moves to Done) and then loads 0x2B.4, set by the reset, through X002's loader:
+  S3's opening. **1ST's file loader (0x060124F4) always returns 16**, not the size:
   sizes are in GFS's directory (0x06024610 {type, entries, array}; 12-byte records, +4 size).
   Force values are flags 0x000-0x0EF (4 bits per character at 0x06030FA0); 0x06030DF0 is the
   rare-items list.
