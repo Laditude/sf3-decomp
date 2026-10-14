@@ -45,7 +45,7 @@ leader.
   three heroes, so the names serve every scenario), Gabriel asks whose story to follow, in his room:
   "Whose story will you follow?", then Yes/No for Scenario 1, 2, 3 and the Premium Disc in turn
   ("Then let us choose again." after four Noes). `cart/banks.c dream_fade` runs before X1DREAM's
-  exit fade (1ST 0x060128E8 through X1DREAM's literal 0x0605FC94, hook 71), with X1DREAM's own speech
+  exit (on its sound command, 1ST 0x060128E8 sound_cmd(0xF5), through X1DREAM's literal 0x0605FC94, hook 71), with X1DREAM's own speech
   call (X022 19, helper actor 61, as Gabriel's lines) and Yes/No (0x0605E480, 0 = Yes). The lines are
   SF3X virtual messages 0x1200-0x1205 (data file names block, range 4; `src/sf3x.c virtual_name`),
   from `campaign.json scenario_select` (welcome, again, one question and portal per choice; data

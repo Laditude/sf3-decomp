@@ -606,7 +606,7 @@ if dets:
 else:
     ok(not any(h[0] == h[1] for h in hands), 'detours: none listed')
 
-# 30c. the scenario select (build 54, cart/banks.c dream_fade): before X1DREAM's exit fade, with a new game
+# 30c. the scenario select (build 54, cart/banks.c dream_fade): before X1DREAM's exit sound command, with a new game
 #      pending and S3's new-game scene (0x2B.4) still set, Gabriel asks each choice in turn (speech
 #      X022 19, Yes/No X1DREAM 0x0605E480, 0 = Yes; "again" after the last No); a portal becomes the exit's
 #      scene, S3's 0 keeps 0x2B.4; single-scenario byte set, pending cleared. The title exit (0.1) and a
