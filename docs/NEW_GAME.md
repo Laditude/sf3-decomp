@@ -41,21 +41,30 @@ leader.
 
 ## What SF3X does
 
-- **Scene select:** `scenes/scenario_select` (scene 174 on an Aspia castle room, S3 row 78) asks
-  Yes/No for Scenario 1, 2, 3 and the Premium Disc in turn. Scenario 3 goes to scene 0x2B entry 4 (S3's
-  opening, where its new game was going); the others go through new-game portals.
-- **Getting there:** `campaign.json` `scenario_select` (data file +0xE8). The file menu's reset
-  (X1DREAM's call, hooked in build 54, and X032's two) sets `NEWGAME_PENDING` (cart scratch
-  0x02560D04); Continue reads a save, which clears it. With the flag set, bank 0's load of scene
-  0x2B entry 4 becomes the select scene (`cart/banks.c scene_load`): after Begin, Gabriel's lines
-  and the name entry. The S3 choice goes on to 0x2B entry 4.
+- **The question (build 54):** after Begin, Gabriel's hero descriptions and the name entry (all
+  three heroes, so the names serve every scenario), Gabriel asks whose story to follow, in his room:
+  "Whose story will you follow?", then Yes/No for Scenario 1, 2, 3 and the Premium Disc in turn
+  ("Then let us choose again." after four Noes). `cart/banks.c dream_fade` runs before X1DREAM's
+  exit fade (1ST 0x060128E8 through X1DREAM's literal 0x0605FC94, hook 71), with X1DREAM's own speech
+  call (X022 19, helper actor 61, as Gabriel's lines) and Yes/No (0x0605E480, 0 = Yes). The lines are
+  SF3X virtual messages 0x1200-0x1205 (data file names block, range 4; `src/sf3x.c virtual_name`),
+  from `campaign.json scenario_select` (welcome, again, one question and portal per choice; data
+  file +0xE8: u16 first message, u16 choices, u16 speaker, u16 0, per choice {u16 portal, u16 0}).
+  A portal answer becomes the exit's scene (that bank's new game); Scenario 3 (portal 0) keeps 0x2B
+  entry 4, S3's opening. Checked by cold boot (unified51): S1 to X1OP101, the PD to its opening, S3
+  to the ship; the heroes' names kept.
+- **When it asks:** only on a new game. The file menu's reset (X1DREAM's call and X032's two,
+  `sf3x_hook_reset`) sets `NEWGAME_PENDING` (cart scratch 0x02560D04); Continue reads a save, which
+  clears it; the title exit (scene 0.1) and loaded saves only fade. Build 53/early 54's scene 174
+  (`scenes/scenario_select`, removed) and its scene_load redirect are gone.
 - **New-game portals:** `campaign.json` portals with `"new_game": true` (0x1CB S1, 0x1CC S2, 0x1CD
-  PD; flag bit 0 of the portal record). After the bank switch, `bank_new_game` runs the cart copy of
-  X033 slot 0 with its table pointer (pool word 0x0607831C) swapped for the bank's rows. It then
-  restores the bank's leader and scenario bytes, makes every character 0-59 leave the forces and
-  clears their force values (build 54: the file menu's reset has put S3's whole world there,
-  Synbios's and Medion's S3-era forces in forces 1 and 2), then joins the bank's starters (S1:
-  Synbios). Checked by cold boot: S1 starts with force values {Synbios: 1} only.
+  PD; flag bit 0 of the portal record). After the bank switch, `bank_new_game` keeps characters
+  0-59's names (Gabriel's entry) and runs the cart copy of X033 slot 0 with its table pointer (pool
+  word 0x0607831C) swapped for the bank's rows. It then restores the bank's leader and scenario
+  bytes, makes every character 0-59 leave the forces and clears their force values (build 54: the
+  file menu's reset has put S3's whole world there, Synbios's and Medion's S3-era forces in forces 1
+  and 2), then joins the bank's starters (S1: Synbios). Checked by cold boot: S1 starts with force
+  values {Synbios: 1} only.
 - **The rows:** `tools/port/port_scenes.py` `new_game` per source disc writes them into the bank
   data (version 10, +0x48: {u16 start scene, u16 entry, u8 joins, 3 x 0, join ids padded to 4,
   rows, 0xFF}), converted for the merged roster. Left out: S2's spare Julian (id 7, used by the
@@ -82,8 +91,9 @@ leader.
 ## Not done yet
 
 - Gold, items in storage and other new-game state stay S3's (500 gold) for every scenario.
-- Gabriel's new-game lines and the name entry are S3's and come before the choice (the names are
-  S3's characters'). Moving the select into X1DREAM, right after Begin, needs X1DREAM's script
-  changed.
+- Continue from a completed save (Chris, 14 Oct 2026): on the discs a completed S1 save starts S2
+  with S1's carry-over (and S2 into S3: X1DREAM's "continue your previous adventure?" import path,
+  which skips the naming and sets the scenario). In the merged game a completed S1/S2 save has to
+  start the next scenario in its bank properly (ROADMAP phase 1, saves).
 - The PD's own new game (its opening and menu) is reached but not checked further.
 - Each scenario's opening and its first hours still need playing through (ROADMAP phase 1).

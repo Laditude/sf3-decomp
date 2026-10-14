@@ -41,7 +41,9 @@ Chris's plan (14 Oct 2026), with an assessment of builds 1-52 against it.
      portraits). By hand: Chris's S1 play found the NPC text, NPC portrait and battle-1 load bugs.
   3. **Openings, endings and transitions** inside each scenario: S1's ending clips are a
      placeholder; S2's ending isn't ported; S1/S2 openings aren't reachable.
-  4. **Saves:** a save made in any bank loads back into that bank.
+  4. **Saves:** a save made in any bank loads back into that bank; a completed S1 save started with
+     Continue begins S2 with S1's carry-over, and a completed S2 save S3, as on the discs (Chris,
+     14 Oct 2026; X1DREAM's import path asks "continue your previous adventure?").
   5. **Unpromoted tables** from Chris's CSV.
   6. The rest of the bug-fix register and the PD A/B items (8-13).
 - **Then phase 2** sits on top of the scenario select: the modes are new-game options.

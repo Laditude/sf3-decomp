@@ -5,8 +5,9 @@ does it break?
                            [--ai 6000] [--stuck 9000] [--states]
 
 IMAGE: an image prefix (IMAGE.cue), build 54 or later. SCENARIO: s1, s2 or s3. The image is
-cold-booted, Begin taken in Gabriel's file menu (an empty backup RAM lists it first) and the scenario
-chosen in the select that follows (scenes/scenario_select). Then the run follows the game:
+cold-booted, Begin taken in Gabriel's file menu (an empty backup RAM lists it first), the heroes'
+names kept, and the scenario chosen when Gabriel asks (cart/banks.c dream_fade). Then the run follows
+the game:
 
 - cutscenes and dialogue: confirm tapped every 40 frames;
 - battles (a scene whose row has a battle id): the force's units fight AI vs AI (record +0x96, as
@@ -31,7 +32,7 @@ from state_patch import offsets
 from iso import Iso
 
 MSG = 0x06023B04
-SELECT_SCENE, SELECT_Q = 174, {'s1': 0xA43, 's2': 0xA44, 's3': 0xA45}   # message ids on screen at each Yes/No
+SELECT_Q = {'s1': 0x1203, 's2': 0x1204, 's3': 0x1205}   # Gabriel's question k (message 0x1202 + k) shows 0x1203 + k at its Yes/No
 BANK = {'s1': 1, 's2': 2, 's3': 0}
 CHARS, MONS = 0x06033BE0, 0x0602BAA0
 FIELD_MENU = 0x060304BB        # field state +0x0B: 1 while the field menu is open (only when the player has control)
@@ -108,23 +109,24 @@ def main():
         g = gs(); h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
     # boot: Start through the attract (0x2B.4) and the title (X1OPMOV, 0.1); in Gabriel's room (X1DREAM,
     # 1.1) confirm through his lines and the file menu's first choice (Begin on an empty backup RAM),
-    # and Start + confirm through the name entry; then the select (build 54)
-    f, seen_select, dream = 0, False, False
+    # Start + confirm through the name entry; then Gabriel asks whose story (build 54): No to the others,
+    # Yes to ours
+    f, chosen, dream = 0, None, False
     while f < 30000:
         sc, en = scene()
         dream = dream or (sc, en) == (1, 1)
-        if sc == SELECT_SCENE:
-            seen_select = True
-            m = h.r32(MSG)
+        m = h.r32(MSG)
+        if 0x1203 <= m <= 0x1206:
             press = 0 if m == SELECT_Q[a.scenario] else 8             # B (Saturn A) = Yes, A (Saturn B) = No
             h.buttons = {press} if f % 40 in range(20, 24) else set()
-        elif seen_select: break                                       # the choice took the game on
+            if press == 0 and f % 40 == 23: chosen = chosen or f
         elif dream:                                                   # Start: the name entry's Done
             h.buttons = {0} if f % 40 in range(20, 24) else {3} if f % 120 in range(80, 84) else set()
         else:
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
         h.run(1); f += 1
-    if not seen_select: say('scenario select not reached'); return
+        if chosen and f - chosen > 600: break                         # Gabriel's room has faded out
+    if not chosen: say('scenario select not reached'); return
     say(f'# {a.scenario}: new game chosen at frame {f}; {len(battles)} story battles: ' + ', '.join(f'{fn} (row {k})' for k, fn, b in battles))
     steps, last, since, in_battle, b_start, forced_win, next_b = [], None, 0, False, 0, False, 0
     if a.start is not None:
