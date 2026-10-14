@@ -392,9 +392,15 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   guards, barrels; BATTLE_TABLES.md 3), deployed when the force carries the map (S3 306's start stub:
   flag 0x305). A unit ending its action on an entrance region tile (S3/S2: attribute 0x060B8000[z*64+x]
   type 6) is moved to the other front by X012 0x0607012C, and the stub sets 0x22D, so rounds alternate
-  (S3 306's advisor: "thieves are after the treasure"). S1 105 opens its entrance by rewriting tile
-  (24,33) to region 0x1A once flag 0x40D is set (0x40C closes it: 0x3B). S3 306 headless (unified45
-  and the b10 image alike): the thief waits two ruins rounds, then heads off and is gone by round 9.
+  (S3 306's advisor: "thieves are after the treasure"). S2 203: on the main front, flag 0x301 (the
+  map search) makes its stub open tile (31,41) as region 0x6A and set 0x22D/0x27E; 0x814 closes it;
+  inside the ruins (19,15)/(20,15) are 0x6A exits. S1 105: flag 0x40D opens tile (24,33) as region
+  0x1A (type 1 in S1's check; 0x40C closes it: 0x3B) and its after-action only moves a unit in once
+  0x22D is set (the search cutscene sets it). Flags 0x300-0x37F are location flags, cleared when a
+  battle loads. Headless (unified45): S3 306 behaves as on the b10 image (the thief waits two ruins
+  rounds, then heads off; gone by round 9); S2 203 and S1 105 open their ruins fronts and the thieves
+  act (S2's moves once and stays; S1's barely moves), not compared with the original discs yet.
+  Chests in battles are map objects (talk-table key 0x0013nnnn), not tiles.
   Chests (talk-table treasure) and barrel/thief held items of all 18 match the source discs by name
   after the port. Unit positions are tile << 8 (+0x7C x, +0x7E z).
 - (verified, 13 Oct 2026) **Ruins, per scenario.** Each scenario has six Ruin Maps (items 0xE9-0xEE,
