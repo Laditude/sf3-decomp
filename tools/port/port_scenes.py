@@ -1036,6 +1036,8 @@ def main():
         while struct.unpack_from('>h', src_npc, o)[0] != -1:
             k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc, o); npc += struct.pack('>hHH', k_, f0_, f1_); o += 4
         npc += struct.pack('>hHH', -1, 0, 0)
+        npc += bytes(-len(npc) % 4)                     # keep the blocks after it 4-aligned (X014 reads the scenery
+                                                        # table with mov.l: an odd entry count faulted S1 battles)
         face_off = head + len(body); body += tab
         npc_off = head + len(body); body += npc
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
@@ -1087,6 +1089,10 @@ def main():
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
     hdr = struct.pack('>IIIIIII', 10, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
     hdr += struct.pack('>IIIIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off, shops_off, ng_off)
+    bad = [n_ for n_, v_ in (('faces', face_off), ('npc faces', npc_off), ('leader faces', lead_off), ('actor faces', act_off),
+                              ('scenery', scen_off), ('models', models_off), ('model files', mfiles_off), ('shops', shops_off),
+                              ('new game', ng_off)) if v_ % 4]
+    if bad: raise SystemExit(f'bank data {bdname}: blocks not 4-aligned (the engine reads them with mov.l): {", ".join(bad)}')
     files[bdname] = b'SF3B' + hdr + body
     rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
                % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))

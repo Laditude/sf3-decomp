@@ -606,20 +606,36 @@ if dets:
 else:
     ok(not any(h[0] == h[1] for h in hands), 'detours: none listed')
 
-# 30c. the scenario select (build 54): after New Game in the file menu (the reset hook sets cart 0x02560D04),
-#      S3's new-game scene (bank 0, 0x2B entry 4) becomes the select once and sets the single-scenario
-#      byte; the title (scene 0 entry 1) and 0x2B.4 without New Game load as they are
+# 30c. the scenario select (build 54, cart/banks.c dream_fade): before X1DREAM's exit fade, with a new game
+#      pending and S3's new-game scene (0x2B.4) still set, Gabriel asks each choice in turn (speech
+#      X022 19, Yes/No X1DREAM 0x0605E480, 0 = Yes; "again" after the last No); a portal becomes the exit's
+#      scene, S3's 0 keeps 0x2B.4; single-scenario byte set, pending cleared. The title exit (0.1) and a
+#      loaded save (nothing pending) only fade
 sel = struct.unpack_from('>I', df, 0xE8)[0]
 if sel:
-    gs = c.rl(0x0602A054); c.wb(0x02401000 + 0x6000, 0); c.wl(0x02560D00, 0xFFFFFFFF)
-    def ng(pending, scene, entry):
-        c.wl(0x02560D04, pending); c.wb(0x02401000 + 0x6030, 0)
-        c.ww(gs + 0x10, scene); c.ww(gs + 0x12, entry); c.call(csym['scene_load'], 0)
-        return loads[-1][1:], c.rl(0x02560D04), c.rb(0x02401000 + 0x6030)
-    title, newg, plain = ng(1, 0, 1), ng(1, 0x2B, 4), ng(0, 0x2B, 4)
-    ok(title == ((0, 1), 1, 0) and newg == ((sel >> 16, sel & 0xFFFF), 0, 1) and plain == ((0x2B, 4), 0, 0),
-       f'scenario select: title with New Game pending {title} (want ((0, 1), 1, 0)); new game {newg} '
-       f'(want {((sel >> 16, sel & 0xFFFF), 0, 1)}); 0x2B.4 without it {plain}')
+    gs = c.rl(0x0602A054); c.wb(0x02401000 + 0x6000, 0)
+    m0, nch = struct.unpack_from('>HH', df, sel)
+    portals = [struct.unpack_from('>H', df, sel + 8 + 4 * i)[0] for i in range(nch)]
+    said, fades, answers = [], [], []
+    c.stubs[0x060700E4] = lambda cpu: (said.append(c.rl(0x06023B04)), cpu.r.__setitem__(0, 0))
+    c.stubs[0x0605E480] = lambda cpu: cpu.r.__setitem__(0, answers.pop(0) if answers else 0)
+    c.stubs[0x060128E8] = lambda cpu: (fades.append(cpu.r[4]), cpu.r.__setitem__(0, 0))
+    def dream(pending, scene, entry, ans):
+        said.clear(); fades.clear(); answers[:] = ans
+        c.wl(0x02560D04, pending); c.wb(0x02401000 + 0x6030, 0); c.ww(gs + 0x10, scene); c.ww(gs + 0x12, entry)
+        c.call(csym['dream_fade'], 0xF5)
+        return list(said), list(fades), (c.rw(gs + 0x10), c.rw(gs + 0x12)), c.rl(0x02560D04), c.rb(0x02401000 + 0x6030)
+    second = dream(1, 0x2B, 4, [1, 0])
+    third = dream(1, 0x2B, 4, [1, 1, 0])
+    again = dream(1, 0x2B, 4, [1] * nch + [0])
+    title, cont = dream(1, 0, 1, []), dream(0, 0x2B, 4, [])
+    want3 = (portals[2], 0) if portals[2] else (0x2B, 4)
+    ok(second == ([m0, m0 + 2, m0 + 3], [0xF5], (portals[1], 0), 0, 1) and third[2] == want3 and third[4] == 1
+       and again[0][-2:] == [m0 + 1, m0 + 2] and again[2] == (portals[0], 0)
+       and title == ([], [0xF5], (0, 1), 1, 0) and cont == ([], [0xF5], (0x2B, 4), 0, 0),
+       f'scenario select in Gabriel\'s room: {nch} choices, portals {[hex(x) for x in portals]}; No, Yes -> {second}; '
+       f'third choice -> {third[2]} (want {want3}); none, then the first -> {again[0][-2:]} {again[2]}; title exit {title}; '
+       f'loaded save {cont}')
 else:
     ok(True, 'scenario select: none in this build')
 
