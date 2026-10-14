@@ -536,6 +536,30 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `cart/save.c sf3x_slot_draw` (hook 71) points the two literals at the bank's place names (virtual
   messages 0x1300 + 0x100 (bank - 1) + scene from the bank data file, `src/sf3x.c bank_place`) and
   "1" / "2" / "PD" for the call.
+- (code, 14 Oct 2026, agent read; build 62) **End of game and completed records.** Each disc's
+  X1DREAM has an "entry > 2" path after the ending: Gabriel's lines, +0xFF = 1, scene = the COMPLETE
+  scene entry 10, X032 slot 9 (the save menu, 0x0608806C), +0xFF = 0, more lines, then the title.
+  S1: X1ENDING ends at 0x06060448 (exit 1, flags 0x113/0x10F cleared, 0x11A set) -> X1AS_OKU 125.1
+  (sets 0x46B) -> X1Z_AS 122.1 (start event 0x0605F1BC plays the epilogue 0x06060F38, exit 6 at
+  0x060615E6) -> X1DREAM 4.3: path 0x060603CC, messages 0x84C-0x856, scene 160.10, then ENDLOGO.SPR
+  (0x707 frames or a button) and scene 2.1 with exit 999; scene 160 shows 0x857 ("finished ... can't
+  start with this one") and returns to the file menu (0x0605FD80). S2: X1ENDING -> X1HNEND 194.1 ->
+  X1DREAM 4.9 (0x0605F4D0, 0x46E-0x479, scene 5.10; scene 5 shows 0x47A). S3: X1ENDING (0x0605F52A)
+  -> X1DREAM 1.9 (0x0605FD24, 0x9B8-0x9C9, scene 2.10), then JIJIJANE.DAT and the title, or X1EPILOG
+  164.1 after 0x707 frames; Continue on it shows 0x9CA. The PD makes no completed record. X032: the
+  file name is "SFORCE3" + (gs+0 & 0xF0) >> 4 + "_NN" (0x06088FC0); write sizes by type 0x3268 S1,
+  0x3F78 S2, 0x5F18 S3, 0x1BC 0xF39x (0x06088B30); the save's checksum at +4 is the byte sum of
+  +0 bytes from +8 (0x06088AC4), checked after every read (0x06088E6C: else "Can't use this record").
+  Imports: S2 Begin -> X032 slot 10(2, 0) counts completed SFORCE31 records -> 0x457 -> slot 6(0, 9) ->
+  X002 0x0602B28C (0xF310 only: gold, settings, rounds +0x120-0x19F, deals/depot, force nibbles of
+  0-19, flags 0x380-0x7FF, records 0-19, Julian 7 -> 31, sets 0x160), then S2's X1DREAM 0x0605F84C
+  (carry-table items into flags, the rest sold, old gold parked in flag bytes 0x6C0-0x6DF, gold 500,
+  flags 0x600-0x67E cleared). S3: X032 slot 26 counts completed SFORCE31/32/33 -> 0x96D -> slot 6(0,
+  9) -> 0x0608BDD8 (completed, unbroken) -> X002 slot 32 (0x0602B3D4): S1 as S2's import plus flags
+  0x000-0x04F (0x160); S2 flags 0x000-0x09F and 0x100-0xBFF, records 20-39 and 0-19 if the S2 save has
+  0x160 (0x161); S3 everything, battle-won flags 0x3D1-0x3F7 cleared (0x162, New Game+); then
+  0x06060584 (items by +0x102, gold parked, 500), +0x102 = 3, X033 slot 6, 0x9AA-0x9B2, the opening.
+  SF3Sync: `NEW_GAME.md` Finished scenarios.
 - (code) CBPnn.CHP (battle-map sprite sets of character nn): each 0x800-aligned set starts with the
   character id (CBP41 has 0x36 in S3: the Rogan sprite fix).
 - (verified, build 44) **SGL polygon limit**: the word at GBR+136 (0x060FFC88, high half of the long

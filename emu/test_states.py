@@ -1001,6 +1001,23 @@ def slot_draw(bank, scene=6, name=b'SHINING3_01'):
     c.call(csym['sf3x_slot_draw'], tab, 3)
     return r, seen[2:], (c.rl(0x0608BB88), c.rl(0x0608BB90))   # after "Lv" and the class name
 sd = {b: slot_draw(b) for b in (0, 1, 2, 3)}
+# build 62: a scenario bank's completed save (+0xFF = save +0x10B, set while S1's Gabriel saves) reads back
+# without it, and the game's checksum (+4: byte sum from +8 over +0 bytes) still holds; S3's keep it
+def complete_back(bank):
+    c = fresh(5); c.wl(0x060367F4, 0x02400000)
+    buf, dr, back = 0x02600000, 0x02608000, 0x02610000
+    body = bytearray(0x5F18); body[8:12] = (0xF331).to_bytes(4, 'big'); body[0x10B] = 1; body[0x40] = 7
+    body[0:4] = (0x200).to_bytes(4, 'big'); body[4:8] = sum(body[8:8 + 0x200]).to_bytes(4, 'big')
+    c.write_bytes(buf, bytes(body)); c.write_bytes(dr, b'SFORCE33_01' + bytes(1)); c.wl(dr + 28, 0x5F18)
+    c.wb(0x02401000 + 0x6000, bank); saved = []
+    c.stubs[0x0608DF90] = lambda cpu: (saved.append(cpu.read_bytes(cpu.r[6], cpu.rl(cpu.r[5] + 28))), cpu.r.__setitem__(0, 0))
+    c.call(csym['sf3x_hook_write'], 0, dr, buf, 0)
+    c.stubs[0x0608E00C] = lambda cpu: (cpu.write_bytes(cpu.r[6], saved[0]), cpu.r.__setitem__(0, 0))
+    c.call(csym['sf3x_hook_read'], 0, dr, back)
+    r = bytes(c.read_bytes(back, 0x210))
+    return r[0x10B], int.from_bytes(r[4:8], 'big') == sum(r[8:8 + 0x200])
+cb = {b: complete_back(b) for b in (0, 1)}
+ok(cb == {0: (1, True), 1: (0, True)}, f'completed save read back: bank -> (+0x10B, checksum holds) {cb}')
 lits = all(v[2] == (0x20A, 0x0608B938) for v in sd.values())
 want = {0: 0x20A + 6, 1: 0x1306, 2: 0x1406, 3: 0x1506}
 num = {0: '3', 1: '1', 2: '2', 3: 'PD'}
@@ -1014,6 +1031,43 @@ pl = {hex(k): read_msg(k) for k in (0x1306, 0x1359, 0x143E, 0x1445, 0x1501)}
 ok(pl == {'0x1306': 'Central Saraband', '0x1359': 'Quonus HQ', '0x143e': 'Balsamo', '0x1445': 'Balsamo Republic HQ',
           '0x1501': 'Sleepy Wise Man'} and read_msg(0x15FF) == read_msg(0x20A),
    f'place names from the bank data files (version 11): {pl}; a scene beyond the PD\'s table -> message 0x20A')
+
+# 42. Finished scenarios (build 62, cart/banks.c finished): Continue on a completed S1 record loads S1's
+#     scene 160 in bank 1; that becomes S2's new-game portal with characters 0-19 (records and force
+#     nibbles) as the S1 game left them, the shared outcomes kept (S2's cleared), flag 0x160 set and +0xFF
+#     clear; S2's own start joins Medion. A bank's own title (scene 2) is S3's title (bank 0, 0.1)
+def finished_run(bank, scene, entry):
+    # Gabriel's room, where Continue reads the record: the field state with X033 at 0x06078000 (its
+    # set-class, which the cart copy's rows reach through sf3x_set_class33)
+    c = fresh(4); c.wl(0x060367F4, 0x02400000); g_ = c.rl(0x0602A054); loads_ = []
+    c.write_bytes(0x06078000, open(os.path.join(OUT, 'X033.BIN'), 'rb').read())
+    for ln in open(os.path.join(OUT, 'X033.BIN.DFR'), encoding='utf-8'):
+        f = ln.split(';')[0].strip().split(',')
+        if len(f) == 3 and f[1]: c.write_bytes(0x06078000 + int(f[0], 16), bytes.fromhex(f[2]))
+    for b_, (t_, f_) in enumerate((('S1bank', '_SB0000.BIN'), ('S2bank', '_2B0000.BIN'), ('PDbank', '_PB0000.BIN')), 1):
+        c.write_bytes(0x02700000 + 0x10000 * b_, open(os.path.join(W_, 'port', t_, 'mod', f_), 'rb').read())
+    c.stubs[0x0602CE78] = lambda cpu: (loads_.append((c.rb(0x02401000 + 0x6000), c.rw(g_ + 0x10), c.rw(g_ + 0x12))), cpu.r.__setitem__(0, 0))
+    c.wb(0x02401000 + 0x6000, bank); c.wl(0x02560D00, 0xFFFFFFFF); c.wl(0x02560D04, 0); c.wb(0x02401000 + 0x6030, 1)
+    for i in range(20): c.wb(c.call(0x0602A084, i) + 0x40, 0x5A ^ i)          # marks in S1's records
+    c.write_bytes(0x06030FA0, bytes([0x11] * 10) + bytes(20))                 # 0-19 in force 1, the rest none
+    for f in (0x412, 0x831): c.call(0x0602A09C, f)
+    c.call(0x0602A0A8, 0x160); c.wb(g_ + 0xFF, 1)
+    c.ww(g_ + 0x10, scene); c.ww(g_ + 0x12, entry); c.call(csym['scene_load'], 0)
+    fl = lambda n: c.call(0x0602A090, n) != 0
+    recs = all(c.rb(c.call(0x0602A084, i) + 0x40) == 0x5A ^ i for i in range(20))
+    nibs = bytes(c.read_bytes(0x06030FA0, 10)) == bytes([0x11] * 10)
+    medion = (c.rb(0x06030FA0 + 10) & 0xF)                                    # character 20 (Medion)
+    return loads_[-1], recs, nibs, medion, (fl(0x412), fl(0x831), fl(0x160)), c.rb(g_ + 0xFF), c.rb(g_ + 0x102), c.rl(g_ + 0x0C)
+bo_ = struct.unpack_from('>I', df, 0xF0)[0]
+nb_, npt_ = struct.unpack_from('>HH', df, bo_)
+pts = [struct.unpack_from('>BBHH', df, bo_ + 8 + 12 * nb_ + 8 * i) for i in range(npt_)]
+s2ng = next((b, sc, en) for b, fl_, sc, en in pts if b == 2 and fl_ & 1)
+fin = finished_run(1, 160, 10)
+ok(fin == (s2ng, True, True, 2, (True, False, True), 0, 2, 500),
+   f'completed S1 record -> S2 new game {s2ng}: (load, S1 records kept, nibbles kept, Medion force, '
+   f'flags 0x412/0x831/0x160, +0xFF, +0x102, gold) {fin}')
+ttl = [finished_run(b, 2, 1)[0] for b in (1, 2)] + [finished_run(0, 2, 1)[0]]
+ok(ttl == [(0, 0, 1), (0, 0, 1), (0, 2, 1)], f'a bank\'s own title -> S3\'s title (banks 1, 2; bank 0 untouched): {ttl}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

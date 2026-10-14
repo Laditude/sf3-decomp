@@ -94,6 +94,38 @@ leader.
 - **Play builds:** test portals stay in the list as dead entries (bank 0xFF), so the new-game
   portals keep their numbers in every build.
 
+## Finished scenarios (build 62)
+
+How the discs end (agent read of all four discs, 14 Oct 2026; addresses in `ENGINE_NOTES.md`):
+- **S1:** X1ENDING (scene 5) → X1AS_OKU 125.1 → X1Z_AS 122.1 (epilogue) → X1DREAM 4.3. Gabriel
+  asks to record the adventure, sets +0xFF, moves the game to scene 160 entry 10 ("COMPLETE") and
+  opens the save menu (X032 slot 9), then explains that the record carries on into Scenario 2, shows
+  the end logo and goes to scene 2.1 (the title). Scene 160 itself only says the record is finished.
+- **S2:** X1ENDING → X1HNEND 194.1 → X1DREAM 4.9: the same at scene 5 entry 10, "the record will be
+  used for the next adventure".
+- **S3:** X1ENDING → X1DREAM 1.9: the same at scene 2 entry 10; then the epilogue or the title.
+- **PD:** no completed record; its X1ENDING returns to its main menu.
+- **Imports:** S2's Begin offers to continue a completed S1 record: it copies S1's characters 0-19,
+  their force nibbles, gold and flags, sets 0x160 and skips the naming, the S1 questions and X033
+  slot 6. S3's offers S1/S2/S3 records (S2: characters 20-39 too, 0x161; S3: everything, a New
+  Game+, 0x162).
+
+In SF3Sync every save is S3's type (SFORCE33, 0xF331), so the scenario comes from the bank:
+- **Continue on a completed S1 record** (bank 1, scene 160) starts S2's new game in its own bank,
+  as S2's import would: characters 0-19 keep their records and force nibbles (Synbios's force as
+  the S1 game left it), the shared outcome flags stay (S2's and later cleared, as the select's S2
+  choice does), 0x160 is set (S3's X033 slot 6 then keeps S1's outcomes), and Medion's force gets
+  S2's start and 500 gold. No select, no quiz: the outcomes come from the record
+  (`cart/banks.c finished`).
+- **After the COMPLETE save** S1's code goes to scene 2.1, S1's own title and file menu. A scenario
+  bank's scene 2 is S3's title instead, so the menus are always S3's.
+- **A bank's completed record is not an S3 one:** reading it clears +0xFF (and fixes the game's
+  checksum), so S3's Gabriel never offers it as an S3 import and X032 doesn't draw "COMPLETE"
+  over the place name; the slot reads "Scen. 1 / COMPLETE" from the scene (`cart/save.c`).
+- Checked: test_states 42 and the read-back test; on unified65, S1's COMPLETE scene reached by warp
+  from Chris's S1 save: Gabriel's lines, the save, the end logo, S3's title; then Continue on that
+  record: S2's opening with Medion, Synbios's four still in force 1 at their S1 levels, 0x160 set.
+
 ## Found along the way
 
 - **Build 53 put the select in place of the title (fixed in build 54).** It took bank 0's scene 0
@@ -110,9 +142,9 @@ leader.
 ## Not done yet
 
 - Gold, items in storage and other new-game state stay S3's (500 gold) for every scenario.
-- Continue from a completed save (Chris, 14 Oct 2026): on the discs a completed S1 save starts S2
-  with S1's carry-over (and S2 into S3: X1DREAM's "continue your previous adventure?" import path,
-  which skips the naming and sets the scenario). In the merged game a completed S1/S2 save has to
-  start the next scenario in its bank properly (ROADMAP phase 1, saves).
+- A completed S2 record into S3 (S3's import copies characters 20-39, and 0-19 when the S2 game came
+  from S1, sets 0x161, then S3's opening without the questions): needs S2's end chain ported first
+  (rows 4-6 and 194 use the names bank X5JINMEI as their text bank, which the port skips), so no
+  completed S2 record exists yet. S3's own completed records keep S3's New Game+ import.
 - The PD's own new game (its opening and menu) is reached but not checked further.
 - Each scenario's opening and its first hours still need playing through (ROADMAP phase 1).
