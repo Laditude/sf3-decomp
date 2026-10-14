@@ -233,6 +233,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   loaded backdrop showed as the sky colour with black blocks and stray tiles (Chris, S1 battle 1);
   after an S3 scene it looked right by luck. SF3X build 59 sets the bit in RAM for S1 battles
   (`x006_map_view`). A combat's casting pose ripples the backdrop with the same per-line table.
+- (verified 14 Oct 2026) **Map header flags across discs** (Synival's converted MPDs, SF3Sync/Converted
+  MPDs, compared with the originals): his S1 conversions clear byte 0 bit 0x20 and set 0x08 on the 51
+  maps that had 0x20 (S1's "outdoor/backdrop" maps), clear 0x08 on the four S1 maps that had it
+  (NASU00, TNKA00, TORI00, SHIP2: an S1 meaning), turn HNSN00/Z_AS's 0xA7 83 into 0xCF 01, and clear
+  byte 1 bit 0x02 on every S1 and S2 map; he also moves streaming maps' models (chunk 1) to chunk 20.
+  Checked against native S1 (Chris's states): S1 keeps NBG0 in bitmap mode but **off** in every field
+  and battle-map view (only combat shows a backdrop), so setting 0x08 on S1 field maps is not needed;
+  SF3X sets it for S1 battles only (`x006_map_view`). Byte 1 bit 0x02 is tested by S3's X006 only
+  (light cache 0x0604739E/0x0604746C/0x060474FE/0x06047612, 0x06046930, 0x06047C26) and never by S1's
+  or S2's; toggling it on S1 maps changed neither the light cache nor a rendered S1 field (identical
+  frame), so SF3X leaves it.
 - (verified) **S1's combat scenery**: X014 0x0609216C(map, terrain): map 0xA7 (GDI.MPD) by terrain
   from 0x06097B70; Z_AS.MPD on terrain 1/12 -> 0x10C; else the pairs {u32 map file, u32 scenery} at
   0x06097A8C (28, -1 end); not listed -> 0x200 | terrain. Scenery n: 0x2nn -> X2ST(900 + nn) (table
