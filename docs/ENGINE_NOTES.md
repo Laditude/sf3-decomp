@@ -218,6 +218,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   {idle, walk}; scripts are {u16 frame, u16 time} pairs up to a command >= 0xF0. S1 has no HUD
   figures; its map sets sit in each battle's sheet (X*.CHR) under id 0xC8 + alias. A map set with a
   third animation (the walk again) works as a HUD set (tools/port/chpset.py).
+- (verified 14 Oct 2026) **Combat backdrop layer**: the backdrop is VDP2 NBG0, a 512 x 256 256-colour
+  bitmap at VRAM 0x60000 with palette 5 (CHCTLA 0x1012, MPOFN 3, BMPNA 5; SGL's register shadow at
+  GBR 0x060FFC00 + 0xC0). X007 loads it once at battle start (0x0605A20A-0x0605A228: X014 exports
+  background number 0x060882E8, entry 0x060882F4, load 0x06088300 -> 0x06090550: BTLENKEI entry,
+  palette, word-LZSS, DMA to 0x25E60000) but never sets the layer up; X014's register set-up
+  (0x06090788) has one caller, X046. The layer comes from the map: X006's display set-up (0x06045504,
+  from map init 0x06044126) puts NBG0 in that bitmap mode when the header's first byte has bit 0x08
+  (S3 0x06045720; in a field it then loads the map's own background chunk, chunk directory +0x8C,
+  0x06045A64; in a battle it leaves the layer to X007) and the frame function scrolls it with the
+  camera (0x06045BDE, per-line table at VRAM 0x59000). Every S2 and S3 battle map sets the bit; S1's
+  never do (S1's own combat code drew its backdrop), and 27 of S1's 33 battle maps are shared with
+  field scenes. From S1's fields NBG0 stays in tile mode (CHCTLA 0x1010, MPOFN 4, palette 0), so the
+  loaded backdrop showed as the sky colour with black blocks and stray tiles (Chris, S1 battle 1);
+  after an S3 scene it looked right by luck. SF3X build 59 sets the bit in RAM for S1 battles
+  (`x006_map_view`). A combat's casting pose ripples the backdrop with the same per-line table.
 - (verified) **S1's combat scenery**: X014 0x0609216C(map, terrain): map 0xA7 (GDI.MPD) by terrain
   from 0x06097B70; Z_AS.MPD on terrain 1/12 -> 0x10C; else the pairs {u32 map file, u32 scenery} at
   0x06097A8C (28, -1 end); not listed -> 0x200 | terrain. Scenery n: 0x2nn -> X2ST(900 + nn) (table
