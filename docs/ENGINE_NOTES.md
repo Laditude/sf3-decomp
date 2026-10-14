@@ -693,6 +693,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   SF3's bank-2 TONs hold one mixer, velocity, PEG and PLFO table each, then the voice, then samples.
   A layer's sample address only reaches its own bank's area: an offset into the 512 KB mirror plays
   silence and one wrapping past 1 MB plays noise (Beetle, 13 Oct 2026), so banks can't share samples.
+- (verified, 14 Oct 2026) **New game** (`NEW_GAME.md`): X033 slot 0 (0x0607807C) is S3's whole new-game
+  set-up: names, the initial-info rows (0x0607D4E6, 32 bytes each, ended by 0xFF), then gold 500,
+  scenario 3, config bytes, the stereo setting, joins 7/31/32/40/42 and leader 7. S1's X033 joins
+  nobody (its reset joins Synbios), S2's joins Medion (leader 0x14), the PD's 12 members. 1ST resets
+  the state at boot (0x06010260, before SF3X loads); the title runs as scene 0x2B and New Game goes on
+  to scene 0 entry 1 (X1OPMOV, then X1DREAM) without another reset; the title's load isn't one of
+  X002's hooked scene changes. **1ST's file loader (0x060124F4) always returns 16**, not the size:
+  sizes are in GFS's directory (0x06024610 {type, entries, array}; 12-byte records, +4 size).
+  Force values are flags 0x000-0x0EF (4 bits per character at 0x06030FA0); 0x06030DF0 is the
+  rare-items list.
 - (verified, 13 Oct 2026) **EFFECT.BIN overlays are linked per disc.** S3's and the PD's slot 22
   (Thanatos) are the same 18,098 bytes except 143 aligned words: 61 distinct work-RAM addresses
   (1ST functions and data, which moved between the discs) and MGCIRCLE.BIN's file id (S3 0x19C, PD

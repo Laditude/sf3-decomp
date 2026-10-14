@@ -12,7 +12,7 @@ files, so the conversion, retargeting and item renumbering carry them):
 """
 import os
 
-WIZARD = r'C:\SF3\Translation\SF3Translation\SF3PatchWizardV25.1\Patches'
+WIZARD = r'P:\Projects\Modding - SF3 Project\Translator\SF3Translation\SF3PatchWizardV25.1\Patches'
 
 SCENE_FIXES = {
     # (the Elbesem Orb fix, X1RINJIN's storage fallback, is the port's own: tools/port/port_scenes.py S1 items)

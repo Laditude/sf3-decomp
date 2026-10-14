@@ -31,7 +31,7 @@ Chris's plan (14 Oct 2026), with an assessment of builds 1-52 against it.
   was needed anyway: phase 1's "merged asset library" needs the 512 items and the merged roster.
   But phase 1 still has no front door.
 - **What phase 1 needs, in order:**
-  1. **Scenario select at new game:** S1, S2, S3 or PD, each starting in its own bank with its own
+  1. **Scenario select at new game** (done, build 53: `NEW_GAME.md`): S1, S2, S3 or PD, each starting in its own bank with its own
      opening scene and its own force, through a non-test portal. The campaign's hand-overs stay off
      in this mode. A "campaign" choice can come later (phase 5).
   2. **Each scenario playable end to end.** Per scenario, a checklist of every story scene and

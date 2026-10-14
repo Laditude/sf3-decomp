@@ -41,12 +41,11 @@ the compiled code.
 Test disc (what the TEST_*.csv sheets use): test roster, test portals, debug mode.
 
 ```
-python -I tools/build_unified.py "P:\Projects\Modding - SF3 Project\Work" "P:\Projects\Modding - SF3 Project\Work\images\unified45" --test-roster --debug-patch "C:\SF3\Translation\SF3Translation\SF3PatchWizardV25.1\Patches\Enable Debug Mode\GS-9203"
+python -I tools/build_unified.py "P:\Projects\Modding - SF3 Project\Work" "P:\Projects\Modding - SF3 Project\Work\images\unified45" --test-roster --debug-patch "P:\Projects\Modding - SF3 Project\Translator\SF3Translation\SF3PatchWizardV25.1\Patches\Enable Debug Mode\GS-9203"
 ```
 
-Play disc: the same without `--test-roster` and `--debug-patch`. Today that is S3 with every fix
-and extension, but nothing leads into S1, S2 or the PD yet: every portal in `campaign.json` is a
-test portal (`docs/ROADMAP.md`, phase 1).
+Play disc: the same without `--test-roster` and `--debug-patch`. New Game offers Scenario 1, 2, 3
+or the Premium Disc (build 53, `docs/NEW_GAME.md`).
 
 Steps run only when their output is missing; `--steps a,b,...` forces some again (`extract, xlate,
 retarget, port, scenes, music, sf3x, fixes, video, image`). After changing the cartridge code,
