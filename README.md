@@ -18,6 +18,11 @@ as it is from the player's wizard install (Edmund Redemption Scene; `--wizard`).
 **Shining the Holy Ark's music (optional).** With the player's Shining the Holy Ark disc, the build
 adds its 48 songs as new music ids 0x48-0x77 (sound test and future scenes; `tools/music/stha.py`,
 `docs/MUSIC_AUDIT.md` 4.4). Without that disc the step is skipped and nothing else changes.
+`docs/MUSIC_IDS.csv` lists every music id (source, length, where the scenes and battles use it);
+`emu/render_music.py` renders them from a built image to WAV files for listening.
+
+**Building and plans:** `docs/BUILDING.md` (how the disc is built, and the standalone builder
+SF3Sync should become), `docs/ROADMAP.md` (the five phases and where the work stands).
 
 ## Layout
 
