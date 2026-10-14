@@ -494,6 +494,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (verified) **Names in dialogue**: message code 0x11 P prints character P - 1's name from its record
   (so a scenario port must keep the records' names or rewrite the codes). Ids 0-59 have the same
   names on S2 and S3 except 0x1F, 0x28 and 13 S2 story names at 0x2B-0x3A (`PORT_S2.md` §12).
+- (verified, 14 Oct 2026) **X022 12 `join_force2(c1, c2)`** shows message 0x3A, which on S1/S2 names both
+  characters ("... and ... join the force!") and on S3 (where nothing calls it) only one; S1's opening
+  joins Masqurin and Grace with it. **X014's combat scenery** table (literal 0x060904A0) and model
+  tables can only be redirected while X014 is in memory: at a battle's start it often is not (cold
+  boot), so SF3X sets them from X014's scenery lookup (0x06090468) instead.
 - (verified) **Actor → portrait** (X002 slot 67, S3 0x0602B918): 0x800 | n → face n; actor 60 (the
   leader) → by +0x102: 1 → 0xF6, 2 → 0xF0, 3 → 0xB4 after battle 93, else 0xD9; character c ≤ 59 →
   **c + 60 × tier**, tier from X002 slot 37 (class byte +0x78: > 71 → 2, > 31 → 1, else 0); actor 61+

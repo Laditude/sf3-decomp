@@ -177,6 +177,7 @@ SOURCES = {
                stat_fixes=[(0x49, 0x3E, '0000', '1919'), (0xA4, 0x3E, '0000', '1919')]),   # the Kraken fix
 }
 X1BASE = 0x0605E000
+JOIN_TWO = 0x3A                 # shared message: "{name} the {class} and {name} the {class} join the force!" (X022 12)
 FLAG_FUNCS = {0x0602A090, 0x0602A09C, 0x0602A0A8}       # X002 slots 12-14 (test/set/clear flag), both discs
 KIND = {'chr': 'C', 'mpd': 'M', 'chp': 'P', 'x1': 'S', 'x5': 'T', 'file': 'F'}
 S3_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # the same, S3
@@ -551,6 +552,8 @@ def main():
         strings = [list(x) for x in t.strings[:fam_start]] + [list(x) for x in src.strings[fstart:]]
         for k in range(1, SRC['monsters']):             # monster names: the source's, as its bank's battles use
             strings[S3_MONSTER_NAMES + k] = list(src.strings[SRC['names'] + k])   # its monster ids and stats
+        if len(src.strings) > JOIN_TWO:                 # X022 12's two-character join: S3 never shows it, and S3's
+            strings[JOIN_TWO] = list(src.strings[JOIN_TWO])   # 0x3A names one; S1/S2's names both (Masqurin and Grace)
         shift = fam_start - fstart
         by_text = {}
         for k in range(fam_start - 1, 0, -1): by_text[tuple(t.strings[k])] = k
