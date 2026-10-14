@@ -145,7 +145,8 @@ not handled yet.
   S1's story flags). No S1 field scene calls the stub any more. Seen on the screenshots: X1HOME and
   X1HEYA1 had purple/pink tints: S3 adds a per-map light tint from header word 3, which S1 never
   used (47 S1 maps hold other values there); fixed with `mpd.zero_tint` (compared with S1 running
-  natively, `ENGINE_NOTES.md` map light ramp). X1RAIL1 was black at frame 480: it opens with the
+  natively, `ENGINE_NOTES.md` map light ramp). Battle maps came out dark (S1 battle 1): S3's back-light step for header
+  byte 0 bit 0x20, which 51 S1 maps set and S1's engine ignores; cleared by `mpd.clear_backlight` (build 57). X1RAIL1 was black at frame 480: it opens with the
   "Chapter 2" title card (frames ~350-650), as natively.
 - **Native S1 reference** (scratchpad `s1boot.py`, `s1jump.py`): the translated S1 disc boots in
   Beetle; a new game reaches scene 38 → 39; scenes are entered as in S3's debug jump (game state

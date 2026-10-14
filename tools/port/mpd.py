@@ -79,6 +79,22 @@ def zero_tint(d):
     return bytes(d), True
 
 
+BACKLIGHT = 0x20                    # header byte 0: S2/S3's light mode bit (S3 X006 0x060466AC)
+
+
+def clear_backlight(d):
+    """S2's and S3's per-vertex light (S3 X006 0x06046660, used by slot 11's light cache 0x0604716C)
+    takes an extra step when bit 0x20 of the header's first byte is set: vertices facing away from the
+    light (angle beyond 0x3FFF) get a lower index; on S1's battle 1 map (header 0x27) that puts every
+    vertex of the cache at 0, the darkest ramp entry. S1's X006 (0x0604850C) has no such step and never
+    tests the bit, yet 51 of S1's 109 maps set it. Cleared, S3's cache for S1 battle 1 equals S1's own
+    (both engines' builders run in sh2emu on their states, 14 Oct 2026). -> (bytes, changed)"""
+    pp, h = header(d)
+    if not d[h] & BACKLIGHT: return bytes(d), False
+    d = bytearray(d); d[h] &= ~BACKLIGHT & 0xFF
+    return bytes(d), True
+
+
 CHUNKS = 0x2000                     # chunk directory: {u32 address (file at 0x00290000), u32 size} per chunk
 
 

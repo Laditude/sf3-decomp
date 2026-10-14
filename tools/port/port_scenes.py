@@ -15,9 +15,9 @@ Per row, from the S2 disc (the player's) and the S3 disc:
                 the ported bank; loads that feed X002's flag functions are never touched
   text (X5)   the bank rebuilt in S3 layout (tools/text/x5port: S3's shared messages + the bank's
               dialogue at the S3 family start)
-              - file loads: every call to a 1ST file loader goes to an SF3X thunk instead (cart/hooks.s
-                port_load, 0x02431200 + 8 * loader), which turns the S2 file id in r4 into the merged
-                disc's id through the port map; ids in the scene stay S2's (retarget's module-id
+              - file loads: every call to a 1ST file loader (and to X039's voice player) goes to an SF3X
+                thunk instead (cart/hooks.s port_load, 0x02431200 + 8 * loader), which turns the S2 file
+                id in r4 into the merged disc's id through the port map; ids in the scene stay S2's (retarget's module-id
                 rewrites are undone), so ids from data tables are covered too
   map (MPD)   header converted to S3 layout (mpd.py); CHR copied unchanged
   battle id   the row's third column (game state +0x18, non-zero = battle): kept; battle ids are one
@@ -118,7 +118,7 @@ SOURCES = {
                # battle header slots 37-40 (terrain rules) -> S1's X012 functions with their tables (PORT_S1.md §6)
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
-               names_bank=('X5ASPI_1.BIN', 0x137), charmap={}, map_tint=False,
+               names_bank=('X5ASPI_1.BIN', 0x137), charmap={}, map_tint=False, map_backlight=False,
                # new game: S1's reset starts X1OP101 (scene 0x26 entry 1) and joins Synbios (S1 X002
                # 0x06028E70(0), leader 0)
                new_game=dict(init=0x1D80, start=(0x26, 1), joins=(0,)),
@@ -183,6 +183,8 @@ KIND = {'chr': 'C', 'mpd': 'M', 'chp': 'P', 'x1': 'S', 'x5': 'T', 'file': 'F'}
 S3_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # the same, S3
 PORT_THUNKS = 0x02431200            # cart/hooks.s: + 8 * (8 * source + loader); source 0 = S2; entry 6: force list
 ENUM = 0x0602A0F0                   # X002 slot: list force members (mode, out), up to 126 with SF3X
+X039_PLAY = 0x060C0100              # X039 0: play a voice clip (r4 file id, r5 sector offset), every disc;
+                                    # thunk entry 7 (build 57: S1's five voice scenes streamed S3's file 0x145)
 S3_SHARED = {'X5JINMEI.BIN', 'ITEM_CG.DAT', 'DEBUG.FNT'}    # engine-wide data: S3's copy serves every scene
 COLS = ('location', 'x1', 'chp', 'x5', 'music', 'mpd', 'unknown', 'chr')
 S3_MONSTER_NAMES = 0x648
@@ -297,6 +299,8 @@ def redirect_loads(d, retarget_json, rep, name, thunk=0):
             struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * (8 * thunk + S3_LOADERS.index(v))); n += 1
         elif sz == 4 and v == ENUM:         # force list into a 60-entry stack buffer: the capped list
             struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * (8 * thunk + 6)); ne += 1
+        elif sz == 4 and v == X039_PLAY:    # voice clip from the source's VOICE.DAT: its id mapped too
+            struct.pack_into('>I', d, a_, PORT_THUNKS + 8 * (8 * thunk + 7)); n += 1
     for f in retarget_json.get('files', []):
         if f.get('status') == 'rewritten' and f.get('lit'):
             a_ = int(f['lit'], 16) - X1BASE
@@ -654,7 +658,7 @@ def main():
             for o_, r_, a_, v_, z_ in ol:
                 if r_ == 4 and v_ in sprite_ids and any(abs(o_ - q) < 0x200 for q in lpc): literal_ids.add(v_)
             for s_ in x5refs.scan_scene(orig, X1BASE, 2, len(by) + 2, SRC['curmsg']):
-                if s_['use'] == 'arg r4' and s_['target'] in SRC_LOADERS: literal_ids.add(s_['value'])
+                if s_['use'] == 'arg r4' and (s_['target'] in SRC_LOADERS or s_['target'] == X039_PLAY): literal_ids.add(s_['value'])
             if itm and iremap:                        # item ids (tools/port/items.py)
                 nt_ = items.remap_treasure(d, X1BASE, iremap)
                 ch_ = items.remap_sites(d, read(row['x1']), itm['base'], itm.get('sites', ()), x1n, iremap, itm.get('extra'))
@@ -681,6 +685,7 @@ def main():
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
         md, mf = mpd.model_chunk(mpd.to_s3(read(row['mpd'])))         # S1 streaming maps: what S1 copies to 0x060A0000
         if SRC.get('map_tint') is False: md = mpd.zero_tint(md)[0]    # S1's engine applies no header tint
+        if SRC.get('map_backlight') is False: md = mpd.clear_backlight(md)[0]   # nor the back-light step (S1 battle 1 dark)
         if mf and row['mpd'] not in flagged: flagged.add(row['mpd']); rep.append(f'{by[row["mpd"]]["name"]}: model table for 0x060A0000, {mf}')
         ids['mpd'] = put('mpd', row['mpd'], md)
         ids['chr'] = put('chr', row['chr'], read(row['chr']))

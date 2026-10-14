@@ -223,7 +223,9 @@ on: S2 reads S1's outcome flags under the same ids, S3 reads S1's and S2's, the 
 import copies them; S3's and the PD's new-game dream scene X1DREAM ("Would you prefer to remind me
 what happened in your previous adventures?", X5DREAM 0x96E-0x98F: "Did you save ...?", "Did you
 become allies with ...?", "Did you defeat Stella?") sets the same flags from yes/no answers and joins
-the characters asked about.
+the characters asked about. A new game from Gabriel's select (build 57, `NEW_GAME.md`) starts each
+story with no outcomes of its own or later stories: Synbios's with none, Medion's with S1's from his
+questions (or S2's own defaults), Julian's with X1DREAM's questionnaire.
 
 Found by classifying every flag call (X002 test/set/clear) in all four discs' scene files (the
 questionnaires X1DREAM and the PD's X1F3BKUP left out): an id set by one scenario and read by another
