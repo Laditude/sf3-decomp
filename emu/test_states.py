@@ -636,6 +636,29 @@ if sel:
        f'scenario select in Gabriel\'s room: {nch} choices, portals {[hex(x) for x in portals]}; No, Yes -> {second}; '
        f'third choice -> {third[2]} (want {want3}); none, then the first -> {again[0][-2:]} {again[2]}; title exit {title}; '
        f'loaded save {cont}')
+    # build 56: dream_ask (X1DREAM's call before its synchronicity question) asks first; a story other
+    # than S3's holds debug mode (0x06023A1E, the question's condition) back until the exit's sound
+    # command, S3's keeps it; the exit then asks nothing more
+    preps = []
+    c.stubs[0x06078048] = lambda cpu: (preps.append(1), cpu.r.__setitem__(0, 0))
+    def ask(debug, ans):
+        said.clear(); fades.clear(); preps.clear(); answers[:] = ans
+        c.wl(0x02560D04, 1); c.wl(0x02560D10, 0); c.wb(0x02401000 + 0x6030, 0)
+        c.ww(gs + 0x10, 0x2B); c.ww(gs + 0x12, 4); c.wb(0x06023A1E, debug)
+        c.call(csym['dream_ask'])
+        mid = (len(preps), list(said), c.rb(0x06023A1E), c.rl(0x02560D10))
+        n_said = len(said)
+        c.call(csym['dream_fade'], 0xF5)
+        return mid, (len(said) - n_said, list(fades), c.rb(0x06023A1E), c.rl(0x02560D10)), (c.rw(gs + 0x10), c.rw(gs + 0x12))
+    s3i = portals.index(0) if 0 in portals else None
+    first = ask(1, [0])
+    julian = ask(1, [1] * s3i + [0]) if s3i is not None else None
+    plain = ask(0, [0])
+    ok(first[0][:1] == (1,) and first[0][1] == [m0, m0 + 2] and first[0][2:] == (0, 0x101)
+       and first[1] == (0, [0xF5], 1, 0) and first[2] == (portals[0], 0)
+       and (julian is None or (julian[0][2:] == (1, 0) and julian[1][2:] == (1, 0) and julian[2] == (0x2B, 4)))
+       and plain[0][2:] == (0, 0) and plain[1][2:] == (0, 0),
+       f'select before the synchronicity question: first story {first}; S3 {julian}; no debug mode {plain}')
 else:
     ok(True, 'scenario select: none in this build')
 

@@ -423,6 +423,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x0601AF20) returns -1 without a GFS error when called right after the data file read on some
   timings (build 37's WRAM code layout hit it on every cold boot; build 36 never): every file past
   1300 then waits forever (the bank data load at boot hung). Retrying after a short pause works.
+  **(verified 14 Oct 2026) It can also hang inside GFS for good:** 1ST's CD queue processor
+  (0x06011CA0) runs from the VBlank handler and sends CD commands of its own on every pass (buffer
+  status through 0x0601A51C / 0x0601B2D0, Get Buffer Size 0x50), unless the queue's lock word
+  0x06021548 is set (it returns at once; 1ST's enqueue 0x06012238 sets it over its own GFS open and
+  close). One of those commands landing inside the main thread's directory read breaks its command
+  handshake: the read stops part way (one PVD sector, or 14-36 of the root's 62 sectors, left in a
+  partition) and GFS polls the status (0x0601B9E8) forever. Timing decides: Chris's unified54 boot
+  after a console reset; headless, 4 of 240 reset timings on unified54 (two of Chris's mid-game
+  states, reset 0-119 frames later; scratch `resetrepro.py`). Closing the queue's open files before
+  the read made it worse (6 of 22: they aren't the cause). Build 56 holds the lock over the read:
+  0 of the same 240. Rule: **main-thread GFS calls from SF3X code must hold 0x06021548.**
 
 - (verified) Stacks: master main stack just below 0x06100000 (frame waits at about 0x060FFAE0);
   slave stack top about 0x06002000 (idle at 0x06001DE8). SGL work area at 0x060FFC00 (GBR): matrix
@@ -457,7 +468,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   outcomes they pass on (S2 reads S1's flags 0x405-0x52D under the same ids, S3 S1's and S2's, the PD
   S3's 0xCF0/0xCF1). S3's new game (X1DREAM, rows 1, 2, 163) imports them from a save or asks yes/no
   questions (X5DREAM 0x970-0x98F) that set them and join characters (X002 0x0602A114). List and owners:
-  `CAMPAIGN.md`, Shared story outcomes.
+  `CAMPAIGN.md`, Shared story outcomes. **The questions are debug-mode only** (verified 14 Oct 2026,
+  X1DREAM 0x0605F37C): after the name entry X1DREAM asks 0x96E ("remind me what happened in your
+  previous adventures?") only while byte 0x06023A1E (debug mode) is set; otherwise it goes straight
+  to the farewell. X1DREAM 0x0605E3D8 turns debug mode on in Gabriel's room from a button code (pad
+  word 0x060214BA = 0x150; sets 0x06023AC2 too and plays effect 0x246). The same flag makes the
+  battle load play effect 0x200 once per unit placed and the CD queue print its state (1ST
+  0x06011D24), so builds with the Enable Debug Mode patch beep while battles load.
 - (code) S3 battle 12 (X1BTL312) keeps its own flags: 0xC47/0xC48 Edmund (unit 0x8E) fled / fell, 0xC49
   the escape (after-action: a unit at the exit with item 0xEB, the Mountain Map, in the active force),
   0xC4A the escape shown; before-turn (0x0605E294) plays "The army escapes the ruins" (0x9BB).

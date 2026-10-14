@@ -77,7 +77,9 @@ alternative is packing many small files into container files, which means changi
 `src/sf3x.c` `big_directory()`: SF3X's boot (X001 entry, after the cartridge is set up) checks the
 count the boot's init read (1ST stores it at 0x060243F0). If it is the full 1300 and a 4 MB cart is
 present, it points the directory header at a 4096-entry table at 0x227F0000 (top 48 KB of the
-cart) and calls 1ST 0x0601A8C8 (reset, load the root directory, set it current) again. Files the
+cart) and calls 1ST 0x0601A8C8 (reset, load the root directory, set it current) again, holding the
+CD queue's lock (0x06021548) so the queue's VBlank processor sends no CD command meanwhile (build
+56: without it a collision could stop the boot on "Now Loading" for good). Files the
 boot loads before that (1ST, X001, the data file) have low ids, which the 1300-entry table covers.
 Discs with fewer files are untouched. State words: 0x060367E8 = entries read, 0x060367E4 = first
 word of the last file (a check). **The merged disc therefore needs the 4 MB cartridge.**
