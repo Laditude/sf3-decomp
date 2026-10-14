@@ -31,6 +31,9 @@ def main():
     ap.add_argument('--frames', type=int, default=12000); ap.add_argument('--portal', type=lambda v: int(v, 0), default=0x1C8)
     ap.add_argument('--join', default='0,1,2,3,4,5,6,8,9,10,11,12'); ap.add_argument('--out', default='combat_out')
     ap.add_argument('--x014', help='S3 X014.BIN (default: WORK/S3/X014.BIN next to the image folder)')
+    ap.add_argument('--shots', type=int, default=3, help='combat scenes to capture')
+    ap.add_argument('--times', default='60,300', help='frames after a combat scene starts to capture')
+    ap.add_argument('--states', action='store_true', help='also save a state at each capture')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     x014 = a.x014 or os.path.join(os.path.dirname(os.path.dirname(a.image)), 'S3', 'X014.BIN')
@@ -52,6 +55,7 @@ def main():
                 p += 8 + ((ln + 7) & ~7)
         o = offsets(st); ad, n = o[('SH2-M', 'PC')]; return struct.unpack_from('<I', st, ad)[0]
     total = faults = 0
+    times = {int(x) for x in a.times.split(',')}
     for row in [int(x) for x in a.rows.split(',')]:
         h.load_state(base); h.run(2); go(row)
         combats, in_c, first, fault, shots = 0, False, None, None, []
@@ -69,8 +73,9 @@ def main():
                 if c and not in_c:
                     combats += 1; shots.append(f)
                     if first is None: first = f
-                if shots and len(shots) <= 3 and f in (shots[-1] + 60, shots[-1] + 300):
+                if shots and len(shots) <= a.shots and f - shots[-1] in times:
                     h.screenshot(os.path.join(a.out, f'r{row}_combat{len(shots)}_{f - shots[-1]}.png'))
+                    if a.states: h.save_state(os.path.join(a.out, f'r{row}_combat{len(shots)}_{f - shots[-1]}.state'))
                 in_c = c
             if f % 50 == 0 or f == a.frames - 1:
                 pc = mpc()

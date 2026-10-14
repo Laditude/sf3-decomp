@@ -164,7 +164,8 @@ change), it goes to the other scenario instead. Either a fixed place (`go`: bank
 as this scenario's resume point, so each scenario carries on where it stopped. Each hand-over fires
 once (done bits and resume points are in the persistent block, saved with the game). Data:
 `campaign.json` `handovers`; code: `cart/banks.c` (`scene_load`, before portals). Leader, scenario
-bytes, flags, gold and storage follow the bank as for portals (`BANKS.md`).
+bytes, flags, gold and storage follow the bank as for portals (`BANKS.md`). Gold and storage are per
+force until Scenario 3, then one purse (build 58, `FORCE_CONTEXT.md`).
 
 The first ones (campaign rows 1-20):
 

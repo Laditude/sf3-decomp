@@ -77,6 +77,14 @@ silently (S3 does it for Julian and Gracia).
   the game). Force value f uses store f unless bound to another; after `store_merge()` all share
   store 0 (gold added, item counters added). The game's gold and storage always belong to the
   controlled force: they are swapped on every scene load, bank change and context call.
+- **One purse from Scenario 3 on** (build 58, Chris: gold not shared between forces until S3):
+  `cart/banks.c scene_load` calls `store_merge()` on the first story scene in S3's bank (bank 0; not
+  the title, Gabriel's room or a pending new game). Through S1 and S2 (and the campaign's S1/S2
+  interleave) each force keeps its own gold and storage; a Julian game merges as S3's opening loads,
+  the campaign when it enters S3, an older S3 save on its next scene. S3's own game has one gold
+  value for all three forces, so without the merge its Remotest switches would find Synbios's and
+  Medion's stores empty. Checked: test_states 17b; cold boot unified60 (Julian: merged after the
+  opening loads; Synbios: not merged).
 - **Context:** `ctx_push()` / `ctx_pop()` (4 deep: leader, scenario/force bytes, every force value,
   store bindings), `ctx_set(force, leader)`, `ctx_join(id, force)`, `store_bind(force, store)`.
   Scenes call them through SF3X's scene API table (`scenes/sdk/sf3.h`, fixed addresses
