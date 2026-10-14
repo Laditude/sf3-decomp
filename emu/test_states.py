@@ -971,5 +971,49 @@ ok(got == {0: True, 5: False, 6: False, 7: True} and x013[:6] == bytes.fromhex('
    f'PD X013: status 0x40 by movement type {got}; spell 68 -> {x013.hex()}; Confuse tests {[hex(x) for x in conf]}; '
    f'+0x9A after snapshot (party 0, 7, 59; monster 0x80) {[hex(x) for x in nib]}')
 
+# 41. File menu save slots (build 61, cart/save.c sf3x_slot_draw): reading a save notes its scenario bank
+#     under its file name (a save written and read back through sf3x_hook_write / sf3x_hook_read); the
+#     slot draw (X032 0x0608B948) then names a bank 1-3 save's place from the bank's virtual place names
+#     (0x1300 + 0x100 (bank - 1) + scene: names block range 5, from the source disc) and its scenario
+#     ("1", "2", "PD"); S3's saves keep message 0x20A + scene and "3"; X032's literals come back after
+def slot_draw(bank, scene=6, name=b'SHINING3_01'):
+    c = fresh(5); c.wl(0x060367F4, 0x02400000)
+    c.write_bytes(0x06088000, open(os.path.join(OUT, 'X032.BIN'), 'rb').read())
+    buf, dr, back = 0x02600000, 0x02608000, 0x02610000
+    c.write_bytes(buf, bytes(0x5F18)); c.wl(buf + 8, 0xF331)
+    c.write_bytes(dr, name + bytes(1)); c.wl(dr + 28, 0x5F18)
+    c.wb(0x02401000 + 0x6000, bank)
+    saved = []
+    c.stubs[0x0608DF90] = lambda cpu: (saved.append(cpu.read_bytes(cpu.r[6], cpu.rl(cpu.r[5] + 28))), cpu.r.__setitem__(0, 0))
+    c.call(csym['sf3x_hook_write'], 0, dr, buf, 0)
+    c.wb(0x02401000 + 0x6000, 9)                       # the bank now (another game's) does not matter
+    c.stubs[0x0608E00C] = lambda cpu: (cpu.write_bytes(cpu.r[6], saved[0]), cpu.r.__setitem__(0, 0))
+    r = c.call(csym['sf3x_hook_read'], 0, dr, back)
+    rec, tab = 0x060FC100, 0x060FC000
+    c.write_bytes(rec, name + bytes(76 - len(name))); c.wb(rec + 70, 1); c.wb(rec + 71, 5)
+    c.ww(rec + 72, scene); c.ww(rec + 74, 0xF331); c.wl(tab, rec); c.wb(0x0609F9F4, 0)
+    seen = []
+    cstr = lambda a: bytes(c.read_bytes(a, 16)).split(b'\0')[0].decode('latin1')
+    for a in (0x06036848, 0x06036920, 0x060368E4, 0x0608BE4C): c.stubs[a] = lambda cpu: cpu.r.__setitem__(0, 0)
+    c.stubs[0x060368D8] = lambda cpu: (seen.append(cpu.r[4]), cpu.r.__setitem__(0, 0))
+    c.stubs[0x060368C0] = lambda cpu: (seen.append(cstr(cpu.r[4])), cpu.r.__setitem__(0, 0))
+    c.stubs[0x0603695C] = lambda cpu: (seen.append(('width', cpu.r[4])), cpu.r.__setitem__(0, 40))
+    c.call(csym['sf3x_slot_draw'], tab, 3)
+    return r, seen[2:], (c.rl(0x0608BB88), c.rl(0x0608BB90))   # after "Lv" and the class name
+sd = {b: slot_draw(b) for b in (0, 1, 2, 3)}
+lits = all(v[2] == (0x20A, 0x0608B938) for v in sd.values())
+want = {0: 0x20A + 6, 1: 0x1306, 2: 0x1406, 3: 0x1506}
+num = {0: '3', 1: '1', 2: '2', 3: 'PD'}
+ok(lits and all(v[0] == 0 and v[1] == [('width', want[b]), want[b], 0x2D, num[b]] for b, v in sd.items()),
+   f'file menu slots: bank -> (read, place width/place/Scenario/number, literals after) {sd}')
+W_ = os.path.dirname(os.path.dirname(os.path.abspath(OUT)))       # the build's work folder (port/ banks)
+c = fresh(5)
+for b_, (t_, f_) in enumerate((('S1bank', '_SB0000.BIN'), ('S2bank', '_2B0000.BIN'), ('PDbank', '_PB0000.BIN')), 1):
+    c.write_bytes(0x02700000 + 0x10000 * b_, open(os.path.join(W_, 'port', t_, 'mod', f_), 'rb').read())
+pl = {hex(k): read_msg(k) for k in (0x1306, 0x1359, 0x143E, 0x1445, 0x1501)}
+ok(pl == {'0x1306': 'Central Saraband', '0x1359': 'Quonus HQ', '0x143e': 'Balsamo', '0x1445': 'Balsamo Republic HQ',
+          '0x1501': 'Sleepy Wise Man'} and read_msg(0x15FF) == read_msg(0x20A),
+   f'place names from the bank data files (version 11): {pl}; a scene beyond the PD\'s table -> message 0x20A')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
