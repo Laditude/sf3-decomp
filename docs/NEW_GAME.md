@@ -1,6 +1,7 @@
-# New game and the scenario select (SF3X build 53)
+# New game and the scenario select (SF3X build 54)
 
-Phase 1 of the roadmap: a new game can start any scenario on the one disc. Built 14 Oct 2026.
+Phase 1 of the roadmap: a new game can start any scenario on the one disc. Built 14 Oct 2026 (build
+53); the select moved to its proper place in build 54.
 
 ## How each disc starts a new game
 
@@ -25,25 +26,36 @@ gold 500, scenario 3 at +0x101/+0x102, button and config bytes +0xF5-+0x11E), th
 joins S3's starters (7 Julian, 31 Gracia, 32 Donhort, 40 Kate, 42 Edmund) and makes Julian the
 leader.
 
-**S3's title and New Game:** 1ST resets the state at boot (before SF3X loads) and the title runs as
-scene 0x2B. New Game doesn't reset again: it goes on to scene 0 entry 1 (X1OPMOV, the opening
-movie), then X1DREAM (the questionnaire). The other X032 calls of the reset are hooked by SF3X
-(`sf3x_hook_reset`).
+**S3's boot, title and New Game** (verified by cold boot, build 54):
+
+1. Boot: 1ST resets the state (before SF3X loads); scene 0 entry 0, then 0x2B entry 4 (X1HNSNOP)
+   as the attract, both loaded outside X002's scene loader (SF3X's `scene_load` doesn't see them).
+2. Start: scene 0 entry 1, **X1OPMOV, the title** ("PRESS START BUTTON"; its start event loops the
+   title picture and the attract until Start, then asks for exit 2).
+3. Start: scene 1 entry 1, **X1DREAM, Gabriel's room**. His lines, then X1DREAM calls the reset
+   (X002 slot 10, 0x0605EFB8) and the file menu (X032): Begin / Continue / Copy / Delete (Begin
+   first on an empty backup RAM).
+4. Begin: the reset has set scene 0x2B entry 4; X1DREAM goes on with Gabriel's new-game lines
+   (Fey, "the final hero", the hero's nature) and the **name entry** (Start = Done), then loads
+   0x2B.4 through X002's loader: X1HNSNOP entry 4, S3's opening (the ship).
 
 ## What SF3X does
 
 - **Scene select:** `scenes/scenario_select` (scene 174 on an Aspia castle room, S3 row 78) asks
-  Yes/No for Scenario 1, 2, 3 and the Premium Disc in turn. Scenario 3 goes to scene 0 entry 1 (S3's
-  own new game); the others go through new-game portals.
-- **Getting there:** `campaign.json` `scenario_select` (data file +0xE8). After boot or a reset
-  (`NEWGAME_PENDING`, cart scratch 0x02560D04) the first scene load is checked: if it is bank 0's
-  scene 0 entry 1, it becomes the select scene (`cart/banks.c scene_load`). Reading a save clears the
-  flag.
+  Yes/No for Scenario 1, 2, 3 and the Premium Disc in turn. Scenario 3 goes to scene 0x2B entry 4 (S3's
+  opening, where its new game was going); the others go through new-game portals.
+- **Getting there:** `campaign.json` `scenario_select` (data file +0xE8). The file menu's reset
+  (X1DREAM's call, hooked in build 54, and X032's two) sets `NEWGAME_PENDING` (cart scratch
+  0x02560D04); Continue reads a save, which clears it. With the flag set, bank 0's load of scene
+  0x2B entry 4 becomes the select scene (`cart/banks.c scene_load`): after Begin, Gabriel's lines
+  and the name entry. The S3 choice goes on to 0x2B entry 4.
 - **New-game portals:** `campaign.json` portals with `"new_game": true` (0x1CB S1, 0x1CC S2, 0x1CD
   PD; flag bit 0 of the portal record). After the bank switch, `bank_new_game` runs the cart copy of
   X033 slot 0 with its table pointer (pool word 0x0607831C) swapped for the bank's rows. It then
-  restores the bank's leader and scenario bytes, removes S3's five starters (X002 27, force 0) and
-  joins the bank's starters (S1: Synbios).
+  restores the bank's leader and scenario bytes, makes every character 0-59 leave the forces and
+  clears their force values (build 54: the file menu's reset has put S3's whole world there,
+  Synbios's and Medion's S3-era forces in forces 1 and 2), then joins the bank's starters (S1:
+  Synbios). Checked by cold boot: S1 starts with force values {Synbios: 1} only.
 - **The rows:** `tools/port/port_scenes.py` `new_game` per source disc writes them into the bank
   data (version 10, +0x48: {u16 start scene, u16 entry, u8 joins, 3 x 0, join ids padded to 4,
   rows, 0xFF}), converted for the merged roster. Left out: S2's spare Julian (id 7, used by the
@@ -56,6 +68,11 @@ movie), then X1DREAM (the questionnaire). The other X032 calls of the reset are 
 
 ## Found along the way
 
+- **Build 53 put the select in place of the title (fixed in build 54).** It took bank 0's scene 0
+  entry 1, read as "New Game's first scene", but that is X1OPMOV, the title. The select came up
+  at the first Start, before the file menu, so Continue was only reachable through the S3 choice,
+  and that choice dropped back onto the title. Found by the story runs (S3 sat on the title).
+
 - **Bank data was cut to 16 bytes on every cold boot (fixed in build 53).** `bank_boot` copied as
   many bytes as 1ST's file loader returned, and that loader (0x060124F4) always returns 16. So since
   build 23, on a cold boot, each ported bank's data held only its header. Monster stats, battle music
@@ -65,5 +82,8 @@ movie), then X1DREAM (the questionnaire). The other X032 calls of the reset are 
 ## Not done yet
 
 - Gold, items in storage and other new-game state stay S3's (500 gold) for every scenario.
+- Gabriel's new-game lines and the name entry are S3's and come before the choice (the names are
+  S3's characters'). Moving the select into X1DREAM, right after Begin, needs X1DREAM's script
+  changed.
 - The PD's own new game (its opening and menu) is reached but not checked further.
 - Each scenario's opening and its first hours still need playing through (ROADMAP phase 1).

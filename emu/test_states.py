@@ -606,6 +606,23 @@ if dets:
 else:
     ok(not any(h[0] == h[1] for h in hands), 'detours: none listed')
 
+# 30c. the scenario select (build 54): after New Game in the file menu (the reset hook sets cart 0x02560D04),
+#      S3's new-game scene (bank 0, 0x2B entry 4) becomes the select once and sets the single-scenario
+#      byte; the title (scene 0 entry 1) and 0x2B.4 without New Game load as they are
+sel = struct.unpack_from('>I', df, 0xE8)[0]
+if sel:
+    gs = c.rl(0x0602A054); c.wb(0x02401000 + 0x6000, 0); c.wl(0x02560D00, 0xFFFFFFFF)
+    def ng(pending, scene, entry):
+        c.wl(0x02560D04, pending); c.wb(0x02401000 + 0x6030, 0)
+        c.ww(gs + 0x10, scene); c.ww(gs + 0x12, entry); c.call(csym['scene_load'], 0)
+        return loads[-1][1:], c.rl(0x02560D04), c.rb(0x02401000 + 0x6030)
+    title, newg, plain = ng(1, 0, 1), ng(1, 0x2B, 4), ng(0, 0x2B, 4)
+    ok(title == ((0, 1), 1, 0) and newg == ((sel >> 16, sel & 0xFFFF), 0, 1) and plain == ((0x2B, 4), 0, 0),
+       f'scenario select: title with New Game pending {title} (want ((0, 1), 1, 0)); new game {newg} '
+       f'(want {((sel >> 16, sel & 0xFFFF), 0, 1)}); 0x2B.4 without it {plain}')
+else:
+    ok(True, 'scenario select: none in this build')
+
 # 31. S3 bug fixes (build 42): kill EXP tier step at class > 0x47 (+30); Elbesem Staff blunt sparks; boss
 #     rules only for enemy units; party resize never refills; the leader is put back in the active party;
 #     map-cursor mode from the action menu restores the sprite and the HUD face (the PD's fix)
@@ -690,6 +707,14 @@ c.stubs[0x060A9604] = lambda cpu: (seen.append(('first', cpu.r[0], cpu.r[4])), c
 c.r[0] = 70; r70 = c.call(hc, 0x1234); c.r[0] = 5; r5 = c.call(hc, 0x55)
 ok(seen == [('second', 280, 0x1234), ('first', 20, 0x55)] and (r70, r5) == (1, 2),
    f'hook dispatch: hook 70 -> second table, hook 5 -> first table: {seen}')
+# 32b. the built data file's second table (build 54: builds 51-53 put the music block's offset at +0xEC, so
+#      hooks 64 and up - the ruins rewards and the join-rule events - jumped through music data)
+sys.path.insert(0, os.path.join(SF3X, 'src')); from hooklist import HOOKS as _HOOKS
+dfb = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read(); ext = struct.unpack_from('>I', dfb, 0xEC)[0]
+got2 = [struct.unpack_from('>I', dfb, ext - 0x02431000 + 4 * k)[0] if 0x02431000 <= ext + 0x100 < 0x02431000 + len(dfb) else None
+        for k in range(64, len(_HOOKS))]
+want2 = [csym[n] for n, _, _ in _HOOKS[64:]]
+ok(got2 == want2, f'data file hooks 64-{len(_HOOKS) - 1}: +0xEC {ext:#x}; table {[hex(x) if x is not None else None for x in got2]} (want {[hex(x) for x in want2]})')
 
 # 33. S2 battle 69 (build 43, cart/rules.c): stand-in mapping for X012 0x06075AC0, the S1 characters'
 #     spell filter, the front-mode-7 sprite list, and the after-action check counting the player's side
@@ -795,11 +820,11 @@ c.call(csym['ruins_reward_s'], 3, 0x85); c.call(csym['ruins_reward_m'], 4, 21); 
 ok(got == [(0x0605E404, 3, lead), (0x0605E5A0, 4, 21), (0x0605E73C, 10, lead)],
    f'Ruins reward receiver: {[(hex(a), b, c_) for a, b, c_ in got]} (leader {lead})')
 
-# 39. New music (build 51, cart/boot.c music_tables): with a music block (data file +0xEC) the sound pump's
+# 39. New music (build 51, cart/boot.c music_tables): with a music block (data file +0xE4) the sound pump's
 #     four tables move to the cart with the game's entries first, and one group, tone, id-map run and
 #     volume per new id; the five 1ST pool words point at them. Skipped for builds without --music
 c = fresh(5); c.wl(0x060367F4, 0x02400000)
-df = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read(); mo = struct.unpack_from('>I', df, 0xEC)[0]
+df = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read(); mo = struct.unpack_from('>I', df, 0xE4)[0]
 if mo:
     n, first = struct.unpack_from('>HH', df, mo); ent = [struct.unpack_from('>HHB', df, mo + 4 + 6 * k) for k in range(n)]
     game = [c.rl(a) for a in (0x06012EE0, 0x06012EEC, 0x06012FC8, 0x06012FDC)]

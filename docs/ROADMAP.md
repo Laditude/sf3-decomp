@@ -34,9 +34,11 @@ Chris's plan (14 Oct 2026), with an assessment of builds 1-52 against it.
   1. **Scenario select at new game** (done, build 53: `NEW_GAME.md`): S1, S2, S3 or PD, each starting in its own bank with its own
      opening scene and its own force, through a non-test portal. The campaign's hand-overs stay off
      in this mode. A "campaign" choice can come later (phase 5).
-  2. **Each scenario playable end to end.** Per scenario, a checklist of every story scene and
-     battle in order (CAMPAIGN.md has the order), run headlessly where possible (scene smoke,
-     battle AI vs AI, scripted progress flags) and then by hand. Fix what blocks progress.
+  2. **Each scenario playable end to end** (in progress, build 54). Per scenario, a checklist of
+     every story scene and battle in order (CAMPAIGN.md has the order), run headlessly where
+     possible and then by hand. Fix what blocks progress. Headless: `emu/story_run.py` (cold boot,
+     dialogue, exits, AI battles with forced wins; it can't talk to NPCs or judge text and
+     portraits). By hand: Chris's S1 play found the NPC text, NPC portrait and battle-1 load bugs.
   3. **Openings, endings and transitions** inside each scenario: S1's ending clips are a
      placeholder; S2's ending isn't ported; S1/S2 openings aren't reachable.
   4. **Saves:** a save made in any bank loads back into that bank.

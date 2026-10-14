@@ -1,0 +1,256 @@
+"""Headless story run of one scenario (docs/ROADMAP.md phase 1): where does the story go, and where
+does it break?
+
+    python -I story_run.py IMAGE SCENARIO OUT_DIR [--frames 400000] [--work WORK] [--from N]
+                           [--ai 6000] [--stuck 9000] [--states]
+
+IMAGE: an image prefix (IMAGE.cue), build 54 or later. SCENARIO: s1, s2 or s3. The image is
+cold-booted, Begin taken in Gabriel's file menu (an empty backup RAM lists it first) and the scenario
+chosen in the select that follows (scenes/scenario_select). Then the run follows the game:
+
+- cutscenes and dialogue: confirm tapped every 40 frames;
+- battles (a scene whose row has a battle id): the force's units fight AI vs AI (record +0x96, as
+  combat_test.py); after --ai frames without the battle ending, every enemy on the field drops to
+  0 HP (a forced win), so the battle's aftermath is still followed;
+- field scenes where the player has control (the field menu opened on a confirm tap, and no new
+  message for 600 frames) or nothing new happens for --stuck frames: the run takes the scene's
+  exits as a player walking onto them would (an exit id written to the field state +4, so X002's
+  own warp rules and story guards apply), destinations not visited yet first; when no exit
+  moves the game on, it goes to the next story battle not yet played (the scenario's battle rows in
+  order), like the debug scene select. --from N starts by moving to story battle N (0-based).
+
+Logged per step: frame, scene and entry, the scene's file, battle id, leader, force size, what
+happened (moved on by itself, forced move, battle won by AI / forced, fault with PC). Writes
+OUT_DIR/story_<scenario>.md (the checklist with results), a screenshot per step and a log;
+--states also saves a state at every scene change (OUT_DIR/states), to replay a fault from there."""
+import os, sys, json, struct, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
+from libretro_host import Host
+from state_patch import offsets
+from iso import Iso
+
+MSG = 0x06023B04
+SELECT_SCENE, SELECT_Q = 174, {'s1': 0xA43, 's2': 0xA44, 's3': 0xA45}   # message ids on screen at each Yes/No
+BANK = {'s1': 1, 's2': 2, 's3': 0}
+CHARS, MONS = 0x06033BE0, 0x0602BAA0
+FIELD_MENU = 0x060304BB        # field state +0x0B: 1 while the field menu is open (only when the player has control)
+CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
+
+
+def scene_rows(image, work, bank):
+    """{scene: (file name, battle id)} of the bank's scene table"""
+    if bank == 0:
+        iso = Iso(image + ' (Track 1).bin'); ents = list(iso.walk()); by = {e['dirindex']: e['name'] for e in ents}
+        x2 = next(e for e in ents if e['name'] == 'X002.BIN'); d = iso.read(x2['lba'], x2['size'])
+        out = {}
+        for k in range(169):
+            r = struct.unpack_from('>8H', d, 0x57D0 + 16 * k)
+            out[k] = (by.get(r[1], '?'), r[2])
+        return out
+    tag = {1: 'S1', 2: 'S2', 3: 'PD'}[bank]
+    rows = list(json.load(open(os.path.join(work, 'port', f'{tag}bank', 'scenes.json'), encoding='utf-8'))['banks'].values())[0]['rows']
+    out = {}
+    for k, r in enumerate(rows):
+        n = r['note'].split('(')[-1].rstrip(')') if '(' in r['note'] else r['note']
+        out[k] = (n, int(r['chp'], 16))
+    return out
+
+
+def story_battles(rows, scenario):
+    """the story battles in order: rows whose file is X1BTL<scenario digit>nn, by battle id"""
+    pre = {'s1': 'X1BTL1', 's2': 'X1BTL2', 's3': 'X1BTL3'}[scenario]
+    lim = {'s1': 129, 's2': 229, 's3': 329}[scenario]
+    bs = [(k, f, b) for k, (f, b) in rows.items() if b and f.startswith(pre) and f[5:8].isdigit() and int(f[5:8]) <= lim]
+    seen, out = set(), []
+    for k, f, b in sorted(bs, key=lambda x: (int(x[1][5:8]), x[0])):
+        if f not in seen: seen.add(f); out.append((k, f, b))
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('image'); ap.add_argument('scenario', choices=['s1', 's2', 's3']); ap.add_argument('out')
+    ap.add_argument('--frames', type=int, default=400000); ap.add_argument('--work', default='P:/Projects/Modding - SF3 Project/Work')
+    ap.add_argument('--from', dest='start', type=int, default=None); ap.add_argument('--ai', type=int, default=6000)
+    ap.add_argument('--stuck', type=int, default=9000)
+    ap.add_argument('--states', action='store_true', help='save a state at every scene change (OUT/states)')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    bank = BANK[a.scenario]
+    rows = scene_rows(a.image, a.work, bank)
+    battles = story_battles(rows, a.scenario)
+    bram = os.path.join(a.out, 'bram')                  # empty backup RAM: Gabriel's menu offers Begin first
+    if os.path.isdir(bram):
+        for n in os.listdir(bram): os.remove(os.path.join(bram, n))
+    os.makedirs(bram, exist_ok=True)
+    h = Host(saves=bram); h.load_game(a.image + '.cue')
+    log = open(os.path.join(a.out, f'story_{a.scenario}.log'), 'w', encoding='utf-8')
+    def say(t):
+        print(t, flush=True); log.write(t + '\n'); log.flush()
+    def gs(): return h.r32(0x0602A054)
+    def scene():
+        g = gs()
+        return (h.r16(g + 0x10), h.r16(g + 0x12)) if 0x06000000 <= g < 0x06100000 else (None, None)
+    def mpc():
+        st = h.state_bytes()
+        if st[:7] == b'RASTATE':
+            p = 8
+            while p + 8 <= len(st):
+                t_, ln = st[p:p + 4], struct.unpack('<I', st[p + 4:p + 8])[0]
+                if t_ == b'MEM ': st = st[p + 8:p + 8 + ln]; break
+                p += 8 + ((ln + 7) & ~7)
+        o = offsets(st); ad, n = o[('SH2-M', 'PC')]; return struct.unpack_from('<I', st, ad)[0]
+    def force_size():
+        d = h.read(0x06030FA0, 32)
+        return sum(1 for i in range(60) if (d[i // 2] >> (4 if i & 1 else 0)) & 7)
+    def goto(s, e):
+        g = gs(); h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+    # boot: Start through the attract (0x2B.4) and the title (X1OPMOV, 0.1); in Gabriel's room (X1DREAM,
+    # 1.1) confirm through his lines and the file menu's first choice (Begin on an empty backup RAM),
+    # and Start + confirm through the name entry; then the select (build 54)
+    f, seen_select, dream = 0, False, False
+    while f < 30000:
+        sc, en = scene()
+        dream = dream or (sc, en) == (1, 1)
+        if sc == SELECT_SCENE:
+            seen_select = True
+            m = h.r32(MSG)
+            press = 0 if m == SELECT_Q[a.scenario] else 8             # B (Saturn A) = Yes, A (Saturn B) = No
+            h.buttons = {press} if f % 40 in range(20, 24) else set()
+        elif seen_select: break                                       # the choice took the game on
+        elif dream:                                                   # Start: the name entry's Done
+            h.buttons = {0} if f % 40 in range(20, 24) else {3} if f % 120 in range(80, 84) else set()
+        else:
+            h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
+        h.run(1); f += 1
+    if not seen_select: say('scenario select not reached'); return
+    say(f'# {a.scenario}: new game chosen at frame {f}; {len(battles)} story battles: ' + ', '.join(f'{fn} (row {k})' for k, fn, b in battles))
+    steps, last, since, in_battle, b_start, forced_win, next_b = [], None, 0, False, 0, False, 0
+    if a.start is not None:
+        next_b = a.start
+    done_battles = set()
+    shots = 0
+    visited, tried = set(), {}
+    def flag(n): return h.read(0x06030FA0 + (n >> 3), 1)[0] >> (n & 7) & 1
+    def next_exit(sc):
+        """(exit id, destination) of the scene's next untried open exit (warp table, header slot 2:
+        sections headed by the scene number, bits 14..9 zero; entries {entry 31..27, guard flag 26..15
+        (set = closed; 0x7FF/0xFFF none), exit id 14..9, scene 8..0}), unvisited destinations first"""
+        p = h.r32(0x0605E018)
+        if not 0x0605E000 <= p < 0x06068000: return None
+        cands, cur = [], None
+        for k in range(1000):
+            w = h.r32(p + 4 * k)
+            if w == 0xFFFFFFFF: break
+            if (w >> 9) & 0x3F == 0:
+                cur = w & 0x1FF
+                if cur == 0x1FF: break
+                continue
+            g, ex, dst = (w >> 15) & 0xFFF, (w >> 9) & 0x3F, w & 0x1FF
+            if cur == sc and ex not in tried.get(sc, set()) and (g in (0x7FF, 0xFFF) or not flag(g)):
+                cands.append((ex, dst))
+        cands.sort(key=lambda e: (e[1] in visited, e[0]))
+        return cands[0] if cands else None
+    def enemies(alive=True):
+        """records of the enemies on the field (+0x99 set, side +0x97 not 0), with HP if alive"""
+        out = []
+        for i in range(0x80, 0xBC):
+            r = MONS + 0xB0 * i
+            if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] != 0 and (h.r16(r + 0x82) or not alive): out.append(r)
+        return out
+    msgs, menu_at = set(), None
+    def tick(buttons):
+        """one frame; True when the game moved on (a new scene, or a message not seen in this scene)"""
+        nonlocal f
+        h.buttons = buttons; h.run(1); f += 1
+        m = h.r32(MSG)
+        if m not in msgs: msgs.add(m); return True
+        return scene() != last
+    while f < a.frames:
+        sc, en = scene()
+        cur = (sc, en)
+        if cur != last and sc is not None:
+            name, bid = rows.get(sc, ('?', 0))
+            g = gs()
+            step = dict(frame=f, scene=sc, entry=en, file=name, battle=bid, leader=h.read(g + 0x100, 1)[0],
+                        force=force_size(), how=steps[-1]['next'] if steps and 'next' in steps[-1] else 'start')
+            if steps: steps[-1].setdefault('result', 'moved on by itself')
+            steps.append(step)
+            say(f'frame {f}: scene {sc} entry {en} {name}' + (f' BATTLE {bid:#x}' if bid else '') +
+                f', leader {step["leader"]}, force {step["force"]} ({step["how"]})')
+            visited.add(sc); msgs = {h.r32(MSG)}; menu_at = None
+            if a.states:
+                os.makedirs(os.path.join(a.out, 'states'), exist_ok=True)
+                h.save_state(os.path.join(a.out, 'states', f'{len(steps):03d}_{sc}_{en}.state'))
+            last, since = cur, 0
+            in_battle = bool(bid); b_start = f; forced_win = False
+            if bid:
+                tried.clear()                                         # the story moved on: exits may lead elsewhere now
+                for i, (k, fn, b) in enumerate(battles):
+                    if k == sc: done_battles.add(i); next_b = max(next_b, i + 1)
+        moved = tick({0} if f % 40 in range(20, 24) else set())       # confirm: dialogue and battle menus
+        since = 0 if moved else since + 1
+        if moved: menu_at = None
+        elif not in_battle and menu_at is None and h.read(FIELD_MENU, 1)[0]: menu_at = f   # the field menu opened: the player has control
+        if steps and f - steps[-1]['frame'] == 240 and shots < 400:             # once the scene has faded in
+            h.screenshot(os.path.join(a.out, f'{a.scenario}_{len(steps):03d}_{sc}.png')); shots += 1
+        if in_battle and f % 30 == 0:
+            for i in range(60):
+                r = CHARS + 0xB0 * i
+                if h.read(r, 1)[0] and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0: h.write(r + 0x96, b'\x01')
+        if in_battle and not forced_win and f - b_start > a.ai and f % 300 == 0 and (en_ := enemies()):
+            for r in en_: h.write(r + 0x82, b'\x00\x00')
+            forced_win = True; since = 0
+            steps[-1]['forced_win'] = len(en_)
+            say(f'  frame {f}: forced win ({len(en_)} enemies to 0 HP)')
+        if f % 600 == 0:
+            pc = mpc()
+            if any(lo <= pc <= hi for lo, hi in CRASH) or not (0x06000000 <= pc < 0x06100000 or 0x02000000 <= pc < 0x02800000 or 0x00200000 <= pc < 0x00300000):
+                steps[-1]['result'] = f'FAULT, PC {pc:08X}'
+                say(f'  frame {f}: FAULT pc {pc:08X}'); h.screenshot(os.path.join(a.out, f'{a.scenario}_fault.png')); break
+        control = menu_at is not None and f - menu_at > 600
+        if since <= a.stuck and not control: continue
+        # the player has control, or nothing new for --stuck frames
+        if not in_battle:
+            took = False
+            while not took and (ex := next_exit(sc)) is not None:
+                tried.setdefault(sc, set()).add(ex[0])
+                for k in range(90): tick({8} if k % 30 in range(10, 14) else set())   # cancel: close the field menu
+                for k in range(60): tick(set())
+                h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', ex[0]))
+                for k in range(600):
+                    if tick(set()): took = True; break
+                if not took: h.write(h.r32(0x0602A06C) + 4, bytes(4))     # not taken: withdraw the request
+                if took or scene() != cur:
+                    steps[-1]['result'] = 'player control'
+                    steps[-1]['next'] = f'exit {ex[0]} (to scene {ex[1]})'
+                    say(f'  frame {f}: player control: took exit {ex[0]} toward scene {ex[1]}')
+                    took = True
+            menu_at = None
+            if took: since = 0; continue
+            if control and since <= a.stuck: continue                 # no exit led anywhere new: wait for --stuck
+        if next_b >= len(battles):
+            steps[-1]['result'] = 'stuck, no story battle left'; say(f'  frame {f}: stuck; all story battles visited'); break
+        k, fn, b = battles[next_b]
+        steps[-1]['result'] = ('battle did not end' if in_battle else 'stuck, no exit moved the game on')
+        steps[-1]['next'] = f'forced move to story battle {next_b + 1} ({fn})'
+        say(f'  frame {f}: {steps[-1]["result"]}: forced move to {fn} (row {k})')
+        h.screenshot(os.path.join(a.out, f'{a.scenario}_{len(steps):03d}_{sc}_stuck.png'))
+        next_b += 1; goto(k, 0); since = 0
+    steps[-1].setdefault('result', 'run ended')
+    h.close()
+    with open(os.path.join(a.out, f'story_{a.scenario}.md'), 'w', encoding='utf-8') as md:
+        md.write(f'# Story run: {a.scenario} ({os.path.basename(a.image)}, {f} frames)\n\n')
+        md.write('| # | Frame | Scene | Entry | File | Battle | Leader | Force | Reached by | Result |\n|---|---|---|---|---|---|---|---|---|---|\n')
+        for i, s in enumerate(steps):
+            res = s['result'] + (f'; forced win ({s["forced_win"]} enemies)' if 'forced_win' in s else '')
+            md.write(f'| {i + 1} | {s["frame"]} | {s["scene"]} | {s["entry"]} | {s["file"]} | {hex(s["battle"]) if s["battle"] else ""} '
+                     f'| {s["leader"]} | {s["force"]} | {s["how"]} | {res} |\n')
+        missing = [fn for i, (k, fn, b) in enumerate(battles) if i not in done_battles]
+        md.write(f'\nStory battles reached: {len(done_battles)} of {len(battles)}' + (f'; not reached: {", ".join(missing)}' if missing else '') + '\n')
+    print('wrote', os.path.join(a.out, f'story_{a.scenario}.md'))
+
+
+if __name__ == '__main__':
+    main()
