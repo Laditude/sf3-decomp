@@ -117,11 +117,21 @@ In SF3Sync every save is S3's type (SFORCE33, 0xF331), so the scenario comes fro
   choice does), 0x160 is set (S3's X033 slot 6 then keeps S1's outcomes), and Medion's force gets
   S2's start and 500 gold. No select, no quiz: the outcomes come from the record
   (`cart/banks.c finished`).
+- **Straight on (build 63, Chris):** on one disc there's no need to stop. Right after the COMPLETE
+  save Gabriel asks "Would you like to go on to Scenario 2 right away?" (`campaign.json` carry_on,
+  virtual message 0x1210). Yes: S2's opening at once, with the same carry-over as Continue. No: his
+  closing lines, the end logo and S3's title, and the record carries on later through Continue. The
+  ported S1 X1DREAM calls `cart/banks.c complete_ask` (scene API 9) in place of X032 slot 9, with his
+  talking flag in r4; its next six instructions branch to the scene's exit on Yes
+  (`port_scenes.py` S1 code_patches, checked against the bytes they replace).
 - **After the COMPLETE save** S1's code goes to scene 2.1, S1's own title and file menu. A scenario
-  bank's scene 2 is S3's title instead, so the menus are always S3's.
+  bank's scene 2 is S3's title instead (or S2's new game after a Yes), so the menus are always S3's.
 - **A bank's completed record is not an S3 one:** reading it clears +0xFF (and fixes the game's
   checksum), so S3's Gabriel never offers it as an S3 import and X032 doesn't draw "COMPLETE"
   over the place name; the slot reads "Scen. 1 / COMPLETE" from the scene (`cart/save.c`).
+- Checked (build 63): test 42b (Yes / No through scene_load, the three patches in the ported file);
+  unified67 from Chris's S1 save warped to S1's COMPLETE scene: the save, the question on screen, Yes
+  -> S2's opening; No -> the closing lines, the end logo, S3's title.
 - Checked: test_states 42 and the read-back test; on unified65, S1's COMPLETE scene reached by warp
   from Chris's S1 save: Gabriel's lines, the save, the end logo, S3's title; then Continue on that
   record: S2's opening with Medion, Synbios's four still in force 1 at their S1 levels, 0x160 set.

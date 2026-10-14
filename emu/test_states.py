@@ -19,6 +19,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SF3X, 'out', 'b13t0')
 STATES = sys.argv[2] if len(sys.argv) > 2 else 'P:/Projects/Modding - SF3 Project/Work/states'
 DISC = 'P:/Projects/Modding - SF3 Project/SF3Sync/GS-9203_V1.001.bin'
 CANARY = bytes([0xAB, 0xCD]) * 64
+X033_CART = 0x02580000                 # cart/boot.c x033_copy (build 63; 0x02442000 before)
 fails = 0
 _iso = Iso(DISC); _e = next(e for e in _iso.walk() if e['name'] == 'X011.BIN'); X011 = _iso.read(_e['lba'], _e['size'])
 
@@ -38,8 +39,8 @@ def x033_copy(c):
     x = bytearray(open(os.path.join(OUT, 'X033.BIN'), 'rb').read()[:0x5C90])
     df = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read(); r = struct.unpack_from('>I', df, 0x30)[0]
     while (n := struct.unpack_from('>H', df, r)[0]) != 0xFFFF:
-        struct.pack_into('>I', x, n, struct.unpack_from('>I', x, n)[0] - 0x06078000 + 0x02442000); r += 2
-    c.write_bytes(0x02442000, bytes(x))
+        struct.pack_into('>I', x, n, struct.unpack_from('>I', x, n)[0] - 0x06078000 + X033_CART); r += 2
+    c.write_bytes(X033_CART, bytes(x))
 
 
 def fresh(n):
@@ -1036,7 +1037,7 @@ ok(pl == {'0x1306': 'Central Saraband', '0x1359': 'Quonus HQ', '0x143e': 'Balsam
 #     scene 160 in bank 1; that becomes S2's new-game portal with characters 0-19 (records and force
 #     nibbles) as the S1 game left them, the shared outcomes kept (S2's cleared), flag 0x160 set and +0xFF
 #     clear; S2's own start joins Medion. A bank's own title (scene 2) is S3's title (bank 0, 0.1)
-def finished_run(bank, scene, entry):
+def gabriel_ctx():
     # Gabriel's room, where Continue reads the record: the field state with X033 at 0x06078000 (its
     # set-class, which the cart copy's rows reach through sf3x_set_class33)
     c = fresh(4); c.wl(0x060367F4, 0x02400000); g_ = c.rl(0x0602A054); loads_ = []
@@ -1047,6 +1048,9 @@ def finished_run(bank, scene, entry):
     for b_, (t_, f_) in enumerate((('S1bank', '_SB0000.BIN'), ('S2bank', '_2B0000.BIN'), ('PDbank', '_PB0000.BIN')), 1):
         c.write_bytes(0x02700000 + 0x10000 * b_, open(os.path.join(W_, 'port', t_, 'mod', f_), 'rb').read())
     c.stubs[0x0602CE78] = lambda cpu: (loads_.append((c.rb(0x02401000 + 0x6000), c.rw(g_ + 0x10), c.rw(g_ + 0x12))), cpu.r.__setitem__(0, 0))
+    return c, g_, loads_
+def finished_run(bank, scene, entry):
+    c, g_, loads_ = gabriel_ctx()
     c.wb(0x02401000 + 0x6000, bank); c.wl(0x02560D00, 0xFFFFFFFF); c.wl(0x02560D04, 0); c.wb(0x02401000 + 0x6030, 1)
     for i in range(20): c.wb(c.call(0x0602A084, i) + 0x40, 0x5A ^ i)          # marks in S1's records
     c.write_bytes(0x06030FA0, bytes([0x11] * 10) + bytes(20))                 # 0-19 in force 1, the rest none
@@ -1068,6 +1072,56 @@ ok(fin == (s2ng, True, True, 2, (True, False, True), 0, 2, 500),
    f'flags 0x412/0x831/0x160, +0xFF, +0x102, gold) {fin}')
 ttl = [finished_run(b, 2, 1)[0] for b in (1, 2)] + [finished_run(0, 2, 1)[0]]
 ok(ttl == [(0, 0, 1), (0, 0, 1), (0, 2, 1)], f'a bank\'s own title -> S3\'s title (banks 1, 2; bank 0 untouched): {ttl}')
+
+# 42b. Gabriel's question after S1's COMPLETE save (build 63, cart/banks.c complete_ask, called by the ported
+#      X1DREAM in place of X032 slot 9): entry 10, the save menu with +0xFF set, +0xFF cleared, the line 0x1210
+#      while his talking flag is up, Yes/No; Yes: the scene's exit to 2.1 becomes S2's new game with S1's
+#      force; No: S3's title. The ported X1DREAM holds the three patches
+def ask_run(yes):
+    c, g_, loads_ = gabriel_ctx(); talk = 0x060FC000; calls = []
+    c.stubs[0x0608806C] = lambda cpu: (calls.append(('save', c.rb(g_ + 0xFF), c.rw(g_ + 0x12))), cpu.r.__setitem__(0, 0))
+    c.stubs[0x060700E4] = lambda cpu: (calls.append(('say', c.rl(0x06023B04), c.rl(talk))), cpu.r.__setitem__(0, 0))
+    c.stubs[0x06068090] = lambda cpu: cpu.r.__setitem__(0, 0 if yes else 1)
+    c.stubs[0x060369D4] = lambda cpu: cpu.r.__setitem__(0, 0)
+    c.wb(0x02401000 + 0x6000, 1); c.wl(0x02560D00, 0xFFFFFFFF); c.wl(0x02560D04, 0)
+    c.wl(talk, 0); c.ww(g_ + 0x10, 160); c.wb(g_ + 0xFF, 1)
+    r = c.call(csym['complete_ask'], talk)
+    after = (c.rb(g_ + 0xFF), c.rl(talk))
+    c.ww(g_ + 0x10, 2); c.ww(g_ + 0x12, 1); c.call(csym['scene_load'], 0)
+    return r, calls, after, loads_[-1]
+ay, an = ask_run(True), ask_run(False)
+x1d = open(os.path.join(W_, 'port', 'S1bank', 'mod', '_SS01B2.BIN'), 'rb').read()
+pat = (x1d[0x1456:0x1458].hex(), x1d[0x1620:0x1624].hex(), x1d[0x145C:0x1468].hex())
+ok(ay == (1, [('save', 1, 10), ('say', 0x1210, 1)], (0, 0), s2ng) and an[0] == 0 and an[3] == (0, 0, 1)
+   and pat == ('d468', '0243132c', 'e40f20088901a09f00090009'),
+   f'after the COMPLETE save: Yes -> {ay}; No -> (answer {an[0]}, load {an[3]}); ported X1DREAM patches {pat}')
+
+# 43. HP per level (build 63, cart/battle.c x012_give_item): a unit placed holding an item with stat type
+#     0x20 gets max HP + level x value (to 9999) and full HP; giving the item it already holds again adds
+#     nothing; a character's bonus is taken back once the game is in another scene, a monster's isn't
+#     noted; X012's placement pool word goes through the hook
+c = fresh(5); c.wl(0x060367F4, 0x02400000); g_ = c.rl(0x0602A054)
+c.stubs[0x0602A204] = lambda cpu: cpu.r.__setitem__(0, 0)                  # the game's give-item itself
+row = c.call(0x0602BC48, 300); c.wb(row + 0x0E, 0x20); c.wb(row + 0x0F, 10)
+def unit(u, lv, mx):
+    r = c.call(0x0602A084, u); c.wb(r + 0x13, lv); c.ww(r + 0x10, mx); c.ww(r + 0x82, mx // 2); c.ww(r + 0x4A, 0)
+    return r
+hpl = lambda r: (c.rw(r + 0x10), c.rw(r + 0x82))
+c.write_bytes(0x02401000 + 0x6040, bytes(60)); c.ww(g_ + 0x10, 0x55)
+m = unit(0x80, 30, 500); c.call(csym['x012_give_item'], 0x80, 300); mon = hpl(m)
+c.ww(m + 0x4A, 300); c.call(csym['x012_give_item'], 0x80, 300); again = hpl(m)
+big = unit(0x81, 99, 9500); c.call(csym['x012_give_item'], 0x81, 300); cap = hpl(big)
+plain = unit(0x82, 30, 500); c.call(csym['x012_give_item'], 0x82, 0x54); none = hpl(plain)
+ch = unit(7, 20, 100); c.call(csym['x012_give_item'], 7, 300); chb = hpl(ch)
+noted = bytes(c.read_bytes(0x02401000 + 0x6040, 12))
+c.call(csym['hp_bonus_return']); same = hpl(ch)
+c.ww(g_ + 0x10, 0x56); c.call(csym['hp_bonus_return']); back = hpl(ch); left = bytes(c.read_bytes(0x02401000 + 0x6040, 6))
+x12 = {int(f.split(',')[0], 16) for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X012.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+ok(mon == (800, 800) and again == (800, 800) and cap == (9999, 9999) and none == (500, 250) and chb == (300, 300)
+   and noted[:6] == bytes([7, 0, 0, 0x55, 0, 200]) and noted[6:] == bytes(6) and same == (300, 300) and back == (100, 100)
+   and left == bytes(6) and 0x5130 in x12,
+   f'HP per level: monster L30 500 -> {mon}, again {again}; L99 9500 -> {cap}; other item {none}; character L20 100 -> {chb} '
+   f'noted {noted.hex()}, same scene {same}, next scene {back}; X012 pool word hooked {0x5130 in x12}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

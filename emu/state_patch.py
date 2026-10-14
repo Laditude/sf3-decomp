@@ -258,6 +258,30 @@ def sf3x_block_writes(out_dir, sf3x_bin, x002_rows, x011):
     return [(X001_BASE + 0x700, bytes(blk[0x700:])), (icons_addr, bytes(icons)), (rows_addr, bytes(rows))]
 
 
+X033_CART = 0x02580000      # cart/boot.c x033_copy (build 63; before, 0x02442000, which the data file may now reach)
+
+
+def x033_copy_writes(out_dir, df, image=None):
+    """the cart's copy of X033 (character set-up, level-ups) as cart_boot makes it: the resident X033
+    (the image's, with every patch; without an image the build's with SF3X's edits, which lacks the
+    fixes step's) with its internal pointers moved (relocation list at data file +0x30); a state keeps
+    the copy of the build that saved it, at that build's address"""
+    if image:
+        from iso import Iso
+        iso = Iso(image); e = next(e for e in iso.walk() if e['name'] == 'X033.BIN')
+        x = bytearray(iso.read(e['lba'], e['size'])[:0x5C90])
+    else:
+        x = bytearray(open(os.path.join(out_dir, 'X033.BIN'), 'rb').read()[:0x5C90])
+        dfr = os.path.join(out_dir, 'X033.BIN.DFR')
+        if os.path.exists(dfr):                 # the resident module the boot copies has SF3X's edits
+            for o, old, new in _dfr(dfr):
+                if o + len(new) <= len(x): x[o:o + len(new)] = new
+    r = struct.unpack_from('>I', df, 0x30)[0]
+    while (n := struct.unpack_from('>H', df, r)[0]) != 0xFFFF:
+        struct.pack_into('>I', x, n, struct.unpack_from('>I', x, n)[0] - 0x06078000 + X033_CART); r += 2
+    return [(X033_CART, bytes(x))]
+
+
 def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
     """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
     from iso import Iso
@@ -287,6 +311,7 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
     writes += class_shown_writes(blob, df, offs)   # record +0x72, as the game sets it after a load (build 15)
     writes += scene_table_writes(blob, df, offs)   # scene table on the cart, as cart/boot.c does at boot (build 18)
     writes += bank_data_writes(df, image)          # scenario banks' data files (build 23)
+    writes += x033_copy_writes(out_dir, df, image) # the cart's X033 copy, as cart/boot.c x033_copy (build 63: 0x02580000)
     gfs = ''
     if image:
         base, w, n = gfs_dir_writes(blob, image, offs); writes += w

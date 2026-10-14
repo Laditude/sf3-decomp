@@ -122,6 +122,19 @@ SOURCES = {
                # new game: S1's reset starts X1OP101 (scene 0x26 entry 1) and joins Synbios (S1 X002
                # 0x06028E70(0), leader 0)
                new_game=dict(init=0x1D80, start=(0x26, 1), joins=(0,)),
+               # build 63: after the COMPLETE save (X1DREAM 4.3, S1 0x060603CC; here S1 - 0xFE0) Gabriel asks
+               # whether to go on to Scenario 2 now (Chris, 15 Oct 2026): the save-menu call (X032 slot 9)
+               # becomes scene API 9 (cart/banks.c complete_ask: the save menu, +0xFF cleared, the question)
+               # with Gabriel's talking flag in r4; Yes branches to the scene's exit (scene 2.1, which
+               # scene_load turns into S2's new game), No goes on to the closing lines and the end logo
+               code_patches=[('X1DREAM.BIN', 0x0605F456, 'e20a', 'd468',
+                              "complete save: r4 = Gabriel's talking flag (pool 0x0605F5F8) for scene API 9 "
+                              '(it sets entry 10 itself)'),
+                             ('X1DREAM.BIN', 0x0605F620, '0608806c', '0243132c',
+                              'complete save: X032 slot 9 (save menu) -> scene API 9, complete_ask'),
+                             ('X1DREAM.BIN', 0x0605F45C, 'd36f6132e40f318ce0002100', 'e40f20088901a09f00090009',
+                              "complete save: Yes -> the scene's exit (0x0605F5A4: scene 2.1, exit 999); No -> "
+                              'the closing lines (+0xFF is cleared by complete_ask)')],
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11),
