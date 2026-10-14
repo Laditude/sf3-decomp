@@ -222,7 +222,7 @@ def thanatos_pd(s3, pd, out):
 
 
 # ---- the wizard's own patches, taken as they are where they work with SF3Sync unchanged -----------
-WIZARD = r'C:\SF3\Translation\SF3Translation\SF3PatchWizardV25.1\Patches'
+WIZARD = r'P:\Projects\Modding - SF3 Project\Translator\SF3Translation\SF3PatchWizardV25.1\Patches'
 # patch folder -> files: Edmund's redemption scene (S3 battle 12's before-turn handler: the ending's
 # trigger and cleared flags, and a win once the masked monk boss is gone, so Edmund can survive). It
 # uses battle 12's own flags (0xC49: the escape, set when the force carries the Mountain Map); the

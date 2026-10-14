@@ -1,0 +1,12 @@
+{
+  "note": "Scenario select (build 53, docs/NEW_GAME.md): a new game starts here (campaign.json scenario_select; cart/save.c sf3x_hook_reset) instead of S3's opening. Yes/No for each story in turn: Scenario 1 and 2 and the Premium Disc go through their new-game portals (the bank's own initial-info table and starting members, cart/banks.c bank_new_game), Scenario 3 to the scene its own New Game loads (scene 0 entry 1: X1OPMOV, then the dream). An Aspia castle room (S3 row 78) as the backdrop.",
+  "scene": 174,
+  "base": 78,
+  "actors": [],
+  "talk": [],
+  "text": "text.txt",
+  "sources": [
+    "events.c"
+  ],
+  "on_enter": "enter_select"
+}

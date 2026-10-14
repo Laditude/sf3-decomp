@@ -53,6 +53,10 @@ SOURCES = {
                stats=0x0C, prefix='_2', bank=2, thunk=0, fallback=62, music=0x0605D510,
                monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
                charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
+               # new game (bank data version 10, cart/banks.c bank_new_game): X033's initial-info table
+               # (32-byte rows, ended by 0xFF; SF3Tools), the start scene and entry, the members S2's
+               # X033 slot 0 joins at its end (Medion; the opening's script adds the rest)
+               new_game=dict(init=0x2EBE, start=(0x2E, 1), joins=(0x14,)),
                faces=dict(table=0x06075754, n=256, npc=0x0602CD14),   # X022 face files, X002 NPC faces
                # X007 (base 0x06054800): sprite alias, HUD figures, sprite sets; ENEMY*.CHP file ids
                gfx=dict(alias=0x0605D0D4, hud=0x0605CAD4, sets=0x0605CDD4, files=(0x80, 0x81, 0x82)),
@@ -115,6 +119,9 @@ SOURCES = {
                terrain=dict(module='X012', slots={37: 0x06070F4C, 38: 0x06070FF4, 39: 0x06071048, 40: 0x060710A8},
                             data=(0x0607B65C, 0x0607B91C)),
                names_bank=('X5ASPI_1.BIN', 0x137), charmap={}, map_tint=False,
+               # new game: S1's reset starts X1OP101 (scene 0x26 entry 1) and joins Synbios (S1 X002
+               # 0x06028E70(0), leader 0)
+               new_game=dict(init=0x1D80, start=(0x26, 1), joins=(0,)),
                # S1 engine functions S3 lacks, copied to the bank's cart data (transplant.py); other unmapped
                # calls into S1's libraries go to a stub that returns 0
                transplants=(('X008', 15), ('X008', 18), ('X002', 73), ('X022', 11),
@@ -151,6 +158,10 @@ SOURCES = {
                           actors={0x18: 0x18})),
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, fallback=0,
+               # new game: the PD's reset starts its opening X1HNSNOP (scene 0x0E entry 4); its X033 slot 0
+               # joins a 12-member roster at its end. Jane (59) is left out: her row's class 0x6B
+               # (Innovandal, the PD's 108th class) has no class on S3's engine
+               new_game=dict(init=0x5734, start=(0x0E, 4), joins=(0, 1, 6, 14, 20, 22, 30, 38, 7, 31, 49)),
                # battle ids: the PD's battles 1-3 (0x79-0x7B) are S1's too (its second visits); S1 keeps
                # them, the PD's move to free ids. Battle ids key the battle-won flags (0x380 + id, shared by
                # every bank: campaign.json), the rounds table (game state +0x120 + id & 0x7F), SF3X's battle
@@ -952,7 +963,7 @@ def main():
     # pairs (actors whose portrait is the source's own); version 6 (every bank) adds the combat scenery
     # (X014's stage and background per battle map; cart/banks.c scenery); version 7 the combat-model
     # pairs; version 8 the bank's own model files ({u16 first model, u16 count, u16 file ids})
-    head = 0x48; body = stats; offs = [head]    # version 9: header through +0x44 (shops)
+    head = 0x4C; body = stats; offs = [head]    # version 10: header through +0x48 (new game)
     n_music = len(pairs) // 2 - 1 if pairs else 0
     music_off = head + len(body) if pairs else 0; body += pairs
     al = hud = st = 0; fids = (0, 0, 0)
@@ -1024,11 +1035,32 @@ def main():
         shops_off = head + len(body)
         body += items.shop_block(ishops, 0x22700000 + 0x10000 * SRC['bank'] + shops_off)
         rep.append(f'shops: {sum(1 for l_ in ishops if l_ is not None)} {tag} shop lists')
+    ng_off = 0
+    ng = SRC.get('new_game')
+    if ng:                                          # version 10: new game ({u16 scene, u16 entry, u8 joins,
+        x33 = open(os.path.join(a.work, tag, 'X033.BIN'), 'rb').read()   # 3 x 0, ids padded to 4, rows)
+        rows_, skipped, o_ = b'', [], ng['init']
+        cm_ = SRC.get('charmap', {})
+        while x33[o_] != 0xFF:
+            r_ = bytearray(x33[o_:o_ + 0x20]); o_ += 0x20
+            c_ = r_[0]
+            if c_ in cm_.values() and c_ not in cm_: skipped.append(f'{c_} (an id the merged roster gives another character)'); continue
+            if r_[1] >= 0x6B: skipped.append(f'{c_} (class {r_[1]:#x})'); continue
+            r_[0] = cm_.get(c_, c_)
+            for k_ in range(6):                     # weapon, accessory, four items: the bank's item ids
+                w_ = struct.unpack_from('>H', r_, 4 + 2 * k_)[0]
+                if w_ and iremap: struct.pack_into('>H', r_, 4 + 2 * k_, items._fix(w_, iremap))
+            rows_ += bytes(r_)
+        joins_ = bytes(ng['joins']); joins_ += bytes(-len(joins_) % 4)
+        ng_off = head + len(body)
+        body += struct.pack('>HHBBBB', ng['start'][0], ng['start'][1], len(ng['joins']), 0, 0, 0) + joins_ + rows_ + bytes([0xFF] * 4)
+        rep.append(f'new game: start scene {ng["start"][0]} entry {ng["start"][1]}, joins {list(ng["joins"])}, '
+                   f'{len(rows_) // 0x20} initial-info rows' + (f'; left out: {", ".join(skipped)}' if skipped else ''))
     if tblob:
         if head + len(body) > TRANSPLANT_AT: raise SystemExit(f'bank data reaches {head + len(body):#x}: transplants at {TRANSPLANT_AT:#x}')
         body += bytes(TRANSPLANT_AT - head - len(body)) + tblob
-    hdr = struct.pack('>IIIIIII', 9, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
-    hdr += struct.pack('>IIIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off, shops_off)
+    hdr = struct.pack('>IIIIIII', 10, SRC['monsters'], head, music_off, al, hud, st) + struct.pack('>HHHH', fids[0], fids[1], fids[2], fid[g_hudfile] if g_hudfile else 0)
+    hdr += struct.pack('>IIIIIIIII', face_off, npc_off, lead_off, act_off, scen_off, models_off, mfiles_off, shops_off, ng_off)
     files[bdname] = b'SF3B' + hdr + body
     rep.append('bank data %s: %d monster stat records (%s X019), %d battle-music pairs, graphics %s, ENEMY files %s%s'
                % (bdname, SRC['monsters'], tag, n_music, 'yes' if gfx else 'no', fids, face_rep))
