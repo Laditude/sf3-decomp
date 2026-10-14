@@ -434,6 +434,12 @@ the song S3 plays as 0x07/0x08. S1's 0x10 is MURBFLD.SEQ, which has the same con
   at the title: 0x48, 0x4D, 0x6A load groups 31/36/65 and tones 12/17/46 and play (rms 600-1300 against
   SF3's 0x1D at 1,864). A/B of 0x4B with StHA's original 16-bit voices: average spectra correlate
   0.993 (0.86 / 0.62 an octave off), same level. Previews: `Work/music/preview/`.
+- **The list and the renders (14 Oct 2026):** `docs/MUSIC_IDS.csv` (`tools/music/music_list.py`):
+  all 129 ids (S3's 71 music ids, its 10 jingles, the 48 StHA ones) with source, tone file, volume,
+  length, loop, the scene rows that use each (S3 with location names, the S1/S2/PD banks' files)
+  and the battle-turn tables (which units' turns play it). `emu/render_music.py` cold-boots an
+  image with audio on and records each id to WAV (`Work/music/render/`: all 129 played, none
+  silent, each the id asked for).
 
 ## 5. Oddities found
 

@@ -1,0 +1,74 @@
+# Building SF3Sync
+
+How the disc is made today, and how it should be distributed (14 Oct 2026).
+
+## Why a standalone builder, not a patch-wizard patch
+
+The SF3Translation patch wizard applies a patch to **one** disc: per file, DFR byte edits (offset,
+old bytes, new bytes) and whole-file replacements. SF3Sync doesn't fit that model:
+
+- **It takes data from four or five discs.** S1, S2 and the Premium Disc are ported (scene files,
+  dialogue, monsters, models, items), S3 is the base, and Shining the Holy Ark gives music. A
+  wizard patch for the S3 disc would have to carry the other discs' data, which we don't distribute.
+- **It adds about 1,600 files and repacks the disc.** The movies' space is reused and track 1 is
+  rebuilt (`tools/disc/build_disc.py`). New files need fixed positions, because the game finds
+  files by their directory index.
+- **It has a build pipeline.** Ports, the scene compiler, SF3X (data file, cartridge code, module
+  edits), the fixes and the music conversion run in order, and later steps depend on earlier ones
+  (file ids, item numbers, scene numbers).
+
+A byte-level patch of the finished image (xdelta/BPS) has the same problem: it would contain the
+ported S1/S2/PD data.
+
+So SF3Sync is a **builder**. The player supplies their discs, and the builder writes a new disc
+image. The wizard is still used for one thing: the translated base discs, which SF3Sync requires.
+
+## What you need
+
+| | Notes |
+|---|---|
+| The four translated discs | Made with the SF3Translation wizard (V25.1): S1 `MK-81383 V1.001`, S2 `GS-9188 V2.000`, S3 `GS-9203 V1.001`, PD `6106979 V1.000`, each a single-track `.bin`. Paths: `tools/text/x5lib.py` `DISCS` (for now). |
+| The wizard install | `Patches\` is read for the bug-fix patches SF3Sync uses as-is (Edmund Redemption Scene) and the S1/S2 scene fixes (`tools/fixes/wizard.py`). |
+| Shining the Holy Ark (optional) | The USA disc image, for its music (`--stha`, default `SF3Sync\Shining the Holy Ark (USA).bin`). Skipped when absent. |
+| Python 3.10+ | No packages needed for the build (numpy only for some analysis scripts). |
+| A work folder outside the repository | Receives everything extracted from the discs. |
+
+The SH-2 toolchain is only needed to change SF3X's cartridge code: `patches/sf3x/bin/` holds
+the compiled code.
+
+## Building
+
+Test disc (what the TEST_*.csv sheets use): test roster, test portals, debug mode.
+
+```
+python -I tools/build_unified.py "P:\Projects\Modding - SF3 Project\Work" "P:\Projects\Modding - SF3 Project\Work\images\unified45" --test-roster --debug-patch "C:\SF3\Translation\SF3Translation\SF3PatchWizardV25.1\Patches\Enable Debug Mode\GS-9203"
+```
+
+Play disc: the same without `--test-roster` and `--debug-patch`. Today that is S3 with every fix
+and extension, but nothing leads into S1, S2 or the PD yet: every portal in `campaign.json` is a
+test portal (`docs/ROADMAP.md`, phase 1).
+
+Steps run only when their output is missing; `--steps a,b,...` forces some again (`extract, xlate,
+retarget, port, scenes, music, sf3x, fixes, video, image`). After changing the cartridge code,
+run `patches/sf3x/make_code.ps1` first: the build uses `bin/cart.bin` as it is.
+
+The result is `OUT.cue` with its tracks. In Beetle Saturn set Cartridge = Extended RAM (4MB). A
+real Saturn needs the 4 MB RAM cart too.
+
+## Making it standalone (proposed)
+
+1. **One entry point:** `sf3sync.py build --s1 S1.bin --s2 S2.bin --s3 S3.bin --pd PD.bin
+   [--stha StHA.bin] [--wizard Patches] --out SF3Sync.cue`. It replaces the hard-coded paths in
+   `x5lib.DISCS` and the work folder (a temporary folder by default), and runs the same steps in
+   play mode.
+2. **Check inputs first:** each disc's product code and version from its header, the files the
+   build reads (with sizes or hashes), and the wizard patches it needs. Report what's wrong before
+   doing anything.
+3. **Release package:** the repository's code and data (SF3X `bin/`, JSON configs, scene sources),
+   plus a packaged executable (PyInstaller) so players don't need Python. Optional extras can ship
+   as files the build adds: Chris's decision (14 Oct 2026) is that converted minor assets, such as
+   the converted Holy Ark music or PD portraits, may ship in releases. Converting doesn't change
+   who owns them, so that is a release-policy choice. The repository itself stays free of game
+   data.
+4. **Versioning:** the image names its build (SF3X build number and the repository commit) in a
+   file on the disc, and the title screen can show it.
