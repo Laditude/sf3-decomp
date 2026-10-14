@@ -11,6 +11,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - Module load addresses and roles: `MODULES.md`. Scene files (X1*.BIN) load at 0x0605E000; X012
   and X022 share 0x06070000 (battle library vs. cutscene library: only one is loaded at a time);
   X033 (0x06078000) overlaps X012, so scenes can use it in battle only inside a cutscene.
+- **SF3X's cartridge (4 MB, build 63)**, cached addresses (0x22xxxxxx is the cache-through mirror):
+  0x02400000 control; 0x02401000 persistent block (saved with the game, 32 KB: ext characters, force
+  nibbles, item counters, bank state 0x6000-0x6930 incl. HP-per-level bonuses at 0x6040, force stores
+  from 0x6910); 0x02409000 staged block of the last save read; 0x02411000 / 0x02421000 save scratch
+  A / B (64 KB each); **0x02431000 the data file** (header, cart code linked at 0x02431200, tables;
+  the room ends at 0x02450000: 124 KB, `src/sf3x.h STATIC_MAX`; the boot reads it from disc in 64 KB
+  pieces through work RAM 0x060A0000 with 1ST's partial load 0x06012510); 0x02450000 runtime area
+  (Reserves lists and face work, 0x02462200 vars, 0x02464000 rows, 0x02465000 colour LUT);
+  0x02470000 recolour cache (64 KB); 0x02480000 halved NPC portraits; 0x024A0000-0x02560000 face
+  blobs; 0x02560000-0x02564000 small scratch (0x02560D00 last scene, 0x02560D04 new game pending,
+  0x02560D10 carry-on answer, 0x02563C00 save-slot banks); 0x02570000 item rows (512 x 24);
+  0x02574000 music tables; **0x02580000 X033's copy** (character set-up and level-ups; build 63,
+  before at 0x02442000 inside the data file's room); 0x02600000 battle sheet tail (512 KB);
+  0x02710000-0x0273FFFF scenario banks 1-3's data files (64 KB each); 0x02766000 portrait load
+  buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
+  Free: 0x02586000-0x025FFFFF (X033's copy ends at 0x02585C90), 0x02680000-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
   0x060312A0), 0x7F at 0x06030EF0. SF3X keeps characters 60–126 on the cartridge
@@ -536,6 +552,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `cart/save.c sf3x_slot_draw` (hook 71) points the two literals at the bank's place names (virtual
   messages 0x1300 + 0x100 (bank - 1) + scene from the bank data file, `src/sf3x.c bank_place`) and
   "1" / "2" / "PD" for the call.
+- (code, build 63) **Item stat pairs and placement.** X002's stat recompute (0x0602AB00) walks an item's
+  four (stat type, value) pairs through a jump table for types 0-21 (0x0602AC1E; 1-3 add to attack,
+  defence, agility; 0x11 weapon spell, 0x12 weapon special) and skips higher types. No S3 item raises
+  HP. Max HP (+0x10) is a u16: 999 is only the characters' growth cap (X002 export 53); bosses such as
+  Taros hold thousands. X012's placement (0x06075040-0x06075146) applies the difficulty's attack/defence boosts,
+  then gives a unit its held item (placement record +16) with X002 0x0602A204 (0x060750F6) and sets
+  unit +0x4A to it (+18 -> +0x4C); a unit already holding one gets it again (0x0607511C); both calls
+  read pool word 0x06075130. SF3X's stat type 0x20 (HP per level) hooks there (`cart/battle.c`).
 - (code, 14 Oct 2026, agent read; build 62) **End of game and completed records.** Each disc's
   X1DREAM has an "entry > 2" path after the ending: Gabriel's lines, +0xFF = 1, scene = the COMPLETE
   scene entry 10, X032 slot 9 (the save menu, 0x0608806C), +0xFF = 0, more lines, then the title.
