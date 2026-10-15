@@ -86,3 +86,18 @@ through test portals in `patches/sf3x/campaign.json` (`test_recruit`: portal 0x1
 An Aspia castle room (S3 row 78) as scene 170 with an old soldier who asks to join; on Yes, Leon
 joins the force. Checked in the emulator (12 Oct 2026): the dialogue, the Yes/No choice, the join
 message and jingle, the flag and Leon's force membership.
+
+## Rooms with their own doors (build 65)
+
+A scene can be a room the player walks into through doors, on any map, as `hq_prison` is:
+
+| Key | Meaning |
+|---|---|
+| `entries` | arrival points: `id`, `x`, `y`, `z`, `angle` (`cam`, `cam2`, `flag` optional). An unknown entry id takes the first one |
+| `doors` | the map's exit regions that play the door sound (region k takes exit k) |
+| `rows` | one scene-table row each, all on this scene's files: `scene`, `of` (copy that S3 row's location, sprite sheet and music), `location`, `links` |
+| `links` | `{door, to: [scene, entry], from: [scene, exit]}`: door k leads to `to`; the `from` scene's exit is re-pointed to this row's entry k |
+| `row.mpd` | `"bank2:157"` names a ported scene's map by its bank and row |
+
+The `from` edits are checked 4-byte DFR edits of the game's own scene files, found by reading their
+warp tables. Door regions are the map's (its event grid), so a map's doors are used as they are.

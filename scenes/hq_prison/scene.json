@@ -1,0 +1,450 @@
+{
+  "note": "Build 65 (Chris, 14 Oct 2026): a room between each HQ's main room and its monster room, on S2's Saraband Prison map (S2 battle 21's; field scene 157, X1S_ROYA). Door 1 (event grid cell (28,31)) leads back to the HQ's main room, door 2 (cell (36,43)) to the monster room; the HQ's own two doors lead here (entries 1 and 2: S2's arrival points beside each door). Built on S3's blank field X1A_RM02 (row 79: no start event, actors, talk entries or warps). One row per HQ: the 13 town HQs (exits 2 and 10 of one scene) and the two flagships (deck exit 14 / dragon room exit 10). Empty for now: HQ actors are Chris's to plot.",
+  "base": 79,
+  "row": {
+    "mpd": "bank2:157"
+  },
+  "text": "",
+  "entries": [
+    {
+      "id": 1,
+      "x": 880,
+      "y": 0,
+      "z": 1008,
+      "angle": "0xC000"
+    },
+    {
+      "id": 2,
+      "x": 1200,
+      "y": 0,
+      "z": 1392,
+      "angle": "0x4000"
+    }
+  ],
+  "doors": [
+    1,
+    2
+  ],
+  "rows": [
+    {
+      "scene": 175,
+      "of": 53,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            53,
+            2
+          ],
+          "from": [
+            53,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            53,
+            10
+          ],
+          "from": [
+            53,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 176,
+      "of": 59,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            59,
+            2
+          ],
+          "from": [
+            59,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            59,
+            10
+          ],
+          "from": [
+            59,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 177,
+      "of": 64,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            64,
+            2
+          ],
+          "from": [
+            64,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            64,
+            10
+          ],
+          "from": [
+            64,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 178,
+      "of": 69,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            69,
+            2
+          ],
+          "from": [
+            69,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            69,
+            10
+          ],
+          "from": [
+            69,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 179,
+      "of": 81,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            81,
+            2
+          ],
+          "from": [
+            81,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            81,
+            10
+          ],
+          "from": [
+            81,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 180,
+      "of": 88,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            88,
+            2
+          ],
+          "from": [
+            88,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            88,
+            10
+          ],
+          "from": [
+            88,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 181,
+      "of": 92,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            92,
+            2
+          ],
+          "from": [
+            92,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            92,
+            10
+          ],
+          "from": [
+            92,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 182,
+      "of": 98,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            98,
+            2
+          ],
+          "from": [
+            98,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            98,
+            10
+          ],
+          "from": [
+            98,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 183,
+      "of": 106,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            106,
+            2
+          ],
+          "from": [
+            106,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            106,
+            10
+          ],
+          "from": [
+            106,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 184,
+      "of": 107,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            107,
+            2
+          ],
+          "from": [
+            107,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            107,
+            10
+          ],
+          "from": [
+            107,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 185,
+      "of": 116,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            116,
+            2
+          ],
+          "from": [
+            116,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            116,
+            10
+          ],
+          "from": [
+            116,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 186,
+      "of": 117,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            117,
+            2
+          ],
+          "from": [
+            117,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            117,
+            10
+          ],
+          "from": [
+            117,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 187,
+      "of": 118,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            118,
+            2
+          ],
+          "from": [
+            118,
+            2
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            118,
+            10
+          ],
+          "from": [
+            118,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 188,
+      "of": 44,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            44,
+            14
+          ],
+          "from": [
+            44,
+            14
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            46,
+            10
+          ],
+          "from": [
+            46,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "scene": 189,
+      "of": 110,
+      "links": [
+        {
+          "door": 1,
+          "to": [
+            110,
+            14
+          ],
+          "from": [
+            110,
+            14
+          ]
+        },
+        {
+          "door": 2,
+          "to": [
+            111,
+            10
+          ],
+          "from": [
+            111,
+            10
+          ]
+        }
+      ]
+    }
+  ]
+}
