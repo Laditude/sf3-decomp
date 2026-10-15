@@ -124,11 +124,23 @@ In SF3Sync every save is S3's type (SFORCE33, 0xF331), so the scenario comes fro
   ported S1 X1DREAM calls `cart/banks.c complete_ask` (scene API 9) in place of X032 slot 9, with his
   talking flag in r4; its next six instructions branch to the scene's exit on Yes
   (`port_scenes.py` S1 code_patches, checked against the bytes they replace).
+- **S2 -> S3 (build 64):** S2's Gabriel and ending scenes are ported (`PORT_S2.md`), with the same
+  question after S2's COMPLETE save ("go on to Scenario 3 right away?", 0x1211). Continue on a
+  completed S2 record (bank 2, scene 5) or Yes starts S3 as S3's import of an S2 record does
+  (`cart/banks.c s3_new_game`): S3's bank and X033's S3 set-up (rows, 500 gold, scenario 3, Julian's
+  starters and leadership), Medion's force kept (records and force values 20-39) and Synbios's (0-19)
+  when the game came from S1 (0x160), 0x161 set, Julian/31/32 in force 3, X033 slot 6 for its joins
+  (Synbios's S3-era force as reserves when the game didn't come from S1) with the game's own story
+  outcomes kept, then S3's opening (0x2B.4), no naming or questions.
 - **After the COMPLETE save** S1's code goes to scene 2.1, S1's own title and file menu. A scenario
   bank's scene 2 is S3's title instead (or S2's new game after a Yes), so the menus are always S3's.
 - **A bank's completed record is not an S3 one:** reading it clears +0xFF (and fixes the game's
   checksum), so S3's Gabriel never offers it as an S3 import and X032 doesn't draw "COMPLETE"
   over the place name; the slot reads "Scen. 1 / COMPLETE" from the scene (`cart/save.c`).
+- Checked (build 64): test 42c (both cases); unified69 from a record saved in S2's bank at 4.9:
+  S2's Gabriel, the save, the question on screen, Yes -> S3's opening on the flagship (Julian leads,
+  scenario 3), No -> his closing lines and S3's title; Continue on the completed S2 record -> S3's
+  opening.
 - Checked (build 63): test 42b (Yes / No through scene_load, the three patches in the ported file);
   unified67 from Chris's S1 save warped to S1's COMPLETE scene: the save, the question on screen, Yes
   -> S2's opening; No -> the closing lines, the end logo, S3's title.
@@ -152,9 +164,9 @@ In SF3Sync every save is S3's type (SFORCE33, 0xF331), so the scenario comes fro
 ## Not done yet
 
 - Gold, items in storage and other new-game state stay S3's (500 gold) for every scenario.
-- A completed S2 record into S3 (S3's import copies characters 20-39, and 0-19 when the S2 game came
-  from S1, sets 0x161, then S3's opening without the questions): needs S2's end chain ported first
-  (rows 4-6 and 194 use the names bank X5JINMEI as their text bank, which the port skips), so no
-  completed S2 record exists yet. S3's own completed records keep S3's New Game+ import.
+- S3's own completed records keep S3's New Game+ import (Gabriel's offer at Begin).
+- Not carried as the discs do: the S2 import's item sell-off and parked gold (SF3Sync keeps each
+  force's store; one purse from S3 on); S3's import also revives characters who were down and marks
+  them (flags 0xE00 + c): not done.
 - The PD's own new game (its opening and menu) is reached but not checked further.
 - Each scenario's opening and its first hours still need playing through (ROADMAP phase 1).

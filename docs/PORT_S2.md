@@ -388,7 +388,11 @@ renumbers warps or scenes, and writes all 206 S2 rows as bank 2 (a row not porte
     python -I smoke_scenes.py Work/images/s2bank <field state> <OUT patcher folder> WORK/port/S2bank/scenes.json --portal 0x1C2
 
 - **Ported:** 148 of the 153 non-battle rows (the 5 skipped use the special name bank X5JINMEI:
-  opening, dream, ending). 463 files added (directory 1649 entries: the 4 MB cart's 4096-entry table).
+  opening, dream, ending). **Build 64:** rows 4-6 (Gabriel's X1DREAM and the ending X1ENDING) are
+  ported too: `port_scenes.py text_blocks` treats X5JINMEI for those rows as a field bank whose
+  dialogue is Gabriel's block 0x44B-0x47B (moved to S3's 0x966, shift +1307; 16 message ids in
+  X1DREAM's code renumbered; X1ENDING uses none). S2's ending plays no movie files. Rows 2-3 (the
+  opening movie and logo) stay skipped: S3's title serves every bank. 463 files added (directory 1649 entries: the 4 MB cart's 4096-entry table).
 - **Smoke test** (`emu/smoke_scenes.py`): portal 0x1C2 from the S3 field state into bank 2, then each
   scene by its own S2 number, 480 frames with the confirm button tapped. **148 scenes, no crash, no
   missing file.** S2's opening scene 46 hands over to 47 by its own script. 130 end on a visible scene

@@ -1096,6 +1096,31 @@ ok(ay == (1, [('save', 1, 10), ('say', 0x1210, 1)], (0, 0), s2ng) and an[0] == 0
    and pat == ('d468', '0243132c', 'e40f20088901a09f00090009'),
    f'after the COMPLETE save: Yes -> {ay}; No -> (answer {an[0]}, load {an[3]}); ported X1DREAM patches {pat}')
 
+# 42c. S2 -> S3 (build 64, cart/banks.c s3_new_game): a completed S2 record (bank 2, scene 5) starts S3 in its
+#      bank at the opening (0x2B.4): Medion's force (records and nibbles 20-39) kept, Synbios's (0-19) only
+#      when the game came from S1 (0x160); 0x161 set; 7/31/32 in force 3; Julian leads, scenario 3; the
+#      game's S1/S2 outcome flags as they were (X033 slot 6 only joins)
+def s3_run(from_s1):
+    c, g_, loads_ = gabriel_ctx()
+    c.wb(0x02401000 + 0x6000, 2); c.wl(0x02560D00, 0xFFFFFFFF); c.wl(0x02560D04, 0); c.wb(0x02401000 + 0x6030, 1)
+    for i in range(40): c.wb(c.call(0x0602A084, i) + 0x40, 0x5A ^ i)
+    c.write_bytes(0x06030FA0, bytes([0x11] * 10) + bytes([0x22] * 10) + bytes(10))
+    for f in (0x412, 0x831): c.call(0x0602A09C, f)
+    for f in (0x45E, 0x52D): c.call(0x0602A0A8, f)                          # S1 defaults S3's slot 6 would set
+    (c.call(0x0602A09C, 0x160) if from_s1 else c.call(0x0602A0A8, 0x160)); c.call(0x0602A0A8, 0x161)
+    c.ww(g_ + 0x10, 5); c.ww(g_ + 0x12, 10); c.wb(g_ + 0xFF, 1); c.call(csym['scene_load'], 0)
+    fl = lambda n: c.call(0x0602A090, n) != 0
+    nib = lambda i: (c.rb(0x06030FA0 + (i >> 1)) >> ((i & 1) * 4)) & 0xF
+    kept = lambda a, b: all(c.rb(c.call(0x0602A084, i) + 0x40) == 0x5A ^ i for i in range(a, b))
+    return (loads_[-1], kept(20, 40), kept(0, 20), [nib(i) for i in (0, 7, 20, 25, 31, 32)],
+            (fl(0x161), fl(0x412), fl(0x831), fl(0x45E), fl(0x52D)), c.rb(g_ + 0x100), c.rb(g_ + 0x101), c.rb(g_ + 0x102), c.rb(g_ + 0xFF))
+s3a, s3b = s3_run(True), s3_run(False)
+ok(s3a[0] == (0, 0x2B, 4) and s3a[1] and s3a[2] and s3a[3] == [1, 3, 2, 2, 3, 3] and s3a[4] == (True, True, True, False, False)
+   and s3a[5:] == (7, 3, 3, 0) and s3b[0] == (0, 0x2B, 4) and s3b[1] and not s3b[2] and s3b[3][1:] == [3, 2, 2, 3, 3]
+   and s3b[4] == (True, True, True, False, False),
+   f'completed S2 record -> S3 opening: from S1 {s3a}; S2 only {s3b} (load, 20-39 kept, 0-19 kept, nibbles 0/7/20/25/31/32, '
+   f'flags 0x161/0x412/0x831/0x45E/0x52D, leader, scenario bytes, +0xFF)')
+
 # 43. HP per level (build 63, cart/battle.c x012_give_item): a unit placed holding an item with stat type
 #     0x20 gets max HP + level x value (to 9999) and full HP; giving the item it already holds again adds
 #     nothing; a character's bonus is taken back once the game is in another scene, a monster's isn't

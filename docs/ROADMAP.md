@@ -40,12 +40,13 @@ Chris's plan (14 Oct 2026), with an assessment of builds 1-52 against it.
      dialogue, exits, AI battles with forced wins; it can't talk to NPCs or judge text and
      portraits). By hand: Chris's S1 play found the NPC text, NPC portrait and battle-1 load bugs.
   3. **Openings, endings and transitions** inside each scenario: S1's ending clips are a
-     placeholder; S2's ending isn't ported; S1/S2 openings aren't reachable.
+     placeholder; S2's ending is ported (build 64: X1ENDING, X1HNEND, Gabriel's COMPLETE scene);
+     S1/S2 openings aren't reachable.
   4. **Saves:** a save made in any bank loads back into that bank; a completed S1 save started with
      Continue begins S2 with S1's carry-over, and a completed S2 save S3, as on the discs (Chris,
      14 Oct 2026; X1DREAM's import path asks "continue your previous adventure?"). **S1 -> S2 done in
-     build 62**, save slots name their scenario and place (build 61); S2 -> S3 waits for S2's ending
-     (its rows 4-6 and 194 aren't ported: the X5JINMEI text bank).
+     build 62**, save slots name their scenario and place (build 61); **S2 -> S3 done in build 64**;
+     both also straight on from Gabriel's question after the COMPLETE save (builds 63-64).
   5. **Unpromoted tables** from Chris's CSV.
   6. The rest of the bug-fix register and the PD A/B items (8-13).
 - **Then phase 2** sits on top of the scenario select: the modes are new-game options.

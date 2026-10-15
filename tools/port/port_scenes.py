@@ -51,6 +51,9 @@ S3_DISC = x5lib.DISCS['S3']
 SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
                stats=0x0C, prefix='_2', bank=2, thunk=0, places=0x1E5, fallback=62, music=0x0605D510,
+               # build 64: S2's Gabriel (X1DREAM, rows 4 and 5) and ending (X1ENDING, row 6) use the names bank
+               # X5JINMEI as their text bank; Gabriel's lines are its block 0x44B-0x47B
+               text_blocks={'X5JINMEI.BIN': (0x44B, 0x47C, (4, 5, 6))},
                monster_swaps=(71, 76, ((23, 0x0607BA11), (19, 0x0607BA19))),
                charmap={0x1F: 7, 0x28: 0x1F},      # S2's Julian and Gracia -> S3's (charmap.py)
                # new game (bank data version 10, cart/banks.c bank_new_game): X033's initial-info table
@@ -71,7 +74,17 @@ SOURCES = {
                # ids 0-19 in force 1; S2 wanted them benched (force value 9: S2 imported S1's force as
                # reserves), the unified roster has S1's force active or benched
                code_patches=[('X1BTL229.BIN', 0x06061876, '8d09', '8d00',
-                              'guest choice: force 1, active or benched (bt/s to the next instruction)')],
+                              'guest choice: force 1, active or benched (bt/s to the next instruction)'),
+                             # build 64: Gabriel after S2's COMPLETE save (X1DREAM 4.9, 0x0605F4D0) asks whether
+                             # to go on to Scenario 3 now, as S1's (cart/banks.c complete_ask, scene API 9)
+                             ('X1DREAM.BIN', 0x0605F53C, 'e20a', 'd465',
+                              "complete save: r4 = Gabriel's talking flag (pool 0x0605F6D4) for scene API 9 "
+                              '(it sets entry 10 itself)'),
+                             ('X1DREAM.BIN', 0x0605F700, '0608806c', '0243132c',
+                              'complete save: X032 slot 9 (save menu) -> scene API 9, complete_ask'),
+                             ('X1DREAM.BIN', 0x0605F544, 'd06c6102e40f318ce3002130', 'e40f20088901a0ad00090009',
+                              "complete save: Yes -> the scene's exit (0x0605F6A8: scene 2.1, exit 999); No -> "
+                              'the closing lines (+0xFF is cleared by complete_ask)')],
                # monster record fixes (record, field, old, new): the community "Kraken Support and Slow
                # Fix" (patch wizard; Kraken Head and Arm, +0x3E)
                stat_fixes=[(0xA4, 0x3E, '0000', '1919'), (0xA5, 0x3E, '0000', '1919')],
@@ -484,6 +497,11 @@ def main():
     x002 = s2.read(next(e for e in s2f if e['name'] == 'X002.BIN')['lba'], next(e for e in s2f if e['name'] == 'X002.BIN')['size'])
     read = lambda fid: s2.read(by[fid]['lba'], by[fid]['size'])
     banks = x5port.disc_banks(tag); _, fam = x5port.families(banks)
+    # text_blocks (build 64): an outlier bank (its own layout, e.g. the names bank X5JINMEI that S2's Gabriel
+    # and ending scenes use) ported for the listed rows as a field bank whose dialogue is one block [lo, hi)
+    blk_hi = {}
+    for x5n_, (lo_, hi_, rows_) in SRC.get('text_blocks', {}).items():
+        fam[x5n_] = ('field', lo_, lo_); blk_hi[x5n_] = (hi_, set(rows_))
     sprite_ids = {e['dirindex'] for e in s2f if e['name'].endswith(('.CHP', '.CHR', '.SPR'))}
     s3x5 = {n: d for n, i, d in x5lib.iter_x5('S3')}
     files, rep, scene_rows, shifts, done, literal_ids, s2ids = {}, [], [], {}, {}, set(), {}
@@ -531,7 +549,7 @@ def main():
         row = dict(zip(COLS, struct.unpack_from('>8H', x002, SRC['table'] + 16 * r)))
         x1n, x5n = by[row['x1']]['name'], by[row['x5']]['name']
         kind, fstart, _ = fam[x5n]
-        if kind == 'outlier':
+        if kind == 'outlier' or (x5n in blk_hi and r not in blk_hi[x5n][1]):
             rep.append(f'SKIPPED {tag} scene {r} ({x1n}): {x5n} has its own layout (not ported automatically)')
             continue
         if SRC.get('layout'):                       # S1: scene files converted to S3's layout first
@@ -541,7 +559,7 @@ def main():
             orig = open(lp, 'rb').read()
         else:
             orig = read(row['x1'])
-        hi = len(banks[x5n].strings)
+        hi = blk_hi[x5n][0] if x5n in blk_hi else len(banks[x5n].strings)
         dia = x5refs.scan_scene(orig, X1BASE, fstart, hi, SRC['curmsg'])
         low = x5refs.scan_scene(orig, X1BASE, 1, fstart, SRC['curmsg'])
         # dialogue range: stored to the message global, passed to a call (not the flag functions), or
@@ -566,10 +584,11 @@ def main():
         kind, fstart, _ = fam[x5n]
         fam_start, tname = x5port.S3_FAMILY[kind]
         t = x5lib.X5(s3x5[tname], tname); src = banks[x5n]
-        strings = [list(x) for x in t.strings[:fam_start]] + [list(x) for x in src.strings[fstart:]]
-        for k in range(1, SRC['monsters']):             # monster names: the source's, as its bank's battles use
+        block = x5n in blk_hi                           # an outlier's dialogue block only, after S3's shared part
+        strings = [list(x) for x in t.strings[:fam_start]] + [list(x) for x in src.strings[fstart:blk_hi[x5n][0] if block else None]]
+        for k in range(1, SRC['monsters'] if not block else 1):   # monster names: the source's, as its bank's battles use
             strings[S3_MONSTER_NAMES + k] = list(src.strings[SRC['names'] + k])   # its monster ids and stats
-        if len(src.strings) > JOIN_TWO:                 # X022 12's two-character join: S3 never shows it, and S3's
+        if len(src.strings) > JOIN_TWO and not block:   # X022 12's two-character join: S3 never shows it, and S3's
             strings[JOIN_TWO] = list(src.strings[JOIN_TWO])   # 0x3A names one; S1/S2's names both (Masqurin and Grace)
         shift = fam_start - fstart
         by_text = {}
