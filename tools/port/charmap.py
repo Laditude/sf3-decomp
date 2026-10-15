@@ -8,7 +8,8 @@ Where a scene names a character (S3 engine, after retarget.py; slots from docs/S
     id (faces 0-59 are the characters' portraits: S2 KAO040.DAT is S3 KAO031.DAT, Gracia);
   - actor placement lists (24-byte records, s16 code <= 59 = that character) passed to X022 8/9 and,
     in field scenes, the header's list (slot 3);
-  - talk table keys (field header slot 1: keys < 0x10000 are actor ids);
+  - talk table keys (keys < 0x10000 are actor ids): header slot 1's table, or the tables the caller
+    names (port_scenes.talk_tables: also those the scene switches in through X022 slot 10);
   - battle placement slots (0x5B guest and -3 override slots: character id at slot +12).
 Every site is changed once, with the map applied simultaneously ({0x1F: 7, 0x28: 0x1F} never chains).
 remap(data, kind, cmap) -> (new bytes, counts, sites)."""
@@ -109,7 +110,7 @@ def face_map(cmap):
     return {**cmap, **{k + 60: v + 60 for k, v in cmap.items()}}
 
 
-def remap(data, kind, cmap):
+def remap(data, kind, cmap, talk=None):
     d = bytearray(data); cnt = {'args': 0, 'actors': 0, 'talk': 0, 'battle': 0}; sites = []; done = set()
     if not cmap: return bytes(d), cnt, sites
     x4 = {4 * k: 4 * v for k, v in cmap.items()}
@@ -161,12 +162,13 @@ def remap(data, kind, cmap):
             put16(o, f'actors list {t:08X}')
             o += 24
     if kind == 'field' and header:                  # talk table keys
-        o = struct.unpack_from('>I', d, 0x0C)[0] - B
-        while 0 <= o and o + 12 <= len(d):
-            key = struct.unpack_from('>I', d, o)[0]
-            if key == 0xFFFF0000: break
-            if key < 0x10000: put16(o + 2, 'talk key')
-            o += 12
+        for t in (talk if talk is not None else [struct.unpack_from('>I', d, 0x0C)[0]]):
+            o = t - B
+            while 0 <= o and o + 12 <= len(d):
+                key = struct.unpack_from('>I', d, o)[0]
+                if key == 0xFFFF0000: break
+                if key < 0x10000: put16(o + 2, 'talk key')
+                o += 12
     if kind == 'battle' and header:                 # placement slots naming a character
         rl = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a <= B + len(d) - 4 else 0
         q = rl(rl(B + 0x24))
