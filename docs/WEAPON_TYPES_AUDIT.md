@@ -35,6 +35,24 @@ in `item_ptr` is 0x1FF, so ids up to 511 fit.
   cartridge. **New visuals** need X8PC sub-model blocks; a new mesh or new animations need X8PC
   model-format work that is not done yet.
 
+## SF3X support (build 69)
+
+* `patches/sf3x/weapon_types.json` registers new types: id, name (up to 14 characters), hit class.
+  Cane 0x40 and Orb 0x41 (staves decade) so far.
+* **Names:** X017's status-page base literal (0x0608BECC, 0x81B) points at virtual messages
+  0x1800 + type. `src/sf3x.c virtual_name` returns the data file's name for a registered type
+  (names block range 5) and the game's message 0x81B + type otherwise, in every bank.
+* **Hit class:** `cart/weapons.c x014_hit_class` replaces X014 0x060907B0 through its pool word
+  0x06090958. It uses the data file's 256-byte table (+0xE0) for a type it lists and the game's 13
+  compares otherwise, so Elbesem Staff, Horn, Talon or Shuriken can be fixed by listing them.
+* **Fifth weapon type (§3.5 hazard):** `cart/weapons.c x002_weapon_entry` wraps X002 0x0602C008
+  (export stub literal 0x0602A284, pool words 0x0602AEEC and 0x0602C090). When all four entries
+  belong to other types it returns a spare entry (cart scratch 0x02560D28: the type, level 0) instead
+  of NULL. The type then works at weapon level 0, and the experience it earns is not kept.
+* **Not yet:** class rows that list the new types (stats rows +0x73..+0x76, both copies). The
+  roster work (the character sheet: growths, resistances, support type) edits the same rows.
+  Blacksmith rows (§3.7) and new meshes (§6(c)) aren't covered either.
+
 ---
 
 ## 1. Three-tier model (family / type / item): verdict and evidence

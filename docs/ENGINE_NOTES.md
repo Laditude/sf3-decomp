@@ -23,7 +23,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (Reserves lists and face work, 0x02462200 vars, 0x02464000 rows, 0x02465000 colour LUT);
   0x02470000 recolour cache (64 KB); 0x02480000 halved NPC portraits; 0x024A0000-0x02560000 face
   blobs; 0x02560000-0x02564000 small scratch (0x02560D00 last scene, 0x02560D04 new game pending,
-  0x02560D10 carry-on answer, 0x02560D20/24 slot 67's caller PR and r15 (cart.h FACE_CTX), 0x02563C00
+  0x02560D10 carry-on answer, 0x02560D20/24 slot 67's caller PR and r15 (cart.h FACE_CTX), 0x02560D28 a fifth weapon type's
+  weapon-level entry (cart.h WEAPON_SPARE, build 69), 0x02563C00
   save-slot banks); 0x02570000 item rows (512 x 24);
   0x02574000 music tables; **0x02580000 X033's copy** (character set-up and level-ups; build 63,
   before at 0x02442000 inside the data file's room); 0x02600000 battle sheet tail (512 KB);
