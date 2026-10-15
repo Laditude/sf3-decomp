@@ -839,6 +839,33 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   scene the current bank's place name (`bank_place`, the same table the save slots use), or S3's
   own 0x20A + scene in bank 0 and for scene numbers past 0xFF (build 68; test_states 45). Checked
   on unified83 (flag set by hand, Saraband -> scene 48): "Saraband Indoors 1".
+- (data, verified 15 Oct 2026) **Stats rows** (X033 0x06079030 and the X031 copy, 123 bytes per
+  character x class; SF3Tools `Stats.cs` names):
+  * +0x02, +0x0A, +0x12, +0x1A, +0x22 per stat (HP, MP, AT, DF, AG): a promotion bonus, then 7 curve
+    values, the stat at levels 1, 5, 10, 12/15, 14/20, 17/30, 30/99 (unpromoted/promoted rows). The
+    level-1 value is the base stat.
+  * +0x2A: 12 spells {learned at, spell id, level}. +0x4E: 4 weapon slots x 3 specials.
+  * +0x5A: luck, move, turns, HP regen, MP regen.
+  * +0x5F..+0x66: resistances Earth, Fire, Ice, Spark, Wind, Light, Dark, (unused), signed percent
+    (S3 uses -20..30).
+  * +0x67, +0x68: per-character values SF3Tools calls 'slow' and 'support' (S3: 15..35, 15..40);
+    meaning unverified.
+  * **+0x69: an index into X013's per-element spell-bonus table 0x06086A40**, 8 bytes per row
+    (Earth, Fire, Ice, Spark, Wind, Light, Dark, 0); S3 uses indices 0..48 (Masqurin 3/4/43, Noon
+    13/48). Matched against Chris's roster sheet's element bonuses.
+  * +0x6A: movement type. +0x73..+0x76: weapon types, +0x77..+0x7A: accessory types.
+- (code + data, 15 Oct 2026, agent read) **Support (friendship) bonuses**:
+  * A giving character's types: X013 0x06087278, 2 signed bytes per id 0..59, at most 2 types each.
+  * Values per type: 0x06087330 + 4 x type, by level 0..4. Attack, EXP, Gold, Defense 5/7/10/15;
+    Critical, Crit Evade, Counter, Magic Def, Guard 15/17/20/25; Magic 3/4/6/8; Item 1-4;
+    Luck 1/1/2/2; Support 3/5/7/10.
+  * Dodge doesn't use its table: the hit roll 0x06082F64 gives an extra miss chance of 1/16..1/4 by
+    level. Counter adds a flat 20 % at any level (0x06082EDA).
+  * EXP, Gold, Item and Support work, but no S3 character gives them. Guard and Ally have no code.
+  * Points: triangle at 0x060304E0; levels at 10/20/30/45 points; a KO drops each of the downed
+    unit's friendships one level. Partners must be adjacent (Soulmate: 2 squares); only the best
+    partner's level counts.
+  * Bonus query 0x060863E4 (10 pool words in X013); scratch report `Work/runs/friend_research/`.
 - (code + verified, 15 Oct 2026) **Talk tables switched by story stage**: X022 slot 10 (0x06070078,
   the same on all four discs) sets the current talk table (0x06023AB0) to r4. HQs, inns and bars
   keep one table per stage in the scene file and pick one at scene start; the header's slot 1 table
