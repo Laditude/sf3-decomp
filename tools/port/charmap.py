@@ -110,6 +110,18 @@ def face_map(cmap):
     return {**cmap, **{k + 60: v + 60 for k, v in cmap.items()}}
 
 
+def talk_entries(d, t, base=B):
+    """A talk table's entries [(offset, key, action)] from address t (12-byte entries {u32 key, u16
+    condition, u16 0, u32 action}), or None when the end key 0xFFFF0000 doesn't come before the
+    file's end (not a talk table)."""
+    out, o = [], t - base
+    while 0 <= o and o + 12 <= len(d):
+        key = struct.unpack_from('>I', d, o)[0]
+        if key == 0xFFFF0000: return out
+        out.append((o, key, struct.unpack_from('>I', d, o + 8)[0])); o += 12
+    return None
+
+
 def remap(data, kind, cmap, talk=None):
     d = bytearray(data); cnt = {'args': 0, 'actors': 0, 'talk': 0, 'battle': 0}; sites = []; done = set()
     if not cmap: return bytes(d), cnt, sites
@@ -163,12 +175,8 @@ def remap(data, kind, cmap, talk=None):
             o += 24
     if kind == 'field' and header:                  # talk table keys
         for t in (talk if talk is not None else [struct.unpack_from('>I', d, 0x0C)[0]]):
-            o = t - B
-            while 0 <= o and o + 12 <= len(d):
-                key = struct.unpack_from('>I', d, o)[0]
-                if key == 0xFFFF0000: break
+            for o, key, act in talk_entries(d, t) or []:
                 if key < 0x10000: put16(o + 2, 'talk key')
-                o += 12
     if kind == 'battle' and header:                 # placement slots naming a character
         rl = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a <= B + len(d) - 4 else 0
         q = rl(rl(B + 0x24))

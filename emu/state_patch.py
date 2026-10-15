@@ -138,12 +138,14 @@ def _cart_dir_writes(blob, files, ram, offs):
     count = max(e['dirindex'] for e in files) + 1
     if count > 4096: raise RuntimeError('more than 4096 directory entries')
     loaded = struct.unpack_from('>I', ram, 0x06022630 - 0x06000000)[0]
-    tab, writes, handles = bytearray(12 * count), [], 0
+    # the old table's records stay where the image has no file (0 and 1: the root's '.' and '..', which
+    # GFS's own root read put there; build 68: they were zeroed)
+    tab, writes, handles = bytearray(old[:12 * count]), [], 0
     for e in files:
         i, new_fad = e['dirindex'], e['lba'] + 150
         old_fad, old_size = struct.unpack_from('>II', old, 12 * i)
         struct.pack_into('>II', tab, 12 * i, new_fad, e['size'])
-        if i < loaded: tab[12 * i + 8:12 * i + 12] = old[12 * i + 8:12 * i + 12]
+        if i >= loaded: tab[12 * i + 8:12 * i + 12] = bytes(4)        # added file: unit, gap, fn, atr 0
         if old_fad and old_fad != new_fad:
             w, n = _handle_writes(ram, i, old_fad, old_size, new_fad, (0, 0)); writes += w; handles += n
     writes += [(base, bytes(tab)), (0x06022628, struct.pack('>III', 4096, 0x227F0000, count)),
