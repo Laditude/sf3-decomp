@@ -98,7 +98,11 @@ MANUAL_SRC = {
            ('X002', 0x06028B6C): (0x0602A36C, 'slot 73 = slot 73: item counter +1 (S1 byte array 0x0602F5F0, cap 99; '
                                               'S3 packed counters). X1BTL114 and X1BTL128 put a leaving character\'s '
                                               'items in the depot; left untranslated, the call faulted (build 66)'),
-           ('X002', 0x06028B84): (0x0602A384, 'slot 75 = slot 75: item counter -1 (same storage as slot 73)')},
+           ('X002', 0x06028B84): (0x0602A384, 'slot 75 = slot 75: item counter -1 (same storage as slot 73)'),
+           ('X022', 0x060700D8): (0x060700D8, 'slot 18 = slot 18 say_keep(who, pflags): the same function (prologue, '
+                                              'masks, speaker global, skip flag). The automatic pairing chose slot 25 '
+                                              'say_face_keep (0.6), whose face argument r6 S1 never sets: lines before '
+                                              'a Yes/No showed a stray portrait (Kahn on Varlant and Medion, build 67)')},
 }
 
 # work buffers past a module's file (bss), checked by hand: source disc -> [(lo, hi, destination lo, note)]
@@ -106,7 +110,12 @@ RAM_MANUAL = {
     'S1': [(0x0604A800, 0x0604C800, 0x06048D00, 'X006 buffer 0x2000 (S1 0x06049104 / S3 0x06047448 set the pointers)'),
            (0x0604C800, 0x0604CA80, 0x0604AD00, 'X006 map objects: 64 x 10 bytes (flag, position)'),
            (0x0604CA80, 0x0604CF80, 0x0604AF80, 'X006 map objects: 64 x 20 bytes (model)'),
-           (0x0604CF80, 0x06051A80, 0x0604B480, 'X006 buffer 0x4B00')],
+           (0x0604CF80, 0x06051A80, 0x0604B480, 'X006 buffer 0x4B00'),
+           (0x0605E658, 0x0605E788, 0x0605D840, 'X007 sprite-set pointers: 60 characters, then 16 more (+0xF0), '
+                                               'registered by S1 X007 0x060566C4 (slot 20) / S3 X007 0x06054DB4. The '
+                                               'votes gave 0x0605DCC0 (the unit table - 16): the transplanted slot 20 '
+                                               'registered a unit object as a sprite sheet when Hayward joined in S1 '
+                                               'battle 2 (sprites flickered; the relocation ran away and hung, build 67)')],
 }
 
 def jump_table(m):

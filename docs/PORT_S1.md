@@ -146,6 +146,21 @@ not handled yet.
     slot 73 on S1's byte layout; they now use S3's depot as well. Unmapped calls still left in the
     ported files: only X1TANIDA's (six S1 1ST functions without a counterpart; no warp leads to row
     112, a developer scene) and X039's voice-clip slot 2 (0x060C0118, the same address on S3).
+  - Battle 2 (X1BTL102): recruiting Hayward by talking hung the game, and his and some force
+    members' map sprites flickered through other sheets' sprites (Chris, unified80). The scene calls a
+    transplant of S1 X007 slot 20 (refresh a unit's map sprite), which reads S1's per-character
+    sprite-set table 0x0605E658; the votes had translated it to 0x0605DCC0, 16 bytes before S3's unit
+    table, so Hayward's entry was Synbios's map object, registered as a sprite sheet: X005
+    0x0603D194 relocated its "frame lists" through memory (flicker) and could run away (hang). S3's
+    table is 0x0605D840 (X007 0x06054DB4 registers it), 60 characters then 16 more at +0xF0 as S1's:
+    `xlate.py` RAM_MANUAL (build 67 port).
+  - Portraits (S1 story run review, 15 Oct 2026): S1's X022 slot 18 (say_keep) had been paired with
+    S3's slot 25 say_face_keep (similar, 0.6), whose face argument r6 S1 never sets: 39 lines, the
+    ones before a Yes/No, showed whatever face r6 held (Kahn's on Varlant's and Medion's lines in
+    X1TWN108/08B). Mapped by hand to S3's slot 18. And S1's NPC face table names faces below 120 for
+    some NPCs (15, 18, 24, 40); in the bank those ids are S3's character faces, so Zero (S1 face 24 =
+    KAO024, byte for byte S3's KAO027) showed Waltz. `port_scenes.py` gives any such NPC face whose
+    source file differs its own slot (S1 24 -> 169, S2 40 -> 168).
   - X1YAKATA: X008 slot 14 (cell table lookup through X006 0x06043D54) followed a bad pointer:
     the stale model table of §4c; runs since that fix.
   - X1Z_AS: faulted in its own code (0x06061F80): S1's scene helper reads the 3-model chunk 19 at

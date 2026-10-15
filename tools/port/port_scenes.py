@@ -1067,6 +1067,25 @@ def main():
             i, z_, sz_ = s2t[f]
             k = next(k for k in range(168, 300) if tab[k] is None)
             tab[k] = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_); apairs.append((actor, k))
+        # NPC faces below 120 name a character face, which in the bank is S3's (tab[:120]): an NPC whose
+        # source portrait differs gets the source's file in a free slot (S1's Zero showed Waltz, build 67)
+        npc_slot = {}
+        def npc_face(f):
+            if f >= 120 or f >= fz['n']: return f
+            if f not in npc_slot:
+                i, z_, sz_ = s2t[f]
+                own = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_) if i in s2meta else None
+                if own is None or own[0] is None or own == tab[f]: npc_slot[f] = f
+                else:
+                    k = next((k for k in range(168, 300) if tab[k] == own), None)
+                    if k is None:
+                        k = next(k for k in range(168, 300) if tab[k] is None); tab[k] = own
+                    npc_slot[f] = k
+            return npc_slot[f]
+        src_npc_ = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
+        o = 0
+        while struct.unpack_from('>h', src_npc_, o)[0] != -1:
+            k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc_, o); npc_face(f0_); npc_face(f1_); o += 4
         tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
         # the source's NPC table {s16 sprite key, u8 face, u8 face} (S1/S2) in S3's layout: S3's X002 slot 67
         # steps 6 bytes and reads u16 faces at +2/+4 (0x0602B9CA, 0x0602BA0E). Build 54: the 4-byte table was
@@ -1074,7 +1093,7 @@ def main():
         src_npc = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
         o, npc = 0, b''
         while struct.unpack_from('>h', src_npc, o)[0] != -1:
-            k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc, o); npc += struct.pack('>hHH', k_, f0_, f1_); o += 4
+            k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc, o); npc += struct.pack('>hHH', k_, npc_face(f0_), npc_face(f1_)); o += 4
         npc += struct.pack('>hHH', -1, 0, 0)
         npc += bytes(-len(npc) % 4)                     # keep the blocks after it 4-aligned (X014 reads the scenery
                                                         # table with mov.l: an odd entry count faulted S1 battles)
@@ -1082,7 +1101,9 @@ def main():
         npc_off = head + len(body); body += npc
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
         act_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in apairs) + bytes([0xFF, 0xFF, 0, 0])
-        face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '')
+        face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '') \
+                   + (', NPC faces moved ' + ' '.join(f'{f}->{k}' for f, k in sorted(npc_slot.items()) if f != k)
+                      if any(f != k for f, k in npc_slot.items()) else '')
     scen_off = 0
     if scen:                                        # version 6: {u16 count, u16 background file, records, -1,
         keep, bgname, nsrc, by_battle = scen        # per-terrain stage lists}; pointers cache-through cart.
