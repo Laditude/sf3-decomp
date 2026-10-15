@@ -554,6 +554,29 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `cart/save.c sf3x_slot_draw` (hook 71) points the two literals at the bank's place names (virtual
   messages 0x1300 + 0x100 (bank - 1) + scene from the bank data file, `src/sf3x.c bank_place`) and
   "1" / "2" / "PD" for the call.
+- (code + data, 15 Oct 2026, agent read; build 65) **Doors, exits and arrival points.** A map's event
+  grid is MPD chunk 5 (word-LZSS), unpacked by X006 0x060442E0 to 0x060B2000; its 64 x 64 byte grid at
+  0x060B8000 (cell = position / 32, index z * 64 + x, byte = type << 4 | id, ids 1-15). X008
+  0x060552F0 reads the player's cell: type 1 -> field state +4 (an exit), 2 -> +0 (a step-on event),
+  5 -> X002 slot 70 prefetch_exit(id); types 3 and 8-11 are examined with A (X008 0x06055940). Region
+  -> exit: X008 0x06056E58 takes the first talk entry whose key has type 1 (low nibble of the high
+  half) and low byte = the id, if its condition holds (0xFFFF always, n while flag n is clear, n |
+  0x1000 while set); key high half 0x0101 also plays door sound 0x20C, bit 0x800 adds a facing check;
+  with no entry the id is the exit. Exit -> destination: the warp table at X1 header slot 2 (+0x18),
+  resolved by X002 0x0602C6F8: words entry << 27 | guard flag << 15 (0xFFF none) | exit << 9 | scene;
+  a word with only the scene bits starts that scene's section, 0x1FF ends; exit 63 matches any; an
+  unknown exit takes the section's first destination with entry 0; **no section for the current scene
+  -> 999 and the player stays**. Arrival points: X1 header slot 4 (+0x30), 16-byte records {id, flag
+  (-1 none, else must be set), x, y, z, angle, cam, cam2}, -1 ends; an unknown id takes the first;
+  X008 0x06055A74 writes game state +0x1C/+0x20/+0x24 = position << 16, +0x28 angle, +0x116 angle +
+  cam, +0x114 cam2. **The HQs:** all 13 town HQs (scenes 53, 59, 64, 69, 81, 88, 92, 98, 106, 107,
+  116-118) are one scene on S3HONJ.MPD with two rooms: the main room's door (cell (25,32), region 2,
+  exit 2) goes to entry 10 (the monster room, (336,144)), the monster room's door ((11,4), exit 10) to
+  entry 2 ((848,1040)); X1ASPI_H's start event places the stored dragons there for entry 10 (table
+  0x06062144). The flagships are two scenes: 44 exit 14 <-> 46 exit 10, 110 exit 14 <-> 111 exit 10.
+  S2's Saraband Prison (battle 21's map S_ROYA.MPD, field scene 157 X1S_ROYA) has two exit cells,
+  door 1 (28,31) and door 2 (36,43), with arrival points 1 (880,1008) and 2 (1200,1392) beside them.
+  SF3Sync's prison room: `scenes/hq_prison`.
 - (code, build 63) **Item stat pairs and placement.** X002's stat recompute (0x0602AB00) walks an item's
   four (stat type, value) pairs through a jump table for types 0-21 (0x0602AC1E; 1-3 add to attack,
   defence, agility; 0x11 weapon spell, 0x12 weapon special) and skips higher types. No S3 item raises

@@ -105,9 +105,10 @@ def main():
     out = os.path.join(W, 'scenes')
     if 'scenes' in force or 'port' in force or not os.path.exists(os.path.join(out, 'scenes.json')):
         run([os.path.join(HERE, 'scenes', 'build_scenes.py'), out, '--base-count', str(base)]
+            + sum((['--port', os.path.join(o, 'scenes.json')] for o in outs), [])    # ported maps by row
             + ([] if a.test_roster else ['--no-test']))
     outs.append(out)
-    base += len(os.listdir(os.path.join(out, 'mod')))
+    base += sum(1 for f in os.listdir(os.path.join(out, 'mod')) if not f.upper().endswith('.DFR'))   # files only
     # Shining the Holy Ark's music (tools/music/stha.py), when the player has the disc: its files sort
     # after the compiled scenes' (prefix _ZZH), so they take the ids from `base` on
     music = os.path.join(W, 'build', 'music')

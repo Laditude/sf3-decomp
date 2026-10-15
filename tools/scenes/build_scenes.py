@@ -24,10 +24,25 @@ scene.json:
              empty line starts a new page, {pause} pauses, other {XXXX} codes pass through
   sources    C files (they include sf3.h and the generated scene_gen.h)
   test       true: test builds only
+  (build 65) a room with its own doors, e.g. the HQ's prison room (scenes/hq_prison):
+  entries    [{id, x, y, z, angle, cam, cam2, flag}]: where the player stands on arriving by entry id
+             (X1 header slot 4; 16-byte records, -1 ends; an unknown id takes the first record)
+  doors      the map's exit regions (MPD event grid, type 1) that play the door sound (talk key
+             0x0101000k: region k takes exit k)
+  rows       [{scene, of, location, links: [{door, to: [scene, entry], from: [scene, exit]}]}]: one
+             scene-table row each, all on this scene's files; `of` copies that S3 row's location (no
+             place-name banner, no location change), sprite sheet and music. Door k's exit goes to `to` (each
+             row's own warp section, X1 header slot 2); `from` re-points that scene's exit to this
+             row's entry k (a checked 4-byte DFR edit of its X1's warp word, found by parsing its
+             warp table)
+  row "mpd"  may name a ported scene's map: "bank2:157" (that bank's row 157 in a --port scenes.json)
 
 Writes OUT/mod/ (files _ZS<scene>.BIN and _ZT<scene>.BIN, ids from --base-count + rank, as
-build_disc appends them after the other added files), OUT/scenes.json (rows for build_sf3x.py
---port) and OUT/report.txt.
+build_disc appends them after the other added files; DFR edits of S3 scene files), OUT/scenes.json
+(rows for build_sf3x.py --port) and OUT/report.txt.
+
+Warp words (X002 0x0602C6F8): entry << 27 | guard flag << 15 (0xFFF = none) | exit << 9 | scene; a word
+with only the scene bits starts that scene's section, 0x1FF ends the table.
 """
 import os, sys, json, struct, argparse, subprocess, tempfile, shutil, re
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,8 +94,25 @@ def text_messages(path):
     return out
 
 
+def warp_word(entry, exit_, scene, guard=0xFFF): return entry << 27 | guard << 15 | exit_ << 9 | scene
+
+
+def find_warp(x1, scene, exit_):
+    """offset of `scene`'s warp word for exit `exit_` in an S3 scene file (header slot 2's table)"""
+    a = struct.unpack_from('>I', x1, 0x18)[0] - B
+    cur = None
+    while True:
+        w = struct.unpack_from('>I', x1, a)[0]
+        if w & 0xFFFFFE00 == 0:
+            if w == 0x1FF: return None
+            cur = w
+        elif cur == scene and (w >> 9) & 0x3F == exit_: return a
+        a += 4
+
+
 def build_one(sdir, cfg, iso, by, x002, rep):
     name = os.path.basename(sdir)
+    s3row = lambda n: dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * n)))
     row = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(cfg['base']))))
     x1 = bytearray(iso.read(by[row['x1']]['lba'], by[row['x1']]['size']))
     x5 = x5lib.X5(iso.read(by[row['x5']]['lba'], by[row['x5']]['size']), by[row['x5']]['name'])
@@ -130,9 +162,23 @@ def build_one(sdir, cfg, iso, by, x002, rep):
         g += ['    ' + words(e) + ',' for e in talk]
         for t in cfg.get('talk', []):
             g.append(f'    ACTOR_{t["actor"]}, 0x{num(t.get("cond", 0xFFFF)):04X}0000, (u32)&{t["call"]},')
+        for d in cfg.get('doors', []):           # door sound (talk key type 1, high half 0x0101): exit = door
+            g.append(f'    0x0101{num(d):04X}, 0xFFFF0000, {num(d)},')
         g += ['    0xFFFF0000, 0, 0', '};', 'const u32 scene_actor_table[] TBL = {']
         g += ['    ' + words(e) + ',' for e in actors + new_actors]
         g += ['    0xFFFF0000, 0, 0, 0, 0, 0', '};']
+        if cfg.get('entries'):                   # header slot 4: arrival points, 16-byte records, -1 ends
+            ent = b''.join(struct.pack('>hhhhhHhh', num(e['id']), num(e.get('flag', -1)), num(e['x']), num(e.get('y', 0)),
+                                       num(e['z']), num(e.get('angle', 0)), num(e.get('cam', 0)), num(e.get('cam2', 0)))
+                           for e in cfg['entries']) + struct.pack('>h', -1) + bytes(14)
+            g += ['const u32 scene_entry_table[] TBL = {', '    ' + words(ent), '};']
+        if cfg.get('rows'):                      # header slot 2: each row's warp section
+            wp = b''
+            for r in cfg['rows']:
+                wp += struct.pack('>I', num(r['scene']))
+                for l in r['links']: wp += struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
+            wp += struct.pack('>I', 0x1FF)
+            g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
         if cfg.get('on_enter'):                  # header slot 5 (scene start): the base's, then ours
             g += [f'void scene_start(void) {{ ((void (*)(void))0x{start5:08X})(); {cfg["on_enter"]}(); }}']
         open(os.path.join(tmp, 'scene_gen.c'), 'w').write('\n'.join(g) + '\n')
@@ -157,29 +203,58 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     struct.pack_into('>I', x1, 0x0C, syms['scene_talk_table'])
     struct.pack_into('>I', x1, 0x24, syms['scene_actor_table'])
     if cfg.get('on_enter'): struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
-    rep.append(f'{name}: scene {cfg["scene"]} from S3 row {cfg["base"]} ({by[row["x1"]]["name"]}, {by[row["x5"]]["name"]}); '
+    if cfg.get('entries'): struct.pack_into('>I', x1, 0x30, syms['scene_entry_table'])
+    if cfg.get('rows'): struct.pack_into('>I', x1, 0x18, syms['scene_warp_table'])
+    # links: the other side's doors lead here (DFR edits of their scene files' warp words, old bytes checked)
+    patches = {}
+    for r in cfg.get('rows', []):
+        for l in r['links']:
+            sc, ex = num(l['from'][0]), num(l['from'][1])
+            fe = by[s3row(sc)['x1']]
+            fx = iso.read(fe['lba'], fe['size'])
+            o = find_warp(fx, sc, ex)
+            if o is None: raise SystemExit(f'{name}: scene {sc} has no warp for exit {ex}')
+            old = struct.unpack_from('>I', fx, o)[0]
+            new = old & (0xFFF << 15) | num(l['door']) << 27 | ex << 9 | num(r['scene'])
+            patches.setdefault(fe['name'], []).append(
+                (o, old, new, f'{name}: scene {sc} exit {ex} -> scene {num(r["scene"])} entry {num(l["door"])} '
+                              f'(was {old & 0x1FF}.{old >> 27})'))
+    rep += [f'  {fn} {o:#06x}: {c}' for fn, ps in patches.items() for o, old, new, c in ps]
+    rep.append(f'{name}: scene {cfg.get("scene", cfg.get("rows", [{}])[0].get("scene"))} from S3 row {cfg["base"]} ({by[row["x1"]]["name"]}, {by[row["x5"]]["name"]}); '
                f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
                f'{len(new_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
                f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)')
-    return row, bytes(x1), x5data
+    return row, bytes(x1), x5data, patches
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out'); ap.add_argument('--base-count', type=int); ap.add_argument('--only')
     ap.add_argument('--scenes', default=os.path.join(ROOT, 'scenes')); ap.add_argument('--no-test', action='store_true')
+    ap.add_argument('--port', action='append', default=[], help="a port's scenes.json (row mpd 'bankN:row')")
     a = ap.parse_args()
     iso = Iso(x5lib.DISCS['S3']); files = list(iso.walk()); by = {e['dirindex']: e for e in files}
     x002e = next(e for e in files if e['name'] == 'X002.BIN'); x002 = iso.read(x002e['lba'], x002e['size'])
     base_count = a.base_count or max(by) + 1
     names = sorted(d for d in os.listdir(a.scenes) if os.path.exists(os.path.join(a.scenes, d, 'scene.json')))
     if a.only: names = [n for n in names if n in a.only.split(',')]
-    built, rep, cfgs = [], [], {}
+    ported = {}
+    for pj in a.port:
+        for b_, bk in json.load(open(pj, encoding='utf-8')).get('banks', {}).items(): ported[int(b_)] = bk['rows']
+
+    def colval(k, v):
+        if isinstance(v, str) and v.startswith('bank'):             # 'bankN:row': a ported scene's file
+            b_, r_ = v[4:].split(':')
+            return num(ported[int(b_)][int(r_)][k])
+        return num(v)
+    built, rep, cfgs, dfr = [], [], {}, {}
     for n in names:
         cfg = json.load(open(os.path.join(a.scenes, n, 'scene.json'), encoding='utf-8'))
         if a.no_test and cfg.get('test'): continue
-        row, x1, x5 = build_one(os.path.join(a.scenes, n), cfg, iso, by, x002, rep)
-        built.append((num(cfg['scene']), row, x1, x5)); cfgs[num(cfg['scene'])] = cfg
+        row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, iso, by, x002, rep)
+        sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
+        built.append((sc, row, x1, x5)); cfgs[sc] = cfg
+        for fn, ps in patches.items(): dfr.setdefault(fn, []).extend(ps)
     mod = os.path.join(a.out, 'mod'); os.makedirs(mod, exist_ok=True)
     for f in os.listdir(mod): os.remove(os.path.join(mod, f))
     out_files = {}
@@ -187,11 +262,21 @@ def main():
         out_files[f'_ZS{sc:04X}.BIN'] = x1; out_files[f'_ZT{sc:04X}.BIN'] = x5
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
     for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
+    for fn, ps in dfr.items():                   # edits of the game's own scene files (wizard DFR format)
+        with open(os.path.join(mod, fn + '.DFR'), 'w', encoding='utf-8', newline='\r\n') as fo:
+            fo.write(''.join(f'{o:X},{old:08X},{new:08X} ;{c}\n' for o, old, new, c in sorted(ps)))
     rows = []
     for sc, row, x1, x5 in built:
-        r = dict(row); r['x1'] = fid[f'_ZS{sc:04X}.BIN']; r['x5'] = fid[f'_ZT{sc:04X}.BIN']
-        r.update({k: num(v) for k, v in cfgs[sc].get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
-        rows.append(dict(scene=sc, note=f'compiled scene {sc}', **r))
+        cfg = cfgs[sc]
+        for rc in cfg.get('rows') or [dict(scene=sc)]:
+            r = dict(row); r['x1'] = fid[f'_ZS{sc:04X}.BIN']; r['x5'] = fid[f'_ZT{sc:04X}.BIN']
+            r.update({k: colval(k, v) for k, v in cfg.get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
+            if 'of' in rc:                       # the room belongs to that scene: its location (no place banner,
+                hr = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(rc['of']))))   # no
+                r.update(location=hr['location'], chr=hr['chr'], music=hr['music'])   # location reset), sprites, music
+            if 'location' in rc: r['location'] = num(rc['location'])
+            if not num(rc['scene']) < 0x1C0: raise SystemExit(f'scene {rc["scene"]}: 0x1C0 and up are portals')
+            rows.append(dict(scene=num(rc['scene']), note=f'compiled scene {num(rc["scene"])}', **r))
     rows.sort(key=lambda r: r['scene'])
     json.dump({'rows': rows}, open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
