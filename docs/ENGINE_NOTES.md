@@ -16,8 +16,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   nibbles, item counters, bank state 0x6000-0x6930 incl. HP-per-level bonuses at 0x6040, force stores
   from 0x6910); 0x02409000 staged block of the last save read; 0x02411000 / 0x02421000 save scratch
   A / B (64 KB each); **0x02431000 the data file** (header, cart code linked at 0x02431200, tables;
-  the room ends at 0x02450000: 124 KB, `src/sf3x.h STATIC_MAX`; the boot reads it from disc in 64 KB
-  pieces through work RAM 0x060A0000 with 1ST's partial load 0x06012510); 0x02450000 runtime area
+  the room ends at 0x02450000: 124 KB, `src/sf3x.h STATIC_MAX`; up to 64 KB the boot reads it whole
+  into work RAM 0x060A0000, larger in 64 KB pieces with 1ST's partial load 0x06012510, each only
+  after GFS has finished with the file's handle: two reads of one file back to back hang the boot,
+  as build 63's header-then-file read did on unified68, `cart/cdload.c`); 0x02450000 runtime area
   (Reserves lists and face work, 0x02462200 vars, 0x02464000 rows, 0x02465000 colour LUT);
   0x02470000 recolour cache (64 KB); 0x02480000 halved NPC portraits; 0x024A0000-0x02560000 face
   blobs; 0x02560000-0x02564000 small scratch (0x02560D00 last scene, 0x02560D04 new game pending,
