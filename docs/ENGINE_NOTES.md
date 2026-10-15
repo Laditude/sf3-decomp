@@ -848,12 +848,29 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   * +0x5A: luck, move, turns, HP regen, MP regen.
   * +0x5F..+0x66: resistances Earth, Fire, Ice, Spark, Wind, Light, Dark, (unused), signed percent
     (S3 uses -20..30).
-  * +0x67, +0x68: per-character values SF3Tools calls 'slow' and 'support' (S3: 15..35, 15..40);
-    meaning unverified.
+  * +0x67 **Slow %** and +0x68 **Boost %** (SF3Tools 'slow' / 'support'; S3 10..40, 10..50): set
+    class copies them to record +0x4E/+0x4F, and X002 0x0602ADE0 lowers AT/DF by +0x4E % while
+    record +0x9D < 0 and raises them by +0x4F % while it is > 0.
   * **+0x69: an index into X013's per-element spell-bonus table 0x06086A40**, 8 bytes per row
     (Earth, Fire, Ice, Spark, Wind, Light, Dark, 0); S3 uses indices 0..48 (Masqurin 3/4/43, Noon
     13/48). Matched against Chris's roster sheet's element bonuses.
   * +0x6A: movement type. +0x73..+0x76: weapon types, +0x77..+0x7A: accessory types.
+  * (data, 16 Oct 2026) In every S3 and PD row, luck, move, turns (1), HP/MP regen (0), Slow/Boost,
+    movement type, weapon types and accessory types are the same in all of a character's tiers;
+    only the curves, bonuses, spells, specials, resistances and +0x69 change. No character has
+    more than one row per tier.
+- (data, 16 Oct 2026) **Spell records** (X002 slot 39 `spell_data`, 0x0602F16C + 20 x spell, 74
+  spells): 4 header bytes {type (1 attack, 2 heal), ?, element (0 Earth .. 6 Dark, as in the
+  resistances: Blaze 1, Freeze 2, Wind Storm 4, Heal 5, Demon King 6), ?}, then 4 levels x
+  {range (high nibble max, low min, as items +5), area, MP, power}. A level whose range byte is 0
+  doesn't exist. Blaze: MP 2/5/8/8, power 8/10/15/40; Heal: MP 3/5/10/20, power 15/15/30/255.
+  Levels defined: Dispel 1, Keppyoudo 1, Bombardment 1, Blizzard (0x45) 1, Slow/Confuse 2, Demon
+  King 2, Penko 2, Penn 2, Wind Storm 2, Wendigo 2.
+- (data, 16 Oct 2026) **Monster spells** (X019): monster records are 0x4C bytes apart; a {spell,
+  level} pair sits at file offset 0xEC4 + 0x4C x monster id (record start not pinned down).
+  Goriate (0x92, 0x98) has Wind Storm 2 / 1, Yasha 0x9D Keppyoudo 1, Yasha 0xB8 Spark 3. So
+  Chris's "Divine Wind" is Wind Storm (0x43) and "Ice Prison" is Keppyoudo (0x44); monster
+  names are S3 bank 0x648 + id.
 - (code + data, 15 Oct 2026, agent read) **Support (friendship) bonuses**:
   * A giving character's types: X013 0x06087278, 2 signed bytes per id 0..59, at most 2 types each.
   * Values per type: 0x06087330 + 4 x type, by level 0..4. Attack, EXP, Gold, Defense 5/7/10/15;
