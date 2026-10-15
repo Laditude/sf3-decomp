@@ -113,6 +113,44 @@ def find_gfs_dir(blob, files, offs=None):
     return None
 
 
+def _handle_writes(ram, fid, old_fad, old_size, new_fad, skip):
+    """re-point the open GFS handles of file fid (outside the directory table `skip` = (lo, hi))"""
+    key, end = struct.pack('>III', fid, old_fad, old_size), old_fad + (old_size + 0x7FF) // 0x800
+    writes, n, h = [], 0, ram.find(key)
+    while h >= 0:
+        if h % 4 == 0 and not skip[0] <= 0x06000000 + h < skip[1]:
+            n += 1
+            for w in range(h + 4, min(h + GFS_HANDLE, len(ram) - 3), 4):
+                v = struct.unpack_from('>I', ram, w)[0]
+                if old_fad <= v <= end: writes.append((0x06000000 + w, struct.pack('>I', v - old_fad + new_fad)))
+        h = ram.find(key, h + 1)
+    return writes, n
+
+
+def _cart_dir_writes(blob, files, ram, offs):
+    """The state's directory is already on the cart (SF3X's boot moved it there, cart/boot.c
+    big_directory: header 0x06024614 = capacity 4096, table 0x227F0000). Rewrite that table, the
+    counts and the open handles; the stale table left in work RAM is not GFS's any more (writing the
+    new image's 2715 entries there ran over X002 from 0x0602A050 and the game-state pointer,
+    15 Oct 2026)."""
+    base = 0x027F0000
+    old = read(blob, base, 12 * 4096, offs)
+    count = max(e['dirindex'] for e in files) + 1
+    if count > 4096: raise RuntimeError('more than 4096 directory entries')
+    loaded = struct.unpack_from('>I', ram, 0x06022630 - 0x06000000)[0]
+    tab, writes, handles = bytearray(12 * count), [], 0
+    for e in files:
+        i, new_fad = e['dirindex'], e['lba'] + 150
+        old_fad, old_size = struct.unpack_from('>II', old, 12 * i)
+        struct.pack_into('>II', tab, 12 * i, new_fad, e['size'])
+        if i < loaded: tab[12 * i + 8:12 * i + 12] = old[12 * i + 8:12 * i + 12]
+        if old_fad and old_fad != new_fad:
+            w, n = _handle_writes(ram, i, old_fad, old_size, new_fad, (0, 0)); writes += w; handles += n
+    writes += [(base, bytes(tab)), (0x06022628, struct.pack('>III', 4096, 0x227F0000, count)),
+               (0x060367E8, struct.pack('>I', count))]
+    return 0x227F0000, writes, handles
+
+
 GFS_HANDLE = 0xA8   # bytes in one GFS file handle (fid, FAD, size, attributes, then the stream's FADs)
 
 
@@ -124,9 +162,12 @@ def gfs_dir_writes(blob, image, offs=None):
     from iso import Iso
     offs = offsets(blob) if offs is None else offs
     files = [e for e in Iso(image).walk() if 'dirindex' in e]
+    ram = read(blob, 0x06000000, 0x100000, offs)
+    w32 = lambda a: struct.unpack_from('>I', ram, a - 0x06000000)[0]
+    if w32(0x06024618) & 0x0FFFFFFF == 0x027F0000:
+        return _cart_dir_writes(blob, files, ram, offs)
     base = find_gfs_dir(blob, files, offs)
     if base is None: raise RuntimeError('GFS directory table not found in work RAM')
-    ram = read(blob, 0x06000000, 0x100000, offs)
     writes, handles = [], 0
     for e in files:
         a = base + 12 * e['dirindex'] - 0x06000000
@@ -147,7 +188,6 @@ def gfs_dir_writes(blob, image, offs=None):
             h = ram.find(key, h + 1)
     # entries GFS read at boot (1ST 0x06011B54 stores the count at 0x060243F0; GFS's current directory
     # 0x06022628 = capacity, table, count): an image with added files needs the bigger count in both
-    w32 = lambda a: struct.unpack_from('>I', ram, a - 0x06000000)[0]
     count = max(e['dirindex'] for e in files) + 1
     if base == 0x06024620 and w32(0x060243F0) < count <= w32(0x06024614):
         writes.append((0x060243F0, struct.pack('>I', count)))

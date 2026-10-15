@@ -54,6 +54,7 @@ README names them, Chris 13 Oct 2026), so every fix the campaign wants has to be
 | Hero placed in reserve (Leader Always Active, in testing) | S1, S2 X002 | S3's resize never benches the leader or Gracia. **SF3X build 42:** the actual leader (game state +0x100) can't be moved in Reserves and is put back in the active party before a battle deploys |
 | Illusion on Penguin Flash instead of Plasma Shell | S2 X013 | **Resolved by S3's engine** (checked build 49): S3's Illusion list (X013 0x0608719C) has 0xC3 (Plasma Shell), not 0xC1 |
 | Reserves usable in shops / blacksmith | S1 X023 + scenes | S3 already |
+| Actors numbered differently (conditional actors) | S1 X008, X007 | **Fixed, SF3X build 66.** S1 gives ids only to the actors it places, S3 to every record: S1 scenes with conditional actors addressed the wrong actor or a missing one (X1BALSA's first-visit cutscene faulted). In the S1 bank the lists reach S3's placement without the NPC records whose condition fails (`cart/objects.c s1_list`) |
 
 ## 3. Content fixes to re-apply when porting scenes and battles
 

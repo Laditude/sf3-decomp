@@ -89,6 +89,140 @@ def classify(d, base, o, n, regvals, curmsg):
     return 'other', None
 
 
+def _writes(w, m):
+    """True if the instruction may change register m (conservative)"""
+    hi, rn = w >> 12, (w >> 8) & 15
+    if hi in (8, 0xC): return m == 0 and (hi == 0xC or (w >> 8) & 15 in (4, 5))
+    if hi == 2: return rn == m and w & 15 in (4, 5, 6)                  # mov.x Rm,@-Rn
+    if hi == 3: return rn == m and w & 15 not in (0, 2, 3, 6, 7)        # not cmp/xx
+    return rn == m and hi in (0, 4, 5, 6, 7, 9, 0xD, 0xE)
+
+
+def known_before(d, base, o, regvals):
+    """Registers with a literal value at offset o: the last write before o, within 24 instructions and
+    no branch, is that literal load (reg_values() alone does not check for writes in between)."""
+    out = {}
+    for m in range(16):
+        if regvals.get((m, o)) is None: continue
+        for q in range(o - 2, max(o - 50, -2), -2):
+            w = struct.unpack_from('>H', d, q)[0]
+            if w == 0x000B or w >> 12 == 0xA or w & 0xF0FF in (0x402B, 0x0023): break   # rts, bra, jmp, braf
+            if (w >> 12 == 0xB or w & 0xF0FF in (0x400B, 0x0003)) and m < 8: break  # a call: r0-r7 lost
+            if _writes(w, m):
+                if w >> 12 == 0xD:
+                    a = ((base + q + 4) & ~3) + (w & 0xFF) * 4 - base
+                    if 0 <= a and a + 4 <= len(d): out[m] = struct.unpack_from('>I', d, a)[0]
+                break
+    return out
+
+
+SCENE_LO, SCENE_HI = 0x0605E000, 0x06068000       # scene file + its work area (S1 too, once converted)
+
+
+def follow(d, base, o, n, curmsg, steps=96, seed=None):
+    """Second look at a load classify() calls 'other' (build 65): follow register n along the code's
+    own paths - through calls while it sits in r8..r14 (callee-saved), through bra (after its delay
+    slot), both ways at bt/bf (build 66), through add #imm and add Rid,Rn (an id plus an offset is
+    still a message of the same block) and register copies - tracking the literal values other
+    registers hold on the way. -> 'curmsg' when it is stored to the current-message global (any base
+    + displacement that adds up to it), 'store' when stored as a long into the scene's own memory
+    (a talk entry or scene variable the scene reads as a message later), 'arg rN' (with the call's
+    target) when passed to a call, else None. S1 X1BTL101 0x0605EC64 (held in r8 over a call, then
+    mov.l r8,@(20,r1) with r1 = global - 20) and X1BTL102 0x0605F1F4 (bra, add #8 in the delay slot,
+    stored at the branch target) were left alone and showed "?" or wrong text; S2 X1BTL230 0x0605E686
+    adds a random 0-2 to its id (add r1,r8) before storing it. seed: registers known before the load
+    (known_before; build 66: S1 X1MARO_H 0x0605F136 stores through r9 = global - 16 loaded 24
+    instructions earlier, X1GDI4 0x0605E0AC through r3 loaded just before). Build 66 also: S2
+    X1AIROJI, X1SWA_JI, X1STJI, X1S_WJI5 write an NPC's line into their talk data (mov.l r1,@r2 in a
+    call's delay slot, r2 = 0x0605FDF4 ...); S2 X1B_RM01 picks 0x8DC or 0x96C by a flag (bf)."""
+    def lit(w, at):
+        if w >> 12 == 0xD:
+            a = ((base + at + 4) & ~3) + (w & 0xFF) * 4 - base
+            return struct.unpack_from('>I', d, a)[0] if 0 <= a and a + 4 <= len(d) else None
+        if w >> 12 == 9:
+            a = base + at + 4 + (w & 0xFF) * 2 - base
+            return struct.unpack_from('>h', d, a)[0] & 0xFFFFFFFF if 0 <= a and a + 2 <= len(d) else None
+        return None
+
+    def stored(a):
+        if a is None: return 'stop'
+        if a == curmsg: return 'curmsg'
+        return 'store' if SCENE_LO <= a < SCENE_HI else 'stop'
+
+    def step(w, at, ids, regs):
+        """one instruction's effect on ids / regs; -> a result, 'stop', or None (go on)"""
+        hi, rn, rm = w >> 12, (w >> 8) & 15, (w >> 4) & 15
+        if hi == 1 and rm in ids:                                       # mov.l Rid,@(disp,Rn)
+            return stored(None if regs.get(rn) is None else regs[rn] + (w & 15) * 4)
+        if hi == 2 and w & 15 == 2 and rm in ids:                       # mov.l Rid,@Rn
+            return stored(regs.get(rn))
+        if hi in (0xD, 9):
+            v = lit(w, at); ids.discard(rn)
+            if v is not None: regs[rn] = v
+            else: regs.pop(rn, None)
+            return None
+        if hi == 0xE: ids.discard(rn); regs[rn] = (w & 0xFF) - (0x100 if w & 0x80 else 0); return None
+        if hi == 6 and w & 15 == 3:                                     # mov Rm,Rn
+            if rm in ids: ids.add(rn)
+            else: ids.discard(rn)
+            if rm in regs: regs[rn] = regs[rm]
+            else: regs.pop(rn, None)
+            return None
+        if hi == 7:                                                     # add #imm,Rn
+            if rn in regs: regs[rn] = (regs[rn] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))) & 0xFFFFFFFF
+            return None
+        if hi == 3 and w & 15 == 0xC and rm in ids: ids.add(rn); regs.pop(rn, None); return None  # add Rid,Rn
+        if hi == 3 and w & 15 == 0xC and rn in ids: return None         # add Rm,Rid: still the id plus an offset
+        if hi in (2, 3, 6) and rn in ids: return 'stop'                 # computed or overwritten
+        if _writes(w, rn) and hi not in (1, 2): regs.pop(rn, None)
+        if hi in (8, 0xC) and _writes(w, 0): regs.pop(0, None); ids.discard(0)
+        return None
+
+    budget = [steps]
+    def walk(q, ids, regs, depth):
+        while budget[0] > 0:
+            budget[0] -= 1
+            if q + 2 > len(d) or q < 0: return None
+            w = struct.unpack_from('>H', d, q)[0]
+            if w == 0x000B or w & 0xF0FF == 0x402B: return None         # rts / jmp
+            if w & 0xF0FF == 0x400B or w >> 12 == 0xB:                  # jsr @Rm / bsr: the delay slot runs first
+                tgt = regs.get((w >> 8) & 15) if w >> 12 == 4 else None
+                ds = struct.unpack_from('>H', d, q + 2)[0] if q + 4 <= len(d) else 9
+                r = step(ds, q + 2, ids, regs)
+                if r in ('curmsg', 'store'): return r, None
+                for k in (4, 5, 6, 7):
+                    if k in ids: return 'arg r%d' % k, tgt
+                ids.intersection_update({8, 9, 10, 11, 12, 13, 14})    # callee-saved survive the call
+                for k in range(8): regs.pop(k, None)
+                if not ids: return None
+                q += 4; continue
+            if w >> 12 == 0xA:                                          # bra: delay slot, then the target
+                disp = (w & 0xFFF) - (0x1000 if w & 0x800 else 0)
+                r = step(struct.unpack_from('>H', d, q + 2)[0], q + 2, ids, regs)
+                if r in ('curmsg', 'store'): return r, None
+                if r == 'stop' or not ids: return None
+                q = q + 4 + disp * 2; continue
+            if w >> 8 in (0x89, 0x8B, 0x8D, 0x8F):                      # bt / bf (/s): both ways
+                disp = (w & 0xFF) - (0x100 if w & 0x80 else 0)
+                nxt = q + 2
+                if w >> 8 in (0x8D, 0x8F):                              # the delay slot runs on both paths
+                    r = step(struct.unpack_from('>H', d, q + 2)[0], q + 2, ids, regs)
+                    if r in ('curmsg', 'store'): return r, None
+                    if r == 'stop' or not ids: return None
+                    nxt = q + 4
+                if depth < 4:
+                    r = walk(q + 4 + disp * 2, set(ids), dict(regs), depth + 1)
+                    if r: return r
+                q = nxt; continue
+            r = step(w, q, ids, regs)
+            if r in ('curmsg', 'store'): return r, None
+            if r == 'stop' or not ids: return None
+            q += 2
+        return None
+
+    return walk(o + 2, {n}, {k: v for k, v in (seed or {}).items() if k != n}, 0)
+
+
 def reg_values(d, base, loads):
     """Very small constant propagation: value of Rm known at offset q if loaded within the
     previous 24 instructions by a literal load and not obviously overwritten."""
@@ -114,6 +248,8 @@ def scan_scene(d, base, lo, hi, curmsg):
     for o, n, a, v, s in loads:
         if lo <= v < hi:
             use, tgt = classify(d, base, o, n, rv, curmsg)
+            if use == 'other':                    # build 65: a second look along the code's path
+                use, tgt = follow(d, base, o, n, curmsg, seed=known_before(d, base, o, rv)) or (use, tgt)
             sites.append(dict(pc=base + o, pool=base + a, value=v, size=s, use=use, target=tgt))
     return sites
 
