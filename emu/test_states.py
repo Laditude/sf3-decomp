@@ -1212,5 +1212,37 @@ got = c.call(csym['obj_lookup'], 65, 0x0602B99C, sp_)
 ok(ctx == [MAGIC_RET] and after == 0 and got == 0x06099990 and lk == [65],
    f'face context: noted {[hex(x) for x in ctx]}, after the call {after:#x}; a lookup without it -> {got:#x} {lk}')
 
+# 47. Weapon types (build 69, weapon_types.json, cart/weapons.c): a new type's name is virtual message
+#     0x1800 + type (X017's status page literal), the game's names come through for the others; the hit
+#     class comes from the data file's table for a type it lists, from the game's compares otherwise
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+x017 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X017.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+tn = (read_msg(0x1800 + 0x40), read_msg(0x1800 + 0x41), read_msg(0x1800 + 0x0C) == read_msg(0x81B + 0x0C), read_msg(0x1800 + 0x0C))
+row = 0x060FC200; c.write_bytes(row, bytes(24))
+c.stubs[0x0602A1EC] = lambda cpu: cpu.r.__setitem__(0, row)                  # item_ptr: the test row
+c.stubs[0x060907B0] = lambda cpu: cpu.r.__setitem__(0, 9)                    # the game's compares
+unit = 0x060FC300; c.write_bytes(unit, bytes(0x50)); c.ww(unit + 0x44, 3)
+hc = {}
+for t in (0x40, 0x41, 0x0C):
+    c.wb(row + 2, t); hc[hex(t)] = c.call(csym['x014_hit_class'], unit)
+hc['none'] = c.call(csym['x014_hit_class'], 0)
+ok(tn[:3] == ('Cane', 'Orb', True) and hc == {'0x40': 2, '0x41': 2, '0xc': 9, 'none': 9} and 0x3ECC in x017,
+   f'weapon types: names {tn}; hit class (2 blunt, 9 = the game\'s) {hc}; X017 name base patched {0x3ECC in x017}')
+
+# 48. A fifth weapon type (build 69, cart/weapons.c x002_weapon_entry): when the game's look-up finds no
+#     weapon-level entry (all four taken by other types) the callers get a spare one (the weapon's type,
+#     level 0) instead of NULL; an entry the game finds goes through
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+row = 0x060FC200; c.write_bytes(row, bytes(24)); c.wb(row + 2, 0x41)
+c.stubs[0x0602A1EC] = lambda cpu: cpu.r.__setitem__(0, row)
+c.wb(0x02560D29, 7)
+c.stubs[0x0602C008] = lambda cpu: cpu.r.__setitem__(0, 0)
+spare = c.call(csym['x002_weapon_entry'], 3); sp_b = bytes(c.read_bytes(spare, 4))
+c.stubs[0x0602C008] = lambda cpu: cpu.r.__setitem__(0, 0x06033C42)
+found = c.call(csym['x002_weapon_entry'], 3)
+x2 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X002.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+ok(spare == 0x02560D28 and sp_b == bytes([0x41, 0, 0, 0]) and found == 0x06033C42 and {0x284, 0xEEC, 0x2090} <= set(x2),
+   f'fifth weapon type: spare entry {spare:#x} {sp_b.hex()}, found entry passed through {found:#x}, X002 pool words hooked')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
