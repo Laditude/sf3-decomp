@@ -251,43 +251,56 @@ def place_names(d):
 SET_TALK = 0x06070078          # X022 slot 10 on all four discs (the same function): r4 = the talk table
 
 
-def talk_tables(d):
+def talk_tables(d, unresolved=None):
     """Addresses of a field scene's talk tables: the header's (slot 1, +0x0C) and every table the scene
     switches in through X022 slot 10 (r4; X008 reads the current one from 0x06023AB0), as HQs, inns
     and bars do by story stage. S1's Saraband HQ (X1JIN01) keeps an empty table in slot 1 and three
     in code: their lines kept S1's ids and showed "?" (Dantares, Masqurin and Grace after battle 1,
-    Chris; build 67 port). 38 S1/S2 field scenes switch tables. Only well-formed tables count (12-byte
-    entries {u32 key, u16 condition, u16 0, u32 action}, the end key 0xFFFF0000 within 128 entries)."""
+    Chris; build 67 port). 38 S1/S2 field scenes switch tables. Tables come from the forward scan
+    (every path an in-file address takes into r4 of such a call) and from each call's own r4, looked up
+    back; only well-formed ones count (charmap.talk_entries, the u16 at +6 zero). `unresolved` gets the
+    calls whose r4 is no such table (build 68: reported, their lines would keep the source's ids)."""
     cand = [struct.unpack_from('>I', d, 0x0C)[0]]
     cand += [s_['value'] for s_ in x5refs.scan_scene(d, X1BASE, X1BASE, X1BASE + len(d), 0)
              if s_['use'] == 'arg r4' and s_['target'] == SET_TALK]
+    calls = set_talk_calls(d)
+    cand += [t for q, t in calls if t is not None]
     out = []
     for p in cand:
         if p in out or not X1BASE <= p < X1BASE + len(d) - 12: continue
-        o = p - X1BASE
-        for k in range(128):
-            if o + 12 > len(d): break
-            key = struct.unpack_from('>I', d, o)[0]
-            if key == 0xFFFF0000: out.append(p); break
-            if p != cand[0] and struct.unpack_from('>H', d, o + 6)[0]: break
-            o += 12
+        ents = charmap.talk_entries(d, p, X1BASE)
+        if ents is None or (p != cand[0] and any(struct.unpack_from('>H', d, o + 6)[0] for o, k, a in ents)): continue
+        out.append(p)
+    if unresolved is not None: unresolved += [X1BASE + q for q, t in calls if t not in out]
     return out
 
 
-def talk_ids(d):
-    """(offset, message id) of the talk tables' message actions (talk_tables). Message actions come
-    only with actor keys (< 0x10000) and are 0x100-0xFFFF on all four discs; other actions are
-    handlers (0x06xxxxxx), treasure (0x0100xxxx), indices under 0x0101xxxx keys, and S1's HQ scenes'
-    small values under actor keys (X1FURAIN, X1HNSN00: 0x34-0x43). Build 54: the port shifted code
-    literals only, so plain NPC lines read S3's shared range ("?", "Size")."""
+def set_talk_calls(d):
+    """[(offset, table)] of every jsr to X022 slot 10 in a field scene: the table is r4 at the call (set
+    in the delay slot or before it, x5refs.resolve_back), None when it isn't a literal"""
+    out = []
+    for q in range(0, len(d) - 3, 2):
+        w = struct.unpack_from('>H', d, q)[0]
+        if w & 0xF0FF != 0x400B or x5refs.resolve_back(d, X1BASE, q, (w >> 8) & 15) != SET_TALK: continue
+        ds = struct.unpack_from('>H', d, q + 2)[0]
+        if 4 not in x5refs.written_regs(ds): t = x5refs.resolve_back(d, X1BASE, q, 4)
+        elif ds >> 12 in (0xD, 9): t = x5refs.literal_at(d, X1BASE, q + 2)
+        elif ds >> 12 == 6 and ds & 15 == 3: t = x5refs.resolve_back(d, X1BASE, q, (ds >> 4) & 15)
+        else: t = None
+        out.append((q, t))
+    return out
+
+
+def talk_ids(d, tables=None):
+    """(offset, message id) of the talk tables' message actions (talk_tables, or the tables given).
+    Message actions come only with actor keys (< 0x10000) and are 0x100-0xFFFF on all four discs;
+    other actions are handlers (0x06xxxxxx), treasure (0x0100xxxx), indices under 0x0101xxxx keys, and
+    S1's HQ scenes' small values under actor keys (X1FURAIN, X1HNSN00: 0x34-0x43). Build 54: the port
+    shifted code literals only, so plain NPC lines read S3's shared range ("?", "Size")."""
     out = {}
-    for p in talk_tables(d):
-        o = p - X1BASE
-        while o + 12 <= len(d):
-            key, act = struct.unpack_from('>I', d, o)[0], struct.unpack_from('>I', d, o + 8)[0]
-            if key == 0xFFFF0000: break
+    for p in (talk_tables(d) if tables is None else tables):
+        for o, key, act in charmap.talk_entries(d, p, X1BASE) or []:
             if key < 0x10000 and 0x100 <= act < 0x10000: out[o + 8] = act
-            o += 12
     return sorted(out.items())
 
 
@@ -587,13 +600,19 @@ def main():
         hi = blk_hi[x5n][0] if x5n in blk_hi else len(banks[x5n].strings)
         dia = x5refs.scan_scene(orig, X1BASE, fstart, hi, SRC['curmsg'])
         low = x5refs.scan_scene(orig, X1BASE, 1, fstart, SRC['curmsg'])
-        # dialogue range: stored to the message global, passed to a call (not the flag functions), or
-        # stored elsewhere (scene variables holding a conversation's first id; reported)
-        sites = [s_ for s_ in dia if s_['use'] in ('curmsg', 'store') or (s_['use'].startswith('arg') and s_['target'] not in FLAG_FUNCS)]
+        # dialogue range: stored to the message global, passed to a known call (not the flag functions), or
+        # stored elsewhere (scene variables holding a conversation's first id; reported). Build 68: the
+        # source's own flag functions count too (S1's X002 is at 0x06028800: X1OBACHR's flag_test(0x902)
+        # became 0xA37), and an argument to a call whose target the scan can't tell is left alone
+        flags_ = FLAG_FUNCS | {SRC.get('x002', 0x0602A000) + 12 * k for k in (12, 13, 14)}
+        sites = [s_ for s_ in dia if s_['use'] in ('curmsg', 'store')
+                 or (s_['use'].startswith('arg') and s_['target'] is not None and s_['target'] not in flags_)]
         rep += [f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} stored to a variable: renumbered as a message' for s_ in dia if s_['use'] == 'store']
         sites += [s_ for s_ in low if s_['use'] == 'curmsg' or (s_['use'] == 'arg r4' and s_['target'] == SRC['syswin'])]
-        for s_ in dia:
-            if s_ not in sites: rep.append(f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} ({s_["use"]}) left alone')
+        for s_ in dia:                              # 'arg rN -> target' (? = the scan couldn't tell): check_text.py
+            if s_ not in sites:
+                u_ = s_['use'] + ((f' -> {s_["target"]:08X}' if s_['target'] is not None else ' -> ?') if s_['use'].startswith('arg') else '')
+                rep.append(f'  {x1n}: id 0x{s_["value"]:X} at {s_["pc"]:08X} ({u_}) left alone')
         names = place_names(orig)
         talks = [] if x1n.startswith('X1BTL') else talk_ids(orig)
         need[x5n] |= {s_['value'] for s_ in sites if s_['value'] < fstart} | {v for o, v in names + talks if v < fstart}
@@ -675,10 +694,13 @@ def main():
             rp = os.path.join(a.work, 'port', tag, x1n)
             if not os.path.exists(rp): raise SystemExit(f'{rp}: run retarget.py WORK {x1n} first')
             d = bytearray(open(rp, 'rb').read())
-            # talk tables as retarget left them; an action that is also a message site's pool word is
-            # renumbered once, by set_sites
-            talks = [] if x1n.startswith('X1BTL') else talk_ids(bytes(d))
-            talks = [(o, v) for o, v in talks if o not in {s_['pool'] - X1BASE for s_ in sites}]
+            # talk tables as retarget left them (one scan, for the ids and charmap's keys); an action that
+            # is also a message site's pool word is renumbered once, by set_sites
+            unres = []
+            tables = [] if x1n.startswith('X1BTL') else talk_tables(bytes(d), unres)
+            pools = {s_['pool'] - X1BASE for s_ in sites}
+            talks = [(o, v) for o, v in talk_ids(bytes(d), tables) if o not in pools]
+            rep += [f'  {x1n}: X022 slot 10 call at {u:08X}: its talk table not found (lines keep the source ids)' for u in unres]
             set_sites(d, sites, idmap[x5n], rep, x1n)
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
             for o, v in talks: struct.pack_into('>I', d, o, idmap[x5n](v))
@@ -706,7 +728,7 @@ def main():
                 if tc or tn: rep.append(f'  {x1n}: {tc} calls -> transplanted functions, {tn} -> stub')
             if SRC.get('charmap'):                    # character ids -> the unified (S3) ids
                 nd, cc, cs = charmap.remap(bytes(d), 'battle' if x1n.startswith('X1BTL') else 'field', SRC['charmap'],
-                                           talk=talk_tables(bytes(d)))
+                                           talk=tables)
                 d = bytearray(nd)
                 if cs:
                     rep.append(f'  {x1n}: character ids: ' + ', '.join(f'{k} {v}' for k, v in cc.items() if v)
@@ -1096,33 +1118,31 @@ def main():
             i, z_, sz_ = s2t[f]
             k = next(k for k in range(168, 300) if tab[k] is None)
             tab[k] = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_); apairs.append((actor, k))
-        # NPC faces below 120 name a character face, which in the bank is S3's (tab[:120]): an NPC whose
-        # source portrait differs gets the source's file in a free slot (S1's Zero showed Waltz, build 67)
-        npc_slot = {}
-        def npc_face(f):
-            if f >= 120 or f >= fz['n']: return f
-            if f not in npc_slot:
-                i, z_, sz_ = s2t[f]
-                own = ((fid[s2ids[i]] if s2ids.get(i) else shared(i)), z_, sz_) if i in s2meta else None
-                if own is None or own[0] is None or own == tab[f]: npc_slot[f] = f
-                else:
-                    k = next((k for k in range(168, 300) if tab[k] == own), None)
-                    if k is None:
-                        k = next(k for k in range(168, 300) if tab[k] is None); tab[k] = own
-                    npc_slot[f] = k
-            return npc_slot[f]
-        src_npc_ = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
-        o = 0
-        while struct.unpack_from('>h', src_npc_, o)[0] != -1:
-            k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc_, o); npc_face(f0_); npc_face(f1_); o += 4
-        tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
-        # the source's NPC table {s16 sprite key, u8 face, u8 face} (S1/S2) in S3's layout: S3's X002 slot 67
-        # steps 6 bytes and reads u16 faces at +2/+4 (0x0602B9CA, 0x0602BA0E). Build 54: the 4-byte table was
-        # copied as it was, so every NPC portrait in banks 1 and 2 read a wrong face (nothing showed)
+        # the source's NPC table {s16 sprite key, u8 face, u8 face} (S1/S2), read once
         src_npc = x002[fz['npc'] - SRC.get('x002', 0x0602A000):]
-        o, npc = 0, b''
+        npc_src, o = [], 0
         while struct.unpack_from('>h', src_npc, o)[0] != -1:
-            k_, f0_, f1_ = struct.unpack_from('>hBB', src_npc, o); npc += struct.pack('>hHH', k_, npc_face(f0_), npc_face(f1_)); o += 4
+            npc_src.append(struct.unpack_from('>hBB', src_npc, o)); o += 4
+        # NPC faces below 120 name a character face, which in the bank is S3's (tab[:120]): an NPC whose
+        # source portrait differs gets the source's file in a free slot (S1's Zero showed Waltz, build 67).
+        # Allocated here, while tab is still the list (build 68: no closure over it)
+        npc_slot = {}
+        for f in dict.fromkeys(f_ for k_, f0_, f1_ in npc_src for f_ in (f0_, f1_)):
+            if f >= 120 or f >= fz['n']: continue
+            ni, nz, nsz = s2t[f]
+            own = ((fid[s2ids[ni]] if s2ids.get(ni) else shared(ni)), nz, nsz) if ni in s2meta else None
+            if own is None or own[0] is None or own == tab[f]: continue
+            k = next((k for k in range(168, 300) if tab[k] == own), None)
+            if k is None:
+                k = next((k for k in range(168, 300) if tab[k] is None), None)
+                if k is None: raise SystemExit(f'{tag}: face table full, no slot for NPC face {f}')
+                tab[k] = own
+            npc_slot[f] = k
+        tab = b''.join(struct.pack('>III', *(e or (0xFFFFFFFF,) * 3)) for e in tab)
+        # ... in S3's layout: S3's X002 slot 67 steps 6 bytes and reads u16 faces at +2/+4 (0x0602B9CA,
+        # 0x0602BA0E). Build 54: the 4-byte table was copied as it was, so every NPC portrait in banks 1
+        # and 2 read a wrong face (nothing showed)
+        npc = b''.join(struct.pack('>hHH', k_, npc_slot.get(f0_, f0_), npc_slot.get(f1_, f1_)) for k_, f0_, f1_ in npc_src)
         npc += struct.pack('>hHH', -1, 0, 0)
         npc += bytes(-len(npc) % 4)                     # keep the blocks after it 4-aligned (X014 reads the scenery
                                                         # table with mov.l: an odd entry count faulted S1 battles)
@@ -1130,9 +1150,8 @@ def main():
         npc_off = head + len(body); body += npc
         lead_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in lpairs) + bytes([0xFF, 0xFF, 0, 0])
         act_off = head + len(body); body += b''.join(struct.pack('>HH', g, k) for g, k in apairs) + bytes([0xFF, 0xFF, 0, 0])
-        face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {o // 4}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '') \
-                   + (', NPC faces moved ' + ' '.join(f'{f}->{k}' for f, k in sorted(npc_slot.items()) if f != k)
-                      if any(f != k for f, k in npc_slot.items()) else '')
+        face_rep = f', faces: own table (source-only files {sum(1 for i, z_, sz_ in s2t[120:] if s2ids.get(i))}), NPC faces {len(npc_src)}, leader ' + ' '.join(f'{g:X}->{k}' for g, k in lpairs) + (', actor faces ' + ' '.join(f'{g:X}->{k}' for g, k in apairs) if apairs else '') \
+                   + (', NPC faces moved ' + ' '.join(f'{f}->{k}' for f, k in sorted(npc_slot.items())) if npc_slot else '')
     scen_off = 0
     if scen:                                        # version 6: {u16 count, u16 background file, records, -1,
         keep, bgname, nsrc, by_battle = scen        # per-terrain stage lists}; pointers cache-through cart.

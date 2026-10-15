@@ -1177,9 +1177,40 @@ x8 = {int(f.split(',')[0], 16) for f in (ln.split(';')[0].strip() for ln in open
 full = [0x4E, 0x52, 7, 0x4C, 0x10A]
 ok(all(r == [(hex(LST), full, 61)] * 2 for r in (res[(0, 0)], res[(2, 0)]))
    and res[(1, 0)] == [(hex(0x02586000), [0x4E, 7, 0x4C, 0x10A], 61)] * 2
-   and res[(1, 2)] == [(hex(0x02587000), [0x4E, 7, 0x4C, 0x10A], 61)] * 2
+   and res[(1, 2)] == [(hex(0x02588000), [0x4E, 7, 0x4C, 0x10A], 61)] * 2
    and {0x20, 0x1DDC} <= x8,
    f"S1 actor numbering: (bank, lists kept) -> (list, codes, first id) {res}; X008 stub / pool word hooked {sorted(hex(o) for o in x8 & {0x20, 0x1DDC})}")
+
+# 45. The location banner (build 67, src/sf3x.c virtual_name): X003's place base 0x1600 + scene reads the
+#     current bank's place from its data file; S3's message 0x20A + scene in bank 0, without a cart, and
+#     for scene numbers past 0xFF (build 68: they read past every bank)
+c = fresh(5)
+for b_, (t_, f_) in enumerate((('S1bank', '_SB0000.BIN'), ('S2bank', '_2B0000.BIN'), ('PDbank', '_PB0000.BIN')), 1):
+    c.write_bytes(0x02700000 + 0x10000 * b_, open(os.path.join(W_, 'port', t_, 'mod', f_), 'rb').read())
+def banner(bank_, scene, cart=True):
+    c.wl(0x060367F4, 0x02400000); c.wb(0x02401000 + 0x6000, bank_)
+    if not cart: c.wl(0x060367F4, 0)
+    return read_msg(0x1600 + scene)
+bn = {'1.6': banner(1, 6), '2.3E': banner(2, 0x3E), '0.6': banner(0, 6), '1.1C0': banner(1, 0x1C0), 'no cart 1.6': banner(1, 6, False)}
+c.wl(0x060367F4, 0x02400000)
+ok(bn['1.6'] == 'Central Saraband' and bn['2.3E'] == 'Balsamo' and bn['0.6'] == bn['no cart 1.6'] == read_msg(0x20A + 6)
+   and bn['1.1C0'] == read_msg(0x20A + 0x1C0), f'location banner: bank.scene -> {bn}')
+
+# 46. Battle-cutscene NPC portraits (build 67, hooks.s x002_actor_face / cart/objects.c obj_lookup): the
+#     slot 67 hook notes its caller's PR for the actor lookup inside the call and clears it afterwards
+#     (build 68); a lookup from slot 67 called by cart code without that note goes to the game's lookup
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+ctx = []
+c.stubs[0x0602B918] = lambda cpu: (ctx.append(cpu.rl(0x02560D20)), cpu.r.__setitem__(0, 7))
+c.wl(0x02560D20, 0x12345678)
+c.call(csym['x002_actor_face'], 3)
+after = c.rl(0x02560D20)
+lk = []
+c.stubs[0x0605B9F4] = lambda cpu: (lk.append(cpu.r[4]), cpu.r.__setitem__(0, 0x06099990))
+sp_ = (c.r[15] - 0x100) & ~3; c.wl(sp_, 0x02431234)          # slot 67's frame: its caller, cart code
+got = c.call(csym['obj_lookup'], 65, 0x0602B99C, sp_)
+ok(ctx == [MAGIC_RET] and after == 0 and got == 0x06099990 and lk == [65],
+   f'face context: noted {[hex(x) for x in ctx]}, after the call {after:#x}; a lookup without it -> {got:#x} {lk}')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

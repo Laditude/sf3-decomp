@@ -248,6 +248,23 @@ flag numbers in r4; in S2, 176 of the hits go to them. A literal is a message id
 to the global, or an argument to a message function. `apply_shift()` refuses a literal-pool
 word that a non-message load also uses.
 
+**How the scan decides (build 68).** `classify()` reads forward from the load: a store (to the
+global: 'curmsg'; elsewhere: 'store'), a call with the id in r4-r7 ('arg rN' and the call's target),
+including the call's or a bra/rts/jmp's delay slot. `id + constant` stays the id. Any other write
+to the register (`written_regs`, every SH-2 group) ends it, and so does a branch. 'other' loads then
+go to `follow()`, which walks the code's paths (both ways at bt/bf, through bra and calls while the
+id sits in r8-r14). A call's target comes from the registers known on the way, else from
+`resolve_back` (the last write to the call register, back to the function's `sts.l pr,@-r15`,
+skipping literal pools and early-return pops). The port renumbers 'curmsg', 'store' and arguments
+to a known call that isn't a flag function (S3's X002 slots 12-14 and the source disc's own: S1's
+X002 is at 0x06028800). An argument to a call the scan can't name is left alone and reported as
+`arg rN -> ?`. Until build 68 the scan kept a register as the id after a load or `movt` overwrote
+it, read straight through bra into the next block, and took S1's flag functions and unknown
+targets for message calls. It renumbered 11 S2 flag arguments (X1BTL222 0x8F8/0x8F9/0x8FB,
+X1BTL229 0x971/0x972, X1SAR_C5 0x8D2/0x8DA/0x8DB, X1SO_2FA 0x8F8, X1STIN 0x942, X1S_WJI5 0x8D4)
+and one graphics word in PD X1ILLUST (0x89F). `tools/port/check_text.py` also checks every
+talk-table line against the source disc.
+
 **Not covered by the scanner:**
 - Ids computed from a base plus an offset. A constant shift keeps relative offsets valid; only
   absolute bases move.

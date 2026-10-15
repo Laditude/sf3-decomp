@@ -35,6 +35,10 @@ The SH-2 toolchain that builds SF3X (`Toolchain/sh-gcc-14.2.0`) can build scenes
 - **Build** — `tools/scenes/build_scenes.py` compiles every scene, encodes its text, and adds
   scene-table rows (`scenes_ext.json` for bank 0 or a bank's rows) so portals, warps and debug
   scene select reach them. The files go on the test disc like ported ones (`build_unified.py`).
+- **Actor numbering by bank** — all compiled scenes so far are rows of bank 0, where every record of
+  an actor list takes an id (61, 62...) whether its condition flag lets it appear or not. A scene
+  given a row in the S1 bank would get S1's numbering instead (`cart/objects.c s1_list`, build 66):
+  an NPC whose condition fails takes no id, so the ids of the NPCs after it move down by one.
 - **Script layer, later** — a small text format for the common cases (say, ask, move, join, give,
   fight) that generates the C. Recruitment and dialogue-only scenes won't need any C.
 

@@ -46,6 +46,93 @@ def literal_loads(d, base):
                 yield o, (w >> 8) & 15, a, struct.unpack_from('>I', d, a)[0], 4
 
 
+def written_regs(w):
+    """The general registers an SH-2 instruction writes (PR, MAC, T and memory left out). Build 68:
+    the scans used a test that knew only some instruction groups, so a register overwritten by e.g.
+    mov.l @(disp,Rm),Rn or movt still counted as holding the id it was loaded with."""
+    hi, n, m, lo = w >> 12, (w >> 8) & 15, (w >> 4) & 15, w & 15
+    if hi == 0:
+        if lo in (0xC, 0xD, 0xE): return {n}                       # mov.x @(R0,Rm),Rn
+        if lo == 0xF: return {n, m}                                 # mac.l @Rm+,@Rn+
+        if lo in (2, 0xA) and m <= 2: return {n}                    # stc sr/gbr/vbr,Rn; sts mach/macl/pr,Rn
+        if w & 0xFF == 0x29: return {n}                             # movt Rn
+        return set()
+    if hi == 2: return {n} if lo in (4, 5, 6, 9, 0xA, 0xB, 0xD) else set()   # mov.x Rm,@-Rn; and xor or xtrct
+    if hi == 3: return {n} if lo in (4, 8, 0xA, 0xB, 0xC, 0xE, 0xF) else set()   # div1 sub subc subv add addc addv
+    if hi == 4:
+        x = w & 0xFF
+        if x in (0x00, 0x01, 0x04, 0x05, 0x08, 0x09, 0x10, 0x18, 0x19, 0x20, 0x21, 0x24, 0x25, 0x28, 0x29):
+            return {n}                                              # shifts, rotates, dt
+        if x in (0x02, 0x12, 0x22, 0x03, 0x13, 0x23, 0x06, 0x16, 0x26, 0x07, 0x17, 0x27):
+            return {n}                                              # sts.l/stc.l ..,@-Rn; lds.l/ldc.l @Rm+,..
+        return {n, m} if lo == 0xF else set()                       # mac.w @Rm+,@Rn+
+    if hi in (5, 7, 9, 0xD, 0xE): return {n}
+    if hi == 6: return {n, m} if lo in (4, 5, 6) else {n}           # mov.x @Rm+,Rn also moves Rm
+    if hi == 8: return {0} if n in (4, 5) else set()                # mov.b/w @(disp,Rm),R0
+    if hi == 0xC: return {0} if n in (4, 5, 6, 7, 9, 0xA, 0xB) else set()   # @(disp,GBR),R0, mova, and/xor/or #imm
+    return set()
+
+
+_pools = {}
+
+
+def pool_words(d, base):
+    """Offsets of the halfwords PC-relative loads read (literal pools: data, not code), cached per file"""
+    key = (bytes(d), base)
+    if key not in _pools:
+        if len(_pools) > 16: _pools.clear()
+        s_ = set()
+        for o, n, a, v, s in literal_loads(d, base): s_.update(range(a, a + s, 2))
+        _pools[key] = s_
+    return _pools[key]
+
+
+def branch_targets(d, base):
+    """Offsets that bt/bf(/s), bra and bsr jump to: places a second path enters. Literal-pool words are
+    data, not branches (0x0602A330's low half reads as bra: X1OBHONJ's ids were taken for targets)."""
+    pool = pool_words(d, base)
+    out = set()
+    for q in range(0, len(d) - 1, 2):
+        if q in pool: continue
+        w = struct.unpack_from('>H', d, q)[0]
+        if w >> 8 in (0x89, 0x8B, 0x8D, 0x8F): out.add(q + 4 + 2 * ((w & 0xFF) - (0x100 if w & 0x80 else 0)))
+        elif w >> 12 in (0xA, 0xB): out.add(q + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0)))
+    return out
+
+
+def literal_at(d, base, q):
+    """the literal a mov.l / mov.w @(disp,PC),Rn at offset q loads, or None"""
+    w = struct.unpack_from('>H', d, q)[0]
+    if w >> 12 == 0xD:
+        a = ((base + q + 4) & ~3) + (w & 0xFF) * 4 - base
+        return struct.unpack_from('>I', d, a)[0] if 0 <= a and a + 4 <= len(d) else None
+    if w >> 12 == 9:
+        a = q + 4 + (w & 0xFF) * 2
+        return struct.unpack_from('>h', d, a)[0] & 0xFFFFFFFF if 0 <= a and a + 2 <= len(d) else None
+    return None
+
+
+def resolve_back(d, base, q, m, depth=0):
+    """Value of register m just before offset q: the last write to it, walking back within the
+    function (up to its prologue's sts.l pr,@-r15: every function that calls saves PR; an rts on the
+    way can be an early return), when that is a literal load or a copy of a register that resolves; a
+    call in between loses r0-r7. Build 68: call targets held in a callee-saved register loaded in the
+    prologue (jsr @r9, r9 = X002 flag_test) were unknown, and an id passed to them counted as a
+    message."""
+    pool = pool_words(d, base)
+    for p in range(q - 2, max(q - 0x1000, -2), -2):
+        if p in pool: continue                                       # literal-pool data (X1BTL112: 0x2A14)
+        w = struct.unpack_from('>H', d, p)[0]
+        if w == 0x4F22: return None                                  # the function's prologue
+        if m < 8 and (w >> 12 == 0xB or w & 0xF0FF in (0x400B, 0x0003)): return None
+        if w & 0xF0FF == 0x60F6: continue                            # mov.l @r15+,Rn: an early return's epilogue
+        if m in written_regs(w):
+            if w >> 12 in (0xD, 9): return literal_at(d, base, p)
+            if w >> 12 == 6 and w & 15 == 3 and depth < 4: return resolve_back(d, base, p, (w >> 4) & 15, depth + 1)
+            return None
+    return None
+
+
 def classify(d, base, o, n, regvals, curmsg):
     """Use of register n loaded at offset o: scan forward a few instructions."""
     for k in range(1, 14):
@@ -78,37 +165,44 @@ def classify(d, base, o, n, regvals, curmsg):
             reg = n
             if ds >> 12 == 6 and ds & 15 == 3 and (ds >> 4) & 15 == n:   # mov Rn,Rx in delay slot
                 reg = (ds >> 8) & 15
+            tgt = regvals.get((m, q))
+            if tgt is None: tgt = resolve_back(d, base, q, m)
             if 4 <= reg <= 7:
-                return 'arg r%d' % reg, regvals.get((m, q))
-            return 'other', regvals.get((m, q))
+                return 'arg r%d' % reg, tgt
+            return 'other', tgt
         if hi == 6 and w & 15 == 3 and (w >> 4) & 15 == n:     # mov Rn,Rx
             n = (w >> 8) & 15
             continue
-        if (w >> 8) & 15 == n and hi in (0xD, 0x9, 0xE, 0x6):  # register overwritten
+        if hi == 7 and (w >> 8) & 15 == n: continue           # add #imm,Rid: still the id plus an offset (S1
+        if hi == 3 and w & 15 == 0xC and (w >> 8) & 15 == n: continue   # X1S_RM04 0x0605FF82: 0x863 + 60)
+        if n in written_regs(w):                               # register overwritten (or the id computed on)
+            return 'other', None
+        if hi == 0xA or w == 0x000B or w & 0xF0FF in (0x402B, 0x0023):   # bra, rts, jmp, braf: its delay
+            ds = struct.unpack_from('>H', d, q + 2)[0] if q + 4 <= len(d) else 0   # slot runs, then follow()
+            if ds >> 12 == 1 and (ds >> 4) & 15 == n:          # goes on along the branch (build 68: S1
+                m = (ds >> 8) & 15                             # X1OBACHR 0x0605E0AE's id went through bra to
+                if regvals.get((m, q + 2)) is not None and regvals[(m, q + 2)] + (ds & 15) * 4 == curmsg:
+                    return 'curmsg', None                      # a say helper; the straight-line scan read the
+                return 'store', None                           # next block's flag_test as its call)
+            if ds >> 12 == 2 and ds & 15 == 2 and (ds >> 4) & 15 == n:
+                return ('curmsg' if regvals.get(((ds >> 8) & 15, q + 2)) == curmsg else 'store'), None
             return 'other', None
     return 'other', None
 
 
-def _writes(w, m):
-    """True if the instruction may change register m (conservative)"""
-    hi, rn = w >> 12, (w >> 8) & 15
-    if hi in (8, 0xC): return m == 0 and (hi == 0xC or (w >> 8) & 15 in (4, 5))
-    if hi == 2: return rn == m and w & 15 in (4, 5, 6)                  # mov.x Rm,@-Rn
-    if hi == 3: return rn == m and w & 15 not in (0, 2, 3, 6, 7)        # not cmp/xx
-    return rn == m and hi in (0, 4, 5, 6, 7, 9, 0xD, 0xE)
-
-
-def known_before(d, base, o, regvals):
-    """Registers with a literal value at offset o: the last write before o, within 24 instructions and
-    no branch, is that literal load (reg_values() alone does not check for writes in between)."""
+def known_before(d, base, o, regvals, targets=frozenset()):
+    """Registers with a literal value at offset o: the last write before o, within 24 instructions,
+    no branch and no branch target (build 68: another path can enter with other values), is that
+    literal load (reg_values() alone does not check for writes in between)."""
     out = {}
     for m in range(16):
         if regvals.get((m, o)) is None: continue
         for q in range(o - 2, max(o - 50, -2), -2):
+            if q + 2 in targets: break
             w = struct.unpack_from('>H', d, q)[0]
             if w == 0x000B or w >> 12 == 0xA or w & 0xF0FF in (0x402B, 0x0023): break   # rts, bra, jmp, braf
             if (w >> 12 == 0xB or w & 0xF0FF in (0x400B, 0x0003)) and m < 8: break  # a call: r0-r7 lost
-            if _writes(w, m):
+            if m in written_regs(w):
                 if w >> 12 == 0xD:
                     a = ((base + q + 4) & ~3) + (w & 0xFF) * 4 - base
                     if 0 <= a and a + 4 <= len(d): out[m] = struct.unpack_from('>I', d, a)[0]
@@ -134,7 +228,9 @@ def follow(d, base, o, n, curmsg, steps=96, seed=None):
     (known_before; build 66: S1 X1MARO_H 0x0605F136 stores through r9 = global - 16 loaded 24
     instructions earlier, X1GDI4 0x0605E0AC through r3 loaded just before). Build 66 also: S2
     X1AIROJI, X1SWA_JI, X1STJI, X1S_WJI5 write an NPC's line into their talk data (mov.l r1,@r2 in a
-    call's delay slot, r2 = 0x0605FDF4 ...); S2 X1B_RM01 picks 0x8DC or 0x96C by a flag (bf)."""
+    call's delay slot, r2 = 0x0605FDF4 ...); S2 X1B_RM01 picks 0x8DC or 0x96C by a flag (bf). Build 68:
+    a register any other instruction writes (written_regs) stops holding the id, and a call's target
+    unknown on the path is looked up back to the function's start (resolve_back)."""
     def lit(w, at):
         if w >> 12 == 0xD:
             a = ((base + at + 4) & ~3) + (w & 0xFF) * 4 - base
@@ -172,10 +268,9 @@ def follow(d, base, o, n, curmsg, steps=96, seed=None):
             if rn in regs: regs[rn] = (regs[rn] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))) & 0xFFFFFFFF
             return None
         if hi == 3 and w & 15 == 0xC and rm in ids: ids.add(rn); regs.pop(rn, None); return None  # add Rid,Rn
-        if hi == 3 and w & 15 == 0xC and rn in ids: return None         # add Rm,Rid: still the id plus an offset
-        if hi in (2, 3, 6) and rn in ids: return 'stop'                 # computed or overwritten
-        if _writes(w, rn) and hi not in (1, 2): regs.pop(rn, None)
-        if hi in (8, 0xC) and _writes(w, 0): regs.pop(0, None); ids.discard(0)
+        if hi == 3 and w & 15 == 0xC and rn in ids: regs.pop(rn, None); return None   # add Rm,Rid: id + offset
+        for r in written_regs(w):                                       # overwritten or computed on: no id now
+            ids.discard(r); regs.pop(r, None)
         return None
 
     budget = [steps]
@@ -186,7 +281,10 @@ def follow(d, base, o, n, curmsg, steps=96, seed=None):
             w = struct.unpack_from('>H', d, q)[0]
             if w == 0x000B or w & 0xF0FF == 0x402B: return None         # rts / jmp
             if w & 0xF0FF == 0x400B or w >> 12 == 0xB:                  # jsr @Rm / bsr: the delay slot runs first
-                tgt = regs.get((w >> 8) & 15) if w >> 12 == 4 else None
+                tgt = None
+                if w >> 12 == 4:
+                    tgt = regs.get((w >> 8) & 15)
+                    if tgt is None: tgt = resolve_back(d, base, q, (w >> 8) & 15)
                 ds = struct.unpack_from('>H', d, q + 2)[0] if q + 4 <= len(d) else 9
                 r = step(ds, q + 2, ids, regs)
                 if r in ('curmsg', 'store'): return r, None
@@ -244,12 +342,13 @@ def reg_values(d, base, loads):
 def scan_scene(d, base, lo, hi, curmsg):
     loads = list(literal_loads(d, base))
     rv = reg_values(d, base, loads)
+    targets = branch_targets(d, base)
     sites = []
     for o, n, a, v, s in loads:
         if lo <= v < hi:
             use, tgt = classify(d, base, o, n, rv, curmsg)
             if use == 'other':                    # build 65: a second look along the code's path
-                use, tgt = follow(d, base, o, n, curmsg, seed=known_before(d, base, o, rv)) or (use, tgt)
+                use, tgt = follow(d, base, o, n, curmsg, seed=known_before(d, base, o, rv, targets)) or (use, tgt)
             sites.append(dict(pc=base + o, pool=base + a, value=v, size=s, use=use, target=tgt))
     return sites
 

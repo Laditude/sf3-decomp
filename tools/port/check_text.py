@@ -8,12 +8,19 @@ left alone in a scene's code (report: "id 0x.. at .. (use) left alone"), compare
 disc shows for that id (the scene's own source bank) with the text the ported bank holds at the value
 the ported scene file actually loads there (the pool word may have been renumbered through another
 site that shares it). A difference matters when the value is used as a message at run time: the game
-then shows the ported bank's text. A left-alone 'arg' use is an argument of a flag function (the port
-renumbers every other call argument): a flag, counted, not listed; 'other' uses are the ones to look at. A site whose word in the ported file is no PC-relative load is
-data the scan read as code (a literal pool word such as 0x0603DD80 reads as mov.l @(disp,PC),r13):
-counted, not listed.
+then shows the ported bank's text. A left-alone 'arg rN -> target' use is an argument of a flag function
+(X002 slots 12-14 at S3's or the source's address, the port renumbers every other known call's argument):
+a flag, counted, not listed; 'arg rN -> ?' (a call the scan couldn't name, build 68) and 'other' uses are
+the ones to look at. A site whose word in the ported file is no PC-relative load is data the scan read as
+code (a literal pool word such as 0x0603DD80 reads as mov.l @(disp,PC),r13): counted, not listed.
+
+Talk tables (build 68): every message action of every talk table the port finds (header slot 1 and the
+tables switched in through X022 slot 10, port_scenes.talk_tables) in the retargeted scene file
+(WORK/port/TAG, the source's ids) must read in the ported bank, at the id the ported file holds, the text
+the source bank holds at the source id (name codes the port spells out compared loosely). A table the
+port missed shows here as a list of differing lines (S1's Saraband HQ answered "?" until build 68).
 """
-import os, re, sys, json, struct, argparse
+import os, re, sys, json, struct, argparse, difflib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'text')); sys.path.insert(0, os.path.join(HERE, '..', 'disc'))
 import x5lib
@@ -74,11 +81,14 @@ def main():
                       bank(('port', num(row['x5'])), lambda: open(os.path.join(out, 'mod', names[num(row['x5'])]), 'rb').read()),
                       open(os.path.join(out, 'mod', names[num(row['x1'])]), 'rb').read())
     shown, seen, data, flags = 0, set(), 0, 0
+    from port_scenes import FLAG_FUNCS, talk_ids
+    flag_fns = FLAG_FUNCS | {src.get('x002', 0x0602A000) + 12 * k for k in (12, 13, 14)}
     for m in re.finditer(r'^  (\S+): id 0x([0-9A-F]+) at ([0-9A-F]{8}) \((.+?)\) left alone', rep, re.M):
         x1n, v, pc, use = m.group(1), int(m.group(2), 16), int(m.group(3), 16), m.group(4)
         if x1n not in banks or (x1n, pc) in seen: continue
         seen.add((x1n, pc))
-        if use.startswith('arg'): flags += 1; continue
+        t_ = re.search(r'-> ([0-9A-F]{8})$', use)
+        if use.startswith('arg') and t_ and int(t_.group(1), 16) in flag_fns: flags += 1; continue
         s_, p_, pd = banks[x1n]
         pv = literal_at(pd, pc)
         if pv is None: data += 1; continue
@@ -87,6 +97,21 @@ def main():
             shown += 1
             print(f'{x1n} {pc:08X} ({use}) id {v:#x} -> {pv:#x}\n    source: {(ts or "-")[:110]!r}\n    ported: {(tp or "-")[:110]!r}')
     print(f'{shown} left-alone values whose text differs ({len(banks)} scene files; {flags} flag arguments, {data} sites not code in the ported file)')
+    # talk tables: source text at the source id == ported text at the ported id
+    loose = lambda t: re.sub(r'\{0011\}\{[0-9A-F]{4}\}', '', t or '')
+    ok, bad = 0, 0
+    for x1n, (s_, p_, pd) in sorted(banks.items()):
+        rp = os.path.join(a.work, 'port', a.tag, x1n)
+        if x1n.startswith('X1BTL') or not os.path.exists(rp): continue
+        for o, v in talk_ids(open(rp, 'rb').read()):
+            nv = struct.unpack_from('>I', pd, o)[0] if o + 4 <= len(pd) else None
+            ts, tp = text(s_, v), text(p_, nv)
+            if ts is not None and tp is not None and (ts == tp or difflib.SequenceMatcher(None, loose(ts), tp).ratio() > 0.85):
+                ok += 1; continue
+            bad += 1
+            print(f'{x1n} talk action at +{o:04X}: id {v:#x} -> {nv if nv is None else hex(nv)}\n'
+                  f'    source: {(ts or "-")[:110]!r}\n    ported: {(tp or "-")[:110]!r}')
+    print(f'talk tables: {ok} lines read the source text, {bad} differ')
 
 
 if __name__ == '__main__':

@@ -23,13 +23,15 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (Reserves lists and face work, 0x02462200 vars, 0x02464000 rows, 0x02465000 colour LUT);
   0x02470000 recolour cache (64 KB); 0x02480000 halved NPC portraits; 0x024A0000-0x02560000 face
   blobs; 0x02560000-0x02564000 small scratch (0x02560D00 last scene, 0x02560D04 new game pending,
-  0x02560D10 carry-on answer, 0x02563C00 save-slot banks); 0x02570000 item rows (512 x 24);
+  0x02560D10 carry-on answer, 0x02560D20/24 slot 67's caller PR and r15 (cart.h FACE_CTX), 0x02563C00
+  save-slot banks); 0x02570000 item rows (512 x 24);
   0x02574000 music tables; **0x02580000 X033's copy** (character set-up and level-ups; build 63,
   before at 0x02442000 inside the data file's room); 0x02600000 battle sheet tail (512 KB);
   0x02710000-0x0273FFFF scenario banks 1-3's data files (64 KB each); 0x02766000 portrait load
   buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
-  0x02586000-0x025887FF the S1 bank's actor lists (5 x 0x800, build 66, `cart/objects.c s1_list`).
-  Free: 0x02588800-0x025FFFFF (X033's copy ends at 0x02585C90), 0x02680000-0x0270FFFF.
+  0x02586000-0x0258AFFF the S1 bank's actor lists (5 x 0x1000, build 68; 0x800 in build 66,
+  `cart/objects.c s1_list`). Free: 0x0258B000-0x025FFFFF (X033's copy ends at 0x02585C90),
+  0x02680000-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
   0x060312A0), 0x7F at 0x06030EF0. SF3X keeps characters 60–126 on the cartridge
@@ -825,13 +827,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (code + verified, 15 Oct 2026) **The location banner** (S3 X008 0x060554C8): on entering a scene
   with event flag 0x12F set, X008 clears the flag (0x0602A0A8), sets message variable
   6 to the scene number (0x06036914(scene, 6)) and opens message 0x139 ("[place]") at (0xA0, 88).
-  Flag 0x12F is set after S1's first battle (the walk into Saraband) and by debug moves. X003 prints
+  Flag 0x12F is set by X002 0x0602D088 (S1 0x0602AF00, the same rule) at every scene change whose
+  scene-table row has another location (row +0) than the last one: entering a town from the
+  overworld, a battle's aftermath in the town (S1's Saraband after battle 1). The same change clears
+  flags 0x300-0x37F (location-local: S1's room flags 0x300-0x303); every scene change clears
+  0x200-0x2FF. X003 prints
   variable 6 as message base + value, the base a literal at X003 0x06039BE4 (0x20A, S3's places).
   In the S1 bank this showed S3's place for the same scene number ("Destonia Factory" in Saraband,
   Chris). SF3X build 67 sets the literal to 0x1600 and `src/sf3x.c virtual_name` gives 0x1600 +
   scene the current bank's place name (`bank_place`, the same table the save slots use), or S3's
-  own 0x20A + scene in bank 0. Checked on unified83 (flag set by hand, Saraband -> scene 48):
-  "Saraband Indoors 1".
+  own 0x20A + scene in bank 0 and for scene numbers past 0xFF (build 68; test_states 45). Checked
+  on unified83 (flag set by hand, Saraband -> scene 48): "Saraband Indoors 1".
 - (code + verified, 15 Oct 2026) **Talk tables switched by story stage**: X022 slot 10 (0x06070078,
   the same on all four discs) sets the current talk table (0x06023AB0) to r4. HQs, inns and bars
   keep one table per stage in the scene file and pick one at scene start; the header's slot 1 table
