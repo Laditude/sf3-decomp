@@ -263,10 +263,12 @@ def main():
         if now_open and not win_open and mshots < a.msg_shots:   # a window just opened: its line, drawn
             sc_ = scene()[0]
             if (sc_, m) not in shot_ids:
-                shot_ids.add((sc_, m)); shot_at.append((f + 70, f'{len(steps):03d}_{sc_}_{m:04x}')); mshots += 1
+                shot_ids.add((sc_, m)); shot_at.append((f + 70, f'{len(steps):03d}_{sc_}_')); mshots += 1
         win_open = now_open
         while shot_at and shot_at[0][0] <= f:
-            h.screenshot(os.path.join(a.out, 'msg', shot_at.pop(0)[1] + '.png'))
+            # named by the message current when taken: a short line can be over by then (S2 X1BTL52 0x9EF's
+            # shot showed Galm's next window opening)
+            h.screenshot(os.path.join(a.out, 'msg', shot_at.pop(0)[1] + f'{h.r32(MSG) & 0xFFFF:04x}.png'))
         if m not in msgs: msgs.add(m); return True
         return scene() != last
     while f < a.frames:

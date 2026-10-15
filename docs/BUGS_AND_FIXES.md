@@ -102,6 +102,7 @@ so conversion, retargeting and item renumbering carry them. Status per row in th
 | Reserves accessible in town menus | X017 | all |
 | Enemy HP of 600+ shown instead of ??? | X011, X015, X017 | all |
 | Jane can change weapon in the PD | X002 | PD |
+| Shouted lines' windows can run off the screen edge (candidate; found by the story runs, 15 Oct 2026) | X022 say_keep (0x06070F26-0x06070F52 clamps the window centre by X003's measure 0x06039D44, which scales by the font size in force when called) | all: S3's own scenes too (X1HNSNOP after battle 1, X1BTL305) and S2's council (X1S2SRM1 0x97E, 0x98E, 0x990). Big-text lines ({000F}) come out wider than measured, so a speaker near the edge pushes the window ~10 px off. Not compared with a native S3 run yet |
 
 ## 6. Art and data
 
