@@ -138,6 +138,14 @@ not handled yet.
     S3 numbers every record, so its actor 73 was the 13th record (cond 0x1408), not placed: X022
     actor_get's dummy object, a fault. Earlier read as "blank story flags" (the smoke test); the S1
     story run hit it with S1's own flags. `ENGINE_NOTES.md` S1 engine, actor numbering.
+  - X1BTL114 (battle 14) faulted after its victory (S1 story run, 15 Oct 2026): when Julian leaves,
+    the scene puts his items in the depot through S1's X002 slot 73 (0x06028B6C, byte counters at
+    0x0602F5F0), which the translation had no counterpart for, so the literal stayed S1's (X1BTL128
+    too). Slots 73/75 are now mapped by hand to S3's (`xlate.py` MANUAL_SRC, as S2's): build 66
+    retarget. Ten more scenes (shops, churches, X1BAKA...) had called a transplanted copy of S1's
+    slot 73 on S1's byte layout; they now use S3's depot as well. Unmapped calls still left in the
+    ported files: only X1TANIDA's (six S1 1ST functions without a counterpart; no warp leads to row
+    112, a developer scene) and X039's voice-clip slot 2 (0x060C0118, the same address on S3).
   - X1YAKATA: X008 slot 14 (cell table lookup through X006 0x06043D54) followed a bad pointer:
     the stale model table of §4c; runs since that fix.
   - X1Z_AS: faulted in its own code (0x06061F80): S1's scene helper reads the 3-model chunk 19 at

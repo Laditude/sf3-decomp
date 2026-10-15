@@ -94,7 +94,11 @@ MANUAL_SRC = {
                                              'table, interrupts masked: S1 calls set_imask, S3 inlines the SR '
                                              'writes (S1 X1ENDING jumped to 0 without it)'),
            ('1ST', 0x0601A9EC): (0x0601B2D0, 'CD status query (command 0x50; results +2, +4, +6 to r6, r5, r4); '
-                                             'the automatic pairing chose 0x0601DCCC by its first 16 bytes')},
+                                             'the automatic pairing chose 0x0601DCCC by its first 16 bytes'),
+           ('X002', 0x06028B6C): (0x0602A36C, 'slot 73 = slot 73: item counter +1 (S1 byte array 0x0602F5F0, cap 99; '
+                                              'S3 packed counters). X1BTL114 and X1BTL128 put a leaving character\'s '
+                                              'items in the depot; left untranslated, the call faulted (build 66)'),
+           ('X002', 0x06028B84): (0x0602A384, 'slot 75 = slot 75: item counter -1 (same storage as slot 73)')},
 }
 
 # work buffers past a module's file (bss), checked by hand: source disc -> [(lo, hi, destination lo, note)]

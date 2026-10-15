@@ -654,6 +654,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   corrected 14 Oct 2026). S2 (0x0602B614): the same with one promotion tier (c or c + 60) and its own
   NPC table 0x0602CD14 in **4-byte entries {s16 key, u8 face, u8 face}** (steps 4 at 0x0602B686), as S1's
   (0x0602B20C); a ported bank's table must be widened (build 54).
+- (code + Beetle, 15 Oct 2026; build 67) **NPC portraits in battle cutscenes.** X002 slot 67 looks an
+  actor 61+ up itself (0x0602B998 -> the X007/X008 export 0x0605450C) and keys the face on the object's
+  sprite data (+0x58 -> +0x22) when its +0x5C low nibble is 1. In battle SF3X keeps cutscene actors in
+  its own table (`cart/objects.c`, build 7) and hands them out only to requests it traces back to a
+  scene through X022's frames (objroute.json); slot 67's call came from X002 and got the unit table's
+  empty entry, so **every NPC speaker in a battle cutscene had no portrait** (S2 X1BTL202's opening,
+  S3's battles alike). Build 67 walks out of slot 67's frame (PR at sp + 0, 20 bytes) and SF3X's own
+  slot-67 hook (its entry in `cart/hooks.s` notes the caller's PR and r15), and objroute.json lists
+  X022's portrait functions (slots 16, 20, 21, 22, 23: `tools/survey/x022graph.py` treats slot 67 as a
+  lookup). Checked with S2 battle 2: Spiriel, the masked monk and Grantack now speak with portraits;
+  generic soldiers (no face key) without, as before.
 - (verified) **Face → file**: X022 table 0x060765B0 (S2 0x06075754), 12 bytes per face {u32 file id,
   0, size}; face ids above 299 are refused (X022 slot 98). S3: faces 0-179 are three tiers over
   KAO000-KAO059 (the file holds every tier), NPC faces from 180 (KAO060 on); 21 slots have no file
