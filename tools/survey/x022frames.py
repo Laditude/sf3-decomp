@@ -2,7 +2,7 @@
 lookup / address-of exports, the distance from r15 at the call to the function's saved PR and the
 function's frame size. The cartridge walks these frames back to the first caller outside X022."""
 import re, sys
-sys.path.insert(0, '/home/claude/sf3/tools/survey')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from x022graph import ins, at, funcs, calls, uses, B, end
 NEED = {'lookup', 'addr_of'}
 def reaches(f): return bool(uses(f) & NEED) or any(t in (0x0605450C, 0x0605453C) for t in calls.get(f, ()))

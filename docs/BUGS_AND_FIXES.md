@@ -118,6 +118,7 @@ so conversion, retargeting and item renumbering carry them. Status per row in th
 
 | Issue | Status |
 |---|---|
+| NPC speakers in battle cutscenes had no portrait (since build 7, `cart/objects.c`) | **Fixed, build 67.** X002 slot 67 (actor -> face) got the unit table instead of SF3X's cutscene-actor table; it now traces the call to the scene through X022's portrait functions (`ENGINE_NOTES.md`) |
 | Frame-rate drop in HQ after Battle 1 in Beetle (seen since build 6) | Gone in build 10 (Chris, 11 Oct) |
 | Hang after Battle 2's boss with a large force ("GENERAL UNDEFINED INSTRUCTION"): X007's victory list overran its 78-entry stack buffer (60 members + 48 empty enemy slots counted as guests) | Build 11 fixed that overrun, but it was not the hang. Build 13 still crashed at the end of the battle (won or lost) in Beetle: the jump to 0xFFFFAF92 is X002 0602B7FC's saved return address 0x0602AF92 with its top half overwritten by the force list's end mark (60 test-roster members + -1 in a 60-entry buffer). **Fixed in build 14**; checked in Beetle from Chris's state 5: the boss defeated (victory scenes play) and the battle lost (church) both run on |
 | Reserves faces made from NPC portraits had garbage top rows (portrait read buffer 0x060B0000 not free) | Fixed in build 11 (read into the cartridge); in-game test pending |

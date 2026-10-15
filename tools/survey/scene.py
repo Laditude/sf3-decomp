@@ -2,7 +2,7 @@
 argument values, and which header entries reach each function."""
 import re, struct, subprocess, os
 B = 0x0605E000
-DISC = '/home/claude/sf3/discs/s3/'
+DISC = os.environ.get('SF3_S3_FILES', '/home/claude/sf3/discs/s3/').rstrip('/\\') + '/'   # S3's files (X022, X1BTL*)
 X022_EXPORTS = {}          # export address -> target
 def _x022():
     d = open(DISC + 'X022.BIN', 'rb').read(); o = 0

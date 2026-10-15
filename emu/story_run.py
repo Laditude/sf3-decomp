@@ -16,9 +16,10 @@ the game:
 - field scenes where the player has control (the field menu opened on a confirm tap, and no new
   message for 600 frames) or nothing new happens for --stuck frames: the run takes the scene's
   exits as a player walking onto them would (an exit id written to the field state +4, so X002's
-  own warp rules and story guards apply), destinations not visited yet first; when no exit
-  moves the game on, it goes to the next story battle not yet played (the scenario's battle rows in
-  order), like the debug scene select. --from N starts by moving to story battle N (0-based).
+  own warp rules and story guards apply), destinations not visited yet first, never past a story
+  battle still to play (an exit into a later story battle waits); when no exit moves the game on,
+  it goes to the next story battle not yet played (the scenario's battle rows in order), like the
+  debug scene select, through one of the scene's own warps rewritten in RAM. --from N starts by moving to story battle N (0-based).
 
 Logged per step: frame, scene and entry, the scene's file, battle id, leader, force size, what
 happened (moved on by itself, forced move, battle won by AI / forced, fault with PC). Writes
@@ -110,6 +111,8 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     bank = BANK[a.scenario]
     rows = scene_rows(a.image, a.work, bank)
+    rows0 = scene_rows(a.image, a.work, 0) if bank else rows     # Gabriel's room and the select run in S3's bank
+    in_bank = [not bank]                                         # True once the scenario's portal (0x1C0+) has run
     battles = story_battles(rows, a.scenario)
     bram = os.path.join(a.out, 'bram')                  # empty backup RAM: Gabriel's menu offers Begin first
     if os.path.isdir(bram):
@@ -136,15 +139,44 @@ def main():
         d = h.read(0x06030FA0, 32)
         return sum(1 for i in range(60) if (d[i // 2] >> (4 if i & 1 else 0)) & 7)
     def goto(s, e):
-        g = gs(); h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+        """move to scene s, entry e. From a field scene through the game's own exit handling: the
+        first warp word of the current scene's section (scene file header slot 2) is rewritten to
+        lead to s.e and its exit requested (mode 999 is not taken in ordinary rooms: only Gabriel's
+        exit reads a rewritten scene). Elsewhere (a battle) mode 999, as before."""
+        g = gs(); cur = h.r16(g + 0x10)
+        p = h.r32(0x0605E018)
+        if 0x0605E000 <= p < 0x06068000 and not h.r16(g + 0x18):
+            sec = None
+            for k in range(1000):
+                w = h.r32(p + 4 * k)
+                if w in (0x1FF, 0xFFFFFFFF): break
+                if (w >> 9) & 0x3F == 0: sec = w & 0x1FF; continue
+                if sec == cur:
+                    ex = (w >> 9) & 0x3F
+                    h.write(p + 4 * k, struct.pack('>I', e << 27 | 0xFFF << 15 | ex << 9 | s))
+                    h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', ex))
+                    return 'warp'
+        h.write(g + 0x10, struct.pack('>HH', s, e)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+        return '999'
     # boot: Start through the attract (0x2B.4) and the title (X1OPMOV, 0.1); in Gabriel's room (X1DREAM,
     # 1.1) confirm through his lines and the file menu's first choice (Begin on an empty backup RAM),
     # Start + confirm through the name entry; then Gabriel asks whose story (build 54): No to the others,
     # Yes to ours
     f, chosen, dream = 0, None, False
+    iso_ = Iso(a.image + ' (Track 1).bin')
+    dr = next(e for e in iso_.walk() if e['name'] == 'X1DREAM.BIN')
+    dream_hdr = struct.unpack_from('>I', iso_.read(dr['lba'], 0x800), 8)[0]
+    def gabriel_no(buttons):
+        """No (Saturn B) in Gabriel's room to 0x96E "remind me what happened..." (debug mode only, so a
+        released game never asks) and 0x99E "name the rest of your companions?" (confirm taps would
+        type six katakana into every name: S3's Donhort and Kate showed as アアアアアア). At a Yes/No the
+        reader has already moved on to the next line (0x96F, 0x99F "Good, good. Their names are fine")."""
+        if buttons == {0} and h.r32(MSG) in (0x96F, 0x99F) and h.r32(0x0605E008) == dream_hdr: return {8}
+        return buttons
     while f < 30000:
         sc, en = scene()
         dream = dream or (sc, en) == (1, 1)
+        if sc is not None and sc >= 0x1C0: in_bank[0] = True            # the scenario's portal (during boot too)
         m = h.r32(MSG)
         if 0x1203 <= m <= 0x1206:
             press = 0 if m == SELECT_Q[a.scenario] else 8             # B (Saturn A) = Yes, A (Saturn B) = No
@@ -154,16 +186,19 @@ def main():
             h.buttons = {0} if f % 40 in range(20, 24) else {3} if f % 120 in range(80, 84) else set()
         else:
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
+        h.buttons = gabriel_no(h.buttons)
         h.run(1); f += 1
         if chosen and f - chosen > 600: break                         # Gabriel's room has faded out
     if not chosen: say('scenario select not reached'); return
     say(f'# {a.scenario}: new game chosen at frame {f}; {len(battles)} story battles: ' + ', '.join(f'{fn} (row {k})' for k, fn, b in battles))
     steps, last, since, in_battle, b_start, forced_win, next_b = [], None, 0, False, 0, False, 0
+    jump = a.start is not None                                        # --from N: to story battle N at once
     if a.start is not None:
         next_b = a.start
     done_battles = set()
     shots = 0
     visited, tried = set(), {}
+    later = {k: i for i, (k, fn, b) in enumerate(battles)}           # story battle rows -> their place in order
     def flag(n): return h.read(0x06030FA0 + (n >> 3), 1)[0] >> (n & 7) & 1
     def next_exit(sc):
         """(exit id, destination) of the scene's next untried open exit (warp table, header slot 2:
@@ -171,7 +206,7 @@ def main():
         (set = closed; 0x7FF/0xFFF none), exit id 14..9, scene 8..0}), unvisited destinations first"""
         p = h.r32(0x0605E018)
         if not 0x0605E000 <= p < 0x06068000: return None
-        cands, cur = [], None
+        cands, cur, ahead = [], None, set()
         for k in range(1000):
             w = h.r32(p + 4 * k)
             if w == 0xFFFFFFFF: break
@@ -180,8 +215,13 @@ def main():
                 if cur == 0x1FF: break
                 continue
             g, ex, dst = (w >> 15) & 0xFFF, (w >> 9) & 0x3F, w & 0x1FF
-            if cur == sc and ex not in tried.get(sc, set()) and (g in (0x7FF, 0xFFF) or not flag(g)):
+            if cur != sc: continue
+            if later.get(dst, -1) > next_b: ahead.add(ex)              # this exit can lead past a story battle
+            if ex not in tried.get(sc, set()) and (g in (0x7FF, 0xFFF) or not flag(g)):
                 cands.append((ex, dst))
+        # not past a story battle still to play, whichever of the exit's guarded entries the game picks
+        # (S3 X1DIDO? exit 5: read as scene 128, taken to battle 5's row 8 while battles 3-4 were unplayed)
+        cands = [c for c in cands if c[0] not in ahead]
         cands.sort(key=lambda e: (e[1] in visited, e[0]))
         return cands[0] if cands else None
     def enemies(alive=True):
@@ -202,8 +242,9 @@ def main():
         The reader moves the current message on after each line (0x06023B04 += 1), so a conversation's
         last line leaves it one past: at the bank's end that is no "?" box (S1 X1BTL02 0x9A0)."""
         sc_, en_ = scene()
+        if sc_ is not None and sc_ >= 0x1C0: in_bank[0] = True; return      # a portal: no text of its own
         if sc_ is None or not 0 < m < 0x10000: return
-        fn, bid, x5 = rows.get(sc_, ('?', 0, None))
+        fn, bid, x5 = (rows if in_bank[0] else rows0).get(sc_, ('?', 0, None))
         bname, t, flag_ = texts.get(x5, m) if x5 is not None else (None, None, 'NO BANK')
         if not flag_ and bank and m < 0x900: flag_ = 'shared range'
         if (flag_.startswith('OUT OF RANGE') and prev is not None and m == prev + 1 and t is None
@@ -214,7 +255,7 @@ def main():
     def tick(buttons):
         """one frame; True when the game moved on (a new scene, or a message not seen in this scene)"""
         nonlocal f, prev_m, win_open, mshots
-        h.buttons = buttons; h.run(1); f += 1
+        h.buttons = gabriel_no(buttons); h.run(1); f += 1
         m = h.r32(MSG)
         if m != prev_m: note_msg(m, prev_m); prev_m = m
         tab = h.read(0x0603BEC0, 12 * 56)
@@ -232,7 +273,8 @@ def main():
         sc, en = scene()
         cur = (sc, en)
         if cur != last and sc is not None:
-            name, bid, _x5 = rows.get(sc, ('?', 0, None))
+            if sc >= 0x1C0: in_bank[0] = True                         # the scenario's portal: its bank from here
+            name, bid, _x5 = (rows if in_bank[0] else rows0).get(sc, ('?', 0, None))
             g = gs()
             step = dict(frame=f, scene=sc, entry=en, file=name, battle=bid, leader=h.read(g + 0x100, 1)[0],
                         force=force_size(), how=steps[-1]['next'] if steps and 'next' in steps[-1] else 'start')
@@ -273,7 +315,7 @@ def main():
         control = menu_at is not None and f - menu_at > 600
         if since <= a.stuck and not control: continue
         # the player has control, or nothing new for --stuck frames
-        if not in_battle:
+        if not in_battle and not (jump and control):                  # --from: the first control jumps
             took = False
             while not took and (ex := next_exit(sc)) is not None:
                 tried.setdefault(sc, set()).add(ex[0])
@@ -298,7 +340,18 @@ def main():
         steps[-1]['next'] = f'forced move to story battle {next_b + 1} ({fn})'
         say(f'  frame {f}: {steps[-1]["result"]}: forced move to {fn} (row {k})')
         h.screenshot(os.path.join(a.out, f'{a.scenario}_{len(steps):03d}_{sc}_stuck.png'))
-        next_b += 1; goto(k, 0); since = 0
+        jump = False
+        if not in_battle:
+            for j in range(90): tick({8} if j % 30 in range(10, 14) else set())   # cancel: close the field menu
+            for j in range(60): tick(set())
+        next_b += 1
+        if goto(k, 0) == 'warp':                                      # the rewritten warp not taken (S2 X1SNIOKI,
+            for j in range(600):                                      # unified76): mode 999 instead
+                if scene() != cur: break
+                tick(set())
+            else:
+                g = gs(); h.write(g + 0x10, struct.pack('>HH', k, 0)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+        since = 0
     steps[-1].setdefault('result', 'run ended')
     tx.close()
     h.close()
