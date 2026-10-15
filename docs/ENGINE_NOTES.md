@@ -820,8 +820,18 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   place 0x593, var 7 ability 0x4D7, var 8 0x182 (S3: class 0x19F, spell 0x4D2, place 0x20A, ability
   0x71B, items 0x51C). Ported banks carry S3's shared range (`x5port.py`), so S1 values print S3's
   names: classes, spells, abilities and items share ids except S1's Gladius (66), Dark Rapier (124)
-  and Pulsar Shot (195). The "Railhead Indoors 1"-style banner on entering a scene is the debug
-  location banner (place string 0x593 + scene number), not shown in normal play.
+  and Pulsar Shot (195). The "Railhead Indoors 1"-style banner on entering a scene is the
+  location banner (place string 0x593 + scene number).
+- (code + verified, 15 Oct 2026) **The location banner** (S3 X008 0x060554C8): on entering a scene
+  with event flag 0x12F set, X008 clears the flag (0x0602A0A8), sets message variable
+  6 to the scene number (0x06036914(scene, 6)) and opens message 0x139 ("[place]") at (0xA0, 88).
+  Flag 0x12F is set after S1's first battle (the walk into Saraband) and by debug moves. X003 prints
+  variable 6 as message base + value, the base a literal at X003 0x06039BE4 (0x20A, S3's places).
+  In the S1 bank this showed S3's place for the same scene number ("Destonia Factory" in Saraband,
+  Chris). SF3X build 67 sets the literal to 0x1600 and `src/sf3x.c virtual_name` gives 0x1600 +
+  scene the current bank's place name (`bank_place`, the same table the save slots use), or S3's
+  own 0x20A + scene in bank 0. Checked on unified83 (flag set by hand, Saraband -> scene 48):
+  "Saraband Indoors 1".
 - (code, verified) **Map hooks** (X006 slot 3, S3 0x060444AC = S1 0x060466F8, byte-identical): a list
   of {u32 index, u32 function} pairs ending with -1 is written into X006's hook table (S3 0x060486D0,
   S1 0x0604A060; 4 bytes per index). Hook 0 runs per frame when the map state's flag 1 is set; hooks
