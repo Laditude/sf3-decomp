@@ -250,7 +250,7 @@ camera distance directly to view+4 (199 sites, e.g. 0xFE980000 = −360.0).
 | 4 | 0x06071D78 | load_char_sprites | `void load_char_sprites(const u16 *list, void *dest)` | List of {char id, variant} pairs ended by −1: loads each character's sprite set (table 0x06075EE0, 60 × 28 bytes, row chosen by X002 slot 37(char) and variant & 1) to low RAM at dest (0x2D0000, 0x245000…), with a bounds check (debug message on overflow). | code | X1AS_MEE@0605E15C(0x06061948,0x240000) (144/78) |
 | 5 | 0x06070754 | load_sprite_sheet | `void load_sprite_sheet(u32 file_id)` | Loads the file to 0x00210000 (1ST 0x060124F4) and registers sheets at 0x002E8000 and 0x00210000 (X005 slot 9). | code | unused |
 | 6 / 7 | 0x06070788 / 0x0607079C | – | `void (void)` | X002 slot 1(11) / X002 slot 1(12) (+ re-register sheets). | code | X1MAYA2 (1 each) |
-| 10 | 0x060708B8 | set_0x06023AB0 | `void (void *p)` | *(0x06023AB0) = p (a scene data table). | code (meaning unknown) | X1ASPI_H@0605E32C(0x060622B0) (27/23) |
+| 10 | 0x060708B8 | set_talk | `void (TalkEntry *t)` | *(0x06023AB0) = t: the current talk table (X008 reads it on every A press). HQs, inns and bars switch tables by story stage with it; the header's slot 1 table is only the first (S1 X1JIN01's is empty). The port renumbers every table passed here (`port_scenes.talk_tables`). | code | X1ASPI_H@0605E32C(0x060622B0) (27/23) |
 | 15, 60, 85 | – | – | – | `rts` (empty). | code | – |
 | 97 | 0x06072CA8 | portraits_reset | `void (void)` | Clears the portrait tables (slot 1). | code | internal |
 

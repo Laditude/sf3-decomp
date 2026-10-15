@@ -248,22 +248,47 @@ def place_names(d):
     return out
 
 
+SET_TALK = 0x06070078          # X022 slot 10 on all four discs (the same function): r4 = the talk table
+
+
+def talk_tables(d):
+    """Addresses of a field scene's talk tables: the header's (slot 1, +0x0C) and every table the scene
+    switches in through X022 slot 10 (r4; X008 reads the current one from 0x06023AB0), as HQs, inns
+    and bars do by story stage. S1's Saraband HQ (X1JIN01) keeps an empty table in slot 1 and three
+    in code: their lines kept S1's ids and showed "?" (Dantares, Masqurin and Grace after battle 1,
+    Chris; build 67 port). 38 S1/S2 field scenes switch tables. Only well-formed tables count (12-byte
+    entries {u32 key, u16 condition, u16 0, u32 action}, the end key 0xFFFF0000 within 128 entries)."""
+    cand = [struct.unpack_from('>I', d, 0x0C)[0]]
+    cand += [s_['value'] for s_ in x5refs.scan_scene(d, X1BASE, X1BASE, X1BASE + len(d), 0)
+             if s_['use'] == 'arg r4' and s_['target'] == SET_TALK]
+    out = []
+    for p in cand:
+        if p in out or not X1BASE <= p < X1BASE + len(d) - 12: continue
+        o = p - X1BASE
+        for k in range(128):
+            if o + 12 > len(d): break
+            key = struct.unpack_from('>I', d, o)[0]
+            if key == 0xFFFF0000: out.append(p); break
+            if p != cand[0] and struct.unpack_from('>H', d, o + 6)[0]: break
+            o += 12
+    return out
+
+
 def talk_ids(d):
-    """(offset, message id) of the talk table's message actions (field header slot 1, +0x0C: 12-byte
-    entries {u32 key, u16 condition, u16 0, u32 action}, ended by key 0xFFFF0000). Message actions come
+    """(offset, message id) of the talk tables' message actions (talk_tables). Message actions come
     only with actor keys (< 0x10000) and are 0x100-0xFFFF on all four discs; other actions are
     handlers (0x06xxxxxx), treasure (0x0100xxxx), indices under 0x0101xxxx keys, and S1's HQ scenes'
     small values under actor keys (X1FURAIN, X1HNSN00: 0x34-0x43). Build 54: the port shifted code
     literals only, so plain NPC lines read S3's shared range ("?", "Size")."""
-    p = struct.unpack_from('>I', d, 0x0C)[0]
-    if not X1BASE <= p < X1BASE + len(d) - 12: return []
-    out, o = [], p - X1BASE
-    while o + 12 <= len(d):
-        key, act = struct.unpack_from('>I', d, o)[0], struct.unpack_from('>I', d, o + 8)[0]
-        if key == 0xFFFF0000: return out
-        if key < 0x10000 and 0x100 <= act < 0x10000: out.append((o + 8, act))
-        o += 12
-    return []                                         # no end mark: not a talk table
+    out = {}
+    for p in talk_tables(d):
+        o = p - X1BASE
+        while o + 12 <= len(d):
+            key, act = struct.unpack_from('>I', d, o)[0], struct.unpack_from('>I', d, o + 8)[0]
+            if key == 0xFFFF0000: break
+            if key < 0x10000 and 0x100 <= act < 0x10000: out[o + 8] = act
+            o += 12
+    return sorted(out.items())
 
 
 def set_sites(d, sites, f, rep, name):
@@ -650,9 +675,12 @@ def main():
             rp = os.path.join(a.work, 'port', tag, x1n)
             if not os.path.exists(rp): raise SystemExit(f'{rp}: run retarget.py WORK {x1n} first')
             d = bytearray(open(rp, 'rb').read())
+            # talk tables as retarget left them; an action that is also a message site's pool word is
+            # renumbered once, by set_sites
+            talks = [] if x1n.startswith('X1BTL') else talk_ids(bytes(d))
+            talks = [(o, v) for o, v in talks if o not in {s_['pool'] - X1BASE for s_ in sites}]
             set_sites(d, sites, idmap[x5n], rep, x1n)
             for o, v in names: struct.pack_into('>I', d, o, idmap[x5n](v))
-            talks = [] if x1n.startswith('X1BTL') else talk_ids(bytes(d))
             for o, v in talks: struct.pack_into('>I', d, o, idmap[x5n](v))
             if talks: rep.append(f'  {x1n}: {len(talks)} talk-table message ids renumbered')
             rj = json.load(open(rp[:-4] + '.json', encoding='utf-8'))
@@ -677,7 +705,8 @@ def main():
                     else: tc += 1
                 if tc or tn: rep.append(f'  {x1n}: {tc} calls -> transplanted functions, {tn} -> stub')
             if SRC.get('charmap'):                    # character ids -> the unified (S3) ids
-                nd, cc, cs = charmap.remap(bytes(d), 'battle' if x1n.startswith('X1BTL') else 'field', SRC['charmap'])
+                nd, cc, cs = charmap.remap(bytes(d), 'battle' if x1n.startswith('X1BTL') else 'field', SRC['charmap'],
+                                           talk=talk_tables(bytes(d)))
                 d = bytearray(nd)
                 if cs:
                     rep.append(f'  {x1n}: character ids: ' + ', '.join(f'{k} {v}' for k, v in cc.items() if v)

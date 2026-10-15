@@ -20,6 +20,9 @@ the game:
   battle still to play (an exit into a later story battle waits); when no exit moves the game on,
   it goes to the next story battle not yet played (the scenario's battle rows in order), like the
   debug scene select, through one of the scene's own warps rewritten in RAM. --from N starts by moving to story battle N (0-based).
+  Exits taken this way skip door handlers (talk entries examined with A that set a flag, then take
+  the exit): S1's multi-room maps pick the room to draw from such flags (X1SARA2's shop door sets
+  0x303), so a room entered by the runner can come out black with its sprites drawn.
 
 Logged per step: frame, scene and entry, the scene's file, battle id, leader, force size, what
 happened (moved on by itself, forced move, battle won by AI / forced, fault with PC). Writes

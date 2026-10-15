@@ -832,6 +832,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   scene the current bank's place name (`bank_place`, the same table the save slots use), or S3's
   own 0x20A + scene in bank 0. Checked on unified83 (flag set by hand, Saraband -> scene 48):
   "Saraband Indoors 1".
+- (code + verified, 15 Oct 2026) **Talk tables switched by story stage**: X022 slot 10 (0x06070078,
+  the same on all four discs) sets the current talk table (0x06023AB0) to r4. HQs, inns and bars
+  keep one table per stage in the scene file and pick one at scene start; the header's slot 1 table
+  is only the default (S1's Saraband HQ X1JIN01: empty, then 0x0605F6FC / F738 / F780 by stage, keys
+  1-4 = Dantares, Masqurin, Grace, Hayward). 16 S1 and 22 S2 field scenes do this, PD none. The port
+  renumbered only slot 1's table until unified84, so the others showed "?" (`port_scenes.talk_tables`).
+- (code + verified, 15 Oct 2026) **Multi-room maps draw one room** (S1 S_RM01 and others): X006
+  slot 22 (S3 0x0604538C = S1 slot 18 0x06047584, byte-identical; r4 on, r5 x1, r6 z1, r7 x2, stack
+  z2, world units) sets a window, and X006's model loop (0x06044BE0) skips models whose position
+  (+0x20 x, +0x24 z, stored negated) lies outside it (0x06048896 on, 0x060487B0 / 0x06048820 x,
+  0x06048894 / 0x06048822 z). S1's room scenes compute it from flags 0x300-0x303, set by the door
+  handler that leads in (X1SARA2's shop door: flag 0x303 -> z 0-0x1FF, the shop; none -> z
+  0x600-0x7FF, room 1) and clear the flag. Taking the exit without the handler (a forced warp, the
+  story runner) leaves the room black but its sprites drawn. Other culls in the loop: the first
+  PDATA pointer's sign bit (hidden model), and for flag 0x10 at +0x3A the camera's 45-degree sector
+  (+0x3A & 7) must be in the header's angle range (+50 / +52): walls that would hide the player.
 - (code, verified) **Map hooks** (X006 slot 3, S3 0x060444AC = S1 0x060466F8, byte-identical): a list
   of {u32 index, u32 function} pairs ending with -1 is written into X006's hook table (S3 0x060486D0,
   S1 0x0604A060; 4 bytes per index). Hook 0 runs per frame when the map state's flag 1 is set; hooks
