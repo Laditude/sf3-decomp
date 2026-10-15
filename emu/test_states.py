@@ -1148,5 +1148,38 @@ ok(mon == (800, 800) and again == (800, 800) and cap == (9999, 9999) and none ==
    f'HP per level: monster L30 500 -> {mon}, again {again}; L99 9500 -> {cap}; other item {none}; character L20 100 -> {chb} '
    f'noted {noted.hex()}, same scene {same}, next scene {back}; X012 pool word hooked {0x5130 in x12}')
 
+# 44. S1's actor numbering (build 66, cart/objects.c s1_list): in the S1 bank an actor list reaches the
+#     game's placement (X008 slot 2, X007's) without the NPC records whose condition fails, so the rest
+#     are numbered as S1's engine numbers them (only actors placed take an id); characters stay, other
+#     banks' lists go through untouched; the copy goes to the cart buffer of the entry the game will keep
+#     it in (0x06023AA0[0..3]); X008's stub and field_actors_init's pool word are hooked
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+got = []
+for orig in (0x06055FE8, 0x0605B67C):
+    c.stubs[orig] = lambda cpu, o=orig: got.append((o, cpu.r[4], cpu.r[5]))
+rec = lambda code, cond: struct.pack('>hhIiiihh', code, cond, 0x06061420, 1 << 16, 0, 2 << 16, 0, 0)
+F = 0x2F0
+lst = rec(0x4E, -1) + rec(0x52, 0x1000 | F) + rec(7, 0x1000 | F) + rec(0x4C, F) + rec(0x10A, -1) + struct.pack('>h', -1) + bytes(22)
+LST = 0x025F0000
+c.write_bytes(LST, lst)
+c.wb(0x06030FA0 + (F >> 3), c.rb(0x06030FA0 + (F >> 3)) & ~(1 << (F & 7)))       # flag F clear
+def codes(a):
+    out = []
+    while c.rw(a) != 0xFFFF: out.append(c.rw(a)); a += 24
+    return out
+res = {}
+for bank_, keep in ((0, 0), (1, 0), (1, 2), (2, 0)):
+    c.wb(0x02401000 + 0x6000, bank_)
+    for k in range(4): c.wl(0x06023AA0 + 4 * k, 0x06061000 if k < keep else 0)
+    got.clear(); c.call(csym['x008_place'], LST, 61); c.call(csym['x007_place'], LST, 61)
+    res[(bank_, keep)] = [(hex(l_), codes(l_), st_) for o_, l_, st_ in got]
+x8 = {int(f.split(',')[0], 16) for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X008.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+full = [0x4E, 0x52, 7, 0x4C, 0x10A]
+ok(all(r == [(hex(LST), full, 61)] * 2 for r in (res[(0, 0)], res[(2, 0)]))
+   and res[(1, 0)] == [(hex(0x02586000), [0x4E, 7, 0x4C, 0x10A], 61)] * 2
+   and res[(1, 2)] == [(hex(0x02587000), [0x4E, 7, 0x4C, 0x10A], 61)] * 2
+   and {0x20, 0x1DDC} <= x8,
+   f"S1 actor numbering: (bank, lists kept) -> (list, codes, first id) {res}; X008 stub / pool word hooked {sorted(hex(o) for o in x8 & {0x20, 0x1DDC})}")
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

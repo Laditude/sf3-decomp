@@ -23,10 +23,20 @@ the game:
 Logged per step: frame, scene and entry, the scene's file, battle id, leader, force size, what
 happened (moved on by itself, forced move, battle won by AI / forced, fault with PC). Writes
 OUT_DIR/story_<scenario>.md (the checklist with results), a screenshot per step and a log;
---states also saves a state at every scene change (OUT_DIR/states), to replay a fault from there."""
-import os, sys, json, struct, argparse
+--states also saves a state at every scene change (OUT_DIR/states), to replay a fault from there.
+
+Transcript (build 65): every message the game opens (the reader's message id, 0x06023B04), decoded
+from the scene's own text bank (the scene row's X5 file on the image), to OUT_DIR/text_<scenario>.md,
+flagged when the id is past the bank's end (the game shows "?"), the text is empty, or a ported
+scene shows a shared-range id (below 0x900: system text, or a renumbering slip); plus a screenshot
+of each new message once its window is drawn (OUT_DIR/msg, --msg-shots at most): 70 frames after X003's
+window table (0x0603BEC0, 12 x 56 bytes) goes from empty to in use, once per scene and message (the id
+is set long before the window opens, and moves on when the line ends)."""
+import os, sys, re, json, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
+sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'text'))
+import x5lib
 from libretro_host import Host
 from state_patch import offsets
 from iso import Iso
@@ -40,29 +50,48 @@ CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]
 
 
 def scene_rows(image, work, bank):
-    """{scene: (file name, battle id)} of the bank's scene table"""
+    """{scene: (file name, battle id, X5 file id)} of the bank's scene table"""
     if bank == 0:
         iso = Iso(image + ' (Track 1).bin'); ents = list(iso.walk()); by = {e['dirindex']: e['name'] for e in ents}
         x2 = next(e for e in ents if e['name'] == 'X002.BIN'); d = iso.read(x2['lba'], x2['size'])
         out = {}
         for k in range(169):
             r = struct.unpack_from('>8H', d, 0x57D0 + 16 * k)
-            out[k] = (by.get(r[1], '?'), r[2])
+            out[k] = (by.get(r[1], '?'), r[2], r[3])
         return out
     tag = {1: 'S1', 2: 'S2', 3: 'PD'}[bank]
     rows = list(json.load(open(os.path.join(work, 'port', f'{tag}bank', 'scenes.json'), encoding='utf-8'))['banks'].values())[0]['rows']
+    num = lambda v: int(v, 0) if isinstance(v, str) else int(v)
     out = {}
     for k, r in enumerate(rows):
         n = r['note'].split('(')[-1].rstrip(')') if '(' in r['note'] else r['note']
-        out[k] = (n, int(r['chp'], 16))
+        out[k] = (n, num(r['chp']), num(r['x5']))
     return out
+
+
+class Texts:
+    """message id -> text in a scene's own bank (the X5 file its row names), read from the image"""
+    def __init__(self, image):
+        self.iso = Iso(image + ' (Track 1).bin'); self.by = {e['dirindex']: e for e in self.iso.walk()}; self.cache = {}
+
+    def get(self, x5, mid):
+        if x5 not in self.cache:
+            e = self.by.get(x5)
+            self.cache[x5] = (e['name'], x5lib.X5(self.iso.read(e['lba'], e['size']), e['name']).strings) if e else (None, None)
+        name, strings = self.cache[x5]
+        if strings is None: return name, None, 'NO BANK'
+        if mid >= 0xB00: return name, None, 'virtual'
+        if mid >= len(strings): return name, None, f'OUT OF RANGE ({len(strings)} strings)'
+        t = x5lib.codes_to_text(strings[mid])
+        plain = ''.join(ch for ch in re.sub(r'\{[0-9A-F]{4}\}', '', t) if ch.strip())
+        return name, t, ('EMPTY' if not plain else '')
 
 
 def story_battles(rows, scenario):
     """the story battles in order: rows whose file is X1BTL<scenario digit>nn, by battle id"""
     pre = {'s1': 'X1BTL1', 's2': 'X1BTL2', 's3': 'X1BTL3'}[scenario]
     lim = {'s1': 129, 's2': 229, 's3': 329}[scenario]
-    bs = [(k, f, b) for k, (f, b) in rows.items() if b and f.startswith(pre) and f[5:8].isdigit() and int(f[5:8]) <= lim]
+    bs = [(k, f, b) for k, (f, b, x5) in rows.items() if b and f.startswith(pre) and f[5:8].isdigit() and int(f[5:8]) <= lim]
     seen, out = set(), []
     for k, f, b in sorted(bs, key=lambda x: (int(x[1][5:8]), x[0])):
         if f not in seen: seen.add(f); out.append((k, f, b))
@@ -76,6 +105,7 @@ def main():
     ap.add_argument('--from', dest='start', type=int, default=None); ap.add_argument('--ai', type=int, default=6000)
     ap.add_argument('--stuck', type=int, default=9000)
     ap.add_argument('--states', action='store_true', help='save a state at every scene change (OUT/states)')
+    ap.add_argument('--msg-shots', type=int, default=6000, help='screenshots of new messages, at most')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bank = BANK[a.scenario]
@@ -162,18 +192,47 @@ def main():
             if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] != 0 and (h.r16(r + 0x82) or not alive): out.append(r)
         return out
     msgs, menu_at = set(), None
+    texts = Texts(a.image)
+    os.makedirs(os.path.join(a.out, 'msg'), exist_ok=True)
+    tx = open(os.path.join(a.out, f'text_{a.scenario}.md'), 'w', encoding='utf-8')
+    tx.write('| Frame | Scene | File | Bank | Message | Flag | Text |\n|---|---|---|---|---|---|---|\n')
+    shot_at, mshots, prev_m, win_open, shot_ids = [], 0, None, False, set()
+    def note_msg(m, prev):
+        """a message the game just opened: decode it from the scene's bank, flag it, queue a screenshot.
+        The reader moves the current message on after each line (0x06023B04 += 1), so a conversation's
+        last line leaves it one past: at the bank's end that is no "?" box (S1 X1BTL02 0x9A0)."""
+        sc_, en_ = scene()
+        if sc_ is None or not 0 < m < 0x10000: return
+        fn, bid, x5 = rows.get(sc_, ('?', 0, None))
+        bname, t, flag_ = texts.get(x5, m) if x5 is not None else (None, None, 'NO BANK')
+        if not flag_ and bank and m < 0x900: flag_ = 'shared range'
+        if (flag_.startswith('OUT OF RANGE') and prev is not None and m == prev + 1 and t is None
+                and f'({m} strings)' in flag_): flag_ = 'end of bank (reader +1)'
+        tx.write(f'| {f} | {sc_}.{en_} | {fn} | {bname} | {m:#x} | {flag_} | '
+                 + (t or '').replace('|', '/').replace('\n', ' ')[:160] + ' |\n'); tx.flush()
+        if flag_ and flag_ not in ('shared range', 'virtual', 'end of bank (reader +1)'): say(f'  frame {f}: message {m:#x} in scene {sc_} ({fn}): {flag_}')
     def tick(buttons):
         """one frame; True when the game moved on (a new scene, or a message not seen in this scene)"""
-        nonlocal f
+        nonlocal f, prev_m, win_open, mshots
         h.buttons = buttons; h.run(1); f += 1
         m = h.r32(MSG)
+        if m != prev_m: note_msg(m, prev_m); prev_m = m
+        tab = h.read(0x0603BEC0, 12 * 56)
+        now_open = any(tab[56 * i:56 * i + 4] != bytes(4) for i in range(12))
+        if now_open and not win_open and mshots < a.msg_shots:   # a window just opened: its line, drawn
+            sc_ = scene()[0]
+            if (sc_, m) not in shot_ids:
+                shot_ids.add((sc_, m)); shot_at.append((f + 70, f'{len(steps):03d}_{sc_}_{m:04x}')); mshots += 1
+        win_open = now_open
+        while shot_at and shot_at[0][0] <= f:
+            h.screenshot(os.path.join(a.out, 'msg', shot_at.pop(0)[1] + '.png'))
         if m not in msgs: msgs.add(m); return True
         return scene() != last
     while f < a.frames:
         sc, en = scene()
         cur = (sc, en)
         if cur != last and sc is not None:
-            name, bid = rows.get(sc, ('?', 0))
+            name, bid, _x5 = rows.get(sc, ('?', 0, None))
             g = gs()
             step = dict(frame=f, scene=sc, entry=en, file=name, battle=bid, leader=h.read(g + 0x100, 1)[0],
                         force=force_size(), how=steps[-1]['next'] if steps and 'next' in steps[-1] else 'start')
@@ -241,6 +300,7 @@ def main():
         h.screenshot(os.path.join(a.out, f'{a.scenario}_{len(steps):03d}_{sc}_stuck.png'))
         next_b += 1; goto(k, 0); since = 0
     steps[-1].setdefault('result', 'run ended')
+    tx.close()
     h.close()
     with open(os.path.join(a.out, f'story_{a.scenario}.md'), 'w', encoding='utf-8') as md:
         md.write(f'# Story run: {a.scenario} ({os.path.basename(a.image)}, {f} frames)\n\n')

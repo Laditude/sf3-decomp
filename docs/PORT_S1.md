@@ -131,11 +131,13 @@ not handled yet.
     X1LOGO and X1SAMPLE use it too). Both are hand mappings for S1 only (`xlate.py` MANUAL_SRC). Its 32
     movies play one generated placeholder (`DISC_BUDGET.md`); the credits run and the scene hands
     over to X1AS_OKU (scene 125) at 440 s.
-  - X1BALSA (Balsamo): **story state, not the port.** The start event plays the first-visit
-    cutscene while flag 0x400 is clear; that cutscene uses actor 73, which the placement list
-    creates only while flag 0x408 is set (cond 0x1408; S1 and S3 read the 0x1000 bit alike: set =
-    the flag must be set). In S1's story 0x408 is set before Balsamo; the smoke test enters with
-    blank S1 flags.
+  - X1BALSA (Balsamo): **the engines number actors differently** (corrected 15 Oct 2026, fixed in
+    build 66). The start event plays the first-visit cutscene while flag 0x400 is clear; it moves
+    actor 73. S1 numbers only the actors it places: with 0x408 clear (it is set by this same start
+    event, and only once X1BAL_3 has set 0x407) actor 73 is the record with code 0x52 at (912, 560).
+    S3 numbers every record, so its actor 73 was the 13th record (cond 0x1408), not placed: X022
+    actor_get's dummy object, a fault. Earlier read as "blank story flags" (the smoke test); the S1
+    story run hit it with S1's own flags. `ENGINE_NOTES.md` S1 engine, actor numbering.
   - X1YAKATA: X008 slot 14 (cell table lookup through X006 0x06043D54) followed a bad pointer:
     the stale model table of §4c; runs since that fix.
   - X1Z_AS: faulted in its own code (0x06061F80): S1's scene helper reads the 3-model chunk 19 at

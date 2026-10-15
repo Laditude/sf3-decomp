@@ -28,7 +28,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   before at 0x02442000 inside the data file's room); 0x02600000 battle sheet tail (512 KB);
   0x02710000-0x0273FFFF scenario banks 1-3's data files (64 KB each); 0x02766000 portrait load
   buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
-  Free: 0x02586000-0x025FFFFF (X033's copy ends at 0x02585C90), 0x02680000-0x0270FFFF.
+  0x02586000-0x025887FF the S1 bank's actor lists (5 x 0x800, build 66, `cart/objects.c s1_list`).
+  Free: 0x02588800-0x025FFFFF (X033's copy ends at 0x02585C90), 0x02680000-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
   0x060312A0), 0x7F at 0x06030EF0. SF3X keeps characters 60–126 on the cartridge
@@ -717,7 +718,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   bank's dialogue ids has to shift these too (build 54). X008 copies the pointer to 0x06023AA0 + 16 at scene
   start. **Actor placement**: 24-byte records {s16 code (≤ 59 = that character, else a sprite id),
   u16 flag, u32 object script, fixed x, y, z, u16 angle, u16 0}, ended by −1; others get actor ids 61,
-  62… in order. Scenes use memory past their file (zero-initialised data) and must end below
+  62… in order (S3, S2 and the PD: every NPC record takes an id, placed or not; S1: only the actors
+  placed, below). Scenes use memory past their file (zero-initialised data) and must end below
   0x06068000 (X011/X021). Engine calls scenes make: `SCENE_API.md`; the event compiler: `SCENE_COMPILER.md`.
 
 ## Scenario 1's engine (US V1.001; `PORT_S1.md`)
@@ -725,6 +727,20 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (verified) Module addresses: X002 0x06028800 (S3 0x0602A000), X003 0x06034B00 (0x06036800), X005
   0x0603DC00 (0x0603C900), X007/X008 0x06056000 (0x06054500), X022/X012 0x06070000 (same). S1's
   X022 numbers 66 of its 90 slots differently from S3's. Current-message global 0x06022144.
+- (code, 15 Oct 2026; build 66) **Actor numbering differs from S3's.** S1's placement (X008
+  0x0605767C, X007 0x0605C29E; S3 X008 slot 2 0x06055FE8, X007 0x0605B67C) tests a record's condition
+  first (-1 always, 0x1000 | f flag f set, f flag f clear) and only then gives an NPC record (code >
+  59) the next id; S3's, S2's and the PD's take the id first and then skip the record, so an actor
+  left out still uses up its number. S1's scenes name actors by S1's numbers. X1BALSA (Balsamo) shows
+  it: on the first visit (flag 0x400 clear, 0x408 clear) its cutscene moves actor 73, S1's 13th actor
+  placed (the 18th record, code 0x52); S3 counted the 13th record, which needs 0x408, so X022
+  actor_get (slot 28) gave its dummy object 0x060773C0 and the cutscene faulted reading through it
+  (X1BALSA 0x0605EC5C, the S1 story run on unified70). The faults blamed on "blank story flags" in
+  the smoke tests (`PORT_S1.md`) were this. S3's look-ups by actor id over the remembered lists
+  (0x06023AA0[0..3]; X008 0x0605637C) count records the same sparse way. SF3X (build 66) hands
+  the game, in the S1 bank only, a copy of each list without the NPC records whose condition fails
+  (`cart/objects.c s1_list`, hooks `x008_place` and `x007_place`): S3 then numbers it as S1 did, and
+  the copy lasts as long as the game keeps the list.
 - (verified) Scene files load at **0x0605F000**. Field header: 7 slots (0 init, 1 talk, 2 actors,
   3 entry points, 4 start event, 5/6 object lookup): S3's 9 without warps (slot 2) and place names
   (slot 8). Battle header: 31 slots, battle tables through +0x18, up to 72 units per table.
