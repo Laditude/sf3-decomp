@@ -158,7 +158,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   There is no per-battle list of required units.
 
 ### Turn loop and scene stubs
-- X007 0x0605A3C4: per unit, X012 0x06076968 (the unit's turn), then the loss checks, then the
+- X007 0x0605A3C4: per unit, X012 0x06076968 (round_begin: region triggers, scene stub 31, per-unit stub
+  22 and reinforcements; not the unit's turn, corrected 16 Oct 2026), then the loss checks, then the
   victory scan of monsters 0x80–0xBB.
 - Battle scene files start with 12-byte slots (`mov.l @(1),r0; jmp @r0; nop; .long target` or
   data). S1/S2 battle files have 36, S3's 40: S3's engine calls the extra four at 0x0605E1EC,
@@ -907,7 +908,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   but targets enemies, and nothing in S3 or the PD uses it (items, weapon-spell rows, X019 monster
   spell slots, X033 schedules). Neither Gracia nor Jane learns Blessing in the game.
 - (code, read 16 Oct 2026) **Spell range and area** (X012): 0x060733FC takes the level's range byte,
-  max = high nibble, min = low nibble (0-15 each; bows use 0x32, Tremor 0x99). The area byte
+  max = high nibble, min = low nibble (bows use 0x32, Tremor 0x99). **Max range is limited to 3**: the
+  range collector (0x06071AEC) and the AI's square search (0x0607277C) index the 4-entry diamond table
+  0x0607B97C by it (radius 0-3: 1/5/13/29 squares); entry 4 is empty (no squares) and 5+ is other data.
+  Tremor's 0x99 / Rockfall's 0x88 are markers for scene hooks (below). Min range works. The area byte
   (0x06072450..) indexes a shape table at 0x0607B9D8 (8-byte entries {pointer, count}; squares are
   3 bytes {dx, dy, w}, w 0 / 18 / 38-47 by ring, meaning unverified): 1 = one square, 2 = plus (5),
   3 = diamond radius 2 (13), 4 = everyone (count 0, handled in code); above 4 gets no targets. New
@@ -931,13 +935,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     for a spell, `table[(d & 0xFF) % 37]` (0x0609B164) for a special (bit 0x8000); called through X014's
     export 0x060883B0 and pool words 0x060896E0, 0x06098FB0. 0x06098F94 returns 74. Spells share
     slots: Tornado/Wind Storm 33, Heal/Aura 32, Tiamat/Hell Dragon 21.
-  * names 0x4D2 + id: X003 0x06039BDC, X008 0x06059250, X011 0x06068F24 (magic menu name and MP), X012
-    0x06079504 / 0x06079954 (mov.w, the AI strategies), X013 0x06083D00, X017 0x06089A90, X021
-    0x06068EC4, X032 0x0608D29C.
+  * names 0x4D2 + id: X003 0x06039BDC (text code 0x15, id & 0x7F), X008 0x06059250, X011 0x06068F24
+    (magic menu name and MP), X013 0x06083D00, X017 0x06089A90, X021 0x06068EC4, X032 0x0608D29C. Each
+    adds the base to an id in a register for a text call. **Not** X012 0x06079504 / 0x06079954: those
+    mov.w 0x04D2 words are stack-frame offsets in the AI's spell code (sp+0x4D2: 0x0607946C the chosen
+    square, 0x0607986C the min range). Builds 70-71 patched them to 0x1900, so every AI spell
+    decision wrote 16 bits ~5 KB above its frame; build 72 restores them (test_states 49 checks).
   * descriptions 0x35C + id (the magic menus' upper line; item descriptions follow at 0x3A6, so a new id
     showed an item's): X011 0x060694B4, X017 0x0608C998, X021 0x06069454, X032 0x0608D7E8.
-  * the usable-spell lister (X012 0x0607792C) and the AI read only record fields through spell_data
-    (X012 has no spell id lists); the battle code also decides by id, below.
+  * the usable-spell lister (X012 0x0607792C) and the AI read record fields through spell_data, and X012
+    keys on two id sets (agent read, 16 Oct): Soul Steal (5) joins the attack lists (0x060779B6,
+    0x06077BD6; 50% pick 0x06079244), and ids 33, 38-41, 43, 45, 52-55, 62-65 have their power divided by
+    the units hit when scored (0x06077142-82). These see the real id, not build 71's behaviour id. The
+    battle code also decides by id, below.
   SF3X build 70 (`cart/spells.c`, `spells_ext.json`) moves the first three to the cartridge (0x0258B000)
   and the names and descriptions to virtual 0x1900 / 0x1A00 + id. Verified in Beetle (16 Oct 2026): new
   ids cast by the AI and through the menu at levels 3-4 (summons, shared-slot animations, amalgams of one
@@ -979,6 +989,80 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   ("Dispel L1"), Talisman Rod row 5 = Freeze 1/1/2/3 ("Freeze L3"). The two Staffs of Besem (items 256, 298) use rows 0x18 =
   Shining and 0x1E = Blessing ("Shining L2" / "Blessing L2"): Gracia's Shining comes from the staff, and her upgraded staff casts
   Blessing; her own schedule teaches Aura, Inferno and Shining 2 (Innovator L1).
+- (code, 16 Oct 2026) **Spell damage per target** (X013 0x0608418C): power from the formula (0x06081DA8);
+  x1.25 when 0x06087EA0 is set; +/-15% random; **divided by the number of targets** (signed divide
+  0x06020E14) when 0x06083D44 finds the id in the zero-ended list 0x060871EC: the 12 summons (38-41,
+  52-55, 62-65), Negative Flash (33) and X-Laser (45). Fake Charm (0x06083D64) casts a random one of the
+  first 12. Then *Orb (44) on monster class 0x46 = the target's HP; Shining + the caster's MP; the
+  target's barrier nibble (+0x9A & 0xF, 0x06082588): 2 half damage, 6 damage 1, 3 can't die (HP-1),
+  7 none. No record byte flags summons: their headers equal Blaze's.
+- (code, agent read 16 Oct 2026) **Statuses** (unit record; X013 handlers queue commands with
+  0x06081538(cmd, unit, value) in the script at *0x06087E74, which X014 replays, interpreter
+  0x0609143E, table 0x0609A254, cmd <= 64; cmds 51-64 write +0x9B..+0xA9, each followed by the stat
+  recompute). Handlers decide from the combat snapshot *0x06086A0C (120 x 24 bytes, 0x0608030C).
+  Unused cmds (bare rts): 5-8, 13-21, 29, 44-47, 61.
+  * +0x9B Resist (+30 all resistances), +0x9C Attack (+15 AT), +0x9D Support/Slow, +0x9E Sleep (turn
+    skipped X007 0x0605A74E, always hit 0x06082FC0, no counter 0x0608315C, no wake on hit), +0x9F
+    Confuse (AI control 0x0605A7B0, attacks miss 75% 0x06082FF2), +0xA0 Illusion (miss 75%), +0xA1
+    Silence (blocked 0x06083E5E after MP is charged 0x06083E4E), +0xA2 Paralysis (50% 'is paralyzed'
+    0x06080E08, never wears off), +0xA3 Poison (1 or 5: 15% / 30% of max HP, min 1; never wears off,
+    survives battle end), +0xA4 Charm (AI control), +0xA5 skip-turn counter (X007 0x0605A52A), +0xA6
+    Curse (from cursed equipment, 25% can't move 0x06080E34), +0xA7 Chant turns (+0xAC amount), +0xA8
+    Berserk (AT + base AT, AI control, set to 3), +0xA9 frozen feet (move budget 0, X012 0x060735AE,
+    any movement type; Keppyoudo).
+  * Ticks: X013 0x06080F20 (export 4), called by X007 0x0605AC7A after the acting unit's own turn: HP
+    regen 0x06081208, MP regen 0x06081278, poison 0x060810B8, then 0x06081360 counts down 9B-A1, A4, A8,
+    A9 and recomputes. Wear-off chance table 0x06086A30: Resist/Attack/Support last exactly n turns;
+    Slow, Sleep, Confuse, Illusion, Silence, Charm, Berserk, frozen 100/30/20/10/5/3% by |n|-1. Spells
+    clamp counters to +-5. Battle end (X002 0x0602B7FC) clears 9B-A2, A4, A5, A7-AB, AD; keeps poison.
+  * Success: index = target Luck (+0x89) + friendship type 12, max 9 (0x06085BA0); {chance %, turns}
+    tables Dispel 0x06087214, Sleep/Charm/Confuse L2 0x0608722C, Confuse L1 0x060871FC, Soul Steal
+    0x06087244. Units with +0x45 bit 1 are immune. Chant: +0xA7 = min(old+4, 5), +0xAC = 5 (record
+    power unused). Antidote/*Cure L1 poison + paralysis, L2+ 9E-A4 and A8. Acid Breath: Slow after
+    damage; Panic: Confuse L2; Black Breath: Illusion; Captured by Whip: damage, then Attack + Support.
+  * Icons: X011 0x0606AD28 (1 sleep .. 10 frozen; buffs none), X017 0x06089C00. Free byte: +0xAD
+    (cleared at battle end, no reader found).
+  * Stats: recompute X002 0x0602AB00 (slot 36, thunk 0x0602A1B0): bases +0x14 AT .. +0x17 Move, +0x18
+    Luck, +0x19 turns, +0x1A/1B regen; current +0x85..+0x8C (Move +0x88, 0-15). Called at turn end,
+    after every status cmd, on equip, at battle end; hook by its 4 callers' literals 0x0602A1B8,
+    0x0602B914, 0x0602BF14, 0x0602BF80. Movement type +0x51 (5/6 fly, read live at X012 0x06073630;
+    not recomputed, persists across battles).
+  * Death: HP 0 (cmd 23), then X007 0x060561D4 (+0x99 = 0, object freed); the unit stays in the turn
+    list, skipped while HP <= 0. No in-battle revive exists.
+- (code, agent read 16 Oct 2026) **Battle AI and spells** (X012): turn handler chain 0x06077DA8 by
+  +0x52; action slots +0x54..+0x59 (weights +0x53, table 0x0607BAC4): attack, magic (0x06078F10 mode 0:
+  type 0 + formula 0, plus Soul Steal), breath (mode 1: type 0 + formula 1, no MP check), item. Heal
+  0x0607AEC8: type 2 + formula 0; wounded = below 2/3 (level <= 10), 1/4 (<= 50), 1/5 max HP. Score
+  0x060770EC over the units hit, fn by +0x44 (table 0x0607BA04): kill 16, else 1, using remaining HP =
+  HP - level power (no element, resistance, defence or X013 formula). It never casts status (type 1),
+  'other', cure or stat spells: battles that do (PD P01-P10, X1BTL329, S2 X1BTL215) build those casts
+  in scene hooks. Area > 4 gives no targets; target byte 3 counts hits on its own side as gains.
+- (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
+  (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
+  entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
+  +0x2A index, GS +0x2C s16 ids ending -1 (60 = round marker), at most 100. Loop 0x0605A2EA skips HP <= 0,
+  another front (+0x98 != GS+0x101), +0xA5 (decremented), export 34 & 0x40. Monsters 0x3F, 0x91, 0x9C
+  have 2 turns. An entry inserted at index+1 acts next.
+- (code, agent read 16 Oct 2026) **Targets**: base filter X012 0x060747EC (HP > 0, front, +0x99, side);
+  sides 0x06074920 (target byte 1 enemies, 0/2 own + supported, 3 every side but 3); spells
+  list_spell_targets 0x06072438 from the centre unit (occ_build 0x06072FF8 mode 1, mode 3 for byte 3).
+  EXP/gold check only that the caster is a party id. Hitting units 0, 20, 31 or 7 to 0 HP loses the
+  battle (0x0605ACA8). **Tremor / Rockfall** hit everyone only through scene hooks keyed on unit ids:
+  X1BTL331 stub 19 0x06060ACC (spell 49, targets 0x06060E60 within 1-3 of the caster, every side) and
+  stub 29 0x06060CBC (max range 9); X1BTL309 stubs 29/30 for units 0x84-0x86. A ported S1/S2 Golem needs
+  its scene to supply the same hook.
+- (data, 16 Oct 2026) **Spell tables by scenario, and who casts the differences**: X002 file offsets S1
+  0x4328, S2 0x469C, S3 0x516C, PD 0x521C. **The PD has 77 spells**: 74-76 are boss attacks (enemy,
+  attack type, breath formula; 74 Dark element, range 3, area 3, power 30/40/30 at L1-3; 75 Dark, area 2,
+  power 50; 76 element 4, area 2, power 30), cast by Dark Dragon (PD 0x4C, 74 L3), Iom (0x7B: 74 L2 + 75;
+  0x7C/0x7D: 74), Zeon (0x7E: 76, Chaos L2). The PD also adds Confuse L3 (range 3, area 3, MP 12; Darksol
+  0x7F) and Chaos L2 (power 40; Zeon, Darksol). PD X014's spell effect table (0x0609B1B0, 77 entries) gives
+  74-76 slots 70, 65, 33 and Thanatos slot 69; S3's highest slot is 67, so slots 68-70 are PD-only
+  EFFECT.BIN overlays. On the S3 engine these PD casts read past S3's table (before build 70) or spell
+  0's row / the test spells (build 70+). Monster spells (X019 record +0x14, 3 pairs): no S1/S2 monster
+  casts Shining, Drain or *Meat. Records that differ from S3's and are cast by S1/S2 monsters: Chant (19;
+  S1/S2 range 1/2, power 15/30; S3 range 2/3, power 30/30: Blue, Blue Priest) and Tremor / Rockfall
+  (49/50; S1/S2 range byte 0x00, S3 0x99 / 0x88: Golem).
 - (data, 16 Oct 2026) **Monster spells** (X019): monster records are 0x4C bytes apart; a {spell,
   level} pair sits at file offset 0xEC4 + 0x4C x monster id (record start not pinned down).
   Goriate (0x92, 0x98) has Wind Storm 2 / 1, Yasha 0x9D Keppyoudo 1, Yasha 0xB8 Spark 3. So
