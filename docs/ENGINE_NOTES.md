@@ -1125,6 +1125,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   casts Shining, Drain or *Meat. Records that differ from S3's and are cast by S1/S2 monsters: Chant (19;
   S1/S2 range 1/2, power 15/30; S3 range 2/3, power 30/30: Blue, Blue Priest) and Tremor / Rockfall
   (49/50; S1/S2 range byte 0x00, S3 0x99 / 0x88: Golem).
+  S1 Soul Steal (data, 16 Oct): only the Skull Mage (S1 monster 0x39, Battle 33 = X1BTL133) has it, and the
+  Alchemy Rod (item 0xAC, weapon-spell row 8) casts it. S1's Fiale (0x6C Battle 20, 0x6D Battle 22) has
+  Wendigo L2 and Spark L2 and holds the Torture Rod (0xAA: row 6 = Confuse on hit, special 0x62 Ninth
+  Gate); neither battle's scene code builds a cast (only X1BTL123's Golem does). S1 item table: X002
+  file 0x2B28 (24 bytes per item, as S3's 0x354C), weapon-spell rows 0x4738.
 - (data, 16 Oct 2026) **Monster spells** (X019): monster records are 0x4C bytes apart; a {spell,
   level} pair sits at file offset 0xEC4 + 0x4C x monster id (record start not pinned down).
   Goriate (0x92, 0x98) has Wind Storm 2 / 1, Yasha 0x9D Keppyoudo 1, Yasha 0xB8 Spark 3. So
