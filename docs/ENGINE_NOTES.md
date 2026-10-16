@@ -1041,6 +1041,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   HP - level power (no element, resistance, defence or X013 formula). It never casts status (type 1),
   'other', cure or stat spells: battles that do (PD P01-P10, X1BTL329, S2 X1BTL215) build those casts
   in scene hooks. Area > 4 gives no targets; target byte 3 counts hits on its own side as gains.
+  Beetle (unified96, scene 6, every unit given Soul Steal L2, Sleep L1, Spark L1, 40000 frames): Soul Steal
+  cast 4 times (a monster on Synbios; Synbios under AI 3 times, one an instant kill on a 999-HP monster),
+  Spark 3, Sleep never. S1's Battle 33 Skull Mage (11,17; AI order 0x32 = hold at target point 0) was
+  never reached in 40000 frames AI vs AI. Whether S1's own AI cast status spells: not checked.
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
