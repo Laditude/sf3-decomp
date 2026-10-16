@@ -878,10 +878,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Levels defined: Dispel 1, Keppyoudo 1, Bombardment 1, Blizzard (0x45) 1, Slow/Confuse 2, Demon
   King 2, Penko 2, Penn 2, Wind Storm 2, Wendigo 2.
 - (data, 16 Oct 2026) **Weapon spells** (item stat type 0x11, X002 0x0602AB00): the value is a row of
-  X002 0x0602F734, 5 bytes {spell, 4 bytes by the wielder's level in that weapon type, probably the
-  spell level}; row 0 is empty. Bronze Rod row 4 = Dispel 1/1/1/1 (its description: "Dispel L1"),
-  Talisman Rod row 5 = Freeze 1/1/2/3. The two Staffs of Besem (items 256, 298) use rows 0x18 =
-  Shining and 0x1E = Blessing: Gracia's Shining comes from the staff, and her upgraded staff casts
+  X002 0x0602F734, 5 bytes {spell, the spell level at each of the wielder's 4 levels in that weapon
+  type}; row 0 is empty. Checked against the item descriptions: Bronze Rod row 4 = Dispel 1/1/1/1
+  ("Dispel L1"), Talisman Rod row 5 = Freeze 1/1/2/3 ("Freeze L3"). The two Staffs of Besem (items 256, 298) use rows 0x18 =
+  Shining and 0x1E = Blessing ("Shining L2" / "Blessing L2"): Gracia's Shining comes from the staff, and her upgraded staff casts
   Blessing; her own schedule teaches Aura, Inferno and Shining 2 (Innovator L1).
 - (data, 16 Oct 2026) **Monster spells** (X019): monster records are 0x4C bytes apart; a {spell,
   level} pair sits at file offset 0xEC4 + 0x4C x monster id (record start not pinned down).
