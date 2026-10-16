@@ -1306,15 +1306,18 @@ c.ww(0x06087E8A, 0x78); c.call(csym['spell_cast'], 0); snap_new = c.rw(0x0258B00
 c.ww(0x06087E8A, 0x11); c.call(csym['spell_cast'], 0); snap_game = c.rw(0x0258B000 + 0x1E02)
 pd_ = c.read_bytes(0x0258B000 + 20 * 0x4C, 8).hex()
 x13b_ = open(os.path.join(OUT, 'X013.BIN'), 'rb').read(); c.write_bytes(0x06087A58, x13b_[0x7A58:0x7A58 + 180])
+splt_ = []
+for sp_ in (38, 0x01, 0x6A, 0x4C):            # Phoenix, Blaze, Mass Drain (test: Drain + split), Poison Blow
+    c.ww(0x0258B000 + 0x1E00, sp_); splt_.append(c.call(csym['spell_split'], 0) & 1)
 fxc_ = []
 for sp_, lv_ in ((0x78, 1), (0x78, 3), (0x37, 1), (0x01, 2), (0x43, 2), (0x6B, 3)):
     c.ww(0x06087E8A, sp_); c.ww(0x06087E94, lv_); fxc_.append(c.call(csym['spell_fxcode']) & 0xFFFF)
 x13 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X013.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
 ok(drain_ == {2: ([(1, 77)], 1), 3: ([(0, 77)], 2), 4: ([(0, 77), (1, 77)], 3), '4 no MP': [(0, 77)]} and pois_ == [1] and snap_new == 0x37
-   and snap_game == 0x11 and pd_ == '010004013102001e' and {0x47DC, 0x0D44, 0x0D58, 0x0D4C, 0x3EF4, 0x40EC} <= set(x13)
-   and fxc_ == [0x537, 0x537, 0x537, 0x201, 0x304, 0x303],
+   and snap_game == 0x11 and pd_ == '010004013102001e' and {0x47DC, 0x0D44, 0x0D58, 0x0D4C, 0x3EF4, 0x40EC, 0x4334} <= set(x13)
+   and fxc_ == [0x537, 0x537, 0x537, 0x201, 0x304, 0x303] and splt_ == [1, 0, 1, 0],
    f'build 73: Drain hits by level {drain_}, after-hit poison {pois_}, snapshot ids {snap_new:#x}/{snap_game:#x}, '
-   f'Poison Blow row {pd_}, effect codes {[hex(x) for x in fxc_]}, X013 pool words patched')
+   f'Poison Blow row {pd_}, effect codes {[hex(x) for x in fxc_]}, split {splt_}, X013 pool words patched')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
