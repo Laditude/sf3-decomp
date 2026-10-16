@@ -885,7 +885,7 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   * Bonus query 0x060863E4 (10 pool words in X013); scratch report `Work/runs/friend_research/`.
 - (code, read 16 Oct 2026) **The counter roll** (X013 0x06082DDC, sets 0x06087EA1): skipped when the
   defender's record +0x46 is 1, its +0x2C is 0, it can't reach the attacker (0x060700FC = -1) or the
-  attacker's +0x4C is 14. n = the defender's specials that can fire on a counter (0x060839D4 mode 2),
+  attacker's +0x4C is 14, or both are on the party side. n = the defender's specials that can fire on a counter (0x060839D4 mode 2),
   at most 4. **A party-side unit (0x06081438 side 0) rolls even with n = 0; any other side needs
   n >= 1.** Chance = X013 0x060871E4[n] (3, 20, 30, 40, 50) + record +0xAB, +20 if the defender's
   weapon is effective against the attacker, -20 the other way round, **+20 if 0x060863E4(unit, 10)
