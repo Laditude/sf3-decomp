@@ -1260,10 +1260,12 @@ fx_sp_game = c.rw(0x0609B164 + 2 * (40 % 37)) if c.rw(0x06088000) else None
 names_ = (read_msg(0x1900 + 0x4A), read_msg(0x1900 + 0x5E), read_msg(0x1900 + 1) == read_msg(0x4D2 + 1))
 x2 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X002.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
 x11 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X011.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+x12p_ = os.path.join(OUT, 'X012.BIN.DFR')   # X012's two mov.w 0x04D2 words are stack offsets: never patched (build 72)
+x12_ok = not os.path.exists(x12p_) or not ({0x9504, 0x9954} & {int(f.split(',')[0], 16) for f in (ln.split(';')[0].strip() for ln in open(x12p_, encoding='utf-8')) if f.count(',') == 2})
 ok(rows_ok and blaze_game and fx_new == fx_old == 48 and (fx_sp_game is None or fx_sp == fx_sp_game)
-   and names_ == ('Ember Bolt', 'Sanctuary', True) and 0x23DC in x2 and {0x30, 0x1108} <= set(x11),
+   and names_ == ('Ember Bolt', 'Sanctuary', True) and 0x23DC in x2 and {0x30, 0x1108} <= set(x11) and x12_ok,
    f'spells past 0x49: rows {rows_ok}, Blaze unchanged {blaze_game}, effect slots new/Spark {fx_new}/{fx_old}, '
-   f'special type {fx_sp} (game {fx_sp_game}), names {names_}, X002/X011 words patched')
+   f'special type {fx_sp} (game {fx_sp_game}), names {names_}, X002/X011 words patched, X012 stack offsets untouched {x12_ok}')
 
 # 50. A new spell's id-keyed battle code (build 71, cart/spells.c): X013's effect handlers (hooked) run a new
 #     spell under its behaviour id (Mend 0x5D: Heal 0x11), with its own record in that id's slot, then put the

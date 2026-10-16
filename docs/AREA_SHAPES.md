@@ -34,7 +34,11 @@ square is still included, as in slot 17's table.
 
 **AI and overlays** (X012 slots 17 `mark_shape`, 20 `best_area_cell`, 21, and the weapon-reach
 overlay): a second table at **0x0607B97C**, same format, 4 entries: 1, 5 and 13 squares as above,
-plus a rounded radius-3 shape (29 squares). `best_area_cell` takes the shape index from its caller
+plus a rounded radius-3 shape (29 squares). The same table is the **range search**, indexed by a
+spell's max range (range collector 0x06071AEC, AI square search 0x0607277C): max range 0-3 works, 4
+finds no squares (entry 4 is empty) and 5+ reads other data. Ranges above 3 need a bigger cart table
+and the table's 9 pool words in X012 repointed (0x06071DF4, 0x06071E04, 0x06071F44, 0x06072420,
+0x06072434, 0x06072968, 0x06072974, 0x06072B40, 0x06072B44). `best_area_cell` takes the shape index from its caller
 (the AI strategies), so the AI plans area spells with this table.
 
 ## Adding a shape (for example radius 3, a line, a ring or a 3x3 square)
