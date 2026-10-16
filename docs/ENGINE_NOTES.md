@@ -31,7 +31,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x02710000-0x0273FFFF scenario banks 1-3's data files (64 KB each); 0x02766000 portrait load
   buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
   0x02586000-0x0258AFFF the S1 bank's actor lists (5 x 0x1000, build 68; 0x800 in build 66,
-  `cart/objects.c s1_list`). Free: 0x0258B000-0x025FFFFF (X033's copy ends at 0x02585C90),
+  `cart/objects.c s1_list`). 0x0258B000-0x0258CB03 spells (build 70/71, `cart/spells.c`: rows, effect
+  slots, icons, behaviour ids). Free: 0x0258CC00-0x025FFFFF (X033's copy ends at 0x02585C90),
   0x02680000-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
@@ -917,6 +918,55 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Charm, Drain, Chant, Negative Flash, Demon Breath, Chaos, *Meat, Tremor, Rockfall). Shining (S1
   an ally buff, S3 an attack), Drain (S1 status, S3 attack) and *Meat (S1 an enemy attack, S3 an item
   heal) changed meaning: S1/S2 content run on S3's table needs checking for them.
+- (code, 16 Oct 2026; build 70) **Spell ids past 0x49**: an id is one byte everywhere (record
+  +0x24..+0x29, X033 learn entries, item +0x16, monster slots); text code 0x15 masks it with 0x7F, so
+  0x4A..0x7F are usable. Per-spell tables that stop at 0x49:
+  * records: only `spell_data` (X002 0x0602C3C0, pool word 0x0602C3DC) reads 0x0602F16C; it accepts
+    ids up to 0xFF. The weapon-spell table follows the records (0x0602F734), so they can't grow in place.
+  * menu icons: 75 u32 offsets (74 + an end word nothing reads) in X011 0x0606B980, X021 0x06069FF8, X026
+    0x0607D62C, X032 0x06090488, identical; pointer words X011 0x06068030 (export) / 0x06069108, X021
+    0x06068030 / 0x060690A8, X026 0x060789CC / 0x06078C34, X032 0x0608D458. An icon is
+    `0x002D0000 + 0x12A48 + table[id]`, decompressed by 0x06012FF8 to its own end (no size from the table).
+  * combat effect: X014 0x06098F28 returns `table[(id & 0xFF) % 74]` (0x0609B0D0, s16 EFFECT.BIN slots)
+    for a spell, `table[(d & 0xFF) % 37]` (0x0609B164) for a special (bit 0x8000); called through X014's
+    export 0x060883B0 and pool words 0x060896E0, 0x06098FB0. 0x06098F94 returns 74. Spells share
+    slots: Tornado/Wind Storm 33, Heal/Aura 32, Tiamat/Hell Dragon 21.
+  * names 0x4D2 + id: X003 0x06039BDC, X008 0x06059250, X011 0x06068F24 (magic menu name and MP), X012
+    0x06079504 / 0x06079954 (mov.w, the AI strategies), X013 0x06083D00, X017 0x06089A90, X021
+    0x06068EC4, X032 0x0608D29C.
+  * descriptions 0x35C + id (the magic menus' upper line; item descriptions follow at 0x3A6, so a new id
+    showed an item's): X011 0x060694B4, X017 0x0608C998, X021 0x06069454, X032 0x0608D7E8.
+  * the usable-spell lister (X012 0x0607792C) and the AI read only record fields through spell_data
+    (X012 has no spell id lists); the battle code also decides by id, below.
+  SF3X build 70 (`cart/spells.c`, `spells_ext.json`) moves the first three to the cartridge (0x0258B000)
+  and the names and descriptions to virtual 0x1900 / 0x1A00 + id. Verified in Beetle (16 Oct 2026): new
+  ids cast by the AI and through the menu at levels 3-4 (summons, shared-slot animations, amalgams of one
+  spell's record with another's animation), with the right MP, damage, names, icons and descriptions.
+  Magic menu names: the font is proportional and about 10 characters fit before the 'MP' label
+  ('Underworld' fits, 'Thunder God' and 'Dark Serpent' run into it).
+- (code, 16 Oct 2026; build 71) **Spell effects keyed by id** (X013). Casts (0x06083D7C) and item / weapon
+  spells (0x06083F64) pick a handler by record byte 1 & 0xF: 0 attack 0x06084650, 1 status 0x06085A18,
+  2 heal 0x06084A38, else 0x0608687C (pool words 0x06083F2C/30/58/5C, 0x0608410C/10/14/18). Inside them
+  the current spell 0x06087E8A is compared with fixed ids:
+  * heals: 0x06084804 (amount) uses power 0xFF as 'full' and caps the heal at the missing HP for ids
+    0x11, 0x12, 0x16, 0x2B, 0x33, 0x46 and the missing MP for 0x17; **any other id gets a cap of 0**.
+    0x0608495C (apply: message 0x8C7 HP / 0x8C8 MP, the HP change commands 40/41) has the same list
+    without 0x2B (*Meat). A new heal-type spell under its own id plays its animation and heals nothing.
+  * the status dispatcher 0x06085A18 (ids 5, 7, 8, 10-15, 19, 20, 24, 42, 58; 'Spell levels 3-4');
+    0x060821E8 Soul Steal (5); 0x0608428A Shining (9): damage + the caster's current MP; 0x06084454 /
+    0x060845F2 *Orb (44); 0x0608447E / 0x060846B4 Drain (16); 0x060844FE Keppyoudo (68), Acid Breath (36);
+    0x060868B6 *Raise 1/2 (26/27).
+  * before the handler, in the cast set-up 0x06083D7C: Fake Charm (59) picks another spell, Blessing (70)
+    cast by side 8 becomes 73, Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
+    are not reached by behaviour ids (below).
+  * the combat snapshot copies 0x06087E8A for X014 after the handler returns (0x06080C3C / 0x06080C5C);
+    nothing outside X013 reads it.
+  SF3X build 71 (`cart/spells.c` as_behaviour): every spell has a behaviour id (cart 0x0258CB04, u8 x 256;
+  a game spell's own id; a new spell's clone's, or spells_ext.json "behaviour"). The four handlers are
+  hooked: for a new spell, 0x06087E8A holds the behaviour id and that id's record slot holds the new
+  spell's record while the handler runs, then both are put back. Verified in Beetle (unified90): Mend
+  (Heal's behaviour) and Sanctuary (Aura's) heal 17 HP at L1 and ~286 at L4 (power 0xFF), Heal / Aura
+  unchanged (13 / 12, 285 / 286).
 - (data, 16 Oct 2026) **Weapon spells** (item stat type 0x11, X002 0x0602AB00): the value is a row of
   X002 0x0602F734, 5 bytes {spell, the spell level at each of the wielder's 4 levels in that weapon
   type}; row 0 is empty. Checked against the item descriptions: Bronze Rod row 4 = Dispel 1/1/1/1

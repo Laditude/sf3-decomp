@@ -1244,5 +1244,43 @@ x2 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in o
 ok(spare == 0x02560D28 and sp_b == bytes([0x41, 0, 0, 0]) and found == 0x06033C42 and {0x284, 0xEEC, 0x2090} <= set(x2),
    f'fifth weapon type: spare entry {spare:#x} {sp_b.hex()}, found entry passed through {found:#x}, X002 pool words hooked')
 
+# 49. Spells past 0x49 (build 70, spells_ext.json, cart/spells.c): the boot copies the data file's spell block
+#     to 0x0258B000; spell_data (X002 slot 39, its pool word patched) gives the game's row for an old id and
+#     the block's row for a new one; X014's effect-slot hook gives a new spell its animation's slot and a
+#     special's effect type the game's slot; names are virtual messages 0x1900 + id
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+df_ = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read()
+sb_ = struct.unpack_from('>I', df_, 0xDC)[0]
+c.call(csym['spells_boot'])
+rows_ok = all(bytes(c.read_bytes(c.call(0x0602C3C0, i), 20)) == df_[sb_ + 20 * i:sb_ + 20 * i + 20] for i in (1, 0x11, 0x4A, 0x5E))
+blaze_game = bytes(c.read_bytes(0x0258B000 + 20, 20)) == bytes.fromhex('0100010021010208210205 0a2102080f21010828'.replace(' ', ''))
+fx_new = c.call(csym['x014_effect_slot'], 0x4A); fx_old = c.call(csym['x014_effect_slot'], 3)
+fx_sp = c.call(csym['x014_effect_slot'], 0x8000 | 40) & 0xFFFF
+fx_sp_game = c.rw(0x0609B164 + 2 * (40 % 37)) if c.rw(0x06088000) else None
+names_ = (read_msg(0x1900 + 0x4A), read_msg(0x1900 + 0x5E), read_msg(0x1900 + 1) == read_msg(0x4D2 + 1))
+x2 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X002.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+x11 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X011.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+ok(rows_ok and blaze_game and fx_new == fx_old == 48 and (fx_sp_game is None or fx_sp == fx_sp_game)
+   and names_ == ('Ember Bolt', 'Sanctuary', True) and 0x23DC in x2 and {0x30, 0x1108} <= set(x11),
+   f'spells past 0x49: rows {rows_ok}, Blaze unchanged {blaze_game}, effect slots new/Spark {fx_new}/{fx_old}, '
+   f'special type {fx_sp} (game {fx_sp_game}), names {names_}, X002/X011 words patched')
+
+# 50. A new spell's id-keyed battle code (build 71, cart/spells.c): X013's effect handlers (hooked) run a new
+#     spell under its behaviour id (Mend 0x5D: Heal 0x11), with its own record in that id's slot, then put the
+#     id and the slot back; a game spell runs the handler as it was
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+c.call(csym['spells_boot'])
+seen_ = []
+c.stubs[0x06084A38] = lambda cpu: seen_.append((cpu.rw(0x06087E8A), cpu.read_bytes(0x0258B000 + 20 * 0x11, 20)))
+row5d, row11 = c.read_bytes(0x0258B000 + 20 * 0x5D, 20), c.read_bytes(0x0258B000 + 20 * 0x11, 20)
+c.ww(0x06087E8A, 0x5D); c.call(csym['spell_heal'])
+after_ = (c.rw(0x06087E8A), c.read_bytes(0x0258B000 + 20 * 0x11, 20) == row11)
+c.ww(0x06087E8A, 0x11); c.call(csym['spell_heal'])
+beh_ = (c.rb(0x0258B000 + 0x1A04 + 0x5D), c.rb(0x0258B000 + 0x1A04 + 0x4A), c.rb(0x0258B000 + 0x1A04 + 0x11))
+x13 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X013.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+ok(len(seen_) == 2 and seen_[0] == (0x11, row5d) and seen_[1] == (0x11, row11) and after_ == (0x5D, True)
+   and row5d != row11 and beh_ == (0x11, 0x01, 0x11) and {0x3F2C, 0x3F30, 0x3F58, 0x3F5C, 0x410C, 0x4110, 0x4114, 0x4118} <= set(x13),
+   f'behaviour ids: handler saw {[(hex(i), r == row5d) for i, r in seen_]}, after {after_}, table {beh_}, X013 pool words hooked')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)
