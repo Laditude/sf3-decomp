@@ -883,6 +883,15 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     unit's friendships one level. Partners must be adjacent (Soulmate: 2 squares); only the best
     partner's level counts.
   * Bonus query 0x060863E4 (10 pool words in X013); scratch report `Work/runs/friend_research/`.
+- (code, read 16 Oct 2026) **The counter roll** (X013 0x06082DDC, sets 0x06087EA1): skipped when the
+  defender's record +0x46 is 1, its +0x2C is 0, it can't reach the attacker (0x060700FC = -1) or the
+  attacker's +0x4C is 14. n = the defender's specials that can fire on a counter (0x060839D4 mode 2),
+  at most 4. **A party-side unit (0x06081438 side 0) rolls even with n = 0; any other side needs
+  n >= 1.** Chance = X013 0x060871E4[n] (3, 20, 30, 40, 50) + record +0xAB, +20 if the defender's
+  weapon is effective against the attacker, -20 the other way round, **+20 if 0x060863E4(unit, 10)
+  is non-zero (a Counter friendship at any level: Partner to Soulmate all give +20)**, capped at
+  100, against 0x060137BC. Word 0x06087F46 non-zero forces a counter (debug). So in S3 a party
+  member with no counter specials counters 3 % of the time. Not tested in the emulator.
 - (code + verified, 15 Oct 2026) **Talk tables switched by story stage**: X022 slot 10 (0x06070078,
   the same on all four discs) sets the current talk table (0x06023AB0) to r4. HQs, inns and bars
   keep one table per stage in the scene file and pick one at scene start; the header's slot 1 table
