@@ -1091,6 +1091,28 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     has its own scene code building spell 49/50 casts (0x06060C66, 0x06060D00, 0x06060F9A). Ported onto
     the S3 engine with S3's records (range 0x99 / 0x88), its Tremor hit one unit or none in 4 casts
     (AI vs AI, unified94, 40000 frames; once its own ally): not every unit, as in S1. To fix.
+- (code, agent read 16 Oct 2026) **Summon creatures are X8 combat models.** A summon's EFFECT.BIN block swaps
+  the caster's combatant (side 0) for the creature through X014's own loader: library save 0x06048FC8,
+  X014 export 0 (0x06094854) preload, export 37 (0x06089758) free, export 36 (0x060896F4 -> 0x060948CC)
+  recreate with the creature's model value v (file 0x353 + (v & 0x1FFF), X014 0x06098CC4), stub 2 -> library
+  0x06049068 restore. Phoenix 0x20BE X8PC890, Wendigo 0x20BF X8PC891, Tiamat 0x20C0 X8PC892, Thanatos 0x20C1
+  X8PC893, Thor 0x20C2 X8PC894, Zephyrus 0x20C3 X8PC895, Golem 0x20C4 X8PC896, Hell Dragon 0x20C6 X8PC898 (in
+  Tiamat's block, variant 5 only), Demon King 0x20C7 X8PC899, Proserpina 0x20C8 X8PC900; Penn/Penko use party
+  models 0xE4 / 0x264 sub-model 4. Same format as the party X8 files (chunks: texture directory, LZSS
+  textures, SGL PDATA mesh, animation table) and the same side-0 buffers (mesh 0x06070000 max 0x8000,
+  animations 0x002E8000 max 0x18000, textures to VDP1 0x1C000 + 0x10000 overflow). The body motion is the
+  model's X8 animation (blocks 21/22 play 0x40, 23/24 0x30 or 0x40 by variant, 30 0x80 and 0xA0, 59 0x90 and
+  0xA0; 19, 20, 57, 58 none, so presumably 00); placement, camera (1ST 0x06023AD0/AE0), lights (X014 exports
+  87-89), particles, sound (0x060128E8) and timing are block code. Blocks 19/21/22 rewrite the creature's
+  polygon ATTRs to flat colours (0x14A0 / 0x4100); others fade colours. Stub 0 (0x06048D00) starts the effect
+  (X014 0x0608B108), stub 2 (0x06048D18) cleans up; variant = ((effect code >> 8) & 15) + 1 (library
+  0x06049BEC). Every block loads MGCIRCLE.BIN (0x19C) to 0x00290000. Unused: EFFECT.BIN slots 16, 40, 52;
+  model values 0x20C5 / 0x20CA (dummy files). Levels 3-4 reach variants vanilla never used (Tiamat 3/4,
+  brightness curves in Thanatos/Thor/Zephyrus/Golem, Proserpina 4, Penn/Penko 5 colours): build 70's L3/L4
+  casts of their copies played without faults (unified89). To check in game: Tiamat's block shows Hell
+  Dragon's model only for variant 5 (Hell Dragon L1); L2 (0x537, variant 6) may show Tiamat's model.
+  Per-block model pool words: 19 0x0604C4DE / 0x0604CBCE; 21 0x0604D3FC / 0x0604D3FE; 22 0x0604CAD8 /
+  0x0604CC92; 23 0x0604D9CE; 24 0x0604CA52; 30 0x0604C59C; 57 0x0604CD9E / 0x0604CF5C; 58 0x0604C8AE.
 - (data, 16 Oct 2026) **Spell tables by scenario, and who casts the differences**: X002 file offsets S1
   0x4328, S2 0x469C, S3 0x516C, PD 0x521C. **The PD has 77 spells**: 74-76 are boss attacks (enemy,
   attack type, breath formula; 74 Dark element, range 3, area 3, power 30/40/30 at L1-3; 75 Dark, area 2,
