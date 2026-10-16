@@ -996,7 +996,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   52-55, 62-65), Negative Flash (33) and X-Laser (45). Fake Charm (0x06083D64) casts a random one of the
   first 12. Then *Orb (44) on monster class 0x46 = the target's HP; Shining + the caster's MP; the
   target's barrier nibble (+0x9A & 0xF, 0x06082588): 2 half damage, 6 damage 1, 3 can't die (HP-1),
-  7 none. No record byte flags summons: their headers equal Blaze's.
+  7 none. No record byte flags summons: their headers equal Blaze's. Build 75: 0x06083D44 (one caller,
+  pool word 0x06084334) is hooked to read a per-spell flag (cart SPELL_AFTER bit 7; the game's list
+  by default, a new spell its behaviour's), so any spell can split (Beetle, unified96: Mass Drain
+  L3, power 40, 17 + 14 on two 200-HP monks, 30 HP drained).
 - (code, agent read 16 Oct 2026) **Statuses** (unit record; X013 handlers queue commands with
   0x06081538(cmd, unit, value) in the script at *0x06087E74, which X014 replays, interpreter
   0x0609143E, table 0x0609A254, cmd <= 64; cmds 51-64 write +0x9B..+0xA9, each followed by the stat
