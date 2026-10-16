@@ -1081,6 +1081,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     at L3's power, L4 = L1 then L2 (skipped for a target without MP, as the game's L2 says 'no effect').
   * The player's magic menu lists a breath-formula (1) spell as id 0 ('???', no icon) and can't cast it;
     MP 0 is fine (Beetle, unified92: the PD's Poison Blow with formula 0 casts and poisons).
+  * **S3 bug: *Meat (0x2B) heals nothing.** Delicious Meat ('Restores 5 HP, Ogres love it!') casts it;
+    0x06084804 computes the amount but 0x0608495C's apply list has no 0x2B, so only EXP is given
+    (Beetle, unified92: HP unchanged; Heal +13). Build 74 makes it behave as *Heal (0x16): +5.
+  * **S1's Lookover Wall Golem** (S1 battle X1BTL123, scene 28 of the S1 bank; monster 0x1F at 19,55)
+    has its own scene code building spell 49/50 casts (0x06060C66, 0x06060D00, 0x06060F9A). Ported onto
+    the S3 engine with S3's records (range 0x99 / 0x88), its Tremor hit one unit or none in 4 casts
+    (AI vs AI, unified94, 40000 frames; once its own ally): not every unit, as in S1. To fix.
 - (data, 16 Oct 2026) **Spell tables by scenario, and who casts the differences**: X002 file offsets S1
   0x4328, S2 0x469C, S3 0x516C, PD 0x521C. **The PD has 77 spells**: 74-76 are boss attacks (enemy,
   attack type, breath formula; 74 Dark element, range 3, area 3, power 30/40/30 at L1-3; 75 Dark, area 2,
