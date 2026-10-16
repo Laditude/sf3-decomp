@@ -942,6 +942,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   and the names and descriptions to virtual 0x1900 / 0x1A00 + id. Verified in Beetle (16 Oct 2026): new
   ids cast by the AI and through the menu at levels 3-4 (summons, shared-slot animations, amalgams of one
   spell's record with another's animation), with the right MP, damage, names, icons and descriptions.
+  Sweep of every code module (1ST, X001-X049, 44 scene modules; 16 Oct 2026, after build 71): no code
+  or data still points at the old records, X014's effect table, the four icon tables, or the 0x4D2 /
+  0x35C bases (1ST's 0x35C hits are a structure offset). X044 0x0607CF78 is a second copy of X014's
+  effect lookup (`id % 74`, its own table 0x0607E9D4) with no callers: dead library code in the
+  equip-screen model module. The other `mov #74` immediates are coordinates, a 74% roll and X014's
+  0x06098F94 count.
   Magic menu names: the font is proportional and about 10 characters fit before the 'MP' label
   ('Underworld' fits, 'Thunder God' and 'Dark Serpent' run into it).
 - (code, 16 Oct 2026; build 71) **Spell effects keyed by id** (X013). Casts (0x06083D7C) and item / weapon
