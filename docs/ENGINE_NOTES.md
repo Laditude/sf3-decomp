@@ -845,12 +845,23 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     values, the stat at levels 1, 5, 10, 12/15, 14/20, 17/30, 30/99 (unpromoted/promoted rows). The
     level-1 value is the base stat.
   * +0x2A: 12 spells {learned at, spell id, level}. +0x4E: 4 weapon slots x 3 specials.
+    **Learning** (X033 0x060789BC, code read 16 Oct 2026): every level-up, including the 0 -> 1
+    of creation and promotion, walks all 12 entries and applies each one whose learned-at level is
+    at or below the new level (record +0x13), so missed entries catch up. An entry never lowers a
+    known spell's level. The record holds **3 spells** ({id, level} at +0x24, +0x26, +0x28); a
+    fourth distinct spell is ignored. Entries of a tier left before their level are lost, which
+    is why the game repeats late unpromoted entries early in the promoted row (Masqurin: Blaze 3
+    at U15 and P4). Promotion needs level 10 (first) or 20 (second).
   * +0x5A: luck, move, turns, HP regen, MP regen.
   * +0x5F..+0x66: resistances Earth, Fire, Ice, Spark, Wind, Light, Dark, (unused), signed percent
     (S3 uses -20..30).
   * +0x67 **Slow %** and +0x68 **Boost %** (SF3Tools 'slow' / 'support'; S3 10..40, 10..50): set
-    class copies them to record +0x4E/+0x4F, and X002 0x0602ADE0 lowers AT/DF by +0x4E % while
-    record +0x9D < 0 and raises them by +0x4F % while it is > 0.
+    class copies them to record +0x4E/+0x4F, and X002 0x0602ADE0 lowers **defence and agility**
+    (record +0x15, +0x16) by +0x4E % while record +0x9D < 0 and raises them by +0x4F % while it is
+    > 0 (corrected 16 Oct 2026; an earlier note said attack/defence). The values follow the class
+    type: mages 15/40, healers 20/30, ninjas 20/25, archers, monks and birdmen 25/25, cavaliers
+    25/20, heroes and commanders 30/20, gladiators and machines 35/15 or 35/10, Thousand 40/10.
+    They correlate with promoted defence growth (+0.82 / -0.83) and agility growth (-0.72 / +0.68).
   * **+0x69: an index into X013's per-element spell-bonus table 0x06086A40**, 8 bytes per row
     (Earth, Fire, Ice, Spark, Wind, Light, Dark, 0); S3 uses indices 0..48 (Masqurin 3/4/43, Noon
     13/48). Matched against Chris's roster sheet's element bonuses.
