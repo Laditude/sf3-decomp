@@ -1252,37 +1252,69 @@ c = fresh(5); c.wl(0x060367F4, 0x02400000)
 df_ = open(os.path.join(OUT, 'BIBLIOGR.TXT'), 'rb').read()
 sb_ = struct.unpack_from('>I', df_, 0xDC)[0]
 c.call(csym['spells_boot'])
-rows_ok = all(bytes(c.read_bytes(c.call(0x0602C3C0, i), 20)) == df_[sb_ + 20 * i:sb_ + 20 * i + 20] for i in (1, 0x11, 0x4A, 0x5E))
+rows_ok = all(bytes(c.read_bytes(c.call(0x0602C3C0, i), 20)) == df_[sb_ + 20 * i:sb_ + 20 * i + 20] for i in (1, 0x11, 0x4A, 0x6B, 0x7F))
 blaze_game = bytes(c.read_bytes(0x0258B000 + 20, 20)) == bytes.fromhex('0100010021010208210205 0a2102080f21010828'.replace(' ', ''))
-fx_new = c.call(csym['x014_effect_slot'], 0x4A); fx_old = c.call(csym['x014_effect_slot'], 3)
+fx_new = c.call(csym['x014_effect_slot'], 0x6B); fx_old = c.call(csym['x014_effect_slot'], 3)
 fx_sp = c.call(csym['x014_effect_slot'], 0x8000 | 40) & 0xFFFF
 fx_sp_game = c.rw(0x0609B164 + 2 * (40 % 37)) if c.rw(0x06088000) else None
-names_ = (read_msg(0x1900 + 0x4A), read_msg(0x1900 + 0x5E), read_msg(0x1900 + 1) == read_msg(0x4D2 + 1))
+names_ = (read_msg(0x1900 + 0x6B), read_msg(0x1900 + 0x7F), read_msg(0x1900 + 1) == read_msg(0x4D2 + 1), read_msg(0x1900 + 0x4A))
 x2 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X002.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
 x11 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X011.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
 x12p_ = os.path.join(OUT, 'X012.BIN.DFR')   # X012's two mov.w 0x04D2 words are stack offsets: never patched (build 72)
 x12_ok = not os.path.exists(x12p_) or not ({0x9504, 0x9954} & {int(f.split(',')[0], 16) for f in (ln.split(';')[0].strip() for ln in open(x12p_, encoding='utf-8')) if f.count(',') == 2})
 ok(rows_ok and blaze_game and fx_new == fx_old == 48 and (fx_sp_game is None or fx_sp == fx_sp_game)
-   and names_ == ('Ember Bolt', 'Sanctuary', True) and 0x23DC in x2 and {0x30, 0x1108} <= set(x11) and x12_ok,
+   and names_ == ('Ember Bolt', 'Sanctuary', True, 'Demon Breath') and 0x23DC in x2 and {0x30, 0x1108} <= set(x11) and x12_ok,
    f'spells past 0x49: rows {rows_ok}, Blaze unchanged {blaze_game}, effect slots new/Spark {fx_new}/{fx_old}, '
    f'special type {fx_sp} (game {fx_sp_game}), names {names_}, X002/X011 words patched, X012 stack offsets untouched {x12_ok}')
 
 # 50. A new spell's id-keyed battle code (build 71, cart/spells.c): X013's effect handlers (hooked) run a new
-#     spell under its behaviour id (Mend 0x5D: Heal 0x11), with its own record in that id's slot, then put the
+#     spell under its behaviour id (Mend 0x7E: Heal 0x11), with its own record in that id's slot, then put the
 #     id and the slot back; a game spell runs the handler as it was
 c = fresh(5); c.wl(0x060367F4, 0x02400000)
 c.call(csym['spells_boot'])
 seen_ = []
 c.stubs[0x06084A38] = lambda cpu: seen_.append((cpu.rw(0x06087E8A), cpu.read_bytes(0x0258B000 + 20 * 0x11, 20)))
-row5d, row11 = c.read_bytes(0x0258B000 + 20 * 0x5D, 20), c.read_bytes(0x0258B000 + 20 * 0x11, 20)
-c.ww(0x06087E8A, 0x5D); c.call(csym['spell_heal'])
+row5d, row11 = c.read_bytes(0x0258B000 + 20 * 0x7E, 20), c.read_bytes(0x0258B000 + 20 * 0x11, 20)
+c.ww(0x06087E8A, 0x7E); c.call(csym['spell_heal'])
 after_ = (c.rw(0x06087E8A), c.read_bytes(0x0258B000 + 20 * 0x11, 20) == row11)
 c.ww(0x06087E8A, 0x11); c.call(csym['spell_heal'])
-beh_ = (c.rb(0x0258B000 + 0x1A04 + 0x5D), c.rb(0x0258B000 + 0x1A04 + 0x4A), c.rb(0x0258B000 + 0x1A04 + 0x11))
+beh_ = (c.rb(0x0258B000 + 0x1A04 + 0x7E), c.rb(0x0258B000 + 0x1A04 + 0x6B), c.rb(0x0258B000 + 0x1A04 + 0x11))
 x13 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X013.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
-ok(len(seen_) == 2 and seen_[0] == (0x11, row5d) and seen_[1] == (0x11, row11) and after_ == (0x5D, True)
+ok(len(seen_) == 2 and seen_[0] == (0x11, row5d) and seen_[1] == (0x11, row11) and after_ == (0x7E, True)
    and row5d != row11 and beh_ == (0x11, 0x01, 0x11) and {0x3F2C, 0x3F30, 0x3F58, 0x3F5C, 0x410C, 0x4110, 0x4114, 0x4118} <= set(x13),
    f'behaviour ids: handler saw {[(hex(i), r == row5d) for i, r in seen_]}, after {after_}, table {beh_}, X013 pool words hooked')
+
+# 51. Build 73 (cart/spells.c): Drain (behaviour 0x10) at L3 runs the game's hit as L1 (HP drain), at L4 as L1 then
+#     L2 (MP drain) with the damage put back between, L2 unchanged; the PD's Poison Blow (0x4C) adds strong poison
+#     after its hit; the combat snapshot gets the presentation id (Hell Wyrm 0x78 -> Hell Dragon 0x37; Heal itself)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+c.call(csym['spells_boot'])
+hits_, pois_ = [], []
+def hit_(cpu): hits_.append((cpu.rw(0x06087E94), cpu.rl(0x06087E78))); cpu.wl(0x06087E78, 1)
+c.stubs[0x0608443C] = hit_
+c.stubs[0x06085C74] = lambda cpu: pois_.append(cpu.r[4])
+c.stubs[0x06083D7C] = lambda cpu: None
+drain_ = {}
+c.wl(0x06087E98, 0); c.wb(0x06033BE0 + 0x84, 10)   # target: unit 0, with MP (L4's MP drain needs some)
+for lv in (1, 2, 3):
+    c.ww(0x0258B000 + 0x1E00, 0x10); c.ww(0x06087E8A, 0x10); c.wl(0x06087E78, 77); c.ww(0x06087E94, lv)
+    c.call(csym['spell_hit']); drain_[lv + 1] = (list(hits_), c.rw(0x06087E94)); hits_.clear()
+c.wb(0x06033BE0 + 0x84, 0); c.ww(0x0258B000 + 0x1E00, 0x10); c.ww(0x06087E8A, 0x10); c.ww(0x06087E94, 3); c.wl(0x06087E78, 77)
+c.call(csym['spell_hit']); drain_['4 no MP'] = list(hits_); hits_.clear()
+c.ww(0x0258B000 + 0x1E00, 0x4C); c.ww(0x06087E8A, 0x22); c.ww(0x06087E94, 0); c.call(csym['spell_hit'])
+c.ww(0x06087E8A, 0x78); c.call(csym['spell_cast'], 0); snap_new = c.rw(0x0258B000 + 0x1E02)
+c.ww(0x06087E8A, 0x11); c.call(csym['spell_cast'], 0); snap_game = c.rw(0x0258B000 + 0x1E02)
+pd_ = c.read_bytes(0x0258B000 + 20 * 0x4C, 8).hex()
+x13b_ = open(os.path.join(OUT, 'X013.BIN'), 'rb').read(); c.write_bytes(0x06087A58, x13b_[0x7A58:0x7A58 + 180])
+fxc_ = []
+for sp_, lv_ in ((0x78, 1), (0x78, 3), (0x37, 1), (0x01, 2), (0x43, 2), (0x6B, 3)):
+    c.ww(0x06087E8A, sp_); c.ww(0x06087E94, lv_); fxc_.append(c.call(csym['spell_fxcode']) & 0xFFFF)
+x13 = {int(f.split(',')[0], 16): f for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X013.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+ok(drain_ == {2: ([(1, 77)], 1), 3: ([(0, 77)], 2), 4: ([(0, 77), (1, 77)], 3), '4 no MP': [(0, 77)]} and pois_ == [1] and snap_new == 0x37
+   and snap_game == 0x11 and pd_ == '010004013102001e' and {0x47DC, 0x0D44, 0x0D58, 0x0D4C, 0x3EF4, 0x40EC} <= set(x13)
+   and fxc_ == [0x537, 0x537, 0x537, 0x201, 0x304, 0x303],
+   f'build 73: Drain hits by level {drain_}, after-hit poison {pois_}, snapshot ids {snap_new:#x}/{snap_game:#x}, '
+   f'Poison Blow row {pd_}, effect codes {[hex(x) for x in fxc_]}, X013 pool words patched')
 
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

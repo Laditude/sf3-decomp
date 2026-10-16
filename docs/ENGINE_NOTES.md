@@ -31,8 +31,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x02710000-0x0273FFFF scenario banks 1-3's data files (64 KB each); 0x02766000 portrait load
   buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
   0x02586000-0x0258AFFF the S1 bank's actor lists (5 x 0x1000, build 68; 0x800 in build 66,
-  `cart/objects.c s1_list`). 0x0258B000-0x0258CB03 spells (build 70/71, `cart/spells.c`: rows, effect
-  slots, icons, behaviour ids). Free: 0x0258CC00-0x025FFFFF (X033's copy ends at 0x02585C90),
+  `cart/objects.c s1_list`). 0x0258B000-0x0258CD03 spells (build 70-73, `cart/spells.c`: rows, effect
+  slots, icons, behaviour, presentation and after-hit ids), 0x0258CE00-0x0258CE03 its two variables. Free:
+  0x0258CF00-0x025FFFFF (X033's copy ends at 0x02585C90),
   0x02680000-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
@@ -875,8 +876,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (data, 16 Oct 2026) **Spell records** (X002 slot 39 `spell_data`, 0x0602F16C + 20 x spell, 74
   spells): 4 header bytes {type (1 attack, 2 heal), ?, element (0 Earth .. 6 Dark, as in the
   resistances: Blaze 1, Freeze 2, Wind Storm 4, Heal 5, Demon King 6), ?}, then 4 levels x
-  {range (high nibble max, low min, as items +5), area, MP, power}. A level whose range byte is 0
-  doesn't exist. Blaze: MP 2/5/8/8, power 8/10/15/40; Heal: MP 3/5/10/20, power 15/15/30/255.
+  {range (high nibble max, low min, as items +5), area, MP, power}. Range byte 0 does not by itself
+  mean the level is missing: Aura's level 4 is range 0, area 4 (everyone, around the caster). Blaze: MP 2/5/8/8, power 8/10/15/40; Heal: MP 3/5/10/20, power 15/15/30/255.
   Levels defined: Dispel 1, Keppyoudo 1, Bombardment 1, Blizzard (0x45) 1, Slow/Confuse 2, Demon
   King 2, Penko 2, Penn 2, Wind Storm 2, Wendigo 2.
 - (code, read 16 Oct 2026) **Spell levels 3-4 for spells that only had 2** (Chris's level-4 plan):
@@ -1051,6 +1052,35 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   X1BTL331 stub 19 0x06060ACC (spell 49, targets 0x06060E60 within 1-3 of the caster, every side) and
   stub 29 0x06060CBC (max range 9); X1BTL309 stubs 29/30 for units 0x84-0x86. A ported S1/S2 Golem needs
   its scene to supply the same hook.
+- (code, 16 Oct 2026; build 73) **Spell presentation, after-hit statuses, Drain levels 3-4**:
+  * Cast and item set-up (0x06083D7C / 0x06083F64) compute an **effect code** with 0x06083D14 ->
+    0x06086978({spell, level}): the 45-row table X013 0x06087A58 {spell, level, u16 code}, else level << 8
+    | spell; 0x06083E7A stores a non-zero code in X014's variable *0x06088588. X014 picks the animation's
+    variant by it: Hell Dragon L1/L2 0x437/0x537 (Tiamat's slot 21 with variants 4/5), Wind Storm 0x304
+    (Tornado's variant 3), Penn 0x040 / Penko 0x140, Drain 0x810/0x910, Support/Slow/Resist/Dispel/Confuse
+    rows to L2 only, Fire Breath and Blizzard Breath to L4, Electric Discharge L1-4, *Level 0 (none).
+    The combat snapshot copy (X013 0x06080C3C, *0x060885C4 = X014 0x0609D160) feeds X014's other id checks:
+    0x060892F8 (40/55: camera distance 0x600000 instead of 0x300000 for the two dragons), 0x0608BA24
+    (Fire Breath timing), 0x0608BA8E (50 Rockfall, 66 Bombardment ...), 0x0608BB3E (72), 0x0608B99C (33+).
+    Build 73 looks both up as the spell's presentation id (spells_ext.json "animation"), and levels 3-4
+    of a spell the table lists only to L2 take L2's code (cart/spells.c spell_fxcode, snap).
+  * EFFECT.BIN (directory 0xBF) is loaded per slot at offset slot x 0x8000 (32 KB) to 0x06048D00 by
+    1ST 0x060124DC (X014 0x060896C6); the blocks are SH-2 code linked against X014 (~150 address words
+    each). S3 has 69 blocks (slots to 67 used), the PD 72 (68-70 its own; every block differs from S3's,
+    mostly X014 addresses; 33 and 65 also in code). A PD block needs its X014 addresses translated.
+  * Status functions the monster specials use (0x06083760..): poison 0x06085C74(r4: 0 weak 1 / 1 strong
+    5; Luck roll table *0x06087264, skips a unit already as poisoned), paralysis 0x06085BEC (roll,
+    +table turns, max 5, message 0x8EC), frozen feet 0x06085D00(r4: 0 only on terrain 11, 1 any; skips
+    movement type 6; message 0x8F3). The PD's Poison Blow (76) calls its copy of the poison one with
+    strength 5 after each hit (PD X013 0x06084560). Build 73 offers these as after-hit statuses
+    (spells_ext.json "after"; cart/spells.c spell_hit wraps the per-target hit 0x0608443C).
+  * 0x0608443C (per target, after the damage roll): *Orb class 0x46; Drain L1 (level 0) caps the damage
+    at the target's HP, cmd 23 + message 0x8D8, cmd 40 heals the caster; L2 caps at its MP, cmd 28 +
+    0x8DA, cmd 41 gives the caster MP; other levels plain damage (cmd 23, 0x8BE); then Keppyoudo,
+    Acid Breath, Panic (sets the level to 1) and Black Breath (level 0). Build 73: Drain L3 = the L1 path
+    at L3's power, L4 = L1 then L2 (skipped for a target without MP, as the game's L2 says 'no effect').
+  * The player's magic menu lists a breath-formula (1) spell as id 0 ('???', no icon) and can't cast it;
+    MP 0 is fine (Beetle, unified92: the PD's Poison Blow with formula 0 casts and poisons).
 - (data, 16 Oct 2026) **Spell tables by scenario, and who casts the differences**: X002 file offsets S1
   0x4328, S2 0x469C, S3 0x516C, PD 0x521C. **The PD has 77 spells**: 74-76 are boss attacks (enemy,
   attack type, breath formula; 74 Dark element, range 3, area 3, power 30/40/30 at L1-3; 75 Dark, area 2,
