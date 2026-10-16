@@ -892,12 +892,26 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     drain (0x0608443C, 0x06084650). Needs code before Drain gets more levels.
   * Item spells use the same ids: the stat items' 'levels' pick the stat (*Raise 1: AT/DF/AG, message
     0x8DB + level; *Raise 2/3: 0x8DE + level). Spell animations (EFFECT.BIN) still need a test at levels 3-4.
+- (code, read 16 Oct 2026) **Buff strength** (X002 stat recompute around 0x0602ADC4): the spells only set
+  counters; the stat code tests them. Record +0x9C (Attack) non-zero: attack + **15** (immediate at
+  0x0602ADCC); +0x9B (Resist) non-zero: every element resistance + **30** (0x0602AE9E); +0x9D
+  (Support/Slow) > 0 / < 0: defence and agility up or down by the unit's own Boost % / Slow % (stats row
+  +0x68 / +0x67); +0xA8 (berserk) non-zero: attack + record +0x14 again (doubled). So the spell records'
+  power for Attack (15) and Resist (30) is not what the game uses, and the cast level only changes the
+  counter (+4 at level 1, +3 above, capped at 5; X013 handlers in 'Spell levels 3-4').
+  Making buffs scale needs the cast to remember a strength (per level from the record's power column, or
+  per character) and the two immediates replaced by a read of it.
+- (code, read 16 Oct 2026) **Blessing**: two spells share the name. 0x46 (target byte 3, heal type,
+  Light, power 20/40) is the one the upgraded Staff of Besem casts on hit; 0x49 has the same numbers
+  but targets enemies, and nothing in S3 or the PD uses it (items, weapon-spell rows, X019 monster
+  spell slots, X033 schedules). Neither Gracia nor Jane learns Blessing in the game.
 - (code, read 16 Oct 2026) **Spell range and area** (X012): 0x060733FC takes the level's range byte,
   max = high nibble, min = low nibble (0-15 each; bows use 0x32, Tremor 0x99). The area byte
   (0x06072450..) indexes a shape table at 0x0607B9D8 (8-byte entries {pointer, count}; squares are
   3 bytes {dx, dy, w}, w 0 / 18 / 38-47 by ring, meaning unverified): 1 = one square, 2 = plus (5),
   3 = diamond radius 2 (13), 4 = everyone (count 0, handled in code); above 4 gets no targets. New
-  shapes need a cart table and a hook there.
+  shapes need a cart table and a hook there; the AI's area search uses a second table, 0x0607B97C
+  (1/5/13/29 squares). How to add shapes: `AREA_SHAPES.md`.
 - (data, 16 Oct 2026) Rika's spell editor export Chris has is **Scenario 1's** table (X002 file
   0x4328, 52 spells, all equal); S2's differs in 1 record and S3's in 12 (Inferno, Shining, Resist,
   Charm, Drain, Chant, Negative Flash, Demon Breath, Chaos, *Meat, Tremor, Rockfall). Shining (S1
