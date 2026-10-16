@@ -877,6 +877,32 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   doesn't exist. Blaze: MP 2/5/8/8, power 8/10/15/40; Heal: MP 3/5/10/20, power 15/15/30/255.
   Levels defined: Dispel 1, Keppyoudo 1, Bombardment 1, Blizzard (0x45) 1, Slow/Confuse 2, Demon
   King 2, Penko 2, Penn 2, Wind Storm 2, Wendigo 2.
+- (code, read 16 Oct 2026) **Spell levels 3-4 for spells that only had 2** (Chris's level-4 plan):
+  * Header byte 3 (Rika's 'IconHidden') selects the damage formula in X013 0x06081AD8: 0 magic
+    (0x06081B50: power = record[7 + 4 x level], element byte 2, magic bonus, resistance), 1 breath
+    (0x06081C20), 2 fixed (0x06081CB4). Byte 1 picks damage (0) or heal (2) in 0x06081DA8. So damage,
+    heals, summons, Soul Steal and Chant take any level's power from the record.
+  * The cast level (0-based) is at 0x06087E94; only X013 reads it (33 sites). Status spells go through
+    0x06085A18 by spell id: Support 0x06084D1C, Resist 0x06084ED8, Attack 0x06084F74 (+4 at level 1,
+    +3 from level 2, added to the target's counter and clamped to +-5); Slow 0x06084E00, Dispel
+    0x0608576C, Sleep 0x060855D0, Charm 0x060856A0 (no level test); Antidote, *Cure, Berserk
+    0x060851B8 (level 1 vs higher); Confuse 0x06085458 (fixed in build 52). So levels 3-4 of these act
+    as level 2 except for range, area and MP.
+  * **Drain (0x10)**: level 1 drains HP (message 0x8D8), level 2 MP (0x8DA); levels 3-4 skip the
+    drain (0x0608443C, 0x06084650). Needs code before Drain gets more levels.
+  * Item spells use the same ids: the stat items' 'levels' pick the stat (*Raise 1: AT/DF/AG, message
+    0x8DB + level; *Raise 2/3: 0x8DE + level). Spell animations (EFFECT.BIN) still need a test at levels 3-4.
+- (code, read 16 Oct 2026) **Spell range and area** (X012): 0x060733FC takes the level's range byte,
+  max = high nibble, min = low nibble (0-15 each; bows use 0x32, Tremor 0x99). The area byte
+  (0x06072450..) indexes a shape table at 0x0607B9D8 (8-byte entries {pointer, count}; squares are
+  3 bytes {dx, dy, w}, w 0 / 18 / 38-47 by ring, meaning unverified): 1 = one square, 2 = plus (5),
+  3 = diamond radius 2 (13), 4 = everyone (count 0, handled in code); above 4 gets no targets. New
+  shapes need a cart table and a hook there.
+- (data, 16 Oct 2026) Rika's spell editor export Chris has is **Scenario 1's** table (X002 file
+  0x4328, 52 spells, all equal); S2's differs in 1 record and S3's in 12 (Inferno, Shining, Resist,
+  Charm, Drain, Chant, Negative Flash, Demon Breath, Chaos, *Meat, Tremor, Rockfall). Shining (S1
+  an ally buff, S3 an attack), Drain (S1 status, S3 attack) and *Meat (S1 an enemy attack, S3 an item
+  heal) changed meaning: S1/S2 content run on S3's table needs checking for them.
 - (data, 16 Oct 2026) **Weapon spells** (item stat type 0x11, X002 0x0602AB00): the value is a row of
   X002 0x0602F734, 5 bytes {spell, the spell level at each of the wielder's 4 levels in that weapon
   type}; row 0 is empty. Checked against the item descriptions: Bronze Rod row 4 = Dispel 1/1/1/1
