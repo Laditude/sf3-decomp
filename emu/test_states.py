@@ -1319,5 +1319,27 @@ ok(drain_ == {2: ([(1, 77)], 1), 3: ([(0, 77)], 2), 4: ([(0, 77), (1, 77)], 3), 
    f'build 73: Drain hits by level {drain_}, after-hit poison {pois_}, snapshot ids {snap_new:#x}/{snap_game:#x}, '
    f'Poison Blow row {pd_}, effect codes {[hex(x) for x in fxc_]}, split {splt_}, X013 pool words patched')
 
+# 52. Status AI (build 76, cart/ai_status.c): the option word is on; a monster that knows a status spell gets a
+#     kind-5 action slot when its record is made (last slot), one that already has one or knows none doesn't,
+#     party units never; X012's kind-5 pool word and the record maker's two callers are hooked
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+c.call(csym['spells_boot'])
+opt_ = c.rl(0x0258B000 + 0x1D04)
+c.stubs[0x0607534C] = lambda cpu: None
+rec_ = lambda u: 0x06033BE0 + 0xB0 * u if u < 60 else 0x0602BAA0 + 0xB0 * u
+def load_(u, spells, kinds):
+    c.write_bytes(rec_(u) + 0x24, bytes(spells)); c.write_bytes(rec_(u) + 0x54, bytes(kinds))
+    c.call(csym['ai_monster_load'], u, 0x38)
+    return c.read_bytes(rec_(u) + 0x54, 6).hex()
+kinds_ = [load_(0x80, [14, 1, 0, 0, 0, 0], [1, 1, 1, 1, 1, 0]),          # Sleep: last slot -> 5
+          load_(0x81, [1, 2, 13, 2, 0, 0], [0, 0, 1, 0, 5, 0]),          # Confuse, already kind 5: unchanged
+          load_(0x82, [1, 2, 3, 1, 0, 0], [1, 1, 1, 1, 1, 0]),           # Blaze, Spark: unchanged
+          load_(0x83, [0x6A, 1, 0, 0, 0, 0], [1, 1, 1, 1, 1, 0]),        # Mass Drain (behaves as Drain): unchanged
+          load_(5, [14, 1, 0, 0, 0, 0], [1, 1, 1, 1, 1, 0])]             # a party unit: unchanged
+x12_ = {int(f.split(',')[0], 16) for f in (ln.split(';')[0].strip() for ln in open(os.path.join(OUT, 'X012.BIN.DFR'), encoding='utf-8')) if f.count(',') == 2}
+ok(opt_ & 1 and kinds_ == ['010101010105', '000001000500', '010101010100', '010101010100', '010101010100']
+   and {0x80B0, 0x501C, 0x0350} <= x12_,
+   f'status AI: option {opt_:#x}, slots after load {kinds_}, X012 pool words hooked')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

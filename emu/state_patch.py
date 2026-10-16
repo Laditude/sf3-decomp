@@ -324,6 +324,17 @@ def x033_copy_writes(out_dir, df, image=None):
     return [(X033_CART, bytes(x))]
 
 
+SPELL_CART, SPELL_BYTES, SPELL_VARS = 0x0258B000, 0x1D08, 0x0258CE00   # cart/spells.c (builds 70-76)
+
+
+def spell_block_writes(df):
+    """the data file's spell block (+0xDC) to the cart, as cart/spells.c spells_boot does at boot (build 70; the
+    size follows the block's layout, 0x1D08 since build 76), and its two variables cleared"""
+    o = struct.unpack_from('>I', df, 0xDC)[0] if len(df) > 0xE0 else 0
+    if not o: return []
+    return [(SPELL_CART, df[o:o + SPELL_BYTES]), (SPELL_VARS, bytes(0x20))]   # its variables and test counters
+
+
 def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, verbose=True):
     """image: the disc image the state will run with; GFS's directory is re-pointed at it."""
     from iso import Iso
@@ -354,6 +365,7 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
     writes += scene_table_writes(blob, df, offs)   # scene table on the cart, as cart/boot.c does at boot (build 18)
     writes += bank_data_writes(df, image)          # scenario banks' data files (build 23)
     writes += x033_copy_writes(out_dir, df, image) # the cart's X033 copy, as cart/boot.c x033_copy (build 63: 0x02580000)
+    writes += spell_block_writes(df)               # the spell block, as cart/spells.c spells_boot (build 70)
     gfs = ''
     if image:
         base, w, n = gfs_dir_writes(blob, image, offs); writes += w

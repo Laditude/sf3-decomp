@@ -1034,8 +1034,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   * Death: HP 0 (cmd 23), then X007 0x060561D4 (+0x99 = 0, object freed); the unit stays in the turn
     list, skipped while HP <= 0. No in-battle revive exists.
 - (code, agent read 16 Oct 2026) **Battle AI and spells** (X012): turn handler chain 0x06077DA8 by
-  +0x52; action slots +0x54..+0x59 (weights +0x53, table 0x0607BAC4): attack, magic (0x06078F10 mode 0:
-  type 0 + formula 0, plus Soul Steal), breath (mode 1: type 0 + formula 1, no MP check), item. Heal
+  +0x52; action slots +0x54..+0x59 (from X019 +0x44..+0x49; weights +0x53, table 0x0607BAC4; kinds by the
+  jump table 0x06077F78, corrected 16 Oct): 0 attack (0x06078D48), 1 magic (0x06078F10 mode 0: type 0 +
+  formula 0, plus Soul Steal), 2 breath (mode 1: type 0 + formula 1, no MP check), 3 scene stub 20
+  (0x0605E0F0; boss specials), 4 item (0x06079520), 5 scene stub 34 (0x0605E198; status spells). Heal
   0x0607AEC8: type 2 + formula 0; wounded = below 2/3 (level <= 10), 1/4 (<= 50), 1/5 max HP. Score
   0x060770EC over the units hit, fn by +0x44 (table 0x0607BA04): kill 16, else 1, using remaining HP =
   HP - level power (no element, resistance, defence or X013 formula). It never casts status (type 1),
@@ -1045,6 +1047,29 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   cast 4 times (a monster on Synbios; Synbios under AI 3 times, one an instant kill on a 999-HP monster),
   Spark 3, Sleep never. S1's Battle 33 Skull Mage (11,17; AI order 0x32 = hold at target point 0) was
   never reached in 40000 frames AI vs AI. Whether S1's own AI cast status spells: not checked.
+- (code, agent read + Beetle 16 Oct 2026) **Status AI** (monsters casting Slow / Dispel / Confuse / Sleep /
+  Charm). S1's X012 has the rule (0x0607B098, action kind 5; buffs Attack/Support 0x0607B3F0 in its priority
+  lists), but no S1 monster has a kind-5 slot. S2 moved kind 5 to scene stub 34 and the buff step to stub 33
+  (0x0605E18C); S2, S3 and their battles never supply either, so S3's kind-5 monsters (0x6D Chimera Sleep,
+  0x79 Zai Ninja, 0xAC Rainblood Bishop, 0xBD High Shinobi Confuse; battles 313-333) never cast. The PD's
+  P02 and P03 supply stub 34 with a copy of S1's rule (P02 0x06060C64): the caster's type-1 spells at the
+  highest affordable level (X012 0x0607349C), Slow/Dispel/Confuse/Sleep/Charm in spell order, hostile units
+  (export 0x0607033C mode 2) in list order, the first a cast square reaches (best_area_cell export
+  0x060700F0 (u, x, y, max, [min, &cx, &cy, mm, attr])) and not already affected (Slow +0x9D < 0, Dispel
+  +0xA1 or MP 0, Confuse +0x9F, Sleep +0x9E, Charm +0xA4); act = {1, spell, level, count from
+  list_spell_targets export 0x060700D8 (centre, spell, level, out, [attr])}, path export 0x06070150 (u, cx,
+  cy, ctx, [mm, attr]). PD P10's Darksol casts Confuse L3 from its own stub 19. SF3X build 76
+  (cart/ai_status.c): stub 34 by default runs the same rule (by behaviour id; plus a silenced caster
+  doesn't try, immune and empty-level skips, no zero-target casts), and each monster that knows such a
+  spell and has no kind-5 slot gets its last slot made kind 5 at load (X012 0x0607534C, pool words
+  0x0607501C and export 0x06070350). Option: spells_ext.json "status_ai" (spell block +0x1D04 bit 0).
+Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slow / Confuse and a kind-5
+  slot: Sleep, then Slow, then Confuse landed on Synbios (+0x9E 2, +0x9D -3, +0x9F 2), each caster passing
+  over what the target already had; no fault in 50000 frames. Real data, AI vs AI, no fault in 40000 frames
+  each: S1 battle 113 (its Master Mages got the slot: 01 01 01 01 01 05), S2 battle 218 (Masked Mages got
+  it; they are reserves that never entered), S3 battle 320 (the Chimeras' own slot; counters at cart
+  0x0258CE04: 4 calls in 24000 frames, each with no cast square in reach, so no cast). Test counters
+  (cart/ai_status.c AI_COUNT): calls, scene stub, off/silenced, no spell, no hostile, no square, casts.
 - (code, agent read 16 Oct 2026) **Turn order** (X007): builder 0x06056B18 at round rollover
   (0x0605A334): units with HP > 0, key = AG (+0x87) +100 / +200 for +0x19 bits 0x10 / 0x20, +0x8A
   entries each (key halved per extra; +0x8A from +0x19 & 0xF + items, 0..3), random bonus, sorted; GS
@@ -1094,7 +1119,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   * **S1's Lookover Wall Golem** (S1 battle X1BTL123, scene 28 of the S1 bank; monster 0x1F at 19,55)
     has its own scene code building spell 49/50 casts (0x06060C66, 0x06060D00, 0x06060F9A). Ported onto
     the S3 engine with S3's records (range 0x99 / 0x88), its Tremor hit one unit or none in 4 casts
-    (AI vs AI, unified94, 40000 frames; once its own ally): not every unit, as in S1. To fix.
+    (AI vs AI, unified94, 40000 frames; once its own ally): not every unit, as in S1. Re-run on unified97
+    with the cart's spell block in place (state_patch.upgrade did not copy it before build 76): the same.
+    To fix.
 - (code, agent read 16 Oct 2026) **Summon creatures are X8 combat models.** A summon's EFFECT.BIN block swaps
   the caster's combatant (side 0) for the creature through X014's own loader: library save 0x06048FC8,
   X014 export 0 (0x06094854) preload, export 37 (0x06089758) free, export 36 (0x060896F4 -> 0x060948CC)
