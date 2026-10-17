@@ -35,7 +35,9 @@ scene.json:
              row's own warp section, X1 header slot 2); `from` re-points that scene's exit to this
              row's entry k (a checked 4-byte DFR edit of its X1's warp word, found by parsing its
              warp table)
-  row "mpd"  may name a ported scene's map: "bank2:157" (that bank's row 157 in a --port scenes.json)
+  row "mpd"  may name a ported scene's map: "bank2:157" (that bank's row 157 in a --port scenes.json), or a
+             map by name: "S1:TURI00.MPD" (S3/S1/S2/PD; through the port's file_maps; a map no port took
+             is copied from its source disc as an added file _ZMnnnn.MPD)
 
 Writes OUT/mod/ (files _ZS<scene>.BIN and _ZT<scene>.BIN, ids from --base-count + rank, as
 build_disc appends them after the other added files; DFR edits of S3 scene files), OUT/scenes.json
@@ -408,16 +410,45 @@ def main():
     base_count = a.base_count or max(by) + 1
     names = sorted(d for d in os.listdir(a.scenes) if os.path.exists(os.path.join(a.scenes, d, 'scene.json')))
     if a.only: names = [n for n in names if n in a.only.split(',')]
-    ported, sources = {}, {0: S3Source(iso, by, x002)}
+    ported, sources, fmaps = {}, {0: S3Source(iso, by, x002)}, {}
     for pj in a.port:
-        for b_, bk in json.load(open(pj, encoding='utf-8')).get('banks', {}).items():
+        js_ = json.load(open(pj, encoding='utf-8'))
+        for b_, bk in js_.get('banks', {}).items():
             ported[int(b_)] = bk['rows']
             sources[int(b_)] = PortSource(int(b_), bk['rows'], os.path.dirname(os.path.abspath(pj)), sources[0])
+        for tag, fm in js_.get('file_maps', {}).items():   # a source disc's file ids -> the merged disc's
+            fmaps[tag] = (fm, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(pj)))))
+    extra_maps = {}                                 # 'TAG:NAME' -> (output file name, bytes): maps no port took
+
+    def map_ref(v):
+        """a map by name, 'S3:NAME.MPD' / 'S1:...' / 'S2:...' / 'PD:...': its merged-disc file id, or an
+        output file name for a map the merged disc doesn't have (copied from its source disc)"""
+        tag, name = v.split(':', 1)
+        if tag == 'S3':
+            e = next((e for e in files if e['name'] == name), None)
+            if e is None: raise SystemExit(f'no map {name} on the S3 disc')
+            return e['dirindex']
+        fm, work = fmaps.get(tag, (None, None))
+        if fm is None: raise SystemExit(f'map {v}: needs the {tag} port (--port)')
+        src = next((e for e in json.load(open(os.path.join(work, tag, 'files.json'), encoding='utf-8')) if e['name'] == name), None)
+        if src is None: raise SystemExit(f'no map {name} on the {tag} disc')
+        i = src['dirindex']
+        if i < len(fm) and fm[i] != 0xFFFF: return fm[i]
+        if v not in extra_maps:                     # converted as the ports convert their maps (port_scenes.py)
+            sys.path.insert(0, os.path.join(HERE, '..', 'port')); import mpd as mpdconv
+            siso = Iso(x5lib.DISCS[tag]); se = next(e for e in siso.walk() if e['name'] == name)
+            d = mpdconv.model_chunk(mpdconv.to_s3(siso.read(se['lba'], se['size'])))[0]   # S2 header; S1 streaming models
+            if tag == 'S1': d = mpdconv.clear_backlight(mpdconv.zero_tint(d)[0])[0]        # S1's engine: no tint, no back-light
+            extra_maps[v] = (f'_ZM{len(extra_maps):04X}.MPD', d)
+        return extra_maps[v][0]
 
     def colval(k, v):
         if isinstance(v, str) and v.startswith('bank'):             # 'bankN:row': a ported scene's file
             b_, r_ = v[4:].split(':')
             return num(ported[int(b_)][int(r_)][k])
+        if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v):   # a map by name
+            r_ = map_ref(v)
+            return fid[r_] if isinstance(r_, str) else r_
         return num(v)
     built, rep, cfgs, dfr = [], [], {}, {}
     for n in names:
@@ -436,6 +467,10 @@ def main():
     out_files = {}
     for bank, sc, row, x1, x5 in built:
         out_files[fname('S', bank, sc)] = spare(x1, LIMIT - B); out_files[fname('T', bank, sc)] = spare(x5, x5lib.X5_RAM_LIMIT)
+    for cfg in cfgs.values():                        # maps by name that the merged disc lacks: added files
+        v = (cfg.get('row') or {}).get('mpd')
+        if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v): map_ref(v)
+    for fn, data in extra_maps.values(): out_files[fn] = data
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
     for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
     for fn, ps in dfr.items():                   # edits of the game's own scene files (wizard DFR format)

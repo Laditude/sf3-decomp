@@ -62,8 +62,8 @@ function select(key) {
   const rooms = m.rows.filter((r) => !r.battle), battles = m.rows.filter((r) => r.battle);
   $('details').innerHTML = `<div class="row1"><h3>${esc(m.name)}</h3><span class="dim">${esc(m.tag)} disc</span></div>
     <img class="big" src="${m.thumb}" alt="">
-    <div class="kv">${m.fid != null ? `merged disc file <b>${m.fid}</b>` : '<b>not on the merged disc</b> (no scene used it, so the port left it out): view only'}</div>
-    <div class="acts">${m.fid != null ? `<button id="aNew" class="accent">New scene on this map...</button>` : ''}</div>
+    <div class="kv">${m.fid != null ? `merged disc file <b>${m.fid}</b>` : '<b>not on the merged disc</b> (no scene used it, so the port left it out): a scene on it adds it to the disc'}</div>
+    <div class="acts"><button id="aNew" class="accent">New scene on this map...</button></div>
     <h4>Rooms</h4>${rooms.map((r) => `<div class="move" data-bank="${r.bank}" data-row="${r.row}">${esc(r.place || r.x1)} <span class="dim">(${BANKS[r.bank]} ${r.row}, ${esc(r.x1)})</span></div>`).join('') || '<div class="dim">none</div>'}
     <h4>Battles</h4>${battles.map((r) => `<div class="kv">${esc(r.place || r.x1)} <span class="dim">(${BANKS[r.bank]} ${r.row}, ${esc(r.x1)})</span></div>`).join('') || '<div class="dim">none</div>'}
     <p class="dim" style="font-size:11px">Click a room to start a new scene on it (its people, scripts and doors).

@@ -1,0 +1,20 @@
+{
+  "note": "Test: a scene on a map no port took onto the merged disc (S1's MGMA00.MPD); the build copies it from the S1 disc as an added file.",
+  "scene": 193,
+  "base": 79,
+  "test": true,
+  "actors": [],
+  "row": {
+    "mpd": "S1:MGMA00.MPD"
+  },
+  "entries": [
+    {
+      "id": 1,
+      "x": 1040,
+      "y": 0,
+      "z": 1040,
+      "angle": "0x8000"
+    }
+  ],
+  "links": []
+}
