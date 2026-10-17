@@ -58,16 +58,16 @@ KEYWORDS = ('if', 'else', 'ask', 'yes', 'no', 'together', 'on', 'talk', 'event',
 
 
 class Ref:
-    """an actor or speaker: kind 'scene' (a scene.json actor), 'leader', 'char' (a character id),
-    'actor' (a raw actor id), 'none' (narrator)"""
-    def __init__(self, kind, value, name):
-        self.kind, self.value, self.name = kind, value, name
+    """an actor or speaker: kind 'scene' (a scene.json actor; sprite: its sprite code, 0-59 a character),
+    'leader', 'char' (a character id), 'actor' (a raw actor id), 'none' (narrator)"""
+    def __init__(self, kind, value, name, sprite=None):
+        self.kind, self.value, self.name, self.sprite = kind, value, name, sprite
 
     def c(self):
         return {'scene': f'ACTOR_{self.value}', 'leader': 'LEADER', 'none': 'NOBODY'}.get(self.kind, str(self.value))
 
     def json(self):
-        return {'kind': self.kind, 'value': self.value, 'name': self.name}
+        return {'kind': self.kind, 'value': self.value, 'name': self.name, 'sprite': self.sprite}
 
 
 class Script:
@@ -88,11 +88,13 @@ def cell_fixed(v):
 
 
 def parse(text, scene_actors=(), chars=None, path='script.sfs'):
-    """Script from screenplay text. scene_actors: scene.json actor names; chars: {lower-case name: id}
-    (S3 and roster characters). Problems go to script.errors / warnings as (line, message)."""
+    """Script from screenplay text. scene_actors: scene.json actor names, or {name: sprite code}; chars:
+    {lower-case name: id} (S3 and roster characters). Problems go to script.errors / warnings as (line,
+    message)."""
     sc = Script()
     chars = chars or {}
-    actors = {a.lower(): a for a in scene_actors}
+    sprites = dict(scene_actors) if isinstance(scene_actors, dict) else {a: None for a in scene_actors}
+    actors = {a.lower(): a for a in sprites}
     lines = []                                     # (line number, indent, text); blank lines kept
     for n, raw in enumerate(text.replace('\t', '    ').splitlines(), 1):
         st = raw.strip()
@@ -106,7 +108,7 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs'):
         k = name.strip().lower()
         if not k: err(n, 'no name'); return None
         if k in sc.cast: return sc.cast[k]
-        if k in actors: return Ref('scene', actors[k], name.strip())
+        if k in actors: return Ref('scene', actors[k], name.strip(), sprites[actors[k]])
         if k == 'leader': return Ref('leader', 'LEADER', 'Leader')
         if speech and k in ('narrator', 'nobody'): return Ref('none', 'NOBODY', 'Narrator')
         if k in chars: return Ref('char', chars[k], name.strip())
@@ -340,7 +342,9 @@ def direction(d, n, sc, ref, err):
     m = re.fullmatch(r'(.+?)\s+(?:joins|join)(?:\s+at\s+level\s+(\S+))?', d, re.I)
     if m and not low.startswith(('camera', 'set ', 'clear ')):
         a = ref(m.group(1), n)
-        if a and a.kind == 'scene': err(n, 'a scene actor joins as the character it shows: name the character')
+        if a and a.kind == 'scene':                # an actor showing a character (sprite 0-59) joins as it
+            if a.sprite is None or a.sprite > 59: err(n, f"{a.name} isn't a character (its sprite isn't 0-59)")
+            else: a = Ref('char', a.sprite, a.name)
         return dict(s, op='join', a=a, level=nm(m.group(2)) if m.group(2) else 1)
     m = re.fullmatch(r'camera\s+follows\s+(.+)', d, re.I)
     if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=1)
@@ -487,10 +491,11 @@ def speaker(s):
     w, face = s['who'], s['face']
     if w is None or w.kind == 'none': return 'NOBODY', None
     if w.kind == 'char':
-        return 'NOBODY', str(face) if face is not None else (str(w.value) if w.value < 60 else f'EXT_FACE({w.value}, 0)')
+        return 'NOBODY', str(face) if face is not None else f'char_face({w.value})'
     if s['offstage']:
         if face is not None: return 'NOBODY', str(face)
-        if w.kind == 'leader': return 'NOBODY', 'LEADER'
+        if w.kind == 'leader': return 'NOBODY', 'char_face(LEADER)'
+        if w.kind == 'scene' and w.sprite is not None and w.sprite <= 59: return 'NOBODY', f'char_face({w.sprite})'
     side = {'left': ' | 0x2000', 'right': ' | 0x1000'}.get(s['side'], '')
     return w.c() + side, str(face) if face is not None else None
 

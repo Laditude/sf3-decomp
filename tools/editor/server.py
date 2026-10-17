@@ -97,6 +97,9 @@ class Disc:
                                        'label': names.get(code, '').title() if code <= 59 else f'NPC {aid} (sprite 0x{code:X})'})
                 a += 24
             info['next_actor'] = 61 + k
+            # room for characters' sprite sets after the room's sheet (build_scenes.char_sprites)
+            chr_size = self.by[r['chr']]['size'] if r['chr'] in self.by else 0
+            info['char_space'] = build_scenes.SPRITE_LIMIT - ((build_scenes.SHEET + chr_size + 0x7FF) & ~0x7FF)
             p = rl(B + 0x30)
             if B <= p < B + len(x1):
                 a = p
@@ -141,6 +144,93 @@ class Disc:
 
 
 DISC = Disc()
+
+
+# ---------------------------------------------------------------------------------------------------
+# portraits: the 64 x 64 status portraits (FACE64A/B/C: characters 0-19 / 20-39 / 40-59, 0x2000-byte
+# slots of RGB555; three "not yet" slots, then three tiers a character, X017's table 0x0608D8C8;
+# FACE64M: NPC portraits), for the cast palette, the message window and the map
+
+class Portraits:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.files = None
+
+    def load(self):
+        with self.lock:
+            if self.files is not None: return
+            DISC.load()
+            self.files = {}
+            for k in 'ABCM':
+                e = next(e for e in DISC.files if e['name'] == f'FACE64{k}.DAT')
+                self.files[k] = DISC.iso.read(e['lba'], e['size'])
+            p = os.path.join(ROOT, 'patches', 'sf3x', 'characters_ext.json')
+            self.ext = {int(c['id']): c for c in json.load(open(p, encoding='utf-8'))['characters']}
+
+    def slot(self, c, tier):
+        """(file, offset) of character c's portrait at a tier, or None"""
+        self.load()
+        if c <= 59:
+            k, o = 'ABC'[c // 20], 0x6000 + (c % 20) * 0x6000 + tier * 0x2000
+            return (k, o) if o + 0x2000 <= len(self.files[k]) else (k, 0x6000 + (c % 20) * 0x6000)
+        ch = self.ext.get(c)
+        if not ch: return None
+        tiers = ch.get('tiers') or []
+        src = (tiers[tier].get('portrait') if tier < len(tiers) else None) or ch.get('portrait')
+        if src and re.fullmatch(r'M\d+', src): return 'M', int(src[1:]) * 0x2000
+        for nm in (src, ch.get('base')):                 # a party character's portrait, else the base's
+            if nm:
+                cid = DISC.names(DISC.row(78)['x5']).get(nm.lower())
+                if cid is not None and cid <= 59: return self.slot(cid, 0)
+        return None
+
+    def png(self, c, tier):
+        """cached PNG path of a portrait (WORK/editor_cache/portraits), or None"""
+        path = os.path.join(cache_dir('portraits'), f'{c}_{tier}.png')
+        if os.path.exists(path): return path
+        s = self.slot(c, tier)
+        if not s: return None
+        from PIL import Image
+        d = self.files[s[0]][s[1]:s[1] + 0x2000]
+        px = struct.unpack('>4096H', d)
+        im = Image.new('RGB', (64, 64))
+        im.putdata([((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3) for v in px])
+        im.save(path)
+        return path
+
+    def sprite_sizes(self):
+        """{character: (small set, full set)} bytes: X022's field sprite table (build_scenes.char_sprites)"""
+        e = next(e for e in DISC.files if e['name'] == 'X022.BIN')
+        x = DISC.iso.read(e['lba'], e['size'])
+        out = {}
+        for i in range(60):
+            o = build_scenes.CHAR_SPRITES + 28 * i
+            c = struct.unpack_from('>H', x, o)[0]
+            parts = [(struct.unpack_from('>HH', x, o + 4 + 4 * k)[1] * 16 + 0x7FF) & ~0x7FF for k in range(6)]
+            out[c] = (max(parts[0::2]), max(parts[1::2]))
+        return out
+
+    def cast(self):
+        """the palette: S3's characters 0-59 and the roster's, with names and tiers"""
+        self.load()
+        sizes = self.sprite_sizes()
+        names = {v: k for k, v in DISC.names(DISC.row(78)['x5']).items()}
+        out = []
+        for c in range(60):
+            if c in names:
+                tiers = 2 if c == 59 else 3                 # Jane's last tier has no portrait of its own
+                out.append({'id': c, 'name': names[c].title(), 'group': 'Scenario 3', 'tiers': tiers,
+                            'face': [c + 60 * t for t in range(tiers)], 'talk': True, 'sprites': sizes.get(c)})
+        for c, ch in sorted(self.ext.items()):
+            out.append({'id': c, 'name': ch['name'], 'group': 'Roster', 'tiers': max(1, len(ch.get('tiers') or [])),
+                        'face': [300 + 66 * t + c - 61 for t in range(3)],
+                        'talk': bool(ch.get('dialogue_faces'))})    # a dialogue portrait in the game (build 31)
+        for e in out:
+            e['img'] = [f'/portrait/{e["id"]}/{t}.png' for t in range(e['tiers'])]
+        return out
+
+
+PORTRAITS = Portraits()
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -206,7 +296,11 @@ def new_scene(name, base):
 def parse(name, cfg, script):
     base = cfg.get('base')
     chars = DISC.names(DISC.row(int(base))['x5']) if base is not None else {}
-    sc = screenplay.parse(script or '', [a['name'] for a in cfg.get('actors', [])], chars)
+    sprites = {}
+    for a in cfg.get('actors', []):
+        try: sprites[a['name']] = int(str(a.get('sprite', '0')), 0)
+        except ValueError: sprites[a['name']] = None
+    sc = screenplay.parse(script or '', sprites, chars)
     j = screenplay.to_json(sc)
     try:
         msgs, src = screenplay.c_source(sc)
@@ -333,7 +427,8 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(body, str): body = body.encode()
         self.send_response(code)
         self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
-        self.send_header('Cache-Control', 'no-store')
+        cacheable = self.path.startswith(('/portrait/', '/cache/maps/')) and code == 200   # from the discs: fixed
+        self.send_header('Cache-Control', 'max-age=86400' if cacheable else 'no-store')
         self.end_headers(); self.wfile.write(body)
 
     def body(self):
@@ -358,6 +453,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not f.startswith(base): return self.send(403, {})
                 return self.file(f)
             if p == '/api/scenes': return self.send(200, list_scenes())
+            if p == '/api/cast': return self.send(200, PORTRAITS.cast())
+            m = re.fullmatch(r'/portrait/(\d+)/(\d)\.png', p)
+            if m:
+                f = PORTRAITS.png(int(m.group(1)), int(m.group(2)))
+                return self.file(f) if f else self.send(404, {'error': 'no portrait'})
             if p == '/api/rows': return self.send(200, DISC.rows())
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m: return self.send(200, read_scene(m.group(1)))

@@ -12,6 +12,21 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 
 ## The page
 
+- **Cast** (far left): portraits of S3's characters 0-59 (their 64 x 64 status portraits, FACE64A/B/C:
+  three "not yet" slots, then three tiers a character in 0x2000-byte RGB555 slots; X017's table
+  0x0608D8C8) and the roster's (characters_ext.json `portrait`: `M<n>` = FACE64M entry n, else a party
+  character's or the base character's), with an "In this scene" group on top and a search box. The
+  numbers under a portrait pick a promoted one. **Drag a portrait into the script**: on a message line
+  it becomes that line's speaker; anywhere else it starts a new line `Name: ` at the indent of the
+  statement above (deeper under a block header), with `(face N)` for a promoted portrait. A name that
+  means another character gets a `cast` line at the top. **Drag an S3 character onto the map**: they
+  stand in the room as a scene actor (sprite = their id; dropping again moves them); the leader and
+  roster characters can't (the game has the leader; roster characters have no field sprite yet: they
+  talk offstage). A character standing in the room has their field sprite set loaded at scene start
+  (below); the inspector shows the room's space for them. Roster characters without `dialogue_faces`
+  in characters_ext.json are marked "no talk face": the game shows no portrait for their lines (only
+  Piper has one so far), and neither does the preview. The message window and the map markers show the portraits; "leader" in the timeline
+  bar says who `Leader` is for the preview.
 - **Map** (left): a top-down render of the base room's map (`tools/mpd/mpd_render.py`: ground tiles
   and models, cached per MPD), with the room's own people (grey), the scene's actors (gold, drag to
   move), the arrival points (green, `E<id>`), exits and event cells from the map's event grid (`exit
@@ -69,10 +84,10 @@ event warn_guards:                   # a named event; others `call warn_guards`
 - Messages: `Name: text`; indented lines continue the window; a blank line before an indented line
   starts a page; `{pause}` pauses; other `{XXXX}` codes pass through. Messages in a row by one
   speaker (same options) are one `say_lines` (the portrait stays up). Speakers: scene actors,
-  `Leader`, `Narrator` (no portrait), character names (S3's 0-59 from the dialogue bank, the roster's
-  from `characters_ext.json`) or `cast` names. A character who isn't one of the scene's actors talks
-  offstage: the window centred with their portrait (S3 character c: face c; extension characters
-  `EXT_FACE(c, 0)`). Options: `(offstage)`, `(face N)`, `(left)` / `(right)` (window side). The checker
+  `Leader`, `Narrator` (no portrait), character names (S3's 0-59: string 0x13A + id of the dialogue
+  bank; the roster's from `characters_ext.json`) or `cast` names. A character who isn't one of the
+  scene's actors talks offstage: the window centred with their portrait, `char_face(c)` (sf3.h: X002
+  slot 67, c + 60 x the character's promotion tier now; extension characters `EXT_FACE(c, 0)`). Options: `(offstage)`, `(face N)`, `(left)` / `(right)` (window side). The checker
   warns at more than 3 lines a page or 38 characters a line.
 - Directions, one per line in brackets (cells: `X,Z`, fractional allowed; cell X is centred at map
   unit (X + 0.5) x 32):
@@ -98,6 +113,10 @@ event warn_guards:                   # a named event; others `call warn_guards`
   cutscene (and a fade-in) starts at the first thing shown; an `on enter` that shows nothing (a flag
   already set) leaves the scene as it was. The compiled form: each event is `<name>_body(int *cs)`
   plus a wrapper that brackets it (`on_enter`, `talk_<actor>`, the event's name).
+- Scene actors showing a character (sprite 0-59) aren't in the scene's load-time actor table (the scene
+  would stall: ENGINE_NOTES "Characters standing in a field room"): the scene start loads their field
+  sprite sets after the room's sheet (X022 slot 4; the full sets if they all fit below 0x290000, else
+  the small ones; the build stops if neither fits) and adds them (X022 slot 9), before `on enter`.
 - `build_scenes.py` compiles the script after `text.txt` and the C sources: its messages follow the
   text file's (`MSG_sp_<event>_<n>`), its start event becomes `on_enter` (scene.json must not have
   one too) and its talk events join `talk`.
@@ -112,8 +131,13 @@ event warn_guards:                   # a named event; others `call warn_guards`
 - Base rooms are Scenario 3 rows only; S1/S2 rooms (ported banks) and battle scenes are next, then the
   battle editor and the campaign flowchart (`ROADMAP.md`).
 - Run in game rebuilds the whole test image; a scene-only fast path would cut the wait.
-- Character sprites and portraits on the map and in the message window (placeholders now).
+- Room people (NPCs) have no portraits in the editor (their dialogue faces are KAO files, not decoded
+  yet); roster characters can't stand on the map until they have field sprites.
 
-Checked (17 Oct 2026): `scenes/play_demo` (scene 190 on S3 row 78) compiled (1,152 bytes) and played
+Checked (17 Oct 2026): `scenes/cast_demo` (scene 191) in Beetle (unified102): Synbios standing in
+the room (his full sprite set at 0x243800) speaks with his portrait and walks up to the leader;
+Masqurin speaks offstage with hers (char_face); Garvin without one (no dialogue face yet); the leader
+with Julian's. Before the scene-start load, the same scene stalled on a black screen.
+`scenes/play_demo` (scene 190 on S3 row 78) compiled (1,152 bytes) and played
 in Beetle (unified99): the six messages in order, walk-up and face each other, the walk and camera
 pan together, Yes branch, flag 0xFB0 set, no fault.

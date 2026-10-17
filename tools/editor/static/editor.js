@@ -7,6 +7,7 @@ const S = {
   scenes: [], name: null, config: null, script: '', base: null, map: null, imgs: {}, parse: null,
   ev: null, sel: -1, view: { zoom: 1, px: 0, py: 0 }, t: 0, playing: false, sched: null, dirty: false,
   lastCell: null, entry: null, flags: {}, game: { seq: -1, timer: null },
+  cast: [], castById: {}, tierSel: {}, leader: 7, faces: {},
 };
 const UNIT = 32;
 const FRAMES = { walk: 16, run: 8 };
@@ -121,6 +122,8 @@ async function reparse() {
   S.ev = p.events.find((e) => e.name === keep) ? keep : (p.events[0] || {}).name;
   if (S.ev) ep.value = S.ev;
   flagBoxes();
+  const ins = inScene().join(',');                     // the palette's "in this scene" group changed
+  if (ins !== S.castShown) { S.castShown = ins; renderCast(); }
   rebuildSchedule();
 }
 
@@ -247,20 +250,23 @@ function sceneActorIds() {
 }
 
 function initState() {
-  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, cam: null, fade: 0, fx: {} };
+  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, chr: {}, cam: null, fade: 0, fx: {} };
   for (const a of S.base.actors) {
     const k = 'A:' + a.id;
     st.pos[k] = { x: a.x, z: a.z }; st.ang[k] = a.angle; st.vis[k] = a.x < 1000; st.label[k] = a.label; st.kind[k] = 'base';
+    if (a.code <= 59) st.chr[k] = a.code;
   }
   const ids = sceneActorIds();
   (S.config.actors || []).forEach((a, i) => {
     const k = 'S:' + a.name;
     st.pos[k] = { x: fixedToCell(a.x), z: fixedToCell(a.z) };
     st.ang[k] = parseNum(a.angle || 0); st.vis[k] = true; st.label[k] = a.name; st.kind[k] = 'scene'; st.id = st.id || {};
+    if (parseNum(a.sprite) <= 59) st.chr[k] = parseNum(a.sprite);
     st.id[ids[i]] = k;
   });
   const e = S.base.entries.find((x) => x.id === +S.entry) || S.base.entries[0];
   st.pos.L = e ? { x: e.x, z: e.z } : { x: 31.5, z: 31.5 }; st.ang.L = e ? e.angle : 0; st.vis.L = true; st.label.L = 'Leader'; st.kind.L = 'leader';
+  st.chr.L = S.leader;
   st.cam = { follow: 'L' };
   return st;
 }
@@ -543,6 +549,12 @@ function drawMap() {
     c.fillStyle = col; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 2;
     const rr = fx === 'jolt' ? r * 1.2 : r;
     c.beginPath(); c.arc(sx, sy, rr, 0, 7); c.fill(); c.stroke();
+    const pim = faceImage(st.chr[k]);
+    if (pim) {
+      c.save(); c.beginPath(); c.arc(sx, sy, rr - 1.5, 0, 7); c.clip();
+      c.drawImage(pim, 8, 2, 48, 48, sx - rr, sy - rr, rr * 2, rr * 2); c.restore();
+      c.strokeStyle = col; c.lineWidth = sel ? 3 : 2; c.beginPath(); c.arc(sx, sy, rr, 0, 7); c.stroke();
+    }
     // facing
     const a = ((st.ang[k] || 0) / 65536) * 2 * Math.PI;
     const tip = cellScreen(st.pos[k].x + Math.sin(a) * 0.6, st.pos[k].z + Math.cos(a) * 0.6);
@@ -592,7 +604,12 @@ function dialogBox(dlg) {
   $('dlgWho').textContent = who;
   const face = $('dlgFace');
   if (!s.who || s.who.kind === 'none') face.className = 'face none';
-  else { face.className = 'face'; face.textContent = who.slice(0, 1).toUpperCase(); }
+  else {
+    face.className = 'face';
+    const pf = speakerFace(s);
+    if (pf) { face.style.backgroundImage = `url(${pf})`; face.textContent = ''; }
+    else { face.style.backgroundImage = ''; face.textContent = who.slice(0, 1).toUpperCase(); }
+  }
   // the page the time is on, typed out
   const pages = []; let cur = [];
   for (const l of s.text.concat([''])) { if (l) cur.push(l.replace(/\{pause\}/g, '').replace(/\{[^}]*\}/g, '')); else if (cur.length) { pages.push(cur.join('\n')); cur = []; } }
@@ -672,14 +689,20 @@ function inspector() {
     return;
   }
   const ang = parseNum(a.angle || 0);
-  box.innerHTML = `<span class="title">Actor</span>
+  const sp = parseNum(a.sprite);
+  const pe = sp <= 59 && S.castById[sp];
+  box.innerHTML = (pe ? `<img src="${pe.img[0]}" alt="" style="width:32px;height:32px;border-radius:4px;border:1px solid #3a4870">` : '') +
+    `<span class="title">${pe ? esc(pe.name) : 'Actor'}</span>
     <label>name <input class="name" id="iName" value="${esc(a.name)}"></label>
     <label>sprite <input id="iSprite" value="${esc(a.sprite)}" title="0-59: that character; else an NPC sprite of the room's sheet"></label>
     <label>X <input id="iX" type="number" step="0.5" value="${fixedToCell(parseNum(a.x))}"></label>
     <label>Z <input id="iZ" type="number" step="0.5" value="${fixedToCell(parseNum(a.z))}"></label>
     <label>facing <select id="iAng">${ANGLES.map(([n, v]) => `<option value="${v}" ${v === ang ? 'selected' : ''}>${n}</option>`).join('')}
       ${ANGLES.some(([, v]) => v === ang) ? '' : `<option value="${ang}" selected>0x${ang.toString(16)}</option>`}</select></label>
-    <button id="iDel">Remove</button>`;
+    <button id="iDel">Remove</button>` + (() => {
+      const b = charBudget();
+      return b.n ? `<span class="dim" title="Characters standing in the room load their sprite sets after the room's own; the build uses the full sets if they all fit">characters: ${b.n}, ${kb(b.sets === 'full' ? b.full : b.small)} of ${kb(b.space)} (${b.over ? 'too many' : b.sets + ' sprite sets'})</span>` : '';
+    })();
   const upd = () => {
     const old = a.name;
     a.name = $('iName').value.replace(/\W/g, '_') || old; a.sprite = $('iSprite').value;
@@ -940,4 +963,225 @@ $('helpOut').innerHTML = `
 <h3>Preview</h3>
 <p>The timeline and map playback are estimates (walking 16 frames a cell, messages by length); <b>Run in game</b> plays the real thing in the emulator. North is up the map (+z). The camera's view box and the emote icons are still to be checked against the game.</p>`;
 
+// ------------------------------------------------------------------------------------------------
+// the cast palette: portraits to drag into the script (a line for that character) or onto the map
+
+// a portrait as an Image (cached; redraws the map when it arrives)
+function faceImage(c, tier) {
+  if (c === undefined || c === null) return null;
+  const e = S.castById[c]; if (!e) return null;
+  const t = Math.min(tier !== undefined ? tier : (S.tierSel[c] || 0), e.img.length - 1);
+  const key = c + '_' + t;
+  if (!(key in S.faces)) {
+    const im = new Image(); S.faces[key] = null;
+    im.onload = () => { S.faces[key] = im; drawMap(); }; im.src = e.img[t];
+  }
+  return S.faces[key];
+}
+
+// the portrait the message window shows for a say step (a character's, at the face's tier)
+function speakerFace(s) {
+  let c, t = 0;
+  if (s.face != null) {
+    const f = s.face;
+    if (f < 180) { c = f % 60; t = Math.floor(f / 60); }
+    else if (f >= 300) { t = Math.floor((f - 300) / 66); c = (f - 300) % 66 + 61; }
+  } else if (s.who.kind === 'char') c = s.who.value;
+  else if (s.who.kind === 'scene') c = s.who.sprite != null && s.who.sprite <= 59 ? s.who.sprite : undefined;
+  else if (s.who.kind === 'leader') c = S.leader;
+  const e = c !== undefined && S.castById[c];
+  return e && e.talk ? e.img[Math.min(t, e.img.length - 1)] : null;   // no dialogue face: none in the game either
+}
+
+async function loadCast() {
+  S.cast = await api('/api/cast');
+  S.castById = {}; for (const e of S.cast) S.castById[e.id] = e;
+  const lp = $('leaderPick'); lp.innerHTML = '';
+  for (const e of S.cast.filter((x) => x.id <= 59)) {
+    const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; lp.appendChild(o);
+  }
+  lp.value = S.leader;
+  renderCast(); drawMap();
+}
+
+// characters the scene uses: speakers, joins, scene actors showing a character
+function inScene() {
+  const ids = new Set();
+  for (const a of (S.config && S.config.actors) || []) { const v = parseNum(a.sprite); if (v <= 59) ids.add(v); }
+  const walk = (steps) => { for (const s of steps) {
+    for (const r of [s.who, s.a, s.b]) {
+      if (r && r.kind === 'char') ids.add(r.value);
+      if (r && r.kind === 'scene' && r.sprite != null && r.sprite <= 59) ids.add(r.sprite);
+    }
+    for (const k of ['then', 'else', 'yes', 'no', 'steps']) if (s[k]) walk(s[k]);
+  } };
+  if (S.parse) for (const e of S.parse.events) walk(e.body);
+  return [...ids].filter((c) => S.castById[c]);
+}
+
+function renderCast() {
+  if (!S.cast.length) return;
+  const q = $('castFind').value.trim().toLowerCase();
+  const box = $('castList'); const keep = box.scrollTop; box.innerHTML = '';
+  const groups = [['In this scene', inScene().map((c) => S.castById[c])],
+    ['Scenario 3', S.cast.filter((e) => e.group === 'Scenario 3')], ['Roster', S.cast.filter((e) => e.group === 'Roster')]];
+  for (const [title, list] of groups) {
+    const items = list.filter((e) => !q || e.name.toLowerCase().includes(q) || String(e.id) === q);
+    if (!items.length) continue;
+    const h = document.createElement('div'); h.className = 'castgroup'; h.textContent = title; box.appendChild(h);
+    for (const e of items) box.appendChild(castCard(e));
+  }
+  box.scrollTop = keep;
+}
+
+function castCard(e) {
+  const d = document.createElement('div'); d.className = 'card'; d.draggable = true;
+  const t = S.tierSel[e.id] || 0;
+  d.title = `${e.name} (character ${e.id}). Drag into the script for a line` + (e.id <= 59 ? ', onto the map to place them' : '') +
+    (e.img.length > 1 ? '. The numbers pick a promoted portrait.' : '.');
+  const img = document.createElement('img'); img.src = e.img[t]; img.alt = '';
+  img.onerror = () => { const n = document.createElement('div'); n.className = 'noface'; n.textContent = e.name[0]; img.replaceWith(n); };
+  d.appendChild(img);
+  if (!e.talk) { d.classList.add('noface-talk'); d.title += ' No dialogue portrait in the game yet (characters_ext.json dialogue_faces): they talk without one.'; }
+  d.insertAdjacentHTML('beforeend', `<div class="id">${e.id}</div><div class="nm">${esc(e.name)}</div>` +
+    (e.img.length > 1 ? `<div class="tiers">${e.img.map((_, i) => `<span class="${i === t ? 'on' : ''}" data-t="${i}">${i + 1}</span>`).join('')}</div>` : ''));
+  for (const sp of d.querySelectorAll('[data-t]')) sp.onclick = (ev) => { ev.stopPropagation(); S.tierSel[e.id] = +sp.dataset.t; renderCast(); drawMap(); };
+  d.addEventListener('dragstart', (ev) => {
+    ev.dataTransfer.setData('application/x-sf3-char', JSON.stringify({ id: e.id, tier: S.tierSel[e.id] || 0 }));
+    ev.dataTransfer.setData('text/plain', e.name + ': ');
+    ev.dataTransfer.effectAllowed = 'copy';
+  });
+  return d;
+}
+$('castFind').addEventListener('input', renderCast);
+$('leaderPick').onchange = (e) => { S.leader = +e.target.value; rebuildSchedule(); };
+
+function draggedChar(ev) {
+  try { return JSON.parse(ev.dataTransfer.getData('application/x-sf3-char')); } catch (x) { return null; }
+}
+const isCharDrag = (ev) => [...ev.dataTransfer.types].includes('application/x-sf3-char');
+
+// the name the script uses for a character: its scene actor's if it stands on the map, else its own,
+// unless that name means someone else (then a cast line at the top)
+function scriptName(c) {
+  const a = (S.config.actors || []).find((x) => parseNum(x.sprite) === c);
+  if (a) return a.name;
+  const nm = S.castById[c].name;
+  const chars = (S.parse && S.parse.characters) || {};
+  if (chars[nm.toLowerCase()] === c) return nm;
+  const alias = nm.replace(/\W+/g, '_') + '_' + c;
+  const cd = $('code');
+  if (!new RegExp('^cast\\s+' + alias + '\\s*=', 'm').test(cd.value)) {
+    const lines = cd.value.split('\n'); let i = 0;
+    while (i < lines.length && (/^\s*#/.test(lines[i]) || /^(define|cast)\b/.test(lines[i]) || !lines[i].trim())) i++;
+    lines.splice(i, 0, `cast ${alias} = ${c}`);
+    cd.value = lines.join('\n');
+  }
+  return alias;
+}
+
+// script drop: a new line for the character at the drop point, or a new speaker for a message line
+const SPEECH = /^(\s*)([A-Za-z#][\w' #.-]*?)(\s*\([^)]*\))?\s*:(.*)$/;
+function lineAt(ev) {
+  const cd = $('code'); const r = cd.getBoundingClientRect();
+  return Math.max(0, Math.floor((ev.clientY - r.top + cd.scrollTop - 8) / 19));
+}
+let dropLine = null;
+function showDropLine(ln) {
+  const cd = $('code');
+  if (!dropLine) { dropLine = document.createElement('div'); dropLine.className = 'dropline'; $('codeWrap').appendChild(dropLine); }
+  dropLine.style.top = (8 + ln * 19 - cd.scrollTop) + 'px'; dropLine.style.display = 'block';
+}
+const hideDropLine = () => { if (dropLine) dropLine.style.display = 'none'; };
+const isSpeech = (t) => { const m = t.match(SPEECH); return m && t.trim() && !t.trim().startsWith('#') && !t.trim().startsWith('[') && !t.trim().startsWith('$') && !KW.has(m[2].split(/\s/)[0].toLowerCase()) && !/^(on enter|talk to|event)\b/.test(t.trim()) ? m : null; };
+
+function dropIntoScript(d, L) {
+  const nm = scriptName(d.id);
+  const e = S.castById[d.id];
+  const opt = d.tier ? ` (face ${e.face[d.tier]})` : '';
+  const cd = $('code'); const lines = cd.value.split('\n');
+  L = Math.min(L, lines.length);
+  const m = L < lines.length ? isSpeech(lines[L]) : null;
+  let col;
+  if (m && m[1]) {                                     // an indented message line: a new speaker for it
+    lines[L] = `${m[1]}${nm}${opt}:${m[4]}`;
+    col = lines[L].length;
+    status(`${e.name} now says line ${L + 1}`);
+  } else {
+    let ind = '  ';                                    // as the statement above, deeper under a block
+    for (let k = L - 1; k >= 0; k--) {
+      const t = lines[k]; const st = t.trim();
+      if (!st || st.startsWith('#')) continue;
+      const i0 = t.match(/^\s*/)[0];
+      if (!i0) { ind = /:\s*$/.test(st) ? '  ' : ''; break; }         // an event header (or top level)
+      if (isSpeech(t) || /^(\[|\$)/.test(st)) { ind = i0; break; }
+      if (/:\s*$/.test(st)) { ind = i0 + '  '; break; }                 // if / else / ask / yes / together
+      if (KW.has(st.split(/[\s:]/)[0].toLowerCase())) { ind = i0; break; }
+    }
+    if (!ind) ind = '  ';
+    const text = `${ind}${nm}${opt}: `;
+    if (L < lines.length && !lines[L].trim()) lines[L] = text; else lines.splice(L, 0, text);
+    col = text.length;
+    status(`a line for ${e.name}: type the message`);
+  }
+  cd.value = lines.join('\n');
+  let pos = 0; for (let i = 0; i < L; i++) pos += lines[i].length + 1;
+  cd.focus(); cd.setSelectionRange(pos + col, pos + col);
+  edited();
+}
+code.addEventListener('dragover', (ev) => { if (!isCharDrag(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; showDropLine(lineAt(ev)); });
+code.addEventListener('dragleave', hideDropLine);
+code.addEventListener('drop', (ev) => {
+  if (!isCharDrag(ev)) return;
+  ev.preventDefault(); hideDropLine();
+  const d = draggedChar(ev); if (d) dropIntoScript(d, lineAt(ev));
+});
+
+// map drop: the character stands there (S3 characters; dropping again moves them)
+function dropOnMap(d, cx, cz) {
+  const e = S.castById[d.id];
+  if (d.id > 59) { status(`${e.name} is a roster character: they can talk (drop them in the script) but can't stand on the map yet`, 'err'); return; }
+  if (d.id === S.leader) { status(`${e.name} is the leader here: the game puts them in the room already (use Leader in the script)`, 'err'); return; }
+  S.config.actors = S.config.actors || [];
+  let i = S.config.actors.findIndex((a) => parseNum(a.sprite) === d.id);
+  if (i < 0) {
+    let nm = e.name.replace(/\W+/g, '_');
+    while (S.config.actors.some((a) => a.name === nm)) nm += '_';
+    S.config.actors.push({ name: nm, sprite: String(d.id), x: cellToFixed(cx), y: '0', z: cellToFixed(cz), angle: '0x8000', script: 'base' });
+    i = S.config.actors.length - 1;
+    status(`${e.name} placed at ${cx},${cz} as actor ${nm}`);
+  } else {
+    Object.assign(S.config.actors[i], { x: cellToFixed(cx), z: cellToFixed(cz) });
+    status(`${e.name} moved to ${cx},${cz}`);
+  }
+  S.sel = i; S.dirty = true; S.lastCell = [cx, cz];
+  $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  inspector(); scheduleParse();
+  const b = charBudget();
+  if (b.over) status(`too many characters on the map: their sprites need ${kb(b.small)} and the room has ${kb(b.space)}`, 'err');
+}
+
+// the characters on the map against the room's space for their sprite sets (build_scenes.char_sprites:
+// full sets if they all fit, else the small ones)
+const kb = (n) => Math.round(n / 1024) + ' KB';
+function charBudget() {
+  const ids = (S.config.actors || []).map((a) => parseNum(a.sprite)).filter((c) => c <= 59);
+  const sz = ids.map((c) => (S.castById[c] && S.castById[c].sprites) || [0, 0]);
+  const small = sz.reduce((n, s) => n + s[0], 0), full = sz.reduce((n, s) => n + s[1], 0);
+  const space = (S.base && S.base.char_space) || 0;
+  return { n: ids.length, small, full, space, over: small > space, sets: full <= space ? 'full' : 'small' };
+}
+const mapWrap = $('mapWrap');
+mapWrap.addEventListener('dragover', (ev) => { if (!isCharDrag(ev)) return; ev.preventDefault(); mapWrap.classList.add('dropping'); });
+mapWrap.addEventListener('dragleave', () => mapWrap.classList.remove('dropping'));
+mapWrap.addEventListener('drop', (ev) => {
+  if (!isCharDrag(ev)) return;
+  ev.preventDefault(); mapWrap.classList.remove('dropping');
+  const d = draggedChar(ev); if (!d) return;
+  const r = map.getBoundingClientRect();
+  const [cx, cz] = imgToCell(...toImg(ev.clientX - r.left, ev.clientY - r.top));
+  dropOnMap(d, Math.round(cx), Math.round(cz));
+});
+
+loadCast().catch((e) => status('cast: ' + e.message, 'err'));
 loadScenes().catch((e) => status(e.message, 'err'));

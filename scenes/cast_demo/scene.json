@@ -1,0 +1,17 @@
+{
+  "note": "Cast test (scene editor portraits): the Aspia room of play_demo (S3 row 78) as scene 191, entry 1. Synbios (character 0) stands in the room as an actor; Masqurin (S3) and Garvin (roster) talk offstage with their portraits; the leader answers.",
+  "scene": 191,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Synbios",
+      "sprite": "0",
+      "x": "0x02F00000",
+      "y": "0",
+      "z": "0x05100000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}

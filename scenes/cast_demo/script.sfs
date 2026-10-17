@@ -1,0 +1,10 @@
+# cast_demo: characters dropped from the editor's cast palette. Synbios stands in the room; Masqurin
+# and Garvin aren't on the map, so they talk offstage with their own portraits.
+on enter:
+  [Synbios turns to Leader]
+  Synbios: You made it. Masqurin and Garvin
+    are on their way.
+  Masqurin: We're here!{pause} Sorry, Synbios.
+  Garvin: Took the long way round.
+  Leader: Then let's go.
+  [Synbios walks up to Leader]

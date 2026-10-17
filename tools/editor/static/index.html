@@ -18,6 +18,13 @@
 </header>
 
 <main id="main">
+  <aside id="cast" class="panel">
+    <div class="casthead">
+      <input id="castFind" placeholder="Find..." title="Filter the cast by name">
+      <div class="dim casthint">Drag a portrait into the script for a line, or onto the map to place the character.</div>
+    </div>
+    <div id="castList"></div>
+  </aside>
   <section id="left" class="panel">
     <div class="tabs">
       <button data-tab="map" class="on">Map</button>
@@ -97,6 +104,7 @@
     <label>event <select id="evPick"></select></label>
     <label>speed <select id="tSpeed"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>x</label>
     <label>ask answers <select id="tAnswer"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label title="Who 'Leader' is in the preview (the scenario decides in the game)">leader <select id="leaderPick"></select></label>
     <span id="flagBox" class="flags"></span>
     <span class="spacer"></span>
     <span id="tTime" class="mono dim"></span>
