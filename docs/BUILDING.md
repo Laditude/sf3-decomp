@@ -44,7 +44,12 @@ Test disc (what the TEST_*.csv sheets use): test roster, test portals, debug mod
 python -I tools/build_unified.py "P:\Projects\Modding - SF3 Project\Work" "P:\Projects\Modding - SF3 Project\Work\images\unified45" --test-roster --debug-patch "P:\Projects\Modding - SF3 Project\Translator\SF3Translation\SF3PatchWizardV25.1\Patches\Enable Debug Mode\GS-9203"
 ```
 
-Play disc: the same without `--test-roster` and `--debug-patch`. New Game offers Scenario 1, 2, 3
+Play disc: the same without `--test-roster` and `--debug-patch`.
+
+Gaiden disc (build 78): `--gaiden PORTAL` makes New Game start that new-game portal's story at once
+(campaign.json, e.g. a mixed bank's new game), without Gabriel's scenario question. The disc holds the
+same files as the unified one (a Gaiden bank draws on the ported scenarios' models, stages and
+battle code), so it is built from the same discs. New Game offers Scenario 1, 2, 3
 or the Premium Disc (build 53, `docs/NEW_GAME.md`).
 
 Steps run only when their output is missing; `--steps a,b,...` forces some again (`extract, xlate,

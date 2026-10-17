@@ -241,7 +241,13 @@ all passed.
   and at each combat (`banks.c bank_categories`). Checked: unified109, the bank's lists in all three
   battles' combats (S3's Masked Pegasus and S1's Garosh keep their categories).
 
+- **Gaiden disc** (`tools/build_unified.py --gaiden PORTAL`, `build_sf3x.py --only-choice`): the
+  scenario select has the one choice, taken without asking (choice flag 1, `cart/banks.c
+  dream_select`). Checked: gaiden110, New Game -> name entry -> bank 4's room at once.
+
 **Not done yet:**
+- Carrying a finished Gaiden on into the campaign (its COMPLETE save, Continue into a scenario with the
+  Gaiden's characters): needs the design (which characters, a scene call for the COMPLETE save).
 - X017's status-screen portraits by monster id: a moved monster shows none, and S1's/S2's monsters in
   their own banks get S3's portrait list by id (`MONSTER_GRAPHICS_S2.md`: 30 S2 ids wrong). A
   portrait list per bank (and the source's own FACE64M faces) would fix both.
