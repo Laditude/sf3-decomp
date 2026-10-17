@@ -185,6 +185,9 @@ static inline int  sf3x_version(void)              { return ((s32 (*)(void))SF3X
 /* an extension character (61-126) gets its record from the roster (characters_ext.json) at `level`
  * (below 1: 1): 0 = created, -1 = not defined (cart build 42) */
 static inline int  create_char(int chr, int level)  { return ((s32 (*)(s32, s32))SF3X_API(8))(chr, level); }
+/* a Gaiden's end: the save menu writes a COMPLETE record of this bank (cart build 78); Continue on it starts
+ * the bank's next story (scenes/banks "complete") with this force carried. 0 = saved */
+static inline int  complete_save(void)             { return ((s32 (*)(void))SF3X_API(10))(); }
 /* a character joins with "{name} the {class} joins the force!" and the jingle; an extension
  * character whose record is still empty is created first, at `level` */
 static inline void recruit(int chr, int level)

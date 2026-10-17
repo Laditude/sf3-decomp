@@ -1,0 +1,10 @@
+# The end of the mixed-bank test, as a Gaiden's last scene: the COMPLETE save, then the title.
+
+on enter:
+  [fade in]
+  Leader: That was the last of them.
+    The Gaiden test is over.
+  Leader: Time to record our story.
+  [complete save]
+  [fade out]
+  [go to scene 0x1D1 entry 1]

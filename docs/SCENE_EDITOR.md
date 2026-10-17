@@ -109,7 +109,8 @@ shared with the scenarios for joint battles), test-only. Click a card to add or 
 ("from"). A battle scene opens on its battle map with the placement slots: blue squares are the force's
 places, circles the monsters (their sprite; red when the monster isn't in the bank, which the build
 refuses). Click a slot to give it one of the bank's monsters, for that slot or for every slot of that base
-monster; drag any slot (monsters and the force's places) to move it; "no unit here" takes a monster out;
+monster; drag any slot (monsters and the force's places) to move it; "not on the field" takes a monster out
+(kept as a hidden reserve, so the other units keep the numbers the battle's script uses);
 **+ Enemy** adds one of the bank's monsters where you last double-clicked (gold ring; it copies the AI
 settings of the table's first monster). Settings has its victory, defeat and retreat exits. Check build compiles it with the ports;
 Run in game enters the bank through its test portal (test_mixroom) and warps to the scene. The campaign

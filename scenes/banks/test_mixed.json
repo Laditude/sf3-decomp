@@ -35,5 +35,22 @@
       "S2:20"
     ]
   },
-  "battle_flags": "own"
+  "battle_flags": "own",
+  "complete": {
+    "note": "test_mixend's [complete save] records it; Continue on it asks for one of these, the force carried",
+    "question": "Your test is complete.{pause} Where will the story go next?",
+    "next": [
+      {
+        "portal": "0x1CB",
+        "text": "Scenario 1:{pause} Synbios's story,\nwith these heroes?"
+      },
+      {
+        "portal": "0x1D0",
+        "text": "Scenario 3:{pause} Julian's story,\nwith these heroes?"
+      }
+    ],
+    "carry_flags": [
+      "0x400-0x40F"
+    ]
+  }
 }

@@ -9,6 +9,10 @@ A definition (scenes/banks/<name>.json):
              "banks"
   monsters   ["S3:Demon Knight", "S1:Garosh", "S2:0x1D", {"monster": "PD:Dark Dragon", "id": "0x4C"}, ...]: a
              monster by its scenario and name (a name several monsters share needs the id) or id
+  complete   {"question": text, "next": [{"portal": "0x1CB", "text": text}, ...], "carry_flags": ["0x400-0x4FF"]}:
+             Continue on the bank's COMPLETE record (its last scene's [complete save]) starts one of these new-game
+             portals (asked when several), the Gaiden's force keeping their records and these flags carried
+             (cart/banks.c gaiden_next, bank_new_game)
   new_game   {"start": [scene, entry], "joins": [7, 31, ...], "characters": ["S1:0", ...]}: the bank's new game
              (a campaign.json portal with "new_game": true; cart/banks.c bank_new_game): where it starts, who
              joins, and each character's initial info (X033's 32-byte rows: class, level, equipment, items)
@@ -33,7 +37,8 @@ names; faces, scenery and shops left to S3's) plus +0x50: each id's origin {u8 s
 (0xFF 0xFF: none), for rules a monster brings from its own scenario; +0x54: each scene's origin {u16 count,
 u8 scenario bank per scene number} (its base room's or battle's), for what the engine does for S1's and S2's
 own scene files (cart/banks.c scene_origin); +0x58: X013's four creature lists ("effective against": 0-ended id
-lists, X013 literals 0x06081918-0x06081924), each id in its source id's lists. +0x48: the new game, as the scenario
+lists, X013 literals 0x06081918-0x06081924), each id in its source id's lists; +0x5C: the next stories after its
+COMPLETE record {u16 portals, u16 flag ranges, portals x {u16 portal, u16 0}, ranges x {u16 first, u16 last}}. +0x48: the new game, as the scenario
 banks' (version 10: {u16 scene, u16 entry, u8 joins, 3 x 0, ids padded to 4, 32-byte rows, 0xFF end}).
 
 Combat scenery (+0x38, cart/banks.c scenery): X014 picks a combat's stage and background by the battle map;
@@ -51,7 +56,7 @@ S3_X014 = 0x06088000               #   u16 mode, u16 flag, u16 -1}, key -1 ends;
 BG_ENTRY = 0x10000
 
 VERSION = 12
-HEAD = 0x5C
+HEAD = 0x60
 MAX_ID = 0xD3                      # names are messages 0x648 + id: S3's 212 slots end at 0x71B (special names follow)
 SHEET_OBJECTS = (0xBE, 0xBF)       # sprite indices of the battle sheets' common objects (ids 0x186, 0x187)
 TAG_RANK = {'S3': 0, 'PD': 1, 'S2': 2, 'S1': 2}
@@ -277,6 +282,10 @@ class MixBank:
         out[self.names_['bgs']] = self.scen[1]
         return out
 
+    def portraits(self):
+        """[(bank id, scenario, source id)] for portraits (bank_portraits)"""
+        return [(i, tag, m['id']) for i, (tag, m, spec) in sorted(self.by_id.items())]
+
     def names(self):
         """{id: name codes} for the bank's dialogue banks (message 0x648 + id)"""
         return {i: m['name_codes'] for i, (tag, m, spec) in self.by_id.items()}
@@ -363,6 +372,14 @@ class MixBank:
         offs, at = [], 8
         for l in lists: offs.append(at); at += len(l)
         o_cats = put(struct.pack('>4H', *offs) + b''.join(lists))
+        cp = self.defn.get('complete') or {}
+        nx = [int(str(x['portal']), 0) for x in cp.get('next', [])]
+        rg = []
+        for r_ in cp.get('carry_flags', []):
+            a_, _, b_ = str(r_).partition('-'); rg.append((int(a_, 0), int(b_ or a_, 0)))
+        if len(nx) > 15: raise SystemExit(f'{self.where}: "complete": at most 15 next stories')
+        o_comp = put(struct.pack('>HH', len(nx), len(rg)) + b''.join(struct.pack('>HH', x, 0) for x in nx)
+                     + b''.join(struct.pack('>HH', a_, b_) for a_, b_ in rg)) if nx else 0
         o_sorg = 0
         if origins:
             n_ = max(origins) + 1
@@ -372,7 +389,7 @@ class MixBank:
         sets_fid = fid[self.names_['sets']]
         hdr = struct.pack('>IIIIIII', VERSION, n, o_stats, o_music, o_alias, o_hud, o_sets)
         hdr += struct.pack('>HHHH', 0, sets_fid, sets_fid, hud_fid)
-        hdr += struct.pack('>IIIIIIIIIIIII', 0, 0, 0, 0, o_scen, o_models, o_mfiles, 0, o_ng, o_places, o_origin, o_sorg, o_cats)
+        hdr += struct.pack('>IIIIIIIIIIIIII', 0, 0, 0, 0, o_scen, o_models, o_mfiles, 0, o_ng, o_places, o_origin, o_sorg, o_cats, o_comp)
         out = b'SF3B' + hdr + bytes(body)
         assert len(b'SF3B' + hdr) == HEAD
         if len(out) > 0x10000: raise SystemExit(f'{self.where}: bank data {len(out)} bytes (64 KB a bank)')
