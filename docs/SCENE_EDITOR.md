@@ -103,7 +103,10 @@ combat models only that scenario has. The right panel edits a mixed monster bank
 placement table and force), its leader, its battle flags (its own, so Gaiden battles take any ids, or
 shared with the scenarios for joint battles), test-only. Click a card to add or take out a monster;
 **Save the bank** checks it by building its monster table and shows each monster's id in the bank
-(gold: moved off its own id) and whether it shows S3's look.
+(gold: moved off its own id) and whether it shows S3's look. **New game** sets where the bank's new game
+starts, who joins and whose initial info each starts with (S3's, or "S1:0"-style); **After its COMPLETE
+save** sets Gabriel's question, the next stories (new-game portals, each with its line) and the flags
+carried (docs/NEW_GAME.md Gaiden chapters).
 
 **Scenes of a Gaiden bank** (New scene: pick bank 4 or 5): a room or a battle of any scenario
 ("from"). A battle scene opens on its battle map with the placement slots: blue squares are the force's

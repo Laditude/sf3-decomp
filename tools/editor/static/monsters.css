@@ -9,3 +9,7 @@
 #bankForm label { display: block; font-size: 12px; margin: 4px 0; }
 #bankForm input, #bankForm select { width: 60%; }
 .err { color: var(--red, #ff6b6b); }
+#bankForm details { margin: 8px 0; border-top: 1px solid var(--line); padding-top: 6px; }
+#bankForm summary { cursor: pointer; font-weight: 600; font-size: 12px; }
+#bankForm .nx { margin: 6px 0; padding: 4px; border: 1px solid var(--line); border-radius: 4px; }
+#bankForm .nx select { width: 95%; }

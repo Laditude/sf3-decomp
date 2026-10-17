@@ -14,6 +14,8 @@ async function api(path, body) {
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(2, '0');
+const num = (v) => { if (typeof v === 'number') return v; v = String(v).trim(); return /^-?0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10); };
+const list = (v) => String(v).split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
 function status(m, cls = '') { const s = $('status'); s.textContent = m; s.className = 'status ' + cls; }
 
 // a monster as the definition names it: "TAG:Name" when the name is the scenario's only one, else "TAG:0xID"
@@ -32,6 +34,7 @@ function inBank(tag, m) { return specs().some((s) => { const f = findSpec(s); re
 
 async function load() {
   M.cat = await api('/api/monsters');
+  M.portals = await api('/api/portals');
   M.banks = await api('/api/mixbanks');
   const tabs = $('tagTabs'); tabs.innerHTML = '';
   for (const [t, nm] of TAGS) {
@@ -58,15 +61,71 @@ function bankForm() {
   const d = M.defn;
   $('bankForm').innerHTML = `<label>name <input id="bName" value="${esc(d.name || '')}"></label>
     <label>runs as scenario <select id="bScen">${[1, 2, 3].map((s) => `<option ${+d.scenario === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <label>leader (character id) <input id="bLead" type="number" min="0" max="126" value="${d.leader !== undefined ? parseInt(d.leader, 0) || 0 : 7}"></label>
+    <label>leader (character id) <input id="bLead" type="number" min="0" max="126" value="${d.leader !== undefined ? num(d.leader) || 0 : 7}"></label>
     <label>battle flags <select id="bFlags"><option value="own" ${d.battle_flags !== 'shared' ? 'selected' : ''}>its own (Gaiden: any battle ids)</option>
       <option value="shared" ${d.battle_flags === 'shared' ? 'selected' : ''}>shared with the scenarios (joint battles)</option></select></label>
-    <label><input type="checkbox" id="bTest" ${d.test ? 'checked' : ''} style="width:auto"> test builds only</label>`;
+    <label><input type="checkbox" id="bTest" ${d.test ? 'checked' : ''} style="width:auto"> test builds only</label>
+    ${newGameForm(d)}${completeForm(d)}`;
   const upd = () => {
     d.name = $('bName').value; d.scenario = +$('bScen').value; d.leader = +$('bLead').value; d.battle_flags = $('bFlags').value;
     if ($('bTest').checked) d.test = true; else delete d.test;
   };
   for (const id of ['bName', 'bScen', 'bLead', 'bFlags', 'bTest']) $(id).onchange = upd;
+  bindNewGame(d); bindComplete(d);
+}
+
+// the bank's new game (bank data +0x48, cart/banks.c bank_new_game): where it starts, who joins, whose rows
+function newGameForm(d) {
+  const ng = d.new_game || {};
+  return `<details ${ng.start ? 'open' : ''}><summary>New game</summary>
+    <label><input type="checkbox" id="ngOn" ${ng.start ? 'checked' : ''} style="width:auto"> the bank has a new game (a "new_game" portal to it starts it)</label>
+    <label>start scene <input id="ngScene" type="number" min="0" max="447" value="${ng.start ? num(ng.start[0]) : 0}" style="width:70px">
+      entry <input id="ngEntry" type="number" min="0" max="31" value="${ng.start ? num(ng.start[1]) : 0}" style="width:60px"></label>
+    <label>joins (character ids) <input id="ngJoins" value="${esc((ng.joins || []).join(', '))}" placeholder="7, 31, 0"></label>
+    <label>starting data from <input id="ngChars" value="${esc((ng.characters || []).join(', '))}" placeholder="S1:0, S2:20 (default: S3's rows)"></label>
+    <div class="dim" style="font-size:11px">Each joining character starts with S3's initial info (class, level, equipment, items) unless
+    listed as "S1:id", "S2:id" or "PD:id" for that scenario's.</div></details>`;
+}
+function bindNewGame(d) {
+  const upd = () => {
+    if (!$('ngOn').checked) { delete d.new_game; return; }
+    d.new_game = Object.assign({}, d.new_game || {}, {
+      start: [+$('ngScene').value, +$('ngEntry').value], joins: list($('ngJoins').value).map(num),
+      characters: list($('ngChars').value) });
+    if (!d.new_game.characters.length) delete d.new_game.characters;
+  };
+  for (const id of ['ngOn', 'ngScene', 'ngEntry', 'ngJoins', 'ngChars']) $(id).onchange = upd;
+}
+
+// after the bank's COMPLETE record (cart/banks.c gaiden_next): the next stories and the flags carried
+function completeForm(d) {
+  const cp = d.complete || {}, ng = M.portals.filter((p) => p.new_game);
+  const opt = (sel) => ng.map((p) => `<option value="0x${p.number.toString(16).toUpperCase()}" ${num(sel) === p.number ? 'selected' : ''}>0x${p.number.toString(16).toUpperCase()}: ${esc(p.note || '')}</option>`).join('');
+  return `<details ${cp.next && cp.next.length ? 'open' : ''}><summary>After its COMPLETE save</summary>
+    <div class="dim" style="font-size:11px">The bank's last scene's [complete save] records it; Continue on that record asks for one of
+    these stories (or takes the only one), the Gaiden's force keeping their records.</div>
+    <label>Gabriel's question <textarea id="cpQ" rows="2" style="width:95%">${esc(cp.question || '')}</textarea></label>
+    <div id="cpNext">${(cp.next || []).map((n, k) => `<div class="nx" data-k="${k}"><select class="cpP">${opt(n.portal)}</select>
+      <textarea class="cpT" rows="2" style="width:95%" placeholder="the line Gabriel asks with">${esc(n.text || '')}</textarea>
+      <button class="cpDel">Remove</button></div>`).join('')}</div>
+    <button id="cpAdd">+ a next story</button>
+    <label>flags carried <input id="cpFlags" value="${esc((cp.carry_flags || []).join(', '))}" placeholder="0x400-0x4FF, 0x520"></label></details>`;
+}
+function bindComplete(d) {
+  const read = () => {
+    const next = [...document.querySelectorAll('#cpNext .nx')].map((r) => ({ portal: r.querySelector('.cpP').value, text: r.querySelector('.cpT').value }));
+    const flags = list($('cpFlags').value);
+    if (!next.length && !$('cpQ').value && !flags.length) { delete d.complete; return; }
+    d.complete = Object.assign({}, d.complete || {}, { question: $('cpQ').value, next, carry_flags: flags });
+  };
+  for (const el of document.querySelectorAll('#cpQ, #cpFlags, .cpP, .cpT')) el.onchange = read;
+  for (const b of document.querySelectorAll('.cpDel')) b.onclick = () => { b.parentElement.remove(); read(); };
+  $('cpAdd').onclick = () => {
+    read(); d.complete = d.complete || { next: [] };
+    const first = M.portals.find((p) => p.new_game);
+    d.complete.next = (d.complete.next || []).concat([{ portal: first ? '0x' + first.number.toString(16).toUpperCase() : '', text: '' }]);
+    bankForm();
+  };
 }
 
 async function report() {

@@ -1023,6 +1023,9 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/monsters': return self.file(os.path.join(STATIC, 'monsters.html'))
             if p == '/api/monsters': return self.send(200, MONSTERS.listing())
             if p == '/api/mixbanks': return self.send(200, {str(b): m for b, m in mixed_banks().items()})
+            if p == '/api/portals':                # campaign.json portals: scene number 0x1C0 + k in every bank
+                ps = json.load(open(CAMPAIGN_JSON, encoding='utf-8')).get('portals', [])
+                return self.send(200, [dict(pt, number=0x1C0 + k) for k, pt in enumerate(ps)])
             m = re.fullmatch(r'/api/mixbank/(\d)/report', p)
             if m: return self.send(200, MONSTERS.bank_report(int(m.group(1))))
             m = re.fullmatch(r'/monster/(S1|S2|S3|PD)/(\d+)_(map|hud)\.png', p)
