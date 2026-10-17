@@ -167,6 +167,13 @@ class Disc:
             return self.row(int(r_), int(b_))['mpd']
         return int(str(v), 0)
 
+    def map_by_ref(self, v):
+        """the render of a row "mpd" value: a map by name ('S1:TURI00.MPD'), 'bankN:row' or a file id"""
+        if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v):
+            tag, name = v.split(':', 1)
+            return MAPS.render(name.replace('.', '_') if tag == 'S3' else f'{tag}_{name.replace(".", "_")}')
+        return self.map(0, 0, self.resolve_mpd(v))
+
 
 DISC = Disc()
 
@@ -586,7 +593,7 @@ def new_on_map(name, key):
     """a Scenario 3 scene on any map: S3's empty room with the map in its row (scene.json row "mpd"), one
     arrival point in the middle of the map's drawn part (scene.json "entries"), no doors yet ("links")"""
     m = MAPS.get(key)
-    if not m or m['fid'] is None: raise ValueError(f'{key}: not on the merged disc')
+    if not m: raise ValueError(f'{key}: no such map')
     r = MAPS.render(key)
     if not r.get('available'): raise ValueError(f'{key}: {r.get("reason")}')
     MAPS.thumb(key)
@@ -607,7 +614,7 @@ def new_on_map(name, key):
     cfg = sc['config']
     place = next((rw.get('place') for rw in MAPS.listing() if rw['key'] == key for rw in rw['rows'] if rw.get('place')), '')
     cfg['note'] = f'(editor) a new scene on the map {m["name"]} ({m["tag"]} disc{", " + place if place else ""}), on S3\'s empty room X1A_RM02.'
-    cfg['row'] = {'mpd': m['fid']}
+    cfg['row'] = {'mpd': f'{m["tag"]}:{m["name"]}'}     # by name: stable when ports are rebuilt
     cfg['entries'] = [{'id': 1, 'x': cx * 32 + 16, 'y': hgt, 'z': cz * 32 + 16, 'angle': '0x8000'}]
     cfg['links'] = []
     write_scene(name, cfg, TEMPLATE.format(name=name, base=EMPTY_ROOM, x1='X1A_RM02.BIN on ' + m['name']))
@@ -834,7 +841,7 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/mapkey/([A-Za-z0-9_]+)', p)
             if m: return self.send(200, MAPS.render(m.group(1)))
             if p == '/api/mapref':                 # a scene's row "mpd" override (file id or 'bankN:row')
-                return self.send(200, DISC.map(0, 0, DISC.resolve_mpd(q['ref'][0])))
+                return self.send(200, DISC.map_by_ref(q['ref'][0]))
             if p == '/api/campaign': return self.send(200, campaign_map('refresh' in q))
             if p.startswith('/static/'):
                 f = os.path.normpath(os.path.join(STATIC, p[8:]))
