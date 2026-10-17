@@ -5,5 +5,33 @@
   "test": true,
   "scenario": 3,
   "leader": 7,
-  "monsters": ["S3:0xA8", "S1:Garosh", "S1:Sniper Elf", "S2:0xAD", "S2:0xBB", "PD:0x7E"]
+  "monsters": [
+    "S3:0xA8",
+    "S1:Garosh",
+    "S1:Sniper Elf",
+    "S2:0xAD",
+    "S2:0xBB",
+    "PD:0x7E"
+  ],
+  "new_game": {
+    "note": "New Game -> the scenario select's test choice (portal 0x1CF): Julian, Gracia and others with S3's initial info, Synbios with S1's and Medion with S2's, in test_mixroom; its doors lead into test_mixbattle",
+    "start": [
+      0,
+      4
+    ],
+    "joins": [
+      7,
+      31,
+      0,
+      20,
+      3,
+      8,
+      9,
+      10
+    ],
+    "characters": [
+      "S1:0",
+      "S2:20"
+    ]
+  }
 }

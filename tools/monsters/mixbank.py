@@ -9,6 +9,10 @@ A definition (scenes/banks/<name>.json):
              "banks"
   monsters   ["S3:Demon Knight", "S1:Garosh", "S2:0x1D", {"monster": "PD:Dark Dragon", "id": "0x4C"}, ...]: a
              monster by its scenario and name (a name several monsters share needs the id) or id
+  new_game   {"start": [scene, entry], "joins": [7, 31, ...], "characters": ["S1:0", ...]}: the bank's new game
+             (a campaign.json portal with "new_game": true; cart/banks.c bank_new_game): where it starts, who
+             joins, and each character's initial info (X033's 32-byte rows: class, level, equipment, items)
+             from a scenario's own table, S3's by default (S1, S2, PD: their banks' new-game rows)
 
 Ids. A monster's id is one byte, and S3's code treats some ids specially (monsters.S3_SPECIAL), picks
 portraits by id (X017) and checks "effective against" lists by id (X013). So S3's monsters keep their own
@@ -26,7 +30,8 @@ with sector bit 15, cart/banks.c bank_hud_face).
 Bank data (cart/banks.c; port_scenes.py writes the scenario banks' in the same layout), version 12: as
 version 11 (stats, music, alias, HUD figures, sprite sets, file ids, combat-model pairs and files, place
 names; faces, scenery and shops left to S3's) plus +0x50: each id's origin {u8 scenario bank, u8 id}
-(0xFF 0xFF: none), for rules a monster brings from its own scenario.
+(0xFF 0xFF: none), for rules a monster brings from its own scenario. +0x48: the new game, as the scenario
+banks' (version 10: {u16 scene, u16 entry, u8 joins, 3 x 0, ids padded to 4, 32-byte rows, 0xFF end}).
 """
 import struct, json, re
 import monsters as M
@@ -187,6 +192,41 @@ class MixBank:
         """{id: name codes} for the bank's dialogue banks (message 0x648 + id)"""
         return {i: m['name_codes'] for i, (tag, m, spec) in self.by_id.items()}
 
+    def new_game(self):
+        """the bank's new-game block (bank data +0x48), or b''"""
+        ng = self.defn.get('new_game')
+        if not ng: return b''
+        joins = [int(str(c), 0) for c in ng.get('joins', [])]
+        want = {}                                   # character -> scenario of its row
+        for c in joins: want[c] = 'S3'
+        for spec in ng.get('characters', []):
+            tag, _, c = str(spec).partition(':'); want[int(c, 0)] = tag
+        rows = []
+        for c, tag in sorted(want.items()):
+            tab = self._init_rows(tag)
+            if c not in tab: raise SystemExit(f'{self.where}: new game: {tag} has no initial info for character {c}')
+            rows.append(tab[c])
+        sc, en = (int(str(x), 0) for x in ng['start'])
+        j = bytes(joins) + bytes(-len(joins) % 4)
+        return struct.pack('>HHBBBB', sc, en, len(joins), 0, 0, 0) + j + b''.join(rows) + bytes([0xFF] * 4)
+
+    def _init_rows(self, tag):
+        """{character: its 32-byte initial-info row} of a scenario: S3's X033 table (pool word 0x0607831C),
+        the ported banks' new-game rows (their item ids already the merged game's)"""
+        out = {}
+        if tag == 'S3':
+            d, b = self.w.module('S3', 'X033')
+            o = struct.unpack_from('>I', d, 0x0607831C - b)[0] - b
+            while d[o] != 0xFF: out[d[o]] = d[o:o + 0x20]; o += 0x20
+            return out
+        bd = self.w.bank_data(M.BANK_OF[tag])
+        if not bd or struct.unpack_from('>I', bd, 4)[0] < 10 or not struct.unpack_from('>I', bd, 0x48)[0]:
+            raise SystemExit(f'{self.where}: the {tag} bank has no new-game rows')
+        o = struct.unpack_from('>I', bd, 0x48)[0]
+        o += 8 + ((bd[o + 4] + 3) & ~3)
+        while bd[o] != 0xFF: out[bd[o]] = bd[o:o + 0x20]; o += 0x20
+        return out
+
     def data(self, fid, places=None):
         """the bank data file; fid: the merged disc's ids of the files (build_scenes' fid map)"""
         n = self.n
@@ -226,12 +266,13 @@ class MixBank:
                 if c: ps += b''.join(struct.pack('>H', x) for x in list(c) + [0])
             o_places = put(pt + ps)
         o_origin = put(bytes(origin))
+        ng = self.new_game(); o_ng = put(ng) if ng else 0
         body += bytes(-(HEAD + len(body)) % 4)
         hud_fid = fid.get(self.names_['huds'], 0)
         sets_fid = fid[self.names_['sets']]
         hdr = struct.pack('>IIIIIII', VERSION, n, o_stats, o_music, o_alias, o_hud, o_sets)
         hdr += struct.pack('>HHHH', 0, sets_fid, sets_fid, hud_fid)
-        hdr += struct.pack('>IIIIIIIIIII', 0, 0, 0, 0, 0, o_models, o_mfiles, 0, 0, o_places, o_origin)
+        hdr += struct.pack('>IIIIIIIIIII', 0, 0, 0, 0, 0, o_models, o_mfiles, 0, o_ng, o_places, o_origin)
         out = b'SF3B' + hdr + bytes(body)
         assert len(b'SF3B' + hdr) == HEAD
         if len(out) > 0x10000: raise SystemExit(f'{self.where}: bank data {len(out)} bytes (64 KB a bank)')
