@@ -41,6 +41,8 @@ input[type=checkbox] { vertical-align: -2px; }
 }
 .brand { font-weight: 700; color: var(--gold); letter-spacing: .5px; margin-right: 8px; }
 .brand span { color: var(--text); font-weight: 400; }
+.btnlink { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; background: var(--panel2); white-space: nowrap; }
+.btnlink:hover { border-color: var(--gold); }
 .status { color: var(--dim); margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status.err { color: var(--red); }
 .status.ok { color: var(--green); }

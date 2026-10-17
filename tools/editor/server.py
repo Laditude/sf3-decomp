@@ -350,6 +350,11 @@ def read_scene(name):
 def write_scene(name, cfg, script):
     d = scene_dir(name)
     os.makedirs(d, exist_ok=True)
+    try:                                         # a detour into this scene is test-only while the scene is
+        import campaign
+        campaign.set_detour_test(CAMPAIGN_JSON, int(str(cfg.get('bank', 0)), 0), int(str(cfg.get('scene', -1)), 0), bool(cfg.get('test')))
+    except (ValueError, KeyError):
+        pass
     open(os.path.join(d, 'scene.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps(cfg, indent=2) + '\n')
     if script is not None:
         open(os.path.join(d, cfg.get('script', 'script.sfs')), 'w', encoding='utf-8', newline='\n').write(script)
@@ -389,6 +394,84 @@ def music_list():
         what = r.get('your title') or r.get('notes') or r.get('used by scene rows') or r.get('source (file #song)', '')
         out.append({'id': i, 'kind': r.get('kind', ''), 'label': f'0x{i:02X} {what}'[:90]})
     return out
+
+
+CAMPAIGN_JSON = os.path.join(ROOT, 'patches', 'sf3x', 'campaign.json')
+_CAMPAIGN = {}
+
+
+def campaign_map(refresh=False):
+    """tools/editor/campaign.py survey (cached: it reads every scene file of every bank)"""
+    import campaign
+    key = os.path.getmtime(CAMPAIGN_JSON), tuple((s['name'], s['scene'], s['base'], s['bank']) for s in list_scenes())
+    if refresh or _CAMPAIGN.get('key') != key:
+        def gotos(name):                         # a compiled scene's go-to directions
+            try:
+                sc = read_scene(name)
+                if not sc['script']: return []
+                pj = parse(name, sc['config'], sc['script'])
+                out = []
+                def walk(steps):
+                    for st in steps:
+                        if st['op'] == 'goto': out.append((st['scene'], st['entry']))
+                        for k in ('then', 'else', 'yes', 'no', 'steps'):
+                            if k in st: walk(st[k])
+                for e in pj['events']: walk(e['body'])
+                return out
+            except Exception:
+                return []
+        _CAMPAIGN['data'] = campaign.survey(DISC, x5lib, list_scenes(), json.load(open(CAMPAIGN_JSON, encoding='utf-8')), gotos)
+        _CAMPAIGN['key'] = key
+    return _CAMPAIGN['data']
+
+
+BRIDGE_TEMPLATE = """# {name}: a bridging scene on the way from {frm} to {to} ({bank} bank). It plays once, when the
+# game first makes that move (campaign.json detour{cond}), in {room}, then carries on to where the move went.
+
+on enter:
+  [fade in]
+  Leader: ...
+  [fade out]
+  [go to scene {to_scene} entry {to_entry}]
+"""
+
+
+def new_bridge(b):
+    """a compiled scene on the move from -> to of a bank, reached through a campaign.json detour"""
+    import campaign
+    name, bank = b['name'], int(b['bank'])
+    frm, to, entry = int(b['from']), int(b['to']), int(b['entry'])
+    room = int(b.get('room', to))
+    if os.path.exists(scene_dir(name)): raise ValueError(f'{name} already exists')
+    info = DISC.base(room, bank)
+    if not info['field']: raise ValueError(f'row {room} ({info["x1"]}) is not a room the scene can start from')
+    arrive = entry if any(e['id'] == entry for e in info['entries']) else (info['entries'][0]['id'] if info['entries'] else 0)
+    sc = new_scene(name, room, bank)
+    cfg = sc['config']
+    flag = b.get('flag') or None
+    names = {n['id']: (n['place'] or n['name']) for bk in campaign_map()['banks'] if bk['bank'] == bank for n in bk['nodes']}
+    cfg['note'] = (f'(editor) bridging scene on {BANK_NAMES[bank]} {names.get(frm, frm)} ({frm}) -> {names.get(to, to)} ({to}) '
+                   f'entry {entry}, on row {room} ({info["x1"]}); campaign.json detour' + (f' while flag {flag} is set' if flag else ''))
+    script = BRIDGE_TEMPLATE.format(name=name, frm=names.get(frm, frm), to=names.get(to, to), bank=BANK_NAMES[bank],
+                                    cond=f' while flag {flag} is set' if flag else '', room=info['x1'],
+                                    to_scene=to, to_entry=entry)
+    write_scene(name, cfg, script)
+    campaign.add_detour(CAMPAIGN_JSON, bank, frm, to, int(cfg['scene']), arrive, flag,
+                        f'Detour (scene editor): {names.get(frm, frm)} -> {names.get(to, to)} plays scenes/{name} '
+                        f'({BANK_NAMES[bank]} scene {cfg["scene"]}) once, which then goes on to scene {to} entry {entry}',
+                        test=bool(cfg.get('test')))
+    return read_scene(name)
+
+
+def delete_scene(name):
+    """move a scene folder to WORK/editor_cache/trash (not deleted) and drop the detours that go to it"""
+    import campaign
+    sc = read_scene(name)
+    cfg = sc['config']
+    n = campaign.remove_detours(CAMPAIGN_JSON, int(str(cfg.get('bank', 0)), 0), int(str(cfg.get('scene', -1)), 0))
+    dest = os.path.join(cache_dir('trash'), f'{name}-{time.strftime("%Y%m%d-%H%M%S")}')
+    shutil.move(scene_dir(name), dest)
+    return {'ok': True, 'trash': dest, 'detours': n}
 
 
 def parse(name, cfg, script):
@@ -528,7 +611,8 @@ class Preview:
         out = os.path.join(WORK, 'scenes')
         mod = os.path.join(out, 'mod')
         dfr = {f: open(os.path.join(mod, f), encoding='utf-8').read() for f in sorted(os.listdir(mod)) if f.upper().endswith('.DFR')}
-        return {'rows': json.load(open(os.path.join(out, 'scenes.json'), encoding='utf-8')), 'dfr': dfr}
+        return {'rows': json.load(open(os.path.join(out, 'scenes.json'), encoding='utf-8')), 'dfr': dfr,
+                'campaign': open(CAMPAIGN_JSON, encoding='utf-8').read()}
 
     def build_steps(self, img, steps):
         """tools/build_unified.py with these steps; its output to the log. False when it failed or stopped"""
@@ -589,6 +673,8 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
         try:
             if p == '/': return self.file(os.path.join(STATIC, 'index.html'))
+            if p == '/campaign': return self.file(os.path.join(STATIC, 'campaign.html'))
+            if p == '/api/campaign': return self.send(200, campaign_map('refresh' in q))
             if p.startswith('/static/'):
                 f = os.path.normpath(os.path.join(STATIC, p[8:]))
                 if not f.startswith(STATIC): return self.send(403, {})
@@ -632,16 +718,15 @@ class Handler(BaseHTTPRequestHandler):
             b = self.body()
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
             if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0))))
+            if p == '/api/bridge': return self.send(200, new_bridge(b))
+            m = re.fullmatch(r'/api/delete/([a-z0-9_]+)', p)
+            if m: return self.send(200, delete_scene(m.group(1)))
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m:
                 write_scene(m.group(1), b['config'], b.get('script'))
                 return self.send(200, {'ok': True})
             m = re.fullmatch(r'/api/check/([a-z0-9_]+)', p)
             if m: return self.send(200, check_build(m.group(1)))
-            m = re.fullmatch(r'/api/run/([a-z0-9_]+)', p)
-            if m:
-                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)))
-                return self.send(200, {'ok': True})
             if p == '/api/run/stop': PREVIEW.stop_req = True; return self.send(200, {'ok': True})
             if p == '/api/run/control':
                 if 'speed' in b: PREVIEW.speed = float(b['speed'])
@@ -649,6 +734,10 @@ class Handler(BaseHTTPRequestHandler):
                 if b.get('button'):
                     with PREVIEW.lock: PREVIEW.cmd.append(b['button'])
                 return self.send(200, PREVIEW.state())
+            m = re.fullmatch(r'/api/run/([a-z0-9_]+)', p)         # after stop / control: a scene's name
+            if m:
+                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)))
+                return self.send(200, {'ok': True})
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
             traceback.print_exc()

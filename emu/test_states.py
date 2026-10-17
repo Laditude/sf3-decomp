@@ -641,9 +641,13 @@ if dets:
     c.wb(fa, c.rb(fa) & ~(1 << (fl & 7))); r_clear = move(); d_clear = done()
     c.wb(fa, c.rb(fa) | 1 << (fl & 7)); r_set = move(); d_set = done()
     r_again = move()
-    ok(r_clear == (b, to, 5) and not d_clear and r_set == (b, sc, en) and d_set and r_again == (b, to, 5),
+    # build 77: in a single-scenario game (the scenario select) a detour still applies (moves between banks don't)
+    c.write_bytes(0x02401000 + 0x6010, bytes(0x20)); c.wb(0x02401000 + 0x6030, 1)
+    r_single = move(); c.wb(0x02401000 + 0x6030, 0)
+    ok(r_clear == (b, to, 5) and not d_clear and r_set == (b, sc, en) and d_set and r_again == (b, to, 5)
+       and r_single == (b, sc, en),
        f'detour {i} (bank {b}, {fr} -> {to}, flag {fl:#x}): flag clear {r_clear} armed {not d_clear}; '
-       f'set {r_set} (want {(b, sc, en)}) done {bool(d_set)}; again {r_again}')
+       f'set {r_set} (want {(b, sc, en)}) done {bool(d_set)}; again {r_again}; single-scenario game {r_single}')
 else:
     ok(not any(h[0] == h[1] for h in hands), 'detours: none listed')
 

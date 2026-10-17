@@ -71,6 +71,29 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - **Settings**: scene number, room, music (by name, docs/MUSIC_IDS.csv), place (the location, which
   decides the place-name banner), test only.
 
+## The campaign map (`/campaign`, `tools/editor/campaign.py`)
+
+Every scene of every scenario and how the game moves between them, from the game's own data: each
+scene's section of its warp table (doors and event exits of rooms; a battle's exit 1 victory, 2 defeat,
+62 retreat; a move applies while its guard flag is clear, and guard flags 0x380 + battle id read "until
+<battle> is won"), campaign.json's hand-overs and detours, and the compiled scenes (their room's doors and
+their `go to scene` directions). Scene changes a scene makes by writing the scene number itself are not
+in the tables and not shown (S3's scenes mostly change scene through exit ids, which are).
+
+- One tab per scenario (S3, S1, S2, PD). Scenes are laid out left to right by distance from the
+  scenario's new-game start; scenes nothing reaches follow below. Rooms blue, battles red, compiled
+  scenes gold; victories green, `go to` gold, guarded moves dashed, detours dotted. Moves between the
+  same two scenes are one line; "defeats and retreats" and "way back" (moves to earlier scenes) are off
+  by default. Find (Enter) selects the first scene whose name, place or number matches.
+- Click a scene: where it leads (with guard flags), what leads to it, hand-overs from it, compiled
+  scenes on its room; "New scene on this room" or "Open in the scene editor".
+- Click a move: "Insert a bridging scene here" makes a compiled scene on the destination room (or the
+  source room) whose start event plays and then goes on to where the move went, and adds a campaign.json
+  detour on the move (fires once; optionally only while a flag is set; test-only while the scene is, kept
+  in step when the scene is saved). The scene's Settings tab has "Delete this scene": the folder goes to
+  `WORK/editor_cache/trash` and its detours are removed. campaign.json is edited as text (its hand-written
+  sections are kept as they are).
+
 ## Screenplay scripts (`scenes/<name>/script.sfs`, `tools/scenes/screenplay.py`)
 
 ```
@@ -150,14 +173,18 @@ event warn_guards:                   # a named event; others `call warn_guards`
   camera looks from its own side, so screen directions differ.
 - The emote icons (0, 4-11) and the camera's view box on the map are unverified; the timeline's
   timing is an estimate (walking 16 frames a cell, 8 running; messages by length).
-- Battle scenes as bases, the battle editor and the campaign flowchart are next (`ROADMAP.md`). In
+- Battle scenes as bases and the battle editor are next (`ROADMAP.md`); the campaign map doesn't yet show
+  moves between banks as links (they are listed on the scene). In
   ported banks: `(face N)` takes S3's face numbering (the bank's own is not mapped yet), room people show
   no portraits in the editor, S1 rooms with conditional people refuse new actors (S1 numbers them by
   who is present), and links into a ported room's doors (`rows` / `from`) are bank 0 only.
 - Room people (NPCs) have no portraits in the editor (their dialogue faces are KAO files, not decoded
   yet); roster characters can't stand on the map until they have field sprites.
 
-Checked (17 Oct 2026): `scenes/test_s1room` (S1 bank scene 173 on X1BAL_1) in Beetle (unified103 and
+Checked (17 Oct 2026): a bridging scene made from the campaign map on S3's move 50 -> 44 (Destonia
+Harbour -> Flagship Church) played in Beetle when the move was taken, in a normal and in a
+single-scenario game (build 77), and went on to 44 entry 1; deleting it restored campaign.json byte for
+byte. `scenes/test_s1room` (S1 bank scene 173 on X1BAL_1) in Beetle (unified103 and
 the editor's image): bank 1 has 174 rows, the portal and warp reach it, Synbios (the S1 leader) speaks
 by the leader with his portrait and Masqurin offstage with hers, the Guard stands in the room, exit 1
 leads to S1 scene 58 entry 2. `scenes/cast_demo` (scene 191) in Beetle (unified102): Synbios standing in

@@ -1,0 +1,48 @@
+body.campaign { grid-template-rows: auto 1fr; }
+.banktabs { display: flex; gap: 2px; }
+.banktabs button { border-radius: 4px; }
+.banktabs button.on { background: #23477f; border-color: #3f6fb5; }
+#find { width: 260px; }
+.btnlink { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 4px; padding: 3px 9px; background: var(--panel2); }
+.btnlink:hover { border-color: var(--gold); }
+#cmain { display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+#graphWrap { position: relative; min-height: 0; overflow: hidden; background: #0a0f1c; }
+#graph { width: 100%; height: 100%; display: block; cursor: grab; }
+#graph.panning { cursor: grabbing; }
+.node rect { stroke: #0b1020; stroke-width: 1.5; rx: 6; }
+.node.field rect { fill: #1d3466; }
+.node.battle rect { fill: #5a1f2a; }
+.node.compiled rect { fill: #5c4818; }
+.node.start rect { stroke: #6fd08c; stroke-width: 3; }
+.node.sel rect { stroke: #fff; stroke-width: 3; }
+.node.dim { opacity: .25; }
+.node text { fill: #e8eefc; font: 600 11px "Segoe UI", sans-serif; pointer-events: none; }
+.node text.sub { fill: #9fb0d6; font: 10px var(--mono); font-weight: 400; }
+.node { cursor: pointer; }
+.edge { fill: none; stroke-width: 1.6; opacity: .75; }
+.edge.exit { stroke: #6b7fb8; }
+.edge.victory { stroke: #6fd08c; }
+.edge.defeat { stroke: #ff6b6b; }
+.edge.retreat { stroke: #f0a35e; }
+.edge.goto { stroke: #e8c46a; }
+.edge.guard { stroke-dasharray: 6 4; }
+.edge.detour { stroke: #e8c46a; stroke-width: 3; stroke-dasharray: 2 4; }
+.edge.dim { opacity: .07; }
+.edge.hi { opacity: 1; stroke-width: 3; }
+.edgehit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
+.legend { position: absolute; left: 10px; bottom: 8px; background: rgba(10,14,26,.85); padding: 4px 10px; border-radius: 6px; font-size: 11px; color: var(--dim); }
+.legend .k { display: inline-block; width: 12px; height: 10px; border-radius: 3px; margin: 0 3px 0 10px; vertical-align: -1px; }
+.legend .k.field { background: #1d3466; } .legend .k.battle { background: #5a1f2a; } .legend .k.compiled { background: #5c4818; }
+.legend .l { display: inline-block; width: 18px; height: 0; border-top: 2px solid; margin: 0 3px 0 10px; vertical-align: 3px; }
+.legend .l.exit { border-color: #6b7fb8; } .legend .l.victory { border-color: #6fd08c; } .legend .l.goto { border-color: #e8c46a; }
+.legend .l.guard { border-top-style: dashed; border-color: #9aa6c2; } .legend .l.detour { border-top: 3px dotted #e8c46a; }
+#details { border-left: 1px solid var(--line); overflow-y: auto; padding: 10px 12px; }
+#details .pad { padding: 4px; }
+#details h3 { margin: 0 0 4px; color: var(--gold); font-size: 15px; }
+#details h4 { margin: 12px 0 4px; color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+#details .move { padding: 3px 6px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+#details .move:hover { background: #182241; }
+#details .move .g { color: var(--orange); font-size: 11px; }
+#details .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#details .kv { font-size: 12px; color: var(--dim); }
+#details .kv b { color: var(--text); font-weight: 600; }

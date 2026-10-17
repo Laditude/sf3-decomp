@@ -210,6 +210,10 @@ after-battle scene, with that flag, goes to a compiled scene that calls `recruit
 `goto_scene()` to where the battle was going. The message and the join happen in one cutscene, before
 the player has control, and only when the rule held.
 
+**In a single-scenario game** (started from the scenario select) hand-overs between banks stay off, but
+detours apply (SF3X build 77; before, every hand-over was off, so the Masked Mage's join never happened
+in a game started from the select).
+
 Tested: `test_states.py` 30b (flag clear: the plain move, still armed; set: the detour, then done); in
 Beetle (unified37) battle 302 won with the masked monk down and Julian holding the Battle Blade: the
 rule set 0xFA0 and made Piper (level 16, not in the force), the move to 49 went to 173, Piper's lines,

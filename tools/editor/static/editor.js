@@ -41,7 +41,8 @@ async function loadScenes(pick) {
     o.textContent = `${s.name}  (${['S3', 'S1', 'S2', 'PD'][s.bank || 0]} scene ${s.scene}, room ${s.base})${s.script ? '' : '  [C only]'}`;
     sel.appendChild(o);
   }
-  const want = pick || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
+  const param = new URLSearchParams(location.search).get('scene');
+  const want = pick || (param && S.scenes.some((s) => s.name === param) ? param : null) || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
   if (want) { sel.value = want; await openScene(want); }
 }
 
@@ -1449,7 +1450,9 @@ async function renderSettings() {
     <label>place</label><select id="sLoc"><option value="">the room's (location ${baseRow.location}: ${esc(locName(baseRow.location))})</option>
       ${locs.map((l) => `<option value="${l}" ${l === loc ? 'selected' : ''}>location ${l}: ${esc(locName(l))}</option>`).join('')}</select>
     <div class="hint">arriving from another place shows the place-name banner; the same place as the rooms around it shows none</div>
-    <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>`;
+    <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>
+    <div class="hint">a detour into this scene (a bridging scene's) is test-only with it</div>
+    <label></label><div><button id="sDelete" title="Moves the folder to WORK/editor_cache/trash and removes the detours into it">Delete this scene...</button></div>`;
   const set = () => {
     c.note = $('sNote').value; c.scene = +$('sScene').value; c.test = $('sTest').checked;
     c.row = c.row || {};
@@ -1459,6 +1462,14 @@ async function renderSettings() {
     S.dirty = true; $('cfgOut').textContent = JSON.stringify(c, null, 2);
   };
   for (const id of ['sNote', 'sScene', 'sMusic', 'sLoc', 'sTest']) $(id).onchange = () => { set(); if (id === 'sScene') renderSettings(); };
+  $('sDelete').onclick = async () => {
+    if (!confirm(`Delete scenes/${S.name}? The folder goes to the editor's trash (Work/editor_cache/trash) and detours into it are removed from campaign.json.`)) return;
+    try {
+      const r = await api('/api/delete/' + S.name, {});
+      S.dirty = false; status(`deleted ${S.name} (in ${r.trash}; ${r.detours} detour(s) removed)`, 'ok');
+      await loadScenes();
+    } catch (e) { status(e.message, 'err'); }
+  };
   $('sBase').onchange = async () => {
     if (!confirm('Move the scene to another room? Its actors keep their cells, which may not fit the new map.')) { $('sBase').value = c.base; return; }
     c.base = +$('sBase').value; set();
