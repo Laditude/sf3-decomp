@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Campaign Map</title>
+<link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/campaign.css">
+</head>
+<body class="campaign">
+<header id="top">
+  <div class="brand">SF3Sync <span>Campaign Map</span></div>
+  <span id="bankTabs" class="banktabs"></span>
+  <input id="find" placeholder="Find a scene (name, place, number)..." title="Enter selects the first match">
+  <label><input type="checkbox" id="showLosses"> defeats and retreats</label>
+  <label><input type="checkbox" id="showAll" checked> unreached scenes</label>
+  <label title="Moves back to scenes earlier in the story (leaving a building, going back to town)"><input type="checkbox" id="showBack"> way back</label>
+  <a class="btnlink" href="/" title="Back to the scene editor">Scene editor</a>
+  <span id="status" class="status"></span>
+</header>
+<main id="cmain">
+  <div id="graphWrap"><svg id="graph"><g id="view"><g id="edges"></g><g id="nodes"></g></g></svg>
+    <div class="legend"><span class="k field"></span>room <span class="k battle"></span>battle <span class="k compiled"></span>compiled scene
+      <span class="l exit"></span>door / exit <span class="l victory"></span>victory <span class="l goto"></span>go to <span class="l guard"></span>while a flag is clear
+      <span class="l detour"></span>detour</div>
+  </div>
+  <aside id="details" class="panel"><div class="dim pad">Click a scene or a move. Scroll to zoom, drag to pan.</div></aside>
+</main>
+<div id="modal" class="modal hidden"><div class="modalbox"><div id="modalBody"></div><div class="modalbtns"><button id="modalOk" class="accent">OK</button><button id="modalCancel">Cancel</button></div></div></div>
+<script src="/static/campaign.js"></script>
+</body>
+</html>
