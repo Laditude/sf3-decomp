@@ -293,6 +293,18 @@ def new_scene(name, base):
     return read_scene(name)
 
 
+def music_list():
+    """[{id, label}] from docs/MUSIC_IDS.csv (your title, else notes, else the scene rows that use it)"""
+    import csv
+    out = []
+    for r in csv.DictReader(open(os.path.join(ROOT, 'docs', 'MUSIC_IDS.csv'), encoding='utf-8')):
+        try: i = int(r['id'], 0)
+        except ValueError: continue
+        what = r.get('your title') or r.get('notes') or r.get('used by scene rows') or r.get('source (file #song)', '')
+        out.append({'id': i, 'kind': r.get('kind', ''), 'label': f'0x{i:02X} {what}'[:90]})
+    return out
+
+
 def parse(name, cfg, script):
     base = cfg.get('base')
     chars = DISC.names(DISC.row(int(base))['x5']) if base is not None else {}
@@ -489,6 +501,7 @@ class Handler(BaseHTTPRequestHandler):
                 f = PORTRAITS.png(int(m.group(1)), int(m.group(2)))
                 return self.file(f) if f else self.send(404, {'error': 'no portrait'})
             if p == '/api/rows': return self.send(200, DISC.rows())
+            if p == '/api/music': return self.send(200, music_list())
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m: return self.send(200, read_scene(m.group(1)))
             m = re.fullmatch(r'/api/base/(\d+)', p)
