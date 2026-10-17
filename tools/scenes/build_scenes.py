@@ -426,7 +426,7 @@ def battle_tables(x1):
 TOKENS = {0x5B, 0xB7, 0xBC}         # placement tokens (guest character, X019's Ally Dragon and Monster)
 
 
-def build_battle(sdir, cfg, src, rep, bank, mb):
+def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
     """a battle of a mixed bank on a battle of `src` (any bank): its placement tables' monsters become the
     bank's (cfg "battle": "enemies" {base monster: bank monster} for every slot of that monster, "slots"
     {"table:slot": bank monster}; other monsters must be in the bank), its sprite sheet holds their sets
@@ -467,6 +467,20 @@ def build_battle(sdir, cfg, src, rep, bank, mb):
             struct.pack_into('>h', x1, so, new); ids.add(new)
             if new != m: log.append(f'{t}:{i} {m:#x}->{new:#x}')
     for k in set(slots) - done: raise SystemExit(f'{name}: "slots" {k[0]}:{k[1]}: no monster slot there')
+    # X012 places the table of the scenario byte (game state +0x101; docs/BATTLE_TABLES.md): S1's and the PD's
+    # battles have table 1, S2's table 2, S3's table 3. A battle of another scenario gets its table under the
+    # bank's scenario too (the force members of that force fill its -1 slots)
+    rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
+    q = rl(rl(B + 0x24)) - B
+    qs = [struct.unpack_from('>I', x1, q + 4 * k)[0] for k in range(5)]
+    if not qs[scenario - 1]:
+        k = next((k for k in range(3) if qs[k]), None)
+        if k is None: raise SystemExit(f'{name}: the base battle has no placement table 1-3')
+        struct.pack_into('>I', x1, q + 4 * (scenario - 1), qs[k])
+        sp = rl(rl(B + 0x24) + 8)                  # P+8: per table, its spawn points' flag bytes
+        if B <= sp < B + len(x1) and not rl(sp + 4 * (scenario - 1)):
+            struct.pack_into('>I', x1, sp - B + 4 * (scenario - 1), rl(sp + 4 * k))
+        log.append(f'table {k + 1} also as table {scenario} (scenario {scenario})')
     # the warp section under this scene's number
     if cfg.get('links') is not None:
         wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
@@ -563,7 +577,7 @@ def main():
             r_ = map_ref(v)
             return fid[r_] if isinstance(r_, str) else r_
         return num(v)
-    built, rep, cfgs, dfr, battle_chr = [], [], {}, {}, {}
+    built, rep, cfgs, dfr, battle_chr, bank_battles, scene_from = [], [], {}, {}, {}, {}, {}
     for n in names:
         cfg = json.load(open(os.path.join(a.scenes, n, 'scene.json'), encoding='utf-8'))
         if a.no_test and cfg.get('test'): continue
@@ -579,14 +593,18 @@ def main():
         chr_ = None
         if cfg.get('battle') is not None:
             if bank < 4: raise SystemExit(f'{n}: "battle" scenes belong to a mixed bank (4, 5)')
-            row, x1, x5, chr_ = build_battle(os.path.join(a.scenes, n), cfg, src, rep, bank, mixed[bank]); patches = {}
+            row, x1, x5, chr_ = build_battle(os.path.join(a.scenes, n), cfg, src, rep, bank, mixed[bank],
+                                             num(mixed[bank].defn.get('scenario', 3))); patches = {}
         else:
             row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, src, sources[0], rep, bank,
                                              mixed[bank].names() if bank in mixed else None)
         sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
         if (bank, sc) in cfgs: raise SystemExit(f'{n}: bank {bank} scene {sc} is taken by another compiled scene')
-        built.append((bank, sc, row, x1, x5)); cfgs[(bank, sc)] = cfg
-        if chr_ is not None: battle_chr[(bank, sc)] = chr_
+        built.append((bank, sc, row, x1, x5)); cfgs[(bank, sc)] = cfg; scene_from[(bank, sc)] = src.bank
+        if chr_ is not None:
+            battle_chr[(bank, sc)] = chr_
+            bid = colval('chp', cfg['row']['chp']) if 'chp' in (cfg.get('row') or {}) else row['chp']
+            bank_battles.setdefault(bank, []).append((bid, BANK_NAMES[src.bank], row))
         for fn, ps in patches.items(): dfr.setdefault(fn, []).extend(ps)
     mod = os.path.join(a.out, 'mod'); os.makedirs(mod, exist_ok=True)
     for f in os.listdir(mod): os.remove(os.path.join(mod, f))
@@ -599,7 +617,8 @@ def main():
         if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v): map_ref(v)
     for fn, data in extra_maps.values(): out_files[fn] = data
     for (bank, sc), data in battle_chr.items(): out_files[f'_ZC{bank:X}{sc:03X}.CHR'] = data
-    for b_, mb in mixed.items():                     # the bank's sprite sets and figures; its data file (ids next)
+    for b_, mb in mixed.items():                     # the bank's sprite sets, figures, backgrounds; its data file (ids next)
+        mb.set_battles(bank_battles.get(b_, []))
         out_files.update(mb.files()); out_files[mb.names_['data']] = b''
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
     for b_, mb in mixed.items():
@@ -607,7 +626,8 @@ def main():
         for (bank, sc), cfg in cfgs.items():           # place names (save slots, the location banner)
             if bank != b_: continue
             if cfg.get('place'): places[sc] = x5lib.text_to_codes(cfg['place'])[:-1]
-        out_files[mb.names_['data']] = mb.data(fid, places)
+        origins = {sc: scene_from[(bank, sc)] for (bank, sc) in cfgs if bank == b_}   # each scene's base scenario
+        out_files[mb.names_['data']] = mb.data(fid, places, origins)
         rep += mb.report()
     for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
     for fn, ps in dfr.items():                   # edits of the game's own scene files (wizard DFR format)
@@ -638,7 +658,9 @@ def main():
         tab = [{k: v for k, v in (rs.get(i) or dict(first, note=f'(padding: scene {i} of bank {b_} is not defined)')).items()
                 if k != 'scene'} for i in range(max(rs) + 1)]
         d_ = mb.defn
+        if d_.get('battle_flags', 'own') not in ('own', 'shared'): raise SystemExit(f'bank {b_}: battle_flags is "own" or "shared"')
         banks_out[str(b_)] = dict(rows=tab, data=fid[mb.names_['data']], name=d_.get('name', ''),
+                                  own_battles=d_.get('battle_flags', 'own') == 'own',
                                   **{k: d_[k] for k in ('scenario', 'leader') if k in d_})
     # bank_rows: new rows of the ported banks' scene tables; banks: the mixed banks' tables (patches/sf3x/build_sf3x.py)
     json.dump({'rows': rows, 'bank_rows': bank_rows, 'banks': banks_out},

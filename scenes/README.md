@@ -133,10 +133,14 @@ model. Its scenes have `"bank": 4`, rooms from any bank (`"from"`), and battles:
 | `enemies` | `{base monster: bank monster}`: every slot of that monster in the base battle (`"0x51"` or a name of the base's scenario) |
 | `slots` | `{"table:slot": bank monster}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md) |
 
-Monsters the base battle has that neither replaces must be in the bank. The battle gets the base's
+Monsters the base battle has that neither replaces must be in the bank. A battle of another scenario
+also gets its placement table under the bank's `scenario` (X012 places that one). The bank definition's
+`new_game` (`start`, `joins`, `characters`: `"S1:0"` = that character's S1 initial info, default S3's)
+starts a new game in the bank through a `"new_game": true` portal; `battle_flags` `"own"` (default) keeps
+the bank's battle-won flags and rounds apart from the other banks', `"shared"` shares them. The battle gets the base's
 scene file with the new monster ids, the base's dialogue bank with the bank's monster names, and a
 sprite sheet with the bank's sets for its monsters (`_ZC<bank><scene>.CHR`); `links` gives its exits
-(1 victory, 2 defeat, 62 retreat; portals work). Example: `scenes/test_mixbattle` (on S3's first
-battle) with `scenes/test_mixroom` (the bank's room; test portal 0x1CE leads there). Start a bank's
-battle by a warp from one of its rooms: the scene loop reads a portal's target row (build 78), but the
-tests' warp-from-a-room route is the tried one.
+(1 victory, 2 defeat, 62 retreat; portals work). Example: `scenes/test_mixroom` (the bank's room: the
+scenario select's test choice starts there, test portal 0x1CE too), whose exits lead to
+`scenes/test_mixbattle` (on S3's first battle), then `test_mixbattle2` (S1's battle 4) and
+`test_mixbattle3` (the PD's Yasha battle), each victory leading to the next and the last back to the room.
