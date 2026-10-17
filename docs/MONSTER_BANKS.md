@@ -209,16 +209,38 @@ Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus): 
 id 1, origin S2 0xBB); the map's status box names all six; Zeon fights with the PD's own model; AI vs AI
 16,000 frames, 9 combat scenes, no fault. test_states all passed (new: portal rows, monster origins).
 
+**Added the same day (build 78):**
+- **New game** (definition `new_game`: start, joins, each character's initial info from S3's X033
+  table or a ported bank's rows) as bank data +0x48; scenario-select choices can be `"test": true`.
+  Test images: New Game, Gabriel's last choice "a battle with monsters of every scenario".
+- **Combat scenery** for battles on any scenario's map: the bank's block (+0x38) is keyed by battle id
+  (the PD's way); each battle takes its base battle's record from its scenario (S3's X014 table, the
+  ports' blocks), stage lists copied, its background copied into the bank's background file
+  (`_ZK<bank>000.DAT`, 64 KB entries).
+- **Own battles** (definition `battle_flags`, default `"own"`): the bank keeps its own battle-won flags
+  (0x380-0x3FF) and rounds table, so Gaiden battles can take any ids; entering it from a sharing bank
+  keeps the shared ones aside (persistent +0x4810), leaving brings them back (`cart/banks.c
+  battles_switch`). `"shared"` for joint battles that must set the scenarios' own battle flags.
+- **Scenes of other scenarios inside a mixed bank:** what the cart does for S1's and S2's own scene
+  files (their short battle headers' stubs, S1's actor numbering and battle backdrops, the S1/S2 battle
+  rules) now follows the scene's origin (bank data +0x54, `scene_origin()`), not the bank.
+- **Placement tables:** X012 places the table of the scenario byte; a battle of another scenario gets
+  its table under the bank's scenario too (S1's and the PD's battles have table 1 only: in a scenario-3
+  bank they placed nobody and sat on a black screen).
+
+Checked (Beetle, unified108): New Game -> the test choice -> bank 4's room; its exit -> battle on S3's
+first battle -> victory -> battle on S1's battle 4 (S1's map, forest stage and sky in combat) -> victory
+-> battle on the PD's Yasha battle (the PD's arena map and combat backdrop) -> victory -> the room;
+battle-won flags 0x51, 0x04, 0x27 set in bank 4; combat scenes in all three, no fault. test_states
+all passed.
+
 **Not done yet:**
-- Combat scenery for maps outside S3: a mixed bank uses S3's scenery table, so a battle on an S1/S2/PD
-  map gets S3's first record. Needs a scenery block merged from the source banks' records and their
-  background files (each bank has one background file).
 - X013's creature categories and X017's portraits for monsters that moved: they avoid those ids, so
   they have none. A bank's own category lists and portrait list (X013 / X017 literals at battle start)
   would give them their source's.
-- S2's hard-coded monster rules (`S2_BATTLE_RULES.md`) are keyed on bank 2; through `mon_origin` they
-  can follow S2's monsters like the Titan's.
-- A mixed bank's new game (bank data +0x48) for a Gaiden disc that starts in its bank, its battle ids
-  (battle-won flags 0x380 + id and the rounds table are shared by all banks; three ids are free), and
+- S2's hard-coded monster rules (`S2_BATTLE_RULES.md`) are keyed on bank 2 or S2's scene files; through
+  `mon_origin` they can follow S2's monsters like the Titan's.
+- Dialogue faces of S1/S2 scenes inside a mixed bank use S3's face table.
+- A Gaiden disc (an S3 disc with only the Gaiden bank's files, its new game without the select), and
   the scene editor's support for banks 4-5 (it lists their scenes; base rooms of another bank and
   battles are to do).

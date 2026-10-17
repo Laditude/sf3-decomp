@@ -30,15 +30,27 @@ with sector bit 15, cart/banks.c bank_hud_face).
 Bank data (cart/banks.c; port_scenes.py writes the scenario banks' in the same layout), version 12: as
 version 11 (stats, music, alias, HUD figures, sprite sets, file ids, combat-model pairs and files, place
 names; faces, scenery and shops left to S3's) plus +0x50: each id's origin {u8 scenario bank, u8 id}
-(0xFF 0xFF: none), for rules a monster brings from its own scenario. +0x48: the new game, as the scenario
+(0xFF 0xFF: none), for rules a monster brings from its own scenario; +0x54: each scene's origin {u16 count,
+u8 scenario bank per scene number} (its base room's or battle's), for what the engine does for S1's and S2's
+own scene files (cart/banks.c scene_origin). +0x48: the new game, as the scenario
 banks' (version 10: {u16 scene, u16 entry, u8 joins, 3 x 0, ids padded to 4, 32-byte rows, 0xFF end}).
+
+Combat scenery (+0x38, cart/banks.c scenery): X014 picks a combat's stage and background by the battle map;
+a mixed bank's battles are on maps of any scenario, so its block is keyed by battle id (count | 0x8000, the
+PD's way): each battle gets its base battle's record from that battle's scenario (S3's X014 table, the
+ported banks' blocks), its stage lists copied, its background copied into the bank's own background file
+(_ZK<bank>000.DAT, 64 KB entries as BTLENKEI.DAT); any other battle S3's first record.
 """
 import struct, json, re
 import monsters as M
 import sets as S
 
+S3_SCENERY = 0x06099EDC            # X014: 16-byte records {map file, stage file or list pointer, u16 background,
+S3_X014 = 0x06088000               #   u16 mode, u16 flag, u16 -1}, key -1 ends; S3's backgrounds BTLENKEI.DAT
+BG_ENTRY = 0x10000
+
 VERSION = 12
-HEAD = 0x54
+HEAD = 0x58
 MAX_ID = 0xD3                      # names are messages 0x648 + id: S3's 212 slots end at 0x71B (special names follow)
 SHEET_OBJECTS = (0xBE, 0xBF)       # sprite indices of the battle sheets' common objects (ids 0x186, 0x187)
 TAG_RANK = {'S3': 0, 'PD': 1, 'S2': 2, 'S1': 2}
@@ -163,6 +175,66 @@ class MixBank:
 
     def sprite(self, i): return self.index[self.look_of[i]]
 
+    # ---- combat scenery
+    def set_battles(self, battles):
+        """the bank's battles: [(battle id, base scenario tag, base row {location, x1, chp, x5, music, mpd, ...})]"""
+        self.battles = battles
+
+    def _scenery_record(self, tag, row):
+        """(16-byte record, its 8 stage files or None, background entry bytes) of a battle in its scenario"""
+        rd32 = lambda d, o: struct.unpack_from('>I', d, o)[0]
+        if tag == 'S3':
+            d, b = self.w.module('S3', 'X014')
+            o, recs = S3_SCENERY - b, []
+            while rd32(d, o) != 0xFFFFFFFF: recs.append(d[o:o + 16]); o += 16
+            rec = next((r for r in recs if rd32(r, 0) == row['mpd']), recs[0])
+            st = rd32(rec, 4)
+            lst = list(struct.unpack_from('>8I', d, st - b)) if S3_X014 <= st < S3_X014 + len(d) else None
+            bgf = self.w.disc('S3').read('BTLENKEI.DAT')
+        else:
+            bank = M.BANK_OF[tag]; bd = self.w.bank_data(bank)
+            o = rd32(bd, 0x38)
+            if not o: return self._scenery_record('S3', dict(row, mpd=-1))
+            cnt, bgfid = struct.unpack_from('>HH', bd, o)
+            size = 32 if cnt & 0x8000 else 16
+            recs = [bd[o + 4 + size * i:o + 4 + size * i + 16] for i in range(cnt & 0x7FFF)]
+            key = row['chp'] if cnt & 0x8000 else row['mpd']
+            rec = next((r for r in recs if rd32(r, 0) == key), None) or next((r for r in recs if rd32(r, 0) == 0xFFFF), recs[0])
+            st = rd32(rec, 4); here = 0x22700000 + 0x10000 * bank
+            lst = list(struct.unpack_from('>8I', bd, st - here)) if here <= st < here + 0x10000 else None
+            bgf = self.w.port_file(bank, bgfid) or M.sheet_bytes(self.w, 0, bgfid)
+        k = struct.unpack_from('>H', rec, 8)[0]
+        return rec, lst, bgf[BG_ENTRY * k:BG_ENTRY * (k + 1)]
+
+    def _scenery_parts(self):
+        """[(key, record, stage list or None, background index)], the background file"""
+        out, bgs = [], []
+        def bg(entry):
+            entry = entry + bytes(BG_ENTRY - len(entry))
+            if entry not in bgs: bgs.append(entry)
+            return bgs.index(entry)
+        rec, lst, e = self._scenery_record('S3', {'mpd': -1, 'chp': 0})
+        default = (0xFFFF, rec, lst, bg(e))
+        seen = set()
+        for bid, tag, row in getattr(self, 'battles', []):
+            if bid in seen: continue
+            seen.add(bid)
+            rec, lst, e = self._scenery_record(tag, row)
+            out.append((bid, rec, lst, bg(e)))
+        return out + [default], b''.join(bgs)
+
+    def _scenery_block(self, at, bg_fid):
+        """the scenery block for bank data offset `at` (its stage lists are cache-through cart pointers)"""
+        recs, _ = self.scen
+        n = len(recs)
+        lists_at = 0x22700000 + 0x10000 * self.bank + at + 4 + 32 * n
+        body, lists = b'', b''
+        for key, rec, lst, bgi in recs:
+            st = lists_at + len(lists) if lst else struct.unpack_from('>I', rec, 4)[0]
+            if lst: lists += b''.join(struct.pack('>I', x) for x in lst)
+            body += struct.pack('>II', key, st) + struct.pack('>H', bgi) + rec[10:16] + bytes([0xFF] * 4) + bytes(12)
+        return struct.pack('>HH', n | 0x8000, bg_fid) + body + lists
+
     # ---- files
     def files(self):
         """{name: bytes}: the bank's sprite sets (ENEMYS.CHP's role) and HUD figures S3's ENEMY.CHP lacks"""
@@ -183,9 +255,12 @@ class MixBank:
                 fig = M.part_bytes(self.w, h)
                 struct.pack_into('>HH', self.hud_tab, 4 * ix, 0x8000 | len(huds_f) // 0x800, (len(fig) + 15) // 16)
                 huds_f += fig + bytes(-len(fig) % 0x800)
-        self.names_ = {'sets': f'_ZE{b:X}000.CHP', 'huds': f'_ZF{b:X}000.CHP', 'data': f'_ZB{b:X}000.BIN'}
+        self.names_ = {'sets': f'_ZE{b:X}000.CHP', 'huds': f'_ZF{b:X}000.CHP', 'data': f'_ZB{b:X}000.BIN',
+                       'bgs': f'_ZK{b:X}000.DAT'}
         out = {self.names_['sets']: bytes(sets_f)}
         if huds_f: out[self.names_['huds']] = bytes(huds_f)
+        self.scen = self._scenery_parts()
+        out[self.names_['bgs']] = self.scen[1]
         return out
 
     def names(self):
@@ -227,7 +302,7 @@ class MixBank:
         while bd[o] != 0xFF: out[bd[o]] = bd[o:o + 0x20]; o += 0x20
         return out
 
-    def data(self, fid, places=None):
+    def data(self, fid, places=None, origins=None):
         """the bank data file; fid: the merged disc's ids of the files (build_scenes' fid map)"""
         n = self.n
         recs = bytearray(M.REC * n)
@@ -266,13 +341,19 @@ class MixBank:
                 if c: ps += b''.join(struct.pack('>H', x) for x in list(c) + [0])
             o_places = put(pt + ps)
         o_origin = put(bytes(origin))
+        body += bytes(-(HEAD + len(body)) % 4)
+        o_scen = HEAD + len(body); body += self._scenery_block(o_scen, fid[self.names_['bgs']])
         ng = self.new_game(); o_ng = put(ng) if ng else 0
+        o_sorg = 0
+        if origins:
+            n_ = max(origins) + 1
+            o_sorg = put(struct.pack('>H', n_) + bytes(origins.get(k, 0) for k in range(n_)))
         body += bytes(-(HEAD + len(body)) % 4)
         hud_fid = fid.get(self.names_['huds'], 0)
         sets_fid = fid[self.names_['sets']]
         hdr = struct.pack('>IIIIIII', VERSION, n, o_stats, o_music, o_alias, o_hud, o_sets)
         hdr += struct.pack('>HHHH', 0, sets_fid, sets_fid, hud_fid)
-        hdr += struct.pack('>IIIIIIIIIII', 0, 0, 0, 0, 0, o_models, o_mfiles, 0, o_ng, o_places, o_origin)
+        hdr += struct.pack('>IIIIIIIIIIII', 0, 0, 0, 0, o_scen, o_models, o_mfiles, 0, o_ng, o_places, o_origin, o_sorg)
         out = b'SF3B' + hdr + bytes(body)
         assert len(b'SF3B' + hdr) == HEAD
         if len(out) > 0x10000: raise SystemExit(f'{self.where}: bank data {len(out)} bytes (64 KB a bank)')
@@ -310,4 +391,8 @@ class MixBank:
                          + (' (S3 look)' if key[0] == 'S3' and tag != 'S3' else '')
                          + (', figure ' + ('S3' if (m.get('hud') or {}).get('disc') == 'S3' else 'own') if m.get('hud') else ', no figure')
                          + f', model {m["model"]:#x}' + (' (carried file)' if 'fid' in (m.get('model_file') or {}) else ''))
+        if hasattr(self, 'scen'):
+            recs, bgf = self.scen
+            lines.append(f'  combat scenery: ' + ', '.join(f'battle {k:#x}: ' + (f'stages {len(l)}' if l else f'stage {struct.unpack_from(">I", r, 4)[0]}')
+                                                       + f', background {g}' for k, r, l, g in recs) + f'; {len(bgf) // BG_ENTRY} backgrounds')
         return lines + ['  ' + x for x in dict.fromkeys(self.notes)]

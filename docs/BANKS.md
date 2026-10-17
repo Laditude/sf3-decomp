@@ -120,6 +120,10 @@ opening plays. Entered from bank 2, the ported S2 scenes run under their own S2 
   builds 23-77 put them, so older saves read as before). Save slots name their places from virtual
   messages 0x1B00 + 0x100 (bank - 4) + scene and their number "G1" / "G2" (`src/sf3x.c bank_place`,
   `cart/save.c`).
+- **Own battles** (bank entry leader word bit 14, mixed banks' default): the bank's battle-won flags
+  0x380-0x3FF are not carried across its bank changes, and the rounds table (game state +0x120) swaps:
+  the sharing banks' values wait at persistent +0x4810 (16 + 128 bytes) while it runs, banks 4-5's own
+  rounds at +0x48A0 (2 x 128) while they don't (`banks.c battles_switch`).
 - **Portal rows.** X002's scene loop (0x0602CB2C) computes the row pointer from the scene number before it
   calls the scene loader (slot 1, `scene_load`), which resolves portals; it then takes the battle id
   (+0x18), map (+0x1A), column 6 (+0x103) and whether to load the battle or the room modules from that

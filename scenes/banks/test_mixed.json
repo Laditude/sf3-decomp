@@ -1,5 +1,5 @@
 {
-  "note": "Test of a mixed monster bank (tools/monsters/mixbank.py, docs/MONSTER_BANKS.md): monsters of all four scenarios in one bank. S3's Masked Pegasus keeps its S3 id; S1's Garosh and Sniper Elf and S2's Rainblood Queen (a look only S2 has) keep theirs; S2's Succubus moves (its id 0xBB is one S3's code keeps for the Dark Staff); the PD's Zeon keeps its id. Its battle: scenes/test_mixbattle.",
+  "note": "Test of a mixed monster bank (tools/monsters/mixbank.py, docs/MONSTER_BANKS.md): monsters of all four scenarios in one bank. S3's Masked Pegasus keeps its S3 id; S1's Garosh and Sniper Elf and S2's Rainblood Queen (a look only S2 has) keep theirs; S2's Succubus moves (its id 0xBB is one S3's code keeps for the Dark Staff); the PD's Zeon keeps its id. Its battles: scenes/test_mixbattle (on S3's first battle), test_mixbattle2 (on S1's battle 4: S1 map and scenery), test_mixbattle3 (on the PD's Yasha battle: the PD's arena), won one after the other from the bank's room (test_mixroom).",
   "bank": 4,
   "name": "Mixed monster test",
   "test": true,
@@ -11,7 +11,8 @@
     "S1:Sniper Elf",
     "S2:0xAD",
     "S2:0xBB",
-    "PD:0x7E"
+    "PD:0x7E",
+    "S1:Barrel"
   ],
   "new_game": {
     "note": "New Game -> the scenario select's test choice (portal 0x1CF): Julian, Gracia and others with S3's initial info, Synbios with S1's and Medion with S2's, in test_mixroom; its doors lead into test_mixbattle",
@@ -33,5 +34,6 @@
       "S1:0",
       "S2:20"
     ]
-  }
+  },
+  "battle_flags": "own"
 }
