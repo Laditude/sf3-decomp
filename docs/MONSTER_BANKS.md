@@ -224,9 +224,11 @@ id 1, origin S2 0xBB); the map's status box names all six; Zeon fights with the 
 - **Scenes of other scenarios inside a mixed bank:** what the cart does for S1's and S2's own scene
   files (their short battle headers' stubs, S1's actor numbering and battle backdrops, the S1/S2 battle
   rules) now follows the scene's origin (bank data +0x54, `scene_origin()`), not the bank.
-- **Placement tables:** X012 places the table of the scenario byte; a battle of another scenario gets
-  its table under the bank's scenario too (S1's and the PD's battles have table 1 only: in a scenario-3
-  bank they placed nobody and sat on a black screen).
+- **Placement tables:** X012 places the table of the scenario byte; a battle of another scenario has
+  its table moved to the bank's scenario (S1's and the PD's battles have table 1 only: in a scenario-3
+  bank they placed nobody and sat on a black screen). Moved, not shared: X012 deploys every table there
+  is, and a table under two numbers placed each monster twice, the second set hidden but counted for
+  victory (unified108-109; fixed in unified110: each monster once).
 
 Checked (Beetle, unified108): New Game -> the test choice -> bank 4's room; its exit -> battle on S3's
 first battle -> victory -> battle on S1's battle 4 (S1's map, forest stage and sky in combat) -> victory

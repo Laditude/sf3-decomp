@@ -135,7 +135,7 @@ model. Its scenes have `"bank": 4`, rooms from any bank (`"from"`), and battles:
 | `add` | `[{"table", "monster", "x", "y", "like": "table:slot"}]`: more monsters after the table's slots (52 at most), with the AI settings of the `like` slot (default the table's first monster slot) |
 
 Monsters the base battle has that neither replaces must be in the bank. A battle of another scenario
-also gets its placement table under the bank's `scenario` (X012 places that one). The bank definition's
+has its placement table moved to the bank's `scenario` (X012 places that one). The bank definition's
 `new_game` (`start`, `joins`, `characters`: `"S1:0"` = that character's S1 initial info, default S3's)
 starts a new game in the bank through a `"new_game": true` portal; `battle_flags` `"own"` (default) keeps
 the bank's battle-won flags and rounds apart from the other banks', `"shared"` shares them. The battle gets the base's
