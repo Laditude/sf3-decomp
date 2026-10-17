@@ -62,7 +62,7 @@ void talk_veteran(void)
     if (ask_yes_no(ACTOR_VETERAN)) {
         say_lines(ACTOR_VETERAN, MSG_yes, 1);
         join_force(0x30);           // "{name} the {class} joins the force!"
-        flag_set(0xF80);            // an extension character (61-126): recruit(id, level) creates its
+        flag_set(0xF88);            // an extension character (61-126): recruit(id, level) creates its
                                     // record first, then joins with the same message
     }
     cutscene_end();
@@ -76,14 +76,15 @@ items, unit records (`unit`, `unit_hp`, `monsters_alive`), silent `give_exp` / `
 `store_merge`; `docs/FORCE_CONTEXT.md`). Every engine function the game's own scenes use is documented in `docs/SCENE_API.md`; more
 wrappers are added as scenes need them.
 
-**Flags:** SF3Sync's own event flags start at 0xF80 (Scenario 3 uses up to 0xF11).
+**Flags:** SF3Sync's own event flags: 0xF88-0xFBF; chests and barrels 0xE00-0xEFF (none of these are used by
+Scenario 3, whose chests take 0xF00-0xF87; 0xD00-0xDFF are free too).
 
 **After a battle** (`masked_mage`): a battle join rule with `announce_flag` creates the character and
 sets the flag; a detour in `patches/sf3x/campaign.json` (a hand-over to its own bank with `"flag"`)
 sends the battle's move to its after-battle scene to the compiled scene instead, which calls
 `recruit()` and ends with `goto_scene(scene, entry)` to where the battle was going. Pick an entry of
 the base scene that its start event ignores (X1HARBOR's reacts to 4 and 5; the scene uses 1). Flags
-in use: 0xF80 (test_recruit), 0xF90-0xF92 (test_force), 0xFA0 (Piper's join).
+in use: 0xF88 (test_recruit; 0xF80 until build 79, S3's Murasame chest flag), 0xF90-0xF92 (test_force), 0xFA0 (Piper's join).
 
 ## Building and testing
 
@@ -132,7 +133,15 @@ model. Its scenes have `"bank": 4`, rooms from any bank (`"from"`), and battles:
 |---|---|
 | `enemies` | `{base monster: bank monster}`: every slot of that monster in the base battle (`"0x51"` or a name of the base's scenario) |
 | `slots` | `{"table:slot": bank monster}` or `{"table:slot": {"monster", "x", "y", "remove": true}}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md): its monster, its cell (the force's places too), or not on the field (`remove`: kept as a reserve of group 0x7F that no script calls in, hidden and idle and not counted for victory, so the other monster units keep the numbers the battle's script may use) |
-| `add` | `[{"table", "monster", "x", "y", "like": "table:slot"}]`: more monsters after the table's slots (52 at most), with the AI settings of the `like` slot (default the table's first monster slot) |
+| `add` | `[{"table", "monster", "x", "y", "like": "table:slot", "item"}]`: more monsters after the table's slots (52 at most), with the AI settings of the `like` slot (default the table's first monster slot); `item` is held (dropped when it falls). A **barrel** (monster 0x5F, S3's or S1's Barrel) is set up as S3's and needs a `flag`: set once it is broken (the battle's slot 8 gets the check S3's barrel battles have), it stays broken |
+
+**Chests and map edits** (any scene, rooms and battles; build 79): `"chests": [{"x", "z", "item" or "gold",
+"flag", "facing": "+z"/"+x"/"-z"/"-x", "locked"}]` adds chests (a cell of the map, a talk entry; the
+flag keeps it open: take 0xE00-0xEFF, unique in the bank); `{"base": id, ...}` changes a chest of the
+base map (`x`/`z` moves it, `"remove": true` takes it away). `"map": {"events", "terrain", "slope",
+"tiles", "heights"}` edits the map (keys `"x,z"`; tools/mpd/mpd_edit.py). Either gives the scene its
+own copy of the map (`_ZN<bank><scene>.MPD`). Example: `test_mixroom` (a gold chest), `test_mixbattle`
+(a chest and a barrel).
 
 Monsters the base battle has that neither replaces must be in the bank. A battle of another scenario
 has its placement table moved to the bank's `scenario` (X012 places that one). The bank definition's

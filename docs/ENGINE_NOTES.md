@@ -179,7 +179,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   33, 34, 36 `return 0`; 35 `return`; 41, 43 `return -1`; 42 `*(s16 *)r4 = -1; return 0`; 44
   `return (s8)r4`; **37-40 the battle's terrain rules**: the same code in every S3 battle (and 37/38
   in S2's) reading tables in the battle file: 37 (unit, buf) fills 16 movement costs per terrain type
-  from 16 bytes per movement type (unit +0x51; flying units, +0x97, cost 1 everywhere), 38 (unit,
+  from 16 bytes per movement type (unit +0x51; it also blocks terrain 12 for side-0 units and 13 for the
+  other sides, unit +0x97 = side; corrected 18 Oct 2026, the old note said "flying units"), 38 (unit,
   terrain) land effect 0/15/30 %, 39 and 40 per-unit-pair checks (S3: list membership / a value per
   character id of the other unit). S3's X012 calls them at 0x06073628 (37), 0x060784D4/0x06079B68
   (39), 0x06077258/0x060772AE/0x06077354 (40); X011/X013 call 38.
@@ -458,7 +459,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   battle loads. Headless (unified45): S3 306 behaves as on the b10 image (the thief waits two ruins
   rounds, then heads off; gone by round 9); S2 203 and S1 105 open their ruins fronts and the thieves
   act (S2's moves once and stays; S1's barely moves), not compared with the original discs yet.
-  Chests in battles are map objects (talk-table key 0x0013nnnn), not tiles.
+  Chests in battles are an examine cell of the map (event grid type 3, id n) plus a talk-table entry
+  0x0013000n, drawn as a model on that cell (corrected 18 Oct 2026: "Chests, barrels and map painting").
   Chests (talk-table treasure) and barrel/thief held items of all 18 match the source discs by name
   after the port. Unit positions are tile << 8 (+0x7C x, +0x7E z).
 - (verified, 13 Oct 2026) **Ruins, per scenario.** Each scenario has six Ruin Maps (items 0xE9-0xEE,
@@ -1437,3 +1439,49 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   figures are not (S3's Villager figure carries 0x113, index 0x4B).
 - **The PD's X007 tables** sit 0x40 below S3's: HUD figures 0x0605CCA0, sprite sets 0x0605CFA0 (literals
   0x06054D70 / 0x06054C74 as S3's); its ENEMY.CHP / ENEMYS.CHP differ from S3's.
+
+## Chests, barrels and map painting (17-18 Oct 2026, build 79)
+
+Research reports (code read, data checked on all four discs) were checked in Beetle where marked.
+- **A chest** (code; Beetle unified117) is three things, the same in battles and rooms: an event-grid cell
+  of type 3 with id n (byte 0x30 | n at 0x060B8000 + z * 64 + x), a talk entry in header slot 1's
+  table {key facing << 30 | 0x00130000 | n, u16 flag, u16 0, action 0x01000000 | item (0x02000000 |
+  gold; | 0x00010000 locked: only monsters, unit > 59, open it)} and the map's chest model (header mesh
+  1, mesh 2 if locked; 97 of 98 S3 maps have them, many S1 maps lack mesh 3). At map load a spawner
+  (battles X007 0x06055178, rooms X008 0x0605AAB4; both after header slot 0) makes the object on each
+  matching cell, blocks it (terrain byte 0), and opens the lid if the flag is set; its object pointer
+  goes to 0x0605DBC0[n] (battles) / 0x0605CCA0[n] (rooms). Opening: battles X007 0x06059D64 (the
+  command menu's INSPECT on the faced cell: "finds", "receives"); rooms X008 0x06055940 (the field
+  menu's INSPECT: the cell 32 units ahead by the player object's angle; lookup 0x060564A8 in the
+  *current* talk table 0x06023AB0, matching type, the id's low byte and the flag). The flag is set
+  when the item is taken; a battle and a room on the same map share entries and flags. S3 uses
+  0xF00-0xF87 for chests; 0xD00-0xEFF are unused by S3 (static census): compiled scenes take
+  0xE00-0xEFF. Header slot 32 (battles) is a separate list of scripted map objects, not chests.
+- **Barrels** (code; Beetle unified118) are monster 0x5F (S1's and S3's id alike): X012 forces side 9,
+  X005 draws map object 0xC8 + 0x5F as the map's mesh 3; S3's slots: +6 item, +8 s16 1 (it drops),
+  +12..+17 = 00 00 00 FF 00 side, +18.. all 0xFF, +50 the "broken" flag. X012 0x060752BE deploys a
+  0x5F slot whose flag is set dead (off the field, HP 0). **The flag is set by each barrel battle's own
+  header slot 8** (after every action): X1BTL302 0x0605E2F0 scans units 0x80-0xBB and sets X012
+  export 44 (0x06075EEC: the unit's slot +50) for each dead 0x5F; 308, 312, 318 the same. The engine
+  alone never sets it. Under AI control no force member receives a barrel's item (S3's own barrel in
+  302 too).
+- **Map files** (data, round-tripped): chunk 5 is word-LZSS and decodes to exactly 0x7000 bytes
+  (X006 0x060442E0, every map): +0x0000 walk heights (4 corner bytes per cell, BR BL TL TR), +0x4000
+  the cell words (height << 8 | 0x40 slope | 0x80 blocked, set at run time only | terrain 0x0F),
+  +0x6000 the event grid. SF3's own encoder is reproduced (greedy, nearest match, distance <= 2015,
+  source inside the input): S3 98/98, PD 15/15, S1 109/109, S2 117/119 chunk-5 streams identical.
+  Chunks after 5 can move (chunks 1-3 come first; nothing points past chunk 5; the directory at
+  0x2000 is read). The surface block (streaming maps, flag 0x0200: chunk 2, or chunk 20 with flag
+  0x8000; 0xCF00 bytes, uncompressed) holds the tile words (texture id | 0x1000 H flip | 0x2000 V flip
+  | 0x0100/0x0200 rotation, only with header flag 0x0002 | 0x8000 flat, at most 150), normals and
+  vertex heights. Heights: cell height = floor(mean of its 4 corners) on all 341 maps; normals =
+  the top-right triangle of each neighbouring cell's walk quad at half height, averaged, no clamp
+  (within 2/32768 of the stored ones). Map edges are forced to no-entry at load (X006 0x06044430).
+  Terrain: each battle file's slot-37 table gives 14 movement types x 16 terrain bytes (low nibble x
+  32 = cost, high nibble land effect 1 = 15 %, 2 = 30 %, 0xFF impassable). Rooms have no surface
+  tiles but do load chunk 5 (event grid, walk heights). `tools/mpd/mpd_edit.py` does the edits.
+- **Multi-map battles** (code, unchecked in ported banks): S3's X002 swaps a battle row's map per
+  active force from a 9-entry table at 0x06030264 (rows 6, 9, 13, 15, 19, 20, 22, 26, 31); S1's
+  (0x0602DA78, 8 rows) and S2's (0x0602F8BC, 11) tables are not ported, so ported multi-map battles
+  probably keep one map, and S3's rows would swap maps in other banks at the same row numbers.
+

@@ -1,5 +1,5 @@
 {
-  "note": "A battle of the mixed monster bank 4 (scenes/banks/test_mixed.json) on S3's first battle (X1BTL301, Hinsen harbour): its six enemy slots get S1's Garosh and Sniper Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus. Reached from test_mixroom (bank 4 scene 0); victory leads to test_mixbattle2, defeat or retreat back to the room.",
+  "note": "A battle of the mixed monster bank 4 (scenes/banks/test_mixed.json) on S3's first battle (X1BTL301, Hinsen harbour): its six enemy slots get S1's Garosh and Sniper Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus. Reached from test_mixroom (bank 4 scene 0); victory leads to test_mixbattle2, defeat or retreat back to the room. Beside the force: a chest with Protect Milk (flag 0xE01) and a barrel holding Antidote Herb (flag 0xE02; the object painter's test).",
   "bank": 4,
   "scene": 1,
   "from": "S3",
@@ -14,7 +14,17 @@
       "3:15": "S1:Sniper Elf",
       "3:16": "S2:0xBB",
       "3:17": "S3:0xA8"
-    }
+    },
+    "add": [
+      {
+        "table": 3,
+        "monster": "S1:Barrel",
+        "x": 29,
+        "y": 23,
+        "item": "0x5A",
+        "flag": "0xE02"
+      }
+    ]
   },
   "links": [
     {
@@ -37,6 +47,15 @@
         0,
         4
       ]
+    }
+  ],
+  "chests": [
+    {
+      "x": 28,
+      "z": 23,
+      "item": "0x5E",
+      "flag": "0xE01",
+      "facing": "-x"
     }
   ]
 }

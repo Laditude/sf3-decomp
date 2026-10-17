@@ -68,8 +68,11 @@ async function openScene(name) {
   $('code').value = S.script;
   S.bank = parseNum(S.config.bank || 0); S.roomBank = roomBankOf(S.config);
   S.base = await api(`/api/base/${S.roomBank}/${S.config.base}`);
-  S.battle = null; S.selSlot = null; S.bankMons = null;
+  S.battle = null; S.selSlot = null; S.bankMons = null; S.selChest = null;
   $('btnAddActor').textContent = S.config.battle ? '+ Enemy' : '+ Actor';
+  $('btnAddBarrel').style.display = S.config.battle ? '' : 'none';
+  if (!S.items) S.items = await api('/api/items').catch(() => []);
+  S.flags = await api('/api/flags/' + S.bank).catch(() => ({ used: {}, next: 0xE00 }));
   if (S.config.battle) {                        // a mixed bank's battle: the base battle's slots, the bank's monsters
     S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
     S.bankMons = await api(`/api/mixbank/${S.bank}/report`);
@@ -583,6 +586,7 @@ function drawMap() {
     }
   }
   if (S.battle) drawSlots(c, ppc);
+  if ($('layChests').checked) drawChests(c, ppc);
   // arrival points
   if ($('layEntries').checked) for (const e of S.base.entries) {
     const [sx, sy] = cellScreen(e.x, e.z);
@@ -727,10 +731,19 @@ function slotInspector(box) {
   const bindCell = () => { $('slX').onchange = $('slY').onchange = () => { moveSlot(S.selSlot, +$('slX').value, +$('slY').value); drawMap(); }; };
   if (sl.added !== undefined) {                       // a monster the scene adds
     const a = b.add[sl.added], bm = (S.bankMons && S.bankMons.monsters) || [];
-    box.innerHTML = `<span class="title">Added monster</span><span class="dim">table ${t}, after the base battle's slots (AI settings of its first monster slot)</span>
+    const barrel = (bm.find((x) => x.spec === a.monster) || {}).id === 0x5F;
+    box.innerHTML = `<span class="title">${barrel ? 'Barrel' : 'Added monster'}</span><span class="dim">table ${t}, after the base battle's slots${barrel ? ': breaks when hit; its flag keeps it broken' : ' (AI settings of its first monster slot)'}</span>
       <label>monster <select id="slMon">${bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === a.monster ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)})</option>`).join('')}</select></label>
+      <label>holds ${itemSelect('slItem', a.item)}</label>
+      ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : ''}
       ${cellInputs}<button id="slDel">Remove</button>`;
-    $('slMon').onchange = () => { a.monster = $('slMon').value; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); drawMap(); };
+    $('slMon').onchange = () => {
+      a.monster = $('slMon').value;
+      if ((bm.find((x) => x.spec === a.monster) || {}).id === 0x5F) { if (a.flag === undefined) a.flag = nextFlag(); } else delete a.flag;
+      S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); inspector(); drawMap();
+    };
+    $('slItem').onchange = () => { if ($('slItem').value) a.item = $('slItem').value; else delete a.item; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); };
+    if ($('slFlag')) $('slFlag').onchange = () => { a.flag = $('slFlag').value.trim(); S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); };
     bindCell();
     $('slDel').onclick = () => { b.add.splice(sl.added, 1); if (!b.add.length) delete b.add; S.selSlot = null; S.dirty = true; inspector(); drawMap(); };
     return;
@@ -760,6 +773,109 @@ function slotInspector(box) {
   };
   $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd;
   bindCell();
+}
+
+// ---- chests (scene.json "chests"; tools/scenes/build_scenes.py plan_chests): the base map's (an examine cell of
+// type 3 whose talk entry is a chest) and the scene's own; drag to move, the inspector edits them
+const FACINGS = [['+z', 'north'], ['+x', 'east'], ['-z', 'south'], ['-x', 'west']];
+const itemName = (v) => { const i = parseNum(v); const it = (S.items || []).find((x) => x.id === i); return it ? it.name : 'item 0x' + i.toString(16); };
+function chestList() {
+  const out = [], cfg = S.config.chests || [];
+  const g = S.map && S.map.available && (S.map.grids.field_event || S.map.grids.event);
+  for (const bc of (S.base && S.base.chests) || []) {
+    const cells = [];
+    if (g) for (let z = 0; z < g.length; z++) for (let x = 0; x < g[z].length; x++) if (g[z][x] === (0x30 | bc.id)) cells.push([x, z]);
+    const k = cfg.findIndex((c) => c.base !== undefined && parseNum(c.base) === bc.id);
+    const o = k >= 0 ? cfg[k] : {};
+    if (!cells.length && o.x === undefined) continue;          // a talk entry without a cell (S3 has dummies)
+    const [x, z] = o.x !== undefined ? [parseNum(o.x), parseNum(o.z)] : cells[0];
+    const gold = o.gold !== undefined ? o.gold : o.item !== undefined ? undefined : bc.gold;
+    out.push({ base: bc.id, k, x, z, removed: !!o.remove, gold, item: gold !== undefined ? undefined : o.item !== undefined ? o.item : bc.item,
+               flag: o.flag !== undefined ? o.flag : '0x' + bc.flag.toString(16).toUpperCase(),
+               facing: o.facing !== undefined ? o.facing : FACINGS[bc.facing][0], locked: o.locked !== undefined ? o.locked : bc.locked });
+  }
+  cfg.forEach((c, k) => { if (c.base === undefined) out.push({ k, x: parseNum(c.x), z: parseNum(c.z), item: c.item, gold: c.gold, flag: c.flag, facing: c.facing || '+z', locked: !!c.locked }); });
+  return out;
+}
+function drawChests(c, ppc) {
+  const r = Math.max(6, Math.min(14, ppc * 0.38));
+  for (const ch of chestList()) {
+    const [sx, sy] = cellScreen(ch.x, ch.z);
+    const sel = S.selChest && (ch.base !== undefined ? S.selChest.base === ch.base : S.selChest.k === ch.k && S.selChest.base === undefined);
+    c.globalAlpha = ch.removed ? 0.35 : 1;
+    c.fillStyle = ch.base !== undefined ? '#a0703c' : '#d39a4c'; c.strokeStyle = sel ? '#fff' : '#20140a'; c.lineWidth = sel ? 3 : 1.5;
+    c.fillRect(sx - r, sy - r * 0.7, r * 2, r * 1.4); c.strokeRect(sx - r, sy - r * 0.7, r * 2, r * 1.4);
+    c.beginPath(); c.moveTo(sx - r, sy - r * 0.2); c.lineTo(sx + r, sy - r * 0.2); c.stroke();
+    const f = FACINGS.findIndex(([v]) => v === ch.facing), a = (Math.max(0, f) * Math.PI) / 2;   // the front, as the actors' facing
+    const tip = cellScreen(ch.x + Math.sin(a) * 0.55, ch.z + Math.cos(a) * 0.55);
+    c.strokeStyle = '#ffe2a8'; c.lineWidth = 2; c.beginPath(); c.moveTo(sx, sy); c.lineTo(tip[0], tip[1]); c.stroke();
+    if (ch.locked) { c.fillStyle = '#ffd34d'; c.beginPath(); c.arc(sx, sy + r * 0.25, r * 0.28, 0, 7); c.fill(); }
+    if (ch.removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r, sy - r); c.lineTo(sx + r, sy + r); c.moveTo(sx + r, sy - r); c.lineTo(sx - r, sy + r); c.stroke(); }
+    if (ppc > 12) {
+      const lab = ch.gold !== undefined ? parseNum(ch.gold) + ' gold' : ch.item !== undefined ? itemName(ch.item) : '?';
+      c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+      c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(lab, sx, sy + r + 2); c.fillStyle = '#ffe2a8'; c.fillText(lab, sx, sy + r + 2);
+    }
+    c.globalAlpha = 1;
+  }
+}
+function chestAt(sx, sy) {
+  if (!$('layChests').checked) return null;
+  const r = Math.max(8, Math.min(16, pxPerCell() * 0.45));
+  for (const ch of chestList()) { const [x, y] = cellScreen(ch.x, ch.z); if (Math.abs(x - sx) <= r && Math.abs(y - sy) <= r) return ch; }
+  return null;
+}
+// the scene's entry for a chest (a base chest gets {"base": id} the first time it changes)
+function chestCfg(ch) {
+  S.config.chests = S.config.chests || [];
+  if (ch.k >= 0 && ch.k !== undefined) return S.config.chests[ch.k];
+  const e = { base: ch.base }; S.config.chests.push(e); ch.k = S.config.chests.length - 1; return e;
+}
+function chestsChanged() {
+  if (S.config.chests) S.config.chests = S.config.chests.filter((c) => c.base === undefined || Object.keys(c).length > 1);
+  if (S.config.chests && !S.config.chests.length) delete S.config.chests;
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+}
+function moveChest(ch, cx, cz) {
+  const e = chestCfg(ch); e.x = Math.round(cx); e.z = Math.round(cz); ch.x = e.x; ch.z = e.z; chestsChanged();
+}
+function nextFlag() {
+  const used = new Set(Object.keys((S.flags && S.flags.used) || {}).map(parseNum));
+  for (const c of S.config.chests || []) if (c.flag !== undefined) used.add(parseNum(c.flag));
+  for (const a of ((S.config.battle || {}).add || [])) if (a.flag !== undefined) used.add(parseNum(a.flag));
+  for (let f = 0xE00; f < 0xF00; f++) if (!used.has(f)) return '0x' + f.toString(16).toUpperCase();
+  return '0xE00';
+}
+function itemSelect(id, v) {
+  const cur = v === undefined ? -1 : parseNum(v);
+  return `<select id="${id}"><option value="">(none)</option>${(S.items || []).map((it) => `<option value="0x${it.id.toString(16).toUpperCase()}" ${it.id === cur ? 'selected' : ''}>${esc(it.name)} (${it.id.toString(16)})</option>`).join('')}</select>`;
+}
+function chestInspector(box) {
+  const ch = chestList().find((c) => (S.selChest.base !== undefined ? c.base === S.selChest.base : c.base === undefined && c.k === S.selChest.k));
+  if (!ch) { S.selChest = null; box.innerHTML = ''; return; }
+  const gold = ch.gold !== undefined;
+  box.innerHTML = `<span class="title">${ch.base !== undefined ? 'Chest of the map (id ' + ch.base + ')' : 'New chest'}</span>
+    <span class="dim">cell ${ch.x},${ch.z}; examined (rooms) or searched (battles) from the next cell; its flag keeps it open</span>
+    <label>holds <select id="chKind"><option value="item" ${gold ? '' : 'selected'}>an item</option><option value="gold" ${gold ? 'selected' : ''}>gold</option></select></label>
+    <label id="chItemL" style="${gold ? 'display:none' : ''}">item ${itemSelect('chItem', ch.item)}</label>
+    <label id="chGoldL" style="${gold ? '' : 'display:none'}">gold <input id="chGold" type="number" min="1" max="65535" value="${gold ? parseNum(ch.gold) : 100}"></label>
+    <label>flag <input id="chFlag" value="${esc(ch.flag !== undefined ? String(ch.flag) : '')}" style="width:70px"> <span class="dim">(set when opened; 0xE00-0xEFF are free)</span></label>
+    <label>front faces <select id="chFace">${FACINGS.map(([v, n]) => `<option value="${v}" ${v === ch.facing ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label><input type="checkbox" id="chLock" ${ch.locked ? 'checked' : ''}> locked <span class="dim">(only monsters open it, as S3's thieves)</span></label>
+    <label>X <input id="chX" type="number" min="1" max="62" value="${ch.x}"></label><label>Z <input id="chZ" type="number" min="1" max="62" value="${ch.z}"></label>
+    ${ch.base !== undefined ? `<label><input type="checkbox" id="chRem" ${ch.removed ? 'checked' : ''}> take it away</label>` : '<button id="chDel">Remove</button>'}`;
+  const upd = () => {
+    const e = chestCfg(ch), isGold = $('chKind').value === 'gold';
+    $('chItemL').style.display = isGold ? 'none' : ''; $('chGoldL').style.display = isGold ? '' : 'none';
+    if (isGold) { e.gold = +$('chGold').value; delete e.item; } else { if ($('chItem').value) e.item = $('chItem').value; else delete e.item; delete e.gold; }
+    e.flag = $('chFlag').value.trim() || undefined; if (e.flag === undefined) delete e.flag;
+    e.facing = $('chFace').value; if ($('chLock').checked) e.locked = true; else if (ch.base !== undefined && ch.locked) e.locked = false; else delete e.locked;
+    if (+$('chX').value !== ch.x || +$('chZ').value !== ch.z) { e.x = +$('chX').value; e.z = +$('chZ').value; }
+    if ($('chRem')) { if ($('chRem').checked) e.remove = true; else delete e.remove; }
+    chestsChanged(); drawMap();
+  };
+  for (const id of ['chKind', 'chItem', 'chGold', 'chFlag', 'chFace', 'chLock', 'chX', 'chZ', 'chRem']) if ($(id)) $(id).onchange = upd;
+  if ($('chDel')) $('chDel').onclick = () => { S.config.chests.splice(ch.k, 1); S.selChest = null; chestsChanged(); inspector(); drawMap(); };
 }
 
 function arrowHead(c, x0, y0, x1, y1) {
@@ -844,8 +960,11 @@ map.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   hideMenu();
   const slt = slotAt(sx, sy);
-  if (slt) { S.selSlot = slt; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { slot: slt }; return; }
+  if (slt) { S.selSlot = slt; S.selChest = null; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { slot: slt }; return; }
   S.selSlot = null;
+  const cht = chestAt(sx, sy);
+  if (cht) { S.selChest = { base: cht.base, k: cht.k }; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { chest: cht }; return; }
+  S.selChest = null;
   const k = keyAt(sx, sy);
   const i = actorAt(sx, sy);
   const en = !k && ownEntries() && $('layEntries').checked ? entryAt(sx, sy) : null;
@@ -868,6 +987,9 @@ window.addEventListener('mousemove', (e) => {
   } else if (drag.slot) {
     const [cx, cz] = imgToCell(...toImg(sx, sy));
     moveSlot(drag.slot, cx, cz); drag.moved = true; drawMap();
+  } else if (drag.chest) {
+    const [cx, cz] = imgToCell(...toImg(sx, sy));
+    if (Math.round(cx) !== drag.chest.x || Math.round(cz) !== drag.chest.z) { moveChest(drag.chest, cx, cz); S.selChest.k = drag.chest.k; drag.moved = true; drawMap(); }
   } else if (drag.entry !== undefined) {
     let [cx, cz] = imgToCell(...toImg(sx, sy));
     if (!e.altKey) { cx = Math.round(cx * 2) / 2; cz = Math.round(cz * 2) / 2; }
@@ -884,7 +1006,7 @@ window.addEventListener('mousemove', (e) => {
 });
 window.addEventListener('mouseup', () => {
   if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
-  if (drag && drag.slot && drag.moved) inspector();
+  if (drag && (drag.slot || drag.chest) && drag.moved) inspector();
   drag = null;
 });
 map.addEventListener('dblclick', (e) => {
@@ -904,6 +1026,7 @@ const ANGLES = [['north', 0x0000], ['east', 0x4000], ['south', 0x8000], ['west',
 function inspector() {
   const box = $('inspector');
   if (S.selSlot && S.battle) { slotInspector(box); return; }
+  if (S.selChest) { chestInspector(box); return; }
   if (S.selEntry != null && ownEntries()) {
     const en = S.config.entries.find((x) => parseNum(x.id) === S.selEntry);
     if (en) {
@@ -974,6 +1097,26 @@ function inspector() {
   $('iDel').onclick = () => { S.config.actors.splice(S.sel, 1); S.sel = -1; S.dirty = true; inspector(); scheduleParse(); };
 }
 
+$('btnAddChest').onclick = () => {
+  const [x, z] = S.lastCell || (S.base.entries[0] ? [Math.round(S.base.entries[0].x), Math.round(S.base.entries[0].z) - 2] : [32, 32]);
+  S.config.chests = S.config.chests || [];
+  const it = (S.items || []).find((i) => /herb|seed/i.test(i.name)) || (S.items || [])[1];
+  S.config.chests.push({ x: Math.round(x), z: Math.round(z), item: it ? '0x' + it.id.toString(16).toUpperCase() : '0x5A', flag: nextFlag(), facing: '-z' });
+  S.selChest = { k: S.config.chests.length - 1 }; S.selSlot = null; $('layChests').checked = true;
+  chestsChanged(); inspector(); drawMap();
+  status('added a chest where you last double-clicked: drag it, pick its item in the inspector');
+};
+$('btnAddBarrel').onclick = () => {
+  const bm = (S.bankMons && S.bankMons.monsters) || [], br = bm.find((m) => m.id === 0x5F);
+  if (!br) { status('the bank has no barrel: add "S3:0x5F" (or S1\'s Barrel) to its monsters on the Monsters page', 'err'); return; }
+  const t = slotTables().find((x) => x.slots.some((sl) => sl.id >= 0 && sl.id !== 0x5B)) || slotTables()[0];
+  const [x, z] = S.lastCell || [32, 32];
+  const b = S.config.battle; b.add = b.add || [];
+  b.add.push({ table: t.table, monster: br.spec, x: Math.round(x), y: Math.round(z), flag: nextFlag() });
+  S.selSlot = { t: t.table, slot: 'add' + (b.add.length - 1), sl: { added: b.add.length - 1, slot: 'add' + (b.add.length - 1) } }; S.selChest = null;
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); inspector(); drawMap();
+  status('added a barrel where you last double-clicked: give it an item in the inspector');
+};
 $('btnAddEntry').onclick = () => {
   if (!ownEntries()) { status('this scene uses its room\'s arrival points (a scene made on a map has its own)', 'err'); return; }
   const [x, z] = S.lastCell || [S.base.entries[0].x + 1, S.base.entries[0].z];
@@ -1184,7 +1327,7 @@ for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-rtab]')) x.classList.toggle('on', x === b);
   for (const t of ['script', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
 };
-for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels']) $(id).onchange = drawMap;
+for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels', 'layChests']) $(id).onchange = drawMap;
 $('btnFit').onclick = fitMap;
 
 // game preview

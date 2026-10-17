@@ -71,6 +71,20 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - **Settings**: scene number, room, music (by name, docs/MUSIC_IDS.csv), place (the location, which
   decides the place-name banner), test only.
 
+## Objects: chests and barrels (build 79)
+
+- **Chests** (any scene): the map shows the base map's chests (brown) and the scene's (light brown)
+  with what they hold; the arrow is the side their front faces. **+ Chest** adds one where you last
+  double-clicked (the next free flag from 0xE00); drag to move. The inspector picks the item (the
+  merged item table) or gold, the flag, the facing, locked (only monsters open it) and the cell; a
+  base chest can be taken away. The "chests" box hides the layer. In the game, rooms open a chest
+  with the field menu's INSPECT facing it, battles with the command menu's INSPECT from the next cell.
+- **Barrels** (battle scenes): **+ Barrel** adds the bank's barrel (monster 0x5F; add "S3:0x5F" or S1's
+  Barrel to the bank first) with a flag; the inspector gives it an item. Added monsters can hold an
+  item too.
+- Changing a base chest writes `{"base": id, ...}` into scene.json; the build gives the scene its own
+  copy of the map with the cells (scenes/README.md "Chests and map edits").
+
 ## Maps (`/maps`)
 
 Every map (MPD) of the four discs: 98 S3, 109 S1, 119 S2, 15 PD (341; 332 are on the merged disc). A

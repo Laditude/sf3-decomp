@@ -181,6 +181,19 @@ class Disc:
                     info['entries'].append({'id': eid, 'flag': flag, 'x': x / 32 - 0.5, 'y': y, 'z': z / 32 - 0.5,
                                             'angle': ang})
                     a += 16
+        # the base map's chests (talk entries 0x0013nnnn: tools/scenes/build_scenes.py plan_chests); their cells
+        # are the map's event-grid cells 0x30 | id
+        info['chests'] = []
+        if len(x1) > 0x40 and rl(B) == 0xD001402B and B <= rl(B + 0x0C) < B + len(x1):
+            a = rl(B + 0x0C)
+            while a - B + 12 <= len(x1) and rl(a) != 0xFFFF0000:
+                k, cond, act = rl(a), struct.unpack_from('>H', x1, a - B + 4)[0], rl(a + 8)
+                if (k >> 16) & 0xFFF == build_scenes.CHEST_KIND:
+                    c = {'id': k & 0xFFFF, 'facing': k >> 30, 'flag': cond, 'locked': bool(act & 0x000F0000)}
+                    if act >> 24 == 2: c['gold'] = act & 0xFFFF
+                    else: c['item'] = act & 0xFFFF
+                    info['chests'].append(c)
+                a += 12
         self.base_cache[(bank, n)] = info
         return info
 
@@ -560,6 +573,33 @@ MONSTERS = Monsters()
 def scene_dir(name):
     if not NAME_RE.fullmatch(name): raise ValueError(f'bad scene name {name!r}')
     return os.path.join(SCENES, name)
+
+
+_ITEMS = []
+def item_list():
+    """the merged item table's names (tools/items/export_items.py sf3_items), for chests and held items"""
+    if not _ITEMS:
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'items')); import export_items
+        names = export_items.sf3_items(WORK, None)[1]
+        _ITEMS.extend({'id': i, 'name': n} for i, n in sorted(names.items()) if n)
+    return _ITEMS
+
+
+def bank_flags(bank):
+    """the chest and barrel flags the bank's scenes use (scene.json "chests", battle "add" "flag") and the next
+    free one in 0xE00-0xEFF (free in S3; tools/scenes/build_scenes.py)"""
+    used = {}
+    for d in sorted(os.listdir(SCENES)):
+        p = os.path.join(SCENES, d, 'scene.json')
+        if not os.path.exists(p): continue
+        cfg = json.load(open(p, encoding='utf-8'))
+        if int(str(cfg.get('bank', 0)), 0) != bank: continue
+        for c in cfg.get('chests', []):
+            if 'flag' in c: used.setdefault(int(str(c['flag']), 0), []).append(d)
+        for a_ in (cfg.get('battle') or {}).get('add', []):
+            if 'flag' in a_: used.setdefault(int(str(a_['flag']), 0), []).append(d)
+    nxt = next((f for f in range(0xE00, 0xF00) if f not in used), None)
+    return {'used': {f'0x{f:X}': v for f, v in sorted(used.items())}, 'next': nxt}
 
 
 def list_scenes():
@@ -1035,6 +1075,9 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/battle/(\d)/(\d+)', p)
             if m: return self.send(200, battle_info(int(m.group(2)), int(m.group(1))))
             if p == '/api/music': return self.send(200, music_list())
+            if p == '/api/items': return self.send(200, item_list())
+            m = re.fullmatch(r'/api/flags/(\d)', p)
+            if m: return self.send(200, bank_flags(int(m.group(1))))
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m: return self.send(200, read_scene(m.group(1)))
             m = re.fullmatch(r'/api/base/(?:(\d)/)?(\d+)', p)
