@@ -350,18 +350,25 @@ class Preview:
             img = os.path.join(WORK, 'images', 'editor')
             if rebuild or not os.path.exists(img + '.cue'):
                 self.status = 'building'
-                self.say('building the test image (scenes, sf3x, image) ...')
-                cmd = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'build_unified.py'), WORK, img, '--test-roster',
-                       '--debug-patch', os.path.join(WIZARD, 'Patches', 'Enable Debug Mode', 'GS-9203'),
-                       '--steps', 'scenes,sf3x,image']
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=ROOT,
-                                     encoding='utf-8', errors='replace')
-                for line in p.stdout:
-                    line = line.rstrip()
-                    if line: self.say(line[:300])
-                    if self.stop_req: p.kill(); self.status = 'stopped'; return
-                if p.wait():
-                    self.status = 'build failed'; return
+                # quick: compile the scenes, and when the scene table is as the image's, patch the scene
+                # files into the image in place (seconds); else the whole image (scenes, sf3x, image)
+                full = not os.path.exists(img + '.cue') or not os.path.exists(self.SNAP)
+                if not full:
+                    self.say('compiling the scenes ...')
+                    if not self.build_steps(img, 'scenes'): return
+                    full = self.snapshot() != json.load(open(self.SNAP, encoding='utf-8'))
+                    if full: self.say('the scene table changed: the whole image is rebuilt')
+                    else:
+                        mod = os.path.join(WORK, 'scenes', 'mod')
+                        files = {f.upper(): open(os.path.join(mod, f), 'rb').read() for f in os.listdir(mod)
+                                 if f.upper().endswith('.BIN')}
+                        import quick_patch
+                        if quick_patch.quick_patch(img + '.cue', files, log=self.say): self.say('image patched in place')
+                        else: full = True; self.say('rebuilding the whole image ...')
+                if full:
+                    self.say('building the test image (scenes, sf3x, image; about 2.5 minutes) ...')
+                    if not self.build_steps(img, 'scenes,sf3x,image'): return
+                    json.dump(self.snapshot(), open(self.SNAP, 'w', encoding='utf-8'))
             self.status = 'booting'
             self.say(f'playing scene {scene} entry {entry} ...')
             from libretro_host import Host
@@ -397,6 +404,29 @@ class Preview:
         except Exception:
             self.status = 'error'
             self.say(traceback.format_exc())
+
+    SNAP = property(lambda self: os.path.join(cache_dir(), 'editor_image_scenes.json'))
+
+    def snapshot(self):
+        """what the image's SF3X build took from the compiled scenes: the rows and the DFR edits"""
+        out = os.path.join(WORK, 'scenes')
+        mod = os.path.join(out, 'mod')
+        dfr = {f: open(os.path.join(mod, f), encoding='utf-8').read() for f in sorted(os.listdir(mod)) if f.upper().endswith('.DFR')}
+        return {'rows': json.load(open(os.path.join(out, 'scenes.json'), encoding='utf-8')), 'dfr': dfr}
+
+    def build_steps(self, img, steps):
+        """tools/build_unified.py with these steps; its output to the log. False when it failed or stopped"""
+        cmd = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'build_unified.py'), WORK, img, '--test-roster',
+               '--debug-patch', os.path.join(WIZARD, 'Patches', 'Enable Debug Mode', 'GS-9203'), '--steps', steps]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=ROOT,
+                             encoding='utf-8', errors='replace')
+        for line in p.stdout:
+            line = line.rstrip()
+            if line: self.say(line[:300])
+            if self.stop_req: p.kill(); self.status = 'stopped'; return False
+        if p.wait():
+            self.status = 'build failed'; return False
+        return True
 
     def encode(self, h):
         from PIL import Image
@@ -503,14 +533,33 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(400, {'error': str(ex)})
 
 
+class Server(ThreadingHTTPServer):
+    # Windows: SO_REUSEADDR (http.server's default) lets a second editor bind the same port; refuse instead
+    allow_reuse_address = os.name != 'nt'
+    daemon_threads = True
+
+
 def main():
     global WORK
     ap = argparse.ArgumentParser()
     ap.add_argument('--port', type=int, default=8723); ap.add_argument('--work', default=WORK)
+    ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
     a = ap.parse_args()
     WORK = a.work
-    srv = ThreadingHTTPServer(('127.0.0.1', a.port), Handler)
-    print(f'SF3Sync scene editor: http://localhost:{a.port}  (Ctrl+C stops)')
+    url = f'http://localhost:{a.port}'
+    import webbrowser, urllib.request
+    try:
+        srv = Server(('127.0.0.1', a.port), Handler)
+    except OSError:
+        try:                                     # already running (another window): just open it
+            urllib.request.urlopen(url + '/api/scenes', timeout=3).read()
+            print(f'The scene editor is already running: {url}')
+            if not a.no_browser: webbrowser.open(url)
+            return
+        except Exception:
+            raise SystemExit(f'Port {a.port} is taken by another program: try --port {a.port + 1}')
+    print(f'SF3Sync scene editor: {url}  (keep this window open; Ctrl+C or closing it stops the editor)')
+    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (url,)).start()
     srv.serve_forever()
 
 

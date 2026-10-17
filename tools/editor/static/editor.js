@@ -8,6 +8,7 @@ const S = {
   ev: null, sel: -1, view: { zoom: 1, px: 0, py: 0 }, t: 0, playing: false, sched: null, dirty: false,
   lastCell: null, entry: null, flags: {}, game: { seq: -1, timer: null },
   cast: [], castById: {}, tierSel: {}, leader: 7, faces: {},
+  who: null, followEnd: false,
 };
 const UNIT = 32;
 const FRAMES = { walk: 16, run: 8 };
@@ -294,6 +295,7 @@ function angleTo(from, to) {
 
 function rebuildSchedule() {
   S.sched = schedule(S.ev);
+  if (S.followEnd) { S.t = S.sched.total; S.followEnd = false; }   // after a map direction: show where it ends
   if (S.t > S.sched.total) S.t = S.sched.total;
   drawTimeline(); drawMap();
 }
@@ -543,7 +545,7 @@ function drawMap() {
     const fx = st.fx[k];
     if (fx === 'hop') sy -= r * 0.8;
     const col = kind === 'scene' ? '#e8c46a' : kind === 'leader' ? '#5ea0ff' : '#9aa6c2';
-    const sel = kind === 'scene' && (S.config.actors[S.sel] || {}).name === st.label[k];
+    const sel = k === S.who;
     c.globalAlpha = fx === 'vanish' ? 0.4 : 1;
     c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(sx, sy + r * 0.7, r, r * 0.4, 0, 0, 7); c.fill();
     c.fillStyle = col; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 2;
@@ -632,20 +634,31 @@ map.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 function actorAt(sx, sy) {
+  const k = keyAt(sx, sy);
+  return k && k.startsWith('S:') ? (S.config.actors || []).findIndex((a) => 'S:' + a.name === k) : -1;
+}
+
+// the actor under a screen point (scene actors first, then the leader, then the room's people)
+function keyAt(sx, sy) {
   const ppc = pxPerCell(); const r = Math.max(9, Math.min(18, ppc * 0.5));
   const { st } = stateAt(S.t);
-  for (let i = (S.config.actors || []).length - 1; i >= 0; i--) {
-    const k = 'S:' + S.config.actors[i].name; if (!st.pos[k]) continue;
+  const keys = Object.keys(st.pos).filter((k) => st.vis[k] && (st.kind[k] !== 'base' || $('layBase').checked))
+    .sort((a, b) => ({ scene: 0, leader: 1, base: 2 })[st.kind[a]] - ({ scene: 0, leader: 1, base: 2 })[st.kind[b]]);
+  for (const k of keys) {
     const [x, y] = cellScreen(st.pos[k].x, st.pos[k].z);
-    if (Math.hypot(x - sx, y - sy) <= r) return i;
+    if (Math.hypot(x - sx, y - sy) <= r) return k;
   }
-  return -1;
+  return null;
 }
 
 map.addEventListener('mousedown', (e) => {
   const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  if (e.button !== 0) return;
+  hideMenu();
+  const k = keyAt(sx, sy);
   const i = actorAt(sx, sy);
-  if (i >= 0) { S.sel = i; inspector(); drag = { actor: i }; }
+  if (k) { S.who = k; S.sel = i; inspector(); }
+  if (i >= 0) drag = { actor: i };
   else drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py };
   drawMap();
 });
@@ -684,8 +697,24 @@ const ANGLES = [['north', 0x0000], ['east', 0x4000], ['south', 0x8000], ['west',
 function inspector() {
   const box = $('inspector');
   const a = (S.config.actors || [])[S.sel];
+  if (!a && S.who === 'L') {
+    const e = S.castById[S.leader];
+    box.innerHTML = `<span class="title">Leader</span><span class="dim">${e ? esc(e.name) + ' in the preview (the scenario decides in the game).' : ''}
+      Right-click the map for directions; the snippet buttons write <b>Leader</b> lines.</span>`;
+    return;
+  }
+  if (!a && S.who && S.who.startsWith('A:')) {
+    const id = +S.who.slice(2); const b = S.base.actors.find((x) => x.id === id);
+    const nm = castNameOf(id);
+    box.innerHTML = `<span class="title">Room person</span><span>${esc(b ? b.label : S.who)}</span>` +
+      (nm ? `<span class="dim">in the script as <b>${esc(nm)}</b></span>` :
+        `<button id="iNameIt" title="Adds a cast line so the script can name them">Name in script...</button>`) +
+      `<span class="dim">Right-click the map for directions.</span>`;
+    if (!nm) $('iNameIt').onclick = () => { const n = whoName(S.who, true); if (n) { status(`${n} = actor ${id}`); inspector(); } };
+    return;
+  }
   if (!a) {
-    box.innerHTML = `<span class="dim">Click a gold actor to edit it, drag it to move it. Double-click the map to put a cell's X,Z in the script (Shift: half cells).</span>`;
+    box.innerHTML = `<span class="dim">Click someone on the map to direct them (right-click for walks, turns, camera), drag a gold actor to move it, double-click to put a cell's X,Z in the script (Shift: half cells).</span>`;
     return;
   }
   const ang = parseNum(a.angle || 0);
@@ -891,7 +920,7 @@ function showGameTab() { document.querySelector('[data-tab="game"]').click(); }
 $('btnRun').onclick = async () => {
   try {
     await save(); showGameTab();
-    $('gameMsg').textContent = $('gRebuild').checked ? 'Building the test image (about 2-3 minutes) ...' : 'Starting ...';
+    $('gameMsg').textContent = $('gRebuild').checked ? 'Compiling (seconds; the first time, or after a new scene or room, the whole test image: about 2.5 minutes) ...' : 'Starting ...';
     await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked });
     S.game.seq = -1; pollGame();
   } catch (e) { status(e.message, 'err'); }
@@ -1182,6 +1211,171 @@ mapWrap.addEventListener('drop', (ev) => {
   const [cx, cz] = imgToCell(...toImg(ev.clientX - r.left, ev.clientY - r.top));
   dropOnMap(d, Math.round(cx), Math.round(cz));
 });
+
+// ------------------------------------------------------------------------------------------------
+// directing on the map: right-click a cell or an actor for directions for the selected actor (S.who),
+// written into the script below the cursor; the snippet bar writes templates for them
+
+// a room person's cast name (cast X = actor N), if the script has one
+function castNameOf(id) {
+  const c = (S.parse && S.parse.cast) || {};
+  for (const [k, v] of Object.entries(c)) if (v.kind === 'actor' && v.value === id) return v.name;
+  return null;
+}
+
+// the name the script uses for a state key; a room person gets a cast line (asks for a name)
+function whoName(k, create) {
+  if (!k) return null;
+  if (k === 'L') return 'Leader';
+  if (k.startsWith('S:')) return k.slice(2);
+  if (k.startsWith('A:')) {
+    const id = +k.slice(2);
+    const have = castNameOf(id); if (have) return have;
+    if (!create) return null;
+    const b = S.base.actors.find((x) => x.id === id);
+    let nm = prompt(`A name for ${b ? b.label : 'actor ' + id} in the script:`, b && b.code <= 59 && S.castById[b.code] ? S.castById[b.code].name : 'Npc' + id);
+    if (!nm) return null;
+    nm = nm.trim().replace(/[^\w' -]/g, '');
+    const cd = $('code'); const lines = cd.value.split('\n'); let i = 0;
+    while (i < lines.length && (/^\s*#/.test(lines[i]) || /^(define|cast)\b/.test(lines[i]) || !lines[i].trim())) i++;
+    lines.splice(i, 0, `cast ${nm} = actor ${id}`);
+    cd.value = lines.join('\n'); edited();
+    S.parse.cast = S.parse.cast || {}; S.parse.cast[nm.toLowerCase()] = { kind: 'actor', value: id, name: nm };
+    return nm;
+  }
+  return null;
+}
+
+// the indent a statement takes on line L (0-based), as the statement above it
+function indentAt(lines, L) {
+  for (let k = L - 1; k >= 0; k--) {
+    const t = lines[k]; const st = t.trim();
+    if (!st || st.startsWith('#')) continue;
+    const i0 = t.match(/^\s*/)[0];
+    if (!i0) return /:\s*$/.test(st) ? '  ' : '  ';
+    if (isSpeech(t) || /^(\[|\$)/.test(st)) return i0;
+    if (/:\s*$/.test(st)) return i0 + '  ';
+    if (KW.has(st.split(/[\s:]/)[0].toLowerCase())) return i0;
+    // a message's continuation line: the message's own indent
+    for (let j = k - 1; j >= 0; j--) {
+      const u = lines[j]; if (!u.trim()) continue;
+      const ui = u.match(/^\s*/)[0];
+      if (ui.length < i0.length) return isSpeech(u) ? ui : i0;
+    }
+    return i0;
+  }
+  return '  ';
+}
+
+// insert statement lines after the cursor's line (after the message it belongs to), cursor at the end
+// of the last; `select` = [start, end] inside the first line to select (a placeholder to type over)
+function insertStatement(texts, select) {
+  const cd = $('code'); const lines = cd.value.split('\n');
+  let L = caretLine();                                  // 1-based line of the cursor = 0-based index after it
+  if (L > 0 && isSpeech(lines[L - 1])) {                 // after the whole message (its continuation lines)
+    const ind = lines[L - 1].match(/^\s*/)[0].length;
+    while (L < lines.length && (lines[L].trim() === '' ? (L + 1 < lines.length && lines[L + 1].match(/^\s*/)[0].length > ind && lines[L + 1].trim()) : lines[L].match(/^\s*/)[0].length > ind)) L++;
+  }
+  if (L > 0 && !lines[L - 1].trim() && L - 1 < lines.length) L--;   // fill an empty line
+  const ind = indentAt(lines, L);
+  const add = (Array.isArray(texts) ? texts : [texts]).map((t) => t.replace(/^/gm, ind));
+  const block = add.join('\n').split('\n');
+  if (L < lines.length && !lines[L].trim()) lines.splice(L, 1, ...block); else lines.splice(L, 0, ...block);
+  cd.value = lines.join('\n');
+  let pos = 0; for (let i = 0; i < L; i++) pos += lines[i].length + 1;
+  if (select) cd.setSelectionRange(pos + ind.length + select[0], pos + ind.length + select[1]);
+  else { const end = pos + block.join('\n').length; cd.setSelectionRange(end, end); }
+  cd.focus();
+  S.followEnd = true;
+  edited();
+}
+
+const DIRNAMES = [['north', 0], ['east', 0x4000], ['south', 0x8000], ['west', 0xC000]];
+function compass(from, to) {
+  const a = angleTo(from, to); let best = DIRNAMES[0];
+  for (const d of DIRNAMES) { const diff = Math.min(Math.abs(a - d[1]), 65536 - Math.abs(a - d[1])); if (diff < Math.min(Math.abs(a - best[1]), 65536 - Math.abs(a - best[1]))) best = d; }
+  return best[0];
+}
+
+let menuEl = null;
+function hideMenu() { if (menuEl) { menuEl.remove(); menuEl = null; } }
+function showMenu(x, y, items) {
+  hideMenu();
+  menuEl = document.createElement('div'); menuEl.className = 'ctxmenu';
+  for (const it of items) {
+    if (!it) { menuEl.appendChild(Object.assign(document.createElement('hr'), {})); continue; }
+    const b = document.createElement('div'); b.className = 'item' + (it.dim ? ' dim' : ''); b.innerHTML = it.label;
+    if (!it.dim) b.onclick = () => { hideMenu(); it.run(); };
+    menuEl.appendChild(b);
+  }
+  document.body.appendChild(menuEl);
+  const r = menuEl.getBoundingClientRect();
+  menuEl.style.left = Math.min(x, innerWidth - r.width - 4) + 'px'; menuEl.style.top = Math.min(y, innerHeight - r.height - 4) + 'px';
+}
+window.addEventListener('mousedown', (e) => { if (menuEl && !menuEl.contains(e.target)) hideMenu(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideMenu(); });
+
+map.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  const [fx, fz] = imgToCell(...toImg(sx, sy));
+  const cx = e.shiftKey ? Math.round(fx * 2) / 2 : Math.round(fx), cz = e.shiftKey ? Math.round(fz * 2) / 2 : Math.round(fz);
+  const { st } = stateAt(S.t);
+  const target = keyAt(sx, sy);
+  const who = S.who && st.pos[S.who] ? S.who : null;
+  const W = who ? esc(st.label[who] || who) : null;
+  const items = [];
+  const say = (t) => () => { const n = whoName(who, true); if (n) insertStatement(t(n)); };
+  if (!who) items.push({ label: 'Click someone on the map first (left click), then right-click where they go.', dim: true });
+  if (target && target !== who) {
+    const T = esc(st.label[target] || target);
+    const tn = () => whoName(target, true);
+    if (who) {
+      items.push({ label: `<b>${W}</b> walks up to <b>${T}</b>`, run: () => { const n = whoName(who, true), m = tn(); if (n && m) insertStatement(`[${n} walks up to ${m}]`); } });
+      items.push({ label: `<b>${W}</b> turns to <b>${T}</b>`, run: () => { const n = whoName(who, true), m = tn(); if (n && m) insertStatement(`[${n} turns to ${m}]`); } });
+      items.push({ label: `<b>${W}</b> and <b>${T}</b> face each other`, run: () => { const n = whoName(who, true), m = tn(); if (n && m) insertStatement(`[${n} and ${m} face each other]`); } });
+    }
+    items.push({ label: `camera follows <b>${T}</b>`, run: () => { const m = tn(); if (m) insertStatement(`[camera follows ${m}]`); } });
+    items.push({ label: `<b>${T}</b> says...`, run: () => { const m = tn(); if (m) insertStatement(`${m}: `); } });
+    items.push(null);
+  }
+  if (who) {
+    const from = st.pos[who];
+    items.push({ label: `<b>${W}</b> walks to ${cx},${cz}`, run: say((n) => `[${n} walks to ${cx},${cz}]`) });
+    items.push({ label: `<b>${W}</b> runs to ${cx},${cz}`, run: say((n) => `[${n} runs to ${cx},${cz}]`) });
+    items.push({ label: `<b>${W}</b> faces ${compass(from, { x: cx, z: cz })} (toward here)`, run: say((n) => `[${n} faces ${compass(from, { x: cx, z: cz })}]`) });
+    items.push({ label: `<b>${W}</b> appears at ${cx},${cz}`, run: say((n) => `[${n} appears at ${cx},${cz}]`) });
+    items.push(null);
+  }
+  items.push({ label: `camera pans to ${cx},${cz}`, run: () => insertStatement(`[camera pans to ${cx},${cz}]`) });
+  items.push({ label: `put ${cx},${cz} at the cursor`, run: () => insertAtCaret(`${cx},${cz}`) });
+  showMenu(e.clientX, e.clientY, items);
+});
+
+// the snippet bar: templates for the selected actor (a placeholder selected to type over)
+function snippet(kind) {
+  const { st } = stateAt(S.t);
+  const n = whoName(S.who, true) || 'Name';
+  const T = {
+    say: [`${n}: `, null],
+    walk: [`[${n} walks to X,Z]`, [n.length + 11, n.length + 14]],
+    turn: [`[${n} turns to Leader]`, [n.length + 11, n.length + 17]],
+    face: [`[${n} faces north]`, [n.length + 8, n.length + 13]],
+    nod: [`[${n} nods]`, null],
+    emote: [`[${n} emotes 0]`, [n.length + 9, n.length + 10]],
+    wait: ['[wait 30]', [6, 8]],
+    camera: [`[camera follows ${n}]`, null],
+    together: [['together:', `  [${n} walks to X,Z]`, '  [camera pans to X,Z]'], null],
+    ifflag: [['if flag F:', '  ', 'else:', '  '], [8, 9]],
+    ask: [['ask:', '  yes:', `    ${n}: `, '  no:', `    ${n}: `], null],
+    join: [`[${n} joins]`, null],
+    give: ['[give 0x00]', [6, 10]],
+    flag: ['[set flag F]', [10, 11]],
+    goto: ['[go to scene S entry E]', [13, 14]],
+  }[kind];
+  insertStatement(T[0], T[1]);
+}
+for (const b of document.querySelectorAll('[data-snip]')) b.onclick = () => snippet(b.dataset.snip);
 
 loadCast().catch((e) => status('cast: ' + e.message, 'err'));
 loadScenes().catch((e) => status(e.message, 'err'));

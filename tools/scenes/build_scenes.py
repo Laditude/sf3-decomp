@@ -316,6 +316,13 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     return row, bytes(x1), x5data, patches
 
 
+def spare(data, limit):
+    """the file padded with zeros to its sector's end plus 4 KB (within what its RAM area allows), so the
+    scene editor can patch a grown scene into an existing test image in place (tools/disc/quick_patch.py)"""
+    n = min(((len(data) + 0x7FF) & ~0x7FF) + 0x1000, limit)
+    return bytes(data) + bytes(max(0, n - len(data)))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out'); ap.add_argument('--base-count', type=int); ap.add_argument('--only')
@@ -348,7 +355,7 @@ def main():
     for f in os.listdir(mod): os.remove(os.path.join(mod, f))
     out_files = {}
     for sc, row, x1, x5 in built:
-        out_files[f'_ZS{sc:04X}.BIN'] = x1; out_files[f'_ZT{sc:04X}.BIN'] = x5
+        out_files[f'_ZS{sc:04X}.BIN'] = spare(x1, LIMIT - B); out_files[f'_ZT{sc:04X}.BIN'] = spare(x5, x5lib.X5_RAM_LIMIT)
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
     for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
     for fn, ps in dfr.items():                   # edits of the game's own scene files (wizard DFR format)

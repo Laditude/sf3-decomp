@@ -4,9 +4,11 @@ A local web app for the compiled scenes under `scenes/` (the event compiler, `SC
 `scenes/README.md`). It edits the same files the build reads, so everything stays in git and builds
 without it.
 
-    python tools/editor/server.py [--port 8723] [--work WORK]
+    scene_editor.bat                     (in the repo folder; or SF3Sync\Scene Editor.bat)
+    python tools/editor/server.py [--port 8723] [--work WORK] [--no-browser]
 
-then open http://localhost:8723. Python with PIL (run it without `-I`: PIL is in the user site).
+It opens http://localhost:8723 in the browser; keep its window open while editing. Started again
+while it runs, it just opens the page. Python with PIL (run it without `-I`: PIL is in the user site).
 The server reads base rooms from your Scenario 3 disc (`tools/text/x5lib.py DISCS`) and keeps map
 renders and preview frames under `WORK/editor_cache` (game data never goes in the repo).
 
@@ -35,15 +37,28 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
   `X,Z` in the script at the cursor (Shift: half cells). The inspector edits the selected actor (name,
   sprite, X, Z, facing). "start at entry" picks where the leader stands for the preview.
 - **Script** (right): `script.sfs` with highlighting, line numbers, problems (click to jump). Tabs show
-  the generated C, the messages as pages, and scene.json.
+  the generated C, the messages as pages, and scene.json. The snippet bar above the script inserts a
+  line, walk, turn, face, nod, emote, wait, camera, together, if flag, yes/no, join, give, set flag or
+  go to, for the actor selected on the map, below the cursor (a placeholder selected to type over).
+- **Directing on the map**: click anyone (a scene actor, the leader, a room person) to direct them,
+  then right-click: on a cell, "walks / runs to X,Z", "faces <direction> (toward here)", "appears at",
+  "camera pans to"; on another actor, "walks up to", "turns to", "face each other", "camera follows",
+  "says...". The direction goes in below the cursor (after the message it is in) at the right indent,
+  and the timeline jumps to the end so the map shows where everyone ends up. A room person gets a
+  `cast Name = actor N` line the first time (you name them).
 - **Timeline** (bottom): the selected event's steps on lanes (talk, camera, each actor, other) with
   estimated timing; click a block to jump to its line, click anywhere to scrub. Play runs the
   schematic preview on the map (1-8x) with the message window typed out. `ask` takes the answer
   chosen in the bar; `if flag` takes the flags ticked in the bar.
 - **Check build** compiles the scene alone (`build_scenes.py --only`): compiler errors point at
   script lines (`#line`).
-- **Run in game** saves, rebuilds the test image (`tools/build_unified.py --steps scenes,sf3x,image`,
-  about 2.5 minutes, `WORK/images/editor`), upgrades the test save (`WORK/states/GS-9203_V1.001
+- **Run in game** saves and compiles the scenes (`tools/build_unified.py --steps scenes`); when the scene
+  table and the scenes' DFR edits are the same as the test image's (`WORK/editor_cache/editor_image_scenes.json`),
+  it patches the changed scene files into the image in place (`tools/disc/quick_patch.py`: their sectors
+  with EDC/ECC and directory sizes; build_scenes pads each compiled file to its sector's end plus 4 KB
+  so a grown script still fits): a few seconds. The first time, or after a new scene, room or row, it
+  rebuilds the whole test image (`--steps scenes,sf3x,image`, about 2.5 minutes, `WORK/images/editor`).
+  Then it upgrades the test save (`WORK/states/GS-9203_V1.001
   b10.state4`, an S3 field state) to it, warps to the scene at the chosen entry and streams the
   emulator's frames to the Game tab (about 20 a second; speed 1x/2x/4x/max). Auto-advance taps A
   every 40 frames while flag 0x116 (in a cutscene) is set; the pad buttons send presses.
@@ -130,7 +145,6 @@ event warn_guards:                   # a named event; others `call warn_guards`
   timing is an estimate (walking 16 frames a cell, 8 running; messages by length).
 - Base rooms are Scenario 3 rows only; S1/S2 rooms (ported banks) and battle scenes are next, then the
   battle editor and the campaign flowchart (`ROADMAP.md`).
-- Run in game rebuilds the whole test image; a scene-only fast path would cut the wait.
 - Room people (NPCs) have no portraits in the editor (their dialogue faces are KAO files, not decoded
   yet); roster characters can't stand on the map until they have field sprites.
 
