@@ -1,0 +1,30 @@
+# play_demo: a screenplay test. The veteran stops the leader at the door, walks ahead and asks.
+define F_DEMO = 0xFB0
+
+on enter:
+  if not flag F_DEMO:
+    [Veteran emotes 0]
+    Veteran: You there!{pause} Wait a moment.
+    [Veteran walks up to Leader]
+    [Veteran and Leader face each other]
+    Veteran: The guard captain asked me to show
+      you the way to the barracks.
+
+      Follow me, and stay close.
+    together:
+      [Veteran walks by 0,-3]
+      [camera pans to 19,37]
+    [Veteran turns to Leader]
+    Veteran: Well? Are you coming?
+    ask:
+      yes:
+        Veteran: Good.{pause} This way.
+      no:
+        Veteran: Suit yourself.
+        [Veteran jolts]
+    [camera follows Leader]
+    [set flag F_DEMO]
+
+talk to Veteran:
+  [Veteran turns to Leader]
+  Veteran: The barracks are just ahead.

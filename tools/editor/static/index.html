@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Scene Editor</title>
+<link rel="stylesheet" href="/static/editor.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand">SF3Sync <span>Scene Editor</span></div>
+  <select id="scenePick" title="Scene folder (scenes/)"></select>
+  <button id="btnNew" title="A new scene on an existing room">New scene</button>
+  <button id="btnSave" title="Save scene.json and script.sfs (Ctrl+S)">Save</button>
+  <button id="btnCheck" title="Compile the scene with sh-gcc (build_scenes.py --only)">Check build</button>
+  <button id="btnRun" class="accent" title="Rebuild the test image and play the scene in the emulator">Run in game</button>
+  <span id="status" class="status"></span>
+</header>
+
+<main id="main">
+  <section id="left" class="panel">
+    <div class="tabs">
+      <button data-tab="map" class="on">Map</button>
+      <button data-tab="game">Game</button>
+      <span class="spacer"></span>
+      <span id="cellInfo" class="mono dim"></span>
+    </div>
+    <div id="tab-map" class="tabbody on">
+      <div class="maptools">
+        <label><input type="checkbox" id="layBase" checked> room NPCs</label>
+        <label><input type="checkbox" id="layEntries" checked> arrivals</label>
+        <label><input type="checkbox" id="layEvents" checked> exits/events</label>
+        <label><input type="checkbox" id="layGrid"> grid</label>
+        <label><input type="checkbox" id="layModels" checked> buildings</label>
+        <span class="spacer"></span>
+        <label>start at entry <select id="entryPick"></select></label>
+        <button id="btnAddActor" title="Add an actor where you last double-clicked">+ Actor</button>
+        <button id="btnFit" title="Fit the map">Fit</button>
+      </div>
+      <div id="mapWrap">
+        <canvas id="map"></canvas>
+        <div id="dialog" class="dialog hidden"><div class="face" id="dlgFace"></div><div class="dlgbody"><div class="who" id="dlgWho"></div><div class="text" id="dlgText"></div></div></div>
+        <div id="mapNote" class="mapnote"></div>
+      </div>
+      <div id="inspector" class="inspector"></div>
+    </div>
+    <div id="tab-game" class="tabbody">
+      <div class="gametools">
+        <button id="gStop">Stop</button>
+        <label><input type="checkbox" id="gAuto" checked> auto-advance messages</label>
+        <label>speed <select id="gSpeed"><option value="1">1x</option><option value="2" selected>2x</option><option value="4">4x</option><option value="99">max</option></select></label>
+        <label><input type="checkbox" id="gRebuild" checked> rebuild first</label>
+        <span class="spacer"></span>
+        <span class="pad">
+          <button data-btn="UP">&#9650;</button><button data-btn="DOWN">&#9660;</button>
+          <button data-btn="LEFT">&#9664;</button><button data-btn="RIGHT">&#9654;</button>
+          <button data-btn="B" title="Saturn A (confirm)">A</button><button data-btn="A" title="Saturn B (cancel)">B</button>
+          <button data-btn="START">Start</button>
+        </span>
+      </div>
+      <div id="gameWrap"><img id="gameImg" alt=""><div id="gameMsg" class="mapnote">Run in game builds the test image and plays this scene from the test save.</div></div>
+      <pre id="gameLog" class="log"></pre>
+    </div>
+  </section>
+
+  <section id="right" class="panel">
+    <div class="tabs">
+      <button data-rtab="script" class="on">Script</button>
+      <button data-rtab="c">Generated C</button>
+      <button data-rtab="msgs">Messages</button>
+      <button data-rtab="cfg">scene.json</button>
+      <button data-rtab="help">Help</button>
+      <span class="spacer"></span>
+      <span id="parseInfo" class="dim"></span>
+    </div>
+    <div id="rtab-script" class="rtabbody on">
+      <div id="editor">
+        <div id="gutter" class="mono"></div>
+        <div id="codeWrap">
+          <pre id="hl" class="mono" aria-hidden="true"></pre>
+          <textarea id="code" class="mono" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        </div>
+      </div>
+      <div id="problems" class="problems"></div>
+    </div>
+    <div id="rtab-c" class="rtabbody"><pre id="cOut" class="mono view"></pre></div>
+    <div id="rtab-msgs" class="rtabbody"><div id="msgOut" class="view"></div></div>
+    <div id="rtab-cfg" class="rtabbody"><pre id="cfgOut" class="mono view"></pre></div>
+    <div id="rtab-help" class="rtabbody"><div id="helpOut" class="view help"></div></div>
+  </section>
+</main>
+
+<footer id="timeline" class="panel">
+  <div class="ttools">
+    <button id="tPlay" title="Play / pause (Space in the timeline)">&#9654;</button>
+    <button id="tRewind" title="Back to the start">&#9198;</button>
+    <label>event <select id="evPick"></select></label>
+    <label>speed <select id="tSpeed"><option>1</option><option selected>2</option><option>4</option><option>8</option></select>x</label>
+    <label>ask answers <select id="tAnswer"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <span id="flagBox" class="flags"></span>
+    <span class="spacer"></span>
+    <span id="tTime" class="mono dim"></span>
+  </div>
+  <canvas id="tl"></canvas>
+</footer>
+
+<div id="modal" class="modal hidden"><div class="modalbox"><div id="modalBody"></div><div class="modalbtns"><button id="modalOk" class="accent">OK</button><button id="modalCancel">Cancel</button></div></div></div>
+
+<script src="/static/editor.js"></script>
+</body>
+</html>

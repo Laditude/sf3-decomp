@@ -47,9 +47,10 @@ with only the scene bits starts that scene's section, 0x1FF ends the table.
 import os, sys, json, struct, argparse, subprocess, tempfile, shutil, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
-sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text'))
+sys.path.insert(0, os.path.join(HERE, '..', 'disc')); sys.path.insert(0, os.path.join(HERE, '..', 'text')); sys.path.insert(0, HERE)
 from iso import Iso
 import x5lib
+import screenplay
 
 TOOLCHAIN = os.environ.get('SF3_TOOLCHAIN', 'P:/Projects/Modding - SF3 Project/Toolchain/sh-gcc-14.2.0')
 CC = os.path.join(TOOLCHAIN, 'sh2eb-elf', 'bin', 'sh2eb-elf-')
@@ -72,6 +73,18 @@ def run(cmd, cwd=None):
     return r.stdout
 
 
+def message_codes(lines):
+    """a message's codes from its lines: a line break is a line break, an empty line starts a page"""
+    lines = list(lines)
+    while lines and not lines[-1].strip(): lines.pop()
+    text, prev_blank = '', False
+    for l in lines:
+        if not l.strip(): prev_blank = True; continue
+        if text: text += '{0001}' if prev_blank else '{0003}'
+        text += l.rstrip(); prev_blank = False
+    return x5lib.text_to_codes(text.replace('{pause}', '{0005}') + '{0002}')
+
+
 def text_messages(path):
     """[(label, codes)] from a text file: '@label' starts a message; '#' lines are comments."""
     msgs, cur = [], None
@@ -82,16 +95,42 @@ def text_messages(path):
         if cur is not None: cur[1].append(line)
     out = []
     for label, lines in msgs:
-        while lines and not lines[-1].strip(): lines.pop()
-        text, prev_blank = '', False
-        for i, l in enumerate(lines):
-            if not l.strip(): prev_blank = True; continue
-            if text: text += '{0001}' if prev_blank else '{0003}'
-            text += l.rstrip(); prev_blank = False
-        text = text.replace('{pause}', '{0005}') + '{0002}'
         if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', label): raise SystemExit(f'{path}: bad label @{label}')
-        out.append((label, x5lib.text_to_codes(text)))
+        out.append((label, message_codes(lines)))
     return out
+
+
+def character_names(x5):
+    """{lower-case name: id} for screenplay speakers: S3's characters 0-59 (string 0x137 + id of every
+    dialogue bank) and the roster's extension characters (characters_ext.json)"""
+    names = {}
+    for c in range(60):
+        if 0x137 + c < len(x5.strings):
+            t = re.sub(r'\{[^}]*\}', '', x5lib.codes_to_text(x5.strings[0x137 + c])).strip()
+            if t: names.setdefault(t.lower(), c)
+    ext = os.path.join(ROOT, 'patches', 'sf3x', 'characters_ext.json')
+    if os.path.exists(ext):
+        for ch in json.load(open(ext, encoding='utf-8')).get('characters', []):
+            if ch.get('name'): names.setdefault(ch['name'].lower(), num(ch['id']))
+    return names
+
+
+def compile_script(sdir, cfg, x5):
+    """scenes/<name>/script.sfs -> (messages [(label, codes)], C source); merges its start and talk
+    events into cfg (tools/scenes/screenplay.py)"""
+    path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
+    if not os.path.exists(path): return [], None
+    sc = screenplay.parse(open(path, encoding='utf-8').read(), [a['name'] for a in cfg.get('actors', [])],
+                          character_names(x5))
+    if sc.errors:
+        raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
+    msgs, src = screenplay.c_source(sc, path=os.path.basename(path))
+    on, talks = screenplay.scene_hooks(sc)
+    if on:
+        if cfg.get('on_enter'): raise SystemExit(f'{path}: scene.json already has on_enter {cfg["on_enter"]}')
+        cfg['on_enter'] = on
+    cfg['talk'] = cfg.get('talk', []) + [{'actor': a, 'call': f} for a, f in talks]
+    return [(lab, message_codes(lines)) for lab, lines in msgs], src
 
 
 def warp_word(entry, exit_, scene, guard=0xFFF): return entry << 27 | guard << 15 | exit_ << 9 | scene
@@ -141,8 +180,12 @@ def build_one(sdir, cfg, iso, by, x002, rep):
         scr = base_script if ac.get('script', 'base') == 'base' else num(ac['script'])
         new_actors.append(struct.pack('>hHIiiiHH', code, num(ac.get('cond', 0xFFFF)), scr, num(ac['x']),
                                       num(ac.get('y', 0)), num(ac['z']), num(ac.get('angle', 0)), 0))
-    # messages
-    msgs = text_messages(os.path.join(sdir, cfg.get('text', 'text.txt'))) if cfg.get('text', 'text.txt') else []
+    # messages: the text file's, then the screenplay's (its events join the talk table and start event)
+    tpath = os.path.join(sdir, cfg.get('text', 'text.txt')) if cfg.get('text', 'text.txt') else None
+    msgs = text_messages(tpath) if tpath and os.path.exists(tpath) else []
+    cfg = dict(cfg)
+    smsgs, script_c = compile_script(sdir, cfg, x5)
+    msgs += smsgs
     first = len(x5.strings)
     strings = [list(s) for s in x5.strings] + [list(c) for _, c in msgs]
     x5data = x5lib.encode(strings, x5.font_base, x5.font_kanji, check=False)
@@ -185,6 +228,9 @@ def build_one(sdir, cfg, iso, by, x002, rep):
         ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
         open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
         srcs = [os.path.join(tmp, 'scene_gen.c')] + [os.path.join(sdir, s) for s in cfg.get('sources', [])]
+        if script_c:
+            open(os.path.join(tmp, 'script_gen.c'), 'w', encoding='utf-8').write(script_c)
+            srcs.append(os.path.join(tmp, 'script_gen.c'))
         inc = ['-I', os.path.join(ROOT, 'scenes', 'sdk'), '-I', tmp, '-I', sdir]
         libgcc = run([tool('gcc'), '-m2', '-mb', '-print-libgcc-file-name']).strip()
         elf = os.path.join(tmp, 'scene.elf')

@@ -1,0 +1,17 @@
+{
+  "note": "Screenplay test (tools/scenes/screenplay.py): the Aspia room of test_recruit (S3 scene 78, X1A_RM01) as scene 190, entry 1, with the veteran one tile in front of the door. The events are script.sfs.",
+  "scene": 190,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Veteran",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}
