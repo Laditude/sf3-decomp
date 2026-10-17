@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-for p in ('tools/scenes', 'tools/disc', 'tools/text', 'tools/mpd', 'emu'):
+for p in ('tools/scenes', 'tools/disc', 'tools/text', 'tools/mpd', 'tools/port', 'emu'):
     sys.path.insert(0, os.path.join(ROOT, p))
 import screenplay, build_scenes, x5lib
 from iso import Iso
@@ -97,6 +97,9 @@ class Disc:
                                        'label': names.get(code, '').title() if code <= 59 else f'NPC {aid} (sprite 0x{code:X})'})
                 a += 24
             info['next_actor'] = 61 + k
+            npc = PORTRAITS.npc_faces()
+            for a_ in info['actors']:                   # the dialogue face the game gives each person
+                a_['face'] = a_['code'] if a_['code'] <= 59 else npc.get(a_['code'])
             # room for characters' sprite sets after the room's sheet (build_scenes.char_sprites)
             chr_size = self.by[r['chr']]['size'] if r['chr'] in self.by else 0
             info['char_space'] = build_scenes.SPRITE_LIMIT - ((build_scenes.SHEET + chr_size + 0x7FF) & ~0x7FF)
@@ -198,6 +201,49 @@ class Portraits:
         im.save(path)
         return path
 
+    def npc_faces(self):
+        """{sprite code: dialogue face} for room people: X002's NPC face table 0x0602D3B0 (6-byte
+        entries {s16 key, u16 face, u16 face}; the key is the sprite's code)"""
+        DISC.load()
+        if getattr(self, '_npc', None) is None:
+            out, o = {}, 0x0602D3B0 - 0x0602A000
+            while True:
+                k, f, _ = struct.unpack_from('>hHH', DISC.x002, o)
+                if k == -1: break
+                out[k] = f; o += 6
+            self._npc = out
+        return self._npc
+
+    def face_png(self, face):
+        """a dialogue face (KAO file) as a cached PNG, or None. X022's face table 0x060765B0: 300 x {u32
+        file, u32 offset, u32 size}; a block is one word-LZSS stream (tools/port/wlzss.py) of: 17 header
+        words (width, height, frame offsets and rects), 256 RGB555 colours, the width x height 8-bit image,
+        then the eye and mouth frames (ENGINE_NOTES "KAO dialogue portraits")"""
+        path = os.path.join(cache_dir('faces'), f'{face}.png')
+        if os.path.exists(path): return path
+        DISC.load()
+        if not hasattr(self, '_x022'):
+            e = next(e for e in DISC.files if e['name'] == 'X022.BIN')
+            self._x022 = DISC.iso.read(e['lba'], e['size'])
+        if not 0 <= face < 300: return None
+        fid, off, size = struct.unpack_from('>III', self._x022, 0x060765B0 - 0x06070000 + 12 * face)
+        if fid not in DISC.by: return None
+        _, data = DISC.file(fid)
+        blk = data[off:off + size]
+        try:
+            import wlzss
+            words, _ = wlzss.decompress(blk, 0, maxw=0x8000)    # the whole block is one stream
+            w, h = words[0], words[1]
+            if not (16 <= w <= 128 and 16 <= h <= 128) or len(words) < 273 + w * h // 2: return None
+            px = b''.join(struct.pack('>H', v) for v in words[273:273 + w * h // 2])
+            pal = [((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3) for v in words[17:273]]
+            from PIL import Image
+            im = Image.new('RGB', (w, h)); im.putdata([pal[b] for b in px])
+            im.save(path)
+            return path
+        except Exception:
+            return None
+
     def sprite_sizes(self):
         """{character: (small set, full set)} bytes: X022's field sprite table (build_scenes.char_sprites)"""
         e = next(e for e in DISC.files if e['name'] == 'X022.BIN')
@@ -220,11 +266,13 @@ class Portraits:
             if c in names:
                 tiers = 2 if c == 59 else 3                 # Jane's last tier has no portrait of its own
                 out.append({'id': c, 'name': names[c].title(), 'group': 'Scenario 3', 'tiers': tiers,
-                            'face': [c + 60 * t for t in range(tiers)], 'talk': True, 'sprites': sizes.get(c)})
+                            'face': [c + 60 * t for t in range(tiers)], 'talk': True, 'sprites': sizes.get(c),
+                            'talkimg': [f'/face/{c + 60 * t}.png' for t in range(tiers)]})
         for c, ch in sorted(self.ext.items()):
             out.append({'id': c, 'name': ch['name'], 'group': 'Roster', 'tiers': max(1, len(ch.get('tiers') or [])),
                         'face': [300 + 66 * t + c - 61 for t in range(3)],
-                        'talk': bool(ch.get('dialogue_faces'))})    # a dialogue portrait in the game (build 31)
+                        'talk': bool(ch.get('dialogue_faces')),     # a dialogue portrait in the game (build 31)
+                        'talkimg': [f'/face/{f}.png' if f is not None else None for f in (ch.get('dialogue_faces') or [])]})
         for e in out:
             e['img'] = [f'/portrait/{e["id"]}/{t}.png' for t in range(e['tiers'])]
         return out
@@ -469,7 +517,7 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(body, str): body = body.encode()
         self.send_response(code)
         self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
-        cacheable = self.path.startswith(('/portrait/', '/cache/maps/')) and code == 200   # from the discs: fixed
+        cacheable = self.path.startswith(('/portrait/', '/face/', '/cache/maps/')) and code == 200   # from the discs
         self.send_header('Cache-Control', 'max-age=86400' if cacheable else 'no-store')
         self.end_headers(); self.wfile.write(body)
 
@@ -496,6 +544,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(f)
             if p == '/api/scenes': return self.send(200, list_scenes())
             if p == '/api/cast': return self.send(200, PORTRAITS.cast())
+            m = re.fullmatch(r'/face/(\d+)\.png', p)
+            if m:
+                f = PORTRAITS.face_png(int(m.group(1)))
+                return self.file(f) if f else self.send(404, {'error': 'no face'})
             m = re.fullmatch(r'/portrait/(\d+)/(\d)\.png', p)
             if m:
                 f = PORTRAITS.png(int(m.group(1)), int(m.group(2)))
@@ -571,8 +623,14 @@ def main():
             return
         except Exception:
             raise SystemExit(f'Port {a.port} is taken by another program: try --port {a.port + 1}')
+    try:                                         # IPv6 loopback too: "localhost" tries ::1 first (0.2 s a request)
+        import socket
+        class Server6(Server): address_family = socket.AF_INET6
+        threading.Thread(target=Server6(('::1', a.port), Handler).serve_forever, daemon=True).start()
+    except OSError:
+        pass
     print(f'SF3Sync scene editor: {url}  (keep this window open; Ctrl+C or closing it stops the editor)')
-    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (url,)).start()
+    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (f'http://127.0.0.1:{a.port}',)).start()
     srv.serve_forever()
 
 

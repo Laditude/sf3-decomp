@@ -54,6 +54,7 @@ async function openScene(name) {
     : `# ${name} has no script.sfs: its events are C (${Object.keys(sc.sources).join(', ')}).\n# Anything written here is added to it.\n`;
   $('code').value = S.script;
   S.base = await api('/api/base/' + S.config.base);
+  S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
   fillEntries();
   S.map = await api('/api/map/' + S.config.base);
   await loadMapImages();
@@ -265,11 +266,11 @@ function sceneActorIds() {
 }
 
 function initState() {
-  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, chr: {}, cam: null, fade: 0, fx: {} };
+  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, chr: {}, face: {}, cam: null, fade: 0, fx: {} };
   for (const a of S.base.actors) {
     const k = 'A:' + a.id;
     st.pos[k] = { x: a.x, z: a.z }; st.ang[k] = a.angle; st.vis[k] = a.x < 1000; st.label[k] = a.label; st.kind[k] = 'base';
-    if (a.code <= 59) st.chr[k] = a.code;
+    if (a.code <= 59) st.chr[k] = a.code; else if (a.face != null) st.face[k] = a.face;
   }
   const ids = sceneActorIds();
   (S.config.actors || []).forEach((a, i) => {
@@ -565,7 +566,7 @@ function drawMap() {
     c.fillStyle = col; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 2;
     const rr = fx === 'jolt' ? r * 1.2 : r;
     c.beginPath(); c.arc(sx, sy, rr, 0, 7); c.fill(); c.stroke();
-    const pim = faceImage(st.chr[k]);
+    const pim = st.face[k] != null ? npcImage(st.face[k]) : faceImage(st.chr[k]);
     if (pim) {
       c.save(); c.beginPath(); c.arc(sx, sy, rr - 1.5, 0, 7); c.clip();
       c.drawImage(pim, 8, 2, 48, 48, sx - rr, sy - rr, rr * 2, rr * 2); c.restore();
@@ -1022,18 +1023,38 @@ function faceImage(c, tier) {
   return S.faces[key];
 }
 
-// the portrait the message window shows for a say step (a character's, at the face's tier)
+// a room person's dialogue face as an Image (cached; redraws the map when it arrives)
+function npcImage(f) {
+  const key = 'f' + f;
+  if (!(key in S.faces)) {
+    const im = new Image(); S.faces[key] = null;
+    im.onload = () => { S.faces[key] = im; drawMap(); }; im.onerror = () => {}; im.src = `/face/${f}.png`;
+  }
+  return S.faces[key];
+}
+
+// the portrait the message window shows for a say step: the game's dialogue face (KAO) as X002 slot 67
+// picks it (a character at the tier chosen in the palette, a room person by sprite)
 function speakerFace(s) {
-  let c, t = 0;
   if (s.face != null) {
     const f = s.face;
-    if (f < 180) { c = f % 60; t = Math.floor(f / 60); }
-    else if (f >= 300) { t = Math.floor((f - 300) / 66); c = (f - 300) % 66 + 61; }
-  } else if (s.who.kind === 'char') c = s.who.value;
-  else if (s.who.kind === 'scene') c = s.who.sprite != null && s.who.sprite <= 59 ? s.who.sprite : undefined;
+    if (f >= 300) { const t = Math.floor((f - 300) / 66), c = (f - 300) % 66 + 61; const e = S.castById[c]; return e && e.talkimg[t] || null; }
+    return `/face/${f}.png`;
+  }
+  let c;
+  if (s.who.kind === 'char') c = s.who.value;
   else if (s.who.kind === 'leader') c = S.leader;
+  else if (s.who.kind === 'scene') {
+    if (s.who.sprite != null && s.who.sprite <= 59) c = s.who.sprite;
+    else { const f = S.npcFaces && S.npcFaces[s.who.sprite]; return f != null ? `/face/${f}.png` : null; }
+  } else if (s.who.kind === 'actor') {
+    const b = S.base.actors.find((x) => x.id === s.who.value);
+    return b && b.face != null ? `/face/${b.face}.png` : null;
+  }
   const e = c !== undefined && S.castById[c];
-  return e && e.talk ? e.img[Math.min(t, e.img.length - 1)] : null;   // no dialogue face: none in the game either
+  if (!e || !e.talk) return null;                      // no dialogue face: none in the game either
+  const t = Math.min(S.tierSel[c] || 0, e.talkimg.length - 1);
+  return e.talkimg[t] || null;
 }
 
 async function loadCast() {
