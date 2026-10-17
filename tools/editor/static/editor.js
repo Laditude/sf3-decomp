@@ -112,6 +112,7 @@ async function reparse() {
     return `<div class="msg"><b>MSG_${esc(m.label)}</b>${pages.map((pg) => `<div class="page">${esc(pg.join('\n'))}</div>`).join('')}</div>`;
   }).join('') || '<span class="dim">No messages.</span>';
   $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  renderSettings();
   // events
   const ep = $('evPick'); const keep = S.ev;
   ep.innerHTML = '';
@@ -1389,6 +1390,51 @@ function snippet(kind) {
   insertStatement(T[0], T[1]);
 }
 for (const b of document.querySelectorAll('[data-snip]')) b.onclick = () => snippet(b.dataset.snip);
+
+// ------------------------------------------------------------------------------------------------
+// settings: the scene's number, room, music and place (scene.json)
+
+let ROWS = null, MUSIC = null;
+async function renderSettings() {
+  if (!S.config) return;
+  if (!ROWS) { ROWS = await api('/api/rows'); MUSIC = await api('/api/music'); }
+  const c = S.config, row = c.row || {};
+  const used = new Set(S.scenes.filter((s) => s.name !== S.name).map((s) => s.scene));
+  const baseRow = ROWS.find((r) => r.row === +c.base) || {};
+  const locName = (loc) => { const rs = ROWS.filter((r) => r.location === loc).map((r) => (r.x1 || '').replace(/^X1|\.BIN$/g, '')); return rs.slice(0, 4).join(', ') + (rs.length > 4 ? ' ...' : ''); };
+  const locs = [...new Set(ROWS.filter((r) => r.x1).map((r) => r.location))].sort((a, b) => a - b);
+  const music = row.music !== undefined ? parseNum(row.music) : null;
+  const loc = row.location !== undefined ? parseNum(row.location) : null;
+  $('settings').innerHTML = `
+    <label>note</label><input type="text" id="sNote" value="${esc(c.note || '')}">
+    <label>scene number</label><input type="number" id="sScene" min="170" max="447" value="${c.scene}">
+    <div class="hint">${used.has(+c.scene) ? '<span style="color:var(--red)">another scene uses this number</span>' : 'Scenario 3\'s bank: 170 and up (190+ for new scenes); the game warps here with go to scene ' + c.scene}</div>
+    <label>room</label><select id="sBase">${ROWS.filter((r) => r.x1 && /^X1/.test(r.x1)).map((r) => `<option value="${r.row}" ${r.row === +c.base ? 'selected' : ''}>${r.row} · ${esc(r.x1)} · ${esc(r.mpd || '')}</option>`).join('')}</select>
+    <div class="hint">the S3 room the scene starts from: its map, people and scripts</div>
+    <label>music</label><select id="sMusic"><option value="">the room's (${baseRow.music !== undefined ? '0x' + baseRow.music.toString(16).toUpperCase() : '?'})</option>
+      ${MUSIC.filter((m) => m.kind === 'music').map((m) => `<option value="${m.id}" ${m.id === music ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
+    <label>place</label><select id="sLoc"><option value="">the room's (location ${baseRow.location}: ${esc(locName(baseRow.location))})</option>
+      ${locs.map((l) => `<option value="${l}" ${l === loc ? 'selected' : ''}>location ${l}: ${esc(locName(l))}</option>`).join('')}</select>
+    <div class="hint">arriving from another place shows the place-name banner; the same place as the rooms around it shows none</div>
+    <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>`;
+  const set = () => {
+    c.note = $('sNote').value; c.scene = +$('sScene').value; c.test = $('sTest').checked;
+    c.row = c.row || {};
+    if ($('sMusic').value === '') delete c.row.music; else c.row.music = '0x' + (+$('sMusic').value).toString(16).toUpperCase();
+    if ($('sLoc').value === '') delete c.row.location; else c.row.location = +$('sLoc').value;
+    if (!Object.keys(c.row).length) delete c.row;
+    S.dirty = true; $('cfgOut').textContent = JSON.stringify(c, null, 2);
+  };
+  for (const id of ['sNote', 'sScene', 'sMusic', 'sLoc', 'sTest']) $(id).onchange = () => { set(); if (id === 'sScene') renderSettings(); };
+  $('sBase').onchange = async () => {
+    if (!confirm('Move the scene to another room? Its actors keep their cells, which may not fit the new map.')) { $('sBase').value = c.base; return; }
+    c.base = +$('sBase').value; set();
+    S.base = await api('/api/base/' + c.base); fillEntries();
+    S.map = await api('/api/map/' + c.base); await loadMapImages();
+    await reparse(); fitMap(); renderSettings();
+    status(`room: S3 row ${c.base} (${S.base.x1}, ${S.base.mpd})`);
+  };
+}
 
 loadCast().catch((e) => status('cast: ' + e.message, 'err'));
 loadScenes().catch((e) => status(e.message, 'err'));

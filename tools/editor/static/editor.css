@@ -65,6 +65,10 @@ input[type=checkbox] { vertical-align: -2px; }
 .card .tiers { display: flex; gap: 3px; justify-content: center; margin-top: 2px; }
 .card .tiers span { width: 14px; height: 12px; font-size: 9px; line-height: 12px; border-radius: 3px; background: #24305a; color: var(--dim); cursor: pointer; }
 .card .tiers span.on { background: #c79a3a; color: #10172b; font-weight: 700; }
+.settings { display: grid; grid-template-columns: 130px 1fr; gap: 6px 10px; align-items: center; margin-bottom: 10px; max-width: 720px; }
+.settings label { color: var(--dim); }
+.settings input[type=text], .settings input[type=number], .settings select { width: 100%; }
+.settings .hint { grid-column: 2; color: var(--dim); font-size: 11px; margin-top: -4px; }
 .snips { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: #121a31; }
 .snips button { padding: 1px 7px; font-size: 12px; }
 .ctxmenu { position: fixed; z-index: 20; min-width: 210px; background: #18213d; border: 1px solid #3a4870; border-radius: 6px; padding: 4px 0; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 13px; }
