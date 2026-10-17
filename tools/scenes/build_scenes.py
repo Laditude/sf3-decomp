@@ -168,18 +168,53 @@ def find_warp(x1, scene, exit_):
         a += 4
 
 
+class S3Source:
+    """bank 0: Scenario 3's rooms, from the player's S3 disc (scene table in X002)"""
+    bank = 0
+
+    def __init__(self, iso, by, x002):
+        self.iso, self.by, self.x002 = iso, by, x002
+
+    def row(self, n): return dict(zip(COLS, struct.unpack_from('>8H', self.x002, S3_TABLE + 16 * n)))
+    def nrows(self): return S3_ROWS
+    def name(self, fid): return self.by[fid]['name']
+    def size(self, fid): return self.by[fid]['size']
+    def read(self, fid): e = self.by[fid]; return self.iso.read(e['lba'], e['size'])
+
+
+class PortSource:
+    """banks 1-3: a port's rooms (tools/port/port_scenes.py output: scenes.json rows, report.txt's
+    'file ID NAME SIZE' lines, the files in mod/), S3's own files by id otherwise"""
+    def __init__(self, bank, rows, port_dir, s3):
+        self.bank, self.rows, self.s3, self.mod = bank, rows, s3, os.path.join(port_dir, 'mod')
+        self.files = {int(m.group(1)): (m.group(2), int(m.group(3))) for m in
+                      re.finditer(r'^file (\d+) (\S+) (\d+)', open(os.path.join(port_dir, 'report.txt'), encoding='utf-8').read(), re.M)}
+
+    def row(self, n): return {k: num(self.rows[n][k]) for k in COLS}
+    def nrows(self): return len(self.rows)
+    def name(self, fid): return self.files[fid][0] if fid in self.files else self.s3.name(fid)
+    def size(self, fid): return self.files[fid][1] if fid in self.files else self.s3.size(fid)
+    def read(self, fid):
+        if fid not in self.files: return self.s3.read(fid)
+        return open(os.path.join(self.mod, self.files[fid][0]), 'rb').read()
+
+
+BANK_NAMES = {0: 'S3', 1: 'S1', 2: 'S2', 3: 'PD'}
+SET_TALK = 0x06070078                      # X022 slot 10: a scene that switches talk tables replaces ours
+
+
 CHAR_SPRITES = 0x06075EE0 - 0x06070000    # X022: 60 x 28 bytes {u16 char, u16 file, 6 x {u16 sector, u16 size / 16}}
 SPRITE_LIMIT = 0x00290000                  # load_char_sprites' bound for destinations below 0x2D0000
 SHEET = 0x00210000                         # the room's sprite sheet (CHR) loads here
 
 
-def char_sprites(name, codes, iso, by, row):
+def char_sprites(name, codes, s3, chr_size):
     """(destination, variant, bytes) for the scene's character actors' sprite sets: X022 slot 4 loads each
     character's set for its promotion tier (variant 1 = the full set, 0 = a smaller one) into low RAM; the
     room's sheet loads at 0x210000, so they go after it, below 0x290000 (X1DST_C loads its four at its
     sheet's end the same way). The full sets if they fit (for any tier), else the small ones."""
-    x022e = next(e for e in by.values() if e['name'] == 'X022.BIN')
-    x022 = iso.read(x022e['lba'], x022e['size'])
+    x022e = next(e for e in s3.by.values() if e['name'] == 'X022.BIN')   # the engine is S3's in every bank
+    x022 = s3.iso.read(x022e['lba'], x022e['size'])
     sizes = {}
     for i in range(60):
         o = CHAR_SPRITES + 28 * i
@@ -188,7 +223,7 @@ def char_sprites(name, codes, iso, by, row):
         sizes[c] = (max(parts[0::2]), max(parts[1::2]))   # (variant 0, variant 1) over the three tiers
     for c in codes:
         if c not in sizes: raise SystemExit(f'{name}: character {c} has no field sprites (X022 0x06075EE0)')
-    dest = (SHEET + by[row['chr']]['size'] + 0x7FF) & ~0x7FF
+    dest = (SHEET + chr_size + 0x7FF) & ~0x7FF
     for variant in (1, 0):
         total = sum((sizes[c][variant] + 0x7FF) & ~0x7FF for c in codes)
         if dest + total <= SPRITE_LIMIT: return dest, variant, total
@@ -196,15 +231,21 @@ def char_sprites(name, codes, iso, by, row):
                      f'(0x{dest:06X}..0x{SPRITE_LIMIT:06X}); place fewer characters')
 
 
-def build_one(sdir, cfg, iso, by, x002, rep):
+def build_one(sdir, cfg, src, s3, rep):
+    """one scene on a room of `src` (S3Source for bank 0, PortSource for banks 1-3)"""
     name = os.path.basename(sdir)
     scene_no = num(cfg['scene']) if 'scene' in cfg else num((cfg.get('rows') or [{}])[0].get('scene', 0))
-    s3row = lambda n: dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * n)))
-    row = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(cfg['base']))))
-    x1 = bytearray(iso.read(by[row['x1']]['lba'], by[row['x1']]['size']))
-    x5 = x5lib.X5(iso.read(by[row['x5']]['lba'], by[row['x5']]['size']), by[row['x5']]['name'])
+    if src.bank and cfg.get('rows'): raise SystemExit(f'{name}: "rows" (rooms with their own doors) are bank 0 only')
+    if src.bank and not src.nrows() <= scene_no < 0x1C0:
+        raise SystemExit(f'{name}: bank {src.bank} has rows 0..{src.nrows() - 1}: a new scene takes {src.nrows()}..0x1BF')
+    row = src.row(num(cfg['base']))
+    x1 = bytearray(src.read(row['x1']))
+    x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
     rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
     if rl(B) != 0xD001402B: raise SystemExit(f'{name}: base scene {cfg["base"]} has no field header')
+    if any(struct.unpack_from('>I', x1, i)[0] == SET_TALK for i in range(0, len(x1) - 3, 2)):
+        rep.append(f'  warning: {name}: the room switches talk tables (X022 slot 10): talking to the scene\'s '
+                   f'actors works only until it does')
     end = B + len(x1)
     # the base scene's tables
     talk_at, actor_at = rl(B + 0x0C), rl(B + 0x24)
@@ -214,6 +255,10 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     actors, a = [], actor_at
     while struct.unpack_from('>h', x1, a - B)[0] != -1: actors.append(x1[a - B:a - B + 24]); a += 24
     base_script = struct.unpack_from('>I', actors[0], 4)[0] if actors else 0
+    if src.bank == 1 and cfg.get('actors') and any(struct.unpack_from('>h', e, 0)[0] > 59 and
+                                                   struct.unpack_from('>H', e, 2)[0] != 0xFFFF for e in actors):
+        raise SystemExit(f'{name}: S1 numbers room people by which are present (cart/objects.c), and this room has '
+                         f'conditional ones: its new actors\' ids would vary (pick another room)')
     start5 = rl(B + 0x3C + 8)                        # header slot 5 (stub at +0x3C): the scene-start event
     # memory the base scene uses past its file (its zero-initialised data): literals pointing there
     post = [v for v in (struct.unpack_from('>I', x1, i)[0] for i in range(0, len(x1) - 3, 2)) if end <= v < LIMIT]
@@ -229,7 +274,7 @@ def build_one(sdir, cfg, iso, by, x002, rep):
         rec = struct.pack('>hHIiiiHH', code, num(ac.get('cond', 0xFFFF)), scr, num(ac['x']),
                           num(ac.get('y', 0)), num(ac['z']), num(ac.get('angle', 0)), 0)
         (char_actors if code <= 59 else new_actors).append(rec)
-    chars = char_sprites(name, [struct.unpack_from('>h', r, 0)[0] for r in char_actors], iso, by, row) if char_actors else None
+    chars = char_sprites(name, [struct.unpack_from('>h', r, 0)[0] for r in char_actors], s3, src.size(row['chr'])) if char_actors else None
     # messages: the text file's, then the screenplay's (its events join the talk table and start event)
     tpath = os.path.join(sdir, cfg.get('text', 'text.txt')) if cfg.get('text', 'text.txt') else None
     msgs = text_messages(tpath) if tpath and os.path.exists(tpath) else []
@@ -323,8 +368,8 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     for r in cfg.get('rows', []):
         for l in r['links']:
             sc, ex = num(l['from'][0]), num(l['from'][1])
-            fe = by[s3row(sc)['x1']]
-            fx = iso.read(fe['lba'], fe['size'])
+            fe = s3.by[s3.row(sc)['x1']]
+            fx = s3.iso.read(fe['lba'], fe['size'])
             o = find_warp(fx, sc, ex)
             if o is None: raise SystemExit(f'{name}: scene {sc} has no warp for exit {ex}')
             old = struct.unpack_from('>I', fx, o)[0]
@@ -333,7 +378,7 @@ def build_one(sdir, cfg, iso, by, x002, rep):
                 (o, old, new, f'{name}: scene {sc} exit {ex} -> scene {num(r["scene"])} entry {num(l["door"])} '
                               f'(was {old & 0x1FF}.{old >> 27})'))
     rep += [f'  {fn} {o:#06x}: {c}' for fn, ps in patches.items() for o, old, new, c in ps]
-    rep.append(f'{name}: scene {cfg.get("scene", cfg.get("rows", [{}])[0].get("scene"))} from S3 row {cfg["base"]} ({by[row["x1"]]["name"]}, {by[row["x5"]]["name"]}); '
+    rep.append(f'{name}: {BANK_NAMES[src.bank]} bank scene {scene_no} from row {cfg["base"]} ({src.name(row["x1"])}, {src.name(row["x5"])}); '
                f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
                f'{len(new_actors) + len(char_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
                + (f'character sprites at 0x{chars[0]:06X} (variant {chars[1]}, {chars[2]} bytes), ' if chars else '')
@@ -359,9 +404,11 @@ def main():
     base_count = a.base_count or max(by) + 1
     names = sorted(d for d in os.listdir(a.scenes) if os.path.exists(os.path.join(a.scenes, d, 'scene.json')))
     if a.only: names = [n for n in names if n in a.only.split(',')]
-    ported = {}
+    ported, sources = {}, {0: S3Source(iso, by, x002)}
     for pj in a.port:
-        for b_, bk in json.load(open(pj, encoding='utf-8')).get('banks', {}).items(): ported[int(b_)] = bk['rows']
+        for b_, bk in json.load(open(pj, encoding='utf-8')).get('banks', {}).items():
+            ported[int(b_)] = bk['rows']
+            sources[int(b_)] = PortSource(int(b_), bk['rows'], os.path.dirname(os.path.abspath(pj)), sources[0])
 
     def colval(k, v):
         if isinstance(v, str) and v.startswith('bank'):             # 'bankN:row': a ported scene's file
@@ -372,34 +419,41 @@ def main():
     for n in names:
         cfg = json.load(open(os.path.join(a.scenes, n, 'scene.json'), encoding='utf-8'))
         if a.no_test and cfg.get('test'): continue
-        row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, iso, by, x002, rep)
+        bank = num(cfg.get('bank', 0))
+        if bank not in sources: raise SystemExit(f'{n}: bank {bank} needs its port (--port WORK/port/<tag>bank/scenes.json)')
+        row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, sources[bank], sources[0], rep)
         sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
-        built.append((sc, row, x1, x5)); cfgs[sc] = cfg
+        if (bank, sc) in cfgs: raise SystemExit(f'{n}: bank {bank} scene {sc} is taken by another compiled scene')
+        built.append((bank, sc, row, x1, x5)); cfgs[(bank, sc)] = cfg
         for fn, ps in patches.items(): dfr.setdefault(fn, []).extend(ps)
     mod = os.path.join(a.out, 'mod'); os.makedirs(mod, exist_ok=True)
     for f in os.listdir(mod): os.remove(os.path.join(mod, f))
+    fname = lambda kind, bank, sc: f'_Z{kind}{sc:04X}.BIN' if not bank else f'_Z{kind}{bank:X}{sc:03X}.BIN'
     out_files = {}
-    for sc, row, x1, x5 in built:
-        out_files[f'_ZS{sc:04X}.BIN'] = spare(x1, LIMIT - B); out_files[f'_ZT{sc:04X}.BIN'] = spare(x5, x5lib.X5_RAM_LIMIT)
+    for bank, sc, row, x1, x5 in built:
+        out_files[fname('S', bank, sc)] = spare(x1, LIMIT - B); out_files[fname('T', bank, sc)] = spare(x5, x5lib.X5_RAM_LIMIT)
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
     for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
     for fn, ps in dfr.items():                   # edits of the game's own scene files (wizard DFR format)
         with open(os.path.join(mod, fn + '.DFR'), 'w', encoding='utf-8', newline='\r\n') as fo:
             fo.write(''.join(f'{o:X},{old:08X},{new:08X} ;{c}\n' for o, old, new, c in sorted(ps)))
-    rows = []
-    for sc, row, x1, x5 in built:
-        cfg = cfgs[sc]
+    rows, bank_rows = [], {}
+    for bank, sc, row, x1, x5 in built:
+        cfg = cfgs[(bank, sc)]
         for rc in cfg.get('rows') or [dict(scene=sc)]:
-            r = dict(row); r['x1'] = fid[f'_ZS{sc:04X}.BIN']; r['x5'] = fid[f'_ZT{sc:04X}.BIN']
+            r = dict(row); r['x1'] = fid[fname('S', bank, sc)]; r['x5'] = fid[fname('T', bank, sc)]
             r.update({k: colval(k, v) for k, v in cfg.get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
             if 'of' in rc:                       # the room belongs to that scene: its location (no place banner,
                 hr = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(rc['of']))))   # no
                 r.update(location=hr['location'], chr=hr['chr'], music=hr['music'])   # location reset), sprites, music
             if 'location' in rc: r['location'] = num(rc['location'])
             if not num(rc['scene']) < 0x1C0: raise SystemExit(f'scene {rc["scene"]}: 0x1C0 and up are portals')
-            rows.append(dict(scene=num(rc['scene']), note=f'compiled scene {num(rc["scene"])}', **r))
+            out = dict(scene=num(rc['scene']), note=f'compiled scene {num(rc["scene"])}', **r)
+            (rows if not bank else bank_rows.setdefault(str(bank), [])).append(out)
     rows.sort(key=lambda r: r['scene'])
-    json.dump({'rows': rows}, open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
+    for v in bank_rows.values(): v.sort(key=lambda r: r['scene'])
+    # bank_rows: new rows of the ported banks' scene tables (patches/sf3x/build_sf3x.py merges them)
+    json.dump({'rows': rows, 'bank_rows': bank_rows}, open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     print('\n'.join(rep)); print(f'{len(built)} scenes, files {", ".join(f"{k}={v}" for k, v in sorted(fid.items()))}')
 

@@ -1,0 +1,18 @@
+{
+  "note": "A compiled scene on a Scenario 1 room (bank 1): S1's quiet room X1BAL_1 (S1 bank row 59) as S1 bank scene 173, with a guard to talk to. Reached in tests through test portal 0x1C8 (S1 59), then a warp to 173 in that bank.",
+  "bank": 1,
+  "scene": 173,
+  "base": 59,
+  "test": true,
+  "actors": [
+    {
+      "name": "Guard",
+      "sprite": "0x49",
+      "x": "0x01300000",
+      "y": "0",
+      "z": "0x01300000",
+      "angle": "0x8000",
+      "script": "base"
+    }
+  ]
+}

@@ -388,6 +388,12 @@ static void sp_arrive(int a, int run)
     actor_set_anim(a, ANIM_IDLE);
     if (run) actor_set_speed(a, 0x20000, 0x10000);
 }
+/* a character's lines: by the leader on the map when they lead, else offstage with their portrait */
+static void sp_say_char(int c, u32 first, int n)
+{
+    if (c == LEADER) say_lines(LEADER, first, n);
+    else say_face_lines(NOBODY, char_face(c), first, n);
+}
 /* walk up to b: stop one cell short, on a's side of b along the longer axis */
 static void sp_walk_up(int a, int b, int run)
 {
@@ -436,7 +442,9 @@ def c_source(sc, msg_prefix='sp', path='script.sfs'):
                     first = first or lab
                 if vis: out.append(vis)
                 who, face = speaker(s)
-                if face is None: out.append(f'{pad}say_lines({who}, MSG_{first}, {len(run)});')
+                if s['who'] and s['who'].kind == 'char' and s['face'] is None and not s['offstage']:
+                    out.append(f'{pad}sp_say_char({s["who"].value}, MSG_{first}, {len(run)});')
+                elif face is None: out.append(f'{pad}say_lines({who}, MSG_{first}, {len(run)});')
                 else: out.append(f'{pad}say_face_lines({who}, {face}, MSG_{first}, {len(run)});')
                 k += len(run); continue
             if op == 'if':

@@ -37,7 +37,14 @@ def cache_dir(*p):
 # ---------------------------------------------------------------------------------------------------
 # the S3 disc: scene table rows, base rooms (their actors, arrival points, map)
 
+PORT_DIRS = {1: 'S1bank', 2: 'S2bank', 3: 'PDbank'}     # WORK/port/<dir>: tools/port/port_scenes.py output
+BANK_NAMES = {0: 'Scenario 3', 1: 'Scenario 1', 2: 'Scenario 2', 3: 'Premium Disc'}
+BANK_LEADERS = {0: 7, 1: 0, 2: 20, 3: 0}                  # who leads in each bank's preview (banks.c bank_state)
+
+
 class Disc:
+    """the rooms of every bank: Scenario 3's from the player's S3 disc, S1/S2/PD's from the ports'
+    output (build_scenes.S3Source / PortSource, as the build reads them)"""
     def __init__(self):
         self.lock = threading.Lock()
         self.iso = None
@@ -51,42 +58,73 @@ class Disc:
             x = next(e for e in self.files if e['name'] == 'X002.BIN')
             self.x002 = self.iso.read(x['lba'], x['size'])
             self.base_cache, self.names_cache = {}, {}
+            self.src = {0: build_scenes.S3Source(self.iso, self.by, self.x002)}
+            self.notes = {}
+            for b, d in PORT_DIRS.items():
+                pj = os.path.join(WORK, 'port', d, 'scenes.json')
+                if not os.path.exists(pj): continue
+                bk = json.load(open(pj, encoding='utf-8')).get('banks', {}).get(str(b))
+                if not bk: continue
+                self.src[b] = build_scenes.PortSource(b, bk['rows'], os.path.dirname(pj), self.src[0])
+                self.notes[b] = [r.get('note', '') for r in bk['rows']]
 
-    def file(self, dirindex):
-        e = self.by[dirindex]
-        return e['name'], self.iso.read(e['lba'], e['size'])
-
-    def row(self, n):
-        return dict(zip(build_scenes.COLS, struct.unpack_from('>8H', self.x002, build_scenes.S3_TABLE + 16 * n)))
-
-    def rows(self):
+    def banks(self):
         self.load()
-        out = []
-        for n in range(build_scenes.S3_ROWS):
-            r = self.row(n)
-            nm = lambda k: self.by[r[k]]['name'] if r[k] in self.by else None
-            out.append({'row': n, 'x1': nm('x1'), 'mpd': nm('mpd'), 'music': r['music'], 'location': r['location']})
+        return [{'bank': b, 'name': BANK_NAMES[b], 'rows': self.src[b].nrows(), 'leader': BANK_LEADERS[b],
+                 'first_new': FIRST_NEW_SCENE if b == 0 else self.src[b].nrows()} for b in sorted(self.src)]
+
+    def source(self, bank):
+        self.load()
+        if bank not in self.src: raise ValueError(f'bank {bank}: no port output (build the test image once)')
+        return self.src[bank]
+
+    def file(self, dirindex, bank=0):
+        s = self.source(bank)
+        return s.name(dirindex), s.read(dirindex)
+
+    def row(self, n, bank=0):
+        return self.source(bank).row(n)
+
+    def room_name(self, n, bank):
+        """X1 file name of a row: S3's directly, a port's from its row note ('S1 scene 59 (X1BAL_1.BIN)')"""
+        if bank == 0:
+            r = self.row(n); return self.by[r['x1']]['name'] if r['x1'] in self.by else None
+        m = re.search(r'\((X1\w+\.BIN)\)', self.notes[bank][n] if n < len(self.notes[bank]) else '')
+        return m.group(1) if m else None
+
+    def rows(self, bank=0):
+        self.load()
+        s = self.source(bank); out = []
+        for n in range(s.nrows()):
+            r = s.row(n)
+            x1 = self.room_name(n, bank)
+            mpd = s.name(r['mpd']) if bank == 0 else None
+            out.append({'row': n, 'x1': x1, 'mpd': mpd, 'music': r['music'], 'location': r['location'],
+                        'note': self.notes[bank][n] if bank else ''})
         return out
 
-    def names(self, x5_id):
+    def names(self, x5_id, bank=0):
         """{lower-case character name: id} as the build resolves screenplay speakers"""
         self.load()
-        if x5_id not in self.names_cache:
-            name, data = self.file(x5_id)
-            self.names_cache[x5_id] = build_scenes.character_names(x5lib.X5(data, name))
-        return self.names_cache[x5_id]
+        key = (bank, x5_id)
+        if key not in self.names_cache:
+            name, data = self.file(x5_id, bank)
+            self.names_cache[key] = build_scenes.character_names(x5lib.X5(data, name))
+        return self.names_cache[key]
 
-    def base(self, n):
+    def base(self, n, bank=0):
         """a base room: its files, actors (with the ids the build gives them), arrival points"""
         self.load()
-        if n in self.base_cache: return self.base_cache[n]
-        r = self.row(n)
-        x1name, x1 = self.file(r['x1'])
+        if (bank, n) in self.base_cache: return self.base_cache[(bank, n)]
+        s = self.source(bank)
+        r = self.row(n, bank)
+        x1name, x1 = self.file(r['x1'], bank)
         rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
-        info = {'row': n, 'x1': x1name, 'mpd': self.by[r['mpd']]['name'] if r['mpd'] in self.by else None,
-                'x5': r['x5'], 'actors': [], 'entries': [], 'field': rl(B) == 0xD001402B}
+        info = {'bank': bank, 'row': n, 'x1': self.room_name(n, bank) or x1name, 'mpd': s.name(r['mpd']),
+                'x5': r['x5'], 'actors': [], 'entries': [], 'field': len(x1) > 0x40 and rl(B) == 0xD001402B,
+                'leader': BANK_LEADERS[bank]}
         if info['field']:
-            names = {v: k for k, v in self.names(r['x5']).items()}
+            names = {v: k for k, v in self.names(r['x5'], bank).items()}
             a, k = rl(B + 0x24), 0
             while struct.unpack_from('>h', x1, a - B)[0] != -1:
                 code, cond, script, x, y, z, ang = struct.unpack_from('>hHIiiiH', x1, a - B)
@@ -97,12 +135,11 @@ class Disc:
                                        'label': names.get(code, '').title() if code <= 59 else f'NPC {aid} (sprite 0x{code:X})'})
                 a += 24
             info['next_actor'] = 61 + k
-            npc = PORTRAITS.npc_faces()
+            npc = PORTRAITS.npc_faces() if bank == 0 else {}   # ported banks number NPC faces their own way
             for a_ in info['actors']:                   # the dialogue face the game gives each person
                 a_['face'] = a_['code'] if a_['code'] <= 59 else npc.get(a_['code'])
             # room for characters' sprite sets after the room's sheet (build_scenes.char_sprites)
-            chr_size = self.by[r['chr']]['size'] if r['chr'] in self.by else 0
-            info['char_space'] = build_scenes.SPRITE_LIMIT - ((build_scenes.SHEET + chr_size + 0x7FF) & ~0x7FF)
+            info['char_space'] = build_scenes.SPRITE_LIMIT - ((build_scenes.SHEET + s.size(r['chr']) + 0x7FF) & ~0x7FF)
             p = rl(B + 0x30)
             if B <= p < B + len(x1):
                 a = p
@@ -111,15 +148,16 @@ class Disc:
                     info['entries'].append({'id': eid, 'flag': flag, 'x': x / 32 - 0.5, 'y': y, 'z': z / 32 - 0.5,
                                             'angle': ang})
                     a += 16
-        self.base_cache[n] = info
+        self.base_cache[(bank, n)] = info
         return info
 
-    def map(self, n):
+    def map(self, n, bank=0):
         """the base room's map render (tools/mpd/mpd_render.py), cached under WORK/editor_cache/maps"""
-        info = self.base(n)
+        info = self.base(n, bank)
         mpd = info['mpd']
         if not mpd: return None
-        d = cache_dir('maps', mpd.replace('.', '_'))
+        key = (f'b{bank}_' if bank else '') + mpd.replace('.', '_')
+        d = cache_dir('maps', key)
         gj = os.path.join(d, 'grids.json')
         if not os.path.exists(gj):
             try:
@@ -128,8 +166,7 @@ class Disc:
                 return {'available': False, 'reason': 'tools/mpd/mpd_render.py is not there yet'}
             src = os.path.join(d, mpd)
             if not os.path.exists(src):
-                e = next(e for e in self.files if e['name'] == mpd)
-                open(src, 'wb').write(self.iso.read(e['lba'], e['size']))
+                open(src, 'wb').write(self.source(bank).read(self.row(n, bank)['mpd']))
             try:
                 mpd_render.render(src, d)
             except Exception as ex:
@@ -138,9 +175,9 @@ class Disc:
         # world (map units) -> image pixel for the page: px = s x, py = (2048 - z) s (mpd_render: z up the image)
         w2p = g.setdefault('world_to_pixel', {})
         if 'matrix' not in w2p:
-            s = g.get('px_per_cell', 16) / 32
-            w2p['matrix'] = [s, 0, 0, 0, -s, 2048 * s]
-        base = f'/cache/maps/{mpd.replace(".", "_")}/'
+            sc = g.get('px_per_cell', 16) / 32
+            w2p['matrix'] = [sc, 0, 0, 0, -sc, 2048 * sc]
+        base = f'/cache/maps/{key}/'
         imgs = {k: base + k + '.png' for k in ('ground', 'models', 'composite')
                 if os.path.exists(os.path.join(d, k + '.png'))}
         return {'available': True, 'images': imgs, 'grids': g}
@@ -296,7 +333,7 @@ def list_scenes():
         if not os.path.exists(p): continue
         cfg = json.load(open(p, encoding='utf-8'))
         out.append({'name': d, 'scene': cfg.get('scene', (cfg.get('rows') or [{}])[0].get('scene')),
-                    'base': cfg.get('base'), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
+                    'base': cfg.get('base'), 'bank': int(str(cfg.get('bank', 0)), 0), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
                     'script': os.path.exists(os.path.join(SCENES, d, cfg.get('script', 'script.sfs')))})
     return out
 
@@ -328,15 +365,16 @@ on enter:
 """
 
 
-def new_scene(name, base):
+def new_scene(name, base, bank=0):
     if os.path.exists(scene_dir(name)): raise ValueError(f'{name} already exists')
-    used = {s['scene'] for s in list_scenes()}
-    num = FIRST_NEW_SCENE
+    used = {s['scene'] for s in list_scenes() if s['bank'] == bank}
+    num = next(b['first_new'] for b in DISC.banks() if b['bank'] == bank)
     while num in used: num += 1
-    info = DISC.base(base)
+    info = DISC.base(base, bank)
     if not info['field']: raise ValueError(f'row {base} ({info["x1"]}) is not a field scene')
-    cfg = {'note': f'(editor) a new scene on S3 row {base} ({info["x1"]}, {info["mpd"]}).', 'scene': num,
+    cfg = {'note': f'(editor) a new scene on {BANK_NAMES[bank]} row {base} ({info["x1"]}).', 'scene': num,
            'base': base, 'test': True, 'actors': []}
+    if bank: cfg = dict(bank=bank, **cfg)
     write_scene(name, cfg, TEMPLATE.format(name=name, base=base, x1=info['x1']))
     return read_scene(name)
 
@@ -354,8 +392,8 @@ def music_list():
 
 
 def parse(name, cfg, script):
-    base = cfg.get('base')
-    chars = DISC.names(DISC.row(int(base))['x5']) if base is not None else {}
+    base, bank = cfg.get('base'), int(str(cfg.get('bank', 0)), 0)
+    chars = DISC.names(DISC.row(int(base), bank)['x5'], bank) if base is not None else {}
     sprites = {}
     for a in cfg.get('actors', []):
         try: sprites[a['name']] = int(str(a.get('sprite', '0')), 0)
@@ -438,8 +476,26 @@ class Preview:
                            image=img + ' (Track 1).bin', verbose=False)
             h = Host(); h.load_game(img + '.cue'); h.load_state(blob); h.run(2)
             gs = h.r32(0x0602A054)
-            h.write(gs + 0x10, struct.pack('>HH', scene, entry))
-            h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+            def go(sc, en):
+                h.write(gs + 0x10, struct.pack('>HH', sc, en)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+            bank = int(str(cfg.get('bank', 0)), 0)
+            if bank:                             # into the bank first: its test portal (campaign.json), then a warp
+                ports = json.load(open(os.path.join(ROOT, 'patches', 'sf3x', 'campaign.json'), encoding='utf-8'))['portals']
+                cands = [i for i, pt in enumerate(ports) if pt.get('test') and pt['bank'] == bank and not pt.get('new_game')]
+                cands.sort(key=lambda i: 'quiet' not in ports[i].get('note', ''))   # a room without a start event
+                if not cands: raise ValueError(f'campaign.json has no test portal into bank {bank}')
+                self.say(f'into the {BANK_NAMES[bank]} bank through test portal 0x{0x1C0 + cands[0]:X} ...')
+                go(0x1C0 + cands[0], 0); h.run(900)
+            req = lambda: h.r32(h.r32(0x0602A06C) + 4)
+            for tries in range(6):               # the field loop takes the request when no event holds it
+                go(scene, entry)
+                for _ in range(300):
+                    h.run(2)
+                    if req() != 999: break
+                if req() != 999: break
+                h.hold('B', 4, 4)                # an event is running: tap through it and ask again
+            else:
+                self.say('the warp was not taken (an event kept the room busy)')
             self.status = 'running'
             f, last_cap, tap = 0, 0.0, 0
             while not self.stop_req:
@@ -552,14 +608,15 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 f = PORTRAITS.png(int(m.group(1)), int(m.group(2)))
                 return self.file(f) if f else self.send(404, {'error': 'no portrait'})
-            if p == '/api/rows': return self.send(200, DISC.rows())
+            if p == '/api/rows': return self.send(200, DISC.rows(int(q.get('bank', ['0'])[0])))
+            if p == '/api/banks': return self.send(200, DISC.banks())
             if p == '/api/music': return self.send(200, music_list())
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m: return self.send(200, read_scene(m.group(1)))
-            m = re.fullmatch(r'/api/base/(\d+)', p)
-            if m: return self.send(200, DISC.base(int(m.group(1))))
-            m = re.fullmatch(r'/api/map/(\d+)', p)
-            if m: return self.send(200, DISC.map(int(m.group(1))) or {'available': False, 'reason': 'no map'})
+            m = re.fullmatch(r'/api/base/(?:(\d)/)?(\d+)', p)
+            if m: return self.send(200, DISC.base(int(m.group(2)), int(m.group(1) or 0)))
+            m = re.fullmatch(r'/api/map/(?:(\d)/)?(\d+)', p)
+            if m: return self.send(200, DISC.map(int(m.group(2)), int(m.group(1) or 0)) or {'available': False, 'reason': 'no map'})
             if p == '/api/run/state': return self.send(200, PREVIEW.state())
             if p == '/api/run/frame':
                 if not PREVIEW.frame: return self.send(204, b'', 'image/jpeg')
@@ -574,7 +631,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
-            if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base'])))
+            if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0))))
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m:
                 write_scene(m.group(1), b['config'], b.get('script'))

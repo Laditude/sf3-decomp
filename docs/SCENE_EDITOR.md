@@ -62,7 +62,14 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
   b10.state4`, an S3 field state) to it, warps to the scene at the chosen entry and streams the
   emulator's frames to the Game tab (about 20 a second; speed 1x/2x/4x/max). Auto-advance taps A
   every 40 frames while flag 0x116 (in a cutscene) is set; the pad buttons send presses.
-- **New scene**: a folder on any S3 field room (scene numbers from 190; `test: true`).
+- **New scene**: a folder on any field room of Scenario 3, 1, 2 or the Premium Disc (`test: true`). A room of
+  a ported scenario makes a new row of that scenario's bank (`"bank"` in scene.json; numbers after the
+  ported rows: S1 173+, S2 206+, PD 64+; S3 190+): the room's doors, text and portraits are that
+  scenario's. The map is the port's map file; the preview's leader is the bank's (S1 Synbios, S2 Medion,
+  S3 Julian). Run in game takes the bank's quiet-room test portal (campaign.json), then warps to the
+  scene once the field loop takes the request.
+- **Settings**: scene number, room, music (by name, docs/MUSIC_IDS.csv), place (the location, which
+  decides the place-name banner), test only.
 
 ## Screenplay scripts (`scenes/<name>/script.sfs`, `tools/scenes/screenplay.py`)
 
@@ -143,12 +150,17 @@ event warn_guards:                   # a named event; others `call warn_guards`
   camera looks from its own side, so screen directions differ.
 - The emote icons (0, 4-11) and the camera's view box on the map are unverified; the timeline's
   timing is an estimate (walking 16 frames a cell, 8 running; messages by length).
-- Base rooms are Scenario 3 rows only; S1/S2 rooms (ported banks) and battle scenes are next, then the
-  battle editor and the campaign flowchart (`ROADMAP.md`).
+- Battle scenes as bases, the battle editor and the campaign flowchart are next (`ROADMAP.md`). In
+  ported banks: `(face N)` takes S3's face numbering (the bank's own is not mapped yet), room people show
+  no portraits in the editor, S1 rooms with conditional people refuse new actors (S1 numbers them by
+  who is present), and links into a ported room's doors (`rows` / `from`) are bank 0 only.
 - Room people (NPCs) have no portraits in the editor (their dialogue faces are KAO files, not decoded
   yet); roster characters can't stand on the map until they have field sprites.
 
-Checked (17 Oct 2026): `scenes/cast_demo` (scene 191) in Beetle (unified102): Synbios standing in
+Checked (17 Oct 2026): `scenes/test_s1room` (S1 bank scene 173 on X1BAL_1) in Beetle (unified103 and
+the editor's image): bank 1 has 174 rows, the portal and warp reach it, Synbios (the S1 leader) speaks
+by the leader with his portrait and Masqurin offstage with hers, the Guard stands in the room, exit 1
+leads to S1 scene 58 entry 2. `scenes/cast_demo` (scene 191) in Beetle (unified102): Synbios standing in
 the room (his full sprite set at 0x243800) speaks with his portrait and walks up to the leader;
 Masqurin speaks offstage with hers (char_face); Garvin without one (no dialogue face yet); the leader
 with Julian's. Before the scene-start load, the same scene stalled on a black screen.

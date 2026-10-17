@@ -11,6 +11,7 @@ const S = {
   who: null, followEnd: false,
 };
 const UNIT = 32;
+const BANKS = ['Scenario 3', 'Scenario 1', 'Scenario 2', 'Premium Disc'];
 const FRAMES = { walk: 16, run: 8 };
 const KW = new Set(['if', 'else', 'ask', 'yes', 'no', 'together', 'call', 'stop']);
 
@@ -37,7 +38,7 @@ async function loadScenes(pick) {
   for (const s of S.scenes) {
     const o = document.createElement('option');
     o.value = s.name;
-    o.textContent = `${s.name}  (scene ${s.scene}, room ${s.base})${s.script ? '' : '  [C only]'}`;
+    o.textContent = `${s.name}  (${['S3', 'S1', 'S2', 'PD'][s.bank || 0]} scene ${s.scene}, room ${s.base})${s.script ? '' : '  [C only]'}`;
     sel.appendChild(o);
   }
   const want = pick || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
@@ -53,17 +54,19 @@ async function openScene(name) {
   S.script = sc.script !== null ? sc.script
     : `# ${name} has no script.sfs: its events are C (${Object.keys(sc.sources).join(', ')}).\n# Anything written here is added to it.\n`;
   $('code').value = S.script;
-  S.base = await api('/api/base/' + S.config.base);
+  S.bank = parseNum(S.config.bank || 0);
+  S.base = await api(`/api/base/${S.bank}/${S.config.base}`);
+  S.leader = S.base.leader; if ($('leaderPick').options.length) $('leaderPick').value = S.leader;
   S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
   fillEntries();
-  S.map = await api('/api/map/' + S.config.base);
+  S.map = await api(`/api/map/${S.bank}/${S.config.base}`);
   await loadMapImages();
   S.dirty = false;
   renderHighlight();
   await reparse();
   fitMap();
   inspector();
-  status(`${name}: scene ${S.config.scene} on S3 row ${S.config.base} (${S.base.x1}, ${S.base.mpd})`);
+  status(`${name}: ${BANKS[S.bank]} scene ${S.config.scene} on row ${S.config.base} (${S.base.x1})`);
 }
 
 function fillEntries() {
@@ -902,18 +905,26 @@ $('btnCheck').onclick = async () => {
     modal(`<h3>${r.ok ? 'Compiled' : 'Build failed'}</h3><pre>${esc(r.output)}</pre>`);
   } catch (e) { status(e.message, 'err'); }
 };
+// the rooms of a bank for a <select> (field scenes' X1 files)
+async function roomOptions(bank, selected) {
+  const rows = await api('/api/rows?bank=' + bank);
+  return rows.filter((r) => r.x1 && /^X1/.test(r.x1) && !/BTL/.test(r.x1)).map((r) =>
+    `<option value="${r.row}" ${r.row === selected ? 'selected' : ''}>${r.row} · ${esc(r.x1)}${r.mpd ? ' · ' + esc(r.mpd) : ''}</option>`).join('');
+}
 $('btnNew').onclick = async () => {
-  const rows = await api('/api/rows');
+  const banks = await api('/api/banks');
   modal(`<h3>New scene</h3>
     <div class="row"><label>folder name</label><input id="nName" placeholder="e.g. gaiden_spiriel_01"></div>
-    <div class="row"><label>room (S3 row)</label><select id="nBase">${rows.filter((r) => r.x1 && /^X1/.test(r.x1)).map((r) =>
-      `<option value="${r.row}">${r.row} · ${esc(r.x1)} · ${esc(r.mpd || '')}</option>`).join('')}</select></div>
-    <p class="dim">The scene starts from the room's map, people and scripts; you add actors and events. Scenario 1 and 2 rooms come later.</p>`,
+    <div class="row"><label>scenario</label><select id="nBank">${banks.map((b) => `<option value="${b.bank}">${esc(b.name)}</option>`).join('')}</select></div>
+    <div class="row"><label>room</label><select id="nBase">${await roomOptions(0)}</select></div>
+    <p class="dim">The scene starts from the room's map, people and scripts; you add actors and events. A Scenario 1 / 2 /
+    Premium Disc room makes a new scene in that scenario's bank (its doors, text and portraits are that scenario's).</p>`,
   async () => {
     const name = $('nName').value.trim().toLowerCase();
-    try { await api('/api/new', { name, base: +$('nBase').value }); } catch (e) { alert(e.message); return false; }
+    try { await api('/api/new', { name, base: +$('nBase').value, bank: +$('nBank').value }); } catch (e) { alert(e.message); return false; }
     S.dirty = false; await loadScenes(name);
   }, 'Create');
+  $('nBank').onchange = async () => { $('nBase').innerHTML = await roomOptions(+$('nBank').value); };
 };
 $('scenePick').onchange = (e) => openScene(e.target.value);
 
@@ -1415,12 +1426,13 @@ for (const b of document.querySelectorAll('[data-snip]')) b.onclick = () => snip
 // ------------------------------------------------------------------------------------------------
 // settings: the scene's number, room, music and place (scene.json)
 
-let ROWS = null, MUSIC = null;
+let ROWS = null, MUSIC = null, ROWS_BANK = null;
 async function renderSettings() {
   if (!S.config) return;
-  if (!ROWS) { ROWS = await api('/api/rows'); MUSIC = await api('/api/music'); }
+  if (!ROWS || ROWS_BANK !== S.bank) { ROWS = await api('/api/rows?bank=' + S.bank); ROWS_BANK = S.bank; }
+  if (!MUSIC) MUSIC = await api('/api/music');
   const c = S.config, row = c.row || {};
-  const used = new Set(S.scenes.filter((s) => s.name !== S.name).map((s) => s.scene));
+  const used = new Set(S.scenes.filter((s) => s.name !== S.name && (s.bank || 0) === S.bank).map((s) => s.scene));
   const baseRow = ROWS.find((r) => r.row === +c.base) || {};
   const locName = (loc) => { const rs = ROWS.filter((r) => r.location === loc).map((r) => (r.x1 || '').replace(/^X1|\.BIN$/g, '')); return rs.slice(0, 4).join(', ') + (rs.length > 4 ? ' ...' : ''); };
   const locs = [...new Set(ROWS.filter((r) => r.x1).map((r) => r.location))].sort((a, b) => a - b);
@@ -1429,9 +1441,9 @@ async function renderSettings() {
   $('settings').innerHTML = `
     <label>note</label><input type="text" id="sNote" value="${esc(c.note || '')}">
     <label>scene number</label><input type="number" id="sScene" min="170" max="447" value="${c.scene}">
-    <div class="hint">${used.has(+c.scene) ? '<span style="color:var(--red)">another scene uses this number</span>' : 'Scenario 3\'s bank: 170 and up (190+ for new scenes); the game warps here with go to scene ' + c.scene}</div>
-    <label>room</label><select id="sBase">${ROWS.filter((r) => r.x1 && /^X1/.test(r.x1)).map((r) => `<option value="${r.row}" ${r.row === +c.base ? 'selected' : ''}>${r.row} · ${esc(r.x1)} · ${esc(r.mpd || '')}</option>`).join('')}</select>
-    <div class="hint">the S3 room the scene starts from: its map, people and scripts</div>
+    <div class="hint">${used.has(+c.scene) ? '<span style="color:var(--red)">another scene uses this number</span>' : BANKS[S.bank] + '\'s bank' + (S.bank ? ' (new scenes after its ' + ROWS.length + ' rows)' : ': 190 and up for new scenes') + '; the game warps here with go to scene ' + c.scene}</div>
+    <label>room</label><select id="sBase">${ROWS.filter((r) => r.x1 && /^X1/.test(r.x1)).map((r) => `<option value="${r.row}" ${r.row === +c.base ? 'selected' : ''}>${r.row} · ${esc(r.x1)}${r.mpd ? ' · ' + esc(r.mpd) : ''}</option>`).join('')}</select>
+    <div class="hint">the ${BANKS[S.bank]} room the scene starts from: its map, people and scripts</div>
     <label>music</label><select id="sMusic"><option value="">the room's (${baseRow.music !== undefined ? '0x' + baseRow.music.toString(16).toUpperCase() : '?'})</option>
       ${MUSIC.filter((m) => m.kind === 'music').map((m) => `<option value="${m.id}" ${m.id === music ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
     <label>place</label><select id="sLoc"><option value="">the room's (location ${baseRow.location}: ${esc(locName(baseRow.location))})</option>
@@ -1450,10 +1462,10 @@ async function renderSettings() {
   $('sBase').onchange = async () => {
     if (!confirm('Move the scene to another room? Its actors keep their cells, which may not fit the new map.')) { $('sBase').value = c.base; return; }
     c.base = +$('sBase').value; set();
-    S.base = await api('/api/base/' + c.base); fillEntries();
-    S.map = await api('/api/map/' + c.base); await loadMapImages();
+    S.base = await api(`/api/base/${S.bank}/${c.base}`); fillEntries();
+    S.map = await api(`/api/map/${S.bank}/${c.base}`); await loadMapImages();
     await reparse(); fitMap(); renderSettings();
-    status(`room: S3 row ${c.base} (${S.base.x1}, ${S.base.mpd})`);
+    status(`room: ${BANKS[S.bank]} row ${c.base} (${S.base.x1})`);
   };
 }
 

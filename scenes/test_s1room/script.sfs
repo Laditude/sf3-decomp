@@ -1,0 +1,12 @@
+# test_s1room: a scene on a Scenario 1 room (bank 1, X1BAL_1).
+define F_S1ROOM = 0xFB1
+
+on enter:
+  if not flag F_S1ROOM:
+    Synbios: This room again.{pause} Masqurin, keep watch.
+    Masqurin: Leave it to me!
+    [set flag F_S1ROOM]
+
+talk to Guard:
+  [Guard turns to Leader]
+  Guard: The Republic's guard is stretched thin.
