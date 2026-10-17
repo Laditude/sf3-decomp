@@ -1,0 +1,7 @@
+# test_onmap: a new scene on S3 row 79 (X1A_RM02.BIN on TURI00.MPD).
+# Messages: 'Name: text' (indented lines continue it; a blank line starts a page).
+# Directions: [Name walks to X,Z], [Name turns to Leader], [camera pans to X,Z], [wait 30] ...
+# Double-click the map to put a cell's X,Z at the cursor.
+
+on enter:
+  Leader: ...

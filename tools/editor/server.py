@@ -151,12 +151,89 @@ class Disc:
         self.base_cache[(bank, n)] = info
         return info
 
-    def map(self, n, bank=0):
-        """the base room's map render (tools/mpd/mpd_render.py), cached under WORK/editor_cache/maps"""
-        info = self.base(n, bank)
-        mpd = info['mpd']
-        if not mpd: return None
-        key = (f'b{bank}_' if bank else '') + mpd.replace('.', '_')
+    def map(self, n, bank=0, fid=None):
+        """the map render of a base room (or of merged file `fid`: a scene's row "mpd" override)"""
+        if fid is None:
+            info = self.base(n, bank)
+            if not info['mpd']: return None
+            fid = self.row(n, bank)['mpd']
+        m = MAPS.by_fid(fid)
+        return MAPS.render(m['key']) if m else {'available': False, 'reason': f'map file {fid} is not known'}
+
+    def resolve_mpd(self, v):
+        """a row "mpd" value: a merged file id or 'bankN:row' (that row's map)"""
+        if isinstance(v, str) and v.startswith('bank'):
+            b_, r_ = v[4:].split(':')
+            return self.row(int(r_), int(b_))['mpd']
+        return int(str(v), 0)
+
+
+DISC = Disc()
+
+
+# ---------------------------------------------------------------------------------------------------
+# every map (MPD) of the four discs: the merged disc's file id (S3's own ids; the ports' file maps for
+# S1/S2/PD, tools/port/port_scenes.py), the rows that use it, renders and thumbnails
+
+class Maps:
+    TAGS = (('S3', 0), ('S1', 1), ('S2', 2), ('PD', 3))
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.items = None
+
+    def load(self):
+        with self.lock:
+            if self.items is not None: return
+            DISC.load()
+            items, by_fid = [], {}
+            for tag, b in self.TAGS:
+                if tag == 'S3':
+                    files = [(e['dirindex'], e['name']) for e in DISC.files if e['name'].endswith('.MPD')]
+                    merged = {i: i for i, _ in files}
+                else:
+                    fj = os.path.join(WORK, tag, 'files.json')
+                    sj = os.path.join(WORK, 'port', PORT_DIRS[b], 'scenes.json')
+                    if not (os.path.exists(fj) and os.path.exists(sj)): continue
+                    files = [(e['dirindex'], e['name']) for e in json.load(open(fj, encoding='utf-8')) if e['name'].endswith('.MPD')]
+                    fm = json.load(open(sj, encoding='utf-8')).get('file_maps', {}).get(tag, [])
+                    merged = {i: (fm[i] if i < len(fm) and fm[i] != 65535 else None) for i, _ in files}
+                for i, name in files:
+                    key = name.replace('.', '_') if tag == 'S3' else f'{tag}_{name.replace(".", "_")}'
+                    m = {'key': key, 'tag': tag, 'bank': b, 'name': name, 'src': i, 'fid': merged[i], 'rows': []}
+                    items.append(m)
+                    if merged[i] is not None: by_fid.setdefault(merged[i], m)
+            for b in sorted(DISC.src):
+                s_ = DISC.source(b)
+                for n in range(s_.nrows()):
+                    nm = DISC.room_name(n, b)
+                    note = DISC.notes[b][n] if b else ''
+                    if not nm or 'not ported' in note or 'padding' in note: continue
+                    r = s_.row(n)
+                    m = by_fid.get(r['mpd'])
+                    if m: m['rows'].append({'bank': b, 'row': n, 'x1': nm, 'battle': bool('BTL' in nm and r['chp'])})
+            self.items, self.fids = items, by_fid
+            self.keys = {m['key']: m for m in items}
+
+    def by_fid(self, fid):
+        self.load(); return self.fids.get(fid)
+
+    def get(self, key):
+        self.load(); return self.keys.get(key)
+
+    def read(self, m):
+        """the map's bytes: as the merged disc has it (the port's file), else from its source disc"""
+        if m['fid'] is not None:
+            return DISC.source(m['bank'] if m['tag'] != 'S3' else 0).read(m['fid'])
+        from iso import Iso
+        iso = Iso(x5lib.DISCS[m['tag']])
+        e = next(e for e in iso.walk() if e['name'] == m['name'])
+        return iso.read(e['lba'], e['size'])
+
+    def render(self, key):
+        """tools/mpd/mpd_render.py output for the page (cached under WORK/editor_cache/maps/<key>)"""
+        m = self.get(key)
+        if not m: return {'available': False, 'reason': 'no such map'}
         d = cache_dir('maps', key)
         gj = os.path.join(d, 'grids.json')
         if not os.path.exists(gj):
@@ -164,9 +241,8 @@ class Disc:
                 import mpd_render
             except ImportError:
                 return {'available': False, 'reason': 'tools/mpd/mpd_render.py is not there yet'}
-            src = os.path.join(d, mpd)
-            if not os.path.exists(src):
-                open(src, 'wb').write(self.source(bank).read(self.row(n, bank)['mpd']))
+            src = os.path.join(d, m['name'])
+            if not os.path.exists(src): open(src, 'wb').write(self.read(m))
             try:
                 mpd_render.render(src, d)
             except Exception as ex:
@@ -180,10 +256,50 @@ class Disc:
         base = f'/cache/maps/{key}/'
         imgs = {k: base + k + '.png' for k in ('ground', 'models', 'composite')
                 if os.path.exists(os.path.join(d, k + '.png'))}
-        return {'available': True, 'images': imgs, 'grids': g}
+        return {'available': True, 'images': imgs, 'grids': g, 'key': key, 'fid': m['fid']}
+
+    def thumb(self, key):
+        """a 320-pixel PNG of the map's drawn part (its bounding box), or None"""
+        d = cache_dir('maps', key)
+        t = os.path.join(d, 'thumb.png')
+        if not os.path.exists(t):
+            r = self.render(key)
+            if not r.get('available'): return None
+            from PIL import Image
+            im = Image.open(os.path.join(d, 'composite.png')).convert('RGB')
+            bb = im.point(lambda v: 255 if v > 6 else 0).convert('L').getbbox() or (0, 0) + im.size
+            pad = 24
+            bb = (max(0, bb[0] - pad), max(0, bb[1] - pad), min(im.width, bb[2] + pad), min(im.height, bb[3] + pad))
+            im = im.crop(bb); im.thumbnail((320, 320))
+            im.save(t)
+            json.dump({'bbox': bb}, open(os.path.join(d, 'thumb.json'), 'w', encoding='utf-8'))
+        return t
+
+    def listing(self):
+        self.load()
+        names = {}
+        for b in sorted(DISC.src):                # place names of the rows (the campaign map's)
+            try: names[b] = campaign_place_names(b)
+            except Exception: names[b] = {}
+        out = []
+        for m in self.items:
+            rows = [dict(r, place=names.get(r['bank'], {}).get(r['row'], '')) for r in m['rows']]
+            out.append({k: m[k] for k in ('key', 'tag', 'bank', 'name', 'fid')} | {'rows': rows,
+                        'rooms': sum(1 for r in rows if not r['battle']), 'battles': sum(1 for r in rows if r['battle']),
+                        'thumb': f'/maps/thumb/{m["key"]}.png'})
+        return out
 
 
-DISC = Disc()
+MAPS = Maps()
+
+
+def campaign_place_names(bank):
+    import campaign
+    if bank not in _PLACES: _PLACES[bank] = campaign.place_names(DISC, x5lib, bank)
+    return _PLACES[bank]
+
+
+_PLACES = {}
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -333,7 +449,7 @@ def list_scenes():
         if not os.path.exists(p): continue
         cfg = json.load(open(p, encoding='utf-8'))
         out.append({'name': d, 'scene': cfg.get('scene', (cfg.get('rows') or [{}])[0].get('scene')),
-                    'base': cfg.get('base'), 'bank': int(str(cfg.get('bank', 0)), 0), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
+                    'base': cfg.get('base'), 'bank': int(str(cfg.get('bank', 0)), 0), 'links': cfg.get('links'), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
                     'script': os.path.exists(os.path.join(SCENES, d, cfg.get('script', 'script.sfs')))})
     return out
 
@@ -460,6 +576,41 @@ def new_bridge(b):
                         f'Detour (scene editor): {names.get(frm, frm)} -> {names.get(to, to)} plays scenes/{name} '
                         f'({BANK_NAMES[bank]} scene {cfg["scene"]}) once, which then goes on to scene {to} entry {entry}',
                         test=bool(cfg.get('test')))
+    return read_scene(name)
+
+
+EMPTY_ROOM = 79                                   # S3's X1A_RM02: no start event, people, talk entries or doors
+
+
+def new_on_map(name, key):
+    """a Scenario 3 scene on any map: S3's empty room with the map in its row (scene.json row "mpd"), one
+    arrival point in the middle of the map's drawn part (scene.json "entries"), no doors yet ("links")"""
+    m = MAPS.get(key)
+    if not m or m['fid'] is None: raise ValueError(f'{key}: not on the merged disc')
+    r = MAPS.render(key)
+    if not r.get('available'): raise ValueError(f'{key}: {r.get("reason")}')
+    MAPS.thumb(key)
+    g = r['grids']
+    # the arrival point: the walkable cell nearest the middle of the map's ground (terrain types other than
+    # 0 no entry, 1 air, 10 can't stay), at its height
+    t = g.get('terrain') or []
+    walk = [(x, z) for z in range(len(t)) for x in range(len(t[z])) if t[z][x] not in (0, 1, 10)]
+    if walk:
+        mx, mz = sum(x for x, _ in walk) / len(walk), sum(z for _, z in walk) / len(walk)
+        cx, cz = min(walk, key=lambda p_: (p_[0] - mx) ** 2 + (p_[1] - mz) ** 2)
+    else:
+        cx = cz = 32
+    hgt = 0
+    try: hgt = int(g['height'][cz][cx])
+    except Exception: pass
+    sc = new_scene(name, EMPTY_ROOM, 0)
+    cfg = sc['config']
+    place = next((rw.get('place') for rw in MAPS.listing() if rw['key'] == key for rw in rw['rows'] if rw.get('place')), '')
+    cfg['note'] = f'(editor) a new scene on the map {m["name"]} ({m["tag"]} disc{", " + place if place else ""}), on S3\'s empty room X1A_RM02.'
+    cfg['row'] = {'mpd': m['fid']}
+    cfg['entries'] = [{'id': 1, 'x': cx * 32 + 16, 'y': hgt, 'z': cz * 32 + 16, 'angle': '0x8000'}]
+    cfg['links'] = []
+    write_scene(name, cfg, TEMPLATE.format(name=name, base=EMPTY_ROOM, x1='X1A_RM02.BIN on ' + m['name']))
     return read_scene(name)
 
 
@@ -657,7 +808,7 @@ class Handler(BaseHTTPRequestHandler):
         elif isinstance(body, str): body = body.encode()
         self.send_response(code)
         self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
-        cacheable = self.path.startswith(('/portrait/', '/face/', '/cache/maps/')) and code == 200   # from the discs
+        cacheable = self.path.startswith(('/portrait/', '/face/', '/cache/maps/', '/maps/thumb/')) and code == 200
         self.send_header('Cache-Control', 'max-age=86400' if cacheable else 'no-store')
         self.end_headers(); self.wfile.write(body)
 
@@ -674,6 +825,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if p == '/': return self.file(os.path.join(STATIC, 'index.html'))
             if p == '/campaign': return self.file(os.path.join(STATIC, 'campaign.html'))
+            if p == '/maps': return self.file(os.path.join(STATIC, 'maps.html'))
+            if p == '/api/maps': return self.send(200, MAPS.listing())
+            m = re.fullmatch(r'/maps/thumb/([A-Za-z0-9_]+)\.png', p)
+            if m:
+                f = MAPS.thumb(m.group(1))
+                return self.file(f) if f else self.send(404, {'error': 'no render'})
+            m = re.fullmatch(r'/api/mapkey/([A-Za-z0-9_]+)', p)
+            if m: return self.send(200, MAPS.render(m.group(1)))
+            if p == '/api/mapref':                 # a scene's row "mpd" override (file id or 'bankN:row')
+                return self.send(200, DISC.map(0, 0, DISC.resolve_mpd(q['ref'][0])))
             if p == '/api/campaign': return self.send(200, campaign_map('refresh' in q))
             if p.startswith('/static/'):
                 f = os.path.normpath(os.path.join(STATIC, p[8:]))
@@ -719,6 +880,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
             if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0))))
             if p == '/api/bridge': return self.send(200, new_bridge(b))
+            if p == '/api/newonmap': return self.send(200, new_on_map(b['name'], b['key']))
             m = re.fullmatch(r'/api/delete/([a-z0-9_]+)', p)
             if m: return self.send(200, delete_scene(m.group(1)))
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)

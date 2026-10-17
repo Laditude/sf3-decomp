@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Maps</title>
+<link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/campaign.css">
+<link rel="stylesheet" href="/static/maps.css">
+</head>
+<body class="campaign">
+<header id="top">
+  <div class="brand">SF3Sync <span>Maps</span></div>
+  <span id="tagTabs" class="banktabs"></span>
+  <input id="find" placeholder="Find a map (file, place, scene)...">
+  <label><input type="checkbox" id="fRooms" checked> rooms</label>
+  <label><input type="checkbox" id="fBattles" checked> battles</label>
+  <label><input type="checkbox" id="fUnused" checked> not used</label>
+  <a class="btnlink" href="/">Scene editor</a><a class="btnlink" href="/campaign">Campaign map</a>
+  <span id="status" class="status"></span>
+</header>
+<main id="cmain">
+  <div id="grid"></div>
+  <aside id="details" class="panel"><div class="dim pad">Every map of the four discs. Click one for its scenes and to start a new scene on it.</div></aside>
+</main>
+<div id="modal" class="modal hidden"><div class="modalbox"><div id="modalBody"></div><div class="modalbtns"><button id="modalOk" class="accent">OK</button><button id="modalCancel">Cancel</button></div></div></div>
+<script src="/static/maps.js"></script>
+</body>
+</html>

@@ -71,6 +71,25 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - **Settings**: scene number, room, music (by name, docs/MUSIC_IDS.csv), place (the location, which
   decides the place-name banner), test only.
 
+## Maps (`/maps`)
+
+Every map (MPD) of the four discs: 98 S3, 109 S1, 119 S2, 15 PD (341; 332 are on the merged disc, the
+other 9, which no scene used, can be looked at but not used yet). A map's merged-disc file id is S3's
+own or the port's (`WORK/port/<tag>bank/scenes.json` file_maps); the rows of every bank that use it are
+listed with their place names, as rooms or battles (S3's battles are mostly fought on town maps). Thumbnails
+are rendered on demand (`WORK/editor_cache/maps/<key>/thumb.png`); the scene editor uses the same renders.
+
+- Click a map: its rooms (click one: a new scene on that room, with its people, scripts and doors) and
+  battles. **New scene on this map** works for any map on the merged disc, battle maps and unused ones
+  included: a Scenario 3 scene on S3's empty room X1A_RM02 (row 79: no start event, people, talk entries
+  or doors) with the map in its row (scene.json `row: {mpd: <file id>}`), one arrival point on the walkable
+  cell nearest the middle of the map's ground (terrain other than no entry / air / can't stay), and no
+  doors yet (`links: []`).
+- In the scene editor such a scene has its own **arrival points** (scene.json `entries`, world units):
+  drag them, "+ Arrival" adds one where you last double-clicked, the inspector sets id / X / Z / facing.
+  **Doors** (Settings): every exit of the map's event grid (type 1) with the scene and entry it leads to;
+  set ones become `links` (the scene's own warp section) and `doors` (the door sound).
+
 ## The campaign map (`/campaign`, `tools/editor/campaign.py`)
 
 Every scene of every scenario and how the game moves between them, from the game's own data: each
@@ -181,7 +200,9 @@ event warn_guards:                   # a named event; others `call warn_guards`
 - Room people (NPCs) have no portraits in the editor (their dialogue faces are KAO files, not decoded
   yet); roster characters can't stand on the map until they have field sprites.
 
-Checked (17 Oct 2026): a bridging scene made from the campaign map on S3's move 50 -> 44 (Destonia
+Checked (17 Oct 2026): `scenes/test_onmap`, a scene on S1's battle map TURI00 ("FSS Suspension
+Bridge", no room uses it) made with "New scene on this map", played in Beetle (unified104): the leader
+stands on the cliff top beside the bridge and speaks. A bridging scene made from the campaign map on S3's move 50 -> 44 (Destonia
 Harbour -> Flagship Church) played in Beetle when the move was taken, in a normal and in a
 single-scenario game (build 77), and went on to 44 entry 1; deleting it restored campaign.json byte for
 byte. `scenes/test_s1room` (S1 bank scene 173 on X1BAL_1) in Beetle (unified103 and

@@ -97,8 +97,13 @@ def survey(disc, x5lib, scenes, campaign, parse_script):
         on = next((x['place'] or x['name'] for x in bk['nodes'] if x['id'] == base), base)
         bk['nodes'].append({'id': n, 'name': sc['name'], 'place': f'{sc["name"]} (on {on})',
                             'kind': 'compiled', 'scene_folder': sc['name'], 'base': base})
-        for e in [e for e in bk['edges'] if e['from'] == base and e['kind'] == 'exit']:
-            bk['edges'].append(dict(e, **{'from': n}))
+        if sc.get('links') is not None:          # its own doors (a scene on any map)
+            for l in sc['links']:
+                bk['edges'].append({'from': n, 'to': int(str(l['to'][0]), 0), 'entry': int(str(l['to'][1]), 0),
+                                    'exit': int(str(l['door']), 0), 'guard': None, 'kind': 'exit', 'label': f'exit {l["door"]}'})
+        else:
+            for e in [e for e in bk['edges'] if e['from'] == base and e['kind'] == 'exit']:
+                bk['edges'].append(dict(e, **{'from': n}))
         for to, en in parse_script(sc['name']):
             bk['edges'].append({'from': n, 'to': to, 'entry': en, 'exit': None, 'guard': None, 'kind': 'goto',
                                 'label': 'go to'})
