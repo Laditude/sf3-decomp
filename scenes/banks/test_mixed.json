@@ -1,0 +1,9 @@
+{
+  "note": "Test of a mixed monster bank (tools/monsters/mixbank.py, docs/MONSTER_BANKS.md): monsters of all four scenarios in one bank. S3's Masked Pegasus keeps its S3 id; S1's Garosh and Sniper Elf and S2's Rainblood Queen (a look only S2 has) keep theirs; S2's Succubus moves (its id 0xBB is one S3's code keeps for the Dark Staff); the PD's Zeon keeps its id. Its battle: scenes/test_mixbattle.",
+  "bank": 4,
+  "name": "Mixed monster test",
+  "test": true,
+  "scenario": 3,
+  "leader": 7,
+  "monsters": ["S3:0xA8", "S1:Garosh", "S1:Sniper Elf", "S2:0xAD", "S2:0xBB", "PD:0x7E"]
+}

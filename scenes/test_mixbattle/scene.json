@@ -1,0 +1,18 @@
+{
+  "note": "A battle of the mixed monster bank 4 (scenes/banks/test_mixed.json) on S3's first battle (X1BTL301, Hinsen harbour): its six enemy slots get S1's Garosh and Sniper Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus. Reached from test_mixroom (bank 4 scene 0, test portal 0x1CE) by a warp; victory and defeat lead back to S3 (portal 0x1C1).",
+  "bank": 4,
+  "scene": 1,
+  "from": "S3",
+  "base": 4,
+  "test": true,
+  "place": "Mixed battle",
+  "battle": {
+    "slots": {"3:12": "S1:Garosh", "3:13": "S2:0xAD", "3:14": "PD:0x7E", "3:15": "S1:Sniper Elf", "3:16": "S2:0xBB",
+              "3:17": "S3:0xA8"}
+  },
+  "links": [
+    {"door": 1, "to": ["0x1C1", 0]},
+    {"door": 2, "to": ["0x1C1", 0]},
+    {"door": 62, "to": ["0x1C1", 0]}
+  ]
+}

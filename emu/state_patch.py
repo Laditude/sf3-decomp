@@ -256,9 +256,34 @@ def bank_data_writes(df, image):
     by = {e['dirindex']: e for e in Iso(image).walk()}; iso = Iso(image); out = []
     for i in range(struct.unpack_from('>H', df, bo)[0]):
         b, fid = df[bo + 8 + 12 * i], struct.unpack_from('>H', df, bo + 8 + 12 * i + 8)[0]
-        if fid and 0 < b < 4 and fid in by and by[fid]['size'] <= 0x10000:
+        if fid and 0 < b < 6 and fid in by and by[fid]['size'] <= 0x10000:
             out.append((0x02700000 + 0x10000 * b, iso.read(by[fid]['lba'], by[fid]['size'])))
     return out
+
+
+def bank_table_writes(df, writes):
+    """cart/banks.c portal_rows (build 78): banks 1-5's scene tables copied to the cart (0x02680000 +
+    0x2000 (bank - 1), 512 rows), and in every table (bank 0's at 0x027E0000 too) the rows at portal
+    numbers 0x1C0 + k a copy of portal k's target row. `writes`: the scene-table writes so far."""
+    bo = struct.unpack_from('>I', df, 0xF0)[0] if len(df) >= 0xF4 else 0
+    if not bo: return []
+    nb, npt = struct.unpack_from('>HH', df, bo)
+    tables = {}
+    t0 = next((d for a, d in writes if a == 0x027E0000), None)
+    if t0 is not None: tables[0] = bytearray(t0[:0x200 * 16]) + bytes(max(0, 0x200 * 16 - len(t0)))
+    for i in range(nb):
+        e = bo + 8 + 12 * i
+        b, rows, off = df[e], struct.unpack_from('>H', df, e + 2)[0], struct.unpack_from('>I', df, e + 4)[0]
+        if 1 <= b < 6:
+            n = min(rows, 0x1C0)
+            tables[b] = bytearray(df[off:off + 16 * n]) + bytes(16 * (0x200 - n))
+    pt = bo + 8 + 12 * nb
+    for i in range(npt):
+        b, sc = df[pt + 8 * i], struct.unpack_from('>H', df, pt + 8 * i + 2)[0]
+        if b not in tables or sc >= 0x1C0 or 0x1C0 + i >= 0x200: continue
+        row = bytes(tables[b][16 * sc:16 * sc + 16])
+        for t in tables.values(): t[16 * (0x1C0 + i):16 * (0x1C1 + i)] = row
+    return [(0x027E0000 if b == 0 else 0x02680000 + 0x2000 * (b - 1), bytes(t)) for b, t in sorted(tables.items())]
 
 
 X001_BASE, ITEM_STUB_ROWS = 0x060F6000, 0x728
@@ -364,6 +389,7 @@ def upgrade(blob, out_dir, debug=False, sf3x_bin=None, disc=DISC, image=None, ve
     writes += class_shown_writes(blob, df, offs)   # record +0x72, as the game sets it after a load (build 15)
     writes += scene_table_writes(blob, df, offs)   # scene table on the cart, as cart/boot.c does at boot (build 18)
     writes += bank_data_writes(df, image)          # scenario banks' data files (build 23)
+    writes += bank_table_writes(df, writes)        # their scene tables, rows at the portal numbers (build 78)
     writes += x033_copy_writes(out_dir, df, image) # the cart's X033 copy, as cart/boot.c x033_copy (build 63: 0x02580000)
     writes += spell_block_writes(df)               # the spell block, as cart/spells.c spells_boot (build 70)
     gfs = ''

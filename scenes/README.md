@@ -23,8 +23,11 @@ room, previews them on a timeline and plays them in the emulator.
 
 | Key | Meaning |
 |---|---|
-| `bank` | the scenario bank (0 Scenario 3, default; 1 Scenario 1, 2 Scenario 2, 3 Premium Disc): the scene is a new row of that bank's table, on one of its rooms (the port's files: tools/port/port_scenes.py output) |
-| `scene` | the new scene's number in the bank's scene table (S3: 170 on, 169 is a test row; S1 173 on, S2 206 on, PD 64 on: after the ported rows) |
+| `bank` | the scenario bank (0 Scenario 3, default; 1 Scenario 1, 2 Scenario 2, 3 Premium Disc; 4, 5 a mixed monster bank, `scenes/banks/`): the scene is a new row of that bank's table, on one of its rooms (the port's files: tools/port/port_scenes.py output) |
+| `from` | banks 4 and 5: the bank of the base row (`"S3"`, `"S1"`, `"S2"`, `"PD"` or 0-3; default S3): their scenes start from any scenario's rooms and battles |
+| `place` | banks 4 and 5: the scene's place name (save slots, the location banner) |
+| `battle` | banks 4 and 5: the scene is a battle on the base battle; see "Battles of a mixed monster bank" |
+| `scene` | the new scene's number in the bank's scene table (S3: 170 on, 169 is a test row; S1 173 on, S2 206 on, PD 64 on: after the ported rows; banks 4, 5: 0 on, every row is a compiled scene) |
 | `base` | the row of that bank it starts from (map, sprites, NPCs, scripts, dialogue bank) |
 | `actors` | NPCs to add: `name`, `sprite` (a sprite id from the room's sheet, e.g. one of the base NPCs'), `x`, `y`, `z` (16.16 fixed: `0x02700000` = 624 units; a map cell is 32 units), `angle` (`0x4000` = 90°), `script` (`"base"` = the base NPCs' idle script) |
 | `talk` | `{actor, call}`: talking to the actor runs the C function `call` |
@@ -108,3 +111,32 @@ A scene can be a room the player walks into through doors, on any map, as `hq_pr
 
 The `from` edits are checked 4-byte DFR edits of the game's own scene files, found by reading their
 warp tables. Door regions are the map's (its event grid), so a map's doors are used as they are.
+
+## Mixed monster banks and their battles (build 78)
+
+A bank of its own for scenes whose battles field monsters of several scenarios (Gaiden chapters, the
+synchronous campaign's joint battles): `scenes/banks/<name>.json` defines bank 4 or 5 and its monsters,
+from any scenario (`tools/monsters/mixbank.py`, `docs/MONSTER_BANKS.md` "Banks of mixed monsters"):
+
+```json
+{"bank": 4, "name": "Mixed monster test", "test": true, "scenario": 3, "leader": 7,
+ "monsters": ["S3:0xA8", "S1:Garosh", "S1:Sniper Elf", "S2:0xAD", "S2:0xBB", "PD:0x7E"]}
+```
+
+A monster is `"TAG:Name"` or `"TAG:0xID"` (a name several monsters share needs the id), or
+`{"monster": ..., "id": "0x40"}` to force its id in the bank. `scenario` and `leader` are the bank's
+game-state bytes on its first entry. The build reports each monster's id, sprite index, figure and
+model. Its scenes have `"bank": 4`, rooms from any bank (`"from"`), and battles:
+
+| `battle` key | Meaning |
+|---|---|
+| `enemies` | `{base monster: bank monster}`: every slot of that monster in the base battle (`"0x51"` or a name of the base's scenario) |
+| `slots` | `{"table:slot": bank monster}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md) |
+
+Monsters the base battle has that neither replaces must be in the bank. The battle gets the base's
+scene file with the new monster ids, the base's dialogue bank with the bank's monster names, and a
+sprite sheet with the bank's sets for its monsters (`_ZC<bank><scene>.CHR`); `links` gives its exits
+(1 victory, 2 defeat, 62 retreat; portals work). Example: `scenes/test_mixbattle` (on S3's first
+battle) with `scenes/test_mixroom` (the bank's room; test portal 0x1CE leads there). Start a bank's
+battle by a warp from one of its rooms: the scene loop reads a portal's target row (build 78), but the
+tests' warp-from-a-room route is the tried one.
