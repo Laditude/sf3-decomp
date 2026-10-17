@@ -3,7 +3,10 @@
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
                                [--patches DIR] [--steps extract,xlate,retarget,port,scenes,music,sf3x,fixes,video,image]
-                               [--keep-videos]
+                               [--keep-videos] [--gaiden PORTAL]
+
+--gaiden PORTAL: a Gaiden disc: New Game starts that new-game portal's story (a mixed bank's,
+campaign.json) at once, without Gabriel's scenario question (build_sf3x.py --only-choice).
 
 WORK: a folder outside the repository (receives game data extracted from your discs). OUT_IMAGE:
 image prefix to write (OUT_IMAGE.cue and its tracks). The translated discs are the ones named in
@@ -68,6 +71,7 @@ def main():
     ap.add_argument('work'); ap.add_argument('image')
     ap.add_argument('--s3-src', default=x5lib.DISCS['S3']); ap.add_argument('--test-roster', action='store_true')
     ap.add_argument('--debug-patch'); ap.add_argument('--steps', default='')
+    ap.add_argument('--gaiden', help='a Gaiden disc: New Game starts this new-game portal (campaign.json) at once')
     ap.add_argument('--keep-videos', action='store_true', help="S3's own movies (no placeholders)")
     ap.add_argument('--stha', default=os.path.join(ROOT, '..', 'Shining the Holy Ark (USA).bin'),
                     help="the player's Shining the Holy Ark disc (its music; skipped when absent)")
@@ -123,7 +127,7 @@ def main():
         run([os.path.join(sf3x, 'build_sf3x.py'), a.s3_src, os.path.join(W, 'build', 'sf3x'), os.path.join(sf3x, 'items_ext.json'),
              '--patcher', stage] + sum((['--port', os.path.join(o, 'scenes.json')] for o in outs), [])
             + (['--music', os.path.join(music, 'music.json'), '--music-base', str(base)] if music else [])
-            + (['--test-roster'] if a.test_roster else []), cwd=sf3x)
+            + (['--test-roster'] if a.test_roster else []) + (['--only-choice', a.gaiden] if a.gaiden else []), cwd=sf3x)
     fixes = os.path.join(W, 'build', 'fixes')
     if need('fixes', os.path.join(fixes, 'report.txt')):
         run([os.path.join(HERE, 'fixes', 'build_fixes.py'), fixes])
