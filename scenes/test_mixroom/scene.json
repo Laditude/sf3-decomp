@@ -1,5 +1,5 @@
 {
-  "note": "A room of the mixed monster bank 4 (scenes/banks/test_mixed.json): S3's scene 50 (the test save's room) as bank 4 scene 0, the bank's way in for tests: test portal 0x1CE comes here, a warp to scene 1 starts test_mixbattle (a portal straight into a battle runs the battle file as a room). Its two exits lead into test_mixbattle (scene 1); the bank's new game (scenario select test choice) starts here.",
+  "note": "A room of the mixed monster bank 4 (scenes/banks/test_mixed.json): S3's scene 50 (the test save's room) as bank 4 scene 0, the bank's way in for tests: test portal 0x1CE comes here, a warp to scene 1 starts test_mixbattle (a portal straight into a battle runs the battle file as a room). Its two exits lead into test_mixbattle (scene 1); the bank's new game (scenario select test choice) starts here. A chest with 100 gold stands two cells south of where portal 0x1CE arrives (flag 0xE00; the object painter's test).",
   "bank": 4,
   "scene": 0,
   "from": "S3",
@@ -20,6 +20,15 @@
         1,
         0
       ]
+    }
+  ],
+  "chests": [
+    {
+      "x": 30,
+      "z": 24,
+      "gold": 100,
+      "flag": "0xE00",
+      "facing": "+z"
     }
   ]
 }

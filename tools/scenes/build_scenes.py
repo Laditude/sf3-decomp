@@ -38,6 +38,15 @@ scene.json:
   row "mpd"  may name a ported scene's map: "bank2:157" (that bank's row 157 in a --port scenes.json), or a
              map by name: "S1:TURI00.MPD" (S3/S1/S2/PD; through the port's file_maps; a map no port took
              is copied from its source disc as an added file _ZMnnnn.MPD)
+  (build 79, the painters; rooms and battles)
+  map        edits of the scene's map (tools/mpd/mpd_edit.py: "events", "terrain", "slope", "tiles",
+             "heights", keyed "x,z"): the scene gets its own copy of the map, _ZN<bank><scene>.MPD
+  chests     [{x, z, item | gold, flag, facing, locked, id}]: chests (an examine cell of type 3 and a talk
+             entry each; the game spawns the chest model there at map load); {"base": id, ...} changes the
+             base map's chest `id` (x/z moves it, item/gold/flag/facing/locked change it, "remove": true
+             takes it away). Flags: one per chest, unique in the bank; 0xE00-0xEFF are free in S3
+  battle "add" entries may give "item" (held; a barrel, monster 0x5F, drops it when broken) and, for a
+             barrel, "flag" (set once it is broken: it stays broken, slot +50)
 
 Writes OUT/mod/ (files _ZS<scene>.BIN and _ZT<scene>.BIN, ids from --base-count + rank, as
 build_disc appends them after the other added files; DFR edits of S3 scene files), OUT/scenes.json
@@ -255,7 +264,77 @@ def bank_names(strings, names):
     return strings
 
 
-def build_one(sdir, cfg, src, s3, rep, bank=None, names=None):
+CHEST_KIND = 0x013                  # talk key high half & 0xFFF: trigger type 3 (examine), kind 1 (chest)
+FACING = {'+z': 0, '+x': 1, '-z': 2, '-x': 3}
+
+
+def plan_chests(name, chests, talk, grid, item_id):
+    """scene.json "chests" on a map -> (talk entries, event-grid edits {"x,z": byte}, [(flag, where)]).
+    A chest is an examine cell of type 3 with id n (0-15; event grid byte 0x30 | n) and a talk entry {facing <<
+    30 | 0x00130000 | n, flag << 16, 0x01000000 | item (0x02000000 | gold; | 0x00010000 locked: only monsters
+    open it)}: at map load the game makes the chest model on each such cell (battles X007 0x06055178, rooms
+    X008 0x0605AAB4; the map's mesh 1, mesh 2 if locked) and blocks the cell; Search / examining gives the item
+    and sets the flag, which keeps it open. Ids are shared with the map's other examine spots."""
+    talk = [bytearray(e) for e in talk]
+    key = lambda e: struct.unpack_from('>I', e, 0)[0]
+    is_chest = lambda e, n: (key(e) >> 16) & 0xFFF == CHEST_KIND and key(e) & 0xFFFF == n
+    cells = {}
+    for i in range(64 * 64):
+        if grid[i] >> 4 == 3: cells.setdefault(grid[i] & 0xF, []).append((i % 64, i // 64))
+    used = set(cells) | {key(e) & 0xF for e in talk if (key(e) >> 16) & 0xF == 3}
+    ev, flags, placed = {}, [], set()
+    for k, c in enumerate(chests):
+        where = f'{name}: chests[{k}]'
+        if 'base' in c:
+            n = num(c['base'])
+            ent = [e for e in talk if is_chest(e, n)]
+            if not ent: raise SystemExit(f'{where}: the base map has no chest {n}')
+            if c.get('remove'):
+                talk = [e for e in talk if not is_chest(e, n)]
+                for x, z in cells.get(n, []): ev[f'{x},{z}'] = 0
+                continue
+            e = ent[0]
+            if 'x' in c or 'z' in c:
+                for x, z in cells.get(n, []): ev.setdefault(f'{x},{z}', 0)
+        else:
+            n = num(c['id']) if 'id' in c else next((i for i in range(15, -1, -1) if i not in used), None)
+            if n is None: raise SystemExit(f'{where}: the map\'s 16 examine ids are all taken')
+            if n in used or not 0 <= n <= 15: raise SystemExit(f'{where}: id {n} is taken on this map (or not 0..15)')
+            if 'x' not in c or 'z' not in c: raise SystemExit(f'{where}: a new chest needs "x" and "z" (its cell)')
+            if 'flag' not in c: raise SystemExit(f'{where}: a new chest needs a "flag" (0xE00-0xEFF are free in S3)')
+            if 'item' not in c and 'gold' not in c: raise SystemExit(f'{where}: a new chest needs an "item" or "gold"')
+            used.add(n); e = bytearray(12); struct.pack_into('>I', e, 0, CHEST_KIND << 16 | n); talk.append(e)
+        if 'x' in c or 'z' in c:
+            x, z = num(c['x']), num(c['z'])
+            if not (1 <= x <= 62 and 1 <= z <= 62): raise SystemExit(f'{where}: cell {x},{z}: 1..62 (the edge is no-entry)')
+            if (x, z) in placed: raise SystemExit(f'{where}: cell {x},{z} has another chest')
+            old = grid[z * 64 + x]
+            if old and old != (0x30 | n) and ev.get(f'{x},{z}') != 0:
+                raise SystemExit(f'{where}: cell {x},{z} has an event already ({old:#04x}: type {old >> 4}, id {old & 15})')
+            ev[f'{x},{z}'] = 0x30 | n; placed.add((x, z))
+        f = c.get('facing')
+        if f is not None:
+            f = FACING[f] if f in FACING else num(f)
+            if not 0 <= f <= 3: raise SystemExit(f'{where}: facing 0..3 (+z, +x, -z, -x)')
+            struct.pack_into('>I', e, 0, (key(e) & 0x0FFFFFFF) | (f << 30))
+        if 'flag' in c:
+            fl = num(c['flag'])
+            if not 0 <= fl < 0x1000: raise SystemExit(f'{where}: flag {fl:#x}: 0..0xFFF')
+            struct.pack_into('>HH', e, 4, fl, 0); flags.append((fl, where))
+        act = struct.unpack_from('>I', e, 8)[0]
+        if 'gold' in c or 'item' in c:
+            if 'gold' in c:
+                g_ = num(c['gold'])
+                if not 0 < g_ <= 0xFFFF: raise SystemExit(f'{where}: gold 1..65535')
+                act = 0x02000000 | g_
+            else: act = 0x01000000 | item_id(c['item'], where)
+        if 'locked' in c: act = (act & ~0x000F0000) | (0x00010000 if c['locked'] else 0)
+        elif 'base' not in c: act &= ~0x000F0000
+        struct.pack_into('>I', e, 8, act)
+    return [bytes(e) for e in talk], ev, flags
+
+
+def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
     """one scene on a room of `src` (S3Source for bank 0, PortSource for banks 1-3), in bank `bank` (default
     the room's; a mixed bank's scenes take rooms of any bank, and its monster names)"""
     name = os.path.basename(sdir)
@@ -275,6 +354,7 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None):
     talk = []
     a = talk_at
     while rl(a) != 0xFFFF0000: talk.append(x1[a - B:a - B + 12]); a += 12
+    if talk_table is not None: talk = talk_table      # with the scene's chests (plan_chests)
     actors, a = [], actor_at
     while struct.unpack_from('>h', x1, a - B)[0] != -1: actors.append(x1[a - B:a - B + 24]); a += 24
     base_script = struct.unpack_from('>I', actors[0], 4)[0] if actors else 0
@@ -409,7 +489,8 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None):
                f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
                f'{len(new_actors) + len(char_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
                + (f'character sprites at 0x{chars[0]:06X} (variant {chars[1]}, {chars[2]} bytes), ' if chars else '')
-               + f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)')
+               + f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)'
+               + (f', {len(cfg["chests"])} chest edits' if cfg.get('chests') else ''))
     return row, bytes(x1), x5data, patches
 
 
@@ -427,7 +508,43 @@ TOKENS = {0x5B, 0xB7, 0xBC}         # placement tokens (guest character, X019's 
 RESERVE_OFF = 0x7F                  # a removed monster's group: a reserve no script calls in
 
 
-def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
+BARREL = 0x5F                       # X012 forces side 9; drawn as the map's mesh 3; slot +50: its broken flag
+BARREL_C = r'''#include "sf3.h"
+/* battle header slot 8 (after every action; nonzero ends the battle): the battle's own, then each broken
+ * barrel's flag (its placement slot +50, X012 export 44) set, so it stays broken (S3's X1BTL302 0x0605E2F0) */
+s32 scene_after_action(s32 a, s32 b, s32 c, s32 d)
+{
+    s32 r = ((s32 (*)(s32, s32, s32, s32))@ORIG@)(a, b, c, d), u, f;
+    for (u = 0x80; u <= 0xBB; u++) {
+        const u8 *rec = (const u8 *)CALLR1(X002(11), u);          /* unit record */
+        if (!rec || *(const s16 *)(rec + 0x82) > 0 || rec[0x78] != 0x5F) continue;
+        if ((f = CALLR1(0x06070210, u)) != 0) flag_set(f);      /* X012 export 44: the slot's +50 */
+    }
+    return r;
+}
+'''
+
+
+def compile_c(name, source, origin):
+    """a C source (against scenes/sdk/sf3.h) linked at `origin` -> (blob, {symbol: address})"""
+    tmp = tempfile.mkdtemp(prefix='sf3code_')
+    try:
+        open(os.path.join(tmp, 'code.c'), 'w', encoding='utf-8').write(source)
+        ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
+        open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
+        libgcc = run([tool('gcc'), '-m2', '-mb', '-print-libgcc-file-name']).strip()
+        elf = os.path.join(tmp, 'code.elf')
+        run([tool('gcc')] + CFLAGS + ['-I', os.path.join(ROOT, 'scenes', 'sdk'), os.path.join(tmp, 'code.c'),
+                                      '-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
+        run([tool('objcopy'), '-O', 'binary', '-j', '.text', elf, os.path.join(tmp, 'code.bin')])
+        blob = open(os.path.join(tmp, 'code.bin'), 'rb').read()
+        syms = {p[2].lstrip('_'): int(p[0], 16) for p in (l.split() for l in run([tool('nm'), elf]).splitlines()) if len(p) == 3}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return blob, syms
+
+
+def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, item_id=None):
     """a battle of a mixed bank on a battle of `src` (any bank): its placement tables' monsters become the
     bank's (cfg "battle": "enemies" {base monster: bank monster} for every slot of that monster, "slots"
     {"table:slot": bank monster}; other monsters must be in the bank), its sprite sheet holds their sets
@@ -474,9 +591,21 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
             if src_ is None: raise SystemExit(f'{name}: "add" {k}: table {t} has no monster slot to copy (give "like")')
         so = off + 0x0A + 0x34 * n
         x1[so:so + 0x34] = x1[src_:src_ + 0x34]
-        struct.pack_into('>hhh', x1, so, mb.id_of(a_['monster']), int(a_['x']), int(a_['y']))
+        mid = mb.id_of(a_['monster'])
+        struct.pack_into('>hhh', x1, so, mid, int(a_['x']), int(a_['y']))
+        if mid == BARREL:                         # a barrel as S3's (302, 308, 312, 318): active at start, side 9,
+            x1[so + 12:so + 18] = bytes([0, 0, 0, 0xFF, 0, 9])     # no AI, no item unless given; its flag (+50)
+            struct.pack_into('>hh', x1, so + 6, 0, 0)               # keeps it broken: S3 gives every barrel one
+            if 'flag' not in a_: raise SystemExit(f'{name}: "add" {k}: a barrel needs a "flag" (set once it is broken)')
+        if 'item' in a_:                          # held item (+6), dropped when it falls (+8 = 1, as S3's barrels)
+            struct.pack_into('>hh', x1, so + 6, item_id(a_['item'], f'{name}: "add" {k}'), 1)
+        if 'flag' in a_:
+            if mid != BARREL: raise SystemExit(f'{name}: "add" {k}: "flag" is for barrels (monster 0x5F)')
+            fl = num(a_['flag'])
+            if not 0 <= fl < 0x1000: raise SystemExit(f'{name}: "add" {k}: flag {fl:#x}: 0..0xFFF')
+            struct.pack_into('>H', x1, so + 50, fl)
         struct.pack_into('>h', x1, off, n + 1)
-        added[(t, n)] = mb.id_of(a_['monster'])
+        added[(t, n)] = mid
     ids, done, log, removed, removed_ids = set(), set(), [], set(), []
     for t, off in battle_tables(x1):
         n = struct.unpack_from('>h', x1, off)[0]
@@ -540,6 +669,23 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
     if B + end + len(wp) > LIMIT: raise SystemExit(f'{name}: no room for the warp table')
     x1 += bytes(end - len(x1)) + wp
     struct.pack_into('>I', x1, 0x18, B + end)
+    barrels = any('flag' in a_ for a_ in bt.get('add', []))
+    if talk_table is not None or barrels:        # past the file and the memory the battle uses beyond it
+        post = [v for v in (struct.unpack_from('>I', x1, i)[0] for i in range(0, len(x1) - 3, 2))
+                if B + len(x1) <= v < LIMIT]
+        at = (max([B + len(x1)] + post) + 0x103) & ~3
+        x1 += bytes(at - B - len(x1))
+    if talk_table is not None:                    # header slot 1 with the scene's chests (plan_chests)
+        tb = b''.join(talk_table) + struct.pack('>III', 0xFFFF0000, 0, 0)
+        if B + len(x1) + len(tb) > LIMIT: raise SystemExit(f'{name}: no room for the talk table')
+        struct.pack_into('>I', x1, 0x0C, B + len(x1)); log.append(f'talk table at {B + len(x1):#x} ({len(talk_table)} entries)')
+        x1 += tb
+    if barrels:                                   # header slot 8 (after every action) also marks broken barrels,
+        orig = struct.unpack_from('>I', x1, 0x68)[0]   # as S3's barrel battles' own slot 8 does (X1BTL302 0x0605E2F0)
+        blob, syms = compile_c(name, BARREL_C.replace('@ORIG@', f'0x{orig:08X}'), B + len(x1))
+        if B + len(x1) + len(blob) > LIMIT: raise SystemExit(f'{name}: no room for the barrel code')
+        x1 += blob; struct.pack_into('>I', x1, 0x68, syms['scene_after_action'])
+        log.append(f'slot 8 marks broken barrels ({len(blob)} bytes at {syms["scene_after_action"]:#x})')
     x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
     x5data = x5lib.encode(bank_names([list(s) for s in x5.strings], mb.names()), x5.font_base, x5.font_kanji, check=False)
     if len(x5data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{name}: dialogue bank too big ({len(x5data)} bytes)')
@@ -626,7 +772,37 @@ def main():
             r_ = map_ref(v)
             return fid[r_] if isinstance(r_, str) else r_
         return num(v)
+    def read_fid(fid):
+        for s_ in sources.values():
+            if isinstance(s_, PortSource) and fid in s_.files: return s_.read(fid)
+        return sources[0].read(fid)
+
+    def scene_map(cfg, src):
+        """the bytes of the map a scene stands on: its row "mpd" override, else its base row's"""
+        v = (cfg.get('row') or {}).get('mpd')
+        if v is None: return src.read(src.row(num(cfg['base']))['mpd'])
+        if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v):
+            r_ = map_ref(v)
+            return extra_maps[v][1] if isinstance(r_, str) else read_fid(r_)
+        if isinstance(v, str) and v.startswith('bank'):
+            b_, r_ = v[4:].split(':')
+            return sources[int(b_)].read(num(ported[int(b_)][int(r_)]['mpd']))
+        return read_fid(num(v))
+
+    items_ = {}
+    def item_id(v, where):
+        """an item by id or by name (the merged item table, tools/items/export_items.py)"""
+        if isinstance(v, int) or re.fullmatch(r'(0x[0-9a-fA-F]+|\d+)', str(v)): return num(v)
+        if not items_:
+            sys.path.insert(0, os.path.join(HERE, '..', 'items')); import export_items
+            work_ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.port[0])))) if a.port else ''
+            for i, nm in export_items.sf3_items(work_, None)[1].items(): items_.setdefault(nm.lower(), i)
+        if str(v).lower() not in items_: raise SystemExit(f'{where}: no item named "{v}"')
+        return items_[str(v).lower()]
+
+    sys.path.insert(0, os.path.join(HERE, '..', 'mpd')); import mpd_edit
     built, rep, cfgs, dfr, battle_chr, bank_battles, scene_from = [], [], {}, {}, {}, {}, {}
+    map_edits, bank_flags = {}, {}
     for n in names:
         cfg = json.load(open(os.path.join(a.scenes, n, 'scene.json'), encoding='utf-8'))
         if a.no_test and cfg.get('test'): continue
@@ -640,14 +816,36 @@ def main():
         elif bank not in sources: raise SystemExit(f'{n}: bank {bank} needs its port (--port WORK/port/<tag>bank/scenes.json)')
         else: src = sources[bank]
         chr_ = None
+        sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
+        # the painters (build 79): chests (talk entries + event cells) and map edits -> the scene's own map
+        talk_tab, edits = None, dict(cfg.get('map') or {})
+        if cfg.get('chests') or cfg.get('map') or any('flag' in a_ for a_ in (cfg.get('battle') or {}).get('add', [])):
+            mpd = scene_map(cfg, src)
+            if cfg.get('chests'):
+                bx1 = src.read(src.row(num(cfg['base']))['x1'])
+                ta = struct.unpack_from('>I', bx1, 0x0C)[0] - B; base_talk = []
+                while struct.unpack_from('>I', bx1, ta)[0] != 0xFFFF0000: base_talk.append(bx1[ta:ta + 12]); ta += 12
+                grid = mpd_edit.read_chunk5(mpd)[0x6000:0x7000]
+                talk_tab, ev, fl = plan_chests(n, cfg['chests'], base_talk, grid, item_id)
+                edits['events'] = dict(ev, **(edits.get('events') or {}))
+                for f_, w_ in fl: bank_flags.setdefault((bank, f_), []).append(w_)
+                ms = mpd_edit.meshes(mpd)
+                if ms is not None and any('base' not in c for c in cfg['chests']):
+                    need = {1} | ({2} if any(c.get('locked') for c in cfg['chests']) else set())
+                    if need - ms: raise SystemExit(f'{n}: the map has no chest model (mesh {sorted(need - ms)}): chests would be invisible')
+            for k, a_ in enumerate((cfg.get('battle') or {}).get('add', [])):
+                if 'flag' in a_: bank_flags.setdefault((bank, num(a_['flag'])), []).append(f'{n}: battle add[{k}]')
+            if any(mixed[bank].id_of(a_['monster']) == BARREL for a_ in (cfg.get('battle') or {}).get('add', [])) if bank in mixed else False:
+                ms = mpd_edit.meshes(mpd)
+                if ms is not None and 3 not in ms: rep.append(f'  warning: {n}: the map has no barrel model (mesh 3): added barrels are invisible')
+            if edits: map_edits[(bank, sc)] = (mpd, edits)
         if cfg.get('battle') is not None:
             if bank < 4: raise SystemExit(f'{n}: "battle" scenes belong to a mixed bank (4, 5)')
             row, x1, x5, chr_ = build_battle(os.path.join(a.scenes, n), cfg, src, rep, bank, mixed[bank],
-                                             num(mixed[bank].defn.get('scenario', 3))); patches = {}
+                                             num(mixed[bank].defn.get('scenario', 3)), talk_tab, item_id); patches = {}
         else:
             row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, src, sources[0], rep, bank,
-                                             mixed[bank].names() if bank in mixed else None)
-        sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
+                                             mixed[bank].names() if bank in mixed else None, talk_tab)
         if (bank, sc) in cfgs: raise SystemExit(f'{n}: bank {bank} scene {sc} is taken by another compiled scene')
         built.append((bank, sc, row, x1, x5)); cfgs[(bank, sc)] = cfg; scene_from[(bank, sc)] = src.bank
         if chr_ is not None:
@@ -655,6 +853,9 @@ def main():
             bid = colval('chp', cfg['row']['chp']) if 'chp' in (cfg.get('row') or {}) else row['chp']
             bank_battles.setdefault(bank, []).append((bid, BANK_NAMES[src.bank], row))
         for fn, ps in patches.items(): dfr.setdefault(fn, []).extend(ps)
+    for (b_, f_), ws in sorted(bank_flags.items()):  # chest and barrel flags: one thing each per bank
+        if len(ws) > 1: raise SystemExit(f'bank {b_} flag {f_:#x} is used by more than one chest or barrel: {"; ".join(ws)}')
+        if not 0xE00 <= f_ <= 0xEFF: rep.append(f'  note: {ws[0]}: flag {f_:#x} is outside 0xE00-0xEFF (free in S3): check nothing else uses it')
     mod = os.path.join(a.out, 'mod'); os.makedirs(mod, exist_ok=True)
     for f in os.listdir(mod): os.remove(os.path.join(mod, f))
     fname = lambda kind, bank, sc: f'_Z{kind}{sc:04X}.BIN' if not bank else f'_Z{kind}{bank:X}{sc:03X}.BIN'
@@ -665,6 +866,13 @@ def main():
         v = (cfg.get('row') or {}).get('mpd')
         if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v): map_ref(v)
     for fn, data in extra_maps.values(): out_files[fn] = data
+    edited_maps = {}
+    for (bank, sc), (mpd, edits) in map_edits.items():   # the scene's own map (tools/mpd/mpd_edit.py)
+        try: data, notes = mpd_edit.apply(mpd, edits)
+        except ValueError as e: raise SystemExit(f'bank {bank} scene {sc}: {e}')
+        fn = f'_ZN{bank:X}{sc:03X}.MPD'; out_files[fn] = data; edited_maps[(bank, sc)] = fn
+        rep.append(f'bank {bank} scene {sc}: its own map {fn} ({len(mpd)} -> {len(data)} bytes; '
+                   + ', '.join(f'{len(v)} {k}' for k, v in edits.items() if v) + ')' + ''.join(f'; {x}' for x in notes))
     for (bank, sc), data in battle_chr.items(): out_files[f'_ZC{bank:X}{sc:03X}.CHR'] = data
     for b_, mb in mixed.items():                     # the bank's sprite sets, figures, backgrounds; its data file (ids next)
         mb.set_battles(bank_battles.get(b_, []))
@@ -705,6 +913,7 @@ def main():
             r = dict(row); r['x1'] = fid[fname('S', bank, sc)]; r['x5'] = fid[fname('T', bank, sc)]
             if (bank, sc) in battle_chr: r['chr'] = fid[f'_ZC{bank:X}{sc:03X}.CHR']
             r.update({k: colval(k, v) for k, v in cfg.get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
+            if (bank, sc) in edited_maps: r['mpd'] = fid[edited_maps[(bank, sc)]]
             if 'of' in rc:                       # the room belongs to that scene: its location (no place banner,
                 hr = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(rc['of']))))   # no
                 r.update(location=hr['location'], chr=hr['chr'], music=hr['music'])   # location reset), sprites, music

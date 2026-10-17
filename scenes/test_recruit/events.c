@@ -3,7 +3,7 @@
 #include "scene_gen.h"          /* ACTOR_* and MSG_* from scene.json and text.txt */
 
 #define RECRUIT   0x30          /* the character who joins (Leon: not yet in the force in the test save) */
-#define F_JOINED  0xF80         /* SF3Sync event flags start at 0xF80 (S3 uses up to 0xF11) */
+#define F_JOINED  0xF88         /* SF3Sync event flags: 0xF88-0xFBF (S3's chests use 0xF00-0xF87; 0xF80 was the Murasame chest's) */
 
 void talk_veteran(void)
 {
