@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Monsters</title>
+<link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/campaign.css">
+<link rel="stylesheet" href="/static/maps.css">
+<link rel="stylesheet" href="/static/monsters.css">
+</head>
+<body class="campaign">
+<header id="top">
+  <div class="brand">SF3Sync <span>Monsters</span></div>
+  <span id="tagTabs" class="banktabs"></span>
+  <input id="find" placeholder="Find a monster (name or id)...">
+  <label><input type="checkbox" id="fSprite"> with a map sprite only</label>
+  <a class="btnlink" href="/">Scene editor</a><a class="btnlink" href="/maps">Maps</a><a class="btnlink" href="/campaign">Campaign map</a>
+  <span id="status" class="status"></span>
+</header>
+<main id="cmain">
+  <div id="grid"></div>
+  <aside id="details" class="panel">
+    <div class="pad">
+      <div class="row1"><h3>Bank</h3><select id="bankPick"></select></div>
+      <div id="bankForm"></div>
+      <h4>Its monsters <span class="dim" id="bankCount"></span></h4>
+      <div id="bankList" class="dim">Pick a bank.</div>
+      <div class="acts"><button id="bankSave" class="accent">Save the bank</button></div>
+      <p class="dim" style="font-size:11px">A mixed monster bank (scenes/banks/*.json) holds monsters of any scenario for its battles: Gaiden
+      chapters, joint battles. Click a monster card to add it, x to take it out. The ids are the build's
+      (S3's monsters keep theirs; others keep theirs where S3's code doesn't treat the id specially).</p>
+      <div id="monInfo"></div>
+    </div>
+  </aside>
+</main>
+<script src="/static/monsters.js"></script>
+</body>
+</html>

@@ -56,7 +56,11 @@ def survey(disc, x5lib, scenes, campaign, parse_script):
     """the whole map: banks with nodes and moves, hand-overs, compiled scenes"""
     banks = []
     for info in disc.banks():
-        b = info['bank']; s = disc.source(b)
+        b = info['bank']
+        if info.get('mixed'):                   # a mixed monster bank: its compiled scenes are all its rows
+            banks.append({'bank': b, 'name': info['name'], 'start': info.get('start'), 'nodes': [], 'edges': [], 'first_new': 0, 'mixed': True})
+            continue
+        s = disc.source(b)
         places = place_names(disc, x5lib, b)
         battle_ids = {}
         nodes, edges = [], []
@@ -95,8 +99,9 @@ def survey(disc, x5lib, scenes, campaign, parse_script):
         base = sc['base']
         bk['nodes'] = [x for x in bk['nodes'] if x['id'] != n]
         on = next((x['place'] or x['name'] for x in bk['nodes'] if x['id'] == base), base)
+        if bk.get('mixed'): on = f'{("S3", "S1", "S2", "PD")[sc.get("room_bank", 0)]} {"battle" if sc.get("battle") else "room"} {base}'
         bk['nodes'].append({'id': n, 'name': sc['name'], 'place': f'{sc["name"]} (on {on})',
-                            'kind': 'compiled', 'scene_folder': sc['name'], 'base': base})
+                            'kind': 'battle' if sc.get('battle') else 'compiled', 'scene_folder': sc['name'], 'base': base})
         if sc.get('links') is not None:          # its own doors (a scene on any map)
             for l in sc['links']:
                 bk['edges'].append({'from': n, 'to': int(str(l['to'][0]), 0), 'entry': int(str(l['to'][1]), 0),

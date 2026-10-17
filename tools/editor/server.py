@@ -40,6 +40,34 @@ def cache_dir(*p):
 PORT_DIRS = {1: 'S1bank', 2: 'S2bank', 3: 'PDbank'}     # WORK/port/<dir>: tools/port/port_scenes.py output
 BANK_NAMES = {0: 'Scenario 3', 1: 'Scenario 1', 2: 'Scenario 2', 3: 'Premium Disc'}
 BANK_LEADERS = {0: 7, 1: 0, 2: 20, 3: 0}                  # who leads in each bank's preview (banks.c bank_state)
+TAG_BANK = {'S3': 0, 'S1': 1, 'S2': 2, 'PD': 3}
+BANK_TAG = {v: k for k, v in TAG_BANK.items()}
+
+
+def mixed_banks():
+    """{bank: {'file', 'name', 'defn'}}: the mixed monster banks (scenes/banks/*.json, tools/monsters/mixbank.py)"""
+    d, out = os.path.join(SCENES, 'banks'), {}
+    if not os.path.isdir(d): return out
+    for f in sorted(os.listdir(d)):
+        if not f.endswith('.json'): continue
+        defn = json.load(open(os.path.join(d, f), encoding='utf-8'))
+        b = int(str(defn.get('bank', 0)), 0)
+        out[b] = {'file': f, 'name': defn.get('name') or f[:-5], 'defn': defn}
+    return out
+
+
+def bank_name(b):
+    if b in BANK_NAMES: return BANK_NAMES[b]
+    m = mixed_banks().get(b)
+    return f'bank {b} ({m["name"]})' if m else f'bank {b}'
+
+
+def room_bank(cfg):
+    """the bank of a scene's base room: its own, or for a mixed bank's scene its 'from'"""
+    b = int(str(cfg.get('bank', 0)), 0)
+    if b < 4: return b
+    f = cfg.get('from', 0)
+    return TAG_BANK[f] if isinstance(f, str) and f in TAG_BANK else int(str(f), 0)
 
 
 class Disc:
@@ -70,8 +98,13 @@ class Disc:
 
     def banks(self):
         self.load()
-        return [{'bank': b, 'name': BANK_NAMES[b], 'rows': self.src[b].nrows(), 'leader': BANK_LEADERS[b],
-                 'first_new': FIRST_NEW_SCENE if b == 0 else self.src[b].nrows()} for b in sorted(self.src)]
+        out = [{'bank': b, 'name': BANK_NAMES[b], 'rows': self.src[b].nrows(), 'leader': BANK_LEADERS[b],
+                'first_new': FIRST_NEW_SCENE if b == 0 else self.src[b].nrows()} for b in sorted(self.src)]
+        for b, m in sorted(mixed_banks().items()):   # mixed banks: rows of compiled scenes only, from 0
+            out.append({'bank': b, 'name': m['name'], 'rows': 0, 'leader': int(str(m['defn'].get('leader', 7)), 0),
+                        'first_new': 0, 'mixed': True, 'file': m['file'],
+                        'start': int(str(((m['defn'].get('new_game') or {}).get('start') or [None])[0] or 0), 0)})
+        return out
 
     def source(self, bank):
         self.load()
@@ -121,8 +154,8 @@ class Disc:
         x1name, x1 = self.file(r['x1'], bank)
         rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
         info = {'bank': bank, 'row': n, 'x1': self.room_name(n, bank) or x1name, 'mpd': s.name(r['mpd']),
-                'x5': r['x5'], 'actors': [], 'entries': [], 'field': len(x1) > 0x40 and rl(B) == 0xD001402B,
-                'leader': BANK_LEADERS[bank]}
+                'x5': r['x5'], 'actors': [], 'entries': [], 'field': len(x1) > 0x40 and rl(B) == 0xD001402B and not r['chp'],
+                'battle': bool(r['chp']), 'leader': BANK_LEADERS.get(bank, 7)}   # a battle: no room people or arrival points
         if info['field']:
             names = {v: k for k, v in self.names(r['x5'], bank).items()}
             a, k = rl(B + 0x24), 0
@@ -442,6 +475,86 @@ PORTRAITS = Portraits()
 
 
 # ---------------------------------------------------------------------------------------------------
+# monsters: the catalogue of all four scenarios (tools/monsters/monsters.py), the mixed banks' monsters
+
+class Monsters:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.cat = None
+
+    def load(self):
+        with self.lock:
+            if self.cat is not None: return
+            sys.path.insert(0, os.path.join(ROOT, 'tools', 'monsters')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'port'))
+            import monsters as monlib, mixbank
+            self.monlib, self.mixbank = monlib, mixbank
+            self.w = monlib.Work(WORK)
+            self.cat = monlib.catalogue(self.w)
+
+    def listing(self):
+        """{tag: [monster]} without the stat bytes"""
+        self.load()
+        keys = ('id', 'name', 'level', 'hp', 'mp', 'sprite', 'model', 'music', 's3_special')
+        return {tag: [dict({k: m.get(k) for k in keys}, map=bool('set' in m and m['set']['size'] > 32 or m['sheets']),
+                           hud='hud' in m, carried='fid' in (m.get('model_file') or {}),
+                           attack=bytes.fromhex(m['stats'])[4], defense=bytes.fromhex(m['stats'])[5],
+                           agility=bytes.fromhex(m['stats'])[6], move=bytes.fromhex(m['stats'])[7])
+                      for m in ms] for tag, ms in self.cat.items()}
+
+    def png(self, tag, i, kind):
+        """a monster's map sprite (kind 'map') or HUD figure ('hud'), first frame, as a cached PNG"""
+        self.load()
+        f = os.path.join(cache_dir('monsters'), f'{tag}_{i:02X}_{kind}.png')
+        if os.path.exists(f): return f
+        ms = self.cat.get(tag, [])
+        if not 0 <= i < len(ms): return None
+        m, ml = ms[i], self.monlib
+        try:
+            if kind == 'hud':
+                fr = ml.first_frame(ml.part_bytes(self.w, m['hud'])) if 'hud' in m else None
+            elif 'set' in m and m['set']['size'] > 32: fr = ml.first_frame(ml.part_bytes(self.w, m['set']))
+            elif m['sheets']: fr = ml.first_frame(ml.sheet_bytes(self.w, ml.BANK_OF[tag], m['sheets'][0]), ml.SPRITE_ID + m['sprite'])
+            else: fr = None
+        except Exception:
+            fr = None
+        if not fr: return None
+        ml.png(f, fr)
+        return f
+
+    def bank_report(self, bank):
+        """a mixed bank's monsters with the ids and sprite indices the build gives them, or the build's error"""
+        self.load()
+        m = mixed_banks().get(bank)
+        if not m: raise ValueError(f'no mixed bank {bank}')
+        try:
+            mb = self.mixbank.MixBank(m['defn'], self.w, self.cat, m['file'])
+        except SystemExit as x:
+            return {'bank': bank, 'error': str(x), 'monsters': []}
+        out = []
+        for i, (tag, mm, spec) in sorted(mb.by_id.items()):
+            out.append({'id': i, 'tag': tag, 'src': mm['id'], 'name': mm['name'], 'spec': spec, 'sprite': mb.sprite(i),
+                        's3_look': mb.look_of[i][0] == 'S3' and tag != 'S3', 'moved': i != mm['id']})
+        return {'bank': bank, 'monsters': out, 'count': mb.n}
+
+    def save_bank(self, bank, defn):
+        """write a mixed bank's definition (checked by building its monster table first)"""
+        self.load()
+        m = mixed_banks().get(bank)
+        name = m['file'] if m else f'bank{bank}.json'
+        if int(str(defn.get('bank', bank)), 0) != bank or bank not in (4, 5): raise ValueError('mixed banks are 4 and 5')
+        try:
+            self.mixbank.MixBank(defn, self.w, self.cat, name)
+        except SystemExit as x:
+            raise ValueError(str(x))
+        d = os.path.join(SCENES, 'banks'); os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, name), 'w', encoding='utf-8', newline='\n').write(json.dumps(defn, indent=2, ensure_ascii=False) + '\n')
+        return self.bank_report(bank)
+
+
+MONSTERS = Monsters()
+
+
+# ---------------------------------------------------------------------------------------------------
 # scene folders
 
 def scene_dir(name):
@@ -456,7 +569,8 @@ def list_scenes():
         if not os.path.exists(p): continue
         cfg = json.load(open(p, encoding='utf-8'))
         out.append({'name': d, 'scene': cfg.get('scene', (cfg.get('rows') or [{}])[0].get('scene')),
-                    'base': cfg.get('base'), 'bank': int(str(cfg.get('bank', 0)), 0), 'links': cfg.get('links'), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
+                    'base': cfg.get('base'), 'bank': int(str(cfg.get('bank', 0)), 0), 'room_bank': room_bank(cfg),
+                    'battle': cfg.get('battle') is not None, 'links': cfg.get('links'), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
                     'script': os.path.exists(os.path.join(SCENES, d, cfg.get('script', 'script.sfs')))})
     return out
 
@@ -493,18 +607,58 @@ on enter:
 """
 
 
-def new_scene(name, base, bank=0):
-    if os.path.exists(scene_dir(name)): raise ValueError(f'{name} already exists')
+def free_scene(bank):
     used = {s['scene'] for s in list_scenes() if s['bank'] == bank}
     num = next(b['first_new'] for b in DISC.banks() if b['bank'] == bank)
     while num in used: num += 1
-    info = DISC.base(base, bank)
+    return num
+
+
+def new_scene(name, base, bank=0, room=None):
+    """a new scene on a room of bank `room` (default: the scene's own bank; a mixed bank's scenes take any)"""
+    if os.path.exists(scene_dir(name)): raise ValueError(f'{name} already exists')
+    room = bank if room is None or bank < 4 else room
+    num = free_scene(bank)
+    info = DISC.base(base, room)
     if not info['field']: raise ValueError(f'row {base} ({info["x1"]}) is not a field scene')
-    cfg = {'note': f'(editor) a new scene on {BANK_NAMES[bank]} row {base} ({info["x1"]}).', 'scene': num,
+    cfg = {'note': f'(editor) a new scene on {BANK_NAMES[room]} row {base} ({info["x1"]}).', 'scene': num,
            'base': base, 'test': True, 'actors': []}
     if bank: cfg = dict(bank=bank, **cfg)
+    if bank >= 4: cfg = dict(cfg, **{'from': BANK_TAG[room], 'place': info['x1'].replace('.BIN', '')})
     write_scene(name, cfg, TEMPLATE.format(name=name, base=base, x1=info['x1']))
     return read_scene(name)
+
+
+def new_battle(name, base, bank, room):
+    """a new battle of a mixed bank on a battle of bank `room`: its enemies as they are until replaced"""
+    if os.path.exists(scene_dir(name)): raise ValueError(f'{name} already exists')
+    if bank < 4: raise ValueError('battles are made in a mixed monster bank (4, 5)')
+    r = DISC.row(base, room)
+    if not r['chp']: raise ValueError(f'{BANK_NAMES[room]} row {base} is not a battle')
+    cfg = {'note': f'(editor) a battle on {BANK_NAMES[room]} row {base} ({DISC.room_name(base, room)}).', 'bank': bank,
+           'scene': free_scene(bank), 'from': BANK_TAG[room], 'base': base, 'test': True,
+           'place': (DISC.room_name(base, room) or '').replace('.BIN', ''), 'battle': {'enemies': {}, 'slots': {}},
+           'links': [{'door': 1, 'to': [0, 0]}, {'door': 2, 'to': [0, 0]}, {'door': 62, 'to': [0, 0]}]}
+    write_scene(name, cfg, None)
+    return read_scene(name)
+
+
+def battle_info(base, room):
+    """a battle row's placement tables: [{table, slots: [{slot, id, x, y, side, group, flags, facing}]}], the
+    room's scenario tag (monster ids are that scenario's)"""
+    r = DISC.row(base, room)
+    if not r['chp']: raise ValueError(f'{BANK_NAMES[room]} row {base} is not a battle')
+    _, x1 = DISC.file(r['x1'], room)
+    tabs = []
+    for t, off in build_scenes.battle_tables(x1):
+        n = struct.unpack_from('>h', x1, off)[0]; slots = []
+        for i in range(n):
+            so = off + 0x0A + 0x34 * i
+            m, x, y = struct.unpack_from('>hhh', x1, so)
+            slots.append({'slot': i, 'id': m, 'x': x, 'y': y, 'group': x1[so + 13] & 0x7F, 'side': x1[so + 17],
+                          'facing': x1[so + 16] >> 5, 'flags': struct.unpack_from('>H', x1, so + 48)[0]})
+        tabs.append({'table': t, 'slots': slots})
+    return {'tag': BANK_TAG[room], 'battle_id': r['chp'], 'tables': tabs, 'x1': DISC.room_name(base, room)}
 
 
 def music_list():
@@ -633,8 +787,8 @@ def delete_scene(name):
 
 
 def parse(name, cfg, script):
-    base, bank = cfg.get('base'), int(str(cfg.get('bank', 0)), 0)
-    chars = DISC.names(DISC.row(int(base), bank)['x5'], bank) if base is not None else {}
+    base, bank = cfg.get('base'), room_bank(cfg)
+    chars = DISC.names(DISC.row(int(base), bank)['x5'], bank) if base is not None and cfg.get('battle') is None else {}
     sprites = {}
     for a in cfg.get('actors', []):
         try: sprites[a['name']] = int(str(a.get('sprite', '0')), 0)
@@ -653,8 +807,10 @@ def parse(name, cfg, script):
 def check_build(name):
     """compile the scene alone (build_scenes.py --only): compiler errors, sizes"""
     out = cache_dir('check', name)
+    ports = [x for d in PORT_DIRS.values() for x in ('--port', os.path.join(WORK, 'port', d, 'scenes.json'))
+             if os.path.exists(os.path.join(WORK, 'port', d, 'scenes.json'))]
     r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'scenes', 'build_scenes.py'), out,
-                        '--only', name], capture_output=True, text=True, cwd=ROOT)
+                        '--only', name] + ports, capture_output=True, text=True, cwd=ROOT)
     return {'ok': r.returncode == 0, 'output': (r.stdout + r.stderr).strip()}
 
 
@@ -725,7 +881,7 @@ class Preview:
                 cands = [i for i, pt in enumerate(ports) if pt.get('test') and pt['bank'] == bank and not pt.get('new_game')]
                 cands.sort(key=lambda i: 'quiet' not in ports[i].get('note', ''))   # a room without a start event
                 if not cands: raise ValueError(f'campaign.json has no test portal into bank {bank}')
-                self.say(f'into the {BANK_NAMES[bank]} bank through test portal 0x{0x1C0 + cands[0]:X} ...')
+                self.say(f'into the {bank_name(bank)} bank through test portal 0x{0x1C0 + cands[0]:X} ...')
                 go(0x1C0 + cands[0], 0); h.run(900)
             req = lambda: h.r32(h.r32(0x0602A06C) + 4)
             for tries in range(6):               # the field loop takes the request when no event holds it
@@ -864,6 +1020,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(f) if f else self.send(404, {'error': 'no portrait'})
             if p == '/api/rows': return self.send(200, DISC.rows(int(q.get('bank', ['0'])[0])))
             if p == '/api/banks': return self.send(200, DISC.banks())
+            if p == '/monsters': return self.file(os.path.join(STATIC, 'monsters.html'))
+            if p == '/api/monsters': return self.send(200, MONSTERS.listing())
+            if p == '/api/mixbanks': return self.send(200, {str(b): m for b, m in mixed_banks().items()})
+            m = re.fullmatch(r'/api/mixbank/(\d)/report', p)
+            if m: return self.send(200, MONSTERS.bank_report(int(m.group(1))))
+            m = re.fullmatch(r'/monster/(S1|S2|S3|PD)/(\d+)_(map|hud)\.png', p)
+            if m:
+                f = MONSTERS.png(m.group(1), int(m.group(2)), m.group(3))
+                return self.file(f) if f else self.send(404, {'error': 'no picture'})
+            m = re.fullmatch(r'/api/battle/(\d)/(\d+)', p)
+            if m: return self.send(200, battle_info(int(m.group(2)), int(m.group(1))))
             if p == '/api/music': return self.send(200, music_list())
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
             if m: return self.send(200, read_scene(m.group(1)))
@@ -885,7 +1052,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
-            if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0))))
+            if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0)),
+                                                              None if b.get('room') is None else int(b['room'])))
+            if p == '/api/newbattle': return self.send(200, new_battle(b['name'], int(b['base']), int(b['bank']), int(b['room'])))
+            if p == '/api/mixbank':
+                return self.send(200, MONSTERS.save_bank(int(b['bank']), b['defn']))
             if p == '/api/bridge': return self.send(200, new_bridge(b))
             if p == '/api/newonmap': return self.send(200, new_on_map(b['name'], b['key']))
             m = re.fullmatch(r'/api/delete/([a-z0-9_]+)', p)

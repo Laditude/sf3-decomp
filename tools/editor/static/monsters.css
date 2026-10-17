@@ -1,0 +1,11 @@
+#grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: max-content; }
+.mcard .img { height: 96px; display: flex; gap: 6px; background: #05070d; }
+.mcard .img img { max-height: 80px; max-width: 64px; image-rendering: pixelated; }
+.mcard.inbank { border-color: var(--green, #6fd08c); }
+#bankList .bm { display: flex; align-items: center; gap: 6px; padding: 2px 0; font: 12px var(--mono); }
+#bankList .bm img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+#bankList .bm .x { margin-left: auto; cursor: pointer; color: var(--red, #ff6b6b); }
+#bankList .bm.moved .id { color: #ffd27a; }
+#bankForm label { display: block; font-size: 12px; margin: 4px 0; }
+#bankForm input, #bankForm select { width: 60%; }
+.err { color: var(--red, #ff6b6b); }
