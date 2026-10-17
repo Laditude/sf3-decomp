@@ -102,7 +102,21 @@ MANUAL_SRC = {
            ('X022', 0x060700D8): (0x060700D8, 'slot 18 = slot 18 say_keep(who, pflags): the same function (prologue, '
                                               'masks, speaker global, skip flag). The automatic pairing chose slot 25 '
                                               'say_face_keep (0.6), whose face argument r6 S1 never sets: lines before '
-                                              'a Yes/No showed a stray portrait (Kahn on Varlant and Medion, build 67)')},
+                                              'a Yes/No showed a stray portrait (Kahn on Varlant and Medion, build 67)'),
+           # X012 slots the automatic pairing left without a counterpart (the code differs). Unpaired, a battle
+           # function with no X022 evidence took X022's reading of the slot (17 Oct 2026, docs/ENGINE_NOTES.md)
+           ('X012', 0x060702AC): (0x06070294, 'slot 57 = S3 slot 55 occ_build(unit, mode): mode 3 paints every side '
+                                              'but 3 into the occupancy map. Read as X022 57 -> X012 74 block_hostiles, '
+                                              'the Lookover Wall Golem (X1BTL123) and Titan (X1BTL128) built empty target '
+                                              'lists: Tremor, Rockfall and the Titan attacks hit nobody'),
+           ('X012', 0x060701EC): (0x060701D4, 'slot 41 = S3 slot 39 ai_approach_attack (X1BTL106, 111, 112; was read '
+                                              'as slot 49 ai_strategy_spell)'),
+           ('X012', 0x06070270): (0x06070258, 'slot 52 = S3 slot 50 ai_strategy_big (X1BTL111, 112; was slot 60 '
+                                              'ai_eval_attack, other arguments)')},
+    'S2': {('X012', 0x06070294): (0x06070294, 'slot 55 = slot 55 occ_build(unit, mode). Read as X022 55 -> X012 70 '
+                                              'monster_init, the Electric Discharge casters of X1BTL217 reloaded '
+                                              'themselves as monster 3 at every scripted cast'),
+           ('X012', 0x06070258): (0x06070258, 'slot 50 = slot 50 ai_strategy_big')},
 }
 
 # work buffers past a module's file (bss), checked by hand: source disc -> [(lo, hi, destination lo, note)]
@@ -601,6 +615,10 @@ class Xlate:
         cands = allc if modules is None else [c for c in modules if c in allc]
         exact = [h for h in (self.exact_in(c, addr) for c in cands) if h is not None]
         if exact:
+            # the first resident module's entry with a counterpart. Where retarget only assumes X012 (no
+            # evidence either way), an X012 slot without a counterpart takes X022's reading: right for S1
+            # X1BTL102's X022 24, wrong for unpaired X012 slots used in battle code (MANUAL_SRC pairs those:
+            # S1 41 / 52 / 57, S2 50 / 55). Leaving them unmapped instead broke X1BTL102 (17 Oct 2026).
             best = next((h for h in exact if h.dst is not None), exact[0])
             others = {h.module: h.dst for h in exact if h is not best}
             if any(d != best.dst for d in others.values()):
