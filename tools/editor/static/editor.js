@@ -218,9 +218,22 @@ function goLine(n) {
   onCaret();
 }
 
+// edits go through the browser's own insert command, so Ctrl+Z undoes them like typing
+function replaceRange(a, b, text) {
+  const c = $('code'); c.focus(); c.setSelectionRange(a, b);
+  if (!document.execCommand('insertText', false, text)) c.setRangeText(text, a, b, 'end');
+}
+// the whole text changed to `text`: only the part that differs is replaced (one undo step)
+function setCode(text) {
+  const old = $('code').value; if (old === text) return;
+  let p = 0; while (p < old.length && p < text.length && old[p] === text[p]) p++;
+  let e = 0; while (e < old.length - p && e < text.length - p && old[old.length - 1 - e] === text[text.length - 1 - e]) e++;
+  replaceRange(p, old.length - e, text.slice(p, text.length - e));
+}
+
 function insertAtCaret(s) {
   const c = $('code'); const a = c.selectionStart, b = c.selectionEnd;
-  c.value = c.value.slice(0, a) + s + c.value.slice(b);
+  replaceRange(a, b, s);
   c.setSelectionRange(a + s.length, a + s.length);
   c.focus(); edited();
 }
@@ -1104,7 +1117,7 @@ function scriptName(c) {
     const lines = cd.value.split('\n'); let i = 0;
     while (i < lines.length && (/^\s*#/.test(lines[i]) || /^(define|cast)\b/.test(lines[i]) || !lines[i].trim())) i++;
     lines.splice(i, 0, `cast ${alias} = ${c}`);
-    cd.value = lines.join('\n');
+    setCode(lines.join('\n'));
   }
   return alias;
 }
@@ -1153,7 +1166,7 @@ function dropIntoScript(d, L) {
     col = text.length;
     status(`a line for ${e.name}: type the message`);
   }
-  cd.value = lines.join('\n');
+  setCode(lines.join('\n'));
   let pos = 0; for (let i = 0; i < L; i++) pos += lines[i].length + 1;
   cd.focus(); cd.setSelectionRange(pos + col, pos + col);
   edited();
@@ -1239,7 +1252,7 @@ function whoName(k, create) {
     const cd = $('code'); const lines = cd.value.split('\n'); let i = 0;
     while (i < lines.length && (/^\s*#/.test(lines[i]) || /^(define|cast)\b/.test(lines[i]) || !lines[i].trim())) i++;
     lines.splice(i, 0, `cast ${nm} = actor ${id}`);
-    cd.value = lines.join('\n'); edited();
+    setCode(lines.join('\n')); edited();
     S.parse.cast = S.parse.cast || {}; S.parse.cast[nm.toLowerCase()] = { kind: 'actor', value: id, name: nm };
     return nm;
   }
@@ -1281,7 +1294,7 @@ function insertStatement(texts, select) {
   const add = (Array.isArray(texts) ? texts : [texts]).map((t) => t.replace(/^/gm, ind));
   const block = add.join('\n').split('\n');
   if (L < lines.length && !lines[L].trim()) lines.splice(L, 1, ...block); else lines.splice(L, 0, ...block);
-  cd.value = lines.join('\n');
+  setCode(lines.join('\n'));
   let pos = 0; for (let i = 0; i < L; i++) pos += lines[i].length + 1;
   if (select) cd.setSelectionRange(pos + ind.length + select[0], pos + ind.length + select[1]);
   else { const end = pos + block.join('\n').length; cd.setSelectionRange(end, end); }
