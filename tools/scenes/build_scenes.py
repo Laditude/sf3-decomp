@@ -136,6 +136,25 @@ def compile_script(sdir, cfg, x5):
 def warp_word(entry, exit_, scene, guard=0xFFF): return entry << 27 | guard << 15 | exit_ << 9 | scene
 
 
+MSG_LIMIT = 0xB00                  # SF3X takes message ids 0xB00-0x1AFF as virtual names (src/sf3x.c virtual_name)
+
+
+def own_warps(x1, base_scene, scene):
+    """the base file's warp table (header slot 2) with the base scene's section copied under `scene`:
+    X002's resolver (0x0602C6F8) looks the current scene's section up, and with none the exit request
+    leaves the scene as it is (a door reloads the room)"""
+    a = struct.unpack_from('>I', x1, 0x18)[0] - B
+    out, cur, mine = [], None, []
+    while True:
+        w = struct.unpack_from('>I', x1, a)[0]; a += 4
+        if w == 0x1FF: break
+        out.append(w)
+        if w & 0xFFFFFE00 == 0: cur = w
+        elif cur == base_scene: mine.append(w)
+    if not mine: return b''.join(struct.pack('>I', w) for w in out + [0x1FF])
+    return b''.join(struct.pack('>I', w) for w in out + [scene] + mine + [0x1FF])
+
+
 def find_warp(x1, scene, exit_):
     """offset of `scene`'s warp word for exit `exit_` in an S3 scene file (header slot 2's table)"""
     a = struct.unpack_from('>I', x1, 0x18)[0] - B
@@ -179,6 +198,7 @@ def char_sprites(name, codes, iso, by, row):
 
 def build_one(sdir, cfg, iso, by, x002, rep):
     name = os.path.basename(sdir)
+    scene_no = num(cfg['scene']) if 'scene' in cfg else num((cfg.get('rows') or [{}])[0].get('scene', 0))
     s3row = lambda n: dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * n)))
     row = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(cfg['base']))))
     x1 = bytearray(iso.read(by[row['x1']]['lba'], by[row['x1']]['size']))
@@ -217,6 +237,9 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     smsgs, script_c = compile_script(sdir, cfg, x5)
     msgs += smsgs
     first = len(x5.strings)
+    if first + len(msgs) > MSG_LIMIT:
+        raise SystemExit(f'{name}: messages 0x{first:X}..0x{first + len(msgs) - 1:X} reach 0x{MSG_LIMIT:X}, where SF3X\'s '
+                         f'virtual names start (the base room\'s bank has {MSG_LIMIT - first} free): fewer messages')
     strings = [list(s) for s in x5.strings] + [list(c) for _, c in msgs]
     x5data = x5lib.encode(strings, x5.font_base, x5.font_kanji, check=False)
     if len(x5data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{name}: dialogue bank too big ({len(x5data)} bytes)')
@@ -263,6 +286,8 @@ def build_one(sdir, cfg, iso, by, x002, rep):
                 for l in r['links']: wp += struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
             wp += struct.pack('>I', 0x1FF)
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
+        else:                                    # the base room's doors, under this scene's number
+            g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(own_warps(x1, num(cfg['base']), scene_no)), '};']
         if cfg.get('on_enter') or chars:         # header slot 5 (scene start): the base's, then ours
             g += [f'void scene_start(void) {{ ((void (*)(void))0x{start5:08X})(); '
                   + ('scene_chars(); ' if chars else '') + (f'{cfg["on_enter"]}(); ' if cfg.get('on_enter') else '') + '}']
@@ -292,7 +317,7 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     struct.pack_into('>I', x1, 0x24, syms['scene_actor_table'])
     if cfg.get('on_enter') or chars: struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
     if cfg.get('entries'): struct.pack_into('>I', x1, 0x30, syms['scene_entry_table'])
-    if cfg.get('rows'): struct.pack_into('>I', x1, 0x18, syms['scene_warp_table'])
+    struct.pack_into('>I', x1, 0x18, syms['scene_warp_table'])
     # links: the other side's doors lead here (DFR edits of their scene files' warp words, old bytes checked)
     patches = {}
     for r in cfg.get('rows', []):
