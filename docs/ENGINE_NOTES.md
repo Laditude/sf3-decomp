@@ -604,6 +604,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x0608D8C8 lists file A's offsets: 4 x u32 a character, the fourth -1); FACE64C has one slot fewer
   (Jane's last tier). Names in S3's dialogue banks are at string 0x13A + character (0x137-0x139 are
   control strings), not 0x137 as in S1's banks.
+- (data, 17 Oct 2026) **KAO dialogue portraits**: X022's face table (0x060765B0, 300 x {u32 file, u32
+  offset, u32 size}; S3 characters c: KAO0cc at offset 0x1800 x tier, NPC faces 180+ one block each,
+  no file for 263-279 and 293-296). A block (0x1800 bytes for animated faces, 0x1000 for still ones
+  such as Piper's masked monk, face 221) is one word-LZSS stream from its first byte (tools/port/wlzss.py;
+  animated blocks happen to start with a 0 control word, so their header reads as raw words): decoded,
+  17 header words (width 0x40, height 0x40; animated faces: offsets of the eye frames, markers 0xFFFB /
+  0xFFFC / 0xFFF9, the mouth frames and the end, counted from the image's start, then the eye and mouth
+  rects (KAO060 32 x 8 and 32 x 18, KAO007 32 x 12 and 24 x 10) and two packed byte pairs (the frames'
+  positions); still faces: zeros), 256 RGB555 colours, the 64 x 64 8-bit image, then the frames and one
+  more mouth-sized block. Every face with a file decodes this way (279 of 300; the scene editor's
+  `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
+  room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
+  a face.
 - (data, 17 Oct 2026) **Facing angles.** Actor and arrival angles (u16, 0x10000 = 360 degrees): 0 faces +z,
   0x4000 +x, 0x8000 -z, 0xC000 -x. Checked on S3's field rooms: of 125 arrival points (X1 header slot 4)
   next to an exit cell of the map's event grid, 95 face straight away from it (0x8000 with the door at
