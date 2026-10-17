@@ -12,6 +12,16 @@ const S = {
 };
 const UNIT = 32;
 const BANKS = ['Scenario 3', 'Scenario 1', 'Scenario 2', 'Premium Disc'];
+const TAGS = ['S3', 'S1', 'S2', 'PD'];
+// banks 4, 5: mixed monster banks (scenes/banks); their scenes take rooms and battles of any scenario ("from")
+const bankLabel = (b) => BANKS[b] || (S.bankNames && S.bankNames[b]) || 'bank ' + b;
+const bankTag = (b) => TAGS[b] || 'B' + b;
+function roomBankOf(cfg) {
+  const b = parseNum(cfg.bank || 0);
+  if (b < 4) return b;
+  const f = cfg.from === undefined ? 0 : cfg.from;
+  return TAGS.includes(f) ? TAGS.indexOf(f) : parseNum(f);
+}
 const FRAMES = { walk: 16, run: 8 };
 const KW = new Set(['if', 'else', 'ask', 'yes', 'no', 'together', 'call', 'stop']);
 
@@ -33,12 +43,13 @@ function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.c
 
 async function loadScenes(pick) {
   S.scenes = await api('/api/scenes');
+  if (!S.bankNames) { S.bankNames = {}; for (const b of await api('/api/banks')) S.bankNames[b.bank] = b.name; }
   const sel = $('scenePick');
   sel.innerHTML = '';
   for (const s of S.scenes) {
     const o = document.createElement('option');
     o.value = s.name;
-    o.textContent = `${s.name}  (${['S3', 'S1', 'S2', 'PD'][s.bank || 0]} scene ${s.scene}, room ${s.base})${s.script ? '' : '  [C only]'}`;
+    o.textContent = `${s.name}  (${bankTag(s.bank || 0)} scene ${s.scene}, ${s.battle ? 'battle' : 'room'} ${s.bank >= 4 ? bankTag(s.room_bank) + ' ' : ''}${s.base})${s.script || s.battle ? '' : '  [C only]'}`;
     sel.appendChild(o);
   }
   const param = new URLSearchParams(location.search).get('scene');
@@ -55,8 +66,15 @@ async function openScene(name) {
   S.script = sc.script !== null ? sc.script
     : `# ${name} has no script.sfs: its events are C (${Object.keys(sc.sources).join(', ')}).\n# Anything written here is added to it.\n`;
   $('code').value = S.script;
-  S.bank = parseNum(S.config.bank || 0);
-  S.base = await api(`/api/base/${S.bank}/${S.config.base}`);
+  S.bank = parseNum(S.config.bank || 0); S.roomBank = roomBankOf(S.config);
+  S.base = await api(`/api/base/${S.roomBank}/${S.config.base}`);
+  S.battle = null; S.selSlot = null; S.bankMons = null;
+  if (S.config.battle) {                        // a mixed bank's battle: the base battle's slots, the bank's monsters
+    S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
+    S.bankMons = await api(`/api/mixbank/${S.bank}/report`);
+    if (S.bankMons.error) status('bank monsters: ' + S.bankMons.error, 'err');
+    if (sc.script === null) { S.script = '# a battle scene: its enemies are set on the map (click a monster slot); no screenplay.\n'; $('code').value = S.script; }
+  }
   S.leader = S.base.leader; if ($('leaderPick').options.length) $('leaderPick').value = S.leader;
   S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
   fillEntries();
@@ -67,13 +85,14 @@ async function openScene(name) {
   await reparse();
   fitMap();
   inspector();
-  status(`${name}: ${BANKS[S.bank]} scene ${S.config.scene} on row ${S.config.base} (${S.base.x1})`);
+  status(`${name}: ${bankLabel(S.bank)} scene ${S.config.scene} on ${S.bank >= 4 ? BANKS[S.roomBank] + ' ' : ''}row ${S.config.base} (${S.base.x1})`
+         + (S.battle ? ` - battle ${S.battle.battle_id.toString(16)}; click a monster slot to replace its monster` : ''));
 }
 
 // the scene's map: its row "mpd" override (a file id, or 'bankN:row'), else its room's
 function loadSceneMap() {
   const ov = S.config.row && S.config.row.mpd;
-  return ov !== undefined && ov !== null && ov !== '' ? api('/api/mapref?ref=' + encodeURIComponent(ov)) : api(`/api/map/${S.bank}/${S.config.base}`);
+  return ov !== undefined && ov !== null && ov !== '' ? api('/api/mapref?ref=' + encodeURIComponent(ov)) : api(`/api/map/${S.roomBank}/${S.config.base}`);
 }
 
 // arrival points: the scene's own (scene.json "entries", world units) when it has them, else its room's
@@ -300,7 +319,7 @@ function initState() {
     st.id[ids[i]] = k;
   });
   const e = S.base.entries.find((x) => x.id === +S.entry) || S.base.entries[0];
-  st.pos.L = e ? { x: e.x, z: e.z } : { x: 31.5, z: 31.5 }; st.ang.L = e ? e.angle : 0; st.vis.L = true; st.label.L = 'Leader'; st.kind.L = 'leader';
+  st.pos.L = e ? { x: e.x, z: e.z } : { x: 31.5, z: 31.5 }; st.ang.L = e ? e.angle : 0; st.vis.L = !S.battle; st.label.L = 'Leader'; st.kind.L = 'leader';
   st.chr.L = S.leader;
   st.cam = { follow: 'L' };
   return st;
@@ -562,6 +581,7 @@ function drawMap() {
       c.fillStyle = '#e8c46a'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x1, y1 + 0.5);
     }
   }
+  if (S.battle) drawSlots(c, ppc);
   // arrival points
   if ($('layEntries').checked) for (const e of S.base.entries) {
     const [sx, sy] = cellScreen(e.x, e.z);
@@ -615,6 +635,78 @@ function drawMap() {
   }
   if (st.fade > 0) { c.fillStyle = `rgba(0,0,0,${st.fade * 0.85})`; c.fillRect(0, 0, W, H); }
   dialogBox(S.playing || S.t > 0 ? dlg : null);
+}
+
+// ---- a battle's placement slots (docs/BATTLE_TABLES.md): the force's (-1) blue, monsters with their sprites
+const monImgs = {};
+function monImage(tag, id) {
+  const k = tag + ':' + id;
+  if (!(k in monImgs)) { const im = new Image(); im.onload = () => drawMap(); im.src = `/monster/${tag}/${id}_map.png`; monImgs[k] = im; }
+  return monImgs[k].complete && monImgs[k].naturalWidth ? monImgs[k] : null;
+}
+// the bank monster a slot holds: the scene's slot or enemies entry, else the base monster as the bank has it
+function slotMonster(t, sl) {
+  const b = S.config.battle || {}, bm = (S.bankMons && S.bankMons.monsters) || [];
+  const spec = (b.slots || {})[`${t}:${sl.slot}`] || Object.entries(b.enemies || {}).find(([k]) => parseNum(k) === sl.id)?.[1];
+  if (spec) return bm.find((m) => m.spec === spec) || { spec, name: spec, missing: true };
+  return bm.find((m) => m.tag === S.battle.tag && m.src === sl.id) || { tag: S.battle.tag, src: sl.id, name: `${S.battle.tag} ${sl.id.toString(16)}`, missing: true, base: true };
+}
+const slotTables = () => S.battle.tables.filter((t) => t.slots.some((sl) => sl.x !== -1));
+function drawSlots(c, ppc) {
+  const r = Math.max(8, Math.min(18, ppc * 0.45));
+  for (const t of slotTables()) for (const sl of t.slots) {
+    if (sl.x === -1) continue;
+    const [sx, sy] = cellScreen(sl.x, sl.y);
+    const sel = S.selSlot && S.selSlot.t === t.table && S.selSlot.slot === sl.slot;
+    if (sl.id < 0 || sl.id === 0x5B) {                  // the force's places (and guests)
+      c.fillStyle = 'rgba(94,160,255,.55)'; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 1.5;
+      c.fillRect(sx - r * 0.7, sy - r * 0.7, r * 1.4, r * 1.4); c.strokeRect(sx - r * 0.7, sy - r * 0.7, r * 1.4, r * 1.4);
+      continue;
+    }
+    const m = slotMonster(t.table, sl);
+    c.fillStyle = m.missing ? 'rgba(255,80,80,.75)' : 'rgba(230,120,90,.55)'; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 1.5;
+    c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill(); c.stroke();
+    const im = m.tag !== undefined ? monImage(m.tag, m.src) : null;
+    if (im) { const sc = (r * 2.2) / Math.max(im.width, im.height); c.drawImage(im, sx - im.width * sc / 2, sy - im.height * sc / 2 - r * 0.2, im.width * sc, im.height * sc); }
+    if (ppc > 10) {
+      c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+      c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(m.name, sx, sy + r + 2); c.fillStyle = '#ffd9cf'; c.fillText(m.name, sx, sy + r + 2);
+    }
+  }
+}
+function slotAt(sx, sy) {
+  if (!S.battle) return null;
+  const r = Math.max(9, Math.min(18, pxPerCell() * 0.5));
+  for (const t of slotTables()) for (const sl of t.slots) {
+    if (sl.x === -1) continue;
+    const [x, y] = cellScreen(sl.x, sl.y);
+    if (Math.hypot(x - sx, y - sy) <= r) return { t: t.table, slot: sl.slot, sl };
+  }
+  return null;
+}
+function slotInspector(box) {
+  const { t, sl } = S.selSlot, b = S.config.battle;
+  if (sl.id < 0 || sl.id === 0x5B) {
+    box.innerHTML = `<span class="title">Force place</span><span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}: a force member (or guest) stands here</span>`;
+    return;
+  }
+  const m = slotMonster(t, sl), bm = (S.bankMons && S.bankMons.monsters) || [];
+  const key = `${t}:${sl.slot}`, allKey = Object.keys(b.enemies || {}).find((k) => parseNum(k) === sl.id);
+  const opts = bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === m.spec ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)} -> id ${x.id.toString(16)})</option>`).join('');
+  box.innerHTML = `<span class="title">Monster slot</span>
+    <span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}; the base battle has ${S.battle.tag} monster ${sl.id.toString(16)}${m.missing ? ' - <b style="color:var(--red)">not in the bank</b>' : ''}</span>
+    <label>monster <select id="slMon"><option value="">(the base monster)</option>${opts}</select></label>
+    <label><input type="checkbox" id="slAll" ${allKey !== undefined && !(b.slots || {})[key] ? 'checked' : ''}> every slot of this base monster</label>
+    <a href="/monsters?bank=${S.bank}" target="_blank">Monsters of the bank...</a>`;
+  const upd = () => {
+    const v = $('slMon').value, all = $('slAll').checked;
+    b.slots = b.slots || {}; b.enemies = b.enemies || {};
+    delete b.slots[key];
+    for (const k of Object.keys(b.enemies)) if (parseNum(k) === sl.id) delete b.enemies[k];
+    if (v) { if (all) b.enemies['0x' + sl.id.toString(16).toUpperCase()] = v; else b.slots[key] = v; }
+    S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); drawMap();
+  };
+  $('slMon').onchange = upd; $('slAll').onchange = upd;
 }
 
 function arrowHead(c, x0, y0, x1, y1) {
@@ -698,6 +790,9 @@ map.addEventListener('mousedown', (e) => {
   const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
   if (e.button !== 0) return;
   hideMenu();
+  const slt = slotAt(sx, sy);
+  if (slt) { S.selSlot = slt; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py }; return; }
+  S.selSlot = null;
   const k = keyAt(sx, sy);
   const i = actorAt(sx, sy);
   const en = !k && ownEntries() && $('layEntries').checked ? entryAt(sx, sy) : null;
@@ -748,6 +843,7 @@ const ANGLES = [['north', 0x0000], ['east', 0x4000], ['south', 0x8000], ['west',
 
 function inspector() {
   const box = $('inspector');
+  if (S.selSlot && S.battle) { slotInspector(box); return; }
   if (S.selEntry != null && ownEntries()) {
     const en = S.config.entries.find((x) => parseNum(x.id) === S.selEntry);
     if (en) {
@@ -969,26 +1065,40 @@ $('btnCheck').onclick = async () => {
     modal(`<h3>${r.ok ? 'Compiled' : 'Build failed'}</h3><pre>${esc(r.output)}</pre>`);
   } catch (e) { status(e.message, 'err'); }
 };
-// the rooms of a bank for a <select> (field scenes' X1 files)
-async function roomOptions(bank, selected) {
+// the rooms (or battles) of a bank for a <select> (scenes' X1 files)
+async function roomOptions(bank, selected, battles) {
   const rows = await api('/api/rows?bank=' + bank);
-  return rows.filter((r) => r.x1 && /^X1/.test(r.x1) && !/BTL/.test(r.x1)).map((r) =>
+  return rows.filter((r) => r.x1 && /^X1/.test(r.x1) && /BTL/.test(r.x1) === !!battles).map((r) =>
     `<option value="${r.row}" ${r.row === selected ? 'selected' : ''}>${r.row} · ${esc(r.x1)}${r.mpd ? ' · ' + esc(r.mpd) : ''}</option>`).join('');
 }
 $('btnNew').onclick = async () => {
   const banks = await api('/api/banks');
   modal(`<h3>New scene</h3>
     <div class="row"><label>folder name</label><input id="nName" placeholder="e.g. gaiden_spiriel_01"></div>
-    <div class="row"><label>scenario</label><select id="nBank">${banks.map((b) => `<option value="${b.bank}">${esc(b.name)}</option>`).join('')}</select></div>
-    <div class="row"><label>room</label><select id="nBase">${await roomOptions(0)}</select></div>
+    <div class="row"><label>bank</label><select id="nBank">${banks.map((b) => `<option value="${b.bank}">${esc(b.mixed ? 'Bank ' + b.bank + ': ' + b.name + ' (mixed monsters)' : b.name)}</option>`).join('')}</select></div>
+    <div class="row hidden" id="nFromRow"><label>from</label><select id="nFrom">${BANKS.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select>
+      <label style="width:auto;margin-left:10px"><input type="checkbox" id="nBattle"> a battle</label></div>
+    <div class="row"><label id="nBaseLab">room</label><select id="nBase">${await roomOptions(0)}</select></div>
     <p class="dim">The scene starts from the room's map, people and scripts; you add actors and events. A Scenario 1 / 2 /
-    Premium Disc room makes a new scene in that scenario's bank (its doors, text and portraits are that scenario's).</p>`,
+    Premium Disc room makes a new scene in that scenario's bank (its doors, text and portraits are that scenario's).
+    A mixed monster bank (Gaiden chapters, scenes/banks) takes rooms and battles of any scenario; a battle there gets
+    the bank's monsters in its slots (click a slot on the map).</p>`,
   async () => {
-    const name = $('nName').value.trim().toLowerCase();
-    try { await api('/api/new', { name, base: +$('nBase').value, bank: +$('nBank').value }); } catch (e) { alert(e.message); return false; }
+    const name = $('nName').value.trim().toLowerCase(), bank = +$('nBank').value, room = +$('nFrom').value;
+    try {
+      if (bank >= 4 && $('nBattle').checked) await api('/api/newbattle', { name, base: +$('nBase').value, bank, room });
+      else await api('/api/new', { name, base: +$('nBase').value, bank, room: bank >= 4 ? room : null });
+    } catch (e) { alert(e.message); return false; }
     S.dirty = false; await loadScenes(name);
   }, 'Create');
-  $('nBank').onchange = async () => { $('nBase').innerHTML = await roomOptions(+$('nBank').value); };
+  const refresh = async () => {
+    const bank = +$('nBank').value, mixed = bank >= 4;
+    $('nFromRow').classList.toggle('hidden', !mixed);
+    const battles = mixed && $('nBattle').checked;
+    $('nBaseLab').textContent = battles ? 'battle' : 'room';
+    $('nBase').innerHTML = await roomOptions(mixed ? +$('nFrom').value : bank, undefined, battles);
+  };
+  $('nBank').onchange = refresh; $('nFrom').onchange = refresh; $('nBattle').onchange = refresh;
 };
 $('scenePick').onchange = (e) => openScene(e.target.value);
 
@@ -1493,7 +1603,7 @@ for (const b of document.querySelectorAll('[data-snip]')) b.onclick = () => snip
 let ROWS = null, MUSIC = null, ROWS_BANK = null;
 async function renderSettings() {
   if (!S.config) return;
-  if (!ROWS || ROWS_BANK !== S.bank) { ROWS = await api('/api/rows?bank=' + S.bank); ROWS_BANK = S.bank; }
+  if (!ROWS || ROWS_BANK !== S.roomBank) { ROWS = await api('/api/rows?bank=' + S.roomBank); ROWS_BANK = S.roomBank; }
   if (!MUSIC) MUSIC = await api('/api/music');
   const c = S.config, row = c.row || {};
   const used = new Set(S.scenes.filter((s) => s.name !== S.name && (s.bank || 0) === S.bank).map((s) => s.scene));
@@ -1505,15 +1615,15 @@ async function renderSettings() {
   $('settings').innerHTML = `
     <label>note</label><input type="text" id="sNote" value="${esc(c.note || '')}">
     <label>scene number</label><input type="number" id="sScene" min="170" max="447" value="${c.scene}">
-    <div class="hint">${used.has(+c.scene) ? '<span style="color:var(--red)">another scene uses this number</span>' : BANKS[S.bank] + '\'s bank' + (S.bank ? ' (new scenes after its ' + ROWS.length + ' rows)' : ': 190 and up for new scenes') + '; the game warps here with go to scene ' + c.scene}</div>
-    <label>room</label><select id="sBase">${ROWS.filter((r) => r.x1 && /^X1/.test(r.x1)).map((r) => `<option value="${r.row}" ${r.row === +c.base ? 'selected' : ''}>${r.row} · ${esc(r.x1)}${r.mpd ? ' · ' + esc(r.mpd) : ''}</option>`).join('')}</select>
-    <div class="hint">the ${BANKS[S.bank]} room the scene starts from: its map, people and scripts</div>
+    <div class="hint">${used.has(+c.scene) ? '<span style="color:var(--red)">another scene uses this number</span>' : bankLabel(S.bank) + '\'s bank' + (S.bank >= 4 ? ' (its rows are its compiled scenes, from 0)' : S.bank ? ' (new scenes after its ' + ROWS.length + ' rows)' : ': 190 and up for new scenes') + '; the game warps here with go to scene ' + c.scene}</div>
+    <label>${S.battle ? 'battle' : 'room'}</label><select id="sBase">${ROWS.filter((r) => r.x1 && /^X1/.test(r.x1) && /BTL/.test(r.x1) === !!S.battle).map((r) => `<option value="${r.row}" ${r.row === +c.base ? 'selected' : ''}>${r.row} · ${esc(r.x1)}${r.mpd ? ' · ' + esc(r.mpd) : ''}</option>`).join('')}</select>
+    <div class="hint">the ${BANKS[S.roomBank]} ${S.battle ? 'battle' : 'room'} the scene starts from: its map, ${S.battle ? 'placement, scripts and combat scenery' : 'people and scripts'}</div>
     <label>music</label><select id="sMusic"><option value="">the room's (${baseRow.music !== undefined ? '0x' + baseRow.music.toString(16).toUpperCase() : '?'})</option>
       ${MUSIC.filter((m) => m.kind === 'music').map((m) => `<option value="${m.id}" ${m.id === music ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select>
     <label>place</label><select id="sLoc"><option value="">the room's (location ${baseRow.location}: ${esc(locName(baseRow.location))})</option>
       ${locs.map((l) => `<option value="${l}" ${l === loc ? 'selected' : ''}>location ${l}: ${esc(locName(l))}</option>`).join('')}</select>
     <div class="hint">arriving from another place shows the place-name banner; the same place as the rooms around it shows none</div>
-    ${Array.isArray(c.links) ? doorRows(c) : ''}
+    ${Array.isArray(c.links) ? (S.battle ? battleExits(c) : doorRows(c)) : ''}
     <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>
     <div class="hint">a detour into this scene (a bridging scene's) is test-only with it</div>
     <label></label><div><button id="sDelete" title="Moves the folder to WORK/editor_cache/trash and removes the detours into it">Delete this scene...</button></div>`;
@@ -1546,11 +1656,22 @@ async function renderSettings() {
   $('sBase').onchange = async () => {
     if (!confirm('Move the scene to another room? Its actors keep their cells, which may not fit the new map.')) { $('sBase').value = c.base; return; }
     c.base = +$('sBase').value; set();
-    S.base = await api(`/api/base/${S.bank}/${c.base}`); fillEntries();
+    S.base = await api(`/api/base/${S.roomBank}/${c.base}`); fillEntries();
+    if (S.battle) { S.battle = await api(`/api/battle/${S.roomBank}/${c.base}`); S.selSlot = null; }
     S.map = await loadSceneMap(); await loadMapImages();
     await reparse(); fitMap(); renderSettings();
-    status(`room: ${BANKS[S.bank]} row ${c.base} (${S.base.x1})`);
+    status(`${S.battle ? 'battle' : 'room'}: ${BANKS[S.roomBank]} row ${c.base} (${S.base.x1})`);
   };
+}
+
+// a battle's exits: victory (1), defeat (2), retreat / egress (62)
+function battleExits(c) {
+  return `<label>exits</label><div class="dim">where the battle leads: scene and entry of this bank (a portal 0x1C0+ for another bank)</div>` +
+    [[1, 'victory'], [2, 'defeat'], [62, 'retreat']].map(([d, n]) => {
+      const l = (c.links || []).find((x) => parseNum(x.door) === d);
+      return `<label>${n}</label><div><input id="dS${d}" data-door="${d}" type="text" style="width:90px" placeholder="scene" value="${l ? l.to[0] : ''}">
+        entry <input id="dE${d}" data-door="${d}" type="number" style="width:70px" value="${l ? parseNum(l.to[1]) : ''}"></div>`;
+    }).join('');
 }
 
 // a scene on a map: each exit of the map's event grid (type 1) and where it leads

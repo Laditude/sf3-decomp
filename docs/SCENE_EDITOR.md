@@ -93,6 +93,26 @@ are rendered on demand (`WORK/editor_cache/maps/<key>/thumb.png`); the scene edi
   **Doors** (Settings): every exit of the map's event grid (type 1) with the scene and entry it leads to;
   set ones become `links` (the scene's own warp section) and `doors` (the door sound).
 
+## Monsters and Gaiden banks (`/monsters`)
+
+Every monster of the four discs (`tools/monsters/monsters.py`: 212 S3, 142 S1, 191 S2, 212 PD) as a card
+with its map sprite and HUD figure (first frames, rendered from the player's discs into
+`WORK/editor_cache/monsters`), level and main stats; badges for ids S3's code treats specially and for
+combat models only that scenario has. The right panel edits a mixed monster bank (banks 4 and 5,
+`scenes/banks/*.json`, `docs/MONSTER_BANKS.md`): its name, the scenario number it runs as (the battles'
+placement table and force), its leader, its battle flags (its own, so Gaiden battles take any ids, or
+shared with the scenarios for joint battles), test-only. Click a card to add or take out a monster;
+**Save the bank** checks it by building its monster table and shows each monster's id in the bank
+(gold: moved off its own id) and whether it shows S3's look.
+
+**Scenes of a Gaiden bank** (New scene: pick bank 4 or 5): a room or a battle of any scenario
+("from"). A battle scene opens on its battle map with the placement slots: blue squares are the force's
+places, circles the monsters (their sprite; red when the monster isn't in the bank, which the build
+refuses). Click a slot to give it one of the bank's monsters, for that slot or for every slot of that base
+monster. Settings has its victory, defeat and retreat exits. Check build compiles it with the ports;
+Run in game enters the bank through its test portal (test_mixroom) and warps to the scene. The campaign
+map shows a mixed bank as its own tab, from its new game's scene.
+
 ## The campaign map (`/campaign`, `tools/editor/campaign.py`)
 
 Every scene of every scenario and how the game moves between them, from the game's own data: each
