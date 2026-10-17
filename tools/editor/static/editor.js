@@ -69,6 +69,7 @@ async function openScene(name) {
   S.bank = parseNum(S.config.bank || 0); S.roomBank = roomBankOf(S.config);
   S.base = await api(`/api/base/${S.roomBank}/${S.config.base}`);
   S.battle = null; S.selSlot = null; S.bankMons = null;
+  $('btnAddActor').textContent = S.config.battle ? '+ Enemy' : '+ Actor';
   if (S.config.battle) {                        // a mixed bank's battle: the base battle's slots, the bank's monsters
     S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
     S.bankMons = await api(`/api/mixbank/${S.bank}/report`);
@@ -644,21 +645,47 @@ function monImage(tag, id) {
   if (!(k in monImgs)) { const im = new Image(); im.onload = () => drawMap(); im.src = `/monster/${tag}/${id}_map.png`; monImgs[k] = im; }
   return monImgs[k].complete && monImgs[k].naturalWidth ? monImgs[k] : null;
 }
+// a slot's settings in scene.json: "slots" {"t:i": monster or {monster, x, y, remove}}; "add" [{table, monster, x, y}]
+function slotCfg(key) { const v = ((S.config.battle || {}).slots || {})[key]; return v === undefined ? {} : typeof v === 'string' ? { monster: v } : v; }
+function setSlotCfg(key, o) {
+  const b = S.config.battle; b.slots = b.slots || {};
+  const keys = Object.keys(o).filter((k) => o[k] !== undefined && o[k] !== '' && o[k] !== false);
+  if (!keys.length) delete b.slots[key];
+  else if (keys.length === 1 && keys[0] === 'monster') b.slots[key] = o.monster;
+  else { const c = {}; for (const k of keys) c[k] = o[k]; b.slots[key] = c; }
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+}
+// the cell a slot stands on (its override, or the base battle's)
+function slotPos(t, sl) {
+  if (sl.added !== undefined) { const a = S.config.battle.add[sl.added]; return [parseNum(a.x), parseNum(a.y)]; }
+  const c = slotCfg(`${t}:${sl.slot}`);
+  return [c.x !== undefined ? parseNum(c.x) : sl.x, c.y !== undefined ? parseNum(c.y) : sl.y];
+}
 // the bank monster a slot holds: the scene's slot or enemies entry, else the base monster as the bank has it
 function slotMonster(t, sl) {
   const b = S.config.battle || {}, bm = (S.bankMons && S.bankMons.monsters) || [];
-  const spec = (b.slots || {})[`${t}:${sl.slot}`] || Object.entries(b.enemies || {}).find(([k]) => parseNum(k) === sl.id)?.[1];
+  const spec = sl.added !== undefined ? b.add[sl.added].monster
+    : slotCfg(`${t}:${sl.slot}`).monster || Object.entries(b.enemies || {}).find(([k]) => parseNum(k) === sl.id)?.[1];
   if (spec) return bm.find((m) => m.spec === spec) || { spec, name: spec, missing: true };
   return bm.find((m) => m.tag === S.battle.tag && m.src === sl.id) || { tag: S.battle.tag, src: sl.id, name: `${S.battle.tag} ${sl.id.toString(16)}`, missing: true, base: true };
 }
-const slotTables = () => S.battle.tables.filter((t) => t.slots.some((sl) => sl.x !== -1));
+// the tables with units, each with its slots and the scene's added monsters (sl.added = index in "add")
+function slotTables() {
+  const add = (S.config.battle && S.config.battle.add) || [];
+  return S.battle.tables.filter((t) => t.slots.some((sl) => sl.x !== -1) || add.some((a) => parseNum(a.table) === t.table)).map((t) => ({
+    table: t.table,
+    slots: t.slots.concat(add.map((a, k) => ({ a, k })).filter(({ a }) => parseNum(a.table) === t.table)
+      .map(({ a, k }) => ({ slot: 'add' + k, added: k, id: 0, x: parseNum(a.x), y: parseNum(a.y) }))) }));
+}
 function drawSlots(c, ppc) {
   const r = Math.max(8, Math.min(18, ppc * 0.45));
   for (const t of slotTables()) for (const sl of t.slots) {
-    if (sl.x === -1) continue;
-    const [sx, sy] = cellScreen(sl.x, sl.y);
+    if (sl.x === -1 && sl.added === undefined) continue;
+    const removed = sl.added === undefined && slotCfg(`${t.table}:${sl.slot}`).remove;
+    const [sx, sy] = cellScreen(...slotPos(t.table, sl));
     const sel = S.selSlot && S.selSlot.t === t.table && S.selSlot.slot === sl.slot;
-    if (sl.id < 0 || sl.id === 0x5B) {                  // the force's places (and guests)
+    c.globalAlpha = removed ? 0.35 : 1;
+    if (sl.added === undefined && (sl.id < 0 || sl.id === 0x5B)) {   // the force's places (and guests)
       c.fillStyle = 'rgba(94,160,255,.55)'; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 1.5;
       c.fillRect(sx - r * 0.7, sy - r * 0.7, r * 1.4, r * 1.4); c.strokeRect(sx - r * 0.7, sy - r * 0.7, r * 1.4, r * 1.4);
       continue;
@@ -668,26 +695,49 @@ function drawSlots(c, ppc) {
     c.beginPath(); c.arc(sx, sy, r, 0, 7); c.fill(); c.stroke();
     const im = m.tag !== undefined ? monImage(m.tag, m.src) : null;
     if (im) { const sc = (r * 2.2) / Math.max(im.width, im.height); c.drawImage(im, sx - im.width * sc / 2, sy - im.height * sc / 2 - r * 0.2, im.width * sc, im.height * sc); }
+    if (sl.added !== undefined) { c.strokeStyle = '#e8c46a'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, r + 3, 0, 7); c.stroke(); }
+    if (removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r, sy - r); c.lineTo(sx + r, sy + r); c.moveTo(sx + r, sy - r); c.lineTo(sx - r, sy + r); c.stroke(); }
     if (ppc > 10) {
       c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
       c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(m.name, sx, sy + r + 2); c.fillStyle = '#ffd9cf'; c.fillText(m.name, sx, sy + r + 2);
     }
+    c.globalAlpha = 1;
   }
 }
 function slotAt(sx, sy) {
   if (!S.battle) return null;
   const r = Math.max(9, Math.min(18, pxPerCell() * 0.5));
   for (const t of slotTables()) for (const sl of t.slots) {
-    if (sl.x === -1) continue;
-    const [x, y] = cellScreen(sl.x, sl.y);
+    if (sl.x === -1 && sl.added === undefined) continue;
+    const [x, y] = cellScreen(...slotPos(t.table, sl));
     if (Math.hypot(x - sx, y - sy) <= r) return { t: t.table, slot: sl.slot, sl };
   }
   return null;
 }
+function moveSlot(sel, cx, cz) {
+  const x = Math.round(cx), y = Math.round(cz);
+  if (sel.sl.added !== undefined) { const a = S.config.battle.add[sel.sl.added]; a.x = x; a.y = y; }
+  else { const key = `${sel.t}:${sel.slot}`, c = slotCfg(key); setSlotCfg(key, Object.assign({}, c, x === sel.sl.x && y === sel.sl.y ? { x: undefined, y: undefined } : { x, y })); }
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+}
 function slotInspector(box) {
   const { t, sl } = S.selSlot, b = S.config.battle;
+  const [px, py] = slotPos(t, sl);
+  const cellInputs = `<label>X <input id="slX" type="number" value="${px}"></label><label>Y <input id="slY" type="number" value="${py}"></label>`;
+  const bindCell = () => { $('slX').onchange = $('slY').onchange = () => { moveSlot(S.selSlot, +$('slX').value, +$('slY').value); drawMap(); }; };
+  if (sl.added !== undefined) {                       // a monster the scene adds
+    const a = b.add[sl.added], bm = (S.bankMons && S.bankMons.monsters) || [];
+    box.innerHTML = `<span class="title">Added monster</span><span class="dim">table ${t}, after the base battle's slots (AI settings of its first monster slot)</span>
+      <label>monster <select id="slMon">${bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === a.monster ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)})</option>`).join('')}</select></label>
+      ${cellInputs}<button id="slDel">Remove</button>`;
+    $('slMon').onchange = () => { a.monster = $('slMon').value; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); drawMap(); };
+    bindCell();
+    $('slDel').onclick = () => { b.add.splice(sl.added, 1); if (!b.add.length) delete b.add; S.selSlot = null; S.dirty = true; inspector(); drawMap(); };
+    return;
+  }
   if (sl.id < 0 || sl.id === 0x5B) {
-    box.innerHTML = `<span class="title">Force place</span><span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}: a force member (or guest) stands here</span>`;
+    box.innerHTML = `<span class="title">Force place</span><span class="dim">table ${t} slot ${sl.slot}: a force member (or guest) stands here; drag to move</span>${cellInputs}`;
+    bindCell();
     return;
   }
   const m = slotMonster(t, sl), bm = (S.bankMons && S.bankMons.monsters) || [];
@@ -696,17 +746,20 @@ function slotInspector(box) {
   box.innerHTML = `<span class="title">Monster slot</span>
     <span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}; the base battle has ${S.battle.tag} monster ${sl.id.toString(16)}${m.missing ? ' - <b style="color:var(--red)">not in the bank</b>' : ''}</span>
     <label>monster <select id="slMon"><option value="">(the base monster)</option>${opts}</select></label>
-    <label><input type="checkbox" id="slAll" ${allKey !== undefined && !(b.slots || {})[key] ? 'checked' : ''}> every slot of this base monster</label>
+    <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
+    ${cellInputs}
+    <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> no unit here <span class="dim">(later monster units' ids shift down: the battle's script may name them)</span></label>
     <a href="/monsters?bank=${S.bank}" target="_blank">Monsters of the bank...</a>`;
   const upd = () => {
-    const v = $('slMon').value, all = $('slAll').checked;
-    b.slots = b.slots || {}; b.enemies = b.enemies || {};
-    delete b.slots[key];
+    const v = $('slMon').value, all = $('slAll').checked, c = slotCfg(key);
+    b.enemies = b.enemies || {};
     for (const k of Object.keys(b.enemies)) if (parseNum(k) === sl.id) delete b.enemies[k];
-    if (v) { if (all) b.enemies['0x' + sl.id.toString(16).toUpperCase()] = v; else b.slots[key] = v; }
-    S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); drawMap();
+    if (v && all) b.enemies['0x' + sl.id.toString(16).toUpperCase()] = v;
+    setSlotCfg(key, Object.assign({}, c, { monster: v && !all ? v : undefined, remove: $('slRem').checked || undefined }));
+    drawMap();
   };
-  $('slMon').onchange = upd; $('slAll').onchange = upd;
+  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd;
+  bindCell();
 }
 
 function arrowHead(c, x0, y0, x1, y1) {
@@ -791,7 +844,7 @@ map.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   hideMenu();
   const slt = slotAt(sx, sy);
-  if (slt) { S.selSlot = slt; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py }; return; }
+  if (slt) { S.selSlot = slt; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { slot: slt }; return; }
   S.selSlot = null;
   const k = keyAt(sx, sy);
   const i = actorAt(sx, sy);
@@ -812,6 +865,9 @@ window.addEventListener('mousemove', (e) => {
   if (!drag) return;
   if (drag.pan) {
     S.view.px = drag.px - (e.clientX - drag.x) / S.view.zoom; S.view.py = drag.py - (e.clientY - drag.y) / S.view.zoom; drawMap();
+  } else if (drag.slot) {
+    const [cx, cz] = imgToCell(...toImg(sx, sy));
+    moveSlot(drag.slot, cx, cz); drag.moved = true; drawMap();
   } else if (drag.entry !== undefined) {
     let [cx, cz] = imgToCell(...toImg(sx, sy));
     if (!e.altKey) { cx = Math.round(cx * 2) / 2; cz = Math.round(cz * 2) / 2; }
@@ -826,7 +882,11 @@ window.addEventListener('mousemove', (e) => {
     rebuildSchedule(); inspector();
   }
 });
-window.addEventListener('mouseup', () => { if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2); drag = null; });
+window.addEventListener('mouseup', () => {
+  if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  if (drag && drag.slot && drag.moved) inspector();
+  drag = null;
+});
 map.addEventListener('dblclick', (e) => {
   const r = map.getBoundingClientRect();
   let [cx, cz] = imgToCell(...toImg(e.clientX - r.left, e.clientY - r.top));
@@ -922,6 +982,18 @@ $('btnAddEntry').onclick = () => {
   S.selEntry = id; S.dirty = true; fillEntries(); inspector(); rebuildSchedule(); renderSettings();
 };
 $('btnAddActor').onclick = () => {
+  if (S.battle) {                                     // a battle: one more monster of the bank
+    const bm = (S.bankMons && S.bankMons.monsters) || [];
+    if (!bm.length) { status('the bank has no monsters yet (Monsters page)', 'err'); return; }
+    const t = slotTables().find((x) => x.slots.some((sl) => sl.id >= 0 && sl.id !== 0x5B)) || slotTables()[0];
+    const [x, z] = S.lastCell || [32, 32];
+    const b = S.config.battle; b.add = b.add || [];
+    b.add.push({ table: t.table, monster: bm[0].spec, x: Math.round(x), y: Math.round(z) });
+    S.selSlot = { t: t.table, slot: 'add' + (b.add.length - 1), sl: { added: b.add.length - 1, slot: 'add' + (b.add.length - 1) } };
+    S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); inspector(); drawMap();
+    status('added a monster where you last double-clicked: pick it in the inspector, drag to move');
+    return;
+  }
   const [x, z] = S.lastCell || (S.base.entries[0] ? [S.base.entries[0].x, S.base.entries[0].z + 2] : [31, 31]);
   const npc = S.base.actors.find((a) => a.code > 59);
   let n = 1; while ((S.config.actors || []).some((a) => a.name === 'Npc' + n)) n++;

@@ -446,16 +446,51 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
         if re.fullmatch(r'(0x[0-9a-fA-F]+|\d+)', str(k)): return int(str(k), 0)
         return mb.find(f'{base_tag}:{k}')[1]['id']
     swap = {base_id(k): mb.id_of(v) for k, v in bt.get('enemies', {}).items()}
-    slots = {}
+    # "slots": {"table:slot": monster, or {"monster", "x", "y", "remove"}}: its monster, its cell (any slot,
+    # the force's places too), or no unit there (x = -1: the slot is unused; later monster units then take
+    # the ids one lower, which the base battle's script may name); "add": [{"table", "monster", "x", "y",
+    # "like": "table:slot"}]: more monsters after the table's slots (52 at most), with the AI settings of the
+    # "like" slot (default the table's first monster slot)
+    slots, place = {}, {}
     for k, v in bt.get('slots', {}).items():
-        t_, s_ = str(k).split(':'); slots[(int(t_), int(s_))] = mb.id_of(v)
+        t_, s_ = str(k).split(':'); key = (int(t_), int(s_))
+        v = v if isinstance(v, dict) else {'monster': v}
+        if v.get('monster'): slots[key] = mb.id_of(v['monster'])
+        if v.get('remove') or 'x' in v or 'y' in v: place[key] = v
+    tabs, added = dict(battle_tables(x1)), {}
+    for k, a_ in enumerate(bt.get('add', [])):
+        t = int(a_.get('table', next(iter(tabs))))
+        if t not in tabs: raise SystemExit(f'{name}: "add" {k}: the base battle has no table {t}')
+        off = tabs[t]; n = struct.unpack_from('>h', x1, off)[0]
+        if n >= 52: raise SystemExit(f'{name}: "add" {k}: table {t} has 52 slots already')
+        if a_.get('like'):
+            lt, ls = (int(x) for x in str(a_['like']).split(':'))
+            src_ = tabs[lt] + 0x0A + 0x34 * ls
+        else:
+            src_ = next((off + 0x0A + 0x34 * i for i in range(n) if struct.unpack_from('>h', x1, off + 0x0A + 0x34 * i)[0] >= 0
+                         and struct.unpack_from('>h', x1, off + 0x0A + 0x34 * i)[0] not in TOKENS), None)
+            if src_ is None: raise SystemExit(f'{name}: "add" {k}: table {t} has no monster slot to copy (give "like")')
+        so = off + 0x0A + 0x34 * n
+        x1[so:so + 0x34] = x1[src_:src_ + 0x34]
+        struct.pack_into('>hhh', x1, so, mb.id_of(a_['monster']), int(a_['x']), int(a_['y']))
+        struct.pack_into('>h', x1, off, n + 1)
+        added[(t, n)] = mb.id_of(a_['monster'])
     ids, done, log = set(), set(), []
     for t, off in battle_tables(x1):
         n = struct.unpack_from('>h', x1, off)[0]
         for i in range(n):
             so = off + 0x0A + 0x34 * i
+            if (t, i) in place:
+                v = place[(t, i)]
+                if v.get('remove'): struct.pack_into('>h', x1, so + 2, -1); log.append(f'{t}:{i} removed')
+                else:
+                    struct.pack_into('>hh', x1, so + 2, int(v.get('x', struct.unpack_from('>h', x1, so + 2)[0])),
+                                     int(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
+                done.add((t, i))
             m = struct.unpack_from('>h', x1, so)[0]
+            if (t, i) in added: ids.add(added[(t, i)]); continue      # already the bank's monster
             if m < 0 or m in TOKENS: continue
+            if struct.unpack_from('>h', x1, so + 2)[0] == -1 and (t, i) in place: continue   # removed
             if (t, i) in slots: new = slots[(t, i)]; done.add((t, i))
             elif m in swap: new = swap[m]
             else:
@@ -466,7 +501,8 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
                 new = mb.key[(base_tag, m)]
             struct.pack_into('>h', x1, so, new); ids.add(new)
             if new != m: log.append(f'{t}:{i} {m:#x}->{new:#x}')
-    for k in set(slots) - done: raise SystemExit(f'{name}: "slots" {k[0]}:{k[1]}: no monster slot there')
+    for k in (set(slots) | set(place)) - done: raise SystemExit(f'{name}: "slots" {k[0]}:{k[1]}: no slot there')
+    if bt.get('add'): log.append(f'{len(bt["add"])} added')
     # X012 places the table of the scenario byte (game state +0x101; docs/BATTLE_TABLES.md): S1's and the PD's
     # battles have table 1, S2's table 2, S3's table 3. A battle of another scenario gets its table under the
     # bank's scenario too (the force members of that force fill its -1 slots)
