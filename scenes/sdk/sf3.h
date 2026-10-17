@@ -78,6 +78,21 @@ static inline void actor_walk_to(int a, fixed x, fixed z)
     ((void (*)(s32, s32, s32))X022(33))(a, x, z);
     CALL1(X022(34), a);                             /* wait until it arrives */
 }
+/* the same in two halves, so several actors can walk at once */
+static inline void actor_walk_start(int a, fixed x, fixed z) { ((void (*)(s32, s32, s32))X022(33))(a, x, z); }
+static inline void actor_wait_move(int a)                    { CALL1(X022(34), a); }   /* <= 300 frames */
+/* the actor's object: +8 angle (u16), +12 x, +16 y (height), +20 z (16.16) */
+static inline u8  *actor_get(int a)                    { return ((u8 *(*)(s32))X022(28))(a); }
+/* teleport (0x10000000, 0x10000000 parks the actor off the map) */
+static inline void actor_set_pos(int a, fixed x, fixed z) { ((void (*)(s32, s32, s32))X022(35))(a, x, z); }
+/* walking speed and acceleration: (0x20000, 0x10000) usual, (0x40000, 0x20000) fast */
+static inline void actor_set_speed(int a, fixed sp, fixed acc) { ((void (*)(s32, s32, s32))X022(29))(a, sp, acc); }
+static inline void actor_turn_to(int a, int angle)     { CALL2(X022(44), a, angle & 0xFFFF); }   /* blocks */
+static inline void actors_face_each_other(int a, int b) { CALL2(X022(43), a, b); }           /* blocks */
+static inline void actor_hop(int a, int h)             { CALL2(X022(39), a, h); }            /* h 1-3 */
+static inline void actor_boing(int a, int n)           { CALL2(X022(40), a, n); }            /* async: squash and stretch */
+static inline void actor_wait_script(int a)            { CALL1(X022(32), a); }               /* <= 300 frames */
+static inline void actor_vanish(int a)                 { CALL1(X022(45), a); }               /* a poof, then off the map */
 
 /* ---- screen ---------------------------------------------------------------------------------- */
 /* fade the scene in / out with the game's current settings and wait; a scene-start event (on_enter)
@@ -86,6 +101,17 @@ static inline void actor_walk_to(int a, fixed x, fixed z)
 #define FADE_FRAMES (*(volatile s32 *)0x06023AF4)
 static inline void fade_in(void)  { CALL2(0x06014260, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
 static inline void fade_out(void) { CALL2(0x0601423C, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
+static inline void screen_flash(int speed) { CALL1(X022(73), speed); }
+static inline void flash_wait(void)        { CALL0(X022(74)); }
+
+/* ---- camera ---------------------------------------------------------------------------------- */
+static inline void camera_follow(int a, int smooth) { CALL2(X022(49), a, smooth); }   /* smooth 0 snaps */
+/* move the camera to (x, y, z); -1 keeps a coordinate; glide 0 snaps, 1 moves (then camera_wait) */
+static inline void camera_move(fixed x, fixed y, fixed z, int glide) { ((void (*)(s32, s32, s32, s32))X022(53))(x, y, z, glide); }
+static inline void camera_wait(void) { CALL0(X022(54)); }
+/* turn the view by (pitch, yaw) degrees (16.16) over `frames` (then camera_wait_rotate) */
+static inline void camera_rotate(fixed dp, fixed dy, int frames, int mode) { ((void (*)(s32, s32, s32, s32))X022(56))(dp, dy, frames, mode); }
+static inline void camera_wait_rotate(void) { CALL0(X022(57)); }
 
 /* ---- scene change ---------------------------------------------------------------------------- */
 /* go to scene `scene` (this bank's scene table) at entry `entry` when the event returns: the field

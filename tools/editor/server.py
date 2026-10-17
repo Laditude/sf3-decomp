@@ -1,0 +1,418 @@
+"""SF3Sync scene editor: a local web app for the compiled scenes under scenes/ (docs/SCENE_EDITOR.md).
+
+    python tools/editor/server.py [--port 8723] [--work WORK]
+
+then open http://localhost:8723. The editor reads and writes the scene folders the build uses
+(scene.json, script.sfs), reads base rooms from your Scenario 3 disc (tools/text/x5lib.py DISCS), and
+keeps map renders and preview images under WORK/editor_cache (game data never goes in the repo).
+"Run in game" rebuilds the test image (tools/build_unified.py --steps scenes,sf3x,image) and plays the
+scene in the headless emulator (emu/libretro_host.py), streaming frames to the page.
+"""
+import os, sys, json, re, struct, threading, time, io, subprocess, traceback, argparse, shutil
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+for p in ('tools/scenes', 'tools/disc', 'tools/text', 'tools/mpd', 'emu'):
+    sys.path.insert(0, os.path.join(ROOT, p))
+import screenplay, build_scenes, x5lib
+from iso import Iso
+
+SCENES = os.path.join(ROOT, 'scenes')
+STATIC = os.path.join(HERE, 'static')
+WORK = 'P:/Projects/Modding - SF3 Project/Work'
+WIZARD = 'P:/Projects/Modding - SF3 Project/Translator/SF3Translation/SF3PatchWizardV25.1'
+FIRST_NEW_SCENE = 190            # 170-189 are taken (test scenes, the HQ prison rows)
+NAME_RE = re.compile(r'[a-z][a-z0-9_]{0,40}')
+B = 0x0605E000
+
+
+def cache_dir(*p):
+    d = os.path.join(WORK, 'editor_cache', *p)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+# ---------------------------------------------------------------------------------------------------
+# the S3 disc: scene table rows, base rooms (their actors, arrival points, map)
+
+class Disc:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.iso = None
+
+    def load(self):
+        with self.lock:
+            if self.iso: return
+            self.iso = Iso(x5lib.DISCS['S3'])
+            self.files = list(self.iso.walk())
+            self.by = {e['dirindex']: e for e in self.files}
+            x = next(e for e in self.files if e['name'] == 'X002.BIN')
+            self.x002 = self.iso.read(x['lba'], x['size'])
+            self.base_cache, self.names_cache = {}, {}
+
+    def file(self, dirindex):
+        e = self.by[dirindex]
+        return e['name'], self.iso.read(e['lba'], e['size'])
+
+    def row(self, n):
+        return dict(zip(build_scenes.COLS, struct.unpack_from('>8H', self.x002, build_scenes.S3_TABLE + 16 * n)))
+
+    def rows(self):
+        self.load()
+        out = []
+        for n in range(build_scenes.S3_ROWS):
+            r = self.row(n)
+            nm = lambda k: self.by[r[k]]['name'] if r[k] in self.by else None
+            out.append({'row': n, 'x1': nm('x1'), 'mpd': nm('mpd'), 'music': r['music'], 'location': r['location']})
+        return out
+
+    def names(self, x5_id):
+        """{lower-case character name: id} as the build resolves screenplay speakers"""
+        self.load()
+        if x5_id not in self.names_cache:
+            name, data = self.file(x5_id)
+            self.names_cache[x5_id] = build_scenes.character_names(x5lib.X5(data, name))
+        return self.names_cache[x5_id]
+
+    def base(self, n):
+        """a base room: its files, actors (with the ids the build gives them), arrival points"""
+        self.load()
+        if n in self.base_cache: return self.base_cache[n]
+        r = self.row(n)
+        x1name, x1 = self.file(r['x1'])
+        rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
+        info = {'row': n, 'x1': x1name, 'mpd': self.by[r['mpd']]['name'] if r['mpd'] in self.by else None,
+                'x5': r['x5'], 'actors': [], 'entries': [], 'field': rl(B) == 0xD001402B}
+        if info['field']:
+            names = {v: k for k, v in self.names(r['x5']).items()}
+            a, k = rl(B + 0x24), 0
+            while struct.unpack_from('>h', x1, a - B)[0] != -1:
+                code, cond, script, x, y, z, ang = struct.unpack_from('>hHIiiiH', x1, a - B)
+                aid = code if code <= 59 else 61 + k
+                if code > 59: k += 1
+                info['actors'].append({'id': aid, 'code': code, 'cond': cond, 'x': x / 65536 / 32 - 0.5,
+                                       'y': y / 65536, 'z': z / 65536 / 32 - 0.5, 'angle': ang,
+                                       'label': names.get(code, '').title() if code <= 59 else f'NPC {aid} (sprite 0x{code:X})'})
+                a += 24
+            info['next_actor'] = 61 + k
+            p = rl(B + 0x30)
+            if B <= p < B + len(x1):
+                a = p
+                while struct.unpack_from('>h', x1, a - B)[0] != -1 and a - B + 16 <= len(x1):
+                    eid, flag, x, y, z, ang, cam, cam2 = struct.unpack_from('>hhhhhHhh', x1, a - B)
+                    info['entries'].append({'id': eid, 'flag': flag, 'x': x / 32 - 0.5, 'y': y, 'z': z / 32 - 0.5,
+                                            'angle': ang})
+                    a += 16
+        self.base_cache[n] = info
+        return info
+
+    def map(self, n):
+        """the base room's map render (tools/mpd/mpd_render.py), cached under WORK/editor_cache/maps"""
+        info = self.base(n)
+        mpd = info['mpd']
+        if not mpd: return None
+        d = cache_dir('maps', mpd.replace('.', '_'))
+        gj = os.path.join(d, 'grids.json')
+        if not os.path.exists(gj):
+            try:
+                import mpd_render
+            except ImportError:
+                return {'available': False, 'reason': 'tools/mpd/mpd_render.py is not there yet'}
+            src = os.path.join(d, mpd)
+            if not os.path.exists(src):
+                e = next(e for e in self.files if e['name'] == mpd)
+                open(src, 'wb').write(self.iso.read(e['lba'], e['size']))
+            try:
+                mpd_render.render(src, d)
+            except Exception as ex:
+                return {'available': False, 'reason': f'render failed: {ex}'}
+        g = json.load(open(gj, encoding='utf-8'))
+        # world (map units) -> image pixel for the page: px = s x, py = (2048 - z) s (mpd_render: z up the image)
+        w2p = g.setdefault('world_to_pixel', {})
+        if 'matrix' not in w2p:
+            s = g.get('px_per_cell', 16) / 32
+            w2p['matrix'] = [s, 0, 0, 0, -s, 2048 * s]
+        base = f'/cache/maps/{mpd.replace(".", "_")}/'
+        imgs = {k: base + k + '.png' for k in ('ground', 'models', 'composite')
+                if os.path.exists(os.path.join(d, k + '.png'))}
+        return {'available': True, 'images': imgs, 'grids': g}
+
+
+DISC = Disc()
+
+
+# ---------------------------------------------------------------------------------------------------
+# scene folders
+
+def scene_dir(name):
+    if not NAME_RE.fullmatch(name): raise ValueError(f'bad scene name {name!r}')
+    return os.path.join(SCENES, name)
+
+
+def list_scenes():
+    out = []
+    for d in sorted(os.listdir(SCENES)):
+        p = os.path.join(SCENES, d, 'scene.json')
+        if not os.path.exists(p): continue
+        cfg = json.load(open(p, encoding='utf-8'))
+        out.append({'name': d, 'scene': cfg.get('scene', (cfg.get('rows') or [{}])[0].get('scene')),
+                    'base': cfg.get('base'), 'note': cfg.get('note', ''), 'test': bool(cfg.get('test')),
+                    'script': os.path.exists(os.path.join(SCENES, d, cfg.get('script', 'script.sfs')))})
+    return out
+
+
+def read_scene(name):
+    d = scene_dir(name)
+    cfg = json.load(open(os.path.join(d, 'scene.json'), encoding='utf-8'))
+    rd = lambda f: open(os.path.join(d, f), encoding='utf-8').read() if os.path.exists(os.path.join(d, f)) else None
+    srcs = {s: rd(s) for s in cfg.get('sources', [])}
+    return {'name': name, 'config': cfg, 'script': rd(cfg.get('script', 'script.sfs')),
+            'text': rd(cfg.get('text', 'text.txt')) if cfg.get('text', 'text.txt') else None, 'sources': srcs}
+
+
+def write_scene(name, cfg, script):
+    d = scene_dir(name)
+    os.makedirs(d, exist_ok=True)
+    open(os.path.join(d, 'scene.json'), 'w', encoding='utf-8', newline='\n').write(json.dumps(cfg, indent=2) + '\n')
+    if script is not None:
+        open(os.path.join(d, cfg.get('script', 'script.sfs')), 'w', encoding='utf-8', newline='\n').write(script)
+
+
+TEMPLATE = """# {name}: a new scene on S3 row {base} ({x1}).
+# Messages: 'Name: text' (indented lines continue it; a blank line starts a page).
+# Directions: [Name walks to X,Z], [Name turns to Leader], [camera pans to X,Z], [wait 30] ...
+# Double-click the map to put a cell's X,Z at the cursor.
+
+on enter:
+  Leader: ...
+"""
+
+
+def new_scene(name, base):
+    if os.path.exists(scene_dir(name)): raise ValueError(f'{name} already exists')
+    used = {s['scene'] for s in list_scenes()}
+    num = FIRST_NEW_SCENE
+    while num in used: num += 1
+    info = DISC.base(base)
+    if not info['field']: raise ValueError(f'row {base} ({info["x1"]}) is not a field scene')
+    cfg = {'note': f'(editor) a new scene on S3 row {base} ({info["x1"]}, {info["mpd"]}).', 'scene': num,
+           'base': base, 'test': True, 'actors': []}
+    write_scene(name, cfg, TEMPLATE.format(name=name, base=base, x1=info['x1']))
+    return read_scene(name)
+
+
+def parse(name, cfg, script):
+    base = cfg.get('base')
+    chars = DISC.names(DISC.row(int(base))['x5']) if base is not None else {}
+    sc = screenplay.parse(script or '', [a['name'] for a in cfg.get('actors', [])], chars)
+    j = screenplay.to_json(sc)
+    try:
+        msgs, src = screenplay.c_source(sc)
+        j['c'], j['messages'] = src, [{'label': l, 'lines': t} for l, t in msgs]
+    except Exception as ex:
+        j['c'], j['messages'] = f'/* {ex} */', []
+    j['characters'] = {k: v for k, v in sorted(chars.items(), key=lambda kv: kv[1])}
+    return j
+
+
+def check_build(name):
+    """compile the scene alone (build_scenes.py --only): compiler errors, sizes"""
+    out = cache_dir('check', name)
+    r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'tools', 'scenes', 'build_scenes.py'), out,
+                        '--only', name], capture_output=True, text=True, cwd=ROOT)
+    return {'ok': r.returncode == 0, 'output': (r.stdout + r.stderr).strip()}
+
+
+# ---------------------------------------------------------------------------------------------------
+# run in game: rebuild the test image, play the scene headlessly, stream frames
+
+class Preview:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.thread = None
+        self.status, self.log, self.frame, self.seq = 'idle', [], None, 0
+        self.cmd, self.speed, self.auto = [], 2, True
+        self.stop_req = False
+
+    def state(self):
+        return {'status': self.status, 'log': self.log[-40:], 'seq': self.seq, 'speed': self.speed, 'auto': self.auto}
+
+    def say(self, m):
+        self.log.append(m)
+
+    def start(self, name, entry, rebuild):
+        if self.thread and self.thread.is_alive():
+            self.stop_req = True; self.thread.join(5)
+        self.stop_req, self.log, self.status = False, [], 'starting'
+        self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild), daemon=True)
+        self.thread.start()
+
+    def run(self, name, entry, rebuild):
+        try:
+            cfg = read_scene(name)['config']
+            scene = int(cfg['scene'])
+            img = os.path.join(WORK, 'images', 'editor')
+            if rebuild or not os.path.exists(img + '.cue'):
+                self.status = 'building'
+                self.say('building the test image (scenes, sf3x, image) ...')
+                cmd = [sys.executable, '-I', os.path.join(ROOT, 'tools', 'build_unified.py'), WORK, img, '--test-roster',
+                       '--debug-patch', os.path.join(WIZARD, 'Patches', 'Enable Debug Mode', 'GS-9203'),
+                       '--steps', 'scenes,sf3x,image']
+                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=ROOT,
+                                     encoding='utf-8', errors='replace')
+                for line in p.stdout:
+                    line = line.rstrip()
+                    if line: self.say(line[:300])
+                    if self.stop_req: p.kill(); self.status = 'stopped'; return
+                if p.wait():
+                    self.status = 'build failed'; return
+            self.status = 'booting'
+            self.say(f'playing scene {scene} entry {entry} ...')
+            from libretro_host import Host
+            from state_patch import load_blob, upgrade
+            state = os.path.join(WORK, 'states', 'GS-9203_V1.001 b10.state4')
+            blob = upgrade(load_blob(state), os.path.join(WORK, 'build', 'sf3x'), debug=True,
+                           image=img + ' (Track 1).bin', verbose=False)
+            h = Host(); h.load_game(img + '.cue'); h.load_state(blob); h.run(2)
+            gs = h.r32(0x0602A054)
+            h.write(gs + 0x10, struct.pack('>HH', scene, entry))
+            h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+            self.status = 'running'
+            f, last_cap, tap = 0, 0.0, 0
+            while not self.stop_req:
+                t0 = time.time()
+                with self.lock:
+                    cmds, self.cmd = self.cmd, []
+                for c in cmds:                          # buttons from the page
+                    h.hold(c, 4, 4); f += 8
+                if self.auto and f % 40 == 0:           # auto-advance messages during cutscenes
+                    if h.read(0x06030FA0 + (0x116 >> 3), 1)[0] >> (0x116 & 7) & 1:   # flag 0x116: in a cutscene
+                        h.hold('B', 4, 4); f += 8
+                h.run(1); f += 1
+                now = time.time()
+                if now - last_cap > 1 / 20 and h.frame:  # ~20 frames a second to the page
+                    self.frame = self.encode(h); self.seq += 1; last_cap = now
+                if self.speed < 99:                     # real-time multiple (60 fps x speed)
+                    dt = 1 / (60 * self.speed) - (time.time() - t0)
+                    if dt > 0: time.sleep(dt)
+                if f % 600 == 0: self.say(f'frame {f}: scene {h.r16(gs + 0x10)} entry {h.r16(gs + 0x12)}')
+            self.status = 'stopped'
+            h.close()
+        except Exception:
+            self.status = 'error'
+            self.say(traceback.format_exc())
+
+    def encode(self, h):
+        from PIL import Image
+        data, w, hh, pitch = h.frame
+        if h.pixfmt == 1:
+            im = Image.frombuffer('RGB', (w, hh), data, 'raw', 'BGRX', pitch, 1)
+        else:
+            im = Image.frombuffer('RGB', (w, hh), data, 'raw', 'BGR;16' if h.pixfmt == 2 else 'BGR;15', pitch, 1)
+        b = io.BytesIO(); im.save(b, 'JPEG', quality=85)
+        return b.getvalue()
+
+
+PREVIEW = Preview()
+
+
+# ---------------------------------------------------------------------------------------------------
+# HTTP
+
+TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+         '.png': 'image/png', '.json': 'application/json', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml'}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, fmt, *a): pass
+
+    def send(self, code, body, ctype='application/json'):
+        if isinstance(body, (dict, list)): body = json.dumps(body).encode()
+        elif isinstance(body, str): body = body.encode()
+        self.send_response(code)
+        self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers(); self.wfile.write(body)
+
+    def body(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        return json.loads(self.rfile.read(n) or b'{}')
+
+    def file(self, path):
+        if not os.path.isfile(path): return self.send(404, {'error': 'not found'})
+        self.send(200, open(path, 'rb').read(), TYPES.get(os.path.splitext(path)[1], 'application/octet-stream'))
+
+    def do_GET(self):
+        u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
+        try:
+            if p == '/': return self.file(os.path.join(STATIC, 'index.html'))
+            if p.startswith('/static/'):
+                f = os.path.normpath(os.path.join(STATIC, p[8:]))
+                if not f.startswith(STATIC): return self.send(403, {})
+                return self.file(f)
+            if p.startswith('/cache/'):
+                base = os.path.normpath(os.path.join(WORK, 'editor_cache'))
+                f = os.path.normpath(os.path.join(base, p[7:]))
+                if not f.startswith(base): return self.send(403, {})
+                return self.file(f)
+            if p == '/api/scenes': return self.send(200, list_scenes())
+            if p == '/api/rows': return self.send(200, DISC.rows())
+            m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
+            if m: return self.send(200, read_scene(m.group(1)))
+            m = re.fullmatch(r'/api/base/(\d+)', p)
+            if m: return self.send(200, DISC.base(int(m.group(1))))
+            m = re.fullmatch(r'/api/map/(\d+)', p)
+            if m: return self.send(200, DISC.map(int(m.group(1))) or {'available': False, 'reason': 'no map'})
+            if p == '/api/run/state': return self.send(200, PREVIEW.state())
+            if p == '/api/run/frame':
+                if not PREVIEW.frame: return self.send(204, b'', 'image/jpeg')
+                return self.send(200, PREVIEW.frame, 'image/jpeg')
+            return self.send(404, {'error': 'not found'})
+        except Exception as ex:
+            traceback.print_exc()
+            return self.send(500, {'error': str(ex)})
+
+    def do_POST(self):
+        p = urlparse(self.path).path
+        try:
+            b = self.body()
+            if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
+            if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base'])))
+            m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)
+            if m:
+                write_scene(m.group(1), b['config'], b.get('script'))
+                return self.send(200, {'ok': True})
+            m = re.fullmatch(r'/api/check/([a-z0-9_]+)', p)
+            if m: return self.send(200, check_build(m.group(1)))
+            m = re.fullmatch(r'/api/run/([a-z0-9_]+)', p)
+            if m:
+                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)))
+                return self.send(200, {'ok': True})
+            if p == '/api/run/stop': PREVIEW.stop_req = True; return self.send(200, {'ok': True})
+            if p == '/api/run/control':
+                if 'speed' in b: PREVIEW.speed = float(b['speed'])
+                if 'auto' in b: PREVIEW.auto = bool(b['auto'])
+                if b.get('button'):
+                    with PREVIEW.lock: PREVIEW.cmd.append(b['button'])
+                return self.send(200, PREVIEW.state())
+            return self.send(404, {'error': 'not found'})
+        except Exception as ex:
+            traceback.print_exc()
+            return self.send(400, {'error': str(ex)})
+
+
+def main():
+    global WORK
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--port', type=int, default=8723); ap.add_argument('--work', default=WORK)
+    a = ap.parse_args()
+    WORK = a.work
+    srv = ThreadingHTTPServer(('127.0.0.1', a.port), Handler)
+    print(f'SF3Sync scene editor: http://localhost:{a.port}  (Ctrl+C stops)')
+    srv.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

@@ -10,9 +10,14 @@ your own S3 disc.
 
 ```
 scenes/<name>/scene.json   what the scene is built from and what it adds
-scenes/<name>/text.txt     its dialogue
-scenes/<name>/*.c          its events (C, using scenes/sdk/sf3.h)
+scenes/<name>/script.sfs   its events as a screenplay (dialogue and directions; docs/SCENE_EDITOR.md)
+scenes/<name>/text.txt     dialogue for C events
+scenes/<name>/*.c          events in C, using scenes/sdk/sf3.h
 ```
+
+A scene can be all screenplay (`scenes/play_demo`), all C, or both. The scene editor
+(`python tools/editor/server.py`, docs/SCENE_EDITOR.md) edits scene.json and script.sfs on a map of the
+room, previews them on a timeline and plays them in the emulator.
 
 `scene.json`:
 

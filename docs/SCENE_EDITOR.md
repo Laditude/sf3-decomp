@@ -1,0 +1,119 @@
+# Scene editor and screenplay scripts
+
+A local web app for the compiled scenes under `scenes/` (the event compiler, `SCENE_COMPILER.md`,
+`scenes/README.md`). It edits the same files the build reads, so everything stays in git and builds
+without it.
+
+    python tools/editor/server.py [--port 8723] [--work WORK]
+
+then open http://localhost:8723. Python with PIL (run it without `-I`: PIL is in the user site).
+The server reads base rooms from your Scenario 3 disc (`tools/text/x5lib.py DISCS`) and keeps map
+renders and preview frames under `WORK/editor_cache` (game data never goes in the repo).
+
+## The page
+
+- **Map** (left): a top-down render of the base room's map (`tools/mpd/mpd_render.py`: ground tiles
+  and models, cached per MPD), with the room's own people (grey), the scene's actors (gold, drag to
+  move), the arrival points (green, `E<id>`), exits and event cells from the map's event grid (`exit
+  n`, `step n` step-on, `look n` examine; type 5 prefetch cells faint), the walk paths of the selected
+  event (numbered) and, during playback, the camera's rough view box. Double-click a cell to put its
+  `X,Z` in the script at the cursor (Shift: half cells). The inspector edits the selected actor (name,
+  sprite, X, Z, facing). "start at entry" picks where the leader stands for the preview.
+- **Script** (right): `script.sfs` with highlighting, line numbers, problems (click to jump). Tabs show
+  the generated C, the messages as pages, and scene.json.
+- **Timeline** (bottom): the selected event's steps on lanes (talk, camera, each actor, other) with
+  estimated timing; click a block to jump to its line, click anywhere to scrub. Play runs the
+  schematic preview on the map (1-8x) with the message window typed out. `ask` takes the answer
+  chosen in the bar; `if flag` takes the flags ticked in the bar.
+- **Check build** compiles the scene alone (`build_scenes.py --only`): compiler errors point at
+  script lines (`#line`).
+- **Run in game** saves, rebuilds the test image (`tools/build_unified.py --steps scenes,sf3x,image`,
+  about 2.5 minutes, `WORK/images/editor`), upgrades the test save (`WORK/states/GS-9203_V1.001
+  b10.state4`, an S3 field state) to it, warps to the scene at the chosen entry and streams the
+  emulator's frames to the Game tab (about 20 a second; speed 1x/2x/4x/max). Auto-advance taps A
+  every 40 frames while flag 0x116 (in a cutscene) is set; the pad buttons send presses.
+- **New scene**: a folder on any S3 field room (scene numbers from 190; `test: true`).
+
+## Screenplay scripts (`scenes/<name>/script.sfs`, `tools/scenes/screenplay.py`)
+
+```
+# comments are whole lines
+define F_MET = 0xFB1                 # a name for a number (#define in the C)
+cast Piper = 77                      # a character id; `cast Guard = actor 63` for a room person
+
+on enter:                            # the scene's start event (scene.json on_enter)
+  if not flag F_MET:
+    Piper (offstage): Wait...{pause} please.
+      A second line in the same window.
+
+      A blank line, then an indented line: a new page.
+    [Veteran walks up to Leader]
+    together:
+      [Veteran walks by 0,-3]
+      [camera pans to 19,37]
+    ask:
+      yes:
+        [Piper joins]
+      no:
+        Veteran: Then I'll wait.
+    [set flag F_MET]
+
+talk to Veteran:                     # talking to a scene.json actor
+  [Veteran turns to Leader]
+  Veteran: The barracks are just ahead.
+
+event warn_guards:                   # a named event; others `call warn_guards`
+  ...
+```
+
+- Messages: `Name: text`; indented lines continue the window; a blank line before an indented line
+  starts a page; `{pause}` pauses; other `{XXXX}` codes pass through. Messages in a row by one
+  speaker (same options) are one `say_lines` (the portrait stays up). Speakers: scene actors,
+  `Leader`, `Narrator` (no portrait), character names (S3's 0-59 from the dialogue bank, the roster's
+  from `characters_ext.json`) or `cast` names. A character who isn't one of the scene's actors talks
+  offstage: the window centred with their portrait (S3 character c: face c; extension characters
+  `EXT_FACE(c, 0)`). Options: `(offstage)`, `(face N)`, `(left)` / `(right)` (window side). The checker
+  warns at more than 3 lines a page or 38 characters a line.
+- Directions, one per line in brackets (cells: `X,Z`, fractional allowed; cell X is centred at map
+  unit (X + 0.5) x 32):
+
+  | Direction | SDK |
+  |---|---|
+  | `[A walks to X,Z]`, `[A runs to X,Z]` | walk anim, X022 33 (+ speed 0x40000 for runs), X022 34, idle anim |
+  | `[A walks by DX,DZ]`, `[A walks up to B]` | relative; one cell short of B on A's side (longer axis) |
+  | `[A turns to B]`, `[A and B face each other]`, `[A faces north / N]` | X022 42 / 43 / 44 |
+  | `[A nods]`, `[A shakes head]` | anim 3 / 4, X022 37, idle |
+  | `[A hops]`, `[A jumps]`, `[A jolts]`, `[A emotes N]`, `[A anim N]` | X022 39 (1 / 2), 40 + 32, 95, 36 |
+  | `[A appears at X,Z]`, `[A disappears]`, `[A vanishes]`, `[A speed fast]` | X022 35, 35 off the map, 45, 29 |
+  | `[camera follows A]`, `[camera snaps to A]`, `[camera pans to X,Z]`, `[camera turns DEG over N]` | X022 49 (1 / 0), 53 + 54, 56 + 57 |
+  | `[wait N]`, `[fade in]`, `[fade out]`, `[flash]`, `[music N]`, `[sound N]` | X022 0, 1ST fades, X022 73 + 74, 1ST 0x060128E8 |
+  | `[A joins]`, `[A joins at level N]`, `[give N]` | `recruit` (SF3X creates an extension character first), X022 13 |
+  | `[set flag F]`, `[clear flag F]`, `[go to scene S entry E]` | X002 13 / 14, `goto_scene` |
+
+- Blocks: `together:` (directions started at once, then waited for: walks, camera pans, gestures,
+  emotes, waits), `if flag F:` / `if not flag F:` / `if $ <C expression>:` with `else:`, `ask [A]:`
+  with `yes:` / `no:` (the actor, default the leader, nods or shakes its head). `call EVENT` runs
+  another event's body inside this cutscene, `stop` ends the event, `$ <C>` is a line of C.
+- Every event runs in a cutscene. `on enter` runs before the engine fades the scene in, so its
+  cutscene (and a fade-in) starts at the first thing shown; an `on enter` that shows nothing (a flag
+  already set) leaves the scene as it was. The compiled form: each event is `<name>_body(int *cs)`
+  plus a wrapper that brackets it (`on_enter`, `talk_<actor>`, the event's name).
+- `build_scenes.py` compiles the script after `text.txt` and the C sources: its messages follow the
+  text file's (`MSG_sp_<event>_<n>`), its start event becomes `on_enter` (scene.json must not have
+  one too) and its talk events join `talk`.
+
+## Not yet / to check
+
+- Facing: angle 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (checked: S3's arrival points face away
+  from their doors, 95 of 125 next to a door). `north` is +z, up on the editor's map; the in-game
+  camera looks from its own side, so screen directions differ.
+- The emote icons (0, 4-11) and the camera's view box on the map are unverified; the timeline's
+  timing is an estimate (walking 16 frames a cell, 8 running; messages by length).
+- Base rooms are Scenario 3 rows only; S1/S2 rooms (ported banks) and battle scenes are next, then the
+  battle editor and the campaign flowchart (`ROADMAP.md`).
+- Run in game rebuilds the whole test image; a scene-only fast path would cut the wait.
+- Character sprites and portraits on the map and in the message window (placeholders now).
+
+Checked (17 Oct 2026): `scenes/play_demo` (scene 190 on S3 row 78) compiled (1,152 bytes) and played
+in Beetle (unified99): the six messages in order, walk-up and face each other, the walk and camera
+pan together, Yes branch, flag 0xFB0 set, no fault.

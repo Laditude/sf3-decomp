@@ -1,0 +1,595 @@
+"""Screenplay scripts for compiled scenes: scenes/<name>/script.sfs.
+
+build_scenes.py compiles a scene's script into its messages and C code (alongside any text.txt and C
+sources); the scene editor (tools/editor) shows the same parse as a timeline and plays it on the map.
+
+    # a comment (whole lines only)
+    define F_JOINED = 0xF80          a name for a number (flags, scenes, items): #define in the C
+    cast Piper = 77                  a speaker or actor name: a character id (0-126), `actor N` (an
+                                     actor id, e.g. a base NPC 61+), or a scene.json actor's name
+
+    on enter:                        events: the scene's start event (scene.json on_enter) ...
+    talk to Veteran:                 ... talking to a scene.json actor ...
+    event warn_guards:               ... or a named event other events `call`
+
+Event bodies are indented. Statements:
+
+    Veteran: First line of the window.          a message (one window); indented lines continue it,
+      Second line.                               a blank line before an indented one starts a page;
+                                                 {pause} pauses. Consecutive messages by one speaker
+      A new page.                                keep the portrait up.
+    Piper (offstage): ...                        options: offstage (window centred, the character's
+    Narrator: ...                                portrait; default for characters not on the map),
+                                                 face N, left / right (window side). Narrator: no one.
+    [Veteran walks to 19,40]                     directions, one per line (cells; 12.5 = between)
+    together:                                    directions started at once, then waited for
+      [Synbios walks to 10,4]
+      [Grace walks to 11,4]
+    if flag F_JOINED:  /  if not flag F:  /  if $ <C expression>:   ...  else:
+    ask Veteran:                                 Yes/No (the actor nods or shakes its head; default
+      yes:                                       the leader)
+        ...
+      no:
+        ...
+    call warn_guards                             run another event's body in this cutscene
+    stop                                         end the event here
+    $ <C statement>                              anything the SDK can do (scenes/sdk/sf3.h)
+
+Directions: A walks|runs to X,Z / by DX,DZ / up to B; A turns to B; A faces north|east|south|west|N;
+A and B face each other; A nods / shakes head / hops / jumps / jolts / vanishes / disappears;
+A appears at X,Z; A emotes N; A anim N; A speed fast|normal|slow; A joins [at level N];
+camera follows A / snaps to A / pans to X,Z / turns DEG [over N]; wait N; fade in; fade out; flash;
+music N; sound N; give [item] N; set flag F; clear flag F; go to scene S entry E.
+
+Every event runs in a cutscene (begin/end added). In `on enter`, the scene isn't faded in yet: the
+cutscene starts, with a fade-in, at the first thing shown, so a start event that shows nothing (a
+flag already set) leaves the scene as it was.
+"""
+import re
+
+CELL = 32                                   # map units per cell (positions are 16.16: unit << 16)
+# angles (u16, 0x10000 = 360 degrees): 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (S3's arrival points
+# face away from their doors); north is +z, up on the editor's map (mpd_render draws z up the image)
+DIRS = {'north': 0x0000, 'east': 0x4000, 'south': 0x8000, 'west': 0xC000}
+SPEEDS = {'slow': (0x10000, 0x8000), 'normal': (0x20000, 0x10000), 'fast': (0x40000, 0x20000)}
+WALK_FRAMES_PER_CELL = {'walk': 16, 'run': 8}   # editor timeline estimates (speed 2.0 / 4.0 units a frame)
+KEYWORDS = ('if', 'else', 'ask', 'yes', 'no', 'together', 'on', 'talk', 'event', 'define', 'cast', 'call',
+            'stop')
+
+
+class Ref:
+    """an actor or speaker: kind 'scene' (a scene.json actor), 'leader', 'char' (a character id),
+    'actor' (a raw actor id), 'none' (narrator)"""
+    def __init__(self, kind, value, name):
+        self.kind, self.value, self.name = kind, value, name
+
+    def c(self):
+        return {'scene': f'ACTOR_{self.value}', 'leader': 'LEADER', 'none': 'NOBODY'}.get(self.kind, str(self.value))
+
+    def json(self):
+        return {'kind': self.kind, 'value': self.value, 'name': self.name}
+
+
+class Script:
+    def __init__(self):
+        self.defines, self.cast, self.events, self.errors, self.warnings = {}, {}, [], [], []
+
+
+def num(s, defines):
+    s = s.strip()
+    if s in defines: return defines[s]
+    try: return int(s, 0)
+    except ValueError: return None
+
+
+def cell_fixed(v):
+    """a cell coordinate (may be fractional) -> 16.16 map units at the cell's centre"""
+    return int(round((float(v) + 0.5) * CELL * 65536))
+
+
+def parse(text, scene_actors=(), chars=None, path='script.sfs'):
+    """Script from screenplay text. scene_actors: scene.json actor names; chars: {lower-case name: id}
+    (S3 and roster characters). Problems go to script.errors / warnings as (line, message)."""
+    sc = Script()
+    chars = chars or {}
+    actors = {a.lower(): a for a in scene_actors}
+    lines = []                                     # (line number, indent, text); blank lines kept
+    for n, raw in enumerate(text.replace('\t', '    ').splitlines(), 1):
+        st = raw.strip()
+        if st.startswith('#'): continue
+        lines.append((n, len(raw) - len(raw.lstrip(' ')), st))
+
+    def err(n, m): sc.errors.append((n, m))
+    def warn(n, m): sc.warnings.append((n, m))
+
+    def ref(name, n, speech=False):
+        k = name.strip().lower()
+        if not k: err(n, 'no name'); return None
+        if k in sc.cast: return sc.cast[k]
+        if k in actors: return Ref('scene', actors[k], name.strip())
+        if k == 'leader': return Ref('leader', 'LEADER', 'Leader')
+        if speech and k in ('narrator', 'nobody'): return Ref('none', 'NOBODY', 'Narrator')
+        if k in chars: return Ref('char', chars[k], name.strip())
+        v = num(k.lstrip('#'), sc.defines)
+        if v is not None: return Ref('char', v, name.strip())
+        err(n, f"unknown name '{name.strip()}' (declare it: cast {name.strip()} = <character id>, or add it as an actor)")
+        return None
+
+    # ---- top level: defines, cast, events ----
+    i, events = 0, []
+    while i < len(lines):
+        n, ind, st = lines[i]
+        if not st: i += 1; continue
+        if ind:
+            err(n, 'indented line outside an event'); i += 1; continue
+        m = re.fullmatch(r'define\s+([A-Za-z_]\w*)\s*=\s*(\S+)', st)
+        if m:
+            v = num(m.group(2), sc.defines)
+            if v is None: err(n, f'not a number: {m.group(2)}')
+            else: sc.defines[m.group(1)] = v
+            i += 1; continue
+        m = re.fullmatch(r"cast\s+([A-Za-z][\w' -]*?)\s*=\s*(actor\s+)?(\S+)", st)
+        if m:
+            v = num(m.group(3), sc.defines)
+            if v is None: err(n, f'not a number: {m.group(3)}')
+            else: sc.cast[m.group(1).lower()] = Ref('actor' if m.group(2) else 'char', v, m.group(1))
+            i += 1; continue
+        m = (re.fullmatch(r'on enter\s*:', st) and ('on_enter', None, 'on_enter')) or None
+        if not m:
+            mm = re.fullmatch(r'talk to\s+(.+?)\s*:', st)
+            if mm: m = ('talk', mm.group(1), 'talk_' + re.sub(r'\W', '_', mm.group(1).lower()))
+        if not m:
+            mm = re.fullmatch(r'event\s+([A-Za-z_]\w*)\s*:', st)
+            if mm: m = ('event', None, mm.group(1))
+        if not m:
+            err(n, f"expected 'on enter:', 'talk to NAME:', 'event NAME:', define or cast: {st}"); i += 1; continue
+        j = i + 1
+        while j < len(lines) and (not lines[j][2] or lines[j][1] > 0): j += 1
+        events.append((n, m, lines[i + 1:j]))
+        i = j
+    for n, (kind, who, cname), body in events:
+        ev = {'kind': kind, 'name': cname, 'line': n, 'actor': None, 'body': []}
+        if kind == 'talk':
+            r = ref(who, n)
+            if r and r.kind != 'scene': err(n, f"talk to '{who}': only scene.json actors can be talked to")
+            ev['actor'] = r
+        ev['body'] = block(body, 0, sc, ref, err, warn)
+        sc.events.append(ev)
+    seen = set()
+    for e in sc.events:
+        if e['name'] in seen: err(e['line'], f"two events named {e['name']}")
+        seen.add(e['name'])
+    calls = {e['name'] for e in sc.events}
+    for e in sc.events:
+        for s in walk_steps(e['body']):
+            if s['op'] == 'call' and s['event'] not in calls: err(s['line'], f"no event named {s['event']}")
+    return sc
+
+
+def walk_steps(steps):
+    for s in steps:
+        yield s
+        for k in ('then', 'else', 'yes', 'no', 'steps'):
+            if k in s: yield from walk_steps(s[k])
+
+
+def block(lines, _base, sc, ref, err, warn):
+    """statements from lines at the block's indent (the first non-blank line's)"""
+    out, i = [], 0
+    while i < len(lines) and not lines[i][2]: i += 1
+    if i == len(lines): return out
+    ind0 = lines[i][1]
+
+    def children(i):                               # lines indented under line i
+        j = i + 1
+        while j < len(lines) and (not lines[j][2] or lines[j][1] > ind0): j += 1
+        return lines[i + 1:j], j
+
+    while i < len(lines):
+        n, ind, st = lines[i]
+        if not st: i += 1; continue
+        if ind != ind0:
+            err(n, 'unexpected indent' if ind > ind0 else 'indent does not match the block'); i += 1; continue
+        low = st.lower()
+        # ---- blocks ----
+        m = re.fullmatch(r'if\s+(not\s+)?flag\s+(\S+?)\s*:', st, re.I)
+        mc = re.fullmatch(r'if\s+\$\s*(.+?)\s*:', st)
+        if m or mc:
+            kids, j = children(i)
+            s = {'line': n, 'op': 'if', 'then': block(kids, 0, sc, ref, err, warn), 'else': []}
+            if m:
+                f = num(m.group(2), sc.defines)
+                if f is None: err(n, f'not a flag: {m.group(2)}')
+                s.update(neg=bool(m.group(1)), flag=f, flag_name=m.group(2))
+            else:
+                s.update(cond=mc.group(1))
+            if j < len(lines) and lines[j][1] == ind0 and re.fullmatch(r'else\s*:', lines[j][2], re.I):
+                i = j
+                kids, j = children(i)
+                s['else'] = block(kids, 0, sc, ref, err, warn)
+            out.append(s); i = j; continue
+        if re.fullmatch(r'else\s*:', st, re.I):
+            err(n, "'else:' without an 'if'"); i += 1; continue
+        m = re.fullmatch(r'ask(\s+.+?)?\s*:', st, re.I)
+        if m:
+            kids, j = children(i)
+            who = ref(m.group(1), n) if m.group(1) else Ref('leader', 'LEADER', 'Leader')
+            s = {'line': n, 'op': 'ask', 'who': who, 'yes': [], 'no': []}
+            k = 0
+            while k < len(kids):
+                kn, kind_, kst = kids[k]
+                if not kst: k += 1; continue
+                mm = re.fullmatch(r'(yes|no)\s*:', kst, re.I)
+                l = k + 1
+                while l < len(kids) and (not kids[l][2] or kids[l][1] > kind_): l += 1
+                if mm: s[mm.group(1).lower()] = block(kids[k + 1:l], 0, sc, ref, err, warn)
+                else: err(kn, "under 'ask': 'yes:' and 'no:'")
+                k = l
+            out.append(s); i = j; continue
+        if re.fullmatch(r'together\s*:', st, re.I):
+            kids, j = children(i)
+            s = {'line': n, 'op': 'together', 'steps': block(kids, 0, sc, ref, err, warn)}
+            for k in s['steps']:
+                if k['op'] not in ASYNC: err(k['line'], f"'{k['op']}' can't run together with others")
+            out.append(s); i = j; continue
+        if re.fullmatch(r'(yes|no)\s*:', st, re.I):
+            err(n, f"'{st}' outside 'ask'"); i += 1; continue
+        # ---- simple statements ----
+        if st.startswith('$'):
+            out.append({'line': n, 'op': 'c', 'code': st[1:].strip()}); i += 1; continue
+        m = re.fullmatch(r'call\s+([A-Za-z_]\w*)', st)
+        if m: out.append({'line': n, 'op': 'call', 'event': m.group(1)}); i += 1; continue
+        if low == 'stop': out.append({'line': n, 'op': 'stop'}); i += 1; continue
+        if st.startswith('['):
+            if not st.endswith(']'): err(n, "a direction ends with ']'"); i += 1; continue
+            s = direction(st[1:-1].strip(), n, sc, ref, err)
+            if s: out.append(s)
+            i += 1; continue
+        m = re.fullmatch(r"([A-Za-z#][\w' #.-]*?)\s*(?:\(([^)]*)\))?\s*:\s*(.*)", st)
+        if m and m.group(1).split()[0].lower() not in KEYWORDS:
+            text = [m.group(3)] if m.group(3) else []
+            j = i + 1
+            while j < len(lines):
+                jn, jind, jst = lines[j]
+                if jst and jind > ind0: text.append(jst); j += 1; continue
+                if not jst:                        # a blank line: a page break if the speech goes on
+                    k = j
+                    while k < len(lines) and not lines[k][2]: k += 1
+                    if k < len(lines) and lines[k][1] > ind0: text.append(''); j = k; continue
+                break
+            who = ref(m.group(1), n, speech=True)
+            opts = [o.strip().lower() for o in (m.group(2) or '').split(',') if o.strip()]
+            s = {'line': n, 'op': 'say', 'who': who, 'text': text, 'face': None, 'side': None,
+                 'offstage': 'offstage' in opts}
+            for o in opts:
+                mm = re.fullmatch(r'face\s+(\S+)', o)
+                if mm:
+                    s['face'] = num(mm.group(1), sc.defines)
+                    if s['face'] is None: err(n, f'not a face id: {mm.group(1)}')
+                elif o in ('left', 'right'): s['side'] = o
+                elif o != 'offstage': err(n, f"unknown option '{o}' (offstage, face N, left, right)")
+            if not text: err(n, 'a message with no text')
+            pages, cur = [], []
+            for t in text + ['']:
+                if t: cur.append(t)
+                elif cur: pages.append(cur); cur = []
+            for p in pages:
+                if len(p) > 3: warn(n, f'a page of {len(p)} lines (the window shows 3)')
+                for t in p:
+                    plain = re.sub(r'\{[^}]*\}', '', t)
+                    if len(plain) > 38: warn(n, f'a long line ({len(plain)} characters) may not fit the window')
+            out.append(s); i = j; continue
+        err(n, f"not a statement: {st}  (a message is 'Name: text', a direction '[...]')")
+        i += 1
+    return out
+
+
+QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out'}   # not shown: no cutscene start
+ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'emote', 'jolt', 'hop', 'nod', 'shake', 'vanish', 'wait'}
+XZ = r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)'
+
+
+def direction(d, n, sc, ref, err):
+    """one [direction] -> a step dict, or None"""
+    low = d.lower()
+    s = {'line': n, 'text': d}
+    def nm(v, what='number'):
+        r = num(v, sc.defines)
+        if r is None: err(n, f'not a {what}: {v}')
+        return r
+    m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+to\s+' + XZ, d, re.I)
+    if m:
+        return dict(s, op='walk', a=ref(m.group(1), n), run=m.group(2).lower().startswith('run'),
+                    x=float(m.group(3)), z=float(m.group(4)))
+    m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+by\s+' + XZ, d, re.I)
+    if m:
+        return dict(s, op='walk_by', a=ref(m.group(1), n), run=m.group(2).lower().startswith('run'),
+                    dx=float(m.group(3)), dz=float(m.group(4)))
+    m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+up\s+to\s+(.+)', d, re.I)
+    if m:
+        return dict(s, op='walk_up', a=ref(m.group(1), n), run=m.group(2).lower().startswith('run'),
+                    b=ref(m.group(3), n))
+    m = re.fullmatch(r'(.+?)\s+and\s+(.+?)\s+face each other', d, re.I)
+    if m: return dict(s, op='face_each', a=ref(m.group(1), n), b=ref(m.group(2), n))
+    m = re.fullmatch(r'(.+?)\s+(?:turns|turn)\s+to\s+(.+)', d, re.I)
+    if m:
+        if m.group(2).lower() in DIRS: return dict(s, op='face', a=ref(m.group(1), n), angle=DIRS[m.group(2).lower()])
+        return dict(s, op='turn', a=ref(m.group(1), n), b=ref(m.group(2), n))
+    m = re.fullmatch(r'(.+?)\s+(?:faces|face)\s+(\S+)', d, re.I)
+    if m:
+        ang = DIRS.get(m.group(2).lower())
+        if ang is None: ang = nm(m.group(2), 'direction (north, east, south, west or an angle)')
+        return dict(s, op='face', a=ref(m.group(1), n), angle=ang)
+    m = re.fullmatch(r"(.+?)\s+(nods|nod|shakes (?:his |her |its |their )?head|hops|hop|jumps|jump|jolts|jolt|"
+                     r"vanishes|vanish|disappears|disappear)", d, re.I)
+    if m:
+        v = m.group(2).lower()
+        op = ('nod' if v.startswith('nod') else 'shake' if v.startswith('shake') else 'hop' if v.startswith('hop')
+              else 'jump' if v.startswith('jump') else 'jolt' if v.startswith('jolt') else 'vanish'
+              if v.startswith('vanish') else 'hide')
+        if op == 'jump': return dict(s, op='hop', a=ref(m.group(1), n), h=2)
+        return dict(s, op=op, a=ref(m.group(1), n), **({'h': 1} if op == 'hop' else {}))
+    m = re.fullmatch(r'(.+?)\s+(?:appears|appear)\s+at\s+' + XZ, d, re.I)
+    if m: return dict(s, op='appear', a=ref(m.group(1), n), x=float(m.group(2)), z=float(m.group(3)))
+    m = re.fullmatch(r'(.+?)\s+(?:emotes|emote)\s+(\S+)', d, re.I)
+    if m: return dict(s, op='emote', a=ref(m.group(1), n), icon=nm(m.group(2), 'emote number'))
+    m = re.fullmatch(r'(.+?)\s+anim\s+(\S+)', d, re.I)
+    if m: return dict(s, op='anim', a=ref(m.group(1), n), anim=nm(m.group(2), 'animation number'))
+    m = re.fullmatch(r'(.+?)\s+speed\s+(slow|normal|fast)', d, re.I)
+    if m: return dict(s, op='speed', a=ref(m.group(1), n), speed=m.group(2).lower())
+    m = re.fullmatch(r'(.+?)\s+(?:joins|join)(?:\s+at\s+level\s+(\S+))?', d, re.I)
+    if m and not low.startswith(('camera', 'set ', 'clear ')):
+        a = ref(m.group(1), n)
+        if a and a.kind == 'scene': err(n, 'a scene actor joins as the character it shows: name the character')
+        return dict(s, op='join', a=a, level=nm(m.group(2)) if m.group(2) else 1)
+    m = re.fullmatch(r'camera\s+follows\s+(.+)', d, re.I)
+    if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=1)
+    m = re.fullmatch(r'camera\s+snaps\s+to\s+(.+)', d, re.I)
+    if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=0)
+    m = re.fullmatch(r'camera\s+pans\s+to\s+' + XZ, d, re.I)
+    if m: return dict(s, op='camera_pan', x=float(m.group(1)), z=float(m.group(2)))
+    m = re.fullmatch(r'camera\s+turns\s+(-?\d+)(?:\s+over\s+(\d+))?', d, re.I)
+    if m: return dict(s, op='camera_turn', deg=int(m.group(1)), frames=int(m.group(2) or 40))
+    m = re.fullmatch(r'wait\s+(\S+)', d, re.I)
+    if m: return dict(s, op='wait', frames=nm(m.group(1)))
+    if low in ('fade in', 'fade out', 'flash'): return dict(s, op=low.replace(' ', '_'))
+    m = re.fullmatch(r'(music|sound)\s+(\S+)', d, re.I)
+    if m: return dict(s, op='sound', id=nm(m.group(2)), music=m.group(1).lower() == 'music')
+    m = re.fullmatch(r'give\s+(?:item\s+)?(\S+)', d, re.I)
+    if m: return dict(s, op='give', item=nm(m.group(1), 'item id'))
+    m = re.fullmatch(r'(set|clear)\s+flag\s+(\S+)', d, re.I)
+    if m: return dict(s, op='flag', set=m.group(1).lower() == 'set', flag=nm(m.group(2), 'flag'), flag_name=m.group(2))
+    m = re.fullmatch(r'go\s+to\s+scene\s+(\S+)\s+entry\s+(\S+)', d, re.I)
+    if m: return dict(s, op='goto', scene=nm(m.group(1), 'scene'), entry=nm(m.group(2), 'entry'))
+    err(n, f'unknown direction: [{d}]')
+    return None
+
+
+# ---------------------------------------------------------------------------------------------------
+# C
+
+PRELUDE = r'''
+/* screenplay helpers */
+static fixed sp_x(int a) { return *(volatile fixed *)(actor_get(a) + 12); }
+static fixed sp_z(int a) { return *(volatile fixed *)(actor_get(a) + 20); }
+static void sp_walk(int a, fixed x, fixed z, int run)
+{
+    if (run) actor_set_speed(a, 0x40000, 0x20000);
+    actor_set_anim(a, ANIM_WALK);
+    actor_walk_start(a, x, z);
+}
+static void sp_arrive(int a, int run)
+{
+    actor_wait_move(a);
+    actor_set_anim(a, ANIM_IDLE);
+    if (run) actor_set_speed(a, 0x20000, 0x10000);
+}
+/* walk up to b: stop one cell short, on a's side of b along the longer axis */
+static void sp_walk_up(int a, int b, int run)
+{
+    fixed bx = sp_x(b), bz = sp_z(b), dx = sp_x(a) - bx, dz = sp_z(a) - bz;
+    int ax = dx < 0 ? -dx : dx, az = dz < 0 ? -dz : dz;
+    if (ax >= az) bx += dx < 0 ? -(32 << 16) : 32 << 16;
+    else bz += dz < 0 ? -(32 << 16) : 32 << 16;
+    sp_walk(a, bx, bz, run);
+}
+'''
+
+
+def c_source(sc, msg_prefix='sp', path='script.sfs'):
+    """(messages [(label, [text lines; '' = page break])], C source) for the script. Labels are
+    <prefix>_<event>_<n>; the build defines MSG_<label>. #line directives point compiler errors at
+    the script's lines."""
+    msgs, out = [], []
+    out += ['/* generated by tools/scenes/screenplay.py from the scene\'s script.sfs: edit the script */',
+            '#include "sf3.h"', '#include "scene_gen.h"']
+    out += [f'#define {k} 0x{v:X}' for k, v in sc.defines.items()]
+    out.append(PRELUDE)
+    out += [f'static void {e["name"]}_body(int *cs);' for e in sc.events]
+
+    def emit(steps, ev, depth, started):
+        """started: the cutscene has certainly begun on this path (on enter starts it lazily)"""
+        pad = '    ' * depth
+        k = 0
+        while k < len(steps):
+            s = steps[k]
+            out.append(f'#line {s["line"]} "{path}"')
+            op = s['op']
+            vis = ('' if ev['kind'] != 'on_enter' or started or op in QUIET else
+                   f'{pad}if (!*cs) {{ *cs = 1; fade_in(); cutscene_begin(); }}')
+            if vis: started = True
+            if op == 'say':
+                # a run of messages by one speaker with the same options keeps the portrait up
+                run = [s]
+                while k + len(run) < len(steps):
+                    t = steps[k + len(run)]
+                    if t['op'] != 'say' or not same_speaker(t, s): break
+                    run.append(t)
+                first = None
+                for t in run:
+                    lab = f'{msg_prefix}_{ev["name"]}_{len(msgs)}'
+                    msgs.append((lab, t['text']))
+                    first = first or lab
+                if vis: out.append(vis)
+                who, face = speaker(s)
+                if face is None: out.append(f'{pad}say_lines({who}, MSG_{first}, {len(run)});')
+                else: out.append(f'{pad}say_face_lines({who}, {face}, MSG_{first}, {len(run)});')
+                k += len(run); continue
+            if op == 'if':
+                cond = s.get('cond') or f'{"!" if s.get("neg") else ""}flag_test(0x{s["flag"] or 0:X})'
+                out.append(f'{pad}if ({cond}) {{')
+                emit(s['then'], ev, depth + 1, started)
+                if s['else']:
+                    out.append(f'{pad}}} else {{'); emit(s['else'], ev, depth + 1, started)
+                out.append(f'{pad}}}')
+            elif op == 'ask':
+                if vis: out.append(vis)
+                out.append(f'{pad}if (ask_yes_no({s["who"].c() if s["who"] else "LEADER"})) {{')
+                emit(s['yes'], ev, depth + 1, started)
+                if s['no']:
+                    out.append(f'{pad}}} else {{'); emit(s['no'], ev, depth + 1, started)
+                out.append(f'{pad}}}')
+            elif op == 'together':
+                if vis: out.append(vis)
+                for t in s['steps']: out.extend([pad + l for l in start(t)])
+                for t in s['steps']: out.extend([pad + l for l in finish(t)])
+            elif op == 'c': out.append(f'{pad}{s["code"]}')
+            elif op == 'call': out.append(f'{pad}{s["event"]}_body(cs);')
+            elif op == 'stop': out.append(f'{pad}return;')
+            elif op in ('flag', 'goto', 'wait', 'sound'):
+                out.extend([pad + l for l in start(s) + finish(s)])
+            elif op == 'fade_in' and ev['kind'] == 'on_enter':
+                if vis: out.append(vis)
+            else:
+                if vis: out.append(vis)
+                out.extend([pad + l for l in start(s) + finish(s)])
+            k += 1
+
+    for e in sc.events:
+        out.append(f'\nstatic void {e["name"]}_body(int *cs)\n{{\n    (void)cs;')
+        emit(e['body'], e, 1, e['kind'] != 'on_enter')
+        out.append('}')
+        if e['kind'] == 'on_enter':
+            out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs); if (cs) cutscene_end(); }}')
+        else:
+            out.append(f'void {e["name"]}(void) {{ int cs = 1; cutscene_begin(); {e["name"]}_body(&cs); cutscene_end(); }}')
+    return msgs, '\n'.join(out) + '\n'
+
+
+def same_speaker(t, s):
+    return (t['who'] and s['who'] and t['who'].kind == s['who'].kind and t['who'].value == s['who'].value
+            and t['face'] == s['face'] and t['side'] == s['side'] and t['offstage'] == s['offstage'])
+
+
+def speaker(s):
+    """(who, face or None) for a say. A character who isn't one of the scene's actors talks offstage:
+    the window centred, with the character's portrait (S3 characters c: face c; SF3X's EXT_FACE)."""
+    w, face = s['who'], s['face']
+    if w is None or w.kind == 'none': return 'NOBODY', None
+    if w.kind == 'char':
+        return 'NOBODY', str(face) if face is not None else (str(w.value) if w.value < 60 else f'EXT_FACE({w.value}, 0)')
+    if s['offstage']:
+        if face is not None: return 'NOBODY', str(face)
+        if w.kind == 'leader': return 'NOBODY', 'LEADER'
+    side = {'left': ' | 0x2000', 'right': ' | 0x1000'}.get(s['side'], '')
+    return w.c() + side, str(face) if face is not None else None
+
+
+def fx(v): return f'0x{cell_fixed(v) & 0xFFFFFFFF:08X}'
+
+
+def start(s):
+    """C that starts a step (all of it for a step that blocks)"""
+    op, a = s['op'], s.get('a')
+    A = a.c() if a else 'LEADER'
+    if op == 'walk': return [f'sp_walk({A}, {fx(s["x"])}, {fx(s["z"])}, {int(s["run"])});']
+    if op == 'walk_by':
+        return [f'sp_walk({A}, sp_x({A}) + {int(s["dx"] * CELL * 65536)}, sp_z({A}) + {int(s["dz"] * CELL * 65536)}, {int(s["run"])});']
+    if op == 'walk_up': return [f'sp_walk_up({A}, {s["b"].c() if s["b"] else "LEADER"}, {int(s["run"])});']
+    if op == 'turn': return [f'actor_turn_toward({A}, {s["b"].c() if s["b"] else "LEADER"});']
+    if op == 'face_each': return [f'actors_face_each_other({A}, {s["b"].c() if s["b"] else "LEADER"});']
+    if op == 'face': return [f'actor_turn_to({A}, 0x{(s["angle"] or 0) & 0xFFFF:04X});']
+    if op == 'nod': return [f'actor_set_anim({A}, ANIM_NOD);']
+    if op == 'shake': return [f'actor_set_anim({A}, ANIM_SHAKE);']
+    if op == 'hop': return [f'actor_hop({A}, {s["h"]});']
+    if op == 'jolt': return [f'actor_boing({A}, 2);']
+    if op == 'vanish': return [f'actor_vanish({A});']
+    if op == 'hide': return [f'actor_set_pos({A}, 0x10000000, 0x10000000);']
+    if op == 'appear': return [f'actor_set_pos({A}, {fx(s["x"])}, {fx(s["z"])});']
+    if op == 'emote': return [f'actor_emote({A}, {s["icon"]});']
+    if op == 'anim': return [f'actor_set_anim({A}, {s["anim"]});']
+    if op == 'speed':
+        sp, ac = SPEEDS[s['speed']]; return [f'actor_set_speed({A}, 0x{sp:X}, 0x{ac:X});']
+    if op == 'join': return [f'recruit({A}, {s["level"]});']
+    if op == 'camera_follow': return [f'camera_follow({A}, {s["smooth"]});']
+    if op == 'camera_pan': return [f'camera_move({fx(s["x"])}, -1, {fx(s["z"])}, 1);']
+    if op == 'camera_turn': return [f'camera_rotate(0, {s["deg"] << 16}, {s["frames"]}, 0);']
+    if op == 'wait': return [f'wait_frames({s["frames"]});']
+    if op == 'fade_in': return ['fade_in();']
+    if op == 'fade_out': return ['fade_out();']
+    if op == 'flash': return ['screen_flash(1);']
+    if op == 'sound': return [f'sound(0x{s["id"]:X});']
+    if op == 'give': return [f'give_item(0x{s["item"]:X});']
+    if op == 'flag': return [f'flag_{"set" if s["set"] else "clear"}(0x{s["flag"]:X});']
+    if op == 'goto': return [f'goto_scene({s["scene"]}, {s["entry"]});']
+    return [f'/* {op} */']
+
+
+def finish(s):
+    """C that waits for a started step"""
+    op, a = s['op'], s.get('a')
+    A = a.c() if a else 'LEADER'
+    if op in ('walk', 'walk_by', 'walk_up'): return [f'sp_arrive({A}, {int(s["run"])});']
+    if op in ('nod', 'shake'): return [f'actor_wait_anim({A});', f'actor_set_anim({A}, ANIM_IDLE);']
+    if op == 'jolt': return [f'actor_wait_script({A});']
+    if op == 'hop': return ['wait_frames(20);']
+    if op == 'vanish': return ['wait_frames(30);']
+    if op == 'camera_pan': return ['camera_wait();']
+    if op == 'camera_turn': return ['camera_wait_rotate();']
+    if op == 'flash': return ['flash_wait();']
+    return []
+
+
+# ---------------------------------------------------------------------------------------------------
+# the editor's view: JSON steps with timeline estimates (frames at 60 a second)
+
+def estimate(s):
+    op = s['op']
+    if op == 'say': return 30 + 2 * sum(len(re.sub(r'\{[^}]*\}', '', t)) for t in s['text'])
+    if op in ('walk', 'walk_by', 'walk_up'): return None        # the editor measures the distance
+    return {'turn': 12, 'face_each': 12, 'face': 12, 'nod': 30, 'shake': 30, 'hop': 20, 'jolt': 40,
+            'vanish': 30, 'emote': 0, 'appear': 0, 'hide': 0, 'anim': 0, 'speed': 0, 'join': 150, 'give': 100,
+            'camera_follow': 0, 'camera_pan': 40, 'camera_turn': s.get('frames', 40), 'wait': s.get('frames') or 0,
+            'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60,
+            'c': 0, 'call': 0, 'stop': 0}.get(op, 0)
+
+
+def to_json(sc):
+    def conv(v):
+        if isinstance(v, Ref): return v.json()
+        if isinstance(v, list): return [conv(x) for x in v]
+        if isinstance(v, dict): return {k: conv(x) for k, x in v.items()}
+        return v
+
+    def steps(lst):
+        res = []
+        for s in lst:
+            d = conv({k: v for k, v in s.items() if k not in ('then', 'else', 'yes', 'no', 'steps')})
+            d['frames'] = estimate(s)
+            for k in ('then', 'else', 'yes', 'no', 'steps'):
+                if k in s: d[k] = steps(s[k])
+            res.append(d)
+        return res
+    return {'defines': sc.defines, 'cast': {k: v.json() for k, v in sc.cast.items()},
+            'events': [{'kind': e['kind'], 'name': e['name'], 'line': e['line'],
+                        'actor': e['actor'].json() if e['actor'] else None, 'body': steps(e['body'])}
+                       for e in sc.events],
+            'errors': [{'line': l, 'message': m} for l, m in sc.errors],
+            'warnings': [{'line': l, 'message': m} for l, m in sc.warnings]}
+
+
+def scene_hooks(sc):
+    """(on_enter function or None, [(actor name, function)]) for scene.json"""
+    on = next((e['name'] for e in sc.events if e['kind'] == 'on_enter'), None)
+    talks = [(e['actor'].value, e['name']) for e in sc.events if e['kind'] == 'talk' and e['actor']]
+    return on, talks

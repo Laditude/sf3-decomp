@@ -1,0 +1,943 @@
+// SF3Sync scene editor (tools/editor): map, screenplay, timeline, game preview.
+// Coordinates: "script cells" everywhere (what the script writes: cell X is centred at map unit (X + 0.5) * 32).
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const S = {
+  scenes: [], name: null, config: null, script: '', base: null, map: null, imgs: {}, parse: null,
+  ev: null, sel: -1, view: { zoom: 1, px: 0, py: 0 }, t: 0, playing: false, sched: null, dirty: false,
+  lastCell: null, entry: null, flags: {}, game: { seq: -1, timer: null },
+};
+const UNIT = 32;
+const FRAMES = { walk: 16, run: 8 };
+const KW = new Set(['if', 'else', 'ask', 'yes', 'no', 'together', 'call', 'stop']);
+
+// ------------------------------------------------------------------------------------------------
+// server
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 204) return null;
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.className = 'status ' + cls; }
+
+// ------------------------------------------------------------------------------------------------
+// loading a scene
+
+async function loadScenes(pick) {
+  S.scenes = await api('/api/scenes');
+  const sel = $('scenePick');
+  sel.innerHTML = '';
+  for (const s of S.scenes) {
+    const o = document.createElement('option');
+    o.value = s.name;
+    o.textContent = `${s.name}  (scene ${s.scene}, room ${s.base})${s.script ? '' : '  [C only]'}`;
+    sel.appendChild(o);
+  }
+  const want = pick || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
+  if (want) { sel.value = want; await openScene(want); }
+}
+
+async function openScene(name) {
+  if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) { $('scenePick').value = S.name; return; }
+  status('loading ' + name + ' ...');
+  const sc = await api('/api/scene/' + name);
+  S.name = name; S.config = sc.config; S.sel = -1; S.t = 0; S.playing = false;
+  localSet('scene', name);
+  S.script = sc.script !== null ? sc.script
+    : `# ${name} has no script.sfs: its events are C (${Object.keys(sc.sources).join(', ')}).\n# Anything written here is added to it.\n`;
+  $('code').value = S.script;
+  S.base = await api('/api/base/' + S.config.base);
+  fillEntries();
+  S.map = await api('/api/map/' + S.config.base);
+  await loadMapImages();
+  S.dirty = false;
+  renderHighlight();
+  await reparse();
+  fitMap();
+  inspector();
+  status(`${name}: scene ${S.config.scene} on S3 row ${S.config.base} (${S.base.x1}, ${S.base.mpd})`);
+}
+
+function fillEntries() {
+  const sel = $('entryPick');
+  sel.innerHTML = '';
+  for (const e of S.base.entries) {
+    const o = document.createElement('option'); o.value = e.id; o.textContent = e.id; sel.appendChild(o);
+  }
+  const has1 = S.base.entries.find((e) => e.id === 1);
+  S.entry = has1 ? 1 : (S.base.entries[0] || {}).id;
+  if (S.entry !== undefined) sel.value = S.entry;
+}
+
+function loadMapImages() {
+  S.imgs = {};
+  $('mapNote').textContent = '';
+  if (!S.map || !S.map.available) {
+    $('mapNote').textContent = 'No map render yet' + (S.map && S.map.reason ? ': ' + S.map.reason : '') + ' (cell grid shown).';
+    return Promise.resolve();
+  }
+  const jobs = Object.entries(S.map.images).map(([k, url]) => new Promise((res) => {
+    const im = new Image(); im.onload = () => { S.imgs[k] = im; res(); }; im.onerror = res; im.src = url;
+  }));
+  return Promise.all(jobs);
+}
+
+// ------------------------------------------------------------------------------------------------
+// parse (server side: tools/scenes/screenplay.py) -> problems, generated C, messages, timeline
+
+let parseTimer = null;
+function scheduleParse() { clearTimeout(parseTimer); parseTimer = setTimeout(reparse, 250); }
+
+async function reparse() {
+  try {
+    S.parse = await api('/api/parse', { name: S.name, config: S.config, script: $('code').value });
+  } catch (e) { status('parse failed: ' + e.message, 'err'); return; }
+  const p = S.parse;
+  $('parseInfo').textContent = `${p.events.length} events, ${p.messages.length} messages` +
+    (p.errors.length ? `, ${p.errors.length} errors` : '') + (p.warnings.length ? `, ${p.warnings.length} warnings` : '');
+  problems();
+  renderHighlight();
+  gutter();
+  $('cOut').textContent = p.c;
+  $('msgOut').innerHTML = p.messages.map((m) => {
+    const pages = []; let cur = [];
+    for (const l of m.lines.concat([''])) { if (l) cur.push(l); else if (cur.length) { pages.push(cur); cur = []; } }
+    return `<div class="msg"><b>MSG_${esc(m.label)}</b>${pages.map((pg) => `<div class="page">${esc(pg.join('\n'))}</div>`).join('')}</div>`;
+  }).join('') || '<span class="dim">No messages.</span>';
+  $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  // events
+  const ep = $('evPick'); const keep = S.ev;
+  ep.innerHTML = '';
+  for (const e of p.events) {
+    const o = document.createElement('option'); o.value = e.name;
+    o.textContent = e.kind === 'on_enter' ? 'on enter' : e.kind === 'talk' ? `talk to ${e.actor ? e.actor.name : '?'}` : `event ${e.name}`;
+    ep.appendChild(o);
+  }
+  S.ev = p.events.find((e) => e.name === keep) ? keep : (p.events[0] || {}).name;
+  if (S.ev) ep.value = S.ev;
+  flagBoxes();
+  rebuildSchedule();
+}
+
+function problems() {
+  const p = S.parse; const box = $('problems');
+  const rows = p.errors.map((e) => ['e', e]).concat(p.warnings.map((w) => ['w', w]))
+    .sort((a, b) => a[1].line - b[1].line);
+  box.innerHTML = rows.length ? rows.map(([k, e]) => `<div class="${k}" data-line="${e.line}">line ${e.line}: ${esc(e.message)}</div>`).join('')
+    : '<div class="ok">No problems.</div>';
+  for (const d of box.querySelectorAll('[data-line]')) d.onclick = () => goLine(+d.dataset.line);
+}
+
+function flagBoxes() {
+  const flags = new Map();
+  const walk = (steps) => { for (const s of steps) {
+    if (s.op === 'if' && s.flag != null) flags.set(s.flag, s.flag_name);
+    for (const k of ['then', 'else', 'yes', 'no', 'steps']) if (s[k]) walk(s[k]);
+  } };
+  for (const e of S.parse.events) walk(e.body);
+  const box = $('flagBox'); box.innerHTML = '';
+  if (!flags.size) return;
+  box.appendChild(document.createTextNode('flags set: '));
+  for (const [f, nm] of flags) {
+    const l = document.createElement('label');
+    l.innerHTML = `<input type="checkbox" ${S.flags[f] ? 'checked' : ''}> ${esc(nm)}`;
+    l.querySelector('input').onchange = (ev) => { S.flags[f] = ev.target.checked; rebuildSchedule(); };
+    box.appendChild(l);
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// the script editor: highlighting under a transparent textarea
+
+function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+function hlText(t) { return esc(t).replace(/\{[^}]*\}/g, (m) => `<span class="t-code">${m}</span>`); }
+
+function hlLine(line) {
+  const m0 = line.match(/^(\s*)(.*)$/); const ind = m0[1]; const st = m0[2];
+  if (!st) return '';
+  if (st.startsWith('#')) return `${ind}<span class="t-com">${esc(st)}</span>`;
+  if (!ind && /^(on enter|talk to .+|event \w+)\s*:\s*$/.test(st)) return `<span class="t-head">${esc(st)}</span>`;
+  if (!ind && /^(define|cast)\b/.test(st)) return `<span class="t-def">${esc(st)}</span>`;
+  if (st.startsWith('[')) return `${ind}<span class="t-dir">${esc(st)}</span>`;
+  if (st.startsWith('$')) return `${ind}<span class="t-c">${esc(st)}</span>`;
+  const w = st.split(/[\s:]/)[0].toLowerCase();
+  if (KW.has(w)) return `${ind}<span class="t-kw">${esc(st)}</span>`;
+  const m = st.match(/^([A-Za-z#][\w' #.-]*?)(\s*\([^)]*\))?\s*:(.*)$/);
+  if (m) return `${ind}<span class="t-who">${esc(m[1])}${esc(m[2] || '')}:</span>${hlText(m[3])}`;
+  return ind + hlText(st);
+}
+
+function renderHighlight() {
+  const text = $('code').value;
+  const errs = new Set(((S.parse && S.parse.errors) || []).map((e) => e.line));
+  const cur = caretLine();
+  $('hl').innerHTML = text.split('\n').map((l, i) => {
+    const h = hlLine(l) || ' ';
+    const cls = errs.has(i + 1) ? 'l-err' : (i + 1 === cur ? 'l-cur' : '');
+    return cls ? `<span class="${cls}" style="display:inline-block;min-width:100%">${h}</span>` : h;
+  }).join('\n') + '\n';
+  syncScroll();
+}
+
+function gutter() {
+  const n = $('code').value.split('\n').length;
+  const errs = new Set(((S.parse && S.parse.errors) || []).map((e) => e.line));
+  const warns = new Set(((S.parse && S.parse.warnings) || []).map((e) => e.line));
+  const cur = caretLine();
+  let h = '';
+  for (let i = 1; i <= n; i++) {
+    const c = errs.has(i) ? 'e' : warns.has(i) ? 'w' : i === cur ? 'cur' : '';
+    h += (c ? `<span class="${c}">${i}</span>` : i) + '\n';
+  }
+  $('gutter').innerHTML = h;
+  syncScroll();
+}
+
+function syncScroll() {
+  const c = $('code');
+  $('hl').scrollTop = c.scrollTop; $('hl').scrollLeft = c.scrollLeft; $('gutter').scrollTop = c.scrollTop;
+}
+
+function caretLine() { const c = $('code'); return c.value.slice(0, c.selectionStart).split('\n').length; }
+
+function goLine(n) {
+  const c = $('code'); const lines = c.value.split('\n');
+  let pos = 0; for (let i = 0; i < n - 1 && i < lines.length; i++) pos += lines[i].length + 1;
+  c.focus(); c.setSelectionRange(pos, pos + (lines[n - 1] || '').length);
+  c.scrollTop = Math.max(0, (n - 6) * 19);
+  onCaret();
+}
+
+function insertAtCaret(s) {
+  const c = $('code'); const a = c.selectionStart, b = c.selectionEnd;
+  c.value = c.value.slice(0, a) + s + c.value.slice(b);
+  c.setSelectionRange(a + s.length, a + s.length);
+  c.focus(); edited();
+}
+
+function edited() { S.dirty = true; renderHighlight(); gutter(); scheduleParse(); }
+
+function onCaret() {
+  renderHighlight(); gutter();
+  // follow the caret into its event
+  if (!S.parse) return;
+  const ln = caretLine(); let ev = null;
+  for (const e of S.parse.events) if (e.line <= ln) ev = e.name;
+  if (ev && ev !== S.ev) { S.ev = ev; $('evPick').value = ev; rebuildSchedule(); }
+}
+
+// ------------------------------------------------------------------------------------------------
+// actors and positions
+
+function fixedToCell(v) { return parseNum(v) / 65536 / UNIT - 0.5; }
+function parseNum(v) { if (typeof v === 'number') return v; v = String(v).trim(); return /^-?0x/i.test(v) ? parseInt(v, 16) : parseInt(v, 10); }
+function cellToFixed(c) { const v = Math.round((c + 0.5) * UNIT * 65536) >>> 0; return '0x' + v.toString(16).toUpperCase().padStart(8, '0'); }
+
+// the scene's actor ids, as build_scenes.py gives them
+function sceneActorIds() {
+  let next = S.base.next_actor || 61; const ids = [];
+  for (const a of S.config.actors || []) { const code = parseNum(a.sprite); ids.push(code <= 59 ? code : next++); }
+  return ids;
+}
+
+function initState() {
+  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, cam: null, fade: 0, fx: {} };
+  for (const a of S.base.actors) {
+    const k = 'A:' + a.id;
+    st.pos[k] = { x: a.x, z: a.z }; st.ang[k] = a.angle; st.vis[k] = a.x < 1000; st.label[k] = a.label; st.kind[k] = 'base';
+  }
+  const ids = sceneActorIds();
+  (S.config.actors || []).forEach((a, i) => {
+    const k = 'S:' + a.name;
+    st.pos[k] = { x: fixedToCell(a.x), z: fixedToCell(a.z) };
+    st.ang[k] = parseNum(a.angle || 0); st.vis[k] = true; st.label[k] = a.name; st.kind[k] = 'scene'; st.id = st.id || {};
+    st.id[ids[i]] = k;
+  });
+  const e = S.base.entries.find((x) => x.id === +S.entry) || S.base.entries[0];
+  st.pos.L = e ? { x: e.x, z: e.z } : { x: 31.5, z: 31.5 }; st.ang.L = e ? e.angle : 0; st.vis.L = true; st.label.L = 'Leader'; st.kind.L = 'leader';
+  st.cam = { follow: 'L' };
+  return st;
+}
+
+// a screenplay reference -> the state key of the actor it names (null: offstage)
+function keyOf(ref, st) {
+  if (!ref) return null;
+  if (ref.kind === 'scene') return 'S:' + ref.value;
+  if (ref.kind === 'leader') return 'L';
+  if (ref.kind === 'actor') return (st.id && st.id[ref.value]) || ('A:' + ref.value);
+  if (ref.kind === 'char') {
+    if (st.id && st.id[ref.value]) return st.id[ref.value];
+    if (st.pos['A:' + ref.value]) return 'A:' + ref.value;
+  }
+  return null;
+}
+
+function angleTo(from, to) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  return ((Math.atan2(dx, dz) / (2 * Math.PI)) * 65536 + 65536) % 65536;   // 0 faces +z, 0x4000 +x
+}
+
+// ------------------------------------------------------------------------------------------------
+// schedule: when each step of the selected event starts and ends (frames, 60 a second)
+
+function rebuildSchedule() {
+  S.sched = schedule(S.ev);
+  if (S.t > S.sched.total) S.t = S.sched.total;
+  drawTimeline(); drawMap();
+}
+
+function schedule(evName) {
+  const items = []; const st = initState();
+  const ev = S.parse && S.parse.events.find((e) => e.name === evName);
+  if (!ev) return { items, total: 0 };
+  let stop = false;
+  const camPos = () => (st.cam.follow ? { ...(st.pos[st.cam.follow] || { x: 0, z: 0 }) } : { x: st.cam.x, z: st.cam.z });
+  const push = (s, t0, d, lane, extra = {}) => { items.push({ s, t0, t1: t0 + Math.max(0, d), lane, ...extra }); return t0 + Math.max(0, d); };
+
+  function step(s, t, depth) {
+    if (stop) return t;
+    const a = keyOf(s.a, st); const lane = a || 'Other';
+    switch (s.op) {
+      case 'say': return push(s, t, s.frames, 'Talk', { who: s.who });
+      case 'walk': case 'walk_by': case 'walk_up': {
+        if (!a) return push(s, t, 0, 'Other');
+        const from = { ...st.pos[a] }; let to;
+        if (s.op === 'walk') to = { x: s.x, z: s.z };
+        else if (s.op === 'walk_by') to = { x: from.x + s.dx, z: from.z + s.dz };
+        else {
+          const b = keyOf(s.b, st); const bp = (b && st.pos[b]) || from;
+          const dx = from.x - bp.x, dz = from.z - bp.z;
+          to = Math.abs(dx) >= Math.abs(dz) ? { x: bp.x + Math.sign(dx || 1), z: bp.z } : { x: bp.x, z: bp.z + Math.sign(dz || 1) };
+        }
+        const d = Math.hypot(to.x - from.x, to.z - from.z) * (s.run ? FRAMES.run : FRAMES.walk);
+        st.ang[a] = angleTo(from, to); st.pos[a] = to;
+        return push(s, t, Math.round(d), lane, { key: a, from, to, ang: st.ang[a] });
+      }
+      case 'turn': case 'face_each': {
+        const b = keyOf(s.b, st);
+        if (a && b) {
+          st.ang[a] = angleTo(st.pos[a], st.pos[b]);
+          if (s.op === 'face_each') st.ang[b] = angleTo(st.pos[b], st.pos[a]);
+        }
+        return push(s, t, s.frames, lane, { key: a, key2: s.op === 'face_each' ? b : null, ang: st.ang[a], ang2: b ? st.ang[b] : 0 });
+      }
+      case 'face': if (a) st.ang[a] = s.angle; return push(s, t, s.frames, lane, { key: a, ang: s.angle });
+      case 'appear': if (a) { st.pos[a] = { x: s.x, z: s.z }; st.vis[a] = true; } return push(s, t, 0, lane, { key: a, to: { x: s.x, z: s.z } });
+      case 'hide': case 'vanish': if (a) st.vis[a] = false; return push(s, t, s.frames, lane, { key: a });
+      case 'emote': push(s, t, 0, lane, { key: a, show: 40 }); return t;
+      case 'together': {
+        let end = t;
+        for (const c of s.steps) end = Math.max(end, step(c, t, depth));
+        return end;
+      }
+      case 'if': {
+        let cond = true;
+        if (s.flag != null) cond = !!S.flags[s.flag] !== !!s.neg;
+        push(s, t, 0, 'Other', { note: cond ? 'then' : 'else' });
+        for (const c of (cond ? s.then : s.else)) t = step(c, t, depth);
+        return t;
+      }
+      case 'ask': {
+        t = push(s, t, s.frames, 'Talk', { ask: true });
+        for (const c of (S.answer === 'no' ? s.no : s.yes)) t = step(c, t, depth);
+        return t;
+      }
+      case 'call': {
+        const e = S.parse.events.find((x) => x.name === s.event);
+        if (e && depth < 6) for (const c of e.body) t = step(c, t, depth + 1);
+        return t;
+      }
+      case 'stop': stop = true; return t;
+      case 'camera_follow': st.cam = { follow: a }; return push(s, t, 0, 'Camera', { cam: { follow: a } });
+      case 'camera_pan': {
+        const from = camPos(); st.cam = { x: s.x, z: s.z };
+        return push(s, t, s.frames, 'Camera', { from, to: { x: s.x, z: s.z } });
+      }
+      case 'camera_turn': return push(s, t, s.frames, 'Camera');
+      case 'fade_in': st.fade = 0; return push(s, t, s.frames, 'Other', { fade: [1, 0] });
+      case 'fade_out': st.fade = 1; return push(s, t, s.frames, 'Other', { fade: [0, 1] });
+      default: return push(s, t, s.frames || 0, a ? lane : 'Other', { key: a });
+    }
+  }
+  let t = 0;
+  for (const s of ev.body) t = step(s, t, 0);
+  return { items, total: t };
+}
+
+// the scene at time T: replay the schedule up to T
+function stateAt(T) {
+  const st = initState(); let dlg = null; const bubbles = [];
+  if (!S.sched) return { st, dlg, bubbles };
+  for (const it of S.sched.items) {
+    if (it.t0 > T) break;
+    const p = it.t1 > it.t0 ? Math.min(1, (T - it.t0) / (it.t1 - it.t0)) : 1;
+    const s = it.s, k = it.key;
+    switch (s.op) {
+      case 'say': if (T < it.t1) dlg = { s, p }; break;
+      case 'ask': if (T < it.t1) dlg = { ask: true, p }; break;
+      case 'walk': case 'walk_by': case 'walk_up':
+        if (k) { st.pos[k] = { x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }; st.ang[k] = it.ang; st.fx[k] = p < 1 ? 'walk' : null; }
+        break;
+      case 'turn': case 'face': case 'face_each':
+        if (k) st.ang[k] = it.ang;
+        if (it.key2) st.ang[it.key2] = it.ang2;
+        break;
+      case 'appear': if (k) { st.pos[k] = it.to; st.vis[k] = true; } break;
+      case 'hide': if (k) st.vis[k] = false; break;
+      case 'vanish': if (k) { st.vis[k] = p < 1; st.fx[k] = p < 1 ? 'vanish' : null; } break;
+      case 'emote': if (k && T < it.t0 + it.show) bubbles.push(k); break;
+      case 'nod': case 'shake': case 'hop': case 'jolt': if (k && p < 1) st.fx[k] = s.op; break;
+      case 'camera_follow': st.cam = { follow: it.cam.follow }; break;
+      case 'camera_pan': st.cam = { x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }; break;
+      case 'fade_in': case 'fade_out': st.fade = it.fade[0] + (it.fade[1] - it.fade[0]) * p; break;
+      default: break;
+    }
+  }
+  return { st, dlg, bubbles };
+}
+
+// ------------------------------------------------------------------------------------------------
+// the map
+
+const map = $('map'); const mctx = map.getContext('2d');
+
+// script cell -> map image pixel (tools/mpd/mpd_render.py grids.json "world_to_pixel"), default 16 px a cell
+function cellToImg(x, z) {
+  const ux = (x + 0.5) * UNIT, uz = (z + 0.5) * UNIT;
+  const w = S.map && S.map.available && S.map.grids.world_to_pixel;
+  if (w && w.matrix) { const m = w.matrix; return [m[0] * ux + m[1] * uz + m[2], m[3] * ux + m[4] * uz + m[5]]; }
+  const ppc = (S.map && S.map.available && S.map.grids.px_per_cell) || 16;
+  return [ux / UNIT * ppc, uz / UNIT * ppc];
+}
+function imgToCell(px, py) {
+  const w = S.map && S.map.available && S.map.grids.world_to_pixel;
+  if (w && w.matrix) {
+    const m = w.matrix; const det = m[0] * m[4] - m[1] * m[3];
+    const a = px - m[2], b = py - m[5];
+    const ux = (m[4] * a - m[1] * b) / det, uz = (-m[3] * a + m[0] * b) / det;
+    return [ux / UNIT - 0.5, uz / UNIT - 0.5];
+  }
+  const ppc = (S.map && S.map.available && S.map.grids.px_per_cell) || 16;
+  return [px / ppc - 0.5, py / ppc - 0.5];
+}
+function imgSize() {
+  const im = S.imgs.composite || S.imgs.ground;
+  if (im) return [im.width, im.height];
+  const ppc = (S.map && S.map.available && S.map.grids.px_per_cell) || 16;
+  return [64 * ppc, 64 * ppc];
+}
+const toScreen = (ix, iy) => [(ix - S.view.px) * S.view.zoom, (iy - S.view.py) * S.view.zoom];
+const toImg = (sx, sy) => [sx / S.view.zoom + S.view.px, sy / S.view.zoom + S.view.py];
+const cellScreen = (x, z) => toScreen(...cellToImg(x, z));
+const pxPerCell = () => { const a = cellToImg(0, 0), b = cellToImg(1, 0); return Math.hypot(b[0] - a[0], b[1] - a[1]) * S.view.zoom; };
+
+function fitMap() {
+  resizeCanvas(map);
+  const [w, h] = imgSize();
+  // fit to what's placed (actors, arrivals) when the map is big, else the whole map
+  const pts = [];
+  for (const a of S.base.actors) if (a.x < 1000) pts.push(cellToImg(a.x, a.z));
+  for (const e of S.base.entries) pts.push(cellToImg(e.x, e.z));
+  for (const a of S.config.actors || []) pts.push(cellToImg(fixedToCell(parseNum(a.x)), fixedToCell(parseNum(a.z))));
+  let x0 = 0, y0 = 0, x1 = w, y1 = h;
+  if (pts.length) {
+    x0 = Math.min(...pts.map((p) => p[0])); x1 = Math.max(...pts.map((p) => p[0]));
+    y0 = Math.min(...pts.map((p) => p[1])); y1 = Math.max(...pts.map((p) => p[1]));
+    const pad = Math.max(160, (x1 - x0) * 0.3, (y1 - y0) * 0.3);
+    x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  }
+  const cw = map.clientWidth, ch = map.clientHeight;
+  S.view.zoom = Math.min(cw / (x1 - x0), ch / (y1 - y0));
+  S.view.px = (x0 + x1) / 2 - cw / 2 / S.view.zoom; S.view.py = (y0 + y1) / 2 - ch / 2 / S.view.zoom;
+  drawMap();
+}
+
+function resizeCanvas(c) {
+  const r = window.devicePixelRatio || 1;
+  const w = Math.max(1, c.clientWidth), h = Math.max(1, c.clientHeight);
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  c.getContext('2d').setTransform(r, 0, 0, r, 0, 0);
+}
+
+const EVCOL = { 1: 'rgba(255,90,90,.45)', 2: 'rgba(250,200,60,.40)', 3: 'rgba(90,200,255,.40)', 5: 'rgba(255,140,60,.40)' };
+const EVNAME = { 1: 'exit ', 2: 'step ', 3: 'look ', 8: 'look ', 9: 'look ', 10: 'look ', 11: 'look ' };
+
+function drawMap() {
+  if (!S.base) return;
+  resizeCanvas(map);
+  const c = mctx, W = map.clientWidth, H = map.clientHeight;
+  c.fillStyle = '#070a12'; c.fillRect(0, 0, W, H);
+  c.save();
+  c.translate(-S.view.px * S.view.zoom, -S.view.py * S.view.zoom); c.scale(S.view.zoom, S.view.zoom);
+  c.imageSmoothingEnabled = S.view.zoom < 1;
+  const showModels = $('layModels').checked;
+  if (S.imgs.ground && (!showModels || S.imgs.models)) { c.drawImage(S.imgs.ground, 0, 0); if (showModels && S.imgs.models) c.drawImage(S.imgs.models, 0, 0); }
+  else if (S.imgs.composite) c.drawImage(S.imgs.composite, 0, 0);
+  c.restore();
+  const ppc = pxPerCell();
+  // the cell grid (always without a render)
+  if ($('layGrid').checked || !(S.imgs.ground || S.imgs.composite)) {
+    c.strokeStyle = 'rgba(140,160,210,.18)'; c.lineWidth = 1;
+    for (let i = 0; i <= 64; i++) {
+      let [x0, y0] = cellScreen(i - 0.5, -0.5), [x1, y1] = cellScreen(i - 0.5, 63.5);
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      [x0, y0] = cellScreen(-0.5, i - 0.5); [x1, y1] = cellScreen(63.5, i - 0.5);
+      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+    }
+  }
+  // exits and event cells (MPD event grid: type << 4 | id)
+  const g = S.map && S.map.available && (S.map.grids.field_event || S.map.grids.event);
+  if ($('layEvents').checked && g && g.length) {
+    c.font = `${Math.max(9, Math.min(14, ppc * 0.45))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (let z = 0; z < g.length; z++) for (let x = 0; x < g[z].length; x++) {
+      const v = g[z][x]; if (!v) continue;
+      const ty = v >> 4;
+      const [sx, sy] = cellScreen(x, z);
+      if (sx < -ppc || sy < -ppc || sx > W + ppc || sy > H + ppc) continue;
+      if (ty === 5) { c.fillStyle = 'rgba(255,140,60,.12)'; c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc); continue; }   // prefetch: faint
+      c.fillStyle = EVCOL[ty] || 'rgba(200,120,255,.35)';
+      c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc);
+      if (ppc > 14) { c.fillStyle = '#fff'; c.fillText((EVNAME[ty] || 'ev ') + (v & 15), sx, sy); }
+    }
+  }
+  const { st, dlg, bubbles } = stateAt(S.t);
+  // walk paths of the selected event
+  if (S.sched) {
+    let n = 0;
+    for (const it of S.sched.items) {
+      if (!it.from || !it.to) continue; n++;
+      const [x0, y0] = cellScreen(it.from.x, it.from.z), [x1, y1] = cellScreen(it.to.x, it.to.z);
+      c.strokeStyle = it.lane === 'Camera' ? 'rgba(120,200,255,.7)' : 'rgba(232,196,106,.85)';
+      c.setLineDash([6, 4]); c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]);
+      arrowHead(c, x0, y0, x1, y1);
+      c.fillStyle = '#0d1220'; c.beginPath(); c.arc(x1, y1, 8, 0, 7); c.fill();
+      c.fillStyle = '#e8c46a'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x1, y1 + 0.5);
+    }
+  }
+  // arrival points
+  if ($('layEntries').checked) for (const e of S.base.entries) {
+    const [sx, sy] = cellScreen(e.x, e.z);
+    c.fillStyle = +e.id === +S.entry ? 'rgba(111,208,140,.95)' : 'rgba(111,208,140,.5)';
+    c.beginPath(); c.moveTo(sx, sy - 9); c.lineTo(sx + 8, sy + 6); c.lineTo(sx - 8, sy + 6); c.closePath(); c.fill();
+    c.fillStyle = '#d8ffe4'; c.font = '10px sans-serif'; c.textAlign = 'left'; c.fillText('E' + e.id, sx + 9, sy + 4);
+  }
+  // actors
+  const r = Math.max(7, Math.min(16, ppc * 0.42));
+  for (const k of Object.keys(st.pos)) {
+    const kind = st.kind[k];
+    if (kind === 'base' && !$('layBase').checked) continue;
+    if (!st.vis[k]) continue;
+    let [sx, sy] = cellScreen(st.pos[k].x, st.pos[k].z);
+    const fx = st.fx[k];
+    if (fx === 'hop') sy -= r * 0.8;
+    const col = kind === 'scene' ? '#e8c46a' : kind === 'leader' ? '#5ea0ff' : '#9aa6c2';
+    const sel = kind === 'scene' && (S.config.actors[S.sel] || {}).name === st.label[k];
+    c.globalAlpha = fx === 'vanish' ? 0.4 : 1;
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(sx, sy + r * 0.7, r, r * 0.4, 0, 0, 7); c.fill();
+    c.fillStyle = col; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 2;
+    const rr = fx === 'jolt' ? r * 1.2 : r;
+    c.beginPath(); c.arc(sx, sy, rr, 0, 7); c.fill(); c.stroke();
+    // facing
+    const a = ((st.ang[k] || 0) / 65536) * 2 * Math.PI;
+    const tip = cellScreen(st.pos[k].x + Math.sin(a) * 0.6, st.pos[k].z + Math.cos(a) * 0.6);
+    const dx = tip[0] - cellScreen(st.pos[k].x, st.pos[k].z)[0], dy = tip[1] - cellScreen(st.pos[k].x, st.pos[k].z)[1];
+    const L = Math.hypot(dx, dy) || 1;
+    c.strokeStyle = '#0b1020'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + dx / L * rr * 1.25, sy + dy / L * rr * 1.25); c.stroke();
+    c.globalAlpha = 1;
+    c.font = (kind === 'base' ? '' : 'bold ') + '11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
+    const lab = st.label[k] || k;
+    c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(lab, sx, sy + rr + 3);
+    c.fillStyle = kind === 'base' ? '#c3cbe0' : '#fff'; c.fillText(lab, sx, sy + rr + 3);
+    if (bubbles.includes(k)) bubble(c, sx, sy - rr - 4);
+    if (dlg && dlg.s && keyOf(dlg.s.who, st) === k) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, rr + 5, 0, 7); c.stroke(); }
+  }
+  // the camera (roughly what the screen shows)
+  const cp = st.cam.follow ? st.pos[st.cam.follow] : st.cam;
+  if (cp && (S.playing || S.t > 0)) {
+    const [a0, b0] = cellScreen(cp.x - 6, cp.z - 4.5), [a1, b1] = cellScreen(cp.x + 6, cp.z + 4.5);
+    c.strokeStyle = 'rgba(120,200,255,.55)'; c.lineWidth = 2; c.setLineDash([10, 6]);
+    c.strokeRect(Math.min(a0, a1), Math.min(b0, b1), Math.abs(a1 - a0), Math.abs(b1 - b0)); c.setLineDash([]);
+  }
+  if (st.fade > 0) { c.fillStyle = `rgba(0,0,0,${st.fade * 0.85})`; c.fillRect(0, 0, W, H); }
+  dialogBox(S.playing || S.t > 0 ? dlg : null);
+}
+
+function arrowHead(c, x0, y0, x1, y1) {
+  const a = Math.atan2(y1 - y0, x1 - x0);
+  c.fillStyle = c.strokeStyle; c.beginPath(); c.moveTo(x1, y1);
+  c.lineTo(x1 - 10 * Math.cos(a - 0.4), y1 - 10 * Math.sin(a - 0.4)); c.lineTo(x1 - 10 * Math.cos(a + 0.4), y1 - 10 * Math.sin(a + 0.4)); c.fill();
+}
+
+function bubble(c, x, y) {
+  c.fillStyle = '#fff'; c.strokeStyle = '#0b1020'; c.lineWidth = 2;
+  c.beginPath(); c.ellipse(x, y - 10, 12, 9, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#0b1020'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', x, y - 10);
+}
+
+function dialogBox(dlg) {
+  const box = $('dialog');
+  if (!dlg) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  if (dlg.ask) {
+    $('dlgFace').className = 'face none'; $('dlgWho').textContent = 'Yes / No';
+    $('dlgText').textContent = `(the player answers: ${S.answer === 'no' ? 'No' : 'Yes'})`; return;
+  }
+  const s = dlg.s; const who = s.who ? s.who.name : 'Narrator';
+  $('dlgWho').textContent = who;
+  const face = $('dlgFace');
+  if (!s.who || s.who.kind === 'none') face.className = 'face none';
+  else { face.className = 'face'; face.textContent = who.slice(0, 1).toUpperCase(); }
+  // the page the time is on, typed out
+  const pages = []; let cur = [];
+  for (const l of s.text.concat([''])) { if (l) cur.push(l.replace(/\{pause\}/g, '').replace(/\{[^}]*\}/g, '')); else if (cur.length) { pages.push(cur.join('\n')); cur = []; } }
+  const total = pages.reduce((n, p) => n + p.length, 0) || 1;
+  let chars = Math.floor(dlg.p * total * 1.15), pi = 0;
+  while (pi < pages.length - 1 && chars > pages[pi].length) { chars -= pages[pi].length; pi++; }
+  $('dlgText').textContent = (pages[pi] || '').slice(0, chars);
+}
+
+// ------------------------------------------------------------------------------------------------
+// map interaction: pan, zoom, drag scene actors, double-click inserts X,Z
+
+let drag = null;
+map.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const r = map.getBoundingClientRect(); const [ix, iy] = toImg(e.clientX - r.left, e.clientY - r.top);
+  S.view.zoom = Math.min(12, Math.max(0.1, S.view.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+  S.view.px = ix - (e.clientX - r.left) / S.view.zoom; S.view.py = iy - (e.clientY - r.top) / S.view.zoom;
+  drawMap();
+}, { passive: false });
+
+function actorAt(sx, sy) {
+  const ppc = pxPerCell(); const r = Math.max(9, Math.min(18, ppc * 0.5));
+  const { st } = stateAt(S.t);
+  for (let i = (S.config.actors || []).length - 1; i >= 0; i--) {
+    const k = 'S:' + S.config.actors[i].name; if (!st.pos[k]) continue;
+    const [x, y] = cellScreen(st.pos[k].x, st.pos[k].z);
+    if (Math.hypot(x - sx, y - sy) <= r) return i;
+  }
+  return -1;
+}
+
+map.addEventListener('mousedown', (e) => {
+  const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  const i = actorAt(sx, sy);
+  if (i >= 0) { S.sel = i; inspector(); drag = { actor: i }; }
+  else drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py };
+  drawMap();
+});
+window.addEventListener('mousemove', (e) => {
+  const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
+  if (sx >= 0 && sy >= 0 && sx < r.width && sy < r.height) {
+    const [cx, cz] = imgToCell(...toImg(sx, sy));
+    $('cellInfo').textContent = `cell ${Math.round(cx)},${Math.round(cz)}`;
+  }
+  if (!drag) return;
+  if (drag.pan) {
+    S.view.px = drag.px - (e.clientX - drag.x) / S.view.zoom; S.view.py = drag.py - (e.clientY - drag.y) / S.view.zoom; drawMap();
+  } else if (drag.actor !== undefined) {
+    let [cx, cz] = imgToCell(...toImg(sx, sy));
+    if (!e.altKey) { cx = Math.round(cx * 2) / 2; cz = Math.round(cz * 2) / 2; }
+    const a = S.config.actors[drag.actor];
+    a.x = cellToFixed(cx); a.z = cellToFixed(cz); S.dirty = true; drag.moved = true;
+    rebuildSchedule(); inspector();
+  }
+});
+window.addEventListener('mouseup', () => { if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2); drag = null; });
+map.addEventListener('dblclick', (e) => {
+  const r = map.getBoundingClientRect();
+  let [cx, cz] = imgToCell(...toImg(e.clientX - r.left, e.clientY - r.top));
+  cx = e.shiftKey ? Math.round(cx * 2) / 2 : Math.round(cx); cz = e.shiftKey ? Math.round(cz * 2) / 2 : Math.round(cz);
+  S.lastCell = [cx, cz];
+  insertAtCaret(`${cx},${cz}`);
+  status(`inserted ${cx},${cz}`);
+});
+
+// ------------------------------------------------------------------------------------------------
+// inspector: the selected scene actor
+
+const ANGLES = [['north', 0x0000], ['east', 0x4000], ['south', 0x8000], ['west', 0xC000]];   // 0 faces +z (up the map)
+
+function inspector() {
+  const box = $('inspector');
+  const a = (S.config.actors || [])[S.sel];
+  if (!a) {
+    box.innerHTML = `<span class="dim">Click a gold actor to edit it, drag it to move it. Double-click the map to put a cell's X,Z in the script (Shift: half cells).</span>`;
+    return;
+  }
+  const ang = parseNum(a.angle || 0);
+  box.innerHTML = `<span class="title">Actor</span>
+    <label>name <input class="name" id="iName" value="${esc(a.name)}"></label>
+    <label>sprite <input id="iSprite" value="${esc(a.sprite)}" title="0-59: that character; else an NPC sprite of the room's sheet"></label>
+    <label>X <input id="iX" type="number" step="0.5" value="${fixedToCell(parseNum(a.x))}"></label>
+    <label>Z <input id="iZ" type="number" step="0.5" value="${fixedToCell(parseNum(a.z))}"></label>
+    <label>facing <select id="iAng">${ANGLES.map(([n, v]) => `<option value="${v}" ${v === ang ? 'selected' : ''}>${n}</option>`).join('')}
+      ${ANGLES.some(([, v]) => v === ang) ? '' : `<option value="${ang}" selected>0x${ang.toString(16)}</option>`}</select></label>
+    <button id="iDel">Remove</button>`;
+  const upd = () => {
+    const old = a.name;
+    a.name = $('iName').value.replace(/\W/g, '_') || old; a.sprite = $('iSprite').value;
+    a.x = cellToFixed(+$('iX').value); a.z = cellToFixed(+$('iZ').value); a.angle = '0x' + (+$('iAng').value).toString(16).toUpperCase();
+    S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+    if (a.name !== old) scheduleParse(); else rebuildSchedule();
+  };
+  for (const id of ['iName', 'iSprite', 'iX', 'iZ', 'iAng']) $(id).onchange = upd;
+  $('iDel').onclick = () => { S.config.actors.splice(S.sel, 1); S.sel = -1; S.dirty = true; inspector(); scheduleParse(); };
+}
+
+$('btnAddActor').onclick = () => {
+  const [x, z] = S.lastCell || (S.base.entries[0] ? [S.base.entries[0].x, S.base.entries[0].z + 2] : [31, 31]);
+  const npc = S.base.actors.find((a) => a.code > 59);
+  let n = 1; while ((S.config.actors || []).some((a) => a.name === 'Npc' + n)) n++;
+  S.config.actors = S.config.actors || [];
+  S.config.actors.push({ name: 'Npc' + n, sprite: npc ? '0x' + npc.code.toString(16).toUpperCase() : '0x4E', x: cellToFixed(x), y: '0', z: cellToFixed(z), angle: '0x0', script: 'base' });
+  S.sel = S.config.actors.length - 1; S.dirty = true; inspector(); scheduleParse();
+};
+
+// ------------------------------------------------------------------------------------------------
+// the timeline
+
+const tl = $('tl'); const tctx = tl.getContext('2d');
+const LANE_H = 20, HEAD = 18, LEFT = 90;
+const OPCOL = { say: '#3f6fb5', ask: '#7c4fc0', walk: '#c79a3a', walk_by: '#c79a3a', walk_up: '#c79a3a', turn: '#5c8a6a', face: '#5c8a6a', face_each: '#5c8a6a',
+  camera_pan: '#3a8fb0', camera_follow: '#3a8fb0', camera_turn: '#3a8fb0', fade_in: '#555', fade_out: '#555', wait: '#444b60', join: '#b05a8a', give: '#b05a8a' };
+
+function lanes() {
+  const ls = ['Talk', 'Camera']; const seen = new Set(ls);
+  for (const it of (S.sched ? S.sched.items : [])) if (!seen.has(it.lane)) { seen.add(it.lane); ls.push(it.lane); }
+  if (!seen.has('Other')) ls.push('Other');
+  return ls;
+}
+function laneName(k) {
+  if (k.startsWith('S:')) return k.slice(2);
+  if (k === 'L') return 'Leader';
+  if (k.startsWith('A:')) { const a = S.base.actors.find((x) => 'A:' + x.id === k); return a ? a.label.slice(0, 14) : k; }
+  return k;
+}
+
+function tlScale() { const w = tl.clientWidth - LEFT - 10; return w / Math.max(120, (S.sched ? S.sched.total : 0) + 30); }
+
+function drawTimeline() {
+  resizeCanvas(tl);
+  const c = tctx, W = tl.clientWidth, H = tl.clientHeight;
+  c.fillStyle = '#10172b'; c.fillRect(0, 0, W, H);
+  const ls = lanes(); const sc = tlScale();
+  // seconds ruler
+  c.fillStyle = '#7f8bad'; c.font = '10px sans-serif'; c.textBaseline = 'top'; c.textAlign = 'center';
+  const total = S.sched ? S.sched.total : 0;
+  const stepS = sc * 60 > 60 ? 1 : sc * 60 > 20 ? 5 : 10;
+  for (let s = 0; s * 60 <= total + 60; s += stepS) {
+    const x = LEFT + s * 60 * sc;
+    c.fillRect(x, HEAD - 4, 1, 4); c.fillText(s + 's', x, 2);
+  }
+  ls.forEach((l, i) => {
+    const y = HEAD + i * LANE_H;
+    c.fillStyle = i % 2 ? '#131b31' : '#162039'; c.fillRect(0, y, W, LANE_H);
+    c.fillStyle = '#9aa6c2'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '11px sans-serif';
+    c.fillText(laneName(l), 6, y + LANE_H / 2);
+  });
+  if (S.sched) for (const it of S.sched.items) {
+    const li = ls.indexOf(it.lane); if (li < 0) continue;
+    const y = HEAD + li * LANE_H + 2, x = LEFT + it.t0 * sc;
+    const w = Math.max(3, (it.t1 - it.t0) * sc);
+    if (it.s.op === 'if') { c.fillStyle = '#d58cf0'; c.fillRect(x - 1, y, 2, LANE_H - 4); continue; }
+    c.fillStyle = OPCOL[it.s.op] || '#5a6688';
+    roundRect(c, x, y, w, LANE_H - 4, 4); c.fill();
+    if (it.s.line === caretLine()) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; roundRect(c, x, y, w, LANE_H - 4, 4); c.stroke(); }
+    if (w > 30) {
+      c.save(); c.beginPath(); c.rect(x + 2, y, w - 4, LANE_H - 4); c.clip();
+      c.fillStyle = '#fff'; c.font = '10px sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(label(it), x + 4, y + (LANE_H - 4) / 2);
+      c.restore();
+    }
+  }
+  const px = LEFT + S.t * sc;
+  c.fillStyle = '#e8c46a'; c.fillRect(px - 1, 0, 2, H);
+  $('tTime').textContent = `${(S.t / 60).toFixed(1)}s / ${(total / 60).toFixed(1)}s (estimated)`;
+}
+
+function label(it) {
+  const s = it.s;
+  if (s.op === 'say') return (s.who ? s.who.name + ': ' : '') + s.text.join(' ');
+  if (s.op === 'ask') return 'Yes / No → ' + (S.answer === 'no' ? 'No' : 'Yes');
+  return s.text || s.op;
+}
+
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+
+tl.addEventListener('mousedown', (e) => {
+  const r = tl.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top;
+  const sc = tlScale(); const t = Math.max(0, (x - LEFT) / sc);
+  const li = Math.floor((y - HEAD) / LANE_H); const ls = lanes();
+  if (li >= 0 && li < ls.length && S.sched) {
+    const hit = S.sched.items.find((it) => it.lane === ls[li] && t >= it.t0 - 2 / sc && t <= Math.max(it.t1, it.t0 + 4 / sc));
+    if (hit) goLine(hit.s.line);
+  }
+  S.t = Math.min(S.sched ? S.sched.total : 0, t); S.playing = false; $('tPlay').innerHTML = '&#9654;';
+  drawTimeline(); drawMap();
+});
+
+let lastTick = 0;
+function tick(now) {
+  if (S.playing) {
+    const dt = lastTick ? (now - lastTick) / 1000 : 0;
+    S.t += dt * 60 * +$('tSpeed').value;
+    if (S.t >= S.sched.total) { S.t = S.sched.total; S.playing = false; $('tPlay').innerHTML = '&#9654;'; }
+    drawTimeline(); drawMap();
+  }
+  lastTick = now;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+$('tPlay').onclick = () => {
+  if (!S.sched || !S.sched.total) return;
+  if (S.t >= S.sched.total) S.t = 0;
+  S.playing = !S.playing; $('tPlay').innerHTML = S.playing ? '&#10074;&#10074;' : '&#9654;';
+};
+$('tRewind').onclick = () => { S.t = 0; S.playing = false; $('tPlay').innerHTML = '&#9654;'; drawTimeline(); drawMap(); };
+$('evPick').onchange = (e) => { S.ev = e.target.value; S.t = 0; rebuildSchedule(); const ev = S.parse.events.find((x) => x.name === S.ev); if (ev) goLine(ev.line); };
+$('tAnswer').onchange = (e) => { S.answer = e.target.value; rebuildSchedule(); };
+$('entryPick').onchange = (e) => { S.entry = +e.target.value; rebuildSchedule(); };
+
+// ------------------------------------------------------------------------------------------------
+// save, check, new scene, run in game
+
+async function save() {
+  if (!S.name) return;
+  await api('/api/scene/' + S.name, { config: S.config, script: $('code').value });
+  S.dirty = false; status('saved ' + S.name, 'ok');
+}
+
+function modal(html, onOk, okText = 'OK') {
+  $('modalBody').innerHTML = html; $('modal').classList.remove('hidden');
+  $('modalOk').textContent = okText;
+  $('modalCancel').classList.toggle('hidden', !onOk);
+  $('modalOk').onclick = async () => { if (onOk && (await onOk()) === false) return; $('modal').classList.add('hidden'); };
+  $('modalCancel').onclick = () => $('modal').classList.add('hidden');
+}
+
+$('btnSave').onclick = () => save().catch((e) => status(e.message, 'err'));
+$('btnCheck').onclick = async () => {
+  try {
+    await save(); status('compiling ...');
+    const r = await api('/api/check/' + S.name, {});
+    status(r.ok ? 'build check passed' : 'build check failed', r.ok ? 'ok' : 'err');
+    modal(`<h3>${r.ok ? 'Compiled' : 'Build failed'}</h3><pre>${esc(r.output)}</pre>`);
+  } catch (e) { status(e.message, 'err'); }
+};
+$('btnNew').onclick = async () => {
+  const rows = await api('/api/rows');
+  modal(`<h3>New scene</h3>
+    <div class="row"><label>folder name</label><input id="nName" placeholder="e.g. gaiden_spiriel_01"></div>
+    <div class="row"><label>room (S3 row)</label><select id="nBase">${rows.filter((r) => r.x1 && /^X1/.test(r.x1)).map((r) =>
+      `<option value="${r.row}">${r.row} · ${esc(r.x1)} · ${esc(r.mpd || '')}</option>`).join('')}</select></div>
+    <p class="dim">The scene starts from the room's map, people and scripts; you add actors and events. Scenario 1 and 2 rooms come later.</p>`,
+  async () => {
+    const name = $('nName').value.trim().toLowerCase();
+    try { await api('/api/new', { name, base: +$('nBase').value }); } catch (e) { alert(e.message); return false; }
+    S.dirty = false; await loadScenes(name);
+  }, 'Create');
+};
+$('scenePick').onchange = (e) => openScene(e.target.value);
+
+// tabs
+for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
+  for (const x of document.querySelectorAll('[data-tab]')) x.classList.toggle('on', x === b);
+  for (const t of ['map', 'game']) $('tab-' + t).classList.toggle('on', t === b.dataset.tab);
+  if (b.dataset.tab === 'map') drawMap();
+};
+for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
+  for (const x of document.querySelectorAll('[data-rtab]')) x.classList.toggle('on', x === b);
+  for (const t of ['script', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
+};
+for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels']) $(id).onchange = drawMap;
+$('btnFit').onclick = fitMap;
+
+// game preview
+function showGameTab() { document.querySelector('[data-tab="game"]').click(); }
+$('btnRun').onclick = async () => {
+  try {
+    await save(); showGameTab();
+    $('gameMsg').textContent = $('gRebuild').checked ? 'Building the test image (about 2-3 minutes) ...' : 'Starting ...';
+    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked });
+    S.game.seq = -1; pollGame();
+  } catch (e) { status(e.message, 'err'); }
+};
+async function pollGame() {
+  clearTimeout(S.game.timer);
+  let st;
+  try { st = await api('/api/run/state'); } catch (e) { return; }
+  $('gameLog').textContent = st.log.join('\n'); $('gameLog').scrollTop = 1e9;
+  if (st.status !== 'running') $('gameMsg').textContent = st.status + (st.status === 'building' ? ' the test image ...' : '');
+  else $('gameMsg').textContent = '';
+  if (st.seq !== S.game.seq && st.seq > 0) { S.game.seq = st.seq; $('gameImg').src = '/api/run/frame?s=' + st.seq; }
+  if (['starting', 'building', 'booting', 'running'].includes(st.status)) S.game.timer = setTimeout(pollGame, st.status === 'running' ? 60 : 700);
+}
+$('gStop').onclick = () => api('/api/run/stop', {});
+$('gAuto').onchange = (e) => api('/api/run/control', { auto: e.target.checked });
+$('gSpeed').onchange = (e) => api('/api/run/control', { speed: +e.target.value });
+for (const b of document.querySelectorAll('[data-btn]')) b.onclick = () => api('/api/run/control', { button: b.dataset.btn });
+
+// editor keys
+const code = $('code');
+code.addEventListener('input', edited);
+code.addEventListener('scroll', syncScroll);
+code.addEventListener('click', onCaret);
+code.addEventListener('keyup', (e) => { if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.startsWith('Page')) onCaret(); });
+code.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') { e.preventDefault(); insertAtCaret('  '); }
+  else if (e.key === 'Enter') {
+    e.preventDefault();
+    const c = code; const before = c.value.slice(0, c.selectionStart); const line = before.split('\n').pop();
+    let ind = line.match(/^\s*/)[0]; if (/:\s*$/.test(line) && !/^\s*[A-Za-z#][\w' #.-]*?(\s*\([^)]*\))?\s*:\s*\S/.test(line)) ind += '  ';
+    insertAtCaret('\n' + ind);
+  }
+});
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().catch((x) => status(x.message, 'err')); }
+});
+window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('resize', () => { drawMap(); drawTimeline(); });
+
+function localGet(k) { try { return localStorage.getItem('sf3ed.' + k); } catch (e) { return null; } }
+function localSet(k, v) { try { localStorage.setItem('sf3ed.' + k, v); } catch (e) { /* private mode */ } }
+
+$('helpOut').innerHTML = `
+<h3>Events</h3>
+<table>
+<tr><td><code>on enter:</code></td><td>when the scene starts (the cutscene and fade-in start at the first thing shown)</td></tr>
+<tr><td><code>talk to Veteran:</code></td><td>when the player talks to an actor of the scene</td></tr>
+<tr><td><code>event warn_guards:</code></td><td>a named event; other events <code>call warn_guards</code></td></tr>
+<tr><td><code>define F_MET = 0xFB1</code></td><td>a name for a number (SF3Sync's flags start at 0xF80)</td></tr>
+<tr><td><code>cast Piper = 77</code></td><td>a name for a character id (or <code>actor 63</code> for one of the room's people)</td></tr>
+</table>
+<h3>Messages</h3>
+<p><code>Veteran: First line.</code> &mdash; indented lines below continue the window; a blank line before an indented line starts a new page; <code>{pause}</code> pauses. Messages in a row by one speaker keep the portrait up. A character who isn't on the map talks from the centre with their portrait. Options: <code>Piper (offstage):</code>, <code>(face 221)</code>, <code>(left)</code> / <code>(right)</code>. <code>Narrator:</code> has no portrait. The window shows 3 lines a page.</p>
+<h3>Directions</h3>
+<table>
+<tr><td><code>[A walks to 12,8]</code> <code>[A runs to 12,8]</code></td><td>walk to a cell (double-click the map to insert X,Z)</td></tr>
+<tr><td><code>[A walks by 0,-3]</code> <code>[A walks up to B]</code></td><td>a relative walk; stop one cell short of B</td></tr>
+<tr><td><code>[A turns to B]</code> <code>[A and B face each other]</code> <code>[A faces north]</code></td><td>turning</td></tr>
+<tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes 0]</code></td><td>gestures (emote numbers aren't mapped yet: 0, 4-11)</td></tr>
+<tr><td><code>[A appears at 3,4]</code> <code>[A disappears]</code> <code>[A vanishes]</code></td><td>teleport / off the map / with a poof</td></tr>
+<tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera turns 90]</code></td><td>camera</td></tr>
+<tr><td><code>[wait 30]</code> <code>[fade in]</code> <code>[fade out]</code> <code>[flash]</code> <code>[music 12]</code> <code>[sound 0x20C]</code></td><td>frames at 60 a second</td></tr>
+<tr><td><code>[Leon joins]</code> <code>[Piper joins at level 5]</code> <code>[give 0x30]</code></td><td>join message and jingle; an item to the force</td></tr>
+<tr><td><code>[set flag F]</code> <code>[clear flag F]</code> <code>[go to scene 49 entry 5]</code></td><td>flags; leave for another scene</td></tr>
+</table>
+<h3>Blocks</h3>
+<p><code>together:</code> runs the directions under it at once. <code>if flag F:</code>, <code>if not flag F:</code>, <code>if $ expression:</code> then <code>else:</code>. <code>ask:</code> / <code>ask Veteran:</code> with <code>yes:</code> and <code>no:</code>. <code>stop</code> ends the event; <code>$ code</code> is a line of C (scenes/sdk/sf3.h).</p>
+<h3>Preview</h3>
+<p>The timeline and map playback are estimates (walking 16 frames a cell, messages by length); <b>Run in game</b> plays the real thing in the emulator. North is up the map (+z). The camera's view box and the emote icons are still to be checked against the game.</p>`;
+
+loadScenes().catch((e) => status(e.message, 'err'));
