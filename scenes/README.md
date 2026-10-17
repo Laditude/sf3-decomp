@@ -23,8 +23,9 @@ room, previews them on a timeline and plays them in the emulator.
 
 | Key | Meaning |
 |---|---|
-| `scene` | the new scene's number in Scenario 3's scene table (170 on; 169 is a test row) |
-| `base` | the S3 scene row it starts from (map, sprites, NPCs, scripts, dialogue bank) |
+| `bank` | the scenario bank (0 Scenario 3, default; 1 Scenario 1, 2 Scenario 2, 3 Premium Disc): the scene is a new row of that bank's table, on one of its rooms (the port's files: tools/port/port_scenes.py output) |
+| `scene` | the new scene's number in the bank's scene table (S3: 170 on, 169 is a test row; S1 173 on, S2 206 on, PD 64 on: after the ported rows) |
+| `base` | the row of that bank it starts from (map, sprites, NPCs, scripts, dialogue bank) |
 | `actors` | NPCs to add: `name`, `sprite` (a sprite id from the room's sheet, e.g. one of the base NPCs'), `x`, `y`, `z` (16.16 fixed: `0x02700000` = 624 units; a map cell is 32 units), `angle` (`0x4000` = 90°), `script` (`"base"` = the base NPCs' idle script) |
 | `talk` | `{actor, call}`: talking to the actor runs the C function `call` |
 | `on_enter` | a C function run when the scene starts (after the base scene's own start event) |
