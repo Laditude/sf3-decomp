@@ -65,6 +65,15 @@ input[type=checkbox] { vertical-align: -2px; }
 .card .tiers { display: flex; gap: 3px; justify-content: center; margin-top: 2px; }
 .card .tiers span { width: 14px; height: 12px; font-size: 9px; line-height: 12px; border-radius: 3px; background: #24305a; color: var(--dim); cursor: pointer; }
 .card .tiers span.on { background: #c79a3a; color: #10172b; font-weight: 700; }
+.snips { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: #121a31; }
+.snips button { padding: 1px 7px; font-size: 12px; }
+.ctxmenu { position: fixed; z-index: 20; min-width: 210px; background: #18213d; border: 1px solid #3a4870; border-radius: 6px; padding: 4px 0; box-shadow: 0 8px 24px rgba(0,0,0,.5); font-size: 13px; }
+.ctxmenu .item { padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+.ctxmenu .item:hover { background: #23477f; }
+.ctxmenu .item.dim { color: var(--dim); cursor: default; white-space: normal; max-width: 260px; }
+.ctxmenu .item.dim:hover { background: none; }
+.ctxmenu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+.ctxmenu b { color: var(--gold); font-weight: 600; }
 .dropline { position: absolute; left: 0; right: 0; height: 2px; background: var(--gold); box-shadow: 0 0 6px var(--gold); pointer-events: none; z-index: 2; }
 #mapWrap.dropping { outline: 2px dashed var(--gold); outline-offset: -4px; }
 .panel { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
