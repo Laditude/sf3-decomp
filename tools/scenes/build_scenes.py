@@ -101,12 +101,12 @@ def text_messages(path):
 
 
 def character_names(x5):
-    """{lower-case name: id} for screenplay speakers: S3's characters 0-59 (string 0x137 + id of every
-    dialogue bank) and the roster's extension characters (characters_ext.json)"""
+    """{lower-case name: id} for screenplay speakers: S3's characters 0-59 (string 0x13A + id of every
+    S3 dialogue bank, docs/TEXT_BANKS.md) and the roster's extension characters (characters_ext.json)"""
     names = {}
     for c in range(60):
-        if 0x137 + c < len(x5.strings):
-            t = re.sub(r'\{[^}]*\}', '', x5lib.codes_to_text(x5.strings[0x137 + c])).strip()
+        if 0x13A + c < len(x5.strings):
+            t = re.sub(r'\{[^}]*\}', '', x5lib.codes_to_text(x5.strings[0x13A + c])).strip()
             if t: names.setdefault(t.lower(), c)
     ext = os.path.join(ROOT, 'patches', 'sf3x', 'characters_ext.json')
     if os.path.exists(ext):
@@ -120,8 +120,8 @@ def compile_script(sdir, cfg, x5):
     events into cfg (tools/scenes/screenplay.py)"""
     path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
     if not os.path.exists(path): return [], None
-    sc = screenplay.parse(open(path, encoding='utf-8').read(), [a['name'] for a in cfg.get('actors', [])],
-                          character_names(x5))
+    sc = screenplay.parse(open(path, encoding='utf-8').read(),
+                          {a['name']: num(a['sprite']) for a in cfg.get('actors', [])}, character_names(x5))
     if sc.errors:
         raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path))
@@ -149,6 +149,34 @@ def find_warp(x1, scene, exit_):
         a += 4
 
 
+CHAR_SPRITES = 0x06075EE0 - 0x06070000    # X022: 60 x 28 bytes {u16 char, u16 file, 6 x {u16 sector, u16 size / 16}}
+SPRITE_LIMIT = 0x00290000                  # load_char_sprites' bound for destinations below 0x2D0000
+SHEET = 0x00210000                         # the room's sprite sheet (CHR) loads here
+
+
+def char_sprites(name, codes, iso, by, row):
+    """(destination, variant, bytes) for the scene's character actors' sprite sets: X022 slot 4 loads each
+    character's set for its promotion tier (variant 1 = the full set, 0 = a smaller one) into low RAM; the
+    room's sheet loads at 0x210000, so they go after it, below 0x290000 (X1DST_C loads its four at its
+    sheet's end the same way). The full sets if they fit (for any tier), else the small ones."""
+    x022e = next(e for e in by.values() if e['name'] == 'X022.BIN')
+    x022 = iso.read(x022e['lba'], x022e['size'])
+    sizes = {}
+    for i in range(60):
+        o = CHAR_SPRITES + 28 * i
+        c = struct.unpack_from('>H', x022, o)[0]
+        parts = [struct.unpack_from('>HH', x022, o + 4 + 4 * k)[1] * 16 for k in range(6)]
+        sizes[c] = (max(parts[0::2]), max(parts[1::2]))   # (variant 0, variant 1) over the three tiers
+    for c in codes:
+        if c not in sizes: raise SystemExit(f'{name}: character {c} has no field sprites (X022 0x06075EE0)')
+    dest = (SHEET + by[row['chr']]['size'] + 0x7FF) & ~0x7FF
+    for variant in (1, 0):
+        total = sum((sizes[c][variant] + 0x7FF) & ~0x7FF for c in codes)
+        if dest + total <= SPRITE_LIMIT: return dest, variant, total
+    raise SystemExit(f'{name}: no room for {len(codes)} characters\' sprites after the room\'s sheet '
+                     f'(0x{dest:06X}..0x{SPRITE_LIMIT:06X}); place fewer characters')
+
+
 def build_one(sdir, cfg, iso, by, x002, rep):
     name = os.path.basename(sdir)
     s3row = lambda n: dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * n)))
@@ -172,14 +200,16 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     origin = ((max([end] + post) + 0x400) + 0xFF) & ~0xFF
     # actor ids: the base list's non-character entries are 61, 62...; then ours
     next_id = 61 + sum(1 for e in actors if struct.unpack_from('>h', e, 0)[0] > 59)
-    ids, new_actors = {}, []
+    ids, new_actors, char_actors = {}, [], []
     for ac in cfg.get('actors', []):
         code = num(ac['sprite'])
         if code <= 59: ids[ac['name']] = code
         else: ids[ac['name']] = next_id; next_id += 1
         scr = base_script if ac.get('script', 'base') == 'base' else num(ac['script'])
-        new_actors.append(struct.pack('>hHIiiiHH', code, num(ac.get('cond', 0xFFFF)), scr, num(ac['x']),
-                                      num(ac.get('y', 0)), num(ac['z']), num(ac.get('angle', 0)), 0))
+        rec = struct.pack('>hHIiiiHH', code, num(ac.get('cond', 0xFFFF)), scr, num(ac['x']),
+                          num(ac.get('y', 0)), num(ac['z']), num(ac.get('angle', 0)), 0)
+        (char_actors if code <= 59 else new_actors).append(rec)
+    chars = char_sprites(name, [struct.unpack_from('>h', r, 0)[0] for r in char_actors], iso, by, row) if char_actors else None
     # messages: the text file's, then the screenplay's (its events join the talk table and start event)
     tpath = os.path.join(sdir, cfg.get('text', 'text.txt')) if cfg.get('text', 'text.txt') else None
     msgs = text_messages(tpath) if tpath and os.path.exists(tpath) else []
@@ -210,6 +240,17 @@ def build_one(sdir, cfg, iso, by, x002, rep):
         g += ['    0xFFFF0000, 0, 0', '};', 'const u32 scene_actor_table[] TBL = {']
         g += ['    ' + words(e) + ',' for e in actors + new_actors]
         g += ['    0xFFFF0000, 0, 0, 0, 0, 0', '};']
+        if chars:                                # characters: their sprite sets, then the actors (X1DST_C's way)
+            dest, variant, _ = chars
+            g += ['static const s16 scene_char_list[] TBL = {',
+                  '    ' + ', '.join(f'{struct.unpack_from(">h", r, 0)[0]}, {variant}' for r in char_actors) + ', -1, 0', '};',
+                  'static const u32 scene_char_table[] TBL = {']
+            g += ['    ' + words(e) + ',' for e in char_actors]
+            g += ['    0xFFFF0000, 0, 0, 0, 0, 0', '};',
+                  'static void scene_chars(void)', '{',
+                  f'    ((void (*)(const s16 *, u32))X022(4))(scene_char_list, 0x{dest:08X});   /* load_char_sprites */',
+                  '    CALL0(0x060120D8);                                      /* wait for the CD */',
+                  '    ((void (*)(const u32 *))X022(9))(scene_char_table);     /* actors_add */', '}']
         if cfg.get('entries'):                   # header slot 4: arrival points, 16-byte records, -1 ends
             ent = b''.join(struct.pack('>hhhhhHhh', num(e['id']), num(e.get('flag', -1)), num(e['x']), num(e.get('y', 0)),
                                        num(e['z']), num(e.get('angle', 0)), num(e.get('cam', 0)), num(e.get('cam2', 0)))
@@ -222,8 +263,9 @@ def build_one(sdir, cfg, iso, by, x002, rep):
                 for l in r['links']: wp += struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
             wp += struct.pack('>I', 0x1FF)
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
-        if cfg.get('on_enter'):                  # header slot 5 (scene start): the base's, then ours
-            g += [f'void scene_start(void) {{ ((void (*)(void))0x{start5:08X})(); {cfg["on_enter"]}(); }}']
+        if cfg.get('on_enter') or chars:         # header slot 5 (scene start): the base's, then ours
+            g += [f'void scene_start(void) {{ ((void (*)(void))0x{start5:08X})(); '
+                  + ('scene_chars(); ' if chars else '') + (f'{cfg["on_enter"]}(); ' if cfg.get('on_enter') else '') + '}']
         open(os.path.join(tmp, 'scene_gen.c'), 'w').write('\n'.join(g) + '\n')
         ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
         open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
@@ -248,7 +290,7 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     x1 += bytes(origin - end) + blob
     struct.pack_into('>I', x1, 0x0C, syms['scene_talk_table'])
     struct.pack_into('>I', x1, 0x24, syms['scene_actor_table'])
-    if cfg.get('on_enter'): struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
+    if cfg.get('on_enter') or chars: struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
     if cfg.get('entries'): struct.pack_into('>I', x1, 0x30, syms['scene_entry_table'])
     if cfg.get('rows'): struct.pack_into('>I', x1, 0x18, syms['scene_warp_table'])
     # links: the other side's doors lead here (DFR edits of their scene files' warp words, old bytes checked)
@@ -268,8 +310,9 @@ def build_one(sdir, cfg, iso, by, x002, rep):
     rep += [f'  {fn} {o:#06x}: {c}' for fn, ps in patches.items() for o, old, new, c in ps]
     rep.append(f'{name}: scene {cfg.get("scene", cfg.get("rows", [{}])[0].get("scene"))} from S3 row {cfg["base"]} ({by[row["x1"]]["name"]}, {by[row["x5"]]["name"]}); '
                f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
-               f'{len(new_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
-               f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)')
+               f'{len(new_actors) + len(char_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
+               + (f'character sprites at 0x{chars[0]:06X} (variant {chars[1]}, {chars[2]} bytes), ' if chars else '')
+               + f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)')
     return row, bytes(x1), x5data, patches
 
 

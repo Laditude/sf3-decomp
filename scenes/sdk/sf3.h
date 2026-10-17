@@ -61,6 +61,9 @@ static inline void say_face_lines(int who, int face, u32 first, int n)
     while (n-- > 1) say_face_keep(who, face);
     say_face(who, face);
 }
+/* a character's dialogue face as the game picks it (X002 slot 67: c + 60 x its promotion tier now); an
+ * extension character's first-tier face. For characters who talk without standing on the map */
+static inline int char_face(int c) { return c <= 59 ? CALLR1(X002(67), c) : EXT_FACE(c, 0); }
 /* yes/no window by the leader; `who` nods or shakes its head. 1 = yes */
 static inline int ask_yes_no(int who) { return CALLR2(X022(93), who, 0) == 0; }
 

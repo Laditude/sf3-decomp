@@ -45,7 +45,28 @@ input[type=checkbox] { vertical-align: -2px; }
 .status.err { color: var(--red); }
 .status.ok { color: var(--green); }
 
-#main { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+#main { display: grid; grid-template-columns: 104px 1fr 1fr; min-height: 0; }
+
+/* the cast palette */
+#cast { background: #10172b; }
+.casthead { padding: 6px; border-bottom: 1px solid var(--line); }
+.casthead input { width: 100%; padding: 3px 6px; }
+.casthint { font-size: 10px; line-height: 1.25; margin-top: 4px; }
+#castList { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 2px 4px 10px; }
+.castgroup { color: var(--gold); font-size: 11px; font-weight: 600; margin: 8px 2px 3px; text-transform: uppercase; letter-spacing: .5px; }
+.card { position: relative; width: 92px; margin: 0 0 5px; padding: 3px; border-radius: 6px; border: 1px solid transparent; cursor: grab; text-align: center; }
+.card:hover { border-color: var(--gold); background: #182241; }
+.card img, .card .noface { width: 64px; height: 64px; border-radius: 4px; border: 1px solid #3a4870; image-rendering: pixelated; display: block; margin: 0 auto; background: #24366e; }
+.card .noface { display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #c8d4f4; }
+.card .nm { font-size: 11px; line-height: 1.2; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .id { position: absolute; left: 6px; top: 5px; font: 9px var(--mono); color: #fff; background: rgba(0,0,0,.6); padding: 0 3px; border-radius: 3px; }
+.card.noface-talk img { opacity: .55; filter: grayscale(.6); }
+.card.noface-talk::after { content: 'no talk face'; position: absolute; right: 6px; top: 50px; font: 8px sans-serif; color: #ffd27a; background: rgba(0,0,0,.65); padding: 0 3px; border-radius: 3px; }
+.card .tiers { display: flex; gap: 3px; justify-content: center; margin-top: 2px; }
+.card .tiers span { width: 14px; height: 12px; font-size: 9px; line-height: 12px; border-radius: 3px; background: #24305a; color: var(--dim); cursor: pointer; }
+.card .tiers span.on { background: #c79a3a; color: #10172b; font-weight: 700; }
+.dropline { position: absolute; left: 0; right: 0; height: 2px; background: var(--gold); box-shadow: 0 0 6px var(--gold); pointer-events: none; z-index: 2; }
+#mapWrap.dropping { outline: 2px dashed var(--gold); outline-offset: -4px; }
 .panel { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .tabs { display: flex; gap: 2px; align-items: center; padding: 4px 6px 0; border-bottom: 1px solid var(--line); background: var(--panel2); }
 .tabs button { border-radius: 4px 4px 0 0; border-bottom: none; background: transparent; color: var(--dim); }

@@ -584,6 +584,26 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   S2's Saraband Prison (battle 21's map S_ROYA.MPD, field scene 157 X1S_ROYA) has two exit cells,
   door 1 (28,31) and door 2 (36,43), with arrival points 1 (880,1008) and 2 (1200,1392) beside them.
   SF3Sync's prison room: `scenes/hq_prison`.
+- (code + Beetle, 17 Oct 2026) **Characters standing in a field room** (actor code 0-59) need their
+  field sprite set loaded first. X022 slot 4 `load_char_sprites(list, dest)` (0x06071D78): list = {s16
+  character, s16 variant} pairs ending -1; each character's row of X022's table 0x06075EE0 (60 x 28
+  bytes: u16 character, u16 file id = CBFnn.CHP, then 6 x {u16 sector, u16 size / 16}: tier 0-2 x
+  variant 0 / 1, the tier from X002 slot 37) is read (1ST 0x06012238, callback 0x06071D14) to dest
+  onwards; dest 0x2D0000 must end by 0x2FFFFF, any other by 0x28FFFF (else a debug message and
+  nothing). Variant 1 is the full set (Synbios 0xDC20-0x14330 bytes by tier), 0 a small one
+  (0x39A0-0x4150). The room's own sheet (row CHR) loads at 0x210000 (X1A_RM01's ends 0x2432A0,
+  X1BEERIN's 0x28E0C8). S3's X1DST_C loads four characters at 0x25D000 (its sheet's end), waits
+  (1ST 0x060120D8) and adds them with X022 slot 9 actors_add. A character in a scene's header actor
+  table without its set loaded **stalls the scene load** (black screen, CPU idling in the frame loop;
+  checked with Synbios in X1A_RM01). Rooms whose header tables list characters (X1BEERIN 58, X1RYUTA
+  40/56, X1DLMANT 57/52, X1LEMIN1 39) carry their sprites in the room's own sheet. The scene builder
+  now loads its character actors' sets after the room's sheet at scene start and adds them
+  (`build_scenes.char_sprites`, `scene_chars`).
+- (data, 17 Oct 2026) **Status portraits** (FACE64A/B/C, 0x2000-byte slots of 64 x 64 RGB555): three
+  "not yet" placeholder slots, then three tiers a character for the file's 20 characters (X017's table
+  0x0608D8C8 lists file A's offsets: 4 x u32 a character, the fourth -1); FACE64C has one slot fewer
+  (Jane's last tier). Names in S3's dialogue banks are at string 0x13A + character (0x137-0x139 are
+  control strings), not 0x137 as in S1's banks.
 - (data, 17 Oct 2026) **Facing angles.** Actor and arrival angles (u16, 0x10000 = 360 degrees): 0 faces +z,
   0x4000 +x, 0x8000 -z, 0xC000 -x. Checked on S3's field rooms: of 125 arrival points (X1 header slot 4)
   next to an exit cell of the map's event grid, 95 face straight away from it (0x8000 with the door at
