@@ -131,7 +131,8 @@ model. Its scenes have `"bank": 4`, rooms from any bank (`"from"`), and battles:
 | `battle` key | Meaning |
 |---|---|
 | `enemies` | `{base monster: bank monster}`: every slot of that monster in the base battle (`"0x51"` or a name of the base's scenario) |
-| `slots` | `{"table:slot": bank monster}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md) |
+| `slots` | `{"table:slot": bank monster}` or `{"table:slot": {"monster", "x", "y", "remove": true}}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md): its monster, its cell (the force's places too), or no unit there (later monster units' ids shift down, which the base battle's script may name) |
+| `add` | `[{"table", "monster", "x", "y", "like": "table:slot"}]`: more monsters after the table's slots (52 at most), with the AI settings of the `like` slot (default the table's first monster slot) |
 
 Monsters the base battle has that neither replaces must be in the bank. A battle of another scenario
 also gets its placement table under the bank's `scenario` (X012 places that one). The bank definition's
