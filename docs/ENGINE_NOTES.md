@@ -1411,3 +1411,24 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   `tools/sh2/disasm.py` follows these (12 Oct 2026); before, case bodies reached only through a table
   were missed and their literals were never translated by the ports (S1 battle 114's AI call).
 - SF3Tools by Rika (C# source, table layouts per scenario) agrees with most table layouts above.
+
+## Scene loop rows, battle headers, sprite sets (17 Oct 2026, build 78)
+
+- **X002's scene loop reads the row first** (0x0602CB2C-0x0602CB4A): r10 = *(0x06030260) + 16 x scene,
+  then slot 1 (0x0602CE78, phase 0) in the delay slot, then from r10: +12 -> game state +0x103, +4 (battle
+  id) -> +0x18, +10 (map) -> +0x1A, and battle id != 0 picks the battle branch (0x0602CCBC: X007 0x1CA,
+  0x1CD, 0x1CE, X013 0x1CF, X014 0x1D0, 0x1D1 to 0x0609D800) over the room branch (0x1CB X008, 0x1D3,
+  0x1D6, 0x1D7). Anything that changes the scene number inside slot 1 (SF3X's portals) has to leave a
+  matching row at the old number: cart/banks.c portal_rows (BANKS.md).
+- **Battle scene headers are short:** X1BTL301's has the magic stub, words at +0x0C (talk), +0x18 (warp
+  table), +0x24 (P, placement tables: P+0 points at five table pointers), +0x30 (init data), stubs 5-7
+  (battle start 0x0605E06C, before a turn, ...) and +0x60; code starts at 0x0605E06C. Room headers run
+  to slot 31+.
+- **Sprite sets are relocatable.** A set's entry {u16 id, w, h, u8 directions, 7 bytes (+0x0C: a 16.16
+  scale, e.g. 0x00010CCC), u32 frame table, u32 animation table}; animation scripts are u16 (frame,
+  time) pairs ending at a command (0xF2 loop, 0xFE hold, 0xFF end) and hold no offsets, so a set can be
+  cut out of one sheet and composed into another under any sprite id (`tools/monsters/sets.py`; every S3
+  battle sheet recomposes to identical sets). Battle units are looked up by sprite id 0xC8 + index; HUD
+  figures are not (S3's Villager figure carries 0x113, index 0x4B).
+- **The PD's X007 tables** sit 0x40 below S3's: HUD figures 0x0605CCA0, sprite sets 0x0605CFA0 (literals
+  0x06054D70 / 0x06054C74 as S3's); its ENEMY.CHP / ENEMYS.CHP differ from S3's.

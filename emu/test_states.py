@@ -270,7 +270,8 @@ if bo:
     tab = next((struct.unpack_from('>I', df, bo + 8 + 12 * i + 4)[0] for i in range(nb) if df[bo + 8 + 12 * i] == pt[0]), None)
     bank0 = 0x027E0000 if struct.unpack_from('>I', df, 0x3C)[0] else 0x0602F7D0
     there = (loads[-1], c.rb(0x02401000 + 0x6000), c.rl(0x06030260), flag(0x250), flag(0x110) and flag(0x54) and flag(0x423) and flag(0x88A))
-    want = ((2, pt[2], pt[3]), pt[0], 0x02431000 + tab, 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
+    # build 78: a scenario bank's table is its cart copy (cart/banks.c portal_rows, 512 rows a bank)
+    want = ((2, pt[2], pt[3]), pt[0], 0x02680000 + 0x2000 * (pt[0] - 1), 0, 1) if tab else ((2, pt[2], pt[3]), 0, before, 1, 1)
     ok(there == want,
        f'banks: portal 0x1C0 -> bank {there[1]} scene {there[0][1]} entry {there[0][2]}, table {there[2]:#x}, own flag {there[3]}, shared flags (system, force value, S1/S2 story outcomes 0x423/0x88A) {there[4]}')
     # the leader / scenario bytes (game state +0x100..+0x102) follow the bank: the bank entry's defaults
@@ -292,6 +293,45 @@ if bo:
 else:
     ok(loads == [(2, 0x1C0, 0)] and c.rl(0x06030260) == before and flag(0x50) == 1,
        f'banks: no bank block, a portal number passes through unchanged ({loads})')
+
+# 13b. portal rows (build 78, cart/banks.c portal_rows): X002's scene loop reads the row of the scene number
+#      before the scene loader resolves a portal (battle or room, battle id, map), so at boot every bank's
+#      table gets, at 0x1C0 + k, a copy of portal k's target row (bank 0: its cart table; banks 1-5: cart copies)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+if bo and struct.unpack_from('>I', df, 0x3C)[0]:
+    c.stubs[0x060124F4] = lambda cpu: cpu.r.__setitem__(0, 0xFFFFFFFF)     # no disc reads (the banks' data files)
+    nb, npt = struct.unpack_from('>HH', df, bo)
+    ents = {df[bo + 8 + 12 * i]: (struct.unpack_from('>H', df, bo + 10 + 12 * i)[0], struct.unpack_from('>I', df, bo + 12 + 12 * i)[0])
+            for i in range(nb)}
+    c.write_bytes(0x02680000, bytes(0xA000))
+    for k in range(npt): c.write_bytes(0x027E0000 + 16 * (0x1C0 + k), bytes(16))
+    c.call(csym['bank_boot'])
+    tab_at = lambda b: 0x027E0000 if b == 0 else 0x02680000 + 0x2000 * (b - 1)
+    rows_ok, copies_ok, n_ = True, True, 0
+    for b, (rows, off) in ents.items():
+        if b and c.read_bytes(tab_at(b), 16 * min(rows, 0x1C0)) != df[off:off + 16 * min(rows, 0x1C0)]: copies_ok = False
+    for k in range(npt):
+        pb, _, sc, _ = struct.unpack_from('>BBHH', df, bo + 8 + 12 * nb + 8 * k)
+        if pb not in ents and pb != 0: continue
+        want_row = c.read_bytes(tab_at(pb) + 16 * sc, 16)
+        for b in [0] + [x for x in ents if x]:
+            if c.read_bytes(tab_at(b) + 16 * (0x1C0 + k), 16) != want_row: rows_ok = False
+        n_ += 1
+    ok(rows_ok and copies_ok and n_ > 0, f'portal rows: {n_} portals, banks {sorted(ents)}: tables copied {copies_ok}, '
+                                         f'rows at the portal numbers = the targets\' rows {rows_ok}')
+
+# 13c. a mixed monster bank's origins (build 78, cart/banks.c mon_origin; tools/monsters/mixbank.py): bank data
+#      version 12, +0x50: {u8 scenario bank, u8 id} per id, 0xFF = none; other banks: (bank, id)
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+if bo:
+    bd_ = bytearray(0x60); bd_[0:4] = b'SF3B'; struct.pack_into('>II', bd_, 4, 12, 3); struct.pack_into('>I', bd_, 0x50, 0x54)
+    bd_[0x54:0x5A] = bytes([1, 0x6A, 0xFF, 0xFF, 2, 0xBB])
+    c.write_bytes(0x02740000, bytes(bd_)); c.wb(0x02401000 + 0x6000, 4)
+    got = [c.call(csym['mon_origin'], i) & 0xFFFFFFFF for i in range(4)]
+    c.wb(0x02401000 + 0x6000, 2); own = c.call(csym['mon_origin'], 0x91) & 0xFFFFFFFF
+    c.wb(0x02401000 + 0x6000, 0)
+    ok(got == [0x16A, 0xFFFFFFFF, 0x2BB, 0xFFFFFFFF] and own == 0x291,
+       f'monster origins: mixed bank ids 0-3 -> {[hex(x) for x in got]} (S1 Titan, none, S2 0xBB, past the count); bank 2 id 0x91 -> {own:#x}')
 
 # 14. ported scenes' force lists (build 23, cart/hooks.s port_enum): thunk entry 6 lists at most 60
 #     members into the scene's 120-byte buffer (S2 HQs, churches and battles list the force on the stack)

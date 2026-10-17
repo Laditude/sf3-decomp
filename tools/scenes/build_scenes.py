@@ -233,13 +233,34 @@ def char_sprites(name, codes, s3, chr_size):
                      f'(0x{dest:06X}..0x{SPRITE_LIMIT:06X}); place fewer characters')
 
 
-def build_one(sdir, cfg, src, s3, rep):
-    """one scene on a room of `src` (S3Source for bank 0, PortSource for banks 1-3)"""
-    name = os.path.basename(sdir)
+def scene_range(name, cfg, bank, src):
+    """the scene's number in its bank, checked: bank 0 from 170, a scenario bank past its ported rows, a mixed
+    bank (4, 5: rows of compiled scenes only) any below the portals"""
     scene_no = num(cfg['scene']) if 'scene' in cfg else num((cfg.get('rows') or [{}])[0].get('scene', 0))
-    if src.bank and cfg.get('rows'): raise SystemExit(f'{name}: "rows" (rooms with their own doors) are bank 0 only')
-    if src.bank and not src.nrows() <= scene_no < 0x1C0:
-        raise SystemExit(f'{name}: bank {src.bank} has rows 0..{src.nrows() - 1}: a new scene takes {src.nrows()}..0x1BF')
+    if bank and cfg.get('rows'): raise SystemExit(f'{name}: "rows" (rooms with their own doors) are bank 0 only')
+    if bank in (1, 2, 3) and not src.nrows() <= scene_no < 0x1C0:
+        raise SystemExit(f'{name}: bank {bank} has rows 0..{src.nrows() - 1}: a new scene takes {src.nrows()}..0x1BF')
+    if bank >= 4 and not 0 <= scene_no < 0x1C0: raise SystemExit(f'{name}: scene {scene_no}: 0..0x1BF (0x1C0 on are portals)')
+    return scene_no
+
+
+NAMES = 0x648                       # monster names: message 0x648 + id (212 slots, to 0x71B)
+
+
+def bank_names(strings, names):
+    """a dialogue bank's strings with a mixed bank's monster names at 0x648 + id (the battle HUD, X013)"""
+    for i, codes in (names or {}).items():
+        if NAMES + i >= len(strings): raise SystemExit(f'monster {i:#x}: the dialogue bank has no name slot for it')
+        strings[NAMES + i] = list(codes) + [0]
+    return strings
+
+
+def build_one(sdir, cfg, src, s3, rep, bank=None, names=None):
+    """one scene on a room of `src` (S3Source for bank 0, PortSource for banks 1-3), in bank `bank` (default
+    the room's; a mixed bank's scenes take rooms of any bank, and its monster names)"""
+    name = os.path.basename(sdir)
+    bank = src.bank if bank is None else bank
+    scene_no = scene_range(name, cfg, bank, src)
     row = src.row(num(cfg['base']))
     x1 = bytearray(src.read(row['x1']))
     x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
@@ -287,7 +308,7 @@ def build_one(sdir, cfg, src, s3, rep):
     if first + len(msgs) > MSG_LIMIT:
         raise SystemExit(f'{name}: messages 0x{first:X}..0x{first + len(msgs) - 1:X} reach 0x{MSG_LIMIT:X}, where SF3X\'s '
                          f'virtual names start (the base room\'s bank has {MSG_LIMIT - first} free): fewer messages')
-    strings = [list(s) for s in x5.strings] + [list(c) for _, c in msgs]
+    strings = bank_names([list(s) for s in x5.strings], names) + [list(c) for _, c in msgs]
     x5data = x5lib.encode(strings, x5.font_base, x5.font_kanji, check=False)
     if len(x5data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{name}: dialogue bank too big ({len(x5data)} bytes)')
     # generated sources
@@ -384,12 +405,87 @@ def build_one(sdir, cfg, src, s3, rep):
                 (o, old, new, f'{name}: scene {sc} exit {ex} -> scene {num(r["scene"])} entry {num(l["door"])} '
                               f'(was {old & 0x1FF}.{old >> 27})'))
     rep += [f'  {fn} {o:#06x}: {c}' for fn, ps in patches.items() for o, old, new, c in ps]
-    rep.append(f'{name}: {BANK_NAMES[src.bank]} bank scene {scene_no} from row {cfg["base"]} ({src.name(row["x1"])}, {src.name(row["x5"])}); '
+    rep.append(f'{name}: {BANK_NAMES.get(bank, bank)} bank scene {scene_no} from {BANK_NAMES[src.bank]} row {cfg["base"]} ({src.name(row["x1"])}, {src.name(row["x5"])}); '
                f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
                f'{len(new_actors) + len(char_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
                + (f'character sprites at 0x{chars[0]:06X} (variant {chars[1]}, {chars[2]} bytes), ' if chars else '')
                + f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)')
     return row, bytes(x1), x5data, patches
+
+
+def battle_tables(x1):
+    """[(table index 1..5, file offset of the table)] of a battle scene: header slot 3 (0x0605E024) points at
+    P, P+0 at five placement-table pointers (docs/BATTLE_TABLES.md)"""
+    rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
+    p = rl(B + 0x24)
+    if not B <= p < B + len(x1): raise SystemExit('not a battle scene (header slot 3)')
+    q = rl(p)
+    return [(k + 1, rl(q + 4 * k) - B) for k in range(5) if rl(q + 4 * k)]
+
+
+TOKENS = {0x5B, 0xB7, 0xBC}         # placement tokens (guest character, X019's Ally Dragon and Monster)
+
+
+def build_battle(sdir, cfg, src, rep, bank, mb):
+    """a battle of a mixed bank on a battle of `src` (any bank): its placement tables' monsters become the
+    bank's (cfg "battle": "enemies" {base monster: bank monster} for every slot of that monster, "slots"
+    {"table:slot": bank monster}; other monsters must be in the bank), its sprite sheet holds their sets
+    (mixbank.MixBank.sheet), its dialogue bank the bank's monster names, its warp section the scene's
+    "links" ({door: exit (1 victory, 2 defeat, 62 retreat), to: [scene, entry]}) or the base's"""
+    name = os.path.basename(sdir)
+    scene_no = scene_range(name, cfg, bank, src)
+    bt = cfg['battle']
+    base_tag = BANK_NAMES[src.bank]
+    row = src.row(num(cfg['base']))
+    if not row['chp']: raise SystemExit(f'{name}: base row {cfg["base"]} is not a battle (no battle id)')
+    x1 = bytearray(src.read(row['x1']))
+    if struct.unpack_from('>I', x1, 0)[0] != 0xD001402B: raise SystemExit(f'{name}: base scene has no scene header')
+    cat = mb.cat[base_tag]
+
+    def base_id(k):
+        if re.fullmatch(r'(0x[0-9a-fA-F]+|\d+)', str(k)): return int(str(k), 0)
+        return mb.find(f'{base_tag}:{k}')[1]['id']
+    swap = {base_id(k): mb.id_of(v) for k, v in bt.get('enemies', {}).items()}
+    slots = {}
+    for k, v in bt.get('slots', {}).items():
+        t_, s_ = str(k).split(':'); slots[(int(t_), int(s_))] = mb.id_of(v)
+    ids, done, log = set(), set(), []
+    for t, off in battle_tables(x1):
+        n = struct.unpack_from('>h', x1, off)[0]
+        for i in range(n):
+            so = off + 0x0A + 0x34 * i
+            m = struct.unpack_from('>h', x1, so)[0]
+            if m < 0 or m in TOKENS: continue
+            if (t, i) in slots: new = slots[(t, i)]; done.add((t, i))
+            elif m in swap: new = swap[m]
+            else:
+                if (base_tag, m) not in mb.key:
+                    nm_ = cat[m]['name'] if m < len(cat) else '?'
+                    raise SystemExit(f'{name}: table {t} slot {i}: {base_tag} monster {m:#x} ({nm_}) is not in bank {bank}: '
+                                     f'add "{base_tag}:{m:#x}" to the bank\'s monsters, or replace it ("enemies" / "slots")')
+                new = mb.key[(base_tag, m)]
+            struct.pack_into('>h', x1, so, new); ids.add(new)
+            if new != m: log.append(f'{t}:{i} {m:#x}->{new:#x}')
+    for k in set(slots) - done: raise SystemExit(f'{name}: "slots" {k[0]}:{k[1]}: no monster slot there')
+    # the warp section under this scene's number
+    if cfg.get('links') is not None:
+        wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
+                                                      for l in cfg['links']) + struct.pack('>I', 0x1FF)
+    else:
+        wp = own_warps(x1, num(cfg['base']), scene_no)
+    end = (len(x1) + 3) & ~3
+    if B + end + len(wp) > LIMIT: raise SystemExit(f'{name}: no room for the warp table')
+    x1 += bytes(end - len(x1)) + wp
+    struct.pack_into('>I', x1, 0x18, B + end)
+    x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
+    x5data = x5lib.encode(bank_names([list(s) for s in x5.strings], mb.names()), x5.font_base, x5.font_kanji, check=False)
+    if len(x5data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{name}: dialogue bank too big ({len(x5data)} bytes)')
+    sheet = mb.sheet(src.read(row['chr']), base_tag, ids)
+    if len(sheet) > 0x80000: raise SystemExit(f'{name}: sprite sheet {len(sheet)} bytes (512 KB at most, cart/banks.c CHR_MAX)')
+    rep.append(f'{name}: bank {bank} battle {scene_no} on {base_tag} row {cfg["base"]} ({src.name(row["x1"])}, battle id '
+               f'{row["chp"]:#x}): monsters {", ".join(f"{i:#x}" for i in sorted(ids))}; {", ".join(log) or "no changes"}; '
+               f'sheet {src.size(row["chr"])} -> {len(sheet)} bytes')
+    return row, bytes(x1), x5data, sheet
 
 
 def spare(data, limit):
@@ -404,6 +500,7 @@ def main():
     ap.add_argument('out'); ap.add_argument('--base-count', type=int); ap.add_argument('--only')
     ap.add_argument('--scenes', default=os.path.join(ROOT, 'scenes')); ap.add_argument('--no-test', action='store_true')
     ap.add_argument('--port', action='append', default=[], help="a port's scenes.json (row mpd 'bankN:row')")
+    ap.add_argument('--banks', default=os.path.join(ROOT, 'scenes', 'banks'), help='mixed monster banks (*.json)')
     a = ap.parse_args()
     iso = Iso(x5lib.DISCS['S3']); files = list(iso.walk()); by = {e['dirindex']: e for e in files}
     x002e = next(e for e in files if e['name'] == 'X002.BIN'); x002 = iso.read(x002e['lba'], x002e['size'])
@@ -419,6 +516,22 @@ def main():
         for tag, fm in js_.get('file_maps', {}).items():   # a source disc's file ids -> the merged disc's
             fmaps[tag] = (fm, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(pj)))))
     extra_maps = {}                                 # 'TAG:NAME' -> (output file name, bytes): maps no port took
+    # mixed monster banks (scenes/banks/*.json, tools/monsters/mixbank.py): banks 4 and 5, monsters of any
+    # scenario; their scenes take rooms and battles of any bank ("from": the base row's bank)
+    mixed = {}
+    defs = sorted(f for f in os.listdir(a.banks) if f.endswith('.json')) if os.path.isdir(a.banks) else []
+    for f in defs:
+        d_ = json.load(open(os.path.join(a.banks, f), encoding='utf-8'))
+        if a.no_test and d_.get('test'): continue
+        if not mixed:
+            sys.path.insert(0, os.path.join(HERE, '..', 'monsters')); sys.path.insert(0, os.path.join(HERE, '..', 'port'))
+            import monsters as monlib, mixbank
+            work = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.port[0])))) if a.port else None
+            if not work: raise SystemExit(f'{f}: a mixed bank needs the ports (--port) for its monsters')
+            mw = monlib.Work(work); mcat = monlib.catalogue(mw)
+        mb = mixbank.MixBank(d_, mw, mcat, f)
+        if mb.bank in mixed: raise SystemExit(f'{f}: bank {mb.bank} is defined twice')
+        mixed[mb.bank] = mb
 
     def map_ref(v):
         """a map by name, 'S3:NAME.MPD' / 'S1:...' / 'S2:...' / 'PD:...': its merged-disc file id, or an
@@ -450,16 +563,30 @@ def main():
             r_ = map_ref(v)
             return fid[r_] if isinstance(r_, str) else r_
         return num(v)
-    built, rep, cfgs, dfr = [], [], {}, {}
+    built, rep, cfgs, dfr, battle_chr = [], [], {}, {}, {}
     for n in names:
         cfg = json.load(open(os.path.join(a.scenes, n, 'scene.json'), encoding='utf-8'))
         if a.no_test and cfg.get('test'): continue
         bank = num(cfg.get('bank', 0))
-        if bank not in sources: raise SystemExit(f'{n}: bank {bank} needs its port (--port WORK/port/<tag>bank/scenes.json)')
-        row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, sources[bank], sources[0], rep)
+        if bank >= 4:                                # a mixed bank's scene: on a room or battle of any bank
+            if bank not in mixed: raise SystemExit(f'{n}: bank {bank} has no definition in {a.banks}')
+            fb = cfg.get('from', 0)
+            fb = {v: k for k, v in BANK_NAMES.items()}.get(fb, fb) if isinstance(fb, str) and not fb.isdigit() else num(fb)
+            if fb not in sources: raise SystemExit(f'{n}: its base is in bank {fb}, which needs its port (--port)')
+            src = sources[fb]
+        elif bank not in sources: raise SystemExit(f'{n}: bank {bank} needs its port (--port WORK/port/<tag>bank/scenes.json)')
+        else: src = sources[bank]
+        chr_ = None
+        if cfg.get('battle') is not None:
+            if bank < 4: raise SystemExit(f'{n}: "battle" scenes belong to a mixed bank (4, 5)')
+            row, x1, x5, chr_ = build_battle(os.path.join(a.scenes, n), cfg, src, rep, bank, mixed[bank]); patches = {}
+        else:
+            row, x1, x5, patches = build_one(os.path.join(a.scenes, n), cfg, src, sources[0], rep, bank,
+                                             mixed[bank].names() if bank in mixed else None)
         sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
         if (bank, sc) in cfgs: raise SystemExit(f'{n}: bank {bank} scene {sc} is taken by another compiled scene')
         built.append((bank, sc, row, x1, x5)); cfgs[(bank, sc)] = cfg
+        if chr_ is not None: battle_chr[(bank, sc)] = chr_
         for fn, ps in patches.items(): dfr.setdefault(fn, []).extend(ps)
     mod = os.path.join(a.out, 'mod'); os.makedirs(mod, exist_ok=True)
     for f in os.listdir(mod): os.remove(os.path.join(mod, f))
@@ -471,7 +598,17 @@ def main():
         v = (cfg.get('row') or {}).get('mpd')
         if isinstance(v, str) and re.fullmatch(r'(S1|S2|S3|PD):\S+\.MPD', v): map_ref(v)
     for fn, data in extra_maps.values(): out_files[fn] = data
+    for (bank, sc), data in battle_chr.items(): out_files[f'_ZC{bank:X}{sc:03X}.CHR'] = data
+    for b_, mb in mixed.items():                     # the bank's sprite sets and figures; its data file (ids next)
+        out_files.update(mb.files()); out_files[mb.names_['data']] = b''
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
+    for b_, mb in mixed.items():
+        places = {}
+        for (bank, sc), cfg in cfgs.items():           # place names (save slots, the location banner)
+            if bank != b_: continue
+            if cfg.get('place'): places[sc] = x5lib.text_to_codes(cfg['place'])[:-1]
+        out_files[mb.names_['data']] = mb.data(fid, places)
+        rep += mb.report()
     for fn, data in out_files.items(): open(os.path.join(mod, fn), 'wb').write(data)
     for fn, ps in dfr.items():                   # edits of the game's own scene files (wizard DFR format)
         with open(os.path.join(mod, fn + '.DFR'), 'w', encoding='utf-8', newline='\r\n') as fo:
@@ -481,6 +618,7 @@ def main():
         cfg = cfgs[(bank, sc)]
         for rc in cfg.get('rows') or [dict(scene=sc)]:
             r = dict(row); r['x1'] = fid[fname('S', bank, sc)]; r['x5'] = fid[fname('T', bank, sc)]
+            if (bank, sc) in battle_chr: r['chr'] = fid[f'_ZC{bank:X}{sc:03X}.CHR']
             r.update({k: colval(k, v) for k, v in cfg.get('row', {}).items() if k in COLS and k not in ('x1', 'x5')})
             if 'of' in rc:                       # the room belongs to that scene: its location (no place banner,
                 hr = dict(zip(COLS, struct.unpack_from('>8H', x002, S3_TABLE + 16 * num(rc['of']))))   # no
@@ -491,8 +629,20 @@ def main():
             (rows if not bank else bank_rows.setdefault(str(bank), [])).append(out)
     rows.sort(key=lambda r: r['scene'])
     for v in bank_rows.values(): v.sort(key=lambda r: r['scene'])
-    # bank_rows: new rows of the ported banks' scene tables (patches/sf3x/build_sf3x.py merges them)
-    json.dump({'rows': rows, 'bank_rows': bank_rows}, open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
+    # mixed banks: their whole scene tables (rows of compiled scenes; numbers between them copy the first)
+    banks_out = {}
+    for b_, mb in mixed.items():
+        rs = {r['scene']: r for r in bank_rows.pop(str(b_), [])}
+        if not rs: raise SystemExit(f'bank {b_}: no scenes')
+        first = rs[min(rs)]
+        tab = [{k: v for k, v in (rs.get(i) or dict(first, note=f'(padding: scene {i} of bank {b_} is not defined)')).items()
+                if k != 'scene'} for i in range(max(rs) + 1)]
+        d_ = mb.defn
+        banks_out[str(b_)] = dict(rows=tab, data=fid[mb.names_['data']], name=d_.get('name', ''),
+                                  **{k: d_[k] for k in ('scenario', 'leader') if k in d_})
+    # bank_rows: new rows of the ported banks' scene tables; banks: the mixed banks' tables (patches/sf3x/build_sf3x.py)
+    json.dump({'rows': rows, 'bank_rows': bank_rows, 'banks': banks_out},
+              open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     print('\n'.join(rep)); print(f'{len(built)} scenes, files {", ".join(f"{k}={v}" for k, v in sorted(fid.items()))}')
 

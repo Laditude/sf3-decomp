@@ -1,0 +1,9 @@
+{
+  "note": "A room of the mixed monster bank 4 (scenes/banks/test_mixed.json): S3's scene 50 (the test save's room) as bank 4 scene 0, the bank's way in for tests: test portal 0x1CE comes here, a warp to scene 1 starts test_mixbattle (a portal straight into a battle runs the battle file as a room).",
+  "bank": 4,
+  "scene": 0,
+  "from": "S3",
+  "base": 50,
+  "test": true,
+  "place": "Mixed bank room"
+}

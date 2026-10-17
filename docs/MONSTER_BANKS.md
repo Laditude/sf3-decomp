@@ -147,3 +147,78 @@ bank 2 (S2) and bank 3 (PD) use their scenario's monsters.
 - **Open:** S2's hard-coded monster special cases (`S2_BATTLE_RULES.md`). Done since this list was
   written: battle 202's black screen (build 25, sprite sheet placement), portraits (build 29),
   combat models (build 35), combat floors (build 36).
+
+## Banks of mixed monsters (build 78, 17 Oct 2026)
+
+Question (Chris): how stable would it be to add the extra S1/S2 monsters to S3's own tables, which the
+synchronous campaign and the Gaiden chapters (models of all three scenarios) seem to need?
+
+- **Not S3's own tables.** A monster id is one byte; S3 uses 212 of them and its code treats about 45
+  specially (above), picks portraits by id (X017, 43 ids) and checks "effective against" lists by id
+  (X013, ~90 ids). The names are messages 0x648 + id in every dialogue bank, and past id 211 that range
+  is the specials' names. HUD figures and sprite sets have 192 indices. Adding monsters there means
+  relocating all of these for every S3 battle too.
+- **The synchronous campaign mostly doesn't need it.** Each scenario's battles run in that scenario's
+  bank with its full monster data (builds 23-36). Only battles that mix scenarios (the joint battles,
+  Gaiden chapters) need monsters from more than one.
+- **So: a bank whose monsters are picked from any scenario.** Banks 4 and 5 (cart/banks.c MAX_BANKS 6)
+  are built by the scene compiler from `scenes/banks/*.json` (`tools/monsters/mixbank.py`), in the
+  scenario banks' bank-data layout, so the machinery every S1/S2/PD battle already uses re-points the
+  engine at them at battle start. S3's battles keep their own data untouched. A Gaiden disc can be an S3
+  disc whose new game starts in such a bank (to do: a bank's new-game block, below).
+
+**The catalogue** (`tools/monsters/monsters.py WORK [--png]`, output in WORK/monsters): every monster of
+S3 (212), S1 (142), S2 (191) and the PD (212) with its stat record, name (and codes), sprite index, map
+sprite set (ENEMYS.CHP entry, or the battle sheets of its scenario that hold it: S1 has no ENEMYS.CHP),
+HUD figure, combat model (S3's model number or the port's carried file), battle music and S3 special-id
+note. S3 from the player's S3 disc; S1/S2/PD from the ports' bank data (the records and tables those
+banks' battles use on S3's engine) and the source discs' sprite files. The PD's X007 keeps its HUD and
+set tables 0x40 lower than S3's (0x0605CCA0 / 0x0605CFA0); the PD's ENEMY.CHP and ENEMYS.CHP differ from
+S3's. Checked: every catalogued set and figure decodes, with the sprite id of its index (HUD figures
+don't need it: S3's own Villager figure carries id 0x113).
+
+**Ids** (`mixbank.MixBank._assign_ids`): S3's monsters keep their ids (their special cases, portraits and
+categories are theirs); the PD's too (its engine is S3's) unless S3's take them; S1's and S2's keep
+theirs (as in their own banks, whose S3 lists apply by id today) unless the id is S3-special for another
+monster (S2's Succubus 0xBB, Thor 0x91: S3's Dark Staff and Bulzome ids); the rest take a free id in
+none of S3's lists. Ids stop at 0xD3: names are 0x648 + id.
+
+**Looks:** S3's keep S3's sprite index (S3's battle sheets and ENEMY.CHP figures fit as they are); a
+look identical to S3's set at the same index counts as S3's; others keep their index if free or take
+one. The bank's sprite-set file (`_ZE<bank>000.CHP`, ENEMYS.CHP's role: monsters scripts add) holds
+every look under its new sprite id; its HUD-figure file (`_ZF<bank>000.CHP`, sector bit 15 entries)
+the figures that aren't S3's (S1's own figures, S2's and the PD's). Carried model files (S1's
+converted ones, S2's, the PD's) become the bank's models from 0xD2 with their merged file ids.
+
+**Bank data version 12** (`_ZB<bank>000.BIN`, loaded to 0x02740000 / 0x02750000): version 11's blocks
+(stats, music pairs, alias, HUD and set tables, ENEMYS / own-figure file ids, model pairs and files,
+place names; faces, scenery and shops 0 = S3's) plus +0x50: each id's origin {u8 scenario bank, u8 id}
+(0xFF = none). `cart/banks.c mon_origin(id)` returns scenario bank << 8 | id for any bank, so rules a
+monster brings follow it: S1's Titan arms (`rules.c x013_after_hit`, was bank 1 and id 0x6A) and the
+S1/S2 exemption from S3's effect immunity ids (`battle.c x013_snapshot`, was banks 1-2).
+
+**Battle sheets:** a unit is drawn from its battle's sheet under 0xC8 + its sprite index. A mixed
+battle's sheet is its base battle's with the sets of monsters the bank shows another look at those
+indices taken out and the bank's sets for its monsters added (`tools/monsters/sets.py`: a set is
+relocatable, its scripts hold no offsets; every composed sheet is read back and compared).
+
+**Checked** (Beetle, unified106, `scenes/test_mixbattle`: S3's first battle with S1's Garosh and Sniper
+Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus): the engine words
+(X005 alias, X007 sets / HUD / ENEMYS file / music, X014 model pairs and model end 0x428) point at bank
+4's tables; the six units have their monster ids, origins and the records' HP (Succubus at its moved
+id 1, origin S2 0xBB); the map's status box names all six; Zeon fights with the PD's own model; AI vs AI
+16,000 frames, 9 combat scenes, no fault. test_states all passed (new: portal rows, monster origins).
+
+**Not done yet:**
+- Combat scenery for maps outside S3: a mixed bank uses S3's scenery table, so a battle on an S1/S2/PD
+  map gets S3's first record. Needs a scenery block merged from the source banks' records and their
+  background files (each bank has one background file).
+- X013's creature categories and X017's portraits for monsters that moved: they avoid those ids, so
+  they have none. A bank's own category lists and portrait list (X013 / X017 literals at battle start)
+  would give them their source's.
+- S2's hard-coded monster rules (`S2_BATTLE_RULES.md`) are keyed on bank 2; through `mon_origin` they
+  can follow S2's monsters like the Titan's.
+- A mixed bank's new game (bank data +0x48) for a Gaiden disc that starts in its bank, its battle ids
+  (battle-won flags 0x380 + id and the rounds table are shared by all banks; three ids are free), and
+  the scene editor's support for banks 4-5 (it lists their scenes; base rooms of another bank and
+  battles are to do).

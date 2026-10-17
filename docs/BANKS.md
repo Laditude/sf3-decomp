@@ -12,6 +12,7 @@ are immediates too. So each scenario keeps its numbers in a **bank**.
 | 1 | Scenario 1 | rows from `tools/port/port_scenes.py` (data file) |
 | 2 | Scenario 2 | rows from `tools/port/port_scenes.py` (data file), all 206 S2 scene numbers |
 | 3 | Premium Disc | rows from `tools/port/port_scenes.py` (data file) |
+| 4, 5 | mixed monster banks (build 78: Gaiden chapters, joint battles) | rows of compiled scenes only (`tools/scenes/build_scenes.py`, `scenes/banks/*.json`; `MONSTER_BANKS.md`) |
 
 ## How it works (`src/cart/banks.c`)
 
@@ -110,3 +111,22 @@ opening plays. Entered from bank 2, the ported S2 scenes run under their own S2 
   X007 per monster/party table and needs banking with the monster banks; 13 S2 sound-effect ids
   changed in S3 (listening pass, then rewrite at port time). Location ids need nothing more.
 - Debug mode's scene select and banner know bank 0 only.
+
+## Banks 4 and 5; portal rows (build 78)
+
+- **Banks 4 and 5** are mixed monster banks (`MONSTER_BANKS.md`). Their bank data loads to 0x02740000 and
+  0x02750000 at boot; their inactive flags, game-state bytes and resume points are kept at persistent
+  +0x4400 (2 x 512), +0x4800 (2 x 4) and +0x4808 (2 x 4), after the item counters (banks 0-3 stay where
+  builds 23-77 put them, so older saves read as before). Save slots name their places from virtual
+  messages 0x1B00 + 0x100 (bank - 4) + scene and their number "G1" / "G2" (`src/sf3x.c bank_place`,
+  `cart/save.c`).
+- **Portal rows.** X002's scene loop (0x0602CB2C) computes the row pointer from the scene number before it
+  calls the scene loader (slot 1, `scene_load`), which resolves portals; it then takes the battle id
+  (+0x18), map (+0x1A), column 6 (+0x103) and whether to load the battle or the room modules from that
+  row, which for a portal number lay past the table: a portal into a battle ran the battle file with the
+  room module (the PD battle portal 0x1C4 faulted at frame ~175), and a battle's exit through a portal ran
+  a room with the battle modules. At boot (`banks.c portal_rows`) the scenario banks' tables are copied to
+  the cart (0x02680000 + 0x2000 (bank - 1), 512 rows each) and every table, bank 0's cart table too, gets
+  at row 0x1C0 + k a copy of portal k's target row. `table_of(b)` is the copy. `emu/state_patch.py`
+  writes the same when it upgrades a state. Checked: test_states (portal rows), the PD battle portal and a
+  bank 4 battle's victory exit through portal 0x1C1 run without fault.

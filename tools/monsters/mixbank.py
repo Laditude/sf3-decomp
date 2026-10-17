@@ -1,0 +1,272 @@
+"""A monster bank put together from any scenario's monsters (docs/MONSTER_BANKS.md, "Banks of mixed
+monsters"): the bank data a scenario bank of its own (Gaiden chapters, mixed battles) needs for its battles,
+built from the catalogue (monsters.py) by tools/scenes/build_scenes.py.
+
+A definition (scenes/banks/<name>.json):
+  bank       4 or 5 (cart/banks.c MAX_BANKS)
+  name       for reports and the editor
+  scenario, leader   the bank's game-state bytes on its first entry (+0x101/+0x102, +0x100), as campaign.json
+             "banks"
+  monsters   ["S3:Demon Knight", "S1:Garosh", "S2:0x1D", {"monster": "PD:Dark Dragon", "id": "0x4C"}, ...]: a
+             monster by its scenario and name (a name several monsters share needs the id) or id
+
+Ids. A monster's id is one byte, and S3's code treats some ids specially (monsters.S3_SPECIAL), picks
+portraits by id (X017) and checks "effective against" lists by id (X013). So S3's monsters keep their own
+ids, the PD's too where S3 doesn't take them (its engine is S3's), and S1's and S2's theirs where free and
+not special to S3 (their own banks run them under those ids today); the rest take a free id in none of
+those lists. "id" forces one. Battles name their monsters as the definition does.
+
+Looks. A battle draws a unit with sprite id 0xC8 + its sprite index (the bank's alias maps the monster to
+it): S3's looks keep S3's index (S3's battle sheets and HUD figures then fit as they are), a look of
+another scenario identical to S3's at the same index counts as S3's, the others keep their own index if
+free or take a free one. The bank's sprite-set file holds every look (ENEMYS.CHP's role: monsters scripts
+add; the source of battle sheets); its HUD-figure file the figures S3's ENEMY.CHP lacks (HUD table entries
+with sector bit 15, cart/banks.c bank_hud_face).
+
+Bank data (cart/banks.c; port_scenes.py writes the scenario banks' in the same layout), version 12: as
+version 11 (stats, music, alias, HUD figures, sprite sets, file ids, combat-model pairs and files, place
+names; faces, scenery and shops left to S3's) plus +0x50: each id's origin {u8 scenario bank, u8 id}
+(0xFF 0xFF: none), for rules a monster brings from its own scenario.
+"""
+import struct, json, re
+import monsters as M
+import sets as S
+
+VERSION = 12
+HEAD = 0x54
+MAX_ID = 0xD3                      # names are messages 0x648 + id: S3's 212 slots end at 0x71B (special names follow)
+SHEET_OBJECTS = (0xBE, 0xBF)       # sprite indices of the battle sheets' common objects (ids 0x186, 0x187)
+TAG_RANK = {'S3': 0, 'PD': 1, 'S2': 2, 'S1': 2}
+
+
+def s3_id_lists(w):
+    """ids S3's engine keys portraits (X017 0x0608E8C8 groups) and creature checks (X013 lists) on"""
+    d, b = w.module('S3', 'X017'); o = 0x0608E8C8 - b; out = set()
+    while True:
+        v = struct.unpack_from('>h', d, o)[0]; o += 2
+        if v == -1: break
+        if v != 0x3E7: out.add(v)
+    d, b = w.module('S3', 'X013')
+    for a in (0x06086C98, 0x06086CB8, 0x06086CDC, 0x06086CF8):
+        o = a - b
+        while d[o]: out.add(d[o]); o += 1
+    return out
+
+
+class MixBank:
+    def __init__(self, defn, w, cat, origin=''):
+        self.defn, self.w, self.cat = defn, w, cat
+        self.bank = int(str(defn['bank']), 0)
+        if self.bank not in (4, 5): raise SystemExit(f'{origin}: bank {self.bank}: mixed banks are 4 and 5')
+        self.where = origin
+        self.notes = []
+        self._assign_ids()
+        self._assign_looks()
+
+    # ---- monsters and ids
+    def find(self, spec):
+        """(tag, catalogue record) of "TAG:Name" / "TAG:0xID" """
+        tag, _, key = str(spec).partition(':')
+        if tag not in self.cat: raise SystemExit(f'{self.where}: monster {spec!r}: scenario {tag!r} (S3, S1, S2, PD; S1/S2/PD need their port)')
+        ms = self.cat[tag]
+        if re.fullmatch(r'(0x[0-9a-fA-F]+|\d+)', key.strip()):
+            i = int(key, 0)
+            if not 0 <= i < len(ms): raise SystemExit(f'{self.where}: {spec}: {tag} has monsters 0..{len(ms) - 1:#x}')
+            return tag, ms[i]
+        hits = [m for m in ms if m['name'].lower() == key.strip().lower()]
+        if not hits: raise SystemExit(f'{self.where}: {spec}: no {tag} monster of that name')
+        if len(hits) > 1: raise SystemExit(f'{self.where}: {spec}: {len(hits)} {tag} monsters have that name '
+                                           f'({", ".join(hex(m["id"]) for m in hits)}): give the id')
+        return tag, hits[0]
+
+    def _assign_ids(self):
+        avoid = set(M.S3_SPECIAL) | s3_id_lists(self.w) | {0xFF}       # for monsters that move
+        s3name = {m['id']: m['name'].lower() for m in self.cat['S3']}
+        want = []
+        for k, it in enumerate(self.defn.get('monsters', [])):
+            spec = it['monster'] if isinstance(it, dict) else it
+            tag, m = self.find(spec)
+            force = int(str(it['id']), 0) if isinstance(it, dict) and 'id' in it else None
+            want.append((k, spec, tag, m, force))
+        self.by_id, self.key = {}, {}
+        seen = {}
+        for k, spec, tag, m, force in want:
+            if (tag, m['id']) in seen: raise SystemExit(f'{self.where}: {spec} is listed twice')
+            seen[(tag, m['id'])] = spec
+        # forced ids first, then S3's, the PD's, S1's and S2's own ids, then the rest anywhere free
+        order = sorted(want, key=lambda x: (x[4] is None, TAG_RANK[x[2]], x[0]))
+        later = []
+        for k, spec, tag, m, force in order:
+            i = force if force is not None else m['id']
+            # S1's and S2's own ids: as in their banks, unless S3's code treats the id specially for another monster
+            own_ok = force is not None or tag in ('S3', 'PD') or i not in M.S3_SPECIAL or s3name.get(i) == m['name'].lower()
+            if i > MAX_ID or i in self.by_id or not own_ok:
+                if force is not None: raise SystemExit(f'{self.where}: {spec}: id {i:#x} is taken or out of range')
+                if tag == 'S3': raise SystemExit(f'{self.where}: {spec}: S3 id {i:#x} is taken (S3 monsters keep their ids)')
+                later.append((k, spec, tag, m)); continue
+            self.by_id[i] = (tag, m, spec)
+        for k, spec, tag, m in later:
+            i = next((i for i in range(1, MAX_ID + 1) if i not in self.by_id and i not in avoid), None)
+            if i is None: raise SystemExit(f'{self.where}: no free monster id for {spec}')
+            self.by_id[i] = (tag, m, spec)
+        for i, (tag, m, spec) in self.by_id.items():
+            self.key[spec] = i; self.key[(tag, m['id'])] = i
+        self.n = max(self.by_id) + 1 if self.by_id else 1
+
+    def id_of(self, spec):
+        """the bank's id of a monster as the definition (or a battle) names it"""
+        if spec in self.key: return self.key[spec]
+        tag, m = self.find(spec)
+        if (tag, m['id']) not in self.key: raise SystemExit(f'{self.where}: {spec} is not in bank {self.bank}\'s monsters')
+        return self.key[(tag, m['id'])]
+
+    # ---- looks
+    def _set_of(self, tag, m):
+        """the monster's map sprite set (sets.cut form), or None"""
+        if 'set' in m and m['set']['size'] > 32:
+            return S.cut(M.part_bytes(self.w, m['set']))
+        if m['sheets']:
+            return S.cut(M.sheet_bytes(self.w, M.BANK_OF[tag], m['sheets'][0]), M.SPRITE_ID + m['sprite'])
+        return None
+
+    def _assign_looks(self):
+        s3 = {m['sprite']: m for m in self.cat['S3']}
+        looks = {}                         # look key -> {set, hud part, index}
+        self.look_of = {}
+        for i, (tag, m, spec) in sorted(self.by_id.items()):
+            st = self._set_of(tag, m)
+            key = ('S3', m['sprite']) if tag == 'S3' else (tag, m['sprite'])
+            if tag != 'S3' and st is not None and m['sprite'] in s3:
+                s3st = self._set_of('S3', s3[m['sprite']]) if 'set' in s3[m['sprite']] else None
+                if s3st is not None and S.same(st, s3st): key = ('S3', m['sprite'])
+            if key not in looks:
+                hud = m.get('hud')
+                if key[0] == 'S3' and tag != 'S3' and hud and m['sprite'] in s3 and s3[m['sprite']].get('hud')                         and M.part_bytes(self.w, hud) == M.part_bytes(self.w, s3[m['sprite']]['hud']):
+                    hud = s3[m['sprite']]['hud']               # the same figure as S3's: S3's file
+                looks[key] = {'set': st, 'hud': hud, 'src': m['sprite'], 'who': spec}
+            self.look_of[i] = key
+        used, self.index = set(SHEET_OBJECTS), {}
+        for key in sorted(looks, key=lambda k: k[0] != 'S3'):
+            src = looks[key]['src']
+            if key[0] == 'S3' or (src < M.SPRITES and src not in used): ix = src
+            else:
+                ix = next((x for x in range(1, M.SPRITES) if x not in used), None)
+                if ix is None: raise SystemExit(f'{self.where}: more than {M.SPRITES - 3} looks')
+            if ix in used and key[0] == 'S3': raise SystemExit(f'{self.where}: sprite index {ix:#x} twice')
+            used.add(ix); self.index[key] = ix
+        self.looks = looks
+
+    def sprite(self, i): return self.index[self.look_of[i]]
+
+    # ---- files
+    def files(self):
+        """{name: bytes}: the bank's sprite sets (ENEMYS.CHP's role) and HUD figures S3's ENEMY.CHP lacks"""
+        b = self.bank
+        sets_f, huds_f = bytearray(), bytearray()
+        self.sets_tab, self.hud_tab = bytearray(4 * M.SPRITES), bytearray(4 * M.SPRITES)
+        for key, lk in sorted(self.looks.items(), key=lambda kv: self.index[kv[0]]):
+            ix = self.index[key]
+            if lk['set'] is not None:
+                chunk = S.compose([(M.SPRITE_ID + ix, lk['set'])])
+                struct.pack_into('>HH', self.sets_tab, 4 * ix, len(sets_f) // 0x800, len(chunk) // 16)
+                sets_f += chunk + bytes(-len(chunk) % 0x800)
+            h = lk['hud']
+            if not h: continue
+            if h.get('disc') == 'S3' and h.get('file') == 'ENEMY.CHP':        # S3's own figure: S3's file
+                struct.pack_into('>HH', self.hud_tab, 4 * ix, h['off'] // 0x800, h['size'] // 16)
+            else:
+                fig = M.part_bytes(self.w, h)
+                struct.pack_into('>HH', self.hud_tab, 4 * ix, 0x8000 | len(huds_f) // 0x800, (len(fig) + 15) // 16)
+                huds_f += fig + bytes(-len(fig) % 0x800)
+        self.names_ = {'sets': f'_ZE{b:X}000.CHP', 'huds': f'_ZF{b:X}000.CHP', 'data': f'_ZB{b:X}000.BIN'}
+        out = {self.names_['sets']: bytes(sets_f)}
+        if huds_f: out[self.names_['huds']] = bytes(huds_f)
+        return out
+
+    def names(self):
+        """{id: name codes} for the bank's dialogue banks (message 0x648 + id)"""
+        return {i: m['name_codes'] for i, (tag, m, spec) in self.by_id.items()}
+
+    def data(self, fid, places=None):
+        """the bank data file; fid: the merged disc's ids of the files (build_scenes' fid map)"""
+        n = self.n
+        recs = bytearray(M.REC * n)
+        for i, (tag, m, spec) in self.by_id.items(): recs[M.REC * i:M.REC * (i + 1)] = bytes.fromhex(m['stats'])
+        music = b''.join(bytes([i, m['music']]) for i, (tag, m, spec) in sorted(self.by_id.items())
+                         if m['music'] != M.MUSIC_DEFAULT) + bytes([0xFF, 0])
+        alias = b''.join(bytes([i, self.sprite(i)]) for i in sorted(self.by_id) if self.sprite(i) != i) + bytes([0xFF, 0])
+        own, pairs = [], []
+        for i, (tag, m, spec) in sorted(self.by_id.items()):
+            mf = m.get('model_file') or {}
+            if 'fid' in mf:                               # a model file a port carries (past S3's 0xD2)
+                if mf['fid'] not in own: own.append(mf['fid'])
+                mm = M.S3_MODELS_N + own.index(mf['fid'])
+            else: mm = m['model']
+            if mm > 0xFF: raise SystemExit(f'{self.where}: model {mm:#x}: more than {0x100 - M.S3_MODELS_N} carried models')
+            if mm != i: pairs.append(bytes([i, mm]))
+        models = b''.join(pairs) + bytes([0xFF, 0])
+        mfiles = struct.pack('>HH', M.S3_MODELS_N, len(own)) + b''.join(struct.pack('>H', f) for f in own) if own else b''
+        origin = bytearray([0xFF] * (2 * n))
+        for i, (tag, m, spec) in self.by_id.items(): origin[2 * i:2 * i + 2] = bytes([M.BANK_OF[tag], m['id']])
+        body = bytearray()
+        def put(blob):
+            nonlocal body
+            body += bytes(-(HEAD + len(body)) % 4)
+            at = HEAD + len(body); body += blob; return at
+        o_stats = put(bytes(recs)); o_music = put(music); o_alias = put(alias)
+        o_hud = put(bytes(self.hud_tab)); o_sets = put(bytes(self.sets_tab))
+        o_models = put(models); o_mfiles = put(mfiles) if own else 0
+        o_places = 0
+        if places:
+            rows = max(places) + 1
+            pt, ps = struct.pack('>H', rows), b''
+            for r in range(rows):
+                c = places.get(r)
+                pt += struct.pack('>H', 2 + 2 * rows + len(ps) if c else 0)
+                if c: ps += b''.join(struct.pack('>H', x) for x in list(c) + [0])
+            o_places = put(pt + ps)
+        o_origin = put(bytes(origin))
+        body += bytes(-(HEAD + len(body)) % 4)
+        hud_fid = fid.get(self.names_['huds'], 0)
+        sets_fid = fid[self.names_['sets']]
+        hdr = struct.pack('>IIIIIII', VERSION, n, o_stats, o_music, o_alias, o_hud, o_sets)
+        hdr += struct.pack('>HHHH', 0, sets_fid, sets_fid, hud_fid)
+        hdr += struct.pack('>IIIIIIIIIII', 0, 0, 0, 0, 0, o_models, o_mfiles, 0, 0, o_places, o_origin)
+        out = b'SF3B' + hdr + bytes(body)
+        assert len(b'SF3B' + hdr) == HEAD
+        if len(out) > 0x10000: raise SystemExit(f'{self.where}: bank data {len(out)} bytes (64 KB a bank)')
+        return out
+
+    # ---- battles
+    def sheet(self, base, base_tag, ids):
+        """a battle's sprite sheet: the base battle's (scenario base_tag) with the bank's sets for monsters
+        `ids` under their sprite ids; the base's monster sets whose index this bank gives another look go"""
+        keep = []
+        at_index = {v: k for k, v in self.index.items()}
+        for e in M.chpset.entries(base):
+            ix = e['id'] - M.SPRITE_ID
+            if 0 <= ix < M.SPRITES and ix not in SHEET_OBJECTS and ix in at_index:
+                base_key = ('S3', ix) if base_tag == 'S3' else (base_tag, ix)
+                if at_index[ix] != base_key: continue        # the bank shows another look there
+            keep.append((e['id'], S.cut(base, e['id'])))
+        have = {sid for sid, _ in keep}
+        for i in sorted(set(ids)):
+            lk = self.looks[self.look_of[i]]; sid = M.SPRITE_ID + self.sprite(i)
+            if sid in have: continue
+            if lk['set'] is None:                      # as in its own battles (S1's Titan, statues: part of the map)
+                self.notes.append(f'{lk["who"]}: no map sprite set (none in its scenario either)'); continue
+            keep.append((sid, lk['set'])); have.add(sid)
+        out = S.compose(keep)
+        S.check(out, keep)
+        return out
+
+    def report(self):
+        lines = [f'bank {self.bank} ({self.defn.get("name", "")}): {len(self.by_id)} monsters, ids 0..{self.n - 1:#x}, '
+                 f'{len(self.looks)} looks']
+        for i, (tag, m, spec) in sorted(self.by_id.items()):
+            key = self.look_of[i]
+            lines.append(f'  {i:#04x} {m["name"]} ({tag} {m["id"]:#04x}): sprite {self.sprite(i):#04x}'
+                         + (' (S3 look)' if key[0] == 'S3' and tag != 'S3' else '')
+                         + (', figure ' + ('S3' if (m.get('hud') or {}).get('disc') == 'S3' else 'own') if m.get('hud') else ', no figure')
+                         + f', model {m["model"]:#x}' + (' (carried file)' if 'fid' in (m.get('model_file') or {}) else ''))
+        return lines + ['  ' + x for x in dict.fromkeys(self.notes)]
