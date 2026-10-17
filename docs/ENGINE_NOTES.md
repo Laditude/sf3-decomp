@@ -584,6 +584,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   S2's Saraband Prison (battle 21's map S_ROYA.MPD, field scene 157 X1S_ROYA) has two exit cells,
   door 1 (28,31) and door 2 (36,43), with arrival points 1 (880,1008) and 2 (1200,1392) beside them.
   SF3Sync's prison room: `scenes/hq_prison`.
+- (data, 17 Oct 2026) **Facing angles.** Actor and arrival angles (u16, 0x10000 = 360 degrees): 0 faces +z,
+  0x4000 +x, 0x8000 -z, 0xC000 -x. Checked on S3's field rooms: of 125 arrival points (X1 header slot 4)
+  next to an exit cell of the map's event grid, 95 face straight away from it (0x8000 with the door at
+  +z 28, 0xC000 door +x 25, 0 door -z 21, 0x4000 door -x 21; the other 30 are 0x8000 beside a door at
+  +-x). The screenplay's north / east / south / west are +z / +x / -z / -x (`tools/scenes/screenplay.py`;
+  the editor's map draws +z up).
 - (code, build 63) **Item stat pairs and placement.** X002's stat recompute (0x0602AB00) walks an item's
   four (stat type, value) pairs through a jump table for types 0-21 (0x0602AC1E; 1-3 add to attack,
   defence, agility; 0x11 weapon spell, 0x12 weapon special) and skips higher types. No S3 item raises
@@ -797,6 +803,20 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (X006 0x06044308, base 0x060A0000 when chunk 2 is empty), and the chunk directory pointer is
   0x060486F0. Model entries are 60 bytes: 8 PDATA pointers chosen by distance, then position (+0x20),
   angles, scale, +0x38, flags +0x3A (X006 0x06044C78 loop).
+- (data + SF3Lib, 17 Oct 2026, agent; `tools/mpd/mpd_render.py`) **MPD layout for a top-down render**,
+  checked on all 341 maps of the four discs (S3 98, S2 119, S1 109, PD 15): world x, z in map units (32
+  a cell, 0..2048), height up-positive (heightmap byte / 16 = cells). Model records hold the **negated**
+  world position (-x, -height, -z) (SF3Lib Tile.cs). The event grid is SF3Lib's "EventIDRows" at chunk 5
+  +0x6000 (this file's 0x060B8000); bytes also have types 0 (with an id), 4 and 6, not described above.
+  Collision walls (points and lines) are in the model chunk's header. Surface tiles: unrotated, a
+  texture's top edge is on the high-z side; rotation 1 = 90 degrees anticlockwise, 2 = 180, 3 = 90
+  clockwise, then the flips (S3/PD only; rotated tiles occur only on maps with header byte 1 bit 0x02).
+  Still maps (rooms, towns) have no surface tiles: their floor is the scroll plane (flag 0x0400 repeated
+  / 0x1000 tiled). Disagreements with SF3Lib to check: it calls byte 1 bit 0x02 "has surface texture
+  rotation" (setter inverted; this file: S3 per-vertex light) and applies rotation by scenario; it reads
+  S1's word bit 0x2000 as a skybox (S1's X006 never tests byte 0 bit 0x20); it reads word 7 (+0x1C) as a
+  gradient table (S2+) and puts the 8-bit palette-3 texture list at word 18 (+0x48), where this file
+  says word 7's list.
 - (verified) **Map light ramp**: header word 1 points at 32 colours (the Gouraud ramp, e.g. 0x1D07 …
   0x5AF6 grey); X006 copies it to 0x060488D6 (S1 0x0604A1F0) scaled by slot 13's factor and writes
   it to VDP1 (0x25C7FF00); map polygons are RGB textures with Gouraud shading from it. **S3 adds a
@@ -1082,8 +1102,8 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   EXP/gold check only that the caster is a party id. Hitting units 0, 20, 31 or 7 to 0 HP loses the
   battle (0x0605ACA8). **Tremor / Rockfall** hit everyone only through scene hooks keyed on unit ids:
   X1BTL331 stub 19 0x06060ACC (spell 49, targets 0x06060E60 within 1-3 of the caster, every side) and
-  stub 29 0x06060CBC (max range 9); X1BTL309 stubs 29/30 for units 0x84-0x86. A ported S1/S2 Golem needs
-  its scene to supply the same hook.
+  stub 29 0x06060CBC (max range 9); X1BTL309 stubs 29/30 for units 0x84-0x86. S1's Lookover Wall
+  scene supplies the same hooks (below); its port broke one call.
 - (code, 16 Oct 2026; build 73) **Spell presentation, after-hit statuses, Drain levels 3-4**:
   * Cast and item set-up (0x06083D7C / 0x06083F64) compute an **effect code** with 0x06083D14 ->
     0x06086978({spell, level}): the 45-row table X013 0x06087A58 {spell, level, u16 code}, else level << 8
@@ -1116,12 +1136,31 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   * **S3 bug: *Meat (0x2B) heals nothing.** Delicious Meat ('Restores 5 HP, Ogres love it!') casts it;
     0x06084804 computes the amount but 0x0608495C's apply list has no 0x2B, so only EXP is given
     (Beetle, unified92: HP unchanged; Heal +13). Build 74 makes it behave as *Heal (0x16): +5.
-  * **S1's Lookover Wall Golem** (S1 battle X1BTL123, scene 28 of the S1 bank; monster 0x1F at 19,55)
-    has its own scene code building spell 49/50 casts (0x06060C66, 0x06060D00, 0x06060F9A). Ported onto
-    the S3 engine with S3's records (range 0x99 / 0x88), its Tremor hit one unit or none in 4 casts
-    (AI vs AI, unified94, 40000 frames; once its own ally): not every unit, as in S1. Re-run on unified97
-    with the cart's spell block in place (state_patch.upgrade did not copy it before build 76): the same.
-    To fix.
+  * **S1's Lookover Wall Golem** (S1 battle X1BTL123, scene 28 of the S1 bank; monster 0x1F at 19,55,
+    unit 0x80) is driven by its scene (agent read 17 Oct 2026; addresses in the ported layout, S1's own
+    run + 0xF1C): stub 19 (0x0605F4F4) calls golem_act 0x06060CB4 for unit 0x80, stubs 29 / 30
+    (0x0605F564 / 0x0605F670) give the range and area lists from a mode in flags 0x24A-0x24D (cleared by
+    stub 27). golem_act keeps a counter at record(0x80) + 2 (zeroed by monster_init; no engine reader):
+    0 Tremor L1, 1 Tremor L2 (power 12), 2 Rockfall L1 (power 20), then 0 again: **Rockfall every third
+    Golem turn**. The Golem doesn't move (ctx -1, -1). Tremor: every unit in the 5 x 9 box x-2..x+2,
+    y-4..y+4 around it, any side but 3 (its own allies too), not itself. Rockfall: three 3 x 25 strips
+    north of it (x-2..x, x-1..x+1, x..x+2 over y-26..y-2); among strips holding a unit, those with a
+    force member are preferred, one at random; no unit in any strip -> wait (act 99). The act list is
+    the hit list (X013 doesn't recompute it; act layout {kind, spell, level, count, ids, -1} is the same
+    in S1 and S3, and S3's records' range 0x99 / 0x88 and area 1 aren't used for it).
+    **The port's bug:** the collector (0x06061A14; unreferenced twin 0x06061B70) calls S1 X012 slot 57,
+    occ_build(unit, 3) (S3 slot 55, 0x06070294), which the automatic pairing left unpaired; retarget
+    only assumed X012 in that function, and translate() took X022's reading of slot 57 (-> 74), which in
+    battle is X012 74 block_hostiles. The occupancy map stayed empty, every list came out empty and
+    Tremor hit nobody (X013's count-0 exit 0x06083E94; the 0-1 units seen in unified94 aren't explained
+    by the scripted path). The same broke S1 X1BTL128 (Titan's X-Laser / *Hammer / *Boomerang lists),
+    S1 106 / 111 / 112 (slot 41 approach-attack read as S3 49, slot 52 as S3 60) and S2 X1BTL217 (S2 slot
+    55 occ_build read as X022 55 -> X012 70 monster_init: each scripted Electric Discharge reloaded its
+    caster as monster 3). Fixed 17 Oct 2026 by hand pairings (`tools/port/xlate.py MANUAL_SRC`: S1 41 ->
+    39, 52 -> 50, 57 -> 55; S2 50, 55); the regenerated ports differ from the old in exactly those 11
+    words. Leaving such slots unmapped instead (no X022 fallback) broke S1 X1BTL102, whose slot-24 call is
+    X022's: the fallback stays, unpaired X012 slots used in battle code get hand pairings. S1's X013
+    doesn't split X-Laser's damage (S3's 0x06084228 list 0x060871EC does).
 - (code, agent read 16 Oct 2026) **Summon creatures are X8 combat models.** A summon's EFFECT.BIN block swaps
   the caster's combatant (side 0) for the creature through X014's own loader: library save 0x06048FC8,
   X014 export 0 (0x06094854) preload, export 37 (0x06089758) free, export 36 (0x060896F4 -> 0x060948CC)
