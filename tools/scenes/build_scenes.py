@@ -331,6 +331,10 @@ def build_one(sdir, cfg, src, s3, rep):
                 for l in r['links']: wp += struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
             wp += struct.pack('>I', 0x1FF)
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
+        elif cfg.get('links') is not None:       # its own doors ("links": [{door, to: [scene, entry]}])
+            wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
+                                                          for l in cfg['links']) + struct.pack('>I', 0x1FF)
+            g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
         else:                                    # the base room's doors, under this scene's number
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(own_warps(x1, num(cfg['base']), scene_no)), '};']
         if cfg.get('on_enter') or chars:         # header slot 5 (scene start): the base's, then ours

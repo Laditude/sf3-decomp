@@ -29,6 +29,7 @@ room, previews them on a timeline and plays them in the emulator.
 | `actors` | NPCs to add: `name`, `sprite` (a sprite id from the room's sheet, e.g. one of the base NPCs'), `x`, `y`, `z` (16.16 fixed: `0x02700000` = 624 units; a map cell is 32 units), `angle` (`0x4000` = 90°), `script` (`"base"` = the base NPCs' idle script) |
 | `talk` | `{actor, call}`: talking to the actor runs the C function `call` |
 | `on_enter` | a C function run when the scene starts (after the base scene's own start event) |
+| `links` | the scene's own doors: `[{door, to: [scene, entry]}]` (its warp section; without it the scene takes its room's) |
 | `row` | overrides for the scene row: `location` (decides the place-name banner), `music`, … |
 | `text` | the dialogue file (default `text.txt`) |
 | `sources` | the C files |

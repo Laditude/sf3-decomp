@@ -60,7 +60,7 @@ async function openScene(name) {
   S.leader = S.base.leader; if ($('leaderPick').options.length) $('leaderPick').value = S.leader;
   S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
   fillEntries();
-  S.map = await api(`/api/map/${S.bank}/${S.config.base}`);
+  S.map = await loadSceneMap();
   await loadMapImages();
   S.dirty = false;
   renderHighlight();
@@ -70,7 +70,22 @@ async function openScene(name) {
   status(`${name}: ${BANKS[S.bank]} scene ${S.config.scene} on row ${S.config.base} (${S.base.x1})`);
 }
 
+// the scene's map: its row "mpd" override (a file id, or 'bankN:row'), else its room's
+function loadSceneMap() {
+  const ov = S.config.row && S.config.row.mpd;
+  return ov !== undefined && ov !== null && ov !== '' ? api('/api/mapref?ref=' + encodeURIComponent(ov)) : api(`/api/map/${S.bank}/${S.config.base}`);
+}
+
+// arrival points: the scene's own (scene.json "entries", world units) when it has them, else its room's
+const ownEntries = () => Array.isArray(S.config.entries);
+function syncEntries() {
+  if (!ownEntries()) return;
+  S.base.entries = S.config.entries.map((e) => ({ id: parseNum(e.id), x: parseNum(e.x) / UNIT - 0.5, y: parseNum(e.y || 0),
+    z: parseNum(e.z) / UNIT - 0.5, angle: parseNum(e.angle || 0), own: true }));
+}
+
 function fillEntries() {
+  syncEntries();
   const sel = $('entryPick');
   sel.innerHTML = '';
   for (const e of S.base.entries) {
@@ -550,6 +565,7 @@ function drawMap() {
   // arrival points
   if ($('layEntries').checked) for (const e of S.base.entries) {
     const [sx, sy] = cellScreen(e.x, e.z);
+    if (S.selEntry === e.id && e.own) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, 13, 0, 7); c.stroke(); }
     c.fillStyle = +e.id === +S.entry ? 'rgba(111,208,140,.95)' : 'rgba(111,208,140,.5)';
     c.beginPath(); c.moveTo(sx, sy - 9); c.lineTo(sx + 8, sy + 6); c.lineTo(sx - 8, sy + 6); c.closePath(); c.fill();
     c.fillStyle = '#d8ffe4'; c.font = '10px sans-serif'; c.textAlign = 'left'; c.fillText('E' + e.id, sx + 9, sy + 4);
@@ -652,6 +668,14 @@ map.addEventListener('wheel', (e) => {
   drawMap();
 }, { passive: false });
 
+function entryAt(sx, sy) {
+  for (const e of S.base.entries) {
+    const [x, y] = cellScreen(e.x, e.z);
+    if (Math.hypot(x - sx, y - sy + 2) <= 11) return e.id;
+  }
+  return null;
+}
+
 function actorAt(sx, sy) {
   const k = keyAt(sx, sy);
   return k && k.startsWith('S:') ? (S.config.actors || []).findIndex((a) => 'S:' + a.name === k) : -1;
@@ -676,6 +700,9 @@ map.addEventListener('mousedown', (e) => {
   hideMenu();
   const k = keyAt(sx, sy);
   const i = actorAt(sx, sy);
+  const en = !k && ownEntries() && $('layEntries').checked ? entryAt(sx, sy) : null;
+  if (en !== null) { S.selEntry = en; S.sel = -1; inspector(); drag = { entry: en }; drawMap(); return; }
+  S.selEntry = null;
   if (k) { S.who = k; S.sel = i; inspector(); }
   if (i >= 0) drag = { actor: i };
   else drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py };
@@ -690,6 +717,12 @@ window.addEventListener('mousemove', (e) => {
   if (!drag) return;
   if (drag.pan) {
     S.view.px = drag.px - (e.clientX - drag.x) / S.view.zoom; S.view.py = drag.py - (e.clientY - drag.y) / S.view.zoom; drawMap();
+  } else if (drag.entry !== undefined) {
+    let [cx, cz] = imgToCell(...toImg(sx, sy));
+    if (!e.altKey) { cx = Math.round(cx * 2) / 2; cz = Math.round(cz * 2) / 2; }
+    const en = S.config.entries.find((x) => parseNum(x.id) === drag.entry);
+    en.x = Math.round((cx + 0.5) * UNIT); en.z = Math.round((cz + 0.5) * UNIT); S.dirty = true; drag.moved = true;
+    syncEntries(); rebuildSchedule(); inspector();
   } else if (drag.actor !== undefined) {
     let [cx, cz] = imgToCell(...toImg(sx, sy));
     if (!e.altKey) { cx = Math.round(cx * 2) / 2; cz = Math.round(cz * 2) / 2; }
@@ -715,6 +748,29 @@ const ANGLES = [['north', 0x0000], ['east', 0x4000], ['south', 0x8000], ['west',
 
 function inspector() {
   const box = $('inspector');
+  if (S.selEntry != null && ownEntries()) {
+    const en = S.config.entries.find((x) => parseNum(x.id) === S.selEntry);
+    if (en) {
+      const ang = parseNum(en.angle || 0);
+      box.innerHTML = `<span class="title">Arrival point</span>
+        <label>id <input id="eId" type="number" min="0" max="31" value="${parseNum(en.id)}" title="the entry number a door or 'go to scene ... entry N' uses"></label>
+        <label>X <input id="eX" type="number" step="0.5" value="${parseNum(en.x) / UNIT - 0.5}"></label>
+        <label>Z <input id="eZ" type="number" step="0.5" value="${parseNum(en.z) / UNIT - 0.5}"></label>
+        <label>facing <select id="eAng">${ANGLES.map(([n, v]) => `<option value="${v}" ${v === ang ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <button id="eDel">Remove</button>`;
+      const upd = () => {
+        en.id = +$('eId').value; en.x = Math.round((+$('eX').value + 0.5) * UNIT); en.z = Math.round((+$('eZ').value + 0.5) * UNIT);
+        en.angle = '0x' + (+$('eAng').value).toString(16).toUpperCase(); S.selEntry = en.id; S.dirty = true;
+        fillEntries(); rebuildSchedule(); renderSettings();
+      };
+      for (const id of ['eId', 'eX', 'eZ', 'eAng']) $(id).onchange = upd;
+      $('eDel').onclick = () => {
+        if (S.config.entries.length <= 1) { status('a scene needs one arrival point', 'err'); return; }
+        S.config.entries = S.config.entries.filter((x) => x !== en); S.selEntry = null; S.dirty = true; fillEntries(); inspector(); rebuildSchedule();
+      };
+      return;
+    }
+  }
   const a = (S.config.actors || [])[S.sel];
   if (!a && S.who === 'L') {
     const e = S.castById[S.leader];
@@ -762,6 +818,13 @@ function inspector() {
   $('iDel').onclick = () => { S.config.actors.splice(S.sel, 1); S.sel = -1; S.dirty = true; inspector(); scheduleParse(); };
 }
 
+$('btnAddEntry').onclick = () => {
+  if (!ownEntries()) { status('this scene uses its room\'s arrival points (a scene made on a map has its own)', 'err'); return; }
+  const [x, z] = S.lastCell || [S.base.entries[0].x + 1, S.base.entries[0].z];
+  let id = 1; while (S.config.entries.some((e) => parseNum(e.id) === id)) id++;
+  S.config.entries.push({ id, x: Math.round((x + 0.5) * UNIT), y: 0, z: Math.round((z + 0.5) * UNIT), angle: '0x8000' });
+  S.selEntry = id; S.dirty = true; fillEntries(); inspector(); rebuildSchedule(); renderSettings();
+};
 $('btnAddActor').onclick = () => {
   const [x, z] = S.lastCell || (S.base.entries[0] ? [S.base.entries[0].x, S.base.entries[0].z + 2] : [31, 31]);
   const npc = S.base.actors.find((a) => a.code > 59);
@@ -1450,6 +1513,7 @@ async function renderSettings() {
     <label>place</label><select id="sLoc"><option value="">the room's (location ${baseRow.location}: ${esc(locName(baseRow.location))})</option>
       ${locs.map((l) => `<option value="${l}" ${l === loc ? 'selected' : ''}>location ${l}: ${esc(locName(l))}</option>`).join('')}</select>
     <div class="hint">arriving from another place shows the place-name banner; the same place as the rooms around it shows none</div>
+    ${Array.isArray(c.links) ? doorRows(c) : ''}
     <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>
     <div class="hint">a detour into this scene (a bridging scene's) is test-only with it</div>
     <label></label><div><button id="sDelete" title="Moves the folder to WORK/editor_cache/trash and removes the detours into it">Delete this scene...</button></div>`;
@@ -1462,6 +1526,15 @@ async function renderSettings() {
     S.dirty = true; $('cfgOut').textContent = JSON.stringify(c, null, 2);
   };
   for (const id of ['sNote', 'sScene', 'sMusic', 'sLoc', 'sTest']) $(id).onchange = () => { set(); if (id === 'sScene') renderSettings(); };
+  for (const inp of document.querySelectorAll('[data-door]')) inp.onchange = () => {
+    const d = +inp.dataset.door;
+    const sc = $('dS' + d).value.trim(), en = $('dE' + d).value.trim();
+    c.links = c.links.filter((l) => parseNum(l.door) !== d);
+    if (sc !== '') c.links.push({ door: d, to: [parseNum(sc), parseNum(en || '0')] });
+    c.links.sort((a, b) => parseNum(a.door) - parseNum(b.door));
+    c.doors = c.links.map((l) => parseNum(l.door));
+    S.dirty = true; $('cfgOut').textContent = JSON.stringify(c, null, 2);
+  };
   $('sDelete').onclick = async () => {
     if (!confirm(`Delete scenes/${S.name}? The folder goes to the editor's trash (Work/editor_cache/trash) and detours into it are removed from campaign.json.`)) return;
     try {
@@ -1474,10 +1547,28 @@ async function renderSettings() {
     if (!confirm('Move the scene to another room? Its actors keep their cells, which may not fit the new map.')) { $('sBase').value = c.base; return; }
     c.base = +$('sBase').value; set();
     S.base = await api(`/api/base/${S.bank}/${c.base}`); fillEntries();
-    S.map = await api(`/api/map/${S.bank}/${c.base}`); await loadMapImages();
+    S.map = await loadSceneMap(); await loadMapImages();
     await reparse(); fitMap(); renderSettings();
     status(`room: ${BANKS[S.bank]} row ${c.base} (${S.base.x1})`);
   };
+}
+
+// a scene on a map: each exit of the map's event grid (type 1) and where it leads
+function doorRows(c) {
+  const g = S.map && S.map.available && S.map.grids;
+  const cells = {};
+  const ev = g && (g.field_event || g.event);
+  if (ev) for (let z = 0; z < ev.length; z++) for (let x = 0; x < ev[z].length; x++) {
+    const v = ev[z][x]; if (v >> 4 === 1) (cells[v & 15] = cells[v & 15] || []).push(`${x},${z}`);
+  }
+  const ids = Object.keys(cells).map(Number).sort((a, b) => a - b);
+  if (!ids.length) return `<label>doors</label><div class="dim">this map has no exit cells</div>`;
+  return `<label>doors</label><div class="dim">where each exit of the map leads: scene and entry (empty: nowhere)</div>` + ids.map((d) => {
+    const l = (c.links || []).find((x) => parseNum(x.door) === d);
+    return `<label>exit ${d}</label><div><input id="dS${d}" data-door="${d}" type="number" style="width:90px" placeholder="scene" value="${l ? parseNum(l.to[0]) : ''}">
+      entry <input id="dE${d}" data-door="${d}" type="number" style="width:70px" value="${l ? parseNum(l.to[1]) : ''}">
+      <span class="dim">cells ${cells[d].slice(0, 3).join(' ')}${cells[d].length > 3 ? ' ...' : ''}</span></div>`;
+  }).join('');
 }
 
 loadCast().catch((e) => status('cast: ' + e.message, 'err'));
