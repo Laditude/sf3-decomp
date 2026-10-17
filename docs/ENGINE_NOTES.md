@@ -617,6 +617,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (code + Beetle, 17 Oct 2026, agent read) **A scene number without a warp section keeps the player in
+  the room.** X002's exit resolver (0x0602C6F8) looks up the current scene's section of the scene file's
+  warp table (header slot 2); with none, r0 stays 0x3E7 and game state +0x10/+0x12 are unchanged, so a
+  door reloads the same scene. Compiled scenes at new numbers (170+) had no section of their own: since
+  17 Oct 2026 build_scenes copies the base room's section under the new number (play_demo, scene 190:
+  exit 5 -> scene 74 entry 5, checked in Beetle). Message ids from 0xB00 are SF3X virtual names
+  (`src/sf3x.c virtual_name`): a scene's messages must stay below (S3's banks leave a few hundred; build
+  check).
 - (data, 17 Oct 2026) **Facing angles.** Actor and arrival angles (u16, 0x10000 = 360 degrees): 0 faces +z,
   0x4000 +x, 0x8000 -z, 0xC000 -x. Checked on S3's field rooms: of 125 arrival points (X1 header slot 4)
   next to an exit cell of the map's event grid, 95 face straight away from it (0x8000 with the door at
