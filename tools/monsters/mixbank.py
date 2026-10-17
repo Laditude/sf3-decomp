@@ -32,7 +32,8 @@ version 11 (stats, music, alias, HUD figures, sprite sets, file ids, combat-mode
 names; faces, scenery and shops left to S3's) plus +0x50: each id's origin {u8 scenario bank, u8 id}
 (0xFF 0xFF: none), for rules a monster brings from its own scenario; +0x54: each scene's origin {u16 count,
 u8 scenario bank per scene number} (its base room's or battle's), for what the engine does for S1's and S2's
-own scene files (cart/banks.c scene_origin). +0x48: the new game, as the scenario
+own scene files (cart/banks.c scene_origin); +0x58: X013's four creature lists ("effective against": 0-ended id
+lists, X013 literals 0x06081918-0x06081924), each id in its source id's lists. +0x48: the new game, as the scenario
 banks' (version 10: {u16 scene, u16 entry, u8 joins, 3 x 0, ids padded to 4, 32-byte rows, 0xFF end}).
 
 Combat scenery (+0x38, cart/banks.c scenery): X014 picks a combat's stage and background by the battle map;
@@ -50,10 +51,23 @@ S3_X014 = 0x06088000               #   u16 mode, u16 flag, u16 -1}, key -1 ends;
 BG_ENTRY = 0x10000
 
 VERSION = 12
-HEAD = 0x58
+HEAD = 0x5C
 MAX_ID = 0xD3                      # names are messages 0x648 + id: S3's 212 slots end at 0x71B (special names follow)
 SHEET_OBJECTS = (0xBE, 0xBF)       # sprite indices of the battle sheets' common objects (ids 0x186, 0x187)
 TAG_RANK = {'S3': 0, 'PD': 1, 'S2': 2, 'S1': 2}
+
+
+X013_CATS = (0x06086CB8, 0x06086CDC, 0x06086CF8, 0x06086C98)   # in the order of X013's literals 0x06081918..24
+
+
+def s3_categories(w):
+    """S3's four X013 creature lists, as sets of ids"""
+    d, b = w.module('S3', 'X013'); out = []
+    for a in X013_CATS:
+        o, ids = a - b, set()
+        while d[o]: ids.add(d[o]); o += 1
+        out.append(ids)
+    return out
 
 
 def s3_id_lists(w):
@@ -344,6 +358,11 @@ class MixBank:
         body += bytes(-(HEAD + len(body)) % 4)
         o_scen = HEAD + len(body); body += self._scenery_block(o_scen, fid[self.names_['bgs']])
         ng = self.new_game(); o_ng = put(ng) if ng else 0
+        cats = s3_categories(self.w)                # each id in its source id's lists (as in its own bank)
+        lists = [bytes(sorted(i for i, (tag, m, spec) in self.by_id.items() if i and m['id'] in c)) + bytes(1) for c in cats]
+        offs, at = [], 8
+        for l in lists: offs.append(at); at += len(l)
+        o_cats = put(struct.pack('>4H', *offs) + b''.join(lists))
         o_sorg = 0
         if origins:
             n_ = max(origins) + 1
@@ -353,7 +372,7 @@ class MixBank:
         sets_fid = fid[self.names_['sets']]
         hdr = struct.pack('>IIIIIII', VERSION, n, o_stats, o_music, o_alias, o_hud, o_sets)
         hdr += struct.pack('>HHHH', 0, sets_fid, sets_fid, hud_fid)
-        hdr += struct.pack('>IIIIIIIIIIII', 0, 0, 0, 0, o_scen, o_models, o_mfiles, 0, o_ng, o_places, o_origin, o_sorg)
+        hdr += struct.pack('>IIIIIIIIIIIII', 0, 0, 0, 0, o_scen, o_models, o_mfiles, 0, o_ng, o_places, o_origin, o_sorg, o_cats)
         out = b'SF3B' + hdr + bytes(body)
         assert len(b'SF3B' + hdr) == HEAD
         if len(out) > 0x10000: raise SystemExit(f'{self.where}: bank data {len(out)} bytes (64 KB a bank)')

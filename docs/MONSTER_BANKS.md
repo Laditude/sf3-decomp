@@ -234,10 +234,15 @@ first battle -> victory -> battle on S1's battle 4 (S1's map, forest stage and s
 battle-won flags 0x51, 0x04, 0x27 set in bank 4; combat scenes in all three, no fault. test_states
 all passed.
 
+- **Creature categories** (X013's four "effective against" id lists, literals 0x06081918-0x06081924):
+  a mixed bank has its own lists (bank data +0x58), each id in its source id's lists, set at battle start
+  and at each combat (`banks.c bank_categories`). Checked: unified109, the bank's lists in all three
+  battles' combats (S3's Masked Pegasus and S1's Garosh keep their categories).
+
 **Not done yet:**
-- X013's creature categories and X017's portraits for monsters that moved: they avoid those ids, so
-  they have none. A bank's own category lists and portrait list (X013 / X017 literals at battle start)
-  would give them their source's.
+- X017's status-screen portraits by monster id: a moved monster shows none, and S1's/S2's monsters in
+  their own banks get S3's portrait list by id (`MONSTER_GRAPHICS_S2.md`: 30 S2 ids wrong). A
+  portrait list per bank (and the source's own FACE64M faces) would fix both.
 - S2's hard-coded monster rules (`S2_BATTLE_RULES.md`) are keyed on bank 2 or S2's scene files; through
   `mon_origin` they can follow S2's monsters like the Titan's.
 - Dialogue faces of S1/S2 scenes inside a mixed bank use S3's face table.
