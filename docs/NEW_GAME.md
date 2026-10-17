@@ -148,6 +148,34 @@ In SF3Sync every save is S3's type (SFORCE33, 0xF331), so the scenario comes fro
   from Chris's S1 save: Gabriel's lines, the save, the end logo, S3's title; then Continue on that
   record: S2's opening with Medion, Synbios's four still in force 1 at their S1 levels, 0x160 set.
 
+## Gaiden chapters: COMPLETE and the next story (build 78)
+
+Chris (17 Oct 2026): three Gaiden scenarios, one side story beside each main scenario; each Gaiden's
+chapters lead on to the next; a Gaiden's last scene records a COMPLETE save, and any COMPLETE record can
+start a new game. Every character of the roster keeps level, class, equipment and items, and the flags of
+minor story outcomes carry; a main scenario still starts at its usual opening (the variations come later
+in it; only the synchronous campaign weaves them together).
+
+- **The COMPLETE save:** a Gaiden's last scene has `[complete save]` (screenplay; C `complete_save()`,
+  scene API 10, `cart/banks.c`): X032 loaded over X017 as the churches load it, the message window
+  closed, game state +0x14 = the scene (as the church), flag 0x109, +0xFF = 1 while X032's save menu
+  writes the record, then X017 again. The scene then goes on, e.g. to S3's title (portal 0x1D1).
+- **Continue on it** (`cart/save.c` notes a mixed bank's record with +0xFF; `banks.c gaiden_next`):
+  Gabriel asks for the bank's next story (scenes/banks "complete": the question and one line per story,
+  virtual messages 0x1220 + 0x10 (bank - 4) + k) with his Yes/No, or takes the only one; its new-game
+  portal follows (a scenario's: 0x1CB S1, 0x1CC S2, 0x1CD PD, 0x1D0 S3's opening; or the next Gaiden
+  bank's).
+- **The carry-over** (`bank_new_game`, CARRY_FROM): the story's own new game as usual (its X033 rows,
+  its joins; S3's: X033 slot 0's whole set-up), then every character who was in the Gaiden's force (any
+  force value) gets their Gaiden record back, every force value is cleared before the story's joins
+  (extension characters' too: they join through the story), and the bank's `carry_flags` ranges are
+  copied from the Gaiden's flags. The game is a single scenario (P_MODE).
+- **Checked** (Beetle, unified113/114, `scenes/test_mixend` after the three test battles): the save menu
+  wrote the record; Continue -> Gabriel's question -> Scenario 1: S1's opening, Synbios leading, only
+  him in the force, the Gaiden's records kept, flag 0x401 (set in the Gaiden) set; -> Scenario 3: S3's
+  opening, scenario 3, Julian leading, S3's starters in force 3 and no one else, Synbios at his Gaiden
+  level 1 (S3's own rows make him 15), flag 0x401 set.
+
 ## Found along the way
 
 - **Build 53 put the select in place of the title (fixed in build 54).** It took bank 0's scene 0

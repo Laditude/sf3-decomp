@@ -131,13 +131,15 @@ model. Its scenes have `"bank": 4`, rooms from any bank (`"from"`), and battles:
 | `battle` key | Meaning |
 |---|---|
 | `enemies` | `{base monster: bank monster}`: every slot of that monster in the base battle (`"0x51"` or a name of the base's scenario) |
-| `slots` | `{"table:slot": bank monster}` or `{"table:slot": {"monster", "x", "y", "remove": true}}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md): its monster, its cell (the force's places too), or no unit there (later monster units' ids shift down, which the base battle's script may name) |
+| `slots` | `{"table:slot": bank monster}` or `{"table:slot": {"monster", "x", "y", "remove": true}}`: one placement slot (table 1-5, slot index as in docs/BATTLE_TABLES.md): its monster, its cell (the force's places too), or not on the field (`remove`: kept as a reserve of group 0x7F that no script calls in, hidden and idle and not counted for victory, so the other monster units keep the numbers the battle's script may use) |
 | `add` | `[{"table", "monster", "x", "y", "like": "table:slot"}]`: more monsters after the table's slots (52 at most), with the AI settings of the `like` slot (default the table's first monster slot) |
 
 Monsters the base battle has that neither replaces must be in the bank. A battle of another scenario
 has its placement table moved to the bank's `scenario` (X012 places that one). The bank definition's
 `new_game` (`start`, `joins`, `characters`: `"S1:0"` = that character's S1 initial info, default S3's)
-starts a new game in the bank through a `"new_game": true` portal; `battle_flags` `"own"` (default) keeps
+starts a new game in the bank through a `"new_game": true` portal; `complete` (`question`, `next`: [{`portal`,
+`text`}], `carry_flags`: ["0x400-0x4FF"]) is what Continue on the bank's COMPLETE record offers (its last
+scene's `[complete save]`; the Gaiden's force keeps its records, docs/NEW_GAME.md Gaiden chapters); `battle_flags` `"own"` (default) keeps
 the bank's battle-won flags and rounds apart from the other banks', `"shared"` shares them. The battle gets the base's
 scene file with the new monster ids, the base's dialogue bank with the bank's monster names, and a
 sprite sheet with the bank's sets for its monsters (`_ZC<bank><scene>.CHR`); `links` gives its exits

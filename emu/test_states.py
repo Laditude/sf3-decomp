@@ -333,6 +333,31 @@ if bo:
     ok(got == [0x16A, 0xFFFFFFFF, 0x2BB, 0xFFFFFFFF] and own == 0x291,
        f'monster origins: mixed bank ids 0-3 -> {[hex(x) for x in got]} (S1 Titan, none, S2 0xBB, past the count); bank 2 id 0x91 -> {own:#x}')
 
+# 13d. monster portraits per bank (build 78; data file +0xD8, src/sf3x.c sf3x_face_select, cart banks.c
+#      bank_face_file): a bank's monster gets its bank's portrait 64 + k (k: its group in the bank's list) and
+#      the face file is the bank's; bank 0 keeps S3's list and FACE64M
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+po = struct.unpack_from('>I', df, 0xD8)[0] if len(df) > 0xDC else 0
+if po:
+    res = []
+    rec = c.call(0x0602A084, 0x80)
+    for k in range(struct.unpack_from('>H', df, po)[0]):
+        b_, _, fid_, lo = struct.unpack_from('>BBHI', df, po + 4 + 8 * k)
+        words, o_ = [], po + lo
+        while struct.unpack_from('>H', df, o_)[0] != 0xFFFF: words.append(struct.unpack_from('>H', df, o_)[0]); o_ += 2
+        g, want = 0, None
+        for w_ in words:
+            if w_ == 999: g += 1
+            elif want is None: want = (w_, g)
+        c.wb(0x02401000 + 0x6000, b_); c.wb(rec + 0x78, want[0])
+        got = c.call(wsym['sf3x_face_select'], 0x80, 0x0608E8C8) & 0xFFFFFFFF
+        res.append((b_, want[0], got == (0x80 | (64 + want[1])), c.call(csym['bank_face_file']) == fid_))
+    c.wb(0x02401000 + 0x6000, 0); c.wb(rec + 0x78, 0x73)
+    c.write_bytes(0x060FD000, struct.pack('>4H', 999, 999, 0x73, 0xFFFF))     # a list as X017's (X017 isn't loaded here)
+    s3 = c.call(wsym['sf3x_face_select'], 0x80, 0x060FD000) & 0xFFFFFFFF
+    ok(all(r[2] and r[3] for r in res) and s3 == 0x82 and c.call(csym['bank_face_file']) == 0,
+       f'monster portraits per bank: (bank, monster, portrait from its list, face file) {res}; bank 0 monster 0x73 -> {s3:#x} (S3 group 2)')
+
 # 14. ported scenes' force lists (build 23, cart/hooks.s port_enum): thunk entry 6 lists at most 60
 #     members into the scene's 120-byte buffer (S2 HQs, churches and battles list the force on the stack)
 c = fresh(5); buf = 0x060FC000

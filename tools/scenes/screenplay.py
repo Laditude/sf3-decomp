@@ -39,7 +39,8 @@ Directions: A walks|runs to X,Z / by DX,DZ / up to B; A turns to B; A faces nort
 A and B face each other; A nods / shakes head / hops / jumps / jolts / vanishes / disappears;
 A appears at X,Z; A emotes N; A anim N; A speed fast|normal|slow; A joins [at level N];
 camera follows A / snaps to A / pans to X,Z / turns DEG [over N]; wait N; fade in; fade out; flash;
-music N; sound N; give [item] N; set flag F; clear flag F; go to scene S entry E.
+music N; sound N; give [item] N; set flag F; clear flag F; go to scene S entry E; complete save (a Gaiden's
+end: the save menu records a COMPLETE save, scenes/banks "complete").
 
 Every event runs in a cutscene (begin/end added). In `on enter`, the scene isn't faded in yet: the
 cutscene starts, with a fade-in, at the first thing shown, so a start event that shows nothing (a
@@ -357,6 +358,7 @@ def direction(d, n, sc, ref, err):
     m = re.fullmatch(r'wait\s+(\S+)', d, re.I)
     if m: return dict(s, op='wait', frames=nm(m.group(1)))
     if low in ('fade in', 'fade out', 'flash'): return dict(s, op=low.replace(' ', '_'))
+    if low == 'complete save': return dict(s, op='complete_save')
     m = re.fullmatch(r'(music|sound)\s+(\S+)', d, re.I)
     if m: return dict(s, op='sound', id=nm(m.group(2)), music=m.group(1).lower() == 'music')
     m = re.fullmatch(r'give\s+(?:item\s+)?(\S+)', d, re.I)
@@ -540,6 +542,7 @@ def start(s):
     if op == 'wait': return [f'wait_frames({s["frames"]});']
     if op == 'fade_in': return ['fade_in();']
     if op == 'fade_out': return ['fade_out();']
+    if op == 'complete_save': return ['complete_save();']
     if op == 'flash': return ['screen_flash(1);']
     if op == 'sound': return [f'sound(0x{s["id"]:X});']
     if op == 'give': return [f'give_item(0x{s["item"]:X});']
@@ -573,7 +576,7 @@ def estimate(s):
     return {'turn': 12, 'face_each': 12, 'face': 12, 'nod': 30, 'shake': 30, 'hop': 20, 'jolt': 40,
             'vanish': 30, 'emote': 0, 'appear': 0, 'hide': 0, 'anim': 0, 'speed': 0, 'join': 150, 'give': 100,
             'camera_follow': 0, 'camera_pan': 40, 'camera_turn': s.get('frames', 40), 'wait': s.get('frames') or 0,
-            'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60,
+            'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
             'c': 0, 'call': 0, 'stop': 0}.get(op, 0)
 
 

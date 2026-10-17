@@ -245,12 +245,24 @@ all passed.
   scenario select has the one choice, taken without asking (choice flag 1, `cart/banks.c
   dream_select`). Checked: gaiden110, New Game -> name entry -> bank 4's room at once.
 
+- **Gaiden COMPLETE and the next story:** `NEW_GAME.md` Gaiden chapters.
+- **Monster portraits per bank** (the status screen): S3's X017 looks a monster up in S3's list by id
+  (0x0608E8C8; S1's list is at 0x0608E680, S2's 0x0608E8B0, the PD's 0x0608E8D0 in their own X017s),
+  so S1's, S2's and the PD's monsters showed S3's portrait for their id or none. The compiler now writes
+  each ported bank's own list and faces (its FACE64M.DAT's faces; `_ZP<bank>000.DAT`) and each mixed
+  bank's (each monster's from its scenario); the data file carries the lists (+0xD8); `src/sf3x.c
+  sf3x_face_select` takes the bank's list and numbers its portraits from 64 (past FACE64M's 60), and
+  `cart/facegen.c face_queue` reads those from the bank's file. Checked: test_states (each bank's
+  monster gets its bank's portrait and file; bank 0 S3's); not yet seen on screen.
+- **Dialogue portraits of S1/S2/PD rooms inside a mixed bank:** the face tables (dialogue faces, NPC
+  faces, leader faces) follow the scene's origin (`cart/faces.c face_data`): a mixed bank's scene on an
+  S1 room speaks with bank 1's tables, which are on the cart from boot.
+- **Removed enemies keep the unit numbering:** a removed slot stays a monster of reserve group 0x7F,
+  which no script calls in (hidden, no turns, not counted for victory), so the battle's later units keep
+  the numbers its script uses. Only a script that moves that very unit (X012 export 25) could bring it in.
+
 **Not done yet:**
-- Carrying a finished Gaiden on into the campaign (its COMPLETE save, Continue into a scenario with the
-  Gaiden's characters): needs the design (which characters, a scene call for the COMPLETE save).
-- X017's status-screen portraits by monster id: a moved monster shows none, and S1's/S2's monsters in
-  their own banks get S3's portrait list by id (`MONSTER_GRAPHICS_S2.md`: 30 S2 ids wrong). A
-  portrait list per bank (and the source's own FACE64M faces) would fix both.
+- The status-screen portraits on screen (unit-tested only).
 - S2's hard-coded monster rules (`S2_BATTLE_RULES.md`) are keyed on bank 2 or S2's scene files; through
   `mon_origin` they can follow S2's monsters like the Titan's.
 - Dialogue faces of S1/S2 scenes inside a mixed bank use S3's face table.

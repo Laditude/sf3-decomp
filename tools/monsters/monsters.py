@@ -219,6 +219,49 @@ def catalogue(w):
     return out
 
 
+# monster portraits (status screen): X017's list of s16 monster ids per portrait, 999 between portraits,
+# -1 at the end (portrait k = FACE64M.DAT face k, 0x2000 bytes); X017 0x0608D640 and its counterparts
+PORTRAIT_LISTS = {'S3': 0x0608E8C8, 'S2': 0x0608E8B0, 'S1': 0x0608E680, 'PD': 0x0608E8D0}
+FACE = 0x2000
+
+
+def portrait_groups(w, tag):
+    """[[monster ids] per portrait] of a scenario, as its own X017 has them"""
+    d, b = w.module(tag, 'X017')
+    o, out = PORTRAIT_LISTS[tag] - b, [[]]
+    while True:
+        v = struct.unpack_from('>h', d, o)[0]; o += 2
+        if v == -1: break
+        if v == 999: out.append([])
+        else: out[-1].append(v)
+    return out
+
+
+def portrait_face(w, tag, k):
+    """face k of a scenario's FACE64M.DAT (64 x 64, 16-bit colour), or None"""
+    f = w.disc(tag).read('FACE64M.DAT')
+    return f[FACE * k:FACE * (k + 1)] if FACE * (k + 1) <= len(f) else None
+
+
+def bank_portraits(w, monsters, limit=60):
+    """a bank's status-screen portraits: ([[bank ids] per portrait], faces bytes) for its monsters
+    [(bank id, scenario, source id)]: each monster gets the portrait its own scenario's X017 gives its
+    source id, the face from that scenario's FACE64M.DAT (one portrait per distinct face)"""
+    groups, faces, at = [], [], {}
+    lists = {}
+    for i, tag, sid in monsters:
+        if tag not in lists: lists[tag] = portrait_groups(w, tag)
+        k = next((k for k, g in enumerate(lists[tag]) if sid in g), None)
+        if k is None: continue
+        if (tag, k) not in at:
+            face = portrait_face(w, tag, k)
+            if face is None: continue
+            if len(groups) == limit: raise SystemExit(f'more than {limit} monster portraits in one bank')
+            at[(tag, k)] = len(groups); groups.append([]); faces.append(face)
+        groups[at[(tag, k)]].append(i)
+    return groups, b''.join(faces)
+
+
 def part_bytes(w, part):
     """the bytes a part names"""
     if 'disc' in part:

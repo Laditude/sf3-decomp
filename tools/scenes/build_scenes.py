@@ -424,6 +424,7 @@ def battle_tables(x1):
 
 
 TOKENS = {0x5B, 0xB7, 0xBC}         # placement tokens (guest character, X019's Ally Dragon and Monster)
+RESERVE_OFF = 0x7F                  # a removed monster's group: a reserve no script calls in
 
 
 def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
@@ -447,8 +448,9 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
         return mb.find(f'{base_tag}:{k}')[1]['id']
     swap = {base_id(k): mb.id_of(v) for k, v in bt.get('enemies', {}).items()}
     # "slots": {"table:slot": monster, or {"monster", "x", "y", "remove"}}: its monster, its cell (any slot,
-    # the force's places too), or no unit there (x = -1: the slot is unused; later monster units then take
-    # the ids one lower, which the base battle's script may name); "add": [{"table", "monster", "x", "y",
+    # the force's places too), or no unit there: a monster kept as a reserve of group 0x7F, which no script
+    # calls in (hidden, no turns, not counted for victory; docs/BATTLE_TABLES.md), so the later monster
+    # units keep their ids, which the base battle's script may name; "add": [{"table", "monster", "x", "y",
     # "like": "table:slot"}]: more monsters after the table's slots (52 at most), with the AI settings of the
     # "like" slot (default the table's first monster slot)
     slots, place = {}, {}
@@ -475,14 +477,18 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
         struct.pack_into('>hhh', x1, so, mb.id_of(a_['monster']), int(a_['x']), int(a_['y']))
         struct.pack_into('>h', x1, off, n + 1)
         added[(t, n)] = mb.id_of(a_['monster'])
-    ids, done, log = set(), set(), []
+    ids, done, log, removed, removed_ids = set(), set(), [], set(), []
     for t, off in battle_tables(x1):
         n = struct.unpack_from('>h', x1, off)[0]
         for i in range(n):
             so = off + 0x0A + 0x34 * i
             if (t, i) in place:
                 v = place[(t, i)]
-                if v.get('remove'): struct.pack_into('>h', x1, so + 2, -1); log.append(f'{t}:{i} removed')
+                if v.get('remove'):
+                    if struct.unpack_from('>h', x1, so)[0] < 0 or struct.unpack_from('>h', x1, so)[0] in TOKENS:
+                        raise SystemExit(f'{name}: "slots" {t}:{i}: only monster slots can be removed')
+                    x1[so + 13] = (x1[so + 13] & 0x80) | RESERVE_OFF; x1[so + 15] = (x1[so + 15] & 0xF0) | 0xF
+                    removed.add((t, i)); log.append(f'{t}:{i} kept off the field')
                 else:
                     struct.pack_into('>hh', x1, so + 2, int(v.get('x', struct.unpack_from('>h', x1, so + 2)[0])),
                                      int(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
@@ -490,7 +496,10 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
             m = struct.unpack_from('>h', x1, so)[0]
             if (t, i) in added: ids.add(added[(t, i)]); continue      # already the bank's monster
             if m < 0 or m in TOKENS: continue
-            if struct.unpack_from('>h', x1, so + 2)[0] == -1 and (t, i) in place: continue   # removed
+            if (t, i) in removed:                     # off the field: any monster of the battle will do
+                new = slots.get((t, i)) or swap.get(m) or mb.key.get((base_tag, m))
+                if new is None: removed_ids.append(so); continue
+                struct.pack_into('>h', x1, so, new); continue
             if (t, i) in slots: new = slots[(t, i)]; done.add((t, i))
             elif m in swap: new = swap[m]
             else:
@@ -501,6 +510,8 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3):
                 new = mb.key[(base_tag, m)]
             struct.pack_into('>h', x1, so, new); ids.add(new)
             if new != m: log.append(f'{t}:{i} {m:#x}->{new:#x}')
+    for so in removed_ids:                           # a removed slot whose monster the bank lacks: the battle's first
+        struct.pack_into('>h', x1, so, min(ids) if ids else next(iter(mb.by_id)))
     for k in (set(slots) | set(place)) - done: raise SystemExit(f'{name}: "slots" {k[0]}:{k[1]}: no slot there')
     if bt.get('add'): log.append(f'{len(bt["add"])} added')
     # X012 places the table of the scenario byte (game state +0x101; docs/BATTLE_TABLES.md): S1's and the PD's
@@ -658,6 +669,22 @@ def main():
     for b_, mb in mixed.items():                     # the bank's sprite sets, figures, backgrounds; its data file (ids next)
         mb.set_battles(bank_battles.get(b_, []))
         out_files.update(mb.files()); out_files[mb.names_['data']] = b''
+    # monster portraits (the status screen; src/sf3x.c sf3x_face_select, cart/facegen.c face_queue): S3's X017
+    # list serves bank 0; the ported banks get their scenario's own list and faces, the mixed banks each
+    # monster's from its scenario (build 78)
+    portraits = {}
+    if a.port:
+        if not mixed:
+            sys.path.insert(0, os.path.join(HERE, '..', 'monsters')); sys.path.insert(0, os.path.join(HERE, '..', 'port'))
+            import monsters as monlib
+            mw = monlib.Work(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.port[0])))))
+        for b_ in sorted(set(ported) & {1, 2, 3}):
+            tag = BANK_NAMES[b_]
+            mons = [(i, tag, i) for g in monlib.portrait_groups(mw, tag) for i in g]
+            portraits[b_] = monlib.bank_portraits(mw, mons)
+        for b_, mb in mixed.items(): portraits[b_] = monlib.bank_portraits(mw, mb.portraits())
+        for b_, (groups, faces) in portraits.items():
+            if groups: out_files[f'_ZP{b_:X}000.DAT'] = faces
     fid = {fn: base_count + k for k, fn in enumerate(sorted(out_files))}
     for b_, mb in mixed.items():
         places = {}
@@ -699,9 +726,15 @@ def main():
         if d_.get('battle_flags', 'own') not in ('own', 'shared'): raise SystemExit(f'bank {b_}: battle_flags is "own" or "shared"')
         banks_out[str(b_)] = dict(rows=tab, data=fid[mb.names_['data']], name=d_.get('name', ''),
                                   own_battles=d_.get('battle_flags', 'own') == 'own',
+                                  complete={'question': (d_.get('complete') or {}).get('question', ''),
+                                            'texts': [x.get('text', '') for x in (d_.get('complete') or {}).get('next', [])]},
                                   **{k: d_[k] for k in ('scenario', 'leader') if k in d_})
-    # bank_rows: new rows of the ported banks' scene tables; banks: the mixed banks' tables (patches/sf3x/build_sf3x.py)
-    json.dump({'rows': rows, 'bank_rows': bank_rows, 'banks': banks_out},
+    portraits_out = {str(b_): {'file': fid[f'_ZP{b_:X}000.DAT'], 'groups': g} for b_, (g, f) in portraits.items() if g}
+    for b_, v in portraits_out.items():
+        rep.append(f'monster portraits, bank {b_}: {len(v["groups"])} portraits for {sum(len(x) for x in v["groups"])} monsters (file {v["file"]})')
+    # bank_rows: new rows of the ported banks' scene tables; banks: the mixed banks' tables; portraits: the banks'
+    # monster portraits (patches/sf3x/build_sf3x.py)
+    json.dump({'rows': rows, 'bank_rows': bank_rows, 'banks': banks_out, 'portraits': portraits_out},
               open(os.path.join(a.out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     open(os.path.join(a.out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')
     print('\n'.join(rep)); print(f'{len(built)} scenes, files {", ".join(f"{k}={v}" for k, v in sorted(fid.items()))}')

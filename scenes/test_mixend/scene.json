@@ -1,0 +1,10 @@
+{
+  "note": "The end of the mixed-bank test (a Gaiden's last scene): after test_mixbattle3's victory, in S3's empty room X1A_RM02, the COMPLETE save ([complete save], cart scene API 10), then S3's title (portal 0x1D1). Continue on that record asks for the next story (scenes/banks/test_mixed.json complete).",
+  "bank": 4,
+  "scene": 4,
+  "from": "S3",
+  "base": 79,
+  "test": true,
+  "place": "Mixed test end",
+  "actors": []
+}

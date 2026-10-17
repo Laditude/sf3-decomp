@@ -748,7 +748,7 @@ function slotInspector(box) {
     <label>monster <select id="slMon"><option value="">(the base monster)</option>${opts}</select></label>
     <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
     ${cellInputs}
-    <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> no unit here <span class="dim">(later monster units' ids shift down: the battle's script may name them)</span></label>
+    <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
     <a href="/monsters?bank=${S.bank}" target="_blank">Monsters of the bank...</a>`;
   const upd = () => {
     const v = $('slMon').value, all = $('slAll').checked, c = slotCfg(key);
