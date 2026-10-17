@@ -253,7 +253,21 @@ all passed.
   bank's (each monster's from its scenario); the data file carries the lists (+0xD8); `src/sf3x.c
   sf3x_face_select` takes the bank's list and numbers its portraits from 64 (past FACE64M's 60), and
   `cart/facegen.c face_queue` reads those from the bank's file. Checked: test_states (each bank's
-  monster gets its bank's portrait and file; bank 0 S3's); not yet seen on screen.
+  monster gets its bank's portrait and file; bank 0 S3's); Beetle unified116, bank 4's battle 2: the
+  Masked Pegasus's status screen shows its S3 portrait from the bank's file.
+- **Made portraits for monsters with none** (build 78; campaign.json `"monster_portraits"`: `"made"`,
+  the default, or `"game"` for the game's empty frame): a monster in no portrait list gets one made
+  from its battle figure, the way the roster's extension characters get theirs (`src/sf3x.c
+  sf3x_face_select` gives 0x100 | unit; `cart/facegen.c make_unit` reads the figure through X007's HUD
+  table, literal 0x06054D70, and its figure file, literal 0x06054D74; a sector with bit 15 is in the
+  bank's own figure file, bank data +0x26). The data file's flags word +0x20 bit 1 turns it on. Made
+  each time the status screen asks (one slot, `MON_SLOT`), so a mixed bank's monster from any scenario
+  works. Checked: test_states; Beetle unified116 status screens of S2's Rainblood Queen, the PD's
+  Zeon, S1's Sniper Elf and S3's Masked Pegasus (with its list entry removed in the state), each
+  showing its own battle figure.
+- **Victory with a removed enemy:** Beetle unified116, the three test battles with every enemy of the
+  active table killed at once: each ends in victory and goes on (scene 2, 3, 4.1), battle 2's removed
+  Zeon (slot 1:20) still alive as a hidden reserve.
 - **Dialogue portraits of S1/S2/PD rooms inside a mixed bank:** the face tables (dialogue faces, NPC
   faces, leader faces) follow the scene's origin (`cart/faces.c face_data`): a mixed bank's scene on an
   S1 room speaks with bank 1's tables, which are on the cart from boot.
@@ -262,10 +276,8 @@ all passed.
   the numbers its script uses. Only a script that moves that very unit (X012 export 25) could bring it in.
 
 **Not done yet:**
-- The status-screen portraits on screen (unit-tested only).
-- S2's hard-coded monster rules (`S2_BATTLE_RULES.md`) are keyed on bank 2 or S2's scene files; through
-  `mon_origin` they can follow S2's monsters like the Titan's.
-- Dialogue faces of S1/S2 scenes inside a mixed bank use S3's face table.
-- A Gaiden disc (an S3 disc with only the Gaiden bank's files, its new game without the select), and
-  the scene editor's support for banks 4-5 (it lists their scenes; base rooms of another bank and
-  battles are to do).
+- The Gaiden chapters' carried flags (`complete.carry_flags`): to be set once the Gaiden stories are
+  plotted. Banks: Gaiden 1 and 2 share bank 4, the S3 Gaiden uses bank 5.
+- S2's monster rules are all handled (`S2_BATTLE_RULES.md`: the Titan's by monster origin, the rest by
+  the scene's origin or at port time); Hedva's own combat clip (M6) has no hook in S3's X014 and stays
+  cosmetic.

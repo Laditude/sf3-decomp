@@ -33,8 +33,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x02586000-0x0258AFFF the S1 bank's actor lists (5 x 0x1000, build 68; 0x800 in build 66,
   `cart/objects.c s1_list`). 0x0258B000-0x0258CD03 spells (build 70-73, `cart/spells.c`: rows, effect
   slots, icons, behaviour, presentation and after-hit ids), 0x0258CE00-0x0258CE03 its two variables. Free:
-  0x0258CF00-0x025FFFFF (X033's copy ends at 0x02585C90),
-  0x02680000-0x0270FFFF.
+  0x0258CF00-0x025FFFFF (X033's copy ends at 0x02585C90). 0x02680000-0x02689FFF banks 1-5's scene
+  table copies (8 KB each, `cart/banks.c` BANK_TABLES), 0x0268A000-0x0268C93F the Gaiden carry-over's
+  copy of the force (CARRY_SAVE, 60 x 0xB0), 0x0268D000-0x026F47FF the portrait maker's cache
+  (`cart/facegen.c`: figure table, magic +0x300, directory +0x400, next +0x500; 40 slots of 0x2800 from
+  0x0268E000, then MON_SLOT, a monster's made portrait). Build 78 moved that cache from 0x02700000,
+  where slots 6 on overwrote the banks' data files (0x02710000 on, loaded only at boot). Free:
+  0x026F4800-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
   0–59 at 0x06033BE0 + 0xB0 × id, monsters 0x80–0xBB at 0x0602BAA0 + 0xB0 × id (id 0x80 →
   0x060312A0), 0x7F at 0x06030EF0. SF3X keeps characters 60–126 on the cartridge

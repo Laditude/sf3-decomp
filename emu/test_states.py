@@ -355,8 +355,12 @@ if po:
     c.wb(0x02401000 + 0x6000, 0); c.wb(rec + 0x78, 0x73)
     c.write_bytes(0x060FD000, struct.pack('>4H', 999, 999, 0x73, 0xFFFF))     # a list as X017's (X017 isn't loaded here)
     s3 = c.call(wsym['sf3x_face_select'], 0x80, 0x060FD000) & 0xFFFFFFFF
-    ok(all(r[2] and r[3] for r in res) and s3 == 0x82 and c.call(csym['bank_face_file']) == 0,
-       f'monster portraits per bank: (bank, monster, portrait from its list, face file) {res}; bank 0 monster 0x73 -> {s3:#x} (S3 group 2)')
+    c.wb(rec + 0x78, 0x01)                                                    # in no list: a made portrait (flag +0x20 bit 1)
+    made = c.call(wsym['sf3x_face_select'], 0x80, 0x060FD000) & 0xFFFFFFFF
+    want_made = 0x180 if df[0x23] & 2 else 0xFFFFFFFF
+    ok(all(r[2] and r[3] for r in res) and s3 == 0x82 and c.call(csym['bank_face_file']) == 0 and made == want_made,
+       f'monster portraits per bank: (bank, monster, portrait from its list, face file) {res}; bank 0 monster 0x73 -> {s3:#x} '
+       f'(S3 group 2); a monster with none -> {made:#x} (want {want_made:#x}: made from its figure)')
 
 # 14. ported scenes' force lists (build 23, cart/hooks.s port_enum): thunk entry 6 lists at most 60
 #     members into the scene's 120-byte buffer (S2 HQs, churches and battles list the force on the stack)
