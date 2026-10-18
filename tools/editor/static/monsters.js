@@ -3,7 +3,8 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const M = { cat: {}, tag: 'S3', banks: {}, bank: null, defn: null, report: null };
+const M = { cat: {}, all: [], tags: new Set(['S3', 'S1', 'S2', 'PD']), traits: new Set(), sort: 'name', dir: 1,
+            banks: {}, bank: null, defn: null, report: null };
 const TAGS = [['S3', 'Scenario 3'], ['S1', 'Scenario 1'], ['S2', 'Scenario 2'], ['PD', 'Premium Disc']];
 
 async function api(path, body) {
@@ -20,13 +21,13 @@ function status(m, cls = '') { const s = $('status'); s.textContent = m; s.class
 
 // a monster as the definition names it: "TAG:Name" when the name is the scenario's only one, else "TAG:0xID"
 function specOf(tag, m) {
-  const same = M.cat[tag].filter((x) => x.name.toLowerCase() === m.name.toLowerCase()).length;
+  const same = M.cat[tag].filter((x) => x && x.name.toLowerCase() === m.name.toLowerCase()).length;
   return same === 1 && m.name && !/^\?/.test(m.name) ? `${tag}:${m.name}` : `${tag}:${hex(m.id)}`;
 }
 function findSpec(spec) {
   const [tag, key] = [spec.split(':')[0], spec.split(':').slice(1).join(':')];
   const ms = M.cat[tag] || [];
-  const m = /^(0x[0-9a-f]+|\d+)$/i.test(key.trim()) ? ms[parseInt(key, /^0x/i.test(key) ? 16 : 10)] : ms.find((x) => x.name.toLowerCase() === key.trim().toLowerCase());
+  const m = /^(0x[0-9a-f]+|\d+)$/i.test(key.trim()) ? ms[parseInt(key, /^0x/i.test(key) ? 16 : 10)] : ms.find((x) => x && x.name.toLowerCase() === key.trim().toLowerCase());
   return m ? { tag, m } : null;
 }
 const specs = () => (M.defn ? M.defn.monsters || [] : []).map((x) => (typeof x === 'string' ? x : x.monster));
@@ -34,14 +35,18 @@ function inBank(tag, m) { return specs().some((s) => { const f = findSpec(s); re
 
 async function load() {
   if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');   // in the editor's popup
-  M.cat = await api('/api/monsters');
+  M.all = await api('/api/monsters');                 // every scenario's monsters in one list, each with its tag
+  M.cat = {};
+  for (const m of M.all) (M.cat[m.tag] = M.cat[m.tag] || [])[m.id] = m;
   M.portals = await api('/api/portals');
   M.banks = await api('/api/mixbanks');
-  const tabs = $('tagTabs'); tabs.innerHTML = '';
+  const chips = $('tagChips'); chips.innerHTML = '';
   for (const [t, nm] of TAGS) {
-    const b = document.createElement('button'); b.textContent = `${nm} (${(M.cat[t] || []).length})`; b.dataset.tag = t;
-    b.onclick = () => { M.tag = t; render(); }; tabs.appendChild(b);
+    const b = document.createElement('span'); b.className = 'chip on'; b.textContent = `${t} (${(M.cat[t] || []).filter(Boolean).length})`; b.title = nm;
+    b.onclick = () => { if (M.tags.has(t)) M.tags.delete(t); else M.tags.add(t); b.classList.toggle('on', M.tags.has(t)); render(); };
+    chips.appendChild(b);
   }
+  traitBar();
   const want = new URLSearchParams(location.search).get('bank');
   const pick = $('bankPick');
   pick.innerHTML = [4, 5].map((b) => `<option value="${b}">${M.banks[b] ? `Bank ${b}: ${esc(M.banks[b].name)}` : `Bank ${b} (new)`}</option>`).join('');
@@ -153,15 +158,62 @@ function listBank() {
   };
 }
 
+// trait filters: every chip on must hold (weak to X, bonus X, casts magic, ...)
+const WEAPONS = ['Sword', 'Lance', 'Axe', 'Bow', 'Magic', 'Holy', 'Demon', 'Vandal'];
+const ELEMENTS = ['Earth', 'Fire', 'Ice', 'Spark', 'Wind', 'Light', 'Dark'];
+const TRAITS = [
+  ['', [['magic', 'casts magic', (m) => m.spells.length > 0], ['flying', 'flies', (m) => m.movement === 'Flying' || m.movement === 'Floating'],
+        ['item', 'holds items', (m) => m.items.length > 0], ['portrait', 'own portrait', (m) => m.portrait === 'own'],
+        ['boss', 'S3 treats specially', (m) => !!m.s3_special]]],
+  ['weak to', WEAPONS.map((w) => ['w' + w, w, (m) => m.weak.includes(w), `effective against it: ${w} weapons`])],
+  ['bonus', WEAPONS.map((w) => ['b' + w, w, (m) => m.bonus.includes(w), `its weapon is ${w}-type (effective against ${w === 'Sword' ? 'axe users' : w === 'Lance' ? 'sword users' : w === 'Axe' ? 'lance users' : w === 'Bow' ? 'flyers' : 'the creatures X013 lists for it'})`])],
+  ['element weak', ELEMENTS.map((e, k) => ['e-' + e, e, (m) => m.res[k] < 0, `resistance to ${e} below 0`])],
+  ['resists', ELEMENTS.map((e, k) => ['r-' + e, e, (m) => m.res[k] > 0, `resistance to ${e} above 0`])],
+];
+function traitBar() {
+  $('traits').innerHTML = TRAITS.map(([lab, list], gi) => `<span class="grp">${lab ? `<span class="lab">${lab}</span>` : ''}${list.map(([k, nm, , tip]) =>
+    `<span class="chip ${M.traits.has(k) ? 'on' : ''}" data-k="${k}" title="${esc(tip || nm)}">${esc(nm)}</span>`).join('')}</span>`).join('')
+    + '<span class="grp"><span class="chip" id="tClear" title="All trait filters off">clear</span></span>';
+  for (const c of $('traits').querySelectorAll('.chip[data-k]')) c.onclick = () => {
+    if (M.traits.has(c.dataset.k)) M.traits.delete(c.dataset.k); else M.traits.add(c.dataset.k);
+    c.classList.toggle('on'); render();
+  };
+  $('tClear').onclick = () => { M.traits.clear(); traitBar(); render(); };
+}
+const TRAIT_FN = Object.fromEntries(TRAITS.flatMap(([, list]) => list.map(([k, , fn]) => [k, fn])));
+
 function shown(m) {
+  if (!M.tags.has(m.tag)) return false;
   if ($('fSprite').checked && !m.map) return false;
+  if ($('fNamed').checked && (!m.name || /^\?/.test(m.name))) return false;
+  for (const k of M.traits) if (!TRAIT_FN[k](m)) return false;
   const q = $('find').value.trim().toLowerCase();
   if (!q) return true;
-  return m.name.toLowerCase().includes(q) || hex(m.id).toLowerCase() === q || String(m.id) === q;
+  return m.name.toLowerCase().includes(q) || hex(m.id).toLowerCase() === q || String(m.id) === q
+    || m.spells.some((s) => s[2].toLowerCase().includes(q)) || m.items.some((i) => i[1].toLowerCase().includes(q));
+}
+// the list as shown: filtered, identical copies folded into the first (S3, PD, S2, S1 order), sorted
+function visible() {
+  let ms = M.all.filter(shown);
+  if ($('fDup').checked) {
+    const first = {}, order = { S3: 0, PD: 1, S2: 2, S1: 3 };
+    ms.sort((a, b) => order[a.tag] - order[b.tag] || a.id - b.id);
+    const out = [];
+    for (const m of ms) {
+      const k = m.name + '|' + m.key;
+      if (first[k]) { first[k].copies.push(m.tag); continue; }
+      first[k] = Object.assign({}, m, { copies: [] }); out.push(first[k]);
+    }
+    ms = out;
+  }
+  const s = M.sort, d = M.dir, order = { S3: 0, S1: 1, S2: 2, PD: 3 };
+  ms.sort((a, b) => (s === 'name' ? a.name.localeCompare(b.name) || order[a.tag] - order[b.tag]
+    : s === 'tag' ? order[a.tag] - order[b.tag] || a.id - b.id
+    : (a[s] - b[s]) || a.name.localeCompare(b.name)) * d);
+  return ms;
 }
 
 function render() {
-  for (const b of $('tagTabs').children) b.classList.toggle('on', b.dataset.tag === M.tag);
   const g = $('grid'); g.innerHTML = '';
   const io = new IntersectionObserver((ents) => {
     for (const e of ents) if (e.isIntersecting) {
@@ -169,30 +221,43 @@ function render() {
       io.unobserve(e.target);
     }
   }, { root: g, rootMargin: '300px' });
-  for (const m of (M.cat[M.tag] || []).filter(shown)) {
-    const c = document.createElement('div'); c.className = 'mcard' + (inBank(M.tag, m) ? ' inbank' : '');
-    c.innerHTML = `<div class="img">${m.portrait ? `<img data-src="/monster/${M.tag}/${m.id}_portrait.png" class="portrait ${m.portrait}" title="${m.portrait === 'own'
-        ? 'status portrait' : 'no status portrait in its scenario: the game makes this one from its battle figure'}" onerror="this.remove()">` : ''}
-        ${m.map ? `<img data-src="/monster/${M.tag}/${m.id}_map.png" title="map sprite" onerror="this.remove()">` : '<span>no map sprite</span>'}
-        ${m.hud ? `<img data-src="/monster/${M.tag}/${m.id}_hud.png" title="HUD figure" onerror="this.remove()">` : ''}</div>
+  const ms = visible();
+  for (const m of ms) {
+    const T = m.tag;
+    const c = document.createElement('div'); c.className = 'mcard' + (inBank(T, m) ? ' inbank' : '');
+    const sprite = m.map ? `<img data-src="/monster/${T}/${m.id}_map.png" title="map sprite" onerror="this.remove()">`
+      : m.hud ? `<img data-src="/monster/${T}/${m.id}_hud.png" title="battle figure (it has no map sprite)" onerror="this.remove()">` : '<span>no sprite</span>';
+    const tags = [`<span class="tg scen" title="${m.copies && m.copies.length ? 'the same monster (name and stats) in ' + m.copies.join(', ') : ''}">${T}${m.copies && m.copies.length ? '+' + m.copies.join('+') : ''}</span>`]
+      .concat(m.spells.map((s) => `<span class="tg spell" title="spell ${hex(s[0])} level ${s[1]}">${esc(s[2])} ${s[1]}</span>`))
+      .concat(m.weak.map((w) => `<span class="tg weak" title="${w} weapons are effective against it">&#8595;${w}</span>`))
+      .concat(m.bonus.map((w) => `<span class="tg bonus" title="its weapon is ${w}-type">&#8593;${w}</span>`))
+      .concat(m.movement !== 'Normal' ? [`<span class="tg" title="movement type">${esc(m.movement)}</span>`] : []);
+    c.innerHTML = `<div class="img">${m.portrait ? `<img data-src="/monster/${T}/${m.id}_portrait.png" class="portrait ${m.portrait}" title="${m.portrait === 'own'
+        ? 'status portrait' : 'no status portrait in its scenario: the game makes this one from its battle figure'}" onerror="this.remove()">` : ''}${sprite}</div>
       <div class="t">${esc(m.name || '?')} <span class="dim">${hex(m.id)}</span>${m.s3_special ? '<span class="badge off" title="' + esc(m.s3_special) + '">S3 id</span>' : ''}${m.carried ? '<span class="badge room" title="its combat model is a file only its scenario has">own model</span>' : ''}</div>
-      <div class="p">L${m.level} HP ${m.hp} MP ${m.mp} AT ${m.attack} DF ${m.defense} AG ${m.agility} MV ${m.move}</div>`;
+      <div class="p">L${m.level} HP ${m.hp} MP ${m.mp} AT ${m.attack} DF ${m.defense} AG ${m.agility} MV ${m.move} LK ${m.luck}</div>
+      <div class="tags">${tags.join('')}</div>`;
     c.onclick = () => toggle(m);
     g.appendChild(c);
     io.observe(c);
   }
+  status(`${ms.length} shown of ${M.all.length} monsters (four discs)`);
 }
 
 function toggle(m) {
-  const spec = specOf(M.tag, m);
-  if (inBank(M.tag, m)) {
-    M.defn.monsters = (M.defn.monsters || []).filter((e) => { const f = findSpec(typeof e === 'string' ? e : e.monster); return !(f && f.tag === M.tag && f.m.id === m.id); });
+  const T = m.tag, spec = specOf(T, m);
+  if (inBank(T, m)) {
+    M.defn.monsters = (M.defn.monsters || []).filter((e) => { const f = findSpec(typeof e === 'string' ? e : e.monster); return !(f && f.tag === T && f.m.id === m.id); });
   } else {
     (M.defn.monsters = M.defn.monsters || []).push(spec);
   }
   listBank(); render();
-  $('monInfo').innerHTML = `<h4>${esc(m.name)} <span class="dim">${M.tag} ${hex(m.id)}</span></h4>
-    <div class="dim" style="font-size:11px">sprite index ${hex(m.sprite)}, combat model ${hex(m.model)}${m.carried ? ' (its scenario\'s own file)' : ''}, battle music ${hex(m.music)}${m.s3_special ? `; S3's code keys ${esc(m.s3_special)} on this id` : ''}</div>`;
+  $('monInfo').innerHTML = `<h4>${esc(m.name)} <span class="dim">${T} ${hex(m.id)}</span></h4>
+    <div class="dim" style="font-size:11px">L${m.level}, HP ${m.hp}, MP ${m.mp}, attack ${m.attack}, defense ${m.defense}, agility ${m.agility}, move ${m.move},
+    luck ${m.luck}; movement ${esc(m.movement)}<br>resistances: ${ELEMENTS.map((e, k) => `${e} ${m.res[k]}`).join(', ')}<br>
+    spells: ${m.spells.map((s) => `${esc(s[2])} L${s[1]}`).join(', ') || 'none'}; holds: ${m.items.map((i) => esc(i[1])).join(', ') || 'nothing'}<br>
+    weak to: ${m.weak.join(', ') || '-'}; its weapon: ${m.bonus.join(', ') || '-'}<br>
+    sprite index ${hex(m.sprite)}, combat model ${hex(m.model)}${m.carried ? ' (its scenario\'s own file)' : ''}, battle music ${hex(m.music)}${m.s3_special ? `; S3's code keys ${esc(m.s3_special)} on this id` : ''}</div>`;
   status('changed: save the bank to see the ids', '');
 }
 
@@ -204,5 +269,9 @@ $('bankSave').onclick = async () => {
   } catch (e) { status(e.message, 'err'); }
 };
 $('fSprite').onchange = render;
+$('fDup').onchange = render;
+$('fNamed').onchange = render;
 $('find').addEventListener('input', render);
+$('sortBy').onchange = () => { M.sort = $('sortBy').value; M.dir = ['name', 'tag'].includes(M.sort) ? 1 : -1; $('sortDir').innerHTML = M.dir > 0 ? '&#9650;' : '&#9660;'; render(); };
+$('sortDir').onclick = () => { M.dir = -M.dir; $('sortDir').innerHTML = M.dir > 0 ? '&#9650;' : '&#9660;'; render(); };
 load().catch((e) => status(e.message, 'err'));

@@ -148,12 +148,24 @@ are rendered on demand (`WORK/editor_cache/maps/<key>/thumb.png`); the scene edi
   **Doors** (Settings): every exit of the map's event grid (type 1) with the scene and entry it leads to;
   set ones become `links` (the scene's own warp section) and `doors` (the door sound).
 
-## Monsters and Gaiden banks (`/monsters`)
+## Monsters and Gaiden banks (`/monsters`, the editor's Monsters popup)
 
-Every monster of the four discs (`tools/monsters/monsters.py`: 212 S3, 142 S1, 191 S2, 212 PD) as a card
-with its map sprite and HUD figure (first frames, rendered from the player's discs into
-`WORK/editor_cache/monsters`), level and main stats; badges for ids S3's code treats specially and for
-combat models only that scenario has. The right panel edits a mixed monster bank (banks 4 and 5,
+Every monster of the four discs (`tools/monsters/monsters.py`: 212 S3, 142 S1, 191 S2, 212 PD) in one list
+(build 79): a card with its status portrait and one sprite (its map sprite, else its battle figure;
+rendered from the player's discs into `WORK/editor_cache/monsters`), level and stats, its scenario (with
+the scenarios that have an identical copy: "hide identical copies" folds them), spells, movement type,
+what it is weak to (red) and its weapon's bonus (green); badges for ids S3's code treats specially and for
+combat models only that scenario has. Sort by name, scenario and id, level, HP, MP, attack, defense,
+agility, move or luck (the arrow flips the order); the scenario chips and the search (name, id, spell,
+item) narrow it; the trait chips filter (all that are on must hold): casts magic, flies, holds items, own
+portrait, S3 treats specially, weak to / bonus for each weapon kind (Sword, Lance, Axe, Bow, Magic, Holy,
+Demon, Vandal), and weak to / resists each element. "Weak to" is what SF3Sync's engine does
+(`docs/WEAPON_TYPES_AUDIT.md` 1.3): swords against an axe-holder, lances against a sword-holder, axes
+against a lance-holder (from the effective types of the items it holds), bows against flyers, and rods,
+ankhs, wands and vandal weapons against the ids in S3's X013 lists (undead and demons for Holy, golems and
+sorcerers for Demon, beasts and dragons for Magic, Bulzome's priests for Vandal). Every bank checks those
+lists by the monster's own id, so an S1 or S2 monster whose id S3 gives to another creature gets that
+creature's weaknesses (S1/S2's Golem 0x1F shows weak to Holy). The right panel edits a mixed monster bank (banks 4 and 5,
 `scenes/banks/*.json`, `docs/MONSTER_BANKS.md`): its name, the scenario number it runs as (the battles'
 placement table and force), its leader, its battle flags (its own, so Gaiden battles take any ids, or
 shared with the scenarios for joint battles), test-only. Click a card to add or take out a monster;
