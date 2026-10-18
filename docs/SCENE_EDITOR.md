@@ -122,8 +122,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 
 ## Game scenes, the Monsters popup, portraits (build 79)
 
-- **Game scenes** (header): opens any scene of the game (Scenario 3, 1, 2, the Premium Disc) read only, as a
-  template. The map shows its people, arrival points, exits, chests and battle placements (click to read
+- **Game scenes** (header, or the scene picker's last entry): opens any scene of the game (Scenario 1, 2, 3,
+  the Premium Disc) read only, as a template. The map shows its people, arrival points, exits, chests and battle placements (click to read
   them); the script panel holds an outline of its events (`tools/scenes/outline.py`): its exits with their
   conditions, then each event (scene start, talk and examine handlers, a battle's numbered slots, the
   functions they call) as the engine calls it makes, with constant arguments and its lines as text
