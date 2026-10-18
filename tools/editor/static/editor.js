@@ -88,7 +88,7 @@ async function openScene(name) {
   renderHighlight();
   await reparse();
   fitMap();
-  inspector();
+  inspector(); renderPaintBar();
   status(`${name}: ${bankLabel(S.bank)} scene ${S.config.scene} on ${S.bank >= 4 ? BANKS[S.roomBank] + ' ' : ''}row ${S.config.base} (${S.base.x1})`
          + (S.battle ? ` - battle ${S.battle.battle_id.toString(16)}; click a monster slot to replace its monster` : ''));
 }
@@ -560,8 +560,9 @@ function drawMap() {
   const g = S.map && S.map.available && (S.map.grids.field_event || S.map.grids.event);
   if ($('layEvents').checked && g && g.length) {
     c.font = `${Math.max(9, Math.min(14, ppc * 0.45))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const evEd = (S.config.map || {}).events;
     for (let z = 0; z < g.length; z++) for (let x = 0; x < g[z].length; x++) {
-      const v = g[z][x]; if (!v) continue;
+      const v = evEd ? eventAt(x, z) : g[z][x]; if (!v) continue;
       const ty = v >> 4;
       const [sx, sy] = cellScreen(x, z);
       if (sx < -ppc || sy < -ppc || sx > W + ppc || sy > H + ppc) continue;
@@ -585,6 +586,7 @@ function drawMap() {
       c.fillStyle = '#e8c46a'; c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x1, y1 + 0.5);
     }
   }
+  if (PAINT.tool && S.map && S.map.available) drawPaint(c, ppc, W, H);
   if (S.battle) drawSlots(c, ppc);
   if ($('layChests').checked) drawChests(c, ppc);
   // arrival points
@@ -775,6 +777,202 @@ function slotInspector(box) {
   bindCell();
 }
 
+// ---- the map painters (build 79): terrain, slope, vertex heights and event cells, kept as scene.json "map"
+// edits (tools/mpd/mpd_edit.py); the build gives the scene its own copy of the map
+const TERRAIN_COL = ['#1a1a1a', '#9ad0ff', '#6fbf4f', '#a88058', '#3f7f3a', '#1f5f2a', '#8a5a3a', '#e0c070',
+  '#7d8590', '#3a6fd0', '#c060c0', '#f0e0a0', '#e05050', '#5080e0', '#f0f0f0', '#888888'];
+const PAINT = { tool: '', terrain: 2, slope: 1, hmode: 'raise', hval: 4, evType: 3, evId: 0, move: 0, stroke: new Set(),
+  tex: null, flipH: false, flipV: false, rot: 0 };
+// the texture painter's palette: the map's textures a tile may use (server Maps.textures: an atlas, 32 x 32 each)
+async function loadTextures() {
+  if (!S.map || !S.map.key) return null;
+  if (S.tex && S.tex.key === S.map.key) return S.tex;
+  const t = await api('/api/maptex/' + S.map.key).catch(() => ({ available: false })); t.key = S.map.key;
+  if (t.available && t.ids && t.ids.length) { t.img = new Image(); t.img.onload = () => { renderPaintBar(); drawMap(); }; t.img.src = t.atlas; }
+  S.tex = t; return t;
+}
+function tileAt(x, z) { const v = editOf('tiles', x, z); return v !== undefined ? v : baseGrid().tiles[z][x]; }
+function drawTile(c, x, z, w, ppc) {           // as tools/mpd/mpd_render.py draws tiles: rotation, then the flips
+  const id = w & 0xFF, k = S.tex && S.tex.ids ? S.tex.ids.indexOf(id) : -1, [sx, sy] = cellScreen(x, z);
+  if (id === 0xFF || k < 0 || !S.tex.img || !S.tex.img.complete) { c.fillStyle = 'rgba(0,0,0,.8)'; c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc); return; }
+  c.save(); c.translate(sx, sy);
+  c.scale(w & 0x1000 ? -1 : 1, w & 0x2000 ? -1 : 1);
+  if (S.tex.rotation) c.rotate(-((w >> 8) & 3) * Math.PI / 2);   // the engine turns tiles only with header flag 0x0002
+  c.drawImage(S.tex.img, 32 * (k % 16), 32 * Math.floor(k / 16), 32, 32, -ppc / 2, -ppc / 2, ppc, ppc);
+  c.restore();
+}
+const ek = (x, z) => x + ',' + z;
+function mapEdits() { S.config.map = S.config.map || {}; return S.config.map; }
+function editsChanged() {
+  const m = S.config.map;
+  if (m) { for (const k of Object.keys(m)) if (!Object.keys(m[k]).length) delete m[k]; if (!Object.keys(m).length) delete S.config.map; }
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); renderPaintBar(true);
+}
+const editOf = (kind, x, z) => { const m = (S.config.map || {})[kind]; return m && ek(x, z) in m ? parseNum(m[ek(x, z)]) : undefined; };
+const baseGrid = () => S.map.grids;
+function terrainAt(x, z) { const v = editOf('terrain', x, z); return v !== undefined ? v : baseGrid().terrain[z][x]; }
+function slopeAt(x, z) { const v = editOf('slope', x, z); return v !== undefined ? !!v : !!(baseGrid().terrain_flags[z][x] & 0x40); }
+function eventAt(x, z) { const v = editOf('events', x, z); const g = baseGrid().field_event || baseGrid().event; return v !== undefined ? v : (g[z][x] || 0); }
+// vertex (x, z) is the corner shared by cells (x-1, z-1)..(x, z); grids corners are [TL, TR, BR, BL] in world units
+// (2 per 1/16 cell). The mesh's vertex where the map has a surface mesh, else a cell's walk corner. A height edit
+// sets the mesh vertex and the four cells' walk corners there (tools/mpd/mpd_edit.py); cells keep their own
+// corners elsewhere (walk corners of neighbouring cells can differ: decks, cliffs)
+function baseVertex(x, z) {
+  const g = baseGrid(), c = g.mesh_corners && g.tiles && g.tiles.some((r) => r.some((t) => (t & 0xFF) !== 0xFF)) ? g.mesh_corners : g.height_corners;
+  if (x < 64 && z < 64) return c[z][x][3] / 2; if (x > 0 && z < 64) return c[z][x - 1][2] / 2;
+  if (x < 64 && z > 0) return c[z - 1][x][0] / 2; return c[z - 1][x - 1][1] / 2;
+}
+function vertexAt(x, z) { const v = editOf('heights', x, z); return v !== undefined ? v : baseVertex(x, z); }
+function cellHeight(x, z) {                     // floor of the mean of its walk corners, as on every original map
+  const c = baseGrid().height_corners[z][x];
+  const own = [[x, z + 1, c[0]], [x + 1, z + 1, c[1]], [x + 1, z, c[2]], [x, z, c[3]]];
+  return Math.floor(own.reduce((s, [vx, vz, v]) => { const e = editOf('heights', vx, vz); return s + (e !== undefined ? e : v / 2); }, 0) / 4);
+}
+function moveCost(t, b) {                       // a terrain byte of the battle's table: move points and land effect
+  if (b === 0xFF) return { txt: 'x', le: 0 };
+  return { txt: String((b & 15) / 2), le: ({ 1: 15, 2: 30 })[b >> 4] || 0 };
+}
+function paintAt(cx, cz, erase) {
+  const t = PAINT.tool, m = mapEdits(), g = baseGrid();
+  if (t === 'terrain' || t === 'slope') {
+    const x = Math.round(cx), z = Math.round(cz);
+    if (x < 1 || z < 1 || x > 62 || z > 62) return;          // the engine makes the edge no-entry at load
+    if (t === 'terrain') {
+      m.terrain = m.terrain || {}; const base = g.terrain[z][x], v = erase ? base : PAINT.terrain;
+      if (v === base) delete m.terrain[ek(x, z)]; else m.terrain[ek(x, z)] = v;
+    } else {
+      m.slope = m.slope || {}; const base = !!(g.terrain_flags[z][x] & 0x40), v = erase ? base : !!PAINT.slope;
+      if (v === base) delete m.slope[ek(x, z)]; else m.slope[ek(x, z)] = v ? 1 : 0;
+    }
+  } else if (t === 'heights') {
+    const x = Math.round(cx + 0.5), z = Math.round(cz + 0.5);  // the nearest vertex (cell centres are whole numbers)
+    if (x < 0 || z < 0 || x > 64 || z > 64 || PAINT.stroke.has(ek(x, z))) return;
+    PAINT.stroke.add(ek(x, z));                               // each vertex once per stroke
+    m.heights = m.heights || {}; const base = baseVertex(x, z), cur = vertexAt(x, z);
+    let v = erase ? base : PAINT.hmode === 'raise' ? cur + PAINT.hval : PAINT.hmode === 'lower' ? cur - PAINT.hval : PAINT.hval;
+    v = Math.max(0, Math.min(255, Math.round(v)));
+    if (v === base) delete m.heights[ek(x, z)]; else m.heights[ek(x, z)] = v;
+  } else if (t === 'tiles') {
+    const x = Math.round(cx), z = Math.round(cz);
+    if (x < 0 || z < 0 || x > 63 || z > 63 || !S.tex || !S.tex.surface) return;
+    if (PAINT.tex === null && !erase) { status('pick a texture in the bar first', 'err'); return; }
+    const base = g.tiles[z][x];
+    const v = erase ? base : PAINT.tex | (S.tex.rotation ? PAINT.rot << 8 : 0) | (PAINT.flipH ? 0x1000 : 0) | (PAINT.flipV ? 0x2000 : 0) | (base & 0x8000);
+    m.tiles = m.tiles || {};
+    if (v === base) delete m.tiles[ek(x, z)]; else m.tiles[ek(x, z)] = '0x' + v.toString(16).toUpperCase().padStart(4, '0');
+  } else if (t === 'events') {
+    const x = Math.round(cx), z = Math.round(cz);
+    if (x < 0 || z < 0 || x > 63 || z > 63) return;
+    const ge = g.field_event || g.event, base = ge[z][x] || 0, v = erase ? base : PAINT.evType ? (PAINT.evType << 4) | PAINT.evId : 0;
+    m.events = m.events || {};
+    if (v === base) delete m.events[ek(x, z)]; else m.events[ek(x, z)] = '0x' + v.toString(16).toUpperCase().padStart(2, '0');
+  }
+  editsChanged(); drawMap();
+}
+function drawPaint(c, ppc, W, H) {
+  const t = PAINT.tool, costs = S.battle && S.battle.terrain_costs, edited = (k) => ((S.config.map || {})[k] || {});
+  const vis = (x, z) => { const [sx, sy] = cellScreen(x, z); return sx > -ppc && sy > -ppc && sx < W + ppc && sy < H + ppc ? [sx, sy] : null; };
+  c.font = `${Math.max(8, Math.min(12, ppc * 0.38))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  if (t === 'terrain' || t === 'slope') {
+    for (let z = 0; z < 64; z++) for (let x = 0; x < 64; x++) {
+      const p = vis(x, z); if (!p) continue; const [sx, sy] = p, tt = terrainAt(x, z);
+      c.globalAlpha = x === 0 || z === 0 || x === 63 || z === 63 ? 0.15 : 0.42;
+      c.fillStyle = TERRAIN_COL[tt]; c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc); c.globalAlpha = 1;
+      if (slopeAt(x, z)) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.beginPath(); c.moveTo(sx - ppc / 2, sy + ppc / 2); c.lineTo(sx + ppc / 2, sy - ppc / 2); c.stroke(); }
+      if (ek(x, z) in edited('terrain') || ek(x, z) in edited('slope')) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(sx - ppc / 2 + 1, sy - ppc / 2 + 1, ppc - 2, ppc - 2); }
+      if (costs && ppc > 16) {
+        const mc = moveCost(tt, costs[PAINT.move][tt]);
+        c.fillStyle = '#fff'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.75)';
+        const lab = mc.txt + (mc.le ? ' ' + mc.le + '%' : ''); c.strokeText(lab, sx, sy); c.fillText(lab, sx, sy);
+      }
+    }
+  } else if (t === 'heights') {
+    for (let z = 0; z < 64; z++) for (let x = 0; x < 64; x++) {
+      const p = vis(x, z); if (!p) continue; const [sx, sy] = p, h = cellHeight(x, z);
+      c.globalAlpha = 0.45; c.fillStyle = `hsl(${220 - Math.min(220, h * 1.6)}, 70%, ${30 + Math.min(40, h / 4)}%)`;
+      c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc); c.globalAlpha = 1;
+    }
+    const near = S.cursorCell || [32, 32], R = ppc > 26 ? 64 : 5;
+    for (let z = 0; z <= 64; z++) for (let x = 0; x <= 64; x++) {
+      const ed = ek(x, z) in edited('heights');
+      if (!ed && (Math.abs(x - 0.5 - near[0]) > R || Math.abs(z - 0.5 - near[1]) > R)) continue;
+      const [sx, sy] = cellScreen(x - 0.5, z - 0.5); if (sx < -20 || sy < -20 || sx > W + 20 || sy > H + 20) continue;
+      c.fillStyle = ed ? '#ffd34d' : 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(sx, sy, ed ? 3 : 2, 0, 7); c.fill();
+      if (ppc > 18) { c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(vertexAt(x, z), sx, sy - 8); c.fillStyle = ed ? '#ffd34d' : '#fff'; c.fillText(vertexAt(x, z), sx, sy - 8); }
+    }
+  } else if (t === 'tiles') {
+    for (const k of Object.keys(edited('tiles'))) {
+      const [x, z] = k.split(',').map(Number), p = vis(x, z); if (!p) continue;
+      drawTile(c, x, z, tileAt(x, z), ppc);
+      c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.strokeRect(p[0] - ppc / 2 + 1, p[1] - ppc / 2 + 1, ppc - 2, ppc - 2);
+    }
+    if ($('layGrid').checked || ppc > 24) {
+      c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 1;
+      for (let i = 0; i <= 64; i++) {
+        let [x0, y0] = cellScreen(i - 0.5, -0.5), [x1, y1] = cellScreen(i - 0.5, 63.5); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+        [x0, y0] = cellScreen(-0.5, i - 0.5); [x1, y1] = cellScreen(63.5, i - 0.5); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+      }
+    }
+  } else if (t === 'events') {
+    for (const k of Object.keys(edited('events'))) {
+      const [x, z] = k.split(',').map(Number), p = vis(x, z); if (!p) continue;
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.strokeRect(p[0] - ppc / 2 + 1, p[1] - ppc / 2 + 1, ppc - 2, ppc - 2);
+    }
+  }
+}
+const MOVE_NOTE = { 5: 'flying', 6: 'flying', 7: 'water' };
+function renderPaintBar(countOnly) {
+  const bar = $('paintBar'), t = PAINT.tool;
+  bar.style.display = t ? '' : 'none'; if (!t) return;
+  const m = S.config.map || {}, n = Object.values(m).reduce((a, o) => a + Object.keys(o).length, 0);
+  if (countOnly && $('pCount')) { $('pCount').textContent = n ? `${n} map edits` : 'no map edits'; return; }
+  const names = (S.map && S.map.grids && S.map.grids.terrain_names) || {};
+  const costs = S.battle && S.battle.terrain_costs;
+  let h = '';
+  if (t === 'terrain') {
+    h = TERRAIN_COL.map((col, k) => `<button class="sw ${k === PAINT.terrain ? 'on' : ''}" data-t="${k}" title="${k}: ${esc(names[k] || '')}" style="background:${col}">${k}</button>`).join('')
+      + ` <span class="dim">${esc(names[PAINT.terrain] || '')}</span>`
+      + (costs ? ` <label>costs for movement type <select id="pMove">${costs.map((_, k) => `<option value="${k}" ${k === PAINT.move ? 'selected' : ''}>${k}${MOVE_NOTE[k] ? ' (' + MOVE_NOTE[k] + ')' : ''}</option>`).join('')}</select></label>
+        <span class="dim">(move points, land effect; x = can't enter)</span>` : S.battle ? '' : ' <span class="dim">rooms walk by their walls; terrain matters in battles</span>');
+  } else if (t === 'slope') {
+    h = `<label><input type="radio" name="pSl" value="1" ${PAINT.slope ? 'checked' : ''}> steep steps allowed</label><label><input type="radio" name="pSl" value="0" ${PAINT.slope ? '' : 'checked'}> not</label>
+      <span class="dim">a walking unit can climb more than 9 or drop more than 17 (1/16 cell) only between two cells with it</span>`;
+  } else if (t === 'heights') {
+    h = `<select id="pHm"><option value="raise" ${PAINT.hmode === 'raise' ? 'selected' : ''}>raise by</option><option value="lower" ${PAINT.hmode === 'lower' ? 'selected' : ''}>lower by</option><option value="set" ${PAINT.hmode === 'set' ? 'selected' : ''}>set to</option></select>
+      <input id="pHv" type="number" min="0" max="255" value="${PAINT.hval}" style="width:60px"> <span class="dim">(1/16 cell; click or drag over corners; trees and houses keep their own height)</span>`;
+  } else if (t === 'tiles') {
+    const tx = S.tex;
+    if (!S.map || !S.map.key) h = '<span class="dim">the scene\'s map has no render</span>';
+    else if (!tx || tx.key !== S.map.key) { h = '<span class="dim">loading the map\'s textures...</span>'; loadTextures().then((r) => { if (r) renderPaintBar(); }); }
+    else if (!tx.available || !tx.surface) h = '<span class="dim">this map has no surface tiles (a room or town: its floor is a picture); its event cells and heights can still change</span>';
+    else {
+      const sel = PAINT.tex;
+      h = `<div class="texpal">${tx.ids.map((id, k) => `<span class="tx ${id === sel ? 'on' : ''}" data-id="${id}" title="texture ${id}"
+        style="background-image:url(${tx.atlas});background-position:-${32 * (k % 16)}px -${32 * Math.floor(k / 16)}px"></span>`).join('')}</div>
+        <label><input type="checkbox" id="pFh" ${PAINT.flipH ? 'checked' : ''}> flip H</label><label><input type="checkbox" id="pFv" ${PAINT.flipV ? 'checked' : ''}> flip V</label>
+        ${tx.rotation ? `<label>turn <select id="pRot">${['0', '90 left', '180', '90 right'].map((n, k) => `<option value="${k}" ${k === PAINT.rot ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '<span class="dim">(this map has no tile rotation)</span>'}
+        <span class="dim">texture ${sel === null ? '-' : sel}; Ctrl+click a cell picks its tile; ${tx.textures} textures loaded, ${tx.ids.length} usable on tiles</span>`;
+    }
+  } else if (t === 'events') {
+    h = `<select id="pEt">${[[0, 'clear'], [1, 'exit (door k)'], [2, 'step-on'], [3, 'examine / chest'], [5, 'prefetch']].map(([v, l]) => `<option value="${v}" ${v === PAINT.evType ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      id <input id="pEi" type="number" min="0" max="15" value="${PAINT.evId}" style="width:50px"> <span class="dim">(an exit needs a link for its door in the scene's links; chests have their own tool)</span>`;
+  }
+  bar.innerHTML = h + ` <span class="spacer"></span><span id="pCount" class="dim">${n ? n + ' map edits' : 'no map edits'}</span>
+    <span class="dim">Alt+click restores the map's own; Shift+drag pans</span> <button id="pClear" title="Remove this tool's edits">Clear</button>`;
+  for (const b of bar.querySelectorAll('.sw')) b.onclick = () => { PAINT.terrain = +b.dataset.t; renderPaintBar(); };
+  if ($('pMove')) $('pMove').onchange = () => { PAINT.move = +$('pMove').value; drawMap(); };
+  for (const r of bar.querySelectorAll('input[name=pSl]')) r.onchange = () => { PAINT.slope = +r.value; };
+  if ($('pHm')) $('pHm').onchange = () => { PAINT.hmode = $('pHm').value; };
+  if ($('pHv')) $('pHv').onchange = () => { PAINT.hval = +$('pHv').value; };
+  if ($('pEt')) $('pEt').onchange = () => { PAINT.evType = +$('pEt').value; };
+  for (const b of bar.querySelectorAll('.tx')) b.onclick = () => { PAINT.tex = +b.dataset.id; renderPaintBar(); };
+  if ($('pFh')) $('pFh').onchange = () => { PAINT.flipH = $('pFh').checked; };
+  if ($('pFv')) $('pFv').onchange = () => { PAINT.flipV = $('pFv').checked; };
+  if ($('pRot')) $('pRot').onchange = () => { PAINT.rot = +$('pRot').value; };
+  if ($('pEi')) $('pEi').onchange = () => { PAINT.evId = Math.max(0, Math.min(15, +$('pEi').value)); };
+  $('pClear').onclick = () => { if (S.config.map) delete S.config.map[t]; editsChanged(); drawMap(); };
+}
+
 // ---- chests (scene.json "chests"; tools/scenes/build_scenes.py plan_chests): the base map's (an examine cell of
 // type 3 whose talk entry is a chest) and the scene's own; drag to move, the inspector edits them
 const FACINGS = [['+z', 'north'], ['+x', 'east'], ['-z', 'south'], ['-x', 'west']];
@@ -959,6 +1157,15 @@ map.addEventListener('mousedown', (e) => {
   const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
   if (e.button !== 0) return;
   hideMenu();
+  if (PAINT.tool && !e.shiftKey && S.map && S.map.available) {      // the map painters: left paints, Alt restores
+    const [cx, cz] = imgToCell(...toImg(sx, sy)); PAINT.stroke = new Set();
+    if (PAINT.tool === 'tiles' && (e.ctrlKey || e.metaKey)) {        // pick the tile under the cursor
+      const w = tileAt(Math.round(cx), Math.round(cz));
+      if ((w & 0xFF) !== 0xFF) { PAINT.tex = w & 0xFF; PAINT.flipH = !!(w & 0x1000); PAINT.flipV = !!(w & 0x2000); PAINT.rot = (w >> 8) & 3; renderPaintBar(); }
+      return;
+    }
+    drag = { paint: true, erase: e.altKey }; paintAt(cx, cz, e.altKey); return;
+  }
   const slt = slotAt(sx, sy);
   if (slt) { S.selSlot = slt; S.selChest = null; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { slot: slt }; return; }
   S.selSlot = null;
@@ -979,9 +1186,12 @@ window.addEventListener('mousemove', (e) => {
   const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
   if (sx >= 0 && sy >= 0 && sx < r.width && sy < r.height) {
     const [cx, cz] = imgToCell(...toImg(sx, sy));
-    $('cellInfo').textContent = `cell ${Math.round(cx)},${Math.round(cz)}`;
+    $('cellInfo').textContent = `cell ${Math.round(cx)},${Math.round(cz)}` + (PAINT.tool && S.map && S.map.available && Math.round(cx) >= 0 && Math.round(cz) >= 0 && Math.round(cx) < 64 && Math.round(cz) < 64
+      ? `: ${(S.map.grids.terrain_names || {})[terrainAt(Math.round(cx), Math.round(cz))] || ''}, height ${cellHeight(Math.round(cx), Math.round(cz))}` : '');
+    if (PAINT.tool === 'heights') { const old = S.cursorCell; S.cursorCell = [cx, cz]; if (!drag && (!old || Math.abs(old[0] - cx) > 0.5 || Math.abs(old[1] - cz) > 0.5)) drawMap(); }
   }
   if (!drag) return;
+  if (drag.paint) { const [cx, cz] = imgToCell(...toImg(sx, sy)); paintAt(cx, cz, drag.erase); return; }
   if (drag.pan) {
     S.view.px = drag.px - (e.clientX - drag.x) / S.view.zoom; S.view.py = drag.py - (e.clientY - drag.y) / S.view.zoom; drawMap();
   } else if (drag.slot) {
@@ -1328,6 +1538,7 @@ for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
   for (const t of ['script', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
 };
 for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels', 'layChests']) $(id).onchange = drawMap;
+$('paintTool').onchange = () => { PAINT.tool = $('paintTool').value; renderPaintBar(); drawMap(); };
 $('btnFit').onclick = fitMap;
 
 // game preview

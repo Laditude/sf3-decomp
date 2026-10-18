@@ -1480,6 +1480,13 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   Terrain: each battle file's slot-37 table gives 14 movement types x 16 terrain bytes (low nibble x
   32 = cost, high nibble land effect 1 = 15 %, 2 = 30 %, 0xFF impassable). Rooms have no surface
   tiles but do load chunk 5 (event grid, walk heights). `tools/mpd/mpd_edit.py` does the edits.
+  Tile (x, z)'s word is at surface + 2 x ((z >> 2) x 256 + (x >> 2) x 16 + (z & 3) x 4 + (x & 3)) (16 x 16
+  blocks of 4 x 4 tiles; the research note's "(z >> 2) x 64" was wrong and put edits on other cells).
+  Checked in Beetle (unified119-124): painted terrain read back (a forest cell under a unit: HUD "LE 30%"),
+  a raised corner in the walk heights, cell heights and all four mesh copies, retextured tiles in X006's
+  tile-id map (0x002CE200, built at load) and on screen (PD Yasha map); an edited map whose chunk 5 grew
+  (chunks after it moved) loads and plays. On ship maps (HNSNOP) the deck is a model: the surface tiles
+  under it don't show.
 - **Multi-map battles** (code, unchecked in ported banks): S3's X002 swaps a battle row's map per
   active force from a 9-entry table at 0x06030264 (rows 6, 9, 13, 15, 19, 20, 22, 26, 31); S1's
   (0x0602DA78, 8 rows) and S2's (0x0602F8BC, 11) tables are not ported, so ported multi-map battles

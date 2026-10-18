@@ -85,6 +85,27 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - Changing a base chest writes `{"base": id, ...}` into scene.json; the build gives the scene its own
   copy of the map with the cells (scenes/README.md "Chests and map edits").
 
+## Painting the map (build 79)
+
+The **paint** picker in the map's toolbar turns the map into a canvas; left-click and drag paint,
+Alt+click puts back the map's own value, Shift+drag pans, the bar's Clear drops that tool's edits. The
+edits go into scene.json `"map"` and the build gives the scene its own copy of the map
+(`tools/mpd/mpd_edit.py`); the base map is never changed.
+- **terrain**: 16 swatches (no entry, grassland, dirt, forest, mountains, water, sand, enemy-only,
+  force-only, ...). In a battle the cells show what they cost a movement type (move points and land
+  effect, from the battle file's table; pick the type in the bar). The map's edge can't be painted (the
+  game blocks it). Rooms walk by their walls, so terrain only matters in battles.
+- **slopes**: the steep-step flag (a walking unit may climb more than 9 or drop more than 17, in 1/16
+  cell, only between two cells that both have it).
+- **heights**: raise, lower or set the corners you click or drag over (1/16 cell); the numbers show the
+  corners near the cursor, edited ones in yellow. The ground mesh, the walk heights and the light follow;
+  trees, houses and decks (models) keep their own height.
+- **textures**: the map's own textures as a palette (only those a tile may use); flip H/V, turn (maps
+  that allow it); Ctrl+click picks the tile under the cursor. Painted tiles show on the map. Rooms and
+  towns have no tiles (their floor is a picture), and ship decks are models above the tiles.
+- **event cells**: exits, step-on and examine cells with their id (an exit needs a link for its door;
+  chests have their own tool).
+
 ## Maps (`/maps`)
 
 Every map (MPD) of the four discs: 98 S3, 109 S1, 119 S2, 15 PD (341; 332 are on the merged disc). A
