@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const M = { list: [], tag: 'all', sel: null };
 const BANKS = ['Scenario 3', 'Scenario 1', 'Scenario 2', 'Premium Disc'];
-const TAGS = [['all', 'All'], ['S3', 'Scenario 3'], ['S1', 'Scenario 1'], ['S2', 'Scenario 2'], ['PD', 'Premium Disc']];
+const TAGS = [['all', 'All'], ['S1', 'Scenario 1'], ['S2', 'Scenario 2'], ['S3', 'Scenario 3'], ['PD', 'Premium Disc']];
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

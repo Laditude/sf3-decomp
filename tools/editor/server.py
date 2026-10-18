@@ -87,7 +87,7 @@ class Disc:
             self.x002 = self.iso.read(x['lba'], x['size'])
             self.base_cache, self.names_cache = {}, {}
             self.src = {0: build_scenes.S3Source(self.iso, self.by, self.x002)}
-            self.notes = {}
+            self.notes, self.bank_data = {}, {}
             for b, d in PORT_DIRS.items():
                 pj = os.path.join(WORK, 'port', d, 'scenes.json')
                 if not os.path.exists(pj): continue
@@ -95,11 +95,12 @@ class Disc:
                 if not bk: continue
                 self.src[b] = build_scenes.PortSource(b, bk['rows'], os.path.dirname(pj), self.src[0])
                 self.notes[b] = [r.get('note', '') for r in bk['rows']]
+                if bk.get('data') is not None: self.bank_data[b] = int(bk['data'])   # the bank data file's id
 
     def banks(self):
         self.load()
         out = [{'bank': b, 'name': BANK_NAMES[b], 'rows': self.src[b].nrows(), 'leader': BANK_LEADERS[b],
-                'first_new': FIRST_NEW_SCENE if b == 0 else self.src[b].nrows()} for b in sorted(self.src)]
+                'first_new': FIRST_NEW_SCENE if b == 0 else self.src[b].nrows()} for b in sorted(self.src, key=lambda b: SCENARIO_ORDER.get(b, b))]
         for b, m in sorted(mixed_banks().items()):   # mixed banks: rows of compiled scenes only, from 0
             out.append({'bank': b, 'name': m['name'], 'rows': 0, 'leader': int(str(m['defn'].get('leader', 7)), 0),
                         'first_new': 0, 'mixed': True, 'file': m['file'],
@@ -168,7 +169,7 @@ class Disc:
                                        'label': names.get(code, '').title() if code <= 59 else f'NPC {aid} (sprite 0x{code:X})'})
                 a += 24
             info['next_actor'] = 61 + k
-            npc = PORTRAITS.npc_faces() if bank == 0 else {}   # ported banks number NPC faces their own way
+            npc = PORTRAITS.npc_faces(bank)                # the bank's own NPC table and numbering
             for a_ in info['actors']:                   # the dialogue face the game gives each person
                 a_['face'] = a_['code'] if a_['code'] <= 59 else npc.get(a_['code'])
             # room for characters' sprite sets after the room's sheet (build_scenes.char_sprites)
@@ -475,34 +476,68 @@ class Portraits:
         im.save(path)
         return path
 
-    def npc_faces(self):
+    def npc_faces(self, bank=0):
         """{sprite code: dialogue face} for room people: X002's NPC face table 0x0602D3B0 (6-byte
-        entries {s16 key, u16 face, u16 face}; the key is the sprite's code)"""
+        entries {s16 key, u16 face, u16 face}; the key is the sprite's code). The S1 and S2 banks have their
+        own, in their numbering (bank data header +0x2C, tools/port/port_scenes.py); other banks have none"""
         DISC.load()
-        if getattr(self, '_npc', None) is None:
-            out, o = {}, 0x0602D3B0 - 0x0602A000
-            while True:
-                k, f, _ = struct.unpack_from('>hHH', DISC.x002, o)
+        cache = self.__dict__.setdefault('_npc', {})
+        if bank not in cache:
+            d, o = DISC.x002, 0x0602D3B0 - 0x0602A000
+            if bank:
+                d, o = b'', 0
+                if bank in DISC.bank_data and bank in DISC.src:
+                    d = DISC.file(DISC.bank_data[bank], bank)[1]
+                    o = struct.unpack_from('>I', d, 0x2C)[0] if d[:4] == b'SF3B' else 0
+            out = {}
+            while o and o + 6 <= len(d):
+                k, f, _ = struct.unpack_from('>hHH', d, o)
                 if k == -1: break
                 out[k] = f; o += 6
-            self._npc = out
-        return self._npc
+            cache[bank] = out
+        return cache[bank]
 
-    def face_png(self, face):
-        """a dialogue face (KAO file) as a cached PNG, or None. X022's face table 0x060765B0: 300 x {u32
-        file, u32 offset, u32 size}; a block is one word-LZSS stream (tools/port/wlzss.py) of: 17 header
-        words (width, height, frame offsets and rects), 256 RGB555 colours, the width x height 8-bit image,
-        then the eye and mouth frames (ENGINE_NOTES "KAO dialogue portraits")"""
-        path = os.path.join(cache_dir('faces'), f'{face}.png')
-        if os.path.exists(path): return path
+    def face_table(self, bank=0):
+        """[(file id, offset, size) or None] x 300: the dialogue faces of a bank. S3's X022 table (0x060765B0);
+        a ported bank with its own (banks 1, 2: its bank data, tools/port/port_scenes.py, header +0x28; file ids
+        are the merged disc's, PORT_S2.md section 13); the Premium Disc's bank and mixed banks use S3's"""
+        tabs = self.__dict__.setdefault('_tabs', {})
+        if bank in tabs: return tabs[bank]
         DISC.load()
-        if not hasattr(self, '_x022'):
-            e = next(e for e in DISC.files if e['name'] == 'X022.BIN')
-            self._x022 = DISC.iso.read(e['lba'], e['size'])
+        if bank:
+            raw = None
+            if bank in DISC.bank_data and bank in DISC.src:
+                d = DISC.file(DISC.bank_data[bank], bank)[1]
+                fo = struct.unpack_from('>I', d, 0x28)[0] if d[:4] == b'SF3B' and len(d) > 0x2C else 0
+                if fo: raw = d[fo:fo + 3600]
+            if raw is None:
+                tabs[bank] = self.face_table(0); return tabs[bank]
+        else:
+            if not hasattr(self, '_x022'):
+                e = next(e for e in DISC.files if e['name'] == 'X022.BIN')
+                self._x022 = DISC.iso.read(e['lba'], e['size'])
+            raw = self._x022[0x060765B0 - 0x06070000:0x060765B0 - 0x06070000 + 3600]
+        tabs[bank] = [None if e[0] == 0xFFFFFFFF else e for e in (struct.unpack_from('>III', raw, 12 * k) for k in range(300))]
+        return tabs[bank]
+
+    def face_png(self, face, bank=0):
+        """a dialogue face (KAO file) of a bank's numbering as a cached PNG, or None. X022's face table
+        0x060765B0: 300 x {u32 file, u32 offset, u32 size} (a ported bank has its own: face_table); a block is
+        one word-LZSS stream (tools/port/wlzss.py) of: 17 header words (width, height, frame offsets and
+        rects), 256 RGB555 colours, the width x height 8-bit image, then the eye and mouth frames
+        (ENGINE_NOTES "KAO dialogue portraits")"""
         if not 0 <= face < 300: return None
-        fid, off, size = struct.unpack_from('>III', self._x022, 0x060765B0 - 0x06070000 + 12 * face)
-        if fid not in DISC.by: return None
-        _, data = DISC.file(fid)
+        tab = self.face_table(bank)
+        own = bank != 0 and tab is not self.face_table(0)
+        path = os.path.join(cache_dir('faces'), f'b{bank}_{face}.png' if own else f'{face}.png')
+        if os.path.exists(path): return path
+        e = tab[face]
+        if e is None: return None
+        fid, off, size = e
+        try:
+            _, data = DISC.file(fid, bank if own else 0)
+        except (KeyError, ValueError, OSError):
+            return None
         blk = data[off:off + size]
         try:
             import wlzss
@@ -539,14 +574,15 @@ class Portraits:
         for c in range(60):
             if c in names:
                 tiers = 2 if c == 59 else 3                 # Jane's last tier has no portrait of its own
-                out.append({'id': c, 'name': names[c].title(), 'group': 'Scenario 3', 'tiers': tiers,
+                grp = ('Scenario 1', 'Scenario 2', 'Scenario 3')[c // 20]   # the forces: Synbios's, Medion's, Julian's
+                out.append({'id': c, 'name': names[c].title(), 'group': grp, 'tiers': tiers,
                             'face': [c + 60 * t for t in range(tiers)], 'talk': True, 'sprites': sizes.get(c),
                             'talkimg': [f'/face/{c + 60 * t}.png' for t in range(tiers)]})
         for c, ch in sorted(self.ext.items()):
             out.append({'id': c, 'name': ch['name'], 'group': 'Roster', 'tiers': max(1, len(ch.get('tiers') or [])),
                         'face': [300 + 66 * t + c - 61 for t in range(3)],
-                        'talk': bool(ch.get('dialogue_faces')),     # a dialogue portrait in the game (build 31)
-                        'talkimg': [f'/face/{f}.png' if f is not None else None for f in (ch.get('dialogue_faces') or [])]})
+                        'talk': any(f is not None for f in ch.get('dialogue_faces') or []),   # a dialogue portrait (build 31)
+                        'talkimg': [face_url(f) for f in (ch.get('dialogue_faces') or [])]})
         for e in out:
             v = f'79-{self.mtime}' if e['id'] > 59 else '79'      # v: renewed when characters_ext.json changes
             e['img'] = [f'/portrait/{e["id"]}/{t}.png?v={v}' for t in range(e['tiers'])]
@@ -554,6 +590,17 @@ class Portraits:
 
 
 PORTRAITS = Portraits()
+
+
+def face_url(f):
+    """a characters_ext.json dialogue face (S3's number, or "S1:n" / "S2:n": a ported bank's) -> its picture's URL"""
+    if f is None: return None
+    m = re.fullmatch(r'(S[123]):(\d+)', str(f))
+    if m: return f'/face/{ {"S3": 0, "S1": 1, "S2": 2}[m.group(1)]}/{m.group(2)}.png'
+    return f'/face/{int(str(f), 0)}.png'
+
+
+SCENARIO_ORDER = {1: 0, 2: 1, 0: 2, 3: 3}         # lists show Scenario 1, 2, 3, the Premium Disc, then mixed banks
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -1480,9 +1527,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(f)
             if p == '/api/scenes': return self.send(200, list_scenes())
             if p == '/api/cast': return self.send(200, PORTRAITS.cast())
-            m = re.fullmatch(r'/face/(\d+)\.png', p)
+            m = re.fullmatch(r'/face/(?:(\d)/)?(\d+)\.png', p)       # /face/<bank>/<n>.png: a bank's numbering
             if m:
-                f = PORTRAITS.face_png(int(m.group(1)))
+                f = PORTRAITS.face_png(int(m.group(2)), int(m.group(1) or 0))
                 return self.file(f) if f else self.send(404, {'error': 'no face'})
             m = re.fullmatch(r'/portrait/(\d+)/(\d)\.png', p)
             if m:
