@@ -1648,8 +1648,21 @@ $('btnCheckAll').onclick = async () => {
   const n = (lv) => ps.filter((p) => p.level === lv).length;
   status(`check all: ${n('error')} errors, ${n('warning')} warnings`, n('error') ? 'err' : 'ok');
   modal(`<h3>Check all: ${n('error')} errors, ${n('warning')} warnings</h3><div class="hits">${ps.map((p, k) =>
-    `<div class="hit" data-k="${k}"><b class="${p.level === 'error' ? 'err' : ''}">${p.level}</b> <b>${esc(p.scene)}</b>${p.line ? ` <span class="dim">line ${p.line}</span>` : ''}<br>${esc(p.message)}</div>`).join('')
+    `<div class="hit" data-k="${k}"><b class="${p.level === 'error' ? 'err' : ''}">${p.level}</b> <b>${esc(p.scene)}</b>${p.line ? ` <span class="dim">line ${p.line}</span>` : ''}<br>${esc(p.message)}${p.fix ? ` <button class="fixb" data-k="${k}">${esc(p.fix.label)}</button>` : ''}</div>`).join('')
     || '<span class="dim">No problems found.</span>'}</div>`);
+  for (const b of document.querySelectorAll('.fixb')) b.onclick = async (ev) => {    // a quick fix
+    ev.stopPropagation(); const f = ps[+b.dataset.k].fix;
+    try {
+      if (f.kind === 'bank_add') {
+        const banks = await api('/api/mixbanks'), defn = banks[f.bank].defn;
+        defn.monsters = defn.monsters || [];
+        if (!defn.monsters.some((x) => (typeof x === 'string' ? x : x.monster) === f.spec)) defn.monsters.push(f.spec);
+        await api('/api/mixbank', { bank: f.bank, defn });
+        b.textContent = 'added'; b.disabled = true; status(`${f.spec} added to bank ${f.bank}`, 'ok');
+        if (S.bank === f.bank && S.config.battle) { S.bankMons = await api(`/api/mixbank/${S.bank}/report`); drawMap(); }
+      }
+    } catch (e) { status(e.message, 'err'); }
+  };
   for (const el of document.querySelectorAll('.hit')) el.onclick = async () => {
     const p = ps[+el.dataset.k]; if (!/^[a-z0-9_]+$/.test(p.scene)) return;
     $('modal').classList.add('hidden');
