@@ -50,6 +50,7 @@ S3_DISC = x5lib.DISCS['S3']
 # name prefix, scenario bank, loader thunk source index (cart/hooks.s), default fallback row
 SOURCES = {
     'S2': dict(table=0x4BD8, rows=206, curmsg=0x06023984, syswin=0x060360A8, names=0x5FB, monsters=191,
+               fronts=(0x0602F8BC - 0x0602A000, 11),  # X002's per-front maps (ruins fronts): offset, entries (build 79)
                stats=0x0C, prefix='_2', bank=2, thunk=0, places=0x1E5, fallback=62, music=0x0605D510,
                # build 64: S2's Gabriel (X1DREAM, rows 4 and 5) and ending (X1ENDING, row 6) use the names bank
                # X5JINMEI as their text bank; Gabriel's lines are its block 0x44B-0x47B
@@ -104,6 +105,7 @@ SOURCES = {
     # S1 (US V1.001): scene files (field and battle) in S3's layout from tools/port/s1layout.py (WORK/S1/X1S3);
     # monster stats in X019 as S2/S3's (142 x 0x4C from +0x0C); character names in every bank at 0x137
     'S1': dict(table=0x47A4, rows=173, curmsg=0x06022144, syswin=0x06034BA8, names=0x44A, monsters=142,
+               fronts=(0x0602DA78 - 0x06028800, 8),   # X002 (base 0x06028800): per-front maps, 8 entries (build 79)
                stats=0x0C, prefix='_S', bank=1, thunk=1, places=0x593, fallback=128, layout='X1S3', x002=0x06028800,
                # monster map sprites come from each battle's own sheet under 0xC8 + alias: S1's alias table
                # (X007 0x0605E068); S1 has no ENEMY*.CHP; combat music by monster: X007 0x0605E49C (142 bytes,
@@ -581,6 +583,14 @@ def main():
         files[name] = data
         return name
 
+    def port_map(m):
+        """a source map as S3's engine reads it"""
+        md, mf = mpd.model_chunk(mpd.to_s3(read(m)))                  # S1 streaming maps: what S1 copies to 0x060A0000
+        if SRC.get('map_tint') is False: md = mpd.zero_tint(md)[0]    # S1's engine applies no header tint
+        if SRC.get('map_backlight') is False: md = mpd.clear_backlight(md)[0]   # nor the back-light step (S1 battle 1 dark)
+        if mf and m not in flagged: flagged.add(m); rep.append(f'{by[m]["name"]}: model table for 0x060A0000, {mf}')
+        return md
+
     # pass 1: rows, their banks and every message id their scene files use
     info, need = [], collections.defaultdict(set)
     for r in rows:
@@ -766,13 +776,28 @@ def main():
             rep.append(f'{x1n} row {r} (battle {row["chp"]}): own copy {name}, monsters '
                        + ', '.join(f'{a}->{b}' for a, b in swaps.items()) + f' in {k} slots')
         ids['x5'] = put('x5', row['x5'], shifts[x5n])
-        md, mf = mpd.model_chunk(mpd.to_s3(read(row['mpd'])))         # S1 streaming maps: what S1 copies to 0x060A0000
-        if SRC.get('map_tint') is False: md = mpd.zero_tint(md)[0]    # S1's engine applies no header tint
-        if SRC.get('map_backlight') is False: md = mpd.clear_backlight(md)[0]   # nor the back-light step (S1 battle 1 dark)
-        if mf and row['mpd'] not in flagged: flagged.add(row['mpd']); rep.append(f'{by[row["mpd"]]["name"]}: model table for 0x060A0000, {mf}')
-        ids['mpd'] = put('mpd', row['mpd'], md)
+        ids['mpd'] = put('mpd', row['mpd'], port_map(row['mpd']))
         ids['chr'] = put('chr', row['chr'], read(row['chr']))
         scene_rows.append((r, row, ids))
+    # per-front maps (build 79): the source's X002 table of 40-byte entries {u32 scene, u8 music[4], u32 map[4],
+    # u32 sheet[4]} by active force (S1's and S2's ruins fronts); S3's engine reads one such table, so
+    # cart/banks.c fronts_load gives it each bank's (build_sf3x.py fronts_block). Their maps join the bank's files
+    fronts = []
+    if SRC.get('fronts'):
+        fo, fn = SRC['fronts']
+        for k in range(fn):
+            e = x002[fo + 40 * k:fo + 40 * k + 40]
+            ent = {'scene': struct.unpack_from('>I', e, 0)[0], 'music': list(e[4:8]), 'mpd': [], 'chr': []}
+            for m in struct.unpack_from('>4I', e, 8):
+                if m: s2ids[m] = put('mpd', m, port_map(m))
+                ent['mpd'].append(s2ids[m] if m else 0)
+            for c in struct.unpack_from('>4I', e, 24):
+                if c: s2ids[c] = put('chr', c, read(c))
+                ent['chr'].append(s2ids[c] if c else 0)
+            fronts.append(ent)
+        rep.append(f'per-front maps: {len(fronts)} entries (' + ', '.join(
+            f'scene {f_["scene"]}: ' + '/'.join(by[m]['name'] if m in by else '-' for m in struct.unpack_from('>4I', x002, fo + 40 * k + 8))
+            for k, f_ in enumerate(fronts)) + ')')
     # S2 files the scenes load by literal id: modules and engine-shared data by name, S3-identical
     # files by content, others added as _2F<id>
     s2list = json.load(open(os.path.join(a.work, tag, 'files.json'), encoding='utf-8'))
@@ -1249,7 +1274,9 @@ def main():
     # the fallback scene instead of reading whatever follows the table
     table = [ported.get(r, dict(ported[fb], note=f'{tag} scene {r}: not ported (files of {fb})')) for r in range(max(SRC['rows'], 64))]
     rep.append('bank %d: %d of %d %s scenes ported, the others use the files of scene %d' % (SRC['bank'], len(ported), SRC['rows'], tag, fb))
-    json.dump({'banks': {str(SRC['bank']): {'rows': table, 'data': fid[bdname]}}, 'file_maps': {tag: fmap}, 'items': inew},
+    fr = [dict(f_, mpd=[fid[x] if x else 0 for x in f_['mpd']], chr=[fid[x] if x else 0 for x in f_['chr']]) for f_ in fronts]
+    json.dump({'banks': {str(SRC['bank']): dict({'rows': table, 'data': fid[bdname]}, **({'fronts': fr} if fr else {}))},
+               'file_maps': {tag: fmap}, 'items': inew},
               open(os.path.join(out, 'scenes.json'), 'w', encoding='utf-8'), indent=1)
     rep += [f'file {fid[n]} {n} {len(files[n])}' for n in order]
     open(os.path.join(out, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(rep) + '\n')

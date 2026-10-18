@@ -37,7 +37,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   table copies (8 KB each, `cart/banks.c` BANK_TABLES), 0x0268A000-0x0268C93F the Gaiden carry-over's
   copy of the force (CARRY_SAVE, 60 x 0xB0), 0x0268D000-0x026F47FF the portrait maker's cache
   (`cart/facegen.c`: figure table, magic +0x300, directory +0x400, next +0x500; 40 slots of 0x2800 from
-  0x0268E000, then MON_SLOT, a monster's made portrait). Build 78 moved that cache from 0x02700000,
+  0x0268E000, then MON_SLOT, a monster's made portrait); 0x0268CA00-0x0268CBB7 the bank's per-front maps
+  (build 79, banks.c FRONTS). Build 78 moved that cache from 0x02700000,
   where slots 6 on overwrote the banks' data files (0x02710000 on, loaded only at boot). Free:
   0x026F4800-0x0270FFFF.
 - **Unit records** (code, verified): X002 0x0602A084(id) returns the 0xB0-byte record: characters
@@ -1487,8 +1488,19 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   tile-id map (0x002CE200, built at load) and on screen (PD Yasha map); an edited map whose chunk 5 grew
   (chunks after it moved) loads and plays. On ship maps (HNSNOP) the deck is a model: the surface tiles
   under it don't show.
-- **Multi-map battles** (code, unchecked in ported banks): S3's X002 swaps a battle row's map per
-  active force from a 9-entry table at 0x06030264 (rows 6, 9, 13, 15, 19, 20, 22, 26, 31); S1's
-  (0x0602DA78, 8 rows) and S2's (0x0602F8BC, 11) tables are not ported, so ported multi-map battles
-  probably keep one map, and S3's rows would swap maps in other banks at the same row numbers.
+- **Per-front maps** (code; Beetle unified125; fixed in build 79): X002 0x0602CDC0 gives a battle row (one
+  with a battle id) its map, music and sprite sheet by the active force (game state +0x101, 1-4) from a
+  table of 40-byte entries {u32 scene, u8 music[4], u32 map[4], u32 sheet[4]} (0 = keep; force f's value,
+  else force 1's): S3's at 0x06030264, 9 entries (literal 0x0602CE74, loop bound 0x0602CDF6 `mov #8,r5`):
+  rows 6-26 force 3 their own map, force 4 the ruins map; row 31 forces 1-3 BTLA8/KUNIEI with
+  XBTL3281-3283.CHR. S1's (X002 base 0x06028800, 0x0602DA78, 8: rows 10, 11, 12, 19, 22, 27, 32, 33, force 1
+  / 4: SHIEF1-5, HRNAKA, ZOKU00, DAM) and S2's (0x0602F8BC, 11: rows 9-34, force 2 / 4: ZOKU01, TMAP01,
+  BTL51B, AMIDA, ...) have the same layout; the PD has none. Before build 79 S3's table served every bank:
+  S1's and S2's row 31 battles (scenario bytes 1 and 2) loaded BTLA8 with S3's sheet and music, S1 114/117
+  and S2 203/209/214's ruins fronts S3's ruins maps, and the other ruins fronts kept their main map.
+  Now `cart/banks.c fronts_load` (bank boot, apply, switch) copies the bank's table (data file +0xD4,
+  `build_sf3x.py fronts_block`, from port_scenes.py "fronts" with the maps added to the bank's files) to
+  0x0268CA00 (11 entries; unused ones never match) and points X002 at it (bound 10); a bank not in the
+  block (bank 0) gets S3's back. Checked: S1/S2 row 31 their own maps; S2 row 9 force 4 ZOKU01 (S2's);
+  S1 row 19 force 4 SHIEF3; back in bank 0 S3's table.
 
