@@ -71,6 +71,31 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - **Settings**: scene number, room, music (by name, docs/MUSIC_IDS.csv), place (the location, which
   decides the place-name banner), test only.
 
+## Editing aids (build 79, after a survey of RPG Maker, SRPG Studio, Lex Talionis, Tiled and FEBuilderGBA)
+
+- **Undo / redo** (the arrows in the map bar, Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z): every change to the scene's
+  settings (actors, arrival points, chests, enemies, map paint, settings) is a step; a drag or a paint stroke is
+  one. The script keeps the text box's own undo.
+- **Brushes** for the painters: pen, 3x3, box (drag a rectangle) and fill (the connected cells showing the same
+  value); Ctrl+click picks what a cell has (terrain, texture, event, corner height) for every painter.
+- **Copy, paste, duplicate** map objects: Ctrl+C on a selected actor, chest or enemy, Ctrl+V pastes it under
+  the mouse, Ctrl+D duplicates it beside itself (chests and barrels get the next free flag).
+- **Minimap** (bottom right of the map; the "minimap" box hides it): the whole map with the view's frame;
+  click or drag it to move. The readout above the map shows the cell under the mouse, its event, terrain and
+  height.
+- **Flags** (header): every story flag the scenes use, per bank (`tools/scenes/flagindex.py`): where each is
+  set, cleared or tested (scripts, C sources, chests, barrels, arrival conditions, hand-overs, Gaiden carry
+  ranges), what its range is for, warnings (an engine range, S3's own chests, two chests on one flag), the
+  next free numbers, and a name and note for any flag (`scenes/flags.json`). A named flag can be written by
+  name in that bank's scripts (`[set flag MIXROOM_GOLD_CHEST]`, `if flag MIXROOM_GOLD_CHEST:`). With the caret
+  on a line with a flag, the status line shows its name and uses.
+- **Check all** (header): problems across every scene (script errors and warnings, doors and go-tos to scenes
+  that don't exist, Gaiden scenes nothing leads to, flags tested but never set, a character joining in two
+  scenes of a bank, enemies or chests on no-entry cells or the map edge, chests over other event cells); a
+  problem opens its scene at the line.
+- **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
+  holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
+
 ## Game scenes, the Monsters popup, portraits (build 79)
 
 - **Game scenes** (header): opens any scene of the game (Scenario 3, 1, 2, the Premium Disc) read only, as a
@@ -282,6 +307,11 @@ event warn_guards:                   # a named event; others `call warn_guards`
   one too) and its talk events join `talk`.
 
 ## Not yet / to check
+
+- From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game (start
+  flags, party, levels, items), a battle test straight into a battle with a chosen force, enemy AI and
+  reinforcement overlays on battle maps, a command palette of snippets, a scene's gating flags on the campaign
+  map, a live flag view while the emulator runs, a "changed from the original" overlay with bulk revert.
 
 - Facing: angle 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (checked: S3's arrival points face away
   from their doors, 95 of 125 next to a door). `north` is +z, up on the editor's map; the in-game
