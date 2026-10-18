@@ -340,6 +340,8 @@ class Maps:
                 out['ids'] = ids
             json.dump(out, open(tj, 'w', encoding='utf-8'))
         out = json.load(open(tj, encoding='utf-8'))
+        if not out.get('ids'):
+            return dict(out, available=False, reason='this map has no surface tiles (nothing to paint textures on)')
         return dict(out, available=True, atlas=f'/cache/maps/{key}/textures.png')
 
     def thumb(self, key):
@@ -404,8 +406,24 @@ class Portraits:
             for k in 'ABCM':
                 e = next(e for e in DISC.files if e['name'] == f'FACE64{k}.DAT')
                 self.files[k] = DISC.iso.read(e['lba'], e['size'])
-            p = os.path.join(ROOT, 'patches', 'sf3x', 'characters_ext.json')
-            self.ext = {int(c['id']): c for c in json.load(open(p, encoding='utf-8'))['characters']}
+            self.read_ext()
+
+    EXT = os.path.join(ROOT, 'patches', 'sf3x', 'characters_ext.json')
+
+    def read_ext(self):
+        self.mtime = int(os.path.getmtime(self.EXT))
+        self.ext = {int(str(c['id']), 0): c for c in json.load(open(self.EXT, encoding='utf-8'))['characters']}
+
+    def fresh(self):
+        """characters_ext.json changed: read it again and drop the roster's cached portraits"""
+        self.load()
+        if int(os.path.getmtime(self.EXT)) == self.mtime: return
+        with self.lock:
+            self.read_ext()
+            d = cache_dir('portraits')
+            for f in os.listdir(d):
+                m = re.fullmatch(r'(\d+)_\d\.png', f)
+                if m and int(m.group(1)) > 59: os.remove(os.path.join(d, f))
 
     def slot(self, c, tier):
         """(file, offset) of character c's portrait at a tier, or None"""
@@ -413,27 +431,34 @@ class Portraits:
         if c <= 59:
             k, o = 'ABC'[c // 20], 0x6000 + (c % 20) * 0x6000 + tier * 0x2000
             return (k, o) if o + 0x2000 <= len(self.files[k]) else (k, 0x6000 + (c % 20) * 0x6000)
-        # a roster character's, as the game picks it (patches/sf3x/ROSTER.md, src/sf3x.c sf3x_face_select): its
-        # `portrait` (per tier or the character's: FACE64M entry M<n>, or a party character's), else its look
-        # monster's status portrait (S3's X017 list), else one made from that monster's battle figure
+        # a roster character's, in the build's order (patches/sf3x/build_sf3x.py build_datafile; src/sf3x.c
+        # sf3x_face_select): its `portrait` (the tier's, else the character's: FACE64M entry M<n>, or a party
+        # character's), else its `face` (a party character's), else its look monster's status portrait (S3's X017
+        # list), else one made from that monster's battle figure, else (no look monster) its base character's
         ch = self.ext.get(c)
         if not ch: return None
-        tiers = ch.get('tiers') or []
-        t = tiers[tier] if tier < len(tiers) and isinstance(tiers[tier], dict) else {}
-        src = t.get('portrait') or ch.get('portrait')
-        if src and re.fullmatch(r'M\d+', src): return 'M', int(src[1:]) * 0x2000
-        if src:
-            cid = DISC.names(DISC.row(78)['x5']).get(src.lower())
-            if cid is not None and cid <= 59: return self.slot(cid, 0)
-        look = t.get('look') or ch.get('look_monster')
-        if look is None: return None
-        look = int(str(look), 0)
-        k = MONSTERS.portrait_index('S3', look)
-        if k is not None: return 'M', k * 0x2000
-        return 'made', look
+        lk = lambda v: None if v in (None, 'base') else int(str(v), 0)
+        tiers = [t if isinstance(t, dict) else {} for t in (ch.get('tiers') or [])]
+        look = lk(tiers[0]['look']) if tiers and 'look' in tiers[0] else lk(ch.get('look_monster'))
+        t = tiers[tier] if tier < len(tiers) else {}
+        if tier and 'look' in t: look = lk(t['look'])             # a later tier keeps tier 0's look unless it has one
+        party = lambda v: (int(str(v), 0) if re.fullmatch(r'0x[0-9a-fA-F]+|\d+', str(v))
+                           else DISC.names(DISC.row(78)['x5']).get(str(v).lower()))
+        spec = t.get('portrait', ch.get('portrait'))
+        if spec is None and ch.get('face', 'auto') != 'auto': spec = ch['face']
+        if spec is not None:
+            if re.fullmatch(r'[Mm]\d+', str(spec)): return 'M', int(str(spec)[1:]) * 0x2000
+            cid = party(spec)
+            return self.slot(cid, 0) if cid is not None and 0 <= cid <= 59 else None
+        if look is not None:
+            k = MONSTERS.portrait_index('S3', look)
+            return ('M', k * 0x2000) if k is not None else ('made', look)
+        cid = party(ch.get('base', 0))
+        return self.slot(cid, 0) if cid is not None and 0 <= cid <= 59 else None
 
     def png(self, c, tier):
         """cached PNG path of a portrait (WORK/editor_cache/portraits), or None"""
+        if c > 59: self.fresh()
         path = os.path.join(cache_dir('portraits'), f'{c}_{tier}.png')
         if os.path.exists(path): return path
         s = self.slot(c, tier)
@@ -507,7 +532,7 @@ class Portraits:
 
     def cast(self):
         """the palette: S3's characters 0-59 and the roster's, with names and tiers"""
-        self.load()
+        self.fresh()
         sizes = self.sprite_sizes()
         names = {v: k for k, v in DISC.names(DISC.row(78)['x5']).items()}
         out = []
@@ -523,7 +548,8 @@ class Portraits:
                         'talk': bool(ch.get('dialogue_faces')),     # a dialogue portrait in the game (build 31)
                         'talkimg': [f'/face/{f}.png' if f is not None else None for f in (ch.get('dialogue_faces') or [])]})
         for e in out:
-            e['img'] = [f'/portrait/{e["id"]}/{t}.png?v=79' for t in range(e['tiers'])]   # v: the build-79 picking order
+            v = f'79-{self.mtime}' if e['id'] > 59 else '79'      # v: renewed when characters_ext.json changes
+            e['img'] = [f'/portrait/{e["id"]}/{t}.png?v={v}' for t in range(e['tiers'])]
         return out
 
 
@@ -707,7 +733,11 @@ def item_list():
 
 def bank_flags(bank):
     """the chest and barrel flags the bank's scenes use (scene.json "chests", battle "add" "flag") and the next
-    free one in 0xE00-0xEFF (free in S3; tools/scenes/build_scenes.py)"""
+    free one in 0xE00-0xEFF (free in S3; tools/scenes/build_scenes.py): free of every use in the bank
+    (tools/scenes/flagindex.py: scripts, C sources, chests, barrels, named flags) and of the shared flags"""
+    import flagindex
+    taken = {e['flag'] for e in flagindex.report()['flags'] if e['bank'] == bank and (e['uses'] or e['name'])}
+    taken |= {f for a, z in flagindex.shared() for f in range(a, z + 1) if 0xE00 <= f <= 0xEFF}
     used = {}
     for d in sorted(os.listdir(SCENES)):
         p = os.path.join(SCENES, d, 'scene.json')
@@ -718,7 +748,7 @@ def bank_flags(bank):
             if 'flag' in c: used.setdefault(int(str(c['flag']), 0), []).append(d)
         for a_ in (cfg.get('battle') or {}).get('add', []):
             if 'flag' in a_: used.setdefault(int(str(a_['flag']), 0), []).append(d)
-    nxt = next((f for f in range(0xE00, 0xF00) if f not in used), None)
+    nxt = next((f for f in range(0xE00, 0xF00) if f not in used and f not in taken), None)
     return {'used': {f'0x{f:X}': v for f, v in sorted(used.items())}, 'next': nxt}
 
 
@@ -760,10 +790,12 @@ def project_check():
     for d in sorted(os.listdir(SCENES)):
         p_ = os.path.join(SCENES, d, 'scene.json')
         if not os.path.exists(p_): continue
-        cfg = json.load(open(p_, encoding='utf-8'))
-        if cfg.get('test') is None: pass
-        b = int(str(cfg.get('bank', 0)), 0)
-        nos = [int(str(r['scene']), 0) for r in cfg.get('rows', [])] or ([int(str(cfg['scene']), 0)] if 'scene' in cfg else [])
+        try:
+            cfg = json.load(open(p_, encoding='utf-8'))
+            b = int(str(cfg.get('bank', 0)), 0)
+            nos = [int(str(r['scene']), 0) for r in cfg.get('rows', [])] or ([int(str(cfg['scene']), 0)] if 'scene' in cfg else [])
+        except Exception as ex:
+            add('error', d, f'scene.json could not be read: {ex}'); continue
         for n in nos: compiled[(b, n)] = d
         scenes[d] = (cfg, b)
     nrows = {}
@@ -778,7 +810,7 @@ def project_check():
     refs = {}                                        # (bank, scene) -> who leads there
     def lead(b, sc, who): refs.setdefault((b, sc), []).append(who)
     joins = {}
-    for d, (cfg, b) in scenes.items():
+    def links_and_script(d, cfg, b):
         for l in cfg.get('links') or []:
             t = l.get('to') or [None]
             sc = int(str(t[0]), 0) if t[0] is not None else None
@@ -794,7 +826,7 @@ def project_check():
             try:
                 j = parse(d, cfg, open(sp, encoding='utf-8').read())
             except Exception as ex:
-                add('error', d, f'the script could not be read: {ex}'); continue
+                add('error', d, f'the script could not be read: {ex}'); return
             for e in j.get('errors', []): add('error', d, e['message'], e['line'])
             for w in j.get('warnings', []): add('warning', d, w['message'], w['line'])
             def walk(steps):
@@ -808,6 +840,9 @@ def project_check():
                     for k in ('then', 'else', 'yes', 'no', 'steps'):
                         if k in s: walk(s[k])
             for ev in j.get('events', []): walk(ev.get('body', []))
+    for d, (cfg, b) in scenes.items():
+        try: links_and_script(d, cfg, b)
+        except Exception as ex: add('error', d, f'its settings could not be checked: {ex}')
     for k, pt in enumerate(portals):
         if pt.get('bank') is not None and pt.get('scene') is not None: lead(int(str(pt['bank']), 0), int(str(pt['scene']), 0), f'portal 0x{0x1C0 + k:X}')
     for h in cam.get('handovers', []):
@@ -825,7 +860,8 @@ def project_check():
         ws = [u['where'] for u in e['uses']]
         tested = [u for u in e['uses'] if 'tests it' in u['where'] or 'shown while' in u['where'] or 'needs it' in u['where'] or 'waits for it' in u['where']]
         sets = [u for u in e['uses'] if 'sets it' in u['where'] or 'clears it' in u['where'] or u['where'].startswith(('chest', 'barrel', 'carried'))]
-        ours = e['bank'] >= 4 or (flagindex.range_of(e['flag']) or (0, 0, ''))[2] in ('free', 'chests', 'events')
+        kind = (flagindex.range_of(e['flag']) or (0, 0, ''))[2]
+        ours = kind in ('free', 'chests', 'events') or (e['bank'] >= 4 and kind not in ('engine', 'temporary', 'location', 'battle'))
         if tested and not sets and ours and not e['shared']:
             add('warning', tested[0]['scene'], f'flag 0x{e["flag"]:X} (bank {e["bank"]}) is tested but no scene sets it')
         for w in e['warnings']: add('warning', (e['uses'] or [{'scene': 'flags'}])[0]['scene'], f'flag 0x{e["flag"]:X}: {w}')
@@ -835,20 +871,34 @@ def project_check():
             info = battle_info(int(str(cfg['base']), 0), room_bank(cfg)); rep = MONSTERS.bank_report(b)
         except Exception as ex:
             add('error', d, f'its battle could not be read: {ex}'); continue
+        if rep.get('error'):
+            add('error', d, f'bank {b}\'s monsters don\'t build: {rep["error"]}'); continue
         have = {(m['tag'], m['src']) for m in rep.get('monsters', [])}
-        bt = cfg['battle']; swap = {int(str(k), 0) if re.fullmatch(r'0x[0-9a-fA-F]+|\d+', str(k)) else k for k in (bt.get('enemies') or {})}
-        slots = {str(k) for k in (bt.get('slots') or {})}
+        names = {m['id']: m['name'] for m in MONSTERS.listing() if m['tag'] == info['tag']}
+        by_name = {v.lower(): k for k, v in names.items()}
+        bt = cfg['battle']; swap = set()
+        for k in (bt.get('enemies') or {}):           # a base monster by number or by name (build_battle base_id)
+            if re.fullmatch(r'0x[0-9a-fA-F]+|\d+', str(k)): swap.add(int(str(k), 0))
+            elif str(k).lower() in by_name: swap.add(by_name[str(k).lower()])
+            else: add('error', d, f'"enemies": no {info["tag"]} monster named {k}')
+        slots = {str(k) for k, v in (bt.get('slots') or {}).items()     # slots the build gives another monster or keeps off
+                 if not isinstance(v, dict) or v.get('monster') or v.get('remove')}
         miss = {}
         for t in info['tables']:
             for sl in t['slots']:
-                if sl['id'] < 0 or sl['id'] in (0x5B, 0xB7, 0xBC) or sl['x'] == -1: continue
+                if sl['id'] < 0 or sl['id'] in (0x5B, 0xB7, 0xBC): continue
                 if f'{t["table"]}:{sl["slot"]}' in slots or sl['id'] in swap: continue
                 if (info['tag'], sl['id']) not in have: miss.setdefault(sl['id'], []).append(f'{t["table"]}:{sl["slot"]}')
-        names = {m['id']: m['name'] for m in MONSTERS.listing() if m['tag'] == info['tag']}
         for mid, where in sorted(miss.items()):
-            add('error', d, f'the build stops: {info["tag"]} monster 0x{mid:X} ({names.get(mid, "?")}) in slots {", ".join(where)} is not in bank {b}: '
-                            'add it to the bank (Monsters) or replace it on the slots',
-                fix={'kind': 'bank_add', 'bank': b, 'spec': f'{info["tag"]}:0x{mid:X}', 'label': f'add {names.get(mid, "it")} to bank {b}'})
+            nm = names.get(mid, '?')
+            same = next((m for m in rep.get('monsters', []) if m['name'].lower() == nm.lower()), None)
+            if same:                                  # the bank has it from another scenario (S3's barrel...): use that one
+                fix = {'kind': 'enemies_map', 'scene': d, 'from': f'0x{mid:X}', 'to': same['spec'],
+                       'label': f'use the bank\'s {same["name"]} ({same["spec"]})'}
+            else:
+                fix = {'kind': 'bank_add', 'bank': b, 'spec': f'{info["tag"]}:0x{mid:X}', 'label': f'add {nm} to bank {b}'}
+            add('error', d, f'the build stops: {info["tag"]} monster 0x{mid:X} ({nm}) in slots {", ".join(where)} is not in bank {b}: '
+                            'add it to the bank (Monsters) or replace it on the slots', fix=fix)
     for d, (cfg, b) in scenes.items():         # objects on cells the game blocks
         bt, ch = cfg.get('battle') or {}, cfg.get('chests') or []
         cells = [(int(str(a['x']), 0), int(str(a['y']), 0), f'added enemy {k} ({a.get("monster")})') for k, a in enumerate(bt.get('add', []))]
@@ -861,17 +911,29 @@ def project_check():
             g = mp['grids'] if mp and mp.get('available') else None
         except Exception:
             g = None
-        if not g: continue
-        ter = dict(((x, z), v) for z, row in enumerate(g['terrain']) for x, v in enumerate(row))
-        ev = g.get('field_event') or g.get('event')
-        for (x, z), v in ((tuple(map(int, k.split(','))), int(str(t), 0)) for k, t in ((cfg.get('map') or {}).get('terrain') or {}).items()):
-            ter[(x, z)] = v
         for x, z, what in cells:
             if not (0 < x < 63 and 0 < z < 63): add('error', d, f'{what} at {x},{z} is on the map edge (no entry)')
-            elif bt is not None and cfg.get('battle') is not None and ter.get((x, z)) == 0 and not what.startswith('chest'):
-                add('warning', d, f'{what} stands on a no-entry cell ({x},{z}: terrain 0)')
-            if what.startswith('chest') and ev and ev[z][x] and ev[z][x] >> 4 != 3:
-                add('warning', d, f'{what} at {x},{z} is on an event cell of the map (type {ev[z][x] >> 4}), which it replaces')
+        if not g: continue
+        try:
+            ter = dict(((x, z), v) for z, row in enumerate(g.get('terrain') or []) for x, v in enumerate(row))
+            ev = [list(r) for r in (g.get('field_event') or g.get('event') or [])]
+            for (x, z), v in ((tuple(map(int, k.split(','))), int(str(t), 0)) for k, t in ((cfg.get('map') or {}).get('terrain') or {}).items()):
+                ter[(x, z)] = v
+            for (x, z), v in ((tuple(map(int, k.split(','))), int(str(t), 0)) for k, t in ((cfg.get('map') or {}).get('events') or {}).items()):
+                if ev: ev[z][x] = v
+            base_ids = {int(str(c['base']), 0): c for c in ch if 'base' in c}
+            for x, z, what in cells:
+                if not (0 < x < 63 and 0 < z < 63): continue
+                if cfg.get('battle') is not None and ter and ter.get((x, z)) == 0 and not what.startswith('chest'):
+                    add('warning', d, f'{what} stands on a no-entry cell ({x},{z}: terrain 0)')
+                if what.startswith('chest') and ev and ev[z][x]:
+                    k = int(what.split()[1]); c = ch[k]
+                    own = ev[z][x] >> 4 == 3 and ('base' in c and int(str(c['base']), 0) == ev[z][x] & 15
+                                                   or (ev[z][x] & 15) in base_ids and (base_ids[ev[z][x] & 15].get('remove') or 'x' in base_ids[ev[z][x] & 15]))
+                    if not own:
+                        add('error', d, f'{what} at {x},{z} is on an event cell of the map (byte 0x{ev[z][x]:02X}): the build stops; move it')
+        except Exception as ex:
+            add('error', d, f'its map cells could not be checked: {ex}')
     return out
 
 
@@ -888,9 +950,22 @@ def list_scenes():
     return out
 
 
+FILE_RE = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]*')
+
+
+def scene_files(cfg):
+    """check a scene.json's file names ("script", "text", "sources"): plain names in the scene's folder"""
+    names = [cfg.get('script', 'script.sfs')] + ([cfg['text']] if cfg.get('text') else []) + list(cfg.get('sources') or [])
+    for f in names:
+        if not isinstance(f, str) or not FILE_RE.fullmatch(f) or '..' in f:
+            raise ValueError(f'{f!r}: a scene file is a plain name in its folder (letters, digits, _ . -)')
+    if not isinstance(cfg.get('sources', []), list): raise ValueError('"sources" is a list of file names')
+
+
 def read_scene(name):
     d = scene_dir(name)
     cfg = json.load(open(os.path.join(d, 'scene.json'), encoding='utf-8'))
+    scene_files(cfg)
     rd = lambda f: open(os.path.join(d, f), encoding='utf-8').read() if os.path.exists(os.path.join(d, f)) else None
     srcs = {s: rd(s) for s in cfg.get('sources', [])}
     return {'name': name, 'config': cfg, 'script': rd(cfg.get('script', 'script.sfs')),
@@ -899,6 +974,8 @@ def read_scene(name):
 
 def write_scene(name, cfg, script):
     d = scene_dir(name)
+    if not isinstance(cfg, dict): raise ValueError('the scene settings are an object')
+    scene_files(cfg)
     os.makedirs(d, exist_ok=True)
     try:                                         # a detour into this scene is test-only while the scene is
         import campaign
@@ -1362,8 +1439,20 @@ class Handler(BaseHTTPRequestHandler):
         if not os.path.isfile(path): return self.send(404, {'error': 'not found'})
         self.send(200, open(path, 'rb').read(), TYPES.get(os.path.splitext(path)[1], 'application/octet-stream'))
 
+    def local(self, post=False):
+        """the request comes from the editor's own pages: Host is this machine (no DNS rebinding); a POST also
+        has no other site's Origin and a JSON body (a page elsewhere can't send one without asking first)"""
+        port = self.server.server_address[1]
+        hosts = {f'{h}:{port}' for h in ('localhost', '127.0.0.1', '[::1]')}
+        if self.headers.get('Host', '') not in hosts: return False
+        if not post: return True
+        o = self.headers.get('Origin')
+        if o is not None and o not in {f'http://{h}' for h in hosts}: return False
+        return (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() == 'application/json'
+
     def do_GET(self):
         u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
+        if not self.local(): return self.send(403, {'error': 'the editor answers its own pages only (open it as http://localhost)'})
         try:
             if p == '/': return self.file(os.path.join(STATIC, 'index.html'))
             if p == '/campaign': return self.file(os.path.join(STATIC, 'campaign.html'))
@@ -1444,6 +1533,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
+        if not self.local(post=True): return self.send(403, {'error': 'the editor takes changes from its own pages only'})
         try:
             b = self.body()
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))

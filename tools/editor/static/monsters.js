@@ -31,7 +31,9 @@ function findSpec(spec) {
   return m ? { tag, m } : null;
 }
 const specs = () => (M.defn ? M.defn.monsters || [] : []).map((x) => (typeof x === 'string' ? x : x.monster));
-function inBank(tag, m) { return specs().some((s) => { const f = findSpec(s); return f && f.tag === tag && f.m.id === m.id; }); }
+function inBank1(tag, m) { return specs().some((s) => { const f = findSpec(s); return f && f.tag === tag && f.m.id === m.id; }); }
+// a card stands for its monster and any folded copies (other scenarios' identical ones): in the bank if one of them is
+function inBank(tag, m) { return inBank1(tag, m) || (m.copies || []).some((c) => inBank1(c.tag, c)); }
 
 async function load() {
   if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');   // in the editor's popup
@@ -200,8 +202,10 @@ function visible() {
     ms.sort((a, b) => order[a.tag] - order[b.tag] || a.id - b.id);
     const out = [];
     for (const m of ms) {
-      const k = m.name + '|' + m.key;
-      if (first[k]) { first[k].copies.push(m.tag); continue; }
+      const k = [m.name, m.key, m.id, m.sprite, m.model].join('|');
+      const f = first[k];
+      if (f && f.tag !== m.tag && !f.copies.some((c) => c.tag === m.tag)) { f.copies.push(m); continue; }
+      if (f) { out.push(Object.assign({}, m, { copies: [] })); continue; }
       first[k] = Object.assign({}, m, { copies: [] }); out.push(first[k]);
     }
     ms = out;
@@ -227,7 +231,8 @@ function render() {
     const c = document.createElement('div'); c.className = 'mcard' + (inBank(T, m) ? ' inbank' : '');
     const sprite = m.map ? `<img data-src="/monster/${T}/${m.id}_map.png" title="map sprite" onerror="this.remove()">`
       : m.hud ? `<img data-src="/monster/${T}/${m.id}_hud.png" title="battle figure (it has no map sprite)" onerror="this.remove()">` : '<span>no sprite</span>';
-    const tags = [`<span class="tg scen" title="${m.copies && m.copies.length ? 'the same monster (name and stats) in ' + m.copies.join(', ') : ''}">${T}${m.copies && m.copies.length ? '+' + m.copies.join('+') : ''}</span>`]
+    const ct = (m.copies || []).map((x) => x.tag);
+    const tags = [`<span class="tg scen" title="${ct.length ? 'the same monster (name, stats, id, sprite and model) in ' + ct.join(', ') : ''}">${T}${ct.length ? '+' + ct.join('+') : ''}</span>`]
       .concat(m.spells.map((s) => `<span class="tg spell" title="spell ${hex(s[0])} level ${s[1]}">${esc(s[2])} ${s[1]}</span>`))
       .concat(m.weak.map((w) => `<span class="tg weak" title="${w} weapons are effective against it">&#8595;${w}</span>`))
       .concat(m.bonus.map((w) => `<span class="tg bonus" title="its weapon is ${w}-type">&#8593;${w}</span>`))
@@ -246,8 +251,9 @@ function render() {
 
 function toggle(m) {
   const T = m.tag, spec = specOf(T, m);
-  if (inBank(T, m)) {
-    M.defn.monsters = (M.defn.monsters || []).filter((e) => { const f = findSpec(typeof e === 'string' ? e : e.monster); return !(f && f.tag === T && f.m.id === m.id); });
+  if (inBank(T, m)) {                                 // out of the bank: the card's monster and its folded copies
+    const all = [m].concat(m.copies || []);
+    M.defn.monsters = (M.defn.monsters || []).filter((e) => { const f = findSpec(typeof e === 'string' ? e : e.monster); return !(f && all.some((x) => f.tag === x.tag && f.m.id === x.id)); });
   } else {
     (M.defn.monsters = M.defn.monsters || []).push(spec);
   }

@@ -9,7 +9,7 @@ makes, in order, with their constant arguments, and its dialogue lines as text.
     events = outline.outline(x1_bytes, strings=[text per message id], actor_name=lambda id: name)
 
 It reads the code in a straight line (it does not follow branches: both sides of an `if` appear one after the
-other, and loops once), keeps the values registers get from constants, and names calls through the engine's
+other, and loops once; the literal pool after an unconditional jump is skipped), keeps the values registers get from constants, and names calls through the engine's
 export stubs from docs/SCENE_API.md. Dialogue: scenes store the first message id in *(u32 *)0x06023B04 and each
 say call shows the current one and adds 1 (SCENE_API.md "Dialogue"). Scene files load at 0x0605E000; their
 header is 12-byte slots (code stubs or data pointers).
@@ -60,30 +60,57 @@ def _fmt(v):
     return str(v) if -10 < v < 10 else f'0x{v & 0xFFFFFFFF:X}' if v >= 0 else str(v)
 
 
-def function(d, start, strings=None, actor_name=None, msg0=None):
-    """(lines, local calls, msg at the end) for the function at `start`"""
+def _writes(w):
+    """the general registers an SH-2 instruction writes (stores, compares and branches write none)"""
+    hi, n, m, lo = w >> 12, (w >> 8) & 15, (w >> 4) & 15, w & 15
+    if hi == 0x0:
+        if lo in (0xC, 0xD, 0xE, 0x2, 0xA) or (lo == 9 and m == 2): return {n}     # mov @(R0,Rm); stc / sts; movt
+        if lo == 0xF: return {n, m}                                                 # mac.l @Rm+, @Rn+
+    elif hi == 0x2:
+        if lo in (4, 5, 6, 9, 0xA, 0xB, 0xD): return {n}                            # mov Rm,@-Rn; and, xor, or; xtrct
+    elif hi == 0x3:
+        if lo in (4, 8, 0xA, 0xB, 0xC, 0xE, 0xF): return {n}                        # div1; sub, add and their kinds
+    elif hi == 0x4:
+        if lo in (0, 2, 3, 6, 7, 8, 9) or (lo in (1, 5) and m != 1) or (lo == 4 and m in (0, 2)): return {n}
+        if lo == 0xF: return {n, m}                                                 # mac.w @Rm+, @Rn+
+    elif hi == 0x5 or hi in (0x7, 0x9, 0xD, 0xE): return {n}
+    elif hi == 0x6: return {n, m} if lo in (4, 5, 6) else {n}                       # @Rm+ moves Rm too
+    elif hi == 0x8:
+        if n in (4, 5): return {0}                                                  # mov.b / mov.w @(disp,Rm),R0
+    elif hi == 0xC:
+        if n in (4, 5, 6, 7, 9, 0xA, 0xB): return {0}                               # @(disp,GBR),R0; mova; and/xor/or #imm
+    return set()
+
+
+def function(d, start, strings=None, actor_name=None, msg0=None, seen=None):
+    """(lines, local calls, msg at the end) for the function at `start`; `seen` (a set) gets the addresses read"""
     names, direct = _names()
     rd16 = lambda a: struct.unpack_from('>H', d, a - B)[0] if B <= a < B + len(d) - 1 else None
     rd32 = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a < B + len(d) - 3 else None
     reg, lines, calls = {}, [], []
     msg = msg0
-    pc, maxt, steps, pending = start, start, 0, None
+    # straight on; past a bra / rts / jmp (and its delay slot) it skips the literal pool there: the words the
+    # code before loaded with mov.w / mov.l @(disp, PC) (they only reach forward), and the padding before them
+    pc, maxt, steps, pool, resume = start, start, 0, set(), None
     while B <= pc < B + len(d) - 1 and steps < 4000:
         w = rd16(pc); steps += 1
+        if seen is not None: seen.add(pc)
         hi, n, m, lo = w >> 12, (w >> 8) & 15, (w >> 4) & 15, w & 15
         nxt = pc + 2
+        if (hi == 0x2 and lo == 2 and reg.get(n) == MSG) or (hi == 0x1 and reg.get(n) is not None and reg[n] + 4 * lo == MSG):
+            msg = reg.get(m)                                         # mov.l Rm, @Rn / @(disp, Rn): the current message
+            if msg is not None: lines.append(f'MSG = 0x{msg:X}')
         if hi == 0xE: reg[n] = (w & 0xFF) - (0x100 if w & 0x80 else 0)
         elif hi == 0x9:
             v = rd16(pc + 4 + 2 * (w & 0xFF)); reg[n] = None if v is None else v - (0x10000 if v & 0x8000 else 0)
-        elif hi == 0xD: reg[n] = rd32(((pc + 4) & ~3) + 4 * (w & 0xFF))
+            pool.add(pc + 4 + 2 * (w & 0xFF))
+        elif hi == 0xD:
+            a = ((pc + 4) & ~3) + 4 * (w & 0xFF); reg[n] = rd32(a); pool |= {a, a + 2}
         elif hi == 0x6 and lo == 3: reg[n] = reg.get(m)
-        elif hi == 0x7:
-            if reg.get(n) is not None: reg[n] = reg[n] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))
-        elif (hi == 0x2 and lo == 2 and reg.get(n) == MSG) or (hi == 0x1 and reg.get(n) is not None and reg[n] + 4 * lo == MSG):
-            msg = reg.get(m)                                         # mov.l Rm, @Rn / @(disp, Rn): the current message
-            if msg is not None: lines.append(f'MSG = 0x{msg:X}')
-        elif hi in (0x3, 0x6) or (hi == 0x4 and lo in (0, 1, 4, 5, 8, 9)) or (hi == 0x0 and lo in (0xC, 0xD, 0xE, 0x9, 0xA)):
-            reg[n] = None                                            # other writes to Rn: unknown
+        elif hi == 0x7: reg[n] = None if reg.get(n) is None else reg[n] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))
+        elif hi == 0xC and n == 7: reg[0] = ((pc + 4) & ~3) + 4 * (w & 0xFF)          # mova: an address in the file
+        else:
+            for r in _writes(w): reg[r] = None                       # other writes: unknown
         if (hi == 0x4 and lo == 0xB and m == 0) or hi == 0xB:       # jsr @Rn / bsr: the delay slot runs first
             t = reg.get(n) if hi == 0x4 else pc + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0))
             args = [reg.get(r) for r in (4, 5, 6, 7)]
@@ -112,15 +139,21 @@ def function(d, start, strings=None, actor_name=None, msg0=None):
                 else:
                     lines.append(f'{nm}(' + ', '.join(_fmt(a) for a in shown) + ')')
             for r in range(8): reg[r] = None                        # r0-r7 don't survive a call
+            if seen is not None: seen.add(pc + 2)
             pc += 4; continue
         if hi in (0x8,) and n in (0x9, 0xB, 0xD, 0xF):               # bt/bf(/s): forward targets extend the function
             t = pc + 4 + 2 * ((w & 0xFF) - (0x100 if w & 0x80 else 0)); maxt = max(maxt, t)
         elif hi == 0xA:                                             # bra
             t = pc + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0)); maxt = max(maxt, t)
             if pc >= maxt and t < pc: break
-        elif w == 0x000B:                                           # rts: the end once nothing jumps past it
-            if pc >= maxt: break
+            resume = pc + 4
+        elif w == 0x000B or (hi == 0x4 and lo == 0xB and m == 2) or (hi == 0x0 and lo == 3 and m == 2):   # rts, jmp, braf
+            if pc >= maxt: break                                    # the end once nothing jumps past it
+            resume = pc + 4
         pc = nxt
+        if resume is not None and pc >= resume:                     # past the delay slot: over the pool
+            resume = None
+            while pc in pool or (pc + 2 in pool and rd16(pc) in (0x0009, 0x0000)): pc += 2
     return lines, calls, msg
 
 
@@ -145,14 +178,26 @@ def outline(d, strings=None, actor_name=None, talk=True, battle=False):
                 roots.append((what + (f' (while flag 0x{cond:X} is clear)' if cond != 0xFFFF and cond < 0x1000 else
                                       f' (while flag 0x{cond & 0xFFF:X} is set)' if cond != 0xFFFF else ''), act))
             o += 12
-    out, seen, queue = [], set(), list(roots)
-    while queue and len(out) < 200:
-        title, a = queue.pop(0)
-        if a in seen or not (B <= a < B + len(d)): continue
-        seen.add(a)
-        lines, calls, _ = function(d, a, strings, actor_name)
-        out.append({'title': title, 'address': a, 'lines': lines})
-        queue += [(f'sub_{c:08X}', c) for c in calls if c not in seen]
+    out, seen, read, queue = [], set(), set(), list(roots)
+    def run():
+        while queue and len(out) < 200:
+            title, a = queue.pop(0)
+            if a in seen or not (B <= a < B + len(d)): continue
+            seen.add(a)
+            lines, calls, _ = function(d, a, strings, actor_name, seen=read)
+            out.append({'title': title, 'address': a, 'lines': lines})
+            queue.extend((f'sub_{c:08X}', c) for c in calls if c not in seen)
+    run()
+    # functions nothing above reaches (tasks, callbacks, table entries: the engine gets their address from data):
+    # each code start the reading hasn't covered, found by its prologue (pushes of r8-r14, or of PR)
+    rd16 = lambda o: struct.unpack_from('>H', d, o)[0]
+    push = lambda w: (w & 0xFF0F) == 0x2F06 and 8 <= (w >> 4 & 15) <= 14 or w == 0x4F22
+    end = min([a - B for k, kind, a in hdr if kind == 'data' and a - B > 12 * len(hdr)] + [len(d)])
+    for o in range(12 * len(hdr), end - 1, 2):
+        a = B + o
+        if a in read or not push(rd16(o)) or (o >= 2 and push(rd16(o - 2))): continue
+        queue.append((f'code at 0x{a:08X} (reached through a pointer: a task, callback or table entry)', a))
+        run()
     return out
 
 

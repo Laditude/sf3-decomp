@@ -267,7 +267,7 @@ def bank_names(strings, names):
 
 
 CHEST_KIND = 0x013                  # talk key high half & 0xFFF: trigger type 3 (examine), kind 1 (chest)
-FACING = {'+z': 0, '+x': 1, '-z': 2, '-x': 3}
+FACING = {'+z': 0, '+x': 1, '-z': 2, '-x': 3, 'north': 0, 'east': 1, 'south': 2, 'west': 3}
 
 
 def plan_chests(name, chests, talk, grid, item_id):
@@ -285,51 +285,65 @@ def plan_chests(name, chests, talk, grid, item_id):
         if grid[i] >> 4 == 3: cells.setdefault(grid[i] & 0xF, []).append((i % 64, i // 64))
     used = set(cells) | {key(e) & 0xF for e in talk if (key(e) >> 16) & 0xF == 3}
     ev, flags, placed = {}, [], set()
+    # pass 1: the base chests named, each once; the cells of those moved or taken away are free (whatever order)
+    seen_base = set()
+    for k, c in enumerate(chests):
+        where = f'{name}: chests[{k}]'
+        if ('x' in c) != ('z' in c): raise SystemExit(f'{where}: give both "x" and "z" (its cell)')
+        if 'base' not in c: continue
+        n = num(c['base'])
+        if n in seen_base: raise SystemExit(f'{where}: base chest {n} is listed twice')
+        seen_base.add(n)
+        if not any(is_chest(e, n) for e in talk): raise SystemExit(f'{where}: the base map has no chest {n}')
+        if c.get('remove') or 'x' in c:
+            for x, z in cells.get(n, []): ev[f'{x},{z}'] = 0
+    freed = {k_ for k_, v in ev.items() if v == 0}
+    # pass 2: each chest's entry and cell
     for k, c in enumerate(chests):
         where = f'{name}: chests[{k}]'
         if 'base' in c:
             n = num(c['base'])
-            ent = [e for e in talk if is_chest(e, n)]
-            if not ent: raise SystemExit(f'{where}: the base map has no chest {n}')
             if c.get('remove'):
                 talk = [e for e in talk if not is_chest(e, n)]
-                for x, z in cells.get(n, []): ev[f'{x},{z}'] = 0
                 continue
-            e = ent[0]
-            if 'x' in c or 'z' in c:
-                for x, z in cells.get(n, []): ev.setdefault(f'{x},{z}', 0)
+            e = next(e for e in talk if is_chest(e, n))
         else:
             n = num(c['id']) if 'id' in c else next((i for i in range(15, -1, -1) if i not in used), None)
-            if n is None: raise SystemExit(f'{where}: the map\'s 16 examine ids are all taken')
+            if n is None: raise SystemExit(f"{where}: the map's 16 examine ids are all taken")
             if n in used or not 0 <= n <= 15: raise SystemExit(f'{where}: id {n} is taken on this map (or not 0..15)')
-            if 'x' not in c or 'z' not in c: raise SystemExit(f'{where}: a new chest needs "x" and "z" (its cell)')
+            if 'x' not in c: raise SystemExit(f'{where}: a new chest needs "x" and "z" (its cell)')
             if 'flag' not in c: raise SystemExit(f'{where}: a new chest needs a "flag" (0xE00-0xEFF are free in S3)')
             if 'item' not in c and 'gold' not in c: raise SystemExit(f'{where}: a new chest needs an "item" or "gold"')
             used.add(n); e = bytearray(12); struct.pack_into('>I', e, 0, CHEST_KIND << 16 | n); talk.append(e)
-        if 'x' in c or 'z' in c:
+        if 'x' in c:
             x, z = num(c['x']), num(c['z'])
             if not (1 <= x <= 62 and 1 <= z <= 62): raise SystemExit(f'{where}: cell {x},{z}: 1..62 (the edge is no-entry)')
             if (x, z) in placed: raise SystemExit(f'{where}: cell {x},{z} has another chest')
             old = grid[z * 64 + x]
-            if old and old != (0x30 | n) and ev.get(f'{x},{z}') != 0:
+            if old and old != (0x30 | n) and f'{x},{z}' not in freed:
                 raise SystemExit(f'{where}: cell {x},{z} has an event already ({old:#04x}: type {old >> 4}, id {old & 15})')
             ev[f'{x},{z}'] = 0x30 | n; placed.add((x, z))
         f = c.get('facing')
         if f is not None:
-            f = FACING[f] if f in FACING else num(f)
-            if not 0 <= f <= 3: raise SystemExit(f'{where}: facing 0..3 (+z, +x, -z, -x)')
+            f = FACING[str(f).lower()] if str(f).lower() in FACING else num(f)
+            if f is None or not 0 <= f <= 3: raise SystemExit(f'{where}: facing +z/north, +x/east, -z/south, -x/west (0..3)')
             struct.pack_into('>I', e, 0, (key(e) & 0x0FFFFFFF) | (f << 30))
         if 'flag' in c:
             fl = num(c['flag'])
             if not 0 <= fl < 0x1000: raise SystemExit(f'{where}: flag {fl:#x}: 0..0xFFF')
             struct.pack_into('>HH', e, 4, fl, 0); flags.append((fl, where))
         act = struct.unpack_from('>I', e, 8)[0]
+        lock = act & 0x000F0000                       # a base chest keeps its lock unless "locked" says otherwise
         if 'gold' in c or 'item' in c:
             if 'gold' in c:
                 g_ = num(c['gold'])
                 if not 0 < g_ <= 0xFFFF: raise SystemExit(f'{where}: gold 1..65535')
                 act = 0x02000000 | g_
-            else: act = 0x01000000 | item_id(c['item'], where)
+            else:
+                it = item_id(c['item'], where)
+                if not 0 <= it <= 0xFFFF: raise SystemExit(f'{where}: item {it:#x}: 0..0xFFFF')
+                act = 0x01000000 | it
+            if 'base' in c: act |= lock
         if 'locked' in c: act = (act & ~0x000F0000) | (0x00010000 if c['locked'] else 0)
         elif 'base' not in c: act &= ~0x000F0000
         struct.pack_into('>I', e, 8, act)
@@ -511,6 +525,8 @@ RESERVE_OFF = 0x7F                  # a removed monster's group: a reserve no sc
 
 
 BARREL = 0x5F                       # X012 forces side 9; drawn as the map's mesh 3; slot +50: its broken flag
+BARREL_SLOT = bytes.fromhex('005f00160015000000000000000000ff000901ffffffffffffffffffffffffffffffffffff00ffff00ffff00ffff'
+                            '000000000c70')   # S3's X1BTL312 table 4 slot 36: every S3 barrel's +10..+49 are these
 BARREL_C = r'''#include "sf3.h"
 /* battle header slot 8 (after every action; nonzero ends the battle): the battle's own, then each broken
  * barrel's flag (its placement slot +50, X012 export 44) set, so it stays broken (S3's X1BTL302 0x0605E2F0) */
@@ -595,9 +611,9 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
         x1[so:so + 0x34] = x1[src_:src_ + 0x34]
         mid = mb.id_of(a_['monster'])
         struct.pack_into('>hhh', x1, so, mid, int(a_['x']), int(a_['y']))
-        if mid == BARREL:                         # a barrel as S3's (302, 308, 312, 318): active at start, side 9,
-            x1[so + 12:so + 18] = bytes([0, 0, 0, 0xFF, 0, 9])     # no AI, no item unless given; its flag (+50)
-            struct.pack_into('>hh', x1, so + 6, 0, 0)               # keeps it broken: S3 gives every barrel one
+        if mid == BARREL:                         # a barrel as S3's (302, 308, 312, 318): its slot bytes (group 0,
+            x1[so + 10:so + 50] = BARREL_SLOT[10:50]               # side 9, no AI orders), no item unless given; its
+            struct.pack_into('>hh', x1, so + 6, 0, 0)               # flag (+50) keeps it broken: S3 gives every barrel one
             if 'flag' not in a_: raise SystemExit(f'{name}: "add" {k}: a barrel needs a "flag" (set once it is broken)')
         if 'item' in a_:                          # held item (+6), dropped when it falls (+8 = 1, as S3's barrels)
             struct.pack_into('>hh', x1, so + 6, item_id(a_['item'], f'{name}: "add" {k}'), 1)
@@ -667,16 +683,19 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
                                                       for l in cfg['links']) + struct.pack('>I', 0x1FF)
     else:
         wp = own_warps(x1, num(cfg['base']), scene_no)
-    end = (len(x1) + 3) & ~3
-    if B + end + len(wp) > LIMIT: raise SystemExit(f'{name}: no room for the warp table')
-    x1 += bytes(end - len(x1)) + wp
-    struct.pack_into('>I', x1, 0x18, B + end)
+    # the scene's own tables and code go past the file and past the memory the battle uses beyond it (literals
+    # pointing there: X1BTL301 writes its file end +0, +8, +0x10), else a warp table there was overwritten
     barrels = any('flag' in a_ for a_ in bt.get('add', []))
-    if talk_table is not None or barrels:        # past the file and the memory the battle uses beyond it
-        post = [v for v in (struct.unpack_from('>I', x1, i)[0] for i in range(0, len(x1) - 3, 2))
-                if B + len(x1) <= v < LIMIT]
-        at = (max([B + len(x1)] + post) + 0x103) & ~3
-        x1 += bytes(at - B - len(x1))
+    post = [v for v in (struct.unpack_from('>I', x1, i)[0] for i in range(0, len(x1) - 3, 2)) if B + len(x1) <= v < LIMIT]
+    end = (len(x1) + 3) & ~3
+    at = (max([B + len(x1)] + post) + 0x103) & ~3
+    need = len(wp) + (len(talk_table) * 12 + 12 if talk_table is not None else 0) + (0x100 if barrels else 0)
+    if at + need > LIMIT:
+        if talk_table is not None or barrels: raise SystemExit(f"{name}: no room past the battle's memory for its tables")
+        at = B + end; rep.append(f'  note: {name}: the warp table sits where the battle may keep variables (no room past them)')
+    x1 += bytes(at - B - len(x1)) + wp
+    struct.pack_into('>I', x1, 0x18, at)
+    x1 += bytes(-len(x1) % 4)
     if talk_table is not None:                    # header slot 1 with the scene's chests (plan_chests)
         tb = b''.join(talk_table) + struct.pack('>III', 0xFFFF0000, 0, 0)
         if B + len(x1) + len(tb) > LIMIT: raise SystemExit(f'{name}: no room for the talk table')
@@ -709,6 +728,7 @@ def spare(data, limit):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out'); ap.add_argument('--base-count', type=int); ap.add_argument('--only')
+    ap.add_argument('--skip', help='scene folders to leave out (comma-separated): unfinished ones')
     ap.add_argument('--scenes', default=os.path.join(ROOT, 'scenes')); ap.add_argument('--no-test', action='store_true')
     ap.add_argument('--port', action='append', default=[], help="a port's scenes.json (row mpd 'bankN:row')")
     ap.add_argument('--banks', default=os.path.join(ROOT, 'scenes', 'banks'), help='mixed monster banks (*.json)')
@@ -718,6 +738,7 @@ def main():
     base_count = a.base_count or max(by) + 1
     names = sorted(d for d in os.listdir(a.scenes) if os.path.exists(os.path.join(a.scenes, d, 'scene.json')))
     if a.only: names = [n for n in names if n in a.only.split(',')]
+    if a.skip: names = [n for n in names if n not in a.skip.split(',')]
     ported, sources, fmaps = {}, {0: S3Source(iso, by, x002)}, {}
     for pj in a.port:
         js_ = json.load(open(pj, encoding='utf-8'))
@@ -829,7 +850,13 @@ def main():
                 while struct.unpack_from('>I', bx1, ta)[0] != 0xFFFF0000: base_talk.append(bx1[ta:ta + 12]); ta += 12
                 grid = mpd_edit.read_chunk5(mpd)[0x6000:0x7000]
                 talk_tab, ev, fl = plan_chests(n, cfg['chests'], base_talk, grid, item_id)
-                edits['events'] = dict(ev, **(edits.get('events') or {}))
+                mine = edits.get('events') or {}                # painted events may not touch the chests' cells or ids
+                ids_ = {v_ & 15 for v_ in ev.values() if v_}
+                for k_, v_ in mine.items():
+                    kk = ','.join(str(num(t_)) for t_ in str(k_).split(','))
+                    if ev.get(kk): raise SystemExit(f"{n}: map event {k_} paints over a chest's cell")
+                    if num(v_) >> 4 == 3 and num(v_) & 15 in ids_: raise SystemExit(f"{n}: map event {k_} uses examine id {num(v_) & 15}, a chest's")
+                edits['events'] = dict(ev, **mine)
                 for f_, w_ in fl: bank_flags.setdefault((bank, f_), []).append(w_)
                 ms = mpd_edit.meshes(mpd)
                 if ms is not None and any('base' not in c for c in cfg['chests']):
