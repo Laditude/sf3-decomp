@@ -1327,7 +1327,7 @@ def delete_scene(name):
 
 def parse(name, cfg, script):
     base, bank = cfg.get('base'), room_bank(cfg)
-    chars = DISC.names(DISC.row(int(base), bank)['x5'], bank) if base is not None and cfg.get('battle') is None else {}
+    chars = DISC.names(DISC.row(int(base), bank)['x5'], bank) if base is not None else {}
     sprites = {}
     for a in cfg.get('actors', []):
         try: sprites[a['name']] = int(str(a.get('sprite', '0')), 0)

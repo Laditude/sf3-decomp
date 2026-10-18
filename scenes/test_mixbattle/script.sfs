@@ -1,0 +1,16 @@
+# test_mixbattle: the battle events. Garosh (slot 3:12, unit 0x80) taunts the force before the first turn, has
+# a last word when he falls, and the leader speaks after the win.
+cast Garosh = unit 0x80
+
+on battle start:
+  [camera follows Garosh]
+  Garosh: You won't leave this harbour alive!
+  [Garosh emotes anger]
+  [wait 30]
+  [camera follows Leader]
+
+when Garosh falls:
+  Garosh: Ugh... the harbour... is yours...
+
+on victory:
+  Leader: The harbour is ours. On to the next fight.

@@ -91,7 +91,11 @@ async function openScene(name) {
     S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
     S.bankMons = await api(`/api/mixbank/${S.bank}/report`);
     if (S.bankMons.error) status('bank monsters: ' + S.bankMons.error, 'err');
-    if (sc.script === null) { S.script = '# a battle scene: its enemies are set on the map (click a monster slot); no screenplay.\n'; $('code').value = S.script; }
+    if (sc.script === null) {
+      S.script = '# a battle scene: its enemies are set on the map. Its events (Help):\n#   on battle start:  /  after each action:  /  when NAME falls:  /  on victory:  /  on defeat:\n'
+        + '# A unit gets a name with  cast NAME = unit 0x80  (click a monster slot: "Name it in the script").\n';
+      $('code').value = S.script;
+    }
   }
   S.leader = S.base.leader; if ($('leaderPick').options.length) $('leaderPick').value = S.leader;
   S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
@@ -341,6 +345,15 @@ function initState() {
   });
   const e = S.base.entries.find((x) => x.id === +S.entry) || S.base.entries[0];
   st.pos.L = e ? { x: e.x, z: e.z } : { x: 31.5, z: 31.5 }; st.ang.L = e ? e.angle : 0; st.vis.L = !S.battle; st.label.L = 'Leader'; st.kind.L = 'leader';
+  if (S.battle && S.config.battle && !S.template) {   // battle events (build 80): units as actors, the leader on the first place
+    for (const bu of battleUnits()) {
+      const k = 'A:' + bu.unit, [x, z] = slotPos(bu.t, bu.sl);
+      if (bu.sl.added === undefined && slotCfg(`${bu.t}:${bu.sl.slot}`).remove) continue;
+      st.pos[k] = { x, z }; st.ang[k] = 0x8000; st.vis[k] = true; st.label[k] = slotMonster(bu.t, bu.sl).name; st.kind[k] = 'unit';
+    }
+    const fp = slotTables().flatMap((t) => t.slots.filter((sl) => sl.added === undefined && sl.id < 0 && sl.x !== -1).map((sl) => slotPos(t.table, sl)))[0];
+    if (fp) { st.pos.L = { x: fp[0], z: fp[1] }; st.vis.L = true; }
+  }
   st.chr.L = S.leader;
   st.cam = Object.assign({ follow: 'L' }, camStart(e));
   return st;
@@ -823,6 +836,35 @@ function slotMonster(t, sl) {
   }
   return bm.find((m) => m.tag === S.battle.tag && m.src === sl.id) || { tag: S.battle.tag, src: sl.id, name: `${S.battle.tag} ${sl.id.toString(16)}`, missing: true, base: true };
 }
+// a battle's units (build 80): its monster slots in table order, each table's added monsters after its slots,
+// numbered from 0x80 (a slot kept off the field keeps its number; guests and the force's places are not units)
+const TOKENS = new Set([0x5B, 0xB7, 0xBC]);
+function battleUnits() {
+  if (!S.battle) return [];
+  const out = [], add = (S.config.battle && S.config.battle.add) || [];
+  let u = 0x80;
+  for (const t of S.battle.tables) {
+    for (const sl of t.slots) if (sl.id >= 0 && !TOKENS.has(sl.id)) out.push({ unit: u++, t: t.table, sl });
+    add.forEach((a, k) => { if (parseNum(a.table) === t.table) out.push({ unit: u++, t: t.table, sl: { slot: 'add' + k, added: k, id: 0, x: parseNum(a.x), y: parseNum(a.y) } }); });
+  }
+  return out;
+}
+const unitOf = (t, slot) => (battleUnits().find((x) => x.t === t && x.sl.slot === slot) || {}).unit;
+// "cast Name = unit 0x8A" at the top of the script: a name for a battle unit
+function nameUnit(unit, suggestion) {
+  const cd = $('code'); const have = cd.value.match(new RegExp(`^cast\\s+(\\S[^=]*?)\\s*=\\s*(?:unit|actor)\\s+0x${unit.toString(16)}\\b`, 'mi'));
+  if (have) { status(`unit 0x${unit.toString(16).toUpperCase()} is ${have[1]} in the script`); return have[1]; }
+  let nm = prompt(`A name for unit 0x${unit.toString(16).toUpperCase()} in the script:`, suggestion.replace(/[^\w' -]/g, '').trim() || 'Enemy');
+  if (!nm) return null;
+  nm = nm.trim().replace(/[^\w' -]/g, '');
+  const lines = cd.value.split('\n'); let i = 0;
+  while (i < lines.length && (/^\s*#/.test(lines[i]) || /^(define|cast)\b/.test(lines[i]) || !lines[i].trim())) i++;
+  lines.splice(i, 0, `cast ${nm} = unit 0x${unit.toString(16).toUpperCase()}`);
+  setCode(lines.join('\n')); edited();
+  status(`${nm} = unit 0x${unit.toString(16).toUpperCase()}: use the name in battle events (when ${nm} falls:, ${nm}: lines, [${nm} walks to X,Z])`, 'ok');
+  return nm;
+}
+
 // the tables with units, each with its slots and the scene's added monsters (sl.added = index in "add")
 function slotTables() {
   const add = (S.config.battle && S.config.battle.add) || [];
@@ -851,9 +893,10 @@ function drawSlots(c, ppc) {
     if (im) { const sc = (r * 2.2) / Math.max(im.width, im.height); c.drawImage(im, sx - im.width * sc / 2, sy - im.height * sc / 2 - r * 0.2, im.width * sc, im.height * sc); }
     if (sl.added !== undefined) { c.strokeStyle = '#e8c46a'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, r + 3, 0, 7); c.stroke(); }
     if (removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r, sy - r); c.lineTo(sx + r, sy + r); c.moveTo(sx + r, sy - r); c.lineTo(sx - r, sy + r); c.stroke(); }
-    if (ppc > 10) {
+    if (ppc > 10 && !(S.playing || S.t > 0)) {          // while the timeline plays, the units carry their names
       c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
-      c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(m.name, sx, sy + r + 2); c.fillStyle = '#ffd9cf'; c.fillText(m.name, sx, sy + r + 2);
+      const u = S.template ? null : unitOf(t.table, sl.slot), lab = m.name + (u !== undefined && u !== null ? ` \u00b7 ${u.toString(16).toUpperCase()}` : '');
+      c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(lab, sx, sy + r + 2); c.fillStyle = '#ffd9cf'; c.fillText(lab, sx, sy + r + 2);
     }
     c.globalAlpha = 1;
   }
@@ -892,7 +935,9 @@ function slotInspector(box) {
       <label>monster <select id="slMon">${bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === a.monster ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)})</option>`).join('')}</select></label>
       <label>holds ${itemSelect('slItem', a.item)}</label>
       ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : ''}
-      ${cellInputs}<button id="slDel">Remove</button>`;
+      ${cellInputs}<button id="slDel">Remove</button>
+      <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> <button id="slName">Name it in the script</button>`;
+    $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), barrel ? 'Barrel' : 'Enemy');
     $('slMon').onchange = () => {
       a.monster = $('slMon').value;
       if ((bm.find((x) => x.spec === a.monster) || {}).id === 0x5F) { if (a.flag === undefined) a.flag = nextFlag(); } else delete a.flag;
@@ -918,7 +963,9 @@ function slotInspector(box) {
     <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
     ${cellInputs}
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
+    <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> <button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
     <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`;
+  $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), m.name);
   const upd = () => {
     const v = $('slMon').value, all = $('slAll').checked, c = slotCfg(key);
     b.enemies = b.enemies || {};
@@ -1367,7 +1414,7 @@ function actorAt(sx, sy) {
 function keyAt(sx, sy) {
   const ppc = pxPerCell(); const r = Math.max(9, Math.min(18, ppc * 0.5));
   const { st } = stateAt(S.t);
-  const keys = Object.keys(st.pos).filter((k) => st.vis[k] && (st.kind[k] !== 'base' || $('layBase').checked))
+  const keys = Object.keys(st.pos).filter((k) => st.vis[k] && (st.kind[k] !== 'base' || $('layBase').checked) && (st.kind[k] !== 'unit' || S.playing || S.t > 0))
     .sort((a, b) => ({ scene: 0, leader: 1, base: 2 })[st.kind[a]] - ({ scene: 0, leader: 1, base: 2 })[st.kind[b]]);
   for (const k of keys) {
     const [x, y] = cellScreen(st.pos[k].x, st.pos[k].z);
@@ -1966,7 +2013,11 @@ function lanes() {
 function laneName(k) {
   if (k.startsWith('S:')) return k.slice(2);
   if (k === 'L') return 'Leader';
-  if (k.startsWith('A:')) { const a = S.base.actors.find((x) => 'A:' + x.id === k); return a ? a.label.slice(0, 14) : k; }
+  if (k.startsWith('A:')) {
+    const a = S.base.actors.find((x) => 'A:' + x.id === k); if (a) return a.label.slice(0, 14);
+    const bu = battleUnits().find((x) => x.unit === +k.slice(2));         // a battle's unit
+    return bu ? `${slotMonster(bu.t, bu.sl).name.slice(0, 10)} ${bu.unit.toString(16).toUpperCase()}` : k;
+  }
   return k;
 }
 
@@ -2233,6 +2284,11 @@ $('helpOut').innerHTML = `
 <tr><td><code>talk to Veteran:</code></td><td>when the player talks to an actor of the scene</td></tr>
 <tr><td><code>on step 12,8:</code> <code>on step 12,8 13,8 if not flag F_SEEN:</code></td><td>when the player steps on a cell (every time, unless the head's flag stops it; right-click the map: "on step")</td></tr>
 <tr><td><code>examine 14,9:</code></td><td>when the player examines a cell (the field menu's INSPECT facing it; right-click the map: "examine")</td></tr>
+<tr><td><code>on battle start:</code></td><td>battles: before the first turn, once</td></tr>
+<tr><td><code>after each action:</code></td><td>battles: after every action (a cutscene opens only when it shows something)</td></tr>
+<tr><td><code>when Boss falls:</code></td><td>battles: after the action that brings the unit to 0 HP, once. <code>cast Boss = unit 0x8A</code> names a unit (click a monster slot: "Name it in the script")</td></tr>
+<tr><td><code>on victory:</code> <code>on defeat:</code></td><td>battles: when it is won or lost, before the game moves on</td></tr>
+<tr><td><code>if Boss is dead:</code> <code>if Boss is alive:</code> <code>[the battle is won]</code> <code>[the battle is lost]</code></td><td>battles: a unit's state; ending the battle from an event</td></tr>
 <tr><td><code>event warn_guards:</code></td><td>a named event; other events <code>call warn_guards</code></td></tr>
 <tr><td><code>define F_MET = 0xFB1</code></td><td>a name for a number (SF3Sync's flags start at 0xF80)</td></tr>
 <tr><td><code>cast Piper = 77</code></td><td>a name for a character id (or <code>actor 63</code> for one of the room's people)</td></tr>
