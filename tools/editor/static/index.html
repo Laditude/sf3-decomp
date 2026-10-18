@@ -28,8 +28,15 @@
 <main id="main">
   <aside id="cast" class="panel">
     <div class="casthead">
-      <input id="castFind" placeholder="Find..." title="Filter the cast by name">
-      <div class="dim casthint">Drag a portrait into the script for a line, or onto the map to place the character.</div>
+      <div class="castsearch">
+        <input id="castFind" placeholder="Find..." title="Find a character by name or number">
+        <button id="castSmall" title="Small portraits without names (to find a face quickly); click again for names">&#9638;</button>
+      </div>
+      <div class="castfilters" title="Show only these groups: several in a row show any of them; a choice in each row shows who is in both. Right-click a portrait to change its groups (scenes/cast_groups.json).">
+        <div><button data-g="S1" title="Scenario 1: Synbios's force">S1</button><button data-g="S2" title="Scenario 2: Medion's force">S2</button><button data-g="S3" title="Scenario 3: Julian's force">S3</button><button data-g="Mon" title="Monsters">Mon</button></div>
+        <div><button data-g="Rep" title="Republican: the Republic of Aspinia">Rep</button><button data-g="Imp" title="Imperial: the Destonia Empire">Imp</button><button data-g="Blz" title="Bulzome: the cult">Blz</button><button data-g="Ind" title="Independent">Ind</button></div>
+      </div>
+      <div class="dim casthint">Double-click a portrait to pick it for the action bar (above the script); drag it into the script for a line, or onto the map to place the character.</div>
     </div>
     <div id="castList"></div>
   </aside>
@@ -92,22 +99,24 @@
 
   <section id="right" class="panel">
     <div class="tabs">
-      <button data-rtab="script" class="on">Script</button>
-      <button data-rtab="c">Generated C</button>
-      <button data-rtab="msgs">Messages</button>
-      <button data-rtab="cfg">Settings</button>
-      <button data-rtab="help">Help</button>
+      <button data-rtab="script" class="on" title="The scene's screenplay (script.sfs): its events, lines and directions">Script</button>
+      <button data-rtab="c" title="The C the script compiles to (read only): what the build gives sh-gcc">Generated C</button>
+      <button data-rtab="msgs" title="The scene's messages as the game will hold them (read only)">Messages</button>
+      <button data-rtab="cfg" title="The scene's settings: number, room, music, place, doors, test only; and scene.json">Settings</button>
+      <button data-rtab="help" title="The screenplay language: events, lines, directions">Help</button>
       <span class="spacer"></span>
       <span id="parseInfo" class="dim"></span>
     </div>
     <div id="rtab-script" class="rtabbody on">
       <div class="snips" title="Insert below the cursor, for the actor selected on the map">
-        <button data-snip="say">Line</button><button data-snip="walk">Walk</button><button data-snip="turn">Turn</button>
-        <button data-snip="face">Face</button><button data-snip="nod">Nod</button><button data-snip="emote">Emote</button>
-        <button data-snip="wait">Wait</button><button data-snip="camera">Camera</button><button data-snip="together">Together</button>
-        <button data-snip="ifflag">If flag</button><button data-snip="ask">Yes/No</button><button data-snip="join">Joins</button>
-        <button data-snip="give">Give item</button><button data-snip="flag">Set flag</button><button data-snip="goto">Go to</button>
+        <button data-snip="say" title="A message line: Name: text (a blank line before an indented line starts a new page)">Line</button><button data-snip="walk" title="[Name walks to X,Z]: walk to a cell (double-click the map for its X,Z)">Walk</button><button data-snip="turn" title="[Name turns to Other]: turn toward someone">Turn</button>
+        <button data-snip="face" title="[Name faces north]: face a direction (north is up the map)">Face</button><button data-snip="nod" title="[Name nods]: a nod (yes)">Nod</button><button data-snip="emote" title="[Name emotes heart]: a balloon over the head (the icons below show them all)">Emote</button>
+        <button data-snip="wait" title="[wait 30]: pause (60 frames = 1 second)">Wait</button><button data-snip="camera" title="[camera follows Name]: the camera; the Camera button on the map bar writes pans, turns, tilts and zooms">Camera</button><button data-snip="together" title="together: directions started at once, then waited for (walks, camera moves, gestures)">Together</button>
+        <button data-snip="ifflag" title="if flag F: ... else: ... - only when a story flag is set (or clear)">If flag</button><button data-snip="ask" title="ask: a Yes/No question, with what happens after each answer">Yes/No</button><button data-snip="join" title="[Name joins]: the character joins the force">Joins</button>
+        <button data-snip="give" title="[give 0x00]: an item for the force (by number or name)">Give item</button><button data-snip="flag" title="[set flag F]: set a story flag (Flags in the header lists them)">Set flag</button><button data-snip="goto" title="[go to scene S entry E]: move to another scene when the event ends">Go to</button>
       </div>
+      <div id="picks" class="picks" title="Who the action bar directs: double-click a portrait on the left to add it; click to choose, double-click for a line, x to drop"></div>
+      <div id="acts" class="acts"></div>
       <div id="editor">
         <div id="gutter" class="mono"></div>
         <div id="codeWrap">

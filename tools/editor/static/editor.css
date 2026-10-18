@@ -47,7 +47,7 @@ input[type=checkbox] { vertical-align: -2px; }
 .status.err { color: var(--red); }
 .status.ok { color: var(--green); }
 
-#main { display: grid; grid-template-columns: 104px 1fr 1fr; min-height: 0; }
+#main { display: grid; grid-template-columns: 148px 1fr 1fr; min-height: 0; }
 
 /* the cast palette */
 #cast { background: #10172b; }
@@ -56,7 +56,7 @@ input[type=checkbox] { vertical-align: -2px; }
 .casthint { font-size: 10px; line-height: 1.25; margin-top: 4px; }
 #castList { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 2px 4px 10px; }
 .castgroup { color: var(--gold); font-size: 11px; font-weight: 600; margin: 8px 2px 3px; text-transform: uppercase; letter-spacing: .5px; }
-.card { position: relative; width: 92px; margin: 0 0 5px; padding: 3px; border-radius: 6px; border: 1px solid transparent; cursor: grab; text-align: center; }
+.card { position: relative; width: auto; margin: 0 0 5px; padding: 3px; border-radius: 6px; border: 1px solid transparent; cursor: grab; text-align: center; }
 .card:hover { border-color: var(--gold); background: #182241; }
 .card img, .card .noface { width: 64px; height: 64px; border-radius: 4px; border: 1px solid #3a4870; image-rendering: pixelated; display: block; margin: 0 auto; background: #24366e; }
 .card .noface { display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #c8d4f4; }
@@ -207,3 +207,32 @@ body.template #code { color: #9fb0d0; }
 #btnCamTool.on { background: #23506a; color: #fff; border-color: #5ab0e0; }
 #camBar button { padding: 2px 7px; font-size: 11px; }
 #camBar .camread { color: #9fd3f0; margin-left: 8px; }
+
+/* the cast panel (build 80): search, the small-portrait view, group filters */
+.castsearch { display: flex; gap: 3px; }
+.castsearch input { flex: 1; min-width: 0; }
+.castsearch button { padding: 1px 6px; }
+#castSmall.on, .castfilters button.on { background: #2b3f72; color: #fff; border-color: #5e7fd0; }
+.castfilters { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; }
+.castfilters div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+.castfilters button { padding: 1px 0; font-size: 11px; }
+#castList.small .castgroup { margin: 6px 2px 2px; }
+#castList.small .card { display: inline-block; width: 42px; margin: 1px; padding: 2px; vertical-align: top; }
+#castList.small .card img, #castList.small .card .noface { width: 36px; height: 36px; font-size: 14px; }
+#castList.small .card .nm, #castList.small .card .id, #castList.small .card .tiers { display: none; }
+#castList.small .card.noface-talk::after { content: ''; display: none; }
+.card.picked { border-color: #5ab0e0; }
+/* the action bar: who (picks) and what (actions, emotes) */
+.picks { display: flex; flex-wrap: wrap; gap: 3px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: #10172b; min-height: 32px; align-items: center; }
+.picks .pk { position: relative; display: flex; align-items: center; gap: 4px; padding: 1px 6px 1px 1px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel2); cursor: pointer; font-size: 12px; }
+.picks .pk img, .picks .pk .ini { width: 26px; height: 26px; border-radius: 50%; image-rendering: pixelated; background: #24366e; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.picks .pk.on { border-color: #5ab0e0; background: #23506a; color: #fff; }
+.picks .pk .x { display: none; position: absolute; right: -4px; top: -5px; width: 14px; height: 14px; line-height: 13px; text-align: center; border-radius: 50%; background: #a33; color: #fff; font-size: 10px; }
+.picks .pk:hover .x { display: block; }
+.picks .hint { font-size: 11px; color: var(--dim); }
+.acts { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px 6px; border-bottom: 1px solid var(--line); background: #121a31; align-items: center; }
+.acts button { min-width: 26px; height: 26px; padding: 0 4px; font-size: 14px; line-height: 1; }
+.acts button.em { padding: 0 1px; }
+.acts button.em img { height: 22px; image-rendering: pixelated; display: block; }
+.acts .sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
+.acts .who { font-size: 11px; color: #9fd3f0; margin-right: 4px; }

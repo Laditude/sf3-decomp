@@ -1,0 +1,11 @@
+{
+ "_comment": "The scene editor's cast filters (tools/editor; build 80): S1, S2, S3 = the playable characters of each force, Mon = monsters; Rep, Imp, Blz, Ind = Republican (Aspinia), Imperial (Destonia), Bulzome and independent. Ids are character ids (0-59 the game's, 61-126 the roster's). Right-click a portrait in the editor to change a character's groups. Filled 18 Oct 2026 from the forces (0-19 Synbios's, 20-39 Medion's, 40-59 Julian's; Julian himself is 7), Benetram and Domaric; Mon is a guess from the roster characters' monster looks; the rest is for the project to fill.",
+ "S1": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+ "S2": [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39],
+ "S3": [7, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59],
+ "Mon": [63, 68, 69, 72, 73, 74, 80, 82, 83, 85, 118, 119],
+ "Rep": [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 99],
+ "Imp": [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 115],
+ "Blz": [],
+ "Ind": [7, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59]
+}

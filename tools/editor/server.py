@@ -583,13 +583,50 @@ class Portraits:
                         'face': [300 + 66 * t + c - 61 for t in range(3)],
                         'talk': any(f is not None for f in ch.get('dialogue_faces') or []),   # a dialogue portrait (build 31)
                         'talkimg': [face_url(f) for f in (ch.get('dialogue_faces') or [])]})
+        groups = cast_groups()
         for e in out:
+            e['groups'] = [g for g in CAST_GROUPS if e['id'] in groups.get(g, ())]
             v = f'79-{self.mtime}' if e['id'] > 59 else '79'      # v: renewed when characters_ext.json changes
             e['img'] = [f'/portrait/{e["id"]}/{t}.png?v={v}' for t in range(e['tiers'])]
         return out
 
 
 PORTRAITS = Portraits()
+
+
+# the cast's filter groups (scenes/cast_groups.json): forces, monsters, factions
+CAST_GROUPS = ['S1', 'S2', 'S3', 'Mon', 'Rep', 'Imp', 'Blz', 'Ind']
+CAST_GROUPS_JSON = os.path.join(SCENES, 'cast_groups.json')
+
+
+def cast_groups():
+    if not os.path.exists(CAST_GROUPS_JSON): return {}
+    return json.load(open(CAST_GROUPS_JSON, encoding='utf-8'))
+
+
+def set_cast_group(cid, group, on):
+    """put character `cid` in a group or take it out; the file keeps its comment and its one-line lists"""
+    if group not in CAST_GROUPS: raise ValueError(f'no group {group}')
+    cid = int(cid)
+    if not 0 <= cid <= 126: raise ValueError('a character id is 0..126')
+    d = cast_groups()
+    ids = set(d.get(group, []))
+    if on: ids.add(cid)
+    else: ids.discard(cid)
+    d[group] = sorted(ids)
+    out = {'_comment': d.get('_comment', '')}
+    out.update({g: d.get(g, []) for g in CAST_GROUPS})
+    text = json.dumps(out, indent=1)
+    for g in CAST_GROUPS:                                   # one line a group
+        text = text.replace(f'"{g}": ' + json.dumps(out[g], indent=1).replace('\n', '\n '), f'"{g}": ' + json.dumps(out[g]))
+    open(CAST_GROUPS_JSON, 'w', encoding='utf-8', newline='\n').write(text + '\n')
+    return [g for g in CAST_GROUPS if cid in out[g]]
+
+
+def emote_list():
+    """the emote balloons captured from the game (tools/editor/emote_icons.py): {n: {w, h}}, or {}"""
+    p = os.path.join(WORK, 'editor_cache', 'emotes', 'emotes.json')
+    return json.load(open(p, encoding='utf-8')).get('emotes', {}) if os.path.exists(p) else {}
 
 
 def face_url(f):
@@ -1527,6 +1564,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(f)
             if p == '/api/scenes': return self.send(200, list_scenes())
             if p == '/api/cast': return self.send(200, PORTRAITS.cast())
+            if p == '/api/emotes': return self.send(200, emote_list())
             m = re.fullmatch(r'/face/(?:(\d)/)?(\d+)\.png', p)       # /face/<bank>/<n>.png: a bank's numbering
             if m:
                 f = PORTRAITS.face_png(int(m.group(2)), int(m.group(1) or 0))
@@ -1584,6 +1622,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
+            if p == '/api/castgroups':               # scenes/cast_groups.json from the cast's right-click menu
+                return self.send(200, {'id': int(b['id']), 'groups': set_cast_group(b['id'], b['group'], bool(b.get('on')))})
             if p == '/api/flagnames':                # scenes/flags.json from the Flags list
                 import flagindex
                 flagindex.save_registry(b.get('flags', []))

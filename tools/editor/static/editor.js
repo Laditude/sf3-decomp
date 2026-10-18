@@ -555,7 +555,7 @@ function stateAt(T) {
       case 'appear': if (k) { st.pos[k] = it.to; st.vis[k] = true; } break;
       case 'hide': if (k) st.vis[k] = false; break;
       case 'vanish': if (k) { st.vis[k] = p < 1; st.fx[k] = p < 1 ? 'vanish' : null; } break;
-      case 'emote': if (k && T < it.t0 + it.show) bubbles.push(k); break;
+      case 'emote': if (k && T < it.t0 + it.show) { bubbles.push(k); (bubbles.icon = bubbles.icon || {})[k] = s.icon; } break;
       case 'nod': case 'shake': case 'hop': case 'jolt': if (k && p < 1) st.fx[k] = s.op; break;
       case 'camera_follow': st.cam = Object.assign({}, st.cam, { follow: it.cam.follow, x: undefined, z: undefined }); break;
       case 'camera_pan': st.cam = Object.assign({}, st.cam, { follow: null, x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }); break;
@@ -732,7 +732,7 @@ function drawMap() {
     const lab = st.label[k] || k;
     c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(lab, sx, sy + rr + 3);
     c.fillStyle = kind === 'base' ? '#c3cbe0' : '#fff'; c.fillText(lab, sx, sy + rr + 3);
-    if (bubbles.includes(k)) bubble(c, sx, sy - rr - 4);
+    if (bubbles.includes(k)) bubble(c, sx, sy - rr - 4, (bubbles.icon || {})[k]);
     if (dlg && dlg.s && keyOf(dlg.s.who, st) === k) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, rr + 5, 0, 7); c.stroke(); }
   }
   // the camera: the screen's ground area, the way it faces, the camera itself (the "camera" layer)
@@ -1282,7 +1282,14 @@ function arrowHead(c, x0, y0, x1, y1) {
   c.lineTo(x1 - 10 * Math.cos(a - 0.4), y1 - 10 * Math.sin(a - 0.4)); c.lineTo(x1 - 10 * Math.cos(a + 0.4), y1 - 10 * Math.sin(a + 0.4)); c.fill();
 }
 
-function bubble(c, x, y) {
+const EMOTE_IMG = {};
+function bubble(c, x, y, icon) {
+  if (icon != null && EMOTE_PICS && EMOTE_PICS[icon & 15] || (icon != null && icon >= 12 && EMOTE_PICS && EMOTE_PICS[0])) {
+    const k = (icon & 15) >= 12 ? 0 : icon & 15;     // 12-15 show the same as 0
+    let im = EMOTE_IMG[k];
+    if (!im) { im = EMOTE_IMG[k] = new Image(); im.onload = () => drawMap(); im.src = `/cache/emotes/${k}.png`; }
+    if (im.complete && im.naturalWidth) { c.imageSmoothingEnabled = false; c.drawImage(im, x - im.width, y - im.height * 2 + 4, im.width * 2, im.height * 2); return; }
+  }
   c.fillStyle = '#fff'; c.strokeStyle = '#0b1020'; c.lineWidth = 2;
   c.beginPath(); c.ellipse(x, y - 10, 12, 9, 0, 0, 7); c.fill(); c.stroke();
   c.fillStyle = '#0b1020'; c.font = 'bold 12px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', x, y - 10);
@@ -2219,7 +2226,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A walks to 12,8]</code> <code>[A runs to 12,8]</code></td><td>walk to a cell (double-click the map to insert X,Z)</td></tr>
 <tr><td><code>[A walks by 0,-3]</code> <code>[A walks up to B]</code></td><td>a relative walk; stop one cell short of B</td></tr>
 <tr><td><code>[A turns to B]</code> <code>[A and B face each other]</code> <code>[A faces north]</code></td><td>turning</td></tr>
-<tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes 0]</code></td><td>gestures (emote numbers aren't mapped yet: 0, 4-11)</td></tr>
+<tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes heart]</code></td><td>gestures; emotes by name or number: surprise (!) 0, sword 1, shield 2, flag 3, heart 4, silence (...) 5, idea 6, question (?) 7, sweat 8, anger 9, angry 10, blush 11 (the icons above the script show them)</td></tr>
 <tr><td><code>[A appears at 3,4]</code> <code>[A disappears]</code> <code>[A vanishes]</code></td><td>teleport / off the map / with a poof</td></tr>
 <tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
 <tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>
@@ -2291,7 +2298,8 @@ async function loadCast() {
     const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; lp.appendChild(o);
   }
   lp.value = S.leader;
-  renderCast(); drawMap();
+  S.picks = S.picks.filter((p) => S.castById[p]);
+  renderCast(); renderPicks(); drawMap();
 }
 
 // characters the scene uses: speakers, joins, scene actors showing a character
@@ -2309,14 +2317,23 @@ function inScene() {
   return [...ids].filter((c) => S.castById[c]);
 }
 
+// the cast's filters (build 80): S1 / S2 / S3 / Mon in one row, Rep / Imp / Blz / Ind in the other
+// (scenes/cast_groups.json); in a row any chosen group passes, with both rows a character must pass both
+const CAST_ROWS = [['S1', 'S2', 'S3', 'Mon'], ['Rep', 'Imp', 'Blz', 'Ind']];
+const castOn = new Set((localGet('castGroups') || '').split(',').filter(Boolean));
+function castPasses(e) {
+  return CAST_ROWS.every((row) => { const on = row.filter((g) => castOn.has(g)); return !on.length || on.some((g) => (e.groups || []).includes(g)); });
+}
 function renderCast() {
   if (!S.cast.length) return;
   const q = $('castFind').value.trim().toLowerCase();
   const box = $('castList'); const keep = box.scrollTop; box.innerHTML = '';
+  box.classList.toggle('small', !!S.castSmall); $('castSmall').classList.toggle('on', !!S.castSmall);
+  for (const b of document.querySelectorAll('.castfilters [data-g]')) b.classList.toggle('on', castOn.has(b.dataset.g));
   const groups = [['In this scene', inScene().map((c) => S.castById[c])]]
     .concat(['Scenario 1', 'Scenario 2', 'Scenario 3', 'Roster'].map((g) => [g, S.cast.filter((e) => e.group === g)]));
   for (const [title, list] of groups) {
-    const items = list.filter((e) => !q || e.name.toLowerCase().includes(q) || String(e.id) === q);
+    const items = list.filter((e) => (!q || e.name.toLowerCase().includes(q) || String(e.id) === q) && castPasses(e));
     if (!items.length) continue;
     const h = document.createElement('div'); h.className = 'castgroup'; h.textContent = title; box.appendChild(h);
     for (const e of items) box.appendChild(castCard(e));
@@ -2336,6 +2353,10 @@ function castCard(e) {
   d.insertAdjacentHTML('beforeend', `<div class="id">${e.id}</div><div class="nm">${esc(e.name)}</div>` +
     (e.img.length > 1 ? `<div class="tiers">${e.img.map((_, i) => `<span class="${i === t ? 'on' : ''}" data-t="${i}">${i + 1}</span>`).join('')}</div>` : ''));
   for (const sp of d.querySelectorAll('[data-t]')) sp.onclick = (ev) => { ev.stopPropagation(); S.tierSel[e.id] = +sp.dataset.t; renderCast(); drawMap(); };
+  d.title += ` Groups: ${(e.groups || []).join(', ') || 'none'} (right-click to change). Double-click: pick for the action bar.`;
+  if ((S.picks || []).includes(e.id)) d.classList.add('picked');
+  d.addEventListener('dblclick', (ev) => { ev.preventDefault(); togglePick(e.id, true); });
+  d.addEventListener('contextmenu', (ev) => castGroupMenu(e, ev));
   d.addEventListener('dragstart', (ev) => {
     ev.dataTransfer.setData('application/x-sf3-char', JSON.stringify({ id: e.id, tier: S.tierSel[e.id] || 0 }));
     ev.dataTransfer.setData('text/plain', e.name + ': ');
@@ -2344,7 +2365,115 @@ function castCard(e) {
   return d;
 }
 $('castFind').addEventListener('input', renderCast);
+S.castSmall = localGet('castSmall') === '1';
+$('castSmall').onclick = () => { S.castSmall = !S.castSmall; localSet('castSmall', S.castSmall ? '1' : ''); renderCast(); };
+for (const b of document.querySelectorAll('.castfilters [data-g]')) b.onclick = () => {
+  if (castOn.has(b.dataset.g)) castOn.delete(b.dataset.g); else castOn.add(b.dataset.g);
+  localSet('castGroups', [...castOn].join(',')); renderCast();
+};
+// right-click a portrait: its groups (scenes/cast_groups.json)
+function castGroupMenu(e, ev) {
+  ev.preventDefault();
+  const NAMES = { S1: "Scenario 1's force", S2: "Scenario 2's force", S3: "Scenario 3's force", Mon: 'monsters', Rep: 'Republican', Imp: 'Imperial', Blz: 'Bulzome', Ind: 'Independent' };
+  const items = [{ label: `<b>${esc(e.name)}</b> (${e.id}): groups`, dim: true }];
+  for (const row of CAST_ROWS) {
+    items.push(null);
+    for (const g of row) {
+      const on = (e.groups || []).includes(g);
+      items.push({ label: `${on ? '&#9745;' : '&#9744;'} ${g} <span class="dim">${NAMES[g]}</span>`, run: async () => {
+        try { const r = await api('/api/castgroups', { id: e.id, group: g, on: !on }); e.groups = r.groups; renderCast(); status(`${e.name}: ${r.groups.join(', ') || 'no groups'}`, 'ok'); }
+        catch (x) { status(x.message, 'err'); }
+      } });
+    }
+  }
+  items.push(null, { label: (S.picks || []).includes(e.id) ? 'drop from the action bar' : 'pick for the action bar', run: () => togglePick(e.id) });
+  showMenu(ev.clientX, ev.clientY, items);
+}
 $('leaderPick').onchange = (e) => { S.leader = +e.target.value; rebuildSchedule(); };
+
+// ---- the action bar (build 80): picked characters (double-click a portrait) and what they do, written below the
+// cursor. The Leader is always there; the one chosen acts, the one chosen before is the other party
+// (turns to, walks up to, face each other)
+S.picks = (localGet('picks') || '').split(',').filter((x) => x !== '').map(Number);
+S.pickOn = 'L'; S.pickPrev = null;
+const EMOTE_NAMES = ['surprise', 'sword', 'shield', 'flag', 'heart', 'silence', 'idea', 'question', 'sweat', 'anger', 'angry', 'blush'];
+const EMOTE_TIPS = ['! surprise', 'a sword (a fight)', 'a shield', 'a flag', 'a heart (love)', '... silence', 'a light bulb (an idea)', '? a question', 'a sweat drop', 'an anger mark', 'an angry face', 'a blushing face'];
+var EMOTE_PICS = null;
+function togglePick(id, choose) {
+  const i = S.picks.indexOf(id);
+  if (i >= 0 && !choose) { S.picks.splice(i, 1); if (S.pickOn === id) S.pickOn = 'L'; }
+  else { if (i < 0) S.picks.push(id); choosePick(id); }
+  localSet('picks', S.picks.join(',')); renderPicks(); renderCast();
+}
+function choosePick(p) { if (p !== S.pickOn) { S.pickPrev = S.pickOn; S.pickOn = p; } renderPicks(); }
+const pickName = (p) => (p === 'L' ? 'Leader' : scriptName(p));
+const pickLabel = (p) => (p === 'L' ? 'Leader' : (S.castById[p] || { name: '#' + p }).name);
+function renderPicks() {
+  const box = $('picks'); box.innerHTML = '';
+  for (const p of ['L'].concat(S.picks)) {
+    const d = document.createElement('div'); d.className = 'pk' + (p === S.pickOn ? ' on' : '');
+    const e = p === 'L' ? S.castById[S.leader] : S.castById[p];
+    d.title = `${pickLabel(p)}: click to direct, double-click for a line` + (p === 'L' ? ' (the leader: who it is depends on the scenario)' : '');
+    if (e && e.img) { const im = document.createElement('img'); im.src = e.img[0]; im.onerror = () => im.replaceWith(Object.assign(document.createElement('div'), { className: 'ini', textContent: pickLabel(p)[0] })); d.appendChild(im); }
+    else d.appendChild(Object.assign(document.createElement('div'), { className: 'ini', textContent: pickLabel(p)[0] }));
+    d.appendChild(document.createTextNode(pickLabel(p)));
+    if (p !== 'L') {
+      const x = document.createElement('span'); x.className = 'x'; x.textContent = '\u00d7'; x.title = 'drop from the bar';
+      x.onclick = (ev) => { ev.stopPropagation(); togglePick(p); }; d.appendChild(x);
+    }
+    d.onclick = () => choosePick(p);
+    d.ondblclick = () => act('say');
+    box.appendChild(d);
+  }
+  if (!S.picks.length) box.insertAdjacentHTML('beforeend', '<span class="hint">double-click portraits on the left to add them here</span>');
+  renderActs();
+}
+const ACTS = [
+  ['say', '\u{1F4AC}', 'says: a message line'], ['walk', '\u{1F6B6}', 'walks to a cell (the cell you last double-clicked, else X,Z to type)'],
+  ['run', '\u{1F3C3}', 'runs to a cell'], ['walkup', '\u21E5', 'walks up to the other one (the one chosen before)'],
+  ['turn', '\u21BB', 'turns to the other one'], ['faceeach', '\u21C6', 'and the other one face each other'], null,
+  ['N', '\u2191', 'faces north (up the map)'], ['E', '\u2192', 'faces east'], ['S', '\u2193', 'faces south'], ['W', '\u2190', 'faces west'], null,
+  ['nod', '\u2713', 'nods'], ['shake', '\u2717', 'shakes head'], ['hop', '\u2934', 'hops'], ['jump', '\u21C8', 'jumps'], ['jolt', '\u26A1', 'jolts (a start)'],
+  ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'], null,
+];
+async function renderActs() {
+  const box = $('acts'); box.innerHTML = '';
+  if (EMOTE_PICS === null) { EMOTE_PICS = {}; try { EMOTE_PICS = await api('/api/emotes'); } catch (x) { /* none captured */ } box.innerHTML = ''; }
+  box.insertAdjacentHTML('beforeend', `<span class="who" title="who the buttons direct">${esc(pickLabel(S.pickOn))}:</span>`);
+  for (const a of ACTS) {
+    if (!a) { box.insertAdjacentHTML('beforeend', '<span class="sep"></span>'); continue; }
+    const b = document.createElement('button'); b.textContent = a[1];
+    b.title = `${pickLabel(S.pickOn)} ${a[2]}`; b.onclick = () => act(a[0]); box.appendChild(b);
+  }
+  EMOTE_NAMES.forEach((nm, k) => {
+    const b = document.createElement('button'); b.className = 'em';
+    b.title = `${pickLabel(S.pickOn)} emotes ${nm}: ${EMOTE_TIPS[k]} (balloon ${k})`;
+    if (EMOTE_PICS && EMOTE_PICS[k]) { const im = document.createElement('img'); im.src = `/cache/emotes/${k}.png`; im.alt = nm; b.appendChild(im); }
+    else b.textContent = ['!', '\u2694', '\u{1F6E1}', '\u2691', '\u2665', '\u2026', '\u{1F4A1}', '?', '\u{1F4A7}', '\u{1F4A2}', '\u{1F620}', '\u{1F633}'][k];
+    b.onclick = () => act('emote', nm); box.appendChild(b);
+  });
+}
+function act(k, arg) {
+  if (S.template) { status('a game scene is read only'); return; }
+  const n = pickName(S.pickOn); if (!n) return;
+  const other = S.pickPrev !== null && S.pickPrev !== S.pickOn ? pickName(S.pickPrev) : (S.pickOn === 'L' ? null : 'Leader');
+  const cell = S.lastCell ? `${S.lastCell[0]},${S.lastCell[1]}` : null;
+  const at = (verb) => (cell ? [`[${n} ${verb} ${cell}]`, null] : [`[${n} ${verb} X,Z]`, [n.length + verb.length + 3, n.length + verb.length + 6]]);
+  const two = (txt, tail) => (other ? [`[${n} ${txt} ${other}${tail || ''}]`, null] : [`[${n} ${txt} Leader${tail || ''}]`, [n.length + txt.length + 3, n.length + txt.length + 9]]);
+  const T = {
+    say: [`${n}: `, null], walk: at('walks to'), run: at('runs to'), appear: at('appears at'),
+    walkup: two('walks up to'), turn: two('turns to'),
+    faceeach: other ? [`[${n} and ${other} face each other]`, null] : [`[${n} and Leader face each other]`, [n.length + 6, n.length + 12]],
+    N: [`[${n} faces north]`, null], E: [`[${n} faces east]`, null], S: [`[${n} faces south]`, null], W: [`[${n} faces west]`, null],
+    nod: [`[${n} nods]`, null], shake: [`[${n} shakes head]`, null], hop: [`[${n} hops]`, null], jump: [`[${n} jumps]`, null],
+    jolt: [`[${n} jolts]`, null], vanish: [`[${n} vanishes]`, null], join: [`[${n} joins]`, null], camera: [`[camera follows ${n}]`, null],
+    emote: [`[${n} emotes ${arg}]`, null],
+  }[k];
+  if (!T) return;
+  if (k === 'say') {                                   // a line to type: the caret after "Name: "
+    insertStatement(T[0], [T[0].length, T[0].length]);
+  } else insertStatement(T[0], T[1]);
+}
 
 function draggedChar(ev) {
   try { return JSON.parse(ev.dataTransfer.getData('application/x-sf3-char')); } catch (x) { return null; }

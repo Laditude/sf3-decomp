@@ -1,0 +1,17 @@
+{
+  "note": "Emote test: the veteran of play_demo's room (S3 scene 78, X1A_RM01) shows every emote balloon (0-15) in turn, as scene 195. The editor's emote icons were captured from it (tools/editor/emote_icons.py).",
+  "scene": 195,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Veteran",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}
