@@ -43,6 +43,7 @@
         <label><input type="checkbox" id="layGrid"> grid</label>
         <label><input type="checkbox" id="layModels" checked> buildings</label>
         <label><input type="checkbox" id="layChests" checked> chests</label>
+        <label title="Paint the map: the scene gets its own copy of it">paint <select id="paintTool"><option value="">off</option><option value="terrain">terrain</option><option value="slope">slopes</option><option value="heights">heights</option><option value="tiles">textures</option><option value="events">event cells</option></select></label>
         <span class="spacer"></span>
         <label>start at entry <select id="entryPick"></select></label>
         <button id="btnAddActor" title="Add an actor where you last double-clicked">+ Actor</button>
@@ -51,6 +52,7 @@
         <button id="btnAddBarrel" title="Add a barrel (it breaks when hit) where you last double-clicked" style="display:none">+ Barrel</button>
         <button id="btnFit" title="Fit the map">Fit</button>
       </div>
+      <div id="paintBar" class="maptools paintbar" style="display:none"></div>
       <div id="mapWrap">
         <canvas id="map"></canvas>
         <div id="dialog" class="dialog hidden"><div class="face" id="dlgFace"></div><div class="dlgbody"><div class="who" id="dlgWho"></div><div class="text" id="dlgText"></div></div></div>

@@ -1,5 +1,5 @@
 {
-  "note": "A battle of the mixed monster bank 4 (scenes/banks/test_mixed.json) on S3's first battle (X1BTL301, Hinsen harbour): its six enemy slots get S1's Garosh and Sniper Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus. Reached from test_mixroom (bank 4 scene 0); victory leads to test_mixbattle2, defeat or retreat back to the room. Beside the force: a chest with Protect Milk (flag 0xE01) and a barrel holding Antidote Herb (flag 0xE02; the object painter's test).",
+  "note": "A battle of the mixed monster bank 4 (scenes/banks/test_mixed.json) on S3's first battle (X1BTL301, Hinsen harbour): its six enemy slots get S1's Garosh and Sniper Elf, S2's Rainblood Queen and Succubus, the PD's Zeon and S3's Masked Pegasus. Reached from test_mixroom (bank 4 scene 0); victory leads to test_mixbattle2, defeat or retreat back to the room. Beside the force: a chest with Protect Milk (flag 0xE01) and a barrel holding Antidote Herb (flag 0xE02; the object painter's test). Map painter test: forest under the force's first place (25,23: the HUD shows land effect 30%) the sea raised at corner (20,28), and two deck tiles beside the force retextured with the red emblem (texture 0x9F, one flipped) at (25,24)-(25,25).",
   "bank": 4,
   "scene": 1,
   "from": "S3",
@@ -57,5 +57,17 @@
       "flag": "0xE01",
       "facing": "-x"
     }
-  ]
+  ],
+  "map": {
+    "terrain": {
+      "25,23": 5
+    },
+    "heights": {
+      "20,28": 48
+    },
+    "tiles": {
+      "25,24": "0x009F",
+      "25,25": "0x109F"
+    }
+  }
 }

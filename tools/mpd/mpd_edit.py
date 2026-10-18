@@ -132,7 +132,7 @@ def read_chunk5(d):
     return bytearray(b)
 
 
-def tile_at(x, z): return 2 * ((z >> 2) * 64 + (x >> 2) * 16 + (z & 3) * 4 + (x & 3))
+def tile_at(x, z): return 2 * ((z >> 2) * 256 + (x >> 2) * 16 + (z & 3) * 4 + (x & 3))   # 16 x 16 blocks of 4 x 4 tiles
 
 
 def vertex_copies(x, z):

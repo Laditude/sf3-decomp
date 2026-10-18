@@ -311,6 +311,37 @@ class Maps:
                 if os.path.exists(os.path.join(d, k + '.png'))}
         return {'available': True, 'images': imgs, 'grids': g, 'key': key, 'fid': m['fid']}
 
+    def textures(self, key):
+        """the texture painter's palette (build 79): an atlas of the textures a surface tile may use (the map loads
+        them, as RGB16; not the header's +0x38 / +0x48 ids: tools/mpd/mpd_edit.py info), 32 x 32 each, 16 a row"""
+        m = self.get(key)
+        if not m: return {'available': False, 'reason': 'no such map'}
+        d = cache_dir('maps', key)
+        tj = os.path.join(d, 'textures.json')
+        if not os.path.exists(tj):
+            import mpd_render, mpd_edit
+            import numpy as np
+            from PIL import Image
+            src = os.path.join(d, m['name'])
+            if not os.path.exists(src): open(src, 'wb').write(self.read(m))
+            data = open(src, 'rb').read(); inf = mpd_edit.info(data)
+            out = dict(inf, ids=[], cols=16, size=32)
+            if inf['surface']:
+                mp = mpd_render.MPD(src)
+                ids = [i for i in range(inf['textures']) if i not in set(inf['not_on_tiles'])]
+                tex = mp.textures(mp.primary_texture_chunks(), rgb16_ids=set(ids))
+                ids = [i for i in ids if i in tex]
+                atlas = np.zeros((32 * ((len(ids) + 15) // 16 or 1), 32 * 16, 4), np.uint8)
+                for k, i in enumerate(ids):
+                    img = tex[i][0]; th, tw = img.shape[:2]
+                    cell = img[(np.arange(32) * th // 32)][:, (np.arange(32) * tw // 32)]
+                    atlas[32 * (k // 16):32 * (k // 16) + 32, 32 * (k % 16):32 * (k % 16) + 32] = cell
+                Image.fromarray(atlas, 'RGBA').save(os.path.join(d, 'textures.png'))
+                out['ids'] = ids
+            json.dump(out, open(tj, 'w', encoding='utf-8'))
+        out = json.load(open(tj, encoding='utf-8'))
+        return dict(out, available=True, atlas=f'/cache/maps/{key}/textures.png')
+
     def thumb(self, key):
         """a 320-pixel PNG of the map's drawn part (its bounding box), or None"""
         d = cache_dir('maps', key)
@@ -698,7 +729,26 @@ def battle_info(base, room):
             slots.append({'slot': i, 'id': m, 'x': x, 'y': y, 'group': x1[so + 13] & 0x7F, 'side': x1[so + 17],
                           'facing': x1[so + 16] >> 5, 'flags': struct.unpack_from('>H', x1, so + 48)[0]})
         tabs.append({'table': t, 'slots': slots})
-    return {'tag': BANK_TAG[room], 'battle_id': r['chp'], 'tables': tabs, 'x1': DISC.room_name(base, room)}
+    return {'tag': BANK_TAG[room], 'battle_id': r['chp'], 'tables': tabs, 'x1': DISC.room_name(base, room),
+            'terrain_costs': terrain_costs(x1)}
+
+
+def terrain_costs(x1):
+    """the battle's movement table (header slot 37 reads it, docs/ENGINE_NOTES.md "Chests, barrels and map
+    painting"): 14 movement types (unit +0x51) x 16 terrain bytes, low nibble x 32 = cost (2 = one move point),
+    high nibble land effect (1 = 15 %, 2 = 30 %), 0xFF impassable; the first table literal of slot 37's code
+    (X1BTL301: 0x06063B10). None for a battle without slot 37 (S1's keep theirs in X012)"""
+    if len(x1) < 37 * 12 + 12 or x1[37 * 12:37 * 12 + 4] != bytes.fromhex('d001402b'): return None
+    f = struct.unpack_from('>I', x1, 37 * 12 + 8)[0] - B
+    for k in range(64):
+        if not 0 <= f + 2 * k < len(x1) - 1: break
+        w = struct.unpack_from('>H', x1, f + 2 * k)[0]
+        if w >> 12 == 0xD:                      # mov.l @(disp, pc), Rn
+            a = ((B + f + 2 * k + 4) & ~3) + (w & 0xFF) * 4 - B
+            if 0 <= a <= len(x1) - 4:
+                v = struct.unpack_from('>I', x1, a)[0] - B
+                if 0 <= v and v + 224 <= len(x1): return [list(x1[v + 16 * t:v + 16 * t + 16]) for t in range(14)]
+    return None
 
 
 def music_list():
@@ -1034,6 +1084,8 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 f = MAPS.thumb(m.group(1))
                 return self.file(f) if f else self.send(404, {'error': 'no render'})
+            m = re.fullmatch(r'/api/maptex/([A-Za-z0-9_]+)', p)
+            if m: return self.send(200, MAPS.textures(m.group(1)))
             m = re.fullmatch(r'/api/mapkey/([A-Za-z0-9_]+)', p)
             if m: return self.send(200, MAPS.render(m.group(1)))
             if p == '/api/mapref':                 # a scene's row "mpd" override (file id or 'bankN:row')

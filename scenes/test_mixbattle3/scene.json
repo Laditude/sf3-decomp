@@ -1,5 +1,5 @@
 {
-  "note": "A mixed-bank battle on the PD's second bonus battle (the Yashas, PD battle id 0x27: the PD's arena, keyed by battle id): the three Yashas and the High Shinobi become S1's Garosh, S3's Masked Pegasus, S1's Sniper Elf and S2's Succubus. Victory leads to test_mixend (the COMPLETE save), defeat or retreat back to the room. Also (battle editor test): the Sniper Elf's slot 1:12 moved to cell 20,20 and the PD's Zeon added at 22,20.",
+  "note": "A mixed-bank battle on the PD's second bonus battle (the Yashas, PD battle id 0x27: the PD's arena, keyed by battle id): the three Yashas and the High Shinobi become S1's Garosh, S3's Masked Pegasus, S1's Sniper Elf and S2's Succubus. Victory leads to test_mixend (the COMPLETE save), defeat or retreat back to the room. Also (battle editor test): the Sniper Elf's slot 1:12 moved to cell 20,20 and the PD's Zeon added at 22,20. Map painter test: two floor tiles beside the force retextured with a brown panel (texture 0x3D, one flipped) at (11,4)-(11,5).",
   "bank": 4,
   "scene": 3,
   "from": "PD",
@@ -50,5 +50,11 @@
         4
       ]
     }
-  ]
+  ],
+  "map": {
+    "tiles": {
+      "11,4": "0x003D",
+      "11,5": "0x103D"
+    }
+  }
 }
