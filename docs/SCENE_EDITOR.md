@@ -129,7 +129,12 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   functions they call) as the engine calls it makes, with constant arguments and its lines as text
   ("Narrator: ..."). The outline reads the code in a straight line, so both sides of an `if` follow each
   other; it skips the literal pool after an unconditional jump, and outlines code that nothing in the header
-  or talk table reaches (tasks, callbacks, table entries: "code at 0x...") under its own heading. A game
+  or talk table reaches (tasks, callbacks, table entries: "code at 0x...") under its own heading. An event
+  with nothing to name says what is there: "nothing here: returns at once" (the game's way of having no
+  handler: many battles have no defeat or egress event, rooms without a start event), or "no engine calls
+  or lines" with its size and the addresses it reads and writes; a called helper like that is noted on its
+  call line instead of a section of its own. A room's header slots 6 and 7 aren't events: they hand X022 the
+  scene's own objects by id (X022 slots 75-82). A game
   scene is read only: its script takes no typing, drops or inserted cells, its settings show locked.
   **New scene from this** opens New scene on it (a battle as a mixed bank's battle).
 - **Monsters** (header, or "Monsters of the bank..." on a battle slot) opens the Monsters page as a popup

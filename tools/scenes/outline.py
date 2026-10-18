@@ -23,7 +23,13 @@ import scenedis                                    # api_names(), label(): SCENE
 B = 0x0605E000
 MSG = 0x06023B04
 SAY = {'say', 'say_keep', 'say_face', 'say_face_keep', 'say_at', 'say_at_keep'}
-FIELD_SLOTS = {5: 'on enter (scene start)', 6: 'slot 6', 7: 'slot 7'}
+FIELD_SLOTS = {5: 'on enter (scene start)',
+               6: 'scene objects by id (X022 slots 75-82 ask it for ids below 0x4000)',
+               7: 'scene objects by id 0x4000 and up (X022 slots 75-82)'}
+# addresses a scene's own code reads or writes that have a name (docs/SCENE_API.md, ENGINE_NOTES.md)
+KNOWN = {0x0602A054: 'the game state pointer', 0x0602A06C: 'the field state pointer', 0x06023B04: 'the current message',
+         0x06023AD0: 'the camera target', 0x06023AE0: 'the camera eye', 0x060214AC: 'the pad input',
+         0x06023AF0: 'the fade layers', 0x06023AF4: 'the fade frames'}
 BATTLE_SLOTS = {4: 'battle init', 5: 'battle start', 6: 'before a unit\'s turn', 8: 'after every action', 9: 'victory',
                 10: 'defeat', 11: 'egress', 26: 'before deployment', 27: 'after deployment'}
 _NAMES = None
@@ -88,15 +94,22 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None):
     rd16 = lambda a: struct.unpack_from('>H', d, a - B)[0] if B <= a < B + len(d) - 1 else None
     rd32 = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a < B + len(d) - 3 else None
     reg, lines, calls = {}, [], []
+    reads, writes, count = set(), set(), 0                     # for a function with no engine calls: what it touches
     msg = msg0
     # straight on; past a bra / rts / jmp (and its delay slot) it skips the literal pool there: the words the
     # code before loaded with mov.w / mov.l @(disp, PC) (they only reach forward), and the padding before them
     pc, maxt, steps, pool, resume = start, start, 0, set(), None
     while B <= pc < B + len(d) - 1 and steps < 4000:
-        w = rd16(pc); steps += 1
+        w = rd16(pc); steps += 1; count += 1
         if seen is not None: seen.add(pc)
         hi, n, m, lo = w >> 12, (w >> 8) & 15, (w >> 4) & 15, w & 15
         nxt = pc + 2
+        at = None                                                    # a store's / load's address, when known
+        if hi == 0x2 and lo in (0, 1, 2) and reg.get(n) is not None: at, rw = reg[n], writes
+        elif hi == 0x1 and reg.get(n) is not None: at, rw = reg[n] + 4 * lo, writes
+        elif hi == 0x6 and lo in (0, 1, 2) and reg.get(m) is not None: at, rw = reg[m], reads
+        elif hi == 0x5 and reg.get(m) is not None: at, rw = reg[m] + 4 * lo, reads
+        if at is not None and 0x06000000 <= at < 0x06100000: rw.add(at)
         if (hi == 0x2 and lo == 2 and reg.get(n) == MSG) or (hi == 0x1 and reg.get(n) is not None and reg[n] + 4 * lo == MSG):
             msg = reg.get(m)                                         # mov.l Rm, @Rn / @(disp, Rn): the current message
             if msg is not None: lines.append(f'MSG = 0x{msg:X}')
@@ -154,7 +167,39 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None):
         if resume is not None and pc >= resume:                     # past the delay slot: over the pool
             resume = None
             while pc in pool or (pc + 2 in pool and rd16(pc) in (0x0009, 0x0000)): pc += 2
+    if not lines:                                                   # nothing to name: say what is there
+        lines.append(summary(d, start, count, reads, writes))
     return lines, calls, msg
+
+
+def summary(d, start, count, reads, writes):
+    """one line for a function without engine calls or dialogue: one that returns at once (the game's way of
+    having nothing there), else its size and the addresses it reads and writes that the outline knows"""
+    w0 = struct.unpack_from('>H', d, start - B)[0] if B <= start < B + len(d) - 1 else None
+    if w0 == 0x000B:                                                # rts, then the delay slot
+        w1 = struct.unpack_from('>H', d, start - B + 2)[0] if start - B + 4 <= len(d) else 0
+        v = ((w1 & 0xFF) - (0x100 if w1 & 0x80 else 0)) if w1 >> 8 == 0xE0 else None
+        return 'nothing here: returns at once' + (f' (returns {v})' if v else '')
+    def name(a):
+        if a in KNOWN: return KNOWN[a]
+        if B <= a < B + len(d): return f'its own data 0x{a:08X}'
+        if B + len(d) <= a < 0x06070000: return f'its own memory 0x{a:08X}'   # after the file, below X022
+        return f'0x{a:08X}'
+    def few(xs): xs = sorted(xs); return ', '.join(name(a) for a in xs[:4]) + (f' and {len(xs) - 4} more' if len(xs) > 4 else '')
+    return (f'no engine calls or lines: {count} instructions of its own work' + (f'; reads {few(reads)}' if reads else '')
+            + (f'; writes {few(writes)}' if writes else ''))
+
+
+def short(line):
+    """a summary line, short, for a call site: 'returns at once' or 'its own work, N instructions'"""
+    if line.startswith('nothing here'): return 'returns at once'
+    m = re.search(r'(\d+) instructions', line)
+    return f'its own work, {m.group(1)} instructions' if m else line
+
+
+def readable(lines):
+    """the function has something to show (not only the summary line)"""
+    return bool(lines) and not (len(lines) == 1 and lines[0].startswith(('nothing here', 'no engine calls')))
 
 
 def outline(d, strings=None, actor_name=None, talk=True, battle=False):
@@ -185,6 +230,7 @@ def outline(d, strings=None, actor_name=None, talk=True, battle=False):
             if a in seen or not (B <= a < B + len(d)): continue
             seen.add(a)
             lines, calls, _ = function(d, a, strings, actor_name, seen=read)
+            if title.startswith('code at') and not readable(lines): continue   # a helper with nothing to show
             out.append({'title': title, 'address': a, 'lines': lines})
             queue.extend((f'sub_{c:08X}', c) for c in calls if c not in seen)
     run()
@@ -198,6 +244,12 @@ def outline(d, strings=None, actor_name=None, talk=True, battle=False):
         if a in read or not push(rd16(o)) or (o >= 2 and push(rd16(o - 2))): continue
         queue.append((f'code at 0x{a:08X} (reached through a pointer: a task, callback or table entry)', a))
         run()
+    # a called function with nothing to show: its summary goes on the call lines, not a section of its own
+    quiet = {e['address']: e['lines'][0] for e in out if e['title'].startswith('sub_') and not readable(e['lines'])}
+    out = [e for e in out if e['address'] not in quiet]
+    for e in out:
+        e['lines'] = [l + f' ({short(quiet[int(l[9:17], 16)])})' if l.startswith('call sub_') and int(l[9:17], 16) in quiet else l
+                      for l in e['lines']]
     return out
 
 
