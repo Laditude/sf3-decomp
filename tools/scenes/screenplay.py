@@ -11,6 +11,10 @@ sources); the scene editor (tools/editor) shows the same parse as a timeline and
     on enter:                        events: the scene's start event (scene.json on_enter) ...
     talk to Veteran:                 ... talking to a scene.json actor ...
     event warn_guards:               ... or a named event other events `call`
+    on step 12,8:                    ... the player steps on a cell (several: on step 12,8 13,8:) ...
+    examine 14,9:                    ... the player examines a cell (the field menu's INSPECT facing it)
+                                     (both may end `if flag F:` / `if not flag F:`: only while it holds;
+                                     a step event runs every time the cell is stepped on)
 
 Event bodies are indented. Statements:
 
@@ -149,8 +153,16 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
         if not m:
             mm = re.fullmatch(r'event\s+([A-Za-z_]\w*)\s*:', st)
             if mm: m = ('event', None, mm.group(1))
+        if not m:                                   # a cell event: on step X,Z ... / examine X,Z ... [if [not] flag F]
+            mm = re.fullmatch(r'(on\s+step|step\s+on|on\s+examine|examine)\s+((?:-?\d+\s*,\s*-?\d+\s*)+?)'
+                              r'(?:\s+if\s+(not\s+)?flag\s+(\S+?))?\s*:', st, re.I)
+            if mm:
+                kind = 'examine' if 'examine' in mm.group(1).lower() else 'step'
+                cells = [(int(a_), int(b_)) for a_, b_ in re.findall(r'(-?\d+)\s*,\s*(-?\d+)', mm.group(2))]
+                m = (kind, {'cells': cells, 'not': bool(mm.group(3)), 'flag': mm.group(4)},
+                     f'{kind}_{cells[0][0]}_{cells[0][1]}'.replace('-', 'm'))
         if not m:
-            err(n, f"expected 'on enter:', 'talk to NAME:', 'event NAME:', define or cast: {st}"); i += 1; continue
+            err(n, f"expected 'on enter:', 'talk to NAME:', 'event NAME:', 'on step X,Z:', 'examine X,Z:', define or cast: {st}"); i += 1; continue
         j = i + 1
         while j < len(lines) and (not lines[j][2] or lines[j][1] > 0): j += 1
         events.append((n, m, lines[i + 1:j]))
@@ -161,6 +173,15 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
             r = ref(who, n)
             if r and r.kind != 'scene': err(n, f"talk to '{who}': only scene.json actors can be talked to")
             ev['actor'] = r
+        if kind in ('step', 'examine'):              # the cells and the condition (the talk entry's flag)
+            ev['cells'] = [list(c) for c in who['cells']]
+            for x_, z_ in who['cells']:
+                if not (0 < x_ < 63 and 0 < z_ < 63): err(n, f'cell {x_},{z_}: 1..62 (the map edge is no entry)')
+            ev['cond'] = 0xFFFF
+            if who['flag']:
+                f_ = num(who['flag'], sc.defines)
+                if f_ is None or not 0 <= f_ < 0x1000: err(n, f'not a flag: {who["flag"]}')
+                else: ev['cond'] = f_ if who['not'] else f_ | 0x1000    # n: while clear, n | 0x1000: while set
         ev['body'] = block(body, 0, sc, ref, err, warn)
         sc.events.append(ev)
     seen = set()
@@ -670,7 +691,7 @@ def to_json(sc):
             res.append(d)
         return res
     return {'defines': sc.defines, 'cast': {k: v.json() for k, v in sc.cast.items()},
-            'events': [{'kind': e['kind'], 'name': e['name'], 'line': e['line'],
+            'events': [{'kind': e['kind'], 'name': e['name'], 'line': e['line'], 'cells': e.get('cells'), 'cond': e.get('cond'),
                         'actor': e['actor'].json() if e['actor'] else None, 'body': steps(e['body'])}
                        for e in sc.events],
             'errors': [{'line': l, 'message': m} for l, m in sc.errors],
@@ -682,3 +703,9 @@ def scene_hooks(sc):
     on = next((e['name'] for e in sc.events if e['kind'] == 'on_enter'), None)
     talks = [(e['actor'].value, e['name']) for e in sc.events if e['kind'] == 'talk' and e['actor']]
     return on, talks
+
+
+def cell_hooks(sc):
+    """[{kind: 'step' | 'examine', cells: [[x, z]], cond, call}] of the script's cell events (scene.json "cells")"""
+    return [{'kind': e['kind'], 'cells': e['cells'], 'cond': e['cond'], 'call': e['name']}
+            for e in sc.events if e['kind'] in ('step', 'examine')]

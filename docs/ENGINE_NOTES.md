@@ -625,6 +625,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Step and examine events.** A talk entry {0x00020000 | id, flag, 0, handler} runs the
+  handler (a void function) when the player steps on a cell of event type 2 with that id; {0x00030000 | id, ...}
+  when they examine a type-3 cell (the field menu's INSPECT, facing it). The flag works as for doors and talks
+  (0xFFFF always, n while clear, n | 0x1000 while set). Id 0 is no event: of the game's handlers (S3, S1, S2)
+  type 2 uses ids 1-29 (and 100, 101, 254, 255 from scripts), type 3 ids 1-15, never 0; a compiled scene's
+  step event on id 0 never ran (unified editor image), on id 1 it does. Higher key bits are other kinds of the
+  same types (0x0302: 211 step entries with a facing in bits 30-31; 0x0013 chests; 0x0033, 0x0053, 0x00D3
+  item spots...). Doorways are full of type-5 cells (exit prefetch); a step cell may replace one.
 - (Beetle, 18 Oct 2026) **Emote balloons** (X022 95, sprite 0x187, animation = icon & 15): 0 "!" (surprise), 1 a sword, 2 a shield, 3 a flag, 4 a heart, 5 "..." (silence), 6 a light bulb (an idea), 7 "?", 8 a sweat drop, 9 an anger mark, 10 an angry face, 11 a blushing face; 12-15 repeat 0. Captured from
   `scenes/test_emotes` by `tools/editor/emote_icons.py` (the editor's emote icons; game pictures, kept in
   WORK/editor_cache/emotes).

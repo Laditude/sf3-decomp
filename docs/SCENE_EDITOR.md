@@ -126,6 +126,22 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Stepping and examine events (build 80)
+
+- `on step 12,8:` runs when the player steps on the cell (several cells: `on step 12,8 13,8:`), every time
+  unless the head says otherwise: `on step 12,8 if not flag F_SEEN:` runs while the flag is clear (set it in
+  the event to run it once). `examine 14,9:` runs when the player examines the cell with the field menu's
+  INSPECT, facing it. Both are for rooms.
+- On the map (the "exits/events" layer) the script's step cells are green and its examine cells violet, the
+  selected event's brighter; right-click a cell for "on step" / "examine" (a new event at the end of the
+  script, with a line to type over) or "go to the event" when it has one.
+- The build gives each event a free id of its type (1-15: no game scene uses 0) and paints its cells into the
+  scene's own copy of the map; a cell may hold no other event, except the faint type-5 cells (they only preload
+  a door's files, and the doorways of many rooms are full of them). `scenes/test_cells` has one of each
+  (checked in Beetle).
+- Run in game now patches a scene's own map into the image too (before, only its code: map paint and these
+  cells needed a full rebuild to show).
+
 ## The action bar (build 80)
 
 Between the snippet buttons and the script:

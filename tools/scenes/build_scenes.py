@@ -41,6 +41,11 @@ scene.json:
   (build 79, the painters; rooms and battles)
   map        edits of the scene's map (tools/mpd/mpd_edit.py: "events", "terrain", "slope", "tiles",
              "heights", keyed "x,z"): the scene gets its own copy of the map, _ZN<bank><scene>.MPD
+  cells      [{kind: "step" | "examine", cells: [[x, z], ...], call, cond}]: a C function run when the player
+             steps on one of the cells (event grid type 2) or examines it (type 3; the field menu's INSPECT), while
+             the condition flag holds (0xFFFF always, n while flag n is clear, n | 0x1000 while set). The script's
+             `on step X,Z:` / `examine X,Z:` events add theirs. The build gives each a free id of its type and
+             paints its cells into the scene's own map (rooms only)
   chests     [{x, z, item | gold, flag, facing, locked, id}]: chests (an examine cell of type 3 and a talk
              entry each; the game spawns the chest model there at map load); {"base": id, ...} changes the
              base map's chest `id` (x/z moves it, item/gold/flag/facing/locked change it, "remove": true
@@ -144,6 +149,47 @@ def compile_script(sdir, cfg, x5):
         cfg['on_enter'] = on
     cfg['talk'] = cfg.get('talk', []) + [{'actor': a, 'call': f} for a, f in talks]
     return [(lab, message_codes(lines)) for lab, lines in msgs], src
+
+
+def script_cells(sdir, cfg):
+    """the cell events of a scene: scene.json "cells" and its script's `on step` / `examine` events (parsed only)"""
+    out = [dict(c) for c in cfg.get('cells', [])]
+    path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
+    if os.path.exists(path):
+        import flagindex
+        sc = screenplay.parse(open(path, encoding='utf-8').read(), {a['name']: num(a['sprite']) for a in cfg.get('actors', [])},
+                              names=flagindex.names_for(num(cfg.get('bank', 0))))
+        out += screenplay.cell_hooks(sc)
+    return out
+
+
+def plan_cells(name, cells, grid, edits):
+    """cell events -> [(talk key, cond, call)] and the event-grid bytes they need ({"x,z": byte}, added to edits).
+    Each event takes a free id of its type (2 step, 3 examine: 1-15, ids the map, its chests and its painted cells
+    don't use); its cells must hold no other event than type 5 (which only preloads an exit's files)"""
+    g = bytearray(grid)
+    for k_, v_ in (edits.get('events') or {}).items():
+        x_, z_ = (num(t_) for t_ in str(k_).split(','))
+        g[z_ * 64 + x_] = num(v_)
+    plan, new = [], {}
+    for k, c in enumerate(cells):
+        t = {'step': 2, 'examine': 3}.get(c.get('kind'))
+        where = f'{name}: cell event {k} ({c.get("kind")} {c.get("cells")})'
+        if t is None: raise SystemExit(f'{where}: kind is "step" or "examine"')
+        if not c.get('call'): raise SystemExit(f'{where}: no "call" (the C function it runs)')
+        used = {b & 15 for b in g if b >> 4 == t}
+        n = next((i for i in range(1, 16) if i not in used), None)   # 1-15: id 0 is no event (no game scene uses it)
+        if n is None: raise SystemExit(f"{where}: the map's 15 {c['kind']} ids are all taken")
+        for x_, z_ in c['cells']:
+            x_, z_ = num(x_), num(z_)
+            if not (0 < x_ < 63 and 0 < z_ < 63): raise SystemExit(f'{where}: cell {x_},{z_} is on the map edge')
+            old = g[z_ * 64 + x_]
+            if old and old >> 4 != 5:                    # type 5 only preloads an exit's files: it may go
+                raise SystemExit(f'{where}: cell {x_},{z_} already has an event (byte 0x{old:02X}: type {old >> 4})')
+            g[z_ * 64 + x_] = t << 4 | n; new[f'{x_},{z_}'] = t << 4 | n
+        plan.append((t << 16 | n, num(c.get('cond', 0xFFFF)), c['call']))
+    edits['events'] = dict(edits.get('events') or {}, **new)
+    return plan
 
 
 def warp_word(entry, exit_, scene, guard=0xFFF): return entry << 27 | guard << 15 | exit_ << 9 | scene
@@ -308,7 +354,7 @@ def plan_chests(name, chests, talk, grid, item_id):
                 continue
             e = next(e for e in talk if is_chest(e, n))
         else:
-            n = num(c['id']) if 'id' in c else next((i for i in range(15, -1, -1) if i not in used), None)
+            n = num(c['id']) if 'id' in c else next((i for i in range(15, 0, -1) if i not in used), None)
             if n is None: raise SystemExit(f"{where}: the map's 16 examine ids are all taken")
             if n in used or not 0 <= n <= 15: raise SystemExit(f'{where}: id {n} is taken on this map (or not 0..15)')
             if 'x' not in c: raise SystemExit(f'{where}: a new chest needs "x" and "z" (its cell)')
@@ -414,7 +460,8 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
         h += [f'#define ACTOR_{n} {v}' for n, v in ids.items()]
         h += [f'#define MSG_{lab} 0x{first + i:X}' for i, (lab, _) in enumerate(msgs)]
         open(os.path.join(tmp, 'scene_gen.h'), 'w').write('\n'.join(h) + '\n')
-        calls = sorted({t['call'] for t in cfg.get('talk', [])} | ({cfg['on_enter']} if cfg.get('on_enter') else set()))
+        calls = sorted({t['call'] for t in cfg.get('talk', [])} | ({cfg['on_enter']} if cfg.get('on_enter') else set())
+                       | {c_ for _, _, c_ in cfg.get('cells_plan', [])})
         words = lambda b: ', '.join(f'0x{x:08X}' for x in struct.unpack(f'>{len(b) // 4}I', b))
         g = ['#include "sf3.h"', '#include "scene_gen.h"'] + [f'extern void {c}(void);' for c in calls]
         g += ['#define TBL __attribute__((section(".text.tables"), aligned(4), used))',
@@ -422,6 +469,8 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
         g += ['    ' + words(e) + ',' for e in talk]
         for t in cfg.get('talk', []):
             g.append(f'    ACTOR_{t["actor"]}, 0x{num(t.get("cond", 0xFFFF)):04X}0000, (u32)&{t["call"]},')
+        for key_, cond_, call_ in cfg.get('cells_plan', []):   # on step (type 2) / examine (type 3): a function
+            g.append(f'    0x{key_:08X}, 0x{cond_:04X}0000, (u32)&{call_},')
         for d in cfg.get('doors', []):           # door sound (talk key type 1, high half 0x0101): exit = door
             g.append(f'    0x0101{num(d):04X}, 0xFFFF0000, {num(d)},')
         g += ['    0xFFFF0000, 0, 0', '};', 'const u32 scene_actor_table[] TBL = {']
@@ -842,7 +891,9 @@ def main():
         sc = num(cfg['scene']) if 'scene' in cfg else num(cfg['rows'][0]['scene'])
         # the painters (build 79): chests (talk entries + event cells) and map edits -> the scene's own map
         talk_tab, edits = None, dict(cfg.get('map') or {})
-        if cfg.get('chests') or cfg.get('map') or any('flag' in a_ for a_ in (cfg.get('battle') or {}).get('add', [])):
+        cells_ = script_cells(os.path.join(a.scenes, n), cfg)
+        if cells_ and cfg.get('battle') is not None: raise SystemExit(f'{n}: cell events (on step / examine) are for rooms')
+        if cfg.get('chests') or cfg.get('map') or cells_ or any('flag' in a_ for a_ in (cfg.get('battle') or {}).get('add', [])):
             mpd = scene_map(cfg, src)
             if cfg.get('chests'):
                 bx1 = src.read(src.row(num(cfg['base']))['x1'])
@@ -862,6 +913,8 @@ def main():
                 if ms is not None and any('base' not in c for c in cfg['chests']):
                     need = {1} | ({2} if any(c.get('locked') for c in cfg['chests']) else set())
                     if need - ms: raise SystemExit(f'{n}: the map has no chest model (mesh {sorted(need - ms)}): chests would be invisible')
+            if cells_:                                  # on step / examine: their ids and cells (after the chests')
+                cfg['cells_plan'] = plan_cells(n, cells_, mpd_edit.read_chunk5(mpd)[0x6000:0x7000], edits)
             for k, a_ in enumerate((cfg.get('battle') or {}).get('add', [])):
                 if 'flag' in a_: bank_flags.setdefault((bank, num(a_['flag'])), []).append(f'{n}: battle add[{k}]')
             if any(mixed[bank].id_of(a_['monster']) == BARREL for a_ in (cfg.get('battle') or {}).get('add', [])) if bank in mixed else False:

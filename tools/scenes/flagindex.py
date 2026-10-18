@@ -116,7 +116,8 @@ def index():
                 m = re.match(r'define\s+(\w+)\s*=\s*(\S+)', s, re.I)
                 if m and num(m.group(2)) is not None: defs[m.group(1)] = num(m.group(2)); continue
                 m = (re.search(r'(?:^|\[)\s*(set|clear)\s+flag\s+([^\]\s]+)', s, re.I)      # directions: [set flag F]
-                     or re.match(r'if\s+(not\s+)?flag\s+(\S+?)\s*:', s, re.I))
+                     or re.match(r'if\s+(not\s+)?flag\s+(\S+?)\s*:', s, re.I)
+                     or re.match(r'(?:on\s+step|step\s+on|on\s+examine|examine)\s.*?\sif\s+(not\s+)?flag\s+(\S+?)\s*:', s, re.I))
                 if m:
                     verb = m.group(1).strip().lower() if m.group(1) else 'if'
                     use(m.group(2), {'set': 'sets it', 'clear': 'clears it', 'not': 'tests it (not)'}.get(verb, 'tests it') + f' (script line {n})', defs)

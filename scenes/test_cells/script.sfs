@@ -1,0 +1,10 @@
+# test_cells: cell events. Walk in from the door (east): stepping on 19,40 runs the first event once; then
+# examine the cell ahead (20,40) with the field menu's INSPECT.
+define F_CELLSTEP = 0xFB4
+
+on step 19,40 if not flag F_CELLSTEP:
+  Narrator: You stepped on 19,40.
+  [set flag F_CELLSTEP]
+
+examine 20,40:
+  Narrator: You examined 20,40.
