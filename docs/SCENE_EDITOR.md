@@ -71,6 +71,26 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - **Settings**: scene number, room, music (by name, docs/MUSIC_IDS.csv), place (the location, which
   decides the place-name banner), test only.
 
+## Game scenes, the Monsters popup, portraits (build 79)
+
+- **Game scenes** (header): opens any scene of the game (Scenario 3, 1, 2, the Premium Disc) read only, as a
+  template. The map shows its people, arrival points, exits, chests and battle placements (click to read
+  them); the script panel holds an outline of its events (`tools/scenes/outline.py`): its exits with their
+  conditions, then each event (scene start, talk and examine handlers, a battle's numbered slots, the
+  functions they call) as the engine calls it makes, with constant arguments and its lines as text
+  ("Narrator: ..."). The outline reads the code in a straight line, so both sides of an `if` follow each
+  other. **New scene from this** opens New scene on it (a battle as a mixed bank's battle).
+- **Monsters** (header, or "Monsters of the bank..." on a battle slot) opens the Monsters page as a popup
+  over the editor; closing it reloads the battle's bank monsters.
+- **Portraits**: a monster card shows the monster's status portrait (its scenario's FACE64M through its
+  X017 list), or the one the game makes from its battle figure (dashed) when it has none. Roster
+  characters in the cast take theirs as the game does (patches/sf3x/ROSTER.md): their `portrait`, else
+  their look monster's status portrait, else one made from that monster's figure (before, the editor
+  showed the base character's). 15 roster characters now carry the portraits S3's own status table names
+  for them (Kudan, Fiale, Dessheren, Basanda, Goriate, Defenda, the three Yashas, Stella, Braff, Melinda,
+  Domaric, Shiraf, Arrawnt). Abdark's own portrait is only on the Scenario 1 disc (FACE64M entry 20), which
+  the game can't show for a roster character yet.
+
 ## Objects: chests and barrels (build 79)
 
 - **Chests** (any scene): the map shows the base map's chests (brown) and the scene's (light brown)

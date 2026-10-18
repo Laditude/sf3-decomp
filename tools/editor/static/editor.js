@@ -61,6 +61,7 @@ async function openScene(name) {
   if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) { $('scenePick').value = S.name; return; }
   status('loading ' + name + ' ...');
   const sc = await api('/api/scene/' + name);
+  setTemplateUI(null);
   S.name = name; S.config = sc.config; S.sel = -1; S.t = 0; S.playing = false;
   localSet('scene', name);
   S.script = sc.script !== null ? sc.script
@@ -673,6 +674,10 @@ function slotMonster(t, sl) {
   const spec = sl.added !== undefined ? b.add[sl.added].monster
     : slotCfg(`${t}:${sl.slot}`).monster || Object.entries(b.enemies || {}).find(([k]) => parseNum(k) === sl.id)?.[1];
   if (spec) return bm.find((m) => m.spec === spec) || { spec, name: spec, missing: true };
+  if (S.template) {                                   // a game scene: the scenario's own monster
+    const cm = ((S.monNames || {})[S.battle.tag] || [])[sl.id];
+    return { tag: S.battle.tag, src: sl.id, name: cm ? cm.name : `${S.battle.tag} ${sl.id.toString(16)}`, base: true };
+  }
   return bm.find((m) => m.tag === S.battle.tag && m.src === sl.id) || { tag: S.battle.tag, src: sl.id, name: `${S.battle.tag} ${sl.id.toString(16)}`, missing: true, base: true };
 }
 // the tables with units, each with its slots and the scene's added monsters (sl.added = index in "add")
@@ -728,6 +733,12 @@ function moveSlot(sel, cx, cz) {
 }
 function slotInspector(box) {
   const { t, sl } = S.selSlot, b = S.config.battle;
+  if (S.template) {                                   // a game scene: read only
+    const m = slotMonster(t, sl);
+    box.innerHTML = `<span class="title">${sl.id < 0 || sl.id === 0x5B ? 'Force place' : 'Monster: ' + esc(m.name)}</span>
+      <span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}${sl.id >= 0 && sl.id !== 0x5B ? `; ${S.battle.tag} monster 0x${sl.id.toString(16)}, group ${sl.group}, side ${sl.side}` : ''}</span>`;
+    return;
+  }
   const [px, py] = slotPos(t, sl);
   const cellInputs = `<label>X <input id="slX" type="number" value="${px}"></label><label>Y <input id="slY" type="number" value="${py}"></label>`;
   const bindCell = () => { $('slX').onchange = $('slY').onchange = () => { moveSlot(S.selSlot, +$('slX').value, +$('slY').value); drawMap(); }; };
@@ -764,7 +775,7 @@ function slotInspector(box) {
     <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
     ${cellInputs}
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
-    <a href="/monsters?bank=${S.bank}" target="_blank">Monsters of the bank...</a>`;
+    <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`;
   const upd = () => {
     const v = $('slMon').value, all = $('slAll').checked, c = slotCfg(key);
     b.enemies = b.enemies || {};
@@ -1051,6 +1062,11 @@ function itemSelect(id, v) {
 function chestInspector(box) {
   const ch = chestList().find((c) => (S.selChest.base !== undefined ? c.base === S.selChest.base : c.base === undefined && c.k === S.selChest.k));
   if (!ch) { S.selChest = null; box.innerHTML = ''; return; }
+  if (S.template) {
+    box.innerHTML = `<span class="title">Chest (id ${ch.base})</span><span class="dim">cell ${ch.x},${ch.z}: ${ch.gold !== undefined ? parseNum(ch.gold) + ' gold' : esc(itemName(ch.item))};
+      flag ${esc(String(ch.flag))}, front ${esc(ch.facing)}${ch.locked ? ', locked' : ''}</span>`;
+    return;
+  }
   const gold = ch.gold !== undefined;
   box.innerHTML = `<span class="title">${ch.base !== undefined ? 'Chest of the map (id ' + ch.base + ')' : 'New chest'}</span>
     <span class="dim">cell ${ch.x},${ch.z}; examined (rooms) or searched (battles) from the next cell; its flag keeps it open</span>
@@ -1167,10 +1183,10 @@ map.addEventListener('mousedown', (e) => {
     drag = { paint: true, erase: e.altKey }; paintAt(cx, cz, e.altKey); return;
   }
   const slt = slotAt(sx, sy);
-  if (slt) { S.selSlot = slt; S.selChest = null; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { slot: slt }; return; }
+  if (slt) { S.selSlot = slt; S.selChest = null; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = S.template ? null : { slot: slt }; return; }
   S.selSlot = null;
   const cht = chestAt(sx, sy);
-  if (cht) { S.selChest = { base: cht.base, k: cht.k }; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = { chest: cht }; return; }
+  if (cht) { S.selChest = { base: cht.base, k: cht.k }; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = S.template ? null : { chest: cht }; return; }
   S.selChest = null;
   const k = keyAt(sx, sy);
   const i = actorAt(sx, sy);
@@ -1178,7 +1194,7 @@ map.addEventListener('mousedown', (e) => {
   if (en !== null) { S.selEntry = en; S.sel = -1; inspector(); drag = { entry: en }; drawMap(); return; }
   S.selEntry = null;
   if (k) { S.who = k; S.sel = i; inspector(); }
-  if (i >= 0) drag = { actor: i };
+  if (i >= 0 && !S.template) drag = { actor: i };
   else drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py };
   drawMap();
 });
@@ -1306,6 +1322,94 @@ function inspector() {
   for (const id of ['iName', 'iSprite', 'iX', 'iZ', 'iAng']) $(id).onchange = upd;
   $('iDel').onclick = () => { S.config.actors.splice(S.sel, 1); S.sel = -1; S.dirty = true; inspector(); scheduleParse(); };
 }
+
+// ---- the monsters page as a popup (build 79); a battle's bank monsters are read again when it closes
+function openMonsters(bank) {
+  $('popup').classList.remove('hidden');
+  $('popFrame').src = '/monsters?embed=1' + (bank !== undefined && bank !== null ? '&bank=' + bank : '');
+}
+async function closeMonsters() {
+  $('popup').classList.add('hidden'); $('popFrame').src = 'about:blank';
+  if (S.config && S.config.battle && S.bank >= 4 && !S.template) {
+    S.bankMons = await api(`/api/mixbank/${S.bank}/report`).catch(() => S.bankMons); inspector(); drawMap();
+  }
+}
+$('btnMonsters').onclick = () => openMonsters(S.bank >= 4 ? S.bank : undefined);
+$('popClose').onclick = closeMonsters;
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('popup').classList.contains('hidden')) closeMonsters(); });
+
+// ---- game scenes (build 79): a scene of the game, read only, as a template (server template_info: its map,
+// people, exits, chests and battle placements as for a base room; the script panel holds an outline of its
+// events, written as comments)
+function setTemplateUI(t) {
+  S.template = t || null;
+  document.body.classList.toggle('template', !!t);
+  $('code').readOnly = !!t;
+  for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor', 'btnAddEntry', 'btnAddChest', 'btnAddBarrel', 'paintTool']) $(id).disabled = !!t;
+  $('btnFromTemplate').style.display = t ? '' : 'none';
+  if (t) { PAINT.tool = ''; $('paintTool').value = ''; renderPaintBar(); }
+  const sel = $('scenePick'); let o = sel.querySelector('option[data-template]');
+  if (t) {
+    if (!o) { o = document.createElement('option'); o.dataset.template = '1'; sel.insertBefore(o, sel.firstChild); }
+    o.value = ''; o.textContent = `game scene: ${BANKS[t.bank] || 'bank ' + t.bank} ${t.row} (${t.x1})`; sel.value = '';
+  } else if (o) o.remove();
+}
+async function openTemplate(bank, row) {
+  if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) return;
+  status('loading the game scene ...');
+  const t = await api(`/api/template/${bank}/${row}`);
+  if (!S.monNames) S.monNames = await api('/api/monsters').catch(() => ({}));
+  S.name = null; S.sel = -1; S.t = 0; S.playing = false;
+  S.config = { scene: row, base: row, bank, test: true };
+  if (t.battle) S.config.battle = {};
+  S.script = t.script; $('code').value = t.script;
+  S.bank = bank; S.roomBank = bank;
+  S.base = await api(`/api/base/${bank}/${row}`);
+  S.battle = t.battle ? await api(`/api/battle/${bank}/${row}`) : null; S.selSlot = null; S.bankMons = null; S.selChest = null;
+  $('btnAddActor').textContent = t.battle ? '+ Enemy' : '+ Actor';
+  S.leader = S.base.leader; if ($('leaderPick').options.length) $('leaderPick').value = S.leader;
+  S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
+  setTemplateUI(t);
+  fillEntries();
+  S.map = await loadSceneMap();
+  await loadMapImages();
+  S.dirty = false;
+  renderHighlight();
+  await reparse();
+  fitMap(); inspector();
+  status(`${BANKS[bank]} scene ${row} (${t.x1}): read only, ${t.events} events outlined` + (t.battle ? '; click a slot to see its monster' : ''));
+}
+$('btnGame').onclick = async () => {
+  modal(`<h3>Game scenes</h3>
+    <div class="row"><label>scenario</label><select id="gBank">${BANKS.map((n, i) => `<option value="${i}" ${i === (S.template ? S.template.bank : 0) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="row"><label>find</label><input id="gFind" placeholder="row, scene file, map or note"></div>
+    <select id="gRow" size="16" style="width:100%"></select>
+    <p class="dim">Opens a scene of the game read only: its map, people, exits, chests and battle placements, and an
+    outline of its events with its lines in the script panel. "New scene from this" starts a scene of your own on it.</p>`,
+  async () => { const r = $('gRow').value; if (r === '') return false; await openTemplate(+$('gBank').value, +r).catch((e) => status(e.message, 'err')); }, 'Open');
+  let rows = [];
+  const fill = () => {
+    const f = $('gFind').value.toLowerCase();
+    $('gRow').innerHTML = rows.filter((r) => r.x1 && /^X1/i.test(r.x1) && (!f || `${r.row} ${r.x1} ${r.mpd || ''} ${r.note || ''}`.toLowerCase().includes(f)))
+      .map((r) => `<option value="${r.row}">${r.row} · ${esc(r.x1)}${/BTL/i.test(r.x1) ? ' (battle)' : ''}${r.mpd ? ' · ' + esc(r.mpd) : ''}${r.note ? ' · ' + esc(r.note) : ''}</option>`).join('');
+  };
+  const load = async () => { rows = await api('/api/rows?bank=' + $('gBank').value); fill(); };
+  $('gBank').onchange = load; $('gFind').oninput = fill;
+  $('gRow').ondblclick = () => $('modalOk').click();
+  await load();
+};
+$('btnFromTemplate').onclick = async () => {
+  const t = S.template; if (!t) return;
+  await $('btnNew').onclick();
+  const banks = [...$('nBank').options].map((o) => +o.value);
+  if (t.battle) {                                     // battles become scenes of a mixed bank
+    const mixed = banks.find((b) => b >= 4);
+    if (mixed === undefined) { status('a battle scene needs a mixed monster bank (Monsters: make one)', 'err'); return; }
+    $('nBank').value = mixed; $('nFrom').value = t.bank; $('nBattle').checked = true;
+  } else $('nBank').value = banks.includes(t.bank) ? t.bank : 0;
+  await $('nBank').onchange();
+  $('nBase').value = String(t.row);
+};
 
 $('btnAddChest').onclick = () => {
   const [x, z] = S.lastCell || (S.base.entries[0] ? [Math.round(S.base.entries[0].x), Math.round(S.base.entries[0].z) - 2] : [32, 32]);

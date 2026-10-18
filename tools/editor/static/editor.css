@@ -176,3 +176,12 @@ input[type=checkbox] { vertical-align: -2px; }
 .paintbar .texpal { display: flex; flex-wrap: wrap; gap: 2px; max-height: 76px; overflow-y: auto; width: 100%; }
 .paintbar .tx { width: 32px; height: 32px; flex: none; cursor: pointer; border: 1px solid #0b1020; image-rendering: pixelated; }
 .paintbar .tx.on { outline: 2px solid #fff; outline-offset: -1px; }
+
+/* the monsters popup and game scenes (build 79) */
+.popup { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 60; display: flex; align-items: center; justify-content: center; }
+.popup.hidden { display: none; }
+.popbox { width: 96vw; height: 94vh; background: var(--bg); border: 1px solid #2a3350; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+.pophead { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--panel); }
+#popFrame { flex: 1; border: 0; width: 100%; background: var(--bg); }
+body.template #code { color: #9fb0d0; }
+.tplbadge { background: #3a2f12; color: #e8c46a; border-radius: 4px; padding: 1px 6px; margin-left: 6px; font-size: 11px; }
