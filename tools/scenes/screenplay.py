@@ -37,7 +37,7 @@ Event bodies are indented. Statements:
 
 Directions: A walks|runs to X,Z / by DX,DZ / up to B; A turns to B; A faces north|east|south|west|N;
 A and B face each other; A nods / shakes head / hops / jumps / jolts / vanishes / disappears;
-A appears at X,Z; A emotes N; A anim N; A speed fast|normal|slow; A joins [at level N];
+A appears at X,Z; A emotes N or surprise|sword|shield|flag|heart|silence|idea|question|sweat|anger|angry|blush; A anim N; A speed fast|normal|slow; A joins [at level N];
 camera follows A / snaps to A / pans to X,Z [over N]; camera turns DEG / faces north|east|south|west|DEG
 [over N] (0 looks north, up the map; 90 east); camera tilts up|down DEG [over N]; camera zooms to N [over F]
 (cells from what it looks at; 16 normal); camera shakes [N] / stops shaking; wait N; fade in; fade out; flash;
@@ -292,6 +292,9 @@ def block(lines, _base, sc, ref, err, warn):
     return out
 
 
+# the emote balloons (X022 slot 95, icons 0-11; 12-15 repeat 0), seen in the game (scenes/test_emotes, 18 Oct 2026)
+EMOTES = {'surprise': 0, '!': 0, 'sword': 1, 'shield': 2, 'flag': 3, 'heart': 4, 'love': 4, 'silence': 5, '...': 5,
+          'idea': 6, 'bulb': 6, 'question': 7, '?': 7, 'sweat': 8, 'drop': 8, 'anger': 9, 'angry': 10, 'blush': 11}
 QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out'}   # not shown: no cutscene start
 ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
          'nod', 'shake', 'vanish', 'wait'}
@@ -341,7 +344,9 @@ def direction(d, n, sc, ref, err):
     m = re.fullmatch(r'(.+?)\s+(?:appears|appear)\s+at\s+' + XZ, d, re.I)
     if m: return dict(s, op='appear', a=ref(m.group(1), n), x=float(m.group(2)), z=float(m.group(3)))
     m = re.fullmatch(r'(.+?)\s+(?:emotes|emote)\s+(\S+)', d, re.I)
-    if m: return dict(s, op='emote', a=ref(m.group(1), n), icon=nm(m.group(2), 'emote number'))
+    if m:
+        icon = EMOTES.get(m.group(2).lower())
+        return dict(s, op='emote', a=ref(m.group(1), n), icon=icon if icon is not None else nm(m.group(2), 'known emote (a number or surprise, sword, shield, flag, heart, silence, idea, question, sweat, anger, angry, blush)'))
     m = re.fullmatch(r'(.+?)\s+anim\s+(\S+)', d, re.I)
     if m: return dict(s, op='anim', a=ref(m.group(1), n), anim=nm(m.group(2), 'animation number'))
     m = re.fullmatch(r'(.+?)\s+speed\s+(slow|normal|fast)', d, re.I)

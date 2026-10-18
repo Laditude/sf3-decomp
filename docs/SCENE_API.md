@@ -185,7 +185,7 @@ of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on scree
 | 42 | 0x060717B8 | actor_turn_toward | `void actor_turn_toward(s32 actor, s32 other)` | X005 slot 18: **blocks** (≤60 frames) while `actor` turns toward `other` (≤0x1000 per frame). | code | X1PARIN@0605EDB4(7,56) (1572/133) |
 | 43 | 0x060717F0 | actors_face_each_other | `void actors_face_each_other(s32 a, s32 b)` | X005 slot 17: **blocks** (≤60 frames) while both turn toward each other. | code | X1PARIN@0605EE06(31,7) (453/111) |
 | 44 | 0x06071828 | actor_turn_to | `void actor_turn_to(s32 actor, u16 angle)` | blocks: turns obj+8 toward the angle by at most 0x1000 per frame. 0, 0x4000, 0x8000, 0xC000 = the four directions. | code | X1ASBRK3@0605F56A(52,0x5000) (923/97) |
-| 95 | 0x06072C3C | actor_emote | `void actor_emote(s32 actor, int icon)` | Spawns a balloon object (sprite 0x1187, X005 slot 2) at the actor; animation = icon & 15, the balloon follows the actor (obj+108) and removes itself (script 0x06076578). icon 0 (257 sites), 8, 7, 5, 6, 9, 4, 11, 10 (presumably "!", "?", "…" etc.; frames not mapped). async. | code+usage | X1PARIN@0605EE68(56,7) (506/103) |
+| 95 | 0x06072C3C | actor_emote | `void actor_emote(s32 actor, int icon)` | Spawns a balloon object (sprite 0x1187, X005 slot 2) at the actor; animation = icon & 15, the balloon follows the actor (obj+108) and removes itself (script 0x06076578). icon 0 (257 sites), 8, 7, 5, 6, 9, 4, 11, 10; seen in the game: 0 "!" (surprise), 1 a sword, 2 a shield, 3 a flag, 4 a heart, 5 "..." (silence), 6 a light bulb (an idea), 7 "?", 8 a sweat drop, 9 an anger mark, 10 an angry face, 11 a blushing face; 12-15 repeat 0. async. | code+usage | X1PARIN@0605EE68(56,7) (506/103) |
 | 45 | 0x0607188C | actor_vanish_fx | `void actor_vanish_fx(s32 actor)` | Spawns an effect object (sprite 0x1186) at the actor (script 0x06075E60) and gives the actor script 0x06075E74, which parks it off the map. A "poof" exit. | code+guess | X1BARRIE@0605F266(62) (26/19) |
 | 46 | 0x06071ABC | tint_begin | `void tint_begin(void)` | Allocates a colour table (1ST 0x06013C38/0x06013A80) for per-actor tinting and starts task 0x06071A8C. | code | X1BTL305@0605FB84 (8/7) |
 | 47 | 0x06071B80 | actor_tint | `void actor_tint(s32 actor, int on, u16 c0, u16 c1, u16 c2 /*stack*/, u16 c3 /*stack*/)` | on=1: tints the actor's sprite with RGB555 colours (0x4210 neutral, 0x2108 dark); on=0 removes. | usage | X1BTL305@0605FC88(128,1,0x2108,0x2108) (21/7) |
@@ -1095,8 +1095,7 @@ scene NPC table lookup 0x0605EE14; otherwise id-0x4000 through 0x0605EE6C) and c
 
 ## Open questions
 
-- The emote balloon numbers (X022 slot 95, icon 0–11) are not mapped to pictures. The sprite is 0x1187: render its
-  frames, or check in the emulator.
+- (answered 18 Oct 2026, Beetle, `scenes/test_emotes`) The emote balloons (X022 slot 95): 0 "!" (surprise), 1 a sword, 2 a shield, 3 a flag, 4 a heart, 5 "..." (silence), 6 a light bulb (an idea), 7 "?", 8 a sweat drop, 9 an anger mark, 10 an angry face, 11 a blushing face; 12-15 repeat 0.
 - The meaning of the portrait flags (0x80/0x800, usually 128) and of X022 slot 41's three sprite modes is not known.
 - X022 slot 10 (`*(0x06023AB0) = p`, 27 sites, a scene table) has no known reader yet.
 - Several X012 AI-strategy slots and slots 10, 20, 21, 47, 58 and 64 are marked guess.

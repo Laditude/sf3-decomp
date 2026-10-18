@@ -20,7 +20,13 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 
 ## The page
 
-- **Cast** (far left): portraits of S3's characters 0-59 (their 64 x 64 status portraits, FACE64A/B/C:
+- **Cast** (far left, build 80): a search box, a button for small portraits without names (to find a face
+  quickly), and group filters: S1, S2, S3 (each force's playable characters), Mon (monsters); Rep, Imp, Blz, Ind
+  (Republican, Imperial, Bulzome, independent). In a row, any chosen group shows; with a choice in both rows a
+  character must be in both. The groups are `scenes/cast_groups.json`; right-click a portrait to change its
+  groups (filled from the forces, Benetram and Domaric; Mon is a guess from the roster's monster looks; the
+  factions of most roster characters are still to fill). Double-click a portrait to pick it for the action bar.
+  Portraits of S3's characters 0-59 (their 64 x 64 status portraits, FACE64A/B/C:
   three "not yet" slots, then three tiers a character in 0x2000-byte RGB555 slots; X017's table
   0x0608D8C8) and the roster's (characters_ext.json `portrait`: `M<n>` = FACE64M entry n, else a party
   character's or the base character's), with an "In this scene" group on top, then Scenario 1's force
@@ -119,6 +125,22 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   is an error (the build stops) unless the cell is its own or a moved base chest's.
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
+
+## The action bar (build 80)
+
+Between the snippet buttons and the script:
+- **Who**: the characters picked (double-click a portrait on the left; the Leader is always there). Click one
+  to direct it, double-click for a line of theirs, x to drop it. The one chosen before is the other party for
+  "walks up to", "turns to" and "face each other".
+- **What**: says, walks / runs to (the cell last double-clicked on the map, else X,Z to type), walks up to,
+  turns to, face each other, faces north / east / south / west, nods, shakes head, hops, jumps, jolts, appears,
+  vanishes, joins, camera follows, and the twelve emote balloons with the game's own pictures (captured from
+  the game by `tools/editor/emote_icons.py` into WORK/editor_cache/emotes; without them the buttons show
+  symbols). Each button writes its line below the cursor, as the snippet buttons do.
+- Emotes go by name in the script: `[Kate emotes heart]` (surprise, sword, shield, flag, heart, silence, idea,
+  question, sweat, anger, angry, blush; numbers still work). The map shows the balloon's picture during
+  playback.
+- Every button of the snippet bar and the right panel's tabs explains itself on hover.
 
 ## Directing the camera (build 80)
 
