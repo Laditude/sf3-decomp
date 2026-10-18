@@ -84,7 +84,8 @@ sets the flag; a detour in `patches/sf3x/campaign.json` (a hand-over to its own 
 sends the battle's move to its after-battle scene to the compiled scene instead, which calls
 `recruit()` and ends with `goto_scene(scene, entry)` to where the battle was going. Pick an entry of
 the base scene that its start event ignores (X1HARBOR's reacts to 4 and 5; the scene uses 1). Flags
-in use: 0xF88 (test_recruit; 0xF80 until build 79, S3's Murasame chest flag), 0xF90-0xF92 (test_force), 0xFA0 (Piper's join).
+in use: 0xF88 (test_recruit; 0xF80 until build 79, S3's Murasame chest flag), 0xF90-0xF92 (test_force), 0xFA0 (Piper's join),
+0xFB0 (play_demo), 0xFB2 (test_camera: every camera direction, scene 194).
 
 ## Building and testing
 

@@ -1,0 +1,21 @@
+# test_camera: the camera directions. The map shows where the camera looks at each moment (the "camera"
+# layer); the camera tool (map bar) writes these lines for you.
+define F_CAMDEMO = 0xFB2
+
+on enter:
+  if not flag F_CAMDEMO:
+    Narrator: Camera test.
+    [camera faces north over 40]
+    [camera faces east over 40]
+    [camera tilts down 15 over 30]
+    [camera zooms to 9 over 40]
+    together:
+      [camera pans to 20,40 over 60]
+      [camera turns -45 over 60]
+    [camera shakes 3]
+    [wait 30]
+    [camera stops shaking]
+    [camera zooms to 16 over 30]
+    [camera tilts up 15]
+    [camera follows Leader]
+    [set flag F_CAMDEMO]

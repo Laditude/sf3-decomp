@@ -38,7 +38,9 @@ Event bodies are indented. Statements:
 Directions: A walks|runs to X,Z / by DX,DZ / up to B; A turns to B; A faces north|east|south|west|N;
 A and B face each other; A nods / shakes head / hops / jumps / jolts / vanishes / disappears;
 A appears at X,Z; A emotes N; A anim N; A speed fast|normal|slow; A joins [at level N];
-camera follows A / snaps to A / pans to X,Z / turns DEG [over N]; wait N; fade in; fade out; flash;
+camera follows A / snaps to A / pans to X,Z [over N]; camera turns DEG / faces north|east|south|west|DEG
+[over N] (0 looks north, up the map; 90 east); camera tilts up|down DEG [over N]; camera zooms to N [over F]
+(cells from what it looks at; 16 normal); camera shakes [N] / stops shaking; wait N; fade in; fade out; flash;
 music N; sound N; give [item] N; set flag F; clear flag F; go to scene S entry E; complete save (a Gaiden's
 end: the save menu records a COMPLETE save, scenes/banks "complete").
 
@@ -291,7 +293,8 @@ def block(lines, _base, sc, ref, err, warn):
 
 
 QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out'}   # not shown: no cutscene start
-ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'emote', 'jolt', 'hop', 'nod', 'shake', 'vanish', 'wait'}
+ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
+         'nod', 'shake', 'vanish', 'wait'}
 XZ = r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)'
 
 
@@ -317,11 +320,11 @@ def direction(d, n, sc, ref, err):
                     b=ref(m.group(3), n))
     m = re.fullmatch(r'(.+?)\s+and\s+(.+?)\s+face each other', d, re.I)
     if m: return dict(s, op='face_each', a=ref(m.group(1), n), b=ref(m.group(2), n))
-    m = re.fullmatch(r'(.+?)\s+(?:turns|turn)\s+to\s+(.+)', d, re.I)
+    m = None if low.startswith('camera ') else re.fullmatch(r'(.+?)\s+(?:turns|turn)\s+to\s+(.+)', d, re.I)
     if m:
         if m.group(2).lower() in DIRS: return dict(s, op='face', a=ref(m.group(1), n), angle=DIRS[m.group(2).lower()])
         return dict(s, op='turn', a=ref(m.group(1), n), b=ref(m.group(2), n))
-    m = re.fullmatch(r'(.+?)\s+(?:faces|face)\s+(\S+)', d, re.I)
+    m = None if low.startswith('camera ') else re.fullmatch(r'(.+?)\s+(?:faces|face)\s+(\S+)', d, re.I)
     if m:
         ang = DIRS.get(m.group(2).lower())
         if ang is None: ang = nm(m.group(2), 'direction (north, east, south, west or an angle)')
@@ -354,10 +357,26 @@ def direction(d, n, sc, ref, err):
     if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=1)
     m = re.fullmatch(r'camera\s+snaps\s+to\s+(.+)', d, re.I)
     if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=0)
-    m = re.fullmatch(r'camera\s+pans\s+to\s+' + XZ, d, re.I)
-    if m: return dict(s, op='camera_pan', x=float(m.group(1)), z=float(m.group(2)))
-    m = re.fullmatch(r'camera\s+turns\s+(-?\d+)(?:\s+over\s+(\d+))?', d, re.I)
+    OVER = r'(?:\s+over\s+(\d+))?'
+    m = re.fullmatch(r'camera\s+pans\s+to\s+' + XZ + OVER, d, re.I)
+    if m: return dict(s, op='camera_pan', x=float(m.group(1)), z=float(m.group(2)), over=int(m.group(3)) if m.group(3) else None)
+    m = re.fullmatch(r'camera\s+turns\s+(-?\d+)' + OVER, d, re.I)
     if m: return dict(s, op='camera_turn', deg=int(m.group(1)), frames=int(m.group(2) or 40))
+    m = re.fullmatch(r'camera\s+(?:faces|turns\s+to)\s+(north|east|south|west|-?\d+)' + OVER, d, re.I)
+    if m:
+        v = m.group(1).lower()
+        deg = {'north': 0, 'east': 90, 'south': 180, 'west': 270}.get(v, None)
+        return dict(s, op='camera_face', deg=int(v) % 360 if deg is None else deg, frames=int(m.group(2) or 40))
+    m = re.fullmatch(r'camera\s+tilts\s+(up|down)\s+(\d+)' + OVER, d, re.I)
+    if m: return dict(s, op='camera_tilt', deg=int(m.group(2)) * (1 if m.group(1).lower() == 'up' else -1), frames=int(m.group(3) or 30))
+    m = re.fullmatch(r'camera\s+zooms\s+to\s+(\d+(?:\.\d+)?)' + OVER, d, re.I)
+    if m:
+        cells = float(m.group(1))
+        if not 2 <= cells <= 64: err(n, 'camera zooms to 2..64 cells (16 is the normal view)')
+        return dict(s, op='camera_zoom', cells=cells, frames=int(m.group(2) or 30))
+    m = re.fullmatch(r'camera\s+shakes(?:\s+(\d+))?', d, re.I)
+    if m: return dict(s, op='camera_shake', amp=int(m.group(1) or 3))
+    if re.fullmatch(r'camera\s+stops\s+shaking', d, re.I): return dict(s, op='camera_shake', amp=0)
     m = re.fullmatch(r'wait\s+(\S+)', d, re.I)
     if m: return dict(s, op='wait', frames=nm(m.group(1)))
     if low in ('fade in', 'fade out', 'flash'): return dict(s, op=low.replace(' ', '_'))
@@ -394,6 +413,18 @@ static void sp_arrive(int a, int run)
     if (run) actor_set_speed(a, 0x20000, 0x10000);
 }
 /* a character's lines: by the leader on the map when they lead, else offstage with their portrait */
+static void sp_cam_pan(fixed x, fixed z, int frames)        /* a timed pan: stop following, then move */
+{
+    u8 *c = camera_obj();
+    camera_move(-1, -1, -1, 0);
+    obj_move_frames(c, x, *(volatile fixed *)(c + 16), z, frames);
+}
+static void sp_cam_zoom(fixed dist, int frames)             /* ease the view distance to `dist` (cells << 21) */
+{
+    volatile fixed *d = (volatile fixed *)(CAM_VIEW + 4);
+    while (frames-- > 0) { *d += (-dist - *d) >> 3; wait_frames(1); }
+    *d = -dist;
+}
 static void sp_say_char(int c, u32 first, int n)
 {
     if (c == LEADER) say_lines(LEADER, first, n);
@@ -566,8 +597,14 @@ def start(s):
         sp, ac = SPEEDS[s['speed']]; return [f'actor_set_speed({A}, 0x{sp:X}, 0x{ac:X});']
     if op == 'join': return [f'recruit({A}, {s["level"]});']
     if op == 'camera_follow': return [f'camera_follow({A}, {s["smooth"]});']
-    if op == 'camera_pan': return [f'camera_move({fx(s["x"])}, -1, {fx(s["z"])}, 1);']
+    if op == 'camera_pan':
+        if s.get('over'): return [f'sp_cam_pan({fx(s["x"])}, {fx(s["z"])}, {s["over"]});']
+        return [f'camera_move({fx(s["x"])}, -1, {fx(s["z"])}, 1);']
     if op == 'camera_turn': return [f'camera_rotate(0, {s["deg"] << 16}, {s["frames"]}, 0);']
+    if op == 'camera_face': return [f'camera_yaw_to({s["deg"] << 16}, {s["frames"]});']
+    if op == 'camera_tilt': return [f'camera_rotate({s["deg"] << 16}, 0, {s["frames"]}, 0);']
+    if op == 'camera_zoom': return [f'sp_cam_zoom(0x{int(round(s["cells"] * CELL * 65536)):X}, {s["frames"]});']
+    if op == 'camera_shake': return [f'camera_shake(0x{s["amp"] << 16:X}, 8);']
     if op == 'wait': return [f'wait_frames({s["frames"]});']
     if op == 'fade_in': return ['fade_in();']
     if op == 'fade_out': return ['fade_out();']
@@ -589,8 +626,8 @@ def finish(s):
     if op == 'jolt': return [f'actor_wait_script({A});']
     if op == 'hop': return ['wait_frames(20);']
     if op == 'vanish': return ['wait_frames(30);']
-    if op == 'camera_pan': return ['camera_wait();']
-    if op == 'camera_turn': return ['camera_wait_rotate();']
+    if op == 'camera_pan': return [f'wait_frames({s["over"]});'] if s.get('over') else ['camera_wait();']
+    if op in ('camera_turn', 'camera_face', 'camera_tilt'): return ['camera_wait_rotate();']
     if op == 'flash': return ['flash_wait();']
     return []
 
@@ -604,7 +641,9 @@ def estimate(s):
     if op in ('walk', 'walk_by', 'walk_up'): return None        # the editor measures the distance
     return {'turn': 12, 'face_each': 12, 'face': 12, 'nod': 30, 'shake': 30, 'hop': 20, 'jolt': 40,
             'vanish': 30, 'emote': 0, 'appear': 0, 'hide': 0, 'anim': 0, 'speed': 0, 'join': 150, 'give': 100,
-            'camera_follow': 0, 'camera_pan': 40, 'camera_turn': s.get('frames', 40), 'wait': s.get('frames') or 0,
+            'camera_follow': 0, 'camera_pan': s.get('over') or 40, 'camera_turn': s.get('frames', 40),
+            'camera_face': s.get('frames', 40), 'camera_tilt': s.get('frames', 30), 'camera_zoom': s.get('frames', 30),
+            'camera_shake': 0, 'wait': s.get('frames') or 0,
             'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
             'c': 0, 'call': 0, 'stop': 0}.get(op, 0)
 
