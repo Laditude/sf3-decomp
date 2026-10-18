@@ -26,13 +26,15 @@ async function load(refresh) {
   status('reading every scene ...');
   C.data = await api('/api/campaign' + (refresh ? '?refresh=1' : ''));
   const tabs = $('bankTabs'); tabs.innerHTML = '';
+  const rank = (b) => ([1, 2, 0, 3].includes(b) ? [1, 2, 0, 3].indexOf(b) : b);   // Scenario 1, 2, 3, the PD, mixed
+  C.data.banks.sort((a, b) => rank(a.bank) - rank(b.bank));
   for (const b of C.data.banks) {
     const t = document.createElement('button'); t.textContent = b.name; t.dataset.bank = b.bank;
     t.onclick = () => { C.bank = b.bank; localSet('bank', b.bank); C.sel = null; build(); };
     tabs.appendChild(t);
   }
-  const want = +(new URLSearchParams(location.search).get('bank') ?? localGet('bank') ?? 0);
-  C.bank = C.data.banks.some((b) => b.bank === want) ? want : 0;
+  const want = +(new URLSearchParams(location.search).get('bank') ?? localGet('bank') ?? C.data.banks[0].bank);
+  C.bank = C.data.banks.some((b) => b.bank === want) ? want : C.data.banks[0].bank;
   build();
   status(`${C.data.banks.reduce((n, b) => n + b.nodes.length, 0)} scenes, ${C.data.banks.reduce((n, b) => n + b.edges.length, 0)} moves`);
 }

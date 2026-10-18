@@ -23,7 +23,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Cast** (far left): portraits of S3's characters 0-59 (their 64 x 64 status portraits, FACE64A/B/C:
   three "not yet" slots, then three tiers a character in 0x2000-byte RGB555 slots; X017's table
   0x0608D8C8) and the roster's (characters_ext.json `portrait`: `M<n>` = FACE64M entry n, else a party
-  character's or the base character's), with an "In this scene" group on top and a search box. The
+  character's or the base character's), with an "In this scene" group on top, then Scenario 1's force
+  (0-19, Synbios's), Scenario 2's (20-39, Medion's), Scenario 3's (40-59, Julian's) and the roster, and a
+  search box. The
   numbers under a portrait pick a promoted one. **Drag a portrait into the script**: on a message line
   it becomes that line's speaker; anywhere else it starts a new line `Name: ` at the indent of the
   statement above (deeper under a block header), with `(face N)` for a promoted portrait. A name that
@@ -32,9 +34,14 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   roster characters can't (the game has the leader; roster characters have no field sprite yet: they
   talk offstage). A character standing in the room has their field sprite set loaded at scene start
   (below); the inspector shows the room's space for them. Roster characters without `dialogue_faces`
-  in characters_ext.json are marked "no talk face": the game shows no portrait for their lines (only
-  Piper has one so far), and neither does the preview. The message window and the map markers show the portraits; "leader" in the timeline
-  bar says who `Leader` is for the preview.
+  in characters_ext.json carry a "no talk face" note (their picture stays in colour): the game shows no
+  portrait for their lines, and neither does the preview. 41 roster characters have one (build 80: S3's
+  own faces, or S1's and S2's, `"S1:n"`; ROSTER.md). The message window and the map markers show the
+  portraits; "leader" in the timeline bar says who `Leader` is for the preview. A room of the S1 or S2
+  bank shows its people's faces in that bank's own numbering (its NPC and face tables).
+- **Scenario order**: lists show Scenario 1, 2, 3, then the Premium Disc and the mixed banks (the scene
+  picker in groups by bank, Game scenes, New scene, Flags, the Monsters and Maps chips, the campaign map's
+  tabs). Bank numbers stay as the game has them (0 = S3, 1 = S1, 2 = S2, 3 = PD).
 - **Map** (left): a top-down render of the base room's map (`tools/mpd/mpd_render.py`: ground tiles
   and models, cached per MPD), with the room's own people (grey), the scene's actors (gold, drag to
   move), the arrival points (green, `E<id>`), exits and event cells from the map's event grid (`exit

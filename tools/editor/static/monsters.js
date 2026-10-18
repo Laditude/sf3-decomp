@@ -5,7 +5,7 @@
 const $ = (id) => document.getElementById(id);
 const M = { cat: {}, all: [], tags: new Set(['S3', 'S1', 'S2', 'PD']), traits: new Set(), sort: 'name', dir: 1,
             banks: {}, bank: null, defn: null, report: null };
-const TAGS = [['S3', 'Scenario 3'], ['S1', 'Scenario 1'], ['S2', 'Scenario 2'], ['PD', 'Premium Disc']];
+const TAGS = [['S1', 'Scenario 1'], ['S2', 'Scenario 2'], ['S3', 'Scenario 3'], ['PD', 'Premium Disc']];
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -210,7 +210,7 @@ function visible() {
     }
     ms = out;
   }
-  const s = M.sort, d = M.dir, order = { S3: 0, S1: 1, S2: 2, PD: 3 };
+  const s = M.sort, d = M.dir, order = { S1: 0, S2: 1, S3: 2, PD: 3 };
   ms.sort((a, b) => (s === 'name' ? a.name.localeCompare(b.name) || order[a.tag] - order[b.tag]
     : s === 'tag' ? order[a.tag] - order[b.tag] || a.id - b.id
     : (a[s] - b[s]) || a.name.localeCompare(b.name)) * d);

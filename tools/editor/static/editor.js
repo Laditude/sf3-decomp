@@ -16,6 +16,11 @@ const TAGS = ['S3', 'S1', 'S2', 'PD'];
 // banks 4, 5: mixed monster banks (scenes/banks); their scenes take rooms and battles of any scenario ("from")
 const bankLabel = (b) => BANKS[b] || (S.bankNames && S.bankNames[b]) || 'bank ' + b;
 const bankTag = (b) => TAGS[b] || 'B' + b;
+const SCEN_ORDER = [1, 2, 0, 3];                    // lists show Scenario 1, 2, 3, the Premium Disc (bank numbers stay)
+const scenRank = (b) => (SCEN_ORDER.includes(b) ? SCEN_ORDER.indexOf(b) : b);
+// a dialogue face's picture in the open scene's bank: the S1 and S2 banks number their faces their own way
+const faceBank = () => (S.roomBank === 1 || S.roomBank === 2 ? S.roomBank : 0);   // the room's own numbering
+const faceUrl = (f) => (faceBank() ? `/face/${faceBank()}/${f}.png` : `/face/${f}.png`);
 function roomBankOf(cfg) {
   const b = parseNum(cfg.bank || 0);
   if (b < 4) return b;
@@ -46,11 +51,16 @@ async function loadScenes(pick) {
   if (!S.bankNames) { S.bankNames = {}; for (const b of await api('/api/banks')) S.bankNames[b.bank] = b.name; }
   const sel = $('scenePick');
   sel.innerHTML = '';
-  for (const s of S.scenes) {
-    const o = document.createElement('option');
-    o.value = s.name;
-    o.textContent = `${s.name}  (${bankTag(s.bank || 0)} scene ${s.scene}, ${s.battle ? 'battle' : 'room'} ${s.bank >= 4 ? bankTag(s.room_bank) + ' ' : ''}${s.base})${s.script || s.battle ? '' : '  [C only]'}`;
-    sel.appendChild(o);
+  const banks = [...new Set(S.scenes.map((s) => s.bank || 0))].sort((a, b) => scenRank(a) - scenRank(b));
+  for (const b of banks) {                            // grouped by bank: Scenario 1, 2, 3, the Premium Disc, mixed banks
+    const g = document.createElement('optgroup'); g.label = bankLabel(b);
+    for (const s of S.scenes.filter((x) => (x.bank || 0) === b)) {
+      const o = document.createElement('option');
+      o.value = s.name;
+      o.textContent = `${s.name}  (${bankTag(s.bank || 0)} scene ${s.scene}, ${s.battle ? 'battle' : 'room'} ${s.bank >= 4 ? bankTag(s.room_bank) + ' ' : ''}${s.base})${s.script || s.battle ? '' : '  [C only]'}`;
+      g.appendChild(o);
+    }
+    sel.appendChild(g);
   }
   const param = new URLSearchParams(location.search).get('scene');
   const want = pick || (param && S.scenes.some((s) => s.name === param) ? param : null) || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
@@ -1487,7 +1497,7 @@ async function openTemplate(bank, row) {
 }
 $('btnGame').onclick = async () => {
   modal(`<h3>Game scenes</h3>
-    <div class="row"><label>scenario</label><select id="gBank">${BANKS.map((n, i) => `<option value="${i}" ${i === (S.template ? S.template.bank : 0) ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="row"><label>scenario</label><select id="gBank">${SCEN_ORDER.map((i) => `<option value="${i}" ${i === (S.template ? S.template.bank : SCEN_ORDER[0]) ? 'selected' : ''}>${BANKS[i]}</option>`).join('')}</select></div>
     <div class="row"><label>find</label><input id="gFind" placeholder="row, scene file, map or note"></div>
     <select id="gRow" size="16" style="width:100%"></select>
     <p class="dim">Opens a scene of the game read only: its map, people, exits, chests and battle placements, and an
@@ -1520,7 +1530,7 @@ $('btnFromTemplate').onclick = async () => {
 // ---- story flags (build 79; tools/scenes/flagindex.py): names per bank (scenes/flags.json), every use, clashes
 const FG = { rep: null, edits: {} };
 const fgKey = (b, f) => `${b}:${f}`;
-const FG_BANKS = () => [[-1, 'shared'], [0, 'S3'], [1, 'S1'], [2, 'S2'], [3, 'PD'], [4, 'bank 4'], [5, 'bank 5']];
+const FG_BANKS = () => [[-1, 'shared'], [1, 'S1'], [2, 'S2'], [0, 'S3'], [3, 'PD'], [4, 'bank 4'], [5, 'bank 5']];
 async function openFlags() {
   $('flagPop').classList.remove('hidden');
   FG.rep = await api('/api/flagindex'); FG.edits = {};
@@ -1909,7 +1919,7 @@ $('btnNew').onclick = async () => {
   modal(`<h3>New scene</h3>
     <div class="row"><label>folder name</label><input id="nName" placeholder="e.g. gaiden_spiriel_01"></div>
     <div class="row"><label>bank</label><select id="nBank">${banks.map((b) => `<option value="${b.bank}">${esc(b.mixed ? 'Bank ' + b.bank + ': ' + b.name + ' (mixed monsters)' : b.name)}</option>`).join('')}</select></div>
-    <div class="row hidden" id="nFromRow"><label>from</label><select id="nFrom">${BANKS.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select>
+    <div class="row hidden" id="nFromRow"><label>from</label><select id="nFrom">${SCEN_ORDER.map((i) => `<option value="${i}">${BANKS[i]}</option>`).join('')}</select>
       <label style="width:auto;margin-left:10px"><input type="checkbox" id="nBattle"> a battle</label></div>
     <div class="row"><label id="nBaseLab">room</label><select id="nBase">${await roomOptions(0)}</select></div>
     <p class="dim">The scene starts from the room's map, people and scripts; you add actors and events. A Scenario 1 / 2 /
@@ -2080,10 +2090,10 @@ function faceImage(c, tier) {
 
 // a room person's dialogue face as an Image (cached; redraws the map when it arrives)
 function npcImage(f) {
-  const key = 'f' + f;
+  const key = 'f' + faceBank() + ':' + f;
   if (!(key in S.faces)) {
     const im = new Image(); S.faces[key] = null;
-    im.onload = () => { S.faces[key] = im; drawMap(); }; im.onerror = () => {}; im.src = `/face/${f}.png`;
+    im.onload = () => { S.faces[key] = im; drawMap(); }; im.onerror = () => {}; im.src = faceUrl(f);
   }
   return S.faces[key];
 }
@@ -2094,17 +2104,17 @@ function speakerFace(s) {
   if (s.face != null) {
     const f = s.face;
     if (f >= 300) { const t = Math.floor((f - 300) / 66), c = (f - 300) % 66 + 61; const e = S.castById[c]; return e && e.talkimg[t] || null; }
-    return `/face/${f}.png`;
+    return faceUrl(f);
   }
   let c;
   if (s.who.kind === 'char') c = s.who.value;
   else if (s.who.kind === 'leader') c = S.leader;
   else if (s.who.kind === 'scene') {
     if (s.who.sprite != null && s.who.sprite <= 59) c = s.who.sprite;
-    else { const f = S.npcFaces && S.npcFaces[s.who.sprite]; return f != null ? `/face/${f}.png` : null; }
+    else { const f = S.npcFaces && S.npcFaces[s.who.sprite]; return f != null ? faceUrl(f) : null; }
   } else if (s.who.kind === 'actor') {
     const b = S.base.actors.find((x) => x.id === s.who.value);
-    return b && b.face != null ? `/face/${b.face}.png` : null;
+    return b && b.face != null ? faceUrl(b.face) : null;
   }
   const e = c !== undefined && S.castById[c];
   if (!e || !e.talk) return null;                      // no dialogue face: none in the game either
@@ -2142,8 +2152,8 @@ function renderCast() {
   if (!S.cast.length) return;
   const q = $('castFind').value.trim().toLowerCase();
   const box = $('castList'); const keep = box.scrollTop; box.innerHTML = '';
-  const groups = [['In this scene', inScene().map((c) => S.castById[c])],
-    ['Scenario 3', S.cast.filter((e) => e.group === 'Scenario 3')], ['Roster', S.cast.filter((e) => e.group === 'Roster')]];
+  const groups = [['In this scene', inScene().map((c) => S.castById[c])]]
+    .concat(['Scenario 1', 'Scenario 2', 'Scenario 3', 'Roster'].map((g) => [g, S.cast.filter((e) => e.group === g)]));
   for (const [title, list] of groups) {
     const items = list.filter((e) => !q || e.name.toLowerCase().includes(q) || String(e.id) === q);
     if (!items.length) continue;

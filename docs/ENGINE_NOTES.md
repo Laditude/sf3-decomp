@@ -625,6 +625,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (data, 18 Oct 2026) **Status portraits and dialogue faces are the same pictures.** A 64 x 64 status
+  portrait matches its character's dialogue face exactly (S3's characters 0-59: 20 of 20; FACE64M
+  entry n = dialogue face 180 + n, e.g. Garvin M40 = face 220, Kudan M39 = 219). The NPC face table's
+  keys of 200 and up are battle sprites: key 200 + a monster's battle sprite index (Kudan 0x6F -> key
+  311 -> face 219, Fiale 0x6C -> 308 -> 199), so a boss who speaks in battle has its face through its
+  sprite. S1's and S2's tables work the same way; the ported banks keep theirs in their bank data
+  (header +0x2C, in the bank's face numbering; their face table at +0x28). The Premium Disc's bank has
+  neither and uses S3's.
 - (code + Beetle, 17 Oct 2026, agent read) **A scene number without a warp section keeps the player in
   the room.** X002's exit resolver (0x0602C6F8) looks up the current scene's section of the scene file's
   warp table (header slot 2); with none, r0 stays 0x3E7 and game state +0x10/+0x12 are unchanged, so a
