@@ -62,6 +62,9 @@ async function loadScenes(pick) {
     }
     sel.appendChild(g);
   }
+  const gg = document.createElement('optgroup'); gg.label = "The game's own scenes";
+  const go = document.createElement('option'); go.value = '__game'; go.textContent = 'Open a scene of Scenario 1, 2, 3 or the Premium Disc (read only)...';
+  gg.appendChild(go); sel.appendChild(gg);
   const param = new URLSearchParams(location.search).get('scene');
   const want = pick || (param && S.scenes.some((s) => s.name === param) ? param : null) || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
   if (want) { sel.value = want; await openScene(want); }
@@ -1943,7 +1946,13 @@ $('btnNew').onclick = async () => {
   };
   $('nBank').onchange = refresh; $('nFrom').onchange = refresh; $('nBattle').onchange = refresh;
 };
-$('scenePick').onchange = (e) => openScene(e.target.value);
+$('scenePick').onchange = (e) => {
+  const v = e.target.value;
+  if (v === '__game') {                               // the game's own scenes: the Game scenes dialog
+    e.target.value = S.template ? '' : S.name; $('btnGame').click(); return;
+  }
+  if (v) openScene(v);
+};
 
 // tabs
 for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
