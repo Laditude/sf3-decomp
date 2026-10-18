@@ -119,7 +119,7 @@ const ownEntries = () => Array.isArray(S.config.entries);
 function syncEntries() {
   if (!ownEntries()) return;
   S.base.entries = S.config.entries.map((e) => ({ id: parseNum(e.id), x: parseNum(e.x) / UNIT - 0.5, y: parseNum(e.y || 0),
-    z: parseNum(e.z) / UNIT - 0.5, angle: parseNum(e.angle || 0), own: true }));
+    z: parseNum(e.z) / UNIT - 0.5, angle: parseNum(e.angle || 0), cam: parseNum(e.cam || 0), own: true }));
 }
 
 function fillEntries() {
@@ -302,6 +302,7 @@ function edited() { S.dirty = true; renderHighlight(); gutter(); scheduleParse()
 
 function onCaret() {
   renderHighlight(); gutter(); caretFlag();
+  if (S.camTool && !S.playing && S.sched) { S.t = caretTime(); drawTimeline(); drawMap(); camBar(); }
   // follow the caret into its event
   if (!S.parse) return;
   const ln = caretLine(); let ev = null;
@@ -341,8 +342,63 @@ function initState() {
   const e = S.base.entries.find((x) => x.id === +S.entry) || S.base.entries[0];
   st.pos.L = e ? { x: e.x, z: e.z } : { x: 31.5, z: 31.5 }; st.ang.L = e ? e.angle : 0; st.vis.L = !S.battle; st.label.L = 'Leader'; st.kind.L = 'leader';
   st.chr.L = S.leader;
-  st.cam = { follow: 'L' };
+  st.cam = Object.assign({ follow: 'L' }, camStart(e));
   return st;
+}
+
+// ---- the camera (build 80): where it looks (a target), which way (yaw: 0 looks north, up the map, 90 east), how
+// steep (pitch, -28.125 deg) and how far (16 cells). A room starts with yaw = the arrival point's angle + its camera
+// value + 0x800 (X008 0x06055A74, game state +0x116). Field of view measured on scene 50 (docs/ENGINE_NOTES.md)
+const CAM = { pitch: -28.125, dist: 16, hfov: 36.9, vfov: 25.5 };
+function camStart(e) {
+  const a = e ? ((e.angle || 0) + (e.cam || 0) + 0x800) & 0xFFFF : 0x800;
+  return { yaw: a * 360 / 65536, pitch: CAM.pitch, dist: CAM.dist };
+}
+const yawName = (y) => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round((((y % 360) + 360) % 360) / 45) % 8];
+// the camera at a state: its target and eye (cells) and the screen's four corners on the ground
+function camGeom(st) {
+  const tp = st.cam.follow ? st.pos[st.cam.follow] : st.cam;
+  if (!tp || tp.x === undefined) return null;
+  const y = st.cam.yaw * Math.PI / 180, el = -st.cam.pitch * Math.PI / 180, D = st.cam.dist;
+  const f = [Math.sin(y) * Math.cos(el), Math.cos(y) * Math.cos(el), -Math.sin(el)];      // x, z, up
+  const r = [Math.cos(y), -Math.sin(y), 0], u = [Math.sin(y) * Math.sin(el), Math.cos(y) * Math.sin(el), Math.cos(el)];
+  const E = [tp.x - f[0] * D, tp.z - f[1] * D, D * Math.sin(el)];
+  const tx = Math.tan(CAM.hfov * Math.PI / 360), ty = Math.tan(CAM.vfov * Math.PI / 360);
+  const corner = (sx, sy) => {
+    const d = [0, 1, 2].map((i) => f[i] + tx * sx * r[i] + ty * sy * u[i]);
+    const t = Math.min(d[2] < -1e-3 ? -E[2] / d[2] : Infinity, 4 * D);                    // above the horizon: cut off
+    return { x: E[0] + t * d[0], z: E[1] + t * d[1] };
+  };
+  return { target: tp, eye: { x: E[0], z: E[1] }, quad: [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)] };
+}
+function drawCamera(c, st) {
+  const g = camGeom(st); if (!g) return;
+  const strong = !!S.camTool, P = (p) => cellScreen(p.x, p.z);
+  c.save();
+  c.beginPath(); g.quad.forEach((p, i) => { const [x, y] = P(p); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath();
+  c.fillStyle = strong ? 'rgba(90,176,224,.16)' : 'rgba(90,176,224,.07)'; c.fill();
+  c.strokeStyle = strong ? 'rgba(140,210,255,.95)' : 'rgba(120,200,255,.55)'; c.lineWidth = 2; c.setLineDash([10, 6]); c.stroke(); c.setLineDash([]);
+  const [tx, ty] = P(g.target), [ex, ey] = P(g.eye);
+  c.strokeStyle = 'rgba(140,210,255,.8)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(ex, ey); c.lineTo(tx, ty); c.stroke();
+  const ang = Math.atan2(ty - ey, tx - ex), L = Math.min(34, Math.max(12, pxPerCell() * 0.9));   // the way the screen faces
+  c.fillStyle = 'rgba(140,210,255,.95)'; c.beginPath();
+  c.moveTo(tx + Math.cos(ang) * L, ty + Math.sin(ang) * L);
+  c.lineTo(tx + Math.cos(ang + 2.6) * L * 0.45, ty + Math.sin(ang + 2.6) * L * 0.45);
+  c.lineTo(tx + Math.cos(ang - 2.6) * L * 0.45, ty + Math.sin(ang - 2.6) * L * 0.45); c.closePath(); c.fill();
+  c.translate(ex, ey); c.rotate(ang);                                                    // the camera itself
+  c.fillStyle = '#5ab0e0'; c.strokeStyle = '#0b1020'; c.lineWidth = 1.5;
+  c.fillRect(-9, -6, 13, 12); c.strokeRect(-9, -6, 13, 12);
+  c.beginPath(); c.moveTo(4, -3); c.lineTo(10, -6); c.lineTo(10, 6); c.lineTo(4, 3); c.closePath(); c.fill(); c.stroke();
+  c.restore();
+  c.font = '11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top'; c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)';
+  const lab = `camera ${Math.round(((st.cam.yaw % 360) + 360) % 360)}\u00b0 ${yawName(st.cam.yaw)}`;
+  c.strokeText(lab, ex, ey + 10); c.fillStyle = '#bfe6ff'; c.fillText(lab, ex, ey + 10);
+}
+// the camera in words (the camera bar)
+function camWords(st) {
+  const cm = st.cam;
+  return `looks ${Math.round(((cm.yaw % 360) + 360) % 360)}\u00b0 (${yawName(cm.yaw)}), ${Math.round(-cm.pitch)}\u00b0 down, ${+cm.dist.toFixed(1)} cells away, `
+    + (cm.follow ? `following ${st.label[cm.follow] || cm.follow}` : `at ${+cm.x.toFixed(1)},${+cm.z.toFixed(1)}`);
 }
 
 // a screenplay reference -> the state key of the actor it names (null: offstage)
@@ -368,9 +424,23 @@ function angleTo(from, to) {
 
 function rebuildSchedule() {
   S.sched = schedule(S.ev);
-  if (S.followEnd) { S.t = S.sched.total; S.followEnd = false; }   // after a map direction: show where it ends
+  if (S.followEnd) { S.t = caretTime(); S.followEnd = false; }   // after a map direction: show where it ends
   if (S.t > S.sched.total) S.t = S.sched.total;
   drawTimeline(); drawMap();
+  if (S.camTool) camBar();
+}
+
+// the time where the script line at the caret ends (its steps), in the selected event; the event's end otherwise
+function caretTime() {
+  if (!S.sched || !S.sched.items.length) return 0;
+  const L = caretLine(); let at = null, before = 0;
+  for (const it of S.sched.items) {
+    if (it.s.line === L) at = Math.max(at || 0, it.t1);
+    else if (it.s.line < L) before = Math.max(before, it.t1);
+  }
+  const ev = S.parse && S.parse.events.find((e) => e.name === S.ev);
+  const inside = ev && L >= ev.line && (!S.parse.events.some((e) => e.line > ev.line && e.line <= L));
+  return at !== null ? at : inside ? before : S.sched.total;
 }
 
 function schedule(evName) {
@@ -435,12 +505,25 @@ function schedule(evName) {
         return t;
       }
       case 'stop': stop = true; return t;
-      case 'camera_follow': st.cam = { follow: a }; return push(s, t, 0, 'Camera', { cam: { follow: a } });
+      case 'camera_follow': st.cam = Object.assign({}, st.cam, { follow: a, x: undefined, z: undefined }); return push(s, t, 0, 'Camera', { cam: { follow: a } });
       case 'camera_pan': {
-        const from = camPos(); st.cam = { x: s.x, z: s.z };
+        const from = camPos(); st.cam = Object.assign({}, st.cam, { follow: null, x: s.x, z: s.z });
         return push(s, t, s.frames, 'Camera', { from, to: { x: s.x, z: s.z } });
       }
-      case 'camera_turn': return push(s, t, s.frames, 'Camera');
+      case 'camera_turn': case 'camera_face': {
+        const y0 = st.cam.yaw, y1 = s.op === 'camera_turn' ? y0 + s.deg : y0 + ((((s.deg - y0) % 360) + 540) % 360 - 180);
+        st.cam = Object.assign({}, st.cam, { yaw: y1 });
+        return push(s, t, s.frames, 'Camera', { yaw: [y0, y1] });
+      }
+      case 'camera_tilt': {
+        const p0 = st.cam.pitch, p1 = Math.max(-89, Math.min(0, p0 + s.deg)); st.cam = Object.assign({}, st.cam, { pitch: p1 });
+        return push(s, t, s.frames, 'Camera', { pitch: [p0, p1] });
+      }
+      case 'camera_zoom': {
+        const d0 = st.cam.dist; st.cam = Object.assign({}, st.cam, { dist: s.cells });
+        return push(s, t, s.frames, 'Camera', { dist: [d0, s.cells] });
+      }
+      case 'camera_shake': return push(s, t, 0, 'Camera');
       case 'fade_in': st.fade = 0; return push(s, t, s.frames, 'Other', { fade: [1, 0] });
       case 'fade_out': st.fade = 1; return push(s, t, s.frames, 'Other', { fade: [0, 1] });
       default: return push(s, t, s.frames || 0, a ? lane : 'Other', { key: a });
@@ -474,8 +557,11 @@ function stateAt(T) {
       case 'vanish': if (k) { st.vis[k] = p < 1; st.fx[k] = p < 1 ? 'vanish' : null; } break;
       case 'emote': if (k && T < it.t0 + it.show) bubbles.push(k); break;
       case 'nod': case 'shake': case 'hop': case 'jolt': if (k && p < 1) st.fx[k] = s.op; break;
-      case 'camera_follow': st.cam = { follow: it.cam.follow }; break;
-      case 'camera_pan': st.cam = { x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }; break;
+      case 'camera_follow': st.cam = Object.assign({}, st.cam, { follow: it.cam.follow, x: undefined, z: undefined }); break;
+      case 'camera_pan': st.cam = Object.assign({}, st.cam, { follow: null, x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }); break;
+      case 'camera_turn': case 'camera_face': st.cam = Object.assign({}, st.cam, { yaw: it.yaw[0] + (it.yaw[1] - it.yaw[0]) * p }); break;
+      case 'camera_tilt': st.cam = Object.assign({}, st.cam, { pitch: it.pitch[0] + (it.pitch[1] - it.pitch[0]) * p }); break;
+      case 'camera_zoom': st.cam = Object.assign({}, st.cam, { dist: it.dist[0] + (it.dist[1] - it.dist[0]) * p }); break;
       case 'fade_in': case 'fade_out': st.fade = it.fade[0] + (it.fade[1] - it.fade[0]) * p; break;
       default: break;
     }
@@ -649,12 +735,12 @@ function drawMap() {
     if (bubbles.includes(k)) bubble(c, sx, sy - rr - 4);
     if (dlg && dlg.s && keyOf(dlg.s.who, st) === k) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, rr + 5, 0, 7); c.stroke(); }
   }
-  // the camera (roughly what the screen shows)
-  const cp = st.cam.follow ? st.pos[st.cam.follow] : st.cam;
-  if (cp && (S.playing || S.t > 0)) {
-    const [a0, b0] = cellScreen(cp.x - 6, cp.z - 4.5), [a1, b1] = cellScreen(cp.x + 6, cp.z + 4.5);
-    c.strokeStyle = 'rgba(120,200,255,.55)'; c.lineWidth = 2; c.setLineDash([10, 6]);
-    c.strokeRect(Math.min(a0, a1), Math.min(b0, b1), Math.abs(a1 - a0), Math.abs(b1 - b0)); c.setLineDash([]);
+  // the camera: the screen's ground area, the way it faces, the camera itself (the "camera" layer)
+  if ($('layCamera').checked && st.cam) drawCamera(c, st);
+  if (drag && drag.cam && drag.cur) {                  // the camera tool's drag: pan here, face this way
+    const [ax, ay] = cellScreen(drag.cam[0], drag.cam[1]), [bx, by] = cellScreen(drag.cur[0], drag.cur[1]);
+    c.strokeStyle = '#8fd8ff'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
+    c.fillStyle = '#8fd8ff'; c.beginPath(); c.arc(ax, ay, 5, 0, 7); c.fill();
   }
   if (st.fade > 0) { c.fillStyle = `rgba(0,0,0,${st.fade * 0.85})`; c.fillRect(0, 0, W, H); }
   drawMinimap(c, W, H);
@@ -1272,6 +1358,9 @@ map.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
   hideMenu();
   if (miniAt(sx, sy)) { drag = { mini: true }; return; }
+  if (S.camTool && !e.shiftKey && !S.template) {        // the camera tool: pan to the cell; a drag also faces that way
+    const [cx, cz] = imgToCell(...toImg(sx, sy)); drag = { cam: [Math.round(cx * 2) / 2, Math.round(cz * 2) / 2] }; return;
+  }
   if (PAINT.tool && !e.shiftKey && S.map && S.map.available) {      // the map painters: left paints, Alt restores
     const [cx, cz] = imgToCell(...toImg(sx, sy)); PAINT.stroke = new Set();
     if (e.ctrlKey || e.metaKey) {                                  // the eyedropper: take what the cell has
@@ -1316,6 +1405,7 @@ window.addEventListener('mousemove', (e) => {
   }
   if (!drag) return;
   if (drag.mini) { miniAt(sx, sy); return; }
+  if (drag.cam) { drag.cur = imgToCell(...toImg(sx, sy)); drawMap(); return; }
   if (drag.paint) { const [cx, cz] = imgToCell(...toImg(sx, sy)); paintAt(cx, cz, drag.erase); return; }
   if (drag.rect) { drag.cur = imgToCell(...toImg(sx, sy)); drawMap(); return; }
   if (drag.pan) {
@@ -1342,6 +1432,16 @@ window.addEventListener('mousemove', (e) => {
   }
 });
 window.addEventListener('mouseup', () => {
+  if (drag && drag.cam) {                              // the camera tool: the directions at the caret
+    const d = drag; drag = null; const [x, z] = d.cam, ov = camOver();
+    const dx = d.cur ? d.cur[0] - x : 0, dz = d.cur ? d.cur[1] - z : 0;
+    if (Math.hypot(dx, dz) > 0.7) {
+      const deg = Math.round(((Math.atan2(dx, dz) * 180 / Math.PI) + 360) % 360 / 5) * 5 % 360;
+      insertStatement(['together:', `  [camera pans to ${x},${z}${ov}]`, `  [camera faces ${deg}${ov}]`]);
+      status(`camera: pans to ${x},${z} and faces ${deg}\u00b0 (${yawName(deg)})`);
+    } else { insertStatement(`[camera pans to ${x},${z}${ov}]`); status(`camera: pans to ${x},${z}`); }
+    return;
+  }
   if (drag && drag.rect) { const d = drag; drag = null; paintRect(d.rect, d.cur, d.erase); histCheck(); return; }
   if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   if (drag && (drag.slot || drag.chest) && drag.moved) inspector();
@@ -1350,7 +1450,7 @@ window.addEventListener('mouseup', () => {
 });
 map.addEventListener('dblclick', (e) => {
   const r = map.getBoundingClientRect();
-  if (PAINT.tool || S.template || miniAt(e.clientX - r.left, e.clientY - r.top, true)) return;   // painting, a game scene, the minimap
+  if (PAINT.tool || S.camTool || S.template || miniAt(e.clientX - r.left, e.clientY - r.top, true)) return;   // painting, the camera tool, a game scene, the minimap
   let [cx, cz] = imgToCell(...toImg(e.clientX - r.left, e.clientY - r.top));
   cx = e.shiftKey ? Math.round(cx * 2) / 2 : Math.round(cx); cz = e.shiftKey ? Math.round(cz * 2) / 2 : Math.round(cz);
   S.lastCell = [cx, cz];
@@ -1728,6 +1828,55 @@ $('findAll').addEventListener('keydown', async (e) => {
   };
 });
 
+// ---- the camera tool (build 80): directions written from the map and the bar, the camera shown at the caret
+function camOver() { const n = parseInt(($('camOver') || {}).value, 10); return n > 0 ? ` over ${n}` : ''; }
+function camAtCaret() { return stateAt(S.t).st; }
+function camBar() {
+  const bar = $('camBar');
+  if (!S.camTool) { bar.style.display = 'none'; return; }
+  bar.style.display = '';
+  if (!bar.dataset.built) {
+    bar.dataset.built = '1';
+    const B = (id, label, title) => `<button data-cam="${id}" title="${title}">${label}</button>`;
+    bar.innerHTML = `<b>Camera</b> <span class="dim">click the map: pan there; drag: pan and face that way</span>
+      ${B('turnL', '\u27f2 45\u00b0', 'camera turns -45 (to the left)')}${B('turnR', '45\u00b0 \u27f3', 'camera turns 45 (to the right)')}
+      ${B('N', 'N', 'camera faces north (up the map)')}${B('E', 'E', 'camera faces east')}${B('S', 'S', 'camera faces south')}${B('W', 'W', 'camera faces west')}
+      ${B('tiltD', 'tilt \u25bc', 'camera tilts down 10 (looks more from above)')}${B('tiltU', 'tilt \u25b2', 'camera tilts up 10')}
+      ${B('zoomIn', 'zoom +', 'camera zooms in 4 cells')}${B('zoomOut', 'zoom \u2212', 'camera zooms out 4 cells')}${B('zoomN', 'normal', 'camera zooms to 16 and tilts back to the normal view')}
+      ${B('follow', 'follow', 'camera follows the selected person (else the leader)')}${B('shake', 'shake', 'camera shakes')}${B('still', 'stop shake', 'camera stops shaking')}
+      <label class="dim">over <input id="camOver" type="number" min="0" max="600" value="40" style="width:52px"> frames</label>
+      <span class="camread" id="camRead"></span>`;
+    for (const b of bar.querySelectorAll('[data-cam]')) b.onclick = () => camButton(b.dataset.cam);
+  }
+  const st = camAtCaret();
+  $('camRead').textContent = st.cam ? 'here the camera ' + camWords(st) : '';
+}
+function camButton(k) {
+  const st = camAtCaret(), cm = st.cam, ov = camOver();
+  const lines = {
+    turnL: `[camera turns -45${ov}]`, turnR: `[camera turns 45${ov}]`,
+    N: `[camera faces north${ov}]`, E: `[camera faces east${ov}]`, S: `[camera faces south${ov}]`, W: `[camera faces west${ov}]`,
+    tiltD: `[camera tilts down 10${ov}]`, tiltU: `[camera tilts up 10${ov}]`,
+    zoomIn: `[camera zooms to ${Math.max(4, Math.round(cm.dist) - 4)}${ov}]`, zoomOut: `[camera zooms to ${Math.min(40, Math.round(cm.dist) + 4)}${ov}]`,
+    shake: '[camera shakes]', still: '[camera stops shaking]',
+  };
+  if (k === 'zoomN') {
+    const out = [`[camera zooms to 16${ov}]`];
+    const back = Math.round(-28.125 - cm.pitch);
+    if (back) out.push(`[camera tilts ${back > 0 ? 'up' : 'down'} ${Math.abs(back)}${ov}]`);
+    insertStatement(out.length > 1 ? ['together:'].concat(out.map((l) => '  ' + l)) : out[0]);
+  } else if (k === 'follow') {
+    const n = whoName(S.who, true) || 'Leader'; insertStatement(`[camera follows ${n}]`);
+  } else insertStatement(lines[k]);
+}
+$('btnCamTool').onclick = () => {
+  S.camTool = !S.camTool; $('btnCamTool').classList.toggle('on', S.camTool);
+  if (S.camTool) { PAINT.tool = ''; $('paintTool').value = ''; renderPaintBar(); $('layCamera').checked = true; if (!S.playing && S.sched) S.t = caretTime(); }
+  camBar(); drawTimeline(); drawMap();
+  status(S.camTool ? 'camera tool: click the map to pan, drag to pan and face; the map shows the camera at the script line you are on' : 'camera tool off');
+};
+$('layCamera').onchange = () => drawMap();
+
 $('btnAddChest').onclick = () => {
   const [x, z] = S.lastCell || (S.base.entries[0] ? [Math.round(S.base.entries[0].x), Math.round(S.base.entries[0].z) - 2] : [32, 32]);
   S.config.chests = S.config.chests || [];
@@ -1782,7 +1931,8 @@ $('btnAddActor').onclick = () => {
 const tl = $('tl'); const tctx = tl.getContext('2d');
 const LANE_H = 20, HEAD = 18, LEFT = 90;
 const OPCOL = { say: '#3f6fb5', ask: '#7c4fc0', walk: '#c79a3a', walk_by: '#c79a3a', walk_up: '#c79a3a', turn: '#5c8a6a', face: '#5c8a6a', face_each: '#5c8a6a',
-  camera_pan: '#3a8fb0', camera_follow: '#3a8fb0', camera_turn: '#3a8fb0', fade_in: '#555', fade_out: '#555', wait: '#444b60', join: '#b05a8a', give: '#b05a8a' };
+  camera_pan: '#3a8fb0', camera_follow: '#3a8fb0', camera_turn: '#3a8fb0', camera_face: '#3a8fb0', camera_tilt: '#3a8fb0',
+  camera_zoom: '#3a8fb0', camera_shake: '#3a8fb0', fade_in: '#555', fade_out: '#555', wait: '#444b60', join: '#b05a8a', give: '#b05a8a' };
 
 function lanes() {
   const ls = ['Talk', 'Camera']; const seen = new Set(ls);
@@ -2071,7 +2221,9 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A turns to B]</code> <code>[A and B face each other]</code> <code>[A faces north]</code></td><td>turning</td></tr>
 <tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes 0]</code></td><td>gestures (emote numbers aren't mapped yet: 0, 4-11)</td></tr>
 <tr><td><code>[A appears at 3,4]</code> <code>[A disappears]</code> <code>[A vanishes]</code></td><td>teleport / off the map / with a poof</td></tr>
-<tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera turns 90]</code></td><td>camera</td></tr>
+<tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
+<tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>
+<tr><td><code>[camera tilts down 10]</code> <code>[camera zooms to 10 over 40]</code> <code>[camera shakes]</code> <code>[camera stops shaking]</code></td><td>steeper or flatter; nearer or farther (cells; 16 is normal); shake. The <b>Camera</b> button (map bar) writes these from the map; the "camera" layer shows the view</td></tr>
 <tr><td><code>[wait 30]</code> <code>[fade in]</code> <code>[fade out]</code> <code>[flash]</code> <code>[music 12]</code> <code>[sound 0x20C]</code></td><td>frames at 60 a second</td></tr>
 <tr><td><code>[Leon joins]</code> <code>[Piper joins at level 5]</code> <code>[give 0x30]</code></td><td>join message and jingle; an item to the force</td></tr>
 <tr><td><code>[set flag F]</code> <code>[clear flag F]</code> <code>[go to scene 49 entry 5]</code></td><td>flags; leave for another scene</td></tr>
@@ -2459,6 +2611,13 @@ map.addEventListener('contextmenu', (e) => {
     items.push(null);
   }
   items.push({ label: `camera pans to ${cx},${cz}`, run: () => insertStatement(`[camera pans to ${cx},${cz}]`) });
+  {
+    const g = camGeom(st);
+    if (g) {
+      const deg = Math.round(((Math.atan2(cx - g.target.x, cz - g.target.z) * 180 / Math.PI) + 360) % 360 / 5) * 5 % 360;
+      items.push({ label: `camera faces ${deg}\u00b0 (${yawName(deg)}, toward here)`, run: () => insertStatement(`[camera faces ${deg}]`) });
+    }
+  }
   items.push({ label: `put ${cx},${cz} at the cursor`, run: () => insertAtCaret(`${cx},${cz}`) });
   showMenu(e.clientX, e.clientY, items);
 });

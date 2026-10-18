@@ -625,6 +625,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 18 Oct 2026) **The field camera.** Its eye and target are at 0x06023AE0 / 0x06023AD0 (16.16 x, y, z;
+  y grows downwards). On the pier of scene 50 (b10 field state): eye 512 units from the target, raised 28.125°
+  (the view block's pitch 0xEC00) and looking along (sin yaw, cos yaw) in map x, z: yaw 0 looks north (+z,
+  up the editor's map), 90° east, the same angles as actors' facing. A room's start yaw is the arrival point's
+  angle + its camera value (record +0x0C) + 0x800: scene 78 entry 1 (angle 0x4000, cam 0) starts at 0x4800,
+  entry 2 (0xC000) at 0xC800, as the editor predicts. Field of view: the target (20 units above the leader's
+  feet) is the screen's centre and the feet's shadow 16.75 px below it on a 330 x 224 frame, so the focal length
+  is about 495 px: about 37° across and 25.5° high (some 11 cells wide at the target). X022 58 (yaw to), 56
+  (pitch), 55 + 69 (a timed move of the camera object after 53 stops the follow script), the view block's
+  distance (+4) eased each frame, and X005 36 (shake) all work from compiled scenes (`scenes/test_camera`).
 - (data, 18 Oct 2026) **Status portraits and dialogue faces are the same pictures.** A 64 x 64 status
   portrait matches its character's dialogue face exactly (S3's characters 0-59: 20 of 20; FACE64M
   entry n = dialogue face 180 + n, e.g. Garvin M40 = face 220, Kudan M39 = 219). The NPC face table's

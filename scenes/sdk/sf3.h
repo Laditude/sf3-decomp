@@ -115,6 +115,19 @@ static inline void camera_wait(void) { CALL0(X022(54)); }
 /* turn the view by (pitch, yaw) degrees (16.16) over `frames` (then camera_wait_rotate) */
 static inline void camera_rotate(fixed dp, fixed dy, int frames, int mode) { ((void (*)(s32, s32, s32, s32))X022(56))(dp, dy, frames, mode); }
 static inline void camera_wait_rotate(void) { CALL0(X022(57)); }
+/* turn the view to an absolute yaw (degrees 16.16: 0 looks north, up the map; 90 east) the shortest way */
+static inline void camera_yaw_to(fixed deg, int frames) { CALL2(X022(58), deg, frames); }
+static inline u8  *camera_obj(void) { return ((u8 *(*)(void))X022(55))(); }          /* the camera object */
+/* move an object to (x, y, z) in `frames` frames (async): with camera_obj() a timed camera pan */
+static inline void obj_move_frames(u8 *o, fixed x, fixed y, fixed z, int frames)
+{ ((void (*)(u8 *, s32, s32, s32, s32))X022(69))(o, x, y, z, frames); }
+static inline void camera_set_speed(fixed sp, fixed acc) { CALL2(X022(51), sp, acc); }
+static inline void camera_reset_speed(void) { CALL0(X022(52)); }
+/* random jitter of `amp` world units every frame until camera_shake(0, n) */
+static inline void camera_shake(fixed amp, int n) { CALL2(X005(36), amp, n); }
+/* the camera's view block (X005 data slot 32): +0 s16 pitch (0xEC00 = -28 deg, looking down), +2 s16 yaw,
+ * +4 fixed distance (negative: -512.0 by default, 16 cells behind the target) */
+#define CAM_VIEW (*(u8 *volatile *)0x0603CA80)
 
 /* ---- scene change ---------------------------------------------------------------------------- */
 /* go to scene `scene` (this bank's scene table) at entry `entry` when the event returns: the field

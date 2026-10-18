@@ -180,7 +180,7 @@ class Disc:
                 while struct.unpack_from('>h', x1, a - B)[0] != -1 and a - B + 16 <= len(x1):
                     eid, flag, x, y, z, ang, cam, cam2 = struct.unpack_from('>hhhhhHhh', x1, a - B)
                     info['entries'].append({'id': eid, 'flag': flag, 'x': x / 32 - 0.5, 'y': y, 'z': z / 32 - 0.5,
-                                            'angle': ang})
+                                            'angle': ang, 'cam': cam, 'cam2': cam2})   # cam: the view's yaw offset
                     a += 16
         # the base map's chests (talk entries 0x0013nnnn: tools/scenes/build_scenes.py plan_chests); their cells
         # are the map's event-grid cells 0x30 | id

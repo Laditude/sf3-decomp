@@ -46,7 +46,7 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   and models, cached per MPD), with the room's own people (grey), the scene's actors (gold, drag to
   move), the arrival points (green, `E<id>`), exits and event cells from the map's event grid (`exit
   n`, `step n` step-on, `look n` examine; type 5 prefetch cells faint), the walk paths of the selected
-  event (numbered) and, during playback, the camera's rough view box. Double-click a cell to put its
+  event (numbered) and the camera (below). Double-click a cell to put its
   `X,Z` in the script at the cursor (Shift: half cells). The inspector edits the selected actor (name,
   sprite, X, Z, facing). "start at entry" picks where the leader stands for the preview.
 - **Script** (right): `script.sfs` with highlighting, line numbers, problems (click to jump). Tabs show
@@ -119,6 +119,29 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   is an error (the build stops) unless the cell is its own or a moved base chest's.
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
+
+## Directing the camera (build 80)
+
+- **The camera on the map** (the "camera" layer): at the time in the timeline, the screen's ground area (the
+  dashed shape: narrow near the camera, wide far away), the way the screen faces (the arrow at the point it
+  looks at), and the camera itself with its direction ("camera 101° east"). A room starts as the game starts
+  it: yaw = the arrival point's angle + its camera value + 0x800 (S3 scene 78: entry 1 looks 101.25°, entry 2
+  281.25°, both as in Beetle), 28° down, 16 cells away.
+- **The Camera button** (map bar) turns on the camera tool. Click the map: `[camera pans to X,Z over N]` at the
+  caret; drag: a `together:` of the pan and `[camera faces DEG over N]`, the way you dragged (5° steps). The bar
+  turns the view 45° either way, faces it north, east, south or west, tilts it (10° steps), zooms it (4 cells),
+  puts it back to normal (16 cells, 28° down), follows the selected person, shakes it; "over" sets the frames.
+  While the tool is on, the map shows the camera at the script line the caret is on, and the bar says it in
+  words ("looks 45° (north-east), 28° down, 16 cells away, following Leader"). Shift+drag still pans the map.
+- Right-click on the map also offers "camera faces N° (toward here)".
+- The directions (screenplay): `[camera faces north|east|south|west|DEG over N]` (absolute: 0 looks north, up
+  the map; 90 east), `[camera turns DEG over N]` (relative), `[camera tilts up|down DEG over N]`,
+  `[camera zooms to CELLS over N]` (16 is the normal view), `[camera pans to X,Z over N]` (a timed pan),
+  `[camera shakes N]` / `[camera stops shaking]`. Turns, faces, tilts and timed pans run in `together:`
+  blocks; a zoom blocks (it eases the distance frame by frame). `scenes/test_camera` uses them all
+  (checked in Beetle, unified127 preview).
+- The view area is drawn on flat ground at the target's height (hills and walls aren't taken into account),
+  with the field of view measured in the game: about 37° across and 25.5° high.
 
 ## Game scenes, the Monsters popup, portraits (build 79)
 
@@ -319,6 +342,9 @@ event warn_guards:                   # a named event; others `call warn_guards`
   | `[A hops]`, `[A jumps]`, `[A jolts]`, `[A emotes N]`, `[A anim N]` | X022 39 (1 / 2), 40 + 32, 95, 36 |
   | `[A appears at X,Z]`, `[A disappears]`, `[A vanishes]`, `[A speed fast]` | X022 35, 35 off the map, 45, 29 |
   | `[camera follows A]`, `[camera snaps to A]`, `[camera pans to X,Z]`, `[camera turns DEG over N]` | X022 49 (1 / 0), 53 + 54, 56 + 57 |
+  | `[camera faces north / DEG over N]`, `[camera tilts up/down DEG over N]` | X022 58 (yaw to) + 57, X022 56 (pitch) + 57 |
+  | `[camera pans to X,Z over N]`, `[camera zooms to C over N]` | X022 53 (stop following) + 55 + 69 (timed move), then N frames; the view block's distance (*0x0603CA80 + 4), eased each frame |
+  | `[camera shakes N]`, `[camera stops shaking]` | X005 36 (N world units, 0 = off) |
   | `[wait N]`, `[fade in]`, `[fade out]`, `[flash]`, `[music N]`, `[sound N]` | X022 0, 1ST fades, X022 73 + 74, 1ST 0x060128E8 |
   | `[A joins]`, `[A joins at level N]`, `[give N]` | `recruit` (SF3X creates an extension character first), X022 13 |
   | `[set flag F]`, `[clear flag F]`, `[go to scene S entry E]` | X002 13 / 14, `goto_scene` |
@@ -349,7 +375,8 @@ event warn_guards:                   # a named event; others `call warn_guards`
 - Facing: angle 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (checked: S3's arrival points face away
   from their doors, 95 of 125 next to a door). `north` is +z, up on the editor's map; the in-game
   camera looks from its own side, so screen directions differ.
-- The emote icons (0, 4-11) and the camera's view box on the map are unverified; the timeline's
+- The emote icons (0, 4-11) are unverified; the camera's view area is measured (build 80) but drawn on flat
+  ground; the timeline's
   timing is an estimate (walking 16 frames a cell, 8 running; messages by length).
 - Battle scenes as bases and the battle editor are next (`ROADMAP.md`); the campaign map doesn't yet show
   moves between banks as links (they are listed on the scene). In
