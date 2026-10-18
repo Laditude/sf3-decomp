@@ -86,7 +86,7 @@ sends the battle's move to its after-battle scene to the compiled scene instead,
 the base scene that its start event ignores (X1HARBOR's reacts to 4 and 5; the scene uses 1). Flags
 in use: 0xF88 (test_recruit; 0xF80 until build 79, S3's Murasame chest flag), 0xF90-0xF92 (test_force), 0xFA0 (Piper's join),
 0xFB0 (play_demo), 0xFB2 (test_camera: every camera direction, scene 194), 0xFB3 (test_emotes: every emote
-balloon, scene 195).
+balloon, scene 195), 0xFB4 (test_cells: a step event and an examine spot, scene 196).
 
 ## Building and testing
 

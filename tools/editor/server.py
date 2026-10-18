@@ -1396,7 +1396,8 @@ class Preview:
                     else:
                         mod = os.path.join(WORK, 'scenes', 'mod')
                         files = {f.upper(): open(os.path.join(mod, f), 'rb').read() for f in os.listdir(mod)
-                                 if f.upper().endswith('.BIN')}
+                                 if not f.upper().endswith('.DFR')}    # scene files, their own maps, sprites
+                                                                       # (.DFR: edits of game files, not files)
                         import quick_patch
                         if quick_patch.quick_patch(img + '.cue', files, log=self.say): self.say('image patched in place')
                         else: full = True; self.say('rebuilding the whole image ...')

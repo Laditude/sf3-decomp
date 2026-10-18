@@ -674,6 +674,22 @@ function drawMap() {
       if (ppc > 14) { c.fillStyle = '#fff'; c.fillText((EVNAME[ty] || 'ev ') + (v & 15), sx, sy); }
     }
   }
+  // the script's cell events (build 80): on step (green) and examine (violet) cells, the selected event's bright
+  if ($('layEvents').checked && S.parse) {
+    c.font = `${Math.max(9, Math.min(13, ppc * 0.4))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const ev of S.parse.events) {
+      if (!ev.cells) continue;
+      const on = ev.name === S.ev, step = ev.kind === 'step';
+      for (const [x, z] of ev.cells) {
+        const [sx, sy] = cellScreen(x, z);
+        c.fillStyle = step ? (on ? 'rgba(90,220,120,.55)' : 'rgba(90,220,120,.28)') : (on ? 'rgba(190,120,255,.6)' : 'rgba(190,120,255,.3)');
+        c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc);
+        c.strokeStyle = on ? '#fff' : (step ? '#5adc78' : '#be78ff'); c.lineWidth = on ? 2 : 1.5;
+        c.strokeRect(sx - ppc / 2 + 1, sy - ppc / 2 + 1, ppc - 2, ppc - 2);
+        if (ppc > 14) { c.fillStyle = '#fff'; c.fillText(step ? 'on step' : 'examine', sx, sy); }
+      }
+    }
+  }
   const { st, dlg, bubbles } = stateAt(S.t);
   // walk paths of the selected event
   if (S.sched) {
@@ -2215,6 +2231,8 @@ $('helpOut').innerHTML = `
 <table>
 <tr><td><code>on enter:</code></td><td>when the scene starts (the cutscene and fade-in start at the first thing shown)</td></tr>
 <tr><td><code>talk to Veteran:</code></td><td>when the player talks to an actor of the scene</td></tr>
+<tr><td><code>on step 12,8:</code> <code>on step 12,8 13,8 if not flag F_SEEN:</code></td><td>when the player steps on a cell (every time, unless the head's flag stops it; right-click the map: "on step")</td></tr>
+<tr><td><code>examine 14,9:</code></td><td>when the player examines a cell (the field menu's INSPECT facing it; right-click the map: "examine")</td></tr>
 <tr><td><code>event warn_guards:</code></td><td>a named event; other events <code>call warn_guards</code></td></tr>
 <tr><td><code>define F_MET = 0xFB1</code></td><td>a name for a number (SF3Sync's flags start at 0xF80)</td></tr>
 <tr><td><code>cast Piper = 77</code></td><td>a name for a character id (or <code>actor 63</code> for one of the room's people)</td></tr>
@@ -2739,6 +2757,15 @@ map.addEventListener('contextmenu', (e) => {
     items.push({ label: `<b>${W}</b> appears at ${cx},${cz}`, run: say((n) => `[${n} appears at ${cx},${cz}]`) });
     items.push(null);
   }
+  {                                                    // cell events (build 80): the one here, or a new one
+    const here = S.parse && S.parse.events.find((ev) => ev.cells && ev.cells.some(([x, z]) => x === Math.round(cx) && z === Math.round(cz)));
+    if (here) items.push({ label: `go to the event <b>${here.kind === 'step' ? 'on step' : 'examine'} ${here.cells.map((q) => q.join(',')).join(' ')}</b>`, run: () => { document.querySelector('[data-rtab="script"]').click(); goLine(here.line); } });
+    else {
+      items.push({ label: `on step ${Math.round(cx)},${Math.round(cz)}: a new event when the player steps here`, run: () => newCellEvent('on step', Math.round(cx), Math.round(cz)) });
+      items.push({ label: `examine ${Math.round(cx)},${Math.round(cz)}: a new event when the player examines this cell`, run: () => newCellEvent('examine', Math.round(cx), Math.round(cz)) });
+    }
+    items.push(null);
+  }
   items.push({ label: `camera pans to ${cx},${cz}`, run: () => insertStatement(`[camera pans to ${cx},${cz}]`) });
   {
     const g = camGeom(st);
@@ -2750,6 +2777,19 @@ map.addEventListener('contextmenu', (e) => {
   items.push({ label: `put ${cx},${cz} at the cursor`, run: () => insertAtCaret(`${cx},${cz}`) });
   showMenu(e.clientX, e.clientY, items);
 });
+
+// a new cell event at the end of the script, the caret in its body (build 80)
+function newCellEvent(head, x, z) {
+  if (S.template) { status('a game scene is read only'); return; }
+  const cd = $('code'); let t = cd.value.replace(/\s*$/, '');
+  const body = head === 'on step' ? `Narrator: (what happens when the player steps on ${x},${z})` : `Narrator: (what the player finds at ${x},${z})`;
+  t += `\n\n${head} ${x},${z}:\n  ${body}\n`;
+  setCode(t);
+  const at = t.length - 1;
+  cd.focus(); cd.setSelectionRange(at - body.length, at);
+  edited();
+  status(`${head} ${x},${z}: a new event at the end of the script` + (head === 'on step' ? ' (it runs every time; add "if not flag F" to the head to run it once)' : ''));
+}
 
 // the snippet bar: templates for the selected actor (a placeholder selected to type over)
 function snippet(kind) {

@@ -17,8 +17,8 @@ chests and barrels, map painting, battle placements.
 | Missing | In the game | What it's for |
 |---|---|---|
 | **Battle events** | of 124 battles: after every action 118, victory 91, before deployment 90, battle init 77, before a unit's turn 71, after deployment 70, egress 69, defeat 67, battle start 17 have code | Boss lines when the battle starts, reactions when a unit falls or is hurt, reinforcements, a changed victory condition, the scene after the win. A compiled battle keeps its base battle's own events and can't add or change any: the build doesn't compile a script for battle scenes. Needs events (`on battle start:`, `after each action:`, `when Boss falls:`, `on victory:`), unit conditions (alive, HP, where; `get_unit_record` 3,620 / 207) and changes (HP, moving units, showing hidden ones: `unit_recalc` 133 / 65, `unit_sync_grid` 101 / 31). |
-| **Stepping on a cell** | 1,119 handlers | A cutscene when the player walks somewhere, traps, someone stopping the player at a gate, hidden things. |
-| **Examining a spot** | 176 handlers | Signs, bookshelves, statues, searching a spot. Compiled scenes have start, talk and named events only; a chest is the only examine spot they can make. Both kinds are talk-table entries (types 2 and 3) on event cells, which the build already writes for chests and the painters already paint. |
+| ~~Stepping on a cell~~ | 1,119 handlers | **Done (build 80):** `on step X,Z:`. |
+| ~~Examining a spot~~ | 176 handlers | **Done (build 80):** `examine X,Z:`. |
 
 ## 2. People and objects
 
@@ -67,7 +67,7 @@ a new one.
 
 ## Suggested order
 
-1. Cell events (stepping on a cell, examining a spot): common in rooms, and most of the machinery is there.
+1. ~~Cell events (stepping on a cell, examining a spot)~~: done in build 80.
 2. Battle events: the largest gap for battles (start, reactions, reinforcements, victory).
 3. Names, items and numbers in lines; captions and placed windows; portraits without a message.
 4. Movement scripts and group placement.
