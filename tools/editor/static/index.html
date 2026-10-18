@@ -18,6 +18,9 @@
   <a class="btnlink" href="/maps" title="Every map of the four discs">Maps</a>
   <button id="btnMonsters" title="Every monster of the four discs; the mixed monster banks (Gaiden banks)">Monsters</button>
   <button id="btnGame" title="Open a scene of the game itself, read only, as a template">Game scenes</button>
+  <button id="btnFlags" title="Every story flag the scenes use: names, where each is used, clashes">Flags</button>
+  <button id="btnCheckAll" title="Problems across every scene: missing targets, unreachable scenes, flags never set, objects on blocked cells">Check all</button>
+  <input id="findAll" placeholder="Find in all scenes..." title="Search every scene's script, text, C and settings (Enter)" style="width:150px">
   <button id="btnFromTemplate" class="accent" style="display:none" title="A new scene of your own on this game scene">New scene from this</button>
   <span id="status" class="status"></span>
 </header>
@@ -45,6 +48,7 @@
         <label><input type="checkbox" id="layGrid"> grid</label>
         <label><input type="checkbox" id="layModels" checked> buildings</label>
         <label><input type="checkbox" id="layChests" checked> chests</label>
+        <label title="The whole map in a corner; click it to move the view"><input type="checkbox" id="layMini" checked> minimap</label>
         <label title="Paint the map: the scene gets its own copy of it">paint <select id="paintTool"><option value="">off</option><option value="terrain">terrain</option><option value="slope">slopes</option><option value="heights">heights</option><option value="tiles">textures</option><option value="events">event cells</option></select></label>
         <span class="spacer"></span>
         <label>start at entry <select id="entryPick"></select></label>
@@ -52,6 +56,8 @@
         <button id="btnAddEntry" title="Add an arrival point where you last double-clicked (scenes made on a map)">+ Arrival</button>
         <button id="btnAddChest" title="Add a chest where you last double-clicked">+ Chest</button>
         <button id="btnAddBarrel" title="Add a barrel (it breaks when hit) where you last double-clicked" style="display:none">+ Barrel</button>
+        <button id="btnUndo" title="Undo (Ctrl+Z): map objects, paint, settings" disabled>&#8630;</button>
+        <button id="btnRedo" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" disabled>&#8631;</button>
         <button id="btnFit" title="Fit the map">Fit</button>
       </div>
       <div id="paintBar" class="maptools paintbar" style="display:none"></div>
@@ -134,6 +140,17 @@
 <div id="popup" class="popup hidden"><div class="popbox">
   <div class="pophead"><b>Monsters and monster banks</b><span class="spacer"></span><button id="popClose">Close</button></div>
   <iframe id="popFrame" title="Monsters"></iframe></div></div>
+<div id="flagPop" class="popup hidden"><div class="popbox">
+  <div class="pophead"><b>Story flags</b>
+    <select id="fgBank"><option value="all">all banks</option></select>
+    <input id="fgFind" placeholder="find (number, name, scene)..." style="width:200px">
+    <label><input type="checkbox" id="fgWarn"> with warnings</label>
+    <span class="dim" id="fgNext"></span><span class="spacer"></span>
+    <span class="dim">name a flag:</span><select id="fgNewBank"></select><input id="fgNewFlag" placeholder="0xE10" style="width:70px">
+    <button id="fgAdd">Add</button><button id="fgSave" class="accent">Save names</button><button id="fgClose">Close</button></div>
+  <div class="fgbody"><details class="fglegend"><summary>What the ranges are</summary><div id="fgRanges"></div></details>
+    <table class="fgtab"><thead><tr><th>bank</th><th>flag</th><th>name</th><th>note</th><th>used by</th><th>range / warnings</th></tr></thead>
+    <tbody id="fgRows"></tbody></table></div></div></div>
 <div id="modal" class="modal hidden"><div class="modalbox"><div id="modalBody"></div><div class="modalbtns"><button id="modalOk" class="accent">OK</button><button id="modalCancel">Cancel</button></div></div></div>
 
 <script src="/static/editor.js"></script>

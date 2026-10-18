@@ -89,7 +89,7 @@ async function openScene(name) {
   renderHighlight();
   await reparse();
   fitMap();
-  inspector(); renderPaintBar();
+  inspector(); renderPaintBar(); histReset();
   status(`${name}: ${bankLabel(S.bank)} scene ${S.config.scene} on ${S.bank >= 4 ? BANKS[S.roomBank] + ' ' : ''}row ${S.config.base} (${S.base.x1})`
          + (S.battle ? ` - battle ${S.battle.battle_id.toString(16)}; click a monster slot to replace its monster` : ''));
 }
@@ -286,7 +286,7 @@ function insertAtCaret(s) {
 function edited() { S.dirty = true; renderHighlight(); gutter(); scheduleParse(); }
 
 function onCaret() {
-  renderHighlight(); gutter();
+  renderHighlight(); gutter(); caretFlag();
   // follow the caret into its event
   if (!S.parse) return;
   const ln = caretLine(); let ev = null;
@@ -642,7 +642,32 @@ function drawMap() {
     c.strokeRect(Math.min(a0, a1), Math.min(b0, b1), Math.abs(a1 - a0), Math.abs(b1 - b0)); c.setLineDash([]);
   }
   if (st.fade > 0) { c.fillStyle = `rgba(0,0,0,${st.fade * 0.85})`; c.fillRect(0, 0, W, H); }
+  drawMinimap(c, W, H);
   dialogBox(S.playing || S.t > 0 ? dlg : null);
+}
+
+// the minimap (build 79): the whole map in a corner with the view's frame; click or drag it to move the view
+const MINI = 130;
+function miniRect(W, H) {
+  const [w, h] = imgSize(), s = MINI / Math.max(w, h);
+  return { x: W - w * s - 8, y: H - h * s - 8, w: w * s, h: h * s, s };
+}
+function drawMinimap(c, W, H) {
+  if (!$('layMini').checked || !S.base) return;
+  const r = miniRect(W, H), im = S.imgs.composite || S.imgs.ground;
+  c.save(); c.globalAlpha = 0.92; c.fillStyle = '#05080f'; c.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+  if (im) c.drawImage(im, r.x, r.y, r.w, r.h);
+  c.globalAlpha = 1; c.strokeStyle = '#2a3350'; c.strokeRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
+  c.strokeStyle = '#ffd34d'; c.lineWidth = 1.5;
+  c.strokeRect(r.x + S.view.px * r.s, r.y + S.view.py * r.s, W / S.view.zoom * r.s, H / S.view.zoom * r.s);
+  c.restore();
+}
+function miniAt(sx, sy) {
+  if (!$('layMini').checked || !S.base) return false;
+  const r = miniRect(map.clientWidth, map.clientHeight);
+  if (sx < r.x || sy < r.y || sx > r.x + r.w || sy > r.y + r.h) return false;
+  S.view.px = (sx - r.x) / r.s - map.clientWidth / S.view.zoom / 2; S.view.py = (sy - r.y) / r.s - map.clientHeight / S.view.zoom / 2;
+  drawMap(); return true;
 }
 
 // ---- a battle's placement slots (docs/BATTLE_TABLES.md): the force's (-1) blue, monsters with their sprites
@@ -792,7 +817,7 @@ function slotInspector(box) {
 // edits (tools/mpd/mpd_edit.py); the build gives the scene its own copy of the map
 const TERRAIN_COL = ['#1a1a1a', '#9ad0ff', '#6fbf4f', '#a88058', '#3f7f3a', '#1f5f2a', '#8a5a3a', '#e0c070',
   '#7d8590', '#3a6fd0', '#c060c0', '#f0e0a0', '#e05050', '#5080e0', '#f0f0f0', '#888888'];
-const PAINT = { tool: '', terrain: 2, slope: 1, hmode: 'raise', hval: 4, evType: 3, evId: 0, move: 0, stroke: new Set(),
+const PAINT = { tool: '', brush: 'pen', terrain: 2, slope: 1, hmode: 'raise', hval: 4, evType: 3, evId: 0, move: 0, stroke: new Set(),
   tex: null, flipH: false, flipV: false, rot: 0 };
 // the texture painter's palette: the map's textures a tile may use (server Maps.textures: an atlas, 32 x 32 each)
 async function loadTextures() {
@@ -843,10 +868,10 @@ function moveCost(t, b) {                       // a terrain byte of the battle'
   if (b === 0xFF) return { txt: 'x', le: 0 };
   return { txt: String((b & 15) / 2), le: ({ 1: 15, 2: 30 })[b >> 4] || 0 };
 }
-function paintAt(cx, cz, erase) {
+// one cell (terrain, slope, tiles, events) or one vertex (heights) of the painters; paintAt applies the brush
+function paintCell(x, z, erase) {
   const t = PAINT.tool, m = mapEdits(), g = baseGrid();
   if (t === 'terrain' || t === 'slope') {
-    const x = Math.round(cx), z = Math.round(cz);
     if (x < 1 || z < 1 || x > 62 || z > 62) return;          // the engine makes the edge no-entry at load
     if (t === 'terrain') {
       m.terrain = m.terrain || {}; const base = g.terrain[z][x], v = erase ? base : PAINT.terrain;
@@ -855,33 +880,82 @@ function paintAt(cx, cz, erase) {
       m.slope = m.slope || {}; const base = !!(g.terrain_flags[z][x] & 0x40), v = erase ? base : !!PAINT.slope;
       if (v === base) delete m.slope[ek(x, z)]; else m.slope[ek(x, z)] = v ? 1 : 0;
     }
-  } else if (t === 'heights') {
-    const x = Math.round(cx + 0.5), z = Math.round(cz + 0.5);  // the nearest vertex (cell centres are whole numbers)
-    if (x < 0 || z < 0 || x > 64 || z > 64 || PAINT.stroke.has(ek(x, z))) return;
-    PAINT.stroke.add(ek(x, z));                               // each vertex once per stroke
-    m.heights = m.heights || {}; const base = baseVertex(x, z), cur = vertexAt(x, z);
-    let v = erase ? base : PAINT.hmode === 'raise' ? cur + PAINT.hval : PAINT.hmode === 'lower' ? cur - PAINT.hval : PAINT.hval;
-    v = Math.max(0, Math.min(255, Math.round(v)));
-    if (v === base) delete m.heights[ek(x, z)]; else m.heights[ek(x, z)] = v;
   } else if (t === 'tiles') {
-    const x = Math.round(cx), z = Math.round(cz);
     if (x < 0 || z < 0 || x > 63 || z > 63 || !S.tex || !S.tex.surface) return;
-    if (PAINT.tex === null && !erase) { status('pick a texture in the bar first', 'err'); return; }
+    if (PAINT.tex === null && !erase) return;
     const base = g.tiles[z][x];
     const v = erase ? base : PAINT.tex | (S.tex.rotation ? PAINT.rot << 8 : 0) | (PAINT.flipH ? 0x1000 : 0) | (PAINT.flipV ? 0x2000 : 0) | (base & 0x8000);
     m.tiles = m.tiles || {};
     if (v === base) delete m.tiles[ek(x, z)]; else m.tiles[ek(x, z)] = '0x' + v.toString(16).toUpperCase().padStart(4, '0');
   } else if (t === 'events') {
-    const x = Math.round(cx), z = Math.round(cz);
     if (x < 0 || z < 0 || x > 63 || z > 63) return;
     const ge = g.field_event || g.event, base = ge[z][x] || 0, v = erase ? base : PAINT.evType ? (PAINT.evType << 4) | PAINT.evId : 0;
     m.events = m.events || {};
     if (v === base) delete m.events[ek(x, z)]; else m.events[ek(x, z)] = '0x' + v.toString(16).toUpperCase().padStart(2, '0');
   }
+}
+function paintVertex(x, z, erase) {
+  const m = mapEdits();
+  if (x < 0 || z < 0 || x > 64 || z > 64 || PAINT.stroke.has(ek(x, z))) return;
+  PAINT.stroke.add(ek(x, z));                                 // each vertex once per stroke
+  m.heights = m.heights || {}; const base = baseVertex(x, z), cur = vertexAt(x, z);
+  let v = erase ? base : PAINT.hmode === 'raise' ? cur + PAINT.hval : PAINT.hmode === 'lower' ? cur - PAINT.hval : PAINT.hval;
+  v = Math.max(0, Math.min(255, Math.round(v)));
+  if (v === base) delete m.heights[ek(x, z)]; else m.heights[ek(x, z)] = v;
+}
+// what a cell shows for the current tool (the bucket fills the connected cells that show the same)
+function paintValue(x, z) {
+  const t = PAINT.tool;
+  return t === 'terrain' ? terrainAt(x, z) : t === 'slope' ? slopeAt(x, z) : t === 'tiles' ? tileAt(x, z) : t === 'events' ? eventAt(x, z) : null;
+}
+function paintAt(cx, cz, erase) {                  // the pen (1 or 3 x 3) at a point of the map
+  const t = PAINT.tool, r = PAINT.brush === 'pen3' ? 1 : 0;
+  if (t === 'tiles' && PAINT.tex === null && !erase) { status('pick a texture in the bar first', 'err'); return; }
+  if (t === 'heights') {
+    const x = Math.round(cx + 0.5), z = Math.round(cz + 0.5);   // the nearest vertex (cell centres are whole numbers)
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) paintVertex(x + dx, z + dz, erase);
+  } else {
+    const x = Math.round(cx), z = Math.round(cz);
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) paintCell(x + dx, z + dz, erase);
+  }
   editsChanged(); drawMap();
+}
+function paintRect(a, b, erase) {                  // every cell (or vertex) of the box between two points
+  const t = PAINT.tool, h = t === 'heights' ? 0.5 : 0;
+  const x0 = Math.round(Math.min(a[0], b[0]) + h), x1 = Math.round(Math.max(a[0], b[0]) + h);
+  const z0 = Math.round(Math.min(a[1], b[1]) + h), z1 = Math.round(Math.max(a[1], b[1]) + h);
+  if (t === 'tiles' && PAINT.tex === null && !erase) { status('pick a texture in the bar first', 'err'); return; }
+  PAINT.stroke = new Set();
+  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { if (t === 'heights') paintVertex(x, z, erase); else paintCell(x, z, erase); }
+  editsChanged(); drawMap();
+  status(`painted ${(x1 - x0 + 1) * (z1 - z0 + 1)} ${t === 'heights' ? 'corners' : 'cells'}`);
+}
+function paintFill(cx, cz, erase) {                // the bucket: the connected cells showing the same value
+  const t = PAINT.tool;
+  if (t === 'heights') { status('the bucket fills cells: use the rectangle for heights', 'err'); return; }
+  if (t === 'tiles' && PAINT.tex === null && !erase) { status('pick a texture in the bar first', 'err'); return; }
+  const x0 = Math.round(cx), z0 = Math.round(cz);
+  if (x0 < 0 || z0 < 0 || x0 > 63 || z0 > 63) return;
+  const want = paintValue(x0, z0), seen = new Set([ek(x0, z0)]), queue = [[x0, z0]], cells = [];
+  while (queue.length && cells.length < 4096) {
+    const [x, z] = queue.pop(); cells.push([x, z]);
+    for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+      if (nx < 0 || nz < 0 || nx > 63 || nz > 63 || seen.has(ek(nx, nz))) continue;
+      seen.add(ek(nx, nz)); if (paintValue(nx, nz) === want) queue.push([nx, nz]);
+    }
+  }
+  for (const [x, z] of cells) paintCell(x, z, erase);
+  editsChanged(); drawMap(); status(`filled ${cells.length} cells`);
 }
 function drawPaint(c, ppc, W, H) {
   const t = PAINT.tool, costs = S.battle && S.battle.terrain_costs, edited = (k) => ((S.config.map || {})[k] || {});
+  if (drag && drag.rect && drag.cur) {             // the rectangle brush being dragged
+    const h = t === 'heights' ? 0.5 : 0, a = drag.rect, b = drag.cur;
+    const [ax, ay] = cellScreen(Math.round(Math.min(a[0], b[0]) + h) - 0.5 - h, Math.round(Math.max(a[1], b[1]) + h) + 0.5 - h);
+    const [bx, by] = cellScreen(Math.round(Math.max(a[0], b[0]) + h) + 0.5 - h, Math.round(Math.min(a[1], b[1]) + h) - 0.5 - h);
+    c.save(); c.strokeStyle = '#ffd34d'; c.lineWidth = 2; c.setLineDash([6, 4]);
+    c.strokeRect(Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)); c.restore();
+  }
   const vis = (x, z) => { const [sx, sy] = cellScreen(x, z); return sx > -ppc && sy > -ppc && sx < W + ppc && sy < H + ppc ? [sx, sy] : null; };
   c.font = `${Math.max(8, Math.min(12, ppc * 0.38))}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
   if (t === 'terrain' || t === 'slope') {
@@ -968,8 +1042,12 @@ function renderPaintBar(countOnly) {
     h = `<select id="pEt">${[[0, 'clear'], [1, 'exit (door k)'], [2, 'step-on'], [3, 'examine / chest'], [5, 'prefetch']].map(([v, l]) => `<option value="${v}" ${v === PAINT.evType ? 'selected' : ''}>${l}</option>`).join('')}</select>
       id <input id="pEi" type="number" min="0" max="15" value="${PAINT.evId}" style="width:50px"> <span class="dim">(an exit needs a link for its door in the scene's links; chests have their own tool)</span>`;
   }
-  bar.innerHTML = h + ` <span class="spacer"></span><span id="pCount" class="dim">${n ? n + ' map edits' : 'no map edits'}</span>
-    <span class="dim">Alt+click restores the map's own; Shift+drag pans</span> <button id="pClear" title="Remove this tool's edits">Clear</button>`;
+  const brushes = [['pen', 'pen', 'one cell (or corner) at a time; drag to paint a line'], ['pen3', '3x3', 'a 3 x 3 brush'],
+    ['rect', 'box', 'drag a rectangle; it fills on release'], ['fill', 'fill', 'the connected cells showing the same value (not for heights)']];
+  const bb = `<span class="brushes">${brushes.map(([k, nm, tip]) => `<button class="br ${PAINT.brush === k ? 'on' : ''}" data-b="${k}" title="${tip}">${nm}</button>`).join('')}</span>`;
+  bar.innerHTML = bb + h + ` <span class="spacer"></span><span id="pCount" class="dim">${n ? n + ' map edits' : 'no map edits'}</span>
+    <span class="dim">Alt: restore the map's own; Ctrl+click: pick; Shift+drag: pan; Ctrl+Z: undo</span> <button id="pClear" title="Remove this tool's edits">Clear</button>`;
+  for (const b of bar.querySelectorAll('.br')) b.onclick = () => { PAINT.brush = b.dataset.b; renderPaintBar(); };
   for (const b of bar.querySelectorAll('.sw')) b.onclick = () => { PAINT.terrain = +b.dataset.t; renderPaintBar(); };
   if ($('pMove')) $('pMove').onchange = () => { PAINT.move = +$('pMove').value; drawMap(); };
   for (const r of bar.querySelectorAll('input[name=pSl]')) r.onchange = () => { PAINT.slope = +r.value; };
@@ -1173,13 +1251,21 @@ map.addEventListener('mousedown', (e) => {
   const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
   if (e.button !== 0) return;
   hideMenu();
+  if (miniAt(sx, sy)) { drag = { mini: true }; return; }
   if (PAINT.tool && !e.shiftKey && S.map && S.map.available) {      // the map painters: left paints, Alt restores
     const [cx, cz] = imgToCell(...toImg(sx, sy)); PAINT.stroke = new Set();
-    if (PAINT.tool === 'tiles' && (e.ctrlKey || e.metaKey)) {        // pick the tile under the cursor
-      const w = tileAt(Math.round(cx), Math.round(cz));
-      if ((w & 0xFF) !== 0xFF) { PAINT.tex = w & 0xFF; PAINT.flipH = !!(w & 0x1000); PAINT.flipV = !!(w & 0x2000); PAINT.rot = (w >> 8) & 3; renderPaintBar(); }
-      return;
+    if (e.ctrlKey || e.metaKey) {                                  // the eyedropper: take what the cell has
+      const x = Math.round(cx), z = Math.round(cz);
+      if (PAINT.tool === 'tiles') {
+        const w = tileAt(x, z);
+        if ((w & 0xFF) !== 0xFF) { PAINT.tex = w & 0xFF; PAINT.flipH = !!(w & 0x1000); PAINT.flipV = !!(w & 0x2000); PAINT.rot = (w >> 8) & 3; }
+      } else if (PAINT.tool === 'terrain') PAINT.terrain = terrainAt(x, z);
+      else if (PAINT.tool === 'events') { const v = eventAt(x, z); PAINT.evType = v >> 4; PAINT.evId = v & 15; }
+      else if (PAINT.tool === 'heights') { PAINT.hmode = 'set'; PAINT.hval = vertexAt(Math.round(cx + 0.5), Math.round(cz + 0.5)); }
+      renderPaintBar(); return;
     }
+    if (PAINT.brush === 'fill') { paintFill(cx, cz, e.altKey); return; }
+    if (PAINT.brush === 'rect') { drag = { rect: [cx, cz], cur: [cx, cz], erase: e.altKey }; drawMap(); return; }
     drag = { paint: true, erase: e.altKey }; paintAt(cx, cz, e.altKey); return;
   }
   const slt = slotAt(sx, sy);
@@ -1202,12 +1288,16 @@ window.addEventListener('mousemove', (e) => {
   const r = map.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top;
   if (sx >= 0 && sy >= 0 && sx < r.width && sy < r.height) {
     const [cx, cz] = imgToCell(...toImg(sx, sy));
-    $('cellInfo').textContent = `cell ${Math.round(cx)},${Math.round(cz)}` + (PAINT.tool && S.map && S.map.available && Math.round(cx) >= 0 && Math.round(cz) >= 0 && Math.round(cx) < 64 && Math.round(cz) < 64
+    S.mouseCell = [Math.round(cx), Math.round(cz)];
+    const evv = S.map && S.map.available && Math.round(cx) >= 0 && Math.round(cz) >= 0 && Math.round(cx) < 64 && Math.round(cz) < 64 ? eventAt(Math.round(cx), Math.round(cz)) : 0;
+    $('cellInfo').textContent = `cell ${Math.round(cx)},${Math.round(cz)}` + (evv ? ` ${(EVNAME[evv >> 4] || 'event ').trim()} ${evv & 15}` : '') + (S.map && S.map.available && Math.round(cx) >= 0 && Math.round(cz) >= 0 && Math.round(cx) < 64 && Math.round(cz) < 64
       ? `: ${(S.map.grids.terrain_names || {})[terrainAt(Math.round(cx), Math.round(cz))] || ''}, height ${cellHeight(Math.round(cx), Math.round(cz))}` : '');
     if (PAINT.tool === 'heights') { const old = S.cursorCell; S.cursorCell = [cx, cz]; if (!drag && (!old || Math.abs(old[0] - cx) > 0.5 || Math.abs(old[1] - cz) > 0.5)) drawMap(); }
   }
   if (!drag) return;
+  if (drag.mini) { miniAt(sx, sy); return; }
   if (drag.paint) { const [cx, cz] = imgToCell(...toImg(sx, sy)); paintAt(cx, cz, drag.erase); return; }
+  if (drag.rect) { drag.cur = imgToCell(...toImg(sx, sy)); drawMap(); return; }
   if (drag.pan) {
     S.view.px = drag.px - (e.clientX - drag.x) / S.view.zoom; S.view.py = drag.py - (e.clientY - drag.y) / S.view.zoom; drawMap();
   } else if (drag.slot) {
@@ -1231,6 +1321,7 @@ window.addEventListener('mousemove', (e) => {
   }
 });
 window.addEventListener('mouseup', () => {
+  if (drag && drag.rect) { const d = drag; drag = null; paintRect(d.rect, d.cur, d.erase); histCheck(); return; }
   if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   if (drag && (drag.slot || drag.chest) && drag.moved) inspector();
   drag = null;
@@ -1379,7 +1470,7 @@ async function openTemplate(bank, row) {
   S.dirty = false;
   renderHighlight();
   await reparse();
-  fitMap(); inspector();
+  fitMap(); inspector(); histReset();
   status(`${BANKS[bank]} scene ${row} (${t.x1}): read only, ${t.events} events outlined` + (t.battle ? '; click a slot to see its monster' : ''));
 }
 $('btnGame').onclick = async () => {
@@ -1413,6 +1504,176 @@ $('btnFromTemplate').onclick = async () => {
   await $('nBank').onchange();
   $('nBase').value = String(t.row);
 };
+
+// ---- story flags (build 79; tools/scenes/flagindex.py): names per bank (scenes/flags.json), every use, clashes
+const FG = { rep: null, edits: {} };
+const fgKey = (b, f) => `${b}:${f}`;
+const FG_BANKS = () => [[-1, 'shared'], [0, 'S3'], [1, 'S1'], [2, 'S2'], [3, 'PD'], [4, 'bank 4'], [5, 'bank 5']];
+async function openFlags() {
+  $('flagPop').classList.remove('hidden');
+  FG.rep = await api('/api/flagindex'); FG.edits = {};
+  $('fgBank').innerHTML = '<option value="all">all banks</option>' + FG_BANKS().filter(([b]) => b >= 0).map(([b, n]) => `<option value="${b}" ${S.bank === b ? 'selected' : ''}>${n}</option>`).join('');
+  $('fgNewBank').innerHTML = FG_BANKS().filter(([b]) => b >= 0).map(([b, n]) => `<option value="${b}" ${S.bank === b ? 'selected' : ''}>${n}</option>`).join('');
+  $('fgRanges').innerHTML = FG.rep.ranges.map(([a, z, k, t]) => `0x${a.toString(16).toUpperCase()}-0x${z.toString(16).toUpperCase()}: ${esc(t)}`).join('<br>')
+    + `<br>shared by every bank (campaign.json): ${FG.rep.shared.map(([a, z]) => a === z ? '0x' + a.toString(16).toUpperCase() : `0x${a.toString(16).toUpperCase()}-0x${z.toString(16).toUpperCase()}`).join(', ')}`
+    + '<br>Each bank has its own flag array, so the same number means something else in another bank. A named flag can be written by name in that bank\'s scripts (set flag NAME, if flag NAME:).';
+  renderFlags();
+}
+function fgFree(b, lo, hi) {
+  const used = new Set(FG.rep.flags.filter((e) => e.bank === b).map((e) => e.flag));
+  for (let f = lo; f <= hi; f++) if (!used.has(f)) return '0x' + f.toString(16).toUpperCase();
+  return 'none';
+}
+function renderFlags() {
+  const bank = $('fgBank').value, q = $('fgFind').value.trim().toLowerCase(), warnOnly = $('fgWarn').checked;
+  const bname = Object.fromEntries(FG_BANKS());
+  const rows = FG.rep.flags.filter((e) => (bank === 'all' || e.bank === +bank) && (!warnOnly || e.warnings.length)
+    && (!q || `0x${e.flag.toString(16)} ${e.name} ${e.note} ${e.uses.map((u) => u.scene + ' ' + u.where).join(' ')}`.toLowerCase().includes(q)));
+  $('fgRows').innerHTML = rows.map((e) => {
+    const k = fgKey(e.bank, e.flag), ed = FG.edits[k] || {};
+    return `<tr class="${e.shared ? 'shared' : ''}" data-k="${k}"><td>${bname[e.bank] || e.bank}</td><td class="mono">0x${e.flag.toString(16).toUpperCase().padStart(3, '0')}</td>
+      <td><input class="fgN" value="${esc(ed.name !== undefined ? ed.name : e.name)}" placeholder="NAME_IN_CAPS"></td>
+      <td><input class="fgT" value="${esc(ed.note !== undefined ? ed.note : e.note)}"></td>
+      <td class="uses">${e.uses.map((u) => `<a data-scene="${esc(u.scene)}" title="${esc(u.where)}">${esc(u.scene)}</a><span class="dim">${esc(u.where)}</span><br>`).join('') || '<span class="dim">not used yet</span>'}</td>
+      <td class="${e.warnings.length ? 'warn' : 'dim'}">${esc(e.warnings.join('; ') || e.range)}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="dim">No flags.</td></tr>';
+  for (const tr of $('fgRows').querySelectorAll('tr[data-k]')) {
+    const k = tr.dataset.k;
+    tr.querySelector('.fgN').oninput = (ev) => { (FG.edits[k] = FG.edits[k] || {}).name = ev.target.value.trim(); };
+    tr.querySelector('.fgT').oninput = (ev) => { (FG.edits[k] = FG.edits[k] || {}).note = ev.target.value; };
+  }
+  for (const a of $('fgRows').querySelectorAll('a[data-scene]')) a.onclick = () => {
+    const s = a.dataset.scene;
+    if (/\.json$/.test(s)) { status(`${s}: edit it in the repository (or the Monsters popup for banks)`); return; }
+    $('flagPop').classList.add('hidden'); openScene(s);
+  };
+  const b = bank === 'all' ? S.bank || 0 : +bank;
+  $('fgNext').textContent = `next free in ${bname[b]}: chest/barrel ${fgFree(b, 0xE00, 0xEFF)}, event ${fgFree(b, 0xF88, 0xFBF)}`;
+}
+$('btnFlags').onclick = () => openFlags().catch((e) => status(e.message, 'err'));
+$('fgClose').onclick = () => $('flagPop').classList.add('hidden');
+$('fgBank').onchange = renderFlags; $('fgFind').oninput = renderFlags; $('fgWarn').onchange = renderFlags;
+$('fgAdd').onclick = () => {
+  const b = +$('fgNewBank').value, f = parseNum($('fgNewFlag').value);
+  if (!(f >= 0 && f <= 0xFFF)) { status('a flag is 0..0xFFF', 'err'); return; }
+  if (!FG.rep.flags.some((e) => e.bank === b && e.flag === f)) FG.rep.flags.push({ bank: b, flag: f, name: '', note: '', range: '', shared: false, uses: [], warnings: [] });
+  FG.rep.flags.sort((x, y) => x.bank - y.bank || x.flag - y.flag);
+  $('fgBank').value = String(b); renderFlags();
+};
+$('fgSave').onclick = async () => {
+  const all = FG.rep.flags.map((e) => {
+    const ed = FG.edits[fgKey(e.bank, e.flag)] || {};
+    return { bank: e.bank, flag: '0x' + e.flag.toString(16), name: ed.name !== undefined ? ed.name : e.name, note: ed.note !== undefined ? ed.note : e.note };
+  }).filter((e) => e.bank >= 0 && (e.name || e.note));
+  try { FG.rep = await api('/api/flagnames', { flags: all }); FG.edits = {}; renderFlags(); status(`saved ${all.length} flag names (scenes/flags.json)`, 'ok'); scheduleParse(); }
+  catch (e) { status(e.message, 'err'); }
+};
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('flagPop').classList.contains('hidden')) $('flagPop').classList.add('hidden'); });
+
+// ---- the flag under the caret (build 79): its number, name and uses in the status line
+let caretFlagLast = '';
+async function caretFlag() {
+  const line = ($('code').value.split('\n')[caretLine() - 1] || '');
+  const m = line.match(/flag\s+([A-Za-z_][\w]*|0x[0-9a-f]+|\d+)/i);
+  if (!m || m[1] === caretFlagLast) { if (!m) caretFlagLast = ''; return; }
+  caretFlagLast = m[1];
+  if (!FG.rep) FG.rep = await api('/api/flagindex').catch(() => null);
+  if (!FG.rep) return;
+  const defs = (S.parse && S.parse.defines) || {};
+  const v = /^(0x[0-9a-f]+|\d+)$/i.test(m[1]) ? parseNum(m[1]) : defs[m[1]];
+  if (v === undefined) return;
+  const e = FG.rep.flags.find((x) => x.flag === v && (x.bank === S.bank || x.bank === -1));
+  const sh = FG.rep.shared.some(([a, z]) => a <= v && v <= z);
+  status(`flag 0x${v.toString(16).toUpperCase()}${e && e.name ? ' ' + e.name : ''}${sh ? ' (shared by every bank)' : ''}: `
+    + (e ? e.uses.map((u) => `${u.scene} ${u.where}`).join('; ') || 'no other uses' : 'no other uses') + (e && e.warnings.length ? ' !! ' + e.warnings.join('; ') : ''));
+}
+
+// ---- copy, paste, duplicate map objects (build 79): actors, chests, enemies; Ctrl+C / Ctrl+V (at the mouse) / Ctrl+D
+function selectedObject() {
+  if (S.selChest) { const ch = chestList().find((c) => (S.selChest.base !== undefined ? c.base === S.selChest.base : c.base === undefined && c.k === S.selChest.k)); if (ch) return { kind: 'chest', data: ch, x: ch.x, z: ch.z }; }
+  if (S.selSlot && S.battle) {
+    const { t, sl } = S.selSlot, m = slotMonster(t, sl), [x, y] = slotPos(t, sl);
+    if (sl.id < 0 || sl.id === 0x5B) return null;
+    const a = sl.added !== undefined ? JSON.parse(JSON.stringify(S.config.battle.add[sl.added])) : { table: t, monster: m.spec };
+    if (!a.monster) return null;
+    return { kind: 'enemy', data: a, x, z: y };
+  }
+  if (S.sel >= 0 && S.config.actors && S.config.actors[S.sel]) {
+    const a = S.config.actors[S.sel];
+    return { kind: 'actor', data: JSON.parse(JSON.stringify(a)), x: Math.round(fixedToCell(a.x)), z: Math.round(fixedToCell(a.z)) };
+  }
+  return null;
+}
+function pasteObject(clip, x, z) {
+  if (!clip || S.template) return;
+  if (clip.kind === 'chest') {
+    const c = { x, z, flag: nextFlag(), facing: clip.data.facing || '-z' };
+    if (clip.data.gold !== undefined) c.gold = parseNum(clip.data.gold); else if (clip.data.item !== undefined) c.item = '0x' + parseNum(clip.data.item).toString(16).toUpperCase();
+    if (clip.data.locked) c.locked = true;
+    S.config.chests = S.config.chests || []; S.config.chests.push(c);
+    S.selChest = { k: S.config.chests.length - 1 }; S.selSlot = null; S.sel = -1; chestsChanged();
+  } else if (clip.kind === 'enemy') {
+    if (!S.config.battle) { status('enemies paste into battle scenes', 'err'); return; }
+    const a = Object.assign({}, clip.data, { x, y: z });
+    const b = S.config.battle; b.add = b.add || [];
+    if (!slotTables().some((t) => t.table === parseNum(a.table))) a.table = slotTables()[0].table;
+    const bm = ((S.bankMons && S.bankMons.monsters) || []).find((m) => m.spec === a.monster);
+    if ((bm && bm.id === 0x5F) || a.flag !== undefined) a.flag = nextFlag();             // a barrel: its own broken flag
+    b.add.push(a); const k = b.add.length - 1;
+    S.selSlot = { t: parseNum(a.table), slot: 'add' + k, sl: { added: k, slot: 'add' + k } }; S.selChest = null; S.sel = -1;
+  } else if (clip.kind === 'actor') {
+    const a = Object.assign({}, clip.data); let n = 2; const base = a.name.replace(/\d+$/, '');
+    while ((S.config.actors || []).some((x) => x.name === base + n)) n++;
+    a.name = base + n; a.x = cellToFixed(x); a.z = cellToFixed(z);
+    S.config.actors = S.config.actors || []; S.config.actors.push(a); S.sel = S.config.actors.length - 1; S.selChest = null; S.selSlot = null;
+    scheduleParse();
+  }
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); inspector(); rebuildSchedule(); drawMap(); histCheck();
+  status(`pasted the ${clip.kind} at ${x},${z}`);
+}
+window.addEventListener('keydown', (e) => {
+  const typing = document.activeElement && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName);
+  if (typing || !(e.ctrlKey || e.metaKey) || S.template) return;
+  const k = e.key.toLowerCase();
+  if (k === 'c') { const o = selectedObject(); if (o) { S.clip = o; status(`copied the ${o.kind}: Ctrl+V pastes it where the mouse is`); e.preventDefault(); } }
+  else if (k === 'v' && S.clip) { e.preventDefault(); const [x, z] = S.mouseCell || [S.clip.x + 1, S.clip.z]; pasteObject(S.clip, x, z); }
+  else if (k === 'd') { const o = selectedObject(); if (o) { e.preventDefault(); pasteObject(o, Math.min(62, o.x + 1), o.z); } }
+});
+
+// ---- check all (build 79): problems across every scene (server project_check); a problem opens its scene
+$('btnCheckAll').onclick = async () => {
+  status('checking every scene ...');
+  const ps = await api('/api/check_all').catch((e) => { status(e.message, 'err'); return null; });
+  if (!ps) return;
+  const n = (lv) => ps.filter((p) => p.level === lv).length;
+  status(`check all: ${n('error')} errors, ${n('warning')} warnings`, n('error') ? 'err' : 'ok');
+  modal(`<h3>Check all: ${n('error')} errors, ${n('warning')} warnings</h3><div class="hits">${ps.map((p, k) =>
+    `<div class="hit" data-k="${k}"><b class="${p.level === 'error' ? 'err' : ''}">${p.level}</b> <b>${esc(p.scene)}</b>${p.line ? ` <span class="dim">line ${p.line}</span>` : ''}<br>${esc(p.message)}</div>`).join('')
+    || '<span class="dim">No problems found.</span>'}</div>`);
+  for (const el of document.querySelectorAll('.hit')) el.onclick = async () => {
+    const p = ps[+el.dataset.k]; if (!/^[a-z0-9_]+$/.test(p.scene)) return;
+    $('modal').classList.add('hidden');
+    if (S.name !== p.scene) await openScene(p.scene);
+    if (p.line) { document.querySelector('[data-rtab="script"]').click(); goLine(p.line); }
+  };
+};
+
+// ---- find in all scenes (build 79): scripts, texts, C sources and settings; a result opens the scene at the line
+$('findAll').addEventListener('keydown', async (e) => {
+  if (e.key !== 'Enter') return;
+  const q = $('findAll').value.trim(); if (!q) return;
+  const hits = await api('/api/search?q=' + encodeURIComponent(q)).catch(() => []);
+  modal(`<h3>"${esc(q)}" in the scenes: ${hits.length}${hits.length >= 300 ? '+' : ''}</h3><div class="hits">${hits.map((h, k) =>
+    `<div class="hit" data-k="${k}"><b>${esc(h.scene)}</b> <span class="dim">${esc(h.file)}:${h.line}</span><br><span class="mono">${esc(h.text)}</span></div>`).join('')
+    || '<span class="dim">Nothing found.</span>'}</div>`);
+  for (const el of document.querySelectorAll('.hit')) el.onclick = async () => {
+    const h = hits[+el.dataset.k]; $('modal').classList.add('hidden');
+    if (S.name !== h.scene) await openScene(h.scene);
+    if (/\.sfs$/.test(h.file)) { document.querySelector('[data-rtab="script"]').click(); goLine(h.line); }
+    else if (h.file === 'scene.json') document.querySelector('[data-rtab="cfg"]').click();
+    status(`${h.scene}: ${h.file} line ${h.line}`);
+  };
+});
 
 $('btnAddChest').onclick = () => {
   const [x, z] = S.lastCell || (S.base.entries[0] ? [Math.round(S.base.entries[0].x), Math.round(S.base.entries[0].z) - 2] : [32, 32]);
@@ -1644,7 +1905,7 @@ for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-rtab]')) x.classList.toggle('on', x === b);
   for (const t of ['script', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
 };
-for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels', 'layChests']) $(id).onchange = drawMap;
+for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels', 'layChests', 'layMini']) $(id).onchange = drawMap;
 $('paintTool').onchange = () => { PAINT.tool = $('paintTool').value; renderPaintBar(); drawMap(); };
 $('btnFit').onclick = fitMap;
 
@@ -1688,7 +1949,36 @@ code.addEventListener('keydown', (e) => {
     insertAtCaret('\n' + ind);
   }
 });
+// ---- undo / redo (build 79): every change to the scene's settings (scene.json: actors, arrival points, chests,
+// battle slots, map paint, settings) is a step; a drag or a paint stroke is one. The script has the text box's own.
+const HIST = { undo: [], redo: [], last: null, timer: null };
+function histButtons() { $('btnUndo').disabled = !HIST.undo.length; $('btnRedo').disabled = !HIST.redo.length; }
+function histReset() { HIST.undo = []; HIST.redo = []; HIST.last = S.config ? JSON.stringify(S.config) : null; histButtons(); }
+function histCheck(e) {                            // after a user action: a step if the settings changed
+  if (e && e.target === code) return;
+  clearTimeout(HIST.timer);
+  HIST.timer = setTimeout(() => {
+    if (!S.config || S.template) return;
+    const now = JSON.stringify(S.config);
+    if (HIST.last !== null && now !== HIST.last) { HIST.undo.push(HIST.last); if (HIST.undo.length > 300) HIST.undo.shift(); HIST.redo = []; }
+    HIST.last = now; histButtons();
+  }, 0);
+}
+function histApply(json) {
+  S.config = JSON.parse(json); HIST.last = json; S.dirty = true;
+  S.selSlot = null; S.selChest = null; S.selEntry = null; S.sel = -1;
+  $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  fillEntries(); renderPaintBar(); inspector(); scheduleParse(); renderSettings(); drawMap(); histButtons();
+}
+function undo() { if (!HIST.undo.length) return; HIST.redo.push(HIST.last); histApply(HIST.undo.pop()); status(`undone (${HIST.undo.length} more)`); }
+function redo() { if (!HIST.redo.length) return; HIST.undo.push(HIST.last); histApply(HIST.redo.pop()); status('redone'); }
+for (const ev of ['mouseup', 'change', 'click', 'drop']) window.addEventListener(ev, histCheck, true);
+$('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
+
 window.addEventListener('keydown', (e) => {
+  const typing = document.activeElement && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName);
+  if ((e.ctrlKey || e.metaKey) && !typing && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && !typing && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().catch((x) => status(x.message, 'err')); }
 });
 window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });

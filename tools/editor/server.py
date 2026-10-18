@@ -722,6 +722,138 @@ def bank_flags(bank):
     return {'used': {f'0x{f:X}': v for f, v in sorted(used.items())}, 'next': nxt}
 
 
+def search_scenes(q, limit=300):
+    """every line of the scenes' files (script, text, C sources, scene.json) that holds `q` (case-insensitive; a
+    number also matches its other spellings: 0xE00 / 3584)"""
+    q = (q or '').strip()
+    if not q: return []
+    alts = {q.lower()}
+    try:
+        v = int(q, 0); alts |= {f'0x{v:x}', f'0x{v:03x}', f'0x{v:04x}', str(v)}
+    except ValueError: pass
+    out = []
+    for d in sorted(os.listdir(SCENES)):
+        sd = os.path.join(SCENES, d)
+        if not os.path.exists(os.path.join(sd, 'scene.json')): continue
+        for fn in sorted(os.listdir(sd)):
+            if not fn.endswith(('.sfs', '.txt', '.c', '.h', '.json')): continue
+            for n, line in enumerate(open(os.path.join(sd, fn), encoding='utf-8', errors='replace').read().splitlines(), 1):
+                low = line.lower()
+                if any(a in low for a in alts):
+                    out.append({'scene': d, 'file': fn, 'line': n, 'text': line.strip()[:160]})
+                    if len(out) >= limit: return out
+    return out
+
+
+def project_check():
+    """problems across every scene (the editor's "Check all"): [{level, scene, line, message}]. Rules: script errors and
+    warnings; links and go-to targets that don't exist; mixed-bank scenes nothing leads to; flags a scene tests but nothing
+    sets; a character joining in two scenes of a bank; enemies, chests and barrels on no-entry cells or the map edge;
+    chests on another event cell"""
+    import flagindex
+    out = []
+    def add(level, scene, msg, line=None): out.append({'level': level, 'scene': scene, 'line': line, 'message': msg})
+    cam = json.load(open(CAMPAIGN_JSON, encoding='utf-8')) if os.path.exists(CAMPAIGN_JSON) else {}
+    portals = cam.get('portals', [])
+    scenes, compiled = {}, {}
+    for d in sorted(os.listdir(SCENES)):
+        p_ = os.path.join(SCENES, d, 'scene.json')
+        if not os.path.exists(p_): continue
+        cfg = json.load(open(p_, encoding='utf-8'))
+        if cfg.get('test') is None: pass
+        b = int(str(cfg.get('bank', 0)), 0)
+        nos = [int(str(r['scene']), 0) for r in cfg.get('rows', [])] or ([int(str(cfg['scene']), 0)] if 'scene' in cfg else [])
+        for n in nos: compiled[(b, n)] = d
+        scenes[d] = (cfg, b)
+    nrows = {}
+    def exists(b, sc):
+        if sc >= 0x1C0: return sc - 0x1C0 < len(portals)
+        if (b, sc) in compiled: return True
+        if b >= 4: return False
+        if b not in nrows:
+            try: nrows[b] = len(DISC.rows(b))
+            except Exception: nrows[b] = 0x1C0
+        return sc < nrows[b]
+    refs = {}                                        # (bank, scene) -> who leads there
+    def lead(b, sc, who): refs.setdefault((b, sc), []).append(who)
+    joins = {}
+    for d, (cfg, b) in scenes.items():
+        for l in cfg.get('links') or []:
+            t = l.get('to') or [None]
+            sc = int(str(t[0]), 0) if t[0] is not None else None
+            if sc is None: continue
+            lead(b, sc, d)
+            if not exists(b, sc): add('error', d, f'door {l.get("door")} leads to scene {sc} of bank {b}, which doesn\'t exist')
+        for r in cfg.get('rows') or []:
+            for l in r.get('links', []):
+                sc = int(str(l['to'][0]), 0); lead(b, sc, d)
+                if not exists(b, sc): add('error', d, f'row {r.get("scene")} door {l.get("door")} leads to scene {sc}, which doesn\'t exist')
+        sp = os.path.join(SCENES, d, cfg.get('script', 'script.sfs'))
+        if os.path.exists(sp):
+            try:
+                j = parse(d, cfg, open(sp, encoding='utf-8').read())
+            except Exception as ex:
+                add('error', d, f'the script could not be read: {ex}'); continue
+            for e in j.get('errors', []): add('error', d, e['message'], e['line'])
+            for w in j.get('warnings', []): add('warning', d, w['message'], w['line'])
+            def walk(steps):
+                for s in steps:
+                    if s.get('op') == 'goto' and s.get('scene') is not None:
+                        lead(b, s['scene'], d)
+                        if not exists(b, s['scene']): add('error', d, f'goes to scene {s["scene"]} of bank {b}, which doesn\'t exist', s.get('line'))
+                    if s.get('op') == 'join' and s.get('a'):
+                        a = s['a']; key = a.get('value') if isinstance(a, dict) else None
+                        if key is not None: joins.setdefault((b, key), []).append((d, a.get('name'), s.get('line')))
+                    for k in ('then', 'else', 'yes', 'no', 'steps'):
+                        if k in s: walk(s[k])
+            for ev in j.get('events', []): walk(ev.get('body', []))
+    for k, pt in enumerate(portals):
+        if pt.get('bank') is not None and pt.get('scene') is not None: lead(int(str(pt['bank']), 0), int(str(pt['scene']), 0), f'portal 0x{0x1C0 + k:X}')
+    for h in cam.get('handovers', []):
+        if 'go' in h: lead(int(str(h['go']['bank']), 0), int(str(h['go']['scene']), 0), 'campaign hand-over')
+    for b_, m in mixed_banks().items():
+        ng = (m['defn'].get('new_game') or {}).get('start')
+        if ng: lead(b_, int(str(ng[0]), 0), f'bank {b_} new game')
+    for (b, sc), d in sorted(compiled.items()):
+        if b >= 4 and not [w for w in refs.get((b, sc), []) if w != d]:
+            add('warning', d, f'nothing leads to bank {b} scene {sc} (no door, go to, portal or new game)')
+    for (b, ch), us in sorted(joins.items()):
+        if len({u[0] for u in us}) > 1:
+            add('warning', us[0][0], f'{us[0][1]} joins in more than one scene of bank {b}: ' + ', '.join(sorted({u[0] for u in us})))
+    for e in flagindex.report()['flags']:
+        ws = [u['where'] for u in e['uses']]
+        tested = [u for u in e['uses'] if 'tests it' in u['where'] or 'shown while' in u['where'] or 'needs it' in u['where'] or 'waits for it' in u['where']]
+        sets = [u for u in e['uses'] if 'sets it' in u['where'] or 'clears it' in u['where'] or u['where'].startswith(('chest', 'barrel', 'carried'))]
+        ours = e['bank'] >= 4 or (flagindex.range_of(e['flag']) or (0, 0, ''))[2] in ('free', 'chests', 'events')
+        if tested and not sets and ours and not e['shared']:
+            add('warning', tested[0]['scene'], f'flag 0x{e["flag"]:X} (bank {e["bank"]}) is tested but no scene sets it')
+        for w in e['warnings']: add('warning', (e['uses'] or [{'scene': 'flags'}])[0]['scene'], f'flag 0x{e["flag"]:X}: {w}')
+    for d, (cfg, b) in scenes.items():         # objects on cells the game blocks
+        bt, ch = cfg.get('battle') or {}, cfg.get('chests') or []
+        cells = [(int(str(a['x']), 0), int(str(a['y']), 0), f'added enemy {k} ({a.get("monster")})') for k, a in enumerate(bt.get('add', []))]
+        cells += [(int(str(v['x']), 0), int(str(v['y']), 0), f'slot {k}') for k, v in (bt.get('slots') or {}).items()
+                  if isinstance(v, dict) and 'x' in v and 'y' in v and not v.get('remove')]
+        cells += [(int(str(c['x']), 0), int(str(c['z']), 0), f'chest {k}') for k, c in enumerate(ch) if 'x' in c and 'z' in c and not c.get('remove')]
+        if not cells: continue
+        try:
+            mp = DISC.map_by_ref((cfg.get('row') or {})['mpd']) if (cfg.get('row') or {}).get('mpd') else DISC.map(int(str(cfg['base']), 0), room_bank(cfg))
+            g = mp['grids'] if mp and mp.get('available') else None
+        except Exception:
+            g = None
+        if not g: continue
+        ter = dict(((x, z), v) for z, row in enumerate(g['terrain']) for x, v in enumerate(row))
+        ev = g.get('field_event') or g.get('event')
+        for (x, z), v in ((tuple(map(int, k.split(','))), int(str(t), 0)) for k, t in ((cfg.get('map') or {}).get('terrain') or {}).items()):
+            ter[(x, z)] = v
+        for x, z, what in cells:
+            if not (0 < x < 63 and 0 < z < 63): add('error', d, f'{what} at {x},{z} is on the map edge (no entry)')
+            elif bt is not None and cfg.get('battle') is not None and ter.get((x, z)) == 0 and not what.startswith('chest'):
+                add('warning', d, f'{what} stands on a no-entry cell ({x},{z}: terrain 0)')
+            if what.startswith('chest') and ev and ev[z][x] and ev[z][x] >> 4 != 3:
+                add('warning', d, f'{what} at {x},{z} is on an event cell of the map (type {ev[z][x] >> 4}), which it replaces')
+    return out
+
+
 def list_scenes():
     out = []
     for d in sorted(os.listdir(SCENES)):
@@ -1018,7 +1150,8 @@ def parse(name, cfg, script):
     for a in cfg.get('actors', []):
         try: sprites[a['name']] = int(str(a.get('sprite', '0')), 0)
         except ValueError: sprites[a['name']] = None
-    sc = screenplay.parse(script or '', sprites, chars)
+    import flagindex
+    sc = screenplay.parse(script or '', sprites, chars, names=flagindex.names_for(int(str(cfg.get('bank', 0)), 0)))
     j = screenplay.to_json(sc)
     try:
         msgs, src = screenplay.c_source(sc)
@@ -1264,6 +1397,11 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, battle_info(int(m.group(2)), int(m.group(1))))
             if p == '/api/music': return self.send(200, music_list())
             if p == '/api/items': return self.send(200, item_list())
+            if p == '/api/search': return self.send(200, search_scenes(q.get('q', [''])[0]))
+            if p == '/api/check_all': return self.send(200, project_check())
+            if p == '/api/flagindex':                # every story flag the project uses, with names (flagindex.py)
+                import flagindex
+                return self.send(200, flagindex.report())
             m = re.fullmatch(r'/api/template/(\d)/(\d+)', p)
             if m: return self.send(200, template_info(int(m.group(2)), int(m.group(1))))
             m = re.fullmatch(r'/api/flags/(\d)', p)
@@ -1288,6 +1426,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             b = self.body()
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
+            if p == '/api/flagnames':                # scenes/flags.json from the Flags list
+                import flagindex
+                flagindex.save_registry(b.get('flags', []))
+                return self.send(200, flagindex.report())
             if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0)),
                                                               None if b.get('room') is None else int(b['room'])))
             if p == '/api/newbattle': return self.send(200, new_battle(b['name'], int(b['base']), int(b['bank']), int(b['room'])))

@@ -185,3 +185,21 @@ input[type=checkbox] { vertical-align: -2px; }
 #popFrame { flex: 1; border: 0; width: 100%; background: var(--bg); }
 body.template #code { color: #9fb0d0; }
 .tplbadge { background: #3a2f12; color: #e8c46a; border-radius: 4px; padding: 1px 6px; margin-left: 6px; font-size: 11px; }
+.paintbar .brushes { display: inline-flex; gap: 2px; margin-right: 8px; }
+.paintbar .br { padding: 2px 7px; font-size: 11px; }
+.paintbar .br.on { background: #2b3f72; color: #fff; border-color: #5e7fd0; }
+
+/* the Flags list (build 79) */
+.fgbody { flex: 1; overflow: auto; padding: 6px 10px; }
+.fgtab { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fgtab th { text-align: left; position: sticky; top: 0; background: var(--panel); padding: 4px; }
+.fgtab td { border-top: 1px solid #1e2740; padding: 3px 4px; vertical-align: top; }
+.fgtab td input { width: 100%; box-sizing: border-box; }
+.fgtab td.uses a { color: #8fb4ff; cursor: pointer; margin-right: 6px; white-space: nowrap; }
+.fgtab td.warn { color: #ffb3b3; }
+.fgtab tr.shared td:nth-child(2)::after { content: ' shared'; color: #e8c46a; font-size: 10px; }
+.fglegend { margin-bottom: 6px; font-size: 12px; }
+.fglegend div { padding: 4px 8px; color: #9fb0d0; }
+.hits { max-height: 60vh; overflow: auto; }
+.hit { padding: 5px 6px; border-top: 1px solid #1e2740; cursor: pointer; font-size: 12px; }
+.hit:hover { background: #18223d; }

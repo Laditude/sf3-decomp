@@ -1,0 +1,23 @@
+{
+  "_comment": "Story flag names per bank (tools/scenes/flagindex.py; the scene editor's Flags list). A script of the bank can use a name wherever a flag number goes.",
+  "flags": [
+    {
+      "bank": 4,
+      "flag": "0xE00",
+      "name": "MIXROOM_GOLD_CHEST",
+      "note": "test room: the 100-gold chest opened"
+    },
+    {
+      "bank": 4,
+      "flag": "0xE01",
+      "name": "MIXBATTLE_MILK_CHEST",
+      "note": "test battle 1: the Protect Milk chest opened"
+    },
+    {
+      "bank": 4,
+      "flag": "0xE02",
+      "name": "MIXBATTLE_BARREL",
+      "note": "test battle 1: the barrel broken"
+    }
+  ]
+}

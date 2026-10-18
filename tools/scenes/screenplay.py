@@ -88,11 +88,13 @@ def cell_fixed(v):
     return int(round((float(v) + 0.5) * CELL * 65536))
 
 
-def parse(text, scene_actors=(), chars=None, path='script.sfs'):
+def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
     """Script from screenplay text. scene_actors: scene.json actor names, or {name: sprite code}; chars:
-    {lower-case name: id} (S3 and roster characters). Problems go to script.errors / warnings as (line,
-    message)."""
+    {lower-case name: id} (S3 and roster characters); names: predefined names (the bank's named flags,
+    scenes/flags.json, tools/scenes/flagindex.py), as if the script defined them. Problems go to
+    script.errors / warnings as (line, message)."""
     sc = Script()
+    sc.defines.update(names or {})
     chars = chars or {}
     sprites = dict(scene_actors) if isinstance(scene_actors, dict) else {a: None for a in scene_actors}
     actors = {a.lower(): a for a in sprites}

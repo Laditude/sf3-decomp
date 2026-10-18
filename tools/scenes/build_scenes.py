@@ -131,8 +131,10 @@ def compile_script(sdir, cfg, x5):
     events into cfg (tools/scenes/screenplay.py)"""
     path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
     if not os.path.exists(path): return [], None
+    import flagindex                               # the bank's named flags (scenes/flags.json)
     sc = screenplay.parse(open(path, encoding='utf-8').read(),
-                          {a['name']: num(a['sprite']) for a in cfg.get('actors', [])}, character_names(x5))
+                          {a['name']: num(a['sprite']) for a in cfg.get('actors', [])}, character_names(x5),
+                          names=flagindex.names_for(num(cfg.get('bank', 0))))
     if sc.errors:
         raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path))
