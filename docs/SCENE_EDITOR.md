@@ -367,6 +367,9 @@ event warn_guards:                   # a named event; others `call warn_guards`
 
 ## Not yet / to check
 
+- What the game's own scenes do that compiled scenes can't yet (battle events, stepping and examine events,
+  movement scripts, names in lines, placed windows, colour fades, counters...), counted over all 576 game
+  scenes, with a suggested order: `docs/SCENE_GAPS.md`.
 - From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game (start
   flags, party, levels, items), a battle test straight into a battle with a chosen force, enemy AI and
   reinforcement overlays on battle maps, a command palette of snippets, a scene's gating flags on the campaign
