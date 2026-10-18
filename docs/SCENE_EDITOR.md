@@ -91,8 +91,9 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
   on a line with a flag, the status line shows its name and uses.
 - **Check all** (header): problems across every scene (script errors and warnings, doors and go-tos to scenes
   that don't exist, Gaiden scenes nothing leads to, flags tested but never set, a character joining in two
-  scenes of a bank, enemies or chests on no-entry cells or the map edge, chests over other event cells); a
-  problem opens its scene at the line.
+  scenes of a bank, enemies or chests on no-entry cells or the map edge, chests over other event cells, and a
+  mixed bank's battle keeping base monsters the bank doesn't hold, which stops the build: its "add ... to bank"
+  button adds the monster to the bank); a problem opens its scene at the line.
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 

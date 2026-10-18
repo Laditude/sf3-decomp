@@ -752,7 +752,8 @@ def project_check():
     chests on another event cell"""
     import flagindex
     out = []
-    def add(level, scene, msg, line=None): out.append({'level': level, 'scene': scene, 'line': line, 'message': msg})
+    def add(level, scene, msg, line=None, fix=None):
+        out.append(dict({'level': level, 'scene': scene, 'line': line, 'message': msg}, **({'fix': fix} if fix else {})))
     cam = json.load(open(CAMPAIGN_JSON, encoding='utf-8')) if os.path.exists(CAMPAIGN_JSON) else {}
     portals = cam.get('portals', [])
     scenes, compiled = {}, {}
@@ -828,6 +829,26 @@ def project_check():
         if tested and not sets and ours and not e['shared']:
             add('warning', tested[0]['scene'], f'flag 0x{e["flag"]:X} (bank {e["bank"]}) is tested but no scene sets it')
         for w in e['warnings']: add('warning', (e['uses'] or [{'scene': 'flags'}])[0]['scene'], f'flag 0x{e["flag"]:X}: {w}')
+    for d, (cfg, b) in scenes.items():         # a mixed bank's battle: every base monster it keeps must be in the bank
+        if cfg.get('battle') is None or b < 4: continue
+        try:
+            info = battle_info(int(str(cfg['base']), 0), room_bank(cfg)); rep = MONSTERS.bank_report(b)
+        except Exception as ex:
+            add('error', d, f'its battle could not be read: {ex}'); continue
+        have = {(m['tag'], m['src']) for m in rep.get('monsters', [])}
+        bt = cfg['battle']; swap = {int(str(k), 0) if re.fullmatch(r'0x[0-9a-fA-F]+|\d+', str(k)) else k for k in (bt.get('enemies') or {})}
+        slots = {str(k) for k in (bt.get('slots') or {})}
+        miss = {}
+        for t in info['tables']:
+            for sl in t['slots']:
+                if sl['id'] < 0 or sl['id'] in (0x5B, 0xB7, 0xBC) or sl['x'] == -1: continue
+                if f'{t["table"]}:{sl["slot"]}' in slots or sl['id'] in swap: continue
+                if (info['tag'], sl['id']) not in have: miss.setdefault(sl['id'], []).append(f'{t["table"]}:{sl["slot"]}')
+        names = {m['id']: m['name'] for m in MONSTERS.listing() if m['tag'] == info['tag']}
+        for mid, where in sorted(miss.items()):
+            add('error', d, f'the build stops: {info["tag"]} monster 0x{mid:X} ({names.get(mid, "?")}) in slots {", ".join(where)} is not in bank {b}: '
+                            'add it to the bank (Monsters) or replace it on the slots',
+                fix={'kind': 'bank_add', 'bank': b, 'spec': f'{info["tag"]}:0x{mid:X}', 'label': f'add {names.get(mid, "it")} to bank {b}'})
     for d, (cfg, b) in scenes.items():         # objects on cells the game blocks
         bt, ch = cfg.get('battle') or {}, cfg.get('chests') or []
         cells = [(int(str(a['x']), 0), int(str(a['y']), 0), f'added enemy {k} ({a.get("monster")})') for k, a in enumerate(bt.get('add', []))]
