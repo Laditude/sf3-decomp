@@ -804,6 +804,7 @@ def template_info(row, bank):
     r = DISC.row(row, bank)
     x1n, x1 = DISC.file(r['x1'], bank); x5n, x5d = DISC.file(r['x5'], bank)
     x5 = x5lib.X5(x5d, x5n)
+    x1n = DISC.room_name(row, bank) or x1n                # a ported scene by its own scenario's file name
     def clean(codes):
         t = x5lib.codes_to_text(codes)
         return re.sub(r'\{0002\}|\{0005\}', '', t.replace('{0003}', ' / ')).replace('\n', ' / ').strip(' /')
