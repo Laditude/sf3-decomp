@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""An outline of a game scene's events, for reading the game's own scenes as templates (the scene editor's
+"Game scenes"): each event (the start event, talk handlers, a battle's numbered slots) as the engine calls it
+makes, in order, with their constant arguments, and its dialogue lines as text.
+
+    python -I tools/scenes/outline.py SCENE.BIN [X5.BIN]
+
+    sys.path.insert(0, 'tools/scenes'); import outline
+    events = outline.outline(x1_bytes, strings=[text per message id], actor_name=lambda id: name)
+
+It reads the code in a straight line (it does not follow branches: both sides of an `if` appear one after the
+other, and loops once), keeps the values registers get from constants, and names calls through the engine's
+export stubs from docs/SCENE_API.md. Dialogue: scenes store the first message id in *(u32 *)0x06023B04 and each
+say call shows the current one and adds 1 (SCENE_API.md "Dialogue"). Scene files load at 0x0605E000; their
+header is 12-byte slots (code stubs or data pointers).
+"""
+import os, re, struct, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'sh2'))
+import scenedis                                    # api_names(), label(): SCENE_API.md's call names
+
+B = 0x0605E000
+MSG = 0x06023B04
+SAY = {'say', 'say_keep', 'say_face', 'say_face_keep', 'say_at', 'say_at_keep'}
+FIELD_SLOTS = {5: 'on enter (scene start)', 6: 'slot 6', 7: 'slot 7'}
+BATTLE_SLOTS = {4: 'battle init', 5: 'battle start', 6: 'before a unit\'s turn', 8: 'after every action', 9: 'victory',
+                10: 'defeat', 11: 'egress', 26: 'before deployment', 27: 'after deployment'}
+_NAMES = None
+
+
+def _names():
+    global _NAMES
+    if _NAMES is None: _NAMES = scenedis.api_names()
+    return _NAMES
+
+
+def _short(label):
+    """'X022.19 say / X012.19 ...' -> the first name ('say'), or the raw label"""
+    m = re.match(r'(?:X0\d\d|1ST)\.?\d*\s+([A-Za-z_]\w*)', label)
+    return m.group(1) if m else label
+
+
+def header(d):
+    """[(slot, 'code' | 'data', address)] of a scene file's header"""
+    out, k = [], 0
+    while 12 * k + 12 <= len(d):
+        w = struct.unpack_from('>III', d, 12 * k)
+        if w[0] == 0xD001402B: out.append((k, 'code', w[2]))
+        elif B <= w[0] < B + len(d): out.append((k, 'data', w[0]))
+        else: break
+        k += 1
+    return out
+
+
+def _fmt(v):
+    if v is None: return '?'
+    if v >= 0x06000000: return f'0x{v:08X}'
+    if v >= 0x10000 and not v & 0xFFF and v < 0x04000000: return f'{v / 65536:g}.0' if not v & 0xFFFF else f'{v / 65536:g}'   # 16.16
+    return str(v) if -10 < v < 10 else f'0x{v & 0xFFFFFFFF:X}' if v >= 0 else str(v)
+
+
+def function(d, start, strings=None, actor_name=None, msg0=None):
+    """(lines, local calls, msg at the end) for the function at `start`"""
+    names, direct = _names()
+    rd16 = lambda a: struct.unpack_from('>H', d, a - B)[0] if B <= a < B + len(d) - 1 else None
+    rd32 = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a < B + len(d) - 3 else None
+    reg, lines, calls = {}, [], []
+    msg = msg0
+    pc, maxt, steps, pending = start, start, 0, None
+    while B <= pc < B + len(d) - 1 and steps < 4000:
+        w = rd16(pc); steps += 1
+        hi, n, m, lo = w >> 12, (w >> 8) & 15, (w >> 4) & 15, w & 15
+        nxt = pc + 2
+        if hi == 0xE: reg[n] = (w & 0xFF) - (0x100 if w & 0x80 else 0)
+        elif hi == 0x9:
+            v = rd16(pc + 4 + 2 * (w & 0xFF)); reg[n] = None if v is None else v - (0x10000 if v & 0x8000 else 0)
+        elif hi == 0xD: reg[n] = rd32(((pc + 4) & ~3) + 4 * (w & 0xFF))
+        elif hi == 0x6 and lo == 3: reg[n] = reg.get(m)
+        elif hi == 0x7:
+            if reg.get(n) is not None: reg[n] = reg[n] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))
+        elif (hi == 0x2 and lo == 2 and reg.get(n) == MSG) or (hi == 0x1 and reg.get(n) is not None and reg[n] + 4 * lo == MSG):
+            msg = reg.get(m)                                         # mov.l Rm, @Rn / @(disp, Rn): the current message
+            if msg is not None: lines.append(f'MSG = 0x{msg:X}')
+        elif hi in (0x3, 0x6) or (hi == 0x4 and lo in (0, 1, 4, 5, 8, 9)) or (hi == 0x0 and lo in (0xC, 0xD, 0xE, 0x9, 0xA)):
+            reg[n] = None                                            # other writes to Rn: unknown
+        if (hi == 0x4 and lo == 0xB and m == 0) or hi == 0xB:       # jsr @Rn / bsr: the delay slot runs first
+            t = reg.get(n) if hi == 0x4 else pc + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0))
+            args = [reg.get(r) for r in (4, 5, 6, 7)]
+            dw = rd16(pc + 2)
+            if dw is not None:                                        # the delay slot's effect on the arguments
+                dh, dn, dm, dl = dw >> 12, (dw >> 8) & 15, (dw >> 4) & 15, dw & 15
+                if dh == 0xE and 4 <= dn <= 7: args[dn - 4] = (dw & 0xFF) - (0x100 if dw & 0x80 else 0)
+                elif dh == 0x6 and dl == 3 and 4 <= dn <= 7: args[dn - 4] = reg.get(dm)
+                elif dh == 0xD and 4 <= dn <= 7: args[dn - 4] = rd32(((pc + 6) & ~3) + 4 * (dw & 0xFF))
+                elif dh == 0x9 and 4 <= dn <= 7:
+                    v = rd16(pc + 6 + 2 * (dw & 0xFF)); args[dn - 4] = None if v is None else v - (0x10000 if v & 0x8000 else 0)
+            if t is None: lines.append('call (computed address)')
+            elif B <= t < B + len(d):
+                calls.append(t); lines.append(f'call sub_{t:08X}')
+            else:
+                lab = scenedis.label(t, names, direct) or f'0x{t:08X}'
+                nm = _short(lab)
+                shown = [a for a in args]
+                while shown and shown[-1] is None: shown.pop()
+                if nm in SAY:
+                    who = args[0]
+                    txt = strings[msg] if strings is not None and msg is not None and 0 <= msg < len(strings) else None
+                    who_n = actor_name(who) if actor_name and who is not None else (f'actor {who}' if who is not None else '?')
+                    lines.append(f'{who_n}: ' + (f'"{txt}"' if txt is not None else f'(message 0x{msg:X})' if msg is not None else '(message ?)'))
+                    if msg is not None: msg += 1
+                else:
+                    lines.append(f'{nm}(' + ', '.join(_fmt(a) for a in shown) + ')')
+            for r in range(8): reg[r] = None                        # r0-r7 don't survive a call
+            pc += 4; continue
+        if hi in (0x8,) and n in (0x9, 0xB, 0xD, 0xF):               # bt/bf(/s): forward targets extend the function
+            t = pc + 4 + 2 * ((w & 0xFF) - (0x100 if w & 0x80 else 0)); maxt = max(maxt, t)
+        elif hi == 0xA:                                             # bra
+            t = pc + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0)); maxt = max(maxt, t)
+            if pc >= maxt and t < pc: break
+        elif w == 0x000B:                                           # rts: the end once nothing jumps past it
+            if pc >= maxt: break
+        pc = nxt
+    return lines, calls, msg
+
+
+def outline(d, strings=None, actor_name=None, talk=True, battle=False):
+    """[{title, address, lines}] for the scene's events: its code header slots, its talk table's handlers and
+    the functions they call (each once)"""
+    hdr = header(d)
+    roots = []
+    labels = BATTLE_SLOTS if battle else FIELD_SLOTS
+    for k, kind, a in hdr:
+        if kind == 'code' and k in labels: roots.append((labels[k] + f' (header slot {k})', a))
+    if talk and not battle:
+        ta = next((a for k, kind, a in hdr if k == 1 and kind == 'data'), None) or struct.unpack_from('>I', d, 0x0C)[0]
+        o = ta - B
+        while 0 <= o <= len(d) - 12:
+            key, cond, act = struct.unpack_from('>IHxxI', d, o)
+            if key == 0xFFFF0000: break
+            if B <= act < B + len(d):
+                kind = (key >> 16) & 0xF
+                what = {0: f'talk to actor {key & 0xFFFF}', 1: f'door {key & 0xF}', 2: f'stepping on cell id {key & 0xF}',
+                        3: f'examine spot {key & 0xF}'}.get(kind, f'event key 0x{key:08X}')
+                roots.append((what + (f' (while flag 0x{cond:X} is clear)' if cond != 0xFFFF and cond < 0x1000 else
+                                      f' (while flag 0x{cond & 0xFFF:X} is set)' if cond != 0xFFFF else ''), act))
+            o += 12
+    out, seen, queue = [], set(), list(roots)
+    while queue and len(out) < 200:
+        title, a = queue.pop(0)
+        if a in seen or not (B <= a < B + len(d)): continue
+        seen.add(a)
+        lines, calls, _ = function(d, a, strings, actor_name)
+        out.append({'title': title, 'address': a, 'lines': lines})
+        queue += [(f'sub_{c:08X}', c) for c in calls if c not in seen]
+    return out
+
+
+def main():
+    d = open(sys.argv[1], 'rb').read()
+    strings = None
+    if len(sys.argv) > 2:
+        sys.path.insert(0, os.path.join(HERE, '..', 'text')); import x5lib
+        x5 = x5lib.X5(open(sys.argv[2], 'rb').read(), os.path.basename(sys.argv[2]))
+        strings = [x5lib.codes_to_text(s).replace('\n', ' / ') for s in x5.strings]
+    for ev in outline(d, strings, battle=os.path.basename(sys.argv[1]).upper().startswith('X1BTL')):
+        print(f'== {ev["title"]} ({ev["address"]:08X})')
+        for l in ev['lines']: print('   ' + l)
+
+
+if __name__ == '__main__':
+    main()

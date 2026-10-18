@@ -413,16 +413,24 @@ class Portraits:
         if c <= 59:
             k, o = 'ABC'[c // 20], 0x6000 + (c % 20) * 0x6000 + tier * 0x2000
             return (k, o) if o + 0x2000 <= len(self.files[k]) else (k, 0x6000 + (c % 20) * 0x6000)
+        # a roster character's, as the game picks it (patches/sf3x/ROSTER.md, src/sf3x.c sf3x_face_select): its
+        # `portrait` (per tier or the character's: FACE64M entry M<n>, or a party character's), else its look
+        # monster's status portrait (S3's X017 list), else one made from that monster's battle figure
         ch = self.ext.get(c)
         if not ch: return None
         tiers = ch.get('tiers') or []
-        src = (tiers[tier].get('portrait') if tier < len(tiers) else None) or ch.get('portrait')
+        t = tiers[tier] if tier < len(tiers) and isinstance(tiers[tier], dict) else {}
+        src = t.get('portrait') or ch.get('portrait')
         if src and re.fullmatch(r'M\d+', src): return 'M', int(src[1:]) * 0x2000
-        for nm in (src, ch.get('base')):                 # a party character's portrait, else the base's
-            if nm:
-                cid = DISC.names(DISC.row(78)['x5']).get(nm.lower())
-                if cid is not None and cid <= 59: return self.slot(cid, 0)
-        return None
+        if src:
+            cid = DISC.names(DISC.row(78)['x5']).get(src.lower())
+            if cid is not None and cid <= 59: return self.slot(cid, 0)
+        look = t.get('look') or ch.get('look_monster')
+        if look is None: return None
+        look = int(str(look), 0)
+        k = MONSTERS.portrait_index('S3', look)
+        if k is not None: return 'M', k * 0x2000
+        return 'made', look
 
     def png(self, c, tier):
         """cached PNG path of a portrait (WORK/editor_cache/portraits), or None"""
@@ -430,6 +438,10 @@ class Portraits:
         if os.path.exists(path): return path
         s = self.slot(c, tier)
         if not s: return None
+        if s[0] == 'made':                               # made from the look monster's figure, as the game does
+            f = MONSTERS.portrait_png('S3', s[1])
+            if f: shutil.copyfile(f, path)
+            return path if f else None
         from PIL import Image
         d = self.files[s[0]][s[1]:s[1] + 0x2000]
         px = struct.unpack('>4096H', d)
@@ -511,7 +523,7 @@ class Portraits:
                         'talk': bool(ch.get('dialogue_faces')),     # a dialogue portrait in the game (build 31)
                         'talkimg': [f'/face/{f}.png' if f is not None else None for f in (ch.get('dialogue_faces') or [])]})
         for e in out:
-            e['img'] = [f'/portrait/{e["id"]}/{t}.png' for t in range(e['tiers'])]
+            e['img'] = [f'/portrait/{e["id"]}/{t}.png?v=79' for t in range(e['tiers'])]   # v: the build-79 picking order
         return out
 
 
@@ -541,6 +553,7 @@ class Monsters:
         keys = ('id', 'name', 'level', 'hp', 'mp', 'sprite', 'model', 'music', 's3_special')
         return {tag: [dict({k: m.get(k) for k in keys}, map=bool('set' in m and m['set']['size'] > 32 or m['sheets']),
                            hud='hud' in m, carried='fid' in (m.get('model_file') or {}),
+                           portrait='own' if self.portrait_index(tag, m['id']) is not None else 'made' if 'hud' in m else None,
                            attack=bytes.fromhex(m['stats'])[4], defense=bytes.fromhex(m['stats'])[5],
                            agility=bytes.fromhex(m['stats'])[6], move=bytes.fromhex(m['stats'])[7])
                       for m in ms] for tag, ms in self.cat.items()}
@@ -564,6 +577,39 @@ class Monsters:
         if not fr: return None
         ml.png(f, fr)
         return f
+
+    def portrait_index(self, tag, i):
+        """the monster's status portrait in its scenario (FACE64M entry, through that scenario's X017 list), or None"""
+        self.load()
+        pg = self.__dict__.setdefault('_pg', {})
+        if tag not in pg: pg[tag] = {m: k for k, g in enumerate(self.monlib.portrait_groups(self.w, tag)) for m in g}
+        return pg[tag].get(i)
+
+    def portrait_png(self, tag, i):
+        """the monster's status portrait as a cached PNG: its own (FACE64M), else one made from its battle figure
+        as SF3X makes it (cart/facegen.c: a 32 x 32 window over the top of the figure, doubled, on a backdrop)"""
+        self.load()
+        f = os.path.join(cache_dir('monsters'), f'{tag}_{i:02X}_portrait.png')
+        if os.path.exists(f): return f
+        from PIL import Image
+        k = self.portrait_index(tag, i)
+        if k is not None:
+            d = self.monlib.portrait_face(self.w, tag, k)
+            if d:
+                px = struct.unpack('>4096H', d)
+                im = Image.new('RGB', (64, 64))
+                im.putdata([((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3) for v in px])
+                im.save(f); return f
+        h = self.png(tag, i, 'hud')
+        if not h: return None
+        fig = Image.open(h).convert('RGBA'); box = fig.getbbox()
+        if not box: return None
+        x0 = (box[0] + box[2]) // 2 - 16; y0 = box[1]
+        win = Image.new('RGBA', (32, 32)); win.paste(fig.crop((x0, y0, x0 + 32, y0 + 32)), (0, 0))
+        bg = Image.new('RGBA', (64, 64))
+        bg.putdata([(24 + y // 4, 32 + y // 3, 72 + y, 255) for y in range(64) for _ in range(64)])
+        bg.alpha_composite(win.resize((64, 64), Image.NEAREST))
+        bg.convert('RGB').save(f); return f
 
     def bank_report(self, bank):
         """a mixed bank's monsters with the ids and sprite indices the build gives them, or the build's error"""
@@ -749,6 +795,51 @@ def terrain_costs(x1):
                 v = struct.unpack_from('>I', x1, a)[0] - B
                 if 0 <= v and v + 224 <= len(x1): return [list(x1[v + 16 * t:v + 16 * t + 16]) for t in range(14)]
     return None
+
+
+def template_info(row, bank):
+    """a game scene to read as a template (the editor's "Game scenes"): its files, exits and an outline of its
+    events (tools/scenes/outline.py) as screenplay comments, its dialogue lines as text"""
+    import outline
+    r = DISC.row(row, bank)
+    x1n, x1 = DISC.file(r['x1'], bank); x5n, x5d = DISC.file(r['x5'], bank)
+    x5 = x5lib.X5(x5d, x5n)
+    def clean(codes):
+        t = x5lib.codes_to_text(codes)
+        return re.sub(r'\{0002\}|\{0005\}', '', t.replace('{0003}', ' / ')).replace('\n', ' / ').strip(' /')
+    strings = [clean(s) for s in x5.strings]
+    names = {v: k.title() for k, v in DISC.names(r['x5'], bank).items()}
+    base = DISC.base(row, bank)
+    labels = {a['id']: a['label'] for a in base['actors']}
+    def who(a):
+        if a == -1: return 'Narrator'
+        return names.get(a) or labels.get(a) or f'actor {a}'
+    battle = bool(r['chp'])
+    rl = lambda o: struct.unpack_from('>I', x1, o)[0]
+    exits = []
+    if len(x1) > 0x1C and B <= rl(0x18) < B + len(x1):
+        a, cur = rl(0x18) - B, None
+        while a + 4 <= len(x1):
+            w = rl(a); a += 4
+            if w & 0xFFFFFE00 == 0:
+                if w == 0x1FF: break
+                cur = w; continue
+            if cur == row:
+                g = (w >> 15) & 0xFFF
+                exits.append({'exit': (w >> 9) & 0x3F, 'scene': w & 0x1FF, 'entry': w >> 27, 'flag': None if g == 0xFFF else g})
+    evs = outline.outline(x1, strings, who, battle=battle)
+    tag = BANK_TAG.get(bank, f'bank {bank}')
+    out = [f'# {tag} scene {row}: {x1n} (text {x5n}), {"a battle (id 0x%X)" % r["chp"] if battle else "a room"}. Read only: a',
+           '# template to read. "New scene from this" starts a scene of your own on it.',
+           '# The events below are an outline read from the scene\'s code: its engine calls in order, with their',
+           '# constant arguments, and its lines as text; branches are not followed (both sides of an if follow',
+           '# each other). docs/SCENE_API.md explains the calls.', '#']
+    for e in exits:
+        out.append(f'# exit {e["exit"]} -> scene {e["scene"]} entry {e["entry"]}' + (f' (while flag 0x{e["flag"]:X})' if e['flag'] is not None else ''))
+    for ev in evs:
+        out += ['#', f'# == {ev["title"]}  ({ev["address"]:08X})'] + [f'#    {l}' for l in ev['lines']] + (['#    (nothing the outline can read)'] if not ev['lines'] else [])
+    return {'row': row, 'bank': bank, 'x1': x1n, 'x5': x5n, 'battle': battle, 'script': '\n'.join(out) + '\n',
+            'exits': exits, 'events': len(evs), 'location': r['location']}
 
 
 def music_list():
@@ -1120,14 +1211,17 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, [dict(pt, number=0x1C0 + k) for k, pt in enumerate(ps)])
             m = re.fullmatch(r'/api/mixbank/(\d)/report', p)
             if m: return self.send(200, MONSTERS.bank_report(int(m.group(1))))
-            m = re.fullmatch(r'/monster/(S1|S2|S3|PD)/(\d+)_(map|hud)\.png', p)
+            m = re.fullmatch(r'/monster/(S1|S2|S3|PD)/(\d+)_(map|hud|portrait)\.png', p)
             if m:
-                f = MONSTERS.png(m.group(1), int(m.group(2)), m.group(3))
+                f = (MONSTERS.portrait_png(m.group(1), int(m.group(2))) if m.group(3) == 'portrait'
+                     else MONSTERS.png(m.group(1), int(m.group(2)), m.group(3)))
                 return self.file(f) if f else self.send(404, {'error': 'no picture'})
             m = re.fullmatch(r'/api/battle/(\d)/(\d+)', p)
             if m: return self.send(200, battle_info(int(m.group(2)), int(m.group(1))))
             if p == '/api/music': return self.send(200, music_list())
             if p == '/api/items': return self.send(200, item_list())
+            m = re.fullmatch(r'/api/template/(\d)/(\d+)', p)
+            if m: return self.send(200, template_info(int(m.group(2)), int(m.group(1))))
             m = re.fullmatch(r'/api/flags/(\d)', p)
             if m: return self.send(200, bank_flags(int(m.group(1))))
             m = re.fullmatch(r'/api/scene/([a-z0-9_]+)', p)

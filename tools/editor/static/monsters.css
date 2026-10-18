@@ -13,3 +13,8 @@
 #bankForm summary { cursor: pointer; font-weight: 600; font-size: 12px; }
 #bankForm .nx { margin: 6px 0; padding: 4px; border: 1px solid var(--line); border-radius: 4px; }
 #bankForm .nx select { width: 95%; }
+
+/* status portraits (build 79): own, or made from the battle figure as the game makes it */
+.mcard .img img.portrait { width: 48px; height: 48px; image-rendering: pixelated; border: 1px solid #2a3350; }
+.mcard .img img.portrait.made { opacity: .75; border-style: dashed; }
+body.embed #top .brand, body.embed #top a.btnlink { display: none; }

@@ -16,7 +16,9 @@
   <button id="btnRun" class="accent" title="Rebuild the test image and play the scene in the emulator">Run in game</button>
   <a class="btnlink" href="/campaign" title="Every scene of every scenario and how they connect">Campaign map</a>
   <a class="btnlink" href="/maps" title="Every map of the four discs">Maps</a>
-  <a class="btnlink" href="/monsters" title="Every monster of the four discs; the mixed monster banks">Monsters</a>
+  <button id="btnMonsters" title="Every monster of the four discs; the mixed monster banks (Gaiden banks)">Monsters</button>
+  <button id="btnGame" title="Open a scene of the game itself, read only, as a template">Game scenes</button>
+  <button id="btnFromTemplate" class="accent" style="display:none" title="A new scene of your own on this game scene">New scene from this</button>
   <span id="status" class="status"></span>
 </header>
 
@@ -129,6 +131,9 @@
   <canvas id="tl"></canvas>
 </footer>
 
+<div id="popup" class="popup hidden"><div class="popbox">
+  <div class="pophead"><b>Monsters and monster banks</b><span class="spacer"></span><button id="popClose">Close</button></div>
+  <iframe id="popFrame" title="Monsters"></iframe></div></div>
 <div id="modal" class="modal hidden"><div class="modalbox"><div id="modalBody"></div><div class="modalbtns"><button id="modalOk" class="accent">OK</button><button id="modalCancel">Cancel</button></div></div></div>
 
 <script src="/static/editor.js"></script>

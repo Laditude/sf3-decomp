@@ -33,6 +33,7 @@ const specs = () => (M.defn ? M.defn.monsters || [] : []).map((x) => (typeof x =
 function inBank(tag, m) { return specs().some((s) => { const f = findSpec(s); return f && f.tag === tag && f.m.id === m.id; }); }
 
 async function load() {
+  if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');   // in the editor's popup
   M.cat = await api('/api/monsters');
   M.portals = await api('/api/portals');
   M.banks = await api('/api/mixbanks');
@@ -170,7 +171,9 @@ function render() {
   }, { root: g, rootMargin: '300px' });
   for (const m of (M.cat[M.tag] || []).filter(shown)) {
     const c = document.createElement('div'); c.className = 'mcard' + (inBank(M.tag, m) ? ' inbank' : '');
-    c.innerHTML = `<div class="img">${m.map ? `<img data-src="/monster/${M.tag}/${m.id}_map.png" title="map sprite" onerror="this.remove()">` : '<span>no map sprite</span>'}
+    c.innerHTML = `<div class="img">${m.portrait ? `<img data-src="/monster/${M.tag}/${m.id}_portrait.png" class="portrait ${m.portrait}" title="${m.portrait === 'own'
+        ? 'status portrait' : 'no status portrait in its scenario: the game makes this one from its battle figure'}" onerror="this.remove()">` : ''}
+        ${m.map ? `<img data-src="/monster/${M.tag}/${m.id}_map.png" title="map sprite" onerror="this.remove()">` : '<span>no map sprite</span>'}
         ${m.hud ? `<img data-src="/monster/${M.tag}/${m.id}_hud.png" title="HUD figure" onerror="this.remove()">` : ''}</div>
       <div class="t">${esc(m.name || '?')} <span class="dim">${hex(m.id)}</span>${m.s3_special ? '<span class="badge off" title="' + esc(m.s3_special) + '">S3 id</span>' : ''}${m.carried ? '<span class="badge room" title="its combat model is a file only its scenario has">own model</span>' : ''}</div>
       <div class="p">L${m.level} HP ${m.hp} MP ${m.mp} AT ${m.attack} DF ${m.defense} AG ${m.agility} MV ${m.move}</div>`;
