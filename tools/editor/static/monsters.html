@@ -12,14 +12,23 @@
 <body class="campaign">
 <header id="top">
   <div class="brand">SF3Sync <span>Monsters</span></div>
-  <span id="tagTabs" class="banktabs"></span>
-  <input id="find" placeholder="Find a monster (name or id)...">
-  <label><input type="checkbox" id="fSprite"> with a map sprite only</label>
+  <input id="find" placeholder="Find (name, id, spell, item)...">
+  <label>sort <select id="sortBy"><option value="name">name</option><option value="tag">scenario and id</option><option value="level">level</option>
+    <option value="hp">HP</option><option value="mp">MP</option><option value="attack">attack</option><option value="defense">defense</option>
+    <option value="agility">agility</option><option value="move">move</option><option value="luck">luck</option></select></label>
+  <button id="sortDir" title="Ascending / descending">&#9650;</button>
+  <span id="tagChips" class="chips"></span>
+  <label title="The PD and the scenarios share many monsters unchanged: show each once"><input type="checkbox" id="fDup" checked> hide identical copies</label>
+  <label><input type="checkbox" id="fSprite"> with a map sprite</label>
+  <label title="The discs' unused placeholder records (named ?)"><input type="checkbox" id="fNamed" checked> hide unnamed</label>
   <a class="btnlink" href="/">Scene editor</a><a class="btnlink" href="/maps">Maps</a><a class="btnlink" href="/campaign">Campaign map</a>
   <span id="status" class="status"></span>
 </header>
 <main id="cmain">
-  <div id="grid"></div>
+  <div id="gridcol">
+    <div id="traits" class="traitbar"></div>
+    <div id="grid"></div>
+  </div>
   <aside id="details" class="panel">
     <div class="pad">
       <div class="row1"><h3>Bank</h3><select id="bankPick"></select></div>

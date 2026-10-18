@@ -547,16 +547,59 @@ class Monsters:
             self.w = monlib.Work(WORK)
             self.cat = monlib.catalogue(self.w)
 
+    EFFECTIVE = {1: 'Sword', 2: 'Lance', 3: 'Axe', 4: 'Bow', 5: 'Magic', 6: 'Holy', 7: 'Demon', 8: 'Vandal'}
+    ELEMENTS = ('Earth', 'Fire', 'Ice', 'Spark', 'Wind', 'Light', 'Dark')
+    MOVES = ['Unknown', 'Normal', 'Centaur', 'Beast', 'Tank', 'Flying', 'Floating', 'Aquatic', 'Archer', 'Bowknight',
+             'Elf', 'Mage', 'Healer', 'type 13']
+
+    def traits(self):
+        """(item effective types {item: {type}}, item names, spell names, S3's four X013 creature lists {type: ids})"""
+        if getattr(self, '_traits', None): return self._traits
+        sys.path.insert(0, os.path.join(ROOT, 'tools', 'items')); import export_items, ast
+        rows, inames = export_items.sf3_items(WORK, None)[:2]
+        eff = {i: {r[0x0A], r[0x0C]} - {0} for i, r in rows.items()}
+        src = open(os.path.join(ROOT, 'patches', 'sf3x', 'build_sf3x.py'), encoding='utf-8').read()
+        node = next(n for n in ast.parse(src).body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'GAME_SPELLS')
+        spells = dict(enumerate(ast.literal_eval(node.value)))
+        sx = os.path.join(ROOT, 'patches', 'sf3x', 'spells_ext.json')
+        if os.path.exists(sx):
+            for e in json.load(open(sx, encoding='utf-8')).get('spells', []):
+                if e.get('name'): spells[int(str(e['id']), 0)] = e['name']
+        cats = dict(zip((6, 7, 8, 5), self.mixbank.s3_categories(self.w)))   # X013_CATS order: Holy, Demon, Vandal, Magic
+        self._traits = (eff, inames, spells, cats)
+        return self._traits
+
     def listing(self):
-        """{tag: [monster]} without the stat bytes"""
+        """[monster] of every scenario (each with its tag) without the stat bytes: stats, resistances, spells, held
+        items, movement type; what it is weak to as SF3Sync's engine decides (patches: docs/WEAPON_TYPES_AUDIT.md 1.3:
+        the weapon triangle from the effective types of the items it holds, bows against flyers, rods / ankhs / wands /
+        vandal weapons against the ids in X013's four lists, which every bank keys on the monster's own id) and the
+        bonus its own weapon gives"""
         self.load()
+        eff, inames, spells, cats = self.traits()
         keys = ('id', 'name', 'level', 'hp', 'mp', 'sprite', 'model', 'music', 's3_special')
-        return {tag: [dict({k: m.get(k) for k in keys}, map=bool('set' in m and m['set']['size'] > 32 or m['sheets']),
-                           hud='hud' in m, carried='fid' in (m.get('model_file') or {}),
-                           portrait='own' if self.portrait_index(tag, m['id']) is not None else 'made' if 'hud' in m else None,
-                           attack=bytes.fromhex(m['stats'])[4], defense=bytes.fromhex(m['stats'])[5],
-                           agility=bytes.fromhex(m['stats'])[6], move=bytes.fromhex(m['stats'])[7])
-                      for m in ms] for tag, ms in self.cat.items()}
+        beats = {1: 'Lance', 2: 'Axe', 3: 'Sword'}          # carrying a sword (type 1) makes it a lance's target...
+        out = []
+        for tag, ms in self.cat.items():
+            for m in ms:
+                r = bytes.fromhex(m['stats'])
+                items = [i for i in struct.unpack_from('>4H', r, 0x1C) if i]
+                own = set().union(*(eff.get(i, set()) for i in items)) if items else set()
+                weak = [beats[t] for t in sorted(own) if t in beats]
+                if r[0x41] in (5, 6): weak.append('Bow')
+                weak += [self.EFFECTIVE[t] for t in (5, 6, 7, 8) if m['id'] in cats[t]]
+                sp = [(r[0x14 + 2 * k], r[0x15 + 2 * k]) for k in range(3) if r[0x14 + 2 * k]]
+                out.append(dict({k: m.get(k) for k in keys}, tag=tag, map=bool('set' in m and m['set']['size'] > 32 or m['sheets']),
+                                hud='hud' in m, carried='fid' in (m.get('model_file') or {}),
+                                portrait='own' if self.portrait_index(tag, m['id']) is not None else 'made' if 'hud' in m else None,
+                                attack=r[4], defense=r[5], agility=r[6], move=r[7], luck=r[8],
+                                res=[b - 256 if b > 127 else b for b in r[0x0C:0x13]],
+                                spells=[[i, lv, spells.get(i, f'spell {i:#x}')] for i, lv in sp],
+                                items=[[i, inames.get(i) or f'item {i:#x}'] for i in items],
+                                movement=self.MOVES[r[0x41]] if r[0x41] < len(self.MOVES) else str(r[0x41]),
+                                weak=weak, bonus=[self.EFFECTIVE[t] for t in sorted(own) if t in self.EFFECTIVE],
+                                key=m['stats']))
+        return out
 
     def png(self, tag, i, kind):
         """a monster's map sprite (kind 'map') or HUD figure ('hud'), first frame, as a cached PNG"""

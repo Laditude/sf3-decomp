@@ -1358,7 +1358,10 @@ async function openTemplate(bank, row) {
   if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) return;
   status('loading the game scene ...');
   const t = await api(`/api/template/${bank}/${row}`);
-  if (!S.monNames) S.monNames = await api('/api/monsters').catch(() => ({}));
+  if (!S.monNames) {                                  // {tag: {id: monster}} from the one-list listing
+    const all = await api('/api/monsters').catch(() => []); S.monNames = {};
+    for (const m of all) (S.monNames[m.tag] = S.monNames[m.tag] || {})[m.id] = m;
+  }
   S.name = null; S.sel = -1; S.t = 0; S.playing = false;
   S.config = { scene: row, base: row, bank, test: true };
   if (t.battle) S.config.battle = {};

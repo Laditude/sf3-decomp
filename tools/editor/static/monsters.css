@@ -18,3 +18,22 @@
 .mcard .img img.portrait { width: 48px; height: 48px; image-rendering: pixelated; border: 1px solid #2a3350; }
 .mcard .img img.portrait.made { opacity: .75; border-style: dashed; }
 body.embed #top .brand, body.embed #top a.btnlink { display: none; }
+
+/* one list of every scenario's monsters (build 79): sort, scenario chips, trait filters */
+#gridcol { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; }
+#gridcol #grid { flex: 1; }
+.chips { display: inline-flex; gap: 3px; }
+.chip { padding: 2px 7px; border-radius: 10px; border: 1px solid #2a3350; background: #141b2e; color: #9fb0d0; cursor: pointer; font-size: 11px; user-select: none; }
+.chip.on { background: #2b3f72; color: #fff; border-color: #5e7fd0; }
+.traitbar { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid #1e2740; font-size: 11px; }
+.traitbar .grp { display: inline-flex; gap: 3px; align-items: center; }
+.traitbar .lab { color: #7f8db0; margin-right: 2px; }
+.mcard .tags { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 2px; }
+.mcard .tg { font-size: 9.5px; padding: 0 4px; border-radius: 3px; background: #1d2742; color: #a9b8dc; }
+.mcard .tg.weak { background: #4a1e24; color: #ffb3b3; }
+.mcard .tg.bonus { background: #1e3a2a; color: #a8f0c0; }
+.mcard .tg.spell { background: #2c2350; color: #d4c4ff; }
+.mcard .tg.scen { background: #3a2f12; color: #e8c46a; }
+#cmain { grid-template-columns: minmax(0, 1fr) 340px; }
+.traitbar .grp { flex-wrap: wrap; }
+#top { flex-wrap: wrap; }
