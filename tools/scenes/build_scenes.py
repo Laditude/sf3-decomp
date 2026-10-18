@@ -554,7 +554,8 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
                f'code at 0x{origin:08X}..0x{origin + len(blob):08X} ({len(blob)} bytes, {LIMIT - origin - len(blob)} free); '
                f'{len(new_actors) + len(char_actors)} actors ({", ".join(f"{k}={v}" for k, v in ids.items())}), '
                + (f'character sprites at 0x{chars[0]:06X} (variant {chars[1]}, {chars[2]} bytes), ' if chars else '')
-               + f'{len(cfg.get("talk", []))} talk entries, {len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)'
+               + f'{len(cfg.get("talk", []))} talk entries, ' + (f'{len(cfg["cells_plan"])} cell events, ' if cfg.get('cells_plan') else '')
+               + f'{len(msgs)} messages from 0x{first:X} ({len(x5data)} bytes)'
                + (f', {len(cfg["chests"])} chest edits' if cfg.get('chests') else ''))
     return row, bytes(x1), x5data, patches
 
@@ -576,39 +577,92 @@ RESERVE_OFF = 0x7F                  # a removed monster's group: a reserve no sc
 BARREL = 0x5F                       # X012 forces side 9; drawn as the map's mesh 3; slot +50: its broken flag
 BARREL_SLOT = bytes.fromhex('005f00160015000000000000000000ff000901ffffffffffffffffffffffffffffffffffff00ffff00ffff00ffff'
                             '000000000c70')   # S3's X1BTL312 table 4 slot 36: every S3 barrel's +10..+49 are these
-BARREL_C = r'''#include "sf3.h"
-/* battle header slot 8 (after every action; nonzero ends the battle): the battle's own, then each broken
- * barrel's flag (its placement slot +50, X012 export 44) set, so it stays broken (S3's X1BTL302 0x0605E2F0) */
-s32 scene_after_action(s32 a, s32 b, s32 c, s32 d)
-{
-    s32 r = ((s32 (*)(s32, s32, s32, s32))@ORIG@)(a, b, c, d), u, f;
-    for (u = 0x80; u <= 0xBB; u++) {
-        const u8 *rec = (const u8 *)CALLR1(X002(11), u);          /* unit record */
-        if (!rec || *(const s16 *)(rec + 0x82) > 0 || rec[0x78] != 0x5F) continue;
-        if ((f = CALLR1(0x06070210, u)) != 0) flag_set(f);      /* X012 export 44: the slot's +50 */
-    }
-    return r;
-}
-'''
 
 
-def compile_c(name, source, origin):
-    """a C source (against scenes/sdk/sf3.h) linked at `origin` -> (blob, {symbol: address})"""
-    tmp = tempfile.mkdtemp(prefix='sf3code_')
+BATTLE_ONCE = 0x360                 # flags 0x360-0x37E: a compiled battle's events that run once (no game battle
+                                    # uses them; 0x300-0x37F are cleared when a battle loads)
+SLOT_WORD = {6: 0x50, 8: 0x68, 9: 0x74, 10: 0x80}   # header slot k's target word (12 k + 8): before a turn, after an
+                                                    # action, victory, defeat
+
+
+def battle_script(sdir, cfg, x5, bank):
+    """a battle scene's script.sfs -> (hooks, C source, messages [(label, codes)]) or (None, None, []): its battle
+    events (on battle start, after each action, when X falls, on victory, on defeat) and named events"""
+    path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
+    if not os.path.exists(path): return None, None, []
+    import flagindex
+    sc = screenplay.parse(open(path, encoding='utf-8').read(), {}, character_names(x5), names=flagindex.names_for(bank))
+    if sc.errors: raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
+    bad = [e for e in sc.events if e['kind'] not in ('battle_start', 'after_action', 'unit_falls', 'victory', 'defeat', 'event')]
+    if bad: raise SystemExit(f'{path}: line {bad[0]["line"]}: a battle takes battle events (on battle start, after each '
+                             f'action, when NAME falls, on victory, on defeat) and named events, not {bad[0]["kind"]}')
+    msgs, src = screenplay.c_source(sc, path=os.path.basename(path), battle=True)
+    return screenplay.battle_hooks(sc), src, [(lab, message_codes(lines)) for lab, lines in msgs]
+
+
+def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin):
+    """the code a compiled battle adds (after its tables): its header slots 6 (before a unit's turn), 8 (after
+    every action), 9 (victory) and 10 (defeat) call the battle's own first, then the script's events (once a
+    battle: flags BATTLE_ONCE...), and slot 8 marks broken barrels. -> (blob, {slot: address}, [log])"""
+    hooks = hooks or {'start': None, 'after': None, 'victory': None, 'defeat': None, 'falls': []}
+    orig = {}
+    for k, o in SLOT_WORD.items():
+        if struct.unpack_from('>I', x1, 12 * k)[0] != 0xD001402B: raise SystemExit(f'{name}: header slot {k} is not code')
+        orig[k] = struct.unpack_from('>I', x1, o)[0]
+    fns = [f for f in (hooks['start'], hooks['after'], hooks['victory'], hooks['defeat']) if f] + [f for _, f in hooks['falls']]
+    if len(hooks['falls']) + 1 > 0x37F - BATTLE_ONCE: raise SystemExit(f'{name}: too many "when ... falls" events')
+    g = ['#include "sf3.h"', '#include "scene_gen.h"', 'typedef s32 (*slot_fn)(s32, s32, s32, s32);',
+         's32 sp_battle_result;                       /* [the battle is won / lost] */']
+    g += [f'extern void {f}(void);' for f in fns]
+    slots, log = {}, []
+    if hooks['start']:
+        g += ['s32 scene_turn(s32 a, s32 b, s32 c, s32 d)     /* slot 6: before a unit\'s turn */', '{',
+              f'    s32 r = ((slot_fn)0x{orig[6]:08X})(a, b, c, d);', '    if (r) return r;',
+              f'    if (!flag_test(0x{BATTLE_ONCE:X})) {{ flag_set(0x{BATTLE_ONCE:X}); {hooks["start"]}(); }}',
+              '    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
+        slots[6] = 'scene_turn'; log.append(f'on battle start (slot 6, flag {BATTLE_ONCE:#x})')
+    if hooks['after'] or hooks['falls'] or barrels:
+        g += ['s32 scene_after_action(s32 a, s32 b, s32 c, s32 d)   /* slot 8: after every action (nonzero ends) */', '{',
+              f'    s32 r = ((slot_fn)0x{orig[8]:08X})(a, b, c, d);']
+        if barrels:                               # each broken barrel's flag (its slot +50, X012 export 44): it stays
+            g += ['    { s32 u, f;                       /* broken, as X1BTL302 0x0605E2F0 does */',
+                  '      for (u = 0x80; u <= 0xBB; u++) {',
+                  '          const u8 *rec = (const u8 *)CALLR1(X002(11), u);',
+                  "          if (!rec || *(const s16 *)(rec + 0x82) > 0 || rec[0x78] != 0x5F) continue;",
+                  '          if ((f = CALLR1(0x06070210, u)) != 0) flag_set(f);', '      } }']
+            log.append('slot 8 marks broken barrels')
+        g.append('    if (r) return r;')
+        for k, (unit, f) in enumerate(hooks['falls']):
+            fl = BATTLE_ONCE + 1 + k
+            g.append(f'    if (!flag_test(0x{fl:X}) && unit_hp({unit}) <= 0) {{ flag_set(0x{fl:X}); {f}(); }}')
+            log.append(f'{f} (unit {unit}, flag {fl:#x})')
+        if hooks['after']: g.append(f'    {hooks["after"]}();'); log.append('after each action (slot 8)')
+        g += ['    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
+        slots[8] = 'scene_after_action'
+    for k, key, fn in ((9, 'victory', 'scene_victory'), (10, 'defeat', 'scene_defeat')):
+        if hooks[key]:
+            g += [f's32 {fn}(s32 a, s32 b, s32 c, s32 d)', '{', f'    {hooks[key]}();',
+                  f'    return ((slot_fn)0x{orig[k]:08X})(a, b, c, d);', '}']
+            slots[k] = fn; log.append(f'on {key} (slot {k})')
+    tmp = tempfile.mkdtemp(prefix='sf3battle_')
     try:
-        open(os.path.join(tmp, 'code.c'), 'w', encoding='utf-8').write(source)
+        open(os.path.join(tmp, 'scene_gen.h'), 'w').write('#pragma once\n' + ''.join(f'#define MSG_{lab} 0x{v:X}\n' for lab, v in msg_defs))
+        open(os.path.join(tmp, 'glue.c'), 'w', encoding='utf-8').write('\n'.join(g) + '\n')
+        srcs = [os.path.join(tmp, 'glue.c')]
+        if script_c:
+            open(os.path.join(tmp, 'script_gen.c'), 'w', encoding='utf-8').write(script_c); srcs.append(os.path.join(tmp, 'script_gen.c'))
         ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
         open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
         libgcc = run([tool('gcc'), '-m2', '-mb', '-print-libgcc-file-name']).strip()
         elf = os.path.join(tmp, 'code.elf')
-        run([tool('gcc')] + CFLAGS + ['-I', os.path.join(ROOT, 'scenes', 'sdk'), os.path.join(tmp, 'code.c'),
-                                      '-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
+        run([tool('gcc')] + CFLAGS + ['-I', os.path.join(ROOT, 'scenes', 'sdk'), '-I', tmp] + srcs
+            + ['-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
         run([tool('objcopy'), '-O', 'binary', '-j', '.text', elf, os.path.join(tmp, 'code.bin')])
         blob = open(os.path.join(tmp, 'code.bin'), 'rb').read()
-        syms = {p[2].lstrip('_'): int(p[0], 16) for p in (l.split() for l in run([tool('nm'), elf]).splitlines()) if len(p) == 3}
+        syms = {p_[2].lstrip('_'): int(p_[0], 16) for p_ in (l.split() for l in run([tool('nm'), elf]).splitlines()) if len(p_) == 3}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    return blob, syms
+    return blob, {k: syms[f] for k, f in slots.items()}, log
 
 
 def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, item_id=None):
@@ -735,12 +789,17 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
     # the scene's own tables and code go past the file and past the memory the battle uses beyond it (literals
     # pointing there: X1BTL301 writes its file end +0, +8, +0x10), else a warp table there was overwritten
     barrels = any('flag' in a_ for a_ in bt.get('add', []))
+    x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
+    hooks, script_c, smsgs = battle_script(sdir, cfg, x5, bank)
+    first = len(x5.strings)
+    if first + len(smsgs) > MSG_LIMIT: raise SystemExit(f'{name}: messages reach 0x{MSG_LIMIT:X} (the battle\'s bank has {MSG_LIMIT - first} free)')
+    code = bool(barrels or script_c)
     post = [v for v in (struct.unpack_from('>I', x1, i)[0] for i in range(0, len(x1) - 3, 2)) if B + len(x1) <= v < LIMIT]
     end = (len(x1) + 3) & ~3
     at = (max([B + len(x1)] + post) + 0x103) & ~3
-    need = len(wp) + (len(talk_table) * 12 + 12 if talk_table is not None else 0) + (0x100 if barrels else 0)
+    need = len(wp) + (len(talk_table) * 12 + 12 if talk_table is not None else 0) + (0x100 if code else 0)
     if at + need > LIMIT:
-        if talk_table is not None or barrels: raise SystemExit(f"{name}: no room past the battle's memory for its tables")
+        if talk_table is not None or code: raise SystemExit(f"{name}: no room past the battle's memory for its tables")
         at = B + end; rep.append(f'  note: {name}: the warp table sits where the battle may keep variables (no room past them)')
     x1 += bytes(at - B - len(x1)) + wp
     struct.pack_into('>I', x1, 0x18, at)
@@ -750,14 +809,17 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
         if B + len(x1) + len(tb) > LIMIT: raise SystemExit(f'{name}: no room for the talk table')
         struct.pack_into('>I', x1, 0x0C, B + len(x1)); log.append(f'talk table at {B + len(x1):#x} ({len(talk_table)} entries)')
         x1 += tb
-    if barrels:                                   # header slot 8 (after every action) also marks broken barrels,
-        orig = struct.unpack_from('>I', x1, 0x68)[0]   # as S3's barrel battles' own slot 8 does (X1BTL302 0x0605E2F0)
-        blob, syms = compile_c(name, BARREL_C.replace('@ORIG@', f'0x{orig:08X}'), B + len(x1))
-        if B + len(x1) + len(blob) > LIMIT: raise SystemExit(f'{name}: no room for the barrel code')
-        x1 += blob; struct.pack_into('>I', x1, 0x68, syms['scene_after_action'])
-        log.append(f'slot 8 marks broken barrels ({len(blob)} bytes at {syms["scene_after_action"]:#x})')
-    x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
-    x5data = x5lib.encode(bank_names([list(s) for s in x5.strings], mb.names()), x5.font_base, x5.font_kanji, check=False)
+    if code:                                      # the script's events and the barrels: header slots 6, 8, 9, 10
+        blob, slots_, clog = battle_code(name, x1, hooks, script_c, [(lab, first + i) for i, (lab, _) in enumerate(smsgs)],
+                                         barrels, B + len(x1))
+        if B + len(x1) + len(blob) > LIMIT: raise SystemExit(f'{name}: no room for its code ({len(blob)} bytes; '
+                                                             f'{LIMIT - B - len(x1)} free past the battle\'s memory)')
+        at_ = B + len(x1); x1 += blob
+        for k, a_ in slots_.items(): struct.pack_into('>I', x1, SLOT_WORD[k], a_)
+        log.append(f'code {len(blob)} bytes at {at_:#x} ({LIMIT - B - len(x1)} free): ' + ', '.join(clog))
+    strings = bank_names([list(s) for s in x5.strings], mb.names()) + [list(c) for _, c in smsgs]
+    if smsgs: log.append(f'{len(smsgs)} messages from 0x{first:X}')
+    x5data = x5lib.encode(strings, x5.font_base, x5.font_kanji, check=False)
     if len(x5data) > x5lib.X5_RAM_LIMIT: raise SystemExit(f'{name}: dialogue bank too big ({len(x5data)} bytes)')
     sheet = mb.sheet(src.read(row['chr']), base_tag, ids)
     if len(sheet) > 0x80000: raise SystemExit(f'{name}: sprite sheet {len(sheet)} bytes (512 KB at most, cart/banks.c CHR_MAX)')

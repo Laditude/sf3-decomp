@@ -16,7 +16,7 @@ chests and barrels, map painting, battle placements.
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| **Battle events** | of 124 battles: after every action 118, victory 91, before deployment 90, battle init 77, before a unit's turn 71, after deployment 70, egress 69, defeat 67, battle start 17 have code | Boss lines when the battle starts, reactions when a unit falls or is hurt, reinforcements, a changed victory condition, the scene after the win. A compiled battle keeps its base battle's own events and can't add or change any: the build doesn't compile a script for battle scenes. Needs events (`on battle start:`, `after each action:`, `when Boss falls:`, `on victory:`), unit conditions (alive, HP, where; `get_unit_record` 3,620 / 207) and changes (HP, moving units, showing hidden ones: `unit_recalc` 133 / 65, `unit_sync_grid` 101 / 31). |
+| ~~Battle events~~ | of 124 battles: after every action 118, victory 91, before deployment 90, battle init 77, before a unit's turn 71, after deployment 70, egress 69, defeat 67, battle start 17 have code | **Done (build 80):** `on battle start`, `after each action`, `when NAME falls`, `on victory`, `on defeat`, units by `cast NAME = unit N`, `if NAME is dead/alive`, `[the battle is won/lost]`. Still to do: reinforcements (showing hidden units), changing a unit's HP and stats (`get_unit_record` 3,620 / 207, `unit_recalc` 133 / 65), AI orders, a changed victory condition beyond ending the battle from an event. |
 | ~~Stepping on a cell~~ | 1,119 handlers | **Done (build 80):** `on step X,Z:`. |
 | ~~Examining a spot~~ | 176 handlers | **Done (build 80):** `examine X,Z:`. |
 
@@ -68,7 +68,7 @@ a new one.
 ## Suggested order
 
 1. ~~Cell events (stepping on a cell, examining a spot)~~: done in build 80.
-2. Battle events: the largest gap for battles (start, reactions, reinforcements, victory).
+2. ~~Battle events~~: done in build 80 (start, reactions, victory and defeat); reinforcements and changing units still to do.
 3. Names, items and numbers in lines; captions and placed windows; portraits without a message.
 4. Movement scripts and group placement.
 5. Colour fades and tints.

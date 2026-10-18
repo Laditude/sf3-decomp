@@ -126,6 +126,29 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Battle events (build 80)
+
+A battle scene (a mixed bank's) takes a script with battle events:
+- `on battle start:` before the first turn, once (the game's own intros run there too: X1BTL303's slot 6);
+- `after each action:` after every action (it opens a cutscene only when it shows something, so an event that
+  only tests and sets flags costs nothing on screen);
+- `when Boss falls:` after the action that brings the unit to 0 HP, once;
+- `on victory:` / `on defeat:` when the battle is won or lost, before the game moves on;
+- named events (`event NAME:`, `call NAME`) as in rooms.
+
+A unit gets a name with `cast Boss = unit 0x8A`: click a monster slot and press "Name it in the script" (the
+inspector and the map show each slot's unit: monster slots in table order from 0x80, a table's added monsters
+after its slots; a slot kept off the field keeps its number). Then `Boss: ...` lines, `[Boss walks to X,Z]`
+(the unit's battle cell follows), `[camera follows Boss]`, `if Boss is dead:` / `if Boss is alive:`; the force's
+characters and `Leader` by name as in rooms. `[the battle is won]` / `[the battle is lost]` end the battle from an
+event. The timeline plays a battle event with the units on their slots and the leader on the force's first place.
+
+The build hooks them into the battle's header slots 6, 8, 9 and 10, calling the battle's own function first,
+with flags 0x360-0x37E for "once" (no game battle uses them; the engine clears 0x300-0x37F when a battle loads),
+and appends the script's messages to the battle's dialogue bank. `scenes/test_mixbattle` has one of each
+(checked in Beetle: the intro before the first turn, Garosh's line after the action that followed his HP set to
+0, the victory line, then the move on to the next battle).
+
 ## Stepping and examine events (build 80)
 
 - `on step 12,8:` runs when the player steps on the cell (several cells: `on step 12,8 13,8:`), every time

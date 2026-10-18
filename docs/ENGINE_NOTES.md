@@ -625,6 +625,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Battle events from compiled scenes.** Header slot 6 (before a unit's turn, r4 = the
+  unit) may run a whole cutscene (cutscene begin, camera, messages, end): S3's X1BTL303 does its intro there,
+  guarded by flag 0x303. Slot 8 (after every action) runs after each action, including the AI's; a
+  nonzero return from 6 or 8 ends the battle with that result (1 won, 2 lost). Slot 9 runs at victory, 10 at
+  defeat. X022 is loaded in a battle only between cutscene begin and end (X002 slots 68/69), so an
+  after-action event must open its cutscene before any X022 call, waits included. Monster units are numbered
+  0x80 up in the order of the deployed tables' monster slots (a removed slot keeps its number; checked against
+  the units of test_mixbattle2: slots 1:12-1:25 = units 0x80-0x8D). Flags 0x360-0x37E are unused by every game
+  battle (static census of 168 battle outlines); 0x300-0x37F are cleared when a battle loads. X022 slot 96
+  (unit_sync_grid) puts a unit's battle cell where its actor stands after a cutscene walk.
 - (Beetle, 19 Oct 2026) **Step and examine events.** A talk entry {0x00020000 | id, flag, 0, handler} runs the
   handler (a void function) when the player steps on a cell of event type 2 with that id; {0x00030000 | id, ...}
   when they examine a type-3 cell (the field menu's INSPECT, facing it). The flag works as for doors and talks

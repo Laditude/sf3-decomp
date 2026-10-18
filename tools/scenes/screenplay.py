@@ -15,6 +15,12 @@ sources); the scene editor (tools/editor) shows the same parse as a timeline and
     examine 14,9:                    ... the player examines a cell (the field menu's INSPECT facing it)
                                      (both may end `if flag F:` / `if not flag F:`: only while it holds;
                                      a step event runs every time the cell is stepped on)
+    on battle start:                 battles: before the first turn (once a battle); after each action:
+    after each action:               after every action (it opens a cutscene only when it shows something);
+    when Boss falls:                 after the action that brings a unit to 0 HP (once); on victory: /
+    on victory:  /  on defeat:       on defeat: when the battle is won / lost. A unit: cast Boss = unit 0x8A
+                                     (the editor shows each enemy slot's unit); if Boss is dead: / alive:;
+                                     [the battle is won] / [the battle is lost] end it
 
 Event bodies are indented. Statements:
 
@@ -140,7 +146,7 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
             elif reserved(m.group(1)): err(n, f'define {reserved(m.group(1))}: choose another name')
             else: sc.defines[m.group(1)] = v
             i += 1; continue
-        m = re.fullmatch(r"cast\s+([A-Za-z][\w' -]*?)\s*=\s*(actor\s+)?(\S+)", st)
+        m = re.fullmatch(r"cast\s+([A-Za-z][\w' -]*?)\s*=\s*(actor\s+|unit\s+)?(\S+)", st)
         if m:
             v = num(m.group(3), sc.defines)
             if v is None: err(n, f'not a number: {m.group(3)}')
@@ -153,6 +159,14 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
         if not m:
             mm = re.fullmatch(r'event\s+([A-Za-z_]\w*)\s*:', st)
             if mm: m = ('event', None, mm.group(1))
+        if not m:                                   # battle events
+            if re.fullmatch(r'on\s+battle\s+start\s*:', st, re.I): m = ('battle_start', None, 'battle_start')
+            elif re.fullmatch(r'after\s+each\s+action\s*:', st, re.I): m = ('after_action', None, 'after_action')
+            elif re.fullmatch(r'on\s+victory\s*:', st, re.I): m = ('victory', None, 'on_victory')
+            elif re.fullmatch(r'on\s+defeat\s*:', st, re.I): m = ('defeat', None, 'on_defeat')
+            else:
+                mm = re.fullmatch(r'when\s+(.+?)\s+(?:falls|is\s+defeated|dies)\s*:', st, re.I)
+                if mm: m = ('unit_falls', mm.group(1), 'when_' + re.sub(r'\W', '_', mm.group(1).lower()) + '_falls')
         if not m:                                   # a cell event: on step X,Z ... / examine X,Z ... [if [not] flag F]
             mm = re.fullmatch(r'(on\s+step|step\s+on|on\s+examine|examine)\s+((?:-?\d+\s*,\s*-?\d+\s*)+?)'
                               r'(?:\s+if\s+(not\s+)?flag\s+(\S+?))?\s*:', st, re.I)
@@ -162,7 +176,8 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
                 m = (kind, {'cells': cells, 'not': bool(mm.group(3)), 'flag': mm.group(4)},
                      f'{kind}_{cells[0][0]}_{cells[0][1]}'.replace('-', 'm'))
         if not m:
-            err(n, f"expected 'on enter:', 'talk to NAME:', 'event NAME:', 'on step X,Z:', 'examine X,Z:', define or cast: {st}"); i += 1; continue
+            err(n, f"expected 'on enter:', 'talk to NAME:', 'event NAME:', 'on step X,Z:', 'examine X,Z:', 'on battle start:', "
+                   f"'after each action:', 'when NAME falls:', 'on victory:', 'on defeat:', define or cast: {st}"); i += 1; continue
         j = i + 1
         while j < len(lines) and (not lines[j][2] or lines[j][1] > 0): j += 1
         events.append((n, m, lines[i + 1:j]))
@@ -173,6 +188,8 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
             r = ref(who, n)
             if r and r.kind != 'scene': err(n, f"talk to '{who}': only scene.json actors can be talked to")
             ev['actor'] = r
+        if kind == 'unit_falls':                    # the unit: an actor (cast X = unit N), a character, the leader
+            ev['actor'] = ref(who, n)
         if kind in ('step', 'examine'):              # the cells and the condition (the talk entry's flag)
             ev['cells'] = [list(c) for c in who['cells']]
             for x_, z_ in who['cells']:
@@ -223,6 +240,10 @@ def block(lines, _base, sc, ref, err, warn):
         # ---- blocks ----
         m = re.fullmatch(r'if\s+(not\s+)?flag\s+(\S+?)\s*:', st, re.I)
         mc = re.fullmatch(r'if\s+\$\s*(.+?)\s*:', st)
+        mu = re.fullmatch(r'if\s+(.+?)\s+is\s+(dead|alive)\s*:', st, re.I)     # battles: a unit's HP
+        if mu and not m and not mc:
+            r_ = ref(mu.group(1), n)
+            mc = re.match(r'(.*)', f'unit_hp({r_.c() if r_ else "LEADER"}) {"<=" if mu.group(2).lower() == "dead" else ">"} 0')
         if m or mc:
             kids, j = children(i)
             s = {'line': n, 'op': 'if', 'then': block(kids, 0, sc, ref, err, warn), 'else': []}
@@ -316,7 +337,7 @@ def block(lines, _base, sc, ref, err, warn):
 # the emote balloons (X022 slot 95, icons 0-11; 12-15 repeat 0), seen in the game (scenes/test_emotes, 18 Oct 2026)
 EMOTES = {'surprise': 0, '!': 0, 'sword': 1, 'shield': 2, 'flag': 3, 'heart': 4, 'love': 4, 'silence': 5, '...': 5,
           'idea': 6, 'bulb': 6, 'question': 7, '?': 7, 'sweat': 8, 'drop': 8, 'anger': 9, 'angry': 10, 'blush': 11}
-QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out'}   # not shown: no cutscene start
+QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out', 'battle_end'}   # not shown: no cutscene start
 ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
          'nod', 'shake', 'vanish', 'wait'}
 XZ = r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)'
@@ -405,6 +426,8 @@ def direction(d, n, sc, ref, err):
     if re.fullmatch(r'camera\s+stops\s+shaking', d, re.I): return dict(s, op='camera_shake', amp=0)
     m = re.fullmatch(r'wait\s+(\S+)', d, re.I)
     if m: return dict(s, op='wait', frames=nm(m.group(1)))
+    m = re.fullmatch(r'the\s+battle\s+is\s+(won|lost)', d, re.I)
+    if m: return dict(s, op='battle_end', result=1 if m.group(1).lower() == 'won' else 2)
     if low in ('fade in', 'fade out', 'flash'): return dict(s, op=low.replace(' ', '_'))
     if low == 'complete save': return dict(s, op='complete_save')
     m = re.fullmatch(r'(music|sound)\s+(\S+)', d, re.I)
@@ -424,6 +447,10 @@ def direction(d, n, sc, ref, err):
 
 PRELUDE = r'''
 /* screenplay helpers */
+#ifndef SP_BATTLE
+#define SP_BATTLE 0
+#endif
+static void sp_sync(int a) { if (SP_BATTLE) CALL1(X022(96), a); }   /* battles: the unit's cell from its actor */
 static fixed sp_x(int a) { return *(volatile fixed *)(actor_get(a) + 12); }
 static fixed sp_z(int a) { return *(volatile fixed *)(actor_get(a) + 20); }
 static void sp_walk(int a, fixed x, fixed z, int run)
@@ -494,7 +521,10 @@ def reserved(name):
     return None
 
 
-def c_source(sc, msg_prefix='sp', path='script.sfs'):
+LAZY = {'on_enter', 'after_action'}              # events that open a cutscene only when they show something
+
+
+def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
     """(messages [(label, [text lines; '' = page break])], C source) for the script. Labels are
     <prefix>_<event>_<n>; the build defines MSG_<label>. #line directives point compiler errors at
     the script's lines."""
@@ -503,6 +533,8 @@ def c_source(sc, msg_prefix='sp', path='script.sfs'):
             '#include "sf3.h"', '#include "scene_gen.h"']
     out += [f'#define {k} 0x{v:X}' for k, v in sc.defines.items()]
     out.append(PRELUDE)
+    if battle: out[3:3] = ['#define SP_BATTLE 1']    # before the prelude: its helpers sync units' cells
+    if battle: out.append('extern s32 sp_battle_result;            /* [the battle is won / lost]: the slot returns it */')
     out += [f'static void {e["name"]}_body(int *cs);' for e in sc.events]
 
     def emit(steps, ev, depth, started):
@@ -513,8 +545,8 @@ def c_source(sc, msg_prefix='sp', path='script.sfs'):
             s = steps[k]
             out.append(f'#line {s["line"]} "{path}"')
             op = s['op']
-            vis = ('' if ev['kind'] != 'on_enter' or started or op in QUIET else
-                   f'{pad}if (!*cs) {{ *cs = 1; fade_in(); cutscene_begin(); }}')
+            vis = ('' if ev['kind'] not in LAZY or started or op in (QUIET - {'wait'} if battle else QUIET) else   # battles: X022 (waits) only in a cutscene
+                   f'{pad}if (!*cs) {{ *cs = 1; ' + ('fade_in(); ' if ev['kind'] == 'on_enter' else '') + 'cutscene_begin(); }')
             if vis: started = True
             if op == 'say':
                 # a run of messages by one speaker with the same options keeps the portrait up
@@ -567,9 +599,9 @@ def c_source(sc, msg_prefix='sp', path='script.sfs'):
 
     for e in sc.events:
         out.append(f'\nstatic void {e["name"]}_body(int *cs)\n{{\n    (void)cs;')
-        emit(e['body'], e, 1, e['kind'] != 'on_enter')
+        emit(e['body'], e, 1, e['kind'] not in LAZY)
         out.append('}')
-        if e['kind'] == 'on_enter':
+        if e['kind'] in LAZY:
             out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs); if (cs) cutscene_end(); }}')
         else:
             out.append(f'void {e["name"]}(void) {{ int cs = 1; cutscene_begin(); {e["name"]}_body(&cs); cutscene_end(); }}')
@@ -640,6 +672,7 @@ def start(s):
     if op == 'give': return [f'give_item(0x{s["item"]:X});']
     if op == 'flag': return [f'flag_{"set" if s["set"] else "clear"}(0x{s["flag"]:X});']
     if op == 'goto': return [f'goto_scene({s["scene"]}, {s["entry"]});']
+    if op == 'battle_end': return [f'sp_battle_result = {s["result"]};']
     return [f'/* {op} */']
 
 
@@ -647,7 +680,8 @@ def finish(s):
     """C that waits for a started step"""
     op, a = s['op'], s.get('a')
     A = a.c() if a else 'LEADER'
-    if op in ('walk', 'walk_by', 'walk_up'): return [f'sp_arrive({A}, {int(s["run"])});']
+    if op in ('walk', 'walk_by', 'walk_up'): return [f'sp_arrive({A}, {int(s["run"])});', f'sp_sync({A});']
+    if op == 'appear': return [f'sp_sync({A});']
     if op in ('nod', 'shake'): return [f'actor_wait_anim({A});', f'actor_set_anim({A}, ANIM_IDLE);']
     if op == 'jolt': return [f'actor_wait_script({A});']
     if op == 'hop': return ['wait_frames(20);']
@@ -703,6 +737,17 @@ def scene_hooks(sc):
     on = next((e['name'] for e in sc.events if e['kind'] == 'on_enter'), None)
     talks = [(e['actor'].value, e['name']) for e in sc.events if e['kind'] == 'talk' and e['actor']]
     return on, talks
+
+
+def battle_hooks(sc):
+    """a battle script's events: {start, after, victory, defeat: function or None, falls: [(unit C expression,
+    function)]} (build_scenes.build_battle hooks them into the battle's header slots 6, 8, 9 and 10)"""
+    out = {'start': None, 'after': None, 'victory': None, 'defeat': None, 'falls': []}
+    for e in sc.events:
+        k = {'battle_start': 'start', 'after_action': 'after', 'victory': 'victory', 'defeat': 'defeat'}.get(e['kind'])
+        if k: out[k] = e['name']
+        if e['kind'] == 'unit_falls' and e['actor']: out['falls'].append((e['actor'].c(), e['name']))
+    return out
 
 
 def cell_hooks(sc):
