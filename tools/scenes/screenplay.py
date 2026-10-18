@@ -46,7 +46,7 @@ Every event runs in a cutscene (begin/end added). In `on enter`, the scene isn't
 cutscene starts, with a fade-in, at the first thing shown, so a start event that shows nothing (a
 flag already set) leaves the scene as it was.
 """
-import re
+import os, re
 
 CELL = 32                                   # map units per cell (positions are 16.16: unit << 16)
 # angles (u16, 0x10000 = 360 degrees): 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (S3's arrival points
@@ -131,6 +131,7 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
         if m:
             v = num(m.group(2), sc.defines)
             if v is None: err(n, f'not a number: {m.group(2)}')
+            elif reserved(m.group(1)): err(n, f'define {reserved(m.group(1))}: choose another name')
             else: sc.defines[m.group(1)] = v
             i += 1; continue
         m = re.fullmatch(r"cast\s+([A-Za-z][\w' -]*?)\s*=\s*(actor\s+)?(\S+)", st)
@@ -408,6 +409,32 @@ static void sp_walk_up(int a, int b, int run)
     sp_walk(a, bx, bz, run);
 }
 '''
+
+
+C_WORDS = set('auto break case char const continue default do double else enum extern float for goto if inline int long '
+               'register restrict return short signed sizeof static struct switch typedef union unsigned void volatile '
+               'while asm'.split())
+RESERVED_PREFIXES = ('ACTOR_', 'MSG_', 'sp_', 'SF3X_', '__')     # the build's own names (scene_gen.h, the prelude)
+_reserved = None
+
+
+def reserved(name):
+    """why a define or flag name can't be used (it becomes '#define NAME' after sf3.h, before the generated code), or
+    None. Taken: C keywords, every word of scenes/sdk/sf3.h (LEADER, GOLD, MSG, NOBODY, PORTRAIT, flag_set...) and
+    of the prelude, and the build's prefixes ACTOR_, MSG_, sp_"""
+    global _reserved
+    if _reserved is None:
+        words = set(C_WORDS) | set(re.findall(r'[A-Za-z_]\w*', PRELUDE)) | {'TBL', 'cs'}
+        h = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'scenes', 'sdk', 'sf3.h')
+        if os.path.exists(h):
+            src = re.sub(r'/\*.*?\*/|//[^\n]*', ' ', open(h, encoding='utf-8').read(), flags=re.S)
+            words |= set(re.findall(r'[A-Za-z_]\w*', src))
+        _reserved = words
+    if name in C_WORDS: return f'{name} is a C keyword'
+    if name in _reserved: return f'{name} is already a name in the scene SDK (sf3.h)'
+    p = next((p for p in RESERVED_PREFIXES if name.startswith(p)), None)
+    if p: return f"{name}: names starting {p} are the build's own"
+    return None
 
 
 def c_source(sc, msg_prefix='sp', path='script.sfs'):

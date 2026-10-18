@@ -3,7 +3,9 @@
 
     python -I build_unified.py WORK OUT_IMAGE [--s3-src S3_SRC] [--test-roster] [--debug-patch DIR]
                                [--patches DIR] [--steps extract,xlate,retarget,port,scenes,music,sf3x,fixes,video,image]
-                               [--keep-videos] [--gaiden PORTAL]
+                               [--keep-videos] [--gaiden PORTAL] [--skip-scenes A,B]
+
+--skip-scenes A,B: build without these scene folders (unfinished scenes that would stop the build).
 
 --gaiden PORTAL: a Gaiden disc: New Game starts that new-game portal's story (a mixed bank's,
 campaign.json) at once, without Gabriel's scenario question (build_sf3x.py --only-choice).
@@ -71,6 +73,7 @@ def main():
     ap.add_argument('work'); ap.add_argument('image')
     ap.add_argument('--s3-src', default=x5lib.DISCS['S3']); ap.add_argument('--test-roster', action='store_true')
     ap.add_argument('--debug-patch'); ap.add_argument('--steps', default='')
+    ap.add_argument('--skip-scenes', help='scene folders the scenes step leaves out (comma-separated)')
     ap.add_argument('--gaiden', help='a Gaiden disc: New Game starts this new-game portal (campaign.json) at once')
     ap.add_argument('--keep-videos', action='store_true', help="S3's own movies (no placeholders)")
     ap.add_argument('--stha', default=os.path.join(ROOT, '..', 'Shining the Holy Ark (USA).bin'),
@@ -110,7 +113,7 @@ def main():
     if 'scenes' in force or 'port' in force or not os.path.exists(os.path.join(out, 'scenes.json')):
         run([os.path.join(HERE, 'scenes', 'build_scenes.py'), out, '--base-count', str(base)]
             + sum((['--port', os.path.join(o, 'scenes.json')] for o in outs), [])    # ported maps by row
-            + ([] if a.test_roster else ['--no-test']))
+            + ([] if a.test_roster else ['--no-test']) + (['--skip', a.skip_scenes] if a.skip_scenes else []))
     outs.append(out)
     base += sum(1 for f in os.listdir(os.path.join(out, 'mod')) if not f.upper().endswith('.DFR'))   # files only
     # Shining the Holy Ark's music (tools/music/stha.py), when the player has the disc: its files sort

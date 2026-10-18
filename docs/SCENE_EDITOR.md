@@ -11,6 +11,12 @@ It opens http://localhost:8723 in the browser; keep its window open while editin
 while it runs, it just opens the page. Python with PIL (run it without `-I`: PIL is in the user site).
 The server reads base rooms from your Scenario 3 disc (`tools/text/x5lib.py DISCS`) and keeps map
 renders and preview frames under `WORK/editor_cache` (game data never goes in the repo).
+It answers only pages opened as http://localhost (or 127.0.0.1): a request naming another host is refused, and
+a change (POST) must come from its own pages with a JSON body. A scene's file names (`script`, `text`, `sources`)
+are plain names in its folder.
+
+The build can leave out unfinished scenes that would stop it: `tools/build_unified.py ... --skip-scenes a,b`
+(`build_scenes.py --skip a,b`).
 
 ## The page
 
@@ -79,7 +85,10 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
 - **Brushes** for the painters: pen, 3x3, box (drag a rectangle) and fill (the connected cells showing the same
   value); Ctrl+click picks what a cell has (terrain, texture, event, corner height) for every painter.
 - **Copy, paste, duplicate** map objects: Ctrl+C on a selected actor, chest or enemy, Ctrl+V pastes it under
-  the mouse, Ctrl+D duplicates it beside itself (chests and barrels get the next free flag).
+  the mouse, Ctrl+D duplicates it beside itself (chests and barrels get the next free flag). A character
+  (sprite 0-59) can't be pasted: the actor id is the character's, so a scene shows each character once.
+  The shortcuts leave text selected on the page to the browser's copy, and do nothing while a popup is open.
+  A click on an empty part of the map (no drag) drops the selection.
 - **Minimap** (bottom right of the map; the "minimap" box hides it): the whole map with the view's frame;
   click or drag it to move. The readout above the map shows the cell under the mouse, its event, terrain and
   height.
@@ -88,12 +97,19 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
   ranges), what its range is for, warnings (an engine range, S3's own chests, two chests on one flag), the
   next free numbers, and a name and note for any flag (`scenes/flags.json`). A named flag can be written by
   name in that bank's scripts (`[set flag MIXROOM_GOLD_CHEST]`, `if flag MIXROOM_GOLD_CHEST:`). With the caret
-  on a line with a flag, the status line shows its name and uses.
+  on a line with a flag, the status line shows its name and uses. A name can't be a word the scene SDK
+  already uses (`LEADER`, `GOLD`, `MSG`, `NOBODY`, `PORTRAIT`, `flag_set`..., any word of `scenes/sdk/sf3.h`
+  or the compiled prelude), a C keyword, or start with the build's own prefixes `ACTOR_`, `MSG_`, `sp_`:
+  every name becomes `#define NAME` in the C. A script's `define` follows the same rule.
 - **Check all** (header): problems across every scene (script errors and warnings, doors and go-tos to scenes
   that don't exist, Gaiden scenes nothing leads to, flags tested but never set, a character joining in two
   scenes of a bank, enemies or chests on no-entry cells or the map edge, chests over other event cells, and a
   mixed bank's battle keeping base monsters the bank doesn't hold, which stops the build: its "add ... to bank"
-  button adds the monster to the bank); a problem opens its scene at the line.
+  button adds the monster to the bank, or, when the bank already has a monster of that name from another
+  scenario (S3's barrel for S2's), "use the bank's ..." maps it in the scene's `"enemies"`); a problem opens
+  its scene at the line. It checks what the build checks: every monster slot (reserves too), `"enemies"` by
+  number or name, a slot counted as replaced only with a `monster` or `remove`; a chest on another event cell
+  is an error (the build stops) unless the cell is its own or a moved base chest's.
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
@@ -105,14 +121,18 @@ renders and preview frames under `WORK/editor_cache` (game data never goes in th
   conditions, then each event (scene start, talk and examine handlers, a battle's numbered slots, the
   functions they call) as the engine calls it makes, with constant arguments and its lines as text
   ("Narrator: ..."). The outline reads the code in a straight line, so both sides of an `if` follow each
-  other. **New scene from this** opens New scene on it (a battle as a mixed bank's battle).
+  other; it skips the literal pool after an unconditional jump, and outlines code that nothing in the header
+  or talk table reaches (tasks, callbacks, table entries: "code at 0x...") under its own heading. A game
+  scene is read only: its script takes no typing, drops or inserted cells, its settings show locked.
+  **New scene from this** opens New scene on it (a battle as a mixed bank's battle).
 - **Monsters** (header, or "Monsters of the bank..." on a battle slot) opens the Monsters page as a popup
   over the editor; closing it reloads the battle's bank monsters.
 - **Portraits**: a monster card shows the monster's status portrait (its scenario's FACE64M through its
   X017 list), or the one the game makes from its battle figure (dashed) when it has none. Roster
   characters in the cast take theirs as the game does (patches/sf3x/ROSTER.md): their `portrait`, else
-  their look monster's status portrait, else one made from that monster's figure (before, the editor
-  showed the base character's). 15 roster characters now carry the portraits S3's own status table names
+  their `face`, else their look monster's status portrait, else one made from that monster's figure, else
+  (no look monster) their base character's, in the build's order (a later tier keeps tier 0's look unless it
+  names its own; `"look": "base"` means none). The cast's pictures renew when characters_ext.json changes. 15 roster characters now carry the portraits S3's own status table names
   for them (Kudan, Fiale, Dessheren, Basanda, Goriate, Defenda, the three Yashas, Stella, Braff, Melinda,
   Domaric, Shiraf, Arrawnt). Abdark's own portrait is only on the Scenario 1 disc (FACE64M entry 20), which
   the game can't show for a roster character yet.

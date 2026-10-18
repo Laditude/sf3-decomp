@@ -58,7 +58,7 @@ async function loadScenes(pick) {
 }
 
 async function openScene(name) {
-  if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) { $('scenePick').value = S.name; return; }
+  if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) { $('scenePick').value = S.name; return false; }
   status('loading ' + name + ' ...');
   const sc = await api('/api/scene/' + name);
   setTemplateUI(null);
@@ -92,6 +92,7 @@ async function openScene(name) {
   inspector(); renderPaintBar(); histReset();
   status(`${name}: ${bankLabel(S.bank)} scene ${S.config.scene} on ${S.bank >= 4 ? BANKS[S.roomBank] + ' ' : ''}row ${S.config.base} (${S.base.x1})`
          + (S.battle ? ` - battle ${S.battle.battle_id.toString(16)}; click a monster slot to replace its monster` : ''));
+  return true;
 }
 
 // the scene's map: its row "mpd" override (a file id, or 'bankN:row'), else its room's
@@ -277,6 +278,7 @@ function setCode(text) {
 }
 
 function insertAtCaret(s) {
+  if (S.template) return;
   const c = $('code'); const a = c.selectionStart, b = c.selectionEnd;
   replaceRange(a, b, s);
   c.setSelectionRange(a + s.length, a + s.length);
@@ -662,10 +664,11 @@ function drawMinimap(c, W, H) {
   c.strokeRect(r.x + S.view.px * r.s, r.y + S.view.py * r.s, W / S.view.zoom * r.s, H / S.view.zoom * r.s);
   c.restore();
 }
-function miniAt(sx, sy) {
+function miniAt(sx, sy, test) {     // test: only whether (sx, sy) is on the minimap
   if (!$('layMini').checked || !S.base) return false;
   const r = miniRect(map.clientWidth, map.clientHeight);
   if (sx < r.x || sy < r.y || sx > r.x + r.w || sy > r.y + r.h) return false;
+  if (test) return true;
   S.view.px = (sx - r.x) / r.s - map.clientWidth / S.view.zoom / 2; S.view.py = (sy - r.y) / r.s - map.clientHeight / S.view.zoom / 2;
   drawMap(); return true;
 }
@@ -824,10 +827,14 @@ async function loadTextures() {
   if (!S.map || !S.map.key) return null;
   if (S.tex && S.tex.key === S.map.key) return S.tex;
   const t = await api('/api/maptex/' + S.map.key).catch(() => ({ available: false })); t.key = S.map.key;
+  if (PAINT.tex !== null && !(t.available && (t.ids || []).includes(PAINT.tex))) PAINT.tex = null;
   if (t.available && t.ids && t.ids.length) { t.img = new Image(); t.img.onload = () => { renderPaintBar(); drawMap(); }; t.img.src = t.atlas; }
   S.tex = t; return t;
 }
-function tileAt(x, z) { const v = editOf('tiles', x, z); return v !== undefined ? v : baseGrid().tiles[z][x]; }
+function tileAt(x, z) {
+  const v = editOf('tiles', x, z); if (v !== undefined) return v;
+  const g = baseGrid(); return g && g.tiles && g.tiles[z] ? g.tiles[z][x] : 0xFF;
+}
 function drawTile(c, x, z, w, ppc) {           // as tools/mpd/mpd_render.py draws tiles: rotation, then the flips
   const id = w & 0xFF, k = S.tex && S.tex.ids ? S.tex.ids.indexOf(id) : -1, [sx, sy] = cellScreen(x, z);
   if (id === 0xFF || k < 0 || !S.tex.img || !S.tex.img.complete) { c.fillStyle = 'rgba(0,0,0,.8)'; c.fillRect(sx - ppc / 2, sy - ppc / 2, ppc, ppc); return; }
@@ -1281,7 +1288,7 @@ map.addEventListener('mousedown', (e) => {
   S.selEntry = null;
   if (k) { S.who = k; S.sel = i; inspector(); }
   if (i >= 0 && !S.template) drag = { actor: i };
-  else drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py };
+  else drag = { pan: true, x: e.clientX, y: e.clientY, px: S.view.px, py: S.view.py, empty: !k && i < 0 };
   drawMap();
 });
 window.addEventListener('mousemove', (e) => {
@@ -1299,6 +1306,7 @@ window.addEventListener('mousemove', (e) => {
   if (drag.paint) { const [cx, cz] = imgToCell(...toImg(sx, sy)); paintAt(cx, cz, drag.erase); return; }
   if (drag.rect) { drag.cur = imgToCell(...toImg(sx, sy)); drawMap(); return; }
   if (drag.pan) {
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3) drag.panned = true;
     S.view.px = drag.px - (e.clientX - drag.x) / S.view.zoom; S.view.py = drag.py - (e.clientY - drag.y) / S.view.zoom; drawMap();
   } else if (drag.slot) {
     const [cx, cz] = imgToCell(...toImg(sx, sy));
@@ -1324,10 +1332,12 @@ window.addEventListener('mouseup', () => {
   if (drag && drag.rect) { const d = drag; drag = null; paintRect(d.rect, d.cur, d.erase); histCheck(); return; }
   if (drag && drag.moved) $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   if (drag && (drag.slot || drag.chest) && drag.moved) inspector();
+  if (drag && drag.pan && !drag.panned && drag.empty && S.sel >= 0) { S.sel = -1; inspector(); drawMap(); }
   drag = null;
 });
 map.addEventListener('dblclick', (e) => {
   const r = map.getBoundingClientRect();
+  if (PAINT.tool || S.template || miniAt(e.clientX - r.left, e.clientY - r.top, true)) return;   // painting, a game scene, the minimap
   let [cx, cz] = imgToCell(...toImg(e.clientX - r.left, e.clientY - r.top));
   cx = e.shiftKey ? Math.round(cx * 2) / 2 : Math.round(cx); cz = e.shiftKey ? Math.round(cz * 2) / 2 : Math.round(cz);
   S.lastCell = [cx, cz];
@@ -1446,9 +1456,11 @@ function setTemplateUI(t) {
   } else if (o) o.remove();
 }
 async function openTemplate(bank, row) {
-  if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) return;
+  if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) return false;
   status('loading the game scene ...');
   const t = await api(`/api/template/${bank}/${row}`);
+  const base = await api(`/api/base/${bank}/${row}`);
+  const battle = t.battle ? await api(`/api/battle/${bank}/${row}`) : null;
   if (!S.monNames) {                                  // {tag: {id: monster}} from the one-list listing
     const all = await api('/api/monsters').catch(() => []); S.monNames = {};
     for (const m of all) (S.monNames[m.tag] = S.monNames[m.tag] || {})[m.id] = m;
@@ -1458,8 +1470,8 @@ async function openTemplate(bank, row) {
   if (t.battle) S.config.battle = {};
   S.script = t.script; $('code').value = t.script;
   S.bank = bank; S.roomBank = bank;
-  S.base = await api(`/api/base/${bank}/${row}`);
-  S.battle = t.battle ? await api(`/api/battle/${bank}/${row}`) : null; S.selSlot = null; S.bankMons = null; S.selChest = null;
+  S.base = base;
+  S.battle = battle; S.selSlot = null; S.bankMons = null; S.selChest = null;
   $('btnAddActor').textContent = t.battle ? '+ Enemy' : '+ Actor';
   S.leader = S.base.leader; if ($('leaderPick').options.length) $('leaderPick').value = S.leader;
   S.npcFaces = {}; for (const a of S.base.actors) if (a.code > 59 && a.face != null) S.npcFaces[a.code] = a.face;
@@ -1622,6 +1634,7 @@ function pasteObject(clip, x, z) {
     b.add.push(a); const k = b.add.length - 1;
     S.selSlot = { t: parseNum(a.table), slot: 'add' + k, sl: { added: k, slot: 'add' + k } }; S.selChest = null; S.sel = -1;
   } else if (clip.kind === 'actor') {
+    if (parseNum(clip.data.sprite) <= 59) { status(`${clip.data.name} is a character: a character stands in a scene once (drag them from the cast to move them)`, 'err'); return; }
     const a = Object.assign({}, clip.data); let n = 2; const base = a.name.replace(/\d+$/, '');
     while ((S.config.actors || []).some((x) => x.name === base + n)) n++;
     a.name = base + n; a.x = cellToFixed(x); a.z = cellToFixed(z);
@@ -1631,9 +1644,11 @@ function pasteObject(clip, x, z) {
   S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); inspector(); rebuildSchedule(); drawMap(); histCheck();
   status(`pasted the ${clip.kind} at ${x},${z}`);
 }
+const popupOpen = () => !!document.querySelector('.modal:not(.hidden), .popup:not(.hidden)');
 window.addEventListener('keydown', (e) => {
   const typing = document.activeElement && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName);
-  if (typing || !(e.ctrlKey || e.metaKey) || S.template) return;
+  if (typing || !(e.ctrlKey || e.metaKey) || S.template || popupOpen()) return;
+  if (String(window.getSelection() || '')) return;     // text selected on the page: the browser copies it
   const k = e.key.toLowerCase();
   if (k === 'c') { const o = selectedObject(); if (o) { S.clip = o; status(`copied the ${o.kind}: Ctrl+V pastes it where the mouse is`); e.preventDefault(); } }
   else if (k === 'v' && S.clip) { e.preventDefault(); const [x, z] = S.mouseCell || [S.clip.x + 1, S.clip.z]; pasteObject(S.clip, x, z); }
@@ -1660,13 +1675,25 @@ $('btnCheckAll').onclick = async () => {
         await api('/api/mixbank', { bank: f.bank, defn });
         b.textContent = 'added'; b.disabled = true; status(`${f.spec} added to bank ${f.bank}`, 'ok');
         if (S.bank === f.bank && S.config.battle) { S.bankMons = await api(`/api/mixbank/${S.bank}/report`); drawMap(); }
+      } else if (f.kind === 'enemies_map') {
+        if (S.name === f.scene) {                     // the open scene: a change to save, undoable
+          const bt = S.config.battle; bt.enemies = bt.enemies || {}; bt.enemies[f.from] = f.to;
+          S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); histCheck(); drawMap(); inspector();
+          status(`${f.scene}: ${f.from} becomes ${f.to} (save the scene)`, 'ok');
+        } else {
+          const sc = await api('/api/scene/' + f.scene), bt = sc.config.battle;
+          bt.enemies = bt.enemies || {}; bt.enemies[f.from] = f.to;
+          await api('/api/scene/' + f.scene, { config: sc.config, script: null });
+          status(`${f.scene}: ${f.from} becomes ${f.to} (saved)`, 'ok');
+        }
+        b.textContent = 'done'; b.disabled = true;
       }
     } catch (e) { status(e.message, 'err'); }
   };
   for (const el of document.querySelectorAll('.hit')) el.onclick = async () => {
     const p = ps[+el.dataset.k]; if (!/^[a-z0-9_]+$/.test(p.scene)) return;
     $('modal').classList.add('hidden');
-    if (S.name !== p.scene) await openScene(p.scene);
+    if (S.name !== p.scene && !(await openScene(p.scene).catch((e) => { status(e.message, 'err'); return false; }))) return;
     if (p.line) { document.querySelector('[data-rtab="script"]').click(); goLine(p.line); }
   };
 };
@@ -1681,7 +1708,7 @@ $('findAll').addEventListener('keydown', async (e) => {
     || '<span class="dim">Nothing found.</span>'}</div>`);
   for (const el of document.querySelectorAll('.hit')) el.onclick = async () => {
     const h = hits[+el.dataset.k]; $('modal').classList.add('hidden');
-    if (S.name !== h.scene) await openScene(h.scene);
+    if (S.name !== h.scene && !(await openScene(h.scene).catch((e) => { status(e.message, 'err'); return false; }))) return;
     if (/\.sfs$/.test(h.file)) { document.querySelector('[data-rtab="script"]').click(); goLine(h.line); }
     else if (h.file === 'scene.json') document.querySelector('[data-rtab="cfg"]').click();
     status(`${h.scene}: ${h.file} line ${h.line}`);
@@ -1977,19 +2004,26 @@ function histCheck(e) {                            // after a user action: a ste
     HIST.last = now; histButtons();
   }, 0);
 }
-function histApply(json) {
+async function histApply(json) {
+  const old = S.config, where = (c) => JSON.stringify([c && c.base, c && c.row && c.row.mpd]);
   S.config = JSON.parse(json); HIST.last = json; S.dirty = true;
   S.selSlot = null; S.selChest = null; S.selEntry = null; S.sel = -1;
   $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  if (where(old) !== where(S.config)) {               // another room or map: its people, slots and pictures
+    S.base = await api(`/api/base/${S.roomBank}/${S.config.base}`);
+    if (S.battle) S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
+    S.map = await loadSceneMap(); await loadMapImages(); fitMap();
+  }
   fillEntries(); renderPaintBar(); inspector(); scheduleParse(); renderSettings(); drawMap(); histButtons();
 }
-function undo() { if (!HIST.undo.length) return; HIST.redo.push(HIST.last); histApply(HIST.undo.pop()); status(`undone (${HIST.undo.length} more)`); }
-function redo() { if (!HIST.redo.length) return; HIST.undo.push(HIST.last); histApply(HIST.redo.pop()); status('redone'); }
+function undo() { if (!HIST.undo.length) return; HIST.redo.push(HIST.last); histApply(HIST.undo.pop()).catch((e) => status(e.message, 'err')); status(`undone (${HIST.undo.length} more)`); }
+function redo() { if (!HIST.redo.length) return; HIST.undo.push(HIST.last); histApply(HIST.redo.pop()).catch((e) => status(e.message, 'err')); status('redone'); }
 for (const ev of ['mouseup', 'change', 'click', 'drop']) window.addEventListener(ev, histCheck, true);
 $('btnUndo').onclick = undo; $('btnRedo').onclick = redo;
 
 window.addEventListener('keydown', (e) => {
   const typing = document.activeElement && /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName);
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y') && popupOpen()) return;
   if ((e.ctrlKey || e.metaKey) && !typing && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
   if ((e.ctrlKey || e.metaKey) && !typing && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); redo(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save().catch((x) => status(x.message, 'err')); }
@@ -2219,6 +2253,7 @@ code.addEventListener('dragleave', hideDropLine);
 code.addEventListener('drop', (ev) => {
   if (!isCharDrag(ev)) return;
   ev.preventDefault(); hideDropLine();
+  if (S.template) { status('a game scene is read only: "New scene from this" makes one you can change'); return; }
   const d = draggedChar(ev); if (d) dropIntoScript(d, lineAt(ev));
 });
 
@@ -2262,6 +2297,7 @@ mapWrap.addEventListener('dragleave', () => mapWrap.classList.remove('dropping')
 mapWrap.addEventListener('drop', (ev) => {
   if (!isCharDrag(ev)) return;
   ev.preventDefault(); mapWrap.classList.remove('dropping');
+  if (S.template) { status('a game scene is read only: "New scene from this" makes one you can change'); return; }
   const d = draggedChar(ev); if (!d) return;
   const r = map.getBoundingClientRect();
   const [cx, cz] = imgToCell(...toImg(ev.clientX - r.left, ev.clientY - r.top));
@@ -2463,6 +2499,10 @@ async function renderSettings() {
     <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>
     <div class="hint">a detour into this scene (a bridging scene's) is test-only with it</div>
     <label></label><div><button id="sDelete" title="Moves the folder to WORK/editor_cache/trash and removes the detours into it">Delete this scene...</button></div>`;
+  if (S.template) {                                   // a game scene: its settings to read
+    for (const el of $('settings').querySelectorAll('input, select, button')) el.disabled = true;
+    return;
+  }
   const set = () => {
     c.note = $('sNote').value; c.scene = +$('sScene').value; c.test = $('sTest').checked;
     c.row = c.row || {};

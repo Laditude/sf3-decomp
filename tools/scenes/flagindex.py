@@ -52,9 +52,17 @@ def registry():
     return out
 
 
+def bad_name(nm):
+    """why a flag name can't be used, or None (it must be a C identifier free in the scene SDK: screenplay.reserved)"""
+    if not NAME.match(nm): return f'{nm}: a name is letters, digits and _ (not first a digit)'
+    sys.path.insert(0, HERE)
+    import screenplay
+    return screenplay.reserved(nm)
+
+
 def names_for(bank):
-    """{NAME: flag} of a bank's named flags (a script's predefined names)"""
-    return {e['name']: e['flag'] for e in registry() if e['bank'] == bank and e['name'] and NAME.match(e['name'])}
+    """{NAME: flag} of a bank's named flags (a script's predefined names; unusable names left out, report() warns)"""
+    return {e['name']: e['flag'] for e in registry() if e['bank'] == bank and e['name'] and not bad_name(e['name'])}
 
 
 def save_registry(entries):
@@ -63,7 +71,7 @@ def save_registry(entries):
     for e in entries:
         f = num(e.get('flag')); b = int(e.get('bank', 0)); nm = (e.get('name') or '').strip(); note = (e.get('note') or '').strip()
         if f is None or not 0 <= f <= 0xFFF: raise ValueError(f'flag {e.get("flag")}: 0..0xFFF')
-        if nm and not NAME.match(nm): raise ValueError(f'{nm}: a name is letters, digits and _ (not first a digit)')
+        if nm and bad_name(nm): raise ValueError(bad_name(nm))
         if nm and (b, nm) in seen and seen[(b, nm)] != f: raise ValueError(f'bank {b}: {nm} names two flags')
         if not nm and not note: continue
         if nm: seen[(b, nm)] = f
@@ -160,6 +168,7 @@ def report():
             warn.append(r[3])
         if r and r[2] == 's3chests' and b == 0 and x['uses']: warn.append('Scenario 3 uses it for one of its chests')
         if sum(1 for u in x['uses'] if u['where'].startswith(('chest', 'barrel'))) > 1: warn.append('more than one chest or barrel keeps it')
+        if x['name'] and bad_name(x['name']): warn.append("the name can't be used in scripts: " + bad_name(x['name']))
         out.append({'bank': b, 'flag': f, 'name': x['name'], 'note': x['note'], 'range': r[3] if r else '',
                     'shared': any(a <= f <= z for a, z in sh), 'uses': x['uses'], 'warnings': warn})
     return {'flags': out, 'shared': sh, 'ranges': [[a, z, k, t] for a, z, k, t in RANGES]}
