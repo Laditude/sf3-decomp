@@ -55,9 +55,12 @@ Event bodies are indented. Statements:
     stop                                         end the event here
     $ <C statement>                              anything the SDK can do (scenes/sdk/sf3.h)
 
-Directions: A walks|runs to X,Z / by DX,DZ / up to B; A turns to B; A faces north|east|south|west|N;
-A and B face each other; A nods / shakes head / hops / jumps / jolts / vanishes / disappears;
-A appears at X,Z; A emotes N or surprise|sword|shield|flag|heart|silence|idea|question|sweat|anger|angry|blush; A anim N; A speed fast|normal|slow; A joins [at level N];
+Directions: A walks|runs to X,Z / by DX,DZ / up to B / along X,Z X,Z ... (a path: one move, several legs; it can
+run with others in together:); A turns to B; A faces north|east|south|west|N; A and B face each other; A nods /
+shakes head / hops / jumps / jolts / vanishes / disappears / looks around / spins / shrinks away / grows (from
+nothing) / rises [N] / sinks [N] (cells up or down; it stays off the ground) / lands / drops in [at X,Z] (falls
+from above); A appears at X,Z
+[facing DIR] / A stands at X,Z [facing DIR] (at once: several in a row set up a new shot); A emotes N or surprise|sword|shield|flag|heart|silence|idea|question|sweat|anger|angry|blush; A anim N; A speed fast|normal|slow; A joins [at level N];
 camera follows A / snaps to A / pans to X,Z [over N]; camera turns DEG / faces north|east|south|west|DEG
 [over N] (0 looks north, up the map; 90 east); camera tilts up|down DEG [over N]; camera zooms to N [over F]
 (cells from what it looks at; 16 normal); camera shakes [N] / stops shaking; wait N; fade in; fade out; flash;
@@ -117,6 +120,7 @@ class Script:
     def __init__(self):
         self.defines, self.cast, self.events, self.errors, self.warnings = {}, {}, [], [], []
         self.counters, self.items = {}, {}             # counter names (lower case) -> flag id; item names -> id
+        self.nscripts = 0                              # object-script steps (paths, gestures): sp_w<n> buffers
 
 
 def num(s, defines):
@@ -480,7 +484,8 @@ EMOTES = {'surprise': 0, '!': 0, 'sword': 1, 'shield': 2, 'flag': 3, 'heart': 4,
 QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out', 'battle_end', 'counter', 'gold', 'take',
          'depot', 'heal', 'leave', 'room_music', 'camera_speed'}   # not shown: no cutscene start
 X022_QUIET = {'wait', 'camera_speed'}             # quiet but X022's: in battles only inside a cutscene
-ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
+GESTURES = {'look': 0, 'spin': 1, 'shrink': 2, 'grow': 3, 'rise': 4, 'sink': 5, 'drop': 6, 'land': 7}   # sp_gesture's kinds
+ASYNC = {'walk', 'walk_by', 'walk_up', 'path', 'gesture', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
          'nod', 'shake', 'vanish', 'wait'}
 XZ = r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)'
 
@@ -545,6 +550,35 @@ def direction(d, n, sc, ref, err):
     if re.fullmatch(r'heal\s+(?:the\s+)?force', d, re.I): return dict(s, op='heal')
     if re.fullmatch(r'(?:room|scene)\s+music|music\s+back', d, re.I): return dict(s, op='room_music')
     # ---- people
+    m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+along\s+((?:-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?[\s,]*)+)', d, re.I)
+    if m:
+        pts = [[float(a_), float(b_)] for a_, b_ in re.findall(r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)', m.group(3))]
+        if len(pts) > 24: err(n, 'a path of 24 points at most')
+        sc.nscripts += 1
+        return dict(s, op='path', a=ref(m.group(1), n), run=m.group(2).lower().startswith('run'), points=pts[:24], pid=sc.nscripts)
+    m = re.fullmatch(r'(.+?)\s+(looks?\s+around|spins?|shrinks?(?:\s+away)?|grows?(?:\s+in)?)', d, re.I)
+    if m and not low.startswith('camera'):
+        v = m.group(2).lower()
+        kind = 'look' if v.startswith('look') else 'spin' if v.startswith('spin') else 'shrink' if v.startswith('shrink') else 'grow'
+        sc.nscripts += 1
+        return dict(s, op='gesture', a=ref(m.group(1), n), kind=kind, pid=sc.nscripts)
+    m = re.fullmatch(r'(.+?)\s+(rises|rise|sinks|sink)(?:\s+(\d+(?:\.\d+)?))?', d, re.I)
+    if m and not low.startswith('camera'):
+        cells = float(m.group(3) or 1)
+        if not 0 < cells <= 16: err(n, 'rises / sinks 0..16 cells')
+        sc.nscripts += 1
+        return dict(s, op='gesture', a=ref(m.group(1), n), kind='rise' if m.group(2).lower().startswith('rise') else 'sink',
+                    frames=max(1, int(round(cells * 16))), pid=sc.nscripts)
+    m = re.fullmatch(r'(.+?)\s+(?:lands|land)', d, re.I)
+    if m and not low.startswith('camera'):
+        sc.nscripts += 1
+        return dict(s, op='gesture', a=ref(m.group(1), n), kind='land', pid=sc.nscripts)
+    m = re.fullmatch(r'(.+?)\s+(?:drops|drop)\s+in(?:\s+at\s+' + XZ + ')?', d, re.I)
+    if m:
+        sc.nscripts += 1
+        st_ = dict(s, op='gesture', a=ref(m.group(1), n), kind='drop', pid=sc.nscripts)
+        if m.group(2) is not None: st_.update(x=float(m.group(2)), z=float(m.group(3)))
+        return st_
     m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+to\s+' + XZ, d, re.I)
     if m:
         return dict(s, op='walk', a=ref(m.group(1), n), run=m.group(2).lower().startswith('run'),
@@ -577,8 +611,13 @@ def direction(d, n, sc, ref, err):
               if v.startswith('vanish') else 'hide')
         if op == 'jump': return dict(s, op='hop', a=ref(m.group(1), n), h=2)
         return dict(s, op=op, a=ref(m.group(1), n), **({'h': 1} if op == 'hop' else {}))
-    m = re.fullmatch(r'(.+?)\s+(?:appears|appear)\s+at\s+' + XZ, d, re.I)
-    if m: return dict(s, op='appear', a=ref(m.group(1), n), x=float(m.group(2)), z=float(m.group(3)))
+    m = re.fullmatch(r'(.+?)\s+(?:appears|appear|stands|stand|is)\s+at\s+' + XZ + r'(?:\s*,?\s+facing\s+(\S+))?', d, re.I)
+    if m:
+        st_ = dict(s, op='appear', a=ref(m.group(1), n), x=float(m.group(2)), z=float(m.group(3)))
+        if m.group(4):
+            ang = DIRS.get(m.group(4).lower())
+            st_['angle'] = ang if ang is not None else nm(m.group(4), 'direction (north, east, south, west or an angle)')
+        return st_
     m = re.fullmatch(r'(.+?)\s+(?:emotes|emote)\s+(\S+)', d, re.I)
     if m:
         icon = EMOTES.get(m.group(2).lower())
@@ -683,6 +722,87 @@ static void sp_say_char(int c, u32 first, int n)
     if (c == LEADER) say_lines(LEADER, first, n);
     else say_face_lines(NOBODY, char_face(c), first, n);
 }
+/* object scripts (X005's VM, docs/SCENE_API.md): word ops, jumps by word index. A's height (+16) */
+static fixed sp_y(int a) { return *(volatile fixed *)(actor_get(a) + 16); }
+static void sp_wait_script(int a)                           /* until the script reaches END (30 s at most) */
+{
+    int n;
+    for (n = 0; n < 1800; n++) {
+        u8 *o = actor_get(a);
+        const u32 *w = *(const u32 *volatile *)o;
+        if (!w || w[*(volatile s16 *)(o + 4)] == 16) break;
+        wait_frames(1);
+    }
+}
+/* [A walks along X,Z ...]: moves at A's height (as actor_walk_to), the walk animation, idle at the end */
+static void sp_path(u32 *w, int a, const s32 *xz, int n, int run)
+{
+    fixed y = sp_y(a);
+    int i, k = 0;
+    if (run) { w[k++] = 21; w[k++] = 15; w[k++] = 0x40000; w[k++] = 21; w[k++] = 16; w[k++] = 0x20000; }
+    w[k++] = 28; w[k++] = ANIM_WALK;
+    for (i = 0; i < n; i++) { w[k++] = 3; w[k++] = xz[2 * i]; w[k++] = y; w[k++] = xz[2 * i + 1]; w[k++] = 1; }
+    w[k++] = 28; w[k++] = ANIM_IDLE;
+    if (run) { w[k++] = 21; w[k++] = 15; w[k++] = 0x20000; w[k++] = 21; w[k++] = 16; w[k++] = 0x10000; }
+    w[k++] = 16;
+    actor_run_script(a, w);
+}
+/* fields f..f+nf-1 (op 22 ADD) change by d every frame for n frames (op 12 LOOP); a height change clears the
+ * height target each frame (as S3's own jumps), so nothing pulls it back */
+static int sp_ramp(u32 *w, int k, int f, int nf, s32 d, int n)
+{
+    int at = k, i;
+    for (i = 0; i < nf; i++) { w[k++] = 22; w[k++] = f + i; w[k++] = d; }
+    if (f == 6) { w[k++] = 21; w[k++] = 18; w[k++] = 0x80000000; }
+    w[k++] = 0; w[k++] = 1; w[k++] = 12; w[k++] = n; w[k++] = at;
+    return k;
+}
+/* a move that counts height, as S3's own climbs (field 26 = 0, MOVETO, WAIT_MOVE) at `speed`, then the usual speed */
+static int sp_lift(u32 *w, int k, u8 *o, fixed y, fixed speed)
+{
+    w[k++] = 21; w[k++] = 26; w[k++] = 0;
+    w[k++] = 21; w[k++] = 15; w[k++] = speed; w[k++] = 21; w[k++] = 16; w[k++] = speed >> 1;
+    w[k++] = 3; w[k++] = *(volatile fixed *)(o + 12); w[k++] = y; w[k++] = *(volatile fixed *)(o + 20); w[k++] = 1;
+    w[k++] = 21; w[k++] = 15; w[k++] = 0x20000; w[k++] = 21; w[k++] = 16; w[k++] = 0x10000;
+    return k;
+}
+static fixed sp_ground[0xC0];                              /* an actor's ground height while it is off the ground */
+static u8 sp_aloft[0xC0];
+/* gestures as S3's scenes script them: 0 looks around (45 degrees one way, 90 back, 45 again), 1 spins (two turns),
+ * 2 shrinks away, 3 grows from nothing, 4 rises / 5 sinks n x 2 units (it stays there), 6 drops in from 240 above,
+ * 7 lands (back to the height it rose from) */
+static void sp_gesture(u32 *w, int a, int kind, int n)
+{
+    int k = 0, i = a & 0xFF;
+    u8 *o = actor_get(a);
+    fixed y = *(volatile fixed *)(o + 16), g = i < 0xC0 && sp_aloft[i] ? sp_ground[i] : y;
+    if (kind == 0) {
+        k = sp_ramp(w, k, 3, 1, 0x200, 16); w[k++] = 0; w[k++] = 20;
+        k = sp_ramp(w, k, 3, 1, -0x400, 16); w[k++] = 0; w[k++] = 20;
+        k = sp_ramp(w, k, 3, 1, 0x200, 16);
+    } else if (kind == 1) k = sp_ramp(w, k, 3, 1, 0x1000, 32);
+    else if (kind == 2) k = sp_ramp(w, k, 9, 3, -0x1000, 16);
+    else if (kind == 3) {
+        *(volatile fixed *)(o + 0x1C) = *(volatile fixed *)(o + 0x20) = *(volatile fixed *)(o + 0x24) = 0;
+        k = sp_ramp(w, k, 9, 3, 0x1000, 16);
+    } else if (kind == 4 || kind == 5) {                     /* off the ground: it stays at that height until it */
+        if (i < 0xC0 && !sp_aloft[i]) { sp_aloft[i] = 1; sp_ground[i] = y; }     /* sinks, lands or drops in */
+        k = sp_lift(w, k, o, y + (kind == 4 ? -n : n) * 0x20000, 0x20000);
+    } else if (kind == 6 || kind == 7) {                      /* drops in from above / lands: down to the ground */
+        if (kind == 6) *(volatile fixed *)(o + 16) = g - (240 << 16);
+        k = sp_lift(w, k, o, g, kind == 6 ? 0x80000 : 0x20000);
+        w[k++] = 21; w[k++] = 26; w[k++] = 3;                 /* on the ground again */
+        if (i < 0xC0) sp_aloft[i] = 0;
+    }
+    w[k++] = 16;
+    actor_run_script(a, w);
+}
+static void sp_unshrink(int a)                               /* shrunk away: off the map, its size back */
+{
+    u8 *o = actor_get(a);
+    actor_set_pos(a, 0x10000000, 0x10000000);
+    *(volatile fixed *)(o + 0x1C) = *(volatile fixed *)(o + 0x20) = *(volatile fixed *)(o + 0x24) = 0x10000;
+}
 /* [A tints X]: the table set up once an event (the event's end takes the tints off), A added once */
 static void sp_tint(int *cs, int a, u32 c)
 {
@@ -774,6 +894,12 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
     if battle: out[3:3] = ['#define SP_BATTLE 1']    # before the prelude: its helpers sync units' cells
     if battle: out.append('extern s32 sp_battle_result;            /* [the battle is won / lost]: the slot returns it */')
     out += [f'static void {e["name"]}_body(int *cs);' for e in sc.events]
+    for e in sc.events:                              # object-script steps: a buffer each (paths: their points too)
+        for st_ in walk_steps(e['body']):
+            if st_['op'] == 'path':
+                pts = ', '.join(f'{fx(x_)}, {fx(z_)}' for x_, z_ in st_['points'])
+                out += [f'static const s32 sp_xz{st_["pid"]}[] = {{ {pts} }};', f'static u32 sp_w{st_["pid"]}[{18 + 5 * len(st_["points"])}];']
+            elif st_['op'] == 'gesture': out.append(f'static u32 sp_w{st_["pid"]}[32];')
 
     gifts = {}                                       # [give X to A]'s messages
 
@@ -909,7 +1035,14 @@ def start(s):
     if op == 'jolt': return [f'actor_boing({A}, 2);']
     if op == 'vanish': return [f'actor_vanish({A});']
     if op == 'hide': return [f'actor_set_pos({A}, 0x10000000, 0x10000000);']
-    if op == 'appear': return [f'actor_set_pos({A}, {fx(s["x"])}, {fx(s["z"])});']
+    if op == 'appear':
+        c_ = [f'actor_set_pos({A}, {fx(s["x"])}, {fx(s["z"])});']
+        if s.get('angle') is not None: c_.append(f'*(volatile u16 *)(actor_get({A}) + 8) = 0x{s["angle"] & 0xFFFF:04X};')   # facing, at once
+        return c_
+    if op == 'path': return [f'sp_path(sp_w{s["pid"]}, {A}, sp_xz{s["pid"]}, {len(s["points"])}, {int(s["run"])});']
+    if op == 'gesture':
+        c_ = [f'actor_set_pos({A}, {fx(s["x"])}, {fx(s["z"])});'] if 'x' in s else []
+        return c_ + [f'sp_gesture(sp_w{s["pid"]}, {A}, {GESTURES[s["kind"]]}, {s.get("frames", 0)});']
     if op == 'emote': return [f'actor_emote({A}, {s["icon"]});']
     if op == 'anim': return [f'actor_set_anim({A}, {s["anim"]});']
     if op == 'speed':
@@ -966,6 +1099,9 @@ def finish(s):
     A = a.c() if a else 'LEADER'
     if op in ('walk', 'walk_by', 'walk_up'): return [f'sp_arrive({A}, {int(s["run"])});', f'sp_sync({A});']
     if op == 'appear': return [f'sp_sync({A});']
+    if op == 'path': return [f'sp_wait_script({A});', f'sp_sync({A});']
+    if op == 'gesture':
+        return [f'sp_wait_script({A});'] + ([f'sp_unshrink({A});'] if s['kind'] == 'shrink' else []) + [f'sp_sync({A});']
     if op in ('nod', 'shake'): return [f'actor_wait_anim({A});', f'actor_set_anim({A}, ANIM_IDLE);']
     if op == 'jolt': return [f'actor_wait_script({A});']
     if op == 'hop': return ['wait_frames(20);']
@@ -984,7 +1120,9 @@ def estimate(s):
     if op == 'say':
         if s.get('caption'): return 20 if s['caption']['stay'] else s['caption']['frames']
         return 30 + 2 * sum(len(re.sub(r'\{[^}]*\}', '', t)) for t in s['text'])
-    if op in ('walk', 'walk_by', 'walk_up'): return None        # the editor measures the distance
+    if op in ('walk', 'walk_by', 'walk_up', 'path'): return None   # the editor measures the distance
+    if op == 'gesture':                      # object scripts tick 30 times a second: two frames a step
+        return {'look': 170, 'spin': 64, 'shrink': 32, 'grow': 32, 'drop': 60, 'land': 30}.get(s['kind'], 2 * s.get('frames', 16))
     return {'turn': 12, 'face_each': 12, 'face': 12, 'nod': 30, 'shake': 30, 'hop': 20, 'jolt': 40,
             'vanish': 30, 'emote': 0, 'appear': 0, 'hide': 0, 'anim': 0, 'speed': 0, 'join': 150, 'give': 100,
             'camera_follow': 0, 'camera_pan': s.get('over') or 40, 'camera_turn': s.get('frames', 40),

@@ -1,0 +1,17 @@
+{
+  "note": "Movement test: a path of three legs, two people moving at once (a run along a path while the leader looks around), a spin, shrinking away, standing at a cell facing west, growing, rising (staying up), sinking, landing, dropping in, in the Aspinia room of play_demo (S3 scene 78, X1A_RM01), as scene 200.",
+  "scene": 200,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Veteran",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}

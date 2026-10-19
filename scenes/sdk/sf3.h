@@ -110,6 +110,9 @@ static inline void actors_face_each_other(int a, int b) { CALL2(X022(43), a, b);
 static inline void actor_hop(int a, int h)             { CALL2(X022(39), a, h); }            /* h 1-3 */
 static inline void actor_boing(int a, int n)           { CALL2(X022(40), a, n); }            /* async: squash and stretch */
 static inline void actor_wait_script(int a)            { CALL1(X022(32), a); }               /* <= 300 frames */
+/* run an object script on the actor (async; X005's VM: u32 words, docs/SCENE_API.md "X005 object script VM").
+ * The script must stay in memory while it runs (static data); it replaces the actor's own idle script */
+static inline void actor_run_script(int a, const u32 *script) { ((void (*)(s32, const u32 *))X022(30))(a, script); }
 static inline void actor_vanish(int a)                 { CALL1(X022(45), a); }               /* a poof, then off the map */
 
 /* ---- screen ---------------------------------------------------------------------------------- */
