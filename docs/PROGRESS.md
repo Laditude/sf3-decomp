@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **Story flags on the campaign map.** A compiled scene's panel lists the flags it tests and sets, and which compiled scenes set the ones it only tests (flagindex). | The editor: test_s1room's panel: tests and sets 0xFB1. |
 | 80 | **Command palette.** Ctrl+K (or All...): every example of the Help tab's tables, searched by its words and description; Enter inserts it. | The editor: "heals" listed [Boss heals] and the HP directions. |
 | 80 | **Live flags while the game runs.** The Game tab lists the flags and counters the script tests or sets with their values from the running game (Preview watch, sampled every 15 frames). | The editor: test_story showed F_STORY set and Visits 1 after its start event. |
 | 80 | **A chosen force for a run.** The Game tab's "force" (names or ids): the active force for the run, others out (Preview.apply_setup "party"). | Beetle: test_aiflags with 7, 0x1F, 0x28 deployed those three and 301's two guests. |

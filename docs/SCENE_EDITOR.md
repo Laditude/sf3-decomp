@@ -523,6 +523,10 @@ map shows a mixed bank as its own tab, from its new game's scene.
 
 ## The campaign map (`/campaign`, `tools/editor/campaign.py`)
 
+A compiled scene's panel lists its **story flags** (build 80): each flag its script or C tests or sets, by name,
+and for a flag it only tests, the compiled scenes that set it (links that open them), or "no compiled scene
+sets it" (from the Flags list's index: `tools/scenes/flagindex.py`).
+
 Every scene of every scenario and how the game moves between them, from the game's own data: each
 scene's section of its warp table (doors and event exits of rooms; a battle's exit 1 victory, 2 defeat,
 62 retreat; a move applies while its guard flag is clear, and guard flags 0x380 + battle id read "until
@@ -625,9 +629,8 @@ event warn_guards:                   # a named event; others `call warn_guards`
   movement scripts, names in lines, placed windows, colour fades, counters...), counted over all 576 game
   scenes, with a suggested order: `docs/SCENE_GAPS.md`.
 - From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game beyond
-  the assume box and the force (levels, a saved set of facts), a scene's gating
-  flags on the campaign map, a "changed from the original" overlay with bulk revert. (Built in build 80: the
-  AI and reinforcement overlays, the assume box and force for runs, the live flag line, the command palette.)
+  the assume box and the force (levels, a saved set of facts), a "changed from the original" overlay with bulk revert. (Built in build 80: the
+  AI and reinforcement overlays, the assume box and force for runs, the live flag line, the command palette, story flags on the campaign map.)
 
 - Facing: angle 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (checked: S3's arrival points face away
   from their doors, 95 of 125 next to a door). `north` is +z, up on the editor's map; the in-game
