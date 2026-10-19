@@ -134,6 +134,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   a cell. Eye and look-at moves can run together in `together:`. `[camera rig off]` (or the event's end) gives back
   the normal camera with its pitch, yaw and distance as they were.
 - The preview's camera overlay follows the rig (its look-at point, direction, tilt and distance).
+- Field scenes only for now: in a battle event the rig's two markers aren't made (X005's object pool; S3's battles
+  make them as cutscene actors), so the build stops with a message there. Pans, turns, tilts and zooms work in
+  battles.
 - Timed camera moves now take the frames they are given: pans, turns, faces and tilts `over N` passed N to calls
   that count 30 ticks a second and took twice as long (Beetle, scenes/test_rig).
 - Checked in Beetle: `scenes/test_rig` (scene 201).
