@@ -681,6 +681,7 @@ function schedule(evName) {
       case 'give_to': return push(s, t, s.frames, 'Talk', { key: a });
       case 'shop': return push(s, t, s.frames, 'Talk', { key: a });
       case 'room_event': return push(s, t, s.frames, 'Talk', {});
+      case 'forge': return push(s, t, s.frames, 'Talk', { key: a });
       default: return push(s, t, s.frames || 0, a ? lane : 'Other', { key: a });
     }
   }
@@ -744,6 +745,9 @@ function stateAt(T) {
       case 'tint': if (k) st.tints[k] = s.color; break;
       case 'give_to':                      // the game's window: "{name} receives the {item}."
         if (T < it.t1) dlg = { s: { who: null, shown: [`{${s.a && s.a.kind === 'leader' ? 'leader' : (s.a ? s.a.name : 'leader')}} receives the ${s.item_name}.`] }, p };
+        break;
+      case 'forge':                        // the game's blacksmith
+        if (T < it.t1) dlg = { s: { who: s.a || null, shown: [s.greet || "(the blacksmith's own greeting)", 'Material: a rare item from the bag, then who the equipment is for', 'until the player leaves'] }, p };
         break;
       case 'room_event':                   // the base room's own handler: whatever it shows
         if (T < it.t1) dlg = { s: { who: null, shown: [`(the room's own ${s.kind} ${s.kind === 'talk' ? '0x' + s.id.toString(16).toUpperCase() : s.id}: its church, menu or line runs here)`] }, p };
