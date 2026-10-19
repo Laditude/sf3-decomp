@@ -630,7 +630,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   16.0 16.0 96.0, WAIT_MOVE, LOOP forever). Without field 30 a script placed in the actor table ran about a
   hundred times slower (a look-around turned 0x400 in 200 frames). WANDER's operands are fixed point (base step,
   random step, radius in map units). With field 30 = 1, scene actors with a still / wander / look / pace script
-  (build_scenes idle_script) moved as S3's do, during a cutscene and after (scenes/test_moves).
+  (build_scenes idle_script) moved as S3's do, during a cutscene and after (scenes/test_moves). A script run on
+  an actor replaces its own; the screenplay keeps the first one each event and sets it back at the event's end
+  (X005 slot 5): the wanderer walked a path in the event and wandered again afterwards.
 - (Beetle, 19 Oct 2026) **Arcs and exact landings.** Adding to y while x and z change (op 22 on fields 5, 6, 7 in
   one step) doesn't hold: the veteran sank 53 units under the floor. Straight MOVETOs through points of a
   parabola with field 26 = 0 (height counted) and field 29 = 1 (+0x60: no easing) make a leap, but the last

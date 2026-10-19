@@ -4,6 +4,7 @@ define F_MOVES = 0xFB8
 on enter:
   if not flag F_MOVES:
     [camera snaps to Veteran]
+    [Walker walks along 25,37]
     [Veteran walks along 17,41 17,38 21,38]
     together:
       [Veteran runs along 21,41 19,41]

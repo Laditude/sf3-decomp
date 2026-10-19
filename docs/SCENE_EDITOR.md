@@ -175,6 +175,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   a second), landing exactly on it.
 - Height: `[A rises 2]` and `[A sinks 1]` (cells; it stays up, through walks, until it sinks back, `[A lands]` or
   `[A drops in]`), `[A drops in]` / `[A drops in at 19,41]` (falls from 7.5 cells above onto its spot).
+- People a path or gesture moved go back to their own idle script (wandering, pacing...) when the event ends (the
+  leader's control comes back with the cutscene's end as before).
 - The preview shows paths as walks (numbered on the map), the turns, the size and the height.
 - Checked in Beetle: `scenes/test_moves` (all of these, and the player walks again afterwards).
 
