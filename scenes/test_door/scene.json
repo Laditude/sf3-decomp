@@ -1,0 +1,34 @@
+{
+  "note": "Door test: the Aspinia room of play_demo (S3 scene 78, X1A_RM01) as scene 204; exit 5 leads to test_story (199, entry 1) until flag 0xFBB is set, then to the room's own place (74 entry 5); exit 3 as the room's (74 entry 6).",
+  "scene": 204,
+  "base": 78,
+  "test": true,
+  "links": [
+    {
+      "door": 5,
+      "to": [
+        199,
+        1
+      ],
+      "until": "0xFBB"
+    },
+    {
+      "door": 5,
+      "to": [
+        74,
+        5
+      ]
+    },
+    {
+      "door": 3,
+      "to": [
+        74,
+        6
+      ]
+    }
+  ],
+  "doors": [
+    5,
+    3
+  ]
+}

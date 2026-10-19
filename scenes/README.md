@@ -32,7 +32,7 @@ room, previews them on a timeline and plays them in the emulator.
 | `actors` | NPCs to add: `name`, `sprite` (a sprite id from the room's sheet, e.g. one of the base NPCs'), `x`, `y`, `z` (16.16 fixed: `0x02700000` = 624 units; a map cell is 32 units), `angle` (`0x4000` = 90°), `script` (`"base"` = the base NPCs' idle script; `"still"`, `"wander"`, `"look"`, `"pace X,Z"`: an idle behaviour; or a script address) |
 | `talk` | `{actor, call}`: talking to the actor runs the C function `call` |
 | `on_enter` | a C function run when the scene starts (after the base scene's own start event) |
-| `links` | the scene's own doors: `[{door, to: [scene, entry]}]` (its warp section; without it the scene takes its room's) |
+| `links` | the scene's own doors: `[{door, to: [scene, entry]}]` (its warp section; without it the scene takes its room's); `"until": flag` on a link: it applies while that flag is clear, and goes before the door's plain link |
 | `row` | overrides for the scene row: `location` (decides the place-name banner), `music`, … |
 | `text` | the dialogue file (default `text.txt`) |
 | `sources` | the C files |
@@ -92,7 +92,7 @@ portraits, scene 197), 0xFB6 (test_colour: screen and sprite tints, scene 198), 
 (test_story: a counter, the force, items, gold, healing, camera speed, scene 199), 0xFB8 (test_moves: paths,
 gestures, height, placing at once, scene 200), 0xFB9 (test_rig:
 the camera rig, timed pans and turns, scene 201). test_shop (scene 202, no flag): S3's weapon shop 6 and an item
-shop of its own list and greeting. test_church (scene 203 on the Aspinia church, no flag): the room's own church from the start event. 0xFBA (test_aiflags, bank 4 scene 6: a monster that never moves, one that waits
+shop of its own list and greeting. test_door (scene 204, flag 0xFBB: exit 5 leads elsewhere until it is set). test_church (scene 203 on the Aspinia church, no flag): the room's own church from the start event. 0xFBA (test_aiflags, bank 4 scene 6: a monster that never moves, one that waits
 for the flag, set from round 3).
 
 ## Building and testing

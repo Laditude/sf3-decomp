@@ -105,7 +105,7 @@ def survey(disc, x5lib, scenes, campaign, parse_script):
         if sc.get('links') is not None:          # its own doors (a scene on any map)
             for l in sc['links']:
                 bk['edges'].append({'from': n, 'to': int(str(l['to'][0]), 0), 'entry': int(str(l['to'][1]), 0),
-                                    'exit': int(str(l['door']), 0), 'guard': None, 'kind': 'exit', 'label': f'exit {l["door"]}'})
+                                    'exit': int(str(l['door']), 0), 'guard': int(str(l['until']), 0) if l.get('until') else None, 'kind': 'exit', 'label': f'exit {l["door"]}'})
         else:
             for e in [e for e in bk['edges'] if e['from'] == base and e['kind'] == 'exit']:
                 bk['edges'].append(dict(e, **{'from': n}))

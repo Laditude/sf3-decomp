@@ -3534,10 +3534,13 @@ async function renderSettings() {
   for (const inp of document.querySelectorAll('[data-door]')) inp.onchange = () => {
     const d = +inp.dataset.door;
     const sc = $('dS' + d).value.trim(), en = $('dE' + d).value.trim();
+    const uf = $('dF' + d) ? $('dF' + d).value.trim() : '', us = $('dUS' + d) ? $('dUS' + d).value.trim() : '', ue = $('dUE' + d) ? $('dUE' + d).value.trim() : '';
+    if (uf && !(parseNum(uf) > 0 && parseNum(uf) < 0xFFF)) { status('until: a flag id, 0x1-0xFFE', 'err'); return; }
     c.links = c.links.filter((l) => parseNum(l.door) !== d);
+    if (uf && us !== '') c.links.push({ door: d, to: [parseNum(us), parseNum(ue || '0')], until: uf });   // the guarded word goes first
     if (sc !== '') c.links.push({ door: d, to: [parseNum(sc), parseNum(en || '0')] });
     c.links.sort((a, b) => parseNum(a.door) - parseNum(b.door));
-    c.doors = c.links.map((l) => parseNum(l.door));
+    c.doors = [...new Set(c.links.map((l) => parseNum(l.door)))];
     S.dirty = true; $('cfgOut').textContent = JSON.stringify(c, null, 2);
   };
   $('sDelete').onclick = async () => {
@@ -3579,11 +3582,15 @@ function doorRows(c) {
   }
   const ids = Object.keys(cells).map(Number).sort((a, b) => a - b);
   if (!ids.length) return `<label>doors</label><div class="dim">this map has no exit cells</div>`;
-  return `<label>doors</label><div class="dim">where each exit of the map leads: scene and entry (empty: nowhere)</div>` + ids.map((d) => {
-    const l = (c.links || []).find((x) => parseNum(x.door) === d);
+  return `<label>doors</label><div class="dim">where each exit of the map leads: scene and entry (empty: nowhere); "until flag": first
+    somewhere else while that flag is clear (a first visit, a cutscene on the way out)</div>` + ids.map((d) => {
+    const l = (c.links || []).find((x) => parseNum(x.door) === d && !x.until), u = (c.links || []).find((x) => parseNum(x.door) === d && x.until);
     return `<label>exit ${d}</label><div><input id="dS${d}" data-door="${d}" type="number" style="width:90px" placeholder="scene" value="${l ? parseNum(l.to[0]) : ''}">
       entry <input id="dE${d}" data-door="${d}" type="number" style="width:70px" value="${l ? parseNum(l.to[1]) : ''}">
-      <span class="dim">cells ${cells[d].slice(0, 3).join(' ')}${cells[d].length > 3 ? ' ...' : ''}</span></div>`;
+      <span class="dim">cells ${cells[d].slice(0, 3).join(' ')}${cells[d].length > 3 ? ' ...' : ''}</span><br>
+      <span class="dim">until flag</span> <input id="dF${d}" data-door="${d}" type="text" style="width:64px" placeholder="0x..." value="${u ? esc(String(u.until)) : ''}">
+      <span class="dim">to</span> <input id="dUS${d}" data-door="${d}" type="number" style="width:70px" placeholder="scene" value="${u ? parseNum(u.to[0]) : ''}">
+      entry <input id="dUE${d}" data-door="${d}" type="number" style="width:56px" value="${u ? parseNum(u.to[1]) : ''}"></div>`;
   }).join('');
 }
 
