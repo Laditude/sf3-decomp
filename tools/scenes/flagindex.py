@@ -115,6 +115,12 @@ def index():
                 s = line.strip()
                 m = re.match(r'define\s+(\w+)\s*=\s*(\S+)', s, re.I)
                 if m and num(m.group(2)) is not None: defs[m.group(1)] = num(m.group(2)); continue
+                m = re.match(r'counter\s+(\w+)\s*=\s*(\S+)', s, re.I)    # a counter: the 8 flags from its id
+                if m:
+                    f0 = num(m.group(2)) if num(m.group(2)) is not None else defs.get(m.group(2), known.get(m.group(2)))
+                    if f0 is not None:
+                        for f in range(f0, f0 + 8): use(f, f'counter {m.group(1)} (one of its 8 flags, script line {n})')
+                    continue
                 m = (re.search(r'(?:^|\[)\s*(set|clear)\s+flag\s+([^\]\s]+)', s, re.I)      # directions: [set flag F]
                      or re.match(r'if\s+(not\s+)?flag\s+(\S+?)\s*:', s, re.I)
                      or re.match(r'(?:on\s+step|step\s+on|on\s+examine|examine)\s.*?\sif\s+(not\s+)?flag\s+(\S+?)\s*:', s, re.I))
@@ -169,6 +175,9 @@ def report():
             warn.append(r[3])
         if r and r[2] == 's3chests' and b == 0 and x['uses']: warn.append('Scenario 3 uses it for one of its chests')
         if sum(1 for u in x['uses'] if u['where'].startswith(('chest', 'barrel'))) > 1: warn.append('more than one chest or barrel keeps it')
+        cnt = {u['where'].split(' (')[0] for u in x['uses'] if u['where'].startswith('counter ')}
+        if cnt and (len(cnt) > 1 or any(not u['where'].startswith('counter ') for u in x['uses'])):
+            warn.append(f'part of {", ".join(sorted(cnt))} (a byte of 8 flags), and used for something else too')
         if x['name'] and bad_name(x['name']): warn.append("the name can't be used in scripts: " + bad_name(x['name']))
         out.append({'bank': b, 'flag': f, 'name': x['name'], 'note': x['note'], 'range': r[3] if r else '',
                     'shared': any(a <= f <= z for a, z in sh), 'uses': x['uses'], 'warnings': warn})
