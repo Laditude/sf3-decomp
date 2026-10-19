@@ -12,7 +12,9 @@ glide and timed pans, turns and compass directions, tilt, zoom, shake: build 80)
 flash, waits, `together:` blocks, flags, Yes/No questions, joins, items, music and sounds, scene changes,
 chests and barrels, map painting, battle placements; and since build 80 cell and battle events, captions,
 values in lines, portraits, screen and sprite tints, counters, force membership, items to a person, gold,
-healing, the room's music, camera speed, paths, gestures and placing at once.
+healing, the room's music, camera speed, paths, gestures, leaps, placing at once, room people's idle behaviour
+(still, wander, look, pace), enemy AI (presets, patrols, script switches), reinforcements, allied monsters, rounds and
+unit HP in battle events.
 
 ## 1. Events: where a scene's code runs
 
@@ -26,7 +28,7 @@ healing, the room's music, camera speed, paths, gestures and placing at once.
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| ~~Movement scripts~~ (build 80: paths, looks around, spins, shrinks, grows, rises, sinks, lands, drops in; being thrown, flying arcs and wandering still to do) | `actor_run_script` 2,523 / 234, with a target 998 / 71, with an argument 692 / 35 | Canned motion: paths of several legs, spins, jumping in place, falling, being thrown, flying. The screenplay has one move at a time. |
+| ~~Movement scripts~~ (build 80: paths, looks around, spins, shrinks, grows, rises, sinks, lands, drops in, leaps; idle wander / pace / look for room people; being thrown with a spin still to do) | `actor_run_script` 2,523 / 234, with a target 998 / 71, with an argument 692 / 35 | Canned motion: paths of several legs, spins, jumping in place, falling, being thrown, flying. The screenplay has one move at a time. |
 | ~~Placing a group at once~~ (build 80: `[A stands at X,Z facing DIR]` lines in a row; scene.json actors take a `cond` flag to be there only while it is set or clear) | `cutscene_start` 409 / 254, `actors_add` 149 / 99 | A new arrangement of everyone for the next shot (a cut), or a group walking in. `appears at` places one person. |
 | ~~Tints~~ and poses (build 80: `[A tints X]`; sprite modes still to do) | `actor_tint` 43 / 8, `tint_begin/end` 10 / 7, `actor_sprite_mode` 163 / 53 | A darkened or coloured sprite (ghosts, shadows, a hit flash); sprite modes (meaning not known yet). |
 | **Map objects** | `obj_create` 80 / 46, `mapobj_get` 28 / 14, `obj_set_pos3` 64 / 13, `obj_run_script` 62 / 16 | Doors opening, things moving or falling, effects placed on the map. |
@@ -70,9 +72,19 @@ a new one.
 ## Suggested order
 
 1. ~~Cell events (stepping on a cell, examining a spot)~~: done in build 80.
-2. ~~Battle events~~: done in build 80 (start, reactions, victory and defeat); reinforcements and changing units still to do.
+2. ~~Battle events~~: done in build 80 (start, reactions, victory and defeat, AI, reinforcements, allies, rounds, HP).
 3. ~~Names, items and numbers in lines; captions; portraits without a message~~: done in build 80.
 4. ~~Movement scripts and group placement~~: done in build 80.
 5. ~~Colour fades and tints~~: done in build 80.
 6. ~~Counters, force membership, items to a person~~: done in build 80.
 7. The camera rig (camera speed done in build 80).
+
+## What's left (19 Oct 2026)
+
+- The camera rig: fly-by shots where the eye and the look-at point move separately (pans, turns, tilts and zooms in
+  `together:` cover most shots now).
+- Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
+- Sprite modes (`actor_sprite_mode`, meaning not known).
+- Unit stats other than HP (attack, defence...) and victory conditions other than ending the battle from an event.
+- Windows at a free position and windows kept open under other lines.
+- Scene kinds: shops, churches, the headquarters (section 7).
