@@ -1,0 +1,8 @@
+{
+  "note": "Shops in a ported bank: Scenario 2's Airo room (S2 bank row 163, X1AIRO.BIN) as S2 bank scene 207: the bank's weapon shop 6, an item shop of the scene's own list and the blacksmith with Beerin's face, kept by the leader. \"base_start\": false leaves out the room's own arrival cutscene. Reached in tests through test portal 0x1C2 (a quiet S2 room), then a warp to 207.",
+  "bank": 2,
+  "scene": 207,
+  "base": 163,
+  "test": true,
+  "base_start": false
+}

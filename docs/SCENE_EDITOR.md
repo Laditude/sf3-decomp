@@ -116,7 +116,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   every name becomes `#define NAME` in the C. A script's `define` follows the same rule.
 - **Check all** (header): problems across every scene (script errors and warnings, doors and go-tos to scenes
   that don't exist, Gaiden scenes nothing leads to, flags tested but never set, a character joining in two
-  scenes of a bank, enemies or chests on no-entry cells or the map edge, chests over other event cells, and a
+  scenes of a bank, enemies or chests on no-entry cells or the map edge, chests over other event cells, a room
+  whose own start event shows lines (a cutscene before the scene's, with the flag that gates it), and a
   mixed bank's battle keeping base monsters the bank doesn't hold, which stops the build: its "add ... to bank"
   button adds the monster to the bank, or, when the bank already has a monster of that name from another
   scenario (S3's barrel for S2's), "use the bank's ..." maps it in the scene's `"enemies"`); a problem opens
@@ -285,9 +286,17 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   and what the shop sells.
 - Checked in Beetle: `scenes/test_shop` (scene 202): S3's weapon shop 6 (Hunter Knife and the rest), then an
   item shop of four items of the scene's list with its own greeting; two Medical Herbs bought (gold 5000 ->
-  4980) and given to Julian.
+  4980) and given to Julian. In a ported bank (`scenes/test_shop2`, S2 bank scene 207 on X1AIRO) the copied lines
+  read the same and the shops use that bank's lists; a face number there is the bank's own face (0x118 isn't the
+  smith in the S2 bank).
 
 ## Churches and the room's own events (build 80)
+
+- **The room's start event:** a scene runs its base room's own start event first, then its own. On a story room
+  that is often an arrival cutscene (X1AIRO's plays while flag 0x8F0 is clear); Settings' "the room's own start
+  event first" (scene.json `"base_start": false`) leaves it out, with whatever else it sets up (the camera, people's
+  places). Check all names the rooms that show lines there. Checked in Beetle (`scenes/test_shop2`, S2 bank 207 on
+  X1AIRO): with it left out the room faded straight in to the scene's own caption.
 
 - A compiled scene keeps its base room's code and talk table, so a scene on one of the game's church rooms has
   its church: the counter (an examine spot) runs it as in the game (raise, cure, promote, save). S3's church

@@ -3515,6 +3515,8 @@ async function renderSettings() {
       ${locs.map((l) => `<option value="${l}" ${l === loc ? 'selected' : ''}>location ${l}: ${esc(locName(l))}</option>`).join('')}</select>
     <div class="hint">arriving from another place shows the place-name banner; the same place as the rooms around it shows none</div>
     ${Array.isArray(c.links) ? (S.battle ? battleExits(c) : doorRows(c)) : ''}
+    ${S.battle ? '' : `<label>room's start</label><label><input type="checkbox" id="sBaseStart" ${c.base_start === false ? '' : 'checked'}> the room's own start event first</label>
+    <div class="hint">a story room often plays its arrival cutscene there (each time, until its flags are set); untick to leave it out (with whatever else it sets up, such as the camera); your start event still runs</div>`}
     <label>test only</label><label><input type="checkbox" id="sTest" ${c.test ? 'checked' : ''}> only in test builds</label>
     <div class="hint">a detour into this scene (a bridging scene's) is test-only with it</div>
     <label></label><div><button id="sDelete" title="Moves the folder to WORK/editor_cache/trash and removes the detours into it">Delete this scene...</button></div>`;
@@ -3524,13 +3526,14 @@ async function renderSettings() {
   }
   const set = () => {
     c.note = $('sNote').value; c.scene = +$('sScene').value; c.test = $('sTest').checked;
+    if ($('sBaseStart')) { if ($('sBaseStart').checked) delete c.base_start; else c.base_start = false; }
     c.row = c.row || {};
     if ($('sMusic').value === '') delete c.row.music; else c.row.music = '0x' + (+$('sMusic').value).toString(16).toUpperCase();
     if ($('sLoc').value === '') delete c.row.location; else c.row.location = +$('sLoc').value;
     if (!Object.keys(c.row).length) delete c.row;
     S.dirty = true; $('cfgOut').textContent = JSON.stringify(c, null, 2);
   };
-  for (const id of ['sNote', 'sScene', 'sMusic', 'sLoc', 'sTest']) $(id).onchange = () => { set(); if (id === 'sScene') renderSettings(); };
+  for (const id of ['sNote', 'sScene', 'sMusic', 'sLoc', 'sTest', 'sBaseStart']) if ($(id)) $(id).onchange = () => { set(); if (id === 'sScene') renderSettings(); };
   for (const inp of document.querySelectorAll('[data-door]')) inp.onchange = () => {
     const d = +inp.dataset.door;
     const sc = $('dS' + d).value.trim(), en = $('dE' + d).value.trim();

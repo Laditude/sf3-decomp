@@ -859,6 +859,26 @@ def search_scenes(q, limit=300):
     return out
 
 
+def room_start_lines(x1):
+    """(message lines, flags it tests) of a room's start event (header slot 5) and the functions it calls"""
+    import outline
+    evs = outline.outline(x1)
+    by = {e['title']: e for e in evs}
+    start = next((e for e in evs if 'header slot 5' in e['title']), None)
+    seen, todo, n, flags = set(), [start] if start else [], 0, []
+    while todo:
+        e = todo.pop()
+        if e['title'] in seen: continue
+        seen.add(e['title'])
+        for l in map(str, e['lines']):
+            if re.search(r'\(message 0x|msg_window', l): n += 1
+            if e is start:
+                flags += [int(x, 16) for x in re.findall(r'flag_test\(0x([0-9A-Fa-f]+)\)', l)]
+            for m in re.finditer(r'call (sub_[0-9A-Fa-f]+)', l):
+                if m.group(1) in by: todo.append(by[m.group(1)])
+    return n, flags
+
+
 def project_check():
     """problems across every scene (the editor's "Check all"): [{level, scene, line, message}]. Rules: script errors and
     warnings; links and go-to targets that don't exist; mixed-bank scenes nothing leads to; flags a scene tests but nothing
@@ -983,6 +1003,20 @@ def project_check():
                 fix = {'kind': 'bank_add', 'bank': b, 'spec': f'{info["tag"]}:0x{mid:X}', 'label': f'add {nm} to bank {b}'}
             add('error', d, f'the build stops: {info["tag"]} monster 0x{mid:X} ({nm}) in slots {", ".join(where)} is not in bank {b}: '
                             'add it to the bank (Monsters) or replace it on the slots', fix=fix)
+    starts = {}                                 # rooms whose own start event shows lines: a cutscene before the scene's
+    for d, (cfg, b) in scenes.items():
+        if cfg.get('battle') is not None or cfg.get('base_start') is False or 'base' not in cfg or cfg.get('rows'): continue
+        try:
+            rb = room_bank(cfg); key = (rb, int(str(cfg['base']), 0))
+            if key not in starts:
+                _, bx1 = DISC.file(DISC.row(key[1], rb)['x1'], rb)
+                starts[key] = room_start_lines(bx1)
+            n, flags = starts[key]
+            if n:
+                add('warning', d, f"the room's own start event shows {n} line(s){' while flag ' + ', '.join(f'0x{f:X}' for f in flags) + ' is clear' if flags else ''}: "
+                                  "a cutscene before this scene's own (Settings: untick \"the room's own start event first\" to leave it out)")
+        except Exception:
+            pass
     for d, (cfg, b) in scenes.items():         # objects on cells the game blocks
         bt, ch = cfg.get('battle') or {}, cfg.get('chests') or []
         cells = [(int(str(a['x']), 0), int(str(a['y']), 0), f'added enemy {k} ({a.get("monster")})') for k, a in enumerate(bt.get('add', []))]
