@@ -625,6 +625,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (code + Beetle, 19 Oct 2026) **Enemy AI orders.** Decoded from X012 (Ghidra export of all 710 functions to
+  Work/decomp_ai; scratch aic.py names the indirect calls): mode, orders [target, p1, p2], triggers, see
+  docs/BATTLE_TABLES.md "AI orders". In Beetle (scenes/test_aibattle on 301, both sides on AI, 3 runs): units
+  holding their place (F0) stayed; F0 1 stepped two cells out to hit a hero; a march (FA) to a point 7 cells
+  off and an F0 order to a point in the water didn't move their units; 301's header slot 19 hook drove 0x80,
+  0x83 (mode 1 once 0x81 or 0x82 fell) and 0x84 (waits while flag 0x11F is clear), which is why all three
+  runs looked alike for those. The AI word is unit +0x74 (u32): bits 0-3 mode, 8-11 region hits, 24-31 0xFF
+  at deployment; the record field helper X012 0x0607AE34(unit, k) = record + 0x80 + k.
 - (Beetle, 19 Oct 2026) **Object scripts for paths, gestures and height.** Object scripts (X005's VM, X022 30
   actor_run_script) tick 30 times a second: a WAIT 1 + LOOP step is two frames. A path script (ANIM 2, MOVETO x,y,z
   + WAIT_MOVE per point at the actor's own height, ANIM 1, END) follows its points with rounded corners and ends

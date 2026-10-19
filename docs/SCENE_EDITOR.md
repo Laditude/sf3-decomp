@@ -126,6 +126,23 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Enemy AI (build 80)
+
+- Click a monster on a battle's map: the inspector says what its AI is (the base battle's in words, e.g. "orders 0:
+  keeps to 27,34, within 4 cells; a hero in 0,31-62,63: orders 1 (keeps to monster 0x80, within 4 cells)") and
+  offers: attacks freely (S3's default); holds its place (fights within 2 cells of it, 4 once hurt); guards its
+  place (within 4 cells); waits until a hero comes within N cells, then attacks; guards a monster (keeps within
+  4 cells of it, attacks freely once it falls); goes to a cell within its move, then attacks. The map shows the
+  selected monster's AI: its reach (a diamond: the game counts steps), the region that wakes it (red), a line
+  to where it goes or whom it guards. Game battles (Game scenes) show their monsters' AI in words too.
+- Battle events switch a unit: `[Boss attacks]` (attacks freely from now on), `[Boss takes orders 1]` (its slot's
+  orders 0-3). E.g. `when Captain falls:` / `[Guard attacks]`, as S3's 301 does in its own code.
+- scene.json: battle `"slots": {"3:12": {"monster": ..., "ai": "wait 3"}}`; the dict form for anything else
+  (docs/BATTLE_TABLES.md "AI orders").
+- Checked in Beetle (scenes/test_aibattle, bank 4 scene 5, AI against AI): holding monsters stay on their cells,
+  one with a 2-cell reach stepped out two cells to hit a hero, a march to a point 7 cells off didn't move its
+  unit. 301's own hook drives three of its units (above), so a cleaner base battle would show more.
+
 ## Paths, gestures, placing at once (build 80)
 
 - `[Veteran walks along 17,41 17,38 21,38]` (or `runs along`): a path of several legs as one move, so it can run

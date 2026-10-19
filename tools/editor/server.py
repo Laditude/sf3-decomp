@@ -1130,8 +1130,20 @@ def battle_info(base, room):
             so = off + 0x0A + 0x34 * i
             m, x, y = struct.unpack_from('>hhh', x1, so)
             slots.append({'slot': i, 'id': m, 'x': x, 'y': y, 'group': x1[so + 13] & 0x7F, 'side': x1[so + 17],
-                          'facing': x1[so + 16] >> 5, 'flags': struct.unpack_from('>H', x1, so + 48)[0]})
-        tabs.append({'table': t, 'slots': slots})
+                          'facing': x1[so + 16] >> 5, 'flags': struct.unpack_from('>H', x1, so + 48)[0],
+                          # AI (docs/BATTLE_TABLES.md "AI orders"): mode, orders [target, p1, p2] for modes 0-3,
+                          # triggers [region byte, flags, param, mode], boss bit
+                          'ai': {'mode': x1[so + 15] & 15, 'orders': [list(x1[so + 35 + 3 * k: so + 38 + 3 * k]) for k in range(4)],
+                                 'triggers': [list(x1[so + 19 + 4 * k: so + 23 + 4 * k]) for k in range(4)],
+                                 'boss': bool(x1[so + 16] & 0x10), 'unit50': struct.unpack_from('>h', x1, so + 50)[0]}})
+        nreg, npt, npath = struct.unpack_from('>hhh', x1, off + 2)
+        regions = [[list(struct.unpack_from('>8h', x1, off + 0xA9A + 18 * k + 2)), x1[off + 0xA9A + 18 * k]] for k in range(min(nreg, 16))]
+        points = [list(struct.unpack_from('>hh', x1, off + 0xBBA + 4 * k)) for k in range(min(npt, 32))]
+        paths = []
+        for k in range(min(npath, 32)):
+            q = off + 0xC3A + 22 * k; c = min(4, max(0, struct.unpack_from('>h', x1, q + 4)[0]))
+            paths.append([list(struct.unpack_from('>hh', x1, q + 6 + 4 * j)) for j in range(c)])
+        tabs.append({'table': t, 'slots': slots, 'regions': regions, 'points': points, 'paths': paths})
     return {'tag': BANK_TAG[room], 'battle_id': r['chp'], 'tables': tabs, 'x1': DISC.room_name(base, room),
             'terrain_costs': terrain_costs(x1)}
 
