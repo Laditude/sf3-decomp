@@ -625,6 +625,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Idle scripts for room people.** Every room person's script in S3 sets field 30 = 1 first
+  (X1A_RM01 0x0606192C: SET 30 1, END is the plain idle; its wanderer: SET 15 1.0, SET 16 0.5, ANIM 2, WANDER
+  16.0 16.0 96.0, WAIT_MOVE, LOOP forever). Without field 30 a script placed in the actor table ran about a
+  hundred times slower (a look-around turned 0x400 in 200 frames). WANDER's operands are fixed point (base step,
+  random step, radius in map units). With field 30 = 1, scene actors with a still / wander / look / pace script
+  (build_scenes idle_script) moved as S3's do, during a cutscene and after (scenes/test_moves).
 - (Beetle, 19 Oct 2026) **Arcs and exact landings.** Adding to y while x and z change (op 22 on fields 5, 6, 7 in
   one step) doesn't hold: the veteran sank 53 units under the floor. Straight MOVETOs through points of a
   parabola with field 26 = 0 (height counted) and field 29 = 1 (+0x60: no easing) make a leap, but the last

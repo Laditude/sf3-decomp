@@ -126,6 +126,14 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Room people's idle behaviour (build 80)
+
+- Click one of the scene's own people: **idle** says what they do while nobody talks to them: as the room's own
+  people (the default), stands still, wanders about (S3's town wanderers: steps within 3 cells of the place),
+  looks around now and then, or paces to a cell and back (X, Z). scene.json actor `"script"`: `still`, `wander`,
+  `look`, `pace X,Z`. Checked in Beetle (scenes/test_moves: a wanderer, a pacer and a watcher, also during a
+  cutscene).
+
 ## Enemy AI (build 80)
 
 - Click a monster on a battle's map: the inspector says what its AI is (the base battle's in words, e.g. "orders 0:

@@ -1839,6 +1839,10 @@ function inspector() {
     <label>Z <input id="iZ" type="number" step="0.5" value="${fixedToCell(parseNum(a.z))}"></label>
     <label>facing <select id="iAng">${ANGLES.map(([n, v]) => `<option value="${v}" ${v === ang ? 'selected' : ''}>${n}</option>`).join('')}
       ${ANGLES.some(([, v]) => v === ang) ? '' : `<option value="${ang}" selected>0x${ang.toString(16)}</option>`}</select></label>
+    <label title="What they do while nobody talks to them: the room people's own idle, stand still, wander about their place (S3's town wanderers), look around now and then, or walk to a cell and back">idle <select id="iIdle">
+      <option value="base">as the room's people</option><option value="still">stands still</option><option value="wander">wanders about</option>
+      <option value="look">looks around</option><option value="pace">paces to a cell and back</option></select></label>
+    <span id="iPace"></span>
     <button id="iDel">Remove</button>` + (() => {
       const b = charBudget();
       return b.n ? `<span class="dim" title="Characters standing in the room load their sprite sets after the room's own; the build uses the full sets if they all fit">characters: ${b.n}, ${kb(b.sets === 'full' ? b.full : b.small)} of ${kb(b.space)} (${b.over ? 'too many' : b.sets + ' sprite sets'})</span>` : '';
@@ -1851,6 +1855,23 @@ function inspector() {
     if (a.name !== old) scheduleParse(); else rebuildSchedule();
   };
   for (const id of ['iName', 'iSprite', 'iX', 'iZ', 'iAng']) $(id).onchange = upd;
+  // idle: scene.json "script" (base, still, wander, look, pace X,Z)
+  const scr = String(a.script || 'base').trim().toLowerCase(), pm = /^pace\s+(-?[\d.]+)\s*,\s*(-?[\d.]+)/.exec(scr);
+  $('iIdle').value = pm ? 'pace' : ['base', 'still', 'wander', 'look'].includes(scr) ? scr : 'base';
+  const idleUpd = () => {
+    const k = $('iIdle').value;
+    if (k === 'pace') {
+      if (!$('iPx')) {
+        const [x0, z0] = [fixedToCell(parseNum(a.x)), fixedToCell(parseNum(a.z))];
+        $('iPace').innerHTML = `to X <input id="iPx" type="number" value="${pm ? pm[1] : x0 + 3}" style="width:50px"> Z <input id="iPz" type="number" value="${pm ? pm[2] : z0}" style="width:50px">`;
+        $('iPx').onchange = $('iPz').onchange = idleUpd;
+      }
+      a.script = `pace ${+$('iPx').value},${+$('iPz').value}`;
+    } else { $('iPace').innerHTML = ''; if (k === 'base') delete a.script; else a.script = k; }
+    S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  };
+  $('iIdle').onchange = idleUpd;
+  if (pm) { $('iPace').innerHTML = `to X <input id="iPx" type="number" value="${pm[1]}" style="width:50px"> Z <input id="iPz" type="number" value="${pm[2]}" style="width:50px">`; $('iPx').onchange = $('iPz').onchange = idleUpd; }
   $('iDel').onclick = () => { S.config.actors.splice(S.sel, 1); S.sel = -1; S.dirty = true; inspector(); scheduleParse(); };
 }
 
