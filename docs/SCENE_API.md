@@ -144,7 +144,7 @@ of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on scree
 | 98 | 0x06074C44 | face_status | `int face_status(u32 face)` | -3 if face > 299; otherwise a load state; scenes test for -1. | code (partial) | X1DESUTO@0605E65C(210) (4/2) |
 | 99 | 0x06074CC0 | face_prefetch | `void face_prefetch(u32 face, int n)` | Asynchronous CD read (1ST 0x060124DC) of the face file listed in table 0x060765B0 (12 bytes per face), at most 3 in flight. | code | X1DESUTO@0605EE70(210,3) |
 | 100 | 0x06074BB4 | face_load | `void face_load(u32 face)` | Synchronous load of the face into 0x060B9000 (1ST 0x06012510). | code | X1BEERIN@0605E2F4(118) (8/8) |
-| 101 | 0x0607387C | portrait_open_face | `int portrait_open_face(u32 face, s32 x, s32 y, int r7, u32 pflags /*stack*/)` | Opens a portrait window by face id (what slots 20/24/26 use). | code | X1BEERIN@0605E304(118,42,52,1) (8/8) |
+| 101 | 0x0607387C | portrait_open_face | `int portrait_open_face(u32 face, s32 x, s32 y, int r7, u32 pflags /*stack*/)` | Opens a portrait window by face id (what slots 20/24/26 use). It doesn't load the face: S3 calls slot 100 first for a room person's face (Beetle, 19 Oct 2026: face 0x118 opened unloaded before X027 overwrote RAM and hung the game; a force member's face, already in memory, opens without it). | code | X1BEERIN@0605E304(118,42,52,1) (8/8) |
 | 102 | 0x06074170 | portrait_close_face | `void portrait_close_face(u32 face)` | Closes it (X003 slot 4 for its window). | code | internal |
 | 103 | 0x060741DC | face_free | `void face_free(u32 face)` | Releases a cached face. | code (partial) | internal |
 | 104 | 0x06074358 | portraits_close_all | `void portraits_close_all(void)` | Used by slot 2. | code | internal |
