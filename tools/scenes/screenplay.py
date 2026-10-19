@@ -513,7 +513,7 @@ def fill(lines, n, sc, ref, err):
 EMOTES = {'surprise': 0, '!': 0, 'sword': 1, 'shield': 2, 'flag': 3, 'heart': 4, 'love': 4, 'silence': 5, '...': 5,
           'idea': 6, 'bulb': 6, 'question': 7, '?': 7, 'sweat': 8, 'drop': 8, 'anger': 9, 'angry': 10, 'blush': 11}
 QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out', 'battle_end', 'counter', 'gold', 'take',
-         'depot', 'heal', 'leave', 'room_music', 'camera_speed', 'ai_mode', 'hp', 'stat'}   # not shown: no cutscene start
+         'depot', 'heal', 'leave', 'room_music', 'camera_speed', 'ai_mode', 'hp', 'stat', 'status'}   # not shown: no cutscene start
 X022_QUIET = {'wait', 'camera_speed'}             # quiet but X022's: in battles only inside a cutscene
 GESTURES = {'look': 0, 'spin': 1, 'shrink': 2, 'grow': 3, 'rise': 4, 'sink': 5, 'drop': 6, 'land': 7}   # sp_gesture's kinds
 ASYNC = {'walk', 'walk_by', 'walk_up', 'path', 'gesture', 'rig_eye', 'rig_look', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
@@ -608,6 +608,15 @@ def direction(d, n, sc, ref, err):
         return dict(s, op='stat', a=ref(m.group(1), n), stat=STATS[m.group(4).lower()], add=1, value=-v if m.group(2).lower().startswith('lose') else v)
     m = re.fullmatch(r"set\s+(.+?)'s\s+(attack|defence|defense|agility)\s+to\s+(\S+)", d, re.I)
     if m: return dict(s, op='stat', a=ref(m.group(1), n), stat=STATS[m.group(2).lower()], add=0, value=nm(m.group(3)) or 0)
+    # ---- statuses (record +0x9E sleep, +0x9F confusion, +0xA1 silence, +0xA2 paralysis, +0xA3 poison; docs/ENGINE_NOTES.md)
+    m = re.fullmatch(r'(.+?)\s+(?:falls|fall)\s+asleep', d, re.I)
+    if m: return dict(s, op='status', a=ref(m.group(1), n), off=0x9E, value=3)
+    m = re.fullmatch(r'(.+?)\s+(?:is|are)\s+(poisoned|confused|silenced|paralysed|paralyzed|cured)', d, re.I)
+    if m:
+        k = m.group(2).lower()
+        if k == 'cured': return dict(s, op='status', a=ref(m.group(1), n), off=0, value=0)
+        off, val = {'poisoned': (0xA3, 1), 'confused': (0x9F, 3), 'silenced': (0xA1, 3)}.get(k, (0xA2, 1))
+        return dict(s, op='status', a=ref(m.group(1), n), off=off, value=val)
     # ---- battles: a reserve monster comes in (scene.json slot "reserve")
     m = re.fullmatch(r'(.+?)\s+(?:arrives|arrive|comes\s+in|come\s+in)', d, re.I)
     if m and not low.startswith('camera'): return dict(s, op='arrive', a=ref(m.group(1), n))
@@ -793,6 +802,16 @@ static void sp_hp(int u, int v)
 }
 /* HP and MP full: max MP is the byte +0x12 (+0x13 is the level), MP the byte +0x84 (+0x85 is the current attack) */
 static void sp_full(int u) { u8 *r = unit(u); if (r) { sp_hp(u, sp_maxhp(u)); r[0x84] = r[0x12]; } }
+/* a status byte (+0x9E sleep turns, +0x9F confusion, +0xA1 silence, +0xA2 paralysis, +0xA3 poison), or off = 0: all
+ * cured (+0x9B..+0xA4 and +0xA6..+0xA9 cleared, as X012's unit_clear_status) */
+static void sp_status(int u, int off, int v)
+{
+    u8 *r = unit(u);
+    int i;
+    if (!r) return;
+    if (off) { r[off] = v; return; }
+    for (i = 0x9B; i <= 0xA9; i++) if (i != 0xA5) r[i] = 0;
+}
 /* attack (k 0), defence (1), agility (2): the base (+0x14 + k) and the current value (+0x85 + k, with equipment and
  * statuses: the turn order reads +0x87) change together, kept to 0..250 */
 static void sp_stat(int u, int k, int v, int add)
@@ -1308,6 +1327,7 @@ def start(s):
     if op == 'rig_off': return ['sp_rig_off(cs);']
     if op == 'arrive': return [f'sp_bring_in({A});']
     if op == 'stat': return [f'sp_stat({A}, {s["stat"]}, {s["value"]}, {s["add"]});']
+    if op == 'status': return [f'sp_status({A}, 0x{s["off"]:X}, {s["value"]});']
     if op == 'hp':
         if s['mode'] == 'full': return [f'sp_full({A});']
         if s['mode'] == 'set': return [f'sp_hp({A}, {s["value"]});']

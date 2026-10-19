@@ -8,6 +8,8 @@ on battle start:
   [set Lead's HP to 7]
   [Lead gains 20 attack]
   [set Lead's agility to 99]
+  [Lead falls asleep]
+  [Lead is poisoned]
 
 after each action:
   if Scout is within 2 of 25,31:

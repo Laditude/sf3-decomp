@@ -660,6 +660,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   a path point a turn (30,32 -> 33,30 -> 35,28), switched to orders 1 at the end and started back; unit +0x75 (the AI
   word's third byte) is the path step. A region trigger to a mode without an order set it to 15 (attack) when a hero
   entered the box (unit +0x76 low nibble = the region hits).
+- (Beetle, 19 Oct 2026) **Statuses from battle events.** Writing record +0x9E = 3 (sleep) and +0xA3 = 1 (poison) at
+  battle start: the monster (0x85, agility 99) didn't move or lose HP through frame 8000, where without sleep it
+  moved to attack by frame ~5900; the sleep count stayed 3 (poison and the countdowns tick after a unit's own turn,
+  which sleep skips). Cure clears +0x9B..+0xA4 and +0xA6..+0xA9 as X012 export 71.
 - (Beetle, 19 Oct 2026) **A monster on the force's side.** Slot +17 side 0 on a monster (scene.json "ally"):
   it deployed with +0x96 = 1 (AI-controlled) and +0x97 = 0, stepped beside an enemy and brought it from 2 HP to
   -19 (test_aibattle 0x83 against 0x84).

@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **Statuses.** `[A falls asleep]`, `[A is poisoned / confused / silenced / paralysed]`, `[A is cured]` (record +0x9E, +0xA3, +0x9F, +0xA1, +0xA2; cured clears them all). | Beetle: test_aibattle 0x85 asleep and poisoned at the start: never moved through frame 8000 (it attacked by ~5900 without). |
 | 80 | **Attack, defence, agility; heal fix.** `[A gains / loses N attack|defence|agility]`, `[set A's attack to N]` (record base +0x14.. and current +0x85.. together). `[A heals]` set MP from the wrong bytes and wrote the level into current attack (+0x85): fixed (MP is the byte +0x84, max MP +0x12). | Beetle: test_aibattle 0x85 base attack 27 -> 47, current 38 -> 58, agility 99; healed later with current attack kept. |
 | 80 | **Where someone stands.** `if A is at X,Z:` / `if A is within N of X,Z:` (sp_near: a battle unit's cell from its record, an actor's position in a field); assume box entry, If... panel choices. | Beetle: test_aibattle, character 0 reached (25,30), the next action's `[the battle is won]` ended the battle (won flag set, back to the room). |
 | 80 | **Captions anywhere.** `Caption (at X,Y, stay): ...` (msg_window at that centre); a staying caption stays under people's lines. | Beetle: test_text, "Hinsen harbour." at 90,40 while Kate's line and portrait showed, closed after. |
