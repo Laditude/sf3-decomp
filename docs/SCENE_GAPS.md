@@ -82,11 +82,17 @@ room: not made.
 6. ~~Counters, force membership, items to a person~~: done in build 80.
 7. ~~The camera rig and camera speed~~: done in build 80.
 
-## What's left (19 Oct 2026)
+## What's left (19 Oct 2026, end of day)
 
-- Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
-- Sprite modes (`actor_sprite_mode`): the sprite's draw mode (replace / gouraud / half-luminance; ENGINE_NOTES), used
-  around white flashes; `$ CALL2(X022(41), ACTOR_X, 1)` does it from a script if needed.
-- Unit stats: done (build 80: HP, attack, defence, agility, move, luck, statuses). Victory conditions are events now: `[the battle is won]` after
-  `if Boss is dead`, `if round is at least N`, `if Kate is within 2 of X,Z`.
-- Scene kinds: a church or HQ needs a church or HQ base room (section 7); shops are done.
+- Map objects: S3's 80 obj_create calls are nearly all prop sprites (obj_create(0x1000 | sprite): 0x186, 0x191,
+  0x197...), which a scene actor with that sprite code already places; moving map models (X005 export 5) have no
+  scene callers.
+- Sprite modes (`actor_sprite_mode`): replace / gouraud / half-luminance, used around white flashes; `$ CALL2(X022(41),
+  ACTOR_X, 1)` does it from a script. Half-transparency (0x42B) shows nothing over a room's VDP2 floor.
+- Unit stats: done (HP, attack, defence, agility, move, luck, statuses). Victory and defeat are events.
+- Enemy AI: presets, still, waiting for a flag, reinforcements, allies, mode switches from events. The slot's
+  "favourite target" bit (0x10) and the four strategy orders are read from the code but showed no effect yet.
+- Scene kinds: shops and the blacksmith anywhere; a church or an HQ on a church or HQ base room (its own events
+  run, also from the scene's: `[room event examine 1]`). A church or HQ menu on any room would mean rewriting the
+  church template or swapping the HQ text file in and out.
+- The title, the opening and Gabriel's room: not made.
