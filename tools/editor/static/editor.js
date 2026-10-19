@@ -977,6 +977,7 @@ function aiPresetWords(v) {
   if ((m = s.match(/^wait\s+(\d+)$/))) return `holds its place until a hero comes within ${m[1]} cells, then attacks freely`;
   if ((m = s.match(/^guard\s+(\S+)$/))) return `keeps within 4 cells of monster ${m[1].toUpperCase().replace('0X', '0x')}; attacks freely once it falls`;
   if ((m = s.match(/^go\s+(-?\d+)\s*,\s*(-?\d+)$/))) return `marches to ${m[1]},${m[2]} (a cell within its move: the game doesn't send it farther), then attacks freely`;
+  if ((m = s.match(/^patrol\s+(.+)$/))) return `patrols from its place to ${m[1].trim().split(/\s+/).join(' then ')} and back (each point within a move of the last), until a hero comes within 3 cells of the route: then attacks freely`;
   return 'custom (scene.json)';
 }
 function regionBox(r) {
@@ -1012,13 +1013,14 @@ function aiWords(ai, tab, x, y) {
 // the inspector's AI choice for a slot: get() / set(v) read and write its "ai" (a preset word or a dict)
 function aiControls(t, sl, get, set, baseWords) {
   const cur = get(), kind = !cur ? '' : typeof cur !== 'string' ? 'custom' : /^wait/i.test(cur) ? 'wait'
-    : /^guard\s+0x/i.test(cur) ? 'guardm' : /^go\s/i.test(cur) ? 'go' : cur.toLowerCase();
+    : /^guard\s+0x/i.test(cur) ? 'guardm' : /^go\s/i.test(cur) ? 'go' : /^patrol\s/i.test(cur) ? 'patrol' : cur.toLowerCase();
   const sel = $('slAi'); sel.value = kind;
   function value() {
     const k = sel.value;
     if (k === 'wait') return `wait ${+$('slAiN').value || 3}`;
     if (k === 'guardm') return $('slAiU') && $('slAiU').value ? `guard ${$('slAiU').value}` : undefined;
     if (k === 'go') return `go ${+$('slAiX').value},${+$('slAiY').value}`;
+    if (k === 'patrol') { const pts = ($('slAiP').value.match(/-?\d+\s*,\s*-?\d+/g) || []).slice(0, 3).map((q) => q.replace(/\s/g, '')); return pts.length ? `patrol ${pts.join(' ')}` : undefined; }
     if (k === 'custom') return get();
     return k || undefined;
   }
@@ -1034,6 +1036,9 @@ function aiControls(t, sl, get, set, baseWords) {
     } else if (k === 'go') {
       const m = /^go\s+(-?\d+)\s*,\s*(-?\d+)/i.exec(c || ''), [px, py] = slotPos(t, sl);
       box.innerHTML = `X <input id="slAiX" type="number" value="${m ? m[1] : px}" style="width:50px"> Y <input id="slAiY" type="number" value="${m ? m[2] : py - 4}" style="width:50px">`;
+    } else if (k === 'patrol') {
+      const m = /^patrol\s+(.+)$/i.exec(c || ''), [px, py] = slotPos(t, sl);
+      box.innerHTML = `to <input id="slAiP" value="${m ? esc(m[1]) : `${px + 3},${py} ${px + 3},${py + 3}`}" style="width:130px" title="1-3 cells, X,Y each, separated by spaces; each within a move of the one before">`;
     } else box.innerHTML = '';
     for (const el of box.querySelectorAll('input, select')) el.onchange = commit;
   }
@@ -1043,7 +1048,7 @@ function aiControls(t, sl, get, set, baseWords) {
 const AI_SELECT = (forAdd) => `<label title="How the monster fights (the battle table's AI orders; docs/BATTLE_TABLES.md). Hold / guard: it fights near its place; wait: it holds until a hero comes near; guard a monster: it keeps by that one; go: it marches to a cell first. Battle scripts can switch it: [Name attacks], [Name takes orders 1]">AI <select id="slAi">
   <option value="">${forAdd ? 'as the slot it copies' : 'the base battle\'s'}</option><option value="attack">attacks freely</option>
   <option value="hold">holds its place</option><option value="guard">guards its place</option><option value="wait">waits until a hero comes near</option>
-  <option value="guardm">guards a monster</option><option value="go">goes to a cell, then attacks</option><option value="custom">custom (scene.json)</option></select></label>
+  <option value="guardm">guards a monster</option><option value="go">goes to a cell, then attacks</option><option value="patrol">patrols a route</option><option value="custom">custom (scene.json)</option></select></label>
   <span id="slAiArgs"></span><div class="dim" id="slAiWords" style="max-width:420px"></div>`;
 // the selected monster's AI on the map: its leash, the region that wakes it, where it goes or whom it keeps by
 function drawAi(c, ppc) {
@@ -1065,6 +1070,12 @@ function drawAi(c, ppc) {
     else if ((m = w.match(/^wait\s+(\d+)$/))) { leash(x, y, 2); c.strokeStyle = '#ff6b6b'; rect(x - +m[1], y - +m[1], x + +m[1], y + +m[1]); }
     else if ((m = w.match(/^guard\s+(0x[0-9a-f]+)$/))) { const b = battleUnits().find((q) => q.unit === parseInt(m[1], 16)); if (b) { const p = slotPos(b.t, b.sl); leash(p[0], p[1], 4); line(p); } }
     else if ((m = w.match(/^go\s+(-?\d+)\s*,\s*(-?\d+)$/))) line([+m[1], +m[2]]);
+    else if ((m = w.match(/^patrol\s+(.+)$/))) {             // the route, and the box that stops it (3 cells around)
+      const pts = [[x, y]].concat((m[1].match(/-?\d+\s*,\s*-?\d+/g) || []).map((q) => q.split(',').map(Number)));
+      c.setLineDash([]); c.beginPath(); pts.forEach(([px, py], i) => { const [qx, qy] = cellScreen(px, py); if (i) c.lineTo(qx, qy); else c.moveTo(qx, qy); }); c.stroke(); c.setLineDash([5, 4]);
+      const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+      c.strokeStyle = '#ff6b6b'; rect(Math.min(...xs) - 3, Math.min(...ys) - 3, Math.max(...xs) + 3, Math.max(...ys) + 3);
+    }
   } else if (!v && sl.ai && sl.ai.mode !== 15) {         // the base battle's orders: the current one, and the triggers' regions
     const o = sl.ai.orders[sl.ai.mode];
     if (o && o[0] !== 0xFF) {

@@ -115,7 +115,9 @@ effect), on its own slot's cell: S3's export 25 needs spawn points, which most b
 
 Compiled battles set it per slot: scene.json battle "slots" {"t:s": {"ai": ...}} (and "add" entries): a preset
 (attack, hold = own place F0 1, guard = F0 2, wait N = hold and a region of N cells around it switching to
-mode 1, guard 0x80 = that monster F4 2, go X,Y = march F A 2 to a point within its move) or {"mode", "orders":
+mode 1, guard 0x80 = that monster F4 2, go X,Y = march F A 2 to a point within its move, patrol X,Y [X,Y X,Y] =
+two paths of the table there and back, orders 0 [path, 1A, 1] and 1 [reverse path, 0A, 1] as S3 303 chains its
+paths, plus a trigger to mode 2 for a hero within 3 cells of the route; paths: 22 bytes {1, -1, count, 4 points}) or {"mode", "orders":
 [[target, p1, p2]], "triggers": [{"region": "X0,Y0 X1,Y1" or an index, "mode", "repeat"}], "flags", "boss"};
 points and regions are added to the table (tools/scenes/build_scenes.py apply_ai). Battle scripts switch a
 unit's mode: `[Boss attacks]` (15), `[Boss takes orders 1]` (sf3.h unit_ai_mode: record +0x77, since X012
