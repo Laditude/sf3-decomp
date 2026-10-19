@@ -593,6 +593,108 @@ BARREL_SLOT = bytes.fromhex('005f00160015000000000000000000ff000901fffffffffffff
                             '000000000c70')   # S3's X1BTL312 table 4 slot 36: every S3 barrel's +10..+49 are these
 
 
+def ai_target(v, x1, off, where):
+    """an AI order's target byte (docs/BATTLE_TABLES.md "AI"): none, "point X,Y" (a target point of the table, added
+    when it is new), "point K", "path K", "monster 0x80" (a monster unit), "character N" (3-49), "slot unit" (the
+    slot's +50 unit), or a number"""
+    s = str(v).strip().lower()
+    if s in ('', 'none'): return 0xFF
+    m = re.fullmatch(r'point\s+(-?\d+)\s*,\s*(-?\d+)', s)
+    if m:
+        p = (int(m.group(1)), int(m.group(2)))
+        npt = struct.unpack_from('>h', x1, off + 4)[0]
+        for k in range(npt):
+            if struct.unpack_from('>hh', x1, off + 0xBBA + 4 * k) == p: return 50 + k
+        if npt >= 32: raise SystemExit(f'{where}: the table has 32 AI points already')
+        struct.pack_into('>hh', x1, off + 0xBBA + 4 * npt, *p); struct.pack_into('>h', x1, off + 4, npt + 1)
+        return 50 + npt
+    for pat, base_, hi in ((r'point\s+(\d+)', 50, 31), (r'path\s+(\d+)', 192, 31), (r'(?:monster|unit)\s+(\S+)', 0, 0xA0),
+                           (r'char(?:acter)?\s+(\S+)', 0, 49)):
+        m = re.fullmatch(pat, s)
+        if m:
+            k = int(m.group(1), 0)
+            if pat.startswith('(?:monster') and not 0x80 <= k <= 0xA0: raise SystemExit(f'{where}: monster units are 0x80-0xA0')
+            if pat.startswith('char') and not 3 <= k <= 49: raise SystemExit(f'{where}: an AI order can name characters 3-49')
+            if base_ and not 0 <= k <= hi: raise SystemExit(f'{where}: {s}: 0..{hi}')
+            return base_ + k
+    if s == 'slot unit': return 2
+    t = num(s)
+    if t is None or not 0 <= t <= 0xFF: raise SystemExit(f'{where}: an AI target: none, point X,Y, point K, path K, monster 0x80, character N or a byte')
+    return t
+
+
+def ai_region(v, x1, off, where):
+    """a trigger's region: an index of the table's regions, or "X0,Y0 X1,Y1" (cells, corners included: added when new)"""
+    if isinstance(v, int): return v
+    m = re.fullmatch(r'(-?\d+)\s*,\s*(-?\d+)\s+(-?\d+)\s*,\s*(-?\d+)', str(v).strip())
+    if not m:
+        r = num(v)
+        if r is None: raise SystemExit(f'{where}: a region: an index or "X0,Y0 X1,Y1"')
+        return r
+    xa, ya, xb, yb = (int(g) for g in m.groups())
+    xa, xb = sorted((xa, xb)); ya, yb = sorted((ya, yb))
+    rec = bytes([4, 0]) + struct.pack('>8h', xa, ya, xa, yb, xb, yb, xb, ya)     # a quad as S3's (type 4)
+    nreg = struct.unpack_from('>h', x1, off + 2)[0]
+    for k in range(nreg):
+        if x1[off + 0xA9A + 18 * k: off + 0xA9A + 18 * (k + 1)] == rec: return k
+    if nreg >= 16: raise SystemExit(f'{where}: the table has 16 regions already')
+    x1[off + 0xA9A + 18 * nreg: off + 0xA9A + 18 * (nreg + 1)] = rec; struct.pack_into('>h', x1, off + 2, nreg + 1)
+    return nreg
+
+
+AI_PRESETS = ('attack', 'hold', 'guard', 'wait N', 'guard 0x80', 'go X,Y')
+
+
+def ai_preset(v, x, y):
+    """a slot's "ai" as a word (docs/BATTLE_TABLES.md "AI orders"): attack (S3's default, mode 15), hold (stays within 2
+    cells of its place, 4 once hurt: order p1 F0, p2 1), guard (within 4 cells: p2 2), wait N (holds until a hero
+    comes within N cells, then attacks: a region trigger to mode 1, which has no order), guard 0x80 (stays within 4
+    cells of that monster unit; attacks freely once it falls: p1 F4), go X,Y (marches there, then attacks freely:
+    p1 FA); else the dict as given"""
+    if isinstance(v, dict): return v
+    s = str(v).strip().lower()
+    if s == 'attack': return {'mode': 15, 'orders': [], 'triggers': []}
+    if s in ('hold', 'guard'): return {'mode': 0, 'orders': [[f'point {x},{y}', 0xF0, 1 if s == 'hold' else 2]], 'triggers': []}
+    m = re.fullmatch(r'wait\s+(\d+)', s)
+    if m:
+        n = int(m.group(1))
+        return {'mode': 0, 'orders': [[f'point {x},{y}', 0xF0, 1]], 'triggers': [{'region': f'{x - n},{y - n} {x + n},{y + n}', 'mode': 1}]}
+    m = re.fullmatch(r'guard\s+(\S+)', s)
+    if m: return {'mode': 0, 'orders': [[f'monster {m.group(1)}', 0xF4, 2]], 'triggers': []}
+    m = re.fullmatch(r'go\s+(-?\d+)\s*,\s*(-?\d+)', s)
+    if m: return {'mode': 0, 'orders': [[f'point {m.group(1)},{m.group(2)}', 0xFA, 2]], 'triggers': []}
+    raise SystemExit(f'"ai": {v}: attack, hold, guard, wait N, guard 0x80, go X,Y or {{"mode", "orders", "triggers", "flags", "boss"}}')
+
+
+def apply_ai(x1, off, so, ai, where):
+    """a slot's AI (docs/BATTLE_TABLES.md): "mode" (+15 low nibble: 0-3 an order set, 15 attack freely), "orders" (up to 4,
+    one a mode: [target, p1, p2], +35), "triggers" (up to 4: {"region", "mode", "repeat"}: a hero in the region
+    switches the unit to that mode, once, or each time the region is entered again; +19), "flags" (+48), "boss"
+    (+16 bit 4: left out of the default target search)"""
+    x, y = struct.unpack_from('>hh', x1, so + 2)
+    ai = ai_preset(ai, x, y)
+    if 'mode' in ai:
+        md = int(ai['mode'])
+        if md not in (0, 1, 2, 3, 15): raise SystemExit(f'{where}: "mode" 0-3 or 15')
+        x1[so + 15] = (x1[so + 15] & 0xF0) | md
+    if 'orders' in ai:
+        if len(ai['orders']) > 4: raise SystemExit(f'{where}: 4 orders at most (modes 0-3)')
+        for mo in range(4):
+            o = ai['orders'][mo] if mo < len(ai['orders']) else None
+            if not o: x1[so + 35 + 3 * mo: so + 38 + 3 * mo] = b'\xff\xff\x00'; continue
+            tg, p1, p2 = (list(o) + [0xF0, 2])[:3]
+            x1[so + 35 + 3 * mo: so + 38 + 3 * mo] = bytes([ai_target(tg, x1, off, where), num(p1) & 0xFF, num(p2) & 0xFF])
+    if 'triggers' in ai:
+        if len(ai['triggers']) > 4: raise SystemExit(f'{where}: 4 triggers at most')
+        for k in range(4):
+            tr = ai['triggers'][k] if k < len(ai['triggers']) else None
+            if not tr: x1[so + 19 + 4 * k: so + 23 + 4 * k] = b'\xff\xff\xff\xff'; continue
+            r = ai_region(tr['region'], x1, off, where)
+            x1[so + 19 + 4 * k: so + 23 + 4 * k] = bytes([(r & 0x7F) | (0x80 if tr.get('repeat') else 0), 0x10, 0, int(tr.get('mode', 15)) & 0xFF])
+    if 'flags' in ai: struct.pack_into('>H', x1, so + 48, num(ai['flags']) & 0xFFFF)
+    if 'boss' in ai: x1[so + 16] = (x1[so + 16] & ~0x10) | (0x10 if ai['boss'] else 0)
+
+
 BATTLE_ONCE = 0x360                 # flags 0x360-0x37E: a compiled battle's events that run once (no game battle
                                     # uses them; 0x300-0x37F are cleared when a battle loads)
 SLOT_WORD = {6: 0x50, 8: 0x68, 9: 0x74, 10: 0x80}   # header slot k's target word (12 k + 8): before a turn, after an
@@ -711,7 +813,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
         t_, s_ = str(k).split(':'); key = (int(t_), int(s_))
         v = v if isinstance(v, dict) else {'monster': v}
         if v.get('monster'): slots[key] = mb.id_of(v['monster'])
-        if v.get('remove') or 'x' in v or 'y' in v: place[key] = v
+        if v.get('remove') or 'x' in v or 'y' in v or 'ai' in v: place[key] = v
     tabs, added = dict(battle_tables(x1)), {}
     for k, a_ in enumerate(bt.get('add', [])):
         t = int(a_.get('table', next(iter(tabs))))
@@ -740,6 +842,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
             fl = num(a_['flag'])
             if not 0 <= fl < 0x1000: raise SystemExit(f'{name}: "add" {k}: flag {fl:#x}: 0..0xFFF')
             struct.pack_into('>H', x1, so + 50, fl)
+        if 'ai' in a_: apply_ai(x1, off, so, a_['ai'], f'{name}: "add" {k}')
         struct.pack_into('>h', x1, off, n + 1)
         added[(t, n)] = mid
     ids, done, log, removed, removed_ids = set(), set(), [], set(), []
@@ -757,6 +860,8 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
                 else:
                     struct.pack_into('>hh', x1, so + 2, int(v.get('x', struct.unpack_from('>h', x1, so + 2)[0])),
                                      int(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
+                if 'ai' in v:                         # after the move: "hold" and "wait" take the slot's new cell
+                    apply_ai(x1, off, so, v['ai'], f'{name}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
                 done.add((t, i))
             m = struct.unpack_from('>h', x1, so)[0]
             if (t, i) in added: ids.add(added[(t, i)]); continue      # already the bank's monster

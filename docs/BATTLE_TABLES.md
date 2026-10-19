@@ -77,6 +77,44 @@ set elsewhere), 2 = unit in slot+50, 3..49 = character id, 50..82 = target point
 (0x060739A4): an ally (side 0) goes for the first live unflagged hostile monster; an enemy goes to
 point 0x0607BAEC.
 
+### AI orders (code, 19 Oct 2026; X012 decompiled with Ghidra, tools/ghidra ExportDecomp)
+
+A monster's AI is a small state machine on its slot:
+- **Mode** (slot +15 low nibble, copied to unit +0x74 low nibble at deployment; X012 export 37 sets it): 0-3
+  follow that mode's order, 15 attacks freely (0x060739A4 picks its target). A mode whose order target is 0xFF
+  counts as 15.
+- **Order** for mode m (+35+3m): [target, p1, p2].
+  - target: the target byte above (a point of the table, a monster unit, a path, a character...).
+  - p1 high nibble: the next mode when the order is done. p1 bits 2-3 (0x0C): when it is done: 0 never (the
+    unit keeps to its target), 8 on arrival at the point or the end of the path (0x0607AB88), 4 when the
+    guarded monster has fallen (0x06075FD4). p1 bit 1 (0x02): march (0x06079F74: it heads for the target cell
+    itself and doesn't take the fighting route).
+  - p2: how far from the target it may stand to fight (0x06079D34 / 0x06079E04, steps, not straight
+    lines): 1 within 2 cells (within 4 once its HP is below full), 2 (and 0) within 4 cells; 3 and 4 any
+    cell from which the target is within its move range (0x06079EB8; no game slot uses them).
+  - The order only accepts cells near its target: a target farther than one move away doesn't draw the unit
+    across the map (Beetle: a march to a point 7 cells away left it standing). S3 marches to points within a
+    move (301 slot 17: 1A then 2A).
+- **Triggers** (+19+4k, k = 0-3): [region | 0x80, 0x10, param, mode]. While a live side-0 unit stands in the
+  region (0x06076740, region_check), the trigger fires once (bit 7: again each time the region is entered
+  anew) and switches the unit to `mode` (0x060768D0, when byte 1 has 0x10). Regions are the table's (+0xA9A),
+  type 4 a quad of four corners. Action 1 (byte 1 low nibble) is followed from ai_decide (export 22)
+  with the param as the mode.
+- S3's usual pairs: F0 2 / F0 1 (keep to its own place, a point at its own cell) with a trigger "a hero in the
+  lower half -> mode 1" (no order: attack): the harbour guards of 301; 80 F0 2 (keep by monster 0x80, its
+  boss); 1A / 2A (march to a point, then orders 1 / 2); F2 (march to the point and stay).
+- A battle's own hooks can drive units on top of this: header slot 19 (an AI hook per unit) in 301 switches
+  0x80 and 0x83 to mode 1 once 0x81 or 0x82 has fallen and keeps 0x84 waiting (action 99) while flag 0x11F
+  is clear.
+
+Compiled battles set it per slot: scene.json battle "slots" {"t:s": {"ai": ...}} (and "add" entries): a preset
+(attack, hold = own place F0 1, guard = F0 2, wait N = hold and a region of N cells around it switching to
+mode 1, guard 0x80 = that monster F4 2, go X,Y = march F A 2 to a point within its move) or {"mode", "orders":
+[[target, p1, p2]], "triggers": [{"region": "X0,Y0 X1,Y1" or an index, "mode", "repeat"}], "flags", "boss"};
+points and regions are added to the table (tools/scenes/build_scenes.py apply_ai). Battle scripts switch a
+unit's mode: `[Boss attacks]` (15), `[Boss takes orders 1]` (sf3.h unit_ai_mode: record +0x77, since X012
+isn't loaded during a battle cutscene).
+
 ### Deployment (confirmed): X012 export 8 = 0x06074BF8
 1. Stub 26 (0x0605E138) may veto. 2. `mask` = non-null tables 1..4 (0x060759EC, via F88).
 3. next monster unit id 0x0607FF30 = 0x80; characters 0..59: +0x98 = +0x99 = 0, +0xAF = -1.

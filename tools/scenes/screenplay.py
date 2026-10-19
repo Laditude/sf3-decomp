@@ -482,7 +482,7 @@ def fill(lines, n, sc, ref, err):
 EMOTES = {'surprise': 0, '!': 0, 'sword': 1, 'shield': 2, 'flag': 3, 'heart': 4, 'love': 4, 'silence': 5, '...': 5,
           'idea': 6, 'bulb': 6, 'question': 7, '?': 7, 'sweat': 8, 'drop': 8, 'anger': 9, 'angry': 10, 'blush': 11}
 QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out', 'battle_end', 'counter', 'gold', 'take',
-         'depot', 'heal', 'leave', 'room_music', 'camera_speed'}   # not shown: no cutscene start
+         'depot', 'heal', 'leave', 'room_music', 'camera_speed', 'ai_mode'}   # not shown: no cutscene start
 X022_QUIET = {'wait', 'camera_speed'}             # quiet but X022's: in battles only inside a cutscene
 GESTURES = {'look': 0, 'spin': 1, 'shrink': 2, 'grow': 3, 'rise': 4, 'sink': 5, 'drop': 6, 'land': 7}   # sp_gesture's kinds
 ASYNC = {'walk', 'walk_by', 'walk_up', 'path', 'gesture', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
@@ -549,6 +549,14 @@ def direction(d, n, sc, ref, err):
     if m: return dict(s, op='leave', a=ref(m.group(1), n), chr=char(m.group(1)))
     if re.fullmatch(r'heal\s+(?:the\s+)?force', d, re.I): return dict(s, op='heal')
     if re.fullmatch(r'(?:room|scene)\s+music|music\s+back', d, re.I): return dict(s, op='room_music')
+    # ---- battle AI: a unit's mode (its placement slot's orders 0-3, or 15: attack freely)
+    m = re.fullmatch(r'(.+?)\s+(?:attacks|attack)(?:\s+freely)?', d, re.I)
+    if m and not low.startswith('camera'): return dict(s, op='ai_mode', a=ref(m.group(1), n), mode=15)
+    m = re.fullmatch(r'(.+?)\s+(?:takes|take|follows|follow)\s+orders?\s+(\d+)', d, re.I)
+    if m:
+        md = int(m.group(2))
+        if md > 3: err(n, 'orders 0-3 (a placement slot has four)')
+        return dict(s, op='ai_mode', a=ref(m.group(1), n), mode=md & 3)
     # ---- people
     m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+along\s+((?:-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?[\s,]*)+)', d, re.I)
     if m:
@@ -1078,6 +1086,7 @@ def start(s):
     if op == 'leave': return [f'ctx_join({s["chr"]}, 0);']
     if op == 'heal': return ['force_heal(-1);']
     if op == 'room_music': return ['play_scene_music();']
+    if op == 'ai_mode': return [f'unit_ai_mode({A}, {s["mode"]});']
     if op == 'flag': return [f'flag_{"set" if s["set"] else "clear"}(0x{s["flag"]:X});']
     if op == 'goto': return [f'goto_scene({s["scene"]}, {s["entry"]});']
     if op == 'battle_end': return [f'sp_battle_result = {s["result"]};']

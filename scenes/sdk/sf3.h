@@ -210,6 +210,10 @@ static inline void flagbyte_set(int id, int v) { CALL2(X002(17), id, v & 0xFF); 
  * battle): +0x13 level, +0x78 class / monster id, +0x82 HP, +0x95 EXP (docs/ENGINE_NOTES.md) */
 static inline u8 *unit(int id) { return ((u8 *(*)(s32))X002(11))(id); }
 static inline int unit_hp(int id) { u8 *r = unit(id); return r ? (s16)(r[0x82] << 8 | r[0x83]) : 0; }
+/* battles: a unit's AI mode, the low nibble of record +0x74 (X012 slot 37 writes the same, but X012 isn't loaded during
+ * a battle cutscene): 0-3 follow that order of its placement slot (docs/BATTLE_TABLES.md "AI orders"), 15 attack freely */
+static inline void unit_ai_mode(int id, int mode) { u8 *r = unit(id); if (r) r[0x77] = (r[0x77] & 0xF0) | (mode & 15); }
+static inline int  unit_ai_mode_get(int id)       { u8 *r = unit(id); return r ? r[0x77] & 15 : 15; }
 /* monsters of a kind still standing after the last battle (e.g. "one Mega Loader left alive") */
 static inline int monsters_alive(int monster)
 {
