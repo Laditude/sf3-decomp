@@ -630,7 +630,8 @@ def idle_script(spec, x, y, z, where):
 def ai_target(v, x1, off, where):
     """an AI order's target byte (docs/BATTLE_TABLES.md "AI"): none, "point X,Y" (a target point of the table, added
     when it is new), "point K", "path K", "monster 0x80" (a monster unit), "character N" (3-49), "slot unit" (the
-    slot's +50 unit), or a number"""
+    slot's +50 unit), {"path": [[x, y], ...]} (a path of the table, added when new), or a number"""
+    if isinstance(v, dict) and 'path' in v: return 192 + ai_path([tuple(p) for p in v['path']], x1, off, where)
     s = str(v).strip().lower()
     if s in ('', 'none'): return 0xFF
     m = re.fullmatch(r'point\s+(-?\d+)\s*,\s*(-?\d+)', s)
@@ -679,6 +680,19 @@ def ai_region(v, x1, off, where):
 AI_PRESETS = ('attack', 'hold', 'guard', 'wait N', 'guard 0x80', 'go X,Y')
 
 
+def ai_path(points, x1, off, where):
+    """a path of the table (+0xC3A, 22 bytes: 1, -1, count, 4 points; S3 303's own shape) for AI target bytes 192+k"""
+    if not 2 <= len(points) <= 4: raise SystemExit(f'{where}: a path has 2-4 points')
+    rec = struct.pack('>hhh', 1, -1, len(points)) + b''.join(struct.pack('>hh', px, py) for px, py in points)
+    rec += struct.pack('>hh', 0, 63) * (4 - len(points))
+    npath = struct.unpack_from('>h', x1, off + 6)[0]
+    for k in range(npath):
+        if x1[off + 0xC3A + 22 * k: off + 0xC3A + 22 * (k + 1)] == rec: return k
+    if npath >= 32: raise SystemExit(f'{where}: the table has 32 paths already')
+    x1[off + 0xC3A + 22 * npath: off + 0xC3A + 22 * (npath + 1)] = rec; struct.pack_into('>h', x1, off + 6, npath + 1)
+    return npath
+
+
 def ai_preset(v, x, y):
     """a slot's "ai" as a word (docs/BATTLE_TABLES.md "AI orders"): attack (S3's default, mode 15), hold (stays within 2
     cells of its place, 4 once hurt: order p1 F0, p2 1), guard (within 4 cells: p2 2), wait N (holds until a hero
@@ -697,7 +711,15 @@ def ai_preset(v, x, y):
     if m: return {'mode': 0, 'orders': [[f'monster {m.group(1)}', 0xF4, 2]], 'triggers': []}
     m = re.fullmatch(r'go\s+(-?\d+)\s*,\s*(-?\d+)', s)
     if m: return {'mode': 0, 'orders': [[f'point {m.group(1)},{m.group(2)}', 0xFA, 2]], 'triggers': []}
-    raise SystemExit(f'"ai": {v}: attack, hold, guard, wait N, guard 0x80, go X,Y or {{"mode", "orders", "triggers", "flags", "boss"}}')
+    # patrol: from its place along the points and back, two paths marched in turn (orders 0 -> 1 -> 0, as S3 303 chains
+    # them), until a hero comes within 3 cells of the route: then orders 2, which has none (attack)
+    m = re.fullmatch(r'patrol((?:\s+-?\d+\s*,\s*-?\d+){1,3})', s)
+    if m:
+        pts = [(x, y)] + [(int(a), int(b)) for a, b in re.findall(r'(-?\d+)\s*,\s*(-?\d+)', m.group(1))]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        return {'mode': 0, 'orders': [[{'path': pts}, 0x1A, 1], [{'path': pts[::-1]}, 0x0A, 1]],
+                'triggers': [{'region': f'{min(xs) - 3},{min(ys) - 3} {max(xs) + 3},{max(ys) + 3}', 'mode': 2}]}
+    raise SystemExit(f'"ai": {v}: attack, hold, guard, wait N, guard 0x80, go X,Y, patrol X,Y [X,Y X,Y] or {{"mode", "orders", "triggers", "flags", "boss"}}')
 
 
 def apply_ai(x1, off, so, ai, where):
