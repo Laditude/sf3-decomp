@@ -266,3 +266,10 @@ body.template #code { color: #9fb0d0; }
 .palrow { padding: 3px 6px; cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palrow.on, .palrow:hover { background: #24345e; }
 .palrow code { color: #ffd479; }
+
+/* the Faces... popup: a bank's dialogue faces */
+.facepop { max-height: 260px; overflow-y: auto; }
+.facepop .faces { display: flex; flex-wrap: wrap; gap: 3px; }
+.facepop .face { width: 52px; text-align: center; cursor: pointer; font-size: 10px; color: #9aa3b5; }
+.facepop .face img { width: 48px; height: 48px; object-fit: cover; display: block; margin: 0 auto; background: #0b1020; }
+.facepop .face:hover { background: #24345e; }

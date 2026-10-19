@@ -1,0 +1,10 @@
+# test_talkshop: a shop opened from a talk event.
+
+on enter:
+  [Leader walks to 18,40]
+  [Leader faces east]
+
+talk to Merchant:
+  Merchant: Welcome, traveller.
+  [Merchant opens an item shop: Medical Herb, Antidote Herb]
+  Merchant: Come again.

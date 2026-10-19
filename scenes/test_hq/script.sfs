@@ -1,0 +1,6 @@
+# test_hq: an HQ room's own party screen (its talk with person 61) from the start event.
+
+on enter:
+  Caption (top, 40): HQ test.
+  [room event talk 0x3D]
+  Caption (top, 40): HQ done.
