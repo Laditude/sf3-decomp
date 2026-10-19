@@ -414,6 +414,12 @@ Between the snippet buttons and the script:
 
 ## Game scenes, the Monsters popup, portraits (build 79)
 
+- (build 80) Calls into the modules that load over 0x06078000 are named by the one the scene loaded
+  (`weapon_shop`, `item_shop`, `blacksmith`, `party_screen`, `hq_advisor_menu`, X033's), where they used to read
+  as X033's (`set_class(0x56, 6, ...)` for a weapon shop); 1ST's loaders read `file_load` / `load_wait`. Under
+  an event, `-> in a script:` lines give the screenplay's way to do the same: `[Keeper opens the weapon shop
+  6]`, `[Smith opens the forge, face 0x118]`, `[room event examine 1]` from a scene on that room. Room people
+  (actor 61 and up) are named by the room's labels, not by the character with that number.
 - **Game scenes** (header, or the scene picker's last entry): opens any scene of the game (Scenario 1, 2, 3,
   the Premium Disc) read only, as a template. The map shows its people, arrival points, exits, chests and battle placements (click to read
   them); the script panel holds an outline of its events (`tools/scenes/outline.py`): its exits with their

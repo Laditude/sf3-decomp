@@ -27,9 +27,11 @@ def api_names():
     for line in doc.splitlines():
         m = SECTION.match(line)
         if m: mod = m.group(1); continue
-        if mod == '1ST':
-            m = ADDR_ROW.match(line)
-            if m: direct[int(m.group(1), 16)] = m.group(2).strip('` ')
+        if mod == '1ST':                         # | address | calls | name | ...: the name, not the count
+            cells = [c.strip().strip('*` ') for c in line.split('|')[1:-1]]
+            if len(cells) >= 3 and re.fullmatch(r'(?:0x)?060[0-9A-Fa-f]{5}', cells[0]):
+                nm = cells[2] if re.fullmatch(r'\d*', cells[1]) else cells[1]
+                if nm: direct[int(cells[0], 16)] = nm
             continue
         m = SLOT_ROW.match(line)
         if m and mod: names.setdefault((mod, int(m.group(1))), m.group(3).strip('` '))
