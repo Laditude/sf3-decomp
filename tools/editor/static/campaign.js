@@ -201,6 +201,8 @@ function selectNode(id, center = true) {
     <h4>Leads to</h4>${outs.map(([e, i]) => `<div class="move" data-i="${i}">${moveLine(e, 'out')}</div>`).join('') || '<div class="dim">nothing in its warp table</div>'}
     <h4>Reached from</h4>${ins.map(([e, i]) => `<div class="move" data-i="${i}">${moveLine(e, 'in')}</div>`).join('') || '<div class="dim">no scene of this bank leads here</div>'}
     ${hands.length ? `<h4>Hand-overs and detours</h4>${hands.map((h) => `<div class="kv">${esc(h.note)}</div>`).join('')}` : ''}
+    ${n.flags && n.flags.length ? `<h4>Story flags</h4>${n.flags.map((f) => `<div class="kv">${f.tests ? 'tests' : ''}${f.tests && f.sets ? ' and ' : ''}${f.sets ? 'sets' : ''}
+      <b>${esc(f.name || '')}</b> <span class="dim">0x${f.flag.toString(16).toUpperCase()}</span>${f.tests && !f.sets ? (f.set_by.length ? ` · set by ${f.set_by.map((s) => `<a href="#" data-open="${esc(s)}">${esc(s)}</a>`).join(', ')}` : ' · <span class="g">no compiled scene sets it</span>') : ''}</div>`).join('')}` : ''}
     ${compiled.length ? `<h4>Compiled scenes on this room</h4>${compiled.map((c) => `<div class="move" data-open="${esc(c.name)}">scenes/${esc(c.name)} (scene ${c.id})</div>`).join('')}` : ''}
     <p class="dim" style="font-size:11px">Click a move to see it, or to put a bridging scene on it.</p>`;
   for (const d of $('details').querySelectorAll('[data-i]')) d.onclick = () => selectEdge(+d.dataset.i);

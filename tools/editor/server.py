@@ -1249,6 +1249,25 @@ def campaign_map(refresh=False):
             except Exception:
                 return []
         _CAMPAIGN['data'] = campaign.survey(DISC, x5lib, list_scenes(), json.load(open(CAMPAIGN_JSON, encoding='utf-8')), gotos)
+        try:                                     # compiled scenes' story flags: what they test and set, and who sets them
+            import flagindex
+            per, setters = {}, {}
+            for e in flagindex.report()['flags']:
+                for u in e['uses']:
+                    w = u.get('where', '')
+                    kind = 'tests' if w.startswith('tests') else 'sets' if w.startswith(('sets', 'clears')) else 'counter' if w.startswith('counter') else None
+                    if not kind: continue
+                    d = per.setdefault(u['scene'], {}).setdefault(e['flag'], {'flag': e['flag'], 'name': e.get('name') or '', 'tests': False, 'sets': False, 'counter': False})
+                    d[kind] = True
+                    if kind == 'sets': setters.setdefault((e['bank'], e['flag']), set()).add(u['scene'])
+            for bk in _CAMPAIGN['data']['banks']:
+                for nd in bk['nodes']:
+                    fl = per.get(nd.get('scene_folder'))
+                    if not fl: continue
+                    nd['flags'] = [dict(d, set_by=sorted(setters.get((bk['bank'], f), set()) - {nd['scene_folder']}))
+                                   for f, d in sorted(fl.items()) if not d['counter']]
+        except Exception as ex:
+            print('campaign flags:', ex)
         _CAMPAIGN['key'] = key
     return _CAMPAIGN['data']
 
