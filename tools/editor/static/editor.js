@@ -646,6 +646,7 @@ function schedule(evName) {
       case 'tint': return push(s, t, 0, lane, { key: a });
       case 'give_to': return push(s, t, s.frames, 'Talk', { key: a });
       case 'shop': return push(s, t, s.frames, 'Talk', { key: a });
+      case 'room_event': return push(s, t, s.frames, 'Talk', {});
       default: return push(s, t, s.frames || 0, a ? lane : 'Other', { key: a });
     }
   }
@@ -709,6 +710,9 @@ function stateAt(T) {
       case 'tint': if (k) st.tints[k] = s.color; break;
       case 'give_to':                      // the game's window: "{name} receives the {item}."
         if (T < it.t1) dlg = { s: { who: null, shown: [`{${s.a && s.a.kind === 'leader' ? 'leader' : (s.a ? s.a.name : 'leader')}} receives the ${s.item_name}.`] }, p };
+        break;
+      case 'room_event':                   // the base room's own handler: whatever it shows
+        if (T < it.t1) dlg = { s: { who: null, shown: [`(the room's own ${s.kind} ${s.kind === 'talk' ? '0x' + s.id.toString(16).toUpperCase() : s.id}: its church, menu or line runs here)`] }, p };
         break;
       case 'shop':                         // the game's shop: its windows over the room until the player leaves
         if (T < it.t1) {
@@ -2687,6 +2691,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[Leon joins]</code> <code>[Piper joins at level 5]</code> <code>[Kate leaves the force]</code></td><td>join message and jingle; leaving (no message)</td></tr>
 <tr><td><code>[give Medical Herb]</code> <code>[give Medical Herb to Kate]</code> <code>[take Medical Herb from Kate]</code> <code>[send Medical Herb to storage]</code></td><td>an item (a name or a number): to the force, to one person ("Kate receives the ...", to storage if the bag is full), taken from the bag, into storage</td></tr>
 <tr><td><code>[give 100 gold]</code> <code>[take 50 gold]</code> <code>[heal the force]</code> <code>[room music]</code></td><td>gold; HP and MP back to full (the fallen stay down); the room's own music again</td></tr>
+<tr><td><code>[room event examine 1]</code> <code>[room event talk 0x3D]</code> <code>[room event step 2]</code></td><td>runs one of the base room's own events from here, as if the player had examined that spot, talked to that person or stepped there: on a church room its church (raise, cure, promote, save), on an HQ its menus, a person's own line. The <b>Room...</b> button lists the room's. Field scenes only</td></tr>
 <tr><td><code>[Merchant opens the weapon shop 6]</code> <code>[Merchant opens the item shop 106]</code> <code>[Merchant opens an item shop: Medical Herb, Antidote Herb, greeting "Fresh today!"]</code></td><td>the game's shop (buy, sell, repair, deals) kept by a person of the scene: one of S3's lists (weapons 4-13, items 101-113) or your own list (up to 30 items); the shop's lines are the game's (Beerin's), the greeting yours if given. Field scenes only; each kind of shop adds 54 messages</td></tr>
 <tr><td><code>counter Visits = 0xF98</code> <code>[add 1 to Visits]</code> <code>[subtract 1 from Visits]</code> <code>[set Visits to 0]</code></td><td>a counter 0-255 (saved with the game): the 8 flags from a flag id that is a multiple of 8. <code>{number $flagbyte_get(Visits)}</code> shows it in a line</td></tr>
 <tr><td><code>[set flag F]</code> <code>[clear flag F]</code> <code>[go to scene 49 entry 5]</code></td><td>flags; leave for another scene</td></tr>
@@ -3371,6 +3376,19 @@ function snippet(kind) {
   insertStatement(T[0], T[1]);
 }
 for (const b of document.querySelectorAll('[data-snip]')) b.onclick = () => snippet(b.dataset.snip);
+// the base room's own events (server parse "room_events"): [room event examine 1] runs the room's handler from here
+$('btnRoom').onclick = () => {
+  const pop = $('roomPop'), ev = (S.parse && S.parse.room_events) || [];
+  if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
+  pop.innerHTML = `<div class="dim">${ev.length ? "The base room's own events: click one to run it from the event at the cursor (a church counter, an HQ menu, a person's line). Field scenes only." : 'The base room has no events of its own.'}</div>`;
+  for (const e of ev) {
+    const id = e.kind === 'talk' ? '0x' + e.id.toString(16).toUpperCase() : String(e.id), b = document.createElement('button');
+    b.textContent = `${e.kind} ${id}${e.says ? ` (a line, ${e.says})` : ''}`;
+    b.onclick = () => { insertStatement(`[room event ${e.kind} ${id}]`, null); pop.classList.add('hidden'); };
+    pop.appendChild(b);
+  }
+  pop.classList.remove('hidden');
+};
 
 // ------------------------------------------------------------------------------------------------
 // settings: the scene's number, room, music and place (scene.json)

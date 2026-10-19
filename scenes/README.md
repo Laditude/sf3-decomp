@@ -92,7 +92,7 @@ portraits, scene 197), 0xFB6 (test_colour: screen and sprite tints, scene 198), 
 (test_story: a counter, the force, items, gold, healing, camera speed, scene 199), 0xFB8 (test_moves: paths,
 gestures, height, placing at once, scene 200), 0xFB9 (test_rig:
 the camera rig, timed pans and turns, scene 201). test_shop (scene 202, no flag): S3's weapon shop 6 and an item
-shop of its own list and greeting. 0xFBA (test_aiflags, bank 4 scene 6: a monster that never moves, one that waits
+shop of its own list and greeting. test_church (scene 203 on the Aspinia church, no flag): the room's own church from the start event. 0xFBA (test_aiflags, bank 4 scene 6: a monster that never moves, one that waits
 for the flag, set from round 3).
 
 ## Building and testing

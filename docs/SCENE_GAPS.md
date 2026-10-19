@@ -66,9 +66,11 @@ unit HP in battle events.
 ## 7. Scene kinds the editor doesn't make
 
 Shops: done in build 80 (`[Merchant opens the weapon shop 6]`, or a list of the scene's own; the game's shop
-lines copied into the scene's bank). Churches (`X1FNKA01`: promotion, revival, `church_*` 248 / 45), the
-headquarters, the title and opening, Gabriel's room: a compiled scene can stand on such a room (its own code
-runs) but can't make a new one.
+lines copied into the scene's bank). Churches and HQs: a compiled
+scene on one of the game's church or HQ rooms keeps that room's own events (the church counter, the advisor),
+and `[room event examine 1]` runs one from the scene's own events (build 80). A church of its own on any other
+room would mean rewriting the church template (16 rooms run one copy of it). The title and opening, Gabriel's
+room: not made.
 
 ## Suggested order
 
@@ -87,4 +89,4 @@ runs) but can't make a new one.
   around white flashes; `$ CALL2(X022(41), ACTOR_X, 1)` does it from a script if needed.
 - Unit stats: done (build 80: HP, attack, defence, agility, move, luck, statuses). Victory conditions are events now: `[the battle is won]` after
   `if Boss is dead`, `if round is at least N`, `if Kate is within 2 of X,Z`.
-- Scene kinds: churches, the headquarters (section 7); shops are done.
+- Scene kinds: a church or HQ needs a church or HQ base room (section 7); shops are done.
