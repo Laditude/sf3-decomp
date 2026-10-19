@@ -244,3 +244,9 @@ body.template #code { color: #9fb0d0; }
 .ifrow b { width: 56px; color: #d58cf0; font-weight: 600; }
 .ifrow input:not([type]), .ifrow input[list] { width: 150px; }
 .ifrow .dim { margin-left: 6px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the help tab's "New in build 80" box */
+.newin { margin: 4px 0 10px; padding: 6px 10px; border: 1px solid #3a4870; border-radius: 6px; background: #17213d; }
+.newin summary { cursor: pointer; }
+.newin ul { margin: 6px 0 2px 18px; padding: 0; }
+.newin li { margin: 3px 0; }
