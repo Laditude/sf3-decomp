@@ -639,6 +639,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   (Beetle, 19 Oct 2026) Writing 0x42B (VDP1 half-transparency) to the same word in a room (test_colour, the
   veteran) drew him as before: the room's floor is a VDP2 picture, and VDP1 half-transparency blends only with what
   VDP1 drew there, so a see-through sprite would need VDP2's sprite colour calculation instead. Not offered.
+- (Beetle, 19 Oct 2026) **Faces by number need loading.** X022 101 (portrait_open_face) opened face 0x118 (Beerin's
+  smith) without X022 100 (face_load) first, then X027 started and RAM from the game state up was overwritten (gold,
+  scene number, records: one 8-byte pattern); with face_load first the forge ran. Force members' faces open without it.
 - (Beetle, 19 Oct 2026) **The camera rig; camera timing.** X022 61/62/63 (camrig_start / bind / stop) with two
   X005 markers (obj_create(0x10C7, ...): sprite 0xC7 makes kind 4, no sprite; +0x5D = 0 so moves count height):
   camrig_bind(eye, target, 1) started them at the camera's eye and target; the view then aimed from the eye at the
