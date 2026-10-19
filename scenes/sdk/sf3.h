@@ -240,6 +240,17 @@ static inline void level_to(int chr, int level) { x033_load(); CALL2(0x06078000 
 /* set class: level and EXP back to 0, promotion bonuses, spells, HP/MP refilled (as S3's own
  * promotions in X1BTLAHL); SF3X keeps the displayed class in step */
 static inline void set_class(int chr, int cls) { x033_load(); CALL2(0x06078000 + 12 * 1, chr, cls); }
+
+/* ---- shops (X023, file 0x1D8, loaded over 0x06078000: field scenes only) ---------------------------------
+ * keeper: the shopkeeper's actor (its portrait opens at the top left); id: the shop's list (weapons 1-20, items
+ * 101-120: list id % 100, + 20 above 99); greet: the first of the shop's 45 lines (weapons and items each have
+ * their own), common: the 9 labels before them (S3's banks: X5BEERIN 0x9B8 labels, 0x9C1 weapons, 0x9EE items) */
+static inline void x023_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1D8, (void *)0x06078000); }
+static inline void weapon_shop(int keeper, int id, int greet, int common)
+{ ((void (*)(s32, s32, s32, s32))(0x06078000 + 12 * 1))(keeper, id, greet, common); }
+static inline void item_shop(int keeper, int id, int greet, int common)
+{ ((void (*)(s32, s32, s32, s32))(0x06078000 + 12 * 2))(keeper, id, greet, common); }
+#define X023_SHOP_LISTS (*(volatile u32 *)0x0607AF70)    /* X023's pointer to its 41 shop lists (u32 items, 0-ended) */
 /* EXP with the level-ups it earns, without screens (the record's +0x95, X033 export 3) */
 static inline void give_exp(int chr, int n)
 {

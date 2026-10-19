@@ -78,7 +78,7 @@ Every event runs in a cutscene (begin/end added). In `on enter`, the scene isn't
 cutscene starts, with a fade-in, at the first thing shown, so a start event that shows nothing (a
 flag already set) leaves the scene as it was.
 """
-import os, re
+import os, re, textwrap
 
 CELL = 32                                   # map units per cell (positions are 16.16: unit << 16)
 # angles (u16, 0x10000 = 360 degrees): 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (S3's arrival points
@@ -96,7 +96,8 @@ SCREEN_TINTS = {'normal': (0, 0, 0), 'off': (0, 0, 0), 'white': (255, 255, 255),
 ACTOR_TINTS = {'normal': 0x4210, 'off': 0x4210, 'dark': 0x2108, 'black': 0x0000, 'shadow': 0x0000, 'red': 0x001E,
                'blue': 0x7C00, 'green': 0x03E0, 'purple': 0x7C10, 'bright': 0x6BFF, 'white': 0x7FFF}
 CAMERA_SPEEDS = {'slow': 2.0, 'fast': 16.0}         # the game's speed (S3's scenes: 2-32): 2 moves about 1 map unit a frame, 16 about 7; normal = the cutscene's own
-NEEDS_ITEMS = re.compile(r'\{item\b|\[\s*(?:give|take|send)\b|\b(?:has|have)\b', re.I)
+SHOP_LABELS, SHOP_LINES = 9, 45                      # X023's lines: the labels at common, a kind's lines from greet
+NEEDS_ITEMS = re.compile(r'\{item\b|\[\s*(?:give|take|send)\b|\b(?:has|have)\b|\bshop\s*:', re.I)
 
 
 def needs_items(text):
@@ -587,6 +588,27 @@ def direction(d, n, sc, ref, err):
     if m: return dict(s, op='take', item=item(m.group(1)), item_name=m.group(1).strip(), a=ref(m.group(2), n), chr=char(m.group(2)))
     m = re.fullmatch(r'send\s+(?:item\s+)?(.+?)\s+to\s+(?:the\s+)?(?:storage|depot)', d, re.I)
     if m: return dict(s, op='depot', item=item(m.group(1)), item_name=m.group(1).strip())
+    # ---- shops (X023): the keeper's portrait, buy / sell / repair / deals with the game's own lines
+    m = re.fullmatch(r'(.+?)\s+opens?\s+(?:the\s+|a\s+|an\s+|his\s+|her\s+|their\s+)?(weapon|item)\s+shop\b(.*)', d, re.I)
+    if m:
+        kind, rest, greet = m.group(2).lower(), m.group(3).strip(), None
+        g = re.search(r',?\s*greeting\s+"([^"]*)"\s*$', rest, re.I)
+        if g: greet, rest = g.group(1), rest[:g.start()].strip()
+        shop, items = None, None
+        mm = re.fullmatch(r'(0x[0-9a-f]+|\d+)?\s*(?::\s*(.*))?', rest, re.I)
+        if not mm:
+            err(n, 'a shop: [Keeper opens the weapon shop 6], [Keeper opens an item shop: Medical Herb, Antidote], '
+                   'and optionally , greeting "..."')
+        else:
+            if mm.group(1): shop = nm(mm.group(1))
+            if mm.group(2) is not None:
+                items = [item(v) for v in mm.group(2).split(',') if v.strip()]
+                if not items: err(n, 'a shop with a list needs at least one item')
+                if len(items) > 30: err(n, f'a shop holds up to 30 items, not {len(items)}')
+        lo, hi = (1, 20) if kind == 'weapon' else (101, 120)
+        if shop is None: shop = hi if items else lo + 5
+        if not lo <= shop <= hi: err(n, f'{kind} shops are {lo}-{hi} (S3: weapons 4-13, items 101-113), not {shop}')
+        return dict(s, op='shop', a=ref(m.group(1), n), kind=kind, shop=shop, items=items, greet=greet)
     m = re.fullmatch(r'(.+?)\s+(?:leaves|leave)\s+the\s+force', d, re.I)
     if m: return dict(s, op='leave', a=ref(m.group(1), n), chr=char(m.group(1)))
     if re.fullmatch(r'heal\s+(?:the\s+)?force', d, re.I): return dict(s, op='heal')
@@ -1080,6 +1102,29 @@ static void sp_give_to(int c, int item, u32 msg, u32 full)
     sound(0x108);
     MSG = full; say(NOBODY);
 }
+#if !SP_BATTLE
+/* [K opens the weapon / item shop N]: as S3's rooms (X1BEERIN): flag 0x137, X023 loaded, the keeper turned to the
+ * leader, the shop (its own windows and lines: greet, the first of 45, and the 9 labels at common), the keeper turned
+ * back. A list of the scene's own (0-ended items) goes in for shop id through a copy of X023's 41 list pointers */
+static u32 sp_shop_tab[41];
+static void sp_shop(int k, int item_shop_, int id, const u32 *items, u32 greet, u32 common)
+{
+    u8 *o = actor_get(k);
+    u16 ang = o ? *(volatile u16 *)(o + 8) : 0;
+    int i;
+    flag_set(0x137);
+    x023_load();
+    if (o) actor_turn_toward(k, LEADER);
+    if (items && X023_SHOP_LISTS >> 24 == 0x02 || items && X023_SHOP_LISTS >> 24 == 0x06) {
+        const u32 *t = (const u32 *)X023_SHOP_LISTS;
+        for (i = 0; i < 41; i++) sp_shop_tab[i] = t[i];
+        sp_shop_tab[id % 100 + (id > 99 ? 20 : 0)] = (u32)items;
+        X023_SHOP_LISTS = (u32)sp_shop_tab;
+    }
+    if (item_shop_) item_shop(k, id, greet, common); else weapon_shop(k, id, greet, common);
+    if (o) actor_turn_to(k, ang);
+}
+#endif
 /* walk up to b: stop one cell short, on a's side of b along the longer axis */
 static void sp_walk_up(int a, int b, int run)
 {
@@ -1139,8 +1184,11 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
                 pts = ', '.join(f'{fx(x_)}, {fx(z_)}' for x_, z_ in st_['points'])
                 out += [f'static const s32 sp_xz{st_["pid"]}[] = {{ {pts} }};', f'static u32 sp_w{st_["pid"]}[{18 + 5 * len(st_["points"])}];']
             elif st_['op'] == 'gesture': out.append(f'static u32 sp_w{st_["pid"]}[{104 if st_["kind"] == "leap" else 32}];')
+            elif st_['op'] == 'shop' and st_['items']:
+                out.append(f'static const u32 sp_shopl{st_["line"]}[] = {{ {", ".join(f"0x{i:X}" for i in st_["items"])}, 0 }};')
 
     gifts = {}                                       # [give X to A]'s messages
+    shops = {}                                       # a shop's lines: 9 labels, then 45 a kind (and greeting)
 
     def emit(steps, ev, depth, started):
         """started: the cutscene has certainly begun on this path (on enter starts it lazily)"""
@@ -1215,6 +1263,20 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
                         gifts[k_] = f'{msg_prefix}_{k_}'; msgs.append((gifts[k_], t_))
                 if vis: out.append(vis)
                 out.append(f'{pad}sp_give_to({s["chr"]}, 0x{s["item"]:X}, MSG_{gifts["give"]}, MSG_{gifts["give_full"]});')
+            elif op == 'shop':                       # the game's shop lines, copied in by the build ({'shop': (block, k)})
+                if 'common' not in shops:
+                    shops['common'] = f'{msg_prefix}_shopc'
+                    msgs.extend((f'{msg_prefix}_shopc_{j}', {'shop': ('common', j)}) for j in range(SHOP_LABELS))
+                key = (s['kind'], s['greet'])
+                if key not in shops:
+                    shops[key] = lab = f'{msg_prefix}_shop{s["kind"][0]}{len(shops)}'
+                    greet = textwrap.wrap(s['greet'], 26)[:3] if s['greet'] else None
+                    if greet: greet[-1] += '{001E}'
+                    msgs.extend((f'{lab}_{j}', greet if j == 0 and greet else {'shop': (s['kind'], j)}) for j in range(SHOP_LINES))
+                if vis: out.append(vis)
+                lst = f'sp_shopl{s["line"]}' if s['items'] else '0'
+                out.append(f'{pad}sp_shop({s["a"].c()}, {int(s["kind"] == "item")}, {s["shop"]}, {lst}, '
+                           f'MSG_{shops[key]}_0, MSG_{shops["common"]}_0);')
             elif op == 'fade_in' and ev['kind'] == 'on_enter' and vis:   # the start's own fade-in (later ones fade in)
                 out.append(vis)
             else:
@@ -1388,7 +1450,7 @@ def estimate(s):
             'camera_shake': 0, 'wait': s.get('frames') or 0,
             'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
             'c': 0, 'call': 0, 'stop': 0, 'screen_tint': s.get('frames') or 30, 'tint': 0, 'camera_speed': 0, 'counter': 0,
-            'gold': 0, 'give_to': 100, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
+            'gold': 0, 'give_to': 100, 'shop': 300, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
             'rig_eye': s.get('frames', 0), 'rig_look': s.get('frames', 0), 'rig_follow': 0, 'rig_off': 0}.get(op, 0)
 
 

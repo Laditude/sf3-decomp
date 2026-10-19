@@ -240,6 +240,28 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   red and purple) and `scenes/test_story` (the counter on two visits, the force, the herb given and taken
   back, gold, healing, slow and fast pans), with no button pressed.
 
+## Shops (build 80)
+
+- `[Merchant opens the weapon shop 6]`, `[Merchant opens the item shop 106]`: the game's own shop (X023: buy,
+  sell, repair, deals; the gold window, who gets the item, equipping it) kept by a person of the scene, as
+  S3's town rooms do it (the keeper turns to the leader, the shop runs until the player leaves it, the keeper
+  turns back). Shop numbers are the bank's lists: weapons 1-20, items 101-120 (S3 uses weapons 4-13 and items
+  101-113; a port bank's scenes get that scenario's own lists).
+- `[Merchant opens an item shop: Medical Herb, Antidote Herb, Delicious Meat]`: a list of the scene's own (names
+  or numbers, up to 30), for this shop only; a number before the colon picks which list it stands in for
+  (default weapon 20, item 120).
+- `, greeting "Only the finest, all made here."` at the end: the shop's first line (wrapped to three lines of
+  26 letters). Every other line is the game's: the build copies the 9 labels and the 45 lines of a kind from
+  Beerin's shops (S3's X5BEERIN, read from the player's disc) into the scene's dialogue bank, so each kind of
+  shop (and each greeting) costs 45 messages, plus 9 once.
+- The keeper's portrait opens at the top left if the keeper is someone with a portrait (the room's own
+  shopkeepers are); a scene actor with a room person's sprite shows none. Field scenes only.
+- The action bar's cart button writes `[A opens the weapon shop 6]`; the preview shows the keeper's greeting
+  and what the shop sells.
+- Checked in Beetle: `scenes/test_shop` (scene 202): S3's weapon shop 6 (Hunter Knife and the rest), then an
+  item shop of four items of the scene's list with its own greeting; two Medical Herbs bought (gold 5000 ->
+  4980) and given to Julian.
+
 ## Captions, values in lines, portraits (build 80)
 
 - `Caption (top): Aspinia, the barracks at dawn.` shows a window of its own, no portrait: at the top, bottom
