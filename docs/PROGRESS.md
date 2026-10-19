@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **Room people's idle behaviour.** scene.json actor "script": still, wander (S3's wanderer), look, pace X,Z (build_scenes idle_script: object scripts in the scene's tables, field 30 = 1 as S3's); editor "idle" choice in the actor inspector. | Beetle: test_moves, a wanderer within ~1.5 cells, a pacer 17 <-> 22, a watcher turning +-45 degrees. |
 | 80 | **Leaps.** `[A leaps to X,Z]` (or `jumps to`): 8 straight moves along a parabola with height counted, an exact landing; height moves (rises, sinks, lands, drops in) end exactly on their point too. The preview draws the arc. | Beetle: test_moves, two 2-cell leaps rose ~1.4 cells and landed at y 0; rise -64, sink -32, landing and drop-in at 0. |
 | 80 | **Allied monsters.** scene.json battle slots / added monsters `"ally": true` (side 0: AI-controlled, fights the enemies, not needed for victory); editor "an ally" box, blue ring on the map (reinforcements: dashed ring). | Beetle: test_aibattle 0x83 as an ally killed enemy 0x84. |
 | 80 | **Rounds and HP.** Conditions `if round is at least N:` (game state +0x11F) and `if Boss's HP is below half / N:`; directions `[Boss heals]`, `[set Boss's HP to N]`, `[Boss loses / gains N HP]` (record +0x82, max +0x10, kept 1..max). Editor: If... panel round row and "has HP below half", assume box entries. | Beetle: test_aibattle, HP 38 -> 7 at the start, healed to 38 after the next action, 5 -> 38 later; rounds 1-3 counted. |

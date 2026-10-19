@@ -444,16 +444,21 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
     origin = ((max([end] + post) + 0x400) + 0xFF) & ~0xFF
     # actor ids: the base list's non-character entries are 61, 62...; then ours
     next_id = 61 + sum(1 for e in actors if struct.unpack_from('>h', e, 0)[0] > 59)
-    ids, new_actors, char_actors = {}, [], []
+    ids, new_actors, char_actors, idle = {}, [], [], {}
     for ac in cfg.get('actors', []):
         code = num(ac['sprite'])
         if code <= 59: ids[ac['name']] = code
         else: ids[ac['name']] = next_id; next_id += 1
-        scr = base_script if ac.get('script', 'base') == 'base' else num(ac['script'])
+        sname = str(ac.get('script', 'base')).strip()
+        if sname.lower() == 'base': scr = base_script
+        elif re.fullmatch(r'(0x[0-9A-Fa-f]+|\d+)', sname): scr = num(sname)
+        else:                                    # a named idle behaviour: a script in the scene's tables (idle_script)
+            words_ = idle_script(sname, num(ac['x']), num(ac.get('y', 0)), num(ac['z']), f'{name}: actor {ac["name"]}')
+            idle[ac['name']] = words_; scr = 0x5C5C5C5C   # placeholder word, replaced by the array's address below
         rec = struct.pack('>hHIiiiHH', code, num(ac.get('cond', 0xFFFF)), scr, num(ac['x']),
                           num(ac.get('y', 0)), num(ac['z']), num(ac.get('angle', 0)), 0)
-        (char_actors if code <= 59 else new_actors).append(rec)
-    chars = char_sprites(name, [struct.unpack_from('>h', r, 0)[0] for r in char_actors], s3, src.size(row['chr'])) if char_actors else None
+        (char_actors if code <= 59 else new_actors).append((rec, ac['name'] if ac['name'] in idle else None))
+    chars = char_sprites(name, [struct.unpack_from('>h', r, 0)[0] for r, _ in char_actors], s3, src.size(row['chr'])) if char_actors else None
     # messages: the text file's, then the screenplay's (its events join the talk table and start event)
     tpath = os.path.join(sdir, cfg.get('text', 'text.txt')) if cfg.get('text', 'text.txt') else None
     msgs = text_messages(tpath) if tpath and os.path.exists(tpath) else []
@@ -478,8 +483,12 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
                        | {c_ for _, _, c_ in cfg.get('cells_plan', [])})
         words = lambda b: ', '.join(f'0x{x:08X}' for x in struct.unpack(f'>{len(b) // 4}I', b))
         g = ['#include "sf3.h"', '#include "scene_gen.h"'] + [f'extern void {c}(void);' for c in calls]
-        g += ['#define TBL __attribute__((section(".text.tables"), aligned(4), used))',
-              'const u32 scene_talk_table[] TBL = {']
+        def actor_words(e, nm_):                 # an actor record; a named idle behaviour points at its script
+            w = words(e)
+            return w if nm_ is None else w.replace('0x5C5C5C5C', f'(u32)idle_{nm_}', 1)
+        g += ['#define TBL __attribute__((section(".text.tables"), aligned(4), used))']
+        g += [f'extern const u32 idle_{nm_}[];' for nm_ in idle]      # idle behaviours, after the tables
+        g += ['const u32 scene_talk_table[] TBL = {']
         g += ['    ' + words(e) + ',' for e in talk]
         for t in cfg.get('talk', []):
             g.append(f'    ACTOR_{t["actor"]}, 0x{num(t.get("cond", 0xFFFF)):04X}0000, (u32)&{t["call"]},')
@@ -488,14 +497,17 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
         for d in cfg.get('doors', []):           # door sound (talk key type 1, high half 0x0101): exit = door
             g.append(f'    0x0101{num(d):04X}, 0xFFFF0000, {num(d)},')
         g += ['    0xFFFF0000, 0, 0', '};', 'const u32 scene_actor_table[] TBL = {']
-        g += ['    ' + words(e) + ',' for e in actors + new_actors]
+        g += ['    ' + words(e) + ',' for e in actors]
+        g += ['    ' + actor_words(e, nm_) + ',' for e, nm_ in new_actors]
         g += ['    0xFFFF0000, 0, 0, 0, 0, 0', '};']
+        for nm_, w in idle.items():              # object scripts (X005's VM, word-index jumps: never rewritten)
+            g.append(f'const u32 idle_{nm_}[] = {{ ' + ', '.join(f'0x{x & 0xFFFFFFFF:X}' for x in w) + ' };')
         if chars:                                # characters: their sprite sets, then the actors (X1DST_C's way)
             dest, variant, _ = chars
             g += ['static const s16 scene_char_list[] TBL = {',
-                  '    ' + ', '.join(f'{struct.unpack_from(">h", r, 0)[0]}, {variant}' for r in char_actors) + ', -1, 0', '};',
+                  '    ' + ', '.join(f'{struct.unpack_from(">h", r, 0)[0]}, {variant}' for r, _ in char_actors) + ', -1, 0', '};',
                   'static const u32 scene_char_table[] TBL = {']
-            g += ['    ' + words(e) + ',' for e in char_actors]
+            g += ['    ' + actor_words(e, nm_) + ',' for e, nm_ in char_actors]
             g += ['    0xFFFF0000, 0, 0, 0, 0, 0', '};',
                   'static void scene_chars(void)', '{',
                   f'    ((void (*)(const s16 *, u32))X022(4))(scene_char_list, 0x{dest:08X});   /* load_char_sprites */',
@@ -591,6 +603,28 @@ RESERVE_OFF = 0x7F                  # a removed monster's group: a reserve no sc
 BARREL = 0x5F                       # X012 forces side 9; drawn as the map's mesh 3; slot +50: its broken flag
 BARREL_SLOT = bytes.fromhex('005f00160015000000000000000000ff000901ffffffffffffffffffffffffffffffffffff00ffff00ffff00ffff'
                             '000000000c70')   # S3's X1BTL312 table 4 slot 36: every S3 barrel's +10..+49 are these
+
+
+def idle_script(spec, x, y, z, where):
+    """a scene actor's idle behaviour (scene.json actor "script") as object-script words (X005's VM, docs/SCENE_API.md;
+    jumps by word index, so a script is never rewritten): still (stands, idle animation), wander (S3's town wanderers,
+    X1DLMA_J's words: random steps within 3 cells of its place), look (looks left and right now and then), pace X,Z
+    (walks to the cell and back, a pause at each end, forever)"""
+    s = spec.strip().lower()
+    w = [21, 30, 1]                    # field 30 = 1 first, as every room person's script (X1A_RM01 0x0606192C: SET 30 1, END)
+    if s == 'still': return w + [28, 1, 16]
+    if s == 'wander':                  # X1A_RM01's own wanderer: speed 1.0 / 0.5, walking, WANDER 16.0 16.0 96.0, forever
+        return w + [21, 15, 0x10000, 21, 16, 0x8000, 28, 2, 8, 0x100000, 0x100000, 0x600000, 1, 12, 0xFFFF, 11]
+    if s in ('look', 'look around'):
+        for d, pause in ((0x200, 40), (-0x400, 40), (0x200, 120)):
+            at = len(w); w += [22, 3, d & 0xFFFFFFFF, 0, 1, 12, 16, at, 0, pause]
+        return w + [12, 0xFFFF, 3]
+    m = re.fullmatch(r'pace\s+(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)', s)
+    if m:
+        px, pz = (int(round((float(v) + 0.5) * 32 * 65536)) for v in m.groups())
+        return w + [21, 15, 0x10000, 21, 16, 0x8000,
+                    28, 2, 3, px, y, pz, 1, 28, 1, 0, 60, 28, 2, 3, x, y, z, 1, 28, 1, 0, 60, 12, 0xFFFF, 9]
+    raise SystemExit(f'{where}: "script": base, still, wander, look, pace X,Z or a script address')
 
 
 def ai_target(v, x1, off, where):
