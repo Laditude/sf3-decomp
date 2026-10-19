@@ -132,23 +132,33 @@ bytes below are the unit's (getter 0x0607AE64(unit, k) reads record + 0x80 + k).
 |---|---|---|---|
 | 0x0001 | 0x060782DC (a strategy over the attack targets) | skips that strategy (returns at once) | 321, 328 (tokens) |
 | 0x0002 | move_range_from 0x06073560 | the move budget is 0: the unit never leaves its cell, it acts from it. **Beetle**: scenes/test_aiflags, 0x81 stayed on 35,28 for five rounds | 321 (28 slots: 0xA2) |
-| 0x0004 | target choice 0x06079988 | goes for the unit in record +0xAF when it is a target it can reach | – |
+| 0x0004 | target choice 0x06079988 | of the units it can attack this turn, the one in record +0xAF (whoever hit it last). **Beetle** (from a saved state, test_aiflags): +0xAF = character 1 beside it at 27,31 -> it hit character 1 instead of walking to character 0 | - |
 | 0x0008 | move_range_from | no moves while the flag numbered +50 is clear. **Beetle**: test_aiflags, 0x82 stayed on 33,30 through rounds 1-3 and walked in once round 3 set flag 0xFBA | 302, 308, 311 (+50 = 0xC41) |
-| 0x0010 | target choice 0x06079988 | the code picks the unit +50 (a character id or monster unit) when it is in the candidate list it is given. **Beetle** (test_aiflags, two runs differing only in this bit, +50 = Gracia): 0x85 stood next to character 0 and Gracia's recorded cell and hit character 0 both times (Gracia's record turned out stale: 301 likely doesn't field her, so that run had one choice); not understood yet. A second test (+50 = character 1, standing two cells from the cell 0x85 took): the same attack on character 0, no move toward character 1. The chooser gets every hostile unit on the field (list_targets_for -> list_candidates mode 2), so the favoured unit is likely picked even out of reach; the weapon strategy then fails and a later one takes the nearest (a reading of the code, not yet seen) | 307 (+50 = 0x30), 319 (0x1F, Gracia) |
+| 0x0010 | target choice 0x06079988 | of the units it can attack this turn, the unit +50 (a character id or monster unit); it doesn't go out of its way for it. **Beetle**: +50 = 1 with character 1 attackable -> character 1, not character 0 (whom it hits otherwise); with character 1 out of reach no change (the earlier tests) | 307 (+50 = 0x30), 319 (0x1F, Gracia) |
 | 0x0040 | X007, scripts | inert: skips turns, not counted for victory | 35 slots |
 | 0x0080 | leash 0x06079D34 | a p2 = 1 order keeps 2 cells even when hurt (else 4) | 304 |
 | 0x0200 | strategy chain 0x06077DA8 | the flags word **equal** to 0x200 picks strategy order 3 (below) | 301 (with 0x400) |
-| 0x0400 | target choice 0x06079988 | goes for the unit in +0xAF, or if none (-1) the unit +50 | 301 (+50 = 0x1F) |
+| 0x0400 | target choice 0x06079988 | as 0x04, or if +0xAF is -1 the unit +50 (the chooser in sh2emu: 0x400 with +0xAF = 3 -> 3) | 301 (+50 = 0x1F) |
 | 0x0400 | 0x06070688 | where the camera looks during the unit's turn | 301 |
 | 0x0800 | ai_follow_order 0x060781CC | skips its call of 0x06074348 | 315 |
 | 0x1000 | 0x060754F8 | no full heal on deploy | – |
-| 0x2000 | planner 0x0607A284 | its planned path is cut to nothing while the flag numbered +50 is clear | – |
-| 0x4000 | planner 0x0607A284 | its path is cut at a random step (0x0607A570(3)) while flag 0x13B is clear | – |
+| 0x2000 | planner 0x0607A284 | its planned path is cut to nothing while the flag numbered +50 is clear: only when the planner moves it (a free attacker's turn went through the weapon strategy and ignored it; 0x08 holds any move) | - |
+| 0x4000 | planner 0x0607A284 | its path is cut at a random step (0x0607A570(3)) while flag 0x13B is clear: the planner only, as 0x2000 | - |
 
 An order on a character instead (test_aiflags, 0x85: mode 0, [character 0x1F, F0, 3]; Beetle, 19 Oct 2026): 0x85
 held in round 2 (where it had attacked before), then moved beside the cell Gracia's record gives (25,28 next to
 25,27) and hit character 4, who stood there; Gracia's record never moved or lost HP all battle (301 may not field
 her). So an order steers where a unit goes; which unit it hits stays the general choice.
+
+**How a free attacker picks its target** (19 Oct 2026: a state saved before 0x85's turn in test_aiflags, replayed
+with one change at a time, and the same turn run in sh2emu: X012 export 6 into X007's grids 0x060B9000 / 0x060BA000 /
+0x060B6000, then ai_decide (export 22), frame wait stubbed): its personality-0 order runs its own action list
+(+0x54 bytes all 0: the weapon strategy 0x06078D48; returning 0 from it, or from the list 0x06077EB4, left the monster
+without an attack; the planner 0x0607AEC8 / 0x0607A284 made no difference). The weapon strategy lists the units it can
+attack this turn with a score each (0x06077470: [0, 1] scores [5, 4] with character 1 at 27,31; [0] alone when
+character 1 stood out of reach), and the chooser 0x06079988 takes the slot's preference (0x04, 0x400, 0x10) when that
+unit is in the list, else the best score. Hero cells for these tests were moved in the records (+0x7C/+0x7E): the AI
+reads them (character 0 moved away -> it went for character 3).
 
 Record +0xAF is -1 for characters at deployment; in test_aiflags it became 0 on 0x84 and 0x85 when character
 0 attacked 0x85, and 0x85 (301's slot 17: 0x600, +50 = Gracia) then went for character 0: "whoever hit it last"
@@ -164,8 +174,7 @@ list, planner, stub; 1: target, planner, own list, stub; 2: target, stub, planne
 planner, stub, target.
 
 Compiled battles (scene.json slots and "add" entries; tools/scenes/build_scenes.py apply_ai_extras): `"still":
-true` (0x02), `"until_flag": "0xFBA"` (0x08, +50 = the flag); `"favours": "0x1F"` (0x10, +50 = the unit) builds but showed no
-effect in Beetle (above). An
+true` (0x02), `"until_flag": "0xFBA"` (0x08, +50 = the flag); `"favours": "0x1F"` (0x10, +50 = the unit: of the units it can attack this turn, that one), `"revenge": true` (0x04). An
 "ai" preset (a word) clears the base slot's steering bits (0x669E) first, so 301's "whoever hit it last, else
 Gracia" doesn't ride along under "attack"; 0x40, 0x100, 0x800 and 0x1000 stay.
 

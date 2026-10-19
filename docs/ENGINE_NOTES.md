@@ -128,8 +128,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   id for 0x5B/−3, +13 group (≥ 2 = reserve: hidden until a script brings it in), +15 starting AI
   mode, +16 facing (bits 5–7) and "boss" bit 4, **+17 side**, +19..+34 four AI triggers, +35..+46
   AI orders, +48 flags (0x40 inert / not needed for victory, 0x1000 no full heal; the AI bits: BATTLE_TABLES.md
-  "Slot flags", Beetle 19 Oct 2026: 0x02 kept a monster on its cell five rounds, 0x08 until its flag), +50 target
-  unit or flag.
+  "Slot flags", Beetle 19 Oct 2026: 0x02 kept a monster on its cell five rounds, 0x08 until its flag; 0x10 / 0x04 pick
+  among the units it can attack this turn), +50 target unit or flag. An AI turn runs in sh2emu: X012 export 6 into
+  0x060B9000 / 0x060BA000 / 0x060B6000, then export 22 (frame wait 0x060111C0 stubbed); it matched the game.
 - Deployment X012 export 8 (0x06074BF8): characters whose force nibble = table index fill that
   table's −1 slots; monster units are numbered 0x80, 0x81… in placement order across tables 1–4
   (0x5B guests take no number). **Scene scripts refer to monster units by these numbers**, so

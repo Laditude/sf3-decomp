@@ -1109,9 +1109,9 @@ function aiFlagWords(fl, p) {
   if (fl & 0x02) w.push('never moves');
   if (fl & 0x08) w.push(`doesn't move until flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is set`);
   if (fl & 0x2000) w.push(`stays put until flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is set`);
-  if (fl & 0x10) w.push(`marked to prefer ${who(p)} (no effect seen yet)`);
-  if (fl & 0x400) w.push(`goes for whoever hit it last${p >= 0 ? `, else ${who(p)}` : ''}`);
-  else if (fl & 0x04) w.push('goes for whoever hit it last');
+  if (fl & 0x10) w.push(`attacks ${who(p)} first when it can reach them`);
+  if (fl & 0x400) w.push(`attacks whoever hit it last first${p >= 0 ? `, else ${who(p)}` : ''}, when it can reach them`);
+  else if (fl & 0x04) w.push('attacks whoever hit it last first, when it can reach them');
   if (fl & 0x80) w.push('keeps to 2 cells even when hurt');
   if (fl & 0x200) w.push('its own strategies before its orders');
   if (fl & 0x4000) w.push('short moves while flag 0x13B is clear');
@@ -1159,11 +1159,21 @@ const AI_SELECT = (forAdd) => `<label title="How the monster fights (the battle 
   <option value="guardm">guards a monster</option><option value="go">goes to a cell, then attacks</option><option value="patrol">patrols a route</option><option value="custom">custom (scene.json)</option></select></label>
   <span id="slAiArgs"></span><div class="dim" id="slAiWords" style="max-width:420px"></div>
   <label title="It never leaves its cell: it attacks or casts from where it stands (slot flag 0x02; S3 321's statues)"><input type="checkbox" id="slStill"> never moves</label>
-  <label title="It stays on its cell until a battle event sets this flag ([set flag F]), then fights as its AI says (slot flag 0x08; S3 311 holds five monsters on flag 0xC41)">doesn't move until flag <input id="slUntil" style="width:64px" placeholder="0x..."></label>`;
+  <label title="It stays on its cell until a battle event sets this flag ([set flag F]), then fights as its AI says (slot flag 0x08; S3 311 holds five monsters on flag 0xC41)">doesn't move until flag <input id="slUntil" style="width:64px" placeholder="0x..."></label>
+  <label title="Of the units it can attack this turn, it picks this one (a character id, or a monster unit 0x80 and up); it doesn't go out of its way for them (slot flag 0x10; S3 319 favours Gracia, 307 character 0x30)">attacks first <input id="slFav" style="width:64px" placeholder="char id"></label>
+  <label title="Of the units it can attack this turn, it picks whoever hit it last (slot flag 0x04; S3 301's harbour monsters, with Gracia otherwise)"><input type="checkbox" id="slRev"> whoever hit it last</label>`;
 // "still" and "until_flag" of a slot or an added monster (scene.json; tools/scenes/build_scenes.py apply_ai_extras)
 function aiExtras(get, set) {
   const c = get();
   $('slStill').checked = !!c.still; $('slUntil').value = c.until_flag !== undefined ? String(c.until_flag) : '';
+  $('slFav').value = c.favours !== undefined ? String(c.favours) : ''; $('slRev').checked = !!c.revenge;
+  $('slRev').onchange = () => { set({ revenge: $('slRev').checked || undefined }); drawMap(); };
+  $('slFav').onchange = () => {
+    const v = $('slFav').value.trim(), n = parseNum(v);
+    if (v && !(n >= 0 && n < 60 || n >= 0x80 && n < 0xBC)) { status('a character id (0-59) or a monster unit (0x80-0xBB)', 'err'); return; }
+    if (v && $('slUntil').value.trim()) { status('"attacks first" and "doesn\'t move until flag" share the slot\'s +50: one of them', 'err'); return; }
+    set({ favours: v || undefined });
+  };
   $('slStill').onchange = () => { set({ still: $('slStill').checked || undefined }); drawMap(); };
   $('slUntil').onchange = () => {
     const v = $('slUntil').value.trim(), n = parseNum(v);

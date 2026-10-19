@@ -811,12 +811,14 @@ def apply_ai(x1, off, so, ai, where):
 def apply_ai_extras(x1, so, v, where):
     """a slot's movement and target extras (slot +48 flags, +50 param; docs/BATTLE_TABLES.md "Slot flags"):
     "still" (0x02: never moves, acts from its cell), "until_flag" F (0x08: doesn't move until flag F is set),
-    "favours" a unit (0x10: attacks it whenever it is among its targets: a character id, or a monster unit
-    0x80+). Returns words for the build log"""
+    "favours" a unit (0x10: of the units it can attack this turn, that one: a character id, or a monster unit
+    0x80+), "revenge" (0x04: of the units it can attack this turn, whoever hit it last). Returns words for the log"""
     fl, out = struct.unpack_from('>H', x1, so + 48)[0], []
     if 'until_flag' in v and 'favours' in v: raise SystemExit(f'{where}: "until_flag" and "favours" share the slot\'s +50: one of them')
     if 'still' in v:
         fl = fl | 0x02 if v['still'] else fl & ~0x02; out.append('still' if v['still'] else 'moves')
+    if 'revenge' in v:
+        fl = fl | 0x04 if v['revenge'] else fl & ~0x04; out.append('revenge' if v['revenge'] else 'no revenge')
     for key, bit in (('until_flag', 0x08), ('favours', 0x10)):
         if key not in v: continue
         p = v[key]
@@ -997,7 +999,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
             if not 0 <= fl < 0x1000: raise SystemExit(f'{name}: "add" {k}: flag {fl:#x}: 0..0xFFF')
             struct.pack_into('>H', x1, so + 50, fl)
         if 'ai' in a_: apply_ai(x1, off, so, a_['ai'], f'{name}: "add" {k}')
-        if any(k_ in a_ for k_ in ('still', 'until_flag', 'favours')): apply_ai_extras(x1, so, a_, f'{name}: "add" {k}')
+        if any(k_ in a_ for k_ in ('still', 'until_flag', 'favours', 'revenge')): apply_ai_extras(x1, so, a_, f'{name}: "add" {k}')
         if a_.get('reserve'): x1[so + 13] = (x1[so + 13] & 0x80) | 2      # waits off the field until [Name arrives]
         if a_.get('ally'): x1[so + 17] = 0                                  # side 0: an AI-controlled ally
         struct.pack_into('>h', x1, off, n + 1)
@@ -1019,7 +1021,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
                                      int(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
                 if 'ai' in v:                         # after the move: "hold" and "wait" take the slot's new cell
                     apply_ai(x1, off, so, v['ai'], f'{name}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
-                if any(k_ in v for k_ in ('still', 'until_flag', 'favours')):
+                if any(k_ in v for k_ in ('still', 'until_flag', 'favours', 'revenge')):
                     log.append(f'{t}:{i} ' + ', '.join(apply_ai_extras(x1, so, v, f'{name}: "slots" {t}:{i}')))
                 if v.get('reserve'):                  # waits off the field until a script's [Name arrives] (group 2)
                     x1[so + 13] = (x1[so + 13] & 0x80) | 2; log.append(f'{t}:{i} reserve')
