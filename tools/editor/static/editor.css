@@ -256,3 +256,13 @@ body.template #code { color: #9fb0d0; }
 .gamewatch span { margin-right: 10px; }
 .gamewatch span.on { color: #7fd17f; }
 .gamewatch span.off { color: #9aa3b5; }
+
+/* the command palette (Ctrl+K) */
+.palette { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); width: min(760px, 92vw); z-index: 50;
+  background: #141c33; border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 30px rgba(0,0,0,.5); padding: 6px; }
+.palette.hidden { display: none; }
+.palette input { width: 100%; box-sizing: border-box; font-size: 14px; padding: 5px 7px; }
+#palList { max-height: 60vh; overflow-y: auto; margin-top: 4px; }
+.palrow { padding: 3px 6px; cursor: pointer; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palrow.on, .palrow:hover { background: #24345e; }
+.palrow code { color: #ffd479; }
