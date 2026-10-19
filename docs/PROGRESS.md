@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **Shops in a ported bank; the room's start event.** test_shop2 (S2 bank 207 on X1AIRO): the weapon shop, an item shop with its greeting and the forge with the copied lines all read correctly. `"base_start": false` (Settings: "the room's own start event first") leaves the base room's start event out; Check all names rooms whose start event shows lines and the flag gating it. | Beetle: test_shop2 with and without the room's arrival cutscene (flag 0x8F0). |
 | 80 | **Doors until a flag.** scene.json links take `"until": flag` (the warp word's guard: the move applies while the flag is clear; the guarded link first); Settings has an "until flag" row per door; the campaign map and flag index read it. | Beetle: test_door (204): exit 5 led to 199.1 with flag 0xFBB clear and to 74.5 with it set. |
 | 80 | **The blacksmith.** `[A opens the forge, face 0x118]`: X027 as S3's rooms call it (flag 0x137, the keeper turned, the face loaded and shown), with Beerin's 48 lines copied in. | Beetle: test_shop: the smith's portrait, greeting, member choice, material list. A first run without face_load crashed (RAM overwritten): the face is loaded first now. |
 | 80 | **Story flags on the campaign map.** A compiled scene's panel lists the flags it tests and sets, and which compiled scenes set the ones it only tests (flagindex). | The editor: test_s1room's panel: tests and sets 0xFB1. |

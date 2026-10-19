@@ -1,0 +1,8 @@
+# test_shop2: the shops and the blacksmith in Scenario 2's bank (the lines copied from S3's Beerin).
+
+on enter:
+  Caption (top, 40): Shops in the S2 bank.
+  [Leader opens the weapon shop 6]
+  [Leader opens an item shop: Medical Herb, Antidote Herb, greeting "Fresh from the Airo hills."]
+  [Leader opens the forge, face 0x118]
+  Caption (top, 40): Done.

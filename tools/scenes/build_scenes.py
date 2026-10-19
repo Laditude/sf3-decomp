@@ -579,8 +579,9 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
         else:                                    # the base room's doors, under this scene's number
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(own_warps(x1, num(cfg['base']), scene_no)), '};']
-        if cfg.get('on_enter') or chars:         # header slot 5 (scene start): the base's, then ours
-            g += [f'void scene_start(void) {{ ((void (*)(void))0x{start5:08X})(); '
+        own_start = cfg.get('base_start', True) is False   # "base_start": false: the base room's start event is left out
+        if cfg.get('on_enter') or chars or own_start:   # header slot 5 (scene start): the base's, then ours
+            g += [f'void scene_start(void) {{ ' + ('' if own_start else f'((void (*)(void))0x{start5:08X})(); ')
                   + ('scene_chars(); ' if chars else '') + (f'{cfg["on_enter"]}(); ' if cfg.get('on_enter') else '') + '}']
         open(os.path.join(tmp, 'scene_gen.c'), 'w').write('\n'.join(g) + '\n')
         ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
@@ -606,7 +607,7 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
     x1 += bytes(origin - end) + blob
     struct.pack_into('>I', x1, 0x0C, syms['scene_talk_table'])
     struct.pack_into('>I', x1, 0x24, syms['scene_actor_table'])
-    if cfg.get('on_enter') or chars: struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
+    if cfg.get('on_enter') or chars or cfg.get('base_start', True) is False: struct.pack_into('>I', x1, 0x3C + 8, syms['scene_start'])
     if cfg.get('entries'): struct.pack_into('>I', x1, 0x30, syms['scene_entry_table'])
     struct.pack_into('>I', x1, 0x18, syms['scene_warp_table'])
     # links: the other side's doors lead here (DFR edits of their scene files' warp words, old bytes checked)
