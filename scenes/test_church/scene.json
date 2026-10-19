@@ -1,5 +1,5 @@
 {
-  "note": "Room event test: the Aspinia church room (S3 scene 82, X1ASPI_C) as scene 203; its start event opens the room's own church (its examine spot 1, the counter) with [room event examine 1].",
+  "note": "Room event test: the Aspinia church room (S3 scene 82, X1ASPI_C) as scene 203; its start event opens the room's own church (its examine spot 1, the counter) with [room event examine 1], then person 0x3D's own line with [room event talk 0x3D].",
   "scene": 203,
   "base": 82,
   "test": true
