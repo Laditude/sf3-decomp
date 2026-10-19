@@ -205,12 +205,12 @@ function problems() {
 // in the force yes, in the reserve no, has an item no, a unit alive yes, a $ condition yes, a counter 0
 function testKey(t) {
   return { flag: `flag:${t.flag}`, force: `force:${t.who}`, reserve: `reserve:${t.who}`, has: `has:${t.who}:${t.item}`,
-    alive: `alive:${t.who}`, counter: `counter:${t.flag}`, c: `c:${t.text}`, round: 'round', hp: `hp:${t.text}` }[t.kind];
+    alive: `alive:${t.who}`, counter: `counter:${t.flag}`, c: `c:${t.text}`, round: 'round', hp: `hp:${t.text}`, at: `at:${t.text}` }[t.kind];
 }
-const TEST_DEFAULT = { force: true, reserve: false, has: false, alive: true, c: true, counter: 0, round: 1, hp: true };
+const TEST_DEFAULT = { force: true, reserve: false, has: false, alive: true, c: true, counter: 0, round: 1, hp: true, at: false };
 function testLabel(t) {
   return { flag: `${t.name} set`, force: `${t.name} in the force`, reserve: `${t.name} in the reserve`,
-    has: `${t.name} has ${t.item_name}`, alive: `${t.name} alive`, counter: `${t.name} =`, c: `$ ${t.text}`, round: 'round', hp: t.text }[t.kind];
+    has: `${t.name} has ${t.item_name}`, alive: `${t.name} alive`, counter: `${t.name} =`, c: `$ ${t.text}`, round: 'round', hp: t.text, at: t.text }[t.kind];
 }
 // the facts at the start of the event, changed by the event's own steps as the preview plays them
 function assumedEnv() {
@@ -2599,6 +2599,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>on victory:</code> <code>on defeat:</code></td><td>battles: when it is won or lost, before the game moves on</td></tr>
 <tr><td><code>if Boss is dead:</code> <code>if Boss is alive:</code> <code>[the battle is won]</code> <code>[the battle is lost]</code></td><td>battles: a unit's state; ending the battle from an event</td></tr>
 <tr><td><code>if round is at least 3:</code> <code>if Boss's HP is below half:</code> <code>if Boss's HP is below 20:</code></td><td>battles: the round (1 the first); a unit's HP (half of its max, or a number)</td></tr>
+<tr><td><code>if Kate is at 30,10:</code> <code>if Kate is within 2 of 30,10:</code></td><td>where someone stands (battles: the unit's cell; steps as the game counts them): reaching a spot, an escort's goal, e.g. with <code>[the battle is won]</code></td></tr>
 <tr><td><code>[Boss heals]</code> <code>[set Boss's HP to 10]</code> <code>[Boss loses 20 HP]</code> <code>[Boss gains 20 HP]</code></td><td>a unit's HP (heals: HP and MP full); kept between 1 and its max, so a script doesn't bring a unit down</td></tr>
 <tr><td><code>[Spare arrives]</code></td><td>battles: a reinforcement (a monster ticked "a reinforcement" in its slot) comes onto the field on its cell; until then it waits off the field and doesn't count for victory</td></tr>
 <tr><td><code>[Boss attacks]</code> <code>[Boss takes orders 1]</code></td><td>battles: switch a monster's AI: attack freely from now on, or follow its slot's orders 0-3 (click the monster on the map: the AI choice in the inspector)</td></tr>
@@ -2926,7 +2927,12 @@ async function openIf() {
   $('ifCounter').innerHTML = cs.length ? cs.map((n) => `<option>${esc(n)}</option>`).join('') : '<option value="">(no counters yet)</option>';
   showIfItem();
 }
-function showIfItem() { $('ifItem').style.display = /have|has/.test($('ifWhoHow').value) ? '' : 'none'; }
+function showIfItem() {
+  const v = $('ifWhoHow').value;
+  $('ifItem').style.display = /have|has|^at$|^near$/.test(v) ? '' : 'none';
+  $('ifItem').placeholder = /^at$|^near$/.test(v) ? 'X,Z (a cell)' : 'Medical Herb';
+  $('ifItem').setAttribute('list', /^at$|^near$/.test(v) ? '' : 'ifItemList');
+}
 $('ifWhoHow').onchange = showIfItem;
 $('ifFlag').oninput = () => {                       // what the chosen flag is: its number, note, scenes
   const o = [...$('ifFlagList').options].find((x) => x.value === $('ifFlag').value.trim());
@@ -2950,6 +2956,10 @@ function insertIf(kind) {
       if (!it) { status('choose the item'); return; }
       head = `if ${w} ${how} ${it}:`;
     } else if (how === 'hp_half') head = `if ${w}'s HP is below half:`;
+    else if (how === 'at' || how === 'near') {
+      const c = ($('ifItem').value.match(/-?\d+\s*,\s*-?\d+/) || [S.lastCell ? S.lastCell.join(',') : 'X,Z'])[0].replace(/\s/g, '');
+      head = how === 'at' ? `if ${w} is at ${c}:` : `if ${w} is within 2 of ${c}:`;
+    }
     else head = `if ${w} is ${how}:`;
   } else if (kind === 'round') {
     head = `if round ${$('ifRoundCmp').value} ${+$('ifRound').value || 1}:`;

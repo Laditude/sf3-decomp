@@ -433,6 +433,12 @@ def condition(st, n, sc, ref, err):
             if v is None: err(n, f'not a number: {m.group(3)}'); v = 0
             cond = f'unit_hp({u}) {op} {v}'
         return cond, {'kind': 'hp', 'who': u, 'name': m.group(1).strip(), 'text': f"{m.group(1).strip()}'s HP {m.group(2).lower()} {m.group(3).lower()}"}
+    m = re.fullmatch(r'if\s+(.+?)\s+is\s+(not\s+)?(?:at|within\s+(\d+)\s+(?:cells?\s+)?of)\s+' + XZ + r'\s*:', st, re.I)
+    if m:                                            # where someone stands: a cell, or within N steps of it
+        r_ = ref(m.group(1), n); u = r_.c() if r_ else 'LEADER'
+        x_, z_ = int(float(m.group(4))), int(float(m.group(5))); rad = int(m.group(3) or 0)
+        return (('!' if m.group(2) else '') + f'sp_near({u}, {x_}, {z_}, {rad})',
+                {'kind': 'at', 'who': u, 'name': m.group(1).strip(), 'text': m.group(0)[3:-1].strip(), 'neg': bool(m.group(2))})
     m = re.fullmatch(r'if\s+(.+?)\s+is\s+(not\s+)?in\s+the\s+(force|reserve)\s*:', st, re.I)
     if m:
         c = char_c(ref(m.group(1), n), n, err)
@@ -750,6 +756,22 @@ PRELUDE = r'''
 #define SP_BATTLE 0
 #endif
 static void sp_sync(int a) { if (SP_BATTLE) CALL1(X022(96), a); }   /* battles: the unit's cell from its actor */
+/* someone within r steps of cell (x, z): in a battle the unit's cell (record +0x7C / +0x7E, on the field), else the
+ * actor's position (32 units a cell) */
+static int sp_near(int a, int x, int z, int r)
+{
+    int ax, az, d;
+    if (SP_BATTLE) {
+        u8 *u = unit(a);
+        if (!u || !u[0x99]) return 0;
+        ax = u[0x7C]; az = u[0x7E];
+    } else {
+        u8 *o = actor_get(a);
+        ax = *(volatile fixed *)(o + 12) >> 21; az = *(volatile fixed *)(o + 20) >> 21;
+    }
+    d = (ax > x ? ax - x : x - ax) + (az > z ? az - z : z - az);
+    return d <= r;
+}
 /* a unit's HP (record +0x82; max +0x10): set within 1..max (a script doesn't bring a unit down), or HP and MP full */
 static int sp_maxhp(int u) { u8 *r = unit(u); return r ? (r[0x10] << 8 | r[0x11]) : 0; }
 static void sp_hp(int u, int v)

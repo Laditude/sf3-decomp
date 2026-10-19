@@ -1,11 +1,15 @@
-# test_aibattle: a reserve monster arrives when another falls; HP set at the start and healed from round 1.
+# test_aibattle: a reserve monster arrives when another falls; HP set at the start and healed from round 1;
+# the battle is won when character 0 comes within 2 cells of 25,31.
 cast Lead = unit 0x85
 cast Spare = unit 0x81
+cast Scout = 0
 
 on battle start:
   [set Lead's HP to 7]
 
 after each action:
+  if Scout is within 2 of 25,31:
+    [the battle is won]
   if round is at least 1:
     if Lead is alive:
       if Lead's HP is below half:

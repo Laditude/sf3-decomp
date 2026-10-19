@@ -160,6 +160,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Allies:** tick "an ally" on a monster's slot: it fights for the force on the AI (side 0, as S3's guests), an
   escort or a monster that helps; it isn't needed for victory. The map rings allies blue (reinforcements: a dashed
   ring).
+- **Where someone stands:** `if Kate is at 30,10:` / `if Kate is within 2 of 30,10:` (steps, as the game counts
+  them; in a battle the unit's cell): with `after each action:` and `[the battle is won]` a battle is won by
+  reaching a spot (Beetle, test_aibattle: character 0 came within 2 of 25,31 and the battle ended as won).
 - **Rounds and HP:** `if round is at least 3:` (the battle's round, 1 the first), `if Boss's HP is below half:` /
   `is below 20:`; `[Boss heals]` (HP and MP full), `[set Boss's HP to 10]`, `[Boss loses 20 HP]`, `[Boss gains 20
   HP]` (kept between 1 and its max). The If... panel has the round and "has HP below half"; the assume box takes
