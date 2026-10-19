@@ -214,6 +214,8 @@ static inline int unit_hp(int id) { u8 *r = unit(id); return r ? (s16)(r[0x82] <
  * a battle cutscene): 0-3 follow that order of its placement slot (docs/BATTLE_TABLES.md "AI orders"), 15 attack freely */
 static inline void unit_ai_mode(int id, int mode) { u8 *r = unit(id); if (r) r[0x77] = (r[0x77] & 0xF0) | (mode & 15); }
 static inline int  unit_ai_mode_get(int id)       { u8 *r = unit(id); return r ? r[0x77] & 15 : 15; }
+/* battles: the appear effect S3's reinforcements get once placed (X007 export 16: the unit's map object grows in) */
+static inline void unit_appear(int id) { CALL2(0x060545C0, id, 0); }
 /* monsters of a kind still standing after the last battle (e.g. "one Mega Loader left alive") */
 static inline int monsters_alive(int monster)
 {

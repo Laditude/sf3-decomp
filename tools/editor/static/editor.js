@@ -400,7 +400,8 @@ function initState() {
     for (const bu of battleUnits()) {
       const k = 'A:' + bu.unit, [x, z] = slotPos(bu.t, bu.sl);
       if (bu.sl.added === undefined && slotCfg(`${bu.t}:${bu.sl.slot}`).remove) continue;
-      st.pos[k] = { x, z }; st.ang[k] = 0x8000; st.vis[k] = true; st.label[k] = slotMonster(bu.t, bu.sl).name; st.kind[k] = 'unit';
+      const reserve = bu.sl.added === undefined ? slotCfg(`${bu.t}:${bu.sl.slot}`).reserve : (S.config.battle.add[bu.sl.added] || {}).reserve;
+      st.pos[k] = { x, z }; st.ang[k] = 0x8000; st.vis[k] = !reserve; st.label[k] = slotMonster(bu.t, bu.sl).name; st.kind[k] = 'unit';
     }
     const fp = slotTables().flatMap((t) => t.slots.filter((sl) => sl.added === undefined && sl.id < 0 && sl.x !== -1).map((sl) => slotPos(t.table, sl)))[0];
     if (fp) { st.pos.L = { x: fp[0], z: fp[1] }; st.vis.L = true; }
@@ -568,6 +569,7 @@ function schedule(evName) {
         if (a) { st.pos[a] = { x: s.x, z: s.z }; st.vis[a] = true; if (s.angle != null) st.ang[a] = s.angle; }
         return push(s, t, 0, lane, { key: a, to: { x: s.x, z: s.z }, ang: s.angle });
       case 'hide': case 'vanish': if (a) st.vis[a] = false; return push(s, t, s.frames, lane, { key: a });
+      case 'arrive': if (a) st.vis[a] = true; return push(s, t, 6, lane, { key: a });
       case 'emote': push(s, t, 0, lane, { key: a, show: 40 }); return t;
       case 'together': {
         let end = t;
@@ -652,6 +654,7 @@ function stateAt(T) {
         break;
       case 'appear': if (k) { st.pos[k] = it.to; st.vis[k] = true; if (it.ang != null) st.ang[k] = it.ang; } break;
       case 'hide': if (k) st.vis[k] = false; break;
+      case 'arrive': if (k) { st.vis[k] = true; st.fx[k] = p < 1 ? 'scale' : null; st.scale = st.scale || {}; st.scale[k] = p; } break;
       case 'vanish': if (k) { st.vis[k] = p < 1; st.fx[k] = p < 1 ? 'vanish' : null; } break;
       case 'emote': if (k && T < it.t0 + it.show) { bubbles.push(k); (bubbles.icon = bubbles.icon || {})[k] = s.icon; } break;
       case 'nod': case 'shake': case 'hop': case 'jolt': if (k && p < 1) st.fx[k] = s.op; break;
@@ -1181,6 +1184,7 @@ function slotInspector(box) {
     <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
     ${cellInputs}
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
+    <label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>
     ${AI_SELECT(false)}
     <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> <button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
     <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`;
@@ -1190,10 +1194,11 @@ function slotInspector(box) {
     b.enemies = b.enemies || {};
     for (const k of Object.keys(b.enemies)) if (parseNum(k) === sl.id) delete b.enemies[k];
     if (v && all) b.enemies['0x' + sl.id.toString(16).toUpperCase()] = v;
-    setSlotCfg(key, Object.assign({}, c, { monster: v && !all ? v : undefined, remove: $('slRem').checked || undefined }));
+    setSlotCfg(key, Object.assign({}, c, { monster: v && !all ? v : undefined, remove: $('slRem').checked || undefined,
+      reserve: $('slRes').checked && !$('slRem').checked || undefined }));
     drawMap();
   };
-  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd;
+  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd; $('slRes').onchange = upd;
   const tab = S.battle.tables.find((q) => q.table === t) || {};
   aiControls(t, sl, () => slotCfg(key).ai, (v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { ai: v })),
     sl.ai ? 'the base battle\'s: ' + aiWords(sl.ai, tab, sl.x, sl.y) : '');
@@ -2517,6 +2522,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>when Boss falls:</code></td><td>battles: after the action that brings the unit to 0 HP, once. <code>cast Boss = unit 0x8A</code> names a unit (click a monster slot: "Name it in the script")</td></tr>
 <tr><td><code>on victory:</code> <code>on defeat:</code></td><td>battles: when it is won or lost, before the game moves on</td></tr>
 <tr><td><code>if Boss is dead:</code> <code>if Boss is alive:</code> <code>[the battle is won]</code> <code>[the battle is lost]</code></td><td>battles: a unit's state; ending the battle from an event</td></tr>
+<tr><td><code>[Spare arrives]</code></td><td>battles: a reinforcement (a monster ticked "a reinforcement" in its slot) comes onto the field on its cell; until then it waits off the field and doesn't count for victory</td></tr>
 <tr><td><code>[Boss attacks]</code> <code>[Boss takes orders 1]</code></td><td>battles: switch a monster's AI: attack freely from now on, or follow its slot's orders 0-3 (click the monster on the map: the AI choice in the inspector)</td></tr>
 <tr><td><code>event warn_guards:</code></td><td>a named event; other events <code>call warn_guards</code></td></tr>
 <tr><td><code>define F_MET = 0xFB1</code></td><td>a name for a number (SF3Sync's flags start at 0xF80)</td></tr>

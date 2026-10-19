@@ -1,5 +1,5 @@
 {
-  "note": "AI test of the mixed monster bank 4 on S3's first battle (X1BTL301, Hinsen harbour): six of S3's monster 0xA8 with AI presets (scene.json battle slots \"ai\"): table 3 slot 12 \"go 27,31\" (unit 0x80), 13 \"go 26,27\" (0x81, too far for one move: it stays), 14 \"wait 3\" (0x82), 15 \"hold\" (0x83), 16 \"guard\" (0x84), 17 \"attack\" (0x85). X1BTL301's own AI hook (header slot 19) drives 0x80 and 0x83 (mode 1 once 0x81 or 0x82 has fallen) and 0x84 (waits while flag 0x11F is clear). Reached by number from test_mixroom (bank 4 scene 5); leads back to the room.",
+  "note": "AI test of the mixed monster bank 4 on S3's first battle (X1BTL301, Hinsen harbour): six of S3's monster 0xA8 with AI presets (scene.json battle slots \"ai\"): table 3 slot 12 \"go 27,31\" (unit 0x80), 13 a reserve (0x81, \"attack\"): it arrives when 0x85 falls (script.sfs), 14 \"wait 3\" (0x82), 15 \"hold\" (0x83), 16 \"guard\" (0x84), 17 \"attack\" (0x85). X1BTL301's own AI hook (header slot 19) drives 0x80 and 0x83 (mode 1 once 0x81 or 0x82 has fallen) and 0x84 (waits while flag 0x11F is clear). Reached by number from test_mixroom (bank 4 scene 5); leads back to the room.",
   "bank": 4,
   "scene": 5,
   "from": "S3",
@@ -14,7 +14,8 @@
       },
       "3:13": {
         "monster": "S3:0xA8",
-        "ai": "go 26,27"
+        "ai": "attack",
+        "reserve": true
       },
       "3:14": {
         "monster": "S3:0xA8",
