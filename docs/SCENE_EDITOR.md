@@ -256,7 +256,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   5." and no "Kate is not in the force." line.
 - **The force for a run** (the Game tab's "force"): names or character ids, the leader first; they become the
   active force (12 in the battle party, the rest in its reserve) and the force's other members leave it for the
-  run (kept per scene in this browser, as the assume box is). A battle deploys them: `test_aiflags` with "7, 0x1F, 0x28" put exactly those three on the field (with
+  run (kept per scene in this browser, as the assume box is); past 12 the rest go to the force's reserve (checked:
+  14 listed, the 13th and 14th got the reserve bit; other forces' members untouched). A battle deploys them: `test_aiflags` with "7, 0x1F, 0x28" put exactly those three on the field (with
   301's own two guests). Empty: the test save's force.
 - **Live flags:** while the game runs, a line under the picture shows the flags and counters the script tests or
   sets, read from the game about four times a second ("live: F_STORY set, visits = 1").
@@ -292,7 +293,11 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   4980) and given to Julian. In a ported bank (`scenes/test_shop2`, S2 bank scene 207 on X1AIRO; `scenes/test_shop1`, S1 bank 174 on
   X1BAL_1) the copied lines read the same and the shops use that bank's lists (S1's weapon shop 6: Steel Knife
   250 G...); a face number there is the bank's own face (0x118 isn't the
-  smith in the S2 bank).
+  smith in the S2 bank; the **Faces...** button shows the open scene's bank's faces with their numbers). In the S2
+  bank the scene's own item list (two items) showed in the buy window and a herb bought there went to Medion.
+- Not run headless: a shop opened from a `talk to` event (`scenes/test_talkshop`, scene 205, is set up for a hand
+  test). The harness can't talk to anyone: beside the room's own NPC, facing it, every button opened the field menu
+  or searched ("Nothing found"); the story runner has the same limit.
 
 ## Churches and the room's own events (build 80)
 
@@ -315,7 +320,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - Checked in Beetle: `scenes/test_church` (scene 203 on the Aspinia church, 82): its start event opened the
   room's church (examine 1) with a caption before and after; the priest's greeting, the health check, the
   Revive / Cure / Promote / Save menu and the blessing ran, then the scene's own caption; `[room event talk 0x3D]`
-  then gave that person's own line (a line entry, said with its portrait).
+  then gave that person's own line (a line entry, said with its portrait). `scenes/test_hq` (206 on the Aspinia HQ,
+  81): `[room event talk 0x3D]` opened the HQ's advisor ("What do you desire?", the ADVICE menu), then the scene's
+  own caption.
 
 ## Captions, values in lines, portraits (build 80)
 

@@ -1,0 +1,17 @@
+{
+  "note": "Shop from a talk event, for a hand test: the Aspinia room of play_demo (S3 scene 78, X1A_RM01) as scene 205; the start event walks the leader to 18,40 facing east, where a merchant (actor 67) stands one cell ahead facing him (world 624,1296); talking to him should open an item shop of the scene's own list. The headless harness can't talk to anyone (not even the room's own NPC 61 beside the leader): confirm opens the field menu.",
+  "scene": 205,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Merchant",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05100000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}

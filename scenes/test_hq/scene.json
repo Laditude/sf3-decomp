@@ -1,0 +1,6 @@
+{
+  "note": "HQ room events: the Aspinia HQ (S3 scene 81, X1ASPI_H) as scene 206; its start event runs the room's own talk with person 61 (the party and reserve screen) with [room event talk 0x3D].",
+  "scene": 206,
+  "base": 81,
+  "test": true
+}

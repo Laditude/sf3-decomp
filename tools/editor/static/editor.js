@@ -3486,6 +3486,23 @@ $('palIn').addEventListener('keydown', (e) => {
 });
 $('btnPal').onclick = openPalette;
 window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openPalette(); } });
+// the Faces... popup: the open scene's bank's dialogue faces (faceUrl: S1 and S2 number theirs their own way);
+// a face that doesn't load (no file) drops out; a click puts "face N" at the cursor
+$('btnFaces').onclick = () => {
+  const pop = $('facePop');
+  if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
+  const bank = ['Scenario 3', 'Scenario 1', 'Scenario 2'][faceBank()];
+  pop.innerHTML = `<div class="dim">${bank}'s dialogue faces (this scene's bank): click one to put <code>face N</code> at the cursor, e.g. <code>Elder (face 221): ...</code> or <code>[Smith opens the forge, face 0x118]</code></div><div class="faces"></div>`;
+  const box = pop.querySelector('.faces');
+  for (let f = 0; f < 300; f++) {
+    const d = document.createElement('div'); d.className = 'face'; d.title = `face ${f} (0x${f.toString(16).toUpperCase()})`;
+    d.innerHTML = `<img loading="lazy" alt="" src="${faceUrl(f)}"><span>${f}</span>`;
+    d.querySelector('img').onerror = () => d.remove();
+    d.onclick = () => { insertAtCaret(`face ${f}`); pop.classList.add('hidden'); };
+    box.appendChild(d);
+  }
+  pop.classList.remove('hidden');
+};
 // the base room's own events (server parse "room_events"): [room event examine 1] runs the room's handler from here
 $('btnRoom').onclick = () => {
   const pop = $('roomPop'), ev = (S.parse && S.parse.room_events) || [];

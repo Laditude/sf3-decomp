@@ -93,7 +93,7 @@ portraits, scene 197), 0xFB6 (test_colour: screen and sprite tints, scene 198), 
 (test_story: a counter, the force, items, gold, healing, camera speed, scene 199), 0xFB8 (test_moves: paths,
 gestures, height, placing at once, scene 200), 0xFB9 (test_rig:
 the camera rig, timed pans and turns, scene 201). test_shop (scene 202, no flag): S3's weapon shop 6 and an item
-shop of its own list and greeting. test_shop1 (S1 bank scene 174 on X1BAL_1, no flag): a shop and the forge in the S1 bank. test_shop2 (S2 bank scene 207 on X1AIRO, no flag): the shops and the forge in a ported bank, the room's own start event left out. test_door (scene 204, flag 0xFBB: exit 5 leads elsewhere until it is set). test_church (scene 203 on the Aspinia church, no flag): the room's own church and a person's own line from the start event. 0xFBA (test_aiflags, bank 4 scene 6: a monster that never moves, one that waits
+shop of its own list and greeting. test_talkshop (scene 205, no flag): a shop from a talk event (a hand test: walk up to the merchant). test_hq (scene 206 on the Aspinia HQ, no flag): the HQ's advisor from the start event. test_shop1 (S1 bank scene 174 on X1BAL_1, no flag): a shop and the forge in the S1 bank. test_shop2 (S2 bank scene 207 on X1AIRO, no flag): the shops and the forge in a ported bank, the room's own start event left out. test_door (scene 204, flag 0xFBB: exit 5 leads elsewhere until it is set). test_church (scene 203 on the Aspinia church, no flag): the room's own church and a person's own line from the start event. 0xFBA (test_aiflags, bank 4 scene 6: a monster that never moves, one that waits
 for the flag, set from round 3).
 
 ## Building and testing
