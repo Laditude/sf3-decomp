@@ -2633,7 +2633,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A walks along 10,4 12,4 12,8]</code> <code>[A runs along ...]</code></td><td>a path of several legs in one move (it can run with others in <code>together:</code>); with the cursor in the list, double-click the map to add points</td></tr>
 <tr><td><code>[A stands at 10,4 facing north]</code></td><td>placed and turned at once (no turning on screen): several in a row set up a new shot</td></tr>
 <tr><td><code>[A looks around]</code> <code>[A spins]</code> <code>[A shrinks away]</code> <code>[A grows]</code></td><td>S3's own little scripts: a look left and right, two turns, shrinking out of sight (then off the map), growing from nothing</td></tr>
-<tr><td><code>[A leaps to 12,8]</code></td><td>a jump in an arc to the cell (over a gap, onto a crate, in a fight scene)</td></tr>
+<tr><td><code>[A leaps to 12,8]</code> <code>[A is thrown to 12,8]</code></td><td>a jump in an arc to the cell (over a gap, onto a crate, in a fight scene); thrown: the same arc, spinning</td></tr>
 <tr><td><code>[A rises 2]</code> <code>[A sinks 1]</code> <code>[A drops in]</code> <code>[A drops in at 12,8]</code></td><td>up or down N cells (flying, floating, sinking); falling from above onto its spot (or a cell)</td></tr>
 <tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
 <tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>
