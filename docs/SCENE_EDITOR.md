@@ -163,6 +163,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   row set up a new shot. `[A appears at X,Z facing DIR]` is the same.
 - Gestures from S3's own scenes: `[A looks around]` (45 degrees one way, 90 back, then forward), `[A spins]` (two
   turns), `[A shrinks away]` (then off the map), `[A grows]` (from nothing, after `stands at`).
+- `[A leaps to 21,41]` (or `jumps to`): an arc to the cell, a cell high plus a quarter of the distance (about half
+  a second), landing exactly on it.
 - Height: `[A rises 2]` and `[A sinks 1]` (cells; it stays up, through walks, until it sinks back, `[A lands]` or
   `[A drops in]`), `[A drops in]` / `[A drops in at 19,41]` (falls from 7.5 cells above onto its spot).
 - The preview shows paths as walks (numbered on the map), the turns, the size and the height.

@@ -1,5 +1,5 @@
 {
-  "note": "Movement test: a path of three legs, two people moving at once (a run along a path while the leader looks around), a spin, shrinking away, standing at a cell facing west, growing, rising (staying up), sinking, landing, dropping in, in the Aspinia room of play_demo (S3 scene 78, X1A_RM01), as scene 200.",
+  "note": "Movement test: a path of three legs, two people moving at once (a run along a path while the leader looks around), a spin, shrinking away, standing at a cell facing west, growing, rising (staying up), sinking, landing, dropping in, two leaps (to 21,41 and back), in the Aspinia room of play_demo (S3 scene 78, X1A_RM01), as scene 200.",
   "scene": 200,
   "base": 78,
   "test": true,

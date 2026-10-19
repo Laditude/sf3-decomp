@@ -608,6 +608,10 @@ def direction(d, n, sc, ref, err):
         sc.nscripts += 1
         return dict(s, op='gesture', a=ref(m.group(1), n), kind='rise' if m.group(2).lower().startswith('rise') else 'sink',
                     frames=max(1, int(round(cells * 16))), pid=sc.nscripts)
+    m = re.fullmatch(r'(.+?)\s+(?:leaps|leap|jumps|jump)\s+to\s+' + XZ, d, re.I)
+    if m:
+        sc.nscripts += 1
+        return dict(s, op='gesture', a=ref(m.group(1), n), kind='leap', x=float(m.group(2)), z=float(m.group(3)), pid=sc.nscripts)
     m = re.fullmatch(r'(.+?)\s+(?:lands|land)', d, re.I)
     if m and not low.startswith('camera'):
         sc.nscripts += 1
@@ -826,6 +830,7 @@ static int sp_lift(u32 *w, int k, u8 *o, fixed y, fixed speed)
     w[k++] = 21; w[k++] = 26; w[k++] = 0;
     w[k++] = 21; w[k++] = 15; w[k++] = speed; w[k++] = 21; w[k++] = 16; w[k++] = speed >> 1;
     w[k++] = 3; w[k++] = *(volatile fixed *)(o + 12); w[k++] = y; w[k++] = *(volatile fixed *)(o + 20); w[k++] = 1;
+    w[k++] = 2; w[k++] = *(volatile fixed *)(o + 12); w[k++] = y; w[k++] = *(volatile fixed *)(o + 20);   /* exactly there */
     w[k++] = 21; w[k++] = 15; w[k++] = 0x20000; w[k++] = 21; w[k++] = 16; w[k++] = 0x10000;
     return k;
 }
@@ -858,6 +863,26 @@ static void sp_gesture(u32 *w, int a, int kind, int n)
         if (i < 0xC0) sp_aloft[i] = 0;
     }
     w[k++] = 16;
+    actor_run_script(a, w);
+}
+/* [A leaps to X,Z]: an arc to the cell, 8 straight moves through points of a parabola as high as a cell plus a quarter
+ * of the distance, height counted (field 26 = 0, as sp_lift), not eased (field 29 = 1), about 16 script steps */
+static void sp_leap(u32 *w, int a, fixed tx, fixed tz)
+{
+    u8 *o = actor_get(a);
+    fixed x0 = *(volatile fixed *)(o + 12), y0 = *(volatile fixed *)(o + 16), z0 = *(volatile fixed *)(o + 20);
+    fixed dx = tx - x0, dz = tz - z0, ax = dx < 0 ? -dx : dx, az = dz < 0 ? -dz : dz;
+    fixed h = (32 << 16) + ((ax + az) >> 2), sp = (ax + az + 2 * h) >> 4;
+    static const u8 arc[8] = { 7, 12, 15, 16, 15, 12, 7, 0 };   /* 16 x 4t(1 - t) at t = 1/8 .. 1 */
+    int k = 0, i;
+    w[k++] = 21; w[k++] = 26; w[k++] = 0; w[k++] = 21; w[k++] = 29; w[k++] = 1;
+    w[k++] = 21; w[k++] = 15; w[k++] = sp; w[k++] = 21; w[k++] = 16; w[k++] = sp;
+    for (i = 1; i <= 8; i++) {
+        w[k++] = 3; w[k++] = x0 + (dx >> 3) * i; w[k++] = y0 - (h >> 4) * arc[i - 1]; w[k++] = z0 + (dz >> 3) * i; w[k++] = 1;
+    }
+    w[k++] = 2; w[k++] = tx; w[k++] = y0; w[k++] = tz;          /* landed exactly (the last straight move overshoots) */
+    w[k++] = 21; w[k++] = 26; w[k++] = 3; w[k++] = 21; w[k++] = 29; w[k++] = 0;
+    w[k++] = 21; w[k++] = 15; w[k++] = 0x20000; w[k++] = 21; w[k++] = 16; w[k++] = 0x10000; w[k++] = 16;
     actor_run_script(a, w);
 }
 static void sp_unshrink(int a)                               /* shrunk away: off the map, its size back */
@@ -962,7 +987,7 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
             if st_['op'] == 'path':
                 pts = ', '.join(f'{fx(x_)}, {fx(z_)}' for x_, z_ in st_['points'])
                 out += [f'static const s32 sp_xz{st_["pid"]}[] = {{ {pts} }};', f'static u32 sp_w{st_["pid"]}[{18 + 5 * len(st_["points"])}];']
-            elif st_['op'] == 'gesture': out.append(f'static u32 sp_w{st_["pid"]}[32];')
+            elif st_['op'] == 'gesture': out.append(f'static u32 sp_w{st_["pid"]}[{80 if st_["kind"] == "leap" else 32}];')
 
     gifts = {}                                       # [give X to A]'s messages
 
@@ -1104,6 +1129,7 @@ def start(s):
         return c_
     if op == 'path': return [f'sp_path(sp_w{s["pid"]}, {A}, sp_xz{s["pid"]}, {len(s["points"])}, {int(s["run"])});']
     if op == 'gesture':
+        if s['kind'] == 'leap': return [f'sp_leap(sp_w{s["pid"]}, {A}, {fx(s["x"])}, {fx(s["z"])});']
         c_ = [f'actor_set_pos({A}, {fx(s["x"])}, {fx(s["z"])});'] if 'x' in s else []
         return c_ + [f'sp_gesture(sp_w{s["pid"]}, {A}, {GESTURES[s["kind"]]}, {s.get("frames", 0)});']
     if op == 'emote': return [f'actor_emote({A}, {s["icon"]});']
@@ -1191,7 +1217,7 @@ def estimate(s):
         return 30 + 2 * sum(len(re.sub(r'\{[^}]*\}', '', t)) for t in s['text'])
     if op in ('walk', 'walk_by', 'walk_up', 'path'): return None   # the editor measures the distance
     if op == 'gesture':                      # object scripts tick 30 times a second: two frames a step
-        return {'look': 170, 'spin': 64, 'shrink': 32, 'grow': 32, 'drop': 60, 'land': 30}.get(s['kind'], 2 * s.get('frames', 16))
+        return {'look': 170, 'spin': 64, 'shrink': 32, 'grow': 32, 'drop': 60, 'land': 30, 'leap': 32}.get(s['kind'], 2 * s.get('frames', 16))
     return {'turn': 12, 'face_each': 12, 'face': 12, 'nod': 30, 'shake': 30, 'hop': 20, 'jolt': 40,
             'vanish': 30, 'emote': 0, 'appear': 0, 'hide': 0, 'anim': 0, 'speed': 0, 'join': 150, 'give': 100,
             'camera_follow': 0, 'camera_pan': s.get('over') or 40, 'camera_turn': s.get('frames', 40),
