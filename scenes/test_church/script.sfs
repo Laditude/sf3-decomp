@@ -1,6 +1,8 @@
-# test_church: the base room's own church (its examine spot 1) from the scene's start event.
+# test_church: the base room's own church (its examine spot 1) and a person's own line (talk 0x3D) from the start event.
 
 on enter:
   Caption (top, 40): Church test.
   [room event examine 1]
   Caption (top, 40): Church done.
+  [room event talk 0x3D]
+  Caption (top, 40): Line done.

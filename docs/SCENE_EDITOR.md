@@ -314,7 +314,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   script bar's **Room...** button lists the base room's events and inserts one.
 - Checked in Beetle: `scenes/test_church` (scene 203 on the Aspinia church, 82): its start event opened the
   room's church (examine 1) with a caption before and after; the priest's greeting, the health check, the
-  Revive / Cure / Promote / Save menu and the blessing ran, then the scene's own caption.
+  Revive / Cure / Promote / Save menu and the blessing ran, then the scene's own caption; `[room event talk 0x3D]`
+  then gave that person's own line (a line entry, said with its portrait).
 
 ## Captions, values in lines, portraits (build 80)
 
