@@ -33,6 +33,12 @@ KNOWN = {0x0602A054: 'the game state pointer', 0x0602A06C: 'the field state poin
 BATTLE_SLOTS = {4: 'battle init', 5: 'battle start', 6: 'before a unit\'s turn', 8: 'after every action', 9: 'victory',
                 10: 'defeat', 11: 'egress', 26: 'before deployment', 27: 'after deployment'}
 _NAMES = None
+# the modules that load over 0x06078000 (SCENE_API.md "Overlays at 0x06078000"): a call to a stub there is named by
+# the one the scene loaded (0x060124BC / 0x060124F4 with that file id), not by X033's names alone
+OVL_BASE, LOADERS = 0x06078000, (0x060124BC, 0x060124F4)
+OVL_FILES = {0x1D8: 'X023', 0x1DA: 'X025', 0x1DB: 'X026', 0x1DC: 'X027', 0x1DF: 'X033'}
+OVL_NAMES = {('X023', 1): 'weapon_shop', ('X023', 2): 'item_shop', ('X025', 0): 'hq_advisor_menu',
+             ('X026', 0): 'party_screen_exit', ('X026', 1): 'party_screen', ('X027', 0): 'blacksmith'}
 
 
 def _names():
@@ -88,9 +94,12 @@ def _writes(w):
     return set()
 
 
-def function(d, start, strings=None, actor_name=None, msg0=None, seen=None):
-    """(lines, local calls, msg at the end) for the function at `start`; `seen` (a set) gets the addresses read"""
+def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_ctx=None):
+    """(lines, local calls, msg at the end) for the function at `start`; `seen` (a set) gets the addresses read.
+    ovl_ctx: {'loads': {function: module it loads over 0x06078000}, 'default': module} to name overlay calls by;
+    the functions this one sees loading a module go into ovl_ctx['loaded']"""
     names, direct = _names()
+    ovl = (ovl_ctx or {}).get('default')
     rd16 = lambda a: struct.unpack_from('>H', d, a - B)[0] if B <= a < B + len(d) - 1 else None
     rd32 = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a < B + len(d) - 3 else None
     reg, lines, calls = {}, [], []
@@ -138,9 +147,16 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None):
             if t is None: lines.append('call (computed address)')
             elif B <= t < B + len(d):
                 calls.append(t); lines.append(f'call sub_{t:08X}')
+                if ovl_ctx and t in ovl_ctx.get('loads', {}): ovl = ovl_ctx['loads'][t]   # a helper that loads one
             else:
                 lab = scenedis.label(t, names, direct) or f'0x{t:08X}'
                 nm = _short(lab)
+                if t in LOADERS and args[1] == OVL_BASE and args[0] in OVL_FILES:      # a module over 0x06078000
+                    ovl = OVL_FILES[args[0]]
+                    if ovl_ctx is not None: ovl_ctx.setdefault('loaded', {})[start] = ovl
+                elif ovl and OVL_BASE <= t < OVL_BASE + 12 * 64 and (t - OVL_BASE) % 12 == 0:
+                    k = (t - OVL_BASE) // 12
+                    nm = OVL_NAMES.get((ovl, k)) or names.get((ovl, k)) or f'{ovl}.{k}'
                 shown = [a for a in args]
                 while shown and shown[-1] is None: shown.pop()
                 if nm in SAY:
@@ -204,7 +220,16 @@ def readable(lines):
 
 def outline(d, strings=None, actor_name=None, talk=True, battle=False):
     """[{title, address, lines}] for the scene's events: its code header slots, its talk table's handlers and
-    the functions they call (each once)"""
+    the functions they call (each once). Two passes: the first finds the functions that load a module over
+    0x06078000 (a shop, the blacksmith, an HQ screen, X033), the second names those modules' calls by it"""
+    ctx = {}
+    _outline(d, strings, actor_name, talk, battle, ctx)
+    loaded = ctx.get('loaded', {})
+    mods = set(loaded.values())
+    return _outline(d, strings, actor_name, talk, battle, {'loads': loaded, 'default': mods.pop() if len(mods) == 1 else None})
+
+
+def _outline(d, strings, actor_name, talk, battle, ctx):
     hdr = header(d)
     roots = []
     labels = BATTLE_SLOTS if battle else FIELD_SLOTS
@@ -229,7 +254,7 @@ def outline(d, strings=None, actor_name=None, talk=True, battle=False):
             title, a = queue.pop(0)
             if a in seen or not (B <= a < B + len(d)): continue
             seen.add(a)
-            lines, calls, _ = function(d, a, strings, actor_name, seen=read)
+            lines, calls, _ = function(d, a, strings, actor_name, seen=read, ovl_ctx=ctx)
             if title.startswith('code at') and not readable(lines): continue   # a helper with nothing to show
             out.append({'title': title, 'address': a, 'lines': lines})
             queue.extend((f'sub_{c:08X}', c) for c in calls if c not in seen)

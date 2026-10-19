@@ -1217,6 +1217,7 @@ def template_info(row, bank):
     labels = {a['id']: a['label'] for a in base['actors']}
     def who(a):
         if a == -1: return 'Narrator'
+        if a is not None and a > 60: return labels.get(a) or f'actor {a}'   # 61 and up: the room's people
         return names.get(a) or labels.get(a) or f'actor {a}'
     battle = bool(r['chp'])
     rl = lambda o: struct.unpack_from('>I', x1, o)[0]
@@ -1240,8 +1241,21 @@ def template_info(row, bank):
            '# each other). docs/SCENE_API.md explains the calls.', '#']
     for e in exits:
         out.append(f'# exit {e["exit"]} -> scene {e["scene"]} entry {e["entry"]}' + (f' (while flag 0x{e["flag"]:X})' if e['flag'] is not None else ''))
+    def hints(ev):                               # the screenplay's way of doing what the event does
+        h, face = [], None
+        for l in ev['lines']:
+            m = re.match(r'portrait_open_face\((0x[0-9A-F]+|\d+)', l)
+            if m: face = m.group(1)
+            m = re.match(r'(weapon|item)_shop\((0x[0-9A-F]+|\d+), (0x[0-9A-F]+|\d+)', l)
+            if m: h.append(f'[Keeper opens the {m.group(1)} shop {int(m.group(3), 0)}] (the keeper here: {who(int(m.group(2), 0))})')
+            if l.startswith('blacksmith('): h.append('[Smith opens the forge' + (f', face {face}' if face else '') + ']')
+        m = re.match(r'(examine spot|stepping on cell id|talk to actor) (\d+)', ev['title'])
+        if m and not battle:
+            k = {'examine spot': 'examine', 'stepping on cell id': 'step', 'talk to actor': 'talk'}[m.group(1)]
+            h.append(f'[room event {k} {m.group(2) if k != "talk" else hex(int(m.group(2)))}] (from a scene on this room)')
+        return [f'#    -> in a script: {x}' for x in h]
     for ev in evs:
-        out += ['#', f'# == {ev["title"]}  ({ev["address"]:08X})'] + [f'#    {l}' for l in ev['lines']] + (['#    (nothing the outline can read)'] if not ev['lines'] else [])
+        out += ['#', f'# == {ev["title"]}  ({ev["address"]:08X})'] + [f'#    {l}' for l in ev['lines']] + (['#    (nothing the outline can read)'] if not ev['lines'] else []) + hints(ev)
     return {'row': row, 'bank': bank, 'x1': x1n, 'x5': x5n, 'battle': battle, 'script': '\n'.join(out) + '\n',
             'exits': exits, 'events': len(evs), 'location': r['location']}
 
