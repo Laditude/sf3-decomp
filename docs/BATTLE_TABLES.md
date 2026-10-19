@@ -160,6 +160,16 @@ character 1 stood out of reach), and the chooser 0x06079988 takes the slot's pre
 unit is in the list, else the best score. Hero cells for these tests were moved in the records (+0x7C/+0x7E): the AI
 reads them (character 0 moved away -> it went for character 3).
 
+**Testing a turn** (the method, 19 Oct 2026): play the battle AI against AI to just before a unit's turn and save the
+state; replay it with one change in memory (slot +48/+50 at the address 0x06075818(unit) returns, a unit's +0xAF, a
+hero's record cell +0x7C/+0x7E) and watch the unit's cell, its +0x74 target byte and the heroes' HP; or run the turn
+alone in sh2emu (beetle.load of the state; stub 0x060111C0; X012 export 6 (unit, 0x060B9000, 0x060BA000,
+0x060B6000), then export 22 (unit, 0x060BA000, 0x060B6000, act, stack: frame with act at +0xC8)), tracing which
+strategies run. X012 must be resident at 0x06070000 (export 22's stub word at 0x06070110 = 0x06070384): it was at
+frame 4600 of test_aiflags and not in the saves taken in round 4 (10060-10178). Still to check this way: 0x2000 /
+0x4000 on a turn the planner moves (0x82 at frame 4600 waited, action 0x63, in every variant), 0x80, 0x200, 0x01,
+0x800.
+
 Record +0xAF is -1 for characters at deployment; in test_aiflags it became 0 on 0x84 and 0x85 when character
 0 attacked 0x85, and 0x85 (301's slot 17: 0x600, +50 = Gracia) then went for character 0: "whoever hit it last"
 (or the group's last attacker) fits. 301's three slots with 0x600 go for whoever hit them, else Gracia.
