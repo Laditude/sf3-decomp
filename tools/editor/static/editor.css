@@ -273,3 +273,9 @@ body.template #code { color: #9fb0d0; }
 .facepop .face { width: 52px; text-align: center; cursor: pointer; font-size: 10px; color: #9aa3b5; }
 .facepop .face img { width: 48px; height: 48px; object-fit: cover; display: block; margin: 0 auto; background: #0b1020; }
 .facepop .face:hover { background: #24345e; }
+
+/* the script's shortcut column: one row per line (lineLinks in editor.js) */
+#lineLinks { flex: 0 0 auto; width: 104px; padding: 8px 4px; background: #0b1020; overflow: hidden; font-size: 11px; line-height: 19px;
+  white-space: pre; border-left: 1px solid var(--line); }
+#lineLinks a { color: #8fb4ff; text-decoration: none; cursor: pointer; }
+#lineLinks a:hover { color: #fff; text-decoration: underline; }

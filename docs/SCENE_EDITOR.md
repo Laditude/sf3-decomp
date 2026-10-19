@@ -382,6 +382,15 @@ and appends the script's messages to the battle's dialogue bank. `scenes/test_mi
 - Run in game now patches a scene's own map into the image too (before, only its code: map paint and these
   cells needed a full rebuild to show).
 
+## The shortcut column (build 80)
+
+- A narrow column right of the script has a link on the row of each line that names something: `[go to scene
+  S entry E]` opens that scene in a new tab (a compiled scene of the bank, else the game's scene read only; a
+  portal 0x1C0+ resolves through campaign.json to where it leads: `[go to scene 0x1D1 entry 1]` -> S3's title);
+  a flag opens the Flags list; a cell `X,Z` in a direction marks it on the map; `cast Boss = unit 0x85` selects
+  that monster's slot; `[room event ...]` opens the room's events. The page also opens a game scene from its
+  address: `/?game=bank.row` (`/?scene=name` for a compiled one).
+
 ## The command palette (build 80)
 
 - **Ctrl+K** (or the script bar's **All...**) opens a search over every example in the Help tab's tables:
