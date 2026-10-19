@@ -33,9 +33,9 @@ chests and barrels, map painting, battle placements.
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| **Names, items and numbers in a line** | `msg_arg_set` 1,880 / 206 | "{name} the {class} joins!", "You got the {item}", "{number} gold". The value is set before the message (types: unit name, item, class, spell, number, location, special, friendship). Raw codes (`{0011}{0015}`) already work in a script line; nothing friendlier like `{Synbios}` or `{item Medical Herb}` does yet. |
-| **Windows at a place on screen** | `msg_window` 1,703 / 191, `windows_close_all` 1,069 / 144 | Captions and narration in a box at a chosen place, a window kept open while something happens, titles. The screenplay places windows left, right or centred. |
-| **Portraits without a message** | `portrait_open` 297 / 93, `portrait_close` 244 / 87, `portrait_preload` 296 / 48 | Two faces shown at once, a face held on screen during a moment of silence. |
+| ~~Names, items and numbers in a line~~ (build 80: `{leader}`, `{Kate}`, `{item X}`, `{number X}`, `{class X}`, `{spell X}`, `{place X}`) | `msg_arg_set` 1,880 / 206 | "{name} the {class} joins!", "You got the {item}", "{number} gold". The value is set before the message (types: unit name, item, class, spell, number, location, special, friendship). Raw codes (`{0011}{0015}`) already work in a script line; nothing friendlier like `{Synbios}` or `{item Medical Herb}` does yet. |
+| ~~Windows at a place on screen~~ (build 80: captions at the top, bottom or centre; free positions and windows kept open behind other lines are still to do) | `msg_window` 1,703 / 191, `windows_close_all` 1,069 / 144 | Captions and narration in a box at a chosen place, a window kept open while something happens, titles. The screenplay places windows left, right or centred. |
+| ~~Portraits without a message~~ (build 80: `[show portrait X]`, `[hide portrait X]`) | `portrait_open` 297 / 93, `portrait_close` 244 / 87, `portrait_preload` 296 / 48 | Two faces shown at once, a face held on screen during a moment of silence. |
 
 ## 4. Camera
 
@@ -69,7 +69,7 @@ a new one.
 
 1. ~~Cell events (stepping on a cell, examining a spot)~~: done in build 80.
 2. ~~Battle events~~: done in build 80 (start, reactions, victory and defeat); reinforcements and changing units still to do.
-3. Names, items and numbers in lines; captions and placed windows; portraits without a message.
+3. ~~Names, items and numbers in lines; captions; portraits without a message~~: done in build 80.
 4. Movement scripts and group placement.
 5. Colour fades and tints.
 6. Counters, force membership, items to a person.

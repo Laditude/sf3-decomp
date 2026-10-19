@@ -126,6 +126,18 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Captions, values in lines, portraits (build 80)
+
+- `Caption (top): Aspinia, the barracks at dawn.` shows a window of its own, no portrait: at the top, bottom
+  or centre, for 120 frames (`Caption (bottom, 180): ...`), or until `[close captions]` (`Caption (centre,
+  stay): ...`). One page. The Caption button above the script starts one.
+- In a line: `{leader}`, a character's name (`{Kate}`), `{item Medical Herb}` (a name or a number),
+  `{number 50}` / `{number gold}` (the force's gold) / `{number $C expression}`, `{class N}`, `{spell N}`,
+  `{place N}`. One of each kind a message (the game keeps one value of each kind). The preview shows them by
+  name.
+- `[show portrait Kate]` (left; `right`, `centre`), `[hide portrait Kate]`, `[hide portraits]`: a portrait
+  without a message (the action bar has both). `scenes/test_text` uses all of these (checked in Beetle).
+
 ## Battle events (build 80)
 
 A battle scene (a mixed bank's) takes a script with battle events:

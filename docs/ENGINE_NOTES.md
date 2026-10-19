@@ -625,6 +625,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Captions, message values, portraits.** X003 14 msg_window(msg, x, y, flags) with
+  flag bit 7 clear puts the window's centre at (x, y): (160, 36) top, (160, 188) bottom, (160, 112) centre; bit 0
+  waits until the text is typed; the window stays until X003 39 (windows_close_all). X003 22 / 23
+  (msg_args_clear / msg_arg_set(value, type)) give a following X022 say its values: a line with codes
+  0x10 (leader), 0x11 P (character P - 1), 0x14 (item: type 2) and 0x16 (number: type 5) showed "Julian, take
+  this Medical Herb. It cost 50 gold." X022 101 portrait_open_face(char_face(c), 278, 52, 1, 0x80) shows a
+  character's portrait at the top right without a message; 102 closes it. `scenes/test_text`.
 - (Beetle, 19 Oct 2026) **Battle events from compiled scenes.** Header slot 6 (before a unit's turn, r4 = the
   unit) may run a whole cutscene (cutscene begin, camera, messages, end): S3's X1BTL303 does its intro there,
   guarded by flag 0x303. Slot 8 (after every action) runs after each action, including the AI's; a

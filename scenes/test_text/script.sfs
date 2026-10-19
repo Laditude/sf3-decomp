@@ -1,0 +1,17 @@
+# test_text: captions, values in lines and portraits without a message.
+define F_TEXTDEMO = 0xFB5
+cast Kate = 40
+
+on enter:
+  if not flag F_TEXTDEMO:
+    Caption (top, 90): Aspinia, the barracks at dawn.
+    Kate: {leader}, take this {item Medical Herb}.
+      It cost {number 50} gold.
+    Kate: And ask {Synbios} about the harbour.
+    [show portrait Kate right]
+    [wait 60]
+    [hide portrait Kate]
+    Caption (bottom, stay): Later that day...
+    [wait 60]
+    [close captions]
+    [set flag F_TEXTDEMO]

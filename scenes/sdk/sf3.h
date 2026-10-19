@@ -66,6 +66,21 @@ static inline void say_face_lines(int who, int face, u32 first, int n)
 static inline int char_face(int c) { return c <= 59 ? CALLR1(X002(67), c) : EXT_FACE(c, 0); }
 /* yes/no window by the leader; `who` nods or shakes its head. 1 = yes */
 static inline int ask_yes_no(int who) { return CALLR2(X022(93), who, 0) == 0; }
+/* a message's values (X003 22/23): the next message's {unit} (type 1), {item} 2, {class} 3, {spell} 4, {number} 5,
+ * {place} 6, special 7, friendship 8 codes take them by type (codes 0x12-0x19) */
+static inline void msg_args_clear(void)          { CALL0(X003(22)); }
+static inline void msg_arg_set(int value, int type) { CALL2(X003(23), value, type); }
+/* a message in a window of its own, no portrait (X003 14): flags bit 0 = wait until it is typed out; bit 7 =
+ * (x, y) is its top-left, else its centre. It stays open until windows_close_all (X003 39) */
+static inline void msg_window(u32 msg, int x, int y, int flags) { ((void (*)(s32, s32, s32, s32))X003(14))(msg, x, y, flags); }
+static inline void windows_close_all(void)       { CALL0(X003(39)); }
+/* portraits without a message: by face (X022 101 / 102), by actor (X022 20 / 21), all of them (X022 104) */
+static inline void portrait_open_face(int face, int x, int y, int r7, u32 pflags)
+{ ((void (*)(s32, s32, s32, s32, u32))X022(101))(face, x, y, r7, pflags); }
+static inline void portrait_close_face(int face)  { CALL1(X022(102), face); }
+static inline void portrait_open(int a, int x, int y, u32 pflags) { ((void (*)(s32, s32, s32, u32))X022(20))(a, x, y, pflags); }
+static inline void portrait_close(int a)          { CALL1(X022(21), a); }
+static inline void portraits_close_all(void)      { CALL0(X022(104)); }
 
 /* ---- actors (0-59 characters, 61+ the scene's own) ----------------------------------------- */
 #define ANIM_IDLE 1

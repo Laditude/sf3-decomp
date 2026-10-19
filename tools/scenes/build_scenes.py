@@ -131,15 +131,28 @@ def character_names(x5):
     return names
 
 
+ITEMS = {'work': None, 'names': None}      # the merged item table's names (main sets the work folder)
+
+
+def item_names():
+    """{lower-case item name: id} of the merged item table (tools/items/export_items.py), loaded once"""
+    if ITEMS['names'] is None:
+        ITEMS['names'] = {}
+        if ITEMS['work']:
+            sys.path.insert(0, os.path.join(HERE, '..', 'items')); import export_items
+            for i, nm in export_items.sf3_items(ITEMS['work'], None)[1].items(): ITEMS['names'].setdefault(nm.lower(), i)
+    return ITEMS['names']
+
+
 def compile_script(sdir, cfg, x5):
     """scenes/<name>/script.sfs -> (messages [(label, codes)], C source); merges its start and talk
     events into cfg (tools/scenes/screenplay.py)"""
     path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
     if not os.path.exists(path): return [], None
     import flagindex                               # the bank's named flags (scenes/flags.json)
-    sc = screenplay.parse(open(path, encoding='utf-8').read(),
-                          {a['name']: num(a['sprite']) for a in cfg.get('actors', [])}, character_names(x5),
-                          names=flagindex.names_for(num(cfg.get('bank', 0))))
+    text = open(path, encoding='utf-8').read()
+    sc = screenplay.parse(text, {a['name']: num(a['sprite']) for a in cfg.get('actors', [])}, character_names(x5),
+                          names=flagindex.names_for(num(cfg.get('bank', 0))), items=item_names() if '{item' in text else None)
     if sc.errors:
         raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path))
@@ -591,7 +604,8 @@ def battle_script(sdir, cfg, x5, bank):
     path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
     if not os.path.exists(path): return None, None, []
     import flagindex
-    sc = screenplay.parse(open(path, encoding='utf-8').read(), {}, character_names(x5), names=flagindex.names_for(bank))
+    text = open(path, encoding='utf-8').read()
+    sc = screenplay.parse(text, {}, character_names(x5), names=flagindex.names_for(bank), items=item_names() if '{item' in text else None)
     if sc.errors: raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     bad = [e for e in sc.events if e['kind'] not in ('battle_start', 'after_action', 'unit_falls', 'victory', 'defeat', 'event')]
     if bad: raise SystemExit(f'{path}: line {bad[0]["line"]}: a battle takes battle events (on battle start, after each '
@@ -844,6 +858,7 @@ def main():
     ap.add_argument('--port', action='append', default=[], help="a port's scenes.json (row mpd 'bankN:row')")
     ap.add_argument('--banks', default=os.path.join(ROOT, 'scenes', 'banks'), help='mixed monster banks (*.json)')
     a = ap.parse_args()
+    ITEMS['work'] = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(a.port[0])))) if a.port else None
     iso = Iso(x5lib.DISCS['S3']); files = list(iso.walk()); by = {e['dirindex']: e for e in files}
     x002e = next(e for e in files if e['name'] == 'X002.BIN'); x002 = iso.read(x002e['lba'], x002e['size'])
     base_count = a.base_count or max(by) + 1

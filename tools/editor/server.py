@@ -1333,7 +1333,8 @@ def parse(name, cfg, script):
         try: sprites[a['name']] = int(str(a.get('sprite', '0')), 0)
         except ValueError: sprites[a['name']] = None
     import flagindex
-    sc = screenplay.parse(script or '', sprites, chars, names=flagindex.names_for(int(str(cfg.get('bank', 0)), 0)))
+    items = {e['name'].lower(): e['id'] for e in item_list()} if '{item' in (script or '') else None
+    sc = screenplay.parse(script or '', sprites, chars, names=flagindex.names_for(int(str(cfg.get('bank', 0)), 0)), items=items)
     j = screenplay.to_json(sc)
     try:
         msgs, src = screenplay.c_source(sc)
