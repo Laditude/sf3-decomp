@@ -146,7 +146,7 @@ def item_names():
 
 
 SHOP_TEXT = {'src': None, 'strings': None}   # the game's shop lines, from the S3 disc (main sets src)
-SHOP_BANK, SHOP_AT = 'X5BEERIN.BIN', {'common': 0x9B8, 'weapon': 0x9C1, 'item': 0x9EE}   # Beerin's shops' blocks
+SHOP_BANK, SHOP_AT = 'X5BEERIN.BIN', {'common': 0x9B8, 'weapon': 0x9C1, 'item': 0x9EE, 'forge': 0x983}   # Beerin's blocks
 
 
 def shop_codes(spec):
@@ -842,7 +842,7 @@ def battle_script(sdir, cfg, x5, bank):
     hooks = screenplay.battle_hooks(sc)
     hooks['arrive'] = [(s['a'].value, s['line']) for e in sc.events for s in screenplay.walk_steps(e['body'])
                        if s['op'] == 'arrive' and s['a'] is not None and s['a'].kind in ('actor', 'char')]
-    shop = next((st for e in sc.events for st in screenplay.walk_steps(e['body']) if st['op'] in ('shop', 'room_event')), None)
+    shop = next((st for e in sc.events for st in screenplay.walk_steps(e['body']) if st['op'] in ('shop', 'forge', 'room_event')), None)
     if shop: raise SystemExit(f'{path}: line {shop["line"]}: shops and room events are for field scenes, not battles')
     return hooks, src, [(lab, message_codes(lines)) for lab, lines in msgs]
 

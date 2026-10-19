@@ -78,6 +78,7 @@ static inline void windows_close_all(void)       { CALL0(X003(39)); }
 static inline void portrait_open_face(int face, int x, int y, int r7, u32 pflags)
 { ((void (*)(s32, s32, s32, s32, u32))X022(101))(face, x, y, r7, pflags); }
 static inline void portrait_close_face(int face)  { CALL1(X022(102), face); }
+static inline void face_load(int face)            { CALL1(X022(100), face); }   /* synchronous, into 0x060B9000 */
 static inline void portrait_open(int a, int x, int y, u32 pflags) { ((void (*)(s32, s32, s32, u32))X022(20))(a, x, y, pflags); }
 static inline void portrait_close(int a)          { CALL1(X022(21), a); }
 static inline void portraits_close_all(void)      { CALL0(X022(104)); }
@@ -251,6 +252,10 @@ static inline void weapon_shop(int keeper, int id, int greet, int common)
 static inline void item_shop(int keeper, int id, int greet, int common)
 { ((void (*)(s32, s32, s32, s32))(0x06078000 + 12 * 2))(keeper, id, greet, common); }
 #define X023_SHOP_LISTS (*(volatile u32 *)0x0607AF70)    /* X023's pointer to its 41 shop lists (u32 items, 0-ended) */
+/* the blacksmith (X027, file 0x1DC, over 0x06078000): mithril and other rare materials made into equipment, or
+ * tempering; base = the first of its 48 messages (12 labels, then its lines; S3's X5BEERIN: 0x983) */
+static inline void x027_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1DC, (void *)0x06078000); }
+static inline void blacksmith(int base) { CALL1(0x06078000 + 12 * 0, base); }
 /* EXP with the level-ups it earns, without screens (the record's +0x95, X033 export 3) */
 static inline void give_exp(int chr, int n)
 {
