@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **Live flags while the game runs.** The Game tab lists the flags and counters the script tests or sets with their values from the running game (Preview watch, sampled every 15 frames). | The editor: test_story showed F_STORY set and Visits 1 after its start event. |
 | 80 | **A chosen force for a run.** The Game tab's "force" (names or ids): the active force for the run, others out (Preview.apply_setup "party"). | Beetle: test_aiflags with 7, 0x1F, 0x28 deployed those three and 301's two guests. |
 | 80 | **Run in game as assumed.** The Game tab's "as assumed" sends the assume box's facts for the script's conditions (flags, counters, force and reserve, items carried); the preview writes them into the emulator before the warp (server Preview.apply_setup). | Beetle (the editor's own run): test_story with Visits 4, Kate in the force, flag 0xFB7 clear: "Visit 5.", no "not in the force" line. |
 | 80 | **The room's own events; churches.** `[room event examine 1]` / `talk 0x3D` / `step 2`: the base room's talk-table handler called from the scene's event (build_scenes.room_events; a person's line entry says it). Editor: the Room... button lists the base room's events. Churches: a scene on a church room keeps its counter. | Beetle: test_church (scene 203 on X1ASPI_C): the start event opened the room's church; greeting, health check, the Revive menu, blessing, then the scene's caption. |
