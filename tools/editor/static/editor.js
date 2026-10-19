@@ -66,6 +66,8 @@ async function loadScenes(pick) {
   const go = document.createElement('option'); go.value = '__game'; go.textContent = 'Open a scene of Scenario 1, 2, 3 or the Premium Disc (read only)...';
   gg.appendChild(go); sel.appendChild(gg);
   const param = new URLSearchParams(location.search).get('scene');
+  const game = !pick && new URLSearchParams(location.search).get('game');   // ?game=bank.row: a game scene, read only
+  if (game) { const [gb, gr] = game.split('.').map(Number); await openTemplate(gb, gr).catch((e) => status(e.message, 'err')); return; }
   const want = pick || (param && S.scenes.some((s) => s.name === param) ? param : null) || localGet('scene') || (S.scenes.find((s) => s.script) || S.scenes[0] || {}).name;
   if (want) { sel.value = want; await openScene(want); }
 }
@@ -359,13 +361,65 @@ function gutter() {
     h += (c ? `<span class="${c}">${i}</span>` : i) + '\n';
   }
   $('gutter').innerHTML = h;
+  lineLinks();
   syncScroll();
 }
 
 function syncScroll() {
   const c = $('code');
   $('hl').scrollTop = c.scrollTop; $('hl').scrollLeft = c.scrollLeft; $('gutter').scrollTop = c.scrollTop;
+  if ($('lineLinks')) $('lineLinks').scrollTop = c.scrollTop;
 }
+
+// the shortcut column right of the script: per line, a link to what it names (a go-to's scene in a new tab, a
+// cell on the map, the flag list, a battle unit's slot, the room's events)
+function lineLinkFor(t) {
+  let m = /go to scene\s+(0x[0-9a-f]+|\d+)/i.exec(t);
+  if (m) {
+    let sc = parseNum(m[1]), b = S.bank || 0, via = '';
+    if (sc >= 0x1C0) {                                 // a portal (campaign.json): where it leads, in its bank
+      const pt = (S.portals || [])[sc - 0x1C0];
+      if (!pt) return `<a href="/campaign" target="_blank" title="portal 0x${sc.toString(16).toUpperCase()}: the campaign map">portal</a>`;
+      via = `portal 0x${sc.toString(16).toUpperCase()}: bank ${pt.bank} scene ${pt.scene} entry ${pt.entry}${pt.note ? ' (' + pt.note + ')' : ''}. `;
+      b = +pt.bank; sc = +pt.scene;
+    }
+    const own = S.scenes.find((s) => (s.bank || 0) === b && +s.scene === sc);
+    if (via) {
+      const href = own ? `/?scene=${encodeURIComponent(own.name)}` : b < 4 ? `/?game=${b}.${sc}` : '/campaign';
+      return `<a href="${href}" target="_blank" title="${esc(via)}Opens in a new tab">&rarr; ${own ? esc(own.name) : `bank ${b} ${sc}`}</a>`;
+    }
+    if (own) return `<a href="/?scene=${encodeURIComponent(own.name)}" target="_blank" title="scenes/${esc(own.name)} in a new tab">&rarr; ${esc(own.name)}</a>`;
+    if (b < 4) return `<a href="/?game=${b}.${sc}" target="_blank" title="this bank's scene ${sc} of the game, read only, in a new tab">&rarr; game ${sc}</a>`;
+    return `<span class="dim" title="no scene of this bank has number ${sc}">? ${sc}</span>`;
+  }
+  if (/\[room event /i.test(t)) return '<a data-room="1" title="the base room\'s own events (Room...)">room events</a>';
+  m = /^\s*cast\s+\w+\s*=\s*unit\s+(0x[0-9a-f]+|\d+)/i.exec(t);
+  if (m && S.battle) return `<a data-unit="${parseNum(m[1])}" title="select its slot on the map">unit 0x${parseNum(m[1]).toString(16).toUpperCase()}</a>`;
+  m = /\bflag\s+([A-Za-z_]\w*|0x[0-9a-f]+)/i.exec(t);
+  if (m) return `<a data-flag="${esc(m[1])}" title="the Flags list: what uses ${esc(m[1])}">flag ${esc(m[1].slice(0, 9))}</a>`;
+  if (!/^\s*Caption/i.test(t)) {
+    m = /\[[^\]]*?(-?\d+(?:\.5)?)\s*,\s*(-?\d+(?:\.5)?)/.exec(t);
+    if (m) return `<a data-cell="${m[1]},${m[2]}" title="mark the cell on the map">cell ${m[1]},${m[2]}</a>`;
+  }
+  return '';
+}
+api('/api/portals').then((p) => { S.portals = p; if (S.name) lineLinks(); }).catch(() => { /* no campaign.json */ });
+function lineLinks() {
+  const box = $('lineLinks'); if (!box) return;
+  box.innerHTML = $('code').value.split('\n').map((l) => lineLinkFor(l) || ' ').join('\n') + '\n';
+  box.scrollTop = $('code').scrollTop;
+}
+$('lineLinks').onclick = (e) => {
+  const a = e.target.closest('a'); if (!a || a.target === '_blank') return;
+  e.preventDefault();
+  if (a.dataset.room) $('btnRoom').click();
+  else if (a.dataset.flag) openFlags().catch((x) => status(x.message, 'err'));
+  else if (a.dataset.cell) { const [x, z] = a.dataset.cell.split(',').map(Number); S.lastCell = [x, z]; drawMap(); status(`cell ${x},${z} marked on the map`); }
+  else if (a.dataset.unit) {
+    const u = battleUnits().find((q) => q.unit === +a.dataset.unit);
+    if (u) { S.selSlot = { t: u.t, sl: u.sl }; inspector(); drawMap(); } else status('no unit 0x' + (+a.dataset.unit).toString(16), 'err');
+  }
+};
 
 function caretLine() { const c = $('code'); return c.value.slice(0, c.selectionStart).split('\n').length; }
 
