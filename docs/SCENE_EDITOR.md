@@ -246,7 +246,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   for a counter). The preview plays the branch that follows, and the event's own steps change it as it plays:
   `[set flag F]`, `[add 1 to C]`, `[A joins]`, `[A leaves the force]`, `[give X to A]` and `[take X from A]`
   count for the `if` lines after them. Unticked by default: flags, the reserve, carrying items; ticked:
-  in the force, alive, `$` conditions; counters start at 0.
+  in the force, alive, `$` conditions; counters start at 0. The box is kept per scene in this browser (local
+  storage): reopening the scene brings back what was ticked.
 - **Run in game as assumed** (the Game tab's "as assumed", on by default): before the scene starts, the
   emulator gets the same facts for the conditions the script asks: flags set or cleared, counters, who is in
   the force or the reserve (the character's force nibble: the active force, bit 3 the reserve), who carries an
@@ -255,7 +256,7 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   5." and no "Kate is not in the force." line.
 - **The force for a run** (the Game tab's "force"): names or character ids, the leader first; they become the
   active force (12 in the battle party, the rest in its reserve) and the force's other members leave it for the
-  run. A battle deploys them: `test_aiflags` with "7, 0x1F, 0x28" put exactly those three on the field (with
+  run (kept per scene in this browser, as the assume box is). A battle deploys them: `test_aiflags` with "7, 0x1F, 0x28" put exactly those three on the field (with
   301's own two guests). Empty: the test save's force.
 - **Live flags:** while the game runs, a line under the picture shows the flags and counters the script tests or
   sets, read from the game about four times a second ("live: F_STORY set, visits = 1").
