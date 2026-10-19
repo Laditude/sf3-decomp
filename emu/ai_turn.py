@@ -18,6 +18,12 @@ def run(flags, param, label, setflag=None):
     c.stubs[0x060111C0] = stub0
     slot = c.call(0x06075818, U)
     w16(c, slot + 48, flags); w16(c, slot + 50, param)
+    if os.environ.get('ORDER'):                     # ORDER="target,p1,p2": mode 0 with that order (slot +35, unit +0x77)
+        t, p1, p2 = (int(x, 0) for x in os.environ['ORDER'].split(','))
+        for k, b in enumerate((t, p1, p2)): c.wb(slot + 35 + k, b)
+        c.wb(slot + 15, c.rb(slot + 15) & 0xF0)
+        rec = (0x0602BAA0 if U >= 0x80 else 0x06033BE0) + 0xB0 * U
+        c.wb(rec + 0x77, c.rb(rec + 0x77) & 0xF0)
     if setflag is not None: c.wb(0x06030FA0 + (setflag >> 3), c.rb(0x06030FA0 + (setflag >> 3)) | 1 << (setflag & 7))
     for a in range(ACT, ACT + 64): c.wb(a, 0)
     for a in range(CTX, CTX + 0x300): c.wb(a, 0)
@@ -29,7 +35,16 @@ def run(flags, param, label, setflag=None):
     seen = []
     for p in tr:
         if p in KEYS and (not seen or seen[-1] != KEYS[p]): seen.append(KEYS[p])
+    frame = bytes(c.rb(a) for a in range(0x06000000, 0x060FC000)) if os.environ.get('WRAM') else bytes(c.rb(a) for a in range(CTX, CTX + 0x300)); FRAMES[label] = frame
     print(f'{label:26s} slot {slot:#x} ret {r & 0xFFFF:#x} {seen[:12]} act {[hex(r16(c, ACT + 2 * k)) for k in range(16)]}', flush=True)
+FRAMES = {}
 for spec in sys.argv[2:]:
     f, p, *rest = spec.split(':')
     run(int(f, 0), int(p, 0), spec, int(rest[0], 0) if rest else None)
+
+base = FRAMES.get(sys.argv[2])
+for k, v in FRAMES.items():
+    if k == sys.argv[2] or base is None: continue
+    d = [(i, base[i], v[i]) for i in range(len(v)) if v[i] != base[i]]
+    off = 0x06000000 if os.environ.get('WRAM') else CTX
+    print(f'differences {k} vs {sys.argv[2]}: {len(d)}', [(hex(off + i), hex(a), hex(b)) for i, a, b in d[:30]])

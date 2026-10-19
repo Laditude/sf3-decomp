@@ -167,8 +167,12 @@ alone in sh2emu (beetle.load of the state; stub 0x060111C0; X012 export 6 (unit,
 0x060B6000), then export 22 (unit, 0x060BA000, 0x060B6000, act, stack: frame with act at +0xC8)), tracing which
 strategies run. X012 must be resident at 0x06070000 (export 22's stub word at 0x06070110 = 0x06070384): it was at
 frame 4600 of test_aiflags and not in the saves taken in round 4 (10060-10178). Still to check this way: 0x2000 /
-0x4000 on a turn the planner moves (0x82 at frame 4600 waited, action 0x63, in every variant), 0x80, 0x200, 0x01,
-0x800.
+0x4000 on a turn the planner moves. Tried at frame 4600: 0x82 (no flags) ran order target, weapon, planner, follow
+and waited (action 0x63); 0x85 with an order to keep to Julian (`ORDER=7,0xF0,3 emu/ai_turn.py 0x85 ...`) went order
+target -> approach (0x0607A13C) -> move_and_act (0x0607A284), the planner that tests 0x2000 / 0x4000, but planned no
+move (work RAM after the turn equal with and without 0x2000 but for the poked slot bytes): a waiting unit gives the
+bits nothing to cut. Next: a turn where the planner moves a unit (a march order to a point within its move, `go X,Y`,
+or a later frame with X012 resident), then 0x80, 0x200, 0x01, 0x800.
 
 Record +0xAF is -1 for characters at deployment; in test_aiflags it became 0 on 0x84 and 0x85 when character
 0 attacked 0x85, and 0x85 (301's slot 17: 0x600, +50 = Gracia) then went for character 0: "whoever hit it last"
