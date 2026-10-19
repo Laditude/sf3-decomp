@@ -1,0 +1,17 @@
+{
+  "note": "Colour test: screen tints (dusk first, so the room fades in to it; red, back to normal, night through a fade out and in) and sprite tints on the veteran (dark, red, purple, normal), in the Aspinia room of play_demo (S3 scene 78, X1A_RM01), as scene 198.",
+  "scene": 198,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Veteran",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}

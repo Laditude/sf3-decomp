@@ -1,0 +1,28 @@
+# test_colour: screen tints and sprite tints.
+define F_COLOUR = 0xFB6
+
+on enter:
+  if not flag F_COLOUR:
+    [screen tint dusk]
+    [camera snaps to Veteran]
+    Caption (top, 60): Dusk.
+    [screen tint red over 20]
+    [wait 30]
+    [screen tint normal over 20]
+    [Veteran tints dark]
+    [wait 60]
+    [Veteran tints red]
+    [wait 60]
+    [Veteran tints purple]
+    [wait 60]
+    [Veteran tints normal]
+    [wait 30]
+    [screen tint night]
+    [fade out]
+    [fade in]
+    Caption (bottom, 60): Night, through a fade.
+    [set flag F_COLOUR]
+
+talk to Veteran:
+  Veteran: The night stays after the event.
+  [screen tint normal]

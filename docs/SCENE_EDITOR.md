@@ -126,11 +126,40 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Colours, counters, the force, items (build 80)
+
+- **The screen's colour:** `[screen tint dusk]` (also red, white, black, dark, dim, night, fire, blue, or
+  `R,G,B` from -255 to 255 each), `[screen tint red over 20]` (frames), `[screen tint normal]`. A tint stays
+  after the event, and through a fade out and in, until the script changes it or the player leaves the room.
+  First thing in a start event, the room fades in straight to it (a dusk room).
+- **A sprite's colour:** `[Veteran tints dark]` (also black, red, blue, green, purple, bright, white, or
+  `R,G,B` from 0 to 31 each, 16 = as it is), `[Veteran tints normal]`. Tints last until the event ends.
+- **Counters:** `counter Visits = 0xF98` at the top names a number 0-255 kept in the 8 flags from a flag id
+  that is a multiple of 8 (saved with the game). `[add 1 to Visits]`, `[subtract 1 from Visits]`,
+  `[set Visits to 0]`; `if Visits is 3:` (`is not`, `is at least`, `is at most`, `is more than`, `is less
+  than`, or `>=` and the like); `{number $flagbyte_get(Visits)}` shows it in a line.
+- **The force:** `if Kate is in the force:` (the force being played; the reserve counts), `if Kate is not in
+  the force:`, `if Kate is in the reserve:`; `[Kate leaves the force]` (no message; `[Kate joins]` brings her
+  back).
+- **Items and gold:** `[give Medical Herb]` (to the force, as before; a name or a number now), `[give Medical
+  Herb to Kate]` ("Kate receives the Medical Herb." with the jingle; when her bag is full it goes to storage
+  with a message), `[take Medical Herb from Kate]` (from her bag), `[send Medical Herb to storage]`, `if Kate
+  has Medical Herb:` (`does not have`: the bag or equipped), `[give 100 gold]`, `[take 50 gold]`.
+- `[heal the force]` (HP and MP back to full, statuses cleared; the fallen stay down), `[room music]` (the
+  room's own song again after a `[music N]`), `[camera speed slow]` / `fast` / `normal` / `N` (how fast
+  the camera glides and follows: 2 is about a cell in 32 frames, 16 a cell in 4 or 5).
+- The preview shows screen tints over the map and sprite tints on the actors, and the gift's window. It
+  can't know counters, the force or the bags: it plays the first branch of such an `if`.
+- Checked in Beetle: `scenes/test_colour` (dusk from the start, red, night through a fade, the veteran dark,
+  red and purple) and `scenes/test_story` (the counter on two visits, the force, the herb given and taken
+  back, gold, healing, slow and fast pans), with no button pressed.
+
 ## Captions, values in lines, portraits (build 80)
 
 - `Caption (top): Aspinia, the barracks at dawn.` shows a window of its own, no portrait: at the top, bottom
   or centre, for 120 frames (`Caption (bottom, 180): ...`), or until `[close captions]` (`Caption (centre,
-  stay): ...`). One page. The Caption button above the script starts one.
+  stay): ...`). One page. The Caption button above the script starts one. A caption's message ends with the
+  game's code 0x1E, so it closes by itself (the first version ended with 0x02 and waited for a button).
 - In a line: `{leader}`, a character's name (`{Kate}`), `{item Medical Herb}` (a name or a number),
   `{number 50}` / `{number gold}` (the force's gold) / `{number $C expression}`, `{class N}`, `{spell N}`,
   `{place N}`. One of each kind a message (the game keeps one value of each kind). The preview shows them by
