@@ -239,13 +239,30 @@ function stepChanges(s, env) {              // a step that changes a fact a late
   else if (s.op === 'give_to') env[`has:${s.chr}:${s.item}`] = true;
   else if (s.op === 'take') env[`has:${s.chr}:${s.item}`] = false;
 }
-function assumeBoxes() {
+function scriptTests() {                   // the conditions the script asks, by key
   const tests = new Map();
   const walk = (steps) => { for (const s of steps) {
     if (s.op === 'if' && s.test && testKey(s.test)) tests.set(testKey(s.test), s.test);
     for (const k of ['then', 'else', 'yes', 'no', 'steps']) if (s[k]) walk(s[k]);
   } };
-  for (const e of S.parse.events) walk(e.body);
+  for (const e of (S.parse && S.parse.events) || []) walk(e.body);
+  return tests;
+}
+// Run in game as assumed: the flags, counters, force and reserve membership and items the script asks about,
+// as the assume box has them (server Preview.apply_setup writes them before the warp)
+function runSetup() {
+  const env = assumedEnv(), out = { flags: {}, counters: {}, force: {}, reserve: {}, items: {} };
+  for (const [k, t] of scriptTests()) {
+    const v = k in env ? env[k] : (t.kind === 'flag' ? false : TEST_DEFAULT[t.kind]);
+    if (t.kind === 'flag') out.flags[t.flag] = !!v;
+    else if (t.kind === 'counter') out.counters[t.flag] = +v || 0;
+    else if (t.kind === 'force' || t.kind === 'reserve') out[t.kind][t.who] = !!v;
+    else if (t.kind === 'has') out.items[`${t.who}:${t.item}`] = !!v;
+  }
+  return out;
+}
+function assumeBoxes() {
+  const tests = scriptTests();
   const box = $('flagBox'); box.innerHTML = '';
   if (!tests.size) return;
   S.assume = S.assume || {};
@@ -2551,7 +2568,7 @@ $('btnRun').onclick = async () => {
   try {
     await save(); showGameTab();
     $('gameMsg').textContent = $('gRebuild').checked ? 'Compiling (seconds; the first time, or after a new scene or room, the whole test image: about 2.5 minutes) ...' : 'Starting ...';
-    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked });
+    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked, setup: $('gAssume').checked ? runSetup() : null });
     S.game.seq = -1; pollGame();
   } catch (e) { status(e.message, 'err'); }
 };
