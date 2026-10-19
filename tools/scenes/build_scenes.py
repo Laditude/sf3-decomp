@@ -714,7 +714,24 @@ def battle_script(sdir, cfg, x5, bank):
     if bad: raise SystemExit(f'{path}: line {bad[0]["line"]}: a battle takes battle events (on battle start, after each '
                              f'action, when NAME falls, on victory, on defeat) and named events, not {bad[0]["kind"]}')
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path), battle=True)
-    return screenplay.battle_hooks(sc), src, [(lab, message_codes(lines)) for lab, lines in msgs]
+    hooks = screenplay.battle_hooks(sc)
+    hooks['arrive'] = [(s['a'].value, s['line']) for e in sc.events for s in screenplay.walk_steps(e['body'])
+                       if s['op'] == 'arrive' and s['a'] is not None and s['a'].kind in ('actor', 'char')]
+    return hooks, src, [(lab, message_codes(lines)) for lab, lines in msgs]
+
+
+def reserve_units(x1):
+    """the battle's reserve monster units (slot group >= 2), numbered as X012 deploys them: 0x80 up in table order,
+    slots with a monster id and a cell (0x5B guests and tokens take no number)"""
+    u, out = 0x80, set()
+    for t, off in battle_tables(x1):
+        for i in range(struct.unpack_from('>h', x1, off)[0]):
+            so = off + 0x0A + 0x34 * i
+            m, x = struct.unpack_from('>hh', x1, so)
+            if m < 0 or m in TOKENS or x == -1: continue
+            if (x1[so + 13] & 0x7F) >= 2: out.add(u)
+            u += 1
+    return out
 
 
 def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin):
@@ -914,6 +931,12 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
     barrels = any('flag' in a_ for a_ in bt.get('add', []))
     x5 = x5lib.X5(src.read(row['x5']), src.name(row['x5']))
     hooks, script_c, smsgs = battle_script(sdir, cfg, x5, bank)
+    if hooks and hooks.get('arrive'):                 # [Name arrives] only brings in a reserve
+        res = reserve_units(x1)
+        for v, line in hooks['arrive']:
+            if v not in res:
+                raise SystemExit(f'{name}: script line {line}: unit 0x{v:X} is not a reinforcement (tick "a reinforcement" on its '
+                                 f'slot, scene.json "reserve": true); reserves here: {", ".join(f"0x{r:X}" for r in sorted(res)) or "none"}')
     first = len(x5.strings)
     if first + len(smsgs) > MSG_LIMIT: raise SystemExit(f'{name}: messages reach 0x{MSG_LIMIT:X} (the battle\'s bank has {MSG_LIMIT - first} free)')
     code = bool(barrels or script_c)
