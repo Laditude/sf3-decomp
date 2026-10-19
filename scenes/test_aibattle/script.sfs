@@ -6,6 +6,8 @@ cast Scout = 0
 
 on battle start:
   [set Lead's HP to 7]
+  [Lead gains 20 attack]
+  [set Lead's agility to 99]
 
 after each action:
   if Scout is within 2 of 25,31:

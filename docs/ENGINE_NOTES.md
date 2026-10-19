@@ -56,7 +56,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   | +0x72 | class shown (SF3X, `CLASSES.md`) |
   | +0x78 | class (the game's; every rule reads it); monsters: monster id |
   | +0x7C / +0x7E | map position |
-  | +0x82 / +0x84 | current HP / MP |
+  | +0x82 (u16) / +0x84 (u8) | current HP / MP |
+  | +0x85 / +0x86 / +0x87 / +0x88 | current attack / defence / agility / move (with equipment and statuses; Beetle 19 Oct 2026: a monster's +0x85 = base 27 + 11) |
   | +0x95 | EXP 0..99 (100+ = level-up pending) |
   | +0x96 | AI-controlled flag (set for side-0 monsters) |
   | +0x97 | side (0 = player side) |
