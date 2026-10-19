@@ -33,8 +33,9 @@ Event bodies are indented. Statements:
     Piper (offstage): ...                        options: offstage (window centred, the character's
     Narrator: ...                                portrait; default for characters not on the map),
                                                  face N, left / right (window side). Narrator: no one.
-    Caption (top): Hinsen harbour, at dawn.     a caption: a window of its own, no portrait: top, bottom or
-                                                 centre, N frames (120), or "stay" until [close captions]
+    Caption (top): Hinsen harbour, at dawn.     a caption: a window of its own, no portrait: top, bottom,
+                                                 centre or at X,Y (screen pixels), N frames (120), or "stay"
+                                                 until [close captions] (it stays under people's lines)
     Kate: {leader}, take the {item Medical Herb}.  in a line: {leader}, a character's name ({Kate}),
                                                  {item X}, {number X} ({number gold}), {class X}, {spell X},
                                                  {place X} (a name or a number)
@@ -359,14 +360,19 @@ def block(lines, _base, sc, ref, err, warn):
                     if k < len(lines) and lines[k][1] > ind0: text.append(''); j = k; continue
                 break
             who = ref(m.group(1), n, speech=True)
-            opts = [o.strip().lower() for o in (m.group(2) or '').split(',') if o.strip()]
+            optext = re.sub(r'at\s+(\d+)\s*,\s*(\d+)', r'at \1 \2', m.group(2) or '', flags=re.I)   # "at X,Y" is one option
+            opts = [o.strip().lower() for o in optext.split(',') if o.strip()]
             s = {'line': n, 'op': 'say', 'who': who, 'text': text, 'face': None, 'side': None,
                  'offstage': 'offstage' in opts}
             cap = who is not None and who.kind == 'caption'
             if cap: s['caption'] = {'pos': 'top', 'frames': 120, 'stay': False}
             for o in opts:
                 mm = re.fullmatch(r'face\s+(\S+)', o)
-                if cap and o in ('top', 'bottom', 'centre', 'center', 'middle'): s['caption']['pos'] = {'center': 'centre', 'middle': 'centre'}.get(o, o)
+                mat = re.fullmatch(r'at\s+(\d+)\s+(\d+)', o) if cap else None          # the window's centre, in screen pixels
+                if mat:
+                    s['caption']['pos'] = 'at'; s['caption']['xy'] = [int(mat.group(1)), int(mat.group(2))]
+                    if not (0 <= s['caption']['xy'][0] <= 320 and 0 <= s['caption']['xy'][1] <= 224): err(n, 'at X,Y: the screen is 320 x 224')
+                elif cap and o in ('top', 'bottom', 'centre', 'center', 'middle'): s['caption']['pos'] = {'center': 'centre', 'middle': 'centre'}.get(o, o)
                 elif cap and o == 'stay': s['caption']['stay'] = True
                 elif cap and o.isdigit(): s['caption']['frames'] = int(o)
                 elif mm:
@@ -374,7 +380,7 @@ def block(lines, _base, sc, ref, err, warn):
                     if s['face'] is None: err(n, f'not a face id: {mm.group(1)}')
                 elif o in ('left', 'right') and not cap: s['side'] = o
                 elif o != 'offstage' or cap:
-                    err(n, f"unknown option '{o}' (" + ('top, bottom, centre, N frames, stay' if cap else 'offstage, face N, left, right') + ')')
+                    err(n, f"unknown option '{o}' (" + ('top, bottom, centre, at X,Y, N frames, stay' if cap else 'offstage, face N, left, right') + ')')
             s['shown'] = list(text)                    # as written (the editor's preview)
             s['text'], s['args'] = fill(text, n, sc, ref, err)
             if cap and '' in s['text']: err(n, 'a caption is one page (no blank line)')
@@ -1099,8 +1105,9 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
                     out.append(f'{pad}msg_args_clear();')
                     out.extend(f'{pad}msg_arg_set({v}, {t});' for v, t in s['args'])
                 if s.get('caption'):                       # a window of its own at the top / bottom / centre
-                    cp = s['caption']; y = {'top': 36, 'bottom': 188, 'centre': 112}[cp['pos']]
-                    out.append(f'{pad}msg_window(MSG_{first}, 160, {y}, 1);')
+                    cp = s['caption']
+                    x, y = cp['xy'] if cp['pos'] == 'at' else (160, {'top': 36, 'bottom': 188, 'centre': 112}[cp['pos']])
+                    out.append(f'{pad}msg_window(MSG_{first}, {x}, {y}, 1);')
                     if not cp['stay']: out.extend([f'{pad}wait_frames({cp["frames"]});', f'{pad}windows_close_all();'])
                     k += len(run); continue
                 who, face = speaker(s)

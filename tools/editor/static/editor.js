@@ -1649,7 +1649,7 @@ function dialogBox(dlg) {
     $('dlgText').textContent = `(the player answers: ${S.answer === 'no' ? 'No' : 'Yes'})`; return;
   }
   const s = dlg.s; const cap = s.who && s.who.kind === 'caption';
-  const who = cap ? `Caption (${s.caption.pos}${s.caption.stay ? ', stays' : ''})` : s.who ? s.who.name : 'Narrator';
+  const who = cap ? `Caption (${s.caption.pos === 'at' ? 'at ' + s.caption.xy.join(',') : s.caption.pos}${s.caption.stay ? ', stays' : ''})` : s.who ? s.who.name : 'Narrator';
   $('dlgWho').textContent = who;
   const face = $('dlgFace');
   if (!s.who || s.who.kind === 'none' || cap) face.className = 'face none';
@@ -2613,7 +2613,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A walks to 12,8]</code> <code>[A runs to 12,8]</code></td><td>walk to a cell (double-click the map to insert X,Z)</td></tr>
 <tr><td><code>[A walks by 0,-3]</code> <code>[A walks up to B]</code></td><td>a relative walk; stop one cell short of B</td></tr>
 <tr><td><code>[A turns to B]</code> <code>[A and B face each other]</code> <code>[A faces north]</code></td><td>turning</td></tr>
-<tr><td><code>Caption (top): text</code> <code>Caption (bottom, 180): ...</code> <code>Caption (centre, stay): ...</code> <code>[close captions]</code></td><td>a caption: a window of its own, no portrait, at the top, bottom or centre, for 120 frames (or N, or until [close captions])</td></tr>
+<tr><td><code>Caption (top): text</code> <code>Caption (bottom, 180): ...</code> <code>Caption (centre, stay): ...</code> <code>Caption (at 90,40, stay): ...</code> <code>[close captions]</code></td><td>a caption: a window of its own, no portrait, at the top, bottom, centre or a point of the screen (320 x 224, its centre), for 120 frames (or N, or until [close captions]; it stays under people's lines)</td></tr>
 <tr><td><code>{leader}</code> <code>{Kate}</code> <code>{item Medical Herb}</code> <code>{number 50}</code> <code>{number gold}</code> <code>{class 0x12}</code> <code>{spell 3}</code> <code>{place 4}</code></td><td>in a line: the leader's or a character's name, an item, a number (the force's gold), a class, spell or place by number; one of each kind a message</td></tr>
 <tr><td><code>[show portrait Kate]</code> <code>[show portrait Kate right]</code> <code>[hide portrait Kate]</code> <code>[hide portraits]</code></td><td>a portrait without a message (left, right or centre)</td></tr>
 <tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes heart]</code></td><td>gestures; emotes by name or number: surprise (!) 0, sword 1, shield 2, flag 3, heart 4, silence (...) 5, idea 6, question (?) 7, sweat 8, anger 9, angry 10, blush 11 (the icons above the script show them)</td></tr>

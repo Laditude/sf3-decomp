@@ -14,4 +14,7 @@ on enter:
     Caption (bottom, stay): Later that day...
     [wait 60]
     [close captions]
+    Caption (at 90,40, stay): Hinsen harbour.
+    Kate: This window stays while I talk.
+    [close captions]
     [set flag F_TEXTDEMO]
