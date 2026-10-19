@@ -830,7 +830,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
         t_, s_ = str(k).split(':'); key = (int(t_), int(s_))
         v = v if isinstance(v, dict) else {'monster': v}
         if v.get('monster'): slots[key] = mb.id_of(v['monster'])
-        if v.get('remove') or 'x' in v or 'y' in v or 'ai' in v or v.get('reserve'): place[key] = v
+        if v.get('remove') or 'x' in v or 'y' in v or 'ai' in v or v.get('reserve') or v.get('ally'): place[key] = v
     tabs, added = dict(battle_tables(x1)), {}
     for k, a_ in enumerate(bt.get('add', [])):
         t = int(a_.get('table', next(iter(tabs))))
@@ -861,6 +861,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
             struct.pack_into('>H', x1, so + 50, fl)
         if 'ai' in a_: apply_ai(x1, off, so, a_['ai'], f'{name}: "add" {k}')
         if a_.get('reserve'): x1[so + 13] = (x1[so + 13] & 0x80) | 2      # waits off the field until [Name arrives]
+        if a_.get('ally'): x1[so + 17] = 0                                  # side 0: an AI-controlled ally
         struct.pack_into('>h', x1, off, n + 1)
         added[(t, n)] = mid
     ids, done, log, removed, removed_ids = set(), set(), [], set(), []
@@ -882,6 +883,8 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
                     apply_ai(x1, off, so, v['ai'], f'{name}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
                 if v.get('reserve'):                  # waits off the field until a script's [Name arrives] (group 2)
                     x1[so + 13] = (x1[so + 13] & 0x80) | 2; log.append(f'{t}:{i} reserve')
+                if v.get('ally'):                     # side 0: an AI-controlled ally of the force (X012 sets +0x96)
+                    x1[so + 17] = 0; log.append(f'{t}:{i} ally')
                 done.add((t, i))
             m = struct.unpack_from('>h', x1, so)[0]
             if (t, i) in added: ids.add(added[(t, i)]); continue      # already the bank's monster
