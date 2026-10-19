@@ -351,6 +351,13 @@ and appends the script's messages to the battle's dialogue bank. `scenes/test_mi
 - Run in game now patches a scene's own map into the image too (before, only its code: map paint and these
   cells needed a full rebuild to show).
 
+## The command palette (build 80)
+
+- **Ctrl+K** (or the script bar's **All...**) opens a search over every example in the Help tab's tables:
+  events, conditions and directions, found by their own words or their description ("heals" finds `[Boss
+  heals]` and the HP directions; "shop" the shops). Arrows choose, Enter inserts it below the cursor as the
+  snippet buttons do, Esc closes. It reads the Help tab, so new directions appear in it with their help row.
+
 ## The action bar (build 80)
 
 Between the snippet buttons and the script:
@@ -618,9 +625,9 @@ event warn_guards:                   # a named event; others `call warn_guards`
   movement scripts, names in lines, placed windows, colour fades, counters...), counted over all 576 game
   scenes, with a suggested order: `docs/SCENE_GAPS.md`.
 - From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game beyond
-  the assume box and the force (levels, a saved set of facts), a command palette of snippets, a scene's gating
+  the assume box and the force (levels, a saved set of facts), a scene's gating
   flags on the campaign map, a "changed from the original" overlay with bulk revert. (Built in build 80: the
-  AI and reinforcement overlays, the assume box and force for runs, the live flag line.)
+  AI and reinforcement overlays, the assume box and force for runs, the live flag line, the command palette.)
 
 - Facing: angle 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (checked: S3's arrival points face away
   from their doors, 95 of 125 next to a door). `north` is +z, up on the editor's map; the in-game

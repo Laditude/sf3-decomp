@@ -3425,6 +3425,44 @@ function snippet(kind) {
   insertStatement(T[0], T[1]);
 }
 for (const b of document.querySelectorAll('[data-snip]')) b.onclick = () => snippet(b.dataset.snip);
+// the command palette (Ctrl+K): every example in the Help tab's tables, searched by its text and its row's words;
+// Enter inserts it below the cursor, as the snippet buttons do
+const PALETTE = { items: null, hits: [], sel: 0 };
+function paletteItems() {
+  if (PALETTE.items) return PALETTE.items;
+  PALETTE.items = [];
+  for (const tr of document.querySelectorAll('#helpOut tr')) {
+    const td = tr.querySelectorAll('td'); if (td.length < 2) continue;
+    const what = td[1].textContent.replace(/\s+/g, ' ').trim();
+    for (const c of td[0].querySelectorAll('code')) PALETTE.items.push({ text: c.textContent.trim(), what });
+  }
+  return PALETTE.items;
+}
+function renderPalette() {
+  const q = $('palIn').value.toLowerCase().split(/\s+/).filter(Boolean);
+  PALETTE.hits = paletteItems().filter((it) => q.every((w) => (it.text + ' ' + it.what).toLowerCase().includes(w))).slice(0, 60);
+  PALETTE.sel = Math.min(PALETTE.sel, Math.max(0, PALETTE.hits.length - 1));
+  $('palList').innerHTML = PALETTE.hits.map((it, i) => `<div class="palrow${i === PALETTE.sel ? ' on' : ''}" data-i="${i}" title="${esc(it.what)}"><code>${esc(it.text)}</code> <span class="dim">${esc(it.what)}</span></div>`).join('')
+    || '<div class="dim">nothing matches</div>';
+  for (const d of $('palList').querySelectorAll('[data-i]')) d.onclick = () => pickPalette(+d.dataset.i);
+  const on = $('palList').querySelector('.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+function openPalette() { $('palette').classList.remove('hidden'); $('palIn').value = ''; PALETTE.sel = 0; renderPalette(); $('palIn').focus(); }
+function pickPalette(i) {
+  const it = PALETTE.hits[i]; $('palette').classList.add('hidden');
+  if (!it) return;
+  if (S.template) { status('a game scene is read only'); return; }
+  insertStatement(it.text, null); $('code').focus();
+}
+$('palIn').addEventListener('input', () => { PALETTE.sel = 0; renderPalette(); });
+$('palIn').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); PALETTE.sel = Math.max(0, Math.min(PALETTE.hits.length - 1, PALETTE.sel + (e.key === 'ArrowDown' ? 1 : -1))); renderPalette();
+  } else if (e.key === 'Enter') { e.preventDefault(); pickPalette(PALETTE.sel); }
+  else if (e.key === 'Escape') { $('palette').classList.add('hidden'); $('code').focus(); }
+});
+$('btnPal').onclick = openPalette;
+window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); openPalette(); } });
 // the base room's own events (server parse "room_events"): [room event examine 1] runs the room's handler from here
 $('btnRoom').onclick = () => {
   const pop = $('roomPop'), ev = (S.parse && S.parse.room_events) || [];
