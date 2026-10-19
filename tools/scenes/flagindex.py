@@ -103,6 +103,9 @@ def index():
             if 'flag' in c: use(c['flag'], f'chest {k} opened' + (f' (base chest {c["base"]})' if 'base' in c else ''))
         for k, a in enumerate((cfg.get('battle') or {}).get('add', [])):
             if 'flag' in a: use(a['flag'], f'barrel broken (battle add {k})')
+            if a.get('until_flag'): use(a['until_flag'], f'tests it: added monster {k} waits for it (battle add)')
+        for k, v in ((cfg.get('battle') or {}).get('slots') or {}).items():
+            if isinstance(v, dict) and v.get('until_flag'): use(v['until_flag'], f'tests it: monster slot {k} waits for it')
         for e in cfg.get('entries', []):
             if num(e.get('flag', -1)) not in (None, -1, 0xFFFF): use(e['flag'], f'arrival point {e.get("id")} needs it')
         for a in cfg.get('actors', []):
