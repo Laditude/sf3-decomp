@@ -487,7 +487,11 @@ are rendered on demand (`WORK/editor_cache/maps/<key>/thumb.png`); the scene edi
 - In the scene editor such a scene has its own **arrival points** (scene.json `entries`, world units):
   drag them, "+ Arrival" adds one where you last double-clicked, the inspector sets id / X / Z / facing.
   **Doors** (Settings): every exit of the map's event grid (type 1) with the scene and entry it leads to;
-  set ones become `links` (the scene's own warp section) and `doors` (the door sound).
+  set ones become `links` (the scene's own warp section) and `doors` (the door sound). Each door can also lead
+  somewhere else **until a flag** is set (build 80: a first visit, a cutscene scene on the way out): the guarded
+  link goes first in the warp section, as the game's own guarded moves (`"until": "0xFBB"`; the campaign map and
+  the Flags list show it). Checked in Beetle (`scenes/test_door`, scene 204): exit 5 led to test_story while flag
+  0xFBB was clear and to the room's own 74 entry 5 once it was set.
 
 ## Monsters and Gaiden banks (`/monsters`, the editor's Monsters popup)
 

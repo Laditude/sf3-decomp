@@ -104,6 +104,8 @@ def index():
         for k, a in enumerate((cfg.get('battle') or {}).get('add', [])):
             if 'flag' in a: use(a['flag'], f'barrel broken (battle add {k})')
             if a.get('until_flag'): use(a['until_flag'], f'tests it: added monster {k} waits for it (battle add)')
+        for l in cfg.get('links') or []:
+            if l.get('until'): use(l['until'], f'tests it: door {l.get("door")} leads to scene {l["to"][0]} until it is set')
         for k, v in ((cfg.get('battle') or {}).get('slots') or {}).items():
             if isinstance(v, dict) and v.get('until_flag'): use(v['until_flag'], f'tests it: monster slot {k} waits for it')
         for e in cfg.get('entries', []):

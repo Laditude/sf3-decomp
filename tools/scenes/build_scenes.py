@@ -248,6 +248,15 @@ def plan_cells(name, cells, grid, edits):
 def warp_word(entry, exit_, scene, guard=0xFFF): return entry << 27 | guard << 15 | exit_ << 9 | scene
 
 
+def link_word(l):
+    """a scene.json link {door, to: [scene, entry], until?}: its warp word. With "until" (a flag) the move applies while
+    that flag is clear; the game takes an exit's first word that applies, so a link with "until" goes before the door's
+    plain one"""
+    g = num(l.get('until', 0xFFF))
+    if not 0 < g <= 0xFFF: raise SystemExit(f'link {l}: "until" is a flag id (0x1-0xFFE)')
+    return warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0]), g)
+
+
 MSG_LIMIT = 0xB00                  # SF3X takes message ids 0xB00-0x1AFF as virtual names (src/sf3x.c virtual_name)
 
 
@@ -533,7 +542,7 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
             g.append(f'    ACTOR_{t["actor"]}, 0x{num(t.get("cond", 0xFFFF)):04X}0000, (u32)&{t["call"]},')
         for key_, cond_, call_ in cfg.get('cells_plan', []):   # on step (type 2) / examine (type 3): a function
             g.append(f'    0x{key_:08X}, 0x{cond_:04X}0000, (u32)&{call_},')
-        for d in cfg.get('doors', []):           # door sound (talk key type 1, high half 0x0101): exit = door
+        for d in dict.fromkeys(num(x) for x in cfg.get('doors', [])):   # door sound (talk key type 1, high half 0x0101): exit = door
             g.append(f'    0x0101{num(d):04X}, 0xFFFF0000, {num(d)},')
         g += ['    0xFFFF0000, 0, 0', '};', 'const u32 scene_actor_table[] TBL = {']
         g += ['    ' + words(e) + ',' for e in actors]
@@ -561,11 +570,11 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
             wp = b''
             for r in cfg['rows']:
                 wp += struct.pack('>I', num(r['scene']))
-                for l in r['links']: wp += struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
+                for l in r['links']: wp += struct.pack('>I', link_word(l))
             wp += struct.pack('>I', 0x1FF)
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
         elif cfg.get('links') is not None:       # its own doors ("links": [{door, to: [scene, entry]}])
-            wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
+            wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', link_word(l))
                                                           for l in cfg['links']) + struct.pack('>I', 0x1FF)
             g += ['const u32 scene_warp_table[] TBL = {', '    ' + words(wp), '};']
         else:                                    # the base room's doors, under this scene's number
@@ -1055,7 +1064,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
         log.append(f'table {k + 1} moved to table {scenario} (scenario {scenario})')
     # the warp section under this scene's number
     if cfg.get('links') is not None:
-        wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', warp_word(num(l['to'][1]), num(l['door']), num(l['to'][0])))
+        wp = struct.pack('>I', scene_no) + b''.join(struct.pack('>I', link_word(l))
                                                       for l in cfg['links']) + struct.pack('>I', 0x1FF)
     else:
         wp = own_warps(x1, num(cfg['base']), scene_no)
