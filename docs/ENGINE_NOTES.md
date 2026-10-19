@@ -625,6 +625,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **A monster on the force's side.** Slot +17 side 0 on a monster (scene.json "ally"):
+  it deployed with +0x96 = 1 (AI-controlled) and +0x97 = 0, stepped beside an enemy and brought it from 2 HP to
+  -19 (test_aibattle 0x83 against 0x84).
 - (Beetle, 19 Oct 2026) **Rounds and HP from battle events.** Game state +0x11F reads 0 while the force deploys,
   1 in the first round, then 2, 3 (test_aibattle: rounds began at frames 2580, 6305, 10545). Writing a unit's
   record +0x82 from `on battle start` (38 -> 7) and from `after each action` (5 -> 38, max HP at record +0x10)

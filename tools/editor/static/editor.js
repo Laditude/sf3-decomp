@@ -1110,6 +1110,9 @@ function drawSlots(c, ppc) {
     const im = m.tag !== undefined ? monImage(m.tag, m.src) : null;
     if (im) { const sc = (r * 2.2) / Math.max(im.width, im.height); c.drawImage(im, sx - im.width * sc / 2, sy - im.height * sc / 2 - r * 0.2, im.width * sc, im.height * sc); }
     if (sl.added !== undefined) { c.strokeStyle = '#e8c46a'; c.lineWidth = 2; c.beginPath(); c.arc(sx, sy, r + 3, 0, 7); c.stroke(); }
+    const scfg = sl.added === undefined ? slotCfg(`${t.table}:${sl.slot}`) : (S.config.battle.add[sl.added] || {});
+    if (scfg.ally) { c.strokeStyle = '#5ea0ff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy, r + 1.5, 0, 7); c.stroke(); }   // fights for the force
+    if (scfg.reserve) { c.strokeStyle = '#cfd6e6'; c.lineWidth = 2; c.setLineDash([3, 3]); c.beginPath(); c.arc(sx, sy, r + 5, 0, 7); c.stroke(); c.setLineDash([]); }   // waits off the field
     if (removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r, sy - r); c.lineTo(sx + r, sy + r); c.moveTo(sx + r, sy - r); c.lineTo(sx - r, sy + r); c.stroke(); }
     if (ppc > 10 && !(S.playing || S.t > 0)) {          // while the timeline plays, the units carry their names
       c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
@@ -1185,6 +1188,7 @@ function slotInspector(box) {
     ${cellInputs}
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
     <label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>
+    <label title="It fights for the force, on the AI (side 0, as S3's guests): an escort, a monster that helps. It isn't needed for victory."><input type="checkbox" id="slAlly" ${slotCfg(key).ally ? 'checked' : ''}> an ally <span class="dim">(fights the enemies on its own)</span></label>
     ${AI_SELECT(false)}
     <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> <button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
     <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`;
@@ -1195,10 +1199,10 @@ function slotInspector(box) {
     for (const k of Object.keys(b.enemies)) if (parseNum(k) === sl.id) delete b.enemies[k];
     if (v && all) b.enemies['0x' + sl.id.toString(16).toUpperCase()] = v;
     setSlotCfg(key, Object.assign({}, c, { monster: v && !all ? v : undefined, remove: $('slRem').checked || undefined,
-      reserve: $('slRes').checked && !$('slRem').checked || undefined }));
+      reserve: $('slRes').checked && !$('slRem').checked || undefined, ally: $('slAlly').checked || undefined }));
     drawMap();
   };
-  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd; $('slRes').onchange = upd;
+  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd; $('slRes').onchange = upd; $('slAlly').onchange = upd;
   const tab = S.battle.tables.find((q) => q.table === t) || {};
   aiControls(t, sl, () => slotCfg(key).ai, (v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { ai: v })),
     sl.ai ? 'the base battle\'s: ' + aiWords(sl.ai, tab, sl.x, sl.y) : '');
