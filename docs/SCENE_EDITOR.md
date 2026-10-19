@@ -243,6 +243,12 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   `[set flag F]`, `[add 1 to C]`, `[A joins]`, `[A leaves the force]`, `[give X to A]` and `[take X from A]`
   count for the `if` lines after them. Unticked by default: flags, the reserve, carrying items; ticked:
   in the force, alive, `$` conditions; counters start at 0.
+- **Run in game as assumed** (the Game tab's "as assumed", on by default): before the scene starts, the
+  emulator gets the same facts for the conditions the script asks: flags set or cleared, counters, who is in
+  the force or the reserve (the character's force nibble: the active force, bit 3 the reserve), who carries an
+  item (into a free bag slot, or taken out). Everything else stays as the test save has it; the run's log
+  lists what it set. Checked: `test_story` with Visits 4, Kate in the force and the flag clear showed "Visit
+  5." and no "Kate is not in the force." line.
 - Checked in Beetle: `scenes/test_colour` (dusk from the start, red, night through a fade, the veteran dark,
   red and purple) and `scenes/test_story` (the counter on two visits, the force, the herb given and taken
   back, gold, healing, slow and fast pans), with no button pressed.
@@ -605,8 +611,8 @@ event warn_guards:                   # a named event; others `call warn_guards`
 - What the game's own scenes do that compiled scenes can't yet (battle events, stepping and examine events,
   movement scripts, names in lines, placed windows, colour fades, counters...), counted over all 576 game
   scenes, with a suggested order: `docs/SCENE_GAPS.md`.
-- From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game (start
-  flags, party, levels, items), a battle test straight into a battle with a chosen force, enemy AI and
+- From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game beyond
+  the assume box (levels, a saved set of facts), a battle test straight into a battle with a chosen force, enemy AI and
   reinforcement overlays on battle maps, a command palette of snippets, a scene's gating flags on the campaign
   map, a live flag view while the emulator runs, a "changed from the original" overlay with bulk revert.
 

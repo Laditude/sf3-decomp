@@ -1390,14 +1390,51 @@ class Preview:
     def say(self, m):
         self.log.append(m)
 
-    def start(self, name, entry, rebuild):
+    def start(self, name, entry, rebuild, setup=None):
         if self.thread and self.thread.is_alive():
             self.stop_req = True; self.thread.join(5)
         self.stop_req, self.log, self.status = False, [], 'starting'
-        self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild), daemon=True)
+        self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild, setup), daemon=True)
         self.thread.start()
 
-    def run(self, name, entry, rebuild):
+    FLAGS = 0x06030FA0                           # the story flags (flag f: bit f & 7 of byte f >> 3)
+
+    def apply_setup(self, h, gs, setup):
+        """the page's assume box before the warp: flags, counters, force and reserve membership (the character's
+        nibble at flags 4 x id: bits 0-2 the force, bit 3 the reserve), items carried (record +0x30 bag)"""
+        def bit(f, on):
+            a = self.FLAGS + (f >> 3); b = h.read(a, 1)[0]; m = 1 << (f & 7)
+            h.write(a, bytes([b | m if on else b & ~m & 0xFF]))
+        def nib(c, fn):
+            a, sh = self.FLAGS + (4 * c >> 3), 4 * c & 7
+            b = h.read(a, 1)[0]; n = fn(b >> sh & 15) & 15
+            h.write(a, bytes([b & ~(15 << sh) & 0xFF | n << sh]))
+        leader, force = h.read(gs + 0x100, 1)[0], h.read(gs + 0x102, 1)[0] & 7 or 3
+        who = lambda w: leader if str(w).upper() == 'LEADER' else int(str(w), 0)
+        done = []
+        for f, on in (setup.get('flags') or {}).items(): bit(int(f), on); done.append(f'flag 0x{int(f):X} {"set" if on else "clear"}')
+        for f, v in (setup.get('counters') or {}).items():
+            h.write(self.FLAGS + (int(f) >> 3), bytes([int(v) & 0xFF])); done.append(f'counter 0x{int(f):X} = {int(v) & 0xFF}')
+        for w, on in (setup.get('force') or {}).items():
+            c = who(w)
+            if 0 <= c < 60: nib(c, lambda n: (n & 8 | force) if on else 0); done.append(f'{c} {"in" if on else "out of"} the force')
+        for w, on in (setup.get('reserve') or {}).items():
+            c = who(w)
+            if 0 <= c < 60: nib(c, lambda n: (n | 8 | (n & 7 or force)) if on else n & 7); done.append(f'{c} {"in" if on else "not in"} the reserve')
+        for key, on in (setup.get('items') or {}).items():
+            w, it = key.rsplit(':', 1); c, it = who(w), int(it, 0)
+            if not 0 <= c < 60: continue
+            r = 0x06033BE0 + 0xB0 * c
+            bag = [h.r16(r + 0x30 + 2 * i) for i in range(4)]
+            has = any(x & 0x1FF == it for x in bag) or any(h.r16(r + o) & 0x1FF == it for o in (0x2C, 0x2E))
+            if on and not has and 0 in bag: h.write(r + 0x30 + 2 * bag.index(0), struct.pack('>H', it))
+            if not on:
+                left = [x for x in bag if x & 0x1FF != it]
+                h.write(r + 0x30, b''.join(struct.pack('>H', x) for x in left + [0] * (4 - len(left))))
+            done.append(f'{c} {"has" if on else "has no"} item 0x{it:X}')
+        if done: self.say('assumed: ' + ', '.join(done))
+
+    def run(self, name, entry, rebuild, setup=None):
         try:
             cfg = read_scene(name)['config']
             scene = int(cfg['scene'])
@@ -1443,6 +1480,7 @@ class Preview:
                 if not cands: raise ValueError(f'campaign.json has no test portal into bank {bank}')
                 self.say(f'into the {bank_name(bank)} bank through test portal 0x{0x1C0 + cands[0]:X} ...')
                 go(0x1C0 + cands[0], 0); h.run(900)
+            if setup: self.apply_setup(h, gs, setup)
             req = lambda: h.r32(h.r32(0x0602A06C) + 4)
             for tries in range(6):               # the field loop takes the request when no event holds it
                 go(scene, entry)
@@ -1672,7 +1710,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, PREVIEW.state())
             m = re.fullmatch(r'/api/run/([a-z0-9_]+)', p)         # after stop / control: a scene's name
             if m:
-                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)))
+                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)), b.get('setup'))
                 return self.send(200, {'ok': True})
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
