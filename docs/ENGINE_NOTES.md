@@ -127,7 +127,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   character, 0x5F forced to side 9, else a monster id), +2/+4 x/y, +6 held/drop item, +12 character
   id for 0x5B/−3, +13 group (≥ 2 = reserve: hidden until a script brings it in), +15 starting AI
   mode, +16 facing (bits 5–7) and "boss" bit 4, **+17 side**, +19..+34 four AI triggers, +35..+46
-  AI orders, +48 flags (0x40 inert / not needed for victory, 0x1000 no full heal), +50 target unit.
+  AI orders, +48 flags (0x40 inert / not needed for victory, 0x1000 no full heal; the AI bits: BATTLE_TABLES.md
+  "Slot flags", Beetle 19 Oct 2026: 0x02 kept a monster on its cell five rounds, 0x08 until its flag), +50 target
+  unit or flag.
 - Deployment X012 export 8 (0x06074BF8): characters whose force nibble = table index fill that
   table's −1 slots; monster units are numbered 0x80, 0x81… in placement order across tables 1–4
   (0x5B guests take no number). **Scene scripts refer to monster units by these numbers**, so

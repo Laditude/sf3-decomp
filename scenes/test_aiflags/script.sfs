@@ -1,0 +1,6 @@
+# test_aiflags: slot flags (scene.json): 0x81 never moves, 0x82 waits for flag F_GO, 0x85 favours character 0x1F.
+define F_GO = 0xFBA
+
+after each action:
+  if round is at least 3:
+    [set flag F_GO]

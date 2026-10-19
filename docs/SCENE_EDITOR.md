@@ -158,6 +158,13 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   route; S3 303's own chain of two paths). The map shows the
   selected monster's AI: its reach (a diamond: the game counts steps), the region that wakes it (red), a line
   to where it goes or whom it guards. Game battles (Game scenes) show their monsters' AI in words too.
+- **Never moves; waits for a flag:** under the AI choice, "never moves" keeps the monster on its cell (it still
+  attacks and casts from there: S3 321's statues) and "doesn't move until flag" keeps it there until a battle event
+  sets that flag (`after each action:` / `if round is at least 3:` / `[set flag F_GO]`), as S3 311 holds five
+  monsters on flag 0xC41. scene.json: `"still": true`, `"until_flag": "0xFBA"`. The inspector says the base battle's own extras in words too (301's harbour monsters go for
+  whoever hit them last, else Gracia); choosing an AI preset drops those (docs/BATTLE_TABLES.md "Slot flags").
+  Checked in Beetle (scenes/test_aiflags, bank 4 scene 6): the still monster stayed on 35,28 for five rounds; the
+  waiting one stayed through rounds 1-3 and walked in once round 3 set its flag.
 - **Allies:** tick "an ally" on a monster's slot: it fights for the force on the AI (side 0, as S3's guests), an
   escort or a monster that helps; it isn't needed for victory. The map rings allies blue (reinforcements: a dashed
   ring).
