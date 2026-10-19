@@ -2594,7 +2594,7 @@ $('helpOut').innerHTML = `
 <li><b>Movement:</b> <code>[A walks along 10,4 12,4]</code> (double-click the map for points), <code>[A leaps to 12,8]</code>, looks around, spins, shrinks, grows, rises, sinks, drops in; <code>[A stands at 10,4 facing north]</code>. Room people can <b>wander, pace, look around</b> (the actor's "idle").</li>
 <li><b>Camera:</b> the rig (<code>[camera flies to 13,48 height 3 over 90]</code>, <code>[camera looks at Kate]</code>), camera speed; timed moves now take the frames they're given.</li>
 <li><b>Captions</b> anywhere (<code>Caption (at 90,40, stay):</code>), values in lines (<code>{item X}</code>, <code>{Kate}</code>), portraits without a message.</li>
-<li><b>Battles:</b> click a monster for its <b>AI</b> (in words, and presets: hold, guard, wait, guard a monster, go, patrol), <b>reinforcements</b> (<code>[Spare arrives]</code>), <b>allies</b>; events <code>if round is at least 3:</code>, <code>if Boss's HP is below half:</code>, <code>if Kate is within 2 of 30,10:</code>, <code>[Boss heals]</code>, <code>[Boss attacks]</code>, <code>[the battle is won]</code>.</li>
+<li><b>Battles:</b> click a monster for its <b>AI</b> (in words, and presets: hold, guard, wait, guard a monster, go, patrol), <b>reinforcements</b> (<code>[Spare arrives]</code>), <b>allies</b>; events <code>if round is at least 3:</code>, <code>if Boss's HP is below half:</code>, <code>if Kate is within 2 of 30,10:</code>, <code>[Boss heals]</code>, <code>[Boss gains 10 attack]</code>, <code>[Boss falls asleep]</code>, <code>[Boss attacks]</code>, <code>[the battle is won]</code>.</li>
 </ul></details>
 <h3>Events</h3>
 <table>
