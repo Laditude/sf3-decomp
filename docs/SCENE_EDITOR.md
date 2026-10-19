@@ -161,7 +161,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Never moves; waits for a flag:** under the AI choice, "never moves" keeps the monster on its cell (it still
   attacks and casts from there: S3 321's statues) and "doesn't move until flag" keeps it there until a battle event
   sets that flag (`after each action:` / `if round is at least 3:` / `[set flag F_GO]`), as S3 311 holds five
-  monsters on flag 0xC41. scene.json: `"still": true`, `"until_flag": "0xFBA"`. The inspector says the base battle's own extras in words too (301's harbour monsters go for
+  monsters on flag 0xC41. scene.json: `"still": true`, `"until_flag": "0xFBA"`. The map frames such monsters
+  in a yellow square (dashed while waiting for a flag); the Flags list counts the wait as a test of the flag. The inspector says the base battle's own extras in words too (301's harbour monsters go for
   whoever hit them last, else Gracia); choosing an AI preset drops those (docs/BATTLE_TABLES.md "Slot flags").
   Checked in Beetle (scenes/test_aiflags, bank 4 scene 6): the still monster stayed on 35,28 for five rounds; the
   waiting one stayed through rounds 1-3 and walked in once round 3 set its flag.

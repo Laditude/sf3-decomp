@@ -1240,6 +1240,10 @@ function drawSlots(c, ppc) {
     const scfg = sl.added === undefined ? slotCfg(`${t.table}:${sl.slot}`) : (S.config.battle.add[sl.added] || {});
     if (scfg.ally) { c.strokeStyle = '#5ea0ff'; c.lineWidth = 3; c.beginPath(); c.arc(sx, sy, r + 1.5, 0, 7); c.stroke(); }   // fights for the force
     if (scfg.reserve) { c.strokeStyle = '#cfd6e6'; c.lineWidth = 2; c.setLineDash([3, 3]); c.beginPath(); c.arc(sx, sy, r + 5, 0, 7); c.stroke(); c.setLineDash([]); }   // waits off the field
+    if (scfg.still || scfg.until_flag) {                 // never moves (a square), or not until its flag (dashed square)
+      c.strokeStyle = '#ffd479'; c.lineWidth = 2; if (!scfg.still) c.setLineDash([3, 2]);
+      c.strokeRect(sx - r - 3, sy - r - 3, 2 * r + 6, 2 * r + 6); c.setLineDash([]);
+    }
     if (removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r, sy - r); c.lineTo(sx + r, sy + r); c.moveTo(sx + r, sy - r); c.lineTo(sx - r, sy + r); c.stroke(); }
     if (ppc > 10 && !(S.playing || S.t > 0)) {          // while the timeline plays, the units carry their names
       c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
