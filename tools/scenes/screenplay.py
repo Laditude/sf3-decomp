@@ -791,6 +791,19 @@ static void sp_say_char(int c, u32 first, int n)
 }
 /* object scripts (X005's VM, docs/SCENE_API.md): word ops, jumps by word index. A's height (+16) */
 static fixed sp_y(int a) { return *(volatile fixed *)(actor_get(a) + 16); }
+/* a person's own script (idle, wandering) before the event's first move of them, given back when the event ends
+ * (X005 slot 5 obj_set_script); the leader's control comes back with cutscene_end */
+static const u32 *sp_idle[0xC0];
+static void sp_keep_idle(int a)
+{
+    if (a >= 0 && a < 0xC0 && a != LEADER && !sp_idle[a]) sp_idle[a] = *(const u32 *volatile *)actor_get(a);
+}
+static void sp_restore_idle(void)
+{
+    int i;
+    for (i = 0; i < 0xC0; i++)
+        if (sp_idle[i]) { ((void (*)(u8 *, const u32 *))X005(5))(actor_get(i), sp_idle[i]); sp_idle[i] = 0; }
+}
 static void sp_wait_script(int a)                           /* until the script reaches END (30 s at most) */
 {
     int n;
@@ -806,6 +819,7 @@ static void sp_path(u32 *w, int a, const s32 *xz, int n, int run)
 {
     fixed y = sp_y(a);
     int i, k = 0;
+    sp_keep_idle(a);
     if (run) { w[k++] = 21; w[k++] = 15; w[k++] = 0x40000; w[k++] = 21; w[k++] = 16; w[k++] = 0x20000; }
     w[k++] = 28; w[k++] = ANIM_WALK;
     for (i = 0; i < n; i++) { w[k++] = 3; w[k++] = xz[2 * i]; w[k++] = y; w[k++] = xz[2 * i + 1]; w[k++] = 1; }
@@ -843,6 +857,7 @@ static void sp_gesture(u32 *w, int a, int kind, int n)
 {
     int k = 0, i = a & 0xFF;
     u8 *o = actor_get(a);
+    sp_keep_idle(a);
     fixed y = *(volatile fixed *)(o + 16), g = i < 0xC0 && sp_aloft[i] ? sp_ground[i] : y;
     if (kind == 0) {
         k = sp_ramp(w, k, 3, 1, 0x200, 16); w[k++] = 0; w[k++] = 20;
@@ -875,6 +890,7 @@ static void sp_leap(u32 *w, int a, fixed tx, fixed tz)
     fixed h = (32 << 16) + ((ax + az) >> 2), sp = (ax + az + 2 * h) >> 4;
     static const u8 arc[8] = { 7, 12, 15, 16, 15, 12, 7, 0 };   /* 16 x 4t(1 - t) at t = 1/8 .. 1 */
     int k = 0, i;
+    sp_keep_idle(a);
     w[k++] = 21; w[k++] = 26; w[k++] = 0; w[k++] = 21; w[k++] = 29; w[k++] = 1;
     w[k++] = 21; w[k++] = 15; w[k++] = sp; w[k++] = 21; w[k++] = 16; w[k++] = sp;
     for (i = 1; i <= 8; i++) {
@@ -1075,10 +1091,11 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
         emit(e['body'], e, 1, e['kind'] not in LAZY)
         out.append('}')
         # cs: bit 0 the cutscene has begun, bit 1 sprite tints are up (taken off at the end)
+        idle = ' sp_restore_idle();' if sc.nscripts else ''    # people moved by the event go back to their own scripts
         if e['kind'] in LAZY:
-            out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs); if (cs & 2) tint_end(); if (cs & 1) cutscene_end(); }}')
+            out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs);{idle} if (cs & 2) tint_end(); if (cs & 1) cutscene_end(); }}')
         else:
-            out.append(f'void {e["name"]}(void) {{ int cs = 1; cutscene_begin(); {e["name"]}_body(&cs); if (cs & 2) tint_end(); cutscene_end(); }}')
+            out.append(f'void {e["name"]}(void) {{ int cs = 1; cutscene_begin(); {e["name"]}_body(&cs);{idle} if (cs & 2) tint_end(); cutscene_end(); }}')
     return msgs, '\n'.join(out) + '\n'
 
 
