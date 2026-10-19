@@ -166,6 +166,16 @@ static inline void camera_shake(fixed amp, int n) { CALL2(X005(36), amp, n); }
 /* the camera's view block (X005 data slot 32): +0 s16 pitch (0xEC00 = -28 deg, looking down), +2 s16 yaw,
  * +4 fixed distance (negative: -512.0 by default, 16 cells behind the target) */
 #define CAM_VIEW (*(u8 *volatile *)0x0603CA80)
+/* the camera rig (X022 61-63): each frame the view is aimed from an eye object at a target object (pitch, yaw and
+ * distance from the two), both moved freely; init = 1 places them at the camera's eye and target now */
+static inline void camrig_start(void) { CALL0(X022(61)); }
+static inline void camrig_bind(u8 *eye, u8 *target, int init) { ((void (*)(u8 *, u8 *, s32))X022(62))(eye, target, init); }
+static inline void camrig_stop(void)  { CALL0(X022(63)); }
+/* objects (X005 slots 2 / 12): code = kind << 12 | sprite; sprite 0xC7 makes an invisible marker (kind 4) */
+static inline u8 *obj_create(int code, fixed x, fixed y, fixed z) { return ((u8 *(*)(s32, s32, s32, s32))X005(2))(code, x, y, z); }
+static inline void obj_free(u8 *o) { ((void (*)(u8 *))X005(12))(o); }
+static inline void obj_set_pos3(u8 *o, fixed x, fixed y, fixed z) { ((void (*)(u8 *, s32, s32, s32))X022(68))(o, x, y, z); }
+static inline void obj_wait_move(u8 *o) { ((void (*)(u8 *))X022(67))(o); }       /* <= 900 frames */
 
 /* ---- scene change ---------------------------------------------------------------------------- */
 /* go to scene `scene` (this bank's scene table) at entry `entry` when the event returns: the field

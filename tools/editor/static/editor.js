@@ -617,6 +617,29 @@ function schedule(evName) {
         return push(s, t, s.frames, 'Camera', { dist: [d0, s.cells] });
       }
       case 'camera_shake': return push(s, t, 0, 'Camera');
+      case 'rig_eye': case 'rig_look': case 'rig_follow': case 'rig_off': {   // the camera rig as the camera model
+        // rig moves started together share the view they start from (the last one's end has them all)
+        const from = st.rigFromAt === t ? st.rigFrom : { ...st.cam };
+        st.rigFromAt = t; st.rigFrom = from;
+        if (s.op === 'rig_off') { if (st.rig) { st.cam = { ...st.rigSaved }; st.rig = null; } }
+        else {
+          if (!st.rig) {                                // starts where the camera is: its eye and look-at point
+            const c0 = camPos(), y = st.cam.yaw * Math.PI / 180, el = -st.cam.pitch * Math.PI / 180, D = st.cam.dist;
+            st.rigSaved = { ...st.cam };
+            st.rig = { eye: { x: c0.x - Math.sin(y) * Math.cos(el) * D, z: c0.z - Math.cos(y) * Math.cos(el) * D, h: D * Math.sin(el) },
+              look: { x: c0.x, z: c0.z, h: 0 }, follow: null };
+          }
+          if (s.op === 'rig_eye') st.rig.eye = { x: s.x, z: s.z, h: s.h };
+          if (s.op === 'rig_look') { st.rig.look = { x: s.x, z: s.z, h: s.h }; st.rig.follow = null; }
+          if (s.op === 'rig_follow') st.rig.follow = a;
+          const r = st.rig, lk = r.follow ? { ...(st.pos[r.follow] || { x: 0, z: 0 }), h: 0.6 } : r.look;
+          const dx = lk.x - r.eye.x, dz = lk.z - r.eye.z, dh = r.eye.h - lk.h, hz = Math.hypot(dx, dz);
+          st.cam = Object.assign({}, st.cam, { follow: r.follow || null, x: lk.x, z: lk.z,
+            yaw: (Math.atan2(dx, dz) * 180 / Math.PI + 360) % 360, pitch: -Math.atan2(dh, hz) * 180 / Math.PI, dist: Math.max(1, Math.hypot(hz, dh)) });
+        }
+        const camAnim = [from, { ...st.cam }];
+        return push(s, t, s.frames || 0, 'Camera', { camAnim });
+      }
       case 'fade_in': st.fade = 0; return push(s, t, s.frames, 'Other', { fade: [1, 0] });
       case 'fade_out': st.fade = 1; return push(s, t, s.frames, 'Other', { fade: [0, 1] });
       case 'screen_tint': { const from = st.tint; st.tint = s.rgb; return push(s, t, s.frames, 'Other', { rgb: [from, s.rgb] }); }
@@ -673,6 +696,13 @@ function stateAt(T) {
       case 'camera_turn': case 'camera_face': st.cam = Object.assign({}, st.cam, { yaw: it.yaw[0] + (it.yaw[1] - it.yaw[0]) * p }); break;
       case 'camera_tilt': st.cam = Object.assign({}, st.cam, { pitch: it.pitch[0] + (it.pitch[1] - it.pitch[0]) * p }); break;
       case 'camera_zoom': st.cam = Object.assign({}, st.cam, { dist: it.dist[0] + (it.dist[1] - it.dist[0]) * p }); break;
+      case 'rig_eye': case 'rig_look': case 'rig_follow': case 'rig_off': {
+        const [a0, a1] = it.camAnim, l = (u, v) => (u === undefined || v === undefined ? v : u + (v - u) * p);
+        const p0 = a0.follow ? st.pos[a0.follow] || a0 : a0, p1 = a1.follow ? st.pos[a1.follow] || a1 : a1;
+        const dy = ((((a1.yaw - a0.yaw) % 360) + 540) % 360) - 180;
+        st.cam = Object.assign({}, a1, p < 1 ? { follow: null, x: l(p0.x, p1.x), z: l(p0.z, p1.z), yaw: a0.yaw + dy * p, pitch: l(a0.pitch, a1.pitch), dist: l(a0.dist, a1.dist) } : {});
+        break;
+      }
       case 'fade_in': case 'fade_out': st.fade = it.fade[0] + (it.fade[1] - it.fade[0]) * p; break;
       case 'screen_tint': st.tint = it.rgb[0].map((v, i) => v + (it.rgb[1][i] - v) * p); break;
       case 'tint': if (k) st.tints[k] = s.color; break;
@@ -2595,6 +2625,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A rises 2]</code> <code>[A sinks 1]</code> <code>[A drops in]</code> <code>[A drops in at 12,8]</code></td><td>up or down N cells (flying, floating, sinking); falling from above onto its spot (or a cell)</td></tr>
 <tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
 <tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>
+<tr><td><code>[camera is at 25,48 height 6]</code> <code>[camera flies to 13,48 height 3 over 90]</code> <code>[camera looks at Veteran]</code> <code>[camera looks at 19,38 over 60]</code> <code>[camera rig off]</code></td><td>the camera rig (S3's sweeping shots): the eye (a cell and its height in cells) and the look-at point (a person it follows, or a cell) move separately, also together in <code>together:</code>; rig off (or the event's end) gives back the normal camera and view</td></tr>
 <tr><td><code>[camera tilts down 10]</code> <code>[camera zooms to 10 over 40]</code> <code>[camera shakes]</code> <code>[camera stops shaking]</code></td><td>steeper or flatter; nearer or farther (cells; 16 is normal); shake. The <b>Camera</b> button (map bar) writes these from the map; the "camera" layer shows the view</td></tr>
 <tr><td><code>[wait 30]</code> <code>[fade in]</code> <code>[fade out]</code> <code>[flash]</code> <code>[music 12]</code> <code>[sound 0x20C]</code></td><td>frames at 60 a second</td></tr>
 <tr><td><code>[screen tint dusk]</code> <code>[screen tint red over 20]</code> <code>[screen tint -64,-64,32]</code> <code>[screen tint normal]</code></td><td>the screen's colour: red, white, black, dark, dim, night, dusk, fire, blue, normal or R,G,B (-255..255 each). It stays, through fades, until changed or a new scene; first in a start event, the room fades in to it</td></tr>

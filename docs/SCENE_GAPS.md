@@ -45,7 +45,7 @@ unit HP in battle events.
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| **The camera rig** (an eye and a target moved separately) | `camrig_bind` 330 / 136, `camrig_start` 193 / 130 | Battle intros and sweeping shots: the camera flies along while looking at something else. |
+| ~~The camera rig~~ (build 80: `[camera is at / flies to X,Z height H]`, `[camera looks at A / X,Z]`, `[camera rig off]`) | `camrig_bind` 330 / 136, `camrig_start` 193 / 130 | Battle intros and sweeping shots: the camera flies along while looking at something else. |
 | ~~Camera speed~~ (build 80: `[camera speed slow / fast / N]`) | `camera_set_speed` 447 / 148 | Slower or faster follows and glides. |
 
 ## 5. Screen
@@ -77,12 +77,10 @@ a new one.
 4. ~~Movement scripts and group placement~~: done in build 80.
 5. ~~Colour fades and tints~~: done in build 80.
 6. ~~Counters, force membership, items to a person~~: done in build 80.
-7. The camera rig (camera speed done in build 80).
+7. ~~The camera rig and camera speed~~: done in build 80.
 
 ## What's left (19 Oct 2026)
 
-- The camera rig: fly-by shots where the eye and the look-at point move separately (pans, turns, tilts and zooms in
-  `together:` cover most shots now).
 - Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
 - Sprite modes (`actor_sprite_mode`, meaning not known).
 - Unit stats other than HP (attack, defence...) and victory conditions other than ending the battle from an event.

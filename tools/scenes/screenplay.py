@@ -504,7 +504,7 @@ QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out',
          'depot', 'heal', 'leave', 'room_music', 'camera_speed', 'ai_mode', 'hp'}   # not shown: no cutscene start
 X022_QUIET = {'wait', 'camera_speed'}             # quiet but X022's: in battles only inside a cutscene
 GESTURES = {'look': 0, 'spin': 1, 'shrink': 2, 'grow': 3, 'rise': 4, 'sink': 5, 'drop': 6, 'land': 7}   # sp_gesture's kinds
-ASYNC = {'walk', 'walk_by', 'walk_up', 'path', 'gesture', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
+ASYNC = {'walk', 'walk_by', 'walk_up', 'path', 'gesture', 'rig_eye', 'rig_look', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
          'nod', 'shake', 'vanish', 'wait'}
 XZ = r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)'
 
@@ -540,6 +540,17 @@ def direction(d, n, sc, ref, err):
         if c is None and re.fullmatch(r'0x[0-9a-f]{1,4}', v) and int(v, 16) < 0x8000: c = int(v, 16)
         if c is None: err(n, f'tints {v}: ' + ', '.join(ACTOR_TINTS) + ', R,G,B (0-31 each, 16 = as it is) or an RGB555 number'); c = 0x4210
         return dict(s, op='tint', a=ref(m.group(1), n), color=c)
+    # ---- the camera rig: an eye and a look-at point moved separately
+    m = re.fullmatch(r'camera\s+(flies|fly|is|moves|move)\s+(?:to|at)\s+' + XZ + r'(?:\s+height\s+(-?\d+(?:\.\d+)?))?' + OVER, d, re.I)
+    if m:
+        verb = m.group(1).lower()
+        frames = int(m.group(5)) if m.group(5) else (0 if verb == 'is' else 60)
+        return dict(s, op='rig_eye', x=float(m.group(2)), z=float(m.group(3)), h=float(m.group(4) or 4), frames=frames)
+    m = re.fullmatch(r'camera\s+looks?\s+at\s+' + XZ + r'(?:\s+height\s+(-?\d+(?:\.\d+)?))?' + OVER, d, re.I)
+    if m: return dict(s, op='rig_look', x=float(m.group(1)), z=float(m.group(2)), h=float(m.group(3) or 0), frames=int(m.group(4) or 0))
+    m = re.fullmatch(r'camera\s+looks?\s+at\s+(.+)', d, re.I)
+    if m: return dict(s, op='rig_follow', a=ref(m.group(1), n))
+    if re.fullmatch(r'camera\s+rig\s+off|camera\s+back', d, re.I): return dict(s, op='rig_off')
     m = re.fullmatch(r'camera\s+speed\s+(slow|normal|fast|\d+(?:\.\d+)?)', d, re.I)
     if m:
         v = m.group(1).lower()
@@ -776,7 +787,7 @@ static void sp_cam_pan(fixed x, fixed z, int frames)        /* a timed pan: stop
 {
     u8 *c = camera_obj();
     camera_move(-1, -1, -1, 0);
-    obj_move_frames(c, x, *(volatile fixed *)(c + 16), z, frames);
+    obj_move_frames(c, x, *(volatile fixed *)(c + 16), z, (frames + 1) >> 1);   /* objects tick 30 times a second */
 }
 static void sp_cam_zoom(fixed dist, int frames)             /* ease the view distance to `dist` (cells << 21) */
 {
@@ -906,6 +917,55 @@ static void sp_unshrink(int a)                               /* shrunk away: off
     u8 *o = actor_get(a);
     actor_set_pos(a, 0x10000000, 0x10000000);
     *(volatile fixed *)(o + 0x1C) = *(volatile fixed *)(o + 0x20) = *(volatile fixed *)(o + 0x24) = 0x10000;
+}
+/* the camera rig: two invisible markers (eye, look-at point) the view is aimed through each frame (X022 61-63). The
+ * first rig direction of an event starts it where the camera is; [camera rig off] or the event's end stops it, frees
+ * the markers and puts the view's pitch, yaw and distance back. cs bit 2 (4): the rig is on */
+static u8 *sp_eye, *sp_tgt;
+static int sp_rig_who = -1;                                 /* the person the look-at point follows, or -1 */
+static s16 sp_view[2];
+static fixed sp_dist;
+static int sp_rig_on(int *cs)
+{
+    if (*cs & 4) return sp_eye && sp_tgt;
+    *cs |= 4;
+    sp_view[0] = ((volatile s16 *)CAM_VIEW)[0]; sp_view[1] = ((volatile s16 *)CAM_VIEW)[1];
+    sp_dist = *(volatile fixed *)(CAM_VIEW + 4);
+    sp_eye = obj_create(0x10C7, 0, 0, 0); sp_tgt = obj_create(0x10C7, 0, 0, 0);
+    if (!sp_eye || !sp_tgt) return 0;
+    sp_eye[0x5D] = 0; sp_tgt[0x5D] = 0;                      /* their moves count height */
+    camrig_bind(sp_eye, sp_tgt, 1);
+    camrig_start();
+    return 1;
+}
+static void sp_rig_off(int *cs)
+{
+    if (!(*cs & 4)) return;
+    *cs &= ~4;
+    camrig_stop();
+    if (sp_eye) obj_free(sp_eye);
+    if (sp_tgt) obj_free(sp_tgt);
+    sp_eye = sp_tgt = 0; sp_rig_who = -1;
+    ((volatile s16 *)CAM_VIEW)[0] = sp_view[0]; ((volatile s16 *)CAM_VIEW)[1] = sp_view[1];
+    *(volatile fixed *)(CAM_VIEW + 4) = sp_dist;
+}
+/* move the eye (which = 0) or the look-at point (1) to (x, y, z) over `frames` (0: at once), the look-at point bound
+ * back to its marker if it followed someone */
+static void sp_rig_move(int *cs, int which, fixed x, fixed y, fixed z, int frames)
+{
+    u8 *o;
+    if (!sp_rig_on(cs)) return;
+    if (which && sp_rig_who >= 0) {                          /* from the person it followed, not from the marker's old spot */
+        u8 *p = actor_get(sp_rig_who);
+        obj_set_pos3(sp_tgt, *(volatile fixed *)(p + 12), *(volatile fixed *)(p + 16), *(volatile fixed *)(p + 20));
+        camrig_bind(sp_eye, sp_tgt, 0); sp_rig_who = -1;
+    }
+    o = which ? sp_tgt : sp_eye;
+    if (frames > 0) obj_move_frames(o, x, y, z, (frames + 1) >> 1); else obj_set_pos3(o, x, y, z);   /* 30 ticks a second */
+}
+static void sp_rig_follow(int *cs, int a)                   /* the look-at point is someone (it follows them) */
+{
+    if (sp_rig_on(cs)) { camrig_bind(sp_eye, actor_get(a), 0); sp_rig_who = a; }
 }
 /* [A tints X]: the table set up once an event (the event's end takes the tints off), A added once */
 static void sp_tint(int *cs, int a, u32 c)
@@ -1092,6 +1152,7 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
         out.append('}')
         # cs: bit 0 the cutscene has begun, bit 1 sprite tints are up (taken off at the end)
         idle = ' sp_restore_idle();' if sc.nscripts else ''    # people moved by the event go back to their own scripts
+        idle += ' if (cs & 4) sp_rig_off(&cs);'               # the camera rig off, the view as it was
         if e['kind'] in LAZY:
             out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs);{idle} if (cs & 2) tint_end(); if (cs & 1) cutscene_end(); }}')
         else:
@@ -1158,9 +1219,10 @@ def start(s):
     if op == 'camera_pan':
         if s.get('over'): return [f'sp_cam_pan({fx(s["x"])}, {fx(s["z"])}, {s["over"]});']
         return [f'camera_move({fx(s["x"])}, -1, {fx(s["z"])}, 1);']
-    if op == 'camera_turn': return [f'camera_rotate(0, {s["deg"] << 16}, {s["frames"]}, 0);']
-    if op == 'camera_face': return [f'camera_yaw_to({s["deg"] << 16}, {s["frames"]});']
-    if op == 'camera_tilt': return [f'camera_rotate({s["deg"] << 16}, 0, {s["frames"]}, 0);']
+    # the rotation task counts 30 ticks a second (Beetle: "over 60" took 120 frames): half the frames
+    if op == 'camera_turn': return [f'camera_rotate(0, {s["deg"] << 16}, {max(1, (s["frames"] + 1) // 2)}, 0);']
+    if op == 'camera_face': return [f'camera_yaw_to({s["deg"] << 16}, {max(1, (s["frames"] + 1) // 2)});']
+    if op == 'camera_tilt': return [f'camera_rotate({s["deg"] << 16}, 0, {max(1, (s["frames"] + 1) // 2)}, 0);']
     if op == 'camera_zoom': return [f'sp_cam_zoom(0x{int(round(s["cells"] * CELL * 65536)):X}, {s["frames"]});']
     if op == 'camera_shake': return [f'camera_shake(0x{s["amp"] << 16:X}, 8);']
     if op == 'wait': return [f'wait_frames({s["frames"]});']
@@ -1185,6 +1247,11 @@ def start(s):
     if op == 'heal': return ['force_heal(-1);']
     if op == 'room_music': return ['play_scene_music();']
     if op == 'ai_mode': return [f'unit_ai_mode({A}, {s["mode"]});']
+    if op in ('rig_eye', 'rig_look'):                # heights in cells above the ground (y is down)
+        y = -int(round(s['h'] * CELL * 65536))
+        return [f'sp_rig_move(cs, {int(op == "rig_look")}, {fx(s["x"])}, {y}, {fx(s["z"])}, {s["frames"]});']
+    if op == 'rig_follow': return [f'sp_rig_follow(cs, {A});']
+    if op == 'rig_off': return ['sp_rig_off(cs);']
     if op == 'arrive': return [f'sp_bring_in({A});']
     if op == 'hp':
         if s['mode'] == 'full': return [f'sp_full({A});']
@@ -1221,6 +1288,7 @@ def finish(s):
     if op == 'camera_pan': return [f'wait_frames({s["over"]});'] if s.get('over') else ['camera_wait();']
     if op in ('camera_turn', 'camera_face', 'camera_tilt'): return ['camera_wait_rotate();']
     if op == 'flash': return ['flash_wait();']
+    if op in ('rig_eye', 'rig_look') and s['frames'] > 0: return [f'if ({"sp_tgt" if op == "rig_look" else "sp_eye"}) obj_wait_move({"sp_tgt" if op == "rig_look" else "sp_eye"});']
     return []
 
 
@@ -1242,7 +1310,8 @@ def estimate(s):
             'camera_shake': 0, 'wait': s.get('frames') or 0,
             'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
             'c': 0, 'call': 0, 'stop': 0, 'screen_tint': s.get('frames') or 30, 'tint': 0, 'camera_speed': 0, 'counter': 0,
-            'gold': 0, 'give_to': 100, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0}.get(op, 0)
+            'gold': 0, 'give_to': 100, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
+            'rig_eye': s.get('frames', 0), 'rig_look': s.get('frames', 0), 'rig_follow': 0, 'rig_off': 0}.get(op, 0)
 
 
 def to_json(sc):
