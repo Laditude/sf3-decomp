@@ -160,7 +160,7 @@ character 1 stood out of reach), and the chooser 0x06079988 takes the slot's pre
 unit is in the list, else the best score. Hero cells for these tests were moved in the records (+0x7C/+0x7E): the AI
 reads them (character 0 moved away -> it went for character 3).
 
-**Testing a turn** (the method, 19 Oct 2026): play the battle AI against AI to just before a unit's turn and save the
+**Testing a turn** (the method, 19 Oct 2026; `emu/ai_state.py` saves and replays, `emu/ai_turn.py` runs a turn in sh2emu): play the battle AI against AI to just before a unit's turn and save the
 state; replay it with one change in memory (slot +48/+50 at the address 0x06075818(unit) returns, a unit's +0xAF, a
 hero's record cell +0x7C/+0x7E) and watch the unit's cell, its +0x74 target byte and the heroes' HP; or run the turn
 alone in sh2emu (beetle.load of the state; stub 0x060111C0; X012 export 6 (unit, 0x060B9000, 0x060BA000,
