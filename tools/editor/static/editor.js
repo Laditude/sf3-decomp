@@ -261,6 +261,23 @@ function runSetup() {
   }
   return out;
 }
+// the flags and counters the script tests or sets, by id: their names for the Game tab's live line
+function runWatch() {
+  const out = { flags: {}, counters: {} }, defs = (S.parse && S.parse.defines) || {}, ctr = (S.parse && S.parse.counters) || {};
+  const flagName = (f) => Object.keys(defs).find((k) => defs[k] === f) || '0x' + f.toString(16).toUpperCase();
+  const ctrName = (f) => Object.keys(ctr).find((k) => ctr[k] === f) || '0x' + f.toString(16).toUpperCase();
+  for (const [, t] of scriptTests()) {
+    if (t.kind === 'flag' && t.flag != null) out.flags[t.flag] = flagName(t.flag);
+    if (t.kind === 'counter') out.counters[t.flag] = ctrName(t.flag);
+  }
+  const walk = (steps) => { for (const s of steps) {
+    if (s.op === 'flag' && s.flag != null) out.flags[s.flag] = flagName(s.flag);
+    if (s.op === 'counter') out.counters[s.flag] = ctrName(s.flag);
+    for (const k of ['then', 'else', 'yes', 'no', 'steps']) if (s[k]) walk(s[k]);
+  } };
+  for (const e of (S.parse && S.parse.events) || []) walk(e.body);
+  return out;
+}
 function assumeBoxes() {
   const tests = scriptTests();
   const box = $('flagBox'); box.innerHTML = '';
@@ -2577,7 +2594,9 @@ $('btnRun').onclick = async () => {
       const bad = party.filter((x, i) => !(setup.party[i] >= 0 && setup.party[i] < 60));
       if (bad.length) { status(`not a character: ${bad.join(', ')}`, 'err'); return; }
     }
-    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked, setup });
+    S.game.watch = runWatch();
+    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked, setup,
+      watch: { flags: Object.keys(S.game.watch.flags).map(Number), counters: Object.keys(S.game.watch.counters).map(Number) } });
     S.game.seq = -1; pollGame();
   } catch (e) { status(e.message, 'err'); }
 };
@@ -2589,6 +2608,10 @@ async function pollGame() {
   if (st.status !== 'running') $('gameMsg').textContent = st.status + (st.status === 'building' ? ' the test image ...' : '');
   else $('gameMsg').textContent = '';
   if (st.seq !== S.game.seq && st.seq > 0) { S.game.seq = st.seq; $('gameImg').src = '/api/run/frame?s=' + st.seq; }
+  const w = S.game.watch, live = st.watched || {};
+  $('gameWatch').innerHTML = w && Object.keys(live).length ? 'live: ' + [
+    ...Object.entries(w.flags).map(([f, n]) => `<span class="${live['flag:' + f] ? 'on' : 'off'}" title="flag 0x${(+f).toString(16).toUpperCase()}">${esc(n)} ${live['flag:' + f] ? 'set' : 'clear'}</span>`),
+    ...Object.entries(w.counters).map(([f, n]) => `<span title="counter at flags 0x${(+f).toString(16).toUpperCase()}">${esc(n)} = ${live['counter:' + f]}</span>`)].join(' ') : '';
   if (['starting', 'building', 'booting', 'running'].includes(st.status)) S.game.timer = setTimeout(pollGame, st.status === 'running' ? 60 : 700);
 }
 $('gStop').onclick = () => api('/api/run/stop', {});

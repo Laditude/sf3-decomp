@@ -250,3 +250,9 @@ body.template #code { color: #9fb0d0; }
 .newin summary { cursor: pointer; }
 .newin ul { margin: 6px 0 2px 18px; padding: 0; }
 .newin li { margin: 3px 0; }
+
+/* the Game tab's live flags and counters */
+.gamewatch { font-size: 12px; padding: 2px 6px; min-height: 16px; }
+.gamewatch span { margin-right: 10px; }
+.gamewatch span.on { color: #7fd17f; }
+.gamewatch span.off { color: #9aa3b5; }

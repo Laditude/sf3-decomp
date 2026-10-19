@@ -1382,18 +1382,21 @@ class Preview:
         self.thread = None
         self.status, self.log, self.frame, self.seq = 'idle', [], None, 0
         self.cmd, self.speed, self.auto = [], 2, True
+        self.watch, self.watched = {}, {}         # the page's flags and counters, sampled while the game runs
         self.stop_req = False
 
     def state(self):
-        return {'status': self.status, 'log': self.log[-40:], 'seq': self.seq, 'speed': self.speed, 'auto': self.auto}
+        return {'status': self.status, 'log': self.log[-40:], 'seq': self.seq, 'speed': self.speed, 'auto': self.auto,
+                'watched': self.watched}
 
     def say(self, m):
         self.log.append(m)
 
-    def start(self, name, entry, rebuild, setup=None):
+    def start(self, name, entry, rebuild, setup=None, watch=None):
         if self.thread and self.thread.is_alive():
             self.stop_req = True; self.thread.join(5)
         self.stop_req, self.log, self.status = False, [], 'starting'
+        self.watch, self.watched = watch or {}, {}
         self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild, setup), daemon=True)
         self.thread.start()
 
@@ -1510,6 +1513,13 @@ class Preview:
                     if h.read(0x06030FA0 + (0x116 >> 3), 1)[0] >> (0x116 & 7) & 1:   # flag 0x116: in a cutscene
                         h.hold('B', 4, 4); f += 8
                 h.run(1); f += 1
+                if self.watch and f % 15 == 0:         # the page's flags (0/1) and counters (a byte), live
+                    w = {}
+                    for fid in self.watch.get('flags', []):
+                        w[f'flag:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0] >> (int(fid) & 7) & 1
+                    for fid in self.watch.get('counters', []):
+                        w[f'counter:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0]
+                    self.watched = w
                 now = time.time()
                 if now - last_cap > 1 / 20 and h.frame:  # ~20 frames a second to the page
                     self.frame = self.encode(h); self.seq += 1; last_cap = now
@@ -1717,7 +1727,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, PREVIEW.state())
             m = re.fullmatch(r'/api/run/([a-z0-9_]+)', p)         # after stop / control: a scene's name
             if m:
-                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)), b.get('setup'))
+                PREVIEW.start(m.group(1), int(b.get('entry', 1)), bool(b.get('rebuild', True)), b.get('setup'), b.get('watch'))
                 return self.send(200, {'ok': True})
             return self.send(404, {'error': 'not found'})
         except Exception as ex:

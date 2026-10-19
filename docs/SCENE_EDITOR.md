@@ -253,6 +253,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   active force (12 in the battle party, the rest in its reserve) and the force's other members leave it for the
   run. A battle deploys them: `test_aiflags` with "7, 0x1F, 0x28" put exactly those three on the field (with
   301's own two guests). Empty: the test save's force.
+- **Live flags:** while the game runs, a line under the picture shows the flags and counters the script tests or
+  sets, read from the game about four times a second ("live: F_STORY set, visits = 1").
 - Checked in Beetle: `scenes/test_colour` (dusk from the start, red, night through a fade, the veteran dark,
   red and purple) and `scenes/test_story` (the counter on two visits, the force, the herb given and taken
   back, gold, healing, slow and fast pans), with no button pressed.
