@@ -1006,8 +1006,8 @@ static int sp_rig_on(int *cs)
         volatile fixed *e = (volatile fixed *)0x06023AE0, *t = (volatile fixed *)0x06023AD0;   /* intro does it */
         obj_set_pos3(sp_eye, e[0], e[1], e[2]); obj_set_pos3(sp_tgt, t[0], t[1], t[2]);
     }
+    camrig_start();                                           /* start first: it clears the two pointers bind sets */
     camrig_bind(sp_eye, sp_tgt, 0);
-    camrig_start();
     return 1;
 }
 static void sp_rig_off(int *cs)

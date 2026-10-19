@@ -638,10 +638,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   target followed it. After camrig_stop the view block (pitch, yaw, distance) kept the rig's last values until put
   back. obj_move_frames, camera_rotate and camera_yaw_to count object / task ticks, 30 a second: "over 60" took 120
   frames, so the screenplay passes half (pans, rig moves, turns, faces, tilts now take N frames).
-  `scenes/test_rig`. In a battle event (test_aibattle on 301) the rig's pointers (X022 0x060776B0 / 0x06077694) stayed 0:
-  the markers weren't made (obj_create in battle); X1BTL301's own intro makes its two markers as actors with
-  cutscene_start (sprite 0x187), copies the camera's eye and target into them and binds with init 0. The
-  base battle's own intro (its slot 6, run first) flew its camera before ours.
+  `scenes/test_rig`. camrig_start **clears** the two object pointers (0x060776B0 eye, 0x06077694 target) before
+  starting its task, so bind must come after start (X1BTL301's order); bind then start leaves the rig idle until
+  the next bind. With start then bind the rig worked in a battle event too (test_aibattle: markers from
+  obj_create, 12-16 of the 80 objects in use in battle); X1BTL301's own intro, run first, flies its camera before.
 - (Beetle, 19 Oct 2026) **Idle scripts for room people.** Every room person's script in S3 sets field 30 = 1 first
   (X1A_RM01 0x0606192C: SET 30 1, END is the plain idle; its wanderer: SET 15 1.0, SET 16 0.5, ANIM 2, WANDER
   16.0 16.0 96.0, WAIT_MOVE, LOOP forever). Without field 30 a script placed in the actor table ran about a

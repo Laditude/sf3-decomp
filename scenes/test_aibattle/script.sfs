@@ -5,6 +5,10 @@ cast Spare = unit 0x81
 cast Scout = 0
 
 on battle start:
+  [camera is at 27,42 height 6]
+  [camera looks at 26,34]
+  [camera flies to 22,30 height 5 over 60]
+  [camera rig off]
   [set Lead's HP to 7]
   [Lead gains 20 attack]
   [set Lead's agility to 99]
