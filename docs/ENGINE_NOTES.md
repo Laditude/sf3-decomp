@@ -625,6 +625,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Screen colour, sprite tints, items to a person, camera speed.** Fades go through 1ST
+  0x060140D0 (fade_start: target r, g, b; 999 in a channel = the base colour at 0x0602194C). Fade in
+  (0x06014260) fades to (999, 999, 999), so a room set to a base colour fades in to it; X022 72 sets the base,
+  x022_begin (every cutscene_begin) and a 1ST init (0x06010B4C) put it back to (0, 0, 0). The SDK's
+  screen_tint sets the base and fades to it with X022 70 (fade_color_ex(mask, frames, r, g, b)): dusk (64, 32, 0)
+  as the first step of a start event faded the room in to dusk; night (-64, -64, 32) came back after fade out
+  and fade in, and stayed after the event ended. The fade wait (1ST 0x06014090) gives up after 300 frames.
+  X022 47 actor_tint(a, 0) **adds** an actor to the 32-entry gouraud table that X022 46 sets up (actor ids at
+  0x06077540) and actor_tint(a, 1, c0, c1, c2, c3) sets its corner colours (RGB555, 16 a channel = as it is):
+  0x2108 dark, 0x001E red, 0x7C10 purple showed on the veteran; X022 48 takes every tint off. X022 14
+  give_item_to(item, msg, chr) shows a scene's own message with {unit} (0x12) = chr and {item} (0x14) set,
+  then the jingle, and closes the window itself when the message ends with code 0x1E. A message ending with
+  0x02 waits for a button even in X003 14 msg_window (the game's window-only messages end with 0x1E or 0x06).
+  X022 51 camera_set_speed(2.0, 1.0) moved a camera_move glide about 1 map unit a frame, (16.0, 8.0) about 7.
+  `scenes/test_colour`, `scenes/test_story`.
 - (Beetle, 19 Oct 2026) **Captions, message values, portraits.** X003 14 msg_window(msg, x, y, flags) with
   flag bit 7 clear puts the window's centre at (x, y): (160, 36) top, (160, 188) bottom, (160, 112) centre; bit 0
   waits until the text is typed; the window stays until X003 39 (windows_close_all). X003 22 / 23

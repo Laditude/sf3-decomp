@@ -10,7 +10,9 @@ Already covered: messages (speakers, offstage, sides, face numbers, pages, pause
 facing, nods, head shakes, hops, jolts, emotes, animations, speeds, appear / vanish, the camera (follow, cut,
 glide and timed pans, turns and compass directions, tilt, zoom, shake: build 80), fades to black, the white
 flash, waits, `together:` blocks, flags, Yes/No questions, joins, items, music and sounds, scene changes,
-chests and barrels, map painting, battle placements.
+chests and barrels, map painting, battle placements; and since build 80 cell and battle events, captions,
+values in lines, portraits, screen and sprite tints, counters, force membership, items to a person, gold,
+healing, the room's music and camera speed.
 
 ## 1. Events: where a scene's code runs
 
@@ -26,7 +28,7 @@ chests and barrels, map painting, battle placements.
 |---|---|---|
 | **Movement scripts** | `actor_run_script` 2,523 / 234, with a target 998 / 71, with an argument 692 / 35 | Canned motion: paths of several legs, spins, jumping in place, falling, being thrown, flying. The screenplay has one move at a time. |
 | **Placing a group at once** | `cutscene_start` 409 / 254, `actors_add` 149 / 99 | A new arrangement of everyone for the next shot (a cut), or a group walking in. `appears at` places one person. |
-| **Tints and poses** | `actor_tint` 43 / 8, `tint_begin/end` 10 / 7, `actor_sprite_mode` 163 / 53 | A darkened or coloured sprite (ghosts, shadows, a hit flash); sprite modes (meaning not known yet). |
+| ~~Tints~~ and poses (build 80: `[A tints X]`; sprite modes still to do) | `actor_tint` 43 / 8, `tint_begin/end` 10 / 7, `actor_sprite_mode` 163 / 53 | A darkened or coloured sprite (ghosts, shadows, a hit flash); sprite modes (meaning not known yet). |
 | **Map objects** | `obj_create` 80 / 46, `mapobj_get` 28 / 14, `obj_set_pos3` 64 / 13, `obj_run_script` 62 / 16 | Doors opening, things moving or falling, effects placed on the map. |
 
 ## 3. Messages and portraits
@@ -42,22 +44,22 @@ chests and barrels, map painting, battle placements.
 | Missing | In the game | What it's for |
 |---|---|---|
 | **The camera rig** (an eye and a target moved separately) | `camrig_bind` 330 / 136, `camrig_start` 193 / 130 | Battle intros and sweeping shots: the camera flies along while looking at something else. |
-| **Camera speed** | `camera_set_speed` 447 / 148 | Slower or faster follows and glides. |
+| ~~Camera speed~~ (build 80: `[camera speed slow / fast / N]`) | `camera_set_speed` 447 / 148 | Slower or faster follows and glides. |
 
 ## 5. Screen
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| **Colour fades** | `fade_color` 340 / 78, `set_color_base` 42 / 9 | A red flash, dusk, a dream or flashback tint, fading to white. The screenplay fades to black and flashes white only. |
+| ~~Colour fades~~ (build 80: `[screen tint X]`, kept through fades by the base colour) | `fade_color` 340 / 78, `set_color_base` 42 / 9 | A red flash, dusk, a dream or flashback tint, fading to white. The screenplay fades to black and flashes white only. |
 
 ## 6. Story state
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| **Counters and story values** | `flagbyte_set/get` 308 / 62, 207 / 70; `scenario_var_set/get` 261 / 63, 256 / 63 | Counting (how many times, which answer), story stages beyond on/off flags. |
-| **Who is in the force** | `force_nibble_get` 304 / 71, `force_nibble_set` 77 / 29, `force_list` 146 / 47 | "If Kate is with us", someone leaving or going to the reserve. |
-| **Items to a person, the depot, gold** | `give_item_to` 34 / 12, `depot_add` 91 / 57, `remove_item` 25 / 13 | "Grace finds the Ring", items sent to storage when bags are full, taking an item away. `give` puts an item with whoever has room. |
-| **Healing, music back** | `force_heal` 83 / 23, `play_scene_music` 47 / 40 | Everyone healed after a battle; the room's own music back after a song. |
+| ~~Counters~~ and story values (build 80: `counter C = F`, `[add 1 to C]`, `if C is 3:`; scenario_var as `$` C) | `flagbyte_set/get` 308 / 62, 207 / 70; `scenario_var_set/get` 261 / 63, 256 / 63 | Counting (how many times, which answer), story stages beyond on/off flags. |
+| ~~Who is in the force~~ (build 80: `if A is in the force:` / `in the reserve`, `[A leaves the force]`) | `force_nibble_get` 304 / 71, `force_nibble_set` 77 / 29, `force_list` 146 / 47 | "If Kate is with us", someone leaving or going to the reserve. |
+| ~~Items to a person, the depot, gold~~ (build 80: `[give X to A]`, `[take X from A]`, `[send X to storage]`, `if A has X:`, `[give N gold]`) | `give_item_to` 34 / 12, `depot_add` 91 / 57, `remove_item` 25 / 13 | "Grace finds the Ring", items sent to storage when bags are full, taking an item away. `give` puts an item with whoever has room. |
+| ~~Healing, music back~~ (build 80: `[heal the force]`, `[room music]`) | `force_heal` 83 / 23, `play_scene_music` 47 / 40 | Everyone healed after a battle; the room's own music back after a song. |
 
 ## 7. Scene kinds the editor doesn't make
 
@@ -71,6 +73,6 @@ a new one.
 2. ~~Battle events~~: done in build 80 (start, reactions, victory and defeat); reinforcements and changing units still to do.
 3. ~~Names, items and numbers in lines; captions; portraits without a message~~: done in build 80.
 4. Movement scripts and group placement.
-5. Colour fades and tints.
-6. Counters, force membership, items to a person.
-7. The camera rig and camera speed.
+5. ~~Colour fades and tints~~: done in build 80.
+6. ~~Counters, force membership, items to a person~~: done in build 80.
+7. The camera rig (camera speed done in build 80).

@@ -121,6 +121,26 @@ static inline void fade_in(void)  { CALL2(0x06014260, FADE_LAYERS, FADE_FRAMES);
 static inline void fade_out(void) { CALL2(0x0601423C, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
 static inline void screen_flash(int speed) { CALL1(X022(73), speed); }
 static inline void flash_wait(void)        { CALL0(X022(74)); }
+/* the screen's colour: an offset added to every colour, -255..255 a channel ((0, 0, 0) as it is, (255, 255, 255)
+ * white, (-64, -64, -64) darker). The fade-ins (fade_in, the engine's own) go to the base colour (X022 72), which
+ * every cutscene_begin sets back to (0, 0, 0); screen_tint sets the base too, so a fade out and in comes back to the
+ * tint. It fades over `frames` (0: the game's fade length, FADE_FRAMES) with X022 70 and waits */
+static inline void screen_tint_base(int r, int g, int b) { ((void (*)(s32, s32, s32))X022(72))(r, g, b); }
+static inline void screen_tint(int r, int g, int b, int frames)
+{
+    screen_tint_base(r, g, b);
+    ((void (*)(u32, s32, s32, s32, s32))X022(70))(FADE_LAYERS, frames ? frames : FADE_FRAMES, r, g, b);
+    CALL0(0x06014090);
+}
+/* sprite tints (X022 46-48): an actor's sprite drawn with four corner colours (RGB555, bits 0-4 red, 5-9 green,
+ * 10-14 blue; 16 a channel = as it is: 0x4210 normal, 0x2108 darker, 0 black). tint_begin sets up the table (32
+ * actors at most), actor_tint(a, 0, ...) adds an actor (as it is), actor_tint(a, 1, c0, c1, c2, c3) sets its
+ * colours, tint_end takes every tint off and frees the table */
+static inline void tint_begin(void) { CALL0(X022(46)); }
+static inline void tint_end(void)   { CALL0(X022(48)); }
+static inline void actor_tint(int a, int on, u32 c0, u32 c1, u32 c2, u32 c3)
+{ ((void (*)(s32, s32, u32, u32, u32, u32))X022(47))(a, on, c0, c1, c2, c3); }
+#define TINTED ((volatile s16 *)0x06077540)        /* the tinted actors (32, -1 = free) once tint_begin ran */
 
 /* ---- camera ---------------------------------------------------------------------------------- */
 static inline void camera_follow(int a, int smooth) { CALL2(X022(49), a, smooth); }   /* smooth 0 snaps */
@@ -163,6 +183,24 @@ static inline void sound(int id)       { CALL1(0x060128E8, id); }   /* <= 0xFF m
 static inline void join_force(int chr) { CALL2(X022(11), chr, 0); }
 /* give an item to the force with "{leader} receives the {item}"; returns the receiver or -1 */
 static inline int give_item(int item)  { return CALLR2(X022(13), item, 0); }
+/* an item into a character's bag (X022 14) with message `msg` (0: "{chr} finds the {item}"; -1 none; else a message
+ * of the scene's, shown with {unit} = chr and {item} set, codes 0x12 and 0x14) and the jingle; -1 if the bag is full */
+static inline int give_item_to(int item, s32 msg, int chr) { return ((s32 (*)(s32, s32, s32))X022(14))(item, msg, chr); }
+static inline void depot_add(int item)  { CALL1(X002(73), item); }        /* one more in the force's storage */
+/* take bag slot `slot` (0-3) away: the bag closes up, the stats are recomputed (X002 46) */
+static inline void remove_item(int chr, int slot) { CALL2(X002(46), chr, slot); }
+/* HP and MP back to full and statuses cleared for the force (-1) or one entry of its list; the fallen stay down (X002 65) */
+static inline int  force_heal(int index) { return CALLR1(X002(65), index); }
+/* the room's own music again (X002 3: the scene table's song) */
+static inline void play_scene_music(void) { CALL0(X002(3)); }
+/* a character's force value (X002 21 with 4 x id; the cart keeps 60-126): bits 0-2 the force (1 Synbios's,
+ * 2 Medion's, 3 Julian's, 4 a fourth group; 0 none), bit 3 the reserve */
+static inline int force_of(int chr) { return CALLR1(X002(21), 4 * chr); }
+/* in the force being played (GAME_STATE +0x102), the reserve included */
+static inline int in_force(int chr) { int f = force_of(chr) & 7; return f && f == (GAME_STATE[0x102] & 7); }
+/* byte variables: the eight flags from `id` (a multiple of 8) as a number 0-255 (X002 16 / 17) */
+static inline int  flagbyte_get(int id)        { return CALLR1(X002(16), id) & 0xFF; }
+static inline void flagbyte_set(int id, int v) { CALL2(X002(17), id, v & 0xFF); }
 
 /* ---- unit records ---------------------------------------------------------------------------- */
 /* record of a character (0-59, SF3X 60-126) or a battle monster (0x80-0xBB, kept until the next

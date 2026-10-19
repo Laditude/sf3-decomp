@@ -329,7 +329,7 @@ function sceneActorIds() {
 }
 
 function initState() {
-  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, chr: {}, face: {}, cam: null, fade: 0, fx: {} };
+  const st = { pos: {}, vis: {}, ang: {}, label: {}, kind: {}, chr: {}, face: {}, cam: null, fade: 0, fx: {}, tint: [0, 0, 0], tints: {} };
   for (const a of S.base.actors) {
     const k = 'A:' + a.id;
     st.pos[k] = { x: a.x, z: a.z }; st.ang[k] = a.angle; st.vis[k] = a.x < 1000; st.label[k] = a.label; st.kind[k] = 'base';
@@ -539,6 +539,9 @@ function schedule(evName) {
       case 'camera_shake': return push(s, t, 0, 'Camera');
       case 'fade_in': st.fade = 0; return push(s, t, s.frames, 'Other', { fade: [1, 0] });
       case 'fade_out': st.fade = 1; return push(s, t, s.frames, 'Other', { fade: [0, 1] });
+      case 'screen_tint': { const from = st.tint; st.tint = s.rgb; return push(s, t, s.frames, 'Other', { rgb: [from, s.rgb] }); }
+      case 'tint': return push(s, t, 0, lane, { key: a });
+      case 'give_to': return push(s, t, s.frames, 'Talk', { key: a });
       default: return push(s, t, s.frames || 0, a ? lane : 'Other', { key: a });
     }
   }
@@ -576,6 +579,11 @@ function stateAt(T) {
       case 'camera_tilt': st.cam = Object.assign({}, st.cam, { pitch: it.pitch[0] + (it.pitch[1] - it.pitch[0]) * p }); break;
       case 'camera_zoom': st.cam = Object.assign({}, st.cam, { dist: it.dist[0] + (it.dist[1] - it.dist[0]) * p }); break;
       case 'fade_in': case 'fade_out': st.fade = it.fade[0] + (it.fade[1] - it.fade[0]) * p; break;
+      case 'screen_tint': st.tint = it.rgb[0].map((v, i) => v + (it.rgb[1][i] - v) * p); break;
+      case 'tint': if (k) st.tints[k] = s.color; break;
+      case 'give_to':                      // the game's window: "{name} receives the {item}."
+        if (T < it.t1) dlg = { s: { who: null, shown: [`{${s.a && s.a.kind === 'leader' ? 'leader' : (s.a ? s.a.name : 'leader')}} receives the ${s.item_name}.`] }, p };
+        break;
       default: break;
     }
   }
@@ -750,6 +758,11 @@ function drawMap() {
       c.drawImage(pim, 8, 2, 48, 48, sx - rr, sy - rr, rr * 2, rr * 2); c.restore();
       c.strokeStyle = col; c.lineWidth = sel ? 3 : 2; c.beginPath(); c.arc(sx, sy, rr, 0, 7); c.stroke();
     }
+    const tc = st.tints[k];                   // [A tints X]: the sprite's colour as a wash (RGB555, 16 a channel = as it is)
+    if (tc != null && tc !== 0x4210) {
+      const ch = (v) => Math.min(255, Math.round(((v & 31) / 31) * 255));
+      c.fillStyle = `rgba(${ch(tc)},${ch(tc >> 5)},${ch(tc >> 10)},.6)`; c.beginPath(); c.arc(sx, sy, rr - 1, 0, 7); c.fill();
+    }
     // facing
     const a = ((st.ang[k] || 0) / 65536) * 2 * Math.PI;
     const tip = cellScreen(st.pos[k].x + Math.sin(a) * 0.6, st.pos[k].z + Math.cos(a) * 0.6);
@@ -770,6 +783,13 @@ function drawMap() {
     const [ax, ay] = cellScreen(drag.cam[0], drag.cam[1]), [bx, by] = cellScreen(drag.cur[0], drag.cur[1]);
     c.strokeStyle = '#8fd8ff'; c.lineWidth = 3; c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke();
     c.fillStyle = '#8fd8ff'; c.beginPath(); c.arc(ax, ay, 5, 0, 7); c.fill();
+  }
+  if (st.tint.some((v) => Math.abs(v) > 0.5)) {      // [screen tint X]: the offset, darkening by multiply, brightening added
+    const [r, g, b] = st.tint.map(Math.round);
+    c.save();
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgb(${255 + Math.min(0, r)},${255 + Math.min(0, g)},${255 + Math.min(0, b)})`; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'lighter'; c.fillStyle = `rgb(${Math.max(0, r)},${Math.max(0, g)},${Math.max(0, b)})`; c.fillRect(0, 0, W, H);
+    c.restore();
   }
   if (st.fade > 0) { c.fillStyle = `rgba(0,0,0,${st.fade * 0.85})`; c.fillRect(0, 0, W, H); }
   drawMinimap(c, W, H);
@@ -2313,11 +2333,17 @@ $('helpOut').innerHTML = `
 <tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>
 <tr><td><code>[camera tilts down 10]</code> <code>[camera zooms to 10 over 40]</code> <code>[camera shakes]</code> <code>[camera stops shaking]</code></td><td>steeper or flatter; nearer or farther (cells; 16 is normal); shake. The <b>Camera</b> button (map bar) writes these from the map; the "camera" layer shows the view</td></tr>
 <tr><td><code>[wait 30]</code> <code>[fade in]</code> <code>[fade out]</code> <code>[flash]</code> <code>[music 12]</code> <code>[sound 0x20C]</code></td><td>frames at 60 a second</td></tr>
-<tr><td><code>[Leon joins]</code> <code>[Piper joins at level 5]</code> <code>[give 0x30]</code></td><td>join message and jingle; an item to the force</td></tr>
+<tr><td><code>[screen tint dusk]</code> <code>[screen tint red over 20]</code> <code>[screen tint -64,-64,32]</code> <code>[screen tint normal]</code></td><td>the screen's colour: red, white, black, dark, dim, night, dusk, fire, blue, normal or R,G,B (-255..255 each). It stays, through fades, until changed or a new scene; first in a start event, the room fades in to it</td></tr>
+<tr><td><code>[A tints dark]</code> <code>[A tints red]</code> <code>[A tints 8,8,31]</code> <code>[A tints normal]</code></td><td>a sprite's colour: dark, black, red, blue, green, purple, bright, white, normal or R,G,B (0-31 each, 16 = as it is), until the event ends</td></tr>
+<tr><td><code>[camera speed slow]</code> <code>[camera speed fast]</code> <code>[camera speed 8]</code> <code>[camera speed normal]</code></td><td>how fast the camera follows and glides (the game's value, 2-32: slow 2 is about a cell in 32 frames, fast 16 a cell in 4 or 5)</td></tr>
+<tr><td><code>[Leon joins]</code> <code>[Piper joins at level 5]</code> <code>[Kate leaves the force]</code></td><td>join message and jingle; leaving (no message)</td></tr>
+<tr><td><code>[give Medical Herb]</code> <code>[give Medical Herb to Kate]</code> <code>[take Medical Herb from Kate]</code> <code>[send Medical Herb to storage]</code></td><td>an item (a name or a number): to the force, to one person ("Kate receives the ...", to storage if the bag is full), taken from the bag, into storage</td></tr>
+<tr><td><code>[give 100 gold]</code> <code>[take 50 gold]</code> <code>[heal the force]</code> <code>[room music]</code></td><td>gold; HP and MP back to full (the fallen stay down); the room's own music again</td></tr>
+<tr><td><code>counter Visits = 0xF98</code> <code>[add 1 to Visits]</code> <code>[subtract 1 from Visits]</code> <code>[set Visits to 0]</code></td><td>a counter 0-255 (saved with the game): the 8 flags from a flag id that is a multiple of 8. <code>{number $flagbyte_get(Visits)}</code> shows it in a line</td></tr>
 <tr><td><code>[set flag F]</code> <code>[clear flag F]</code> <code>[go to scene 49 entry 5]</code></td><td>flags; leave for another scene</td></tr>
 </table>
 <h3>Blocks</h3>
-<p><code>together:</code> runs the directions under it at once. <code>if flag F:</code>, <code>if not flag F:</code>, <code>if $ expression:</code> then <code>else:</code>. <code>ask:</code> / <code>ask Veteran:</code> with <code>yes:</code> and <code>no:</code>. <code>stop</code> ends the event; <code>$ code</code> is a line of C (scenes/sdk/sf3.h).</p>
+<p><code>together:</code> runs the directions under it at once. <code>if flag F:</code>, <code>if not flag F:</code>, <code>if Visits is 3:</code> (<code>is not</code>, <code>is at least</code>, <code>is less than</code>, <code>&gt;=</code> ...), <code>if Kate is in the force:</code> (<code>is not in the force</code>, <code>is in the reserve</code>), <code>if Kate has Medical Herb:</code> (<code>does not have</code>: the bag or equipped), <code>if $ expression:</code> then <code>else:</code>. The preview takes the first branch of the ones it can't know. <code>ask:</code> / <code>ask Veteran:</code> with <code>yes:</code> and <code>no:</code>. <code>stop</code> ends the event; <code>$ code</code> is a line of C (scenes/sdk/sf3.h).</p>
 <h3>Preview</h3>
 <p>The timeline and map playback are estimates (walking 16 frames a cell, messages by length); <b>Run in game</b> plays the real thing in the emulator. North is up the map (+z). The camera's view box and the emote icons are still to be checked against the game.</p>`;
 
@@ -2516,7 +2542,8 @@ const ACTS = [
   ['N', '\u2191', 'faces north (up the map)'], ['E', '\u2192', 'faces east'], ['S', '\u2193', 'faces south'], ['W', '\u2190', 'faces west'], null,
   ['nod', '\u2713', 'nods'], ['shake', '\u2717', 'shakes head'], ['hop', '\u2934', 'hops'], ['jump', '\u21C8', 'jumps'], ['jolt', '\u26A1', 'jolts (a start)'],
   ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'],
-  ['portrait', '\u{1F5BC}', 'shows their portrait, no message (on the right; [hide portrait] closes it)'], ['unportrait', '\u2716', 'hides their portrait'], null,
+  ['portrait', '\u{1F5BC}', 'shows their portrait, no message (on the right; [hide portrait] closes it)'], ['unportrait', '\u2716', 'hides their portrait'], ['tint', '\u25d0', 'tints their sprite dark (or red, purple, normal...; until the event ends)'],
+  ['give', '\u{1F381}', 'is given an item ([give Medical Herb to ...])'], null,
 ];
 async function renderActs() {
   const box = $('acts'); box.innerHTML = '';
@@ -2551,6 +2578,7 @@ function act(k, arg) {
     jolt: [`[${n} jolts]`, null], vanish: [`[${n} vanishes]`, null], join: [`[${n} joins]`, null], camera: [`[camera follows ${n}]`, null],
     emote: [`[${n} emotes ${arg}]`, null],
     portrait: [`[show portrait ${n} right]`, null], unportrait: [`[hide portrait ${n}]`, null],
+    tint: [`[${n} tints dark]`, [n.length + 8, n.length + 12]], give: [`[give Medical Herb to ${n}]`, [6, 18]],
   }[k];
   if (!T) return;
   if (k === 'say') {                                   // a line to type: the caret after "Name: "
@@ -2874,7 +2902,7 @@ function snippet(kind) {
     ifflag: [['if flag F:', '  ', 'else:', '  '], [8, 9]],
     ask: [['ask:', '  yes:', `    ${n}: `, '  no:', `    ${n}: `], null],
     join: [`[${n} joins]`, null],
-    give: ['[give 0x00]', [6, 10]],
+    give: ['[give Medical Herb]', [6, 18]],
     flag: ['[set flag F]', [10, 11]],
     goto: ['[go to scene S entry E]', [13, 14]],
   }[kind];

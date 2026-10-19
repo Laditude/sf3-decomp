@@ -7,6 +7,8 @@ sources); the scene editor (tools/editor) shows the same parse as a timeline and
     define F_JOINED = 0xF80          a name for a number (flags, scenes, items): #define in the C
     cast Piper = 77                  a speaker or actor name: a character id (0-126), `actor N` (an
                                      actor id, e.g. a base NPC 61+), or a scene.json actor's name
+    counter Visits = 0xF98           a counter (0-255, saved with the game): the 8 flags from a flag id
+                                     that is a multiple of 8
 
     on enter:                        events: the scene's start event (scene.json on_enter) ...
     talk to Veteran:                 ... talking to a scene.json actor ...
@@ -30,17 +32,20 @@ Event bodies are indented. Statements:
       A new page.                                keep the portrait up.
     Piper (offstage): ...                        options: offstage (window centred, the character's
     Narrator: ...                                portrait; default for characters not on the map),
+                                                 face N, left / right (window side). Narrator: no one.
     Caption (top): Hinsen harbour, at dawn.     a caption: a window of its own, no portrait: top, bottom or
                                                  centre, N frames (120), or "stay" until [close captions]
     Kate: {leader}, take the {item Medical Herb}.  in a line: {leader}, a character's name ({Kate}),
                                                  {item X}, {number X} ({number gold}), {class X}, {spell X},
                                                  {place X} (a name or a number)
-                                                 face N, left / right (window side). Narrator: no one.
     [Veteran walks to 19,40]                     directions, one per line (cells; 12.5 = between)
     together:                                    directions started at once, then waited for
       [Synbios walks to 10,4]
       [Grace walks to 11,4]
     if flag F_JOINED:  /  if not flag F:  /  if $ <C expression>:   ...  else:
+    if Visits is 3:  /  is not 3  /  is at least 3  /  is less than 3  /  >= 3 ...   a counter
+    if Kate is in the force:  /  is not in the force  /  is in the reserve      (the force being played)
+    if Kate has Medical Herb:  /  if Kate does not have Medical Herb:           (in the bag or equipped)
     ask Veteran:                                 Yes/No (the actor nods or shakes its head; default
       yes:                                       the leader)
         ...
@@ -56,8 +61,14 @@ A appears at X,Z; A emotes N or surprise|sword|shield|flag|heart|silence|idea|qu
 camera follows A / snaps to A / pans to X,Z [over N]; camera turns DEG / faces north|east|south|west|DEG
 [over N] (0 looks north, up the map; 90 east); camera tilts up|down DEG [over N]; camera zooms to N [over F]
 (cells from what it looks at; 16 normal); camera shakes [N] / stops shaking; wait N; fade in; fade out; flash;
-music N; sound N; give [item] N; set flag F; clear flag F; go to scene S entry E; complete save (a Gaiden's
-end: the save menu records a COMPLETE save, scenes/banks "complete").
+music N; sound N; room music (the room's own song again); give [item] ITEM (a number or a name); give ITEM to A
+("A receives the ITEM"; to storage when the bag is full); take ITEM from A; send ITEM to storage; give N gold;
+take N gold; A leaves the force; heal the force; set flag F; clear flag F; add N to C / subtract N from C / set C
+to N (a counter); screen tint red|white|black|dark|dim|night|dusk|fire|blue|normal|R,G,B [over N] (the screen's
+colour, -255..255 a channel: it stays, through fades, until changed or a new scene); A tints
+dark|black|red|blue|green|purple|bright|white|normal|R,G,B (the sprite's colour, 0-31 a channel, 16 as it is:
+until the event ends); camera speed slow|normal|fast|N (the game's value, S3 uses 2-32: 2 glides about a cell
+in 32 frames, 16 a cell in 4-5); go to scene S entry E; complete save (a Gaiden's end: the save menu records a COMPLETE save, scenes/banks "complete").
 
 Every event runs in a cutscene (begin/end added). In `on enter`, the scene isn't faded in yet: the
 cutscene starts, with a fade-in, at the first thing shown, so a start event that shows nothing (a
@@ -72,7 +83,21 @@ DIRS = {'north': 0x0000, 'east': 0x4000, 'south': 0x8000, 'west': 0xC000}
 SPEEDS = {'slow': (0x10000, 0x8000), 'normal': (0x20000, 0x10000), 'fast': (0x40000, 0x20000)}
 WALK_FRAMES_PER_CELL = {'walk': 16, 'run': 8}   # editor timeline estimates (speed 2.0 / 4.0 units a frame)
 KEYWORDS = ('if', 'else', 'ask', 'yes', 'no', 'together', 'on', 'talk', 'event', 'define', 'cast', 'call',
-            'stop')
+            'stop', 'counter')
+# [screen tint X]: colour offsets (-255..255 a channel), the game's own where it has them (fade_color in S3's scenes)
+SCREEN_TINTS = {'normal': (0, 0, 0), 'off': (0, 0, 0), 'white': (255, 255, 255), 'black': (-255, -255, -255),
+                'dark': (-64, -64, -64), 'dim': (-32, -32, -16), 'night': (-64, -64, 32), 'dusk': (64, 32, 0),
+                'fire': (128, 32, 0), 'red': (192, 0, 0), 'blue': (-32, -64, 0)}
+# [A tints X]: a sprite's colour (RGB555 gouraud, 16 a channel = as it is), the game's own where it has them (actor_tint)
+ACTOR_TINTS = {'normal': 0x4210, 'off': 0x4210, 'dark': 0x2108, 'black': 0x0000, 'shadow': 0x0000, 'red': 0x001E,
+               'blue': 0x7C00, 'green': 0x03E0, 'purple': 0x7C10, 'bright': 0x6BFF, 'white': 0x7FFF}
+CAMERA_SPEEDS = {'slow': 2.0, 'fast': 16.0}         # the game's speed (S3's scenes: 2-32): 2 moves about 1 map unit a frame, 16 about 7; normal = the cutscene's own
+NEEDS_ITEMS = re.compile(r'\{item\b|\[\s*(?:give|take|send)\b|\b(?:has|have)\b', re.I)
+
+
+def needs_items(text):
+    """the script names items (parse needs items=): {item X}, [give / take / send ...], if A has X"""
+    return bool(NEEDS_ITEMS.search(text or ''))
 
 
 class Ref:
@@ -91,6 +116,7 @@ class Ref:
 class Script:
     def __init__(self):
         self.defines, self.cast, self.events, self.errors, self.warnings = {}, {}, [], [], []
+        self.counters, self.items = {}, {}             # counter names (lower case) -> flag id; item names -> id
 
 
 def num(s, defines):
@@ -112,7 +138,7 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None, item
     script.errors / warnings as (line, message)."""
     sc = Script()
     sc.defines.update(names or {})
-    sc.items = {k.lower(): v for k, v in (items or {}).items()}
+    sc.items.update({k.lower(): v for k, v in (items or {}).items()})
     chars = chars or {}
     sprites = dict(scene_actors) if isinstance(scene_actors, dict) else {a: None for a in scene_actors}
     actors = {a.lower(): a for a in sprites}
@@ -153,6 +179,14 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None, item
             elif reserved(m.group(1)): err(n, f'define {reserved(m.group(1))}: choose another name')
             else: sc.defines[m.group(1)] = v
             i += 1; continue
+        m = re.fullmatch(r'counter\s+([A-Za-z_]\w*)\s*=\s*(\S+)', st)
+        if m:
+            v = num(m.group(2), sc.defines)
+            if v is None or not 0 <= v < 0x1000 or v % 8:
+                err(n, f'counter {m.group(1)}: a flag id that is a multiple of 8 (the counter is the 8 flags from it)')
+            elif reserved(m.group(1)): err(n, f'counter {reserved(m.group(1))}: choose another name')
+            else: sc.defines[m.group(1)] = v; sc.counters[m.group(1).lower()] = v
+            i += 1; continue
         m = re.fullmatch(r"cast\s+([A-Za-z][\w' -]*?)\s*=\s*(actor\s+|unit\s+)?(\S+)", st)
         if m:
             v = num(m.group(3), sc.defines)
@@ -184,7 +218,7 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None, item
                      f'{kind}_{cells[0][0]}_{cells[0][1]}'.replace('-', 'm'))
         if not m:
             err(n, f"expected 'on enter:', 'talk to NAME:', 'event NAME:', 'on step X,Z:', 'examine X,Z:', 'on battle start:', "
-                   f"'after each action:', 'when NAME falls:', 'on victory:', 'on defeat:', define or cast: {st}"); i += 1; continue
+                   f"'after each action:', 'when NAME falls:', 'on victory:', 'on defeat:', define, counter or cast: {st}"); i += 1; continue
         j = i + 1
         while j < len(lines) and (not lines[j][2] or lines[j][1] > 0): j += 1
         events.append((n, m, lines[i + 1:j]))
@@ -251,6 +285,9 @@ def block(lines, _base, sc, ref, err, warn):
         if mu and not m and not mc:
             r_ = ref(mu.group(1), n)
             mc = re.match(r'(.*)', f'unit_hp({r_.c() if r_ else "LEADER"}) {"<=" if mu.group(2).lower() == "dead" else ">"} 0')
+        if not m and not mc:                         # a counter, the force, an item
+            cond = condition(st, n, sc, ref, err)
+            if cond: mc = re.match(r'(.*)', cond)
         if m or mc:
             kids, j = children(i)
             s = {'line': n, 'op': 'if', 'then': block(kids, 0, sc, ref, err, warn), 'else': []}
@@ -350,6 +387,47 @@ def block(lines, _base, sc, ref, err, warn):
     return out
 
 
+COMPARE = {'is': '==', 'is not': '!=', 'is at least': '>=', 'is at most': '<=', 'is more than': '>', 'is less than': '<',
+           '=': '==', '==': '==', '!=': '!=', '>=': '>=', '<=': '<=', '>': '>', '<': '<'}
+
+
+def condition(st, n, sc, ref, err):
+    """an if line about a counter, the force or an item -> a C condition, or None"""
+    m = re.fullmatch(r'if\s+([A-Za-z_]\w*)\s+(is\s+not|is\s+at\s+least|is\s+at\s+most|is\s+more\s+than|is\s+less\s+than|is|'
+                     r'==|!=|>=|<=|=|>|<)\s+(\S+)\s*:', st, re.I)
+    if m and m.group(1).lower() in sc.counters:
+        v = num(m.group(3), sc.defines)
+        if v is None: err(n, f'not a number: {m.group(3)}'); v = 0
+        return f'flagbyte_get(0x{sc.counters[m.group(1).lower()]:X}) {COMPARE[re.sub(r"\s+", " ", m.group(2).lower())]} {v}'
+    m = re.fullmatch(r'if\s+(.+?)\s+is\s+(not\s+)?in\s+the\s+(force|reserve)\s*:', st, re.I)
+    if m:
+        c = char_c(ref(m.group(1), n), n, err)
+        test = f'in_force({c})' if m.group(3).lower() == 'force' else f'(force_of({c}) & 8)'
+        return ('!' if m.group(2) else '') + test
+    m = re.fullmatch(r"if\s+(.+?)\s+(has|does\s+not\s+have|doesn't\s+have)\s+(?:the\s+|an?\s+)?(.+?)\s*:", st, re.I)
+    if m:
+        c = char_c(ref(m.group(1), n), n, err)
+        return ('' if m.group(2).lower() == 'has' else '!') + f'sp_has({c}, 0x{item_id(m.group(3), n, sc, err):X})'
+    return None
+
+
+def char_c(r, n, err):
+    """a character's C id for the force, items and gifts: a character, the leader, an actor showing a character"""
+    if r is None: return 'LEADER'
+    if r.kind in ('char', 'leader', 'actor'): return r.c()
+    if r.kind == 'scene' and r.sprite is not None and r.sprite <= 59: return str(r.sprite)
+    err(n, f"{r.name} isn't a character (a room person can't be in the force or carry items)")
+    return 'LEADER'
+
+
+def item_id(v, n, sc, err):
+    v = v.strip()
+    x = num(v, sc.defines)
+    if x is None: x = sc.items.get(v.lower())
+    if x is None or not 0 < x < 0x200: err(n, f'not an item: {v} (an item number, a define or an item name)'); return 0
+    return x
+
+
 ARG_TYPES = {'item': (2, 0x14), 'class': (3, 0x13), 'spell': (4, 0x15), 'number': (5, 0x16), 'place': (6, 0x17)}
 
 
@@ -389,7 +467,9 @@ def fill(lines, n, sc, ref, err):
 # the emote balloons (X022 slot 95, icons 0-11; 12-15 repeat 0), seen in the game (scenes/test_emotes, 18 Oct 2026)
 EMOTES = {'surprise': 0, '!': 0, 'sword': 1, 'shield': 2, 'flag': 3, 'heart': 4, 'love': 4, 'silence': 5, '...': 5,
           'idea': 6, 'bulb': 6, 'question': 7, '?': 7, 'sweat': 8, 'drop': 8, 'anger': 9, 'angry': 10, 'blush': 11}
-QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out', 'battle_end'}   # not shown: no cutscene start
+QUIET = {'if', 'c', 'call', 'stop', 'flag', 'goto', 'wait', 'sound', 'fade_out', 'battle_end', 'counter', 'gold', 'take',
+         'depot', 'heal', 'leave', 'room_music', 'camera_speed'}   # not shown: no cutscene start
+X022_QUIET = {'wait', 'camera_speed'}             # quiet but X022's: in battles only inside a cutscene
 ASYNC = {'walk', 'walk_by', 'walk_up', 'camera_pan', 'camera_turn', 'camera_face', 'camera_tilt', 'emote', 'jolt', 'hop',
          'nod', 'shake', 'vanish', 'wait'}
 XZ = r'(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)'
@@ -403,6 +483,58 @@ def direction(d, n, sc, ref, err):
         r = num(v, sc.defines)
         if r is None: err(n, f'not a {what}: {v}')
         return r
+    OVER = r'(?:\s+over\s+(\d+))?'
+    def item(v): return item_id(v, n, sc, err)
+    def char(v): return char_c(ref(v, n), n, err)
+    # ---- the screen's and a sprite's colour
+    m = re.fullmatch(r'screen\s+(?:tints?\s+|turns\s+)?(.+?)' + OVER, d, re.I)
+    if m:
+        v = m.group(1).strip().lower()
+        rgb = SCREEN_TINTS.get(v)
+        mm = re.fullmatch(r'(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)', v)
+        if rgb is None and mm: rgb = tuple(int(x) for x in mm.groups())
+        if rgb is None or any(not -255 <= c <= 255 for c in rgb):
+            err(n, f'screen tint {v}: ' + ', '.join(SCREEN_TINTS) + ' or R,G,B (-255..255 each)'); rgb = (0, 0, 0)
+        return dict(s, op='screen_tint', rgb=list(rgb), frames=int(m.group(2)) if m.group(2) else 0)
+    m = re.fullmatch(r'(.+?)\s+(?:tints|tint|is\s+tinted)\s+(.+)', d, re.I)
+    if m and not low.startswith('screen'):
+        v = m.group(2).strip().lower()
+        c = ACTOR_TINTS.get(v)
+        mm = re.fullmatch(r'(\d+)\s*,\s*(\d+)\s*,\s*(\d+)', v)
+        if c is None and mm and all(int(x) <= 31 for x in mm.groups()):
+            r_, g_, b_ = (int(x) for x in mm.groups()); c = b_ << 10 | g_ << 5 | r_
+        if c is None and re.fullmatch(r'0x[0-9a-f]{1,4}', v) and int(v, 16) < 0x8000: c = int(v, 16)
+        if c is None: err(n, f'tints {v}: ' + ', '.join(ACTOR_TINTS) + ', R,G,B (0-31 each, 16 = as it is) or an RGB555 number'); c = 0x4210
+        return dict(s, op='tint', a=ref(m.group(1), n), color=c)
+    m = re.fullmatch(r'camera\s+speed\s+(slow|normal|fast|\d+(?:\.\d+)?)', d, re.I)
+    if m:
+        v = m.group(1).lower()
+        return dict(s, op='camera_speed', speed=None if v == 'normal' else CAMERA_SPEEDS.get(v) or float(v))
+    # ---- story state: counters, gold, items, the force
+    m = re.fullmatch(r'(add|subtract)\s+(\S+)\s+(?:to|from)\s+([A-Za-z_]\w*)', d, re.I)
+    if m and m.group(3).lower() in sc.counters:
+        v = nm(m.group(2)) or 0
+        return dict(s, op='counter', flag=sc.counters[m.group(3).lower()], name=m.group(3), add=v if m.group(1).lower() == 'add' else -v)
+    m = re.fullmatch(r'set\s+([A-Za-z_]\w*)\s+to\s+(\S+)', d, re.I)
+    if m and m.group(1).lower() in sc.counters:
+        v = nm(m.group(2)) or 0
+        if not 0 <= v <= 255: err(n, f'a counter holds 0..255, not {v}')
+        return dict(s, op='counter', flag=sc.counters[m.group(1).lower()], name=m.group(1), value=v & 0xFF)
+    m = re.fullmatch(r'(give|take)\s+(\S+)\s+gold', d, re.I)
+    if m:
+        v = nm(m.group(2)) or 0
+        return dict(s, op='gold', add=v if m.group(1).lower() == 'give' else -v)
+    m = re.fullmatch(r'give\s+(?:item\s+)?(.+?)\s+to\s+(.+)', d, re.I)
+    if m: return dict(s, op='give_to', item=item(m.group(1)), item_name=m.group(1).strip(), a=ref(m.group(2), n), chr=char(m.group(2)))
+    m = re.fullmatch(r'take\s+(?:item\s+)?(.+?)\s+from\s+(.+)', d, re.I)
+    if m: return dict(s, op='take', item=item(m.group(1)), item_name=m.group(1).strip(), a=ref(m.group(2), n), chr=char(m.group(2)))
+    m = re.fullmatch(r'send\s+(?:item\s+)?(.+?)\s+to\s+(?:the\s+)?(?:storage|depot)', d, re.I)
+    if m: return dict(s, op='depot', item=item(m.group(1)), item_name=m.group(1).strip())
+    m = re.fullmatch(r'(.+?)\s+(?:leaves|leave)\s+the\s+force', d, re.I)
+    if m: return dict(s, op='leave', a=ref(m.group(1), n), chr=char(m.group(1)))
+    if re.fullmatch(r'heal\s+(?:the\s+)?force', d, re.I): return dict(s, op='heal')
+    if re.fullmatch(r'(?:room|scene)\s+music|music\s+back', d, re.I): return dict(s, op='room_music')
+    # ---- people
     m = re.fullmatch(r'(.+?)\s+(walks|walk|runs|run)\s+to\s+' + XZ, d, re.I)
     if m:
         return dict(s, op='walk', a=ref(m.group(1), n), run=m.group(2).lower().startswith('run'),
@@ -456,7 +588,6 @@ def direction(d, n, sc, ref, err):
     if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=1)
     m = re.fullmatch(r'camera\s+snaps\s+to\s+(.+)', d, re.I)
     if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=0)
-    OVER = r'(?:\s+over\s+(\d+))?'
     m = re.fullmatch(r'camera\s+pans\s+to\s+' + XZ + OVER, d, re.I)
     if m: return dict(s, op='camera_pan', x=float(m.group(1)), z=float(m.group(2)), over=int(m.group(3)) if m.group(3) else None)
     m = re.fullmatch(r'camera\s+turns\s+(-?\d+)' + OVER, d, re.I)
@@ -491,8 +622,8 @@ def direction(d, n, sc, ref, err):
     if low == 'complete save': return dict(s, op='complete_save')
     m = re.fullmatch(r'(music|sound)\s+(\S+)', d, re.I)
     if m: return dict(s, op='sound', id=nm(m.group(2)), music=m.group(1).lower() == 'music')
-    m = re.fullmatch(r'give\s+(?:item\s+)?(\S+)', d, re.I)
-    if m: return dict(s, op='give', item=nm(m.group(1), 'item id'))
+    m = re.fullmatch(r'give\s+(?:item\s+)?(.+)', d, re.I)
+    if m: return dict(s, op='give', item=item(m.group(1)), item_name=m.group(1).strip())
     m = re.fullmatch(r'(set|clear)\s+flag\s+(\S+)', d, re.I)
     if m: return dict(s, op='flag', set=m.group(1).lower() == 'set', flag=nm(m.group(2), 'flag'), flag_name=m.group(2))
     m = re.fullmatch(r'go\s+to\s+scene\s+(\S+)\s+entry\s+(\S+)', d, re.I)
@@ -541,6 +672,44 @@ static void sp_say_char(int c, u32 first, int n)
 {
     if (c == LEADER) say_lines(LEADER, first, n);
     else say_face_lines(NOBODY, char_face(c), first, n);
+}
+/* [A tints X]: the table set up once an event (the event's end takes the tints off), A added once */
+static void sp_tint(int *cs, int a, u32 c)
+{
+    int i;
+    if (!(*cs & 2)) { tint_begin(); *cs |= 2; }
+    for (i = 0; i < 32 && TINTED[i] != a; i++) ;
+    if (i == 32) actor_tint(a, 0, 0, 0, 0, 0);
+    actor_tint(a, 1, c, c, c, c);
+}
+static void sp_count(int id, int d)                         /* a counter up or down, kept to 0..255 */
+{
+    int v = flagbyte_get(id) + d;
+    flagbyte_set(id, v < 0 ? 0 : v > 255 ? 255 : v);
+}
+static void sp_gold(int d) { s32 g = GOLD + d; GOLD = g < 0 ? 0 : g > 999999 ? 999999 : g; }
+static int sp_word(u8 *r, int o) { return (r[o] << 8 | r[o + 1]) & 0x1FF; }   /* an item word's item */
+static int sp_slot(int c, int item)                         /* the bag slot holding the item, or -1 */
+{
+    u8 *r = unit(c);
+    int i;
+    if (r) for (i = 0; i < 4; i++) if (sp_word(r, 0x30 + 2 * i) == item) return i;
+    return -1;
+}
+static int sp_has(int c, int item)                          /* in the bag or equipped */
+{
+    u8 *r = unit(c);
+    return r && (sp_slot(c, item) >= 0 || sp_word(r, 0x2C) == item || sp_word(r, 0x2E) == item);
+}
+static void sp_take(int c, int item) { int i = sp_slot(c, item); if (i >= 0) remove_item(c, i); }
+/* [give ITEM to A]: "A receives the ITEM" (msg) into A's bag, or "...goes to storage" (full) when it is full */
+static void sp_give_to(int c, int item, u32 msg, u32 full)
+{
+    if (give_item_to(item, msg, c) >= 0) return;
+    depot_add(item);
+    msg_args_clear(); msg_arg_set(c, 1); msg_arg_set(item, 2);
+    sound(0x108);
+    MSG = full; say(NOBODY);
 }
 /* walk up to b: stop one cell short, on a's side of b along the longer axis */
 static void sp_walk_up(int a, int b, int run)
@@ -596,6 +765,8 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
     if battle: out.append('extern s32 sp_battle_result;            /* [the battle is won / lost]: the slot returns it */')
     out += [f'static void {e["name"]}_body(int *cs);' for e in sc.events]
 
+    gifts = {}                                       # [give X to A]'s messages
+
     def emit(steps, ev, depth, started):
         """started: the cutscene has certainly begun on this path (on enter starts it lazily)"""
         pad = '    ' * depth
@@ -604,8 +775,11 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
             s = steps[k]
             out.append(f'#line {s["line"]} "{path}"')
             op = s['op']
-            vis = ('' if ev['kind'] not in LAZY or started or op in (QUIET - {'wait'} if battle else QUIET) else   # battles: X022 (waits) only in a cutscene
-                   f'{pad}if (!*cs) {{ *cs = 1; ' + ('fade_in(); ' if ev['kind'] == 'on_enter' else '') + 'cutscene_begin(); }')
+            fade = ''
+            if ev['kind'] == 'on_enter':             # the start event fades the room in; to a tint if that comes first
+                fade = (f'screen_tint_base({", ".join(map(str, s["rgb"]))}); ' if op == 'screen_tint' else '') + 'fade_in(); '
+            vis = ('' if ev['kind'] not in LAZY or started or op in (QUIET - X022_QUIET if battle else QUIET) else   # battles: X022 only in a cutscene
+                   f'{pad}if (!(*cs & 1)) {{ *cs |= 1; ' + fade + 'cutscene_begin(); }')
             if vis: started = True
             if op == 'say':
                 # a run of messages by one speaker with the same options keeps the portrait up
@@ -617,7 +791,8 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
                 first = None
                 for t in run:
                     lab = f'{msg_prefix}_{ev["name"]}_{len(msgs)}'
-                    msgs.append((lab, t['text']))
+                    # a caption ends with code 0x1E (as the game's own window messages): typed, no wait for a button
+                    msgs.append((lab, t['text'][:-1] + [t['text'][-1] + '{001E}'] if t.get('caption') and t['text'] else t['text']))
                     first = first or lab
                 if vis: out.append(vis)
                 if s.get('args'):                          # the message's values, by type (X003 22 / 23)
@@ -657,8 +832,15 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
             elif op == 'stop': out.append(f'{pad}return;')
             elif op in ('flag', 'goto', 'wait', 'sound'):
                 out.extend([pad + l for l in start(s) + finish(s)])
-            elif op == 'fade_in' and ev['kind'] == 'on_enter':
+            elif op == 'give_to':                    # its two messages, once a script
+                if not gifts:
+                    for k_, t_ in (('give', ['{0012} receives the {0014}.{001E}']),
+                                   ('give_full', ["{0012}'s hands are full.", 'The {0014} goes to storage.'])):
+                        gifts[k_] = f'{msg_prefix}_{k_}'; msgs.append((gifts[k_], t_))
                 if vis: out.append(vis)
+                out.append(f'{pad}sp_give_to({s["chr"]}, 0x{s["item"]:X}, MSG_{gifts["give"]}, MSG_{gifts["give_full"]});')
+            elif op == 'fade_in' and ev['kind'] == 'on_enter' and vis:   # the start's own fade-in (later ones fade in)
+                out.append(vis)
             else:
                 if vis: out.append(vis)
                 out.extend([pad + l for l in start(s) + finish(s)])
@@ -668,10 +850,11 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
         out.append(f'\nstatic void {e["name"]}_body(int *cs)\n{{\n    (void)cs;')
         emit(e['body'], e, 1, e['kind'] not in LAZY)
         out.append('}')
+        # cs: bit 0 the cutscene has begun, bit 1 sprite tints are up (taken off at the end)
         if e['kind'] in LAZY:
-            out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs); if (cs) cutscene_end(); }}')
+            out.append(f'void {e["name"]}(void) {{ int cs = 0; {e["name"]}_body(&cs); if (cs & 2) tint_end(); if (cs & 1) cutscene_end(); }}')
         else:
-            out.append(f'void {e["name"]}(void) {{ int cs = 1; cutscene_begin(); {e["name"]}_body(&cs); cutscene_end(); }}')
+            out.append(f'void {e["name"]}(void) {{ int cs = 1; cutscene_begin(); {e["name"]}_body(&cs); if (cs & 2) tint_end(); cutscene_end(); }}')
     return msgs, '\n'.join(out) + '\n'
 
 
@@ -738,6 +921,20 @@ def start(s):
     if op == 'flash': return ['screen_flash(1);']
     if op == 'sound': return [f'sound(0x{s["id"]:X});']
     if op == 'give': return [f'give_item(0x{s["item"]:X});']
+    if op == 'screen_tint': return [f'screen_tint({", ".join(map(str, s["rgb"]))}, {s["frames"]});']
+    if op == 'tint': return [f'sp_tint(cs, {A}, 0x{s["color"]:04X});']
+    if op == 'camera_speed':
+        if s['speed'] is None: return ['camera_reset_speed();']
+        return [f'camera_set_speed(0x{int(s["speed"] * 65536):X}, 0x{int(s["speed"] * 32768):X});']
+    if op == 'counter':
+        if 'value' in s: return [f'flagbyte_set(0x{s["flag"]:X}, {s["value"]});']
+        return [f'sp_count(0x{s["flag"]:X}, {s["add"]});']
+    if op == 'gold': return [f'sp_gold({s["add"]});']
+    if op == 'take': return [f'sp_take({s["chr"]}, 0x{s["item"]:X});']
+    if op == 'depot': return [f'depot_add(0x{s["item"]:X});']
+    if op == 'leave': return [f'ctx_join({s["chr"]}, 0);']
+    if op == 'heal': return ['force_heal(-1);']
+    if op == 'room_music': return ['play_scene_music();']
     if op == 'flag': return [f'flag_{"set" if s["set"] else "clear"}(0x{s["flag"]:X});']
     if op == 'goto': return [f'goto_scene({s["scene"]}, {s["entry"]});']
     if op == 'battle_end': return [f'sp_battle_result = {s["result"]};']
@@ -784,7 +981,8 @@ def estimate(s):
             'camera_face': s.get('frames', 40), 'camera_tilt': s.get('frames', 30), 'camera_zoom': s.get('frames', 30),
             'camera_shake': 0, 'wait': s.get('frames') or 0,
             'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
-            'c': 0, 'call': 0, 'stop': 0}.get(op, 0)
+            'c': 0, 'call': 0, 'stop': 0, 'screen_tint': s.get('frames') or 30, 'tint': 0, 'camera_speed': 0, 'counter': 0,
+            'gold': 0, 'give_to': 100, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0}.get(op, 0)
 
 
 def to_json(sc):
@@ -803,7 +1001,7 @@ def to_json(sc):
                 if k in s: d[k] = steps(s[k])
             res.append(d)
         return res
-    return {'defines': sc.defines, 'cast': {k: v.json() for k, v in sc.cast.items()},
+    return {'defines': sc.defines, 'cast': {k: v.json() for k, v in sc.cast.items()}, 'counters': sc.counters,
             'events': [{'kind': e['kind'], 'name': e['name'], 'line': e['line'], 'cells': e.get('cells'), 'cond': e.get('cond'),
                         'actor': e['actor'].json() if e['actor'] else None, 'body': steps(e['body'])}
                        for e in sc.events],

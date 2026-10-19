@@ -98,7 +98,8 @@ def message_codes(lines):
         if not l.strip(): prev_blank = True; continue
         if text: text += '{0001}' if prev_blank else '{0003}'
         text += l.rstrip(); prev_blank = False
-    return x5lib.text_to_codes(text.replace('{pause}', '{0005}') + '{0002}')
+    if not re.search(r'\{00(0[012]|1[Ee])\}$', text): text += '{0002}'    # wait for a button, close; a caption's 001E: no wait
+    return x5lib.text_to_codes(text.replace('{pause}', '{0005}'))
 
 
 def text_messages(path):
@@ -152,7 +153,7 @@ def compile_script(sdir, cfg, x5):
     import flagindex                               # the bank's named flags (scenes/flags.json)
     text = open(path, encoding='utf-8').read()
     sc = screenplay.parse(text, {a['name']: num(a['sprite']) for a in cfg.get('actors', [])}, character_names(x5),
-                          names=flagindex.names_for(num(cfg.get('bank', 0))), items=item_names() if '{item' in text else None)
+                          names=flagindex.names_for(num(cfg.get('bank', 0))), items=item_names() if screenplay.needs_items(text) else None)
     if sc.errors:
         raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path))
@@ -605,7 +606,7 @@ def battle_script(sdir, cfg, x5, bank):
     if not os.path.exists(path): return None, None, []
     import flagindex
     text = open(path, encoding='utf-8').read()
-    sc = screenplay.parse(text, {}, character_names(x5), names=flagindex.names_for(bank), items=item_names() if '{item' in text else None)
+    sc = screenplay.parse(text, {}, character_names(x5), names=flagindex.names_for(bank), items=item_names() if screenplay.needs_items(text) else None)
     if sc.errors: raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     bad = [e for e in sc.events if e['kind'] not in ('battle_start', 'after_action', 'unit_falls', 'victory', 'defeat', 'event')]
     if bad: raise SystemExit(f'{path}: line {bad[0]["line"]}: a battle takes battle events (on battle start, after each '

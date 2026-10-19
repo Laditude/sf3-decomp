@@ -1,0 +1,35 @@
+# test_story: a counter, the force, items to a person, gold, healing, the camera's speed and the room's music.
+define F_STORY = 0xFB7
+counter Visits = 0xF98
+cast Kate = 40
+
+on enter:
+  [add 1 to Visits]
+  if Visits is 1:
+    Caption (top, 40): First visit.
+  else:
+    Caption (top, 40): Visit {number $flagbyte_get(Visits)}.
+  if not flag F_STORY:
+    if Leader is in the force:
+      Caption (top, 40): The leader is in the force.
+    if Kate is not in the force:
+      Caption (top, 40): Kate is not in the force.
+    [give Medical Herb to Leader]
+    if Leader has Medical Herb:
+      Caption (top, 40): The leader has a Medical Herb.
+    [take Medical Herb from Leader]
+    if Leader does not have Medical Herb:
+      Caption (top, 40): And now does not.
+    [give 100 gold]
+    [heal the force]
+    [camera speed slow]
+    [camera pans to 19,30]
+    Caption (top, 20): Slow pan done.
+    [camera speed fast]
+    [camera pans to 19,40]
+    Caption (top, 20): Fast pan done.
+    [camera speed normal]
+    [music 10]
+    [wait 60]
+    [room music]
+    [set flag F_STORY]
