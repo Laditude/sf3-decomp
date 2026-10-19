@@ -625,6 +625,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Arcs and exact landings.** Adding to y while x and z change (op 22 on fields 5, 6, 7 in
+  one step) doesn't hold: the veteran sank 53 units under the floor. Straight MOVETOs through points of a
+  parabola with field 26 = 0 (height counted) and field 29 = 1 (+0x60: no easing) make a leap, but the last
+  unsmoothed move and a fast vertical move overshoot by about one step (8 units); a SETPOS (op 2) to the exact
+  point after the last WAIT_MOVE fixes it (sp_leap, sp_lift). scenes/test_moves: two leaps of 2 cells rose
+  about 1.4 cells and landed at y 0.
 - (Beetle, 19 Oct 2026) **A monster on the force's side.** Slot +17 side 0 on a monster (scene.json "ally"):
   it deployed with +0x96 = 1 (AI-controlled) and +0x97 = 0, stepped beside an enemy and brought it from 2 HP to
   -19 (test_aibattle 0x83 against 0x84).

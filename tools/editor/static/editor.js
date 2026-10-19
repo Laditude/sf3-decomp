@@ -555,6 +555,11 @@ function schedule(evName) {
         return t;
       }
       case 'gesture': {
+        if (a && s.kind === 'leap') {                   // an arc from where it stands to the cell
+          const from = { ...st.pos[a] }, to = { x: s.x, z: s.z };
+          st.ang[a] = angleTo(from, to); st.pos[a] = to;
+          return push(s, t, s.frames, lane, { key: a, from, to, ang: st.ang[a], alt: [0, 0] });
+        }
         if (a && s.x != null) { st.pos[a] = { x: s.x, z: s.z }; st.vis[a] = true; }
         if (a && s.kind === 'shrink') st.vis[a] = false;
         if (a && s.kind === 'grow') st.vis[a] = true;
@@ -641,6 +646,11 @@ function stateAt(T) {
         break;
       case 'gesture':                                  // a rough picture: turning, size, height
         if (!k) break;
+        if (s.kind === 'leap') {
+          st.pos[k] = { x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }; st.ang[k] = it.ang;
+          st.lift = st.lift || {}; st.lift[k] = 4 * (1 + Math.hypot(it.to.x - it.from.x, it.to.z - it.from.z) / 4) * p * (1 - p);
+          break;
+        }
         if (s.x != null) { st.pos[k] = { x: s.x, z: s.z }; st.vis[k] = true; }
         if (s.kind === 'look') st.ang[k] = (it.ang || 0) + Math.round(Math.sin(p * Math.PI * 2) * 0x2000);
         else if (s.kind === 'spin') st.ang[k] = ((it.ang || 0) + Math.round(p * 0x20000)) & 0xFFFF;
@@ -2549,6 +2559,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A walks along 10,4 12,4 12,8]</code> <code>[A runs along ...]</code></td><td>a path of several legs in one move (it can run with others in <code>together:</code>); with the cursor in the list, double-click the map to add points</td></tr>
 <tr><td><code>[A stands at 10,4 facing north]</code></td><td>placed and turned at once (no turning on screen): several in a row set up a new shot</td></tr>
 <tr><td><code>[A looks around]</code> <code>[A spins]</code> <code>[A shrinks away]</code> <code>[A grows]</code></td><td>S3's own little scripts: a look left and right, two turns, shrinking out of sight (then off the map), growing from nothing</td></tr>
+<tr><td><code>[A leaps to 12,8]</code></td><td>a jump in an arc to the cell (over a gap, onto a crate, in a fight scene)</td></tr>
 <tr><td><code>[A rises 2]</code> <code>[A sinks 1]</code> <code>[A drops in]</code> <code>[A drops in at 12,8]</code></td><td>up or down N cells (flying, floating, sinking); falling from above onto its spot (or a cell)</td></tr>
 <tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
 <tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>

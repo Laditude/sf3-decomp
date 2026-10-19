@@ -18,5 +18,7 @@ on enter:
     [Veteran sinks 1]
     [Veteran lands]
     [Veteran drops in at 19,41]
+    [Veteran leaps to 21,41]
+    [Veteran leaps to 19,41]
     Caption (top, 30): Done.
     [set flag F_MOVES]
