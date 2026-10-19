@@ -28,7 +28,7 @@ unit HP in battle events.
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| ~~Movement scripts~~ (build 80: paths, looks around, spins, shrinks, grows, rises, sinks, lands, drops in, leaps; idle wander / pace / look for room people; being thrown with a spin still to do) | `actor_run_script` 2,523 / 234, with a target 998 / 71, with an argument 692 / 35 | Canned motion: paths of several legs, spins, jumping in place, falling, being thrown, flying. The screenplay has one move at a time. |
+| ~~Movement scripts~~ (build 80: paths, looks around, spins, shrinks, grows, rises, sinks, lands, drops in, leaps; idle wander / pace / look for room people, thrown with a spin) | `actor_run_script` 2,523 / 234, with a target 998 / 71, with an argument 692 / 35 | Canned motion: paths of several legs, spins, jumping in place, falling, being thrown, flying. The screenplay has one move at a time. |
 | ~~Placing a group at once~~ (build 80: `[A stands at X,Z facing DIR]` lines in a row; scene.json actors take a `cond` flag to be there only while it is set or clear) | `cutscene_start` 409 / 254, `actors_add` 149 / 99 | A new arrangement of everyone for the next shot (a cut), or a group walking in. `appears at` places one person. |
 | ~~Tints~~ and poses (build 80: `[A tints X]`; sprite modes still to do) | `actor_tint` 43 / 8, `tint_begin/end` 10 / 7, `actor_sprite_mode` 163 / 53 | A darkened or coloured sprite (ghosts, shadows, a hit flash); sprite modes (meaning not known yet). |
 | **Map objects** | `obj_create` 80 / 46, `mapobj_get` 28 / 14, `obj_set_pos3` 64 / 13, `obj_run_script` 62 / 16 | Doors opening, things moving or falling, effects placed on the map. |

@@ -648,10 +648,11 @@ def direction(d, n, sc, ref, err):
         sc.nscripts += 1
         return dict(s, op='gesture', a=ref(m.group(1), n), kind='rise' if m.group(2).lower().startswith('rise') else 'sink',
                     frames=max(1, int(round(cells * 16))), pid=sc.nscripts)
-    m = re.fullmatch(r'(.+?)\s+(?:leaps|leap|jumps|jump)\s+to\s+' + XZ, d, re.I)
+    m = re.fullmatch(r'(.+?)\s+(leaps|leap|jumps|jump|is\s+thrown|are\s+thrown)\s+to\s+' + XZ, d, re.I)
     if m:
         sc.nscripts += 1
-        return dict(s, op='gesture', a=ref(m.group(1), n), kind='leap', x=float(m.group(2)), z=float(m.group(3)), pid=sc.nscripts)
+        return dict(s, op='gesture', a=ref(m.group(1), n), kind='leap', x=float(m.group(3)), z=float(m.group(4)),
+                    spin='thrown' in m.group(2).lower(), pid=sc.nscripts)
     m = re.fullmatch(r'(.+?)\s+(?:lands|land)', d, re.I)
     if m and not low.startswith('camera'):
         sc.nscripts += 1
@@ -961,7 +962,7 @@ static void sp_gesture(u32 *w, int a, int kind, int n)
 }
 /* [A leaps to X,Z]: an arc to the cell, 8 straight moves through points of a parabola as high as a cell plus a quarter
  * of the distance, height counted (field 26 = 0, as sp_lift), not eased (field 29 = 1), about 16 script steps */
-static void sp_leap(u32 *w, int a, fixed tx, fixed tz)
+static void sp_leap(u32 *w, int a, fixed tx, fixed tz, int spin)
 {
     u8 *o = actor_get(a);
     fixed x0 = *(volatile fixed *)(o + 12), y0 = *(volatile fixed *)(o + 16), z0 = *(volatile fixed *)(o + 20);
@@ -973,6 +974,7 @@ static void sp_leap(u32 *w, int a, fixed tx, fixed tz)
     w[k++] = 21; w[k++] = 26; w[k++] = 0; w[k++] = 21; w[k++] = 29; w[k++] = 1;
     w[k++] = 21; w[k++] = 15; w[k++] = sp; w[k++] = 21; w[k++] = 16; w[k++] = sp;
     for (i = 1; i <= 8; i++) {
+        if (spin) { w[k++] = 22; w[k++] = 3; w[k++] = 0x4000; }   /* thrown: a quarter turn a leg, two turns in all */
         w[k++] = 3; w[k++] = x0 + (dx >> 3) * i; w[k++] = y0 - (h >> 4) * arc[i - 1]; w[k++] = z0 + (dz >> 3) * i; w[k++] = 1;
     }
     w[k++] = 2; w[k++] = tx; w[k++] = y0; w[k++] = tz;          /* landed exactly (the last straight move overshoots) */
@@ -1135,7 +1137,7 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
             if st_['op'] == 'path':
                 pts = ', '.join(f'{fx(x_)}, {fx(z_)}' for x_, z_ in st_['points'])
                 out += [f'static const s32 sp_xz{st_["pid"]}[] = {{ {pts} }};', f'static u32 sp_w{st_["pid"]}[{18 + 5 * len(st_["points"])}];']
-            elif st_['op'] == 'gesture': out.append(f'static u32 sp_w{st_["pid"]}[{80 if st_["kind"] == "leap" else 32}];')
+            elif st_['op'] == 'gesture': out.append(f'static u32 sp_w{st_["pid"]}[{104 if st_["kind"] == "leap" else 32}];')
 
     gifts = {}                                       # [give X to A]'s messages
 
@@ -1280,7 +1282,7 @@ def start(s):
         return c_
     if op == 'path': return [f'sp_path(sp_w{s["pid"]}, {A}, sp_xz{s["pid"]}, {len(s["points"])}, {int(s["run"])});']
     if op == 'gesture':
-        if s['kind'] == 'leap': return [f'sp_leap(sp_w{s["pid"]}, {A}, {fx(s["x"])}, {fx(s["z"])});']
+        if s['kind'] == 'leap': return [f'sp_leap(sp_w{s["pid"]}, {A}, {fx(s["x"])}, {fx(s["z"])}, {int(s.get("spin", False))});']
         c_ = [f'actor_set_pos({A}, {fx(s["x"])}, {fx(s["z"])});'] if 'x' in s else []
         return c_ + [f'sp_gesture(sp_w{s["pid"]}, {A}, {GESTURES[s["kind"]]}, {s.get("frames", 0)});']
     if op == 'emote': return [f'actor_emote({A}, {s["icon"]});']
