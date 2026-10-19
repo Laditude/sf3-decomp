@@ -141,8 +141,8 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   offers: attacks freely (S3's default); holds its place (fights within 2 cells of it, 4 once hurt); guards its
   place (within 4 cells); waits until a hero comes within N cells, then attacks; guards a monster (keeps within
   4 cells of it, attacks freely once it falls); goes to a cell within its move, then attacks; patrols a route (1-3
-  cells, each within a move of the last: there and back until a hero comes within 3 cells of the route; built from
-  S3 303's own chain of two paths, not yet seen walking in Beetle: the test unit fell first). The map shows the
+  cells, each within a move of the last: a point a turn, there and back, until a hero comes within 3 cells of the
+  route; S3 303's own chain of two paths). The map shows the
   selected monster's AI: its reach (a diamond: the game counts steps), the region that wakes it (red), a line
   to where it goes or whom it guards. Game battles (Game scenes) show their monsters' AI in words too.
 - **Allies:** tick "an ally" on a monster's slot: it fights for the force on the AI (side 0, as S3's guests), an

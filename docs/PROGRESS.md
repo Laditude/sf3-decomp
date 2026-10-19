@@ -6,7 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
-| 80 | **Enemy patrols.** AI preset `patrol X,Y [X,Y X,Y]` (two table paths marched in turn, S3 303's chain; a region trigger ends it) and the editor's "patrols a route" with the route drawn. | Built bytes checked (paths and orders as 303's); in Beetle the test unit fell before its first turn, so the walking is not yet seen. |
+| 80 | **Enemy patrols.** AI preset `patrol X,Y [X,Y X,Y]` (two table paths marched in turn, S3 303's chain; a region trigger ends it) and the editor's "patrols a route" with the route drawn. | Beetle (test_aibattle): 0x82 from 30,32 to 33,30 in round 1, 35,28 in round 2 (then orders 1), back toward 33,30 in round 3; with the box, a hero inside switched it to attack (mode 15). |
 | 80 | **Room people's idle behaviour.** scene.json actor "script": still, wander (S3's wanderer), look, pace X,Z (build_scenes idle_script: object scripts in the scene's tables, field 30 = 1 as S3's); editor "idle" choice in the actor inspector. | Beetle: test_moves, a wanderer within ~1.5 cells, a pacer 17 <-> 22, a watcher turning +-45 degrees. |
 | 80 | **Leaps.** `[A leaps to X,Z]` (or `jumps to`): 8 straight moves along a parabola with height counted, an exact landing; height moves (rises, sinks, lands, drops in) end exactly on their point too. The preview draws the arc. | Beetle: test_moves, two 2-cell leaps rose ~1.4 cells and landed at y 0; rise -64, sink -32, landing and drop-in at 0. |
 | 80 | **Allied monsters.** scene.json battle slots / added monsters `"ally": true` (side 0: AI-controlled, fights the enemies, not needed for victory); editor "an ally" box, blue ring on the map (reinforcements: dashed ring). | Beetle: test_aibattle 0x83 as an ally killed enemy 0x84. |
