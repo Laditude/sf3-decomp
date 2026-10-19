@@ -107,6 +107,12 @@ A monster's AI is a small state machine on its slot:
   0x80 and 0x83 to mode 1 once 0x81 or 0x82 has fallen and keeps 0x84 waiting (action 99) while flag 0x11F
   is clear.
 
+Reserves (slot +13 group >= 2) start with unit +0x98 = table | 0x80 and +0x99 = 1 (Beetle, test_aibattle):
+hidden, no turns, not counted for victory. A compiled battle brings one in with `[Name arrives]` (screenplay
+sp_bring_in: +0x98 = the active group as X1BTL303 picks it, +0x99 = 1, +0xA5 = 1, then X007 export 16, the appear
+effect), on its own slot's cell: S3's export 25 needs spawn points, which most battles lack. scene.json slots and
+"add" entries: `"reserve": true` (group 2).
+
 Compiled battles set it per slot: scene.json battle "slots" {"t:s": {"ai": ...}} (and "add" entries): a preset
 (attack, hold = own place F0 1, guard = F0 2, wait N = hold and a region of N cells around it switching to
 mode 1, guard 0x80 = that monster F4 2, go X,Y = march F A 2 to a point within its move) or {"mode", "orders":

@@ -1,0 +1,7 @@
+# test_aibattle: a reserve monster arrives when another falls.
+cast Lead = unit 0x85
+cast Spare = unit 0x81
+
+when Lead falls:
+  Caption (top, 60): Reinforcements!
+  [Spare arrives]

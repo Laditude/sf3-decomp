@@ -549,6 +549,9 @@ def direction(d, n, sc, ref, err):
     if m: return dict(s, op='leave', a=ref(m.group(1), n), chr=char(m.group(1)))
     if re.fullmatch(r'heal\s+(?:the\s+)?force', d, re.I): return dict(s, op='heal')
     if re.fullmatch(r'(?:room|scene)\s+music|music\s+back', d, re.I): return dict(s, op='room_music')
+    # ---- battles: a reserve monster comes in (scene.json slot "reserve")
+    m = re.fullmatch(r'(.+?)\s+(?:arrives|arrive|comes\s+in|come\s+in)', d, re.I)
+    if m and not low.startswith('camera'): return dict(s, op='arrive', a=ref(m.group(1), n))
     # ---- battle AI: a unit's mode (its placement slot's orders 0-3, or 15: attack freely)
     m = re.fullmatch(r'(.+?)\s+(?:attacks|attack)(?:\s+freely)?', d, re.I)
     if m and not low.startswith('camera'): return dict(s, op='ai_mode', a=ref(m.group(1), n), mode=15)
@@ -698,6 +701,18 @@ PRELUDE = r'''
 #define SP_BATTLE 0
 #endif
 static void sp_sync(int a) { if (SP_BATTLE) CALL1(X022(96), a); }   /* battles: the unit's cell from its actor */
+/* battles: a reserve unit (scene.json slot "reserve": group 2, +0x98 = table | 0x80) comes onto the field on its slot's
+ * cell, as X012 export 25 does for S3's reinforcements (+0x98 the active group, +0x99 on the field, +0xA5 waits a
+ * turn), then shows itself (X007 export 16) */
+static void sp_bring_in(int a)
+{
+    u8 *r = unit(a);
+    int g = GAME_STATE[0x101];
+    if (!r || !(r[0x98] & 0x80)) return;                     /* not a waiting reserve (+0x98 has the reserve bit) */
+    if (g == 4) g = GAME_STATE[0x102];
+    r[0x98] = g; r[0x99] = 1; r[0xA5] = 1;
+    unit_appear(a);
+}
 static fixed sp_x(int a) { return *(volatile fixed *)(actor_get(a) + 12); }
 static fixed sp_z(int a) { return *(volatile fixed *)(actor_get(a) + 20); }
 static void sp_walk(int a, fixed x, fixed z, int run)
@@ -1087,6 +1102,7 @@ def start(s):
     if op == 'heal': return ['force_heal(-1);']
     if op == 'room_music': return ['play_scene_music();']
     if op == 'ai_mode': return [f'unit_ai_mode({A}, {s["mode"]});']
+    if op == 'arrive': return [f'sp_bring_in({A});']
     if op == 'flag': return [f'flag_{"set" if s["set"] else "clear"}(0x{s["flag"]:X});']
     if op == 'goto': return [f'goto_scene({s["scene"]}, {s["entry"]});']
     if op == 'battle_end': return [f'sp_battle_result = {s["result"]};']

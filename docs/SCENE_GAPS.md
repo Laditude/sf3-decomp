@@ -18,7 +18,7 @@ healing, the room's music, camera speed, paths, gestures and placing at once.
 
 | Missing | In the game | What it's for |
 |---|---|---|
-| ~~Battle events~~ | of 124 battles: after every action 118, victory 91, before deployment 90, battle init 77, before a unit's turn 71, after deployment 70, egress 69, defeat 67, battle start 17 have code | **Done (build 80):** `on battle start`, `after each action`, `when NAME falls`, `on victory`, `on defeat`, units by `cast NAME = unit N`, `if NAME is dead/alive`, `[the battle is won/lost]`. AI orders per monster (presets in the editor) and `[Boss attacks]` / `[Boss takes orders N]` (build 80). Still to do: reinforcements (showing hidden units), changing a unit's HP and stats (`get_unit_record` 3,620 / 207, `unit_recalc` 133 / 65), a changed victory condition beyond ending the battle from an event. |
+| ~~Battle events~~ | of 124 battles: after every action 118, victory 91, before deployment 90, battle init 77, before a unit's turn 71, after deployment 70, egress 69, defeat 67, battle start 17 have code | **Done (build 80):** `on battle start`, `after each action`, `when NAME falls`, `on victory`, `on defeat`, units by `cast NAME = unit N`, `if NAME is dead/alive`, `[the battle is won/lost]`. AI orders per monster (presets in the editor) and `[Boss attacks]` / `[Boss takes orders N]` (build 80). Reinforcements: `"reserve": true` slots and `[Name arrives]` (build 80). Still to do: changing a unit's HP and stats (`get_unit_record` 3,620 / 207, `unit_recalc` 133 / 65), a changed victory condition beyond ending the battle from an event. |
 | ~~Stepping on a cell~~ | 1,119 handlers | **Done (build 80):** `on step X,Z:`. |
 | ~~Examining a spot~~ | 176 handlers | **Done (build 80):** `examine X,Z:`. |
 

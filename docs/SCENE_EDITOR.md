@@ -135,6 +135,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   4 cells of it, attacks freely once it falls); goes to a cell within its move, then attacks. The map shows the
   selected monster's AI: its reach (a diamond: the game counts steps), the region that wakes it (red), a line
   to where it goes or whom it guards. Game battles (Game scenes) show their monsters' AI in words too.
+- **Reinforcements:** tick "a reinforcement" on a monster's slot: it waits off the field (it doesn't count for
+  victory) until a battle event says `[Spare arrives]` (name it in the script first); it comes in on its own cell
+  and takes turns from then on. The preview keeps it hidden until then.
 - Battle events switch a unit: `[Boss attacks]` (attacks freely from now on), `[Boss takes orders 1]` (its slot's
   orders 0-3). E.g. `when Captain falls:` / `[Guard attacks]`, as S3's 301 does in its own code.
 - scene.json: battle `"slots": {"3:12": {"monster": ..., "ai": "wait 3"}}`; the dict form for anything else
