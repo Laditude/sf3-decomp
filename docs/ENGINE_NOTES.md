@@ -636,6 +636,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   which as VDP1 colour-calculation bits reads replace / gouraud / half-luminance (+28: -1 / 0x1798, likely the
   gouraud table). S3 sets mode 1 on actors around white flashes (X1BORO) and 0 after. Not in the screenplay:
   `[A tints X]` covers recolouring.
+  (Beetle, 19 Oct 2026) Writing 0x42B (VDP1 half-transparency) to the same word in a room (test_colour, the
+  veteran) drew him as before: the room's floor is a VDP2 picture, and VDP1 half-transparency blends only with what
+  VDP1 drew there, so a see-through sprite would need VDP2's sprite colour calculation instead. Not offered.
 - (Beetle, 19 Oct 2026) **The camera rig; camera timing.** X022 61/62/63 (camrig_start / bind / stop) with two
   X005 markers (obj_create(0x10C7, ...): sprite 0xC7 makes kind 4, no sprite; +0x5D = 0 so moves count height):
   camrig_bind(eye, target, 1) started them at the camera's eye and target; the view then aimed from the eye at the
