@@ -87,6 +87,12 @@ async function openScene(name) {
   $('btnAddBarrel').style.display = S.config.battle ? '' : 'none';
   if (!S.items) S.items = await api('/api/items').catch(() => []);
   S.flags = await api('/api/flags/' + S.bank).catch(() => ({ used: {}, next: 0xE00 }));
+  S.assume = {};                                // this scene's assume box and run force as last left (this browser)
+  try {
+    const kept = JSON.parse(localGet('assume.' + name) || 'null');
+    if (kept) { S.assume = kept.a || {}; for (const [f, v] of Object.entries(kept.f || {})) S.flags[f] = v; }
+  } catch (e) { /* none kept */ }
+  if ($('gParty')) $('gParty').value = localGet('party.' + name) || '';
   if (S.config.battle) {                        // a mixed bank's battle: the base battle's slots, the bank's monsters
     S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
     S.bankMons = await api(`/api/mixbank/${S.bank}/report`);
@@ -278,6 +284,11 @@ function runWatch() {
   for (const e of (S.parse && S.parse.events) || []) walk(e.body);
   return out;
 }
+function keepAssume() {                     // the assume box, per scene, in this browser
+  const f = {};
+  for (const [k, v] of Object.entries(S.flags || {})) if (/^\d+$/.test(k)) f[k] = !!v;
+  localSet('assume.' + S.name, JSON.stringify({ a: S.assume || {}, f }));
+}
 function assumeBoxes() {
   const tests = scriptTests();
   const box = $('flagBox'); box.innerHTML = '';
@@ -290,13 +301,13 @@ function assumeBoxes() {
     const l = document.createElement('label');
     if (t.kind === 'counter' || t.kind === 'round') {
       l.innerHTML = `${esc(testLabel(t))} <input type="number" min="0" max="255" style="width:46px" value="${+(k in S.assume ? S.assume[k] : TEST_DEFAULT[t.kind])}">`;
-      l.querySelector('input').onchange = (ev) => { S.assume[k] = +ev.target.value || 0; rebuildSchedule(); };
+      l.querySelector('input').onchange = (ev) => { S.assume[k] = +ev.target.value || 0; keepAssume(); rebuildSchedule(); };
     } else {
       const on = t.kind === 'flag' ? !!S.flags[t.flag] : (k in S.assume ? !!S.assume[k] : TEST_DEFAULT[t.kind]);
       l.innerHTML = `<input type="checkbox" ${on ? 'checked' : ''}> ${esc(testLabel(t))}`;
       l.querySelector('input').onchange = (ev) => {
         if (t.kind === 'flag') S.flags[t.flag] = ev.target.checked; else S.assume[k] = ev.target.checked;
-        rebuildSchedule();
+        keepAssume(); rebuildSchedule();
       };
     }
     box.appendChild(l);
@@ -2623,6 +2634,7 @@ async function pollGame() {
   if (['starting', 'building', 'booting', 'running'].includes(st.status)) S.game.timer = setTimeout(pollGame, st.status === 'running' ? 60 : 700);
 }
 $('gStop').onclick = () => api('/api/run/stop', {});
+$('gParty').onchange = () => localSet('party.' + S.name, $('gParty').value.trim());
 $('gAuto').onchange = (e) => api('/api/run/control', { auto: e.target.checked });
 $('gSpeed').onchange = (e) => api('/api/run/control', { speed: +e.target.value });
 for (const b of document.querySelectorAll('[data-btn]')) b.onclick = () => api('/api/run/control', { button: b.dataset.btn });
