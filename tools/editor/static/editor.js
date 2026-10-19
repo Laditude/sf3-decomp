@@ -185,7 +185,7 @@ async function reparse() {
   }
   S.ev = p.events.find((e) => e.name === keep) ? keep : (p.events[0] || {}).name;
   if (S.ev) ep.value = S.ev;
-  flagBoxes();
+  assumeBoxes();
   const ins = inScene().join(',');                     // the palette's "in this scene" group changed
   if (ins !== S.castShown) { S.castShown = ins; renderCast(); }
   rebuildSchedule();
@@ -200,20 +200,71 @@ function problems() {
   for (const d of box.querySelectorAll('[data-line]')) d.onclick = () => goLine(+d.dataset.line);
 }
 
-function flagBoxes() {
-  const flags = new Map();
+// what the preview assumes for the script's conditions (the timeline bar's "assume" box): flags (S.flags), and
+// S.assume[key] for the rest. A condition's key and its default when nothing is assumed:
+// in the force yes, in the reserve no, has an item no, a unit alive yes, a $ condition yes, a counter 0
+function testKey(t) {
+  return { flag: `flag:${t.flag}`, force: `force:${t.who}`, reserve: `reserve:${t.who}`, has: `has:${t.who}:${t.item}`,
+    alive: `alive:${t.who}`, counter: `counter:${t.flag}`, c: `c:${t.text}` }[t.kind];
+}
+const TEST_DEFAULT = { force: true, reserve: false, has: false, alive: true, c: true, counter: 0 };
+function testLabel(t) {
+  return { flag: `${t.name} set`, force: `${t.name} in the force`, reserve: `${t.name} in the reserve`,
+    has: `${t.name} has ${t.item_name}`, alive: `${t.name} alive`, counter: `${t.name} =`, c: `$ ${t.text}` }[t.kind];
+}
+// the facts at the start of the event, changed by the event's own steps as the preview plays them
+function assumedEnv() {
+  const env = {};
+  for (const [k, v] of Object.entries(S.flags || {})) if (/^\d+$/.test(k)) env['flag:' + k] = !!v;
+  Object.assign(env, S.assume || {});
+  return env;
+}
+function testHolds(t, env) {
+  if (!t) return true;
+  const k = testKey(t); const v = k in env ? env[k] : (t.kind === 'flag' ? false : TEST_DEFAULT[t.kind]);
+  if (t.kind === 'counter') {
+    const n = +v || 0;
+    return { '==': n === t.value, '!=': n !== t.value, '>=': n >= t.value, '<=': n <= t.value, '>': n > t.value, '<': n < t.value }[t.cmp];
+  }
+  return !!v !== !!t.neg;
+}
+function stepChanges(s, env) {              // a step that changes a fact a later condition may ask about
+  const who = (a) => (a ? (a.kind === 'leader' ? 'LEADER' : a.kind === 'scene' && a.sprite != null ? String(a.sprite) : String(a.value)) : 'LEADER');
+  if (s.op === 'flag') env['flag:' + s.flag] = !!s.set;
+  else if (s.op === 'counter') {
+    const k = 'counter:' + s.flag, cur = +(env[k] || 0);
+    env[k] = 'value' in s ? s.value : Math.max(0, Math.min(255, cur + s.add));
+  } else if (s.op === 'join') env['force:' + (s.chr || who(s.a))] = true;
+  else if (s.op === 'leave') env['force:' + s.chr] = false;
+  else if (s.op === 'give_to') env[`has:${s.chr}:${s.item}`] = true;
+  else if (s.op === 'take') env[`has:${s.chr}:${s.item}`] = false;
+}
+function assumeBoxes() {
+  const tests = new Map();
   const walk = (steps) => { for (const s of steps) {
-    if (s.op === 'if' && s.flag != null) flags.set(s.flag, s.flag_name);
+    if (s.op === 'if' && s.test && testKey(s.test)) tests.set(testKey(s.test), s.test);
     for (const k of ['then', 'else', 'yes', 'no', 'steps']) if (s[k]) walk(s[k]);
   } };
   for (const e of S.parse.events) walk(e.body);
   const box = $('flagBox'); box.innerHTML = '';
-  if (!flags.size) return;
-  box.appendChild(document.createTextNode('flags set: '));
-  for (const [f, nm] of flags) {
+  if (!tests.size) return;
+  S.assume = S.assume || {};
+  const lab = document.createElement('span'); lab.textContent = 'assume: ';
+  lab.title = 'What the preview takes as true when the event starts (steps in the event, such as [set flag] or [add 1 to C], change it as it plays)';
+  box.appendChild(lab);
+  for (const [k, t] of tests) {
     const l = document.createElement('label');
-    l.innerHTML = `<input type="checkbox" ${S.flags[f] ? 'checked' : ''}> ${esc(nm)}`;
-    l.querySelector('input').onchange = (ev) => { S.flags[f] = ev.target.checked; rebuildSchedule(); };
+    if (t.kind === 'counter') {
+      l.innerHTML = `${esc(testLabel(t))} <input type="number" min="0" max="255" style="width:46px" value="${+(S.assume[k] || 0)}">`;
+      l.querySelector('input').onchange = (ev) => { S.assume[k] = +ev.target.value || 0; rebuildSchedule(); };
+    } else {
+      const on = t.kind === 'flag' ? !!S.flags[t.flag] : (k in S.assume ? !!S.assume[k] : TEST_DEFAULT[t.kind]);
+      l.innerHTML = `<input type="checkbox" ${on ? 'checked' : ''}> ${esc(testLabel(t))}`;
+      l.querySelector('input').onchange = (ev) => {
+        if (t.kind === 'flag') S.flags[t.flag] = ev.target.checked; else S.assume[k] = ev.target.checked;
+        rebuildSchedule();
+      };
+    }
     box.appendChild(l);
   }
 }
@@ -457,7 +508,7 @@ function caretTime() {
 }
 
 function schedule(evName) {
-  const items = []; const st = initState();
+  const items = []; const st = initState(); const env = assumedEnv();
   const ev = S.parse && S.parse.events.find((e) => e.name === evName);
   if (!ev) return { items, total: 0 };
   let stop = false;
@@ -466,6 +517,7 @@ function schedule(evName) {
 
   function step(s, t, depth) {
     if (stop) return t;
+    stepChanges(s, env);
     const a = keyOf(s.a, st); const lane = a || 'Other';
     switch (s.op) {
       case 'say': return push(s, t, s.frames, 'Talk', { who: s.who });
@@ -501,8 +553,7 @@ function schedule(evName) {
         return end;
       }
       case 'if': {
-        let cond = true;
-        if (s.flag != null) cond = !!S.flags[s.flag] !== !!s.neg;
+        const cond = testHolds(s.test, env);          // the assume box, and what the event changed so far
         push(s, t, 0, 'Other', { note: cond ? 'then' : 'else' });
         for (const c of (cond ? s.then : s.else)) t = step(c, t, depth);
         return t;
@@ -2343,7 +2394,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[set flag F]</code> <code>[clear flag F]</code> <code>[go to scene 49 entry 5]</code></td><td>flags; leave for another scene</td></tr>
 </table>
 <h3>Blocks</h3>
-<p><code>together:</code> runs the directions under it at once. <code>if flag F:</code>, <code>if not flag F:</code>, <code>if Visits is 3:</code> (<code>is not</code>, <code>is at least</code>, <code>is less than</code>, <code>&gt;=</code> ...), <code>if Kate is in the force:</code> (<code>is not in the force</code>, <code>is in the reserve</code>), <code>if Kate has Medical Herb:</code> (<code>does not have</code>: the bag or equipped), <code>if $ expression:</code> then <code>else:</code>. The preview takes the first branch of the ones it can't know. <code>ask:</code> / <code>ask Veteran:</code> with <code>yes:</code> and <code>no:</code>. <code>stop</code> ends the event; <code>$ code</code> is a line of C (scenes/sdk/sf3.h).</p>
+<p><code>together:</code> runs the directions under it at once. <code>if flag F:</code>, <code>if not flag F:</code>, <code>if Visits is 3:</code> (<code>is not</code>, <code>is at least</code>, <code>is less than</code>, <code>&gt;=</code> ...), <code>if Kate is in the force:</code> (<code>is not in the force</code>, <code>is in the reserve</code>), <code>if Kate has Medical Herb:</code> (<code>does not have</code>: the bag or equipped), <code>if $ expression:</code> then <code>else:</code>. The <b>If...</b> button above the script writes these from lists (flags with their notes, people, items, counters); the timeline bar's <b>assume</b> box sets what the preview takes as true (the event's own [set flag], [add 1 to C], joins, gifts change it as it plays). <code>ask:</code> / <code>ask Veteran:</code> with <code>yes:</code> and <code>no:</code>. <code>stop</code> ends the event; <code>$ code</code> is a line of C (scenes/sdk/sf3.h).</p>
 <h3>Preview</h3>
 <p>The timeline and map playback are estimates (walking 16 frames a cell, messages by length); <b>Run in game</b> plays the real thing in the emulator. North is up the map (+z). The camera's view box and the emote icons are still to be checked against the game.</p>`;
 
@@ -2543,7 +2594,8 @@ const ACTS = [
   ['nod', '\u2713', 'nods'], ['shake', '\u2717', 'shakes head'], ['hop', '\u2934', 'hops'], ['jump', '\u21C8', 'jumps'], ['jolt', '\u26A1', 'jolts (a start)'],
   ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'],
   ['portrait', '\u{1F5BC}', 'shows their portrait, no message (on the right; [hide portrait] closes it)'], ['unportrait', '\u2716', 'hides their portrait'], ['tint', '\u25d0', 'tints their sprite dark (or red, purple, normal...; until the event ends)'],
-  ['give', '\u{1F381}', 'is given an item ([give Medical Herb to ...])'], null,
+  ['give', '\u{1F381}', 'is given an item ([give Medical Herb to ...])'],
+  ['if', 'if', 'a condition about them: in the force, in the reserve, carrying an item, alive (the If... panel)'], null,
 ];
 async function renderActs() {
   const box = $('acts'); box.innerHTML = '';
@@ -2565,7 +2617,12 @@ async function renderActs() {
 function act(k, arg) {
   if (S.template) { status('a game scene is read only'); return; }
   const n = pickName(S.pickOn); if (!n) return;
-  const other = S.pickPrev !== null && S.pickPrev !== S.pickOn ? pickName(S.pickPrev) : (S.pickOn === 'L' ? null : 'Leader');
+  if (k === 'if') {                                    // the If... panel, with them as the "who"
+    const open = () => { $('ifWho').value = n; $('ifWhoHow').value = 'in the force'; showIfItem(); };
+    if ($('ifPop').classList.contains('hidden')) openIf().then(open).catch((e) => status(e.message, 'err')); else open();
+    return;
+  }
+  const other =S.pickPrev !== null && S.pickPrev !== S.pickOn ? pickName(S.pickPrev) : (S.pickOn === 'L' ? null : 'Leader');
   const cell = S.lastCell ? `${S.lastCell[0]},${S.lastCell[1]}` : null;
   const at = (verb) => (cell ? [`[${n} ${verb} ${cell}]`, null] : [`[${n} ${verb} X,Z]`, [n.length + verb.length + 3, n.length + verb.length + 6]]);
   const two = (txt, tail) => (other ? [`[${n} ${txt} ${other}${tail || ''}]`, null] : [`[${n} ${txt} Leader${tail || ''}]`, [n.length + txt.length + 3, n.length + txt.length + 9]]);
@@ -2585,6 +2642,96 @@ function act(k, arg) {
     insertStatement(T[0], [T[0].length, T[0].length]);
   } else insertStatement(T[0], T[1]);
 }
+
+// ------------------------------------------------------------------------------------------------
+// the If... panel: a condition picked from lists (story flags, people, items, counters)
+
+let FLAGIDX = null;
+const hexs = (v) => '0x' + v.toString(16).toUpperCase();
+const counterNames = () => {
+  const defs = (S.parse && S.parse.defines) || {};
+  return Object.keys((S.parse && S.parse.counters) || {}).map((k) => Object.keys(defs).find((n) => n.toLowerCase() === k) || k);
+};
+async function openIf() {
+  const pop = $('ifPop');
+  if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
+  if (S.template) { status('a game scene is read only'); return; }
+  pop.classList.remove('hidden');
+  if (!FLAGIDX) FLAGIDX = await api('/api/flagindex').catch(() => ({ flags: [] }));
+  // flags: this script's defines (the bank's named flags are among them), then every flag the project uses
+  const opts = new Map(), defs = (S.parse && S.parse.defines) || {}, counters = (S.parse && S.parse.counters) || {};
+  for (const [nm, v] of Object.entries(defs)) if (v >= 0 && v < 0x1000 && !(nm.toLowerCase() in counters)) opts.set(nm, hexs(v));
+  for (const f of FLAGIDX.flags || []) {
+    if (f.bank !== S.bank && !f.shared) continue;
+    const used = [...new Set((f.uses || []).map((u) => u.scene))].slice(0, 3).join(', ');
+    opts.set(f.name || hexs(f.flag), [hexs(f.flag), f.note, used && 'used by ' + used].filter(Boolean).join(' - '));
+  }
+  $('ifFlagList').innerHTML = [...opts].map(([v, l]) => `<option value="${esc(v)}" label="${esc(l)}">`).join('');
+  // people: the leader, the scene's actors who are characters, the script's cast names, the whole cast
+  const who = new Set(['Leader']);
+  for (const a of S.config.actors || []) if (parseNum(a.sprite) <= 59) who.add(a.name);
+  for (const c of Object.values((S.parse && S.parse.cast) || {})) who.add(c.name);
+  for (const e of S.cast || []) if (e.id <= 126 && e.name) who.add(e.name);
+  $('ifWhoList').innerHTML = [...who].map((n) => `<option value="${esc(n)}">`).join('');
+  $('ifItemList').innerHTML = (S.items || []).map((it) => `<option value="${esc(it.name)}">`).join('');
+  const cs = counterNames();
+  $('ifCounter').innerHTML = cs.length ? cs.map((n) => `<option>${esc(n)}</option>`).join('') : '<option value="">(no counters yet)</option>';
+  showIfItem();
+}
+function showIfItem() { $('ifItem').style.display = /have|has/.test($('ifWhoHow').value) ? '' : 'none'; }
+$('ifWhoHow').onchange = showIfItem;
+$('ifFlag').oninput = () => {                       // what the chosen flag is: its number, note, scenes
+  const o = [...$('ifFlagList').options].find((x) => x.value === $('ifFlag').value.trim());
+  $('ifFlagNote').textContent = o ? o.label : '';
+};
+function insertIf(kind) {
+  let head;
+  if (kind === 'flag') {
+    const f = $('ifFlag').value.trim();
+    if (!f) { status('choose a flag (a name from the list or a number)'); return; }
+    head = `if ${$('ifFlagHow').value}flag ${f}:`;
+  } else if (kind === 'who') {
+    let w = $('ifWho').value.trim() || 'Leader';
+    const low = w.toLowerCase();
+    const known = low === 'leader' || (S.config.actors || []).some((a) => a.name.toLowerCase() === low) || low in ((S.parse && S.parse.cast) || {});
+    const e = (S.cast || []).find((x) => x.id <= 126 && x.name && x.name.toLowerCase() === low);
+    if (e && !known) w = scriptName(e.id);                  // a cast line at the top when the name needs one
+    const how = $('ifWhoHow').value;
+    if (/have|has/.test(how)) {
+      const it = $('ifItem').value.trim();
+      if (!it) { status('choose the item'); return; }
+      head = `if ${w} ${how} ${it}:`;
+    } else head = `if ${w} is ${how}:`;
+  } else {
+    const c = $('ifCounter').value;
+    if (!c) { status('declare a counter first (New counter)'); return; }
+    head = `if ${c} ${$('ifCmp').value} ${+$('ifVal').value || 0}:`;
+  }
+  insertStatement($('ifElse').checked ? [head, '  ', 'else:', '  '] : [head, '  '], [head.length + 3, head.length + 3]);
+}
+for (const b of document.querySelectorAll('[data-if]')) b.onclick = () => insertIf(b.dataset.if);
+$('btnIf').onclick = () => openIf().catch((e) => status(e.message, 'err'));
+$('ifClose').onclick = () => $('ifPop').classList.add('hidden');
+// a new counter: the next 8 flags (a multiple of 8) in SF3Sync's range 0xF88-0xFBF that nothing uses
+$('ifNewCounter').onclick = () => {
+  const used = new Set((FLAGIDX && FLAGIDX.flags || []).filter((f) => f.bank === S.bank || f.shared).map((f) => f.flag));
+  for (const v of Object.values((S.parse && S.parse.defines) || {})) used.add(v);
+  let at = null;
+  for (let f = 0xF88; f < 0xFC0 && at === null; f += 8) if (![...Array(8).keys()].some((i) => used.has(f + i))) at = f;
+  modal(`<h3>New counter</h3><p>A number 0-255 kept in 8 story flags (saved with the game).</p>
+    <p><label>name <input id="ncName" value="Visits"></label> <label>flags from <input id="ncFlag" value="${at === null ? '' : hexs(at)}" style="width:70px"></label></p>
+    <p class="dim">${at === null ? 'SF3Sync\'s range 0xF88-0xFBF is full: give a multiple of 8 that nothing else uses.' : 'The next free 8 in SF3Sync\'s range 0xF88-0xFBF.'}</p>`, () => {
+    const nm = $('ncName').value.trim(), f = parseNum($('ncFlag').value);
+    if (!/^[A-Za-z_]\w*$/.test(nm)) { status('a counter name is a word (letters, digits, _)'); return false; }
+    if (!(f >= 0 && f < 0x1000 && f % 8 === 0)) { status('the flags start at a multiple of 8 (e.g. 0xF98)'); return false; }
+    const cd = $('code'); const lines = cd.value.split('\n'); let i = 0;
+    while (i < lines.length && (/^\s*#/.test(lines[i]) || /^(define|cast|counter)\b/.test(lines[i]) || !lines[i].trim())) i++;
+    lines.splice(i, 0, `counter ${nm} = ${hexs(f)}`);
+    setCode(lines.join('\n')); edited();
+    setTimeout(() => { $('ifPop').classList.add('hidden'); openIf(); }, 400);   // the list again, with it
+    return true;
+  }, 'Add');
+};
 
 function draggedChar(ev) {
   try { return JSON.parse(ev.dataTransfer.getData('application/x-sf3-char')); } catch (x) { return null; }

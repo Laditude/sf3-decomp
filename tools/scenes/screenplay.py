@@ -282,11 +282,13 @@ def block(lines, _base, sc, ref, err, warn):
         m = re.fullmatch(r'if\s+(not\s+)?flag\s+(\S+?)\s*:', st, re.I)
         mc = re.fullmatch(r'if\s+\$\s*(.+?)\s*:', st)
         mu = re.fullmatch(r'if\s+(.+?)\s+is\s+(dead|alive)\s*:', st, re.I)     # battles: a unit's HP
+        test = {'kind': 'c', 'text': mc.group(1)} if mc else None   # what the condition asks (the editor's preview)
         if mu and not m and not mc:
-            r_ = ref(mu.group(1), n)
-            mc = re.match(r'(.*)', f'unit_hp({r_.c() if r_ else "LEADER"}) {"<=" if mu.group(2).lower() == "dead" else ">"} 0')
+            r_ = ref(mu.group(1), n); dead = mu.group(2).lower() == 'dead'
+            mc = re.match(r'(.*)', f'unit_hp({r_.c() if r_ else "LEADER"}) {"<=" if dead else ">"} 0')
+            test = {'kind': 'alive', 'who': r_.c() if r_ else 'LEADER', 'name': mu.group(1).strip(), 'neg': dead}
         if not m and not mc:                         # a counter, the force, an item
-            cond = condition(st, n, sc, ref, err)
+            cond, test = condition(st, n, sc, ref, err)
             if cond: mc = re.match(r'(.*)', cond)
         if m or mc:
             kids, j = children(i)
@@ -294,9 +296,10 @@ def block(lines, _base, sc, ref, err, warn):
             if m:
                 f = num(m.group(2), sc.defines)
                 if f is None: err(n, f'not a flag: {m.group(2)}')
-                s.update(neg=bool(m.group(1)), flag=f, flag_name=m.group(2))
+                s.update(neg=bool(m.group(1)), flag=f, flag_name=m.group(2),
+                         test={'kind': 'flag', 'flag': f, 'name': m.group(2), 'neg': bool(m.group(1))})
             else:
-                s.update(cond=mc.group(1))
+                s.update(cond=mc.group(1), test=test)
             if j < len(lines) and lines[j][1] == ind0 and re.fullmatch(r'else\s*:', lines[j][2], re.I):
                 i = j
                 kids, j = children(i)
@@ -392,23 +395,30 @@ COMPARE = {'is': '==', 'is not': '!=', 'is at least': '>=', 'is at most': '<=', 
 
 
 def condition(st, n, sc, ref, err):
-    """an if line about a counter, the force or an item -> a C condition, or None"""
+    """an if line about a counter, the force or an item -> (C condition, test for the editor), or (None, None)"""
     m = re.fullmatch(r'if\s+([A-Za-z_]\w*)\s+(is\s+not|is\s+at\s+least|is\s+at\s+most|is\s+more\s+than|is\s+less\s+than|is|'
                      r'==|!=|>=|<=|=|>|<)\s+(\S+)\s*:', st, re.I)
     if m and m.group(1).lower() in sc.counters:
         v = num(m.group(3), sc.defines)
         if v is None: err(n, f'not a number: {m.group(3)}'); v = 0
-        return f'flagbyte_get(0x{sc.counters[m.group(1).lower()]:X}) {COMPARE[re.sub(r"\s+", " ", m.group(2).lower())]} {v}'
+        op = COMPARE[re.sub(r"\s+", " ", m.group(2).lower())]
+        return (f'flagbyte_get(0x{sc.counters[m.group(1).lower()]:X}) {op} {v}',
+                {'kind': 'counter', 'name': m.group(1), 'flag': sc.counters[m.group(1).lower()], 'cmp': op, 'value': v})
     m = re.fullmatch(r'if\s+(.+?)\s+is\s+(not\s+)?in\s+the\s+(force|reserve)\s*:', st, re.I)
     if m:
         c = char_c(ref(m.group(1), n), n, err)
-        test = f'in_force({c})' if m.group(3).lower() == 'force' else f'(force_of({c}) & 8)'
-        return ('!' if m.group(2) else '') + test
+        where = m.group(3).lower()
+        test = f'in_force({c})' if where == 'force' else f'(force_of({c}) & 8)'
+        return (('!' if m.group(2) else '') + test,
+                {'kind': where, 'who': c, 'name': m.group(1).strip(), 'neg': bool(m.group(2))})
     m = re.fullmatch(r"if\s+(.+?)\s+(has|does\s+not\s+have|doesn't\s+have)\s+(?:the\s+|an?\s+)?(.+?)\s*:", st, re.I)
     if m:
         c = char_c(ref(m.group(1), n), n, err)
-        return ('' if m.group(2).lower() == 'has' else '!') + f'sp_has({c}, 0x{item_id(m.group(3), n, sc, err):X})'
-    return None
+        it = item_id(m.group(3), n, sc, err)
+        return (('' if m.group(2).lower() == 'has' else '!') + f'sp_has({c}, 0x{it:X})',
+                {'kind': 'has', 'who': c, 'name': m.group(1).strip(), 'item': it, 'item_name': m.group(3).strip(),
+                 'neg': m.group(2).lower() != 'has'})
+    return None, None
 
 
 def char_c(r, n, err):
@@ -583,7 +593,7 @@ def direction(d, n, sc, ref, err):
         if a and a.kind == 'scene':                # an actor showing a character (sprite 0-59) joins as it
             if a.sprite is None or a.sprite > 59: err(n, f"{a.name} isn't a character (its sprite isn't 0-59)")
             else: a = Ref('char', a.sprite, a.name)
-        return dict(s, op='join', a=a, level=nm(m.group(2)) if m.group(2) else 1)
+        return dict(s, op='join', a=a, chr=a.c() if a else 'LEADER', level=nm(m.group(2)) if m.group(2) else 1)
     m = re.fullmatch(r'camera\s+follows\s+(.+)', d, re.I)
     if m: return dict(s, op='camera_follow', a=ref(m.group(1), n), smooth=1)
     m = re.fullmatch(r'camera\s+snaps\s+to\s+(.+)', d, re.I)

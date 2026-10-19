@@ -112,8 +112,25 @@
         <button data-snip="say" title="A message line: Name: text (a blank line before an indented line starts a new page)">Line</button><button data-snip="caption" title="Caption (top): text - a window of its own without a portrait (top, bottom, centre; N frames or stay)">Caption</button><button data-snip="walk" title="[Name walks to X,Z]: walk to a cell (double-click the map for its X,Z)">Walk</button><button data-snip="turn" title="[Name turns to Other]: turn toward someone">Turn</button>
         <button data-snip="face" title="[Name faces north]: face a direction (north is up the map)">Face</button><button data-snip="nod" title="[Name nods]: a nod (yes)">Nod</button><button data-snip="emote" title="[Name emotes heart]: a balloon over the head (the icons below show them all)">Emote</button>
         <button data-snip="wait" title="[wait 30]: pause (60 frames = 1 second)">Wait</button><button data-snip="camera" title="[camera follows Name]: the camera; the Camera button on the map bar writes pans, turns, tilts and zooms">Camera</button><button data-snip="together" title="together: directions started at once, then waited for (walks, camera moves, gestures)">Together</button>
-        <button data-snip="ifflag" title="if flag F: ... else: ... - only when a story flag is set (or clear)">If flag</button><button data-snip="ask" title="ask: a Yes/No question, with what happens after each answer">Yes/No</button><button data-snip="join" title="[Name joins]: the character joins the force">Joins</button>
+        <button id="btnIf" title="if ...: else: - a condition: a story flag set or not, someone in the force or the reserve, someone carrying an item, a counter, a battle unit alive">If...</button><button data-snip="ask" title="ask: a Yes/No question, with what happens after each answer">Yes/No</button><button data-snip="join" title="[Name joins]: the character joins the force">Joins</button>
         <button data-snip="give" title="[give Medical Herb]: an item for the force (a name or a number); [give X to Kate] for one person, [take X from Kate], [give 100 gold]">Give item</button><button data-snip="flag" title="[set flag F]: set a story flag (Flags in the header lists them)">Set flag</button><button data-snip="goto" title="[go to scene S entry E]: move to another scene when the event ends">Go to</button>
+      </div>
+      <div id="ifPop" class="ifpop hidden">
+        <div class="ifrow"><b>Flag</b><input id="ifFlag" list="ifFlagList" placeholder="a name or 0xF88" title="A story flag: the bank's named flags, this script's defines, or a number">
+          <select id="ifFlagHow"><option value="">is set</option><option value="not ">is not set</option></select>
+          <button data-if="flag" class="accent">Insert</button><span id="ifFlagNote" class="dim"></span></div>
+        <div class="ifrow"><b>Who</b><input id="ifWho" list="ifWhoList" placeholder="Kate" title="A character (the leader, someone on the map, anyone in the cast)">
+          <select id="ifWhoHow"><option value="in the force">is in the force</option><option value="not in the force">is not in the force</option>
+            <option value="in the reserve">is in the reserve</option><option value="has">has an item</option><option value="does not have">does not have an item</option>
+            <option value="alive">is alive (battles)</option><option value="dead">is dead (battles)</option></select>
+          <input id="ifItem" list="ifItemList" placeholder="Medical Herb" title="The item, for has / does not have">
+          <button data-if="who" class="accent">Insert</button></div>
+        <div class="ifrow"><b>Counter</b><select id="ifCounter" title="The script's counters (counter NAME = 0xF98 at the top)"></select>
+          <select id="ifCmp"><option>is</option><option>is not</option><option>is at least</option><option>is at most</option><option>is more than</option><option>is less than</option></select>
+          <input id="ifVal" type="number" min="0" max="255" value="1" style="width:52px">
+          <button data-if="counter" class="accent">Insert</button><button id="ifNewCounter" title="Declare a new counter at the top of the script (the next free 8 flags)">New counter</button></div>
+        <div class="ifrow"><label><input type="checkbox" id="ifElse" checked> with else:</label><span class="spacer"></span><button id="ifClose">Close</button></div>
+        <datalist id="ifFlagList"></datalist><datalist id="ifWhoList"></datalist><datalist id="ifItemList"></datalist>
       </div>
       <div id="picks" class="picks" title="Who the action bar directs: double-click a portrait on the left to add it; click to choose, double-click for a line, x to drop"></div>
       <div id="acts" class="acts"></div>

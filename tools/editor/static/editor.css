@@ -236,3 +236,11 @@ body.template #code { color: #9fb0d0; }
 .acts button.em img { height: 22px; image-rendering: pixelated; display: block; }
 .acts .sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
 .acts .who { font-size: 11px; color: #9fd3f0; margin-right: 4px; }
+
+/* the If... panel (build 80): a condition from lists */
+.ifpop { padding: 5px 8px; border-bottom: 1px solid var(--line); background: #17213d; font-size: 12px; }
+.ifpop.hidden { display: none; }
+.ifrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0; }
+.ifrow b { width: 56px; color: #d58cf0; font-weight: 600; }
+.ifrow input:not([type]), .ifrow input[list] { width: 150px; }
+.ifrow .dim { margin-left: 6px; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
