@@ -1,5 +1,5 @@
 {
-  "note": "Slot flag test on S3's first battle (X1BTL301), mixed monster bank 4: six of S3's monster 0xA8 attacking freely; table 3 slot 13 (unit 0x81) at 35,28 \"still\" (never moves), slot 14 (0x82) at 33,30 \"until_flag\" 0xFBA (doesn't move until the flag is set: script.sfs sets it from round 3), slot 17 (0x85) \"favours\" character 0x1F (Gracia): no effect seen (docs/BATTLE_TABLES.md \"Slot flags\"). X1BTL301's own hook drives 0x80, 0x83 and 0x84. Reached by number (bank 4 scene 6); leads back to the room.",
+  "note": "Slot flag test on S3's first battle (X1BTL301), mixed monster bank 4: six of S3's monster 0xA8 attacking freely; table 3 slot 13 (unit 0x81) at 35,28 \"still\" (never moves), slot 14 (0x82) at 33,30 \"until_flag\" 0xFBA (doesn't move until the flag is set: script.sfs sets it from round 3), slot 17 (0x85) at 26,31 attacking freely: the AI flag experiments (docs/BATTLE_TABLES.md \"Slot flags\") change its slot in memory from a saved state. X1BTL301's own hook drives 0x80, 0x83 and 0x84. Reached by number (bank 4 scene 6); leads back to the room.",
   "bank": 4,
   "scene": 6,
   "from": "S3",
@@ -60,7 +60,8 @@
       "3:17": {
         "monster": "S3:0xA8",
         "ai": "attack",
-        "favours": "0x1F"
+        "x": 26,
+        "y": 31
       }
     }
   }
