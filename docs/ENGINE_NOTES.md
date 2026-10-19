@@ -440,7 +440,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   id % 100, + 20 above 99), read through one literal (S3 0x0607AF70 -> 0x0607D718; S1 0x0607AC5C ->
   0x0607DA2C; S2 0x0607ADC0 -> 0x0607D4C4). Ported scenes call X023 with their scenario's shop ids,
   whose S3 lists differ (24 of S1's 25 used ids, all of S2's). Build 39 points the literal at a cart
-  copy filled per bank (cart/banks.c shops_sync).
+  copy filled per bank (cart/banks.c shops_sync). (Beetle, 19 Oct 2026) A compiled scene runs a shop
+  as S3's rooms do (SCENE_API.md, X023): after X023 loads, pointing 0x0607AF70 at a copy of the 41
+  pointers with one entry replaced gave an item shop of the scene's own four items; the 45 lines from the
+  greeting and the 9 labels can be copies in the scene's own bank (Beerin's, X5BEERIN), with its own greeting.
 - (verified) **Item ids across scenarios:** S1's and S2's item tables (S1 X002 0x0602B328, S2
   0x0602CE9C; 256 rows of 24 bytes; names 0x34A / 0x4FB + id, descriptions 0x216 / 0x3BE + id) match
   S3's by name and data at the same id except S1's Gladius, Dark Rapier, Pulsar Shot, Negate Cane,

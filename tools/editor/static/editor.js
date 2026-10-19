@@ -645,6 +645,7 @@ function schedule(evName) {
       case 'screen_tint': { const from = st.tint; st.tint = s.rgb; return push(s, t, s.frames, 'Other', { rgb: [from, s.rgb] }); }
       case 'tint': return push(s, t, 0, lane, { key: a });
       case 'give_to': return push(s, t, s.frames, 'Talk', { key: a });
+      case 'shop': return push(s, t, s.frames, 'Talk', { key: a });
       default: return push(s, t, s.frames || 0, a ? lane : 'Other', { key: a });
     }
   }
@@ -708,6 +709,14 @@ function stateAt(T) {
       case 'tint': if (k) st.tints[k] = s.color; break;
       case 'give_to':                      // the game's window: "{name} receives the {item}."
         if (T < it.t1) dlg = { s: { who: null, shown: [`{${s.a && s.a.kind === 'leader' ? 'leader' : (s.a ? s.a.name : 'leader')}} receives the ${s.item_name}.`] }, p };
+        break;
+      case 'shop':                         // the game's shop: its windows over the room until the player leaves
+        if (T < it.t1) {
+          const kind = s.kind === 'item' ? 'item' : 'weapon';
+          dlg = { s: { who: s.a || null, shown: [s.greet || `(${kind} shop ${s.shop}: the shop's own greeting)`,
+            s.items ? `Buy: ${s.items.length} item${s.items.length > 1 ? 's' : ''} of the scene's list` : `Buy: ${kind} shop ${s.shop}'s list`,
+            'Buy / Sell / Repair / Deals until the player leaves'] }, p };
+        }
         break;
       default: break;
     }
@@ -2594,6 +2603,7 @@ $('helpOut').innerHTML = `
 <li><b>Movement:</b> <code>[A walks along 10,4 12,4]</code> (double-click the map for points), <code>[A leaps to 12,8]</code>, looks around, spins, shrinks, grows, rises, sinks, drops in; <code>[A stands at 10,4 facing north]</code>. Room people can <b>wander, pace, look around</b> (the actor's "idle").</li>
 <li><b>Camera:</b> the rig (<code>[camera flies to 13,48 height 3 over 90]</code>, <code>[camera looks at Kate]</code>), camera speed; timed moves now take the frames they're given.</li>
 <li><b>Captions</b> anywhere (<code>Caption (at 90,40, stay):</code>), values in lines (<code>{item X}</code>, <code>{Kate}</code>), portraits without a message.</li>
+<li><b>Shops:</b> <code>[Merchant opens the weapon shop 6]</code>, or a list of your own: <code>[Merchant opens an item shop: Medical Herb, Antidote Herb]</code> (the cart button in the people strip).</li>
 <li><b>Battles:</b> click a monster for its <b>AI</b> (in words, and presets: hold, guard, wait, guard a monster, go, patrol), <b>reinforcements</b> (<code>[Spare arrives]</code>), <b>allies</b>; events <code>if round is at least 3:</code>, <code>if Boss's HP is below half:</code>, <code>if Kate is within 2 of 30,10:</code>, <code>[Boss heals]</code>, <code>[Boss gains 10 attack]</code>, <code>[Boss falls asleep]</code>, <code>[Boss attacks]</code>, <code>[the battle is won]</code>.</li>
 </ul></details>
 <h3>Events</h3>
@@ -2646,6 +2656,7 @@ $('helpOut').innerHTML = `
 <tr><td><code>[Leon joins]</code> <code>[Piper joins at level 5]</code> <code>[Kate leaves the force]</code></td><td>join message and jingle; leaving (no message)</td></tr>
 <tr><td><code>[give Medical Herb]</code> <code>[give Medical Herb to Kate]</code> <code>[take Medical Herb from Kate]</code> <code>[send Medical Herb to storage]</code></td><td>an item (a name or a number): to the force, to one person ("Kate receives the ...", to storage if the bag is full), taken from the bag, into storage</td></tr>
 <tr><td><code>[give 100 gold]</code> <code>[take 50 gold]</code> <code>[heal the force]</code> <code>[room music]</code></td><td>gold; HP and MP back to full (the fallen stay down); the room's own music again</td></tr>
+<tr><td><code>[Merchant opens the weapon shop 6]</code> <code>[Merchant opens the item shop 106]</code> <code>[Merchant opens an item shop: Medical Herb, Antidote Herb, greeting "Fresh today!"]</code></td><td>the game's shop (buy, sell, repair, deals) kept by a person of the scene: one of S3's lists (weapons 4-13, items 101-113) or your own list (up to 30 items); the shop's lines are the game's (Beerin's), the greeting yours if given. Field scenes only; each kind of shop adds 54 messages</td></tr>
 <tr><td><code>counter Visits = 0xF98</code> <code>[add 1 to Visits]</code> <code>[subtract 1 from Visits]</code> <code>[set Visits to 0]</code></td><td>a counter 0-255 (saved with the game): the 8 flags from a flag id that is a multiple of 8. <code>{number $flagbyte_get(Visits)}</code> shows it in a line</td></tr>
 <tr><td><code>[set flag F]</code> <code>[clear flag F]</code> <code>[go to scene 49 entry 5]</code></td><td>flags; leave for another scene</td></tr>
 </table>
@@ -2852,7 +2863,7 @@ const ACTS = [
   ['look', '\u{1F440}', 'looks around'], ['spin', '\u{1F300}', 'spins (two turns)'], ['shrink', '\u2198', 'shrinks away (gone)'], ['grow', '\u2197', 'grows from nothing'],
   ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'],
   ['portrait', '\u{1F5BC}', 'shows their portrait, no message (on the right; [hide portrait] closes it)'], ['unportrait', '\u2716', 'hides their portrait'], ['tint', '\u25d0', 'tints their sprite dark (or red, purple, normal...; until the event ends)'],
-  ['give', '\u{1F381}', 'is given an item ([give Medical Herb to ...])'],
+  ['give', '\u{1F381}', 'is given an item ([give Medical Herb to ...])'], ['shop', '\u{1F6D2}', "opens a shop (S3's weapon shop 6; or [... opens an item shop: Medical Herb, Antidote Herb] with your own list)"],
   ['if', 'if', 'a condition about them: in the force, in the reserve, carrying an item, alive (the If... panel)'], null,
 ];
 async function renderActs() {
@@ -2896,6 +2907,7 @@ function act(k, arg) {
     emote: [`[${n} emotes ${arg}]`, null],
     portrait: [`[show portrait ${n} right]`, null], unportrait: [`[hide portrait ${n}]`, null],
     tint: [`[${n} tints dark]`, [n.length + 8, n.length + 12]], give: [`[give Medical Herb to ${n}]`, [6, 18]],
+    shop: [`[${n} opens the weapon shop 6]`, [n.length + 11, n.length + 24]],
   }[k];
   if (!T) return;
   if (k === 'say') {                                   // a line to type: the caret after "Name: "

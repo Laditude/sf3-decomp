@@ -145,6 +145,22 @@ def item_names():
     return ITEMS['names']
 
 
+SHOP_TEXT = {'src': None, 'strings': None}   # the game's shop lines, from the S3 disc (main sets src)
+SHOP_BANK, SHOP_AT = 'X5BEERIN.BIN', {'common': 0x9B8, 'weapon': 0x9C1, 'item': 0x9EE}   # Beerin's shops' blocks
+
+
+def shop_codes(spec):
+    """a shop line's codes ({'shop': (block, k)} from the screenplay): X023 prints its labels from `common` and a
+    kind's 45 lines from `greet` of the room's bank, so a scene gets copies of Beerin's (S3's X5BEERIN)"""
+    blk, k = spec['shop']
+    if SHOP_TEXT['strings'] is None:
+        s3 = SHOP_TEXT['src']
+        fid = next((f for f, e in s3.by.items() if e['name'].upper() == SHOP_BANK), None) if s3 else None
+        if fid is None: raise SystemExit(f'shops: {SHOP_BANK} (the shop lines) is not on the S3 disc')
+        SHOP_TEXT['strings'] = x5lib.X5(s3.read(fid), SHOP_BANK).strings
+    return list(SHOP_TEXT['strings'][SHOP_AT[blk] + k])
+
+
 def compile_script(sdir, cfg, x5):
     """scenes/<name>/script.sfs -> (messages [(label, codes)], C source); merges its start and talk
     events into cfg (tools/scenes/screenplay.py)"""
@@ -162,7 +178,7 @@ def compile_script(sdir, cfg, x5):
         if cfg.get('on_enter'): raise SystemExit(f'{path}: scene.json already has on_enter {cfg["on_enter"]}')
         cfg['on_enter'] = on
     cfg['talk'] = cfg.get('talk', []) + [{'actor': a, 'call': f} for a, f in talks]
-    return [(lab, message_codes(lines)) for lab, lines in msgs], src
+    return [(lab, shop_codes(lines) if isinstance(lines, dict) else message_codes(lines)) for lab, lines in msgs], src
 
 
 def script_cells(sdir, cfg):
@@ -773,6 +789,8 @@ def battle_script(sdir, cfg, x5, bank):
     hooks = screenplay.battle_hooks(sc)
     hooks['arrive'] = [(s['a'].value, s['line']) for e in sc.events for s in screenplay.walk_steps(e['body'])
                        if s['op'] == 'arrive' and s['a'] is not None and s['a'].kind in ('actor', 'char')]
+    shop = next((st for e in sc.events for st in screenplay.walk_steps(e['body']) if st['op'] == 'shop'), None)
+    if shop: raise SystemExit(f'{path}: line {shop["line"]}: shops open in field scenes, not in battles')
     return hooks, src, [(lab, message_codes(lines)) for lab, lines in msgs]
 
 
@@ -1057,6 +1075,7 @@ def main():
     if a.only: names = [n for n in names if n in a.only.split(',')]
     if a.skip: names = [n for n in names if n not in a.skip.split(',')]
     ported, sources, fmaps = {}, {0: S3Source(iso, by, x002)}, {}
+    SHOP_TEXT['src'] = sources[0]
     for pj in a.port:
         js_ = json.load(open(pj, encoding='utf-8'))
         for b_, bk in js_.get('banks', {}).items():

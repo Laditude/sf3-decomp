@@ -1350,7 +1350,7 @@ def parse(name, cfg, script):
     j = screenplay.to_json(sc)
     try:
         msgs, src = screenplay.c_source(sc)
-        j['c'], j['messages'] = src, [{'label': l, 'lines': t} for l, t in msgs]
+        j['c'], j['messages'] = src, [{'label': l, 'lines': t} for l, t in msgs if not isinstance(t, dict)]   # not the shop lines
     except Exception as ex:
         j['c'], j['messages'] = f'/* {ex} */', []
     j['characters'] = {k: v for k, v in sorted(chars.items(), key=lambda kv: kv[1])}

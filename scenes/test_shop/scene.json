@@ -1,0 +1,17 @@
+{
+  "note": "Shop test: S3's weapon shop 6 (Beerin's weapons), then an item shop of the scene's own list (Medical Herb, Antidote Herb, Delicious Meat, Mithril Dirk) with its own greeting, both kept by the merchant, in the Aspinia room of play_demo (S3 scene 78, X1A_RM01), as scene 202.",
+  "scene": 202,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Merchant",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}

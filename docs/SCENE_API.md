@@ -700,8 +700,14 @@ by the overlay each calling function loads (`q_ovl2.py 06078000`).
 | 1 (11) | 06078E40 | weapon_shop | `void weapon_shop(int keeper, int shop_id, int msg_greet, int msg_common)` | mode 0 (0x0607F1CC), runs the shop 0x0607919C(shop_id, msg). shop ids 4–13 | code / usage (X1SHOP_T greeting 0x970 "crafted by first class artisans") | X1BEERIN@0605E21C(86,6,0x9C1,0x9B8) |
 | 2 (13) | 06078E8C | item_shop | same | mode 1, shop ids 101–113 | code / usage (0x99D "supplies for a long journey") | X1BEERIN@0605E28C(87,106,0x9EE,0x9B8) |
 
-r4 (2, 8, 61–87) is probably the shopkeeper's actor/face id (guess); r7 is shared by both shops of
-a town (probably the farewell line).
+r4 is the shopkeeper's actor (stored at 0x0607E4D4; the shop opens its portrait with X022 20 (keeper, 44, 52,
+0x880) and closes it with X022 21). r6 is the shop's first line and r7 the base of 9 labels (empty, NUMBER, G,
+GOLD, G, EQUIP, ITEMS, CAN'T BE SOLD, NOT BROKEN), shared by a town's shops: each kind of shop prints 45 lines
+from r6 on (Beerin: labels 0x9B8, weapons 0x9C1-0x9ED, items 0x9EE-0xA1A). S3's rooms set flag 0x137, load the
+module (0x060124BC(0x1D8, 0x06078000), 0x060120D8), turn the keeper to the leader (X022 42), call the shop
+and turn the keeper back (X022 44). The SDK has `x023_load`, `weapon_shop`, `item_shop` and
+`X023_SHOP_LISTS` (the literal 0x0607AF70: a scene may point it at a copy of the 41 list pointers with one
+list of its own; screenplay `sp_shop`, Beetle 19 Oct 2026).
 
 #### X025 / X026 / X027
 
