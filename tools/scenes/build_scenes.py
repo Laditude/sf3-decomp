@@ -769,6 +769,9 @@ def battle_script(sdir, cfg, x5, bank):
     bad = [e for e in sc.events if e['kind'] not in ('battle_start', 'after_action', 'unit_falls', 'victory', 'defeat', 'event')]
     if bad: raise SystemExit(f'{path}: line {bad[0]["line"]}: a battle takes battle events (on battle start, after each '
                              f'action, when NAME falls, on victory, on defeat) and named events, not {bad[0]["kind"]}')
+    rig = [s['line'] for e in sc.events for s in screenplay.walk_steps(e['body']) if s['op'].startswith('rig_')]
+    if rig: raise SystemExit(f'{path}: line {rig[0]}: the camera rig works in field scenes only for now (in a battle its '
+                             f'markers aren\'t made: S3 makes them as cutscene actors); pans, turns, tilts and zooms work')
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path), battle=True)
     hooks = screenplay.battle_hooks(sc)
     hooks['arrive'] = [(s['a'].value, s['line']) for e in sc.events for s in screenplay.walk_steps(e['body'])

@@ -81,6 +81,7 @@ a new one.
 
 ## What's left (19 Oct 2026)
 
+- The camera rig in battles (markers as cutscene actors, as X1BTL301's intro).
 - Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
 - Sprite modes (`actor_sprite_mode`): the sprite's draw mode (replace / gouraud / half-luminance; ENGINE_NOTES), used
   around white flashes; `$ CALL2(X022(41), ACTOR_X, 1)` does it from a script if needed.
