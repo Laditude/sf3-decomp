@@ -145,6 +145,11 @@ bytes below are the unit's (getter 0x0607AE64(unit, k) reads record + 0x80 + k).
 | 0x2000 | planner 0x0607A284 | its planned path is cut to nothing while the flag numbered +50 is clear | – |
 | 0x4000 | planner 0x0607A284 | its path is cut at a random step (0x0607A570(3)) while flag 0x13B is clear | – |
 
+An order on a character instead (test_aiflags, 0x85: mode 0, [character 0x1F, F0, 3]; Beetle, 19 Oct 2026): 0x85
+held in round 2 (where it had attacked before), then moved beside the cell Gracia's record gives (25,28 next to
+25,27) and hit character 4, who stood there; Gracia's record never moved or lost HP all battle (301 may not field
+her). So an order steers where a unit goes; which unit it hits stays the general choice.
+
 Record +0xAF is -1 for characters at deployment; in test_aiflags it became 0 on 0x84 and 0x85 when character
 0 attacked 0x85, and 0x85 (301's slot 17: 0x600, +50 = Gracia) then went for character 0: "whoever hit it last"
 (or the group's last attacker) fits. 301's three slots with 0x600 go for whoever hit them, else Gracia.
