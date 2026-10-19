@@ -289,8 +289,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   and what the shop sells.
 - Checked in Beetle: `scenes/test_shop` (scene 202): S3's weapon shop 6 (Hunter Knife and the rest), then an
   item shop of four items of the scene's list with its own greeting; two Medical Herbs bought (gold 5000 ->
-  4980) and given to Julian. In a ported bank (`scenes/test_shop2`, S2 bank scene 207 on X1AIRO) the copied lines
-  read the same and the shops use that bank's lists; a face number there is the bank's own face (0x118 isn't the
+  4980) and given to Julian. In a ported bank (`scenes/test_shop2`, S2 bank scene 207 on X1AIRO; `scenes/test_shop1`, S1 bank 174 on
+  X1BAL_1) the copied lines read the same and the shops use that bank's lists (S1's weapon shop 6: Steel Knife
+  250 G...); a face number there is the bank's own face (0x118 isn't the
   smith in the S2 bank).
 
 ## Churches and the room's own events (build 80)
