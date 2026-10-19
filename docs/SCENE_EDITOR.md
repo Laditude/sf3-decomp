@@ -238,7 +238,9 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 
 - `Caption (top): Aspinia, the barracks at dawn.` shows a window of its own, no portrait: at the top, bottom
   or centre, for 120 frames (`Caption (bottom, 180): ...`), or until `[close captions]` (`Caption (centre,
-  stay): ...`). One page. The Caption button above the script starts one. A caption's message ends with the
+  stay): ...`), or anywhere: `Caption (at 90,40, stay): ...` (the window's centre in screen pixels, 320 x 224). A
+  caption that stays stays under people's lines until `[close captions]` (Beetle, test_text). One page. The
+  Caption button above the script starts one. A caption's message ends with the
   game's code 0x1E, so it closes by itself (the first version ended with 0x02 and waited for a button).
 - In a line: `{leader}`, a character's name (`{Kate}`), `{item Medical Herb}` (a name or a number),
   `{number 50}` / `{number gold}` (the force's gold) / `{number $C expression}`, `{class N}`, `{spell N}`,

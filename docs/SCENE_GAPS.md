@@ -38,7 +38,7 @@ unit HP in battle events.
 | Missing | In the game | What it's for |
 |---|---|---|
 | ~~Names, items and numbers in a line~~ (build 80: `{leader}`, `{Kate}`, `{item X}`, `{number X}`, `{class X}`, `{spell X}`, `{place X}`) | `msg_arg_set` 1,880 / 206 | "{name} the {class} joins!", "You got the {item}", "{number} gold". The value is set before the message (types: unit name, item, class, spell, number, location, special, friendship). Raw codes (`{0011}{0015}`) already work in a script line; nothing friendlier like `{Synbios}` or `{item Medical Herb}` does yet. |
-| ~~Windows at a place on screen~~ (build 80: captions at the top, bottom or centre; free positions and windows kept open behind other lines are still to do) | `msg_window` 1,703 / 191, `windows_close_all` 1,069 / 144 | Captions and narration in a box at a chosen place, a window kept open while something happens, titles. The screenplay places windows left, right or centred. |
+| ~~Windows at a place on screen~~ (build 80: captions at the top, bottom, centre or `at X,Y`, kept open under people's lines with `stay`) | `msg_window` 1,703 / 191, `windows_close_all` 1,069 / 144 | Captions and narration in a box at a chosen place, a window kept open while something happens, titles. The screenplay places windows left, right or centred. |
 | ~~Portraits without a message~~ (build 80: `[show portrait X]`, `[hide portrait X]`) | `portrait_open` 297 / 93, `portrait_close` 244 / 87, `portrait_preload` 296 / 48 | Two faces shown at once, a face held on screen during a moment of silence. |
 
 ## 4. Camera
@@ -84,5 +84,4 @@ a new one.
 - Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
 - Sprite modes (`actor_sprite_mode`, meaning not known).
 - Unit stats other than HP (attack, defence...) and victory conditions other than ending the battle from an event.
-- Windows at a free position and windows kept open under other lines.
 - Scene kinds: shops, churches, the headquarters (section 7).
