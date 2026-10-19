@@ -1366,10 +1366,11 @@ function dialogBox(dlg) {
     $('dlgFace').className = 'face none'; $('dlgWho').textContent = 'Yes / No';
     $('dlgText').textContent = `(the player answers: ${S.answer === 'no' ? 'No' : 'Yes'})`; return;
   }
-  const s = dlg.s; const who = s.who ? s.who.name : 'Narrator';
+  const s = dlg.s; const cap = s.who && s.who.kind === 'caption';
+  const who = cap ? `Caption (${s.caption.pos}${s.caption.stay ? ', stays' : ''})` : s.who ? s.who.name : 'Narrator';
   $('dlgWho').textContent = who;
   const face = $('dlgFace');
-  if (!s.who || s.who.kind === 'none') face.className = 'face none';
+  if (!s.who || s.who.kind === 'none' || cap) face.className = 'face none';
   else {
     face.className = 'face';
     const pf = speakerFace(s);
@@ -1378,7 +1379,10 @@ function dialogBox(dlg) {
   }
   // the page the time is on, typed out
   const pages = []; let cur = [];
-  for (const l of s.text.concat([''])) { if (l) cur.push(l.replace(/\{pause\}/g, '').replace(/\{[^}]*\}/g, '')); else if (cur.length) { pages.push(cur.join('\n')); cur = []; } }
+  const lead = (S.castById[S.leader] || { name: 'Leader' }).name;   // a line as written, its values shown by name
+  const shown = (l) => l.replace(/\{pause\}/gi, '').replace(/\{leader\}/gi, lead).replace(/\{[0-9A-Fa-f]{4}\}/g, '')
+    .replace(/\{(?:item|class|spell|number|place)\s+([^}]*)\}/gi, '$1').replace(/\{([^}]*)\}/g, '$1');
+  for (const l of (s.shown || s.text).concat([''])) { if (l) cur.push(shown(l)); else if (cur.length) { pages.push(cur.join('\n')); cur = []; } }
   const total = pages.reduce((n, p) => n + p.length, 0) || 1;
   let chars = Math.floor(dlg.p * total * 1.15), pi = 0;
   while (pi < pages.length - 1 && chars > pages[pi].length) { chars -= pages[pi].length; pi++; }
@@ -2300,6 +2304,9 @@ $('helpOut').innerHTML = `
 <tr><td><code>[A walks to 12,8]</code> <code>[A runs to 12,8]</code></td><td>walk to a cell (double-click the map to insert X,Z)</td></tr>
 <tr><td><code>[A walks by 0,-3]</code> <code>[A walks up to B]</code></td><td>a relative walk; stop one cell short of B</td></tr>
 <tr><td><code>[A turns to B]</code> <code>[A and B face each other]</code> <code>[A faces north]</code></td><td>turning</td></tr>
+<tr><td><code>Caption (top): text</code> <code>Caption (bottom, 180): ...</code> <code>Caption (centre, stay): ...</code> <code>[close captions]</code></td><td>a caption: a window of its own, no portrait, at the top, bottom or centre, for 120 frames (or N, or until [close captions])</td></tr>
+<tr><td><code>{leader}</code> <code>{Kate}</code> <code>{item Medical Herb}</code> <code>{number 50}</code> <code>{number gold}</code> <code>{class 0x12}</code> <code>{spell 3}</code> <code>{place 4}</code></td><td>in a line: the leader's or a character's name, an item, a number (the force's gold), a class, spell or place by number; one of each kind a message</td></tr>
+<tr><td><code>[show portrait Kate]</code> <code>[show portrait Kate right]</code> <code>[hide portrait Kate]</code> <code>[hide portraits]</code></td><td>a portrait without a message (left, right or centre)</td></tr>
 <tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes heart]</code></td><td>gestures; emotes by name or number: surprise (!) 0, sword 1, shield 2, flag 3, heart 4, silence (...) 5, idea 6, question (?) 7, sweat 8, anger 9, angry 10, blush 11 (the icons above the script show them)</td></tr>
 <tr><td><code>[A appears at 3,4]</code> <code>[A disappears]</code> <code>[A vanishes]</code></td><td>teleport / off the map / with a poof</td></tr>
 <tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
@@ -2508,7 +2515,8 @@ const ACTS = [
   ['turn', '\u21BB', 'turns to the other one'], ['faceeach', '\u21C6', 'and the other one face each other'], null,
   ['N', '\u2191', 'faces north (up the map)'], ['E', '\u2192', 'faces east'], ['S', '\u2193', 'faces south'], ['W', '\u2190', 'faces west'], null,
   ['nod', '\u2713', 'nods'], ['shake', '\u2717', 'shakes head'], ['hop', '\u2934', 'hops'], ['jump', '\u21C8', 'jumps'], ['jolt', '\u26A1', 'jolts (a start)'],
-  ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'], null,
+  ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'],
+  ['portrait', '\u{1F5BC}', 'shows their portrait, no message (on the right; [hide portrait] closes it)'], ['unportrait', '\u2716', 'hides their portrait'], null,
 ];
 async function renderActs() {
   const box = $('acts'); box.innerHTML = '';
@@ -2542,6 +2550,7 @@ function act(k, arg) {
     nod: [`[${n} nods]`, null], shake: [`[${n} shakes head]`, null], hop: [`[${n} hops]`, null], jump: [`[${n} jumps]`, null],
     jolt: [`[${n} jolts]`, null], vanish: [`[${n} vanishes]`, null], join: [`[${n} joins]`, null], camera: [`[camera follows ${n}]`, null],
     emote: [`[${n} emotes ${arg}]`, null],
+    portrait: [`[show portrait ${n} right]`, null], unportrait: [`[hide portrait ${n}]`, null],
   }[k];
   if (!T) return;
   if (k === 'say') {                                   // a line to type: the caret after "Name: "
@@ -2853,6 +2862,7 @@ function snippet(kind) {
   const n = whoName(S.who, true) || 'Name';
   const T = {
     say: [`${n}: `, null],
+    caption: ['Caption (top): ', null],
     walk: [`[${n} walks to X,Z]`, [n.length + 11, n.length + 14]],
     turn: [`[${n} turns to Leader]`, [n.length + 11, n.length + 17]],
     face: [`[${n} faces north]`, [n.length + 8, n.length + 13]],

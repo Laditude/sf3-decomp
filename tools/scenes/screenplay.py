@@ -30,6 +30,11 @@ Event bodies are indented. Statements:
       A new page.                                keep the portrait up.
     Piper (offstage): ...                        options: offstage (window centred, the character's
     Narrator: ...                                portrait; default for characters not on the map),
+    Caption (top): Hinsen harbour, at dawn.     a caption: a window of its own, no portrait: top, bottom or
+                                                 centre, N frames (120), or "stay" until [close captions]
+    Kate: {leader}, take the {item Medical Herb}.  in a line: {leader}, a character's name ({Kate}),
+                                                 {item X}, {number X} ({number gold}), {class X}, {spell X},
+                                                 {place X} (a name or a number)
                                                  face N, left / right (window side). Narrator: no one.
     [Veteran walks to 19,40]                     directions, one per line (cells; 12.5 = between)
     together:                                    directions started at once, then waited for
@@ -100,13 +105,14 @@ def cell_fixed(v):
     return int(round((float(v) + 0.5) * CELL * 65536))
 
 
-def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
+def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None, items=None):
     """Script from screenplay text. scene_actors: scene.json actor names, or {name: sprite code}; chars:
     {lower-case name: id} (S3 and roster characters); names: predefined names (the bank's named flags,
     scenes/flags.json, tools/scenes/flagindex.py), as if the script defined them. Problems go to
     script.errors / warnings as (line, message)."""
     sc = Script()
     sc.defines.update(names or {})
+    sc.items = {k.lower(): v for k, v in (items or {}).items()}
     chars = chars or {}
     sprites = dict(scene_actors) if isinstance(scene_actors, dict) else {a: None for a in scene_actors}
     actors = {a.lower(): a for a in sprites}
@@ -126,6 +132,7 @@ def parse(text, scene_actors=(), chars=None, path='script.sfs', names=None):
         if k in actors: return Ref('scene', actors[k], name.strip(), sprites[actors[k]])
         if k == 'leader': return Ref('leader', 'LEADER', 'Leader')
         if speech and k in ('narrator', 'nobody'): return Ref('none', 'NOBODY', 'Narrator')
+        if speech and k == 'caption': return Ref('caption', 'NOBODY', 'Caption')
         if k in chars: return Ref('char', chars[k], name.strip())
         v = num(k.lstrip('#'), sc.defines)
         if v is not None: return Ref('char', v, name.strip())
@@ -311,13 +318,22 @@ def block(lines, _base, sc, ref, err, warn):
             opts = [o.strip().lower() for o in (m.group(2) or '').split(',') if o.strip()]
             s = {'line': n, 'op': 'say', 'who': who, 'text': text, 'face': None, 'side': None,
                  'offstage': 'offstage' in opts}
+            cap = who is not None and who.kind == 'caption'
+            if cap: s['caption'] = {'pos': 'top', 'frames': 120, 'stay': False}
             for o in opts:
                 mm = re.fullmatch(r'face\s+(\S+)', o)
-                if mm:
+                if cap and o in ('top', 'bottom', 'centre', 'center', 'middle'): s['caption']['pos'] = {'center': 'centre', 'middle': 'centre'}.get(o, o)
+                elif cap and o == 'stay': s['caption']['stay'] = True
+                elif cap and o.isdigit(): s['caption']['frames'] = int(o)
+                elif mm:
                     s['face'] = num(mm.group(1), sc.defines)
                     if s['face'] is None: err(n, f'not a face id: {mm.group(1)}')
-                elif o in ('left', 'right'): s['side'] = o
-                elif o != 'offstage': err(n, f"unknown option '{o}' (offstage, face N, left, right)")
+                elif o in ('left', 'right') and not cap: s['side'] = o
+                elif o != 'offstage' or cap:
+                    err(n, f"unknown option '{o}' (" + ('top, bottom, centre, N frames, stay' if cap else 'offstage, face N, left, right') + ')')
+            s['shown'] = list(text)                    # as written (the editor's preview)
+            s['text'], s['args'] = fill(text, n, sc, ref, err)
+            if cap and '' in s['text']: err(n, 'a caption is one page (no blank line)')
             if not text: err(n, 'a message with no text')
             pages, cur = [], []
             for t in text + ['']:
@@ -332,6 +348,42 @@ def block(lines, _base, sc, ref, err, warn):
         err(n, f"not a statement: {st}  (a message is 'Name: text', a direction '[...]')")
         i += 1
     return out
+
+
+ARG_TYPES = {'item': (2, 0x14), 'class': (3, 0x13), 'spell': (4, 0x15), 'number': (5, 0x16), 'place': (6, 0x17)}
+
+
+def fill(lines, n, sc, ref, err):
+    """a message's placeholders -> (lines with the game's codes, [(C value, type)]): {leader}; a character's name
+    ({Kate}: code 0x11, character + 1); {item X} / {class X} / {spell X} / {number X} / {place X}: codes 0x13-0x17,
+    their value set before the message (msg_arg_set by type: one of each a message). {pause} and raw {XXXX} stay"""
+    args, out = {}, []
+    def one(m):
+        t = m.group(1).strip()
+        if re.fullmatch(r'[0-9A-Fa-f]{4}', t) or t.lower() == 'pause': return m.group(0)
+        if t.lower() == 'leader': return '{0010}'
+        mm = re.fullmatch(r'(item|class|spell|number|place)\s+(.+)', t, re.I)
+        if mm:
+            kind, v = mm.group(1).lower(), mm.group(2).strip()
+            typ, code = ARG_TYPES[kind]
+            if kind == 'number' and v.lower() == 'gold': val = 'GOLD'
+            elif kind == 'number' and v.startswith('$'): val = v[1:].strip()
+            else:
+                x = num(v, sc.defines)
+                if x is None and kind == 'item': x = sc.items.get(v.lower())
+                if x is None: err(n, f'{{{t}}}: not a number' + (', a define or an item name' if kind == 'item' else ' or a define')); return ''
+                val = f'0x{x:X}'
+            if typ in args and args[typ] != val: err(n, f'{{{t}}}: one {kind} a message (the game keeps one value of each kind)')
+            args[typ] = val
+            return f'{{{code:04X}}}'
+        r_ = ref(t, n)                                  # a character's name
+        if r_ is not None and r_.kind == 'char' and 0 <= r_.value <= 126: return f'{{0011}}{{{r_.value + 1:04X}}}'
+        if r_ is not None and r_.kind == 'scene' and r_.sprite is not None and r_.sprite <= 59: return f'{{0011}}{{{r_.sprite + 1:04X}}}'
+        if r_ is not None: err(n, f'{{{t}}}: only a character\'s name can go in a line (not a room person\'s)')
+        return ''
+    for line in lines:
+        out.append(re.sub(r'\{([^{}]+)\}', one, line))
+    return out, sorted((v, t) for t, v in args.items())
 
 
 # the emote balloons (X022 slot 95, icons 0-11; 12-15 repeat 0), seen in the game (scenes/test_emotes, 18 Oct 2026)
@@ -426,6 +478,13 @@ def direction(d, n, sc, ref, err):
     if re.fullmatch(r'camera\s+stops\s+shaking', d, re.I): return dict(s, op='camera_shake', amp=0)
     m = re.fullmatch(r'wait\s+(\S+)', d, re.I)
     if m: return dict(s, op='wait', frames=nm(m.group(1)))
+    if re.fullmatch(r'close\s+captions?', d, re.I): return dict(s, op='close_captions')
+    if re.fullmatch(r'hide\s+portraits', d, re.I): return dict(s, op='hide_portraits')
+    m = re.fullmatch(r'(show|hide)\s+portrait\s+(.+?)(?:\s+(left|right|centre|center|middle))?', d, re.I)
+    if m:
+        r_ = ref(m.group(2), n)
+        pos = {'center': 'centre', 'middle': 'centre'}.get((m.group(3) or 'left').lower(), (m.group(3) or 'left').lower())
+        return dict(s, op='portrait', show=m.group(1).lower() == 'show', a=r_, pos=pos)
     m = re.fullmatch(r'the\s+battle\s+is\s+(won|lost)', d, re.I)
     if m: return dict(s, op='battle_end', result=1 if m.group(1).lower() == 'won' else 2)
     if low in ('fade in', 'fade out', 'flash'): return dict(s, op=low.replace(' ', '_'))
@@ -561,6 +620,14 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
                     msgs.append((lab, t['text']))
                     first = first or lab
                 if vis: out.append(vis)
+                if s.get('args'):                          # the message's values, by type (X003 22 / 23)
+                    out.append(f'{pad}msg_args_clear();')
+                    out.extend(f'{pad}msg_arg_set({v}, {t});' for v, t in s['args'])
+                if s.get('caption'):                       # a window of its own at the top / bottom / centre
+                    cp = s['caption']; y = {'top': 36, 'bottom': 188, 'centre': 112}[cp['pos']]
+                    out.append(f'{pad}msg_window(MSG_{first}, 160, {y}, 1);')
+                    if not cp['stay']: out.extend([f'{pad}wait_frames({cp["frames"]});', f'{pad}windows_close_all();'])
+                    k += len(run); continue
                 who, face = speaker(s)
                 if s['who'] and s['who'].kind == 'char' and s['face'] is None and not s['offstage']:
                     out.append(f'{pad}sp_say_char({s["who"].value}, MSG_{first}, {len(run)});')
@@ -610,7 +677,8 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
 
 def same_speaker(t, s):
     return (t['who'] and s['who'] and t['who'].kind == s['who'].kind and t['who'].value == s['who'].value
-            and t['face'] == s['face'] and t['side'] == s['side'] and t['offstage'] == s['offstage'])
+            and t['face'] == s['face'] and t['side'] == s['side'] and t['offstage'] == s['offstage']
+            and not t.get('args') and not s.get('args') and t['who'].kind != 'caption')
 
 
 def speaker(s):
@@ -673,6 +741,15 @@ def start(s):
     if op == 'flag': return [f'flag_{"set" if s["set"] else "clear"}(0x{s["flag"]:X});']
     if op == 'goto': return [f'goto_scene({s["scene"]}, {s["entry"]});']
     if op == 'battle_end': return [f'sp_battle_result = {s["result"]};']
+    if op == 'close_captions': return ['windows_close_all();']
+    if op == 'hide_portraits': return ['portraits_close_all();']
+    if op == 'portrait':                             # a character by face, a room person by actor (X022 101 / 20)
+        x, y = {'left': (42, 52), 'right': (278, 52), 'centre': (160, 100)}[s['pos']]
+        w = s['a']
+        if w is not None and w.kind in ('char', 'leader'):
+            f_ = f'char_face({w.c()})'
+            return [f'portrait_open_face({f_}, {x}, {y}, 1, 0x80);'] if s['show'] else [f'portrait_close_face({f_});']
+        return [f'portrait_open({A}, {x}, {y}, 0x80);'] if s['show'] else [f'portrait_close({A});']
     return [f'/* {op} */']
 
 
@@ -697,7 +774,9 @@ def finish(s):
 
 def estimate(s):
     op = s['op']
-    if op == 'say': return 30 + 2 * sum(len(re.sub(r'\{[^}]*\}', '', t)) for t in s['text'])
+    if op == 'say':
+        if s.get('caption'): return 20 if s['caption']['stay'] else s['caption']['frames']
+        return 30 + 2 * sum(len(re.sub(r'\{[^}]*\}', '', t)) for t in s['text'])
     if op in ('walk', 'walk_by', 'walk_up'): return None        # the editor measures the distance
     return {'turn': 12, 'face_each': 12, 'face': 12, 'nod': 30, 'shake': 30, 'hop': 20, 'jolt': 40,
             'vanish': 30, 'emote': 0, 'appear': 0, 'hide': 0, 'anim': 0, 'speed': 0, 'join': 150, 'give': 100,
