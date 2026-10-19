@@ -629,8 +629,9 @@ event warn_guards:                   # a named event; others `call warn_guards`
   movement scripts, names in lines, placed windows, colour fades, counters...), counted over all 576 game
   scenes, with a suggested order: `docs/SCENE_GAPS.md`.
 - From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game beyond
-  the assume box and the force (levels, a saved set of facts), a "changed from the original" overlay with bulk revert. (Built in build 80: the
-  AI and reinforcement overlays, the assume box and force for runs, the live flag line, the command palette, story flags on the campaign map.)
+  the assume box and the force (levels, a saved set of facts), a "changed from the original" overlay with
+  bulk revert. Built in build 80: the AI and reinforcement overlays, the assume box and force for runs, the
+  live flag line, the command palette, story flags on the campaign map.
 
 - Facing: angle 0 faces +z, 0x4000 +x, 0x8000 -z, 0xC000 -x (checked: S3's arrival points face away
   from their doors, 95 of 125 next to a door). `north` is +z, up on the editor's map; the in-game
