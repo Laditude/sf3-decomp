@@ -126,6 +126,21 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## Paths, gestures, placing at once (build 80)
+
+- `[Veteran walks along 17,41 17,38 21,38]` (or `runs along`): a path of several legs as one move, so it can run
+  with others in `together:` (two people each on their own path, or a walk while the camera pans). With the
+  cursor in the list (the action bar's path button leaves it there), each double-click on the map adds the next
+  point. The game rounds the corners a little.
+- `[Veteran stands at 21,40 facing west]` places and turns at once (no turning on screen); several such lines in a
+  row set up a new shot. `[A appears at X,Z facing DIR]` is the same.
+- Gestures from S3's own scenes: `[A looks around]` (45 degrees one way, 90 back, then forward), `[A spins]` (two
+  turns), `[A shrinks away]` (then off the map), `[A grows]` (from nothing, after `stands at`).
+- Height: `[A rises 2]` and `[A sinks 1]` (cells; it stays up, through walks, until it sinks back, `[A lands]` or
+  `[A drops in]`), `[A drops in]` / `[A drops in at 19,41]` (falls from 7.5 cells above onto its spot).
+- The preview shows paths as walks (numbered on the map), the turns, the size and the height.
+- Checked in Beetle: `scenes/test_moves` (all of these, and the player walks again afterwards).
+
 ## Colours, counters, the force, items (build 80)
 
 - **The screen's colour:** `[screen tint dusk]` (also red, white, black, dark, dim, night, fire, blue, or

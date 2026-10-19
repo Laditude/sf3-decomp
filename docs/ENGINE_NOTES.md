@@ -625,6 +625,17 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Object scripts for paths, gestures and height.** Object scripts (X005's VM, X022 30
+  actor_run_script) tick 30 times a second: a WAIT 1 + LOOP step is two frames. A path script (ANIM 2, MOVETO x,y,z
+  + WAIT_MOVE per point at the actor's own height, ANIM 1, END) follows its points with rounded corners and ends
+  within about 0.2 cells of the last one (the eased move target, field +0x60 = 0). Height: positive y is down. Field
+  26 (+0x5D, 3 for actors) set to 0 makes a move count height (S3's own climbs: SET 26 0, MOVETO, WAIT_MOVE, SET 26
+  3); MOVETO(x, y - 64, z) then raised the veteran two cells and he stayed there through a wait, a later
+  MOVETO(x, y, z) brought him down. Adding to y with field 26 at 3 drifts: ADD steps moved him, and after a drop
+  he sank 240 units under the floor. Turning (ADD field 3, the u16 angle), scale (ADD fields 9-11) and SET 26 work
+  as S3's scripts use them. A script run on the leader (looks around) takes the player's control script away, and
+  cutscene_end gives it back (the player walked afterwards). The field's actor table: 0x0605C5B0 + 4 x id (X008
+  slot 5). `scenes/test_moves`.
 - (Beetle, 19 Oct 2026) **Screen colour, sprite tints, items to a person, camera speed.** Fades go through 1ST
   0x060140D0 (fade_start: target r, g, b; 999 in a channel = the base colour at 0x0602194C). Fade in
   (0x06014260) fades to (999, 999, 999), so a room set to a base colour fades in to it; X022 72 sets the base,

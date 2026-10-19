@@ -89,7 +89,8 @@ in use: 0xF88 (test_recruit; 0xF80 until build 79, S3's Murasame chest flag), 0x
 0x361 are the build's "once" flags of its battle). Flags 0xFB0 (play_demo), 0xFB2 (test_camera: every camera direction, scene 194), 0xFB3 (test_emotes: every emote
 balloon, scene 195), 0xFB4 (test_cells: a step event and an examine spot, scene 196), 0xFB5 (test_text: captions, values in lines,
 portraits, scene 197), 0xFB6 (test_colour: screen and sprite tints, scene 198), 0xFB7 and the counter 0xF98-0xF9F
-(test_story: a counter, the force, items, gold, healing, camera speed, scene 199).
+(test_story: a counter, the force, items, gold, healing, camera speed, scene 199), 0xFB8 (test_moves: paths,
+gestures, height, placing at once, scene 200).
 
 ## Building and testing
 

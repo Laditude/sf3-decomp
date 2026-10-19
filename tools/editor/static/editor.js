@@ -543,8 +543,30 @@ function schedule(evName) {
         }
         return push(s, t, s.frames, lane, { key: a, key2: s.op === 'face_each' ? b : null, ang: st.ang[a], ang2: b ? st.ang[b] : 0 });
       }
+      case 'path': {                                  // one item a leg (the map draws each as a walk)
+        if (!a) return push(s, t, 0, 'Other');
+        for (const [x, z] of s.points) {
+          const from = { ...st.pos[a] }, to = { x, z };
+          const d = Math.hypot(to.x - from.x, to.z - from.z) * (s.run ? FRAMES.run : FRAMES.walk);
+          st.ang[a] = angleTo(from, to); st.pos[a] = to;
+          t = push(s, t, Math.round(d), lane, { key: a, from, to, ang: st.ang[a] });
+        }
+        return t;
+      }
+      case 'gesture': {
+        if (a && s.x != null) { st.pos[a] = { x: s.x, z: s.z }; st.vis[a] = true; }
+        if (a && s.kind === 'shrink') st.vis[a] = false;
+        if (a && s.kind === 'grow') st.vis[a] = true;
+        st.alt = st.alt || {};                          // height in cells: rises / sinks keep it, lands / drops in end it
+        const alt0 = s.kind === 'drop' ? 7.5 : (st.alt[a] || 0);
+        const alt1 = s.kind === 'rise' ? alt0 + s.frames / 32 : s.kind === 'sink' ? alt0 - s.frames / 32 : ['land', 'drop'].includes(s.kind) ? 0 : alt0;
+        if (a) st.alt[a] = alt1;
+        return push(s, t, s.frames, lane, { key: a, ang: st.ang[a], alt: [alt0, alt1] });
+      }
       case 'face': if (a) st.ang[a] = s.angle; return push(s, t, s.frames, lane, { key: a, ang: s.angle });
-      case 'appear': if (a) { st.pos[a] = { x: s.x, z: s.z }; st.vis[a] = true; } return push(s, t, 0, lane, { key: a, to: { x: s.x, z: s.z } });
+      case 'appear':
+        if (a) { st.pos[a] = { x: s.x, z: s.z }; st.vis[a] = true; if (s.angle != null) st.ang[a] = s.angle; }
+        return push(s, t, 0, lane, { key: a, to: { x: s.x, z: s.z }, ang: s.angle });
       case 'hide': case 'vanish': if (a) st.vis[a] = false; return push(s, t, s.frames, lane, { key: a });
       case 'emote': push(s, t, 0, lane, { key: a, show: 40 }); return t;
       case 'together': {
@@ -612,14 +634,23 @@ function stateAt(T) {
     switch (s.op) {
       case 'say': if (T < it.t1) dlg = { s, p }; break;
       case 'ask': if (T < it.t1) dlg = { ask: true, p }; break;
-      case 'walk': case 'walk_by': case 'walk_up':
+      case 'walk': case 'walk_by': case 'walk_up': case 'path':
         if (k) { st.pos[k] = { x: it.from.x + (it.to.x - it.from.x) * p, z: it.from.z + (it.to.z - it.from.z) * p }; st.ang[k] = it.ang; st.fx[k] = p < 1 ? 'walk' : null; }
+        break;
+      case 'gesture':                                  // a rough picture: turning, size, height
+        if (!k) break;
+        if (s.x != null) { st.pos[k] = { x: s.x, z: s.z }; st.vis[k] = true; }
+        if (s.kind === 'look') st.ang[k] = (it.ang || 0) + Math.round(Math.sin(p * Math.PI * 2) * 0x2000);
+        else if (s.kind === 'spin') st.ang[k] = ((it.ang || 0) + Math.round(p * 0x20000)) & 0xFFFF;
+        else if (s.kind === 'shrink') { st.vis[k] = p < 1; st.fx[k] = p < 1 ? 'scale' : null; st.scale = st.scale || {}; st.scale[k] = 1 - p; }
+        else if (s.kind === 'grow') { st.vis[k] = true; st.fx[k] = p < 1 ? 'scale' : null; st.scale = st.scale || {}; st.scale[k] = p; }
+        else { st.lift = st.lift || {}; st.lift[k] = it.alt[0] + (it.alt[1] - it.alt[0]) * p; }   // cells above its ground
         break;
       case 'turn': case 'face': case 'face_each':
         if (k) st.ang[k] = it.ang;
         if (it.key2) st.ang[it.key2] = it.ang2;
         break;
-      case 'appear': if (k) { st.pos[k] = it.to; st.vis[k] = true; } break;
+      case 'appear': if (k) { st.pos[k] = it.to; st.vis[k] = true; if (it.ang != null) st.ang[k] = it.ang; } break;
       case 'hide': if (k) st.vis[k] = false; break;
       case 'vanish': if (k) { st.vis[k] = p < 1; st.fx[k] = p < 1 ? 'vanish' : null; } break;
       case 'emote': if (k && T < it.t0 + it.show) { bubbles.push(k); (bubbles.icon = bubbles.icon || {})[k] = s.icon; } break;
@@ -796,12 +827,13 @@ function drawMap() {
     let [sx, sy] = cellScreen(st.pos[k].x, st.pos[k].z);
     const fx = st.fx[k];
     if (fx === 'hop') sy -= r * 0.8;
+    sy -= ((st.lift || {})[k] || 0) * ppc * 0.6;              // off the ground (rises, sinks, drops in): cells up
     const col = kind === 'scene' ? '#e8c46a' : kind === 'leader' ? '#5ea0ff' : '#9aa6c2';
     const sel = k === S.who;
     c.globalAlpha = fx === 'vanish' ? 0.4 : 1;
     c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(sx, sy + r * 0.7, r, r * 0.4, 0, 0, 7); c.fill();
     c.fillStyle = col; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 2;
-    const rr = fx === 'jolt' ? r * 1.2 : r;
+    const rr = fx === 'jolt' ? r * 1.2 : fx === 'scale' ? Math.max(1, r * ((st.scale || {})[k] || 0)) : r;
     c.beginPath(); c.arc(sx, sy, rr, 0, 7); c.fill(); c.stroke();
     const pim = st.face[k] != null ? npcImage(st.face[k]) : faceImage(st.chr[k]);
     if (pim) {
@@ -1599,7 +1631,9 @@ map.addEventListener('dblclick', (e) => {
   let [cx, cz] = imgToCell(...toImg(e.clientX - r.left, e.clientY - r.top));
   cx = e.shiftKey ? Math.round(cx * 2) / 2 : Math.round(cx); cz = e.shiftKey ? Math.round(cz * 2) / 2 : Math.round(cz);
   S.lastCell = [cx, cz];
-  insertAtCaret(`${cx},${cz}`);
+  const before = $('code').value.slice(0, $('code').selectionStart).split('\n').pop();
+  const along = /\balong(\s+-?[\d.]+\s*,\s*-?[\d.]+)*\s*$/i.test(before);   // inside a path: the next point
+  insertAtCaret((along && !/\s$/.test(before) ? ' ' : '') + `${cx},${cz}`);
   status(`inserted ${cx},${cz}`);
 });
 
@@ -2380,6 +2414,10 @@ $('helpOut').innerHTML = `
 <tr><td><code>[show portrait Kate]</code> <code>[show portrait Kate right]</code> <code>[hide portrait Kate]</code> <code>[hide portraits]</code></td><td>a portrait without a message (left, right or centre)</td></tr>
 <tr><td><code>[A nods]</code> <code>[A shakes head]</code> <code>[A hops]</code> <code>[A jumps]</code> <code>[A jolts]</code> <code>[A emotes heart]</code></td><td>gestures; emotes by name or number: surprise (!) 0, sword 1, shield 2, flag 3, heart 4, silence (...) 5, idea 6, question (?) 7, sweat 8, anger 9, angry 10, blush 11 (the icons above the script show them)</td></tr>
 <tr><td><code>[A appears at 3,4]</code> <code>[A disappears]</code> <code>[A vanishes]</code></td><td>teleport / off the map / with a poof</td></tr>
+<tr><td><code>[A walks along 10,4 12,4 12,8]</code> <code>[A runs along ...]</code></td><td>a path of several legs in one move (it can run with others in <code>together:</code>); with the cursor in the list, double-click the map to add points</td></tr>
+<tr><td><code>[A stands at 10,4 facing north]</code></td><td>placed and turned at once (no turning on screen): several in a row set up a new shot</td></tr>
+<tr><td><code>[A looks around]</code> <code>[A spins]</code> <code>[A shrinks away]</code> <code>[A grows]</code></td><td>S3's own little scripts: a look left and right, two turns, shrinking out of sight (then off the map), growing from nothing</td></tr>
+<tr><td><code>[A rises 2]</code> <code>[A sinks 1]</code> <code>[A drops in]</code> <code>[A drops in at 12,8]</code></td><td>up or down N cells (flying, floating, sinking); falling from above onto its spot (or a cell)</td></tr>
 <tr><td><code>[camera follows A]</code> <code>[camera snaps to A]</code> <code>[camera pans to 12,8]</code> <code>[camera pans to 12,8 over 60]</code></td><td>camera: follow, cut, glide, a timed pan</td></tr>
 <tr><td><code>[camera turns 90]</code> <code>[camera faces north]</code> <code>[camera faces 135 over 60]</code></td><td>turn the view (relative, or to a direction: 0 looks north, up the map; 90 east)</td></tr>
 <tr><td><code>[camera tilts down 10]</code> <code>[camera zooms to 10 over 40]</code> <code>[camera shakes]</code> <code>[camera stops shaking]</code></td><td>steeper or flatter; nearer or farther (cells; 16 is normal); shake. The <b>Camera</b> button (map bar) writes these from the map; the "camera" layer shows the view</td></tr>
@@ -2588,10 +2626,12 @@ function renderPicks() {
 }
 const ACTS = [
   ['say', '\u{1F4AC}', 'says: a message line'], ['walk', '\u{1F6B6}', 'walks to a cell (the cell you last double-clicked, else X,Z to type)'],
-  ['run', '\u{1F3C3}', 'runs to a cell'], ['walkup', '\u21E5', 'walks up to the other one (the one chosen before)'],
+  ['run', '\u{1F3C3}', 'runs to a cell'], ['path', '\u3030', 'walks along a path: double-click the map for each point (the cursor stays in the list)'],
+  ['walkup', '\u21E5', 'walks up to the other one (the one chosen before)'],
   ['turn', '\u21BB', 'turns to the other one'], ['faceeach', '\u21C6', 'and the other one face each other'], null,
   ['N', '\u2191', 'faces north (up the map)'], ['E', '\u2192', 'faces east'], ['S', '\u2193', 'faces south'], ['W', '\u2190', 'faces west'], null,
   ['nod', '\u2713', 'nods'], ['shake', '\u2717', 'shakes head'], ['hop', '\u2934', 'hops'], ['jump', '\u21C8', 'jumps'], ['jolt', '\u26A1', 'jolts (a start)'],
+  ['look', '\u{1F440}', 'looks around'], ['spin', '\u{1F300}', 'spins (two turns)'], ['shrink', '\u2198', 'shrinks away (gone)'], ['grow', '\u2197', 'grows from nothing'],
   ['appear', '\u2728', 'appears at a cell'], ['vanish', '\u{1F4A8}', 'vanishes (a puff)'], ['join', '\u2605', 'joins the force'], ['camera', '\u{1F3A5}', 'the camera follows them'],
   ['portrait', '\u{1F5BC}', 'shows their portrait, no message (on the right; [hide portrait] closes it)'], ['unportrait', '\u2716', 'hides their portrait'], ['tint', '\u25d0', 'tints their sprite dark (or red, purple, normal...; until the event ends)'],
   ['give', '\u{1F381}', 'is given an item ([give Medical Herb to ...])'],
@@ -2628,6 +2668,8 @@ function act(k, arg) {
   const two = (txt, tail) => (other ? [`[${n} ${txt} ${other}${tail || ''}]`, null] : [`[${n} ${txt} Leader${tail || ''}]`, [n.length + txt.length + 3, n.length + txt.length + 9]]);
   const T = {
     say: [`${n}: `, null], walk: at('walks to'), run: at('runs to'), appear: at('appears at'),
+    path: cell ? [`[${n} walks along ${cell}]`, [n.length + 14 + cell.length, n.length + 14 + cell.length]] : [`[${n} walks along ]`, [n.length + 14, n.length + 14]],
+    look: [`[${n} looks around]`, null], spin: [`[${n} spins]`, null], shrink: [`[${n} shrinks away]`, null], grow: [`[${n} grows]`, null],
     walkup: two('walks up to'), turn: two('turns to'),
     faceeach: other ? [`[${n} and ${other} face each other]`, null] : [`[${n} and Leader face each other]`, [n.length + 6, n.length + 12]],
     N: [`[${n} faces north]`, null], E: [`[${n} faces east]`, null], S: [`[${n} faces south]`, null], W: [`[${n} faces west]`, null],
