@@ -167,7 +167,7 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Rounds and HP:** `if round is at least 3:` (the battle's round, 1 the first), `if Boss's HP is below half:` /
   `is below 20:`; `[Boss heals]` (HP and MP full), `[set Boss's HP to 10]`, `[Boss loses 20 HP]`, `[Boss gains 20
   HP]` (kept between 1 and its max); `[Boss gains 10 attack]`, `[Boss loses 5 defence]`, `[set Boss's agility to
-  40]` (base and current value together, 0-250); `[Boss falls asleep]`, `[Boss is poisoned / confused / silenced /
+  40]`, `[Boss loses 2 move]`, `[set Boss's luck to 30]` (base and current value together, 0-250, move 0-15); `[Boss falls asleep]`, `[Boss is poisoned / confused / silenced /
   paralysed]`, `[Boss is cured]` (statuses as the spells set them; Beetle: an asleep monster kept still). The If... panel has the round and "has HP below half"; the assume box takes
   the round as a number and HP conditions as boxes.
 - **Reinforcements:** tick "a reinforcement" on a monster's slot: it waits off the field (it doesn't count for

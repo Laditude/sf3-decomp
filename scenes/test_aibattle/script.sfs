@@ -12,6 +12,8 @@ on battle start:
   [set Lead's HP to 7]
   [Lead gains 20 attack]
   [set Lead's agility to 99]
+  [Lead gains 3 move]
+  [set Lead's luck to 40]
   [Lead falls asleep]
   [Lead is poisoned]
 
