@@ -2692,6 +2692,8 @@ $('helpOut').innerHTML = `
 <li><b>Camera:</b> the rig (<code>[camera flies to 13,48 height 3 over 90]</code>, <code>[camera looks at Kate]</code>), camera speed; timed moves now take the frames they're given.</li>
 <li><b>Captions</b> anywhere (<code>Caption (at 90,40, stay):</code>), values in lines (<code>{item X}</code>, <code>{Kate}</code>), portraits without a message.</li>
 <li><b>Shops:</b> <code>[Merchant opens the weapon shop 6]</code>, or a list of your own: <code>[Merchant opens an item shop: Medical Herb, Antidote Herb]</code> (the cart button in the people strip).</li>
+<li><b>The room's own events:</b> <code>[room event examine 1]</code> runs the base room's church counter, HQ menu or a person's line (the <b>Room...</b> button lists them); a scene on a church room keeps its church.</li>
+<li><b>Running:</b> Run in game sets what the <b>assume</b> box says (flags, counters, the force, items) and can take a <b>force</b> of your choosing (a battle deploys it); the flags and counters show <b>live</b> under the picture. <b>Ctrl+K</b> finds any direction. The campaign map lists a scene's story flags.</li>
 <li><b>Battles:</b> click a monster for its <b>AI</b> (in words, and presets: hold, guard, wait, guard a monster, go, patrol; <b>never moves</b>, <b>doesn't move until a flag</b>), <b>reinforcements</b> (<code>[Spare arrives]</code>), <b>allies</b>; events <code>if round is at least 3:</code>, <code>if Boss's HP is below half:</code>, <code>if Kate is within 2 of 30,10:</code>, <code>[Boss heals]</code>, <code>[Boss gains 10 attack]</code>, <code>[Boss falls asleep]</code>, <code>[Boss attacks]</code>, <code>[the battle is won]</code>.</li>
 </ul></details>
 <h3>Events</h3>
