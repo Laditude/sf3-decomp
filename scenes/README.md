@@ -90,7 +90,8 @@ in use: 0xF88 (test_recruit; 0xF80 until build 79, S3's Murasame chest flag), 0x
 balloon, scene 195), 0xFB4 (test_cells: a step event and an examine spot, scene 196), 0xFB5 (test_text: captions, values in lines,
 portraits, scene 197), 0xFB6 (test_colour: screen and sprite tints, scene 198), 0xFB7 and the counter 0xF98-0xF9F
 (test_story: a counter, the force, items, gold, healing, camera speed, scene 199), 0xFB8 (test_moves: paths,
-gestures, height, placing at once, scene 200).
+gestures, height, placing at once, scene 200), 0xFB9 (test_rig:
+the camera rig, timed pans and turns, scene 201).
 
 ## Building and testing
 

@@ -1,0 +1,17 @@
+{
+  "note": "Camera rig test: the eye placed south-east, looking at the veteran, a fly to the west, then the eye and the look-at point moving together, the rig off (the normal camera and view back), in the Aspinia room of play_demo (S3 scene 78, X1A_RM01), as scene 201.",
+  "scene": 201,
+  "base": 78,
+  "test": true,
+  "actors": [
+    {
+      "name": "Veteran",
+      "sprite": "0x4E",
+      "x": "0x02700000",
+      "y": "0",
+      "z": "0x05200000",
+      "angle": "0xC000",
+      "script": "base"
+    }
+  ]
+}

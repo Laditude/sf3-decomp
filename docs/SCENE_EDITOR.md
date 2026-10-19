@@ -126,6 +126,18 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - **Find in all scenes** (header box, Enter): every line of every scene's script, text, C and settings that
   holds the text (a number also matches its other spellings: 0xE00 / 3584); a hit opens the scene at it.
 
+## The camera rig (build 80)
+
+- S3's sweeping shots: the camera's eye and the point it looks at move separately. `[camera is at 25,48 height 6]`
+  puts the eye at a cell, so many cells up, at once; `[camera flies to 13,48 height 3 over 90]` flies it there;
+  `[camera looks at Veteran]` keeps the view on someone (it follows them), `[camera looks at 19,38 over 60]` turns it to
+  a cell. Eye and look-at moves can run together in `together:`. `[camera rig off]` (or the event's end) gives back
+  the normal camera with its pitch, yaw and distance as they were.
+- The preview's camera overlay follows the rig (its look-at point, direction, tilt and distance).
+- Timed camera moves now take the frames they are given: pans, turns, faces and tilts `over N` passed N to calls
+  that count 30 ticks a second and took twice as long (Beetle, scenes/test_rig).
+- Checked in Beetle: `scenes/test_rig` (scene 201).
+
 ## Room people's idle behaviour (build 80)
 
 - Click one of the scene's own people: **idle** says what they do while nobody talks to them: as the room's own

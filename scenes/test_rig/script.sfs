@@ -1,0 +1,20 @@
+# test_rig: the camera rig (an eye and a look-at point moved separately).
+define F_RIG = 0xFB9
+
+on enter:
+  if not flag F_RIG:
+    [camera is at 25,48 height 6]
+    [camera looks at Veteran]
+    [wait 30]
+    [camera flies to 13,48 height 3 over 90]
+    together:
+      [camera flies to 19,34 height 8 over 60]
+      [camera looks at 19,38 over 60]
+    [wait 30]
+    [camera rig off]
+    [wait 30]
+    [camera pans to 25,40 over 60]
+    [wait 120]
+    [camera turns 90 over 60]
+    [wait 60]
+    [set flag F_RIG]

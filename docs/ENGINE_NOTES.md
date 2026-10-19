@@ -625,6 +625,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **The camera rig; camera timing.** X022 61/62/63 (camrig_start / bind / stop) with two
+  X005 markers (obj_create(0x10C7, ...): sprite 0xC7 makes kind 4, no sprite; +0x5D = 0 so moves count height):
+  camrig_bind(eye, target, 1) started them at the camera's eye and target; the view then aimed from the eye at the
+  target (the eye's y read 20 units above what was set: the rig adds 0x140000), binding an actor's object as the
+  target followed it. After camrig_stop the view block (pitch, yaw, distance) kept the rig's last values until put
+  back. obj_move_frames, camera_rotate and camera_yaw_to count object / task ticks, 30 a second: "over 60" took 120
+  frames, so the screenplay passes half (pans, rig moves, turns, faces, tilts now take N frames).
+  `scenes/test_rig`.
 - (Beetle, 19 Oct 2026) **Idle scripts for room people.** Every room person's script in S3 sets field 30 = 1 first
   (X1A_RM01 0x0606192C: SET 30 1, END is the plain idle; its wanderer: SET 15 1.0, SET 16 0.5, ANIM 2, WANDER
   16.0 16.0 96.0, WAIT_MOVE, LOOP forever). Without field 30 a script placed in the actor table ran about a
