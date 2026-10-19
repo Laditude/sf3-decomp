@@ -1,0 +1,7 @@
+{
+  "note": "Shops in Scenario 1's bank: S1's quiet room X1BAL_1 (S1 bank row 59) as S1 bank scene 174: the bank's weapon shop 6 and the blacksmith, kept by the leader, with the lines copied from S3's Beerin. Reached in tests through test portal 0x1C8, then a warp to 174.",
+  "bank": 1,
+  "scene": 174,
+  "base": 59,
+  "test": true
+}

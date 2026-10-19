@@ -1,0 +1,5 @@
+# test_shop1: a shop and the blacksmith in Scenario 1's bank.
+
+on enter:
+  [Leader opens the weapon shop 6]
+  [Leader opens the forge]
