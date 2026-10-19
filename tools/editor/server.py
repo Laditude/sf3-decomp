@@ -1354,6 +1354,12 @@ def parse(name, cfg, script):
     except Exception as ex:
         j['c'], j['messages'] = f'/* {ex} */', []
     j['characters'] = {k: v for k, v in sorted(chars.items(), key=lambda kv: kv[1])}
+    try:                                         # the base room's own events ([room event ...]: build_scenes.room_events)
+        _, bx1 = DISC.file(DISC.row(int(str(base), 0), bank)['x1'], bank)
+        j['room_events'] = [{'kind': k, 'id': i, 'says': (re.search(r'say_lines\(\d+, (0x[0-9A-F]+)', c) or [None, None])[1]}
+                            for (k, i), c in sorted(build_scenes.room_events(bx1).items())]
+    except Exception:
+        j['room_events'] = []
     return j
 
 

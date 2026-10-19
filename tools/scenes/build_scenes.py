@@ -161,7 +161,24 @@ def shop_codes(spec):
     return list(SHOP_TEXT['strings'][SHOP_AT[blk] + k])
 
 
-def compile_script(sdir, cfg, x5):
+def room_events(x1):
+    """the base room's talk table as screenplay [room event ...] targets: {(kind, id): C statement}. Talk: key = the
+    actor id, the handler a function (0x06...) or a message the actor says; examine / step: key 0x0003nnnn /
+    0x0002nnnn (high bits: facing), always a function. An entry without a flag (0xFFFF) wins over conditional ones"""
+    out, a = {}, struct.unpack_from('>I', x1, 0x0C)[0] - B
+    while 0 <= a <= len(x1) - 12 and struct.unpack_from('>I', x1, a)[0] != 0xFFFF0000:
+        k, fl, _, h = struct.unpack_from('>IHHI', x1, a); a += 12
+        kind = {0: 'talk', 2: 'step', 3: 'examine'}.get(k >> 16 & 0xFF)
+        if kind is None or (kind == 'talk' and k >> 16): continue
+        if 0x06000000 <= h < 0x06100000: c = f'((void (*)(void))0x{h:08X})()'
+        elif kind == 'talk' and 0 < h < 0x1000: c = f'say_lines({k & 0xFFFF}, 0x{h:X}, 1)'
+        else: continue
+        if (kind, k & 0xFFFF) not in out or fl == 0xFFFF and out[(kind, k & 0xFFFF)][1] != 0xFFFF:
+            out[(kind, k & 0xFFFF)] = (c, fl)
+    return {key: c for key, (c, _) in out.items()}
+
+
+def compile_script(sdir, cfg, x5, room=None):
     """scenes/<name>/script.sfs -> (messages [(label, codes)], C source); merges its start and talk
     events into cfg (tools/scenes/screenplay.py)"""
     path = os.path.join(sdir, cfg.get('script', 'script.sfs'))
@@ -173,6 +190,12 @@ def compile_script(sdir, cfg, x5):
     if sc.errors:
         raise SystemExit(f'{path}:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
     msgs, src = screenplay.c_source(sc, path=os.path.basename(path))
+    used = {(st['kind'], st['id']): st['line'] for e in sc.events for st in screenplay.walk_steps(e['body']) if st['op'] == 'room_event'}
+    for (kind, id_), line in used.items():                # [room event ...]: the base room's own handlers
+        if room is None or (kind, id_) not in room:
+            have = ', '.join(f'{k} {i:#x}' for k, i in sorted(room or {})) or 'none'
+            raise SystemExit(f'{path}: line {line}: the base room has no {kind} event {id_:#x} (it has: {have})')
+        src = f'#define ROOM_{kind.upper()}_{id_:X}() {room[(kind, id_)]}\n' + src
     on, talks = screenplay.scene_hooks(sc)
     if on:
         if cfg.get('on_enter'): raise SystemExit(f'{path}: scene.json already has on_enter {cfg["on_enter"]}')
@@ -479,7 +502,7 @@ def build_one(sdir, cfg, src, s3, rep, bank=None, names=None, talk_table=None):
     tpath = os.path.join(sdir, cfg.get('text', 'text.txt')) if cfg.get('text', 'text.txt') else None
     msgs = text_messages(tpath) if tpath and os.path.exists(tpath) else []
     cfg = dict(cfg)
-    smsgs, script_c = compile_script(sdir, cfg, x5)
+    smsgs, script_c = compile_script(sdir, cfg, x5, room_events(src.read(row['x1'])))
     msgs += smsgs
     first = len(x5.strings)
     if first + len(msgs) > MSG_LIMIT:
@@ -819,8 +842,8 @@ def battle_script(sdir, cfg, x5, bank):
     hooks = screenplay.battle_hooks(sc)
     hooks['arrive'] = [(s['a'].value, s['line']) for e in sc.events for s in screenplay.walk_steps(e['body'])
                        if s['op'] == 'arrive' and s['a'] is not None and s['a'].kind in ('actor', 'char')]
-    shop = next((st for e in sc.events for st in screenplay.walk_steps(e['body']) if st['op'] == 'shop'), None)
-    if shop: raise SystemExit(f'{path}: line {shop["line"]}: shops open in field scenes, not in battles')
+    shop = next((st for e in sc.events for st in screenplay.walk_steps(e['body']) if st['op'] in ('shop', 'room_event')), None)
+    if shop: raise SystemExit(f'{path}: line {shop["line"]}: shops and room events are for field scenes, not battles')
     return hooks, src, [(lab, message_codes(lines)) for lab, lines in msgs]
 
 

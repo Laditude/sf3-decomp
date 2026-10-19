@@ -269,6 +269,22 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   item shop of four items of the scene's list with its own greeting; two Medical Herbs bought (gold 5000 ->
   4980) and given to Julian.
 
+## Churches and the room's own events (build 80)
+
+- A compiled scene keeps its base room's code and talk table, so a scene on one of the game's church rooms has
+  its church: the counter (an examine spot) runs it as in the game (raise, cure, promote, save). S3's church
+  rooms: 44 / 45 (X1FNKA01), 54 (X1DST_C), 58 (X1FUTT_C), 63 (X1GL_C), 68 (X1BEERCH), 82 (X1ASPI_C), 87
+  (X1OHRA_C), 91 (X1HOWIN), 97 (X1MAYA_C), 105 (X1DLMA_C), 115 (X1LEMO_C), 119 (X1LECHA). The same goes for
+  HQ rooms (`*_H`, `*_J`: the advisor's menus) and the rest.
+- `[room event examine 1]`, `[room event talk 0x3D]`, `[room event step 2]` run one of those events from the
+  scene's own event: the church from a talk with a priest of the scene, an HQ menu after a cutscene, a person's
+  own line. The build looks the event up in the base room's talk table (a person's entry is a function or a
+  line; an entry without a flag wins over conditional ones) and stops with the list when it isn't there. The
+  script bar's **Room...** button lists the base room's events and inserts one.
+- Checked in Beetle: `scenes/test_church` (scene 203 on the Aspinia church, 82): its start event opened the
+  room's church (examine 1) with a caption before and after; the priest's greeting, the health check, the
+  Revive / Cure / Promote / Save menu and the blessing ran, then the scene's own caption.
+
 ## Captions, values in lines, portraits (build 80)
 
 - `Caption (top): Aspinia, the barracks at dawn.` shows a window of its own, no portrait: at the top, bottom

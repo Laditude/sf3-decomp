@@ -588,6 +588,9 @@ def direction(d, n, sc, ref, err):
     if m: return dict(s, op='take', item=item(m.group(1)), item_name=m.group(1).strip(), a=ref(m.group(2), n), chr=char(m.group(2)))
     m = re.fullmatch(r'send\s+(?:item\s+)?(.+?)\s+to\s+(?:the\s+)?(?:storage|depot)', d, re.I)
     if m: return dict(s, op='depot', item=item(m.group(1)), item_name=m.group(1).strip())
+    # ---- the base room's own events (its talk table: a church counter, an HQ advisor, a person's line)
+    m = re.fullmatch(r'room\s+event\s+(talk|examine|step)\s+(?:to\s+|with\s+)?(\S+)', d, re.I)
+    if m: return dict(s, op='room_event', kind=m.group(1).lower(), id=nm(m.group(2)) or 0)
     # ---- shops (X023): the keeper's portrait, buy / sell / repair / deals with the game's own lines
     m = re.fullmatch(r'(.+?)\s+opens?\s+(?:the\s+|a\s+|an\s+|his\s+|her\s+|their\s+)?(weapon|item)\s+shop\b(.*)', d, re.I)
     if m:
@@ -1392,6 +1395,7 @@ def start(s):
     if op == 'rig_off': return ['sp_rig_off(cs);']
     if op == 'arrive': return [f'sp_bring_in({A});']
     if op == 'stat': return [f'sp_stat({A}, {s["stat"]}, {s["value"]}, {s["add"]});']
+    if op == 'room_event': return [f'ROOM_{s["kind"].upper()}_{s["id"]:X}();          /* the base room\'s own handler (the build defines it) */']
     if op == 'status': return [f'sp_status({A}, 0x{s["off"]:X}, {s["value"]});']
     if op == 'hp':
         if s['mode'] == 'full': return [f'sp_full({A});']
@@ -1450,7 +1454,7 @@ def estimate(s):
             'camera_shake': 0, 'wait': s.get('frames') or 0,
             'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
             'c': 0, 'call': 0, 'stop': 0, 'screen_tint': s.get('frames') or 30, 'tint': 0, 'camera_speed': 0, 'counter': 0,
-            'gold': 0, 'give_to': 100, 'shop': 300, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
+            'gold': 0, 'give_to': 100, 'shop': 300, 'room_event': 120, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
             'rig_eye': s.get('frames', 0), 'rig_look': s.get('frames', 0), 'rig_follow': 0, 'rig_off': 0}.get(op, 0)
 
 
