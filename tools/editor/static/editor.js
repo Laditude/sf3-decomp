@@ -2568,7 +2568,16 @@ $('btnRun').onclick = async () => {
   try {
     await save(); showGameTab();
     $('gameMsg').textContent = $('gRebuild').checked ? 'Compiling (seconds; the first time, or after a new scene or room, the whole test image: about 2.5 minutes) ...' : 'Starting ...';
-    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked, setup: $('gAssume').checked ? runSetup() : null });
+    const setup = $('gAssume').checked ? runSetup() : {};
+    const party = $('gParty').value.split(',').map((x) => x.trim()).filter(Boolean);
+    if (party.length) {                  // names (the cast) or character ids
+      const byName = {};
+      for (const [id, c] of Object.entries(S.castById || {})) if (c && c.name) byName[c.name.toLowerCase()] = +id;
+      setup.party = party.map((x) => (/^(0x[0-9a-f]+|\d+)$/i.test(x) ? parseNum(x) : byName[x.toLowerCase()]));
+      const bad = party.filter((x, i) => !(setup.party[i] >= 0 && setup.party[i] < 60));
+      if (bad.length) { status(`not a character: ${bad.join(', ')}`, 'err'); return; }
+    }
+    await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked, setup });
     S.game.seq = -1; pollGame();
   } catch (e) { status(e.message, 'err'); }
 };

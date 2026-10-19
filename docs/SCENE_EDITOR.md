@@ -249,6 +249,10 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   item (into a free bag slot, or taken out). Everything else stays as the test save has it; the run's log
   lists what it set. Checked: `test_story` with Visits 4, Kate in the force and the flag clear showed "Visit
   5." and no "Kate is not in the force." line.
+- **The force for a run** (the Game tab's "force"): names or character ids, the leader first; they become the
+  active force (12 in the battle party, the rest in its reserve) and the force's other members leave it for the
+  run. A battle deploys them: `test_aiflags` with "7, 0x1F, 0x28" put exactly those three on the field (with
+  301's own two guests). Empty: the test save's force.
 - Checked in Beetle: `scenes/test_colour` (dusk from the start, red, night through a fade, the veteran dark,
   red and purple) and `scenes/test_story` (the counter on two visits, the force, the herb given and taken
   back, gold, healing, slow and fast pans), with no button pressed.
@@ -612,7 +616,7 @@ event warn_guards:                   # a named event; others `call warn_guards`
   movement scripts, names in lines, placed windows, colour fades, counters...), counted over all 576 game
   scenes, with a suggested order: `docs/SCENE_GAPS.md`.
 - From the survey (`WORK/runs/research/editor_ux.md`), still to build: test profiles for Run in game beyond
-  the assume box (levels, a saved set of facts), a battle test straight into a battle with a chosen force, enemy AI and
+  the assume box (levels, a saved set of facts), enemy AI and
   reinforcement overlays on battle maps, a command palette of snippets, a scene's gating flags on the campaign
   map, a live flag view while the emulator runs, a "changed from the original" overlay with bulk revert.
 

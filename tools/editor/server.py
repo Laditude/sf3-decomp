@@ -1432,6 +1432,13 @@ class Preview:
                 left = [x for x in bag if x & 0x1FF != it]
                 h.write(r + 0x30, b''.join(struct.pack('>H', x) for x in left + [0] * (4 - len(left))))
             done.append(f'{c} {"has" if on else "has no"} item 0x{it:X}')
+        party = [who(w) for w in setup.get('party') or []]
+        party = [c for c in dict.fromkeys(party) if 0 <= c < 60]
+        if party:                                # the chosen force: these in the active force (12 at most in the
+            for c in range(60):                  # battle party, the rest in its reserve), the force's others out
+                k = party.index(c) if c in party else -1
+                nib(c, lambda n: (force | (8 if k >= 12 else 0)) if k >= 0 else (0 if n & 7 == force else n))
+            done.append('the force: ' + ', '.join(map(str, party)))
         if done: self.say('assumed: ' + ', '.join(done))
 
     def run(self, name, entry, rebuild, setup=None):
