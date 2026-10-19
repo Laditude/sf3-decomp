@@ -276,6 +276,11 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   shop (and each greeting) costs 45 messages, plus 9 once.
 - The keeper's portrait opens at the top left if the keeper is someone with a portrait (the room's own
   shopkeepers are); a scene actor with a room person's sprite shows none. Field scenes only.
+- `[Smith opens the forge]`, `[Smith opens the forge, face 0x118]`: the blacksmith (X027: rare materials such as
+  mithril made into equipment for a member, tempering), with the smith's face portrait if a face is given (S3's
+  smiths use 0x118); 48 of Beerin's messages (12 labels, then its lines; `, greeting "..."` replaces its first
+  line). Checked in Beetle (test_shop): the portrait, the greeting, the member choice and the material list.
+  Without the face loaded first (X022 100) the portrait read garbage and the game crashed: the screenplay loads it.
 - The action bar's cart button writes `[A opens the weapon shop 6]`; the preview shows the keeper's greeting
   and what the shop sells.
 - Checked in Beetle: `scenes/test_shop` (scene 202): S3's weapon shop 6 (Hunter Knife and the rest), then an

@@ -65,8 +65,8 @@ unit HP in battle events.
 
 ## 7. Scene kinds the editor doesn't make
 
-Shops: done in build 80 (`[Merchant opens the weapon shop 6]`, or a list of the scene's own; the game's shop
-lines copied into the scene's bank). Churches and HQs: a compiled
+Shops and the blacksmith: done in build 80 (`[Merchant opens the weapon shop 6]`, or a list of the scene's own;
+`[Smith opens the forge]`; the game's lines copied into the scene's bank). Churches and HQs: a compiled
 scene on one of the game's church or HQ rooms keeps that room's own events (the church counter, the advisor),
 and `[room event examine 1]` runs one from the scene's own events (build 80). A church of its own on any other
 room would mean rewriting the church template (16 rooms run one copy of it). The title and opening, Gabriel's

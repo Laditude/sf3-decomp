@@ -97,6 +97,7 @@ ACTOR_TINTS = {'normal': 0x4210, 'off': 0x4210, 'dark': 0x2108, 'black': 0x0000,
                'blue': 0x7C00, 'green': 0x03E0, 'purple': 0x7C10, 'bright': 0x6BFF, 'white': 0x7FFF}
 CAMERA_SPEEDS = {'slow': 2.0, 'fast': 16.0}         # the game's speed (S3's scenes: 2-32): 2 moves about 1 map unit a frame, 16 about 7; normal = the cutscene's own
 SHOP_LABELS, SHOP_LINES = 9, 45                      # X023's lines: the labels at common, a kind's lines from greet
+FORGE_LINES, FORGE_GREET = 48, 12                    # X027's: 12 labels, then 36 lines (the greeting first)
 NEEDS_ITEMS = re.compile(r'\{item\b|\[\s*(?:give|take|send)\b|\b(?:has|have)\b|\bshop\s*:', re.I)
 
 
@@ -591,6 +592,16 @@ def direction(d, n, sc, ref, err):
     # ---- the base room's own events (its talk table: a church counter, an HQ advisor, a person's line)
     m = re.fullmatch(r'room\s+event\s+(talk|examine|step)\s+(?:to\s+|with\s+)?(\S+)', d, re.I)
     if m: return dict(s, op='room_event', kind=m.group(1).lower(), id=nm(m.group(2)) or 0)
+    # ---- the blacksmith (X027): rare materials into equipment, tempering
+    m = re.fullmatch(r'(.+?)\s+opens?\s+(?:the\s+|a\s+|his\s+|her\s+|their\s+)?(?:forge|smithy|blacksmith)\b(.*)', d, re.I)
+    if m:
+        rest, greet, face = m.group(2).strip(), None, -1
+        g = re.search(r',?\s*greeting\s+"([^"]*)"\s*$', rest, re.I)
+        if g: greet, rest = g.group(1), rest[:g.start()].strip()
+        f = re.fullmatch(r',?\s*(?:with\s+)?face\s+(\S+)', rest, re.I)
+        if f: face, rest = nm(f.group(1), 'face') or 0, ''
+        if rest: err(n, 'the forge: [Smith opens the forge], and optionally , face 0x118 and , greeting "..."')
+        return dict(s, op='forge', a=ref(m.group(1), n), greet=greet, face=face)
     # ---- shops (X023): the keeper's portrait, buy / sell / repair / deals with the game's own lines
     m = re.fullmatch(r'(.+?)\s+opens?\s+(?:the\s+|a\s+|an\s+|his\s+|her\s+|their\s+)?(weapon|item)\s+shop\b(.*)', d, re.I)
     if m:
@@ -1127,6 +1138,20 @@ static void sp_shop(int k, int item_shop_, int id, const u32 *items, u32 greet, 
     if (item_shop_) item_shop(k, id, greet, common); else weapon_shop(k, id, greet, common);
     if (o) actor_turn_to(k, ang);
 }
+/* [K opens the forge]: the blacksmith as S3's rooms run it (X1BEERIN examine 3): flag 0x137, X027 loaded, the keeper
+ * turned to the leader, the smith's face portrait at the top left (face >= 0; S3: 0x118), X027 0 with its 48 lines */
+static void sp_forge(int k, u32 base, int face)
+{
+    u8 *o = actor_get(k);
+    u16 ang = o ? *(volatile u16 *)(o + 8) : 0;
+    flag_set(0x137);
+    x027_load();
+    if (o) actor_turn_toward(k, LEADER);
+    if (face >= 0) { face_load(face); portrait_open_face(face, 0x2A, 0x34, 1, 0x80); }
+    blacksmith(base);
+    if (face >= 0) portrait_close_face(face);
+    if (o) actor_turn_to(k, ang);
+}
 #endif
 /* walk up to b: stop one cell short, on a's side of b along the longer axis */
 static void sp_walk_up(int a, int b, int run)
@@ -1266,6 +1291,15 @@ def c_source(sc, msg_prefix='sp', path='script.sfs', battle=False):
                         gifts[k_] = f'{msg_prefix}_{k_}'; msgs.append((gifts[k_], t_))
                 if vis: out.append(vis)
                 out.append(f'{pad}sp_give_to({s["chr"]}, 0x{s["item"]:X}, MSG_{gifts["give"]}, MSG_{gifts["give_full"]});')
+            elif op == 'forge':                      # the blacksmith's 48 lines (12 labels, then its own: the greeting 12th)
+                key = ('forge', s['greet'])
+                if key not in shops:
+                    shops[key] = lab = f'{msg_prefix}_forge{len(shops)}'
+                    greet = textwrap.wrap(s['greet'], 26)[:3] if s['greet'] else None
+                    if greet: greet[-1] += '{001E}'
+                    msgs.extend((f'{lab}_{j}', greet if j == FORGE_GREET and greet else {'shop': ('forge', j)}) for j in range(FORGE_LINES))
+                if vis: out.append(vis)
+                out.append(f'{pad}sp_forge({s["a"].c()}, MSG_{shops[key]}_0, {s["face"]});')
             elif op == 'shop':                       # the game's shop lines, copied in by the build ({'shop': (block, k)})
                 if 'common' not in shops:
                     shops['common'] = f'{msg_prefix}_shopc'
@@ -1454,7 +1488,7 @@ def estimate(s):
             'camera_shake': 0, 'wait': s.get('frames') or 0,
             'fade_in': 30, 'fade_out': 30, 'flash': 20, 'sound': 0, 'flag': 0, 'goto': 0, 'ask': 60, 'complete_save': 120,
             'c': 0, 'call': 0, 'stop': 0, 'screen_tint': s.get('frames') or 30, 'tint': 0, 'camera_speed': 0, 'counter': 0,
-            'gold': 0, 'give_to': 100, 'shop': 300, 'room_event': 120, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
+            'gold': 0, 'give_to': 100, 'shop': 300, 'forge': 300, 'room_event': 120, 'take': 0, 'depot': 0, 'leave': 0, 'heal': 0, 'room_music': 0,
             'rig_eye': s.get('frames', 0), 'rig_look': s.get('frames', 0), 'rig_follow': 0, 'rig_off': 0}.get(op, 0)
 
 

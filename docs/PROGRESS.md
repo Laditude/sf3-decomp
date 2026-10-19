@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **The blacksmith.** `[A opens the forge, face 0x118]`: X027 as S3's rooms call it (flag 0x137, the keeper turned, the face loaded and shown), with Beerin's 48 lines copied in. | Beetle: test_shop: the smith's portrait, greeting, member choice, material list. A first run without face_load crashed (RAM overwritten): the face is loaded first now. |
 | 80 | **Story flags on the campaign map.** A compiled scene's panel lists the flags it tests and sets, and which compiled scenes set the ones it only tests (flagindex). | The editor: test_s1room's panel: tests and sets 0xFB1. |
 | 80 | **Command palette.** Ctrl+K (or All...): every example of the Help tab's tables, searched by its words and description; Enter inserts it. | The editor: "heals" listed [Boss heals] and the HP directions. |
 | 80 | **Live flags while the game runs.** The Game tab lists the flags and counters the script tests or sets with their values from the running game (Preview watch, sampled every 15 frames). | The editor: test_story showed F_STORY set and Visits 1 after its start event. |

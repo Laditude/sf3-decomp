@@ -1,9 +1,10 @@
-# test_shop: S3's weapon shop 6, then an item shop of the scene's own list and greeting.
+# test_shop: S3's weapon shop 6, an item shop of the scene's own list and greeting, then the blacksmith.
 
 on enter:
   Merchant: Have a look at my wares.
   [Merchant opens the weapon shop 6]
   [Merchant opens an item shop: Medical Herb, Antidote Herb, Delicious Meat, Mithril Dirk, greeting "Only the finest, all made here in Aspinia."]
+  [Merchant opens the forge, face 0x118]
   Caption (top, 40): Shops done.
 
 talk to Merchant:
