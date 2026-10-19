@@ -601,12 +601,12 @@ def direction(d, n, sc, ref, err):
         v = nm(m.group(3)) or 0
         return dict(s, op='hp', a=ref(m.group(1), n), mode='add', value=-v if m.group(2).lower().startswith('lose') else v)
     # ---- a unit's attack, defence, agility (base +0x14.. and current +0x85.., together)
-    STATS = {'attack': 0, 'defence': 1, 'defense': 1, 'agility': 2}
-    m = re.fullmatch(r'(.+?)\s+(gains|gain|loses|lose)\s+(\S+)\s+(attack|defence|defense|agility)', d, re.I)
+    STATS = {'attack': 0, 'defence': 1, 'defense': 1, 'agility': 2, 'move': 3, 'luck': 4}
+    m = re.fullmatch(r'(.+?)\s+(gains|gain|loses|lose)\s+(\S+)\s+(attack|defence|defense|agility|move|luck)', d, re.I)
     if m:
         v = nm(m.group(3)) or 0
         return dict(s, op='stat', a=ref(m.group(1), n), stat=STATS[m.group(4).lower()], add=1, value=-v if m.group(2).lower().startswith('lose') else v)
-    m = re.fullmatch(r"set\s+(.+?)'s\s+(attack|defence|defense|agility)\s+to\s+(\S+)", d, re.I)
+    m = re.fullmatch(r"set\s+(.+?)'s\s+(attack|defence|defense|agility|move|luck)\s+to\s+(\S+)", d, re.I)
     if m: return dict(s, op='stat', a=ref(m.group(1), n), stat=STATS[m.group(2).lower()], add=0, value=nm(m.group(3)) or 0)
     # ---- statuses (record +0x9E sleep, +0x9F confusion, +0xA1 silence, +0xA2 paralysis, +0xA3 poison; docs/ENGINE_NOTES.md)
     m = re.fullmatch(r'(.+?)\s+(?:falls|fall)\s+asleep', d, re.I)
@@ -813,17 +813,18 @@ static void sp_status(int u, int off, int v)
     if (off) { r[off] = v; return; }
     for (i = 0x9B; i <= 0xA9; i++) if (i != 0xA5) r[i] = 0;
 }
-/* attack (k 0), defence (1), agility (2): the base (+0x14 + k) and the current value (+0x85 + k, with equipment and
- * statuses: the turn order reads +0x87) change together, kept to 0..250 */
+/* attack (k 0), defence (1), agility (2), move (3), luck (4): the base (+0x14 + k) and the current value (+0x85 + k,
+ * with equipment and statuses: the turn order reads +0x87, movement +0x88) change together, kept to 0..250 (move
+ * 0..15) */
 static void sp_stat(int u, int k, int v, int add)
 {
     u8 *r = unit(u);
-    int b, c;
+    int b, c, top = k == 3 ? 15 : 250;
     if (!r) return;
     b = add ? r[0x14 + k] + v : v;
     c = r[0x85 + k] + (b - r[0x14 + k]);
-    r[0x14 + k] = b < 0 ? 0 : b > 250 ? 250 : b;
-    r[0x85 + k] = c < 0 ? 0 : c > 250 ? 250 : c;
+    r[0x14 + k] = b < 0 ? 0 : b > top ? top : b;
+    r[0x85 + k] = c < 0 ? 0 : c > top ? top : c;
 }
 /* battles: a reserve unit (scene.json slot "reserve": group 2, +0x98 = table | 0x80) comes onto the field on its slot's
  * cell, as X012 export 25 does for S3's reinforcements (+0x98 the active group, +0x99 on the field, +0xA5 waits a

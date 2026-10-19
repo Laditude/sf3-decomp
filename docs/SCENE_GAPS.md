@@ -84,6 +84,6 @@ a new one.
 - Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
 - Sprite modes (`actor_sprite_mode`): the sprite's draw mode (replace / gouraud / half-luminance; ENGINE_NOTES), used
   around white flashes; `$ CALL2(X022(41), ACTOR_X, 1)` does it from a script if needed.
-- Unit stats: HP, attack, defence and agility done (build 80); move and statuses still to do. Victory conditions are events now: `[the battle is won]` after
+- Unit stats: done (build 80: HP, attack, defence, agility, move, luck, statuses). Victory conditions are events now: `[the battle is won]` after
   `if Boss is dead`, `if round is at least N`, `if Kate is within 2 of X,Z`.
 - Scene kinds: shops, churches, the headquarters (section 7).

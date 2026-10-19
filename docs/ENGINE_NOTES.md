@@ -51,13 +51,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   | +0x00 | name |
   | +0x10 (u16) / +0x12 | max HP (cap 999) / max MP (cap 250) |
   | +0x13 | level |
-  | +0x14 / +0x15 / +0x16 | attack / defence / agility (cap 250) |
+  | +0x14 / +0x15 / +0x16 / +0x17 / +0x18 | attack / defence / agility (cap 250) / move / luck |
   | +0x24..+0x29 | 3 spells {id, level} |
   | +0x72 | class shown (SF3X, `CLASSES.md`) |
   | +0x78 | class (the game's; every rule reads it); monsters: monster id |
   | +0x7C / +0x7E | map position |
   | +0x82 (u16) / +0x84 (u8) | current HP / MP |
-  | +0x85 / +0x86 / +0x87 / +0x88 | current attack / defence / agility / move (with equipment and statuses; Beetle 19 Oct 2026: a monster's +0x85 = base 27 + 11) |
+  | +0x85 / +0x86 / +0x87 / +0x88 / +0x89 | current attack / defence / agility / move / luck (with equipment and statuses; Beetle 19 Oct 2026: a monster's +0x85 = base 27 + 11; move 7 + 3 and luck 40 written to base and current stayed through its turns) |
   | +0x95 | EXP 0..99 (100+ = level-up pending) |
   | +0x96 | AI-controlled flag (set for side-0 monsters) |
   | +0x97 | side (0 = player side) |

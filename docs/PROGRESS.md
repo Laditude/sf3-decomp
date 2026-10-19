@@ -6,6 +6,7 @@
 
 | Build | What | Checked |
 |---|---|---|
+| 80 | **Move and luck.** `[A gains / loses N move]`, `[set A's luck to N]` (base +0x17 / +0x18, current +0x88 / +0x89; move kept to 0-15). | Beetle: test_aibattle 0x85 move 7 -> 10 and luck 40 in base and current, kept through its turns. |
 | 80 | **Thrown.** `[A is thrown to X,Z]`: the leap's arc with a quarter turn a leg (two turns). | Beetle: test_moves, the veteran spun along the arc to 21,41 and landed facing as before. |
 | 80 | **Camera rig in battles.** camrig_start clears the rig's pointers: the screenplay starts it before binding (it worked in fields only because a later bind came along). | Beetle: test_aibattle `on battle start` intro, eye from 27,42 to 22,30 over 60 frames looking at 26,34, then rig off; test_rig unchanged. |
 | 80 | **Statuses.** `[A falls asleep]`, `[A is poisoned / confused / silenced / paralysed]`, `[A is cured]` (record +0x9E, +0xA3, +0x9F, +0xA1, +0xA2; cured clears them all). | Beetle: test_aibattle 0x85 asleep and poisoned at the start: never moved through frame 8000 (it attacked by ~5900 without). |
