@@ -625,6 +625,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Sprite modes (X022 41).** Modes 1 and 2 drew the veteran visibly lighter and mode 0 put
+  him back (a temporary test in test_rig). The call rewrites the sprite's draw word +4 to 0x428 / 0x42C / 0x42A,
+  which as VDP1 colour-calculation bits reads replace / gouraud / half-luminance (+28: -1 / 0x1798, likely the
+  gouraud table). S3 sets mode 1 on actors around white flashes (X1BORO) and 0 after. Not in the screenplay:
+  `[A tints X]` covers recolouring.
 - (Beetle, 19 Oct 2026) **The camera rig; camera timing.** X022 61/62/63 (camrig_start / bind / stop) with two
   X005 markers (obj_create(0x10C7, ...): sprite 0xC7 makes kind 4, no sprite; +0x5D = 0 so moves count height):
   camrig_bind(eye, target, 1) started them at the camera's eye and target; the view then aimed from the eye at the

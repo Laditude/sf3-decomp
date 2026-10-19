@@ -82,7 +82,8 @@ a new one.
 ## What's left (19 Oct 2026)
 
 - Map objects: doors and things that move, effects placed on the map (rare in S3's scenes: 80 obj_create calls).
-- Sprite modes (`actor_sprite_mode`, meaning not known).
+- Sprite modes (`actor_sprite_mode`): the sprite's draw mode (replace / gouraud / half-luminance; ENGINE_NOTES), used
+  around white flashes; `$ CALL2(X022(41), ACTOR_X, 1)` does it from a script if needed.
 - Unit stats other than HP (attack, defence...). Victory conditions are events now: `[the battle is won]` after
   `if Boss is dead`, `if round is at least N`, `if Kate is within 2 of X,Z`.
 - Scene kinds: shops, churches, the headquarters (section 7).
