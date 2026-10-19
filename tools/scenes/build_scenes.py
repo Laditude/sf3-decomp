@@ -709,6 +709,11 @@ def ai_path(points, x1, off, where):
     return npath
 
 
+AI_FLAG_BITS = 0x669E      # slot +48 bits that steer the AI: 0x02 still, 0x04 / 0x400 whoever hit it last, 0x08 / 0x2000
+                           # not until a flag, 0x10 favours a unit, 0x80 hold stays at 2 cells, 0x200 strategy order 3,
+                           # 0x4000 short moves while flag 0x13B is clear (docs/BATTLE_TABLES.md "Slot flags")
+
+
 def ai_preset(v, x, y):
     """a slot's "ai" as a word (docs/BATTLE_TABLES.md "AI orders"): attack (S3's default, mode 15), hold (stays within 2
     cells of its place, 4 once hurt: order p1 F0, p2 1), guard (within 4 cells: p2 2), wait N (holds until a hero
@@ -744,6 +749,9 @@ def apply_ai(x1, off, so, ai, where):
     switches the unit to that mode, once, or each time the region is entered again; +19), "flags" (+48), "boss"
     (+16 bit 4: left out of the default target search)"""
     x, y = struct.unpack_from('>hh', x1, so + 2)
+    if not isinstance(ai, dict):                 # a preset: the base slot's own AI bits go (S3 301's 0x600: whoever hit
+        fl = struct.unpack_from('>H', x1, so + 48)[0]   # it last, else Gracia), the rest stays (0x40 inert, 0x1000...)
+        struct.pack_into('>H', x1, so + 48, fl & ~AI_FLAG_BITS)
     ai = ai_preset(ai, x, y)
     if 'mode' in ai:
         md = int(ai['mode'])
@@ -767,7 +775,29 @@ def apply_ai(x1, off, so, ai, where):
     if 'boss' in ai: x1[so + 16] = (x1[so + 16] & ~0x10) | (0x10 if ai['boss'] else 0)
 
 
-BATTLE_ONCE = 0x360                 # flags 0x360-0x37E: a compiled battle's events that run once (no game battle
+def apply_ai_extras(x1, so, v, where):
+    """a slot's movement and target extras (slot +48 flags, +50 param; docs/BATTLE_TABLES.md "Slot flags"):
+    "still" (0x02: never moves, acts from its cell), "until_flag" F (0x08: doesn't move until flag F is set),
+    "favours" a unit (0x10: attacks it whenever it is among its targets: a character id, or a monster unit
+    0x80+). Returns words for the build log"""
+    fl, out = struct.unpack_from('>H', x1, so + 48)[0], []
+    if 'until_flag' in v and 'favours' in v: raise SystemExit(f'{where}: "until_flag" and "favours" share the slot\'s +50: one of them')
+    if 'still' in v:
+        fl = fl | 0x02 if v['still'] else fl & ~0x02; out.append('still' if v['still'] else 'moves')
+    for key, bit in (('until_flag', 0x08), ('favours', 0x10)):
+        if key not in v: continue
+        p = v[key]
+        if p in (None, False, ''):
+            fl &= ~bit; continue
+        p = num(p)
+        if key == 'until_flag' and not 0 < p < 0x1000: raise SystemExit(f'{where}: "until_flag" is a flag id (1-0xFFF)')
+        if key == 'favours' and not (0 <= p < 60 or 0x80 <= p < 0xBC): raise SystemExit(f'{where}: "favours" is a character id (0-59) or a monster unit (0x80-0xBB)')
+        fl |= bit; struct.pack_into('>h', x1, so + 50, p); out.append(f'{key} 0x{p:X}')
+    struct.pack_into('>H', x1, so + 48, fl)
+    return out
+
+
+BATTLE_ONCE = 0x360                # flags 0x360-0x37E: a compiled battle's events that run once (no game battle
                                     # uses them; 0x300-0x37F are cleared when a battle loads)
 SLOT_WORD = {6: 0x50, 8: 0x68, 9: 0x74, 10: 0x80}   # header slot k's target word (12 k + 8): before a turn, after an
                                                     # action, victory, defeat
@@ -934,6 +964,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
             if not 0 <= fl < 0x1000: raise SystemExit(f'{name}: "add" {k}: flag {fl:#x}: 0..0xFFF')
             struct.pack_into('>H', x1, so + 50, fl)
         if 'ai' in a_: apply_ai(x1, off, so, a_['ai'], f'{name}: "add" {k}')
+        if any(k_ in a_ for k_ in ('still', 'until_flag', 'favours')): apply_ai_extras(x1, so, a_, f'{name}: "add" {k}')
         if a_.get('reserve'): x1[so + 13] = (x1[so + 13] & 0x80) | 2      # waits off the field until [Name arrives]
         if a_.get('ally'): x1[so + 17] = 0                                  # side 0: an AI-controlled ally
         struct.pack_into('>h', x1, off, n + 1)
@@ -955,6 +986,8 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
                                      int(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
                 if 'ai' in v:                         # after the move: "hold" and "wait" take the slot's new cell
                     apply_ai(x1, off, so, v['ai'], f'{name}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
+                if any(k_ in v for k_ in ('still', 'until_flag', 'favours')):
+                    log.append(f'{t}:{i} ' + ', '.join(apply_ai_extras(x1, so, v, f'{name}: "slots" {t}:{i}')))
                 if v.get('reserve'):                  # waits off the field until a script's [Name arrives] (group 2)
                     x1[so + 13] = (x1[so + 13] & 0x80) | 2; log.append(f'{t}:{i} reserve')
                 if v.get('ally'):                     # side 0: an AI-controlled ally of the force (X012 sets +0x96)

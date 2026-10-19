@@ -1049,6 +1049,22 @@ function aiWords(ai, tab, x, y) {
   }
   return s;
 }
+// a slot's +48 bits that steer the AI, in words (docs/BATTLE_TABLES.md "Slot flags"; +50: a flag or a unit)
+function aiFlagWords(fl, p) {
+  const who = (u) => (u >= 0x80 ? `monster 0x${u.toString(16).toUpperCase()}` : ((S.castById && S.castById[u] && S.castById[u].name) || `character ${u}`));
+  const w = [];
+  if (fl & 0x02) w.push('never moves');
+  if (fl & 0x08) w.push(`doesn't move until flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is set`);
+  if (fl & 0x2000) w.push(`stays put until flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is set`);
+  if (fl & 0x10) w.push(`marked to prefer ${who(p)} (no effect seen yet)`);
+  if (fl & 0x400) w.push(`goes for whoever hit it last${p >= 0 ? `, else ${who(p)}` : ''}`);
+  else if (fl & 0x04) w.push('goes for whoever hit it last');
+  if (fl & 0x80) w.push('keeps to 2 cells even when hurt');
+  if (fl & 0x200) w.push('its own strategies before its orders');
+  if (fl & 0x4000) w.push('short moves while flag 0x13B is clear');
+  if (fl & 0x40) w.push('inert (not needed for victory)');
+  return w.join('; ');
+}
 // the inspector's AI choice for a slot: get() / set(v) read and write its "ai" (a preset word or a dict)
 function aiControls(t, sl, get, set, baseWords) {
   const cur = get(), kind = !cur ? '' : typeof cur !== 'string' ? 'custom' : /^wait/i.test(cur) ? 'wait'
@@ -1088,7 +1104,20 @@ const AI_SELECT = (forAdd) => `<label title="How the monster fights (the battle 
   <option value="">${forAdd ? 'as the slot it copies' : 'the base battle\'s'}</option><option value="attack">attacks freely</option>
   <option value="hold">holds its place</option><option value="guard">guards its place</option><option value="wait">waits until a hero comes near</option>
   <option value="guardm">guards a monster</option><option value="go">goes to a cell, then attacks</option><option value="patrol">patrols a route</option><option value="custom">custom (scene.json)</option></select></label>
-  <span id="slAiArgs"></span><div class="dim" id="slAiWords" style="max-width:420px"></div>`;
+  <span id="slAiArgs"></span><div class="dim" id="slAiWords" style="max-width:420px"></div>
+  <label title="It never leaves its cell: it attacks or casts from where it stands (slot flag 0x02; S3 321's statues)"><input type="checkbox" id="slStill"> never moves</label>
+  <label title="It stays on its cell until a battle event sets this flag ([set flag F]), then fights as its AI says (slot flag 0x08; S3 311 holds five monsters on flag 0xC41)">doesn't move until flag <input id="slUntil" style="width:64px" placeholder="0x..."></label>`;
+// "still" and "until_flag" of a slot or an added monster (scene.json; tools/scenes/build_scenes.py apply_ai_extras)
+function aiExtras(get, set) {
+  const c = get();
+  $('slStill').checked = !!c.still; $('slUntil').value = c.until_flag !== undefined ? String(c.until_flag) : '';
+  $('slStill').onchange = () => { set({ still: $('slStill').checked || undefined }); drawMap(); };
+  $('slUntil').onchange = () => {
+    const v = $('slUntil').value.trim(), n = parseNum(v);
+    if (v && !(n > 0 && n < 0x1000)) { status('a flag id: 0x1-0xFFF', 'err'); return; }
+    set({ until_flag: v || undefined }); drawMap();
+  };
+}
 // the selected monster's AI on the map: its leash, the region that wakes it, where it goes or whom it keeps by
 function drawAi(c, ppc) {
   const s = S.selSlot;
@@ -1204,7 +1233,7 @@ function slotInspector(box) {
     const m = slotMonster(t, sl);
     box.innerHTML = `<span class="title">${sl.id < 0 || sl.id === 0x5B ? 'Force place' : 'Monster: ' + esc(m.name)}</span>
       <span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}${sl.id >= 0 && sl.id !== 0x5B ? `; ${S.battle.tag} monster 0x${sl.id.toString(16)}, group ${sl.group}, side ${sl.side}` : ''}</span>
-      ${sl.ai && sl.id >= 0 && sl.id !== 0x5B ? `<div class="dim" style="max-width:460px">AI: ${esc(aiWords(sl.ai, S.battle.tables.find((q) => q.table === t) || {}, sl.x, sl.y))}</div>` : ''}`;
+      ${sl.ai && sl.id >= 0 && sl.id !== 0x5B ? `<div class="dim" style="max-width:460px">AI: ${esc([aiWords(sl.ai, S.battle.tables.find((q) => q.table === t) || {}, sl.x, sl.y), aiFlagWords(sl.flags || 0, sl.ai.unit50)].filter(Boolean).join('; '))}</div>` : ''}`;
     return;
   }
   const [px, py] = slotPos(t, sl);
@@ -1229,6 +1258,7 @@ function slotInspector(box) {
     if ($('slFlag')) $('slFlag').onchange = () => { a.flag = $('slFlag').value.trim(); S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); };
     if ($('slAi')) aiControls(t, sl, () => a.ai, (v) => { if (v) a.ai = v; else delete a.ai; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); },
       'the AI of the slot it copies (its "like", else the table\'s first monster)');
+    if ($('slStill')) aiExtras(() => a, (o) => { for (const [k, v] of Object.entries(o)) { if (v === undefined) delete a[k]; else a[k] = v; } S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); });
     bindCell();
     $('slDel').onclick = () => { b.add.splice(sl.added, 1); if (!b.add.length) delete b.add; S.selSlot = null; S.dirty = true; inspector(); drawMap(); };
     return;
@@ -1265,7 +1295,8 @@ function slotInspector(box) {
   $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd; $('slRes').onchange = upd; $('slAlly').onchange = upd;
   const tab = S.battle.tables.find((q) => q.table === t) || {};
   aiControls(t, sl, () => slotCfg(key).ai, (v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { ai: v })),
-    sl.ai ? 'the base battle\'s: ' + aiWords(sl.ai, tab, sl.x, sl.y) : '');
+    sl.ai ? 'the base battle\'s: ' + [aiWords(sl.ai, tab, sl.x, sl.y), aiFlagWords(sl.flags || 0, sl.ai.unit50)].filter(Boolean).join('; ') : '');
+  aiExtras(() => slotCfg(key), (o) => setSlotCfg(key, Object.assign({}, slotCfg(key), o)));
   bindCell();
 }
 
@@ -2604,7 +2635,7 @@ $('helpOut').innerHTML = `
 <li><b>Camera:</b> the rig (<code>[camera flies to 13,48 height 3 over 90]</code>, <code>[camera looks at Kate]</code>), camera speed; timed moves now take the frames they're given.</li>
 <li><b>Captions</b> anywhere (<code>Caption (at 90,40, stay):</code>), values in lines (<code>{item X}</code>, <code>{Kate}</code>), portraits without a message.</li>
 <li><b>Shops:</b> <code>[Merchant opens the weapon shop 6]</code>, or a list of your own: <code>[Merchant opens an item shop: Medical Herb, Antidote Herb]</code> (the cart button in the people strip).</li>
-<li><b>Battles:</b> click a monster for its <b>AI</b> (in words, and presets: hold, guard, wait, guard a monster, go, patrol), <b>reinforcements</b> (<code>[Spare arrives]</code>), <b>allies</b>; events <code>if round is at least 3:</code>, <code>if Boss's HP is below half:</code>, <code>if Kate is within 2 of 30,10:</code>, <code>[Boss heals]</code>, <code>[Boss gains 10 attack]</code>, <code>[Boss falls asleep]</code>, <code>[Boss attacks]</code>, <code>[the battle is won]</code>.</li>
+<li><b>Battles:</b> click a monster for its <b>AI</b> (in words, and presets: hold, guard, wait, guard a monster, go, patrol; <b>never moves</b>, <b>doesn't move until a flag</b>), <b>reinforcements</b> (<code>[Spare arrives]</code>), <b>allies</b>; events <code>if round is at least 3:</code>, <code>if Boss's HP is below half:</code>, <code>if Kate is within 2 of 30,10:</code>, <code>[Boss heals]</code>, <code>[Boss gains 10 attack]</code>, <code>[Boss falls asleep]</code>, <code>[Boss attacks]</code>, <code>[the battle is won]</code>.</li>
 </ul></details>
 <h3>Events</h3>
 <table>

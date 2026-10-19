@@ -123,6 +123,47 @@ points and regions are added to the table (tools/scenes/build_scenes.py apply_ai
 unit's mode: `[Boss attacks]` (15), `[Boss takes orders 1]` (sf3.h unit_ai_mode: record +0x77, since X012
 isn't loaded during a battle cutscene).
 
+### Slot flags (+48) and the slot param (+50) (code, 19 Oct 2026)
+
+X012 reads +48 through export 34 (unit_slot_flags, 0x06075ECC) and +50 through export 44 (0x06075EEC). Record
+bytes below are the unit's (getter 0x0607AE64(unit, k) reads record + 0x80 + k).
+
+| Bit | Where | What it does | S3 / PD use |
+|---|---|---|---|
+| 0x0001 | 0x060782DC (a strategy over the attack targets) | skips that strategy (returns at once) | 321, 328 (tokens) |
+| 0x0002 | move_range_from 0x06073560 | the move budget is 0: the unit never leaves its cell, it acts from it. **Beetle**: scenes/test_aiflags, 0x81 stayed on 35,28 for five rounds | 321 (28 slots: 0xA2) |
+| 0x0004 | target choice 0x06079988 | goes for the unit in record +0xAF when it is a target it can reach | – |
+| 0x0008 | move_range_from | no moves while the flag numbered +50 is clear. **Beetle**: test_aiflags, 0x82 stayed on 33,30 through rounds 1-3 and walked in once round 3 set flag 0xFBA | 302, 308, 311 (+50 = 0xC41) |
+| 0x0010 | target choice 0x06079988 | the code picks the unit +50 (a character id or monster unit) when it is in the candidate list it is given. **Beetle** (test_aiflags, two runs differing only in this bit, +50 = Gracia): 0x85 stood next to both character 0 and Gracia and hit character 0 both times, so the attack it chose didn't go through this preference; not understood yet | 307 (+50 = 0x30), 319 (0x1F, Gracia) |
+| 0x0040 | X007, scripts | inert: skips turns, not counted for victory | 35 slots |
+| 0x0080 | leash 0x06079D34 | a p2 = 1 order keeps 2 cells even when hurt (else 4) | 304 |
+| 0x0200 | strategy chain 0x06077DA8 | the flags word **equal** to 0x200 picks strategy order 3 (below) | 301 (with 0x400) |
+| 0x0400 | target choice 0x06079988 | goes for the unit in +0xAF, or if none (-1) the unit +50 | 301 (+50 = 0x1F) |
+| 0x0400 | 0x06070688 | where the camera looks during the unit's turn | 301 |
+| 0x0800 | ai_follow_order 0x060781CC | skips its call of 0x06074348 | 315 |
+| 0x1000 | 0x060754F8 | no full heal on deploy | – |
+| 0x2000 | planner 0x0607A284 | its planned path is cut to nothing while the flag numbered +50 is clear | – |
+| 0x4000 | planner 0x0607A284 | its path is cut at a random step (0x0607A570(3)) while flag 0x13B is clear | – |
+
+Record +0xAF is -1 for characters at deployment; in test_aiflags it became 0 on 0x84 and 0x85 when character
+0 attacked 0x85, and 0x85 (301's slot 17: 0x600, +50 = Gracia) then went for character 0: "whoever hit it last"
+(or the group's last attacker) fits. 301's three slots with 0x600 go for whoever hit them, else Gracia.
+
+**Strategy orders** (0x06077DA8): a monster's record +0x52 (0 for characters; flags 0x200 force 3) picks one of
+four lists at 0x0607BAA4, each the same six strategies in another order: the battle's per-unit hook (header
+stub 0x0605E0E4) first; then the order's target (0x06078104, approach and attack: ai_approach_attack), the
+monster's own action list (0x06077EB4: six action bytes from record +0x54, picked through +0x53: weapon,
+spells, items...),
+the planner (0x0607AEC8), the scene's strategy stub (0x0605E18C); ai_follow_order last. Orders 0: target, own
+list, planner, stub; 1: target, planner, own list, stub; 2: target, stub, planner, own list; 3: own list,
+planner, stub, target.
+
+Compiled battles (scene.json slots and "add" entries; tools/scenes/build_scenes.py apply_ai_extras): `"still":
+true` (0x02), `"until_flag": "0xFBA"` (0x08, +50 = the flag); `"favours": "0x1F"` (0x10, +50 = the unit) builds but showed no
+effect in Beetle (above). An
+"ai" preset (a word) clears the base slot's steering bits (0x669E) first, so 301's "whoever hit it last, else
+Gracia" doesn't ride along under "attack"; 0x40, 0x100, 0x800 and 0x1000 stay.
+
 ### Deployment (confirmed): X012 export 8 = 0x06074BF8
 1. Stub 26 (0x0605E138) may veto. 2. `mask` = non-null tables 1..4 (0x060759EC, via F88).
 3. next monster unit id 0x0607FF30 = 0x80; characters 0..59: +0x98 = +0x99 = 0, +0xAF = -1.
