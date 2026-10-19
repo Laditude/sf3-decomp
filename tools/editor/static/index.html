@@ -122,13 +122,15 @@
         <div class="ifrow"><b>Who</b><input id="ifWho" list="ifWhoList" placeholder="Kate" title="A character (the leader, someone on the map, anyone in the cast)">
           <select id="ifWhoHow"><option value="in the force">is in the force</option><option value="not in the force">is not in the force</option>
             <option value="in the reserve">is in the reserve</option><option value="has">has an item</option><option value="does not have">does not have an item</option>
-            <option value="alive">is alive (battles)</option><option value="dead">is dead (battles)</option></select>
+            <option value="alive">is alive (battles)</option><option value="dead">is dead (battles)</option><option value="hp_half">has HP below half</option></select>
           <input id="ifItem" list="ifItemList" placeholder="Medical Herb" title="The item, for has / does not have">
           <button data-if="who" class="accent">Insert</button></div>
         <div class="ifrow"><b>Counter</b><select id="ifCounter" title="The script's counters (counter NAME = 0xF98 at the top)"></select>
           <select id="ifCmp"><option>is</option><option>is not</option><option>is at least</option><option>is at most</option><option>is more than</option><option>is less than</option></select>
           <input id="ifVal" type="number" min="0" max="255" value="1" style="width:52px">
           <button data-if="counter" class="accent">Insert</button><button id="ifNewCounter" title="Declare a new counter at the top of the script (the next free 8 flags)">New counter</button></div>
+        <div class="ifrow"><b>Round</b><span class="dim">battles:</span><select id="ifRoundCmp"><option>is</option><option>is at least</option><option>is at most</option></select>
+          <input id="ifRound" type="number" min="1" max="99" value="3" style="width:52px"><button data-if="round" class="accent">Insert</button></div>
         <div class="ifrow"><label><input type="checkbox" id="ifElse" checked> with else:</label><span class="spacer"></span><button id="ifClose">Close</button></div>
         <datalist id="ifFlagList"></datalist><datalist id="ifWhoList"></datalist><datalist id="ifItemList"></datalist>
       </div>

@@ -135,6 +135,10 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   4 cells of it, attacks freely once it falls); goes to a cell within its move, then attacks. The map shows the
   selected monster's AI: its reach (a diamond: the game counts steps), the region that wakes it (red), a line
   to where it goes or whom it guards. Game battles (Game scenes) show their monsters' AI in words too.
+- **Rounds and HP:** `if round is at least 3:` (the battle's round, 1 the first), `if Boss's HP is below half:` /
+  `is below 20:`; `[Boss heals]` (HP and MP full), `[set Boss's HP to 10]`, `[Boss loses 20 HP]`, `[Boss gains 20
+  HP]` (kept between 1 and its max). The If... panel has the round and "has HP below half"; the assume box takes
+  the round as a number and HP conditions as boxes.
 - **Reinforcements:** tick "a reinforcement" on a monster's slot: it waits off the field (it doesn't count for
   victory) until a battle event says `[Spare arrives]` (name it in the script first); it comes in on its own cell
   and takes turns from then on. The preview keeps it hidden until then.

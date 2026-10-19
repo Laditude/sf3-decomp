@@ -625,6 +625,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   `/face/<n>.png`). X002's NPC face table (0x0602D3B0, {s16 key, u16 face, u16 face}) is keyed by the
   room sprite's code (X1A_RM01's 0xC3 -> face 282): 43 of the 176 sprite codes S3's rooms place have
   a face.
+- (Beetle, 19 Oct 2026) **Rounds and HP from battle events.** Game state +0x11F reads 0 while the force deploys,
+  1 in the first round, then 2, 3 (test_aibattle: rounds began at frames 2580, 6305, 10545). Writing a unit's
+  record +0x82 from `on battle start` (38 -> 7) and from `after each action` (5 -> 38, max HP at record +0x10)
+  held: the AI and the next hits used the new values.
 - (Beetle, 19 Oct 2026) **Reinforcements in compiled battles.** A reserve slot (group 2) deploys with +0x98 = 0x83
   (table 3 | 0x80) and +0x99 = 1. `[Spare arrives]` in `when Lead falls:` set +0x98 to 3 (and +0xA5 = 1) after
   0x85 fell; the unit then took turns from its slot cell (25,34), moved and fought until it fell (scenes/test_aibattle,

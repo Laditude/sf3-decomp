@@ -1,6 +1,15 @@
-# test_aibattle: a reserve monster arrives when another falls.
+# test_aibattle: a reserve monster arrives when another falls; HP set at the start and healed from round 1.
 cast Lead = unit 0x85
 cast Spare = unit 0x81
+
+on battle start:
+  [set Lead's HP to 7]
+
+after each action:
+  if round is at least 1:
+    if Lead is alive:
+      if Lead's HP is below half:
+        [Lead heals]
 
 when Lead falls:
   Caption (top, 60): Reinforcements!

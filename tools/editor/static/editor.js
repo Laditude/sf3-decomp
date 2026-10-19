@@ -205,12 +205,12 @@ function problems() {
 // in the force yes, in the reserve no, has an item no, a unit alive yes, a $ condition yes, a counter 0
 function testKey(t) {
   return { flag: `flag:${t.flag}`, force: `force:${t.who}`, reserve: `reserve:${t.who}`, has: `has:${t.who}:${t.item}`,
-    alive: `alive:${t.who}`, counter: `counter:${t.flag}`, c: `c:${t.text}` }[t.kind];
+    alive: `alive:${t.who}`, counter: `counter:${t.flag}`, c: `c:${t.text}`, round: 'round', hp: `hp:${t.text}` }[t.kind];
 }
-const TEST_DEFAULT = { force: true, reserve: false, has: false, alive: true, c: true, counter: 0 };
+const TEST_DEFAULT = { force: true, reserve: false, has: false, alive: true, c: true, counter: 0, round: 1, hp: true };
 function testLabel(t) {
   return { flag: `${t.name} set`, force: `${t.name} in the force`, reserve: `${t.name} in the reserve`,
-    has: `${t.name} has ${t.item_name}`, alive: `${t.name} alive`, counter: `${t.name} =`, c: `$ ${t.text}` }[t.kind];
+    has: `${t.name} has ${t.item_name}`, alive: `${t.name} alive`, counter: `${t.name} =`, c: `$ ${t.text}`, round: 'round', hp: t.text }[t.kind];
 }
 // the facts at the start of the event, changed by the event's own steps as the preview plays them
 function assumedEnv() {
@@ -222,7 +222,7 @@ function assumedEnv() {
 function testHolds(t, env) {
   if (!t) return true;
   const k = testKey(t); const v = k in env ? env[k] : (t.kind === 'flag' ? false : TEST_DEFAULT[t.kind]);
-  if (t.kind === 'counter') {
+  if (t.kind === 'counter' || t.kind === 'round') {
     const n = +v || 0;
     return { '==': n === t.value, '!=': n !== t.value, '>=': n >= t.value, '<=': n <= t.value, '>': n > t.value, '<': n < t.value }[t.cmp];
   }
@@ -254,8 +254,8 @@ function assumeBoxes() {
   box.appendChild(lab);
   for (const [k, t] of tests) {
     const l = document.createElement('label');
-    if (t.kind === 'counter') {
-      l.innerHTML = `${esc(testLabel(t))} <input type="number" min="0" max="255" style="width:46px" value="${+(S.assume[k] || 0)}">`;
+    if (t.kind === 'counter' || t.kind === 'round') {
+      l.innerHTML = `${esc(testLabel(t))} <input type="number" min="0" max="255" style="width:46px" value="${+(k in S.assume ? S.assume[k] : TEST_DEFAULT[t.kind])}">`;
       l.querySelector('input').onchange = (ev) => { S.assume[k] = +ev.target.value || 0; rebuildSchedule(); };
     } else {
       const on = t.kind === 'flag' ? !!S.flags[t.flag] : (k in S.assume ? !!S.assume[k] : TEST_DEFAULT[t.kind]);
@@ -2522,6 +2522,8 @@ $('helpOut').innerHTML = `
 <tr><td><code>when Boss falls:</code></td><td>battles: after the action that brings the unit to 0 HP, once. <code>cast Boss = unit 0x8A</code> names a unit (click a monster slot: "Name it in the script")</td></tr>
 <tr><td><code>on victory:</code> <code>on defeat:</code></td><td>battles: when it is won or lost, before the game moves on</td></tr>
 <tr><td><code>if Boss is dead:</code> <code>if Boss is alive:</code> <code>[the battle is won]</code> <code>[the battle is lost]</code></td><td>battles: a unit's state; ending the battle from an event</td></tr>
+<tr><td><code>if round is at least 3:</code> <code>if Boss's HP is below half:</code> <code>if Boss's HP is below 20:</code></td><td>battles: the round (1 the first); a unit's HP (half of its max, or a number)</td></tr>
+<tr><td><code>[Boss heals]</code> <code>[set Boss's HP to 10]</code> <code>[Boss loses 20 HP]</code> <code>[Boss gains 20 HP]</code></td><td>a unit's HP (heals: HP and MP full); kept between 1 and its max, so a script doesn't bring a unit down</td></tr>
 <tr><td><code>[Spare arrives]</code></td><td>battles: a reinforcement (a monster ticked "a reinforcement" in its slot) comes onto the field on its cell; until then it waits off the field and doesn't count for victory</td></tr>
 <tr><td><code>[Boss attacks]</code> <code>[Boss takes orders 1]</code></td><td>battles: switch a monster's AI: attack freely from now on, or follow its slot's orders 0-3 (click the monster on the map: the AI choice in the inspector)</td></tr>
 <tr><td><code>event warn_guards:</code></td><td>a named event; other events <code>call warn_guards</code></td></tr>
@@ -2869,7 +2871,10 @@ function insertIf(kind) {
       const it = $('ifItem').value.trim();
       if (!it) { status('choose the item'); return; }
       head = `if ${w} ${how} ${it}:`;
-    } else head = `if ${w} is ${how}:`;
+    } else if (how === 'hp_half') head = `if ${w}'s HP is below half:`;
+    else head = `if ${w} is ${how}:`;
+  } else if (kind === 'round') {
+    head = `if round ${$('ifRoundCmp').value} ${+$('ifRound').value || 1}:`;
   } else {
     const c = $('ifCounter').value;
     if (!c) { status('declare a counter first (New counter)'); return; }
