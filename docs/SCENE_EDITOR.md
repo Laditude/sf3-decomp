@@ -148,8 +148,20 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
 - `[heal the force]` (HP and MP back to full, statuses cleared; the fallen stay down), `[room music]` (the
   room's own song again after a `[music N]`), `[camera speed slow]` / `fast` / `normal` / `N` (how fast
   the camera glides and follows: 2 is about a cell in 32 frames, 16 a cell in 4 or 5).
-- The preview shows screen tints over the map and sprite tints on the actors, and the gift's window. It
-  can't know counters, the force or the bags: it plays the first branch of such an `if`.
+- The preview shows screen tints over the map and sprite tints on the actors, and the gift's window.
+- **Conditions from lists:** the **If...** button above the script opens a panel: a story flag (the bank's
+  named flags and the script's defines, with each flag's note and the scenes that use it; name the game's
+  own flags in the Flags list to find them here) set or not set; someone (the leader, the room's people, the
+  whole cast) in the force, not in the force, in the reserve, carrying an item or not, alive or dead in a
+  battle; a counter compared with a number (**New counter** declares one on the next free 8 flags of
+  0xF88-0xFBF). Insert writes the `if` line with `else:` (optional) at the cursor. The action bar's **if**
+  button opens it for the chosen person.
+- **What the preview assumes:** the timeline bar's **assume** box lists every condition the script asks
+  (flags, the force, the reserve, items, counters, battle units, `$` conditions) with a box to tick (a number
+  for a counter). The preview plays the branch that follows, and the event's own steps change it as it plays:
+  `[set flag F]`, `[add 1 to C]`, `[A joins]`, `[A leaves the force]`, `[give X to A]` and `[take X from A]`
+  count for the `if` lines after them. Unticked by default: flags, the reserve, carrying items; ticked:
+  in the force, alive, `$` conditions; counters start at 0.
 - Checked in Beetle: `scenes/test_colour` (dusk from the start, red, night through a fade, the veteran dark,
   red and purple) and `scenes/test_story` (the counter on two visits, the force, the herb given and taken
   back, gold, healing, slow and fast pans), with no button pressed.
