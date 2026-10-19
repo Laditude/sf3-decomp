@@ -15,6 +15,8 @@ It answers only pages opened as http://localhost (or 127.0.0.1): a request namin
 a change (POST) must come from its own pages with a JSON body. A scene's file names (`script`, `text`, `sources`)
 are plain names in its folder.
 
+A walk through making a town with it (rooms, people, shops, church, doors, testing): `MAKING_A_TOWN.md`.
+
 The build can leave out unfinished scenes that would stop it: `tools/build_unified.py ... --skip-scenes a,b`
 (`build_scenes.py --skip a,b`).
 
