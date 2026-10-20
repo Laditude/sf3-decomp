@@ -407,6 +407,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   no starting kit row. The PD's X033 has 143 (file 0x1204): the extra one is (59, class 0x6B). S3's
   promotion table still has a row 59: 0x42 → 0x6B. With no row, X033's search (0x06078594) finds
   nothing; SF3X's `sf3x_stats_find` gives an extension character its base's row of the same tier.
+- (verified in Beetle, 20 Oct 2026) **Text parameters** (X003): 0x060397F8(value, kind), reached through
+  the export stub 0x06036914 (literal 0x0603691C), puts the pair in the first free of 8 slots (values
+  0x0603C620, kinds 0x0603C658, 0 = free); 0x06039824(kind) returns the first value of that kind and
+  frees its slot. Text codes read them: kind 1 a character or unit (code at 0x06039A26: a name, or for an
+  id above 126 the monster name 0x648 + its +0x78), kind 3 a class (code 0x13 at 0x06039A88: message
+  0x19F + class; SF3X 0xB00). Order varies: X022's join message queues the class, then the character;
+  the church scenes the character, then the old class (+0x78) and the new one (the decision's).
+- (verified in Beetle, 20 Oct 2026) **The church's promotion flow** (S3 X1ASPI_C, the other X1*_C files
+  alike): X024 export 7 (0x0028C054 -> 0x0028D628, SF3X hook 9) decides; export 5 (0x0028C03C) draws the
+  preview window 0x0028D748, which asks the decision again and X033 export 5 (0x0607803C) for the gains;
+  the Promote list's class panel is 0x0028CB88 (also asking the decision). On Yes: whether the class is above
+  0x48 (`cmp/gt 72`) picks the message, then X033 export 1 set class with the decision's class. The list
+  holds the whole force, reserves too.
 - (code) **"Next class" lines** in the member windows of the shop (X023 0x0607B7C0), Reserves (X026
   0x0607B7F4) and blacksmith (X027 0x06079E8C): the class name, then an arrow and the name of class +
   0x20. Shop and blacksmith test class <= 0x1F and level > 9, else "Can't Promote" (0x6A); Reserves
