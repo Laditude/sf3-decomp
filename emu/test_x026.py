@@ -2,6 +2,8 @@
 Runs the screen's real set-up code and its cursor / A-button handlers in the HQ state (7)."""
 import struct
 from sf3xenv import *
+import roster_fixture as R
+MM = R.MASKED_MAGE                     # build 81: build 3-10's Masked Mage (91), defined by the test at a free id
 fails = 0
 def check(cond, msg):
     global fails
@@ -21,12 +23,13 @@ def open_screen(c):
 def setup(reserve=()):
     c = sf3x_state(7)
     gs = c.rl(0x0602A054)
-    r = clone_char(c, 0, 91, b'Masked Mage'); c.wb(r + 0x78, 0)
-    c.call(0x0602A678, 91 * 4, 3)
-    for i in reserve: c.call(0x0602A678, i * 4, 0xB)
-    # use the base character's face for 91 here (build 10 gives him his own portrait's face, see
+    R.masked_mage(c)
+    r = clone_char(c, 0, MM, b'Masked Mage'); c.wb(r + 0x78, 0)
+    # the sandbox's HQ state: Julian's force 7, 31, 32, 40, 42, 44 and the Masked Mage, these in reserve
+    R.set_force(c, 3, active=[i for i in (7, 31, 32, 40, 42, 44, MM) if i not in reserve], reserve=reserve)
+    # use the base character's face for him here (build 10 gives him his own portrait's face, see
     # test_faces.py), to test the copy from another force's FACE32 file
-    c.write_bytes(c.rl(0x060367EC) + (91 - 60) * 0x20 + 0x1C, b'\xff\xff\xff')
+    c.write_bytes(R.meta_at(c, MM) + 0x1C, bytes([0xFF] * 3))
     return c
 
 def press(c, a): return c.call(HOOK(c, 0x060781F8), a)
@@ -36,13 +39,13 @@ def move(c, d): return c.call(0x06079290, d)
 c = setup(); LOADS.clear(); open_screen(c)
 g = grid(c)
 print('grid', g, 'loads', LOADS)
-check([x for x in g[0][:4] + g[1][:4] + g[2][:4] if x >= 0] == [7, 31, 32, 40, 42, 44, 91], 'active cells: force 3 members + Masked Mage')
+check([x for x in g[0][:4] + g[1][:4] + g[2][:4] if x >= 0] == [7, 31, 32, 40, 42, 44, MM], 'active cells: force 3 members + Masked Mage')
 check(all(x == -1 for row in g for x in row[4:]), 'reserve cells empty')
 ft = c.rl(0x0607832C)
-row91 = struct.unpack('>4i', c.read_bytes(ft + 91 * 16, 16))
-print('face table at', hex(ft), 'row 91', row91)
+row91 = struct.unpack('>4i', c.read_bytes(ft + MM * 16, 16))
+print('face table at', hex(ft), 'row', MM, row91)
 check(ft == 0x02450000 and row91[0] > 0 and (row91[0] + 0x06090000) & 0xFFF00000 == 0x22400000,
-      'face table moved to the cartridge; id 91 has a face (copied from FACE32A, Synbios)')
+      f'face table moved to the cartridge; id {MM} has a face (copied from FACE32A, Synbios)')
 src = (row91[0] + 0x06090000) & 0xFFFFFFFF
 a = paths.disc_file('FACE32A.DAT'); cc = paths.disc_file('FACE32C.DAT')
 o = struct.unpack('>i', a[0:4])[0]
@@ -68,7 +71,7 @@ check(st(c)[:2] == (2, 1) and grid(c)[0][4] == 0x7FFF, 'A on 32 with no reserves
 press(c, 1)
 g = grid(c); print('after move', g, st(c))
 check(c.call(0x0602A630, 32 * 4) == 0xB, '32 is in reserve (nibble 0xB)')
-check(g[0][4] == 32 and [x for x in g[0][:4] + g[1][:4] + g[2][:4] if x >= 0] == [7, 31, 40, 42, 44, 91], 'grid: 32 in reserve, actives closed up')
+check(g[0][4] == 32 and [x for x in g[0][:4] + g[1][:4] + g[2][:4] if x >= 0] == [7, 31, 40, 42, 44, MM], 'grid: 32 in reserve, actives closed up')
 check(st(c) == (2, 0, 4, 0), 'back to pick mode, cursor on 32 in the reserve')
 check(0x7FFF not in sum(grid(c), []), 'no marker left')
 
@@ -80,18 +83,18 @@ for d in (3, 1, 1): move(c, d)                      # (0,0) -> (0,1) -> (2,1): t
 print('cursor', st(c))
 press(c, 1)
 check(c.call(0x0602A630, 32 * 4) == 0x3, '32 active again')
-check([x for x in grid(c)[0][:4] + grid(c)[1][:4] if x >= 0] == [7, 31, 40, 42, 44, 91, 32] and grid(c)[0][4] == -1, 'grid: 32 appended to the actives')
+check([x for x in grid(c)[0][:4] + grid(c)[1][:4] if x >= 0] == [7, 31, 40, 42, 44, MM, 32] and grid(c)[0][4] == -1, 'grid: 32 appended to the actives')
 
 # 4. B cancels target mode and clears the marker
 move(c, 0); press(c, 1); check(grid(c)[0][4] == 0x7FFF, 'marker shown'); press(c, 0)
 check(st(c)[1] == 0 and 0x7FFF not in sum(grid(c), []), 'B: back to pick mode, marker cleared')
 
-# 5. normal swap still works (91 to reserve first, then swap 91 <-> 40)
-c = setup(reserve=[91]); open_screen(c)
-print('with 91 in reserve', grid(c))
-check(grid(c)[0][4] == 91, 'Masked Mage shown in the reserve')
-move(c, 1); move(c, 1); move(c, 1); press(c, 1); press(c, 1)   # pick 40 (cell 3), target = first reserve = 91
-check(c.call(0x0602A630, 91 * 4) == 3 and c.call(0x0602A630, 40 * 4) == 0xB, 'swap 40 <-> 91 (original code)')
+# 5. normal swap still works (the Masked Mage to reserve first, then swap him <-> 40)
+c = setup(reserve=[MM]); open_screen(c)
+print('with', MM, 'in reserve', grid(c))
+check(grid(c)[0][4] == MM, 'Masked Mage shown in the reserve')
+move(c, 1); move(c, 1); move(c, 1); press(c, 1); press(c, 1)   # pick 40 (cell 3), target = first reserve = MM
+check(c.call(0x0602A630, MM * 4) == 3 and c.call(0x0602A630, 40 * 4) == 0xB, f'swap 40 <-> {MM} (original code)')
 check(0x7FFF not in sum(grid(c), []), 'marker cleared after a swap')
 
 # 6. no cartridge data: original behaviour (literal -> original function)

@@ -34,7 +34,8 @@ def original_module(c, name, base):
 def load_state(i):
     """state i: the sandbox's RAM dumps h<i>.bin / l<i>.bin if present, else the Beetle save state
     paths.LEGACY_STATES[i] made into what the dumps were: the resident modules X002 and X003 as on the
-    original disc, SF3X's state words zero (no SF3X booted) and an empty cartridge"""
+    original disc, SF3X's state words zero (no SF3X booted), an empty cartridge and debug mode off.
+    The tests set up the characters and forces they need themselves (roster_fixture.py)."""
     if not os.path.exists(S + f'h{i}.bin'):
         from beetle import load
         c, _ = load(paths.LEGACY_STATES[i])
@@ -43,6 +44,8 @@ def load_state(i):
         for name, base in (('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800)):
             original_module(c, name, base)
         c.write_bytes(0x060367E0, bytes(0x20))          # XV words (X002 BSS gap, zero at boot)
+        c.wb(0x06023A1E, 0)                             # debug mode off (Chris's b10 image had the debug patch:
+                                                        # X005 then prints a warning and waits for a button)
         for a in (CART, CART + 0x200000):              # the dumps had a blank cartridge
             r = c._find(a)
             if r is not None: r.b[:] = bytes(r.size)

@@ -35,6 +35,7 @@ for st in (0, 3, 7):
     b.wl(0x060367F0, 0)
     if b.call(0x0602A9AC, 6, 0) != a.call(0x0602A9AC, 2, 0): print('mode 6 no-cart wrong', st); fails += 1
 print('equivalence fails:', fails)
+print(('ok:   ' if not fails else 'FAIL: ') + 'X002 nibble get/set and member list: same results as the original (states 0, 3, 7)')
 
 # extension behaviour
 c = load_state(0); install_getchar(c); install_x002(c)

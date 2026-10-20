@@ -1,5 +1,6 @@
-"""Recolouring and per-tier looks (build 5): the Blue Monk (125: blue > brown > gold) and the Red Monk
-(126: red > pink > white); the Blue Monk's base is Irene since build 6. Checks the cartridge colour map against the integer reference
+"""Recolouring and per-tier looks (build 5): the Blue Monk (blue > brown > gold) and the Red Monk (red >
+pink > white), at 125/126 in builds 5-10 and defined by the test since build 81 (roster_fixture); the Blue
+Monk's base is Irene since build 6. Checks the cartridge colour map against the integer reference
 (tools/recolour/rc.py), the map sprite set and the 40x40 battle set loaded in battle, the combat
 model textures through the X014 decompress hook, and the look per promotion tier."""
 import sys, struct, json, os
@@ -62,17 +63,24 @@ c.write_bytes(0x00240000, struct.pack('>4H', 0x0000, 0x7FFF, 0x8000, 0x1234))
 c.call(csym('recolour_words'), 0x00240000, 4, 1)
 check(c.read_bytes(0x00240000, 8) == struct.pack('>4H', 0x0000, 0x7FFF, 0x8000, 0x1234), 'transparent and black colours unchanged')
 
-# 2. both monks join (test roster); set their promotion tier by class
+# 2. both monks join (test roster); set their promotion tier by class. Build 81: build 5-6's monks, defined by
+# the test at ids the roster leaves free, with their looks and recolours per tier (the set ids are the order
+# of characters_ext.json's recolours, as build_sf3x.py numbers them)
+import roster_fixture as R
+BM, RM = R.FREE[0], R.FREE[1]
+RC = {n: k + 1 for k, n in enumerate(cfg['recolours'])}
+R.define(c, BM, base=6, cls=0x06, name='Blue Monk', look=0x50, looks=(0x51, 0x50), recolour=(0, 0, RC['gold']))
+R.define(c, RM, base=3, cls=0x03, name='Red Monk', look=0x53, looks=(0xA0, 0xA0), recolour=(0, RC['pink'], 0))
 c.wl(0x02431020, 1); c.call(csym('cart_test_roster'))
 gs = c.rl(0x0602A054)
-r125, r126 = c.call(0x0602A084, 125), c.call(0x0602A084, 126)
+r125, r126 = c.call(0x0602A084, BM), c.call(0x0602A084, RM)
 def tier(r, cls): c.wb(r + 0x78, cls)
-print('  125 class', hex(c.rb(r125 + 0x78)), ' 126 class', hex(c.rb(r126 + 0x78)))
+print('  BM class', hex(c.rb(r125 + 0x78)), ' RM class', hex(c.rb(r126 + 0x78)))
 model = lambda i: c.call(csym('x014_model'), i)
 for cls, look in ((0x06, 0x50), (0x26, 0x51), (0x4E, 0x50)):
-    tier(r125, cls); check(model(125) == (0x2000 | look), f'Blue Monk class 0x{cls:02X} (tier {c.call(0x0602A1BC, 125)}): model of monster 0x{look:02X}')
+    tier(r125, cls); check(model(BM) == (0x2000 | look), f'Blue Monk class 0x{cls:02X} (tier {c.call(0x0602A1BC, BM)}): model of monster 0x{look:02X}')
 for cls, look in ((0x03, 0x53), (0x23, 0xA0), (0x4B, 0xA0)):
-    tier(r126, cls); check(model(126) == (0x2000 | look), f'Red Monk class 0x{cls:02X} (tier {c.call(0x0602A1BC, 126)}): model of monster 0x{look:02X}')
+    tier(r126, cls); check(model(RM) == (0x2000 | look), f'Red Monk class 0x{cls:02X} (tier {c.call(0x0602A1BC, RM)}): model of monster 0x{look:02X}')
 
 # 3. in battle: the Red Monk at tier 1 (pink) and the Blue Monk at tier 2 (gold) on the field
 tier(r126, 0x23); tier(r125, 0x4E)
@@ -86,7 +94,7 @@ def registered_set(i):
     for k in range(60):
         a = c.rl(0x0605D840 + 4 * k)
         if a and c.rw(a | 0x20000000) == i: return a
-for i, idx, f, nm in ((126, 160, PINK, 'Red Monk tier 1: white monk set, pink'), (125, 80, GOLD, 'Blue Monk tier 2: blue monk set, gold')):
+for i, idx, f, nm in ((RM, 160, PINK, 'Red Monk tier 1: white monk set, pink'), (BM, 80, GOLD, 'Blue Monk tier 2: blue monk set, gold')):
     a = registered_set(i)
     orig = disc_set(ENEMYS, 0x0605CFE0, idx)
     exp = recolour_set(bytearray(orig), f, i)
@@ -100,7 +108,7 @@ for i, idx, f, nm in ((126, 160, PINK, 'Red Monk tier 1: white monk set, pink'),
           f'map sprites: {nm} (frame data byte for byte, {changed} bytes changed)')
 
 # 4. 40x40 battle set (ENEMY.CHP): loaded and recoloured
-LOADS.clear(); c.call(c.rl(0x0605A6D0), 126)
+LOADS.clear(); c.call(c.rl(0x0605A6D0), RM)
 exp = recolour_set(disc_set(ENEMY, 0x0605CCE0, 160), PINK)
 check(c.read_bytes(0x202E8000, len(exp)) == bytes(exp) and LOADS and LOADS[-1][2] == '0x2e8000', '40x40 battle set: pink, loaded synchronously')
 
@@ -113,7 +121,7 @@ ch = X8.chunks(d); ents, words, total = X8.textures(d)
 c.write_bytes(0x060AE000, d[ch[0]['off']:ch[0]['off'] + ch[0]['size']])
 unit = 0x060FD000
 c.wl(0x0609CF9C, unit); c.wl(0x0609A52C, 0x060AE000)
-for i, f, nm in ((125, GOLD, 'Blue Monk tier 2 (gold)'), (7, None, 'Julian (no rule)')):
+for i, f, nm in ((BM, GOLD, 'Blue Monk tier 2 (gold)'), (7, None, 'Julian (no rule)')):
     c.write_bytes(0x060A0000, d[ch[1]['off']:ch[1]['off'] + ch[1]['alloc']])
     c.ww(unit + 0x44, i)
     c.call(hook, 0x060A0000, 0x00290000)
