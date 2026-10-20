@@ -192,6 +192,10 @@ Text parameter 3 is set from a unit's class at:
 * X022 0x06070902 and 0x060709B0/0x060709D2 (`jsr 0x06036914` with r5 = 3);
 * scenes X1LECHA 0x4B0E and X1LEMO3J 0x366.
 
+(Build 81: these keep the game's +0x78; SF3X's text-parameter setter shows every class parameter by
+the character of the same message, CLASSES.md "Class names in messages". The church scenes pass the
+decision's class and the record's +0x78 the same way.)
+
 PD adds X017 0x0608D3FE and X044 0x06078B3A (Character Viewer).
 
 ### 3.6 Hard-coded class-id lists

@@ -49,17 +49,36 @@ new no-weapon fighter on Monk/Master Monk.
 Battle HUD/unit windows (X011 ×2, X015), battle and field equip windows (X007, X008 ×2), field
 member list (X008), status screens (X017 ×4), shop/church/blacksmith/Reserves member windows
 (X023, X024 ×2, X026 ×2, X027), HQ advisor list (X025), member list (X035), save-slot summary
-(X032: the summary stores the shown class), debug lists (X018 ×2), text code 0x13 (X003) and its
-callers (X022 ×3, scenes X1LECHA, X1LEMO3J). Names inside messages go through X003's nested reader
-(0x06039494/0x060394F4), hooked since build 19 (builds 15–18 crashed on such messages). Checked in Beetle: Julian's battle HUD reads
-"Julian Swordmaster L5" on the test roster; other units keep the game's names.
+(X032: the summary stores the shown class), debug lists (X018 ×2), text code 0x13 (X003). Names inside
+messages go through X003's nested reader (0x06039494/0x060394F4), hooked since build 19 (builds 15–18
+crashed on such messages). Checked in Beetle: Julian's battle HUD reads "Julian Swordmaster L5" on the
+test roster; other units keep the game's names.
+
+**Class names in messages** (build 81). A message names a class through text parameter kind 3 (text
+code 0x13), with the character as kind 1. X003 queues parameters (0x060397F8: value, kind; 8 slots at
+0x0603C620 values / 0x0603C658 kinds) and a text code takes the first of its kind. Every caller passes
+the game class: X022 (its join message and two more sites), X1LECHA, X1LEMO3J (builds 15-80 patched
+these five sites to +0x72; now the game's +0x78 again) and the church scenes. SF3X's setter (`src/sf3x.c sf3x_text_param`, through
+X003's export stub literal 0x0603691C) gives each class the class shown for the character of the same
+message, queued before it (church scenes, X1LECHA) or after it (joins, X1LEMO3J). Checked in Beetle:
+test_joins shows "Dongo the Bulzome Monk", "Varlant the Knight" and the other four as the roster has
+them; the church says "Taros can be promoted to Taros" and "Sentinel Taros shall be elevated to
+Taros!" (before: "to Hero").
 
 ## Not done yet
 
 - **Stats rows by shown class.** Rows are still found by (character, game class). A new class
   with its own growth/spells/equipment needs a row keyed by the shown class (`sf3x_stats_find`
   can look up the shown class first; the rows would come from the data file).
-- **"Next class" lines: never shown, nothing to fix** (code, 20 Oct 2026). The member windows of
+- **The church's "next class"** (fixed in build 81, checked in Beetle on scenes/test_church with Taros,
+  74): its Promote list (X024 0x0028CB88) and preview window (0x0028D748) named the class the decision
+  returns, a game class ("Sentinel → Hero"; his first promotion is shown as "Taros"). Both now call
+  `cart/church.c x024_promote_shown` (the class shown); the preview's stat gains (X033 export 5) go
+  through `x024_gains`, which still passes the game class. The promotion itself (the scene's set class
+  with the decision's class) is unchanged: game class 0x20, class shown 0x8C, level 1, HP 16 → 21 as
+  previewed.
+- **The shop, Reserves and blacksmith "next class" lines: never shown, nothing to fix** (code, 20 Oct
+  2026). The member windows of
   the shop (X023 0x0607B7C0), Reserves (X026 0x0607B7F4) and blacksmith (X027 0x06079E8C) have a
   class line: the class shown, then an arrow and message `0xB00 + class shown + 0x20` (shop and
   blacksmith only for a class shown below 0x20 at level 10 or more, else "Can't Promote"; Reserves
@@ -83,10 +102,14 @@ callers (X022 ×3, scenes X1LECHA, X1LEMO3J). Names inside messages go through X
   base's row of the same tier (`sf3x_stats_find`), so it grows and learns spells as that class.
   `tools_roster.py --check` follows every character's promotions by the church's rules and reports
   such classes; `emu/church_check.py` runs the church's own decision for every character in
-  sh2emu and compares (20 Oct 2026: 121 characters, 276 calls, no differences, no missing rows).
+  sh2emu and compares (20 Oct 2026: 121 characters, no differences, no missing rows; since build 81
+  it also checks the class the Promote list and preview show, 431 calls).
 - **The name shown follows the tier, not the class.** `class_shown` (`cart/cart.c`) picks the class
   block's entry for (character, tier). A scene that sets a class off the character's own path
   gets the tier's name, whatever the class is.
+- **Pass game classes to messages.** A class name in a message is text parameter kind 3 holding the
+  game class (+0x78, a promotion target), with the character as kind 1 in the same message; SF3X
+  shows it by the character. A value that is already a class shown would be mapped twice.
 - **Data kept in several copies:** stats rows in X033 (field), X031 (battle) and X046 (combat-scene
   test driver); the second-promotion table in X024 (church) and X018 (debug), read live, plus
   X023 and X027, read only by dead code. Patch every copy (as the Garosh fix does) or point the
