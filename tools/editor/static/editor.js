@@ -1162,14 +1162,15 @@ function aiFlagWords(fl, p) {
   const w = [];
   if (fl & 0x02) w.push('never moves');
   if (fl & 0x08) w.push(`doesn't move until flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is set`);
-  if (fl & 0x2000) w.push(`stays put until flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is set`);
+  // 0x02, 0x04, 0x08, 0x10 and 0x400 are confirmed in the game; the rest are read from the code (docs/BATTLE_TABLES.md)
+  if (fl & 0x2000) w.push(`planned moves cut while flag 0x${(p & 0xFFF).toString(16).toUpperCase()} is clear (from the code)`);
   if (fl & 0x10) w.push(`attacks ${who(p)} first when it can reach them`);
   if (fl & 0x400) w.push(`attacks whoever hit it last first${p >= 0 ? `, else ${who(p)}` : ''}, when it can reach them`);
   else if (fl & 0x04) w.push('attacks whoever hit it last first, when it can reach them');
-  if (fl & 0x80) w.push('keeps to 2 cells even when hurt');
-  if (fl & 0x200) w.push('its own strategies before its orders');
-  if (fl & 0x4000) w.push('short moves while flag 0x13B is clear');
-  if (fl & 0x40) w.push('inert (not needed for victory)');
+  if (fl & 0x80) w.push('keeps to 2 cells even when hurt (from the code)');
+  if (fl & 0x200) w.push('its own strategies before its orders (from the code)');
+  if (fl & 0x4000) w.push('short moves while flag 0x13B is clear (from the code)');
+  if (fl & 0x40) w.push('inert (not needed for victory; from the code)');
   return w.join('; ');
 }
 // the inspector's AI choice for a slot: get() / set(v) read and write its "ai" (a preset word or a dict)
