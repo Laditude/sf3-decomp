@@ -408,10 +408,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   promotion table still has a row 59: 0x42 → 0x6B. With no row, X033's search (0x06078594) finds
   nothing; SF3X's `sf3x_stats_find` gives an extension character its base's row of the same tier.
 - (code) **"Next class" lines** in the member windows of the shop (X023 0x0607B7C0), Reserves (X026
-  0x0607B7F4, the list's page modes 6 and up through 0x0607B380) and blacksmith (X027 0x06079E8C): the
-  class name, then an arrow and the name of class + 0x20. Shop and blacksmith test class <= 0x1F and
-  level > 9, else "Can't Promote" (0x6A); Reserves tests only level > 9, else message 0xA7F. With
-  SF3X they read +0x72 and message 0xB00 + class (`CLASSES.md`).
+  0x0607B7F4) and blacksmith (X027 0x06079E8C): the class name, then an arrow and the name of class +
+  0x20. Shop and blacksmith test class <= 0x1F and level > 9, else "Can't Promote" (0x6A); Reserves
+  tests only level > 9, else message 0xA7F. **Never drawn:** each is panel mode 6 of its window's
+  dispatcher (X023 0x0607B344, X026 0x0607B380, X027 0x06079A10), and the member lists that call the
+  dispatchers (X023 0x0607B048, X026 0x0607B0A8, X027 0x06079714) pass their own mode, which every
+  caller sets to 0-4 (shop 0-3, Reserves 0-1, blacksmith 0 and 4).
 - Refugee/villager EXP rewards are S1/S2 scene code: S2 X1BTL56 (after Elbesem Plains) and X1BTL219,
   S1 X1TWN108 (after S1's switching-point battle).
 

@@ -141,7 +141,8 @@ calls them (`live.py`). Their space can be reused for patch stubs.
 
 Live sites:
 * X024 0x0028D668 (`add #32`);
-* X023 0x0607B83A, X026 0x0607B872 and X027 0x06079F06 (next-class name);
+* X023 0x0607B83A, X026 0x0607B872 and X027 0x06079F06 (next-class name; never drawn: panel mode 6,
+  which no caller passes, CLASSES.md);
 * X007 0x0605B5A2/0x0605B5B0, X008 0x0605A9DA/0x0605A9E8 and X027 0x0607B92E/0x0607B946
   (temporary promotion);
 * X018 0x060887DC (debug);
@@ -178,7 +179,7 @@ Source: X5 bank message `0x19F + id`. It is laid out the same in every scenario'
 | X015 | 0x0609F2D8 | battle unit window |
 | X017 | 0x06088FEC, 0x060895D2, 0x0608B61E, 0x0608D39C | status screens (0x06088CB4 list, 0x060894E8 header, 0x0608B570, 0x0608D324) |
 | X018 | 0x0608850A, 0x0608866E | debug character lists |
-| X023 | 0x0607B7FA | 0x0607B7C0 shop member window (+ next class) |
+| X023 | 0x0607B7FA | 0x0607B7C0 shop member window (+ next class; panel mode 6, never drawn) |
 | X024 | 0x0028CBC2, 0x0028D812 | church member window, promotion result |
 | X025 | 0x06078814 | HQ advisor list |
 | X026 | 0x060798C8, 0x0607B82E | Reserves panel (x026_panel hook area), window |

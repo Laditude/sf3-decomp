@@ -59,19 +59,15 @@ callers (X022 ×3, scenes X1LECHA, X1LEMO3J). Names inside messages go through X
 - **Stats rows by shown class.** Rows are still found by (character, game class). A new class
   with its own growth/spells/equipment needs a row keyed by the shown class (`sf3x_stats_find`
   can look up the shown class first; the rows would come from the data file).
-- **"Next class" lines** (shop X023 0x0607B7C0, Reserves X026 0x0607B7F4, blacksmith X027
-  0x06079E8C) name `0xB00 + class shown + 0x20` (code, 20 Oct 2026):
-  * shop and blacksmith show it only when the class shown is below 0x20 and the level is 10 or
-    more, else "Can't Promote" (message 0x6A). So a character whose unpromoted tier has a new name
-    is shown "Can't Promote", and one whose first promotion has a new name gets the game's name
-    for it.
-  * Reserves tests only the level (above 9), as in the original game: a promoted character gets
-    the name of the class 0x20 after theirs (another game class, or from 0x4B on one of SF3X's new
-    names, which start at 0x6B; in the original game, location names), and one with a new name
-    gets an unrelated new class's name. Not yet seen in game. Its low-level message 0xA7F is past
-    the end of X5ASPI_H (2510 strings), one of the HQ text banks; what it shows is not checked.
-  * The fix: one cart function giving the next class shown for a record (class + 0x20 through the
-    class block, nothing from tier 1 on), called by the three windows. `BUGS_AND_FIXES.md` §1.
+- **"Next class" lines: never shown, nothing to fix** (code, 20 Oct 2026). The member windows of
+  the shop (X023 0x0607B7C0), Reserves (X026 0x0607B7F4) and blacksmith (X027 0x06079E8C) have a
+  class line: the class shown, then an arrow and message `0xB00 + class shown + 0x20` (shop and
+  blacksmith only for a class shown below 0x20 at level 10 or more, else "Can't Promote"; Reserves
+  for any level above 9). With SF3X's class names that line would be wrong. But each window draws
+  it only for panel mode 6, and every call passes another mode: the shop's member list is called
+  with 0-3, the Reserves list with 0-1, the blacksmith's with 0 and 4 (every reference to the lists,
+  their panel dispatchers and the class-line functions checked). A fix (three hooks to one cart
+  function) was written and taken out again.
 - **Promotion paths** stay the game's (U → +0x20, second promotion by the per-character table);
   only the names shown change. S1/S2 second promotions (0x40–0x45 there) need new shown classes
   over S3 game classes when ported.
