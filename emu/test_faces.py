@@ -13,6 +13,13 @@ import os, struct, sys
 from sf3xenv import *
 sys.path.insert(0, os.path.join(paths.TOOLS, 'recolour'))
 import chp
+import roster_fixture as R
+# build 81: build 10's test characters, defined by the test at ids the roster leaves free: the Masked Mage
+# (look 0x9F, NPC portrait 41) and a "Wolf Baron" (look 0x18, which has no portrait: made from its figure)
+MM, WB = R.FREE[0], R.FREE[1]
+def test_chars(c):
+    R.masked_mage(c, MM)
+    R.define(c, WB, base=0, name='Wolf Baron', look=0x18, portraits=(0xFE, 0xFE, 0xFE))
 fails = 0
 def check(cond, msg):
     global fails
@@ -76,8 +83,9 @@ def decode(c, blob):
 
 LOADED[7] = [('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800), ('X008.BIN', 0x06054500), ('X017.BIN', 0x06088000)]
 c = sf3x_state(7)
-r = clone_char(c, 0, 91, b'Masked Mage'); c.wb(r + 0x78, 0); c.call(0x0602A678, 91 * 4, 3)
-r = clone_char(c, 0, 68, b'Wolf Baron'); c.wb(r + 0x78, 0); c.call(0x0602A678, 68 * 4, 3)
+test_chars(c)
+r = clone_char(c, 0, MM, b'Masked Mage'); c.wb(r + 0x78, 0); c.call(0x0602A678, MM * 4, 3)
+r = clone_char(c, 0, WB, b'Wolf Baron'); c.wb(r + 0x78, 0); c.call(0x0602A678, WB * 4, 3)
 LOADS.clear(); open_screen(c)
 ft = c.rl(0x0607832C)
 pal = struct.unpack('>256H', c.read_bytes(0x06090400, 0x200))
@@ -87,29 +95,32 @@ def face_of(i):
 m64 = paths.disc_file('FACE64M.DAT')
 f32, p64 = made(0x18, lambda m: c.call(0x0603CAD4, m))
 lut = {}
-exp68 = to_palette(f32, pal, lut)                       # the screen makes 68's face first (list order)
-exp91 = to_palette(half(struct.unpack('>4096H', m64[41 * 0x2000:42 * 0x2000])), pal, lut)
-check(face_of(91) == exp91, 'Masked Mage (portrait M41): face = FACE64M entry 41 halved, in the screen palette')
-check(('0xd2', 'FACE64M.DAT', '0x60b0000', hex(41 * 0x2000), '0x2000') in LOADS, 'portrait read from the disc (FACE64M offset 41 x 0x2000)')
-check(face_of(68) == exp68, 'Wolf Baron (no portrait in the game): face made from his battle-HUD figure')
+exp91 = to_palette(half(struct.unpack('>4096H', m64[41 * 0x2000:42 * 0x2000])), pal, lut)   # the screen makes
+exp68 = to_palette(f32, pal, lut)                       # the faces in id order: the Masked Mage's first
+check(face_of(MM) == exp91, 'Masked Mage (portrait M41): face = FACE64M entry 41 halved, in the screen palette')
+check(any(l[:2] == ('0xd2', 'FACE64M.DAT') and l[3:] == (hex(41 * 0x2000), '0x2000') for l in LOADS),
+      'portrait read from the disc (FACE64M offset 41 x 0x2000; into the cartridge cache since build 78)')
+check(face_of(WB) == exp68, 'Wolf Baron (no portrait in the game): face made from his battle-HUD figure')
 check(any(l[0] == '0xc3' for l in LOADS) and any(l[0] == '0x1ca' for l in LOADS), 'figure read from ENEMY.CHP (table from X007.BIN)')
-n_loads = len(LOADS); LOADS.clear(); open_screen(c)
+n_loads = len(LOADS); LOADS.clear()
+c.call(0x0607A418)                                      # close it first, as the game does (its windows)
+open_screen(c)
 check(not any(l[0] in ('0xc3', '0x1ca', '0xd2') for l in LOADS), 'second opening: faces from the cartridge cache, no disc reads')
 
 # ---- status / equipment portraits ------------------------------------------------------------
-c = sf3x_state(3)
-r = clone_char(c, 0, 68, b'Wolf Baron'); c.wb(r + 0x78, 0)
-r = clone_char(c, 0, 91, b'Masked Mage'); c.wb(r + 0x78, 0)
-sel = c.call(0x0608D640, 68, 0x0608E8C8)
-check(sel == 0x100 | 68, f'face select (X017): Wolf Baron -> made portrait (0x{sel:X})')
-check(c.call(0x0608D640, 91, 0x0608E8C8) == 0x80 | 41, 'face select: Masked Mage -> NPC portrait 41')
+c = sf3x_state(3); test_chars(c)
+r = clone_char(c, 0, WB, b'Wolf Baron'); c.wb(r + 0x78, 0)
+r = clone_char(c, 0, MM, b'Masked Mage'); c.wb(r + 0x78, 0)
+sel = c.call(0x0608D640, WB, 0x0608E8C8)
+check(sel == 0x100 | WB, f'face select (X017): Wolf Baron -> made portrait (0x{sel:X})')
+check(c.call(0x0608D640, MM, 0x0608E8C8) == 0x80 | 41, 'face select: Masked Mage -> NPC portrait 41')
 check(c.call(0x0608D640, 7, 0x0608E8C8) == 7, 'face select: Julian unchanged')
 drawn = []
 def orig_draw(cpu): drawn.append(cpu.r[6]); cpu.r[0] = 0
 c.stubs[0x0608D690] = orig_draw
 draw = c.rl(0x0608805C)
-c.call(draw, 0x0608F000, 0x0608EFA0, 0x100 | 68, 32, stack_args=(0, 0))
-check(drawn == [0x80] and c.rl(0x02462208) == 68, 'face draw wrapper: notes id 68, draws NPC portrait 0')
+c.call(draw, 0x0608F000, 0x0608EFA0, 0x100 | WB, 32, stack_args=(0, 0))
+check(drawn == [0x80] and c.rl(0x02462208) == WB, f'face draw wrapper: notes id {WB}, draws NPC portrait 0')
 del c.stubs[0x0608D690]
 queued, cbs = [], []
 def fake_queue(cpu): queued.append((cpu.r[4], cpu.r[5], cpu.r[6], cpu.r[7])); cpu.r[0] = 0
@@ -123,7 +134,7 @@ check(list(got) == p64 and cbs == [0x1234] and not queued and c.rl(0x02462208) =
       'face_queue: made 64x64 portrait put in the buffer, callback run, no disc read, note cleared')
 c.call(q, 0xD2, 0x060B4000, 41 * 0x2000, 0x2000, stack_args=(0x0608D5EC, 0x1234))
 check(queued == [(0xD2, 0x060B4000, 41 * 0x2000, 0x2000)], 'other face reads go to the game\'s queue')
-q8 = c.rl(0x0605B090); cbs.clear(); queued.clear(); c.wl(0x02462208, 68)
+q8 = c.rl(0x0605B090); cbs.clear(); queued.clear(); c.wl(0x02462208, WB)
 c.call(q8, 0xD2, 0x060B4000, 0, 0x2000, stack_args=(0x0608D5EC, 0x99))
 check(q8 != 0x06012238 and cbs == [0x99] and not queued, 'X008 face draw read hooked the same way')
 print(f'{fails} failures')

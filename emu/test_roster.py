@@ -13,7 +13,8 @@ def csym(name):
         a, _, n = line.split()
         if n.lstrip('_') == name: return int(a, 16)
     raise KeyError(name)
-DEFINED = list(range(61, 86)) + list(range(91, 127))
+import roster_fixture as R
+DEFINED = sorted(e['id'] for e in R.EXT)              # build 81: today's roster, not build 6's ids
 LOADED[0] = [('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800), ('X1BTL302.BIN', 0x0605E000),
              ('X007.BIN', 0x06054500), ('X011.BIN', 0x06068000), ('X012.BIN', 0x06070000), ('X013.BIN', 0x06080000)]
 FILES.update({0x68 + k: f'CBP{k:02d}.CHP' for k in range(60)})
@@ -21,7 +22,8 @@ c = sf3x_state(0)
 for a in (0x0601276c, 0x060369d4, 0x0607000c, 0x06070018, 0x060368a8): c.stubs[a] = ret(0)
 gs = c.rl(0x0602A054); force = c.rb(gs + 0x102); leader = c.rb(gs + 0x100)
 lv = c.rb(c.call(0x0602A084, leader) + 0x13)
-check(all(c.rb(c.rl(0x060367EC) + (i - 60) * 32) == 1 for i in DEFINED), f'{len(DEFINED)} extra characters defined (the Masked Mage + the whole recruit list)')
+check(all(c.rb(c.rl(0x060367EC) + (i - 60) * 32) == 1 for i in DEFINED), f'{len(DEFINED)} extra characters defined (characters_ext.json)')
+check(all(c.rb(c.rl(0x060367EC) + (i - 60) * 32) == 0 for i in R.FREE), f'the ids the roster leaves free stay undefined {R.FREE}')
 
 c.call(csym('cart_test_roster'))
 check(all(c.rb(c.call(0x0602A084, i)) == 0 for i in DEFINED), 'test roster off by default: nobody joins')
@@ -30,9 +32,10 @@ c.call(csym('cart_test_roster'))
 nib = {i: c.call(0x0602A630, i * 4) for i in DEFINED}
 check(all(nib[i] == force | 8 for i in DEFINED), f'all {len(DEFINED)} joined force {force} as reserves')
 check(all(c.rb(c.call(0x0602A084, i) + 0x13) == lv for i in DEFINED), f'at the leader\'s level ({lv})')
-r92 = c.call(0x0602A084, 92)
-print('  92:', c.read_bytes(r92, 14).split(b'\0')[0], 'class', hex(c.rb(r92 + 0x78)) if False else '', 'HP', c.rw(r92 + 0x82))
-check(c.read_bytes(r92, 6) == b'Steel\0' and c.rw(r92 + 0x82) > 0, 'id 92 (Steel, base Edmund) named and set up with HP')
+e92 = next(e for e in R.EXT if e['id'] >= 92); r92 = c.call(0x0602A084, e92['id'])
+nm92 = c.read_bytes(r92, 15).split(b'\0')[0]
+print(f'  {e92["id"]}:', nm92, 'HP', c.rw(r92 + 0x82))
+check(nm92 == e92['name'].encode() and c.rw(r92 + 0x82) > 0, f'id {e92["id"]} ({e92["name"]}, base {e92["base"]}) named and set up with HP')
 n_res = c.call(0x0602A0F0, 2, 0x060FF000)
 res = [c.rw(0x060FF000 + 2 * k) for k in range(n_res)]
 total = c.call(0x0602A0F0, 2, 0)

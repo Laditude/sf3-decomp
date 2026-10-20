@@ -1,4 +1,4 @@
-"""X026 reserve pages: a force with 14 reserves (extension test characters 92..105)."""
+"""X026 reserve pages: a force with 14 reserves (test characters 92..105, defined by the test: roster_fixture)."""
 import struct
 from sf3xenv import *
 exec(open('test_x026.py').read().split('# 1. open')[0].split('fails = 0')[1].split('def setup')[0])  # helpers
@@ -11,17 +11,15 @@ def press(c, a): return c.call(c.rl(0x060781F8), a)
 def move(c, d): return c.call(c.rl(0x060781E0), d)
 def free_slots(c): return sum(1 for i in range(0x280) if c.call(0x06013BEC, i) == 0x25C00000)
 
+import roster_fixture as R
 c = sf3x_state(7)
-meta = c.rl(0x060367EC)
-base_meta = c.read_bytes(meta + 31 * 32, 32)   # the Masked Mage (91)
-ids = list(range(92, 106))
+ids = list(range(92, 106))                     # test characters here, whoever the roster has at these ids
 for k, i in enumerate([91] + ids):
-    m = bytearray(base_meta); nm = b'Test%02d' % i if i != 91 else b'Masked Mage'
-    m[8:23] = nm.ljust(15, b'\0'); m[1] = [0, 1, 7, 31, 40][k % 5]       # different bases
-    c.write_bytes(meta + (i - 60) * 32, bytes(m))
-    r = clone_char(c, 0, i, nm); c.wb(r + 0x78, 0)
-    c.call(0x0602A678, i * 4, 0xB)                                     # force 3, reserve
-c.call(0x0602A678, 91 * 4, 3)
+    nm = 'Test%02d' % i if i != 91 else 'Masked Mage'
+    if i == 91: R.masked_mage(c, 91)
+    else: R.define(c, i, base=[0, 1, 7, 31, 40][k % 5], name=nm, look=0x9F, portraits=(0xA9,) * 3)   # different bases
+    r = clone_char(c, 0, i, nm.encode()); c.wb(r + 0x78, 0)
+R.set_force(c, 3, active=[7, 31, 32, 40, 42, 91], reserve=ids)       # 14 reserves, nobody else
 slots0 = free_slots(c)
 open_screen(c)
 g = grid(c)
@@ -65,10 +63,9 @@ check(free_slots(c) == slots0, 'all graphics slots freed after closing')
 # exactly 9 reserves: moving one more in needs a new (empty) page
 c = sf3x_state(7)
 for k, i in enumerate([91] + ids[:9]):
-    m = bytearray(base_meta); m[8:23] = (b'Test%02d' % i).ljust(15, b'\0')
-    c.write_bytes(meta + (i - 60) * 32, bytes(m))
+    R.define(c, i, base=0, name='Test%02d' % i, look=0x9F, portraits=(0xA9,) * 3)
     r = clone_char(c, 0, i, b'Test%02d' % i); c.wb(r + 0x78, 0)
-    c.call(0x0602A678, i * 4, 0xB if i != 91 else 3)
+R.set_force(c, 3, active=[7, 31, 32, 40, 42, 91], reserve=ids[:9])
 open_screen(c)
 move(c, 1); move(c, 1)                              # active cell 2 (id 32)
 press(c, 1)
@@ -85,11 +82,8 @@ print(f'{fails} failures')
 
 # every reserve is on the party screen, past the game member list's 60 ids (build 7)
 c = sf3x_state(7)
-meta = c.rl(0x060367EC)
-base_meta = c.read_bytes(meta + 31 * 32, 32)
 for i in list(range(61, 91)) + list(range(92, 127)):
-    m = bytearray(base_meta); m[8:23] = (b'Test%02d' % i).ljust(15, b'\0')
-    c.write_bytes(meta + (i - 60) * 32, bytes(m))
+    R.define(c, i, base=0, name='Test%02d' % i, look=0x9F, portraits=(0xA9,) * 3)
     r = clone_char(c, 0, i, b'Test%02d' % i); c.wb(r + 0x78, 0)
     c.call(0x0602A678, i * 4, 0xB)
 want = [i for i in range(127) if i != 60 and c.call(0x0602A630, i * 4) & 0xF == 0xB]

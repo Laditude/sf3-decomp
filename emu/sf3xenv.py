@@ -97,4 +97,6 @@ def sf3x_state(i):
     c.write_bytes(0x060F6000 + 0x6E8, blk[0x6E8:])      # SF3X block (state has the original X001)
     for off, old, new in dfr_edits('X001.BIN'): c.write_bytes(0x060F6000 + off, new)
     boot_sf3x(c)
+    if getattr(c, 'beetle', False):                     # the sandbox's builds had no --test-roster: the
+        c.wl(0x02431020, c.rl(0x02431020) & ~1)        # Reserves screen enrols nobody (test_roster sets it)
     return c

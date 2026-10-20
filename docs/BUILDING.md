@@ -69,11 +69,12 @@ that folder:
   the build written into them).
 - `python emu/test_all.py`: the older sandbox tests (harness.py / sf3xenv.py; `emu/paths.py` maps
   their RAM-dump states onto Beetle states, `Work\states\church.state` among them, with X002/X003
-  put back as the disc has them, a blank cartridge and the data file's directory size fixed). On
-  20 Oct 2026: 82 checks pass (test_x002, test_church and test_save in full); 58 fail on test data of
-  builds 3-10 that the roster has replaced (id 91 as a Masked Mage on Synbios's rows, the Blue and
-  Red Monks at 125/126, "61 extra characters", build 4's item table, the sandbox saves' parties), and
-  three runs stop on a step limit. They need rewriting against today's roster before they mean much.
+  put back as the disc has them, a blank cartridge, debug mode off, the data file's directory size
+  fixed and the test-roster switch off). Rewritten 20 Oct 2026 (build 81) so they don't depend on
+  the roster: a test defines the characters it needs (build 3-10's Masked Mage, Wolf Baron, Blue and
+  Red Monks) at ids the roster leaves free and sets its forces itself (`emu/roster_fixture.py`), and
+  the battle-2 recruit check follows whatever rule characters_ext.json has. 14 files, 218 checks,
+  all pass.
 - `python emu/church_check.py`: the church's promotion decision and the class shown, for every
   character, against `patches/sf3x/tools_roster.py --check`'s model.
 
