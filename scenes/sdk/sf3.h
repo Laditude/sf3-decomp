@@ -239,7 +239,9 @@ static inline int monsters_alive(int monster)
 static inline void x033_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1DF, (void *)0x06078000); }
 static inline void level_to(int chr, int level) { x033_load(); CALL2(0x06078000 + 12 * 2, chr, level); }
 /* set class: level and EXP back to 0, promotion bonuses, spells, HP/MP refilled (as S3's own
- * promotions in X1BTLAHL); SF3X keeps the displayed class in step */
+ * promotions in X1BTLAHL); SF3X keeps the displayed class in step. The class needs a stats row for
+ * the character (else an S3 character gets none, an extension character its base's row of the same
+ * tier), and the name shown is the character's name for that tier (docs/CLASSES.md) */
 static inline void set_class(int chr, int cls) { x033_load(); CALL2(0x06078000 + 12 * 1, chr, cls); }
 
 /* ---- shops (X023, file 0x1D8, loaded over 0x06078000: field scenes only) ---------------------------------

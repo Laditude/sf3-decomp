@@ -59,9 +59,44 @@ callers (X022 ×3, scenes X1LECHA, X1LEMO3J). Names inside messages go through X
 - **Stats rows by shown class.** Rows are still found by (character, game class). A new class
   with its own growth/spells/equipment needs a row keyed by the shown class (`sf3x_stats_find`
   can look up the shown class first; the rows would come from the data file).
-- **"Next class" lines** in the shop/church/blacksmith windows add 0x20 to the class read, so a
-  character with a new class gets no next-class line (game classes behave as before).
+- **"Next class" lines** (shop X023 0x0607B7C0, Reserves X026 0x0607B7F4, blacksmith X027
+  0x06079E8C) name `0xB00 + class shown + 0x20` (code, 20 Oct 2026):
+  * shop and blacksmith show it only when the class shown is below 0x20 and the level is 10 or
+    more, else "Can't Promote" (message 0x6A). So a character whose unpromoted tier has a new name
+    is shown "Can't Promote", and one whose first promotion has a new name gets the game's name
+    for it.
+  * Reserves tests only the level (above 9), as in the original game: a promoted character gets
+    the name of the class 0x20 after theirs (another game class, or from 0x4B on one of SF3X's new
+    names, which start at 0x6B; in the original game, location names), and one with a new name
+    gets an unrelated new class's name. Not yet seen in game. Its low-level message 0xA7F is past
+    the end of X5ASPI_H (2510 strings), one of the HQ text banks; what it shows is not checked.
+  * The fix: one cart function giving the next class shown for a record (class + 0x20 through the
+    class block, nothing from tier 1 on), called by the three windows. `BUGS_AND_FIXES.md` §1.
 - **Promotion paths** stay the game's (U → +0x20, second promotion by the per-character table);
   only the names shown change. S1/S2 second promotions (0x40–0x45 there) need new shown classes
   over S3 game classes when ported.
-- Kill-EXP still uses the S1/S2 0x40 boundary (game bug, CLASSES_AUDIT §5).
+
+## Rules for changing classes (review checklist)
+
+- **Set a class only through set class** (X033 export 1, 0x060785CC; the SDK's `set_class`, the
+  cart's `create_char_cls`). It copies the stats row, adds the promotion bonuses, refills HP/MP
+  and keeps +0x72 in step. Writing +0x78 by hand skips all of that. Our cart code and scenes only
+  read +0x78 (checked 20 Oct 2026).
+- **Every class a character can hold needs its own stats row** (character, game class). A missing
+  row fails quietly: an S3 character's search finds none, and an extension character's takes its
+  base's row of the same tier (`sf3x_stats_find`), so it grows and learns spells as that class.
+  `tools_roster.py --check` follows every character's promotions by the church's rules and reports
+  such classes; `emu/church_check.py` runs the church's own decision for every character in
+  sh2emu and compares (20 Oct 2026: 121 characters, 276 calls, no differences, no missing rows).
+- **The name shown follows the tier, not the class.** `class_shown` (`cart/cart.c`) picks the class
+  block's entry for (character, tier). A scene that sets a class off the character's own path
+  gets the tier's name, whatever the class is.
+- **Data kept in several copies:** stats rows in X033 (field), X031 (battle) and X046 (combat-scene
+  test driver); the second-promotion table in X024 (church) and X018 (debug), read live, plus
+  X023 and X027, read only by dead code. Patch every copy (as the Garosh fix does) or point the
+  readers at one.
+- **Jane (59) has no stats rows in Scenario 3** (X033 has rows for 0-58), so she cannot be
+  created or promoted in the merged game; the sheet gives her three tiers. The PD's X033 has one
+  row (59, class 0x6B, a 108th class) and S3's promotion table a row 59: 0x42 → 0x6B. Porting the
+  PD row puts game class 0x6B in +0x78, past the game's 107 names, where SF3X's first new class
+  name sits; her class block entries would have to name her tiers (the sheet's three do).

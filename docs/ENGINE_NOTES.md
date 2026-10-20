@@ -397,6 +397,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   weapon types), runs the 0 → 1 level-up (promotion bonuses, spells), refills HP/MP; SF3X's hook
   also writes +0x72. The church (X024 0x0028D628) only decides; the second-promotion table is X024
   0x0028E1F4.
+- (verified in sh2emu, 20 Oct 2026) **The church's decision for every character** matches the roster
+  check's model (`tools_roster.py` promotion_path): `emu/church_check.py` puts the built X024 in a
+  saved state and calls SF3X hook 9 for each of the 121 characters with a starting class (59 from
+  S3's starting kit rows, 62 extension characters) at level 20 with flag 0x15F set, 276 calls. X024's
+  own code keys the second promotion by (character, class) only; the cart's adds "any row with the
+  class" for extension characters. Every class reached has its own stats row.
+- (code) **Stats rows.** S3's X033 has rows for characters 0-58 only (142 rows); Jane (59) has none, and
+  no starting kit row. The PD's X033 has 143 (file 0x1204): the extra one is (59, class 0x6B). S3's
+  promotion table still has a row 59: 0x42 → 0x6B. With no row, X033's search (0x06078594) finds
+  nothing; SF3X's `sf3x_stats_find` gives an extension character its base's row of the same tier.
+- (code) **"Next class" lines** in the member windows of the shop (X023 0x0607B7C0), Reserves (X026
+  0x0607B7F4, the list's page modes 6 and up through 0x0607B380) and blacksmith (X027 0x06079E8C): the
+  class name, then an arrow and the name of class + 0x20. Shop and blacksmith test class <= 0x1F and
+  level > 9, else "Can't Promote" (0x6A); Reserves tests only level > 9, else message 0xA7F. With
+  SF3X they read +0x72 and message 0xB00 + class (`CLASSES.md`).
 - Refugee/villager EXP rewards are S1/S2 scene code: S2 X1BTL56 (after Elbesem Plains) and X1BTL219,
   S1 X1TWN108 (after S1's switching-point battle).
 
