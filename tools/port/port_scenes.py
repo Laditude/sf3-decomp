@@ -187,9 +187,12 @@ SOURCES = {
     'PD': dict(table=0x58BC, rows=30, curmsg=0x06023AD4, syswin=0x060368A8, names=0x539, monsters=212,
                stats=0xEB0, prefix='_P', bank=3, thunk=2, places=0x20B, fallback=0,
                # new game: the PD's reset starts its opening X1HNSNOP (scene 0x0E entry 4); its X033 slot 0
-               # joins a 12-member roster at its end. Jane (59) is left out: her row's class 0x6B
-               # (Innovandal, the PD's 108th class) has no class on S3's engine
-               new_game=dict(init=0x5734, start=(0x0E, 4), joins=(0, 1, 6, 14, 20, 22, 30, 38, 7, 31, 49)),
+               # joins a 12-member roster at its end, Jane (59) last. Build 81: S3's engine has her stats row
+               # (59, class 0x6B, tools/fixes pd_jane) and class 0x6B's name (classes_ext.json)
+               new_game=dict(init=0x5734, start=(0x0E, 4), joins=(0, 1, 6, 14, 20, 22, 30, 38, 7, 31, 49, 59)),
+               # build 81: the one item the PD adds, in a slot S3 leaves empty: 0x12B Thunder Wand (Jane's weapon;
+               # its X002 rows at 0x0602D5FC, names and descriptions in X5SEWIN from 0x40D / 0x294)
+               filled_items=dict(table=0x0602D5FC, n=300, bank='X5SEWIN.BIN', names=0x40D, descs=0x294),
                # battle ids: the PD's battles 1-3 (0x79-0x7B) are S1's too (its second visits); S1 keeps
                # them, the PD's move to free ids. Battle ids key the battle-won flags (0x380 + id, shared by
                # every bank: campaign.json), the rounds table (game state +0x120 + id & 0x7F), SF3X's battle
@@ -568,6 +571,21 @@ def main():
         ishops = items.shop_lists(x23s, 0x06078000, itm['shops'], iremap)
         rep.append(f'items: {len(iremap)} {tag} ids remapped: ' + ', '.join(
             f'{k:#x}->{v:#x} ({next((n_["name"] for n_ in inew if n_["src"] == k), "S3")})' for k, v in sorted(iremap.items())))
+
+    fi = SRC.get('filled_items')
+    if fi:                                          # build 81: items in S3's empty slots keep their id (items.py)
+        txt_ = x5lib.codes_to_text
+        fb_ = banks[fi['bank']].strings
+        x2s = open(os.path.join(a.work, tag, 'X002.BIN'), 'rb').read()
+        x2b = int(open(os.path.join(a.work, tag, 'X002.BIN.setup')).read().split()[1], 16)
+        x23 = open(os.path.join(a.work, 'S3', 'X002.BIN'), 'rb').read()
+        s3rows = items.rows(x23, 0x0602A000, items.S3_ROWS, 300)
+        srows = items.rows(x2s, x2b, fi['table'], fi['n'])
+        for it in items.filled_slots(srows, s3rows, [txt_(fb_[fi['names'] + i]).rstrip('\x00') for i in range(fi['n'])],
+                                     [txt_(fb_[fi['descs'] + i]).rstrip('\x00') for i in range(fi['n'])]):
+            it['icon_from'] = items.icon_from(bytes.fromhex(it['row']), s3rows)
+            inew.append(it)
+            rep.append(f'items: {tag} {it["id"]:#x} {it["name"]} in an empty S3 slot (icon of {it["icon_from"]:#x})')
 
     def monster_swaps(bid):
         """S2 X012 0x06075354: in battles 71-76 (X1BTL230, shared by 70-76) placed monster 23 and 19

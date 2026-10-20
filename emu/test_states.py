@@ -7,7 +7,7 @@ writes). STATES_DIR: the save states (default P:/Projects/Modding - SF3 Project/
 and state 7 (Reserves screen, page 4). The build's data file, WRAM code and module edits are
 written into the state's memory, so any build can be checked against the same states.
 """
-import sys, struct, os
+import sys, struct, os, json
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
 from beetle import load
@@ -165,8 +165,10 @@ def read_msg(mid):
         if code == 0: break
         out += chr(code) if 0x20 <= code < 0x7F else '{%04X}' % code
     return out
+_cls = json.load(open(os.path.join(SF3X, 'classes_ext.json'), encoding='utf-8'))['classes']   # the first new class id's
+CLASS_6B = next(c['name'] for c in _cls if int(c.get('id', '0x6B'), 16) == 0x6B)       # name (build 81: Jane's, 0x6B)
 names = (read_msg(0xB00 + 0x6B), read_msg(0xB00 + 0x20), read_msg(0x19F + 0x20))
-ok(names[0] == 'Soldier' and names[1] == names[2] == 'Hero', f'class names read: {names}')
+ok(names[0] == CLASS_6B and names[1] == names[2] == 'Hero', f'class names read: {names}')
 c.call(wsym['sf3x_class_refresh_all'])
 # roster.csv (12 Oct 2026): Synbios and Julian show Swordsman (game class 0x00) at their first
 # promotion, Gracia her game class (Godchild 0x34)
@@ -208,7 +210,7 @@ def read_msg2(mid):
         out += chr(code) if 0x20 <= code < 0x7F else '{%04X}' % code
     return out
 n2 = (read_msg2(0xC00 + 0x100), read_msg2(0xC00 + 0x1C), read_msg2(0xB00 + 0x6B), read_msg2(0xB00 + 0x20))
-ok(n2 == ('Test Wave', 'Thunder Shock', 'Soldier', 'Hero'), f'names in messages (nested reader): {n2}')
+ok(n2 == ('Test Wave', 'Thunder Shock', CLASS_6B, 'Hero'), f'names in messages (nested reader): {n2}')
 
 # 10. item names and descriptions (build 20): items 300+ named from the data file (they used to show
 #     monster names), game items through the new bases unchanged

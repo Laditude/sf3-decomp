@@ -54,6 +54,14 @@ def item_map(tag, src_rows, src_names, src_descs, s3_rows, s3_names):
     return remap, new
 
 
+def filled_slots(src_rows, s3_rows, src_names, src_descs):
+    """items a source disc adds in slots S3 leaves empty (S3's row all zero, the source's not): they keep
+    their id (build 81: the PD's Thunder Wand, 0x12B, Jane's starting weapon) -> [{id, src, row, name, desc}]"""
+    return [dict(id=i, src=i, row=src_rows[i].hex(), name=src_names[i], desc=src_descs[i])
+            for i in range(1, min(len(src_rows), len(s3_rows)))
+            if not any(s3_rows[i]) and any(src_rows[i])]
+
+
 def icon_from(row, s3_rows):
     """an S3 item to borrow the icon of: the same item type with the nearest attack (maps: S3's at the
     same id, set by the caller)"""

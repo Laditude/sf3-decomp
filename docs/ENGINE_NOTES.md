@@ -407,6 +407,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   no starting kit row. The PD's X033 has 143 (file 0x1204): the extra one is (59, class 0x6B). S3's
   promotion table still has a row 59: 0x42 → 0x6B. With no row, X033's search (0x06078594) finds
   nothing; SF3X's `sf3x_stats_find` gives an extension character its base's row of the same tier.
+  S3 keeps room for exactly one more row in each table: 0x7B zero bytes after the stats rows' 0xFF
+  (X033 file 0x546A, X031 0x542E, X046's copy) and 32 after the starting rows' (X033 0x5C46, then the
+  file ends); the PD fills them with Jane's and keeps the same room after. Build 81 copies the PD's
+  in (`tools/fixes` pd_jane). The PD's item table differs from S3's in one row, 0x12B (S3: empty,
+  "???"; the PD: the Thunder Wand, Jane's starting weapon).
 - (verified in Beetle, 20 Oct 2026) **Text parameters** (X003): 0x060397F8(value, kind), reached through
   the export stub 0x06036914 (literal 0x0603691C), puts the pair in the first free of 8 slots (values
   0x0603C620, kinds 0x0603C658, 0 = free); 0x06039824(kind) returns the first value of that kind and
