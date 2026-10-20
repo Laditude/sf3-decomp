@@ -2,8 +2,8 @@
 
     python test_states.py [BUILD_OUT] [STATES_DIR]
 
-BUILD_OUT: a test-roster build's out folder (default patches/sf3x/out/b13t0). STATES_DIR: the save
-states (default P:/Projects/Modding - SF3 Project/Work/states). Uses state 5 (Battle 2, boss alive)
+BUILD_OUT: a test-roster build's out folder (default Work/build/sf3x, which build_unified --test-roster
+writes). STATES_DIR: the save states (default P:/Projects/Modding - SF3 Project/Work/states). Uses state 5 (Battle 2, boss alive)
 and state 7 (Reserves screen, page 4). The build's data file, WRAM code and module edits are
 written into the state's memory, so any build can be checked against the same states.
 """
@@ -15,7 +15,7 @@ from iso import Iso
 from state_patch import sf3x_block_writes
 
 SF3X = os.path.join(HERE, '..', 'patches', 'sf3x')
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(SF3X, 'out', 'b13t0')
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.normpath(os.path.join(HERE, '..', '..', '..', 'Work', 'build', 'sf3x'))
 STATES = sys.argv[2] if len(sys.argv) > 2 else 'P:/Projects/Modding - SF3 Project/Work/states'
 DISC = 'P:/Projects/Modding - SF3 Project/SF3Sync/GS-9203_V1.001.bin'
 CANARY = bytes([0xAB, 0xCD]) * 64

@@ -44,7 +44,7 @@ print('face table at', hex(ft), 'row 91', row91)
 check(ft == 0x02450000 and row91[0] > 0 and (row91[0] + 0x06090000) & 0xFFF00000 == 0x22400000,
       'face table moved to the cartridge; id 91 has a face (copied from FACE32A, Synbios)')
 src = (row91[0] + 0x06090000) & 0xFFFFFFFF
-a = open(os.path.join(DISC, 'FACE32A.DAT'), 'rb').read(); cc = open(os.path.join(DISC, 'FACE32C.DAT'), 'rb').read()
+a = paths.disc_file('FACE32A.DAT'); cc = paths.disc_file('FACE32C.DAT')
 o = struct.unpack('>i', a[0:4])[0]
 def decode(c, blob):
     c.write_bytes(0x060A0000, blob); c.write_bytes(0x060B0000, bytes(0x400))
@@ -56,7 +56,7 @@ pa = struct.unpack('>256H', a[0x400:0x600]); pc = struct.unpack('>256H', cc[0x40
 def d(x, y): return sum((((x >> s) & 31) - ((y >> s) & 31)) ** 2 for s in (0, 5, 10))
 mp = [0] + [min(range(1, 256), key=lambda k: (d(pa[i] & 0x7FFF, pc[k] & 0x7FFF), k)) for i in range(1, 256)]
 check(got == bytes(mp[x] for x in orig), 'face image = Synbios tier-0 face from FACE32A, recoloured to FACE32C\'s palette')
-check(c.read_bytes(0x06090000, 0x400) == open(os.path.join(DISC, 'FACE32C.DAT'), 'rb').read()[:0x400], 'force file (FACE32C) restored')
+check(c.read_bytes(0x06090000, 0x400) == paths.disc_file('FACE32C.DAT')[:0x400], 'force file (FACE32C) restored')
 check(st(c) == (1, 0, 0, 0), 'cursor on the first active cell')
 
 # 2. leaders (Julian, and 31 as in the original) can't be picked; member 32 -> reserve with no partner

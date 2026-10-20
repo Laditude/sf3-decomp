@@ -11,7 +11,7 @@ def check(cond, msg):
 # 1. stats-row search: original vs SF3X for every (char, class) in X033's table, both modules
 for mod, base, fn, tab in (('X033.BIN', 0x06078000, 0x06078594, 0x06079030), ('X031.BIN', 0x0604C800, 0x0604CD58, 0x0604D7F4)):
     a = sf3x_state(6); b = sf3x_state(6)
-    a.write_bytes(base, open(os.path.join(DISC, mod), 'rb').read())
+    a.write_bytes(base, paths.disc_file(mod))
     b.write_bytes(base, open(file_path(mod), 'rb').read())
     bad = 0
     for ch in list(range(0, 60)) + [0x80, 0xFF]:

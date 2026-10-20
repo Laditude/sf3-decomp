@@ -11,14 +11,13 @@ Checked here with the real X007/X022 code and the build's hooks:
   - without the cartridge data: the original behaviour."""
 import struct
 from sf3xenv import *
-D = '/home/claude/sf3/discs/s3/'
 fails = 0
 def check(cond, msg):
     global fails
     print(('ok:   ' if cond else 'FAIL: ') + msg)
     if not cond: fails += 1
 def csym(name):
-    for line in open('/home/claude/sf3/patches/sf3x/bin/cart_symbols.txt'):
+    for line in open(os.path.join(paths.SF3X, 'bin', 'cart_symbols.txt')):
         a, _, n = line.split()
         if n.lstrip('_') == name: return int(a, 16)
     raise KeyError(name)
@@ -34,7 +33,7 @@ def trampoline(c, at, target):
     return at
 
 def scene(c, fn):
-    c.write_bytes(0x0605E000, open(D + fn + '.BIN', 'rb').read())
+    c.write_bytes(0x0605E000, paths.disc_file(fn + '.BIN'))
 
 def obj(c): return [c.rl(OBJ + 4 * k) for k in range(30)]
 def main61(c): return [c.rl(TABLE + 4 * i) for i in range(61, 91)]
@@ -67,7 +66,7 @@ check(c.call(T, 70) == 0, 'script lookup(70), no object there: 0 (character 70 n
 check(c.call(T, 7) == c.rl(TABLE + 28) and c.call(T, 128) == c.rl(TABLE + 128 * 4), 'script lookup of a party id or an enemy: unit table')
 check(c.call(T, 91) == c.rl(TABLE + 91 * 4), 'script lookup(91): unit table')
 # through the script library: X022 getter 0x06070150 (0x060714D8 -> lookup export)
-c.write_bytes(0x06070000, open(D + 'X022.BIN', 'rb').read())
+c.write_bytes(0x06070000, paths.disc_file('X022.BIN'))
 for s_ in (0x060142E8, 0x06014354): c.stubs[s_] = ret(0)
 T2 = trampoline(c, 0x06067F40, 0x06070150)
 check(c.call(T2, 63) == o[2], 'script -> X022 getter(63): object 63 (X022 frame walked back to the scene)')
@@ -78,7 +77,7 @@ check(c.rl(o[3] + 52) == 0x111 and c.rl(o[3] + 56) == 0x222 and c.rl(CHARS[64] +
 check(c.call(0x06070150, 63) == CHARS[63], 'X022 getter(63) called from outside a scene (engine): character 63')
 # X012 loaded at 0x06070000 instead of X022: its calls are engine calls
 c2 = sf3x_state(0); place_battle(c2, 'X1BTL304')
-c2.write_bytes(0x06070000, open(D + 'X012.BIN', 'rb').read())
+c2.write_bytes(0x06070000, paths.disc_file('X012.BIN'))
 check(c2.call(csym('obj_lookup'), 62, 0x06070F00, c2.r[15]) == CHARS[62], 'with X012 at 0x06070000, a call from there: character 62')
 # address-of from a scene, then clearing the entry (as X1BTL316 does after destroying an object)
 TA = trampoline(c, 0x06067FC0, 0x0605453C)
@@ -98,15 +97,15 @@ c.call(c.rl(0x06055060)); check(alloc() == 61 and not any(obj(c)), 'clearing the
 # 4. objects added by a script (X022 0x0607006C: allocator + placement), X1BTL316
 c = sf3x_state(0); scene(c, 'X1BTL316'); c.call(c.rl(0x06055060))
 for i, a in CHARS.items(): c.wl(TABLE + 4 * i, a)
-c.write_bytes(0x06070000, open(D + 'X022.BIN', 'rb').read())
+c.write_bytes(0x06070000, paths.disc_file('X022.BIN'))
 c.call(0x0607006C, 0x0606322C)
 check([k for k, v in enumerate(obj(c)) if v] == [0, 1] and main61(c) == list(CHARS.values()),
       'X1BTL316 adds its 2 objects at 61, 62 in the object table; characters kept')
 
 # 5. cutscene actors (0x0605B87C: clears, places the leader and actors from 61)
 c = sf3x_state(0); scene(c, 'X1BTL304')
-c.write_bytes(0x06070000, open(D + 'X022.BIN', 'rb').read())
-lst = 0x060FE800; c.write_bytes(lst, open(D + 'X1BTL304.BIN', 'rb').read()[0x638D8 - 0x5E000:0x638D8 - 0x5E000 + 24 * 2] + b'\xff\xff')
+c.write_bytes(0x06070000, paths.disc_file('X022.BIN'))
+lst = 0x060FE800; c.write_bytes(lst, paths.disc_file('X1BTL304.BIN')[0x638D8 - 0x5E000:0x638D8 - 0x5E000 + 24 * 2] + b'\xff\xff')
 c.call(0x06054524, lst)
 check(sum(1 for v in obj(c) if v) == 2 and not any(main61(c)), 'cutscene placement: actors in the object table (from 61)')
 check(c.call(T if False else trampoline(c, 0x06067F00, 0x0605450C), 61) == obj(c)[0], 'script lookup(61) in a cutscene: actor 61')
