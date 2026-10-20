@@ -2,7 +2,7 @@
 import sys, struct
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-sys.path.insert(0, '/home/claude/sf3/patches/sf3x')
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'patches', 'sf3x'))
 def to_hsv(c):
     r, g, b = c & 31, (c >> 5) & 31, (c >> 10) & 31
     r, g, b = r << 3 | r >> 2, g << 3 | g >> 2, b << 3 | b >> 2

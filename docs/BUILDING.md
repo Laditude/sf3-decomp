@@ -59,6 +59,24 @@ run `patches/sf3x/make_code.ps1` first: the build uses `bin/cart.bin` as it is.
 The result is `OUT.cue` with its tracks. In Beetle Saturn set Cartridge = Extended RAM (4MB). A
 real Saturn needs the 4 MB RAM cart too.
 
+## Checking a build
+
+The sf3x step writes `Work\build\sf3x` (the patched modules, their `.DFR` edits and the data file);
+since build 81 it also removes an older build's files for a module it no longer edits. These read
+that folder:
+
+- `python -I emu/test_states.py`: the main regression suite (sh2emu on Chris's Beetle save states,
+  the build written into them).
+- `python emu/test_all.py`: the older sandbox tests (harness.py / sf3xenv.py; `emu/paths.py` maps
+  their RAM-dump states onto Beetle states, `Work\states\church.state` among them, with X002/X003
+  put back as the disc has them, a blank cartridge and the data file's directory size fixed). On
+  20 Oct 2026: 82 checks pass (test_x002, test_church and test_save in full); 58 fail on test data of
+  builds 3-10 that the roster has replaced (id 91 as a Masked Mage on Synbios's rows, the Blue and
+  Red Monks at 125/126, "61 extra characters", build 4's item table, the sandbox saves' parties), and
+  three runs stop on a step limit. They need rewriting against today's roster before they mean much.
+- `python emu/church_check.py`: the church's promotion decision and the class shown, for every
+  character, against `patches/sf3x/tools_roster.py --check`'s model.
+
 ## Making it standalone (proposed)
 
 1. **One entry point:** `sf3sync.py build --s1 S1.bin --s2 S2.bin --s3 S3.bin --pd PD.bin

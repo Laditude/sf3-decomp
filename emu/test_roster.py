@@ -9,7 +9,7 @@ def check(cond, msg):
     print(('ok:   ' if cond else 'FAIL: ') + msg)
     if not cond: fails += 1
 def csym(name):
-    for line in open('/home/claude/sf3/patches/sf3x/bin/cart_symbols.txt'):
+    for line in open(os.path.join(paths.SF3X, 'bin', 'cart_symbols.txt')):
         a, _, n = line.split()
         if n.lstrip('_') == name: return int(a, 16)
     raise KeyError(name)

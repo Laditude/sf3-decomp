@@ -1,11 +1,52 @@
-import sys, struct
-sys.path.insert(0, '/home/claude/sf3/tools')
+import sys, struct, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import paths
+sys.path.insert(0, paths.TOOLS)
 from sh2emu import SH2, StopEmu, MAGIC_RET
-S = '/home/claude/sf3/states/'
-SF3X = '/home/claude/sf3/patches/sf3x/'
+S = '/home/claude/sf3/states/'          # the sandbox's RAM dumps, when present
+SF3X = paths.SF3X + '/'
 CART = 0x02400000
 
+def dfr_edits(name, out=None):
+    """(offset, old bytes, new bytes) of a build's .DFR for module `name` (default paths.OUT)"""
+    p = os.path.join(out or paths.OUT, name + '.DFR')
+    edits = []
+    if os.path.exists(p):
+        for line in open(p, encoding='utf-8'):
+            f = line.split(';')[0].strip().split(',')
+            if len(f) == 3 and f[1] and f[2]:
+                edits.append((int(f[0], 16), bytes.fromhex(f[1]), bytes.fromhex(f[2])))
+    return edits
+
+def original_module(c, name, base):
+    """module `name` at `base` as the original disc has it, as in the sandbox's dumps: when it is loaded
+    there (its first 64 bytes, outside the build's edits, are the disc's), the build's edits are undone
+    (an older SF3X build in a save state edits the same places); else the disc's file is loaded there"""
+    orig = paths.disc_file(name)
+    edits = dfr_edits(name)
+    cover = set(o + k for o, old, _ in edits for k in range(len(old)))
+    ram = c.read_bytes(base, 64)
+    if all(ram[k] == orig[k] for k in range(64) if k not in cover):
+        for o, old, _ in edits: c.write_bytes(base + o, old)
+    else:
+        c.write_bytes(base, orig)
+
 def load_state(i):
+    """state i: the sandbox's RAM dumps h<i>.bin / l<i>.bin if present, else the Beetle save state
+    paths.LEGACY_STATES[i] made into what the dumps were: the resident modules X002 and X003 as on the
+    original disc, SF3X's state words zero (no SF3X booted) and an empty cartridge"""
+    if not os.path.exists(S + f'h{i}.bin'):
+        from beetle import load
+        c, _ = load(paths.LEGACY_STATES[i])
+        c.r[15] = 0x060FFB00
+        c.beetle = True
+        for name, base in (('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800)):
+            original_module(c, name, base)
+        c.write_bytes(0x060367E0, bytes(0x20))          # XV words (X002 BSS gap, zero at boot)
+        for a in (CART, CART + 0x200000):              # the dumps had a blank cartridge
+            r = c._find(a)
+            if r is not None: r.b[:] = bytes(r.size)
+        return c
     c = SH2()
     c.map(0x06000000, 0x100000, open(S + f'h{i}.bin', 'rb').read())
     c.map(0x00200000, 0x100000, open(S + f'l{i}.bin', 'rb').read())

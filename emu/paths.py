@@ -1,0 +1,43 @@
+"""Where the emulator tests find things on this machine (in place of the claude.ai sandbox's
+/home/claude/sf3 paths): the repository, the SF3X build output, the Scenario 3 disc and the save states.
+Environment overrides: SF3_WORK (the Work folder), SF3X_OUT (a build's out folder), SF3_DISC (the S3
+disc's Track 1 .bin)."""
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.normpath(os.path.join(HERE, '..'))
+TOOLS = os.path.join(ROOT, 'tools')
+SF3X = os.path.join(ROOT, 'patches', 'sf3x')
+WORK = os.environ.get('SF3_WORK', os.path.normpath(os.path.join(ROOT, '..', '..', 'Work')))
+OUT = os.environ.get('SF3X_OUT', os.path.join(WORK, 'build', 'sf3x'))
+DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(ROOT, '..', 'GS-9203_V1.001.bin')))
+STATES = os.path.join(WORK, 'states')
+WIZARD = os.environ.get('SF3_WIZARD', os.path.normpath(os.path.join(ROOT, '..', '..', 'Translator', 'SF3Translation',
+                                                                     'SF3PatchWizardV25.1')))
+CROSS = os.environ.get('SH_CROSS', os.path.normpath(os.path.join(ROOT, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf',
+                                                                  'bin', 'sh2eb-elf-')))
+import tempfile
+TMP = tempfile.gettempdir()
+
+# the sandbox's RAM dumps (states/h<N>.bin, l<N>.bin) were taken in these situations; here they come from
+# Beetle save states (emu/beetle.py): Chris's b10 states and a church state made by a test run
+LEGACY_STATES = {
+    0: os.path.join(STATES, 'GS-9203_V1.001 b10.state5'),   # Battle 2
+    3: os.path.join(STATES, 'GS-9203_V1.001 b10.state3'),   # a field scene
+    6: os.path.join(STATES, 'church.state'),                # a church, X024 loaded (the Promote list)
+    7: os.path.join(STATES, 'GS-9203_V1.001 b10.state7'),   # HQ, the Reserves screen
+}
+
+_iso, _files = None, {}
+def disc_file(name):
+    """a file of the Scenario 3 disc, read from the image"""
+    global _iso
+    if name not in _files:
+        if _iso is None:
+            import sys
+            sys.path.insert(0, os.path.join(TOOLS, 'disc'))
+            from iso import Iso
+            _iso = Iso(DISC)
+            _iso._ents = {e['name']: e for e in _iso.walk()}
+        e = _iso._ents.get(name)
+        _files[name] = _iso.read(e['lba'], e['size']) if e else None
+    return _files[name]

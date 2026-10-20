@@ -2,8 +2,9 @@
 (126: red > pink > white); the Blue Monk's base is Irene since build 6. Checks the cartridge colour map against the integer reference
 (tools/recolour/rc.py), the map sprite set and the 40x40 battle set loaded in battle, the combat
 model textures through the X014 decompress hook, and the look per promotion tier."""
-import sys, struct, json
-sys.path.insert(0, '/home/claude/sf3/tools/recolour'); sys.path.insert(0, '/tmp/claude-0/recolor')
+import sys, struct, json, os
+import paths
+sys.path.insert(0, os.path.join(paths.TOOLS, 'recolour'))
 from sf3xenv import *
 from rc import mapper
 import x8 as X8
@@ -13,14 +14,14 @@ def check(cond, msg):
     print(('ok:   ' if cond else 'FAIL: ') + msg)
     if not cond: fails += 1
 def csym(name):
-    for line in open('/home/claude/sf3/patches/sf3x/bin/cart_symbols.txt'):
+    for line in open(os.path.join(paths.SF3X, 'bin', 'cart_symbols.txt')):
         a, _, n = line.split()
         if n.lstrip('_') == name: return int(a, 16)
     raise KeyError(name)
-cfg = json.load(open('/home/claude/sf3/patches/sf3x/characters_ext.json'))
+cfg = json.load(open(os.path.join(paths.SF3X, 'characters_ext.json')))
 GOLD, PINK = mapper(cfg['recolours']['gold']), mapper(cfg['recolours']['pink'])
-X007 = open(os.path.join(DISC, 'X007.BIN'), 'rb').read()
-ENEMYS = open(os.path.join(DISC, 'ENEMYS.CHP'), 'rb').read(); ENEMY = open(os.path.join(DISC, 'ENEMY.CHP'), 'rb').read()
+X007 = paths.disc_file('X007.BIN')
+ENEMYS = paths.disc_file('ENEMYS.CHP'); ENEMY = paths.disc_file('ENEMY.CHP')
 rd16 = lambda d, o: struct.unpack('>H', d[o:o + 2])[0]; rd32 = lambda d, o: struct.unpack('>I', d[o:o + 4])[0]
 def disc_set(data, tab, idx):
     sec = rd16(X007, tab - 0x06054500 + idx * 4); sz = rd16(X007, tab + 2 - 0x06054500 + idx * 4) * 16
@@ -107,7 +108,7 @@ check(c.read_bytes(0x202E8000, len(exp)) == bytes(exp) and LOADS and LOADS[-1][2
 c.write_bytes(0x06088000, open(file_path('X014.BIN'), 'rb').read())
 hook = c.rl(0x06094CF8)
 check(hook != 0x06012FF8, 'X014 texture decompress goes through the hook')
-d = open('/home/claude/sf3/trans2/Patches/Jane Sprite Fix/GS-9203/X8PC59X.BIN', 'rb').read()
+d = open(os.path.join(paths.WIZARD, 'Patches', 'Jane Sprite Fix', 'GS-9203', 'X8PC59X.BIN'), 'rb').read()
 ch = X8.chunks(d); ents, words, total = X8.textures(d)
 c.write_bytes(0x060AE000, d[ch[0]['off']:ch[0]['off'] + ch[0]['size']])
 unit = 0x060FD000

@@ -11,16 +11,15 @@
   - other reads pass through to the game's queue."""
 import os, struct, sys
 from sf3xenv import *
-sys.path.insert(0, '/home/claude/sf3/tools/recolour')
+sys.path.insert(0, os.path.join(paths.TOOLS, 'recolour'))
 import chp
-DISC = '/home/claude/sf3/discs/s3/'
 fails = 0
 def check(cond, msg):
     global fails
     print(('ok:   ' if cond else 'FAIL: ') + msg)
     if not cond: fails += 1
 def csym(name):
-    for line in open('/home/claude/sf3/patches/sf3x/bin/cart_symbols.txt'):
+    for line in open(os.path.join(paths.SF3X, 'bin', 'cart_symbols.txt')):
         a, _, n = line.split()
         if n.lstrip('_') == name: return int(a, 16)
     raise KeyError(name)
@@ -37,7 +36,7 @@ def half(p64):
     return out
 def backdrop(y): return 0x8000 | (12 - y // 8) << 10 | (6 - y // 16) << 5 | (4 - y // 16)
 def made(look, mon_sprite):
-    x007 = open(DISC + 'X007.BIN', 'rb').read(); enemy = open(DISC + 'ENEMY.CHP', 'rb').read()
+    x007 = paths.disc_file('X007.BIN'); enemy = paths.disc_file('ENEMY.CHP')
     n = mon_sprite(look)
     sec, sz = struct.unpack('>HH', x007[0x87E0 + 4 * n:0x87E4 + 4 * n])
     s = enemy[sec * 0x800:sec * 0x800 + sz * 16]
@@ -85,7 +84,7 @@ pal = struct.unpack('>256H', c.read_bytes(0x06090400, 0x200))
 def face_of(i):
     o = struct.unpack('>i', c.read_bytes(ft + i * 16, 4))[0]
     return decode(c, c.read_bytes((o + 0x06090000) & 0xFFFFFFFF, 0x500)) if o > 0 else None
-m64 = open(DISC + 'FACE64M.DAT', 'rb').read()
+m64 = paths.disc_file('FACE64M.DAT')
 f32, p64 = made(0x18, lambda m: c.call(0x0603CAD4, m))
 lut = {}
 exp68 = to_palette(f32, pal, lut)                       # the screen makes 68's face first (list order)

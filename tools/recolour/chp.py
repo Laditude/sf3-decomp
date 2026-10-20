@@ -1,7 +1,14 @@
-import struct, colorsys
-DISC='/home/claude/sf3/discs/s3/'
-X007=open(DISC+'X007.BIN','rb').read(); B7=0x06054500
-ENEMYS=open(DISC+'ENEMYS.CHP','rb').read()
+import struct, colorsys, os, sys
+# the Scenario 3 disc's Track 1 (env SF3_DISC; default next to the repository, as emu/paths.py)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(_HERE, '..', '..', '..', 'GS-9203_V1.001.bin')))
+def disc_file(name):
+    sys.path.insert(0, os.path.join(_HERE, '..', 'disc'))
+    from iso import Iso
+    iso = Iso(DISC); e = next(e for e in iso.walk() if e['name'] == name)
+    return iso.read(e['lba'], e['size'])
+X007=disc_file('X007.BIN'); B7=0x06054500
+ENEMYS=disc_file('ENEMYS.CHP')
 def rd16(d,o): return struct.unpack('>H',d[o:o+2])[0]
 def rd32(d,o): return struct.unpack('>I',d[o:o+4])[0]
 def sprite_set(idx):

@@ -7,7 +7,7 @@ def check(cond, msg):
     global fails
     print(('ok:   ' if cond else 'FAIL: ') + msg)
     if not cond: fails += 1
-ref = open('/home/claude/sf3/emu/fixtures/X001_build4.BIN', 'rb').read()
+ref = open(os.path.join(paths.HERE, 'fixtures', 'X001_build4.BIN'), 'rb').read()
 new = open(file_path('X001.BIN'), 'rb').read()
 ITEMS, N = 0x060F6740, 400
 lo, hi = ITEMS - 0x060F6000, ITEMS - 0x060F6000 + N * 28

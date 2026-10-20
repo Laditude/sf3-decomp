@@ -3,7 +3,7 @@ spawn, turn order, HUD face, combat snapshot, deploy and the combat-scene model.
 import struct
 from sf3xenv import *
 def csym(name):
-    for line in open('/home/claude/sf3/patches/sf3x/bin/cart_symbols.txt'):
+    for line in open(os.path.join(paths.SF3X, 'bin', 'cart_symbols.txt')):
         a, _, n = line.split()
         if n.lstrip('_') == name: return int(a, 16)
     raise KeyError(name)
@@ -15,7 +15,7 @@ def check(cond, msg):
 LOADED[0] = [('X002.BIN', 0x0602A000), ('X003.BIN', 0x06036800), ('X1BTL302.BIN', 0x0605E000),
              ('X007.BIN', 0x06054500), ('X011.BIN', 0x06068000), ('X012.BIN', 0x06070000), ('X013.BIN', 0x06080000)]
 FILES[0x68] = 'CBP00.CHP'       # Synbios's field sprites (party sprite table row 0)
-ENEMYS = open(os.path.join(DISC, 'ENEMYS.CHP'), 'rb').read()
+ENEMYS = paths.disc_file('ENEMYS.CHP')
 
 def setup(look=0x9F):
     c = sf3x_state(0)
