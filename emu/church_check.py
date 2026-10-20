@@ -38,6 +38,11 @@ start = {}
 for t in range(0x54E6, len(x033) - 32, 32):
     if x033[t] == 0xFF: break
     start[x033[t]] = x033[t + 1]
+p33 = os.path.join(W, 'PD', 'X033.BIN')            # build 81: Jane's starting row, added from the PD (tools/fixes pd_jane)
+if os.path.exists(p33):
+    p33 = open(p33, 'rb').read(); t = p33.find(x033[0x54E6:0x54E6 + 32])
+    while p33[t] != 0xFF:
+        start.setdefault(p33[t], p33[t + 1]); t += 32
 table = promotion_table(x024)
 ext = json.load(open(os.path.join(R, 'patches', 'sf3x', 'characters_ext.json'), encoding='utf-8'))['characters']
 chars = [(i, NAMES[i], start[i], i, False) for i in sorted(start)]

@@ -114,8 +114,16 @@ Taros!" (before: "to Hero").
   test driver); the second-promotion table in X024 (church) and X018 (debug), read live, plus
   X023 and X027, read only by dead code. Patch every copy (as the Garosh fix does) or point the
   readers at one.
-- **Jane (59) has no stats rows in Scenario 3** (X033 has rows for 0-58), so she cannot be
-  created or promoted in the merged game; the sheet gives her three tiers. The PD's X033 has one
-  row (59, class 0x6B, a 108th class) and S3's promotion table a row 59: 0x42 → 0x6B. Porting the
-  PD row puts game class 0x6B in +0x78, past the game's 107 names, where SF3X's first new class
-  name sits; her class block entries would have to name her tiers (the sheet's three do).
+- **Jane (59)** (build 81, Chris: she joins the merged game). S3's X033 had no stats row and no
+  starting row for her (rows for 0-58, though its tables keep room for one more of each); the PD's
+  X033 has one of each, which `tools/fixes` pd_jane copies into X033, X031 and X046 from the
+  player's PD disc: stats row (59, game class 0x6B, the PD's 108th) and starting row (level 14,
+  weapon 0x12B, Royal Tiara). Class 0x6B's name is the sheet's for her final tier, "Double Gene":
+  `tools_roster.py` gives a game class the build adds that id (GAME_CLASSES_PAST) and moves the new
+  class name that held it to the top ("Soldier", 0x6B → 0xB8; the others keep theirs). The PD's
+  weapon 0x12B, the Thunder Wand, fills a slot S3 leaves empty and keeps its id: the PD bank's port
+  carries its row, name and description (`tools/port/items.py filled_slots`), and the data file's
+  item names now start at 299. S3's second-promotion row 59: 0x42 → 0x6B stays (0x42 has no row for
+  her). Her first two tiers (the sheet's Cursed Child and Darklight) need stats rows from Chris's sheet,
+  which neither disc has. Checked in Beetle: a PD new game makes her (class 0x6B shown "Double Gene",
+  level 14, 0x12B "Thunder Wand", 0x69) and adds her to the 12-member party, as the PD does.

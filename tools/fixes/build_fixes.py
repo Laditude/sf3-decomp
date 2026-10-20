@@ -142,6 +142,45 @@ def garosh_growth(s3, out):
         out.edit(name, o + 8, b'\x79', 'Garosh growth curve point 0x0C -> 0x79')
 
 
+STATS_ROW, START_ROW, JANE = 0x7B, 32, 59
+def stats_rows(d, at):
+    """offsets of the stats rows (0x7B bytes) from `at` to the 0xFF that ends them"""
+    out = []
+    while d[at] != 0xFF: out.append(at); at += STATS_ROW
+    return out, at
+
+
+def pd_jane(s3, pd, out):
+    """Jane (character 59, Chris 20 Oct 2026: she joins the merged game). S3 has her name, sprites, portraits
+    and a second-promotion row (X024: 59, 0x42 -> 0x6B), but no stats row and no starting row. The PD adds
+    one of each (its X033): stats row (59, class 0x6B, its 108th class) and starting row (class 0x6B,
+    level 14, weapon 0x12B, item 0x69 Royal Tiara; docs/pd_changes/misc.md). S3 left room for exactly
+    one more of each: its stats tables (X033 file 0x1030, X031 0x0FF4, X046's copy) end with 0xFF and
+    0x7B zero bytes, and the starting rows (X033 0x54E6) with 0xFF and 32 zero bytes before the end of
+    the file. Item 0x12B (the PD's Thunder Wand; S3's slot is empty) comes from the PD bank's port
+    (tools/port/items.py filled_slots)."""
+    s33, p33 = s3.read('X033.BIN'), pd.read('X033.BIN')
+    p_rows, _ = stats_rows(p33, p33.find(s33[0x1030:0x1030 + 0x40]))
+    jane = [r for r in p_rows if p33[r] == JANE]
+    if len(jane) != 1: raise SystemExit(f'PD X033: {len(jane)} stats rows for Jane')
+    row = p33[jane[0]:jane[0] + STATS_ROW]
+    for name, base in (('X033.BIN', 0x1030), ('X031.BIN', 0x0FF4), ('X046.BIN', None)):
+        x = s3.read(name)
+        rows, end = stats_rows(x, base if base is not None else x.find(s33[0x1030:0x1030 + 0x40]))
+        if any(x[r] == JANE for r in rows): raise SystemExit(f'{name}: already has a stats row for Jane')
+        if x[end + 1:end + 1 + STATS_ROW] != bytes(STATS_ROW):
+            raise SystemExit(f'{name}: no free row after the stats rows at 0x{end:X}')
+        out.edit(name, end, row + b'\xff', "Jane: the PD's stats row (59, class 0x6B)")
+    t = 0x54E6
+    while s33[t] != 0xFF: t += START_ROW
+    if (t - 0x54E6) // START_ROW != JANE or s33[t + 1:t + 1 + START_ROW] != bytes(START_ROW):
+        raise SystemExit('X033: the starting rows are not 0..58 with room for one more')
+    pk = p33.find(s33[0x54E6:0x54E6 + START_ROW])
+    start = p33[pk + START_ROW * JANE:pk + START_ROW * (JANE + 1)]
+    if start[0] != JANE or start[1] != 0x6B: raise SystemExit(f'PD X033: starting row 59 is {start[:2].hex()}')
+    out.edit('X033.BIN', t, start + b'\xff', "Jane: the PD's starting row (class 0x6B, level 14)")
+
+
 def unpromoted_music(s3, out):
     """X007 0x0605D714: battle music for party units, per force (nibble & 3) x promotion tier. S3 gives
     the unpromoted tier the promoted track; S2's own table plays 0x01 (Synbios's force) and 0x03
@@ -256,6 +295,7 @@ def main():
     options_unlocked(s3, out)
     difficulty_order(s3, out)
     garosh_growth(s3, out)
+    pd_jane(s3, pd, out)
     unpromoted_music(s3, out)
     rogan_sprite(s3, out)
     thanatos_pd(s3, pd, out)
