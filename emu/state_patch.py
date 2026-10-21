@@ -31,6 +31,9 @@ SCENE_BASE = 0x0605E000
 
 def load_blob(path):
     d = open(path, 'rb').read()
+    if d[:8] == b'#RZIPv\x01#':                    # RetroArch's compressed states (Chris's native S1 states)
+        from beetle import rzip
+        d = rzip(d)
     if d[:7] == b'RASTATE':
         p = 8
         while p + 8 <= len(d):
