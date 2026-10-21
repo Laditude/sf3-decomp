@@ -1453,6 +1453,23 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   is non-zero (a Counter friendship at any level: Partner to Soulmate all give +20)**, capped at
   100, against 0x060137BC. Word 0x06087F46 non-zero forces a counter (debug). So in S3 a party
   member with no counter specials counters 3 % of the time. Not tested in the emulator.
+- (code, read 22 Oct 2026) **S1 and S2 critical and counter rolls** have the same shape as S3's. S2: crit
+  X013 0x06082FA4 and counter 0x060830E0, tables 0x06087304 / 0x0608730C = 3, 20, 30, 40, 50 (as S3).
+  S1: crit 0x06082DC8 and counter 0x06082F04, tables 0x060873F8 / 0x06087400 = **0**, 20, 30, 40, 50, plus
+  record +0xAA (crit) / +0xAB (counter): an S1 character with no specials gets only what +0xAA/+0xAB
+  hold (the weapons' "Counter +3"). S1 adds the attacker's Critical support value (type 2) and subtracts
+  the defender's Crit Evade value (type 8); a Counter support (type 10) adds a flat 20.
+- (code, read 22 Oct 2026) **S1 support bonuses don't stack**: 0x06086168(unit, type) takes the highest
+  friendship level among characters 0..59 who give that type (0x060860E0; types per character at
+  0x06087484, 2 bytes each) and stand within 1 cell (2 for level 4), and 0x060861E4 turns that one level into
+  the value (tables at 0x060874F4, the same values as S3's). As in S3, only the best partner counts.
+- (code + sh2emu, 22 Oct 2026) **S1 enemy AI entry**: the enemy turn (0x060598F8) calls X012 export 8
+  (0x06070060: move grids into 0x060B9000/0x060BA000/0x060B6000) and then export 24 (0x06070120 ->
+  0x06070300, the decision; r7 = the action record, stack arg = a 0xD4-byte frame that receives the path
+  as (x, y) words ending in -1). Action record word 3 = 1 for an attack, word 4 = the target; word 0 =
+  99 with no action. Export 9 (0x0607006C) is not the decision. Focus, zone and limit rules: docs/BATTLE_TABLES.md
+  "AI orders". The save states only ever show points 0 and 1 on the force leader because the player
+  phase (export 26, 0x06076440) sets both there.
 - (code + verified, 15 Oct 2026) **Talk tables switched by story stage**: X022 slot 10 (0x06070078,
   the same on all four discs) sets the current talk table (0x06023AB0) to r4. HQs, inns and bars
   keep one table per stage in the scene file and pick one at scene start; the header's slot 1 table

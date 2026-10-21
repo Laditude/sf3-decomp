@@ -71,11 +71,21 @@ header/slots/regions/points but places its "CustomMovement" 4 bytes later (0xC3E
 | +48 | u16 | flags. 0x40 = inert (skips turn, not counted for victory); 0x100 = 0x5B guest keeps its position (skipped if dead); 0x1000 = no full heal on deploy (0x060754F8); AI bits tested in X012: 0x1,0x2,0x8,0x80,0x200,0x400,0x800,0x2000,0x4000 (meaning not decoded) | X007 0x0605A4A4/0x0605A55C, X012 0x06075160/0x060751EC; X012 export 34 |
 | +50 | s16 | target unit for AI target byte 2 (S3 301: 0x1F = Gracia) | 0x06073B44, export 44 |
 
-AI target byte (0x06073A20 / 0x06073ACC): 0 and 1 = fixed points at 0x0607BAE8/0x0607BAEC (globals,
-set elsewhere), 2 = unit in slot+50, 3..49 = character id, 50..82 = target point (t-50) of the
-**active** table, 128..160 = monster unit, 192..224 = path (t-192), 0xFF = none. Mode 15
-(0x060739A4): an ally (side 0) goes for the first live unflagged hostile monster; an enemy goes to
-point 0x0607BAEC.
+AI target byte (0x06073A20 / 0x06073ACC): 0 and 1 = points at 0x0607BAE8/0x0607BAEC, 2 = unit in
+slot+50, 3..49 = character id, 50..82 = target point (t-50) of the **active** table, 128..160 = monster
+unit, 192..224 = path (t-192), 0xFF = none. Mode 15 (0x060739A4): an ally (side 0) goes for the first
+live unflagged hostile monster; an enemy goes to point 0x0607BAEC.
+
+The two points are set at the start of each AI unit's own turn (X012 0x06070688; S1 0x060705D4, S2
+0x06070604; code, 22 Oct 2026): point 0 = the force leader's cell, point 1 = **the unit's focus**, the
+opponent it picks then (0x060782DC; S1 0x06077AE0, read in S1 and checked in sh2emu on S1 battle 7). The
+focus is the reachable opponent with the highest score, ties to the lower id:
+- the unit's walking cost to the opponent's cell (a fill from the unit, about 60 per plain cell);
+- if any opponent costs under 144: (576 - 4 x cost) / 32 for those (0 for the rest); otherwise 256 - cost / 64;
+- plus 24 minus the opponent's class's place in the unit's preference list (record +0x51 picks one of the
+  lists at S1 0x0607B7AC; a class missing from the list scores 24); +32 for an opponent whose +0x97 is 7.
+An opponent standing on a cell the unit can't walk onto is never its focus. S1 and S2 read target bytes
+1..49 differently: S1 treats all of them as point 1; S2 is as above.
 
 ### AI orders (code, 19 Oct 2026; X012 decompiled with Ghidra, tools/ghidra ExportDecomp)
 
@@ -90,8 +100,18 @@ A monster's AI is a small state machine on its slot:
     guarded monster has fallen (0x06075FD4). p1 bit 1 (0x02): march (0x06079F74: it heads for the target cell
     itself and doesn't take the fighting route).
   - p2: how far from the target it may stand to fight (0x06079D34 / 0x06079E04, steps, not straight
-    lines): 1 within 2 cells (within 4 once its HP is below full), 2 (and 0) within 4 cells; 3 and 4 any
-    cell from which the target is within its move range (0x06079EB8; no game slot uses them).
+    lines): 0 no limit, 1 within 2 cells (within 4 once its HP is below full), 2 within 4 cells; 3 any cell
+    it could walk to from the target's cell in one move (its move x 64, its terrain costs, opponents
+    blocking), 4 the same with twice its move (0x06079EB8). S3 slots don't use 3 and 4; S1's do (focus
+    orders `01 F0 03`). For the unit's own cell (the zone check, S1 0x060796DC) a p2 of 0 counts as 2.
+  - The limit is tested on one cell per target: the reachable attack cell that costs the unit least
+    (0x060727D8, first found on ties). A target whose cheapest attack cell is outside is dropped, even if
+    another attack cell is inside.
+  - At the start of its turn a unit outside its zone (S1 0x060798A8) doesn't look for targets: it walks
+    towards the order's target (S1 0x0607997C) and then attacks only what it can reach from the cell it
+    stopped on (0x06076E50), or does nothing (action 99). Mode 15 is always inside. In sh2emu on S1
+    battle 7 (state 56 with the party moved), a soldier with `01 F0 03` and the force leader 9 cells
+    away walked past Masqurin when she lost the focus to him, and hit Obright, who stood on its route.
   - The order only accepts cells near its target: a target farther than one move away doesn't draw the unit
     across the map (Beetle: a march to a point 7 cells away left it standing). S3 marches to points within a
     move (301 slot 17: 1A then 2A).
