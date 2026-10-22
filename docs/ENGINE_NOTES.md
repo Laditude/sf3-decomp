@@ -74,6 +74,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x01-0x21 and 0x79-0x7B, PD
   0x23-0x28 (its battles 1-3 moved from 0x79-0x7B at port time) and 0x7C-0x7F, S2 0x29-0x4F, S3
   0x51-0x77. Free: 0x22, 0x50, 0x78 (BANKS.md, battle ids).
+- Turn order (S1 and S2 alike, live Beetle 22 Oct 2026): the game state's +0x2C is the round's
+  list of unit ids (characters < 0x80, monsters 0x80+, 0xFFFF ends it) and +0x2A the index of the
+  unit whose turn it is. Its current entry is right from the first frame of a turn; 0x0605EA98
+  (S1) is stale at round start. Free-cursor mode on the field, S2 (T24 image): byte 0x06022493 is
+  0 in free-cursor mode and 1 while a character's move range is up (it flickers 0/2 during enemy
+  turns and camera moves). Cancel toggles between the two, and confirm in free-cursor mode opens
+  the general menu (Status/Map/Advice/Save), not the battle commands.
+- Battle command menu (S1 US and S2 T24, Beetle 22 Oct 2026): a cross, Up ATTACK, Left MAGIC, Right ITEMS,
+  Down HOLD. It opens on ATTACK when an enemy is in reach (otherwise on HOLD), so confirm, confirm attacks:
+  hold a turn with confirm, Down, confirm. Event flags and dormant units: BATTLE_TABLES.md, AI orders.
 - Event flags: 512 bytes at 0x06030FA0, flag n = byte n >> 3, bit n & 7 (X002 0x0602A090 tests,
   0x0602A09C sets, 0x0602A0A8 clears). Battle-won flags 0x380 + battle id. Census: `BANKS.md`.
 - Force membership (code, verified with saves): a nibble per character **inside the event-flag

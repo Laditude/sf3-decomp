@@ -68,8 +68,8 @@ header/slots/regions/points but places its "CustomMovement" 4 bytes later (0xC3E
 | +19..+34 | 4 x 4 | AI triggers k: [cond (0xFF none; low 7 bits region index, bit 7 variant), flags (low nibble action, 0x10 = switch mode), param, next mode] | 0x06076740, 0x060768D0, 0x06073F0C/F30 |
 | +35..+46 | 4 x 3 | AI orders for modes 0..3: [target, p1, p2] | 0x06073954 (+35+3m), 0x0607397C (+36+3m) |
 | +47 | u8 | unknown | – |
-| +48 | u16 | flags. 0x40 = inert (skips turn, not counted for victory); 0x100 = 0x5B guest keeps its position (skipped if dead); 0x1000 = no full heal on deploy (0x060754F8); AI bits tested in X012: 0x1,0x2,0x8,0x80,0x200,0x400,0x800,0x2000,0x4000 (meaning not decoded) | X007 0x0605A4A4/0x0605A55C, X012 0x06075160/0x060751EC; X012 export 34 |
-| +50 | s16 | target unit for AI target byte 2 (S3 301: 0x1F = Gracia) | 0x06073B44, export 44 |
+| +48 | u16 | flags. 0x40 = inert (skips turn, not counted for victory); 0x100 = 0x5B guest keeps its position (skipped if dead); 0x1000 = no full heal on deploy (0x060754F8); 0x8 = dormant until the event flag in +50 is set (below); other AI bits tested in X012: 0x1,0x2,0x80,0x200,0x400,0x800,0x2000,0x4000 (meaning not decoded) | X007 0x0605A4A4/0x0605A55C, X012 0x06075160/0x060751EC; X012 export 34 |
+| +50 | s16 | target unit for AI target byte 2 (S3 301: 0x1F = Gracia); with flag 0x8 in +48, the event flag that wakes the unit | 0x06073B44, export 44; S2 0x06075EDC |
 
 AI target byte (0x06073A20 / 0x06073ACC): 0 and 1 = points at 0x0607BAE8/0x0607BAEC, 2 = unit in
 slot+50, 3..49 = character id, 50..82 = target point (t-50) of the **active** table, 128..160 = monster
@@ -120,6 +120,16 @@ A monster's AI is a small state machine on its slot:
   anew) and switches the unit to `mode` (0x060768D0, when byte 1 has 0x10). Regions are the table's (+0xA9A),
   type 4 a quad of four corners. Action 1 (byte 1 low nibble) is followed from ai_decide (export 22)
   with the param as the mode.
+- **Dormant units and region flags** (S1 and S2, code and Beetle, 22 Oct 2026): a unit with flag 0x8 in slot +48
+  attacks nobody (S2 0x06073474 empties its target list; it still moves by its order) until the event flag
+  in slot +50 is set. Those flags are usually 0x210 + r, "a player's unit has stood in region r": X012 export
+  39 (S1 0x060767B4, S2 0x06076DC8) sets 0x210 + r for every region r of the active table with a live side-0
+  unit in it, and the battle manager runs it between turns, so a character that ends its move in the region
+  wakes the unit before its next turn (S2 battle 24: Medion on 34,16 sets 0x212 and the Aspinia Soldier 0x85
+  walks over and attacks; without the flag it stays put). The flags stay set. X012's battle-flag accessor
+  (S1 0x06076910, S2 0x06076F2C) has four groups: 0x200 + n, 0x210 + n (regions), 0x250 + n, 0x260 + n.
+  Event flags: S1 at 0x0602F3F0, S2 at 0x06030670 (byte n >> 3, bit n & 7; S2 X002 test 0x0602A474 / set
+  0x0602A4B4 behind stubs 0x0602A090 / 0x0602A09C; S1 stubs 0x06028890 / 0x0602889C).
 - S3's usual pairs: F0 2 / F0 1 (keep to its own place, a point at its own cell) with a trigger "a hero in the
   lower half -> mode 1" (no order: attack): the harbour guards of 301; 80 F0 2 (keep by monster 0x80, its
   boss); 1A / 2A (march to a point, then orders 1 / 2); F2 (march to the point and stay).
