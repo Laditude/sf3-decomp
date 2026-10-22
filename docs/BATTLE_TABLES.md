@@ -39,7 +39,7 @@ Table = fixed 0x1022-byte block (tables are exactly 0x1022 apart in multi-table 
 | +0x006 | s16 | path count (max 32) | data (303: 3 paths) |
 | +0x008 | s16 | spawn-point count (max 72) | 0x06075D0C loop bound |
 | +0x00A | 52 x 0x34 | **slots** (slot i at T+0x0A+0x34*i) | 0x06075818 returns T+52i+10 as the slot pointer |
-| +0xA9A | 16 x 18 | regions: u8 type (3 = triangle, else quad as two triangles), u8, 4 x (s16 x, s16 y) | 0x06076130 (offsets 0xA9A..0xAAA) |
+| +0xA9A | 16 x 18 | regions (S1's 72-slot table: +0xEAA, points +0xFCA, paths +0x104A; S1 X012 0x06075C78, 0x060738CA, 0x06073904): u8 type (3 = triangle, else quad as two triangles), u8, 4 x (s16 x, s16 y) | 0x06076130 (offsets 0xA9A..0xAAA) |
 | +0xBBA | 32 x 4 | AI target points (s16 x, s16 y); AI target byte 50+k | 0x06073ACC (0xBBA/0xBBC) |
 | +0xC3A | 32 x 22 | paths: s16 (1), s16 (-1), s16 npoints, 4 x (x,y); AI target byte 192+k | 0x06073BDC reads 0xC40+22k+4j |
 | +0xEFA | 72 x 4 | spawn/reinforcement points (x,y) | 0x06075D0C (0xEFA/0xEFC) |
@@ -122,11 +122,13 @@ A monster's AI is a small state machine on its slot:
   with the param as the mode.
 - **Dormant units and region flags** (S1 and S2, code and Beetle, 22 Oct 2026): a unit with flag 0x8 in slot +48
   attacks nobody (S2 0x06073474 empties its target list; it still moves by its order) until the event flag
-  in slot +50 is set. Those flags are usually 0x210 + r, "a player's unit has stood in region r": X012 export
-  39 (S1 0x060767B4, S2 0x06076DC8) sets 0x210 + r for every region r of the active table with a live side-0
+  in slot +50 is set. Those flags are usually the region flags, "a player's unit has stood in region r":
+  0x200 + r while force 1 is active (S1), 0x210 + r for force 2 (S2), 0x250 / 0x260 + r for 3 / 4. X012 export
+  39 (S1 0x060767B4, S2 0x06076DC8) sets that flag for every region r of the active table with a live side-0
   unit in it, and the battle manager runs it between turns, so a character that ends its move in the region
   wakes the unit before its next turn (S2 battle 24: Medion on 34,16 sets 0x212 and the Aspinia Soldier 0x85
-  walks over and attacks; without the flag it stays put). The flags stay set. X012's battle-flag accessor
+  walks over and attacks; without the flag it stays put; S1 battle 10's Assassins 0x82/0x84 and Dark Mage 0x83
+  wait for 0x200, region 0). The flags stay set. X012's battle-flag accessor
   (S1 0x06076910, S2 0x06076F2C) has four groups: 0x200 + n, 0x210 + n (regions), 0x250 + n, 0x260 + n.
   Event flags: S1 at 0x0602F3F0, S2 at 0x06030670 (byte n >> 3, bit n & 7; S2 X002 test 0x0602A474 / set
   0x0602A4B4 behind stubs 0x0602A090 / 0x0602A09C; S1 stubs 0x06028890 / 0x0602889C).
