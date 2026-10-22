@@ -68,7 +68,7 @@ header/slots/regions/points but places its "CustomMovement" 4 bytes later (0xC3E
 | +19..+34 | 4 x 4 | AI triggers k: [cond (0xFF none; low 7 bits region index, bit 7 variant), flags (low nibble action, 0x10 = switch mode), param, next mode] | 0x06076740, 0x060768D0, 0x06073F0C/F30 |
 | +35..+46 | 4 x 3 | AI orders for modes 0..3: [target, p1, p2] | 0x06073954 (+35+3m), 0x0607397C (+36+3m) |
 | +47 | u8 | unknown | – |
-| +48 | u16 | flags. 0x40 = inert (skips turn, not counted for victory); 0x100 = 0x5B guest keeps its position (skipped if dead); 0x1000 = no full heal on deploy (0x060754F8); 0x8 = dormant until the event flag in +50 is set (below); other AI bits tested in X012: 0x1,0x2,0x80,0x200,0x400,0x800,0x2000,0x4000 (meaning not decoded) | X007 0x0605A4A4/0x0605A55C, X012 0x06075160/0x060751EC; X012 export 34 |
+| +48 | u16 | flags. 0x40 = inert (skips turn, not counted for victory); 0x100 = 0x5B guest keeps its position (skipped if dead); 0x1000 = no full heal on deploy (0x060754F8); 0x8 = no moves until the event flag in +50 is set (below); other AI bits tested in X012: 0x1,0x2,0x80,0x200,0x400,0x800,0x2000,0x4000 (meaning not decoded) | X007 0x0605A4A4/0x0605A55C, X012 0x06075160/0x060751EC; X012 export 34 |
 | +50 | s16 | target unit for AI target byte 2 (S3 301: 0x1F = Gracia); with flag 0x8 in +48, the event flag that wakes the unit | 0x06073B44, export 44; S2 0x06075EDC |
 
 AI target byte (0x06073A20 / 0x06073ACC): 0 and 1 = points at 0x0607BAE8/0x0607BAEC, 2 = unit in
@@ -121,7 +121,8 @@ A monster's AI is a small state machine on its slot:
   type 4 a quad of four corners. Action 1 (byte 1 low nibble) is followed from ai_decide (export 22)
   with the param as the mode.
 - **Dormant units and region flags** (S1 and S2, code and Beetle, 22 Oct 2026): a unit with flag 0x8 in slot +48
-  attacks nobody (S2 0x06073474 empties its target list; it still moves by its order) until the event flag
+  has a move budget of 0 (S2 move_range_from 0x06073474) until the event flag in slot +50 is set: it still
+  attacks whatever it can reach from its own cell, but walks to nobody. The event flag
   in slot +50 is set. Those flags are usually the region flags, "a player's unit has stood in region r":
   0x200 + r while force 1 is active (S1), 0x210 + r for force 2 (S2), 0x250 / 0x260 + r for 3 / 4. X012 export
   39 (S1 0x060767B4, S2 0x06076DC8) sets that flag for every region r of the active table with a live side-0
