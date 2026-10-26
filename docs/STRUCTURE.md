@@ -127,6 +127,28 @@ replaces each piece.
   (`...\Synival\sf3sprites`). Other projects (e.g. the sfiii-native recomp) only teach methods.
 - No Sega data or translation data in the repo; players supply both.
 
+## 7a. Platform, equivalence and what ships
+
+- **The build is a Saturn disc image.** The decompiled C is compiled for the Saturn's SH-2 and played the
+  way any Saturn game is: on an emulator (RetroArch Beetle Saturn first) or a real Saturn. No wrapper
+  beyond that.
+- **Not an approximation.** A function is replaced by C only once the C behaves like the original
+  (same inputs, same results and memory writes, checked side by side in sh2emu and the tracing core).
+  Code not decompiled yet, and Sega's libraries, run as the original machine code, read from the
+  player's disc at build time.
+- **A native PC version is a separate, later goal.** The game logic (the decomp's C) would compile for
+  PC as it is; the hardware layer it calls (SGL graphics, the sound driver, CD and file system, BIOS,
+  the work done on the slave CPU) would need PC implementations written for it (a renderer, a sound
+  player for SEQ/TON, file reading), as decomp-based PC ports do. sfiii-native takes the other route:
+  recompiled machine code on a runtime that emulates the Saturn's hardware.
+- **Assets are data, not decompiled.** Graphics, models, maps, music, text and movies stay Sega's (and
+  the translation's text and art stay the translation project's); converting them into editable files
+  doesn't change that. The tools read them from the player's own discs and files at build time.
+- **What ships:** the project's C source, tools and its own data (new scenes, tables, art made for the
+  project). Never shipped: Sega's code bytes, assets, or built images; each player builds their own.
+  Decompiled source is still derived from Sega's program; decomp projects publish on this basis, but
+  the risk isn't zero (not legal advice).
+
 ## 8. Where the mappings are documented
 
 | Subject | Document |

@@ -34,8 +34,10 @@ def join_force(blob, ids):
     """Bench every active member, then join `ids` (active while fewer than 12 are): the calls run in
     sh2emu on the state and their memory writes are replayed into it (S2 battles deploy S2's
     characters only, so a test from an S3 save needs S2's force)."""
-    tmp = os.path.join(tempfile.gettempdir(), 'smoke_join.bin'); open(tmp, 'wb').write(blob)
-    c, _ = load(tmp)
+    fd, tmp = tempfile.mkstemp(suffix='.state')          # own file: several tests may run at once
+    with os.fdopen(fd, 'wb') as f: f.write(blob)
+    try: c, _ = load(tmp)
+    finally: os.remove(tmp)
     writes = []
     c.write_hook = lambda adr, n, v: writes.append((adr, n, v))
     buf = 0x060FD000
