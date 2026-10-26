@@ -183,6 +183,7 @@ async function reparse() {
   }).join('') || '<span class="dim">No messages.</span>';
   $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   renderSettings();
+  renderRead();
   // events
   const ep = $('evPick'); const keep = S.ev;
   ep.innerHTML = '';
@@ -206,6 +207,213 @@ function problems() {
   box.innerHTML = rows.length ? rows.map(([k, e]) => `<div class="${k}" data-line="${e.line}">line ${e.line}: ${esc(e.message)}</div>`).join('')
     : '<div class="ok">No problems.</div>';
   for (const d of box.querySelectorAll('[data-line]')) d.onclick = () => goLine(+d.dataset.line);
+}
+
+// ------------------------------------------------------------------------------------------------
+// the Read tab: the script as a screenplay, each line with the speaker's portrait on the left and the directions
+// in italics between the lines (stage, camera, story: each can be hidden). A game scene (read only) has only its
+// outline, written as comments (server template_info): its lines and engine calls are read from those.
+
+// a line as written, its values shown by name (the message window shows the same)
+function shownText(l) {
+  const lead = (S.castById[S.leader] || { name: 'Leader' }).name;
+  return l.replace(/\{pause\}/gi, '').replace(/\{leader\}/gi, lead).replace(/\{[0-9A-Fa-f]{4}\}/g, '')
+    .replace(/\{(?:item|class|spell|number|place)\s+([^}]*)\}/gi, '$1').replace(/\{([^}]*)\}/g, '$1');
+}
+// a line's pages ('' between them), each page's window lines run on
+function readPages(lines) {
+  const pages = []; let cur = [];
+  for (const l of lines.concat([''])) { if (l) cur.push(shownText(l).trim()); else if (cur.length) { pages.push(cur.join(' ')); cur = []; } }
+  return pages;
+}
+const READ_STORY = new Set(['flag', 'counter', 'gold', 'give', 'give_to', 'take', 'depot', 'join', 'leave', 'goto', 'heal',
+  'complete_save', 'battle_end', 'hp', 'stat', 'status', 'ai_mode', 'arrive', 'shop', 'forge', 'room_event', 'room_music', 'sound']);
+const readKind = (s) => (/^(camera_|rig_)/.test(s.op) || s.op === 'screen_tint' ? 'cam' : READ_STORY.has(s.op) ? 'story' : 'stage');
+const sentence = (t) => { t = t.trim(); t = t.charAt(0).toUpperCase() + t.slice(1); return /[.!?)]$/.test(t) ? t : t + '.'; };
+const readOn = (k) => $('read_' + k).checked;
+
+function readFace(url, name) {
+  return url ? `<div class="rface" style="background-image:url('${esc(url)}')"></div>`
+    : `<div class="rface none">${esc(/^actor \d+$/i.test(name || '') ? '?' : (name || '?').slice(0, 1).toUpperCase())}</div>`;
+}
+function readSay(line, url, name, note, pages, narrator) {
+  return `<div class="rsay${narrator ? ' narr' : ''}" data-line="${line}">${narrator ? '<div class="rface empty"></div>' : readFace(url, name)}`
+    + `<div class="rbody"><div class="rwho">${esc(name)}${note ? ` <span class="dim">(${esc(note)})</span>` : ''}</div>`
+    + pages.map((p) => `<p>${esc(p)}</p>`).join('') + '</div></div>';
+}
+const readDir = (line, text, cls) => `<div class="rdir ${cls}" data-line="${line}">${esc(text)}</div>`;
+const readBlock = (line, head, inner) => (inner ? `<div class="rcond" data-line="${line}">${esc(head)}</div><div class="rblk">${inner}</div>` : '');
+
+// a block header as written ("if not flag F_DEMO:"), read aloud
+function readHead(n) {
+  let t = (($('code').value.split('\n')[n - 1]) || '').trim().replace(/:\s*$/, '');
+  const m = /^if\s+(not\s+)?flag\s+(\S+)$/i.exec(t);
+  if (m) t = `if ${m[2]} is ${m[1] ? 'not ' : ''}set`;
+  return t.charAt(0).toUpperCase() + t.slice(1) + ':';
+}
+
+function readSteps(steps) {
+  let h = '';
+  for (const s of steps) {
+    if (s.op === 'say') {
+      const who = s.who;
+      if (who && who.kind === 'caption') {
+        h += `<div class="rcap" data-line="${s.line}"><div class="rwho">Caption, ${esc(s.caption.pos === 'at' ? 'at ' + s.caption.xy.join(',') : s.caption.pos)}</div>`
+          + readPages(s.shown || s.text).map((p) => `<p>${esc(p)}</p>`).join('') + '</div>';
+        continue;
+      }
+      const narr = !who || who.kind === 'none';
+      const name = narr ? 'Narrator' : who.kind === 'leader' ? (S.castById[S.leader] || { name: 'Leader' }).name : who.name;
+      h += readSay(s.line, narr ? null : speakerFace(s), name, s.offstage ? 'offstage' : '', readPages(s.shown || s.text), narr);
+    } else if (s.op === 'if') {
+      h += readBlock(s.line, readHead(s.line), readSteps(s.then));
+      if (s.else && s.else.length) h += readBlock(s.line, 'Otherwise:', readSteps(s.else));
+    } else if (s.op === 'ask') {
+      h += readDir(s.line, '(Yes or No: the player answers)', 'ask');
+      h += readBlock(s.line, 'If Yes:', readSteps(s.yes)) + readBlock(s.line, 'If No:', readSteps(s.no));
+    } else if (s.op === 'together') {
+      const inner = readSteps(s.steps);
+      if (inner) h += `<div class="rtog" data-line="${s.line}"><div class="rtag">at the same time</div>${inner}</div>`;
+    } else if (s.op === 'c') {
+      if (readOn('code')) h += `<div class="rcode" data-line="${s.line}">${esc(s.code)}</div>`;
+    } else if (s.op === 'call') {
+      if (readOn('story')) h += readDir(s.line, `(runs event ${s.event})`, 'story');
+    } else if (s.op === 'stop') {
+      h += readDir(s.line, '(the event ends here)', 'story');
+    } else if (s.text != null) {
+      const k = readKind(s); if (!readOn(k)) continue;
+      const w = /^wait\s+(\d+)$/i.exec(s.text.trim());
+      h += readDir(s.line, w ? `(a pause, ${(+w[1] / 60).toFixed(1).replace(/\.0$/, '')} s)` : sentence(s.text), k);
+    }
+  }
+  return h;
+}
+
+// a game line's codes read aloud (tools/text/x5lib.py): 0x10 the leader's name, 0x11 P character P - 1's name, 0x12-0x1C
+// a value the event fills in; 0x01, 0x02, 0x1E end a page; format codes and their parameter words are dropped
+const CODE_PARAMS = { 0x08: 1, 0x09: 1, 0x0A: 1, 0x0B: 1, 0x0C: 1, 0x0E: 2, 0x0F: 1, 0x11: 1, 0x1C: 2 };
+const CODE_VALUES = { 0x12: 'a unit', 0x13: 'a class', 0x14: 'an item', 0x15: 'a spell', 0x16: 'a number', 0x17: 'a place',
+  0x18: 'a special', 0x19: 'a friendship level', 0x1A: 'a value', 0x1C: 'a number' };
+function gameText(t) {
+  const lead = (S.castById[S.leader] || { name: 'Leader' }).name;
+  const pages = ['']; let skip = 0, name = false;
+  for (const p of t.split(/(\{[0-9A-Fa-f]{4}\})/)) {
+    const m = /^\{([0-9A-Fa-f]{4})\}$/.exec(p);
+    if (!m) { pages[pages.length - 1] += p; continue; }
+    const c = parseInt(m[1], 16);
+    if (name) { name = false; const e = S.castById[c - 1]; pages[pages.length - 1] += e ? e.name : `character ${c - 1}`; continue; }
+    if (skip) { skip--; continue; }
+    if (c === 0x11) name = true;
+    else if (c === 0x10) pages[pages.length - 1] += lead;
+    else if (c === 1 || c === 2 || c === 0x1E) pages.push('');
+    else {
+      if (CODE_VALUES[c]) pages[pages.length - 1] += `(${CODE_VALUES[c]})`;
+      skip = CODE_PARAMS[c] || 0;
+    }
+  }
+  // the outline writes the window's line breaks as " / "
+  return pages.map((x) => x.replace(/\s+\/(?=\s)/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+// a game scene's engine call as a direction in the screenplay's words (docs/SCENE_API.md): [kind, text], or null (code
+// only). Actors by name (0-59 the characters, 61 and up the room's people), positions as cells (16.16 map units, 32 a cell)
+function outlineDir(l) {
+  const m = /^([A-Za-z_]\w*)\((.*)\)$/.exec(l); if (!m) return null;
+  const a = m[2] ? m[2].split(/\s*,\s*/) : [], f = m[1];
+  const who = (v) => {
+    const n = parseNum(v); if (isNaN(n)) return v;
+    if (n <= 59 && S.castById[n]) return S.castById[n].name;
+    const b = S.base && S.base.actors.find((x) => x.id === n);
+    return b && b.label ? b.label : `actor ${n}`;
+  };
+  // a 16.16 value as the outline writes it: "848.0" (already divided), 0x4500000 (raw, when it has a fraction or is
+  // large), or a small raw integer
+  const fix = (v) => (/^-?0x/i.test(v) ? (parseInt(v, 16) | 0) / 65536 : /\./.test(v) ? parseFloat(v) : (parseInt(v, 10) || 0) / 65536);
+  const cell = (v) => { const x = fix(v); return isNaN(x) || x < 0 ? '?' : String(Math.round((x / 32 - 0.5) * 2) / 2); };
+  const dir = (v) => ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round((parseNum(v) & 0xFFFF) / 0x2000) & 7];
+  const deg = (v) => `${Math.round(fix(v))}`;
+  switch (f) {
+    case 'actor_walk_to': return ['stage', `${who(a[0])} walks to ${cell(a[1])},${cell(a[2])}`];
+    case 'actor_set_pos': return parseNum(a[1]) === 0x10000000 || a[1] === '4096.0' ? ['stage', `${who(a[0])} leaves the scene`]
+      : ['stage', `${who(a[0])} appears at ${cell(a[1])},${cell(a[2])}`];
+    case 'actor_turn_toward': return ['stage', `${who(a[0])} turns to ${who(a[1])}`];
+    case 'actors_face_each_other': return ['stage', `${who(a[0])} and ${who(a[1])} face each other`];
+    case 'actor_turn_to': return ['stage', `${who(a[0])} faces ${dir(a[1])}`];
+    case 'actor_boing': return ['stage', `${who(a[0])} jolts`];
+    case 'actor_hop': return ['stage', `${who(a[0])} hops`];
+    case 'actor_emote': return ['stage', `${who(a[0])} emotes ${EMOTE_NAMES[parseNum(a[1]) & 15] || 'surprise'}`];
+    case 'camera_follow': return ['cam', `camera ${parseNum(a[1]) ? 'follows' : 'snaps to'} ${who(a[0])}`];
+    case 'camera_move': return ['cam', `camera pans to ${a[0] === '-1' ? '(same)' : cell(a[0])},${a[2] === '-1' ? '(same)' : cell(a[2])}`];   // -1 keeps one
+    case 'camera_yaw_to': return ['cam', `camera turns to ${deg(a[0])}`];
+    case 'camera_rotate': return fix(a[1]) ? ['cam', `camera turns ${deg(a[1])}`] : fix(a[0]) ? ['cam', `camera tilts ${deg(a[0])}`] : null;
+    case 'camera_shake': return ['cam', parseNum(a[1]) ? 'camera shakes' : 'camera stops shaking'];
+    case 'fade_in': return ['cam', 'fade in'];
+    case 'fade_to_black': return ['cam', 'fade to black'];
+    case 'fade_color': return ['cam', `screen tints ${a.join(',')}`];
+    case 'flag_set': return ['story', `set flag ${a[0]}`];
+    case 'flag_clear': return ['story', `clear flag ${a[0]}`];
+    case 'join_force': return ['story', `${who(a[0])} joins the force`];
+    case 'give_item': return ['story', `give item ${a[1]} to ${who(a[0])}`];
+    case 'depot_add': return ['story', `send item ${a[0]} to storage`];
+    case 'force_heal': return ['story', 'heal the force'];
+    case 'set_class': return ['story', `${who(a[0])} becomes class ${a[1]}`];
+    case 'ask_yes_no': return ['ask', '(Yes or No: the player answers)'];
+    default: return null;
+  }
+}
+
+// a game scene's outline: "# == title  (address)" heads an event, "#    Name: "text"" is a line, the rest engine calls
+function readOutline(text) {
+  let h = '', face = null, open = false, head = '', body = '';
+  const flush = () => { if (head && (body || readOn('code'))) h += head + (body || '<div class="dim rdir">(no lines)</div>'); head = body = ''; };
+  const lines = text.split('\n');
+  const talkFace = (name) => {
+    const low = name.toLowerCase();
+    const e = S.cast.find((x) => x.id <= 59 && x.name.toLowerCase() === low);
+    if (e) return e.talk ? e.talkimg[Math.min(S.tierSel[e.id] || 0, e.talkimg.length - 1)] || null : null;
+    const b = S.base && S.base.actors.find((a) => (a.label || '').toLowerCase() === low);
+    if (b && b.face != null) return faceUrl(b.face);
+    return face != null ? faceUrl(face) : null;          // the portrait the event opened last
+  };
+  lines.forEach((raw, i) => {
+    const n = i + 1;
+    const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
+    if (m) { flush(); head = `<div class="rhead" data-line="${n}">${esc(m[1])}</div>`; face = null; open = true; return; }
+    const b = open && /^#\s{4}(.*)$/.exec(raw); if (!b) return;
+    const l = b[1].trim();
+    if (/^->\s+in a script:|^MSG = /.test(l)) return;
+    const f = /^portrait_open_face\((0x[0-9A-Fa-f]+|\d+)/.exec(l); if (f) face = parseNum(f[1]);
+    const d = /^([^:"()]+?):\s+(?:"(.*)"|\((message[^)]*)\))$/.exec(l);
+    if (d) {
+      let who = d[1]; const narr = who === 'Narrator';
+      const pages = d[2] != null ? gameText(d[2]) : [`(${d[3]})`];
+      const lab = /^([A-Z][\w'.-]*(?: [A-Z][\w'.-]*){0,2}):\s*(.*)$/.exec(pages[0] || '');
+      if (/^actor \d+$/.test(who) && lab) { who = lab[1]; pages[0] = lab[2]; }   // the speaker named in the text itself
+      body += readSay(n, narr ? null : talkFace(who), who, '', pages.filter(Boolean), narr); return;
+    }
+    const dr = outlineDir(l);
+    if (dr && (dr[0] === 'ask' || readOn(dr[0]))) body += readDir(n, sentence(dr[1]), dr[0]);
+    else if (!dr && readOn('code')) body += readDir(n, l, 'call');
+  });
+  flush();
+  return h;
+}
+
+function renderRead() {
+  if (!$('rtab-read').classList.contains('on') || !S.parse) return;
+  let h = '';
+  if (S.template) h = readOutline($('code').value) || '<span class="dim">The outline has no events.</span>';
+  else {
+    const src = $('code').value.split('\n');
+    for (const e of S.parse.events) {
+      const head = (src[e.line - 1] || '').trim().replace(/:\s*$/, '');
+      h += `<div class="rhead" data-line="${e.line}">${esc(head.charAt(0).toUpperCase() + head.slice(1))}</div>` + (readSteps(e.body) || '<div class="dim rdir">(nothing shown)</div>');
+    }
+    if (!h) h = '<span class="dim">No events yet: a script starts with on enter:, talk to NAME:, or an event.</span>';
+  }
+  const box = $('readOut'); const keep = box.scrollTop;
+  box.innerHTML = h; box.scrollTop = keep;
+  for (const d of box.querySelectorAll('[data-line]')) d.onclick = () => { document.querySelector('[data-rtab="script"]').click(); goLine(+d.dataset.line); };
 }
 
 // what the preview assumes for the script's conditions (the timeline bar's "assume" box): flags (S.flags), and
@@ -1823,10 +2031,7 @@ function dialogBox(dlg) {
   }
   // the page the time is on, typed out
   const pages = []; let cur = [];
-  const lead = (S.castById[S.leader] || { name: 'Leader' }).name;   // a line as written, its values shown by name
-  const shown = (l) => l.replace(/\{pause\}/gi, '').replace(/\{leader\}/gi, lead).replace(/\{[0-9A-Fa-f]{4}\}/g, '')
-    .replace(/\{(?:item|class|spell|number|place)\s+([^}]*)\}/gi, '$1').replace(/\{([^}]*)\}/g, '$1');
-  for (const l of (s.shown || s.text).concat([''])) { if (l) cur.push(shown(l)); else if (cur.length) { pages.push(cur.join('\n')); cur = []; } }
+  for (const l of (s.shown || s.text).concat([''])) { if (l) cur.push(shownText(l)); else if (cur.length) { pages.push(cur.join('\n')); cur = []; } }
   const total = pages.reduce((n, p) => n + p.length, 0) || 1;
   let chars = Math.floor(dlg.p * total * 1.15), pi = 0;
   while (pi < pages.length - 1 && chars > pages[pi].length) { chars -= pages[pi].length; pi++; }
@@ -2657,8 +2862,14 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
 };
 for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-rtab]')) x.classList.toggle('on', x === b);
-  for (const t of ['script', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
+  for (const t of ['script', 'read', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
+  if (b.dataset.rtab === 'read') renderRead();
 };
+for (const k of ['stage', 'cam', 'story', 'code']) {                 // the Read tab's filters, kept per browser
+  const box = $('read_' + k); const v = localGet('read_' + k);
+  if (v !== null) box.checked = v === '1';
+  box.onchange = () => { localSet('read_' + k, box.checked ? '1' : '0'); renderRead(); };
+}
 for (const id of ['layBase', 'layEntries', 'layEvents', 'layGrid', 'layModels', 'layChests', 'layMini']) $(id).onchange = drawMap;
 $('paintTool').onchange = () => { PAINT.tool = $('paintTool').value; renderPaintBar(); drawMap(); };
 $('btnFit').onclick = fitMap;

@@ -222,6 +222,13 @@ and the same autobattle passes on 12 of them: **35.1% of 764 KB, 2,251 functions
 43%, X017 47%, X016 71% and X019/X035 first seen in S3; 49 of 69 EFFECT.BIN sections (item use and Egress's
 slot 38 now among them).
 
+Then his 14 shop, HQ, church and Reserves states (unified127 5-19) again, with `sf3trace.py --seeds 8 --frames 3000`
+(eight different pseudo-random pad sequences of 3,000 frames from each state, `Work/runs/trace/u127_shops.json`):
+**34.1% -> 36.5% of 787 KB** (the union of every S3 set). X026 (party screen, Reserves) 18% -> 46% (24 -> 45
+functions), X025 (HQ advisor) 1.5% -> 19% (1 -> 9), X018 34% -> 50%, X008 (actors) 31% -> 41%, X023 (shops)
+32% -> 37% (37 -> 45), X033 first seen (5%). One 600-frame sequence per state had only opened the menus; more and
+longer sequences reach their sub-menus (buy, sell, repair, deposit, swap).
+
 EFFECT.BIN: 46 of 69 sections run (before the unified128 states). Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
 them for the player side), Egress and every item effect (slot 38: the AI uses no items), and some monster
 spells (breaths 9/60/61, Tremor 18, Chaos 56, Thanatos 22, Bombardment 64, Rockfall 66). X024 (promotion),

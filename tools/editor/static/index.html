@@ -103,6 +103,7 @@
   <section id="right" class="panel">
     <div class="tabs">
       <button data-rtab="script" class="on" title="The scene's screenplay (script.sfs): its events, lines and directions">Script</button>
+      <button data-rtab="read" title="The script as a screenplay: each line with the speaker's portrait, directions in italics between (click a line to edit it)">Read</button>
       <button data-rtab="c" title="The C the script compiles to (read only): what the build gives sh-gcc">Generated C</button>
       <button data-rtab="msgs" title="The scene's messages as the game will hold them (read only)">Messages</button>
       <button data-rtab="cfg" title="The scene's settings: number, room, music, place, doors, test only; and scene.json">Settings</button>
@@ -150,6 +151,16 @@
         <div id="lineLinks" class="mono" title="Shortcuts for the line on the same row: the scene a go to leads to (opens in a new tab), a cell on the map, the flag list, the person"></div>
       </div>
       <div id="problems" class="problems"></div>
+    </div>
+    <div id="rtab-read" class="rtabbody">
+      <div class="readbar">
+        <label title="Walks, turns, gestures, emotes, pauses"><input type="checkbox" id="read_stage" checked> stage</label>
+        <label title="The camera and the screen: pans, follows, turns, zooms, shakes, tints"><input type="checkbox" id="read_cam" checked> camera</label>
+        <label title="What changes in the story: flags, items, gold, joins, go to, shops"><input type="checkbox" id="read_story" checked> story</label>
+        <label title="C lines ($ ...) in a script; the engine calls of a game scene's outline"><input type="checkbox" id="read_code"> code</label>
+        <span class="spacer"></span><span class="dim">click a line to edit it in the script</span>
+      </div>
+      <div id="readOut" class="view read"></div>
     </div>
     <div id="rtab-c" class="rtabbody"><pre id="cOut" class="mono view"></pre></div>
     <div id="rtab-msgs" class="rtabbody"><div id="msgOut" class="view"></div></div>
