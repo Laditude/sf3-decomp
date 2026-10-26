@@ -12,13 +12,14 @@ index b0a80c3..e97124a 100644
  	$(CORE_EMU_DIR)/scu_dsp_jmp.cpp \
 diff --git a/mednafen/ss/sf3trace.cpp b/mednafen/ss/sf3trace.cpp
 new file mode 100644
-index 0000000..a305b64
+index 0000000..ced0530
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.cpp
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,100 @@
 +// sf3trace: see sf3trace.h. Exported functions are named retro_* so link.T keeps them.
 +#include "sf3trace.h"
 +#include <unordered_map>
++#include <vector>
 +#include <string.h>
 +#include <stddef.h>
 +
@@ -30,6 +31,16 @@ index 0000000..a305b64
 +
 +uint32_t sf3trace_flags = 0;
 +uint8_t sf3trace_cov[0x60000];
++uint8_t sf3trace_watch[0x10000];
++
++struct Capture { uint32_t pc, r4, r5, r6, r7, pr; };
++static std::vector<Capture> captures;
++
++void sf3trace_capture(uint32_t pc, const uint32_t* r, uint32_t pr)
++{
++ if(captures.size() < (1u << 20))
++  captures.push_back(Capture{ pc, r[4], r[5], r[6], r[7], pr });
++}
 +
 +struct Edge { uint32_t count; uint32_t kind; };
 +static std::unordered_map<uint64_t, Edge> edges;
@@ -76,12 +87,41 @@ index 0000000..a305b64
 +{
 + return sf3trace_cov;
 +}
++
++// Watch (on = 1) or stop watching an H-WRAM function entry for argument capture (flags bit 2).
++SF3TRACE_API void retro_sf3trace_watch(uint32_t addr, unsigned on)
++{
++ uint32_t a = (addr & 0x1FFFFFFF) - 0x06000000u;
++
++ if(a >= 0x100000u)
++  return;
++ if(on)
++  sf3trace_watch[a >> 4] |= 1 << ((a >> 1) & 7);
++ else
++  sf3trace_watch[a >> 4] &= ~(1 << ((a >> 1) & 7));
++}
++
++// Writes up to max captured calls as 6 words (pc, r4, r5, r6, r7, pr); returns how many there are; clear = 1 empties
++// the list afterwards.
++SF3TRACE_API size_t retro_sf3trace_captures(uint32_t* out, size_t max, unsigned clear)
++{
++ size_t n = captures.size();
++
++ for(size_t i = 0; i < n && i < max; i++)
++ {
++  out[6 * i + 0] = captures[i].pc; out[6 * i + 1] = captures[i].r4; out[6 * i + 2] = captures[i].r5;
++  out[6 * i + 3] = captures[i].r6; out[6 * i + 4] = captures[i].r7; out[6 * i + 5] = captures[i].pr;
++ }
++ if(clear)
++  captures.clear();
++ return n;
++}
 diff --git a/mednafen/ss/sf3trace.h b/mednafen/ss/sf3trace.h
 new file mode 100644
-index 0000000..ec7dda6
+index 0000000..77a9c61
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.h
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,40 @@
 +// sf3trace: call/jump edges and instruction coverage of the master SH-2 (SF3 decomp project tooling).
 +// Off unless retro_sf3trace_set() enables it; the slave SH-2 is never traced.
 +#ifndef __MDFN_SS_SF3TRACE_H
@@ -89,10 +129,21 @@ index 0000000..ec7dda6
 +
 +#include <stdint.h>
 +
-+extern uint32_t sf3trace_flags;            // bit 0: call/jump edges, bit 1: instruction coverage
++extern uint32_t sf3trace_flags;            // bit 0: call/jump edges, bit 1: instruction coverage, bit 2: argument capture
 +extern uint8_t sf3trace_cov[0x60000];      // one bit per halfword: H-WRAM, L-WRAM, then the 4 MB cartridge
++extern uint8_t sf3trace_watch[0x10000];    // H-WRAM entry points whose arguments are captured (bit per halfword)
 +
 +void sf3trace_edge(uint32_t site, uint32_t target, unsigned kind);
++void sf3trace_capture(uint32_t pc, const uint32_t* r, uint32_t pr);
++
++// argument capture: at the first instruction of a watched H-WRAM function (r4..r7 are set by then, delay slots included)
++static inline void sf3trace_entry(uint32_t pc, const uint32_t* r, uint32_t pr)
++{
++ uint32_t a = (pc & 0x1FFFFFFF) - 0x06000000u;
++
++ if(a < 0x100000u && (sf3trace_watch[a >> 4] >> ((a >> 1) & 7) & 1))
++  sf3trace_capture(pc, r, pr);
++}
 +
 +static inline void sf3trace_pc(uint32_t pc)
 +{
@@ -112,7 +163,7 @@ index 0000000..ec7dda6
 +
 +#endif
 diff --git a/mednafen/ss/sh7095.inc b/mednafen/ss/sh7095.inc
-index 7f4689b..6fba039 100644
+index 7f4689b..06b1cc2 100644
 --- a/mednafen/ss/sh7095.inc
 +++ b/mednafen/ss/sh7095.inc
 @@ -3068,6 +3068,10 @@ NO_INLINE MDFN_HOT void SH7095::DoIDIF_NI(void)
@@ -126,13 +177,18 @@ index 7f4689b..6fba039 100644
  template<unsigned which, bool EmulateICache>
  FORCE_INLINE void SH7095::Step(void)
  {
-@@ -3088,6 +3092,9 @@ FORCE_INLINE void SH7095::Step(void)
+@@ -3088,6 +3092,14 @@ FORCE_INLINE void SH7095::Step(void)
   const uint32_t instr = (uint16_t)Pipe_ID;
   const unsigned instr_nyb1 = (instr >> 4) & 0xF;
   const unsigned instr_nyb2 = (instr >> 8) & 0xF;
 + // Coverage: skip delay slots and pending exceptions (op field bit 7 set), whose address isn't PC - 4.
-+ if(!which && MDFN_UNLIKELY(sf3trace_flags & 2) && !(Pipe_ID & 0x80000000))
-+  sf3trace_pc(PC - 4);
++ if(!which && MDFN_UNLIKELY(sf3trace_flags & 6) && !(Pipe_ID & 0x80000000))
++ {
++  if(sf3trace_flags & 2)
++   sf3trace_pc(PC - 4);
++  if(sf3trace_flags & 4)
++   sf3trace_entry(PC - 4, R, PR);
++ }
  // asm volatile("":: "a"(instr_nyb1), "d"(instr_nyb2));
   OP_PAIR_TICK(which);
   //

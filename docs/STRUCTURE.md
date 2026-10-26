@@ -111,7 +111,7 @@ sf3sprites are the format references and the one outside source the project may 
 | Stage | Contents | Status |
 |---|---|---|
 | F0 Foundation | Load maps of every module in every scenario (`MODULES.md`); tracing emulator core; machine-readable symbols and structs (`docs/symbols/`); survey of Synival's develop branch | Load maps done (26 Oct); tracing core in progress |
-| F1 Framework | Build system linking C with original code per module; differential test harness; one small module end to end as the proof | |
+| F1 Framework | Build system linking C with original code per module; differential test harness; one small module end to end as the proof | Working (26 Oct): `decomp/` (C with ORIG addresses), `tools/decomp/hybrid.py`, `emu/capture.py` + `emu/funcdiff.py` (function tests on real arguments), `emu/lockstep.py` (logic lockstep in the emulator); proof module X015: 6 of 24 functions, verified (`decomp/README.md`) |
 | F2 Core modules | The modules that own the tables and ids: X002 (game state, records, items, flags), X012 (battle set-up, AI), X007 (battle units, turns), X013 (combat results), the menus (X011, X017, X021, X026), then X014 (combat scenes) | |
 | F3 Definitive | SF3X/SF3Sync's fixes, QoL and capacity work rewritten as C; translation code (§2); table expansion and id remap in data | |
 | F4 Content | Complete disc, Gaidens, editors, mods (ROADMAP phases 2-5) | |
