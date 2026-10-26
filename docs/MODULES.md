@@ -217,7 +217,12 @@ fallback: SF3X points export entries of patched modules at cartridge hooks, so f
 | X026 (Reserves) | 0% | 18% | 0 -> 24 |
 | engine total | 17.8% of 727 KB | 33.3% | 1,108 -> 2,045 |
 
-EFFECT.BIN: 46 of 69 sections run. Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
+After Chris's 55 unified128 states (battles 3-5, chapter 1's end, status and item screens, a monster recruit)
+and the same autobattle passes on 12 of them: **35.1% of 764 KB, 2,251 functions**; X012 65%, X007 47%, X013
+43%, X017 47%, X016 71% and X019/X035 first seen in S3; 49 of 69 EFFECT.BIN sections (item use and Egress's
+slot 38 now among them).
+
+EFFECT.BIN: 46 of 69 sections run (before the unified128 states). Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
 them for the player side), Egress and every item effect (slot 38: the AI uses no items), and some monster
 spells (breaths 9/60/61, Tremor 18, Chaos 56, Thanatos 22, Bombardment 64, Rockfall 66). X024 (promotion),
 X025 (advisor), X027 (blacksmith), X031 (in-combat level-up: 3.5%) still need states.

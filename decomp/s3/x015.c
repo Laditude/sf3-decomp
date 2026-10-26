@@ -18,12 +18,18 @@
 /* 1ST text-sprite routines (names to come): 0x06013A80 lays out a text sprite (handle, x, y, 2, arg, 64) and
  * returns its width; 0x060139F8 frees a handle; 0x06013C38 allocates one; 0x06012FF8 (template, buffer) */
 #define s1st_text_layout   CALLF(0x06013A80, s32, (s32, s32, s32, s32, s32, s32))
-#define s1st_text_free     CALLF(0x060139F8, void, (s32))
+#define s1st_text_free     CALLF(0x060139F8, s32, (s32))
 #define s1st_text_alloc    CALLF(0x06013C38, s32, (void))
+#define s1st_text_alloc4   CALLF(0x06013C38, s32, (s32, s32 *, u32, s32))   /* as called with r4..r7 passed on */
 #define s1st_text_template CALLF(0x06012FF8, void, (u32, u32, u32, u32))
+#define s1st_wait_frames   CALLF(0x060111C0, void, (s32))
+
+/* X003 exports used for the HUD windows (roles to confirm) */
+#define x003_export5  CALLF(0x0603683C, void, (u32))                 /* with a window handle: closes it */
+#define x003_export10 CALLF(0x06036878, u8 *, (void))                /* returns a sprite command (0: none) */
+#define x003_export11 CALLF(0x06036884, void, (s32, u8 *, s32, u8 *))
 
 /* X015's own functions not decompiled yet */
-#define x015_F610 CALLF(0x0609F610, s32, (s32, s32 *, u32, s32))
 #define x015_F8DC CALLF(0x0609F8DC, s32, (s32))
 
 #define X015_TEXT_BUF 0x060B4400u           /* work buffer the HUD text is built in */
@@ -50,6 +56,72 @@ ORIG(0x0609E434) void x015_nothing_9(void)
 /* export 11: empty */
 ORIG(0x0609E56C) void x015_nothing_11(void)
 {
+}
+
+/* export 3: close side 0's or side 1's HUD window (handle in 0x0609FF10 / 0x0609FF0C) and free its text
+ * handles. r0 as the original leaves it: `side`, except after side 1's frees (the last free's result). */
+ORIG(0x0609E8BC) s32 x015_close_side(s32 side)
+{
+    volatile u32 *hp;
+    volatile s32 *f1, *f2;
+    s32 *t, r;
+    u32 h;
+    if (side == 0) { hp = (volatile u32 *)0x0609FF10; f1 = (volatile s32 *)0x0609FE74; f2 = (volatile s32 *)0x0609FF24; }
+    else if (side == 1) { hp = (volatile u32 *)0x0609FF0C; f1 = (volatile s32 *)0x0609FEA4; f2 = (volatile s32 *)0x0609FF40; }
+    else return side;
+    h = *hp;
+    if (!h) return side;
+    x003_export5(h);
+    s1st_wait_frames(1);
+    s1st_text_free(*f1);
+    s1st_text_free(*f2);
+    t = (s32 *)(0x0609FDC0 + 84 * side);
+    s1st_text_free(t[1]);
+    s1st_text_free(t[8]);
+    r = s1st_text_free(t[15]);
+    *hp = 0;
+    return side == 0 ? 0 : r;
+}
+
+/* sprite numbers for a side's HUD from its state byte (side 0: 0x0609FE98, side 1: 0x0609FE69, signed):
+ * 0 -> a 1..3, b 8..10; k = 1..4 -> a 48 + 3(k-1).., b (k = 1: 1..3, else 48 + 3(k-2)..); anything else
+ * (negative or above 4) -> a 60..62, b 57..59. Another side: -1. */
+ORIG(0x0609F0D0) s32 x015_side_sprites(s32 *a, s32 *b, s32 side)
+{
+    s32 k, x, y;
+    if (side == 0) k = MEMS8(0x0609FE98);
+    else if (side == 1) k = MEMS8(0x0609FE69);
+    else return -1;
+    if ((u32)k > 4) { x = 60; y = 57; }
+    else if (k == 0) { x = 1; y = 8; }
+    else { x = 48 + 3 * (k - 1); y = k == 1 ? 1 : 48 + 3 * (k - 2); }
+    a[0] = x; a[1] = x + 1; a[2] = x + 2;
+    b[0] = y; b[1] = y + 1; b[2] = y + 2;
+    return 0;
+}
+
+/* a new HUD text item: handle (allocated with this function's own r4..r7 passed on), laid out, a sprite command
+ * from X003 (none: -1) set up at (p[3], p[4]) with flags 0x2000 | d, then handed to X003 export 11 */
+ORIG(0x0609F610) s32 x015_text_make(s32 a, s32 *p, u32 c, s32 d)
+{
+    u8 *cmd;
+    p[1] = s1st_text_alloc4(a, p, c, d);
+    p[2] = s1st_text_layout(p[1], p[5], p[6], 2, c, 64);
+    cmd = x003_export10();
+    p[0] = (s32)cmd;
+    if (!cmd) return -1;
+    *(u16 *)(cmd + 8) = (u16)p[3];
+    *(u16 *)(cmd + 10) = (u16)p[4];
+    *(u32 *)(cmd + 12) = 0x00010000;
+    *(u16 *)(cmd + 16) = 2;
+    *(u16 *)(cmd + 20) = 0xA0;
+    *(u16 *)(cmd + 22) = (u16)(0x2000 | d);
+    *(u16 *)(cmd + 26) = (u16)(((p[5] / 8) << 8) | p[6]);
+    *(u16 *)(cmd + 24) = (u16)(p[2] >> 3);
+    *(u16 *)(cmd + 44) = 0;
+    *(u16 *)(cmd + 46) = 0;
+    x003_export11(a, cmd, 2, cmd + 26);
+    return 0;
 }
 
 /* export 5: 1 while the state byte 0x0609FF05 is 1 */
@@ -111,7 +183,7 @@ ORIG(0x0609FB94) s32 x015_text_default(s32 a, s32 *p, u32 r6, u32 r7)
     p[3] = 10;
     p[4] = 18;
     s1st_text_template(0x0609FC5C, X015_TEXT_BUF, r6, r7);
-    x015_F610(a, p, X015_TEXT_BUF, 0);
+    x015_text_make(a, p, X015_TEXT_BUF, 0);
     return 0;
 }
 

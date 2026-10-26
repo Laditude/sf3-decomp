@@ -26,7 +26,8 @@ from harness import COMMON_STUBS
 from sh2emu import StopEmu
 
 M32 = 0xFFFFFFFF
-RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000)]   # work RAM H/L, cartridge
+RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000),   # work RAM H/L, cartridge,
+       (0x00000000, 0x00100000)]          # and the BIOS ROM range (not writable; reached through invalid pointers)
 DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0, 2, 0), (0x80, 1, 2, 3), (0x85, 3, 0, 1),
                 (0x060B4400, 0, 0, 0), (0x060B4400, 1, 0x40, 2), (0x06030C50, 2, 1, 0), (7, 0x060B4400, 0, 0),
                 (0xFFFFFFFF, 0, 0, 0)]
@@ -38,11 +39,13 @@ class Runner:
         self.base, self.end = base, base + size
         self.c.stubs.update(COMMON_STUBS)
         self.snap = [bytes(r.b) for r in self.c.regions]
+        self.sparse = dict(self.c.sparse)        # sh2emu keeps writes to unmapped addresses here
         self.regs = (list(self.c.r), self.c.pc, self.c.pr, self.c.sr, self.c.gbr, self.c.vbr, self.c.mach, self.c.macl)
 
     def restore(self):
         c = self.c
         for r, s in zip(c.regions, self.snap): r.b[:] = s
+        c.sparse = dict(self.sparse)
         c.r[:], c.pc, c.pr, c.sr, c.gbr, c.vbr, c.mach, c.macl = list(self.regs[0]), *self.regs[1:]
         c.steps = 0
 
@@ -93,10 +96,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('state'); ap.add_argument('original'); ap.add_argument('hybrid')
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('--only'); ap.add_argument('--args')
-    ap.add_argument('--captures')
+    ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG addresses are function starts too')
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
-    starts = sorted(Module(orig, a.base).find_functions())
+    starts = set(Module(orig, a.base).find_functions())
+    if a.c:
+        import re
+        starts |= {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', open(a.c, encoding='utf-8').read())}
+    starts = sorted(starts)
     changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
     sets = [tuple(int(x, 0) for x in s.split(',')) for s in a.args.split(';')] if a.args else DEFAULT_ARGS
