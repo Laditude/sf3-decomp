@@ -35,7 +35,7 @@ pacman -S --noconfirm --needed mingw-w64-x86_64-gcc make git
 git clone https://github.com/libretro/beetle-saturn-libretro.git /p/sf3-toolchain/beetle-saturn
 cd /p/sf3-toolchain/beetle-saturn
 git checkout 3284883cbb621bfe7aaadafb8c23b31fe46e1e74
-git apply /p/Projects/Modding\ -\ SF3\ Project/SF3Sync/sf3sync/tools/tracecore/sf3trace.patch
+git apply --ignore-whitespace /p/Projects/Modding\ -\ SF3\ Project/SF3Sync/sf3sync/tools/tracecore/sf3trace.patch
 make -j12 platform=win
 cp /mingw64/bin/libwinpthread-1.dll .
 ```

@@ -152,3 +152,47 @@ except S1 X003 (JP Rev A 0x06034C00, USA 0x06034B00).
   (X018), the ending (X049), and in S3 any shop, church, HQ, Reserves or save screen (only 17 S3 states).
 - Shared code: scenes and some modules carry identical copies of library code (residency counts thousands of
   such fragments). A decomp can name each copy once.
+
+## Code executed in play (tracing core, 26 Oct 2026)
+
+`emu/sf3trace.py` on the tracing core (`tools/tracecore/`): each save state played 1,200 frames with
+pseudo-random pad input; every call/jump and executed instruction filed under module + offset. Results:
+`Work/runs/trace/*.json` (per module: entry points reached with call counts, call edges with kind, covered
+ranges). Percent = share of the module's bytes executed as instructions; fn = distinct call targets reached.
+
+| Module | S1 USA (1,015 states) | S2 T24 (401) | S3 JP (8) | S3 V25.1 (7) |
+|---|---|---|---|---|
+| 1ST | 69% 439 fn | 27% 454 | 23% 386 | 18% 312 |
+| X002 | 20% 58 | 22% 64 | 9% 31 | 2% 12 |
+| X003 | 59% 81 | 60% 83 | 50% 78 | 44% 59 |
+| X005 | 52% 94 | 50% 96 | 40% 77 | 30% 41 |
+| X006 | 66% 68 | 68% 73 | 54% 56 | 25% 26 |
+| X007 | 55% 95 | 51% 103 | 22% 49 | 2% 5 |
+| X008 | 41% 77 | 44% 87 | 21% 46 | 13% 29 |
+| X011 | 38% 50 | 37% 51 | 23% 34 | 9% 19 |
+| X012 | 66% 205 | 62% 191 | 13% 57 | 9% 49 |
+| X013 | 45% 123 | 44% 125 | 2% 11 | 1% 2 |
+| X014 | 41% 307 | 47% 334 | 16% 123 | — |
+| X015 | 64% 18 | 62% 19 | 43% 16 | — |
+| X016 | 78% 9 | 69% 9 | — | — |
+| X017 | 50% 44 | 49% 43 | 25% 32 | — |
+| X018 | 38% 8 | 34% 8 | 23% 7 | 30% 8 |
+| X021 | 25% 34 | 25% 34 | 18% 24 | 11% 17 |
+| X022 | 32% 71 | 32% 63 | 20% 27 | — |
+| X023 | 26% 33 | 32% 38 | 19% 26 | — |
+| X024 | 15% 13 | 2% 2 | — | — |
+| X031 | 15% 7 | 8% 7 | 1% 3 | — |
+| X032 | 24% 61 | 14% 41 | — | — |
+| X033 | 8% 5 | 5% 5 | — | — |
+| X035 | 8% 8 | 10% 8 | — | — |
+| X039 | 33% 90 | 0% 2 | 0% 1 | — |
+
+- Engine code executed: S1 44% of 693 KB (about 2,000 entry points), S2 36%, S3 14-20% (15 states only),
+  PD 13% (one state). **S3, the decomp's base, needs many more states** (battles, towns, HQ, shops,
+  church, menus, combat animations, saves).
+- X016 and X031 run in S1/S2 play although no save state holds them: they are loaded only briefly.
+- About 20 KB of S1 code ran outside every known module ("RAM" in the trace): code at addresses no
+  module covers, still to identify.
+- Almost every call is `JSR @Rn` with the target from a literal pool (GCC long calls), so "indirect"
+  in the trace includes ordinary calls; true function pointers need the static view (register not
+  loaded from a literal right before the call).
