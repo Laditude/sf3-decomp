@@ -1,8 +1,8 @@
 # Project structure: the SF3 decomp and everything built on it
 
-Set 26 Oct 2026 (Chris). This is the top-level plan; `ROADMAP.md` (content phases 1-5) and
-`UNIFIED_PLAN.md` (the patch pipeline) describe the work done so far and continue under it.
-Items marked **proposed** are recommendations waiting for Chris's answer (last section).
+Set 26 Oct 2026 (Chris); the build structure in §4 confirmed the same day. This is the top-level
+plan; `ROADMAP.md` (content phases 1-5) and `UNIFIED_PLAN.md` (the patch pipeline) describe the work
+done so far and continue under it.
 
 ## 1. Goal
 
@@ -15,48 +15,89 @@ pieces of decomp; from now on the decomp is the base, and the patches become C s
 ## 2. Inputs: what a player supplies
 
 - **Original discs:** S1 (MK-81383, USA), S2 (GS-9188, JP), S3 (GS-9203, JP), Premium Disc (6106979, JP).
-- **Translation files** (for English; required for the Gaidens): the SF3 Translation Project's patch
-  folders, text and English artwork only: `English Translation Sc1`, `English Translation Sc2-PD`,
-  `English Artwork Sc1-Sc3`, `English Artwork PD`. The patcher program is not needed. These folders
-  hold per-disc replacement files (.BIN text banks and data, .SPR/.ILD art) and DFR byte diffs (DFR =
-  Synival's patch format, `DFRLib` in sf3tools). The builder reads their text and art as data; the
-  translation's code changes (text and window handling: S3 alone has 114 DFRs) are rewritten in our
-  own C behind a language switch, so one source builds Japanese or English.
+- **Translation patch data** (for English and the patcher's other items; required for the Gaidens):
+  the SF3 Translation Project's `Patches` folders. The patcher program itself is not needed. Every
+  patch item the player selects and has the data for is applied with the same result the patcher
+  gives (Chris, 26 Oct 2026): English Translation Sc1 / Sc2-PD, English Artwork Sc1-Sc3 / PD, and
+  the optional items (bug fixes, Difficulty Options and Sound Test, Bookcase Ordered, haggle, Reserves
+  in shops/town, sprite fixes, ...). The folders hold per-disc replacement files (.BIN text banks and
+  data, .SPR/.ILD art, .CHP, .DAT) and DFR byte diffs (DFR = Synival's patch format, `DFRLib` in
+  sf3tools). How each kind is applied:
+  - **Data** (text banks, art, tables): taken from the player's folder and written as the patcher
+    writes it, into the build's data.
+  - **Code** (DFRs on modules): a DFR only fits the original module's bytes, so on the decompiled
+    engine each item's code change is a named build option written in C with the same behaviour
+    (the translation's text and window handling alone is 114 DFRs on S3). Reference builds of the
+    original code can take the DFRs as they are. Each patcher item gets a row in a map (item ->
+    data files / C option / status), extending the wizard rows of `BUGS_AND_FIXES.md`.
 - Nothing from Sega or from the translation ships with the project: the repo holds code, tools and
   the project's own data only.
 
 ## 3. The engine: one codebase
 
-- **One engine, decompiled from S3 (GS-9203 V1.001)** (proposed). The PD's engine changes become build
+- **One engine, decompiled from S3 (GS-9203 V1.001)** (confirmed). The PD's engine changes become build
   switches (`ENGINE_S3_VS_PD.md`). S1 and S2 content runs on it, as the ports do now (`PORT_S1.md`,
   `PORT_S2.md`). Decompiling the S1 and S2 engines separately would roughly triple the work for discs
   that already exist.
 - **Incremental, always playable.** A build links decompiled C for the functions done so far with the
   original machine code (read from the player's disc at build time) for the rest, module by module.
   The game boots at every stage.
-- **Library code stays binary.** 1ST's Sega libraries (SGL graphics, GFS file system, CD and sound
-  drivers) are used through C headers, not decompiled; game code in 1ST is.
+- **Library code stays binary**, taken from the player's disc and used through C headers: Sega's SGL
+  (graphics, 3D math, the slave-CPU routines), GFS (file system) and CD libraries in 1ST, the sound
+  driver (68000 program and SCSP tones, SEQ/TON files), the Cinepak movie player code (X009 opening,
+  X049 ending), and BIOS calls. Game code in 1ST is decompiled.
 - **Verification.** Each decompiled function runs against the original in sh2emu from the same save
   states with the same inputs, and the results and RAM writes are compared. The tracing core (Beetle
   Saturn v1.32.1 with a call log) shows which functions real play reaches. The Reference build (all
   Definitive changes off) must play like the original disc.
-- **Data out of code.** Tables (characters, classes, items, spells, specials, battles, monster banks,
-  scenes, text) become source files in the repo (JSON/CSV) compiled by the build; sizes and id ranges
-  are named constants, so expanding a table or remapping ids is a data and header change.
+- **Data out of code.** Tables become source files in the repo (JSON/CSV) compiled by the build;
+  sizes and id ranges are named constants, so expanding a table or remapping ids is a data and header
+  change. The full list is §3a.
 - **Target:** Saturn + 4 MB RAM cartridge, emulator first (RetroArch Beetle Saturn; Mednafen, Yaba
   Sanshiro and SSF desirable; real hardware desired, not required). Compiler: our sh-gcc 14.2
   (the original was built with GCC: `ENGINE_NOTES.md` "Tools", switch idiom).
 
+## 3a. What moves out of code into data
+
+Every id the game uses gets one registry (a data file that generates the C enum and the editors' lists),
+and nothing in code or scene scripts uses a raw number for it. That is what makes full id remapping
+possible.
+
+| Area | Today (in code / binary tables) | Becomes |
+|---|---|---|
+| **Id registries** | characters (0-59, SF3X 60-126), classes, items, spells, specials, monsters, music, sound effects, portraits/faces, scene numbers, event flags, message ids, disc files | one registry each; flags and messages named |
+| Characters | X002 records, X033/X031 base stats and growth, join levels, portraits, sprites, models | character files (stats, growth curves, classes, art references) |
+| Classes and promotion | class tables, promotion paths, EXP rules (X013) | class files, promotion graph |
+| Items and weapons | item table, weapon types, hit sparks (X014), shop lists, drop items | item files, weapon-type table, shop inventories |
+| Spells, specials, effects | spell levels, area shapes, effect slots (X014, EFFECT.BIN), specials' parameters | spell/special files (the specials/magic editor) |
+| Battles | battle tables (units, AI orders, triggers, regions, points, paths), deployment, victory and defeat rules, rewards | battle files (the battle editor) |
+| Monsters | stats, AI strategy slots, monster banks, models and sprites | monster files, per-battle banks |
+| AI | strategy tables, targeting masks (sides that attack / support) | AI tables beside the battle files |
+| Scenes and events | scene scripts (X1 files), the scene table, warps, NPC lists, joins | scene sources for the scene compiler |
+| Text | message banks (X5), names, menus, window layouts | text sources per language |
+| Maps and terrain | MPD maps, terrain types, movement costs per movement type | map files (the map/scene editor) |
+| Towns and HQ | shops, churches, blacksmith, advisor, bookcase, HQ actors | town data files |
+| Friendship and supports | pair rates, support bonuses (X013) | friendship tables |
+| Difficulty | the four options' multipliers | difficulty table |
+| Graphics assets | sprites, portraits, X8 combat models, textures, UI art | asset manifests (sources = player's discs + project art) |
+| Music and sound | track assignments per map, battle and event | music map |
+| Campaigns | campaign order, perspective switches, hand-overs, Gaiden carry-over and flags | campaign files (Complete, Synchronous, Gaidens) |
+| Saves | the save layout (X032) | a versioned save format, readers for original saves |
+| Memory layout | fixed overlay addresses (`MODULES.md`) | linker scripts per module; the build checks overlaps |
+| Options | Definitive's QoL and fixes, the patcher items, widescreen | named build options (a build profile file) |
+
 ## 4. Builds
 
-| Chris's list | Proposed |
+Confirmed by Chris, 26 Oct 2026.
+
+| Chris's list | Decided |
 |---|---|
 | Original 1/2/3/PD | **Reference S3** only: the decomp with every change off, an internal test target (it must match the original disc). For S1, S2 and the PD the original discs are the originals. |
-| Definitive 1/2/3/PD (S3 engine, bug fixes, QoL, higher resolution) | **Definitive S1, S2, S3, PD**: one disc per scenario on the decompiled engine. |
+| Definitive 1/2/3/PD (S3 engine, bug fixes, QoL, higher resolution) | **Definitive S1, S2, S3, PD**: one disc per scenario on the decompiled engine. "Higher resolution" = **widescreen and upscaling options**: anamorphic widescreen is a build option in our code (wider camera field of view, HUD and menu layout for 16:9, culling); upscaling is the emulator's (renderers that upscale 3D); a native high-resolution mode is a later experiment (costly on real hardware). |
 | Gaiden 1/2/3/PD (Definitive + Gaiden flags, recruits, events) | **Folded into Definitive.** Gaiden support stays dormant until Gaiden save data is loaded. The bug risk is covered by a regression check: Definitive without Gaiden data must replay the same routes with the same RAM at checkpoints. |
-| SF3-in-1, SF3 Synchronous | **One "Complete" disc** with New Game choices: any single scenario, back to back (SF3-in-1) or Synchronous (perspective switching, `CAMPAIGN.md`). Same build; only the campaign data differs. |
-| Gaidens | **Prelude** (Julian's journey from Enrich to Aspia), **Aspia** (three chapters of 5-6 battles, Republic figures), **Destonia** (three chapters, Imperial figures), **Bulzome** (three chapters, Bulzome priests). The builder needs all three scenario discs; English only. |
-| Options: Translation, Mods | On any build: language (Japanese, or English with the translation files; Gaidens English only) and mods (made with the project's tools). |
+| SF3-in-1, SF3 Synchronous | **One "Complete" disc** with New Game choices: any single scenario, back to back (SF3-in-1) or Synchronous (perspective switching, `CAMPAIGN.md`). Same build; only the campaign data differs. It must fit one 80-minute disc: game data of all four scenarios is at most 540 MiB with duplicates removed, and unified29 was 445 MiB with video placeholders (`DISC_BUDGET.md`); video is what decides the margin. |
+| Gaidens | **Prelude** (Julian's journey from Enrich to Aspia), **Aspia** (three chapters of 5-6 battles, Republic figures), **Destonia** (three chapters, Imperial figures), **Bulzome** (three chapters, Bulzome priests). Independent: any order, none requires another. The builder needs the S1, S2 and S3 discs (nothing from the PD); English only. |
+| Options: Translation, Mods | On any build: the patcher's items (§2; English needs the translation data) and mods (made with the project's tools). Gaidens English only. |
 
 ## 5. Tools
 
@@ -107,12 +148,10 @@ replaces each piece.
 | Disc space | `DISC_BUDGET.md` |
 | Function names (so far) | `docs/symbols/s3.csv` |
 
-## 9. Open questions (26 Oct 2026)
+## 9. Decisions log
 
-1. Original builds: Reference S3 only, with the original discs as the S1/S2/PD originals?
-2. Gaiden support folded into Definitive, and SF3-in-1 + Synchronous as one Complete disc?
-3. Gaidens "require all 3 discs": needed by the builder (assets), played from one disc? Is the PD needed?
-4. "Higher resolution": Saturn high-resolution mode (704 wide), widescreen, or emulator upscaling?
-5. Four Gaidens now (Prelude + three of three chapters each); this replaces the earlier plan of one
-   Gaiden per scenario in banks 4 and 5 (`MONSTER_BANKS.md`, `NEW_GAME.md`). Does Prelude come
-   first and unlock the other three?
+- 26 Oct 2026 (Chris): Reference S3 + original discs as the originals; Gaiden support in Definitive;
+  one Complete disc (if it fits one disc); Gaidens need S1-S3 assets, not the PD, and are independent
+  (any order); "higher resolution" = widescreen and upscaling options; the patcher's items are applied
+  with the patcher's result when selected and their data is present. The four Gaidens replace the
+  earlier plan of one Gaiden per scenario in banks 4 and 5 (`MONSTER_BANKS.md`, `NEW_GAME.md`).

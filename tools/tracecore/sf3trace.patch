@@ -1,0 +1,194 @@
+diff --git a/Makefile.common b/Makefile.common
+index b0a80c3..e97124a 100644
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -60,6 +60,7 @@ SOURCES_CXX += \
+ 	$(CORE_EMU_DIR)/cdb.cpp \
+ 	$(CORE_EMU_DIR)/sound.cpp \
+ 	$(CORE_EMU_DIR)/ss.cpp \
++	$(CORE_EMU_DIR)/sf3trace.cpp \
+ 	$(CORE_EMU_DIR)/scu_dsp_gen.cpp \
+ 	$(CORE_EMU_DIR)/scu_dsp_mvi.cpp \
+ 	$(CORE_EMU_DIR)/scu_dsp_jmp.cpp \
+diff --git a/mednafen/ss/sf3trace.cpp b/mednafen/ss/sf3trace.cpp
+new file mode 100644
+index 0000000..a305b64
+--- /dev/null
++++ b/mednafen/ss/sf3trace.cpp
+@@ -0,0 +1,60 @@
++// sf3trace: see sf3trace.h. Exported functions are named retro_* so link.T keeps them.
++#include "sf3trace.h"
++#include <unordered_map>
++#include <string.h>
++#include <stddef.h>
++
++#if defined(_WIN32)
++ #define SF3TRACE_API extern "C" __declspec(dllexport)
++#else
++ #define SF3TRACE_API extern "C" __attribute__((visibility("default")))
++#endif
++
++uint32_t sf3trace_flags = 0;
++uint8_t sf3trace_cov[0x60000];
++
++struct Edge { uint32_t count; uint32_t kind; };
++static std::unordered_map<uint64_t, Edge> edges;
++
++// kind: 0 BSR, 1 BSRF, 2 JSR, 3 JMP, 4 BRAF
++void sf3trace_edge(uint32_t site, uint32_t target, unsigned kind)
++{
++ Edge& e = edges[((uint64_t)site << 32) | target];
++ e.count++;
++ e.kind = kind;
++}
++
++SF3TRACE_API void retro_sf3trace_set(unsigned flags)
++{
++ sf3trace_flags = flags;
++}
++
++SF3TRACE_API void retro_sf3trace_reset(void)
++{
++ edges.clear();
++ memset(sf3trace_cov, 0, sizeof(sf3trace_cov));
++}
++
++// Writes up to max (site, target, kind, count) records; returns how many there are.
++SF3TRACE_API size_t retro_sf3trace_edges(uint32_t* out, size_t max)
++{
++ size_t n = 0;
++
++ for(auto& kv : edges)
++ {
++  if(n < max)
++  {
++   out[4 * n + 0] = (uint32_t)(kv.first >> 32);
++   out[4 * n + 1] = (uint32_t)kv.first;
++   out[4 * n + 2] = kv.second.kind;
++   out[4 * n + 3] = kv.second.count;
++  }
++  n++;
++ }
++ return n;
++}
++
++SF3TRACE_API const uint8_t* retro_sf3trace_coverage(void)
++{
++ return sf3trace_cov;
++}
+diff --git a/mednafen/ss/sf3trace.h b/mednafen/ss/sf3trace.h
+new file mode 100644
+index 0000000..ec7dda6
+--- /dev/null
++++ b/mednafen/ss/sf3trace.h
+@@ -0,0 +1,29 @@
++// sf3trace: call/jump edges and instruction coverage of the master SH-2 (SF3 decomp project tooling).
++// Off unless retro_sf3trace_set() enables it; the slave SH-2 is never traced.
++#ifndef __MDFN_SS_SF3TRACE_H
++#define __MDFN_SS_SF3TRACE_H
++
++#include <stdint.h>
++
++extern uint32_t sf3trace_flags;            // bit 0: call/jump edges, bit 1: instruction coverage
++extern uint8_t sf3trace_cov[0x60000];      // one bit per halfword: H-WRAM, L-WRAM, then the 4 MB cartridge
++
++void sf3trace_edge(uint32_t site, uint32_t target, unsigned kind);
++
++static inline void sf3trace_pc(uint32_t pc)
++{
++ uint32_t a = pc & 0x1FFFFFFF, base;
++
++ if(a - 0x06000000u < 0x100000u)
++  base = 0, a -= 0x06000000u;
++ else if(a - 0x00200000u < 0x100000u)
++  base = 0x10000, a -= 0x00200000u;
++ else if(a - 0x02400000u < 0x400000u)
++  base = 0x20000, a -= 0x02400000u;
++ else
++  return;
++
++ sf3trace_cov[base + (a >> 4)] |= 1 << ((a >> 1) & 7);
++}
++
++#endif
+diff --git a/mednafen/ss/sh7095.inc b/mednafen/ss/sh7095.inc
+index 7f4689b..6fba039 100644
+--- a/mednafen/ss/sh7095.inc
++++ b/mednafen/ss/sh7095.inc
+@@ -3068,6 +3068,10 @@ NO_INLINE MDFN_HOT void SH7095::DoIDIF_NI(void)
+  DoIDIF_INLINE<EmulateICache, IntPreventNext>();
+ }
+ 
++// sf3trace (sf3trace.h): master SH-2 only; "which" is 1 in the slave's loops, so this compiles away there.
++// PC is the fetch address: the instruction being executed is at PC - 4; a call's return address is PC.
++#define SF3TRACE_EDGE(site_, target_, kind_) { if(!which && MDFN_UNLIKELY(sf3trace_flags & 1)) sf3trace_edge((site_), (target_), (kind_)); }
++
+ template<unsigned which, bool EmulateICache>
+ FORCE_INLINE void SH7095::Step(void)
+ {
+@@ -3088,6 +3092,9 @@ FORCE_INLINE void SH7095::Step(void)
+  const uint32_t instr = (uint16_t)Pipe_ID;
+  const unsigned instr_nyb1 = (instr >> 4) & 0xF;
+  const unsigned instr_nyb2 = (instr >> 8) & 0xF;
++ // Coverage: skip delay slots and pending exceptions (op field bit 7 set), whose address isn't PC - 4.
++ if(!which && MDFN_UNLIKELY(sf3trace_flags & 2) && !(Pipe_ID & 0x80000000))
++  sf3trace_pc(PC - 4);
+ // asm volatile("":: "a"(instr_nyb1), "d"(instr_nyb2));
+  OP_PAIR_TICK(which);
+  //
+diff --git a/mednafen/ss/sh7095_ops.inc b/mednafen/ss/sh7095_ops.inc
+index f599293..f787f9f 100644
+--- a/mednafen/ss/sh7095_ops.inc
++++ b/mednafen/ss/sh7095_ops.inc
+@@ -1574,6 +1574,7 @@ switch(Pipe_ID >> 24)
+  // BRAF Rm
+  //
+  BEGIN_OP_DLYIDIF(BRAF_REG)
++	SF3TRACE_EDGE(PC - 4, PC + R[instr_nyb2], 4);
+ 	UCRelDelayBranch(R[instr_nyb2]);
+ 	FUSE_DELAY_SLOT_NOP();
+  END_OP
+@@ -1584,6 +1585,7 @@ switch(Pipe_ID >> 24)
+  //
+  BEGIN_OP_DLYIDIF(BSR)
+ 	PR = PC;
++	SF3TRACE_EDGE(PC - 4, PC + ((uint32_t)sign_x_to_s32(12, instr) << 1), 0);
+ 
+ 	UCRelDelayBranch((uint32_t)sign_x_to_s32(12, instr) << 1);
+ 	FUSE_DELAY_SLOT_NOP();
+@@ -1595,6 +1597,7 @@ switch(Pipe_ID >> 24)
+  //
+  BEGIN_OP_DLYIDIF(BSRF_REG)
+ 	PR = PC;
++	SF3TRACE_EDGE(PC - 4, PC + R[instr_nyb2], 1);
+ 
+ 	UCRelDelayBranch(R[instr_nyb2]);
+ 	FUSE_DELAY_SLOT_NOP();
+@@ -1605,6 +1608,7 @@ switch(Pipe_ID >> 24)
+  // JMP @Rm
+  //
+  BEGIN_OP_DLYIDIF(JMP_REGINDIR)
++	SF3TRACE_EDGE(PC - 4, R[instr_nyb2], 3);
+ 	UCDelayBranch(R[instr_nyb2]);
+ 	FUSE_DELAY_SLOT_NOP();
+  END_OP
+@@ -1615,6 +1619,7 @@ switch(Pipe_ID >> 24)
+  //
+  BEGIN_OP_DLYIDIF(JSR_REGINDIR)
+ 	PR = PC;
++	SF3TRACE_EDGE(PC - 4, R[instr_nyb2], 2);
+ 
+ 	UCDelayBranch(R[instr_nyb2]);
+ 	FUSE_DELAY_SLOT_NOP();
+diff --git a/mednafen/ss/ss.cpp b/mednafen/ss/ss.cpp
+index 0b592db..001e6db 100644
+--- a/mednafen/ss/ss.cpp
++++ b/mednafen/ss/ss.cpp
+@@ -81,6 +81,7 @@ static MDFN_COLD void BackupBackupRAM(void);
+ static MDFN_COLD void BackupCartNV(void);
+ 
+ #include "sh7095.h"
++#include "sf3trace.h"
+ 
+ static uint8_t SCU_MSH2VectorFetch(void);
+ static uint8_t SCU_SSH2VectorFetch(void);

@@ -1,0 +1,45 @@
+# Tracing core: Beetle Saturn with a call and coverage log
+
+`sf3trace.patch` adds a trace hook to Beetle Saturn **v1.32.1** (libretro/beetle-saturn-libretro commit
+`3284883cbb621bfe7aaadafb8c23b31fe46e1e74`, the version of Chris's RetroArch core, so his save states load).
+Beetle Saturn is GPL-2.0; this patch is a modification of it under the same licence.
+
+The master SH-2 records:
+- every `BSR`, `BSRF`, `JSR`, `JMP` and `BRAF` it executes: (site, target, kind, count), kind 0-4 in that order;
+- one bit per executed instruction (halfword) in high work RAM, low work RAM and the 4 MB cartridge
+  (delay slots aren't marked).
+
+The slave SH-2 is never traced. With tracing off or on, emulation is unchanged: RAM and video hashes over
+600 frames of an S1 state with input equal the official core's (checked 26 Oct 2026).
+
+## Exports (C, from the DLL)
+
+| Function | |
+|---|---|
+| `void retro_sf3trace_set(unsigned flags)` | bit 0 edges, bit 1 coverage; 0 = off (default) |
+| `void retro_sf3trace_reset(void)` | clear edges and coverage |
+| `size_t retro_sf3trace_edges(uint32_t *out, size_t max)` | write up to `max` records of 4 words (site, target, kind, count); returns how many exist |
+| `const uint8_t *retro_sf3trace_coverage(void)` | 0x60000-byte bitmap: H-WRAM 0x06000000 (0x10000 bytes), L-WRAM 0x00200000 (0x10000), cartridge 0x02400000 (0x40000); bit = (addr >> 1) & 7 of byte addr >> 4 |
+
+`emu/sf3trace.py` drives it: runs save states with pad input, attributes everything to module + offset
+using the resident modules each frame, and writes a JSON call graph and coverage.
+
+## Building (Windows)
+
+MSYS2 must sit in a path without spaces: `P:\sf3-toolchain\msys64` (from `msys2-x86_64-latest.tar.xz`,
+extracted with `tar`). Then, in an MSYS2 shell with `MSYSTEM=MINGW64`:
+
+```
+pacman -Syuu --noconfirm            # twice
+pacman -S --noconfirm --needed mingw-w64-x86_64-gcc make git
+git clone https://github.com/libretro/beetle-saturn-libretro.git /p/sf3-toolchain/beetle-saturn
+cd /p/sf3-toolchain/beetle-saturn
+git checkout 3284883cbb621bfe7aaadafb8c23b31fe46e1e74
+git apply /p/Projects/Modding\ -\ SF3\ Project/SF3Sync/sf3sync/tools/tracecore/sf3trace.patch
+make -j12 platform=win
+cp /mingw64/bin/libwinpthread-1.dll .
+```
+
+The DLL is `P:\sf3-toolchain\beetle-saturn\mednafen_saturn_libretro.dll`; it needs `libwinpthread-1.dll` beside
+it. Native SF3 states need the core option `beetle_saturn_cart` = `Backup Memory`; SF3X builds use
+`Extended RAM (4MB)`.
