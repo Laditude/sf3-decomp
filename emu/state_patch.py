@@ -289,7 +289,7 @@ def bank_table_writes(df, writes):
     return [(0x027E0000 if b == 0 else 0x02680000 + 0x2000 * (b - 1), bytes(t)) for b, t in sorted(tables.items())]
 
 
-X001_BASE, ITEM_STUB_ROWS = 0x060F6000, 0x728
+X001_BASE, STUB_OFF, ITEM_STUB_ROWS = 0x060F6000, 0x2000, 0x2028   # build_sf3x.py STUB_ADDR (SF3X build 82; 0x700 before)
 
 
 def sf3x_block_writes(out_dir, sf3x_bin, x002_rows, x011):
@@ -325,7 +325,7 @@ def sf3x_block_writes(out_dir, sf3x_bin, x002_rows, x011):
                 if r[p + 8 + 2 * k] < 24: rows[i * 24 + r[p + 8 + 2 * k]] = r[p + 9 + 2 * k]
         p += 8 + 2 * ns
     struct.pack_into('>I', blk, ITEM_STUB_ROWS, rows_addr)
-    return [(X001_BASE + 0x700, bytes(blk[0x700:])), (icons_addr, bytes(icons)), (rows_addr, bytes(rows))]
+    return [(X001_BASE + STUB_OFF, bytes(blk[STUB_OFF:])), (icons_addr, bytes(icons)), (rows_addr, bytes(rows))]
 
 
 X033_CART = 0x02580000      # cart/boot.c x033_copy (build 63; before, 0x02442000, which the data file may now reach)
