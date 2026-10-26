@@ -38,7 +38,8 @@
 #define x015_F214 CALLF(0x0609F214, s32, (u32, s32))                 /* a side's name window width */
 #define x015_F3C0 CALLF(0x0609F3C0, void, (u32, s32, u32, s32))
 #define x015_E980 CALLF(0x0609E980, s32, (u32, u32, u32, u32, s32))
-#define x015_F748 CALLF(0x0609F748, void, (s32))
+#define x015_FA14 CALLF(0x0609FA14, s32, (u32, s32 *, s32))           /* a unit's three icon ids into out[0..2] */
+s32 x015_side_icons(s32 side);
 s32 x015_open_side(s32 side);
 s32 x015_text_default(s32 a, s32 *p);
 
@@ -253,7 +254,35 @@ ORIG(0x0609DD44) s32 x015_open_side(s32 side)
     s1st_decompress(MEM32(0x06068120), 0x0609FEC0);
     if (side == 0 && X015_FF10 && x015_E980(X015_FF10, 0x0609FE70, 0x0609FEC0, X015_FF08, 0) == -1) return 0;
     if (side == 1 && X015_FF0C && x015_E980(X015_FF0C, 0x0609FEA0, 0x0609FEC0, X015_FF00, 2) == -1) return 0;
-    if (side == 0 && X015_FF10) x015_F748(0);
-    if (side == 1 && X015_FF0C) x015_F748(1);
+    if (side == 0 && X015_FF10) x015_side_icons(0);
+    if (side == 1 && X015_FF0C) x015_side_icons(1);
+    return 0;
+}
+
+/* side 0's or side 1's three HUD icons (side clamped to 0..1): their ids from 0x0609FA14 for the side's unit, each
+ * unpacked into the text buffer from the data at *0x06068018 + the offset table *0x06068048, and made a 16 x 16 HUD
+ * item at x = width - 8 - 12 i, y = 8. An id with no table entry clears 256 bytes instead, through a pointer the
+ * original never resets: a second empty icon clears the buffer's next 256 bytes, not its start (kept). 0 always. */
+ORIG(0x0609F748) s32 x015_side_icons(s32 side)
+{
+    s32 ids[3] = {0, 0, 0}, width, i;
+    u8 *z = (u8 *)X015_TEXT_BUF;
+    if (side < 0) side = 0;
+    if (side > 1) side = 1;
+    width = side == 0 ? X015_FC50 : X015_FC54;
+    if (side == 0) x015_FA14(X015_FF08, ids, 0);
+    if (side == 1) x015_FA14(X015_FF00, ids, 0);
+    for (i = 0; i < 3; i++) {
+        s32 *item = (s32 *)(0x0609FDC0 + 84 * side + 28 * i);
+        u32 off;
+        item[5] = 16;
+        item[6] = 16;
+        item[4] = 8;
+        item[3] = width - 8 - 12 * i;
+        off = ((u32 *)MEM32(0x06068048))[ids[i]];
+        if (!off) { s32 k; for (k = 0; k < 256; k++) *z++ = 0; }
+        else s1st_decompress(MEM32(0x06068018) + off, X015_TEXT_BUF);
+        if (x015_text_make(side == 0 ? X015_FF10 : X015_FF0C, item, X015_TEXT_BUF, 0) == -1) return 0;
+    }
     return 0;
 }
