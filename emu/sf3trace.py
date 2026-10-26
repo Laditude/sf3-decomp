@@ -34,7 +34,26 @@ CONTAINER = {'EFFECT.BIN': (0x06048D00, 0x8000)}             # S3/PD: 32 KB sect
 NO_TABLE = {'s1': {'X019.BIN': 0x060A0000}}                  # measured load addresses of files without an export table
 FALLBACK = {'X001.BIN': {'s1': 0x060FD000, 's2': 0x060FD000, 's3': 0x060F6000, 'pd': 0x060F6000}}  # SF3X's X001 is
                                                                      # longer than its export targets allow find_base
-HEAD = 32
+# Measured load addresses (docs/MODULES.md "Load addresses in every scenario"), used when find_base can't place a
+# file: SF3X points export-table entries of patched modules at cartridge hooks.
+_S3 = dict(X002=0x0602A000, X003=0x06036800, X004=0x06048000, X005=0x0603C900, X006=0x06043D00, X007=0x06054500,
+           X008=0x06054500, X009=0x06037000, X011=0x06068000, X012=0x06070000, X013=0x06080000, X014=0x06088000,
+           X015=0x0609D800, X016=0x06088000, X017=0x06088000, X018=0x06088000, X019=0x060A0000, X021=0x06068000,
+           X022=0x06070000, X023=0x06078000, X024=0x0028C000, X025=0x06078000, X026=0x06078000, X027=0x06078000,
+           X031=0x0604C800, X032=0x06088000, X033=0x06078000, X035=0x06088000, X039=0x060C0100, X044=0x06078000,
+           X045=0x060A0000, X046=0x06040000, X048=0x06048D00, X049=0x06048D00)
+_S1 = dict(X002=0x06028800, X003=0x06034B00, X004=0x06048000, X005=0x0603DC00, X006=0x06046000, X007=0x06056000,
+           X008=0x06056000, X009=0x06035000, X011=0x06068000, X012=0x06070000, X013=0x06080000, X014=0x06088000,
+           X015=0x0609D800, X016=0x06088000, X017=0x06088000, X018=0x06088000, X019=0x060A0000, X021=0x06068000,
+           X022=0x06070000, X023=0x06078000, X024=0x0607B000, X026=0x06078000, X031=0x06053000, X032=0x06088000,
+           X033=0x06078000, X035=0x06088000, X039=0x060C0100, X046=0x06046000, X049=0x060A0000)
+_S2 = dict(X002=0x0602A000, X003=0x06036000, X004=0x06048000, X005=0x0603C100, X006=0x06044800, X007=0x06054800,
+           X008=0x06054800, X009=0x06036000, X011=0x06068000, X012=0x06070000, X013=0x06080000, X014=0x06088000,
+           X015=0x0609D800, X016=0x06088000, X017=0x06088000, X018=0x06088000, X021=0x06068000, X022=0x06070000,
+           X023=0x06078000, X024=0x0028C000, X025=0x06078000, X026=0x06078000, X031=0x0604C800, X032=0x06088000,
+           X033=0x06078000, X035=0x06088000, X039=0x060C0100, X046=0x06060000, X048=0x06049000, X049=0x060A0000)
+KNOWN = {s: {k + '.BIN': v for k, v in t.items()} for s, t in (('s1', _S1), ('s2', _S2), ('s3', _S3), ('pd', _S3))}
+HEAD, PROBE = 32, 16
 G = {}
 
 
@@ -52,6 +71,7 @@ def modules(image, scen):
                 if not b:
                     try: b = find_base(d) if exports(d) else NO_TABLE.get(scen, {}).get(n)
                     except IndexError: b = None
+                b = b or KNOWN.get(scen, {}).get(n)
                 if b: out.append((n, b, d))
             elif n.startswith('X1'): out.append((n, SCENE_BASE[scen], d))
             elif n.startswith('X3') and scen in EFFECT_BASE: out.append((n, EFFECT_BASE[scen], d))
@@ -68,24 +88,40 @@ class Tracer:
         L.retro_sf3trace_edges.restype = C.c_size_t; L.retro_sf3trace_coverage.restype = C.c_void_p
         self.h.load_game(cue)
         self.mods = {n: (b, len(d)) for n, b, d in mods}
-        self.by_head = {}
+        self.by_head, self.at_base = {}, {}
         for n, b, d in mods:
             self.by_head.setdefault((b, d[:HEAD]), []).append((n, d))
+            probes = [o for o in (len(d) // 4 & ~3, len(d) // 2 & ~3, 3 * len(d) // 4 & ~3) if o + PROBE <= len(d)]
+            self.at_base.setdefault(b, []).append((n, [(o, d[o:o + PROBE]) for o in probes]))
         self.bases = sorted({b for _, b, _ in mods})
+        self.seen = {}                            # base -> (RAM head, decision): reused while the head is unchanged
         self.out = {}
 
     def resident(self):
+        """Modules in RAM: the file's first 32 bytes at its base; when the game or SF3X has rewritten words there
+        (hooks, export rewrites), two of three 16-byte samples from inside the file decide."""
         res = ['1ST.BIN']
         for b in self.bases:
             if b == 0x06004000: continue
             try: head = self.h.read(b, HEAD)
             except ValueError: continue
+            hit = self.seen.get(b)
+            if hit and hit[0] == head:
+                if hit[1]: res.append(hit[1])
+                continue
             c = self.by_head.get((b, head))
-            if not c: continue
-            if len(c) > 1:                        # identical heads: the longest matching start decides
+            name = None
+            if c and len(c) > 1:                  # identical heads: the longest matching start decides
                 ram = self.h.read(b, 0x400)
                 c = sorted(c, key=lambda nd: -next((i for i in range(min(len(nd[1]), 0x400)) if nd[1][i] != ram[i]), 0x400))
-            res.append(c[0][0])
+            if c: name = c[0][0]
+            else:
+                best = 0
+                for n, probes in self.at_base.get(b, []):
+                    k = sum(1 for o, p in probes if self.h.read(b + o, PROBE) == p)
+                    if k >= 2 and k > best: best, name = k, n
+            self.seen[b] = (head, name)
+            if name: res.append(name)
         return tuple(res)
 
     def where(self, addr, res):
