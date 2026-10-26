@@ -24,25 +24,29 @@
 #define s1st_text_alloc4   CALLF(0x06013C38, s32, (s32, s32 *, u32, s32))   /* as called with r4..r7 passed on */
 #define s1st_decompress    CALLF(0x06012FF8, void, (u32, u32))
 #define s1st_wait_frames   CALLF(0x060111C0, void, (s32))
+#define s1st_task_add      CALLF(0x06010C64, s32, (u32, s32))          /* (function, priority) */
+#define s1st_task_remove   CALLF(0x06010D14, void, (u32))
 
 /* X003 exports used for the HUD windows (roles to confirm) */
 #define x003_export3  CALLF(0x06036824, u32, (s32, s32, s32, s32, s32)) /* opens a window (x, y, w, h, 0): its handle */
 #define x003_export5  CALLF(0x0603683C, void, (u32))                 /* with a window handle: closes it */
 #define x003_export10 CALLF(0x06036878, u8 *, (void))                /* returns a sprite command (0: none) */
 #define x003_export11 CALLF(0x06036884, void, (s32, u8 *, s32, u8 *))
+#define x003_export29 CALLF(0x0603695C, s32, (u32))                 /* a message's width as laid out */
 
 /* X015's own functions not decompiled yet */
 #define x015_D940 CALLF(0x0609D940, void, (s32, s32))
 #define x015_DF20 CALLF(0x0609DF20, void, (void))
-#define x015_F8DC CALLF(0x0609F8DC, s32, (s32))
-#define x015_F214 CALLF(0x0609F214, s32, (u32, s32))                 /* a side's name window width */
+s32 x015_side_icons_redraw(s32 side);
+s32 x015_name_width(u32 unit, s32 side);
 #define x015_F3C0 CALLF(0x0609F3C0, void, (u32, s32, u32, s32))
 #define x015_E980 CALLF(0x0609E980, s32, (u32, u32, u32, u32, s32))
-#define x015_FA14 CALLF(0x0609FA14, s32, (u32, s32 *, s32))           /* a unit's three icon ids into out[0..2] */
+s32 x015_unit_icons(u32 unit, s32 *out, s32 one);
 s32 x015_side_icons(s32 side);
 s32 x015_open_side(s32 side);
 s32 x015_text_default(s32 a, s32 *p);
 
+#define X015_EXPORT2 0x0609D818u            /* export 2's entry (the per-frame gauge task) */
 #define X015_FC50 MEM32(0x0609FC50)         /* side 0's and side 1's name window widths */
 #define X015_FC54 MEM32(0x0609FC54)
 
@@ -201,9 +205,9 @@ ORIG(0x0609F6E8) s32 x015_text_renew(s32 *p, s32 arg, s32 c)
 ORIG(0x0609F898) s32 x015_redraw_side(s32 side)
 {
     if (side == 0) {
-        if (X015_FF10) x015_F8DC(0);
+        if (X015_FF10) x015_side_icons_redraw(0);
     } else if (side == 1) {
-        if (X015_FF0C) x015_F8DC(1);
+        if (X015_FF0C) x015_side_icons_redraw(1);
     }
     return 0;
 }
@@ -240,12 +244,12 @@ ORIG(0x0609DD44) s32 x015_open_side(s32 side)
 {
     s32 w;
     if (side == 0 && !X015_FF10) {
-        X015_FC50 = w = x015_F214(X015_FF08, 0);
+        X015_FC50 = w = x015_name_width(X015_FF08, 0);
         if (!(X015_FF10 = x003_export3(0x130 - w / 2, 32, w, 22, 0))) return -1;
         x015_text_default(X015_FF10, (s32 *)0x0609FF20);
     }
     if (side == 1 && !X015_FF0C) {
-        X015_FC54 = w = x015_F214(X015_FF00, 1);
+        X015_FC54 = w = x015_name_width(X015_FF00, 1);
         if (!(X015_FF0C = x003_export3(w / 2 + 12, 0xD0, w, 22, 0))) return -1;
         x015_text_default(X015_FF0C, (s32 *)0x0609FF3C);
     }
@@ -270,8 +274,8 @@ ORIG(0x0609F748) s32 x015_side_icons(s32 side)
     if (side < 0) side = 0;
     if (side > 1) side = 1;
     width = side == 0 ? X015_FC50 : X015_FC54;
-    if (side == 0) x015_FA14(X015_FF08, ids, 0);
-    if (side == 1) x015_FA14(X015_FF00, ids, 0);
+    if (side == 0) x015_unit_icons(X015_FF08, ids, 0);
+    if (side == 1) x015_unit_icons(X015_FF00, ids, 0);
     for (i = 0; i < 3; i++) {
         s32 *item = (s32 *)(0x0609FDC0 + 84 * side + 28 * i);
         u32 off;
@@ -285,4 +289,107 @@ ORIG(0x0609F748) s32 x015_side_icons(s32 side)
         if (x015_text_make(side == 0 ? X015_FF10 : X015_FF0C, item, X015_TEXT_BUF, 0) == -1) return 0;
     }
     return 0;
+}
+
+/* a unit's status icons into out[0..2] (the caller zeroes it): one of sleep (record +0x9E: icon 1), paralysis
+ * (+0xA2: 5), +0xA4 (7), confusion (+0x9F: 2), +0xA8 (9), +0xA9 (10) - only the first found, since the original
+ * tests out[0] for these rather than the next entry (kept) - then, while there's room, +0xA6 bit 0 (8), poison
+ * (+0xA3: 6), silence (+0xA1: 4), +0xA0 (3). With one = 1 it stops at the first icon and returns 1; otherwise 0. */
+ORIG(0x0609FA14) s32 x015_unit_icons(u32 unit, s32 *out, s32 one)
+{
+    u8 *r = s3_unit_record(unit);
+    s32 n = 0;
+#define ICON(cond, v) if (cond) { out[n] = (v); if (one == 1) return 1; n++; }
+    if ((s8)r[0x9E] > 0) { out[0] = 1; n = 1; if (one == 1) return 1; }
+    ICON((s8)r[0xA2] > 0 && !out[0], 5)
+    ICON((s8)r[0xA4] > 0 && !out[0], 7)
+    ICON((s8)r[0x9F] > 0 && !out[0], 2)
+    ICON((s8)r[0xA8] > 0 && !out[0], 9)
+    ICON((s8)r[0xA9] > 0 && !out[0], 10)
+    ICON((r[0xA6] & 1) && n <= 2, 8)
+    ICON((s8)r[0xA3] > 0 && n <= 2, 6)
+    ICON((s8)r[0xA1] > 0 && n <= 2, 4)
+#undef ICON
+    if ((s8)r[0xA0] > 0 && n <= 2) { out[n] = 3; if (one == 1) return 1; }
+    return 0;
+}
+
+/* side 0's or side 1's three HUD icons again (export 7's redraw): as 0x0609F748, but each item gets a new text handle
+ * (0x0609F6E8, command +12 = 0x10000) instead of being made, and nothing stops the loop; the same never-reset clearing
+ * pointer for empty icons. 0 always. */
+ORIG(0x0609F8DC) s32 x015_side_icons_redraw(s32 side)
+{
+    s32 ids[3] = {0, 0, 0}, width, i;
+    u8 *z = (u8 *)X015_TEXT_BUF;
+    if (side < 0) side = 0;
+    if (side > 1) side = 1;
+    width = side == 0 ? X015_FC50 : X015_FC54;
+    if (side == 0) x015_unit_icons(X015_FF08, ids, 0);
+    if (side == 1) x015_unit_icons(X015_FF00, ids, 0);
+    for (i = 0; i < 3; i++) {
+        s32 *item = (s32 *)(0x0609FDC0 + 84 * side + 28 * i);
+        u32 off;
+        item[5] = 16;
+        item[6] = 16;
+        item[4] = 8;
+        item[3] = width - 8 - 12 * i;
+        off = ((u32 *)MEM32(0x06068048))[ids[i]];
+        if (!off) { s32 k; for (k = 0; k < 256; k++) *z++ = 0; }
+        else s1st_decompress(MEM32(0x06068018) + off, X015_TEXT_BUF);
+        x015_text_renew(item, (s32)X015_TEXT_BUF, 0x10000);
+    }
+    return 0;
+}
+
+/* export 10: side 0's HP gauge set from its unit's current HP (record +0x82): the hundreds (capped at 5) at
+ * 0x0609FE98 (not written for negative HP), the rest at 0x0609FDAC and 0x0609FDB4 (0 below 0, HP - 100 x hundreds
+ * from 100 to 599, 99 above 599), the HP at 0x0609FE90; state 1 at 0x0609FDA4 becomes 2 (0x0609FDA8 cleared); then
+ * 0x0609E980 for side 0 and the per-frame task (export 2) restarted. Returns the task add's result. */
+ORIG(0x0609E438) s32 x015_gauge_start(void)
+{
+    s32 hp = *(s16 *)(s3_unit_record(X015_FF08) + 0x82), t = hp / 100, v = hp < 0 ? 0 : hp;
+    if (t >= 0) MEM8(0x0609FE98) = t > 5 ? 5 : t;
+    if ((u32)(hp - 100) <= 0x1F3) v = hp - 100 * t;
+    if (hp > 0x257) v = 99;
+    MEM32(0x0609FDAC) = v;
+    MEM32(0x0609FDB4) = v;
+    MEM16(0x0609FE90) = hp;
+    if (MEM32(0x0609FDA4) == 1) { MEM32(0x0609FDA4) = 2; MEM32(0x0609FDA8) = 0; }
+    s1st_task_remove(X015_EXPORT2);
+    x015_E980(X015_FF10, 0x0609FE70, 0x0609FEC0, X015_FF08, 0);
+    return s1st_task_add(X015_EXPORT2, 0x100);
+}
+
+/* the width of a side's name window for `unit`: the larger of the side's minimum (0x0609FC28 / 0x0609FC3C, + 94) and
+ * the text's: message 0x137's width with the unit's name as parameter (and, when the side's flag 0x0609FC4C /
+ * 0x0609FC4D is 0, the class name's instead: message 0x19F + class), + 66, + 14 per status icon, - 48 for an enemy,
+ * else - 8 below level 10. With the flag at 1 the unit's record is fetched first and unused (kept); the flag is read
+ * again after those calls, as the original does. Another side: minimum 94, text 0. */
+ORIG(0x0609F214) s32 x015_name_width(u32 unit, s32 side)
+{
+    s32 ids[3] = {0, 0, 0}, wmin = 0, text = 0, w, n = 0, i;
+    if (side == 0 || side == 1) {
+        volatile u8 *flag = &MEM8(side == 0 ? 0x0609FC4C : 0x0609FC4D);
+        u32 who = side == 0 ? 0x0609FF08 : 0x0609FF00, base = side == 0 ? 0x0609FC28 : 0x0609FC3C;
+        if (*flag == 1) {
+            wmin = MEM32(base);
+            s3_unit_record(MEM32(who));
+            x015_text_param(MEM32(who), 0);
+            text = x003_export29(0x137);
+        }
+        if (*flag == 0) {
+            wmin = MEM32(base);
+            x015_text_param(MEM32(who), 0);
+            text = x003_export29(0x137);
+            text = x003_export29(s3_unit_record(MEM32(who))[0x78] + 0x19F);
+        }
+    }
+    wmin += 94;
+    w = text + 66;
+    x015_unit_icons(unit, ids, 0);
+    for (i = 0; i < 3; i++) if (ids[i]) n++;
+    w += 14 * n;
+    if (x015_is_enemy_side(unit) == 1) w -= 48;
+    else if (s3_unit_record(unit)[0x13] <= 9) w -= 8;
+    return wmin >= w ? wmin : w;
 }
