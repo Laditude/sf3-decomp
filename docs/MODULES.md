@@ -229,6 +229,11 @@ functions), X025 (HQ advisor) 1.5% -> 19% (1 -> 9), X018 34% -> 50%, X008 (actor
 32% -> 37% (37 -> 45), X033 first seen (5%). One 600-frame sequence per state had only opened the menus; more and
 longer sequences reach their sub-menus (buy, sell, repair, deposit, swap).
 
+His unified128 states 100-110 the same way (blacksmith with several ores, a story promotion prompt, Rollie's and
+Brigit's status spells; `u128_smith.json`): **35.4% -> 36.8% of 812 KB**; X027 (blacksmith) first seen, 0% -> 20%
+(28 functions), X033 5% -> 19%, X001 23% -> 27%. The promotion prompt (state 105) is a story scene's own, so X024
+(the church's promotion menu) is still unseen.
+
 EFFECT.BIN: 46 of 69 sections run (before the unified128 states). Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
 them for the player side), Egress and every item effect (slot 38: the AI uses no items), and some monster
 spells (breaths 9/60/61, Tremor 18, Chaos 56, Thanatos 22, Bombardment 64, Rockfall 66). X024 (promotion),
