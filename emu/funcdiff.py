@@ -11,8 +11,10 @@ the state from the start of its frame (STATE is then only the fallback), after t
 Functions tested: those whose bytes differ between ORIGINAL and HYBRID (the hybrid's replaced slots; function
 starts from tools/sh2/disasm.py). Argument sets: --args (';'-separated, up to four comma-separated values for
 r4..r7) or a default grid of small numbers, unit ids and pointers into RAM. Per run: the state's memory is restored,
-the module written at BASE, the function called; recorded are r0, every write outside the stack, and every call
-that leaves the module (target and r4..r7 on arrival). A fault or a step-limit stop is an outcome too: both
+the module written at BASE, the function called; recorded are r0, the bytes written outside the stack (work RAM
+and cartridge compared as the final memory, since store order is the compiler's choice; anything else, i.e.
+hardware, in order), and every call that leaves the module (target and r4..r7 on arrival; values pointing into the stack count as equal, since the C
+may use a different frame size). A fault or a step-limit stop is an outcome too: both
 versions must end the same way. Waits, CD and sound (emu/harness.py COMMON_STUBS) return at once.
 """
 import os, sys, argparse
@@ -24,6 +26,7 @@ from harness import COMMON_STUBS
 from sh2emu import StopEmu
 
 M32 = 0xFFFFFFFF
+RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000)]   # work RAM H/L, cartridge
 DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0, 2, 0), (0x80, 1, 2, 3), (0x85, 3, 0, 1),
                 (0x060B4400, 0, 0, 0), (0x060B4400, 1, 0x40, 2), (0x06030C50, 2, 1, 0), (7, 0x060B4400, 0, 0),
                 (0xFFFFFFFF, 0, 0, 0)]
@@ -50,11 +53,12 @@ class Runner:
         writes, calls, last = [], [], [None]
         def wh(a, n, v):
             if not sp - 0x4000 <= a < sp + 0x100: writes.append((a, n, v & M32))
+        stack = lambda v: 'stack' if sp - 0x4000 <= v < sp + 0x100 else v    # frame sizes may differ
         def eh(pc):
             lp = last[0]; last[0] = pc
             if lp is not None and self.base <= lp < self.end and not self.base <= pc < self.end \
                     and self.base <= c.pr < self.end:
-                calls.append((pc, tuple(c.r[4:8])))
+                calls.append((pc, tuple(stack(v) for v in c.r[4:8])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, 2_000_000
         try:
             r0 = ('ret', c.call(fn, *args) & M32)
@@ -63,7 +67,26 @@ class Runner:
         except Exception as e:
             r0 = ('fault', type(e).__name__)
         c.write_hook = c.exec_hook = None
-        return r0, writes, calls
+        mem, io = {}, []
+        for addr, n, v in writes:                 # RAM: the final bytes (store order is the compiler's business);
+            if any(lo <= addr < hi for lo, hi in RAM):            # anything else (hardware) in order
+                for k in range(n): mem[addr + k] = (v >> (8 * (n - 1 - k))) & 0xFF
+            else:
+                io.append((addr, n, v))
+        return r0, (mem, io), calls
+
+
+def detail(ro, rh):
+    """the first difference, readable"""
+    if ro[0] != rh[0]: return f'result {ro[0]} vs {rh[0]}'
+    (mo, io_o), (mh, io_h) = ro[1], rh[1]
+    if mo != mh:
+        a = min(x for x in set(mo) | set(mh) if mo.get(x) != mh.get(x))
+        return f'byte {a:08X}: {mo.get(a)} vs {mh.get(a)} ({len(mo)} vs {len(mh)} bytes written)'
+    if io_o != io_h: return f'hardware writes {io_o[:3]} vs {io_h[:3]}'
+    k = next((i for i, (x, y) in enumerate(zip(ro[2], rh[2])) if x != y), min(len(ro[2]), len(rh[2])))
+    f = lambda c: f'{c[0]:08X}({", ".join(x if isinstance(x, str) else hex(x) for x in c[1])})' if c else '-'
+    return f'call {k}: {f(ro[2][k] if k < len(ro[2]) else None)} vs {f(rh[2][k] if k < len(rh[2]) else None)}'
 
 
 def main():
@@ -84,10 +107,7 @@ def main():
         for args in sets:
             ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
             if ro != rh:
-                what = [k for k, x, y in zip(('result', 'writes', 'calls'), ro, rh) if x != y]
-                diffs.append(f'args {tuple(hex(x) for x in args)}: {", ".join(what)} differ '
-                             f'(original {ro[0]}, {len(ro[1])} writes, {len(ro[2])} calls; '
-                             f'C {rh[0]}, {len(rh[1])} writes, {len(rh[2])} calls)')
+                diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh)}')
         n = len(sets)
         if a.captures:
             import json
@@ -99,9 +119,8 @@ def main():
                 if st not in runners: runners[st] = Runner(st, a.base, len(orig))
                 ro = runners[st].run(orig, fn, tuple(c['args'])); rh = runners[st].run(hyb, fn, tuple(c['args']))
                 if ro != rh:
-                    what = [k for k, x, y in zip(('result', 'writes', 'calls'), ro, rh) if x != y]
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
-                                 f'{", ".join(what)} differ (original {ro[0]}, C {rh[0]})')
+                                 f'{detail(ro, rh)}')
             n += len(caps)
         bad += bool(diffs)
         print(f'{fn:08X}: ' + (f'same in all {n} runs ({n - len(sets)} captured calls)' if not diffs else 'DIFFERS'), flush=True)
