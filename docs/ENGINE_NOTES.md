@@ -1753,3 +1753,11 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   three files from CD) in another, with the process's memory constant (scratch slowcheck.py, framepc.py,
   gamefps.py, longrun.py, doorloop.py; Work/runs/slow100). Every emulated byte is in a save state, so a slowdown that this state doesn't reproduce
   came from the emulator session, not the game.
+- (Beetle, 26 Oct 2026) **Scene force lists and stack buffers.** S3's scenes call X002 export 20 (force list,
+  0x0602A0F0) 140 times, ported scenes and modules 31 more (scratch enumscan.py: the `jsr` through a literal
+  0x0602A0F0, r5 = r15 + k, the frame from `add #-N,r15` or `sub Rm,r15`). A full list (60 ids + the -1 end mark)
+  needs 122 bytes; every scene buffer is 124-176 bytes except X1BTL310 0x0605F0E4 and X1LECHA2 0x060607CC (120). A
+  corrupted return address whose high half is 0xFFFF is the sign of an end mark on a saved PR: find the buffer by
+  dumping the stack below the slot (Chris's unified129 state 14 held the list 0x07, 0x1F ... 0x6C, then FFFF over
+  0x0605E482). The overflow can happen frames before the crash: the function that owns the frame may wait
+  (X1BTL310's runs through Jane's scene), so replay from an earlier state when the slot is already bad.
