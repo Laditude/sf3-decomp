@@ -80,4 +80,75 @@ literal. Coincidental matches are possible.
 | X048 | 06048D00 | 1772 | 1 | 0x1e5 | X013 | X1BTL306 |
 | X049 | 06048D00 | 26268 | 1 | 0x1e6 |  | X1BTL306, X1ENDING |
 
-Note (PORT_S2.md): load addresses differ by scenario; S2 loads X001 at 0x060FD000, X049 at 0x060A0000 and X046 at 0x06060000 (the table above is S3's).
+Note (PORT_S2.md): load addresses differ by scenario; S2 loads X001 at 0x060FD000, X049 at 0x060A0000 and X046 at 0x06060000 (the table above is S3's). All scenarios: next section.
+
+## Load addresses in every scenario (measured, 26 Oct 2026)
+
+Two independent kinds of evidence, both from our own discs and save states:
+- **static**: `disasm.find_base`, the base that puts every export-table target on a function prologue;
+- **RAM**: `emu/residency.py`, the base where at least 90% of the file (32-byte blocks) sits in the work RAM
+  of a save state made on that disc. 1,630 states: S1 USA 930 + NA debug 97 + JP Rev A 49, S2 T24 401 +
+  JP Rev A 135, S3 JP 10 + V25.1 7, PD 1.
+
+`tools/sh2/loadmap.py` writes one report per disc (`Work/runs/residency/*.md`: every file, state counts,
+an example state and scene). Wherever both exist they agree, in every disc version. **R** = seen in RAM,
+s = static only (no state has it loaded). JP and US/translated discs load everything at the same address,
+except S1 X003 (JP Rev A 0x06034C00, USA 0x06034B00).
+
+| Module | S1 | S2 | S3 | PD |
+|---|---|---|---|---|
+| 1ST | 06004000 R | 06004000 R | 06004000 R | 06004000 R |
+| X001 | 060FD000 R | 060FD000 R | 060F6000 R | 060F6000 R |
+| X002 | 06028800 R | 0602A000 R | 0602A000 R | 0602A000 R |
+| X003 | 06034B00 R | 06036000 R | 06036800 R | 06036800 R |
+| X004 | 06048000 s | 06048000 s | 06048000 s | 06048000 s |
+| X005 | 0603DC00 R | 0603C100 R | 0603C900 R | 0603C900 R |
+| X006 | 06046000 R | 06044800 R | 06043D00 R | 06043D00 R |
+| X007 | 06056000 R | 06054800 R | 06054500 R | 06054500 s |
+| X008 | 06056000 R | 06054800 R | 06054500 R | 06054500 R |
+| X009 | 06035000 s | 06036000 s | 06037000 s | 06037000 s |
+| X011 | 06068000 R | 06068000 R | 06068000 R | 06068000 s |
+| X012 | 06070000 R | 06070000 R | 06070000 R | 06070000 s |
+| X013 | 06080000 R | 06080000 R | 06080000 R | 06080000 s |
+| X014 | 06088000 R | 06088000 R | 06088000 R | 06088000 R |
+| X015 | 0609D800 R | 0609D800 R | 0609D800 R | 0609D800 s |
+| X016 | 06088000 s | 06088000 s | 06088000 s | 06088000 s |
+| X017 | 06088000 R | 06088000 R | 06088000 R | 06088000 s |
+| X018 | 06088000 R | 06088000 R | 06088000 s | 06088000 s |
+| X019 | 060A0000 R (no export table) | not seen | 060A0000 s | 060A0000 s |
+| X021 | 06068000 R | 06068000 R | 06068000 R | 06068000 R |
+| X022 | 06070000 R | 06070000 R | 06070000 R | 06070000 s |
+| X023 | 06078000 R | 06078000 R | 06078000 R | 06078000 s |
+| X024 | **0607B000** R | 0028C000 R | 0028C000 R | 0028C000 s |
+| X025 | — | 06078000 s | 06078000 s | 06078000 s |
+| X026 | 06078000 R | 06078000 R | 06078000 R | 06078000 s |
+| X027 | — | — | 06078000 s | 06078000 s |
+| X031 | 06053000 s | 0604C800 s | 0604C800 s | 0604C800 s |
+| X032 | 06088000 R | 06088000 s | 06088000 R | 06088000 s |
+| X033 | 06078000 R | 06078000 R | 06078000 R | 06078000 s |
+| X035 | 06088000 R | 06088000 s | 06088000 s | 06088000 s |
+| X039 | 060C0100 R | 060C0100 R | 060C0100 R | 060C0100 R |
+| X044 | — | — | 06078000 s | 06078000 R |
+| X045 | — | — | 060A0000 R | 060A0000 s |
+| X046 | 06046000 s | 06060000 s | 06040000 s | 06040000 s |
+| X048 | — | 06049000 s | 06048D00 s | 06048D00 s |
+| X049 | 060A0000 s | 060A0000 s | 06048D00 s | 06048D00 s |
+
+- **Other files.** Scenes (X1): S1 0x0605F000 (82 seen), S2/S3/PD 0x0605E000. Text and data banks (X5):
+  0x00200000 (low work RAM) in every scenario. S1/S2 spell-effect overlays (X3): S1 0x0604A800, S2 0x06049000;
+  only the first 3-9 KB of one was ever found (BLAZE, FREEZE, HEL; S2 BLAZE, LIGHTX, SIGCTL): the rest had
+  been overwritten by the time of the state. No state holds an S3 EFFECT.BIN section (no state mid-animation).
+- **X031 is X033's code linked for another address.** 94% of S1's X031 (8,208 bytes) equals X033 from
+  +0x30 on; only the export table and literal words differ (S2 and S3 JP the same, from the RAM matches).
+  In S3 it is loaded by X014 (and the scene X1D_PORT; table above), so it is probably the level-up code for
+  use during combat, where 0x06078000 is taken. Unconfirmed: no state has it loaded.
+- **The translated S3 disc rewrites X011 and X021 after loading:** export slot 5 (+0x3C) and one literal
+  word (X011 +0x111C, X021 +0x10BC) hold 0x060F8CC0 in RAM instead of the disc's target (0x0606BAAC /
+  0x0606A124). The JP S3 states match the disc exactly.
+- **1ST's first 64 bytes differ from the file in RAM** (S2, S3, PD): changed at run time; the rest matches.
+- **Never seen in RAM** in any disc version: X004, X009, X016, X025, X027, X031, X046, X048, X049 (and S2's
+  X019). States that would close the gaps: an HQ advisor or bookcase (X025), the blacksmith (X027), a
+  level-up inside combat (X031), a spell or special mid-animation (X3 / EFFECT.BIN), the options or sound test
+  (X018), the ending (X049), and in S3 any shop, church, HQ, Reserves or save screen (only 17 S3 states).
+- Shared code: scenes and some modules carry identical copies of library code (residency counts thousands of
+  such fragments). A decomp can name each copy once.
