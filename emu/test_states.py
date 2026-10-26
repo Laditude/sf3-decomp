@@ -1416,5 +1416,38 @@ ok(opt_ & 1 and kinds_ == ['010101010105', '000001000500', '010101010100', '0101
    and {0x80B0, 0x501C, 0x0350} <= x12_,
    f'status AI: option {opt_:#x}, slots after load {kinds_}, X012 pool words hooked')
 
+# 53. Made portraits framed (build 83, cart/facegen.c make_from; Chris: the figure was zoomed in with its lower
+#     half cut off): a monster's 64x64 portrait is its whole battle figure, centred on its outline, scaled 1.6 (a
+#     40-pixel window, larger for a larger figure); the 32x32 face stays the head-and-shoulders window. The
+#     figure is read from the disc (cd_load_sync answered from the image) and both pictures are compared pixel
+#     by pixel with a reference made from the decoded frame the cart code left behind.
+c = fresh(5); c.wl(0x060367F4, 0x02400000)
+c.max_steps = 200_000_000
+c.stubs[csym['cd_load_sync']] = lambda cpu: (cpu.write_bytes(cpu.r[5], fdata(cpu.r[4])[cpu.r[6]:cpu.r[6] + cpu.r[7]]),
+                                             cpu.r.__setitem__(0, 0))
+cb_ = []
+c.stubs[0x060FF800] = lambda cpu: cb_.append(cpu.r[4])
+c.wl(0x02462208, 0x80)                                                   # PENDING: unit 0x80's made portrait
+c.call(csym['face_queue'], 0xD2, 0x002F8000, 0, 0x2000, stack_args=(0x060FF800, 0x1234))   # callback, argument
+w_, h_ = c.rw(0x02766002), c.rw(0x02766004)
+px_ = [c.rw(0x02779000 + 2 * i) for i in range(w_ * h_)]
+op_ = [(i % w_, i // w_) for i, v in enumerate(px_) if v & 0x8000]
+bd_ = lambda y: 0x8000 | (12 - y // 8) << 10 | (6 - y // 16) << 5 | (4 - y // 16)
+x0_, x1_ = min(x for x, _ in op_), max(x for x, _ in op_); y0_, y1_ = min(y for _, y in op_), max(y for _, y in op_)
+n_ = min(64, max(40, x1_ - x0_ + 3, y1_ - y0_ + 3)); sx_, sy_ = (x0_ + x1_ + 1 - n_) >> 1, (y0_ + y1_ + 1 - n_) >> 1
+def at_(x, y): return px_[y * w_ + x] if 0 <= x < w_ and 0 <= y < h_ else 0
+want64_ = [(lambda v: v if v & 0x8000 else bd_(y))(at_(sx_ + (x * n_ >> 6), sy_ + (y * n_ >> 6))) for y in range(64) for x in range(64)]
+fx_ = max(0, min((x0_ + x1_) // 2 - 16, w_ - 32)); fy_ = max(0, min(y0_ - 2, h_ - 32))
+want32_ = [(lambda v: (v if v & 0x8000 else bd_(2 * y)) & 0x7FFF)(at_(fx_ + x, fy_ + y)) for y in range(32) for x in range(32)]
+got64_ = [c.rw(0x002F8000 + 2 * i) for i in range(64 * 64)]
+got32_ = [c.rw(0x026F2000 + 0x2000 + 2 * i) for i in range(32 * 32)]
+cols_ = [x for x in range(64) if any(got64_[y * 64 + x] != bd_(y) for y in range(64))]
+rows_ = [y for y in range(64) if any(got64_[y * 64 + x] != bd_(y) for x in range(64))]
+ok(cb_ == [0x1234] and got64_ == want64_ and got32_ == want32_ and sx_ <= x0_ and sx_ + n_ > x1_ and sy_ <= y0_
+   and sy_ + n_ > y1_ and abs(cols_[0] - (63 - cols_[-1])) <= 2 and abs(rows_[0] - (63 - rows_[-1])) <= 2,
+   f'made portrait framing: figure {w_}x{h_}, outline x {x0_}-{x1_} y {y0_}-{y1_}, window {n_} at ({sx_},{sy_}); '
+   f'portrait {"as the reference" if got64_ == want64_ else "DIFFERS"}, face {"as before" if got32_ == want32_ else "DIFFERS"}, '
+   f'margins left/right {cols_[0]}/{63 - cols_[-1]}, top/bottom {rows_[0]}/{63 - rows_[-1]}; callback {cb_}')
+
 print('all passed' if not fails else f'{fails} FAILED')
 sys.exit(1 if fails else 0)

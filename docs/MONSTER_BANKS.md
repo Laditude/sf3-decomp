@@ -264,7 +264,8 @@ all passed.
   each time the status screen asks (one slot, `MON_SLOT`), so a mixed bank's monster from any scenario
   works. Checked: test_states; Beetle unified116 status screens of S2's Rainblood Queen, the PD's
   Zeon, S1's Sniper Elf and S3's Masked Pegasus (with its list entry removed in the state), each
-  showing its own battle figure.
+  showing its own battle figure. Build 83: the portrait is the whole figure, centred on its outline at 1.6x (a
+  40-pixel window), no longer the top 32 pixels doubled (`make_from`; test_states 53).
 - **Victory with a removed enemy:** Beetle unified116, the three test battles with every enemy of the
   active table killed at once: each ends in victory and goes on (scene 2, 3, 4.1), battle 2's removed
   Zeon (slot 1:20) still alive as a hidden reserve.
