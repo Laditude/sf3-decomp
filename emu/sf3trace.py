@@ -1,14 +1,15 @@
 """Call graph and code coverage from real play, with the tracing Beetle core.
 
     python -I emu/sf3trace.py OUT.json DISC.cue STATE_OR_GLOB... --scenario s1|s2|s3|pd
-                              [--frames 600] [--jobs N] [--cart "Backup Memory"]
+                              [--frames 600] [--seeds 1] [--jobs N] [--cart "Backup Memory"]
 
 The core is Beetle Saturn v1.32.1 (the version of Chris's RetroArch core) with tools/tracecore/sf3trace.patch:
 the master SH-2 logs every BSR/BSRF/JSR/JMP/BRAF (site, target, kind, count) and sets a bit for every instruction it
 executes. Emulation is unchanged (RAM and video hashes equal the official core's with tracing on).
 
 Each state runs FRAMES frames with a fixed pseudo-random pad sequence (seeded by the state's name), so menus open,
-cursors move and turns are taken. Every frame the resident modules are identified by the first 32 bytes at their
+cursors move and turns are taken (--seeds N: N different sequences per state, each from the state; the first is the
+one-seed run's). Every frame the resident modules are identified by the first 32 bytes at their
 load addresses; when that set changes, the trace so far is filed under the modules that were resident and cleared.
 Addresses are attributed to module + offset; anything outside a known module is "RAM" (cartridge code, code copied
 to RAM, stacks).
@@ -190,10 +191,11 @@ def init(cue, image, scen, cart):
 
 
 def work(args):
-    path, frames = args
+    path, frames, seeds = args
     t = G['t']; t.out = {}
     try:
-        t.run(blob_of(path), frames, os.path.basename(path))
+        blob = blob_of(path)
+        for k in range(seeds): t.run(blob, frames, os.path.basename(path) + (f'#{k}' if k else ''))
     except Exception as ex:
         return path, None, f'{type(ex).__name__}: {ex}'
     return path, {n: dict(base=m['base'], size=m['size'], entries=m['entries'],
@@ -228,7 +230,7 @@ def write(out, acc, states):
 
 
 def main():
-    argv, opt = [], {'--scenario': None, '--frames': '600', '--jobs': str(max(1, (os.cpu_count() or 2) - 2)),
+    argv, opt = [], {'--scenario': None, '--frames': '600', '--seeds': '1', '--jobs': str(max(1, (os.cpu_count() or 2) - 2)),
                      '--cart': 'Backup Memory', '--image': None}
     it = iter(sys.argv[1:])
     if sys.argv[1:2] == ['--merge']:
@@ -252,7 +254,7 @@ def main():
     print(f'{len(paths)} states, scenario {opt["--scenario"]}, {opt["--frames"]} frames each', flush=True)
     acc, states, errors = {}, [], []
     with mp.Pool(int(opt['--jobs']), initializer=init, initargs=(cue, image, opt['--scenario'], opt['--cart'])) as pool:
-        for i, (path, mods, err) in enumerate(pool.imap_unordered(work, [(p, int(opt['--frames'])) for p in paths])):
+        for i, (path, mods, err) in enumerate(pool.imap_unordered(work, [(p, int(opt['--frames']), int(opt['--seeds'])) for p in paths])):
             if err: errors.append([os.path.basename(path), err]); continue
             merge_into(acc, mods); states.append(os.path.basename(path))
             if (i + 1) % 25 == 0: print(f'  {i + 1}/{len(paths)}', flush=True); write(out, acc, states)

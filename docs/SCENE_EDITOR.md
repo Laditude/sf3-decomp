@@ -61,6 +61,21 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   the generated C, the messages as pages, and scene.json. The snippet bar above the script inserts a
   line, walk, turn, face, nod, emote, wait, camera, together, if flag, yes/no, join, give, set flag or
   go to, for the actor selected on the map, below the cursor (a placeholder selected to type over).
+- **Read** (right, 26 Oct 2026): the script as a screenplay, read only. Each event is a heading; each line has
+  the speaker's portrait on the left (the one the message window shows: the character's dialogue face at the
+  tier picked in the cast, a room person's face, an initial where the game shows none) and the text beside it,
+  pages as paragraphs with `{leader}` and the other values shown by name; the directions are italic lines
+  between them, in three colours that can each be hidden: stage (walks, turns, gestures, pauses), camera
+  (camera, rig, screen tints) and story (flags, items, gold, joins, go to, shops). `if` / `else`, `ask` and
+  `together` are indented blocks under their condition; `code` shows the `$` lines. Click any line to edit it in
+  the Script tab. A **game scene** (Game scenes) reads the same way from its outline: its dialogue with portraits
+  (the text codes read aloud: 0x11 P is character P - 1's name, 0x10 the leader's, a value the event fills in as
+  "(an item)"; a speaker the outline can't name but the text does, "Leon:", takes that name), and its engine
+  calls as directions in the screenplay's words (actor_walk_to → "Julian walks to 26,26" in cells,
+  actor_turn_to → a compass direction, actor_boing → jolts, actor_emote by icon name, camera_follow / move /
+  rotate / yaw_to, fade_in / to_black / color, flag_set / clear, join_force, give_item, ask_yes_no); the rest of
+  its calls show with `code`. Actors 61 and up that a cutscene places itself (not the room's people) still
+  read as "actor N": the cutscene's own actor table isn't read yet.
 - **Directing on the map**: click anyone (a scene actor, the leader, a room person) to direct them,
   then right-click: on a cell, "walks / runs to X,Z", "faces <direction> (toward here)", "appears at",
   "camera pans to"; on another actor, "walks up to", "turns to", "face each other", "camera follows",
