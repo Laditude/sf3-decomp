@@ -474,9 +474,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 ## Work-RAM layout (S3, observed in Beetle states)
 
 - (verified) **Items, build 37:** getItem (X002 0x0602BC48) jumps to a stub in the X001 block
-  (0x060F6700); the stub reads 512 rows of 24 bytes on the cartridge (0x02570000) once sf3x_boot has
-  filled them (rows word at 0x060F6728), X002's own 300 rows before that (the game-state reset looks
-  items up before X001's entry) or without a cartridge. Icon offsets: 512 x 4 at 0x060F6740. Item 0 is
+  (0x060F8000 since SF3X build 82; 0x060F6700 before); the stub reads 512 rows of 24 bytes on the
+  cartridge (0x02570000) once sf3x_boot has filled them (rows word at stub + 0x28), X002's own 300 rows
+  before that (the game-state reset looks items up before X001's entry) or without a cartridge. Icon
+  offsets: 512 x 4 at stub + 0x40 (0x060F8040; 0x060F6740 before). Item 0 is
   the empty slot (inventory words 0), so 511 items. The extended-item index builder (0x0602C0B4)
   scans rows 0..299 only. The depot and "deals" counters (X002 0x0602C140 get / 0x0602C1A0 set:
   4-bit packed per id, byte counters for flagged items from index 0x96, 256-byte arrays) reject ids
@@ -877,6 +878,18 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the limit: busiest battles measured (portals 0x1C2 rows 7, 21; 0x1C8 rows 6, 13; 6000 frames AI vs
   AI) peak at 0x060F2174 (16 KB below X001 at 0x060F6000) at either limit, and the SF3X block was
   never written. Same frames at 1000 and 1500: pixel-identical. Build 44 keeps S3's 1500.
+- (verified, 26 Oct 2026) **The draw-job queue reaches 0x060F6E40 in S3's own X1DESU02** (scene 127,
+  Destonia's tower top, entry 4; 35,864 bytes, peak at one camera view about 75 frames in), past X001
+  (boot only) into what was SF3X's block: the getItem stub (0x060F6700) and icon offsets were
+  overwritten every frame there, and the next item lookup (X012 deployment 0x06074FB8 ->
+  X002 0x0602A1EC -> stub) ran into data: undefined instruction at 0x060F6700, 1ST's handler loop
+  0x06010632 (Chris's unified127 hang entering S3 battle 3, state40). In the original game the space
+  from X001 to SGL's matrix stack (0x060F6000-0x060F9DA8: X001 is boot-only, 0x060F7000+ holds only
+  1ST's stack-depth markers 0x19670704 every 0x100) is slack the queue can grow into: about 48 KB
+  from 0x060EE228. SF3X build 82 moves its block to the top of that space (stub 0x060F8000, code
+  0x060F8840-0x060F9CF4), 4.5 KB above the measured peak; in state39's 1200 frames nothing writes
+  there. Queue peaks of Chris's other 38 unified127 states: at most 20 KB. Robust fix still open: SF3X's
+  runtime on the cartridge, the X001 block boot-only (`BUGS_AND_FIXES.md`).
 
 ## Characters and portraits
 

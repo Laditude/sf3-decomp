@@ -585,7 +585,7 @@ c = fresh(5)
 ROWS = 0x02570000
 res = [c.call(0x0602BC48, i) for i in (5, 299, 300, 511, 0x4000 | 450)]
 same = c.read_bytes(ROWS + 5 * 24, 24) == c.read_bytes(0x0602D54C + 5 * 24, 24)
-c.wl(0x060F6728, 0)
+c.wl(0x060F8028, 0)                    # the stub's rows word (build_sf3x.py STUB_ADDR + 0x28; 0x060F6728 to SF3X build 81)
 old = [c.call(0x0602BC48, i) for i in (5, 350)]
 ok(res == [ROWS + 5 * 24, ROWS + 299 * 24, ROWS + 300 * 24, ROWS + 511 * 24, ROWS + 450 * 24] and same
    and old == [0x0602D54C + 5 * 24, 0x0602D54C],

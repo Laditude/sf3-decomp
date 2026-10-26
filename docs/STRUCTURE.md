@@ -83,7 +83,7 @@ possible.
 | Music and sound | track assignments per map, battle and event | music map |
 | Campaigns | campaign order, perspective switches, hand-overs, Gaiden carry-over and flags | campaign files (Complete, Synchronous, Gaidens) |
 | Saves | the save layout (X032) | a versioned save format, readers for original saves |
-| Memory layout | fixed overlay addresses (`MODULES.md`) | linker scripts per module; the build checks overlaps |
+| Memory layout | fixed overlay addresses (`MODULES.md`) | linker scripts per module; the build checks overlaps, and keeps the slack the engine's unbounded buffers grow into (SGL's draw-job queue from 0x060EE228 needs at least 36 KB: S3's X1DESU02, `BUGS_AND_FIXES.md` §7) |
 | Options | Definitive's QoL and fixes, the patcher items, widescreen | named build options (a build profile file) |
 
 ## 4. Builds
