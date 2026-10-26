@@ -39,7 +39,7 @@ Plan and rules: `docs/STRUCTURE.md`. This folder holds the C; the game's own byt
 
 | Module | Functions in C | Checked |
 |---|---|---|
-| X015 (S3 combat-scene helpers, 0x0609D800) | 13 of 24: 0x0609D918, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609E8BC, 0x0609F0D0, 0x0609F1C0, 0x0609F384, 0x0609F610, 0x0609F6E8, 0x0609F898, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 303 captured calls (battles 1, 3, 4, 5), all identical (0x0609E8A4, 0x0609F6E8, 0x0609F898 never called there: grid only); lockstep: 10 battle states (battles 1-5) x 4,000 frames AI vs AI, logic identical (26 Oct 2026) |
+| X015 (S3 combat-scene helpers, 0x0609D800) | 13 of 25 (24 the disassembler finds + 0x0609F0D0): 0x0609D918, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609E8BC, 0x0609F0D0, 0x0609F1C0, 0x0609F384, 0x0609F610, 0x0609F6E8, 0x0609F898, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 303 captured calls (battles 1, 3, 4, 5), all identical (0x0609E8A4, 0x0609F6E8, 0x0609F898 never called there: grid only); lockstep: 10 battle states (battles 1-5) x 4,000 frames AI vs AI, logic identical (26 Oct 2026) |
 
 `hybrid.py` and `funcdiff.py --c` take every ORIG address as a function start: the disassembler misses functions
 reached only through a register that don't begin with a prologue (X015 0x0609F0D0 inside 0x0609E980's range).
