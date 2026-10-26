@@ -32,6 +32,8 @@ SCENE_BASE = {'s1': 0x0605F000, 's2': 0x0605E000, 's3': 0x0605E000, 'pd': 0x0605
 EFFECT_BASE = {'s1': 0x0604A800, 's2': 0x06049000}          # X3 spell overlays
 CONTAINER = {'EFFECT.BIN': (0x06048D00, 0x8000)}             # S3/PD: 32 KB sections
 NO_TABLE = {'s1': {'X019.BIN': 0x060A0000}}                  # measured load addresses of files without an export table
+FALLBACK = {'X001.BIN': {'s1': 0x060FD000, 's2': 0x060FD000, 's3': 0x060F6000, 'pd': 0x060F6000}}  # SF3X's X001 is
+                                                                     # longer than its export targets allow find_base
 HEAD = 32
 G = {}
 
@@ -46,7 +48,10 @@ def modules(image, scen):
             d = iso.read(e['lba'], e['size'])
             if n == '1ST.BIN': out.append((n, 0x06004000, d))
             elif n.startswith('X0'):
-                b = find_base(d) if exports(d) else NO_TABLE.get(scen, {}).get(n)
+                b = FALLBACK.get(n, {}).get(scen)
+                if not b:
+                    try: b = find_base(d) if exports(d) else NO_TABLE.get(scen, {}).get(n)
+                    except IndexError: b = None
                 if b: out.append((n, b, d))
             elif n.startswith('X1'): out.append((n, SCENE_BASE[scen], d))
             elif n.startswith('X3') and scen in EFFECT_BASE: out.append((n, EFFECT_BASE[scen], d))
