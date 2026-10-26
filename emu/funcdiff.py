@@ -3,7 +3,11 @@ sh2emu from the same save state with the same arguments; results, memory writes 
 agree.
 
     python -I emu/funcdiff.py STATE ORIGINAL.BIN HYBRID.BIN BASE [--only 0609F384,...] [--args "1,2;60,0;..."]
-                              [--captures DIR]
+                              [--captures DIR] [--random START-END[,START-END...] [--random-runs 200]]
+
+--random RANGES: per argument set, --random-runs more runs with random bytes (0, 1, 2, 3, 0x80, 0xFF; 0 most often)
+written into the address ranges (hex, inclusive) first, the same for both versions: for functions that read state the
+states rarely hold (X015 0x0609FA14: a unit's status bytes, record +0x9E..+0xA9).
 
 --captures DIR (emu/capture.py): every captured call of a replaced function is replayed with its real arguments on
 the state from the start of its frame (STATE is then only the fallback), after the grid.
@@ -13,7 +17,7 @@ starts from tools/sh2/disasm.py). Argument sets: --args (';'-separated, up to fo
 r4..r7) or a default grid of small numbers, unit ids and pointers into RAM. Per run: the state's memory is restored,
 the module written at BASE, the function called; recorded are r0, the bytes written outside the stack (work RAM
 and cartridge compared as the final memory, since store order is the compiler's choice; anything else, i.e.
-hardware, in order), and every call that leaves the module (target and r4..r7 on arrival; values pointing into the stack count as equal, since the C
+hardware, in order), and every call that leaves the module, tail jumps included (target and r4..r7 on arrival; values pointing into the stack count as equal, since the C
 may use a different frame size). A fault or a step-limit stop is an outcome too: both
 versions must end the same way (two step-limit stops agree when their writes do and one's calls begin the other's). Waits, CD and sound (emu/harness.py COMMON_STUBS) return at once.
 """
@@ -33,7 +37,12 @@ DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0,
                 (0xFFFFFFFF, 0, 0, 0)]
 # callees that read fewer than four register arguments: only those are compared (the rest is whatever the caller's
 # earlier calls left there, which the C needn't reproduce)
-ARGS_READ = {0x06012FF8: 2}     # 1ST decompressor (source, destination); reads neither r6 nor r7 (disassembly)
+ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602A3F8): r4 only
+             0x06012FF8: 2,     # 1ST decompressor (source, destination); reads neither r6 nor r7 (disassembly)
+             0x060139F8: 1,     # 1ST text-handle free: r4 only (its helper 0x060139A8 too; the error path's debug
+                                # print gets r5/r6 set)
+             0x06010C64: 2,     # 1ST task add (function, priority): sets r6/r7 before use
+             0x06010D14: 1}     # 1ST task remove (function): sets r5-r7 before use
 
 
 class Runner:
@@ -44,11 +53,13 @@ class Runner:
         self.snap = [bytes(r.b) for r in self.c.regions]
         self.sparse = dict(self.c.sparse)        # sh2emu keeps writes to unmapped addresses here
         self.regs = (list(self.c.r), self.c.pc, self.c.pr, self.c.sr, self.c.gbr, self.c.vbr, self.c.mach, self.c.macl)
+        self.pokes = []                          # (address, byte) written after every restore (--random)
 
     def restore(self):
         c = self.c
         for r, s in zip(c.regions, self.snap): r.b[:] = s
         c.sparse = dict(self.sparse)
+        for a, v in self.pokes: c.wb(a, v)
         c.r[:], c.pc, c.pr, c.sr, c.gbr, c.vbr, c.mach, c.macl = list(self.regs[0]), *self.regs[1:]
         c.steps = 0
 
@@ -63,7 +74,7 @@ class Runner:
         def eh(pc):
             lp = last[0]; last[0] = pc
             if lp is not None and self.base <= lp < self.end and not self.base <= pc < self.end \
-                    and self.base <= c.pr < self.end:
+                    and pc != c.pr:                        # a call or a tail jump out (a return lands on PR)
                 calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, 2_000_000
         try:
@@ -110,6 +121,7 @@ def main():
     ap.add_argument('state'); ap.add_argument('original'); ap.add_argument('hybrid')
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('--only'); ap.add_argument('--args')
     ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG addresses are function starts too')
+    ap.add_argument('--random'); ap.add_argument('--random-runs', type=int, default=200)
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
@@ -128,7 +140,19 @@ def main():
             ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
             if not same(ro, rh):
                 diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh)}')
-        n = len(sets)
+        n = len(sets); ncap = nrand = 0
+        if a.random:
+            import random
+            rnd = random.Random(fn)
+            rng = [tuple(int(x, 16) for x in r.split('-')) for r in a.random.split(',')]
+            for args in sets:
+                for k in range(a.random_runs):
+                    R.pokes = [(x, rnd.choice((0, 0, 0, 1, 2, 3, 0x80, 0xFF))) for lo, hi in rng for x in range(lo, hi + 1)]
+                    ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
+                    if not same(ro, rh):
+                        diffs.append(f'args {tuple(hex(x) for x in args)}, bytes {[hex(v) for _, v in R.pokes][:16]}: {detail(ro, rh)}')
+            R.pokes = []
+            nrand = len(sets) * a.random_runs; n += nrand
         if a.captures:
             import json
             caps = [c for c in json.load(open(os.path.join(a.captures, 'captures.json'), encoding='utf-8'))
@@ -141,9 +165,10 @@ def main():
                 if not same(ro, rh):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
                                  f'{detail(ro, rh)}')
-            n += len(caps)
+            ncap = len(caps); n += ncap
         bad += bool(diffs)
-        print(f'{fn:08X}: ' + (f'same in all {n} runs ({n - len(sets)} captured calls)' if not diffs else 'DIFFERS'), flush=True)
+        print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls' + (f', {nrand} with random bytes)' if nrand else ')')
+                               if not diffs else 'DIFFERS'), flush=True)
         for d in diffs[:6]: print('   ', d)
     print(f'{len(changed)} functions, {bad} differ')
     sys.exit(1 if bad else 0)

@@ -28,7 +28,8 @@ Plan and rules: `docs/STRUCTURE.md`. This folder holds the C; the game's own byt
    arguments and on every captured call: result, memory writes and calls out must be identical. A deliberately
    wrong C function is caught (checked: `id > 58` for `id > 59`). Work-RAM writes are compared as the final bytes
    (store order is the compiler's), hardware writes in order, stack addresses as equal (frame sizes differ).
-   Every run starts from the same memory, including sh2emu's store of writes to unmapped addresses (`sparse`):
+   `--random START-END,...` adds runs with random bytes written into those ranges first (state the saved states rarely
+hold, such as a unit's statuses). Every run starts from the same memory, including sh2emu's store of writes to unmapped addresses (`sparse`):
    before that was restored too, writes through invalid grid pointers in one run changed what the next read,
    which looked like a C difference (26 Oct 2026). Captured calls are the realistic cases; the grid adds edges.
 5. **Game test:** `emu/lockstep.py` plays states with both modules (`--auto` for AI-vs-AI battles): the sequence
@@ -39,11 +40,14 @@ Plan and rules: `docs/STRUCTURE.md`. This folder holds the C; the game's own byt
 
 | Module | Functions in C | Checked |
 |---|---|---|
-| X015 (S3 combat-scene helpers, 0x0609D800) | 16 of 25 (24 the disassembler finds + 0x0609F0D0): 0x0609D890, 0x0609D918, 0x0609DD44, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609E8BC, 0x0609F0D0, 0x0609F1C0, 0x0609F384, 0x0609F610, 0x0609F6E8, 0x0609F748, 0x0609F898, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 303 captured calls (battles 1, 3, 4, 5), all identical (0x0609E8A4, 0x0609F6E8, 0x0609F898 never called there: grid only); lockstep: 10 battle states (battles 1-5) x 4,000 frames AI vs AI, logic identical (26 Oct 2026). 0x0609D890 (export 8, a developer test that never returns; nothing calls it): grid, its step-limit stops compared; 0x0609DD44 (export 1, opens a side's HUD) and 0x0609FB94: grid + 9 captured calls (battles 3 and 5), all 13 changed functions identical; lockstep 5 battle states x 4,000 frames, logic identical; 0x0609F748 (a side's three HUD icons): grid + 9 captured calls identical; lockstep 7 battle states (with the Defenda battle) x 4,000 frames, logic identical (26 Oct) |
+| X015 (S3 combat-scene helpers, 0x0609D800) | 20 of 25 (24 the disassembler finds + 0x0609F0D0): 0x0609D890, 0x0609D918, 0x0609DD44, 0x0609E438, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609E8BC, 0x0609F0D0, 0x0609F1C0, 0x0609F214, 0x0609F384, 0x0609F610, 0x0609F6E8, 0x0609F748, 0x0609F898, 0x0609F8DC, 0x0609FA14, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 303 captured calls (battles 1, 3, 4, 5), all identical (0x0609E8A4, 0x0609F6E8, 0x0609F898 never called there: grid only); lockstep: 10 battle states (battles 1-5) x 4,000 frames AI vs AI, logic identical (26 Oct 2026). 0x0609D890 (export 8, a developer test that never returns; nothing calls it): grid, its step-limit stops compared; 0x0609DD44 (export 1, opens a side's HUD) and 0x0609FB94: grid + 9 captured calls (battles 3 and 5), all 13 changed functions identical; lockstep 5 battle states x 4,000 frames, logic identical; 0x0609F748 (a side's three HUD icons): grid + 9 captured calls identical; lockstep 7 battle states (with the Defenda battle) x 4,000 frames, logic identical; 0x0609FA14 (a unit's status icons): 750 runs with random status bytes in unit 0x80's record (`funcdiff --random 0603133E-06031349,060B4400-060B440B`; a mutated icon id caught), lockstep 3 battles identical; 0x0609F214 (a side's name-window width): grid + 9 captured calls; 0x0609F8DC (the icons redrawn) and 0x0609E438 (export 10: side 0's HP gauge from its HP, the gauge task restarted; not called in the captured battles): grid + 240 / 200 runs with random status, HP and state bytes (26 Oct). Left: 0x0609D940 (export 0), 0x0609DF20 (export 4, the HP gauge's 1,300-byte update), 0x0609E570 (export 2, the per-frame task), 0x0609E980 (2,112 bytes), 0x0609F3C0 |
 
 Calls out are compared by the arguments the callee reads: `ARGS_READ` in funcdiff lists callees that read fewer than
-four (the 1ST decompressor 0x06012FF8 reads r4 and r5 only), so the C needn't reproduce what earlier calls left in
-r6/r7.
+four, each checked in its disassembly (the 1ST decompressor 0x06012FF8: r4, r5; text-handle free 0x060139F8: r4; task
+add 0x06010C64: r4, r5; task remove 0x06010D14: r4), so the C needn't reproduce what earlier calls left in the rest.
+
+A call is any jump out of the module that isn't a return (PR's address): the C's tail jumps (`return f(...)` as `jmp`)
+count as the original's `jsr` (X015 0x0609E438's task add).
 
 A function that never returns ends both runs at funcdiff's step limit: they agree when their writes do and one's calls
 out begin the other's (the loops may take different numbers of steps). A deliberately wrong constant in 0x0609D890 is

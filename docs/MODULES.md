@@ -238,6 +238,27 @@ His unified128 states 111-125 (the Defenda battle with its cannons, a church pro
 level-up; `u128_defenda.json`): **36.8% -> 37.4%**; X024 (church: promotion, revival) 2% -> 23% (2 -> 13
 functions), X007 49% -> 51%; EFFECT.BIN section 64 (Bombardment, the cannons) first seen: 52 of 69 sections.
 
+His unified128 states 135-146 (saving at a church, chapter 2's end card, the load screen, the title screen, the
+dream room, the HQ advisor, the biographical encyclopedia; `u128_title.json`): **36.3% -> 38.4% of 837 KB**; X009
+(the opening movie and title) first seen, 0% -> 49% (109 functions), X032 (save/load) 30% -> 36%, X033 20% -> 24%,
+1ST 27% -> 29%.
+
+**Every EFFECT.BIN section has run** (26 Oct): `emu/autobattle.py --effect-remap` points every spell's and special's
+animation at one of the 17 unseen slots in turn (400 frames each) on 14 battle states, so the casts the AI makes run
+the code of the ones it never picks (`auto128_remap.json`): slots 1 (the player-side status spells), 3 and 43 (special
+types 8 and 24), 8, 34, 35 (Boomerang, Orb, Hammer), 9 (Bubble/Black Breath), 16, 18 (Tremor), 22 (Thanatos), 40,
+52, 55, 56 (Chaos), 60 (Demon Breath), 61 (Negative Flash), 66 (Rockfall): 69 of 69. Coverage only: the animations
+didn't match the spells cast.
+
+`autobattle.py --statuses 40` (random statuses on both sides every 300 frames, Chris's suggestion) on the same 14
+states added little: 38.4% -> 38.6%, X017 (status screens) 49% -> 51%, X013 45%, X015 68%; the status ticks and
+cures had already run.
+
+His first unified129 states (the blacksmith's order and pickup, Support and Attack cast by his side, a Bulzome
+Golem's Rockfall, a battle's end; `u129_a.json`): **39.0%**; X014 49% -> 51% (13 functions: the real casts of
+Support and Rockfall run combat-scene code the remapped animations didn't), X013 46%, X008 43%, X027 21%. The
+pickup didn't load X044 (equip-screen 3D model); X1BEERIN's literals name it with X035/X045.
+
 EFFECT.BIN: 46 of 69 sections run (before the unified128 states). Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
 them for the player side), Egress and every item effect (slot 38: the AI uses no items), and some monster
 spells (breaths 9/60/61, Tremor 18, Chaos 56, Thanatos 22, Bombardment 64, Rockfall 66). X024 (promotion),
