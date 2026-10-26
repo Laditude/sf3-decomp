@@ -196,3 +196,28 @@ ranges). Percent = share of the module's bytes executed as instructions; fn = di
 - Almost every call is `JSR @Rn` with the target from a literal pool (GCC long calls), so "indirect"
   in the trace includes ordinary calls; true function pointers need the static view (register not
   loaded from a literal right before the call).
+
+### S3 engine after Chris's unified127 states and autobattles (26 Oct 2026)
+
+Sources added: his 39 unified127 states (battles 1-3, HQ, church, shops, Reserves, save, Destonia) and
+`emu/autobattle.py` on his 11 battle states (20,000 frames each: AI on both sides; three spell sets, single
+spells, and specials forced at 100% with in-combat level-ups). Unified images need sf3trace's measured-base
+fallback: SF3X points export entries of patched modules at cartridge hooks, so find_base can't place them.
+
+| Module | Before | Now | Functions |
+|---|---|---|---|
+| X012 | 13% | 57% | 62 -> 177 |
+| X013 | 2% | 38% | 11 -> 103 |
+| X014 | 16% | 46% | 123 -> 347 |
+| X007 | 22% | 35% | 50 -> 69 |
+| X002 | 10% | 19% | 32 -> 58 |
+| X022 | 20% | 29% | 27 -> 78 |
+| X032 (save) | 0% | 28% | 0 -> 72 |
+| X039 | 0% | 33% | 1 -> 91 (runs in normal play: not only a movie player) |
+| X026 (Reserves) | 0% | 18% | 0 -> 24 |
+| engine total | 17.8% of 727 KB | 33.3% | 1,108 -> 2,045 |
+
+EFFECT.BIN: 46 of 69 sections run. Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
+them for the player side), Egress and every item effect (slot 38: the AI uses no items), and some monster
+spells (breaths 9/60/61, Tremor 18, Chaos 56, Thanatos 22, Bombardment 64, Rockfall 66). X024 (promotion),
+X025 (advisor), X027 (blacksmith), X031 (in-combat level-up: 3.5%) still need states.
