@@ -890,6 +890,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x060F8840-0x060F9CF4), 4.5 KB above the measured peak; in state39's 1200 frames nothing writes
   there. Queue peaks of Chris's other 38 unified127 states: at most 20 KB. Robust fix still open: SF3X's
   runtime on the cartridge, the X001 block boot-only (`BUGS_AND_FIXES.md`).
+  **Every battle (unified128, 26 Oct 2026):** 151 battle rows (S1 48, S2 53, PD 11, S3 39), each 15,000
+  frames AI against AI from the b10 state (combat_test.py's method; scratch qsurvey.py, results
+  `Work/runs/qsurvey2/battles128.jsonl`): highest S3 battle 3 (row 7) 29,648 bytes (0x060F55F8, late in
+  the run), S2 X1BTL226 28,000, S2 X1BTL237 23,376, PD 22-23 KB, S1 X1BTL128/130/131 about 22 KB. None
+  reaches 0x060F6700, so battles stay clear even of the old block; the cutscene X1DESU02 (35,864) is
+  the highest seen. AI play doesn't reach every scripted moment (boss cutscenes inside battles), and
+  field scenes were only measured where Chris's states were. PD rows 6 (P03), 9 (P06) and 23 faulted
+  (PC 0xE0000224 / 0xFA / 0xF3): the known PD battle faults (`PORT_S2.md` §10), not the queue.
 
 ## Characters and portraits
 
