@@ -1,5 +1,8 @@
 # Roadmap: the five phases and where the work stands
 
+Since 26 Oct 2026 the project's base is a functional decomp: `STRUCTURE.md` is the top-level plan
+(builds, Gaidens, tools, order of work). The content phases below continue on top of it.
+
 Chris's plan (14 Oct 2026), with an assessment of builds 1-52 against it.
 
 1. **One disc, one engine.** All scenarios boot from a single disc and run on the latest engine,
