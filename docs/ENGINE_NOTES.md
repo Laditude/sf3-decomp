@@ -1740,3 +1740,16 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   block (bank 0) gets S3's back. Checked: S1/S2 row 31 their own maps; S2 row 9 force 4 ZOKU01 (S2's);
   S1 row 19 force 4 SHIEF3; back in bank 0 S3's table.
 
+- (Beetle, 26 Oct 2026) **The file-load wait, and a slowdown report that wasn't in the game.** 1ST 0x060120D8
+  (SCENE_API "wait" after 0x060124BC loads) counts the 16 32-byte load-queue slots at 0x06024400 ({file id, dest,
+  offset, size, callback, arg, +24 pending, ...}) whose +24 word is set and, while any is, waits a frame (1ST
+  0x060111C0, skipped while byte 0x06021971 is 0xFF) and counts again; it never gives up (after 0x257 frames by the
+  vblank counter 0x060214CC it only re-arms its reference). The 1ST decompressor 0x06012FF8 (source r4,
+  destination r5) reads no other argument. Chris reported the game dropping to about 1 fps after half an hour at
+  2x and saved unified128 state100 when it began: it was at a door (X002 0x0602CC3A's scene change: X1FUTTIN,
+  its CHR and its MPD load in frames 37-139, 79 % of frame ends inside the wait). After the load the field runs
+  at its normal 30 game frames a second (SGL slSynch's call to 0x0600E820 counted) and the core takes 5-6 ms a
+  frame, flat over 108,000 frames walking in one core session and over 100 reloads of the state (each loading the
+  three files from CD) in another, with the process's memory constant (scratch slowcheck.py, framepc.py,
+  gamefps.py, longrun.py, doorloop.py; Work/runs/slow100). Every emulated byte is in a save state, so a slowdown that this state doesn't reproduce
+  came from the emulator session, not the game.
