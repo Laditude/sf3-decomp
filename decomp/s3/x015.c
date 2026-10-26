@@ -16,27 +16,61 @@
 #define x003_text_param        CALLF(0x06036914, void, (u32, s32))
 
 /* 1ST text-sprite routines (names to come): 0x06013A80 lays out a text sprite (handle, x, y, 2, arg, 64) and
- * returns its width; 0x060139F8 frees a handle; 0x06013C38 allocates one; 0x06012FF8 (template, buffer) */
+ * returns its width; 0x060139F8 frees a handle; 0x06013C38 allocates one. 0x06012FF8 decompresses (source,
+ * destination) and reads no other argument. */
 #define s1st_text_layout   CALLF(0x06013A80, s32, (s32, s32, s32, s32, s32, s32))
 #define s1st_text_free     CALLF(0x060139F8, s32, (s32))
 #define s1st_text_alloc    CALLF(0x06013C38, s32, (void))
 #define s1st_text_alloc4   CALLF(0x06013C38, s32, (s32, s32 *, u32, s32))   /* as called with r4..r7 passed on */
-#define s1st_text_template CALLF(0x06012FF8, void, (u32, u32, u32, u32))
+#define s1st_decompress    CALLF(0x06012FF8, void, (u32, u32))
 #define s1st_wait_frames   CALLF(0x060111C0, void, (s32))
 
 /* X003 exports used for the HUD windows (roles to confirm) */
+#define x003_export3  CALLF(0x06036824, u32, (s32, s32, s32, s32, s32)) /* opens a window (x, y, w, h, 0): its handle */
 #define x003_export5  CALLF(0x0603683C, void, (u32))                 /* with a window handle: closes it */
 #define x003_export10 CALLF(0x06036878, u8 *, (void))                /* returns a sprite command (0: none) */
 #define x003_export11 CALLF(0x06036884, void, (s32, u8 *, s32, u8 *))
 
 /* X015's own functions not decompiled yet */
+#define x015_D940 CALLF(0x0609D940, void, (s32, s32))
+#define x015_DF20 CALLF(0x0609DF20, void, (void))
 #define x015_F8DC CALLF(0x0609F8DC, s32, (s32))
+#define x015_F214 CALLF(0x0609F214, s32, (u32, s32))                 /* a side's name window width */
+#define x015_F3C0 CALLF(0x0609F3C0, void, (u32, s32, u32, s32))
+#define x015_E980 CALLF(0x0609E980, s32, (u32, u32, u32, u32, s32))
+#define x015_F748 CALLF(0x0609F748, void, (s32))
+s32 x015_open_side(s32 side);
+s32 x015_text_default(s32 a, s32 *p);
+
+#define X015_FC50 MEM32(0x0609FC50)         /* side 0's and side 1's name window widths */
+#define X015_FC54 MEM32(0x0609FC54)
 
 #define X015_TEXT_BUF 0x060B4400u           /* work buffer the HUD text is built in */
 
 /* A HUD text item: [0] its sprite command (u16 +0x18 width / 8, u16 +0x1A x / 8 << 8 | y), [1] text handle,
  * [2] width, [3], [4], [5] x, [6] y. */
 #define TI_CMD(p) ((u8 *)(p)[0])
+
+/* export 8: a test left in by the developers (nothing calls it): units 0 and 1 get HP 290 of 300 and 340 of 390
+ * (record +0x82, +0x10), the scene starts (export 0 with sides 0 and 1), both HUDs open (export 1), after 35 frames
+ * the HP drop to 120 and 60 and export 4 runs; then it waits forever */
+ORIG(0x0609D890) void x015_test(void)
+{
+    s32 hp = 0x82;                  /* the offset kept in a register (indexed stores, as the original): fits the slot */
+    __asm__("" : "+r"(hp));
+    *(s16 *)(s3_unit_record(0) + hp) = 0x122;
+    *(s16 *)(s3_unit_record(0) + 0x10) = 0x12C;
+    *(s16 *)(s3_unit_record(1) + hp) = 0x154;
+    *(s16 *)(s3_unit_record(1) + 0x10) = 0x186;
+    x015_D940(0, 1);
+    x015_open_side(0);
+    x015_open_side(1);
+    s1st_wait_frames(35);
+    *(s16 *)(s3_unit_record(0) + hp) = 120;
+    *(s16 *)(s3_unit_record(1) + hp) = 60;
+    x015_DF20();
+    for (;;) s1st_wait_frames(1);
+}
 
 /* export 6: reset the scene's state words */
 ORIG(0x0609D918) s32 x015_reset_state(void)
@@ -173,16 +207,14 @@ ORIG(0x0609F898) s32 x015_redraw_side(s32 side)
     return 0;
 }
 
-/* a HUD text item set to 16 x 8 at (10, 18) from the template at 0x0609FC5C, built in the text buffer. The
- * original calls the template routine with r6/r7 untouched, so it gets this function's own third and fourth
- * arguments: passed on explicitly. */
-ORIG(0x0609FB94) s32 x015_text_default(s32 a, s32 *p, u32 r6, u32 r7)
+/* a HUD text item set to 16 x 8 at (10, 18) from the compressed text at 0x0609FC5C, unpacked into the text buffer */
+ORIG(0x0609FB94) s32 x015_text_default(s32 a, s32 *p)
 {
     p[5] = 16;
     p[6] = 8;
     p[3] = 10;
     p[4] = 18;
-    s1st_text_template(0x0609FC5C, X015_TEXT_BUF, r6, r7);
+    s1st_decompress(0x0609FC5C, X015_TEXT_BUF);
     x015_text_make(a, p, X015_TEXT_BUF, 0);
     return 0;
 }
@@ -196,5 +228,32 @@ ORIG(0x0609FBE4) s32 x015_text_param(u32 a, s32 b)
     else if (b == 1) kind = 3;
     else return 0;
     x003_text_param(a, kind);
+    return 0;
+}
+
+/* export 1: open side 0's or side 1's HUD: its name window (side 0 at the right, x = 0x130 - width / 2, y = 32;
+ * side 1 at x = width / 2 + 12, y = 0xD0), the HUD text in it, then 0x0609F3C0, the picture unpacked from the
+ * pointer at 0x06068120 into 0x0609FEC0, 0x0609E980 and 0x0609F748 for the side. -1 when no window could be
+ * opened; 0 otherwise (also when 0x0609E980 fails) */
+ORIG(0x0609DD44) s32 x015_open_side(s32 side)
+{
+    s32 w;
+    if (side == 0 && !X015_FF10) {
+        X015_FC50 = w = x015_F214(X015_FF08, 0);
+        if (!(X015_FF10 = x003_export3(0x130 - w / 2, 32, w, 22, 0))) return -1;
+        x015_text_default(X015_FF10, (s32 *)0x0609FF20);
+    }
+    if (side == 1 && !X015_FF0C) {
+        X015_FC54 = w = x015_F214(X015_FF00, 1);
+        if (!(X015_FF0C = x003_export3(w / 2 + 12, 0xD0, w, 22, 0))) return -1;
+        x015_text_default(X015_FF0C, (s32 *)0x0609FF3C);
+    }
+    if (side == 0 && X015_FF10) x015_F3C0(X015_FF10, X015_FC50, X015_FF08, 0);
+    if (side == 1 && X015_FF0C) x015_F3C0(X015_FF0C, X015_FC54, X015_FF00, 1);
+    s1st_decompress(MEM32(0x06068120), 0x0609FEC0);
+    if (side == 0 && X015_FF10 && x015_E980(X015_FF10, 0x0609FE70, 0x0609FEC0, X015_FF08, 0) == -1) return 0;
+    if (side == 1 && X015_FF0C && x015_E980(X015_FF0C, 0x0609FEA0, 0x0609FEC0, X015_FF00, 2) == -1) return 0;
+    if (side == 0 && X015_FF10) x015_F748(0);
+    if (side == 1 && X015_FF0C) x015_F748(1);
     return 0;
 }

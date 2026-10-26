@@ -15,7 +15,7 @@ the module written at BASE, the function called; recorded are r0, the bytes writ
 and cartridge compared as the final memory, since store order is the compiler's choice; anything else, i.e.
 hardware, in order), and every call that leaves the module (target and r4..r7 on arrival; values pointing into the stack count as equal, since the C
 may use a different frame size). A fault or a step-limit stop is an outcome too: both
-versions must end the same way. Waits, CD and sound (emu/harness.py COMMON_STUBS) return at once.
+versions must end the same way (two step-limit stops agree when their writes do and one's calls begin the other's). Waits, CD and sound (emu/harness.py COMMON_STUBS) return at once.
 """
 import os, sys, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -31,6 +31,9 @@ RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x028000
 DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0, 2, 0), (0x80, 1, 2, 3), (0x85, 3, 0, 1),
                 (0x060B4400, 0, 0, 0), (0x060B4400, 1, 0x40, 2), (0x06030C50, 2, 1, 0), (7, 0x060B4400, 0, 0),
                 (0xFFFFFFFF, 0, 0, 0)]
+# callees that read fewer than four register arguments: only those are compared (the rest is whatever the caller's
+# earlier calls left there, which the C needn't reproduce)
+ARGS_READ = {0x06012FF8: 2}     # 1ST decompressor (source, destination); reads neither r6 nor r7 (disassembly)
 
 
 class Runner:
@@ -61,7 +64,7 @@ class Runner:
             lp = last[0]; last[0] = pc
             if lp is not None and self.base <= lp < self.end and not self.base <= pc < self.end \
                     and self.base <= c.pr < self.end:
-                calls.append((pc, tuple(stack(v) for v in c.r[4:8])))
+                calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, 2_000_000
         try:
             r0 = ('ret', c.call(fn, *args) & M32)
@@ -77,6 +80,16 @@ class Runner:
             else:
                 io.append((addr, n, v))
         return r0, (mem, io), calls
+
+
+def same(ro, rh):
+    """equal outcomes. Two runs stopped by the step limit (a function that never returns, like X015's test loop) agree
+    when their writes agree and one's calls out begin the other's: the C may take more or fewer steps per loop."""
+    if ro == rh: return True
+    if ro[0] == rh[0] == ('stop', 'step limit') and ro[1] == rh[1]:
+        n = min(len(ro[2]), len(rh[2]))
+        return n > 0 and ro[2][:n] == rh[2][:n]
+    return False
 
 
 def detail(ro, rh):
@@ -113,7 +126,7 @@ def main():
         diffs = []
         for args in sets:
             ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
-            if ro != rh:
+            if not same(ro, rh):
                 diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh)}')
         n = len(sets)
         if a.captures:
@@ -125,7 +138,7 @@ def main():
                 st = os.path.join(a.captures, c['state'])
                 if st not in runners: runners[st] = Runner(st, a.base, len(orig))
                 ro = runners[st].run(orig, fn, tuple(c['args'])); rh = runners[st].run(hyb, fn, tuple(c['args']))
-                if ro != rh:
+                if not same(ro, rh):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
                                  f'{detail(ro, rh)}')
             n += len(caps)
