@@ -28,9 +28,9 @@ Plan and rules: `docs/STRUCTURE.md`. This folder holds the C; the game's own byt
    arguments and on every captured call: result, memory writes and calls out must be identical. A deliberately
    wrong C function is caught (checked: `id > 58` for `id > 59`). Work-RAM writes are compared as the final bytes
    (store order is the compiler's), hardware writes in order, stack addresses as equal (frame sizes differ).
-   Grid arguments are synthetic: an invalid pointer can send the original into code that reads a callee-saved
-   register it never set, and the C allocates those registers differently (X015 0x0609FB94 with p = 1); the
-   captured calls decide.
+   Every run starts from the same memory, including sh2emu's store of writes to unmapped addresses (`sparse`):
+   before that was restored too, writes through invalid grid pointers in one run changed what the next read,
+   which looked like a C difference (26 Oct 2026). Captured calls are the realistic cases; the grid adds edges.
 5. **Game test:** `emu/lockstep.py` plays states with both modules (`--auto` for AI-vs-AI battles): the sequence
    of game-logic states (records, game state, flags) must be identical. All-RAM equality isn't expected: the C
    takes different cycles, so interrupts land elsewhere and timing-driven presentation drifts by a frame.
@@ -39,4 +39,7 @@ Plan and rules: `docs/STRUCTURE.md`. This folder holds the C; the game's own byt
 
 | Module | Functions in C | Checked |
 |---|---|---|
-| X015 (S3 combat-scene helpers, 0x0609D800) | 10 of 24: 0x0609D918, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609F1C0, 0x0609F384, 0x0609F6E8, 0x0609F898, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 177 captured calls (battles 1 and 3), identical (0x0609FB94's grid sets with invalid pointers aside, see step 4; 0x0609E8A4, 0x0609F6E8, 0x0609F898 never called in these battles: grid only); lockstep: 5 battle states x 4,000 frames AI vs AI, logic identical (26 Oct 2026) |
+| X015 (S3 combat-scene helpers, 0x0609D800) | 13 of 24: 0x0609D918, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609E8BC, 0x0609F0D0, 0x0609F1C0, 0x0609F384, 0x0609F610, 0x0609F6E8, 0x0609F898, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 303 captured calls (battles 1, 3, 4, 5), all identical (0x0609E8A4, 0x0609F6E8, 0x0609F898 never called there: grid only); lockstep: 10 battle states (battles 1-5) x 4,000 frames AI vs AI, logic identical (26 Oct 2026) |
+
+`hybrid.py` and `funcdiff.py --c` take every ORIG address as a function start: the disassembler misses functions
+reached only through a register that don't begin with a prologue (X015 0x0609F0D0 inside 0x0609E980's range).

@@ -34,13 +34,18 @@ def run(cmd):
     return r.stdout
 
 
-def slots(data, base):
-    """{function start: slot end}: code and literal pool, never past the next function's start"""
-    m = Module(data, base); starts = sorted(m.find_functions()) + [base + len(data)]
+def slots(data, base, extra=()):
+    """{function start: slot end}: code and literal pool, never past the next function's start. `extra`: starts the
+    C declares (ORIG) that the disassembler didn't find (reached only through a register, no prologue); such a
+    function's slot runs to the next start, and it bounds the function before it."""
+    m = Module(data, base); found = m.find_functions()
+    starts = sorted(set(found) | set(extra)) + [base + len(data)]
     out = {}
     for a, nxt in zip(starts, starts[1:]):
         f = m.funcs.get(a)
-        if not f: continue
+        if not f:
+            if a in extra: out[a] = nxt
+            continue
         end = max([pc + 2 for pc in f['code']] + [l + s for l, s in f['lits'].items()])
         out[a] = min((end + 3) & ~3, nxt)
     return out
@@ -56,7 +61,7 @@ def build(original, base, c_file, out, report=None):
     orig = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
     stray = [n for n, sz in secs if int(sz, 16) and n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.')]
     if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
-    sl = slots(bytes(data), base)
+    sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig])
     lds = ['SECTIONS {']
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
