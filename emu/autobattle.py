@@ -9,7 +9,9 @@ traced like emu/sf3trace.py (calls and coverage per module).
 slots (+0x38..+0x43) and weapon level 3 in its claimed weapon entries (+0x62 + 4i: {type, level, exp}), so all
 three are available. --special-rate P: X013's trigger table (0x060871DC attack, 0x060871E4 counter, 8 bytes each,
 SPECIALS.md table C) set to P while X013 is loaded. --levelup: EXP (+0x95) set to 99 every 30 frames, so the next
-EXP gain levels the character up during combat (X031).
+EXP gain levels the character up during combat (X031). --monster-spells SETS: like --spells, for monsters on the
+field that already have a spell (their AI casts), with full MP: status, support and monster-only spells, which
+the player side's AI never casts.
 
 Every 30 frames each character on the battlefield (record 0x06033BE0 + 0xB0 * id, +0x99 set, side +0x97 = 0)
 gets the AI flag (+0x96, as S3's side-0 guests), full MP (+0x84 = +0x12) and, once, the next spell set from
@@ -41,16 +43,20 @@ TRIGGER, TRIGGER_LEN = 0x060871DC, 16
 
 
 class Auto(T.Tracer):
-    def run_auto(self, blob, frames, sets, shift, hp_scale, specials=(), rate=0, levelup=False):
+    def run_auto(self, blob, frames, sets, shift, hp_scale, specials=(), rate=0, levelup=False, msets=()):
         L, h = self.L, self.h
         h.load_state(blob)
         L.retro_sf3trace_reset(); L.retro_sf3trace_set(3)
-        res = self.resident(); given = {}; spec_given = {}
-        for i in range(0x3C):                                  # monsters: longer battles
+        res = self.resident(); given = {}; spec_given = {}; mgiven = {}
+        for i in range(0x3C):                                  # monsters: longer battles, casters' loadouts
             r = MONS + 0xB0 * i
-            if hp_scale > 1 and h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] != 0:
+            if not (h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] != 0): continue
+            if hp_scale > 1:
                 mx = min(999, h.r16(r + 0x10) * hp_scale)
                 h.write(r + 0x10, struct.pack('>H', mx)); h.write(r + 0x82, struct.pack('>H', mx))
+            if msets and any(h.read(r + 0x24, 6)[0::2]):
+                s = msets[(shift + len(mgiven)) % len(msets)]; mgiven[0x80 + i] = s
+                h.write(r + 0x24, bytes(b for p in s for b in p))
         for f in range(frames):
             h.buttons = {PAD['B']} if f % 20 in range(10, 13) else set()
             if f % 30 == 0:
@@ -70,6 +76,9 @@ class Auto(T.Tracer):
                     h.write(r + 0x96, b'\x01')
                     h.write(r + 0x84, h.read(r + 0x12, 1))
                     k += 1
+                for m in mgiven:                               # casters keep their MP
+                    r = MONS + 0xB0 * (m - 0x80)
+                    h.write(r + 0x84, bytes([max(h.read(r + 0x12, 1)[0], 60)]))
             h.run(1)
             now = self.resident()
             if now != res: self.flush(res); res = now
@@ -77,14 +86,15 @@ class Auto(T.Tracer):
                 h.write(TRIGGER, bytes([rate]) * TRIGGER_LEN)
         self.flush(res); L.retro_sf3trace_set(0)
         return dict(spells={f'{c:#x}': [list(p) for p in s] for c, s in given.items()},
-                    specials={f'{c:#x}': list(s) for c, s in spec_given.items()})
+                    specials={f'{c:#x}': list(s) for c, s in spec_given.items()},
+                    monster_spells={f'{c:#x}': [list(p) for p in s] for c, s in mgiven.items()})
 
 
-def init(cue, image, scen, cart, spec, hp_scale, frames, specials, rate, levelup):
+def init(cue, image, scen, cart, spec, hp_scale, frames, specials, rate, levelup, mspec):
     G['t'] = Auto(cue, T.modules(image, scen), cart)
     G['sets'], G['hp'], G['frames'] = loadouts(spec), hp_scale, frames
     G['specials'] = [[int(x, 0) for x in s.split(',')][:3] for s in filter(None, specials.split(';'))]
-    G['rate'], G['levelup'] = rate, levelup
+    G['rate'], G['levelup'], G['msets'] = rate, levelup, loadouts(mspec)
 
 
 def work(args):
@@ -92,7 +102,7 @@ def work(args):
     t = G['t']; t.out = {}
     try:
         given = t.run_auto(T.blob_of(path), G['frames'], G['sets'], 3 * k, G['hp'], G['specials'], G['rate'],
-                           G['levelup'])
+                           G['levelup'], G['msets'])
     except Exception as ex:
         return path, None, None, f'{type(ex).__name__}: {ex}'
     mods = {n: dict(base=m['base'], size=m['size'], entries=m['entries'],
@@ -104,7 +114,7 @@ def work(args):
 def main():
     argv, opt = [], {'--scenario': 's3', '--frames': '20000', '--jobs': str(max(1, (os.cpu_count() or 2) - 2)),
                      '--cart': 'Extended RAM (4MB)', '--spells': '', '--hp-scale': '4', '--specials': '',
-                     '--special-rate': '0'}
+                     '--special-rate': '0', '--monster-spells': ''}
     levelup = '--levelup' in sys.argv
     it = iter(a for a in sys.argv[1:] if a != '--levelup')
     for a in it:
@@ -118,7 +128,8 @@ def main():
     acc, states, casts, errors = {}, [], {}, []
     with mp.Pool(int(opt['--jobs']), initializer=init,
                  initargs=(cue, image, opt['--scenario'], opt['--cart'], opt['--spells'], int(opt['--hp-scale']),
-                           int(opt['--frames']), opt['--specials'], int(opt['--special-rate']), levelup)) as pool:
+                           int(opt['--frames']), opt['--specials'], int(opt['--special-rate']), levelup,
+                           opt['--monster-spells'])) as pool:
         for path, mods, given, err in pool.imap_unordered(work, [(p, k) for k, p in enumerate(paths)]):
             name = os.path.basename(path)
             if err: errors.append([name, err]); print('error', name, err, flush=True); continue
