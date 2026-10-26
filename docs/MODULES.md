@@ -17,7 +17,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X012 | Battle set-up and the library battle scripts call (deploy, 74 exports) | known |
 | X013 | Battle results: experience, friendship, critical/counter rules | known |
 | X014 | Combat scenes (3D cut-ins): models, lighting, animation | known |
-| X015 | Battle targeting / AI helpers (Show High HP touches it) | likely |
+| X015 | Combat-scene helpers (the cut-in HUD's numbers and text): X014 calls its exports 0, 1, 3, 4, 5, 6, 10, 1ST export 2 every frame of a combat scene; reached only through its export table (traces, 26 Oct 2026). Show High HP touches it. First module of the decomp (`decomp/s3/x015.c`) | known |
 | X017 | Status screens and portraits (face select/draw) | known |
 | X018 | Options, difficulty, sound test | known |
 | X019 | Special battle effects (Kraken Support/Slow fix) | likely |
