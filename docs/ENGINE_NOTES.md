@@ -8,6 +8,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 ## Memory map and modules
 
+- (verified, 26 Oct 2026) **Load addresses of every module in S1, S2, S3 and the PD**, measured two ways
+  (export targets on prologues; the whole file found in 1,630 save states): `MODULES.md` "Load addresses in
+  every scenario". S1 scenes load at 0x0605F000 (S2/S3/PD 0x0605E000), S1's X024 at 0x0607B000 (others
+  0x0028C000), X5 banks at 0x00200000 everywhere; S1/S2's X031 is X033's code relinked; the translated S3
+  disc rewrites X011/X021 export slot 5 to 0x060F8CC0 after loading. Tools: `emu/residency.py`,
+  `tools/sh2/loadmap.py`.
 - Module load addresses and roles: `MODULES.md`. Scene files (X1*.BIN) load at 0x0605E000; X012
   and X022 share 0x06070000 (battle library vs. cutscene library: only one is loaded at a time);
   X033 (0x06078000) overlaps X012, so scenes can use it in battle only inside a cutscene.
@@ -1613,6 +1619,10 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
 
 - `emu/` (Beetle Saturn via libretro, save-state upgrade, smoke tests), `tools/sh2/` (disassembler),
   sh2emu (SH-2 interpreter fed from save states; frame waits, CD loads and DMA stubbed).
+- `emu/residency.py OUT.json DISC.bin STATES...` finds every disc file in the work RAM of save states
+  (8 spread 16-byte anchors vote on a base, then a 32-byte block compare; about 0.15 s per state with 12
+  workers); `tools/sh2/loadmap.py` turns the results into a per-disc load map with the static base
+  beside it. Hits that don't include the file's start are shared code (library copies), not loads.
 - (verified) Beetle's SH-2 state: `PC` is the fetch address; the decode stage (`Pipe_ID`, low 16
   bits = the opcode at PC - 4) holds the instruction about to run, so a replay starts at PC - 4.
   `CtrlRegs` = SR, GBR, VBR; `SysRegs` = MACH, MACL, PR (`emu/beetle.py` loads them). A replay has
