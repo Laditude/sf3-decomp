@@ -152,6 +152,12 @@ ok(hook != 0x0602A0F0 and nfull >= 60 and n == 60 and same and c.read_bytes(buf 
 n4 = c.call(hook, 4, buf); full4 = c.call(0x0602A0F0, 4, big)
 ok(n4 == full4 < 60 and struct.unpack('>h', c.read_bytes(buf + 2 * n4, 2))[0] == -1,
    f'short list ({n4} deployed) keeps its end mark')
+scn_ = {}                                              # build 84: the two S3 scenes with 120-byte buffers
+for f_, off_ in (('X1BTL310.BIN', 0x117C), ('X1LECHA2.BIN', 0x2838)):
+    p_ = os.path.join(OUT, f_ + '.DFR')
+    e_ = {int(x[0], 16): x[2] for x in (ln.split(';')[0].strip().split(',') for ln in open(p_, encoding='utf-8')) if len(x) == 3} if os.path.exists(p_) else {}
+    scn_[f_] = e_.get(off_, '')
+ok(all(v.lower() == f'{hook:08x}' for v in scn_.values()), f'scene force lists through the same hook {hook:#x}: {scn_}')
 
 # 7. class names (build 15): an extra class's name comes from the data file through the text reader,
 #    the game's classes from the game's messages; the class shown (+0x72) follows the class block
