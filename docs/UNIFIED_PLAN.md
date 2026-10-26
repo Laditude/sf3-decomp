@@ -1,5 +1,7 @@
 # The unified Scenario 3: plan
 
+The patch pipeline below keeps working until the decomp replaces it (`STRUCTURE.md`, 26 Oct 2026).
+
 Goal: one disc (4 MB RAM cartridge) that plays S1, S2, S3 and the Premium Disc as one continuous
 campaign in the order of `CAMPAIGN.md`, on the S3 engine (GS-9203 V1.001 + translation + SF3X).
 Players supply their own translated discs; the project ships tools, code and its own data only.
