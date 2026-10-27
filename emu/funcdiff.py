@@ -5,8 +5,9 @@ agree.
     python -I emu/funcdiff.py STATE ORIGINAL.BIN HYBRID.BIN BASE [--only 0609F384,...] [--args "1,2;60,0;..."]
                               [--captures DIR] [--random START-END[,START-END...] [--random-runs 200]]
 
---random RANGES: per argument set, --random-runs more runs with random bytes (0, 1, 2, 3, 0x80, 0xFF; 0 most often)
-written into the address ranges (hex, inclusive) first, the same for both versions: for functions that read state the
+--random RANGES: per argument set, --random-runs more runs with random bytes (BYTE_VALUES' boundaries or any byte)
+written into the address ranges (hex, inclusive) first, the same for both versions; --random-words RANGES writes
+32-bit values from WORD_VALUES (small counts, percentages, -1) into word variables: for functions that read state the
 states rarely hold (X015 0x0609FA14: a unit's status bytes, record +0x9E..+0xA9).
 
 --captures DIR (emu/capture.py): every captured call of a replaced function is replayed with its real arguments on
@@ -37,6 +38,9 @@ DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0,
                 (0xFFFFFFFF, 0, 0, 0)]
 # callees that read fewer than four register arguments: only those are compared (the rest is whatever the caller's
 # earlier calls left there, which the C needn't reproduce)
+# --random: bytes from these (boundaries a counter or a percentage meets) or any byte; --random-words: 32-bit values
+BYTE_VALUES = (0, 0, 1, 2, 3, 14, 15, 16, 99, 100, 0x7F, 0x80, 0xFF)
+WORD_VALUES = (-2, -1, 0, 0, 1, 1, 2, 3, 4, 5, 15, 16, 50, 98, 99, 100, 101)
 ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602A3F8): r4 only
              0x06012FF8: 2,     # 1ST decompressor (source, destination); reads neither r6 nor r7 (disassembly)
              0x060139F8: 1,     # 1ST text-handle free: r4 only (its helper 0x060139A8 too; the error path's debug
@@ -93,9 +97,11 @@ class Runner:
         return r0, (mem, io), calls
 
 
-def same(ro, rh):
-    """equal outcomes. Two runs stopped by the step limit (a function that never returns, like X015's test loop) agree
+def same(ro, rh, void=False):
+    """equal outcomes. With void (the C declares the function void, its callers ignore r0) a return's r0 isn't
+    compared. Two runs stopped by the step limit (a function that never returns, like X015's test loop) agree
     when their writes agree and one's calls out begin the other's: the C may take more or fewer steps per loop."""
+    if void and ro[0][0] == rh[0][0] == 'ret': ro, rh = (('ret', 0),) + ro[1:], (('ret', 0),) + rh[1:]
     if ro == rh: return True
     if ro[0] == rh[0] == ('stop', 'step limit') and ro[1] == rh[1]:
         n = min(len(ro[2]), len(rh[2]))
@@ -121,13 +127,17 @@ def main():
     ap.add_argument('state'); ap.add_argument('original'); ap.add_argument('hybrid')
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('--only'); ap.add_argument('--args')
     ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG addresses are function starts too')
-    ap.add_argument('--random'); ap.add_argument('--random-runs', type=int, default=200)
+    ap.add_argument('--random', default=''); ap.add_argument('--random-words', default='')
+    ap.add_argument('--random-runs', type=int, default=200)
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
+    voids = set()                              # functions the C declares void: their r0 at return isn't compared
     if a.c:
         import re
-        starts |= {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', open(a.c, encoding='utf-8').read())}
+        src = open(a.c, encoding='utf-8').read()
+        starts |= {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', src)}
+        voids = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)\s+void\s', src)}
     starts = sorted(starts)
     changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
@@ -138,18 +148,24 @@ def main():
         diffs = []
         for args in sets:
             ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
-            if not same(ro, rh):
+            if not same(ro, rh, fn in voids):
                 diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh)}')
         n = len(sets); ncap = nrand = 0
-        if a.random:
+        if a.random or a.random_words:
             import random
             rnd = random.Random(fn)
-            rng = [tuple(int(x, 16) for x in r.split('-')) for r in a.random.split(',')]
+            rng = [tuple(int(x, 16) for x in r.split('-')) for r in a.random.split(',') if r]
+            wrng = [tuple(int(x, 16) for x in r.split('-')) for r in (a.random_words or '').split(',') if r]
             for args in sets:
                 for k in range(a.random_runs):
-                    R.pokes = [(x, rnd.choice((0, 0, 0, 1, 2, 3, 0x80, 0xFF))) for lo, hi in rng for x in range(lo, hi + 1)]
+                    R.pokes = [(x, rnd.choice(BYTE_VALUES) if rnd.random() < 0.75 else rnd.randrange(256))
+                               for lo, hi in rng for x in range(lo, hi + 1)]
+                    for lo, hi in wrng:
+                        for x in range(lo, hi + 1, 4):
+                            v = rnd.choice(WORD_VALUES) & 0xFFFFFFFF
+                            R.pokes += [(x + i, v >> (24 - 8 * i) & 0xFF) for i in range(4)]
                     ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
-                    if not same(ro, rh):
+                    if not same(ro, rh, fn in voids):
                         diffs.append(f'args {tuple(hex(x) for x in args)}, bytes {[hex(v) for _, v in R.pokes][:16]}: {detail(ro, rh)}')
             R.pokes = []
             nrand = len(sets) * a.random_runs; n += nrand
@@ -162,7 +178,7 @@ def main():
                 st = os.path.join(a.captures, c['state'])
                 if st not in runners: runners[st] = Runner(st, a.base, len(orig))
                 ro = runners[st].run(orig, fn, tuple(c['args'])); rh = runners[st].run(hyb, fn, tuple(c['args']))
-                if not same(ro, rh):
+                if not same(ro, rh, fn in voids):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
                                  f'{detail(ro, rh)}')
             ncap = len(caps); n += ncap

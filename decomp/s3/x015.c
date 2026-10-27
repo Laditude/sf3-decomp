@@ -47,6 +47,17 @@ s32 x015_open_side(s32 side);
 s32 x015_text_default(s32 a, s32 *p);
 
 #define X015_EXPORT2 0x0609D818u            /* export 2's entry (the per-frame gauge task) */
+/* the HP gauges' animation (exports 2, 4, 10): side 0's shown hundreds-and-rest value and target, side 1's */
+#define G_SIDE  MEMS32(0x0609FDA4)          /* the side moving this frame: 1 = side 0, 2 = side 1, 0 = none */
+#define G_STATE MEMS32(0x0609FDA8)          /* 0 idle, 1 started, 2 going down, 3 going up */
+#define G_CUR0  MEMS32(0x0609FDAC)
+#define G_CUR1  MEMS32(0x0609FDB0)
+#define G_TGT0  MEMS32(0x0609FDB4)
+#define G_TGT1  MEMS32(0x0609FDB8)
+#define G_DIR   MEM8(0x0609FDBC)            /* 1 down, 2 up */
+#define G_MOVE  MEMS32(0x0609FC58)          /* 1 while a gauge moves this frame */
+#define G_HOLD  MEM8(0x0609FE68)            /* set after a step: the next frames wait */
+#define G_TICK  MEMS8(0x0609FF58)           /* frames counted while waiting (to 16) */
 #define X015_FC50 MEM32(0x0609FC50)         /* side 0's and side 1's name window widths */
 #define X015_FC54 MEM32(0x0609FC54)
 
@@ -392,4 +403,77 @@ ORIG(0x0609F214) s32 x015_name_width(u32 unit, s32 side)
     if (x015_is_enemy_side(unit) == 1) w -= 48;
     else if (s3_unit_record(unit)[0x13] <= 9) w -= 8;
     return wmin >= w ? wmin : w;
+}
+
+/* export 2, the per-frame task of the HP gauges (added by export 10, removed when done): when not waiting, the side
+ * whose shown value is above its target (side 0 first) steps down, else the one below steps up; 0x0609E980 redraws
+ * it (with 4 / 5 first while the state is 1, then 1 / 3). When the shown value reaches the target the side's record
+ * at 0x0609FC20 / 0x0609FC34 gets the target, the target is clamped to 0..99 and to that record's third word, and
+ * at the end of a drop or a rise (or with 0x0609FF04 = 1) the task removes itself and 0x0609FF05 = 1. After a step it
+ * waits until its frame counter passes 15. Returns nothing (r0 is whatever the last instruction left). */
+ORIG(0x0609E570) void x015_gauge_task(void)
+{
+    s32 step = 0, side;
+    G_SIDE = 0;
+    G_MOVE = 0;
+    G_DIR = 0;
+    if (!G_HOLD) {
+        if (G_TGT0 < G_CUR0 && G_CUR0 >= 0) side = 1;
+        else if (G_TGT1 < G_CUR1 && G_CUR1 >= 0) side = 2;
+        else side = 0;
+        if (side) step = -1;
+        else if (G_TGT0 > G_CUR0) side = 1, step = 1;
+        else if (G_TGT1 > G_CUR1) side = 2, step = 1;
+        if (side) {
+            G_SIDE = side;
+            if (G_STATE == 1) G_STATE = step < 0 ? 2 : 3;
+            if (G_STATE == 0) G_STATE = 1;
+            G_MOVE = 1;
+            G_DIR = step < 0 ? 1 : 2;
+        }
+        if (G_MOVE == 1) {
+            if (G_SIDE == 1 && X015_FF10) {
+                G_CUR0 += step;
+                if (G_STATE == 1) x015_E980(X015_FF10, 0x0609FE70, 0x0609FEC0, X015_FF08, 4);
+                x015_E980(X015_FF10, 0x0609FE70, 0x0609FEC0, X015_FF08, 1);
+            }
+            if (G_SIDE == 2 && X015_FF0C) {
+                G_CUR1 += step;
+                if (G_STATE == 1) x015_E980(X015_FF0C, 0x0609FEA0, 0x0609FEC0, X015_FF00, 5);
+                x015_E980(X015_FF0C, 0x0609FEA0, 0x0609FEC0, X015_FF00, 3);
+            }
+            if ((((G_CUR0 <= G_TGT0 && G_SIDE == 1) || (G_CUR1 <= G_TGT1 && G_SIDE == 2)) && G_DIR == 1)
+                || (G_CUR0 >= G_TGT0 && G_SIDE == 1 && G_DIR == 2) || (G_CUR1 >= G_TGT1 && G_SIDE == 2 && G_DIR == 2)) {
+                if (G_SIDE == 1) {
+                    s32 t = G_TGT0;
+                    MEMS32(0x0609FC20) = t;
+                    G_CUR0 = t;
+                    if (t < 0) G_TGT0 = 0;
+                    if (G_TGT0 > 99) G_TGT0 = 99;
+                    if (G_TGT0 > MEMS32(0x0609FC28)) G_TGT0 = MEMS32(0x0609FC28);
+                    G_CUR0 = t;
+                }
+                if (G_SIDE == 2) {
+                    s32 t = G_TGT1;
+                    MEMS32(0x0609FC34) = t;
+                    G_CUR1 = t;
+                    if (t < 0) G_TGT1 = 0;
+                    if (G_TGT1 > 99) G_TGT1 = 99;
+                    if (G_TGT1 > MEMS32(0x0609FC3C)) G_TGT1 = MEMS32(0x0609FC3C);
+                    G_CUR1 = t;
+                }
+                G_MOVE = 0;
+                G_SIDE = 0;
+                G_DIR = 0;
+                if ((u32)(G_STATE - 2) <= 1 || MEMS8(0x0609FF04) == 1) {
+                    s1st_task_remove(X015_EXPORT2);
+                    G_STATE = 0;
+                    X015_FF05 = 1;
+                }
+            }
+        }
+        G_HOLD = 1;
+    }
+    if (G_TICK <= 15) G_TICK = G_TICK + 1;
+    if (G_TICK > 15) G_HOLD = 0;
 }
