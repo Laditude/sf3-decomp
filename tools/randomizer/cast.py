@@ -283,16 +283,18 @@ def sheet_chars(disc, t, sets=None, owners=None):
     return out
 
 
-def sheet_sets(disc, t, moves, mod, extra=None):
+def sheet_sets(disc, t, moves, mod, extra=None, new_sets=None):
     """for each sheet set showing character P whose slot gets S: S's set of the same kind, tier and variant (the
     best-matching one; for a pose none of P's sets has, S's full field set of P's tier when P joins), padded to
     the old set's animation and frame counts and written into the bytes the old set used (s3_enemies.
     overwrite_sets: sheets keep their size; with fewer poses where the set doesn't fit). A sheet the enemy
-    randomizer rebuilt (mod.whole) is patched as rebuilt."""
+    randomizer rebuilt (mod.whole) is patched as rebuilt. new_sets: {(S, kind, tier, variant): (file, set
+    bytes)} for an S that is no disc character (a pack, packart.py)."""
     from s3_enemies import padded, overwrite_sets         # (puts tools/monsters on the path)
     import chpset, sets as spritesets
     allsets = char_sets(disc, t)
     found = sheet_chars(disc, t, allsets)
+    allsets.update(new_sets or {})
     for n, tg in (extra or {}).items():               # the enemy versions' map sprites (enemy_version_art)
         rows = found.setdefault(n, [])
         for sid, (c, kind, tr, var) in tg.items():

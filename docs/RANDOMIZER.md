@@ -484,6 +484,26 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   scripts and frame order kept). `python chpenc.py IMAGE.bin` re-encodes every party set of the
   disc: all 726 of S3 decode to the same frames, none larger than the original, 0.08% smaller in
   all, so a newcomer's set of similar detail fits where the host's did, room sheets included.
-- Still to do: pack frames to pixel lists in the disc's pose order (`charspec` forms), the small
-  sets cut from the full ones, the HUD figure, and writing a pack's X8PC sub-models into the slot's
-  model file (X014 {file, stride, mask}).
+- `packart.py IMAGE.cue PACK SLOT OUT_PREFIX` (S3 and the PD): a pack's art in a slot, an art test
+  that keeps the slot's stats, class and name.
+  - Models: every bit of the slot's mask and the pack's (tier x 4 + weapon slot) gets the pack's model
+    of that stage (P2 uses P1's) and weapon slot, else the stage's first; the sub-models go over the
+    slot's own X8PC file at a common stride (zero-padded to 0x800, as the disc's), and the X014 and
+    X044 rows get the new stride and mask.
+  - Sprites: for each sprite row of the slot (battle P, field F, leader W) and tier, the set.json
+    host's full set is rebuilt with the pack's frames in the listed order and its small set with the
+    pack frames its frames copy (the nearest otherwise); both register under the slot. The slot's
+    CBx file is rewritten with its six sets a sector apart (the slot's own where the pack has none)
+    and every row of the slot points at them; `cast.sheet_sets` then puts the new sets on every room,
+    cutscene and battle sheet that shows the slot.
+  - A host may be a monster (S3; `"kind": "monster", "monster": m`): its HUD figure (ENEMY.CHP,
+    X007 table 0x0605CCE0 by sprite index) plays the full set and its map set (ENEMYS.CHP, 0x0605CFE0)
+    the small one, cut out of their regions as one-entry sets (`chpenc.extract`). Both have the
+    party sets' script counts (3 and 2); monsters' are in 4 directions (the Imperial Knight's HUD
+    figure: 28 frames, the shape of the drafts' 4-direction battle folders).
+  - PNG frames are read without Pillow (`chpenc.read_png`), so it runs under `python -I`.
+  - Tested: Julian's own tier-0 frames as a pack come back out of his rows as drawn (small sets
+    too); Arthur (stha)'s models and unpromoted sprites in Julian's slot (a test copy of the pack
+    with set.json naming Julian's sets) build an image in 90 s.
+- Still to do: hosts on monster sets, the converter inside `randomize.py make` (a pack newcomer's
+  stats from Chris's roster, its name, portraits, enemy versions), and S1/S2's model and sprite rows.

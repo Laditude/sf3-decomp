@@ -465,7 +465,7 @@ class Importer(unittest.TestCase):
         self.assertIn('field6', ok(self.frames('U/sprites/six', FIELD_B, dirs=6)))
         self.assertEqual(ok('U/sprites/six', 'field6'), '')
         self.assertIn('S and N missing', ok('U/sprites/b', 'field6'))
-        self.assertIn('no Walking or Flying poses', ok(self.frames('U/sprites/nod', [('Nodding', 2)])))
+        self.assertIn('no Walking or Flying or Moving poses', ok(self.frames('U/sprites/nod', [('Nodding', 2)])))
         self.assertEqual(ok(self.frames('U/sprites/bat', BATTLE, dirs=6), 'battle'), '')
         self.assertEqual(ok(self.frames('U/sprites/bat4', BATTLE), 'battle'), '', 'the monsters\' 4-direction layout')
         self.assertEqual(ok(self.frames('U/sprites/fly', [('Idle (Battle)', 5)], dirs=6), 'battle'), '', 'a flyer\'s')
@@ -579,7 +579,11 @@ class Importer(unittest.TestCase):
         self.frames('U/sprites/mixed', FIELD_B); self.png('U/sprites/mixed/Walking 1_SSE.png', 48, 40)
         self.assertIn('two sizes', self.problem('U/sprites/field', 'U/sprites/mixed'))
         self.frames('U/sprites/odd', FIELD_B, size=(41, 40))
-        self.assertIn('not a size the disc uses', self.problem('U/sprites/field', 'U/sprites/odd'))
+        self.assertIn('multiple of 8', self.problem('U/sprites/field', 'U/sprites/odd'))
+        self.frames('U/sprites/tall', FIELD_B, size=(40, 48))
+        self.assertEqual(self.problem('U/sprites/field', 'U/sprites/tall'), '', 'a townsperson\'s size')
+        self.frames('U/sprites/cart', [('Moving', 4), ('Idle (Field)', 3)])
+        self.assertEqual(self.problem('U/sprites/field', 'U/sprites/cart'), '', 'the cannon carts\' Moving')
 
     def test_variants_and_stages(self):
         self.m['meta']['variant'] = 'no helmet'
@@ -645,6 +649,79 @@ class X8Models(unittest.TestCase):
                 if 0x50 not in mdl.codes(): no_item.add(c)
         self.assertEqual(n, 384)
         self.assertEqual(no_item, {47, 49})
+
+
+@unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+class PackArt(unittest.TestCase):
+    """packart.py: a pack's combat models in a slot's model file"""
+    def test_models_into_a_slot(self):
+        import packart, cast, x8view
+        d = disc(); t = cast.Tables(d); mod = s3_swap.Mod(d)
+        pack = tempfile.mkdtemp(prefix='pack_')
+        meta = dict(charspec.default_meta(), stages=['U', 'P1'], weapons=['Sword', 'Bow'])
+        for st, w, pad in (('U', 1, 0), ('U', 2, 0x900), ('P1', 1, 0x100)):
+            os.makedirs(os.path.join(pack, st, f'model{w}'))
+            with open(os.path.join(pack, st, f'model{w}', 'model.x8'), 'wb') as f: f.write(tiny_x8(ALL_CODES, mesh_pad=pad))
+        name, stride, mask, subs = packart.put_models(d, t, mod, 7, pack, meta)
+        self.assertEqual((name, mask), ('X8PC07X.BIN', 0xFFF))          # Julian's mask covers the pack's
+        self.assertEqual(stride % 0x800, 0)
+        where = {b: os.path.relpath(p, pack).replace('\\', '/') for b, _, p in subs}
+        self.assertEqual(where[1], 'U/model2/model.x8')
+        self.assertEqual(where[5], 'P1/model1/model.x8', 'P1 has no Bow model: its first')
+        self.assertEqual(where[9], 'P1/model1/model.x8', 'P2 uses P1')
+        data = mod.whole[name]
+        self.assertEqual(len(data), 12 * stride)
+        for k in range(12): x8view.Model(data[k * stride:(k + 1) * stride])
+        for tab, base, size in t.c['models']:
+            self.assertEqual(struct.unpack_from('>III', bytes(mod.new[tab]), base + size * 7)[1:], (stride, 0xFFF), tab)
+
+    def test_monster_hosts(self):
+        """a monster's map set and HUD figure come out as one-entry sets that rebuild to the same frames"""
+        import packart, chpset, chpenc
+        small, full = packart.host_sets(disc(), __import__('cast').Tables(disc()), {'disc': 'S3', 'kind': 'monster', 'monster': 4})
+        for st, n in ((small, 12), (full, 28)):                       # the Imperial Knight: 4 directions
+            e = chpset.entries(st)[0]
+            fr = [chpset.decode(st, o)[0][:e['w'] * e['h']] for o in chpset.offsets(st, e['ft'])]
+            self.assertEqual((len(fr), st[e['at'] + 6]), (n, 4))
+            back = chpenc.rebuild(st, fr); eb = chpset.entries(back)[0]
+            self.assertEqual([chpset.decode(back, o)[0][:e['w'] * e['h']] for o in chpset.offsets(back, eb['ft'])], fr)
+
+    def test_sprites_round_trip(self):
+        """Julian's own tier-0 frames as a pack (set.json: his sets, frame-table order) come back out of his rows"""
+        import packart, cast, chpset, chpenc, zlib
+        d = disc(); t = cast.Tables(d); mod = s3_swap.Mod(d)
+        pack = tempfile.mkdtemp(prefix='pack_')
+        def png(path, w, h, px):
+            rows = b''.join(b'\0' + b''.join(bytes(((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3,
+                                                       255 if v & 0x8000 else 0)) for v in px[y * w:(y + 1) * w])
+                            for y in range(h))
+            ch = lambda k, b: struct.pack('>I', len(b)) + k + b + struct.pack('>I', zlib.crc32(k + b) & 0xFFFFFFFF)
+            with open(path, 'wb') as f:
+                f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+                        + ch(b'IDAT', zlib.compress(rows)) + ch(b'IEND', b''))
+        # as drawn: 0x7FFF is VDP1's end code (the rest of the line isn't drawn); a PNG frame has none
+        frames_of = lambda st: [[0 if v == 0x7FFF else v for v in chpset.decode(st, o)[0][:chpset.entries(st)[0]['w'] * chpset.entries(st)[0]['h']]]
+                                for o in chpset.offsets(st, chpset.entries(st)[0]['ft'])]
+        orig = {}
+        for kind, key in (('P', 'battle'), ('F', 'field')):
+            name, fmt, rows = t.sprite[kind][0]
+            sets = [d.read(f)[o:o + s] for f, o, s in t.row_sets(name, fmt, rows[7])[:2]]
+            orig[kind] = [frames_of(st) for st in sets]
+            e = chpset.entries(sets[1])[0]
+            folder = os.path.join(pack, 'U', 'sprites', key); os.makedirs(folder)
+            names = [f'Walking {i + 1}_SSE' for i in range(len(orig[kind][1]))]
+            for nm, px in zip(names, orig[kind][1]): png(os.path.join(folder, nm + '.png'), e['w'], e['h'], px)
+            with open(os.path.join(folder, 'set.json'), 'w', encoding='utf-8') as f:
+                json.dump({'host': {'disc': 'S3', 'kind': 'party', 'character': 7, 'tier': 0, 'set': key}, 'frames': names}, f)
+        packart.put_sprites(d, t, mod, 7, pack, dict(charspec.default_meta(), stages=['U']))
+        for kind in ('P', 'F'):
+            name, fmt, rows = t.sprite[kind][0]
+            row = struct.unpack_from('>HH12H', bytes(mod.new[name]), rows[7])
+            data = mod.whole[d.by_index[row[1]]]
+            for k in (0, 1):
+                st = data[row[2 + 2 * k] * 0x800:][:row[3 + 2 * k] * 16]
+                self.assertEqual(frames_of(st), orig[kind][k], f'{kind} variant {k}')
+                self.assertEqual(chpset.entries(st)[0]['id'], 7)
 
 
 class ChpEnc(unittest.TestCase):
