@@ -43,7 +43,7 @@
 
 /* X015's own functions not decompiled yet */
 s32 x015_scene_start(s32 u0, s32 u1);
-#define x015_DF20 CALLF(0x0609DF20, void, (void))
+s32 x015_hp_update(void);
 s32 x015_side_icons_redraw(s32 side);
 s32 x015_name_width(u32 unit, s32 side);
 s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side);
@@ -91,7 +91,7 @@ ORIG(0x0609D890) void x015_test(void)
     s1st_wait_frames(35);
     *(s16 *)(s3_unit_record(0) + hp) = 120;
     *(s16 *)(s3_unit_record(1) + hp) = 60;
-    x015_DF20();
+    x015_hp_update();
     for (;;) s1st_wait_frames(1);
 }
 
@@ -563,4 +563,34 @@ ORIG(0x0609D940) s32 x015_scene_start(s32 u0, s32 u1)
     G_TGT0 = MEMS32(0x0609FC20);
     G_TGT1 = MEMS32(0x0609FC34);
     return 0;
+}
+
+/* one side's new HP for export 4: the target is the unit's HP (record +0x82) capped at the shown maximum; when it
+ * differs from the shown HP, the shown HP takes it (0 below 0, at most the maximum) and for hundreds 0..5 the gauge
+ * value and the side's record start at 99 when the hundreds fell (a full digit to run down), at 0 when they rose,
+ * as they are when they stayed; above 599 everything is 99 */
+#define HP_UPDATE(unit, tgt, shown, tier, cur, rec) do {                        s32 m_ = MEMS16((shown) + 2), t_;                                       tgt = *(s16 *)(s3_unit_record(unit) + 0x82);                            if (tgt > m_) tgt = m_;                                                 if (MEMS16(shown) != tgt) {                                                 MEM16(shown) = tgt;                                                     if ((s16)tgt < 0) MEM16(shown) = 0;                                     if (MEMS16(shown) > m_) MEM16(shown) = m_;                              t_ = tgt / 100;                                                         if (t_ >= 0 && t_ <= 5) {                                                   if (MEMS8(tier) > t_) { cur = 99; rec = 99; }                           else if (t_ && MEMS8(tier) <= t_ - 1) { cur = 0; rec = 0; }                 MEM8(tier) = t_;                                                    } else if (tgt > 0x257) { cur = 99; tgt = 99; rec = 99; }           }                                                                       if (tgt > 0x257) { cur = 99; tgt = 99; rec = 99; }                  } while (0)
+/* then the target kept below 100 (0 below 0, the rest above 99) and at most the side's maximum */
+#define HP_REST(tgt, max) do {                                                  s32 v_;                                                                 if (tgt < 0) tgt = 0;                                                   v_ = tgt;                                                               if (v_ > 99) tgt = v_ - v_ / 100 * 100;                                 if (tgt > max) tgt = max;                                           } while (0)
+
+/* export 4: both sides' HP changed (after a hit or a heal): the gauges' state and wait cleared, each open side's
+ * target and starting value (HP_UPDATE, HP_REST), 0x0609FF04 set when a target is one off its record (a last step
+ * to show), both sides' text redrawn and the per-frame task (export 2) added; returns the task add's result */
+ORIG(0x0609DF20) s32 x015_hp_update(void)
+{
+    G_STATE = 0;
+    MEM8(0x0609FF04) = 0;
+    G_TICK = 0;
+    G_HOLD = 0;
+    if (X015_FF10) HP_UPDATE(X015_FF08, G_TGT0, 0x0609FE90, 0x0609FE98, G_CUR0, MEMS32(0x0609FC20));
+    if (X015_FF0C) HP_UPDATE(X015_FF00, G_TGT1, 0x0609FE9C, 0x0609FE69, G_CUR1, MEMS32(0x0609FC34));
+    HP_REST(G_TGT0, MEMS32(0x0609FC28));
+    HP_REST(G_TGT1, MEMS32(0x0609FC3C));
+    if (MEMS32(0x0609FC20) - G_TGT0 == 1) MEM8(0x0609FF04) = 1;
+    if (MEMS32(0x0609FC34) - G_TGT1 == 1) MEM8(0x0609FF04) = 1;
+    if (G_TGT0 - MEMS32(0x0609FC20) == 1) MEM8(0x0609FF04) = 1;
+    if (G_TGT1 - MEMS32(0x0609FC34) == 1) MEM8(0x0609FF04) = 1;
+    if (X015_FF10) x015_side_text(X015_FF10, X015_FC50, X015_FF08, 0);
+    if (X015_FF0C) x015_side_text(X015_FF0C, X015_FC54, X015_FF00, 1);
+    return s1st_task_add(X015_EXPORT2, 0x100);
 }
