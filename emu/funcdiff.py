@@ -40,13 +40,17 @@ DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0,
 # earlier calls left there, which the C needn't reproduce)
 # --random: bytes from these (boundaries a counter or a percentage meets) or any byte; --random-words: 32-bit values
 BYTE_VALUES = (0, 0, 1, 2, 3, 14, 15, 16, 99, 100, 0x7F, 0x80, 0xFF)
-WORD_VALUES = (-2, -1, 0, 0, 1, 1, 2, 3, 4, 5, 15, 16, 50, 98, 99, 100, 101)
+WORD_VALUES = (-2, -1, 0, 0, 1, 1, 2, 3, 4, 5, 15, 16, 50, 98, 99, 100, 101, 150, 255, 256, 599, 600, 999)
 ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602A3F8): r4 only
              0x06012FF8: 2,     # 1ST decompressor (source, destination); reads neither r6 nor r7 (disassembly)
              0x060139F8: 1,     # 1ST text-handle free: r4 only (its helper 0x060139A8 too; the error path's debug
                                 # print gets r5/r6 set)
              0x06010C64: 2,     # 1ST task add (function, priority): sets r6/r7 before use
-             0x06010D14: 1}     # 1ST task remove (function): sets r5-r7 before use
+             0x06010D14: 1,     # 1ST task remove (function): sets r5-r7 before use
+             0x06036848: 1,     # X003 export 6 -> 0x060373C8 (a window's text freed): r4; its helpers 0x06037608
+                                # (r4, r5 set by it) and 0x06037550 (r4)
+             0x06036920: 0,     # X003 export 24 -> 0x060388FC (text style reset): reads no register
+             0x06036908: 0}     # X003 export 22 -> 0x060397D4 (message parameters cleared): sets r6/r7, reads none
 
 
 class Runner:

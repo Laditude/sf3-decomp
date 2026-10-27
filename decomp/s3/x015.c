@@ -33,13 +33,20 @@
 #define x003_export10 CALLF(0x06036878, u8 *, (void))                /* returns a sprite command (0: none) */
 #define x003_export11 CALLF(0x06036884, void, (s32, u8 *, s32, u8 *))
 #define x003_export29 CALLF(0x0603695C, s32, (u32))                 /* a message's width as laid out */
+#define x003_export6  CALLF(0x06036848, void, (u32))                 /* a window's text freed (reads r4 only) */
+#define x003_export24 CALLF(0x06036920, void, (void))                /* text style back to the default (no args) */
+#define x003_export16 CALLF(0x060368C0, s32, (u32, u32, s32, s32))   /* a string at (x, y) in a window */
+#define x003_export17 CALLF(0x060368CC, s32, (u32, u32, s32, s32))   /* a string at (x, y), another style */
+#define x003_export18 CALLF(0x060368D8, s32, (u32, u32, s32, s32))   /* a message at (x, y) in a window */
+#define x003_export19 CALLF(0x060368E4, s32, (u32, s32, u32, s32, s32)) /* a number, n digits, at (x, y) */
+#define x003_export20 CALLF(0x060368F0, s32, (s32, s32, u32, s32, s32)) /* a number, n digits, another style */
 
 /* X015's own functions not decompiled yet */
-#define x015_D940 CALLF(0x0609D940, void, (s32, s32))
+s32 x015_scene_start(s32 u0, s32 u1);
 #define x015_DF20 CALLF(0x0609DF20, void, (void))
 s32 x015_side_icons_redraw(s32 side);
 s32 x015_name_width(u32 unit, s32 side);
-#define x015_F3C0 CALLF(0x0609F3C0, void, (u32, s32, u32, s32))
+s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side);
 #define x015_E980 CALLF(0x0609E980, s32, (u32, u32, u32, u32, s32))
 s32 x015_unit_icons(u32 unit, s32 *out, s32 one);
 s32 x015_side_icons(s32 side);
@@ -78,7 +85,7 @@ ORIG(0x0609D890) void x015_test(void)
     *(s16 *)(s3_unit_record(0) + 0x10) = 0x12C;
     *(s16 *)(s3_unit_record(1) + hp) = 0x154;
     *(s16 *)(s3_unit_record(1) + 0x10) = 0x186;
-    x015_D940(0, 1);
+    x015_scene_start(0, 1);
     x015_open_side(0);
     x015_open_side(1);
     s1st_wait_frames(35);
@@ -264,8 +271,8 @@ ORIG(0x0609DD44) s32 x015_open_side(s32 side)
         if (!(X015_FF0C = x003_export3(w / 2 + 12, 0xD0, w, 22, 0))) return -1;
         x015_text_default(X015_FF0C, (s32 *)0x0609FF3C);
     }
-    if (side == 0 && X015_FF10) x015_F3C0(X015_FF10, X015_FC50, X015_FF08, 0);
-    if (side == 1 && X015_FF0C) x015_F3C0(X015_FF0C, X015_FC54, X015_FF00, 1);
+    if (side == 0 && X015_FF10) x015_side_text(X015_FF10, X015_FC50, X015_FF08, 0);
+    if (side == 1 && X015_FF0C) x015_side_text(X015_FF0C, X015_FC54, X015_FF00, 1);
     s1st_decompress(MEM32(0x06068120), 0x0609FEC0);
     if (side == 0 && X015_FF10 && x015_E980(X015_FF10, 0x0609FE70, 0x0609FEC0, X015_FF08, 0) == -1) return 0;
     if (side == 1 && X015_FF0C && x015_E980(X015_FF0C, 0x0609FEA0, 0x0609FEC0, X015_FF00, 2) == -1) return 0;
@@ -476,4 +483,84 @@ ORIG(0x0609E570) void x015_gauge_task(void)
     }
     if (G_TICK <= 15) G_TICK = G_TICK + 1;
     if (G_TICK > 15) G_HOLD = 0;
+}
+
+/* a side's window text: the window's text freed and the style reset, then for side 0 / 1 the name line (message
+ * 0x137 with the unit's name at (4, -2); its width + 16 kept); with the side's flag 0x0609FC4C / 0x0609FC4D at 0
+ * the level line (string 0x0609F3B4 at that width + 8, the level in 2 digits after it, 8 further for two-digit
+ * levels); with the flag at 1 the unit's record is fetched first and unused (kept). Then the string 0x0609F3B8 at
+ * width - 38 and the side's two values (0x0609FE90 / 0x0609FE92, side 1 0x0609FE9C / 0x0609FE9E) in 3 digits at
+ * width - 72 and width - 37, or the string 0x0609F3BC at width - 64 / - 29 for a value above 599. Returns the last
+ * text call's result. */
+ORIG(0x0609F3C0) s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side)
+{
+    s32 tw = 0, a = 0, b = 0;
+    x003_export6(w);
+    x003_export24();
+    if (side == 0 || side == 1) {
+        volatile u8 *flag = &MEM8(side == 0 ? 0x0609FC4C : 0x0609FC4D);
+        u32 who = side == 0 ? 0x0609FF08 : 0x0609FF00;
+        if (*flag == 1) {
+            s3_unit_record(MEM32(who));
+            x015_text_param(MEM32(who), 0);
+            tw = x003_export29(0x137) + 16;
+            x015_text_param(MEM32(who), 0);
+            x003_export18(0x137, w, 4, -2);
+        }
+        if (*flag == 0) {
+            x015_text_param(MEM32(who), 0);
+            tw = x003_export29(0x137) + 16;
+            x015_text_param(MEM32(who), 0);
+            x003_export18(0x137, w, 4, -2);
+        }
+        a = MEMS16(side == 0 ? 0x0609FE90 : 0x0609FE9C);
+        b = MEMS16(side == 0 ? 0x0609FE92 : 0x0609FE9E);
+        if (*flag == 0) {
+            s32 x;
+            x003_export16(0x0609F3B4, w, tw + 8, -2);
+            x = tw + (s3_unit_record(unit)[0x13] > 9 ? 20 : 12);
+            x003_export19(s3_unit_record(unit)[0x13], 2, w, x, -2);
+        }
+    }
+    x003_export17(0x0609F3B8, w, width - 38, 11);
+    if (a > 0x257) x003_export17(0x0609F3BC, w, width - 64, 11);
+    else x003_export20(a, 3, w, width - 72, 11);
+    if (b > 0x257) return x003_export17(0x0609F3BC, w, width - 29, 11);
+    return x003_export20(b, 3, w, width - 37, 11);
+}
+
+/* one side's HP for export 0: current and maximum (record +0x82, +0x10, each fetched with its own call) as words, the
+ * shown HP clamped to 0..max, the hundreds (capped at 5; not written for negative HP) */
+#define HP_SIDE(u, cur, max, shown, tier) do {                                  s32 t_;                                                                 cur = *(s16 *)(s3_unit_record(u) + 0x82);                               max = *(s16 *)(s3_unit_record(u) + 0x10);                               MEM16(shown) = cur;                                                     MEM16((shown) + 2) = max;                                               if ((s16)cur < 0) MEM16(shown) = 0;                                     if (MEMS16(shown) > (s16)max) MEM16(shown) = max;                       t_ = cur / 100;                                                         if (t_ >= 0) MEM8(tier) = t_ > 5 ? 5 : t_;                          } while (0)
+/* then the value kept below 100 (0 below 0, the rest from 100 to 599, 99 above), the maximum clamped to 0..99 and
+ * the value to the maximum */
+#define HP_CLAMP(cur, max) do {                                                 s32 v_;                                                                 if (cur < 0) cur = 0;                                                   v_ = cur;                                                               if ((u32)(v_ - 100) <= 0x1F3) cur = v_ - v_ / 100 * 100;                if (cur > 0x257) cur = 99;                                              if (max < 0) max = 0;                                                   if (max > 99) max = 99;                                                 if (cur > max) cur = max;                                           } while (0)
+
+/* export 0: a combat scene's HUD state for its two units (-1 leaves that side as it is): the side's handle cleared,
+ * the gauges' state reset, the units kept (0x0609FF08 / 0x0609FF00) with their enemy flags (0x0609FC4C / 0x0609FC4D),
+ * each side's HP (HP_SIDE: 0x0609FC20 / 0x0609FC28, words 0x0609FE90 / 0x0609FE92, hundreds 0x0609FE98; side 1
+ * 0x0609FC34 / 0x0609FC3C, 0x0609FE9C / 0x0609FE9E, 0x0609FE69), then both sides' values clamped (HP_CLAMP) and the
+ * gauges' shown and target values set to them. 0. */
+ORIG(0x0609D940) s32 x015_scene_start(s32 u0, s32 u1)
+{
+    if (u0 != -1) X015_FF10 = 0;
+    if (u1 != -1) X015_FF0C = 0;
+    G_SIDE = 0;
+    G_STATE = 0;
+    G_MOVE = 0;
+    G_DIR = 0;
+    if (u0 != -1) X015_FF08 = u0;
+    if (u1 != -1) X015_FF00 = u1;
+    X015_FF05 = 0;
+    if (u0 != -1) MEM8(0x0609FC4C) = x015_is_enemy_side(X015_FF08);
+    if (u1 != -1) MEM8(0x0609FC4D) = x015_is_enemy_side(X015_FF00);
+    if (u0 != -1) HP_SIDE(u0, MEMS32(0x0609FC20), MEMS32(0x0609FC28), 0x0609FE90, 0x0609FE98);
+    if (u1 != -1) HP_SIDE(u1, MEMS32(0x0609FC34), MEMS32(0x0609FC3C), 0x0609FE9C, 0x0609FE69);
+    HP_CLAMP(MEMS32(0x0609FC20), MEMS32(0x0609FC28));
+    HP_CLAMP(MEMS32(0x0609FC34), MEMS32(0x0609FC3C));
+    G_CUR0 = MEMS32(0x0609FC20);
+    G_CUR1 = MEMS32(0x0609FC34);
+    G_TGT0 = MEMS32(0x0609FC20);
+    G_TGT1 = MEMS32(0x0609FC34);
+    return 0;
 }
