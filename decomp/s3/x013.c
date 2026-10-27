@@ -11,6 +11,7 @@
  * 0x06080090 (12 bytes X048 reads), 0x060813CC (0x060813DC's debug text). */
 
 /* X002 */
+#define x002_flag          CALLF(0x0602A090, s32, (s32))        /* export 12: event flag n set */
 #define x002_members       CALLF(0x0602A0F0, s32, (s32, s16 *))  /* export 20: the force's ids by mode, -1 ended */
 #define x002_friend_points CALLF(0x0602A150, s32, (s32, s32))   /* export 28: friendship points of a pair */
 #define x002_friend_add    CALLF(0x0602A15C, void, (s32, s32, s32)) /* export 29: points of a pair changed by n */
@@ -26,9 +27,19 @@
 #define x002_skill_add     CALLF(0x0602A288, s32, (s32, s32))   /* export 54: weapon-skill points + n (at most 9999) */
 #define x002_weapon_skill  CALLF(0x0602A27C, u8 *, (s32))       /* export 53: the unit's skill entry (record +0x62, 4
                                                                    bytes each) for its weapon's type, added if missing */
+#define x002_item_remove   CALLF(0x0602A228, void, (s32, s32))  /* export 46: a unit's item n taken out (the rest move up) */
+#define x002_item_crack    CALLF(0x0602A234, void, (s32, s32))  /* export 47: a unit's carried item n marked broken
+                                                                   (0x4000) */
+#define x002_weapon_slot   CALLF(0x0602A300, s32, (s32))        /* export 64: which of the unit's weapon types (record
+                                                                   +0x5A..+0x5D) its weapon's is, 0-3; 0 for none */
+
+/* the battle file (X007's scene file at 0x0605DC00 on) */
+#define battle_land_effect CALLF(0x0605E1C8, s32, (s32, s32))  /* export slot 38: a unit's land effect % on a terrain
+                                                                   (battle 1: 0, 15 or 30 by movement type) */
 
 /* X012 (battle set-up and library) */
 #define x012_terrain       CALLF(0x06070084, s32, (u32, s32, s32)) /* export 11: (map 0x060B6000, x, z) -> terrain */
+#define x012_reach         CALLF(0x060700FC, s32, (s32, s32))   /* export 21: -1 when a can't reach b (the counter) */
 
 /* X003 (text and windows) */
 #define x003_text_params_reset CALLF(0x06036908, void, (void))  /* export 22: message parameters cleared */
@@ -40,20 +51,28 @@
 #define s1st_div         CALLF(0x06020E14, s32, (s32, s32))       /* signed a / b */
 #define s1st_sound       CALLF(0x060128E8, void, (s32))           /* queues a sound command */
 #define s1st_debug_print CALLF(0x060142E8, void, (u32, s32, s32)) /* (text, x, y); only in debug mode */
+#define s1st_debug_value CALLF(0x0601431C, void, (s32, s32, s32))  /* (value, x, y); only in debug mode */
+#define s1st_debug_number CALLF(0x06014354, void, (s32, s32, s32)) /* (signed value, x, y) in decimal; debug mode */
+#define s1st_wait_frames CALLF(0x060111C0, void, (s32))
 #define DEBUG_MODE       MEM8(0x06023A1E)
 
 /* X013's own functions defined further down */
 s32 x013_power_attack(s32 spell, s32 level, s32 caster, s32 target);
 s32 x013_power_heal(s32 spell, s32 level, s32 caster);
 s32 x013_in_reach(s32 a, s32 b, s32 n);
+void x013_pick_special(s32 mode);
+void x013_hit_roll(s32 x);
+void x013_damage_exp(void);
+s32 x013_special_side(s32 unused, s32 sp, s32 side);
+void x013_confuse(s32 x);
+s32 x013_cure_more(u8 *r);
+void x013_spell5_fx(void);
+void x013_spell19_fx(void);
+void x013_spell58_fx(void);
+s32 x013_ko(s32 unit);
+s32 x013_damage(s32 x);
 
 /* X013's own functions not decompiled yet */
-#define x013_exp_award    CALLF(0x06082710, void, (s32))                 /* (1 critical / 2 counter) (?) */
-#define x013_spell5_exp   CALLF(0x06081FA8, void, (void))                /* spell 5's EXP */
-#define x013_hit_roll     CALLF(0x06082F64, void, (s32))                 /* sets 0x06087EA2 on a miss (?) */
-#define x013_damage       CALLF(0x06082B2C, s32, (s32))                  /* a hit's damage */
-#define x013_ko           CALLF(0x0608009C, void, (s32))                 /* a unit down (X046 calls it too) */
-#define x013_cure_more    CALLF(0x06084B74, s32, (u8 *))                 /* Cure above level 1: (record) */
 
 /* unit record fields (ENGINE_NOTES "Unit records") */
 #define U_MAXHP(r)   (*(s16 *)((r) + 0x10))
@@ -98,11 +117,13 @@ s32 x013_in_reach(s32 a, s32 b, s32 n);
 #define ACT_CRIT     VAR8(0x06087EA0)     /* critical: x1.25 spell damage (ENGINE_NOTES); for attacks too (?) */
 #define ACT_COUNTER  VAR8(0x06087EA1)     /* the counter roll succeeded (0x06082DDC) */
 #define ACT_E90      VAR32S(0x06087E90)
-#define NO_BONUS     VAR16S(0x06087F3E)   /* non-zero: spell power without element and weapon bonuses (?) */
+#define NO_BONUS     VAR16S(0x06087F3E)   /* the item whose spell is used (0x06083F64; 0 for a cast): spell power
+                                            without element and weapon bonuses then */
 #define ACT_EA2      VAR8(0x06087EA2)
 #define ACT_EA4      VAR8(0x06087EA4)
 #define ACT_HITS     VAR16S(0x06087EB8)   /* targets hit so far; their ids from 0x06087EBA (s16 each) */
-#define ACT_F4C    VAR32(0x06087F4C)    /* pointer; +6 (s16) read by 0x0608249C, 0x06083D7C */
+#define ACT_F4C    VAR32(0x06087F4C)    /* the action (0x0605DC00): +0 kind, +2 spell or item slot, +4 level,
+                                          +6 number of targets, +8 the targets (s16 each) */
 
 /* the combat snapshot: *SNAP points to 120 entries of 24 bytes, {s16 unit, s16 HP after the action, ...} */
 #define SNAP MEM32(0x06086A0C)
@@ -533,11 +554,13 @@ ORIG(0x06082524) void x013_next_target(s32 x)
 
 /* called after every hit (0x060833D0, 0x06084750, 0x060853D8) and does nothing: S1's Titan barrier code has no S3
  * counterpart (ENGINE_NOTES "Titan"); SF3X hooks it as x013_after_hit */
+__attribute__((noipa))     /* empty: GCC would otherwise drop the calls to it, and SF3X hooks them */
 ORIG(0x06082584) void x013_after_hit(void)
 {
 }
 
 /* an effect handler that does nothing (0x0608687C's dispatch for some spells) */
+__attribute__((noipa))     /* empty: kept as a call (as above) */
 ORIG(0x060865D0) void x013_no_effect(void)
 {
 }
@@ -671,11 +694,11 @@ ORIG(0x06083570) void x013_mark_crit(void)
     if (ACT_CRIT && VAR16S(0x06087EB4) == 0) VAR16S(0x06087EB4) = 1;
 }
 
-/* 0x06082710 with 2 after a counter, else with 1 after a critical */
+/* the special shown: a counter's after a counter, else a critical's after a critical (0x06082710) */
 ORIG(0x06082858) void x013_award_extra(void)
 {
-    if (ACT_COUNTER) x013_exp_award(2);
-    else if (ACT_CRIT) x013_exp_award(1);
+    if (ACT_COUNTER) x013_pick_special(2);
+    else if (ACT_CRIT) x013_pick_special(1);
 }
 
 /* 0x06087EA2 set when the hit did no damage and the target's barrier isn't 7 */
@@ -1018,14 +1041,14 @@ ORIG(0x06084F74) void x013_status_52(void)
 }
 
 /* EXP for a spell (characters): the number of targets *(ACT_F4C + 6) + 2, 10 above 7, doubled unless the spell
- * row starts with 2; spell 5 its own way (0x06081FA8, then the jitter). None with NO_BONUS once 0x06087EA2 is set */
+ * row starts with 2; spell 5 as damage (0x06081FA8, then the jitter). None with NO_BONUS once 0x06087EA2 is set */
 ORIG(0x060821C8) void x013_spell_exp(void)
 {
     s32 n, e;
     if (!x013_is_character(ACT_ATTACKER)) return;
     if (NO_BONUS && ACT_EA2) return;
     if (ACT_SPELL == 5) {
-        x013_spell5_exp();
+        x013_damage_exp();
         x013_exp_jitter();
         return;
     }
@@ -1498,4 +1521,1400 @@ ORIG(0x0608687C) void x013_spell_other(void)
         ACT_HITS = n + 1;
         ((s16 *)0x06087EBA)[n] = ACT_TARGET;
     }
+}
+
+/* ---- batch 24 ---------------------------------------------------------------------------------------------- */
+
+/* the specials a unit has ready of the kinds in `mask` (table 0x06086D18, 4 bytes a special, byte 0 its kinds) into
+ * out (unless 0): a character's from its weapon type's three (record +0x38 + 3 x the slot), as many as its weapon-skill
+ * level, a monster's four (+0x38..+0x3B), then the one at +0xAE; returns how many */
+ORIG(0x060839D4) s32 x013_specials(s32 unit, s32 mask, s32 *out)
+{
+    u8 *r = s3_unit_record(unit);
+    s32 t[14], base, n, k, c = 0, sp;
+    if (unit > 59) {
+        base = 0;
+        n = 4;
+    } else {
+        base = (s16)(x002_weapon_slot(unit) * 3);
+        n = x002_weapon_skill(unit)[1];
+    }
+    for (k = 0; k <= n; k++) {                      /* the last one: +0xAE */
+        sp = k < n ? r[0x38 + base + k] : r[0xAE];
+        if (sp && (((const u8 *)0x06086D18)[sp * 4] & mask)) t[c++] = sp;
+    }
+    if (out)
+        for (k = 0; k < c; k++) out[k] = t[k];
+    return c;
+}
+
+/* ---- batch 25 ---------------------------------------------------------------------------------------------- */
+
+/* debug prints of the target's +0x9A (twice), class and +0x9A high nibble; with that nibble 15 (and, with flag 0x129,
+ * a 20-frame wait) the specials of `list` (n of them) that are in the zero-ended list 0x060871C8 are taken out;
+ * returns how many are left (n when the nibble isn't 15) */
+ORIG(0x06082624) s32 x013_drop_specials(s32 *list, s32 n)
+{
+    s32 i, k = 0;
+    s1st_debug_value((s8)U_BARRIER(s3_unit_record(ACT_TARGET)), 15, 15);
+    s1st_debug_number((s8)U_BARRIER(s3_unit_record(ACT_TARGET)), 15, 16);
+    s1st_debug_number(U_CLASS(s3_unit_record(ACT_TARGET)), 15, 13);
+    s1st_debug_number(x013_9A_high(ACT_TARGET), 15, 18);
+    if (x013_9A_high(ACT_TARGET) != 15) return n;
+    if (x002_flag(0x129)) s1st_wait_frames(20);
+    for (i = 0; i < n; i++)                         /* (the original copies the list first: same result) */
+        if (!x013_in_list(list[i], (const u8 *)0x060871C8)) list[k++] = list[i];
+    return k;
+}
+
+/* the special a critical (mode 1, into 0x06087EB4) or a counter (mode 2, 0x06087EB6) is shown with: with 0x06087F40
+ * set and that roll made, 0x06087F44 / 0x06087F46; else one of the attacker's ready specials of that kind
+ * (0x060839D4, less those 0x06082624 takes out), the later ones likelier (of 2: 40, 60 %; of 3: 30, 30, 40 %; of 4:
+ * 20, 20, 25, 35 %); with none (or more than 4) 1 for a critical, 15 when berserk (record +0xA8), and 2 for a
+ * counter */
+ORIG(0x06082710) void x013_pick_special(s32 mode)
+{
+    s32 t[14], n = x013_specials(ACT_ATTACKER, mode, t), roll, v;
+    if (VAR8(0x06087F40)) {
+        if (mode == 1 && ACT_CRIT) { VAR16S(0x06087EB4) = VAR16S(0x06087F44); return; }
+        if (mode == 2 && ACT_COUNTER) { VAR16S(0x06087EB6) = VAR16S(0x06087F46); return; }
+    }
+    if (s3_unit_record(ACT_ATTACKER)[0xA8] && mode == 1 && n == 0) {
+        VAR16S(0x06087EB4) = 15;
+        return;
+    }
+    n = x013_drop_specials(t, n);
+    roll = s1st_random(100);
+    if (n == 1) v = t[0];
+    else if (n == 2) v = roll > 59 ? t[0] : t[1];
+    else if (n == 3) v = roll <= 39 ? t[2] : roll <= 69 ? t[1] : t[0];
+    else if (n == 4) v = roll <= 34 ? t[3] : roll <= 59 ? t[2] : roll <= 79 ? t[1] : t[0];
+    else if (mode != 1) v = 2;
+    else v = s3_unit_record(ACT_ATTACKER)[0xA8] ? 15 : 1;
+    if (mode == 1) VAR16S(0x06087EB4) = v;
+    else VAR16S(0x06087EB6) = v;
+}
+
+/* ---- batch 26 ---------------------------------------------------------------------------------------------- */
+
+/* a class list a kind 5-8 equipment bonus counts against (zero-ended) */
+#define BONUS_LIST(k) ((const u8 *)((k) == 5 ? 0x06086C98 : (k) == 6 ? 0x06086CB8 : (k) == 7 ? 0x06086CDC : 0x06086CF8))
+
+/* the best bonus a's equipment has against b, from the two equipped items' {kind, value} pairs (item bytes 10-13,
+ * 0x060816E0): kind 1, 2, 3 counts against a unit whose items have a pair of kind 3, 1, 2, kind 4 against movement
+ * types 5 and 6 (fliers), kinds 5-8 against a monster (id above 127) whose class is in BONUS_LIST; 0 for none, -1
+ * when either has no record (no switch conversion: GCC would make BONUS_LIST a table in .rodata) */
+__attribute__((optimize("no-tree-switch-conversion")))
+ORIG(0x06081754) s32 x013_equip_bonus(s32 a, s32 b)
+{
+    u8 ea[8], eb[8], *rb;
+    const u8 *l;
+    s32 best = 0, i, j, k, hit;
+    if (!s3_unit_record(a)) return -1;
+    rb = s3_unit_record(b);
+    if (!rb) return -1;
+    x013_equip_bytes(a, ea);
+    x013_equip_bytes(b, eb);
+    for (i = 0; i <= 3; i++) {
+        k = ea[i * 2];
+        if (!k) continue;
+        hit = 0;
+        if (k <= 3) {
+            for (j = 0; j <= 3; j++)
+                if (eb[j * 2] == (k == 1 ? 3 : k - 1)) hit = 1;
+        } else if (k == 4) {
+            hit = (u8)(rb[0x51] - 5) <= 1;
+        } else if (b > 127 && k <= 8) {
+            for (l = BONUS_LIST(k); *l; l++)
+                if (*l == U_CLASS(rb)) { hit = 1; break; }
+        }
+        if (hit && ea[i * 2 + 1] > best) best = ea[i * 2 + 1];
+    }
+    return best;
+}
+
+/* an attack's critical roll (ACT_CRIT): always when the attacker is berserk (record +0xA8); never on a target with
+ * record +0x46 == 1, or by an enemy without a critical special; else a roll under a chance by its number of ready
+ * critical specials (0x060871DC: 3, 20, 30, 40, 50 %, at most 4) + its record +0xAA, +20 when its equipment has a
+ * bonus against the target, -20 the other way round, + its support of type 2, - the target's of type 8, at most 100 */
+ORIG(0x06082CE4) void x013_crit_roll(void)
+{
+    s32 t[16], n, c;
+    if (!s3_unit_record(ACT_ATTACKER)[0xA8]) {
+        if (s3_unit_record(ACT_TARGET)[0x46] == 1) return;
+        n = (s16)x013_specials(ACT_ATTACKER, 1, t);
+        if (x013_team(ACT_ATTACKER) == 1 && n == 0) return;
+        if (n > 4) n = 4;
+        c = ((const s8 *)0x060871DC)[n] + (s8)s3_unit_record(ACT_ATTACKER)[0xAA];
+        if (x013_equip_bonus(ACT_ATTACKER, ACT_TARGET)) c += 20;
+        if (x013_equip_bonus(ACT_TARGET, ACT_ATTACKER)) c -= 20;
+        c += x013_support_bonus(ACT_ATTACKER, 2);
+        c -= x013_support_bonus(ACT_TARGET, 8);
+        if (c > 100) c = 100;
+        if (s1st_random(100) >= c) return;
+    }
+    ACT_CRIT = 1;
+}
+
+/* ---- batch 27 ---------------------------------------------------------------------------------------------- */
+
+/* export 1: an attack's base damage: the attacker's attack (+0x85) + its support of type 1, less the target's defence
+ * and its supports of types 7 and 14, at least 0, x (10 - land effect / 15) / 10 (the battle file's slot 38 for the
+ * target's terrain), at least 1, + the attacker's equipment bonus against the target (kept in 0x06087EAB too). The
+ * height modifier (0x06081928) is worked out and not used */
+ORIG(0x06081E0C) s32 x013_attack_damage(s32 a, s32 b)
+{
+    u8 *rb = s3_unit_record(b);
+    s32 at = s3_unit_record(a)[0x85], df, m, bonus, d;
+    at += x013_support_bonus(a, 1);
+    x013_height_hit(a, b);
+    df = U_DEFENSE(rb);
+    df += x013_support_bonus(b, 7);
+    df += x013_support_bonus(b, 14);
+    m = 10 - (s16)((s16)battle_land_effect((s16)b, (s16)x012_terrain(0x060B6000, U_MAPX(rb), U_MAPZ(rb))) / 15);
+    bonus = x013_equip_bonus(a, b);
+    VAR8(0x06087EAB) = bonus;
+    d = at - df;
+    if (d < 0) d = 0;
+    d = d * m / 10;
+    if (d <= 0) d = 1;
+    return d + bonus;
+}
+
+/* a special's damage (x 0: the critical's special 0x06087EB4, else the counter's 0x06087EB6), from its row of
+ * 0x06086D18 (4 signed bytes): byte 1 100: byte 3 less the target's resistance to element byte 2 (+ its support of
+ * type 11, within -100..100), in percent; else a value peaked at byte 2 between bytes 1 and 3 (two rolls of 0-7: up
+ * to 7 from byte 1 toward byte 2, above that from byte 2 toward byte 3); then + 30 % of the target's defence for the
+ * specials of list 0x060871C0 (0x0608288C) */
+ORIG(0x060829F0) s32 x013_special_damage(s32 x)
+{
+    s32 id = x ? VAR16S(0x06087EB6) : VAR16S(0x06087EB4);
+    const s8 *t = (const s8 *)0x06086D18 + id * 4;
+    s32 lo = t[1], mid = t[2], hi = t[3], v, r;
+    if (lo == 100) {
+        r = U_RESIST(s3_unit_record(ACT_TARGET), mid);
+        r = (s16)(r + x013_support_bonus(ACT_TARGET, 11));
+        if (r > 100) r = 100;
+        if (r < -100) r = -100;
+        v = (s16)(100 - r) * hi / 100;
+    } else {
+        r = s1st_random(8);
+        r = (s8)(r + s1st_random(8));
+        if (r > 7) v = (hi - mid) * (r - 7) / 7 + mid;
+        else v = (mid - lo) * r / 7 + lo;
+    }
+    return (s16)((s16)v + x013_defence_pierce(id));
+}
+
+/* a heal's amount (ACT_AMOUNT): the spell's power (export 2) +- up to 15 % of it (two rolls), or in full for power
+ * 0xFF (max HP; max MP for spell 23); then at most what the target is missing: HP for spells 17, 18, 22, 43, 51, 70,
+ * MP for 23, and 0 for any other spell (ENGINE_NOTES "Spell effects keyed by id") */
+__attribute__((optimize("no-bit-tests")))
+ORIG(0x06084804) void x013_heal_amount(void)
+{
+    u8 *r = s3_unit_record(ACT_TARGET);
+    s32 p = x013_spell_power(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET), cap = 0, sp, a;
+    if (p == 0xFF) {
+        if (ACT_SPELL == 23) ACT_AMOUNT = U_MAXMP(r);
+        else ACT_AMOUNT = U_MAXHP(r);
+    } else {
+        a = s1st_random(p * 15);
+        ACT_AMOUNT = p + a / 100 - s1st_random(p * 15) / 100;
+    }
+    sp = ACT_SPELL;
+    if (sp == 23) cap = U_MAXMP(r) - U_MP(r);
+    else if (sp == 22 || (u16)(sp - 17) <= 1 || sp == 70 || sp == 43 || sp == 51) cap = U_MAXHP(r) - U_HP(r);
+    if (ACT_AMOUNT > cap) ACT_AMOUNT = cap;
+}
+
+/* the healing spells (0x06083D7C's dispatch for spell row byte 1 == 2; SF3X hooks it): for each target (skipping
+ * units with record +0x45 bit 1) the amount; message 0x8D1 when it is 0, else the target on the hit list and the
+ * HP-change messages; the healing EXP each time. With anyone healed the EXP is kept within 10..20 for a healer class
+ * (and 0x06087E90 in hundreds, 1..3), else within 1..5 (0x06087E90 cleared) */
+ORIG(0x06084A38) void x013_spell_heal(void)
+{
+    s32 i, n;
+    for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
+        x013_next_target(i);
+        if (s3_unit_record(ACT_TARGET)[0x45] & 2) continue;
+        x013_heal_amount();
+        ACT_EA2 = 0;
+        x013_mark_no_damage();
+        if (ACT_EA2) {
+            x013_say_8D1b();
+        } else {
+            n = ACT_HITS;
+            ACT_HITS = n + 1;
+            ((s16 *)0x06087EBA)[n] = ACT_TARGET;
+            x013_hp_message();
+        }
+        x013_heal_exp();
+    }
+    if (!ACT_HITS) return;
+    if (x013_is_healer_class((s8)U_CLASS(s3_unit_record(ACT_ATTACKER)))) {
+        if (ACT_EXP <= 9) ACT_EXP = 10;
+        if (ACT_EXP > 20) ACT_EXP = 20;
+        x013_e90_hundreds();
+    } else {
+        if (ACT_EXP <= 0) ACT_EXP = 1;
+        if (ACT_EXP > 5) ACT_EXP = 5;
+        ACT_E90 = 0;
+    }
+}
+
+/* the status spells (0x06083D7C's dispatch for spell row byte 1 == 1; SF3X hooks it): for each target (skipping
+ * units with record +0x45 bit 1) the spell's effect by id: 5, 19, 58 their own (0x06085280, 0x06085010,
+ * 0x06085850), 7 / 8 status 53 up / down, 10 and 11 statuses 51, 52, 12 status 57, 13 0x06085458, 14 status 54, 15
+ * status 60 (those four with 0), 20 and 24 Cure, 42 status 63 (0x06085D88); then message 0x8D1 when it had no
+ * effect (0x06087EA2), else the target on the hit list; at the end the spell's EXP and 0x06087E90 */
+__attribute__((optimize("no-jump-tables")))
+ORIG(0x06085A18) void x013_spell_status(void)
+{
+    s32 i, sp, n;
+    for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
+        x013_next_target(i);
+        if (s3_unit_record(ACT_TARGET)[0x45] & 2) continue;
+        sp = ACT_SPELL;
+        if (sp == 5) x013_spell5_fx();
+        else if (sp == 7) x013_status_53_up();
+        else if (sp == 8) x013_status_53();
+        else if (sp == 10) x013_status_51();
+        else if (sp == 11) x013_status_52();
+        else if (sp == 12) x013_status_57(0);
+        else if (sp == 13) x013_confuse(0);
+        else if (sp == 14) x013_status_54(0);
+        else if (sp == 15) x013_status_60(0);
+        else if (sp == 19) x013_spell19_fx();
+        else if (sp == 20 || sp == 24) x013_cure();
+        else if (sp == 42) x013_say_8F2();
+        else if (sp == 58) x013_spell58_fx();
+        if (ACT_EA2) {
+            x013_cmd2(36, ACT_TARGET);
+            x013_cmd31(0x8D1);
+            continue;
+        }
+        n = ACT_HITS;
+        ACT_HITS = n + 1;
+        ((s16 *)0x06087EBA)[n] = ACT_TARGET;
+    }
+    x013_spell_exp();
+    x013_set_E90();
+}
+
+/* ---- batch 28: an attack's rolls ---------------------------------------------------------------------------- */
+
+/* the counter roll (ACT_COUNTER; ENGINE_NOTES "The counter roll"): none when the target's record +0x46 is 1, it has
+ * no weapon, both are on the party's side, after a critical or a sure hit, when it can't reach the attacker (X012
+ * export 21) or the attacker's +0x4C is 14, or (off the party's side) it has no counter special; else a roll under
+ * a chance by its number of counter specials (0x060871E4: 3, 20, 30, 40, 50 %, at most 4) + its +0xAB, +20 when its
+ * equipment has a bonus against the attacker, -20 the other way round, +20 with a counter support (type 10), at
+ * most 100. Debug: 0x06087F40 set and 0x06087F41 3 or 4 counter at once (after a frame), 0x06087F46 always */
+ORIG(0x06082DDC) void x013_counter_roll(void)
+{
+    s32 t[16], team, n, c;
+    if (VAR8(0x06087F40) && (u8)(VAR8(0x06087F41) - 3) <= 1) {
+        ACT_COUNTER = 1;
+        s1st_wait_frames(1);
+        return;
+    }
+    ACT_COUNTER = 0;
+    team = (s16)x013_team(ACT_TARGET);
+    if (s3_unit_record(ACT_TARGET)[0x46] == 1) return;
+    if (!U_WEAPON(s3_unit_record(ACT_TARGET))) return;
+    if (!team && !x013_team(ACT_ATTACKER)) return;
+    if (ACT_CRIT || x013_sure_hit()) return;
+    if ((s16)x012_reach((s16)ACT_TARGET, (s16)ACT_ATTACKER) == -1) return;
+    if (U_4C(s3_unit_record(ACT_ATTACKER)) == 14) return;
+    n = (s16)x013_specials(ACT_TARGET, 2, t);
+    if (team && !n) return;
+    if (n > 4) n = 4;
+    c = ((const s8 *)0x060871E4)[n] + (s8)s3_unit_record(ACT_TARGET)[0xAB];
+    if (x013_equip_bonus(ACT_TARGET, ACT_ATTACKER)) c += 20;
+    if (x013_equip_bonus(ACT_ATTACKER, ACT_TARGET)) c -= 20;
+    if (x013_support_bonus(ACT_TARGET, 10)) c += 20;
+    if (c > 100) c = 100;
+    if (s1st_random(100) < c) ACT_COUNTER = 1;
+    if (VAR16S(0x06087F46)) ACT_COUNTER = 1;
+}
+
+/* 1 in n from a level (1..4) by the table 16, 8, 6, 4 read from the end: 0 for none */
+#define ONE_IN(lv, a, b, c, d) ((lv) == 4 ? (d) : (lv) == 3 ? (c) : (lv) == 2 ? (b) : (lv) == 1 ? (a) : 0)
+
+/* an attack's hit roll (x 0 the attack, else the counter: the roles swapped); a miss sets 0x06087EA2. No miss on a
+ * target with record +0x46 == 1, a defender asleep (+0x9E) or paralysed (+0xA2), after a critical or a counter.
+ * An attacker with +0xA0 or +0x9F misses at 75 %; a defender of movement type 6 makes a non-flier miss at 25 % (and
+ * nothing else is rolled); else a miss at 1 in 32, and at 1 in 16, 8, 6, 4 by a character defender's dodge support
+ * (type 9) level 1-4, and at 1 in 16, 8, 6 when the defender stands 1-3 height classes above (0x060819D4).
+ * Debug: 0x06087F41 2 or 4 makes one miss */
+__attribute__((optimize("no-tree-switch-conversion")))
+ORIG(0x06082F64) void x013_hit_roll(s32 x)
+{
+    u8 *ra, *rd;
+    s32 att, def, n;
+    if (VAR8(0x06087F41) == 2 || VAR8(0x06087F41) == 4) {
+        ACT_EA2 = 1;
+        VAR8(0x06087F41) = 0;
+        return;
+    }
+    if (s3_unit_record(ACT_TARGET)[0x46] == 1) return;
+    if (x) { att = ACT_TARGET; def = ACT_ATTACKER; }
+    else { att = ACT_ATTACKER; def = ACT_TARGET; }
+    ra = s3_unit_record(att);
+    rd = s3_unit_record(def);
+    if (rd[0x9E] || rd[0xA2] || ACT_CRIT || ACT_COUNTER) return;
+    if (ra[0xA0] || ra[0x9F]) {
+        if (s1st_random(100) <= 74) ACT_EA2 = 1;
+        return;
+    }
+    if (U_MOVETYPE(rd) == 6) {
+        if ((u8)(ra[0x51] - 5) > 1 && s1st_random(100) <= 24) ACT_EA2 = 1;
+        return;
+    }
+    if (x013_is_character(def)) {
+        n = x013_best_partner(def, 9);
+        n = ONE_IN(n, 16, 8, 6, 4);
+        if (n && s1st_random(n) == 0) ACT_EA2 = 1;
+    }
+    n = x013_height_class(att, def);
+    n = ONE_IN(n, 16, 8, 6, 0);
+    if (n && s1st_random(n) == 0) ACT_EA2 = 1;
+    if (s1st_random(32) == 0) ACT_EA2 = 1;
+}
+
+/* a hit's damage (x 0 the attack, else the counter): export 1's base damage, when a special other than 2 is shown
+ * at least a tenth of the target's max HP (that at most 10); +- up to 15 % (two rolls); + the special's damage
+ * (0x060829F0). The target's barrier: 2 halves it, 3 leaves 1 HP, 7 makes it 0 and 6 makes it 1 (the special's
+ * damage and death then 0). The special's instant death (0x06082920) takes the HP instead, setting 0x06087EA5 /
+ * 0x06087EA6 (attack / counter) unless it is special 17. Kept for the scene: the special's damage (0x06087EAC /
+ * EAD), the damage (0x06087EB0 / EB2) and the equipment bonus (0x06087EAB into EAE / EAF) */
+ORIG(0x06082B2C) s32 x013_damage(s32 x)
+{
+    u8 *rt = s3_unit_record(ACT_TARGET);
+    s32 b = x013_barrier(ACT_TARGET), sid, cap, d, sd, r, a, death;
+    sid = x ? VAR16S(0x06087EB6) : VAR16S(0x06087EB4);
+    cap = (s16)(U_MAXHP(rt) / 10);
+    if (cap > 10) cap = 10;
+    d = (s16)x013_attack_damage(ACT_ATTACKER, ACT_TARGET);
+    if (sid && sid != 2 && d < cap) d = cap;
+    sd = (s16)x013_special_damage(x);
+    r = d * 15 / 100;
+    a = s1st_random(r);
+    d = (s16)(d + a - s1st_random(r));
+    d = (s16)(d + sd);
+    death = x013_death_damage(sid, d);
+    if (b == 2) d = (s16)(d / 2);
+    if (d >= U_HP(rt) - 1 && b == 3) d = (s16)(U_HP(rt) - 1);
+    if (b == 7) { sd = 0; death = 0; d = 0; }
+    if (b == 6) { d = 1; sd = 0; death = 0; }
+    if (death) {
+        d = (s16)death;
+        if (sid != 17) VAR8(x ? 0x06087EA6 : 0x06087EA5) = 1;
+    }
+    if (!x) {
+        VAR8(0x06087EAC) = sd;
+        VAR16S(0x06087EB0) = d;
+        VAR8(0x06087EAE) = VAR8(0x06087EAB);
+    } else {
+        VAR8(0x06087EAD) = sd;
+        VAR16S(0x06087EB2) = d;
+        VAR8(0x06087EAF) = VAR8(0x06087EAB);
+    }
+    return d;
+}
+
+/* ---- batch 29: an attack ------------------------------------------------------------------------------------- */
+
+/* X014 (the combat scenes, resident in battle) */
+#define x014_miss_kind     CALLF(0x060883C0, s32, (s32))        /* export 80: the kind of a unit's miss message (0-2) */
+#define X014_FX_WORD       (*(s16 *)MEM32(0x06088588))          /* the special effect X014 shows (through its pointer) */
+#define X014_MISS          (*(u8 *)MEM32(0x06088504))           /* X014's miss flag (through its pointer) */
+
+/* EXP for damage (characters; none when the target's snapshot HP is still its record's: no damage): by the
+ * attacker's level (+10 for a class above 31, +20 more above 71) less the target's (likewise for a character), + 2,
+ * within 0..7, a value from 50, 40, 30, 20, 15, 10, 5, 0; the damage x that over the target's max HP, + the value
+ * again when the target is down; 5 for a target with record +0x46 == 1 */
+ORIG(0x06081FA8) void x013_damage_exp(void)
+{
+    u8 *ra = s3_unit_record(ACT_ATTACKER), *rt = s3_unit_record(ACT_TARGET);
+    s16 t[8];
+    s32 la, lt, d, v, x;
+    t[0] = 50; t[1] = 40; t[2] = 30; t[3] = 20; t[4] = 15; t[5] = 10; t[6] = 5; t[7] = 0;
+    if (!x013_is_character(ACT_ATTACKER)) return;
+    if (SNAP_HP(x013_snap_find(ACT_TARGET)) == U_HP(s3_unit_record(ACT_TARGET))) return;
+    la = ra[0x13];
+    lt = rt[0x13];
+    if (U_CLASS(ra) > 31) la = (s16)(la + 10);
+    if (U_CLASS(ra) > 71) la = (s16)(la + 20);
+    if ((s32)ACT_TARGET <= 59) {
+        if (U_CLASS(rt) > 31) lt = (s16)(lt + 10);
+        if (U_CLASS(rt) > 71) lt = (s16)(lt + 20);
+    }
+    d = (s16)(la - lt + 2);
+    if (d < 0) d = 0;
+    if (d > 7) d = 7;
+    v = t[d];
+    x = (s16)s1st_div(ACT_AMOUNT * v, U_MAXHP(rt));
+    if (!SNAP_HP(x013_snap_find(ACT_TARGET))) x = (s16)(x + v);
+    if (s3_unit_record(ACT_TARGET)[0x46] == 1) x = 5;
+    ACT_EXP += x;
+}
+
+/* an attack's commands in the combat script: the specials shown on both sides (0x06083AAC), the critical special's
+ * effect code (0x06087E7E, and X014's unless -1), X014's miss flag cleared. Damage to the target (or its barrier 7):
+ * command 27 (damage, counter damage, special) and the messages 0x8BE about each side hurt (the target's unless
+ * 0x06087EA5); a special of list 0x0608711C hurts the attacker too (its special damage: 0x8D7, command 40); then
+ * the after-hit call. No damage: a counter's command 27 and messages (0x8A3 about the target, 0x8BE about the
+ * attacker), else a miss (X014's flag set, command 27 with zeros, message 0x8D6 for 0x06087F50 == 96, else 0x8CF +
+ * X014 export 80's kind for the target, 2 as 0), without the after-hit call. Then command 32 */
+ORIG(0x06083204) void x013_attack_script(void)
+{
+    s32 b = x013_barrier(ACT_TARGET), fx, k;
+    x013_special_side(ACT_ATTACKER, VAR16S(0x06087EB4), 0);
+    x013_special_side(ACT_TARGET, VAR16S(0x06087EB6), 1);
+    fx = x013_special_fx((u16)VAR16S(0x06087EB4));
+    VAR16S(0x06087E7E) = fx;
+    if ((s16)fx != -1) X014_FX_WORD = fx;
+    X014_MISS = 0;
+    if (b != 7 && !VAR16S(0x06087EB0)) {
+        if (VAR16S(0x06087EB2) > 0) {
+            x013_cmd4(27, 0, VAR16S(0x06087EB2), VAR16S(0x06087EB6));
+            x013_cmd2(36, ACT_TARGET);
+            x013_cmd30(0x8A3);
+            x013_cmd4(36, ACT_ATTACKER, 34, VAR16S(0x06087EB2));
+            x013_cmd30(0x8BE);
+        } else {
+            X014_MISS = 1;
+            x013_cmd4(27, 0, 0, 0);
+            if (VAR16S(0x06087F50) == 96) {
+                x013_cmd2(36, ACT_ATTACKER);
+                k = 0x8D6;
+            } else {
+                k = x014_miss_kind(ACT_TARGET);
+                x013_cmd2(36, ACT_TARGET);
+                if (k == 2) k = 0;
+                k += 0x8CF;
+            }
+            x013_cmd30(k);
+        }
+    } else {
+        if (VAR16S(0x06087EB4) > 0) {
+            x013_cmd4(27, VAR16S(0x06087EB0), 0, VAR16S(0x06087EB4));
+            if (!VAR8(0x06087EA5)) {
+                x013_cmd4(36, ACT_TARGET, 34, VAR16S(0x06087EB0));
+                x013_cmd30(0x8BE);
+            }
+            if (x013_in_list(VAR16S(0x06087EB4), (const u8 *)0x0608711C)) {
+                x013_cmd4(36, ACT_ATTACKER, 34, (s8)VAR8(0x06087EAC));
+                x013_cmd31(0x8D7);
+                x013_cmd3(40, ACT_ATTACKER, (s8)VAR8(0x06087EAC));
+            }
+        } else if (VAR16S(0x06087EB2) > 0) {
+            x013_cmd4(27, VAR16S(0x06087EB0), VAR16S(0x06087EB2), VAR16S(0x06087EB6));
+            x013_cmd4(36, ACT_TARGET, 34, VAR16S(0x06087EB0));
+            x013_cmd30(0x8BE);
+            x013_cmd4(36, ACT_ATTACKER, 34, VAR16S(0x06087EB2));
+            x013_cmd30(0x8BE);
+        } else {
+            x013_cmd4(27, VAR16S(0x06087EB0), 0, 0);
+            x013_cmd4(36, ACT_TARGET, 34, VAR16S(0x06087EB0));
+            x013_cmd30(0x8BE);
+        }
+        x013_after_hit();
+    }
+    x013_cmd1(32);
+}
+
+/* a special's status effect on the target after an attack (not when the target is down in the snapshot or has
+ * barrier 7), by the special's list: 0x06087160 status 53 down, 0x06087158 status 54, 0x06087188 / 0x0608719C
+ * Confuse at level 1 / 0, 0x060871AC status 57 (0x06087EA2 cleared after it), 0x0608716C status 58, special 9
+ * status 59 (1), 0x060871B4 status 59 (5), 0x06087180 status 60, 0x060871BC status 63, 0x06087150 status 64 (the
+ * last three only while the snapshot's byte 20 / 23 / 10 is 0). The specials of 0x0608711C set 0x06087EA7 first */
+ORIG(0x06083590) void x013_special_status(void)
+{
+    s32 sid = VAR16S(0x06087EB4);
+    if (x013_in_list(sid, (const u8 *)0x0608711C)) VAR8(0x06087EA7) = 1;
+    if (!SNAP_HP(x013_snap_find(ACT_TARGET))) return;
+    if (x013_barrier(ACT_TARGET) == 7) return;
+    if (x013_in_list(sid, (const u8 *)0x06087160)) x013_status_53();
+    else if (x013_in_list(sid, (const u8 *)0x06087158)) x013_status_54(1);
+    else if (x013_in_list(sid, (const u8 *)0x06087188)) { ACT_LEVEL = 1; x013_confuse(1); }
+    else if (x013_in_list(sid, (const u8 *)0x0608719C)) { ACT_LEVEL = 0; x013_confuse(1); }
+    else if (x013_in_list(sid, (const u8 *)0x060871AC)) { x013_status_57(1); ACT_EA2 = 0; }
+    else if (x013_in_list(sid, (const u8 *)0x0608716C)) x013_status_58();
+    else if (sid == 9) x013_status_59(0);
+    else if (x013_in_list(sid, (const u8 *)0x060871B4)) x013_status_59(1);
+    else if (x013_in_list(sid, (const u8 *)0x06087180)) {
+        if (!SNAP_B(x013_snap_find(ACT_TARGET), 20)) x013_status_60(1);
+    } else if (x013_in_list(sid, (const u8 *)0x060871BC)) {
+        if (!SNAP_B(x013_snap_find(ACT_TARGET), 23)) x013_say_8F2();
+    } else if (x013_in_list(sid, (const u8 *)0x06087150)) {
+        if (!SNAP_B(x013_snap_find(ACT_TARGET), 10)) x013_status_64(1);
+    }
+}
+
+/* an attack by `unit` on the action's first target (*(ACT_F4C + 8)). A target that can't be attacked (record +0x45
+ * bit 1): command 27 with zeros (0x06087F50 = 48). Else the critical and counter rolls, the hit (0x06083934), EXP
+ * for the damage and its jitter, and, unless missed, the damage points; a counter (the target still standing) with
+ * the roles swapped, EXP and points for a character; then the script, the special's status effect, each side down
+ * at 0 HP, and at 1 in 4 (0x06083198) a quarter of the damage back to the attacker (message 0x8C1). No tail calls:
+ * each copied the epilogue, and the slot is 436 bytes */
+__attribute__((optimize("no-optimize-sibling-calls")))
+ORIG(0x06083780) void x013_attack(s32 unit)
+{
+    ACT_CRIT = 0;
+    ACT_ATTACKER = unit;
+    ACT_TARGET = *(s16 *)(ACT_F4C + 8);
+    if (s3_unit_record(ACT_TARGET)[0x45] & 2) {
+        VAR16S(0x06087F50) = 48;
+        x013_cmd4(27, 0, 0, 0);
+        return;
+    }
+    x013_crit_roll();
+    x013_counter_roll();
+    x013_attack_hit(0);
+    x013_damage_exp();
+    x013_exp_jitter();
+    if (!ACT_EA2) {
+        x013_damage_points();
+        x013_e90_hundreds5();
+    }
+    if (SNAP_HP(x013_snap_find(ACT_TARGET)) > 0 && ACT_COUNTER) {
+        ACT_TARGET = unit;
+        ACT_ATTACKER = *(s16 *)(ACT_F4C + 8);
+        x013_attack_hit(1);
+        if (x013_is_character(ACT_ATTACKER)) {
+            x013_damage_exp();
+            x013_exp_jitter();
+            x013_damage_points();
+            x013_e90_hundreds5();
+        }
+    }
+    ACT_ATTACKER = unit;
+    ACT_TARGET = *(s16 *)(ACT_F4C + 8);
+    x013_attack_script();
+    ACT_EA4 = 0;
+    x013_special_status();
+    x013_unit_down(ACT_ATTACKER);
+    x013_unit_down(ACT_TARGET);
+    if (x013_roll_quarter()) {
+        ACT_AMOUNT = ACT_AMOUNT / 4;
+        SNAP_HP(x013_snap_find(ACT_ATTACKER)) -= ACT_AMOUNT;
+        x013_say_8C1();
+        ACT_EA4 = 0;
+        x013_unit_down(ACT_ATTACKER);
+    }
+}
+
+/* ---- batch 30 ---------------------------------------------------------------------------------------------- */
+
+/* the special a side shows (0x06083204: the critical's on side 0, the counter's on side 1): where the attacker's
+ * specials hold it, returned: its position in a weapon's three (the 12 slots from record +0x38: 0-2), 3 for +0xAE,
+ * else -1 (always for ids 0-2); and the scene's code for it into 0x06087F50 (side 0) or 0x06087E7C (side 1): 0x80,
+ * 0x90, 0xA0, 0xF0 by that; with none 96 when the target's class is 86, 106 or 164 and flag 0x135 is set, when
+ * 0x06087F48 is set or when X012 export 21 (attacker, target) is above 1, else 112 for special 2 and 48. The first
+ * argument isn't read. Debug: with 0x06087F40 and flag 0x128 the counter's and the critical's specials become
+ * 0x06087F46 / 0x06087F44 */
+__attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
+ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
+{
+    u8 *ra = s3_unit_record(ACT_ATTACKER), *rt = s3_unit_record(ACT_TARGET);
+    s16 *dst;
+    s32 k = -1, i, c;
+    if (VAR8(0x06087F40)) {
+        if (x002_flag(0x128) && ACT_COUNTER) VAR16S(0x06087EB6) = sp = VAR16S(0x06087F46);
+        if (x002_flag(0x128) && ACT_CRIT) VAR16S(0x06087EB4) = sp = VAR16S(0x06087F44);
+    }
+    dst = side == 1 ? (s16 *)0x06087E7C : (s16 *)0x06087F50;
+    if (sp > 2) {
+        for (i = 0; i <= 11; i++)
+            if (ra[0x38 + i] == sp) { k = i % 3; break; }
+        if (k == -1 && ra[0xAE] == sp) k = 3;
+    }
+    if (k == 0) *dst = 0x80;
+    else if (k == 1) *dst = 0x90;
+    else if (k == 2) *dst = 0xA0;
+    else if (k == 3) *dst = 0xF0;
+    else {
+        c = U_CLASS(rt);
+        if (c == 86 || c == 106 || c == 164) *dst = x002_flag(0x135) ? 96 : 48;
+        else if (VAR16S(0x06087F48)) *dst = 96;
+        else if ((s16)x012_reach((s16)ACT_ATTACKER, (s16)ACT_TARGET) > 1) *dst = 96;
+        else *dst = sp == 2 ? 112 : 48;
+    }
+    return k;
+}
+
+/* ---- batch 31 ---------------------------------------------------------------------------------------------- */
+
+/* a luck table's {chance, amount} row for a luck level: *0x0608725C (row 0), *0x06087264 (row 2) */
+#define LUCK_ROW(row, ll) ((const s8 *)MEM32(0x0608725C + (row) * 4) + (ll) * 2)
+
+/* the Confuse family (spell 13; specials through 0x06083590): by the target's luck level in the table of the cast
+ * level (*0x06087264 at level 1, else *0x0608725C): with x 0 or a chance of 0, a roll of 1-100 above the chance
+ * resists (0x06087EA2). A resisted level-1 cast with an amount still works as level 0 (the level is set to 0) when
+ * the roll is under level 0's chance. Then the snapshot stack (byte 15 at level 1, else 16) + the amount, within 0..5,
+ * as command 55 / 56 (target, value), 36 (target) and message 0x8E9 / 0x8EA (SF3X build 52 makes the level test
+ * "above 0" for levels 3-4) */
+ORIG(0x06085458) void x013_confuse(s32 x)
+{
+    s32 roll = 0, ll, row, c, a, v;
+    ACT_EA2 = 0;
+    ll = x013_luck_level();
+    row = ACT_LEVEL == 1 ? 2 : 0;
+    c = LUCK_ROW(row, ll)[0];
+    a = LUCK_ROW(row, ll)[1];
+    if (x == 0 || c == 0) {
+        roll = s1st_random(100) + 1;
+        if (roll > c) ACT_EA2 = 1;
+    }
+    if (ACT_EA2 && ACT_LEVEL == 1 && a && roll < LUCK_ROW(0, ll)[0]) {
+        ACT_EA2 = 0;
+        ACT_LEVEL = 0;
+        row = 0;
+    }
+    if (ACT_EA2) return;
+    a = LUCK_ROW(row, ll)[1];
+    if (ACT_LEVEL == 1) {
+        v = SNAP_B(x013_snap_find(ACT_TARGET), 15) + a;
+        if (v > 5) v = 5;
+        if (v < 0) v = 0;
+        x013_cmd3(55, ACT_TARGET, v);
+        x013_cmd2(36, ACT_TARGET);
+        x013_cmd31(0x8E9);
+    } else {
+        v = SNAP_B(x013_snap_find(ACT_TARGET), 16) + a;
+        if (v > 5) v = 5;
+        if (v < 0) v = 0;
+        x013_cmd3(56, ACT_TARGET, v);
+        x013_cmd2(36, ACT_TARGET);
+        x013_cmd31(0x8EA);
+    }
+}
+
+/* ---- batch 32: the attack spells ----------------------------------------------------------------------------- */
+
+/* a spell's damage to the target (ACT_AMOUNT; ENGINE_NOTES "Spell damage per target"): its power (export 2; x 1.25
+ * after a critical) +- up to 15 % (two rolls), divided among the targets for the split spells (0x06083D44). Orb (44)
+ * takes a class-70 target's whole HP (giving it barrier 1) and clears a barrier of 1-7 (command 36, message 0x8E3);
+ * Shining (9) adds the caster's MP; barrier 2 halves it, 6 makes it 1, 3 leaves 1 HP */
+ORIG(0x0608418C) void x013_spell_damage(void)
+{
+    u8 *rt = s3_unit_record(ACT_TARGET);
+    s32 n = *(s16 *)(ACT_F4C + 6), p, r, a, b, hp;
+    p = x013_spell_power(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET);
+    if (ACT_CRIT) p = p * 125 / 100;
+    r = p * 15 / 100;
+    a = s1st_random(r);
+    ACT_AMOUNT = p + a - s1st_random(r);
+    if (x013_split_spell(ACT_SPELL)) ACT_AMOUNT = s1st_div(ACT_AMOUNT, n);
+    if (ACT_SPELL == 44) {
+        if (U_CLASS(rt) == 70) {
+            ACT_AMOUNT = U_HP(rt);
+            U_BARRIER(rt) = 1;
+        }
+        b = (s8)U_BARRIER(rt);
+        if ((b & 15) && (b & 15) <= 7) {
+            U_BARRIER(rt) = b & 0xF0;
+            x013_cmd2(36, ACT_TARGET);
+            x013_cmd31(0x8E3);
+        }
+    }
+    if (ACT_SPELL == 9) ACT_AMOUNT += U_MP(s3_unit_record(ACT_ATTACKER));
+    b = x013_barrier(ACT_TARGET);
+    if (b == 2) ACT_AMOUNT = ACT_AMOUNT / 2;
+    else if (b == 6) ACT_AMOUNT = 1;
+    hp = U_HP(rt);
+    if (ACT_AMOUNT >= hp && b == 3) ACT_AMOUNT = hp - 1;
+}
+
+/* a spell's hit on the target (after its damage; SF3X's spell_hit wraps it): command 33; then Orb (44) on class 70
+ * command 23 (0x8C6, 0) only; Drain (16) at level 0 the damage at most the target's HP, commands 23 (0x8D8, damage)
+ * and 40 (the caster healed by it), at level 1 at most its MP, commands 28 (0x8DA), 2 (0x20F) and 41 (the caster's MP
+ * up by it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message
+ * 0x8F3, command 64), Acid Breath (36) status 53 down, Panic (48) Confuse at level 1, Black Breath (57) at level 0 */
+ORIG(0x0608443C) void x013_spell_hit(void)
+{
+    u8 *rt = s3_unit_record(ACT_TARGET);
+    x013_cmd1(33);
+    if (ACT_SPELL == 44 && U_CLASS(s3_unit_record(ACT_TARGET)) == 70) {
+        x013_cmd3(23, 0x8C6, 0);
+        return;
+    }
+    if (ACT_SPELL == 16) {
+        if (ACT_LEVEL == 0) {
+            if (ACT_AMOUNT > U_HP(rt)) ACT_AMOUNT = U_HP(rt);
+            x013_cmd3(23, 0x8D8, ACT_AMOUNT);
+            x013_cmd3(40, ACT_ATTACKER, ACT_AMOUNT);
+            return;
+        }
+        if (ACT_LEVEL == 1) {
+            if (ACT_AMOUNT > U_MP(rt)) ACT_AMOUNT = U_MP(rt);
+            x013_cmd3(28, 0x8DA, ACT_AMOUNT);
+            x013_cmd2(2, 0x20F);
+            x013_cmd3(41, ACT_ATTACKER, ACT_AMOUNT);
+            return;
+        }
+    }
+    x013_cmd3(23, 0x8BE, ACT_AMOUNT);
+    if (ACT_SPELL == 68) {
+        x013_cmd2(36, ACT_TARGET);
+        x013_cmd31(0x8F3);
+        x013_cmd3(64, ACT_TARGET, 1);
+    }
+    if (ACT_SPELL == 36) x013_status_53();
+    if (ACT_SPELL == 48) { ACT_LEVEL = 1; x013_confuse(0); }
+    if (ACT_SPELL == 57) { ACT_LEVEL = 0; x013_confuse(0); }
+}
+
+/* the attack spells (0x06083D7C's dispatch for spell row byte 1 == 0; SF3X hooks it): the spell's critical roll;
+ * for each target: one that can't be hit (record +0x45 bit 1) gets command 23 (0x8BE, 0); else its damage, none
+ * (0x06087EA2) for Drain at level 1 (MP) on a target without MP, else halved where that applies, marked when 0
+ * (unless barrier 7), 0 for barrier 7, taken off the snapshot HP; then message 0x8D1 when it had no effect, else the
+ * hit, the hit list and the target down (0x060845AC) or not (0x0608009C, the after-hit call); EXP and points for the
+ * damage each time, the EXP jitter and the points in hundreds once anyone was hit. The barrier is also read once
+ * before each target's test, for nothing */
+ORIG(0x06084650) void x013_spell_attack(void)
+{
+    s32 i, b, n;
+    u8 *r;
+    ACT_CRIT = 0;
+    x013_roll_crit_spell();
+    for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
+        x013_next_target(i);
+        r = s3_unit_record(ACT_TARGET);
+        x013_barrier(ACT_TARGET);
+        if (r[0x45] & 2) {
+            x013_cmd3(23, 0x8BE, 0);
+            continue;
+        }
+        x013_spell_damage();
+        if (ACT_SPELL == 16 && ACT_LEVEL == 1 && !U_MP(r)) {
+            ACT_EA2 = 1;
+            ACT_AMOUNT = 0;
+        } else {
+            x013_halve_damage();
+            b = x013_barrier(ACT_TARGET);
+            ACT_EA2 = 0;
+            x013_mark_no_damage_b();
+            if (b == 7) ACT_AMOUNT = 0;
+            x013_snap_hp_add(ACT_TARGET, -ACT_AMOUNT);
+        }
+        if (ACT_EA2) {
+            x013_say_8D1();
+        } else {
+            x013_spell_hit();
+            n = ACT_HITS;
+            ACT_HITS = n + 1;
+            ((s16 *)0x06087EBA)[n] = ACT_TARGET;
+            ACT_EA4 = 0;
+            x013_mark_if_down();
+            if (ACT_EA4) {
+                x013_target_down();
+            } else {
+                x013_ko(ACT_TARGET);
+                x013_after_hit();
+            }
+        }
+        x013_damage_exp();
+        x013_damage_points();
+    }
+    if (ACT_HITS) {
+        x013_exp_jitter();
+        x013_e90_hundreds5();
+    }
+}
+
+/* ---- batch 33: status-spell effects ------------------------------------------------------------------------- */
+
+/* Cure above level 1 (0x060851B8, with the target's record): every status the record holds is cleared: +0x9E..+0xA4
+ * by commands 54-60 with 0 (messages 0x8F9-0x8FF) and +0xA8 by command 63 (message 0x903), each with command 36
+ * (the target); returns whether there was any */
+ORIG(0x06084B74) s32 x013_cure_more(u8 *r)
+{
+    s32 any = 0, k;
+    for (k = 0; k <= 7; k++) {
+        if (!r[k < 7 ? 0x9E + k : 0xA8]) continue;
+        any = 1;
+        x013_cmd3(k < 7 ? 54 + k : 63, ACT_TARGET, 0);
+        x013_cmd2(36, ACT_TARGET);
+        x013_cmd31(k < 7 ? 0x8F9 + k : 0x903);
+    }
+    return any;
+}
+
+/* spell 19's effect (regeneration): status command 62 (record +0xA7, the turns) at the snapshot's byte 22 + 4, within
+ * 0..5 (command 36, message 0x8F1); record +0xAC (HP a turn) = 5 + two rolls of 0-74 over 100, so 5 (the spell's power
+ * is worked out and not used); half of it at once, at most the HP missing in the snapshot (command 40, command 36 with
+ * the amount, message 0x8C7) */
+ORIG(0x06085010) void x013_spell19_fx(void)
+{
+    s32 v, a, n, miss, h;
+    u8 *rt;
+    v = SNAP_B(x013_snap_find(ACT_TARGET), 22) + 4;
+    if (v > 5) v = 5;
+    if (v < 0) v = 0;
+    x013_spell_power(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET);
+    a = s1st_random(75);
+    n = a / 100 + 5 - s1st_random(75) / 100;
+    x013_cmd3(62, ACT_TARGET, v);
+    x013_cmd2(36, ACT_TARGET);
+    x013_cmd31(0x8F1);
+    s3_unit_record(ACT_TARGET)[0xAC] = n;
+    rt = s3_unit_record(ACT_TARGET);
+    miss = U_MAXHP(rt) - SNAP_HP(x013_snap_find(ACT_TARGET));
+    if (!n || !miss) return;
+    h = n / 2;
+    if (h > miss) h = miss;
+    SNAP_HP(x013_snap_find(ACT_TARGET)) += h;
+    x013_cmd3(40, ACT_TARGET, h);
+    x013_cmd4(36, ACT_TARGET, 34, h);
+    x013_cmd30(0x8C7);
+}
+
+/* spell 5's effect: a roll of 1-100 by the target's luck level in the death table (*0x06087268) not above the
+ * chance takes its whole HP, else the attack formula's damage (0x06081AD8) +- up to 15 %; halved where that applies;
+ * barrier 7 makes it 0, 2 halves it, 3 leaves 1 HP; off the snapshot HP. Down: command 23 (0x8C2, damage), command 26
+ * (1, 36, target), message 0x8BD, 0x06087EA4 and 0x06087EA5 set; else command 23 (0x8BE, damage) and the after-hit
+ * call; then 0x0608009C */
+ORIG(0x06085280) void x013_spell5_fx(void)
+{
+    u8 *rt = s3_unit_record(ACT_TARGET);
+    s32 c = ((const s8 *)MEM32(0x06087268))[x013_luck_level() * 2], p, a, b, hp;
+    if (s1st_random(100) + 1 > c) {
+        p = x013_power_attack(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET);
+        a = s1st_random(p * 15);
+        ACT_AMOUNT = p + a / 100 - s1st_random(p * 15) / 100;
+    } else {
+        ACT_AMOUNT = U_HP(rt);
+    }
+    b = x013_barrier(ACT_TARGET);
+    x013_halve_damage();
+    if (b == 7) ACT_AMOUNT = 0;
+    else if (b == 2) ACT_AMOUNT = ACT_AMOUNT / 2;
+    hp = U_HP(rt);
+    if (ACT_AMOUNT >= hp && b == 3) ACT_AMOUNT = hp - 1;
+    x013_snap_hp_add(ACT_TARGET, -ACT_AMOUNT);
+    if (!SNAP_HP(x013_snap_find(ACT_TARGET))) {
+        x013_cmd3(23, 0x8C2, ACT_AMOUNT);
+        ACT_EA4 = 1;
+        x013_cmd4(26, 1, 36, ACT_TARGET);
+        x013_cmd31(0x8BD);
+        VAR8(0x06087EA5) = 1;
+    } else {
+        x013_cmd3(23, 0x8BE, ACT_AMOUNT);
+        x013_after_hit();
+    }
+    x013_ko(ACT_TARGET);
+}
+
+/* spell 58's effect: on another unit the attack formula's damage +- up to 15 % (command 23 (0x8BE, damage), off the
+ * snapshot HP; down: command 26 (1) and nothing more); then (or cast on itself) the stacks of statuses 52 and 53 up
+ * (snapshot bytes 12, 13; messages 0x8E5, 0x8E6) */
+ORIG(0x06085850) void x013_spell58_fx(void)
+{
+    s32 p, a;
+    if (ACT_ATTACKER != ACT_TARGET) {
+        p = x013_power_attack(ACT_SPELL, ACT_LEVEL, ACT_ATTACKER, ACT_TARGET);
+        a = s1st_random(p * 15);
+        ACT_AMOUNT = p + a / 100 - s1st_random(p * 15) / 100;
+        x013_cmd3(23, 0x8BE, ACT_AMOUNT);
+        x013_snap_hp_add(ACT_TARGET, -ACT_AMOUNT);
+        if (!SNAP_HP(x013_snap_find(ACT_TARGET))) {
+            x013_cmd2(26, 1);
+            return;
+        }
+    }
+    STATUS_STACK(12, 52, 0x8E5);
+    STATUS_STACK(13, 53, 0x8E6);
+}
+
+/* ---- batch 34 ---------------------------------------------------------------------------------------------- */
+
+#define DROP_PTR VAR32(0x06087E70)      /* the items given up this action: a write pointer, s16 each */
+#define DROP_N   VAR16S(0x06086A10)     /* how many */
+
+/* a unit's items given up when it is hit or down (X046 calls it too), only when the attacker is a character (or, in
+ * battle 103 (game state +0x18), of class 181). A container (record +0x4C 14) with items (+0x30, 4 x s16, 9 bits
+ * the id): hit but standing (snapshot HP below its HP) its first item, down all of them, each into the list (X002
+ * export 46 taking it out); then command 36 (unit) and message 0x8C3, or for class 108 command 38 (the item) and
+ * 0x91E; returns 1. Any other unit, down: 0x06087F3C counted; unless the attacker is AI-controlled (+0x96 == 1),
+ * something was given up already this action, or it carries nothing (+0x4A 0 or -1): at 1 in
+ * 0x06086A12[+0x4C - the attacker's support of type 6] its +0x4A item; commands 36 (the attacker for a unit with
+ * +0x46 == 1, else the unit) and 38 (item), message 0x923 / 0x91E. Returns 0 then */
+ORIG(0x0608009C) s32 x013_ko(s32 unit)
+{
+    s32 ret = 0, i = x013_snap_find(unit), k, item = 0;
+    u8 *r = s3_unit_record(unit);
+    s16 *p;
+    if (!x013_is_character(ACT_ATTACKER)) {
+        if (*(s16 *)(MEM32(0x0602A054) + 24) != 103) return 0;
+        if (U_CLASS(s3_unit_record(ACT_ATTACKER)) != 181) return 0;
+    }
+    if (U_4C(r) == 14) {
+        if (!*(s16 *)(r + 0x30)) return 0;
+        if (SNAP_HP(i) > 0) {
+            if (SNAP_HP(i) >= U_HP(r)) return 0;
+            p = (s16 *)DROP_PTR;
+            DROP_PTR = (u32)(p + 1);
+            *p = item = *(s16 *)(r + 0x30) & 0x1FF;
+            DROP_N++;
+            x002_item_remove(unit, 0);
+            ret = 1;
+        } else {
+            VAR16S(0x06087F3C)++;
+            for (k = 0; k <= 3; k++) {
+                if (!(*(s16 *)(r + 0x30) & 0x1FF)) continue;
+                p = (s16 *)DROP_PTR;
+                DROP_PTR = (u32)(p + 1);
+                *p = item = *(s16 *)(r + 0x30) & 0x1FF;
+                DROP_N++;
+                ret = 1;
+                x002_item_remove(unit, 0);
+            }
+            if (!ret) return 0;
+        }
+        x013_cmd2(36, unit);
+        if (U_CLASS(r) == 108) {
+            x013_cmd2(38, item);
+            x013_cmd31(0x91E);
+        } else {
+            x013_cmd31(0x8C3);
+        }
+        return ret;
+    }
+    if (SNAP_HP(i) > 0) return 0;
+    VAR16S(0x06087F3C)++;
+    if (s3_unit_record(ACT_ATTACKER)[0x96] == 1) return 0;
+    item = *(s16 *)(r + 0x4A);
+    if (item == -1 || item == 0) return 0;
+    if (DROP_N) return 0;
+    if (s1st_random(((s16 *)0x06086A12)[U_4C(r) - x013_support_bonus(ACT_ATTACKER, 6)])) return 0;
+    p = (s16 *)DROP_PTR;
+    DROP_PTR = (u32)(p + 1);
+    *p = *(s16 *)(r + 0x4A);
+    DROP_N++;
+    x002_item_remove(unit, 0);
+    if (s3_unit_record(unit)[0x46] == 1) {
+        x013_cmd2(36, ACT_ATTACKER);
+        x013_cmd2(38, *(s16 *)(r + 0x4A));
+        x013_cmd31(0x923);
+    } else {
+        x013_cmd2(36, unit);
+        x013_cmd2(38, *(s16 *)(r + 0x4A));
+        x013_cmd31(0x91E);
+    }
+    return 0;
+}
+
+/* ---- batch 35 ---------------------------------------------------------------------------------------------- */
+
+/* friendship after an action: a healing spell gives the caster +1 point with each unit it healed; any other action,
+ * for each enemy hit, +1 (+2 when it went down) with the living unit that hit that enemy last (record +0xAF, which
+ * then becomes the attacker); only while their level is below 4, each followed by the Soulmate roll. The characters
+ * whose level with the attacker rose go into out as {id, level} pairs, then -1 (just -1 for an attacker above 60).
+ * The attacker's record is fetched once for nothing */
+ORIG(0x060860EC) void x013_friend_gain(s32 *out)
+{
+    s32 before[61], after[61], i, j, t, n, sp, k;
+    if ((s32)ACT_ATTACKER > 60) {
+        *out = -1;
+        return;
+    }
+    x013_friend_levels(ACT_ATTACKER, before);
+    s3_unit_record(ACT_ATTACKER);
+    k = *(s16 *)ACT_F4C;
+    sp = k > 3 || k < 1 ? -1 : ACT_SPELL;
+    if (sp != -1 && (x002_spell((s16)sp)[1] & 15) == 2) {
+        for (i = 0; i < ACT_HITS; i++) {
+            j = ((s16 *)0x06087EBA)[i];
+            if (j == 0xFF || x013_friend_level(ACT_ATTACKER, j) > 3) continue;
+            x002_friend_add(ACT_ATTACKER, j, 1);
+            x013_soulmate_roll(ACT_ATTACKER, j);
+        }
+    } else {
+        for (i = 0; i < ACT_HITS; i++) {
+            t = ((s16 *)0x06087EBA)[i];
+            if (!x013_team(t)) continue;
+            j = s3_unit_record(t)[0xAF];
+            s3_unit_record(t)[0xAF] = ACT_ATTACKER;
+            if (j == 0xFF) continue;
+            n = SNAP_HP(x013_snap_find(t)) ? 1 : 2;
+            if (!U_HP(s3_unit_record(j))) continue;
+            if (x013_friend_level(ACT_ATTACKER, j) > 3) continue;
+            x002_friend_add(ACT_ATTACKER, j, n);
+            x013_soulmate_roll(ACT_ATTACKER, j);
+        }
+    }
+    x013_friend_levels(ACT_ATTACKER, after);
+    for (i = 0; i <= 59; i++)
+        if (after[i] > before[i]) {
+            *out++ = i;
+            *out++ = after[i];
+        }
+    *out = -1;
+}
+
+/* export 4: a unit's turn starts: HP and MP regeneration, poison; its statuses counted toward 0 (0x06080EAC, each
+ * with its wear-off message and recovery row): +0x9B, +0x9C (messages 0x906, 0x907, row 0), +0x9D either way (0x908
+ * down from above, row 0; 0x909 up from below, row 1), +0x9E (0x90A; message 0x91A while still asleep), +0x9F, +0xA0,
+ * +0xA1, +0xA4, +0xA8, +0xA9 (0x90B-0x90D, 0x910, 0x914, 0x915, row 1); then its stats recomputed */
+ORIG(0x06080F20) void x013_turn_start(s32 unit)
+{
+    u8 *r = s3_unit_record(unit);
+    s8 v;
+    x013_hp_regen(unit);
+    x013_mp_regen(unit);
+    x013_poison_tick(unit);
+    r[0x9B] = x013_status_tick(unit, (s8)r[0x9B], 51, 0x906, 0);
+    r[0x9C] = x013_status_tick(unit, (s8)r[0x9C], 52, 0x907, 0);
+    v = r[0x9D];
+    if (v > 0) r[0x9D] = x013_status_tick(unit, v, 53, 0x908, 0);
+    else if (v < 0) r[0x9D] = x013_status_tick(unit, v, 53, 0x909, 1);
+    r[0x9E] = v = x013_status_tick(unit, (s8)r[0x9E], 54, 0x90A, 1);
+    if (v > 0) {
+        x003_text_param(unit, 1);
+        x003_say(0x91A, 0xA0, 0x98, 1);
+    }
+    r[0x9F] = x013_status_tick(unit, (s8)r[0x9F], 55, 0x90B, 1);
+    r[0xA0] = x013_status_tick(unit, (s8)r[0xA0], 56, 0x90C, 1);
+    r[0xA1] = x013_status_tick(unit, (s8)r[0xA1], 57, 0x90D, 1);
+    r[0xA4] = x013_status_tick(unit, (s8)r[0xA4], 60, 0x910, 1);
+    r[0xA8] = x013_status_tick(unit, (s8)r[0xA8], 63, 0x914, 1);
+    r[0xA9] = x013_status_tick(unit, (s8)r[0xA9], 64, 0x915, 1);
+    x002_recompute(unit);
+}
+
+/* the handler of a spell's kind (spell row byte 1 & 15: 0 attack, 1 status, 2 heal, else other) */
+#define SPELL_HANDLER() do {                                                  \
+        s32 k_ = x002_spell(ACT_SPELL)[1] & 15;                               \
+        if (k_ == 0) x013_spell_attack();                                     \
+        else if (k_ == 1) x013_spell_status();                                \
+        else if (k_ == 2) x013_spell_heal();                                  \
+        else x013_spell_other();                                              \
+    } while (0)
+
+/* a spell cast by `unit` (the action: +2 spell, +4 level from 1, +6 targets, +8 the first): Fake Charm (59) becomes a
+ * random summon, Blessing (70) on a target of a side other than 0 and 8 becomes 73; the effect code; the MP cost (the
+ * level's byte 2; Shining (9) all the caster's MP). Unless 0x06087F40 (debug): too little MP gives message 0x8D2 and
+ * nothing more; else command 41 (the cost off), and a silenced caster (record +0xA1, read from the record of the unit
+ * whose id is the caster's snapshot index: an S3 slip) message 0x8D3 and nothing more. Then X014's effect word, the
+ * cast message, command 22, the handler of the spell's kind (no targets: command 0 (80)) and command 12 */
+ORIG(0x06083D7C) void x013_cast(s32 unit)
+{
+    ACT_ATTACKER = unit;
+    ACT_TARGET = *(s16 *)(ACT_F4C + 8);
+    ACT_SPELL = *(s16 *)(ACT_F4C + 2);
+    ACT_LEVEL = *(s16 *)(ACT_F4C + 4) - 1;
+    if (ACT_SPELL == 59) ACT_SPELL = x013_random_summon();
+    if (ACT_SPELL == 70 && U_SIDE(s3_unit_record(ACT_TARGET)) && U_SIDE(s3_unit_record(ACT_TARGET)) != 8)
+        ACT_SPELL = 73;
+    VAR16S(0x06087E7E) = x013_spell_fx();
+    VAR16S(0x06087E88) = x002_spell(ACT_SPELL)[ACT_LEVEL * 4 + 6];
+    if (ACT_SPELL == 9) VAR16S(0x06087E88) = U_MP(s3_unit_record(ACT_ATTACKER));
+    s1st_wait_frames(1);
+    if (!VAR8(0x06087F40)) {
+        if (U_MP(s3_unit_record(ACT_ATTACKER)) < VAR16S(0x06087E88)) {
+            x013_cmd31(0x8D2);
+            return;
+        }
+        x013_cmd3(41, ACT_ATTACKER, -VAR16S(0x06087E88));
+        if (s3_unit_record(x013_snap_find(ACT_ATTACKER))[0xA1]) {
+            x013_say_8D3();
+            return;
+        }
+    }
+    if (VAR16S(0x06087E7E)) X014_FX_WORD = VAR16S(0x06087E7E);
+    x013_cast_message();
+    x013_cmd1(22);
+    if (!*(s16 *)(ACT_F4C + 6)) x013_cmd2(0, 80);
+    else SPELL_HANDLER();
+    x013_cmd1(12);
+}
+
+/* X014 */
+#define x014_fx_is_38      CALLF(0x060883FC, s32, (s32))        /* export 85: an effect code's animation slot is 38 */
+
+/* an item (or a weapon's spell) used by `unit` (the action: +0 kind, +2 the item's slot): the item into 0x06087F3E
+ * (kind 2 a carried item, record +0x30; kind 3 equipment, +0x2C, 9 bits; slot -1 none (0); with 0x06087F40 == 1 the
+ * slot word is the item itself; another kind leaves it as it was) gives the spell and level (item row bytes 22, 23);
+ * Fake Charm (59) becomes a random summon at level 2; the effect code (and X014's; 0x06087F50 = 64 when its animation
+ * slot isn't 38); commands 38 (item, 39, 0x89F) and 24; the handler of the spell's kind; then by the item's byte 3:
+ * bit 4 it is used up (X002 export 46) when it hit anyone, else bit 2 it breaks at 20 % (a carried item through X002
+ * export 47, equipment by bit 0x4000 here; command 38 (item), message 0x8A9); command 12 */
+ORIG(0x06083F64) void x013_use_item(s32 unit)
+{
+    s32 slot = *(s16 *)(ACT_F4C + 2), fx;
+    u8 *r = s3_unit_record(unit), *row;
+    if (VAR8(0x06087F40) == 1) NO_BONUS = *(s16 *)(ACT_F4C + 2);
+    else if (*(s16 *)(ACT_F4C + 2) == -1) NO_BONUS = 0;
+    else if (*(s16 *)ACT_F4C == 2) NO_BONUS = *(s16 *)(r + 0x30 + slot * 2);
+    else if (*(s16 *)ACT_F4C == 3) NO_BONUS = *(s16 *)(r + 0x2C + slot * 2) & 0x1FF;
+    row = x002_item(NO_BONUS);
+    ACT_SPELL = row[22];
+    ACT_LEVEL = row[23] - 1;
+    if (ACT_SPELL == 59) {
+        ACT_SPELL = x013_random_summon();
+        ACT_LEVEL = 1;
+    }
+    fx = x013_spell_fx();
+    VAR16S(0x06087E7E) = fx;
+    if ((s16)fx) X014_FX_WORD = fx;
+    if (VAR16S(0x06087E7E) && !x014_fx_is_38(VAR16S(0x06087E7E))) VAR16S(0x06087F50) = 64;
+    x013_cmd4(38, NO_BONUS, 39, 0x89F);
+    x013_cmd1(24);
+    SPELL_HANDLER();
+    if (row[3] & 4) {
+        if (ACT_HITS) x002_item_remove(ACT_ATTACKER, slot);
+    } else if ((row[3] & 2) && s1st_random(100) <= 19) {
+        if (*(s16 *)ACT_F4C == 2) x002_item_crack(ACT_ATTACKER, slot);
+        else *(s16 *)(s3_unit_record(ACT_ATTACKER) + 0x2C + slot * 2) |= 0x4000;
+        x013_cmd2(38, NO_BONUS);
+        x013_cmd31(0x8A9);
+    }
+    x013_cmd1(12);
+}
+
+/* ---- batch 36: an action, start to end ----------------------------------------------------------------------- */
+
+/* the combat snapshot (export 0, at an action's start): the action's variables cleared (EXP, points, gold, rolls,
+ * specials and their damage, the debug words 0x06087F40-0x06087F48, X014's copies), the drop list started at X002's
+ * buffer (*0x0602A360) and the command script at 0x060C8000; X014's flag 0x06088510 set for a target of class 86, 106
+ * or 164 with flag 0x135, else for one the attacker reaches from beyond 1 (X012 export 21; or 0x06087F48); then for
+ * every unit with a record (characters 0-59, monsters 0x80-0xBB) an entry of 24 bytes: id, HP, MP, the regeneration
+ * rates, its statuses (record +0x9B..+0xA9); a unit of class 145, 162, 166, 185 or 187 (164 while flag 0 is clear)
+ * gets barrier high nibble 15 (0x06082624). The force list (X002 export 20, mode 3) is fetched for nothing */
+__attribute__((optimize("no-bit-tests")))
+ORIG(0x0608030C) void x013_snapshot(void)
+{
+    s16 ids[72];
+    s32 k, unit, c;
+    u8 *r, *e;
+    x002_members(3, ids);
+    DROP_N = 0;
+    DROP_PTR = MEM32(0x0602A360);
+    SCRIPT_PTR = 0x060C8000;
+    VAR16S(0x06087E8C) = 0;
+    ACT_EXP = 0;
+    ACT_E90 = 0;
+    VAR16S(0x06087F3C) = 0;
+    ACT_CRIT = 0;
+    ACT_COUNTER = 0;
+    VAR8(0x06087EA3) = 0;
+    ACT_EA4 = 0;
+    VAR8(0x06087EA5) = 0;
+    VAR8(0x06087EA6) = 0;
+    VAR8(0x06087EA7) = 0;
+    VAR8(0x06087EA8) = 0;
+    VAR8(0x06087EAB) = 0;
+    VAR8(0x06087EAC) = 0;
+    VAR8(0x06087EAD) = 0;
+    VAR8(0x06087EAE) = 0;
+    VAR8(0x06087EAF) = 0;
+    VAR16S(0x06087EB0) = 0;
+    VAR16S(0x06087EB2) = 0;
+    VAR16S(0x06087EB4) = 0;
+    VAR16S(0x06087EB6) = 0;
+    ACT_HITS = 0;
+    NO_BONUS = 0;
+    VAR8(0x06087F40) = 0;
+    VAR8(0x06087F41) = 0;
+    VAR16S(0x06087F44) = 0;
+    VAR16S(0x06087F46) = 0;
+    VAR16S(0x06087F48) = 0;
+    *(s16 *)MEM32(0x060885DC) = 0;
+    *(s16 *)MEM32(0x060885D0) = 0;
+    *(s16 *)MEM32(0x060885C4) = 0;
+    *(s16 *)MEM32(0x060884C8) = 0;
+    *(s16 *)MEM32(0x060884BC) = 0;
+    *(s16 *)MEM32(0x060884B0) = 0;
+    *(s16 *)MEM32(0x060885B8) = 0;
+    *(s16 *)MEM32(0x060885AC) = 0;
+    if (ACT_TARGET != (u32)-1) {
+        r = s3_unit_record(ACT_TARGET);
+        *(u8 *)MEM32(0x06088510) = 0;
+        c = U_CLASS(r);
+        if (c == 86 || c == 106 || c == 164) {
+            if (x002_flag(0x135)) *(u8 *)MEM32(0x06088510) = 1;
+        } else if (VAR16S(0x06087F48) || x012_reach(ACT_ATTACKER, ACT_TARGET) > 1) {
+            *(u8 *)MEM32(0x06088510) = 1;
+        }
+    }
+    VAR16S(0x06087E7C) = 0;
+    VAR16S(0x06087F50) = 0;
+    for (k = 0; k <= 119; k++) {
+        e = (u8 *)(SNAP + k * 24);
+        *(s16 *)e = -1;
+        unit = k > 59 ? k + 68 : k;
+        r = s3_unit_record(unit);
+        if (!r) continue;
+        *(s16 *)e = unit;
+        *(s16 *)(e + 2) = U_HP(r);
+        *(s16 *)(e + 4) = U_MP(r);
+        *(s16 *)(e + 6) = U_HPREGEN(r);
+        *(s16 *)(e + 8) = U_MPREGEN(r);
+        e[10] = r[0xA9];
+        e[11] = r[0x9B];
+        e[12] = r[0x9C];
+        e[13] = r[0x9D];
+        e[14] = r[0x9E];
+        e[15] = r[0x9F];
+        e[16] = r[0xA0];
+        e[17] = r[0xA1];
+        e[18] = r[0xA2];
+        e[19] = r[0xA3];
+        e[20] = r[0xA4];
+        e[21] = r[0xA6];
+        e[22] = r[0xA7];
+        c = U_CLASS(r);
+        if (c == 145 || c == 166 || c == 162 || c == 185 || c == 187 || (c == 164 && !x002_flag(0)))
+            U_BARRIER(r) |= 0xF0;
+    }
+}
+
+/* an action's results: a character attacker down (snapshot) but alive in its record: +0x79 (times down) + 1; each
+ * target (up to the first -1) alive before: a character down +0x79 + 1, a monster down its gold (+0x48) x (100 + the
+ * attacker's support of type 5) % added to 0x06087E8C (at most 0x7FF4). The EXP x (100 + support of type 4) %; a
+ * character attacker's kills (+0x7A) + 0x06087F3C, else (after a counter) the target's kills + 1 when the attacker
+ * went down, each then commands 33 and 9 (EXP, gold) */
+ORIG(0x0608067C) void x013_results(void)
+{
+    s32 j, t, v;
+    u8 *r;
+    if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0 && U_HP(s3_unit_record(ACT_ATTACKER))
+        && x013_is_character(ACT_ATTACKER))
+        s3_unit_record(ACT_ATTACKER)[0x79]++;
+    for (j = 0; j < *(s16 *)(ACT_F4C + 6); j++) {
+        t = *(s16 *)(ACT_F4C + 8 + j * 2);
+        ACT_TARGET = t;
+        if (t == -1) break;
+        if (!U_HP(s3_unit_record(t))) continue;
+        if (x013_is_character(ACT_TARGET)) {
+            if (SNAP_HP(x013_snap_find(ACT_TARGET)) <= 0) s3_unit_record(ACT_TARGET)[0x79]++;
+        } else if (SNAP_HP(x013_snap_find(ACT_TARGET)) <= 0) {
+            r = s3_unit_record(ACT_TARGET);
+            v = (s16)(*(u16 *)(r + 0x48) * (x013_support_bonus(ACT_ATTACKER, 5) + 100) / 100);
+            v += VAR16S(0x06087E8C);
+            if (v > 0x7FF4) v = 0x7FF4;
+            VAR16S(0x06087E8C) = v;
+        }
+    }
+    ACT_EXP = ACT_EXP * (x013_support_bonus(ACT_ATTACKER, 4) + 100) / 100;
+    if (x013_is_character(ACT_ATTACKER)) {
+        *(s16 *)(s3_unit_record(ACT_ATTACKER) + 0x7A) += VAR16S(0x06087F3C);
+    } else {
+        if (!ACT_COUNTER) return;
+        if (SNAP_HP(x013_snap_find(ACT_ATTACKER)) <= 0) *(s16 *)(s3_unit_record(ACT_TARGET) + 0x7A) += 1;
+    }
+    x013_cmd4(33, 9, ACT_EXP, VAR16S(0x06087E8C));
+}
+
+/* friendship at an action's end. A party-side attacker still standing: the friendship gain (0x060860EC) and command
+ * 33, then for each character whose level with it rose commands 36 (id), 49 (level) and message 0x92C (levels 1-2),
+ * or 49 (level), 36 (id) and 0x92D (3-4). Else each target that was alive and is down (snapshot) loses friendship
+ * (0x0608116C, in the scene); a -1 target makes the attacker the target and ends the loop at the next living one; and
+ * each party-side unit hit gets the attacker as the last to hit it (record +0xAF) */
+ORIG(0x060808A4) void x013_friend_end(void)
+{
+    s32 list[121], k, j, t, stop = 0;
+    for (k = 0; k <= 120; k++) list[k] = -1;
+    if (!x013_team(ACT_ATTACKER) && SNAP_HP(x013_snap_find(ACT_ATTACKER)) > 0) {
+        x013_friend_gain(list);
+        x013_cmd1(33);
+        for (k = 0; list[k] != -1; k += 2) {
+            if ((s16)list[k + 1] > 2) {
+                x013_cmd4(49, (s16)list[k + 1], 36, (s16)list[k]);
+                x013_cmd31(0x92D);
+            } else {
+                x013_cmd4(36, (s16)list[k], 49, (s16)list[k + 1]);
+                x013_cmd31(0x92C);
+            }
+        }
+        return;
+    }
+    for (j = 0; j < *(s16 *)(ACT_F4C + 6); j = (s16)(j + 1)) {
+        t = *(s16 *)(ACT_F4C + 8 + j * 2);
+        ACT_TARGET = t;
+        if (t == -1) {
+            ACT_TARGET = ACT_ATTACKER;
+            stop = 1;
+            continue;
+        }
+        if (!U_HP(s3_unit_record(t))) continue;
+        if (SNAP_HP(x013_snap_find(ACT_TARGET)) <= 0) x013_ko_friendship(ACT_TARGET, 1);
+        if (stop) break;
+    }
+    for (k = 0; k < ACT_HITS; k = (s16)(k + 1)) {
+        ACT_TARGET = ((s16 *)0x06087EBA)[k];
+        if (!x013_team(ACT_TARGET)) s3_unit_record(ACT_TARGET)[0xAF] = ACT_ATTACKER;
+    }
+}
+
+/* 1ST's file loading, and X014's model files */
+#define s1st_debug_mark    CALLF(0x060146C4, void, (void))      /* a debug text window (debug mode only) */
+#define s1st_load_flush    CALLF(0x06011F7C, void, (void))      /* the load queue flushed (half-read files closed) */
+#define s1st_queue_load    CALLF(0x060124BC, void, (s32, u32))  /* a file queued (id, address; 0 its own) */
+#define s1st_load_wait     CALLF(0x060120D8, void, (void))      /* until the queue is empty */
+#define x014_model         CALLF(0x0608836C, s32, (s32))        /* export 73: a unit's combat model */
+#define x014_model_file    CALLF(0x06088378, s32, (s32))        /* export 74: a model's file */
+
+/* export 0: an action of `unit` (X007's turn; act the action, 0x0605DC00): the snapshot; then, unless its kind (+0)
+ * is -1, the command script's start (command 1), the lost-turn roll and by kind 0 an attack, 1 a cast (0x06087F50 =
+ * 64), 2 or 3 an item (80), 4 the use messages; then command 4 (9), weapon-skill EXP, friendship, the results, the
+ * drop list ended, command 32 (-1), and the action's results handed to X014 (0x060884B0 / BC / C8, 0x060885AC / B8;
+ * the spell and level (and item) after a cast (an item) to 0x060885C4 / D0 (/ DC)). With flag 0x128 (debug) file
+ * 0x1E5 is loaded to 0x06048D00 and run (action, unit) first, and the unit's model file queued */
+ORIG(0x06080B5C) void x013_action(s32 unit, u32 act)
+{
+    s32 k, f;
+    s1st_debug_mark();
+    ACT_F4C = act;
+    ACT_ATTACKER = unit;
+    ACT_TARGET = *(s16 *)(act + 8);
+    X014_FX_WORD = -1;
+    x013_snapshot();
+    if (x002_flag(0x128)) {
+        s1st_load_flush();
+        s1st_queue_load(0x1E5, 0x06048D00);
+        s1st_load_wait();
+        CALLF(0x06048D00, void, (u32, u32))(ACT_F4C, ACT_ATTACKER);
+        f = x014_model_file(x014_model(unit));
+        if (f > 0) s1st_queue_load(f, 0);
+    }
+    s1st_debug_mark();
+    s1st_wait_frames(1);
+    if (*(s16 *)ACT_F4C != -1) {
+        ACT_TARGET = *(s16 *)(ACT_F4C + 8);
+        PUT(1);
+        x013_turn_lost(ACT_ATTACKER);
+        k = *(s16 *)ACT_F4C;
+        if (k == 0) {
+            x013_attack(unit);
+        } else if (k == 1) {
+            VAR16S(0x06087F50) = 64;
+            x013_cast(unit);
+            *(s16 *)MEM32(0x060885C4) = ACT_SPELL;
+            *(s16 *)MEM32(0x060885D0) = ACT_LEVEL;
+        } else if (k == 2 || k == 3) {
+            VAR16S(0x06087F50) = 80;
+            x013_use_item(unit);
+            *(s16 *)MEM32(0x060885C4) = ACT_SPELL;
+            *(s16 *)MEM32(0x060885D0) = ACT_LEVEL;
+            *(s16 *)MEM32(0x060885DC) = NO_BONUS;
+        } else if (k == 4) {
+            x013_say_use();
+        }
+    }
+    x013_cmd2(4, 9);
+    x013_weapon_exp();
+    x013_friend_end();
+    x013_results();
+    *(s16 *)DROP_PTR = 0;
+    x013_cmd2(32, -1);
+    s1st_debug_mark();
+    s1st_wait_frames(1);
+    *(s16 *)MEM32(0x060884B0) = VAR16S(0x06087F50);
+    *(s16 *)MEM32(0x060884BC) = VAR16S(0x06087E7C);
+    *(s16 *)MEM32(0x060884C8) = *(s16 *)(ACT_F4C + 6);
+    *(s16 *)MEM32(0x060885AC) = VAR16S(0x06087EB4);
+    *(s16 *)MEM32(0x060885B8) = VAR16S(0x06087EB6);
 }

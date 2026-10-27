@@ -27,8 +27,12 @@ CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-
 # Overflow area: a function GCC makes bigger than the original's slot is linked here instead, and its slot gets a
 # jump. Cartridge RAM that neither the plain game (no cartridge use) nor SF3X uses (ENGINE_NOTES, cartridge map:
 # free 0x026F4800-0x0270FFFF). The code goes to OUT.ovl ('OVL1', u32 address, bytes); emu/funcdiff.py and
-# emu/lockstep.py load it with the hybrid and count it as part of the module.
+# emu/lockstep.py load it with the hybrid and count it as part of the module. Each module has its own part of the
+# area, so hybrids of several modules can run together (--ovl ADDR for one not listed).
 OVL_BASE, OVL_END = 0x026F4800, 0x02710000
+OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
+             0x0602A000: (0x026F6000, 0x026F7000),     # X002
+             0x0609D800: (0x026F7000, 0x026F7800)}     # X015
 
 
 def stub(at, target):
@@ -70,7 +74,7 @@ def slots(data, base, extra=()):
     return out
 
 
-def build(original, base, c_file, out, report=None):
+def build(original, base, c_file, out, report=None, ovl_base=None):
     data = bytearray(open(original, 'rb').read())
     work = tempfile.mkdtemp(prefix='hybrid_')
     obj = os.path.join(work, 'c.o')
@@ -82,19 +86,20 @@ def build(original, base, c_file, out, report=None):
     if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', open(c_file, encoding='utf-8').read(), re.M)]
     sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries)
-    lds, ovl, nxt = ['SECTIONS {'], {}, OVL_BASE
+    lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
+    lds, ovl, nxt = ['SECTIONS {'], {}, lo_
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')
         if sz > sl[a] - a:                       # doesn't fit: linked in the overflow area, a jump in its slot
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
         lds.append(f'  {n} 0x{ovl.get(a, a):08X} : {{ *({n}) }}')
-    if nxt > OVL_END: sys.exit(f'overflow area full: {nxt - OVL_BASE} bytes')
+    if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
     lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
     elf = os.path.join(work, 'c.elf')
     run([tool('ld'), '-EB', '-T', ld, '-o', elf, obj])
-    lines, blob = [], bytearray(nxt - OVL_BASE)
+    lines, blob = [], bytearray(nxt - lo_)
     for n, sz in orig:
         a = int(n.split('.')[2], 16); room = sl[a] - a
         b = os.path.join(work, n.strip('.') + '.bin')
@@ -102,16 +107,16 @@ def build(original, base, c_file, out, report=None):
         code = open(b, 'rb').read()
         o, put, note = a - base, code, ''
         if a in ovl:
-            blob[ovl[a] - OVL_BASE:ovl[a] - OVL_BASE + len(code)] = code
+            blob[ovl[a] - lo_:ovl[a] - lo_ + len(code)] = code
             put, note = stub(a, ovl[a]), f'  -> overflow {ovl[a]:08X}'
             if len(put) > room: sys.exit(f'{n}: the slot ({room} bytes) has no room for the jump')
         data[o:o + room] = put + bytes.fromhex('0009') * ((room - len(put)) // 2) + b'\0' * ((room - len(put)) % 2)
         lines.append(f'{a:08X}  slot {room:5d}  C {len(code):5d}  {n}{note}')
     open(out, 'wb').write(data)
-    if ovl: open(out + '.ovl', 'wb').write(b'OVL1' + struct.pack('>I', OVL_BASE) + bytes(blob))
+    if ovl: open(out + '.ovl', 'wb').write(b'OVL1' + struct.pack('>I', lo_) + bytes(blob))
     elif os.path.exists(out + '.ovl'): os.remove(out + '.ovl')
     rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig)} functions replaced'
-           + (f', {len(ovl)} in the overflow area ({len(blob)} bytes at {OVL_BASE:08X}, {out}.ovl)' if ovl else '')] + lines
+           + (f', {len(ovl)} in the overflow area ({len(blob)} bytes at {lo_:08X}, {out}.ovl)' if ovl else '')] + lines
     if report: open(report, 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -120,8 +125,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('original'); ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('c_file')
     ap.add_argument('out'); ap.add_argument('--report')
+    ap.add_argument('--ovl', type=lambda v: int(v, 16), help='the overflow area of a module not in OVL_AREAS')
     a = ap.parse_args()
-    build(a.original, a.base, a.c_file, a.out, a.report)
+    build(a.original, a.base, a.c_file, a.out, a.report, a.ovl)
 
 
 if __name__ == '__main__':

@@ -5,6 +5,9 @@ agree.
     python -I emu/funcdiff.py STATE ORIGINAL.BIN HYBRID.BIN BASE [--only 0609F384,...] [--args "1,2;60,0;..."]
                               [--captures DIR] [--random START-END[,START-END...] [--random-runs 200]]
 
+--set ADDR=HEX[,ADDR=HEX...]: those bytes written in every grid and random run (before the random ones): values a
+function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded.
+
 --random RANGES: per argument set, --random-runs more runs with random bytes (BYTE_VALUES' boundaries or any byte)
 written into the address ranges (hex, inclusive) first, the same for both versions; --random-words RANGES writes
 32-bit values from WORD_VALUES (small counts, percentages, -1) into word variables: for functions that read state the
@@ -55,16 +58,32 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060137BC: 1,     # 1ST random(n): r4 (its divide gets r4/r5 set)
              0x060128E8: 1,     # 1ST sound command (id): r4
              0x060142E8: 3,     # 1ST debug print (text, x, y): r4-r6
+             0x0601431C: 3,     # 1ST debug prints of a value (value, x, y; 0x06014354 signed decimal): r4-r6
+             0x06014354: 3,
+             0x0602A090: 1,     # X002 export 12 -> 0x0602A4BC (an event flag set?): r4
              0x0602A150: 2,     # X002 export 28 -> 0x0602B074 (a pair's friendship points): r4, r5 (its helpers
                                 # 0x0602B0FC and 0x0602A630 too)
              0x0602A1D4: 1,     # X002 export 39 -> 0x0602C3C0 (a spell's row): r4
              0x0602A1EC: 1,     # X002 export 41 -> 0x0602BC48 (an item's row): r4
              0x0602A27C: 1,     # X002 export 53 -> 0x0602C008 (the weapon-skill entry): r4 (record getter, export 41)
+             0x0602A300: 1,     # X002 export 64 -> 0x0602B79C (the weapon's slot): r4 (getter, item row export 41)
+             0x0602A228: 2,     # X002 export 46 -> 0x0602BF18: r4, r5 (sets r6, r7 before use)
+             0x0602A234: 2,     # X002 export 47 -> 0x0602BF84 (a carried item marked broken): r4, r5
+             0x060883FC: 1,     # X014 export 85 -> 0x06098F98 (an effect code's slot is 38): r4 (0x06098F28 too)
              0x0602A15C: 3,     # X002 export 29 -> 0x0602B0F0 (a pair's points changed): r4-r6
              0x06036914: 2,     # X003 export 23 -> 0x060397F8 (a message parameter): r4, r5 (sets r6, r7)
              0x0602A0F0: 2,     # X002 export 20 -> 0x0602A9AC (the force's ids): r4, r5
              0x06070084: 3,     # X012 export 11 -> 0x06074388 (terrain at x, z): r4-r6
+             0x060700FC: 2,     # X012 export 21 -> 0x06072984 (can a reach b): r4, r5 (sets r6, r7 before use)
+             0x060883C0: 1,     # X014 export 80 -> 0x06098E3C (a target's miss message kind): r4 (its helper 0x06098AC8
+                                # too)
              0x06020E14: 2,     # 1ST signed divide r4 / r5
+             0x0601293C: 0,     # 1ST sound pump: saves r8-r13, reads no argument register
+             0x060146C4: 0,     # 1ST debug text window: sets r4-r7 before use
+             0x06020C6C: 2,     # 1ST shift left r4 << r5 (a jump table by r5 into shifts of r0 = r4)
+             0x06020D3C: 2,     # 1ST shift right r4 >> r5, the same way
+             0x0601706C: 2,     # 1ST n words cleared (address, n)
+             0x0605450C: 1,     # the map module's export 1 (X007 0x0605B9F4, X008 0x06056360: a unit's map object): r4
              0x0602A1B0: 1,     # X002 export 36 -> 0x0602AB00 (stats recomputed): r4
              0x0602A2C4: 2,     # X002 exports 59-61 -> 0x0602C584 / C5CC / C614 (base attack, defence, agility
              0x0602A2D0: 2,     # + n): r4, r5
@@ -97,19 +116,22 @@ class Runner:
         self.sparse = dict(self.c.sparse)        # sh2emu keeps writes to unmapped addresses here
         self.regs = (list(self.c.r), self.c.pc, self.c.pr, self.c.sr, self.c.gbr, self.c.vbr, self.c.mach, self.c.macl)
         self.pokes = []                          # (address, byte) written after every restore (--random)
+        self.fixed = []                          # (address, byte) written before those (--set)
 
     def restore(self):
         c = self.c
         for r, s in zip(c.regions, self.snap): r.b[:] = s
         c.sparse = dict(self.sparse)
-        for a, v in self.pokes: c.wb(a, v)
+        for a, v in self.fixed + self.pokes: c.wb(a, v)
         c.r[:], c.pc, c.pr, c.sr, c.gbr, c.vbr, c.mach, c.macl = list(self.regs[0]), *self.regs[1:]
         c.steps = 0
 
-    def run(self, module, fn, args):
+    def run(self, module, fn, args, steps=2_000_000):
         c = self.restore() or self.c
         c.write_bytes(self.base, module)
         for a, d in self.extra: c.write_bytes(a, d)
+        for a, v in self.fixed + self.pokes:     # state inside the module's own data (X002's item rows and tables):
+            if self.base <= a < self.end: c.wb(a, v)   # written over by the module above (before 27 Oct 2026 unused)
         inside = lambda pc: self.base <= pc < self.end or any(a <= pc < a + len(d) for a, d in self.extra)
         # the stack: 0x4000 below the start and 0x400 above it (a callee overrunning a buffer in its caller's frame, as
         # X013's specials list 0x060839D4 does with random state, writes there; the frames' sizes differ). Below 1ST's
@@ -129,7 +151,7 @@ class Runner:
             if lp is not None and inside(lp) and not inside(pc) \
                     and pc != c.pr:                        # a call or a tail jump out (a return lands on PR)
                 calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
-        c.write_hook, c.exec_hook, c.max_steps = wh, eh, 2_000_000
+        c.write_hook, c.exec_hook, c.max_steps = wh, eh, steps
         try:
             r0 = ('ret', c.call(fn, *args[:4], stack_args=tuple(args[4:])) & M32)   # a fifth value on: stack
         except StopEmu as e:
@@ -144,6 +166,16 @@ class Runner:
             else:
                 io.append((addr, n, v))
         return r0, (mem, io), calls
+
+
+def pair(runner, orig, hyb, fn, args, void):
+    """both versions run; when they disagree and one stopped at the step limit, both again with ten times the steps: a
+    long function (X013's friendship gain on random state) stops at another point in a faster C, with other writes
+    (27 Oct 2026)"""
+    ro, rh = runner.run(orig, fn, args), runner.run(hyb, fn, args)
+    if not same(ro, rh, void) and ('stop', 'step limit') in (ro[0], rh[0]):
+        ro, rh = runner.run(orig, fn, args, 20_000_000), runner.run(hyb, fn, args, 20_000_000)
+    return ro, rh
 
 
 def same(ro, rh, void=False):
@@ -177,7 +209,7 @@ def main():
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('--only'); ap.add_argument('--args')
     ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG and ENTRY addresses are function starts too')
     ap.add_argument('--random', default=''); ap.add_argument('--random-words', default='')
-    ap.add_argument('--random-runs', type=int, default=200)
+    ap.add_argument('--random-runs', type=int, default=200); ap.add_argument('--set', default='')
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
@@ -193,11 +225,14 @@ def main():
     sets = [tuple(int(x, 0) for x in s.split(',')) for s in a.args.split(';')] if a.args else DEFAULT_ARGS
     ovl = overflow(a.hybrid)
     R = Runner(a.state, a.base, len(orig), ovl)
+    for item in filter(None, a.set.split(',')):          # ADDR=HEX: fixed bytes in the grid and random runs
+        at, hx = item.split('=')
+        R.fixed += [(int(at, 16) + i, b) for i, b in enumerate(bytes.fromhex(hx))]
     bad = 0
     for fn in changed:
         diffs = []
         for args in sets:
-            ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
+            ro, rh = pair(R, orig, hyb, fn, args, fn in voids)
             if not same(ro, rh, fn in voids):
                 diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}')
         n = len(sets); ncap = nrand = 0
@@ -206,7 +241,8 @@ def main():
             rnd = random.Random(fn)
             rng = [tuple(int(x, 16) for x in r.split('-')) for r in a.random.split(',') if r]
             wrng = [tuple(int(x, 16) for x in r.split('-')) for r in (a.random_words or '').split(',') if r]
-            for args in sets:
+            ends = {}                            # how the original's random runs ended: faults and step-limit stops
+            for args in sets:                    # test nothing past the fault, so they are counted
                 for k in range(a.random_runs):
                     R.pokes = [(x, rnd.choice(BYTE_VALUES) if rnd.random() < 0.75 else rnd.randrange(256))
                                for lo, hi in rng for x in range(lo, hi + 1)]
@@ -214,7 +250,8 @@ def main():
                         for x in range(lo, hi + 1, 4):
                             v = rnd.choice(WORD_VALUES) & 0xFFFFFFFF
                             R.pokes += [(x + i, v >> (24 - 8 * i) & 0xFF) for i in range(4)]
-                    ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
+                    ro, rh = pair(R, orig, hyb, fn, args, fn in voids)
+                    if ro[0][0] != 'ret': ends[ro[0][0]] = ends.get(ro[0][0], 0) + 1
                     if not same(ro, rh, fn in voids):
                         diffs.append(f'args {tuple(hex(x) for x in args)}, bytes {[hex(v) for _, v in R.pokes][:16]}: {detail(ro, rh, fn in voids)}')
             R.pokes = []
@@ -227,14 +264,16 @@ def main():
             for c in caps:
                 st = os.path.join(a.captures, c['state'])
                 if st not in runners: runners[st] = Runner(st, a.base, len(orig), ovl)
-                ro = runners[st].run(orig, fn, tuple(c['args'])); rh = runners[st].run(hyb, fn, tuple(c['args']))
+                ro, rh = pair(runners[st], orig, hyb, fn, tuple(c['args']), fn in voids)
                 if not same(ro, rh, fn in voids):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
                                  f'{detail(ro, rh, fn in voids)}')
             ncap = len(caps); n += ncap
         bad += bool(diffs)
-        print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls' + (f', {nrand} with random bytes)' if nrand else ')')
-                               if not diffs else 'DIFFERS'), flush=True)
+        ended = ''.join(f', {v} {k}' + ('s' if v > 1 else '') for k, v in sorted(ends.items())) if nrand else ''
+        print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls' + (f', {nrand} with random bytes{ended})'
+                                                                                if nrand else ')')
+                               if not diffs else 'DIFFERS' + (f' (random runs: {ended[2:]})' if ended else '')), flush=True)
         for d in diffs[:6]: print('   ', d)
     print(f'{len(changed)} functions, {bad} differ')
     sys.exit(1 if bad else 0)
