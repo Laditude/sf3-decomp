@@ -424,8 +424,9 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   40, 48 x 40, 40 x 32, 48 x 48, 56 x 40, 48 x 32; a character's sets may differ: S3's character 51
   has a 48 x 40 battle figure and 40 x 40 field sets, 29, 37 and 58 have field sets of two sizes):
   - field set in 4 directions, field set in 6 (required with "Can lead"; it stands in for the 4),
-    battle map figure in 6 directions or 4 (the monsters' layouts; to be tried in game for a party
-    member), story poses (optional, any names);
+    battle map figure in 6 directions or 4 (the monsters' layouts; a party member's draws on S3's
+    first battle map: SF1 Arthur's Imperial Knight-layout figure in Gracia's slot), story poses
+    (optional, any names);
   - any host layout: the disc's vary by character (ENGINE_NOTES "Map sprite frame order"), so a
     set is checked by structure: every pose and number in every direction of the set, one frame
     size, and a moving pose (Walking or Flying; battle figures also Idle (Battle));
@@ -510,9 +511,13 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
 - In the randomizer: `randomize.py init ... --packs DIR` lists the packs (variants excepted) in
   characters.csv as `pack:<folder>`; `make ... --packs DIR` draws the ready ones (models, battle
   and field sets with set.json at every stage) with the disc's characters. A pack newcomer:
-  - needs every sprite kind the slot shows (a walking row can use its field sets), and goes to no
-    slot with enemy versions (S3: 42, 47, 50, 56; their art doesn't follow a pack yet) and, in class
-    mode, to none before it has a class;
+  - needs every sprite kind the slot shows (a walking row can use its field sets) and, in class
+    mode, a class (none before the roster gives it one);
+  - plays the slot's enemy versions too (S3: Edmund 0x80, Marky 0x9C, Produn 0xA7, the White
+    Dragon 0x70): their HUD figure in ENEMY.CHP, their map sprite on their battles' sheets and their
+    name in every dialogue bank (their model follows the slot's model row); their portrait stays
+    until packs have portraits. Seed 158 puts the test pack in Edmund's slot: his enemy version in
+    battle 312 becomes it (built; not reached in a run yet);
   - keeps the slot's stats, class, promotions and portrait (`cast.place(keep=...)`, while the slot's
     own character may play elsewhere) until Chris's roster gives it its own;
   - gets its pack's name (`rename` with text) and art, written into the files of a disc character
@@ -520,5 +525,8 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
     reads them.
   - Seed 52 with `--draw "Shining the Holy Ark"` puts the test pack in Gracia's slot (31): her name,
     model file, sprite files and her sets on 7 room sheets become Arthur (stha)'s.
-- Still to do: a pack newcomer's stats from Chris's roster, portraits, enemy versions, and S1/S2's
-  model and sprite rows.
+- Shown in Beetle with a set.json written from the Imperial Knight's scripts and Synival's
+  definition: SF1 Arthur's centaur model in Gracia's slot casts her spells, and his 4-direction battle
+  figure (a monster host) draws on the battle map.
+- Still to do: a pack newcomer's stats from Chris's roster, portraits, an enemy-version battle in a
+  run, and S1/S2's model and sprite rows.

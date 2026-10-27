@@ -733,11 +733,10 @@ class PackPlan(unittest.TestCase):
         row = dict(key='pack:T', name='Tester', origin='Other', scenario='', cls='', class_name='', pool='Other',
                    enabled='yes', art='T', notes='')
         chars, packs = cat.characters() + [row], {'pack:T': ('T', {'name': 'Tester'}, {'P', 'F'})}
-        ev = {p for p, _ in cast.enemy_versions(cat.disc, cat.t).values()}
         for seed in range(6):
             new_of, log = randomize.plan_characters(cat, chars, cat.classes(), 'random', None, random.Random(seed), packs)
             slot = [p for p, c in new_of.items() if c == 'pack:T']
-            self.assertEqual(len(slot), 1); self.assertNotIn(slot[0], ev, 'enemy versions don\'t follow a pack yet')
+            self.assertEqual(len(slot), 1)
             self.assertEqual(sorted(new_of), sorted(cat.t.cast()))
         new_of, _ = randomize.plan_characters(cat, chars, cat.classes(), 'class', None, random.Random(1), packs)
         self.assertNotIn('pack:T', new_of.values(), 'no class yet: no class pool')

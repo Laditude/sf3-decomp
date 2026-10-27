@@ -99,7 +99,8 @@ Eric/
   - a battle figure in 6, or in 4 as in the monsters' layouts;
   - a moving pose: Walking or Flying (battle figures also take Idle (Battle)).
 
-  A 4-direction battle figure for a party member is still to be tried in the game.
+  A 4-direction battle figure on a party member draws on the battle map (tried on S3's first battle
+  with SF1 Arthur's Imperial Knight-layout figure in Gracia's slot).
 - **set.json.** Each set folder needs a `set.json` naming the host set whose layout the frames
   copy, with the frames in that set's frame-table order. The converter writes the frames in this
   order behind the host set's own animation scripts.

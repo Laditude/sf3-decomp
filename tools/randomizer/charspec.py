@@ -67,7 +67,8 @@ FACE_CELLS = {'base': (0, 0), 'blink_base': (0, 1), 'blink_1': (0, 2), 'blink_2'
 # set's, which set.json in the folder records: {"host": {...}, "frames": ["Walking 1_SSE", ...]}.
 # key, label, required ('yes', 'no' or an option), direction counts allowed (None: any), families (one needed), note.
 # Battle figures take 4 directions too: the party's are 6 on the disc, the monsters' (which the drafts on monster
-# bodies copy) 4, and a set's entry records its count (to be tried in game with a party member).
+# bodies copy) 4, and a set's entry records its count (a party member's 4-direction figure draws on S3's first
+# battle map, Beetle 27 Oct 2026).
 MOVING = ('Walking', 'Flying', 'Moving')   # Synival's names for a set's moving poses (Moving: the cannon carts)
 SPRITE_SETS = [
     ('field', 'Field set (towns, cutscenes)', 'yes', (4,), MOVING,

@@ -157,7 +157,9 @@ def build_sets(disc, t, folder, meta, kind, tier, slot):
     if sf is None: return None
     frames = importer.frames_in(sf)
     prob, order = importer.set_order(sf, frames)
-    if not order: raise SystemExit(f'{sf}: {prob or "no set.json (its host set and frame order)"}')
+    if prob: raise SystemExit(f'{sf}: {prob}')
+    if not order: return None                        # no set.json yet: the slot keeps its own (randomize.py
+                                                     # draws only packs whose sets all have one)
     with open(os.path.join(sf, 'set.json'), encoding='utf-8') as f:
         host = json.load(f)['host']
     small, full = host_sets(disc, t, host)
@@ -191,10 +193,11 @@ def pack_kinds(folder, meta, t):
     return out
 
 
-def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK):
+def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK, sheets=True):
     """the pack's map sprites in the slot's sprite files (files {kind: name}; default the slot's own) with every
     sprite row of the slot pointed at them, then on every room, cutscene and battle sheet that shows the slot
-    (cast.sheet_sets, the newcomer under key); a tier or kind the pack has no set for keeps the slot's own,
+    (cast.sheet_sets, the newcomer under key; sheets=False leaves that to the caller, who gets the new sets:
+    -> (report lines, {(key, kind, tier, variant): (file, set bytes)})); a tier or kind the pack has no set for keeps the slot's own,
     except a leader's walking row (W), which without a 6-direction set gets the pack's field row (as
     cast.move_sprites gives a newcomer who never led) and with one needs a file of its own in files"""
     import cast
@@ -227,10 +230,10 @@ def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK):
         for tab, f2, rows2 in tabs:
             if slot in rows2: mod.put(tab, rows2[slot] + 2, packed)
         done.append(f'{kind} ({fname}: tiers {[k for k, v in built.items() if v]})')
-    if new_sets:
+    if new_sets and sheets:
         cast.sheet_sets(disc, t, {slot: key}, mod, new_sets=new_sets)
     mod.rep.append(f'sprites: slot {slot} <- {os.path.basename(folder)}: ' + '; '.join(done))
-    return done
+    return done, new_sets
 
 
 def main():
@@ -250,7 +253,7 @@ def main():
             print(f'  bit {b:2} ({TIERS[b // 4]} weapon slot {b % 4}): {os.path.relpath(p, a.pack)} {len(d):#x}')
         print(f'{name}: {len(subs)} sub-models, stride {stride:#x}, mask {mask:#05x}')
     if not a.no_sprites:
-        print('sprites:', '; '.join(put_sprites(disc, t, mod, a.slot, a.pack, m['meta'])) or 'none')
+        print('sprites:', '; '.join(put_sprites(disc, t, mod, a.slot, a.pack, m['meta'])[0]) or 'none')
     for line in mod.rep: print(' ', line)
     files = randomize.write_image(a.image, mod, a.out)
     print('written', a.out, '(changed:', ', '.join(files) + ')')
