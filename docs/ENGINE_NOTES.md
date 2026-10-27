@@ -943,6 +943,24 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   CBP41/CBF41 (Rogan) under 0x36; one set each in CBF53 (284), CBF55 (56), CBF56 (two, 55).
 - (verified, 27 Oct 2026) **Items in battle:** a monster unit's record +0x30 (first inventory slot)
   holds its X019 drop item (+58) for the battle; X019 is not resident at 0x060A0000 then.
+- (code + data, 27 Oct 2026; randomizer v1, RANDOMIZER.md "v1") **Where a playable character lives, beyond
+  the slot tables:**
+  - X008's scene-start rows (0x6BF4, three rows then 0xFFFF: Synbios, Medion, Julian) point at CBW00/20/07,
+    the same layout as X022's field rows; the CBW sets are the CBF sets with full sets of 66 frames (six
+    directions) where CBF's have 44 (tiers 0 and 1). A non-leader's 44-frame set leads in the field fine.
+  - The stats rows have copies in X031 (the in-combat level-up) and X046; the starting rows in X031; the
+    promotion rows in X018, X023 and X027 (the PD also keeps stats in X044). X033's new-game routine runs every
+    starting row by its character byte (a row for an unused id writes past the records).
+  - Room, cutscene and battle sheets carry characters' sets under their own id (a room where they stand) and
+    under other ids (guest and enemy units, cutscene poses).
+  - Enemy versions: the White Dragon 0x70 (character 47), Edmund 0x80 (42), Marky 0x9C (56), Produn 0xA7 (50)
+    get the character's combat model through X014's cmp/eq literal pairs at 0x06098B6A; their portrait is
+    FACE64M slot k (= portrait k, the same picture as the character's tier 0/1 status portrait), their dialogue
+    face 180 + k, HUD figure in ENEMY.CHP (27-42 KB, where a character's CBP figure is 62 KB) and name string
+    0x648 + m are the monster's own copies.
+  - Story promotions with literal arguments: on S3 only X1BTLAHL's set_class(31, 0x58), (7, 0x20), (7, 0x48)
+    (X033 export 1 through 0x0607800C; other modules loaded there take other calls at that address).
+  - CBP sets: variant 0 is the map set (12 frames, 2 animations), variant 1 the HUD figure (48 frames, 3).
 - (code, 27 Oct 2026) X033 0x06078594 (stats row for character r4, class r5) scans the 0xFF-ended
   table for the first row matching both bytes, so the table's order does not matter.
 - (code, 27 Oct 2026) **Where the records' names come from:** X033 0x0607807C (new game) fetches
