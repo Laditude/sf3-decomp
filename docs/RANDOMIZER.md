@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (57 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (62 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -502,8 +502,23 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
     party sets' script counts (3 and 2); monsters' are in 4 directions (the Imperial Knight's HUD
     figure: 28 frames, the shape of the drafts' 4-direction battle folders).
   - PNG frames are read without Pillow (`chpenc.read_png`), so it runs under `python -I`.
-  - Tested: Julian's own tier-0 frames as a pack come back out of his rows as drawn (small sets
-    too); Arthur (stha)'s models and unpromoted sprites in Julian's slot (a test copy of the pack
-    with set.json naming Julian's sets) build an image in 90 s.
-- Still to do: hosts on monster sets, the converter inside `randomize.py make` (a pack newcomer's
-  stats from Chris's roster, its name, portraits, enemy versions), and S1/S2's model and sprite rows.
+  - A leader's walking row (W) without a 6-direction set gets the pack's field row, as a disc
+    newcomer who never led gets theirs.
+  - Shown in Beetle on S3's first battle: Arthur (stha)'s promoted model in Julian's combat scenes
+    (Julian starts S3 at tier 1, class 0x20) and his battle-map sprite in Julian's place; the story
+    reaches the same scenes at the same frames.
+- In the randomizer: `randomize.py init ... --packs DIR` lists the packs (variants excepted) in
+  characters.csv as `pack:<folder>`; `make ... --packs DIR` draws the ready ones (models, battle
+  and field sets with set.json at every stage) with the disc's characters. A pack newcomer:
+  - needs every sprite kind the slot shows (a walking row can use its field sets), and goes to no
+    slot with enemy versions (S3: 42, 47, 50, 56; their art doesn't follow a pack yet) and, in class
+    mode, to none before it has a class;
+  - keeps the slot's stats, class, promotions and portrait (`cast.place(keep=...)`, while the slot's
+    own character may play elsewhere) until Chris's roster gives it its own;
+  - gets its pack's name (`rename` with text) and art, written into the files of a disc character
+    placed nowhere (`place_packs`; the slot's own when its character is out), so no row that moved
+    reads them.
+  - Seed 52 with `--draw "Shining the Holy Ark"` puts the test pack in Gracia's slot (31): her name,
+    model file, sprite files and her sets on 7 room sheets become Arthur (stha)'s.
+- Still to do: a pack newcomer's stats from Chris's roster, portraits, enemy versions, and S1/S2's
+  model and sprite rows.
