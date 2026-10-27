@@ -27,7 +27,7 @@ import cast as castlib
 import scenario
 
 ORIGIN = 'Shining Force III'
-CLASS_NAMES = 0x19F                    # S2, S3, PD (S1: 0x19C)
+CLASS_NAMES = {'S1': 0x19C, 'S2': 0x19F, 'S3': 0x19F, 'PD': 0x19F}   # class k's name: string base + k
 
 
 def track1(cue):
@@ -54,18 +54,26 @@ class Catalogue:
         return min(r[1] for r in self.t.stats(c))
 
     def class_name(self, cls):
-        return self.game.text(CLASS_NAMES + cls)
+        return self.game.text(CLASS_NAMES[self.t.tag] + cls)
+
+    def key(self, c):
+        """a character's key in the pool files: S3's id (S2's Julian is 31 on its disc, SF3:7)"""
+        return f'SF3:{self.t.canon(c)}'
+
+    def disc_id(self, key):
+        c = int(key.split(':')[1], 0)
+        return next((d for d, k in self.t.c['canon'].items() if k == c), c)
+
+    def name(self, c):
+        return self.game.text(self.t.c['name_base'] + c)
 
     def characters(self):
-        import x5lib
-        bank, at = self.t.c['names'][0]
-        x = x5lib.X5(self.disc.read(bank), bank)
         out = []
         for c in self.t.cast():
             b = self.base_class(c)
-            out.append(dict(key=f'SF3:{c}', name=x5lib.codes_to_text(x.strings[at + c]).split('{')[0].strip(), origin=ORIGIN,
-                            scenario=force(c), cls=f'{b:#04x}', class_name=self.class_name(b), pool=ORIGIN,
-                            enabled='yes', art='disc', notes=''))
+            out.append(dict(key=self.key(c), name=self.name(c), origin=ORIGIN, scenario=force(self.t.canon(c)),
+                            cls=f'{b:#04x}', class_name=self.class_name(b), pool=ORIGIN, enabled='yes', art='disc',
+                            notes=''))
         return out
 
     def classes(self):
@@ -101,15 +109,17 @@ def plan_characters(cat, chars, classes, mode, draw, rng):
         if r.get('enabled', 'yes').strip().lower() not in ('yes', 'y', '1', 'true'): continue
         if draw and r['pool'].strip() not in draw: continue
         if r['key'].startswith('SF3:') and (r.get('art') or 'disc').strip() == 'disc':
-            c = int(r['key'][4:])
+            c = cat.disc_id(r['key'])
             if c in slots: cands.append(c); continue
         log.append(f'{r["key"]} {r["name"]}: not placed (characters from outside this disc come with their art packs: not yet)')
-    slot_row = {c: rows.get(f'SF3:{c}', {}) for c in slots}
-    cand_row = {c: rows[f'SF3:{c}'] for c in cands}
+    slot_row = {c: rows.get(cat.key(c), {}) for c in slots}
+    cand_row = {c: rows[cat.key(c)] for c in cands}
 
     def fits(slot, c):
+        if not cat.t.can_take(slot, c): return False   # the newcomer has every sprite the slot shows on this disc
         if mode == 'random': return True
-        if mode == 'scenario': return cand_row[c]['scenario'].strip() == (slot_row[slot].get('scenario') or force(slot)).strip()
+        if mode == 'scenario':
+            return cand_row[c]['scenario'].strip() == (slot_row[slot].get('scenario') or force(cat.t.canon(slot))).strip()
         a = pool_of_class.get(num(cand_row[c]['cls']), '') or cand_row[c]['class_name']
         b = pool_of_class.get(cat.base_class(slot), '') or cat.class_name(cat.base_class(slot))
         return a == b
@@ -132,9 +142,15 @@ def plan_characters(cat, chars, classes, mode, draw, rng):
     for s in list(empty):                                # a slot nobody fits keeps its character when it's free
         if s in free:
             new_of[s] = s; empty.remove(s); free.remove(s); log.append(f'slot {s}: no character fits ({mode}); keeps its own')
-    rng.shuffle(free)                                    # its character went elsewhere: one of those left over
-    for s, c in zip(empty, free):
+    # its character went elsewhere: one of those left over who has its sprites (a second matching, any mode)
+    rng.shuffle(free)
+    adj.update({s: [c for c in free if cat.t.can_take(s, c)] for s in empty})
+    owner = {}
+    for s in empty: augment(s, set())
+    for c, s in owner.items():
         new_of[s] = c; log.append(f'slot {s}: no character fits ({mode}); gets {c}, left over')
+    if len(new_of) != len(slots):
+        raise SystemExit(f'no placement fills slots {sorted(set(slots) - set(new_of))}: their sprites only their own have')
     return new_of, log
 
 
@@ -179,7 +195,7 @@ def cmd_make(a):
     draw = {x.strip() for x in a.draw.split(',')} if a.draw else None
     new_of, log = plan_characters(cat, chars, classes, a.mode, draw, rng)
     mod = Mod(disc)
-    names = {int(r['key'][4:]): r['name'] for r in chars if r['key'].startswith('SF3:')}
+    names = {cat.disc_id(r['key']): r['name'] for r in chars if r['key'].startswith('SF3:')}
     spoil = os.path.abspath(a.out) + '_spoiler'; os.makedirs(spoil, exist_ok=True)
     with open(os.path.join(spoil, 'characters.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f); w.writerow(['slot', 'was', 'now'])

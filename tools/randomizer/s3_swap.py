@@ -159,7 +159,14 @@ def face32_parts(d):
     return offs, first, struct.unpack_from('>256H', d, first - 0x200)
 
 
+def face32_raw(d):
+    """the file stores its pictures uncompressed, 1024 bytes each (the PD's FACE32D and FACE32P)"""
+    offs = sorted({o for o in face32_parts(d)[0] if o != -1})
+    return len(offs) > 1 and all(b - a == 0x400 for a, b in zip(offs, offs[1:]))
+
+
 def face32_pixels(d, off):
+    if face32_raw(d): return bytes(d[off:off + 1024])
     words, _ = wlzss.decompress(d, off)
     return b''.join(struct.pack('>H', w) for w in words)[:1024]
 

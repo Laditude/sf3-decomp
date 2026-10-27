@@ -961,6 +961,28 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   - Story promotions with literal arguments: on S3 only X1BTLAHL's set_class(31, 0x58), (7, 0x20), (7, 0x48)
     (X033 export 1 through 0x0607800C; other modules loaded there take other calls at that address).
   - CBP sets: variant 0 is the map set (12 frames, 2 animations), variant 1 the HUD figure (48 frames, 3).
+- (code + data, 27 Oct 2026; RANDOMIZER.md "S1, S2 and the PD") **The character tables on S1, S2 and the PD:**
+  - X033's stats-row search is the same code on every disc. Its literal at +0x34 gives the table: S1 0x06078DA4,
+    S2 0x06078F08, PD 0x06079204.
+  - S1 and S2 have two tiers and no second-promotion table.
+  - **Sprite rows:**
+    - S1's are 52 bytes {u32 file, 6 x {u32 byte offset, u32 size}} by position: X007 0x7778, X022 0x5170 (and
+      X008 0x6250), walking X008 0x6660 for everyone (0 and 7 point at CBW00/07; the third tier's sets are
+      0x1C-byte empties).
+    - S2's are S3's 28-byte rows found by character: X007 0x7EAC (1-6, 8-39), X022 0x54E4 (20-39), X008 0x6B84
+      (Medion).
+  - **Combat models:**
+    - S2 builds c x 8 + tier x 4 + slot (X014 0x06097E94; Julian 7 is 31 there) and finds the file through
+      X014 0x0609A5C4, 8-byte rows {first X8PCnnA-H file, a nibble per sub-model, 15 = none}.
+    - S1 keeps 8 u32 file ids a character at X014 0x060975A8 (read at 0x06092144; -1 none).
+  - **Portraits:**
+    - X017's portrait offset table (0x0608D8C8) is [character % 20][tier] on every disc. S1 and S2 send tier 2 to
+      the "not yet" slot (0x4000), so FACE64A/B/C slot = 3 + 2 (c % 20) + t, and FACE64D 3 + 2c + t.
+    - S1 has one FACE32.DAT: 64 entries, entry c, one face a character.
+    - The PD's FACE32D and FACE32P hold their pictures raw (1024 bytes each, no compression), and its FACE32C
+      (66,288 bytes) is larger than S3's 0x10000.
+  - **Names:** strings 0x137 + c on S1, 0x13A + c on the others.
+  - **Character records:** S1 0x06032030; the others 0x06033BE0.
 - (code, 27 Oct 2026) X033 0x06078594 (stats row for character r4, class r5) scans the 0xFF-ended
   table for the first row matching both bytes, so the table's order does not matter.
 - (code, 27 Oct 2026) **Where the records' names come from:** X033 0x0607807C (new game) fetches
