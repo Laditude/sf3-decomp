@@ -1,10 +1,10 @@
 """The SF3 randomizer, v1 (docs/RANDOMIZER.md "v1"): characters, items and enemies replaced within pools you edit
 as CSV files, written as a patched copy of your own disc (unmodded, or translated with any patch-wizard options).
 
-    python -I randomize.py init DISC.cue OUT_DIR
+    python -I randomize.py init DISC.cue OUT_DIR [--packs DIR]
         writes the pool files for that disc into OUT_DIR: characters.csv, classes.csv, items.csv, enemies.csv
     python -I randomize.py make DISC.cue OUT_PREFIX [--seed N] [--mode random|class|scenario]
-                                [--pools DIR] [--draw POOL,...] [--no-items] [--no-enemies] [--no-names]
+                                [--pools DIR] [--draw POOL,...] [--packs DIR] [--no-items] [--no-enemies] [--no-names]
         writes "OUT_PREFIX (Track 1).bin", "(Track 2).bin", OUT_PREFIX.cue and OUT_PREFIX_spoiler/ (what went
         where); the pool files from --pools (default: the init ones beside OUT_PREFIX, else the defaults)
 
@@ -15,9 +15,13 @@ in the same class pool as the slot's character's, classes.csv), scenario (the ne
 scenario). Classes and promotion paths don't change: a newcomer brings their own. A slot no draw can fill keeps
 its character.
 
-Characters from outside this disc (another scenario's disc, Shining the Holy Ark, SF1, SF2 ...) come in
-characters.csv with `art` naming their art pack (docs/RANDOMIZER.md "Character importer"): listed and pooled, not
-yet placed.
+Characters from outside this disc (Shining the Holy Ark, SF1, SF2 ...) come as character packs
+(docs/RANDOMIZER_PACKS.md): `init ... --packs DIR` lists each pack in characters.csv (key pack:<folder>, art the
+folder; variants are looks of another character and aren't listed), `make ... --packs DIR` draws the packs that
+are ready (models, and battle and field sets with set.json at every stage) like the disc's characters. A pack's
+newcomer keeps the slot's stats, class and portrait until the roster gives it its own, and gets the pack's name,
+combat models and map sprites (packart.py), written into the files of a disc character placed nowhere. It goes
+to no slot with enemy versions (their art doesn't follow a pack yet), and to no class pool before it has a class.
 """
 import os, sys, csv, random, argparse, tempfile, shutil, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,6 +86,39 @@ class Catalogue:
                      pool=self.class_name(k) if tier(k) == 0 else '') for k in seen]
 
 
+def pack_rows(packs):
+    """characters.csv rows for the packs in PACKS (docs/RANDOMIZER_PACKS.md): key pack:<folder>, art the folder;
+    variants are looks of another character, not drawn"""
+    import importer
+    rows = []
+    for d in sorted(os.listdir(packs), key=str.lower):
+        p = os.path.join(packs, d, 'character.json')
+        if not os.path.isfile(p): continue
+        try:
+            mt = importer.load(p)['meta']
+        except (ValueError, OSError):
+            continue
+        if mt.get('variant_of'): continue
+        rows.append(dict(key=f'pack:{d}', name=mt['name'], origin=mt.get('pool', ''), scenario='', cls='',
+                         class_name='', pool=mt.get('pool', ''), enabled='yes', art=d, notes=''))
+    return rows
+
+
+def pack_info(t, packs, row):
+    """(folder, meta, sprite kinds) of a characters.csv pack row when it can be placed, else (None, None, why)"""
+    import importer, packart
+    folder = os.path.join(packs, row['art'])
+    try:
+        meta = importer.load(os.path.join(folder, 'character.json'))['meta']
+        packart.pack_models(folder, meta, packart.pack_mask(meta))
+    except (ValueError, OSError, SystemExit) as e:
+        return None, None, str(e)
+    kinds = packart.pack_kinds(folder, meta, t)
+    if not {'P', 'F'} <= kinds:
+        return None, None, f'its battle and field sets need set.json at every stage (complete: {sorted(kinds) or "none"})'
+    return folder, meta, kinds
+
+
 CHAR_COLS = ['key', 'name', 'origin', 'scenario', 'cls', 'class_name', 'pool', 'enabled', 'art', 'notes']
 CLASS_COLS = ['cls', 'name', 'tier', 'pool']
 
@@ -98,11 +135,15 @@ def read_csv(path):
 def num(v): return int(str(v).strip(), 0)
 
 
-def plan_characters(cat, chars, classes, mode, draw, rng):
-    """{slot: character id} (this disc's characters; others are listed, not placed yet) and a log"""
+def plan_characters(cat, chars, classes, mode, draw, rng, packs=None):
+    """{slot: character} and a log: a character is this disc's id, or a pack's key (pack:<folder>) when packs
+    {key: (folder, meta, sprite kinds)} has it. A pack newcomer needs every sprite kind the slot shows (a walking
+    row can use its field sets) and no slot with enemy versions (their art isn't moved for packs yet)"""
     slots = cat.t.cast()
     pool_of_class = {num(r['cls']): (r.get('pool') or '').strip() for r in classes}
     rows = {r['key']: r for r in chars}
+    packs = packs or {}
+    ev_slots = {p for p, _ in castlib.enemy_versions(cat.disc, cat.t).values()} if packs and cat.t.c.get('enemy_models') else set()
     log = []
     cands = []
     for r in chars:
@@ -111,15 +152,21 @@ def plan_characters(cat, chars, classes, mode, draw, rng):
         if r['key'].startswith('SF3:') and (r.get('art') or 'disc').strip() == 'disc':
             c = cat.disc_id(r['key'])
             if c in slots: cands.append(c); continue
-        log.append(f'{r["key"]} {r["name"]}: not placed (characters from outside this disc come with their art packs: not yet)')
+        if r['key'] in packs: cands.append(r['key']); continue
+        log.append(f'{r["key"]} {r["name"]}: not placed (' + ('its pack isn\'t ready: see the report' if r['key'].startswith('pack:')
+                                                               else 'not a character of this disc') + ')')
     slot_row = {c: rows.get(cat.key(c), {}) for c in slots}
-    cand_row = {c: rows[cat.key(c)] for c in cands}
+    cand_row = {c: rows[c] if isinstance(c, str) else rows[cat.key(c)] for c in cands}
 
     def fits(slot, c):
-        if not cat.t.can_take(slot, c): return False   # the newcomer has every sprite the slot shows on this disc
+        if isinstance(c, str):                        # a pack's newcomer
+            have = packs[c][2] | ({'W'} if 'F' in packs[c][2] else set())
+            if not cat.t.kinds(slot) <= have or slot in ev_slots: return False
+        elif not cat.t.can_take(slot, c): return False   # the newcomer has every sprite the slot shows on this disc
         if mode == 'random': return True
         if mode == 'scenario':
             return cand_row[c]['scenario'].strip() == (slot_row[slot].get('scenario') or force(cat.t.canon(slot))).strip()
+        if not str(cand_row[c].get('cls', '')).strip(): return False      # a pack without its class yet
         a = pool_of_class.get(num(cand_row[c]['cls']), '') or cand_row[c]['class_name']
         b = pool_of_class.get(cat.base_class(slot), '') or cat.class_name(cat.base_class(slot))
         return a == b
@@ -154,6 +201,30 @@ def plan_characters(cat, chars, classes, mode, draw, rng):
     return new_of, log
 
 
+def place_packs(disc, t, mod, new_of, pack_of, packs):
+    """each pack slot's art (packart.py) into the files of a disc character placed nowhere (their rows now point
+    at whoever took their slots, so nothing else reads them): its own slot's when its character is out"""
+    import packart
+    placed = {c for c in new_of.values() if not isinstance(c, str)}
+    out = [c for c in t.cast() if c not in placed]
+    def files_of(c):
+        fs = {}
+        for kind in ('P', 'F'):
+            name, fmt, rows = t.sprite[kind][0]
+            if c in rows: fs[kind] = t.row_sets(name, fmt, rows[c])[0][0]
+        return fs
+    for p, key in sorted(pack_of.items()):
+        donor = next((c for c in ([p] if p in out else []) + out if {'P', 'F'} <= set(files_of(c))), None)
+        if donor is None: raise SystemExit(f'slot {p}: no free files for {key}')
+        out.remove(donor)
+        folder, meta, kinds = packs[key]
+        model = disc.by_index[packart.model_row(disc, t, donor)[0]]
+        packart.put_models(disc, t, mod, p, folder, meta, file=model)
+        packart.put_sprites(disc, t, mod, p, folder, meta, files=files_of(donor), key=key)
+        mod.rep.append(f'pack {key} in slot {p}: files of {donor} ({model}, {", ".join(files_of(donor).values())}); '
+                       f'the slot\'s stats, class and portrait stay')
+
+
 def write_image(cue, mod, out_prefix):
     sys.path.insert(0, os.path.join(HERE, '..', 'disc'))
     import build_disc
@@ -175,14 +246,15 @@ def write_image(cue, mod, out_prefix):
 def cmd_init(a):
     disc = Disc(track1(a.disc)); cat = Catalogue(disc)
     os.makedirs(a.out, exist_ok=True)
-    write_csv(os.path.join(a.out, 'characters.csv'), CHAR_COLS, cat.characters())
+    packs = pack_rows(a.packs) if a.packs else []
+    write_csv(os.path.join(a.out, 'characters.csv'), CHAR_COLS, cat.characters() + packs)
     write_csv(os.path.join(a.out, 'classes.csv'), CLASS_COLS, cat.classes())
     import s3_items, s3_enemies
     s3_items.write_pools(s3_items.item_table(cat.game), os.path.join(a.out, 'items.csv'))
     if cat.game.tag == 'S3':
         s3_enemies.write_pools(s3_enemies.Monsters(cat.game), os.path.join(a.out, 'enemies.csv'))
-    print(f'{cat.game.tag}: pool files in {a.out}: characters.csv ({len(cat.t.cast())} characters), classes.csv, items.csv'
-          + (', enemies.csv' if cat.game.tag == 'S3' else ''))
+    print(f'{cat.game.tag}: pool files in {a.out}: characters.csv ({len(cat.t.cast())} characters'
+          + (f', {len(packs)} packs' if packs else '') + '), classes.csv, items.csv' + (', enemies.csv' if cat.game.tag == 'S3' else ''))
 
 
 def cmd_make(a):
@@ -193,9 +265,18 @@ def cmd_make(a):
     classes = read_csv(path('classes.csv')) if os.path.exists(path('classes.csv')) else cat.classes()
     rng = random.Random(a.seed)
     draw = {x.strip() for x in a.draw.split(',')} if a.draw else None
-    new_of, log = plan_characters(cat, chars, classes, a.mode, draw, rng)
+    packs, plog = {}, []
+    if a.packs:
+        for r in chars:
+            if not r['key'].startswith('pack:') or r.get('enabled', 'yes').strip().lower() not in ('yes', 'y', '1', 'true'): continue
+            folder, meta, kinds = pack_info(cat.t, a.packs, r)
+            if folder: packs[r['key']] = (folder, meta, kinds)
+            else: plog.append(f'{r["key"]}: {kinds}')
+    new_of, log = plan_characters(cat, chars, classes, a.mode, draw, rng, packs)
+    log += plog
     mod = Mod(disc)
     names = {cat.disc_id(r['key']): r['name'] for r in chars if r['key'].startswith('SF3:')}
+    names.update({k: v[1]['name'] for k, v in packs.items()})
     spoil = os.path.abspath(a.out) + '_spoiler'; os.makedirs(spoil, exist_ok=True)
     with open(os.path.join(spoil, 'characters.csv'), 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f); w.writerow(['slot', 'was', 'now'])
@@ -224,8 +305,13 @@ def cmd_make(a):
         with open(os.path.join(spoil, 'enemies.csv'), 'w', newline='', encoding='utf-8') as f:
             w = csv.writer(f); w.writerow(['battle', 'was', 'units', 'now', 'pool', 'scope'])
             w.writerows(s3_enemies.spoiler(game, plan))
-    # characters last: their sheet edits go on the sheets the enemy randomizer rebuilt
-    castlib.place(disc, cat.t, new_of, names=a.names, mod=mod)
+    # characters last: their sheet edits go on the sheets the enemy randomizer rebuilt. A pack's slot keeps its
+    # rows (stats and class until the roster gives the newcomer its own) and gets the pack's name and art
+    pack_of = {p: c for p, c in new_of.items() if isinstance(c, str)}
+    castlib.place(disc, cat.t, {p: p if p in pack_of else c for p, c in new_of.items()}, names=a.names, mod=mod,
+                  keep=set(pack_of), extra_names={p: packs[c][1]['name'] for p, c in pack_of.items()})
+    if pack_of:
+        place_packs(disc, cat.t, mod, new_of, pack_of, packs)
     open(os.path.join(spoil, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(log + mod.rep) + '\n')
     files = write_image(a.disc, mod, a.out)
     moved = sum(1 for p, s in new_of.items() if p != s)
@@ -240,7 +326,8 @@ def main():
     i = sub.add_parser('init'); i.add_argument('disc'); i.add_argument('out')
     m = sub.add_parser('make'); m.add_argument('disc'); m.add_argument('out')
     m.add_argument('--seed', type=int, default=1); m.add_argument('--mode', choices=['random', 'class', 'scenario'], default='random')
-    m.add_argument('--pools'); m.add_argument('--draw')
+    m.add_argument('--pools'); m.add_argument('--draw'); m.add_argument('--packs')
+    i.add_argument('--packs')
     m.add_argument('--no-items', action='store_true'); m.add_argument('--no-enemies', action='store_true')
     m.add_argument('--no-names', dest='names', action='store_false')
     a = ap.parse_args()

@@ -393,7 +393,8 @@ def enemy_version_art(disc, t, moves, mod):
 
 def rename(disc, t, mod, chars, monsters):
     """names: the strings a new game copies into the records (string name_base + P <- name_base + S of the same
-    bank; S3 and the PD: X5DREAM, the bank a new game names them from; S1 and S2: every bank) and, in every
+    bank, or the text S for a pack's newcomer; S3 and the PD: X5DREAM, the bank a new game names them from; S1 and
+    S2: every bank) and, in every
     dialogue bank, the names of the enemy versions (0x648 + m <- the bank's own name_base + S). Banks are rebuilt
     whole (x5lib.encode) and read back"""
     import x5lib
@@ -409,10 +410,10 @@ def rename(disc, t, mod, chars, monsters):
     for bank, e in edits.items():
         try: xb = x5lib.X5(disc.read(bank), bank)
         except Exception: continue
-        e = {i: s for i, s in e.items() if i < len(xb.strings) and at + s < len(xb.strings)}
+        e = {i: s for i, s in e.items() if i < len(xb.strings) and (isinstance(s, str) or at + s < len(xb.strings))}
         if not e: continue
         strings = list(xb.strings)
-        for i, s in e.items(): strings[i] = xb.strings[at + s]
+        for i, s in e.items(): strings[i] = x5lib.text_to_codes(s) if isinstance(s, str) else xb.strings[at + s]
         if strings == xb.strings: continue
         data = x5lib.encode(strings, xb.font_base, xb.font_kanji)
         if x5lib.X5(data, bank).strings != strings: raise SystemExit(f'{bank}: re-encoded bank does not read back')
@@ -485,15 +486,19 @@ def move_portraits(disc, t, moves, mod):
             if a > 0 and b > 0: mod.put('FACE32.DAT', 4 * p, struct.pack('>i', b))
 
 
-def place(disc, t, new_of, names=True, mod=None, sheets=True):
-    """slot P gets this disc's character S for each P: S of new_of -> the Mod"""
+def place(disc, t, new_of, names=True, mod=None, sheets=True, keep=(), extra_names=None):
+    """slot P gets this disc's character S for each P: S of new_of -> the Mod. keep: slots that keep their rows
+    for a newcomer from a pack (P: P in new_of; packart.py gives it its art), whose own character may also go
+    to another slot; extra_names: {slot: name text} for them"""
     mod = mod or Mod(disc)
     cast = set(t.cast())
     for p, s in new_of.items():
         if p not in cast: raise SystemExit(f'slot {p}: not a character of this disc\'s story (no starting row)')
         if s not in cast: raise SystemExit(f'character {s}: no starting row on this disc')
         if not t.can_take(p, s): raise SystemExit(f'character {s} lacks sprites slot {p} shows ({sorted(t.kinds(p))})')
-    if len(set(new_of.values())) != len(new_of): raise SystemExit('a character can go to one slot only')
+    if any(new_of[p] != p for p in keep): raise SystemExit('a kept slot maps to itself')
+    placed = [s for p, s in new_of.items() if p not in keep]
+    if len(set(placed)) != len(placed): raise SystemExit('a character can go to one slot only')
     moves = [(p, s) for p, s in sorted(new_of.items()) if p != s]
     for p, s in moves:
         if s not in new_of: raise SystemExit(f'character {s} moves to slot {p}, so slot {s} needs someone too')
@@ -528,6 +533,6 @@ def place(disc, t, new_of, names=True, mod=None, sheets=True):
         sheet_sets(disc, t, dict(moves), mod, targets)
 
     # names: the records' and the enemy versions'
-    if names and moves:
-        rename(disc, t, mod, dict(moves), monster_names)
+    if names and (moves or extra_names):
+        rename(disc, t, mod, {**dict(moves), **(extra_names or {})}, monster_names)
     return mod

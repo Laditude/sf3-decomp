@@ -724,6 +724,36 @@ class PackArt(unittest.TestCase):
                 self.assertEqual(chpset.entries(st)[0]['id'], 7)
 
 
+@unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+class PackPlan(unittest.TestCase):
+    """randomize.py with packs: where a pack's newcomer may go, and cast.place keeping its slot"""
+    def test_pack_slots(self):
+        import randomize, cast
+        cat = randomize.Catalogue(disc())
+        row = dict(key='pack:T', name='Tester', origin='Other', scenario='', cls='', class_name='', pool='Other',
+                   enabled='yes', art='T', notes='')
+        chars, packs = cat.characters() + [row], {'pack:T': ('T', {'name': 'Tester'}, {'P', 'F'})}
+        ev = {p for p, _ in cast.enemy_versions(cat.disc, cat.t).values()}
+        for seed in range(6):
+            new_of, log = randomize.plan_characters(cat, chars, cat.classes(), 'random', None, random.Random(seed), packs)
+            slot = [p for p, c in new_of.items() if c == 'pack:T']
+            self.assertEqual(len(slot), 1); self.assertNotIn(slot[0], ev, 'enemy versions don\'t follow a pack yet')
+            self.assertEqual(sorted(new_of), sorted(cat.t.cast()))
+        new_of, _ = randomize.plan_characters(cat, chars, cat.classes(), 'class', None, random.Random(1), packs)
+        self.assertNotIn('pack:T', new_of.values(), 'no class yet: no class pool')
+
+    def test_kept_slot_and_text_name(self):
+        import cast, x5lib
+        d = disc(); t = cast.Tables(d)
+        new_of = {c: c for c in t.cast()}
+        new_of[6] = 5                              # slot 5 keeps its rows for a pack; its character goes to 6
+        with self.assertRaises(SystemExit): cast.place(d, t, dict(new_of), sheets=False)
+        mod = cast.place(d, t, new_of, sheets=False, keep={5}, extra_names={5: 'Tester'})
+        strings = x5lib.X5(mod.whole['X5DREAM.BIN'], 'X5DREAM.BIN').strings
+        self.assertEqual(x5lib.codes_to_text(strings[t.c['name_base'] + 5]).rstrip('{0000}'), 'Tester')
+        self.assertEqual(strings[t.c['name_base'] + 6], x5lib.X5(d.read('X5DREAM.BIN'), 'X5DREAM.BIN').strings[t.c['name_base'] + 5])
+
+
 class ChpEnc(unittest.TestCase):
     """the sprite frame encoder against the decoder (tools/port/chpset.py)"""
     def test_round_trip(self):

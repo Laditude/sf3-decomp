@@ -194,14 +194,23 @@ def pack_kinds(folder, meta, t):
 def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK):
     """the pack's map sprites in the slot's sprite files (files {kind: name}; default the slot's own) with every
     sprite row of the slot pointed at them, then on every room, cutscene and battle sheet that shows the slot
-    (cast.sheet_sets, the newcomer under key); a tier or kind the pack has no set for keeps the slot's own"""
+    (cast.sheet_sets, the newcomer under key); a tier or kind the pack has no set for keeps the slot's own,
+    except a leader's walking row (W), which without a 6-direction set gets the pack's field row (as
+    cast.move_sprites gives a newcomer who never led) and with one needs a file of its own in files"""
     import cast
-    new_sets, done = {}, []
-    for kind, tabs in t.sprite.items():
+    new_sets, done, field_row = {}, [], None
+    for kind in sorted(t.sprite, key='PFW'.index):
+        tabs = t.sprite[kind]
         name, fmt, rows = tabs[0]
         if slot not in rows: continue
         if fmt != 28: raise SystemExit(f'{t.tag}: {fmt}-byte sprite rows (S3 and the PD only so far)')
-        built = {tier: build_sets(disc, t, folder, meta, kind, tier, slot) for tier in range(t.tiers)}
+        built = {}
+        if kind != 'W' or not files or files.get('W'):
+            built = {tier: build_sets(disc, t, folder, meta, kind, tier, slot) for tier in range(t.tiers)}
+        if kind == 'W' and not any(built.values()) and field_row:
+            for tab, f2, rows2 in tabs:
+                if slot in rows2: mod.put(tab, rows2[slot] + 2, field_row)
+            done.append('W (the field row)'); continue
         if not any(built.values()): continue
         old = t.row_sets(name, fmt, rows[slot])
         fname = (files or {}).get(kind) or old[0][0]
@@ -213,8 +222,10 @@ def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK):
             data += st + bytes(-len(st) % 0x800)
             if built.get(k // 2): new_sets[(key, kind, k // 2, k % 2)] = (fname, st)
         mod.whole[fname] = bytes(data)
+        packed = struct.pack('>H12H', file_id(disc, fname), *row)
+        if kind == 'F': field_row = packed
         for tab, f2, rows2 in tabs:
-            if slot in rows2: mod.put(tab, rows2[slot] + 2, struct.pack('>H12H', file_id(disc, fname), *row))
+            if slot in rows2: mod.put(tab, rows2[slot] + 2, packed)
         done.append(f'{kind} ({fname}: tiers {[k for k, v in built.items() if v]})')
     if new_sets:
         cast.sheet_sets(disc, t, {slot: key}, mod, new_sets=new_sets)
