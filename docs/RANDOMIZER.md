@@ -194,12 +194,15 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (37 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (56 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
 files and moved faces equal their re-coloured source; refusals and argument parsing; the item
-randomizer, the per-disc tables and the item list, the enemy randomizer (below); the importer's checks, auto-fill, path rebasing and checklist. A review of the
+randomizer, the per-disc tables and the item list, the enemy randomizer (below); the importer's
+checks (frame sets in either naming, a tiny built X8PC with missing animations, an oversized mesh
+and too many attack chunks), auto-fill, path rebasing and checklist; x8view over all 384 S3 party
+sub-models (each parses to its part count, none breaks a limit). A review of the
 first commit found 12 issues; each has a fix and a test.
 
 ## Proof on S3 (27 Oct 2026)
@@ -403,28 +406,74 @@ id 0xC8 + their sprite index (X005 0x06041824 aliases) from the battle's sheet (
 
 ## Character importer
 
-`randomizer_importer.bat` (`tools/randomizer/importer.py`, the list in `charspec.py`): one window
-per new character. It lists every source file by promotion stage (Unpromoted, Promotion 1,
-Promotion 2), weapon version (at most 4) and animation, with a Browse button for each, checks them,
-and saves `character.json` for the converter. Docs list: `RANDOMIZER_FILES.csv` (117 entries, 48
-required, for three stages and one weapon version).
+`randomizer_importer.bat` (`tools/randomizer/importer.py`, the list in `charspec.py`, the viewer in
+`viewer.py`): one window per new character. It lists every source file by promotion stage
+(Unpromoted, Promotion 1, Promotion 2), sprite set and weapon type (at most 4), with a Browse or
+Choose folder button for each, checks them, shows them, and saves `character.json` (format 2) for
+the converter. Docs list: `RANDOMIZER_FILES.csv` (27 entries, 12 required, for three stages and
+one weapon type).
 
-- Per stage: portrait 64 x 64 (≤ 256 colours), optional eye frames (3) and mouth frames (6) with
-  their position, optional 32 x 32 menu face; map sprite strips (frames across, one row per
-  direction SSE, ESE, ENE, NNE, plus S and N with 6 directions; 40 x 40 by default) for Idle 3,
-  Walking 5, Nodding 2, Shaking head 2, On the ground 1, optional Getting up 2, Idle in towns 3 and
-  Flying 5 (required for flyers), or one whole sheet with its `.SF3Sprite`; per weapon version a
-  combat model (X8PC block or .glb/.gltf/.fbx/.obj) and its animations by engine code: Idle, Hurt,
-  Block, Attack close (0x30), Attack at range (0x60), Magic (0x40), Item (0x50), Counter (0x70),
-  Specials 1-3 (0x80/0x90/0xA0), Weapon special (0xF0), Extra 2 (0xF1), Death (0xE0). An animation
-  can be its own file, inside the model file, or "same as" another (new models reuse the attack for
-  the specials).
-- Options make entries required: flies, close / ranged attacks, magic, counter, weapon special.
-- Checks: file exists and has the right type; PNG sizes; portrait colours; strip size = frames x
-  directions; eye/mouth frames all one size; x,y inside the portrait; "same as" points at a real
-  file. `importer.py --check character.json` prints the same report (exit 1 on problems).
-- Auto-fill: a folder laid out as `<stage>/<group>/<item>.<ext>` (the entry ids, e.g.
-  `P1/sprite/walking.png`, `P2/model1/anim/attack_close.glb`) fills every entry at once; Export
-  checklist writes that list for the artists.
-- Tested with a pack built from S3 art plus three planted mistakes (eye frames of two sizes, a
-  walking strip one row short, a 60 x 60 portrait): all three reported, nothing else.
+The layout follows the modelling side's answers of 27 Oct 2026 (they deliver the Saturn's own
+formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and the disc:
+
+- Portrait, per stage: 64 x 64 (at most 256 colours); optional blink and talk sheet, 6 x 2 cells
+  of 64 x 64 in the same colours (row 0: base, blink base, blink 1 and 3, blink 2; row 1: talk 1-5,
+  talk base); optional 32 x 32 menu face (made from the portrait when missing).
+- Map sprites, per stage: a folder per set of PNG frames named `<pose> <n>_<direction>.png`
+  (directions SSE, ESE, ENE, NNE, then S and N), each set's frames one size (one of the disc's 40 x
+  40, 48 x 40, 40 x 32, 48 x 48, 56 x 40, 48 x 32; a character's sets may differ: S3's character 51
+  has a 48 x 40 battle figure and 40 x 40 field sets, 29, 37 and 58 have field sets of two sizes):
+  - field set, 11 poses in 4 directions: Walking 1-5, Idle (Field) 1-2, Nodding 1-2, ShakingHead
+    1-2, or Julian's naming Walking 1-4, Idle (Field) 1-3 (or Idle 1-3); both are the disc's 11
+    poses (ENGINE_NOTES "Map sprite frame order", which also gives the order the converter writes);
+  - field set in 6 directions: the same poses adding S and N; required with "Can lead", and it
+    stands in for the 4-direction set;
+  - battle map figure: Walking 1-5 and Idle (Battle) 1-3 in 6 directions;
+  - flying (with "Flies"): Flying 1-5 in 6 directions, or Flying 1, 3, 5 in 4;
+  - story poses (optional): any other poses, used where a slot's scenes show them.
+
+  The small field and battle sets are cut from these. There is no colour cap (SF3's own frames use a
+  median of 372 colours); what counts is the encoded size of a set written into a room sheet.
+- Combat models, per stage and weapon type: one X8PC sub-model (`.x8`), the weapon in its mesh and
+  every animation inside.
+- Options make entries required: can lead, flies, and for the models the animation codes: close
+  attack 0x30, attack at range 0x60, magic 0x40, counter 0x70, weapon special 0xF0. Idle, Hurt,
+  Block, Item and Specials 1-3 are always required (Item is missing from S3's characters 47 and 49
+  only).
+- Checks: the file or folder exists and has the right type; PNG sizes; portrait and sheet colours;
+  every frame of the set (any accepted naming), all one size; the model parses
+  (`x8view.py`), stays within the engine's buffers (mesh 0x8000, animations 0x18000, textures
+  0x2C000), has at most 512 body polygons and 8 attack animations (no S3 model has more), and
+  carries the animation codes its options need. `importer.py --check character.json` prints the
+  same report (exit 1 on problems).
+- Viewer (needs Pillow), for the stage of the selected entry: **Portrait** at 3x with the menu face,
+  blinking or talking from the sheet; **Map sprites**, a set's animations played in every direction
+  with the disc's own scripts (walk, idle, nodding, shaking head) and every frame in a grid, missing
+  ones outlined in red; **Combat model**, the rest pose drawn with its textures, turned with a slider
+  or spinning, alternate parts on request, with its sizes, animations (frames) and problems. The
+  rest pose shows parts where the mesh stores them, so a part only an animation places (a cape
+  flap, an arrow) may sit apart; animations themselves are not decoded yet.
+- Auto-fill: a folder laid out as `<stage>/<group>/<item>` (the entry ids: `U/portrait/portrait.png`,
+  `P1/sprites/field/`, `P2/model1/model.x8`) fills every entry at once; Export checklist writes that
+  list for the artists. A format 1 manifest (sprite strips, glTF animations) is refused: start a new
+  one and Auto-fill it. An empty set folder is not filled in (it stays "missing").
+- Packs from the command line, for the people making them (`docs/RANDOMIZER_PACKS.md` is their
+  convention: a folder per character named as in Chris's roster, and where each of their files
+  goes): `--init FOLDER --name ...` writes `character.json` and the empty folders;
+  `--autofill character.json` fills it from its folder, saves and prints the check; `--status
+  PACKS` prints a line per pack, "complete" or "partial" with the missing entries grouped by stage
+  and any problems.
+- Tested with a pack built from the S3 disc (Julian: portraits, field and battle sets, both weapon
+  types' models at all three stages), a made-up blink and talk sheet and one deleted frame: the
+  frame is reported and outlined, nothing else.
+
+### Converter (in progress)
+
+- `chpenc.py`: the sprite frame encoder (our own, against `tools/port/chpset.py`'s decoder) and
+  `rebuild(set, frames)`, which writes new frames into a host set's shape (its entry, animation
+  scripts and frame order kept). `python chpenc.py IMAGE.bin` re-encodes every party set of the
+  disc: all 726 of S3 decode to the same frames, none larger than the original, 0.08% smaller in
+  all, so a newcomer's set of similar detail fits where the host's did, room sheets included.
+- Still to do: pack frames to pixel lists in the disc's pose order (`charspec` forms), the small
+  sets cut from the full ones, the HUD figure, and writing a pack's X8PC sub-models into the slot's
+  model file (X014 {file, stride, mask}).
