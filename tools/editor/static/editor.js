@@ -183,7 +183,7 @@ async function reparse() {
   }).join('') || '<span class="dim">No messages.</span>';
   $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   renderSettings();
-  renderRead();
+  renderRead(); renderTown();
   // events
   const ep = $('evPick'); const keep = S.ev;
   ep.innerHTML = '';
@@ -401,6 +401,70 @@ function outlineDir(l) {
 
 // a game scene's outline: "# == title  (address)" heads an event, "#    Name: "text"" is a line, the rest engine calls
 const SPEAKER_TAG = /^([A-Z][\w'.-]*(?: [A-Z][\w'.-]*){0,2}):\s*(.*)$/;   // "Margaret: ..." at a line's start
+const OUTLINE_HEAD = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/;
+
+// the scene-wide part of reading an outline's people: RD.enter, the cast on-enter leaves (its first cutscene_start
+// table, RD.enterTable; branches aren't followed, and the first is right in S1 X1MARO2 and S2 X1GURABI), and RD.tagged,
+// the people the game's own text names ("Margaret: I'm relieved..."): that actor, while showing that sprite, goes by
+// the name for the whole scene
+function outlinePrepass(lines) {
+  RD.enter = null; RD.enterTable = null; RD.tagged = {};
+  let ev = null, cast = null;
+  for (const raw of lines) {
+    const m = OUTLINE_HEAD.exec(raw);
+    if (m) { if (ev) break; if (/^on enter/.test(m[1])) { ev = m[1]; actorReset(ev); } continue; }
+    const b = ev && /^#\s{4}(.*)$/.exec(raw); if (!b) continue;
+    const l = b[1].trim();
+    const c = /^cutscene_start\((0x[0-9A-Fa-f]+)\)/.exec(l);
+    if (c) { if (cast) break; cast = c[1]; }
+    actorTable(l);
+  }
+  if (cast && S.base && S.base.field) { RD.enter = Object.assign({}, RD.amap); RD.enterTable = cast; }   // a room's (battles have no people)
+  actorReset('on enter');
+  for (const raw of lines) {
+    const m = OUTLINE_HEAD.exec(raw);
+    if (m) { if (!/^(sub_|code at)/.test(m[1])) actorReset(m[1]); continue; }
+    const b = /^#\s{4}(.*)$/.exec(raw); if (!b) continue;
+    const l = b[1].trim(); actorTable(l);
+    const d = /^actor (\d+):\s+"(.*)"$/.exec(l); if (!d || RD.amap[+d[1]] === undefined) continue;
+    const lab = SPEAKER_TAG.exec(gameText(d[2])[0] || '');
+    if (lab) RD.tagged[`${d[1]}:${RD.amap[+d[1]]}`] = lab[1];
+  }
+}
+
+// an outline as events: [{title, addr, line, body: [{n, l}]}] (n: the script line, 1-based)
+function outlineEvents(text) {
+  const evs = []; let cur = null;
+  text.split('\n').forEach((raw, i) => {
+    const m = OUTLINE_HEAD.exec(raw);
+    if (m) { cur = { title: m[1], addr: m[2] || null, line: i + 1, body: [] }; evs.push(cur); return; }
+    const b = cur && /^#\s{4}(.*)$/.exec(raw); if (b) cur.body.push({ n: i + 1, l: b[1].trim() });
+  });
+  return evs;
+}
+// the town's events: what the player starts and can repeat (talking to someone, examining a spot), and the talk
+// handlers the room's talk tables point at (server template_info talk_tables; often "code at" events)
+const TOWN_EV = /^(talk to actor \d+|examine spot \d+)(\s+\(.*\))?$/;   // (the outline may add the row's condition)
+const talkHandlers = () => new Set(((S.template && S.template.talk_tables) || []).flatMap((t) => t.rows.filter((r) => r.handler).map((r) => r.handler)));
+const isTownEv = (e, hs) => TOWN_EV.test(e.title) || (!!e.addr && !/^sub_/.test(e.title) && hs.has(e.addr));
+// the town's events and the subs only they call (by address, and the town events' titles): the Read tab leaves them out
+function townOnlySubs(evs) {
+  const hs = talkHandlers();
+  const subs = {}; for (const e of evs) if (/^sub_/.test(e.title) && e.addr) subs[e.addr] = e;
+  const reach = (roots) => {
+    const seen = new Set(), todo = [...roots];
+    while (todo.length) for (const { l } of todo.pop().body) {
+      const c = /^call sub_([0-9A-F]{8})$/.exec(l);
+      if (c && subs[c[1]] && !seen.has(c[1])) { seen.add(c[1]); todo.push(subs[c[1]]); }
+    }
+    return seen;
+  };
+  const town = reach(evs.filter((e) => isTownEv(e, hs)));
+  const story = reach(evs.filter((e) => !isTownEv(e, hs) && !/^sub_/.test(e.title)));
+  const out = new Set([...town].filter((a) => !story.has(a)));
+  for (const e of evs) if (isTownEv(e, hs) && e.addr) out.add(e.addr);
+  return out;
+}
 function readOutline(text) {
   let h = '', face = null, open = false, head = '', body = '';
   const flush = () => { if (head && (body || readOn('code'))) h += head + (body || '<div class="dim rdir">(no lines)</div>'); head = body = ''; };
@@ -413,36 +477,18 @@ function readOutline(text) {
     if (b && b.face != null) return faceUrl(b.face);
     return face != null ? faceUrl(face) : null;          // the portrait the event opened last
   };
-  RD.enter = null; RD.tagged = {};
-  let ev = null, cast = false;                   // the cast on-enter leaves: its first table (branches aren't followed;
-                                                 // the first is right in S1 X1MARO2 and S2 X1GURABI)
-  for (const raw of lines) {
-    const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
-    if (m) { if (ev) break; if (/^on enter/.test(m[1])) { ev = m[1]; actorReset(ev); } continue; }
-    const b = ev && /^#\s{4}(.*)$/.exec(raw); if (!b) continue;
-    const l = b[1].trim();
-    if (/^cutscene_start\(/.test(l)) { if (cast) break; cast = true; }
-    actorTable(l);
-  }
-  if (cast && S.base && S.base.field) RD.enter = Object.assign({}, RD.amap);   // a room's (battles have no people)
-  // then the people the game's own text names ("Margaret: I'm relieved..."): that actor, while showing that sprite,
-  // goes by the name for the whole scene
-  actorReset('on enter');
-  for (const raw of lines) {
-    const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
-    if (m) { if (!/^(sub_|code at)/.test(m[1])) actorReset(m[1]); continue; }
-    const b = /^#\s{4}(.*)$/.exec(raw); if (!b) continue;
-    const l = b[1].trim(); actorTable(l);
-    const d = /^actor (\d+):\s+"(.*)"$/.exec(l); if (!d || RD.amap[+d[1]] === undefined) continue;
-    const lab = SPEAKER_TAG.exec(gameText(d[2])[0] || '');
-    if (lab) RD.tagged[`${d[1]}:${RD.amap[+d[1]]}`] = lab[1];
-  }
+  outlinePrepass(lines);
+  // the talks and examine spots (and the subs only they call) are the Town tab's; the "town" box shows them here too
+  const hide = readOn('town') ? null : townOnlySubs(outlineEvents(text));
+  let hidden = false;
   actorReset('on enter');
   lines.forEach((raw, i) => {
     const n = i + 1;
     const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
     if (m) {
-      flush(); head = `<div class="rhead" data-line="${n}">${esc(m[1])}</div>`; face = null; open = true;
+      flush(); face = null; open = true;
+      hidden = !!hide && (TOWN_EV.test(m[1]) || (!!m[2] && hide.has(m[2]) && !/^on enter/.test(m[1])));
+      head = hidden ? '' : `<div class="rhead" data-line="${n}">${esc(m[1])}</div>`;
       if (!/^(sub_|code at)/.test(m[1])) actorReset(m[1]);     // an event of its own starts with the room's people
       return;
     }
@@ -450,6 +496,7 @@ function readOutline(text) {
     const l = b[1].trim();
     if (/^->\s+in a script:|^MSG = /.test(l)) return;
     actorTable(l);
+    if (hidden) return;
     const f = /^portrait_open_face\((0x[0-9A-Fa-f]+|\d+)/.exec(l); if (f) face = parseNum(f[1]);
     const d = /^([^:"()]+?):\s+(?:"(.*)"|\((message[^)]*)\))$/.exec(l);
     if (d) {
@@ -501,6 +548,223 @@ function renderRead() {
       }, 'Save');
     setTimeout(() => $('npcName').focus(), 0);
   };
+}
+
+// ---- the Town tab: a game room's townspeople and its standard, repeatable interactions (shops, church, HQ, forge,
+// save, signs and bookcases), the talks and examine spots the player starts and can repeat; the Read tab keeps the
+// story. Townspeople have no names (they're the town's "mobile bookcases"): a sprite, a cell and what they say
+// the modules a scene loads for a service (SCENE_API.md "Overlays"), by the file ids of the bank's own disc (a ported
+// bank's scenes load by their source disc's ids: tools/scenes/outline.py PORT_OVL_FILES)
+const TOWN_FILES_BY_BANK = {
+  0: { 0x1D8: 'shop', 0x1D9: 'church', 0x1DA: 'HQ advisor or bookcase', 0x1DB: 'party screen', 0x1DC: 'blacksmith', 0x1DE: 'save', 0x300: 'HQ advisor or bookcase' },
+  1: { 0x15D: 'shop', 0x15E: 'church', 0x15F: 'party screen', 0x161: 'save' },
+  2: { 0x174: 'shop', 0x175: 'church', 0x176: 'HQ advisor or bookcase', 0x177: 'party screen', 0x179: 'save' },
+  3: { 0x19B: 'shop', 0x19C: 'church', 0x19D: 'HQ advisor or bookcase', 0x19E: 'party screen', 0x19F: 'blacksmith', 0x1A1: 'save' } };
+const townFiles = () => TOWN_FILES_BY_BANK[S.template ? S.template.bank : 0] || TOWN_FILES_BY_BANK[0];
+// one town event as items, its subs followed (each once): flag tests and sets, the message choices (MSG = id: the outline
+// doesn't follow branches, so each of a run of them is one story state's line), lines, services
+function townItems(ev, subs, amap) {
+  const items = [], seen = new Set();
+  RD.amap = Object.assign({}, amap);
+  const walk = (e, depth) => {
+    for (const { n, l } of e.body) {
+      if (/^->\s+in a script:/.test(l)) continue;
+      actorTable(l);
+      let m = /^call sub_([0-9A-F]{8})$/.exec(l);
+      if (m) { if (subs[m[1]] && !seen.has(m[1]) && depth < 6) { seen.add(m[1]); walk(subs[m[1]], depth + 1); } continue; }
+      if ((m = /^MSG = 0x([0-9A-F]+)$/.exec(l))) { items.push({ k: 'msg', n, id: parseInt(m[1], 16) }); continue; }
+      if ((m = /^flag_(test|set|clear)\((0x[0-9A-F]+|\d+)\)/.exec(l))) { items.push({ k: 'flag', n, how: m[1], f: parseNum(m[2]) }); continue; }
+      if ((m = /^(weapon_shop|item_shop)\((.*)\)$/.exec(l))) {
+        const a = m[2].split(/\s*,\s*/);
+        items.push({ k: 'svc', n, what: m[1] === 'weapon_shop' ? 'Weapon shop' : 'Item shop', shop: a[1], keeper: parseNum(a[0]), greet: parseNum(a[2]), code: RD.amap[parseNum(a[0])] });
+        continue;
+      }
+      if ((m = /^blacksmith\((.*)\)$/.exec(l))) { items.push({ k: 'svc', n, what: 'Blacksmith', greet: parseNum(m[1]) }); continue; }
+      if (/^hq_advisor_menu\(/.test(l)) { items.push({ k: 'svc', n, what: 'HQ advisor or bookcase menu' }); continue; }
+      if (/^party_screen/.test(l)) { items.push({ k: 'svc', n, what: 'Party screen (reserves)' }); continue; }
+      if (/^church_/.test(l)) { items.push({ k: 'svc', n, what: 'Church', call: l.replace(/\(.*$/, '') }); continue; }
+      if ((m = /^file_load(?:_wait)?\((0x[0-9A-F]+)/.exec(l)) && townFiles()[parseNum(m[1])]) { items.push({ k: 'svc', n, what: 'loads ' + townFiles()[parseNum(m[1])], quiet: true }); continue; }
+      const d = /^([^:"()]+?):\s+(?:"(.*)"|\((message[^)]*)\))$/.exec(l);
+      if (d) {
+        const am = /^actor (\d+)$/.exec(d[1]);
+        items.push({ k: 'say', n, who: am ? +am[1] : d[1], code: am ? RD.amap[+am[1]] : undefined, text: d[2], raw: d[3] });
+      }
+    }
+  };
+  walk(ev, 0);
+  // one church, party screen or HQ menu an event: its calls together (a church counter makes a dozen)
+  const out = [], one = {}, saves = items.some((it) => it.k === 'svc' && it.what === 'loads save');
+  for (const it of items) {
+    if (it.k === 'svc' && /^(Church|Party|HQ)/.test(it.what)) {
+      if (one[it.what]) { if (it.call && !one[it.what].calls.includes(it.call)) one[it.what].calls.push(it.call); continue; }
+      one[it.what] = it; it.calls = it.call ? [it.call] : []; it.saves = saves;
+    }
+    out.push(it);
+  }
+  return out;
+}
+// the items as HTML: flag tests as chips, each say with every message a run of MSG = gives it (msg, msg + 1 ... for
+// the says after the run), the speaker shown when it isn't the person themself
+function townLines(items, self) {
+  const msgs = (S.template && S.template.messages) || {};
+  let h = '', run = [], said = 0, prevMsg = false;
+  const fl = (f) => '0x' + f.toString(16).toUpperCase();
+  for (const it of items) {
+    if (it.k === 'msg') { if (!prevMsg) { run = []; said = 0; } run.push(it.id); prevMsg = true; continue; }
+    prevMsg = false;
+    if (it.k === 'flag') {
+      h += `<span class="tflag ${it.how}" data-line="${it.n}" title="${it.how === 'test' ? 'The game tests this flag here: the lines below can depend on it' : it.how === 'set' ? 'Sets the flag' : 'Clears the flag'}">${it.how === 'test' ? 'if flag' : it.how === 'set' ? 'set flag' : 'clear flag'} ${fl(it.f)}</span>`;
+      continue;
+    }
+    if (it.k === 'svc') { if (!it.quiet) h += `<div class="tsvc" data-line="${it.n}">${esc(townSvcText(it))}</div>`; continue; }
+    if (it.k !== 'say') continue;
+    let who = typeof it.who === 'number' ? (it.who === self ? '' : actorName(it.who)) : it.who;
+    const alts = run.length ? run.map((id) => ({ id: id + said, t: msgs[id + said] })) : [{ id: null, t: it.text }];
+    said++;
+    const texts = alts.map((a) => {
+      let pages = a.t != null ? gameText(a.t) : [a.id != null ? `(message 0x${a.id.toString(16).toUpperCase()})` : `(${it.raw || 'message ?'})`];
+      const lab = SPEAKER_TAG.exec(pages[0] || '');
+      if (lab) { pages = [lab[2]].concat(pages.slice(1)); if (!who) who = lab[1]; }   // the game's own speaker tag
+      return `<li data-line="${it.n}"${a.id != null ? ` title="message 0x${a.id.toString(16).toUpperCase()}"` : ''}>${pages.filter(Boolean).map(esc).join('<br>')}</li>`;
+    });
+    h += `<div class="tsay">${who ? `<b>${esc(who)}:</b> ` : ''}${alts.length > 1 ? `<span class="dim">one of, by story state:</span>` : ''}<ul>${texts.join('')}</ul></div>`;
+  }
+  return h;
+}
+function townSvcText(it) {
+  const msgs = (S.template && S.template.messages) || {};
+  let t = it.what;
+  if (it.shop != null) t += ` ${parseNum(it.shop)}`;
+  if (it.keeper != null) t += `, keeper ${it.code !== undefined ? townLabel(it.code) : 'actor ' + it.keeper}`;
+  if (it.what === 'Church') {                      // what the counter offers, as far as its calls tell (X024)
+    const f = [];
+    if ((it.calls || []).some((c) => /promote/.test(c))) f.push('promotion');
+    if (it.saves) f.push('save');
+    if (f.length) t += ` (${f.join(', ')})`;
+  }
+  if (it.greet != null && msgs[it.greet]) t += `: "${gameText(msgs[it.greet]).join(' ')}"`;
+  return t;
+}
+// a townsperson's label: the sprite, and a name only when one was set or proposed
+const townLabel = (code) => { const nm = npcOf(code).name; return `0x${code.toString(16).toUpperCase()}${nm ? ' ' + nm : ''}`; };
+
+function renderTown() {
+  if (!$('rtab-town').classList.contains('on')) return;
+  const box = $('townOut');
+  if (!S.template || S.template.battle || !S.base || !S.base.field) {
+    box.innerHTML = '<span class="dim">Open a game room (Game scenes) to see its townspeople and its shops, church, HQ, '
+      + 'forge, save point, signs and bookcases: the talks and examine spots the player starts and can repeat.</span>';
+    return;
+  }
+  const text = $('code').value, lines = text.split('\n'), evs = outlineEvents(text);
+  outlinePrepass(lines);
+  const subs = {}, byAddr = {};
+  for (const e of evs) { if (e.addr) byAddr[e.addr] = e; if (/^sub_/.test(e.title) && e.addr) subs[e.addr] = e; }
+  // who stands in the room: the room's people (its header table), and, when on enter places a cast of its own, that
+  // cast (its table's cells). The header's talk table goes with the room's people; tables an event switches to
+  // (set_talk) with the cast on enter leaves, if any (S1 X1MARO2: the room table's 61 is a maid, the cast's Tristus)
+  const people = {}, room = {}, cast = {};
+  const add = (p, to) => { const k = `${p.id}:${p.code}`; to[p.id] = people[k] || (people[k] = Object.assign(p, { talks: [] })); };
+  for (const a of S.base.actors) if (a.id > 59) add({ id: a.id, code: a.code, x: a.x, z: a.z }, room);
+  if (RD.enter) {
+    let id = 61;
+    for (const p of ((S.template.actor_places || {})[RD.enterTable] || [])) if (p.code > 59) add({ id: id++, code: p.code, x: p.x, z: p.z, cast: true }, cast);
+  }
+  const person = (id, header) => (header ? room[id] : cast[id] || room[id])
+    || people[`${id}:x`] || (people[`${id}:x`] = { id, code: id <= 59 ? id : undefined, talks: [], notInRoom: true });
+  actorReset('talk');
+  const start = Object.assign({}, RD.amap);
+  // where each talk table comes in: the header's at the start; set_talk ones by the events that switch to them, with
+  // the flags those events test before (inns, bars and HQs keep one table per story stage)
+  const setters = {};
+  for (const e of evs) {
+    let tests = [];
+    for (const { n, l } of e.body) {
+      const f = /^flag_test\((0x[0-9A-F]+|\d+)\)/.exec(l); if (f) tests.push(parseNum(f[1]));
+      const m = /^set_talk\((0x[0-9A-F]+)\)/.exec(l);
+      if (m) (setters[parseNum(m[1])] = setters[parseNum(m[1])] || []).push({ title: e.title, line: n, tests: tests.slice() });
+    }
+  }
+  const fl = (f) => '0x' + (f & 0xFFF).toString(16).toUpperCase();
+  const cond = (c) => (c === 0xFFFF ? '' : `<span class="tflag" title="The game takes the table's first row whose condition holds (X008 0x060563E4)">${c & 0x1000 ? 'while flag ' + fl(c) + ' is set' : 'while flag ' + fl(c) + ' is clear'}</span>`);
+  const tableHead = (t) => {
+    if (t.source === 'header') return 'the room\'s talk table';
+    const by = setters[parseNum(t.addr)] || [];
+    return `talk table ${t.addr}` + (by.length ? ', switched to by ' + by.map((s) => `${s.title}${s.tests.length ? ' after testing ' + [...new Set(s.tests)].map(fl).join(', ') : ''}`).join('; ') : '');
+  };
+  const msgs = S.template.messages || {};
+  const handled = new Set();
+  for (const t of S.template.talk_tables || []) for (const r of t.rows) {
+    const p = person(r.actor, t.source === 'header');
+    if (r.handler) handled.add(r.handler);
+    p.talks.push({ t, r });
+  }
+  const spots = [], svcs = [], hs = talkHandlers();
+  const itemsOf = {};
+  const items = (e) => itemsOf[e.addr || e.line] || (itemsOf[e.addr || e.line] = townItems(e, subs, start));
+  for (const e of evs) {
+    if (!isTownEv(e, hs)) continue;
+    for (const it of items(e)) if (it.k === 'svc' && !it.quiet) svcs.push({ it, from: e.title, line: e.line });
+    const t = /^talk to actor (\d+)(?:\s+\(.*\))?$/.exec(e.title);
+    if (t && !handled.has(e.addr)) person(+t[1], true).talks.push({ e });    // a talk the tables didn't show
+    else if (!t && TOWN_EV.test(e.title)) spots.push(e);
+  }
+  // services the room reaches only through pointers (churches run theirs from tasks): where the outline finds them
+  for (const e of evs) {
+    if (isTownEv(e, hs) || /^sub_/.test(e.title)) continue;
+    for (const it of items(e)) if (it.k === 'svc' && !it.quiet && !svcs.some((s) => s.it.what === it.what && s.it.shop === it.shop)) svcs.push({ it, from: e.title, line: e.line });
+  }
+  const keeps = {};                                    // keeper code -> the shops they keep
+  for (const s of svcs) if (s.it.code !== undefined) (keeps[s.it.code] = keeps[s.it.code] || []).push(`${s.it.what} ${parseNum(s.it.shop)} (${s.from})`);
+  const bank = S.template.bank, row = S.template.row;
+  const cell = (p) => (p.x == null ? '' : `${Math.round(p.x * 2) / 2},${Math.round(p.z * 2) / 2}`);
+  const talkHtml = (p, k, done) => {
+    if (k.e) return `<div class="tev" data-line="${k.e.line}">${townLines(items(k.e), p.id) || '<span class="dim">(no lines the outline can read)</span>'}</div>`;
+    const { r } = k;
+    let body;
+    if (r.msg != null) body = `<div class="tsay"><ul><li title="message 0x${r.msg.toString(16).toUpperCase()}">${gameText(msgs[r.msg] || `(message 0x${r.msg.toString(16).toUpperCase()})`).filter(Boolean).map(esc).join('<br>')}</li></ul></div>`;
+    else if (done.has(r.handler)) body = '<span class="dim">the same talk as above</span>';
+    else {
+      done.add(r.handler);
+      const e = byAddr[r.handler];
+      body = e ? `<div data-line="${e.line}">${townLines(items(e), p.id) || '<span class="dim">(no lines the outline can read)</span>'}</div>` : `<span class="dim">handler 0x${r.handler} (not in the outline)</span>`;
+    }
+    return `<div class="tev">${cond(r.cond)}${body}</div>`;
+  };
+  const list = Object.values(people).sort((a, b) => (a.id > 59) - (b.id > 59) || a.id - b.id);
+  const force = list.filter((p) => p.id <= 59).length;
+  let h = '';
+  for (const p of list) {
+    if (p === list[0] && force) h += `<div class="castgroup">Force members here (${force})</div>`;
+    if (p.id > 59 && (p === list[0] || list[list.indexOf(p) - 1].id <= 59)) h += `<div class="castgroup">Townspeople (${list.length - force})</div>`;
+    const face = p.code !== undefined ? (p.code <= 59 ? null : npcOf(p.code).face) : null;
+    const byTable = new Map();
+    for (const k of p.talks) { const key = k.t ? k.t.addr : 'event'; if (!byTable.has(key)) byTable.set(key, []); byTable.get(key).push(k); }
+    let talks = '';
+    const done = new Set();
+    for (const [key, ks] of byTable) {
+      talks += (byTable.size > 1 || key !== 'event' && ks[0].t.source !== 'header' ? `<div class="ttable">${esc(key === 'event' ? 'its talk event' : tableHead(ks[0].t))}</div>` : '')
+        + ks.map((k) => talkHtml(p, k, done)).join('');
+    }
+    h += `<div class="tperson"><div class="tpics">`
+      + (p.code !== undefined && p.code > 59 ? `<img class="tsprite" src="/npcsprite/${bank}/${row}/${p.code.toString(16).toUpperCase()}.png" alt="" onerror="this.style.visibility='hidden'">` : '')
+      + (p.code !== undefined && p.code <= 59 && S.castById[p.code] ? `<img class="tface" src="${esc(S.castById[p.code].img[0])}" alt="">` : '')
+      + (face != null ? `<img class="tface" src="${esc(faceUrl(face))}" alt="">` : '') + `</div><div class="tbody">`
+      + `<div class="twho">${p.code === undefined ? `actor ${p.id}` : p.code <= 59 ? esc(actorName(p.code)) : esc(townLabel(p.code))}`
+      + ` <span class="dim">actor ${p.id}${cell(p) ? ', at ' + cell(p) : ''}${p.cast ? ', placed by on enter' : ''}${p.notInRoom && p.id > 59 ? ', not in the room\'s table' : ''}</span></div>`
+      + (keeps[p.code] ? `<div class="tsvc">keeps the ${esc(keeps[p.code].join(', '))}</div>` : '')
+      + (talks || '<div class="dim">no talk: says nothing, or is talked to through the story\'s events</div>')
+      + `</div></div>`;
+  }
+  h += `<div class="castgroup">Services (${svcs.length})</div>`;
+  h += svcs.length ? svcs.map((s) => `<div class="tsvcrow" data-line="${s.it.n}"><b>${esc(townSvcText(s.it))}</b> <span class="dim">from ${esc(s.from)}</span></div>`).join('')
+    : '<div class="dim">no shop, church, HQ menu, forge or save the outline can find</div>';
+  h += `<div class="castgroup">Examine spots (${spots.length})</div>`;
+  h += spots.length ? spots.map((e) => `<div class="tspot"><div class="twho" data-line="${e.line}">${esc(e.title)}</div>${townLines(items(e), -1) || '<span class="dim">(nothing the outline can read)</span>'}</div>`).join('')
+    : '<div class="dim">none</div>';
+  const keep = box.scrollTop;
+  box.innerHTML = h; box.scrollTop = keep;
+  for (const d of box.querySelectorAll('[data-line]')) d.onclick = (ev) => { ev.stopPropagation(); document.querySelector('[data-rtab="script"]').click(); goLine(+d.dataset.line); };
 }
 
 // what the preview assumes for the script's conditions (the timeline bar's "assume" box): flags (S.flags), and
@@ -2949,10 +3213,11 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
 };
 for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-rtab]')) x.classList.toggle('on', x === b);
-  for (const t of ['script', 'read', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
+  for (const t of ['script', 'read', 'town', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
   if (b.dataset.rtab === 'read') renderRead();
+  if (b.dataset.rtab === 'town') renderTown();
 };
-for (const k of ['stage', 'cam', 'story', 'code']) {                 // the Read tab's filters, kept per browser
+for (const k of ['stage', 'cam', 'story', 'code', 'town']) {         // the Read tab's filters, kept per browser
   const box = $('read_' + k); const v = localGet('read_' + k);
   if (v !== null) box.checked = v === '1';
   box.onchange = () => { localSet('read_' + k, box.checked ? '1' : '0'); renderRead(); };

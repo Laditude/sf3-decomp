@@ -87,6 +87,27 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   Lady"; townspeople the player only talks to have none). Click a dotted name to set it (`scenes/npc_names.json`,
   per bank, used by every room and cutscene showing that sprite, and by the room labels on the map); unnamed ones
   read "NPC 0x15C", numbered "NPC 0x15C 1", "2" when several share a sprite.
+- **Town tab** (27 Oct 2026): a game room's repeatable interactions, the things the player starts and can do
+  again, apart from the story. The Read tab leaves them out (its **town** box shows them there too).
+  - **People:** force members standing in the room, then the townspeople: each with its sprite (the first frame
+    from the room's own sheet, `/npcsprite/<bank>/<row>/<code>.png`, cached in `editor_cache/npcsprites`), its
+    dialogue face, its cell, and everything it says. Townspeople get no names (the sprite code, and a name only
+    if one was set or proposed). Their lines come from the room's **talk tables** (12-byte rows {key, condition,
+    0, action}: an actor id gives a message id or a handler): the header's table, and the ones an event
+    switches to with `set_talk`, labelled with the event and the flags it tests first (inns, bars and HQs
+    keep one per story stage). Each row shows its condition ("while flag 0x412 is clear"; the game takes the
+    table's first row whose condition holds). A handler's lines are its outline, its subs followed: flag tests
+    as chips, and each run of `MSG = id` read as alternatives ("one of, by story state", since the outline
+    doesn't follow branches). The header table goes with the room's own people; a table switched to in a room
+    whose on-enter places its own cast goes with that cast (S1 X1MARO2: the room's 61 is a maid, the cast's
+    61 Tristus).
+  - **Services:** weapon and item shops (shop number, keeper, greeting), church (promotion, save), HQ advisor or
+    bookcase menu, the party screen, the blacksmith, each with the event it's reached from (churches and HQs
+    often run theirs from code reached through a pointer). Ported rooms load their shops through the port's
+    loader thunks with their own disc's file ids; the outline reads those too (`outline.py` PORT_OVL_FILES).
+  - **Examine spots:** signs, counters and doors, with their lines and services.
+
+  Click any line to go to it in the outline.
 - **Directing on the map**: click anyone (a scene actor, the leader, a room person) to direct them,
   then right-click: on a cell, "walks / runs to X,Z", "faces <direction> (toward here)", "appears at",
   "camera pans to"; on another actor, "walks up to", "turns to", "face each other", "camera follows",
