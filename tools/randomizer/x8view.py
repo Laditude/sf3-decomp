@@ -17,7 +17,8 @@ importer's viewer and the randomizer's checks. Our own reading of the format (27
 
 Limits the engine's side-0 buffers set (ENGINE_NOTES "Summon creatures are X8 combat models"): mesh 0x8000 bytes,
 animations 0x18000, textures VDP1 0x1C000 plus 0x10000 overflow. Of S3's 569 models none has more than 512 body
-polygons or 8 attack animations; a mesh of 0x80B8 bytes crashed, Medion's 0x7EBC is the largest original.
+polygons (a note, not a limit: larger ones ran) or 8 attack animations; a mesh of 0x80B8 bytes crashed, Medion's
+0x7EBC is the largest original.
 """
 import struct, math
 
@@ -128,14 +129,22 @@ class Model:
             self.anims.append(dict(start=start, frames=n, code=code, distance=dist, commands=cmds)); o += 12
 
     def problems(self):
-        """sizes the engine's buffers can't hold, and counts past every disc model's"""
+        """sizes the engine's buffers can't hold, and more attack animations than any disc model has"""
         out = []
         if self.mesh_bytes > MESH_MAX: out.append(f'mesh {self.mesh_bytes:#x} bytes > {MESH_MAX:#x}')
         if self.anim_bytes > ANIM_MAX: out.append(f'animations {self.anim_bytes:#x} bytes > {ANIM_MAX:#x}')
         if self.tex_bytes > TEX_MAX: out.append(f'textures {self.tex_bytes:#x} bytes > {TEX_MAX:#x}')
-        if self.body_polygons > BODY_MAX: out.append(f'{self.body_polygons} body polygons > {BODY_MAX}')
         if self.attack_chunks > ATTACKS_MAX: out.append(f'{self.attack_chunks} attack animations > {ATTACKS_MAX}')
         return out
+
+    def notes(self):
+        """past every disc model but not a known limit: more than 512 body polygons ran in emulators (the modelling
+        side's Melody, Forte, Garvin, Steele); what binds is SGL's 1500 polygons a frame for both fighters and the
+        stage, past which a model that starts is dropped whole (ENGINE_NOTES "SGL polygon limit")"""
+        if self.body_polygons > BODY_MAX:
+            return [f'{self.body_polygons} body polygons, more than any disc model ({BODY_MAX}): fine alone, but the '
+                    f'frame holds 1500 for both fighters and the stage']
+        return []
 
     def codes(self):
         return sorted({a['code'] for a in self.anims})
