@@ -14,8 +14,8 @@ states rarely hold (X015 0x0609FA14: a unit's status bytes, record +0x9E..+0xA9)
 the state from the start of its frame (STATE is then only the fallback), after the grid.
 
 Functions tested: those whose bytes differ between ORIGINAL and HYBRID (the hybrid's replaced slots; function
-starts from tools/sh2/disasm.py). Argument sets: --args (';'-separated, up to four comma-separated values for
-r4..r7) or a default grid of small numbers, unit ids and pointers into RAM. Per run: the state's memory is restored,
+starts from tools/sh2/disasm.py). Argument sets: --args (';'-separated, comma-separated values for r4..r7 and,
+from the fifth, the stack arguments) or a default grid of small numbers, unit ids and pointers into RAM. Per run: the state's memory is restored,
 the module written at BASE, the function called; recorded are r0, the bytes written outside the stack (work RAM
 and cartridge compared as the final memory, since store order is the compiler's choice; anything else, i.e.
 hardware, in order), and every call that leaves the module, tail jumps included (target and r4..r7 on arrival; values pointing into the stack count as equal, since the C
@@ -86,7 +86,7 @@ class Runner:
                 calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, 2_000_000
         try:
-            r0 = ('ret', c.call(fn, *args) & M32)
+            r0 = ('ret', c.call(fn, *args[:4], stack_args=tuple(args[4:])) & M32)   # a fifth value on: stack
         except StopEmu as e:
             r0 = ('stop', str(e).split(' at ')[0])
         except Exception as e:

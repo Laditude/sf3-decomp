@@ -47,7 +47,8 @@ s32 x015_hp_update(void);
 s32 x015_side_icons_redraw(s32 side);
 s32 x015_name_width(u32 unit, s32 side);
 s32 x015_side_text(u32 w, s32 width, u32 unit, s32 side);
-#define x015_E980 CALLF(0x0609E980, s32, (u32, u32, u32, u32, s32))
+s32 x015_gauge_draw(u32 w, s32 *p, u8 *pix, u32 unit, s32 mode);
+#define x015_E980(w, p, pix, unit, mode) x015_gauge_draw((w), (s32 *)(p), (u8 *)(pix), (unit), (mode))
 s32 x015_unit_icons(u32 unit, s32 *out, s32 one);
 s32 x015_side_icons(s32 side);
 s32 x015_open_side(s32 side);
@@ -594,3 +595,138 @@ ORIG(0x0609DF20) s32 x015_hp_update(void)
     if (X015_FF0C) x015_side_text(X015_FF0C, X015_FC54, X015_FF00, 1);
     return s1st_task_add(X015_EXPORT2, 0x100);
 }
+
+/* the HP gauge's picture, 10 rows into the buffer at *0x0609FC48 (0x400 bytes, cleared for modes 0 and 2), with
+ * the colours at pix (the unpacked table at 0x0609FEC0): mode 0/1/4 side 0, 2/3/5 side 1 (other modes draw with the
+ * sprite rows unset, as the original). The bar runs from 0 to the side's maximum + 5 (0x0609FC28 / 0x0609FC3C):
+ * the part below the target (0x0609FDB4 / 0x0609FDB8) in the side's sprite colours (0x0609F0D0), the part between
+ * target and shown value (0x0609FDAC / 0x0609FDB0) in the moving colours, then the frame. The HUD item p gets the
+ * width (rounded up to 8 with 4 more), height 10 and its position. Modes 0 and 2 draw the whole bar and make the
+ * item from the buffer (-1 if that fails); 1 and 3 redraw only the moving part (by 0x0609FDBC's direction and
+ * 0x0609FDA8's state) and lay the item out again while a gauge moves; 4 and 5 draw the whole bar only. */
+#define GBUF (*(u8 *volatile *)0x0609FC48)
+#define PUT(v) (buf[i] = (v))
+/* the buffer pointer and the colours are read once (the original reads them at each store; nothing here changes
+ * them); no bit tests: GCC would turn `y == 0 || y == 9` into a variable shift (a libgcc call on the SH-2) */
+__attribute__((optimize("no-bit-tests")))
+ORIG(0x0609E980) s32 x015_gauge_draw(u32 w, s32 *p, u8 *pix, u32 unit, s32 mode)
+{
+    s32 s[6];                                   /* the side's sprite rows: s[0..2], s[3..5] */
+    s32 tgt = 0, cur = 0, max = 0, xs = 0, xstart = 0, skip = 0, pad, xend, xclr, x, y, i;
+    u32 m4 = mode - 4;
+    u8 *buf = GBUF, c4 = pix[4], c22 = pix[0x22], c23 = pix[0x23], c24 = pix[0x24];
+    (void)unit;
+    if (mode == 0 || mode == 2) for (i = 0; i <= 0x3FF; i++) buf[i] = 0;
+    if ((u32)mode <= 5) {
+        s32 side = mode == 2 || mode == 3 || mode == 5;
+        tgt = (side ? G_TGT1 : G_TGT0) + 5;
+        cur = (side ? G_CUR1 : G_CUR0) + 5;
+        max = MEMS32(side ? 0x0609FC3C : 0x0609FC28) + 5;
+        xs = max;
+        x015_side_sprites(s, s + 3, side);
+    }
+    pad = (xs + 4) % 8;
+    if (pad > 0) pad = 8 - pad;
+    p[5] = pad + 4 + xs;
+    p[6] = 10;
+    p[3] = (pad + 4 + xs) / 2 + 20;
+    p[4] = 18;
+    if (mode == 1 || mode == 3) {
+        if (G_DIR == 1) {
+            xstart = G_STATE == 2 ? cur : tgt;
+            xs = cur + 2;
+            skip = max + pad - 2 - cur;
+        }
+        if (G_DIR == 2) {
+            s32 st = G_STATE;
+            if (st == 1) { skip = max + pad - tgt; xs = tgt; xstart = cur; }
+            if (st == 3) { xstart = cur < 4 ? cur - 5 : cur - 4; skip = max + pad - cur; xs = cur; }
+        }
+        pad = 0;
+    }
+    xend = xs + pad + 4;
+    xclr = pad + 4 + max;
+    i = 0;
+    for (y = 0; y <= 9; y++) {
+        u32 ym4 = y - 4, ym3 = y - 3, ym2 = y - 2;
+        i += xstart;
+        for (x = xstart; x < xend; x++, i++) {
+            /* below the target: the sprite colours (rows 3-8) */
+            if ((((x < tgt) && (mode == 0 || mode == 2 || m4 < 2 || G_STATE == 1)) || (x < cur && G_STATE == 3))
+                && ym3 < 6) {
+                if (y == 3 || y == 6) PUT(pix[s[2]]);
+                else if (ym4 < 2) PUT(pix[s[1]]);
+                else if (y == 5) PUT(pix[s[0]]);
+                if (x == 5 && ym3 < 4) PUT(pix[s[0]]);
+                if (G_STATE != 3 && x == tgt - 1 && (y == 4 || y == 6)) PUT(pix[s[2]]);
+            }
+            /* between the target and the shown value: the moving colours */
+            if ((tgt <= x && x < xs && G_DIR == 1) || (G_DIR == 2 && x < tgt && cur < x)
+                || ((mode == 0 || mode == 2 || m4 < 2) && tgt <= x && x < xs)) {
+                if ((G_STATE == 1 && x < cur && G_DIR == 1) || (G_STATE == 1 && x < tgt && G_DIR == 2)) {
+                    if (y == 3 || y == 6) PUT(pix[0x11]);
+                    else if (ym4 < 2) PUT(pix[0x12]);
+                    else if (y == 5) PUT(pix[0]);
+                } else if (!(((mode != 0 && mode != 2 && m4 > 1) && (x < cur || cur + 2 < x)) || G_STATE == 3)) {
+                    if (y == 3 || y == 6) PUT(pix[s[5]]);
+                    else if (ym4 < 2) PUT(pix[s[4]]);
+                    if (x == tgt && x != 1) PUT(pix[s[4]]);
+                    if (x == max - 2 && ym3 < 3) PUT(pix[s[5]]);
+                    if (x == max - 1) PUT(c4);
+                    if (tgt == 0 && x == 1 && (u32)(y - 5) <= 1) PUT(pix[s[3]]);
+                }
+            }
+            /* the frame */
+            if (x == 0 || x == max + 3) PUT(ym2 < 6 ? c4 : 0);
+            if (x == 1 || x == max + 2) {
+                if (y == 0 || y == 9) PUT(0);
+                if (y == 1 || y == 8) PUT(c4);
+                if (y == 2 || y == 7) PUT(c24);
+                if (ym3 < 4) PUT(c23);
+            }
+            if (x == 2) {
+                if (y == 0 || y == 9) PUT(c4);
+                if (y == 1 || y == 8) PUT(c24);
+                if (ym2 < 6) PUT(c22);
+            }
+            if (x == max + 1) {
+                if (y == 0 || y == 9) PUT(c4);
+                if (y == 1 || y == 8) PUT(c24);
+                if (ym2 < 6) PUT(c23);
+            }
+            if (x == 3) {
+                if (y == 0 || y == 9) PUT(c4);
+                if (y == 1) PUT(c22);
+                if (y == 2 || y == 9) PUT(c24);
+                if (y == 8) PUT(c23);
+                if (ym3 < 4) PUT(c4);
+            }
+            if (x == max) {
+                if (y == 0 || y == 9) PUT(c4);
+                if (y == 1 || y == 8) PUT(c23);
+                if (ym2 < 6) PUT(c24);
+            }
+            if (x == 4) {
+                if (y == 0 || y == 9) PUT(c4);
+                if (y == 1) PUT(c22);
+                if (ym2 < 5) PUT(c4);
+                if (y == 7) PUT(c24);
+                if (y == 8) PUT(c23);
+            }
+            if (4 < x && x < max) {
+                if (y == 0 || y == 9) PUT(c4);
+                if (y == 1) PUT(c22);
+                if (y == 8) PUT(c23);
+                if (y == 2) PUT(c4);
+                if (y == 7) PUT(c24);
+            }
+            if (max + 3 < x && x < xclr) PUT(0);
+            if (x == 3 && y == 9) PUT(c4);
+        }
+        i += skip;
+    }
+    if (mode == 0 || mode == 2) return x015_text_make(w, p, (u32)buf, 0) == -1 ? -1 : 0;
+    if ((mode == 1 || mode == 3) && (u32)(G_SIDE - 1) <= 1) x015_text_place(p, (s32)buf);
+    return 0;
+}
+#undef PUT
