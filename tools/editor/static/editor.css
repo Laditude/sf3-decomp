@@ -165,6 +165,21 @@ input[type=checkbox] { vertical-align: -2px; }
 .read .rname { cursor: text; border-bottom: 1px dotted var(--gold); }
 .read .rname:hover { color: #fff; }
 .read .rname.prop { font-style: italic; }          /* a proposed name (scenes/npc_names_proposed.json) */
+/* the Town tab: townspeople (sprite, face, cell, every line) and the room's services */
+.town .tperson { display: flex; gap: 8px; padding: 6px 2px; border-bottom: 1px solid #1f2a4a; }
+.town .tpics { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 52px; }
+.town .tsprite { image-rendering: pixelated; max-width: 96px; transform-origin: top center; zoom: 2; }
+.town .tface { width: 40px; height: 40px; border-radius: 4px; object-fit: cover; }
+.town .tbody { flex: 1; min-width: 0; }
+.town .twho { color: var(--gold); font-weight: 600; margin-bottom: 2px; cursor: pointer; }
+.town .tev { margin: 3px 0 6px; padding-left: 6px; border-left: 2px solid #24305a; cursor: pointer; }
+.town .tsay ul { margin: 2px 0 4px 18px; padding: 0; }
+.town .tsay li { margin: 1px 0; }
+.town .tflag { display: inline-block; font-size: 10px; padding: 0 5px; margin: 1px 3px 1px 0; border-radius: 8px; background: #24305a; color: var(--dim); cursor: pointer; }
+.town .tflag.set, .town .tflag.clear { background: #2f3b25; color: #b9d68a; }
+.town .tsvc, .town .tsvcrow { color: #9fd0ff; margin: 2px 0; cursor: pointer; }
+.town .tspot { padding: 4px 2px; border-bottom: 1px solid #1f2a4a; }
+.town .ttable { font-size: 11px; color: var(--dim); margin: 4px 0 1px; font-style: italic; }
 .read .rwho { color: var(--gold); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .read .rbody p, .read .rcap p { margin: 1px 0 5px; line-height: 1.45; }
 .read .rsay.narr .rbody p { font-style: italic; }

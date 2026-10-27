@@ -1298,7 +1298,7 @@ def template_info(row, bank):
             if cur == row:
                 g = (w >> 15) & 0xFFF
                 exits.append({'exit': (w >> 9) & 0x3F, 'scene': w & 0x1FF, 'entry': w >> 27, 'flag': None if g == 0xFFF else g})
-    evs = outline.outline(x1, strings, who, battle=battle)
+    evs = outline.outline(x1, strings, who, battle=battle, bank=bank)
     tag = BANK_TAG.get(bank, f'bank {bank}')
     out = [f'# {tag} scene {row}: {x1n} (text {x5n}), {"a battle (id 0x%X)" % r["chp"] if battle else "a room"}. Read only: a',
            '# template to read. "New scene from this" starts a scene of your own on it.',
@@ -1324,21 +1324,85 @@ def template_info(row, bank):
         out += ['#', f'# == {ev["title"]}  ({ev["address"]:08X})'] + [f'#    {l}' for l in ev['lines']] + (['#    (nothing the outline can read)'] if not ev['lines'] else []) + hints(ev)
     # the actor tables the events place (cutscene_start, actors_add: 24-byte records {s16 code (-1 ends), s16 cond,
     # u32 script, fix x, y, z, s16 angle}); a code above 59 becomes actor 61, 62 ... (the Read tab names them)
-    tables = {}
+    tables, places = {}, {}
     for ev in evs:
         for l in ev['lines']:
             m = re.match(r'(?:cutscene_start|actors_add)\((0x[0-9A-F]+)\)', l)
             if not m: continue
             a = int(m.group(1), 16) - B
-            codes = []
+            codes, pl = [], []
             while 0 <= a <= len(x1) - 24 and len(codes) < 40:
-                code = struct.unpack_from('>h', x1, a)[0]
+                code, _, _, x, y, z = struct.unpack_from('>hhIiii', x1, a)
                 if code == -1: break
                 codes.append(code); a += 24
-            tables[m.group(1)] = codes
+                pl.append({'code': code, 'x': x / 65536 / 32 - 0.5, 'z': z / 65536 / 32 - 0.5})   # cells, as base()
+            tables[m.group(1)] = codes; places[m.group(1)] = pl
+    # the texts of the messages the outline's events pick (MSG = id, and the next ones: each say takes the next),
+    # and of the shops' and the forge's lines: the Town tab shows a person's every line by story state
+    want = set()
+    for ev in evs:
+        for l in ev['lines']:
+            m = re.match(r'MSG = 0x([0-9A-F]+)$', l)
+            if m: want.update(range(int(m.group(1), 16), int(m.group(1), 16) + 12))
+            m = re.match(r'(?:weapon_shop|item_shop)\((.*)\)$', l)
+            if m: want.update(int(v, 0) for v in m.group(1).split(', ')[2:4] if re.fullmatch(r'0x[0-9A-F]+|\d+', v))
+            m = re.match(r'(?:blacksmith|church_set_msgs)\((0x[0-9A-F]+)', l)
+            if m: want.add(int(m.group(1), 16))
+    # the talk tables (ENGINE_NOTES "Field scene header"): the header's (slot 1) and each one an event switches to
+    # (set_talk; inns, bars and HQs keep one per story stage). 12-byte rows {u32 key, u16 condition, u16 0, u32 action}
+    # to key 0xFFFF0000; an actor key (< 0x10000) gives a message id (a townsperson's line) or a handler. The first row
+    # whose condition holds is taken (X008 0x060563E4: -1 always, 0x1000 | f while flag f is set, f while it's clear)
+    talk, seen_t = [], set()
+    def talk_table(a, source):
+        if a in seen_t or not (B <= a < B + len(x1)): return
+        seen_t.add(a)
+        rows, start = [], a
+        while a - B + 12 <= len(x1) and len(rows) < 300:
+            key, cond, act = struct.unpack_from('>IH2xI', x1, a - B)
+            if key == 0xFFFF0000: break
+            a += 12
+            if key >= 0x10000: continue
+            row = {'actor': key, 'cond': cond}
+            if 0x100 <= act <= 0xFFFF: row['msg'] = act; want.add(act)
+            elif B <= act < B + len(x1): row['handler'] = f'{act:08X}'
+            else: continue
+            rows.append(row)
+        talk.append({'addr': f'0x{start:08X}', 'source': source, 'rows': rows})
+    if len(x1) > 0x10 and not battle: talk_table(rl(0x0C), 'header')
+    for ev in evs:
+        for l in ev['lines']:
+            m = re.match(r'set_talk\((0x[0-9A-F]+)\)', l)
+            if m: talk_table(int(m.group(1), 16), 'set_talk')
+    messages = {str(i): strings[i] for i in sorted(want) if 0 <= i < len(strings)}
     return {'row': row, 'bank': bank, 'x1': x1n, 'x5': x5n, 'battle': battle, 'script': '\n'.join(out) + '\n',
             'exits': exits, 'events': len(evs), 'location': r['location'], 'actor_tables': tables,
-            'npc': npc_info(bank)}
+            'actor_places': places, 'talk_tables': talk, 'messages': messages, 'npc': npc_info(bank)}
+
+
+def npc_sprite_png(bank, row, code):
+    """the first frame of sprite `code` in a room's own sheet (row CHR: entries of 0x18 bytes, tools/port/chpset.py) as
+    a cached PNG (WORK/editor_cache/npcsprites), or None. Codes from 0xC8 up are each sheet's own, so it is the room's
+    sheet that counts"""
+    fid = DISC.row(row, bank).get('chr')
+    if not fid: return None
+    path = os.path.join(cache_dir('npcsprites'), f'b{bank}_s{fid}_{code:X}.png')
+    if os.path.exists(path): return path
+    import chpset
+    try:
+        sheet = DISC.file(fid, bank)[1]
+        e = next((x for x in chpset.entries(sheet) if x['id'] == code), None)
+        offs = chpset.offsets(sheet, e['ft']) if e else []
+        if not offs: return None
+        px, _ = chpset.decode(sheet, offs[0])
+        w, h = e['w'], e['h']
+        if not (0 < w <= 256 and 0 < h <= 256) or len(px) < w * h: return None
+        from PIL import Image
+        im = Image.new('RGBA', (w, h))
+        im.putdata([(0, 0, 0, 0) if v == 0 else ((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3, 255) for v in px[:w * h]])
+        im.save(path)
+        return path
+    except Exception:
+        return None
 
 
 def music_list():
@@ -1792,6 +1856,10 @@ class Handler(BaseHTTPRequestHandler):
             if m:
                 f = PORTRAITS.face_png(int(m.group(2)), int(m.group(1) or 0))
                 return self.file(f) if f else self.send(404, {'error': 'no face'})
+            m = re.fullmatch(r'/npcsprite/(\d)/(\d+)/([0-9A-Fa-f]+)\.png', p)   # a room person's sprite, its sheet's
+            if m:
+                f = npc_sprite_png(int(m.group(1)), int(m.group(2)), int(m.group(3), 16))
+                return self.file(f) if f else self.send(404, {'error': 'no sprite'})
             m = re.fullmatch(r'/portrait/(\d+)/(\d)\.png', p)
             if m:
                 f = PORTRAITS.png(int(m.group(1)), int(m.group(2)))

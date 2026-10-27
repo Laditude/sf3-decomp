@@ -37,6 +37,14 @@ _NAMES = None
 # the one the scene loaded (0x060124BC / 0x060124F4 with that file id), not by X033's names alone
 OVL_BASE, LOADERS = 0x06078000, (0x060124BC, 0x060124F4)
 OVL_FILES = {0x1D8: 'X023', 0x1DA: 'X025', 0x1DB: 'X026', 0x1DC: 'X027', 0x1DF: 'X033'}
+# ported banks (tools/port/port_scenes.py): a scene's file loads go through SF3X thunks at 0x02431200 + 8 * (8 * source
+# + loader) with the source disc's own file ids, which the thunk maps to the merged disc's; the loaders in that order,
+# and each source's ids of the modules over 0x06078000 (the translated S1, S2 and PD discs' directory indices)
+PORT_THUNKS = 0x02431200
+PORT_LOADERS = (0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510)
+PORT_OVL_FILES = {1: {0x15D: 'X023', 0x15F: 'X026', 0x162: 'X033'},
+                  2: {0x174: 'X023', 0x176: 'X025', 0x177: 'X026', 0x17A: 'X033'},
+                  3: {0x19B: 'X023', 0x19D: 'X025', 0x19E: 'X026', 0x19F: 'X027', 0x1A2: 'X033'}}
 OVL_NAMES = {('X023', 1): 'weapon_shop', ('X023', 2): 'item_shop', ('X025', 0): 'hq_advisor_menu',
              ('X026', 0): 'party_screen_exit', ('X026', 1): 'party_screen', ('X027', 0): 'blacksmith'}
 
@@ -148,10 +156,13 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_
                 calls.append(t); lines.append(f'call sub_{t:08X}')
                 if ovl_ctx and t in ovl_ctx.get('loads', {}): ovl = ovl_ctx['loads'][t]   # a helper that loads one
             else:
+                files = (ovl_ctx or {}).get('files') or OVL_FILES
+                if PORT_THUNKS <= t < PORT_THUNKS + 0x100 and (t - PORT_THUNKS) % 8 == 0 and (t - PORT_THUNKS) // 8 % 8 < len(PORT_LOADERS):
+                    t = PORT_LOADERS[(t - PORT_THUNKS) // 8 % 8]          # a ported scene's file load: the loader it stands for
                 lab = scenedis.label(t, names, direct) or f'0x{t:08X}'
                 nm = _short(lab)
-                if t in LOADERS and args[1] == OVL_BASE and args[0] in OVL_FILES:      # a module over 0x06078000
-                    ovl = OVL_FILES[args[0]]
+                if t in LOADERS and args[1] == OVL_BASE and args[0] in files:          # a module over 0x06078000
+                    ovl = files[args[0]]
                     if ovl_ctx is not None: ovl_ctx.setdefault('loaded', {})[start] = ovl
                 elif ovl and OVL_BASE <= t < OVL_BASE + 12 * 64 and (t - OVL_BASE) % 12 == 0:
                     k = (t - OVL_BASE) // 12
@@ -217,15 +228,17 @@ def readable(lines):
     return bool(lines) and not (len(lines) == 1 and lines[0].startswith(('nothing here', 'no engine calls')))
 
 
-def outline(d, strings=None, actor_name=None, talk=True, battle=False):
+def outline(d, strings=None, actor_name=None, talk=True, battle=False, bank=0):
     """[{title, address, lines}] for the scene's events: its code header slots, its talk table's handlers and
     the functions they call (each once). Two passes: the first finds the functions that load a module over
-    0x06078000 (a shop, the blacksmith, an HQ screen, X033), the second names those modules' calls by it"""
-    ctx = {}
+    0x06078000 (a shop, the blacksmith, an HQ screen, X033), the second names those modules' calls by it.
+    bank: a ported bank's scenes (1 S1, 2 S2, 3 PD) load modules by their own disc's file ids"""
+    files = PORT_OVL_FILES.get(bank)
+    ctx = {'files': files}
     _outline(d, strings, actor_name, talk, battle, ctx)
     loaded = ctx.get('loaded', {})
     mods = set(loaded.values())
-    return _outline(d, strings, actor_name, talk, battle, {'loads': loaded, 'default': mods.pop() if len(mods) == 1 else None})
+    return _outline(d, strings, actor_name, talk, battle, {'loads': loaded, 'default': mods.pop() if len(mods) == 1 else None, 'files': files})
 
 
 def _outline(d, strings, actor_name, talk, battle, ctx):
