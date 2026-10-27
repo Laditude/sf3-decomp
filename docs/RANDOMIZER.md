@@ -555,9 +555,11 @@ the expansion adds, a game value the sheet's columns can't hold: an Innovator cu
 start at the promoted one's level 20 plus the bonus, Garosh's Innovator HP dip).
 
 Growth figures are the X033 editor's (SF3Lib GrowthStats): a gain k over a band is a growth value
-(8.8 fixed point a level, k << 8 over the band's levels with the editor's divides); each level adds
-the whole part and one more point when two random numbers 0..0x7F and the fraction reach 0x100; the
-figure is the mean gain a level. It gives all 492 figures of Chris's table
+(8.8 fixed point a level, k << 8 over the band's levels with the editor's divides); the figure is
+the whole part plus the odds that two random numbers 0..0x7F and the fraction reach 0x100. It is
+the sheet's notation for a whole gain, not a claim about the engine (whose mean gain differs in some
+bands: unpromoted 10-12 and 12-14, promoted 20-30, found 16 Oct), and the audit converts both
+sides through it. It gives all 492 figures of Chris's table
 (`Work/roster/growth_options.csv`), which stops at +40 over 30-99: Arthur's 0.925 (+56) and
 Pappets' 0.667 (+41) are the editor's figures too. Two gains can share a 3-decimal figure (1.000
 over 30-99 is +69 or +70); a figure is read as the nearest.

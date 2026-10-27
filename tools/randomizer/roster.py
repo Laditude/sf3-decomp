@@ -20,9 +20,10 @@ sheet's base stats are the unpromoted curve's level 1; a promoted curve starts a
 plus the promotion bonus, an Innovator one at the promoted one's level 20 plus its bonus (Chris's silent levelling).
 
 Growth figures (the X033 editor's, SF3Lib GrowthStats): a whole gain k over a band of n levels is a growth value g
-(k << 8 scaled by the band's divide, below); each level adds g >> 8 points plus one more when two random numbers
-0..0x7F and g & 0xFF reach 0x100; the figure is the mean gain a level. Every entry of Chris's Rika-editor table
-(Work/roster/growth_options.csv, 492) is this figure; the editor's own display wraps the whole part above 14.
+(k << 8 scaled by the band's divide, below); the figure is g >> 8 plus the odds that two random numbers 0..0x7F
+and g & 0xFF reach 0x100. Every entry of Chris's Rika-editor table (Work/roster/growth_options.csv, 492) is this
+figure; the editor's own display wraps the whole part above 14. It is the sheet's notation for a whole gain: the
+audit converts both sides through it (the engine's own mean gain differs from it in some bands).
 """
 import os, sys, csv, struct, re, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
