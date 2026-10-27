@@ -31,6 +31,7 @@ from harness import COMMON_STUBS
 from sh2emu import StopEmu
 
 M32 = 0xFFFFFFFF
+MASTER_STACK = (0x060FE000, 0x060FFC00)  # the master CPU's frames in play (ENGINE_NOTES "Stacks"), below 1ST's GBR area
 RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000),   # work RAM H/L, cartridge,
        (0x00000000, 0x00100000)]          # and the BIOS ROM range (not writable; reached through invalid pointers)
 DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0, 2, 0), (0x80, 1, 2, 3), (0x85, 3, 0, 1),
@@ -112,8 +113,13 @@ class Runner:
         inside = lambda pc: self.base <= pc < self.end or any(a <= pc < a + len(d) for a, d in self.extra)
         # the stack: 0x4000 below the start and 0x400 above it (a callee overrunning a buffer in its caller's frame, as
         # X013's specials list 0x060839D4 does with random state, writes there; the frames' sizes differ). Below 1ST's
-        # GBR area (0x060FFC00), whose variables are compared
-        sp = c.r[15] = 0x060FF400
+        # GBR area (0x060FFC00), whose variables are compared. A captured call may pass a buffer in its caller's frame
+        # (X013 0x060816E0's out, 0x060FF3E8): the test frame then starts below it, so that the function's own frame
+        # can't overlap the buffer and the buffer's bytes are compared
+        sp = 0x060FF400
+        low = [v & M32 for v in args[:4] if MASTER_STACK[0] <= v & M32 < MASTER_STACK[1]]
+        if low: sp = min(sp, (min(low) - 0x420) & ~3)
+        c.r[15] = sp
         writes, calls, last = [], [], [None]
         def wh(a, n, v):
             if not sp - 0x4000 <= a < sp + 0x400: writes.append((a, n, v & M32))

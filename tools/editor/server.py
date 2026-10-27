@@ -639,13 +639,23 @@ def face_url(f):
 
 
 NPC_NAMES = os.path.join(ROOT, 'scenes', 'npc_names.json')
+NPC_PROPOSED = os.path.join(ROOT, 'scenes', 'npc_names_proposed.json')
 
 
-def npc_names(bank=0):
+def npc_proposed(bank=0):
+    """{sprite code: (name, basis)}: scenes/npc_names_proposed.json, names worked out from the game's speaker tags,
+    dialogue faces and the sprites' looks (townspeople the player only talks to have none)"""
+    if not os.path.exists(NPC_PROPOSED): return {}
+    return {int(str(e['code']), 0): (e['name'], e.get('basis', ''))
+            for e in json.load(open(NPC_PROPOSED, encoding='utf-8')).get('names', []) if int(e.get('bank', 0)) == bank}
+
+
+def npc_names(bank=0, source=None):
     """{sprite code: name} for a bank's people and the actors its cutscenes place (ids 61 and up): a name set in the
     editor (scenes/npc_names.json: {"names": [{"bank": 0, "code": "0x50", "name": "Bresby"}]}), else the roster
     character whose dialogue face is the sprite's face in the bank's NPC face table (characters_ext.json
-    dialogue_faces: S3's numbers, or "S1:n" / "S2:n" for those banks)"""
+    dialogue_faces: S3's numbers, or "S1:n" / "S2:n" for those banks), else a proposed name (npc_proposed).
+    source: a dict that gets {code: basis} for the proposed names used"""
     PORTRAITS.fresh()
     faces, want = PORTRAITS.npc_faces(bank), {1: 'S1', 2: 'S2'}.get(bank, 'S3')
     by_face = {}
@@ -656,9 +666,15 @@ def npc_names(bank=0):
             fb, fn = (m.group(1), int(m.group(2))) if m else ('S3', int(str(f), 0))
             if fb == want: by_face.setdefault(fn, ch['name'])
     out = {code: by_face[f] for code, f in faces.items() if f in by_face}
+    for code, (name, basis) in npc_proposed(bank).items():
+        if code not in out:
+            out[code] = name
+            if source is not None: source[code] = basis
     if os.path.exists(NPC_NAMES):
         for e in json.load(open(NPC_NAMES, encoding='utf-8')).get('names', []):
-            if int(e.get('bank', 0)) == bank and e.get('name'): out[int(str(e['code']), 0)] = e['name']
+            if int(e.get('bank', 0)) == bank and e.get('name'):
+                out[int(str(e['code']), 0)] = e['name']
+                if source is not None: source.pop(int(str(e['code']), 0), None)
     return out
 
 
@@ -679,9 +695,11 @@ def set_npc_name(bank, code, name):
 
 
 def npc_info(bank=0):
-    """{code: {face, name}} for the editor: every sprite code with a face or a name in the bank"""
-    faces, names = PORTRAITS.npc_faces(bank), npc_names(bank)
-    return {str(c): {'face': faces.get(c), 'name': names.get(c)} for c in sorted(set(faces) | set(names))}
+    """{code: {face, name, proposed}} for the editor: every sprite code with a face or a name in the bank; proposed:
+    the reason for a proposed name (npc_proposed), shown until a name is set"""
+    src = {}
+    faces, names = PORTRAITS.npc_faces(bank), npc_names(bank, src)
+    return {str(c): {'face': faces.get(c), 'name': names.get(c), 'proposed': src.get(c)} for c in sorted(set(faces) | set(names))}
 
 
 SCENARIO_ORDER = {1: 0, 2: 1, 0: 2, 3: 3}         # lists show Scenario 1, 2, 3, the Premium Disc, then mixed banks

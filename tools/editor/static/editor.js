@@ -237,8 +237,10 @@ function readFace(url, name) {
     : `<div class="rface none">${esc(/^actor \d+$/i.test(name || '') ? '?' : (name || '?').slice(0, 1).toUpperCase())}</div>`;
 }
 function readSay(line, url, name, note, pages, narrator, npc) {
+  const p = npc == null ? {} : npcOf(npc);                 // a proposed name (scenes/npc_names_proposed.json), not the
+  const prop = p.proposed && p.name && name.startsWith(p.name) ? p.proposed : null;   // scene's own speaker tag
   const who = npc == null ? esc(name)
-    : `<span class="rname" data-npc="${npc}" title="Click to name this person (sprite 0x${npc.toString(16).toUpperCase()}): every scene showing this sprite uses the name">${esc(name)}</span>`;
+    : `<span class="rname${prop ? ' prop' : ''}" data-npc="${npc}" title="${prop ? `Proposed name (from the ${esc(prop)}). ` : ''}Click to name this person (sprite 0x${npc.toString(16).toUpperCase()}): every scene showing this sprite uses the name">${esc(name)}</span>`;
   return `<div class="rsay${narrator ? ' narr' : ''}" data-line="${line}">${narrator ? '<div class="rface empty"></div>' : readFace(url, name)}`
     + `<div class="rbody"><div class="rwho">${who}${note ? ` <span class="dim">(${esc(note)})</span>` : ''}</div>`
     + pages.map((p) => `<p>${esc(p)}</p>`).join('') + '</div></div>';
@@ -323,7 +325,13 @@ function gameText(t) {
 // event places its own (server template_info actor_tables: cutscene_start clears and places codes above 59 as 61, 62
 // ...; actors_add places them from the next free id); names from npc (scenes/npc_names.json, the roster's faces)
 const RD = { amap: {} };
-function actorReset() { RD.amap = {}; for (const a of (S.base && S.base.actors) || []) if (a.id > 59) RD.amap[a.id] = a.code; }
+// the people an event starts with: the room's (its header table), or, when the scene's on-enter event places its own
+// cast (cutscene_start), that cast: the game clears the room's people then, and its other events see the new ids
+// (S1 X1MARO2: actor 61 is Tristus from on enter's table, not the room table's first person)
+function actorReset(title) {
+  if (RD.enter && !/^on enter/.test(title || '')) { RD.amap = Object.assign({}, RD.enter); return; }
+  RD.amap = {}; for (const a of (S.base && S.base.actors) || []) if (a.id > 59) RD.amap[a.id] = a.code;
+}
 function actorTable(l) {
   const m = /^(cutscene_start|actors_add)\((0x[0-9A-Fa-f]+)\)/.exec(l); if (!m) return;
   const codes = ((S.template && S.template.actor_tables) || {})[m[2]] || [];
@@ -336,6 +344,8 @@ function actorName(id) {
   if (id <= 59 && S.castById[id]) return S.castById[id].name;
   if (id === 60) return (S.castById[S.leader] || { name: 'Leader' }).name;   // the scenario's leader
   const code = RD.amap[id];
+  const tag = code !== undefined && RD.tagged && RD.tagged[`${id}:${code}`];
+  if (tag) return tag;                                  // the scene's own text names this person
   if (code !== undefined && id < 0x80) {                // people sharing a sprite are numbered: "Soldier 1", "Soldier 2"
     const same = Object.keys(RD.amap).map(Number).filter((k) => RD.amap[k] === code).sort((a, b) => a - b);
     const base = npcOf(code).name || `NPC 0x${code.toString(16).toUpperCase()}`;
@@ -390,6 +400,7 @@ function outlineDir(l) {
 }
 
 // a game scene's outline: "# == title  (address)" heads an event, "#    Name: "text"" is a line, the rest engine calls
+const SPEAKER_TAG = /^([A-Z][\w'.-]*(?: [A-Z][\w'.-]*){0,2}):\s*(.*)$/;   // "Margaret: ..." at a line's start
 function readOutline(text) {
   let h = '', face = null, open = false, head = '', body = '';
   const flush = () => { if (head && (body || readOn('code'))) h += head + (body || '<div class="dim rdir">(no lines)</div>'); head = body = ''; };
@@ -402,13 +413,37 @@ function readOutline(text) {
     if (b && b.face != null) return faceUrl(b.face);
     return face != null ? faceUrl(face) : null;          // the portrait the event opened last
   };
-  actorReset();
+  RD.enter = null; RD.tagged = {};
+  let ev = null, cast = false;                   // the cast on-enter leaves: its first table (branches aren't followed;
+                                                 // the first is right in S1 X1MARO2 and S2 X1GURABI)
+  for (const raw of lines) {
+    const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
+    if (m) { if (ev) break; if (/^on enter/.test(m[1])) { ev = m[1]; actorReset(ev); } continue; }
+    const b = ev && /^#\s{4}(.*)$/.exec(raw); if (!b) continue;
+    const l = b[1].trim();
+    if (/^cutscene_start\(/.test(l)) { if (cast) break; cast = true; }
+    actorTable(l);
+  }
+  if (cast && S.base && S.base.field) RD.enter = Object.assign({}, RD.amap);   // a room's (battles have no people)
+  // then the people the game's own text names ("Margaret: I'm relieved..."): that actor, while showing that sprite,
+  // goes by the name for the whole scene
+  actorReset('on enter');
+  for (const raw of lines) {
+    const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
+    if (m) { if (!/^(sub_|code at)/.test(m[1])) actorReset(m[1]); continue; }
+    const b = /^#\s{4}(.*)$/.exec(raw); if (!b) continue;
+    const l = b[1].trim(); actorTable(l);
+    const d = /^actor (\d+):\s+"(.*)"$/.exec(l); if (!d || RD.amap[+d[1]] === undefined) continue;
+    const lab = SPEAKER_TAG.exec(gameText(d[2])[0] || '');
+    if (lab) RD.tagged[`${d[1]}:${RD.amap[+d[1]]}`] = lab[1];
+  }
+  actorReset('on enter');
   lines.forEach((raw, i) => {
     const n = i + 1;
     const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
     if (m) {
       flush(); head = `<div class="rhead" data-line="${n}">${esc(m[1])}</div>`; face = null; open = true;
-      if (!/^(sub_|code at)/.test(m[1])) actorReset();     // an event of its own starts with the room's people
+      if (!/^(sub_|code at)/.test(m[1])) actorReset(m[1]);     // an event of its own starts with the room's people
       return;
     }
     const b = open && /^#\s{4}(.*)$/.exec(raw); if (!b) return;
@@ -427,8 +462,8 @@ function readOutline(text) {
         who = actorName(id);
         if (code !== undefined && id < 0x80) { npc = code; const fc = npcOf(code).face; if (fc != null) url = faceUrl(fc); }
       }
-      const lab = /^([A-Z][\w'.-]*(?: [A-Z][\w'.-]*){0,2}):\s*(.*)$/.exec(pages[0] || '');
-      if (/^(actor \d+|NPC 0x[0-9A-F]+(?: \d+)?)$/.test(who) && lab) { who = lab[1]; pages[0] = lab[2]; }   // named in the text itself
+      const lab = SPEAKER_TAG.exec(pages[0] || '');
+      if (lab && (npc != null || /^(actor \d+|NPC 0x[0-9A-F]+(?: \d+)?)$/.test(who))) { who = lab[1]; pages[0] = lab[2]; }   // named in the text itself
       if (url === undefined) url = narr ? null : talkFace(who);
       body += readSay(n, url, who, '', pages.filter(Boolean), narr, npc); return;
     }

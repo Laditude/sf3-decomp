@@ -1042,7 +1042,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   start. **Actor placement**: 24-byte records {s16 code (≤ 59 = that character, else a sprite id),
   u16 flag, u32 object script, fixed x, y, z, u16 angle, u16 0}, ended by −1; others get actor ids 61,
   62… in order (S3, S2 and the PD: every NPC record takes an id, placed or not; S1: only the actors
-  placed, below). Scenes use memory past their file (zero-initialised data) and must end below
+  placed, below). When a room's on-enter event calls cutscene_start, its cast replaces the room's
+  people for the visit: the room's other events see the cast's ids (27 Oct 2026, from the speaker
+  tags: in S1 X1MARO2 actor 61 says "Tristus:" and 62 "Margaret:", on enter's table 0x88, 0x89;
+  the room table's 61 and 62 are both 0x87; S2 X1GURABI likewise).
+  Scenes use memory past their file (zero-initialised data) and must end below
   0x06068000 (X011/X021). Engine calls scenes make: `SCENE_API.md`; the event compiler: `SCENE_COMPILER.md`.
 
 ## Scenario 1's engine (US V1.001; `PORT_S1.md`)
@@ -1807,6 +1811,10 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   - two empty functions: 0x06082584, the after-hit call where S1 has Titan's barrier, and 0x060865D0, an effect handler that does nothing.
 
   0x06085E68 (a unit's partners in reach) is referenced nowhere: dead code. Data sits among the code at 0x06080090 (12 bytes X048 reads) and 0x060813CC (a debug string). The tables start at 0x06086A0C.
+- **During a combat scene** X013's first 4 KB (0x06080000-0x06080FFF) and 0x06083F00-0x06083F3F hold
+  combat data (a linked structure from 0x06080000: 0x06080008, 0x0608028C, ...; Chris's plain S3 states
+  mid-combat, 27 Oct 2026). The game reloads X013 afterwards: its functions there run again later in
+  the battle.
 - **The action variables** (SF3X's cart code names the first ones):
 
   | Address | Meaning |
