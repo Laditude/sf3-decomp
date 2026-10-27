@@ -1,0 +1,118 @@
+Suggested path,Group,Item,Required,Size or frames,Note
+U/portrait/portrait.png,Unpromoted / Portrait,Portrait,yes,64 x 64,"64 x 64, at most 256 colours. Dialogue and status portrait."
+(value in the importer),Unpromoted / Portrait,"Eye frames position (x,y on the portrait)",no,,Needed only with eye frames.
+U/portrait/eyes_1.png,Unpromoted / Portrait,Eye frame 1 (half closed),no,,"Blink frames: all the same size, e.g. 32 x 12."
+U/portrait/eyes_2.png,Unpromoted / Portrait,Eye frame 2 (closed),no,,
+U/portrait/eyes_3.png,Unpromoted / Portrait,Eye frame 3,no,,Optional third blink frame.
+(value in the importer),Unpromoted / Portrait,"Mouth frames position (x,y on the portrait)",no,,Needed only with mouth frames.
+U/portrait/mouth_1.png,Unpromoted / Portrait,Mouth frame 1,no,,"Talking frames: all the same size, e.g. 24 x 10."
+U/portrait/mouth_2.png,Unpromoted / Portrait,Mouth frame 2,no,,
+U/portrait/mouth_3.png,Unpromoted / Portrait,Mouth frame 3,no,,
+U/portrait/mouth_4.png,Unpromoted / Portrait,Mouth frame 4,no,,
+U/portrait/mouth_5.png,Unpromoted / Portrait,Mouth frame 5,no,,
+U/portrait/mouth_6.png,Unpromoted / Portrait,Mouth frame 6,no,,
+U/portrait/menu_face.png,Unpromoted / Portrait,Menu face,no,32 x 32,32 x 32. Made from the portrait when missing.
+U/sprite/idle.png,Unpromoted / Map sprite,Idle (3 frames),yes,"120 x 160 (3 frames across, 4 directions down, 40 x 40 each)","Standing; also the fallback for any pose a cutscene asks for. Strip: 3 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/walking.png,Unpromoted / Map sprite,Walking (5 frames),yes,"200 x 160 (5 frames across, 4 directions down, 40 x 40 each)","4 frames also work. Strip: 5 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/nodding.png,Unpromoted / Map sprite,Nodding (2 frames),yes,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/shaking_head.png,Unpromoted / Map sprite,Shaking head (2 frames),yes,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/on_ground.png,Unpromoted / Map sprite,On the ground (knocked down) (1 frame),yes,"40 x 160 (1 frames across, 4 directions down, 40 x 40 each)","Strip: 1 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/getting_up.png,Unpromoted / Map sprite,Getting up from the ground (2 frames),no,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/idle_field.png,Unpromoted / Map sprite,Idle in towns (if different) (3 frames),no,"120 x 160 (3 frames across, 4 directions down, 40 x 40 each)","Idle is used when missing. Strip: 3 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/flying.png,Unpromoted / Map sprite,Flying (5 frames),no,"200 x 160 (5 frames across, 4 directions down, 40 x 40 each)","Flyers only. Strip: 5 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+U/sprite/sheet_png.png,Unpromoted / Map sprite,Whole sprite sheet (instead of the strips),no,,Optional: one sheet laid out as an sf3sprites .SF3Sprite describes it.
+U/sprite/sheet_def.SF3Sprite,Unpromoted / Map sprite,Sprite definition for the whole sheet (.SF3Sprite),no,,Copy a similar character's definition from sf3sprites/resources/sprites and edit it.
+U/model1/model.glb,Unpromoted / Combat model: Weapon 1,"Model (mesh, rig, textures)",yes,,"A finished X8PC block (.BIN), or a source model (.glb/.gltf/.fbx/.obj) with the weapon in hand."
+U/model1/textures,Unpromoted / Combat model: Weapon 1,Texture folder or file (if separate),no,,
+U/model1/anim/idle.glb,Unpromoted / Combat model: Weapon 1,Idle [0x00],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/hurt.glb,Unpromoted / Combat model: Weapon 1,Hurt (taking a hit) [0x10],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/block.glb,Unpromoted / Combat model: Weapon 1,Block / dodge [0x20],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/attack_close.glb,Unpromoted / Combat model: Weapon 1,"Attack, close range [0x30]",yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/attack_far.glb,Unpromoted / Combat model: Weapon 1,"Attack, at range [0x60]",no,,"Bows, or a weapon that reaches 2 cells. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/magic.glb,Unpromoted / Combat model: Weapon 1,Cast a spell [0x40],no,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/item.glb,Unpromoted / Combat model: Weapon 1,Use an item [0x50],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/counter.glb,Unpromoted / Combat model: Weapon 1,Counter-attack [0x70],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/special_1.glb,Unpromoted / Combat model: Weapon 1,Special attack 1 [0x80],yes,,"""Same as"" an attack is fine (new models reuse the attack). A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/special_2.glb,Unpromoted / Combat model: Weapon 1,Special attack 2 [0x90],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/special_3.glb,Unpromoted / Combat model: Weapon 1,Special attack 3 [0xa0],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/extra_1.glb,Unpromoted / Combat model: Weapon 1,Weapon special [0xf0],no,,"The special a weapon grants. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/extra_2.glb,Unpromoted / Combat model: Weapon 1,Extra 2 [0xf1],no,,"Two S3 characters have one. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+U/model1/anim/death.glb,Unpromoted / Combat model: Weapon 1,Death [0xe0],no,,"No S3 character model has one. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/portrait/portrait.png,Promotion 1 / Portrait,Portrait,yes,64 x 64,"64 x 64, at most 256 colours. Dialogue and status portrait."
+(value in the importer),Promotion 1 / Portrait,"Eye frames position (x,y on the portrait)",no,,Needed only with eye frames.
+P1/portrait/eyes_1.png,Promotion 1 / Portrait,Eye frame 1 (half closed),no,,"Blink frames: all the same size, e.g. 32 x 12."
+P1/portrait/eyes_2.png,Promotion 1 / Portrait,Eye frame 2 (closed),no,,
+P1/portrait/eyes_3.png,Promotion 1 / Portrait,Eye frame 3,no,,Optional third blink frame.
+(value in the importer),Promotion 1 / Portrait,"Mouth frames position (x,y on the portrait)",no,,Needed only with mouth frames.
+P1/portrait/mouth_1.png,Promotion 1 / Portrait,Mouth frame 1,no,,"Talking frames: all the same size, e.g. 24 x 10."
+P1/portrait/mouth_2.png,Promotion 1 / Portrait,Mouth frame 2,no,,
+P1/portrait/mouth_3.png,Promotion 1 / Portrait,Mouth frame 3,no,,
+P1/portrait/mouth_4.png,Promotion 1 / Portrait,Mouth frame 4,no,,
+P1/portrait/mouth_5.png,Promotion 1 / Portrait,Mouth frame 5,no,,
+P1/portrait/mouth_6.png,Promotion 1 / Portrait,Mouth frame 6,no,,
+P1/portrait/menu_face.png,Promotion 1 / Portrait,Menu face,no,32 x 32,32 x 32. Made from the portrait when missing.
+P1/sprite/idle.png,Promotion 1 / Map sprite,Idle (3 frames),yes,"120 x 160 (3 frames across, 4 directions down, 40 x 40 each)","Standing; also the fallback for any pose a cutscene asks for. Strip: 3 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/walking.png,Promotion 1 / Map sprite,Walking (5 frames),yes,"200 x 160 (5 frames across, 4 directions down, 40 x 40 each)","4 frames also work. Strip: 5 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/nodding.png,Promotion 1 / Map sprite,Nodding (2 frames),yes,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/shaking_head.png,Promotion 1 / Map sprite,Shaking head (2 frames),yes,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/on_ground.png,Promotion 1 / Map sprite,On the ground (knocked down) (1 frame),yes,"40 x 160 (1 frames across, 4 directions down, 40 x 40 each)","Strip: 1 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/getting_up.png,Promotion 1 / Map sprite,Getting up from the ground (2 frames),no,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/idle_field.png,Promotion 1 / Map sprite,Idle in towns (if different) (3 frames),no,"120 x 160 (3 frames across, 4 directions down, 40 x 40 each)","Idle is used when missing. Strip: 3 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/flying.png,Promotion 1 / Map sprite,Flying (5 frames),no,"200 x 160 (5 frames across, 4 directions down, 40 x 40 each)","Flyers only. Strip: 5 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P1/sprite/sheet_png.png,Promotion 1 / Map sprite,Whole sprite sheet (instead of the strips),no,,Optional: one sheet laid out as an sf3sprites .SF3Sprite describes it.
+P1/sprite/sheet_def.SF3Sprite,Promotion 1 / Map sprite,Sprite definition for the whole sheet (.SF3Sprite),no,,Copy a similar character's definition from sf3sprites/resources/sprites and edit it.
+P1/model1/model.glb,Promotion 1 / Combat model: Weapon 1,"Model (mesh, rig, textures)",yes,,"A finished X8PC block (.BIN), or a source model (.glb/.gltf/.fbx/.obj) with the weapon in hand."
+P1/model1/textures,Promotion 1 / Combat model: Weapon 1,Texture folder or file (if separate),no,,
+P1/model1/anim/idle.glb,Promotion 1 / Combat model: Weapon 1,Idle [0x00],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/hurt.glb,Promotion 1 / Combat model: Weapon 1,Hurt (taking a hit) [0x10],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/block.glb,Promotion 1 / Combat model: Weapon 1,Block / dodge [0x20],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/attack_close.glb,Promotion 1 / Combat model: Weapon 1,"Attack, close range [0x30]",yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/attack_far.glb,Promotion 1 / Combat model: Weapon 1,"Attack, at range [0x60]",no,,"Bows, or a weapon that reaches 2 cells. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/magic.glb,Promotion 1 / Combat model: Weapon 1,Cast a spell [0x40],no,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/item.glb,Promotion 1 / Combat model: Weapon 1,Use an item [0x50],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/counter.glb,Promotion 1 / Combat model: Weapon 1,Counter-attack [0x70],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/special_1.glb,Promotion 1 / Combat model: Weapon 1,Special attack 1 [0x80],yes,,"""Same as"" an attack is fine (new models reuse the attack). A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/special_2.glb,Promotion 1 / Combat model: Weapon 1,Special attack 2 [0x90],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/special_3.glb,Promotion 1 / Combat model: Weapon 1,Special attack 3 [0xa0],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/extra_1.glb,Promotion 1 / Combat model: Weapon 1,Weapon special [0xf0],no,,"The special a weapon grants. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/extra_2.glb,Promotion 1 / Combat model: Weapon 1,Extra 2 [0xf1],no,,"Two S3 characters have one. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P1/model1/anim/death.glb,Promotion 1 / Combat model: Weapon 1,Death [0xe0],no,,"No S3 character model has one. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/portrait/portrait.png,Promotion 2 / Portrait,Portrait,yes,64 x 64,"64 x 64, at most 256 colours. Dialogue and status portrait."
+(value in the importer),Promotion 2 / Portrait,"Eye frames position (x,y on the portrait)",no,,Needed only with eye frames.
+P2/portrait/eyes_1.png,Promotion 2 / Portrait,Eye frame 1 (half closed),no,,"Blink frames: all the same size, e.g. 32 x 12."
+P2/portrait/eyes_2.png,Promotion 2 / Portrait,Eye frame 2 (closed),no,,
+P2/portrait/eyes_3.png,Promotion 2 / Portrait,Eye frame 3,no,,Optional third blink frame.
+(value in the importer),Promotion 2 / Portrait,"Mouth frames position (x,y on the portrait)",no,,Needed only with mouth frames.
+P2/portrait/mouth_1.png,Promotion 2 / Portrait,Mouth frame 1,no,,"Talking frames: all the same size, e.g. 24 x 10."
+P2/portrait/mouth_2.png,Promotion 2 / Portrait,Mouth frame 2,no,,
+P2/portrait/mouth_3.png,Promotion 2 / Portrait,Mouth frame 3,no,,
+P2/portrait/mouth_4.png,Promotion 2 / Portrait,Mouth frame 4,no,,
+P2/portrait/mouth_5.png,Promotion 2 / Portrait,Mouth frame 5,no,,
+P2/portrait/mouth_6.png,Promotion 2 / Portrait,Mouth frame 6,no,,
+P2/portrait/menu_face.png,Promotion 2 / Portrait,Menu face,no,32 x 32,32 x 32. Made from the portrait when missing.
+P2/sprite/idle.png,Promotion 2 / Map sprite,Idle (3 frames),yes,"120 x 160 (3 frames across, 4 directions down, 40 x 40 each)","Standing; also the fallback for any pose a cutscene asks for. Strip: 3 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/walking.png,Promotion 2 / Map sprite,Walking (5 frames),yes,"200 x 160 (5 frames across, 4 directions down, 40 x 40 each)","4 frames also work. Strip: 5 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/nodding.png,Promotion 2 / Map sprite,Nodding (2 frames),yes,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/shaking_head.png,Promotion 2 / Map sprite,Shaking head (2 frames),yes,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/on_ground.png,Promotion 2 / Map sprite,On the ground (knocked down) (1 frame),yes,"40 x 160 (1 frames across, 4 directions down, 40 x 40 each)","Strip: 1 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/getting_up.png,Promotion 2 / Map sprite,Getting up from the ground (2 frames),no,"80 x 160 (2 frames across, 4 directions down, 40 x 40 each)","Strip: 2 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/idle_field.png,Promotion 2 / Map sprite,Idle in towns (if different) (3 frames),no,"120 x 160 (3 frames across, 4 directions down, 40 x 40 each)","Idle is used when missing. Strip: 3 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/flying.png,Promotion 2 / Map sprite,Flying (5 frames),no,"200 x 160 (5 frames across, 4 directions down, 40 x 40 each)","Flyers only. Strip: 5 frames of 40 x 40 left to right, one row per direction (SSE, ESE, ENE, NNE)."
+P2/sprite/sheet_png.png,Promotion 2 / Map sprite,Whole sprite sheet (instead of the strips),no,,Optional: one sheet laid out as an sf3sprites .SF3Sprite describes it.
+P2/sprite/sheet_def.SF3Sprite,Promotion 2 / Map sprite,Sprite definition for the whole sheet (.SF3Sprite),no,,Copy a similar character's definition from sf3sprites/resources/sprites and edit it.
+P2/model1/model.glb,Promotion 2 / Combat model: Weapon 1,"Model (mesh, rig, textures)",yes,,"A finished X8PC block (.BIN), or a source model (.glb/.gltf/.fbx/.obj) with the weapon in hand."
+P2/model1/textures,Promotion 2 / Combat model: Weapon 1,Texture folder or file (if separate),no,,
+P2/model1/anim/idle.glb,Promotion 2 / Combat model: Weapon 1,Idle [0x00],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/hurt.glb,Promotion 2 / Combat model: Weapon 1,Hurt (taking a hit) [0x10],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/block.glb,Promotion 2 / Combat model: Weapon 1,Block / dodge [0x20],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/attack_close.glb,Promotion 2 / Combat model: Weapon 1,"Attack, close range [0x30]",yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/attack_far.glb,Promotion 2 / Combat model: Weapon 1,"Attack, at range [0x60]",no,,"Bows, or a weapon that reaches 2 cells. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/magic.glb,Promotion 2 / Combat model: Weapon 1,Cast a spell [0x40],no,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/item.glb,Promotion 2 / Combat model: Weapon 1,Use an item [0x50],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/counter.glb,Promotion 2 / Combat model: Weapon 1,Counter-attack [0x70],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/special_1.glb,Promotion 2 / Combat model: Weapon 1,Special attack 1 [0x80],yes,,"""Same as"" an attack is fine (new models reuse the attack). A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/special_2.glb,Promotion 2 / Combat model: Weapon 1,Special attack 2 [0x90],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/special_3.glb,Promotion 2 / Combat model: Weapon 1,Special attack 3 [0xa0],yes,,"A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/extra_1.glb,Promotion 2 / Combat model: Weapon 1,Weapon special [0xf0],no,,"The special a weapon grants. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/extra_2.glb,Promotion 2 / Combat model: Weapon 1,Extra 2 [0xf1],no,,"Two S3 characters have one. A file, ""in model"" (inside the model file) or ""same as"" another animation."
+P2/model1/anim/death.glb,Promotion 2 / Combat model: Weapon 1,Death [0xe0],no,,"No S3 character model has one. A file, ""in model"" (inside the model file) or ""same as"" another animation."

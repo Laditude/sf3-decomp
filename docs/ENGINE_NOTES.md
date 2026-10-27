@@ -901,6 +901,42 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 ## Characters and portraits
 
+- (verified, 27 Oct 2026) **A character moves to another slot with data edits only** (the
+  randomizer's swap, `RANDOMIZER.md`): X033's stats rows (file 0x1030, 123 bytes) and starting rows
+  (0x54E6, 32 bytes) and X024's second-promotion rows (0x21F4) by their character byte; X022's
+  dialogue faces; X014/X044 model rows; X007 (0x8150) and X022 (0x5EE0) sprite rows, keeping their
+  character word; FACE64 slots; FACE32 entries. Checked on a new game: joins, a dialogue line, battle
+  1 and the church's promotion code all follow the moved character.
+- (code, 27 Oct 2026) X033 0x06078594 (stats row for character r4, class r5) scans the 0xFF-ended
+  table for the first row matching both bytes, so the table's order does not matter.
+- (code, 27 Oct 2026) **Where the records' names come from:** X033 0x0607807C (new game) fetches
+  string 0x13A + c (literal 0x06078328) of the loaded text bank through X003 slot 31 (0x06036974,
+  reader B) for c = 0..59 and stores up to 14 bytes at the record's +0x00 (+0x0E = 0); then the
+  starting rows (0x0607D4E6). Dialogue code 0x11 and the menus print the record's name, so renaming
+  a character means changing those strings in the bank loaded at that moment (X5DREAM, Gabriel's
+  room), or the record itself.
+- (data, 27 Oct 2026) **FACE32A-D** start with 256 u32 offsets, entry 4 c + t (character c, tier t;
+  -1 none, the 4th of each group always -1), then a 0x200-byte palette before the first image. A
+  holds characters 0-19, B 20-39, C 40-59 plus 7, 31 and 32, D all 60. **FACE64D** slot of
+  character c, tier t is 3 + 3 c + t (A/B/C: 3 + 3 (c % 20) + t). X017's slot tables: 20 rows from
+  0x0608D8C8 (file 0x58C8) and 0x0608DE08, file C's at 0x0608E348 (Jane's tier 2 at slot 2), and 60
+  rows for D from 0x0608E4C8.
+- (data, 27 Oct 2026) **Character sprite sets.** X007's party rows (0x0605C650) give per tier
+  {map sprite set, HUD figure set} as {sector, size / 16} in CBPnn.CHP; X022's field rows
+  (0x06075EE0) give per tier {variant 0, variant 1} in CBFnn.CHP. Each set starts with entries whose
+  first u16 is the sprite id it registers under (the character), as the wizard's Rogan Sprite Fix
+  rewrites in CBP41. CBW00/07/20.CHP (Synbios, Julian, Medion) begin with the same sets as their
+  CBF files. X008 0x0605B0F4 (file 0x6BF4): its first row is a sprite row for character 0 with
+  file 0xA4 (CBW00), but the rows at 28 c for 7, 30 and 33 are not sprite rows: the leaders'
+  table needs mapping before leaders can be swapped.
+- (data, 27 Oct 2026) **Combat animations in S3's character models** (the 384 sub-models of
+  X8PC00X-58X; codes as SF3Lib's PCAnimationType): Idle 0x00, Hurt 0x10, Block 0x20, Item 0x50 and
+  Special1-3 0x80/0x90/0xA0 in all (Special3 383); AttackClose 0x30 312, Counter 0x70 334, Magic 0x40
+  308, AttackFar 0x60 127; Extra1 0xF0 19 (characters 17, 18, 28, 39, 42, 46, 47, 54, 58), Extra2
+  0xF1 3 (39, 54); Death 0xE0 none. The animation chunk (chunk 3) is uncompressed: definitions of 12
+  bytes {u16 start frame, u16 frames, u16 code, u16 distance, u32 commands} from +0x1C, ended by
+  0xFFFF.
+
 - (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
   (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,
   0x06074D3C) and refuses faces above 299 in four functions (limit words 0x0607391A, 0x06074C2A,
