@@ -77,11 +77,16 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   its calls show with `code`. **People by name** (27 Oct 2026): actors 61 and up follow the scene's own tables
   as the game numbers them: the room's people until an event places its own (`cutscene_start` clears and places
   the table's sprites above 59 as 61, 62 ...; `actors_add` from the next free id), so each line and direction
-  names the sprite placed there, with its portrait. 60 reads as the scenario's leader, 0x80 and up as the battle
-  unit's monster. A sprite's name is the roster character with its dialogue face, else one set in the editor:
-  click a dotted name to set it (`scenes/npc_names.json`, per bank, used by every room and cutscene showing that
-  sprite, and by the room labels on the map); unnamed ones read "NPC 0x15C", numbered "NPC 0x15C 1", "2" when
-  several share a sprite.
+  names the sprite placed there, with its portrait. When a room's on-enter event places a cast of its own, the
+  room's people are gone for every other event too: they start with on enter's cast (its first table, since
+  branches aren't followed; S1's X1MARO2 shows Tristus and Margaret that way). 60 reads as the scenario's leader,
+  0x80 and up as the battle unit's monster. A person the game's own text names ("Margaret: I'm relieved ...")
+  goes by that name for the whole scene. A sprite's name is one set in the editor, else the roster character with
+  its dialogue face, else a proposed name (*in italics*, `scenes/npc_names_proposed.json`: 233 names from the
+  game's speaker tags and dialogue faces, else the sprite's look and lines, e.g. "Imperial Soldier", "Elderly
+  Lady"; townspeople the player only talks to have none). Click a dotted name to set it (`scenes/npc_names.json`,
+  per bank, used by every room and cutscene showing that sprite, and by the room labels on the map); unnamed ones
+  read "NPC 0x15C", numbered "NPC 0x15C 1", "2" when several share a sprite.
 - **Directing on the map**: click anyone (a scene actor, the leader, a room person) to direct them,
   then right-click: on a cell, "walks / runs to X,Z", "faces <direction> (toward here)", "appears at",
   "camera pans to"; on another actor, "walks up to", "turns to", "face each other", "camera follows",
