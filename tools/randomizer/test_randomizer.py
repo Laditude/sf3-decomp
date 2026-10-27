@@ -504,6 +504,42 @@ class Importer(unittest.TestCase):
         self.assertEqual(len(rows) - 1, len(charspec.items(self.m['meta'])))
 
 
+def check_placed(tc, t, new_of, read):
+    """faces, models, every sprite table's rows (and the sets they point at answer to the slot), portraits"""
+    d0 = t.disc
+    fname, fbase = t.c['faces']
+    for p, s in new_of.items():
+        if p == s: continue
+        for k in range(t.tiers):
+            tc.assertEqual(read(fname)[fbase + 12 * (p + 60 * k):][:12], d0.read(fname)[fbase + 12 * (s + 60 * k):][:12])
+        for name, base, size in t.c['models']:
+            tc.assertEqual(read(name)[base + size * p:][:size], d0.read(name)[base + size * s:][:size], name)
+        for k in range(t.tiers):
+            for (f, slot), (g, sl2) in zip(t.face64(p, k), t.face64(s, k)):
+                if f == g: tc.assertEqual(read(f)[slot * 0x2000:][:0x2000], d0.read(g)[sl2 * 0x2000:][:0x2000], f'{f} {p}')
+    for kind, tabs in t.sprite.items():
+        for name, fmt, rows in tabs:
+            for p, s in new_of.items():
+                if p == s or p not in rows: continue
+                at = rows[p]
+                row = read(name)[at:at + fmt]
+                if fmt == 28:
+                    tc.assertEqual(struct.unpack_from('>H', row)[0], p)
+                    f = d0.by_index[struct.unpack_from('>H', row, 2)[0]]
+                    sets = [(a * 0x800, b * 16) for a, b in (struct.unpack_from('>HH', row, 4 + 4 * k) for k in range(6))]
+                else:
+                    f = d0.by_index[struct.unpack_from('>I', row)[0]]
+                    sets = [struct.unpack_from('>II', row, 4 + 8 * k) for k in range(6)]
+                # empty slots (a two-tier character's third tier) have no set to answer to anyone
+                sets = [o for o, size in sets if size >= 0x30 and struct.unpack_from('>H', d0.read(f), o)[0] != 0xFFFF]
+                # the newcomer's own row of this table, or (a walking row they lack) their field row
+                srcname, srcat = (name, rows[s]) if s in rows else \
+                    next((n2, r[s]) for n2, f2, r in t.sprite['F'] if f2 == fmt and s in r)
+                tc.assertEqual(t.row_sets(srcname, fmt, srcat)[0][0], f, f'{name} {kind}: slot {p} shows {s}\'s file')
+                for o in sets:
+                    tc.assertEqual(struct.unpack_from('>H', read(f), o)[0], p, f'{name} {kind} {p}: {f} set at {o:#x}')
+
+
 @unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
 class CastV1(unittest.TestCase):
     """cast.py / randomize.py (v1): a placement read back table by table, the plan's modes, enemy versions"""
@@ -528,7 +564,7 @@ class CastV1(unittest.TestCase):
     def test_tables_and_cast(self):
         self.assertEqual(len(self.t.cast()), 59)                 # Jane (59) has no rows on S3
         self.assertNotIn(59, self.t.cast())
-        self.assertEqual(set(self.t.walkers()), {0, 7, 20})
+        self.assertEqual({c for c in self.t.cast() if 'W' in self.t.kinds(c)}, {0, 7, 20})
         self.assertEqual(sorted(self.new_of), sorted(self.t.cast()))
         self.assertEqual(sorted(self.new_of.values()), sorted(self.t.cast()))
 
@@ -559,30 +595,8 @@ class CastV1(unittest.TestCase):
                               'the starting class has a stats row')
 
     def test_sprites_faces_models_names(self):
-        d0 = self.d
-        for p, s in self.new_of.items():
-            if p == s: continue
-            fname, fbase = self.t.c['faces']
-            for k in range(3):
-                self.assertEqual(self.read(fname)[fbase + 12 * (p + 60 * k):][:12], d0.read(fname)[fbase + 12 * (s + 60 * k):][:12])
-            for name, base in self.t.c['models']:
-                self.assertEqual(self.read(name)[base + 12 * p:][:12], d0.read(name)[base + 12 * s:][:12], name)
-            for key in ('battle_rows', 'field_rows'):
-                name, base = self.t.c[key]
-                row = self.read(name)[base + 28 * p:][:28]
-                self.assertEqual(row[2:], d0.read(name)[base + 28 * s + 2:][:26])
-                f = d0.by_index[struct.unpack_from('>H', row, 2)[0]]
-                for k in range(6):
-                    sec = struct.unpack_from('>H', row, 4 + 4 * k)[0]
-                    self.assertEqual(struct.unpack_from('>H', self.read(f), sec * 0x800)[0], p, f'{f} set at {sec:#x}')
-        wname, _ = self.t.c['walk_rows']
-        for p, at in self.t.walkers().items():
-            row = self.read(wname)[at:at + 28]
-            f = d0.by_index[struct.unpack_from('>H', row, 2)[0]]
-            for k in range(6):
-                sec = struct.unpack_from('>H', row, 4 + 4 * k)[0]
-                self.assertEqual(struct.unpack_from('>H', self.read(f), sec * 0x800)[0], p, f'leader {p}: {f} at {sec:#x}')
-        a, b = x5lib.X5(d0.read('X5DREAM.BIN'), '').strings, x5lib.X5(self.read('X5DREAM.BIN'), '').strings
+        check_placed(self, self.t, self.new_of, self.read)
+        a, b = x5lib.X5(self.d.read('X5DREAM.BIN'), '').strings, x5lib.X5(self.read('X5DREAM.BIN'), '').strings
         for p, s in self.new_of.items(): self.assertEqual(b[0x13A + p], a[0x13A + s], 'record name')
 
     def test_leaving_characters(self):
@@ -650,6 +664,41 @@ class CastV1(unittest.TestCase):
                 self.assertEqual(len(self.read(n)), len(self.d.read(n)), n)
         found = self.cast.sheet_chars(self.d, self.t)
         self.assertIn(('XBORO.CHR', 0x2B), {(n, sid) for n, rows in found.items() for sid, *_ in rows})
+
+
+class CastOtherDiscs(unittest.TestCase):
+    """cast.py on S1, S2 and the PD: the tables load, the casts are the stories', and a placement planned under
+    each disc's sprite rules reads back (no sheets, no names: those are the S3 tests')"""
+    CASTS = {'S1': 20, 'S2': 39, 'PD': 60}
+
+    def disc(self, tag):
+        p = x5lib.DISCS.get(tag)
+        if not p or not os.path.exists(p): self.skipTest(f'no {tag} image')
+        return s3_swap.Disc(p)
+
+    def test_tables_cast_and_placement(self):
+        import cast, randomize
+        for tag, n in self.CASTS.items():
+            with self.subTest(tag):
+                d = self.disc(tag); t = cast.Tables(d); cat = randomize.Catalogue(d)
+                self.assertEqual(len(t.cast()), n)
+                if tag == 'S2':
+                    self.assertNotIn(7, t.cast())            # the unused second Julian
+                    self.assertEqual(cat.key(31), 'SF3:7'); self.assertEqual(cat.disc_id('SF3:7'), 31)
+                    self.assertFalse(t.can_take(20, 1))      # S1's characters have no field sprites on S2
+                    self.assertTrue(t.can_take(1, 21))
+                if tag == 'PD': continue      # placing: its FACE32C already passes S3's 0x10000 loader limit (open)
+                new_of, log = randomize.plan_characters(cat, cat.characters(), cat.classes(), 'random', None, random.Random(4))
+                self.assertEqual(sorted(new_of), sorted(t.cast()))
+                self.assertTrue(all(t.can_take(p, s) for p, s in new_of.items()))
+                mod = cast.place(d, t, new_of, names=False, sheets=False)
+                read = lambda name: bytes(mod.new[name]) if name in mod.new else d.read(name)
+                check_placed(self, t, new_of, read)
+                for name, off in t.c['stats']:
+                    rows, o = [], off
+                    while read(name)[o] != 0xFF: rows.append(read(name)[o:o + 123]); o += 123
+                    for p, s in new_of.items():
+                        self.assertEqual(sorted(r[1:] for r in rows if r[0] == p), sorted(r[1:] for r in t.stats(s)), f'{name} {p}')
 
 
 if __name__ == '__main__':

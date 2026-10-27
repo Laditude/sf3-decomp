@@ -2,69 +2,115 @@
 placing characters into the slots of others, so that the newcomer plays the old character's part everywhere the
 game names that character by its id (joins, scenes, battles, menus, names).
 
-    tables = Tables(disc)                  # the disc's character tables (S3 for now; S1, S2 and the PD to come)
+    tables = Tables(disc)                  # the disc's character tables (S1, S2, S3, PD)
     mod = place(disc, tables, {7: 40, 40: 31, 31: 7})   # slot P gets the character S of this disc: Kate leads
 
 A placement is injective: each character goes to one slot at most. A character whose slot goes to someone else
 and who goes nowhere leaves the game: their gameplay rows are taken out of the tables (X033's new-game routine
 runs every starting row, so a row can't just be renumbered to an unused id), and their art stays on the disc
 unused. What moves with a character (P = the slot, S = the character, t = promotion tier), every copy of a
-table included:
+table included (offsets per disc in TABLES; S1 and S2 have two tiers, S3 and the PD three):
 
   stats rows (123 bytes {character, class, curves, spells, specials, movement ...}): X033, X031 (the in-combat
-      level-up module, X033's code relinked), X046 (the combat-scene test driver); looked up by (character,
-      class), so the character byte is rewritten and the order doesn't matter;
-  starting rows (32 bytes {character, class, level, sex, weapon, accessory, 4 items, 4 weapon skills}): X033 and
-      X031; X033's new-game routine runs them all;
-  second-promotion rows ({character, from, to, 0}): X024 (the church), X018 (debug), X023 and X027 (dead code);
-  dialogue faces (X022's face table, 300 x {file, offset, size}): faces P + 60 t take S's entries;
-  combat and equip-screen models (X014, X044: 12-byte rows {X8PC file, stride, mask});
-  battle-map sprites (X007) and field sprites (X022): 28-byte rows {u16 character, u16 file, 6 x {sector,
-      size / 16}}, P's row takes S's file and sectors; the sets there register under the id of their first
-      entry, which becomes P (s3_swap.set_ids);
-  the leaders' walking sprites (X008's scene-start rows for 0, 7 and 20, the same layout, CBW files: the CBF
-      sets with full sets of 66 frames, six directions, where the others have 44): P's row takes S's CBW row,
-      or S's field row when S is no leader (the engine draws sets of either size);
-  status portraits (FACE64), menu faces (FACE32, re-coloured when another force's file has none) and names
-      (X5DREAM strings 0x13A + c, copied into the records at a new game): as s3_swap.
+      level-up module, X033's code relinked), X046 (the combat-scene test driver), the PD's X044; looked up by
+      (character, class) (X033's search, the same code on every disc), so the character byte is rewritten;
+  starting rows (32 bytes {character, class, level, sex, weapon, accessory, 4 items, 4 weapon skills}): X033,
+      X031 (S1: X046); X033's new-game routine runs them all;
+  second-promotion rows ({character, from, to, 0}; S3 and the PD only): X024, X018, X023 and X027;
+  dialogue faces (X022's face table {file, offset, size}): faces P + 60 t take S's entries;
+  combat models, a row per character: S3 and the PD {X8PC file, sub-model stride, mask} (X014, X044); S2 {first
+      X8PCnnA-H file, a nibble per sub-model} (X014 0x0609A5C4); S1 8 file ids, one per sub-model (X014
+      0x060975A8, read at 0x06092144);
+  sprites: battle map (X007), field (X022, and S1's copy in X008) and the walking sets the scene start loads
+      for the force leader (X008: S3 Synbios, Medion, Julian; S2 Medion; S1 everyone, 0 and 7 with CBW files).
+      S2 and S3 rows are 28 bytes {u16 character, u16 file, 6 x {u16 sector, u16 size / 16}} found by their
+      character (S2's battle rows skip 0 and 7); S1's are 52 bytes {u32 file, 6 x {u32 offset, u32 size}} by
+      position. 6 = tier 0-2 x variant 0 (small) / 1 (full). P's row takes S's file and sets; the sets register
+      under the id of their first entry, which becomes P. A slot with a walking row and a newcomer without one
+      walks with the newcomer's field row (a set of 44 frames, four directions, leads fine);
+  status portraits (FACE64A/B/C slot 3 + tiers (c % 20) + t of file c / 20, FACE64D 3 + tiers c + t; the
+      table X017 0x0608D8C8 is the same on every disc), menu faces (S2, S3, PD: FACE32A-D entry 4 c + t, a
+      file per force, re-coloured when a file lacks the newcomer; S1: FACE32.DAT entry c) and names (strings
+      name_base + c: S1 0x137, the others 0x13A; S3 the bank a new game names the records from, X5DREAM; S1 and
+      S2 every bank).
 
 Jane (59) has no stats, starting or model row on S3 (only the PD carries them), so on S3 she is neither a slot nor
-a character to place.
+a character to place. S2's character 7 is an unused second Julian (its Julian is 31).
 """
 import struct, collections
 import s3_swap
-from s3_swap import Disc, Mod, rd16, set_ids, move_face32, SLOT64
+from s3_swap import Disc, Mod, rd16, move_face32, SLOT64
 
 TABLES = {
     'S3': dict(
+        battle='X1BTL301.BIN', tiers=3,
         stats=[('X033.BIN', 0x1030), ('X031.BIN', 0xFF4), ('X046.BIN', 0x34D0)],
         start=[('X033.BIN', 0x54E6), ('X031.BIN', 0x54AA)],
         promo=[('X024.BIN', 0x21F4), ('X018.BIN', 0x1F00), ('X023.BIN', 0x5834), ('X027.BIN', 0x4DB0)],
-        battle_rows=('X007.BIN', 0x8150), field_rows=('X022.BIN', 0x5EE0), walk_rows=('X008.BIN', 0x6BF4),
-        faces=('X022.BIN', 0x65B0), models=[('X014.BIN', 0x12A00), ('X044.BIN', 0x6304)],
-        names=[('X5DREAM.BIN', 0x13A)], enemy_models=0x06098B6A, battle='X1BTL301.BIN'),
+        sprites={'P': [('X007.BIN', 0x8150, 28, 60)], 'F': [('X022.BIN', 0x5EE0, 28, 60)],
+                 'W': [('X008.BIN', 0x6BF4, 28, 3)]},
+        faces=('X022.BIN', 0x65B0), models=[('X014.BIN', 0x12A00, 12), ('X044.BIN', 0x6304, 12)],
+        face32='force', names=['X5DREAM.BIN'], name_base=0x13A, enemy_models=0x06098B6A, exclude=(), canon={}),
+    'PD': dict(
+        battle='X1BTLP01.BIN', tiers=3,
+        stats=[('X033.BIN', 0x1204), ('X031.BIN', 0x11BC), ('X046.BIN', 0x34C8), ('X044.BIN', 0x2AC8)],
+        start=[('X033.BIN', 0x5734), ('X031.BIN', 0x56EC)],
+        promo=[('X024.BIN', 0x21FC), ('X018.BIN', 0x1F00), ('X023.BIN', 0x583C), ('X027.BIN', 0x4DB8)],
+        sprites={'P': [('X007.BIN', 0x8110, 28, 60)], 'F': [('X022.BIN', 0x5EE0, 28, 60)],
+                 'W': [('X008.BIN', 0x6BFC, 28, 3)]},
+        faces=('X022.BIN', 0x65B0), models=[('X014.BIN', 0x12AB4, 12)],
+        face32='force', names=['X5DREAM.BIN'], name_base=0x13A, enemy_models=None, exclude=(), canon={}),
+    'S2': dict(
+        battle='X1BTL201.BIN', tiers=2,
+        stats=[('X033.BIN', 0xF08), ('X031.BIN', 0xEB4), ('X046.BIN', 0x2FA4)],
+        start=[('X033.BIN', 0x2EBE), ('X031.BIN', 0x2E6A)], promo=[],
+        sprites={'P': [('X007.BIN', 0x7EAC, 28, 38)], 'F': [('X022.BIN', 0x54E4, 28, 20)],
+                 'W': [('X008.BIN', 0x6B84, 28, 1)]},
+        faces=('X022.BIN', 0x5754), models=[('X014.BIN', 0x125C4, 8)],
+        face32='force', names='all', name_base=0x13A, enemy_models=None, exclude=(7,), canon={31: 7}),
+    'S1': dict(
+        battle='X1BTL101.BIN', tiers=2,
+        stats=[('X033.BIN', 0xDA4), ('X031.BIN', 0xD74), ('X046.BIN', 0x331C)],
+        start=[('X033.BIN', 0x1D80), ('X031.BIN', 0x1D50), ('X046.BIN', 0x42F8)], promo=[],
+        sprites={'P': [('X007.BIN', 0x7778, 52, 20)], 'F': [('X022.BIN', 0x5170, 52, 20), ('X008.BIN', 0x6250, 52, 20)],
+                 'W': [('X008.BIN', 0x6660, 52, 20)]},
+        faces=('X022.BIN', 0x55BC), models=[('X014.BIN', 0xF5A8, 32)],
+        face32='single', names='all', name_base=0x137, enemy_models=None, exclude=(), canon={}),
 }
 STATS_LEN, START_LEN, PROMO_LEN = 123, 32, 4
-WALK_ROWS = 3                                    # X008: Synbios, Medion, Julian, then 0xFFFF
 
 
 class Tables:
     """one disc's character tables, checked against the disc"""
     def __init__(self, disc, tag=None):
         tag = tag or next((t for t, c in TABLES.items() if c['battle'] in disc.files), None)
-        if tag is None: raise SystemExit('cast.py knows S3 only so far (no X1BTL301.BIN on this disc)')
+        if tag is None: raise SystemExit('not an SF3 scenario disc cast.py knows (no X1BTL101/201/301/P01)')
         self.disc, self.tag, self.c = disc, tag, TABLES[tag]
+        self.tiers = self.c['tiers']
         for kind, size in (('stats', STATS_LEN), ('start', START_LEN), ('promo', PROMO_LEN)):
             first = None
             for name, off in self.c[kind]:
                 rows = self.rows(name, off, size)
                 if not rows or any(not 0 <= r[0] < 60 for r in rows):
-                    raise SystemExit(f'{name}: no {kind} table at {off:#x} (another disc version?)')
+                    raise SystemExit(f'{tag} {name}: no {kind} table at {off:#x} (another disc version?)')
                 if first is None: first = rows
-                elif rows != first: raise SystemExit(f'{name}: its {kind} table differs from {self.c[kind][0][0]}\'s')
-        name, base = self.c['battle_rows']
-        if [rd16(disc.read(name), base + 28 * c) for c in range(3)] != [0, 1, 2]:
-            raise SystemExit(f'{name}: no sprite rows at {base:#x}')
+                elif rows != first: raise SystemExit(f'{tag} {name}: its {kind} table differs from {self.c[kind][0][0]}\'s')
+        self.sprite = {}                               # kind -> [(file, fmt, {character: row offset})]
+        for kind, tabs in self.c['sprites'].items():
+            self.sprite[kind] = []
+            for name, off, fmt, n in tabs:
+                d = disc.read(name); rows = {}
+                for k in range(n):
+                    at = off + fmt * k
+                    if fmt == 28:
+                        c, f = struct.unpack_from('>HH', d, at)
+                        if c == 0xFFFF: break
+                    else:
+                        c, f = k, struct.unpack_from('>I', d, at)[0]
+                    if not disc.by_index.get(f, '').startswith('CB'):
+                        raise SystemExit(f'{tag} {name}: sprite row {k} at {at:#x} names no sprite file')
+                    rows[c] = at
+                self.sprite[kind].append((name, fmt, rows))
 
     def rows(self, name, off, size):
         """[bytes] of a table ended by 0xFF in its first byte"""
@@ -88,13 +134,53 @@ class Tables:
         return next((r for r in self.rows(*self.c['start'][0], START_LEN) if r[0] == c), None)
 
     def cast(self):
-        """the characters with a starting row: the slots of this disc's story"""
-        return [r[0] for r in self.rows(*self.c['start'][0], START_LEN)]
+        """the characters with a starting row and stats rows: the slots of this disc's story (S1's Medion, 20, has
+        a starting row and no stats row)"""
+        have = {r[0] for r in self.rows(*self.c['stats'][0], STATS_LEN)}
+        return [r[0] for r in self.rows(*self.c['start'][0], START_LEN) if r[0] not in self.c['exclude'] and r[0] in have]
 
-    def walkers(self):
-        name, base = self.c['walk_rows']
+    def canon(self, c):
+        """S3's id for a character of this disc (S2's Julian is 31 there, 7 in S3)"""
+        return self.c['canon'].get(c, c)
+
+    def kinds(self, c):
+        """the sprite kinds this disc has rows for: P battle map, F field, W walking"""
+        return {k for k, tabs in self.sprite.items() if any(c in rows for _, _, rows in tabs)}
+
+    def can_take(self, p, s):
+        """character s brings every kind of sprite slot p shows (a walking row can come from a field row)"""
+        have = self.kinds(s)
+        return all(k in have or k == 'W' and 'F' in have for k in self.kinds(p))
+
+    def row_sets(self, name, fmt, at):
+        """[(sprite file, byte offset, size)] x 6 of the row at `at` (tier 0-2 x variant 0/1)"""
         d = self.disc.read(name)
-        return {rd16(d, base + 28 * k): base + 28 * k for k in range(WALK_ROWS) if rd16(d, base + 28 * k) != 0xFFFF}
+        if fmt == 28:
+            f = self.disc.by_index[rd16(d, at + 2)]
+            return [(f, rd16(d, at + 4 + 4 * k) * 0x800, rd16(d, at + 6 + 4 * k) * 16) for k in range(6)]
+        f = self.disc.by_index[struct.unpack_from('>I', d, at)[0]]
+        return [(f, *struct.unpack_from('>II', d, at + 4 + 8 * k)) for k in range(6)]
+
+    def face64(self, c, t):
+        """[(file, slot)] of character c's status portrait of tier t (the force's file and FACE64D)"""
+        if t >= self.tiers: return []
+        out = [(f'FACE64{"ABC"[c // 20]}.DAT', 3 + self.tiers * (c % 20) + t), ('FACE64D.DAT', 3 + self.tiers * c + t)]
+        return [(f, k) for f, k in out if f in self.disc.files and (k + 1) * SLOT64 <= self.disc.files[f]['size']]
+
+
+def set_ids_at(mod, t, name, sets, new_id, why):
+    """the sets at these byte offsets of a sprite file register under their first entry's id: make that id new_id
+    (in every entry carrying it). Empty slots (S1's third tier, 0x1C bytes) are skipped"""
+    d = t.disc.read(name); n, olds = 0, set()
+    for o in sets:
+        owner = rd16(d, o)
+        if owner == 0xFFFF: continue
+        olds.add(owner)
+        for k in range(16):
+            sid = rd16(d, o + 0x18 * k)
+            if sid == 0xFFFF: break
+            if sid == owner: mod.put(name, o + 0x18 * k, struct.pack('>H', new_id)); n += 1
+    mod.rep.append(f'{name}: {n} set entries {sorted(olds)} -> {new_id} ({why})')
 
 
 def class_at(t, c, k):
@@ -133,26 +219,15 @@ def rebuild_table(t, mod, kind, size, new_of, leaving):
 
 
 def char_sets(disc, t):
-    """{(character, kind, tier, variant): (file, set bytes)} of every character's own sets: kind 'P' battle map
-    (X007 rows), 'F' field (X022 rows), 'W' the leaders' walking sets (X008 rows); variant 0 small, 1 full"""
+    """{(character, kind, tier, variant): (file, set bytes)} of every character's own sets: kind 'P' battle map,
+    'F' field, 'W' the walking sets; variant 0 small, 1 full (the first table of each kind)"""
     out = {}
-    for kind, (name, base) in (('P', t.c['battle_rows']), ('F', t.c['field_rows'])):
-        d = disc.read(name)
-        for c in range(60):
-            if rd16(d, base + 28 * c) != c: continue
-            f = disc.by_index.get(rd16(d, base + 28 * c + 2))
-            if not f: continue
-            fd = disc.read(f)
-            for k in range(6):
-                sec, size = rd16(d, base + 28 * c + 4 + 4 * k), rd16(d, base + 28 * c + 6 + 4 * k)
-                out[(c, kind, k // 2, k % 2)] = (f, fd[sec * 0x800:sec * 0x800 + size * 16])
-    wname, _ = t.c['walk_rows']
-    wd = disc.read(wname)
-    for c, at in t.walkers().items():
-        f = disc.by_index[rd16(wd, at + 2)]; fd = disc.read(f)
-        for k in range(6):
-            sec, size = rd16(wd, at + 4 + 4 * k), rd16(wd, at + 6 + 4 * k)
-            out[(c, 'W', k // 2, k % 2)] = (f, fd[sec * 0x800:sec * 0x800 + size * 16])
+    for kind, tabs in t.sprite.items():
+        name, fmt, rows = tabs[0]
+        for c, at in rows.items():
+            for k, (f, o, size) in enumerate(t.row_sets(name, fmt, at)):
+                st = disc.read(f)[o:o + size]
+                if len(st) >= 0x30 and rd16(st, 0) != 0xFFFF: out[(c, kind, k // 2, k % 2)] = (f, st)
     return out
 
 
@@ -181,10 +256,13 @@ def sheet_chars(disc, t, sets=None, owners=None):
     import chpset
     sets = sets or char_sets(disc, t)
     owners = owners or frame_owners(sets)
+    nframes = {k: len(chpset.offsets(st, chpset.entries(st)[0]['ft'])) for k, (_, st) in sets.items()}
     out = {}
     for n in sheets_of(disc):
         d = disc.read(n); found = []
-        for e in chpset.entries(d):
+        try: es = chpset.entries(d)
+        except Exception: continue
+        for e in es:
             fr = []
             for f in set(chpset.offsets(d, e['ft'])):
                 try: fr.append(tuple(chpset.decode(d, f)[0]))
@@ -196,7 +274,10 @@ def sheet_chars(disc, t, sets=None, owners=None):
             if e['id'] < 60: c = e['id']
             elif not (c is not None and (2 * hits >= len(fr) and hits >= 3 or 3 * hits >= len(fr) and hits >= 8)):
                 continue                        # (a cutscene pose set: Julian's 0xCF in XJASN02 has 12 of 36)
-            best = max((k for k in keys if k[0] == c), key=lambda k: (keys[k], k[2] == 0, k[3]), default=None)
+            # the set matching most frames; of equals, the one nearest the sheet set's frame count (a 12-frame
+            # room set is the small set, not the full one whose first 12 frames it also matches)
+            best = max((k for k in keys if k[0] == c),
+                       key=lambda k: (keys[k], -abs(nframes.get(k, 0) - len(fr)), k[2] == 0), default=None)
             found.append((e['id'], c, best[1:] if best else None, keys.get(best, 0), len(fr)))
         if found: out[n] = found
     return out
@@ -223,7 +304,8 @@ def sheet_sets(disc, t, moves, mod, extra=None):
             if c not in moves: continue
             s = moves[c]
             kind, tr, var = key if key else ('F', start_tier.get(c, 0), 1)
-            src = allsets.get((s, kind, tr, var)) or allsets.get((s, 'F', tr, var)) or allsets.get((s, 'F', tr, 1))
+            src = allsets.get((s, kind, tr, var)) or allsets.get((s, 'F', tr, var)) or allsets.get((s, 'F', tr, 1)) \
+                or allsets.get((s, 'P', min(tr, t.tiers - 1), var)) or allsets.get((s, 'P', 0, var))
             if not src: mod.rep.append(f'WARNING {n} {sid:#x}: no set of {s} for {kind} tier {tr}'); continue
             want[sid] = (s, src[1])
         if not want: continue
@@ -247,9 +329,8 @@ def tier_of(cls): return 2 if cls > 71 else 1 if cls > 31 else 0
 
 SET_CLASS = 0x0607800C          # X033 export 1 (X033 loaded at 0x06078000; other modules there answer other calls)
 X014_RAM, X007_RAM = 0x06088000, 0x06054500
-HUD_SETS = 0x0605CCE0           # X007: 192 x {u16 sector, u16 size / 16} of ENEMY.CHP, the HUD figures by sprite index
+HUD_SETS = 0x0605CCE0           # S3 X007: 192 x {u16 sector, u16 size / 16} of ENEMY.CHP, the HUD figures by sprite index
 MONSTER_NAMES = 0x648           # S3: monster m's name is string 0x648 + m of every dialogue bank
-NAME_STRINGS = 0x13A            # S3: character c's name, string 0x13A + c
 
 
 def enemy_versions(disc, t):
@@ -257,7 +338,8 @@ def enemy_versions(disc, t):
     (S3: the White Dragon 0x70 is 47, Edmund 0x80 is 42, Marky 0x9C is 56, Produn 0xA7 is 50). X014's model
     function (0x06098AC8) gives them the character's own combat model through four cmp/eq literal pairs {0x2000
     | monster, character * 16 + tier * 4} (at 0x06098B6A); their sprite, HUD figure, portrait (FACE64M), dialogue
-    face (180 + portrait) and name are the monster's own copies of the character's"""
+    face (180 + portrait) and name are the monster's own copies of the character's. Other discs: not mapped yet"""
+    if not t.c['enemy_models']: return {}
     x = disc.read('X014.BIN'); o = t.c['enemy_models'] - X014_RAM
     out = {}
     for k in range(4):
@@ -273,6 +355,8 @@ def enemy_version_art(disc, t, moves, mod):
     dialogue face (X022 face 180 + k), HUD figure (ENEMY.CHP, written into the old figure's bytes), map sprite on
     its battles' sheets (sheet_sets) and name (rename). -> ({sheet: {sprite id: (character, kind, tier, var)}},
     {monster: newcomer})"""
+    ev = enemy_versions(disc, t)
+    if not any(p in moves for p, _ in ev.values()): return {}, {}
     import scenario, s3_enemies
     from s3_enemies import padded, overwrite_sets
     import sets as spritesets
@@ -281,7 +365,7 @@ def enemy_version_art(disc, t, moves, mod):
     fname, fbase = t.c['faces']
     x022, d64, x007 = disc.read(fname), disc.read('FACE64D.DAT'), disc.read('X007.BIN')
     sheet_targets, names = collections.defaultdict(dict), {}
-    for m, (p, tr) in enemy_versions(disc, t).items():
+    for m, (p, tr) in ev.items():
         if p not in moves: continue
         s = moves[p]
         k = mons.portrait.get(m)
@@ -306,23 +390,27 @@ def enemy_version_art(disc, t, moves, mod):
 
 
 def rename(disc, t, mod, chars, monsters):
-    """names: the strings a new game copies into the records (t.c['names']: string 0x13A + P <- 0x13A + S of the
-    same bank) and, in every dialogue bank, the names of the enemy versions (0x648 + m <- the bank's own 0x13A + S).
-    Banks are rebuilt whole (x5lib.encode) and read back"""
+    """names: the strings a new game copies into the records (string name_base + P <- name_base + S of the same
+    bank; S3 and the PD: X5DREAM, the bank a new game names them from; S1 and S2: every bank) and, in every
+    dialogue bank, the names of the enemy versions (0x648 + m <- the bank's own name_base + S). Banks are rebuilt
+    whole (x5lib.encode) and read back"""
     import x5lib
+    at = t.c['name_base']
+    banks = sorted(n for n in disc.files if n.startswith('X5') and n.endswith('.BIN'))
     edits = collections.defaultdict(dict)
-    for bank, at in t.c['names']:
+    for bank in (banks if t.c['names'] == 'all' else t.c['names']):
         for p, s in chars.items(): edits[bank][at + p] = s
     if monsters:
-        for bank in sorted(n for n in disc.files if n.startswith('X5') and n.endswith('.BIN')):
+        for bank in banks:
             for m, s in monsters.items(): edits[bank][MONSTER_NAMES + m] = s
     n = 0
     for bank, e in edits.items():
         try: xb = x5lib.X5(disc.read(bank), bank)
         except Exception: continue
-        if any(i >= len(xb.strings) or NAME_STRINGS + s >= len(xb.strings) for i, s in e.items()): continue
+        e = {i: s for i, s in e.items() if i < len(xb.strings) and at + s < len(xb.strings)}
+        if not e: continue
         strings = list(xb.strings)
-        for i, s in e.items(): strings[i] = xb.strings[NAME_STRINGS + s]
+        for i, s in e.items(): strings[i] = xb.strings[at + s]
         if strings == xb.strings: continue
         data = x5lib.encode(strings, xb.font_base, xb.font_kanji)
         if x5lib.X5(data, bank).strings != strings: raise SystemExit(f'{bank}: re-encoded bank does not read back')
@@ -358,6 +446,43 @@ def set_class_literals(disc, t, moves, mod):
         mod.rep.append(f'{x1}: set_class({c}, {cls:#x}) -> {new:#x} ({moves[c]}\'s class of tier {tier_of(cls)})')
 
 
+def move_sprites(disc, t, moves, mod):
+    """every sprite table: P's row takes S's file and sets (a walking row S lacks: S's row of the same format among
+    the field rows), and those sets register under P"""
+    for kind, tabs in t.sprite.items():
+        for name, fmt, rows in tabs:
+            d = disc.read(name)
+            for p, s in moves:
+                if p not in rows: continue
+                src = None
+                if s in rows: src = (name, rows[s])
+                elif kind == 'W':                     # a newcomer who never led: their field row
+                    src = next(((n2, r2[s]) for n2, f2, r2 in t.sprite['F'] if f2 == fmt and s in r2), None)
+                if src is None: raise SystemExit(f'{name}: character {s} has no {kind} row for slot {p} (can_take)')
+                row = disc.read(src[0])[src[1]:src[1] + fmt]
+                mod.put(name, rows[p] + (2 if fmt == 28 else 0), row[2:] if fmt == 28 else row)
+                sets = t.row_sets(src[0], fmt, src[1])
+                set_ids_at(mod, t, sets[0][0], sorted({o for _, o, size in sets if size >= 0x30}), p, f'{name} {kind} row {p}')
+
+
+def move_portraits(disc, t, moves, mod):
+    """status portraits (FACE64), menu faces (FACE32)"""
+    for p, s in moves:
+        for k in range(t.tiers):
+            src = dict(t.face64(s, k)); dst = dict(t.face64(p, k))
+            for f, slot in dst.items():
+                sf = f if f in src else next(iter(src), None)
+                if sf is None: continue
+                mod.put(f, slot * SLOT64, disc.read(sf)[src[sf] * SLOT64:][:SLOT64])
+    if t.c['face32'] == 'force':
+        move_face32(mod, disc, moves)
+    else:                                              # S1: FACE32.DAT, one face a character (entry c)
+        d = disc.read('FACE32.DAT')
+        for p, s in moves:
+            a, b = struct.unpack_from('>i', d, 4 * p)[0], struct.unpack_from('>i', d, 4 * s)[0]
+            if a > 0 and b > 0: mod.put('FACE32.DAT', 4 * p, struct.pack('>i', b))
+
+
 def place(disc, t, new_of, names=True, mod=None, sheets=True):
     """slot P gets this disc's character S for each P: S of new_of -> the Mod"""
     mod = mod or Mod(disc)
@@ -365,6 +490,7 @@ def place(disc, t, new_of, names=True, mod=None, sheets=True):
     for p, s in new_of.items():
         if p not in cast: raise SystemExit(f'slot {p}: not a character of this disc\'s story (no starting row)')
         if s not in cast: raise SystemExit(f'character {s}: no starting row on this disc')
+        if not t.can_take(p, s): raise SystemExit(f'character {s} lacks sprites slot {p} shows ({sorted(t.kinds(p))})')
     if len(set(new_of.values())) != len(new_of): raise SystemExit('a character can go to one slot only')
     moves = [(p, s) for p, s in sorted(new_of.items()) if p != s]
     for p, s in moves:
@@ -382,47 +508,13 @@ def place(disc, t, new_of, names=True, mod=None, sheets=True):
     fname, fbase = t.c['faces']
     x = disc.read(fname)
     for p, s in moves:
-        for k in range(3):
+        for k in range(t.tiers):
             mod.put(fname, fbase + 12 * (p + 60 * k), x[fbase + 12 * (s + 60 * k):][:12])
-        for name, base in t.c['models']:
-            mod.put(name, base + 12 * p, disc.read(name)[base + 12 * s:][:12])
+        for name, base, size in t.c['models']:
+            mod.put(name, base + size * p, disc.read(name)[base + size * s:][:size])
 
-    # sprites: battle map, field, and the leaders' walking sets
-    rows = {}
-    for key, kind in (('battle_rows', 'CBP'), ('field_rows', 'CBF')):
-        name, base = t.c[key]
-        d = disc.read(name)
-        rows[key] = d
-        for p, s in moves:
-            row = d[base + 28 * s:][:28]
-            if rd16(row, 0) != s or rd16(d, base + 28 * p) != p:
-                raise SystemExit(f'{name}: sprite rows {s}/{p} are not where expected')
-            mod.put(name, base + 28 * p + 2, row[2:])
-            sets = disc.by_index.get(rd16(row, 2))
-            if not sets or not sets.startswith(kind): raise SystemExit(f'{name} row {s}: file {rd16(row, 2):#x} is not a {kind} file')
-            set_ids(mod, sets, sorted({rd16(row, 4 + 4 * k) for k in range(6)}), p, f'{name} row {p}')
-    walk = t.walkers()
-    wname, _ = t.c['walk_rows']
-    wd = disc.read(wname)
-    fname, fbase = t.c['field_rows']
-    for p, s in moves:
-        if p not in walk: continue
-        src = wd[walk[s]:][:28] if s in walk else rows['field_rows'][fbase + 28 * s:][:28]
-        mod.put(wname, walk[p] + 2, src[2:])
-        sets = disc.by_index[rd16(src, 2)]
-        set_ids(mod, sets, sorted({rd16(src, 4 + 4 * k) for k in range(6)}), p, f'{wname} walking row {p}')
-        mod.rep.append(f'{wname}: leader {p} walks with {s}\'s {sets} sets')
-
-    # status portraits (FACE64A/B/C: slot 3 + 3 (c % 20) + t of the force's file; FACE64D: 3 + 3 c + t)
-    for p, s in moves:
-        for k in range(3):
-            src = disc.read(f'FACE64{"ABC"[s // 20]}.DAT')[(3 + 3 * (s % 20) + k) * SLOT64:][:SLOT64]
-            dst = f'FACE64{"ABC"[p // 20]}.DAT'
-            if len(src) == SLOT64 and (3 + 3 * (p % 20) + k + 1) * SLOT64 <= len(disc.read(dst)):
-                mod.put(dst, (3 + 3 * (p % 20) + k) * SLOT64, src)
-            src = disc.read('FACE64D.DAT')[(3 + 3 * s + k) * SLOT64:][:SLOT64]
-            mod.put('FACE64D.DAT', (3 + 3 * p + k) * SLOT64, src)
-    move_face32(mod, disc, moves)
+    move_sprites(disc, t, moves, mod)
+    move_portraits(disc, t, moves, mod)
 
     # story promotions: set_class(slot, class) with literal arguments (X033 export 1 through 0x0607800C; S3:
     # X1BTLAHL promotes Gracia to 0x58 and Julian to 0x20, 0x48) give the newcomer their class of that tier

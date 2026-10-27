@@ -109,6 +109,48 @@ through the opening, battles 301 and 302 and the Destonia port, town and castle 
 Kate's opening line reads "Jubei:" with Jubei's portrait (slot 40 holds Jubei); battle 301 shows Julian's slot
 as Arthur. In v1c1, before the level rule, he was a level 17 Cavalier; v1c2 has him at Julian's level 5 and tier.
 
+### S1, S2 and the PD (27 Oct 2026)
+
+`cast.py` reads every disc's tables (`TABLES`). Found by code, not guessed:
+- **Stats tables:** through X033's row search (the same code on every disc; its literal at +0x34 gives the
+  table: S1 0x06078DA4, S2 0x06078F08, PD 0x06079204). Copies are found by content: S1 and S2 keep stats and
+  starting rows in X031 and X046 too, and the PD keeps stats in X044.
+- **Second promotions:** S1 and S2 have no second-promotion table.
+
+| | S1 | S2 | PD |
+|---|---|---|---|
+| cast (starting and stats rows) | 20 (0-19; Medion 20 has a starting row and no stats) | 39 (0-39; 7 is an unused second Julian, S2's is 31) | 60 (Jane 59 included) |
+| tiers | 2 | 2 | 3 |
+| sprite rows | 52 bytes {u32 file, 6 x {u32 offset, u32 size}} by position: battle X007 0x7778, field X022 0x5170 and its copy X008 0x6250, walking X008 0x6660 (every character: 0 and 7 with CBW files) | 28 bytes by character, as S3: battle X007 0x7EAC (1-6, 8-39: S1's characters fight in S2's last battle), field X022 0x54E4 (20-39 only), walking X008 0x6B84 (Medion) | as S3: X007 0x8110, X022 0x5EE0, X008 0x6BFC |
+| models | X014 0x060975A8: 8 file ids a character (sub-model tier x 4 + weapon slot; -1 none), read at 0x06092144 | X014 0x0609A5C4: {first X8PCnnA-H file, a nibble per sub-model (15 none)} (0x06097E94 builds c x 8 + tier x 4 + slot) | X014 0x12AB4 as S3 |
+| faces | X022 0x55BC | X022 0x5754 | X022 0x65B0 |
+| status portraits | FACE64A/B/C slot 3 + 2 (c % 20) + t; D 3 + 2c + t; X017's offset table sends tier 2 to the "not yet" slot | the same | as S3 |
+| menu faces | FACE32.DAT: one face a character, entry c | FACE32A-D, entry 4c + t, as S3 | as S3; FACE32D/P store their pictures raw (1024 bytes each) |
+| names | string 0x137 + c, every bank | 0x13A + c, every bank | X5DREAM 0x13A + c |
+
+- **Sprites a slot needs:** S2 has field sprites only for Medion's force and battle sprites for S1's characters
+  too (Synbios none), so a newcomer must bring every kind of sprite the slot shows (`Tables.can_take`; a
+  walking row may come from a field row). The plan honours this in every mode, and a slot only its own
+  character can fill keeps them.
+- **Keys:** the CSV keys use S3's ids (S2's Julian, 31 on its disc, is `SF3:7`).
+- **Portraits:** status-portrait slots come from X017's per-character offset table (0x0608D8C8 on every disc).
+  Menu-face entries came from matching each FACE32 picture with the status portraits shrunk to 32 x 32; the
+  method recovers S2's known 4c + t exactly, and on S1 gives entries 0-19 = characters 0-19.
+- **Open:**
+  - enemy versions on S1 and S2 (S2 draws Jade 0x86 and Hedva 0xA3 with party models by a mechanism not yet
+    found; X014 0x0609A528 is a monster-model alias list);
+  - set_class literals: none found on S1 or S2;
+  - the PD's FACE32C is 66,288 bytes, over S3's 0x10000 loader limit already, so re-colouring into it is
+    refused until the PD's limit is known.
+- **Tests:** CastOtherDiscs: the casts, S2's keys and sprite rules, and a planned placement read back table by
+  table on S1 and S2 (stats in every copy, faces, models, every sprite table and its sets' ids, portraits).
+- **In game:** `emu/smoke_run.py` (any disc, no SF3X). It cold-boots and taps through: Start then confirm on
+  S2's title, which takes nothing else. It logs scene changes, and the player's units get the AI flag (S1's
+  records are at 0x06032030). Original and randomized S1 (seed 1) reach the same scenes in the same order:
+  opening, file menu, X1OP101-103. Same moments compared from a state at scene 40: the newcomers stand and
+  speak in their originals' places. A blue square by the chair that looked like a broken sprite shows on the
+  original disc too.
+
 ## What a character is, per slot (S3)
 
 | Piece | Where | How the swap moves it |
