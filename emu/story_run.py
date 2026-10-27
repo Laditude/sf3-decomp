@@ -1,7 +1,7 @@
 """Headless story run of one scenario (docs/ROADMAP.md phase 1): where does the story go, and where
 does it break?
 
-    python -I story_run.py IMAGE SCENARIO OUT_DIR [--frames 400000] [--work WORK] [--from N]
+    python -I story_run.py IMAGE SCENARIO OUT_DIR [--frames 400000] [--work WORK] [--from N] [--vanilla]
                            [--ai 6000] [--stuck 9000] [--states]
 
 IMAGE: an image prefix (IMAGE.cue), build 54 or later. SCENARIO: s1, s2 or s3. The image is
@@ -110,6 +110,8 @@ def main():
     ap.add_argument('--stuck', type=int, default=9000)
     ap.add_argument('--states', action='store_true', help='save a state at every scene change (OUT/states)')
     ap.add_argument('--msg-shots', type=int, default=6000, help='screenshots of new messages, at most')
+    ap.add_argument('--vanilla', action='store_true', help='an original or translated disc (no SF3X): the new game '
+                    'starts when the game leaves Gabriel\'s room, without a scenario question')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     bank = BANK[a.scenario]
@@ -191,6 +193,7 @@ def main():
             h.buttons = {3} if f > 900 and f % 120 in range(60, 64) else set()
         h.buttons = gabriel_no(h.buttons)
         h.run(1); f += 1
+        if a.vanilla and dream and not chosen and sc not in (None, 1): chosen = f   # left Gabriel's room
         if chosen and f - chosen > 600: break                         # Gabriel's room has faded out
     if not chosen: say('scenario select not reached'); return
     say(f'# {a.scenario}: new game chosen at frame {f}; {len(battles)} story battles: ' + ', '.join(f'{fn} (row {k})' for k, fn, b in battles))
