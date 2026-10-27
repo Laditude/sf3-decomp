@@ -41,6 +41,56 @@ def encode_frame(px):
     return struct.pack('>I', 4 + len(cols)) + bytes(cols) + feed
 
 
+def read_png(path):
+    """(width, height, RGBA bytes) of a non-interlaced 8-bit PNG (RGBA, RGB, grey, grey+alpha or paletted), without
+    Pillow"""
+    import zlib
+    with open(path, 'rb') as f:
+        d = f.read()
+    if d[:8] != b'\x89PNG\r\n\x1a\n': raise ValueError(f'{path}: not a PNG file')
+    o, idat, pal, trns = 8, [], None, b''
+    while o < len(d):
+        n, kind = struct.unpack_from('>I4s', d, o); body = d[o + 8:o + 8 + n]; o += 12 + n
+        if kind == b'IHDR': w, h, depth, ctype, _, _, inter = struct.unpack('>IIBBBBB', body)
+        elif kind == b'PLTE': pal = body
+        elif kind == b'tRNS': trns = body
+        elif kind == b'IDAT': idat.append(body)
+        elif kind == b'IEND': break
+    if depth != 8 or inter: raise ValueError(f'{path}: {depth}-bit{" interlaced" if inter else ""}: 8-bit, not interlaced only')
+    bpp = {6: 4, 2: 3, 0: 1, 4: 2, 3: 1}[ctype]
+    raw, stride = zlib.decompress(b''.join(idat)), w * bpp
+    rows, prev = [], bytearray(stride)
+    for y in range(h):
+        ft, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
+            if ft == 1: line[i] = (line[i] + a) & 255
+            elif ft == 2: line[i] = (line[i] + b) & 255
+            elif ft == 3: line[i] = (line[i] + (a + b) // 2) & 255
+            elif ft == 4:
+                p = a + b - c; pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line); prev = line
+    out = bytearray()
+    for line in rows:
+        for x in range(w):
+            px = line[x * bpp:(x + 1) * bpp]
+            if ctype == 6: out += px
+            elif ctype == 2: out += px + b'\xff'
+            elif ctype == 0: out += bytes((px[0],) * 3) + b'\xff'
+            elif ctype == 4: out += bytes((px[0],) * 3) + px[1:2]
+            else: out += pal[3 * px[0]:3 * px[0] + 3] + bytes((trns[px[0]] if px[0] < len(trns) else 255,))
+    return w, h, bytes(out)
+
+
+def png_pixels(path):
+    """(width, height, 15-bit pixels) of a PNG frame: alpha 128 or more opaque, 5 bits a channel"""
+    w, h, d = read_png(path)
+    return w, h, [0x8000 | (d[i + 2] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i] >> 3 if d[i + 3] >= 128 else 0
+                  for i in range(0, len(d), 4)]
+
+
 def from_rgba(im):
     """a PIL RGBA image -> 15-bit pixels (alpha 128 or more opaque; 5 bits a channel, as the importer's frames are)"""
     d = im.convert('RGBA').tobytes()
@@ -59,6 +109,33 @@ def layout(s):
     if not frames or max([e['at_']] + scripts) >= min(frames) or min(frames) <= e['ft'] <= max(frames):
         raise ValueError('a set laid out otherwise')
     return e, scripts, frames
+
+
+def extract(region, entry_id):
+    """the set of sprite id entry_id in a region holding several (a battle sheet, ENEMY.CHP's or ENEMYS.CHP's part
+    for a monster) as a one-entry set: its entry, its animation scripts as they are, its frame table and frames"""
+    e = next((x for x in chpset.entries(region) if x['id'] == entry_id), None)
+    if e is None: raise ValueError(f'no set {entry_id:#x} in the region')
+    scripts, frames = chpset.offsets(region, e['at_']), chpset.offsets(region, e['ft'])
+    if not scripts or not frames: raise ValueError(f'set {entry_id:#x}: no scripts or frames')
+    lo = hi = min(scripts)                          # the scripts: {u16 frame, u16 ticks} pairs up to a command
+    for o in scripts:
+        p = o
+        while p + 4 <= len(region) and struct.unpack_from('>H', region, p)[0] < 0xF0: p += 4
+        hi = max(hi, p + 4)
+    out = bytearray(region[e['at']:e['at'] + 0x18]) + b'\xff\xff' + bytes(0x16)
+    base = len(out); out += region[lo:hi]; out += bytes(-len(out) % 4)
+    at = len(out); out += b''.join(struct.pack('>I', base + x - lo) for x in scripts) + bytes(4)
+    ft = len(out); out += bytes(4 * len(frames) + 4)
+    new = {}
+    for k, f in enumerate(frames):
+        if f not in new:
+            _, n = chpset.decode(region, f)
+            new[f] = len(out); out += region[f:f + n]; out += bytes(len(out) % 2)
+        struct.pack_into('>I', out, ft + 4 * k, new[f])
+    struct.pack_into('>II', out, 0x10, ft, at)
+    out += bytes(-len(out) % 16)
+    return bytes(out)
 
 
 def rebuild(s, new_frames):

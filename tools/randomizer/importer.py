@@ -229,9 +229,9 @@ def check_entry(it, value, m, root):
             (a, fa), (b, fb) = list(first.items())[:2]
             return f'frames of two sizes: {fa} is {a[0]} x {a[1]}, {fb} is {b[0]} x {b[1]}'
         w, h = next(iter(first))
-        if (w, h) not in charspec.FRAME_SIZES:
-            return (f'{w} x {h} frames: not a size the disc uses ('
-                    + ', '.join(f'{x} x {y}' for x, y in charspec.FRAME_SIZES) + ')')
+        if w % 8 or not (8 <= w <= charspec.MAX_FRAME and 8 <= h <= charspec.MAX_FRAME):
+            return (f'{w} x {h} frames: a sprite is a multiple of 8 pixels wide and at most {charspec.MAX_FRAME} each way '
+                    '(the party sets use ' + ', '.join(f'{x} x {y}' for x, y in charspec.FRAME_SIZES) + ')')
         return set_problem(frames, it['set']) or set_order(path, frames)[0]
     if os.path.isdir(path): return 'a folder, expected a file'
     ext = os.path.splitext(path)[1].lower()

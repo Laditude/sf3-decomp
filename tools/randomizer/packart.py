@@ -1,0 +1,249 @@
+"""A character pack's art written into the game (docs/RANDOMIZER.md "Converter"): its combat models and map sprites.
+
+    python -I packart.py IMAGE.cue PACK SLOT OUT_PREFIX [--no-models] [--no-sprites]
+        the slot's character gets the pack's combat models and map sprites: an art test (its stats, class and
+        name stay the slot's); writes "OUT_PREFIX (Track 1).bin", "(Track 2).bin" and OUT_PREFIX.cue.
+        Sprites need a set.json in each set folder.
+
+Sprites (S3 and the PD: 28-byte sprite rows {u16 character, u16 file, 6 x {u16 sector, u16 size / 16}}, the sets
+tier 0-2 x {small, full}): each tier's full set is the set.json host's full set rebuilt with the pack's frames in
+the listed order (chpenc.rebuild: its entry and animation scripts kept), its small set the host's small set with
+the pack frames its frames copy (small_map); both register under the slot. The slot's sprite file is rewritten
+with every set of its row (the pack's, or the slot's own where the pack has none) a sector apart, and every table
+row of the slot points at them; then every sheet set showing the slot gets the new set of its kind and tier.
+
+Models (S3 and the PD: X014's table, per character {u32 file id, u32 stride, u32 mask}, and its copy in X044 on S3;
+the mask has bit tier x 4 + weapon slot set for each sub-model, which lie in the file in bit order, a stride
+apart). Every bit of the slot's mask and of the pack's gets the pack's model of that stage and weapon slot: the
+stage whose art the pack has (charspec.stage_art: P2 uses P1's), and the stage's first model when the pack has
+none for that weapon slot. The sub-models are padded with zeros to a common stride (a multiple of 0x800, as on the
+disc) and written over the slot's own model file, whose file id the rows keep.
+"""
+import os, sys, struct, argparse
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import charspec, importer, x8view
+
+ROW = 12
+TIERS = [s for s, _ in charspec.STAGES]
+
+
+def model_row(disc, t, c):
+    """(file id, stride, mask) of character c's combat models"""
+    name, base, size = t.c['models'][0]
+    if size != ROW: raise SystemExit(f'{t.tag}: models are {size}-byte rows, not {{file, stride, mask}} (S3 and the PD only)')
+    return struct.unpack_from('>III', disc.read(name), base + ROW * c)
+
+
+def pack_mask(meta):
+    """every tier (a missing stage borrows another's art) for each of the pack's weapon slots"""
+    w = (1 << min(len(meta.get('weapons', [])) or 1, charspec.MAX_WEAPONS)) - 1
+    return w | w << 4 | w << 8
+
+
+def pack_models(folder, meta, mask):
+    """[(bit, model bytes, path)] for every set bit of mask, the pack's model of that stage and weapon slot"""
+    out = []
+    for b in range(12):
+        if not mask >> b & 1: continue
+        stage = charspec.stage_art(meta, TIERS[b // 4])
+        if stage is None: raise SystemExit(f'{folder}: the pack has no stage')
+        paths = [os.path.join(folder, stage, f'model{b % 4 + 1}', 'model.x8'), os.path.join(folder, stage, 'model1', 'model.x8')]
+        p = next((q for q in paths if os.path.isfile(q)), None)
+        if p is None: raise SystemExit(f'{folder}: no combat model in stage {stage}')
+        with open(p, 'rb') as f:
+            d = f.read()
+        x8view.Model(d)                                 # it has to read as an X8PC sub-model
+        out.append((b, d, p))
+    return out
+
+
+def model_file(subs):
+    """(stride, file bytes): the sub-models in bit order, each padded with zeros to the stride"""
+    stride = (max(len(d) for _, d, _ in subs) + 0x7FF) & ~0x7FF
+    return stride, b''.join(d + bytes(stride - len(d)) for _, d, _ in subs)
+
+
+def file_id(disc, name):
+    return next(i for i, n in disc.by_index.items() if n == name)
+
+
+def put_models(disc, t, mod, slot, folder, meta, file=None):
+    """the pack's combat models in file (default: the slot's own model file), every model row of the slot pointed
+    at them"""
+    fid, _, mask0 = model_row(disc, t, slot)
+    if file: fid = file_id(disc, file)
+    name = disc.by_index.get(fid)
+    if name is None: raise SystemExit(f'slot {slot}: its model row names no file ({fid:#x})')
+    mask = mask0 | pack_mask(meta)
+    subs = pack_models(folder, meta, mask)
+    stride, data = model_file(subs)
+    mod.whole[name] = data
+    for tab, base, size in t.c['models']:
+        mod.put(tab, base + size * slot, struct.pack('>III', fid, stride, mask))
+    mod.rep.append(f'models: slot {slot} ({name}) <- {os.path.basename(folder)}: {len(subs)} sub-models at stride '
+                   f'{stride:#x}, mask {mask:#05x}')
+    return name, stride, mask, subs
+
+
+# ---- map sprites ----------------------------------------------------------------------------------------------
+SET_OF_KIND = {'P': 'battle', 'F': 'field', 'W': 'field6'}     # sprite table kind -> the pack's set
+HOST_KIND = {'battle': 'P', 'field': 'F', 'leader': 'W'}       # set.json host "set" -> sprite table kind
+PACK = 'pack'                                                  # the newcomer's key in cast.sheet_sets
+
+
+def set_folder(folder, stage, set_key):
+    """the pack's folder of that set at that stage (or its older name), when it holds frames"""
+    for k in [set_key] + [a for a, s in charspec.SET_ALIASES.items() if s == set_key]:
+        p = os.path.join(folder, stage, 'sprites', k)
+        if importer.frames_in(p): return p
+    return None
+
+
+def monster_sets(disc, m):
+    """(map sprite set, HUD figure) of S3 monster m, one-entry sets: ENEMYS.CHP and ENEMY.CHP at X007's tables by
+    the monster's sprite index (s3_enemies.Monsters), sprite id 0xC8 + index"""
+    import scenario, s3_enemies, chpenc
+    mons = s3_enemies.Monsters(scenario.Game(disc))
+    idx, sid = mons.idx(m), mons.sprite(m)
+    x007 = disc.read('X007.BIN')
+    out = []
+    for fname, table in (('ENEMYS.CHP', s3_enemies.SETS_RAM), ('ENEMY.CHP', cast_hud())):
+        sec, size = struct.unpack_from('>HH', x007, table - s3_enemies.X007_RAM + 4 * idx)
+        if not size: raise SystemExit(f'monster {m}: no set in {fname}')
+        out.append(chpenc.extract(disc.read(fname)[sec * 0x800:sec * 0x800 + size * 16], sid))
+    return tuple(out)
+
+
+def cast_hud():
+    import cast
+    return cast.HUD_SETS
+
+
+def host_sets(disc, t, host):
+    """(small set, full set) bytes of a set.json host: {"disc", "kind": "party", "character", "tier", "set"} (a party
+    row's sets of that tier), or {"disc", "kind": "monster", "monster"} (S3: the monster's map sprite set and HUD
+    figure, which play the party row's small and full sets)"""
+    if host.get('disc', t.tag) != t.tag: raise SystemExit(f'host {host}: a set of another disc ({t.tag} only so far)')
+    if host.get('kind', 'party') == 'monster':
+        if t.tag != 'S3': raise SystemExit(f'host {host}: monster hosts on S3 only so far')
+        return monster_sets(disc, int(host['monster']))
+    name, fmt, rows = t.sprite[HOST_KIND[host['set']]][0]
+    sets = t.row_sets(name, fmt, rows[host['character']])
+    (f0, o0, s0), (f1, o1, s1) = sets[2 * host['tier']], sets[2 * host['tier'] + 1]
+    return disc.read(f0)[o0:o0 + s0], disc.read(f1)[o1:o1 + s1]
+
+
+def small_map(small, full):
+    """for each frame of the small set, the full set's frame it copies (in 310 of S3's 363 tiers every one is a
+    copy), else the nearest by differing pixels"""
+    import chpset
+    def frames(s):
+        e = chpset.entries(s)[0]
+        return [tuple(chpset.decode(s, o)[0][:e['w'] * e['h']]) for o in chpset.offsets(s, e['ft'])]
+    fs, ff = frames(small), frames(full)
+    index = {f: i for i, f in reversed(list(enumerate(ff)))}
+    return [index[f] if f in index else
+            min(range(len(ff)), key=lambda i: sum(a != b for a, b in zip(f, ff[i])) if len(ff[i]) == len(f) else 1 << 30)
+            for f in fs]
+
+
+def build_sets(disc, t, folder, meta, kind, tier, slot):
+    """(small, full) set bytes of the pack's set for a sprite table kind and tier, in its host's shape and
+    registered under the slot, or None when the pack has no such set"""
+    import json, chpset, chpenc
+    stage = charspec.stage_art(meta, TIERS[tier])
+    sf = set_folder(folder, stage, SET_OF_KIND[kind]) if stage else None
+    if sf is None: return None
+    frames = importer.frames_in(sf)
+    prob, order = importer.set_order(sf, frames)
+    if not order: raise SystemExit(f'{sf}: {prob or "no set.json (its host set and frame order)"}')
+    with open(os.path.join(sf, 'set.json'), encoding='utf-8') as f:
+        host = json.load(f)['host']
+    small, full = host_sets(disc, t, host)
+    e = chpset.entries(full)[0]
+    if len(order) != len(chpset.offsets(full, e['ft'])):
+        raise SystemExit(f'{sf}: set.json lists {len(order)} frames, the host set has {len(chpset.offsets(full, e["ft"]))}')
+    px = []
+    for nm in order:
+        w, h, p = chpenc.png_pixels(os.path.join(sf, nm if nm.lower().endswith('.png') else nm + '.png'))
+        if (w, h) != (e['w'], e['h']): raise SystemExit(f'{sf}/{nm}: {w} x {h}, the host set\'s frames are {e["w"]} x {e["h"]}')
+        px.append(p)
+    out = []
+    for st, frs in ((small, [px[j] for j in small_map(small, full)]), (full, px)):
+        new = bytearray(chpenc.rebuild(st, frs))
+        for en in chpset.entries(bytes(new)): struct.pack_into('>H', new, en['at'], slot)
+        out.append(bytes(new))
+    return tuple(out)
+
+
+def pack_kinds(folder, meta, t):
+    """the sprite table kinds (P, F, W) the pack can fill at every tier: a set with set.json at the stage whose
+    art each tier uses"""
+    out = set()
+    for kind, key in SET_OF_KIND.items():
+        ok = True
+        for tier in range(t.tiers):
+            stage = charspec.stage_art(meta, TIERS[tier])
+            sf = set_folder(folder, stage, key) if stage else None
+            if not sf or importer.set_order(sf, importer.frames_in(sf))[1] is None: ok = False; break
+        if ok: out.add(kind)
+    return out
+
+
+def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK):
+    """the pack's map sprites in the slot's sprite files (files {kind: name}; default the slot's own) with every
+    sprite row of the slot pointed at them, then on every room, cutscene and battle sheet that shows the slot
+    (cast.sheet_sets, the newcomer under key); a tier or kind the pack has no set for keeps the slot's own"""
+    import cast
+    new_sets, done = {}, []
+    for kind, tabs in t.sprite.items():
+        name, fmt, rows = tabs[0]
+        if slot not in rows: continue
+        if fmt != 28: raise SystemExit(f'{t.tag}: {fmt}-byte sprite rows (S3 and the PD only so far)')
+        built = {tier: build_sets(disc, t, folder, meta, kind, tier, slot) for tier in range(t.tiers)}
+        if not any(built.values()): continue
+        old = t.row_sets(name, fmt, rows[slot])
+        fname = (files or {}).get(kind) or old[0][0]
+        data, row = bytearray(), []
+        for k, (f, o, size) in enumerate(old):
+            st = built[k // 2][k % 2] if built.get(k // 2) else disc.read(f)[o:o + size]
+            if not st: row += [0, 0]; continue
+            row += [len(data) // 0x800, len(st) // 16]
+            data += st + bytes(-len(st) % 0x800)
+            if built.get(k // 2): new_sets[(key, kind, k // 2, k % 2)] = (fname, st)
+        mod.whole[fname] = bytes(data)
+        for tab, f2, rows2 in tabs:
+            if slot in rows2: mod.put(tab, rows2[slot] + 2, struct.pack('>H12H', file_id(disc, fname), *row))
+        done.append(f'{kind} ({fname}: tiers {[k for k, v in built.items() if v]})')
+    if new_sets:
+        cast.sheet_sets(disc, t, {slot: key}, mod, new_sets=new_sets)
+    mod.rep.append(f'sprites: slot {slot} <- {os.path.basename(folder)}: ' + '; '.join(done))
+    return done
+
+
+def main():
+    ap = argparse.ArgumentParser(description='a pack\'s art in a slot (an art test: stats, class and name stay)')
+    ap.add_argument('image'); ap.add_argument('pack'); ap.add_argument('slot', type=lambda s: int(s, 0)); ap.add_argument('out')
+    ap.add_argument('--no-models', action='store_true'); ap.add_argument('--no-sprites', action='store_true')
+    a = ap.parse_args()
+    from s3_swap import Disc, Mod
+    import cast, randomize
+    m = importer.load(os.path.join(a.pack, 'character.json'))
+    disc = Disc(randomize.track1(a.image))
+    t = cast.Tables(disc)
+    mod = Mod(disc)
+    if not a.no_models:
+        name, stride, mask, subs = put_models(disc, t, mod, a.slot, a.pack, m['meta'])
+        for b, d, p in subs:
+            print(f'  bit {b:2} ({TIERS[b // 4]} weapon slot {b % 4}): {os.path.relpath(p, a.pack)} {len(d):#x}')
+        print(f'{name}: {len(subs)} sub-models, stride {stride:#x}, mask {mask:#05x}')
+    if not a.no_sprites:
+        print('sprites:', '; '.join(put_sprites(disc, t, mod, a.slot, a.pack, m['meta'])) or 'none')
+    for line in mod.rep: print(' ', line)
+    files = randomize.write_image(a.image, mod, a.out)
+    print('written', a.out, '(changed:', ', '.join(files) + ')')
+
+
+if __name__ == '__main__':
+    main()

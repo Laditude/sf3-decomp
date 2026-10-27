@@ -30,7 +30,8 @@ STAGES_BY_SCENARIO = {'S1': ['U', 'P1'], 'S2': ['U', 'P1'], 'S3': ['U', 'P1', 'P
 POOLS = ['Same scenario', 'Shining Force III story', 'Shining the Holy Ark', 'Shining Force 1', 'Shining Force 2',
          'Shining Force Gaiden', 'Shining Wisdom', 'Shining in the Darkness', 'Original', 'Other']   # suggestions: free text
 DIRECTIONS = {4: ['SSE', 'ESE', 'ENE', 'NNE'], 6: ['SSE', 'ESE', 'ENE', 'NNE', 'S', 'N']}
-FRAME_SIZES = [(40, 40), (48, 40), (40, 32), (48, 48), (56, 40), (48, 32)]   # the disc's, commonest first
+FRAME_SIZES = [(40, 40), (48, 40), (40, 32), (48, 48), (56, 40), (48, 32)]   # the party sets', commonest first
+MAX_FRAME = 64           # a frame's width a multiple of 8 (VDP1), both sides up to this (townspeople: 40 x 48 too)
 MAX_WEAPONS = 4
 MAX_ATTACK_ANIMS = 8     # attack-chunk animations per model (X014; no S3 model has more)
 MAX_BODY_POLYGONS = 512  # no disc model has more; a note, not a limit (larger ones ran in emulators)
@@ -67,13 +68,14 @@ FACE_CELLS = {'base': (0, 0), 'blink_base': (0, 1), 'blink_1': (0, 2), 'blink_2'
 # key, label, required ('yes', 'no' or an option), direction counts allowed (None: any), families (one needed), note.
 # Battle figures take 4 directions too: the party's are 6 on the disc, the monsters' (which the drafts on monster
 # bodies copy) 4, and a set's entry records its count (to be tried in game with a party member).
+MOVING = ('Walking', 'Flying', 'Moving')   # Synival's names for a set's moving poses (Moving: the cannon carts)
 SPRITE_SETS = [
-    ('field', 'Field set (towns, cutscenes)', 'yes', (4,), ('Walking', 'Flying'),
+    ('field', 'Field set (towns, cutscenes)', 'yes', (4,), MOVING,
      'The host\'s town set in 4 directions (44 frames for most people). The small field set is cut from it.'),
-    ('field6', 'Field set in 6 directions (leaders)', 'leader', (6,), ('Walking', 'Flying'),
+    ('field6', 'Field set in 6 directions (leaders)', 'leader', (6,), MOVING,
      'The same adding S and N (66 frames for most): needed to take a leader\'s slot (Synbios, Julian, Medion, Jade, '
      'Leon); it stands in for the 4-direction set.'),
-    ('battle', 'Battle map figure', 'yes', (6, 4), ('Idle (Battle)', 'Walking', 'Flying'),
+    ('battle', 'Battle map figure', 'yes', (6, 4), ('Idle (Battle)',) + MOVING,
      'The host\'s battle-map figure: 6 directions for the party (48 frames for most; flyers 30), 4 in the monsters\' '
      'layouts. The small set is cut from it.'),
     ('story', 'Story poses', 'no', None, (),
@@ -82,7 +84,7 @@ SPRITE_SETS = [
 ]
 SET_ALIASES = {'flying': 'battle'}   # earlier packs put a flyer's battle figure in sprites/flying/
 # The viewer plays a family's frames in number order; idles go back and forth (the disc's 1, 2, 3, 2).
-PLAY = [('Walking', False), ('Flying', False), ('Idle (Battle)', True), ('Idle (Field)', True), ('Idle', True),
+PLAY = [('Walking', False), ('Flying', False), ('Moving', False), ('Idle (Battle)', True), ('Idle (Field)', True), ('Idle', True),
         ('Nodding', True), ('ShakingHead', False)]
 
 # Attack animations by weapon type (the modelling side's count over S3's 384 party sub-models, 27 Oct 2026):
@@ -149,8 +151,9 @@ def items(meta, files=None):
             req = required(rule, opts) and not (key == 'field' and files.get(f'{st}/sprites/field6'))
             out.append(dict(id=f'{st}/sprites/{key}', group=f'{sname} / Map sprites', label=label, kind='frames',
                             required=req, size=None, set=key,
-                            note=f'{note} A folder of PNGs named "<pose> <n>_<direction>.png", all one size, one '
-                                 f'of the disc\'s ({sizes}), and set.json with the host set and its frame order.{how}'))
+                            note=f'{note} A folder of PNGs named "<pose> <n>_<direction>.png", all one size (the '
+                                 f'host\'s: the party sets use {sizes}), and set.json with the host set and its frame '
+                                 f'order.{how}'))
         for w, wname in enumerate(meta.get('weapons', ['Weapon 1'])[:MAX_WEAPONS]):
             out.append(dict(id=f'{st}/model{w + 1}/model', group=f'{sname} / Combat models', label=wname, kind='x8',
                             required=True, size=None, weapon=w,

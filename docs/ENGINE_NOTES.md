@@ -1042,7 +1042,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   copy of a variant 1 frame, in 47 the small set is its own art and in 6 another size. Frames are
   2-byte aligned (half start at 2 mod 4, each padded to an even length); a party set's entry, scripts and frame
   table come before its frames, except in 10 of S3's 726 party sets, whose frame table follows the
-  frames (`tools/randomizer/chpenc.py` re-encodes all 726 to the same frames, none larger).
+  frames (`tools/randomizer/chpenc.py` re-encodes all 726 to the same frames, none larger). Frames
+  use 0x7FFF (the decoder's fixed index 0x7F), VDP1's end code in 16-bit sprites: in Julian's first
+  battle frame 2 lines start with two of them, 38 have one followed by drawn pixels (our reading:
+  one is not drawn, two end the line; not checked in game). A PNG frame can't carry it, so the
+  randomizer's frames have transparent 0x0000 there.
 
 - (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
   (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,

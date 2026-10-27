@@ -110,9 +110,12 @@ Eric/
   ```
 
   - `kind` is `party` or `monster`.
-  - `set` is `battle` (X007 variant 1), `field` (X022 variant 1) or `leader` (X008 CBW variant 1).
-  - For a monster host, `character` is the monster's sprite id.
-  - The list must name every frame in the folder exactly once.
+  - For a party host, `set` is `battle` (X007 variant 1), `field` (X022 variant 1) or `leader` (X008
+    CBW variant 1).
+  - For a monster host, give `"monster": m`, the monster's index as in your notes ("Imperial Knight
+    (monster 4)"). The host is then its HUD figure in ENEMY.CHP (28 frames in 4 directions for the
+    Imperial Knight), and the small set comes from its map set in ENEMYS.CHP.
+  - The list must name every frame in the folder exactly once, in the host set's frame-table order.
 
 Which host set goes into which folder, per tier:
 
