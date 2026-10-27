@@ -50,13 +50,47 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06036848: 1,     # X003 export 6 -> 0x060373C8 (a window's text freed): r4; its helpers 0x06037608
                                 # (r4, r5 set by it) and 0x06037550 (r4)
              0x06036920: 0,     # X003 export 24 -> 0x060388FC (text style reset): reads no register
-             0x06036908: 0}     # X003 export 22 -> 0x060397D4 (message parameters cleared): sets r6/r7, reads none
+             0x06036908: 0,     # X003 export 22 -> 0x060397D4 (message parameters cleared): sets r6/r7, reads none
+             0x060137BC: 1,     # 1ST random(n): r4 (its divide gets r4/r5 set)
+             0x060128E8: 1,     # 1ST sound command (id): r4
+             0x060142E8: 3,     # 1ST debug print (text, x, y): r4-r6
+             0x0602A150: 2,     # X002 export 28 -> 0x0602B074 (a pair's friendship points): r4, r5 (its helpers
+                                # 0x0602B0FC and 0x0602A630 too)
+             0x0602A1D4: 1,     # X002 export 39 -> 0x0602C3C0 (a spell's row): r4
+             0x0602A1EC: 1,     # X002 export 41 -> 0x0602BC48 (an item's row): r4
+             0x0602A27C: 1,     # X002 export 53 -> 0x0602C008 (the weapon-skill entry): r4 (record getter, export 41)
+             0x0602A15C: 3,     # X002 export 29 -> 0x0602B0F0 (a pair's points changed): r4-r6
+             0x06036914: 2,     # X003 export 23 -> 0x060397F8 (a message parameter): r4, r5 (sets r6, r7)
+             0x0602A0F0: 2,     # X002 export 20 -> 0x0602A9AC (the force's ids): r4, r5
+             0x06070084: 3,     # X012 export 11 -> 0x06074388 (terrain at x, z): r4-r6
+             0x06020E14: 2,     # 1ST signed divide r4 / r5
+             0x0602A1B0: 1,     # X002 export 36 -> 0x0602AB00 (stats recomputed): r4
+             0x0602A2C4: 2,     # X002 exports 59-61 -> 0x0602C584 / C5CC / C614 (base attack, defence, agility
+             0x0602A2D0: 2,     # + n): r4, r5
+             0x0602A2DC: 2,
+             0x0602A2B8: 2,     # X002 export 58 -> 0x0602C53C (max MP + n): r4, r5
+             0x0602A288: 2,     # X002 export 54 -> 0x0602C060 (weapon-skill points + n): r4, r5
+             0x0602A2E8: 2,     # X002 exports 62, 63 -> 0x0602C65C / C6A4 (base move, luck + n): r4, r5
+             0x0602A2F4: 2,
+             0x0605E1C8: 2}     # a battle scene file's land-effect export (slot 38 of 0x0605E000; S3 battle 1:
+                                # 0x06062314): unit r4, terrain r5
+
+
+def overflow(hybrid):
+    """the hybrid's overflow code (tools/decomp/hybrid.py, HYBRID.ovl: 'OVL1', u32 address, bytes): [(address,
+    bytes)], or [] when every function fit its slot"""
+    p = hybrid + '.ovl'
+    if not os.path.exists(p): return []
+    d = open(p, 'rb').read()
+    assert d[:4] == b'OVL1', p
+    return [(int.from_bytes(d[4:8], 'big'), d[8:])]
 
 
 class Runner:
-    def __init__(self, state, base, size):
+    def __init__(self, state, base, size, extra=()):
         self.c, _ = load(state)
         self.base, self.end = base, base + size
+        self.extra = list(extra)                 # [(address, bytes)]: the hybrid's overflow code, in every run
         self.c.stubs.update(COMMON_STUBS)
         self.snap = [bytes(r.b) for r in self.c.regions]
         self.sparse = dict(self.c.sparse)        # sh2emu keeps writes to unmapped addresses here
@@ -74,14 +108,19 @@ class Runner:
     def run(self, module, fn, args):
         c = self.restore() or self.c
         c.write_bytes(self.base, module)
-        sp = c.r[15] = 0x060FFB00
+        for a, d in self.extra: c.write_bytes(a, d)
+        inside = lambda pc: self.base <= pc < self.end or any(a <= pc < a + len(d) for a, d in self.extra)
+        # the stack: 0x4000 below the start and 0x400 above it (a callee overrunning a buffer in its caller's frame, as
+        # X013's specials list 0x060839D4 does with random state, writes there; the frames' sizes differ). Below 1ST's
+        # GBR area (0x060FFC00), whose variables are compared
+        sp = c.r[15] = 0x060FF400
         writes, calls, last = [], [], [None]
         def wh(a, n, v):
-            if not sp - 0x4000 <= a < sp + 0x100: writes.append((a, n, v & M32))
-        stack = lambda v: 'stack' if sp - 0x4000 <= v < sp + 0x100 else v    # frame sizes may differ
+            if not sp - 0x4000 <= a < sp + 0x400: writes.append((a, n, v & M32))
+        stack = lambda v: 'stack' if sp - 0x4000 <= v < sp + 0x400 else v    # frame sizes may differ
         def eh(pc):
             lp = last[0]; last[0] = pc
-            if lp is not None and self.base <= lp < self.end and not self.base <= pc < self.end \
+            if lp is not None and inside(lp) and not inside(pc) \
                     and pc != c.pr:                        # a call or a tail jump out (a return lands on PR)
                 calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, 2_000_000
@@ -113,9 +152,9 @@ def same(ro, rh, void=False):
     return False
 
 
-def detail(ro, rh):
-    """the first difference, readable"""
-    if ro[0] != rh[0]: return f'result {ro[0]} vs {rh[0]}'
+def detail(ro, rh, void=False):
+    """the first difference, readable (r0 not for a void function)"""
+    if ro[0] != rh[0] and not (void and ro[0][0] == rh[0][0] == 'ret'): return f'result {ro[0]} vs {rh[0]}'
     (mo, io_o), (mh, io_h) = ro[1], rh[1]
     if mo != mh:
         a = min(x for x in set(mo) | set(mh) if mo.get(x) != mh.get(x))
@@ -130,7 +169,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('state'); ap.add_argument('original'); ap.add_argument('hybrid')
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('--only'); ap.add_argument('--args')
-    ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG addresses are function starts too')
+    ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG and ENTRY addresses are function starts too')
     ap.add_argument('--random', default=''); ap.add_argument('--random-words', default='')
     ap.add_argument('--random-runs', type=int, default=200)
     a = ap.parse_args()
@@ -140,20 +179,21 @@ def main():
     if a.c:
         import re
         src = open(a.c, encoding='utf-8').read()
-        starts |= {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', src)}
+        starts |= {int(x, 16) for x in re.findall(r'(?:ORIG|ENTRY)\((0x[0-9A-Fa-f]+)\)', src)}
         voids = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)\s+void\s', src)}
     starts = sorted(starts)
     changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
     sets = [tuple(int(x, 0) for x in s.split(',')) for s in a.args.split(';')] if a.args else DEFAULT_ARGS
-    R = Runner(a.state, a.base, len(orig))
+    ovl = overflow(a.hybrid)
+    R = Runner(a.state, a.base, len(orig), ovl)
     bad = 0
     for fn in changed:
         diffs = []
         for args in sets:
             ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
             if not same(ro, rh, fn in voids):
-                diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh)}')
+                diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}')
         n = len(sets); ncap = nrand = 0
         if a.random or a.random_words:
             import random
@@ -170,7 +210,7 @@ def main():
                             R.pokes += [(x + i, v >> (24 - 8 * i) & 0xFF) for i in range(4)]
                     ro = R.run(orig, fn, args); rh = R.run(hyb, fn, args)
                     if not same(ro, rh, fn in voids):
-                        diffs.append(f'args {tuple(hex(x) for x in args)}, bytes {[hex(v) for _, v in R.pokes][:16]}: {detail(ro, rh)}')
+                        diffs.append(f'args {tuple(hex(x) for x in args)}, bytes {[hex(v) for _, v in R.pokes][:16]}: {detail(ro, rh, fn in voids)}')
             R.pokes = []
             nrand = len(sets) * a.random_runs; n += nrand
         if a.captures:
@@ -180,11 +220,11 @@ def main():
             runners = {}
             for c in caps:
                 st = os.path.join(a.captures, c['state'])
-                if st not in runners: runners[st] = Runner(st, a.base, len(orig))
+                if st not in runners: runners[st] = Runner(st, a.base, len(orig), ovl)
                 ro = runners[st].run(orig, fn, tuple(c['args'])); rh = runners[st].run(hyb, fn, tuple(c['args']))
                 if not same(ro, rh, fn in voids):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
-                                 f'{detail(ro, rh)}')
+                                 f'{detail(ro, rh, fn in voids)}')
             ncap = len(caps); n += ncap
         bad += bool(diffs)
         print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls' + (f', {nrand} with random bytes)' if nrand else ')')

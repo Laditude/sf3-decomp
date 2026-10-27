@@ -37,17 +37,25 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
    which looked like a C difference (26 Oct 2026). Captured calls are the realistic cases; the grid adds edges.
 5. **Game test:** `emu/lockstep.py` plays states with both modules (`--auto` for AI-vs-AI battles): the sequence
    of game-logic states (records, game state, flags) must be identical. All-RAM equality isn't expected: the C
-   takes different cycles, so interrupts land elsewhere and timing-driven presentation drifts by a frame.
+   takes different cycles, so interrupts land elsewhere and timing-driven presentation drifts by a frame. Game logic
+   can move by a frame too, once the C is the battle logic itself: X013 on battle 85 cleared flag 0x246 a frame
+   later, and the original's intermediate state merged with the next change. lockstep reports that as "identical
+   apart from timing" (each differing frame shows the other run's state of a frame or two before or after, and the
+   runs agree again); anything else differs (`--show` prints the frames and bytes).
 
 ## Status
 
 | Module | Functions in C | Checked |
 |---|---|---|
 | X015 (S3 combat-scene helpers, 0x0609D800) | **25 of 25, complete (27 Oct 2026)** (24 the disassembler finds + 0x0609F0D0): 0x0609D890, 0x0609D918, 0x0609D940, 0x0609DD44, 0x0609DF20, 0x0609E438, 0x0609E570, 0x0609E434, 0x0609E56C, 0x0609E8A4, 0x0609E8BC, 0x0609E980, 0x0609F0D0, 0x0609F1C0, 0x0609F214, 0x0609F384, 0x0609F3C0, 0x0609F610, 0x0609F6E8, 0x0609F748, 0x0609F898, 0x0609F8DC, 0x0609FA14, 0x0609FB94, 0x0609FBE4 | funcdiff: 12 grid sets + 303 captured calls (battles 1, 3, 4, 5), all identical (0x0609E8A4, 0x0609F6E8, 0x0609F898 never called there: grid only); lockstep: 10 battle states (battles 1-5) x 4,000 frames AI vs AI, logic identical (26 Oct 2026). 0x0609D890 (export 8, a developer test that never returns; nothing calls it): grid, its step-limit stops compared; 0x0609DD44 (export 1, opens a side's HUD) and 0x0609FB94: grid + 9 captured calls (battles 3 and 5), all 13 changed functions identical; lockstep 5 battle states x 4,000 frames, logic identical; 0x0609F748 (a side's three HUD icons): grid + 9 captured calls identical; lockstep 7 battle states (with the Defenda battle) x 4,000 frames, logic identical; 0x0609FA14 (a unit's status icons): 750 runs with random status bytes in unit 0x80's record (`funcdiff --random 0603133E-06031349,060B4400-060B440B`; a mutated icon id caught), lockstep 3 battles identical; 0x0609F214 (a side's name-window width): grid + 9 captured calls; 0x0609F8DC (the icons redrawn) and 0x0609E438 (export 10: side 0's HP gauge from its HP, the gauge task restarted; not called in the captured battles): grid + 240 / 200 runs with random status, HP and state bytes; with all 20 in C, every captured call identical and lockstep on 5 battle states (with the Defenda battle) x 4,000 frames, logic identical (26 Oct). 0x0609E570 (export 2, the HP gauges' per-frame task; void): 80 captured calls + 400 runs with random gauge state (`--random-words` on its word variables; a tick limit off by one caught) (27 Oct). 0x0609F3C0 (a side's window text): grid + 17 captured calls + 300 runs with random flags and HP values; 0x0609D940 (export 0, a combat scene's HUD state): 9 captured calls + 450 runs with random HP words; lockstep 3 battles identical with 22 in C (27 Oct). 0x0609DF20 (export 4, both sides' HP changed): 4 captured calls + 500 runs with random HP, shown values, hundreds and records (a mutation in the rising-hundreds branch caught; the first try wrote the HP bytes to the wrong address and never reached it); lockstep 5 battle states with 24 in C, logic identical (27 Oct). 0x0609E980 (the HP gauge's picture, 1,872 bytes; from Ghidra's draft checked against the disassembly): all six modes on a battle state (the mode is the fifth, stack, argument: `--args` takes a fifth value) + 480 runs with random gauge state, two mutations caught. With all 25 in C: every capture folder (14) and the grid identical, lockstep on 5 battle states (with the Defenda battle) x 4,000 frames, logic identical (27 Oct) |
+| X013 (S3 battle results, 0x06080000) | **105 of about 145 (27 Oct 2026)**: the disassembler finds 125, the traces' call edges and the code no found function covers (scratch gaps.py) 20 more. In C: the combat-script writers (0x06081508-0x060815C4), the snapshot (find, HP change), regeneration (HP / MP due, amount, the turn-end messages), side and team tests, element and weapon tables (exports 8, 9), barrier nibbles, the luck level and death roll, support (friendship) types, bands, levels (export 11), best partner, bonuses, pair values (export 6), partners (export 3), reach, pair rate, KO loss, Soulmate roll, the spell power formulas (export 2 and its five), effect codes (spells 0x06086978, specials 0x060869CC), status commands 51, 52, 58, 59, 64, status turn ticks, poison at the turn's end, a lost turn, a hit (0x06083934), the target down, stat and max HP/MP raises, the height modifiers, the HP-change messages, Cure, instant-death damage, a unit down, weapon-skill EXP, status commands 53, 54, 57, 60, EXP for healing and spells and its jitter, level-up, cast and use messages, sure-hit, critical spell roll, the two empty functions (Titan's after-hit, an empty effect). 7 in the overflow area | funcdiff: the grid (plain S3 battle-1 state), 1,000+ captured calls from 5 battles of Chris's unified128 states (with the plain X013 written in; the captures watch the hidden entries too), 360-480 runs per function with random record, action, friendship and snapshot bytes from a mid-combat frame (`x013b_u128_110/f48.state`) and the plain state, 12 mutations caught (three only after targeted arguments or a random PRNG seed); lockstep with 95 in C: battles 44, 61, 110 x 4,000 frames AI vs AI, logic identical; battle 85 identical apart from timing (flag 0x246 cleared a frame later at frame 2672, the original's intermediate state merged with the next change). unified128.state96 hangs in both runs once the plain X013 replaces SF3X's (not usable) |
 
 Calls out are compared by the arguments the callee reads: `ARGS_READ` in funcdiff lists callees that read fewer than
 four, each checked in its disassembly (the 1ST decompressor 0x06012FF8: r4, r5; text-handle free 0x060139F8: r4; task
-add 0x06010C64: r4, r5; task remove 0x06010D14: r4; X002 getter 0x0602A084: r4; X003 exports 6: r4, 22 and 24: none), so the C needn't reproduce what earlier calls left in the rest.
+add 0x06010C64: r4, r5; task remove 0x06010D14: r4; X002 getter 0x0602A084: r4; X003 exports 6: r4, 22 and 24: none;
+1ST random 0x060137BC and sound command 0x060128E8: r4, debug print 0x060142E8: r4-r6; X002 exports 28: r4, r5, 39, 41
+and 53: r4), so the C needn't reproduce what earlier calls left in the rest. A void function's r0 isn't compared
+(its callers checked not to read it), in the verdict or in the difference funcdiff prints.
 
 A call is any jump out of the module that isn't a return (PR's address): the C's tail jumps (`return f(...)` as `jmp`)
 count as the original's `jsr` (X015 0x0609E438's task add).
@@ -64,3 +72,31 @@ mark a function `__attribute__((optimize("no-bit-tests")))` when GCC turns `y ==
 
 `hybrid.py` and `funcdiff.py --c` take every ORIG address as a function start: the disassembler misses functions
 reached only through a register that don't begin with a prologue (X015 0x0609F0D0 inside 0x0609E980's range).
+Such a function that isn't decompiled yet is declared `ENTRY(0x...)` (sf3.h, expands to nothing) so the slot before
+it ends there: a decompiled neighbour's slot would otherwise run over it and nop it out. Find them from the traces'
+call edges (`Work/runs/trace/*.json`, edges of kind 0-2 into the module that aren't disassembler starts; kind 3 into
+the middle of a function are jump-table targets): X013 has 20 (the command-queue writers 0x06081508-0x060815C4, the
+healer and specials-list checks 0x060825CC / 0x06082608, 0x06083D44, 0x06086978 ...). Watch them in captures too.
+
+**Overflow area** (27 Oct 2026). GCC's code is sometimes a few bytes longer than the original's, and a slot can't
+grow: such a function is linked at 0x026F4800 on (cartridge RAM free in the plain game and in SF3X) with a 10-12
+byte jump in its slot (`mov.l @(disp,pc),r0; jmp @r0`), written to `OUT.ovl`; funcdiff and lockstep load that file
+with the hybrid and count the area as part of the module. The usual causes, worth a try before overflowing:
+- GCC never puts the instruction that sets r0 in `rts`'s delay slot (its `(use r0)` blocks the move), so a function
+  ending in a load (`return table[i]`) costs 2-4 bytes more (X013 0x06083D64, 0x060825B0).
+- GCC keeps volatile loads out of delay slots: module variables are read through plain pointers (x013.c `VAR32`),
+  `MEM32` (volatile) only for hardware and shared state.
+- GCC uses what it knows about a callee in the same file (a result of 0 or 1) and may keep it in a register across
+  a call, spilling to the stack: call that function by its address instead (x013.c `X013_GIVES_SUPPORT`).
+- `out[i] = f(i)` compiles shorter than `*out++ = f(i)` in a call loop (X013 0x060860B4).
+- Identical functions are folded into a jump (`-fno-ipa-icf` in hybrid.py keeps each its own).
+
+funcdiff calls a function with SP at 0x060FF400 and treats 0x4000 below and 0x400 above as the stack (stack
+addresses compare equal): with random state X013's specials list (export 10) overran its caller's buffer upward,
+and the C's different frame size moved which entries crossed a narrower window (27 Oct 2026). Random unit ids
+that aren't units (-1, 599) make the record getter return garbage pointers, so reads reach memory that differs
+between the runs (frames): keep `--random-words` for unit variables to the state's real ids.
+
+Functions with a random roll (1ST 0x060137BC) need the seed randomised too, or every run rolls the same number:
+1ST's seed is at GBR + 0x33C = 0x060FFF3C (`--random 060FFF3C-060FFF3F`; X013 0x06081360's off-by-one at 5 % vs
+3 % was caught only that way).

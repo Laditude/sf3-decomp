@@ -1797,3 +1797,84 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   dumping the stack below the slot (Chris's unified129 state 14 held the list 0x07, 0x1F ... 0x6C, then FFFF over
   0x0605E482). The overflow can happen frames before the crash: the function that owns the frame may wait
   (X1BTL310's runs through Jane's scene), so replay from an earlier state when the slot is already bad.
+
+## Battle results, X013 (code, from the decomp, 27 Oct 2026; `decomp/s3/x013.c`)
+
+- **Functions the disassembler misses.** There are 20, reached through registers and without a prologue:
+  - the combat-script writers 0x06081508/151C/1538/1560 (1-4 words) and 0x06081590/15C4 (command 30/31 with a value, or command 33 alone for -1);
+  - 0x06082358, 0x0608243C, 0x060825CC (the healer classes 3, 6, 35, 38, 52, 54, 62, 75, 80, 88, 95, 103), 0x06082608 (is an id in a zero-ended byte list);
+  - 0x06083570, 0x06083D44 (the split-damage list), 0x06084940, 0x06085E68, 0x06085FDC (pair rate), 0x06086470, 0x06086978 (spell effect code), 0x060869CC (special effect code);
+  - two empty functions: 0x06082584, the after-hit call where S1 has Titan's barrier, and 0x060865D0, an effect handler that does nothing.
+
+  0x06085E68 (a unit's partners in reach) is referenced nowhere: dead code. Data sits among the code at 0x06080090 (12 bytes X048 reads) and 0x060813CC (a debug string). The tables start at 0x06086A0C.
+- **The action variables** (SF3X's cart code names the first ones):
+
+  | Address | Meaning |
+  |---|---|
+  | 0x06087E78 | damage or healing |
+  | 0x06087E80 (s16) | EXP |
+  | 0x06087E84 | attacker |
+  | 0x06087E8A (s16) | spell |
+  | 0x06087E94 (s16) | level, 0-based |
+  | 0x06087E98 | target |
+  | 0x06087EA0 | critical; x1.25 for spells |
+  | 0x06087EA1 | counter |
+  | 0x06087EA2 | "no effect / stop" |
+  | 0x06087E90 | a hit count, 1-3 |
+  | 0x06087F3E (s16) | no-bonus switch: spell power without element, weapon or support bonuses |
+  | 0x06087F4C | pointer to the action: +2 item/action id (messages 0x930 + 2 id, 0x931 + 2 id), +4, +6 number of targets, +8 targets (s16 each) |
+
+- **The combat snapshot.** *0x06086A0C = 0x060B2000, 120 entries of 24 bytes.
+  - +0: unit (s16); +2: HP after the action (s16, kept within 0..max HP).
+  - +11 / +12 / +18 / +19: the stacks of status commands 51 / 52 / 58 / 59.
+  - +14, +21: other flags.
+  - 0x060813DC finds a unit's entry; 120 means none (a debug print, and in debug mode sound 0x202).
+- **Spell power** (export 2, 0x06081DA8) uses the spell row (X002 export 39, 20 bytes at 0x0602F16C + 20 id).
+  - Row byte 1 picks the kind: 0 attack, 2 healing, others 0.
+  - Attack spells use byte 3 to pick the formula, 0, 1 or 2. Each starts from the level's base byte at row +4 + 4 level + 3.
+  - Formula 0 adds the caster's element modifier (0x06081AA8: table 0x06086A40, 8 per element row, record +0x50 the row, byte 2 the column), its weapon value (export 9: table 0x06086D04) and its support type 3.
+  - Then (100 - resistance) / 100. The resistance is record +0x8D + element (s8), plus the target's support type 11 in formulas 0 and 1, kept within -100..100. Formula 2 has no support.
+  - Healing adds the three bonuses, each unless the no-bonus switch is set.
+- **EXP.**
+  - Healing (0x06081F0C): amount x 20 for healer classes, 5 otherwise, divided by the target's max HP. A single target gets at least 1.
+  - Spells (0x060821C8): number of targets + 2 (10 above 7), doubled unless spell row byte 0 is 2. Spell 5 has its own routine (0x06081FA8).
+  - A jitter of +1 or -1, at 1 in 16 each, when the target's HP changed (0x0608212C); the total is kept within 1..49.
+  - Level-up (0x06086818) is queued as command 3, except for an id above 60, level 20 in a base class (0-31), or level 99.
+- **Luck and statuses.**
+  - Luck level (0x06085BA0): the target's current luck +0x89, plus support type 12 for a character, at most 9. It indexes two 2-byte-per-level tables.
+  - Byte 0 of *0x06087268 (= 0x06087244: 100, 75, 65, 55, 45, 35, 25, 15, 0, 0) is the "death roll" (0x060828E8: true when random(100) is below it).
+  - Byte 1 of *0x06087264 gates and sizes status commands 58 and 59.
+  - Status turns (0x06080EAC) count toward 0. A recovery roll from table 0x06086A30 ends them at once (row 1: 100, 30, 20, 10, 5, 3 % by turns left, from 0x06081360).
+  - Status 64 lands only on terrain 11 (X012 export 11: map word [z x 64 + x] & 15) unless forced, and never on movement type 6.
+  - Statuses 51 and 52 add 3 (4 at spell level 0) to the snapshot stack, within 0..5.
+  - A critical spell (0x0608434C) is party side only, at 1 in 12 - 3 x the attacker's weapon-skill byte (X002 export 53: the record's 4-byte skill entry at +0x62 for its weapon's type, added if missing).
+- **Regeneration.**
+  - HP: rate +0x8B, plus +0xAC while the timer +0xA7 counts down (cleared at 0), at most what is missing; message 0x916.
+  - MP: rate +0x8C at most what is missing; message 0x917.
+- **Reach** (0x06085DC8): same battle group (+0x98), |dx| + |dz| (+0x7C, +0x7E) within n, height (+0x7D) at most 64 apart.
+- **Height class** (0x060819D4): b's height above a's as 3 (above 50), 2 (31-50), 1 (11-30, and below -30) or 0.
+- **Friendship.**
+  - Level (export 11): X002 export 28's points against 0x06087270 (0, 10, 20, 30, 45).
+  - Pair rate: signed byte triangle at 0x0608736C.
+  - A KO drops each pair with a level to the middle of the level below, through X002 export 29 (0x06085F28). In a combat scene that queues command 32 and messages 0x8F4, 0x92E; elsewhere message 0x92F.
+  - The Soulmate roll (0x06086020) needs 45 points and a roll under the pair rate. A miss costs 10 points; a hit counts only when neither has a soulmate already.
+- **Turn end and turn start.**
+  - Poison (0x060810B8, record +0xA3 above 0): 15 % of max HP, 30 % above 4 (0x0608168C, at least 1); message 0x919. At 0 HP: message 0x918 and a KO's friendship loss.
+  - A lost turn (0x06080E08): status +0xA2 at 1 in 2 (message 0x8D4), +0xA6 at 1 in 4 (0x8D5). Then EXP 1 and the action cleared (*0x06087F4C = -1, one target).
+- **Stat effects** (characters only):
+  - 0x060865D4 raises base attack, defence or agility at spell level 0, 1 or 2 (X002 exports 59-61, at most 250), then recomputes the stats (export 36).
+  - 0x06086768 raises max HP at level 0 (command 42) or max MP at level 1 (export 58, 0..250).
+  - The amount is the level row's byte 3, +1 or -1 at random (0x06086580).
+- **Land effect.** Export 1 (0x06081E0C) calls the battle scene file's export slot 38 (0x0605E1C8) with (unit, terrain). Battle 1's (0x06062314) returns 0, 15 or 30 % from a 16-byte-per-movement-type table (high nibble of the terrain's byte, by record +0x51).
+- **Height hit modifier** (0x06081928): from half b's height above a's, -20 above 45 down to +10 below -30.
+- **The hit list**: count at 0x06087EB8 (s16), ids from 0x06087EBA, filled by each hit (0x06083934).
+- **Status commands.**
+  - Command 51 + k writes record +0x9B + k. Cure clears poison +0xA3 (59) and +0xA2 (58), which confirms the mapping.
+  - Each status keeps a stack in the snapshot entry: bytes 11-14 and 17-20 for commands 51-54 and 57-60, byte 13 for 53.
+  - 54 and 60 use the target's luck row of *0x06087264 (chance, amount). 57 uses a second table, *0x06087260; a unit with max MP 0 is immune, so it's probably Silence (not verified).
+  - A forced cast (x != 0) skips the resist roll and clears 0x06087EA2. Otherwise a roll of 1-100 above the chance resists.
+  - 53: a positive stack is cleared (message 0x8F7); otherwise it drops by 4, within -5..5 (0x8E7).
+- **Instant death** (0x06082920): ids in list 0x06087128 get one death roll, those in 0x06087140 two; a success takes the target's whole HP. Id 13 takes all HP and 17 all but 1 when the snapshot HP is above a limit.
+- **Weapon-skill EXP** (0x06080A8C) goes to the attacker, or after a counter to a character target. The amount is 0x06087E90 (export 54 adds it to the skill entry's u16, at most 9999). A base class (0-31) is capped so its points don't pass 150; nothing is added at 999 or more.
+- **A unit down** (0x060834A4, any unit): message 0x8C5 for record +0x46 == 1 (not class 118: ENGINE_NOTES' "Melinda checks"); else 0x8BD, or 0x8C4 with 0x06087EA6 (attacker) / 0x06087EA5 set. Then 0x0608009C.
+- **Export 10** (0x060839D4, the specials candidate list) writes into a buffer in its caller's frame with no bound of its own. With random special data it overruns upward (funcdiff, 27 Oct).
