@@ -95,10 +95,12 @@ def required(rule, options):
     return rule == 'yes' or (rule not in ('yes', 'no') and bool(options.get(rule)))
 
 
-def items(meta):
+def items(meta, files=None):
     """every entry of a pack as dicts {id, group, label, kind, required, size, frames, note}, in display
-    order, for the stages, weapon versions and options in meta"""
+    order, for the stages, weapon versions and options in meta; with files (the manifest's), a stage
+    whose whole sheet and definition are both set needs no strips"""
     opts = meta.get('options', {})
+    files = files or {}
     dirs = meta.get('directions', 4)
     fw, fh = meta.get('frame_size', (40, 40))
     out = []
@@ -107,10 +109,11 @@ def items(meta):
         for key, label, kind, req, size, note in PORTRAIT:
             out.append(dict(id=f'{st}/portrait/{key}', group=f'{sname} / Portrait', label=label, kind=kind,
                             required=req, size=size, frames=None, note=note))
+        sheet = bool(files.get(f'{st}/sprite/sheet_png')) and bool(files.get(f'{st}/sprite/sheet_def'))
         for key, label, frames, rule, note in SPRITE_ANIMS:
             out.append(dict(id=f'{st}/sprite/{key}', group=f'{sname} / Map sprite',
                             label=f'{label} ({frames} frame{"s" if frames != 1 else ""})',
-                            kind='png', required=required(rule, opts), size=None, frames=frames,
+                            kind='png', required=required(rule, opts) and not sheet, size=None, frames=frames,
                             note=(note + ' ' if note else '') + f'Strip: {frames} frames of {fw} x {fh} left to right, '
                             f'one row per direction ({", ".join(DIRECTIONS[dirs])}).'))
         for key, label, kind, req, size, note in SPRITE_SHEET:

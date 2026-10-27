@@ -56,6 +56,15 @@ def resolve(value, root):
     return value if os.path.isabs(value) or not root else os.path.normpath(os.path.join(root, value))
 
 
+def rebase(m, old_root, new_root):
+    """paths for a manifest moving from old_root (None: not saved yet, so paths are absolute or
+    relative to the working folder) to new_root: relative where the file is inside new_root. Every
+    entry of every stage, ticked or not, so x,y values (ids ending _xy) are never touched."""
+    for k, v in list(m['files'].items()):
+        if isinstance(v, str) and v and not k.endswith('_xy'):
+            m['files'][k] = rel(resolve(v, old_root or os.getcwd()), new_root)
+
+
 # ---- checks ---------------------------------------------------------------------------------------
 def png_size(path):
     with open(path, 'rb') as f:
@@ -65,15 +74,36 @@ def png_size(path):
 
 
 def colours(path):
+    """distinct colours of the picture's visible pixels (fully transparent ones don't count)"""
     if Image is None: return None
     im = Image.open(path).convert('RGBA')
-    c = im.getcolors(maxcolors=257)
-    return 257 if c is None else len([x for x in c if x[1][3]])
+    return len({rgba[:3] for _, rgba in im.getcolors(maxcolors=im.width * im.height) if rgba[3]})
+
+
+FRAME_GROUPS = {'eyes': ('eyes_1', 'eyes_2', 'eyes_3'), 'mouth': tuple(f'mouth_{k}' for k in range(1, 7))}
+
+
+def frame_size_of(m, root, stage, group):
+    """size of the first set, existing frame of a portrait frame group, or None"""
+    for key in FRAME_GROUPS[group]:
+        v = m['files'].get(f'{stage}/portrait/{key}')
+        if isinstance(v, str) and v and os.path.isfile(resolve(v, root)):
+            return png_size(resolve(v, root))
+    return None
 
 
 def check_entry(it, value, m, root):
     """'' when fine (or empty and optional), else the problem"""
     meta = m['meta']
+    stage, group, key = (it['id'].split('/') + ['', ''])[:3]
+    if key.endswith('_xy') and value in (None, ''):
+        g = key[:-3]
+        if any(m['files'].get(f'{stage}/portrait/{k}') for k in FRAME_GROUPS[g]):
+            return f'needed: {g} frames are set'
+    if key in ('sheet_png', 'sheet_def'):
+        other = 'sheet_def' if key == 'sheet_png' else 'sheet_png'
+        if bool(value) != bool(m['files'].get(f'{stage}/sprite/{other}')):
+            return 'a whole sheet needs both the PNG and its .SF3Sprite'
     if value in (None, ''):
         return 'missing' if it['required'] else ''
     if isinstance(value, dict):
@@ -89,7 +119,11 @@ def check_entry(it, value, m, root):
             x, y = (int(v) for v in str(value).split(','))
         except ValueError:
             return 'expected x,y'
-        return '' if 0 <= x < 64 and 0 <= y < 64 else 'outside the 64 x 64 portrait'
+        if not (0 <= x < 64 and 0 <= y < 64): return 'outside the 64 x 64 portrait'
+        size = frame_size_of(m, root, stage, key[:-3])
+        if size and (x + size[0] > 64 or y + size[1] > 64):
+            return f'{size[0]} x {size[1]} frames at {x},{y} run past the 64 x 64 portrait'
+        return ''
     path = resolve(value, root)
     if not os.path.exists(path): return 'not found'
     if it['kind'] == 'any': return ''
@@ -108,6 +142,7 @@ def check_entry(it, value, m, root):
         if n is not None and n > 256: return 'more than 256 colours'
     if it['frames']:
         fw, fh = meta['frame_size']; dirs = meta['directions']
+        if fw <= 0 or fh <= 0: return 'set a frame size first'
         ok_frames = {it['frames'], 4} if it['id'].endswith('/walking') else {it['frames']}
         if h != dirs * fh or w % fw or w // fw not in ok_frames:
             return (f'{w} x {h}: expected {it["frames"]} frames of {fw} x {fh} across and {dirs} '
@@ -124,7 +159,7 @@ def check_entry(it, value, m, root):
 
 def check_all(m, root):
     out = []
-    for it in charspec.items(m['meta']):
+    for it in charspec.items(m['meta'], m['files']):
         v = m['files'].get(it['id'])
         out.append((it, v, check_entry(it, v, m, root)))
     weapons = len(m['meta'].get('weapons', []))
@@ -135,6 +170,9 @@ def check_all(m, root):
         extra.append('the name must be at most 14 plain ASCII characters (the record holds 14)')
     if not m['meta'].get('csv_key'): extra.append('no stats CSV key: the converter cannot find the character\'s stats')
     if weapons > charspec.MAX_WEAPONS: extra.append(f'{weapons} weapon versions, at most {charspec.MAX_WEAPONS}')
+    fs = m['meta'].get('frame_size', [0, 0])
+    if len(fs) != 2 or min(fs) <= 0 or max(fs) > 128: extra.append(f'frame size {fs}: expected two numbers, 1-128')
+    if m['meta'].get('directions') not in charspec.DIRECTIONS: extra.append('directions must be 4 or 6')
     return out, extra
 
 
@@ -165,20 +203,21 @@ def checklist(m, out):
 
 
 def autofill(m, folder, root):
-    """entries whose ROOT/<id>.<ext> file exists; returns how many were set"""
-    n = 0
+    """entries whose FOLDER/<id>.<ext> exists (names matched without regard to case, kept as they are on
+    disk); returns how many were set"""
+    n, listing = 0, {}
+    def entries(d):
+        if d not in listing:
+            listing[d] = {x.lower(): x for x in os.listdir(d)} if os.path.isdir(d) else {}
+        return listing[d]
     for it in charspec.items(m['meta']):
         if it['kind'] == 'xy' or m['files'].get(it['id']): continue
-        exts = EXTS.get(it['kind'], ('',))
-        base = os.path.join(folder, *it['id'].split('/'))
-        if it['kind'] == 'any' and os.path.exists(base):
-            m['files'][it['id']] = rel(base, root); n += 1; continue
-        for ext in exts:
-            for cand in (base + ext, base + ext.upper()):
-                if os.path.isfile(cand):
-                    m['files'][it['id']] = rel(cand, root); n += 1; break
-            else: continue
-            break
+        *dirs, stem = it['id'].split('/')
+        d = os.path.join(folder, *dirs); names = entries(d)
+        wanted = [stem] if it['kind'] == 'any' else [stem + ext for ext in EXTS.get(it['kind'], ())]
+        hit = next((names[w.lower()] for w in wanted if w.lower() in names), None)
+        if hit and (it['kind'] == 'any' or os.path.isfile(os.path.join(d, hit))):
+            m['files'][it['id']] = rel(os.path.join(d, hit), root); n += 1
     return n
 
 
@@ -375,11 +414,7 @@ def gui(path=None):
                                              initialfile='character.json', filetypes=[('Character manifest', '*.json')])
             if not p: return
             old_root, state['path'] = root_dir(), p
-            # keep relative paths pointing at the same files from the new folder
-            kinds = {it['id']: it['kind'] for it in charspec.items(state['m']['meta'])}
-            for k, v in list(state['m']['files'].items()):
-                if isinstance(v, str) and kinds.get(k) != 'xy' and not os.path.isabs(v):
-                    state['m']['files'][k] = rel(resolve(v, old_root or os.getcwd()), root_dir())
+            rebase(state['m'], old_root, root_dir())
         save(state['m'], state['path']); title(); refresh()
 
     def do_open():

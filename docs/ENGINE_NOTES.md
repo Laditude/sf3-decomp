@@ -462,6 +462,31 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   so the two never meet in S3; five S2 sheets (and three S1 sheets) are bigger, and their last
   sets were overwritten. SF3X build 25 moves those frames to the cart (`cart/banks.c`
   chr_register).
+- (data, 27 Oct 2026; enemy randomizer, RANDOMIZER.md "Enemies") **What the sheets hold.** S3's battle
+  sheets hold only their entries' sets: rebuilt from their entries they come out 0.2-0.3 % smaller
+  (padding). Room and cutscene sheets hold more: XNEOPRO.CHR rebuilt from its entries lost 90 KB of
+  367 KB. **A room sheet may not grow:** XHARBOR.CHR with sets appended (274,512 -> 338,112 bytes, or
+  467,616 with its own sets re-appended) faults X1HARBOR on entry (Beetle; the game's exception loop
+  at 0x0601058E), the original runs, although larger room sheets exist (516 KB): what follows a room's
+  sheet in RAM is room-specific. The randomizer writes a new set into the bytes only the old set used
+  (the pieces of a room sheet's sets are interleaved). Units are drawn from
+  the sheet except two sets battles preload from ENEMYS.CHP (X007 0x06054A30, game variables): 324's
+  High Shinobi (0xBD) and 327's Blue Priests (0x41) are on no sheet. Bosses keep their battle sprite
+  id (0xC8 + index) in room and cutscene sheets too (Defenda 0x13B in XBARRIE, Kudan 0x137 in XBORO,
+  Fiale 0x134 in XJASN00 and XNEOPRO); X1BTL313's code passes 0x137 to a call (a cutscene actor drawn
+  as Kudan). X002's NPC face table (0x0602D3B0, 66 entries) is keyed by sprite id, room codes and
+  battle ids alike: a second sprite with the same face is the same character (Goriate 0x160 and room
+  sprite 0x75, Dessheren 0x161 and 0x73, Masked Monk 0x118 and 0x9D).
+- (code + data, 27 Oct 2026) **Scripted portraits and cutscene-only sprites.** Most cutscene lines pass
+  their portrait: X022 slot 24 say_face(who, pflags, face) (0x06070120 -> 0x06071040), 204 sites in 30
+  S3 scenes; X1BARRIE loads Defenda's face 182 once (pool 0x0605F29C into r12) and passes it for each of
+  his lines. The speaker is often an actor placed by the same function's cutscene_start table
+  (0x06070060; NPC records become actors 61, 62... in order), and that actor's code is the character's
+  pose for the scene: X1BARRIE's actor 61 is 0x200, Defenda lying (48 x 32, one pose, 4 frames), which
+  has no face entry. Sprite ids from 0x189 up are each sheet's own: 0x200 is Defenda lying on XBARRIE
+  and another actor on XHARBOR. Room versions of a monster's set are bigger than its ENEMYS.CHP one
+  (XHARBOR's masked monks: 6 animations, 52 frames, 13 poses x 4 directions; battle sets 2-3
+  animations, 12 frames).
 - (verified) The master CPU builds per-frame **draw jobs for the slave CPU** in a double-buffered
   queue: write pointer 0x060FFC48 (gbr 0x060FFC00 + 0x48), reset each frame to *(0x0602149C); the
   frame-end job is posted by 0x0600E722. A frame that posts no jobs draws nothing.
@@ -907,6 +932,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   dialogue faces; X014/X044 model rows; X007 (0x8150) and X022 (0x5EE0) sprite rows, keeping their
   character word; FACE64 slots; FACE32 entries. Checked on a new game: joins, a dialogue line, battle
   1 and the church's promotion code all follow the moved character.
+- (code, 27 Oct 2026) **Menu faces by force:** X026 0x06078262 loads FACE32A/B/C by game state
+  +0x102 (1, 2, 3; file ids 0xC9-0xCB) to 0x06090000, copies the 64 x 4 entry offsets to 0x0607EDC0
+  and the palette (file +0x400) to CRAM 0x25F00200. Each file has its own 256-colour palette (all
+  colours opaque; index 0 = 0x801F, unused) and word-LZSS pictures (32 x 32, 8 bit). C holds
+  Julian's force: 40-59 plus 7, 31, 32. FACE32D (everyone) is used by X007, X009, X012, X014, X044
+  and others.
+- (data, 27 Oct 2026) Sprite sets that don't register under their own character: all six sets of
+  CBP41/CBF41 (Rogan) under 0x36; one set each in CBF53 (284), CBF55 (56), CBF56 (two, 55).
+- (verified, 27 Oct 2026) **Items in battle:** a monster unit's record +0x30 (first inventory slot)
+  holds its X019 drop item (+58) for the battle; X019 is not resident at 0x060A0000 then.
 - (code, 27 Oct 2026) X033 0x06078594 (stats row for character r4, class r5) scans the 0xFF-ended
   table for the first row matching both bytes, so the table's order does not matter.
 - (code, 27 Oct 2026) **Where the records' names come from:** X033 0x0607807C (new game) fetches
@@ -1623,6 +1658,32 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
   everything else.
 
 ## Items (S3 data; layout in `WEAPON_TYPES_AUDIT.md` 2.1)
+
+- (data, 27 Oct 2026) **Where items are placed** (S3; `tools/randomizer/s3_items.py`, census on the
+  translated disc): scene event tables (X1 header +0x0C, 12-byte rows {u32 key, u16 flag, u16 0, u16
+  action, u16 item}, 0xFFFF ends): action 0x100 chests (161), 0x101 locked chests (7; first read
+  as search spots: only enemies open them, "Chests, barrels and map painting"); no gold rows in S3. Rows sharing a flag are one pickup: battles 301 and 302 share flag 0xB02; X1ASCASL lists
+  one search spot four times (flag 0x7FF). Barrels: placement slots of monster 0x5F, +6 item (7 of
+  27 hold one); other slots' +6 are all 0. Monster drops: X019 records +58 (149 of 212). X023
+  (S3): shop lists at 0x0607D718 (40 pointers, u32 items, 0 ends; towns have their own copies of
+  equal lists), deal lists at 0x0607D7BC (u32 game flag 0x674.., then items), haggle lists at
+  0x0607D7F8 ({u32 item, u32 flag 0x620..} pairs; pointer 0 is shop list 0's address).
+- (data + code, 27 Oct 2026) **Item placements on all four discs** (`tools/randomizer/scenario.py`,
+  `item_catalog.py`): S1 X1 files load at 0x0605F000 and keep battle P in header slot 2 (+0x18; S2,
+  S3, PD slot 3, +0x24), 72-slot tables. Item rows: S1 X002 0x2B28, S2 0x2E9C (256 each), PD 0x35FC
+  (300); names S1 0x34A, S2 0x4FB, PD 0x40D + id; type names S1 0x6ED, S2 0x782, PD 0x70C + type;
+  place names (X002 scene row's location - 1) S1 0x593, S2 0x1E5, S3 0x20A, PD 0x20B. X023's
+  pointer literals: shops S1 0x2C5C / S2 0x2DC0 / S3 0x2F70 / PD 0x2F78, deals 0x0F68 / 0x0F80 /
+  0x10C8 / 0x10D0 (S1 and S2 deal lists have no flag word), haggles 0x1024 / 0x103C / 0x1184 /
+  0x118C. Counts: chests S1 135, S2 165, PD 1; locked S1 27 (ruins and X1ASCASL, X1SHIEF5), S2 13;
+  gold rows (action 0x200) only S1 X1BTL125 / 129 (300 each); barrels S1 19, S2 9; one non-barrel
+  held item (S2 X1BTL221: a Saraband Guard holds the Saraband Key). The talk key's high half is the
+  event-grid object (low nibble 3; 0x13 the chest model, 0x33, 0x53, 0xD3 ... room objects).
+- (code, 27 Oct 2026) **Which scene opens which shop:** scenes that load X023 (r4 = its file id) call
+  its slot 1 (0x0607800C, weapons) or slot 2 (0x06078018, items) with (keeper actor, shop id, first
+  line, labels); list = id % 100, + 20 for ids above 99. Churches load at the same 0x06078000 and call
+  their slot 1 with r5 = 3 and no line arguments. Deal and haggle list k belong to town k (S1 deal
+  list 3 = X1HEYA1's weapon shop 3).
 
 - (verified, 13 Oct 2026) X5SAMPLE (and the banks that share its layout): item names at 0x51C + id,
   descriptions ("Type - effects") at 0x3A6 + id, weapon/item type names at 0x81B + type (type 1 reads
