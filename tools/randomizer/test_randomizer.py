@@ -996,5 +996,45 @@ class CastOtherDiscs(unittest.TestCase):
                         self.assertEqual(sorted(r[1:] for r in rows if r[0] == p), sorted(r[1:] for r in t.stats(s)), f'{name} {p}')
 
 
+class Roster(unittest.TestCase):
+    """roster.py: growth figures and the audit of a sheet row against a stats row (no disc)"""
+    def test_figures(self):
+        import roster
+        self.assertEqual((roster.PLUS_ONE[2], roster.PLUS_ONE[0x80], roster.PLUS_ONE[0xFF]), (1, 8128, 16383))
+        self.assertAlmostEqual(roster.figure(True, 5, 56), 0.9252, places=4)      # Arthur's Innovator HP, 30-99
+        self.assertEqual(roster.gain(True, 5, 0.925), 56)
+        self.assertEqual(roster.gain(True, 5, 0.667), 41)
+        self.assertEqual(roster.gain(True, 5, 1.0), 69)          # +70 shows 1.000 too: the nearest
+        self.assertEqual(roster.gain(False, 2, 15.0), 30)        # the editor's display wraps here
+        self.assertEqual([round(roster.figure(False, 0, k), 3) for k in range(5)], [0, 0.123, 0.496, 0.873, 1])
+        self.assertIsNone(roster.gain(False, 0, 0.25))
+
+    def test_audit(self):
+        import roster
+        row = bytearray(123); row[1] = 1
+        hp, attack = [10, 14, 19, 21, 23, 26, 40], [5, 6, 7, 8, 7, 9, 10]          # Attack dips at level 14
+        for si in range(5): row[3 + 8 * si:10 + 8 * si] = bytes(hp if si == 0 else attack if si == 2 else [5] * 7)
+        row[0x5A:0x5F] = bytes([2, 5, 1, 0, 0]); row[0x6A] = 1; row[0x73] = 11; row[0x77] = 121
+        names = lambda d: {v.lower(): k for k, v in d.items()}
+        game = type('G', (), dict(classes={1: 'Swordsman', 2: 'Bow Master'}, spells={1: 'Blaze'}, items={1: 'Short Sword'},
+                                  types={11: 'Sword', 121: 'Ring'}, rows=lambda self, c: {0: bytes(row)},
+                                  bonus=lambda self, i: [0] * 8))()
+        game.class_id, game.spell_id, game.item_id, game.type_id = map(names, (game.classes, game.spells, game.items, game.types))
+        sheet = {'Characters': 'Max', 'SF3XID': '0', 'Type': 'Player', 'Class UP': 'Swordsman', 'Class P1': 'Bowmaster',
+                 'Initial Class': 'Hero', 'Luck': '2', 'Move': '5', 'Turns': '1', 'HP Regen': '0', 'MP Regen': '0',
+                 'Slow %': '0', 'Boost %': '0', 'Movement Type': 'Normal', 'Weapon #1': 'Swords', 'Accessory #1': 'Ring'}
+        for si, s in enumerate(roster.STATS):
+            cv = hp if si == 0 else attack if si == 2 else [5] * 7
+            sheet[f'{s} (Base)'] = str(cv[0])
+            for b in range(6): sheet[f'U-{s}Curve{b + 1}'] = roster.fmt(roster.figure(False, b, max(0, cv[b + 1] - cv[b])))
+        for el in roster.ELEMENTS: sheet[f'{el} Resistance (Unpromoted)'] = sheet[f'{el} Bonus (Unpromoted)'] = '0'
+        sheet['HP (Base)'] = '11'; sheet['U-HPCurve6'] = '1.000'; sheet['U-MPCurve1'] = '0.25'
+        got = {(o[0], o[2]): o[4] for o in roster.audit([sheet], game)}
+        self.assertEqual(got, {('correct', 'HP (Base)'): 10, ('correct', 'U-HPCurve6'): roster.fmt(roster.figure(False, 5, 14)),
+                               ('correct', 'U-MPCurve1'): '0.000', ('correct', 'Weapon #1'): 'Sword',
+                               ('correct', 'Class P1'): 'Bow Master', ('info', 'Initial Class'): '',
+                               ('correct', 'Initial Class'): '', ('info', 'U-AttackCurve4'): '', ('info', 'U-AttackCurve5'): ''})
+
+
 if __name__ == '__main__':
     unittest.main()

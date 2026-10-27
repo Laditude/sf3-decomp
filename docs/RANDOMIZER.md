@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (62 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (64 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -202,7 +202,8 @@ files and moved faces equal their re-coloured source; refusals and argument pars
 randomizer, the per-disc tables and the item list, the enemy randomizer (below); the importer's
 checks (frame sets in either naming, a tiny built X8PC with missing animations, an oversized mesh
 and too many attack chunks), auto-fill, path rebasing and checklist; x8view over all 384 S3 party
-sub-models (each parses to its part count, none breaks a limit). A review of the
+sub-models (each parses to its part count, none breaks a limit); roster.py's growth figures and its
+audit of a sheet row against a stats row. A review of the
 first commit found 12 issues; each has a fix and a test.
 
 ## Proof on S3 (27 Oct 2026)
@@ -530,3 +531,36 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   figure (a monster host) draws on the battle map.
 - Still to do: a pack newcomer's stats from Chris's roster, portraits, an enemy-version battle in a
   run, and S1/S2's model and sprite rows.
+
+## Roster
+
+Chris's roster sheet (`sf3xpand roster`, a row per character of the merged campaign, the
+expansion's and the outside games' included) is the source of a pack newcomer's stats. Its CSV
+export is Windows-1252 with an en dash for empty. `tools/randomizer/roster.py audit ROSTER.csv
+DISC.cue OUT.csv` checks it against the game (Chris, 27 Oct 2026: "anything that doesn't match the
+game is wrong and should be corrected in the file"; nothing is extrapolated):
+- the 60 Player rows (SF3XID = the disc's character id, the same on all four discs) against their
+  stats rows: base stats, promotion bonuses, growth figures, classes, luck, move, turns, regen,
+  resistances, element bonuses, Slow and Boost %, movement type, weapon and accessory types and
+  spells learned;
+- every row's names (class, spell, item, weapon and accessory type, movement type) against S3's
+  text and every growth figure against the figures a whole gain gives.
+- Not compared: starting rows (the sheet's are the merged campaign's joins), specials (some differ
+  from their standard weapons on purpose), supports, Critical and Counter, the model and sprite
+  columns.
+
+A finding is `correct` (the sheet differs from the game), `check` (may be meant: a fourth weapon
+type, another name for a class, a name near one of the game's) or `info` (not the sheet's: a name
+the expansion adds, a game value the sheet's columns can't hold: an Innovator curve that doesn't
+start at the promoted one's level 20 plus the bonus, Garosh's Innovator HP dip).
+
+Growth figures are the X033 editor's (SF3Lib GrowthStats): a gain k over a band is a growth value
+(8.8 fixed point a level, k << 8 over the band's levels with the editor's divides); each level adds
+the whole part and one more point when two random numbers 0..0x7F and the fraction reach 0x100; the
+figure is the mean gain a level. It gives all 492 figures of Chris's table
+(`Work/roster/growth_options.csv`), which stops at +40 over 30-99: Arthur's 0.925 (+56) and
+Pappets' 0.667 (+41) are the editor's figures too. Two gains can share a 3-decimal figure (1.000
+over 30-99 is +69 or +70); a figure is read as the nearest.
+
+First audit (27 Oct 2026): 71 cells to correct (28 characters), 27 to check, 287 infos; every
+mismatch has the same value on S1, S2, S3 and the PD, so none comes from another scenario's row.
