@@ -33,19 +33,17 @@ DIRECTIONS = {4: ['SSE', 'ESE', 'ENE', 'NNE'], 6: ['SSE', 'ESE', 'ENE', 'NNE', '
 FRAME_SIZES = [(40, 40), (48, 40), (40, 32), (48, 48), (56, 40), (48, 32)]   # the disc's, commonest first
 MAX_WEAPONS = 4
 MAX_ATTACK_ANIMS = 8     # attack-chunk animations per model (X014; no S3 model has more)
-MAX_BODY_POLYGONS = 512  # no disc model has more
+MAX_BODY_POLYGONS = 512  # no disc model has more; a note, not a limit (larger ones ran in emulators)
 
-# options that make conditional items required
+# options that make conditional items required (attacks follow each weapon type, below)
 OPTIONS = [
     ('leader', 'Can lead (6-direction field set)'),
     ('flies', 'Flies (Flying map frames)'),
-    ('melee', 'Attacks at close range (Attack close)'),
-    ('ranged', 'Attacks at range, e.g. bows (Attack at range)'),
     ('magic', 'Casts spells (Magic)'),
     ('counter', 'Can counter-attack (Counter)'),
-    ('weapon_special', 'Has a weapon-granted special'),
 ]
-DEFAULT_OPTIONS = {'melee': True, 'counter': True}
+OLD_OPTIONS = ('melee', 'ranged', 'weapon_special')   # earlier manifests: read, ignored
+DEFAULT_OPTIONS = {'counter': True}
 
 PNG = ('.png',)
 MODEL_EXT = ('.x8', '.bin')
@@ -61,77 +59,75 @@ PORTRAIT = [
 FACE_CELLS = {'base': (0, 0), 'blink_base': (0, 1), 'blink_1': (0, 2), 'blink_2': (0, 3),
               **{f'talk_{k}': (1, k - 1) for k in range(1, 6)}, 'talk_base': (1, 5)}
 
-
-def form(dirs, order):
-    """(directions, [(pose, frame numbers)], order): order lists "<pose> <n>" in the disc's frame order (a set's
-    frames are pose after pose, each pose a frame per direction)"""
-    names = [o.rsplit(' ', 1) for o in order]
-    ps = {}
-    for p, n in names: ps.setdefault(p, []).append(int(n))
-    return dirs, [(p, tuple(sorted(ns))) for p, ns in ps.items()], [(p, int(n)) for p, n in names]
-
-
-# The field set's 11 poses as the disc stores them (X022 field rows, variant 1; the scripts read on CBF07): the walk
-# plays poses 0, 2, 3, 4, 2, 1 (pose 2 is the standing frame), the idle 2, 5, 6, 5, nodding 7-8, shaking 9-10.
-# Synival's sprite definitions name them two ways: the standing frame as Walking 2 (Arthur's, 43 sets) or as
-# Idle (Field) 1 (Julian's, 27 sets); townspeople's sets say Idle for Idle (Field).
-FIELD_B = ['Walking 1', 'Walking 5', 'Walking 2', 'Walking 3', 'Walking 4', 'Idle (Field) 1', 'Idle (Field) 2']
-FIELD_A = ['Walking 1', 'Walking 4', 'Idle (Field) 1', 'Walking 2', 'Walking 3', 'Idle (Field) 2', 'Idle (Field) 3']
-FIELD_C = [o.replace('Idle (Field)', 'Idle') for o in FIELD_A]
-NOD_SHAKE = ['Nodding 1', 'Nodding 2', 'ShakingHead 1', 'ShakingHead 2']
-FIELD_ORDERS = [FIELD_B + NOD_SHAKE, FIELD_A + NOD_SHAKE, FIELD_C + NOD_SHAKE]
-# The battle figure (X007 rows, variant 1): the same five walking poses, then Idle (Battle) 1-3.
-BATTLE_ORDERS = [FIELD_B[:5] + ['Idle (Battle) 1', 'Idle (Battle) 2', 'Idle (Battle) 3'],
-                 FIELD_A[:5] + ['Idle (Battle) 1', 'Idle (Battle) 2', 'Idle (Battle) 3']]
-# key, label, required ('yes', 'no' or an option), forms, note. A set is complete when one form has every frame;
-# the first form is the one to make.
+# Map sprite sets. The disc's layouts vary by character (S3's party sets: battle figures of 30, 42, 47, 48, 54 or 72
+# frames, field sets of 32 to 66; the standing frame at pose 2, 4 or 5), so a set is checked by its structure: every
+# pose in every direction of the set, one frame size, and a pose family its kind needs (names start with them;
+# Synival's definitions call a flyer's moving poses Flying). The order the converter writes the frames in is the host
+# set's, which set.json in the folder records: {"host": {...}, "frames": ["Walking 1_SSE", ...]}.
+# key, label, required ('yes', 'no' or an option), direction counts allowed (None: any), families (one needed), note.
+# Battle figures take 4 directions too: the party's are 6 on the disc, the monsters' (which the drafts on monster
+# bodies copy) 4, and a set's entry records its count (to be tried in game with a party member).
 SPRITE_SETS = [
-    ('field', 'Field set (towns, cutscenes)', 'yes', [form(4, o) for o in FIELD_ORDERS],
-     '11 poses in 4 directions (44 frames). The small field set is cut from it.'),
-    ('field6', 'Field set in 6 directions (leaders)', 'leader', [form(6, o) for o in FIELD_ORDERS],
-     'The field set adding S and N (66 frames): needed to take a leader\'s slot (Synbios, Julian, Medion, Jade, Leon).'),
-    ('battle', 'Battle map figure', 'yes', [form(6, o) for o in BATTLE_ORDERS],
-     '8 poses in 6 directions (48 frames). The small battle set (the idles in 4 directions) is cut from it.'),
-    ('flying', 'Flying', 'flies', [form(6, [f'Flying {n}' for n in range(1, 6)]), form(4, ['Flying 1', 'Flying 3', 'Flying 5'])],
-     'Flying 1-5 in 6 directions, or Flying 1, 3 and 5 in 4; the hover bob is part of the frames.'),
-    ('story', 'Story poses', 'no', [],
-     'Extra cutscene poses, any names (Kneeling 1, OnGround 1, GettingUpFromKneeling 1-2, ...), up to 6 directions. '
-     'Used where a slot\'s scenes show them; otherwise the scene gets the nearest standard pose.'),
+    ('field', 'Field set (towns, cutscenes)', 'yes', (4,), ('Walking', 'Flying'),
+     'The host\'s town set in 4 directions (44 frames for most people). The small field set is cut from it.'),
+    ('field6', 'Field set in 6 directions (leaders)', 'leader', (6,), ('Walking', 'Flying'),
+     'The same adding S and N (66 frames for most): needed to take a leader\'s slot (Synbios, Julian, Medion, Jade, '
+     'Leon); it stands in for the 4-direction set.'),
+    ('battle', 'Battle map figure', 'yes', (6, 4), ('Idle (Battle)', 'Walking', 'Flying'),
+     'The host\'s battle-map figure: 6 directions for the party (48 frames for most; flyers 30), 4 in the monsters\' '
+     'layouts. The small set is cut from it.'),
+    ('story', 'Story poses', 'no', None, (),
+     'Extra cutscene poses, any names (Kneeling 1, OnGround 1, GettingUpFromKneeling 1-2, ...). Used where a slot\'s '
+     'scenes show them; otherwise the scene gets the nearest standard pose.'),
 ]
+SET_ALIASES = {'flying': 'battle'}   # earlier packs put a flyer's battle figure in sprites/flying/
+# The viewer plays a family's frames in number order; idles go back and forth (the disc's 1, 2, 3, 2).
+PLAY = [('Walking', False), ('Flying', False), ('Idle (Battle)', True), ('Idle (Field)', True), ('Idle', True),
+        ('Nodding', True), ('ShakingHead', False)]
 
-# The disc's animation scripts for these sets (CBF07 / CBP07, variant 1) as (index into the form's order, ticks), for
-# the viewer; flying is the frames in order (its script not read).
-WALK = [(0, 5), (2, 5), (3, 5), (4, 5), (2, 5), (1, 5)]
-SET_ANIMS = {
-    'field': [('Walking', WALK), ('Idle', [(2, 6), (5, 4), (6, 4), (5, 4)]), ('Nodding', [(2, 6), (7, 4), (8, 4), (7, 4)]),
-              ('Shaking head', [(2, 2), (9, 4), (2, 4), (10, 4), (2, 6), (9, 4), (2, 4), (10, 4)])],
-    'battle': [('Walking', WALK), ('Idle', [(5, 6), (6, 4), (7, 4), (6, 4)])],
-    'flying': [('Flying', [(k, 5) for k in range(5)])],
-}
-SET_ANIMS['field6'] = SET_ANIMS['field']
+# Attack animations by weapon type (the modelling side's count over S3's 384 party sub-models, 27 Oct 2026):
+# Attack close in all but the Shell, Bow, Crossbow and Shuriken users; Attack at range in those and in the Spear,
+# Tomahawk, Dagger and Anchor ones. A model needs the attack its weapon swings; other weapons count as close.
+RANGED_ONLY = ('shell', 'bow', 'crossbow', 'shuriken')
+ALSO_RANGED = ('spear', 'tomahawk', 'dagger', 'anchor')
 
-# code, name, required ('yes', 'no' or an option)
+
+def attack_codes(weapon):
+    """the attack codes a model of this weapon type needs"""
+    w = weapon.lower()
+    return [0x60] if any(k in w for k in RANGED_ONLY) else [0x30]
+
+
+# code, name, required ('yes', 'no', 'weapon' or an option)
 MODEL_ANIMS = [
-    (0x00, 'Idle', 'yes'), (0x10, 'Hurt', 'yes'), (0x20, 'Block / dodge', 'yes'), (0x30, 'Attack close', 'melee'),
-    (0x40, 'Magic', 'magic'), (0x50, 'Item', 'yes'), (0x60, 'Attack at range', 'ranged'), (0x70, 'Counter', 'counter'),
+    (0x00, 'Idle', 'yes'), (0x10, 'Hurt', 'yes'), (0x20, 'Block / dodge', 'yes'), (0x30, 'Attack close', 'weapon'),
+    (0x40, 'Magic', 'magic'), (0x50, 'Item', 'yes'), (0x60, 'Attack at range', 'weapon'), (0x70, 'Counter', 'counter'),
     (0x80, 'Special 1', 'yes'), (0x90, 'Special 2', 'yes'), (0xA0, 'Special 3', 'yes'),
-    (0xF0, 'Weapon special', 'weapon_special'), (0xF1, 'Extra', 'no'), (0xE0, 'Death', 'no'),
+    (0xF0, 'Weapon special', 'no'), (0xF1, 'Extra', 'no'), (0xE0, 'Death', 'no'),
 ]
 MODEL_NOTE = ('One X8PC sub-model (.x8), the weapon in its mesh and every animation inside: at most {mesh} bytes of mesh '
-              '(Medion\'s is the largest original, 0x7EBC; 0x80B8 crashed), {body} body polygons, {attacks} attack '
-              'animations.')
+              '(Medion\'s is the largest original, 0x7EBC; 0x80B8 crashed) and {attacks} attack animations. Body '
+              'polygons above {body} (more than any disc model) are noted, not refused: the frame holds 1500 for both '
+              'fighters and the stage.')
 
 
 def required(rule, options):
-    return rule == 'yes' or (rule not in ('yes', 'no') and bool(options.get(rule)))
+    return rule == 'yes' or (rule not in ('yes', 'no', 'weapon') and bool(options.get(rule)))
 
 
-def form_text(form):
-    dirs, ps = form[:2]
-    def nums(t):
-        return f'{t[0]}-{t[-1]}' if t == tuple(range(t[0], t[-1] + 1)) and len(t) > 1 else ', '.join(map(str, t))
-    return (', '.join(f'{name} {nums(t)}' for name, t in ps) + f' in {dirs} directions ({", ".join(DIRECTIONS[dirs])}): '
-            f'{sum(len(t) for _, t in ps) * dirs} frames')
+def model_codes(weapon, options):
+    """the animation codes a model of this weapon type needs, with the character's options"""
+    return sorted({c for c, _, rule in MODEL_ANIMS if required(rule, options)} | set(attack_codes(weapon)))
+
+
+def stage_art(meta, stage):
+    """the stage whose art a stage uses: its own when the pack has it, else the nearest one below (Chris, 27 Oct:
+    P2 reuses P1's art until it has its own)"""
+    have = meta.get('stages', [])
+    order = [s for s, _ in STAGES]
+    for s in reversed(order[:order.index(stage) + 1]):
+        if s in have: return s
+    return next((s for s in order if s in have), None)
 
 
 def items(meta, files=None):
@@ -147,14 +143,14 @@ def items(meta, files=None):
         for key, label, req, size, note in PORTRAIT:
             out.append(dict(id=f'{st}/portrait/{key}', group=f'{sname} / Portrait', label=label, kind='png',
                             required=req, size=size, note=note))
-        for key, label, rule, forms, note in SPRITE_SETS:
-            how = (' Frames: ' + form_text(forms[0]) + (f'; or {form_text(forms[1])}' if len(forms) > 1 else '') + '.'
-                   if forms else '')
+        for key, label, rule, dirs, fams, note in SPRITE_SETS:
+            how = (' Every pose in ' + ' or '.join(f'{n} directions ({", ".join(DIRECTIONS[n])})' for n in dirs)
+                   + '; poses named ' + ' or '.join(fams) + ' needed.' if dirs else '')
             req = required(rule, opts) and not (key == 'field' and files.get(f'{st}/sprites/field6'))
             out.append(dict(id=f'{st}/sprites/{key}', group=f'{sname} / Map sprites', label=label, kind='frames',
                             required=req, size=None, set=key,
                             note=f'{note} A folder of PNGs named "<pose> <n>_<direction>.png", all one size, one '
-                                 f'of the disc\'s ({sizes}).{how}'))
+                                 f'of the disc\'s ({sizes}), and set.json with the host set and its frame order.{how}'))
         for w, wname in enumerate(meta.get('weapons', ['Weapon 1'])[:MAX_WEAPONS]):
             out.append(dict(id=f'{st}/model{w + 1}/model', group=f'{sname} / Combat models', label=wname, kind='x8',
                             required=True, size=None, weapon=w,
@@ -163,5 +159,7 @@ def items(meta, files=None):
 
 
 def default_meta():
-    return {'name': '', 'pool': POOLS[0], 'csv_key': '', 'stages': ['U', 'P1', 'P2'],
+    """variant_of: the roster name of the character this pack is another look of (a branch promotion, a look for
+    certain criticals, a helmetless one); such packs are not drawn on their own. variant: its label."""
+    return {'name': '', 'pool': POOLS[0], 'csv_key': '', 'variant_of': '', 'variant': '', 'stages': ['U', 'P1', 'P2'],
             'weapons': ['Weapon 1'], 'options': dict(DEFAULT_OPTIONS), 'notes': ''}

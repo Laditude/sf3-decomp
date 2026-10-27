@@ -9,7 +9,8 @@ them (viewer.py: portraits, map sprites, combat models) and saves the lot as a m
     python importer.py --checklist OUT.csv [character.json]
                                                      the list of files to make, for the artists
     python importer.py --init FOLDER --name NAME [--key ROSTER_NAME] [--pool POOL] [--stages U,P1,P2]
-                       [--weapons Sword,Spear] [--options melee,counter,...] [--notes TEXT]
+                       [--weapons Sword,Spear] [--options magic,counter,leader,flies] [--notes TEXT]
+                       [--variant-of ROSTER_NAME --variant LABEL]
                                                      a new pack: FOLDER/character.json and its empty folders
     python importer.py --autofill character.json     fill the entries from the pack's own folder, save,
                                                      and print the check
@@ -113,18 +114,71 @@ def frames_in(folder):
     return out
 
 
-def missing_frames(frames, form):
-    """the frames of a form (directions, poses) that the set lacks, as "<pose> <n>_<direction>" """
-    have = {(p.lower(), n, d) for p, n, d in frames}
-    dirs, ps = form[:2]
-    return [f'{p} {n}_{d}' for p, nums in ps for n in nums for d in charspec.DIRECTIONS[dirs]
-            if (p.lower(), n, d) not in have]
+def set_spec(set_key):
+    """(key, label, rule, directions, families, note) of a set kind"""
+    return next(s for s in charspec.SPRITE_SETS if s[0] == set_key)
 
 
-def set_form(frames, set_key):
-    """the first form of the set that the frames complete, or None"""
-    forms = next(s[3] for s in charspec.SPRITE_SETS if s[0] == set_key)
-    return next((f for f in forms if not missing_frames(frames, f)), None)
+def poses_of(frames):
+    """{(pose, n): {directions}} of a set's frames, in the viewer's order (charspec.PLAY families, then by name)"""
+    fam = lambda p: next((i for i, (f, _) in enumerate(charspec.PLAY) if p.lower().startswith(f.lower())), len(charspec.PLAY))
+    out = {}
+    for p, n, d in sorted(frames, key=lambda k: (fam(k[0]), k[0].lower(), k[1])):
+        out.setdefault((p, n), set()).add(d)
+    return out
+
+
+def set_dirs(frames, set_key):
+    """the direction count a set's frames should have: 6 when any frame faces S or N (or the kind takes only 6),
+    else 4; None for a kind that takes any"""
+    allowed = set_spec(set_key)[3]
+    if not allowed: return None
+    return 6 if {d for p, n, d in frames} & {'S', 'N'} or min(allowed) == 6 else 4
+
+
+def missing_frames(frames, set_key):
+    """the frames a set lacks by its kind's structure: each pose and number in every direction of the set"""
+    n = set_dirs(frames, set_key)
+    if not n: return []
+    return [f'{p} {k}_{d}' for (p, k), have in poses_of(frames).items() for d in charspec.DIRECTIONS[n] if d not in have]
+
+
+def set_problem(frames, set_key):
+    """'' when a set's frames have its kind's structure (charspec.SPRITE_SETS), else what is wrong"""
+    key, _, _, allowed, fams, _ = set_spec(set_key)
+    if not allowed: return ''
+    n = set_dirs(frames, set_key)
+    if n not in allowed:
+        return (f'frames facing S or N: a {key} set has {" or ".join(map(str, allowed))} directions'
+                + (' (put a 6-direction field set in field6)' if key == 'field' else ''))
+    if fams and not any(p.lower().startswith(f.lower()) for p, k, d in frames for f in fams):
+        return f'no {" or ".join(fams)} poses'
+    lack = missing_frames(frames, set_key)
+    if lack and n == 6 and not {d for p, k, d in frames} & {'S', 'N'}:
+        return f'in 4 directions; a {key} set has 6 (S and N missing, {len(lack)} frames)'
+    if lack:
+        return (f'{len(lack)} frame{"s" if len(lack) > 1 else ""} missing: ' + ', '.join(lack[:5])
+                + (', ...' if len(lack) > 5 else ''))
+    return ''
+
+
+def set_order(folder, frames):
+    """(problem, frame order) from the set folder's set.json: {"host": {...}, "frames": ["<pose> <n>_<dir>", ...]},
+    the frames in the host set's order (for the converter); ('', None) without one"""
+    p = os.path.join(folder, 'set.json')
+    if not os.path.isfile(p): return '', None
+    try:
+        with open(p, encoding='utf-8') as f:
+            j = json.load(f)
+        order = [str(x) for x in j['frames']]
+    except (ValueError, KeyError, TypeError) as e:
+        return f'set.json: {e}', None
+    names = {fn[:-4].lower() for fn in frames.values()}
+    unknown = [x for x in order if x.lower().removesuffix('.png') not in names]
+    if unknown: return f'set.json names frames the folder lacks: {", ".join(unknown[:3])}', None
+    if len({x.lower() for x in order}) != len(names):
+        return f'set.json orders {len(set(order))} of the folder\'s {len(names)} frames', None
+    return '', order
 
 
 _models = {}
@@ -143,11 +197,12 @@ def model(path):
     return _models[key]
 
 
-def model_problems(mdl, options):
+def model_problems(mdl, options, weapon=''):
+    """a model's problems: the engine's limits, and the animations its weapon type and the character's options need"""
     out = mdl.problems()
     codes = mdl.codes()
-    lack = [f'{name} ({code:#04x})' for code, name, rule in charspec.MODEL_ANIMS
-            if charspec.required(rule, options) and code not in codes]
+    names = {c: n for c, n, _ in charspec.MODEL_ANIMS}
+    lack = [f'{names[c]} ({c:#04x})' for c in charspec.model_codes(weapon, options) if c not in codes]
     if lack: out.append('no ' + ', '.join(lack))
     return out
 
@@ -177,19 +232,16 @@ def check_entry(it, value, m, root):
         if (w, h) not in charspec.FRAME_SIZES:
             return (f'{w} x {h} frames: not a size the disc uses ('
                     + ', '.join(f'{x} x {y}' for x, y in charspec.FRAME_SIZES) + ')')
-        forms = next(s[3] for s in charspec.SPRITE_SETS if s[0] == it['set'])
-        if forms and not set_form(frames, it['set']):
-            lack = missing_frames(frames, forms[0])
-            return (f'{len(lack)} frame{"s" if len(lack) > 1 else ""} missing: ' + ', '.join(lack[:5])
-                    + (', ...' if len(lack) > 5 else ''))
-        return ''
+        return set_problem(frames, it['set']) or set_order(path, frames)[0]
     if os.path.isdir(path): return 'a folder, expected a file'
     ext = os.path.splitext(path)[1].lower()
     if it['kind'] in EXTS and ext not in EXTS[it['kind']]:
         return f'expected {"/".join(EXTS[it["kind"]])}'
     if it['kind'] == 'x8':
+        weapons = meta.get('weapons', [])
         try:
-            return '; '.join(model_problems(model(path), meta.get('options', {})))
+            return '; '.join(model_problems(model(path), meta.get('options', {}),
+                                            weapons[it['weapon']] if it['weapon'] < len(weapons) else ''))
         except ValueError as e:
             return str(e)
     size = png_size(path)
@@ -218,6 +270,8 @@ def check_all(m, root):
     if weapons > charspec.MAX_WEAPONS: extra.append(f'{weapons} weapon types, at most {charspec.MAX_WEAPONS}')
     bad_stages = [s for s in m['meta'].get('stages', []) if s not in dict(charspec.STAGES)]
     if bad_stages: extra.append(f'stages {", ".join(bad_stages)}: expected U, P1, P2')
+    if m['meta'].get('variant') and not m['meta'].get('variant_of'):
+        extra.append('a variant label without variant_of (the roster name of the character it is a look of)')
     return out, extra
 
 
@@ -254,7 +308,8 @@ def autofill(m, folder, root):
         if m['files'].get(it['id']): continue
         *dirs, stem = it['id'].split('/')
         d = os.path.join(folder, *dirs); names = entries(d)
-        wanted = [stem] if it['kind'] == 'frames' else [stem + ext for ext in EXTS.get(it['kind'], ())]
+        wanted = ([stem] + [a for a, s in charspec.SET_ALIASES.items() if s == stem] if it['kind'] == 'frames' else
+                  [stem + ext for ext in EXTS.get(it['kind'], ())])
         hit = next((names[w.lower()] for w in wanted if w.lower() in names), None)
         p = os.path.join(d, hit) if hit else None
         if hit and os.path.isdir(p) == (it['kind'] == 'frames') and (it['kind'] != 'frames' or frames_in(p)):
@@ -263,22 +318,24 @@ def autofill(m, folder, root):
 
 
 # ---- packs from the command line -------------------------------------------------------------------
-def init_pack(folder, name, key=None, pool=None, stages=None, weapons=None, options=None, notes=''):
+def init_pack(folder, name, key=None, pool=None, stages=None, weapons=None, options=None, notes='',
+              variant_of='', variant=''):
     """a new pack: FOLDER/character.json and the empty folder layout of its stages and weapon types"""
     p = os.path.join(folder, 'character.json')
     if os.path.exists(p): raise ValueError(f'{p} exists: edit it, or run --autofill on it')
     m = new_manifest()
     mt = m['meta']
-    mt.update(name=name, csv_key=key or os.path.basename(os.path.normpath(folder)), notes=notes)
+    mt.update(name=name, csv_key=key or variant_of or os.path.basename(os.path.normpath(folder)), notes=notes,
+              variant_of=variant_of, variant=variant)
     if pool: mt['pool'] = pool
     if stages: mt['stages'] = stages
     if weapons: mt['weapons'] = weapons[:charspec.MAX_WEAPONS]
     if options is not None:
-        unknown = set(options) - {k for k, _ in charspec.OPTIONS}
+        unknown = set(options) - {k for k, _ in charspec.OPTIONS} - set(charspec.OLD_OPTIONS)
         if unknown: raise ValueError('unknown options: ' + ', '.join(sorted(unknown)))
         mt['options'] = {k: k in options for k, _ in charspec.OPTIONS}
     for it in charspec.items(mt):
-        if it['kind'] == 'frames' and not it['required'] and it['set'] != 'story': continue   # field6 / flying: by option
+        if it['kind'] == 'frames' and not it['required'] and it['set'] != 'story': continue   # field6: by option
         parts = it['id'].split('/')                     # a set's folder, or the folder a file goes in
         os.makedirs(os.path.join(folder, *(parts if it['kind'] == 'frames' else parts[:-1])), exist_ok=True)
     save(m, p)
@@ -286,8 +343,10 @@ def init_pack(folder, name, key=None, pool=None, stages=None, weapons=None, opti
 
 
 def status(packs):
-    """a line per pack folder under PACKS (each auto-filled in memory first): complete, or what it lacks"""
-    out = []
+    """a line per pack folder under PACKS (each auto-filled in memory first): complete, or what it lacks; a
+    variant says whose look it is; a stage without art says whose it reuses; the last line counts the sets without
+    set.json (the frame order the converter needs)"""
+    out, no_order = [], 0
     for d in sorted(os.listdir(packs), key=str.lower):
         folder = os.path.join(packs, d)
         if not os.path.isdir(folder): continue
@@ -308,10 +367,20 @@ def status(packs):
             st, item = it['id'].split('/', 1)
             if pr == 'missing': missing.setdefault(re.sub(r'/(portrait|model)$', '', item), []).append(st)
             else: wrong.append(f'{it["id"]}: {pr}')
+        mt = m['meta']
         line = f'{d}: {"partial" if missing or wrong or extra else "complete"}, {len(done)} of {len(req)} required'
+        if mt.get('variant_of'): line += f' [variant of {mt["variant_of"]}' + (f': {mt["variant"]}]' if mt.get('variant') else ']')
+        reuse = [f'{s} uses {charspec.stage_art(mt, s)}' for s, _ in charspec.STAGES
+                 if s not in mt['stages'] and charspec.stage_art(mt, s) not in (None, s)]
+        if reuse and mt['stages']: line += ' (' + ', '.join(reuse) + ')'
         if missing: line += '; missing ' + ', '.join(f'{k} ({" ".join(v)})' for k, v in missing.items())
         if wrong or extra: line += '; problems: ' + '; '.join(wrong + extra)
         out.append(line)
+        for it, v, pr in rows:
+            if it['kind'] == 'frames' and v and not pr:
+                f = resolve(v, folder)
+                no_order += set_order(f, frames_in(f))[1] is None
+    out.append(f'{no_order} complete sprite sets without set.json (their host set and frame order, for the converter)')
     return out
 
 
@@ -336,6 +405,7 @@ def gui(path=None):
     # character settings
     top = ttk.LabelFrame(win, text='Character'); top.pack(fill='x', padx=8, pady=6)
     v_name, v_key, v_pool, v_weap = tk.StringVar(), tk.StringVar(), tk.StringVar(), tk.StringVar()
+    v_var_of, v_var = tk.StringVar(), tk.StringVar()
     v_stage = {s: tk.BooleanVar() for s, _ in charspec.STAGES}
     v_opt = {k: tk.BooleanVar() for k, _ in charspec.OPTIONS}
     r = 0
@@ -347,6 +417,10 @@ def gui(path=None):
     ttk.Label(top, text='Promotion stages').grid(row=r, column=0, sticky='w')
     sf = ttk.Frame(top); sf.grid(row=r, column=1, columnspan=3, sticky='w')
     for s, name in charspec.STAGES: ttk.Checkbutton(sf, text=name, variable=v_stage[s]).pack(side='left')
+    ttk.Label(top, text='Variant of').grid(row=r, column=4, sticky='w', padx=(12, 0))
+    vf = ttk.Frame(top); vf.grid(row=r, column=5, columnspan=3, sticky='w')
+    ttk.Entry(vf, textvariable=v_var_of, width=18).pack(side='left'); ttk.Label(vf, text=' as ').pack(side='left')
+    ttk.Entry(vf, textvariable=v_var, width=18).pack(side='left')
     r = 2
     ttk.Label(top, text='Weapon types').grid(row=r, column=0, sticky='w')
     ttk.Entry(top, textvariable=v_weap, width=48).grid(row=r, column=1, columnspan=3, sticky='w')
@@ -358,6 +432,7 @@ def gui(path=None):
     def meta_to_vars():
         mt = state['m']['meta']
         v_name.set(mt['name']); v_key.set(mt['csv_key']); v_pool.set(mt['pool'])
+        v_var_of.set(mt.get('variant_of', '')); v_var.set(mt.get('variant', ''))
         v_weap.set(', '.join(mt['weapons']))
         for s in v_stage: v_stage[s].set(s in mt['stages'])
         for k in v_opt: v_opt[k].set(bool(mt['options'].get(k)))
@@ -365,6 +440,7 @@ def gui(path=None):
     def vars_to_meta():
         mt = state['m']['meta']
         mt['name'], mt['csv_key'], mt['pool'] = v_name.get().strip(), v_key.get().strip(), v_pool.get()
+        mt['variant_of'], mt['variant'] = v_var_of.get().strip(), v_var.get().strip()
         mt['stages'] = [s for s, _ in charspec.STAGES if v_stage[s].get()] or ['U']
         mt['weapons'] = [w.strip() for w in v_weap.get().split(',') if w.strip()][:charspec.MAX_WEAPONS] or ['Weapon 1']
         mt['options'] = {k: v.get() for k, v in v_opt.items()}
@@ -532,12 +608,12 @@ def main():
         p = argparse.ArgumentParser(prog='importer.py --init')
         p.add_argument('folder'); p.add_argument('--name', required=True); p.add_argument('--key')
         p.add_argument('--pool'); p.add_argument('--stages'); p.add_argument('--weapons'); p.add_argument('--options')
-        p.add_argument('--notes', default='')
+        p.add_argument('--notes', default=''); p.add_argument('--variant-of', default=''); p.add_argument('--variant', default='')
         o = p.parse_args(a[1:])
         split = lambda s: [x.strip() for x in s.split(',') if x.strip()] if s else None
         try:
             init_pack(o.folder, o.name, o.key, o.pool, split(o.stages), split(o.weapons),
-                      split(o.options) if o.options is not None else None, o.notes)
+                      split(o.options) if o.options is not None else None, o.notes, o.variant_of, o.variant)
         except ValueError as e:
             sys.exit(str(e))
         print(f'made {os.path.join(o.folder, "character.json")} and its folders'); return

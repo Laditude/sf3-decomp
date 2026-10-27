@@ -196,23 +196,17 @@ class Viewer(ttk.LabelFrame):
 
     def _draw_sprites(self):
         key, folder, frames = self._set()
-        forms = next(s[3] for s in charspec.SPRITE_SETS if s[0] == key)
-        form = importer.set_form(frames, key) or (forms[0] if forms else None)
-        # rows: the form's frames in order, then any other pose
-        rows = [(p, n) for p, nums in (form[1] if form else []) for n in nums]
-        lower = {(p.lower(), n) for p, n in rows}
-        spelt = {p.lower(): p for p, n, d in frames}
-        rows = [(spelt.get(p.lower(), p), n) for p, n in rows]
-        rows += sorted({(p, n) for p, n, d in frames if (p.lower(), n) not in lower}, key=lambda r: (r[0].lower(), r[1]))
-        dirs = [d for d in charspec.DIRECTIONS[6] if (form and d in charspec.DIRECTIONS[form[0]]) or any(k[2] == d for k in frames)]
-        # what Play offers: the set's own animations (the disc's scripts over the form's order), then every other pose
+        # rows: every pose and number, the families in play order; columns: the set's directions
+        rows = list(importer.poses_of(frames))
+        ndirs = importer.set_dirs(frames, key)
+        dirs = [d for d in charspec.DIRECTIONS[6] if (ndirs and d in charspec.DIRECTIONS[ndirs]) or any(k[2] == d for k in frames)]
+        # what Play offers: each pose's frames in number order, idles back and forth (the disc's 1, 2, 3, 2)
         self.scripts = {}
-        for name, script in charspec.SET_ANIMS.get(key, []) if form else []:
-            steps = [(*form[2][i], t) for i, t in script if i < len(form[2])]
-            if steps: self.scripts[name] = steps
         for p in dict.fromkeys(p for p, n in rows):
-            if not any(s[0].lower() == p.lower() for steps in self.scripts.values() for s in steps):
-                self.scripts[p] = [(p, n, 6) for q, n in rows if q == p]
+            nums = [n for q, n in rows if q == p]
+            back = next((b for f, b in charspec.PLAY if p.lower().startswith(f.lower())), False)
+            if back and len(nums) > 2: nums = nums + nums[-2:0:-1]
+            self.scripts[p] = [(p, n, 5) for n in nums]
         self.cb_pose.config(values=list(self.scripts))
         if self.v_pose.get() not in self.scripts: self.v_pose.set(next(iter(self.scripts), ''))
         have = {(p.lower(), n, d): fn for (p, n, d), fn in frames.items()}
@@ -236,8 +230,10 @@ class Viewer(ttk.LabelFrame):
         c.configure(scrollregion=(0, 0, x0 + len(dirs) * cw, 24 + len(rows) * ch))
         if not folder: text = f'{self.v_set.get()}: not set for this stage.'
         else:
-            text = f'{len(frames)} frames'
-            if form: text += f'; {"complete: " if not lack else f"{lack} missing (red): "}{charspec.form_text(form)}'
+            prob, order = importer.set_problem(frames, key), importer.set_order(folder, frames)
+            text = (f'{len(frames)} frames, {fw} x {fh}, {len(rows)} poses in {len(dirs)} directions'
+                    + (f'; {lack} missing (red)' if lack else '') + (f'. Problem: {prob}' if prob else '')
+                    + ('. Frame order: ' + ('set.json' if order[1] else order[0] or 'no set.json yet')))
         self.l_spr.config(text=text)
         self.anim, self.shown = (folder, have, dirs, (fw, fh)), None
         self._animate_sprites(full=True)
@@ -308,8 +304,10 @@ class Viewer(ttk.LabelFrame):
             im = x8view.render(mdl, yaw=yaw * 3.14159265 / 180, size=(520, 320), bg=(0x28, 0x28, 0x30), alternates=self.v_alt.get())
             self.photos[key] = ImageTk.PhotoImage(im)
         c.create_image(0, 0, image=self.photos[key], anchor='nw')
-        probs = importer.model_problems(mdl, self.m['meta'].get('options', {}))
+        probs = importer.model_problems(mdl, self.m['meta'].get('options', {}),
+                                        weapons[self.weapon] if self.weapon < len(weapons) else '')
         anims = ', '.join(f'{x8view.ANIM_NAMES.get(a["code"], hex(a["code"]))} {a["frames"]}' for a in mdl.anims)
         self.l_model.config(text=x8view.describe(mdl).split('; animations:')[0] + f'.\nAnimations (frames): {anims}.'
                             + (f'\nProblems: {"; ".join(probs)}' if probs else '\nWithin the limits.')
+                            + ''.join(f'\nNote: {n}.' for n in mdl.notes())
                             + ' Drawn in the rest pose; parts an animation places may sit apart.')

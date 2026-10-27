@@ -1025,16 +1025,22 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   position first). Markers may follow the last part. The weapon part is drawn at the 0x30 mount;
   Kate's model (no weapon part) has its arrow as part 0 at the origin. Limits seen: no sub-model
   over 512 body polygons or 8 attack chunks.
-- (data, 27 Oct 2026; CBF07 / CBP07) **Map sprite frame order.** A set's frames run pose after
-  pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and N in 6-direction sets); the
-  scripts' frame numbers are pose x directions. The field set (variant 1, 44 or 66 frames) has 11
-  poses: the walk plays 0, 2, 3, 4, 2, 1 at 5 ticks (pose 2 the standing frame), the idle 2, 5, 6, 5
-  (6/4/4/4), nodding 2, 7, 8, 7, shaking 2, 9, 2, 10 twice. Synival's definitions name pose 2
-  Walking 2 (Walking 1-5, Idle (Field) 1-2: Arthur's, 43 sets) or Idle (Field) 1 (Walking 1-4, Idle
-  (Field) 1-3: Julian's, 27 sets). The battle figure (X007 variant 1, 48 frames) is the same five
-  walking poses and Idle (Battle) 1-3 (5-7) in 6 directions; variant 0 sets hold 12 frames (18 for
-  6 directions). Julian's P2 field set and CBW07's sets have 66 frames. Frames are 2-byte aligned
-  (half start at 2 mod 4, each padded to an even length); a party set's entry, scripts and frame
+- (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
+  set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
+  N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x
+  directions. **Layouts vary by character**: field sets (X022 variant 1) of 32, 36, 40, 44, 48, 64
+  or 66 frames, battle figures (X007 variant 1) of 30, 42, 47, 48, 54 or 72, all battle figures in
+  6 directions, field sets in 4 except tier-2 leaders' and CBW's (66). The commonest field layout
+  (32 sets, e.g. CBF07) has 11 poses: script 2 the walk 0, 2, 3, 4, 2, 1 at 5 ticks (pose 2
+  standing), script 1 the idle 2, 5, 6, 5 (6/4/4/4), 3 nodding 2, 7, 8, 7, 4 shaking 2, 9, 2, 10
+  twice; the commonest battle layout (52 sets) the same walk and the idle 5, 6, 7, 6. Others put
+  the standing pose at 4 or 5 and the walk elsewhere (16 field sets play 2, 4, 5, 6, 4, 3), and
+  flyers' sets (30 / 36 frames) play 0-4 back and forth. Synival's definitions name the
+  commonest pose 2 Walking 2 (Walking 1-5, Idle (Field) 1-2: Arthur's, 43 sets) or Idle (Field) 1
+  (Walking 1-4, Idle (Field) 1-3: Julian's, 27 sets); flyers' moving poses are Flying. Variant 0
+  sets hold 12 frames (18 in 6 directions); in 310 of S3's 363 party tiers every one of them is a
+  copy of a variant 1 frame, in 47 the small set is its own art and in 6 another size. Frames are
+  2-byte aligned (half start at 2 mod 4, each padded to an even length); a party set's entry, scripts and frame
   table come before its frames, except in 10 of S3's 726 party sets, whose frame table follows the
   frames (`tools/randomizer/chpenc.py` re-encodes all 726 to the same frames, none larger).
 

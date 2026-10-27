@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (56 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (57 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -423,28 +423,38 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   (directions SSE, ESE, ENE, NNE, then S and N), each set's frames one size (one of the disc's 40 x
   40, 48 x 40, 40 x 32, 48 x 48, 56 x 40, 48 x 32; a character's sets may differ: S3's character 51
   has a 48 x 40 battle figure and 40 x 40 field sets, 29, 37 and 58 have field sets of two sizes):
-  - field set, 11 poses in 4 directions: Walking 1-5, Idle (Field) 1-2, Nodding 1-2, ShakingHead
-    1-2, or Julian's naming Walking 1-4, Idle (Field) 1-3 (or Idle 1-3); both are the disc's 11
-    poses (ENGINE_NOTES "Map sprite frame order", which also gives the order the converter writes);
-  - field set in 6 directions: the same poses adding S and N; required with "Can lead", and it
-    stands in for the 4-direction set;
-  - battle map figure: Walking 1-5 and Idle (Battle) 1-3 in 6 directions;
-  - flying (with "Flies"): Flying 1-5 in 6 directions, or Flying 1, 3, 5 in 4;
-  - story poses (optional): any other poses, used where a slot's scenes show them.
+  - field set in 4 directions, field set in 6 (required with "Can lead"; it stands in for the 4),
+    battle map figure in 6 directions or 4 (the monsters' layouts; to be tried in game for a party
+    member), story poses (optional, any names);
+  - any host layout: the disc's vary by character (ENGINE_NOTES "Map sprite frame order"), so a
+    set is checked by structure: every pose and number in every direction of the set, one frame
+    size, and a moving pose (Walking or Flying; battle figures also Idle (Battle));
+  - `set.json` in each set folder names the host set the frames copy and lists them in its
+    frame-table order: the converter writes them in that order behind the host's scripts. Without
+    it the set checks fine, and `--status` counts the sets that still lack one.
 
-  The small field and battle sets are cut from these. There is no colour cap (SF3's own frames use a
+  The small field and battle sets are derived from these (copies of full-set frames in 310 of 363
+  S3 tiers; the nearest full-set frame otherwise). There is no colour cap (SF3's own frames use a
   median of 372 colours); what counts is the encoded size of a set written into a room sheet.
 - Combat models, per stage and weapon type: one X8PC sub-model (`.x8`), the weapon in its mesh and
   every animation inside.
-- Options make entries required: can lead, flies, and for the models the animation codes: close
-  attack 0x30, attack at range 0x60, magic 0x40, counter 0x70, weapon special 0xF0. Idle, Hurt,
-  Block, Item and Specials 1-3 are always required (Item is missing from S3's characters 47 and 49
-  only).
+- Options: can lead (the 6-direction field set), flies, magic (0x40 in every model), counter (0x70
+  in every model). Each model's attack follows its weapon type: Attack at range (0x60) for Bow,
+  Crossbow, Shuriken and Shell users, Attack close (0x30) for the rest (the modelling side's count
+  over S3's models). Idle, Hurt, Block, Item and Specials 1-3 are always required (Item is missing
+  from S3's characters 47 and 49 only).
+- Chris's rules (27 Oct): SF1/SF2 characters have U and P1; a stage without art uses the nearest
+  one below (P2 uses P1's). Variants (branch promotions, looks for certain criticals, helmetless
+  Paladins) are packs of their own with `variant_of` (the character's roster name) and `variant`
+  (a label); the randomizer doesn't draw them as characters. SF1's centaur Arthur is SF3's Arthur;
+  Eric, Karna, Tyrin and Randolf are the SF2 mercenaries of the same names.
 - Checks: the file or folder exists and has the right type; PNG sizes; portrait and sheet colours;
   every frame of the set (any accepted naming), all one size; the model parses
   (`x8view.py`), stays within the engine's buffers (mesh 0x8000, animations 0x18000, textures
-  0x2C000), has at most 512 body polygons and 8 attack animations (no S3 model has more), and
-  carries the animation codes its options need. `importer.py --check character.json` prints the
+  0x2C000), has at most 8 attack animations (no S3 model has more), and carries the animation codes
+  its options need. More than 512 body polygons (more than any S3 model) is a note in the viewer,
+  not a problem: the modelling side's Melody, Forte, Garvin and Steele ran above it, and the binding
+  limit is SGL's 1,500 polygons a frame for both fighters and the stage. `importer.py --check character.json` prints the
   same report (exit 1 on problems).
 - Viewer (needs Pillow), for the stage of the selected entry: **Portrait** at 3x with the menu face,
   blinking or talking from the sheet; **Map sprites**, a set's animations played in every direction
