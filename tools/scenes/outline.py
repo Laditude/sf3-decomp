@@ -108,6 +108,21 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_
     # straight on; past a bra / rts / jmp (and its delay slot) it skips the literal pool there: the words the
     # code before loaded with mov.w / mov.l @(disp, PC) (they only reach forward), and the padding before them
     pc, maxt, steps, pool, resume = start, start, 0, set(), None
+
+    def step(w, pc):                                                 # an instruction's effect on the registers
+        hi, n, m, lo = w >> 12, (w >> 8) & 15, (w >> 4) & 15, w & 15
+        if hi == 0xE: reg[n] = (w & 0xFF) - (0x100 if w & 0x80 else 0)
+        elif hi == 0x9:
+            v = rd16(pc + 4 + 2 * (w & 0xFF)); reg[n] = None if v is None else v - (0x10000 if v & 0x8000 else 0)
+            pool.add(pc + 4 + 2 * (w & 0xFF))
+        elif hi == 0xD:
+            a = ((pc + 4) & ~3) + 4 * (w & 0xFF); reg[n] = rd32(a); pool.update((a, a + 2))
+        elif hi == 0x6 and lo == 3: reg[n] = reg.get(m)
+        elif hi == 0x7: reg[n] = None if reg.get(n) is None else reg[n] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))
+        elif hi == 0xC and n == 7: reg[0] = ((pc + 4) & ~3) + 4 * (w & 0xFF)          # mova: an address in the file
+        else:
+            for r in _writes(w): reg[r] = None                       # other writes: unknown
+
     while B <= pc < B + len(d) - 1 and steps < 4000:
         w = rd16(pc); steps += 1; count += 1
         if seen is not None: seen.add(pc)
@@ -122,28 +137,12 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_
         if (hi == 0x2 and lo == 2 and reg.get(n) == MSG) or (hi == 0x1 and reg.get(n) is not None and reg[n] + 4 * lo == MSG):
             msg = reg.get(m)                                         # mov.l Rm, @Rn / @(disp, Rn): the current message
             if msg is not None: lines.append(f'MSG = 0x{msg:X}')
-        if hi == 0xE: reg[n] = (w & 0xFF) - (0x100 if w & 0x80 else 0)
-        elif hi == 0x9:
-            v = rd16(pc + 4 + 2 * (w & 0xFF)); reg[n] = None if v is None else v - (0x10000 if v & 0x8000 else 0)
-            pool.add(pc + 4 + 2 * (w & 0xFF))
-        elif hi == 0xD:
-            a = ((pc + 4) & ~3) + 4 * (w & 0xFF); reg[n] = rd32(a); pool |= {a, a + 2}
-        elif hi == 0x6 and lo == 3: reg[n] = reg.get(m)
-        elif hi == 0x7: reg[n] = None if reg.get(n) is None else reg[n] + ((w & 0xFF) - (0x100 if w & 0x80 else 0))
-        elif hi == 0xC and n == 7: reg[0] = ((pc + 4) & ~3) + 4 * (w & 0xFF)          # mova: an address in the file
-        else:
-            for r in _writes(w): reg[r] = None                       # other writes: unknown
+        step(w, pc)
         if (hi == 0x4 and lo == 0xB and m == 0) or hi == 0xB:       # jsr @Rn / bsr: the delay slot runs first
             t = reg.get(n) if hi == 0x4 else pc + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0))
-            args = [reg.get(r) for r in (4, 5, 6, 7)]
             dw = rd16(pc + 2)
-            if dw is not None:                                        # the delay slot's effect on the arguments
-                dh, dn, dm, dl = dw >> 12, (dw >> 8) & 15, (dw >> 4) & 15, dw & 15
-                if dh == 0xE and 4 <= dn <= 7: args[dn - 4] = (dw & 0xFF) - (0x100 if dw & 0x80 else 0)
-                elif dh == 0x6 and dl == 3 and 4 <= dn <= 7: args[dn - 4] = reg.get(dm)
-                elif dh == 0xD and 4 <= dn <= 7: args[dn - 4] = rd32(((pc + 6) & ~3) + 4 * (dw & 0xFF))
-                elif dh == 0x9 and 4 <= dn <= 7:
-                    v = rd16(pc + 6 + 2 * (dw & 0xFF)); args[dn - 4] = None if v is None else v - (0x10000 if v & 0x8000 else 0)
+            if dw is not None: step(dw, pc + 2)                       # on the arguments, and on r8 and up after the call
+            args = [reg.get(r) for r in (4, 5, 6, 7)]
             if t is None: lines.append('call (computed address)')
             elif B <= t < B + len(d):
                 calls.append(t); lines.append(f'call sub_{t:08X}')
