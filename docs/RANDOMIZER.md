@@ -19,6 +19,96 @@ Added the same day: items replaced within pools ("Items"), a list of every item 
 discs ("All-scenario item list") and enemies replaced by type per battle, with a story scope that
 follows bosses into cutscenes ("Enemies").
 
+## v1 (Chris, 27 Oct 2026; supersedes the scope above where they differ)
+
+- **Narrative replacement:** a newcomer plays the replaced character's part in the story: every scene, battle,
+  menu and name that is that character's shows the newcomer, including the character's sprites on room,
+  cutscene and battle sheets and the character's enemy and guest versions. No table grows: newcomers take
+  existing slots.
+- **Dialogue:** no rewording in v1. The names the game prints from the records (dialogue labels, name codes,
+  menus) and the enemy versions' names follow the newcomer. v2, if it can be done: direct name, species and
+  gender references in the script.
+- **Pools** in CSV files: characters (any source: the SF3 discs, Shining the Holy Ark, SF1, SF2 ... through art
+  packs), classes (groups for the class mode), items, enemies.
+- **Modes** decide only who goes where: random, class (the newcomer's base class is in the same class pool as
+  the slot's), scenario (from the same scenario). Classes and promotion paths are never randomized: a newcomer
+  brings their own class line.
+- **Level and tier:** a newcomer joins at the slot's level and promotion tier, in their own class line (their
+  nearest tier when the line has none at that tier); their own sex, equipment, items and weapon skills.
+- **Output:** a patched copy of the player's own disc (unmodded, or translated with any wizard options),
+  through `tools/disc/build_disc.py` (file ids kept). The wizard mod folder of the earlier tools stays for the
+  item and enemy tools' own CLIs.
+
+### Tools
+
+`tools/randomizer/randomize.py`:
+
+    python -I randomize.py init DISC.cue POOLS_DIR      characters.csv, classes.csv, items.csv, enemies.csv
+    python -I randomize.py make DISC.cue OUT_PREFIX [--seed N] [--mode random|class|scenario] [--pools DIR]
+                                [--draw POOL,...] [--no-items] [--no-enemies] [--no-names]
+
+`make` writes `OUT_PREFIX (Track 1).bin`, `(Track 2).bin`, `.cue` and `OUT_PREFIX_spoiler/` (characters.csv,
+items.csv, enemies.csv: what went where; report.txt: every table and file touched). The plan is a random
+maximum matching of slots to characters under the mode; a slot no one fits keeps its character, or gets a
+leftover when its own went elsewhere (the report says so). Order: items, enemies, then characters, whose sheet
+edits go on the sheets the enemy randomizer rebuilt; enemy versions of moved characters are held Fixed in the
+enemy pools (they follow the character randomizer).
+
+- `characters.csv`: key (`SF3:<id>` for the disc's characters), name, origin, scenario (the character's
+  force: S1 0-19, S2 20-39, S3 40-58 and Julian 7, Gracia 31, Donhort 32), cls / class_name (base class), pool,
+  enabled, art (`disc`, or an art pack's path for a character from elsewhere: listed and pooled, not placed yet),
+  notes.
+- `classes.csv`: cls, name, tier, pool (by default each base class its own pool: exact class = class; merge
+  pools to loosen it).
+
+`tools/randomizer/cast.py` places this disc's characters (S3 so far; Tables holds each disc's offsets). On top
+of the slot swap below:
+
+- **Every copy of a table:** stats rows in X033, X031 (the in-combat level-up module, X033's code relinked) and
+  X046 (test driver); starting rows in X033 and X031; promotion rows in X024, X018 (debug), X023 and X027 (dead
+  code). The earlier swap rewrote only X033's, so a moved character levelled up mid-combat on the slot's old
+  growth row.
+- **Characters who leave** (their slot goes to someone else, they go nowhere): their rows are taken out of every
+  table copy and the 0xFF moved up (X033's new-game routine runs every starting row by its character byte, so a
+  row can't be renumbered to an unused id). Tables keep their room.
+- **Placements need not be permutations:** any injective placement, as long as a character who moves has their
+  own slot filled.
+- **Leaders** (0, 7, 20): X008's scene-start rows (0x6BF4, only these three, then 0xFFFF; same layout as
+  X022's field rows) point at CBW00/07/20, the CBF sets with full sets of 66 frames (six directions) where CBF's
+  have 44. The slot's row takes the newcomer's CBW row, or their CBF field row when they are no leader; a
+  four-direction set leads fine (Beetle: Arthur walking the Destonia port as Julian's slot).
+- **Story promotions:** scenes call set_class(character, class) (X033 export 1 at 0x0607800C) with literal
+  arguments; on S3 only X1BTLAHL: Gracia to 0x58, Julian to 0x20 then 0x48. Those `mov #imm` bytes become the
+  newcomer's class of the same tier. The calls are told from other modules at 0x06078000 (shops, HQ) by
+  (character, class) having a stats row.
+- **Sheets:** room, cutscene and battle sheets carry characters' sets: under the character's own id where the
+  character stands in a room (XBORO: 31, 32, 40, 43, 49, 51; XZ_AS: 0, 1, 19, 20, 21, 31, 32, 43, 49), and under
+  other ids as guest or enemy units and cutscene poses (battle 306's 0x138 is character 47; XJASN02's 0xCF is
+  Julian, 12 of its 36 frames his). Found by frame equality with the characters' own CBP, CBF and CBW sets. Each
+  gets the newcomer's set of the same kind, tier and variant (the best-matching one; for a pose none of the
+  character's sets has, the full field set of the tier they join at), padded to the old set's counts and written
+  into the old set's bytes (sheets keep their size; fewer poses where it doesn't fit: s3_enemies.overwrite_sets).
+  Seed 1: 36 sheets; XDLMANT, XFUTTIN and XHONJIN3 have one-frame slots too small for any set and keep them.
+- **Enemy versions:** four monsters are playable characters met as enemies: the White Dragon 0x70 (character
+  47, battle 306), Edmund 0x80 (42, battle 312), Marky 0x9C (56, battle 321) and Produn 0xA7 (50, battle 311).
+  X014's model function (0x06098AC8) gives them the character's own combat model through cmp/eq literal pairs
+  {0x2000 | monster, character * 16 + tier * 4} at 0x06098B6A, so the model follows the slot already. The rest
+  are the monster's own copies, and each takes the newcomer's: status portrait (FACE64M slot k = portrait k, the
+  same picture as the character's tier 0/1 status portrait), dialogue face 180 + k (X022 face table), HUD figure
+  (ENEMY.CHP through X007's table 0x0605CCE0, written into the old figure's bytes: a character's figure is 62 KB
+  where the monsters' are 27-42 KB), map sprite 0xC8 + index on its battles' sheets, and name (string 0x648 + m
+  of every dialogue bank, from the bank's own 0x13A + newcomer: 75 banks rebuilt).
+
+Tests (`test_randomizer.py` CastV1, 9): every table copy, starting rows (slot level and tier, the newcomer's
+class line, a class with a stats row), sprites, faces, models, leaders' walking sets and names read back from a
+full shuffle; characters leaving every copy; the class and scenario modes; the set_class literals; the enemy
+versions' portraits, faces and names; sheets keep their size.
+
+In game (Beetle, seed 1, `Work/images/rando/v1c1`, `v1c2`, `v1f1`; `emu/story_run.py --vanilla`): cold boot
+through the opening, battles 301 and 302 and the Destonia port, town and castle rooms, 72,000 frames, no fault.
+Kate's opening line reads "Jubei:" with Jubei's portrait (slot 40 holds Jubei); battle 301 shows Julian's slot
+as Arthur. In v1c1, before the level rule, he was a level 17 Cavalier; v1c2 has him at Julian's level 5 and tier.
+
 ## What a character is, per slot (S3)
 
 | Piece | Where | How the swap moves it |

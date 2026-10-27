@@ -211,31 +211,35 @@ def call_sites(d, base, name=''):
     except Exception: return []
     out = []
 
-    def step(x, pc, regs, src):
+    def step(x, pc, regs, src, imm):
         if x.mn == 'mov' and x.ops.startswith('#'):
-            v, r = x.ops[1:].split(','); regs[r] = int(v); src.pop(r, None)
+            v, r = x.ops[1:].split(','); regs[r] = int(v); src.pop(r, None); imm[r] = pc
         elif x.lit is not None and m.inside(x.lit):
             r = reg_of(x.ops); regs[r] = m.l(x.lit) if x.litsize == 4 else m.w(x.lit); src[r] = (x.lit, x.litsize, pc)
+            imm.pop(r, None)
         elif x.mn == 'mov' and '@' not in x.ops and x.ops.count(',') == 1:
             a, b = (t.strip() for t in x.ops.split(','))
             if a in regs: regs[b] = regs[a]; src.pop(b, None); src.update({b: src[a]} if a in src else {})
             else: regs.pop(b, None); src.pop(b, None)
+            imm.pop(b, None); imm.update({b: imm[a]} if a in imm else {})
         else:
             dst = reg_of(x.ops)
             if dst in regs and not x.mn.startswith('cmp') and x.mn != 'tst': regs.pop(dst, None); src.pop(dst, None)
+            if not x.mn.startswith('cmp') and x.mn != 'tst': imm.pop(dst, None)
 
     for e, f in m.funcs.items():
-        pcs = sorted(f['code']); regs, src = {}, {}
+        pcs = sorted(f['code']); regs, src, imm = {}, {}, {}
         for i, pc in enumerate(pcs):
-            if i and pcs[i - 1] != pc - 2: regs, src = {}, {}
+            if i and pcs[i - 1] != pc - 2: regs, src, imm = {}, {}, {}
             x = decode(m.w(pc), pc)
             if x.mn == 'jsr':
-                at, at_src = dict(regs), dict(src)
-                if pc + 2 in f['code']: step(decode(m.w(pc + 2), pc + 2), pc + 2, at, at_src)
-                out.append(dict(fn=e, pc=pc, target=regs.get(x.ops[1:]), regs=at, src=at_src))
-                for r in ('r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'): regs.pop(r, None); src.pop(r, None)
+                at, at_src, at_imm = dict(regs), dict(src), dict(imm)
+                if pc + 2 in f['code']: step(decode(m.w(pc + 2), pc + 2), pc + 2, at, at_src, at_imm)
+                # imm: for a value set by `mov #v,rN`, the pc of that instruction (its low byte is v)
+                out.append(dict(fn=e, pc=pc, target=regs.get(x.ops[1:]), regs=at, src=at_src, imm=at_imm))
+                for r in ('r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'): regs.pop(r, None); src.pop(r, None); imm.pop(r, None)
             else:
-                step(x, pc, regs, src)
+                step(x, pc, regs, src, imm)
     return out
 
 

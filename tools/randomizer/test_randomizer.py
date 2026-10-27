@@ -504,5 +504,153 @@ class Importer(unittest.TestCase):
         self.assertEqual(len(rows) - 1, len(charspec.items(self.m['meta'])))
 
 
+@unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+class CastV1(unittest.TestCase):
+    """cast.py / randomize.py (v1): a placement read back table by table, the plan's modes, enemy versions"""
+    @classmethod
+    def setUpClass(cls):
+        import cast, randomize
+        cls.cast, cls.rz = cast, randomize
+        cls.d = disc(); cls.t = cast.Tables(cls.d); cls.cat = randomize.Catalogue(cls.d)
+        cls.new_of, _ = randomize.plan_characters(cls.cat, cls.cat.characters(), cls.cat.classes(), 'random', None,
+                                                  random.Random(3))
+        cls.mod = cast.place(cls.d, cls.t, cls.new_of)
+
+    def read(self, name):
+        m = self.mod
+        return m.whole.get(name) or (bytes(m.new[name]) if name in m.new else self.d.read(name))
+
+    def rows(self, name, off, size):
+        d, out = self.read(name), []
+        while d[off] != 0xFF: out.append(d[off:off + size]); off += size
+        return out
+
+    def test_tables_and_cast(self):
+        self.assertEqual(len(self.t.cast()), 59)                 # Jane (59) has no rows on S3
+        self.assertNotIn(59, self.t.cast())
+        self.assertEqual(set(self.t.walkers()), {0, 7, 20})
+        self.assertEqual(sorted(self.new_of), sorted(self.t.cast()))
+        self.assertEqual(sorted(self.new_of.values()), sorted(self.t.cast()))
+
+    def test_stats_rows_every_copy(self):
+        orig = {c: sorted(r[1:] for r in self.t.stats(c)) for c in self.t.cast()}
+        for name, off in self.t.c['stats']:
+            got = collections.defaultdict(list)
+            for r in self.rows(name, off, 123): got[r[0]].append(r[1:])
+            for p, s in self.new_of.items():
+                self.assertEqual(sorted(got[p]), orig[s], f'{name}: slot {p} has {s}\'s rows')
+
+    def test_starting_rows_slot_level_and_tier(self):
+        for name, off in self.t.c['start']:
+            rows = {r[0]: r for r in self.rows(name, off, 32)}
+            for p, s in self.new_of.items():
+                rp, rs = self.t.start(p), self.t.start(s)
+                new = rows[p]
+                self.assertEqual(new[2], rp[2], f'{name}: slot {p} keeps its level')
+                tiers = {self.cast.tier_of(r[1]) for r in self.t.stats(s)}
+                want = self.cast.tier_of(rp[1])
+                if want in tiers:                   # else the nearest tier s has (Chris, 27 Oct)
+                    self.assertEqual(self.cast.tier_of(new[1]), want, f'{name}: slot {p} keeps its tier')
+                else:
+                    self.assertEqual(abs(self.cast.tier_of(new[1]) - want), min(abs(x - want) for x in tiers))
+                self.assertIn(new[1], {r[1] for r in self.t.stats(s)}, f'{name}: {s}\'s own class line')
+                self.assertEqual(new[3:], rs[3:], f'{name}: {s}\'s kit')
+                self.assertIn((p, new[1]), {(r[0], r[1]) for r in self.rows(*self.t.c['stats'][0], 123)},
+                              'the starting class has a stats row')
+
+    def test_sprites_faces_models_names(self):
+        d0 = self.d
+        for p, s in self.new_of.items():
+            if p == s: continue
+            fname, fbase = self.t.c['faces']
+            for k in range(3):
+                self.assertEqual(self.read(fname)[fbase + 12 * (p + 60 * k):][:12], d0.read(fname)[fbase + 12 * (s + 60 * k):][:12])
+            for name, base in self.t.c['models']:
+                self.assertEqual(self.read(name)[base + 12 * p:][:12], d0.read(name)[base + 12 * s:][:12], name)
+            for key in ('battle_rows', 'field_rows'):
+                name, base = self.t.c[key]
+                row = self.read(name)[base + 28 * p:][:28]
+                self.assertEqual(row[2:], d0.read(name)[base + 28 * s + 2:][:26])
+                f = d0.by_index[struct.unpack_from('>H', row, 2)[0]]
+                for k in range(6):
+                    sec = struct.unpack_from('>H', row, 4 + 4 * k)[0]
+                    self.assertEqual(struct.unpack_from('>H', self.read(f), sec * 0x800)[0], p, f'{f} set at {sec:#x}')
+        wname, _ = self.t.c['walk_rows']
+        for p, at in self.t.walkers().items():
+            row = self.read(wname)[at:at + 28]
+            f = d0.by_index[struct.unpack_from('>H', row, 2)[0]]
+            for k in range(6):
+                sec = struct.unpack_from('>H', row, 4 + 4 * k)[0]
+                self.assertEqual(struct.unpack_from('>H', self.read(f), sec * 0x800)[0], p, f'leader {p}: {f} at {sec:#x}')
+        a, b = x5lib.X5(d0.read('X5DREAM.BIN'), '').strings, x5lib.X5(self.read('X5DREAM.BIN'), '').strings
+        for p, s in self.new_of.items(): self.assertEqual(b[0x13A + p], a[0x13A + s], 'record name')
+
+    def test_leaving_characters(self):
+        """a draw without some characters: their rows leave every copy; the tables keep their room"""
+        chars = self.cat.characters()
+        for r in chars:
+            if r['key'] in ('SF3:44', 'SF3:45'): r['enabled'] = 'no'
+        chars.append(dict(key='HA:Test', name='Outsider', origin='Shining the Holy Ark', scenario='', cls='0x00',
+                          class_name='', pool='Shining Force III', enabled='yes', art='packs/test', notes=''))
+        new_of, log = self.rz.plan_characters(self.cat, chars, self.cat.classes(), 'random', None, random.Random(9))
+        self.assertTrue(any('HA:Test' in x for x in log))
+        mod = self.cast.place(self.d, self.t, new_of, names=False, sheets=False)
+        leaving = set(self.t.cast()) - set(new_of.values())
+        rd = lambda n: bytes(mod.new[n]) if n in mod.new else self.d.read(n)
+        for kind, size in (('stats', 123), ('start', 32), ('promo', 4)):
+            for name, off in self.t.c[kind]:
+                d, o = rd(name), off
+                seen = set()
+                while d[o] != 0xFF: seen.add(d[o]); o += size
+                self.assertFalse(seen & leaving - set(new_of), f'{name} {kind}: rows of characters who left')
+                self.assertEqual(len(d), len(self.d.read(name)))
+
+    def test_modes(self):
+        cat, chars, classes = self.cat, self.cat.characters(), self.cat.classes()
+        pool = {int(r['cls'], 0): r['pool'] for r in classes}
+        for mode in ('class', 'scenario'):
+            new_of, log = self.rz.plan_characters(cat, chars, classes, mode, None, random.Random(1))
+            self.assertEqual(sorted(new_of.values()), sorted(cat.t.cast()))
+            for p, s in new_of.items():
+                if mode == 'class': self.assertEqual(pool[cat.base_class(p)], pool[cat.base_class(s)])
+                else: self.assertEqual(self.rz.force(p), self.rz.force(s))
+        a = self.rz.plan_characters(cat, chars, classes, 'random', None, random.Random(7))[0]
+        b = self.rz.plan_characters(cat, chars, classes, 'random', None, random.Random(7))[0]
+        self.assertEqual(a, b)
+
+    def test_set_class_literals(self):
+        sites = self.cast.set_class_sites(self.d, self.t)
+        self.assertEqual(sorted((x, c, k) for x, _, c, k in sites),
+                         [('X1BTLAHL.BIN', 7, 0x20), ('X1BTLAHL.BIN', 7, 0x48), ('X1BTLAHL.BIN', 31, 0x58)])
+        for x1, off, c, k in sites:
+            new = self.read(x1)[off + 1]
+            s = self.new_of[c]
+            self.assertIn(new, {r[1] for r in self.t.stats(s)})
+            self.assertEqual(self.cast.tier_of(new), self.cast.tier_of(k))
+
+    def test_enemy_versions(self):
+        ev = self.cast.enemy_versions(self.d, self.t)
+        self.assertEqual({m: c for m, (c, _) in ev.items()}, {0x70: 47, 0x80: 42, 0x9C: 56, 0xA7: 50})
+        mons = s3_enemies.Monsters(scenario.Game(self.d))
+        fname, fbase = self.t.c['faces']
+        names = x5lib.X5(self.read('X5SAMPLE.BIN'), '').strings if 'X5SAMPLE.BIN' in self.d.files else None
+        for m, (p, tr) in ev.items():
+            s = self.new_of[p]
+            if s == p: continue
+            k = mons.portrait[m]
+            self.assertEqual(self.read('FACE64M.DAT')[k * 0x2000:][:0x2000],
+                             self.d.read('FACE64D.DAT')[(3 + 3 * s + tr) * 0x2000:][:0x2000], 'portrait')
+            self.assertEqual(self.read(fname)[fbase + 12 * (180 + k):][:12],
+                             self.d.read(fname)[fbase + 12 * (s + 60 * tr):][:12], 'dialogue face')
+            if names: self.assertEqual(names[0x648 + m], names[0x13A + s], 'monster name')
+
+    def test_sheets_keep_size(self):
+        for n in self.cast.sheets_of(self.d):
+            if n in self.mod.new or n in self.mod.whole:
+                self.assertEqual(len(self.read(n)), len(self.d.read(n)), n)
+        found = self.cast.sheet_chars(self.d, self.t)
+        self.assertIn(('XBORO.CHR', 0x2B), {(n, sid) for n, rows in found.items() for sid, *_ in rows})
+
+
 if __name__ == '__main__':
     unittest.main()

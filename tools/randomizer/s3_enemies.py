@@ -331,7 +331,7 @@ def free_bytes(sheet, es, sid):
     used = bytearray(len(sheet))
     for k, v in spans.items():
         if k != sid:
-            for l, h in v: used[l:h] = b'' * (h - l)
+            for l, h in v: used[l:h] = b'\x01' * (h - l)
     out = []
     for l, h in sorted(spans[sid]):
         for i in range(l, h):
