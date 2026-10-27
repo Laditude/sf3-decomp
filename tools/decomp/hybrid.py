@@ -4,9 +4,10 @@
 
 ORIGINAL.BIN: the module from the player's disc (e.g. Work/S3/X015.BIN); BASE: its load address (MODULES.md).
 Every function in C_FILE carries ORIG(0xADDR) (decomp/include/sf3.h): section ".orig.0xADDR". Each is linked at
-ADDR and must fit the original function's slot: its code and literal pool, up to the next function (our
-disassembler, tools/sh2/disasm.py). The rest of the slot becomes nops; every other byte stays original, so a
-module can be decompiled one function at a time and stays runnable. Code outside ORIG sections, data sections
+ADDR when it fits the original function's slot: its code and literal pool, up to the next function (our
+disassembler, tools/sh2/disasm.py, plus the C file's ORIG and ENTRY addresses); one that doesn't is linked in the
+overflow area (OVL_BASE below, written to OUT.ovl) with a jump in its slot. The rest of the slot becomes nops;
+every other byte stays original, so a module can be decompiled one function at a time and stays runnable. Code outside ORIG sections, data sections
 and calls the C compiler makes to its own helpers (division, ...) are refused for now.
 Compiler: sh2eb-elf-gcc 14.2 (Toolchain/sh-gcc-14.2.0), -Os -m2 -mb, freestanding (-Os: shared epilogues
 like the original's, so functions fit their slots more often).
@@ -19,7 +20,23 @@ from disasm import Module
 
 TC = r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
-          '-fno-tree-loop-distribute-patterns', '-Wall', '-Wno-unused-function']
+          '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function']
+# -fno-ipa-icf: two identical functions (X013 0x06084410 / 0x06084A0C) each keep their own code, not a jump to the other
+
+
+# Overflow area: a function GCC makes bigger than the original's slot is linked here instead, and its slot gets a
+# jump. Cartridge RAM that neither the plain game (no cartridge use) nor SF3X uses (ENGINE_NOTES, cartridge map:
+# free 0x026F4800-0x0270FFFF). The code goes to OUT.ovl ('OVL1', u32 address, bytes); emu/funcdiff.py and
+# emu/lockstep.py load it with the hybrid and count it as part of the module.
+OVL_BASE, OVL_END = 0x026F4800, 0x02710000
+
+
+def stub(at, target):
+    """the jump in an overflowed function's slot: mov.l @(disp,pc),r0; jmp @r0; nop; the target at the next 4-aligned
+    address (r0 is free at a function's entry; PR and the arguments pass on untouched)"""
+    lit = (at + 6 + 3) & ~3
+    code = struct.pack('>HHH', 0xD000 | (lit - ((at & ~3) + 4)) // 4, 0x402B, 0x0009)
+    return code + bytes.fromhex('0009') * ((lit - at - 6) // 2) + struct.pack('>I', target)
 
 
 def tool(name):
@@ -36,16 +53,18 @@ def run(cmd):
 
 def slots(data, base, extra=()):
     """{function start: slot end}: code and literal pool, never past the next function's start. `extra`: starts the
-    C declares (ORIG) that the disassembler didn't find (reached only through a register, no prologue); such a
-    function's slot runs to the next start, and it bounds the function before it."""
+    C declares (ORIG, ENTRY) that the disassembler didn't find (reached only through a register, no prologue); such
+    a function is traced from its start the same way, and it bounds the function before it. (Running its slot to the
+    next start instead nop-filled X013's tables after its last function, 0x060869CC, 27 Oct 2026.)"""
     m = Module(data, base); found = m.find_functions()
     starts = sorted(set(found) | set(extra)) + [base + len(data)]
     out = {}
     for a, nxt in zip(starts, starts[1:]):
         f = m.funcs.get(a)
         if not f:
-            if a in extra: out[a] = nxt
-            continue
+            if a not in extra: continue
+            code, lits, _ = m.walk(a)
+            f = dict(code=code, lits=lits)
         end = max([pc + 2 for pc in f['code']] + [l + s for l, s in f['lits'].items()])
         out[a] = min((end + 3) & ~3, nxt)
     return out
@@ -61,28 +80,38 @@ def build(original, base, c_file, out, report=None):
     orig = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
     stray = [n for n, sz in secs if int(sz, 16) and n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.')]
     if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
-    sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig])
-    lds = ['SECTIONS {']
+    entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', open(c_file, encoding='utf-8').read(), re.M)]
+    sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries)
+    lds, ovl, nxt = ['SECTIONS {'], {}, OVL_BASE
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')
-        lds.append(f'  {n} 0x{a:08X} : {{ *({n}) }}')
+        if sz > sl[a] - a:                       # doesn't fit: linked in the overflow area, a jump in its slot
+            ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
+        lds.append(f'  {n} 0x{ovl.get(a, a):08X} : {{ *({n}) }}')
+    if nxt > OVL_END: sys.exit(f'overflow area full: {nxt - OVL_BASE} bytes')
     lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
     elf = os.path.join(work, 'c.elf')
     run([tool('ld'), '-EB', '-T', ld, '-o', elf, obj])
-    lines = []
+    lines, blob = [], bytearray(nxt - OVL_BASE)
     for n, sz in orig:
         a = int(n.split('.')[2], 16); room = sl[a] - a
         b = os.path.join(work, n.strip('.') + '.bin')
         run([tool('objcopy'), '-O', 'binary', '-j', n, elf, b])
         code = open(b, 'rb').read()
-        if len(code) > room: sys.exit(f'{n}: {len(code)} bytes of C, the original slot has {room}')
-        o = a - base
-        data[o:o + room] = code + bytes.fromhex('0009') * ((room - len(code)) // 2) + b'\0' * ((room - len(code)) % 2)
-        lines.append(f'{a:08X}  slot {room:5d}  C {len(code):5d}  {n}')
+        o, put, note = a - base, code, ''
+        if a in ovl:
+            blob[ovl[a] - OVL_BASE:ovl[a] - OVL_BASE + len(code)] = code
+            put, note = stub(a, ovl[a]), f'  -> overflow {ovl[a]:08X}'
+            if len(put) > room: sys.exit(f'{n}: the slot ({room} bytes) has no room for the jump')
+        data[o:o + room] = put + bytes.fromhex('0009') * ((room - len(put)) // 2) + b'\0' * ((room - len(put)) % 2)
+        lines.append(f'{a:08X}  slot {room:5d}  C {len(code):5d}  {n}{note}')
     open(out, 'wb').write(data)
-    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig)} functions replaced'] + lines
+    if ovl: open(out + '.ovl', 'wb').write(b'OVL1' + struct.pack('>I', OVL_BASE) + bytes(blob))
+    elif os.path.exists(out + '.ovl'): os.remove(out + '.ovl')
+    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig)} functions replaced'
+           + (f', {len(ovl)} in the overflow area ({len(blob)} bytes at {OVL_BASE:08X}, {out}.ovl)' if ovl else '')] + lines
     if report: open(report, 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
