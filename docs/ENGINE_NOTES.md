@@ -1878,3 +1878,11 @@ Research reports (code read, data checked on all four discs) were checked in Bee
 - **Weapon-skill EXP** (0x06080A8C) goes to the attacker, or after a counter to a character target. The amount is 0x06087E90 (export 54 adds it to the skill entry's u16, at most 9999). A base class (0-31) is capped so its points don't pass 150; nothing is added at 999 or more.
 - **A unit down** (0x060834A4, any unit): message 0x8C5 for record +0x46 == 1 (not class 118: ENGINE_NOTES' "Melinda checks"); else 0x8BD, or 0x8C4 with 0x06087EA6 (attacker) / 0x06087EA5 set. Then 0x0608009C.
 - **Export 10** (0x060839D4, the specials candidate list) writes into a buffer in its caller's frame with no bound of its own. With random special data it overruns upward (funcdiff, 27 Oct).
+- **Points 0x06087E90.**
+  - Damage (0x06082268): a value by the attacker's level minus the target's + 2 (each promotion counts as 10 levels), within 0..7, from 650, 550, 500, 440, 390, 330, 280, 160. The points are damage x value / the target's max HP, + the value again on a kill.
+  - A healer class's healing (0x060823C4): amount x 400 / max HP.
+  - Converted to 1-3 (0x0608243C) or 1-5 (0x06082358) by /100 rounded away from 0.
+  - Weapon-skill EXP takes the points from there (0x06080A8C).
+- **The "other" spells** (0x0608687C): for each target, skipping record +0x45 bit 1. Spell 26 raises a stat (attack, defence or agility by level), 27 move or luck (level 0 / 1, total at most 9: X002 exports 62, 63), 28 max HP or MP, 29 a level. Spells 21 and 25 go to an empty handler. Then message 0x8D1 when nothing happened, else the target goes on the hit list.
+- **Status 53 both ways**: 0x06084D1C raises it (+3, +4 at level 0; a negative value is cleared, message 0x8F8), 0x06084E00 lowers it.
+- **0x060823C4 is a hidden function** with a prologue but no literal reference, in the same uncovered range as 0x06082358 and 0x0608243C.

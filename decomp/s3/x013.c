@@ -9,7 +9,6 @@
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
  * 0x06080090 (12 bytes X048 reads), 0x060813CC (0x060813DC's debug text). */
-ENTRY(0x06082358)
 
 /* X002 */
 #define x002_members       CALLF(0x0602A0F0, s32, (s32, s16 *))  /* export 20: the force's ids by mode, -1 ended */
@@ -22,6 +21,8 @@ ENTRY(0x06082358)
 #define x002_attack_up     CALLF(0x0602A2C4, void, (s32, s32))  /* export 59: base attack + n (at most 250) */
 #define x002_defence_up    CALLF(0x0602A2D0, void, (s32, s32))  /* export 60: base defence + n */
 #define x002_agility_up    CALLF(0x0602A2DC, void, (s32, s32))  /* export 61: base agility + n */
+#define x002_move_up       CALLF(0x0602A2E8, void, (s32, s32))  /* export 62: base move + n (at most 9) */
+#define x002_luck_up       CALLF(0x0602A2F4, void, (s32, s32))  /* export 63: base luck + n (at most 9) */
 #define x002_skill_add     CALLF(0x0602A288, s32, (s32, s32))   /* export 54: weapon-skill points + n (at most 9999) */
 #define x002_weapon_skill  CALLF(0x0602A27C, u8 *, (s32))       /* export 53: the unit's skill entry (record +0x62, 4
                                                                    bytes each) for its weapon's type, added if missing */
@@ -1376,4 +1377,125 @@ ORIG(0x0608576C) void x013_status_57(s32 x)
     x013_cmd3(57, ACT_TARGET, v);
     x013_cmd2(36, ACT_TARGET);
     x013_cmd31(0x8EB);
+}
+
+/* ---- batch 21 ---------------------------------------------------------------------------------------------- */
+
+/* status command 53 the other way (see 0x06084E00): a negative value is cleared (command 53 with 0, message 0x8F8);
+ * otherwise it goes up by 3, 4 at spell level 0, within -5..5 (message 0x8E6) */
+ORIG(0x06084D1C) void x013_status_53_up(void)
+{
+    s32 n;
+    if (SNAP_B(x013_snap_find(ACT_TARGET), 13) < 0) {
+        SNAP_B(x013_snap_find(ACT_TARGET), 13) = 0;
+        x013_cmd3(53, ACT_TARGET, 0);
+        x013_cmd2(36, ACT_TARGET);
+        x013_cmd31(0x8F8);
+        return;
+    }
+    n = ACT_LEVEL ? 3 : 4;
+    n += SNAP_B(x013_snap_find(ACT_TARGET), 13);
+    if (n > 5) n = 5;
+    if (n < -5) n = -5;
+    SNAP_B(x013_snap_find(ACT_TARGET), 13) = n;
+    x013_cmd3(53, ACT_TARGET, n);
+    x013_cmd2(36, ACT_TARGET);
+    x013_cmd31(0x8E6);
+}
+
+/* base move (level 0, record +0x17) or luck (level 1, +0x18) raised by the level's byte 3 (spell row +7 + 4 level),
+ * the total at most 9 (X002 exports 62, 63), stats recomputed; commands 2 (0x211), 36 (target, 34, n), message
+ * 0x8DE + level. Characters only, and not at 9 already (else 0x06087EA2) */
+ORIG(0x0608667C) void x013_move_luck_up(void)
+{
+    u8 *r = s3_unit_record(ACT_TARGET);
+    s32 n, cur;
+    if ((s32)ACT_TARGET > 60) {
+        ACT_EA2 = 1;
+        return;
+    }
+    n = x002_spell(ACT_SPELL)[ACT_LEVEL * 4 + 7];
+    cur = ACT_LEVEL ? r[0x18] : r[0x17];
+    if (cur >= 9) {
+        ACT_EA2 = 1;
+        return;
+    }
+    if (cur + n > 9) n = 9 - cur;
+    if (ACT_LEVEL) x002_luck_up(ACT_TARGET, n);
+    else x002_move_up(ACT_TARGET, n);
+    x002_recompute(ACT_TARGET);
+    x013_cmd2(2, 0x211);
+    x013_cmd4(36, ACT_TARGET, 34, n);
+    x013_cmd31(ACT_LEVEL + 0x8DE);
+}
+
+/* ---- batch 22 ---------------------------------------------------------------------------------------------- */
+
+/* points (0x06087E90) for damage dealt: by the attacker's level (+10 per promotion: class above 31, above 63) minus
+ * the target's, + 2, within 0..7, a value from 650, 550, 500, 440, 390, 330, 280, 160; the damage x that over the
+ * target's max HP, + the value again when the target is down */
+ORIG(0x06082268) void x013_damage_points(void)
+{
+    s32 t[9], lv, d, f, x;
+    u8 *ra = s3_unit_record(ACT_ATTACKER), *rt = s3_unit_record(ACT_TARGET);
+    t[0] = 650; t[1] = 550; t[2] = 500; t[3] = 440; t[4] = 390; t[5] = 330; t[6] = 280; t[7] = 160; t[8] = 0;
+    lv = ra[0x13];
+    if (U_CLASS(ra) > 31) lv = (s16)(lv + 10);
+    if (U_CLASS(ra) > 63) lv = (s16)(lv + 10);
+    d = (s16)(lv - rt[0x13] + 2);
+    if (d < 0) d = 0;
+    if (d > 7) d = 7;
+    f = t[d];
+    x = (s16)s1st_div(ACT_AMOUNT * f, U_MAXHP(rt));
+    if (U_HP(rt) == 0) x = (s16)(x + f);
+    ACT_E90 += x;
+}
+
+/* 0x06087E90 / 100 rounded away from 0, within 1..5 (as 0x0608243C, which takes 1..3), unless 0x06087EA2 is set */
+ORIG(0x06082358) void x013_e90_hundreds5(void)
+{
+    s32 v, n;
+    if (ACT_EA2) return;
+    v = ACT_E90;
+    n = v / 100 + (v % 100 != 0);
+    ACT_E90 = n > 5 ? 5 : n;
+    if (ACT_E90 <= 0) ACT_E90 = 1;
+}
+
+/* points (0x06087E90) for a healer class's healing: the amount x 400 over the target's max HP (nothing after
+ * 0x06087EA2) */
+ORIG(0x060823C4) void x013_heal_points(void)
+{
+    s32 cls = U_CLASS(s3_unit_record(ACT_ATTACKER));
+    if (ACT_EA2) return;
+    if (!x013_is_healer_class(cls)) return;
+    ACT_E90 += s1st_div(ACT_AMOUNT * 400, U_MAXHP(s3_unit_record(ACT_TARGET)));
+}
+
+/* ---- batch 23 ---------------------------------------------------------------------------------------------- */
+
+/* the spells of kind "other" (0x06083D7C's dispatch; SF3X hooks it as spell_other): for each target (skipping
+ * units with record +0x45 bit 1) spell 26 raises a stat, 27 move or luck, 28 max HP or MP, 29 a level, 21 and 25
+ * nothing; then message 0x8D1 when it had no effect (0x06087EA2), else the target goes on the hit list */
+ORIG(0x0608687C) void x013_spell_other(void)
+{
+    s32 i, sp, n;
+    for (i = 0; i < *(s16 *)(ACT_F4C + 6); i = (s16)(i + 1)) {
+        x013_next_target(i);
+        if (s3_unit_record(ACT_TARGET)[0x45] & 2) continue;
+        sp = ACT_SPELL;
+        if (sp == 26) x013_stat_up();
+        else if (sp == 27) x013_move_luck_up();
+        else if (sp == 28) x013_max_up();
+        else if (sp == 29) x013_level_up();
+        else if (sp == 21 || sp == 25) x013_no_effect();
+        if (ACT_EA2) {
+            x013_cmd2(36, ACT_TARGET);
+            x013_cmd31(0x8D1);
+            continue;
+        }
+        n = ACT_HITS;
+        ACT_HITS = n + 1;
+        ((s16 *)0x06087EBA)[n] = ACT_TARGET;
+    }
 }
