@@ -38,8 +38,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   buffer; 0x02779000 decoded frame; 0x027E0000 scene table; 0x027F0000 the big GFS directory.
   0x02586000-0x0258AFFF the S1 bank's actor lists (5 x 0x1000, build 68; 0x800 in build 66,
   `cart/objects.c s1_list`). 0x0258B000-0x0258CD03 spells (build 70-73, `cart/spells.c`: rows, effect
-  slots, icons, behaviour, presentation and after-hit ids), 0x0258CE00-0x0258CE03 its two variables. Free:
-  0x0258CF00-0x025FFFFF (X033's copy ends at 0x02585C90). 0x02680000-0x02689FFF banks 1-5's scene
+  slots, icons, behaviour, presentation and after-hit ids), 0x0258CE00-0x0258CE03 its two variables. 0x025A0000-0x025A053F
+  Battle Scenes off (build 85, `cart/skip.c`): the messages waiting for the map (16 + 32 x 10 words).
+  Free: 0x0258CF00-0x0259FFFF and 0x025A0540-0x025FFFFF (X033's copy ends at 0x02585C90). 0x02680000-0x02689FFF banks 1-5's scene
   table copies (8 KB each, `cart/banks.c` BANK_TABLES), 0x0268A000-0x0268C93F the Gaiden carry-over's
   copy of the force (CARRY_SAVE, 60 x 0xB0), 0x0268D000-0x026F47FF the portrait maker's cache
   (`cart/facegen.c`: figure table, magic +0x300, directory +0x400, next +0x500; 40 slots of 0x2800 from
@@ -1084,6 +1085,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   Scenes use memory past their file (zero-initialised data) and must end below
   0x06068000 (X011/X021). Engine calls scenes make: `SCENE_API.md`; the event compiler: `SCENE_COMPILER.md`.
 
+- (code, 27 Oct 2026; the scene editor's Town tab) **Talk tables**: X008 0x060563E4 tests a talk or map table
+  row's condition: -1 always, 0x1000 | f while flag f is set, f while it is clear; the first row that holds is
+  used. The current table is switched by story stage through X022 slot 10 ("Talk tables switched by story
+  stage", below).
+- (code, 27 Oct 2026) Ported scenes load modules through the cart's thunks at 0x02431200 + 8 x (8 x source +
+  loader) with the source disc's file ids: S1 X023 0x15D, X026 0x15F, X033 0x162; S2 X023 0x174, X025 0x176,
+  X026 0x177, X033 0x17A; PD X023 0x19B, X025 0x19D, X026 0x19E, X027 0x19F, X033 0x1A2.
+
 ## Scenario 1's engine (US V1.001; `PORT_S1.md`)
 
 - (verified) Module addresses: X002 0x06028800 (S3 0x0602A000), X003 0x06034B00 (0x06036800), X005
@@ -1955,3 +1964,105 @@ Research reports (code read, data checked on all four discs) were checked in Bee
 - **The "other" spells** (0x0608687C): for each target, skipping record +0x45 bit 1. Spell 26 raises a stat (attack, defence or agility by level), 27 move or luck (level 0 / 1, total at most 9: X002 exports 62, 63), 28 max HP or MP, 29 a level. Spells 21 and 25 go to an empty handler. Then message 0x8D1 when nothing happened, else the target goes on the hit list.
 - **Status 53 both ways**: 0x06084D1C raises it (+3, +4 at level 0; a negative value is cleared, message 0x8F8), 0x06084E00 lowers it.
 - **0x060823C4 is a hidden function** with a prologue but no literal reference, in the same uncovered range as 0x06082358 and 0x0608243C.
+
+## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
+
+- **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
+  as a command script: 16-bit words from 0x060C8000, write pointer 0x06087E74, writers 0x06081508-0x060815C4. Then
+  X007 0x0605A9AC calls X014 export 33 (0x06089A4C; literal 0x0605AA4C) with (attacker, target or -1 for the
+  attacker itself, two words, a fifth 0 on the stack): the combat scene. It loads the models and scenery (about
+  100 frames), runs the whole script through 0x0609142C, plays its outro and returns to 0x0605A9B0. Before X013,
+  X007 already preloads with X014 exports 77, 60 and 38 (0x0605A8D6-0x06059B12).
+- **The script runner** 0x0609142C: read pointer 0x0609D370 (reset to 0x060C8000), handler table 0x0609A254
+  (commands 0-64, others skipped, -1 ends), then X002's stat recompute (0x0602A1B0) for both sides' units. The two
+  sides are model structs at *0x06099E3C (left, side 0: the acting unit) and *0x06099E40 (right, side 1: the
+  target; commands 10 and 11 move it to an area spell's next target), unit id at +0x44. Animations, sounds and messages are all commands; the game's state changes only
+  in the handlers below. Measured on Chris's plain battle-1 state (a spell, an attack, an enemy's attack, two EXP
+  gains): HP, MP and EXP and nothing else changed during the scenes.
+- **The commands** (words after the id; "game" marks a change to the game's state):
+
+  | Cmd | Words | What |
+  |---|---|---|
+  | 0 | 1 | wait n frames |
+  | 1 | 0 | start: text parameters cleared, HUD, X014 flags (0x0609D166 = 0) |
+  | 2 | 1 | sound |
+  | 3 | 1 | game: level-up of a unit (loads X031, record +0x95 = 100, then 0x0608D4F4) |
+  | 4 | 1 | nothing (the word is skipped) |
+  | 9 | 2 | game: EXP, gold (below) |
+  | 10 | 1 | an area spell's next target (its model loaded unless it's the acting unit; kept in 0x0609D16C) |
+  | 11 | 0 | the target side (side 1, X014 export 36) becomes that unit, unless it's the acting unit |
+  | 12 | 0 | effect clean-up |
+  | 22, 24 | 0 | cast and attack animations |
+  | 23 | 2 | game: a spell's hit: message, damage (right side's HP - damage, X002 0x0602A294; message with the unit and the number unless its model is 0x20BB) |
+  | 25, 26 | 1 | death and motion waits (side 0 / 1) |
+  | 27 | 3 | game: an attack: damage to the right side, damage to the left side (a counter's), a word not read. HP set at the hit; a non-zero second word sets 0x0609D166. When *0x0609D142 is 0xD7 or 0xE0 only the first applies (a banner, message 0x89D) |
+  | 28 | 2 | game: MP drained from the right side: message, amount (X002 0x0602A2A0) |
+  | 30, 31 | 1 | a message (0x0608BFF4 with 1: routine, left out with Battle Message off; with 0: always) |
+  | 32 | 0 | message window closed |
+  | 33 | 0 | message parameters cleared |
+  | 34-38, 48, 49 | 1 | a message parameter (X003 export 23) of kind 5, 3, 1, 4, 2, 7, 8 |
+  | 39 | 1 | a banner message (0x0608A7C4, 30 frames) |
+  | 40-43 | 2 | game: unit, amount: HP, MP, max HP, max MP + amount (X002 0x0602A294 / 2A0 / 2AC / 2B8, each kept within 0..max / limit) |
+  | 51-60, 62-64 | 2 | game: unit, value: statuses, record +0x9B..+0xA4, +0xA7..+0xA9; all but 62 and 64 recompute the unit's stats when it is on screen |
+  | 5-8, 13-21, 29, 44-47, 50, 61 | 0 | nothing (bare rts) |
+
+- **EXP and gold** (cmd 9, 0x0608D2A0): nothing when the left side is a character (SF3X: id up to 126) that a
+  counter hit (0x0609D166) and whose HP is 0. Else X031 is loaded (file 0x1DD to 0x0604C800), gold > 0 is
+  added to game state +0x0C (at most 999,999; message 0x91D), EXP > 0 to record +0x95 (message 0x91C) of the left
+  side, or of the right side when the left is a monster and a counter hit. That unit then levels up if it can
+  (0x0608D4F4), and the left side's weapon skill is checked (X031 export 1; +4 a special learnt, message 0x922).
+- **Level-up** (0x0608D4F4): X031 export 0 (unit) does it when EXP has reached 100 and returns the gains {level,
+  spell slot or -1, HP, MP, AT, DF, AGI}, or 0. Only a force member (X002 0x0602A0FC, the force nibble) gets the
+  window: message 0x91F (unit, level); a spell slot's +0x24/+0x25 (spell, level): 0x920 a new spell, 0x921 a
+  spell's level 2+; the stat gains 0x924-0x928.
+- **X031 is X033's level-up code linked again**: its exports 0 and 1 are X033 0x06078D2C and 0x06078DD8, byte for
+  byte apart from the relocated literals, and what they call stays in X033's first 0x1030 bytes. On the battle
+  map X031's load address holds map data (0x06048D00-0x06054500 all in use, a table of words like 0x800B0907 from
+  no disc file); the scene loads X031 and effect sections over it.
+- **X007's change-over around the scene** (traced on battle 1): before X013 it preloads the scene's models
+  (0x06059790, 0x06059950, 0x06059A64, 0x06059AA0: X014 exports 77, 60, 38), fades to black (1ST 0x0601423C, or
+  white 0x06014284 by flag 0x100), sends sound commands, lays the heap over 0x06070000-0x06087FFF (1ST 0x06011878
+  (0xC000, 0x06070000, 0x18000, 0): X012 and X013 are lost), waits for the fade, takes a task off (0x060150CC)
+  and resets GFS's file handles (0x06010BA8). After the scene: fade, the battle file's after-action slot
+  (0x0605E054 (attacker), its result in r11: non-zero takes another path), the same three calls with the heap
+  back (r7 = 1), X011, X012 and X013 reloaded from the disc (0x0605AAE0-0x0605AB0C), then 0x060568B0 (unit)
+  brings the map back and fades in (0x0605AB28). About 36 frames before and 90 after, around a 500-frame scene.
+- **Reads and the change-over.** X007 0x06059AA0 (its one call at 0x0605A916, before X013) reads the scene's
+  models and stage ahead (X014 exports 73, 74, 38: 1ST's queue, 0x060124BC). X007 then resets the queue (1ST
+  0x06010BA8) before the scene; the scene reads the same files again and they finish. A read left half done that
+  way holds up every later queued read: GFS's open-file entry (0x060237E4, 8 x {file, sectors pending, handle})
+  keeps its pending sectors and status 2, and the next whole-file load waits for ever (Beetle, Chris's plain
+  battle-1 state 9 with the scene skipped: X007's map file 0xE4 after the change-over, black screen).
+- **1ST's load queue** (code + Beetle, 27 Oct 2026): 16 entries of 32 bytes at 0x06024400 {file, address, sector
+  offset, bytes, callback, its argument, status (2 queued, 1 reading, 0 done), ?}, worked in order from index
+  *0x06028310 by 0x06011CA0 (from VBlank; lock word 0x06021548). Open files: 0x060237E4, 8 x {file, sectors still
+  to read, GFS handle}. When the CD buffer has no free sectors left the processor sets 0x0602154C and then does
+  nothing at all until something clears it: 0x06011F7C (the **flush**: every entry's status 0, every half-read file
+  closed (0x06019C98), 0x0602154C cleared) or 0x06012020 (file): the same for one file. X014 export 33 ends with
+  the flush (0x0608A2D4) and then X002 0x0602A030 (= 0x0602D02C: queue the scene's map file, scene table +10, and
+  file 0xE5). Reads in flight when X007 changes over (the turn's own, e.g. files 0x33F and 0x3FB in battle 1) are
+  left half done; the scene's flush is what drops them. Without it their sectors fill the CD buffer and the map's
+  file never arrives (state 9 with the scene skipped, 4th action: black screen; build 85's `x014_scene` flushes
+  and queues the map's files as the scene does).
+- **Battle Scenes off** (SF3X build 85, `cart/skip.c`): with game state +0xFD = 0 the hook `x007_scene_prep`
+  leaves the read-ahead out, and `x014_scene` takes X007's scene call: it goes through the script itself and does
+  each command's game changes as above, level-ups through SF3X's cartridge copy of X033 (0x02580D2C, 0x02580DD8,
+  so no disc read), and ends as the scene does (the load queue flushed, the map's files queued). X007's
+  change-over still runs, so an action is about 2 seconds of black instead of about 10 of
+  scene. Messages can't show in the dark (X003's message window waits for ever there), so they wait in a list until
+  `x007_scene_back` (X007's call of 0x060568B0 at 0x0605AB28) has the map back, and show then in the map's window
+  (X003 export 14, as X013's turn-start messages). `emu/skip_test.py` checks that each action's game state is the
+  same as with the scene (a level-up's random stat gains can differ: the scene draws random numbers for its
+  effects first) and that whole battles go on with the scenes off.
+
+## The options menu (X018) and the config bytes (code, 27 Oct 2026)
+
+- X018 export 0 (0x060895C8) is the options menu. Its items (labels 0xFB + item, help 0x106 + item) and game-state
+  bytes: Message Speed +0xFC (values 0x113-0x116; X014 reads & 3), Message Shadow +0xF8, Window Colour +0xF5,
+  Brightness +0xF6, Transparence +0xF9, Sound +0xFD (0x117 + value: 0 Mono, 1 Stereo), Voice +0xFA, Auto
+  Camera +0x11B, Battle Guide +0x11D, Battle Message +0xFB (X014 leaves routine messages out when 0), and
+  Battle Difficulty (flags 0x11C and 0x11D: 2 x 0x11D + 0x11C; offered while 0x060214D1 is set).
+- The sound output follows +0xFD in four places: X018 0x06089CC8 (the item changed), X032 0x0608A288 (a save
+  loaded), X033 0x0607828A (new game) and X002 0x0602C8E2: sound command 0xF4 (stereo) when 1, 0xF5 (mono) when
+  0. A new game sets +0xFD from the Saturn's own setting (bit 0x200 of *(*0x06004F10 + 0x10): mono -> 0).
+  SF3X build 85 makes the four always stereo and uses +0xFD for Battle Scenes (new games: 1, On).
