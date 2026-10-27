@@ -236,9 +236,11 @@ function readFace(url, name) {
   return url ? `<div class="rface" style="background-image:url('${esc(url)}')"></div>`
     : `<div class="rface none">${esc(/^actor \d+$/i.test(name || '') ? '?' : (name || '?').slice(0, 1).toUpperCase())}</div>`;
 }
-function readSay(line, url, name, note, pages, narrator) {
+function readSay(line, url, name, note, pages, narrator, npc) {
+  const who = npc == null ? esc(name)
+    : `<span class="rname" data-npc="${npc}" title="Click to name this person (sprite 0x${npc.toString(16).toUpperCase()}): every scene showing this sprite uses the name">${esc(name)}</span>`;
   return `<div class="rsay${narrator ? ' narr' : ''}" data-line="${line}">${narrator ? '<div class="rface empty"></div>' : readFace(url, name)}`
-    + `<div class="rbody"><div class="rwho">${esc(name)}${note ? ` <span class="dim">(${esc(note)})</span>` : ''}</div>`
+    + `<div class="rbody"><div class="rwho">${who}${note ? ` <span class="dim">(${esc(note)})</span>` : ''}</div>`
     + pages.map((p) => `<p>${esc(p)}</p>`).join('') + '</div></div>';
 }
 const readDir = (line, text, cls) => `<div class="rdir ${cls}" data-line="${line}">${esc(text)}</div>`;
@@ -317,15 +319,40 @@ function gameText(t) {
 
 // a game scene's engine call as a direction in the screenplay's words (docs/SCENE_API.md): [kind, text], or null (code
 // only). Actors by name (0-59 the characters, 61 and up the room's people), positions as cells (16.16 map units, 32 a cell)
+// a game scene's actors by id as the outline reaches them: the room's people (ids 61 up, from its header) until an
+// event places its own (server template_info actor_tables: cutscene_start clears and places codes above 59 as 61, 62
+// ...; actors_add places them from the next free id); names from npc (scenes/npc_names.json, the roster's faces)
+const RD = { amap: {} };
+function actorReset() { RD.amap = {}; for (const a of (S.base && S.base.actors) || []) if (a.id > 59) RD.amap[a.id] = a.code; }
+function actorTable(l) {
+  const m = /^(cutscene_start|actors_add)\((0x[0-9A-Fa-f]+)\)/.exec(l); if (!m) return;
+  const codes = ((S.template && S.template.actor_tables) || {})[m[2]] || [];
+  if (m[1] === 'cutscene_start') RD.amap = {};
+  let next = 61;
+  for (const c of codes) if (c > 59) { while (RD.amap[next] !== undefined) next++; RD.amap[next++] = c; }
+}
+const npcOf = (code) => ((S.template && S.template.npc) || {})[code] || {};
+function actorName(id) {
+  if (id <= 59 && S.castById[id]) return S.castById[id].name;
+  if (id === 60) return (S.castById[S.leader] || { name: 'Leader' }).name;   // the scenario's leader
+  const code = RD.amap[id];
+  if (code !== undefined && id < 0x80) {                // people sharing a sprite are numbered: "Soldier 1", "Soldier 2"
+    const same = Object.keys(RD.amap).map(Number).filter((k) => RD.amap[k] === code).sort((a, b) => a - b);
+    const base = npcOf(code).name || `NPC 0x${code.toString(16).toUpperCase()}`;
+    return same.length > 1 ? `${base} ${same.indexOf(id) + 1}` : base;
+  }
+  if (id >= 0x80 && S.battle) {                        // a battle unit: its monster
+    const u = battleUnits().find((x) => x.unit === id);
+    const mon = u && ((S.monNames || {})[S.battle.tag] || {})[u.sl.id];
+    if (mon) return mon.name;
+  }
+  return `actor ${id}`;
+}
+
 function outlineDir(l) {
   const m = /^([A-Za-z_]\w*)\((.*)\)$/.exec(l); if (!m) return null;
   const a = m[2] ? m[2].split(/\s*,\s*/) : [], f = m[1];
-  const who = (v) => {
-    const n = parseNum(v); if (isNaN(n)) return v;
-    if (n <= 59 && S.castById[n]) return S.castById[n].name;
-    const b = S.base && S.base.actors.find((x) => x.id === n);
-    return b && b.label ? b.label : `actor ${n}`;
-  };
+  const who = (v) => { const n = parseNum(v); return isNaN(n) ? v : actorName(n); };
   // a 16.16 value as the outline writes it: "848.0" (already divided), 0x4500000 (raw, when it has a fraction or is
   // large), or a small raw integer
   const fix = (v) => (/^-?0x/i.test(v) ? (parseInt(v, 16) | 0) / 65536 : /\./.test(v) ? parseFloat(v) : (parseInt(v, 10) || 0) / 65536);
@@ -375,21 +402,35 @@ function readOutline(text) {
     if (b && b.face != null) return faceUrl(b.face);
     return face != null ? faceUrl(face) : null;          // the portrait the event opened last
   };
+  actorReset();
   lines.forEach((raw, i) => {
     const n = i + 1;
     const m = /^#\s==\s(.*?)(?:\s+\(([0-9A-F]{8})\))?\s*$/.exec(raw);
-    if (m) { flush(); head = `<div class="rhead" data-line="${n}">${esc(m[1])}</div>`; face = null; open = true; return; }
+    if (m) {
+      flush(); head = `<div class="rhead" data-line="${n}">${esc(m[1])}</div>`; face = null; open = true;
+      if (!/^(sub_|code at)/.test(m[1])) actorReset();     // an event of its own starts with the room's people
+      return;
+    }
     const b = open && /^#\s{4}(.*)$/.exec(raw); if (!b) return;
     const l = b[1].trim();
     if (/^->\s+in a script:|^MSG = /.test(l)) return;
+    actorTable(l);
     const f = /^portrait_open_face\((0x[0-9A-Fa-f]+|\d+)/.exec(l); if (f) face = parseNum(f[1]);
     const d = /^([^:"()]+?):\s+(?:"(.*)"|\((message[^)]*)\))$/.exec(l);
     if (d) {
-      let who = d[1]; const narr = who === 'Narrator';
+      let who = d[1], npc = null, url;
+      const narr = who === 'Narrator';
       const pages = d[2] != null ? gameText(d[2]) : [`(${d[3]})`];
+      const am = /^actor (\d+)$/.exec(who);
+      if (am) {                                          // an actor by id: named through the scene's tables
+        const id = +am[1], code = RD.amap[id];
+        who = actorName(id);
+        if (code !== undefined && id < 0x80) { npc = code; const fc = npcOf(code).face; if (fc != null) url = faceUrl(fc); }
+      }
       const lab = /^([A-Z][\w'.-]*(?: [A-Z][\w'.-]*){0,2}):\s*(.*)$/.exec(pages[0] || '');
-      if (/^actor \d+$/.test(who) && lab) { who = lab[1]; pages[0] = lab[2]; }   // the speaker named in the text itself
-      body += readSay(n, narr ? null : talkFace(who), who, '', pages.filter(Boolean), narr); return;
+      if (/^(actor \d+|NPC 0x[0-9A-F]+(?: \d+)?)$/.test(who) && lab) { who = lab[1]; pages[0] = lab[2]; }   // named in the text itself
+      if (url === undefined) url = narr ? null : talkFace(who);
+      body += readSay(n, url, who, '', pages.filter(Boolean), narr, npc); return;
     }
     const dr = outlineDir(l);
     if (dr && (dr[0] === 'ask' || readOn(dr[0]))) body += readDir(n, sentence(dr[1]), dr[0]);
@@ -414,6 +455,17 @@ function renderRead() {
   const box = $('readOut'); const keep = box.scrollTop;
   box.innerHTML = h; box.scrollTop = keep;
   for (const d of box.querySelectorAll('[data-line]')) d.onclick = () => { document.querySelector('[data-rtab="script"]').click(); goLine(+d.dataset.line); };
+  for (const d of box.querySelectorAll('[data-npc]')) d.onclick = (e) => {   // name a person (scenes/npc_names.json)
+    e.stopPropagation();
+    const code = +d.dataset.npc, cur = npcOf(code).name || '';
+    modal(`<h3>Name this person</h3><p class="dim">Sprite 0x${code.toString(16).toUpperCase()} in ${esc(bankLabel(S.template.bank))}: `
+      + `every room and cutscene showing it gets the name (empty: back to the sprite number).</p><input id="npcName" style="width:100%" value="${esc(cur)}">`,
+      async () => {
+        S.template.npc = await api('/api/npcname', { bank: S.template.bank, code, name: $('npcName').value });
+        renderRead(); status('saved in scenes/npc_names.json');
+      }, 'Save');
+    setTimeout(() => $('npcName').focus(), 0);
+  };
 }
 
 // what the preview assumes for the script's conditions (the timeline bar's "assume" box): flags (S.flags), and

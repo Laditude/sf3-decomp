@@ -159,6 +159,7 @@ class Disc:
                 'battle': bool(r['chp']), 'leader': BANK_LEADERS.get(bank, 7)}   # a battle: no room people or arrival points
         if info['field']:
             names = {v: k for k, v in self.names(r['x5'], bank).items()}
+            npcn = npc_names(bank)
             a, k = rl(B + 0x24), 0
             while struct.unpack_from('>h', x1, a - B)[0] != -1:
                 code, cond, script, x, y, z, ang = struct.unpack_from('>hHIiiiH', x1, a - B)
@@ -166,7 +167,7 @@ class Disc:
                 if code > 59: k += 1
                 info['actors'].append({'id': aid, 'code': code, 'cond': cond, 'x': x / 65536 / 32 - 0.5,
                                        'y': y / 65536, 'z': z / 65536 / 32 - 0.5, 'angle': ang,
-                                       'label': names.get(code, '').title() if code <= 59 else f'NPC {aid} (sprite 0x{code:X})'})
+                                       'label': names.get(code, '').title() if code <= 59 else npcn.get(code) or f'NPC {aid} (sprite 0x{code:X})'})
                 a += 24
             info['next_actor'] = 61 + k
             npc = PORTRAITS.npc_faces(bank)                # the bank's own NPC table and numbering
@@ -635,6 +636,52 @@ def face_url(f):
     m = re.fullmatch(r'(S[123]):(\d+)', str(f))
     if m: return f'/face/{ {"S3": 0, "S1": 1, "S2": 2}[m.group(1)]}/{m.group(2)}.png'
     return f'/face/{int(str(f), 0)}.png'
+
+
+NPC_NAMES = os.path.join(ROOT, 'scenes', 'npc_names.json')
+
+
+def npc_names(bank=0):
+    """{sprite code: name} for a bank's people and the actors its cutscenes place (ids 61 and up): a name set in the
+    editor (scenes/npc_names.json: {"names": [{"bank": 0, "code": "0x50", "name": "Bresby"}]}), else the roster
+    character whose dialogue face is the sprite's face in the bank's NPC face table (characters_ext.json
+    dialogue_faces: S3's numbers, or "S1:n" / "S2:n" for those banks)"""
+    PORTRAITS.fresh()
+    faces, want = PORTRAITS.npc_faces(bank), {1: 'S1', 2: 'S2'}.get(bank, 'S3')
+    by_face = {}
+    for c, ch in sorted(PORTRAITS.ext.items()):
+        for f in ch.get('dialogue_faces') or []:
+            if f is None: continue
+            m = re.fullmatch(r'(S[123]):(\d+)', str(f))
+            fb, fn = (m.group(1), int(m.group(2))) if m else ('S3', int(str(f), 0))
+            if fb == want: by_face.setdefault(fn, ch['name'])
+    out = {code: by_face[f] for code, f in faces.items() if f in by_face}
+    if os.path.exists(NPC_NAMES):
+        for e in json.load(open(NPC_NAMES, encoding='utf-8')).get('names', []):
+            if int(e.get('bank', 0)) == bank and e.get('name'): out[int(str(e['code']), 0)] = e['name']
+    return out
+
+
+def set_npc_name(bank, code, name):
+    """scenes/npc_names.json: the name of sprite code `code` in `bank` (an empty name removes it)"""
+    rows = json.load(open(NPC_NAMES, encoding='utf-8')).get('names', []) if os.path.exists(NPC_NAMES) else []
+    rows = [e for e in rows if not (int(e.get('bank', 0)) == bank and int(str(e['code']), 0) == code)]
+    name = (name or '').strip()
+    if name: rows.append({'bank': bank, 'code': f'0x{code:X}', 'name': name})
+    rows.sort(key=lambda e: (int(e.get('bank', 0)), int(str(e['code']), 0)))
+    with open(NPC_NAMES, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump({'_comment': 'Names of the people the game shows by sprite (room people, cutscene actors), set in the '
+                               'scene editor: they replace "NPC 65 (sprite 0x50)" / "actor 61" in labels and the Read tab.',
+                   'names': rows}, fh, indent=1, ensure_ascii=False)
+        fh.write('\n')
+    DISC.base_cache.clear()
+    return npc_info(bank)
+
+
+def npc_info(bank=0):
+    """{code: {face, name}} for the editor: every sprite code with a face or a name in the bank"""
+    faces, names = PORTRAITS.npc_faces(bank), npc_names(bank)
+    return {str(c): {'face': faces.get(c), 'name': names.get(c)} for c in sorted(set(faces) | set(names))}
 
 
 SCENARIO_ORDER = {1: 0, 2: 1, 0: 2, 3: 3}         # lists show Scenario 1, 2, 3, the Premium Disc, then mixed banks
@@ -1217,7 +1264,8 @@ def template_info(row, bank):
     labels = {a['id']: a['label'] for a in base['actors']}
     def who(a):
         if a == -1: return 'Narrator'
-        if a is not None and a > 60: return labels.get(a) or f'actor {a}'   # 61 and up: the room's people
+        # 61 and up: the room's people, until a cutscene places its own (the Read tab names them by actor_tables)
+        if a is not None and a > 60: return f'actor {a}'
         return names.get(a) or labels.get(a) or f'actor {a}'
     battle = bool(r['chp'])
     rl = lambda o: struct.unpack_from('>I', x1, o)[0]
@@ -1256,8 +1304,23 @@ def template_info(row, bank):
         return [f'#    -> in a script: {x}' for x in h]
     for ev in evs:
         out += ['#', f'# == {ev["title"]}  ({ev["address"]:08X})'] + [f'#    {l}' for l in ev['lines']] + (['#    (nothing the outline can read)'] if not ev['lines'] else []) + hints(ev)
+    # the actor tables the events place (cutscene_start, actors_add: 24-byte records {s16 code (-1 ends), s16 cond,
+    # u32 script, fix x, y, z, s16 angle}); a code above 59 becomes actor 61, 62 ... (the Read tab names them)
+    tables = {}
+    for ev in evs:
+        for l in ev['lines']:
+            m = re.match(r'(?:cutscene_start|actors_add)\((0x[0-9A-F]+)\)', l)
+            if not m: continue
+            a = int(m.group(1), 16) - B
+            codes = []
+            while 0 <= a <= len(x1) - 24 and len(codes) < 40:
+                code = struct.unpack_from('>h', x1, a)[0]
+                if code == -1: break
+                codes.append(code); a += 24
+            tables[m.group(1)] = codes
     return {'row': row, 'bank': bank, 'x1': x1n, 'x5': x5n, 'battle': battle, 'script': '\n'.join(out) + '\n',
-            'exits': exits, 'events': len(evs), 'location': r['location']}
+            'exits': exits, 'events': len(evs), 'location': r['location'], 'actor_tables': tables,
+            'npc': npc_info(bank)}
 
 
 def music_list():
@@ -1770,6 +1833,8 @@ class Handler(BaseHTTPRequestHandler):
                 import flagindex
                 flagindex.save_registry(b.get('flags', []))
                 return self.send(200, flagindex.report())
+            if p == '/api/npcname':                  # scenes/npc_names.json from the Read tab
+                return self.send(200, set_npc_name(int(b.get('bank', 0)), int(str(b['code']), 0), b.get('name', '')))
             if p == '/api/new': return self.send(200, new_scene(b['name'], int(b['base']), int(b.get('bank', 0)),
                                                               None if b.get('room') is None else int(b['room'])))
             if p == '/api/newbattle': return self.send(200, new_battle(b['name'], int(b['base']), int(b['bank']), int(b['room'])))

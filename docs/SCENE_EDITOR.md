@@ -74,8 +74,14 @@ The build can leave out unfinished scenes that would stop it: `tools/build_unifi
   calls as directions in the screenplay's words (actor_walk_to → "Julian walks to 26,26" in cells,
   actor_turn_to → a compass direction, actor_boing → jolts, actor_emote by icon name, camera_follow / move /
   rotate / yaw_to, fade_in / to_black / color, flag_set / clear, join_force, give_item, ask_yes_no); the rest of
-  its calls show with `code`. Actors 61 and up that a cutscene places itself (not the room's people) still
-  read as "actor N": the cutscene's own actor table isn't read yet.
+  its calls show with `code`. **People by name** (27 Oct 2026): actors 61 and up follow the scene's own tables
+  as the game numbers them: the room's people until an event places its own (`cutscene_start` clears and places
+  the table's sprites above 59 as 61, 62 ...; `actors_add` from the next free id), so each line and direction
+  names the sprite placed there, with its portrait. 60 reads as the scenario's leader, 0x80 and up as the battle
+  unit's monster. A sprite's name is the roster character with its dialogue face, else one set in the editor:
+  click a dotted name to set it (`scenes/npc_names.json`, per bank, used by every room and cutscene showing that
+  sprite, and by the room labels on the map); unnamed ones read "NPC 0x15C", numbered "NPC 0x15C 1", "2" when
+  several share a sprite.
 - **Directing on the map**: click anyone (a scene actor, the leader, a room person) to direct them,
   then right-click: on a cell, "walks / runs to X,Z", "faces <direction> (toward here)", "appears at",
   "camera pans to"; on another actor, "walks up to", "turns to", "face each other", "camera follows",
