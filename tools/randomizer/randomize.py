@@ -20,8 +20,8 @@ Characters from outside this disc (Shining the Holy Ark, SF1, SF2 ...) come as c
 folder; variants are looks of another character and aren't listed), `make ... --packs DIR` draws the packs that
 are ready (models, and battle and field sets with set.json at every stage) like the disc's characters. A pack's
 newcomer keeps the slot's stats, class and portrait until the roster gives it its own, and gets the pack's name,
-combat models and map sprites (packart.py), written into the files of a disc character placed nowhere. It goes
-to no slot with enemy versions (their art doesn't follow a pack yet), and to no class pool before it has a class.
+combat models and map sprites (packart.py), written into the files of a disc character placed nowhere; the slot's
+enemy versions play it too (portrait excepted). It goes to no class pool before it has a class.
 """
 import os, sys, csv, random, argparse, tempfile, shutil, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -138,12 +138,11 @@ def num(v): return int(str(v).strip(), 0)
 def plan_characters(cat, chars, classes, mode, draw, rng, packs=None):
     """{slot: character} and a log: a character is this disc's id, or a pack's key (pack:<folder>) when packs
     {key: (folder, meta, sprite kinds)} has it. A pack newcomer needs every sprite kind the slot shows (a walking
-    row can use its field sets) and no slot with enemy versions (their art isn't moved for packs yet)"""
+    row can use its field sets)"""
     slots = cat.t.cast()
     pool_of_class = {num(r['cls']): (r.get('pool') or '').strip() for r in classes}
     rows = {r['key']: r for r in chars}
     packs = packs or {}
-    ev_slots = {p for p, _ in castlib.enemy_versions(cat.disc, cat.t).values()} if packs and cat.t.c.get('enemy_models') else set()
     log = []
     cands = []
     for r in chars:
@@ -161,7 +160,7 @@ def plan_characters(cat, chars, classes, mode, draw, rng, packs=None):
     def fits(slot, c):
         if isinstance(c, str):                        # a pack's newcomer
             have = packs[c][2] | ({'W'} if 'F' in packs[c][2] else set())
-            if not cat.t.kinds(slot) <= have or slot in ev_slots: return False
+            if not cat.t.kinds(slot) <= have: return False
         elif not cat.t.can_take(slot, c): return False   # the newcomer has every sprite the slot shows on this disc
         if mode == 'random': return True
         if mode == 'scenario':
@@ -220,7 +219,12 @@ def place_packs(disc, t, mod, new_of, pack_of, packs):
         folder, meta, kinds = packs[key]
         model = disc.by_index[packart.model_row(disc, t, donor)[0]]
         packart.put_models(disc, t, mod, p, folder, meta, file=model)
-        packart.put_sprites(disc, t, mod, p, folder, meta, files=files_of(donor), key=key)
+        _, new_sets = packart.put_sprites(disc, t, mod, p, folder, meta, files=files_of(donor), key=key, sheets=False)
+        # the slot's enemy versions play the newcomer too (HUD figure, map sprite, name; their model follows
+        # the slot's model row), then every sheet showing the slot or them
+        targets, monster_names = castlib.enemy_version_art(disc, t, {p: key}, mod, new_sets) if t.c.get('enemy_models') else ({}, {})
+        castlib.sheet_sets(disc, t, {p: key}, mod, targets, new_sets)
+        if monster_names: castlib.rename(disc, t, mod, {}, {m: meta['name'] for m in monster_names})
         mod.rep.append(f'pack {key} in slot {p}: files of {donor} ({model}, {", ".join(files_of(donor).values())}); '
                        f'the slot\'s stats, class and portrait stay')
 

@@ -1047,6 +1047,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   battle frame 2 lines start with two of them, 38 have one followed by drawn pixels (our reading:
   one is not drawn, two end the line; not checked in game). A PNG frame can't carry it, so the
   randomizer's frames have transparent 0x0000 there.
+- (Beetle, 27 Oct 2026; `tools/randomizer/packart.py`) **A party row takes a monster's sprite
+  layout.** Gracia's X007 row with the Imperial Knight's HUD figure (ENEMY.CHP, 28 frames in 4
+  directions, 3 scripts) as tier 1's full set and its map set (ENEMYS.CHP, 12 frames, 2 scripts) as
+  the small one, frames replaced: the unit draws on S3's first battle map like the 6-direction
+  party sets (seen from the back; S and N facings not checked). Monster sets are cut out of their
+  regions as one-entry sets (`chpenc.extract`); a party newcomer's X8PC sub-models at another
+  stride (0x2D000 in Julian's file, 0x49000 for a centaur in Gracia's) play in combat.
 
 - (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
   (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,

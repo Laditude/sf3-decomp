@@ -352,11 +352,12 @@ def enemy_versions(disc, t):
     return out
 
 
-def enemy_version_art(disc, t, moves, mod):
+def enemy_version_art(disc, t, moves, mod, new_sets=None):
     """each enemy version of a slot's character becomes the newcomer's: status portrait (FACE64M slot k), its
     dialogue face (X022 face 180 + k), HUD figure (ENEMY.CHP, written into the old figure's bytes), map sprite on
-    its battles' sheets (sheet_sets) and name (rename). -> ({sheet: {sprite id: (character, kind, tier, var)}},
-    {monster: newcomer})"""
+    its battles' sheets (sheet_sets) and name (rename). A newcomer from a pack (new_sets, as sheet_sets takes
+    them) brings no portrait yet: the enemy version keeps its own. -> ({sheet: {sprite id: (character, kind,
+    tier, var)}}, {monster: newcomer})"""
     ev = enemy_versions(disc, t)
     if not any(p in moves for p, _ in ev.values()): return {}, {}
     import scenario, s3_enemies
@@ -364,6 +365,7 @@ def enemy_version_art(disc, t, moves, mod):
     import sets as spritesets
     game = scenario.Game(disc); mons = s3_enemies.Monsters(game)
     allsets = char_sets(disc, t)
+    allsets.update(new_sets or {})
     fname, fbase = t.c['faces']
     x022, d64, x007 = disc.read(fname), disc.read('FACE64D.DAT'), disc.read('X007.BIN')
     sheet_targets, names = collections.defaultdict(dict), {}
@@ -371,7 +373,7 @@ def enemy_version_art(disc, t, moves, mod):
         if p not in moves: continue
         s = moves[p]
         k = mons.portrait.get(m)
-        if k is not None:
+        if k is not None and not isinstance(s, str):
             mod.put('FACE64M.DAT', k * SLOT64, d64[(3 + 3 * s + tr) * SLOT64:][:SLOT64])
             mod.put(fname, fbase + 12 * (s3_enemies.NPC_FACE_BASE + k), x022[fbase + 12 * (s + 60 * tr):][:12])
         idx, sid = mons.idx(m), mons.sprite(m)
@@ -379,7 +381,9 @@ def enemy_version_art(disc, t, moves, mod):
         ene = mod.whole.get('ENEMY.CHP') or (bytes(mod.new['ENEMY.CHP']) if 'ENEMY.CHP' in mod.new else disc.read('ENEMY.CHP'))
         region = ene[sec * 0x800:sec * 0x800 + size * 16]
         old = spritesets.cut(region, sid)
-        new = padded(spritesets.cut(allsets[(s, 'P', tr, 1)][1]), len(old['scripts']), len(old['frame_of']))
+        src = allsets.get((s, 'P', tr, 1)) or allsets.get((s, 'P', min(tr, t.tiers - 1), 1))
+        if src is None: mod.rep.append(f'WARNING {mons.name(m)}: no battle figure of {s} for tier {tr}'); continue
+        new = padded(spritesets.cut(src[1]), len(old['scripts']), len(old['frame_of']))
         data, failed = overwrite_sets(region, {sid: new})
         if failed: mod.rep.append(f'WARNING ENEMY.CHP: no room for {s}\'s HUD figure in {mons.name(m)}\'s')
         else: mod.put('ENEMY.CHP', sec * 0x800, data)
@@ -408,7 +412,7 @@ def rename(disc, t, mod, chars, monsters):
             for m, s in monsters.items(): edits[bank][MONSTER_NAMES + m] = s
     n = 0
     for bank, e in edits.items():
-        try: xb = x5lib.X5(disc.read(bank), bank)
+        try: xb = x5lib.X5(mod.whole.get(bank) or disc.read(bank), bank)   # on top of an earlier call's names
         except Exception: continue
         e = {i: s for i, s in e.items() if i < len(xb.strings) and (isinstance(s, str) or at + s < len(xb.strings))}
         if not e: continue
