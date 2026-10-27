@@ -579,7 +579,7 @@ when they are useful for an SDK.
 | 7 | data | game_state ptr | `*(u32*)0x0602A054` = 0x06030C50 | | code | |
 | 8 | data | system bytes | 0x0602D38C; +12 = 99 at boot, X032 tests it (save slot in use?) | | guess | |
 | 9 | data | field state | 0x060304B0; **+4 (u32) = exit request**: X008 ends the field loop with that exit id when non-zero and clears it. Church "quit" writes 0x309 | | code | X1ASPI_C 0x0605E292 |
-| 10 | 0602BBB4 | game_state_reset | `void (void)` | (symbols s3.csv) | doc | – |
+| 10 | 0602BBB4 | new_game | `int new_game(void)` | clears the game state, flags, depot, deals, every unit record and the friendship points, builds the rare-item index, runs X033's export 0 (the force created), then scene 0x2B entry 4; returns X033's result | code (decomp) | – |
 | **11** (1280) | 0602A3F8 | get_unit_record | `u8 *get_unit(int id)` | 0–59 characters (0x06033BE0 + 0xB0·id), 0x7F temp record 0x06030EF0, 0x80–0xBB monsters; other ids print a debug error | code | X1ASPI_C@0605F08C(12) |
 | **12** (1426) | 0602A4BC | flag_test | `int flag_test(int id)` | 0/1, id & 0xFFF in the bit array 0x06030FA0 | code | X1AHIRU@0605EAEC(0x113) |
 | **13** (1390) | 0602A4FC | flag_set | `void flag_set(int id)` | | code | X1ASBRK3@0605E210(0x138) |
@@ -597,38 +597,38 @@ when they are useful for an SDK.
 | 26 | 0602A7B4 | force_party_resize | `void (int n)` | 0x0602A840: benches the lowest effective level (never the leader or Gracia 31) until the battle party has n (X026 uses 12). S3 also unbenched the highest when fewer than n were active; SF3X build 42 turns that off (no auto-fill) | code | – |
 | 27 (3) | 0602A7C8 | force_set | `void force_set(int char_id, int force)` | keeps the reserve bit; force 0 = leave | code | X1BTL307@0605E392(48,0) |
 | 28 | 0602B074 | friendship_get | `int (int a, int b)` | 0 if same or different forces, −1 if an id > 59 | code | – |
-| 29 | 0602B0F0 | friendship_add | `(a, b, delta)` | (symbols) | doc | – |
-| 30–32 | 0602B304 / 0602B374 / 0602B3D4 | save pack / unpack | | save-data conversion (30 writes play time; 31 = save_unpack in s3.csv) | code / doc | – |
+| 29 | 0602B0F0 | friendship_add | `int friendship_add(int a, int b, int delta)` | the pair's points + delta, clamped -100..100; returns them (0 for a == b, -1 past id 59) | code (decomp) | – |
+| 30–32 | 0602B304 / 0602B374 / 0602B3D4 | save / load / carry_over | `int (u8 *buf)` | 30 a save into buf (play time, version, the leader's position); 31 a save loaded (monster records cleared; +0xFD from the Saturn's sound setting); 32 an earlier scenario's save carried over (versions F310 / F320 / F330: ENGINE_NOTES "The data library, X002") | code (decomp) | – |
 | 33 | data | char_records | 0x06033BE0 | | code | |
 | 34 / 35 | 0602A46C / 0602A494 | record_backup / record_restore | `void (int id)` | copy the record to / from the temp record 0x06030EF0 (id 0x7F) | code | – |
 | 36 (61) | 0602AB00 | unit_recalc | `void unit_recalc(int id)` | recomputes AT/DF/AGI/… from base stats, equipment, weapon skill, specials. Battle scenes call it on monsters (0x8A, 0x8B…) after changing them | code | X1BTL303@0606193C(0x8A) |
 | 37 (45) | 0602B044 | promotion_tier | `int (int char_id)` | class > 71 → 2, > 31 → 1, else 0 | code | X1ASBRK3@0605E4C4(14) |
 | 38 | 0602B788 | get_leader | `int (void)` | game state +0x100 | code | – |
 | 39 | 0602C3C0 | spell_data | `u8 *(int spell)` | 0x0602F16C + 20·spell | code | – |
-| 40 | 0602C3E0 | learn_spell | `(int char_id, int spell)` | raises the spell's level if known, else fills a free slot (+0x24) | code (partly) | – |
+| 40 | 0602C3E0 | learn_spell | `int learn_spell(s16 char_id, s16 spell)` | a known spell a level up (to 3, 0-based), else the first free of the 3 slots (+0x24) at level 0; returns the slot or -1 | code (decomp) | – |
 | 41 (66) | 0602BC48 | item_data | `u8 *item_data(int item)` | 0x0602D54C + 24·(item & 0x1FF); scenes read the price `*(u16*)` | code | X1ASPI_C@0605E84E |
 | 42 | 0602BC84 | can_equip | `int (int char_id, int item)` | 0 OK; −1 not equipment; −2 weapon type; −3/−4 item restrictions; −5 needs promotion; −6 needs 2nd promotion | code | – |
 | **43** (51) | 0602BD6C | give_item | `int give_item(int char_id, int item)` | first empty inventory slot (+0x30); returns 0–3 or **−1 = full** | code | X1ASPI_C@0605F268 |
 | 44 | 0602BDA4 | give_item_force | `int (int item)` | tries the leader, then the battle party, then reserve; returns the receiving char id or −1 | code | – |
 | 45 (16) | 0602BE80 | equip | `int equip(int char_id, int inv_slot)` | moves inventory slot → weapon/accessory slot (swaps if occupied), recalc; −1 if not equippable | code | X1ASPI_C@0605F25C(?,3) |
 | 46 (3) | 0602BF18 | remove_item | `int remove_item(int char_id, int inv_slot)` | clears and compacts the inventory, recalc, returns 0 | code | X1SHOP_T@06061EB2(0) |
-| 47 / 48 | 0602BF84 / 0602BFB4 | item_flag_set / clear | `int (int char_id, int inv_slot)` | sets / clears 0x4000 in the item word (−1 if empty). Probably broken/repaired | code / guess | – |
-| 49 | 0602BFE4 | item_use_value | `int (int item)` | byte from the spell table for item +22 | code | – |
+| 47 / 48 | 0602BF84 / 0602BFB4 | item_crack / item_repair | `int (int char_id, int inv_slot)` | sets / clears 0x4000 (cracked) in the carried item's word (−1 if empty) | code (decomp) | – |
+| 49 | 0602BFE4 | item_spell_type | `int (int item)` | the type (spell row byte 0: 1 attack, 2 heal) of the spell the item casts (row +22) | code (decomp) | – |
 | 50–52 | 0602C220 / 0602C270 / 0602C2C4 | deals_add / count / remove | `(int item[, int mode])` | counters 0x06030DF0 (data slot 77); add counts only rare items (flags 0x10) | code | – |
 | 53 | 0602C008 | weapon_skill_entry | `u8 *(int char_id)` | entry at +0x62 matching the equipped weapon's type, or 0 | code | – |
 | 55 | 0602C450 | add_hp | `int (int char_id, int delta)` | current HP clamped 0..max HP; returns new value | code | – |
 | 56 | 0602C4A0 | add_mp | same | current MP 0..max MP | code | – |
 | 57 / 58 | 0602C4F4 / 0602C53C | add_max_hp / add_max_mp | same | caps 999 / 250 | code | – |
 | 59 / 60 / 61 | 0602C584 / 0602C5CC / 0602C614 | add_at / add_df / add_agi | same | cap 250 | code | – |
-| 62 / 63 | 0602C65C / 0602C6A4 | add_+0x17 / add_+0x18 | same | cap 9 (movement?) | code / guess | – |
-| 64 | 0602B79C | weapon_type_index | `int (int char_id)` | | code | – |
+| 62 / 63 | 0602C65C / 0602C6A4 | add_move / add_+0x18 | same | move (+0x17) / +0x18, 0..9 | code (decomp) | – |
+| 64 | 0602B79C | weapon_type_index | `int (int char_id)` | which of the character's weapon types (+0x5A..+0x5D) the worn weapon is, 0-3 (0 for none, no match or an id above 127) | code (decomp) | – |
 | 65 (42) | 0602B7FC | force_heal | `int force_heal(int index)` | for the active force (mode 0 list) entry *index* or all (−1): HP/MP to max if alive (dead stay at 0), clears statuses, recalc; returns the count. Used after battles | code | X1BTL301@0605E270(−1) |
 | 66 | 0602BE40 | item_equip_kind | `int (int item)` | −1 none, 0 weapon, 1 accessory | code | – |
-| 67 | 0602B918 | unit_graphic_id? | | | guess | – |
+| 67 | 0602B918 | portrait_id | `int portrait_id(int id)` | 0x800 \| n gives n; a character id + 60 x class tier; 60 (the leader) by the active group; a monster through its model (0x0602D3B0); -1 otherwise | code (decomp) | – |
 | **68** (1204) | 0602BA24 | cutscene_begin | `void cutscene_begin(void)` | if flag 0x103 (in battle): load X022 (0x1D7 → 0x06070000, waits); then X022 slot 1 (0x0607000C). Takes no arguments (r4 is overwritten with 0x103 first) | code | X1AHIRU@0606053A |
 | **69** (1184) | 0602BA60 | cutscene_end | `void cutscene_end(void)` | X022 slot 2, then in battle reload X012 (0x1CE) | code | X1AHIRU@060605FC |
 | 70 (134) | 0602D15C | prefetch_exit | `void prefetch_exit(int exit_id)` | resolves the exit, prefetches the destination's files (slot 1 mode 0), restores +0x10/+0x12. Does **not** warp | code | X1ASBRK3@0605E21C(6) |
-| 71 (1) | 0602D1D0 | opening sequence | | X1OPMOV only (loads 0x1CC, fades, plays music) | guess | X1OPMOV@0605E1AE |
+| 71 (1) | 0602D1D0 | opening | `int (void)` | the movie player (0x1CC) to 0x06037000; unless the debug byte 0x060214D0, movies 0x1AD (not the first time) and 0xC8 between fades; file 0x191 to VDP2, the opening task, sound 39, the scene file loaded | code (decomp) | X1OPMOV@0605E1AE |
 | 72 | data | 0x06030BD0 | | used by X007 only | code | |
 | 73 (49) | 0602C2F8 | depot_add | `void depot_add(int item)` | counter +1 in 0x060311A0. Battles 330–339 put item 0x11E there when the unit's bag is full ("…sent to storage" message, then slot 73) | code | X1BTL330@0605E538(0x11E) |
 | 74 | 0602C32C | depot_count | `int (int item, int mode)` | mode 0 any, 1 only if flags & 0x30 | code | – |

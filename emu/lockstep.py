@@ -26,19 +26,24 @@ from libretro_host import Host, PAD
 from sf3trace import blob_of
 from funcdiff import overflow
 import state_patch
+sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'sh2'))
+from disasm import Module
 
 LOGIC = [(0x06033BE0, 60 * 0xB0), (0x060312A0, 60 * 0xB0), (0x06030C50, 0x350), (0x06030FA0, 0x200)]
 SKIP = [(0x060FE000, 0x06100000), (0x06001000, 0x06002000)]   # master and slave stacks (ENGINE_NOTES "Stacks")
 STACK = (0x060FE000, 0x060FFC00)          # the master stack, below 1ST's GBR area
+RNG_SEED = 0x060FFF3C                     # 1ST's random seed (GBR + 0x33C)
 
 
 def install(h, base, module, orig):
     """write the module's replaced code (the ranges where it differs from the original, 64-byte gaps merged) where
     the state holds the original: a module partly overwritten in the state (X013's first 4 KB during combat in
-    GS-9203_V1.001.state7, reloaded afterwards) keeps the bytes that aren't its own. A range that a word on the
-    master stack points into stays the original: the state was saved inside that function (a message waiting for
-    frames, GS-9203_V1.001.state6 inside X013 0x060810B8), and its return addresses only fit the original's code.
-    Returns the ranges left out that way (the game runs their original until it reloads the module)."""
+    GS-9203_V1.001.state7, reloaded afterwards) keeps the bytes that aren't its own. A function that a word on the
+    master stack points into stays the original: the state was saved inside it (a message waiting for frames,
+    GS-9203_V1.001.state6 inside X013 0x060810B8), and its return addresses only fit the original's code. Only that
+    function (from the disassembler's start before the word to the next): a resident module such as X002, almost all
+    replaced, is one merged range, and its main loop is on the stack in every state (27 Oct 2026). Returns the
+    starts of the functions left out that way (the game runs their original until it reloads the module)."""
     ranges, p = [], None
     for i in range(len(orig)):
         if module[i] != orig[i]:
@@ -47,17 +52,30 @@ def install(h, base, module, orig):
             p = i
     stack = h.read(STACK[0], STACK[1] - STACK[0])
     live = {int.from_bytes(stack[k:k + 4], 'big') for k in range(0, len(stack), 4)}
+    hits = sorted(w - base for w in live if 0 <= w - base < len(orig))
+    keep = []                                      # [start, end) of functions left original, module offsets
+    if hits:
+        starts = sorted(s - base for s in Module(orig, base).find_functions())
+        for w in hits:
+            lo = max([s for s in starts if s <= w], default=0)
+            hi = min([s for s in starts if s > w], default=len(orig))
+            if not keep or keep[-1][1] <= lo: keep.append([lo, hi])
     left = []
     for lo, hi in ranges:
-        if any(base + lo <= w < base + hi for w in live): left.append(base + lo)
-        elif h.read(base + lo, hi - lo) == orig[lo:hi]: h.write(base + lo, module[lo:hi])
-    return left
+        parts = [[lo, hi]]
+        for klo, khi in keep:
+            if klo < hi and lo < khi: left.append(base + klo)
+            parts = [q for a, b in parts for q in ([a, min(b, klo)], [max(a, khi), b]) if q[0] < q[1]]
+        for a, b in parts:
+            if h.read(base + a, b - a) == orig[a:b]: h.write(base + a, module[a:b])
+    return sorted(set(left))
 
 
-def play(h, blob, module, orig, base, frames, auto, keep=None):
+def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False):
     h.load_state(blob)
+    seed = h.read(RNG_SEED, 4)
     left = install(h, base, module, orig) if module != orig else []
-    logic, full = [], []
+    logic, full, traj, prev = [], [], None, None
     for f in range(frames):
         h.buttons = {PAD['B']} if auto and f % 20 in range(10, 13) else set()
         if auto and f % 30 == 0:
@@ -66,17 +84,23 @@ def play(h, blob, module, orig, base, frames, auto, keep=None):
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
+        if freeze: h.write(RNG_SEED, seed)
         if module != orig and h.read(base, len(orig)) == orig:
             h.write(base, module)                 # reloaded from the disc
         mem = b''.join(h.read(a, n) for a, n in LOGIC)
         logic.append(hashlib.sha1(mem).digest())
         if keep is not None: keep.append(mem)
+        if traj is None: traj = [[v] for v in mem]
+        elif mem != prev:
+            for i in range(len(mem)):
+                if mem[i] != prev[i]: traj[i].append(mem[i])
+        prev = mem
         ram = h.read(0x06000000, 0x100000); parts, p = [], 0x06000000
         for lo, hi in sorted(SKIP + [(base, base + len(orig))]):
             parts.append(ram[p - 0x06000000:lo - 0x06000000]); p = hi
         parts.append(ram[p - 0x06000000:])
         full.append(hashlib.sha1(b''.join(parts)).digest())
-    return logic, full, left
+    return logic, full, left, traj
 
 
 def changes(s):
@@ -98,12 +122,33 @@ def timing_lag(la, lb, k=3):
     return None
 
 
+def speed_only(ta, tb):
+    """When even timing_lag can't match the runs: the logic bytes whose sequences of values (consecutive repeats merged)
+    don't agree, where neither run's sequence is part of the other's (a subsequence). A faster hybrid shifts a battle
+    by whole turns over thousands of frames (X002 in C: fewer CPU-bound frames; it was a turn ahead by frame 151 on
+    GS-9203_V1.001.state4, 27 Oct 2026), so frame-sampled states stop lining up, and each run shows intermediate
+    values that the other passes between frames; but a wrong value appears in one run's sequence only. It can't see a
+    wrong value that is written and then corrected (funcdiff compares those writes). Returns [(index, a, b)]."""
+    def sub(x, y):
+        it = iter(y)
+        return all(v in it for v in x)
+    def bits(s, k):                     # an event-flag byte bit by bit: short-lived flags (set and cleared within a few
+        b = [v >> k & 1 for v in s]     # frames) show up as different byte values when two bits' pulses interleave
+        return [v for j, v in enumerate(b) if j == 0 or b[j - 1] != v]
+    flags = sum(n for _, n in LOGIC[:3])
+    def agree(i, x, y):
+        if sub(x, y) or sub(y, x): return True
+        return i >= flags and all(sub(bits(x, k), bits(y, k)) or sub(bits(y, k), bits(x, k)) for k in range(8))
+    return [(i, x, y) for i, (x, y) in enumerate(zip(ta, tb)) if x != y and not agree(i, x, y)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('original'); ap.add_argument('hybrid')
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('states', nargs='+')
     ap.add_argument('--frames', type=int, default=4000); ap.add_argument('--cart', default='Extended RAM (4MB)')
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--show', action='store_true')
+    ap.add_argument('--freeze-rng', action='store_true')
     a = ap.parse_args()
     orig = open(a.original, 'rb').read(); hyb = open(a.hybrid, 'rb').read()
     ovl = overflow(a.hybrid)                      # the hybrid's overflow code, written into both runs' states
@@ -116,17 +161,25 @@ def main():
             if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)   # the core's own state inside
             blob = state_patch.patch(blob, ovl)
         ka, kb = ([], []) if a.show else (None, None)
-        la, fa, _ = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka)
-        lb, fb, left = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb)
+        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng)
+        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
         ok = ca == cb
         lag = None if ok else timing_lag(la, lb)
-        bad += not ok and lag is None
+        odd = None if ok or lag is not None else speed_only(ta, tb)
+        bad += not ok and lag is None and bool(odd)
         k = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
-        verdict = 'identical' if ok else (f'identical apart from timing (frames {lag}: one run shows the other\'s state '
-                                          f'of a frame or two before or after)' if lag is not None else 'DIFFERS')
+        addrs = [x for lo, n in LOGIC for x in range(lo, lo + n)]
+        moved = sum(x != y for x, y in zip(ta, tb))
+        verdict = ('identical' if ok else
+                   f'identical apart from timing (frames {lag}: one run shows the other\'s state of a frame or two before '
+                   f'or after)' if lag is not None else
+                   f'the same values apart from speed (for each of the {moved} logic bytes whose values differ in time, '
+                   f'one run\'s sequence of values is part of the other\'s)' if not odd else
+                   f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
+                   + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
         print(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order'
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')
