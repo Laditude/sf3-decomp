@@ -1424,7 +1424,7 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     0x060845F2 *Orb (44); 0x0608447E / 0x060846B4 Drain (16); 0x060844FE Keppyoudo (68), Acid Breath (36);
     0x060868B6 *Raise 1/2 (26/27).
   * before the handler, in the cast set-up 0x06083D7C: Fake Charm (59) picks another spell, Blessing (70)
-    cast by side 8 becomes 73, Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
+    on a target of a side other than 0 and 8 becomes 73 (corrected 27 Oct from the decomp), Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
     are not reached by behaviour ids (below).
   * the combat snapshot copies 0x06087E8A for X014 after the handler returns (0x06080C3C / 0x06080C5C);
     nothing outside X013 reads it.
@@ -1954,6 +1954,73 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   0x0605E482). The overflow can happen frames before the crash: the function that owns the frame may wait
   (X1BTL310's runs through Jane's scene), so replay from an earlier state when the slot is already bad.
 
+## The data library, X002 (code, from the decomp, 27 Oct 2026; `decomp/s3/x002.c`)
+
+All 88 functions of S3's X002 (0x0602A000; the 82 the disassembler finds and 6 reached only by calls) are in
+`decomp/s3/x002.c`; exports by slot are in `SCENE_API.md`. What the C showed beyond the notes above:
+
+- **Record getter** (export 11): any id that isn't 0-59, 0x80-0xBB or 0x7F debug prints the id and "CNO ERR"
+  (0x0602A3F0) and returns 0x06030400, the first byte after the module, never 0: a bad id writes there.
+- **Items.** Row (24 bytes, 0x0602D54C + 24 x (kind & 0x1FF)): +2 type (0-9 not equipment; weapons 10-99; type / 10
+  above 9 an accessory; 0x81 any class), +3 flags (bit 0 sets record +0xA6 bit 0 while worn; 0x10 counted when sold;
+  0x20 / 0x30 listed by the count exports' mode 1; 0x80 counted to 99, below), +4 equip rules (1 promoted: class
+  +0x78 above 31; 2 twice promoted: above 71; 4 only the characters listed at 0x0602D544, 0xFF-ended; 8 male, 16
+  female: record +0x0F 1 / 2), +6 / +7 attack / defence (signed), +8 weapon class (the skill table below), +14..+21
+  four modifiers {kind, signed value}, +22 the spell it casts. A unit carries 4 items at +0x30 (s16: kind, | 0x4000
+  cracked, exports 47 / 48) and wears a weapon at +0x2C and an accessory at +0x2E. Can-equip (export 42): 0 yes, -1
+  not equipment, -2 not one of the 8 weapon types at record +0x5A, -3 not listed, -4 wrong sex, -5 / -6 not
+  (twice) promoted. Equip (45) swaps with what was worn; dropping (46) moves the later items up. Give (44): the
+  leader (0x06030D50), then the active party, then the reserve.
+- **Weapon skill**: 4 entries at record +0x62, {type, level 0-3, u16 points to 9,999} (export 54 adds points),
+  taken for the worn weapon's type when missing (export 53, and the end of the recompute) while one is free. The
+  recompute adds `0x0602D39C[4 x weapon class + skill level]` (signed) to attack; a modifier of kind 17 gives the
+  weapon's spell, `0x0602F734 + 5 x value`: {spell, its level by skill level 0-3} to +0x2A / +0x2B (0: none).
+- **Current stats** (export 36, 0x0602AB00): +0x85..+0x94 (attack, defence, agility, +0x17..+0x1B, 8 resistances)
+  start from +0x14..+0x23; the weapon and accessory add their attack / defence and modifiers (kinds 1-16 those 16
+  values; 17 the spell, characters only; 18 +0xAE = value, characters only; 19 +0xAA += value (critical, X013); 21
+  +0xA6 bit 7); a character's skill bonus; statuses: +0x9C attack +15, +0xA8 attack + base attack, +0xA7 adds
+  +0xAC to +0x1A, +0x9D > 0 (boost) defence and agility + base x +0x4F %, < 0 (slow) - base x +0x4E %, +0x9B
+  resistances +30. Clamps: attack, defence, agility, +0x18 0-250; move 0-15; +0x19 0-3; +0x1A 0-10,000 but stored
+  as a byte; +0x1B 0-200; resistances -100..100.
+- **Stat changes** (exports 55-63) clamp: HP to max HP, MP to max MP, max HP 999, max MP / attack / defence /
+  agility 250, +0x17 / +0x18 9; each returns the new value. Learn (40): a known spell a level up (to 3, 0-based),
+  else the first free of the 3 slots at level 0, else -1.
+- **Deals and depot** (0x06030DF0 rare items sold to shops, exports 50-52; 0x060311A0 the depot, 73-75): a nibble
+  per item 0-299 (0-9; item k in byte k / 2, the even one high), or for items with row flag 0x80 a byte (0-99) from
+  index 150 on, by the table 0x06036520 that new game builds (0x0602C0B4: more than 106 flagged items debug print
+  "ERROR EXTENDED ITEMS TOO MANY."). A count set past its range is clamped and returns -1.
+- **Force restored** (export 65, the church's and a lost battle's heal): HP and MP to max for members alive (0 HP
+  stays 0), statuses +0x9B..+0xA2, +0xA4, +0xA5, +0xA7..+0xAB, +0xAD cleared, +0xAF = 0xFF; poison (+0xA3) and
+  +0xA6 kept.
+- **An earlier scenario's save carried over** (export 32, 0x0602B3D4, from X032): play time, game state +0xF4..+0xFC,
+  +0xFE, +0x118..+0x11B, +0x11D, +0x11E, +0x102 and the 128 battle rounds, depot, deals, friendship; then by version
+  (save +8 & 0xFFF0) F310 (scenario 1): flag bytes 0-9 and 0x70-0xFF, characters 0-19 and character 20's name,
+  flag 0x160; F320 (scenario 2): flag bytes 0-0x13 and 0x20-0x17F, characters 0-19 (only character 0's name unless
+  flag 0x160 shows scenario 1 was carried over too) and 20-39, the save's character 31 becomes character 7 with
+  31's friendships (31 keeps its S3 record), flag 0x161; F330: the same flags, all 60 characters, S3's battle-won
+  flags (0x3D1-0x3F7) cleared, flag 0x162; another version returns -1. Always after: characters 7, 31 and 32 in
+  force 3 (32's AI flag cleared), 42 leaves with flag 0x81B, characters 0-39 at full HP on side 0 with flag 0xE00
+  + id set for each that was down.
+- **The main loop** (export 0, 0x0602C7E4; X001 calls it at boot): set-up (the scene file caches forgotten, X032
+  and file 0x1E1 queued, the chapter file to 0x002E0000; a debug continue with 0x060214D0 and pad bit 0x800), then
+  per scene: a fade (white with flag 0x100), sound 0xFB unless flag 0x101, sound 0xFE; **flag 0x119 = a lost
+  battle**: every member at 1 HP without poison, then export 65 (so all are healed, the fallen too), sound 12, file
+  0x19D (X003 slot 14) and its slot 12, the save menu (X032 slot 9) when that returns 0, flags 0x10F / 0x113
+  cleared. Then export 1 modes 0 and 3, row +12 to +0x103, the area (below), export 5, the music unless flag 0x11A,
+  battle id and map to +0x18 / +0x1A; the room modules (X008 0x1CB, 0x1CF, X017 0x1D3, 0x1D6, X022 0x1D7) or the
+  battle modules (X007 0x1CA, 0x1CD, X012 0x1CE, X013 0x1CF, X014 0x1D0, X015 0x1D1) loaded when the other set is
+  in, flag 0x103 in battle; the scene runs (0x06054500; a room gets the entry) and returns the exit: 9999 ends the
+  loop (returning file 0x19D's last result), anything else warps (export 2). Caches: 0x0603664C the scene file
+  (export 82 forgets it), 0x06036650 the sheet, 0x06036658 the text bank, 0x0603665C the scene prefetched;
+  0x06036654 = 1 once a warp happened (the opening, export 71, plays movie 0x1AD only then).
+- **Area flags** (0x0602D088, each scene): flags 0x200-0x2FF are cleared unless flag 0x109 is set; entering
+  another area (scene row +0, last at 0x060303DC) also clears 0x300-0x37F, sets flag 0x12F and +0x119 = 0xFF;
+  flag 0x144 is cleared.
+- Portrait id (export 67): 0x800 | n is n; character id + 60 x class tier; the leader (id 60) by the active group
+  (1 0xF6, 2 0xF0, 3 0xB4 after scene 93, else 0xD9); a monster through its model (0x0602D3B0 {model, portrait,
+  ?}, -1 ended); -1 otherwise. Set scenario (83): 0 cycles +0x101 1-3; 1 / 2 / 3 also set leader 0 / 20 / 7 and
+  group (+0x102).
+
 ## Battle results, X013 (code, from the decomp, 27 Oct 2026; `decomp/s3/x013.c`)
 
 - **Functions the disassembler misses.** There are 20, reached through registers and without a prologue:
@@ -1981,8 +2048,8 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   | 0x06087EA1 | counter |
   | 0x06087EA2 | "no effect / stop" |
   | 0x06087E90 | a hit count, 1-3 |
-  | 0x06087F3E (s16) | no-bonus switch: spell power without element, weapon or support bonuses |
-  | 0x06087F4C | pointer to the action: +2 item/action id (messages 0x930 + 2 id, 0x931 + 2 id), +4, +6 number of targets, +8 targets (s16 each) |
+  | 0x06087F3E (s16) | the item whose spell is used (0 for a cast): spell power then without element, weapon or support bonuses |
+  | 0x06087F4C | pointer to the action (0x0605DC00): +0 kind (0 attack, 1 cast, 2-3 item, 4 use messages 0x930 + 2 id), +2 spell, item slot or id, +4 level from 1, +6 number of targets, +8 targets (s16 each) |
 
 - **The combat snapshot.** *0x06086A0C = 0x060B2000, 120 entries of 24 bytes.
   - +0: unit (s16); +2: HP after the action (s16, kept within 0..max HP).
@@ -1997,7 +2064,7 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   - Healing adds the three bonuses, each unless the no-bonus switch is set.
 - **EXP.**
   - Healing (0x06081F0C): amount x 20 for healer classes, 5 otherwise, divided by the target's max HP. A single target gets at least 1.
-  - Spells (0x060821C8): number of targets + 2 (10 above 7), doubled unless spell row byte 0 is 2. Spell 5 has its own routine (0x06081FA8).
+  - Spells (0x060821C8): number of targets + 2 (10 above 7), doubled unless spell row byte 0 is 2. Spell 5 takes the EXP for damage (0x06081FA8, as attacks do).
   - A jitter of +1 or -1, at 1 in 16 each, when the target's HP changed (0x0608212C); the total is kept within 1..49.
   - Level-up (0x06086818) is queued as command 3, except for an id above 60, level 20 in a base class (0-31), or level 99.
 - **Luck and statuses.**
@@ -2036,7 +2103,7 @@ Research reports (code read, data checked on all four discs) were checked in Bee
   - 53: a positive stack is cleared (message 0x8F7); otherwise it drops by 4, within -5..5 (0x8E7).
 - **Instant death** (0x06082920): ids in list 0x06087128 get one death roll, those in 0x06087140 two; a success takes the target's whole HP. Id 13 takes all HP and 17 all but 1 when the snapshot HP is above a limit.
 - **Weapon-skill EXP** (0x06080A8C) goes to the attacker, or after a counter to a character target. The amount is 0x06087E90 (export 54 adds it to the skill entry's u16, at most 9999). A base class (0-31) is capped so its points don't pass 150; nothing is added at 999 or more.
-- **A unit down** (0x060834A4, any unit): message 0x8C5 for record +0x46 == 1 (not class 118: ENGINE_NOTES' "Melinda checks"); else 0x8BD, or 0x8C4 with 0x06087EA6 (attacker) / 0x06087EA5 set. Then 0x0608009C.
+- **A unit down** (0x060834A4, any unit): message 0x8C5 for record +0x46 == 1 (not class 118: ENGINE_NOTES' "Melinda checks"); else 0x8BD, or 0x8C4 with 0x06087EA6 (attacker) / 0x06087EA5 set. Then 0x0608009C (items given up, below).
 - **Export 10** (0x060839D4, the specials candidate list) writes into a buffer in its caller's frame with no bound of its own. With random special data it overruns upward (funcdiff, 27 Oct).
 - **Points 0x06087E90.**
   - Damage (0x06082268): a value by the attacker's level minus the target's + 2 (each promotion counts as 10 levels), within 0..7, from 650, 550, 500, 440, 390, 330, 280, 160. The points are damage x value / the target's max HP, + the value again on a kill.
@@ -2046,6 +2113,75 @@ Research reports (code read, data checked on all four discs) were checked in Bee
 - **The "other" spells** (0x0608687C): for each target, skipping record +0x45 bit 1. Spell 26 raises a stat (attack, defence or agility by level), 27 move or luck (level 0 / 1, total at most 9: X002 exports 62, 63), 28 max HP or MP, 29 a level. Spells 21 and 25 go to an empty handler. Then message 0x8D1 when nothing happened, else the target goes on the hit list.
 - **Status 53 both ways**: 0x06084D1C raises it (+3, +4 at level 0; a negative value is cleared, message 0x8F8), 0x06084E00 lowers it.
 - **0x060823C4 is a hidden function** with a prologue but no literal reference, in the same uncovered range as 0x06082358 and 0x0608243C.
+- **(27 Oct 2026, the rest of the module in C)** An action, export 0 (0x06080B5C; X007's turn, the action at
+  0x0605DC00: +0 kind, +2 spell or item slot, +4 level from 1, +6 targets, +8 the targets):
+  1. The snapshot (0x0608030C) clears every action variable, the debug words 0x06087F40-0x06087F48 included (so
+     those only act when the debug module, file 0x1E5 run at 0x06048D00 under flag 0x128, sets them after it),
+     starts the drop list at X002's *0x0602A360 and the command script at 0x060C8000, and writes the 120 entries.
+     Units of classes 145, 162, 166, 185, 187 (and 164 while flag 0 is clear) get barrier high nibble 15 there.
+  2. Command 1, the lost-turn roll, then by kind: 0 an attack (0x06083780), 1 a cast (0x06083D7C), 2 or 3 an item
+     (0x06083F64), 4 the use messages.
+  3. Command 4 (9), weapon-skill EXP, friendship (0x060808A4), the results (0x0608067C), the drop list ended,
+     command 32 (-1); the shown specials, target count and spell / level / item are copied into X014
+     (0x060884B0-0x060885DC).
+- **An attack** (0x06083780): critical roll, counter roll, the hit, EXP for the damage (0x06081FA8, also spell 5's)
+  and its jitter, points; a counter (the target still standing) runs the hit the other way round; then the script
+  (0x06083204: command 27, the damage messages, a miss message 0x8CF + X014 export 80's kind), the special's status
+  effect (0x06083590, by the special's list), both sides' KO, and at 1 in 4 a quarter of the damage back (0x8C1).
+- **Critical roll for attacks** (0x06082CE4): always when berserk (+0xA8); never on a target with +0x46 == 1 or by an
+  enemy with no critical special. Chance: by the number of ready critical specials (0x060871DC: 3, 20, 30, 40, 50 %) +
+  record +0xAA, +20 when the attacker's equipment has a bonus against the target, -20 the other way round, + the
+  attacker's support type 2 - the target's type 8, at most 100.
+- **Hit roll** (0x06082F64; the counter's with the roles swapped), a miss sets 0x06087EA2:
+
+  | Case | Miss chance |
+  |---|---|
+  | target +0x46 == 1, defender asleep (+0x9E) or paralysed (+0xA2), after a critical or counter | none |
+  | attacker with +0xA0 or +0x9F | 75 % (nothing else) |
+  | defender of movement type 6, attacker not a flier (5, 6) | 25 % (nothing else) |
+  | otherwise | 1 in 32, plus 1 in 16 / 8 / 6 / 4 by a character defender's dodge support (type 9) level 1-4, plus 1 in 16 / 8 / 6 when the defender stands 1-3 height classes above |
+
+- **Equipment bonus** (0x06081754, a against b): the two equipped items' bytes 10-13 are two {kind, value} pairs. Kind
+  1, 2, 3 counts against a unit whose items have a pair of kind 3, 1, 2; kind 4 against movement types 5-6; kinds 5-8
+  against a monster whose class is in the lists 0x06086C98 / CB8 / CDC / CF8. The best value counts; export 1 adds it
+  to the damage and keeps it in 0x06087EAB.
+- **Damage** (export 1, 0x06081E0C): (attack + support 1 - defence - the target's supports 7 and 14, at least 0) x
+  (10 - land effect / 15) / 10, at least 1, + the equipment bonus. The height modifier is worked out and not used. A
+  hit (0x06082B2C): at least a tenth of max HP (at most 10) when a special other than 2 shows, +- up to 15 % (two
+  rolls), + the special's damage; barrier 2 halves, 3 leaves 1 HP, 7 makes 0, 6 makes 1; a special's instant death
+  takes the HP.
+- **The special shown** on a critical / counter (0x06082710, into 0x06087EB4 / EB6): one of the unit's ready
+  specials of that kind, the later ones likelier (of 2: 40 / 60 %; of 3: 30 / 30 / 40; of 4: 20 / 20 / 25 / 35);
+  none: 1 for a critical (15 berserk), 2 for a counter. 0x06082624 takes out the specials of list 0x060871C8 when the
+  target's barrier high nibble is 15. A special's damage (0x060829F0): byte 1 of its row (0x06086D18) 100 means byte
+  3 scaled by the target's resistance to element byte 2; else a value peaked at byte 2 between bytes 1 and 3; + 30 %
+  of defence for the list 0x060871C0.
+- **Items given up** (0x0608009C, after any hit or KO; only for a character attacker, or class 181 in battle 103): a
+  container (+0x4C == 14) gives its first item when hit and all of them when down (messages 0x8C3, or 0x91E for class
+  108); any other unit, down, its +0x4A item at 1 in 0x06086A12[+0x4C - the attacker's support type 6], once per
+  action and never to an AI-controlled attacker (+0x96 == 1). X002 export 46 takes the item out.
+- **A cast** (0x06083D7C): Fake Charm becomes a random summon; Blessing (70) becomes 73 on a **target** of a side other
+  than 0 and 8; the MP cost is the level row's byte 2 (Shining: all MP). Too little MP: message 0x8D2. **S3 slip**: the
+  silence check reads +0xA1 of the unit whose id is the caster's snapshot index, not the caster's.
+- **An item used** (0x06083F64): 0x06087F3E holds the item (so item spells get no bonuses); the spell and level are
+  item bytes 22-23; byte 3 bit 4 uses it up when it hit anyone, bit 2 breaks it at 20 % (X002 export 47 for a carried
+  item, bit 0x4000 on equipment; message 0x8A9).
+- **Spell effects**: Cure above level 1 (0x06084B74) clears every status the target has (commands 54-60, 63). Spell 19
+  (0x06085010) sets regeneration: +0xA7 turns, +0xAC = 5 HP a turn (its power is worked out and not used), half at
+  once. Spell 5 (0x06085280) is a death roll by luck, else attack damage. Spell 58 (0x06085850) damages another unit,
+  then raises statuses 52 and 53. Confuse (0x06085458) at level 1 falls back to level 0's effect when its roll misses
+  but level 0's would hit.
+- **Results** (0x0608067C): a monster down gives its gold (+0x48) x (100 + support 5) % into 0x06087E8C (at most
+  0x7FF4); EXP x (100 + support 4) %; record +0x79 counts times down, +0x7A kills; commands 33 and 9 (EXP, gold).
+- **Friendship** (0x060860EC, 0x060808A4): healing gives the caster +1 with each healed unit; otherwise each enemy hit
+  gives +1 (+2 on a kill) with the living unit that hit it last (record +0xAF), while below level 4, each with the
+  Soulmate roll; the risen levels show as messages 0x92C / 0x92D.
+- **The turn start** (export 4, 0x06080F20): HP and MP regeneration, poison, every status counted down with its
+  message (0x906-0x915; still asleep 0x91A), the stats recomputed.
+- Calls out found on the way: X002 exports 12 (event flag set), 46 (an item taken out), 47 (a carried item marked
+  broken), 64 (which of the unit's weapon types its weapon is); X012 export 21 (reach between two units, -1 none);
+  X014 exports 73 / 74 (a unit's model, its file), 80 (a miss message kind), 85 (an effect's animation slot is 38);
+  1ST 0x060146C4 (a debug window), 0x0601431C / 0x06014354 (debug value prints), 0x06011F7C (the load-queue flush).
 
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 

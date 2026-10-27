@@ -259,6 +259,13 @@ Golem's Rockfall, a battle's end; `u129_a.json`): **39.0%**; X014 49% -> 51% (13
 Support and Rockfall run combat-scene code the remapped animations didn't), X013 46%, X008 43%, X027 21%. The
 pickup didn't load X044 (equip-screen 3D model); X1BEERIN's literals name it with X035/X045.
 
+His plain-S3 states (27 Oct; `GS-9203_V1.001.state4`-`15` on the translated plain disc: battle 1 mid-combat and with
+the poison message, battle 3, a shop, the church, a special deal; `s3_t25b.json`, the earlier plain states included):
+**the plain disc alone 16.9% -> 24.2% of 764 KB** (functions 1,108 -> 1,570): X012 13% -> 42%, X013 2% -> 24%, X014
+16% -> 36%, X007 22% -> 36%, X002 10% -> 16%, X022 20% -> 25%, X017 25% -> 35%. These are the states the decomp's
+captures and lockstep run on (plain modules: SF3X patches X002 and others). States saved with the 4 MB RAM cart need
+`sf3trace.py --cart "Extended RAM (4MB)"` (with the default, Backup Memory, none of them loads).
+
 EFFECT.BIN: 46 of 69 sections run (before the unified128 states). Not yet: the support/status spells (slots 0, 1, 13, 46: the AI never casts
 them for the player side), Egress and every item effect (slot 38: the AI uses no items), and some monster
 spells (breaths 9/60/61, Tremor 18, Chaos 56, Thanatos 22, Bombardment 64, Rockfall 66). X024 (promotion),
