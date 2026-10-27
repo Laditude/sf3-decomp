@@ -1,11 +1,11 @@
 """Tests for the randomizer tools (docs/RANDOMIZER.md): the character swap, the item randomizer, the
-item catalogue and the importer's checks. The disc tests need a translated S3 image (SF3_S3_IMAGE,
+item catalogue, the importer's checks and x8view. The disc tests need a translated S3 image (SF3_S3_IMAGE,
 default the one next to the repository) and are skipped without it; the all-scenario tests use the
 other discs of tools/text/x5lib.py DISCS where they exist.
 
     python -I test_randomizer.py [-v]
 """
-import os, sys, json, struct, random, tempfile, unittest, collections
+import os, sys, json, csv, struct, random, tempfile, unittest, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(REPO, 'patches', 'sf3x'))
@@ -384,6 +384,28 @@ class Enemies(unittest.TestCase):
         self.assertEqual(a.story, self.plan.story); self.assertNotEqual(a.story, b.story)
 
 
+def tiny_x8(codes, mesh_pad=0, attacks=0):
+    """a minimal X8PC sub-model: one 8 x 1 texture, one textured quad, animations with the given codes"""
+    tex = struct.pack('>III', 12, 1, 8) + struct.pack('>HHHH', 8, 1, 0, 0)
+    words = struct.pack('>H', 0x0080) + struct.pack('>8H', *[0x8000 | (31 << k % 3 * 5) for k in range(8)]) + bytes(2)
+    pts = b''.join(struct.pack('>3i', x << 16, y << 16, 0) for x, y in ((-1, -2), (1, -2), (1, 0), (-1, 0)))
+    poly = bytes(12) + struct.pack('>4H', 0, 1, 2, 3)
+    attr = struct.pack('>BBHHHHH', 0, 0, 0, 0, 0, 0, 2)
+    # {?, hierarchy 0x10, part table 0x14, no weapon}, push part pop, one part, points 0x30, polygon 0x60, attributes 0x74
+    mesh = (struct.pack('>4I', 0, 0x10, 0x14, 0xFFFFFFFF) + b'\xfd\x00\xfe\x00'
+            + struct.pack('>7I', 0x30, 4, 0x60, 1, 0x74, 0x80, 0xFFFFFFFF) + pts + poly + attr + bytes(mesh_pad))
+    anim = bytes(0x1C) + b''.join(struct.pack('>HHHHI', 1, 10, c, 0, 0) for c in codes) + b'\xff\xff' + bytes(10)
+    chunks = [tex, words, mesh, anim] + [bytes(16)] * attacks
+    head, body, off = bytearray(), bytearray(), 0x800
+    for c in chunks:
+        room = (len(c) + 0x7FF) & ~0x7FF
+        head += struct.pack('>IIII', off, len(c), room, 0); body += c + bytes(room - len(c)); off += room
+    return bytes(head + bytes(0x800 - len(head)) + body)
+
+
+ALL_CODES = [0x00, 0x10, 0x20, 0x30, 0x50, 0x70, 0x80, 0x90, 0xA0]
+
+
 class Importer(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix='pack_')
@@ -399,75 +421,128 @@ class Importer(unittest.TestCase):
             import zlib
             raw = b''.join(b'\0' + bytes(4 * w) for _ in range(h))
             chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xFFFFFFFF)
-            open(p, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
-                                + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+            with open(p, 'wb') as f:
+                f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+                        + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
         return p
 
+    def frames(self, folder, form, size=(40, 40), skip=()):
+        dirs = charspec.DIRECTIONS[form[0]]
+        for p, n in form[2]:
+            for d in dirs:
+                if f'{p} {n}_{d}' not in skip: self.png(f'{folder}/{p} {n}_{d}.png', *size)
+        return folder
+
+    def x8(self, rel, *a, **k):
+        p = os.path.join(self.dir, *rel.split('/')); os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, 'wb') as f: f.write(tiny_x8(*a, **k))
+        return rel
+
     def item(self, ident):
-        return next(it for it in charspec.items(self.m['meta']) if it['id'] == ident)
+        return next(it for it in charspec.items(self.m['meta'], self.m['files']) if it['id'] == ident)
 
     def problem(self, ident, value):
         self.m['files'][ident] = value
         return importer.check_entry(self.item(ident), value, self.m, self.dir)
 
-    def test_sizes(self):
+    def forms(self, key):
+        return next(s[3] for s in charspec.SPRITE_SETS if s[0] == key)
+
+    def test_forms_match_the_disc_counts(self):
+        counts = {k: [len(f[2]) * f[0] for f in self.forms(k)] for k in ('field', 'field6', 'battle')}
+        self.assertEqual(counts, {'field': [44] * 3, 'field6': [66] * 3, 'battle': [48] * 2})
+        for f in self.forms('field') + self.forms('battle'):
+            self.assertEqual(len(set(f[2])), len(f[2]))
+            self.assertEqual(sum(len(t) for _, t in f[1]), len(f[2]))
+
+    def test_portrait_sizes(self):
         self.png('U/portrait/portrait.png', 64, 64); self.png('U/portrait/bad.png', 60, 64)
         self.assertEqual(self.problem('U/portrait/portrait', 'U/portrait/portrait.png'), '')
         self.assertIn('expected 64 x 64', self.problem('U/portrait/portrait', 'U/portrait/bad.png'))
-        self.png('U/sprite/walking.png', 160, 160); self.png('U/sprite/w3.png', 120, 160); self.png('U/sprite/idle.png', 120, 120)
-        self.assertEqual(self.problem('U/sprite/walking', 'U/sprite/walking.png'), '', '4 walking frames are fine')
-        self.assertNotEqual(self.problem('U/sprite/walking', 'U/sprite/w3.png'), '')
-        self.assertNotEqual(self.problem('U/sprite/idle', 'U/sprite/idle.png'), '')
+        self.png('U/portrait/face_sheet.png', 384, 128)
+        self.assertEqual(self.problem('U/portrait/face_sheet', 'U/portrait/face_sheet.png'), '')
 
-    def test_frames_and_values(self):
-        self.png('U/portrait/eyes_1.png', 32, 12); self.png('U/portrait/eyes_2.png', 32, 10)
-        self.m['files']['U/portrait/eyes_1'] = 'U/portrait/eyes_1.png'
-        self.assertIn('same size', self.problem('U/portrait/eyes_2', 'U/portrait/eyes_2.png'))
-        self.assertEqual(self.problem('U/portrait/eyes_xy', '10,20'), '')
-        self.assertNotEqual(self.problem('U/portrait/eyes_xy', '70,1'), '')
-        self.assertNotEqual(self.problem('U/portrait/eyes_xy', 'ten'), '')
-        self.assertIn('no file', self.problem('U/model1/anim/special_1', {'same_as': 'attack_close'}))
-        self.m['files']['U/model1/anim/attack_close'] = {'in_model': True}
-        self.assertEqual(importer.check_entry(self.item('U/model1/anim/special_1'), {'same_as': 'attack_close'}, self.m, self.dir), '')
+    def test_frame_sets(self):
+        field = self.forms('field')
+        self.frames('U/sprites/field', field[0])
+        self.assertEqual(self.problem('U/sprites/field', 'U/sprites/field'), '')
+        self.frames('U/sprites/julian', field[1])                 # Julian's naming: Walking 1-4, Idle (Field) 1-3
+        self.assertEqual(self.problem('U/sprites/field', 'U/sprites/julian'), '')
+        self.frames('U/sprites/gap', field[0], skip={'Walking 3_ENE'})
+        self.assertIn('1 frame missing: Walking 3_ENE', self.problem('U/sprites/field', 'U/sprites/gap'))
+        self.png('U/sprites/empty/readme.png', 40, 40)
+        self.assertIn('no frames', self.problem('U/sprites/field', 'U/sprites/empty'))
+        self.assertIn('folder', self.problem('U/sprites/field', 'U/sprites/empty/readme.png'))
+        self.frames('U/sprites/fly4', self.forms('flying')[1])     # Flying 1, 3, 5 in 4 directions
+        self.assertEqual(self.problem('U/sprites/flying', 'U/sprites/fly4'), '')
+
+    def test_frame_names(self):
+        self.png('U/sprites/x/Idle (Field) 2_sse.png', 40, 40); self.png('U/sprites/x/notes.png', 40, 40)
+        self.assertEqual(importer.frames_in(os.path.join(self.dir, 'U', 'sprites', 'x')),
+                         {('Idle (Field)', 2, 'SSE'): 'Idle (Field) 2_sse.png'})
 
     def test_required_follow_options(self):
-        req = lambda: {it['id'] for it in charspec.items(self.m['meta']) if it['required']}
-        self.assertNotIn('U/sprite/flying', req())
-        self.m['meta']['options']['flies'] = True
-        self.assertIn('U/sprite/flying', req())
+        req = lambda: {it['id'] for it in charspec.items(self.m['meta'], self.m['files']) if it['required']}
+        self.assertNotIn('U/sprites/flying', req()); self.assertNotIn('U/sprites/field6', req())
+        self.m['meta']['options'].update(flies=True, leader=True)
+        self.assertIn('U/sprites/flying', req()); self.assertIn('U/sprites/field6', req())
+        self.assertIn('U/sprites/field', req())
+        self.m['files']['U/sprites/field6'] = 'U/sprites/field6'
+        self.assertNotIn('U/sprites/field', req(), 'a 6-direction field set holds the 4-direction one')
+
+    def test_model_checks(self):
+        ok = self.x8('U/model1/model.x8', ALL_CODES)
+        self.assertEqual(self.problem('U/model1/model', ok), '')
+        lack = self.x8('U/model1/lack.x8', [c for c in ALL_CODES if c != 0x70])
+        self.assertIn('Counter (0x70)', self.problem('U/model1/model', lack))
+        self.m['meta']['options']['counter'] = False
+        self.assertEqual(importer.check_entry(self.item('U/model1/model'), lack, self.m, self.dir), '')
+        big = self.x8('U/model1/big.x8', ALL_CODES, mesh_pad=0x8000)
+        self.assertIn('mesh', self.problem('U/model1/model', big))
+        many = self.x8('U/model1/many.x8', ALL_CODES, attacks=9)
+        self.assertIn('9 attack animations', self.problem('U/model1/model', many))
+        with open(os.path.join(self.dir, 'U', 'model1', 'junk.x8'), 'wb') as f: f.write(b'not a model')
+        self.assertIn('not an X8PC', self.problem('U/model1/model', 'U/model1/junk.x8'))
+        self.assertIn('expected', self.problem('U/model1/model', self.png('U/model1/model.png', 4, 4)))
+
+    def test_tiny_model_renders(self):
+        try:
+            import PIL
+        except ImportError:
+            self.skipTest('no Pillow')
+        import x8view
+        mdl = x8view.Model(tiny_x8(ALL_CODES))
+        self.assertEqual((len(mdl.parts), mdl.polygons, len(mdl.textures)), (1, 1, 1))
+        im = x8view.render(mdl, size=(40, 40))
+        self.assertGreater(len(im.getcolors()), 1)
 
     def test_autofill_save_load(self):
         self.png('U/portrait/portrait.png', 64, 64)
-        os.makedirs(os.path.join(self.dir, 'U', 'model1', 'anim'))
-        open(os.path.join(self.dir, 'U', 'model1', 'model.glb'), 'wb').write(b'x')
-        open(os.path.join(self.dir, 'U', 'model1', 'anim', 'idle.FBX'), 'wb').write(b'x')
+        self.frames('U/sprites/Field', self.forms('field')[0])
+        self.x8('U/model1/model.X8', ALL_CODES)
         self.assertEqual(importer.autofill(self.m, self.dir, self.dir), 3)
-        self.assertEqual(self.m['files']['U/model1/anim/idle'], 'U/model1/anim/idle.FBX')
+        self.assertEqual(self.m['files']['U/model1/model'], 'U/model1/model.X8')
+        self.assertEqual(self.m['files']['U/sprites/field'], 'U/sprites/Field')
         p = os.path.join(self.dir, 'character.json'); importer.save(self.m, p)
         m2 = importer.load(p)
         self.assertEqual(m2['files'], self.m['files'])
         ok, text = importer.report(m2, self.dir)
-        self.assertFalse(ok)                      # most required entries are still empty
+        self.assertFalse(ok)                      # the battle figure is still missing
+        self.assertIn('U/sprites/battle: missing', text)
 
-    def test_sheet_replaces_strips(self):
-        req = lambda: {it['id'] for it in charspec.items(self.m['meta'], self.m['files']) if it['required']}
-        self.assertIn('U/sprite/idle', req())
-        self.m['files']['U/sprite/sheet_png'] = 'a.png'
-        self.assertIn('U/sprite/idle', req())
-        self.assertIn('both', importer.check_entry(self.item('U/sprite/sheet_png'), 'a.png', self.m, self.dir))
-        self.m['files']['U/sprite/sheet_def'] = 'a.SF3Sprite'
-        self.assertNotIn('U/sprite/idle', req())
+    def test_old_manifest(self):
+        p = os.path.join(self.dir, 'old.json')
+        with open(p, 'w', encoding='utf-8') as f: json.dump({'format': 'sf3-randomizer-character/1', 'meta': {}, 'files': {}}, f)
+        with self.assertRaises(ValueError): importer.load(p)
 
     def test_rebase(self):
         p = self.png('U/portrait/portrait.png', 64, 64)
-        self.m['files'].update({'U/portrait/portrait': p, 'P2/portrait/eyes_xy': '20,18'})
+        self.m['files'].update({'U/portrait/portrait': p})
         importer.rebase(self.m, None, self.dir)
         self.assertEqual(self.m['files']['U/portrait/portrait'], 'U/portrait/portrait.png')
-        self.assertEqual(self.m['files']['P2/portrait/eyes_xy'], '20,18')
         other = tempfile.mkdtemp()
         importer.rebase(self.m, self.dir, other)
         self.assertTrue(os.path.isabs(self.m['files']['U/portrait/portrait']))
-        self.assertEqual(self.m['files']['P2/portrait/eyes_xy'], '20,18')
 
     def test_transparent_pixels_do_not_count(self):
         try:
@@ -481,18 +556,36 @@ class Importer(unittest.TestCase):
         p = os.path.join(self.dir, 'p.png'); im.save(p)
         self.assertEqual(importer.colours(p), 200)
 
-    def test_frames_need_position(self):
-        self.png('U/portrait/eyes_1.png', 32, 12)
-        self.m['files']['U/portrait/eyes_1'] = 'U/portrait/eyes_1.png'
-        self.assertIn('needed', importer.check_entry(self.item('U/portrait/eyes_xy'), None, self.m, self.dir))
-        self.assertIn('run past', self.problem('U/portrait/eyes_xy', '50,60'))
-        self.assertEqual(self.problem('U/portrait/eyes_xy', '16,20'), '')
+    def test_frame_sizes(self):
+        field = self.forms('field')[0]
+        self.frames('U/sprites/big', field, size=(48, 40))
+        self.assertEqual(self.problem('U/sprites/field', 'U/sprites/big'), '', 'each set has its own size')
+        self.frames('U/sprites/mixed', field); self.png('U/sprites/mixed/Walking 1_SSE.png', 48, 40)
+        self.assertIn('two sizes', self.problem('U/sprites/field', 'U/sprites/mixed'))
+        self.frames('U/sprites/odd', field, size=(41, 40))
+        self.assertIn('not a size the disc uses', self.problem('U/sprites/field', 'U/sprites/odd'))
 
-    def test_bad_frame_size(self):
-        self.png('U/sprite/idle.png', 120, 160)
-        self.m['meta']['frame_size'] = [0, 40]
-        self.assertNotEqual(self.problem('U/sprite/idle', 'U/sprite/idle.png'), '')
-        self.assertTrue(importer.check_all(self.m, self.dir)[1])
+    def test_init_and_status(self):
+        packs = tempfile.mkdtemp(prefix='packs_')
+        folder = os.path.join(packs, 'Arthur')
+        importer.init_pack(folder, 'Arthur', stages=['U', 'P1'], weapons=['Sword'], options=['melee', 'counter', 'leader'])
+        self.assertTrue(os.path.isdir(os.path.join(folder, 'P1', 'sprites', 'field6')))
+        self.assertTrue(os.path.isdir(os.path.join(folder, 'P1', 'model1')))
+        self.assertFalse(os.path.isdir(os.path.join(folder, 'P1', 'sprites', 'flying')))
+        self.assertEqual(importer.load(os.path.join(folder, 'character.json'))['meta']['csv_key'], 'Arthur')
+        with self.assertRaises(ValueError): importer.init_pack(folder, 'Arthur')
+        with self.assertRaises(ValueError): importer.init_pack(os.path.join(packs, 'X'), 'X', options=['swims'])
+        os.makedirs(os.path.join(packs, 'Loose'))
+        self.dir = folder
+        self.x8('U/model1/model.x8', ALL_CODES)
+        self.frames('P1/sprites/battle', self.forms('battle')[0], skip={'Walking 2_N'})
+        lines = importer.status(packs)
+        self.assertEqual(lines[1], 'Loose: no character.json')
+        self.assertTrue(lines[0].startswith('Arthur: partial, 1 of 10 required; missing portrait (U P1), '
+                                            'sprites/field (U P1), '), lines[0])          # empty folders count as missing
+        self.assertIn('sprites/battle (U), model1 (P1); problems: P1/sprites/battle: 1 frame missing: Walking 2_N',
+                      lines[0])
+        self.assertEqual(importer.load(os.path.join(folder, 'character.json'))['files'], {}, 'status saves nothing')
 
     def test_name_rule(self):
         self.m['meta']['name'] = 'A' * 15
@@ -500,8 +593,78 @@ class Importer(unittest.TestCase):
 
     def test_checklist(self):
         out = os.path.join(self.dir, 'list.csv'); importer.checklist(self.m, out)
-        rows = open(out, encoding='utf-8').read().splitlines()
+        with open(out, encoding='utf-8') as f: rows = list(csv.reader(f))
         self.assertEqual(len(rows) - 1, len(charspec.items(self.m['meta'])))
+        self.assertIn(['U/sprites/field/', 'Unpromoted / Map sprites'], [r[:2] for r in rows])
+        self.assertIn('U/model1/model.x8', [r[0] for r in rows])
+
+
+@unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+class X8Models(unittest.TestCase):
+    """x8view over every S3 party sub-model: each parses to its part count and none breaks a limit"""
+    def test_all_sub_models(self):
+        import x8view
+        d = disc(); x = d.read('X014.BIN'); n, no_item = 0, set()
+        for c in range(60):
+            fid, stride, mask = struct.unpack_from('>III', x, 0x12A00 + 12 * c)
+            if not stride or fid not in d.by_index: continue
+            f = d.read(d.by_index[fid])
+            for k in range(bin(mask).count('1')):
+                sub = f[k * stride:(k + 1) * stride]
+                if len(sub) < 0x800 or len(x8view.chunks(sub)) < 4: continue
+                mdl = x8view.Model(sub); n += 1
+                self.assertEqual(mdl.problems(), [], f'character {c} sub-model {k}')
+                self.assertEqual(len(mdl.flags), len(mdl.parts), f'character {c} sub-model {k}')
+                self.assertTrue({0x00, 0x10, 0x20, 0x80, 0x90} <= set(mdl.codes()), f'character {c} sub-model {k}')
+                if 0x50 not in mdl.codes(): no_item.add(c)
+        self.assertEqual(n, 384)
+        self.assertEqual(no_item, {47, 49})
+
+
+class ChpEnc(unittest.TestCase):
+    """the sprite frame encoder against the decoder (tools/port/chpset.py)"""
+    def test_round_trip(self):
+        import chpenc
+        rnd = random.Random(5)
+        cols = [0, 0x8000, 0x7FFF] + [0x8000 | rnd.randrange(0x8000) for _ in range(300)]   # more than the ring holds
+        for w, h in ((40, 40), (48, 40), (56, 40)):
+            px = []
+            while len(px) < w * h: px += [rnd.choice(cols)] * rnd.choice((1, 2, 3, 7, 40, 300))
+            px = px[:w * h]
+            data = chpenc.encode_frame(px)
+            back, n = chpset.decode(data, 0)
+            self.assertEqual((back, n), (px, len(data)))
+
+    def test_from_rgba(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest('no Pillow')
+        import chpenc
+        im = Image.new('RGBA', (3, 1))
+        im.putdata([(255, 8, 0, 255), (90, 90, 90, 100), (0, 0, 0, 200)])
+        self.assertEqual(chpenc.from_rgba(im), [0x8000 | 1 << 5 | 31, 0, 0x8000])
+
+    def test_literal_must_be_opaque(self):
+        import chpenc
+        with self.assertRaises(ValueError): chpenc.encode_frame([0x1234])
+
+    @unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+    def test_julians_sets(self):
+        import chpenc, cast
+        d = disc(); t = cast.Tables(d); n = 0
+        for kind, tabs in t.sprite.items():
+            for name, fmt, rows in tabs:
+                if 7 not in rows: continue
+                for f, off, size in t.row_sets(name, fmt, rows[7]):
+                    s = d.read(f)[off:off + size]
+                    e, _, frames = chpenc.layout(s)
+                    old = [chpset.decode(s, o)[0][:e['w'] * e['h']] for o in frames]
+                    new = chpenc.rebuild(s, old)
+                    ne = chpset.entries(new)[0]
+                    self.assertEqual([chpset.decode(new, o)[0][:e['w'] * e['h']] for o in chpset.offsets(new, ne['ft'])], old)
+                    self.assertLessEqual(len(new), size); n += 1
+        self.assertEqual(n, 18)
 
 
 def check_placed(tc, t, new_of, read):

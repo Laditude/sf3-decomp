@@ -1006,12 +1006,37 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   file 0xA4 (CBW00), but the rows at 28 c for 7, 30 and 33 are not sprite rows: the leaders'
   table needs mapping before leaders can be swapped.
 - (data, 27 Oct 2026) **Combat animations in S3's character models** (the 384 sub-models of
-  X8PC00X-58X; codes as SF3Lib's PCAnimationType): Idle 0x00, Hurt 0x10, Block 0x20, Item 0x50 and
-  Special1-3 0x80/0x90/0xA0 in all (Special3 383); AttackClose 0x30 312, Counter 0x70 334, Magic 0x40
-  308, AttackFar 0x60 127; Extra1 0xF0 19 (characters 17, 18, 28, 39, 42, 46, 47, 54, 58), Extra2
-  0xF1 3 (39, 54); Death 0xE0 none. The animation chunk (chunk 3) is uncompressed: definitions of 12
-  bytes {u16 start frame, u16 frames, u16 code, u16 distance, u32 commands} from +0x1C, ended by
-  0xFFFF.
+  X8PC00X-58X; codes as SF3Lib's PCAnimationType): Idle 0x00, Hurt 0x10, Block 0x20 and Special1-2
+  0x80/0x90 in all, Special3 0xA0 in 383; Item 0x50 376 (not characters 47 and 49, corrected 27 Oct);
+  AttackClose 0x30 312, Counter 0x70 334, Magic 0x40 308, AttackFar 0x60 127; Extra1 0xF0 19
+  (characters 17, 18, 28, 39, 42, 46, 47, 54, 58), Extra2 0xF1 3 (39, 54); Death 0xE0 none. The
+  animation chunk (chunk 3) is uncompressed: definitions of 12 bytes {u16 start frame, u16 frames,
+  u16 code, u16 distance, u32 commands} from +0x1C, ended by 0xFFFF.
+- (data, 27 Oct 2026; `tools/randomizer/x8view.py`, checked on all 384 S3 party sub-models) **X8PC
+  mesh chunk** (chunk 2, raw): {u32 ?, u32 hierarchy stream, u32 part table, u32 weapon part (-1
+  none)}. The part table holds 24-byte records {points, count, polygons, count, attributes, vertex
+  normals} (offsets into the chunk) ended by -1: points 16.16 x, y, z (y down, feet at 0, facing -z),
+  polygons 20 bytes {16.16 normal, 4 u16 corners}, attributes 12 bytes as SGL's ATTR (dir & 0xF: 4
+  flat colour colno, 2 texture texno; 0x10 / 0x20 flip). Most parts are stored where they sit at
+  rest. The hierarchy stream: 0xFD push, 0xFE pop, 0x00 the next part, **0x80 the next part as an
+  alternate** (another hat, hair or face, hidden at rest; 143 in all), 0x01-0x7F a marker whose
+  words start at the next 4-byte boundary: 0x30 the weapon mount (10 words: position, rotation,
+  scale, 1.0), 0x10 grip, 0x11 tip, 0x09 chest, 0x20-0x24 and 0x01 points (3 words, a 16.16
+  position first). Markers may follow the last part. The weapon part is drawn at the 0x30 mount;
+  Kate's model (no weapon part) has its arrow as part 0 at the origin. Limits seen: no sub-model
+  over 512 body polygons or 8 attack chunks.
+- (data, 27 Oct 2026; CBF07 / CBP07) **Map sprite frame order.** A set's frames run pose after
+  pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and N in 6-direction sets); the
+  scripts' frame numbers are pose x directions. The field set (variant 1, 44 or 66 frames) has 11
+  poses: the walk plays 0, 2, 3, 4, 2, 1 at 5 ticks (pose 2 the standing frame), the idle 2, 5, 6, 5
+  (6/4/4/4), nodding 2, 7, 8, 7, shaking 2, 9, 2, 10 twice. Synival's definitions name pose 2
+  Walking 2 (Walking 1-5, Idle (Field) 1-2: Arthur's, 43 sets) or Idle (Field) 1 (Walking 1-4, Idle
+  (Field) 1-3: Julian's, 27 sets). The battle figure (X007 variant 1, 48 frames) is the same five
+  walking poses and Idle (Battle) 1-3 (5-7) in 6 directions; variant 0 sets hold 12 frames (18 for
+  6 directions). Julian's P2 field set and CBW07's sets have 66 frames. Frames are 2-byte aligned
+  (half start at 2 mod 4, each padded to an even length); a party set's entry, scripts and frame
+  table come before its frames, except in 10 of S3's 726 party sets, whose frame table follows the
+  frames (`tools/randomizer/chpenc.py` re-encodes all 726 to the same frames, none larger).
 
 - (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
   (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,
