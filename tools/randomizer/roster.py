@@ -1,5 +1,6 @@
-"""Chris's roster sheet (its CSV export, Windows-1252, an en dash for empty) for the randomizer: read it and check
-it against the disc; later, build a pack newcomer's rows from it (docs/RANDOMIZER.md "Roster").
+"""Chris's roster sheet (its CSV export, Windows-1252, an en dash for empty) for the randomizer: read it, check it
+against the disc, and build a newcomer's stats rows from it inside the disc's bounds (class_line, stats_rows;
+docs/RANDOMIZER.md "Roster").
 
     python -I roster.py audit ROSTER.csv DISC.cue OUT.csv
 
@@ -36,7 +37,11 @@ ELEMENTS = ['Earth', 'Fire', 'Ice', 'Spark', 'Wind', 'Light', 'Dark']      # the
 MOVES = {0: 'Unknown', 1: 'Normal', 2: 'Centaur', 3: 'Beast', 4: 'Tank', 5: 'Flying', 6: 'Floating', 7: 'Aquatic',
          8: 'Archer', 9: 'Bowknight', 10: 'Elf', 11: 'Mage', 12: 'Healer'}       # tools/classes/dump_classes.py
 CLASS_NAMES, SPELL_NAMES, ITEM_NAMES, TYPE_NAMES = 0x19F, 0x4D2, 0x51C, 0x81B     # S3's text: base + id
+ABILITY_NAMES = 0x71B           # specials
+CLASS_COUNT = 0x6B              # class names 0x19F-0x209; tier by id: U < 0x20, P1 < 0x48 (docs/CLASSES_AUDIT.md)
 ELEMENT_BONUS = 0x6A40          # X013 (0x06080000): 8 bytes a row, Earth .. Dark, 0
+BONUS_ROWS = 75                 # S3's rows 0-74 (row 75 on is other data)
+SPELL_RECORDS = 0x0602F16C - 0x0602A000     # X002: 20 bytes a spell, 4 header + 4 levels {range, area, MP, power}
 TOLERANCE = 0.0006              # the sheet's figures: the editor's, to 3 decimals
 LEARN = re.compile(r'^(.+?) (\d+) @ L(\d+)$')
 BAND_LEVELS = {False: [4, 5, 2, 2, 3, 13], True: [4, 5, 5, 5, 10, 69]}     # levels in each band (U_LEVELS, P_LEVELS)
@@ -93,12 +98,23 @@ class Game:
         import cast, scenario
         self.disc, self.t, self.g = disc, cast.Tables(disc), scenario.Game(disc)
         text = lambda base, n: {i: self.g.text(base + i) for i in range(n)}
-        self.classes = text(CLASS_NAMES, 0x80)
+        self.classes = text(CLASS_NAMES, CLASS_COUNT)
         self.spells, self.items, self.types = text(SPELL_NAMES, 0x4A), text(ITEM_NAMES, 0x300), text(TYPE_NAMES, 0x81)
+        self.abilities = text(ABILITY_NAMES, 0x100)
         self.x013 = disc.read('X013.BIN')
         lower = lambda d: {v.lower(): k for k, v in d.items() if v and v != '???'}
         self.class_id, self.spell_id, self.item_id, self.type_id = (lower(self.classes), lower(self.spells),
                                                                     lower(self.items), lower(self.types))
+        self.ability_id = lower(self.abilities)
+        self.class_ids = {}             # a name can be several ids (Penguin 0x09, 0x12, 0x1C)
+        for i, v in self.classes.items(): self.class_ids.setdefault(v.lower(), set()).add(i)
+        x002 = disc.read('X002.BIN')
+        rec = lambda s: x002[SPELL_RECORDS + 20 * s:SPELL_RECORDS + 20 * s + 20]
+        # the levels a spell has: the last of its 4 level records with a range, MP or power (an unused level is
+        # {0, 1, 0, 0}: Sleep's 2-4); the same count as Work/roster/spells_s3.csv for all 74
+        defined = lambda q: q[0] or q[2] or q[3]
+        self.spell_levels = {s: max((l + 1 for l in range(4) if defined(rec(s)[4 + 4 * l:8 + 4 * l])), default=0)
+                             for s in self.spells}
 
     def rows(self, c):
         """{tier: stats row} of character c"""
@@ -246,6 +262,108 @@ def audit(rows, game):
         k = (o[1], o[2], o[0])
         if k not in merged or (merged[k][4] == '' and o[4] != ''): merged[k] = o
     return list(merged.values())
+
+
+def class_line(r, game, classes=None):
+    """({tier: class id}, notes): a sheet row's class line as the disc's ids (classes: {sheet name: disc name} for
+    the names it lacks). The engine promotes U id to id + 0x20, so the promoted class follows the unpromoted one;
+    a tier with no class of the disc is left out (the caller keeps the slot's)"""
+    notes, ids = [], []
+    for tier, col in enumerate(('Class UP', 'Class P1', 'Class P2')):
+        name = (classes or {}).get(r.get(col, ''), r.get(col, ''))
+        lo, hi = ((0, 0x20), (0x20, 0x48), (0x48, CLASS_COUNT))[tier]
+        ids.append({i for i in game.class_ids.get(name.lower(), ()) if lo <= i < hi})
+        if name and not ids[-1]: notes.append(f'{col} {name}: the disc has no class so named at that tier')
+    line = {}
+    if ids[0]:
+        u = min(ids[0], key=lambda i: (i + 0x20 not in ids[1], i))
+        line[0], line[1] = u, u + 0x20
+        if u + 0x20 not in ids[1]:
+            notes.append(f'{game.classes[u]} promotes to {game.classes[u + 0x20]} on the disc, not {r.get("Class P1")}')
+    elif ids[1]:
+        line[1] = min(ids[1])
+        if line[1] < 0x40: line[0] = line[1] - 0x20; notes.append(f'unpromoted: {game.classes[line[0]]}, the class '
+                                                                  f'that promotes to {game.classes[line[1]]}')
+    if ids[2]: line[2] = min(ids[2])
+    return line, notes
+
+
+def stats_rows(r, game, line, template=None):
+    """({tier: bytearray(123)}, notes): a sheet row's stats rows for the tiers of line ({tier: class id}),
+    character byte 0 (the caller's). Kept within the disc: learned spell levels it defines (others dropped),
+    its element-bonus rows (the nearest), its names (others left 0); template ({tier: row} or one row) keeps the
+    bytes the sheet has no column for (+0x66, +0x6B..+0x72). Curves as the sheet's silent levelling: unpromoted from
+    the base, promoted from its level 10 plus the bonus, Innovator from the promoted level 20 plus the bonus."""
+    notes = []
+    curves = {}
+    for si, s in enumerate(STATS):
+        cv = []
+        for tier, (t, label, mark) in enumerate(TIERS):
+            figs = [number(r.get(f'{t}-{s}Curve{b + 1}', '')) for b in range(6)]
+            if tier == 0: start = number(r.get(f'{s} (Base)'))
+            else:
+                bonus = number(r.get(f'{s} {mark}'))
+                start = None if bonus is None else cv[tier - 1][2 if tier == 1 else 4] + bonus
+            if start is None or any(f is None for f in figs):
+                if tier in line: raise ValueError(f'{r["Characters"]}: {s} {label} has no base/bonus or figures')
+                break
+            pts = [int(start)]
+            for b, f in enumerate(figs):
+                k = gain(tier > 0, b, f)
+                if k is None: raise ValueError(f'{r["Characters"]}: {t}-{s}Curve{b + 1} {f} is not a growth figure')
+                pts.append(pts[-1] + k)
+            if max(pts) > 255: notes.append(f'{s} {label} curve {pts} past 255: capped'); pts = [min(255, p) for p in pts]
+            cv.append(pts)
+        curves[s] = cv
+    table = {i: tuple(game.bonus(i)[:7]) for i in range(BONUS_ROWS)}
+    named = lambda ids, v, what: ids.get(v.lower()) if v and v != '0' else 0
+    out = {}
+    for tier, cls in line.items():
+        t, label, mark = TIERS[tier]
+        tp = template.get(tier, next(iter(template.values()))) if isinstance(template, dict) else template
+        row = bytearray(tp) if tp else bytearray(123)
+        row[1] = cls
+        for si, s in enumerate(STATS):
+            row[2 + 8 * si] = 0 if tier == 0 else int(number(r.get(f'{s} {mark}')) or 0)
+            row[3 + 8 * si:10 + 8 * si] = bytes(curves[s][tier])
+        learns = []
+        for i in range(1, 13):
+            m = LEARN.match(r.get(f'Learns {i} ({label})', '') or '')
+            if not m: continue
+            sp = game.spell_id.get(m[1].lower())
+            if sp is None: notes.append(f'{label}: {m[1]} is no spell of the disc'); continue
+            if int(m[2]) > game.spell_levels[sp]:
+                notes.append(f'{label}: {m[0]} dropped ({m[1]} has {game.spell_levels[sp]} level(s) on the disc)'); continue
+            learns.append((int(m[3]), sp, int(m[2])))
+        if len({sp for _, sp, _ in learns}) > 3: notes.append(f'{label}: more than 3 spells (the record keeps 3)')
+        row[0x2A:0x4E] = bytes(x for e in learns for x in e).ljust(36, b'\0')
+        for w in range(4):
+            for k in range(3):
+                v = r.get(f'Weapon {w + 1} Special {k + 1}', '')
+                a = named(game.ability_id, v, 'special')
+                if a is None: notes.append(f'{label}: special {v} is not on the disc'); a = tp[0x4E + 3 * w + k] if tp else 0
+                row[0x4E + 3 * w + k] = a
+        for off, col in zip(range(0x5A, 0x5F), ('Luck', 'Move', 'Turns', 'HP Regen', 'MP Regen')):
+            row[off] = int(number(r.get(col)) or 0)
+        res = [int(number(r.get(f'{e} Resistance ({label})')) or 0) for e in ELEMENTS]
+        struct.pack_into('>7b', row, 0x5F, *res)
+        row[0x67], row[0x68] = int(number(r.get('Slow %')) or 0), int(number(r.get('Boost %')) or 0)
+        bon = tuple(int(number(r.get(f'{e} Bonus ({label})')) or 0) for e in ELEMENTS)
+        idx = min(table, key=lambda i: (sum(abs(a - b) for a, b in zip(table[i], bon)), i))
+        if tp and table.get(tp[0x69]) == table[idx]: idx = tp[0x69]        # rows repeat: keep the template's
+        if table[idx] != bon: notes.append(f'{label}: element bonuses {bon} are no row of the disc: row {idx} {table[idx]}')
+        row[0x69] = idx
+        mv = {v: k for k, v in MOVES.items()}.get(r.get('Movement Type', ''))
+        if mv is None: notes.append(f'movement type {r.get("Movement Type")} unknown: Normal'); mv = 1
+        row[0x6A] = mv
+        for i in range(4):
+            for col, off in ((f'Weapon #{i + 1}', 0x73), (f'Accessory #{i + 1}', 0x77)):
+                v = r.get(col, '')
+                ty = named(game.type_id, v, 'type')
+                if ty is None: notes.append(f'{col} {v} is not a type of the disc: left out'); ty = 0
+                row[off + i] = ty
+        out[tier] = row
+    return out, sorted(set(notes), key=notes.index)
 
 
 def main():

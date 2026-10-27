@@ -1035,6 +1035,43 @@ class Roster(unittest.TestCase):
                                ('correct', 'Class P1'): 'Bow Master', ('info', 'Initial Class'): '',
                                ('correct', 'Initial Class'): '', ('info', 'U-AttackCurve4'): '', ('info', 'U-AttackCurve5'): ''})
 
+    def test_rows(self):
+        """a sheet row's stats rows within the disc: the line by the engine's promotion, curves by the sheet's
+        silent levelling, spell levels the disc has, its bonus rows, its names"""
+        import roster
+        names = lambda d: {v.lower(): k for k, v in d.items()}
+        bonus = {i: [0] * 8 for i in range(roster.BONUS_ROWS)}; bonus[7] = [0, 2, 0, 0, 0, 0, 0, 0]
+        classes = {0x00: 'Swordsman', 0x05: 'Archer', 0x20: 'Hero', 0x25: 'Sniper', 0x31: 'Gunner', 0x48: 'Champion'}
+        game = type('G', (), dict(classes=classes, spells={1: 'Blaze', 0x0E: 'Sleep'}, spell_levels={1: 4, 0x0E: 1},
+                                  abilities={1: 'Sonic Wave'}, types={11: 'Sword'}, bonus=lambda self, i: bonus[i]))()
+        game.class_ids = {v.lower(): {k} for k, v in classes.items()}
+        game.spell_id, game.ability_id, game.type_id = map(names, (game.spells, game.abilities, game.types))
+        r = {'Characters': 'Max', 'Class UP': 'Swordsman', 'Class P1': 'Hero', 'Class P2': 'Champion', 'Luck': '3',
+             'Move': '5', 'Turns': '1', 'Slow %': '30', 'Boost %': '20', 'Movement Type': 'Normal',
+             'Weapon #1': 'Sword', 'Weapon #2': 'Cane', 'Weapon 1 Special 1': 'Sonic Wave',
+             'Weapon 1 Special 2': 'Pay Attention', 'Learns 1 (Unpromoted)': 'Blaze 1 @ L1',
+             'Learns 2 (Unpromoted)': 'Sleep 2 @ L5', 'Fire Bonus (Unpromoted)': '2', 'Fire Bonus (Promoted)': '3'}
+        for si, s in enumerate(roster.STATS):
+            r[f'{s} (Base)'], r[f'{s} (P)'], r[f'{s} (I)'] = '10', '4', '6'
+            for t in 'UPI':
+                for b in range(6): r[f'{t}-{s}Curve{b + 1}'] = roster.fmt(roster.figure(t != 'U', b, 2))
+        line, notes = roster.class_line(r, game)
+        self.assertEqual((line, notes), ({0: 0x00, 1: 0x20, 2: 0x48}, []))
+        line2, notes2 = roster.class_line(dict(r, **{'Class UP': 'Archer', 'Class P1': 'Gunner'}), game)
+        self.assertEqual(line2, {0: 0x05, 1: 0x25, 2: 0x48}); self.assertIn('promotes to Sniper', notes2[0])
+        rows, notes = roster.stats_rows(r, game, line)
+        u, p, i = rows[0], rows[1], rows[2]
+        self.assertEqual(list(u[3:10]), [10, 12, 14, 16, 18, 20, 22])
+        self.assertEqual(list(p[2:10]), [4, 18, 20, 22, 24, 26, 28, 30])       # U level 10 (14) + 4
+        self.assertEqual(list(i[2:10]), [6, 32, 34, 36, 38, 40, 42, 44])       # P level 20 (26) + 6
+        self.assertEqual((u[1], p[1], i[1]), (0x00, 0x20, 0x48))
+        self.assertEqual(bytes(u[0x2A:0x30]), bytes([1, 1, 1, 0, 0, 0]))       # Sleep 2: the disc has 1 level
+        self.assertEqual((u[0x4E], u[0x4F], u[0x73], u[0x74]), (1, 0, 11, 0))
+        self.assertEqual((u[0x5A], u[0x5B], u[0x67], u[0x68], u[0x6A]), (3, 5, 30, 20, 1))
+        self.assertEqual((u[0x69], p[0x69]), (7, 7))                            # Fire 3: the nearest row, Fire 2
+        for part in ('Sleep 2 @ L5 dropped', 'Pay Attention', 'Weapon #2 Cane', 'are no row of the disc'):
+            self.assertTrue(any(part in n for n in notes), part)
+
 
 if __name__ == '__main__':
     unittest.main()

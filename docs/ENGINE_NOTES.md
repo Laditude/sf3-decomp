@@ -1317,7 +1317,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     They correlate with promoted defence growth (+0.82 / -0.83) and agility growth (-0.72 / +0.68).
   * **+0x69: an index into X013's per-element spell-bonus table 0x06086A40**, 8 bytes per row
     (Earth, Fire, Ice, Spark, Wind, Light, Dark, 0); S3 uses indices 0..48 (Masqurin 3/4/43, Noon
-    13/48). Matched against Chris's roster sheet's element bonuses.
+    13/48). Matched against Chris's roster sheet's element bonuses. (data, 27 Oct 2026) The table has
+    75 rows (0..74): the 60 characters' rows use 64 of indices 0..67, rows 68..74 are uniform (3, 6, 9,
+    12, 20, 30, 15 for every element); from row 75 on is other data. Several rows repeat values.
   * +0x6A: movement type. +0x73..+0x76: weapon types, +0x77..+0x7A: accessory types.
   * (data, 16 Oct 2026) In every S3 and PD row, luck, move, turns (1), HP/MP regen (0), Slow/Boost,
     movement type, weapon types and accessory types are the same in all of a character's tiers;
@@ -1330,6 +1332,9 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   mean the level is missing: Aura's level 4 is range 0, area 4 (everyone, around the caster). Blaze: MP 2/5/8/8, power 8/10/15/40; Heal: MP 3/5/10/20, power 15/15/30/255.
   Levels defined: Dispel 1, Keppyoudo 1, Bombardment 1, Blizzard (0x45) 1, Slow/Confuse 2, Demon
   King 2, Penko 2, Penn 2, Wind Storm 2, Wendigo 2.
+  (data, 27 Oct 2026) A level is defined when its range, MP or power is non-zero; an unused level
+  reads {0, 1, 0, 0} (Sleep's 2-4, Egress's 2-4). That rule gives every one of the 74 spells its
+  level count in Work/roster/spells_s3.csv (tools/randomizer/roster.py Game.spell_levels).
 - (code, read 16 Oct 2026) **Spell levels 3-4 for spells that only had 2** (Chris's level-4 plan):
   * Header byte 3 (Rika's 'IconHidden') selects the damage formula in X013 0x06081AD8: 0 magic
     (0x06081B50: power = record[7 + 4 x level], element byte 2, magic bonus, resistance), 1 breath

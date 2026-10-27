@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (64 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (65 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -202,8 +202,8 @@ files and moved faces equal their re-coloured source; refusals and argument pars
 randomizer, the per-disc tables and the item list, the enemy randomizer (below); the importer's
 checks (frame sets in either naming, a tiny built X8PC with missing animations, an oversized mesh
 and too many attack chunks), auto-fill, path rebasing and checklist; x8view over all 384 S3 party
-sub-models (each parses to its part count, none breaks a limit); roster.py's growth figures and its
-audit of a sheet row against a stats row. A review of the
+sub-models (each parses to its part count, none breaks a limit); roster.py's growth figures, its
+audit of a sheet row against a stats row and the stats rows it builds from one. A review of the
 first commit found 12 issues; each has a fix and a test.
 
 ## Proof on S3 (27 Oct 2026)
@@ -566,3 +566,37 @@ over 30-99 is +69 or +70); a figure is read as the nearest.
 
 First audit (27 Oct 2026): 71 cells to correct (28 characters), 27 to check, 287 infos; every
 mismatch has the same value on S1, S2, S3 and the PD, so none comes from another scenario's row.
+Second (27 Oct, the sheet's columns reordered): 40 to correct (13 characters: base stats, Hedva's
+Earth resistances). New characters whose element values were copied from an original carry its old
+errors (Hedva's resistances and Dark bonus in Tao, Anri, Alef, Oneanera; Uryudo's Dark bonus in
+the SF1/SF2 priests).
+
+### A newcomer's stats rows (S3)
+
+`roster.class_line` and `roster.stats_rows` build a sheet row's stats rows (character byte left to
+the caller), inside what the disc already has, so no list grows:
+- **Class.** The sheet's names as the disc's ids. The engine promotes unpromoted id u to u + 0x20,
+  so the unpromoted class fixes the promoted one (Archer / Gunner becomes Archer / Sniper, noted);
+  a name the disc lacks needs a map to a disc class (Chris: the closest original), else that tier
+  keeps the slot's class. Room for new names: 107 names (0x00-0x6A), 83 used by S3's characters.
+  24 have none: 18 unpromoted ids, the unpromoted classes of S3's promoted joiners and already named
+  for them (Steam Soldier, Werewolf, Trainer, Officer ...), each promoting to that joiner's class;
+  6 first-promotion ids reached only by joining promoted (0x42 Rider, 0x43 Monk, 0x44-0x47 debug
+  placeholders); no second-promotion id. The randomizer itself uses none of them (a character
+  without the slot's tier takes their nearest tier's class). `Work/roster/s3_class_lines.csv`
+  lists the lines (scripts/s3_class_lines.py).
+- **Curves** from the sheet's silent levelling: unpromoted from the base, promoted from unpromoted
+  level 10 plus the bonus, Innovator from promoted level 20 plus the bonus.
+- **Spells:** an entry above the levels the disc defines for its spell is dropped (a level is
+  defined by a range, MP or power: X002's records; an unused level reads {0, 1, 0, 0}). The record
+  keeps 3 spells.
+- **Element bonuses:** the disc's row with the same values (S3: rows 0-74; repeated rows keep the
+  template's index), else the nearest. **Specials, weapon and accessory types:** names the disc
+  has; others are left out. Bytes the sheet has no column for (+0x66, +0x6B..+0x72) come from a
+  template row.
+- Checked by rebuilding the 142 S3 Player rows from the sheet: equal to the disc but for the cells
+  the audit flags, the fourth weapon types and their specials, Garosh's fixed Innovator HP and the
+  7 curve-start quirks, and the promoted joiners: 35 (118 cells) don't reach the game's promoted
+  start from unpromoted level 10 plus their bonus (`Work/roster/paste_promoted_bonuses_3.csv` has
+  the bonuses that do; 4 would be below 0).
+- Not yet in `randomize.py`: a pack newcomer still keeps the slot's rows.
