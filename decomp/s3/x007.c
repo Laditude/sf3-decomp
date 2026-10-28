@@ -75,6 +75,10 @@
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23: a message argument (value, kind) */
 #define x003_export0        CALLF(0x06036800, s32, (s32))
 #define x003_window_new     CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* export 3: (x, y, w, h, 0) */
+#define x003_export8        CALLF(0x06036860, s32, (u32, s32, s32, s32, s32))   /* export 8: (window, x, y, w, h) */
+#define x003_string         CALLF(0x060368C0, s32, (u32, u32, s32, s32))   /* export 16: an ASCII string at (x, y) */
+#define x003_text_at        CALLF(0x060368D8, s32, (s32, u32, s32, s32))   /* export 18: a message at (x, y) */
+#define x003_export28       CALLF(0x06036950, s32, (s32))
 #define x003_text_params_reset CALLF(0x06036908, void, (void))     /* export 22: the message parameters cleared */
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
@@ -2496,4 +2500,81 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
         x007_fn_06058804(sub, act, 1, 0);
     }
     return act[0];
+}
+
+/* an item kind's info window (0x0605D774) for a unit: made when there is none (X003 export 3 (0xFC, 66, 114, 89, 0)
+ * and the icons; still none: 0), else cleared (X003 export 8 (0, 0, 0x82, 89)); one of the player's characters (0-59,
+ * side +0x97 0) gets its class name (message 0x19F + class) and level ("L", 2 digits). When the unit may equip it (X002
+ * export 42): attack, defence, agility, +0x89 and +0x88 (messages 0x9D-0x9F, 0xA2, 0xA0; 3 digits at x 50) and each
+ * one's change with it worn (export 9; the item put in its place for a recompute, then put back). Otherwise a reason
+ * at (10, 44): not equipment (-1), how many are carried (0x95D, argument kind 5) or none (0x95E); else 0x96F when it
+ * could be worn once promoted (class + 32 for the asking), or 0x967. Returns X002 export 42's answer (the promoted
+ * one's when that was asked) */
+ORIG(0x0605B2AC) s32 x007_item_info(s32 unit, s32 kind)
+{
+    u32 *w = (u32 *)0x0605D774;
+    s32 k, e, n, side = 1, a0, d0, g0, s89, s88, old;
+    u8 *r;
+    k = x002_equip_slot(kind);
+    r = x002_record_stub(unit);
+    if (!*w) {
+        *w = x003_window_new(0xFC, 66, 114, 89, 0);
+        x007_icons_load();
+        if (!*w) return 0;
+    } else
+        x003_export8(*w, 0, 0, 0x82, 89);
+    if (unit <= 59 && !r[0x97]) side = 0;
+    if (!side) {
+        x003_text_at(r[0x78] + 0x19F, *w, 2, -4);
+        x003_export28(8);
+        x003_string(0x0605B2A8, *w, 86, -4);
+        x003_number(x002_record_stub(unit)[19], 2, *w, 90, -4);
+    }
+    e = x002_can_equip(unit, kind);
+    x003_style_reset();
+    if (!e) {
+        x003_text_at(0x9D, *w, 8, 14);
+        x003_text_at(0x9E, *w, 8, 29);
+        x003_text_at(0x9F, *w, 8, 44);
+        x003_text_at(0xA2, *w, 8, 59);
+        x003_text_at(0xA0, *w, 8, 74);
+        x003_export28(8);
+        x003_number(r[0x85], 3, *w, 50, 14);
+        x003_number(r[0x86], 3, *w, 50, 29);
+        x003_number(r[0x87], 3, *w, 50, 44);
+        x003_number(r[0x89], 3, *w, 50, 59);
+        x003_number(r[0x88], 3, *w, 50, 74);
+        a0 = r[0x85];
+        d0 = r[0x86];
+        g0 = r[0x87];
+        s89 = r[0x89];
+        s88 = r[0x88];
+        old = *(s16 *)(r + 44 + k * 2);
+        *(s16 *)(r + 44 + k * 2) = kind;
+        x002_recompute(unit);
+        r = x002_record_stub(unit);
+        x007_value_change(*w, r[0x85], a0, 0, 1, 14);
+        x007_value_change(*w, r[0x86], d0, 1, 1, 14);
+        x007_value_change(*w, r[0x87], g0, 2, 1, 14);
+        x007_value_change(*w, r[0x89], s89, 3, 1, 14);
+        x007_value_change(*w, r[0x88], s88, 4, 1, 14);
+        *(s16 *)(r + 44 + k * 2) = old;
+        x002_recompute(unit);
+    } else if (e == -1) {
+        n = x007_item_count(unit, kind);
+        if (n) {
+            x003_msg_arg_set(n, 5);
+            x003_text_at(0x95D, *w, 10, 44);
+        } else
+            x003_text_at(0x95E, *w, 10, 44);
+    } else if (r[0x78] > 31)
+        x003_text_at(0x967, *w, 10, 44);
+    else {
+        r[0x78] += 32;
+        e = x002_can_equip(unit, kind);
+        r[0x78] -= 32;
+        x003_text_at(e ? 0x967 : 0x96F, *w, 10, 44);
+    }
+    x003_style_reset();
+    return e;
 }
