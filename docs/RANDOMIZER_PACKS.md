@@ -116,6 +116,13 @@ Eric/
   - For a monster host, give `"monster": m`, the monster's index as in your notes ("Imperial Knight
     (monster 4)"). The host is then its HUD figure in ENEMY.CHP (28 frames in 4 directions for the
     Imperial Knight), and the small set comes from its map set in ENEMYS.CHP.
+  - For a party host, the frame list can be left to us when the frames carry the pose names of
+    the host's sprite definition (`Walking 1`, `Idle (Field) 1` ...: Synival's names, which the
+    drafts use). `tools/randomizer/setjson.py` derives the order from the host set's own animation
+    scripts, so only the host (character, tier, set) is needed. Max's U sets fit Synbios tier 0;
+    his P1 set uses Walking 1-5, the layout of Synbios's tier 2.
+  - Build each pose once. The small set (12 frames) always takes the full set's frames for its
+    poses, so separate small-set frames are not used.
   - The list must name every frame in the folder exactly once, in the host set's frame-table order.
 
 Which host set goes into which folder, per tier:
