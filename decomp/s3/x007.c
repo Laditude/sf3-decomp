@@ -14,7 +14,9 @@
 #define x005_obj_set_script CALLF(0x0603C93C, s32, (u8 *, u32))    /* export 5 */
 #define x005_export0        CALLF(0x0603C900, s32, (void))
 #define x005_export13       CALLF(0x0603C99C, s32, (u8 *))
+#define X005_CAMERA         (*(u8 **)0x0603CA20)   /* X005's word 0x0603CA20 (+2 an angle) */
 #define x005_export23       CALLF(0x0603CA14, s32, (u8 *))
+#define x005_export31       CALLF(0x0603CA74, s32, (void))
 #define x005_export33       CALLF(0x0603CA8C, s32, (void))
 
 /* X006 (the map, base 0x06043D00) */
@@ -35,6 +37,16 @@
 /* X002 */
 #define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x002_flag_stub      CALLF(0x0602A090, s32, (u32))          /* export 12: an event flag */
+#define x002_flag_set_stub  CALLF(0x0602A09C, s32, (u32))        /* export 13 */
+#define x002_flag_clear_stub CALLF(0x0602A0A8, s32, (u32))       /* export 14 */
+#define x002_members_stub   CALLF(0x0602A0F0, s32, (s32, s16 *)) /* export 20: characters of a kind (3 in the group
+                                                                    and in battle), -1 ended */
+#define x002_scene_files    CALLF(0x0602A00C, s32, (s32))        /* export 1: the current scene's files (99: file
+                                                                    0xE5 to 0x002D0000) */
+#define x002_item_row_stub  CALLF(0x0602A1EC, u8 *, (s32))      /* export 41: an item's 24-byte row */
+#define x002_item_remove    CALLF(0x0602A228, s32, (s32, s32))   /* export 46: a unit's item slot emptied, the rest
+                                                                    moved up */
+#define x002_deal_add       CALLF(0x0602A258, s32, (s32))        /* export 50: an item to the deals (row flag 0x10) */
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))         /* export 37: 2 above class 71, 1 above 31 */
 #define x002_nibble_stub    CALLF(0x0602A0FC, u32, (u32))          /* export 21: a 4-bit field (a character's force at
                                                                       4 x id) */
@@ -47,6 +59,7 @@
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23: a message argument (value, kind) */
 #define x003_export0        CALLF(0x06036800, s32, (s32))
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
+#define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
 #define x003_cmd_link       CALLF(0x06036884, void, (s32, u8 *, s32))   /* export 11: (list, command, priority) */
 #define x003_number         CALLF(0x060368E4, s32, (s32, s32, s32, s32, s32))   /* export 19: (value, digits,
                                                                                     window, x, y) */
@@ -73,7 +86,10 @@
 #define x013_friend_level   CALLF(0x06080084, s32, (s32, s32))     /* export 11: two units' friendship level 0-4 */
 
 /* X011 (base 0x06068000) */
-#define x011_answer         CALLF(0x06068090, s32, (void))         /* export 12: the answer to the question shown (X002
+#define x011_item_pick      CALLF(0x0606806C, s32, (s32, s32, s32))   /* export 9: one of a unit's items picked (its
+                                                                         slot; -1 cancelled) */
+#define x011_answer         CALLF(0x06068090, s32, (void))
+#define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */         /* export 12: the answer to the question shown (X002
                                                                       asks one the same way) */
 
 /* 1ST */
@@ -113,6 +129,9 @@
 #define s1st_gfs_reset      CALLF(0x06010BA8, void, (void))        /* GFS's file handles reset */
 #define s1st_13814          CALLF(0x06013814, s32, (s32))
 #define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
+#define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
+#define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
 
 /* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
 #define OVL88(k)            (0x06088000 + 12 * (k))
@@ -150,6 +169,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
 #define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
 #define x007_unit_obj_create CALLF(0x06054E44, s32, (s32))
 #define x007_statics_place  CALLF(0x0605B67C, s32, (u32, s32))     /* export 2 */
+#define x007_fn_06055178    CALLF(0x06055178, s32, (void))
 
 void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode);
 u8 *x007_event_find(s32 kind, s32 id, s32 dir);
@@ -1360,4 +1380,224 @@ ORIG(0x06059614) s32 x007_command_range(s32 u, const s16 *cmd, s16 *out)
     }
     x006_export6(1);
     return n;
+}
+
+/* export 3: the map's units placed around the leader (GS +0x100): the four words 0x06023AA0 and the unit objects
+ * cleared; unless flag 0x103, the leader's entry (0x0605D798: {leader, -1, x, y, z from GS +28, angle GS +40})
+ * placed (export 2); then the list t from map id 61; a frame; an object of code 0 following the leader's object
+ * (+108; +52 0x80000, +56 0x40000, +93 bit 4, the script 0x0605D778, X005 export 13); X005's angle (0x0603CA20 +2)
+ * GS +0x116 + 0x800 */
+ORIG(0x0605B87C) void x007_map_enter(u32 t)
+{
+    u32 leader = GS[0x100];
+    s16 i, *d = (s16 *)0x0605D798;
+    u8 *o, *m;
+    for (i = 0; i <= 3; i++) ((u32 *)0x06023AA0)[i] = 0;
+    x007_unit_obj_clear();
+    if (!x002_flag_stub(0x103)) {
+        d[0] = leader;
+        d[1] = -1;
+        *(u32 *)(d + 4) = *(u32 *)(GS + 28);
+        *(u32 *)(d + 6) = *(u32 *)(GS + 32);
+        *(u32 *)(d + 8) = *(u32 *)(GS + 36);
+        d[10] = *(s16 *)(GS + 40);
+        x007_statics_place((u32)d, leader);
+    }
+    x007_statics_place(t, 61);
+    s1st_frame_wait(1);
+    o = UNIT_OBJ[leader];
+    m = x005_obj_create(0, *(s32 *)(o + 12), *(s32 *)(o + 16), *(s32 *)(o + 20));
+    *(u8 **)(m + 108) = o;
+    *(s32 *)(m + 52) = 0x80000;
+    *(s32 *)(m + 56) = 0x40000;
+    m[93] |= 16;
+    x005_obj_set_script(m, 0x0605D778);
+    x005_export13(m);
+    *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + 0x800;
+}
+
+/* export 25: the unit an action of unit's is shown on: the monster 0xB5 (+0x78) next to it when it casts spell 66;
+ * for a monster 0xA3 the first monster 0x9E, for a monster 0xBB the first monster 87 (0x80-0xBB); else the unit */
+ORIG(0x060572EC) s32 x007_action_subject(s32 unit, const s16 *cmd)
+{
+    u8 *r = x002_record_stub(unit), *m;
+    s32 res = unit, id, dx, dy;
+    if (cmd[0] == 1 && cmd[1] == 66)
+        for (id = 0x80; id <= 0xBB; id++) {
+            m = x002_record_stub(id);
+            if (m[0x78] != 0xB5) continue;
+            dx = r[0x7C] - m[0x7C];
+            if (dx < 0) dx = m[0x7C] - r[0x7C];
+            dy = r[0x7E] - m[0x7E];
+            if (dy < 0) dy = m[0x7E] - r[0x7E];
+            if (dx + dy == 1) {
+                res = id;
+                break;
+            }
+        }
+    if (unit > 127 && r[0x78] == 0xA3)
+        for (id = 0x80; id <= 0xBB; id++)
+            if (x002_record_stub(id)[0x78] == 0x9E) {
+                res = id;
+                break;
+            }
+    if (unit > 127 && r[0x78] == 0xBB)
+        for (id = 0x80; id <= 0xBB; id++)
+            if (x002_record_stub(id)[0x78] == 87) {
+                res = id;
+                break;
+            }
+    return res;
+}
+
+/* a unit walked along a path of up to 20 cells ({x, y} words, ended by x = -1): its record's cell (+0x7C, +0x7E) and
+ * the cell's height (+0x7D, the attribute map 0x060B6000's high byte) set at each step, its object (when there is
+ * one) moved to the cell's centre and waited for, +96 set on the last step; the step sound runs meanwhile (0x060567EC
+ * to 0x06056898). Then the object settles on the cell (+52 0x100000, +56 0x80000, +98 0 while moving, +96 1, then
+ * +98 1, +96 0). Returns 0 */
+ORIG(0x06059820) s32 x007_unit_walk_path(s32 unit, const s16 *path)
+{
+    u8 *r = x002_record_stub(unit), *o = x007_unit_obj(unit);
+    s32 i, x, y;
+    if (o) o[96] = 0;
+    x007_step_task_start(unit);
+    for (i = 0; i <= 19; i++) {
+        x = *path++;
+        if (x == -1) break;
+        y = *path++;
+        r[0x7C] = x;
+        r[0x7D] = *((const u8 *)0x060B6000 + y * 128 + x * 2);
+        r[0x7E] = y;
+        if (!o) continue;
+        if (*path == -1) o[96] = 1;
+        x005_obj_move_to(o, x * 0x200000 + 0x100000, *(s32 *)(o + 16), y * 0x200000 + 0x100000);
+        x005_obj_wait_move(o);
+    }
+    if (o) {
+        *(s32 *)(o + 52) = 0x100000;
+        *(s32 *)(o + 56) = 0x80000;
+        o[98] = 0;
+        o[96] = 1;
+        x005_obj_move_to(o, r[0x7C] * 0x200000 + 0x100000, *(s32 *)(o + 16), r[0x7E] * 0x200000 + 0x100000);
+        x005_obj_wait_move(o);
+        o[98] = 1;
+        o[96] = 0;
+    }
+    x007_task_6758_remove();
+    return 0;
+}
+
+/* one of a unit's items discarded: picked (X011 export 9; 5 frames; -1 when cancelled); an item with row flag 0x20
+ * (+3) and no price (+0) can't be (message 0x960) and another is picked; with pick_only its slot is returned; else
+ * the question 0x961 (a no picks again), message 0x962 (unit, item), the item taken out (X002 export 46) and put
+ * to the deals (export 50). Returns 0 */
+ORIG(0x0605BBC0) s32 x007_item_discard(s32 unit, s32 pick_only)
+{
+    s32 slot, item, w;
+    for (;;) {
+        slot = x011_item_pick(unit, 0, 0);
+        s1st_frame_wait(5);
+        if (slot == -1) return -1;
+        item = *(s16 *)(x002_record_stub(unit) + 48 + slot * 2) & 0x1FF;
+        if ((x002_item_row_stub(item)[3] & 32) && !*(u16 *)x002_item_row_stub(item)) {
+            x003_msg_arg_set(item, 2);
+            x003_say(0x960, 0xA0, 0x80, 1);
+            continue;
+        }
+        if (pick_only) return slot;
+        s1st_frame_wait(2);
+        x003_msg_arg_set(item, 2);
+        w = x003_msg_width(0x961);
+        x003_msg_arg_set(item, 2);
+        /* the original passes (0x961, 0xA0, 0xA2, w, 12, 0, -2): 0x0605B648 reads only the first */
+        (void)w;
+        if (x007_ask(0x961) == 1) continue;
+        x003_msg_arg_set(unit, 1);
+        x003_msg_arg_set(item, 2);
+        x003_say(0x962, 0xA0, 0x98, 1);
+        x002_item_remove(unit, slot);
+        x002_deal_add(item);
+        return 0;
+    }
+}
+
+/* the map brought back after a combat scene, around unit u: as export 17 up to the battle file's slot 0 (no GFS
+ * reset), X006 export 6 (2), the units' objects (0x06054FCC), the front's statics (0x06055114), 0x06055178, a frame,
+ * the battle file's slot 16 (0), the map object (code 0x4000 at the unit's object, +108 that object), X005's angle
+ * GS +0x116 + 0x400, X005 export 31, 2 frames, a fade in (115, 20), the textures (0x06055888); 0x0605DC88 = u */
+ORIG(0x060568B0) void x007_map_return(s32 u)
+{
+    u8 *o, *m;
+    s1st_13814(-1);
+    x005_export33();
+    x005_export0();
+    x007_sheets_register();
+    x003_export0(0);
+    s1st_load_wait();
+    x006_export0();
+    CALLF(SCENE_HOOK(0), void, (void))();
+    x006_export6(2);
+    x007_unit_objs_create();
+    x007_statics_create();
+    x007_fn_06055178();
+    s1st_frame_wait(1);
+    CALLF(SCENE_HOOK(16), void, (s32))(0);
+    o = x007_unit_obj(u);
+    m = x005_obj_create(0x4000, *(s32 *)(o + 12), *(s32 *)(o + 16), *(s32 *)(o + 20));
+    MAP_OBJ = m;
+    *(s32 *)(m + 52) = 0x100000;
+    *(s32 *)(m + 56) = 0x80000;
+    *(u8 **)(m + 108) = o;
+    m[93] = 16;
+    x005_export23(MAP_OBJ);
+    x005_export13(MAP_OBJ);
+    *(s16 *)(X005_CAMERA + 2) = *(s16 *)(GS + 0x116) + 0x400;
+    x005_export31();
+    s1st_frame_wait(2);
+    s1st_fade_in(115, 20);
+    x007_textures_create();
+    *(s32 *)0x0605DC88 = u;
+}
+
+/* the battle map's menu (X011 export 21) until it is closed (-1) or the battle given up: 0 the members' pages (file
+ * 0x1D3 to the overlay; X002 export 20 mode 3, its export 0 from the first member, then export 1 for each until
+ * export 0 says -1); 1 the battle file's slot 14 (0); 2 file 0x1D2's export 0; any other file 0x1DE (queued and
+ * waited for), its export 9 under flag 0x109 and the scene's files (X002 export 1, 99); unless that was cancelled,
+ * message 0x97E and the overlay's export 5: 999 for a yes, else -1 */
+__attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-bit-tests")))
+ORIG(0x060594CC) s32 x007_map_menu(void)
+{
+    s16 list[16];
+    s32 u, r;
+    for (;;) {
+        switch (x011_map_menu(0)) {
+        case -1:
+            return -1;
+        case 0:
+            s1st_load_file(0x1D3, 0x06088000);
+            if (!x002_members_stub(3, list)) break;
+            u = list[0];
+            while ((u = CALLF(OVL88(0), s32, (s32))(u)) != -1) CALLF(OVL88(1), s32, (s32))(u);
+            break;
+        case 1:
+            CALLF(SCENE_HOOK(14), void, (s32))(0);
+            break;
+        case 2:
+            s1st_load_file(0x1D2, 0x06088000);
+            CALLF(OVL88(0), s32, (void))();
+            break;
+        default:
+            s1st_queue_load(0x1DE, 0x06088000);
+            s1st_load_wait();
+            x002_flag_set_stub(0x109);
+            r = CALLF(OVL88(9), s32, (void))();
+            x002_flag_clear_stub(0x109);
+            x002_scene_files(99);
+            if (r == -1) break;
+            x003_say(0x97E, 0xA0, 0xB0, 1);
+            r = CALLF(OVL88(5), s32, (void))();
+            x003_close_all();
+            return r ? 999 : -1;
+        }
+    }
 }
