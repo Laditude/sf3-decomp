@@ -136,6 +136,8 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
              0x0602A1F8: 2,     # X002 export 42 -> 0x0602BC84 (can_equip(id, kind)): r4, r5
              0x06020DFC: 1,     # 1ST libgcc r4 >> 8 (arithmetic): r4 in and out
+             0x0603C93C: 2,     # X005 export 5 -> 0x0603DBD4 (set_script(obj, script)): r4, r5
+             0x0603CA08: 1,     # X005 export 22 -> 0x0603DCC0 (export 5 with the script 0x060415A8): r4
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1}
 
