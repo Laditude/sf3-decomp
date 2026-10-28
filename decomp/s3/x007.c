@@ -14,6 +14,7 @@
 #define x005_obj_set_script CALLF(0x0603C93C, s32, (u8 *, u32))    /* export 5 */
 #define x005_export0        CALLF(0x0603C900, s32, (void))
 #define x005_export13       CALLF(0x0603C99C, s32, (u8 *))
+#define x005_export22       CALLF(0x0603CA08, s32, (u8 *))
 #define X005_CAMERA         (*(u8 **)0x0603CA20)   /* X005's word 0x0603CA20 (+2 an angle) */
 #define x005_export23       CALLF(0x0603CA14, s32, (u8 *))
 #define x005_export31       CALLF(0x0603CA74, s32, (void))
@@ -134,6 +135,7 @@
 #define s1st_gfs_reset      CALLF(0x06010BA8, void, (void))        /* GFS's file handles reset */
 #define s1st_13814          CALLF(0x06013814, s32, (s32))
 #define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
+#define s1st_137BC          CALLF(0x060137BC, s32, (s32))
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
 #define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
 #define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
@@ -182,9 +184,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 
 /* X007's functions not decompiled yet */
 #define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
-#define x007_unit_obj_create CALLF(0x06054E44, s32, (s32))
 #define x007_statics_place  CALLF(0x0605B67C, s32, (u32, s32))     /* export 2 */
-#define x007_fn_06055178    CALLF(0x06055178, s32, (void))
 
 void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode);
 u8 *x007_event_find(s32 kind, s32 id, s32 dir);
@@ -192,6 +192,8 @@ s32 x007_units_list(s16 *out);
 s32 x007_sprite_cmd_set(s32 list, u8 *c, s32 handle, u32 vram, s32 w, s32 h, u32 src, s32 m, s32 v);
 s32 x007_icon_show(s32 list, s32 k, s32 x, s32 y, s32 slot);
 s32 x007_unit_on_cell(s32 x, s32 y);
+void x007_unit_obj_create(u32 id);
+void x007_map_objects_create(void);
 s32 x007_table_lookup(s32 a, s32 b, const s32 *t);
 
 /* ---- small helpers ---------------------------------------------------------------------------------------------- */
@@ -1554,7 +1556,7 @@ ORIG(0x060568B0) void x007_map_return(s32 u)
     x006_export6(2);
     x007_unit_objs_create();
     x007_statics_create();
-    x007_fn_06055178();
+    x007_map_objects_create();
     s1st_frame_wait(1);
     CALLF(SCENE_HOOK(16), void, (s32))(0);
     o = x007_unit_obj(u);
@@ -1690,4 +1692,77 @@ ORIG(0x060570E4) void x007_entry_reach(s32 k)
     }
     if (!shown) x012_range_clear(0x060B9000);
     x006_export6(1);
+}
+
+/* a unit's object made when it has none (characters 0-59: code id; monsters 128-187: X005 export 39's row for its
+ * monster id + 200; | 0x1000), at its cell's centre, animation 1; a sprite object (+92 1) gets 1ST 0x060137BC (30)
+ * in its instance's +42; movement types (+0x51) 5 and 6 fly (+93 21, +80 0x80000 or 0x40000, +72 a random 0-31),
+ * the others +93 19. The cell's height (+0x7D) is set first; the object (old or new) faces +0x80, +97 cleared */
+ORIG(0x06054E44) void x007_unit_obj_create(u32 id)
+{
+    u8 *r = x002_record_stub(id), **p = 0, *o;
+    s32 code = 0, mt, v;
+    if (id <= 59) {
+        p = &UNIT_OBJ[id];
+        code = id;
+    }
+    if (id - 128 <= 59) {
+        p = &UNIT_OBJ[id];
+        code = x005_monster_sheet(r[0x78]) + 200;
+    }
+    if (!p) return;
+    r[0x7D] = *((const u8 *)0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2);
+    o = *p;
+    if (!o) {
+        o = x005_obj_create(code | 0x1000, (r[0x7C] * 32 + 16) << 16, 0, (r[0x7E] * 32 + 16) << 16);
+        *p = o;
+        if (!o) return;
+        x005_obj_set_anim(o, 1);
+        if (o[92] == 1) *(s16 *)(*(u8 **)(o + 88) + 42) = s1st_137BC(30);
+        mt = r[0x51];
+        if (mt == 5 || mt == 6) {
+            o[93] = 21;
+            *(s32 *)(o + 80) = mt == 5 ? 0x80000 : 0x40000;
+            v = s1st_rand16();
+            *(s32 *)(o + 72) = v % 32;
+        } else
+            o[93] = 19;
+    }
+    *(s16 *)(o + 8) = *(s16 *)(r + 0x80);
+    o[97] = 0;
+}
+
+/* the map objects (0x0605DBC0, 16) made from the event map 0x060B8000: for each cell of kind 3, each of the scene's
+ * events (0x0605E00C) of kind 19 (+0 & 0xFFF) and that cell's id (+2) gets an object of code 0 at the cell's centre
+ * (+92 4; 7 when +8 & 0xF0000 is 0x10000), facing +0 & 0xF000, +6 0x2800 when the event's flag (+4) is set, X005
+ * export 22, its cell (+104, +106), +97 1; the cell's attribute low byte (0x060B6001) cleared, the object kept by
+ * id */
+ORIG(0x06055178) void x007_map_objects_create(void)
+{
+    const u8 *em = (const u8 *)0x060B8000;
+    s32 i, x, y, id, cx, cz = 0x100000;
+    s16 *e;
+    u8 *o;
+    for (i = 0; i <= 15; i++) OBJECTS[i] = 0;
+    for (y = 0; y <= 63; y++, cz += 0x200000) {
+        for (x = 0, cx = 0x100000; x <= 63; x++, cx += 0x200000) {
+            id = *em & 15;
+            if (*em++ >> 4 != 3) continue;
+            for (e = *(s16 **)0x0605E00C; e[0] != -1; e += 6) {
+                if ((e[0] & 0xFFF) != 19 || e[1] != id) continue;
+                o = x005_obj_create(0, cx, 0, cz);
+                if (!o) continue;
+                o[92] = 4;
+                if ((*(u32 *)(e + 4) & 0xF0000) == 0x10000) o[92] = 7;
+                *(s16 *)(o + 8) = e[0] & 0xF000;
+                if (x002_flag_stub(e[2])) *(s16 *)(o + 6) = 0x2800;
+                x005_export22(o);
+                *(s16 *)(o + 104) = *(s32 *)(o + 12) / 0x10000;
+                *(s16 *)(o + 106) = *(s32 *)(o + 20) / 0x10000;
+                o[97] = 1;
+                ((u8 *)0x060B6001)[(y * 64 + x) * 2] = 0;
+                OBJECTS[e[1]] = o;
+            }
+        }
+    }
 }
