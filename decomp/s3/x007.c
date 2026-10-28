@@ -20,6 +20,7 @@
 #define X005_CAMERA         (*(u8 **)0x0603CA20)   /* X005's word 0x0603CA20 (+2 an angle) */
 #define x005_export23       CALLF(0x0603CA14, s32, (u8 *))
 #define x005_export31       CALLF(0x0603CA74, s32, (void))
+#define x005_export26       CALLF(0x0603CA38, s32, (void))
 #define x005_export33       CALLF(0x0603CA8C, s32, (void))
 
 /* X006 (the map, base 0x06043D00) */
@@ -165,6 +166,7 @@
 #define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
 #define s1st_0A6F0          CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
 #define s1st_0A6B8          CALLF(0x0600A6B8, s32, (s32))          /* a length from its square */
+#define s1st_0A6E4          CALLF(0x0600A6E4, s32, (s32))          /* 0x0600A6B8's << 8 */
 #define s1st_15740          CALLF(0x06015740, s32, (u32))          /* a polygon list drawn */
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
 #define s1st_load_cb        CALLF(0x06012238, s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
@@ -213,6 +215,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define TEXT_LAYOUT         ((u32 *)0x0605DC90)    /* their layouts (VRAM addresses) */
 #define ICON_CMDS           ((u8 **)0x0605DCA0)    /* the icons' sprite commands by slot (export 10) */
 #define OBJECTS             ((u8 **)0x0605DBC0)    /* the map objects by number (export 21 spawns them) */
+#define RANGE_MAP           ((const u8 *)0x060B9000)   /* 64 x 64 cells, X012's range marks */
 #define EVENT_MAP           ((const u8 *)0x060B8000)   /* 64 x 64 cells: high nibble the kind, low nibble an id */
 #define UNITS_N             (*(s32 *)0x0605DBB0)   /* the units listed in 0x0605DB14 (signed) */
 #define UNITS               ((s16 *)0x0605DB14)
@@ -2577,4 +2580,107 @@ ORIG(0x0605B2AC) s32 x007_item_info(s32 unit, s32 kind)
     }
     x003_style_reset();
     return e;
+}
+
+/* the controlled unit steered (its object's callback): +52 0x80000, +56 0x30000, the sprite +67 set. The stick
+ * (0x06023AC3 set; 0x06023AC1, 0x06023A90 centred on 128, past 16 either way) gives an angle and scales +52 by its
+ * length / 128; else the pad's bits 12-15 pick one from 0x0605C614 (-1: none, the unit stands). The camera's angle
+ * (0x06023AD0 seen from 0x06023AE0) is added; the cell at x / 0x20000 (sic) and z's cell off the range map (not 1)
+ * marks the unit out of reach. Then the points 16 units ahead and 12 to either side (1ST's matrix helpers): any of
+ * them off the range map blocks, and the turns 0x0605C608 (0x1000, -0x1000, 0x2000, -0x2000) are tried in turn (the
+ * debug pad's 0x10 lets it through). Free: animation 2, a move to the point ahead (X005 export 4), the velocity
+ * (+40, +48) kept along the new angle at its speed. Else: animation 1, no move target, the sprite +67 cleared, the
+ * velocity cleared when out of reach, and when blocked a turn (0x1000 a frame at most) toward the wanted angle. X005
+ * export 26 then. Returns 1 */
+ORIG(0x06054650) s32 x007_unit_steer(u8 *o)
+{
+    s32 v[9], k = 0, ang0 = 0, oor = 0, blocked = 0, x, y, z, ax, ay, cx, cz, d, spd, m1, m2;
+    u8 *si = *(u8 **)(o + 88);
+    s16 ang, cur, *p;
+    y = *(s32 *)(o + 16);
+    x = *(s32 *)(o + 12);
+    z = *(s32 *)(o + 20);
+    *(s32 *)(o + 52) = 0x80000;
+    *(s32 *)(o + 56) = 0x30000;
+    if (si) si[67] = 1;
+    if (*(u8 *)0x06023AC3) {
+        ax = *(u8 *)0x06023AC1 - 128;
+        ay = *(u8 *)0x06023A90 - 128;
+        if ((ax < 0 ? -ax : ax) > 16 || (ay < 0 ? -ay : ay) > 16) {
+            ang = s1st_0A6F0(ay, -ax);
+            *(u32 *)(o + 52) = (u32)(*(s32 *)(o + 52) * s1st_0A6B8(ax * ax + ay * ay)) >> 7;
+            goto steer;
+        }
+    }
+    ang = *(const s32 *)(0x0605C614 + (((u32)PAD >> 10) & 60));
+    if (ang == -1) {
+        blocked = 4;
+        goto stand;
+    }
+steer:
+    ang = s1st_0A6F0(*(s32 *)0x06023AD8 - *(s32 *)0x06023AE8, *(s32 *)0x06023AD0 - *(s32 *)0x06023AE0) + ang;
+    ang0 = ang;
+    cz = CELL_OF(z);
+    cx = (s16)((x < 0 ? x + 0x1FFFF : x) >> 16) >> 1;
+    if (RANGE_MAP[cz * 64 + cx] != 1) oor = 1;
+    for (;;) {
+        blocked = 0;
+        s1st_15676();
+        s1st_055BC(x, y, z);
+        s1st_09ADC(ang);
+        s1st_09BCC(0, 0, -0x100000, v);
+        s1st_09BCC(0xC0000, 0, -0x100000, v + 3);
+        s1st_09BCC(-0xC0000, 0, -0x100000, v + 6);
+        s1st_15650();
+        if (DEBUG_MODE && (PAD & 16)) break;
+        cx = CELL_OF(v[0]);
+        cz = CELL_OF(v[2]);
+        if (RANGE_MAP[cz * 64 + cx] != 1) blocked = 1;
+        cx = CELL_OF(v[3]);
+        cz = CELL_OF(v[5]);
+        if (RANGE_MAP[cz * 64 + cx] != 1) blocked |= 1;
+        cx = CELL_OF(v[6]);
+        cz = CELL_OF(v[8]);
+        if (RANGE_MAP[cz * 64 + cx] != 1) blocked |= 1;
+        if (!blocked) break;
+        d = ((const s16 *)0x0605C608)[k++];
+        ang = ang0 + d;
+        if (!d) break;
+    }
+    if (!blocked) {
+        x005_obj_set_anim(o, 2);
+        x005_obj_move_to(o, v[0], v[1], v[2]);
+        m1 = s1st_0A6AC(*(s32 *)(o + 40), *(s32 *)(o + 40));
+        m2 = s1st_0A6AC(*(s32 *)(o + 48), *(s32 *)(o + 48));
+        spd = s1st_0A6E4(m1 + m2);
+        s1st_15676();
+        s1st_09ADC(ang);
+        s1st_09BCC(0, 0, -spd, v + 3);
+        *(s32 *)(o + 40) = v[3];
+        *(s32 *)(o + 48) = v[5];
+        s1st_15650();
+        x005_export26();
+        return 1;
+    }
+stand:
+    x005_obj_set_anim(o, 1);
+    if (si) si[67] = 0;
+    *(u32 *)(o + 60) = 0x80000000;
+    *(u32 *)(o + 64) = 0x80000000;
+    *(u32 *)(o + 68) = 0x80000000;
+    if (oor) {
+        *(s32 *)(o + 40) = 0;
+        *(s32 *)(o + 44) = 0;
+        *(s32 *)(o + 48) = 0;
+    }
+    if (blocked & 3) {
+        p = (s16 *)(o + 8);
+        cur = *p;
+        d = (s16)((u16)ang0 - (cur - 0x8000));
+        if (d > 0x1000) d = 0x1000;
+        if (d < -0x1000) d = -0x1000;
+        *p = d + cur;
+    }
+    x005_export26();
+    return 1;
 }
