@@ -99,13 +99,19 @@ static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
 #define SHEETS_OTHER        ((u32 *)0x0605D930)    /* the other sprite sheets (16) */
 #define TEXT_HANDLES        ((u32 *)0x0605DCC0)    /* 4 text handles */
 #define OBJECTS             ((u8 **)0x0605DBC0)    /* the map objects by number (export 21 spawns them) */
+#define EVENT_MAP           ((const u8 *)0x060B8000)   /* 64 x 64 cells: high nibble the kind, low nibble an id */
+#define UNITS_N             (*(s32 *)0x0605DBB0)   /* the units listed in 0x0605DB14 (signed) */
+#define UNITS               ((s16 *)0x0605DB14)
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
 
 /* X007's functions not decompiled yet */
 #define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
 #define x007_unit_obj_create CALLF(0x06054E44, s32, (s32))
+#define x007_event_find     CALLF(0x06059CE8, u8 *, (s32, s32, s32))
+#define x007_units_list     CALLF(0x06059998, s32, (s16 *))        /* export 15 */
 #define x007_statics_place  CALLF(0x0605B67C, s32, (u32, s32))     /* export 2 */
-#define x007_units_fade     CALLF(0x06058764, s32, (const s16 *, s32, s32))
+
+void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode);
 
 /* ---- small helpers ---------------------------------------------------------------------------------------------- */
 
@@ -672,7 +678,7 @@ ORIG(0x06056080) s32 x007_particles_draw(u8 *o)
     return 0;
 }
 
-/* units (a list ended by -1) spun out: 0x06058764 (list, count, 1), then each one's object turns (the callback
+/* units (a list ended by -1) spun out: their sprite mode 1 (0x06058764), then each one's object turns (the callback
  * 0x06056070), with +98 bit 1 and +92 bit 6 set and the script 0x0605D5FC; 10 frames, sound 0x213, 20 frames.
  * Returns 0 */
 ORIG(0x06056138) s32 x007_units_spin_out(s16 *list)
@@ -681,7 +687,7 @@ ORIG(0x06056138) s32 x007_units_spin_out(s16 *list)
     s32 n = 0;
     u8 *o;
     for (p = list; *p != -1; p++) n++;
-    x007_units_fade(list, n, 1);
+    x007_units_sprite_mode(list, n, 1);
     for (p = list; *p != -1; p++) {
         o = x007_unit_obj(*p);
         if (o) {
@@ -819,4 +825,127 @@ ORIG(0x060567EC) void x007_step_task_start(s32 id)
     *(s32 *)0x0605DB08 = ((const s16 *)0x0605D720)[r[0x51] & 15];
     if (id == 15 || id == 34) *(s32 *)0x0605DB08 = 0x209;
     s1st_task_add(0x06056758, 0x100);
+}
+
+/* a unit's turn keys: *a its agility (+0x87) + 100 with +0x19 bit 4, + 200 with bit 5; *b +0x8A */
+ORIG(0x06056AC8) void x007_turn_keys(s32 unit, s32 *a, s32 *b)
+{
+    u8 *r = x002_record_stub(unit);
+    s32 v = r[0x87];
+    if (r[25] & 16) v += 100;
+    if (r[25] & 32) v += 200;
+    *a = v;
+    *b = r[0x8A];
+}
+
+/* the event cell (dx, dy) from a record's cell: 1 when it is of kind 3 and its event (0x06059CE8 kind 3 with the cell's
+ * id and k) has its condition (+4, 0x06057248) met */
+ORIG(0x06057284) s32 x007_event_cell_ok(u8 *r, s32 dx, s32 dy, s16 k)
+{
+    s32 v = EVENT_MAP[(r[0x7E] + dy) * 64 + r[0x7C] + dx];
+    u8 *e;
+    if (v >> 4 != 3) return 0;
+    e = x007_event_find(3, v & 15, k);
+    if (!e) return 0;
+    return x007_condition(*(s16 *)(e + 4)) ? 1 : 0;
+}
+
+/* units' sprites (n of a list) set by mode: 0 frame 0x428, 1 frame 0x42C with 0x1798, 2 frame 0x42A (+4, and +28 -1
+ * otherwise) on each one's sprite instance (kind 1, +88) */
+ORIG(0x06058764) void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode)
+{
+    s32 i;
+    u8 *o, *sp;
+    for (i = 0; i < n; i++) {
+        o = x007_unit_obj(*list++);
+        if ((o[92] & 15) != 1) continue;
+        sp = *(u8 **)(o + 88);
+        if (!sp) continue;
+        if (mode == 1) {
+            *(s16 *)(sp + 4) = 0x42C;
+            *(s16 *)(sp + 28) = 0x1798;
+        } else if (mode > 1) {
+            if (mode == 2) {
+                *(s16 *)(sp + 4) = 0x42A;
+                *(s16 *)(sp + 28) = -1;
+            }
+        } else if (mode == 0) {
+            *(s16 *)(sp + 4) = 0x428;
+            *(s16 *)(sp + 28) = -1;
+        }
+    }
+}
+
+/* a unit moved to the end of a turn list (t + 6 the count, t + 8 the ids), unless it is first or last already or
+ * missing */
+ORIG(0x06059790) void x007_turn_list_last(s32 id, u8 *t)
+{
+    s16 n = *(s16 *)(t + 6), *l = (s16 *)(t + 8), i, j;
+    if (n <= 1 || l[0] == id || l[n - 1] == id) return;
+    for (i = 0; i < n; i++)
+        if (l[i] == id) break;
+    if (i == n) return;
+    for (j = i; j < n - 1; j++) l[j] = l[j + 1];
+    l[j] = id;
+}
+
+/* a command of kind 0-4, 92 or 96 */
+ORIG(0x060597F8) s32 x007_command_kind(const s16 *cmd)
+{
+    s16 v = *cmd;
+    return v == 92 || v == 96 || (v >= 0 && v <= 4);
+}
+
+/* any id's object (0-191) freed and its entry cleared */
+ORIG(0x0605B84C) void x007_obj_free(s32 id)
+{
+    u8 *o = x007_unit_obj(id);
+    if (o) {
+        x005_obj_free(o);
+        UNIT_OBJ[id] = 0;
+    }
+}
+
+/* the unit of the list 0x0605DB14 standing on (x, y), or -1 */
+ORIG(0x0605C2E8) s32 x007_unit_on_cell(s32 x, s32 y)
+{
+    s32 i, id;
+    u8 *r;
+    for (i = 0; i < UNITS_N; i++) {
+        id = UNITS[i];
+        r = x002_record_stub(id);
+        if (r[0x7C] == x && r[0x7E] == y) return id;
+    }
+    return -1;
+}
+
+/* a handler from a table of {a, b, flag, value} (999 for any; ended by a = -1): the first entry for (a, b) whose flag
+ * is -1 or clear; 0 when there is none or a or b is -1 */
+ORIG(0x0605C354) s32 x007_table_lookup(s32 a, s32 b, const s32 *t)
+{
+    s32 k1, k2, fl, v;
+    if (a == -1 || b == -1) return 0;
+    for (;;) {
+        k1 = t[0];
+        k2 = t[1];
+        fl = t[2];
+        v = t[3];
+        t += 4;
+        if (k1 == -1) return 0;
+        if (k1 != 999 && k1 != a) continue;
+        if (k2 != 999 && k2 != b) continue;
+        if (fl == -1 || !x002_flag_stub(fl)) return v;
+    }
+}
+
+/* the scene's handler for (a, b) (its table at header word 0x0605E0FC), after the units are listed (export 15 into
+ * 0x0605DB14): called with (a, b), its result returned; 0 when there is none */
+ORIG(0x0605C484) s32 x007_scene_handler(s32 a, s32 b)
+{
+    const s32 *t = *(const s32 **)0x0605E0FC;
+    s32 (*fn)(s32, s32);
+    UNITS_N = x007_units_list(UNITS);
+    fn = (s32 (*)(s32, s32))x007_table_lookup(a, b, t);
+    if (!fn) return 0;
+    return fn(a, b);
 }
