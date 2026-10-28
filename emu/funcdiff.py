@@ -11,6 +11,9 @@ for functions that read stack slots they never set (the C uses a fixed stand-in 
 --set ADDR=HEX[,ADDR=HEX...]: those bytes written in every grid and random run (before the random ones): values a
 function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded.
 
+--load ADDR=FILE[,...]: a file's bytes written at ADDR before every run (a disc file the stubbed loads would have
+read: X026's FACE32C at 0x06090000; 28 Oct 2026).
+
 --stub ADDR=V[/V...][,ADDR=...]: in the grid and random runs the function at ADDR doesn't run but answers V in r0,
 with several values the next on each call and the last from then on, counted from the first again in every run: a
 menu or a question answered in turn, so that an interactive function gets through a path a fixed answer would loop
@@ -201,6 +204,26 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06080048: 3,     # X013 export 6 -> 0x06086524 (friendship, supports into r6): r4, r5 to 0x06085EC0,
                                 # r6 kept, r7 set at 0x06086540
              0x06016E04: 3,     # 1ST's DMA copy (destination, source, bytes): r4-r6 (r7 set at 0x06016E3A)
+             0x0601700C: 3,     # 1ST's VDP copy queue (source, destination, bytes): r4-r6 (r7 set at 0x06017012)
+             0x0602A138: 1,     # X002 export 26 -> 0x0602A7B4 -> 0x0602A840 (party_resize(n)): r4 (r5 set to r15)
+             0x06036800: 1,     # X003 export 0 -> 0x06036A70: r4 (kept in r9; r4, r5 set for its callees)
+             0x060704E0: 0,     # X022 export 104 -> 0x06074358 (portraits_close_all): no register (r4 set for
+                                # 1ST's task remove)
+             0x0607048C: 0,     # X022 export 97 -> 0x06072CA8 (portraits_reset): no register (r4-r7 set first)
+             0x0602A120: 1,     # X002 export 24 -> 0x0602A730 (reserve_leave(id)): r4
+             0x0602A21C: 2,     # X002 export 45 -> 0x0602BE80 (equip(unit, slot)): r4, r5
+             0x0602A318: 1,     # X002 export 66 -> 0x0602BE40 (equip_slot(item)): r4
+             0x0602A36C: 1,     # X002 export 73 -> 0x0602C2F8 (depot_add(item)): r4
+             0x0602A378: 2,     # X002 export 74 -> 0x0602C32C (depot_count(item, mode)): r4, r5
+             0x0602A384: 1,     # X002 export 75 -> 0x0602C38C (depot_take(item)): r4
+             0x060680A8: 2,     # X021 export 14 -> 0x060699A8 (question(mode, pos)): r4, r5
+             0x060680C0: 3,     # X021 export 16 -> 0x060680E4 (icon_menu(m, sel, cb)): r4-r6
+             0x060680CC: 1,     # X021 export 17 -> 0x06068B00 (menu_open(m)): r4
+             0x060369D4: 0,     # X003 export 39 -> 0x06037698 (the message windows closed): no register
+             0x06054584: 0,     # X008 export 11 -> 0x0605A5D8 (icons_load): no register (r4, r5 set first)
+             0x06054590: 0,     # X008 export 12 -> 0x0605A5A8 (icons_free): no register
+             0x060545D8: 2,     # X008 export 18 -> 0x0605A454 (char_count_item(id, item)): r4, r5
+             0x06088048: 0,     # X017 export 6 -> 0x0608D5C8 (the portrait table cleared): no register
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
@@ -256,6 +279,7 @@ class Runner:
         self.regs = (list(self.c.r), self.c.pc, self.c.pr, self.c.sr, self.c.gbr, self.c.vbr, self.c.mach, self.c.macl)
         self.pokes = []                          # (address, byte) written after every restore (--random)
         self.fixed = []                          # (address, byte) written before those (--set)
+        self.loads = []                          # (address, bytes) written before every run (--load)
         self.stack_fill = None                   # --stack-fill: a 16-bit word repeated over the stack window
         self.resets = []                         # --stub: each answer sequence's count, back to 0 for every run
         self.steps = 2_000_000                   # --steps: the first run's limit (pair retries with ten times it)
@@ -285,6 +309,7 @@ class Runner:
         c = self.c
         for r, s in zip(c.regions, self.snap): r.b[:] = s
         c.sparse = dict(self.sparse)
+        for a, d in self.loads: c.write_bytes(a, d)
         for a, v in self.fixed + self.pokes: c.wb(a, v)
         c.r[:], c.pc, c.pr, c.sr, c.gbr, c.vbr, c.mach, c.macl = list(self.regs[0]), *self.regs[1:]
         c.steps = 0
@@ -344,8 +369,8 @@ class Runner:
         for addr, n, v in writes:                 # RAM: the final bytes (store order is the compiler's business);
             if any(lo <= addr < hi for lo, hi in RAM):            # anything else (hardware) in order
                 for k in range(n): mem[addr + k] = (v >> (8 * (n - 1 - k))) & 0xFF
-            else:
-                io.append((addr, n, v))
+            else:                                 # a stack address written to hardware counts as equal, as in calls
+                io.append((addr, n, stack(v)))   # (X026's icon buffer in its frame as a DMA source, 28 Oct 2026)
         return r0, (mem, io), calls
 
 
@@ -398,6 +423,7 @@ def main():
     ap.add_argument('--steps', type=int, default=2_000_000, help='the first run step limit (grid and random runs)')
     ap.add_argument('--per-frame', default='', help='ADDR=HEX[/HEX...][,...]: written at each frame wait in turn')
     ap.add_argument('--stack-fill', type=lambda x: int(x, 16), help='a 16-bit word (hex) repeated over the stack window')
+    ap.add_argument('--load', default='', help='ADDR=FILE[,...]: a file written at ADDR before every run')
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
@@ -427,6 +453,9 @@ def main():
     for item in filter(None, a.set.split(',')):          # ADDR=HEX: fixed bytes in the grid and random runs
         at, hx = item.split('=')
         R.fixed += [(int(at, 16) + i, b) for i, b in enumerate(bytes.fromhex(hx))]
+    for item in filter(None, a.load.split(',')):         # ADDR=FILE: a file the stubbed loads would have read
+        at, path = item.split('=', 1)
+        R.loads.append((int(at, 16), open(path, 'rb').read()))
     for item in filter(None, a.stub.split(',')):         # ADDR=V/V/...: answers in turn
         at, vs = item.split('=')
         R.stub(int(at, 16), [int(v, 0) for v in vs.split('/')])

@@ -1542,6 +1542,12 @@ ORIG(0x0606B040) s32 x011_item_menu(void)
     return r;
 }
 
+/* the question at its usual place (a copy of export 12 at the end of export 11's slot; nothing refers to it) */
+ORIG(0x0606B120) s32 x011_answer0(void)
+{
+    return x011_question(0, 0);
+}
+
 /* export 12: the yes/no question at its usual place (0x0606B15C (0, 0)) */
 ORIG(0x0606B134) s32 x011_answer(void)
 {

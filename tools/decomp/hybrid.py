@@ -35,8 +35,9 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
              0x0609D800: (0x026F7000, 0x026F7800),     # X015
              0x06070000: (0x026F7800, 0x026FA000),     # X012 (X022 shares the base: give it --ovl)
              0x06054500: (0x026FA000, 0x026FC000),     # X007 (X008 shares the base: give it --ovl)
-             0x06068000: (0x026FC000, 0x026FD000),     # X011 (X021 shares the base: give it --ovl)
-             0x06088000: (0x026FD000, 0x026FF000)}     # X017 (X014, X018, X032, X035 share the base: give them --ovl)
+             0x06068000: (0x026FC000, 0x026FD000),     # X011 (X021 shares the base: --ovl 026FF000, up to 0x02700000)
+             0x06088000: (0x026FD000, 0x026FF000),     # X017 (X014, X018, X032, X035 share the base: give them --ovl)
+             0x06078000: (0x02700000, 0x02702000)}     # X026 (X023, X025, X027, X033, X044 share the base: --ovl)
 
 
 def stub(at, target):
