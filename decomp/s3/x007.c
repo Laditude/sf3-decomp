@@ -144,6 +144,7 @@
 #define s1st_13814          CALLF(0x06013814, s32, (s32))
 #define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
 #define s1st_137BC          CALLF(0x060137BC, s32, (s32))
+#define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b */
 #define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* (an angle) */
 #define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
 #define s1st_0A6F0          CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
@@ -2165,4 +2166,65 @@ ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
         }
     }
     return 0;
+}
+
+/* the turn order built into GS +44 (s16, -1 ended; GS +42, the current turn, 0): each character on the field (+0x99)
+ * with HP and each monster with HP gets as many entries as its turns (0x06056AC8's b), keyed by its value a, halved
+ * for each further one; each key then gets (rand % key + rand % key) / 20 added; id 60 is added with key 0 and the
+ * list sorted by key, highest first (a bubble sort that stops when nothing moves). Returns the count, 60's entry
+ * counted */
+ORIG(0x06056B18) s32 x007_turn_order(void)
+{
+    struct { s16 id, key; } e[100];
+    s32 a, b, n = 0, id, j, i, v1, v2, k, m1, m2, sw, left;
+    s16 t;
+    u8 *r;
+    for (id = 0; id <= 59; id++) {
+        r = x002_record_stub(id);
+        if (*(s16 *)(r + 0x82) <= 0 || !r[0x99]) continue;
+        x007_turn_keys(id, &a, &b);
+        for (j = 0; j < b; j++) {
+            e[n].id = id;
+            e[n++].key = a;
+            a /= 2;
+        }
+    }
+    for (id = 0x80; id <= 0xBB; id++) {
+        r = x002_record_stub(id);
+        if (*(s16 *)(r + 0x82) <= 0) continue;
+        x007_turn_keys(id, &a, &b);
+        for (j = 0; j < b; j++) {
+            e[n].id = id;
+            e[n++].key = a;
+            a /= 2;
+        }
+    }
+    for (i = 0; i < n; i++) {
+        k = e[i].key;
+        v1 = s1st_rand16();
+        v2 = s1st_rand16();
+        m1 = v1 - s1st_div(v1, k) * k;
+        m2 = v2 - s1st_div(v2, k) * k;
+        e[i].key += (m1 + m2) / 20;
+    }
+    e[n].id = 60;
+    e[n++].key = 0;
+    for (left = n - 2; left > 0; left--) {
+        sw = 0;
+        for (j = n - 1; j > 0; j--)
+            if (e[j].key > e[j - 1].key) {
+                t = e[j].id;
+                e[j].id = e[j - 1].id;
+                e[j - 1].id = t;
+                t = e[j].key;
+                e[j].key = e[j - 1].key;
+                e[j - 1].key = t;
+                sw++;
+            }
+        if (!sw) break;
+    }
+    for (i = 0; i < n; i++) *(s16 *)(GS + 44 + i * 2) = e[i].id;
+    *(s16 *)(GS + 44 + n * 2) = -1;
+    *(s16 *)(GS + 42) = 0;
+    return n;
 }
