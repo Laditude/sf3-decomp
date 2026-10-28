@@ -1061,6 +1061,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   party sets (seen from the back; S and N facings not checked). Monster sets are cut out of their
   regions as one-entry sets (`chpenc.extract`); a party newcomer's X8PC sub-models at another
   stride (0x2D000 in Julian's file, 0x49000 for a centaur in Gracia's) play in combat.
+- (code + Beetle, 28 Oct 2026; `tools/randomizer/packart.py` tier_filters) **A set entry's byte +0x0A is a
+  class-tier filter.** X005 0x0603D194, called for each entry of a sheet X005 export 9 registers, skips a
+  character's entry (id 0-59) whose byte is neither 0 nor the character's class tier (X002 export 37: 2
+  above class 71, 1 above 31): no slot, no relocation of its tables, so the unit draws nothing. A match
+  takes the id's slot (0x06042AF0[id], reused when set), so a later entry overwrites an earlier one. S3's
+  party rows: tier 0 sets 0 (two are 1), tier 1 sets 0 or 1, tier 2 sets 2 or 0. Sheets hold one character
+  at several tiers in 9 cases (XFEDEND.CHR character 29: 0, 1, 2). A set moved to another tier keeps the
+  byte of the set it replaces: Max's P1 set built on Synbios's tier-2 set (2) in Julian's tier-1 row left
+  Julian invisible on battle 301's map (the set loaded at 0x0028D310 with its file offsets unrelocated,
+  no VDP1 command for the unit).
 
 - (verified) **Dialogue faces beyond 300** (SF3X build 31, `cart/faces.c`): X022 reads its face table
   (0x060765B0, 300 x 12 bytes) through four literals (0x06073D60, 0x06074C30, 0x06074CB4,

@@ -651,6 +651,18 @@ class X8Models(unittest.TestCase):
         self.assertEqual(no_item, {47, 49})
 
 
+def write_png(path, w, h, px):
+    """15-bit pixels (bit 15 opaque) as an RGBA PNG"""
+    import zlib
+    rows = b''.join(b'\0' + b''.join(bytes(((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3,
+                                           255 if v & 0x8000 else 0)) for v in px[y * w:(y + 1) * w])
+                    for y in range(h))
+    ch = lambda k, b: struct.pack('>I', len(b)) + k + b + struct.pack('>I', zlib.crc32(k + b) & 0xFFFFFFFF)
+    with open(path, 'wb') as f:
+        f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+                + ch(b'IDAT', zlib.compress(rows)) + ch(b'IEND', b''))
+
+
 @unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
 class PackArt(unittest.TestCase):
     """packart.py: a pack's combat models in a slot's model file"""
@@ -688,17 +700,9 @@ class PackArt(unittest.TestCase):
 
     def test_sprites_round_trip(self):
         """Julian's own tier-0 frames as a pack (set.json: his sets, frame-table order) come back out of his rows"""
-        import packart, cast, chpset, chpenc, zlib
+        import packart, cast, chpset, chpenc
         d = disc(); t = cast.Tables(d); mod = s3_swap.Mod(d)
         pack = tempfile.mkdtemp(prefix='pack_')
-        def png(path, w, h, px):
-            rows = b''.join(b'\0' + b''.join(bytes(((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3,
-                                                       255 if v & 0x8000 else 0)) for v in px[y * w:(y + 1) * w])
-                            for y in range(h))
-            ch = lambda k, b: struct.pack('>I', len(b)) + k + b + struct.pack('>I', zlib.crc32(k + b) & 0xFFFFFFFF)
-            with open(path, 'wb') as f:
-                f.write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
-                        + ch(b'IDAT', zlib.compress(rows)) + ch(b'IEND', b''))
         # as drawn: 0x7FFF is VDP1's end code (the rest of the line isn't drawn); a PNG frame has none
         frames_of = lambda st: [[0 if v == 0x7FFF else v for v in chpset.decode(st, o)[0][:chpset.entries(st)[0]['w'] * chpset.entries(st)[0]['h']]]
                                 for o in chpset.offsets(st, chpset.entries(st)[0]['ft'])]
@@ -710,7 +714,7 @@ class PackArt(unittest.TestCase):
             e = chpset.entries(sets[1])[0]
             folder = os.path.join(pack, 'U', 'sprites', key); os.makedirs(folder)
             names = [f'Walking {i + 1}_SSE' for i in range(len(orig[kind][1]))]
-            for nm, px in zip(names, orig[kind][1]): png(os.path.join(folder, nm + '.png'), e['w'], e['h'], px)
+            for nm, px in zip(names, orig[kind][1]): write_png(os.path.join(folder, nm + '.png'), e['w'], e['h'], px)
             with open(os.path.join(folder, 'set.json'), 'w', encoding='utf-8') as f:
                 json.dump({'host': {'disc': 'S3', 'kind': 'party', 'character': 7, 'tier': 0, 'set': key}, 'frames': names}, f)
         packart.put_sprites(d, t, mod, 7, pack, dict(charspec.default_meta(), stages=['U']))
@@ -722,6 +726,43 @@ class PackArt(unittest.TestCase):
                 st = data[row[2 + 2 * k] * 0x800:][:row[3 + 2 * k] * 16]
                 self.assertEqual(frames_of(st), orig[kind][k], f'{kind} variant {k}')
                 self.assertEqual(chpset.entries(st)[0]['id'], 7)
+
+    def test_tier_filters(self):
+        """a set built on a host of another tier keeps the slot's class-tier filter (entry +0x0A): X005 registers
+        a character's set only when it is 0 or the class tier, and Max's P1 set on Synbios's tier-2 host never
+        showed in Julian's (tier 1) slot (28 Oct 2026)"""
+        import packart, cast, chpset
+        d = disc(); t = cast.Tables(d)
+        name, fmt, rows = t.sprite['P'][0]
+        f, o, s = t.row_sets(name, fmt, rows[0])[5]                  # Synbios's tier-2 battle figure
+        host = d.read(f)[o:o + s]; e = chpset.entries(host)[0]
+        self.assertEqual(host[e['at'] + 0x0A], 2)
+        pack = tempfile.mkdtemp(prefix='pack_')
+        folder = os.path.join(pack, 'P1', 'sprites', 'battle'); os.makedirs(folder)
+        offs = chpset.offsets(host, e['ft'])
+        names = [f'Walking {i + 1}_SSE' for i in range(len(offs))]
+        for nm, fo in zip(names, offs):
+            px = [0 if v == 0x7FFF else v for v in chpset.decode(host, fo)[0][:e['w'] * e['h']]]
+            write_png(os.path.join(folder, nm + '.png'), e['w'], e['h'], px)
+        with open(os.path.join(folder, 'set.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'host': {'disc': 'S3', 'kind': 'party', 'character': 0, 'tier': 2, 'set': 'battle'}, 'frames': names}, fh)
+        meta = dict(charspec.default_meta(), stages=['P1'])          # every tier shows the P1 art
+        for tier in range(3):
+            self.assertEqual(packart.tier_filters(d, t, 'P', tier, 7), (tier, tier))   # Julian's own sets
+            built = packart.build_sets(d, t, pack, meta, 'P', tier, 7)
+            self.assertEqual([st[chpset.entries(st)[0]['at'] + 0x0A] for st in built], [tier, tier], f'tier {tier}')
+
+    def test_sheet_keeps_tier_filter(self):
+        """sheet sets written over others keep the old ones' class-tier filters, one character listed at two
+        tiers included (XASBRK3.CHR has character 14 with filters 0 and 1)"""
+        import cast, sets as spritesets
+        d = disc(); t = cast.Tables(d)
+        name, fmt, rows = t.sprite['P'][0]
+        cut = lambda c, k: (lambda f, o, s: spritesets.cut(d.read(f)[o:o + s]))(*t.row_sets(name, fmt, rows[c])[k])
+        old0, old1, new = cut(7, 0), cut(7, 2), cut(0, 4)            # Julian's tier-0 and tier-1 map sets, Synbios's tier 2
+        self.assertEqual([s['entry'][0x0A] for s in (old0, old1, new)], [0, 1, 2])
+        out, failed = s3_enemies.overwrite_sets(spritesets.compose([(7, old0), (7, old1)]), {7: new})
+        self.assertEqual((failed, out[0x0A], out[0x18 + 0x0A]), (set(), 0, 1))
 
 
 @unittest.skipUnless(HAVE_DISC, 'needs the S3 image')

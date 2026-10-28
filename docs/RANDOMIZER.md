@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (66 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (68 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -509,6 +509,13 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
     CBx file is rewritten with its six sets a sector apart (the slot's own where the pack has none)
     and every row of the slot points at them; `cast.sheet_sets` then puts the new sets on every room,
     cutscene and battle sheet that shows the slot.
+  - Each new set keeps the class-tier filter (entry byte +0x0A) of the set it replaces: the slot's own
+    at that tier (`tier_filters`), and on a sheet the old set's (`s3_enemies.overwrite_sets`). X005
+    registers a character's set only when the byte is 0 or the character's class tier, so a host of
+    another tier left the unit invisible: Max's P1 set on Synbios's tier-2 host (byte 2) in Julian's
+    tier-1 slot (28 Oct; the first test was misread, the unit seen was Donhort). With the slot's
+    byte, Beetle draws Max on battle 301's map from a cold boot (VDP1's command for the unit uses
+    his frame: `Work/runs/max_sprite_test/max_in_julian_fixed_proof.png`).
   - A host may be a monster (S3; `"kind": "monster", "monster": m`): its HUD figure (ENEMY.CHP,
     X007 table 0x0605CCE0 by sprite index) plays the full set and its map set (ENEMYS.CHP, 0x0605CFE0)
     the small one, cut out of their regions as one-entry sets (`chpenc.extract`). Both have the

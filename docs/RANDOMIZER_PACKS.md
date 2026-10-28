@@ -121,6 +121,8 @@ Eric/
     drafts use). `tools/randomizer/setjson.py` derives the order from the host set's own animation
     scripts, so only the host (character, tier, set) is needed. Max's U sets fit Synbios tier 0;
     his P1 set uses Walking 1-5, the layout of Synbios's tier 2.
+  - A host of any tier works for any stage: the converter gives each set the tier marker of the
+    slot it goes into (a set keeping its host's marker doesn't show at another tier).
   - Build each pose once. The small set (12 frames) always takes the full set's frames for its
     poses, so separate small-set frames are not used.
   - The list must name every frame in the folder exactly once, in the host set's frame-table order.
