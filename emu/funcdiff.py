@@ -139,6 +139,7 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0603C93C: 2,     # X005 export 5 -> 0x0603DBD4 (set_script(obj, script)): r4, r5
              0x0603CA08: 1,     # X005 export 22 -> 0x0603DCC0 (export 5 with the script 0x060415A8): r4
              0x06080024: 2,     # X013 export 3 -> 0x0608648C (support_partners(unit, out)): r4, r5
+             0x0603C984: 0,     # X005 export 11 -> 0x0603D8E0 (obj_alloc: a free slot of 80): no register
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1}
 

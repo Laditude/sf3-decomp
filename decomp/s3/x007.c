@@ -49,6 +49,7 @@
 #define x002_scene_files    CALLF(0x0602A00C, s32, (s32))        /* export 1: the current scene's files (99: file
                                                                     0xE5 to 0x002D0000) */
 #define x002_item_row_stub  CALLF(0x0602A1EC, u8 *, (s32))      /* export 41: an item's 24-byte row */
+#define x002_recompute      CALLF(0x0602A1B0, void, (s32))       /* export 36: a unit's current stats recomputed */
 #define x002_give_item      CALLF(0x0602A204, s32, (s32, s32))   /* export 43: an item into the first free slot (its
                                                                     slot) */
 #define x002_item_remove    CALLF(0x0602A228, s32, (s32, s32))   /* export 46: a unit's item slot emptied, the rest
@@ -65,6 +66,8 @@
 #define x003_close_all      CALLF(0x060369D4, void, (void))        /* export 39: the open message windows closed */
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23: a message argument (value, kind) */
 #define x003_export0        CALLF(0x06036800, s32, (s32))
+#define x003_window_new     CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* export 3: (x, y, w, h, 0) */
+#define x003_text_params_reset CALLF(0x06036908, void, (void))     /* export 22: the message parameters cleared */
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */
@@ -98,7 +101,9 @@
 #define x011_item_pick      CALLF(0x0606806C, s32, (s32, s32, s32))   /* export 9: one of a unit's items picked (its
                                                                          slot; -1 cancelled) */
 #define x011_answer         CALLF(0x06068090, s32, (void))
-#define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */         /* export 12: the answer to the question shown (X002
+#define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */
+#define x011_export19       CALLF(0x060680E4, s32, (s32, s32))
+#define x011_export20       CALLF(0x060680F0, s32, (s32))         /* export 12: the answer to the question shown (X002
                                                                       asks one the same way) */
 
 /* 1ST */
@@ -189,7 +194,6 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
 
 /* X007's functions not decompiled yet */
-#define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
 
 void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode);
 u8 *x007_event_find(s32 kind, s32 id, s32 dir);
@@ -199,6 +203,7 @@ s32 x007_icon_show(s32 list, s32 k, s32 x, s32 y, s32 slot);
 s32 x007_unit_on_cell(s32 x, s32 y);
 void x007_unit_obj_create(u32 id);
 void x007_statics_place(u32 list, s32 id);
+void x007_unit_appear(s32 id);
 void x007_map_objects_create(void);
 s32 x007_table_lookup(s32 a, s32 b, const s32 *t);
 
@@ -357,10 +362,10 @@ ORIG(0x06056070) void x007_spin_callback(u8 *o)
 
 /* ---- map objects ----------------------------------------------------------------------------------------------- */
 
-/* export 22: map objects spawned (export 21) for a list of ids ended by -1; returns -1 */
+/* export 22: units appearing (export 21) for a list of ids ended by -1; returns -1 */
 ORIG(0x060565F8) s32 x007_objects_spawn(const s16 *list)
 {
-    for (; *list != -1; list++) x007_object_spawn(*list);
+    for (; *list != -1; list++) x007_unit_appear(*list);
     return -1;
 }
 
@@ -1959,4 +1964,137 @@ ORIG(0x0605BA10) s32 x007_item_give(s32 a, s32 slot, s32 b)
     x007_item_equip(b, it, sb);
     x007_item_equip(a, bk, sa);
     return 0;
+}
+
+/* export 21: a unit appearing: its object (none: nothing) put on its cell's centre at scale 0 (move target x, z
+ * 0x80000000, +44 0, +92 cleared for the while), followed by the map object (0x0605DC8C +108); a frame; a ground
+ * object (export 14) from the map object comes down to it (X005 export 22; +52 0x200000, +56 0x100000) and both
+ * moves are waited for; then over 3 frames the unit grows by 0x1000 and turns by 0x2000 a frame while the ground
+ * object halves, which is freed; sound 0x22F; 13 more frames of growing and turning; +44 -0xA0000; message 0x97C
+ * (the unit) */
+ORIG(0x060563DC) void x007_unit_appear(s32 id)
+{
+    u8 *o = x007_unit_obj(id), *r, *g;
+    s32 i, f;
+    if (!o) return;
+    r = x002_record_stub(id);
+    *(s32 *)(o + 12) = r[0x7C] * 0x200000 + 0x100000;
+    *(s32 *)(o + 20) = r[0x7E] * 0x200000 + 0x100000;
+    *(u32 *)(o + 60) = 0x80000000;
+    *(u32 *)(o + 68) = 0x80000000;
+    *(s32 *)(o + 44) = 0;
+    f = o[92];
+    o[92] = 0;
+    *(s32 *)(o + 28) = 0;
+    *(s32 *)(o + 32) = 0;
+    *(s32 *)(o + 36) = 0;
+    *(u8 **)(MAP_OBJ + 108) = o;
+    o[92] &= 127;
+    s1st_frame_wait(1);
+    g = x007_ground_obj_create(MAP_OBJ, 1);
+    *(s32 *)(g + 24) = *(s32 *)(o + 24);
+    *(s16 *)(g + 104) = *(s32 *)(MAP_OBJ + 12) / 0x10000;
+    *(s16 *)(g + 106) = *(s32 *)(MAP_OBJ + 20) / 0x10000;
+    x005_export22(g);
+    *(s32 *)(g + 52) = 0x200000;
+    *(s32 *)(g + 56) = 0x100000;
+    g[98] = 0;
+    g[96] = 1;
+    x005_obj_move_to(g, *(s32 *)(o + 12), *(s32 *)(o + 16), *(s32 *)(o + 20));
+    x005_obj_wait_move(g);
+    x005_obj_wait_move(MAP_OBJ);
+    o[92] = f;
+    for (i = 0; i <= 2; i++) {
+        *(s32 *)(o + 28) += 0x1000;
+        *(s32 *)(o + 32) += 0x1000;
+        *(s32 *)(o + 36) += 0x1000;
+        *(s16 *)(o + 8) += 0x2000;
+        *(s32 *)(g + 28) /= 2;
+        *(s32 *)(g + 32) /= 2;
+        *(s32 *)(g + 36) /= 2;
+        s1st_frame_wait(1);
+    }
+    x005_obj_free(g);
+    s1st_sound(0x22F);
+    for (i = 0; i <= 12; i++) {
+        *(s32 *)(o + 28) += 0x1000;
+        *(s32 *)(o + 32) += 0x1000;
+        *(s32 *)(o + 36) += 0x1000;
+        *(s16 *)(o + 8) += 0x2000;
+        s1st_frame_wait(1);
+    }
+    *(s32 *)(o + 44) = -0xA0000;
+    x003_text_params_reset();
+    x003_msg_arg_set(id, 1);
+    x003_say(0x97C, 0xA0, 0x90, 1);
+}
+
+/* the equip screen for a unit (the overlay's exports 0-3 at 0x06088000, its window 0x0605D7C8 (0xC5, 66, 0xE0, 89)
+ * made when there is none; no window: 0), after X011 export 20 (0) and the load queue: export 0 picks a place (-1
+ * closes; an odd answer k sets *out to 1 and returns k / 2); a place whose worn item is cursed or fixed (row +3 flag 1
+ * or 8) plays sound 0x202; else export 3, then export 1 picks one of the unit's items (-1: export 2 and back), export
+ * 2: the item word 0xFF takes off what is worn there (into the bag, X002 export 36), any other is put on (X002 export
+ * 45; a cursed one: sound 0x104, +0xA6, message 0x96D). Then the window closed, the icons' texts freed (export 12) and
+ * X011 export 19 (unit, 0). Returns 0, or -1 when closed */
+ORIG(0x0605BD00) s32 x007_equip_screen(s32 unit, s32 *out)
+{
+    u32 *w = (u32 *)0x0605D7C8;
+    s32 k, place, sl, it, res, cur;
+    s16 *p;
+    u8 *r;
+    x011_export20(0);
+    s1st_load_wait();
+    if (!*w) {
+        *w = x003_window_new(0xC5, 66, 0xE0, 89, 0);
+        if (!*w) return 0;
+    }
+    x007_icons_load();
+    for (;;) {
+        k = CALLF(OVL88(0), s32, (u32, s32, s32))(*w, unit, 1);
+        if (k == -1) {
+            res = -1;
+            break;
+        }
+        if (k & 1) {
+            *out = 1;
+            res = k / 2;
+            break;
+        }
+        place = k > 1;
+        cur = *(s16 *)(x002_record_stub(unit) + 44 + place * 2) & 0x1FF;
+        if ((x002_item_row_stub(cur)[3] & 1) || (x002_item_row_stub(cur)[3] & 8)) {
+            s1st_sound(0x202);
+            continue;
+        }
+        CALLF(OVL88(3), s32, (s32, s32))(unit, place);
+        sl = CALLF(OVL88(1), s32, (u32, s32, s32, s32))(*w, unit, place, 1);
+        if (sl == -1) {
+            CALLF(OVL88(2), s32, (s32))(unit);
+            continue;
+        }
+        r = x002_record_stub(unit);
+        it = *(s16 *)(r + 48 + sl * 2);
+        CALLF(OVL88(2), s32, (s32))(unit);
+        if (it == 0xFF) {
+            p = (s16 *)(r + 44 + place * 2);
+            x002_give_item(unit, *p);
+            *p = 0;
+            x002_recompute(unit);
+            res = 0;
+            break;
+        }
+        x002_equip(unit, sl);
+        res = 0;
+        if (!(x002_item_row_stub(*(s16 *)(x002_record_stub(unit) + 44 + place * 2) & 0x1FF)[3] & 1)) break;
+        s1st_sound(0x104);
+        x002_record_stub(unit)[0xA6] = 1;
+        x003_msg_arg_set(unit, 1);
+        x003_say(0x96D, 0xA0, 0x98, 1);
+        break;
+    }
+    x003_window_close_se((void *)*w);
+    *w = 0;
+    x007_texts_free();
+    x011_export19(unit, 0);
+    return res;
 }
