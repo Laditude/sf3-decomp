@@ -2188,6 +2188,165 @@ All 88 functions of S3's X002 (0x0602A000; the 82 the disassembler finds and 6 r
   X014 exports 73 / 74 (a unit's model, its file), 80 (a miss message kind), 85 (an effect's animation slot is 38);
   1ST 0x060146C4 (a debug window), 0x0601431C / 0x06014354 (debug value prints), 0x06011F7C (the load-queue flush).
 
+## The battle library, X012 (code, from the decomp, 27 Oct 2026; `decomp/s3/x012.c`)
+
+All 206 of S3's X012 functions (0x06070000; 181 the disassembler finds, 25 reached only by calls) are in
+`decomp/s3/x012.c`: the hybrid runs no original X012 code. Exports by slot: `SCENE_API.md`. What the C showed:
+
+- **Movement costs** (export 0): a Dijkstra over a bucket queue (2,048 buckets by cost at `*0x0607B8E8`, links
+  0x0607BB00 / 0x0607DB00). A straight step onto a cell costs its terrain's cost (0x0607FF10: 64 for every terrain,
+  0xFFFF for terrain 0; the scene's hook 37 can change it per unit) x the height factor for the height difference,
+  >> 13, at least 1. A diagonal costs x 362 / 256, never onto terrain 0, and is tried only next to an open straight
+  neighbour. The factors (0x0607FB00, rebuilt each fill): flat 0x1CCC, so a flat step costs 57 against movement x 64;
+  down d: 8 d^2 + 114 d + 0x1CCC; up d: 16 d^2 + 327 d + 0x1CCC; mode 1 (movement types 5 and 6, record +0x51)
+  2 d^2 + 41 d and 2 d^2 + 352 d. A climb of more than 9 (mode 1: 65) or a drop of more than 17 (mode 1: never)
+  needs attribute flag 0x40 in both the cell and the mover's cell. Blocked cells (0x80) are never entered.
+- **Move range** (exports 52, 65, 6): no movement when the slot has flag 2, or flag 8 while the slot param's event
+  flag is clear (export 65's flags 1), when +0xA9 is set, or for unit 31 in battle 100. The mover's own large-unit
+  cells are unblocked; the cells of every unit its side is hostile to are blocked meanwhile (export 74); the scene's
+  hook 35 runs before and after. 0x0607BAE0 records the last kind made: 2 a unit's range, 0 from a given cell, 1
+  path costs (256 cells of movement, side 9 always blocked, hostiles only with +0x45 bit 0).
+- **Paths** (export 23): walked back from the target to the start through the neighbour whose cost plus the step
+  is the cell's (the lowest; +x, -x, -y, +y, then diagonals). Export 29 cuts a path after 1-3 cells (random(140)
+  below 50 / 90) and then past any cells of terrain 10.
+- **Sides.** The scene's P+0x0C mask for a side lists the sides it is not hostile to; P+0x10 its allies. Hostile
+  (export 69 mode 2, occupancy mode 2): every side but its own, side 3 and the P+0x0C ones. Allied (mode 1): its own
+  and the P+0x10 ones. Export 74 blocks every side but its own and the P+0x0C ones; side 9 always (bit 9 of the mask
+  is cleared), side 3 too. Charm (+0xA4) swaps the modes; Confuse (+0x9F) or berserk (+0xA8) takes every side but 3.
+  Battle 101: unit 0x80's allies leave out side 9.
+- **Reach.** Diamonds by radius 0-3 at 0x0607B97C: 1/5/13/29 squares {dx, dy, the largest height difference}. The
+  range collector (0x06071AEC; exports 13-15) takes the far diamond less the near - 1 one: cells on the map, terrain
+  not 0, within each square's height difference; their occupants by side type (weapons 1, the unit's enemies;
+  spells row byte 0); duplicates removed, the unit itself listed last. Flag 0x135 is set when far is above 1 and a
+  target is a large unit. A heal spell (row byte 1 = 2) lists the wounded first, lowest HP first. The scene's hook
+  29 can answer instead. Export 21 tests one target the same way (a large target is always in reach, at far).
+  **Export 16 is the force members next to the unit** (radius 1, ids up to 0x7F), not weapon targets.
+- **Attack positions** (export 20): the cheapest reachable free cell (export 58) in the target's diamond ring;
+  export 64 the same over a plain |dx| + |dy| ring without the height test. Terrain 10 is never chosen.
+- **Spell areas** (export 18): the level's area byte, row +5 + 4 (level - 1). Areas 1-3 by the shape table
+  0x0607B9D8 (one cell, plus, radius-2 diamond) within each square's height difference of the aimed-at unit's cell;
+  area 4 every unit of that unit's own and allied sides (type 3: every side but 3). The aimed-at unit is listed
+  first. The scene's hook 30 can answer instead.
+- **Large units** (record +0x45): bit 2 a 3 x 3 square, bit 4 5 x 5 (blocking only: the occupancy map, and so
+  targeting, sees one cell), bit 5 the radius-2 diamond.
+- **Castable spells**: the three spell slots at record +0x24; a silenced unit (+0xA1) of side 0 or of class 2-3
+  (+0x44) has none; a level's MP cost is row +6 + 4 (level - 1).
+- **AI.** Bits 4 and 5 of the AI word (+0x74) can't be set: both setters OR the value in and then clear the bit. The
+  AI counter (bits 12-14) restarts at 0 past 5 for kinds 3 and 5, else at 7. A weighted pick (0x060787B8) draws
+  random(240) against row k of the byte table 0x0607BAC4. Badly hurt (0x06074B20): HP below two thirds of max up
+  to level 10, a quarter up to 50, a fifth above. A kill can switch the AI mode (0x06075FD4: the mode's target
+  byte a monster with no HP, its byte 36 bits 2-3 = 1: mode = byte 36 >> 4).
+- **Attack scores** (0x06077048): the score function by difficulty (flag 0x11D +1, 0x11C +2) and class (+0x44; a
+  force member counts as class 2) from the table 0x0607BA04: difficulty 0 by distance, focus, HP share, max HP for
+  classes 0-3; 1 focus, focus, HP share, max HP; 2 and 3 HP share for all. Each scores 16 for a kill, else 1, plus:
+  by distance (576 - 2 dist) / 32 and +1 for the force's leader; focus +2 when the attacker's AI byte 3 names the
+  victim; HP share +1 when the damage leaves at most two thirds of its HP, +1 at a fifth of its max HP or less, +2
+  for the AI byte 3 victim; max HP +1 at a fifth of max HP; then the scene's hook 40. A spell's score (0x060770EC)
+  sums its targets', with the level's power split among them for spells 33, 38-41, 43, 45, 52-55 and 62-65.
+  Levels compared (0x06077CF4) count a promoted force member +10 (tier 1) or +30 (tier 2).
+- **Routes**: a mode's target byte 192-224 is a route of the table's points (count +0xC3E, a stop flag +0xC3A,
+  points +0xC40 + 22 (byte - 192); AI bits 16-17 the next point); 0x0607AB88 steps it, back to the first point at
+  the end unless the stop flag is set, else on to the mode in the order's byte 36.
+- **Regions** (exports 33, 43, 26, 68): kind byte 3 is a triangle, anything else a quad tested as the triangles
+  1-2-4 and 3-2-4; a unit on an edge is inside. Region flags 0x200 + k (group 2: 0x210, 3: 0x250, 4: 0x260).
+  Guests (code-91 slots) aren't counted while flag 0x139 is set. Battle 90 skips the region round once game state
+  +0x11F bit 0 is set. A trigger's condition is a region (low 7 bits): bit 7 clear fires once,
+  bit 7 set holds only while a unit is inside (0x06076740 clears it on leaving); export 40 asks for a bit-7 one.
+- **The AI turn** (export 22, X007 per unit): flag 0x13B cleared. A unit with +0x97 set, triggers and no slot
+  flag 4 first runs its region triggers: any that fired switch its mode (0x060768D0); with none fired yet and
+  trigger 0 set it takes trigger 0's mode (action 1) or, holding a region trigger, the slot's mode byte 15, and
+  approaches that target (export 39); failing, the turn ends (cmd 99, returns 10). A monster counts its turns
+  (record +1): with +0x98 4 and +0x45 bit 0 its first turn is skipped. Then the mode after a kill, the AI points
+  (point 0 the leader's cell, point 1 the slot's chosen target or a cell to wander to) and the strategies of its
+  class (+0x52; force members class 0; slot flags exactly 0x200 class 3) in turn until one acts. A confused unit
+  (+0x9F) with no plan does command 4 with random(5) (+10 with +0x97 set, +5 for +0x0F 2). Confused or charmed
+  units pick their strategy at random instead (up to 3 tries, 7 in 10 the action slots, else healing, refused when
+  the plan targets the leader, the first boss or itself).
+- **Strategies by class** (0x0607BAA4; each 6, a frame's wait before each): 0 the scene's override (hook 19),
+  following its mode's target, the action slots, healing, the scene's hook 33, its order (export 51); 1 the same
+  with healing before the slots; 2 hook 33 before healing and the slots; 3 the slots and healing before hook 33 and
+  following its target.
+- **Action slots** (0x06077EB4): a monster draws up to 6 times from its six slots (+0x54..+0x59) with weights row
+  +0x53 (0x0607BAC4: row 0 even, 40 each; row 1 60/53/45/35/27/20; row 2 84/69/55/25/5/2, of 240; rows 3 and 5 step
+  the AI counter through the slots in order). Slot kinds: 0 the weapon (export 61), 1 magic (export 49 mode 0), 2
+  breath (mode 1), 3 the scene's hook 20, 4 an item (export 35), 5 hook 34; a kind other than the weapon that found
+  nothing isn't tried again that turn. A berserk unit uses only the weapon; a force member under AI plans both the
+  weapon and magic (0x060788A4): of two plans the one that kills (score above 14), both: the weapon; neither: the
+  weapon 5 times in 8.
+- **The target** (0x06079988): the scene's hook 36 may change the scores first. The slot's own choice wins when it
+  is a candidate (flag 4: record +0xAF unless AI bit 5; flag 0x400: +0xAF or the slot param; flag 0x10: the slot
+  param). Otherwise the top score; of ties (with a score up to 14) those the scene's hook 39 ranks lowest, then the
+  nearest by the cost map, then one at random. The strategies record the score: weapon 0x0607BAF8, magic +2, item
+  +4.
+- **Magic** (export 49): mode 0 the highest castable level of each attack spell; of the spells with the best score
+  a kill takes the one cheapest at its level, else the strongest (power +7) and then spell 5 by chance (1 in 2 per
+  entry). The level is then lowered to the lowest that still finishes the target. **Healing** (export 50): the heal
+  spells' highest castable levels on the side's badly hurt units; per unit and spell the lowest level that brings it
+  to 7 x (max HP / 8), else the highest; the plan whose area covers the most badly hurt units, of several units the
+  most voted (the lowest HP, then the lowest HP share). **Items** (export 35): worn items carrying a spell, scored as
+  spells; act cmd 3 with the worn index.
+- **Moving** (export 45): along the path's direction codes (0 +x, 1 -y, 2 -x, 3 +y, 4-7 the diagonals) as far as
+  the move range reaches, passing over terrain-10 and taken cells; from each step and the two cells beside it an
+  attack is tried (export 60, the target's level within 10 of its own): the first found ends the move there. Else
+  the best cell near the last one reached, the order's test (export 63), then an event cell next to it (+0x45
+  bit 0: act cmd 98 with that cell) or an attack from there with any target; none: cmd 99 (wait). Slot flag 0x4000
+  cuts a move to 1-3 steps at random (not under flag 0x13B), 0x2000 to 1 step while the slot param's flag is clear.
+  With no path at all a unit with +0x45 bit 6 does nothing and one with bit 0 moves its order on.
+- **Wandering** (0x060782DC, no order): the candidates weighted by closeness ((576 - 4 cost) / 32, or 256 - cost /
+  64 when none is close) + 59 - the scene's hook 39 rank (+32 for side 7 in mode 0); mode 0 the best one's cell,
+  else a cell 1 to 3 from one, the partial path there and the move range's best cell at its end, which must pass the
+  mode's test unless the slot has flag 0x800.
+- **Deployment** (export 8 per table): monsters take the next id (0x0607FF30, at most 0xBB) and their record from
+  the monster rows; attack and defence (+0x14, +0x15) lose their worn items' row +6 and +7 (at least 0), then rise
+  with the difficulty flags (0x11D: 1, 0x11C: 2): 1 attack +1/4, 2 attack +1/2 and defence +1/4, 3 both +1/2.
+  Carried items get 0x2000; the slot's item (+6) is given (X002 export 43) and kept at +0x4A with +8 at +0x4C.
+  A guest (code 91) is character byte 12; code 95 sets +0x97 to 9 and leaves again when the slot param's flag is
+  set. +0x98 is the table, + 0x80 for arrival kinds above 1 (not on the field yet). Debug flag 0x11E shows each
+  table's number for 10 frames.
+- **Reinforcements** (export 24, each round; flag 0x247 meanwhile; the scene's hook 31 can take the round over):
+  by the slot's arrival kind (byte 13 & 0x7F) a monster comes 1 back after a fallen one's countdown (record +0, 6
+  at placement) runs out, while it has come back fewer times (+0x47 bits 0-1) than slot byte 18 allows (past
+  battle 109 not with record +5 set); 2 once its region triggers fire or have fired (not on the field yet); 3 like
+  1 on the field, like 2 off it; 4 and 5 when the scene's hook 22 gives a size. Only the first arriving one's group
+  (slot +10) arrives that round. Export 10 places each: near its mode's target (slot byte 13 bit 7: within the
+  size at random under flag 0x13A, else the best cell up to 25 away that the scene's hook 25 allows), else its
+  slot's cell when free. Battle 101 clears flag 0x2F0 each round.
+- **The original's quirks** (kept in the C; where it reads stack slots it never set, the C uses a fixed value):
+  wandering leaves the weights of unreachable candidates unset and its any-weight test and sort read the stack's
+  stale words, in every captured call 0x0607 (the high half of an X012 address): no recompute, and they sort
+  first and are passed over; the C uses 0x0607. A force member's plan (0x060788A4) is copied whole (0x88 bytes)
+  from a stack record, so a weapon plan carries stale bytes in act[1], act[2] and past its targets (unused for
+  cmd 0). Magic compares an empty list's unset first score with the best and, after lowering a level, records the
+  score of the list with that level's number (the variable is reused; it can be an empty list or one past its
+  spells): the C uses 0x0607 for those unset scores too. The lowering keeps the highest level when even level 1
+  finishes the target. The lowest-HP-share vote keeps 12 shares (a longer list
+  would overrun its frame); the reinforcements run an empty loop as long as game state +42 says.
+- **Placement** (export 25): a monster's AI word is reset to its slot's mode. Spawn flag bytes (P+8's tables): low
+  nibble a spawn group for the caller's selector, bit 5 any group, bit 6 side 0, bit 7 other sides. More than 60
+  live monsters refuses.
+- **Testing X012.** funcdiff on frames of battle id 81 (Chris's plain `GS-9203_V1.001.state4`-`9`) and battle id 83
+  (`state15`): the grid, 2-600 random runs a function, and the capture folders' calls (`x012p_s3_4`-`9`, `15`; every
+  X012 function start watched). X022 shares X012's base, so a captured call whose function bytes weren't in memory is
+  skipped; so is one of a function with more than four parameters (captures hold r4-r7, and the test stack's
+  leftover words sent pointers into X012's own code, which the hybrid changes). Chris's state 15 starts outside a
+  battle (its scene has no hook stubs): fdmod.sh takes a folder's last frame with BATTLE=1. In S3's battles the
+  scene hooks read at most: 31, 35 and 41 r4-r6; 37, 39, 40 and 43 r4-r5; 44 r4 (funcdiff ARGS_READ; scratch
+  hookregs.py and hkdis.py). Where the original reads stack slots it never set, `funcdiff --stack-fill 0607` fills
+  the test stack with the C's stand-in: then all 73 captured calls of the AI points (0x06070688) and the strategies'
+  grid runs are identical, and the AI turn for a force member differs only in the plan record's unset act bytes.
+  Left as artifacts: a default-grid argument that sends a table read into X012 itself (table 0x4400), a random
+  movement type 0x7F (the flood fill never ends; both stop at the step limit at different points), a random class
+  at +0x44 (the score table calls a garbage pointer), a random spell level above 4 (the magic level loop indexes a
+  list outside the frame). Battle 83's spawn tables reached unit_move_to_group's placement loop for the first time:
+  the original reads the side twice there, and the C now does too. 29 mutations caught, each with its unmutated
+  control the same, several only with targeted state (a healer with spell 17 beside a monster at 3 HP, path targets
+  on every side of battle 83's cost map, type-2 spells, spawn groups 3 and 4, live monsters for the AI turn); five
+  others were equivalent (the triangle test's v & 1, deployment's clear of +0xAF that monster_init sets again, the
+  AI points' ctx that wandering in mode 0 never writes, the AI turn's reset of the cost-map kind that the maps set
+  again, the cost fill's diagonal flag on these maps). Lockstep with all 206 in C on the 7 states,
+  4,000 frames AI vs AI with `--freeze-rng`: logic identical apart from timing (states 5, 7, 8) or the same values
+  apart from speed (4, 6, 9, 15), as with 186 in C.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

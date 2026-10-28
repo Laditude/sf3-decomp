@@ -5,6 +5,9 @@ agree.
     python -I emu/funcdiff.py STATE ORIGINAL.BIN HYBRID.BIN BASE [--only 0609F384,...] [--args "1,2;60,0;..."]
                               [--captures DIR] [--random START-END[,START-END...] [--random-runs 200]]
 
+--stack-fill WORD: the 16 KB stack window below the test frame filled with that 16-bit word (hex) before every run,
+for functions that read stack slots they never set (the C uses a fixed stand-in value; check it with that value).
+
 --set ADDR=HEX[,ADDR=HEX...]: those bytes written in every grid and random run (before the random ones): values a
 function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded.
 
@@ -14,7 +17,9 @@ written into the address ranges (hex, inclusive) first, the same for both versio
 states rarely hold (X015 0x0609FA14: a unit's status bytes, record +0x9E..+0xA9).
 
 --captures DIR (emu/capture.py): every captured call of a replaced function is replayed with its real arguments on
-the state from the start of its frame (STATE is then only the fallback), after the grid.
+the state from the start of its frame (STATE is then only the fallback), after the grid. Skipped: calls where another
+module had the function's address, and calls of a function --c declares with more than four parameters (captures
+hold r4-r7 only).
 
 Functions tested: those whose bytes differ between ORIGINAL and HYBRID (the hybrid's replaced slots; function
 starts from tools/sh2/disasm.py). Argument sets: --args (';'-separated, comma-separated values for r4..r7 and,
@@ -92,8 +97,30 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0602A288: 2,     # X002 export 54 -> 0x0602C060 (weapon-skill points + n): r4, r5
              0x0602A2E8: 2,     # X002 exports 62, 63 -> 0x0602C65C / C6A4 (base move, luck + n): r4, r5
              0x0602A2F4: 2,
-             0x0605E1C8: 2}     # a battle scene file's land-effect export (slot 38 of 0x0605E000; S3 battle 1:
+             0x0605E1C8: 2,     # a battle scene file's land-effect export (slot 38 of 0x0605E000; S3 battle 1:
                                 # 0x06062314): unit r4, terrain r5
+             0x0605E204: 2,     # battle scene hook 43 (a monster's alternate slot): r4, r5 at most in every S3
+                                # X1BTL3xx (most return -1 and read none; 328 reads both)
+             0x0605E210: 1,     # battle scene hook 44 (a unit id remapped): r4 in every S3 X1BTL3xx (324 and 327
+                                # look the id up through X002 export 11, r4 too)
+             0x0605E1EC: 3,     # battle scene hook 41 (a side's unit list: out, side, front): r4-r6 at most in every
+                                # S3 X1BTL3xx (most read none; 310 and 313 test flags first)
+             0x0605E1A4: 3,     # battle scene hook 35 (around a move range: unit, attr, phase): 24 S3 scenes read none;
+                                # the others call helpers with r4-r6 set (302 and 320 read by hand: r4-r6 only)
+             0x0605E1BC: 2,     # battle scene hook 37 (a unit's terrain costs: unit, table): the helper compiled into
+                                # each S3 battle reads r4, r5 and calls X002 export 11 (301, 309 read by hand)
+             0x0605E1E0: 2,     # battle scene hook 40 (a score bonus: attacker, victim): the same code in every S3
+                                # X1BTL3xx, reads r4, r5 and calls X002 export 11
+             0x0605E1D4: 2,     # battle scene hook 39 (a tied target's rank: unit, target): the same code in every
+                                # S3 X1BTL3xx, r4 and r5
+             0x0605E174: 3,     # battle scene hook 31 (the round hook: list, cost, attr): 27 S3 scenes read none,
+                                # the others r4 at most before their calls (315, 318, 328, 330, 331, 337 read by hand)
+             0x0602A1C8: 0,     # X002 export 38 -> 0x0602B788 (the leader, game state +0x100): reads no register
+             0x0602A0FC: 1,     # X002 export 21 -> 0x0602A630 (a flag byte's nibble): r4
+             0x0602A1BC: 1,     # X002 export 37 -> 0x0602B044 (a unit's class tier): r4
+             0x0602A204: 2,     # X002 export 43 -> 0x0602BD6C (an item into the first free slot): r4, r5
+             0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
+             0x0602A0A8: 1}
 
 
 def overflow(hybrid):
@@ -117,6 +144,7 @@ class Runner:
         self.regs = (list(self.c.r), self.c.pc, self.c.pr, self.c.sr, self.c.gbr, self.c.vbr, self.c.mach, self.c.macl)
         self.pokes = []                          # (address, byte) written after every restore (--random)
         self.fixed = []                          # (address, byte) written before those (--set)
+        self.stack_fill = None                   # --stack-fill: a 16-bit word repeated over the stack window
 
     def restore(self):
         c = self.c
@@ -141,6 +169,11 @@ class Runner:
         sp = 0x060FF400
         low = [v & M32 for v in args[:4] if MASTER_STACK[0] <= v & M32 < MASTER_STACK[1]]
         if low: sp = min(sp, (min(low) - 0x420) & ~3)
+        # --stack-fill: the window below sp holds one word repeated, so a function that reads stack slots it never set
+        # (X012's wander weights, a force member's plan record) sees the same stale words in both versions, whatever
+        # their frame sizes; the C's fixed stand-in value can then be checked (28 Oct 2026)
+        if self.stack_fill is not None:
+            c.write_bytes(sp - 0x4000, self.stack_fill.to_bytes(2, 'big') * 0x2000)
         c.r[15] = sp
         writes, calls, last = [], [], [None]
         def wh(a, n, v):
@@ -210,21 +243,32 @@ def main():
     ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG and ENTRY addresses are function starts too')
     ap.add_argument('--random', default=''); ap.add_argument('--random-words', default='')
     ap.add_argument('--random-runs', type=int, default=200); ap.add_argument('--set', default='')
+    ap.add_argument('--stack-fill', type=lambda x: int(x, 16), help='a 16-bit word (hex) repeated over the stack window')
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
     voids = set()                              # functions the C declares void: their r0 at return isn't compared
+    nparams = {}                               # how many parameters the C declares (a fifth on is on the stack)
     if a.c:
         import re
         src = open(a.c, encoding='utf-8').read()
         starts |= {int(x, 16) for x in re.findall(r'(?:ORIG|ENTRY)\((0x[0-9A-Fa-f]+)\)', src)}
         voids = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)\s+void\s', src)}
+        for m in re.finditer(r'ORIG\((0x[0-9A-Fa-f]+)\)[^(;{]*\(', src):
+            depth, k, commas = 1, m.end(), 0
+            while depth:
+                ch = src[k]; k += 1
+                depth += (ch == '(') - (ch == ')')
+                commas += ch == ',' and depth == 1
+            body = src[m.end():k - 1].strip()
+            nparams[int(m.group(1), 16)] = 0 if body in ('', 'void') else commas + 1
     starts = sorted(starts)
     changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
     sets = [tuple(int(x, 0) for x in s.split(',')) for s in a.args.split(';')] if a.args else DEFAULT_ARGS
     ovl = overflow(a.hybrid)
     R = Runner(a.state, a.base, len(orig), ovl)
+    R.stack_fill = a.stack_fill
     for item in filter(None, a.set.split(',')):          # ADDR=HEX: fixed bytes in the grid and random runs
         at, hx = item.split('=')
         R.fixed += [(int(at, 16) + i, b) for i, b in enumerate(bytes.fromhex(hx))]
@@ -235,7 +279,7 @@ def main():
             ro, rh = pair(R, orig, hyb, fn, args, fn in voids)
             if not same(ro, rh, fn in voids):
                 diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}')
-        n = len(sets); ncap = nrand = 0
+        n = len(sets); ncap = nrand = foreign = stacked = 0
         if a.random or a.random_words:
             import random
             rnd = random.Random(fn)
@@ -263,16 +307,32 @@ def main():
             runners = {}
             for c in caps:
                 st = os.path.join(a.captures, c['state'])
-                if st not in runners: runners[st] = Runner(st, a.base, len(orig), ovl)
+                if st not in runners:
+                    runners[st] = Runner(st, a.base, len(orig), ovl)
+                    runners[st].stack_fill = a.stack_fill
+                # another module at the same base (X022 in X012's place during a battle cutscene) was loaded when the
+                # call was captured: the address was its code, so the call is skipped (27 Oct 2026)
+                runners[st].restore()
+                if runners[st].c.read_bytes(fn, 16) != orig[fn - a.base:fn - a.base + 16]:
+                    foreign += 1
+                    continue
+                # captures hold r4-r7 only: a fifth argument on would be the test stack's leftover words (X012's
+                # pointers into its own code, which the hybrid changes), so such calls are left to the grid, the
+                # random runs and lockstep (27 Oct 2026)
+                if nparams.get(fn, 0) > 4:
+                    stacked += 1
+                    continue
                 ro, rh = pair(runners[st], orig, hyb, fn, tuple(c['args']), fn in voids)
                 if not same(ro, rh, fn in voids):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
                                  f'{detail(ro, rh, fn in voids)}')
-            ncap = len(caps); n += ncap
+            ncap = len(caps) - foreign - stacked; n += ncap
         bad += bool(diffs)
         ended = ''.join(f', {v} {k}' + ('s' if v > 1 else '') for k, v in sorted(ends.items())) if nrand else ''
-        print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls' + (f', {nrand} with random bytes{ended})'
-                                                                                if nrand else ')')
+        skipped = f', {foreign} skipped: another module loaded' if foreign else ''
+        skipped += f', {stacked} skipped: stack arguments not captured' if stacked else ''
+        print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls{skipped}'
+                               + (f', {nrand} with random bytes{ended})' if nrand else ')')
                                if not diffs else 'DIFFERS' + (f' (random runs: {ended[2:]})' if ended else '')), flush=True)
         for d in diffs[:6]: print('   ', d)
     print(f'{len(changed)} functions, {bad} differ')
