@@ -47,6 +47,8 @@
 #define x002_battle_row     CALLF(0x0602A03C, s32, (void))       /* export 5: the battle row's map, music and sheet by
                                                                     scenario (2: the sheet changed) */
 #define x002_export79       CALLF(0x0602A3B4, s32, (s32))        /* export 79: the battle's monster kind k (0-7) */
+#define x002_export65       CALLF(0x0602A30C, s32, (s32))
+#define x002_export81       CALLF(0x0602A3CC, s32, (s16 *))
 #define x002_scenario       CALLF(0x0602A3E4, u32, (u32))        /* export 83: the scenario (GS +0x101) set; 0 the
                                                                     next */
 #define x002_can_equip      CALLF(0x0602A1F8, s32, (s32, s32))   /* export 42: 0 when the unit may equip the kind */
@@ -103,6 +105,9 @@
                                                                                     attr) */
 #define x012_ai_turn        CALLF(0x06070108, s32, (s32, u32, u32, s16 *, s16 *))   /* export 22: (unit, cost,
                                                                                     attr, act, ctx) */
+#define x012_export8        CALLF(0x06070060, s32, (void))
+#define x012_reinforce      CALLF(0x06070120, s32, (s16 *, u32, u32))   /* export 24: the units joining now into a list
+                                                                    (list, cost, attr); their count */
 #define x012_slot_flags     CALLF(0x06070198, s32, (s32))          /* export 34: 0x40 inert (not counted for victory) */
 #define x012_weapon_range   CALLF(0x0607009C, s32, (s32, s16 *, u32, u32))   /* export 13: (unit, list, range,
                                                                                     attr) */
@@ -119,6 +124,8 @@
 #define x013_partners       CALLF(0x06080024, s32, (s32, s16 *))   /* export 3: a unit's support partners, {id,
                                                                       band} pairs */
 #define x013_friend_level   CALLF(0x06080084, s32, (s32, s32))     /* export 11: two units' friendship level 0-4 */
+#define x013_combat         CALLF(0x06080000, s32, (s32, s16 *))   /* export 0: an action's combat (unit, act) */
+#define x013_export4        CALLF(0x06080030, s32, (s32))
 #define x013_equip_bonus    CALLF(0x0608003C, s32, (s32, s32))     /* export 5: an attacker's item bonus against a
                                                                       target */
 
@@ -173,7 +180,7 @@
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
 #define DEBUG_MODE          MEM8(0x06023A1E)
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
-#define s1st_gfs_reset      CALLF(0x06010BA8, void, (void))        /* GFS's file handles reset */
+#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
 #define s1st_13814          CALLF(0x06013814, s32, (s32))
 #define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
 #define s1st_137BC          CALLF(0x060137BC, s32, (s32))
@@ -199,6 +206,11 @@
 #define s1st_task_off       CALLF(0x060150CC, void, (void))
 #define s1st_150F0          CALLF(0x060150F0, void, (void))
 #define s1st_11560          CALLF(0x06011560, void, (void))
+#define s1st_128C8          CALLF(0x060128C8, void, (void))
+#define s1st_heap           CALLF(0x06011878, s32, (s32, u32, s32, s32))   /* the heap laid over an area (0xC000,
+                                                                    base, size, 0 / 1 back); non-zero: modules lost */
+#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_11718          CALLF(0x06011718, void, (void))
 #define s1st_load_flush     CALLF(0x06011F7C, void, (void))        /* the load queue flushed */
 
 /* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
@@ -241,6 +253,12 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define MENU_KIND           (*(s32 *)0x0605DB0C)   /* its menu: 0 weapons, 1 spells, 2 items */
 #define MAP_OBJ             (*(u8 **)0x0605DC8C)   /* the object of code 0x4000 export 17 makes (+108 itself) */
 #define ACTION              ((s16 *)0x0605DC00)    /* the action: +0 kind (0 attack), +6 count, +8 the targets */
+#define TURN_CUR            (*(s16 *)(GS + 44 + *(s16 *)(GS + 42) * 2))   /* the unit whose turn it is (GS +42 the
+                                                                    index into the order at GS +44) */
+#define REINFORCE           ((s16 *)0x060C8000)    /* the units joining (X012 export 24) */
+/* X039 (voices, at 0x060C0100 during battles) */
+#define x039_voice          CALLF(0x060C0100, void, (s32, s32))    /* slot 0: a clip (file, sector offset) */
+#define x039_export2        CALLF(0x060C0118, void, (void))
 #define SCENE_HOOK(k)       (0x0605E000 + 12 * (k))   /* the battle file's slots */
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
 
@@ -1365,14 +1383,14 @@ ORIG(0x06059C14) s32 x007_debug_kills(void)
     return 1;
 }
 
-/* export 17: the map's state set up again: GFS reset, 1ST 0x06013814 (-1), X005 exports 33 and 0, the sprite sheets
+/* export 17: the map's state set up again: the frame callbacks cleared, 1ST 0x06013814 (-1), X005 exports 33 and 0, the sprite sheets
  * (export 24), X003 export 0 (0), the load queue emptied, X006 export 0, the battle file's slot 0, X006 export 6 (2),
  * the object 0x4000 made (0x0605DC8C: +52 0x100000, +56 0x80000, +108 itself, +93 16; X005 exports 23 and 13), the
  * battle file's slot 16 (0), X002 export 68 (its result returned) */
 ORIG(0x060569F8) s32 x007_map_reset(void)
 {
     u8 *o;
-    s1st_gfs_reset();
+    s1st_callbacks_reset();
     s1st_13814(-1);
     x005_export33();
     x005_export0();
@@ -1602,7 +1620,7 @@ ORIG(0x0605BBC0) s32 x007_item_discard(s32 unit, s32 pick_only)
     }
 }
 
-/* the map brought back after a combat scene, around unit u: as export 17 up to the battle file's slot 0 (no GFS
+/* the map brought back after a combat scene, around unit u: as export 17 up to the battle file's slot 0 (no callbacks
  * reset), X006 export 6 (2), the units' objects (0x06054FCC), the front's statics (0x06055114), 0x06055178, a frame,
  * the battle file's slot 16 (0), the map object (code 0x4000 at the unit's object, +108 that object), X005's angle
  * GS +0x116 + 0x400, X005 export 31, 2 frames, a fade in (115, 20), the textures (0x06055888); 0x0605DC88 = u */
@@ -2286,7 +2304,7 @@ ORIG(0x06056B18) s32 x007_turn_order(void)
  * the next scenario (X002 export 83 (0); twice at most). The first front with a character with HP, or a monster with
  * HP that counts (X012 export 34 without 0x40), is taken: X002 export 5, the stage files (the overlay's exports 62
  * and 63 by GS +26), X002 export 1 (11) when export 5 said 2, the map prefetched, 15 frames, a fade out (white under
- * flag 0x100, which is cleared) waited for, 1ST's change-over (0x06010708, 0x060150CC, GFS reset), the overlay's
+ * flag 0x100, which is cleared) waited for, 1ST's change-over (0x06010708, 0x060150CC, the frame callbacks cleared), the overlay's
  * export 64, X002 export 1 (12 when export 5 said 2, then 2), the music, 0x06054A30 in mode 3, 0x060150F0, the map
  * brought back around the first unit listed (export 15, 0x060568B0), X002 export 1 (99), the fade waited for. With
  * none, the front is put back. (Another mode leaves the try count unset in the original, a stack word; here 0) */
@@ -2335,7 +2353,7 @@ ORIG(0x06056D68) void x007_front_change(void)
     s1st_fade_wait();
     s1st_10708();
     s1st_task_off();
-    s1st_gfs_reset();
+    s1st_callbacks_reset();
     CALLF(OVL88(64), void, (void))();
     if (s == 2) x002_scene_files(12);
     x002_scene_files(2);
@@ -3459,4 +3477,339 @@ out:
     o[98] = 1;
     o[96] = 0;
     return k;
+}
+
+/* export 0: the battle. Unless flag 0x109 (a battle resumed) the battle file's slot 18; the sheets loaded, the stage
+ * (the overlay's exports 62, 63 by GS +26), X002 export 1 (1), GS +0x116 and +0x114 0, the overlay's export 64, X002
+ * export 1 (2); a fresh battle also clears the joining list, runs slot 4 (0), clears the frame callbacks, the round count (GS
+ * +0x11F), the turn index and order, takes the group's front (GS +0x102), loads file 0x1D5 (0x060A0000), X012 export
+ * 8, clears flags 0x114 and 0x22A. The map comes up around the unit whose turn it is (the leader at the start), slot
+ * 5 (0) of a fresh battle may end it. Each turn: a used-up order makes a new round (the front changed over, the
+ * round counted up to 100 on the group's own front, the turn order, flag 0x114); while the leader stands and not every
+ * boss is down (export 23; a battle without bosses too), X012 export 24 brings units in (out of sight, then walking in
+ * or appearing by slot 17's answer); the battle is
+ * lost (2) when the leader or character 31 has fallen, won (1) when no counting monster stands (sides 1, 2, 4, 5,
+ * not inert, on a front 1-127); X002's found-items list emptied. The unit (60 ends the round) must stand on the front,
+ * have no turns to sit out (+0xA5) and not be inert; slot 6 (unit) can end the battle (on a fresh start or under
+ * flag 0x147); its sheet and model read, the map object and a glide of a ground marker from the last turn's unit to
+ * it (speed by the distance), +0x9E (asleep) skips its turn. Its turn: the player's for sides 0 and 7 that aren't
+ * AI-led, confused, charmed or berserk (+0x96, +0x9F, +0xA4, +0xA8; any unit under flag 0x12E), taken back into the
+ * free-look cursor (999 there: 0x309), else the AI's. A battle action: the shown unit (export 25) and its target's
+ * stages, a fade, the heap over 0x06070000-0x06087FFF, X013's combat, the overlay's export 33 (the unit, its
+ * target (-1 itself), the attacker's stage, the stage picked), sounds 0xF2,
+ * 0xFB-0xFD, slot 7 (unit), the heap back (X011-X013 read again when lost), the map back. Others: talk (96, the
+ * scene's handler) or search (98). After it: the debug kills, X013 export 4 for a unit still standing unless every
+ * boss is down or the action was Egress, the
+ * rest falling, found items, slot 8 (unit), a key character fallen (0, 20, 31, 7; 40's and flag 0xFC0's cases) loses
+ * the battle with a voice line under GS +0xFA, the fallen warp out, Egress (97) leaves (62) with the group spun out.
+ * The end: a loss (the leader's message 0x954 until a button, the key characters at 1 HP, half the gold), a win (slot
+ * 9, the round count kept by battle (GS +0x120), flag 0x380 + the battle), 62 (slot 11), 61 (flag 0x109), X002
+ * export 65 (-1) unless flag 0x10B, the group's front back, X002 export 5. Returns how it ended */
+ORIG(0x0605A1D0) s32 x007_battle(void)
+{
+    s16 list[78];
+    u8 *q, *o, *g, *prev, *m;
+    s32 u, n, id, k, res, sub, t0, sa, sb, pk, h, h2, sp, dx, dz, ctl;
+    if (!x002_flag_stub(0x109)) CALLF(SCENE_HOOK(18), void, (s32))(0);
+    x007_sheets_load();
+    x007_nothing();
+    CALLF(OVL88(63), s32, (s32))(CALLF(OVL88(62), s32, (s32))(*(s16 *)(GS + 26)));
+    x002_scene_files(1);
+    *(s16 *)(GS + 0x116) = 0;
+    *(s16 *)(GS + 0x114) = 0;
+    CALLF(OVL88(64), void, (void))();
+    x002_scene_files(2);
+    if (!x002_flag_stub(0x109)) {
+        for (id = 0; id <= 59; id++) ((u8 *)REINFORCE)[id] = 0;
+        CALLF(SCENE_HOOK(4), void, (s32))(0);
+        s1st_callbacks_reset();
+        GS[0x11F] = 0;
+        *(s16 *)(GS + 42) = 0;
+        *(s16 *)(GS + 44) = -1;
+        GS[0x101] = GS[0x102];
+        s1st_load_file(0x1D5, 0x060A0000);
+        x012_export8();
+        x002_flag_clear_stub(0x114);
+        x002_flag_clear_stub(0x22A);
+    }
+    u = TURN_CUR;
+    if (u == -1) u = GS[0x100];
+    x007_map_return(u);
+    s1st_fade_wait();
+    if (!x002_flag_stub(0x109)) {
+        res = CALLF(SCENE_HOOK(5), s32, (s32))(0);
+        if (res) goto done;
+    }
+    x002_scene_files(99);
+loop:
+    if (TURN_CUR == -1) {
+        x007_front_change();
+        if (GS[0x101] == GS[0x102] && GS[0x11F] <= 99) GS[0x11F]++;
+        x007_turn_order();
+        x002_flag_set_stub(0x114);
+    }
+    if (*(s16 *)(x002_record_stub(GS[0x100]) + 0x82) && x007_bosses_down() != 1) {
+        n = (s16)x012_reinforce(REINFORCE, 0x060BA000, 0x060B6000);
+        if (n) {
+            x007_units_hidden(REINFORCE);
+            if (CALLF(SCENE_HOOK(17), s32, (s32))(n))
+                x007_units_walk_home(REINFORCE);
+            else
+                x007_objects_spawn(REINFORCE);
+        }
+    }
+    res = 2;
+    if (*(s16 *)(x002_record_stub(GS[0x100]) + 0x82) <= 0) goto done;
+    if (*(s16 *)(x002_record_stub(31) + 0x82) <= 0) goto done;
+    for (n = 0, id = 0x80; id <= 0xBB; id++) {
+        q = x002_record_stub(id);
+        if (*(s16 *)(q + 0x82) <= 0) continue;
+        k = q[0x97];
+        if (!k || k == 3 || k == 7 || k == 6 || k == 8 || k == 9) continue;
+        if (x012_slot_flags((s16)id) & 64) continue;
+        if (!q[0x98] || q[0x98] > 127) continue;
+        n++;
+    }
+    if (!n) {
+        res = 1;
+        goto done;
+    }
+    **(s16 **)0x0602A360 = -1;
+    u = TURN_CUR;
+    if (u == 60) goto next;
+    q = x002_record_stub(u);
+    if (*(s16 *)(q + 0x82) <= 0) goto next;
+    if (q[0x98] != GS[0x101]) goto next;
+    if ((s8)q[0xA5]) {
+        q[0xA5]--;
+        goto next;
+    }
+    if (x012_slot_flags((s16)u) & 64) goto next;
+    o = x007_unit_obj(u);
+    if (!x002_flag_stub(0x109) || x002_flag_stub(0x147)) {
+        x002_flag_clear_stub(0x147);
+        res = CALLF(SCENE_HOOK(6), s32, (s32))(u);
+        if (res) goto done;
+    }
+    x002_flag_clear_stub(0x109);
+    x007_unit_sheet_load(u);
+    x007_ovl_73_0(u);
+    if (o) {
+        *(u8 **)(MAP_OBJ + 108) = o;
+        o[92] &= 127;
+    }
+    prev = x007_unit_obj(*(s32 *)0x0605DC88);
+    if (prev) {
+        g = x007_ground_obj_create(prev, 1);
+        *(s32 *)(g + 24) = *(s32 *)(o + 24);
+        m = MAP_OBJ;
+        *(s16 *)(g + 104) = *(s32 *)(m + 12) / 0x10000;
+        *(s16 *)(g + 106) = *(s32 *)(m + 20) / 0x10000;
+        x005_export22(g);
+        dx = (s16)((*(s32 *)(o + 12) - *(s32 *)(g + 12)) / 0x10000);
+        dz = (s16)((*(s32 *)(o + 20) - *(s32 *)(g + 20)) / 0x10000);
+        sp = s1st_0A6B8(dx * dx + dz * dz) << 13;
+        if (sp > 0x400000) sp = 0x400000;
+        if (sp <= 0xFFFFF) sp = 0x100000;
+        *(s32 *)(g + 52) = sp;
+        *(s32 *)(g + 56) = sp / 4;
+        m = MAP_OBJ;
+        *(s32 *)(m + 52) = sp;
+        *(s32 *)(m + 56) = sp / 8;
+        g[98] = 0;
+        g[96] = 1;
+        x005_obj_move_to(g, *(s32 *)(o + 12), *(s32 *)(g + 16), *(s32 *)(o + 20));
+        x005_obj_wait_move(g);
+        s1st_frame_wait(2);
+        s1st_load_wait();
+        x005_obj_free(g);
+        m = MAP_OBJ;
+        *(s32 *)(m + 52) = 0x100000;
+        *(s32 *)(m + 56) = 0x80000;
+    }
+    *(s32 *)0x0605DC88 = u;
+    if (q[0x9E]) {
+        s1st_load_wait();
+        s1st_load_flush();
+        goto after;
+    }
+again:
+    s1st_load_wait();
+    s1st_frame_wait(1);
+    x007_ovl_73_0(u);
+    x007_unit_sprite_reload(u);
+    x007_partners_mark(u);
+    x011_export19(u, 0);
+    s1st_frame_wait(1);
+    k = q[0x97];
+    ctl = (!k || k == 7) && !q[0x96] && !q[0x9F] && !q[0xA4] && !q[0xA8];
+    if (x002_flag_stub(0x12E)) ctl = 1;
+    if (ctl) {
+        k = x007_player_turn(u, ACTION);
+        if (k == -1) {
+            x007_partners_unmark(u);
+            x011_export20(0);
+            if (x007_map_look(u) == 999) {
+                res = 0x309;
+                goto done;
+            }
+            goto again;
+        }
+    } else
+        k = x007_ai_turn(u, ACTION);
+    x007_unit_sprite_refresh(u);
+    x005_obj_set_anim(o, 1);
+    if (k > 89) {
+        o[92] &= 127;
+        x007_partners_unmark(u);
+        x011_export20(0);
+        x012_range_clear(0x060B9000);
+        x006_export6(0);
+        s1st_load_flush();
+        if (ACTION[0] == 96)
+            x007_scene_handler(u, ACTION[4]);
+        else if (ACTION[0] == 98)
+            x007_search(u, ACTION[1], ACTION[2]);
+        *(s16 *)(q + 0x80) = *(s16 *)(o + 8);
+        goto after;
+    }
+    sub = x007_action_subject(u, ACTION);
+    if (sub != u) {
+        s1st_load_flush();
+        x007_ovl_73_0(sub);
+    }
+    x007_targets_last(sub, (u8 *)ACTION);
+    t0 = ACTION[4];
+    sa = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(sub), 0);
+    sb = CALLF(OVL88(77), s32, (s32, s32, s32))(*(s16 *)(GS + 26), x007_unit_terrain(t0), 1);
+    pk = x007_pick_class119(sub, sa, sb);
+    *(s16 *)(q + 0x80) = *(s16 *)(o + 8);
+    x007_scene_preload(sub, t0);
+    if (x002_flag_stub(0x100))
+        s1st_fade_white(115, 30);
+    else
+        s1st_fade_black(115, 30);
+    *(s16 *)(GS + 0x116) = *(s16 *)(X005_CAMERA + 2) - 0x800;
+    s1st_128C8();
+    s1st_sound(0xF2);
+    s1st_frame_wait(2);
+    h = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 0);
+    s1st_fade_wait();
+    s1st_task_off();
+    s1st_callbacks_reset();
+    x013_combat(sub, ACTION);
+    s1st_150F0();
+    x007_unit_sound(u);
+    if (t0 == sub) t0 = -1;
+    CALLF(OVL88(33), s32, (s32, s32, s32, s32, s32))(sub, t0, sa, pk, 0);
+    if (x002_flag_stub(0x100))
+        s1st_fade_white(115, 20);
+    else
+        s1st_fade_black(115, 20);
+    s1st_sound(0xF2);
+    s1st_frame_wait(2);
+    s1st_sound(0xFB);
+    s1st_frame_wait(2);
+    s1st_sound(0xFC);
+    s1st_frame_wait(2);
+    s1st_sound(0xFD);
+    s1st_frame_wait(2);
+    s1st_fade_wait();
+    res = CALLF(SCENE_HOOK(7), s32, (s32))(sub);
+    s1st_10708();
+    s1st_task_off();
+    s1st_callbacks_reset();
+    *(u32 *)0x0601621C = 0;
+    x002_flag_clear_stub(0x10A);
+    h2 = s1st_heap(0xC000, 0x06070000, 0x06088000 - 0x06070000, 1);
+    x002_scene_files(2);
+    s1st_150F0();
+    if (h || h2) {
+        s1st_debug_print(0x0605A1CC, 10, 11);
+        s1st_queue_load(0x1CD, 0x06068000);
+        s1st_queue_load(0x1CE, 0x06070000);
+        s1st_queue_load(0x1CF, 0x06080000);
+        s1st_11718();
+        s1st_load_wait();
+    }
+    if (res) goto done;
+    s1st_sound(0xF9);
+    x002_flag_set_stub(0x137);
+    x007_map_return(u);
+    x002_scene_files(99);
+    s1st_fade_wait();
+    s1st_sound(0xFE);
+after:
+    x007_debug_kills();
+    if (*(s16 *)(q + 0x82) > 0 && x007_bosses_down() != 1 && ACTION[0] != 97) x013_export4(u);
+    x007_rest_fall();
+    if (**(s16 **)0x0602A360 != -1) x007_items_receive(u);
+    res = CALLF(SCENE_HOOK(8), s32, (s32))(u);
+    if (res) goto done;
+    k = 0;
+    if (*(s16 *)(x002_record_stub(0) + 0x82) <= 0) k = 107;
+    if (*(s16 *)(x002_record_stub(20) + 0x82) <= 0) k = 0xC39;
+    if (*(s16 *)(x002_record_stub(31) + 0x82) <= 0) k = 0x1BC1;
+    if (*(s16 *)(x002_record_stub(7) + 0x82) <= 0) {
+        k = 0x48A;
+        if (*(s16 *)(x002_record_stub(40) + 0x82) && x002_record_stub(40)[0x98] == 3 && s1st_137BC(100) <= 19)
+            k = 0x1C98;
+        if (x002_flag_stub(0xFC0) && !x002_flag_stub(0xCF1)) k = 0x2FD6;
+    }
+    if (k) {
+        if (GS[0xFA]) {
+            s1st_sound(0xF0);
+            x039_voice(0x1BF, k);
+            x039_export2();
+        }
+        res = 2;
+    }
+    if (x007_units_down_list(list)) x007_units_warp_out(list);
+    if (res) goto done;
+    if (ACTION[0] == 97) {
+        n = x002_members_stub(0, list);
+        n += x002_export81(list + n);
+        if (n) x007_units_spin_out(list);
+        res = 62;
+        goto done;
+    }
+    s1st_frame_wait(2);
+    x002_flag_clear_stub(0x114);
+next:
+    *(s16 *)(GS + 42) += 1;
+    goto loop;
+done:
+    if (res == 2) {
+        id = GS[0x100];
+        CALLF(SCENE_HOOK(10), void, (s32))(0);
+        s1st_sound(21);
+        x003_msg_arg_set(id, 1);
+        x003_say(0x954, 0xA0, 88, 0);
+        while (!(u16)*(s16 *)0x060214B0) {
+            *(s16 *)(*(u8 **)0x0603CA80 + 2) -= 64;
+            s1st_frame_wait(1);
+        }
+        q = x002_record_stub(0);
+        if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+        q = x002_record_stub(20);
+        if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+        q = x002_record_stub(7);
+        if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+        q = x002_record_stub(31);
+        if (*(s16 *)(q + 0x82) <= 0) *(s16 *)(q + 0x82) = 1;
+        x002_flag_clear_stub(0x10B);
+        *(s32 *)(GS + 12) /= 2;
+    }
+    if (res == 1) {
+        CALLF(SCENE_HOOK(9), void, (s32))(0);
+        GS[0x120 + (*(s16 *)(GS + 24) & 127)] = GS[0x11F];
+        x002_flag_set_stub((*(s16 *)(GS + 24) & 127) + 0x380);
+    }
+    if (res == 62) CALLF(SCENE_HOOK(11), void, (s32))(0);
+    if (res == 61) x002_flag_set_stub(0x109);
+    if (!x002_flag_stub(0x10B)) x002_export65(-1);
+    x002_flag_clear_stub(0x10B);
+    GS[0x101] = GS[0x102];
+    x002_battle_row();
+    return res;
 }

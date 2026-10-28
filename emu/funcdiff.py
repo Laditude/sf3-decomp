@@ -11,6 +11,17 @@ for functions that read stack slots they never set (the C uses a fixed stand-in 
 --set ADDR=HEX[,ADDR=HEX...]: those bytes written in every grid and random run (before the random ones): values a
 function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded.
 
+--stub ADDR=V[/V...][,ADDR=...]: in the grid and random runs the function at ADDR doesn't run but answers V in r0,
+with several values the next on each call and the last from then on, counted from the first again in every run: a
+menu or a question answered in turn, so that an interactive function gets through a path a fixed answer would loop
+on (X007's player turn: the command menu, then the item menu; 28 Oct 2026). Its calls are compared as the stubbed
+waits' are.
+
+--per-frame ADDR=HEX[/HEX...][,...]: at each call of 1ST's frame wait (stubbed) the next value is written at ADDR,
+the last from then on: the pad (0x060214AC held, 0x060214AE pressed, 0x060214B0) changing from frame to frame for a
+function that reads it in a loop (X007's free-look map: the next unit, a pick, then cancel). --steps N: the first
+run's step limit (default 2,000,000; a disagreement at the limit is run again with ten times it, 20M at least).
+
 --random RANGES: per argument set, --random-runs more runs with random bytes (BYTE_VALUES' boundaries or any byte)
 written into the address ranges (hex, inclusive) first, the same for both versions; --random-words RANGES writes
 32-bit values from WORD_VALUES (small counts, percentages, -1) into word variables: for functions that read state the
@@ -144,14 +155,43 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060152A0: 3,     # 1ST 0x060152A0 (34, list, 0): r4-r6 (r7 set before its inner call)
              0x06011560: 0,     # 1ST 0x06011560: an empty function (rts)
              0x06011F7C: 0,     # 1ST load-queue flush: no register (r6, r7 set)
+             0x06014090: 0,     # 1ST fade wait: no register (r4 set for its frame waits)
+             0x0601423C: 2,     # 1ST fade to black (0x060140D0 (r4, r5, its own r6)): r4, r5
+             0x06014284: 2,     # 1ST fade to white: the same
+             0x060128C8: 0,     # 1ST 0x060128C8 (a word copied): no register
              0x0605E0B4: 1,     # battle file slot 15 (may a unit stop here): X007 passes the unit only
+             0x0605E030: 1,     # battle file slots 4-11, 17 and 18, called by X007's main loop with r4 only; the
+             0x0605E03C: 1,     # battle files' slots set r5-r7 before their own calls (scratch hookregs.py, hkdis.py
+             0x0605E048: 1,     # on battles 19, 24, 89, 301, 303, 307, 330)
+             0x0605E054: 1,
+             0x0605E060: 1,
+             0x0605E06C: 1,
+             0x0605E078: 1,
+             0x0605E084: 1,
+             0x0605E0CC: 1,
+             0x0605E0D8: 1,
+             0x0605E0A8: 1,     # slot 14 (X007's map menu, entry 1): the same (hkdis.py on battles 303, 330)
+             0x0608806C: 2,     # the overlay's export 9: X014's (0x06098410) reads r4, r5; X032's (0x0608A340, the
+                                # map menu's quit screen, file 0x1DE) none
+             0x0608839C: 2,     # X014 export 77 -> 0x060904AC (map key, terrain): r4, r5 (X007 also sets r6)
+             0x0608836C: 1,     # X014 export 73 -> 0x06098AC8 (unit): r4
+             0x06088378: 1,     # X014 export 74 -> 0x06098CC4 (model id): r4
+             0x060881C8: 2,     # X014 export 38 -> 0x0608F48C (two stage files queued): r4, r5
+             0x06088000: 1,     # X014 export 0 -> 0x06094854 (model id): r4
+             0x0602A30C: 1,     # X002 export 65 -> 0x0602B7FC (force_restore(which)): r4
+             0x06010BA8: 0,     # 1ST frame callbacks cleared: no register (sets r4-r7 itself)
+             0x0602A3CC: 1,     # X002 export 81 -> 0x0602A958 (out): r4
              0x060680F0: 1,     # X011 export 20 -> 0x06069EDC: r4 (exts.b)
              0x060680E4: 2,     # X011 export 19 -> 0x06069B60: r4, r5 (r7 set from the record)
+             0x060680FC: 0,     # X011 export 21 -> 0x060699E8 (the battle map's menu): no register (sets r4, r5)
              0x06036878: 0,     # X003 export 10 -> 0x0603757C (a free sprite command): no register
+             0x06036830: 1,     # X003 export 4 -> 0x06037324 (a window closed with its sound): r4 (its callees
+                                # 0x06037348, 0x06037608, 0x0603A970 get r4, r5 set and read no r6, r7)
              0x06036884: 3,     # X003 export 11 -> 0x0603752C (a command linked into a list): r4-r6
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
+             0x06070060: 0,     # X012 export 8 -> 0x06074BF8 (battle_deploy(void)): no register
              0x0602A1F8: 2,     # X002 export 42 -> 0x0602BC84 (can_equip(id, kind)): r4, r5
              0x06020DFC: 1,     # 1ST libgcc r4 >> 8 (arithmetic): r4 in and out
              0x0603C93C: 2,     # X005 export 5 -> 0x0603DBD4 (set_script(obj, script)): r4, r5
@@ -204,8 +244,31 @@ class Runner:
         self.pokes = []                          # (address, byte) written after every restore (--random)
         self.fixed = []                          # (address, byte) written before those (--set)
         self.stack_fill = None                   # --stack-fill: a 16-bit word repeated over the stack window
+        self.resets = []                         # --stub: each answer sequence's count, back to 0 for every run
+        self.steps = 2_000_000                   # --steps: the first run's limit (pair retries with ten times it)
+
+    def stub(self, addr, values):
+        """the function at addr answers values in turn (the last from then on), from the first in every run"""
+        n = [0]
+        def f(cpu):
+            cpu.r[0] = values[min(n[0], len(values) - 1)] & M32
+            n[0] += 1
+        self.c.stubs[addr] = f
+        self.resets.append(lambda: n.__setitem__(0, 0))
+
+    def per_frame(self, addr, values):
+        """each call of 1ST's frame wait (0x060111C0, stubbed) writes the next of values (bytes) at addr, the last from
+        then on: the pad changing from frame to frame"""
+        n, prev = [0], self.c.stubs[0x060111C0]
+        def f(cpu):
+            for i, b in enumerate(values[min(n[0], len(values) - 1)]): cpu.wb(addr + i, b)
+            n[0] += 1
+            prev(cpu)
+        self.c.stubs[0x060111C0] = f
+        self.resets.append(lambda: n.__setitem__(0, 0))
 
     def restore(self):
+        for r in self.resets: r()
         c = self.c
         for r, s in zip(c.regions, self.snap): r.b[:] = s
         c.sparse = dict(self.sparse)
@@ -213,8 +276,9 @@ class Runner:
         c.r[:], c.pc, c.pr, c.sr, c.gbr, c.vbr, c.mach, c.macl = list(self.regs[0]), *self.regs[1:]
         c.steps = 0
 
-    def run(self, module, fn, args, steps=2_000_000):
+    def run(self, module, fn, args, steps=None):
         c = self.restore() or self.c
+        steps = steps or self.steps
         c.write_bytes(self.base, module)
         for a, d in self.extra: c.write_bytes(a, d)
         for a, v in self.fixed + self.pokes:     # state inside the module's own data (X002's item rows and tables):
@@ -278,17 +342,21 @@ def pair(runner, orig, hyb, fn, args, void):
     (27 Oct 2026)"""
     ro, rh = runner.run(orig, fn, args), runner.run(hyb, fn, args)
     if not same(ro, rh, void) and ('stop', 'step limit') in (ro[0], rh[0]):
-        ro, rh = runner.run(orig, fn, args, 20_000_000), runner.run(hyb, fn, args, 20_000_000)
+        n = max(20_000_000, 10 * runner.steps)
+        ro, rh = runner.run(orig, fn, args, n), runner.run(hyb, fn, args, n)
     return ro, rh
 
 
 def same(ro, rh, void=False):
     """equal outcomes. With void (the C declares the function void, its callers ignore r0) a return's r0 isn't
     compared. Two runs stopped by the step limit (a function that never returns, like X015's test loop) agree
-    when their writes agree and one's calls out begin the other's: the C may take more or fewer steps per loop."""
+    when their RAM writes agree and one's calls out and hardware writes begin the other's: the C may take more or
+    fewer steps per loop (X007's sheets registered on a field state stop inside the same VRAM copy, one 3 of 450,000
+    writes further; hardware writes as a prefix since 28 Oct 2026)."""
     if void and ro[0][0] == rh[0][0] == 'ret': ro, rh = (('ret', 0),) + ro[1:], (('ret', 0),) + rh[1:]
     if ro == rh: return True
-    if ro[0] == rh[0] == ('stop', 'step limit') and ro[1] == rh[1]:
+    prefix = lambda x, y: x[:min(len(x), len(y))] == y[:min(len(x), len(y))]
+    if ro[0] == rh[0] == ('stop', 'step limit') and ro[1][0] == rh[1][0] and prefix(ro[1][1], rh[1][1]):
         n = min(len(ro[2]), len(rh[2]))
         return n > 0 and ro[2][:n] == rh[2][:n]
     return False
@@ -314,6 +382,9 @@ def main():
     ap.add_argument('--captures'); ap.add_argument('--c', help='the C file: its ORIG and ENTRY addresses are function starts too')
     ap.add_argument('--random', default=''); ap.add_argument('--random-words', default='')
     ap.add_argument('--random-runs', type=int, default=200); ap.add_argument('--set', default='')
+    ap.add_argument('--stub', default='', help='ADDR=V[/V...][,...]: answers in turn instead of the function')
+    ap.add_argument('--steps', type=int, default=2_000_000, help='the first run step limit (grid and random runs)')
+    ap.add_argument('--per-frame', default='', help='ADDR=HEX[/HEX...][,...]: written at each frame wait in turn')
     ap.add_argument('--stack-fill', type=lambda x: int(x, 16), help='a 16-bit word (hex) repeated over the stack window')
     a = ap.parse_args()
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
@@ -340,9 +411,16 @@ def main():
     ovl = overflow(a.hybrid)
     R = Runner(a.state, a.base, len(orig), ovl)
     R.stack_fill = a.stack_fill
+    R.steps = a.steps
     for item in filter(None, a.set.split(',')):          # ADDR=HEX: fixed bytes in the grid and random runs
         at, hx = item.split('=')
         R.fixed += [(int(at, 16) + i, b) for i, b in enumerate(bytes.fromhex(hx))]
+    for item in filter(None, a.stub.split(',')):         # ADDR=V/V/...: answers in turn
+        at, vs = item.split('=')
+        R.stub(int(at, 16), [int(v, 0) for v in vs.split('/')])
+    for item in filter(None, a.per_frame.split(',')):    # ADDR=HEX/HEX/...: one per frame wait
+        at, vs = item.split('=')
+        R.per_frame(int(at, 16), [bytes.fromhex(v) for v in vs.split('/')])
     bad = 0
     for fn in changed:
         diffs = []

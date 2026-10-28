@@ -1082,16 +1082,40 @@ scene NPC table lookup 0x0605EE14; otherwise id-0x4000 through 0x0605EE6C) and c
 
 #### 4.2 Battle scenes: the same addresses reach X007
 
-| slot | X007 target | meaning | conf | example |
-|---|---|---|---|---|
-| 1 | 0605B9F4 | unit_object_lookup(id ≤ 191), table 0x0605DCD0 | code | X1BTL303@0605E648(138) |
-| 2 | 0605B67C | battle_place_static_objects | code (symbol) | — |
-| 4 | 0605B998 | alloc id 61..90 | code | X1BTL316@0605E922 |
-| 5 | 0605B9C8 | &table[id] | code | X1BTL316@0605EB04 |
-| 16 | 06056620 | unit_vanish(id, 0): scale -1/16 and spin for 3 frames, then delete (0x06055070), then X003#23(id,1) | code | X1BTL303@0605E3FE |
-| 17 | 060569F8 | battle_field_reinit(0): X005#33/#0, X006#0, scene entry 0x0605E000, X006#6(2), camera object… | code / guess | X1BTL305@0605E596 |
-| 18 | 06055070 | unit_object_delete(id): ids 0–59 and 128–187 → X005#12, then clears the entry | code | X1BTL328@060608A6(174) |
-| 20 | 06054E14 | unit_sprite_refresh(id): lookup, 0x06054DB4, X005#7(obj,-1) | code | X1BTL321@0605E634 |
+All 28 of X007's slots, from the decomp (`decomp/s3/x007.c`, 28 Oct 2026; behaviour in ENGINE_NOTES "The battle
+module, X007"). Slot 19 is empty (data). "Unit" is a character 0-59 or a monster 128-187; the object table
+(0x0605DCD0) holds 192 entries, 61-90 for map objects.
+
+| slot | X007 target | name | C prototype | meaning | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 0605A1D0 | battle | `int battle(void)` | The whole battle (X002's main loop calls it): start, rounds, turns, the end. Returns 1 won, 2 lost, 62 left, 61 resume later (flag 0x109), 0x309 quit from the map menu, or a battle file slot's answer | code (decomp) | — |
+| 1 | 0605B9F4 | unit_obj | `Obj *unit_obj(u32 id)` | The object of id (≤ 191), else 0 | code (decomp) | X1BTL303@0605E648(138) |
+| 2 | 0605B67C | statics_place | `void statics_place(const Static *l, int id)` | 24-byte entries ended by code -1 (code, flag: -1 none, bit 12 shown while set else while clear; script; x, y, z; angle), the list kept in 0x06023AA0's first free word. Codes 0-59 are the characters themselves; codes up to 0x2705 take ids from `id` on (up to 90). Animation 1, angle, script, cell, +97 1 under flag 0x22E else 3 | code (decomp) | — |
+| 3 | 0605B87C | map_enter | `void map_enter(const Static *l)` | The map's objects placed around the leader: the lists and unit objects cleared, the leader (unless flag 0x103) at GS +28.. with angle GS +40, then `l` from id 61, a frame, the camera object following the leader, camera angle GS +0x116 + 0x800 | code (decomp) | — |
+| 4 | 0605B998 | object_id_alloc | `int object_id_alloc(void)` | One past the highest map id in use (61-90; 61 when none), -1 when 90 is taken | code (decomp) | X1BTL316@0605E922 |
+| 5 | 0605B9C8 | unit_obj_slot | `Obj **unit_obj_slot(int id)` | &table[id] | code (decomp) | X1BTL316@0605EB04 |
+| 6 | 06055448 | object_clear92 | `int object_clear92(int k)` | Map object k's byte +92 cleared (when it exists) | code (decomp) | — |
+| 7 | 06055390 | object_open | `int object_open(int k)` | Map object k (a chest or door) opens: its angle +6 through 16 steps, a frame each, sound 0x20E at the ninth | code (decomp) | — |
+| 8 | 060553F4 | object_close | `int object_close(int k)` | Closes it again: sound 0x20D, 16 steps back | code (decomp) | — |
+| 9 | 0605B054 | value_change | `void value_change(list, int new, int old, int row, int col, int y)` | A stat's new value (3 digits) in a window list with an up (1) or down (2) icon (slot 10) | code (decomp) | — |
+| 10 | 0605B0D8 | icon_show | `int icon_show(list, int k, int x, int y, int slot)` | Icon k (0-3, slot 11) at (x, y) in a window's sprite list; -1 when X003 has no command free | code (decomp) | — |
+| 11 | 0605B1A0 | icons_load | `int icons_load(void)` | The four 8 x 8 icons decompressed to 0x060BF000 and laid out | code (decomp) | — |
+| 12 | 0605B170 | texts_free | `int texts_free(void)` | Their four text handles freed | code (decomp) | — |
+| 13 | 0605B0D4 | — | `int f(void)` | Returns 0 | code (decomp) | — |
+| 14 | 06055558 | ground_obj_create | `Obj *ground_obj_create(Obj *o, int n)` | A ground marker at o (size n: 0x1400 n - 0x400), stopped, with its draw and ground-height callbacks | code (decomp) | — |
+| 15 | 06059998 | units_list | `int units_list(s16 *out)` | The units with HP on the active front (monsters not of side 9) into out (-1 ended; may be 0); their count | code (decomp) | — |
+| 16 | 06056620 | unit_vanish | `int unit_vanish(int id)` | The unit shrinks and spins for 3 frames, its object is freed (slot 18), then X003#23(id, 1). The object must exist | code (decomp) | X1BTL303@0605E3FE |
+| 17 | 060569F8 | map_reset | `int map_reset(void)` | The map set up again (callbacks cleared, X005#33/#0, sheets, X003#0, X006#0, the battle file's slot 0, X006#6(2), the camera object, slot 16), then X002 slot 68 (begin cutscene): its result | code (decomp) | X1BTL305@0605E596 |
+| 18 | 06055070 | unit_obj_free | `void unit_obj_free(u32 id)` | Ids 0-59 and 128-187: X005#12, then the entry cleared | code (decomp) | X1BTL328@060608A6(174) |
+| 19 | — | — | — | Data (0x0605DC00), not a stub | code | — |
+| 20 | 06054E14 | unit_sprite_refresh | `int unit_sprite_refresh(int id)` | Every sheet registered again (slot 24), then X005#7(obj, -1) | code (decomp) | X1BTL321@0605E634 |
+| 21 | 060563DC | unit_appear | `void unit_appear(int id)` | The unit appears on its cell: a ground marker comes down to it, it grows and spins in (16 frames), sound 0x22F, message 0x97C | code (decomp) | — |
+| 22 | 060565F8 | objects_spawn | `int objects_spawn(const s16 *list)` | Slot 21 for each id of a -1-ended list | code (decomp) | — |
+| 23 | 0605C4D4 | bosses_down | `int bosses_down(void)` | Bosses (X012 export 57) among 0x80-0xBB: -1 none, 0 one still has HP, 1 all down | code (decomp) | — |
+| 24 | 06054DB4 | sheets_register | `int sheets_register(void)` | Every loaded sprite sheet registered again (characters', others', the scene's at 0x00210000) | code (decomp) | — |
+| 25 | 060572EC | action_subject | `int action_subject(int unit, const s16 *act)` | The unit an action is shown on (monster 0xB5 next to a spell-66 caster; for 0xA3 the first 0x9E; for 0xBB the first 87), else unit | code (decomp) | — |
+| 26 | 060550BC | unit_obj_replace | `void unit_obj_replace(u32 id, Obj *o)` | The unit's object freed and o put in its place (nothing when the entry is empty) | code (decomp) | — |
+| 27 | 06059950 | unit_terrain | `int unit_terrain(int unit)` | The terrain under a unit (attribute map 0x060B6000, low nibble); 0 for -1 | code (decomp) | — |
 
 ### 5. Notes for the SDK
 

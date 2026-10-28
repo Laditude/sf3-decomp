@@ -170,7 +170,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 ### Results and loss conditions (code)
 - Results: 1 victory, 2 defeat, 62 retreat (like Egress). Scene header stubs 5 (battle start), 6
-  (before each turn) and 8 (after each action) can return a result directly; stub 31
+  (before each turn), 7 (after a combat scene) and 8 (after each action) can return a result directly (also 61, a
+  battle to resume, and 0x309: "The battle module, X007"); stub 31
   (0x0605E174) runs every frame of a unit's turn.
 - Victory (X007 0x0605A470): every monster dead except sides 0, 3, 6, 7, 8, 9, flag-0x40 units and
   reserves. (verified 14 Oct 2026: zeroing +0x82 of every on-field enemy gives the victory at the
@@ -192,8 +193,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - Battle scene files start with 12-byte slots (`mov.l @(1),r0; jmp @r0; nop; .long target` or
   data). S1/S2 battle files have 36, S3's 40: S3's engine calls the extra four at 0x0605E1EC,
   0x1F8, 0x204, 0x210 (X012 0x06074910, 0x06075D00, 0x060758CC; X007 0x06054AD4, 0x06054C68).
-  Known slots: 4 init, 5 battle start, 6 before a turn, 8 after an action, 9 victory, 10 defeat,
-  11 egress, 26 before deployment (0 = skip the default), 27 after deployment, 31 per frame of a
+  Known slots: 4 init, 5 battle start, 6 before a turn, 7 after a combat scene, 8 after an action, 9 victory,
+  10 defeat, 11 egress, 17 units joining (non-zero: they walk in), 18 before the battle (not when resumed), 26 before deployment (0 = skip the default), 27 after deployment, 31 per frame of a
   turn, 32 data (map objects per active force).
 - (verified) **Battle header sizes**: S3 45 entries (data at 1, 2 warps, 3 placement root, 21, 32),
   S2 41, S1 31 (data at 1, 2, 20). S1 slot k = S3 slot k for k < 2, k + 1 from 2 on (matched through
@@ -2181,7 +2182,7 @@ All 88 functions of S3's X002 (0x0602A000; the 82 the disassembler finds and 6 r
 - **Friendship** (0x060860EC, 0x060808A4): healing gives the caster +1 with each healed unit; otherwise each enemy hit
   gives +1 (+2 on a kill) with the living unit that hit it last (record +0xAF), while below level 4, each with the
   Soulmate roll; the risen levels show as messages 0x92C / 0x92D.
-- **The turn start** (export 4, 0x06080F20): HP and MP regeneration, poison, every status counted down with its
+- **The turn end** (export 4, 0x06080F20; X007 calls it after the unit's action, so "turn start" in earlier notes was wrong): HP and MP regeneration, poison, every status counted down with its
   message (0x906-0x915; still asleep 0x91A), the stats recomputed.
 - Calls out found on the way: X002 exports 12 (event flag set), 46 (an item taken out), 47 (a carried item marked
   broken), 64 (which of the unit's weapon types its weapon is); X012 export 21 (reach between two units, -1 none);
@@ -2346,6 +2347,139 @@ All 206 of S3's X012 functions (0x06070000; 181 the disassembler finds, 25 reach
   again, the cost fill's diagonal flag on these maps). Lockstep with all 206 in C on the 7 states,
   4,000 frames AI vs AI with `--freeze-rng`: logic identical apart from timing (states 5, 7, 8) or the same values
   apart from speed (4, 6, 9, 15), as with 186 in C.
+
+## The battle module, X007 (code, from the decomp, 28 Oct 2026; `decomp/s3/x007.c`)
+
+All 107 of S3's X007 functions (0x06054500, file 0x1CA; loaded for the whole battle in X008's place) are in
+`decomp/s3/x007.c`: the hybrid runs no original X007 code. Exports by slot: `SCENE_API.md` 4.2. What the C showed:
+
+- **The battle** (export 0, 0x0605A1D0, called by X002's main loop) returns how it ended: 1 won, 2 lost, 62 left
+  (Egress or the Angel Wing, or a slot's answer), 61 (a slot's answer: flag 0x109 is set, so the next call resumes the
+  battle: no slots 18, 4 and 5, no deployment, the turn order kept), 0x309 (the map menu's last entry, file 0x1DE,
+  answered yes: 999), or any other value a battle file's slot 5, 6, 7 or 8 returns.
+- **Start.** Unless flag 0x109: slot 18 (0). The sprite sheets (0x06054A30), the combat stage (X014 exports 62 and 63
+  by the map key GS +26), X002 export 1 (1), GS +0x116 (the camera angle) and +0x114 cleared, X014 export 64, X002
+  export 1 (2). A fresh battle then clears the joining list (0x060C8000, 60 bytes), runs slot 4 (0), clears the frame
+  callbacks, sets the round count (GS +0x11F) 0, the turn index (GS +42) 0 and the order (GS +44) empty, takes the
+  group's front (GS +0x101 = +0x102), loads X019 (file 0x1D5) to 0x060A0000, deploys (X012 export 8) and clears flags
+  0x114 and 0x22A. The map comes up around the unit whose turn it is (the leader on a fresh start); slot 5 (0) can end
+  a fresh battle at once.
+- **Each pass of the loop** (one per entry of the order):
+  - The order used up: the front changed over (0x06056D68), the round count up by 1 (at most 100) while the active
+    front is the group's own, a new order (0x06056B18), flag 0x114 set (it is cleared after each turn taken).
+  - While the leader has HP and not every boss is down (export 23, which says -1 for a battle without bosses), X012
+    export 24 lists the units joining now; they are made out of sight (0x060562C0) and then walk to their cells
+    (0x06056320) when slot 17 (their count) says so, else appear (export 22). This runs on every pass, not once a
+    round.
+  - Lost (2): the leader (GS +0x100) or character 31 at 0 HP or less. Won (1): no monster 0x80-0xBB with HP whose
+    side is not 0, 3, 6, 7, 8 or 9, whose slot flags lack 0x40 and whose front is 1-127. X002's found-items list
+    (the word at 0x0602A360, 0x06030BD0) is emptied.
+  - The unit: GS +44 + 2 x GS +42; 60 is the round's end marker. Passed over: 0 HP or less, not on the active front,
+    a sit-out count +0xA5 (counted down by 1), slot flag 0x40. Slot 6 (unit) runs first on a fresh start or under flag
+    0x147 (then cleared) and can end the battle; flag 0x109 is cleared. Its sheet is read, X014 reads its model ahead
+    (0x06059A48), the map object follows it, and a ground marker glides from the last turn's unit (0x0605DC88) to it
+    at sqrt(dx^2 + dz^2) << 13 (map units), between 0x100000 and 0x400000, the camera at a half and an eighth of that.
+  - Asleep (+0x9E): no action. The player moves units of side 0 or 7 without the AI flag (+0x96), confusion
+    (+0x9F), charm (+0xA4) or berserk (+0xA8); flag 0x12E gives every unit to the player. Cancelling the player's
+    turn opens the free-look map (0x06058EB8), whose 999 ends the battle (0x309); else the turn starts again. The AI
+    turn: 0x06058528.
+  - Kinds above 89 need no combat scene: talk (96) runs the scene's handler for (unit, target) (0x0605C484), search
+    (98) the cell (0x06059D64); others (Egress 97, wait 99) nothing here.
+  - **A battle action:** the unit it is shown on (export 25) and its targets (the unit itself moved last); the stages
+    for the terrain under it and under the first target (X014 export 77 by GS +26, 0 and 1); the stage used is the
+    attacker's for a class-119 monster, else the target's (0x06059A64); the target's model read ahead (0x06059AA0); a
+    fade (white under flag 0x100) of 30; GS +0x116 = the camera angle - 0x800; sound 0xF2; the heap laid over
+    0x06070000-0x06087FFF (1ST 0x06011878); X013 export 0 (the action's results); X014 export 33 (the unit, the
+    target or -1 for itself, the attacker's stage, the stage used, 0) plays the combat scene; a fade of 20 and sounds
+    0xF2, 0xFB, 0xFC, 0xFD; slot 7 (unit) can end the battle; the heap taken back, and when X011-X013 were overwritten
+    (1ST 0x06011878 non-zero) they are read again (files 0x1CD-0x1CF; a debug print); sound 0xF9, flag 0x137, the map
+    back around the unit (0x060568B0), sound 0xFE.
+  - **After it:** the debug kills (debug mode: held buttons put units to 0 HP); X013 export 4 (the turn's end:
+    regeneration, poison, statuses counting down) for a unit still standing, unless every boss is down or the action
+    was Egress; with every boss down the other monsters of sides 1, 2, 4, 5 on the active front or front 4 fall
+    (0x0605C560); found items given (0x0605BF1C); slot 8 (unit) can end the battle. Then the key characters: 0
+    (Synbios), 20 (Medion), 31 (Gracia), 7 (Julian) at 0 HP or less, deployed or not, lose the battle with a voice
+    clip of file 0x1BF (X039 at 0x060C0100, under GS +0xFA, the voice option) at sector offset 107, 0xC39, 0x1BC1 or
+    0x48A, for Julian 0x1C98 when unit 40 stands on front 3 and random(100) is below 20, 0x2FD6 under flag 0xFC0
+    without 0xCF1 (with several down, the later in that order picks the clip). The units down on the front warp out
+    (0x060561D4). Egress (97) spins the group's members and the side-0 monsters (X002 exports 20 mode 0, 81) out and
+    returns 62.
+- **The end.** Lost: slot 10 (0), sound 21, message 0x954 with the leader's name while X005's camera (0x0603CA80
+  +2) turns by -64 a frame until a button (0x060214B0); characters 0, 20, 7 and 31 at 0 HP get 1 HP back, flag 0x10B
+  is cleared and the gold (GS +12) halved. Won: slot 9 (0), the round count kept per battle (GS +0x120 + (battle &
+  127); the battle id is GS +24), flag 0x380 + (battle & 127). 62: slot 11 (0). 61: flag 0x109. Unless flag 0x10B,
+  X002 export 65 (-1) restores every force member (HP and MP full, statuses cleared); flag 0x10B is cleared, the
+  active front set back to the group's, X002 export 5 (the battle row).
+- **The turn order** (0x06056B18): each character on the field (+0x99) with HP and each monster with HP gets as many
+  entries as its turns (+0x8A), keyed by agility (+0x87) + 100 with +0x19 bit 4, + 200 with bit 5, halved for each
+  further entry; each key then gets (random % key + random % key) / 20 added; 60 is added with key 0 and the list
+  sorted highest first.
+- **Fronts** (0x06056D68): nothing without flag 0x22D (the first call only sets 0x22A). When the active front has no
+  fighter left: modes (GS +0x103) 1 and 2 swap between front 4 and the group's front (once), 3 goes on to the next
+  scenario (X002 export 83, twice at most); the first front with a character with HP or a counting monster is taken,
+  with the stage, the map prefetched, a fade (white under flag 0x100), the music, the sprite sheets again in mode 3
+  (another scenario's force) and the map brought back around its first unit; with none, the front is put back.
+- **The player's turn** (0x06057418): the reach (X012 export 6) shown and the unit steered freely with the pad or the
+  stick (0x06054650), its cell kept in its record each frame; cancel walks it back home (X012 export 31) and returns
+  -1; confirm stops it unless the cell has another unit with HP, is terrain 10 or slot 15 refuses it. The command
+  menu (X011 export 18): the special icon is search (98: an event cell faced; monsters under flag 0x12E; spell 66
+  under flag 0x144 instead), talk (96: a neighbour the scene has a handler for) or 95 (an event of kind 6 underneath),
+  else wait (99). Attack needs a weapon except for classes 6 and 38 (message 0x955); magic shows each spell's reach
+  as the cursor moves and checks MP (0x952); items: use, give (to a force member next to it), equip (the equip
+  screen), drop. Egress (spell 21) and the Angel Wing (item 92) are refused on front 4 under flag 0x27E and become
+  kind 97. A battle kind then picks its target (0x06058804) and lists its targets into the action.
+- **The AI turn** (0x06058528): the reach marked, X012 export 22 (under flag 0x248) fills the action and a path, the
+  unit walks it (0x06059820), turns to face an event cell next to it, and a battle kind picks its target the AI's
+  way (the act's +8, stepping through the candidates).
+- **Searching** (0x06059D64): no event: message 0x979. An event's +8 is a function (called with the unit), a message,
+  gold (0x02xxxxxx, kept within 999,999; message 0x97A) or an item (0x971; a full bag offers a drop as 0x0605BF1C
+  does, or leaves it in the chest, 0x976); kind 1 can't be opened by a character (0x978, the object shakes); the
+  condition's flag is set once taken.
+- **Items** (0x0605BA10 give, 0x0605BBC0 discard, 0x0605BF1C receive, 0x0605C194 equip): an item with row flag 0x20 and
+  no price can't be dropped (0x960); gear goes on when the new owner can wear it; a cursed one (row flag 1) sets
+  +0xA6 with sound 0x104 and message 0x96D; worn cursed or fixed (flag 8) gear can't be changed (sound 0x202).
+- **Support markers** (0x06055E20, 0x06055EB8): the acting unit's support partners (X013 export 3) get a marker
+  animated by their band (4 at friendship level 4); within 1 cell (2 at level 4) they turn to face the unit.
+- **The original's quirks** (kept in the C; where it reads a register or stack slot it never set, the C uses 0):
+  the player's out-of-reach test (0x06054650) indexes the range map with x / 0x20000, a sixteenth of the cell size
+  the blocking tests use, so it reads a wrong cell (past the row for x beyond 4 cells); statics placed from a list
+  whose first entry has a code above 0x2705 take their caller's r14 as the id (0x0605B67C); a front-change mode
+  other than 1-3 leaves its try count unset (0x06056D68); the support flags are a 60-word frame array indexed by
+  id (a monster's would overrun it); a character beyond the 60 sheet rows reads past them (0x06054CE0); exports 6-8
+  return 4 k (the r0 they leave). X012's AI copies stale stack words into the action's unset fields (X012 0x060788A4),
+  so with C frames of other sizes those bytes differ (act +2..+4, +0x12..+0x1A, +0x65..+0x86 in an attack); the
+  battle's own choice never reads them.
+- **Testing X007.** funcdiff on the plain states' captures (`x007p_s3_4`-`9`, `15`; battle 81 mid-battle and battle
+  83), grids on a mid-battle frame (P7 = `x013p_s3_7`'s third: units 7, 31, 32, 40, 42 and monsters 131-133 have
+  objects) with X003's say, X011's menus, the load-queue flush (it waits on the CD hardware), X014's exports and the
+  battle file's slots stubbed (`--set ADDR=000B0009` or `E0kk000B0009`). funcdiff now also compares calls to the
+  functions it stubs (frame waits, loads, sounds), answers menus in turn (`--stub ADDR=V/V/...`) and changes the pad
+  at each frame wait (`--per-frame`; 28 Oct). Each grid run was checked to reach its path's end (scratch fdend.py);
+  that found the statics list, the map's entry and a character's object stopping at their first X005 object create
+  (a character's sheet isn't loaded: it never returns in the harness), now tested with the create answering a zeroed
+  object, and the player's turn looping on a fixed menu answer. The battle: 18 stubbed paths (a fresh start lost, won
+  and ended by slot 5; an AI turn; a resumed battle's sleeping unit, sit-out, cancel to the map (0x309), search,
+  talk, Egress (62), the four key characters, reinforcements walking or appearing, the marker glide, an attack and an
+  attack ended by slot 7), every one identical (the AI turn to its end at 20M steps: all 709 calls and all memory but
+  the stale act bytes); the attack path found the C passing the heap word to X014 export 33 where the original passes
+  the attacker's stage (its slot 0x9C read after a push: @(0xA0, r15)). The player's turn: 23 paths (attack with and
+  without a target in reach, magic with no spells, short of MP, a cast and Egress, use from each slot, give with and
+  without a neighbour, equip putting on, taking off, using the worn item, backing out, drop and not, cancelling the
+  menu back to moving), the free-look map: 13 (cancel, itself, its page, the next unit, the debug key both ways, the
+  map menu's members' pages, slot 14, file 0x1D2, quit yes, no and cancelled), items received: 4, all identical and
+  each run to its end (X005's wait-move answered: the harness runs no frames). The battle file's slots 4-11, 14, 17
+  and 18 read r4 only (scratch hookregs.py, hkdis.py). 17 of 18 mutations caught, each control the same, five only
+  with targeted state (flag 0x10B so the end's force restore doesn't clear +0xA5 again, X014 export 77 answering r6
+  + 5 so the two stages differ, the create answered, equal agilities with a random seed for the turn order's jitter);
+  the marker glide's speed acts only through X005's frames. Lockstep with all 107 in C on the 7 plain states x 4,000
+  frames AI vs AI, `--freeze-rng`: logic identical (states 4 and 5 apart from timing; state 15 the same values apart
+  from speed). The battle states were saved inside the main loop (and 4, 5, 9 inside the player's turn, 5 inside a
+  target pick), which stay original there; state 15 starts outside battle 83 and loads X007 at frame 682, so the
+  battle runs in C from its start (scratch lsprobe.py shows the C in RAM to the end; also 15,000 frames, the same
+  values apart from speed; the battle was still going). `--auto` gives every character to the AI, so the player's
+  turn, the free-look map and the menus are tested by funcdiff only. Left as artifacts: the AI turn's stale act bytes;
+  a texture copy's hardware-write order and the debug sheet register's crash on the default grid's garbage arguments;
+  export 17 and the map's return exceed the step limit (lockstep runs them).
 
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
