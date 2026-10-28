@@ -32,7 +32,8 @@ CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-
 OVL_BASE, OVL_END = 0x026F4800, 0x02710000
 OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
              0x0602A000: (0x026F6000, 0x026F7000),     # X002
-             0x0609D800: (0x026F7000, 0x026F7800)}     # X015
+             0x0609D800: (0x026F7000, 0x026F7800),     # X015
+             0x06070000: (0x026F7800, 0x026FA000)}     # X012 (X022 shares the base: give it --ovl)
 
 
 def stub(at, target):
