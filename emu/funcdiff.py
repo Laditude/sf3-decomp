@@ -158,6 +158,7 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0600A6B8: 1,     # 1ST square root: r4
              0x0600A6F0: 2,     # 1ST angle of (dz, dx): r4, r5
              0x0600A6AC: 2,     # 1ST 16.16 multiply: r4, r5
+             0x06005804: 1,     # 1ST sine (SGL slSin): r4
              0x060057E0: 1,     # 1ST sine table lookup: r4
              0x060137BC: 1,     # 1ST 0x060137BC (n): r4
              0x060152A0: 3,     # 1ST 0x060152A0 (34, list, 0): r4-r6 (r7 set before its inner call)
@@ -224,6 +225,15 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06054590: 0,     # X008 export 12 -> 0x0605A5A8 (icons_free): no register
              0x060545D8: 2,     # X008 export 18 -> 0x0605A454 (char_count_item(id, item)): r4, r5
              0x06088048: 0,     # X017 export 6 -> 0x0608D5C8 (the portrait table cleared): no register
+             0x0609D800: 2,     # X015 (the combat HUD, decomp/s3/x015.c) exports as X014 calls them: 0 scene_start(u0,
+             0x0609D80C: 1,     # u1), 1 open_side(side), 3 close_side(side), 4 hp_update(void), 5 state_is_1(void),
+             0x0609D824: 1,     # 6 reset_state(void), 10 gauge_start(void)
+             0x0609D830: 0,
+             0x0609D83C: 0,
+             0x0609D848: 0,
+             0x0609D878: 0,
+             0x06048D18: 0,     # the spell effect section's clean-up (X014 0x0608B128; code loaded from file 0xBF):
+             0x06048D00: 0,     # and its entry (0x0608B108): called with no arguments, X014 leaves r6/r7 as they were
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
@@ -368,6 +378,9 @@ class Runner:
         mem, io = {}, []
         for addr, n, v in writes:                 # RAM: the final bytes (store order is the compiler's business);
             if any(lo <= addr < hi for lo, hi in RAM):            # anything else (hardware) in order
+                if n == 4 and stack(v) == 'stack':  # a pointer into a frame kept in RAM counts as equal, as in calls
+                    for k in range(4): mem[addr + k] = 'stack'   # (X014 keeps one to its caller's light vector at
+                    continue                                     # 0x0609CF64, 28 Oct 2026)
                 for k in range(n): mem[addr + k] = (v >> (8 * (n - 1 - k))) & 0xFF
             else:                                 # a stack address written to hardware counts as equal, as in calls
                 io.append((addr, n, stack(v)))   # (X026's icon buffer in its frame as a DMA source, 28 Oct 2026)
@@ -497,10 +510,14 @@ def main():
             import json
             caps = [c for c in json.load(open(os.path.join(a.captures, 'captures.json'), encoding='utf-8'))
                     if int(c['pc'], 16) == fn]
+            # one state loaded at a time, in frame order: a folder of a thousand frames kept every state's emulator
+            # and ran out of memory (X014's captures, 28 Oct 2026)
+            caps.sort(key=lambda c: c['frame'])
             runners = {}
             for c in caps:
                 st = os.path.join(a.captures, c['state'])
                 if st not in runners:
+                    runners.clear()
                     runners[st] = Runner(st, a.base, len(orig), ovl)
                     runners[st].stack_fill = a.stack_fill
                 # another module at the same base (X022 in X012's place during a battle cutscene) was loaded when the

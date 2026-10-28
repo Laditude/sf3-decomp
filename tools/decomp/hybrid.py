@@ -40,6 +40,12 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
              0x06078000: (0x02700000, 0x02702000)}     # X026 (X023, X025, X027, X033, X044 share the base: --ovl)
 
 
+# GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,
+# 0x06020DEE-0x06020E0C, n shar's then rts), so a C division by a constant links against them (X014 0x0608B274)
+# (the ELF names carry SH's leading underscore)
+LIBGCC = {'___ashiftrt_r4_1': 0x06020E0C, **{f'___ashiftrt_r4_{n}': 0x06020E0C - 2 * n for n in range(2, 16)}}
+
+
 def stub(at, target):
     """the jump in an overflowed function's slot: mov.l @(disp,pc),r0; jmp @r0; nop; the target at the next 4-aligned
     address (r0 is free at a function's entry; PR and the arguments pass on untouched)"""
@@ -92,11 +98,13 @@ def build(original, base, c_file, out, report=None, ovl_base=None):
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', open(c_file, encoding='utf-8').read(), re.M)]
     sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries)
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
-    lds, ovl, nxt = ['SECTIONS {'], {}, lo_
+    lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in LIBGCC.items()] + ['SECTIONS {'], {}, lo_
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')
-        if sz > sl[a] - a:                       # doesn't fit: linked in the overflow area, a jump in its slot
+        # doesn't fit, or a slot at 2 mod 4 (X014's SGL-style helpers): GCC's sections are 4-aligned (the literal
+        # pools), so ld would start it 2 bytes late; linked in the overflow area, a jump in its slot
+        if sz > sl[a] - a or a % 4:
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
         lds.append(f'  {n} 0x{ovl.get(a, a):08X} : {{ *({n}) }}')
     if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
