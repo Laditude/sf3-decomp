@@ -104,7 +104,23 @@ X011's menus read the pad through the game state's button masks (GS +0x104 confi
 description key: set them with `--set`) and move on the repeating word 0x060214B4; a menu path is the pad per frame,
 with a few empty frames first for the icons to slide out. To find which functions real play calls, `emu/capture.py
 --monkey SEED` drives the player's side with random input (every 8 frames a direction held, confirm or cancel
-tapped), and `emu/lockstep.py --monkey SEED` gives both runs the same input at the same game frames (1ST's counter 0x06029A18): C that takes another number of cycles can end a game frame on another V-blank, so input tied to V-blanks meets the two runs at different points.
+tapped), and `emu/lockstep.py --monkey SEED` gives both runs the same input at the same game frames (1ST's counter
+0x06029A18): C that takes another number of cycles can end a game frame on another V-blank, so input tied to V-blanks
+meets the two runs at different points.
+
+**Re-check (28 Oct 2026).** The finished modules' capture folders and grids again with funcdiff as it now is (its own
+stubs' calls compared, step-limit stops reported; scratch `recheck.py`, X012 under its own settings: Chris's state N
+for the grid, state 15's last frame, `--stack-fill 0607`). No C changed. X015: 19 folders identical. X013: identical
+apart from the use-item function's grid on the unified128 frames (the documented garbage-length loop). X002: the new
+game's grid on battle and town frames, where 0x06078000 holds another module than X033 (both run its code and stop
+at other points), and export 26 (the force resize) asked for -1 on the boot frame: its 21 passes end in the debug
+print, which outside debug mode leaves r0 as the caller had it (no caller reads export 26's r0: 21 plain calls, and
+X003 0x0603AEF6 writes r0 first). X012: grid arguments only, garbage counts and pointers (the 0x4400 table read
+into the module, the AI turn and plan writing through a null act, stack lists overrun past RAM's end by a count of
+0x4400, a sort over garbage, deployment calling X019 where it isn't loaded, the occupancy mark of size 1 returning
+the caller's r0, the cost fill's fifth argument a stack-fill pointer into X012's code). Found and fixed in funcdiff:
+two step-limit stops that made no calls never agreed (X012's path reversal); ARGS_READ for X002 export 25 and X003
+exports 29 and 34.
 
 **Stack slots after a push.** The original passes a fifth argument by pushing it (`mov.l r1,@-r15`) and then reads
 locals with the displacement 4 higher: X007's main loop reads @(0xA0, r15) after the push, which is the slot at 0x9C
