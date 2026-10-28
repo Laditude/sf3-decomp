@@ -2564,6 +2564,73 @@ slot: `SCENE_API.md` 4.3. What the C showed:
   long); the V-blank count is 0x060214CC (the play time a save stores, GS +4). The pad words 0x060214B0 and
   0x060214B4 were seen changing only where a game frame starts (scratch lsmon2.py, state 4).
 
+## The member list and status pages, X017 (code, from the decomp, 28 Oct 2026; `decomp/s3/x017.c`)
+
+All 48 of S3's X017 functions (0x06088000, file 0x1D3, 27,032 bytes; the 0x06088000 overlay, which X014, X018, X032
+and X035 also use) are in `decomp/s3/x017.c`: 41 the disassembler finds and 7 it doesn't (0x0608A260, 0x0608A4C4,
+0x0608A918, 0x0608CFAC, 0x0608D050, 0x0608D078, 0x0608D60C). Exports by slot: `SCENE_API.md` 4.4. What the C showed:
+
+- **Who calls it.** The field module (X008; captured return addresses 0x060556C0 and 0x060556CC: the field menu's
+  member list, then each member picked) and X007 in battle (the map menu's Member, 0x060594CC: export 0, then export
+  1 for the member picked, until the list is cancelled; the free-look cursor, 0x06058EB8: export 3 on the unit under
+  it). X008 also calls export 5 (0x06059202). X002 loads X017 with the room modules for a town; X1DREAM loads it too.
+- **Export 0, the member list** (on unit u): six windows (gold: messages 0x35, 0x36 and GS +12; worn items, spells,
+  items, the 64 x 64 portrait, the list). The force comes from X002 export 20: mode 0 with flag 0x22E, 3 with 0x103,
+  else 1. The list shows four rows (14 pixels apart) from CUR_SCROLL with a cursor and up / down arrows; up and down
+  move the cursor or scroll by a row (the window's rows are moved, X003 export 9, and only the new row is drawn);
+  left and right turn the list's page: 0 name, class (0x19F + class), level, status icons; 1 level, HP / max HP, MP /
+  max MP, status icons; 2 +0x85, +0x86, +0x87, +0x89, +0x88 and +0x95. A name is in colour 3 at HP 0 and in 5 with a
+  status. Each move redraws the chosen member's portrait, worn items, spells (with their level marks) and items.
+  Confirm returns the member, cancel -1; a unit not in the list -1 at once; a window X003 can't make 0 (the windows
+  made stay open). IDX keeps the member's place for the status pages.
+- **Export 2, a unit's summary** (any unit, a monster too): the same views without the list, and a stats window: the
+  name (for a monster or a unit with record +0x97 set, "BOSS" after it when export 57 of the module at 0x06070000 says so (X012 in battle); for a character
+  the class and "L" with the level), HP and MP (current / max, "???" above 599), messages 0xA0, 0xA1 (+0x88, +0x95)
+  and 0x81, 0x82, 0x9F, 0xA2 (+0x85, +0x86, +0x87, +0x89). Confirm returns 1, cancel -1. A unit with no portrait
+  (`npc_face` -1) gets no portrait window. Export 3 shows the summary and, for a character of the force, the status
+  pages after it, again until the summary is cancelled. Export 4 shows character 0's summary forever (a test, no
+  caller).
+- **Export 1, the status pages** (four tabs, message 0x99 + tab; left / right turn them, PAGE_MODE): 0 statuses (with
+  names, 0xC2 + icon) and stats, 1 spells with each level's MP and power (power plus X013 exports 8 and 9 for rows with
+  byte 7 set and byte 1 0 or 2; "-----" at 0 or less, "MAX" above 254) and the resistances (record +0x8E..+0x93,
+  signed), 2 the class: specials (X013 export 10, 0x71B + special), weapon skill (X002 export 53), worn items and
+  items, 3 friendship: the other members (ten from FR_TOP, the unit left out), with the one paired (FRIEND) its
+  portrait, the supports it gives (X013 export 6: "+" and the value at the type's row: 1 at y 85, 7 at 98, 12 at
+  124), the level (0x185 + level) and its words (0x18A + the first type; pairs 11/12, 10/11, 9/12, 2/10, 3/10 give
+  14-18). Up / down move a cursor over the part's entries (PART_SEL, by tab) with a description in the bottom window
+  (statuses 0xD8 + icon, spells 0x35C + spell, items 0x3A6 + item); on the friendship tab they pick the member paired,
+  scrolling the list. Buttons 8 and 0x80 (PAD_PRESSED) show the member before / after (`page_turn`: portrait, counts
+  and statuses again). Confirm returns 1, cancel -1. The status tab's icon panel (`page_icons`) has 12 layouts by the
+  chosen status (item 91 and spell 20, items 90 and 91, messages 0xD1-0xD7, 0x576, 0x577, 0x4E6).
+- **Portraits** (exports 6, 7): 64 x 64 from FACE64A-D (file 0xCD + character / 20, at most 3) at the offset table
+  0x0608D8C8 [file][character][tier] (tier from X002 export 37), or FACE64M (0xD2) slot n for 0x80 | n. A unit above 59
+  gets FACE64M's group of its class (record +0x78) in the list 0x0608E8C8 (groups ended by 999, -1 last), or none.
+  Export 7 mode 0 makes the sprite (the buffer 0x060BA000, cleared to 0x9000 by export 6, copied in at once) and
+  queues the slot's 8 KB (1ST 0x06012238) with a callback that copies the buffer to the sprite when loaded; mode 1
+  flushes the queue first and reuses the sprite.
+- **Icons** (`x017_icon`): 24 x 24 items (0x002D0000 + the field / battle menus' data word 5 table, with an 8 x 8
+  mark top left for extra 1 and the broken mark bottom right for item bit 14) and spells (word 4, + 0x12A48), 16 x 16
+  statuses (word 2 + X017's table 0x0608D868); an empty one shows the blank (0x0608EA18). Export 5 shows four 16 x 8
+  marks 17 pixels apart, the first n filled (the spells' levels).
+- **Not used in S3:** export 4, 0x0608A260 (a number shifted right by one digit), 0x0608A4C4 (two 8 x 8 marks),
+  0x0608A918 (three status icons), 0x0608CFAC and 0x0608D050 (every sprite record cleared), 0x0608D078
+  ("TrustArw_Num_Check": the friendship list's arrows with debug prints; the list never shows them).
+- **Debug prints** name the sprite arrays ("nsTeamItem[ct1].TexNo", nsTeamMagic, nsTeamEqItem, nsTeamMLevel,
+  nsTeamStatus): printed when freeing a handle fails, in debug mode only.
+- **Testing X017.** Captures from Chris's plain states 11-14 (towns, X017 resident), 15, 4 and 5 with random
+  input (`emu/capture.py --monkey`, 7 folders with calls): the 43 functions that don't wait on the pad, 2,023 captured
+  calls and the grids (5,371 runs), identical apart from grid runs with junk window pointers (X003 then writes through
+  them until the step limit) and with the status page's variables as most states hold them (PAGE_MODE 0x99 and junk
+  cursors: indexes far outside the four-entry arrays read stack slots the C lays out differently; the status page
+  zeroes them first). The same calls with real windows and cursors in range: identical. The screens with the pad
+  changing per frame (`funcdiff --per-frame`, on a town frame and a battle frame): 32 paths, the list's rows on every
+  page and mode (24), identical, each run to its end; they caught the one bug (the page cursor: rows of b for parts 0
+  and 1, 13 for the friendship list; the C had them swapped). 1ST's DMA copy, X003 exports 25 and 28 and X013 export 6
+  read fewer registers than they are given (funcdiff `ARGS_READ`). 13 mutations caught. Lockstep, all 48 in C, the 7
+  states x 5,000 frames x 2 random seeds with `--freeze-rng`: logic identical on all 14. Random input in a town did
+  nothing until lockstep's input stopped waiting on 1ST's game-frame counter there (a town's menus don't advance it);
+  then random play reaches 30-31 of the functions (the trace core's coverage while X017 is loaded).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

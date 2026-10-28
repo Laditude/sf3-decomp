@@ -196,6 +196,11 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0603695C: 1,     # X003 export 29 -> 0x06039D0C (a message's width): r4 (0x060392F0 sets r7; the
                                 # layout 0x060398B4 sets r5 before each call of 0x06039C94, its other callees r4)
              0x06036998: 1,     # X003 export 34 -> 0x0603A958 (a window's arrows cleared: 8 words at r4): r4
+             0x0603692C: 1,     # X003 export 25 -> 0x0603893C (the text colour, 0x0603C614 = r4): r4
+             0x06036950: 1,     # X003 export 28 -> 0x06038960 (0x0603C608 = r4): r4
+             0x06080048: 3,     # X013 export 6 -> 0x06086524 (friendship, supports into r6): r4, r5 to 0x06085EC0,
+                                # r6 kept, r7 set at 0x06086540
+             0x06016E04: 3,     # 1ST's DMA copy (destination, source, bytes): r4-r6 (r7 set at 0x06016E3A)
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
