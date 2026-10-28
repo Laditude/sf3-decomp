@@ -443,13 +443,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the Promote list's class panel is 0x0028CB88 (also asking the decision). On Yes: whether the class is above
   0x48 (`cmp/gt 72`) picks the message, then X033 export 1 set class with the decision's class. The list
   holds the whole force, reserves too.
-- (code) **"Next class" lines** in the member windows of the shop (X023 0x0607B7C0), Reserves (X026
+- (code) **"Next class" lines** in the member windows of the shop (X023 0x0607B7C0), the HQ depot (X026
   0x0607B7F4) and blacksmith (X027 0x06079E8C): the class name, then an arrow and the name of class +
-  0x20. Shop and blacksmith test class <= 0x1F and level > 9, else "Can't Promote" (0x6A); Reserves
+  0x20. Shop and blacksmith test class <= 0x1F and level > 9, else "Can't Promote" (0x6A); the depot
   tests only level > 9, else message 0xA7F. **Never drawn:** each is panel mode 6 of its window's
   dispatcher (X023 0x0607B344, X026 0x0607B380, X027 0x06079A10), and the member lists that call the
   dispatchers (X023 0x0607B048, X026 0x0607B0A8, X027 0x06079714) pass their own mode, which every
-  caller sets to 0-4 (shop 0-3, Reserves 0-1, blacksmith 0 and 4).
+  caller sets to 0-4 (shop 0-3, the depot 0-1: withdraw and deposit, blacksmith 0 and 4; corrected 28 Oct 2026 from
+  "Reserves": the party screen has no such panel).
 - Refugee/villager EXP rewards are S1/S2 scene code: S2 X1BTL56 (after Elbesem Plains) and X1BTL219,
   S1 X1TWN108 (after S1's switching-point battle).
 
@@ -1744,7 +1745,8 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
 
 - (verified) X002 join (slot 23, 0x0602A6D0) puts a new member in reserve when 12 are active, else in
   the active party; unbench (slot 24, 0x0602A730) first benches the weakest when 12 are active (slot 26
-  with 11). Only resize (slot 26, 0x0602A840) refilled, from the Reserves exit (X026 0x0607A588) and an
+  with 11). Only resize (slot 26, 0x0602A840) refilled, from the party screen's start (X026 export 0 at 0x0607A588, before the screen opens; the HQ scene
+  calls it too) and an
   X003 menu case (0x0603AEF4); SF3X makes it trim only (branch at 0x0602A872 to the end).
 - (verified) X026 refuses A on the cells in 0x0607ECD0 (col,row of the hero 0/0x14/7 and of Gracia,
   set by its grid builder 0x06078554 from the hard-coded ids) with sound 0x202. SF3X refuses A on the
@@ -2488,7 +2490,7 @@ All 107 of S3's X007 functions (0x06054500, file 0x1CA; loaded for the whole bat
 
 ## The battle menus, X011 (code, from the decomp, 28 Oct 2026; `decomp/s3/x011.c`)
 
-All 53 of S3's X011 functions (0x06068000, file 0x1CD, 27,736 bytes; loaded for the whole battle, X021 has the
+All 54 of S3's X011 functions (0x06068000, file 0x1CD, 27,736 bytes; loaded for the whole battle, X021 has the
 address in the field and X007 reads X011 again after a combat scene's heap) are in `decomp/s3/x011.c`. Exports by
 slot: `SCENE_API.md` 4.3. What the C showed:
 
@@ -2635,6 +2637,90 @@ and X035 also use) are in `decomp/s3/x017.c`: 41 the disassembler finds and 7 it
   states x 5,000 frames x 2 random seeds with `--freeze-rng`: logic identical on all 14. Random input in a town did
   nothing until lockstep's input stopped waiting on 1ST's game-frame counter there (a town's menus don't advance it);
   then random play reaches 30-31 of the functions (the trace core's coverage while X017 is loaded).
+
+## The field menus, X021 (code, from the decomp, 28 Oct 2026; `decomp/s3/x021.c`)
+
+All 34 of S3's X021 functions (0x06068000, file 0x1D6, 22,668 bytes; X011's address, loaded outside battles with the
+room modules) are in `decomp/s3/x021.c`. X021 is X011 without the battle's parts: each of its functions has the same
+instructions as an X011 function apart from addresses (scratch twins.py and twindiff.py match the two modules by their
+instruction streams with the addresses taken out), so the C was made from `x011.c` (scratch make_x021.py: the twins,
+X011's variables, tables and images moved to X021's, the X011-only functions left out) and checked function by
+function against its twin's text. What differs:
+
+- **Left out:** the battle command menu, the status windows, their test, the land effect window, the gauges and name
+  plates (X011 exports 18-20, 22-26). X021's exports are slots 8-18 (`SCENE_API.md` 4.5); its slot 18 is X011's
+  export 21, the command menu (messages 0x42-0x45 instead of 0x46-0x49), and its export 10 (X011's unused menu,
+  messages 0x3E-0x41) is the field's main menu.
+- **The spell pick** (export 8) returns -1 at once when the unit's first spell slot (+0x24) is empty, and puts the
+  description window at y 0x9D. **The item pick** (export 9) returns -1 with no first and no fourth item without
+  X011's message 0x953, and its description window defaults to y 0x9D (X011: 0xA0).
+- **Data words** (slots 0-7) as X011's: 0 the icon frame 0x0606C648, 1 the level marks 0x0606CF1C, 2 the status icons
+  0x0606D34C, 3 the broken mark 0x0606D84C, 4 and 5 the spell and item icon tables 0x06069FF8 and 0x0606A124, 6 the
+  status icons' offsets 0x06069FCC, 7 the icon buffer 0x0606D920. X017, X023, X024, X027 and X1SHOP_T read them.
+- **A dead copy** of export 12 (the question at its usual place) sits after export 9 (0x0606996C); X011 has the same
+  copy at the end of export 11's slot (0x0606B120), which the first X011 C had overwritten (harmless: nothing refers
+  to either; now in `x011.c` too, 54 functions).
+- **Testing X021.** Captures from Chris's town states 11-14 and 15 with random input (8 folders, 18,380 calls; 28 of
+  the 34 functions called): the 23 that don't wait on the pad identical. The menus with the pad per frame (29 paths:
+  each spell and item pick path with a first spell or item missing, the main, item and command menus, the question
+  and its three callers), identical, each run to its end; they caught the one generator slip (`FREE_ICONS` cut to an
+  empty macro, so the menus freed no icons; the captures can't see it, as those functions wait on the pad). Mutations
+  caught. Lockstep: see decomp/README.
+
+## The HQ: its menu, the party screen and the depot, X026 (code, from the decomp, 28 Oct 2026; `decomp/s3/x026.c`)
+
+All 65 of S3's X026 functions (0x06078000, file 0x1DB, 25,816 bytes; the address X023, X025, X027, X033 and X044
+share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn't (0x06078038, 0x0607808C, 0x060780C8,
+0x060780DC, 0x060780F0, 0x0607A3F8, 0x0607A6C4, 0x0607BC38, 0x0607BDC0, 0x0607C8D0, 0x0607C8F8). The HQ scenes
+(X1ASPI_H 0x0605E5D0 and the others) load it and loop on export 1:
+
+- **Export 1, the HQ's menu** (0x0607A5A8): X021's command menu (export 18) with X026's images (0x0607DC84) and the
+  HQ bank's messages 0x42-0x45, through X021's exports 17 and 16. The scene acts on the icon: 0 and -1 leave, 1 the
+  deposit (export 3 with the scene's line + 1 and labels from 0x976), 2 the withdraw (export 2, line + 7, 0x976), 3 the
+  party screen (export 0) after X002 export 26 (12), unless the reserve is empty (line + 18). The scenes pass 0, which
+  nothing reads (`SCENE_API.md` had export 1 as the party screen and export 0 as its exit).
+- **Export 0, the party screen** (0x0607A580): X003 export 0 (0), X002 export 26 (12: S3's also fills the party up to
+  12 from the reserve, so state 15's party of 7 and reserve of 7 open as 12 and 2), then the screen (0x06078104):
+  the party in 3 rows of 4 and the reserve in 3 rows of 3 beside it (`GRID` 0x0607F1D0, [3][7] halfwords), each
+  member's FACE32 picture (A, B, C by game state +0x102, file 0xC9 + force - 1 at 0x06090000; its palette to CRAM
+  0x25F00200), the member's window (name, class, level, HP, MP, the stats, the two items' and four spells' icons). The
+  pad (0x060214AE) moves the cursor; confirm (0x060214B0 and GS +0x104) on a member other than the hero (0, 0x14 or 7)
+  or Gracia (0x1F) picks it and puts a second cursor on the other list's first cell; confirm again benches the party's
+  one (X002 export 25) and brings the reserve's in (export 24), swapping their cells; cancel (+0x106) puts the second
+  cursor away, or closes the screen (the faces' handles freed, X022 exports 104 and 97).
+- **Export 2, the withdraw** (0x0607A70C): the depot's kinds (X002 export 74 for items 1-0x12B; equipment first,
+  merge-sorted by the item row's kind byte, 0x0607CC54) in pages of 7 icons, the item's window (name, the count held,
+  an equipment's range), then the member list (X002 export 20 mode 1, mode 0 with flag 0x22E) with a portrait (X017
+  exports 6 and 7) and a panel by mode: the equipment comparison (the stats with the item worn for a moment, X008
+  export 9), the items panel, or the class (`ENGINE_NOTES` "Next class lines"). The item goes into the member's bag
+  (X002 export 43; a full bag: line + 3, or + 9 for Gracia, 0x35 and force 2's leader); usable items at once,
+  equipment the member can't wear after a question (+4/+10), equipment it can with the offer to put it on (+6; a
+  cursed one's line 0x8BD) and then to send the old one to the depot (+8, at most 9 there; not the key items 0x100
+  and 0x12A).
+- **Export 3, the deposit** (0x0607ABC4): a member with something, then one of its six slots (hands and bag, two
+  windows); refused: the key items (+5), cursed (row +3 bit 0) or locked (bit 3) equipment in the hands (+3), a broken
+  item (+4) and an item the depot holds its most of (+2: 9, or 99 for row +3 bit 7). Equipment comes off (X002 export
+  36 recomputes the stats).
+- **Unused**: 0x06078038 (prints "CNO ERR" in debug mode), 0x0607808C-0x060780F0 (a member record's field by size),
+  0x0607A6C4 (the gold changed, the coin sound 0x21C, the gold window), 0x0607BDC0 (a count window) and 0x0607C8F8
+  with 0x0607C8D0: X023's promotion panel, copied in; it calls X033 export 5 at 0x0607803C, which in X026 is the middle
+  of 0x06078038 (the hybrid's bytes there differ, so the panel is tested with that call stubbed). The class panel
+  (0x0607B7F4) is the dispatcher's mode 6, which no caller passes.
+- **Testing X026.** No vanilla state has X026 loaded (Chris's state 2 is SF3X build 8: its reserve holds the extension
+  characters 61-69, and the vanilla screen stops at its "ID is over" loop for ids above 63). funcdiff loads the module
+  itself, so the tests run on state 15 (scene 125: X008, X017, X021, X022 resident; party 7, 31, 32, 40, 42, 44, 50,
+  reserve 51-56, 58) with FACE32C at 0x06090000 and ITEM_CG.DAT (file 0xE5, the item and spell icons) at 0x002D0000
+  (`funcdiff --load`, new: the CD loads are stubbed, and state 15 holds other data there: an icon then decompressed
+  past the 576-byte stack buffer of 0x0607C5F0 and both versions looped), the button masks set, X003's say and X017's
+  portrait (export 7: it waits on a CD load) stubbed, the depot filled with --set (9 kinds, two pages). X003's 12
+  windows are never freed under funcdiff (a window closed with its sound is freed by X003's frame task, which doesn't
+  run), so a path keeps to one round of windows: the depot's paths answer X026's question with `--stub`, and the
+  question has its own paths. The grid on the 56 functions that don't wait on the pad: identical but for two junk
+  argument sets (an unbounded icon list and a sort range the game never passes, both running past their frames), and
+  identical on real arguments. The pad paths (`--per-frame`; the depot's as pulses on the three pad words, each picker
+  reading its own) through exports 0-3 and the question, each run to its end: identical (decomp/README lists them, with
+  the coverage and the mutations). A DMA
+  from 0x0607C5F0's stack buffer made funcdiff count stack addresses in hardware writes as equal, as in calls.
 
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 

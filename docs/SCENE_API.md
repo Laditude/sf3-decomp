@@ -719,8 +719,10 @@ list of its own; screenplay `sp_shop`, Beetle 19 Oct 2026).
 | Module | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
 |---|---|---|---|---|---|---|---|
 | X025 (0x1DA) | 0 (16) | 06078058 | hq_advisor_menu | `void (void)` | HQ advisor / bookcase menu. Scenes first load file 0x300 → 0x200000 (HQ text), then reload their own X5 with X002 slot 1(93) | usage | X1ASPI_H@0605E0EC |
-| X026 (0x1DB) | 0 | 0607A580 | party_screen_exit | `void (void)` | X003 0(0), X002 26(12), cleanup | code | – |
-| X026 | 1 (16) | 0607A5A8 | party_screen | `void party_screen(int mode)` | HQ party/reserve screen; scenes pass 0 | usage | X1ASPI_H@0605E60A(0) |
+| X026 (0x1DB) | 0 | 0607A580 | party_screen | `void party_screen(void)` | X003 0(0), X002 26(12), then the screen: the party (3 x 4) and the reserve (3 x 3); confirm picks a member, a second cursor the other list's, confirm swaps them (X002 25, 24); the hero's and Gracia's cells refuse (sound 0x202); cancel leaves. ENGINE_NOTES "The HQ ... X026" | code (decomp) | X1ASPI_H@0605E682 |
+| X026 | 1 (16) | 0607A5A8 | hq_menu | `int hq_menu(void)` | The HQ's icon menu (X021 16, 17; messages 0x42-0x45, X026's images): 0, -1 leave, 1 deposit, 2 withdraw, 3 the party screen. Scenes pass 0, not read | code (decomp) | X1ASPI_H@0605E60A(0) |
+| X026 | 2 | 0607A70C | depot_withdraw | `int depot_withdraw(int msg, int label)` | The depot's items (pages of 7) to a member; msg the first line, label the first label. -1 for an empty depot (line msg + 42) | code (decomp) | X1ASPI_H@0605E652(msg+7, 0x976) |
+| X026 | 3 | 0607ABC4 | depot_deposit | `int depot_deposit(int msg, int label)` | A member's items into the depot (key items, cursed or locked equipment in the hands, broken items, a full kind refused) | code (decomp) | X1ASPI_H@0605E644(msg+1, 0x976) |
 | X027 (0x1DC) | 0 (8) | 0607B608 | blacksmith | `void blacksmith(int msg_greet)` | blacksmith service (flag 0x210 selects the path) | code / usage | X1BEERIN@0605E312(0x983) |
 
 #### X033 (file 0x1DF; EXP_PROMOTION.md has the detail)
@@ -1162,6 +1164,26 @@ X008 also 5.
 | 5 | 0608A16C | marks | `int marks(Win w, Spr *rec, int n, int x, int y, int mode)` | Four 16 x 8 marks 17 apart in four sprite records, the first n filled (mode 0 show, 1 again). Returns 0 | code (decomp) | X008 return 0x06059202 |
 | 6 | 0608D5C8 | face_clear | `int face_clear(void)` | The portrait buffer (0x060BA000) filled with 0x9000. Returns 0 | code (decomp) | X024 (churches) |
 | 7 | 0608D690 | face_draw | `int face_draw(Win w, Spr *rec, int face, int x, int y, int mode)` | A 64 x 64 portrait: face 0-59 a character's (by tier), 0x80 \| n FACE64M slot n; mode 0 makes the sprite, 1 reuses it. Returns 0, -1 for another mode | code (decomp) | X024 (churches) |
+
+#### 4.5 X021, the field menus (0x06068000, file 0x1D6; X011 has the address in battle)
+
+All of X021's slots, from the decomp (`decomp/s3/x021.c`, 28 Oct 2026; ENGINE_NOTES "The field menus, X021"). The same
+menus as X011's slots 8-17 (4.3), slot 18 its command menu. Slots 0-7 are data words (as X011's). Callers: X008 (the
+field: 8-12, 15), X022 and 70 scene files (13), shops, churches, the HQ and X035 (14-17).
+
+| slot | X021 target | name | C prototype | meaning | conf | example |
+|---|---|---|---|---|---|---|
+| 8 | 06069708 | spell_pick | `int spell_pick(int unit, int *level, void (*cb)(int))` | As X011's; -1 at once when the first spell slot is empty | code (decomp) | X008 |
+| 9 | 06069870 | item_pick | `int item_pick(int unit, void (*cb)(int), int y)` | As X011's, without the "no items" message; description window at y (0: 0x9D) | code (decomp) | X008 |
+| 10 | 0606954C | main_menu | `int main_menu(void)` | The field's main menu (messages 0x3E-0x41). Returns the icon, -1 | code (decomp) | X008 0x06055780 |
+| 11 | 06069628 | item_menu | `int item_menu(void)` | Use, give, equip, drop (0x56-0x59) | code (decomp) | X008 |
+| 12 | 06069980 | answer | `int answer(void)` | The yes/no question at its usual place | code (decomp) | X002, X008, X1DREAM |
+| 13 | 06069994 | answer_at | `int answer_at(int pos)` | The yes/no question at pos | code (decomp) | X022 0x06070CB4, 70 scene files |
+| 14 | 060699A8 | question | `int question(int mode, int pos)` | As X011's | code (decomp) | X023, X024, X026, X027 |
+| 15 | 06068ED8 | icon_compose | `u8 *icon_compose(const u8 *a, const u8 *b, int mode)` | As X011's | code (decomp) | X008, X023, X024, X027, X1SHOP_T |
+| 16 | 060680E4 | icon_menu | `int icon_menu(Menu *m, int start, void (*cb)(int))` | As X011's | code (decomp) | X023, X024, X026, X035 |
+| 17 | 06068B00 | menu_open | `int menu_open(Menu *m)` | As X011's | code (decomp) | X023, X024, X026, X035 |
+| 18 | 06069EF0 | command_menu | `int command_menu(void)` | X011's map menu with messages 0x42-0x45 | code (decomp) | — |
 
 ### 5. Notes for the SDK
 
