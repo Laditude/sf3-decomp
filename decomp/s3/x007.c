@@ -2098,3 +2098,71 @@ ORIG(0x0605BD00) s32 x007_equip_screen(s32 unit, s32 *out)
     x011_export19(unit, 0);
     return res;
 }
+
+/* the items of X002's list (*0x0602A360, s16, 0-ended) given to a unit: with a free fourth slot (+54) each goes in
+ * (message 0x973); with a full bag (message 0x972) the unit picks one to drop (0x974; X011 export 9): an item with row
+ * flag 0x20 and no price can't be (0x960), the question 0x961 (a no picks again), then the dropped one goes to the
+ * deals (X002 export 50) and the new one in (0x975); cancelling offers to leave the new one (the same check, the
+ * question 0x97B; 0x976 and it goes to the deals). Returns 0 */
+ORIG(0x0605BF1C) s32 x007_items_receive(s32 unit)
+{
+    s16 *pp = *(s16 **)0x0602A360;
+    s32 it, k, bk, w;
+    while ((it = *pp) != 0) {
+        pp++;
+        if (!*(s16 *)(x002_record_stub(unit) + 54)) {
+            x003_msg_arg_set(it, 2);
+            x003_msg_arg_set(unit, 1);
+            x003_say(0x973, 0xA0, 0x98, 1);
+            x002_give_item(unit, it);
+            continue;
+        }
+        x003_say(0x972, 0xA0, 0x80, 1);
+        for (;;) {
+            x003_msg_arg_set(it, 2);
+            x003_msg_arg_set(unit, 1);
+            x003_say(0x974, 0xA0, 0x80, 1);
+            k = (s16)x011_item_pick(unit, 0, 0);
+            if (k != -1) {
+                bk = *(s16 *)(x002_record_stub(unit) + 48 + k * 2);
+                x003_close_all();
+                if ((x002_item_row_stub(bk & 0x1FF)[3] & 32) && !*(u16 *)x002_item_row_stub(bk & 0x1FF)) {
+                    x003_msg_arg_set(bk & 0x1FF, 2);
+                    x003_say(0x960, 0xA0, 0x80, 1);
+                    continue;
+                }
+                bk &= 0x1FF;
+                x003_msg_arg_set(bk, 2);
+                w = (s16)x003_msg_width(0x961);
+                x003_msg_arg_set(bk, 2);
+                /* the original passes (0x961, 0xA0, 0xA2, w, 12, 0, -2): 0x0605B648 reads only the first */
+                (void)w;
+                if (x007_ask(0x961) == 1) continue;
+                x002_deal_add(bk);
+                x002_item_remove(unit, k);
+                x002_give_item(unit, it);
+                x003_msg_arg_set(unit, 1);
+                x003_msg_arg_set(bk, 2);
+                x003_msg_arg_set(it, 2);
+                x003_say(0x975, 0xA0, 0x98, 1);
+                break;
+            }
+            x003_close_all();
+            if ((x002_item_row_stub(it & 0x1FF)[3] & 32) && !*(u16 *)x002_item_row_stub(it & 0x1FF)) {
+                x003_msg_arg_set(it & 0x1FF, 2);
+                x003_say(0x960, 0xA0, 0x80, 1);
+                continue;
+            }
+            x003_msg_arg_set(it, 2);
+            w = (s16)x003_msg_width(0x97B);
+            x003_msg_arg_set(it, 2);
+            /* passed (0x97B, 0xA0, 0xA2, w, 12, 0, -2) */
+            if (x007_ask(0x97B) == 1) continue;
+            x003_msg_arg_set(it, 2);
+            x003_say(0x976, 0xA0, 0x98, 1);
+            x002_deal_add(it);
+            break;
+        }
+    }
+    return 0;
+}
