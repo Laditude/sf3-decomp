@@ -37,6 +37,16 @@
 #define x003_say            CALLF(0x060368A8, void, (s32, s32, s32, s32))   /* export 14: a message (id, x, y, flags) */
 #define x003_close_all      CALLF(0x060369D4, void, (void))        /* export 39: the open message windows closed */
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23: a message argument (value, kind) */
+#define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
+#define x003_cmd_link       CALLF(0x06036884, void, (s32, u8 *, s32))   /* export 11: (list, command, priority) */
+#define x003_number         CALLF(0x060368E4, s32, (s32, s32, s32, s32, s32))   /* export 19: (value, digits,
+                                                                                    window, x, y) */
+
+/* X012 (the battle library, base 0x06070000) */
+#define x012_spell_targets  CALLF(0x060700D8, s32, (s32, s32, s32, s16 *, u32))   /* export 18: (unit, spell, level,
+                                                                                    out, attr) */
+#define x012_item_targets   CALLF(0x060700E4, s32, (s32, s32, s16 *, u32))   /* export 19: (unit, item, out, attr) */
+#define x012_is_boss        CALLF(0x060702AC, s32, (s32))          /* export 57 */
 
 /* X013 (battle results, base 0x06080000) */
 #define x013_partners       CALLF(0x06080024, s32, (s32, s16 *))   /* export 3: a unit's support partners, {id,
@@ -72,6 +82,10 @@
 #define s1st_09A64          CALLF(0x06009A64, s32, (s32))
 #define s1st_170DC          CALLF(0x060170DC, s32, (u32))
 #define s1st_15650          CALLF(0x06015650, s32, (void))
+#define s1st_15676          CALLF(0x06015676, s32, (void))
+#define s1st_09BCC          CALLF(0x06009BCC, s32, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the
+                                                                                    matrix into out */
+#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
 #define TEX_TABLE           (*(u16 **)0x06021924)  /* 1ST's texture entries: 4 words each */
 #define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
@@ -97,7 +111,9 @@ static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
                                                       60-90, monsters from 128) */
 #define SHEETS_CHAR         ((u32 *)0x0605D840)    /* the characters' sprite sheets (60) */
 #define SHEETS_OTHER        ((u32 *)0x0605D930)    /* the other sprite sheets (16) */
-#define TEXT_HANDLES        ((u32 *)0x0605DCC0)    /* 4 text handles */
+#define TEXT_HANDLES        ((u32 *)0x0605DCC0)    /* 4 text handles: the 8 x 8 icons (export 11) */
+#define TEXT_LAYOUT         ((u32 *)0x0605DC90)    /* their layouts (VRAM addresses) */
+#define ICON_CMDS           ((u8 **)0x0605DCA0)    /* the icons' sprite commands by slot (export 10) */
 #define OBJECTS             ((u8 **)0x0605DBC0)    /* the map objects by number (export 21 spawns them) */
 #define EVENT_MAP           ((const u8 *)0x060B8000)   /* 64 x 64 cells: high nibble the kind, low nibble an id */
 #define UNITS_N             (*(s32 *)0x0605DBB0)   /* the units listed in 0x0605DB14 (signed) */
@@ -107,11 +123,13 @@ static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
 /* X007's functions not decompiled yet */
 #define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
 #define x007_unit_obj_create CALLF(0x06054E44, s32, (s32))
-#define x007_event_find     CALLF(0x06059CE8, u8 *, (s32, s32, s32))
-#define x007_units_list     CALLF(0x06059998, s32, (s16 *))        /* export 15 */
 #define x007_statics_place  CALLF(0x0605B67C, s32, (u32, s32))     /* export 2 */
 
 void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode);
+u8 *x007_event_find(s32 kind, s32 id, s32 dir);
+s32 x007_units_list(s16 *out);
+s32 x007_sprite_cmd_set(s32 list, u8 *c, s32 handle, u32 vram, s32 w, s32 h, u32 src, s32 m, s32 v);
+s32 x007_icon_show(s32 list, s32 k, s32 x, s32 y, s32 slot);
 
 /* ---- small helpers ---------------------------------------------------------------------------------------------- */
 
@@ -948,4 +966,187 @@ ORIG(0x0605C484) s32 x007_scene_handler(s32 a, s32 b)
     fn = (s32 (*)(s32, s32))x007_table_lookup(a, b, t);
     if (!fn) return 0;
     return fn(a, b);
+}
+
+/* an event of the scene's list (header word 0x0605E00C; 12-byte entries ended by -1): the first of the kind (+0 & 15)
+ * and id (+2 & 0x7FF) whose facing (+2 & 0xF000) is within 0x17FF of dir when +2 bit 11 asks for it; 0 when none */
+ORIG(0x06059CE8) u8 *x007_event_find(s32 kind, s32 id, s32 dir)
+{
+    s16 *e = *(s16 **)0x0605E00C, k = kind, i = id, f = dir, w;
+    s32 d;
+    for (; *e != -1; e += 6) {
+        w = e[1];
+        if ((e[0] & 15) != k) continue;
+        if (w & 0x800) {
+            d = (s16)((w & 0xF000) - f);
+            if (d < 0) d = -d;
+            if (d > 0x17FF) continue;
+        }
+        if ((w & 0x7FF) == i) return (u8 *)e;
+    }
+    return 0;
+}
+
+/* the cell ahead of a unit (32 units along its facing, through 1ST's matrix helpers) into *x, *z; 0, 0 without its
+ * object */
+ORIG(0x06057044) void x007_cell_ahead(s32 id, s32 *x, s32 *z)
+{
+    u8 *o = x007_unit_obj(id);
+    s32 v[3];
+    if (!o) {
+        *x = 0;
+        *z = 0;
+        return;
+    }
+    s1st_15676();
+    s1st_055BC(*(s32 *)(o + 12), 0, *(s32 *)(o + 20));
+    s1st_09ADC(*(s16 *)(o + 8));
+    s1st_09BCC(0, 0, 0x200000, v);
+    s1st_15650();
+    *x = CELL_OF(v[0]);
+    *z = CELL_OF(v[2]);
+}
+
+/* export 9: a value's change shown in a window's list: the new value b (X003 export 19, 3 digits) at x 82 (182 with
+ * e == 0), y f + 15 d, and an icon to its right (export 10, slot d): 1 when b is above c, 2 when below; nothing when
+ * they are equal */
+ORIG(0x0605B054) void x007_value_change(s32 list, s32 b, s32 c, s32 d, s32 e, s32 f)
+{
+    s32 k = 0, x = e ? 90 : 190;
+    if (b == c) return;
+    if (b > c) k = 1;
+    else if (b < c) k = 2;
+    x003_number(b, 3, list, x - 8, d * 15 + f);
+    x007_icon_show(list, k, x, f + 8 + d * 15, d);
+}
+
+/* export 10: icon k (0-3, export 11) at (x, y) in a window's sprite list, its command kept in slot s (0x0605DCA0);
+ * -1 when X003 has no sprite command free */
+ORIG(0x0605B0D8) s32 x007_icon_show(s32 list, s32 k, s32 x, s32 y, s32 slot)
+{
+    u8 *c = x003_cmd_new(), **p = &ICON_CMDS[slot];
+    *p = c;
+    if (!c) return -1;
+    *(s16 *)(c + 8) = x;
+    *(s16 *)(*p + 10) = y;
+    x007_sprite_cmd_set(list, *p, TEXT_HANDLES[k], TEXT_LAYOUT[k], 8, 8, 0x060BF000 + k * 64, 0, 0x10000);
+    return 0;
+}
+
+/* a sprite command set up for a laid-out text (at vram, w x h) and linked into a list (X003 export 11, priority 2):
+ * +12 v (0: 0xFFFF; -1: left as it is), +16 2, +20 0xA0, +22 0x2000 | m, +24 vram / 8, +26 (w / 8) << 8 | h, +44 0,
+ * +46 bit 14 set. The handle and source arguments are unused. Returns 0 */
+ORIG(0x0605B220) s32 x007_sprite_cmd_set(s32 list, u8 *c, s32 handle, u32 vram, s32 w, s32 h, u32 src, s32 m, s32 v)
+{
+    if (!v) *(u32 *)(c + 12) = 0xFFFF;
+    else if (v != -1) *(u32 *)(c + 12) = v;
+    *(s16 *)(c + 16) = 2;
+    *(s16 *)(c + 20) = 0xA0;
+    *(s16 *)(c + 22) = m | 0x2000;
+    *(s16 *)(c + 26) = (w / 8) << 8 | h;
+    *(s16 *)(c + 24) = (s32)vram >> 3;
+    *(s16 *)(c + 44) = 0;
+    *(u16 *)(c + 46) |= 0x4000;
+    x003_cmd_link(list, c, 2);
+    return 0;
+}
+
+/* export 11: the icons loaded: 0x0605D7CC decompressed to 0x060BF000, then four 8 x 8 texts from its 64-byte images
+ * (handles 0x0605DCC0, layouts 0x0605DC90). Returns 0 */
+ORIG(0x0605B1A0) s32 x007_icons_load(void)
+{
+    s32 i, h;
+    s1st_decompress(0x0605D7CC, 0x060BF000);
+    for (i = 0; i <= 3; i++) {
+        h = s1st_handle_alloc();
+        TEXT_HANDLES[i] = h;
+        TEXT_LAYOUT[i] = s1st_handle_layout(h, 8, 8, 2, 0x060BF000 + i * 64, 64);
+    }
+    return 0;
+}
+
+/* a command's targets for unit u into out (-1 ended; when given): kinds 0, 4 and 96 the unit alone (1); 1 a spell's
+ * (X012 export 18; cmd[1] the spell, cmd[2] its level); 2 and 3 an item's (X012 export 19; cmd[2]); any other none
+ * (0). The first argument is unused. Returns the count */
+__attribute__((optimize("no-jump-tables", "no-tree-switch-conversion", "no-bit-tests")))
+ORIG(0x06059704) s32 x007_command_targets(s32 unused, s32 u, const s16 *cmd, s16 *out)
+{
+    switch (*cmd) {
+    case 0:
+    case 4:
+    case 96:
+        if (out) {
+            out[0] = u;
+            out[1] = -1;
+        }
+        return 1;
+    case 1:
+        return (s16)x012_spell_targets((s16)u, cmd[1], cmd[2], out, 0x060B6000);
+    case 2:
+    case 3:
+        return (s16)x012_item_targets((s16)u, cmd[2], out, 0x060B6000);
+    }
+    if (out) *out = -1;
+    return 0;
+}
+
+/* export 23: the bosses (X012 export 57) among units 0x80-0xBB: -1 when there are none, 0 while one has HP (+0x82),
+ * 1 when all are down */
+ORIG(0x0605C4D4) s32 x007_bosses_down(void)
+{
+    s16 ids[60], n = 0, i, id;
+    for (i = 0; i <= 59; i++) {
+        id = i + 0x80;
+        if ((s16)x012_is_boss(id)) ids[n++] = id;
+    }
+    if (!n) return -1;
+    for (i = 0; i < n; i++)
+        if (*(s16 *)(x002_record_stub(ids[i]) + 0x82) > 0) return 0;
+    return 1;
+}
+
+/* with every boss down (export 23), the monsters (0x80-0xBB) still standing on the active front (+0x98 = GS+0x101) or
+ * front 4 and of sides 1, 2, 4 or 5 (+0x97; not 3) fall (HP 0). Returns 0 unless every boss is down, else 1 + the
+ * number that fell */
+ORIG(0x0605C560) s32 x007_rest_fall(void)
+{
+    u32 front = GS[0x101], id;
+    s32 n, k;
+    u8 *r;
+    if (x007_bosses_down() != 1) return 0;
+    n = 1;
+    for (id = 0x80; id <= 0xBB; id++) {
+        r = x002_record_stub(id);
+        if (r[0x98] != 4 && r[0x98] != front) continue;
+        if (*(s16 *)(r + 0x82) <= 0) continue;
+        k = r[0x97];
+        if (k == 1 || k == 2 || k == 4 || k == 5) {
+            *(s16 *)(r + 0x82) = 0;
+            n++;
+        }
+    }
+    return n;
+}
+
+/* export 15: the units with HP on the active front (+0x98 = GS+0x101): characters 0-59, then monsters 0x80-0xBB not
+ * of side 9 (+0x97), into out when given; returns the count */
+ORIG(0x06059998) s32 x007_units_list(s16 *out)
+{
+    s32 n = 0, id;
+    u8 *r;
+    for (id = 0; id <= 59; id++) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) {
+            if (out) *out++ = id;
+            n++;
+        }
+    }
+    for (id = 0x80; id <= 0xBB; id++) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x97] != 9) {
+            if (out) *out++ = id;
+            n++;
+        }
+    }
+    return n;
 }
