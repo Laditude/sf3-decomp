@@ -143,6 +143,7 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060137BC: 1,     # 1ST 0x060137BC (n): r4
              0x060152A0: 3,     # 1ST 0x060152A0 (34, list, 0): r4-r6 (r7 set before its inner call)
              0x06011560: 0,     # 1ST 0x06011560: an empty function (rts)
+             0x06011F7C: 0,     # 1ST load-queue flush: no register (r6, r7 set)
              0x060680F0: 1,     # X011 export 20 -> 0x06069EDC: r4 (exts.b)
              0x06036878: 0,     # X003 export 10 -> 0x0603757C (a free sprite command): no register
              0x06036884: 3,     # X003 export 11 -> 0x0603752C (a command linked into a list): r4-r6
