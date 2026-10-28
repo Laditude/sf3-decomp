@@ -2,7 +2,7 @@
 played with the same input, once with each.
 
     python -I emu/lockstep.py CUE ORIGINAL.BIN HYBRID.BIN BASE STATE... [--frames 4000] [--cart "Extended RAM (4MB)"]
-                              [--auto] [--show]
+                              [--auto | --monkey SEED] [--show]
 
 Verdict (logic): the game-logic memory (character and monster records, game state, event flags) after every frame;
 the sequence of its distinct states, in order, must be identical in both runs. Non-matching code takes a different
@@ -17,7 +17,12 @@ Also printed: the first frame where all work RAM (outside the module and the sta
 The module's replaced code is written into RAM at BASE when the state loads (where the state holds the original
 there: a module partly overwritten keeps the other bytes), and the whole module whenever the game reloads it.
 --auto: characters on the battlefield get the AI flag every 30 frames and confirm is tapped every 20 (as
-emu/autobattle.py), so battles play themselves. Whether the decompiled functions ran at all: emu/capture.py.
+emu/autobattle.py), so battles play themselves. --monkey SEED: no AI flag but the same random input in both runs (as
+emu/capture.py: a direction held, confirm or cancel tapped), for the player's side (menus, the map) that --auto never
+opens (28 Oct 2026). The input follows the game's frame counter (every 4 game frames a new choice, a tap held for 2),
+not the emulator's frames: code that takes another number of cycles can end a game frame on another V-blank (one of
+X011's took 3 V-blanks in the original and 2 in the C), and input tied to V-blanks then meets the game at another
+point. Whether the decompiled functions ran at all: emu/capture.py.
 """
 import os, sys, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +38,7 @@ LOGIC = [(0x06033BE0, 60 * 0xB0), (0x060312A0, 60 * 0xB0), (0x06030C50, 0x350), 
 SKIP = [(0x060FE000, 0x06100000), (0x06001000, 0x06002000)]   # master and slave stacks (ENGINE_NOTES "Stacks")
 STACK = (0x060FE000, 0x060FFC00)          # the master stack, below 1ST's GBR area
 RNG_SEED = 0x060FFF3C                     # 1ST's random seed (GBR + 0x33C)
+GAME_FRAME = 0x06029A18                   # 1ST's game-frame counter: +1 a game frame (30 a second in battle)
 
 
 def install(h, base, module, orig):
@@ -71,13 +77,24 @@ def install(h, base, module, orig):
     return sorted(set(left))
 
 
-def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False):
+def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None):
     h.load_state(blob)
     seed = h.read(RNG_SEED, 4)
+    import random
+    mk, held, block, g, raw = random.Random(monkey), set(), -1, 0, h.r32(GAME_FRAME)
     left = install(h, base, module, orig) if module != orig else []
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
         h.buttons = {PAD['B']} if auto and f % 20 in range(10, 13) else set()
+        if monkey is not None:
+            d, raw = (h.r32(GAME_FRAME) - raw) & 0xFFFFFFFF, h.r32(GAME_FRAME)
+            g += d if d <= 8 else 1              # game frames so far (a reset of the counter counts as one)
+            while block < g // 4:                # the same sequence at the same game frames: a generator per run
+                block += 1
+                k = mk.random()
+                held = ({PAD[mk.choice(('UP', 'DOWN', 'LEFT', 'RIGHT'))]} if k < 0.5 else {PAD['B']} if k < 0.85
+                        else {PAD['A']})
+            h.buttons = held if (PAD['B'] not in held and PAD['A'] not in held) or g % 4 < 2 else set()
         if auto and f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -148,6 +165,7 @@ def main():
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('states', nargs='+')
     ap.add_argument('--frames', type=int, default=4000); ap.add_argument('--cart', default='Extended RAM (4MB)')
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--show', action='store_true')
+    ap.add_argument('--monkey', type=int, help='the same random input in both runs from this seed')
     ap.add_argument('--freeze-rng', action='store_true')
     a = ap.parse_args()
     orig = open(a.original, 'rb').read(); hyb = open(a.hybrid, 'rb').read()
@@ -161,8 +179,8 @@ def main():
             if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)   # the core's own state inside
             blob = state_patch.patch(blob, ovl)
         ka, kb = ([], []) if a.show else (None, None)
-        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng)
-        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng)
+        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey)
+        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)

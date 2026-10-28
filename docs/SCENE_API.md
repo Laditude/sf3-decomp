@@ -1115,6 +1115,35 @@ module, X007"). Slot 19 is empty (data). "Unit" is a character 0-59 or a monster
 | 24 | 06054DB4 | sheets_register | `int sheets_register(void)` | Every loaded sprite sheet registered again (characters', others', the scene's at 0x00210000) | code (decomp) | — |
 | 25 | 060572EC | action_subject | `int action_subject(int unit, const s16 *act)` | The unit an action is shown on (monster 0xB5 next to a spell-66 caster; for 0xA3 the first 0x9E; for 0xBB the first 87), else unit | code (decomp) | — |
 | 26 | 060550BC | unit_obj_replace | `void unit_obj_replace(u32 id, Obj *o)` | The unit's object freed and o put in its place (nothing when the entry is empty) | code (decomp) | — |
+
+#### 4.3 X011, the battle menus (0x06068000; X021 has the address in the field)
+
+All of X011's slots, from the decomp (`decomp/s3/x011.c`, 28 Oct 2026; behaviour in ENGINE_NOTES "The battle menus,
+X011"). Slots 0-7 and 24 are data words (image and table addresses; ENGINE_NOTES lists them). A battle file wanting
+the yes/no question or a status window calls 13 or 19/20; the menus belong to X007's player turn. In the field X021
+has the same yes/no question at slots 13 and 14 (X022's ask_yes_no, the churches); shops and churches also call its
+15-17, not checked against X011's.
+
+| slot | X011 target | name | C prototype | meaning | conf | example |
+|---|---|---|---|---|---|---|
+| 8 | 06069790 | spell_pick | `int spell_pick(int unit, int *level, void (*cb)(int))` | The spell menu, then the level (cb gets entry, then (level << 8) + entry). Returns the entry (spells with row byte 3 left out, the rest packed), -1 cancelled | code (decomp) | X007 pool 0x06057D20 |
+| 9 | 060698D8 | item_pick | `int item_pick(int unit, void (*cb)(int), int y)` | The item menu on the unit's four items, the description window at y (0: 0xA0). Returns the slot, -1 cancelled or no items (message 0x953) | code (decomp) | X007 (6 sites) |
+| 10 | 0606AF64 | menu10 | `int menu10(void)` | An icon menu (messages 0x3E-0x41, images unpacked from X011's own variables at 0x0606F430). Returns the icon, -1 | code (decomp) | no caller |
+| 11 | 0606B040 | item_menu | `int item_menu(void)` | Use, give, equip, drop (messages 0x56-0x59). Returns the icon, -1 | code (decomp) | X007 pool 0x06057E34 |
+| 12 | 0606B134 | answer | `int answer(void)` | The yes/no question at its usual place (slot 14 (0, 0)) | code (decomp) | X002 pool 0x0602CC0C, X007 |
+| 13 | 0606B148 | answer_at | `int answer_at(int pos)` | The yes/no question (slot 14 (0, pos)) | code (decomp) | 33 battle files, X1BTL306 pool 0x06062270 |
+| 14 | 0606B15C | question | `int question(int mode, int pos)` | Yes (x 107) and no (0xD6) icons and a label at y 212 - 168 pos (mode 0) or pos; left and right choose. Returns 0 yes, 1 no or cancelled, -1 no sprite command free | code (decomp) | — |
+| 15 | 06068F38 | icon_compose | `u8 *icon_compose(const u8 *a, const u8 *b, int mode)` | A 24 x 24 icon into 0x0606F1B0: mode 0 b over a (b's 0 transparent), 1 a alone | code (decomp) | — |
+| 16 | 06068144 | icon_menu | `int icon_menu(Menu *m, int start, void (*cb)(int))` | The four-icon menu on a record that slot 17 made (layout by its kind +0xDC: 0 commands, 1 spells, 2 items, 3 items without descriptions). Returns the icon, -1 cancelled or no window | code (decomp) | — |
+| 17 | 06068B60 | menu_open | `int menu_open(Menu *m)` | A menu record's layout, icon images and sprite commands. -1 when X003 had no command free | code (decomp) | — |
+| 18 | 060695AC | battle_menu | `int battle_menu(int unit, int start, int special, void (*cb)(int))` | Attack, magic, item, special (special 1-4 sets the fourth icon and message 0x52-0x55), starting on icon start; unit unused. Returns the icon, -1 cancelled | code (decomp) | X007 pool 0x06057BF0 |
+| 19 | 06069B60 | status_open | `int status_open(int unit, int side)` | The unit's status window: side 0 top right with the land effect window, 1 bottom left. Returns 0 | code (decomp) | X1BTL303 pool 0x0605E630, X007 |
+| 20 | 06069EDC | status_close | `int status_close(int side)` | Closes it (side 0 also the land effect window), a frame. Returns 0 | code (decomp) | X1BTL303 pool 0x0605E618, X007 |
+| 21 | 060699E8 | map_menu | `int map_menu(void)` | The battle map's menu (messages 0x46-0x49). Returns the icon, -1 | code (decomp) | X007 pool 0x060595BC |
+| 22 | 0606AD28 | status_list | `int status_list(int unit, s8 *out, int mode)` | The unit's status icons (1 Sleep .. 10 frozen) into out, 3 at most; mode 1 stops at the first (returns 1). Else 0 | code (decomp) | — |
+| 23 | 06069ACC | status_test | `void status_test(void)` | A test of the status windows on characters 0 and 1 (changes their HP and MP); never returns | code (decomp) | no caller |
+| 25 | 0606B8B4 | land_open | `int land_open(int unit, int x, int y)` | The land effect window (26 x 34) and its task. Returns the task's | code (decomp) | — |
+| 26 | 0606B928 | land_close | `void land_close(void)` | Closes it and removes the task | code (decomp) | — |
 | 27 | 06059950 | unit_terrain | `int unit_terrain(int unit)` | The terrain under a unit (attribute map 0x060B6000, low nibble); 0 for -1 | code (decomp) | — |
 
 ### 5. Notes for the SDK

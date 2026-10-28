@@ -21,6 +21,9 @@ waits' are.
 the last from then on: the pad (0x060214AC held, 0x060214AE pressed, 0x060214B0) changing from frame to frame for a
 function that reads it in a loop (X007's free-look map: the next unit, a pick, then cancel). --steps N: the first
 run's step limit (default 2,000,000; a disagreement at the limit is run again with ten times it, 20M at least).
+A function's grid and captured runs whose original didn't return (the step limit, a fault) are counted under its
+line ("original ended without returning"): such a run is compared only as far as both versions got, so a grid
+meant to test a path should end (28 Oct 2026: several of X007's stopped at their first object create).
 
 --random RANGES: per argument set, --random-runs more runs with random bytes (BYTE_VALUES' boundaries or any byte)
 written into the address ranges (hex, inclusive) first, the same for both versions; --random-words RANGES writes
@@ -188,6 +191,9 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06036830: 1,     # X003 export 4 -> 0x06037324 (a window closed with its sound): r4 (its callees
                                 # 0x06037348, 0x06037608, 0x0603A970 get r4, r5 set and read no r6, r7)
              0x06036884: 3,     # X003 export 11 -> 0x0603752C (a command linked into a list): r4-r6
+             0x0603695C: 1,     # X003 export 29 -> 0x06039D0C (a message's width): r4 (0x060392F0 sets r7; the
+                                # layout 0x060398B4 sets r5 before each call of 0x06039C94, its other callees r4)
+             0x06036998: 1,     # X003 export 34 -> 0x0603A958 (a window's arrows cleared: 8 words at r4): r4
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
@@ -352,14 +358,13 @@ def same(ro, rh, void=False):
     compared. Two runs stopped by the step limit (a function that never returns, like X015's test loop) agree
     when their RAM writes agree and one's calls out and hardware writes begin the other's: the C may take more or
     fewer steps per loop (X007's sheets registered on a field state stop inside the same VRAM copy, one 3 of 450,000
-    writes further; hardware writes as a prefix since 28 Oct 2026)."""
+    writes further; hardware writes as a prefix since 28 Oct 2026). Runs that make no calls agree on that too (X012's
+    path reversal on a garbage list overflows its stack buffer past RAM's end in both versions, no calls)."""
     if void and ro[0][0] == rh[0][0] == 'ret': ro, rh = (('ret', 0),) + ro[1:], (('ret', 0),) + rh[1:]
     if ro == rh: return True
     prefix = lambda x, y: x[:min(len(x), len(y))] == y[:min(len(x), len(y))]
-    if ro[0] == rh[0] == ('stop', 'step limit') and ro[1][0] == rh[1][0] and prefix(ro[1][1], rh[1][1]):
-        n = min(len(ro[2]), len(rh[2]))
-        return n > 0 and ro[2][:n] == rh[2][:n]
-    return False
+    return ro[0] == rh[0] == ('stop', 'step limit') and ro[1][0] == rh[1][0] and prefix(ro[1][1], rh[1][1]) \
+        and prefix(ro[2], rh[2])
 
 
 def detail(ro, rh, void=False):
@@ -422,10 +427,13 @@ def main():
         at, vs = item.split('=')
         R.per_frame(int(at, 16), [bytes.fromhex(v) for v in vs.split('/')])
     bad = 0
+    end_of = lambda r: None if r[0][0] == 'ret' else 'step limit' if r[0] == ('stop', 'step limit') else r[0][0]
     for fn in changed:
         diffs = []
+        stops = {}                               # how the original's grid and captured runs ended without returning
         for args in sets:
             ro, rh = pair(R, orig, hyb, fn, args, fn in voids)
+            if end_of(ro): stops['grid ' + end_of(ro)] = stops.get('grid ' + end_of(ro), 0) + 1
             if not same(ro, rh, fn in voids):
                 diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}')
         n = len(sets); ncap = nrand = foreign = stacked = 0
@@ -472,6 +480,7 @@ def main():
                     stacked += 1
                     continue
                 ro, rh = pair(runners[st], orig, hyb, fn, tuple(c['args']), fn in voids)
+                if end_of(ro): stops['captured ' + end_of(ro)] = stops.get('captured ' + end_of(ro), 0) + 1
                 if not same(ro, rh, fn in voids):
                     diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
                                  f'{detail(ro, rh, fn in voids)}')
@@ -483,6 +492,9 @@ def main():
         print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls{skipped}'
                                + (f', {nrand} with random bytes{ended})' if nrand else ')')
                                if not diffs else 'DIFFERS' + (f' (random runs: {ended[2:]})' if ended else '')), flush=True)
+        if stops:                                # a run that never got through its path only compared a prefix
+            print('    original ended without returning: ' + ', '.join(f'{k} {v}' for k, v in sorted(stops.items())),
+                  flush=True)
         for d in diffs[:6]: print('   ', d)
     print(f'{len(changed)} functions, {bad} differ')
     sys.exit(1 if bad else 0)
