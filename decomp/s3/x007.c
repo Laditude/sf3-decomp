@@ -98,6 +98,9 @@
 #define x012_range_clear    CALLF(0x0607000C, s32, (u32))          /* export 1: every cell of a range map 0xFF */
 #define x012_move_range     CALLF(0x06070048, s32, (s32, u32, u32, u32))   /* export 6: (unit, range, cost, attr) */
 #define x012_attack_overlay CALLF(0x06070054, s32, (s32, u32, u32))   /* export 7: (unit, range, attr) */
+#define x012_path_xy        CALLF(0x06070174, s32, (s32, s32, s16 *, u32, u32))   /* export 31: a path to (x, y) as
+                                                                                    waypoints (x, y, out, cost,
+                                                                                    attr) */
 #define x012_ai_turn        CALLF(0x06070108, s32, (s32, u32, u32, s16 *, s16 *))   /* export 22: (unit, cost,
                                                                                     attr, act, ctx) */
 #define x012_slot_flags     CALLF(0x06070198, s32, (s32))          /* export 34: 0x40 inert (not counted for victory) */
@@ -120,13 +123,20 @@
                                                                       target */
 
 /* X011 (base 0x06068000) */
+#define x011_spell_pick     CALLF(0x06068060, s32, (s32, s32 *, u32))   /* export 8: one of a unit's spells picked
+                                                                         (its slot; the level into *lvl; a cursor
+                                                                         function; -1 cancelled) */
 #define x011_item_pick      CALLF(0x0606806C, s32, (s32, s32, s32))   /* export 9: one of a unit's items picked (its
                                                                          slot; -1 cancelled) */
-#define x011_answer         CALLF(0x06068090, s32, (void))
-#define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */
-#define x011_export19       CALLF(0x060680E4, s32, (s32, s32))
-#define x011_export20       CALLF(0x060680F0, s32, (s32))         /* export 12: the answer to the question shown (X002
+#define x011_item_menu      CALLF(0x06068084, s32, (s32))          /* export 11: the item menu (use, give, equip, drop;
+                                                                      -1 closed) */
+#define x011_answer         CALLF(0x06068090, s32, (void))         /* export 12: the answer to the question shown (X002
                                                                       asks one the same way) */
+#define x011_battle_menu    CALLF(0x060680D8, s32, (s32, s32, s32, s32))   /* export 18: the battle command menu
+                                                                         (unit, disabled, special icon, 0) */
+#define x011_export19       CALLF(0x060680E4, s32, (s32, s32))
+#define x011_export20       CALLF(0x060680F0, s32, (s32))
+#define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */
 
 /* 1ST */
 #define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
@@ -134,6 +144,7 @@
 #define s1st_text_free      CALLF(0x060139F8, s32, (u32))          /* a text handle freed */
 #define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
 #define s1st_debug_value    CALLF(0x0601431C, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_debug_value2   CALLF(0x06014354, void, (s32, s32, s32))   /* the same, shorter */
 #define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
 #define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
                                                                               offset, size) */
@@ -436,10 +447,10 @@ ORIG(0x06059950) s32 x007_unit_terrain(s32 unit)
     return ((s16 *)0x060B6000)[r[0x7E] * 64 + r[0x7C]] & 15;
 }
 
-/* the overlay's export 0 with what its export 73 gives */
-ORIG(0x06059A48) s32 x007_ovl_73_0(void)
+/* the overlay's export 0 with what its export 73 gives for a unit (X014: its model read ahead) */
+ORIG(0x06059A48) s32 x007_ovl_73_0(s32 unit)
 {
-    return CALLF(OVL88(0), s32, (s32))(CALLF(OVL88(73), s32, (void))());
+    return CALLF(OVL88(0), s32, (s32))(CALLF(OVL88(73), s32, (s32))(unit));
 }
 
 /* a for a monster (bit 7) of class 119 (record +0x78), else b */
@@ -3097,4 +3108,355 @@ leave:
         if ((s16)x012_is_boss((s16)id)) x007_unit_marker_free(id);
     s1st_load_wait();
     return res;
+}
+
+/* the player's turn for a unit (act its action). The reach marked (X012 export 6) and shown, the unit steered
+ * (script 0x0605D740: 0x06054650) with the step sound; each frame its cell and height kept in its record (debug
+ * prints 23-27), GS +0x10E toggles flag 0x10A, GS +0x106 takes the move back (a path home, X012 export 31, walked;
+ * -1), GS +0x104 stops it: not on another unit with HP on the front, not on terrain 10, not where the battle file's
+ * slot 15 says no (that also marks the reach again from the start, flushes the load queue and reads the model ahead,
+ * 0x06059A48); else sound 0x202 and on. Stopped: the object set on the cell's centre, the reach cleared, the unit
+ * turned to an event cell next to it, the support partners marked. The command menu (X011 export 18; the attack
+ * greyed (3) under GS +0x11D without a target; a special icon: search 98 (an event cell faced; monsters with flag
+ * 0x12E; spell 66 instead, 93, under flag 0x144), talk 96 (0x0605C3C4), an event of kind 6 under it 95; else 99):
+ * cancel goes back to moving from the start cell; attack (a weapon needed unless class 6 or 38, else 0x955); magic
+ * (none: 0x951; X011 export 8 with the reach shown as the cursor moves; the MP cost, 0x952); items (X011 export
+ * 11): use (X011 export 9; no effect 0x956, wearable gear of types above 9 0x958, broken 0x957), give (to a force
+ * member next to it, 0x0605BA10), equip (the screen 0x0605BD00; an equipped item used by the screen's odd answer
+ * the same way, with 0x953 for none), drop (0x0605BBC0). Egress (spell 21) and the Angel Wing (item 92) are refused
+ * under flag 0x27E on front 4 (sound 0x202) and become kind 97 (the wing used up). A battle kind's target is then
+ * picked (0x06058804 on export 25's unit) and its targets listed into act (+6 the count); others have none (+8 -1).
+ * Returns the action's kind */
+ORIG(0x06057418) s32 x007_player_turn(s32 unit, s16 *act)
+{
+    s16 path[100], *p;
+    u8 *r = x002_record_stub(unit), *o = x007_unit_obj(unit), *q;
+    s32 sx = r[0x7C], sy = r[0x7E], eq = 0, toggle, face, cx, cz, lvl, n, id, k, i, it, sl, tgt, sub, icon, dis, d;
+    s32 hx, hy;
+    MENU_UNIT = unit;
+    MENU_KIND = 0;
+restart:
+    x012_move_range((s16)unit, 0x060B9000, 0x060BA000, 0x060B6000);
+    x006_export6(0);
+    o[98] = 1;
+    o[96] = 0;
+    *(s32 *)(o + 52) = 0x80000;
+    *(s32 *)(o + 56) = 0x40000;
+    x005_obj_set_script(o, 0x0605D740);
+    o[92] |= 0x80;
+    x007_zero();
+    x007_step_task_start(unit);
+    toggle = 1;
+move:
+    s1st_frame_wait(1);
+    s1st_11560();
+    r[0x7C] = CELL_OF(*(s32 *)(o + 12));
+    k = -*(s32 *)(o + 16);
+    r[0x7D] = (u32)(k < 0 ? k + 0x1FFFF : k) >> 17;
+    r[0x7E] = CELL_OF(*(s32 *)(o + 20));
+    s1st_debug_value2(r[0x7C], 0, 23);
+    s1st_debug_value2(r[0x7D], 0, 24);
+    s1st_debug_value2(r[0x7E], 0, 25);
+    s1st_debug_value(*(u16 *)(o + 8), 0, 26);
+    s1st_debug_value((*(s16 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2) << 16) + EVENT_MAP[r[0x7E] * 64 + r[0x7C]],
+                     0, 27);
+    if (*(s16 *)0x060214AE & *(s16 *)(GS + 0x10E)) {
+        toggle ^= 1;
+        if (toggle)
+            x002_flag_clear_stub(0x10A);
+        else
+            x002_flag_set_stub(0x10A);
+    }
+    if (*(s16 *)0x060214AE & *(s16 *)(GS + 0x106)) goto back;
+    if (!(*(s16 *)0x060214AE & *(s16 *)(GS + 0x104))) goto move;
+    x002_flag_clear_stub(0x10A);
+    n = 0;
+    r[0x7C] = CELL_OF(*(s32 *)(o + 12));
+    r[0x7E] = CELL_OF(*(s32 *)(o + 20));
+    for (id = 0; id <= 59; id++) {
+        q = x002_record_stub(id);
+        if (q != r && q[0x98] == GS[0x101] && *(s16 *)(q + 0x82) > 0
+                && (*(u32 *)(q + 0x7C) & 0xFF00FF00) == (*(u32 *)(r + 0x7C) & 0xFF00FF00))
+            n++;
+    }
+    for (id = 0x80; id <= 0xBB; id++) {
+        q = x002_record_stub(id);
+        if (q != r && q[0x98] == GS[0x101] && *(s16 *)(q + 0x82) > 0
+                && (*(u32 *)(q + 0x7C) & 0xFF00FF00) == (*(u32 *)(r + 0x7C) & 0xFF00FF00))
+            n++;
+    }
+    if ((*(s16 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2) & 15) == 10) n |= 64;
+    o[99] = 1;
+    if (CALLF(SCENE_HOOK(15), s32, (s32))(unit)) {
+        r[0x7C] = sx;
+        r[0x7E] = sy;
+        x012_move_range((s16)unit, 0x060B9000, 0x060BA000, 0x060B6000);
+        n |= 0x80;
+        r[0x7C] = CELL_OF(*(s32 *)(o + 12));
+        r[0x7E] = CELL_OF(*(s32 *)(o + 20));
+        s1st_load_flush();
+        x007_ovl_73_0(unit);
+    }
+    o[99] = 0;
+    if (n) {
+        s1st_sound(0x202);
+        goto move;
+    }
+    x007_task_6758_remove();
+    x005_export22(o);
+    *(s32 *)(o + 52) = 0x100000;
+    *(s32 *)(o + 56) = 0x80000;
+    o[98] = 0;
+    o[96] = 1;
+    x005_obj_move_to(o, (*(s32 *)(o + 12) & 0xFFE00000) + 0x100000, *(s32 *)(o + 16),
+                     (*(s32 *)(o + 20) & 0xFFE00000) + 0x100000);
+    x005_obj_wait_move(o);
+    r[0x7C] = CELL_OF(*(s32 *)(o + 12));
+    r[0x7E] = CELL_OF(*(s32 *)(o + 20));
+    r[0x7D] = *(u8 *)(0x060B6000 + r[0x7E] * 128 + r[0x7C] * 2);
+    x007_entry_reach(-1);
+    face = -1;
+    if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
+    if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
+    if (x007_event_cell_ok(r, 1, 0, 0x4000)) face = 0x4000;
+    if (x007_event_cell_ok(r, -1, 0, (s16)0xC000)) face = (s16)0xC000;
+    x007_partners_update(unit, 1);
+turn:
+    if (face != -1) {
+        p = (s16 *)(o + 8);
+        while ((d = (s16)(face - *p)) != 0) {
+            if (d > 0x1000) d = 0x1000;
+            if (d < -0x1000) d = -0x1000;
+            *p += d;
+            s1st_frame_wait(1);
+        }
+    }
+    icon = 99;
+    x007_cell_ahead(unit, &cx, &cz);
+    k = 0;
+    if (face != -1 && (unit <= 59 || x002_flag_stub(0x12E))) {
+        icon = 98;
+        k = 1;
+        if (x002_flag_stub(0x144)) {
+            icon = 93;
+            k = 4;
+        }
+    }
+    if (x007_neighbours_handled(unit, 0)) {
+        icon = 96;
+        k = 2;
+    }
+    if (EVENT_MAP[r[0x7E] * 64 + r[0x7C]] >> 4 == 6) {
+        icon = 95;
+        k = 3;
+    }
+    act[0] = 0;
+    dis = 0;
+    if (GS[0x11D] && !(s16)x012_weapon_range((s16)unit, 0, 0, 0x060B6000)) dis = 3;
+    k = x011_battle_menu(unit, dis, (s8)k, 0);
+    act[0] = k;
+    if (k == -1) {
+        r[0x7C] = sx;
+        r[0x7E] = sy;
+        r[0x7D] = *(u8 *)(0x060B6000 + sy * 128 + sx * 2);
+        x007_partners_update(unit, 0);
+        goto restart;
+    }
+    if (k == 0) {
+        if (unit <= 59 && r[0x78] != 6 && r[0x78] != 38 && !*(s16 *)(r + 44)) {
+            x003_say(0x955, 0xA0, 120, 1);
+            goto turn;
+        }
+        act[0] = 0;
+        goto chosen;
+    }
+    if (k == 1) {
+        for (n = 0, i = 0; i <= 3; i++)
+            if (r[0x24 + i * 2]) n++;
+        if (!n) {
+            x003_say(0x951, 0xA0, 120, 1);
+            goto turn;
+        }
+        act[0] = 1;
+        MENU_KIND = 1;
+        k = x011_spell_pick(unit, &lvl, 0x060570E4);
+        if (k == -1) {
+            x007_entry_reach(-1);
+            goto turn;
+        }
+        q = r + 0x24 + k * 2;
+        if (r[0x84] < x002_spell_row_stub(*q)[(lvl - 1) * 4 + 6]) {
+            x003_say(0x952, 0xA0, 120, 1);
+            goto turn;
+        }
+        act[1] = *q;
+        act[2] = lvl;
+        goto chosen;
+    }
+    if (k == 2) {
+items:
+        x007_entry_reach(-1);
+        k = x011_item_menu(0);
+        if (k == -1) goto turn;
+        if (k == 0) {
+            act[0] = 2;
+            MENU_KIND = 2;
+            sl = x011_item_pick(unit, 0x060570E4, 0);
+            if (sl == -1) goto items;
+            it = *(s16 *)(x002_record_stub(unit) + 48 + sl * 2);
+            if (!x002_item_row_stub(it)[22]) {
+                x003_say(0x956, 0xA0, 120, 1);
+                goto items;
+            }
+            if (x002_can_equip(unit, it) && x002_item_row_stub(it)[2] > 9) {
+                x003_say(0x958, 0xA0, 120, 1);
+                goto items;
+            }
+            if (it & 0x4000) {
+                x003_say(0x957, 0xA0, 120, 1);
+                goto items;
+            }
+            act[1] = sl;
+            act[2] = it;
+            goto chosen;
+        }
+        if (k == 1) {
+            if (!x002_flag_stub(0x12E) && unit > 59) {
+                s1st_sound(0x202);
+                goto items;
+            }
+            act[0] = 91;
+            n = (s16)x012_list_adjacent((s16)unit, act + 4, 0x060B9000, 0x060B6000);
+            if (!n) {
+                x003_say(0x950, 0xA0, 120, 1);
+                x012_range_clear(0x060B9000);
+                x006_export6(0);
+                goto items;
+            }
+            sl = x011_item_pick(unit, 0, 0);
+            if (sl == -1) goto items;
+            q = r + 48 + sl * 2;
+            if (*(s16 *)q == 0x100) {
+                x003_msg_arg_set(0x100, 2);
+                x003_say(0x95F, 0xA0, 0x90, 1);
+                goto items;
+            }
+            x011_export20(0);
+            tgt = x007_target_pick(unit, act, 2, *(s16 *)q);
+            x007_window_close();
+            x011_export19(unit, 0);
+            if (tgt == -1) goto items;
+            if (x007_item_give(unit, sl, tgt) == -1) goto items;
+            act[0] = 99;
+            goto chosen;
+        }
+        if (k == 2) {
+            if (!x002_flag_stub(0x12E) && unit > 59) {
+                s1st_sound(0x202);
+                goto items;
+            }
+            act[0] = 99;
+            s1st_queue_load(0x1E0, 0x06088000);
+            x012_range_clear(0x060B9000);
+            s1st_load_wait();
+            eq = 0;
+            k = x007_equip_screen(unit, &eq);
+            s1st_load_file(0x1D0, 0x06088000);
+            if (k == -1) goto items;
+            if (eq) {
+                act[0] = 3;
+                act[1] = k;
+            }
+            if (act[0] != 3) {
+                s1st_load_flush();
+                x007_ovl_73_0(unit);
+                goto turn;
+            }
+            it = *(s16 *)(x002_record_stub(unit) + 44 + k * 2);
+            if (!it) {
+                x003_say(0x953, 0xA0, 120, 1);
+                goto items;
+            }
+            if (!x002_item_row_stub(it)[22] || (x002_can_equip(unit, it) && x002_item_row_stub(it)[2] > 9)) {
+                x003_say(0x956, 0xA0, 120, 1);
+                goto items;
+            }
+            if (it & 0x4000) {
+                x003_say(0x957, 0xA0, 120, 1);
+                goto items;
+            }
+            act[2] = it;
+            goto chosen;
+        }
+        if (k == 3) {
+            if (x007_item_discard(unit, 0) == -1) goto items;
+            goto turn;
+        }
+        goto chosen;
+    }
+    act[0] = icon;
+    if (icon == 98) {
+        act[1] = cx;
+        act[2] = cz;
+    }
+    if (icon == 93) {
+        act[0] = 1;
+        act[1] = 66;
+        act[2] = 1;
+    }
+chosen:
+    if ((act[0] == 1 && act[1] == 21) || (act[0] == 2 && *(s16 *)(r + 48 + act[1] * 2) == 92))
+        if (x002_flag_stub(0x27E) && GS[0x101] == 4) {
+            s1st_sound(0x202);
+            goto turn;
+        }
+    sub = x007_action_subject(unit, act);
+    if (!x007_command_kind(act)) {
+        act[3] = 0;
+        act[4] = -1;
+    } else {
+        tgt = x007_target_pick(sub, act, 0, 0);
+        if (tgt == -1) goto turn;
+        act[3] = x007_command_targets(sub, tgt, act, act + 4);
+    }
+    if (act[0] == 1 && act[1] == 21) act[0] = 97;
+    if (act[0] == 2 && *(s16 *)(r + 48 + act[1] * 2) == 92) {
+        act[0] = 97;
+        x002_item_remove(unit, act[1]);
+    }
+    k = act[0];
+    goto out;
+back:
+    hx = r[0x7C];
+    hy = r[0x7E];
+    r[0x7C] = sx;
+    r[0x7E] = sy;
+    r[0x7D] = *(u8 *)(0x060B6000 + sy * 128 + sx * 2);
+    x005_export22(o);
+    *(s32 *)(o + 52) = 0x100000;
+    *(s32 *)(o + 56) = 0xC0000;
+    o[96] = 1;
+    x012_path_xy((s16)hx, (s16)hy, path, 0x060BA000, 0x060B6000);
+    x005_obj_set_anim(o, 2);
+    x007_unit_walk_path(unit, path);
+    r[0x7C] = sx;
+    r[0x7E] = sy;
+    r[0x7D] = *(u8 *)(0x060B6000 + sy * 128 + sx * 2);
+    *(s32 *)(o + 12) = sx * 0x200000 + 0x100000;
+    *(s32 *)(o + 20) = sy * 0x200000 + 0x100000;
+    *(s16 *)(o + 104) = *(s16 *)(r + 0x80);
+    x005_obj_set_script(o, 0x0605D558);
+    *(s32 *)(o + 52) = 0x80000;
+    *(s32 *)(o + 56) = 0x40000;
+    x005_obj_set_anim(o, 1);
+    x012_range_clear(0x060B9000);
+    x006_export6(0);
+    x007_task_6758_remove();
+    s1st_frame_wait(1);
+    k = -1;
+out:
+    x002_flag_clear_stub(0x10A);
+    o[98] = 1;
+    o[96] = 0;
+    return k;
 }
