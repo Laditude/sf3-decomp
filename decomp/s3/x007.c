@@ -14,6 +14,7 @@
 #define STATIC_LISTS        ((u32 *)0x06023AA0)    /* the statics lists placed (export 2), 4 at most */
 #define x005_obj_set_script CALLF(0x0603C93C, s32, (u8 *, u32))    /* export 5 */
 #define x005_export0        CALLF(0x0603C900, s32, (void))
+#define x005_sheet_loaded   CALLF(0x0603C90C, s32, (s32))          /* export 1: a sheet of this code already there */
 #define x005_export13       CALLF(0x0603C99C, s32, (u8 *))
 #define x005_export22       CALLF(0x0603CA08, s32, (u8 *))
 #define X005_CAMERA         (*(u8 **)0x0603CA20)   /* X005's word 0x0603CA20 (+2 an angle) */
@@ -44,6 +45,7 @@
 #define x002_prefetch_map   CALLF(0x0602A030, void, (void))      /* export 4: the scene's map and file 0xE5 prefetched */
 #define x002_battle_row     CALLF(0x0602A03C, s32, (void))       /* export 5: the battle row's map, music and sheet by
                                                                     scenario (2: the sheet changed) */
+#define x002_export79       CALLF(0x0602A3B4, s32, (s32))        /* export 79: the battle's monster kind k (0-7) */
 #define x002_scenario       CALLF(0x0602A3E4, u32, (u32))        /* export 83: the scenario (GS +0x101) set; 0 the
                                                                     next */
 #define x002_can_equip      CALLF(0x0602A1F8, s32, (s32, s32))   /* export 42: 0 when the unit may equip the kind */
@@ -156,6 +158,11 @@
 #define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
 #define s1st_0A6F0          CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_load_cb        CALLF(0x06012238, s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
+                                                                    address, byte offset, size, a function called when
+                                                                    it is in, its argument) */
+#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* part of a file (id, address, byte offset,
+                                                                    size) */
 #define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
 #define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
 #define s1st_fade_black     CALLF(0x0601423C, void, (s32, s32))
@@ -206,7 +213,6 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define ACTION              ((s16 *)0x0605DC00)    /* the action: +0 kind (0 attack), +6 count, +8 the targets */
 #define SCENE_HOOK(k)       (0x0605E000 + 12 * (k))   /* the battle file's slots */
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
-#define x007_fn_06054A30    CALLF(0x06054A30, s32, (void))
 
 /* X007's functions not decompiled yet */
 
@@ -219,6 +225,7 @@ s32 x007_unit_on_cell(s32 x, s32 y);
 void x007_unit_obj_create(u32 id);
 void x007_statics_place(u32 list, s32 id);
 void x007_unit_appear(s32 id);
+void x007_sheets_load(void);
 void x007_map_objects_create(void);
 s32 x007_table_lookup(s32 a, s32 b, const s32 *t);
 
@@ -2304,7 +2311,7 @@ ORIG(0x06056D68) void x007_front_change(void)
     s1st_load_wait();
     x002_scene_music();
     if (GS[0x103] == 3) {
-        x007_fn_06054A30();
+        x007_sheets_load();
         s1st_load_wait();
     }
     x007_nothing();
@@ -2313,4 +2320,65 @@ ORIG(0x06056D68) void x007_front_change(void)
     x007_map_return(list[0]);
     x002_scene_files(99);
     s1st_fade_wait();
+}
+
+/* the battle's sprite sheets loaded, from 0x00290000 downward (0x0605DBB4 the lowest): X005 export 33, the scene's
+ * sheet (0x00210000) registered, the lists cleared. The characters (X002 export 20 mode 1; in mode 3 (GS +0x103) the
+ * scenario | 0x1000; in mode 4 also the battle file's slot 42's) without a sheet yet (X005 export 1): from their row
+ * of 0x0605C650 (28 bytes: id, file, then 8 per class tier: sector, size / 16), queued with 0x060549F4 to register
+ * each when it is in (0x0605D840). The monsters (X002 export 79 for 0-7, in mode 4 also slot 42's; bit 12 marks
+ * them) by X005 export 39's sheet (+200 not there yet), from 0x0605CFE0 (sector, size / 16), files 0xC4 and 0xC5 by
+ * turns, registered at once (0x0605D930) */
+ORIG(0x06054A30) void x007_sheets_load(void)
+{
+    s16 list[120];
+    s32 alt = 0, n = 0, mode, i, j, id, t, cnt, k, m, v;
+    const u8 *row, *e;
+    u32 *top = (u32 *)0x0605DBB4;
+    x005_export33();
+    x005_sheet_register(0x00210000);
+    for (i = 0; i <= 59; i++) SHEETS_CHAR[i] = 0;
+    for (i = 0; i <= 15; i++) SHEETS_OTHER[i] = 0;
+    mode = GS[0x103];
+    if ((u32)mode <= 1)
+        n = x002_members_stub(1, list);
+    else if (mode == 4) {
+        n = x002_members_stub(1, list);
+        n += CALLF(SCENE_HOOK(42), s32, (s16 *))(list + n);
+    } else if (mode == 3)
+        n = x002_members_stub(GS[0x101] | 0x1000, list);
+    *top = 0x290000;
+    for (i = 0; i < n; i++) {
+        id = list[i];
+        if (id & 0x1000) continue;
+        if (x005_sheet_loaded(id)) continue;
+        row = (const u8 *)0x0605C650;
+        for (j = 0; *(s16 *)row != id;) {
+            row += 28;
+            if (++j > 59) break;
+        }
+        t = x002_class_tier_stub(id);
+        e = row + t * 8;
+        *top -= *(u16 *)(e + 6) * 16;
+        s1st_load_cb(*(s16 *)(row + 2), *top, *(u16 *)(e + 4) * 0x800, *(u16 *)(e + 6) * 16, 0x060549F4, *top);
+        SHEETS_CHAR[id] = *top;
+    }
+    for (k = 0, cnt = 0; k <= 7; k++, cnt++) {
+        v = x002_export79(k);
+        if (v) v |= 0x1000;
+        list[k] = v;
+    }
+    if (GS[0x103] == 4) cnt += CALLF(SCENE_HOOK(42), s32, (s16 *))(list + cnt);
+    for (i = 0, k = 0; i < cnt; i++) {
+        v = list[i];
+        if (!(v & 0x1000)) continue;
+        m = x005_monster_sheet(v & 0xFFF);
+        if (x005_sheet_loaded(m + 200)) continue;
+        e = (const u8 *)0x0605CFE0 + m * 4;
+        *top -= *(u16 *)(e + 2) * 16;
+        alt ^= 1;
+        s1st_load_at(alt ? 0xC4 : 0xC5, *top, *(u16 *)e * 0x800, *(u16 *)(e + 2) * 16);
+        x007_sheet_register_dbg(*top);
+        SHEETS_OTHER[k++] = *top;
+    }
 }

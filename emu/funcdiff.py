@@ -141,6 +141,7 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06080024: 2,     # X013 export 3 -> 0x0608648C (support_partners(unit, out)): r4, r5
              0x0603C984: 0,     # X005 export 11 -> 0x0603D8E0 (obj_alloc: a free slot of 80): no register
              0x0602A3E4: 1,     # X002 export 83 -> 0x0602BB1C (scenario(s)): r4
+             0x0603C90C: 1,     # X005 export 1 -> 0x0603D158 (a code's sheet, by its table 0x06042AF0): r4
              0x06070198: 1,     # X012 export 34 -> 0x06075ECC (slot_flags(unit)): r4
              0x0602A00C: 1,     # X002 export 1 -> 0x0602CE78 (scene_files(mode)): r4
              0x0602A024: 0,     # X002 export 3 -> 0x0602D120 (scene_music()): no register
@@ -150,7 +151,15 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060882F4: 1,     # X014 export 63 -> 0x06090524: r4 (r5-r7 set before its call)
              0x06088300: 0,     # X014 export 64 -> 0x06090550: no register
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
-             0x0602A0A8: 1}
+             0x0602A0A8: 1,
+             # 1ST's stubbed functions (harness.py COMMON_STUBS), recorded since 28 Oct 2026
+             0x060111C0: 1,     # frames waited: r4 (kept at @(4,r15))
+             0x060120D8: 0,     # the load queue waited for: no register
+             0x060124F4: 2,     # a file loaded (id, address): r4, r5 to 0x060124BC, which sets r6, r7
+             0x060124BC: 2,     # a file queued (id, address): r4, r5
+             0x060124DC: 4,     # part of a file (id, address, offset, size): passed to 0x06012238
+             0x06012238: 4,     # part of a file queued: r4-r7 (and two stack words, not compared)
+             0x06012510: 4}     # part of a file loaded: r4-r7 to 0x060124DC
 
 
 def overflow(hybrid):
@@ -215,12 +224,24 @@ class Runner:
                     and pc != c.pr:                        # a call or a tail jump out (a return lands on PR)
                 calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, steps
+        # the stubbed waits, loads and sounds (COMMON_STUBS) run before the exec hook, so their calls were never
+        # compared (a sound id or a frame count could differ unseen); a stub reached from the module is recorded
+        # here (28 Oct 2026)
+        stubs = c.stubs
+        def recorded(addr, f):
+            def g(cpu):
+                if last[0] is not None and inside(last[0]):
+                    calls.append((addr, tuple(stack(v) for v in cpu.r[4:4 + ARGS_READ.get(addr, 4)])))
+                f(cpu)
+            return g
+        c.stubs = {a: recorded(a, f) for a, f in stubs.items()}
         try:
             r0 = ('ret', c.call(fn, *args[:4], stack_args=tuple(args[4:])) & M32)   # a fifth value on: stack
         except StopEmu as e:
             r0 = ('stop', str(e).split(' at ')[0])
         except Exception as e:
             r0 = ('fault', type(e).__name__)
+        c.stubs = stubs
         c.write_hook = c.exec_hook = None
         mem, io = {}, []
         for addr, n, v in writes:                 # RAM: the final bytes (store order is the compiler's business);
