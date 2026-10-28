@@ -11,6 +11,7 @@
 /* X005 (objects, base 0x0603C900) through its stubs */
 #define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
 #define x005_obj_set_pos    CALLF(0x0603C924, s32, (u8 *, s32, s32, s32))   /* export 3 */
+#define STATIC_LISTS        ((u32 *)0x06023AA0)    /* the statics lists placed (export 2), 4 at most */
 #define x005_obj_set_script CALLF(0x0603C93C, s32, (u8 *, u32))    /* export 5 */
 #define x005_export0        CALLF(0x0603C900, s32, (void))
 #define x005_export13       CALLF(0x0603C99C, s32, (u8 *))
@@ -136,6 +137,8 @@
 #define s1st_13814          CALLF(0x06013814, s32, (s32))
 #define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
 #define s1st_137BC          CALLF(0x060137BC, s32, (s32))
+#define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* (an angle) */
+#define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
 #define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
 #define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
@@ -184,7 +187,6 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 
 /* X007's functions not decompiled yet */
 #define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
-#define x007_statics_place  CALLF(0x0605B67C, s32, (u32, s32))     /* export 2 */
 
 void x007_units_sprite_mode(const s16 *list, s32 n, s32 mode);
 u8 *x007_event_find(s32 kind, s32 id, s32 dir);
@@ -193,6 +195,7 @@ s32 x007_sprite_cmd_set(s32 list, u8 *c, s32 handle, u32 vram, s32 w, s32 h, u32
 s32 x007_icon_show(s32 list, s32 k, s32 x, s32 y, s32 slot);
 s32 x007_unit_on_cell(s32 x, s32 y);
 void x007_unit_obj_create(u32 id);
+void x007_statics_place(u32 list, s32 id);
 void x007_map_objects_create(void);
 s32 x007_table_lookup(s32 a, s32 b, const s32 *t);
 
@@ -1764,5 +1767,99 @@ ORIG(0x06055178) void x007_map_objects_create(void)
                 OBJECTS[e[1]] = o;
             }
         }
+    }
+}
+
+/* the textures' colour callback (registered by 0x06055888) with a count k: k = 0 builds the 128 colours 0x0605D978
+ * (from |i - 64| up to 63, d: blue d / 4 + 16 and green 3 d / 8 + 8, the other way round in the second half, red
+ * d / 2; bit 15 set) and the 16 pairs 0x0605DA78 (0) and 0x0605DAB8 ({0x100, 64}, {0x80, 0x200} or {16, 0x400} by
+ * i % 4: 2, 1, else); any other k sets the second word of 0x0605DA78's entry 4 ((k / 4) % 4) + 2 to 1ST 0x0600A6AC
+ * (1ST 0x060057E0 (k * 0xC00), 0xF00). The first argument is unused */
+ORIG(0x06055658) void x007_texture_wave(s32 a, s32 k)
+{
+    s16 *p = (s16 *)0x0605D978, *q;
+    s32 i, d, hi, mid, m;
+    if (k) {
+        *(s16 *)(0x0605DA78 + (k / 4 % 4) * 16 + 10) = s1st_0A6AC(s1st_057E0((s16)(k * 0xC00)), 0xF00);
+        return;
+    }
+    for (i = 0; i <= 127; i++) {
+        d = i - 64;
+        if (d < 0) d = 64 - i;
+        if (d > 63) d = 63;
+        if (i > 63) {
+            hi = (d / 4 + 16) & 31;
+            mid = d * 3 / 8 + 8;
+        } else {
+            hi = (d * 3 / 8 + 8) & 31;
+            mid = d / 4 + 16;
+        }
+        *p++ = hi << 10 | (mid & 31) << 5 | (d / 2 & 31) | 0x8000;
+    }
+    for (i = 0, p = (s16 *)0x0605DA78, q = (s16 *)0x0605DAB8; i <= 15; i++, p += 2, q += 2) {
+        p[0] = 0;
+        p[1] = 0;
+        m = i % 4;
+        if (m == 2) {
+            q[0] = 0x100;
+            q[1] = 64;
+        } else if (m == 1) {
+            q[0] = 0x80;
+            q[1] = 0x200;
+        } else {
+            q[0] = 16;
+            q[1] = 0x400;
+        }
+    }
+}
+
+/* export 2: a list of statics placed (24-byte entries ended by code -1: +0 code, +2 flag (-1 none; bit 12: shown
+ * while set, else while clear), +4 script, +8 x, +12 y, +16 z, +20 angle), kept in the first free of 0x06023AA0's
+ * four words. Codes 0-59 are the characters themselves; codes up to 0x2705 take ids from id on (to 90, where it
+ * stops). Each one's object (its unit's when there is one, moved there; else a new one of code | 0x1000) gets
+ * animation 1 (a sprite object's instance +42 1ST 0x060137BC (30)), the angle, the script, its cell (+104, +106) and
+ * +97 1 under flag 0x22E, else 3; the unit's entry takes it (0 when none was made). A code above 0x2705 keeps the
+ * id before it; as the first entry the original would use whatever its caller left in r14, here 0 */
+ORIG(0x0605B67C) void x007_statics_place(u32 list, s32 id)
+{
+    s16 *e = (s16 *)list;
+    s32 i, uid = 0, f;
+    u8 *o, *sp;
+    for (i = 0; i <= 3; i++)
+        if (!STATIC_LISTS[i]) {
+            STATIC_LISTS[i] = list;
+            break;
+        }
+    if (e[0] == -1) return;
+    for (;; e += 12) {
+        if (id > 90) return;
+        if (e[0] <= 59)
+            uid = e[0];
+        else if (e[0] <= 0x2705)
+            uid = id++;
+        f = e[1];
+        if (f != -1) {
+            if (f & 0x1000) {
+                if (!x002_flag_stub(f & 0xFFF)) goto next;
+            } else if (x002_flag_stub(f & 0xFFF))
+                goto next;
+        }
+        o = x007_unit_obj(uid);
+        if (!o)
+            o = x005_obj_create(e[0] | 0x1000, *(s32 *)(e + 4), *(s32 *)(e + 6), *(s32 *)(e + 8));
+        else
+            x005_obj_set_pos(o, *(s32 *)(e + 4), *(s32 *)(e + 6), *(s32 *)(e + 8));
+        if (o) {
+            x005_obj_set_anim(o, 1);
+            if (o[92] == 1 && (sp = *(u8 **)(o + 88))) *(s16 *)(sp + 42) = s1st_137BC(30);
+            *(s16 *)(o + 8) = e[10];
+            x005_obj_set_script(o, *(u32 *)(e + 2));
+            *(s16 *)(o + 104) = *(s32 *)(o + 12) / 0x10000;
+            *(s16 *)(o + 106) = *(s32 *)(o + 20) / 0x10000;
+            o[97] = x002_flag_stub(0x22E) ? 1 : 3;
+        }
+        UNIT_OBJ[uid] = o;
+next:
+        if (e[12] == -1) return;
     }
 }
