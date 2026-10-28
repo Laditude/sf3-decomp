@@ -82,6 +82,7 @@
 #define x003_text_at        CALLF(0x060368D8, s32, (s32, u32, s32, s32))   /* export 18: a message at (x, y) */
 #define x003_export28       CALLF(0x06036950, s32, (s32))
 #define x003_text_params_reset CALLF(0x06036908, void, (void))     /* export 22: the message parameters cleared */
+#define x003_export40       CALLF(0x060369E0, s32, (void))
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */
@@ -96,6 +97,7 @@
 #define x012_is_boss        CALLF(0x060702AC, s32, (s32))          /* export 57 */
 #define x012_range_clear    CALLF(0x0607000C, s32, (u32))          /* export 1: every cell of a range map 0xFF */
 #define x012_move_range     CALLF(0x06070048, s32, (s32, u32, u32, u32))   /* export 6: (unit, range, cost, attr) */
+#define x012_attack_overlay CALLF(0x06070054, s32, (s32, u32, u32))   /* export 7: (unit, range, attr) */
 #define x012_ai_turn        CALLF(0x06070108, s32, (s32, u32, u32, s16 *, s16 *))   /* export 22: (unit, cost,
                                                                                     attr, act, ctx) */
 #define x012_slot_flags     CALLF(0x06070198, s32, (s32))          /* export 34: 0x40 inert (not counted for victory) */
@@ -186,6 +188,7 @@
 #define s1st_task_off       CALLF(0x060150CC, void, (void))
 #define s1st_150F0          CALLF(0x060150F0, void, (void))
 #define s1st_11560          CALLF(0x06011560, void, (void))
+#define s1st_load_flush     CALLF(0x06011F7C, void, (void))        /* the load queue flushed */
 
 /* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
 #define OVL88(k)            (0x06088000 + 12 * (k))
@@ -2951,4 +2954,147 @@ ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
         }
         s1st_sound(0x200);
     }
+}
+
+/* the map's free-look cursor from unit u: a ground marker (export 14; +93 17, the map object following it) and the
+ * bosses (X012 export 57) marked (0x83). Each frame: GS +0x10E held moves it to the next unit listed on the front
+ * (export 15; the marker glides over, its +80 the unit's) and shows that unit's reach; GS +0x110 held opens file
+ * 0x1D4's export 0 (in debug mode X003 export 40 and X012 reloaded instead); GS +0x108 or +0x104 pressed picks the
+ * unit on the marker's cell (on the front, with HP; else the map menu, 0x060594CC, whose 999 returns at once): with
+ * +0x104, or a unit with +0x45 bit 3, its reach (X012 exports 6 and 7) until a button, else its page (file 0x1D3's
+ * export 3); +0x104 on the unit itself leaves, as GS +0x106 does: the files 0x1D0 and 0x1D1 queued again when an
+ * overlay was loaded, the marker brought home and freed, the bosses' markers freed, the queue waited for. Returns 0,
+ * or the map menu's answer */
+ORIG(0x06058EB8) s32 x007_map_look(s32 u)
+{
+    s16 list[100];
+    u8 *o = x007_unit_obj(u), *so = o, *g, *m, *r;
+    s32 res = 0, ovl = 0, mode = 0, id, n, i, cx, cz, pad;
+    g = x007_ground_obj_create(o, 1);
+    *(s32 *)(g + 24) = *(s32 *)(o + 24);
+    g[93] = 17;
+    *(s32 *)(g + 52) = 0x60000;
+    *(s32 *)(g + 56) = 0x30000;
+    m = MAP_OBJ;
+    *(s32 *)(m + 52) = 0x100000;
+    *(s32 *)(m + 56) = 0x80000;
+    *(u8 **)(m + 108) = g;
+    s1st_load_flush();
+    for (id = 0x80; id <= 0xBB; id++)
+        if ((s16)x012_is_boss((s16)id)) x007_marker_create(id, 0x83);
+top:
+    x005_obj_set_script(g, 0x0605D758);
+wait:
+    s1st_frame_wait(1);
+    s1st_11560();
+    if (*(s16 *)0x060214AC & *(s16 *)(GS + 0x10E)) {
+        x005_export22(g);
+        n = x007_units_list(list);
+        for (i = 0; i < n && list[i] != u; i++);
+        if (i == n) goto top;
+        u = i == n - 1 ? list[0] : list[i + 1];
+        m = MAP_OBJ;
+        *(s32 *)(m + 52) = 0x1E0000;
+        *(s32 *)(m + 56) = 0xC0000;
+        *(s32 *)(g + 52) = 0x200000;
+        *(s32 *)(g + 56) = 0x80000;
+        so = x007_unit_obj(u);
+        g[96] = 1;
+        g[93] = 0;
+        x005_obj_move_to(g, *(s32 *)(so + 12), *(s32 *)(g + 16), *(s32 *)(so + 20));
+        x005_obj_wait_move(g);
+        g[93] = 17;
+        *(s32 *)(g + 80) = *(s32 *)(so + 80);
+        id = u;
+        m = MAP_OBJ;
+        *(s32 *)(m + 52) = 0x100000;
+        *(s32 *)(m + 56) = 0x80000;
+        *(s32 *)(g + 52) = 0x80000;
+        *(s32 *)(g + 56) = 0x40000;
+        g[96] = 0;
+        mode = 2;
+        goto chosen;
+    }
+    if (*(s16 *)0x060214B0 & *(s16 *)(GS + 0x110)) {
+        x005_export22(g);
+        s1st_load_file(0x1D4, 0x06088000);
+        if (DEBUG_MODE) {
+            x003_export40();
+            s1st_load_file(0x1CE, 0x06070000);
+        } else
+            CALLF(OVL88(0), s32, (void))();
+        ovl = 2;
+        goto top;
+    }
+    pad = *(s16 *)0x060214AE;
+    if (pad & *(s16 *)(GS + 0x108))
+        mode = 0;
+    else if (pad & *(s16 *)(GS + 0x104))
+        mode = 1;
+    else if (pad & *(s16 *)(GS + 0x106))
+        goto leave;
+    else
+        goto wait;
+    x005_export22(g);
+    cx = CELL_OF(*(s32 *)(g + 12));
+    cz = CELL_OF(*(s32 *)(g + 20));
+    for (id = 0; id <= 59; id++) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
+    }
+    for (id = 0x80; id <= 0xBB; id++) {
+        r = x002_record_stub(id);
+        if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && r[0x7C] == cx && r[0x7E] == cz) goto chosen;
+    }
+    x012_range_clear(0x060B9000);
+    x006_export6(0);
+    s1st_frame_wait(1);
+    res = x007_map_menu();
+    ovl = 2;
+    if (res == 999) return 999;
+    goto top;
+chosen:
+    s1st_debug_value(id, 0, 23);
+    if (mode || (x002_record_stub(id)[0x45] & 8)) {
+        x011_export19(id, 0);
+        s1st_frame_wait(1);
+        x012_move_range((s16)id, 0x060B9000, 0x060BA000, 0x060B6000);
+        x012_attack_overlay((s16)id, 0x060B9000, 0x060B6000);
+        x006_export6(0);
+        s1st_frame_wait(1);
+        while (!(*(s16 *)0x060214B0 & (*(s16 *)(GS + 0x104) | *(s16 *)(GS + 0x106) | *(s16 *)(GS + 0x10E)
+                                       | (s16)0xF000)))
+            s1st_frame_wait(1);
+        x011_export20(0);
+    } else {
+        if (ovl != 1) {
+            s1st_load_file(0x1D3, 0x06088000);
+            ovl = 1;
+        }
+        CALLF(OVL88(3), s32, (s32))(id);
+    }
+    s1st_frame_wait(2);
+    if (mode > 1 || id != u) goto top;
+leave:
+    if (ovl) {
+        s1st_queue_load(0x1D0, 0x06088000);
+        s1st_queue_load(0x1D1, 0x0609D800);
+    }
+    m = MAP_OBJ;
+    *(s32 *)(m + 52) = 0x180000;
+    *(s32 *)(m + 56) = 0xC0000;
+    x005_export22(g);
+    g[93] = 0;
+    *(s32 *)(g + 52) = 0x200000;
+    *(s32 *)(g + 56) = 0x80000;
+    g[98] = 0;
+    g[96] = 1;
+    x005_obj_move_to(g, *(s32 *)(so + 12), *(s32 *)(g + 16), *(s32 *)(so + 20));
+    x005_obj_wait_move(g);
+    *(u8 **)(MAP_OBJ + 108) = o;
+    x005_obj_free(g);
+    for (id = 0x80; id <= 0xBB; id++)
+        if ((s16)x012_is_boss((s16)id)) x007_unit_marker_free(id);
+    s1st_load_wait();
+    return res;
 }
