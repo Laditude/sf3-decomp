@@ -119,6 +119,14 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0602A0FC: 1,     # X002 export 21 -> 0x0602A630 (a flag byte's nibble): r4
              0x0602A1BC: 1,     # X002 export 37 -> 0x0602B044 (a unit's class tier): r4
              0x0602A204: 2,     # X002 export 43 -> 0x0602BD6C (an item into the first free slot): r4, r5
+             0x0603C990: 1,     # X005 export 12 -> 0x0603D904 (obj_free): r4
+             0x0603C948: 2,     # X005 export 6 -> 0x0603DC4C (obj_set_anim): r4, then r5 passed on to 0x0603D5BC
+             0x0603C954: 2,     # X005 export 7 -> 0x0603DC74 (obj_set_sprite): r4, r5
+             0x0603C96C: 1,     # X005 export 9 -> 0x0603D258 (sprite_register_sheet): r4
+             0x0603CAD4: 1,     # X005 export 39 -> 0x060413FC (a monster's sprite row, a pairs table): r4
+             0x0600E820: 0,     # 1ST rand16: no register (its seed is in the GBR area)
+             0x06013C38: 0,     # 1ST sprite-handle allocator: no register (its helper 0x06013BEC gets r4 set)
+             0x06020DDE: 1,     # 1ST libgcc r4 >> 21 (arithmetic): r4 in and out
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1}
 
