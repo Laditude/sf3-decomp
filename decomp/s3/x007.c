@@ -49,6 +49,8 @@
 #define x002_scene_files    CALLF(0x0602A00C, s32, (s32))        /* export 1: the current scene's files (99: file
                                                                     0xE5 to 0x002D0000) */
 #define x002_item_row_stub  CALLF(0x0602A1EC, u8 *, (s32))      /* export 41: an item's 24-byte row */
+#define x002_give_item      CALLF(0x0602A204, s32, (s32, s32))   /* export 43: an item into the first free slot (its
+                                                                    slot) */
 #define x002_item_remove    CALLF(0x0602A228, s32, (s32, s32))   /* export 46: a unit's item slot emptied, the rest
                                                                     moved up */
 #define x002_deal_add       CALLF(0x0602A258, s32, (s32))        /* export 50: an item to the deals (row flag 0x10) */
@@ -139,6 +141,7 @@
 #define s1st_137BC          CALLF(0x060137BC, s32, (s32))
 #define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* (an angle) */
 #define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
+#define s1st_0A6F0          CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
 #define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
 #define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
@@ -1862,4 +1865,98 @@ ORIG(0x0605B67C) void x007_statics_place(u32 list, s32 id)
 next:
         if (e[12] == -1) return;
     }
+}
+
+/* a unit's support partners' markers updated (X013 export 3, each once): 0x06055D64 with their band (4 at
+ * friendship level 4); with near, those within 1 cell (2 at level 4) get bit 7 and turn to face the unit (1ST
+ * 0x0600A6F0), the others face their +0x80; their objects get the script 0x0605D558 */
+ORIG(0x06055EB8) void x007_partners_update(s32 unit, s32 near)
+{
+    s16 list[60], seen[60];
+    u8 *r = x002_record_stub(unit), *uo = x007_unit_obj_stub(unit), *pr, *o;
+    s32 n, i, id, v, range, dx, dy;
+    s1st_clear_words((u32)seen, 30);
+    n = x013_partners(unit, list);
+    for (i = 0; i < n; i++) {
+        id = list[i * 2];
+        pr = x002_record_stub(id);
+        o = x007_unit_obj_stub(id);
+        if (seen[id]) continue;
+        seen[id] = 1;
+        if (x013_friend_level(unit, id) == 4) {
+            v = 4;
+            range = 2;
+        } else {
+            v = list[i * 2 + 1];
+            range = 1;
+        }
+        if (near) {
+            dx = r[0x7C] - pr[0x7C];
+            if (dx < 0) dx = pr[0x7C] - r[0x7C];
+            dy = r[0x7E] - pr[0x7E];
+            if (dy < 0) dy = pr[0x7E] - r[0x7E];
+            if (dx + dy <= range) {
+                x007_unit_marker_anim(id, v | 0x80);
+                if (o) {
+                    *(s16 *)(o + 104) = s1st_0A6F0(*(s32 *)(uo + 20) - *(s32 *)(o + 20),
+                                                   *(s32 *)(uo + 12) - *(s32 *)(o + 12));
+                    x005_obj_set_script(o, 0x0605D558);
+                }
+                continue;
+            }
+        }
+        x007_unit_marker_anim(id, v);
+        if (o) {
+            *(s16 *)(o + 104) = *(s16 *)(pr + 0x80);
+            x005_obj_set_script(o, 0x0605D558);
+        }
+    }
+}
+
+/* unit a's item in slot given to unit b: to itself, message 0x95B and the item moved to its first free slot; to a
+ * unit with a free fourth slot (+54), message 0x959, the item moved and put on (0x0605C194) when it can be; to a
+ * full one, b picks one of its own (X011 export 9; 3 frames; -1 when cancelled; an item word 0x100 can't be given,
+ * message 0x95F) and the two are swapped (message 0x95A), each put on by its new owner when it can be. Returns 0 */
+ORIG(0x0605BA10) s32 x007_item_give(s32 a, s32 slot, s32 b)
+{
+    s32 it = *(s16 *)(x002_record_stub(a) + 48 + slot * 2), k, bk, sa, sb;
+    if (a == b) {
+        x003_msg_arg_set(a, 1);
+        x003_msg_arg_set(it & 0x1FF, 2);
+        x003_say(0x95B, 0xA0, 0x98, 1);
+        x002_item_remove(a, slot);
+        x002_give_item(a, it);
+        return 0;
+    }
+    if (!*(s16 *)(x002_record_stub(b) + 54)) {
+        x003_msg_arg_set(a, 1);
+        x003_msg_arg_set(it & 0x1FF, 2);
+        x003_msg_arg_set(b, 1);
+        x003_say(0x959, 0xA0, 0x98, 1);
+        x002_item_remove(a, slot);
+        sb = x002_give_item(b, it);
+        x007_item_equip(b, it, sb);
+        return 0;
+    }
+    for (;;) {
+        k = x011_item_pick(b, 0, 0);
+        s1st_frame_wait(3);
+        if (k == -1) return -1;
+        if (*(s16 *)(x002_record_stub(b) + 48 + k * 2) != 0x100) break;
+        x003_msg_arg_set(0x100, 2);
+        x003_say(0x95F, 0xA0, 0x90, 1);
+    }
+    bk = *(s16 *)(x002_record_stub(b) + 48 + k * 2);
+    x003_msg_arg_set(a, 1);
+    x003_msg_arg_set(it & 0x1FF, 2);
+    x003_msg_arg_set(b, 1);
+    x003_msg_arg_set(bk & 0x1FF, 2);
+    x003_say(0x95A, 0xA0, 0x98, 1);
+    x002_item_remove(a, slot);
+    x002_item_remove(b, k);
+    sa = x002_give_item(a, bk);
+    sb = x002_give_item(b, it);
+    x007_item_equip(b, it, sb);
+    x007_item_equip(a, bk, sa);
+    return 0;
 }
