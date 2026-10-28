@@ -89,6 +89,9 @@
 #define x012_item_targets   CALLF(0x060700E4, s32, (s32, s32, s16 *, u32))   /* export 19: (unit, item, out, attr) */
 #define x012_is_boss        CALLF(0x060702AC, s32, (s32))          /* export 57 */
 #define x012_range_clear    CALLF(0x0607000C, s32, (u32))          /* export 1: every cell of a range map 0xFF */
+#define x012_move_range     CALLF(0x06070048, s32, (s32, u32, u32, u32))   /* export 6: (unit, range, cost, attr) */
+#define x012_ai_turn        CALLF(0x06070108, s32, (s32, u32, u32, s16 *, s16 *))   /* export 22: (unit, cost,
+                                                                                    attr, act, ctx) */
 #define x012_slot_flags     CALLF(0x06070198, s32, (s32))          /* export 34: 0x40 inert (not counted for victory) */
 #define x012_weapon_range   CALLF(0x0607009C, s32, (s32, s16 *, u32, u32))   /* export 13: (unit, list, range,
                                                                                     attr) */
@@ -215,6 +218,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define ACTION              ((s16 *)0x0605DC00)    /* the action: +0 kind (0 attack), +6 count, +8 the targets */
 #define SCENE_HOOK(k)       (0x0605E000 + 12 * (k))   /* the battle file's slots */
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
+#define x007_fn_06058804    CALLF(0x06058804, s32, (s32, s16 *, s32, s32))
 
 /* X007's functions not decompiled yet */
 
@@ -2440,4 +2444,56 @@ ORIG(0x06055934) s32 x007_ground_draw(u8 *o)
     s1st_15740(0x0605D4E0);
     s1st_15650();
     return 0;
+}
+
+/* an AI unit's turn on the map: its reach marked (X012 export 6 into 0x060B9000, costs 0x060BA000) and shown, its
+ * object readied (+98 1, +96 0, +52 0x80000, +56 0x40000, +92 bit 7), a frame; the AI's choice (X012 export 22 under
+ * flag 0x248: act, and its path into a frame buffer), a frame; the walk (animation 2, 0x06059820, then 1), the map
+ * cleared; it turns (0x1000 a frame at most) to face an event cell next to it (0x06057284, the last found of: below
+ * 0, above 0x8000, right 0x4000, left 0xC000); then an action of a battle kind (0x060597F8) is carried out (5 frames,
+ * 0x06058804 on the unit export 25 names). Returns the action's kind. X012's AI copies stale stack words into its
+ * plan records (X012 0x060788A4) and so into act's unset fields, and once into its AI point 1 (0x0607BAEC); with this
+ * C's frame 8 bytes deeper (an outgoing-argument slot and a spill) those words differ from the original's, whose own
+ * choice there rests on stack garbage. With the stack filled alike, only an unset act byte (+0x65) differs */
+ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
+{
+    s16 path[106], *p;      /* the original's whole local area (0xD4 bytes) */
+    u8 *r = x002_record_stub(unit), *o = x007_unit_obj(unit);
+    s32 face = -1, d, sub;
+    x012_move_range((s16)unit, 0x060B9000, 0x060BA000, 0x060B6000);
+    x006_export6(0);
+    o[98] = 1;
+    o[96] = 0;
+    *(s32 *)(o + 52) = 0x80000;
+    *(s32 *)(o + 56) = 0x40000;
+    o[92] |= 0x80;
+    s1st_frame_wait(1);
+    x002_flag_set_stub(0x248);
+    x012_ai_turn((s16)unit, 0x060BA000, 0x060B6000, act, path);
+    x002_flag_clear_stub(0x248);
+    s1st_frame_wait(1);
+    x005_obj_set_anim(o, 2);
+    x007_unit_walk_path(unit, path);
+    x005_obj_set_anim(o, 1);
+    x012_range_clear(0x060B9000);
+    x006_export6(0);
+    if (x007_event_cell_ok(r, 0, 1, 0)) face = 0;
+    if (x007_event_cell_ok(r, 0, -1, (s16)0x8000)) face = (s16)0x8000;
+    if (x007_event_cell_ok(r, 1, 0, 0x4000)) face = 0x4000;
+    if (x007_event_cell_ok(r, -1, 0, (s16)0xC000)) face = (s16)0xC000;
+    if (face != -1) {
+        p = (s16 *)(o + 8);
+        while ((d = (s16)(face - *p)) != 0) {
+            if (d > 0x1000) d = 0x1000;
+            if (d < -0x1000) d = -0x1000;
+            *p += d;
+            s1st_frame_wait(1);
+        }
+    }
+    sub = x007_action_subject(unit, act);
+    if (x007_command_kind(act)) {
+        s1st_frame_wait(5);
+        x007_fn_06058804(sub, act, 1, 0);
+    }
+    return act[0];
 }
