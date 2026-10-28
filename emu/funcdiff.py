@@ -131,6 +131,8 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
                                 # the others r4 at most before their calls (315, 318, 328, 330, 331, 337 read by hand)
              0x0602A1C8: 0,     # X002 export 38 -> 0x0602B788 (the leader, game state +0x100): reads no register
              0x0602A0FC: 1,     # X002 export 21 -> 0x0602A630 (a flag byte's nibble): r4
+             0x0602A12C: 1,     # X002 export 25 -> 0x0602A784 (a character into the reserve): r4 (it sets r4, r5
+                                # for 0x0602A630 and 0x0602A678)
              0x0602A1BC: 1,     # X002 export 37 -> 0x0602B044 (a unit's class tier): r4
              0x0602A204: 2,     # X002 export 43 -> 0x0602BD6C (an item into the first free slot): r4, r5
              0x0603C990: 1,     # X005 export 12 -> 0x0603D904 (obj_free): r4
