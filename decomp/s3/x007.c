@@ -40,6 +40,12 @@
 #define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x002_flag_stub      CALLF(0x0602A090, s32, (u32))          /* export 12: an event flag */
 #define x002_flag_set_stub  CALLF(0x0602A09C, s32, (u32))        /* export 13 */
+#define x002_scene_music    CALLF(0x0602A024, s32, (void))       /* export 3: the scene's music started */
+#define x002_prefetch_map   CALLF(0x0602A030, void, (void))      /* export 4: the scene's map and file 0xE5 prefetched */
+#define x002_battle_row     CALLF(0x0602A03C, s32, (void))       /* export 5: the battle row's map, music and sheet by
+                                                                    scenario (2: the sheet changed) */
+#define x002_scenario       CALLF(0x0602A3E4, u32, (u32))        /* export 83: the scenario (GS +0x101) set; 0 the
+                                                                    next */
 #define x002_can_equip      CALLF(0x0602A1F8, s32, (s32, s32))   /* export 42: 0 when the unit may equip the kind */
 #define x002_equip          CALLF(0x0602A21C, s32, (s32, s32))   /* export 45: the item in a slot put on */
 #define x002_equip_slot     CALLF(0x0602A318, s32, (s32))        /* export 66: 0 weapon, 1 accessory, -1 not worn */
@@ -81,6 +87,7 @@
 #define x012_item_targets   CALLF(0x060700E4, s32, (s32, s32, s16 *, u32))   /* export 19: (unit, item, out, attr) */
 #define x012_is_boss        CALLF(0x060702AC, s32, (s32))          /* export 57 */
 #define x012_range_clear    CALLF(0x0607000C, s32, (u32))          /* export 1: every cell of a range map 0xFF */
+#define x012_slot_flags     CALLF(0x06070198, s32, (s32))          /* export 34: 0x40 inert (not counted for victory) */
 #define x012_weapon_range   CALLF(0x0607009C, s32, (s32, s16 *, u32, u32))   /* export 13: (unit, list, range,
                                                                                     attr) */
 #define x012_spell_range    CALLF(0x060700A8, s32, (s32, s32, s32, s16 *, u32, u32))   /* export 14: (unit, spell,
@@ -151,6 +158,12 @@
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
 #define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
 #define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
+#define s1st_fade_black     CALLF(0x0601423C, void, (s32, s32))
+#define s1st_fade_white     CALLF(0x06014284, void, (s32, s32))
+#define s1st_fade_wait      CALLF(0x06014090, void, (void))
+#define s1st_10708          CALLF(0x06010708, void, (void))
+#define s1st_task_off       CALLF(0x060150CC, void, (void))
+#define s1st_150F0          CALLF(0x060150F0, void, (void))
 
 /* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
 #define OVL88(k)            (0x06088000 + 12 * (k))
@@ -193,6 +206,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define ACTION              ((s16 *)0x0605DC00)    /* the action: +0 kind (0 attack), +6 count, +8 the targets */
 #define SCENE_HOOK(k)       (0x0605E000 + 12 * (k))   /* the battle file's slots */
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
+#define x007_fn_06054A30    CALLF(0x06054A30, s32, (void))
 
 /* X007's functions not decompiled yet */
 
@@ -2227,4 +2241,76 @@ ORIG(0x06056B18) s32 x007_turn_order(void)
     *(s16 *)(GS + 44 + n * 2) = -1;
     *(s16 *)(GS + 42) = 0;
     return n;
+}
+
+/* the front changed over when the active one (GS +0x101) has no fighters left. The first call only sets flag 0x22A;
+ * nothing happens without flag 0x22D. By GS +0x103: 1 and 2 swap the front between 4 and GS +0x102 (once), 3 moves to
+ * the next scenario (X002 export 83 (0); twice at most). The first front with a character with HP, or a monster with
+ * HP that counts (X012 export 34 without 0x40), is taken: X002 export 5, the stage files (the overlay's exports 62
+ * and 63 by GS +26), X002 export 1 (11) when export 5 said 2, the map prefetched, 15 frames, a fade out (white under
+ * flag 0x100, which is cleared) waited for, 1ST's change-over (0x06010708, 0x060150CC, GFS reset), the overlay's
+ * export 64, X002 export 1 (12 when export 5 said 2, then 2), the music, 0x06054A30 in mode 3, 0x060150F0, the map
+ * brought back around the first unit listed (export 15, 0x060568B0), X002 export 1 (99), the fade waited for. With
+ * none, the front is put back. (Another mode leaves the try count unset in the original, a stack word; here 0) */
+ORIG(0x06056D68) void x007_front_change(void)
+{
+    s16 list[100];
+    s32 nc = 0, nm = 0, mode, nf = 0, k, id, s;
+    u32 saved = GS[0x101];
+    u8 *r;
+    if (!x002_flag_stub(0x22A)) {
+        x002_flag_set_stub(0x22A);
+        return;
+    }
+    if (!x002_flag_stub(0x22D)) return;
+    mode = GS[0x103];
+    if ((u32)(mode - 1) <= 1) nf = 1;
+    if (mode == 3) nf = 2;
+    for (k = 0; k < nf; k++) {
+        if ((u32)(mode - 1) <= 1) GS[0x101] = GS[0x101] == 4 ? GS[0x102] : 4;
+        if (mode == 3) x002_scenario(0);
+        for (id = 0; id <= 59; id++) {
+            r = x002_record_stub(id);
+            if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0) nc++;
+        }
+        for (id = 0x80; id <= 0xBB; id++) {
+            r = x002_record_stub(id);
+            if (r[0x98] == GS[0x101] && *(s16 *)(r + 0x82) > 0 && !(x012_slot_flags((s16)id) & 64)) nm++;
+        }
+        if (nc || nm) break;
+    }
+    if (!nc && !nm) {
+        GS[0x101] = saved;
+        return;
+    }
+    s = x002_battle_row();
+    s1st_load_wait();
+    CALLF(OVL88(63), s32, (s32))(CALLF(OVL88(62), s32, (s32))(*(s16 *)(GS + 26)));
+    if (s == 2) x002_scene_files(11);
+    x002_prefetch_map();
+    s1st_frame_wait(15);
+    if (x002_flag_stub(0x100))
+        s1st_fade_white(115, 30);
+    else
+        s1st_fade_black(115, 30);
+    x002_flag_clear_stub(0x100);
+    s1st_fade_wait();
+    s1st_10708();
+    s1st_task_off();
+    s1st_gfs_reset();
+    CALLF(OVL88(64), void, (void))();
+    if (s == 2) x002_scene_files(12);
+    x002_scene_files(2);
+    s1st_load_wait();
+    x002_scene_music();
+    if (GS[0x103] == 3) {
+        x007_fn_06054A30();
+        s1st_load_wait();
+    }
+    x007_nothing();
+    s1st_150F0();
+    x007_units_list(list);
+    x007_map_return(list[0]);
+    x002_scene_files(99);
+    s1st_fade_wait();
 }

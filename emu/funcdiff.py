@@ -140,6 +140,15 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0603CA08: 1,     # X005 export 22 -> 0x0603DCC0 (export 5 with the script 0x060415A8): r4
              0x06080024: 2,     # X013 export 3 -> 0x0608648C (support_partners(unit, out)): r4, r5
              0x0603C984: 0,     # X005 export 11 -> 0x0603D8E0 (obj_alloc: a free slot of 80): no register
+             0x0602A3E4: 1,     # X002 export 83 -> 0x0602BB1C (scenario(s)): r4
+             0x06070198: 1,     # X012 export 34 -> 0x06075ECC (slot_flags(unit)): r4
+             0x0602A00C: 1,     # X002 export 1 -> 0x0602CE78 (scene_files(mode)): r4
+             0x0602A024: 0,     # X002 export 3 -> 0x0602D120 (scene_music()): no register
+             0x0602A030: 0,     # X002 export 4 -> 0x0602D02C (prefetch_map()): no register
+             0x0602A03C: 0,     # X002 export 5 -> 0x0602CDC0 (front_row()): no register
+             0x060882E8: 1,     # the 0x06088000 overlay's export 62 when it is X014 (-> 0x0609050C, 0x06090468): r4
+             0x060882F4: 1,     # X014 export 63 -> 0x06090524: r4 (r5-r7 set before its call)
+             0x06088300: 0,     # X014 export 64 -> 0x06090550: no register
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1}
 
