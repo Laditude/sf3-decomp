@@ -129,6 +129,18 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06020DDE: 1,     # 1ST libgcc r4 >> 21 (arithmetic): r4 in and out
              0x06015676: 0,     # 1ST matrix push (identity): no register (r4 set to 0 before its test)
              0x06015650: 0,     # 1ST matrix pop: no register
+             0x06015620: 0,     # 1ST matrix push (a copy): no register (r1-r5, r7 set)
+             0x060055BC: 3,     # 1ST matrix translate (x, y, z)
+             0x060156F0: 3,     # 1ST matrix scale (x, y, z)
+             0x06009B54: 1,     # 1ST matrix rotations (an angle; 0x06009BC8 makes its sine and cosine): r4
+             0x06009ADC: 1,
+             0x06009A64: 1,
+             0x06015740: 1,     # 1ST polygon list drawn: r4 (r5-r7 set from GBR)
+             0x0600A6B8: 1,     # 1ST square root: r4
+             0x0600A6F0: 2,     # 1ST angle of (dz, dx): r4, r5
+             0x0600A6AC: 2,     # 1ST 16.16 multiply: r4, r5
+             0x060057E0: 1,     # 1ST sine table lookup: r4
+             0x060137BC: 1,     # 1ST 0x060137BC (n): r4
              0x06036878: 0,     # X003 export 10 -> 0x0603757C (a free sprite command): no register
              0x06036884: 3,     # X003 export 11 -> 0x0603752C (a command linked into a list): r4-r6
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4

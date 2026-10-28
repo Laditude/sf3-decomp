@@ -157,6 +157,8 @@
 #define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* (an angle) */
 #define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
 #define s1st_0A6F0          CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
+#define s1st_0A6B8          CALLF(0x0600A6B8, s32, (s32))          /* a length from its square */
+#define s1st_15740          CALLF(0x06015740, s32, (u32))          /* a polygon list drawn */
 #define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
 #define s1st_load_cb        CALLF(0x06012238, s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
                                                                     address, byte offset, size, a function called when
@@ -2381,4 +2383,61 @@ ORIG(0x06054A30) void x007_sheets_load(void)
         x007_sheet_register_dbg(*top);
         SHEETS_OTHER[k++] = *top;
     }
+}
+
+/* the ground object's draw callback (export 14's sprite instance script, n = +108): moving (+60 not 0x80000000), it
+ * faces its target (+8 the angle + 0x4000, +6 0x4000) and its scale +28 follows the travel, n + ((1 - |2 d - D| / D)
+ * D / 256) / 2 at most 5 n (d to the target, D from the start cell +104, +106; 1ST 0x0600A6B8 the lengths), unless
+ * both are 0; standing, +28 is n (above 0x1FFF) or +36, its cell is kept, +6 0x4800 and +8 turns by 0x800. Then, 20
+ * units up: with n above 0x1FFF a ring (0x0605D4E0 at 0xE00, turned half round), and the object's own (x and z scale
+ * 1 - +95 / 4), at +28, +32, +36. Returns 0 */
+ORIG(0x06055934) s32 x007_ground_draw(u8 *o)
+{
+    u32 n = *(u32 *)(o + 108);
+    s32 dx, dz, d, dd, t, q, s;
+    if (*(u32 *)(o + 60) != 0x80000000) {
+        *(s16 *)(o + 8) = 0;
+        dx = (s16)((*(s32 *)(o + 60) - *(s32 *)(o + 12)) / 0x10000);
+        dz = (s16)((*(s32 *)(o + 68) - *(s32 *)(o + 20)) / 0x10000);
+        d = s1st_0A6B8(dx * dx + dz * dz);
+        dx = (s16)(*(s32 *)(o + 60) / 0x10000) - *(s16 *)(o + 104);
+        dz = (s16)(*(s32 *)(o + 68) / 0x10000) - *(s16 *)(o + 106);
+        dd = s1st_0A6B8(dx * dx + dz * dz);
+        if (dd || d) {
+            *(s16 *)(o + 8) = s1st_0A6F0(dz, dx) + 0x4000;
+            *(s16 *)(o + 6) = 0x4000;
+            t = 2 * d - dd;
+            if (t < 0) t = dd - 2 * d;
+            q = s1st_div(t << 16, dd);
+            q = s1st_div((0x10000 - q) * dd, 0x100);
+            *(s32 *)(o + 28) = q / 2 + n;
+            if (*(s32 *)(o + 28) > (s32)(n * 5)) *(s32 *)(o + 28) = n * 5;
+        }
+    } else {
+        *(s32 *)(o + 28) = n > 0x1FFF ? (s32)n : *(s32 *)(o + 36);
+        *(s16 *)(o + 104) = *(s32 *)(o + 12) / 0x10000;
+        *(s16 *)(o + 106) = *(s32 *)(o + 20) / 0x10000;
+        *(s16 *)(o + 6) = 0x4800;
+        *(s16 *)(o + 8) += 0x800;
+    }
+    s1st_15620();
+    s1st_055BC(*(s32 *)(o + 12), *(s32 *)(o + 16) - 0x140000, *(s32 *)(o + 20));
+    if (*(u32 *)(o + 108) > 0x1FFF) {
+        s1st_15620();
+        s1st_156F0(0xE00, 0xE00, 0xE00);
+        s1st_09B54(*(s16 *)(o + 10));
+        s1st_09ADC((s16)(*(s16 *)(o + 8) + 0x8000));
+        s1st_09A64(*(s16 *)(o + 6));
+        s1st_15740(0x0605D4E0);
+        s1st_15650();
+    }
+    s = 0x10000 - (((u32)o[95] << 8 >> 2) << 8);
+    s1st_156F0(s, 0x10000, s);
+    s1st_09B54(*(s16 *)(o + 10));
+    s1st_09ADC(*(s16 *)(o + 8));
+    s1st_09A64(*(s16 *)(o + 6));
+    s1st_156F0(*(s32 *)(o + 28), *(s32 *)(o + 32), *(s32 *)(o + 36));
+    s1st_15740(0x0605D4E0);
+    s1st_15650();
+    return 0;
 }
