@@ -6,6 +6,9 @@ return address at each watched function's first instruction; the state at the st
 
 OUT_DIR/captures.json: [{pc, args: [r4..r7], pr, frame, state}] (at most --max per function), the states as
 OUT_DIR/f<frame>.state. --auto: the AI flag on the player's units and confirm taps, as emu/lockstep.py.
+--monkey SEED: no AI flag; random input from that seed instead, for the player's side (menus, the map, the free
+look) that --auto play never opens: every 8 frames a direction held (half the time), confirm or cancel tapped
+(28 Oct 2026, for X011's menus).
 --spells, --monster-spells, --statuses, --hp-scale: loadouts as emu/autobattle.py's, so the AI casts spells whose
 handlers a plain battle never reaches (status spells, levels above 1). The changes are made before each frame's
 state is kept, so a captured call runs on the memory it saw.
@@ -30,6 +33,7 @@ def main():
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--max', type=int, default=200)
     ap.add_argument('--spells', default=''); ap.add_argument('--monster-spells', default='')
     ap.add_argument('--statuses', type=int, default=0); ap.add_argument('--hp-scale', type=int, default=1)
+    ap.add_argument('--monkey', type=int, help='random input from this seed (no AI flag)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     watch = [int(x, 16) for x in a.addrs.split(',')]
@@ -50,7 +54,12 @@ def main():
         if msets and any(h.read(r + 0x24, 6)[0::2]):
             s = msets[len(mgiven) % len(msets)]; mgiven[0x80 + i] = s
             h.write(r + 0x24, bytes(b for p in s for b in p))
+    mk, held = random.Random(a.monkey), set()
     for f in range(a.frames):
+        if a.monkey is not None and f % 8 == 0:              # the next input: a direction held or a button tapped
+            k = mk.random()
+            held = ({PAD[mk.choice(('UP', 'DOWN', 'LEFT', 'RIGHT'))]} if k < 0.5 else {PAD['B']} if k < 0.85
+                    else {PAD['A']})
         if a.statuses and f % 300 == 150:
             for r in [CHARS + CHAR_REC * c for c in range(60)] + [MONS + 0xB0 * i for i in range(0x3C)]:
                 if not on_field(h, r) or rnd.randrange(100) >= a.statuses: continue
@@ -71,6 +80,8 @@ def main():
                 h.write(r + 0x84, bytes([max(h.read(r + 0x12, 1)[0], 60)]))
         start = h.state_bytes()
         h.buttons = {PAD['B']} if a.auto and f % 20 in range(10, 13) else set()
+        if a.monkey is not None:
+            h.buttons = held if (PAD['B'] not in held and PAD['A'] not in held) or f % 8 < 3 else set()
         h.run(1)
         n = L.retro_sf3trace_captures(None, 0, 0)
         if not n: continue

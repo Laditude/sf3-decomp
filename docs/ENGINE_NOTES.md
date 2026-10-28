@@ -2481,6 +2481,89 @@ All 107 of S3's X007 functions (0x06054500, file 0x1CA; loaded for the whole bat
   a texture copy's hardware-write order and the debug sheet register's crash on the default grid's garbage arguments;
   export 17 and the map's return exceed the step limit (lockstep runs them).
 
+## The battle menus, X011 (code, from the decomp, 28 Oct 2026; `decomp/s3/x011.c`)
+
+All 53 of S3's X011 functions (0x06068000, file 0x1CD, 27,736 bytes; loaded for the whole battle, X021 has the
+address in the field and X007 reads X011 again after a combat scene's heap) are in `decomp/s3/x011.c`. Exports by
+slot: `SCENE_API.md` 4.3. What the C showed:
+
+- **Who calls it.** X007 (exports 8, 9, 11, 12, 18, 19, 20, 21: the player's turn, the map), X002 (12, the question
+  before the battle is left), battle files (13, the yes/no question, in 33 of them; 19 and 20, a status window, in 6). No caller in S3
+  uses exports 10, 14-17, 22, 23, 25 or 26 directly (X011 reaches them itself). In the field X021 has the same
+  yes/no question at slots 13 and 14 (`SCENE_API.md`); shops, churches, X026 and X027 also call its 15-17 (not
+  compared with X011's).
+- **Data words.** Slots 0-7 and 24 hold addresses, not code: 0 the icon frame image (0x0606D9CA), 1 the level marks
+  (0x0606E2A0), 2 the status icons (0x0606E6D0), 3 the broken mark (0x0606EC18), 4 and 5 the spell and item icon
+  offset tables (0x0606B980, 0x0606BAAC: an icon is `0x002D0000 (+ 0x12A48 for spells) + table[id]`), 6 the status
+  icons' offsets (0x0606B954), 7 the icon buffer (0x0606F1B0), 24 the name plate image (0x0606EBD0). X015 reads 2, 6
+  and 24. The original's code reads the two icon tables through its own literal words (+0x1108, +0x111C), which the
+  translated disc rewrites with word 5 after loading (`MODULES.md`); the C reads words 4 and 5, so a build that moves a
+  table changes the data word only (the literal's address is inside the C's code).
+- **The icon menu** (export 16 on a menu record that export 17 makes): two windows (a label above, the icons'), four
+  icons (up, left, right, down) sliding out from the middle (up and down 6 pixels a frame, left and right 16), the
+  chosen one pulsing (scale 0x10000-0x15000, 0x1000 a frame) and changing colour every 9 frames. The pad: a direction
+  (the repeating word 0x060214B4) picks that icon unless it is empty (a command whose message is 0x22, an empty spell
+  or item entry); confirm (GS +0x104) or cancel (+0x106, -1) slides them back; the description key (+0x10E) shows or
+  hides the description window (spells and items only; GS +0xFE keeps the choice for the next menu, 0 shown). Each
+  change shows the label (the command's message, the spell's name, level marks and MP, the item's name), the
+  description (spells 0x35C + spell, items 0x3A6 + item; the window as wide as the widest of the four) and calls the
+  caller's function with the icon. Sounds: 0x200 a move, 0x201 confirm, cancel or the description key.
+- **The command menu** (export 18): attack, magic, item and special (messages 0x4E-0x51; images 0x0606C1D8),
+  starting on the icon the caller gives; special 1-4 replaces the fourth icon (images 0x0606CA22, 0x300 bytes a row)
+  and its message (0x52-0x55). The first argument (the unit) is unused. The map menu (export 21; messages 0x46-0x49),
+  the item menu (export 11: use, give, equip, drop, 0x56-0x59) and export 10 (0x3E-0x41, images unpacked from
+  0x0606F430, which lies in X011's own variables; no caller) are the same menu with other icons.
+- **The spell menu** (export 8): the unit's four spell slots (record +0x24: spell, level) packed to the front, leaving
+  out spells whose row byte 3 is set; after a spell, its level: the icon held large, arrows on the label window, left
+  and right from the highest learnt level down to 1, the marks blinking, each change showing the level's MP (row byte
+  6 + 4 (level - 1)) and calling the function with (level << 8) + entry. Cancelling the level goes back to the spells.
+  It returns the entry (not the record's slot) and the level. The marks' blink tests the same colour for both of its
+  next periods, so after the first blink it changes every 2 frames (kept).
+- **The item menu** (export 9): the four item words (record +48..+54; bit 14, broken, puts an 8 x 8 mark on the
+  icon's lower right), starting on the first, or on the fourth when the first is empty; with neither, message 0x953 and
+  -1. The description window opens at the caller's y (0: 0xA0). Returns the slot.
+- **The question** (exports 12-14): a yes and a no icon (x 107 and 0xD6, 32 x 24) and a label (x 0xA0, 48 x 16:
+  message 0x77 yes, 0x78 no) at y 212 - 168 pos (export 14 mode 0; 13 is mode 0 with pos, 12 pos 0) or y pos (mode
+  1). Left and right choose; the chosen icon blinks (7 frames) and pulses. Confirm returns the choice (0 yes, 1 no),
+  cancel 1, and -1 when X003 has no sprite command free. Its confirm and cancel read the pad word 0x060214B0, the icon
+  menus 0x060214AE.
+- **The status windows** (export 19 opens one, 20 closes it): side 0 at the top right (x 0x126 - w / 2, y 39) with the
+  land effect window to its left, side 1 at the bottom left (x w / 2 + 10, y 0xC9); 34 high, as wide as the larger of
+  the text (name, and for characters of side 0 the class, "L" and the level) and the gauges (the larger maximum of HP
+  and MP, 0-99, + 87, at least 90), plus 6 + 9 for each status icon. The name plate takes the side's colour (sides 0,
+  7, 8: 0; 9: 2; 6: 3; others 1). A gauge is drawn pixel by pixel: as long as the maximum (99 at most), filled up to
+  the value below 100, the hundreds (0-5) as its colour band with the band below for the empty part; MP (a byte) has
+  the same gauge. The readout gives the real values, and "???" for HP or max HP above 599.
+- **The status icons** (export 22, three at most): Sleep (+0x9E) 1, else the first of Paralysis (+0xA2) 5, Charm
+  (+0xA4) 7, Confuse (+0x9F) 2, Berserk (+0xA8) 9, frozen (+0xA9) 10; then Curse (+0xA6 bit 0) 8, Poison (+0xA3) 6,
+  Silence (+0xA1) 4, Illusion (+0xA0) 3. Resist, Attack and Support/Slow have none.
+- **The land effect window** (exports 25, 26; side 0's status window opens and closes it): 26 x 34, with a task
+  (priority 0x100) that shows "LE" and the battle file's slot 38 (unit, the terrain under it) as a percentage whenever
+  the unit's cell (record +0x7C, +0x7E) changes.
+- **Not used in S3:** export 23 (a test of the status windows on characters 0 and 1, which never returns; a debug
+  print), export 10 (above), 0x06068E78 (a pad word's edges: X021 has a function at the same address, which is what
+  the captures caught there) and 0x0606B78C (an image laid out again).
+- **Testing X011.** Captures from Chris's plain states 4-9 and 15 with random input (`emu/capture.py --monkey`, 8
+  folders): the 41 functions that don't wait on the pad, 7,765 captured calls and the grid (11,701 runs), identical;
+  35 of them were called (the others take stack arguments, which captures don't hold, or aren't used). The menus and
+  the question on a battle frame with the pad changing per frame (`funcdiff --per-frame`, the GS button masks set; 27
+  paths: each command, cancel, right and down, the description key, a spell with its level confirmed and cancelled,
+  items with and without a first item, the map and item menus, export 10, yes, no, back and cancel, exports 12 and
+  13, the test loop), identical, each run to its end (scratch fdend.py); X003 exports 29 and 34 read r4 only. 13
+  mutations caught, each control the same (three only with targeted state: the status list's output cleared, a
+  fourth item with no first). Lockstep, all 53 in C, the 7 states x 4,000 frames with `--freeze-rng`: AI vs AI
+  logic identical on all 7 (state 5 was saved inside the command menu, which stays original there); with random
+  input on the player's side (`--monkey 1` and `2`, the input following the game's frame counter) logic identical on
+  13 of 14, the 14th apart from the play time a save took (GS +4, the V-blank count, one apart). Random input tied to
+  V-blanks instead parted on state 4 with both seeds: there one game frame took 3 V-blanks in the original and 2 in
+  the C (game frame 1368; the C runs 96-100 % of the original's instructions), the C's game frames then started a
+  V-blank earlier, and a cancel tapped in that stretch undid a move in one run and not the other (scratch lsiter.py,
+  lsmon2.py). A build with only the icon pulse in C plus a delay stayed identical there, so the parting needs a frame
+  boundary crossed at the right moment, not any change in speed.
+- **1ST's game-frame counter** 0x06029A18: +1 each game frame (every 2 V-blanks in battle, more when a frame runs
+  long); the V-blank count is 0x060214CC (the play time a save stores, GS +4). The pad words 0x060214B0 and
+  0x060214B4 were seen changing only where a game frame starts (scratch lsmon2.py, state 4).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

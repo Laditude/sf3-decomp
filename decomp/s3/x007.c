@@ -3134,9 +3134,10 @@ leave:
  * -1), GS +0x104 stops it: not on another unit with HP on the front, not on terrain 10, not where the battle file's
  * slot 15 says no (that also marks the reach again from the start, flushes the load queue and reads the model ahead,
  * 0x06059A48); else sound 0x202 and on. Stopped: the object set on the cell's centre, the reach cleared, the unit
- * turned to an event cell next to it, the support partners marked. The command menu (X011 export 18; the attack
- * greyed (3) under GS +0x11D without a target; a special icon: search 98 (an event cell faced; monsters with flag
- * 0x12E; spell 66 instead, 93, under flag 0x144), talk 96 (0x0605C3C4), an event of kind 6 under it 95; else 99):
+ * turned to an event cell next to it, the support partners marked. The command menu (X011 export 18; the cursor
+ * starting on the special icon (3) under GS +0x11D when no target is in reach; a special icon: search 98 (an event
+ * cell faced; monsters with flag 0x12E; spell 66 instead, 93, under flag 0x144), talk 96 (0x0605C3C4), an event of
+ * kind 6 under it 95; else 99):
  * cancel goes back to moving from the start cell; attack (a weapon needed unless class 6 or 38, else 0x955); magic
  * (none: 0x951; X011 export 8 with the reach shown as the cursor moves; the MP cost, 0x952); items (X011 export
  * 11): use (X011 export 9; no effect 0x956, wearable gear of types above 9 0x958, broken 0x957), give (to a force
@@ -3269,7 +3270,7 @@ turn:
         k = 3;
     }
     act[0] = 0;
-    dis = 0;
+    dis = 0;                                     /* the icon the menu starts on */
     if (GS[0x11D] && !(s16)x012_weapon_range((s16)unit, 0, 0, 0x060B6000)) dis = 3;
     k = x011_battle_menu(unit, dis, (s8)k, 0);
     act[0] = k;
