@@ -132,6 +132,7 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06036878: 0,     # X003 export 10 -> 0x0603757C (a free sprite command): no register
              0x06036884: 3,     # X003 export 11 -> 0x0603752C (a command linked into a list): r4-r6
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
+             0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1}
 
