@@ -387,10 +387,13 @@ def overwrite_sets(sheet, replace):
         out[at_tab:at_tab + 4 * (len(scripts) + 1)] = b''.join(struct.pack('>I', o) for o in scripts) + bytes(4)
         out[ft_tab:ft_tab + 4 * (len(st['frame_of']) + 1)] = b''.join(struct.pack('>I', frames[j]) for j in st['frame_of']) + bytes(4)
         entry = bytearray(st['entry']); struct.pack_into('>H', entry, 0, sid); struct.pack_into('>II', entry, 0x10, ft_tab, at_tab)
-        out[e['at']:e['at'] + 0x18] = entry
+        entry[0x0A] = sheet[e['at'] + 0x0A]     # the old set's class-tier filter (packart.tier_filters): a
+        out[e['at']:e['at'] + 0x18] = entry      # sheet may list one character at several tiers, each its own
     out = bytes(out)
     for sid, st in replace.items():
-        if sid not in failed and not spritesets.same(spritesets.cut(out, sid), st):
+        got = spritesets.cut(out, sid)
+        got['entry'] = got['entry'][:0x0A] + st['entry'][0x0A:0x0B] + got['entry'][0x0B:]   # (its filter kept)
+        if sid not in failed and not spritesets.same(got, st):
             raise SystemExit(f'patched sheet: set {sid:#x} differs')
     return out, failed
 

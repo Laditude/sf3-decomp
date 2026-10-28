@@ -148,9 +148,19 @@ def small_map(small, full):
             for f in fs]
 
 
+def tier_filters(disc, t, kind, tier, slot):
+    """(small, full): the class-tier filter byte (entry +0x0A) of the slot's own sets of that kind and tier. X005
+    0x0603D194 registers a character's set only when the byte is 0 or the character's class tier (X002 export
+    37), so a set taking their place keeps it: a host's set of another tier would never register (no sprite)"""
+    name, fmt, rows = t.sprite[kind][0]
+    sets = t.row_sets(name, fmt, rows[slot])
+    return tuple(disc.read(f)[o + 0x0A] if size >= 0x30 else 0 for f, o, size in sets[2 * tier:2 * tier + 2])
+
+
 def build_sets(disc, t, folder, meta, kind, tier, slot):
-    """(small, full) set bytes of the pack's set for a sprite table kind and tier, in its host's shape and
-    registered under the slot, or None when the pack has no such set"""
+    """(small, full) set bytes of the pack's set for a sprite table kind and tier, in its host's shape,
+    registered under the slot with the slot's class-tier filters (tier_filters), or None when the pack has no
+    such set"""
     import json, chpset, chpenc
     stage = charspec.stage_art(meta, TIERS[tier])
     sf = set_folder(folder, stage, SET_OF_KIND[kind]) if stage else None
@@ -172,9 +182,9 @@ def build_sets(disc, t, folder, meta, kind, tier, slot):
         if (w, h) != (e['w'], e['h']): raise SystemExit(f'{sf}/{nm}: {w} x {h}, the host set\'s frames are {e["w"]} x {e["h"]}')
         px.append(p)
     out = []
-    for st, frs in ((small, [px[j] for j in small_map(small, full)]), (full, px)):
+    for st, frs, tf in zip((small, full), ([px[j] for j in small_map(small, full)], px), tier_filters(disc, t, kind, tier, slot)):
         new = bytearray(chpenc.rebuild(st, frs))
-        for en in chpset.entries(bytes(new)): struct.pack_into('>H', new, en['at'], slot)
+        for en in chpset.entries(bytes(new)): struct.pack_into('>H', new, en['at'], slot); new[en['at'] + 0x0A] = tf
         out.append(bytes(new))
     return tuple(out)
 
