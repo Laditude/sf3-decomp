@@ -58,6 +58,7 @@
 #define x002_scene_files    CALLF(0x0602A00C, s32, (s32))        /* export 1: the current scene's files (99: file
                                                                     0xE5 to 0x002D0000) */
 #define x002_item_row_stub  CALLF(0x0602A1EC, u8 *, (s32))      /* export 41: an item's 24-byte row */
+#define x002_spell_row_stub CALLF(0x0602A1D4, u8 *, (s32))      /* export 39: a spell's 20-byte row */
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))       /* export 36: a unit's current stats recomputed */
 #define x002_give_item      CALLF(0x0602A204, s32, (s32, s32))   /* export 43: an item into the first free slot (its
                                                                     slot) */
@@ -113,6 +114,8 @@
 #define x013_partners       CALLF(0x06080024, s32, (s32, s16 *))   /* export 3: a unit's support partners, {id,
                                                                       band} pairs */
 #define x013_friend_level   CALLF(0x06080084, s32, (s32, s32))     /* export 11: two units' friendship level 0-4 */
+#define x013_equip_bonus    CALLF(0x0608003C, s32, (s32, s32))     /* export 5: an attacker's item bonus against a
+                                                                      target */
 
 /* X011 (base 0x06068000) */
 #define x011_item_pick      CALLF(0x0606806C, s32, (s32, s32, s32))   /* export 9: one of a unit's items picked (its
@@ -182,6 +185,7 @@
 #define s1st_10708          CALLF(0x06010708, void, (void))
 #define s1st_task_off       CALLF(0x060150CC, void, (void))
 #define s1st_150F0          CALLF(0x060150F0, void, (void))
+#define s1st_11560          CALLF(0x06011560, void, (void))
 
 /* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
 #define OVL88(k)            (0x06088000 + 12 * (k))
@@ -225,7 +229,6 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define ACTION              ((s16 *)0x0605DC00)    /* the action: +0 kind (0 attack), +6 count, +8 the targets */
 #define SCENE_HOOK(k)       (0x0605E000 + 12 * (k))   /* the battle file's slots */
 #define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
-#define x007_fn_06058804    CALLF(0x06058804, s32, (s32, s16 *, s32, s32))
 
 /* X007's functions not decompiled yet */
 
@@ -239,6 +242,7 @@ void x007_unit_obj_create(u32 id);
 void x007_statics_place(u32 list, s32 id);
 void x007_unit_appear(s32 id);
 void x007_sheets_load(void);
+s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg);
 void x007_map_objects_create(void);
 s32 x007_table_lookup(s32 a, s32 b, const s32 *t);
 
@@ -2500,7 +2504,7 @@ ORIG(0x06058528) s32 x007_ai_turn(s32 unit, s16 *act)
     sub = x007_action_subject(unit, act);
     if (x007_command_kind(act)) {
         s1st_frame_wait(5);
-        x007_fn_06058804(sub, act, 1, 0);
+        x007_target_pick(sub, act, 1, 0);
     }
     return act[0];
 }
@@ -2794,4 +2798,157 @@ ORIG(0x06059D64) void x007_search(s32 unit, s32 x, s32 y)
         }
     }
     if (c != -1) x002_flag_set_stub(c);
+}
+
+/* an action's target picked on the map for a unit (mode bit 0: the AI's, act +8, reached by stepping through the
+ * candidates (as many tries as there are); else the player's with the pad). The candidates (0x06059614; none: for the
+ * player message 0x950 and the map cleared, for the AI 3 frames; -1). A ground marker (export 14) sized by the
+ * spell's area (kinds 1-3: its level row's +5, above 4 taken as 1; else 1) follows the candidate in view. Each step:
+ * X011 export 20 (1) and the last effective-marker freed (after the first), the reach marked again, the units on the
+ * front spun in place (mode 2) and the reach's units and the unit set back (mode 0), the marker moved over the
+ * candidate, the unit turned to it (to the camera for itself; the script 0x0605D558), the candidate's targets marked
+ * (0x06059704, mode 1), an attack's target marked when the weapon has a bonus on it (X013 export 5, marker 0x80), X011
+ * export 19 (candidate, 1), with mode bit 1 its item info (0x0605B2AC, arg). The pad (0x060214AE): GS +0x104 picks
+ * (sound 0x201; kinds above 90 also clean up: units back, the marker brought home and freed, the map cleared), GS
+ * +0x106 cancels (-1; the same, the map object's +108 put back), 0x5000 and 0xA000 step back and on (sound 0x200).
+ * Returns the target, or -1 */
+ORIG(0x06058804) s32 x007_target_pick(s32 unit, s16 *act, s32 mode, s32 arg)
+{
+    s16 cand[74], tl[74], ul[74];
+    u8 *o = x007_unit_obj(unit), *g, *row, *sp, *to;
+    s32 tries = 0, mk = 0, shown = 0, n, size = 1, i, k, t = unit, res, pad;
+    u32 saved = *(u32 *)(MAP_OBJ + 108);
+    n = x007_command_range(unit, act, cand);
+    if (!n) {
+        if (mode & 1)
+            s1st_frame_wait(3);
+        else {
+            x003_say(0x950, 0xA0, 120, 1);
+            x012_range_clear(0x060B9000);
+            x006_export6(0);
+        }
+        return -1;
+    }
+    k = act[0];
+    if (k == 1) {
+        sp = x002_spell_row_stub(act[1]);
+        size = sp[((act[2] - 1) & 3) * 4 + 5];
+    } else if (k == 2) {
+        row = x002_item_row_stub(act[2]);
+        sp = x002_spell_row_stub(row[22]);
+        size = sp[((row[23] - 1) & 3) * 4 + 5];
+    } else if (k == 3) {
+        row = x002_item_row_stub(*(s16 *)(x002_record_stub(unit) + 44 + act[1] * 2));
+        sp = x002_spell_row_stub(row[22]);
+        size = sp[((row[23] - 1) & 3) * 4 + 5];
+    }
+    if (size > 4) size = 1;
+    /* the original passes the size twice; 0x06055558 reads the first two arguments */
+    g = x007_ground_obj_create(o, size);
+    if (g) {
+        *(s32 *)(g + 24) = *(s32 *)(o + 24);
+        *(s32 *)(g + 52) = 0x100000;
+        *(s32 *)(g + 56) = 0x80000;
+        g[98] = 0;
+        g[96] = 1;
+        *(u8 **)(MAP_OBJ + 108) = g;
+    }
+    i = 0;
+    for (;;) {
+        if (shown) {
+            x011_export20(1);
+            if (mk) x007_unit_marker_free(t);
+        }
+        k = x007_command_range(unit, act, tl);
+        x007_units_sprite_mode(ul, x007_units_list(ul), 2);
+        tl[k] = unit;
+        x007_units_sprite_mode(tl, k + 1, 0);
+        t = (u16)cand[i];
+        to = x007_unit_obj(t);
+        if (g) x005_obj_move_to(g, *(s32 *)(to + 12), *(s32 *)(g + 16), *(s32 *)(to + 20));
+        if (t == unit)
+            *(s16 *)(o + 104) = *(s16 *)(X005_CAMERA + 2) + 0x8000;
+        else
+            *(s16 *)(o + 104) = s1st_0A6F0(*(s32 *)(to + 20) - *(s32 *)(o + 20),
+                                           *(s32 *)(to + 12) - *(s32 *)(o + 12));
+        x005_obj_set_script(o, 0x0605D558);
+        if (g) x005_obj_wait_move(g);
+        k = x007_command_targets(unit, t, act, tl);
+        x007_units_sprite_mode(tl, k, 1);
+        mk = 0;
+        if (!act[0] && x013_equip_bonus(unit, t)) {
+            x007_marker_create(t, 0x80);
+            mk = 1;
+        }
+        x011_export19(t, 1);
+        shown = 1;
+        if (mode & 2) x007_item_info(t, arg);
+        for (;;) {
+            s1st_frame_wait(1);
+            s1st_11560();
+            if (mode & 1) {
+                if (tries++ >= n || act[4] == (u16)cand[i]) {
+                    res = (u16)cand[i];
+                    s1st_frame_wait(5);
+                    s1st_sound(0x201);
+                    return res;
+                }
+                if (++i >= n) i = 0;
+                s1st_frame_wait(10);
+                break;
+            }
+            pad = *(s16 *)0x060214AE;
+            if (*(s16 *)(GS + 0x104) & pad) {
+                res = (u16)cand[i];
+                s1st_sound(0x201);
+                if (act[0] <= 90) return res;
+                x011_export20(1);
+                x007_units_sprite_mode(tl, x007_units_list(tl), 0);
+                if (g) {
+                    x005_obj_move_to(g, *(s32 *)(o + 12), *(s32 *)(g + 16), *(s32 *)(o + 20));
+                    for (k = 0; k <= 2; k++) {
+                        *(s32 *)(g + 28) /= 2;
+                        *(s32 *)(g + 32) /= 2;
+                        *(s32 *)(g + 36) /= 2;
+                        s1st_frame_wait(1);
+                    }
+                    x005_obj_wait_move(g);
+                    x005_obj_free(g);
+                }
+                x012_range_clear(0x060B9000);
+                x006_export6(0);
+                return res;
+            }
+            if (*(s16 *)(GS + 0x106) & pad) {
+                s1st_sound(0x201);
+                x011_export20(1);
+                if (mk) x007_unit_marker_free(t);
+                x007_units_sprite_mode(tl, x007_units_list(tl), 0);
+                if (g) {
+                    x005_obj_move_to(g, *(s32 *)(o + 12), *(s32 *)(g + 16), *(s32 *)(o + 20));
+                    for (k = 0; k <= 2; k++) {
+                        *(s32 *)(g + 28) /= 2;
+                        *(s32 *)(g + 32) /= 2;
+                        *(s32 *)(g + 36) /= 2;
+                        s1st_frame_wait(1);
+                    }
+                    x005_obj_wait_move(g);
+                    *(u32 *)(MAP_OBJ + 108) = saved;
+                    x005_obj_free(g);
+                }
+                x012_range_clear(0x060B9000);
+                x006_export6(0);
+                return -1;
+            }
+            if (pad & 0x5000) {
+                if (--i < 0) i = n - 1;
+                break;
+            }
+            if (pad & 0xA000) {
+                if (++i >= n) i = 0;
+                break;
+            }
+        }
+        s1st_sound(0x200);
+    }
 }
