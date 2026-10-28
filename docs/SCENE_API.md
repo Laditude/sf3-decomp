@@ -755,9 +755,9 @@ Church save flow (X1ASPI_C 0x0605E1F8): ask_yes_no(save?) → windows_close_all 
 
 | Module | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
 |---|---|---|---|---|---|---|---|
-| X017 (0x1D3) | 0 (54) | 06088248 | name_entry | `void name_entry(int char_id)` | name-entry screen; X1DREAM calls it for ids 1–57 after 0x99E "name the rest of your companions?" | usage | X1DREAM@0605E608(1) |
-| X017 | 3 (1) | 06088C4C | ? | returns a value | – | guess | X1DREAM@0605EF24 |
-| X017 | 5 / 6 / 7 | 0608A16C / 0608D5C8 / 0608D690 | prompt / face_select / face_draw | used by X032 and X024 | symbols / code | – |
+| X017 (0x1D3) | 0-7 | 06088248… | member list, status pages, portraits | see 4.4 | – | code (decomp) | – |
+| ? | 0 (54) | – | name_entry | `void name_entry(int char_id)` | name-entry screen; X1DREAM calls slot 0 for ids 1–57 after 0x99E "name the rest of your companions?": not X017's slot 0 (the member list), so another module is at 0x06088000 then (X035, file 0x1E0, is a candidate; not checked) | usage | X1DREAM@0605E608(1) |
+| ? | 3 (1) | – | ? | returns a value (X017's slot 3 is unit_pages; the module there not checked) | – | guess | X1DREAM@0605EF24 |
 | X032 (0x1DE) | 9 (16) | 0608A340 | save_game | `s8 save_game(void)` | church save dialog (X017 5, backup RAM write); result in r0 (signed byte) | usage / code | X1ASPI_C@0605E244 |
 | X032 | 10, 11, 17, 24 (1 each) | 0608A55C… | save/load helpers | X1DREAM only | guess | X1DREAM@0605EF0E(1) |
 | X039 (0x1E1) | 0 (8) | 060C0140 | voice_start | `int voice_start(int file_id, int start)` | waits for loads, opens a PCM voice stream (VOICEEG.DAT 0x1C0: clips at sectors 0, 39, 82, 111, 198) and starts it at sector *start*; −1 if one is already running. Not a movie player (movies: X009, X049; ENGINE_NOTES.md) | code | X1EPILOG@0605E68A(0x1C0,39) |
@@ -1145,6 +1145,23 @@ has the same yes/no question at slots 13 and 14 (X022's ask_yes_no, the churches
 | 25 | 0606B8B4 | land_open | `int land_open(int unit, int x, int y)` | The land effect window (26 x 34) and its task. Returns the task's | code (decomp) | — |
 | 26 | 0606B928 | land_close | `void land_close(void)` | Closes it and removes the task | code (decomp) | — |
 | 27 | 06059950 | unit_terrain | `int unit_terrain(int unit)` | The terrain under a unit (attribute map 0x060B6000, low nibble); 0 for -1 | code (decomp) | — |
+
+#### 4.4 X017, the member list and status pages (0x06088000, file 0x1D3; X014, X018, X032, X035 share the address)
+
+All of X017's slots, from the decomp (`decomp/s3/x017.c`, 28 Oct 2026; behaviour in ENGINE_NOTES "The member list and
+status pages, X017"). X008 (the field menu) and X007 (the battle map menu, the free-look cursor) call 0, 1 and 3;
+X008 also 5.
+
+| slot | X017 target | name | C prototype | meaning | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 06088248 | member_list | `int member_list(int unit)` | The member list (gold, worn items, spells, items, portrait; three list pages) starting on unit. Returns the member confirmed, -1 cancelled or unit not listed, 0 when a window can't be made | code (decomp) | X007 0x060594CC (Member), X008 return 0x060556C0 |
+| 1 | 0608AA88 | status_page | `int status_page(int unit)` | A member's status pages (statuses and stats, spells, class and items, friendship); 8 / 0x80 show the member before / after. Returns 1 confirmed, -1 cancelled or no window, 0 | code (decomp) | X007 0x060594CC, X008 return 0x060556CC |
+| 2 | 06088850 | unit_view | `int unit_view(int unit)` | Any unit's summary (a monster too; "BOSS"). Returns 1 confirmed, -1 cancelled or no window | code (decomp) | — |
+| 3 | 06088C4C | unit_pages | `int unit_pages(int unit)` | The summary, then for a character of the force the status pages, until the summary is cancelled. Returns 0 | code (decomp) | X007 0x06058EB8 (free look) |
+| 4 | 060881A8 | test | `void test(void)` | Character 0's summary forever | code (decomp) | no caller |
+| 5 | 0608A16C | marks | `int marks(Win w, Spr *rec, int n, int x, int y, int mode)` | Four 16 x 8 marks 17 apart in four sprite records, the first n filled (mode 0 show, 1 again). Returns 0 | code (decomp) | X008 return 0x06059202 |
+| 6 | 0608D5C8 | face_clear | `int face_clear(void)` | The portrait buffer (0x060BA000) filled with 0x9000. Returns 0 | code (decomp) | X024 (churches) |
+| 7 | 0608D690 | face_draw | `int face_draw(Win w, Spr *rec, int face, int x, int y, int mode)` | A 64 x 64 portrait: face 0-59 a character's (by tier), 0x80 \| n FACE64M slot n; mode 0 makes the sprite, 1 reuses it. Returns 0, -1 for another mode | code (decomp) | X024 (churches) |
 
 ### 5. Notes for the SDK
 

@@ -19,7 +19,8 @@ there: a module partly overwritten keeps the other bytes), and the whole module 
 --auto: characters on the battlefield get the AI flag every 30 frames and confirm is tapped every 20 (as
 emu/autobattle.py), so battles play themselves. --monkey SEED: no AI flag but the same random input in both runs (as
 emu/capture.py: a direction held, confirm or cancel tapped), for the player's side (menus, the map) that --auto never
-opens (28 Oct 2026). The input follows the game's frame counter (every 4 game frames a new choice, a tap held for 2),
+opens (28 Oct 2026). The input follows the game's frame counter (every 4 game frames a new choice, a tap held for 2;
+where the counter stops for 8 V-blanks, as in a town's menus, one game frame every 2 V-blanks),
 not the emulator's frames: code that takes another number of cycles can end a game frame on another V-blank (one of
 X011's took 3 V-blanks in the original and 2 in the C), and input tied to V-blanks then meets the game at another
 point. Whether the decompiled functions ran at all: emu/capture.py.
@@ -81,7 +82,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     h.load_state(blob)
     seed = h.read(RNG_SEED, 4)
     import random
-    mk, held, block, g, raw = random.Random(monkey), set(), -1, 0, h.r32(GAME_FRAME)
+    mk, held, block, g, raw, stall = random.Random(monkey), set(), -1, 0, h.r32(GAME_FRAME), 0
     left = install(h, base, module, orig) if module != orig else []
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
@@ -89,6 +90,10 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
         if monkey is not None:
             d, raw = (h.r32(GAME_FRAME) - raw) & 0xFFFFFFFF, h.r32(GAME_FRAME)
             g += d if d <= 8 else 1              # game frames so far (a reset of the counter counts as one)
+            # a screen waiting on the pad without the counter (a town's menus): after 8 V-blanks with no game
+            # frame, one every 2 V-blanks, so the input goes on there too (28 Oct 2026)
+            stall = 0 if d else stall + 1
+            if stall >= 8 and stall % 2 == 0: g += 1
             while block < g // 4:                # the same sequence at the same game frames: a generator per run
                 block += 1
                 k = mk.random()
