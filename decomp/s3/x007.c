@@ -2684,3 +2684,114 @@ stand:
     x005_export26();
     return 1;
 }
+
+/* a unit searches the cell (x, y). No event there (event map kind 3; the event 0x06059CE8 by the cell's id facing the
+ * unit's +0x80): message 0x979. An event whose +8 is a function (0x06xxxxxx) is called with the unit, or a message
+ * (0x03xxxxxx) said, when its condition (+4, 0x06057248) holds (else 0x979). The rest need the condition (else 0x977):
+ * one of kind 1 (+8 bits 16-19) a character can't open (an object of kind 19 shakes, 0x978); the others open (kind
+ * 19: 0x060553F4) and hold gold (0x02xxxxxx: sound 0x108, 0x97A, GS +12 kept within 0-999999) or an item (0x971; a
+ * free slot: sound 0x108, 0x973; a full bag: one picked to drop as 0x0605BF1C does, or the item left (kind 19 closed
+ * again, 0x06055390; 0x976) with no flag set); the condition's flag (not -1) is then set */
+ORIG(0x06059D64) void x007_search(s32 unit, s32 x, s32 y)
+{
+    u8 *r = x002_record_stub(unit), *e;
+    s32 v = EVENT_MAP[y * 64 + x], c, w, it, n, i, k, bk, w2;
+    if (v >> 4 != 3 || !(e = x007_event_find(3, v & 15, *(s16 *)(r + 0x80)))) {
+        x003_say(0x979, 0xA0, 0x90, 1);
+        return;
+    }
+    c = *(s16 *)(e + 4);
+    w = *(u32 *)(e + 8) & 0xFFF00000;
+    if (w == 0x06000000) {
+        if (!x007_condition(c)) {
+            x003_say(0x979, 0xA0, 0x90, 1);
+            return;
+        }
+        ((void (*)(s32))*(u32 *)(e + 8))(unit);
+        return;
+    }
+    if (w == 0x03000000) {
+        if (!x007_condition(c)) {
+            x003_say(0x979, 0xA0, 0x90, 1);
+            return;
+        }
+        x003_say((u16)*(u32 *)(e + 8), 0xA0, 0x90, 1);
+        return;
+    }
+    if (!x007_condition(c)) {
+        x003_say(0x977, 0xA0, 0x90, 1);
+        return;
+    }
+    if ((*(u32 *)(e + 8) & 0xF0000) == 0x10000 && unit <= 59) {
+        if ((*(s16 *)e & 0xFFF) == 19) x007_object_shake(v & 15);
+        x003_msg_arg_set(unit, 1);
+        x003_say(0x978, 0xA0, 0x90, 1);
+        return;
+    }
+    if ((*(s16 *)e & 0xFFF) == 19) x007_object_close(v & 15);
+    it = *(u32 *)(e + 8) & 0xFFFF;
+    if ((*(u32 *)(e + 8) & 0xFFF00000) == 0x02000000) {
+        s1st_sound(0x108);
+        x003_msg_arg_set(unit, 1);
+        x003_msg_arg_set(*(u32 *)(e + 8) & 0xFFFF, 5);
+        x003_say(0x97A, 0xA0, 0x90, 1);
+        *(s32 *)(GS + 12) += *(u32 *)(e + 8) & 0xFFFF;
+        if (*(s32 *)(GS + 12) < 0) *(s32 *)(GS + 12) = 0;
+        if (*(s32 *)(GS + 12) > 999999) *(s32 *)(GS + 12) = 999999;
+    } else {
+        x003_msg_arg_set(unit, 1);
+        x003_msg_arg_set(it, 2);
+        x003_say(0x971, 0xA0, 0x90, 1);
+        for (n = 0, i = 0; i <= 3; i++)
+            if (*(s16 *)(r + 48 + i * 2)) n++;
+        if (n != 4) {
+            s1st_sound(0x108);
+            x003_msg_arg_set(unit, 1);
+            x003_msg_arg_set(it, 2);
+            x003_say(0x973, 0xA0, 0x90, 1);
+            x002_give_item(unit, it);
+        } else {
+            x003_say(0x972, 0xA0, 0x80, 1);
+            for (;;) {
+                x003_msg_arg_set(it, 2);
+                x003_msg_arg_set(unit, 1);
+                x003_say(0x974, 0xA0, 0x80, 1);
+                k = x011_item_pick(unit, 0, 0);
+                if (k == -1) {
+                    x003_close_all();
+                    x003_msg_arg_set(it, 2);
+                    w2 = x003_msg_width(0x97B);
+                    x003_msg_arg_set(it, 2);
+                    /* passed (0x97B, 0xA0, 0xA2, w2, 12, 0, -2) */
+                    (void)w2;
+                    if (x007_ask(0x97B) == 1) continue;
+                    if ((*(s16 *)e & 0xFFF) == 19) x007_object_open(v & 15);
+                    x003_msg_arg_set(it, 2);
+                    x003_say(0x976, 0xA0, 0x98, 1);
+                    return;
+                }
+                bk = *(s16 *)(x002_record_stub(unit) + 48 + k * 2);
+                x003_close_all();
+                if ((x002_item_row_stub(bk & 0x1FF)[3] & 32) && !*(u16 *)x002_item_row_stub(bk & 0x1FF)) {
+                    x003_msg_arg_set(bk & 0x1FF, 2);
+                    x003_say(0x960, 0xA0, 0x80, 1);
+                    continue;
+                }
+                x003_msg_arg_set(bk, 2);
+                w2 = x003_msg_width(0x961);
+                x003_msg_arg_set(bk, 2);
+                if (x007_ask(0x961) == 1) continue;
+                x002_deal_add(bk);
+                x002_item_remove(unit, k);
+                s1st_sound(0x108);
+                x003_msg_arg_set(unit, 1);
+                x003_msg_arg_set(bk, 2);
+                x003_msg_arg_set(it, 2);
+                x003_say(0x975, 0xA0, 0x90, 1);
+                x002_give_item(unit, it);
+                break;
+            }
+        }
+    }
+    if (c != -1) x002_flag_set_stub(c);
+}
