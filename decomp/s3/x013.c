@@ -2554,11 +2554,12 @@ ORIG(0x060860EC) void x013_friend_gain(s32 *out)
     *out = -1;
 }
 
-/* export 4: a unit's turn starts: HP and MP regeneration, poison; its statuses counted toward 0 (0x06080EAC, each
- * with its wear-off message and recovery row): +0x9B, +0x9C (messages 0x906, 0x907, row 0), +0x9D either way (0x908
- * down from above, row 0; 0x909 up from below, row 1), +0x9E (0x90A; message 0x91A while still asleep), +0x9F, +0xA0,
- * +0xA1, +0xA4, +0xA8, +0xA9 (0x90B-0x90D, 0x910, 0x914, 0x915, row 1); then its stats recomputed */
-ORIG(0x06080F20) void x013_turn_start(s32 unit)
+/* export 4: a unit's turn ends (X007 calls it after the unit's action): HP and MP regeneration, poison; its statuses
+ * counted toward 0 (0x06080EAC, each with its wear-off message and recovery row): +0x9B, +0x9C (messages 0x906, 0x907,
+ * row 0), +0x9D either way (0x908 down from above, row 0; 0x909 up from below, row 1), +0x9E (0x90A; message 0x91A
+ * while still asleep), +0x9F, +0xA0, +0xA1, +0xA4, +0xA8, +0xA9 (0x90B-0x90D, 0x910, 0x914, 0x915, row 1); then its
+ * stats recomputed */
+ORIG(0x06080F20) void x013_turn_end(s32 unit)
 {
     u8 *r = s3_unit_record(unit);
     s8 v;

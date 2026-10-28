@@ -1209,7 +1209,7 @@ ORIG(0x0602D1A8) s32 x002_opening_task(void)
     return CALLF(0x06005544, s32, (u32, u32))(0x060303E0, *(u32 *)0x06023A18 + 0xA0000);
 }
 
-#define s1st_gfs_reset   CALLF(0x06010BA8, void, (void))
+#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))   /* the frame callbacks (0x06024340, 20) cleared */
 #define s1st_task_off    CALLF(0x060150CC, void, (void))
 #define s1st_fade_black  CALLF(0x0601423C, void, (s32, s32))   /* (mask, frames) */
 #define s1st_fade_in     CALLF(0x06014260, void, (s32, s32))
@@ -1227,7 +1227,7 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
 {
     u8 keep[0x120];
     u8 *row = SCENE_ROW;
-    s1st_gfs_reset();
+    s1st_callbacks_reset();
     s1st_task_off();
     CALLF(0x060150F0, void, (void))();
     s1st_queue_load(0x1CC, 0x06037000);
@@ -1491,7 +1491,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     s1st_queue_load(0x1E1, 0x060C0100);
     s1st_load_file(x002_chapter_file(), 0x002E0000);
     s1st_fade_black(115, 1);
-    s1st_gfs_reset();
+    s1st_callbacks_reset();
     s1st_wait_frames(1);
     CALLF(X003(1), void, (void))();
     CALLF(X003(0), void, (s32))(0);
@@ -1516,7 +1516,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_fade_black(115, 1);
     }
     CALLF(X032(17), void, (s32))(9);
-    s1st_gfs_reset();
+    s1st_callbacks_reset();
     s1st_wait_frames(1);
     CALLF(0x06011718, void, (void))();
     for (;;) {
@@ -1545,7 +1545,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             s1st_sound(12);
             s1st_sound_pump();
             s1st_fade_wait();
-            s1st_gfs_reset();
+            s1st_callbacks_reset();
             CALLF(0x06009D0C, void, (s32, s32))(5, 0);
             CALLF(X003(0), void, (s32))(0);
             s1st_wait_frames(1);
@@ -1569,7 +1569,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         x002_scene_files(0);
         s1st_fade_wait();
         s1st_task_off();
-        s1st_gfs_reset();
+        s1st_callbacks_reset();
         GS[0x103] = *(s16 *)(row + 12);
         x002_area(*(s16 *)(GS + 16), x002_flag_stub(0x109));
         x002_front_row();
