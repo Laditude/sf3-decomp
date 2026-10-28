@@ -38,6 +38,9 @@
 #define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x002_flag_stub      CALLF(0x0602A090, s32, (u32))          /* export 12: an event flag */
 #define x002_flag_set_stub  CALLF(0x0602A09C, s32, (u32))        /* export 13 */
+#define x002_can_equip      CALLF(0x0602A1F8, s32, (s32, s32))   /* export 42: 0 when the unit may equip the kind */
+#define x002_equip          CALLF(0x0602A21C, s32, (s32, s32))   /* export 45: the item in a slot put on */
+#define x002_equip_slot     CALLF(0x0602A318, s32, (s32))        /* export 66: 0 weapon, 1 accessory, -1 not worn */
 #define x002_flag_clear_stub CALLF(0x0602A0A8, s32, (u32))       /* export 14 */
 #define x002_members_stub   CALLF(0x0602A0F0, s32, (s32, s16 *)) /* export 20: characters of a kind (3 in the group
                                                                     and in battle), -1 ended */
@@ -60,6 +63,7 @@
 #define x003_export0        CALLF(0x06036800, s32, (s32))
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
 #define x003_msg_width      CALLF(0x0603695C, s32, (u32))          /* export 29: a message's width as laid out */
+#define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */
 #define x003_cmd_link       CALLF(0x06036884, void, (s32, u8 *, s32))   /* export 11: (list, command, priority) */
 #define x003_number         CALLF(0x060368E4, s32, (s32, s32, s32, s32, s32))   /* export 19: (value, digits,
                                                                                     window, x, y) */
@@ -69,6 +73,7 @@
                                                                                     out, attr) */
 #define x012_item_targets   CALLF(0x060700E4, s32, (s32, s32, s16 *, u32))   /* export 19: (unit, item, out, attr) */
 #define x012_is_boss        CALLF(0x060702AC, s32, (s32))          /* export 57 */
+#define x012_range_clear    CALLF(0x0607000C, s32, (u32))          /* export 1: every cell of a range map 0xFF */
 #define x012_weapon_range   CALLF(0x0607009C, s32, (s32, s16 *, u32, u32))   /* export 13: (unit, list, range,
                                                                                     attr) */
 #define x012_spell_range    CALLF(0x060700A8, s32, (s32, s32, s32, s16 *, u32, u32))   /* export 14: (unit, spell,
@@ -145,6 +150,14 @@ static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
     return r4;
 }
 
+/* 1ST 0x06020DFC: v >> 8 (arithmetic), the same libgcc shift chain entered for 8 places */
+static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
+{
+    register s32 r4 __asm__("r4") = v;
+    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
+    return r4;
+}
+
 /* a world coordinate (16.16) to its cell (32 units), rounding toward 0 */
 #define CELL_OF(v) s1st_asr21((v) < 0 ? (v) + 0x1FFFFF : (v))
 
@@ -160,6 +173,8 @@ static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
 #define EVENT_MAP           ((const u8 *)0x060B8000)   /* 64 x 64 cells: high nibble the kind, low nibble an id */
 #define UNITS_N             (*(s32 *)0x0605DBB0)   /* the units listed in 0x0605DB14 (signed) */
 #define UNITS               ((s16 *)0x0605DB14)
+#define MENU_UNIT           (*(s32 *)0x0605DB10)   /* the unit whose menu is open */
+#define MENU_KIND           (*(s32 *)0x0605DB0C)   /* its menu: 0 weapons, 1 spells, 2 items */
 #define MAP_OBJ             (*(u8 **)0x0605DC8C)   /* the object of code 0x4000 export 17 makes (+108 itself) */
 #define ACTION              ((s16 *)0x0605DC00)    /* the action: +0 kind (0 attack), +6 count, +8 the targets */
 #define SCENE_HOOK(k)       (0x0605E000 + 12 * (k))   /* the battle file's slots */
@@ -1600,4 +1615,79 @@ ORIG(0x060594CC) s32 x007_map_menu(void)
             return r ? 999 : -1;
         }
     }
+}
+
+/* an item kind put on from a unit's slot, asked first: not when the unit can't equip it (X002 export 42), nor when
+ * what it wears in that place (export 66; +44 2 k) has row flag 1 or 8 (+3; 1 cursed); the question 0x96C (a no: 0),
+ * then X002 export 45; a cursed one (flag 1) also plays sound 0x104, sets the record's +0xA6 and says 0x96D.
+ * Returns 1 when it was put on, else 0 */
+ORIG(0x0605C194) s32 x007_item_equip(s32 unit, s32 kind, s32 slot)
+{
+    s32 it = kind & 0x1FF, k, cur, w;
+    k = x002_equip_slot(it);
+    cur = *(s16 *)(x002_record_stub(unit) + 44 + k * 2) & 0x1FF;
+    if (x002_can_equip(unit, it)) return 0;
+    if (x002_item_row_stub(cur)[3] & 1) return 0;
+    if (x002_item_row_stub(cur)[3] & 8) return 0;
+    x003_msg_arg_set(unit, 1);
+    x003_msg_arg_set(it, 2);
+    w = x003_msg_width(0x96C);
+    x003_msg_arg_set(unit, 1);
+    x003_msg_arg_set(it, 2);
+    x003_msg_arg_set(unit, 1);
+    x003_msg_arg_set(it, 2);
+    /* the original passes (0x96C, 0xA0, 0x98, w, 16, 0, 0): 0x0605B648 reads only the first */
+    (void)w;
+    if (x007_ask(0x96C) == 1) return 0;
+    x002_equip(unit, slot);
+    if (!(x002_item_row_stub(it)[3] & 1)) return 1;
+    s1st_sound(0x104);
+    x002_record_stub(unit)[0xA6] = 1;
+    x003_style_reset();
+    x003_msg_arg_set(unit, 1);
+    x003_say(0x96D, 0xA0, 0x98, 1);
+    return 1;
+}
+
+/* the reach of an entry k of the open menu (0x0605DB0C) of the unit 0x0605DB10 marked (X012 into 0x060B9000) and
+ * shown (X006 export 6 (1)): k & 3 the slot, k >> 8 a spell's level (0: the slot's own, +0x25). Spells (1): the
+ * spell's (+0x24; export 14). Items (2; +48): the item's spell's (export 15) when it has one (+22), isn't bit 14, and
+ * the unit may equip it or its type (+2) is 9 or less. Weapons (0): export 13 with the weapon worn (+44) for the
+ * while, when the unit may equip it. Otherwise the map cleared (export 1). k = -1: cleared, X006 export 6 (0) */
+ORIG(0x060570E4) void x007_entry_reach(s32 k)
+{
+    u8 *r = x002_record_stub(MENU_UNIT);
+    s32 lvl, slot, it, shown = 0;
+    s16 *p, old;
+    if (k == -1) {
+        x012_range_clear(0x060B9000);
+        x006_export6(0);
+        return;
+    }
+    lvl = s1st_asr8(k);
+    slot = k & 3;
+    if (MENU_KIND == 1) {
+        if (!lvl) lvl = r[0x25 + slot * 2];
+        x012_spell_range((s16)MENU_UNIT, r[0x24 + slot * 2], (s16)lvl, 0, 0x060B9000, 0x060B6000);
+        shown = 1;
+    } else if (MENU_KIND == 2) {
+        it = *(s16 *)(r + 48 + slot * 2);
+        if (x002_item_row_stub(it)[22]
+                && !(x002_can_equip(MENU_UNIT, it) && x002_item_row_stub(it)[2] > 9) && !(it & 0x4000)) {
+            x012_item_range((s16)MENU_UNIT, (s16)it, 0, 0x060B9000, 0x060B6000);
+            shown = 1;
+        }
+    } else if (MENU_KIND == 0) {
+        p = (s16 *)(r + 44);
+        old = *p;
+        it = *(s16 *)(r + 48 + slot * 2);
+        if (!x002_can_equip(MENU_UNIT, it)) {
+            *p = it;
+            x012_weapon_range((s16)MENU_UNIT, 0, 0x060B9000, 0x060B6000);
+            *p = old;
+            shown = 1;
+        }
+    }
+    if (!shown) x012_range_clear(0x060B9000);
+    x006_export6(1);
 }
