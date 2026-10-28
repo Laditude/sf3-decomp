@@ -1,0 +1,822 @@
+/* X007 (S3 V1.001, base 0x06054500, file 0x1CA, 37,696 bytes): the battle module, loaded for the whole battle (X008,
+ * the field module, takes its place outside battles): the battle's main loop (export 0), unit objects and their sprite
+ * sheets, turns, map objects and HUD faces. 28 export slots (0x06054500 + 12 k; slot 19 empty). Exports by slot:
+ * docs/SCENE_API.md "4.2 Battle scenes". Functions not in this file are still the original machine code
+ * (tools/decomp/hybrid.py).
+ *
+ * Exports return what the original leaves in r0 where a caller could read it (battle scenes call them; see X002's
+ * note). */
+#include "sf3.h"
+
+/* X005 (objects, base 0x0603C900) through its stubs */
+#define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
+#define x005_obj_set_pos    CALLF(0x0603C924, s32, (u8 *, s32, s32, s32))   /* export 3 */
+#define x005_obj_set_script CALLF(0x0603C93C, s32, (u8 *, u32))    /* export 5 */
+#define x005_obj_move_to    CALLF(0x0603C930, s32, (u8 *, s32, s32, s32))   /* export 4: non-blocking */
+#define x005_obj_wait_move  CALLF(0x0603C9F0, s32, (u8 *))         /* export 20: until it is there */
+#define x005_obj_set_anim   CALLF(0x0603C948, s32, (u8 *, s32))    /* export 6 */
+#define x005_obj_set_sprite CALLF(0x0603C954, s32, (u8 *, s32))    /* export 7: -1 rebinds the current sprite */
+#define x005_sheet_register CALLF(0x0603C96C, s32, (u32))          /* export 9: a sprite sheet's directory */
+#define x005_obj_alloc      CALLF(0x0603C984, u8 *, (void))        /* export 11 */
+#define x005_obj_free       CALLF(0x0603C990, s32, (u8 *))         /* export 12 */
+#define x005_obj_stop       CALLF(0x0603CA08, s32, (u8 *))         /* export 22 */
+#define X005_POOL           (*(u8 **)0x0603CA44)                   /* the object pool: 80 objects of 0x74 bytes */
+#define x005_monster_sheet  CALLF(0x0603CAD4, s32, (s32))          /* export 39: a monster's sprite row (in X007's
+                                                                      table 0x0605CCE0) */
+
+/* X002 */
+#define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
+#define x002_flag_stub      CALLF(0x0602A090, s32, (u32))          /* export 12: an event flag */
+#define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))         /* export 37: 2 above class 71, 1 above 31 */
+#define x002_nibble_stub    CALLF(0x0602A0FC, u32, (u32))          /* export 21: a 4-bit field (a character's force at
+                                                                      4 x id) */
+#define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +0x101 the front */
+
+/* X003 (text and windows, base 0x06036800) */
+#define x003_window_close_se CALLF(0x06036830, void, (void *))     /* export 4: a window closed, with its sound */
+#define x003_say            CALLF(0x060368A8, void, (s32, s32, s32, s32))   /* export 14: a message (id, x, y, flags) */
+#define x003_close_all      CALLF(0x060369D4, void, (void))        /* export 39: the open message windows closed */
+#define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23: a message argument (value, kind) */
+
+/* X013 (battle results, base 0x06080000) */
+#define x013_partners       CALLF(0x06080024, s32, (s32, s16 *))   /* export 3: a unit's support partners, {id,
+                                                                      band} pairs */
+#define x013_friend_level   CALLF(0x06080084, s32, (s32, s32))     /* export 11: two units' friendship level 0-4 */
+
+/* X011 (base 0x06068000) */
+#define x011_answer         CALLF(0x06068090, s32, (void))         /* export 12: the answer to the question shown (X002
+                                                                      asks one the same way) */
+
+/* 1ST */
+#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
+#define s1st_task_remove    CALLF(0x06010D14, s32, (void *))       /* a task removed by its function */
+#define s1st_text_free      CALLF(0x060139F8, s32, (u32))          /* a text handle freed */
+#define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
+#define s1st_debug_value    CALLF(0x0601431C, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
+#define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
+                                                                              offset, size) */
+#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* a random 16-bit value */
+#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
+#define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned */
+#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (texts, gouraud tables) */
+#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, s32, s32))
+#define s1st_15174          CALLF(0x06015174, s32, (s32, u32, u32, s32))   /* (17, list, function, 1) */
+#define s1st_152A0          CALLF(0x060152A0, s32, (s32, u32, s32))        /* (34, list, 0) */
+/* 1ST's 3D helpers around a polygon list's draw (roles to come) */
+#define s1st_15620          CALLF(0x06015620, s32, (void))
+#define s1st_055BC          CALLF(0x060055BC, s32, (s32, s32, s32))
+#define s1st_156F0          CALLF(0x060156F0, s32, (s32, s32, s32))
+#define s1st_09B54          CALLF(0x06009B54, s32, (s32))
+#define s1st_09ADC          CALLF(0x06009ADC, s32, (s32))
+#define s1st_09A64          CALLF(0x06009A64, s32, (s32))
+#define s1st_170DC          CALLF(0x060170DC, s32, (u32))
+#define s1st_15650          CALLF(0x06015650, s32, (void))
+#define TEX_TABLE           (*(u16 **)0x06021924)  /* 1ST's texture entries: 4 words each */
+#define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
+#define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
+#define DEBUG_MODE          MEM8(0x06023A1E)
+
+/* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
+#define OVL88(k)            (0x06088000 + 12 * (k))
+
+/* 1ST 0x06020DDE: v >> 21 (arithmetic), the libgcc shift the original calls for it (r4 in, r4 out; it touches only
+ * r4 and T), called the same way so that the calls match */
+static inline __attribute__((always_inline)) s32 s1st_asr21(s32 v)
+{
+    register s32 r4 __asm__("r4") = v;
+    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DDE) : "pr", "t");
+    return r4;
+}
+
+/* a world coordinate (16.16) to its cell (32 units), rounding toward 0 */
+#define CELL_OF(v) s1st_asr21((v) < 0 ? (v) + 0x1FFFFF : (v))
+
+/* X007's own data and exports through their stubs */
+#define UNIT_OBJ            ((u8 **)0x0605DCD0)    /* a unit's object by id (192: characters 0-59, the map's objects
+                                                      60-90, monsters from 128) */
+#define SHEETS_CHAR         ((u32 *)0x0605D840)    /* the characters' sprite sheets (60) */
+#define SHEETS_OTHER        ((u32 *)0x0605D930)    /* the other sprite sheets (16) */
+#define TEXT_HANDLES        ((u32 *)0x0605DCC0)    /* 4 text handles */
+#define OBJECTS             ((u8 **)0x0605DBC0)    /* the map objects by number (export 21 spawns them) */
+#define x007_unit_obj_stub  CALLF(0x0605450C, u8 *, (s32))         /* export 1 */
+
+/* X007's functions not decompiled yet */
+#define x007_object_spawn   CALLF(0x060563DC, s32, (s32))          /* export 21 */
+#define x007_unit_obj_create CALLF(0x06054E44, s32, (s32))
+#define x007_statics_place  CALLF(0x0605B67C, s32, (u32, s32))     /* export 2 */
+#define x007_units_fade     CALLF(0x06058764, s32, (const s16 *, s32, s32))
+
+/* ---- small helpers ---------------------------------------------------------------------------------------------- */
+
+/* nothing (called from the main loop and 0x06057418) */
+__attribute__((noipa)) ORIG(0x0605510C) void x007_nothing(void)
+{
+}
+
+__attribute__((noipa)) ORIG(0x06055110) s32 x007_zero(void)
+{
+    return 0;
+}
+
+__attribute__((noipa)) ORIG(0x06055464) void x007_nothing2(void)
+{
+}
+
+/* export 13: 0 */
+__attribute__((noipa)) ORIG(0x0605B0D4) s32 x007_export13(void)
+{
+    return 0;
+}
+
+/* ---- unit objects (0x0605DCD0) ---------------------------------------------------------------------------------- */
+
+/* export 1: a unit's object (ids up to 191), else 0 */
+ORIG(0x0605B9F4) u8 *x007_unit_obj(u32 id)
+{
+    return id <= 0xBF ? UNIT_OBJ[id] : 0;
+}
+
+/* export 5: the address of a unit's object entry */
+ORIG(0x0605B9C8) u8 **x007_unit_obj_slot(s32 id)
+{
+    return &UNIT_OBJ[id];
+}
+
+/* export 4: a free id for a map object: one past the highest of 61-90 in use (61 when none), -1 when 90 is */
+ORIG(0x0605B998) s32 x007_object_id_alloc(void)
+{
+    s32 last = 60, i;
+    for (i = 61; i <= 90; i++)
+        if (UNIT_OBJ[i]) last = i;
+    last++;
+    return last == 91 ? -1 : last;
+}
+
+/* every unit's object entry cleared */
+ORIG(0x0605B9D8) void x007_unit_obj_clear(void)
+{
+    s1st_clear_words((u32)UNIT_OBJ, 0xC0);
+}
+
+/* export 18: a character's (0-59) or monster's (128-187) object freed (X005 export 12) and its entry cleared */
+ORIG(0x06055070) void x007_unit_obj_free(u32 id)
+{
+    u8 **p = 0;
+    if (id <= 59) p = &UNIT_OBJ[id];
+    if (id - 128 <= 59) p = &UNIT_OBJ[id];
+    if (p && *p) {
+        x005_obj_free(*p);
+        *p = 0;
+    }
+}
+
+/* export 26: a character's or monster's object replaced: the one there freed and obj put in its place (nothing when
+ * the entry is empty) */
+ORIG(0x060550BC) void x007_unit_obj_replace(u32 id, u8 *obj)
+{
+    u8 **p = 0;
+    if (id <= 59) p = &UNIT_OBJ[id];
+    if (id - 128 <= 59) p = &UNIT_OBJ[id];
+    if (p && *p) {
+        x005_obj_free(*p);
+        *p = obj;
+    }
+}
+
+/* ---- sprite sheets ---------------------------------------------------------------------------------------------- */
+
+/* the sheet at 0x002E8000 registered and a unit's object rebound to its sprite */
+ORIG(0x06054D80) s32 x007_unit_sprite_reload(s32 id)
+{
+    x005_sheet_register(0x002E8000);
+    return x005_obj_set_sprite(x007_unit_obj(id), -1);
+}
+
+/* export 24: every sprite sheet registered again: the characters' (0x0605D840) and the others (0x0605D930) that are
+ * loaded, then the scene's (0x00210000) */
+ORIG(0x06054DB4) s32 x007_sheets_register(void)
+{
+    s32 i;
+    for (i = 0; i <= 59; i++)
+        if (SHEETS_CHAR[i]) x005_sheet_register(SHEETS_CHAR[i]);
+    for (i = 0; i <= 15; i++)
+        if (SHEETS_OTHER[i]) x005_sheet_register(SHEETS_OTHER[i]);
+    return x005_sheet_register(0x00210000);
+}
+
+/* export 20: the sheets registered again (export 24) and a unit's object rebound to its sprite */
+ORIG(0x06054E14) s32 x007_unit_sprite_refresh(s32 id)
+{
+    u8 *o = x007_unit_obj(id);
+    s32 r = x007_sheets_register();
+    if (o) r = x005_obj_set_sprite(o, -1);
+    return r;
+}
+
+/* ---- markers -------------------------------------------------------------------------------------------------- */
+
+/* export 6: object k's byte +92 (0x0605DBC0) cleared when it exists; returns 4 k (what the original leaves) */
+ORIG(0x06055448) s32 x007_object_clear92(s32 k)
+{
+    u8 *p = OBJECTS[k];
+    if (p) p[92] = 0;
+    return k << 2;
+}
+
+/* the marker object of a unit (an object of the pool running the script 0x0605D578 with the unit's object as its
+ * parent, +0x6C), or 0 */
+ORIG(0x06055CF8) u8 *x007_unit_marker(s32 id)
+{
+    u8 *u = x007_unit_obj_stub(id), *p;
+    s32 i;
+    if (!u) return 0;
+    p = X005_POOL;
+    for (i = 0; i <= 79; i++, p += 0x74)
+        if (*(u32 *)p == 0x0605D578 && *(u8 **)(p + 0x6C) == u) return p;
+    return 0;
+}
+
+/* a unit's marker freed */
+ORIG(0x06055D44) void x007_unit_marker_free(s32 id)
+{
+    u8 *m = x007_unit_marker(id);
+    if (m) x005_obj_free(m);
+}
+
+/* a unit's marker set to animation v & 15, v kept at +0x6A */
+ORIG(0x06055D64) void x007_unit_marker_anim(s32 id, s16 v)
+{
+    u8 *m = x007_unit_marker(id);
+    if (m) {
+        x005_obj_set_anim(m, v & 15);
+        *(s16 *)(m + 0x6A) = v;
+    }
+}
+
+/* an object callback (X005): its +8 word turned on by 0x2000 each frame */
+ORIG(0x06056070) void x007_spin_callback(u8 *o)
+{
+    *(u16 *)(o + 8) += 0x2000;
+}
+
+/* ---- map objects ----------------------------------------------------------------------------------------------- */
+
+/* export 22: map objects spawned (export 21) for a list of ids ended by -1; returns -1 */
+ORIG(0x060565F8) s32 x007_objects_spawn(const s16 *list)
+{
+    for (; *list != -1; list++) x007_object_spawn(*list);
+    return -1;
+}
+
+/* the task 0x06056758 removed */
+ORIG(0x06056898) s32 x007_task_6758_remove(void)
+{
+    return s1st_task_remove((void *)0x06056758);
+}
+
+/* a condition word: -1 always; bit 12 set: event flag v & 0xFFF set; else flag v clear */
+ORIG(0x06057248) s32 x007_condition(s32 v)
+{
+    if (v == -1) return 1;
+    if (!(v & 0x1000)) return !x002_flag_stub(v);
+    return x002_flag_stub(v & 0xFFF);
+}
+
+/* ---- units ----------------------------------------------------------------------------------------------------- */
+
+/* export 27: the terrain (low nibble of the attribute map 0x060B6000) under a unit; 0 for -1 */
+ORIG(0x06059950) s32 x007_unit_terrain(s32 unit)
+{
+    u8 *r;
+    if (unit == -1) return 0;
+    r = x002_record_stub(unit);
+    return ((s16 *)0x060B6000)[r[0x7E] * 64 + r[0x7C]] & 15;
+}
+
+/* the overlay's export 0 with what its export 73 gives */
+ORIG(0x06059A48) s32 x007_ovl_73_0(void)
+{
+    return CALLF(OVL88(0), s32, (s32))(CALLF(OVL88(73), s32, (void))());
+}
+
+/* a for a monster (bit 7) of class 119 (record +0x78), else b */
+ORIG(0x06059A64) s32 x007_pick_class119(s32 unit, s32 a, s32 b)
+{
+    if ((unit & 0x80) && x002_record_stub(unit)[0x78] == 119) return a;
+    return b;
+}
+
+/* how many of a unit's carried items (+0x30, 4 words) are item */
+ORIG(0x0605B01C) s32 x007_item_count(s32 unit, s32 item)
+{
+    s16 *it = (s16 *)(x002_record_stub(unit) + 0x30);
+    s32 n = 0, k;
+    for (k = 0; k <= 3; k++)
+        if ((it[k] & 0x1FF) == item) n++;
+    return n;
+}
+
+/* ---- texts and windows ----------------------------------------------------------------------------------------- */
+
+/* export 12: the 4 text handles (0x0605DCC0) freed; returns 0 */
+ORIG(0x0605B170) s32 x007_texts_free(void)
+{
+    s32 k;
+    for (k = 0; k <= 3; k++) s1st_text_free(TEXT_HANDLES[k]);
+    return 0;
+}
+
+/* the window 0x0605D774 closed (X003 export 4) and the texts freed, when it is open */
+ORIG(0x0605B61C) void x007_window_close(void)
+{
+    if (*(void **)0x0605D774) {
+        x003_window_close_se(*(void **)0x0605D774);
+        *(void **)0x0605D774 = 0;
+        x007_texts_free();
+    }
+}
+
+/* a question: message msg at (160, 152), X011's answer, the message windows closed; returns the answer */
+ORIG(0x0605B648) s32 x007_ask(s32 msg)
+{
+    s32 r;
+    x003_say(msg, 0xA0, 0x98, 1);
+    r = x011_answer();
+    x003_close_all();
+    return r;
+}
+
+/* a sprite sheet registered (X005 export 9), its address shown in debug mode at (32, 3) and sound 0x200 there */
+ORIG(0x060549F4) void x007_sheet_register_dbg(u32 sheet)
+{
+    s1st_debug_value(sheet, 32, 3);
+    x005_sheet_register(sheet);
+    if (DEBUG_MODE) s1st_sound(0x200);
+}
+
+/* a unit's sprite sheet loaded to 0x002E8000 (1ST 0x060124DC): a character's from its row of 0x0605C650 (28 bytes:
+ * id, file, then {sector, size / 16} at +8 + 8 tier for its class tier, X002 export 37; a character not in the 60 rows
+ * reads past them), a monster's from file 0xC3 at its sprite row of 0x0605CCE0 (X005 export 39 of record +0x78) */
+ORIG(0x06054CE0) void x007_unit_sheet_load(u32 id)
+{
+    u8 *p;
+    s32 i, file, t;
+    u16 sec, size;
+    if (id <= 59) {
+        p = (u8 *)0x0605C650;
+        for (i = 0; *(s16 *)p != id; p += 28)
+            if (++i > 59) {
+                p += 28;
+                break;
+            }
+        t = x002_class_tier_stub(id) * 8 | 4;
+        file = *(s16 *)(p + 2);
+        sec = *(u16 *)(p + t + 4);
+        size = *(u16 *)(p + t + 6);
+    } else {
+        p = (u8 *)0x0605CCE0 + x005_monster_sheet(x002_record_stub(id)[0x78]) * 4;
+        sec = *(u16 *)p;
+        size = *(u16 *)(p + 2);
+        file = 0xC3;
+    }
+    if (file) s1st_load_part(file, 0x002E8000, sec * 0x800, size << 4);
+}
+
+/* the units' objects: the entries cleared, then each character (0-59) and monster (128-187) on the current front
+ * (+0x98 the front, game state +0x101) and on the field (+0x99) gets its object (0x06054E44) */
+ORIG(0x06054FCC) void x007_unit_objs_create(void)
+{
+    s32 i;
+    u8 *r;
+    x007_unit_obj_clear();
+    for (i = 0; i <= 59; i++) {
+        r = x002_record_stub(i);
+        if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i);
+    }
+    for (i = 0; i <= 59; i++) {
+        r = x002_record_stub(i + 128);
+        if (r[0x98] == GS[0x101] && r[0x99]) x007_unit_obj_create(i + 128);
+    }
+}
+
+/* the active front's static objects (the scene's list for it, *0x0605E180 [(front - 1) & 3]) placed from the first
+ * free map id (exports 4, 2); the four words 0x06023AA0 cleared first */
+ORIG(0x06055114) void x007_statics_create(void)
+{
+    u32 t = (*(u32 **)0x0605E180)[(GS[0x101] - 1) & 3];
+    s32 k;
+    for (k = 0; k <= 3; k++) ((u32 *)0x06023AA0)[k] = 0;
+    if (t) x007_statics_place(t, x007_object_id_alloc());
+}
+
+/* map object k shaken: for 16 frames its angle +8 moves by the difference of two random values / 16, then is put
+ * back */
+ORIG(0x06055304) void x007_object_shake(s32 k)
+{
+    u8 *o = OBJECTS[k];
+    s16 a0, *a;
+    s32 i, r1, r2;
+    if (!o) return;
+    a = (s16 *)(o + 8);
+    a0 = *a;
+    for (i = 0; i <= 15; i++) {
+        r1 = s1st_rand16();
+        r2 = s1st_rand16();
+        *a += r1 / 16 - r2 / 16;
+        s1st_frame_wait(1);
+    }
+    *(s16 *)(o + 8) = a0;
+}
+
+/* export 7: map object k opened: its angle +6 through the 16 values of 0x0605D2E0, a frame each, sound 0x20E at the
+ * ninth. Returns the last wait's r0 (4 k without the object) */
+ORIG(0x06055390) s32 x007_object_open(s32 k)
+{
+    u8 *o = OBJECTS[k];
+    s32 i, r = k << 2;
+    if (!o) return r;
+    for (i = 0; i <= 15; i++) {
+        *(s16 *)(o + 6) = ((const s16 *)0x0605D2E0)[i];
+        if (i == 8) s1st_sound(0x20E);
+        r = s1st_frame_wait(1);
+    }
+    return r;
+}
+
+/* export 8: map object k closed: sound 0x20D, then its angle +6 through the 16 values of 0x0605D300, a frame each.
+ * Returns the last wait's r0 (4 k without the object) */
+ORIG(0x060553F4) s32 x007_object_close(s32 k)
+{
+    u8 *o = OBJECTS[k];
+    s32 i, r = k << 2;
+    if (!o) return r;
+    s1st_sound(0x20D);
+    for (i = 0; i <= 15; i++) {
+        *(s16 *)(o + 6) = ((const s16 *)0x0605D300)[i];
+        r = s1st_frame_wait(1);
+    }
+    return r;
+}
+
+/* an object callback: while the object (not held, +93) has a move target (+0x3C x, +0x44 z, 16.16; x 0x80000000
+ * none), its height +0x40 is set to minus twice the ground there: the height map 0x060B2000 (64 x 64 cells of 32
+ * units, 4 corner bytes each) interpolated across the cell */
+ORIG(0x06055468) void x007_ground_target(u8 *o)
+{
+    s32 x, z, fx, fz, h0, h1;
+    s16 xi, zi;
+    u8 *c;
+    if (o[93] || *(s32 *)(o + 0x3C) == (s32)0x80000000) return;
+    x = *(s32 *)(o + 0x3C);
+    if (x < 0) x += 0xFFFF;
+    xi = x >> 16;
+    z = *(s32 *)(o + 0x44);
+    if (z < 0) z += 0xFFFF;
+    zi = z >> 16;
+    fx = (xi & 31) << 16;
+    fz = zi & 31;
+    c = (u8 *)0x060B2000 + (((zi >> 5) & 63) * 64 + ((xi >> 5) & 63)) * 4;
+    h0 = (c[1] << 16) + (c[0] - c[1]) * fx / 32;
+    h1 = (c[3] - c[2]) * fx / 32 + (c[2] << 16);
+    *(s32 *)(o + 0x40) = -((h1 - h0) * fz / 16 + h0 * 2);
+}
+
+/* export 14: a ground object for obj (X005 export 11; none: 0): the three VDP1 words 0x25C0BCC8 set to 0xA108 first;
+ * kept at 0x0605D970, placed at obj's position (export 3), sprite instance kind 5 with the script 0x06055934 (+88),
+ * stopped (export 22), then its fields: +24 0x10000, +28 and +32 0x1400 n - 0x400, +36 0x1000, +52 0x100000, +56
+ * 0x40000, +72 0x4000, +76 0x20000, +80 obj's +80, +84 0, +93 +97 +98 0, +6 0x4000, +108 0x1000 n, and the
+ * ground-height callback 0x06055468 (+112). Returns it */
+ORIG(0x06055558) u8 *x007_ground_obj_create(u8 *obj, s32 n)
+{
+    u8 *o = x005_obj_alloc();
+    u16 *v = (u16 *)0x25C0BCC8;
+    v[0] = 0xA108;
+    v[1] = 0xA108;
+    v[2] = 0xA108;
+    if (!o) return 0;
+    *(u8 **)0x0605D970 = o;
+    x005_obj_set_pos(o, *(s32 *)(obj + 12), *(s32 *)(obj + 16), *(s32 *)(obj + 20));
+    *(s32 *)(o + 24) = 0x10000;
+    o[92] = 5;
+    *(u32 *)(o + 88) = 0x06055934;
+    x005_obj_stop(o);
+    *(s32 *)(o + 36) = 0x1000;
+    *(s32 *)(o + 28) = n * 0x1400 - 0x400;
+    *(s32 *)(o + 32) = n * 0x1400 - 0x400;
+    *(s32 *)(o + 52) = 0x100000;
+    *(s32 *)(o + 56) = 0x40000;
+    o[93] = 0;
+    *(s32 *)(o + 76) = 0x20000;
+    *(s32 *)(o + 72) = 0x4000;
+    o[97] = 0;
+    o[98] = 0;
+    *(u32 *)(o + 80) = *(u32 *)(obj + 80);
+    *(u32 *)(o + 112) = 0x06055468;
+    *(s16 *)(o + 6) = 0x4000;
+    *(s32 *)(o + 84) = 0;
+    *(s32 *)(o + 108) = n * 0x1000;
+    return o;
+}
+
+/* texture k set from texture j (1ST's tables): its entry {j's word 0, mode, word 2, (word 0 >> 3) << 8 | mode} with
+ * word 2 = j's word 2 + ((4 n x j's word 0) >> shift) / 8, its position word the same, its kind byte j's */
+ORIG(0x060557E4) void x007_texture_from(s32 k, s32 j, s32 n, s32 mode, s32 shift)
+{
+    u16 *e = TEX_TABLE + k * 4, *f = TEX_TABLE + j * 4, w0 = f[0];
+    s32 w2 = f[2];
+    w2 += (s32)s1st_shr(n * 4 * w0, shift) / 8;
+    TEX_POS[k] = w2;
+    e[0] = w0;
+    e[1] = mode;
+    e[2] = w2;
+    e[3] = (w0 >> 3) << 8 | mode;
+    TEX_KIND[k] = TEX_KIND[j];
+}
+
+/* the battle's textures: a handle laid out (8, 0x80, 1) into 0x0605D51C +48, the lists 0x0605D4F4 (17, with the
+ * function 0x06055658) and 0x0605D51C (34) registered, then 8 handles made from it at 16-unit steps (0x060557E4),
+ * kept at 0x0605D480 + 12 i + 2 */
+ORIG(0x06055888) void x007_textures_create(void)
+{
+    s32 a = s1st_handle_alloc(), i, t;
+    *(s32 *)(0x0605D51C + 48) = s1st_handle_layout(a, 8, 0x80, 1, 0, 0);
+    s1st_15174(17, 0x0605D4F4, 0x06055658, 1);
+    s1st_152A0(34, 0x0605D51C, 0);
+    for (i = 0; i <= 7; i++) {
+        t = s1st_handle_alloc();
+        x007_texture_from(t, a, i * 16, 16, 1);
+        *(s16 *)(0x0605D480 + 12 * i + 2) = t;
+    }
+}
+
+/* an object callback: its angle +8 turned toward +104 by at most 0x1000 a frame; returns 0 */
+ORIG(0x06055BAC) s32 x007_turn_callback(u8 *o)
+{
+    s16 a = *(s16 *)(o + 8), d = *(s16 *)(o + 104) - a;
+    if (d) {
+        if (d > 0x1000) d = 0x1000;
+        if (d < -0x1000) d = -0x1000;
+        *(s16 *)(o + 8) = d + a;
+    }
+    return 0;
+}
+
+/* a marker's callback (the script 0x0605D578 runs it): it follows its unit's object (+108: x and z, y above the unit
+ * by twice the unit's +24 and its own +24) and pulses its scale (+28, +32) over 8 frames, larger with bit 7 of +106
+ * (from 0xC800, 0x17000 by 0x800, -0x1000 a frame; else from 0x6400, 0xB800 by 0x400, -0x800), the frame count in
+ * +104. Returns 1 */
+ORIG(0x06055BDC) s32 x007_marker_callback(u8 *o)
+{
+    u8 *u = *(u8 **)(o + 108);
+    s16 c;
+    if (u) {
+        o[93] = 0;
+        *(s32 *)(o + 12) = *(s32 *)(u + 12);
+        *(s32 *)(o + 16) = *(s32 *)(u + 16) - (*(s32 *)(u + 24) * 2 + *(s32 *)(o + 24));
+        *(s32 *)(o + 20) = *(s32 *)(u + 20);
+    }
+    c = (*(s16 *)(o + 104))++;
+    if (*(s16 *)(o + 106) & 0x80) {
+        if (!(c & 7)) {
+            *(s32 *)(o + 28) = 0xC800;
+            *(s32 *)(o + 32) = 0x17000;
+        } else {
+            *(s32 *)(o + 28) += 0x800;
+            *(s32 *)(o + 32) += -0x1000;
+        }
+    } else if (!(c & 7)) {
+        *(s32 *)(o + 28) = 0x6400;
+        *(s32 *)(o + 32) = 0xB800;
+    } else {
+        *(s32 *)(o + 28) += 0x400;
+        *(s32 *)(o + 32) += -0x800;
+    }
+    return 1;
+}
+
+/* a unit's marker created (not under flag 0x12D): sprite 0x1187 at the unit's object's position (X005 export 2), the
+ * script 0x0605D578, animation v & 15, +104 the unit, +106 v, +108 the unit's object */
+ORIG(0x06055C74) void x007_marker_create(s32 id, s16 v)
+{
+    u8 *u, *m;
+    if (x002_flag_stub(0x12D)) return;
+    u = x007_unit_obj_stub(id);
+    if (!u) return;
+    m = x005_obj_create(0x1187, *(s32 *)(u + 12), *(s32 *)(u + 16), *(s32 *)(u + 20));
+    if (!m) return;
+    x005_obj_set_script(m, 0x0605D578);
+    x005_obj_set_anim(m, v & 15);
+    *(s16 *)(m + 104) = id;
+    *(s16 *)(m + 106) = v;
+    *(u8 **)(m + 108) = u;
+}
+
+/* a unit's support partners (X013 export 3) back to normal: each one's marker freed and its object given the script
+ * 0x0605D558 with +104 its record's +0x80 */
+ORIG(0x06055D98) void x007_partners_unmark(s32 unit)
+{
+    s16 list[60];
+    s32 n = x013_partners(unit, list), i, id;
+    u8 *r, *o;
+    for (i = 0; i < n; i++) {
+        id = list[i * 2];
+        r = x002_record_stub(id);
+        o = x007_unit_obj_stub(id);
+        x007_unit_marker_free(id);
+        if (o) {
+            *(s16 *)(o + 104) = *(s16 *)(r + 0x80);
+            x005_obj_set_script(o, 0x0605D558);
+        }
+    }
+}
+
+/* a unit's support partners (X013 export 3) marked (0x06055C74), each once: the marker's animation their band, 4 at
+ * friendship level 4 (X013 export 11). The flags are kept by id in a 60-word frame array (a monster's id would
+ * overrun it) */
+ORIG(0x06055E20) void x007_partners_mark(s32 unit)
+{
+    s16 list[60], seen[60];
+    s32 n, i, id, v;
+    s1st_clear_words((u32)seen, 30);
+    n = x013_partners(unit, list);
+    for (i = 0; i < n; i++) {
+        id = list[i * 2];
+        v = x013_friend_level(unit, id) == 4 ? 4 : list[i * 2 + 1];
+        if (!seen[id]) {
+            x007_marker_create(id, v);
+            seen[id] = 1;
+        }
+    }
+}
+
+/* an effect drawn at an object (the 3D helpers 0x06015620 ... 0x06015650): at its position 20 units up, at its scale
+ * (+28, +32, +36), 16 polygon lists 0x0605D5E8, each at a random height -32..-9 (0x0605D5E2) and three random angles.
+ * Returns 0 */
+ORIG(0x06056080) s32 x007_particles_draw(u8 *o)
+{
+    s32 i, v;
+    s1st_15620();
+    s1st_055BC(*(s32 *)(o + 12), *(s32 *)(o + 16) - 0x140000, *(s32 *)(o + 20));
+    s1st_156F0(*(s32 *)(o + 28), *(s32 *)(o + 32), *(s32 *)(o + 36));
+    for (i = 0; i <= 15; i++) {
+        v = s1st_rand16() * 24;
+        if (v < 0) v += 0xFFFF;
+        *(s16 *)0x0605D5E2 = (s16)(v >> 16) - 32;
+        s1st_09B54((s16)s1st_rand16());
+        s1st_09ADC((s16)s1st_rand16());
+        s1st_09A64((s16)s1st_rand16());
+        s1st_170DC(0x0605D5E8);
+    }
+    s1st_15650();
+    return 0;
+}
+
+/* units (a list ended by -1) spun out: 0x06058764 (list, count, 1), then each one's object turns (the callback
+ * 0x06056070), with +98 bit 1 and +92 bit 6 set and the script 0x0605D5FC; 10 frames, sound 0x213, 20 frames.
+ * Returns 0 */
+ORIG(0x06056138) s32 x007_units_spin_out(s16 *list)
+{
+    s16 *p;
+    s32 n = 0;
+    u8 *o;
+    for (p = list; *p != -1; p++) n++;
+    x007_units_fade(list, n, 1);
+    for (p = list; *p != -1; p++) {
+        o = x007_unit_obj(*p);
+        if (o) {
+            *(u32 *)(o + 112) = 0x06056070;
+            o[98] |= 2;
+            o[92] |= 64;
+            x005_obj_set_script(o, 0x0605D5FC);
+        }
+    }
+    s1st_frame_wait(10);
+    s1st_sound(0x213);
+    s1st_frame_wait(20);
+    return 0;
+}
+
+/* units' objects (a list ended by -1) made (0x06054E44) and put out of sight: x, z and the move target's x, z all
+ * 0x80000000; then a frame */
+ORIG(0x060562C0) void x007_units_hidden(s16 *list)
+{
+    s32 id;
+    u8 *o;
+    for (; *list != -1; list++) {
+        id = *list;
+        x007_unit_obj_create(id);
+        o = x007_unit_obj(id);
+        if (o) {
+            *(u32 *)(o + 12) = 0x80000000;
+            *(u32 *)(o + 20) = 0x80000000;
+            *(u32 *)(o + 60) = 0x80000000;
+            *(u32 *)(o + 68) = 0x80000000;
+        }
+    }
+    s1st_frame_wait(1);
+}
+
+/* units (a list ended by -1) walked to the centre of their cells (+0x7C, +0x7E; the script 0x0605D6B0, X005 export 4),
+ * then each one waited for (export 20) */
+ORIG(0x06056320) void x007_units_walk_home(s16 *list)
+{
+    s16 *p;
+    u8 *o, *r;
+    for (p = list; *p != -1; p++) {
+        o = x007_unit_obj(*p);
+        if (!o) continue;
+        r = x002_record_stub(*p);
+        x005_obj_set_script(o, 0x0605D6B0);
+        x005_obj_move_to(o, r[0x7C] * 0x200000 + 0x100000, 0, r[0x7E] * 0x200000 + 0x100000);
+    }
+    for (p = list; *p != -1; p++) {
+        o = x007_unit_obj(*p);
+        if (o) x005_obj_wait_move(o);
+    }
+}
+
+/* export 16: a unit vanishing: over 3 frames its object's scale (+28, +32, +36) shrinks by 0x1000 and its angle +8
+ * turns by -0x2000 a frame, then the object is freed (export 18) and the unit set as message argument (X003 export 23,
+ * kind 1). The object must exist */
+ORIG(0x06056620) s32 x007_unit_vanish(s32 id)
+{
+    u8 *o = x007_unit_obj(id);
+    s32 i;
+    for (i = 0; i <= 2; i++) {
+        *(s32 *)(o + 28) += -0x1000;
+        *(s32 *)(o + 32) += -0x1000;
+        *(s32 *)(o + 36) += -0x1000;
+        *(s16 *)(o + 8) += -0x2000;
+        s1st_frame_wait(1);
+    }
+    x007_unit_obj_free(id);
+    return x003_msg_arg_set(id, 1);
+}
+
+/* a unit's sound (1ST 0x060128E8): a character's by its force nibble and class tier from 0x0605D714 (3 a force;
+ * character 58: 56), a force member's monster by the leader's force, another monster's from the pairs 0x0605D6D4 by
+ * its monster id (+0x78; 5 when not listed) */
+ORIG(0x06056698) s32 x007_unit_sound(s32 id)
+{
+    const u8 *t = (const u8 *)0x0605D714, *p;
+    s32 snd, nib, k, m;
+    u8 *r;
+    if (id <= 59) {
+        nib = x002_nibble_stub(id << 2);
+        snd = t[(nib & 3) * 3 + x002_class_tier_stub(id)];
+        if (id == 58) snd = 56;
+    } else {
+        r = x002_record_stub(id);
+        if (!r[0x97])
+            snd = t[(x002_nibble_stub(GS[0x100] << 2) & 3) * 3];
+        else {
+            m = r[0x78];
+            snd = 5;
+            for (p = (const u8 *)0x0605D6D4;; p += 2) {
+                k = p[0];
+                if (k == 0xFF) break;
+                if (k == m) {
+                    snd = p[1];
+                    break;
+                }
+            }
+        }
+    }
+    return s1st_sound(snd);
+}
+
+/* the step-sound task: while the followed object (0x0605DAFC) exists and flag 0x12D is clear, the sound 0x0605DB08
+ * plays whenever its cell x or z (0x0605DB00, 0x0605DB04) changes */
+ORIG(0x06056758) void x007_step_task(void)
+{
+    u8 *o = *(u8 **)0x0605DAFC;
+    s32 cx, cz;
+    if (!o || x002_flag_stub(0x12D)) return;
+    o = *(u8 **)0x0605DAFC;
+    cx = CELL_OF(*(s32 *)(o + 12));
+    cz = CELL_OF(*(s32 *)(o + 20));
+    if (*(s32 *)0x0605DB00 != cx) {
+        s1st_sound(*(s32 *)0x0605DB08);
+        *(s32 *)0x0605DB00 = cx;
+    }
+    if (*(s32 *)0x0605DB04 != cz) {
+        s1st_sound(*(s32 *)0x0605DB08);
+        *(s32 *)0x0605DB04 = cz;
+    }
+}
+
+/* the step-sound task started for a unit: its object followed (0x0605DAFC) from its cell, the sound by its movement
+ * type (+0x51 & 15, the words 0x0605D720; 0x209 for characters 15 and 34), the task 0x06056758 at priority 0x100 */
+ORIG(0x060567EC) void x007_step_task_start(s32 id)
+{
+    u8 *o = x007_unit_obj(id), *r = x002_record_stub(id);
+    *(u8 **)0x0605DAFC = o;
+    if (o) {
+        *(s32 *)0x0605DB00 = CELL_OF(*(s32 *)(o + 12));
+        *(s32 *)0x0605DB04 = CELL_OF(*(s32 *)(o + 20));
+    }
+    *(s32 *)0x0605DB08 = ((const s16 *)0x0605D720)[r[0x51] & 15];
+    if (id == 15 || id == 34) *(s32 *)0x0605DB08 = 0x209;
+    s1st_task_add(0x06056758, 0x100);
+}
