@@ -127,6 +127,11 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0600E820: 0,     # 1ST rand16: no register (its seed is in the GBR area)
              0x06013C38: 0,     # 1ST sprite-handle allocator: no register (its helper 0x06013BEC gets r4 set)
              0x06020DDE: 1,     # 1ST libgcc r4 >> 21 (arithmetic): r4 in and out
+             0x06015676: 0,     # 1ST matrix push (identity): no register (r4 set to 0 before its test)
+             0x06015650: 0,     # 1ST matrix pop: no register
+             0x06036878: 0,     # X003 export 10 -> 0x0603757C (a free sprite command): no register
+             0x06036884: 3,     # X003 export 11 -> 0x0603752C (a command linked into a list): r4-r6
+             0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1}
 
