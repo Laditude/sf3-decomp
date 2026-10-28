@@ -1038,7 +1038,12 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   the standing pose at 4 or 5 and the walk elsewhere (16 field sets play 2, 4, 5, 6, 4, 3), and
   flyers' sets (30 / 36 frames) play 0-4 back and forth. Synival's definitions name the
   commonest pose 2 Walking 2 (Walking 1-5, Idle (Field) 1-2: Arthur's, 43 sets) or Idle (Field) 1
-  (Walking 1-4, Idle (Field) 1-3: Julian's, 27 sets); flyers' moving poses are Flying. Variant 0
+  (Walking 1-4, Idle (Field) 1-3: Julian's, 27 sets); flyers' moving poses are Flying. (data, 28 Oct
+  2026) A definition's named animations (frames, durations) match a set's scripts one to one, which
+  gives each frame-table pose its name: Synbios's tier 0 battle set is Walking 1, Walking 4, Idle
+  (Field) 1, Walking 2, Walking 3, Idle (Battle) 1-3; his tier 2 battle set Walking 1, Walking 5,
+  Walking 2-4, Idle (Battle) 1-3; his tier 0 field set Walking 1, 4, Idle (Field) 1, Walking 2, 3,
+  Idle (Field) 2, 3, Nodding 2, 1, ShakingHead 1, 2 (`tools/randomizer/setjson.py`). Variant 0
   sets hold 12 frames (18 in 6 directions); in 310 of S3's 363 party tiers every one of them is a
   copy of a variant 1 frame, in 47 the small set is its own art and in 6 another size. Frames are
   2-byte aligned (half start at 2 mod 4, each padded to an even length); a party set's entry, scripts and frame

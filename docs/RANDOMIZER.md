@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (65 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (66 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -203,7 +203,7 @@ randomizer, the per-disc tables and the item list, the enemy randomizer (below);
 checks (frame sets in either naming, a tiny built X8PC with missing animations, an oversized mesh
 and too many attack chunks), auto-fill, path rebasing and checklist; x8view over all 384 S3 party
 sub-models (each parses to its part count, none breaks a limit); roster.py's growth figures, its
-audit of a sheet row against a stats row and the stats rows it builds from one. A review of the
+audit of a sheet row against a stats row and the stats rows it builds from one; setjson.py's frame order. A review of the
 first commit found 12 issues; each has a fix and a test.
 
 ## Proof on S3 (27 Oct 2026)
@@ -486,6 +486,17 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   scripts and frame order kept). `python chpenc.py IMAGE.bin` re-encodes every party set of the
   disc: all 726 of S3 decode to the same frames, none larger than the original, 0.08% smaller in
   all, so a newcomer's set of similar detail fits where the host's did, room sheets included.
+- `setjson.py IMAGE.cue SET_FOLDER CHARACTER TIER SET [--write]`: a set folder's set.json for a
+  party host, when its frames carry the pose names of the host's sprite definition (Synival's
+  `<Name> (<U|P1|P2>).SF3Sprite`, read as data from the sf3tools clone). Each host script
+  {pose x directions, ticks} matches the definition animation with the same durations whose frames
+  the folder has, and one consistent match of all the scripts names every pose. Synbios's tier 0:
+  battle Walking 1, Walking 4, Idle (Field) 1, Walking 2, Walking 3, Idle (Battle) 1-3; field
+  Walking 1, 4, Idle (Field) 1, Walking 2, 3, Idle (Field) 2, 3, Nodding 2, 1, ShakingHead 1, 2.
+- The modeller's CHRTool kit (28 Oct, built on Synival's CHRTool) is their own preview route, not
+  ours: our tools stay our own code. Two of its facts agree with ours: a small set's frames are
+  the full set's, and a CHP file's padding holds stale data (we write zeros, as only the sets are
+  read).
 - `packart.py IMAGE.cue PACK SLOT OUT_PREFIX` (S3 and the PD): a pack's art in a slot, an art test
   that keeps the slot's stats, class and name.
   - Models: every bit of the slot's mask and the pack's (tier x 4 + weapon slot) gets the pack's model

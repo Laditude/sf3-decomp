@@ -996,6 +996,27 @@ class CastOtherDiscs(unittest.TestCase):
                         self.assertEqual(sorted(r[1:] for r in rows if r[0] == p), sorted(r[1:] for r in t.stats(s)), f'{name} {p}')
 
 
+class SetJson(unittest.TestCase):
+    """setjson.py: a set's frame order from the host's scripts and a definition's named animations"""
+    def test_order(self):
+        import setjson
+        anims = [('Idle (Battle)', [('Idle (Battle) 1', 6), ('Idle (Battle) 2', 4), ('Idle (Battle) 3', 4), ('Idle (Battle) 2', 4)]),
+                 ('Walking', [('Walking 1', 5), ('Idle (Field) 1', 5), ('Walking 2', 5), ('Walking 3', 5),
+                              ('Idle (Field) 1', 5), ('Walking 4', 5)]),
+                 ('StillFrame (Field)', [('Idle (Field) 1', 10)]),
+                 ('Idle (Field)', [('Idle (Field) 1', 6), ('Idle (Field) 2', 4), ('Idle (Field) 3', 4), ('Idle (Field) 2', 4)])]
+        scripts = [[(2, 10)], [(5, 6), (6, 4), (7, 4), (6, 4)], [(0, 5), (2, 5), (3, 5), (4, 5), (2, 5), (1, 5)]]   # S3 CBP00 tier 0
+        have = {'Walking 1', 'Walking 2', 'Walking 3', 'Walking 4', 'Idle (Field) 1',
+                'Idle (Battle) 1', 'Idle (Battle) 2', 'Idle (Battle) 3'}           # Idle (Field) 2-3 absent: not that idle
+        frames = setjson.order(6, 48, scripts, anims, have)
+        self.assertEqual([f.rsplit('_', 1)[0] for f in frames[::6]],
+                         ['Walking 1', 'Walking 4', 'Idle (Field) 1', 'Walking 2', 'Walking 3',
+                          'Idle (Battle) 1', 'Idle (Battle) 2', 'Idle (Battle) 3'])
+        self.assertEqual(frames[:6], [f'Walking 1_{d}' for d in ('SSE', 'ESE', 'ENE', 'NNE', 'S', 'N')])
+        with self.assertRaises(ValueError): setjson.order(6, 54, scripts, anims, have)      # pose 8 plays nowhere
+        with self.assertRaises(ValueError): setjson.order(6, 48, scripts, anims, have - {'Walking 4'})
+
+
 class Roster(unittest.TestCase):
     """roster.py: growth figures and the audit of a sheet row against a stats row (no disc)"""
     def test_figures(self):
