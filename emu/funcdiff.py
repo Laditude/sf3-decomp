@@ -152,6 +152,8 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0603CA08: 1,     # X005 export 22 -> 0x0603DCC0 (export 5 with the script 0x060415A8): r4
              0x06080024: 2,     # X013 export 3 -> 0x0608648C (support_partners(unit, out)): r4, r5
              0x0603C984: 0,     # X005 export 11 -> 0x0603D8E0 (obj_alloc: a free slot of 80): no register
+             0x0603CA38: 0,     # X005 export 26 -> 0x0603FB04: no register (r7 set; game state and pad read)
+             0x0600A6E4: 1,     # 1ST square root << 8: r4
              0x0602A3E4: 1,     # X002 export 83 -> 0x0602BB1C (scenario(s)): r4
              0x0603C90C: 1,     # X005 export 1 -> 0x0603D158 (a code's sheet, by its table 0x06042AF0): r4
              0x06070198: 1,     # X012 export 34 -> 0x06075ECC (slot_flags(unit)): r4
