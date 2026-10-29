@@ -26,6 +26,13 @@ def disc():
     return _disc
 
 
+def table_rows(mod, d, name, off, size):
+    """the rows of a table ended by 0xFF, as the mod leaves the file"""
+    x, out = (bytes(mod.new[name]) if name in mod.new else d.read(name)), []
+    while x[off] != 0xFF: out.append(x[off:off + size]); off += size
+    return out
+
+
 class Patched:
     """a disc whose files are read through a mod folder, as the wizard would apply it"""
     def __init__(self, base, folder):
@@ -792,6 +799,84 @@ class PackPlan(unittest.TestCase):
         strings = x5lib.X5(mod.whole['X5DREAM.BIN'], 'X5DREAM.BIN').strings
         self.assertEqual(x5lib.codes_to_text(strings[t.c['name_base'] + 5]).rstrip('{0000}'), 'Tester')
         self.assertEqual(strings[t.c['name_base'] + 6], x5lib.X5(d.read('X5DREAM.BIN'), 'X5DREAM.BIN').strings[t.c['name_base'] + 5])
+        # the kept slot keeps its rows although its character plays slot 6 too (each copy has both)
+        for kind, size in (('stats', 123), ('start', 32), ('promo', 4)):
+            orig = {'stats': t.stats(5), 'start': [t.start(5)], 'promo': t.promo(5)}[kind]
+            for name, off in t.c[kind]:
+                got = table_rows(mod, d, name, off, size)
+                self.assertEqual([r for r in got if r[0] == 5], orig, f'{name}: slot 5 keeps its {kind} rows')
+                if kind != 'start':
+                    self.assertEqual([r[1:] for r in got if r[0] == 6], [r[1:] for r in orig], f'{name}: 5\'s {kind} rows in 6')
+
+    def roster_row(self, d, t, c):
+        """a sheet row giving character c's class line on the disc: base 10, +2 a band, bonuses 4 and 6, a spell"""
+        import roster
+        g = roster.Game(d)
+        names = [g.classes[r[1]] for r in sorted(t.stats(c), key=lambda r: r[1])]
+        r = {'Characters': 'Tester', 'Type': 'SArk', 'Class UP': names[0], 'Class P1': names[1], 'Class P2': names[2],
+             'Luck': '5', 'Move': '6', 'Turns': '1', 'Slow %': '20', 'Boost %': '25', 'Movement Type': 'Normal', 'Sex': 'Female',
+             'Weapon #1': g.types[t.stats(c)[0][0x73]], 'Learns 1 (Unpromoted)': 'Blaze 1 @ L1', 'WXP #1': '120'}
+        for s in roster.STATS:
+            r[f'{s} (Base)'], r[f'{s} (P)'], r[f'{s} (I)'] = '10', '4', '6'
+            for tr in 'UPI':
+                for b in range(6): r[f'{tr}-{s}Curve{b + 1}'] = roster.fmt(roster.figure(tr != 'U', b, 2))
+        return g, r
+
+    def test_roster_rows_in_a_kept_slot(self):
+        """a pack newcomer with a roster row: its class line, curves, kit and second promotion in every copy, at
+        the slot's level and tier; the story's set_class literals give it its class (Julian's slot, 7)"""
+        import cast, randomize, scenario
+        d = disc(); t = cast.Tables(d)
+        g, row = self.roster_row(d, t, 2)                          # Masqurin's line on a newcomer
+        line = sorted(r[1] for r in t.stats(2))
+        items = scenario.Game(d).items()
+        weapon = next(it for it in items if it['type'] == t.stats(2)[0][0x73] and it['name'] != '???')
+        row['Weapon'] = weapon['name']
+        for slot in (7, 41):                                       # joins unpromoted / promoted
+            own, notes = randomize.roster_own(t, g, items, row, slot)
+            self.assertIsNotNone(own, notes)
+            tiers = sorted(cast.tier_of(r[1]) for r in t.stats(slot))
+            self.assertEqual([r[1] for r in own['stats']], [line[k] for k in tiers])
+            self.assertTrue(all(r[0] == slot for k in own for r in own[k]))
+            st = own['start'][0]
+            self.assertEqual((st[1], st[2], st[3]), (line[cast.tier_of(t.start(slot)[1])], t.start(slot)[2], 2))
+            self.assertEqual(struct.unpack_from('>H', st, 4)[0], weapon['id'])
+            self.assertEqual(st[16:20], bytes([t.stats(2)[0][0x73], 0, 0, 120]))
+            self.assertEqual([r[1:3] for r in own['promo']], [bytes(line[1:3])])
+        new_of = {c: c for c in t.cast()}                          # slot 7 kept for the newcomer
+        own, _ = randomize.roster_own(t, g, items, row, 7)
+        mod = cast.place(d, t, new_of, names=False, sheets=False, keep={7}, own={7: own})
+        for name, off in t.c['stats']:
+            self.assertEqual([r for r in table_rows(mod, d, name, off, 123) if r[0] == 7], own['stats'], name)
+        self.assertEqual([r for r in table_rows(mod, d, *t.c['start'][0], 32) if r[0] == 7], own['start'])
+        for name, off in t.c['promo']:
+            self.assertEqual([r for r in table_rows(mod, d, name, off, 4) if r[0] == 7], own['promo'], name)
+        for x1, off, c, k in cast.set_class_sites(d, t):
+            got = mod.buf(x1)[off + 1]
+            self.assertEqual(got, line[cast.tier_of(k)] if c == 7 else k, f'{x1}: set_class({c}, {k:#x})')
+
+    def test_rows_below_the_joining_tier_make_room(self):
+        """two kept 3-tier slots whose characters play 2-tier (promoted) slots: their unpromoted rows, which
+        nothing reads there, leave the stats tables so the rows fit"""
+        import cast
+        d = disc(); t = cast.Tables(d)
+        three = [c for c in t.cast() if len(t.stats(c)) == 3 and cast.tier_of(t.start(c)[1]) == 0]
+        two = [c for c in t.cast() if len(t.stats(c)) == 2 and cast.tier_of(t.start(c)[1]) == 1]
+        pairs = []
+        for p in three:
+            q = next((q for q in two if q not in [x for _, x in pairs] and t.can_take(q, p)), None)
+            if q is not None: pairs.append((p, q))
+            if len(pairs) == 2: break
+        self.assertEqual(len(pairs), 2)
+        new_of = {c: c for c in t.cast()}
+        for p, q in pairs: new_of[q] = p                           # p kept for a pack, its character plays q
+        mod = cast.place(d, t, new_of, names=False, sheets=False, keep={p for p, _ in pairs})
+        self.assertTrue(any('below their slot\'s joining tier left out' in x for x in mod.rep))
+        for name, off in t.c['stats']:
+            got = table_rows(mod, d, name, off, 123)
+            for p, q in pairs:
+                self.assertEqual([r for r in got if r[0] == p], t.stats(p), f'{name}: kept slot {p}')
+                self.assertEqual(sorted(r[1] for r in got if r[0] == q), sorted(r[1] for r in t.stats(p) if cast.tier_of(r[1]) >= 1))
 
 
 class ChpEnc(unittest.TestCase):
@@ -1096,6 +1181,19 @@ class Roster(unittest.TestCase):
                                ('correct', 'U-MPCurve1'): '0.000', ('correct', 'Weapon #1'): 'Sword',
                                ('correct', 'Class P1'): 'Bow Master', ('info', 'Initial Class'): '',
                                ('correct', 'Initial Class'): '', ('info', 'U-AttackCurve4'): '', ('info', 'U-AttackCurve5'): ''})
+
+    def test_pack_rows_by_name_and_game(self):
+        """a pack's roster row: its folder's name; a name two rows share, or a folder the sheet lacks, by the
+        pack's name and game (never another game's character of that name)"""
+        import randomize
+        rows = [dict(Characters='Luke', Type='SF1'), dict(Characters='Luke', Type='SF2'),
+                dict(Characters='Arthur', Type='Player'), dict(Characters='Arthur (stha)', Type='SArk')]
+        find = lambda folder, name, pool: randomize.roster_row(rows, os.path.join('packs', folder), {'name': name, 'pool': pool})
+        self.assertEqual(find('Luke', 'Luke', 'Shining Force 2'), rows[1])
+        self.assertEqual(find('Luke (Lug)', 'Luke', 'Shining Force 1'), rows[0])
+        self.assertEqual(find('Arthur (stha)', 'Arthur', 'Shining the Holy Ark'), rows[3])
+        self.assertIsNone(find('Arthur (stha) U', 'Arthur', 'Shining the Holy Ark'))
+        self.assertEqual(find('Arthur', 'Arthur', 'Shining Force III'), rows[2])
 
     def test_rows(self):
         """a sheet row's stats rows within the disc: the line by the engine's promotion, curves by the sheet's

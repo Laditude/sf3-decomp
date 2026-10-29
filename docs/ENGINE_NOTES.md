@@ -953,6 +953,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   - The stats rows have copies in X031 (the in-combat level-up) and X046; the starting rows in X031; the
     promotion rows in X018, X023 and X027 (the PD also keeps stats in X044). X033's new-game routine runs every
     starting row by its character byte (a row for an unused id writes past the records).
+  - (Beetle, 29 Oct 2026; one record) A new game's record from a starting row: class and level from the row,
+    move, luck and the spells learned up to that level from the stats row of that class; max HP the curve's
+    point at the level, MP, attack, defence and agility within 1 of theirs (a randomizer newcomer in Penn's
+    slot at level 10: HP 24 = 24, MP 9 / 10, attack 16 / 17, defence 15 / 14, agility 8 / 9).
   - Room, cutscene and battle sheets carry characters' sets under their own id (a room where they stand) and
     under other ids (guest and enemy units, cutscene poses).
   - Enemy versions: the White Dragon 0x70 (character 47), Edmund 0x80 (42), Marky 0x9C (56), Produn 0xA7 (50)

@@ -133,6 +133,9 @@ class Tables:
     def start(self, c):
         return next((r for r in self.rows(*self.c['start'][0], START_LEN) if r[0] == c), None)
 
+    def promo(self, c):
+        return [r for r in self.rows(*self.c['promo'][0], PROMO_LEN) if r[0] == c] if self.c['promo'] else []
+
     def cast(self):
         """the characters with a starting row and stats rows: the slots of this disc's story (S1's Medion, 20, has
         a starting row and no stats row)"""
@@ -199,21 +202,32 @@ def start_row(t, p, s):
     return bytes([p, class_at(t, s, tier_of(rp[1])), rp[2]]) + rs[3:]
 
 
-def rebuild_table(t, mod, kind, size, new_of, leaving):
+def rebuild_table(t, mod, kind, size, new_of, leaving, own=None):
     """every copy of a table: placed characters' rows renumbered to their slots (starting rows rebuilt by
-    start_row), leavers' rows taken out, the rest kept; the table keeps its room (0xFF after the last row,
-    zeros after that)"""
+    start_row), leavers' rows taken out, the rest kept; own: {kept slot: [rows]} written where the slot's rows
+    were (its character may be placed elsewhere as well). The table keeps its room (0xFF after the last row,
+    zeros after that; S3 has room for one more row). Stats rows that don't fit lose the rows nothing reads: a
+    moved character's tiers below the tier its slot joins at (the class never goes below the joining one)"""
+    own = own or {}
+    inv = {s: p for p, s in new_of.items() if p not in own}
+    joins = {p: tier_of(t.start(p)[1]) for p in new_of} if kind == 'stats' else {}
     for name, off in t.c[kind]:
         rows = t.rows(name, off, size)
-        inv = {s: p for p, s in new_of.items()}
-        out = []
+        out, done = [], set()                 # (row, dead): dead = a tier below the slot's joining tier
         for r in rows:
             c = r[0]
-            if c in inv and kind == 'start': out.append(start_row(t, inv[c], c) if inv[c] != c else r)
-            elif c in inv: out.append(bytes([inv[c]]) + r[1:])
-            elif c not in leaving: out.append(r)
+            if c in own and c not in done:
+                out += [(x, False) for x in own[c]]; done.add(c)
+            if c in inv and kind == 'start': out.append((start_row(t, inv[c], c) if inv[c] != c else r, False))
+            elif c in inv:
+                out.append((bytes([inv[c]]) + r[1:], kind == 'stats' and inv[c] != c and tier_of(r[1]) < joins[inv[c]]))
+            elif c not in leaving and c not in own: out.append((r, False))
         room = t.table_room(name, off, size)
-        data = b''.join(out) + b'\xFF'
+        if (len(out) * size + 1 > room) and any(dead for _, dead in out):
+            mod.rep.append(f'{name}: {kind} rows below their slot\'s joining tier left out, for room: '
+                           + ', '.join(f'{r[0]}/{r[1]:#04x}' for r, dead in out if dead))
+            out = [x for x in out if not x[1]]
+        data = b''.join(r for r, _ in out) + b'\xFF'
         if len(data) > room: raise SystemExit(f'{name}: {kind} rows don\'t fit ({len(data)} > {room} bytes)')
         mod.put(name, off, data + bytes(room - len(data)))
 
@@ -442,15 +456,23 @@ def set_class_sites(disc, t):
     return out
 
 
-def set_class_literals(disc, t, moves, mod):
+def set_class_literals(disc, t, moves, mod, lines=None):
+    """the literals of set_class_sites for slots whose character moved (moves {slot: character}: their class of
+    that tier) or whose newcomer brings a class line (lines {slot: {tier: class}}: its class of that tier, else
+    the nearest tier's)"""
+    lines = lines or {}
     for x1, off, c, cls in set_class_sites(disc, t):
-        if c not in moves: continue
-        new = class_at(t, moves[c], tier_of(cls))
+        if c in lines:
+            k = tier_of(cls)
+            new = lines[c][min(lines[c], key=lambda x: (abs(x - k), -x))]
+        elif c in moves: new = class_at(t, moves[c], tier_of(cls))
+        else: continue
         if not 0 <= new < 0x80: raise SystemExit(f'{x1}: class {new:#x} doesn\'t fit a mov #imm')
         d = disc.read(x1)
         if d[off] & 0xF0 != 0xE0 or d[off + 1] != cls: raise SystemExit(f'{x1} {off:#x}: not mov #{cls:#x}')
         mod.put(x1, off + 1, bytes([new]))
-        mod.rep.append(f'{x1}: set_class({c}, {cls:#x}) -> {new:#x} ({moves[c]}\'s class of tier {tier_of(cls)})')
+        who = 'the newcomer' if c in lines else moves[c]
+        mod.rep.append(f'{x1}: set_class({c}, {cls:#x}) -> {new:#x} ({who}\'s class of tier {tier_of(cls)})')
 
 
 def move_sprites(disc, t, moves, mod):
@@ -490,10 +512,12 @@ def move_portraits(disc, t, moves, mod):
             if a > 0 and b > 0: mod.put('FACE32.DAT', 4 * p, struct.pack('>i', b))
 
 
-def place(disc, t, new_of, names=True, mod=None, sheets=True, keep=(), extra_names=None):
-    """slot P gets this disc's character S for each P: S of new_of -> the Mod. keep: slots that keep their rows
-    for a newcomer from a pack (P: P in new_of; packart.py gives it its art), whose own character may also go
-    to another slot; extra_names: {slot: name text} for them"""
+def place(disc, t, new_of, names=True, mod=None, sheets=True, keep=(), extra_names=None, own=None):
+    """slot P gets this disc's character S for each P: S of new_of -> the Mod. keep: slots that hold a newcomer
+    from a pack (P: P in new_of; packart.py gives it its art), whose own character may also go to another slot;
+    extra_names: {slot: name text} for them; own: {kept slot: {'stats': [rows], 'start': [row], 'promo': [rows]}},
+    the newcomer's rows (roster.py), character byte the slot's. A kept slot without them keeps its own rows (a
+    copy, when its character plays elsewhere too)"""
     mod = mod or Mod(disc)
     cast = set(t.cast())
     for p, s in new_of.items():
@@ -501,6 +525,7 @@ def place(disc, t, new_of, names=True, mod=None, sheets=True, keep=(), extra_nam
         if s not in cast: raise SystemExit(f'character {s}: no starting row on this disc')
         if not t.can_take(p, s): raise SystemExit(f'character {s} lacks sprites slot {p} shows ({sorted(t.kinds(p))})')
     if any(new_of[p] != p for p in keep): raise SystemExit('a kept slot maps to itself')
+    if set(own or {}) - set(keep): raise SystemExit('rows of their own for slots that aren\'t kept')
     placed = [s for p, s in new_of.items() if p not in keep]
     if len(set(placed)) != len(placed): raise SystemExit('a character can go to one slot only')
     moves = [(p, s) for p, s in sorted(new_of.items()) if p != s]
@@ -508,12 +533,18 @@ def place(disc, t, new_of, names=True, mod=None, sheets=True, keep=(), extra_nam
         if s not in new_of: raise SystemExit(f'character {s} moves to slot {p}, so slot {s} needs someone too')
     leaving = {p for p in new_of if p not in new_of.values()}
 
-    # gameplay rows, every copy
-    rebuild_table(t, mod, 'stats', STATS_LEN, new_of, leaving)
-    rebuild_table(t, mod, 'start', START_LEN, new_of, leaving)
-    rebuild_table(t, mod, 'promo', PROMO_LEN, new_of, leaving)
+    # gameplay rows, every copy; a kept slot's: the newcomer's, else the slot's own
+    own = {p: dict({'stats': t.stats(p), 'start': [t.start(p)], 'promo': t.promo(p)}, **(own or {}).get(p, {}))
+           for p in keep}
+    for p, rows in own.items():
+        for kind in ('stats', 'start', 'promo'):
+            if any(r[0] != p for r in rows[kind]): raise SystemExit(f'slot {p}: {kind} rows of another character')
+    rebuild_table(t, mod, 'stats', STATS_LEN, new_of, leaving, {p: r['stats'] for p, r in own.items()})
+    rebuild_table(t, mod, 'start', START_LEN, new_of, leaving, {p: r['start'] for p, r in own.items()})
+    rebuild_table(t, mod, 'promo', PROMO_LEN, new_of, leaving, {p: r['promo'] for p, r in own.items()})
     mod.rep.append('stats, starting and promotion rows: ' + ', '.join(f'{p} <- {s}' for p, s in moves)
-                   + (f'; leaving: {sorted(leaving)}' if leaving else ''))
+                   + (f'; leaving: {sorted(leaving)}' if leaving else '')
+                   + (f'; kept for packs: {sorted(keep)}' if keep else ''))
 
     # dialogue faces and models
     fname, fbase = t.c['faces']
@@ -529,7 +560,8 @@ def place(disc, t, new_of, names=True, mod=None, sheets=True, keep=(), extra_nam
 
     # story promotions: set_class(slot, class) with literal arguments (X033 export 1 through 0x0607800C; S3:
     # X1BTLAHL promotes Gracia to 0x58 and Julian to 0x20, 0x48) give the newcomer their class of that tier
-    set_class_literals(disc, t, dict(moves), mod)
+    lines = {p: {tier_of(r[1]): r[1] for r in rows['stats']} for p, rows in own.items()}
+    set_class_literals(disc, t, dict(moves), mod, {p: ln for p, ln in lines.items() if set(ln.values()) != {r[1] for r in t.stats(p)}})
 
     # the slot's enemy and guest versions, and its own art on room, cutscene and battle sheets
     targets, monster_names = enemy_version_art(disc, t, dict(moves), mod) if moves else ({}, {})
