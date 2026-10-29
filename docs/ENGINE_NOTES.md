@@ -2956,6 +2956,44 @@ in SCENE_API "4. X008".
   same as with the scene (a level-up's random stat gains can differ: the scene draws random numbers for its
   effects first) and that whole battles go on with the scenes off.
 
+- **From the decomp** (`decomp/s3/x014.c`, all 406 functions, 28 Oct 2026; its slots in SCENE_API 4.6):
+  - *Record pools*, each a fixed array with a free mark and a debug-screen line when full: sprite effects (170 x
+    0x54 at *0x0609A36C, "Empty SPREFF Work"; bursts, smoke, glints, embers, rising sparks, dots, drops, beams,
+    ribbons, streaks, shards, each a per-frame function and an end frame), per-model effects (32 x 40 at
+    *0x0609A550, "Empty PC_FUNC Work": {model, step, state, delay, frames}; the hit flash, knockback, fall and
+    vanishing, the camera's swinging point, smoke and embers on some monsters), part records (110 x 0xA4 at
+    *0x0609A554, "Empty USR_OBJ Work": child, sibling, item list, position, scale, the turn as a quaternion, three
+    tweens) and items (146 x 56 at *0x0609A558, "Empty PART Work": number, polygon list, next, placement).
+  - *Model files*: a 0x800-byte header (four parts' {offset, -, size}: texture table, packed textures, model data,
+    animations; then the loadable animations {id, offset, size} to -1) read by an 8-state step (0x06094A10, state
+    *0x0609A524). Textures go to the model's VRAM (+0x1C) through slots +0x50 + 1 on (past 199 from 0x12B);
+    model data holds the variants (a weapon's, the aura's: variant 1) and the part stream: 0xFE ends a level,
+    0xFD opens a child, any other byte is an item of that number (0 and 0x80 a polygon list, 48 and 0x81 a placed
+    item with 10 words, others a point with 3). Points 9, 1, 32, 16, 17 and 48 are kept in the model as drawn
+    (+0x90..+0xD4: the camera's and effects' anchors); 16 and 17 are the hands, whose positions frame to frame make
+    the weapon trail (a beam every other frame).
+  - *Animations*: per part a 64-byte track (key counts and frame tables for position, turn and scale; turn keys
+    16-bit quaternions x 4), tweened between keys (the turn spherically, 0x060963F4); events per animation {frame,
+    kind} set the model's flags (0 and 1 the next swing, 4 and 5 hits, 6 a hit, 7 dust, 8 an end, 22-29 the glow
+    switches, others with a high byte a sound). Loadable animations are packed: two interleaved 16-bit channels of
+    zigzag deltas against a linear prediction, values from a bit stream with a unary-prefixed length (0x06099D24).
+  - *Camera fit* (exports 87-90): up to 8 points with radii, two view angles; the screen edges' angles at the
+    focal length *0x060FFC68 (half-widths 140 and 64), the points' extents against each edge, a position where all
+    show (0x0609D4E0) and a target a quarter focal length on (0x0609D4D0).
+  - *Ghostly models* (+0x10A: 0x203F kind 1; 0x208D-0x208F kind 2): an aura mesh of 8 rings (12 or 32 points)
+    rebuilt every frame from the frame counter, its normals made once. Gold and silver weapons: items 0xFD and 0xFC
+    recolour the weapon's part 0x80 (the debug labels "kinkin" and "gin"). A stage-less side stands on a 15 x 14
+    floor of quads with an animated texture by terrain (0x060932F0).
+  - *Oddities in the original* (kept in the C): the horizon's screen point (0x06090630) is read uninitialised when
+    the point lies behind the near plane (the first frame of a scene): from the frame task it holds the r12 and r11
+    the task's caller left, pushed there by 1ST 0x06014354 (the debug number, called just before), so the line
+    scroll is set from a register (the C's frame differs: other leftovers); a model's textures
+    past 0x1C000 bytes go to the second VRAM area from the start of the unpacked data again, not from 0x1C000
+    (state 4); new keys' turn flag is set to 0xFE whichever way the quaternions' dot product points, so the "take
+    the short way" branch never acts (0x0609664C, 0x06097030); export 23 moves a model's lists by the byte
+    difference x 24; a new first child takes the old first child as its own child (0x0609870C; only ever used on a
+    part without children).
+
 ## The options menu (X018) and the config bytes (code, 27 Oct 2026)
 
 - X018 export 0 (0x060895C8) is the options menu. Its items (labels 0xFB + item, help 0x106 + item) and game-state
