@@ -600,9 +600,9 @@ ORIG(0x06055304) void x007_object_shake(s32 k)
     *(s16 *)(o + 8) = a0;
 }
 
-/* export 7: map object k opened: its angle +6 through the 16 values of 0x0605D2E0, a frame each, sound 0x20E at the
- * ninth. Returns the last wait's r0 (4 k without the object) */
-ORIG(0x06055390) s32 x007_object_open(s32 k)
+/* export 7: map object k (a chest) shut: its lid's angle +6 through the 16 values of 0x0605D2E0 (0x2400 down to
+ * 0, a bounce), a frame each, sound 0x20E at the ninth. Returns the last wait's r0 (4 k without the object) */
+ORIG(0x06055390) s32 x007_lid_shut(s32 k)
 {
     u8 *o = OBJECTS[k];
     s32 i, r = k << 2;
@@ -615,9 +615,9 @@ ORIG(0x06055390) s32 x007_object_open(s32 k)
     return r;
 }
 
-/* export 8: map object k closed: sound 0x20D, then its angle +6 through the 16 values of 0x0605D300, a frame each.
- * Returns the last wait's r0 (4 k without the object) */
-ORIG(0x060553F4) s32 x007_object_close(s32 k)
+/* export 8: map object k (a chest) opened: sound 0x20D, then its lid's angle +6 through the 16 values of 0x0605D300
+ * (0x400 up to 0x2800), a frame each. Returns the last wait's r0 (4 k without the object) */
+ORIG(0x060553F4) s32 x007_lid_open(s32 k)
 {
     u8 *o = OBJECTS[k];
     s32 i, r = k << 2;
@@ -2764,7 +2764,7 @@ ORIG(0x06059D64) void x007_search(s32 unit, s32 x, s32 y)
         x003_say(0x978, 0xA0, 0x90, 1);
         return;
     }
-    if ((*(s16 *)e & 0xFFF) == 19) x007_object_close(v & 15);
+    if ((*(s16 *)e & 0xFFF) == 19) x007_lid_open(v & 15);
     it = *(u32 *)(e + 8) & 0xFFFF;
     if ((*(u32 *)(e + 8) & 0xFFF00000) == 0x02000000) {
         s1st_sound(0x108);
@@ -2801,7 +2801,7 @@ ORIG(0x06059D64) void x007_search(s32 unit, s32 x, s32 y)
                     /* passed (0x97B, 0xA0, 0xA2, w2, 12, 0, -2) */
                     (void)w2;
                     if (x007_ask(0x97B) == 1) continue;
-                    if ((*(s16 *)e & 0xFFF) == 19) x007_object_open(v & 15);
+                    if ((*(s16 *)e & 0xFFF) == 19) x007_lid_shut(v & 15);
                     x003_msg_arg_set(it, 2);
                     x003_say(0x976, 0xA0, 0x98, 1);
                     return;

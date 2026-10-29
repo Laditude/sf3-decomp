@@ -1065,30 +1065,33 @@ Actor table: 0x0605C5B0, 192 × Obj*. Ids 0–59 are force characters (7 = Julia
 
 #### 4.1 Export table (field)
 
-| slot | address | proposed name | C prototype | behaviour | conf | example |
+All 22 slots, from the decomp (`decomp/s3/x008.c`, 29 Oct 2026; behaviour in ENGINE_NOTES "The field, X008"). Slots
+1-13 and 16-18 are X007's twins (the same code at other addresses, 4.2).
+
+| slot | address | name (decomp; earlier name) | C prototype | behaviour | conf | example |
 |---|---|---|---|---|---|---|
-| 0 | 06055380 | field_init | `void (void)` | X002#1(2), X005#33, X005#0, X005#9(0x210000)… | code (partial) | — |
-| 1 | 06056360 | actor_get | `Obj *actor_get(unsigned id)` | table[id], or NULL for id > 191 | code | X1BEER@0605F734(7) |
-| 2 | 06055FE8 | actors_place | `void actors_place(const ActorPlace *l, int first_id)` | 24-byte records: `{s16 code (-1 ends); s16 cond; u32 *script; fixed x,y,z; s16 angle}`. cond: -1 = always; 0x1000\|f = needs flag f set; f = needs f clear. code ≤ 59: actor id = code (character). Otherwise actor id = first_id++. If the actor exists it is moved (X005#3); otherwise created with X005#2(code\|0x1000). Then: anim 1, random frame phase, angle, script, home (+0x68/+0x6A) = start position, +0x61 = 1 if flag 0x22E is set, else 3. The list is remembered in 0x06023AA0[4]. A record whose condition fails still takes its id (S1's engine: it doesn't; SF3X build 66 filters the S1 bank's lists, `ENGINE_NOTES.md`). | code | X1ASPI_H@0605E598(l,71) |
-| 3 | 060561E8 | field_actors_init | `void field_actors_init(const ActorPlace *l)` | Clears the actor table and the 4 list slots. Unless flag 0x103 is set, places the leader (gamestate +0x100) at the saved position (gs +0x1C/+0x20/+0x24, angle +0x28). Then actors_place(l, 61), wait 1 frame. Creates the camera rig: X005#2(0, leader pos), +0x6C = leader, speeds 8.0/4.0, +0x5D \|= 0x10, script follow. Then X005#13(rig) and camera yaw = gs+0x116 + 0x800. Not called by scenes (scene loader). | code | — |
-| 4 | 06056304 | actor_alloc_id | `int (void)` | highest used id in 61..90, plus 1; -1 if 90 is taken | code | (battle: X007) |
-| 5 | 06056334 | actor_slot | `Obj **actor_slot(int id)` | &table[id] | code | X1ASPI_H@0605EC5A(71) |
-| 6 | 0605AD84 | fx_hide | `void (int i)` | 0x0605CCA0[i]->kind = 0 | code / guess | — |
-| 7 | 0605ACCC | fx_play_a | `void (int i)` | sound/frame sequence 0x0605B330 on effect object i | guess | — |
-| 8 | 0605AD30 | fx_play_b | `void (int i)` | sound 0x20D and frame list 0x0605B350 | guess | — |
-| 9 | 0605A48C | — | `(… 2 stack args)` | list/window helper | guess | — |
-| 10 | 0605A510 | — | `(…)` | window helper (X003#10). Called by X024 (church). | guess | X024 |
-| 11 | 0605A5D8 | icons_load | `int (void)` | loads texture descriptor 0x0605B2DC ("T_") to 0x060BF000 and makes four 8×8-cell VDP1 sprites (0x0605CC90/0x0605CC60) | code | X1ASPI_C@0605ED12 |
-| 12 | 0605A5A8 | icons_free | `int (void)` | releases the 4 sprites (0x060139F8) | code | X1ASPI_C@0605EC9A |
-| 13 | 0605A50C | stub | `int (void)` | returns 0 | code | — |
-| 14 | 0605477C | map_collide | `int (Obj*, vec*)` | collision test against X006#7 data. Used by X005 ops 8 and 24. | code / guess | X005 0x0603F492 |
-| 15 | 06059A40 | — | `(…)` | large; flag 0x22E (probably talk/search) | guess | — |
-| 16 | 0605A6E4 | status_window_open | `(int a, int char)` | X002#66, character record, window 0x0605B2D8 | guess | — |
-| 17 | 0605AA54 | status_window_close | `void (void)` | X003#4 on 0x0605B2D8, then slot 12 | code | — |
-| 18 | 0605A454 | char_count_item | `int (int char_id, int item)` | Counts the character's 4 halfwords at record+0x30 (low 9 bits) equal to `item`. The 19 HQ-scene calls pass only r4 and ignore r0, so in the field they **do nothing**. They look like a leftover of X007#18 (delete unit object). | code | X1ASPI_H@0606068A |
-| 19 | 06057674 | field_level_up | `(…)` | applies EXP with the field level-up screen (ENGINE_NOTES) | usage | — |
-| 20 | 060559E4 | char_load_sprite | `void (int char_id, int async)` | Table 0x0605B0F4 (60 × 28 bytes) indexed by char and promotion tier (X002#37) gives (sector, size/16). Loads that sheet to 0x002E8000: async through the face queue (0x06012238), whose callback 0x060559D0 calls X005#9 to register the sheet, or sync (0x060124DC). Church scenes then call X005#7(obj,-1). | code | X1ASPI_C@0605F1FA(c,1) |
-| 21 | 06055F30 | place_names_start | `void (void)` | Reads the scene header +0x60 list (12-byte entries, terminated by -1/-2) and gamestate+0x119, then starts task 0x06055BB4 (place-name banners). | code | X1DLMANT@0605E094 |
+| 0 | 06055380 | field (field_init) | `int field(void)` | The field: set-up (the scene's files, X005, the leader's sprite, text, X006, regions, the scene's statics as the fifth list, the entry, the actors, the scene's slots 0 and 5, the map objects), then the loop until a region is acted on (exits, step-on events, A, the menu, the options). Returns the scene's exit (X002's main loop takes it) | code (decomp) | — |
+| 1 | 06056360 | unit_obj (actor_get) | `Obj *unit_obj(unsigned id)` | table[id], or NULL for id > 191 | code (decomp) | X1BEER@0605F734(7) |
+| 2 | 06055FE8 | statics_place (actors_place) | `void statics_place(const ActorPlace *l, int first_id)` | 24-byte records: `{s16 code (-1 ends); s16 cond; u32 *script; fixed x,y,z; s16 angle}`. cond: -1 = always; 0x1000\|f = needs flag f set; f = needs f clear. code ≤ 59: actor id = code (character). Otherwise actor id = first_id++ (up to 90). If the actor exists it is moved (X005#3); otherwise created with X005#2(code\|0x1000). Then: anim 1, random frame phase, angle, script, home (+0x68/+0x6A) = start position, +0x61 = 1 if flag 0x22E is set, else 3. The list is remembered in 0x06023AA0[4]. A record whose condition fails still takes its id (S1's engine: it doesn't; SF3X build 66 filters the S1 bank's lists, `ENGINE_NOTES.md`). | code (decomp) | X1ASPI_H@0605E598(l,71) |
+| 3 | 060561E8 | map_enter (field_actors_init) | `void map_enter(const ActorPlace *l)` | Clears the actor table and the 4 list slots. Unless flag 0x103 is set, places the leader (gamestate +0x100) at the saved position (gs +0x1C/+0x20/+0x24, angle +0x28). Then statics_place(l, 61), wait 1 frame. Creates the camera rig: X005#2(0, leader pos), +0x6C = leader, speeds 8.0/4.0, +0x5D \|= 0x10, script follow. Then X005#13(rig) and camera yaw = gs+0x116 + 0x800. Not called by scenes (export 0 calls it). | code (decomp) | — |
+| 4 | 06056304 | object_id_alloc (actor_alloc_id) | `int (void)` | highest used id in 61..90, plus 1; -1 if 90 is taken | code (decomp) | (battle: X007) |
+| 5 | 06056334 | unit_obj_slot (actor_slot) | `Obj **unit_obj_slot(int id)` | &table[id] | code (decomp) | X1ASPI_H@0605EC5A(71) |
+| 6 | 0605AD84 | object_clear92 (fx_hide) | `int (int k)` | map object k's (0x0605CCA0) byte +92 cleared; returns 4k | code (decomp) | — |
+| 7 | 0605ACCC | lid_shut (fx_play_a) | `int (int k)` | map object k (a chest) shut: the lid's angle +6 from 0x2400 down to 0 with a bounce (0x0605B330), a frame each, sound 0x20E at the ninth | code (decomp) | — |
+| 8 | 0605AD30 | lid_open (fx_play_b) | `int (int k)` | opened: sound 0x20D, the lid's angle from 0x400 up to 0x2800 (0x0605B350). Examining a chest opens it and shuts it again when nobody has room | code (decomp) | — |
+| 9 | 0605A48C | value_change | `void (list, int new, int old, int row, int e, int y)` | a value's change in a window's list: the new value (3 digits) at x 82 (182 with e == 0), y + 15 row, and an up (1) or down (2) icon (slot 10) unless equal | code (decomp) | — |
+| 10 | 0605A510 | icon_show | `int (list, int k, int x, int y, int slot)` | icon k (0-3, slot 11) at (x, y) in a window's sprite list, its command kept in 0x0605CC70[slot]; -1 when X003 has no command free. Called by X024 (church) | code (decomp) | X024 |
+| 11 | 0605A5D8 | icons_load | `int (void)` | loads texture descriptor 0x0605B2DC ("T_") to 0x060BF000 and makes four 8×8-cell texts (handles 0x0605CC90, layouts 0x0605CC60); 0 | code (decomp) | X1ASPI_C@0605ED12 |
+| 12 | 0605A5A8 | texts_free | `int (void)` | releases the 4 texts (0x060139F8); 0 | code (decomp) | X1ASPI_C@0605EC9A |
+| 13 | 0605A50C | zero | `int (void)` | returns 0 | code (decomp) | — |
+| 14 | 0605477C | wall_hit (map_collide) | `int (Obj *o, vec *p)` | a step of o to p against the walls of o's 128-unit cell (X006#7): within 16 units across a wall and between its ends, or within 16 of an end: the wall's angle + 0x10000; else 0. Used by X005 ops 8 and 24 | code (decomp) | X005 0x0603F492 |
+| 15 | 06059A40 | who_for_item | `int (int u, int kind, int a)` | a member picked for an item (from u on) with each member's item window (slot 16): the list scrolls, cancel (GS +0x106 or button 0x80) -1, confirm the member; -1 when u isn't a member | code (decomp) | — |
+| 16 | 0605A6E4 | item_info (status_window_open) | `int (int unit, int kind)` | an item's info window (0x0605B2D8) for a unit: class and level; when it may equip it, attack, defence, agility, +0x89, +0x88 and their changes worn (slot 9); else why not (not equipment, how many carried, none, once promoted). Returns X002#42's answer | code (decomp) | — |
+| 17 | 0605AA54 | window_close (status_window_close) | `void (void)` | X003#4 on 0x0605B2D8 and the texts freed (slot 12), when open | code (decomp) | — |
+| 18 | 0605A454 | item_count (char_count_item) | `int (int char_id, int item)` | Counts the character's 4 halfwords at record+0x30 (low 9 bits) equal to `item`. The 19 HQ-scene calls pass only r4 and ignore r0, so in the field they **do nothing**. They look like a leftover of X007#18 (delete unit object). | code (decomp) | X1ASPI_H@0606068A |
+| 19 | 06057674 | field_levelup | `int (int unit)` | a unit's pending EXP applied with the field's level-up messages (X033 at 0x06078000): level, a spell learned or raised, HP, MP, attack, defence, agility, a button; 1 when no level was gained, else 0 | code (decomp) | — |
+| 20 | 060559E4 | char_sprite (char_load_sprite) | `void (int char_id, int async)` | Table 0x0605B0F4 (60 × 28 bytes) indexed by char and promotion tier (X002#37) gives (sector, size/16). Loads that sheet to 0x002E8000: async through the face queue (0x06012238), whose callback 0x060559D0 calls X005#9 to register the sheet, or sync (0x060124DC). A character past the 60 rows reads past the table. Church scenes then call X005#7(obj,-1). | code (decomp) | X1ASPI_C@0605F1FA(c,1) |
+| 21 | 06055F30 | place_names (place_names_start) | `void (void)` | starts the guide (task 0x06055BB4: the scene header +0x60's places, 12-byte entries ended by -1/-2; the button GS +0x10E shows the next not done, with an arrow model pointing at it); the place GS +0x119 was at shown again at once | code (decomp) | X1DLMANT@0605E094 |
 
 Scene-local wrappers (each scene has a copy, X1AHIRU 0x0605F0F0–0x0605F290) take an NPC id (≤ 0x3FFF:
 scene NPC table lookup 0x0605EE14; otherwise id-0x4000 through 0x0605EE6C) and call X005 #5, #22,
@@ -1109,8 +1112,8 @@ module, X007"). Slot 19 is empty (data). "Unit" is a character 0-59 or a monster
 | 4 | 0605B998 | object_id_alloc | `int object_id_alloc(void)` | One past the highest map id in use (61-90; 61 when none), -1 when 90 is taken | code (decomp) | X1BTL316@0605E922 |
 | 5 | 0605B9C8 | unit_obj_slot | `Obj **unit_obj_slot(int id)` | &table[id] | code (decomp) | X1BTL316@0605EB04 |
 | 6 | 06055448 | object_clear92 | `int object_clear92(int k)` | Map object k's byte +92 cleared (when it exists) | code (decomp) | — |
-| 7 | 06055390 | object_open | `int object_open(int k)` | Map object k (a chest or door) opens: its angle +6 through 16 steps, a frame each, sound 0x20E at the ninth | code (decomp) | — |
-| 8 | 060553F4 | object_close | `int object_close(int k)` | Closes it again: sound 0x20D, 16 steps back | code (decomp) | — |
+| 7 | 06055390 | lid_shut | `int lid_shut(int k)` | Map object k (a chest) shuts: its lid's angle +6 from 0x2400 down to 0 with a bounce, 16 steps, a frame each, sound 0x20E at the ninth (29 Oct 2026: called open before, the tables say otherwise) | code (decomp) | — |
+| 8 | 060553F4 | lid_open | `int lid_open(int k)` | Opens it: sound 0x20D, its lid's angle from 0x400 up to 0x2800, 16 steps (examining a chest opens it, and shuts it again when nobody has room) | code (decomp) | — |
 | 9 | 0605B054 | value_change | `void value_change(list, int new, int old, int row, int col, int y)` | A stat's new value (3 digits) in a window list with an up (1) or down (2) icon (slot 10) | code (decomp) | — |
 | 10 | 0605B0D8 | icon_show | `int icon_show(list, int k, int x, int y, int slot)` | Icon k (0-3, slot 11) at (x, y) in a window's sprite list; -1 when X003 has no command free | code (decomp) | — |
 | 11 | 0605B1A0 | icons_load | `int icons_load(void)` | The four 8 x 8 icons decompressed to 0x060BF000 and laid out | code (decomp) | — |
