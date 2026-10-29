@@ -875,6 +875,10 @@ The per-frame task 0x0603E2C8 (priority 0x10A) runs each live object: callback `
 script (unless `+0x63` is set), then movement toward `+0x3C..+0x44`. The draw task is 0x0603DEFC
 (priority 0x100). Global flag 0x10F turns off all object drawing.
 
+From the decomp (`decomp/s3/x005.c`, 29 Oct 2026): all 40 slots, the 47 script ops and the 39 field accessors
+are in C; the C names are the proposed names with `x005_` (ops `x005_op_*`, accessors `x005_field_<offset>`),
+and every row below was checked against it.
+
 #### 1.1 Export table
 
 | slot | address | proposed name | C prototype | behaviour | conf | example |
@@ -889,11 +893,11 @@ script (unless `+0x63` is set), then movement toward `+0x3C..+0x44`. The draw ta
 | 7 | 0603DC74 | obj_set_sprite | `void obj_set_sprite(Obj*, int sprite_id)` | Kind 1 only. If id ≥ 0, sets sprite+0x22 = id. Then 0x0603D534 rebinds the frame and animation tables and w/h from the directory. All 21 scene calls pass -1: they rebind after reloading a sheet, for example the new class sprite after a church promotion. | code | X1ASPI_C@0605F208(o,-1) |
 | 8 | 0603D194 | sprite_register_entry | `void sprite_register_entry(SpriteDir *e, u8 *sheet)` | Assigns a slot (0x06042AF0[id] → 0x060429E0[slot] = e). Relocates the null-terminated pointer lists at +0x10 and +0x14 by `sheet`, once (skipped if already > 0x1FFFFF). An entry with variant byte +0x0A and id ≤ 59 registers only if X002#37(id) == variant. X002#37 returns the promotion tier from class byte +0x78: 0 if ≤ 31, 1 if 32–71, 2 if > 71. | code | (slot 9) |
 | 9 | 0603D258 | sprite_register_sheet | `void sprite_register_sheet(u8 *sheet)` | Walks 24-byte directory entries until id == -1 and calls slot 8 for each. Bases seen: 0x00210000 (scene CHR), 0x00240000, 0x002E8000 (character reload, X008#20). | code | X1DLMA_J@0605E494(0x210000) |
-| 10 | 0603D28C | sprite_unregister_sheet | `void sprite_unregister_sheet(u8 *sheet)` | Frees the slots of every id in the sheet. | code | — |
+| 10 | 0603D28C | sprite_unregister_sheet | `void sprite_unregister_sheet(u8 *sheet)` | Frees the slot of every id in the sheet (id 0 skipped): the id is set to 63, then its slot cleared. | code | — |
 | 11 | 0603D8E0 | obj_alloc | `Obj *obj_alloc(void)` | Returns the first free object, or NULL. **No initialisation**: freed objects are zeroed, so the caller fills every field. Every scene calls this once, from a scene-local spawner (e.g. X1AHIRU 0x0605E3C0) that builds its scene objects field by field. | code | X1AHIRU@0605E446 |
 | 12 | 0603D904 | obj_free | `void obj_free(Obj*)` | Kind 1: frees the sprite instance (0x0603CC10). Then zeroes all 0x74 bytes. **Does not clear the X008/X007 actor-table entry**; scenes do that through X008#5. | code | X1BTL316@0605EAFE |
 | 13 | 060413D4 | camera_set_target | `void camera_set_target(Obj*)` | 0x06041880 = obj. X008#3 points it at the camera-follow object. | code | X008 0x0605629C |
-| 14 | 0603D8A8 | camera_set_bounds | `void camera_set_bounds(const s16 b[4])` | 0x060418B0[i] = b[i] << 16. Script op 11 (follow) clamps to it. Order is probably xmin, zmin, xmax, zmax. | code (order guess) | X1BTL328@06060A72 |
+| 14 | 0603D8A8 | camera_set_bounds | `void camera_set_bounds(const s16 b[4])` | 0x060418B0[i] = b[i] << 16. Script op 11 (follow) clamps to it. Order xmin, zmin, xmax, zmax. | code | X1BTL328@06060A72 |
 | 15 | 0603D8C4 | player_set_bounds | `void player_set_bounds(const s16 b[4])` | 0x06041890[i] = b[i] << 16. Script op 25 clamps to it. | code / guess | X1BTL328@06060A7E |
 | 16 | 060409A4 | obj_set_callback | `void obj_set_callback(Obj*, void (*fn)(void))` | +0x70 = fn, called every frame before the script. The current object is `*(Obj**)0x06042AE4`. | code | — |
 | 17 | 060409B4 | obj_face_each_other | `void obj_face_each_other(Obj *a, Obj *b)` | **Blocking**, at most 60 frames. Turns a toward b and b toward a (angle +8) by at most ±0x1000 per frame. | code | — |
@@ -904,7 +908,7 @@ script (unless `+0x63` is set), then movement toward `+0x3C..+0x44`. The draw ta
 | 22 | 0603DCC0 | obj_stop | `void obj_stop(Obj*)` | set_script(0x060415A8 = `[16]`). Stops the script but **not** a pending move. Scenes clear +0x3C..+0x44 themselves (X1AHIRU 0x0605F220). | code | X1AHIRU@0605F14E |
 | 23 | 0603DCD8 | obj_script_follow | `void obj_script_follow(Obj*)` | set_script(0x0604158C = `[11, 0,1, 12,0xFFFF,0]`): follows +0x6C (camera rig). | code | — |
 | 24 | data 060418C0 | camera_angles | `struct { s16 pitch, yaw, roll; }` | Defaults: pitch 0xEC00 (≈ -28°), yaw 0. X008#3 sets yaw = gamestate+0x116 + 0x800. | code | — |
-| 25 | data 060418A0 | camera_dist | `fixed[2]` | Both -512.0 at init. The camera update reads +0; +4 is used by debug camera mode (slot 30). | code / guess | — |
+| 25 | data 060418A0 | camera_dist | `fixed[2]` | Both -512.0 at init. +0 is the distance, +4 its target: the camera update eases +0 toward +4 (by the camera block's +0x10); with flag 0x10C +4 is the camera block's distance. | code | — |
 | 26 | 0603FB04 | input_poll_action | `int input_poll_action(void)` | Tests the pad edge word 0x060214B0 against the user-mapped button masks at gamestate +0x108/+0x104/+0x110. Sets X002#9 struct +8/+12/+16. Returns 1 if any matched. Used by script op 26 and inside op 24. | code | — |
 | 27 | data 060FA000 | obj_pool | `Obj[80]` | The object pool. | code | X006, X008 |
 | 28 | 0603DCF0 | obj_wait_script | `void obj_wait_script(Obj*)` | Blocks, at most 300 frames, until `script[pc] == 16` (END reached). | code | X1AHIRU@0605F186 |
@@ -929,7 +933,7 @@ Offsets are confirmed by obj_create, the interpreter and the script field table 
 | 0x08 | 3 | u16 | facing angle (0x8000 default) |
 | 0x0A | 4 | s16 | ? |
 | 0x0C/0x10/0x14 | 5/6/7 | fixed | x / y / z |
-| 0x18 | 8 | fixed | height / radius (sprite h/2, 16.0 for kind 4, 3.0 for kind 6) |
+| 0x18 | 8 | fixed | height / radius (sprite h/2, 16.0 for kind 4, 48.0 for kind 6) |
 | 0x1C/0x20/0x24 | 9/10/11 | fixed | scale x/y/z (1.0) |
 | 0x28/0x2C/0x30 | 12/13/14 | fixed | velocity / step (zeroed by set_pos) |
 | 0x34 | 15 | fixed | move speed (4.0; camera rig 8.0) |
@@ -939,7 +943,7 @@ Offsets are confirmed by obj_create, the interpreter and the script field table 
 | 0x4C | 21 | fixed | 2.0 (?) |
 | 0x50, 0x54 | 22, 23 | u32 | ? (0x54 = 0 at create) |
 | 0x58 | 24 | Sprite* | sprite instance (kind 1) |
-| 0x5C | 25 | u8 | kind in low nibble: 0 = not drawn (hidden), 1 = sprite, 2/5/7 = other draw paths, 4 = marker, 6 = map model (drawn by X006), 8 = special. Bit 0x80 = draw shadow. |
+| 0x5C | 25 | u8 | kind in low nibble (the draw task 0x0603DEFC): 0 = not drawn, 1 = sprite (0x0603DD30), 2 = model (+0x58, turned by +0x0A/+8/+6), 4 and 7 = X006#31 (mode 0 / 1), 5 = own draw function (+0x58), 6 = map model light (X006 0x060461A4, not drawn), 8 = X006#32. Bit 0x40 = no shadow; bit 0x80 = a ground quad drawn first (0x0603D664). |
 | 0x5D | 26 | u8 | flags: ≠ 0 means arrival ignores Y (3 by default; the camera rig adds 0x10) |
 | 0x5E | 27 | u8 | movement axis code (16/17/18) |
 | 0x5F | 28 | u8 | condition flag (set by ops 17–20, 23; tested by 14/15) |
@@ -981,8 +985,8 @@ So a label is the word `0x80000000|id`, and a jump to it is `0x80000000|id` or `
 | 6 | 3 | MOVEFWD dang,dist | move dist in direction facing + dang | code |
 | 7 | 3 | MOVEDIR ang,dist | move dist in absolute direction ang | code |
 | 8 | 4 | WANDER base,rand,radius | random walk: random heading, step base + rand·r. Checks collision (0x0603EDAC, X008/X007#14). Turns back toward home (+0x68/+0x6A) outside radius. Skipped in battle (flag 0x103). | code |
-| 9 | 4 | WANDER2 a,b,c | random-heading walk variant (rand, 0x0603EDAC) | code / guess |
-| 10 | 1 | KEEP_DIST | push/follow the parent (+0x6C) using both radii (+0x18 × +0x1C) | code / guess |
+| 9 | 4 | WANDER2 a,b,c | random-heading walk variant (rand, 0x0603EDAC) | code |
+| 10 | 1 | KEEP_DIST | push/follow the parent (+0x6C) using both radii (+0x18 × +0x1C) | code |
 | 11 | 1 | FOLLOW | move toward the parent's position, clamped to the camera bounds (X005#14). This is the camera rig. | code |
 | 12 | 3 | LOOP n,target | n = 0xFFFF loops forever. Otherwise ++counter(+0x64); while < n jump, else counter = 0 and pc += 3. | code |
 | 13 | 2 | GOTO target | | code |
@@ -997,7 +1001,7 @@ So a label is the word `0x80000000|id`, and a jump to it is `0x80000000|id` or `
 | 22 | 3 | ADD k,v | field[k] += v | code |
 | 23 | 3 | CMP k,v | cond = (field[k] == v) | code |
 | 24 | 1 | PLAYER | one frame of pad control (0x06023AC1/C3 directions, camera-relative, 8.0/3.0 speed, walk animation via X005#6, collision 0x06041744, X005#26) | code |
-| 25 | 1 | PLAYER2 | pad control variant: avoids actors (X008#1 up to id 0xBF), clamps to X005#15 bounds | code / guess |
+| 25 | 1 | PLAYER2 | pad control variant: avoids actors (X008#1 up to id 0xBF), clamps to X005#15 bounds | code |
 | 26 | 1 | POLL | X005#26 | code |
 | 27 | 1 | DELETE | X005#12 on self, yield | code |
 | 28 | 2 | ANIM a | X005#6(self, a & 0xFF) | code |
