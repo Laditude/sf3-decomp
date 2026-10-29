@@ -267,6 +267,15 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06014720: 0,     # 1ST SCU DSP programs loaded (blocks marked 0x19670704 at 0x060FA000-0x060FF5FF): none
              0x060171C4: 2,     # 1ST a sprite command queued (r4 its 30 bytes, r5 the depth): r4, r5 (sets r6/r7)
              0x06009BF8: 3,     # 1ST the matrix turned to look from point r4 at point r5, r6 about z: r4-r6 (sets r7)
+             0x0602A324: 1,     # X002 export 67 -> 0x0602B918 (portrait(unit)): r4
+             0x060680B4: 3,     # X021 / X011 export 15 (an icon composed: a, b, mode): r4-r6
+             0x060714D8: 1,     # X022 export 28's code (actor_get: X008 export 1 of r4): r4. By its code, not its
+                                # slot 0x06070150, which is X012's 6-argument path search where X012 is loaded
+             0x06070CC8: 1,     # X022 export 16's code (portrait_preload: X002 export 67 of r4): r4
+             0x06070E54: 2,     # X022 export 18's code (say, portrait left open: who, flags): r4, r5
+             0x0607101C: 2,     # X022 export 19's code (say: export 18 with r4-r7 as they come): r4, r5
+             0x060717F0: 2,     # X022 export 43's code (two actors face each other): r4, r5
+             0x06071828: 2,     # X022 export 44's code (an actor turned to an angle): r4, r5
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
@@ -299,6 +308,17 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060124DC: 4,     # part of a file (id, address, offset, size): passed to 0x06012238
              0x06012238: 4,     # part of a file queued: r4-r7 (and two stack words, not compared)
              0x06012510: 4}     # part of a file loaded: r4-r7 to 0x060124DC
+
+
+def nargs(c, pc):
+    """the registers a call to pc is compared by: ARGS_READ's for pc, else for the code a module's export slot there
+    jumps to (mov.l @(d,pc),r0; jmp @r0): the module at a shared base decides (29 Oct 2026), else 4"""
+    n = ARGS_READ.get(pc)
+    if n is None:
+        w = c.rd(pc, 2)
+        if w & 0xFF00 == 0xD000 and c.rd(pc + 2, 2) == 0x402B:
+            n = ARGS_READ.get(c.rd(((pc + 4) & ~3) + (w & 0xFF) * 4, 4))
+    return 4 if n is None else n
 
 
 def overflow(hybrid):
@@ -399,7 +419,7 @@ class Runner:
             if lp is not None and inside(lp) and not inside(pc) \
                     and pc != c.pr and not PURE_SHIFTS[0] <= pc < PURE_SHIFTS[1]:  # a call or a tail jump out
                                                                                     # (a return lands on PR)
-                calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
+                calls.append((pc, tuple(stack(v) for v in c.r[4:4 + nargs(c, pc)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, steps
         # the stubbed waits, loads and sounds (COMMON_STUBS) run before the exec hook, so their calls were never
         # compared (a sound id or a frame count could differ unseen); a stub reached from the module is recorded

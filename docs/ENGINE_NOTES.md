@@ -2792,6 +2792,80 @@ All 83 of S3's X003 functions (0x06036800, file 0x1C6, 20,012 bytes; resident in
   (0x1DE) and call its exports 9 (flag 0x109 set around it) and 8, then reload X018 and file 0xE5 (to 0x002D0000);
   12P trims the party to 12 (X002 export 26).
 
+## The field, X008 (code, from the decomp, 29 Oct 2026; `decomp/s3/x008.c`)
+
+All 101 of S3's X008 functions (0x06054500, file 0x1CB, 32,580 bytes; loaded outside battles, X007 takes its place in
+battle) are in `decomp/s3/x008.c`: the 86 the disassembler finds and 15 it doesn't (0x060551FC, 0x06055218,
+0x060552F0, 0x060561B8, 0x0605637C, 0x060563E4, 0x06056684, 0x06056DA8, 0x06057034, 0x06057B74, 0x0605A1F0,
+0x0605ADA0, 0x0605AE80, 0x0605AEC4, 0x0605AEF8). 23 are X007's twins (the same instructions, addresses apart): the
+actor table and the scene's lists placed, the item window, the icons, the map objects and their animations. Exports
+in SCENE_API "4. X008".
+
+- **The field loop** (export 0, 0x06055380; X002's main loop runs it and takes its result as the scene's exit): the
+  scene's files, X005, the leader's field sprite (export 20), the text system, X006, the regions cleared, the statics
+  list *0x0605E00C as the fifth list (0x06023AB0: the scene's event table), the entry (0x06055A74: the scene's entry
+  list *0x0605E030, 16-byte rows {entry, flag, x, y, z, angle, camera angle, +0x114} matched against GS +18), the
+  actors (export 3 with *0x0605E024), the scene's slots 0 and 5, the map objects. Entered on an exit region: that exit
+  at once. Then, while no region word is set, flag 0x104 is clear and the leader walks (its script 0x0605B0DC; debug
+  mode shows the position, angle and cell); a set word is handled and cleared:
+  - The **regions**: X002's 36 bytes at *0x0602A06C. The walk (0x060552F0) notes the event map's cell under the
+    leader (0x060B8000, 64 x 64 cells of 32 units, type << 4 | id): type 2 in word 0, type 1 (exits) in word 1, type
+    5 in word 7. X005 export 26 sets word 2 (the menu button, GS +0x108), 3 (A, +0x104) and 4 (options, +0x110).
+  - Word 0: a step-on event (kind 2; 0x060567CC): it runs always, after more than 6 frames of walking into something
+    (0x0605B0D8 counts them), when facing within 0x1FFF of the key's direction, or both, by the key's bits 8-11.
+  - Word 1: an exit (kind 1, 0x06056E58): its +8 is the field's result (sound 0x20C for key 0x101); none for that id:
+    the id itself.
+  - Word 3 (A): the one faced (0x06056F20: of objects 0-91 within 3 units of height, the nearest under 48 across,
+    half the distance for +97 bit 2, beyond 23 only within 0x2FFF of the facing) when it has a talk event, else the cell
+    ahead (0x060558E4: 2 cells ahead, types 3 and 8-11 with an event), else the menu.
+  - Word 2: X021's field menu (search, magic, items, the member list X017); flag 0x22F after it ends the field (62).
+  - Word 4: the options (X018 from file 0x1D4; the debug menu in debug mode), X017 loaded back.
+- **The scene's events** (the fifth list, 12 bytes): {s16 key (low nibble the kind: 0 talk, 1 exit, 2 step-on, 3 and
+  8-11 examined cells, 4 an item used, 5 a spell used, 7 search; high byte an item for kind 4), s16 who (low byte the
+  actor or cell id; bit 11: only facing within 0x17FF of bits 12-15; bit 10: no "you found" first), s16 condition (-1
+  always, 0x1000 | f while flag f is set, f while it is clear; 0x060563E4), +8 a message (up to 0xFFFF), a function
+  (0x06xxxxxx), a message to show (0x03xxxxxx), gold (0x02xxxxxx) or an item}. Talk (0x060566AC): a message through
+  X022's say in cutscene mode (X002 exports 68, 69), the actor turned to the leader unless its static entry's +22 is
+  above 1 (1: turned back after). Examining (0x060568D4): a chest opens (map object of key 19, export 8: sound
+  0x20D, its lid from 0x400 to 0x2800), gold (sound 0x108, kept 0..999999) or an item (X002 export 44 gives it to
+  whoever has room; none: 0x917 and the chest shuts again, export 7: the lid down to 0 with a bounce, sound 0x20E);
+  the event's flag is set once taken. X007's exports 7 and 8 are the same pair (named the other way round before,
+  29 Oct 2026).
+- **The walk** (0x06054914, the leader's per-frame step): the heading from the analog pad (beyond 16 of centre; the
+  speed scaled by its reach) or the D-pad's 16 directions, turned by the camera. A point half a cell ahead; the walls
+  of the leader's 128-unit cell (X006 export 7: points, walls {end a, end b, angle, flag byte +7: off while flag
+  0x200 + it is set}, 16 x 16 cell lists) that it reaches give slide headings along them (128 further in), and the
+  heading +-60 degrees is tried too; the first within 60 degrees that no wall blocks is taken. Objects met at the point
+  block (+97); one with +97 bit 2 is pushed 2 units unless a wall stops it (export 14). Debug mode's pad bit 4 walks
+  through walls; flag 0x130 draws them. Blocked: the leader turns toward the heading by 0x1000 a frame at most.
+- **The guide** (export 21, task 0x06055BB4): the scene's places (*0x0605E060, 12 bytes {message, flag (done once
+  set), event map id or -1 then x, z}); the button GS +0x10E shows the next not done (its name in a window 90 frames,
+  GS +0x119 its number), and every other frame an arrow model (0x0605B244) spins beside the leader pointing at it
+  while it is more than 31 units away. Off while flag 0x104 is set.
+- **Field effects** of items and spells (0x06057034, effect 20-29 with the unit and level): 20/24 statuses +0xA3 and
+  +0xA2 cured; 21/25 back to the last church (flag 0x22F; none kept, GS +20/+22 -1: 0x8D1); 26 attack, defence or
+  agility up; 27 move or luck up to 9; 28 max HP (HP set to it) or max MP up; 29 a level (EXP 100, export 19). The
+  amounts: the spell row's level value +-1.
+- **The field level-up** (export 19, with X033 at 0x06078000): its gains (level, a spell learned or raised, HP, MP,
+  attack, defence, agility) as lines of a window that scrolls once three are written, each paused by the message
+  speed, then a button.
+- **The menus**: six windows (0x0605B2B8-0x0605B2CC) round a member list (0x06058BB0: four pages: class and level, HP
+  and MP, attack/defence/agility/move, +0x88 and EXP; the picker 0x060594D4 scrolls it and turns its pages with
+  left/right), a portrait (FACE64A-D by id / 20 and class tier at 0x0605B374's offsets, FACE64M by monster group;
+  8 KB through a buffer), a 2 x 2 icon panel of the items or spells (X021's frame and ITEM_CG's images), a title, a
+  prompt and an info window (worn and carried items, or spells with X017's level marks). Magic: a caster with spells,
+  a spell the field can use (row +1 bit 7), a target for one on a member, then its field effect; Egress ends the menu.
+  Items: use (an item's use event, kind 4, or its spell row +22 as a field effect; row +3 bit 2 used up), give (to
+  oneself to the end of the bag, to one with room, or swapped with one of a full bag; each offered to equip,
+  0x06059DE4), equip (X035, file 0x1E0, over X017), drop (to the deals, X002 export 50; row +3 bit 5 with row +0 zero
+  can't). Export 15 is the member picker with each member's item window (the shops' "who for this").
+- *Oddities in the original* (kept in the C): the equip screen's "use a worn item" looks up its use event with the
+  last carried slot picked (the worn slot's index is what it then uses), and before that use writes the message speed
+  byte back as it stands instead of restoring the saved one; a cancelled target pick leaves the magic menu's target
+  -1 for the next spell; item use starts over from the leader after a field effect (only a use event returning 0 ends
+  it); the list page ignores its first argument; the debug wall line leaves the VDP1 line command's points C and D as
+  the stack holds them.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

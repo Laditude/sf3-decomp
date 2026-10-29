@@ -40,12 +40,17 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
              0x06078000: (0x02700000, 0x02702000),     # X026 (X023, X025, X027, X033, X044 share the base: --ovl)
              0x06036800: (0x02706800, 0x02708000)}     # X003
 # X014 (base 0x06088000, X017's): --ovl 02702000, 16,492 bytes to 0x0270606C
+# X008 (base 0x06054500, X007's): --ovl 02708000
 
 
 # GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,
 # 0x06020DEE-0x06020E0C, n shar's then rts), so a C division by a constant links against them (X014 0x0608B274)
 # (the ELF names carry SH's leading underscore)
-LIBGCC = {'___ashiftrt_r4_1': 0x06020E0C, **{f'___ashiftrt_r4_{n}': 0x06020E0C - 2 * n for n in range(2, 16)}}
+# 16-23: n - 16 shar's, shlr16, exts.w; 24-30: n - 24 shar's, shlr16, shlr8, exts.b; 31: rotcl, subc (X008's map
+# cells are z >> 23, 0x06020DDA, 29 Oct 2026)
+LIBGCC = {'___ashiftrt_r4_1': 0x06020E0C, **{f'___ashiftrt_r4_{n}': 0x06020E0C - 2 * n for n in range(2, 16)},
+          **{f'___ashiftrt_r4_{n}': 0x06020DE8 - 2 * (n - 16) for n in range(16, 24)},
+          **{f'___ashiftrt_r4_{n}': 0x06020DD2 - 2 * (n - 24) for n in range(24, 31)}, '___ashiftrt_r4_31': 0x06020DC0}
 
 
 def stub(at, target):
