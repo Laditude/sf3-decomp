@@ -23,7 +23,8 @@ waits' are.
 --per-frame ADDR=HEX[/HEX...][,...]: at each call of 1ST's frame wait (stubbed) the next value is written at ADDR,
 the last from then on: the pad (0x060214AC held, 0x060214AE pressed, 0x060214B0) changing from frame to frame for a
 function that reads it in a loop (X007's free-look map: the next unit, a pick, then cancel). --steps N: the first
-run's step limit (default 2,000,000; a disagreement at the limit is run again with ten times it, 20M at least).
+run's step limit (default 2,000,000; a disagreement at the limit is run again with ten times it, 20M at least, and
+when both still stop there, 5% further).
 A function's grid and captured runs whose original didn't return (the step limit, a fault) are counted under its
 line ("original ended without returning"): such a run is compared only as far as both versions got, so a grid
 meant to test a path should end (28 Oct 2026: several of X007's stopped at their first object create).
@@ -35,8 +36,8 @@ states rarely hold (X015 0x0609FA14: a unit's status bytes, record +0x9E..+0xA9)
 
 --captures DIR (emu/capture.py): every captured call of a replaced function is replayed with its real arguments on
 the state from the start of its frame (STATE is then only the fallback), after the grid. Skipped: calls where another
-module had the function's address, and calls of a function --c declares with more than four parameters (captures
-hold r4-r7 only).
+module had the function's address. A function --c declares with more than four parameters gets the rest from the
+capture's stack words (captures since 29 Oct 2026); in older captures (r4-r7 only) its calls are skipped.
 
 Functions tested: those whose bytes differ between ORIGINAL and HYBRID (the hybrid's replaced slots; function
 starts from tools/sh2/disasm.py). Argument sets: --args (';'-separated, comma-separated values for r4..r7 and,
@@ -57,8 +58,13 @@ from sh2emu import StopEmu
 
 M32 = 0xFFFFFFFF
 MASTER_STACK = (0x060FE000, 0x060FFC00)  # the master CPU's frames in play (ENGINE_NOTES "Stacks"), below 1ST's GBR area
+# SHC's fixed arithmetic shifts of r4 (1ST 0x06020DC0-0x06020E0F, ___ashiftrt_r4_N): register-only, so a call to one
+# isn't recorded; the original calls them where GCC shifts in line or the other way round (X014 0x06092D48's >> 10,
+# 28 Oct 2026). Their results still show in what follows
+PURE_SHIFTS = (0x06020DC0, 0x06020E10)
 RAM = [(0x06000000, 0x06100000), (0x00200000, 0x00300000), (0x02400000, 0x02800000),   # work RAM H/L, cartridge,
        (0x00000000, 0x00100000)]          # and the BIOS ROM range (not writable; reached through invalid pointers)
+IO_MAX = 1_000_000                        # hardware writes recorded per run (in order, compared as prefixes)
 DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0, 2, 0), (0x80, 1, 2, 3), (0x85, 3, 0, 1),
                 (0x060B4400, 0, 0, 0), (0x060B4400, 1, 0x40, 2), (0x06030C50, 2, 1, 0), (7, 0x060B4400, 0, 0),
                 (0xFFFFFFFF, 0, 0, 0)]
@@ -234,6 +240,33 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0609D878: 0,
              0x06048D18: 0,     # the spell effect section's clean-up (X014 0x0608B128; code loaded from file 0xBF):
              0x06048D00: 0,     # and its entry (0x0608B108): called with no arguments, X014 leaves r6/r7 as they were
+             0x0603683C: 1,     # X003 export 5 -> 0x06037348 (a window closed): r4 (its helpers r4, r5 set)
+             0x06005544: 2,     # 1ST: a sprite command queued at a depth: r4, r5 (its helper 0x06016F6C sets r7)
+             0x06016ED4: 3,     # 1ST DMA copy (destination, source, bytes): r4-r6
+             0x0600CA84: 2,     # 1ST point to screen (point, out): r4, r5 (sets r6, r7 itself)
+             0x0600C9F4: 2,     # 1ST point to screen, another (point, out): r4, r5 (the same)
+             0x0600C7F0: 1,     # 1ST matrix multiplied by a 3 x 4 (its address): r4 (r5-r7 set)
+             0x0600D198: 1,     # 1ST matrix's translation stored (out): r4
+             0x06013224: 2,     # 1ST point through the matrix (point, out): r4, r5
+             0x06013374: 2,     # 1ST polygon list drawn lit (list, light): r4, r5
+             0x060142CC: 3,     # 1ST matrix translate, another (x, y, z)
+             0x06013C7C: 2,     # 1ST text cell (x, y): r4, r5
+             0x0600D2B4: 2,     # 1ST eight hex digits into text cells (value, cell): r4, r5 (sets r7)
+             0x06013424: 1,     # 1ST the light's colour table (table): r4
+             0x06011AA8: 1,     # 1ST a file opened (id) -> 0x06019BE8: r4 (its callees' arguments set)
+             0x06005530: 2,     # 1ST (b << 16) / a by the divider: r4, r5
+             0x0600E8B0: 1,     # 1ST a number as BCD digits: r4 (sets r6)
+             0x0600CC60: 1,     # 1ST a 3 x 4 matrix loaded (its address): r4 (sets r7)
+             0x06013BEC: 1,     # 1ST a sprite slot's VDP1 address: r4
+             0x0601417C: 3,     # 1ST a colour offset set (id, frames, rgb) -> 0x060140D0: r4-r6 (sets r7)
+             0x060170A4: 1,     # 1ST tangent (SGL slTan): r4 (sine, cosine, divide)
+             0x06013814: 1,     # 1ST a group's texture handles freed (-1 all): r4 (sets r5-r7; 0x060139F8 r4)
+             0x06020F08: 3,     # 1ST memcpy (destination, source, bytes): r4-r6 (sets r7)
+             0x06009D0C: 2,     # 1ST a byte of the GBR area set (0x060FFDB8 + r4 = r5): r4, r5
+             0x0601568A: 1,     # 1ST identity matrix (SGL slUnitMatrix: r4, 0 the current matrix): r4
+             0x06014720: 0,     # 1ST SCU DSP programs loaded (blocks marked 0x19670704 at 0x060FA000-0x060FF5FF): none
+             0x060171C4: 2,     # 1ST a sprite command queued (r4 its 30 bytes, r5 the depth): r4, r5 (sets r6/r7)
+             0x06009BF8: 3,     # 1ST the matrix turned to look from point r4 at point r5, r6 about z: r4-r6 (sets r7)
              0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
              0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
@@ -346,14 +379,26 @@ class Runner:
         if self.stack_fill is not None:
             c.write_bytes(sp - 0x4000, self.stack_fill.to_bytes(2, 'big') * 0x2000)
         c.r[15] = sp
-        writes, calls, last = [], [], [None]
-        def wh(a, n, v):
-            if not sp - 0x4000 <= a < sp + 0x400: writes.append((a, n, v & M32))
+        mem, io, calls, last = {}, [], [], [None]
         stack = lambda v: 'stack' if sp - 0x4000 <= v < sp + 0x400 else v    # frame sizes may differ
+        # the writes folded as they come: RAM as its final bytes (store order is the compiler's business), anything
+        # else (hardware) in order, the first IO_MAX. A list of every write until the end ran out of memory on a loop
+        # that never ends, run again at 20,000,000 steps (X014 0x0608F308's grid runs, 29 Oct 2026)
+        def wh(a, n, v):
+            if sp - 0x4000 <= a < sp + 0x400: return
+            v &= M32
+            if any(lo <= a < hi for lo, hi in RAM):
+                if n == 4 and stack(v) == 'stack':  # a pointer into a frame kept in RAM counts as equal, as in calls
+                    for k in range(4): mem[a + k] = 'stack'      # (X014 keeps one to its caller's light vector at
+                    return                                       # 0x0609CF64, 28 Oct 2026)
+                for k in range(n): mem[a + k] = (v >> (8 * (n - 1 - k))) & 0xFF
+            elif len(io) < IO_MAX:                # a stack address written to hardware counts as equal, as in calls
+                io.append((a, n, stack(v)))      # (X026's icon buffer in its frame as a DMA source, 28 Oct 2026)
         def eh(pc):
             lp = last[0]; last[0] = pc
             if lp is not None and inside(lp) and not inside(pc) \
-                    and pc != c.pr:                        # a call or a tail jump out (a return lands on PR)
+                    and pc != c.pr and not PURE_SHIFTS[0] <= pc < PURE_SHIFTS[1]:  # a call or a tail jump out
+                                                                                    # (a return lands on PR)
                 calls.append((pc, tuple(stack(v) for v in c.r[4:4 + ARGS_READ.get(pc, 4)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, steps
         # the stubbed waits, loads and sounds (COMMON_STUBS) run before the exec hook, so their calls were never
@@ -375,15 +420,6 @@ class Runner:
             r0 = ('fault', type(e).__name__)
         c.stubs = stubs
         c.write_hook = c.exec_hook = None
-        mem, io = {}, []
-        for addr, n, v in writes:                 # RAM: the final bytes (store order is the compiler's business);
-            if any(lo <= addr < hi for lo, hi in RAM):            # anything else (hardware) in order
-                if n == 4 and stack(v) == 'stack':  # a pointer into a frame kept in RAM counts as equal, as in calls
-                    for k in range(4): mem[addr + k] = 'stack'   # (X014 keeps one to its caller's light vector at
-                    continue                                     # 0x0609CF64, 28 Oct 2026)
-                for k in range(n): mem[addr + k] = (v >> (8 * (n - 1 - k))) & 0xFF
-            else:                                 # a stack address written to hardware counts as equal, as in calls
-                io.append((addr, n, stack(v)))   # (X026's icon buffer in its frame as a DMA source, 28 Oct 2026)
         return r0, (mem, io), calls
 
 
@@ -395,6 +431,12 @@ def pair(runner, orig, hyb, fn, args, void):
     if not same(ro, rh, void) and ('stop', 'step limit') in (ro[0], rh[0]):
         n = max(20_000_000, 10 * runner.steps)
         ro, rh = runner.run(orig, fn, args, n), runner.run(hyb, fn, args, n)
+        # both still stopped, their RAM apart: a loop that never ends (a junk pointer's list) stops mid-way through a
+        # callee's writes at another point in each, so 5% further on as well (X014 0x0608F970's grid runs: apart at
+        # 2,000,000 steps, the C 100 calls behind, equal at 2,100,000; 28 Oct 2026)
+        if not same(ro, rh, void) and ro[0] == rh[0] == ('stop', 'step limit'):
+            n += n // 20
+            ro, rh = runner.run(orig, fn, args, n), runner.run(hyb, fn, args, n)
     return ro, rh
 
 
@@ -446,6 +488,7 @@ def main():
         import re
         src = open(a.c, encoding='utf-8').read()
         starts |= {int(x, 16) for x in re.findall(r'(?:ORIG|ENTRY)\((0x[0-9A-Fa-f]+)\)', src)}
+        starts -= {int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)}
         voids = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)\s+void\s', src)}
         for m in re.finditer(r'ORIG\((0x[0-9A-Fa-f]+)\)[^(;{]*\(', src):
             depth, k, commas = 1, m.end(), 0
@@ -526,16 +569,20 @@ def main():
                 if runners[st].c.read_bytes(fn, 16) != orig[fn - a.base:fn - a.base + 16]:
                     foreign += 1
                     continue
-                # captures hold r4-r7 only: a fifth argument on would be the test stack's leftover words (X012's
-                # pointers into its own code, which the hybrid changes), so such calls are left to the grid, the
-                # random runs and lockstep (27 Oct 2026)
+                # a fifth argument on is on the stack: captures made since 29 Oct 2026 hold the 8 words at r15 on
+                # entry ('stack'); older ones r4-r7 only, where those arguments would be the test stack's leftover
+                # words (X012's pointers into its own code, which the hybrid changes), so such calls are left to the
+                # grid, the random runs and lockstep (27 Oct 2026)
+                args = tuple(c['args'])
                 if nparams.get(fn, 0) > 4:
-                    stacked += 1
-                    continue
-                ro, rh = pair(runners[st], orig, hyb, fn, tuple(c['args']), fn in voids)
+                    if 'stack' not in c:
+                        stacked += 1
+                        continue
+                    args += tuple(c['stack'][:nparams[fn] - 4])
+                ro, rh = pair(runners[st], orig, hyb, fn, args, fn in voids)
                 if end_of(ro): stops['captured ' + end_of(ro)] = stops.get('captured ' + end_of(ro), 0) + 1
                 if not same(ro, rh, fn in voids):
-                    diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in c["args"]]}): '
+                    diffs.append(f'captured call (frame {c["frame"]}, args {[hex(x) for x in args]}): '
                                  f'{detail(ro, rh, fn in voids)}')
             ncap = len(caps) - foreign - stacked; n += ncap
         bad += bool(diffs)

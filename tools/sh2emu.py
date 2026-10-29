@@ -90,6 +90,44 @@ class SH2:
         else:
             for i in range(n):
                 self.sparse[a + i] = (v >> (8 * (n - 1 - i))) & 0xFF
+            if a >= 0xFFFFFF00:
+                self._onchip(a & ~3)
+
+    # the SH-2's own division unit and DMA controller (29 Oct 2026; before, SGL's slDivFX read its dividend back and
+    # 1ST's sprite command 0x06005544 waited for ever on its DMA), done at once: no cycles, no interrupts
+    def _reg(self, a): return int.from_bytes(bytes(self.sparse.get(a + i, 0) for i in range(4)), 'big')
+
+    def _setreg(self, a, v):
+        for i in range(4): self.sparse[a + i] = (v >> (24 - 8 * i)) & 0xFF
+
+    def _onchip(self, a):
+        if a in (0xFFFFFF04, 0xFFFFFF14):        # DVDNT: 32 / 32; DVDNTL: 64 / 32 (DVDNTH:DVDNTL by DVSR)
+            d = s32(self._reg(0xFFFFFF00))
+            n = s32(self._reg(a)) if a == 0xFFFFFF04 else \
+                ((self._reg(0xFFFFFF10) << 32 | self._reg(0xFFFFFF14)) ^ 1 << 63) - (1 << 63)
+            q = 0 if d == 0 else abs(n) // abs(d) * (1 if (n < 0) == (d < 0) else -1)
+            if d == 0 or not -1 << 31 <= q < 1 << 31:    # overflow: the flag (DVCR bit 0), the quotient saturated
+                self._setreg(0xFFFFFF08, self._reg(0xFFFFFF08) | 1)
+                q, rem = (0x7FFFFFFF if (n < 0) == (d < 0) else 0x80000000), 0
+            else:
+                rem = n - q * d
+            for k, v in ((0x04, q), (0x14, q), (0x1C, q), (0x10, rem), (0x18, rem)):
+                self._setreg(0xFFFFFF00 + k, v & M32)
+        elif 0xFFFFFF80 <= a < 0xFFFFFFB4 and self._reg(0xFFFFFFB0) & 1:     # DMAOR's DME on
+            for ch in (0xFFFFFF80, 0xFFFFFF90):  # a channel with CHCR's DE set and TE clear copies now
+                chcr = self._reg(ch + 12)
+                if chcr & 3 != 1: continue
+                src, dst, cnt = self._reg(ch), self._reg(ch + 4), self._reg(ch + 8) & 0xFFFFFF or 0x1000000
+                size = (1, 2, 4, 16)[chcr >> 10 & 3]
+                inc = lambda m: (0, size, -size, 0)[m]           # 0 fixed, 1 increment, 2 decrement
+                ds, ss = inc(chcr >> 14 & 3), inc(chcr >> 12 & 3)
+                for _ in range(cnt):
+                    for k in range(0, size, 4) if size == 16 else (0,):
+                        w = min(size, 4)
+                        if self.norm(dst + k) < 0xFFFFFE00: self.wr(dst + k, w, self.rd(src + k, w))
+                    src, dst = (src + ss) & M32, (dst + ds) & M32
+                self._setreg(ch, src); self._setreg(ch + 4, dst); self._setreg(ch + 8, 0)
+                self._setreg(ch + 12, chcr | 2)
 
     def rb(self, a): return self.rd(a, 1)
     def rw(self, a): return self.rd(a, 2)

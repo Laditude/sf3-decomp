@@ -12,10 +12,10 @@ index b0a80c3..e97124a 100644
  	$(CORE_EMU_DIR)/scu_dsp_jmp.cpp \
 diff --git a/mednafen/ss/sf3trace.cpp b/mednafen/ss/sf3trace.cpp
 new file mode 100644
-index 0000000..ced0530
+index 0000000..a4f2b7a
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.cpp
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,130 @@
 +// sf3trace: see sf3trace.h. Exported functions are named retro_* so link.T keeps them.
 +#include "sf3trace.h"
 +#include <unordered_map>
@@ -33,13 +33,25 @@ index 0000000..ced0530
 +uint8_t sf3trace_cov[0x60000];
 +uint8_t sf3trace_watch[0x10000];
 +
-+struct Capture { uint32_t pc, r4, r5, r6, r7, pr; };
++extern uint8_t WorkRAM[];                   // ss.cpp: L-WRAM then H-WRAM, each as host-order halfwords
++
++// s: the 8 words at r15 on entry (arguments 5-12 of a function that takes more than four), 0 where r15 isn't in
++// H-WRAM
++struct Capture { uint32_t pc, r4, r5, r6, r7, pr, s[8]; };
 +static std::vector<Capture> captures;
 +
 +void sf3trace_capture(uint32_t pc, const uint32_t* r, uint32_t pr)
 +{
-+ if(captures.size() < (1u << 20))
-+  captures.push_back(Capture{ pc, r[4], r[5], r[6], r[7], pr });
++ if(captures.size() >= (1u << 20))
++  return;
++ Capture c = { pc, r[4], r[5], r[6], r[7], pr, { 0 } };
++ const uint32_t sp = (r[15] & 0x1FFFFFFF) - 0x06000000u;
++ const uint16_t* h = (const uint16_t*)(WorkRAM + 1024 * 1024);
++
++ if(sp <= 0x100000u - 32 && !(sp & 1))
++  for(unsigned i = 0; i < 8; i++)
++   c.s[i] = ((uint32_t)h[(sp >> 1) + 2 * i] << 16) | h[(sp >> 1) + 2 * i + 1];
++ captures.push_back(c);
 +}
 +
 +struct Edge { uint32_t count; uint32_t kind; };
@@ -111,6 +123,24 @@ index 0000000..ced0530
 + {
 +  out[6 * i + 0] = captures[i].pc; out[6 * i + 1] = captures[i].r4; out[6 * i + 2] = captures[i].r5;
 +  out[6 * i + 3] = captures[i].r6; out[6 * i + 4] = captures[i].r7; out[6 * i + 5] = captures[i].pr;
++ }
++ if(clear)
++  captures.clear();
++ return n;
++}
++
++// The same as 14 words: pc, r4, r5, r6, r7, pr and the 8 words at r15 on entry (stack arguments).
++SF3TRACE_API size_t retro_sf3trace_captures_ex(uint32_t* out, size_t max, unsigned clear)
++{
++ size_t n = captures.size();
++
++ for(size_t i = 0; i < n && i < max; i++)
++ {
++  const Capture& c = captures[i];
++  uint32_t* o = out + 14 * i;
++  o[0] = c.pc; o[1] = c.r4; o[2] = c.r5; o[3] = c.r6; o[4] = c.r7; o[5] = c.pr;
++  for(unsigned k = 0; k < 8; k++)
++   o[6 + k] = c.s[k];
 + }
 + if(clear)
 +  captures.clear();
