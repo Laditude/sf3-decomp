@@ -1,9 +1,11 @@
-/* X014 (S3 V1.001, base 0x06088000, file 0x1D3, 85,744 bytes): the combat scenes. Loaded at 0x06088000 (X017,
+/* X014 (S3 V1.001, base 0x06088000, file 0x1D0, 85,744 bytes): the combat scenes. Loaded at 0x06088000 (X017,
  * X018, X032 and X035 share the address) for a battle's actions: X007 calls export 33 (0x06089A4C) with the two
  * sides, and the scene runs X013's command script (ENGINE_NOTES "Combat scenes, X014"). Slots 0-91 are exports
  * (0x06088000 + 12 k), slots 92-132 data words ({pointer, 0, 0}), slot 133 an export again. The code is
- * 0x06088648-0x06099E18, data after it, variables past the file's end from 0x0609CEF0. Functions not in this file
- * are still the original machine code (tools/decomp/hybrid.py). */
+ * 0x06088648-0x06099E18, data after it, variables past the file's end from 0x0609CEF0. All 406 functions are here
+ * (the 329 the disassembler finds less its false start 0x06090B0C, and 78 it doesn't); 88 don't fit their slots and are
+ * linked in the overflow area (`hybrid.py --ovl 02702000`, cartridge RAM), a jump left in the slot. Its slots in
+ * SCENE_API 4.6, what it does in ENGINE_NOTES. */
 #include "sf3.h"
 
 /* 1ST */
@@ -33,6 +35,36 @@
 #define s1st_09CC8          CALLF(0x06009CC8, void, (s32 *))
 #define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* integer square root */
 #define s1st_sqrtfx         CALLF(0x0600A6E4, s32, (s32))          /* square root << 8 */
+#define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned */
+#define s1st_CA84           CALLF(0x0600CA84, s32, (s32 *, s32 *)) /* a point on screen: its depth, 0 out of view */
+#define s1st_05708          CALLF(0x06005708, void, (s32 *, s32, u32)) /* a sprite quad drawn (screen points, depth,
+                                                                          attributes) */
+#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle */
+#define s1st_gouraud        CALLF(0x06013DA8, s32, (u32, u32, u32, u32))   /* a gouraud table of four colours:
+                                                                              its handle */
+#define s1st_15174          CALLF(0x06015174, s32, (s32, u32, u32, s32))   /* (17, record, function, 1): an animated
+                                                                              texture registered */
+#define s1st_152A0          CALLF(0x060152A0, s32, (s32, u32, s32))        /* (34, record, 0) */
+#define s1st_152E8          CALLF(0x060152E8, void, (u32))         /* an animated texture removed */
+#define s1st_139F8          CALLF(0x060139F8, void, (u32))         /* a sprite handle freed */
+#define s1st_C7F0           CALLF(0x0600C7F0, void, (s32 *))       /* the matrix multiplied by a 3 x 4 */
+#define s1st_133CC          CALLF(0x060133CC, void, (void))
+#define s1st_13274          CALLF(0x06013274, void, (u32, s32, s32, u32))
+#define s1st_11AA8          CALLF(0x06011AA8, s32, (s32))          /* a file opened: its handle */
+#define s1st_19E84          CALLF(0x06019E84, void, (s32, s32 *, s32 *, s32 *))   /* its sector size, sectors, last
+                                                                                     sector's bytes */
+#define s1st_19C98          CALLF(0x06019C98, void, (s32))         /* a file closed */
+#define s1st_12144          CALLF(0x06012144, s32, (s32))          /* a queued load waited for */
+#define s1st_queue_load_r   CALLF(0x060124BC, s32, (s32, u32))     /* s1st_queue_load, its result kept */
+#define s1st_D0C8           CALLF(0x0600D0C8, void, (u32, u32, s32))   /* a copy (destination, source, bytes) */
+#define s1st_13424          CALLF(0x06013424, void, (u16 *))       /* the light's colour table for what follows */
+#define s1st_13374          CALLF(0x06013374, void, (u32, u32))    /* a polygon list drawn lit (list, light) */
+#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_13224          CALLF(0x06013224, void, (u32, s32 *))  /* a point through the matrix */
+#define s1st_0A274          CALLF(0x0600A274, void, (s32 *))       /* the matrix stored (out) */
+#define s1st_shl            CALLF(0x06020C6C, u32, (u32, s32))     /* r4 << r5 */
+#define s1st_0CD64          CALLF(0x0600CD64, void, (u32, u32, u32, u32))  /* a polygon's normal from three points */
+#define s1st_tan            CALLF(0x060170A4, s32, (s32))
 #define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
 #define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan) */
 #define s1st_CCF0           CALLF(0x0600CCF0, void, (s32))         /* the view angle (sets the zoom *0x060FFC68) */
@@ -83,6 +115,7 @@
 #define s1st_1568A          CALLF(0x0601568A, void, (s32))
 #define s1st_15676          CALLF(0x06015676, s32, (void))
 #define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))
+#define s1st_145F0          CALLF(0x060145F0, void, (s32 *, s32, s32, s32 *))
 #define s1st_15018          CALLF(0x06015018, void, (void))
 #define s1st_task_remove    CALLF(0x06010D14, s32, (u32))
 #define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
@@ -114,7 +147,8 @@
 #define s1st_memset         CALLF(0x06020EB4, void *, (void *, s32, u32))
 
 /* X002 (0x0602A000) */
-#define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +0x1A the battle's map, +0xFA Voice */
+#define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +0x1A the battle's map,
+                                                                      +0xFA Voice */
 #define x002_item           CALLF(0x0602A1EC, u8 *, (s32))         /* export 41: an item's 24-byte row */
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))         /* export 36: a unit's current stats recomputed */
 #define x002_maxhp_add      CALLF(0x0602A2AC, void, (s32, s32))
@@ -123,6 +157,8 @@
 #define x002_hp_add         CALLF(0x0602A294, void, (s32, s32))    /* a unit's HP + n, kept within 0..max */
 #define x002_mp_add         CALLF(0x0602A2A0, void, (s32, s32))    /* its MP + n */
 #define x002_prefetch_map   CALLF(0x0602A030, void, (void))        /* the battle map's files queued */
+#define x002_tier           CALLF(0x0602A1BC, s32, (s32))          /* export 37: a unit's class tier (0-2) */
+#define x002_export64       CALLF(0x0602A300, s32, (s32))
 #define x002_flag           CALLF(0x0602A090, s32, (s32))          /* export 12: event flag n set */
 #define x002_flag_set       CALLF(0x0602A09C, s32, (u32))          /* export 13 */
 #define x002_flag_clear     CALLF(0x0602A0A8, s32, (u32))          /* export 14 */
@@ -189,83 +225,6 @@
 #define CAM_POS             0x06023AE0                 /* the camera (16.16 x, y, z) */
 
 /* X014 functions still original */
-#define x014_93FB8          CALLF(0x06093FB8, void, (u8 *, s32 *, s32 *, s32 *))
-#define x014_940C8          CALLF(0x060940C8, void, (u8 *, s32, s32, s32))   /* a model's position */
-#define x014_940D8          CALLF(0x060940D8, void, (u8 *, s32, s32, s32))   /* its scale */
-#define x014_940E8          CALLF(0x060940E8, void, (u8 *, s32, s32, s32))   /* its rotation */
-#define x014_948CC          CALLF(0x060948CC, s32, (u8 *, s32, s32, s32, s32, s32, s32))
-#define x014_97490          CALLF(0x06097490, void, (u8 *, s32, s32))
-#define x014_97758          CALLF(0x06097758, s32, (u8 *, s32, s32))
-#define x014_98288          CALLF(0x06098288, void, (u8 *))
-#define x014_98D50          CALLF(0x06098D50, s32, (u8 *, s32))
-#define x014_98DBC          CALLF(0x06098DBC, s32, (u8 *, s32, s32))
-#define x014_effect_slot    CALLF(0x06098F28, s32, (s32))          /* a spell's or special's EFFECT.BIN slot */
-#define x014_91870          CALLF(0x06091870, void, (void))
-#define x014_91890          CALLF(0x06091890, void, (void))
-#define x014_92E44          CALLF(0x06092E44, void, (s32, s32, s32, s32, s32))
-#define x014_92FF8          CALLF(0x06092FF8, void, (void))
-#define x014_938AC          CALLF(0x060938AC, void, (void))
-#define x014_94184          CALLF(0x06094184, void, (void))
-#define x014_94A10          CALLF(0x06094A10, void, (void))        /* the model loads' step */
-#define x014_953AC          CALLF(0x060953AC, void, (u8 *, s32))
-#define x014_95528          CALLF(0x06095528, void, (void))        /* the animation loads' step */
-#define x014_96C3C          CALLF(0x06096C3C, void, (u8 *))
-#define x014_model_of_unit  CALLF(0x06098AC8, s32, (s32))          /* a unit's combat model (-1 none) */
-#define x014_98BB4          CALLF(0x06098BB4, s32, (s32, s32))
-#define x014_model_file     CALLF(0x06098CC4, s32, (s32))          /* a model's file (-1 none) */
-#define x014_9860C          CALLF(0x0609860C, void, (void))
-#define x014_92EC4          CALLF(0x06092EC4, s32, (s32))
-#define x014_95C40          CALLF(0x06095C40, void, (u8 *, s32 *))
-#define x014_96134          CALLF(0x06096134, void, (u8 *, s32))
-#define x014_968EC          CALLF(0x060968EC, void, (u8 *))
-#define x014_975C8          CALLF(0x060975C8, void, (u8 *, s32))
-#define x014_98060          CALLF(0x06098060, u32, (u8 *, s32))
-#define x014_98088          CALLF(0x06098088, void, (u32))
-#define x014_981B4          CALLF(0x060981B4, u32, (u8 *, s32, u32, s32))
-#define x014_9855C          CALLF(0x0609855C, void, (u32))
-#define x014_917F8          CALLF(0x060917F8, void, (void))
-#define x014_936A8          CALLF(0x060936A8, void, (void))
-#define x014_preload        CALLF(0x06094854, void, (s32))         /* export 0: a model preloaded */
-#define x014_96E6C          CALLF(0x06096E6C, void, (u8 *, s32))
-#define x014_985A0          CALLF(0x060985A0, void, (void))
-#define x014_90990          CALLF(0x06090990, void, (u8 *))
-#define x014_90F5C          CALLF(0x06090F5C, s32, (void))         /* the hit's frame step: 0 when done */
-#define x014_96FB8          CALLF(0x06096FB8, void, (u8 *, s32))   /* a model's animation started */
-#define x014_9776C          CALLF(0x0609776C, s32, (u8 *, s32, s32))
-#define x014_977E8          CALLF(0x060977E8, s16, (u8 *, s32))
-#define x014_97DBC          CALLF(0x06097DBC, u8 *, (u8 *))       /* a model's running effect (0 none) */
-#define x014_97E6C          CALLF(0x06097E6C, void, (u8 *))
-#define x014_96BF4          CALLF(0x06096BF4, s32, (u8 *))
-#define x014_fx_add         CALLF(0x0609851C, u8 *, (u8 *, u32))   /* a model's per-frame effect added (callback) */
-#define x014_fx_remove      CALLF(0x06098568, s32, (u8 *, u32))    /* and removed */
-#define x014_93C88          CALLF(0x06093C88, s32, (s32 *, u32))
-#define x014_932F0          CALLF(0x060932F0, void, (void))
-#define x014_938B8          CALLF(0x060938B8, void, (void))
-#define x014_98AA8          CALLF(0x06098AA8, u16 *, (s32))        /* a scenery's colour ramp */
-#define x014_914A8          CALLF(0x060914A8, s32, (void))
-#define x014_94660          CALLF(0x06094660, s32, (s32))          /* a file's size in sectors */
-#define x014_92A44          CALLF(0x06092A44, u8 *, (s32 *, s32 *, s32, s32))
-#define x014_99734          CALLF(0x06099734, void, (void))
-#define x014_99740          CALLF(0x06099740, void, (s32 *, s32))
-#define x014_99784          CALLF(0x06099784, void, (s32, s32))
-#define x014_9979C          CALLF(0x0609979C, void, (u32))
-#define x014_runner         CALLF(0x0609142C, void, (void))        /* the script runner */
-#define x014_91714          CALLF(0x06091714, s32, (void))
-#define x014_91C90          CALLF(0x06091C90, void, (u8 *, s32, s32))
-#define x014_91E64          CALLF(0x06091E64, void, (u8 *))
-#define x014_91FAC          CALLF(0x06091FAC, void, (u8 *))
-#define x014_92164          CALLF(0x06092164, void, (u8 *))
-#define x014_921F8          CALLF(0x060921F8, void, (u8 *))
-#define x014_922E8          CALLF(0x060922E8, void, (u8 *))
-#define x014_92BF4          CALLF(0x06092BF4, void, (u8 *, s32, s32))
-#define x014_93A60          CALLF(0x06093A60, void, (u8 *, s32, u8 *))
-#define x014_93BB4          CALLF(0x06093BB4, void, (u8 *, u8 *))
-#define x014_95424          CALLF(0x06095424, void, (u8 *, s32))
-#define x014_963A0          CALLF(0x060963A0, s32, (s32))
-#define x014_963B8          CALLF(0x060963B8, u8 *, (u8 *, s32))   /* a model's animation n (0: none) */
-#define x014_9862C          CALLF(0x0609862C, s32, (void))
-#define x014_9893C          CALLF(0x0609893C, s32, (void))
-#define x014_strcpy         CALLF(0x06099E04, u8 *, (u8 *, const u8 *))
 
 ORIG(0x06088648) void x014_disp_mode(u32 v);
 ORIG(0x0608865A) void x014_disp_mode_hi(u32 v);
@@ -324,6 +283,127 @@ ORIG(0x060901BC) void x014_scenery_init(s32 map);
 ORIG(0x06090468) u8 *x014_stage_of(s32 map);
 ORIG(0x06090630) void x014_horizon(void);
 ORIG(0x06090824) s32 x014_range_class(u8 *m);
+ORIG(0x06090990) void x014_hit_sparks(u8 *m);
+ORIG(0x06090F5C) s32 x014_hit_step(void);
+ORIG(0x0609142C) void x014_runner(void);
+ORIG(0x060914A8) s32 x014_z_bias(void);
+ORIG(0x06091704) void x014_spreff_delay(u8 *r, s32 n);
+ORIG(0x06091714) s32 x014_spreff_count(void);
+ORIG(0x060917F8) void x014_spreff_step(void);
+ORIG(0x06091870) void x014_spreff_clear(void);
+ORIG(0x06091890) void x014_spreff_init(void);
+ORIG(0x06091C90) u8 *x014_burst_new(s32 *pos, s32 speed, s32 heading);
+ORIG(0x06091E64) u8 *x014_spark_new(s32 *pos);
+ORIG(0x06091FAC) u8 *x014_ember_new(s32 *pos);
+ORIG(0x06092164) u8 *x014_rise_new(s32 *pos);
+ORIG(0x060921F8) u8 *x014_dot_new(s32 *pos);
+ORIG(0x060922E8) u8 *x014_drop_new(s32 *pos);
+ORIG(0x06092854) u8 *x014_ribbon_new(s32 *pos, s32 a0, s32 a1, s32 n1, s32 s1, s32 b0, s32 b1, s32 n2, s32 s2, s32 k);
+ORIG(0x060928F4) void x014_ribbon_turn(u8 *r, s32 ax, s32 ay, s32 az, s32 ay2);
+ORIG(0x06092A44) u8 *x014_streak_new(s32 *a, s32 *b, s32 c, s32 delay);
+ORIG(0x06092BF4) u8 *x014_shard_new(s32 *pos, s32 k, s32 kind);
+ORIG(0x06092E44) void x014_pulse_set(s32 k, u32 from, u32 to, s32 n, s32 once);
+ORIG(0x06092EC4) u32 x014_pulse_colour(s32 k);
+ORIG(0x06092FF8) void x014_pulse_init(void);
+ORIG(0x060932F0) void x014_floor_init(void);
+ORIG(0x060936A8) void x014_floor_draw(void);
+ORIG(0x060938AC) void x014_floor_reset(void);
+ORIG(0x060938B8) void x014_floor_free(void);
+ORIG(0x060938F0) void x014_model_matrix(u8 *m);
+ORIG(0x06093A60) void x014_model_pt(u8 *m, s32 k, u8 *outp);
+ORIG(0x06093BB4) void x014_model_mid(u8 *m, u8 *out);
+ORIG(0x06093C88) s32 x014_bound_sphere(s32 *list, u32 out);
+ORIG(0x06093FB8) void x014_model_bounds(u8 *m, s32 *lo, s32 *hi, s32 *p9);
+ORIG(0x060940C8) void x014_model_pos(u8 *m, s32 x, s32 y, s32 z);
+ORIG(0x060940D8) void x014_model_scale(u8 *m, s32 x, s32 y, s32 z);
+ORIG(0x060940E8) void x014_model_turn(u8 *m, s32 x, s32 y, s32 z);
+ORIG(0x0609412C) s32 x014_part_count(u8 *m, s32 k);
+/* SGL's 16.16 product written in line (dmuls.l, xtrct), as the original's matrix code has it */
+static inline __attribute__((always_inline)) s32 fxm(s32 a, s32 b)
+{
+    return (s32)(((long long)a * b) >> 16);
+}
+
+ORIG(0x06094854) s32 x014_preload(s32 id);
+ORIG(0x06094A10) void x014_model_step(void);
+ORIG(0x06095950) void x014_part_draw(u8 *node);
+ORIG(0x06099628) void x014_aura_init(u8 *m);
+ORIG(0x06099698) void x014_aura_step(u8 *m);
+ORIG(0x06099708) s32 x014_quat_len2(s32 *q, s32 *mtx);
+ORIG(0x06099734) void x014_fit_clear(void);
+ORIG(0x06099740) void x014_fit_add(s32 *v, s32 r);
+ORIG(0x06099784) void x014_fit_angles(s32 x, s32 y);
+ORIG(0x0609979C) void x014_cam_fit(s32 back);
+ORIG(0x06099D24) void x014_anim_unpack(u32 src, u32 dst);
+ORIG(0x06099DE0) s32 x014_monster_model(s32 kind);
+ORIG(0x06099E04) u8 *x014_strcpy(u8 *dst, const u8 *src);
+ORIG(0x06098AC8) s32 x014_model_of_unit(s32 unit);
+ORIG(0x06098BB4) s32 x014_weapon_pose(s32 id, s32 k);
+ORIG(0x06098C24) u32 *x014_pack(s32 n);
+ORIG(0x06098C58) s32 x014_pack_entry(s32 id);
+ORIG(0x06098CC4) s32 x014_model_file(s32 id);
+ORIG(0x06098D50) s32 x014_attack_anim(u8 *m, s32 k);
+ORIG(0x06098DBC) s32 x014_model_param(u8 *m, s32 a, s32 b);
+ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit);
+ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m);
+ORIG(0x06098F28) s32 x014_effect_slot(s32 k);
+ORIG(0x06098D3C) s32 x014_monster_models(void);
+ORIG(0x06098A58) void x014_items_free(u8 *p);
+ORIG(0x06098AA8) u16 *x014_ramp_of(s32 k);
+ORIG(0x06098768) void x014_parts_init(void);
+ORIG(0x06098A88) void x014_items_init(void);
+ORIG(0x0609870C) u8 *x014_part_child(u8 *p);
+ORIG(0x0609872C) u8 *x014_part_sibling(u8 *p);
+ORIG(0x06098A24) u8 *x014_item_add(u8 *p, u32 list, u32 k);
+ORIG(0x060986B0) void x014_part_init(u8 *p);
+ORIG(0x060987E4) void x014_hand_near(u8 *it, s32 on, s32 n);
+ORIG(0x06098890) void x014_hand_far(u8 *it, s32 on, s32 n);
+ORIG(0x0609874C) void x014_part_free(u8 *p);
+ORIG(0x0609893C) s32 x014_items_used(void);
+ORIG(0x06098288) void x014_model_free(u8 *m);
+ORIG(0x0609860C) void x014_fx_clear(void);
+ORIG(0x06098060) u32 x014_orbit_start(u8 *m, s32 which);
+ORIG(0x06098088) void x014_orbit_end(u32 fx);
+ORIG(0x060981B4) u32 x014_streaks_start(u8 *m, s32 k, u32 colour, s32 light);
+ORIG(0x0609855C) void x014_fx_end(u32 r);
+ORIG(0x060985A0) void x014_fx_step(void);
+ORIG(0x06098218) void x014_model_reset(u8 *m);
+ORIG(0x0609851C) u8 *x014_fx_attach(u8 *m, u32 fn);
+ORIG(0x060982E8) void x014_model_parts(u8 *m, u32 fn);
+ORIG(0x06098568) void x014_fx_end_all(u8 *m, u32 fn);
+ORIG(0x0609834C) void x014_model_items(u8 *m, u32 fn);
+ORIG(0x06098410) void x014_model_items_placed(u8 *m, u32 fn);
+ORIG(0x06098448) void x014_model_items_local(u8 *m, u32 fn);
+ORIG(0x0609862C) s32 x014_parts_used(void);
+ORIG(0x06097DBC) u8 *x014_fall_start(u8 *m);
+ORIG(0x06097E6C) u8 *x014_flash_light(u8 *m);
+ORIG(0x06097F34) u8 *x014_knockback(u8 *m, s32 d);
+ORIG(0x060977FC) void x014_events_clear(u8 *m);
+ORIG(0x060978A8) void x014_anim_events(u8 *m);
+ORIG(0x06097490) void x014_anim_seek(u8 *m, s32 id, s32 frame);
+ORIG(0x06097758) s32 x014_event_first(u8 *m, s32 id, s32 kind);
+ORIG(0x060975C8) void x014_anim_speed(u8 *m, s32 v);
+ORIG(0x0609776C) s32 x014_event_count(u8 *m, s32 id, s32 kind);
+ORIG(0x060977E8) s32 x014_hit_count(u8 *m, s32 id);
+ORIG(0x060975DC) void x014_anim_dir(u8 *m, s32 d);
+ORIG(0x06096BF4) s32 x014_anim_busy(u8 *m);
+ORIG(0x06096C3C) void x014_anim_wait(u8 *m);
+ORIG(0x06096E6C) void x014_anim_start(u8 *m, s32 id);
+ORIG(0x06096FB8) void x014_anim_play(u8 *m, s32 id);
+ORIG(0x060968EC) void x014_model_anim(u8 *m);
+ORIG(0x06096134) void x014_model_light(u8 *m, s32 k);
+ORIG(0x060962B8) void x014_model_gouraud(u8 *m);
+ORIG(0x06096310) void x014_model_textures(u8 *m);
+ORIG(0x060963A0) s32 x014_anim_first(s32 p);
+ORIG(0x060963B8) u8 *x014_anim_find(u8 *m, s32 id);
+ORIG(0x06095C40) void x014_model_render(u8 *m, s32 *light);
+ORIG(0x060953AC) void x014_anim_preload(u8 *m, s32 id);
+ORIG(0x06095424) void x014_anim_load(u8 *m, s32 id);
+ORIG(0x06095528) void x014_anim_step(void);
+ORIG(0x06095760) void x014_quat_matrix(u8 *qp, s32 *mtx);
+ORIG(0x06094184) void x014_models_init(void);
+ORIG(0x06094660) s32 x014_file_size(s32 file);
+ORIG(0x060948CC) s32 x014_model_load(u8 *m, s32 side, s32 a, s32 b, s32 c, s32 d, s32 e);
 
 /* ---- SGL-style register helpers on the system area (GBR 0x060FFC00) -------------------------------------------- */
 /* 0x0608864C, 0x06088650 and 0x06088662 are more entries into these (bits 2-3, 6-7, 4-5) that nothing calls. */
@@ -411,7 +491,7 @@ ORIG(0x060887C8) void x014_debug_flags(u8 *m)
 
 static inline __attribute__((always_inline)) void debug_history(u8 *m, u32 h, s32 y, u32 label)
 {
-    s32 v = x014_963A0((s32)x014_963B8(m, MEMS16(m + 0x66)));
+    s32 v = x014_anim_first((s32)x014_anim_find(m, MEMS16(m + 0x66)));
     MEM32(h + 8) = MEM32(h + 4);
     MEM32(h + 4) = MEM32(h);
     MEM32(h) = (v << 16) + MEM32(m + 0x5C);
@@ -448,15 +528,15 @@ ORIG(0x0608895C) void x014_debug_display(void)
     s1st_print_str(0x0608890C, s1st_text_cell(30, 13));    /* "DPol" */
     {
         u16 *cell = s1st_text_cell(31, 15);
-        s1st_print_hex(s1st_to_bcd(x014_9862C()), cell);
+        s1st_print_hex(s1st_to_bcd(x014_parts_used()), cell);
     }
     {
         u16 *cell = s1st_text_cell(31, 16);
-        s1st_print_hex(s1st_to_bcd(x014_9893C()), cell);
+        s1st_print_hex(s1st_to_bcd(x014_items_used()), cell);
     }
     {
         u16 *cell = s1st_text_cell(31, 17);
-        s1st_print_hex(s1st_to_bcd(x014_91714()), cell);
+        s1st_print_hex(s1st_to_bcd(x014_spreff_count()), cell);
     }
     s1st_print_str(0x06088914, s1st_text_cell(30, 15));    /* "OBJ " */
     s1st_print_str(0x0608891C, s1st_text_cell(30, 16));    /* "PART" */
@@ -580,12 +660,12 @@ ORIG(0x06088E88) void x014_debug_viewer(void)
             x014_hud_show(1);
             v = x014_anim_pick(SIDE0, MEMS16(0x0609D148), MEMS16(0x0609D142));
             MEM16(0x0609D148) = v;
-            x014_95424(SIDE0, v);
+            x014_anim_load(SIDE0, v);
             while (MEM16(0x0609D4C0))
                 s1st_frame_wait(1);
             v = x014_anim_pick(SIDE1, MEMS16(0x0609D0B8), MEMS16(0x0609D0BA));
             MEM16(0x0609D0B8) = v;
-            x014_95424(SIDE1, v);
+            x014_anim_load(SIDE1, v);
             while (MEM16(0x0609D4C0))
                 s1st_frame_wait(1);
             x014_place(1, 1);
@@ -607,23 +687,23 @@ ORIG(0x06088E88) void x014_debug_viewer(void)
             MEM16(0x0609D15E) = 1;
         if (PAD2_HELD & 0x800) {
             if (PAD2_EDGE & 0x10) {
-                x014_93BB4(SIDE0, fx);
-                x014_921F8(fx);
-                x014_922E8(fx);
-                x014_93A60(SIDE0, 17, fx);
-                x014_91FAC(fx);
-                x014_93BB4(SIDE1, fx);
-                x014_91C90(fx, 0xA0000, (s16)s1st_rand16());
-                x014_91E64(fx);
-                x014_92164(fx);
+                x014_model_mid(SIDE0, fx);
+                x014_dot_new((s32 *)fx);
+                x014_drop_new((s32 *)fx);
+                x014_model_pt(SIDE0, 17, fx);
+                x014_ember_new((s32 *)fx);
+                x014_model_mid(SIDE1, fx);
+                x014_burst_new((s32 *)fx, 0xA0000, (s16)s1st_rand16());
+                x014_spark_new((s32 *)fx);
+                x014_rise_new((s32 *)fx);
                 for (i = 0; i < 64; i++)
-                    x014_92BF4(fx, 1, 0);
+                    x014_shard_new((s32 *)fx, 1, 0);
             }
             if (PAD2_HELD & 0x20) {
                 u8 *m = SIDE0;
-                x014_93A60(SIDE1, 17, fx);
-                x014_93BB4(m, fx);
-                x014_92BF4(fx, s1st_rand_below(6) + 1, 0);
+                x014_model_pt(SIDE1, 17, fx);
+                x014_model_mid(m, fx);
+                x014_shard_new((s32 *)fx, s1st_rand_below(6) + 1, 0);
                 MEM32(fx + 4) = 0;
                 MEM16(0x06099E3A) = MEM16(0x06099E3A) + 1;
             }
@@ -656,11 +736,11 @@ ORIG(0x06089250) void x014_anim_ends(u8 *m, s32 anim, s32 *start, s32 *end)
 {
     s32 v[9];
     s32 cur = MEMS16(m + 0x66), frame = MEMS16(m + 0x5C);
-    x014_97490(m, anim, x014_97758(m, anim, 6));
-    x014_93FB8(m, v, v + 3, v + 6);
+    x014_anim_seek(m, anim, x014_event_first(m, anim, 6));
+    x014_model_bounds(m, v, v + 3, v + 6);
     *start = v[2];
     *end = v[8];
-    x014_97490(m, cur, frame);
+    x014_anim_seek(m, cur, frame);
 }
 
 /* the two sides' distance from the middle for the scene's animation (*0x0609D148); placed when a / b */
@@ -695,7 +775,7 @@ ORIG(0x060892C8) void x014_place(s32 a, s32 b)
         A = B = 0x300000;
         if ((m = SIDE0) != 0) {
             if (MEMS16(0x0609D0BA) == 0) {
-                p = x014_963B8(m, k);
+                p = x014_anim_find(m, k);
                 if (p && (f = MEMS16(p + 6)) != 0)
                     A = (f << 16) + (MEMS32(SIDE0 + 0x88) >> 3);
                 else {
@@ -723,7 +803,7 @@ ORIG(0x060892C8) void x014_place(s32 a, s32 b)
                     MEM32(SIDE1 + 0xE4) = l0 + l1;
                 }
             } else {
-                p = x014_963B8(m, MEMS16(0x0609D0B8));
+                p = x014_anim_find(m, MEMS16(0x0609D0B8));
                 if (p && (f = MEMS16(p + 6)) != 0)
                     B = (f << 16) + (MEMS32(SIDE1 + 0x88) >> 3);
                 else {
@@ -746,17 +826,17 @@ ORIG(0x060892C8) void x014_place(s32 a, s32 b)
         }
     }
     if (a) {
-        x014_940C8(SIDE0, 0, 0, C - A);
-        x014_940E8(SIDE0, 0, -0x8000, 0);
-        x014_940D8(SIDE0, 0x10000, 0xE666, 0x10000);
+        x014_model_pos(SIDE0, 0, 0, C - A);
+        x014_model_turn(SIDE0, 0, -0x8000, 0);
+        x014_model_scale(SIDE0, 0x10000, 0xE666, 0x10000);
     }
     if (b) {
-        x014_940C8(SIDE1, 0, 0, B + C);
-        x014_940E8(SIDE1, 0, 0, 0);
-        x014_940D8(SIDE1, 0x10000, 0xE666, 0x10000);
+        x014_model_pos(SIDE1, 0, 0, B + C);
+        x014_model_turn(SIDE1, 0, 0, 0);
+        x014_model_scale(SIDE1, 0x10000, 0xE666, 0x10000);
     }
     if ((m = SIDE0) != 0 && m[0x10B])
-        x014_940E8(m, 0, -0x7000, 0);
+        x014_model_turn(m, 0, -0x7000, 0);
 }
 
 /* side 0 raised 10 and turned to face side 1 */
@@ -765,12 +845,12 @@ ORIG(0x06089624) void x014_face(void)
     s32 p0[3], p1[3];
     s32 d = 0xA0000;
     u8 *m = SIDE0;
-    x014_940C8(m, MEMS32(m + 0x20), MEMS32(m + 0x24), MEMS32(m + 0x28) + 0xA0000);
+    x014_model_pos(m, MEMS32(m + 0x20), MEMS32(m + 0x24), MEMS32(m + 0x28) + 0xA0000);
     x014_cam_point(SIDE0, p0, 0);
     x014_cam_point(SIDE1, p1, 0);
     if ((m = SIDE1) != 0)
         d = MEM8(0x0609D13C) ? MEMS32(m + 0x80) : -MEMS32(m + 0x80);
-    x014_940E8(SIDE0, 0, (s16)s1st_atan(p0[2] - p1[2], d), 0);
+    x014_model_turn(SIDE0, 0, (s16)s1st_atan(p0[2] - p1[2], d), 0);
 }
 
 /* a spell's effect section loaded (32 KB of file 0xBF to 0x06048D00); -1 stays -1 */
@@ -796,14 +876,14 @@ ORIG(0x060896F4) void x014_side_new(s32 side, s32 a, s32 b, s32 c, s32 d)
         slot = 0x0609D0B0;
     }
     MEM32(var) = (u32)m;
-    if (x014_948CC(m, side, a, b, c, d, MEM32(slot)) == -1)
+    if (x014_model_load(m, side, a, b, c, d, MEM32(slot)) == -1)
         MEM32(var) = 0;
 }
 
 ORIG(0x06089758) void x014_side_free(s32 side)
 {
     u32 var = side == 0 ? 0x06099E3C : 0x06099E40;
-    x014_98288((u8 *)MEM32(var));
+    x014_model_free((u8 *)MEM32(var));
     MEM32(var) = 0;
 }
 
@@ -841,32 +921,32 @@ ORIG(0x06089908) s32 x014_anim_pick(u8 *m, s32 anim, s32 arg)
     if (m == 0)
         return anim;
     if (anim == 0xF0 && arg != 0)
-        k = x014_98D50(m, arg);
+        k = x014_attack_anim(m, arg);
     if (anim == 0x40 && MEMS16(0x0609D160) != 0)
-        k = x014_98DBC(m, MEMS16(0x0609D160), MEMS16(0x0609D0B6));
+        k = x014_model_param(m, MEMS16(0x0609D160), MEMS16(0x0609D0B6));
     if (MEMS16(m + 0x46) == 0x2086 && arg == 0xDF)
         k = 0x40;
-    if (k == -1 || x014_963B8(m, k))
+    if (k == -1 || x014_anim_find(m, k))
         return k;
     if (k == 0x40) k = 0x50;
     if (k == 0x90) k = 0x80;
     if (k == 0xA0) k = 0x90;
     if ((u32)(k - 0xF1) <= 8) k = 0xF0;
-    if (x014_963B8(m, k))
+    if (x014_anim_find(m, k))
         return k;
     if (k == 0x90) k = 0x80;
     if (k == 0x50) k = 0x40;
-    if (x014_963B8(m, k))
+    if (x014_anim_find(m, k))
         return k;
     if (k == 0x60) k = 0x30;
     if (k == 0x40) k = 0x30;
     if (k == 0x80) k = 0x30;
     if (k == 0xF0) k = 0x30;
     if (k == 0x70) k = 0x30;
-    if (x014_963B8(m, k))
+    if (x014_anim_find(m, k))
         return k;
     if (k == 0x30) k = 0x60;
-    if (!x014_963B8(m, k))
+    if (!x014_anim_find(m, k))
         k = 0;
     return k;
 }
@@ -879,10 +959,10 @@ static inline __attribute__((always_inline)) void side_anim(u32 side, u32 anim, 
     if (m) {
         s32 v = x014_anim_pick(m, MEMS16(anim), MEMS16(arg));
         MEM16(anim) = v;
-        x014_953AC((u8 *)MEM32(side), (s16)v);
-        x014_95424((u8 *)MEM32(side), MEMS16(anim));
+        x014_anim_preload((u8 *)MEM32(side), (s16)v);
+        x014_anim_load((u8 *)MEM32(side), MEMS16(anim));
         while (MEM16(0x0609D4C0))
-            x014_95528();
+            x014_anim_step();
     }
 }
 
@@ -946,13 +1026,13 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
         ((u32 *)0x0609D0E0)[i] = 0;
     MEM8(0x0609D103) = 1;
     s1st_13C94();
-    x014_94184();
-    x014_9860C();
-    x014_91870();
+    x014_models_init();
+    x014_fx_clear();
+    x014_spreff_clear();
     x014_vdp2_init();
-    x014_938AC();
+    x014_floor_reset();
     x014_scenery_init(MEMS16(GS + 0x1A));
-    x014_91890();
+    x014_spreff_init();
     if (unit0 != -1)
         MEM8(0x0609D13C) = s3_unit_record(unit0)[0x97] != 0;
     else
@@ -964,8 +1044,8 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     file0 = x014_model_file(model0);
     file1 = x014_model_file(model1);
     if (model0 != -1)
-        pose0 = x014_98BB4(model0, MEMS16(s3_unit_record(unit0) + 0x2C));
-    pose1 = model1 == -1 ? 0 : x014_98BB4(model1, MEMS16(s3_unit_record(unit1) + 0x2C));
+        pose0 = x014_weapon_pose(model0, MEMS16(s3_unit_record(unit0) + 0x2C));
+    pose1 = model1 == -1 ? 0 : x014_weapon_pose(model1, MEMS16(s3_unit_record(unit1) + 0x2C));
     MEM16(0x0609A524) = 0;
     MEM16(0x0609D4C0) = 0;
     MEM16(0x0609D264) = 0;
@@ -973,7 +1053,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     x014_debug_load(0, 2);
     x014_side_new(0, unit0, model0, pose0, 0);
     while (MEM16(0x0609A524))
-        x014_94A10();
+        x014_model_step();
     side_anim(0x06099E3C, 0x0609D148, 0x0609D142);
     if (file0 != -1)
         s1st_load_drop(file0);
@@ -988,7 +1068,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     x014_debug_load(0, 4);
     x014_side_new(1, unit1, model1, pose1, 0);
     while (MEM16(0x0609A524))
-        x014_94A10();
+        x014_model_step();
     side_anim(0x06099E40, 0x0609D0B8, 0x0609D0BA);
     if (file1 != -1)
         s1st_load_drop(file1);
@@ -1020,9 +1100,9 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
     x014_hud_show(0);
     x014_hud_show(1);
     x014_debug_load(0, 8);
-    x014_92FF8();
-    x014_92E44(0, 0xCA16, 0xE6BF, 60, 0);
-    x014_92E44(1, 0xD210, 0xFF35, 45, 0);
+    x014_pulse_init();
+    x014_pulse_set(0, 0xCA16, 0xE6BF, 60, 0);
+    x014_pulse_set(1, 0xD210, 0xFF35, 45, 0);
     s1st_task_add(0x060905F0, 0);
     x014_debug_load(0, 10);
     x014_fx_start(SIDE0);
@@ -1076,7 +1156,7 @@ ORIG(0x06089A4C) void x014_scene(s32 unit0, s32 unit1, s32 a, s32 b)
             if (m[0x10B])
                 s1st_frame_wait(20);
             else
-                x014_96C3C(m);
+                x014_anim_wait(m);
         } else
             s1st_frame_wait(10);
         x014_debug_load(99, 5);
@@ -1093,20 +1173,20 @@ ORIG(0x0608A370) void x014_model_draw(u8 *m)
     s32 light[3], pt[3];
     if (m == 0 || MEM32(m + 16) == 0 || m[0x105] == 0)
         return;
-    s1st_1342A((u16)x014_92EC4(MEMS16(m + 0x116)));
+    s1st_1342A((u16)x014_pulse_colour(MEMS16(m + 0x116)));
     light[0] = MEM32(0x0609D350);
     light[1] = MEM32(0x0609D354);
     light[2] = MEM32(0x0609D358);
     if (m == SIDE0 && MEM8(0x0609D0E0 + 24)) {
-        x014_93A60(m, 9, (u8 *)pt);
+        x014_model_pt(m, 9, (u8 *)pt);
         s1st_1464C(0x0609D0E0, pt, light);
     }
     if (m == SIDE1 && MEM8(0x0609D0E0 + 25)) {
-        x014_93A60(m, 9, (u8 *)pt);
+        x014_model_pt(m, 9, (u8 *)pt);
         s1st_1464C(0x0609D0E0 + 12, pt, light);
     }
-    x014_95C40(m, light);
-    x014_968EC(m);
+    x014_model_render(m, light);
+    x014_model_anim(m);
 }
 
 /* a model's bounding box (+0x80 x, +0x84 y, +0x88 z half sizes) drawn as eight corners into *list */
@@ -1129,9 +1209,9 @@ ORIG(0x0608A450) void x014_model_box(u8 *m, u32 *list)
     b[18] = x;  b[19] = y;  b[20] = z;
     b[21] = -x; b[22] = y;  b[23] = z;
     if (PAD2_HELD & 0x800)
-        x014_93A60(m, 9, (u8 *)at);
+        x014_model_pt(m, 9, (u8 *)at);
     else
-        x014_93BB4(m, (u8 *)at);
+        x014_model_mid(m, (u8 *)at);
     s1st_15620();
     s1st_142CC(at[0], at[1], at[2]);
     s1st_15740((u32)list);
@@ -1148,11 +1228,11 @@ ORIG(0x0608A540) void x014_hit_flash(s32 side, s32 a, s32 b, s32 c)
     s1st_1417C(49, 1, rgb);
     s1st_sound(0x211);
     if (side == 0) {
-        MEM32(0x06099E4C) = x014_981B4(SIDE0, a, (u16)b, c);
-        MEM32(0x06099E50) = x014_98060(SIDE0, 0);
+        MEM32(0x06099E4C) = x014_streaks_start(SIDE0, a, (u16)b, c);
+        MEM32(0x06099E50) = x014_orbit_start(SIDE0, 0);
     } else {
-        MEM32(0x06099E54) = x014_981B4(SIDE1, a, (u16)b, c);
-        MEM32(0x06099E58) = x014_98060(SIDE1, 1);
+        MEM32(0x06099E54) = x014_streaks_start(SIDE1, a, (u16)b, c);
+        MEM32(0x06099E58) = x014_orbit_start(SIDE1, 1);
     }
     MEM8(0x0609D106) = 1;
 }
@@ -1167,14 +1247,14 @@ ORIG(0x0608A5FC) void x014_flash_step(void)
         t--;
     else {
         s1st_fade_in(49, 20);
-        x014_975C8(SIDE0, 0x10000);
-        x014_975C8(SIDE1, 0x10000);
-        x014_96134(SIDE0, -1);
-        x014_96134(SIDE1, -1);
-        x014_9855C(MEM32(0x06099E4C));
-        x014_9855C(MEM32(0x06099E54));
-        x014_98088(MEM32(0x06099E50));
-        x014_98088(MEM32(0x06099E58));
+        x014_anim_speed(SIDE0, 0x10000);
+        x014_anim_speed(SIDE1, 0x10000);
+        x014_model_light(SIDE0, -1);
+        x014_model_light(SIDE1, -1);
+        x014_fx_end(MEM32(0x06099E4C));
+        x014_fx_end(MEM32(0x06099E54));
+        x014_orbit_end(MEM32(0x06099E50));
+        x014_orbit_end(MEM32(0x06099E58));
         MEM8(0x0609D106) = 0;
         MEM32(0x06099E4C) = 0;
         MEM32(0x06099E54) = 0;
@@ -1191,8 +1271,8 @@ ORIG(0x0608A6C0) void x014_flash_end(s32 n, s32 stop)
     if (MEM8(0x0609D106) == 0)
         return;
     if (stop) {
-        x014_975C8(SIDE0, 0);
-        x014_975C8(SIDE1, 0);
+        x014_anim_speed(SIDE0, 0);
+        x014_anim_speed(SIDE1, 0);
     }
     MEM32(0x06099E5C) = n;
     MEM8(0x0609D106) = 2;
@@ -1403,13 +1483,13 @@ ORIG(0x0608AC48) void x014_scene_task(void)
     if (MEM8(0x0609D0BC) || MEM8(0x0609D165)) {
         if (!MEM8(0x0609D0FB)) {
             s1st_CC60(0x06023A60);
-            x014_936A8();
+            x014_floor_draw();
         }
     } else if (!MEM8(0x0609D102))
         x014_stages_draw();
     x014_flash_step();
     s1st_CC60(0x06023A60);
-    x014_985A0();
+    x014_fx_step();
     if (SIDE0)
         SIDE0[0x109] = MEM8(0x0609D0BC);
     if (SIDE1)
@@ -1419,7 +1499,7 @@ ORIG(0x0608AC48) void x014_scene_task(void)
     x014_model_draw(SIDE1);
     x014_model_box(SIDE0, (u32 *)0x0609CEA8);
     x014_model_box(SIDE1, (u32 *)(0x0609CEA8 + 20));
-    x014_917F8();
+    x014_spreff_step();
     x014_zoom_step();
     x014_banner_step();
     if (!MEM8(0x0609D164)) {
@@ -1438,8 +1518,8 @@ ORIG(0x0608AC48) void x014_scene_task(void)
         }
         x014_debug_level(MEMS16(0x0609D140));
     }
-    x014_94A10();
-    x014_95528();
+    x014_model_step();
+    x014_anim_step();
     x014_stages_step();
     x014_debug_display();
     MEM32(0x0609D124) = MEM32(0x0609D124) + 1;
@@ -1474,7 +1554,7 @@ ORIG(0x0608AFBC) void x014_cmd_target(void)
         s1st_frame_wait(1);
         if (MEMS16(SIDE0 + 0x44) != MEMS16(0x0609D16C)) {
             cls = MEMS16(s3_unit_record(MEMS16(0x0609D16C)) + 0x2C);
-            pose = x014_98BB4(x014_model_of_unit(MEMS16(0x0609D16C)), cls);
+            pose = x014_weapon_pose(x014_model_of_unit(MEMS16(0x0609D16C)), cls);
             x014_side_new(1, MEMS16(0x0609D16C), x014_model_of_unit(MEMS16(0x0609D16C)), pose, 1);
             while (MEM16(0x0609A524))
                 s1st_frame_wait(1);
@@ -1532,22 +1612,22 @@ ORIG(0x0608B1E4) void x014_anim_offset(s32 d, s32 n)
     if (d >= 0) {
         r = d - n;
         m = SIDE0;
-        x014_97490(m, MEMS16(m + 0x194), n);
+        x014_anim_seek(m, MEMS16(m + 0x194), n);
         other = 0x06099E40;
     } else {
         r = -d - n;
         m = SIDE1;
-        x014_97490(m, MEMS16(m + 0x194), n);
+        x014_anim_seek(m, MEMS16(m + 0x194), n);
         other = 0x06099E3C;
     }
     m = (u8 *)MEM32(other);
     if (r > 0) {
-        x014_96E6C(m, 0);
+        x014_anim_start(m, 0);
         m = (u8 *)MEM32(other);
         MEM16(m + 0x6E) = r;
         MEM16(m + 0x6C) = MEM16(m + 0x194);
     } else
-        x014_97490(m, MEMS16(m + 0x194), -r);
+        x014_anim_seek(m, MEMS16(m + 0x194), -r);
 }
 
 /* a voice clip played (Voice on) and the scene held for its length less the frames already gone (0-150) */
@@ -1594,10 +1674,10 @@ static inline __attribute__((always_inline)) void hit_frames(u32 side, s32 anim,
 {
     if (f < 0)
         f = 0;
-    if (!x014_9776C((u8 *)MEM32(side), anim, 4))
-        MEM16((u8 *)MEM32(side) + 0x40) = x014_963A0((s32)x014_963B8((u8 *)MEM32(side), anim)) + f;
-    if (!x014_9776C((u8 *)MEM32(side), anim, 5))
-        MEM16((u8 *)MEM32(side) + 0x42) = x014_963A0((s32)x014_963B8((u8 *)MEM32(side), anim)) + f;
+    if (!x014_event_count((u8 *)MEM32(side), anim, 4))
+        MEM16((u8 *)MEM32(side) + 0x40) = x014_anim_first((s32)x014_anim_find((u8 *)MEM32(side), anim)) + f;
+    if (!x014_event_count((u8 *)MEM32(side), anim, 5))
+        MEM16((u8 *)MEM32(side) + 0x42) = x014_anim_first((s32)x014_anim_find((u8 *)MEM32(side), anim)) + f;
 }
 
 /* while a side's unit is down, up to 120 frames for its death (until a button or *0x0609D107 clears) */
@@ -1635,7 +1715,7 @@ ORIG(0x0608B32C) void x014_cmd_attack(void)
         if (d0)
             x014_hp_show(SIDE1);
         if (MEMS16(s3_unit_record(MEMS16(SIDE1 + 0x44)) + 0x82) <= 0) {
-            e = x014_97DBC(SIDE1);
+            e = x014_fall_start(SIDE1);
             if (e)
                 for (i = 0; ; ) {
                     s1st_frame_wait(1);
@@ -1657,13 +1737,13 @@ ORIG(0x0608B32C) void x014_cmd_attack(void)
     hit_setup(0x06099E3C, d1, anim0, MEMS16(0x0609D142), 25);
     hit_setup(0x06099E40, d0, anim1, MEMS16(0x0609D0BA), 35);
     if (MEM16(SIDE1 + 0x1A0) == 0 && MEM16(SIDE0 + 0x1A0) == 0)
-        MEM16(0x0609D116) = x014_977E8(SIDE0, anim0);
+        MEM16(0x0609D116) = x014_hit_count(SIDE0, anim0);
     else if (MEM16(SIDE1 + 0x1A0) != 0 && MEM16(SIDE0 + 0x1A0) == 0) {
-        MEM16(0x0609D116) = x014_977E8(SIDE0, anim0);
+        MEM16(0x0609D116) = x014_hit_count(SIDE0, anim0);
         if (MEM16(SIDE0 + 0x196))
             SIDE1[0x1A4] = 1;
     } else {
-        MEM16(0x0609D116) = x014_977E8(SIDE1, anim1);
+        MEM16(0x0609D116) = x014_hit_count(SIDE1, anim1);
         SIDE0[0x1A4] = 1;
         MEM8(0x0609D166) = 1;
     }
@@ -1673,8 +1753,8 @@ ORIG(0x0608B32C) void x014_cmd_attack(void)
         x003_msg_arg_set(MEMS16(SIDE0 + 0x196), 7);
         x014_banner(0x89D, 25);
     }
-    a = x014_97758(SIDE0, anim0, 6);
-    b = x014_97758(SIDE1, anim1, 6);
+    a = x014_event_first(SIDE0, anim0, 6);
+    b = x014_event_first(SIDE1, anim1, 6);
     if (MEMS16(0x0609D36C) != -1)
         b = 0;
     x014_voice(MEM32(0x0609D0E0 + 60), MEM32(0x0609D0E0 + 64), a - b >= 0 ? a : b);
@@ -1689,7 +1769,7 @@ ORIG(0x0608B32C) void x014_cmd_attack(void)
         hit_frames(0x06099E40, anim1, b - (MEMS16(0x0609D148) == 0x60 ? 15 : 5));
     x014_anim_offset(a - b, 0);
     if (MEMS16(0x0609D36C) != -1) {
-        x014_96E6C(SIDE1, 0);
+        x014_anim_start(SIDE1, 0);
         MEM16(SIDE1 + 0x6E) = 0;
         MEM16(SIDE1 + 0x6C) = -1;
     }
@@ -1697,7 +1777,7 @@ ORIG(0x0608B32C) void x014_cmd_attack(void)
     if (w < 0)
         w = 0;
     MEM16(0x0609D368) = 0;
-    while (x014_90F5C()) {
+    while (x014_hit_step()) {
         if (MEMS16(0x0609D368) - 1 == w)
             MEM8(0x0609D1C2) = 1;
         s1st_frame_wait(1);
@@ -1733,16 +1813,16 @@ ORIG(0x0608B984) void x014_cast(void)
         return;
     x014_voice(MEM32(0x0609D0E0 + 60), MEM32(0x0609D0E0 + 64), (u16)(MEM16(0x0609D160) - 33) <= 1 ? 0 : 9999);
     s1st_print_str(0x0608B94C, s1st_text_cell(10, 5));     /* the debug display's step names */
-    x014_96FB8(m, MEMS16(0x0609D148));
+    x014_anim_play(m, MEMS16(0x0609D148));
     if (m)
         m[0x100] = 1;
     s1st_print_str(0x0608B954, s1st_text_cell(10, 5));
     if (MEM16(MEM32(0x0609D144) + 12))
         x014_fade_back(20);
-    if (!x014_9776C(m, MEMS16(0x0609D148), 6))
+    if (!x014_event_count(m, MEMS16(0x0609D148), 6))
         w = 30;
     else {
-        w = x014_97758(m, MEMS16(0x0609D148), 6);
+        w = x014_event_first(m, MEMS16(0x0609D148), 6);
         lim = MEMS16(0x0609D160) == 30 ? 90 : 45;
         if (w > lim)
             w = lim;
@@ -1758,11 +1838,11 @@ ORIG(0x0608B984) void x014_cast(void)
     if (s == 72) w = 0;
     s1st_frame_wait(w);
     s1st_print_str(0x0608B95C, s1st_text_cell(10, 5));
-    fx = x014_98060(m, 0);
+    fx = x014_orbit_start(m, 0);
     s1st_print_str(0x0608B964, s1st_text_cell(10, 5));
     x014_effect_run();
     s1st_print_str(0x0608B96C, s1st_text_cell(10, 5));
-    x014_98088(fx);
+    x014_orbit_end(fx);
     if (!MEM8(0x0609D0FA)) {
         for (i = 0; i < 30; i++) {
             s1st_frame_wait(1);
@@ -1787,15 +1867,15 @@ ORIG(0x0608BBB8) void x014_swing(void)
     if (!m)
         return;
     s1st_frame_wait(20);
-    x014_96FB8(m, MEMS16(0x0609D148));
+    x014_anim_play(m, MEMS16(0x0609D148));
     if (m)
         m[0x100] = 1;
     if (MEMS16(0x0609D36C) != -1 && MEM16(MEM32(0x0609D144) + 12))
         x014_fade_back(20);
-    if (!x014_9776C(m, MEMS16(0x0609D148), 6))
+    if (!x014_event_count(m, MEMS16(0x0609D148), 6))
         w = 30;
     else {
-        w = x014_97758(m, MEMS16(0x0609D148), 6);
+        w = x014_event_first(m, MEMS16(0x0609D148), 6);
         if (w > 45)
             w = 45;
     }
@@ -1838,9 +1918,9 @@ ORIG(0x0608BCA0) void x014_hit(s32 dmg)
     if (dmg) {
         x014_hud_up();
         s1st_sound(MEMS16(0x0609D36A));
-        x014_96FB8(m, 16);
-        x014_90990(m);
-        x014_97E6C(m);
+        x014_anim_play(m, 16);
+        x014_hit_sparks(m);
+        x014_flash_light(m);
         m[MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) <= 0 ? 0x101 : 0x102] = 1;
     }
 }
@@ -1885,9 +1965,9 @@ ORIG(0x0608BE20) void x014_cmd_drain(void)
     x014_hit(0);
     if (n) {
         s1st_sound(MEMS16(0x0609D36A));
-        x014_96FB8(m, 16);
-        x014_90990(m);
-        x014_97E6C(m);
+        x014_anim_play(m, 16);
+        x014_hit_sparks(m);
+        x014_flash_light(m);
         m[0x102] = 1;
     }
     x003_msg_arg_set(MEMS16(m + 0x44), 1);
@@ -1908,8 +1988,8 @@ ORIG(0x0608BED8) void x014_cmd_react(void)
     u8 *m = cmd_side();
     if (!m)
         return;
-    x014_96FB8(m, 16);
-    x014_97E6C(m);
+    x014_anim_play(m, 16);
+    x014_flash_light(m);
     if (MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) <= 0)
         m[0x101] = 1;
     s1st_frame_wait(20);
@@ -1918,7 +1998,7 @@ ORIG(0x0608BED8) void x014_cmd_react(void)
 /* cmd 26: a side's effect awaited (up to 300 frames) */
 ORIG(0x0608BF4C) void x014_cmd_effect_wait(void)
 {
-    u8 *e = x014_97DBC(cmd_side());
+    u8 *e = x014_fall_start(cmd_side());
     s32 i;
     if (!e)
         return;
@@ -2251,9 +2331,9 @@ ORIG(0x0608CBA4) void x014_cmd_statusA7(void)      /* cmd 62 */
 /* cmd 63's model effect: the model kept in its pose (animation fx+0x10) */
 ORIG(0x0608CBD4) void x014_fx_pose_step(u8 *fx, u8 *m)
 {
-    if (MEMS16(fx + 8) == 1 && MEM32(fx + 16) && !x014_96BF4(m)) {
-        x014_975C8(m, 0x20000);
-        x014_96E6C(m, MEM32(fx + 16));
+    if (MEMS16(fx + 8) == 1 && MEM32(fx + 16) && !x014_anim_busy(m)) {
+        x014_anim_speed(m, 0x20000);
+        x014_anim_start(m, MEM32(fx + 16));
     }
 }
 
@@ -2264,14 +2344,14 @@ ORIG(0x0608CC20) void x014_cmd_statusA8(void)
     u8 *m = x014_side_of(unit), *fx;
     s3_unit_record(unit)[0xA8] = v;
     if (v && m) {
-        if (x014_963B8(m, 0x70))
+        if (x014_anim_find(m, 0x70))
             anim = 0x70;
-        else if (x014_963B8(m, 0x50))
+        else if (x014_anim_find(m, 0x50))
             anim = 0x50;
-        else if (x014_963B8(m, 0x40))
+        else if (x014_anim_find(m, 0x40))
             anim = 0x40;
-        x014_96FB8(m, anim);
-        fx = x014_fx_add(m, 0x0608CBD4);
+        x014_anim_play(m, anim);
+        fx = x014_fx_attach(m, 0x0608CBD4);
         if (fx)
             MEM32(fx + 16) = anim;
     }
@@ -2305,9 +2385,9 @@ ORIG(0x0608CD18) void x014_fx_9E_step(u8 *fx, u8 *m)
     s32 v[3];
     if (MEMS16(fx + 8) != 1 || !fx_tick(fx))
         return;
-    x014_93A60(m, 9, (u8 *)v);
+    x014_model_pt(m, 9, (u8 *)v);
     v[1] -= MEMS32(m + 0x84) / 2;
-    x014_92164((u8 *)v);
+    x014_rise_new(v);
 }
 
 ORIG(0x0608CDCC) void x014_fx_9E(u8 *m, s32 on)
@@ -2315,10 +2395,10 @@ ORIG(0x0608CDCC) void x014_fx_9E(u8 *m, s32 on)
     if (!m)
         return;
     if (on) {
-        x014_fx_add(m, 0x0608CD18);
+        x014_fx_attach(m, 0x0608CD18);
         MEM32(m + 0x60) = 0;
     } else {
-        x014_fx_remove(m, 0x0608CD18);
+        x014_fx_end_all(m, 0x0608CD18);
         MEM32(m + 0x60) = 0x10000;
     }
 }
@@ -2328,9 +2408,9 @@ ORIG(0x0608CE10) void x014_fx_A4_step(u8 *fx, u8 *m)
     s32 v[3];
     if (MEMS16(fx + 8) != 1 || !fx_tick(fx))
         return;
-    x014_93A60(m, 9, (u8 *)v);
+    x014_model_pt(m, 9, (u8 *)v);
     v[1] -= MEMS32(m + 0x84) / 2;
-    x014_922E8((u8 *)v);
+    x014_drop_new(v);
 }
 
 ORIG(0x0608CEC4) void x014_fx_A4(u8 *m, s32 on)
@@ -2340,12 +2420,12 @@ ORIG(0x0608CEC4) void x014_fx_A4(u8 *m, s32 on)
     if (on) {
         MEM16(m + 0x118) = 0;
         MEM16(m + 0x116) = 0;
-        x014_96134(m, 0);
-        x014_fx_add(m, 0x0608CE10);
+        x014_model_light(m, 0);
+        x014_fx_attach(m, 0x0608CE10);
     } else {
         MEM16(m + 0x118) = -1;
-        x014_96134(m, -1);
-        x014_fx_remove(m, 0x0608CE10);
+        x014_model_light(m, -1);
+        x014_fx_end_all(m, 0x0608CE10);
     }
 }
 
@@ -2358,9 +2438,9 @@ ORIG(0x0608CF28) void x014_fx_9F_step(u8 *fx, u8 *m)
         MEM16(fx + 14) = 0;
     if (MEM16(fx + 14))
         return;
-    x014_93A60(m, 9, (u8 *)v);
+    x014_model_pt(m, 9, (u8 *)v);
     v[1] -= MEMS32(m + 0x84) / 2;
-    x014_921F8((u8 *)v);
+    x014_dot_new(v);
 }
 
 ORIG(0x0608CF84) void x014_fx_9F(u8 *m, s32 on)
@@ -2368,9 +2448,9 @@ ORIG(0x0608CF84) void x014_fx_9F(u8 *m, s32 on)
     if (!m)
         return;
     if (on)
-        x014_fx_add(m, 0x0608CF28);
+        x014_fx_attach(m, 0x0608CF28);
     else
-        x014_fx_remove(m, 0x0608CF28);
+        x014_fx_end_all(m, 0x0608CF28);
 }
 
 /* 0x0608CFB4, 0x0608CFB8, 0x0608CFF4 and 0x0608CFF8: the statuses with no model effect */
@@ -2407,7 +2487,7 @@ ORIG(0x0608CFFC) void x014_fx_A2_step(u8 *fx, u8 *m)
 {
     if (MEMS16(fx + 8) == 1 && MEMS16(fx + 14) == 2) {
         MEM16(fx + 14) = 0;
-        x014_96E6C(m, 32);
+        x014_anim_start(m, 32);
         m[0x100] = 1;
     }
 }
@@ -2417,16 +2497,16 @@ ORIG(0x0608D034) void x014_fx_A2(u8 *m, s32 on)
     if (!m)
         return;
     if (on)
-        x014_fx_add(m, 0x0608CFFC);
+        x014_fx_attach(m, 0x0608CFFC);
     else
-        x014_fx_remove(m, 0x0608CFFC);
+        x014_fx_end_all(m, 0x0608CFFC);
 }
 
 ORIG(0x0608D064) void x014_fx_A3(u8 *m, s32 on)
 {
     s32 v = on ? 9 : -1;
     MEM16(m + 0x118) = v;
-    x014_96134(m, v);
+    x014_model_light(m, v);
 }
 
 ORIG(0x0608D090) void x014_fx_A8(u8 *m, s32 on)
@@ -2436,11 +2516,11 @@ ORIG(0x0608D090) void x014_fx_A8(u8 *m, s32 on)
     if (on) {
         MEM16(m + 0x118) = 0;
         MEM16(m + 0x116) = 1;
-        x014_96134(m, 0);
+        x014_model_light(m, 0);
         MEM32(m + 0x60) = 0x20000;
     } else {
         MEM16(m + 0x118) = -1;
-        x014_96134(m, -1);
+        x014_model_light(m, -1);
         MEM32(m + 0x60) = 0x10000;
     }
 }
@@ -2478,7 +2558,7 @@ ORIG(0x0608D1A4) void x014_sparkle(u8 *m)
     s32 h;
     if (!m)
         return;
-    x014_93BB4(m, (u8 *)p);
+    x014_model_mid(m, (u8 *)p);
     h = (MEMS32(m + 0x80) + MEMS32(m + 0x88)) / 2;
     h += s1st_rand16() * 4;
     s1st_15676();
@@ -2490,7 +2570,7 @@ ORIG(0x0608D1A4) void x014_sparkle(u8 *m)
     q[1] = 0;
     q[2] = p[2];
     {
-        u8 *e = x014_92A44(q, p, 0xF208, 0);
+        u8 *e = x014_streak_new(q, p, 0xF208, 0);
         if (e) {
             MEM16(e + 0x44) = 7;
             MEM16(e + 0x48) = 2;
@@ -2593,10 +2673,10 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     while (MEM16(0x0609D264))
         s1st_frame_wait(1);
     anim = x014_anim_pick(m, 0x50, 0);
-    x014_96C3C(m);
-    x014_96FB8(m, anim);
-    x014_975C8(m, 0x10000);
-    w = x014_97758(m, anim, 0) - 10;
+    x014_anim_wait(m);
+    x014_anim_play(m, anim);
+    x014_anim_speed(m, 0x10000);
+    w = x014_event_first(m, anim, 0) - 10;
     if (w < 0)
         w = 0;
     if (m)
@@ -2611,7 +2691,7 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     rgb[2] = -64;
     s1st_1417C(49, 30, rgb);
     s1st_frame_wait(w);
-    fx = x014_98060(m, 0);
+    fx = x014_orbit_start(m, 0);
     s1st_task_add(0x0608D270, 0x100);
     s1st_frame_wait(10);
     s1st_sound(0);
@@ -2672,7 +2752,7 @@ ORIG(0x0608D4F4) s32 x014_levelup(s32 unit)
     if (m)
         m[0x100] = 0;
     s1st_task_remove(0x0608D270);
-    x014_98088(fx);
+    x014_orbit_end(fx);
     s1st_fade_in(49, 20);
     return s1st_frame_wait(20);
 }
@@ -2762,10 +2842,10 @@ ORIG(0x0608DB30) s32 x014_cam_point(u8 *m, s32 *out, s32 mode)
             out[1] = MEMS32(m + 0x24) + MEMS32(m + 0x78) - MEMS32(m + 0x84) / 4;
             out[2] = MEMS32(m + 0x28);
         } else if (mode == 1) {
-            x014_93A60(m, 9, (u8 *)out);
+            x014_model_pt(m, 9, (u8 *)out);
             out[1] = MEMS32(m + 0x24) + MEMS32(m + 0x78);
         } else
-            x014_93A60(m, 9, (u8 *)out);
+            x014_model_pt(m, 9, (u8 *)out);
         r = MEMS32(m + 0x80) > MEMS32(m + 0x84) ? MEMS32(m + 0x80) : MEMS32(m + 0x84);
     }
     return r;
@@ -2932,8 +3012,8 @@ ORIG(0x0608DFA4) void x014_cam_move(u32 at, s32 t)
         yaw = (s16)(yaw - 0x8000);
         pitch = (s16)-pitch;
     }
-    x014_99784(pitch, yaw);
-    x014_9979C(at);
+    x014_fit_angles(pitch, yaw);
+    x014_cam_fit(at);
     if (MEMS32(0x0609D4E4) >= (s32)0xFFFE0000) {
         step = pitch;
         for (i = 0; i < 10; i++) {
@@ -2942,8 +3022,8 @@ ORIG(0x0608DFA4) void x014_cam_move(u32 at, s32 t)
                 pitch = (s16)(pitch - step);
             else
                 pitch = (s16)(pitch + step);
-            x014_99784(pitch, yaw);
-            x014_9979C(at);
+            x014_fit_angles(pitch, yaw);
+            x014_cam_fit(at);
         }
     }
     p = (s32 *)CAM_POS;
@@ -2982,20 +3062,20 @@ ORIG(0x0608E114) void x014_cam_aim(u8 *m, s32 mode)
         s32 k = MEMS32(0x0609D1B4);
         if (k == -1)
             k = MEMS32(MEM32(0x0609D250) + 0x1C);
-        x014_99740(v, s1st_mulfx(r, k));
+        x014_fit_add(v, s1st_mulfx(r, k));
     }
 }
 
 ORIG(0x0608E214) void x014_cam_aim1(u8 *m)
 {
-    x014_99734();
+    x014_fit_clear();
     x014_cam_aim(m, 2);
 }
 
 /* the camera aimed between two models (the second at its base height when its animation is 0) */
 ORIG(0x0608E234) void x014_cam_aim2(u8 *a, u8 *b)
 {
-    x014_99734();
+    x014_fit_clear();
     x014_cam_aim(a, 2);
     if (b == 0 || MEM16(b + 0x66))
         x014_cam_aim(b, 2);
@@ -3149,7 +3229,7 @@ ORIG(0x0608E6B8) void x014_cam_init(void)
     MEM32(CAM_POS) = 0;
     MEM32(CAM_POS + 4) = 0;
     MEM32(CAM_POS + 8) = 0xA0000;
-    x014_99734();
+    x014_fit_clear();
     x014_cam_aim1(SIDE0);
 }
 
@@ -3540,7 +3620,7 @@ ORIG(0x0608F308) void x014_stage_setup(u8 *st, s32 *f)
         if ((u32)(n << 2) > 0x3FF)
             s1st_debug_print(0x0608F2E4, 2, 2);            /* "!!! Worning !!! Stage Size Work Over" */
         else
-            MEM32(MEM32(st + 24) + n * 16 + 12) = s1st_mulfx(x014_93C88(e, MEM32(st + 24) + n * 16), 0x20000);
+            MEM32(MEM32(st + 24) + n * 16 + 12) = s1st_mulfx(x014_bound_sphere(e, MEM32(st + 24) + n * 16), 0x20000);
     }
     MEM16(st + 4) = n;
     x014_stage_fix(st);
@@ -3586,7 +3666,7 @@ ORIG(0x0608F4C0) void x014_stages_load(s32 a, s32 b)
     MEM32(0x06099E44) = 0x0609D280;
     MEM32(0x06099E48) = a == b ? 0x0609D280 : 0x0609D280 + 28;
     if (MEM8(0x0609D0BC) || MEM8(0x0609D165))
-        x014_938B8();
+        x014_floor_free();
     MEM8(0x0609D0BC) = x014_stage_kind(a);
     MEM8(0x0609D165) = x014_stage_kind(b);
     MEM32(0x0609CF2C) = a;
@@ -3614,7 +3694,7 @@ ORIG(0x0608F560) void x014_stages_step(void)
         MEM16(0x0609D264) = MEM16(0x0609D264) + 1;
     } else if (MEMS16(0x0609D264) == 3 && MEM16(0x0609D262) == 0) {
         if (MEM8(0x0609D0BC) || MEM8(0x0609D165))
-            x014_932F0();
+            x014_floor_init();
         s1st_dma_copy(MEM32(0x0609A250), 0x25F00800, 0x200);
         s1st_C90C();
         MEM8(0x0609D0E0 + 34) = 0;
@@ -3780,8 +3860,8 @@ ORIG(0x0608FBE4) void x014_stages_draw(void)
     s32 mtx[3], pos[3], *pz, dist;
     u16 *src;
     s32 i, x, y, z;
-    s1st_1342A((u16)x014_92EC4(MEMS16(0x0609D34C)));
-    src = x014_98AA8(MEMS16(0x0609D2B8));
+    s1st_1342A((u16)x014_pulse_colour(MEMS16(0x0609D34C)));
+    src = x014_ramp_of(MEMS16(0x0609D2B8));
     for (i = 0; i < 32; i++) {
         pal[i * 4] = *src;
         pal[i * 4 + 1] = *src;
@@ -3801,10 +3881,10 @@ ORIG(0x0608FBE4) void x014_stages_draw(void)
     s1st_CC60(0x06023A60);
     s1st_E914(0x0609D350, mtx);
     s1st_09CC8(mtx);
-    x014_93BB4(SIDE0, (u8 *)pos);
+    x014_model_mid(SIDE0, (u8 *)pos);
     pz = &pos[2];
     s1st_09BCC(pos[0], pos[1], *pz, (s32 *)0x0609D340);
-    x014_93BB4(SIDE1, (u8 *)pos);
+    x014_model_mid(SIDE1, (u8 *)pos);
     s1st_09BCC(pos[0], pos[1], *pz, (s32 *)0x0609D270);
     if (!MEM8(0x0609D0BC)) {
         s1st_CC60(0x06023A60);
@@ -3900,7 +3980,7 @@ ORIG(0x0608FFD4) void x014_particles_draw(void)
         cmd[11] = y + 3;
         cmd[12] = x;
         cmd[13] = y + 3;
-        s1st_05544(cmd, p[4] + x014_914A8());
+        s1st_05544(cmd, p[4] + x014_z_bias());
     }
 }
 
@@ -3943,13 +4023,13 @@ ORIG(0x060901BC) void x014_scenery_init(s32 map)
     s32 i, kind;
     s16 a;
     u16 *d;
-    s1st_memcpy(x014_98AA8(2), (const void *)MEM32(0x0609A23C + (MEM16(sc + 10) & 1) * 4), 64);
+    s1st_memcpy(x014_ramp_of(2), (const void *)MEM32(0x0609A23C + (MEM16(sc + 10) & 1) * 4), 64);
     if (MEM16(sc + 10) & 1) {
-        x014_ramp(x014_98AA8(1), 13, 5, 27, 12);
-        x014_ramp(x014_98AA8(15), 5, 5, 20, 0);
+        x014_ramp(x014_ramp_of(1), 13, 5, 27, 12);
+        x014_ramp(x014_ramp_of(15), 5, 5, 20, 0);
     } else {
-        x014_ramp(x014_98AA8(1), 17, 9, 31, 12);
-        x014_ramp(x014_98AA8(15), 8, 8, 23, 0);
+        x014_ramp(x014_ramp_of(1), 17, 9, 31, 12);
+        x014_ramp(x014_ramp_of(15), 8, 8, 23, 0);
     }
     if (MEM16(sc + 10) & 2) {
         MEM32(0x0609D350) = 0xB504;
@@ -4042,7 +4122,7 @@ ORIG(0x060904AC) s32 x014_stage_file(s32 map, s32 k)
         if (v > 0x5FFFFFF)
             v = ((s32 *)v)[k];
     }
-    if (x014_94660(v) <= 10)
+    if (x014_file_size(v) <= 10)
         v = 0x2BB;
     return v;
 }
@@ -4089,7 +4169,11 @@ ORIG(0x060905F0) void x014_line_colours_task(void)
 }
 
 /* the horizon: the backdrop layer turned with the camera's heading and its line-scroll table (240 lines of
- * {x, y, scale} at *0x0609A244) made to hold the line at the horizon below it (*0x0609D103: 1 the table reset) */
+ * {x, y, scale} at *0x0609A244) made to hold the line at the horizon below it (*0x0609D103: 1 the table reset).
+ * A point ahead of the camera behind its near plane is left off screen by 0x0600C9F4, scr unwritten: the original
+ * then reads its frame's leftovers, from the frame task the r12 and r11 its caller left, which 1ST 0x06014354 (called
+ * just before) pushed there; the C's scr lies elsewhere in its frame and holds older ones (x014a_s3_15's first frame,
+ * 1188: the line-scroll table differs, whatever funcdiff's --stack-fill) */
 ORIG(0x06090630) void x014_horizon(void)
 {
     s32 v[3], scr[2];
@@ -4180,8 +4264,8 @@ ORIG(0x060908B4) void x014_cmd_start(void)
     MEM16(0x0609D16C) = -1;
     MEM8(0x0609D166) = 0;
     MEM16(0x0609D0E0 + 48) = MEM16(0x0609D13E);
-    x014_975C8(SIDE0, 0x10000);
-    x014_975C8(SIDE1, 0x10000);
+    x014_anim_speed(SIDE0, 0x10000);
+    x014_anim_speed(SIDE1, 0x10000);
     k = x014_weapon_kind(SIDE0);
     MEM16(0x0609D0E0 + 56) = k;
     if ((s16)k == 1)
@@ -4200,4 +4284,5009 @@ ORIG(0x06090960) void x014_cmd_sound(void)         /* cmd 2 */
 ORIG(0x06090980) void x014_cmd_skip(void)          /* cmd 4: a word skipped */
 {
     MEM32(0x0609D370) = MEM32(0x0609D370) + 2;
+}
+
+/* a hit's sparks on a model (by the weapon kind *0x0609D118; 10 for animations 0x40/0x50; pad 2 picks in the debug
+ * viewer): 64 sparks of a kind, the three flying pieces of a ranged hit, or the 50-spark burst */
+MIDDLE(0x06090B0C)
+ORIG(0x06090990) void x014_hit_sparks(u8 *m)
+{
+    s32 v[3], w[3];
+    s32 k, i;
+    if (!m || !MEM16(0x0609D118))
+        return;
+    if (MEMS16(0x0609D142) == 0xC2)
+        x014_model_pt(SIDE0, 33, (u8 *)v);
+    else {
+        x014_model_pt(m, 9, (u8 *)v);
+        if (m[0x10D] && MEM32(m + 0xE4)) {
+            s1st_15676();
+            x014_model_matrix(m);
+            s1st_09BCC(0, 0, MEM32(m + 0xE4), w);
+            s1st_15650();
+            v[2] = w[2];
+        }
+    }
+    k = MEMS16(0x0609D118);
+    if (MEMS16(0x0609D148) == 0x40)
+        k = 10;
+    if (MEMS16(0x0609D148) == 0x50)
+        k = 10;
+    if (MEM8(0x0609D164)) {
+        u16 pad = PAD2_HELD;
+        if (pad & 0x10)
+            k = 3;
+        if (pad & 0x20)
+            k = 10;
+        if (pad & 0x40)
+            k = 99;
+    }
+    if (k == 1) {
+        if (MEM16(0x0609D142))
+            for (i = 0; i < 64; i++)
+                x014_shard_new(v, 4, 2);
+        else
+            for (i = 0; i < 64; i++)
+                x014_shard_new(v, 6, 0);
+    } else if (k == 2) {
+        u8 *e;
+        for (i = 0; i < 64; i++)
+            x014_shard_new(v, 6, 0);
+        if (!MEM16(0x0609D142))
+            return;
+        s1st_145F0(v, MEMS16(m + 0x3A), 0xFFFC0000, v);
+        e = x014_ribbon_new(v, 0, 0x140000, 2, 0, 0, 0x110000, 4, 0, 6);
+        x014_ribbon_turn(e, 0, MEMS16(m + 0x3A), 0, -0x1000);
+        x014_spreff_delay(e, 4);
+        e = x014_ribbon_new(v, 0, 0x140000, 2, 0, 0, 0x110000, 4, 0, 6);
+        x014_ribbon_turn(e, 0, MEMS16(m + 0x3A), 0, -0x1000);
+        x014_spreff_delay(e, 6);
+        e = x014_ribbon_new(v, 0, 0x140000, 2, 0, 0, 0x110000, 4, 0, 6);
+        x014_ribbon_turn(e, 0, MEMS16(m + 0x3A), 0, -0x1000);
+        x014_spreff_delay(e, 8);
+    } else if (k == 3) {
+        for (i = 0; i < 50; i++)
+            x014_spreff_delay(x014_spark_new(v), (s16)(i / 2));
+    } else if (k == 10) {
+        for (i = 0; i < 64; i++)
+            x014_shard_new(v, 5, 0);
+    } else {
+        for (i = 0; i < 64; i++)
+            x014_shard_new(v, 1, 0);
+    }
+}
+
+/* a miss's dust on a model: two puffs at its point 9 (its body's middle for a raised one) */
+ORIG(0x06090C54) void x014_miss_puff(u8 *m)
+{
+    s32 v[3], w[3];
+    u8 *e;
+    if (!m)
+        return;
+    x014_model_pt(m, 9, (u8 *)v);
+    if (m[0x10D] && MEM32(m + 0xE4)) {
+        s1st_15676();
+        x014_model_matrix(m);
+        s1st_09BCC(0, 0, MEM32(m + 0xE4), w);
+        s1st_15650();
+        v[2] = w[2];
+    }
+    s1st_145F0(v, MEMS16(m + 0x3A), 0xFFFC0000, v);
+    e = x014_ribbon_new(v, 0, 0xC0000, 1, 0, 0, 0xA0000, 6, 0, 0);
+    x014_ribbon_turn(e, 0, MEMS16(m + 0x3A), 0, -0x1000);
+    e = x014_ribbon_new(v, 0xC0000, 0x20000, 5, 0, 0xA0000, 0, 1, 0, 0);
+    x014_ribbon_turn(e, 0, MEMS16(m + 0x3A), 0, -0x1000);
+}
+
+/* a miss's spray on a model, at a random angle round its point 33 */
+ORIG(0x06090D60) void x014_miss_spray(u8 *m)
+{
+    s32 v[3];
+    s32 a;
+    if (!m)
+        return;
+    a = (s16)s1st_rand16();
+    x014_model_pt(m, 33, (u8 *)v);
+    v[0] += s1st_sin(a) * 2;
+    v[1] += s1st_057E0(a) * 2;
+    x014_ribbon_turn(x014_ribbon_new(v, 0x60000, 0xE0000, 3, 0, 0, 0xC0000, 6, 0, 1), 0, MEMS16(m + 0x3A), 0, 0x1A00);
+}
+
+/* the hit over for a model: its fall (HP 0) or its recoil, the knock-back (+0x1A4) unless a status bit is set */
+ORIG(0x06090E08) void x014_hit_end(u8 *m, s32 n)
+{
+    s32 st = s3_unit_record(MEMS16(m + 0x44))[0x9A] & 0xF0;
+    if (MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) <= 0)
+        x014_fall_start(m);
+    else
+        x014_flash_light(m);
+    if (st)
+        n = 0;
+    if (m[0x1A4] && n)
+        x014_knockback(m, n);
+    m[0x100] = 0;
+    m[0x102] = 0;
+}
+
+/* the hits a model's animation lands this frame: +0xEE for a plain attack, +0xF1 (a count) with an effect */
+ORIG(0x06090E94) s32 x014_hits_now(u8 *m)
+{
+    s32 n = 0;
+    if (MEMS16(0x0609D36C) == -1)
+        n = m[0xEE] != 0;
+    if (MEMS16(0x0609D36C) != -1 && (s8)m[0xF1])
+        n = (s8)m[0xF1];
+    return n;
+}
+
+/* a model's shown HP stepped from +0x19C towards +0x19E: done of total hits landed */
+ORIG(0x06090EC8) void x014_hp_step(u8 *m, s32 total, s32 done)
+{
+    s32 old, from;
+    u8 *r;
+    if (!m || !total)
+        return;
+    old = MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82);
+    if (done > total)
+        done = total;
+    r = s3_unit_record(MEMS16(m + 0x44));
+    from = MEMS16(m + 0x19C);
+    MEM16(r + 0x82) = from - s1st_div((from - MEMS16(m + 0x19E)) * done, total);
+    if (MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x82) != old)
+        x014_hud_up();
+}
+
+/* the hit's frame (cmd 27's loop): the hits landing this frame (x014_hits_now) counted in *0x0609D114 against
+ * *0x0609D116; a miss's dust or spray, the side hit's recoil, sparks, sound and HP, a counter's, the flashes; 0 when
+ * done (all hits, 400 frames, or the debug button) */
+ORIG(0x06090F5C) s32 x014_hit_step(void)
+{
+    u8 *m;
+    s32 n;
+    if (!SIDE0 || !SIDE1)
+        return 0;
+    if (!MEM16(SIDE1 + 0x1A0) && !MEM16(SIDE0 + 0x1A0)) {
+        m = SIDE0;
+        if (MEMS16(m + 0x66) != MEMS16(m + 0x194) || (n = x014_hits_now(m)) == 0)
+            goto end;
+        if (x014_miss_kind(MEMS16(SIDE1 + 0x44)) == 2) {
+            s1st_sound(0x219);
+            x014_miss_spray(SIDE1);
+        } else if (MEMS16(SIDE0 + 0x194) != 0x60) {
+            if (x014_miss_kind(MEMS16(SIDE1 + 0x44)) == 0) {
+                s1st_sound(0x219);
+                x014_miss_puff(SIDE1);
+            } else
+                s1st_sound(0x203);
+        }
+        if (MEM16(0x0609D114) == 0) {
+            if (!x014_event_count(SIDE1, MEMS16(SIDE1 + 0x194), 0))
+                x014_anim_speed(SIDE1, 0);
+            else
+                SIDE1[0x100] = 1;
+        }
+        if (MEMS16(0x0609D114) >= MEMS16(0x0609D116) - n) {
+            if (!x014_event_count(SIDE1, MEMS16(SIDE1 + 0x194), 0))
+                x014_anim_speed(SIDE1, 0x10000);
+            else
+                SIDE1[0x100] = 0;
+        }
+        MEM16(0x0609D114) = MEM16(0x0609D114) + n;
+        goto end;
+    }
+    if (MEM16(SIDE1 + 0x1A0) && !MEM16(SIDE0 + 0x1A0)) {
+        if ((n = x014_hits_now(SIDE0)) != 0) {
+            if (MEM16(0x0609D114) == 0)
+                SIDE1[0x102] = 1;
+            MEM16(0x0609D114) = MEM16(0x0609D114) + n;
+            x014_anim_seek(SIDE1, 16, x014_event_first(SIDE1, 16, 6));
+            s1st_sound(MEMS16(0x0609D36A));
+            x014_hit_sparks(SIDE1);
+            x014_flash_light(SIDE1);
+            x014_hp_step(SIDE1, MEMS16(0x0609D116), MEMS16(0x0609D114));
+            if (SIDE0[0xF1])
+                MEM32(0x0609D1B0 + 8) = 0x40000;
+            if (MEMS16(0x0609D114) >= MEMS16(0x0609D116))
+                x014_hit_end(SIDE1, 0xA0000);
+        }
+        m = SIDE0;
+        if (!MEM16(m + 0x196))
+            goto end;
+        if (m[0xEA] && m[0xEB]) {
+            x014_hit_flash(0, 48, 0xF28C, 10);
+            x014_flash_end(MEMS16(SIDE0 + 0x198), 1);
+        } else if (SIDE0[0xEA])
+            x014_hit_flash(0, 48, 0xF28C, 10);
+        else if (SIDE0[0xEB])
+            x014_flash_end(0, 0);
+        goto end;
+    }
+    if (!MEM16(SIDE0 + 0x1A0))
+        goto end;
+    m = SIDE1;
+    if (MEMS16(m + 0x66) != MEMS16(m + 0x194))
+        goto end;
+    if ((n = x014_hits_now(m)) != 0) {
+        if (MEM16(0x0609D114) == 0) {
+            s32 v[3];
+            SIDE0[0x102] = 1;
+            x014_model_mid(SIDE0, (u8 *)v);
+            x014_model_pos(SIDE0, v[0], MEMS32(SIDE0 + 0x24), v[2]);
+        }
+        MEM16(0x0609D114) = MEM16(0x0609D114) + n;
+        x014_anim_seek(SIDE0, 16, x014_event_first(SIDE0, 16, 6));
+        s1st_sound(MEMS16(0x0609D36A));
+        x014_hit_sparks(SIDE0);
+        x014_flash_light(SIDE0);
+        x014_hp_step(SIDE0, MEMS16(0x0609D116), MEMS16(0x0609D114));
+        if (SIDE1[0xF1])
+            MEM32(0x0609D1B0 + 8) = 0x40000;
+        if (MEMS16(0x0609D114) >= MEMS16(0x0609D116)) {
+            x014_hit_end(SIDE0, 0xF0000);
+            x014_hp_step(SIDE1, 1, 1);
+            if (MEMS16(s3_unit_record(MEMS16(SIDE1 + 0x44)) + 0x82) <= 0)
+                x014_fall_start(SIDE1);
+        }
+    }
+    m = SIDE1;
+    if (m[0xEA] && m[0xEB]) {
+        x003_msg_arg_set(MEMS16(m + 0x196), 7);
+        x014_banner(0x89D, 28);
+        x014_hit_flash(1, 48, 0xB39C, 11);
+        x014_flash_end(MEMS16(SIDE1 + 0x198), 1);
+    } else if (SIDE1[0xEA])
+        x014_hit_flash(1, 48, 0xB39C, 11);
+    else if (SIDE1[0xEB])
+        x014_flash_end(0, 0);
+end:
+    if (MEM8(0x0609D106) != 2)
+        MEM16(0x0609D368) = MEM16(0x0609D368) + 1;
+    if (MEM8(0x06023A1E) && (PAD_HELD & 0x80))
+        return 0;
+    if (MEMS16(0x0609D368) > 400)
+        return 0;
+    return MEMS16(0x0609D114) < MEMS16(0x0609D116);
+}
+
+/* the script runner: X013's command script at 0x060C8000 (read pointer *0x0609D370) run to its -1, each command
+ * word (0-64) through the handler table at 0x0609A254; the two sides' stats recomputed after */
+ORIG(0x0609142C) void x014_runner(void)
+{
+    u16 *p;
+    u16 c;
+    MEM32(0x0609D370) = 0x060C8000;
+    while (*(s16 *)MEM32(0x0609D370) != -1) {
+        p = (u16 *)MEM32(0x0609D370);
+        MEM32(0x0609D370) = (u32)(p + 1);
+        c = *p;
+        if (c <= 64)
+            ((void (*)(void))((u32 *)0x0609A254)[(s16)c])();
+    }
+    if (SIDE0)
+        x002_recompute(MEMS16(SIDE0 + 0x44));
+    if (SIDE1)
+        x002_recompute(MEMS16(SIDE1 + 0x44));
+}
+
+/* the sort depth's bias: *0x060FFC68 >> *0x060FFCAC */
+ORIG(0x060914A8) s32 x014_z_bias(void)
+{
+    return s1st_shr(MEM32(0x060FFC68), MEM8(0x060FFCAC));
+}
+
+/* out = a * t + b * (1 - t) per axis, t the axis's own (ta, tb, tc) */
+ORIG(0x060914CC) void x014_lerp3(s32 *a, s32 *b, s32 ta, s32 tb, s32 tc, s32 *out)
+{
+    out[0] = s1st_mulfx(a[0], ta) + s1st_mulfx(b[0], 0x10000 - ta);
+    out[1] = s1st_mulfx(a[1], tb) + s1st_mulfx(b[1], 0x10000 - tb);
+    out[2] = s1st_mulfx(a[2], tc) + s1st_mulfx(b[2], 0x10000 - tc);
+}
+
+/* entry k of the word table at 0x0609A370 (a sprite effect's texture) */
+ORIG(0x0609154C) u16 x014_spreff_tex(s32 k)
+{
+    return (u16)((u32 *)0x0609A370)[k];
+}
+
+/* a quad (four points, 12 bytes each) put on screen and drawn with the sprite record attr ({+0 texture handle, +4,
+ * +6 colours}) when all four are in view, sorted at their mean depth (times 8 at *0x0601621C) plus x014_z_bias */
+ORIG(0x0609155C) void x014_quad_draw(s32 *q, u32 attr)
+{
+    s32 scr[8];
+    s32 z0, z1, z2, z3, d;
+    scr[0] = scr[1] = scr[2] = scr[3] = scr[4] = scr[5] = scr[6] = scr[7] = 0;
+    z0 = s1st_CA84(q, scr);
+    z1 = s1st_CA84(q + 3, scr + 2);
+    z2 = s1st_CA84(q + 6, scr + 4);
+    z3 = s1st_CA84(q + 9, scr + 6);
+    if (!z0 || !z1 || !z2 || !z3)
+        return;
+    d = (z0 + z1 + z2 + z3) >> 1 >> 1;
+    if (MEM32(0x0601621C))
+        d *= 8;
+    d += x014_z_bias();
+    s1st_05708(scr, d, attr);
+}
+
+/* a w by h quad at pos facing the camera (its heading *0x0609D210 turned round, its pitch *0x0609D1CC), turned by
+ * angle, drawn with the sprite record attr */
+ORIG(0x0609160C) void x014_billboard(s32 *pos, u32 attr, s32 angle, s32 w, s32 h)
+{
+    s32 q[12];
+    s32 t;
+    s1st_15676();
+    s1st_055BC(pos[0], pos[1], pos[2]);
+    s1st_09ADC((s16)(MEM16(0x0609D210) + 0x8000));
+    t = MEMS16(0x0609D1CC);
+    if (t)
+        s1st_09A64(t);
+    s1st_09B54((s16)angle);
+    s1st_09BCC(-w / 2, -h / 2, 0, q);
+    s1st_09BCC(w / 2, -h / 2, 0, q + 3);
+    s1st_09BCC(w / 2, h / 2, 0, q + 6);
+    s1st_09BCC(-w / 2, h / 2, 0, q + 9);
+    s1st_15650();
+    x014_quad_draw(q, attr);
+}
+
+/* ---- the sprite effects ("SPREFF"): 170 records of 0x54 bytes at *0x0609A36C, {+0x30 running, +0x34 frames to
+ * wait, +0x36 frames run, +0x38 the per-frame function (0 free)} ------------------------------------------------- */
+
+/* a sprite effect's start put off n frames */
+ORIG(0x06091704) void x014_spreff_delay(u8 *r, s32 n)
+{
+    if (r)
+        MEM16(r + 0x34) = (s16)n;
+}
+
+/* the sprite effects in use (the debug display's count) */
+ORIG(0x06091714) s32 x014_spreff_count(void)
+{
+    u8 *r = (u8 *)MEM32(0x0609A36C);
+    s32 n = 0, i;
+    for (i = 0; i < 170; i++, r += 84)
+        if (MEM32(r + 0x38))
+            n++;
+    return n;
+}
+
+/* a free record, or 0 with "Empty SPREFF Work" on the debug screen */
+ORIG(0x0609174C) u8 *x014_spreff_free(void)
+{
+    u8 *r = (u8 *)MEM32(0x0609A36C), *f = 0;
+    s32 i;
+    for (i = 0; i < 170; i++, r += 84)
+        if (!MEM32(r + 0x38)) {
+            f = r;
+            break;
+        }
+    if (!f)
+        s1st_debug_print(0x06091738, 10, 27);
+    return f;
+}
+
+/* a sprite effect started with its per-frame function (its record cleared), or 0 when all are in use */
+ORIG(0x06091794) u8 *x014_spreff_new(u32 fn)
+{
+    u8 *r = x014_spreff_free();
+    u32 *w = (u32 *)r;
+    u32 i;
+    if (r) {
+        for (i = 0; i <= 20; i++)
+            *w++ = 0;
+        MEM32(r + 0x38) = fn;
+        MEM16(r + 0x30) = 1;
+    }
+    return r;
+}
+
+/* the sprite effects running fn ended (nothing calls it) */
+ORIG(0x060917CC) void x014_spreff_kill(u32 fn)
+{
+    u8 *r = (u8 *)MEM32(0x0609A36C);
+    s32 i;
+    for (i = 0; i < 170; i++, r += 84)
+        if (MEM32(r + 0x38) && MEM32(r + 0x38) == fn)
+            MEM32(r + 0x38) = 0;
+}
+
+/* the sprite effects' frame: each waiting one counts down, each running one's function called and its frames counted */
+ORIG(0x060917F8) void x014_spreff_step(void)
+{
+    u8 *r;
+    s32 i;
+    void (*fn)(u8 *);
+    s1st_CC60(0x06023A60);
+    r = (u8 *)MEM32(0x0609A36C);
+    for (i = 0; i < 170; i++, r += 84) {
+        fn = (void (*)(u8 *))MEM32(r + 0x38);
+        if (!fn)
+            continue;
+        if (MEMS16(r + 0x34))
+            MEM16(r + 0x34) = MEM16(r + 0x34) - 1;
+        else if (MEM16(r + 0x30)) {
+            fn(r);
+            MEM16(r + 0x36) = MEM16(r + 0x36) + 1;
+        }
+    }
+}
+
+/* all sprite effects ended */
+ORIG(0x06091870) void x014_spreff_clear(void)
+{
+    u8 *r = (u8 *)MEM32(0x0609A36C);
+    s32 i;
+    for (i = 0; i < 170; i++, r += 84)
+        MEM32(r + 0x38) = 0;
+}
+
+/* the sprite effects' textures: file data at 0x0609B1B0 on (its palette at 0x300, then compressed pictures) laid out
+ * as handles: an 80 x 80 (*0x0609D3A8, also the light record's +2), the 24 x 24 frames of the bursts (0x0609D3E0, 9),
+ * the smoke (the same with colours + 32, 0x0609D400, 9), glints (0x0609D380, 8), embers (0x0609D3B0, 8), rising
+ * sparks (0x0609D3D0, 3), a dot (0x0609D422), drops (0x0609D3A0, 4), an 8 x 8 (0x0609D420), eight 32 x 1 colour ramps
+ * (0x0609D3C0) and four gouraud tables (0x0609D418) */
+ORIG(0x06091890) void x014_spreff_init(void)
+{
+    u8 *b;
+    s32 i, j;
+    s16 h;
+    s1st_145B4(0x0609B1B0, 0x300, 0x100);
+    s1st_decompress(0x0609B3B0, 0x060A8000);
+    h = s1st_handle_alloc();
+    MEM16(0x0609D3A8) = h;
+    s1st_handle_layout(h, 80, 80, 2, 0x060A8000, 16);
+    MEM16(MEM32(0x0609CD24) + 2) = MEM16(0x0609D3A8);
+    s1st_decompress(0x0609B4BE, 0x060A8000);
+    for (i = 0, b = (u8 *)0x060A8000; i <= 8; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D3E0 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    for (i = 0, b = (u8 *)0x060A8000; i < 0x1440; i++, b++)
+        if (*b)
+            *b += 32;
+    for (i = 0, b = (u8 *)0x060A8000; i <= 8; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D400 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    s1st_decompress(0x0609C2D6, 0x060A8000);
+    for (i = 0, b = (u8 *)0x060A8000; i <= 7; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D380 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    s1st_decompress(0x0609C884, 0x060A8000);
+    for (i = 0, b = (u8 *)0x060A8000; i <= 7; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D3B0 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    s1st_decompress(0x0609BCA4, 0x060A8000);
+    for (i = 0, b = (u8 *)0x060A8000; i <= 2; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D3D0 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    for (i = 0; i <= 0; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D422 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    for (i = 0; i <= 3; i++, b += 0x240) {
+        h = s1st_handle_alloc();
+        MEM16(0x0609D3A0 + i * 2) = h;
+        s1st_handle_layout(h, 24, 24, 2, (u32)b, 16);
+    }
+    h = s1st_handle_alloc();
+    MEM16(0x0609D420) = h;
+    s1st_handle_layout(h, 8, 8, 2, 0x0609CC84, 16);
+    for (j = 0; j <= 7; j++) {
+        b = (u8 *)0x060A8000;
+        for (i = 0; i <= 31; i++)
+            b[i] = i <= 19 ? j * 32 + i : j * 32 + 20 - (i - 20) * 20 / 11;
+        h = s1st_handle_alloc();
+        MEM16(0x0609D3C0 + j * 2) = h;
+        s1st_handle_layout(h, 32, 1, 2, 0x060A8000, 16);
+    }
+    MEM16(0x0609D418) = s1st_gouraud(0xFFFF, 0xE318, 0x9084, 0xE318);
+    MEM16(0x0609D41A) = s1st_gouraud(0xFC00, 0xFC00, 0xFC00, 0xFC00);
+    MEM16(0x0609D41C) = s1st_gouraud(0xD294, 0xA94A, 0x8000, 0xA94A);
+    MEM16(0x0609D41E) = s1st_gouraud(0xFFFF, 0x9084, 0x9084, 0x9084);
+}
+
+/* a burst's frame: its picture (frame / 2), 24 x its size, moved along its heading, shrinking; 18 frames */
+ORIG(0x06091C04) void x014_burst_step(u8 *r)
+{
+    MEM16(0x0609A38C) = MEM16(0x0609D3E0 + MEMS16(r + 0x36) / 2 * 2);
+    x014_billboard((s32 *)r, 0x0609A38C, MEMS16(r + 0x44), MEMS32(r + 0x50) * 24, MEMS32(r + 0x50) * 24);
+    s1st_145F0((s32 *)r, MEMS16(r + 0x4A), MEMS32(r + 0x4C), (s32 *)r);
+    MEM32(r + 0x50) = s1st_mulfx(MEMS32(r + 0x50), 0xF333);
+    if (MEMS16(r + 0x36) == 17)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a burst at pos: a random turn, its heading within a quarter turn of heading, 1-3 x 0.5 a frame, sized by speed,
+ * started 0-3 frames late */
+ORIG(0x06091C90) u8 *x014_burst_new(s32 *pos, s32 speed, s32 heading)
+{
+    u8 *r = x014_spreff_new(0x06091C04);
+    s32 a, b;
+    if (r) {
+        ((s32 *)r)[0] = pos[0];
+        ((s32 *)r)[1] = pos[1];
+        ((s32 *)r)[2] = pos[2];
+        MEM16(r + 0x44) = s1st_rand16();
+        a = s1st_rand16();
+        b = s1st_rand16();
+        MEM16(r + 0x4A) = (s16)heading + (a >> 2) - (b >> 2);
+        MEM32(r + 0x4C) = (s1st_rand_below(3) + 1) * 0x8000;
+        MEM32(r + 0x50) = 0x3FFF;
+        MEM32(r + 0x50) = s1st_mulfx(speed, 0x51E);
+        MEM16(r + 0x34) = s1st_rand_below(4);
+    }
+    return r;
+}
+
+/* a smoke puff's frame: its picture (frame / 3), rising 1 a frame, growing; 27 frames */
+ORIG(0x06091D40) void x014_smoke_step(u8 *r)
+{
+    MEM16(0x0609A396) = MEM16(0x0609D400 + (s16)(MEMS16(r + 0x36) / 3) * 2);
+    x014_billboard((s32 *)r, 0x0609A396, MEMS16(r + 0x44), MEMS32(r + 0x50) * 24, MEMS32(r + 0x50) * 24);
+    MEM32(r + 4) = MEM32(r + 4) + 0xFFFF0000;
+    MEM32(r + 0x50) = s1st_mulfx(MEMS32(r + 0x50), 0x107AE);
+    if (MEMS16(r + 0x36) == 26)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a smoke puff at pos, at a random turn */
+ORIG(0x06091DC8) u8 *x014_smoke_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x06091D40);
+    if (r) {
+        ((s32 *)r)[0] = pos[0];
+        ((s32 *)r)[1] = pos[1];
+        ((s32 *)r)[2] = pos[2];
+        MEM16(r + 0x44) = s1st_rand16();
+        MEM32(r + 0x50) = 0x3FFF;
+    }
+    return r;
+}
+
+/* a glint's frame: picture by frame, 24 x its size; 8 frames */
+ORIG(0x06091E14) void x014_glint_step(u8 *r)
+{
+    MEM16(0x0609A3A0) = MEM16(0x0609D380 + MEMS16(r + 0x36) * 2);
+    x014_billboard((s32 *)r, 0x0609A3A0, 0, MEMS32(r + 0x50) * 24, MEMS32(r + 0x50) * 24);
+    if (MEMS16(r + 0x36) == 7)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a small glint 2-10 from pos at a random angle in the x-y plane (a spell hit's sparks) */
+ORIG(0x06091E64) u8 *x014_spark_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x06091E14);
+    s32 d = s1st_rand16() * 8 + 0x20000;
+    s32 a = (s16)s1st_rand16();
+    if (r) {
+        ((s32 *)r)[0] = pos[0] + s1st_mulfx(d, s1st_sin(a));
+        ((s32 *)r)[1] = pos[1] + s1st_mulfx(d, s1st_057E0(a));
+        ((s32 *)r)[2] = pos[2];
+        MEM32(r + 0x50) = 0x5555;
+    }
+    return r;
+}
+
+/* a glint at pos */
+ORIG(0x06091EF4) u8 *x014_glint_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x06091E14);
+    if (r) {
+        ((s32 *)r)[0] = pos[0];
+        ((s32 *)r)[1] = pos[1];
+        ((s32 *)r)[2] = pos[2];
+        MEM32(r + 0x50) = 0x7FFF;
+    }
+    return r;
+}
+
+/* an ember's frame: its picture cycling from its phase (+0x46), its size shrinking, moved by its velocity (+0xC);
+ * 48 frames */
+ORIG(0x06091F2C) void x014_ember_step(u8 *r)
+{
+    s32 *p = (s32 *)r;
+    MEM16(0x0609A3AA) = MEM16(0x0609D3B0 + ((MEMS16(r + 0x36) + MEMS16(r + 0x46)) & 7) * 2);
+    x014_billboard(p, 0x0609A3AA, 0, MEMS32(r + 0x50), MEMS32(r + 0x50));
+    MEM32(r + 0x50) = s1st_mulfx(MEMS32(r + 0x50), 0xF70A);
+    p[0] += p[3];
+    p[1] += p[4];
+    p[2] += p[5];
+    if (MEMS16(r + 0x36) == 47)
+        MEM32(r + 0x38) = 0;
+}
+
+/* an ember at pos, thrown out (up 0.15-0.25, sideways within 0.1) at a random phase */
+ORIG(0x06091FAC) u8 *x014_ember_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x06091F2C);
+    if (r) {
+        ((s32 *)r)[0] = pos[0];
+        ((s32 *)r)[1] = pos[1];
+        ((s32 *)r)[2] = pos[2];
+        ((s32 *)r)[3] = s1st_mulfx(s1st_rand16() + -0x8000, 0x3333);
+        ((s32 *)r)[4] = s1st_mulfx(s1st_rand16(), 0x1999) + 0x2666;
+        ((s32 *)r)[5] = s1st_mulfx(s1st_rand16() + -0x8000, 0x3333);
+        MEM16(r + 0x46) = s1st_rand_below(8);
+        MEM32(r + 0x50) = 0x17FFF;
+    }
+    return r;
+}
+
+/* a rising spark's frame: growing for 8 frames, then rising in a wave; picture 0, 1 (frames 50-52), 2 (53-55);
+ * 56 frames */
+ORIG(0x0609204C) void x014_rise_step(u8 *r)
+{
+    s32 v[3];
+    s32 f = MEMS16(r + 0x36), dx, dy, size, k;
+    if (f <= 7) {
+        dx = 0;
+        dy = 0;
+        size = (s16)f * 0x1FFF / 8;
+    } else {
+        k = f - 8;
+        dx = s1st_mulfx(s1st_057E0((s16)(k * 0xA00)), k * 0x1400);
+        dy = k * -0x3800;
+        size = 0x1FFF;
+    }
+    MEM16(0x0609A3B4) = MEM16(0x0609D3D0);
+    if (MEMS16(r + 0x36) == 50)
+        MEM16(0x0609A3B4) = MEM16(0x0609D3D2);
+    if (MEMS16(r + 0x36) == 51)
+        MEM16(0x0609A3B4) = MEM16(0x0609D3D2);
+    if (MEMS16(r + 0x36) == 52)
+        MEM16(0x0609A3B4) = MEM16(0x0609D3D2);
+    if (MEMS16(r + 0x36) == 53)
+        MEM16(0x0609A3B4) = MEM16(0x0609D3D4);
+    if (MEMS16(r + 0x36) == 54)
+        MEM16(0x0609A3B4) = MEM16(0x0609D3D4);
+    if (MEMS16(r + 0x36) == 55)
+        MEM16(0x0609A3B4) = MEM16(0x0609D3D4);
+    v[0] = ((s32 *)r)[0] + dx;
+    v[1] = ((s32 *)r)[1] + dy;
+    v[2] = ((s32 *)r)[2];
+    x014_billboard(v, 0x0609A3B4, 0, size * 24, size * 24);
+    if (MEMS16(r + 0x36) == 55)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a rising spark near pos (up to 3 x 0.5 away at a random heading) */
+ORIG(0x06092164) u8 *x014_rise_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x0609204C);
+    s32 d;
+    if (r) {
+        d = s1st_rand16();
+        d = d * 2 + d;
+        s1st_145F0(pos, (s16)s1st_rand16(), d, (s32 *)r);
+    }
+    return r;
+}
+
+/* a dot's frame; 16 frames */
+ORIG(0x060921B8) void x014_dot_step(u8 *r)
+{
+    MEM16(0x0609A3BE) = MEM16(0x0609D422);
+    x014_billboard((s32 *)r, 0x0609A3BE, 0, 0x2FFE8, 0x2FFE8);
+    if (MEMS16(r + 0x36) == 15)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a dot near pos */
+ORIG(0x060921F8) u8 *x014_dot_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x060921B8);
+    s32 d;
+    if (r) {
+        d = s1st_rand16();
+        d = d * 2 + d;
+        s1st_145F0(pos, (s16)s1st_rand16(), d, (s32 *)r);
+    }
+    return r;
+}
+
+/* a drop's frame: rising 0.75 a frame in a wave, its picture cycling every 2 frames; 46 frames */
+ORIG(0x0609224C) void x014_drop_step(u8 *r)
+{
+    s32 v[3];
+    s32 f = MEMS16(r + 0x36);
+    s32 dy = (s16)f * (s16)0xD000;
+    s32 dx = s1st_mulfx(s1st_057E0((s16)((s16)f * 0xA00)), f << 12);
+    MEM16(0x0609A3C8) = MEM16(0x0609D3A0 + (MEM16(r + 0x36) & 6));
+    v[0] = ((s32 *)r)[0] + dx;
+    v[1] = ((s32 *)r)[1] + dy;
+    v[2] = ((s32 *)r)[2];
+    x014_billboard(v, 0x0609A3C8, 0, 0x2FFE8, 0x2FFE8);
+    if (MEMS16(r + 0x36) == 45)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a drop near pos */
+ORIG(0x060922E8) u8 *x014_drop_new(s32 *pos)
+{
+    u8 *r = x014_spreff_new(0x0609224C);
+    s32 d;
+    if (r) {
+        d = s1st_rand16();
+        d = d * 2 + d;
+        s1st_145F0(pos, (s16)s1st_rand16(), d, (s32 *)r);
+    }
+    return r;
+}
+
+/* a beam's frame: the quad {a, b, c, d} (+0, +0xC, +0x18, +0x24) drawn with b moving to c and a to d over 6 frames */
+ORIG(0x0609233C) void x014_beam_step(u8 *r)
+{
+    s32 *p = (s32 *)r;
+    s32 q[12];
+    s32 f = MEMS16(r + 0x36);
+    MEM16(0x0609A3D2) = MEM16(r + 0x44);
+    q[9] = p[0] + (p[9] - p[0]) * (f + 1) / 6;
+    q[10] = p[1] + (p[10] - p[1]) * (f + 1) / 6;
+    q[11] = p[2] + (p[11] - p[2]) * (f + 1) / 6;
+    q[0] = p[3] + (p[6] - p[3]) * f / 6;
+    q[1] = p[4] + (p[7] - p[4]) * f / 6;
+    q[2] = p[5] + (p[8] - p[5]) * f / 6;
+    q[3] = p[6];
+    q[4] = p[7];
+    q[5] = p[8];
+    q[6] = p[9];
+    q[7] = p[10];
+    q[8] = p[11];
+    x014_quad_draw(q, 0x0609A3D2);
+    if (MEMS16(r + 0x36) == 5)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a beam over the quad a, b, c, d in colour ramp k (the ramp's handle then set to ramp 0's) */
+ORIG(0x0609242C) u8 *x014_beam_new(s32 k, s32 *a, s32 *b, s32 *c, s32 *d)
+{
+    u8 *r = x014_spreff_new(0x0609233C);
+    s32 *p = (s32 *)r;
+    if (r) {
+        p[0] = a[0];
+        p[1] = a[1];
+        p[2] = a[2];
+        p[3] = b[0];
+        p[4] = b[1];
+        p[5] = b[2];
+        p[6] = c[0];
+        p[7] = c[1];
+        p[8] = c[2];
+        p[9] = d[0];
+        p[10] = d[1];
+        p[11] = d[2];
+        MEM16(r + 0x44) = MEM16(0x0609D3C0 + k * 2);
+        MEM16(r + 0x44) = MEM16(0x0609D3C0);
+    }
+    return r;
+}
+
+/* ---- a ribbon: 33 segments turned 1/32 turn apart about +0x18 (angles +0x24, +0x28, +0x2C, +0x4A), its inner and
+ * outer radii growing from +0 to +4 over +8 frames from frame +0x44 and from +0xC to +0x10 over +0x14 frames from
+ * +0x46; +0x48 its picture, +0x4C 1 or 2 a wave on the radii; ended when both have grown ------------------------ */
+ORIG(0x060924B0) void x014_ribbon_step(u8 *r)
+{
+    s32 *p = (s32 *)r;
+    s32 p0[3], p1[3], scr[8];
+    s32 i, t, n1, n2, f, e0, e1, z0, z1, pza, pzb, d;
+    s32 ax, ay, az, ay2, wa, wb;
+    s32 done0 = 0, done1 = 0;
+    n1 = p[2];
+    if (!n1)
+        return;
+    n2 = p[5];
+    if (!n2)
+        return;
+    pzb = 0;
+    pza = 0;
+    f = MEMS16(r + 0x36);
+    t = f - (MEMS16(r + 0x44) - 1);
+    if (t > n1)
+        t = n1;
+    if (t < 0)
+        t = 0;
+    e0 = p[0] + s1st_div((p[1] - p[0]) * t, n1);
+    if (t == n1)
+        done0 = 1;
+    t = f - (MEMS16(r + 0x46) - 1);
+    if (t > n2)
+        t = n2;
+    if (t < 0)
+        t = 0;
+    e1 = p[3] + s1st_div((p[4] - p[3]) * t, n2);
+    if (t == n2)
+        done1 = 1;
+    MEM16(0x0609A3DC) = MEM16(r + 0x48);
+    ax = (s16)p[9];
+    ay = (s16)p[10];
+    az = (s16)p[11];
+    ay2 = MEMS16(r + 0x4A);
+    wa = 0;
+    wb = 0;
+    for (i = 0; i <= 32; i++) {
+        s1st_15676();
+        s1st_055BC(p[6], p[7], p[8]);
+        s1st_09A64(ax);
+        s1st_09ADC(ay);
+        s1st_09B54((s16)(az + (i << 11)));
+        s1st_09ADC(ay2);
+        s1st_09BCC(e0, 0, 0, p0);
+        s1st_09BCC(e1, 0, 0, p1);
+        if (p[19] == 0) {
+            s1st_09BCC(e0, 0, 0, p0);
+            s1st_09BCC(e1, 0, 0, p1);
+        } else if (p[19] == 1) {
+            s1st_09BCC(s1st_mulfx(e0 / 16, s1st_057E0((s16)wb)) + e0, 0, 0, p0);
+            s1st_09BCC(s1st_mulfx(e1 / 16, s1st_sin((s16)wb)) + e1, 0, 0, p1);
+        } else {
+            s1st_09BCC(s1st_mulfx(e0 / 4, s1st_057E0((s16)wa)) + e0, 0, 0, p0);
+            s1st_09BCC(s1st_mulfx(e1 / 4, s1st_sin((s16)wa)) + e1, 0, 0, p1);
+        }
+        s1st_15650();
+        z1 = s1st_CA84(p1, scr);
+        z0 = s1st_CA84(p0, scr + 2);
+        if (i && z1 && z0 && pza && pzb) {
+            z1 = (z0 + z1 + pza + pzb) / 4;
+            d = z1;
+            if (MEM32(0x0601621C))
+                d *= 8;
+            s1st_05708(scr, d + x014_z_bias(), 0x0609A3DC);
+        }
+        pzb = z1;
+        scr[6] = scr[0];
+        scr[7] = scr[1];
+        scr[4] = scr[2];
+        scr[5] = scr[3];
+        pza = z0;
+        wa += 0x2800;
+        wb += 0x3000;
+    }
+    if (done0 && done1)
+        p[14] = 0;
+}
+
+/* a ribbon about pos: radii a0 to a1 over n1 frames from frame s1, b0 to b1 over n2 from s2, colour ramp k & 7 */
+ORIG(0x06092854) u8 *x014_ribbon_new(s32 *pos, s32 a0, s32 a1, s32 n1, s32 s1, s32 b0, s32 b1, s32 n2, s32 s2, s32 k)
+{
+    u8 *r = x014_spreff_new(0x060924B0);
+    s32 *p = (s32 *)r;
+    if (r) {
+        p[0] = a0;
+        p[1] = a1;
+        p[2] = n1;
+        MEM16(r + 0x44) = s1;
+        p[3] = b0;
+        p[4] = b1;
+        p[5] = n2;
+        MEM16(r + 0x46) = s2;
+        p[6] = pos[0];
+        p[7] = pos[1];
+        p[8] = pos[2];
+        MEM16(r + 0x48) = MEM16(0x0609D3C0 + (k & 7) * 2);
+        p[9] = 0;
+        p[10] = 0;
+        p[11] = 0;
+        MEM16(r + 0x4A) = 0;
+        p[19] = 0;
+    }
+    return r;
+}
+
+/* a ribbon's angles */
+ORIG(0x060928F4) void x014_ribbon_turn(u8 *r, s32 ax, s32 ay, s32 az, s32 ay2)
+{
+    if (r) {
+        ((s32 *)r)[9] = (s16)ax;
+        ((s32 *)r)[10] = (s16)ay;
+        ((s32 *)r)[11] = (s16)az;
+        MEM16(r + 0x4A) = (s16)ay2;
+    }
+}
+
+/* a streak's frame: a line from a towards b (+0, +0xC), its head reaching b over +0x44 frames, its tail +0x48 frames
+ * behind; colours +0x4A, +0x4C */
+ORIG(0x06092914) void x014_streak_step(u8 *r)
+{
+    s32 *p = (s32 *)r;
+    s32 q[12];
+    s32 n = MEMS16(r + 0x44), lag = MEMS16(r + 0x48), t, s;
+    if (!n)
+        return;
+    t = MEMS16(r + 0x36) + 1;
+    if (t > n)
+        t = n;
+    if (t < 0)
+        t = 0;
+    s = s1st_div(t << 16, n);
+    q[0] = p[0] + s1st_mulfx(p[3] - p[0], s);
+    q[1] = p[1] + s1st_mulfx(p[4] - p[1], s);
+    q[2] = p[2] + s1st_mulfx(p[5] - p[2], s);
+    t = MEMS16(r + 0x36) - lag;
+    if (t > n)
+        t = n;
+    if (t < 0)
+        t = 0;
+    s = s1st_div(t << 16, n);
+    q[3] = p[0] + s1st_mulfx(p[3] - p[0], s);
+    q[4] = p[1] + s1st_mulfx(p[4] - p[1], s);
+    q[5] = p[2] + s1st_mulfx(p[5] - p[2], s);
+    q[8] = q[5];
+    q[11] = q[5];
+    q[6] = q[3];
+    q[9] = q[3];
+    q[7] = q[4];
+    q[10] = q[4];
+    MEM16(0x0609A3E6 + 4) = MEM16(r + 0x4A);
+    MEM16(0x0609A3E6 + 6) = MEM32(r + 0x4C);
+    x014_quad_draw(q, 0x0609A3E6);
+    if (MEMS16(r + 0x36) == n + lag - 1)
+        MEM32(r + 0x38) = 0;
+}
+
+/* a streak from a to b in colour c (the gouraud table *0x0609D418), started after delay frames */
+ORIG(0x06092A44) u8 *x014_streak_new(s32 *a, s32 *b, s32 c, s32 delay)
+{
+    u8 *r = x014_spreff_new(0x06092914);
+    s32 *p = (s32 *)r;
+    if (r) {
+        p[0] = a[0];
+        p[1] = a[1];
+        p[2] = a[2];
+        p[3] = b[0];
+        p[4] = b[1];
+        p[5] = b[2];
+        MEM16(r + 0x34) = delay;
+        MEM16(r + 0x44) = 4;
+        MEM16(r + 0x48) = 4;
+        MEM16(r + 0x4A) = c;
+        MEM32(r + 0x4C) = MEM16(0x0609D418);
+    }
+    return r;
+}
+
+/* a shard's frame: its tail (+0xC) drawn after its head by +0x18, its head moved by its velocity (+0x24, slowed by
+ * +0x4C, +0x50 added to y), drawn as a diamond of width (tail - head) / +0x4A; ended at frame +0x48 */
+ORIG(0x06092AB8) void x014_shard_step(u8 *r)
+{
+    s32 *p = (s32 *)r;
+    s32 q[12], m[3];
+    s32 k, dx, dy;
+    x014_lerp3(p + 3, p, p[6], p[6], p[6], p + 3);
+    p[0] += p[9];
+    p[1] += p[10];
+    p[2] += p[11];
+    k = p[19];
+    p[9] = s1st_mulfx(p[9], k);
+    p[10] = p[20] + s1st_mulfx(p[10], k);
+    p[11] = s1st_mulfx(p[11], k);
+    x014_lerp3(p, p + 3, 0xCCCC, 0xCCCC, 0xCCCC, m);
+    dx = s1st_div(p[3] - p[0], MEMS16(r + 0x4A));
+    dy = s1st_div(p[4] - p[1], MEMS16(r + 0x4A));
+    q[0] = p[0];
+    q[1] = p[1];
+    q[2] = p[2];
+    q[6] = p[3];
+    q[7] = p[4];
+    q[8] = p[5];
+    q[3] = m[0] + dy;
+    q[4] = m[1] + dx;
+    q[5] = m[2];
+    q[9] = m[0] - dy;
+    q[10] = m[1] - dx;
+    q[11] = m[2];
+    MEM16(0x0609A3F0 + 4) = MEM16(r + 0x44);
+    MEM16(0x0609A3F0 + 6) = MEM16(0x0609D41C);
+    x014_quad_draw(q, 0x0609A3F0);
+    if (MEMS16(r + 0x36) == MEMS16(r + 0x48))
+        MEM32(r + 0x38) = 0;
+}
+
+/* a shard from pos in colour k (x014_spreff_tex), thrown at a random angle at 6-12 a frame; kind 0 long-lived and
+ * falling, 1 short, else medium */
+ORIG(0x06092BF4) u8 *x014_shard_new(s32 *pos, s32 k, s32 kind)
+{
+    u8 *r = x014_spreff_new(0x06092AB8);
+    s32 *p = (s32 *)r;
+    s32 a, v;
+    if (r) {
+        a = (s16)s1st_rand16();
+        v = s1st_rand16() + 0x10000;
+        v = (v * 2 + v) * 2;
+        p[0] = pos[0];
+        p[1] = pos[1];
+        p[2] = pos[2];
+        p[3] = pos[0];
+        p[4] = pos[1];
+        p[5] = pos[2];
+        MEM16(r + 0x44) = x014_spreff_tex(k);
+        if (kind == 0) {
+            MEM16(r + 0x48) = 8;
+            MEM16(r + 0x4A) = 32;
+            p[19] = 0x8000;
+            p[20] = 0x4CCC;
+            p[6] = 0x9999;
+        } else if (kind == 1) {
+            MEM16(r + 0x48) = 4;
+            MEM16(r + 0x4A) = 32;
+            p[19] = 0x6666;
+            p[20] = 0;
+            p[6] = 0x147A;
+        } else {
+            MEM16(r + 0x48) = 6;
+            MEM16(r + 0x4A) = 14;
+            p[19] = 0xC000;
+            p[20] = 0;
+            p[6] = 0xCCCC;
+        }
+        p[9] = s1st_mulfx(v, s1st_sin(a));
+        p[10] = s1st_mulfx(v, s1st_057E0(a));
+        p[11] = s1st_mulfx(v, s1st_sin((s16)s1st_rand16()));
+    }
+    return r;
+}
+
+/* n colours (15-bit) from src to dst with their red, green and blue scaled by rs, gs, bs (16.16, 31 at most; a
+ * product of 128 or more wraps as a signed byte); nothing calls it */
+ORIG(0x06092D48) void x014_pal_scale(u16 *src, u16 *dst, s32 n, s32 rs, s32 gs, s32 bs)
+{
+    s8 tr[32], tg[32], tb[32];
+    s32 i;
+    u32 c;
+    for (i = 0; i <= 31; i++) {
+        tr[i] = s1st_mulfx(i, rs);
+        if (tr[i] > 31)
+            tr[i] = 31;
+        tg[i] = s1st_mulfx(i, gs);
+        if (tg[i] > 31)
+            tg[i] = 31;
+        tb[i] = s1st_mulfx(i, bs);
+        if (tb[i] > 31)
+            tb[i] = 31;
+    }
+    for (i = 0; i < n; i++) {
+        c = *src++;
+        *dst++ = (tb[(c >> 10) & 31] << 10) | (tg[(c >> 5) & 31] << 5) | 0x8000 | tr[c & 31];
+    }
+}
+
+/* ---- the pulses: four colours fading between two (records of 24 bytes at 0x0609D430: {+0 the colour now as r, g,
+ * b words, +6 from, +0xC to, +0x12 frames (0 stopped), +0x14 the frame, +0x16 nonzero once, 0 there and back for
+ * ever}), a task stepping them --------------------------------------------------------------------------------- */
+
+ORIG(0x06092E44) void x014_pulse_set(s32 k, u32 from, u32 to, s32 n, s32 once)
+{
+    u8 *e = (u8 *)0x0609D430 + k * 24;
+    MEM16(e + 6) = from & 31;
+    MEM16(e + 8) = (from >> 5) & 31;
+    MEM16(e + 10) = (from >> 10) & 31;
+    MEM16(e + 12) = to & 31;
+    MEM16(e + 14) = (to >> 5) & 31;
+    MEM16(e + 16) = (to >> 10) & 31;
+    MEM16(e + 18) = n;
+    MEM16(e + 20) = 0;
+    MEM16(e + 22) = (s16)once;
+}
+
+/* pulse k's colour now (15-bit) */
+ORIG(0x06092EC4) u32 x014_pulse_colour(s32 k)
+{
+    u8 *e = (u8 *)0x0609D430 + k * 24;
+    return ((MEM16(e + 4) & 31) << 10) | ((MEM16(e + 2) & 31) << 5) | (MEM16(e) & 31) | 0x8000;
+}
+
+ORIG(0x06092F04) void x014_pulse_task(void)
+{
+    s32 k, t, n, d, s;
+    u8 *e;
+    for (k = 0; k <= 3; k++) {
+        e = (u8 *)0x0609D430 + k * 24;
+        if (!MEM16(e + 18))
+            continue;
+        t = (s16)(MEM16(e + 20) + 1);
+        MEM16(e + 20) = t;
+        if (MEM16(e + 22)) {
+            n = MEMS16(e + 18);
+            s = s1st_div(t << 16, n);
+            if (n == t)
+                MEM16(e + 18) = 0;
+        } else {
+            n = MEMS16(e + 18);
+            d = t * 2 - n;
+            if (d < 0)
+                d = n - t * 2;
+            s = s1st_div(d << 16, n);
+            if (MEMS16(e + 20) == MEMS16(e + 18))
+                MEM16(e + 20) = 0;
+        }
+        MEM16(e) = MEMS16(e + 6) + (s16)(((MEMS16(e + 12) - MEMS16(e + 6)) * s) >> 16);
+        MEM16(e + 2) = MEMS16(e + 8) + (s16)(((MEMS16(e + 14) - MEMS16(e + 8)) * s) >> 16);
+        MEM16(e + 4) = MEMS16(e + 10) + (s16)(((MEMS16(e + 16) - MEMS16(e + 10)) * s) >> 16);
+    }
+}
+
+ORIG(0x06092FF8) void x014_pulse_init(void)
+{
+    s32 k;
+    for (k = 0; k <= 3; k++)
+        MEM16(0x0609D430 + k * 24 + 18) = 0;
+    s1st_task_add(0x06092F04, 0);
+}
+
+/* a value's step towards its target ({+0 now, +4 to, +8 from, +0xC frames (0 stopped), +0xE the frame}): 1 while it
+ * runs; nothing calls it */
+ORIG(0x0609302C) s32 x014_tween_step(s32 *v)
+{
+    u8 *b = (u8 *)v;
+    s32 t;
+    if (!MEM16(b + 12))
+        return 0;
+    t = (s16)(MEM16(b + 14) + 1);
+    MEM16(b + 14) = t;
+    v[0] = v[2] + s1st_div((v[1] - v[2]) * t, MEMS16(b + 12));
+    if (MEMS16(b + 12) == MEMS16(b + 14))
+        MEM16(b + 12) = 0;
+    return 1;
+}
+
+/* a value's step started: from its value now to `to` over n frames; nothing calls it */
+ORIG(0x06093088) void x014_tween_set(s32 *v, s32 to, s32 n)
+{
+    s32 now;
+    if (v) {
+        now = v[0];
+        v[1] = to;
+        v[2] = now;
+        MEM16((u8 *)v + 12) = n;
+        MEM16((u8 *)v + 14) = 0;
+    }
+}
+
+/* ---- the floor: a stage-less battle's ground, a 15 x 14 grid of quads -------------------------------------- */
+
+/* the floor's colour table (two rows of 128 at *0x0609CF58): row 0 a green-blue ramp with a red ripple every 32
+ * entries, row 1 grey, darker on the even entries */
+ORIG(0x060930A4) void x014_floor_colours(void)
+{
+    s32 j, i, r, g, b;
+    for (j = 0; j <= 1; j++)
+        for (i = 0; i <= 127; i++) {
+            if (j == 0) {
+                g = (i - 48) / 2;
+                if (g < 0)
+                    g = 0;
+                if (g > 31)
+                    g = 31;
+                b = i / 4 + (i % 2 + 8);
+                if (b > 31)
+                    b = 31;
+                if (b < 0)
+                    b = 0;
+                r = i % 32 - 16;
+                if (r < 0)
+                    r = 16 - i % 32;
+                if (r * 4 >= b)
+                    r = b / 4;
+            } else {
+                b = i / 4 + 7;
+                if (b > 31)
+                    b = 31;
+                if (!(i & 1))
+                    b -= 2;
+                r = i / 4 + 3;
+                if (r > 31)
+                    r = 31;
+                if (!(i & 1))
+                    r -= 2;
+                g = i / 4 + 6;
+                if (g > 31)
+                    g = 31;
+                if (!(i & 1))
+                    g -= 2;
+            }
+            MEM16(MEM32(0x0609CF58) + (j * 128 + i) * 2) = ((b & 31) << 10 | (g & 31) << 5 | (r & 31)) | 0x8000;
+        }
+}
+
+/* the floor texture's animation (s1st_15174's function, its record 0x0609A460 holding two tables of 256 {x, colour}
+ * words, +0 and +0x14): mode 0 both reset (+0x14's to {0xFD, 0x80}, its first to {0, 16}; +0's x random in
+ * -1023..1024, colour 0); every tenth call one random entry of +0 a random colour 0xB40 + 64 n */
+ORIG(0x06093200) void x014_floor_anim(u8 *o, s32 mode)
+{
+    s32 i, a, b;
+    if (mode == 0) {
+        for (i = 0; i <= 255; i++) {
+            MEM16(MEM32(o + 20) + i * 4) = 0xFD;
+            MEM16(MEM32(o + 20) + i * 4 + 2) = 0x80;
+        }
+        MEM16(MEM32(o + 20)) = 0;
+        MEM16(MEM32(o + 20) + 2) = 16;
+        for (i = 0; i <= 255; i++) {
+            MEM16(MEM32(o) + i * 4) = (s1st_rand16() & 0x7FF) - 1023;
+            MEM16(MEM32(o) + i * 4 + 2) = 0;
+        }
+    } else if (mode % 10 == 0) {
+        a = s1st_rand16();
+        b = s1st_rand16();
+        MEM16(MEM32(o) + a % 256 * 4 + 2) = ((b & 31) << 6) + 0xB40;
+    }
+}
+
+/* the floor set up: work memory from 0x06080000 (0x06084000 while *0x0609D0BC is 0) for its attributes, 240 points
+ * (15 rows of 16, 32 apart), 210 quads and the colour table (the size used printed at (10, 12)), the model data
+ * 0x0609D490; each quad's texture by its side's terrain (*0x0609D0BC the near half, *0x0609D165 the far: 0x225 /
+ * 0x224, or 0x257 / 0x256, the other side's when 0); the animated texture registered once (*0x0609A518), with a
+ * second for terrain 2 */
+ORIG(0x060932F0) void x014_floor_init(void)
+{
+    u32 a;
+    s32 i, j, k, v, x, tex, h;
+    u8 *e;
+    if (MEM8(0x0609D0BC)) {
+        a = 0x06080000;
+        MEM16(0x0609CF5C) = 0x225;
+        MEM16(0x0609CF5E) = 0x224;
+    } else {
+        a = 0x06084000;
+        MEM16(0x0609CF5C) = 0x257;
+        MEM16(0x0609CF5E) = 0x256;
+    }
+    if (MEM8(0x0609D0BC) != MEM8(0x0609D165) && MEM8(0x0609D0BC) && MEM8(0x0609D165))
+        MEM16(0x0609CF60) = 1;
+    else
+        MEM16(0x0609CF60) = 0;
+    MEM32(0x0609CF44) = a;
+    a += 0x9D8;
+    MEM32(0x0609CF48) = a;
+    a += 0xC00;
+    MEM32(0x0609CF4C) = a;
+    a += 0x1068;
+    MEM32(0x0609CF50) = a;
+    a += 0x400;
+    MEM32(0x0609CF54) = a;
+    a += 0x400;
+    MEM32(0x0609CF58) = a;
+    a += 0x200;
+    s1st_print_hex(a - MEM32(0x0609CF44), s1st_text_cell(10, 12));
+    for (i = 0; i <= 209; i++) {
+        e = (u8 *)MEM32(0x0609CF4C) + i * 20;
+        v = (s16)(i / 15 * 16 + i % 15);
+        MEM16(e + 12) = v;
+        MEM16(e + 14) = v + 1;
+        MEM16(e + 16) = v + 17;
+        MEM16(e + 18) = v + 16;
+        MEM32(e) = 0;
+        MEM32(e + 4) = 0xFFFF0000;
+        MEM32(e + 8) = 0;
+    }
+    MEM32(0x0609D490) = MEM32(0x0609CF48);
+    MEM32(0x0609D494) = 240;
+    MEM32(0x0609D498) = MEM32(0x0609CF4C);
+    MEM32(0x0609D49C) = 210;
+    MEM32(0x0609D4A0) = MEM32(0x0609CF44);
+    for (i = 0; i <= 209; i++) {
+        MEM8(MEM32(0x0609CF44) + i * 12) = 0;
+        MEM8(MEM32(0x0609CF44) + i * 12 + 1) = 70;
+        if (i > 104) {
+            if (MEM8(0x0609D165) == 0)
+                tex = MEM8(0x0609D0BC) == 1 ? MEM16(0x0609CF5C) : MEM16(0x0609CF5E);
+            else
+                tex = MEM8(0x0609D165) == 2 ? MEM16(0x0609CF5E) : MEM16(0x0609CF5C);
+        } else {
+            if (MEM8(0x0609D0BC) == 0)
+                tex = MEM8(0x0609D165) == 1 ? MEM16(0x0609CF5C) : MEM16(0x0609CF5E);
+            else
+                tex = MEM8(0x0609D0BC) == 2 ? MEM16(0x0609CF5E) : MEM16(0x0609CF5C);
+        }
+        e = (u8 *)MEM32(0x0609CF44) + i * 12;
+        MEM16(e + 2) = tex;
+        MEM16(e + 4) = 0x14A8;
+        MEM16(e + 6) = 0;
+        MEM16(e + 8) = 0;
+        MEM16(e + 10) = 2;
+    }
+    for (j = 0; j <= 14; j++)
+        for (k = 0, x = -0xF00000; k <= 15; k++, x += 0x200000) {
+            s32 *pt = (s32 *)(MEM32(0x0609CF48) + (j * 16 + k) * 12);
+            pt[0] = x;
+            pt[1] = 0;
+            pt[2] = (j - 7) * 0x100000;
+        }
+    x014_floor_colours();
+    MEM32(0x0609A460) = MEM32(0x0609CF50);
+    MEM32(0x0609A460 + 20) = MEM32(0x0609CF54);
+    MEM32(0x0609A488) = MEM32(0x0609CF50);
+    MEM32(0x0609A4C4) = MEM32(0x0609CF50);
+    MEM32(0x0609A488 + 4) = MEM32(0x0609CF58);
+    MEM32(0x0609A4C4 + 4) = MEM32(0x0609CF58) + 0x100;
+    MEM32(0x0609A488 + 8) = MEM32(0x0609CF50);
+    MEM32(0x0609A4C4 + 8) = MEM32(0x0609CF50);
+    if (MEM32(0x0609A518) != 0xFFFFFFFF)
+        return;
+    MEM32(0x0609A488 + 48) = s1st_handle_layout(MEM16(0x0609CF5C), 32, 32, 1, 0, 16);
+    MEM32(0x0609A518) = s1st_15174(17, 0x0609A460, 0x06093200, 1);
+    s1st_152A0(34, 0x0609A488, 0);
+    if (MEM8(0x0609D0BC) == 2 || MEM8(0x0609D165) == 2) {
+        h = 0x1F5;
+        s1st_152A0(34, 0x0609A4C4, 0);
+        s1st_handle_layout(MEM16(0x0609CF5E), 32, 32, 1, 0, 16);
+        if (MEM8(0x0609D0BC) != 2)
+            h += 50;
+        MEM32(0x0609A4C4 + 48) = s1st_handle_layout(h + 1, 32, 32, 1, 0, 16);
+        s1st_152A0(51, 0x0609A500, 0);
+        MEM32(0x0609A500) = s1st_13BEC(h);
+        MEM32(0x0609A500 + 4) = MEM32(0x0609A4C4 + 48);
+        MEM32(0x0609A500 + 8) = s1st_13BEC(MEM16(0x0609CF5E));
+        MEM32(0x0609A500 + 12) = 0x400;
+        MEM32(0x0609A500 + 16) = 0;
+        MEM32(0x0609A500 + 20) = 0;
+    }
+}
+
+/* the floor drawn: its points' heights from the animated table (*0x0609CF50; x 0x80 for terrain 1, else x 32), each
+ * half by its side's terrain (the other side's when 0), the middle row flat when the terrains differ; with one side
+ * stage-less, its edge rows flat, the near edge's 15 posts (0x0609A44C) and the floor 111 nearer or further */
+ORIG(0x060936A8) void x014_floor_draw(void)
+{
+    s32 i, k, z = 0;
+    s1st_C7D4(50);
+    s1st_15620();
+    if (MEMS8(0x0609D0BC) == 1 || (MEMS8(0x0609D0BC) == 0 && MEMS8(0x0609D165) == 1))
+        k = 0x80;
+    else
+        k = 32;
+    for (i = 0; i <= 127; i++)
+        ((s32 *)(MEM32(0x0609CF48) + i * 12))[1] = MEMS16(MEM32(0x0609CF50) + i * 4) * k;
+    if (MEM16(0x0609CF60))
+        for (i = 0; i <= 15; i++)
+            MEM32(MEM32(0x0609CF48) + i * 12 + 0x544) = 0;
+    if (MEMS8(0x0609D165) == 1 || (MEMS8(0x0609D165) == 0 && MEMS8(0x0609D0BC) == 1))
+        k = 0x80;
+    else
+        k = 32;
+    for (i = 0; i <= 111; i++)
+        MEM32(MEM32(0x0609CF48) + i * 12 + 0x604) = MEMS16(MEM32(0x0609CF50) + i * 4) * k;
+    if (MEM8(0x0609D0BC) && MEM8(0x0609D165))
+        s1st_156F0(0x10000, 0x10000, 0x20000);
+    else {
+        for (i = 0; i <= 15; i++) {
+            MEM32(MEM32(0x0609CF48) + i * 12 + 4) = 0;
+            MEM32(MEM32(0x0609CF48) + i * 12 + 0xA84) = 0;
+        }
+        z = MEM8(0x0609D0BC) ? 0xFF910000 : 0x6F0000;
+        s1st_15620();
+        if (MEM8(0x0609D165))
+            s1st_156F0(0x10000, 0x10000, 0xFFFF0000);
+        s1st_055BC(0xFF200000, 0x10000, 0);
+        for (i = 0; i <= 14;) {
+            s1st_15740(0x0609A44C);
+            i++;
+            s1st_055BC(0x200000, 0, 0);
+        }
+        s1st_15650();
+    }
+    s1st_055BC(0, 0, z);
+    s1st_15740(0x0609D490);
+    s1st_15650();
+    s1st_C7D4(10);
+}
+
+/* the floor's animated texture not registered */
+ORIG(0x060938AC) void x014_floor_reset(void)
+{
+    MEM32(0x0609A518) = 0xFFFFFFFF;
+}
+
+/* the floor's animated texture removed, its handle freed */
+ORIG(0x060938B8) void x014_floor_free(void)
+{
+    u32 t = MEM32(0x0609A518);
+    if (t != 0xFFFFFFFF) {
+        s1st_152E8(t);
+        s1st_139F8(MEM16(0x0609CF5C));
+        MEM32(0x0609A518) = 0xFFFFFFFF;
+    }
+}
+
+/* ---- a model's parts and points (a model: +0x10 its parts, +0x20 position, +0x2C scale, +0x38 rotation (3 words),
+ * +0x90-0xD4 points 9, 1, 32, 16, 17 and 48 kept) -------------------------------------------------------------- */
+
+/* the model's placement (position, rotation z, y, x, scale) applied to the matrix */
+ORIG(0x060938F0) void x014_model_matrix(u8 *m)
+{
+    s32 t;
+    if (!m)
+        return;
+    s1st_055BC(MEM32(m + 32), MEM32(m + 36), MEM32(m + 40));
+    t = MEMS16(m + 60);
+    if (t)
+        s1st_09B54(t);
+    t = MEMS16(m + 58);
+    if (t)
+        s1st_09ADC(t);
+    t = MEMS16(m + 56);
+    if (t)
+        s1st_09A64(t);
+    s1st_156F0(MEM32(m + 44), MEM32(m + 48), MEM32(m + 52));
+}
+
+/* a part's callback (x014_98410): the part numbered *0x0609CF68's point (+0xC; 0 and 0x80 its matrix's origin) into
+ * *0x0609CF64 */
+ORIG(0x0609395C) void x014_point_cb(u8 *part)
+{
+    u32 c = part[0];
+    if (c != MEM32(0x0609CF68))
+        return;
+    if (c == 0 || c == 0x80)
+        s1st_0D198(MEM32(0x0609CF64));
+    else
+        s1st_09BCC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20), (s32 *)MEM32(0x0609CF64));
+}
+
+/* export 28: a model's point k (searched in its parts; else point 9 kept, else its parts' origin) */
+ORIG(0x060939AC) void x014_model_point(u8 *m, s32 k, s32 *out)
+{
+    u32 v;
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+    if (!m || !MEM32(m + 16))
+        return;
+    out[0] = 0xF0F0F0F0;
+    MEM32(0x0609CF64) = (u32)out;
+    MEM32(0x0609CF68) = k;
+    s1st_15676();
+    x014_model_items_placed(m, 0x0609395C);
+    s1st_15650();
+    if (out[0] != (s32)0xF0F0F0F0)
+        return;
+    v = MEM32(m + 0x90);
+    if (v != 0xF0F0F0F0) {
+        out[0] = v;
+        out[1] = MEM32(m + 0x94);
+        out[2] = MEM32(m + 0x98);
+        return;
+    }
+    s1st_15676();
+    x014_model_matrix(m);
+    v = MEM32(m + 16);
+    s1st_09BCC(MEM32(v + 16), MEM32(v + 20), MEM32(v + 24), out);
+    s1st_15650();
+}
+
+/* a model's point k: points 9, 1, 32, 16, 17 and 48 (or 0x81) as kept, others as x014_model_point */
+ORIG(0x06093A60) void x014_model_pt(u8 *m, s32 k, u8 *outp)
+{
+    s32 *out = (s32 *)outp;
+    u32 o, v;
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+    if (!m || !MEM32(m + 16))
+        return;
+    if (k == 9)
+        o = 0x90;
+    else if (k == 1)
+        o = 0x9C;
+    else if (k == 32)
+        o = 0xA8;
+    else if (k == 16)
+        o = 0xB4;
+    else if (k == 17)
+        o = 0xC0;
+    else if (k == 48 || k == 0x81)
+        o = 0xCC;
+    else
+        o = 0;
+    if (o) {
+        out[0] = MEM32(m + o);
+        out[1] = MEM32(m + o + 4);
+        out[2] = MEM32(m + o + 8);
+    } else {
+        out[0] = 0xF0F0F0F0;
+        MEM32(0x0609CF64) = (u32)out;
+        MEM32(0x0609CF68) = k;
+        s1st_15676();
+        x014_model_items_placed(m, 0x0609395C);
+        s1st_15650();
+    }
+    if (out[0] != (s32)0xF0F0F0F0)
+        return;
+    v = MEM32(m + 0x90);
+    if (v != 0xF0F0F0F0) {
+        out[0] = v;
+        out[1] = MEM32(m + 0x94);
+        out[2] = MEM32(m + 0x98);
+        return;
+    }
+    s1st_15676();
+    x014_model_matrix(m);
+    v = MEM32(m + 16);
+    s1st_09BCC(MEM32(v + 16), MEM32(v + 20), MEM32(v + 24), out);
+    s1st_15650();
+}
+
+/* a model's centre: point 1 when it has one, else point 9 */
+ORIG(0x06093BB4) void x014_model_mid(u8 *m, u8 *out)
+{
+    x014_model_pt(m, x014_part_count(m, 1) ? 1 : 9, out);
+}
+
+/* ---- bounds: *0x0609CF6C the least corner, *0x0609CF70 the greatest ---------------------------------------- */
+
+/* a point list's ({+0 points, +4 count}) points through the matrix, the bounds stretched to them */
+ORIG(0x06093BE8) void x014_bounds_add(u32 list)
+{
+    s32 v[3];
+    s32 *p = (s32 *)MEM32(list), *lo, *hi;
+    u32 i;
+    for (i = 0; i < MEM32(list + 4); i++, p += 3) {
+        s1st_09BCC(p[0], p[1], p[2], v);
+        lo = (s32 *)MEM32(0x0609CF6C);
+        if (lo[0] > v[0])
+            lo[0] = v[0];
+        lo = (s32 *)MEM32(0x0609CF6C);
+        if (lo[1] > v[1])
+            lo[1] = v[1];
+        lo = (s32 *)MEM32(0x0609CF6C);
+        if (lo[2] > v[2])
+            lo[2] = v[2];
+        hi = (s32 *)MEM32(0x0609CF70);
+        if (hi[0] < v[0])
+            hi[0] = v[0];
+        hi = (s32 *)MEM32(0x0609CF70);
+        if (hi[1] < v[1])
+            hi[1] = v[1];
+        hi = (s32 *)MEM32(0x0609CF70);
+        if (hi[2] < v[2])
+            hi[2] = v[2];
+    }
+}
+
+/* a point list's bounding sphere: its centre into out, its radius returned (from a sixteenth of the half-size) */
+ORIG(0x06093C88) s32 x014_bound_sphere(s32 *list, u32 out)
+{
+    s32 lo[3], hi[3];
+    s32 *c = (s32 *)out, *a, *b, dx, dy, dz;
+    MEM32(0x0609CF6C) = (u32)lo;
+    MEM32(0x0609CF70) = (u32)hi;
+    lo[2] = 0x27100000;
+    lo[1] = 0x27100000;
+    lo[0] = 0x27100000;
+    hi[2] = 0xD8F00000;
+    hi[1] = 0xD8F00000;
+    hi[0] = 0xD8F00000;
+    s1st_15676();
+    x014_bounds_add((u32)list);
+    s1st_15650();
+    a = (s32 *)MEM32(0x0609CF70);
+    b = (s32 *)MEM32(0x0609CF6C);
+    c[0] = (a[0] + b[0]) / 2;
+    c[1] = (a[1] + b[1]) / 2;
+    c[2] = (a[2] + b[2]) / 2;
+    dx = (a[0] - c[0]) >> 4;
+    dy = (a[1] - c[1]) >> 4;
+    dz = (a[2] - c[2]) >> 4;
+    dx = s1st_mulfx(dx, dx);
+    dy = s1st_mulfx(dy, dy);
+    return s1st_sqrtfx((s1st_mulfx(dz, dz) + (dy + dx)) << 8);
+}
+
+/* a point list's bounding box size; nothing calls it */
+ORIG(0x06093D80) void x014_bound_size(s32 *list, s32 *out)
+{
+    s32 lo[3], hi[3];
+    s32 *a, *b;
+    MEM32(0x0609CF6C) = (u32)lo;
+    MEM32(0x0609CF70) = (u32)hi;
+    lo[2] = 0x27100000;
+    lo[1] = 0x27100000;
+    lo[0] = 0x27100000;
+    hi[2] = 0xD8F00000;
+    hi[1] = 0xD8F00000;
+    hi[0] = 0xD8F00000;
+    s1st_15676();
+    x014_bounds_add((u32)list);
+    s1st_15650();
+    a = (s32 *)MEM32(0x0609CF70);
+    b = (s32 *)MEM32(0x0609CF6C);
+    out[0] = a[0] - b[0];
+    a = (s32 *)MEM32(0x0609CF70);
+    b = (s32 *)MEM32(0x0609CF6C);
+    out[1] = a[1] - b[1];
+    out[2] = a[2] - b[2];
+}
+
+/* a part's callback (x014_98448): its points into the bounds, through its own placement for parts 48 and 0x81 */
+ORIG(0x06093E08) void x014_bounds_cb(u8 *part)
+{
+    s32 mtx[12];
+    u32 c;
+    if (!MEM32(part + 4))
+        return;
+    c = part[0];
+    if (c == 48 || c == 0x81) {
+        s1st_15620();
+        s1st_142CC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20));
+        x014_quat_matrix(part + 24, mtx);
+        s1st_C7F0(mtx);
+        s1st_156F0(MEM32(part + 40), MEM32(part + 44), MEM32(part + 48));
+        x014_bounds_add(MEM32(part + 4));
+        s1st_15650();
+    } else
+        x014_bounds_add(MEM32(part + 4));
+}
+
+/* a model's bounding box size (its parts as placed) */
+ORIG(0x06093E8C) void x014_model_size(u8 *m, s32 *out)
+{
+    s32 lo[3], hi[3];
+    s32 *a, *b;
+    MEM32(0x0609CF6C) = (u32)lo;
+    MEM32(0x0609CF70) = (u32)hi;
+    lo[2] = 0x27100000;
+    lo[1] = 0x27100000;
+    lo[0] = 0x27100000;
+    hi[2] = 0xD8F00000;
+    hi[1] = 0xD8F00000;
+    hi[0] = 0xD8F00000;
+    s1st_15676();
+    x014_model_items_local(m, 0x06093E08);
+    s1st_15650();
+    a = (s32 *)MEM32(0x0609CF70);
+    b = (s32 *)MEM32(0x0609CF6C);
+    out[0] = a[0] - b[0];
+    a = (s32 *)MEM32(0x0609CF70);
+    b = (s32 *)MEM32(0x0609CF6C);
+    out[1] = a[1] - b[1];
+    out[2] = a[2] - b[2];
+}
+
+/* a part's callback: point 9 into *0x0609CF74, the others' points into the bounds (as x014_bounds_cb) */
+ORIG(0x06093F18) void x014_bounds9_cb(u8 *part)
+{
+    s32 mtx[12];
+    u32 c = part[0];
+    if (c == 9) {
+        s1st_09BCC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20), (s32 *)MEM32(0x0609CF74));
+        return;
+    }
+    if (!MEM32(part + 4))
+        return;
+    if (c == 48 || c == 0x81) {
+        s1st_15620();
+        s1st_142CC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20));
+        x014_quat_matrix(part + 24, mtx);
+        s1st_C7F0(mtx);
+        s1st_156F0(MEM32(part + 40), MEM32(part + 44), MEM32(part + 48));
+        x014_bounds_add(MEM32(part + 4));
+        s1st_15650();
+    } else
+        x014_bounds_add(MEM32(part + 4));
+}
+
+/* a model's bounds (lo, hi) and point 9; zeros without a model */
+ORIG(0x06093FB8) void x014_model_bounds(u8 *m, s32 *lo, s32 *hi, s32 *p9)
+{
+    s32 *h;
+    lo[2] = 0;
+    lo[1] = 0;
+    lo[0] = 0;
+    hi[2] = 0;
+    hi[1] = 0;
+    hi[0] = 0;
+    p9[2] = 0;
+    p9[1] = 0;
+    p9[0] = 0;
+    if (!m || !MEM32(m + 16))
+        return;
+    MEM32(0x0609CF6C) = (u32)lo;
+    MEM32(0x0609CF70) = (u32)hi;
+    MEM32(0x0609CF74) = (u32)p9;
+    lo[2] = 0x27100000;
+    lo[1] = 0x27100000;
+    lo[0] = 0x27100000;
+    h = (s32 *)MEM32(0x0609CF70);
+    h[2] = 0xD8F00000;
+    h[1] = 0xD8F00000;
+    h[0] = 0xD8F00000;
+    s1st_15676();
+    x014_model_items_local(m, 0x06093F18);
+    s1st_15650();
+}
+
+/* a part's callback: point 1 into *0x0609CF78, or point 9 while that is still zero */
+ORIG(0x06094038) void x014_centre_cb(u8 *part)
+{
+    s32 *o;
+    u32 c = part[0];
+    if (c == 1)
+        s1st_09BCC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20), (s32 *)MEM32(0x0609CF78));
+    else if (c == 9) {
+        o = (s32 *)MEM32(0x0609CF78);
+        if (!o[0] && !o[1] && !o[2])
+            s1st_09BCC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20), o);
+    }
+}
+
+/* export 29: a model's centre (point 1, else 9) as placed */
+ORIG(0x06094080) void x014_model_centre(u8 *m, s32 *out)
+{
+    out[2] = 0;
+    out[1] = 0;
+    out[0] = 0;
+    if (!m || !MEM32(m + 16))
+        return;
+    MEM32(0x0609CF78) = (u32)out;
+    s1st_15676();
+    x014_model_items_local(m, 0x06094038);
+    s1st_15650();
+}
+
+ORIG(0x060940C8) void x014_model_pos(u8 *m, s32 x, s32 y, s32 z)
+{
+    if (m) {
+        MEM32(m + 32) = x;
+        MEM32(m + 36) = y;
+        MEM32(m + 40) = z;
+    }
+}
+
+ORIG(0x060940D8) void x014_model_scale(u8 *m, s32 x, s32 y, s32 z)
+{
+    if (m) {
+        MEM32(m + 44) = x;
+        MEM32(m + 48) = y;
+        MEM32(m + 52) = z;
+    }
+}
+
+ORIG(0x060940E8) void x014_model_turn(u8 *m, s32 x, s32 y, s32 z)
+{
+    if (m) {
+        MEM16(m + 56) = (s16)x;
+        MEM16(m + 58) = (s16)y;
+        MEM16(m + 60) = (s16)z;
+    }
+}
+
+/* a part's callback: the parts numbered *0x0609CF68 counted in *0x0609CF7C */
+ORIG(0x06094108) void x014_count_cb(u8 *part)
+{
+    if (part[0] == MEM32(0x0609CF68))
+        MEM16(0x0609CF7C) = MEM16(0x0609CF7C) + 1;
+}
+
+/* a model's parts numbered k */
+ORIG(0x0609412C) s32 x014_part_count(u8 *m, s32 k)
+{
+    MEM16(0x0609CF7C) = 0;
+    if (m && MEM32(m + 16)) {
+        MEM32(0x0609CF68) = k;
+        x014_model_items(m, 0x06094108);
+    }
+    return MEMS16(0x0609CF7C);
+}
+
+/* outside VBlank's copy (*0x060FFC13 clear), 1ST's 0x060133CC */
+ORIG(0x06094164) void x014_94164(void)
+{
+    if (!MEM8(0x060FFC13))
+        s1st_133CC();
+}
+
+/* ---- the models: set-up, status effects on parts, the part streams and their loads ------------------------- */
+
+/* the models' set-up: 1ST's 0x06013274 on the model work area (*0x0609A520, *0x0609A51C), the task x014_94164, the
+ * part tables (x014_98768, x014_98A88), and eight 32-step colour ramps (grey, red, green, blue, yellow, magenta,
+ * cyan, red) into colour RAM from 0x200 */
+ORIG(0x06094184) void x014_models_init(void)
+{
+    u16 *b = (u16 *)0x060AFC00;
+    s32 i;
+    s1st_13274(MEM32(0x0609A520), 0x400, 0xFA00, MEM32(0x0609A51C));
+    s1st_task_add(0x06094164, 0);
+    x014_parts_init();
+    x014_items_init();
+    for (i = 0; i <= 31; i++)
+        b[i] = (i << 5) | 0x8000 | (i << 10) | i;
+    for (i = 0; i <= 31; i++)
+        b[32 + i] = i | 0x8000;
+    for (i = 0; i <= 31; i++)
+        b[64 + i] = (i << 5) | 0x8000;
+    for (i = 0; i <= 31; i++)
+        b[96 + i] = (i << 10) | 0x8000;
+    for (i = 0; i <= 31; i++)
+        b[128 + i] = (i << 5) | 0x8000 | i;
+    for (i = 0; i <= 31; i++)
+        b[160 + i] = (i << 10) | 0x8000 | i;
+    for (i = 0; i <= 31; i++)
+        b[192 + i] = (i << 10) | 0x8000 | (i << 5);
+    for (i = 0; i <= 31; i++)
+        b[224 + i] = i | 0x8000;
+    s1st_145B4(0x060AFC00, 0x200, 0x100);
+    s1st_C90C();
+}
+
+/* a status's smoke on a model (its record's +8 1): every 7 frames a puff at its points 34 and 35 */
+ORIG(0x060942F8) void x014_fx_smoke_step(u8 *fx, u8 *m)
+{
+    s32 v[3];
+    if (!MEM32(m + 84) || MEMS16(fx + 8) != 1 || MEMS16(fx + 14) <= 6)
+        return;
+    MEM16(fx + 14) = 0;
+    if (x014_part_count(m, 34)) {
+        x014_model_pt(m, 34, (u8 *)v);
+        x014_smoke_new(v);
+    }
+    if (x014_part_count(m, 35)) {
+        x014_model_pt(m, 35, (u8 *)v);
+        x014_smoke_new(v);
+    }
+}
+
+/* a status's embers on a model: near its points 34 and 35 (up to 2 away), every other frame, or every frame in the
+ * animations 0x30, 0x80, 0x90 and 0xA0 */
+ORIG(0x06094370) void x014_fx_embers_step(u8 *fx, u8 *m)
+{
+    s32 v[3];
+    s32 n, i, k, d, a;
+    if (!MEM32(m + 84) || MEMS16(fx + 8) != 1)
+        return;
+    n = MEMS16(fx + 14) & 1;
+    k = MEMS16(m + 102);
+    if (k == 48)
+        n = 1;
+    if (k == 0x80)
+        n = 1;
+    if (k == 0x90)
+        n = 1;
+    if (k == 0xA0)
+        n = 1;
+    for (i = 0; i < n; i++) {
+        if (x014_part_count(m, 34)) {
+            x014_model_pt(m, 34, (u8 *)v);
+            d = s1st_mulfx(s1st_rand16(), 0x20000);
+            a = (s16)s1st_rand16();
+            v[0] += s1st_mulfx(s1st_sin(a), d);
+            v[1] += s1st_mulfx(s1st_057E0(a), d);
+            v[2] += s1st_mulfx(s1st_sin(a), d);
+            x014_ember_new(v);
+        }
+        if (x014_part_count(m, 35)) {
+            x014_model_pt(m, 35, (u8 *)v);
+            d = s1st_mulfx(s1st_rand16(), 0x20000);
+            a = (s16)s1st_rand16();
+            v[0] += s1st_mulfx(s1st_sin(a), d);
+            v[1] += s1st_mulfx(s1st_057E0(a), d);
+            v[2] += s1st_mulfx(s1st_sin(a), d);
+            x014_ember_new(v);
+        }
+    }
+}
+
+/* a part's callback: a gold or silver weapon (*0x0609CF80 1 or 2) coloured on its part 0x80's polygons, the debug
+ * screen saying which ("kinkin", "gin"); without one the part's number cleared */
+ORIG(0x060944EC) void x014_metal_cb(u8 *part)
+{
+    u32 t = MEM32(part + 4);
+    u8 *a;
+    u32 i;
+    if (!t || part[0] != 0x80)
+        return;
+    if (!MEM8(0x0609CF80)) {
+        part[0] = 0;
+        return;
+    }
+    for (i = 0, a = (u8 *)MEM32(t + 16) + 6; i < MEM32(t + 12); i++, a += 12) {
+        if (MEMS8(0x0609CF80) == 1) {
+            MEM16(a) = 0xC318;
+            s1st_debug_print(0x060944E0, 10, 15);
+        } else {
+            MEM16(a) = 0xE2B5;
+            s1st_debug_print(0x060944E8, 10, 15);
+        }
+        t = MEM32(part + 4);
+    }
+}
+
+/* a model's weapon metal: silver for item 0xFC, gold for 0xFD (the debug viewer's pad: 0x400 gold, 0x200 silver) */
+ORIG(0x06094574) void x014_metal(u8 *m)
+{
+    if (!m)
+        return;
+    if (MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) == 0xFC)
+        MEM8(0x0609CF80) = 2;
+    else if (MEMS16(s3_unit_record(MEMS16(m + 68)) + 44) == 0xFD)
+        MEM8(0x0609CF80) = 1;
+    else
+        MEM8(0x0609CF80) = 0;
+    if (MEM8(0x0609D164)) {
+        if (PAD_HELD & 0x400)
+            MEM8(0x0609CF80) = 1;
+        if (PAD_HELD & 0x200)
+            MEM8(0x0609CF80) = 2;
+    }
+    s1st_debug_number(MEMS8(0x0609CF80), 10, 8);
+    x014_model_items(m, 0x060944EC);
+}
+
+/* a polygon list's attributes whose sort byte has bit 2 given the mode bit 0x1000 */
+ORIG(0x06094628) void x014_list_fix(u32 t)
+{
+    u8 *a;
+    u32 i;
+    if (!t)
+        return;
+    for (i = 0, a = (u8 *)MEM32(t + 16); i < MEM32(t + 12); i++, a += 12)
+        if (a[1] & 4)
+            MEM16(a + 4) = MEM16(a + 4) | 0x1000;
+}
+
+/* a file's size in bytes (0 for -1) */
+ORIG(0x06094660) s32 x014_file_size(s32 file)
+{
+    s32 sz[3];
+    s32 h;
+    if (file == -1)
+        return 0;
+    h = s1st_11AA8(file);
+    s1st_19E84(h, sz, sz + 1, sz + 2);
+    s1st_19C98(h);
+    return sz[0] * (sz[1] - 1) + sz[2];
+}
+
+/* part of a file loaded and waited for; nothing calls it */
+ORIG(0x060946B4) s32 x014_load_wait(s32 id, u32 addr, u32 off, u32 size)
+{
+    return s1st_12144(s1st_load_part(id, addr, off, size));
+}
+
+/* a model file's part stream (read pointer *0x0609CF88) parsed into parent's parts, a level at a time: 0xFE ends
+ * the level, 0xFD starts a child (numbered from *0x0609CF84) whose level follows; any other byte is a part of that
+ * number: 0 and 0x80 take the next polygon list (*0x0609CF8C, 24 bytes each, numbered from *0x0609CF82), 48 and
+ * 0x81 the list at *0x0609CF90 and a placement (10 words; *0x0609D4BC the part), the others a position (3 words);
+ * parts 16 and 17 are given +0x34 3 */
+ORIG(0x060946D4) void x014_parts_parse(u8 *parent)
+{
+    u8 *p, *ch, *r;
+    u32 c, list, *w;
+    s16 n;
+    for (;;) {
+        p = (u8 *)MEM32(0x0609CF88);
+        MEM32(0x0609CF88) = (u32)(p + 1);
+        c = *p;
+        if (c == 0xFE)
+            return;
+        if (c == 0xFD) {
+            ch = MEM32(parent + 4) ? x014_part_sibling((u8 *)MEM32(parent + 4)) : x014_part_child(parent);
+            if (ch) {
+                n = MEM16(0x0609CF84);
+                MEM16(0x0609CF84) = n + 1;
+                MEM16(ch + 2) = n;
+            }
+            x014_parts_parse(ch);
+            continue;
+        }
+        if (!parent)
+            continue;
+        if (c == 0 || c == 0x80)
+            list = MEM32(0x0609CF8C) + MEMS16(0x0609CF82) * 24;
+        else if (c == 48 || c == 0x81)
+            list = MEM32(0x0609CF90);
+        else
+            list = 0;
+        r = x014_item_add(parent, list, c);
+        if (c == 48 || c == 0x81)
+            MEM32(0x0609D4BC) = (u32)r;
+        if (!r)
+            continue;
+        if (list)
+            x014_list_fix(list);
+        if (c == 0 || c == 0x80) {
+            n = MEM16(0x0609CF82);
+            MEM16(0x0609CF82) = n + 1;
+            MEM16(r + 2) = n;
+        } else {
+            w = (u32 *)((MEM32(0x0609CF88) + 3) & ~3);
+            MEM32(0x0609CF88) = (u32)w;
+            MEM32(r + 12) = *w++;
+            MEM32(r + 16) = *w++;
+            MEM32(r + 20) = *w++;
+            if (c == 48 || c == 0x81) {
+                MEM32(r + 24) = *w++;
+                MEM32(r + 28) = *w++;
+                MEM32(r + 32) = *w++;
+                MEM32(r + 36) = *w++;
+                MEM32(r + 40) = *w++;
+                MEM32(r + 44) = *w++;
+                MEM32(r + 48) = *w++;
+            }
+            MEM32(0x0609CF88) = (u32)w;
+        }
+        if ((u8)(c - 16) <= 1)
+            MEM32(r + 52) = 3;
+    }
+}
+
+/* export 0: a model file queued: an id up to 0x1FFF as an entry of its pack (x014_pack(id / 16): {file, entry
+ * size}, entry x014_pack_entry(id)), a bigger one as its own file (x014_98CC4); -1 for none */
+ORIG(0x06094854) s32 x014_preload(s32 id)
+{
+    u32 *e;
+    s32 f;
+    if (id == -1)
+        return -1;
+    if (id <= 0x1FFF) {
+        e = x014_pack(id / 16);
+        return s1st_load_part(e[0], 0, x014_pack_entry(id) * e[1], e[1]);
+    }
+    f = x014_model_file(id);
+    if (f == -1)
+        return -1;
+    return s1st_queue_load_r(f, 0);
+}
+
+/* a model loaded for a side (0 near, else far): unit a, model b (-1 when either is none, its file 10 bytes or less,
+ * or a load already running), +0x4A c, *0x0609CFA0 d, +0x1C e; the side's file buffer, size and depth set */
+ORIG(0x060948CC) s32 x014_model_load(u8 *m, s32 side, s32 a, s32 b, s32 c, s32 d, s32 e)
+{
+    s32 f;
+    if (!m || b == -1)
+        return -1;
+    if (a == -1)
+        return -1;
+    f = x014_model_file(b);
+    if (f == -1 || x014_file_size(f) <= 10 || MEM16(0x0609A524))
+        return -1;
+    x014_preload(b);
+    x014_model_reset(m);
+    MEM16(m + 68) = a;
+    MEM16(m + 70) = b;
+    MEM16(m + 74) = c;
+    MEM32(m + 28) = e;
+    if (side == 0) {
+        MEM32(0x0609CF94) = 0x06070000;
+        MEM32(0x0609CF98) = 0x2E8000;
+        MEM32(m + 20) = 0x2D0000;
+        MEM16(m + 80) = 100;
+        MEM16(m + 78) = 0xFA00;
+        MEM16(m + 76) = 0xFE00;
+    } else {
+        MEM32(0x0609CF94) = 0x06078000;
+        MEM32(0x0609CF98) = 0x2B8000;
+        MEM32(m + 20) = 0x2A0000;
+        MEM16(m + 80) = 0x12C;
+        MEM16(m + 78) = 0xFC00;
+        MEM16(m + 76) = 0xFE20;
+    }
+    MEM32(0x0609CF9C) = (u32)m;
+    MEM8(0x0609CFA0) = d;
+    MEM16(0x0609A524) = 1;
+    if (SIDE1)
+        MEM16(SIDE1 + 104) = -1;
+    return 0;
+}
+
+/* the model load's step (state *0x0609A524, the model *0x0609CF9C): 1 the file's 0x800-byte header read to
+ * 0x060A0000; 2 its four parts' {offset, -, size} kept (0x0609D2C0, 16 bytes each) and its animation entries
+ * ({id, -, n}, to -1) in the model from +0x120, the parts read: the texture table (0x060AE000), the packed textures
+ * (0x060A0000), the model data (*0x0609CF94) and the animations (*0x0609CF98); 3 the textures' table entries (from
+ * slot +0x50 + 1, past 199 from 0x12B) offset to the model's VRAM (+0x1C); 4 the textures unpacked and copied there
+ * (past 0x1C000 bytes into *0x0609D0C8: the original copies the first 0x1C000 again, not the rest); 5 the model data's
+ * offsets made addresses, its variants counted (+0x48) and +0x4A kept within them; 6 the animation header (+0x74 on,
+ * +0xC, +4) relocated, the entries flagged 0x1000 listed from +0x11C; 7 the animations' records relocated, the file
+ * dropped from the read cache for *0x0609CFA0; 8 the parts built from the variant's stream, the size and centre
+ * measured, and the per-model and per-unit details: the ghostly 0x10A, 0x10B, 0x10F and 0x1A7 kinds, no shadow
+ * (0x103), the raised ones (0x10D), smoke, embers and the gold or silver weapons; state 0 again. A step waits while
+ * its read is pending */
+ORIG(0x06094A10) void x014_model_step(void)
+{
+    u8 root[0xA4];
+    s32 size[3];
+    u8 *m = (u8 *)MEM32(0x0609CF9C);
+    u32 *h, *q, *e, *p, *t;
+    u8 *d, *rec;
+    u32 base;
+    s32 i, n, k, idx, sc, f;
+    switch (MEMS16(0x0609A524)) {
+    case 0:
+        return;
+    case 1:
+        MEM32(0x0609A528) = 0x060A0000;
+        MEM32(0x0609A52C) = 0x060AE000;
+        MEM32(0x0609A530) = 0x060A0000;
+        MEM32(0x0609A534) = MEM32(0x0609CF94);
+        MEM32(0x0609A538) = MEM32(0x0609CF98);
+        f = x014_model_file(MEMS16(m + 70));
+        MEM32(0x0609A548) = f;
+        MEM16(0x0609A53C) = s1st_load_part(f, MEM32(0x0609A528), 0, 0x800);
+        break;
+    case 2:
+        if (s1st_121B8(MEMS16(0x0609A53C)))
+            return;
+        h = (u32 *)MEM32(0x0609A528);
+        for (i = 0, t = (u32 *)0x0609D2C0; i <= 3; i++, t += 4, h += 4) {
+            t[0] = h[0];
+            t[1] = h[1];
+            t[2] = h[2];
+        }
+        for (d = m; h[0] != 0xFFFFFFFF; h += 4, d += 12) {
+            MEM32(d + 0x120) = h[0];
+            MEM32(d + 0x124) = h[2];
+        }
+        t = (u32 *)0x0609D2C0;
+        MEM16(0x0609A53E) = s1st_load_part(MEM32(0x0609A548), MEM32(0x0609A52C), t[0], t[2]);
+        MEM16(0x0609A540) = s1st_load_part(MEM32(0x0609A548), MEM32(0x0609A530), t[4], t[6]);
+        MEM16(0x0609A542) = s1st_load_part(MEM32(0x0609A548), MEM32(0x0609A534), t[8], t[10]);
+        MEM16(0x0609A544) = s1st_load_part(MEM32(0x0609A548), MEM32(0x0609A538), t[12], t[14]);
+        break;
+    case 3:
+        if (s1st_121B8(MEMS16(0x0609A53E)))
+            return;
+        h = (u32 *)MEM32(0x0609A52C);
+        if (h[1]) {
+            u16 *s = (u16 *)((u8 *)h + h[0]);
+            s32 sh = MEMS32(m + 28) >> 3;
+            for (i = 0; i < (s32)((u32 *)MEM32(0x0609A52C))[1]; i++, s += 4) {
+                if (i <= 0xC6)
+                    idx = MEMS16(m + 80) + (i + 1);
+                else
+                    idx = i + 0x12B;
+                d = (u8 *)MEM32(0x06021924) + idx * 8;
+                MEM16(d) = s[0];
+                MEM16(d + 2) = s[1];
+                MEM16(d + 4) = s[2] + sh;
+                MEM16(d + 6) = s[3];
+                MEM16(MEM32(0x06021920) + idx * 2) = MEM16(d + 4);
+            }
+        }
+        break;
+    case 4:
+        if (s1st_121B8(MEMS16(0x0609A540)))
+            return;
+        h = (u32 *)MEM32(0x0609A52C);
+        s1st_decompress(MEM32(0x0609A530), 0x290000);
+        if ((s32)h[2] > 0x1C000) {
+            s1st_dma_copy(MEM32(m + 28), 0x290000, 0x1C000);
+            s1st_dma_copy(MEM32(0x0609D0C8), 0x290000, h[2] - 0x1C000);
+        } else
+            s1st_dma_copy(MEM32(m + 28), 0x290000, h[2]);
+        s1st_C90C();
+        break;
+    case 5:
+        if (s1st_121B8(MEMS16(0x0609A542)))
+            return;
+        p = (u32 *)MEM32(0x0609CF94);
+        base = (u32)p;
+        MEM32(m) = base;
+        if (p[0])
+            p[0] += base;
+        if (p[1])
+            p[1] += base;
+        n = 0;
+        q = (u32 *)p[0];
+        if (q[0] != 0xFFFFFFFF)
+            do {
+                *q += base;
+                if (*(u32 *)*q != 0xFFFFFFFF) {
+                    k = 0;
+                    do {
+                        e = (u32 *)(*q + k);
+                        e[0] += base;
+                        e[2] += base;
+                        e[4] += base;
+                        e[5] += base;
+                        k += 24;
+                    } while (*(u32 *)(*q + k) != 0xFFFFFFFF);
+                }
+                q++;
+                n++;
+            } while (*q != 0xFFFFFFFF);
+        MEM16(m + 72) = n;
+        if (MEMS16(m + 74) >= (s16)n)
+            MEM16(m + 74) = n - 1;
+        if (MEMS16(m + 74) < 0)
+            MEM16(m + 74) = 0;
+        break;
+    case 6:
+        if (s1st_121B8(MEMS16(0x0609A544)))
+            return;
+        p = (u32 *)MEM32(0x0609CF98);
+        base = (u32)p;
+        MEM32(m + 116) = p[0];
+        MEM32(m + 120) = p[1];
+        MEM32(m + 124) = p[2];
+        MEM32(m + 0x80) = p[3];
+        MEM32(m + 0x84) = p[4];
+        MEM32(m + 0x88) = p[5];
+        MEM32(m + 12) = p[6] + base;
+        rec = (u8 *)(p + 7);
+        MEM32(m + 4) = (u32)rec;
+        n = 0;
+        k = 0;
+        for (d = m; MEMS16(rec) != -1; rec += 12, n++) {
+            MEM32(rec + 8) += base;
+            if ((s16)(MEM16(rec) & 0x1000)) {
+                MEM32(d + 0x11C) = MEMS16(rec + 4);
+                d += 12;
+                k++;
+            }
+        }
+        MEM32(m + k * 12 + 0x11C) = 0xFFFFFFFF;
+        MEM16(m + 100) = n;
+        break;
+    case 7:
+        e = (u32 *)MEM32(m + 12);
+        base = MEM32(0x0609CF98);
+        for (; e[0] != 0xFFFFFFFF; e += 16)
+            for (k = 3; k <= 15; k++)
+                e[k] += base;
+        if (MEM8(0x0609CFA0))
+            s1st_load_drop(MEM32(0x0609A548));
+        break;
+    case 8:
+        MEM32(0x0609D4BC) = 0;
+        MEM16(0x0609CF82) = 0;
+        MEM16(0x0609CF84) = 0;
+        MEM32(0x0609CF8C) = *(u32 *)*(u32 *)MEM32(m);
+        k = MEMS16(m + 74);
+        MEM32(0x0609CF90) = k ? ((u32 *)*(u32 *)MEM32(m))[k] : 0;
+        MEM32(0x0609CF88) = ((u32 *)MEM32(m))[1];
+        x014_part_init(root);
+        x014_parts_parse(root);
+        MEM32(m + 16) = MEM32(root + 4);
+        x014_model_gouraud(m);
+        x014_model_textures(m);
+        x014_model_scale(m, 0x10000, 0xE666, 0x10000);
+        m[0x103] = 1;
+        MEM16(m + 0x114) = 1;
+        MEM16(m + 82) = 1;
+        x014_anim_play(m, 0);
+        sc = x014_model_scale_of(m);
+        x014_model_size(m, size);
+        MEM32(m + 0x1A8) = size[0] / 2;
+        MEM32(m + 0x1AC) = size[1] / 2;
+        MEM32(m + 0x1B0) = size[2] / 2;
+        MEM32(m + 0x80) = s1st_mulfx(size[0] / 2, sc);
+        MEM32(m + 0x84) = s1st_mulfx(size[1] / 2, sc);
+        MEM32(m + 0x88) = s1st_mulfx(size[2] / 2, sc);
+        MEM32(m + 0x8C) = MEM32(m + 0x80);
+        if (MEMS32(m + 0x8C) < MEMS32(m + 0x84))
+            MEM32(m + 0x8C) = MEM32(m + 0x84);
+        if (MEMS32(m + 0x8C) < MEMS32(m + 0x88))
+            MEM32(m + 0x8C) = MEM32(m + 0x88);
+        x014_model_centre(m, (s32 *)(m + 116));
+        if (MEMS16(m + 70) == 0x203F)
+            m[0x10A] = 1;
+        if (MEMS16(m + 70) == 0x208D)
+            m[0x10A] = 2;
+        if (MEMS16(m + 70) == 0x208E)
+            m[0x10A] = 2;
+        if (MEMS16(m + 70) == 0x208F)
+            m[0x10A] = 2;
+        if (MEMS16(m + 70) == 0x2057)
+            m[0x10B] = 1;
+        if (MEMS16(m + 70) == 0x2091)
+            m[0x1A7] = 1;
+        if (MEMS16(m + 70) == 0x2090 && !x002_flag(0x285))
+            m[0x10F] = 1;
+        if (MEMS16(m + 70) == 0x20A6)
+            m[0x10F] = 1;
+        if (MEMS16(m + 70) == 0x2056)
+            m[0x103] = 0;
+        if (MEMS16(m + 70) == 0x2057)
+            m[0x103] = 0;
+        if (MEMS16(m + 70) == 0x20A2)
+            m[0x103] = 0;
+        if (MEMS16(m + 70) == 0x20B9)
+            m[0x103] = 0;
+        if (MEMS16(m + 68) == 37)
+            m[0x10D] = 1;
+        if (MEMS16(m + 68) == 51)
+            m[0x10D] = 1;
+        if (MEMS16(m + 70) == 0x2034)
+            m[0x10D] = 1;
+        if (MEMS16(m + 70) == 0x2035)
+            m[0x10D] = 1;
+        if (MEMS16(m + 70) == 0x2066)
+            m[0x10D] = 1;
+        if (MEMS16(m + 70) == 0x2034)
+            x014_fx_attach(m, 0x060942F8);
+        if (MEMS16(m + 70) == 0x2086)
+            x014_fx_attach(m, 0x060942F8);
+        if (MEMS16(m + 68) == 15)
+            x014_fx_attach(m, 0x060942F8);
+        if (MEMS16(m + 68) == 37)
+            x014_fx_attach(m, 0x060942F8);
+        if (MEMS16(m + 68) == 34)
+            x014_fx_attach(m, 0x060942F8);
+        if (MEMS16(m + 68) == 55)
+            x014_fx_attach(m, 0x06094370);
+        if (MEMS16(m + 68) == 14)
+            x014_metal(m);
+        if (MEMS16(m + 68) == 38)
+            x014_metal(m);
+        if (MEMS16(m + 68) == 52)
+            x014_metal(m);
+        if (m[0x10A])
+            x014_aura_init(m);
+        x014_model_light(m, -1);
+        m[0x105] = 1;
+        MEM16(0x0609A524) = 0;
+        return;
+    default:
+        return;
+    }
+    MEM16(0x0609A524) = MEM16(0x0609A524) + 1;
+}
+
+/* ---- animations: a model's entries from +0x11C ({id, offset, size}, to -1), one loaded at a time -------------- */
+
+/* export 1: the animation entries before id read into the model's buffer (+0x14) one after another, now (none when
+ * the model hasn't id) */
+ORIG(0x060953AC) void x014_anim_preload(u8 *m, s32 id)
+{
+    s32 f;
+    u8 *e;
+    if (!m)
+        return;
+    f = x014_model_file(MEMS16(m + 70));
+    for (e = m + 0x11C; MEM32(e) != 0xFFFFFFFF && MEM32(e) != (u32)id; e += 12)
+        ;
+    if (MEM32(e) == 0xFFFFFFFF)
+        return;
+    for (e = m + 0x11C; MEM32(e) != 0xFFFFFFFF && MEM32(e) != (u32)id; e += 12)
+        s1st_load_at(f, MEM32(m + 20), MEM32(e + 4), MEM32(e + 8));
+}
+
+/* export 2: a model's animation id queued for loading (to 0x060A0000, *0x0609D4C0 1) unless it is the one loaded
+ * (+0x68) or a load is running; the one playing (+0x66) stopped first when it is the loaded one */
+ORIG(0x06095424) void x014_anim_load(u8 *m, s32 id)
+{
+    s32 f, off;
+    u8 *e;
+    u32 *pk;
+    f = x014_model_file(MEMS16(m + 70));
+    if (!m || f == -1 || !MEM32(m + 20) || MEMS16(m + 104) == id || MEM16(0x0609D4C0))
+        return;
+    if (MEMS16(m + 102) == MEMS16(m + 104))
+        x014_anim_start(m, -1);
+    for (e = m + 0x11C; MEM32(e) != 0xFFFFFFFF; e += 12)
+        if (MEM32(e) == (u32)id) {
+            MEM16(m + 104) = id;
+            if (MEMS16(m + 70) <= 0x1FFF) {
+                pk = x014_pack((s16)(MEMS16(m + 70) / 16));
+                off = x014_pack_entry(MEMS16(m + 70)) * pk[1] + MEM32(e + 4);
+            } else
+                off = MEM32(e + 4);
+            MEM32(0x0609CFA8) = s1st_load_part(f, 0x060A0000, off, MEM32(e + 8));
+            MEM32(0x0609CFA4) = (u32)m;
+            MEM16(0x0609D4C0) = 1;
+            return;
+        }
+}
+
+/* the animation load's step: 1 when read, unpacked into the model's buffer (x014_99D24); 2 its records (from the
+ * buffer's first word, 64 bytes each) relocated, +0x18 their start; done */
+ORIG(0x06095528) void x014_anim_step(void)
+{
+    u8 *m = (u8 *)MEM32(0x0609CFA4);
+    u32 base, *e;
+    s32 k;
+    if (!MEM16(0x0609D4C0))
+        return;
+    if (MEM16(0x0609D4C0) == 1 && !s1st_121B8(MEM32(0x0609CFA8))) {
+        x014_anim_unpack(0x060A0000, MEM32(m + 20));
+        MEM16(0x0609D4C0) = MEM16(0x0609D4C0) + 1;
+        return;
+    }
+    if (MEM16(0x0609D4C0) != 2)
+        return;
+    base = MEM32(m + 20);
+    e = (u32 *)(MEM32(base) + base);
+    MEM32(m + 24) = (u32)e;
+    for (; e[0] != 0xFFFFFFFF; e += 16)
+        for (k = 3; k <= 15; k++)
+            e[k] += base;
+    MEM16(0x0609D4C0) = 0;
+}
+
+/* export 22: model data moved from src to dst (0x800 bytes) and its addresses moved with it */
+ORIG(0x0609566C) void x014_model_move(u32 src, u32 *dst)
+{
+    s32 delta;
+    u32 *q;
+    s32 k;
+    s1st_D0C8((u32)dst, src, 0x800);
+    s1st_C90C();
+    delta = (u32)dst - src;
+    if (dst[0])
+        dst[0] += delta;
+    if (dst[1])
+        dst[1] += delta;
+    q = (u32 *)dst[0];
+    if (q[0] == 0xFFFFFFFF)
+        return;
+    do {
+        *q += delta;
+        if (*(u32 *)*q != 0xFFFFFFFF) {
+            k = 0;
+            do {                        /* *q read again for each word, as the original does (the same unless an
+                                           entry overlaps the list: junk grid pointers, 29 Oct 2026) */
+                ((u32 *)(*q + k))[0] += delta;
+                ((u32 *)(*q + k))[2] += delta;
+                ((u32 *)(*q + k))[4] += delta;
+                ((u32 *)(*q + k))[5] += delta;
+                k += 24;
+            } while (*(u32 *)(*q + k) != 0xFFFFFFFF);
+        }
+        q++;
+    } while (*q != 0xFFFFFFFF);
+}
+
+/* a part's callback: its polygon list moved by *0x0609CFAC lists (24 bytes each) */
+ORIG(0x0609570C) void x014_part_move_cb(u8 *part)
+{
+    if (MEM32(part + 4))
+        MEM32(part + 4) = MEM32(part + 4) + MEM32(0x0609CFAC) * 24;
+}
+
+/* export 23: a model's data said to be at base now, its parts' lists moved by the difference counted as lists */
+ORIG(0x0609572C) void x014_model_rebase(u8 *m, u32 base)
+{
+    if (!m || !base)
+        return;
+    MEM32(0x0609CFAC) = base - MEM32(m);
+    MEM32(m) = base;
+    x014_model_items(m, 0x0609570C);
+}
+
+/* export 41: a part's turn (a quaternion {x, y, z, w}) as a 3 x 3 matrix, scaled by 2 / its length squared (the
+ * divider's quotient after x014_99708) */
+ORIG(0x06095760) void x014_quat_matrix(u8 *qp, s32 *mtx)
+{
+    s32 *q = (s32 *)qp;
+    s32 n, s, xs, ys, zs, xx, xy, xz, yy, yz, zz, wx, wy, wz;
+    n = x014_quat_len2(q, mtx);
+    if (n == 0)
+        s = 0;
+    else if (n == 0x10000)
+        s = 0x20000;
+    else
+        s = MEM32(0xFFFFFF14);
+    xs = fxm(q[0], s);
+    ys = fxm(q[1], s);
+    zs = fxm(q[2], s);
+    xx = fxm(q[0], xs);
+    xy = fxm(q[0], ys);
+    xz = fxm(q[0], zs);
+    yy = fxm(q[1], ys);
+    yz = fxm(q[1], zs);
+    zz = fxm(q[2], zs);
+    wx = fxm(q[3], xs);
+    wy = fxm(q[3], ys);
+    wz = fxm(q[3], zs);
+    mtx[0] = 0x10000 - (zz + yy);
+    mtx[1] = xy + wz;
+    mtx[2] = xz - wy;
+    mtx[3] = xy - wz;
+    mtx[4] = 0x10000 - (zz + xx);
+    mtx[5] = yz + wx;
+    mtx[6] = xz + wy;
+    mtx[7] = yz - wx;
+    mtx[8] = 0x10000 - (xx + yy);
+}
+
+/* a model's shadow (0x0609CD14) under its centre, sized by its half-size (+0x80, +0x88) and its height (bigger
+ * higher up, at least 0.3; 1.3 for the 0x1A7 kind) */
+ORIG(0x06095860) void x014_shadow_draw(u8 *m)
+{
+    s32 v[3];
+    s32 k, sx, sz;
+    x014_model_mid(m, (u8 *)v);
+    k = v[1] / 64 + 0x13333;
+    if (k <= 0x4CCB)
+        k = 0x4CCC;
+    if (m[0x1A7])
+        k = 0x14CCC;
+    sx = s1st_mulfx(MEMS32(m + 0x80) / 32, k);
+    sz = s1st_mulfx(MEMS32(m + 0x88) / 32, k);
+    s1st_C7D4(50);
+    s1st_15620();
+    s1st_055BC(v[0], 0, v[2]);
+    s1st_156F0(sx, 0x10000, sz);
+    s1st_15740(0x0609CD14);
+    s1st_15650();
+    s1st_C7D4(10);
+}
+
+/* a part, its children and its later siblings drawn (the model *0x0609CFCC): its placement (+0x10 position, +0x60
+ * turn as a quaternion, +0x38 scale; nothing of it or its children when a scale is 0), then its items (+0xC, a list
+ * on +8): polygon lists (0 and 0x80; light table by +1, 2 the model's own light) counted in the model's +0x70 / +0x72
+ * while it shows (+0x106), placed items (48 and 0x81, not with +0x108) and points (9, 1, 32, 16, 17, 48: their place
+ * kept in the model; 16 and 17 the hands' swing by +0x107 and the frame +0x3E) */
+ORIG(0x06095950) void x014_part_draw(u8 *node)
+{
+    u8 *m = (u8 *)MEM32(0x0609CFCC);
+    s32 mtx[12];
+    u8 *it;
+    u32 c, list;
+    if (!MEM32(node + 56) || !MEM32(node + 60) || !MEM32(node + 64))
+        goto siblings;
+    s1st_15620();
+    s1st_142CC(MEM32(node + 16), MEM32(node + 20), MEM32(node + 24));
+    if (MEM32(node + 96) || MEM32(node + 100) || MEM32(node + 104) || MEM32(node + 108) != 0x10000) {
+        x014_quat_matrix(node + 96, mtx);
+        s1st_C7F0(mtx);
+    }
+    s1st_156F0(MEM32(node + 56), MEM32(node + 60), MEM32(node + 64));
+    for (it = (u8 *)MEM32(node + 12); it; it = (u8 *)MEM32(it + 8)) {
+        c = it[0];
+        if (c == 0 || c == 0x80) {
+            list = MEM32(it + 4);
+            if (!list || !m[0x106])
+                continue;
+            MEM16(m + 112) = MEM16(m + 112) + MEM32(list + 12);
+            MEM16(m + 114) = MEM16(m + 114) + MEM32(MEM32(it + 4) + 4);
+            s1st_13424(x014_ramp_of((s8)it[1]));
+            s1st_13374(MEM32(it + 4), (s8)it[1] == 2 ? 0x0609CFC0 : 0x0609CFB0);
+            continue;
+        }
+        s1st_15620();
+        s1st_142CC(MEM32(it + 12), MEM32(it + 16), MEM32(it + 20));
+        if (c == 48 || c == 0x81) {
+            s1st_0D198((u32)(m + 0xCC));
+            x014_quat_matrix(it + 24, mtx);
+            s1st_C7F0(mtx);
+            s1st_156F0(MEM32(it + 40), MEM32(it + 44), MEM32(it + 48));
+            if (!MEM32(it + 4) || !m[0x106] || m[0x108])
+                goto pop;
+        } else {
+            if (c == 9)
+                s1st_0D198((u32)(m + 0x90));
+            else if (c == 1)
+                s1st_0D198((u32)(m + 0x9C));
+            else if (c == 32)
+                s1st_0D198((u32)(m + 0xA8));
+            else if (c == 16 || c == 17) {
+                if (c == 16) {
+                    s1st_0D198((u32)(m + 0xB4));
+                    x014_hand_near(it, (s8)m[0x107], MEMS16(m + 62));
+                } else {
+                    s1st_0D198((u32)(m + 0xC0));
+                    x014_hand_far(it, (s8)m[0x107], MEMS16(m + 62));
+                }
+                if (!MEM8(0x0609D4C4) && m[0x107])
+                    MEM16(m + 62) = MEM16(m + 62) + 1;
+            }
+            if (!MEM32(it + 4) || !m[0x106])
+                goto pop;
+        }
+        MEM16(m + 112) = MEM16(m + 112) + MEM32(MEM32(it + 4) + 12);
+        MEM16(m + 114) = MEM16(m + 114) + MEM32(MEM32(it + 4) + 4);
+        s1st_13424(x014_ramp_of((s8)it[1]));
+        s1st_13374(MEM32(it + 4), 0x0609CFB0);
+    pop:
+        s1st_15650();
+    }
+    if (MEM32(node + 4))
+        x014_part_draw((u8 *)MEM32(node + 4));
+    s1st_15650();
+siblings:
+    if (MEM32(node + 8))
+        x014_part_draw((u8 *)MEM32(node + 8));
+}
+
+/* a model drawn under the light light (unit 38 lit from straight above, the caller's vector changed): its colour
+ * table (+0x4C, from table +0x52) copied to VDP1, the light scaled by the model's scale (0x0609CFB0; 0x0609CFC0 the
+ * light itself), the point places reset and the parts drawn, the kept points moved to world space; then its shadow,
+ * a ring of 16 dust bursts while it lands (+0xEF), a ribbon at point 33 every 8 frames for the glowing kinds (+0x110,
+ * +0x10F; 0x20A6 a bigger one) and a glint and ribbon at point 36 for +0xFE */
+ORIG(0x06095C40) void x014_model_render(u8 *m, s32 *light)
+{
+    s32 v[3], lv[3], out[3];
+    u16 pal[128];
+    u16 *src;
+    u8 *r;
+    s32 i, a, k;
+    if (!m || !MEM32(m + 16))
+        return;
+    if (m[0x10A])
+        x014_aura_step(m);
+    MEM8(0x0609D4C4) = 0;
+    if (MEM16(m + 76)) {
+        src = x014_ramp_of(MEMS16(m + 82));
+        for (i = 0; i <= 31; i++) {
+            pal[i * 4] = *src;
+            pal[i * 4 + 1] = *src;
+            pal[i * 4 + 2] = *src;
+            pal[i * 4 + 3] = *src++;
+        }
+        s1st_dma_copy(0x25C00000 + MEM16(m + 76) * 8, (u32)pal, 0x100);
+        s1st_16CE6(MEM16(m + 76));
+    }
+    s1st_E914((u32)light, lv);
+    MEM32(0x0609CFB0) = s1st_divfx(MEM32(m + 44), lv[0]);
+    MEM32(0x0609CFB0 + 4) = s1st_divfx(MEM32(m + 48), lv[1]);
+    MEM32(0x0609CFB0 + 8) = s1st_divfx(MEM32(m + 52), lv[2]);
+    MEM32(0x0609CFC0) = light[0];
+    MEM32(0x0609CFC0 + 4) = light[1];
+    MEM32(0x0609CFC0 + 8) = light[2];
+    if (MEMS16(m + 68) == 38) {
+        light[0] = 0;
+        light[1] = 0;
+        light[2] = 0xFFFF0000;
+        s1st_E914((u32)light, (s32 *)0x0609CFC0);
+    }
+    s1st_09CC8((s32 *)0x0609CFB0);
+    MEM16(m + 112) = 0;
+    MEM16(m + 114) = 0;
+    MEM32(0x0609CFCC) = (u32)m;
+    s1st_15620();
+    x014_model_matrix(m);
+    MEM32(m + 0x90) = 0xF0F0F0F0;
+    MEM32(m + 0x9C) = 0xF0F0F0F0;
+    MEM32(m + 0xA8) = 0xF0F0F0F0;
+    MEM32(m + 0xB4) = 0xF0F0F0F0;
+    MEM32(m + 0xC0) = 0xF0F0F0F0;
+    MEM32(m + 0xCC) = 0xF0F0F0F0;
+    x014_part_draw((u8 *)MEM32(m + 16));
+    s1st_CC60(0x06023A30);
+    for (i = 0x90; i <= 0xCC; i += 12)
+        if (MEM32(m + i) != 0xF0F0F0F0)
+            s1st_09BCC(MEM32(m + i), MEM32(m + i + 4), MEM32(m + i + 8), (s32 *)(m + i));
+    s1st_15650();
+    if (m[0x106] && m[0x103] && !m[0x109])
+        x014_shadow_draw(m);
+    if (m[0x106] && m[0xEF] && !m[0x109] && !m[0x102]) {
+        x014_model_mid(m, (u8 *)v);
+        v[1] = 0xFFFF0000;
+        for (i = 0, a = 0; i <= 15; i++, a += 0x1000) {
+            s1st_145F0(v, (s16)a, MEMS32(m + 0x88) / 2, out);
+            x014_burst_new(out, s1st_mulfx(MEM32(m + 0x84), MEM32(m + 48)), (s16)a);
+        }
+    }
+    if (m[0x110] || m[0x10F]) {
+        x014_model_pt(m, 33, (u8 *)v);
+        if (((MEM32(0x060214CC) >> 1) & 3) == 0) {
+            k = 1;
+            if (m[0x10A])
+                k = 5;
+            if (m[0x10F])
+                k = 7;
+            if (MEMS16(m + 70) == 0x20A6)
+                r = x014_ribbon_new(v, 0x1C0000, 0x300000, 4, 0, 0xC0000, 0x2C0000, 8, 0, k);
+            else
+                r = x014_ribbon_new(v, 0x100000, 0x240000, 4, 0, 0, 0x200000, 8, 0, k);
+            x014_ribbon_turn(r, 0, MEMS16(m + 58), (s16)((MEM32(0x060214CC) >> 1) * 0x2345), (s16)0xE600);
+            if (r)
+                MEM32(r + 76) = 1;
+        }
+    }
+    if (m[0xFE]) {
+        x014_model_pt(m, 36, (u8 *)v);
+        x014_glint_new(v);
+        x014_ribbon_turn(x014_ribbon_new(v, 0, 0xC0000, 1, 0, 0, 0xA0000, 6, 0, 0), 0, MEMS16(m + 58), 0,
+                         (s16)0xF000);
+    }
+}
+
+/* a part's callback: its light (+1's low nibble) *0x0609CFD0, or when that is -1, 2 for parts 0x80 and 0x81 (the
+ * model's own light) and 1 for the others */
+ORIG(0x060960F8) void x014_light_cb(u8 *part)
+{
+    u32 b = part[1] & 0xF0;
+    part[1] = b;
+    if (MEMS16(0x0609CFD0) != -1)
+        part[1] = b | MEM16(0x0609CFD0);
+    else if ((u8)(part[0] - 0x80) > 1)
+        part[1] = b | 1;
+    else
+        part[1] = b | 2;
+}
+
+/* a model's parts' light: k, or -1 its own (+0x118) when it has one, else by part */
+ORIG(0x06096134) void x014_model_light(u8 *m, s32 k)
+{
+    if (!m)
+        return;
+    if (k == -1 && MEMS16(m + 0x118) != -1)
+        MEM16(0x0609CFD0) = MEM16(m + 0x118);
+    else
+        MEM16(0x0609CFD0) = k;
+    x014_model_items(m, 0x060960F8);
+}
+
+/* a part's callback: every polygon's attributes from *0x0609CFD4 (its colour kept when that's 0x7FFF) */
+ORIG(0x06096174) void x014_attr_cb(u8 *part)
+{
+    u8 *a, *src;
+    u32 i;
+    u16 w;
+    if (!MEM32(part + 4))
+        return;
+    a = (u8 *)MEM32(MEM32(part + 4) + 16);
+    for (i = 0; i < MEM32(MEM32(part + 4) + 12); i++, a += 12) {
+        a[0] = ((u8 *)MEM32(0x0609CFD4))[0];
+        a[1] = ((u8 *)MEM32(0x0609CFD4))[1];
+        src = (u8 *)MEM32(0x0609CFD4);
+        MEM16(a + 2) = MEM16(src + 2);
+        MEM16(a + 4) = MEM16(src + 4);
+        MEM16(a + 10) = MEM16(src + 10);
+        w = MEM16(src + 6);
+        if (w != 0x7FFF)
+            MEM16(a + 6) = w;
+    }
+}
+
+/* export 13: a model's polygons all given the attributes at src */
+ORIG(0x06096200) void x014_model_attr(u8 *m, u32 src)
+{
+    if (m) {
+        MEM32(0x0609CFD4) = src;
+        x014_model_items(m, 0x06096174);
+    }
+}
+
+/* a variant's polygon lists (24 bytes each, to -1) given gouraud tables base + n, n + 1, ... (at most 0x200; past
+ * that the debug screen says "PolyChar_Gstb_Over!!"); the next n */
+ORIG(0x0609623C) s32 x014_gouraud_number(u32 *list, s32 base, s32 n)
+{
+    u32 i;
+    u8 *a;
+    for (; list[0] != 0xFFFFFFFF; list += 6)
+        for (i = 0, a = (u8 *)list[4] + 8; i < list[3]; i++, a += 12) {
+            MEM16(a) = base + n;
+            if (n > 0x1FF)
+                s1st_debug_print(0x06096224, 10, 2);
+            else
+                n++;
+        }
+    return n;
+}
+
+/* a model's gouraud tables numbered from +0x4E: the first variant's from 0, the others' each after it */
+ORIG(0x060962B8) void x014_model_gouraud(u8 *m)
+{
+    u32 *q;
+    s32 n;
+    if (!m || !MEM32(m) || !MEM32(MEM32(m)))
+        return;
+    q = (u32 *)MEM32(MEM32(m));
+    n = x014_gouraud_number((u32 *)q[0], MEM16(m + 78), 0);
+    for (q++; *q != 0xFFFFFFFF; q++)
+        x014_gouraud_number((u32 *)*q, MEM16(m + 78), n);
+}
+
+/* export 14: the textured polygons (sort bit 2) of all a model's variants moved to its texture slots (+0x50 + 1 on,
+ * past 0xC6 from 0x12B) */
+ORIG(0x06096310) void x014_model_textures(u8 *m)
+{
+    u32 *q, *l;
+    u8 *a;
+    u32 i;
+    if (!m || !MEM32(m) || !MEM32(MEM32(m)))
+        return;
+    for (q = (u32 *)MEM32(MEM32(m)); *q != 0xFFFFFFFF; q++)
+        for (l = (u32 *)*q; l[0] != 0xFFFFFFFF; l += 6)
+            for (i = 0, a = (u8 *)l[4]; i < l[3]; i++, a += 12)
+                if (a[1] & 4)
+                    MEM16(a + 2) = MEM16(a + 2) + (MEM16(a + 2) > 0xC6 ? 0x12B : MEM16(m + 80) + 1);
+}
+
+/* an animation's first frame in its parts' tracks (its entry's first word's low 12 bits; 0 for none) */
+ORIG(0x060963A0) s32 x014_anim_first(s32 p)
+{
+    if (!p)
+        return 0;
+    return MEM16(p) & 0xFFF;
+}
+
+/* a model's animation id: its entry (12 bytes, from +4's list), 0 for none */
+ORIG(0x060963B8) u8 *x014_anim_find(u8 *m, s32 id)
+{
+    u8 *e;
+    if (!m || !MEM32(m + 4) || id == -1)
+        return 0;
+    for (e = (u8 *)MEM32(m + 4); MEMS16(e) != -1; e += 12)
+        if (MEMS16(e + 4) == id)
+            return e;
+    return 0;
+}
+
+/* a part's tweens: its position (+0x10) from +0x1C to +0x28 over +0x34 frames (+0x36 the frame; the end exactly at
+ * the last), its scale (+0x38) from +0x44 to +0x50 over +0x5C (+0x5E), its turn (+0x60) from the quaternion +0x80
+ * to +0x70 over +0x90 (+0x92): spherical by its angle +0x9C (0xF0F0F0F0: straight) and 1 / its sine +0xA0, the
+ * second end's weight negated for +1 bit 0 */
+ORIG(0x060963F4) void x014_part_tween(u8 *p)
+{
+    s32 t, s, a, b;
+    if (MEM16(p + 52)) {
+        t = (s16)(MEM16(p + 54) + 1);
+        MEM16(p + 54) = t;
+        if (t == MEMS16(p + 52)) {
+            MEM16(p + 52) = 0;
+            MEM32(p + 16) = MEM32(p + 40);
+            MEM32(p + 20) = MEM32(p + 44);
+            MEM32(p + 24) = MEM32(p + 48);
+        } else {
+            s = s1st_div(t << 16, MEMS16(p + 52));
+            if (MEM32(p + 16) != MEM32(p + 40))
+                MEM32(p + 16) = MEM32(p + 28) + s1st_mulfx(MEM32(p + 40) - MEM32(p + 28), s);
+            if (MEM32(p + 20) != MEM32(p + 44))
+                MEM32(p + 20) = MEM32(p + 32) + s1st_mulfx(MEM32(p + 44) - MEM32(p + 32), s);
+            if (MEM32(p + 24) != MEM32(p + 48))
+                MEM32(p + 24) = MEM32(p + 36) + s1st_mulfx(MEM32(p + 48) - MEM32(p + 36), s);
+        }
+    }
+    if (MEM16(p + 92)) {
+        t = MEMS16(p + 94) + 1;
+        MEM16(p + 94) = t;
+        s = s1st_div(t << 16, MEMS16(p + 92));
+        if (MEM32(p + 56) != MEM32(p + 80))
+            MEM32(p + 56) = MEM32(p + 68) + s1st_mulfx(MEM32(p + 80) - MEM32(p + 68), s);
+        if (MEM32(p + 60) != MEM32(p + 84))
+            MEM32(p + 60) = MEM32(p + 72) + s1st_mulfx(MEM32(p + 84) - MEM32(p + 72), s);
+        if (MEM32(p + 64) != MEM32(p + 88))
+            MEM32(p + 64) = MEM32(p + 76) + s1st_mulfx(MEM32(p + 88) - MEM32(p + 76), s);
+        if (MEMS16(p + 94) == MEMS16(p + 92))
+            MEM16(p + 92) = 0;
+    }
+    if (MEM16(p + 0x90)) {
+        t = MEMS16(p + 0x92) + 1;
+        MEM16(p + 0x92) = t;
+        s = s1st_div(t << 16, MEMS16(p + 0x90));
+        if (MEM32(p + 0x9C) == 0xF0F0F0F0) {
+            b = s;
+            a = 0x10000 - s;
+        } else {
+            b = s1st_mulfx(MEM32(p + 0xA0), s1st_057E0((s16)s1st_mulfx(s, MEM32(p + 0x9C))));
+            a = s1st_mulfx(MEM32(p + 0xA0), s1st_057E0((s16)(MEM32(p + 0x9C) - s1st_mulfx(s, MEM32(p + 0x9C)))));
+            if (p[1] & 1)
+                b = -b;
+        }
+        MEM32(p + 96) = s1st_mulfx(a, MEM32(p + 0x80)) + s1st_mulfx(b, MEM32(p + 112));
+        MEM32(p + 100) = s1st_mulfx(a, MEM32(p + 0x84)) + s1st_mulfx(b, MEM32(p + 116));
+        MEM32(p + 104) = s1st_mulfx(a, MEM32(p + 0x88)) + s1st_mulfx(b, MEM32(p + 120));
+        MEM32(p + 108) = s1st_mulfx(a, MEM32(p + 0x8C)) + s1st_mulfx(b, MEM32(p + 124));
+        if (MEMS16(p + 0x92) == MEMS16(p + 0x90))
+            MEM16(p + 0x90) = 0;
+    }
+}
+
+/* a part's keys (its track, 64 bytes at *0x0609CFDC + its number (+2) x 64: {the last position, turn and scale
+ * keys; their frame tables (16-bit); position x, y, z tables; turn x, y, z, w tables (16-bit, x 4); scale x, y, z
+ * tables}): each finished tween started towards the next key (*0x0609CFD8 keys on; its frames the gap), a turn's
+ * straight (+0x9C 0xF0F0F0F0; +1 ends 0xFE whatever the ends' dot product), then the tweens stepped */
+ORIG(0x0609664C) void x014_part_keys(u8 *p)
+{
+    u32 *tr = (u32 *)(MEM32(0x0609CFDC) + (MEMS16(p + 2) << 6));
+    s32 st = MEMS8(0x0609CFD8);
+    s32 k, d, x, y, z, w;
+    s16 o;
+    if (!MEM16(p + 52)) {
+        o = MEM16(p + 0x94);
+        k = o;
+        if (k != (s32)tr[0] && k != -1) {
+            MEM16(p + 0x94) = o + st;
+            d = ((s16 *)tr[3])[k] - ((s16 *)tr[3])[k - st];
+            MEM32(p + 28) = MEM32(p + 16);
+            MEM32(p + 40) = ((u32 *)tr[6])[k];
+            MEM32(p + 32) = MEM32(p + 20);
+            MEM32(p + 44) = ((u32 *)tr[7])[k];
+            MEM32(p + 36) = MEM32(p + 24);
+            MEM32(p + 48) = ((u32 *)tr[8])[k];
+            MEM16(p + 52) = d;
+            if (d < 0)
+                MEM16(p + 52) = -d;
+            MEM16(p + 54) = 0;
+        }
+    }
+    if (!MEM16(p + 92)) {
+        o = MEM16(p + 0x96);
+        k = o;
+        if (k != (s32)tr[2] && k != -1) {
+            MEM16(p + 0x96) = o + st;
+            d = ((s16 *)tr[5])[k] - ((s16 *)tr[5])[k - st];
+            MEM32(p + 68) = MEM32(p + 56);
+            MEM32(p + 80) = ((u32 *)tr[13])[k];
+            MEM32(p + 72) = MEM32(p + 60);
+            MEM32(p + 84) = ((u32 *)tr[14])[k];
+            MEM32(p + 76) = MEM32(p + 64);
+            MEM32(p + 88) = ((u32 *)tr[15])[k];
+            MEM16(p + 92) = d;
+            if (d < 0)
+                MEM16(p + 92) = -d;
+            MEM16(p + 94) = 0;
+        }
+    }
+    if (!MEM16(p + 0x90)) {
+        o = MEM16(p + 0x98);
+        k = o;
+        if (k != (s32)tr[1] && k != -1) {
+            MEM16(p + 0x98) = o + st;
+            d = ((s16 *)tr[4])[k] - ((s16 *)tr[4])[k - st];
+            MEM32(p + 0x80) = MEM32(p + 96);
+            MEM32(p + 112) = ((s16 *)tr[9])[k] << 2;
+            MEM32(p + 0x84) = MEM32(p + 100);
+            MEM32(p + 116) = ((s16 *)tr[10])[k] << 2;
+            MEM32(p + 0x88) = MEM32(p + 104);
+            MEM32(p + 120) = ((s16 *)tr[11])[k] << 2;
+            MEM32(p + 0x8C) = MEM32(p + 108);
+            MEM32(p + 124) = ((s16 *)tr[12])[k] << 2;
+            MEM16(p + 0x90) = d;
+            if (d < 0)
+                MEM16(p + 0x90) = -d;
+            MEM16(p + 0x92) = 0;
+            x = s1st_mulfx(MEM32(p + 0x80), MEM32(p + 112));
+            y = s1st_mulfx(MEM32(p + 0x84), MEM32(p + 116));
+            z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));
+            w = s1st_mulfx(MEM32(p + 0x8C), MEM32(p + 124));
+            if (x + y + z + w < 0)
+                p[1] = p[1] | 1;
+            else
+                p[1] = 0xFE;
+            p[1] = 0xFE;
+            MEM32(p + 0x9C) = 0xF0F0F0F0;
+        }
+    }
+    x014_part_tween(p);
+}
+
+/* a model's animation frame (the animation +0x66, its entry; none: nothing): the clock +0x5C on by the speed +0x54
+ * x the direction +0x10C, +0xF7 from +0xEE; a hold (+0x6E) counting down to the next animation (+0x6C); the ends and
+ * turns its flags ask for (+0xF0 with +0x101: stopped; +0xE9 / +0xF2 with +0x102 or +0x100: the next of the kind,
+ * x014_97490; +0xF2 forwards or +0xE8 backwards: reversed); past its length (or before 0) stopped at its rest, else
+ * its parts' keys stepped once a frame (*0x0609CFDC the parts' tracks, *0x0609CFD8 the direction); then the flags'
+ * switches (+0x107, +0x110-0x113) and a sound (+0x11A; 0xFF the sound 0xFB) for +0xF3 */
+ORIG(0x060968EC) void x014_model_anim(u8 *m)
+{
+    u8 *e = x014_anim_find(m, MEMS16(m + 102));
+    s16 h;
+    if (!m || !e || MEMS16(m + 102) == -1)
+        return;
+    MEM32(m + 92) = MEM32(m + 92) + MEM32(m + 84) * (s8)m[0x10C];
+    m[0xF7] = m[0xEE];
+    h = MEM16(m + 110);
+    if (h) {
+        if (MEM32(m + 84))
+            MEM16(m + 110) = h - 1;
+        if (!MEM16(m + 110)) {
+            x014_anim_start(m, MEMS16(m + 108));
+            MEM16(m + 108) = -1;
+            return;
+        }
+    }
+    if (m[0xF0] && m[0x101]) {
+        x014_anim_start(m, -1);
+        return;
+    }
+    if (m[0xE9] && m[0x102]) {
+        x014_anim_seek(m, MEMS16(m + 102), x014_event_first(m, MEMS16(m + 102), 1));
+        return;
+    }
+    if (m[0xF2] && m[0x102]) {
+        x014_anim_seek(m, MEMS16(m + 102), x014_event_first(m, MEMS16(m + 102), 10));
+        return;
+    }
+    if (m[0xE9] && m[0x100]) {
+        x014_anim_seek(m, MEMS16(m + 102), x014_event_first(m, MEMS16(m + 102), 0));
+        return;
+    }
+    if (m[0xF2] && (s8)m[0x10C] == 1 && m[0x100]) {
+        x014_anim_dir(m, -1);
+        return;
+    }
+    if (m[0xE8] && (s8)m[0x10C] == -1) {
+        x014_anim_dir(m, 1);
+        return;
+    }
+    if ((s16)(MEM32(m + 92) >> 16) >= MEMS16(e + 2) || MEMS32(m + 92) < 0) {
+        x014_anim_start(m, 0);
+        MEM32(m + 84) = MEM32(m + 96);
+    } else {
+        MEM32(0x0609CFDC) = (MEM16(e) & 0x1000) ? MEM32(m + 24) : MEM32(m + 12);
+        MEM8(0x0609CFD8) = m[0x10C];
+        MEM32(m + 88) = MEM32(m + 88) + MEM32(m + 84);
+        x014_events_clear(m);
+        while (MEMS32(m + 88) > 0xFFFF) {
+            MEM32(m + 88) = MEM32(m + 88) + 0xFFFF0000;
+            if (MEM32(0x0609CFDC))
+                x014_model_parts(m, 0x0609664C);
+            x014_anim_events(m);
+        }
+    }
+    if (m[0xEC])
+        m[0x107] = 1;
+    if (m[0xED])
+        m[0x107] = 0;
+    if (m[0xF8])
+        m[0x110] = 1;
+    if (m[0xF9])
+        m[0x110] = 0;
+    if (m[0xFA])
+        m[0x111] = 1;
+    if (m[0xFB])
+        m[0x111] = 0;
+    if (m[0xFC])
+        m[0x112] = 1;
+    if (m[0xFD])
+        m[0x112] = 0;
+    if (m[0xFE])
+        m[0x113] = 1;
+    if (m[0xFF])
+        m[0x113] = 0;
+    if (m[0xF3]) {
+        if (MEMS16(m + 0x11A) == 0xFF)
+            s1st_sound(0xFB);
+        else
+            s1st_sound(MEMS16(m + 0x11A) + 0x200);
+    }
+}
+
+/* a model playing an animation: its speed (+0x54) set, not at its end (+0x100, +0x102), an animation chosen */
+ORIG(0x06096BF4) s32 x014_anim_busy(u8 *m)
+{
+    s32 r;
+    if (!m)
+        return 0;
+    r = MEM32(m + 84) ? 1 : 0;
+    if (m[0x100])
+        r = 0;
+    if (m[0x102])
+        r = 0;
+    if (!MEM16(m + 102))
+        r = 0;
+    if (MEMS16(m + 102) == -1)
+        r = 0;
+    return r;
+}
+
+/* export 16: frames waited while a model's animation plays, 120 at most */
+ORIG(0x06096C3C) void x014_anim_wait(u8 *m)
+{
+    s32 i;
+    if (!m)
+        return;
+    for (i = 0; x014_anim_busy(m);) {
+        s1st_frame_wait(1);
+        if (++i > 119)
+            break;
+    }
+}
+
+/* the index of v among n 16-bit values (0 when absent) */
+ORIG(0x06096C7C) s32 x014_find16(s16 *a, s32 n, s32 v)
+{
+    s32 i;
+    for (i = 0; i < n; i++, a++)
+        if (*a == v)
+            return i;
+    return 0;
+}
+
+/* a part's callback: posed at the key at frame *0x0609CFE0 (each kind's key there, or 0), its tweens stopped, its key
+ * counters past it */
+ORIG(0x06096C9C) void x014_part_pose(u8 *p)
+{
+    u32 *tr = (u32 *)(MEM32(0x0609CFDC) + (MEMS16(p + 2) << 6));
+    u32 v;
+    s32 k;
+    MEM16(p + 0x94) = x014_find16((s16 *)tr[3], tr[0], MEM32(0x0609CFE0));
+    MEM16(p + 0x96) = x014_find16((s16 *)tr[5], tr[2], MEM32(0x0609CFE0));
+    MEM16(p + 0x98) = x014_find16((s16 *)tr[4], tr[1], MEM32(0x0609CFE0));
+    k = MEMS16(p + 0x94);
+    v = ((u32 *)tr[6])[k];
+    MEM32(p + 16) = v;
+    MEM32(p + 40) = v;
+    MEM32(p + 28) = v;
+    v = ((u32 *)tr[7])[MEMS16(p + 0x94)];
+    MEM32(p + 20) = v;
+    MEM32(p + 44) = v;
+    MEM32(p + 32) = v;
+    v = ((u32 *)tr[8])[MEMS16(p + 0x94)];
+    MEM32(p + 24) = v;
+    MEM32(p + 48) = v;
+    MEM32(p + 36) = v;
+    v = ((u32 *)tr[13])[MEMS16(p + 0x96)];
+    MEM32(p + 56) = v;
+    MEM32(p + 80) = v;
+    MEM32(p + 68) = v;
+    v = ((u32 *)tr[14])[MEMS16(p + 0x96)];
+    MEM32(p + 60) = v;
+    MEM32(p + 84) = v;
+    MEM32(p + 72) = v;
+    v = ((u32 *)tr[15])[MEMS16(p + 0x96)];
+    MEM32(p + 64) = v;
+    MEM32(p + 88) = v;
+    MEM32(p + 76) = v;
+    v = ((s16 *)tr[9])[MEMS16(p + 0x98)] << 2;
+    MEM32(p + 96) = v;
+    MEM32(p + 112) = v;
+    MEM32(p + 0x80) = v;
+    v = ((s16 *)tr[10])[MEMS16(p + 0x98)] << 2;
+    MEM32(p + 100) = v;
+    MEM32(p + 116) = v;
+    MEM32(p + 0x84) = v;
+    v = ((s16 *)tr[11])[MEMS16(p + 0x98)] << 2;
+    MEM32(p + 104) = v;
+    MEM32(p + 120) = v;
+    MEM32(p + 0x88) = v;
+    v = ((s16 *)tr[12])[MEMS16(p + 0x98)] << 2;
+    MEM32(p + 108) = v;
+    MEM32(p + 124) = v;
+    MEM32(p + 0x8C) = v;
+    MEM16(p + 54) = 0;
+    MEM16(p + 52) = 0;
+    MEM16(p + 94) = 0;
+    MEM16(p + 92) = 0;
+    MEM16(p + 0x92) = 0;
+    MEM16(p + 0x90) = 0;
+    MEM16(p + 0x94) = MEM16(p + 0x94) + 1;
+    MEM16(p + 0x96) = MEM16(p + 0x96) + 1;
+    MEM16(p + 0x98) = MEM16(p + 0x98) + 1;
+}
+
+/* export 17: a model's animation id started (+0x66) at its first frame (*0x0609CFE0; +0x6A that less 1), the
+ * clock and the end flags cleared, the speed 1 (the rest speed +0x60 for animation 0), the parts posed
+ * (the animation loaded for one flagged 0x1000: its data (+0x18) used, "!! Nothing Extern Anime" on the debug
+ * screen when another is loaded) */
+ORIG(0x06096E6C) void x014_anim_start(u8 *m, s32 id)
+{
+    u8 *e = x014_anim_find(m, id);
+    if (!m)
+        return;
+    if (e && (MEM16(e) & 0x1000) && MEMS16(m + 104) != id) {
+        s1st_debug_print(0x06096E54, 10, 6);
+        return;
+    }
+    MEM16(m + 102) = id;
+    if (!e)
+        return;
+    MEM32(0x0609CFE0) = x014_anim_first((s32)e);
+    MEM32(m + 92) = 0;
+    MEM32(m + 88) = 0;
+    m[0x100] = 0;
+    m[0x101] = 0;
+    m[0x102] = 0;
+    m[0x107] = 0;
+    m[0x110] = 0;
+    m[0x111] = 0;
+    m[0x112] = 0;
+    m[0x113] = 0;
+    MEM16(m + 62) = 0;
+    MEM16(m + 106) = MEM32(0x0609CFE0);
+    if (!MEM16(m + 102))
+        MEM32(m + 84) = MEM32(m + 96);
+    else
+        MEM32(m + 84) = 0x10000;
+    MEM32(0x0609CFDC) = (MEM16(e) & 0x1000) ? MEM32(m + 24) : MEM32(m + 12);
+    if (MEM32(0x0609CFDC))
+        x014_model_parts(m, 0x06096C9C);
+    MEM16(m + 106) = MEM32(0x0609CFE0) - 1;
+    x014_events_clear(m);
+    x014_anim_events(m);
+}
+
+/* a model's animation started, loaded first when it is one of the loaded kind (waiting for the load) */
+ORIG(0x06096FB8) void x014_anim_play(u8 *m, s32 id)
+{
+    u8 *e;
+    if (!m)
+        return;
+    e = x014_anim_find(m, id);
+    if (!e)
+        return;
+    if (MEM16(e) & 0x1000) {
+        x014_anim_load(m, id);
+        if (MEMS16(m + 104) == -1)
+            return;
+        while (MEM16(0x0609D4C0))
+            s1st_frame_wait(1);
+    }
+    x014_anim_start(m, id);
+}
+
+static inline __attribute__((always_inline)) s32 absdiff(s32 a, s32 b)
+{
+    return a - b >= 0 ? a - b : b - a;
+}
+
+/* a part posed at frame *0x0609CFE0 playing forwards (*0x0609CFD8 1: between the first key later than it and the one
+ * before) or backwards (between the first key at it or later and the one before): its tweens set from the earlier
+ * key to the later, that far on; its key counters past them */
+ORIG(0x06097030) void x014_part_seek(u8 *p)
+{
+    u32 *tr = (u32 *)(MEM32(0x0609CFDC) + (MEMS16(p + 2) << 6));
+    s32 dir = MEMS8(0x0609CFD8);
+    s32 pn = 0, pp = 0, sn = 0, sp = 0, tn = 0, tp = 0;
+    s32 i, x, y, z, w;
+    s16 *f;
+    if (dir == 1) {
+        for (i = 0, f = (s16 *)tr[3]; i < (s32)tr[0]; i++, f++)
+            if (*f > MEMS32(0x0609CFE0)) {
+                pn = i;
+                pp = i - 1;
+                if (pp < 0)
+                    pp = 0;
+                break;
+            }
+        for (i = 0, f = (s16 *)tr[5]; i < (s32)tr[2]; i++, f++)
+            if (*f > MEMS32(0x0609CFE0)) {
+                sn = i;
+                sp = i - 1;
+                if (sp < 0)
+                    sp = 0;
+                break;
+            }
+        for (i = 0, f = (s16 *)tr[4]; i < (s32)tr[1]; i++, f++)
+            if (*f > MEMS32(0x0609CFE0)) {
+                tn = i;
+                tp = i - 1;
+                if (tp < 0)
+                    tp = 0;
+                break;
+            }
+    } else {
+        for (i = 0, f = (s16 *)tr[3]; i < (s32)tr[0]; i++, f++)
+            if (*f >= MEMS32(0x0609CFE0)) {
+                pp = i;
+                pn = i - 1;
+                if (pn < 0)
+                    pn = 0;
+                break;
+            }
+        for (i = 0, f = (s16 *)tr[5]; i < (s32)tr[2]; i++, f++)
+            if (*f >= MEMS32(0x0609CFE0)) {
+                sp = i;
+                sn = i - 1;
+                if (sn < 0)
+                    sn = 0;
+                break;
+            }
+        for (i = 0, f = (s16 *)tr[4]; i < (s32)tr[1]; i++, f++)
+            if (*f >= MEMS32(0x0609CFE0)) {
+                tp = i;
+                tn = i - 1;
+                if (tn < 0)
+                    tn = 0;
+                break;
+            }
+    }
+    MEM32(p + 28) = ((u32 *)tr[6])[pp];
+    MEM32(p + 40) = ((u32 *)tr[6])[pn];
+    MEM32(p + 32) = ((u32 *)tr[7])[pp];
+    MEM32(p + 44) = ((u32 *)tr[7])[pn];
+    MEM32(p + 36) = ((u32 *)tr[8])[pp];
+    MEM32(p + 48) = ((u32 *)tr[8])[pn];
+    MEM32(p + 68) = ((u32 *)tr[13])[sp];
+    MEM32(p + 80) = ((u32 *)tr[13])[sn];
+    MEM32(p + 72) = ((u32 *)tr[14])[sp];
+    MEM32(p + 84) = ((u32 *)tr[14])[sn];
+    MEM32(p + 76) = ((u32 *)tr[15])[sp];
+    MEM32(p + 88) = ((u32 *)tr[15])[sn];
+    MEM32(p + 0x80) = ((s16 *)tr[9])[tp] << 2;
+    MEM32(p + 0x84) = ((s16 *)tr[10])[tp] << 2;
+    MEM32(p + 0x88) = ((s16 *)tr[11])[tp] << 2;
+    MEM32(p + 0x8C) = ((s16 *)tr[12])[tp] << 2;
+    MEM32(p + 112) = ((s16 *)tr[9])[tn] << 2;
+    MEM32(p + 116) = ((s16 *)tr[10])[tn] << 2;
+    MEM32(p + 120) = ((s16 *)tr[11])[tn] << 2;
+    MEM32(p + 124) = ((s16 *)tr[12])[tn] << 2;
+    MEM16(p + 52) = absdiff(((s16 *)tr[3])[pn], ((s16 *)tr[3])[pp]);
+    MEM16(p + 92) = absdiff(((s16 *)tr[5])[sn], ((s16 *)tr[5])[sp]);
+    MEM16(p + 0x90) = absdiff(((s16 *)tr[4])[tn], ((s16 *)tr[4])[tp]);
+    MEM16(p + 54) = absdiff(MEMS32(0x0609CFE0), ((s16 *)tr[3])[pp]);
+    MEM16(p + 94) = absdiff(MEMS32(0x0609CFE0), ((s16 *)tr[5])[sp]);
+    MEM16(p + 0x92) = absdiff(MEMS32(0x0609CFE0), ((s16 *)tr[4])[tp]);
+    if (!MEM16(p + 52)) {
+        MEM16(p + 52) = 1;
+        MEM16(p + 54) = 0;
+    }
+    if (!MEM16(p + 92)) {
+        MEM16(p + 92) = 1;
+        MEM16(p + 94) = 0;
+    }
+    if (!MEM16(p + 0x90)) {
+        MEM16(p + 0x90) = 1;
+        MEM16(p + 0x92) = 0;
+    }
+    x = s1st_mulfx(MEM32(p + 0x80), MEM32(p + 112));
+    y = s1st_mulfx(MEM32(p + 0x84), MEM32(p + 116));
+    z = s1st_mulfx(MEM32(p + 0x88), MEM32(p + 120));
+    w = s1st_mulfx(MEM32(p + 0x8C), MEM32(p + 124));
+    if (x + y + z + w < 0)
+        p[1] = p[1] | 1;
+    else
+        p[1] = 0xFE;
+    p[1] = 0xFE;
+    MEM32(p + 0x9C) = 0xF0F0F0F0;
+    x014_part_tween(p);
+    MEM16(p + 0x94) = dir + pn;
+    MEM16(p + 0x96) = dir + sn;
+    MEM16(p + 0x98) = dir + tn;
+}
+
+/* export 19: a model's animation id from frame frame (0: x014_anim_start): the clock there, the switches cleared for
+ * another animation, the parts sought to it in the model's direction (+0x10C) */
+ORIG(0x06097490) void x014_anim_seek(u8 *m, s32 id, s32 frame)
+{
+    u8 *e = x014_anim_find(m, id);
+    if (!m || !e)
+        return;
+    if (!frame) {
+        x014_anim_start(m, id);
+        return;
+    }
+    MEM32(0x0609CFE0) = x014_anim_first((s32)e) + frame;
+    if (MEMS16(m + 102) != id) {
+        m[0x107] = 0;
+        MEM16(m + 62) = 0;
+        m[0x110] = 0;
+        m[0x111] = 0;
+        m[0x112] = 0;
+        m[0x113] = 0;
+    }
+    MEM16(m + 102) = id;
+    MEM32(m + 92) = frame << 16;
+    MEM32(m + 88) = 0;
+    if (!MEM16(m + 102))
+        MEM32(m + 84) = MEM32(m + 96);
+    else
+        MEM32(m + 84) = 0x10000;
+    MEM32(0x0609CFE0) = MEM32(0x0609CFE0) - (s8)m[0x10C];
+    MEM32(0x0609CFDC) = (MEM16(e) & 0x1000) ? MEM32(m + 24) : MEM32(m + 12);
+    MEM8(0x0609CFD8) = m[0x10C];
+    if (MEM32(0x0609CFDC))
+        x014_model_parts(m, 0x06097030);
+    MEM16(m + 106) = MEM32(0x0609CFE0);
+    x014_events_clear(m);
+    x014_anim_events(m);
+}
+
+/* export 20: a model's animation speed (not below 0) */
+ORIG(0x060975C8) void x014_anim_speed(u8 *m, s32 v)
+{
+    if (m) {
+        if (v < 0)
+            v = 0;
+        MEM32(m + 84) = v;
+    }
+}
+
+/* export 21: a model's animation direction (1 or -1; anything else 1), the animation sought to its frame now when it
+ * changes */
+ORIG(0x060975DC) void x014_anim_dir(u8 *m, s32 d)
+{
+    if (!m)
+        return;
+    if (d != 1 && d != -1)
+        d = 1;
+    if ((s8)m[0x10C] == d)
+        return;
+    m[0x10C] = d;
+    x014_anim_seek(m, MEMS16(m + 102), MEMS16(m + 92));
+}
+
+/* the events of kind 6 (4 bytes each from the entry's +8: {frame, kind}, to -1) at or before an animation's frame k;
+ * nothing calls it */
+ORIG(0x0609761C) s32 x014_events_before(u8 *m, s32 id, s32 k)
+{
+    u8 *e = x014_anim_find(m, id);
+    s16 *v = e ? (s16 *)MEM32(e + 8) : 0;
+    s32 n = 0;
+    if (!m || !e || !v)
+        return 0;
+    for (k += x014_anim_first((s32)e); *v != -1; v += 2)
+        if (v[1] == 6 && v[0] <= k)
+            n++;
+    return n;
+}
+
+/* event number n (from 0) of kind in a model's animation id: its frame from the animation's first; for kinds 4 and
+ * 5 when it has none, the model's own (+0x40, +0x42); 0 without */
+ORIG(0x0609768C) s32 x014_event_frame(u8 *m, s32 id, s32 kind, s32 n)
+{
+    u8 *e = x014_anim_find(m, id);
+    s16 *v = e ? (s16 *)MEM32(e + 8) : 0;
+    s32 f = 0;
+    if (!m || !e || !v)
+        return 0;
+    f = -1;
+    for (; *v != -1; v += 2)
+        if (v[1] == kind) {
+            f = v[0] - x014_anim_first((s32)e);
+            if (!n)
+                break;
+            n--;
+        }
+    if (f == -1) {
+        if (kind == 4 && MEM16(m + 64))
+            f = MEMS16(m + 64) - x014_anim_first((s32)e);
+        if (kind == 5 && MEM16(m + 66))
+            f = MEMS16(m + 66) - x014_anim_first((s32)e);
+    }
+    if (f == -1)
+        f = 0;
+    return f;
+}
+
+/* the first event of kind in a model's animation: its frame */
+ORIG(0x06097758) s32 x014_event_first(u8 *m, s32 id, s32 kind)
+{
+    return x014_event_frame(m, id, kind, 0);
+}
+
+/* the events of kind in a model's animation (with the model's own for 4 and 5) */
+ORIG(0x0609776C) s32 x014_event_count(u8 *m, s32 id, s32 kind)
+{
+    u8 *e = x014_anim_find(m, id);
+    s16 *v = e ? (s16 *)MEM32(e + 8) : 0;
+    s32 n = 0;
+    if (!m || !e || !v)
+        return 0;
+    for (; *v != -1; v += 2)
+        if (v[1] == kind)
+            n++;
+    if (kind == 4 && MEM16(m + 64))
+        n++;
+    if (kind == 5 && MEM16(m + 66))
+        n++;
+    return n;
+}
+
+/* the hits (events of kind 6) in a model's animation */
+ORIG(0x060977E8) s32 x014_hit_count(u8 *m, s32 id)
+{
+    return x014_event_count(m, id, 6);
+}
+
+/* a model's event flags (+0xE8-0xF3, +0xF8-0xFF) cleared */
+ORIG(0x060977FC) void x014_events_clear(u8 *m)
+{
+    if (!m)
+        return;
+    m[0xE8] = 0;
+    m[0xE9] = 0;
+    m[0xEA] = 0;
+    m[0xEB] = 0;
+    m[0xEC] = 0;
+    m[0xED] = 0;
+    m[0xEE] = 0;
+    m[0xEF] = 0;
+    m[0xF0] = 0;
+    m[0xF1] = 0;
+    m[0xF2] = 0;
+    m[0xF3] = 0;
+    m[0xF8] = 0;
+    m[0xF9] = 0;
+    m[0xFA] = 0;
+    m[0xFB] = 0;
+    m[0xFC] = 0;
+    m[0xFD] = 0;
+    m[0xFE] = 0;
+    m[0xFF] = 0;
+}
+
+/* a model's frame counter (+0x6A) on by its direction (below 0: 0, nothing more) and the flags of the events there:
+ * kinds 0-8 and 10 (+0xE8, +0xE9, +0xEC, +0xED, +0xEA, +0xEB, +0xEE, +0xEF, +0xF0, +0xF2), 22-29 (+0xF8-0xFF), a
+ * sound for the others with a high byte (+0xF3, +0x11A its low byte); kinds 4 and 5 also at the model's own frames
+ * (+0x40, +0x42) */
+ORIG(0x060978A8) void x014_anim_events(u8 *m)
+{
+    u8 *e = x014_anim_find(m, MEMS16(m + 102));
+    s16 *v = e ? (s16 *)MEM32(e + 8) : 0;
+    s32 f, k;
+    if (!m || !e || !v)
+        return;
+    f = (s16)(MEM16(m + 106) + (s8)m[0x10C]);
+    MEM16(m + 106) = f;
+    if (f < 0) {
+        MEM16(m + 106) = 0;
+        return;
+    }
+    for (; *v != -1; v += 2) {
+        if (v[0] != f)
+            continue;
+        k = v[1];
+        if (k == 0)
+            m[0xE8] = 1;
+        else if (k == 1)
+            m[0xE9] = 1;
+        else if (k == 4)
+            m[0xEA] = 1;
+        else if (k == 5)
+            m[0xEB] = 1;
+        else if (k == 2)
+            m[0xEC] = 1;
+        else if (k == 3)
+            m[0xED] = 1;
+        else if (k == 6)
+            m[0xEE] = 1;
+        else if (k == 7)
+            m[0xEF] = 1;
+        else if (k == 8)
+            m[0xF0] = 1;
+        else if (k == 10)
+            m[0xF2] = 1;
+        else if (k == 22)
+            m[0xF8] = 1;
+        else if (k == 23)
+            m[0xF9] = 1;
+        else if (k == 24)
+            m[0xFA] = 1;
+        else if (k == 25)
+            m[0xFB] = 1;
+        else if (k == 26)
+            m[0xFC] = 1;
+        else if (k == 27)
+            m[0xFD] = 1;
+        else if (k == 28)
+            m[0xFE] = 1;
+        else if (k == 29)
+            m[0xFF] = 1;
+        else if (k & 0xFF00) {
+            m[0xF3] = 1;
+            MEM16(m + 0x11A) = (u8)v[1];
+        }
+    }
+    if (MEM16(m + 64) && MEMS16(m + 64) == f)
+        m[0xEA] = 1;
+    if (MEM16(m + 66) && MEMS16(m + 66) == f)
+        m[0xEB] = 1;
+}
+
+/* ---- the vanishing: a plane rising through a model (the record *0x0609CFE4: +0x10 its height, +0x14 7 below, +0x1C
+ * its rise a frame, +0x18 1 when nothing is left above it) -------------------------------------------------------- */
+
+/* a polygon list cut by the plane: polygons (by their first point, as placed) below the band hidden (attribute +1
+ * 127), in it given the mode bit 0x100; any at or above the band's foot keeps the effect going */
+ORIG(0x06097A5C) void x014_vanish_list(u32 list)
+{
+    s32 v[3];
+    u32 pts = MEM32(list), i;
+    u8 *pl = (u8 *)MEM32(list + 8), *a = (u8 *)MEM32(list + 16), *o = (u8 *)MEM32(0x0609CFE4);
+    s32 hi, lo, gone = 1;
+    if (!o)
+        return;
+    hi = MEM32(o + 16);
+    lo = MEM32(o + 20);
+    for (i = 0; i < MEM32(list + 12); i++, a += 12, pl += 20) {
+        s1st_13224(pts + MEMS16(pl + 12) * 12, v);
+        if (v[1] < lo)
+            a[1] = 127;
+        else {
+            gone = 0;
+            if (v[1] < hi)
+                MEM16(a + 4) = MEM16(a + 4) | 0x100;
+        }
+    }
+    if (!gone)
+        MEM32(MEM32(0x0609CFE4) + 24) = 0;
+}
+
+/* a part's callback: its polygon list cut, through its own placement for parts 48 and 0x81 */
+ORIG(0x06097B00) void x014_vanish_cb(u8 *part)
+{
+    s32 mtx[12];
+    u32 c;
+    if (!MEM32(part + 4))
+        return;
+    c = part[0];
+    if (c == 48 || c == 0x81) {
+        s1st_15620();
+        s1st_142CC(MEM32(part + 12), MEM32(part + 16), MEM32(part + 20));
+        x014_quat_matrix(part + 24, mtx);
+        s1st_C7F0(mtx);
+        x014_vanish_list(MEM32(part + 4));
+        s1st_15650();
+    } else
+        x014_vanish_list(MEM32(part + 4));
+}
+
+/* the vanishing's frame (a status effect's step, its record +8 1): the plane risen, the model's parts cut, the
+ * effect ended when nothing is left */
+ORIG(0x06097B74) void x014_vanish_step(u8 *fx, u8 *m)
+{
+    if (MEMS16(fx + 8) != 1)
+        return;
+    MEM32(fx + 24) = 1;
+    MEM32(fx + 16) = MEM32(fx + 16) + MEM32(fx + 28);
+    MEM32(fx + 20) = MEM32(fx + 16) + 0xFFF90000;
+    s1st_15676();
+    MEM32(0x0609CFE4) = (u32)fx;
+    x014_model_items_placed(m, 0x06097B00);
+    s1st_15650();
+    if (MEM32(fx + 24))
+        x014_fx_end((u32)fx);
+}
+
+/* a model's vanishing started: the plane from its foot (its point 2 less its half-height), rising a sixteenth of the
+ * half-height a frame; its record */
+ORIG(0x06097BE0) u8 *x014_vanish_start(u8 *m)
+{
+    s32 v[3];
+    u8 *fx;
+    if (!m)
+        return 0;
+    fx = x014_fx_attach(m, 0x06097B74);
+    if (!fx)
+        return 0;
+    x014_cam_point(m, v, 2);
+    MEM32(fx + 16) = v[1] - MEM32(m + 0x1AC);
+    MEM32(fx + 28) = MEMS32(m + 0x1AC) / 16;
+    return fx;
+}
+
+/* a model's fall (a status effect's step, its record: +8 the step, +0xE its frames, +0x20 the vanishing): 1 its fall
+ * animation's events played out (16 with an event 8; else after 20 frames the rest), then animation 0xE0 if it has
+ * one (2, 3: started and played out), 4 until it is low enough (y above -5) or 60 frames, 5 the vanishing started
+ * (sound 0x24A; none: the effect ends), 6 ended with it, the model hidden (+0x106) */
+ORIG(0x06097C44) void x014_fall_step(u8 *fx, u8 *m)
+{
+    s16 s;
+    s1st_debug_number(MEMS16(fx + 8), 10, 12);
+    s = MEM16(fx + 8);
+    if (s == 1) {
+        if (x014_event_count(m, 16, 8)) {
+            if (x014_anim_busy(m))
+                return;
+            MEM16(fx + 8) = MEM16(fx + 8) + 1;
+            if (x014_anim_find(m, 0xE0))
+                return;
+            MEM16(fx + 14) = 0;
+        } else {
+            if (MEMS16(fx + 14) != 20)
+                return;
+            x014_anim_start(m, -1);
+            MEM16(fx + 8) = MEM16(fx + 8) + 1;
+            if (x014_anim_find(m, 0xE0))
+                return;
+            MEM16(fx + 14) = 0;
+        }
+        MEM16(fx + 8) = 4;
+    } else if (s == 2) {
+        x014_anim_start(m, 0xE0);
+        m[0x101] = 1;
+        MEM16(fx + 8) = MEM16(fx + 8) + 1;
+    } else if (s == 3) {
+        if (x014_anim_busy(m))
+            return;
+        MEM16(fx + 8) = MEM16(fx + 8) + 1;
+    } else if (s == 4) {
+        if (MEMS32(m + 36) > (s32)0xFFFB0000 || MEMS16(fx + 14) > 60)
+            MEM16(fx + 8) = s + 1;
+    } else if (s == 5) {
+        x014_fx_end_all(m, 0);
+        MEM32(fx + 4) = 0x06097C44;
+        s1st_sound(0x24A);
+        MEM32(fx + 32) = (u32)x014_vanish_start(m);
+        MEM16(fx + 8) = MEM16(fx + 8) + 1;
+        if (!MEM32(fx + 32))
+            x014_fx_end((u32)fx);
+    } else if (s == 6) {
+        if (MEM32(fx + 32) && !MEM32(MEM32(fx + 32) + 4)) {
+            x014_fx_end((u32)fx);
+            if (m)
+                m[0x106] = 0;
+            MEM8(0x0609D107) = 0;
+        }
+    }
+}
+
+/* a model's fall started (x014_fall_step; not for +0x1A5 or the models 0x203F, 0x2091, 0x20B9): its end flags reset,
+ * the step "playing" (+0x101), *0x0609D107 set; its record */
+ORIG(0x06097DBC) u8 *x014_fall_start(u8 *m)
+{
+    u8 *fx;
+    if (!m || m[0x1A5])
+        return 0;
+    if (MEMS16(m + 70) == 0x203F || MEMS16(m + 70) == 0x2091 || MEMS16(m + 70) == 0x20B9)
+        return 0;
+    fx = x014_fx_attach(m, 0x06097C44);
+    if (fx) {
+        m[0x100] = 0;
+        m[0x102] = 0;
+        m[0x101] = 1;
+        MEM8(0x0609D107) = 1;
+    }
+    return fx;
+}
+
+/* a hit flash's frame: the model's own light back after 6 frames */
+ORIG(0x06097E34) void x014_flash_light_step(u8 *fx, u8 *m)
+{
+    if (MEMS16(fx + 8) == 1 && MEMS16(fx + 14) == 6) {
+        x014_model_light(m, -1);
+        x014_fx_end((u32)fx);
+    }
+}
+
+/* a hit's flash on a model: light 7 for 6 frames (none when the model has its own light); its record */
+ORIG(0x06097E6C) u8 *x014_flash_light(u8 *m)
+{
+    u8 *fx;
+    if (!m)
+        return 0;
+    fx = x014_fx_attach(m, 0x06097E34);
+    if (fx && MEMS16(m + 0x118) == -1)
+        x014_model_light(m, 7);
+    return fx;
+}
+
+/* a knockback's frame: the model pushed along its facing by +0x14 while its z is within +0x18 (held there), for 4
+ * frames */
+ORIG(0x06097EB0) void x014_knockback_step(u8 *fx, u8 *m)
+{
+    s32 d = MEM32(fx + 20), lim = MEM32(fx + 24), z;
+    if (MEMS16(fx + 8) != 1)
+        return;
+    z = MEMS32(m + 40);
+    if (z < 0)
+        z = -z;
+    if (lim > z) {
+        s1st_15676();
+        x014_model_matrix(m);
+        s1st_09BCC(0, 0, d, (s32 *)(m + 32));
+        s1st_15650();
+        if (MEMS32(m + 40) > lim)
+            MEM32(m + 40) = lim;
+    }
+    if (MEMS16(fx + 14) == 4)
+        x014_fx_end((u32)fx);
+}
+
+/* a model knocked back by d a frame (as far as z 128; sound 0x23E); its record */
+ORIG(0x06097F34) u8 *x014_knockback(u8 *m, s32 d)
+{
+    u8 *fx;
+    if (!m)
+        return 0;
+    fx = x014_fx_attach(m, 0x06097EB0);
+    if (fx) {
+        MEM32(fx + 20) = d;
+        MEM32(fx + 24) = 0x800000;
+        MEM16(fx + 12) = 1;
+        s1st_sound(0x23E);
+    }
+    return fx;
+}
+
+/* a camera point swinging round a model's centre (a status effect's step): 40 away in y and z at 1/16 turn a frame,
+ * into the camera's target (+0x10 0) or position (else), flagged (*0x0609D0F8, *0x0609D0F9) */
+ORIG(0x06097F80) void x014_orbit_step(u8 *fx, u8 *m)
+{
+    s32 v[3];
+    s32 which = MEM32(fx + 16), a;
+    s16 f = MEM16(fx + 14);
+    if (MEMS16(fx + 8) != 1)
+        return;
+    x014_model_mid(m, (u8 *)v);
+    a = (s16)(f << 12);
+    if (!which) {
+        MEM32(0x0609D0E0) = v[0] + s1st_mulfx(s1st_057E0(a), 0);
+        MEM32(0x0609D0E0 + 4) = v[1] + s1st_mulfx(s1st_057E0(a), 0x280000);
+        MEM32(0x0609D0E0 + 8) = v[2] + s1st_mulfx(s1st_sin(a), 0x280000);
+        MEM8(0x0609D0E0 + 24) = 1;
+    } else {
+        MEM32(0x0609D0E0 + 12) = v[0] + s1st_mulfx(s1st_057E0(a), 0);
+        MEM32(0x0609D0E0 + 16) = v[1] + s1st_mulfx(s1st_057E0(a), 0x280000);
+        MEM32(0x0609D0E0 + 20) = v[2] + s1st_mulfx(s1st_sin(a), 0x280000);
+        MEM8(0x0609D0E0 + 25) = 1;
+    }
+}
+
+/* a camera point swinging round a model started (x014_orbit_step; which 0 the target, else the position); its
+ * record */
+ORIG(0x06098060) u32 x014_orbit_start(u8 *m, s32 which)
+{
+    u8 *fx;
+    if (!m)
+        return 0;
+    fx = x014_fx_attach(m, 0x06097F80);
+    if (fx)
+        MEM32(fx + 16) = which;
+    return (u32)fx;
+}
+
+/* a swinging camera point ended, its flag (*0x0609D0F8 / *0x0609D0F9) cleared */
+ORIG(0x06098088) void x014_orbit_end(u32 fx)
+{
+    s32 which;
+    if (!fx)
+        return;
+    which = MEM32(fx + 16);
+    x014_fx_end(fx);
+    if (which)
+        MEM8(0x0609D0F9) = 0;
+    else
+        MEM8(0x0609D0F8) = 0;
+}
+
+/* two streaks at a model's point +0x10 (a status effect's step), each 28-38 long from 3-8 out in a random direction,
+ * in colour +0x14 */
+ORIG(0x060980B8) void x014_streaks_step(u8 *fx, u8 *m)
+{
+    s32 v[3], a[3], b[3];
+    u32 colour = MEM16(fx + 22);
+    s32 i, d1, d2, rx, ry, delay;
+    if (MEMS16(fx + 8) != 1)
+        return;
+    x014_model_pt(m, MEM32(fx + 16), (u8 *)v);
+    for (i = 0; i <= 1;) {
+        d1 = ((s1st_rand_below(10) + 25) << 16) + 0x30000;
+        d2 = (s1st_rand_below(5) << 16) + 0x30000;
+        rx = s1st_rand_below(0x100) << 8;
+        ry = s1st_rand_below(0x100) << 8;
+        delay = i >> 1;
+        s1st_15676();
+        s1st_055BC(v[0], v[1], v[2]);
+        s1st_09ADC((s16)ry);
+        s1st_09A64((s16)rx);
+        s1st_09BCC(0, 0, -d1, a);
+        s1st_09BCC(0, 0, -d2, b);
+        s1st_15650();
+        i++;
+        x014_streak_new(a, b, colour, delay);
+    }
+}
+
+/* streaks at a model's point k in colour, the model lit by light (not -1) unless it has its own; its record */
+ORIG(0x060981B4) u32 x014_streaks_start(u8 *m, s32 k, u32 colour, s32 light)
+{
+    u8 *fx;
+    if (!m)
+        return 0;
+    fx = x014_fx_attach(m, 0x060980B8);
+    if (!fx)
+        return 0;
+    MEM32(fx + 16) = k;
+    MEM32(fx + 20) = (u16)colour;
+    MEM32(fx + 24) = light;
+    if (light != -1 && MEMS16(m + 0x118) == -1)
+        x014_model_light(m, light);
+    return (u32)fx;
+}
+
+/* a model record (448 bytes) cleared and its defaults set: shown, no animations, speeds and scale 1, its own light
+ * none, playing forwards */
+ORIG(0x06098218) void x014_model_reset(u8 *m)
+{
+    u32 *w = (u32 *)m;
+    u32 i;
+    if (!m)
+        return;
+    for (i = 0; i <= 111; i++)
+        *w++ = 0;
+    m[0x106] = 1;
+    MEM16(m + 102) = -1;
+    MEM16(m + 104) = -1;
+    MEM16(m + 108) = -1;
+    MEM32(m + 84) = 0x10000;
+    MEM32(m + 96) = 0x10000;
+    MEM16(m + 0x118) = -1;
+    m[0x10C] = 1;
+    MEM32(m + 44) = 0x10000;
+    MEM32(m + 48) = 0x10000;
+    MEM32(m + 52) = 0x10000;
+}
+
+/* a part's callback: the part freed */
+ORIG(0x06098274) void x014_part_free_cb(u8 *p)
+{
+    x014_part_free(p);
+}
+
+/* export 3: a model's effects ended and its parts freed */
+ORIG(0x06098288) void x014_model_free(u8 *m)
+{
+    if (!m)
+        return;
+    x014_fx_end_all(m, 0);
+    x014_model_parts(m, 0x06098274);
+    MEM32(m + 16) = 0;
+}
+
+/* fn on a part, its children and its later siblings */
+ORIG(0x060982B8) void x014_parts_walk(u8 *p, u32 fn)
+{
+    ((void (*)(u8 *))fn)(p);
+    if (MEM32(p + 4))
+        x014_parts_walk((u8 *)MEM32(p + 4), fn);
+    if (MEM32(p + 8))
+        x014_parts_walk((u8 *)MEM32(p + 8), fn);
+}
+
+/* export 7: fn on every part of a model */
+ORIG(0x060982E8) void x014_model_parts(u8 *m, u32 fn)
+{
+    if (m && MEM32(m + 16) && fn)
+        x014_parts_walk((u8 *)MEM32(m + 16), fn);
+}
+
+/* fn on each item of a part, its children's and its later siblings' */
+ORIG(0x06098308) void x014_items_walk(u8 *p, u32 fn)
+{
+    u8 *it;
+    for (it = (u8 *)MEM32(p + 12); it; it = (u8 *)MEM32(it + 8))
+        ((void (*)(u8 *))fn)(it);
+    if (MEM32(p + 4))
+        x014_items_walk((u8 *)MEM32(p + 4), fn);
+    if (MEM32(p + 8))
+        x014_items_walk((u8 *)MEM32(p + 8), fn);
+}
+
+/* export 8: fn on every item of a model */
+ORIG(0x0609834C) void x014_model_items(u8 *m, u32 fn)
+{
+    if (m && MEM32(m + 16) && fn)
+        x014_items_walk((u8 *)MEM32(m + 16), fn);
+}
+
+/* fn on each item of a part as placed (its position, turn and scale applied; nothing of it or its children with a
+ * scale of 0), its children's and its later siblings' */
+ORIG(0x0609836C) void x014_items_walk_placed(u8 *p, u32 fn)
+{
+    s32 mtx[12];
+    u8 *it;
+    if (MEM32(p + 56) && MEM32(p + 60) && MEM32(p + 64)) {
+        s1st_15620();
+        s1st_142CC(MEM32(p + 16), MEM32(p + 20), MEM32(p + 24));
+        x014_quat_matrix(p + 96, mtx);
+        s1st_C7F0(mtx);
+        s1st_156F0(MEM32(p + 56), MEM32(p + 60), MEM32(p + 64));
+        for (it = (u8 *)MEM32(p + 12); it; it = (u8 *)MEM32(it + 8))
+            ((void (*)(u8 *))fn)(it);
+        if (MEM32(p + 4))
+            x014_items_walk_placed((u8 *)MEM32(p + 4), fn);
+        s1st_15650();
+    }
+    if (MEM32(p + 8))
+        x014_items_walk_placed((u8 *)MEM32(p + 8), fn);
+}
+
+/* export 9: fn on every item of a model as placed, the model's own placement first */
+ORIG(0x06098410) void x014_model_items_placed(u8 *m, u32 fn)
+{
+    if (m && MEM32(m + 16) && fn) {
+        x014_model_matrix(m);
+        x014_items_walk_placed((u8 *)MEM32(m + 16), fn);
+    }
+}
+
+/* export 10: the same without the model's own placement */
+ORIG(0x06098448) void x014_model_items_local(u8 *m, u32 fn)
+{
+    if (m && MEM32(m + 16) && fn)
+        x014_items_walk_placed((u8 *)MEM32(m + 16), fn);
+}
+
+/* ---- the status effects: 32 records of 40 bytes at *0x0609A550 ({+0 the model, +4 the step (0 free), +8 its
+ * state, +0xC frames to wait, +0xE frames run, +0x10 on its own}) ------------------------------------------------ */
+
+/* a model's effect running fn (0: any), 0 for none */
+ORIG(0x06098468) u8 *x014_fx_find(u8 *m, u32 fn)
+{
+    u8 *r = (u8 *)MEM32(0x0609A550);
+    s32 i;
+    for (i = 0; i <= 31; i++, r += 40)
+        if (MEM32(r + 4) && MEM32(r) == (u32)m && (!fn || MEM32(r + 4) == fn))
+            return r;
+    return 0;
+}
+
+/* a free record, or 0 with "Empty PC_FUNC Work" on the debug screen */
+ORIG(0x060984B0) u8 *x014_fx_free(void)
+{
+    u8 *r = (u8 *)MEM32(0x0609A550), *f = 0;
+    s32 i;
+    for (i = 0; i <= 31; i++, r += 40)
+        if (!MEM32(r + 4)) {
+            f = r;
+            break;
+        }
+    if (!f)
+        s1st_debug_print(0x0609849C, 10, 27);
+    return f;
+}
+
+/* a record cleared and given its model and step, state 1 */
+ORIG(0x060984F4) void x014_fx_init(u8 *r, u8 *m, u32 fn)
+{
+    u32 *w = (u32 *)r;
+    u32 i;
+    if (!r)
+        return;
+    for (i = 0; i <= 9; i++)
+        *w++ = 0;
+    MEM32(r) = (u32)m;
+    MEM32(r + 4) = fn;
+    MEM16(r + 8) = 1;
+}
+
+/* export 57: a model's effect fn started (the one running when there is one); its record */
+ORIG(0x0609851C) u8 *x014_fx_attach(u8 *m, u32 fn)
+{
+    u8 *r = x014_fx_find(m, fn);
+    if (r)
+        return r;
+    r = x014_fx_free();
+    x014_fx_init(r, m, fn);
+    return r;
+}
+
+/* export 58: an effect ended */
+ORIG(0x0609855C) void x014_fx_end(u32 r)
+{
+    if (r)
+        MEM32(r + 4) = 0;
+}
+
+/* export 59: a model's effects running fn (0: all) ended */
+ORIG(0x06098568) void x014_fx_end_all(u8 *m, u32 fn)
+{
+    u8 *r;
+    while ((r = x014_fx_find(m, fn)))
+        x014_fx_end((u32)r);
+}
+
+/* the effects' frame: each waiting one counts down, each running one's step called (record, model), its frames
+ * counted */
+ORIG(0x060985A0) void x014_fx_step(void)
+{
+    u8 *r = (u8 *)MEM32(0x0609A550);
+    s32 i;
+    for (i = 0; i <= 31; i++, r += 40) {
+        u32 fn = MEM32(r + 4);
+        if (!fn || !MEM32(r))
+            continue;
+        if (MEMS16(r + 12))
+            MEM16(r + 12) = MEM16(r + 12) - 1;
+        else if (MEM16(r + 8)) {
+            ((void (*)(u8 *, u8 *))fn)(r, (u8 *)MEM32(r));
+            MEM16(r + 14) = MEM16(r + 14) + 1;
+        }
+    }
+}
+
+/* all effects ended */
+ORIG(0x0609860C) void x014_fx_clear(void)
+{
+    s32 i;
+    for (i = 0; i <= 31; i++)
+        MEM32(MEM32(0x0609A550) + i * 40 + 4) = 0;
+}
+
+/* ---- the part records: 110 of 0xA4 bytes at *0x0609A554 (+0 the part's number, -1 free) ----------------------- */
+
+/* the part records in use (the debug display's count) */
+ORIG(0x0609862C) s32 x014_parts_used(void)
+{
+    u8 *p = (u8 *)MEM32(0x0609A554);
+    s32 n = 0, i;
+    for (i = 0; i <= 109; i++, p += 0xA4)
+        if ((s8)p[0] != -1)
+            n++;
+    return n;
+}
+
+/* a free part record, or 0 with "Empty USR_OBJ Work" on the debug screen */
+ORIG(0x06098668) u8 *x014_part_alloc(void)
+{
+    u8 *p = (u8 *)MEM32(0x0609A554), *f = 0;
+    s32 i;
+    for (i = 0; i <= 109; i++, p += 0xA4)
+        if ((s8)p[0] == -1) {
+            f = p;
+            break;
+        }
+    if (!f)
+        s1st_debug_print(0x06098654, 10, 27);
+    return f;
+}
+
+/* a part record set up: cleared, number 0, scale 1, no child or sibling */
+ORIG(0x060986B0) void x014_part_init(u8 *p)
+{
+    u32 *w = (u32 *)p;
+    u32 i;
+    if (!p)
+        return;
+    for (i = 0; i <= 40; i++)
+        *w++ = 0;
+    p[0] = 0;
+    MEM32(p + 56) = 0x10000;
+    MEM32(p + 60) = 0x10000;
+    MEM32(p + 64) = 0x10000;
+    MEM32(p + 4) = 0;
+    MEM32(p + 8) = 0;
+}
+
+/* a new part */
+ORIG(0x060986E8) u8 *x014_part_new(void)
+{
+    u8 *p = x014_part_alloc();
+    x014_part_init(p);
+    return p;
+}
+
+/* a part made p's first child (the old first one made the new part's) */
+ORIG(0x0609870C) u8 *x014_part_child(u8 *p)
+{
+    u8 *c = x014_part_new();
+    if (c) {
+        MEM32(c + 4) = MEM32(p + 4);
+        MEM32(p + 4) = (u32)c;
+    }
+    return c;
+}
+
+/* a part made p's next sibling */
+ORIG(0x0609872C) u8 *x014_part_sibling(u8 *p)
+{
+    u8 *c = x014_part_new();
+    if (c) {
+        MEM32(c + 8) = MEM32(p + 8);
+        MEM32(p + 8) = (u32)c;
+    }
+    return c;
+}
+
+/* a part record freed, its items too */
+ORIG(0x0609874C) void x014_part_free(u8 *p)
+{
+    if (p) {
+        p[0] = 0xFF;
+        x014_items_free(p);
+    }
+}
+
+/* all part records free */
+ORIG(0x06098768) void x014_parts_init(void)
+{
+    s32 i;
+    for (i = 0; i <= 109; i++)
+        MEM8(MEM32(0x0609A554) + i * 0xA4) = 0xFF;
+}
+
+/* a point of the current matrix's space in world space (through the camera's inverse, 0x06023A30) */
+ORIG(0x0609878C) void x014_point_world(s32 x, s32 y, s32 z, s32 *out)
+{
+    s32 mtx[12];
+    s1st_0A274(mtx);
+    s1st_CC60(0x06023A30);
+    s1st_C7F0(mtx);
+    s1st_09BCC(x, y, z, out);
+}
+
+/* the near hand's swing (its item; *0x0609CFE8: the four corners of the trail): where the hand was (its +0x28,
+ * now too at frame 0) and is, a beam (colour ramp +0x34) between this hand's and the far hand's every other frame
+ * while on (*0x0609D4C4 the alternation) */
+ORIG(0x060987E4) void x014_hand_near(u8 *it, s32 on, s32 n)
+{
+    s32 v[3];
+    s1st_15620();
+    x014_point_world(0, 0, 0, v);
+    s1st_15650();
+    if (!n) {
+        MEM32(it + 40) = v[0];
+        MEM32(it + 44) = v[1];
+        MEM32(it + 48) = v[2];
+    }
+    MEM32(0x0609CFE8) = MEM32(it + 40);
+    MEM32(0x0609CFE8 + 4) = MEM32(it + 44);
+    MEM32(0x0609CFE8 + 8) = MEM32(it + 48);
+    MEM32(0x0609CFE8 + 12) = v[0];
+    MEM32(0x0609CFE8 + 16) = v[1];
+    MEM32(0x0609CFE8 + 20) = v[2];
+    MEM32(it + 40) = v[0];
+    MEM32(it + 44) = v[1];
+    MEM32(it + 48) = v[2];
+    if (on) {
+        if (MEM8(0x0609D4C4)) {
+            MEM8(0x0609D4C4) = 0;
+            x014_beam_new(MEM32(it + 52), (s32 *)0x0609CFE8, (s32 *)(0x0609CFE8 + 12), (s32 *)(0x0609CFE8 + 24),
+                          (s32 *)(0x0609CFE8 + 36));
+        } else
+            MEM8(0x0609D4C4) = 1;
+    }
+}
+
+/* the far hand's (the trail's other two corners) */
+ORIG(0x06098890) void x014_hand_far(u8 *it, s32 on, s32 n)
+{
+    s32 v[3];
+    s1st_15620();
+    x014_point_world(0, 0, 0, v);
+    s1st_15650();
+    if (!n) {
+        MEM32(it + 40) = v[0];
+        MEM32(it + 44) = v[1];
+        MEM32(it + 48) = v[2];
+    }
+    MEM32(0x0609CFE8 + 36) = MEM32(it + 40);
+    MEM32(0x0609CFE8 + 40) = MEM32(it + 44);
+    MEM32(0x0609CFE8 + 44) = MEM32(it + 48);
+    MEM32(0x0609CFE8 + 24) = v[0];
+    MEM32(0x0609CFE8 + 28) = v[1];
+    MEM32(0x0609CFE8 + 32) = v[2];
+    MEM32(it + 40) = v[0];
+    MEM32(it + 44) = v[1];
+    MEM32(it + 48) = v[2];
+    if (on) {
+        if (MEM8(0x0609D4C4)) {
+            MEM8(0x0609D4C4) = 0;
+            x014_beam_new(MEM32(it + 52), (s32 *)0x0609CFE8, (s32 *)(0x0609CFE8 + 12), (s32 *)(0x0609CFE8 + 24),
+                          (s32 *)(0x0609CFE8 + 36));
+        } else
+            MEM8(0x0609D4C4) = 1;
+    }
+}
+
+/* ---- the items: 146 records of 56 bytes at *0x0609A558 ({+0 number (0xFF free), +2, +4 polygon list, +8 next,
+ * +0xC position, +0x18 turn, +0x24 scale}) ------------------------------------------------------------------ */
+
+/* the items in use (the debug display's count) */
+ORIG(0x0609893C) s32 x014_items_used(void)
+{
+    u8 *p = (u8 *)MEM32(0x0609A558);
+    s32 n = 0, i;
+    for (i = 0; i <= 0x91; i++, p += 56)
+        if (p[0] != 0xFF)
+            n++;
+    return n;
+}
+
+/* a free item record, or 0 with "Empty PART Work" on the debug screen */
+ORIG(0x06098978) u8 *x014_item_alloc(void)
+{
+    u8 *p = (u8 *)MEM32(0x0609A558), *f = 0;
+    s32 i;
+    for (i = 0; i <= 0x91; i++, p += 56)
+        if (p[0] == 0xFF) {
+            f = p;
+            break;
+        }
+    if (!f)
+        s1st_debug_print(0x06098968, 10, 27);
+    return f;
+}
+
+/* an item set up: cleared, its polygon list and number, scale x 1 */
+ORIG(0x060989C4) void x014_item_init(u8 *it, u32 list, s32 k)
+{
+    u32 *w = (u32 *)it;
+    u32 i;
+    if (!it)
+        return;
+    for (i = 0; i <= 13; i++)
+        *w++ = 0;
+    MEM32(it + 36) = 0x10000;
+    MEM32(it + 4) = list;
+    it[0] = k;
+    MEM16(it + 2) = -1;
+}
+
+/* a new item */
+ORIG(0x060989F4) u8 *x014_item_new(u32 list, s32 k)
+{
+    u8 *it = x014_item_alloc();
+    x014_item_init(it, list, k);
+    return it;
+}
+
+/* an item added to a part (first on its list) */
+ORIG(0x06098A24) u8 *x014_item_add(u8 *p, u32 list, u32 k)
+{
+    u8 *it;
+    if (!p)
+        return 0;
+    it = x014_item_new(list, k);
+    MEM32(it + 8) = MEM32(p + 12);
+    MEM32(p + 12) = (u32)it;
+    return it;
+}
+
+/* an item record freed */
+ORIG(0x06098A4C) void x014_item_free(u8 *it)
+{
+    if (it)
+        it[0] = 0xFF;
+}
+
+/* a part's items freed */
+ORIG(0x06098A58) void x014_items_free(u8 *p)
+{
+    u32 it;
+    if (!p || !MEM32(p + 12))
+        return;
+    it = MEM32(p + 12);
+    do {
+        x014_item_free((u8 *)it);
+        it = MEM32(MEM32(p + 12) + 8);
+        MEM32(p + 12) = it;
+    } while (it);
+}
+
+/* all item records free */
+ORIG(0x06098A88) void x014_items_init(void)
+{
+    s32 i;
+    for (i = 0; i <= 0x91; i++)
+        MEM8(MEM32(0x0609A558) + i * 56) = 0xFF;
+}
+
+/* colour ramp k (the table at 0x0609A91C) */
+ORIG(0x06098AA8) u16 *x014_ramp_of(s32 k)
+{
+    return (u16 *)MEM32(0x0609A91C + k * 4);
+}
+
+/* export 31: colour ramp k set */
+ORIG(0x06098AB8) void x014_ramp_set(s32 k, u32 v)
+{
+    MEM32(0x0609A91C + k * 4) = v;
+}
+
+/* ---- model ids: below 0x2000 a pack entry (pack id / 16, entry id & 15), from 0x2000 a file of its own -------- */
+
+/* export 73: a unit's model: a character's by its id, class tier (X002 export 37) and X002 export 64 (0-3); a
+ * monster's 0x2000 + its kind's (x014_monster_model; 0 past the table), four of them on other models; -1 for none */
+ORIG(0x06098AC8) s32 x014_model_of_unit(s32 unit)
+{
+    s32 t, v, id;
+    if (unit == -1)
+        return -1;
+    if (!(unit & 0x80)) {
+        t = x002_tier(unit);
+        v = x002_export64(unit);
+        if (v > 3)
+            v = 0;
+        if (unit > 59)
+            unit = 0;
+        return unit * 16 + t * 4 + v;
+    }
+    id = x014_monster_model(s3_unit_record(unit)[120]);
+    if (id >= x014_monster_models())
+        id = 0;
+    id |= 0x2000;
+    if (id == 0x2070)
+        id = 0x2F4;
+    if (id == 0x2080)
+        id = 0x2A4;
+    if (id == 0x209C)
+        id = 0x384;
+    if (id == 0x20A7)
+        id = 0x324;
+    return id;
+}
+
+/* a model's pack (id / 16; -1 for a file of its own) */
+ORIG(0x06098B90) s32 x014_pack_of(s32 id)
+{
+    if (id > 0x1FFF)
+        return -1;
+    return id / 16;
+}
+
+/* export 81: a model's pose for the weapon item k (the table at 0x0609A9E0: {pack, item, pose}, 6 bytes each): 1
+ * for a file of its own, else the table's or (not there) 1 with a weapon, 0 without */
+ORIG(0x06098BB4) s32 x014_weapon_pose(s32 id, s32 k)
+{
+    s16 *e;
+    s32 pk, r = 0;
+    if (id == -1)
+        return 0;
+    if (id > 0x1FFF)
+        return 1;
+    pk = x014_pack_of(id);
+    if (k)
+        r = 1;
+    for (e = (s16 *)0x0609A9E0; e[0] != -1; e += 3)
+        if (e[0] == pk && e[1] == k)
+            return e[2];
+    return r;
+}
+
+/* export 86: a pack's record (12 bytes at 0x0609AA00: {file, entry size, entries' mask}; the first for -1,
+ * 0x80 on, or empty) */
+ORIG(0x06098C24) u32 *x014_pack(s32 n)
+{
+    u8 *e;
+    if (n == -1)
+        n = 0;
+    if (n & 0x80)
+        n = 0;
+    e = (u8 *)0x0609AA00 + n * 12;
+    if (!MEM32(e + 8))
+        e = (u8 *)0x0609AA00;
+    return (u32 *)e;
+}
+
+/* a model's entry in its pack: the entries present before it (0 when it isn't) */
+ORIG(0x06098C58) s32 x014_pack_entry(s32 id)
+{
+    u32 *pk = x014_pack(id / 16);
+    s32 k = id & 15, n = 0, i;
+    u32 b, mask;
+    if (!(pk[2] & s1st_shl(1, k)))
+        return 0;
+    mask = pk[2];
+    for (i = 0, b = 1; i < k; i++, b += b)
+        if (mask & b)
+            n++;
+    return n;
+}
+
+/* export 74: a model's file: its pack's, or its own (id - 0x1CAD); one of 10 bytes or less is 0x396 (-1 with debug flag
+ * 0x120) */
+ORIG(0x06098CC4) s32 x014_model_file(s32 id)
+{
+    s32 f;
+    if (id == -1)
+        return -1;
+    if (id <= 0x1FFF)
+        f = x014_pack(id / 16)[0];
+    else
+        f = id + (s32)0xFFFFE353;
+    if (x014_file_size(f) > 10)
+        return f;
+    if (x002_flag(0x120))
+        return -1;
+    return 0x396;
+}
+
+/* export 75 */
+ORIG(0x06098D34) s32 x014_const_3B0(void)
+{
+    return 0x3B0;
+}
+
+/* export 76: the monster models (files 0x353-0x424) */
+ORIG(0x06098D3C) s32 x014_monster_models(void)
+{
+    return 0x425 - 0x353;
+}
+
+/* a unit's attack animation of kind k (the table at 0x0609ACC4, 122 entries {unit (-1 any), k, animation}); else
+ * 0x60 when the model has it, else 0x30 */
+ORIG(0x06098D50) s32 x014_attack_anim(u8 *m, s32 k)
+{
+    u8 *e;
+    s32 r, i;
+    if (!m)
+        return -1;
+    r = x014_anim_find(m, 0x60) ? 0x60 : 0x30;
+    for (i = 0, e = (u8 *)0x0609ACC4; i <= 121; i++, e += 4)
+        if ((MEMS16(e) == -1 || MEMS16(e) == MEMS16(m + 68)) && e[2] == (u32)k)
+            return e[3];
+    return r;
+}
+
+/* a value for a model (its own id from 0x2000, else its unit) and a, b (99 any) from the table at 0x0609AEAC (5
+ * entries {key (-1 any), a, b, value}); 64 when none matches, -1 without a model */
+ORIG(0x06098DBC) s32 x014_model_param(u8 *m, s32 a, s32 b)
+{
+    u8 *e;
+    s32 key, i;
+    if (!m)
+        return -1;
+    key = MEMS16(m + 70) > 0x1FFF ? MEMS16(m + 70) : MEMS16(m + 68);
+    for (i = 0, e = (u8 *)0x0609AEAC; i <= 4; i++, e += 6)
+        if ((MEMS16(e) == -1 || MEMS16(e) == key) && e[2] == (u32)a && (e[3] == 99 || e[3] == (u32)b))
+            return MEMS16(e + 4);
+    return 64;
+}
+
+/* export 80: a target's miss kind: 1 for the characters listed at 0x0609AECA and the monsters at 0x0609AEFC, 2 for
+ * the models 0x203F, 0x2041 and 0x203B, else 0 */
+ORIG(0x06098E3C) s32 x014_miss_kind(s32 unit)
+{
+    s16 *e;
+    s32 id, r = 0;
+    if (unit == -1)
+        return 0;
+    if (!(unit & 0x80)) {
+        for (e = (s16 *)0x0609AECA; *e != -1; e++)
+            if (*e == unit)
+                return 1;
+        return 0;
+    }
+    id = x014_model_of_unit(unit);
+    for (e = (s16 *)0x0609AEFC; *e != -1; e++)
+        if ((s16)(*e | 0x2000) == id) {
+            r = 1;
+            break;
+        }
+    if (id == 0x203F)
+        r = 2;
+    if (id == 0x2041)
+        r = 2;
+    if (id == 0x203B)
+        r = 2;
+    return r;
+}
+
+/* a model's scale (by its own id from 0x2000, else its unit; the table at 0x0609AF64 {key, scale} to -1); 1 */
+ORIG(0x06098EE0) s32 x014_model_scale_of(u8 *m)
+{
+    s32 *e;
+    s32 key;
+    if (!m)
+        return 0x10000;
+    key = MEMS16(m + 70) > 0x1FFF ? MEMS16(m + 70) : MEMS16(m + 68);
+    for (e = (s32 *)0x0609AF64; e[0] != -1; e += 2)
+        if (e[0] == key)
+            return e[1];
+    return 0x10000;
+}
+
+/* export 78: a spell's or special's EFFECT.BIN slot: entry k of the 74 at 0x0609B0D0, or with 0x8000 of the 37
+ * at 0x0609B164 (k's low byte, wrapped) */
+ORIG(0x06098F28) s32 x014_effect_slot(s32 k)
+{
+    u32 b = (u8)k;
+    if (!(k & 0x8000))
+        return ((s16 *)0x0609B0D0)[b % 74];
+    return ((s16 *)0x0609B164)[b % 37];
+}
+
+/* export 79 */
+ORIG(0x06098F94) s32 x014_const_74(void)
+{
+    return 74;
+}
+
+/* export 85: a spell's or special's EFFECT.BIN slot is 38 */
+ORIG(0x06098F98) s32 x014_effect_slot_is38(s32 k)
+{
+    return x014_effect_slot(k) == 38;
+}
+
+/* the aura's polygons: a 7 x 12 band of quads on a 8 x 12 grid of points (list +8, attributes +0x10), lit from ring
+ * 2 on, ring 4's hidden */
+ORIG(0x06098FB4) void x014_aura_polys(u32 unused, u32 list)
+{
+    s32 j, i, n, base;
+    u8 *pl, *a;
+    for (j = 0, base = 0; j <= 6; j++, base += 12)
+        for (i = 0; i <= 11; i++) {
+            n = base + i;
+            pl = (u8 *)MEM32(list + 8) + n * 20;
+            MEM16(pl + 12) = base + i % 12;
+            MEM16(pl + 14) = base + (i + 1) % 12;
+            MEM16(pl + 16) = base + (i + 1) % 12 + 12;
+            MEM16(pl + 18) = base + i % 12 + 12;
+            a = (u8 *)MEM32(list + 16) + n * 12;
+            a[0] = 1;
+            if (j > 1)
+                a[1] = (a[1] & 0xFC) | 1;
+            if (i == 4)
+                a[1] = 127;
+        }
+}
+
+/* the aura's points for a model (8 rings of 12 into list's points, through its scale +0x1B4): each ring higher and
+ * wider, wavering with the frame counter */
+ORIG(0x0609909C) void x014_aura_points(u8 *m, u32 *list)
+{
+    s32 j, i, r, up, tri, fr, ang = 0, ph = 0, w = 0;
+    s32 y, x;
+    fr = MEM32(0x060214CC) >> 1;
+    s1st_15676();
+    s1st_156F0(0x10000, 0x10000, 0x8000);
+    s1st_156F0(MEM32(m + 0x1B4), MEM32(m + 0x1B8), MEM32(m + 0x1BC));
+    s1st_09ADC((s16)0xB000);
+    for (j = 0; j <= 7; j++, w += 0x3333) {
+        r = j * j * 0x1C28 + 0x3CCCC;
+        for (i = 0, ang = 0; i <= 11; i++, ang += 0x2AAA) {
+            tri = i > 5 ? 11 - i : i;
+            y = j * 0x1E666 + s1st_mulfx(w + 0x8000, s1st_sin((s16)ang));
+            if (j)
+                y += s1st_mulfx(0xB333, s1st_057E0((s16)(fr * 0x444 + tri * 0x5555)));
+            x = s1st_mulfx(w, s1st_057E0((s16)(fr * 0xAAA + tri * 0xAAAA + ph)));
+            s1st_09BCC(r + x, y, 0, (s32 *)(list[0] + (j * 12 + i) * 12));
+            s1st_09ADC(0x1555);
+        }
+        ph += 0x2000;
+    }
+    s1st_15650();
+}
+
+/* the second aura's polygons: a 7 x 32 band of quads on a 8 x 32 grid of points, all lit by the model's light */
+ORIG(0x06099218) void x014_aura2_polys(u32 unused, u32 list)
+{
+    s32 j, i, n, base;
+    u8 *pl, *a;
+    for (j = 0, base = 0; j <= 6; j++, base += 32)
+        for (i = 0; i <= 31; i++) {
+            n = base + i;
+            pl = (u8 *)MEM32(list + 8) + n * 20;
+            MEM16(pl + 12) = base + i % 32;
+            MEM16(pl + 14) = base + (i + 1) % 32;
+            MEM16(pl + 16) = base + (i + 1) % 32 + 32;
+            MEM16(pl + 18) = base + i % 32 + 32;
+            a = (u8 *)MEM32(list + 16) + n * 12;
+            a[0] = 1;
+            a[1] = (a[1] & 0xFC) | 2;
+        }
+}
+
+/* the second aura's points (8 rings of 32), as x014_aura_points with its own spacing */
+ORIG(0x060992E4) void x014_aura2_points(u8 *m, u32 *list)
+{
+    s32 j, i, r, tri, fr, ang, ph = 0, w = 0, base = 0;
+    s32 y, x;
+    fr = MEM32(0x060214CC) >> 1;
+    s1st_15676();
+    s1st_156F0(0x10000, 0x10000, 0x8000);
+    s1st_156F0(MEM32(m + 0x1B4), MEM32(m + 0x1B8), MEM32(m + 0x1BC));
+    s1st_09ADC((s16)0xB000);
+    for (j = 0; j <= 7; j++, w += 0x3333) {
+        r = j * j * 0x147A + 0x70000;
+        for (i = 0, ang = 0; i <= 31; i++, ang += 0x1000) {
+            tri = i > 15 ? 31 - i : i;
+            y = j * 0x2B333 + s1st_mulfx(w + 0x8000, s1st_sin((s16)ang));
+            if (j)
+                y += s1st_mulfx(0xB333, s1st_057E0((s16)(fr * 0x444 + (tri << 13))));
+            x = s1st_mulfx(w, s1st_057E0((s16)(fr * 0xAAA + (tri << 14) + ph)));
+            s1st_09BCC(r + x, y, 0, (s32 *)(list[0] + (base + i) * 12));
+            s1st_09ADC(0x800);
+        }
+        base += 32;
+        ph += 0x2000;
+    }
+    s1st_15650();
+}
+
+/* a polygon list's normals from each polygon's first three points */
+ORIG(0x06099464) void x014_list_normals(u32 *list)
+{
+    u32 pts = list[0], i;
+    u8 *pl = (u8 *)list[2];
+    for (i = 0; i < list[3]; i++, pl += 20)
+        s1st_0CD64(pts + MEM16(pl + 12) * 12, pts + MEM16(pl + 14) * 12, pts + MEM16(pl + 16) * 12, (u32)pl);
+}
+
+/* a polygon list's point normals (16-bit, 6 bytes each into +0x14): each the sum of its polygons' normals made unit
+ * length, / 16 */
+ORIG(0x060994E4) void x014_list_point_normals(u32 *list)
+{
+    s32 sx, sy, sz, len, xx, yy;
+    u32 k, i;
+    u8 *pl;
+    s16 *o = (s16 *)list[5];
+    for (k = 0; k < list[1]; o += 3) {
+        sx = 0;
+        sy = 0;
+        sz = 0;
+        for (i = 0, pl = (u8 *)list[2]; i < list[3]; i++, pl += 20)
+            if (MEM16(pl + 12) == k || MEM16(pl + 14) == k || MEM16(pl + 16) == k || MEM16(pl + 18) == k) {
+                sx += MEM32(pl);
+                sy += MEM32(pl + 4);
+                sz += MEM32(pl + 8);
+            }
+        xx = s1st_mulfx(sx, sx);
+        yy = s1st_mulfx(sy, sy);
+        len = s1st_sqrtfx(xx + yy + s1st_mulfx(sz, sz));
+        k++;
+        o[0] = s1st_divfx(len, sx) >> 4;
+        o[1] = s1st_divfx(len, sy) >> 4;
+        o[2] = s1st_divfx(len, sz) >> 4;
+    }
+}
+
+/* an item's callback: a placed item (48) made 0x81, its scale moved into *0x0609D018 and made 1 */
+ORIG(0x060995F4) void x014_aura_item_cb(u8 *it)
+{
+    if (it[0] != 48)
+        return;
+    it[0] = 0x81;
+    MEM32(MEM32(0x0609D018)) = MEM32(it + 40);
+    MEM32(MEM32(0x0609D018) + 4) = MEM32(it + 44);
+    MEM32(MEM32(0x0609D018) + 8) = MEM32(it + 48);
+    MEM32(it + 40) = 0x10000;
+    MEM32(it + 44) = 0x10000;
+    MEM32(it + 48) = 0x10000;
+}
+
+/* a ghostly model's aura set up (+0x10A 1 or 2; its variant 1's polygon list): its placed item's scale kept in
+ * +0x1B4, the band's polygons built, the normals due (+0x10E) */
+ORIG(0x06099628) void x014_aura_init(u8 *m)
+{
+    u32 l;
+    if (!m)
+        return;
+    l = ((u32 *)*(u32 *)MEM32(m))[1];
+    if (l == 0xFFFFFFFF)
+        return;
+    MEM32(0x0609D018) = (u32)(m + 0x1B4);
+    x014_model_items(m, 0x060995F4);
+    if ((s8)m[0x10A] == 1)
+        x014_aura_polys((u32)m, l);
+    else if ((s8)m[0x10A] == 2)
+        x014_aura2_polys((u32)m, l);
+    m[0x10E] = 1;
+}
+
+/* a ghostly model's aura's frame: its points moved, the normals made the first time */
+ORIG(0x06099698) void x014_aura_step(u8 *m)
+{
+    u32 l;
+    if (!m)
+        return;
+    l = ((u32 *)*(u32 *)MEM32(m))[1];
+    if (l == 0xFFFFFFFF)
+        return;
+    if ((s8)m[0x10A] == 1)
+        x014_aura_points(m, (u32 *)l);
+    else if ((s8)m[0x10A] == 2)
+        x014_aura2_points(m, (u32 *)l);
+    if (m[0x10E]) {
+        m[0x10E] = 0;
+        x014_list_normals((u32 *)l);
+        x014_list_point_normals((u32 *)l);
+    }
+}
+
+/* a quaternion's length squared (16.16), the divider started on 2 / it (its quotient read at 0xFFFFFF14 after), the
+ * matrix's translation cleared */
+ORIG(0x06099708) s32 x014_quat_len2(s32 *q, s32 *mtx)
+{
+    s32 n = (s32)(((long long)q[0] * q[0] + (long long)q[1] * q[1] + (long long)q[2] * q[2] +
+                   (long long)q[3] * q[3]) >> 16);
+    MEM32(0xFFFFFF10) = 2;
+    MEM32(0xFFFFFF00) = n;
+    MEM32(0xFFFFFF14) = 0;
+    mtx[9] = 0;
+    mtx[10] = 0;
+    mtx[11] = 0;
+    return n;
+}
+
+/* export 87: the fit's points cleared */
+ORIG(0x06099734) void x014_fit_clear(void)
+{
+    MEM32(0x0609D09C) = 0;
+}
+
+/* export 88: a point and its radius added to the fit (8 at most: 0x0609D01C, 0x0609D07C) */
+ORIG(0x06099740) void x014_fit_add(s32 *v, s32 r)
+{
+    s32 n = MEM32(0x0609D09C);
+    if (n > 7)
+        return;
+    MEM32(0x0609D01C + n * 12) = v[0];
+    MEM32(0x0609D01C + n * 12 + 4) = v[1];
+    MEM32(0x0609D01C + n * 12 + 8) = v[2];
+    MEM32(0x0609D07C + n * 4) = r;
+    MEM32(0x0609D09C) = n + 1;
+}
+
+/* export 89: the fit's view angles (x, y) */
+ORIG(0x06099784) void x014_fit_angles(s32 x, s32 y)
+{
+    MEM16(0x0609D0A0) = x;
+    MEM16(0x0609D0A2) = y;
+}
+
+/* export 90: the camera fitted round the fit's points for its view angles: each screen edge's angle (half-widths
+ * 140 and 64 at the focal length *0x060FFC68), the points' extents against them, the camera where all show and its
+ * distance from the nearest; its position into 0x0609D4E0 and its target (a quarter focal length further) into
+ * 0x0609D4D0, from back back */
+ORIG(0x0609979C) void x014_cam_fit(s32 back)
+{
+    s32 v[3];
+    s32 f = MEM32(0x060FFC68), half, a0, a1, a2, a3, c, d, k, i, r;
+    s32 xmin, xmax, ymin, ymax, zmin, px, py, pz1, pz2, z, t0, t1, t2, tx0, tx1, ty0, ty1, cx, cy;
+    ymin = 0x75300000;
+    xmin = ymin;
+    ymax = 0x8AD00000;
+    xmax = ymax;
+    half = s1st_div(f, s1st_shl(1, MEM8(0x060FFCAC)));
+    a0 = (s16)s1st_atan(f, 0x8C0000);
+    a1 = (s16)s1st_atan(f, 0xFF740000);
+    a2 = (s16)s1st_atan(f, 0x400000);
+    a3 = (s16)s1st_atan(f, 0xFFC00000);
+    s1st_15676();
+    s1st_09ADC(a0);
+    s1st_09A64((s16)-MEMS16(0x0609D0A0));
+    s1st_09ADC((s16)-MEMS16(0x0609D0A2));
+    for (i = 0; i < MEMS32(0x0609D09C); i++) {
+        s1st_13224(0x0609D01C + i * 12, v);
+        if (v[0] - MEMS32(0x0609D07C + i * 4) < xmin)
+            xmin = v[0] - MEMS32(0x0609D07C + i * 4);
+    }
+    s1st_15650();
+    s1st_15676();
+    s1st_09ADC(a1);
+    s1st_09A64((s16)-MEMS16(0x0609D0A0));
+    s1st_09ADC((s16)-MEMS16(0x0609D0A2));
+    for (i = 0; i < MEMS32(0x0609D09C); i++) {
+        s1st_13224(0x0609D01C + i * 12, v);
+        if (v[0] + MEMS32(0x0609D07C + i * 4) > xmax)
+            xmax = v[0] + MEMS32(0x0609D07C + i * 4);
+    }
+    s1st_15650();
+    s1st_15676();
+    s1st_09A64((s16)(-a2 - MEMS16(0x0609D0A0)));
+    s1st_09ADC((s16)-MEMS16(0x0609D0A2));
+    for (i = 0; i < MEMS32(0x0609D09C); i++) {
+        s1st_13224(0x0609D01C + i * 12, v);
+        if (v[1] - MEMS32(0x0609D07C + i * 4) < ymin)
+            ymin = v[1] - MEMS32(0x0609D07C + i * 4);
+    }
+    s1st_15650();
+    s1st_15676();
+    s1st_09A64((s16)(-a3 - MEMS16(0x0609D0A0)));
+    s1st_09ADC((s16)-MEMS16(0x0609D0A2));
+    for (i = 0; i < MEMS32(0x0609D09C); i++) {
+        s1st_13224(0x0609D01C + i * 12, v);
+        if (v[1] + MEMS32(0x0609D07C + i * 4) > ymax)
+            ymax = v[1] + MEMS32(0x0609D07C + i * 4);
+    }
+    s1st_15650();
+    c = (s16)(a0 - a1 - 0x4000);
+    k = -s1st_divfx(s1st_sin(c), xmin);
+    px = s1st_mulfx(s1st_057E0(a1), k);
+    pz1 = s1st_mulfx(s1st_sin(a1), k);
+    k = s1st_divfx(s1st_sin(c), xmax);
+    px += s1st_mulfx(s1st_057E0(a0), k);
+    pz1 += s1st_mulfx(s1st_sin(a0), k);
+    d = (s16)(a2 - a3 - 0x4000);
+    k = -s1st_divfx(s1st_sin(d), ymin);
+    py = s1st_mulfx(s1st_057E0(a3), k);
+    pz2 = s1st_mulfx(s1st_sin(a3), k);
+    k = s1st_divfx(s1st_sin((s16)-d), ymax);
+    py += s1st_mulfx(s1st_057E0(a2), k);
+    pz2 += s1st_mulfx(s1st_sin(a2), k);
+    s1st_15676();
+    z = pz1 >= pz2 ? pz1 : pz2;
+    s1st_055BC(-px, -py, z);
+    s1st_09A64((s16)-MEMS16(0x0609D0A0));
+    s1st_09ADC((s16)-MEMS16(0x0609D0A2));
+    ymin = 0x75300000;
+    xmin = ymin;
+    ymax = 0x8AD00000;
+    xmax = ymax;
+    zmin = half;
+    for (i = 0; i < MEMS32(0x0609D09C); i++) {
+        s1st_13224(0x0609D01C + i * 12, v);
+        r = MEMS32(0x0609D07C + i * 4);
+        if (v[2] - r < zmin)
+            zmin = v[2] - r;
+        if (v[0] - r < xmin)
+            xmin = v[0] - r;
+        if (v[0] + r > xmax)
+            xmax = v[0] + r;
+        if (v[1] - r < ymin)
+            ymin = v[1] - r;
+        if (v[1] + r > ymax)
+            ymax = v[1] + r;
+    }
+    s1st_15650();
+    t0 = s1st_div(f, s1st_shl(1, MEM8(0x060FFCAC))) - zmin;
+    k = s1st_tan(a0);
+    t0 += z;
+    t1 = t0 - pz1;
+    tx0 = s1st_mulfx(t1, k);
+    tx1 = s1st_mulfx(t1, s1st_tan(a1));
+    k = s1st_tan(a2);
+    t2 = t0 - pz2;
+    ty0 = s1st_mulfx(t2, k);
+    ty1 = s1st_mulfx(t2, s1st_tan(a3));
+    cx = (xmax + xmin) / 2;
+    cy = (ymax + ymin) / 2;
+    if (cx < tx1)
+        cx = tx1;
+    if (cx > tx0)
+        cx = tx0;
+    if (cy < ty1)
+        cy = ty1;
+    if (cy > ty0)
+        cy = ty0;
+    py += cy;
+    px += cx;
+    s1st_15676();
+    s1st_09ADC(MEMS16(0x0609D0A2));
+    s1st_09A64(MEMS16(0x0609D0A0));
+    z = back - t0;
+    s1st_09BCC(px, py, z, (s32 *)0x0609D4E0);
+    s1st_09BCC(px, py, z + f / 4, (s32 *)0x0609D4D0);
+    s1st_15650();
+}
+
+static inline __attribute__((always_inline)) u32 bit_get(u32 *buf, u32 **p)
+{
+    u32 b = *buf >> 31, w;
+    *buf <<= 1;
+    if (b && !*buf) {
+        w = *(*p)++;
+        b = w >> 31;
+        *buf = (w << 1) | 1;
+    }
+    return b;
+}
+
+/* an animation unpacked (src: {samples, the bit stream's offset}, then 16-bit raw values): two channels taking turns,
+ * each sample a raw value, or after a value below 0x249 a code from the bit stream (ones, each adding 3 bits and 8 x
+ * the base + 1, a zero, the bits); zigzag-decoded and added to the channel's prediction (2 x its last less the one
+ * before), 16 bits each into dst */
+ORIG(0x06099D24) void x014_anim_unpack(u32 src, u32 dst)
+{
+    u32 *s = (u32 *)src, *bits;
+    u16 *raw, *d = (u16 *)dst;
+    u32 n, buf = 0x80000000, a = 0, h = 0, m = 0, m2 = 0, mn, v, t, base;
+    s32 k;
+    n = *s++;
+    raw = (u16 *)(s + 1);
+    bits = (u32 *)((u8 *)s + *s);
+    if (!n)
+        return;
+    do {
+        if (!m)
+            v = *raw++;
+        else {
+            base = 0;
+            k = 0;
+            while (bit_get(&buf, &bits)) {
+                base = base * 8 + 1;
+                k += 3;
+            }
+            v = 0;
+            for (; k; k--)
+                v = v * 2 + bit_get(&buf, &bits);
+            v += base;
+        }
+        mn = (s32)v < 0x249;
+        v = ((s32)v >> 1) ^ -(v & 1);
+        v += a;
+        *d++ = v;
+        t = v * 2 - h;
+        h = (v << 16) | (h >> 16);
+        a = (t << 16) | (a >> 16);
+        m = m2;
+        m2 = mn;
+    } while (--n);
+}
+
+/* a monster kind's model (pairs at 0x0609CED0 to 0xFF; the kind itself when not there) */
+ORIG(0x06099DE0) s32 x014_monster_model(s32 kind)
+{
+    u8 *p = (u8 *)0x0609CED0;
+    u32 k, mdl;
+    for (;;) {
+        k = *p++;
+        mdl = *p++;
+        if (k == 0xFF)
+            return kind;
+        if (k == (u32)kind)
+            return mdl;
+    }
+}
+
+/* a string copied; dst */
+ORIG(0x06099E04) u8 *x014_strcpy(u8 *dst, const u8 *src)
+{
+    u8 *d = dst, c;
+    do {
+        c = *src++;
+        *d++ = c;
+    } while (c);
+    return dst;
+}
+
+/* export 91: nothing */
+ORIG(0x06099798) void x014_export91(void)
+{
 }

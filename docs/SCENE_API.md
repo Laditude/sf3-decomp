@@ -1200,6 +1200,109 @@ field: 8-12, 15), X022 and 70 scene files (13), shops, churches, the HQ and X035
 | 17 | 06068B00 | menu_open | `int menu_open(Menu *m)` | As X011's | code (decomp) | X023, X024, X026, X035 |
 | 18 | 06069EF0 | command_menu | `int command_menu(void)` | X011's map menu with messages 0x42-0x45 | code (decomp) | — |
 
+#### 4.6 X014, the combat scenes (0x06088000, file 0x1D0; X017, X018, X032, X035 share the address)
+
+All of X014's slots, from the decomp (`decomp/s3/x014.c`, 28 Oct 2026; behaviour in ENGINE_NOTES "Combat scenes,
+X014"). Slots 0-91 and 133 are exports (`mov.l @(8,pc),r0; jmp @r0`), 92-132 data words. X007 calls 33 (the
+scene) and, ahead of it, 38, 60, 73, 74 and 77; the rest are X014's own and the effect sections' (EFFECT.BIN code at
+0x06048D00 calls back into the slots). A Model is a side's 448-byte record (*0x06099E3C, *0x06099E40).
+
+| slot | X014 target | name | C prototype | meaning | conf | example |
+|---|---|---|---|---|---|---|
+| 0 | 06094854 | preload | `int preload(int model)` | A model file queued (an entry of its pack up to 0x1FFF, else its own file). Returns the queue's result, -1 for none | code (decomp) | X007 |
+| 1 | 060953AC | anim_preload | `void anim_preload(Model *m, int id)` | The model's loadable animations before id read into its buffer now | code (decomp) | — |
+| 2 | 06095424 | anim_load | `void anim_load(Model *m, int id)` | A loadable animation queued (0x060A0000, unpacked by the scene's task) | code (decomp) | — |
+| 3 | 06098288 | model_free | `void model_free(Model *m)` | The model's effects ended, its parts freed | code (decomp) | X014 |
+| 4 | 060940C8 | model_pos | `void model_pos(Model *m, int x, int y, int z)` | Position (+0x20) | code (decomp) | — |
+| 5 | 060940E8 | model_turn | `void model_turn(Model *m, int x, int y, int z)` | Rotation, 16-bit angles (+0x38) | code (decomp) | — |
+| 6 | 060940D8 | model_scale | `void model_scale(Model *m, int x, int y, int z)` | Scale (+0x2C) | code (decomp) | — |
+| 7 | 060982E8 | model_parts | `void model_parts(Model *m, void (*fn)(Part *))` | fn on every part | code (decomp) | — |
+| 8 | 0609834C | model_items | `void model_items(Model *m, void (*fn)(Item *))` | fn on every part's items | code (decomp) | — |
+| 9 | 06098410 | model_items_placed | `void model_items_placed(Model *m, void (*fn)(Item *))` | The same with each part's placement on the matrix (the model's too) | code (decomp) | — |
+| 10 | 06098448 | model_items_local | `void model_items_local(Model *m, void (*fn)(Item *))` | The same without the model's own placement | code (decomp) | — |
+| 11 | 06095C40 | model_render | `void model_render(Model *m, Vec *light)` | The model drawn under light (colour table, parts, shadow, landing dust, glow ribbons) | code (decomp) | — |
+| 12 | 06096134 | model_light | `void model_light(Model *m, int k)` | Its parts' light table k (-1: its own, +0x118) | code (decomp) | — |
+| 13 | 06096200 | model_attr | `void model_attr(Model *m, const Attr *a)` | Every polygon given the attributes a (a colour 0x7FFF kept) | code (decomp) | — |
+| 14 | 06096310 | model_textures | `void model_textures(Model *m)` | Textured polygons moved to the model's texture slots | code (decomp) | — |
+| 15 | 060968EC | model_anim | `void model_anim(Model *m)` | The animation's frame (events, ends, holds) | code (decomp) | X014 |
+| 16 | 06096C3C | anim_wait | `void anim_wait(Model *m)` | Frames waited while it plays (120 at most) | code (decomp) | — |
+| 17 | 06096E6C | anim_start | `void anim_start(Model *m, int id)` | Animation id from its first frame | code (decomp) | — |
+| 18 | 06096FB8 | anim_play | `void anim_play(Model *m, int id)` | The same, a loadable one loaded first | code (decomp) | — |
+| 19 | 06097490 | anim_seek | `void anim_seek(Model *m, int id, int frame)` | Animation id from frame | code (decomp) | — |
+| 20 | 060975C8 | anim_speed | `void anim_speed(Model *m, int v)` | Speed, 16.16 (not below 0) | code (decomp) | — |
+| 21 | 060975DC | anim_dir | `void anim_dir(Model *m, int d)` | Direction 1 or -1 | code (decomp) | — |
+| 22 | 0609566C | model_move | `void model_move(void *src, void *dst)` | Model data moved (0x800 bytes), its addresses with it | code (decomp) | — |
+| 23 | 0609572C | model_rebase | `void model_rebase(Model *m, void *base)` | Its data said to be at base (the parts' lists moved by the difference x 24) | code (decomp) | — |
+| 24 | 060963B8 | anim_find | `AnimEntry *anim_find(Model *m, int id)` | An animation's entry, 0 for none | code (decomp) | — |
+| 25 | 060963A0 | anim_first | `int anim_first(AnimEntry *e)` | Its first frame in the tracks | code (decomp) | — |
+| 26 | 06093BB4 | model_mid | `void model_mid(Model *m, Vec *out)` | Its point 1, else 9 | code (decomp) | — |
+| 27 | 06093A60 | model_pt | `void model_pt(Model *m, int k, Vec *out)` | Point k (9, 1, 32, 16, 17, 48 as last drawn) | code (decomp) | — |
+| 28 | 060939AC | model_point | `void model_point(Model *m, int k, Vec *out)` | Point k searched in the parts | code (decomp) | — |
+| 29 | 06094080 | model_centre | `void model_centre(Model *m, Vec *out)` | Point 1 (else 9) as placed | code (decomp) | — |
+| 30 | 06098AA8 | ramp_of | `u16 *ramp_of(int k)` | Colour ramp k (0x0609A91C) | code (decomp) | — |
+| 31 | 06098AB8 | ramp_set | `void ramp_set(int k, u16 *r)` | Colour ramp k set | code (decomp) | — |
+| 32 | 06095950 | part_draw | `void part_draw(Part *p)` | A part tree drawn (the model *0x0609CFCC) | code (decomp) | — |
+| 33 | 06089A4C | scene | `void scene(int unit0, int unit1, int a, int b)` | The combat scene (ENGINE_NOTES "Combat scenes, X014") | code (decomp) | X007 0x0605A9AC |
+| 34 | 060892C8 | place | `void place(int a, int b)` | The sides' models placed | code (decomp) | — |
+| 35 | 060896BC | effect_load | `int effect_load(int id)` | A spell's or special's EFFECT.BIN section loaded to 0x06048D00 | code (decomp) | — |
+| 36 | 060896F4 | side_new | `void side_new(int side, int unit, int model, int pose, int d)` | A side's model loaded | code (decomp) | — |
+| 37 | 06089758 | side_free | `void side_free(int side)` | A side's model freed | code (decomp) | — |
+| 38 | 0608F48C | stage_queue | `void stage_queue(int a, int b)` | The stages' files queued | code (decomp) | X007 |
+| 39 | 0608F4C0 | stages_load | `void stages_load(int a, int b)` | The stages loaded | code (decomp) | — |
+| 40 | 0608F1A8 | set_D2B8 | `void set_D2B8(int v)` | The scenery's colour ramp number | code (decomp) | — |
+| 41 | 06095760 | quat_matrix | `void quat_matrix(const int *q, int *m)` | A quaternion as a 3 x 4 matrix | code (decomp) | — |
+| 42 | 0608BC94 | effect_done | `void effect_done(void)` | The effect section ended | code (decomp) | — |
+| 43 | 06094660 | file_size | `int file_size(int file)` | A file's size in bytes (0 for -1) | code (decomp) | — |
+| 44 | 0609412C | part_count | `int part_count(Model *m, int k)` | Its parts numbered k | code (decomp) | — |
+| 45 | 0608DCD8 | cam_angle | `int cam_angle(int mode, int a)` | A camera angle | code (decomp) | — |
+| 46 | 0609768C | event_frame | `int event_frame(Model *m, int id, int kind, int n)` | Event n of kind in animation id: its frame | code (decomp) | — |
+| 47 | 0609776C | event_count | `int event_count(Model *m, int id, int kind)` | Events of kind | code (decomp) | — |
+| 48 | 060977E8 | hit_count | `int hit_count(Model *m, int id)` | Hits (events of kind 6) | code (decomp) | — |
+| 49 | 0608A540 | hit_flash | `void hit_flash(int side, int a, int b, int c)` | A hit's colour flash | code (decomp) | — |
+| 50 | 0608A6C0 | flash_end | `void flash_end(int n, int stop)` | The flash ended | code (decomp) | — |
+| 51 | 0608A710 | flash_on | `int flash_on(void)` | A flash running | code (decomp) | — |
+| 52 | 0608A8D4 | zoom_to | `void zoom_to(int to, int rate)` | The zoom moved | code (decomp) | — |
+| 53 | 0608DEFC | cam_path | `void cam_path(int c, void (*fn)(void))` | A camera path | code (decomp) | — |
+| 54 | 0608DB30 | cam_point | `int cam_point(Model *m, Vec *out, int mode)` | A camera point on a model | code (decomp) | — |
+| 55 | 06092A44 | streak_new | `void *streak_new(const Vec *a, const Vec *b, int colour, int delay)` | A streak effect from a to b | code (decomp) | — |
+| 56 | 06089908 | anim_pick | `int anim_pick(Model *m, int anim, int arg)` | An action's animation | code (decomp) | — |
+| 57 | 0609851C | fx_attach | `Fx *fx_attach(Model *m, void (*step)(Fx *, Model *))` | A per-frame effect on a model (32 records, "PC_FUNC"); the running one when it has it | code (decomp) | — |
+| 58 | 0609855C | fx_end | `void fx_end(Fx *f)` | An effect ended | code (decomp) | — |
+| 59 | 06098568 | fx_end_all | `void fx_end_all(Model *m, void (*step)(Fx *, Model *))` | A model's effects with that step (0: all) ended | code (decomp) | — |
+| 60 | 06090468 | stage_of | `Scenery *stage_of(int map)` | A map's scenery record (0x06099EDC) | code (decomp) | X007 |
+| 61 | 06090464 | const_2D | `int const_2D(void)` | Returns 0x2D | code (decomp) | — |
+| 62 | 0609050C | backdrop_entry | `int backdrop_entry(int map)` | Its BTLENKEI.DAT entry | code (decomp) | — |
+| 63 | 06090524 | backdrop_queue | `int backdrop_queue(int n)` | BTLENKEI.DAT entry n queued | code (decomp) | — |
+| 64 | 06090550 | backdrop_load | `void backdrop_load(void)` | The backdrop unpacked into VDP2 RAM | code (decomp) | — |
+| 65 | 06090788 | backdrop_layer | `void backdrop_layer(void)` | Its layer set up | code (decomp) | — |
+| 66 | 06088C88 | debug_level | `void debug_level(int n)` | The debug display's level | code (decomp) | — |
+| 67 | 0608AB70 | fade | `void fade(int n)` | Colour fade | code (decomp) | — |
+| 68 | 0608A9FC | fade_back | `void fade_back(int n)` | Fade back | code (decomp) | — |
+| 69 | 060901BC | scenery_init | `void scenery_init(int map)` | The scenery's colours, light and sky | code (decomp) | — |
+| 70 | 0609155C | quad_draw | `void quad_draw(const Vec q[4], void *sprite)` | A quad drawn with a sprite record | code (decomp) | — |
+| 71 | 0609160C | billboard | `void billboard(const Vec *p, void *sprite, int angle, int w, int h)` | A camera-facing quad | code (decomp) | — |
+| 72 | 06091794 | spreff_new | `void *spreff_new(void (*step)(void *))` | A sprite effect (170 records, "SPREFF") | code (decomp) | — |
+| 73 | 06098AC8 | model_of_unit | `int model_of_unit(int unit)` | A unit's model: a character's id x 16 + tier x 4 + X002 export 64; a monster's 0x2000 + kind's (0x06099DE0), four swapped for files | code (decomp) | X007 |
+| 74 | 06098CC4 | model_file | `int model_file(int model)` | A model's file (0x396 for a missing one; -1 with debug flag 0x120) | code (decomp) | X007 |
+| 75 | 06098D34 | const_3B0 | `int const_3B0(void)` | Returns 0x3B0 | code (decomp) | — |
+| 76 | 06098D3C | monster_models | `int monster_models(void)` | Returns 0xD2 | code (decomp) | — |
+| 77 | 060904AC | stage_file | `int stage_file(int map, int k)` | A side's stage file (0x2BB for a dummy) | code (decomp) | X007 |
+| 78 | 06098F28 | effect_slot | `int effect_slot(int id)` | A spell's or special's EFFECT.BIN slot (ENGINE_NOTES) | code (decomp) | — |
+| 79 | 06098F94 | const_74 | `int const_74(void)` | Returns 74 | code (decomp) | — |
+| 80 | 06098E3C | miss_kind | `int miss_kind(int unit)` | A target's miss kind (0, 1 dust, 2 spray) | code (decomp) | — |
+| 81 | 06098BB4 | weapon_pose | `int weapon_pose(int model, int item)` | A model's pose for a weapon (table 0x0609A9E0) | code (decomp) | — |
+| 82 | 0608B108 | effect_run | `int effect_run(void)` | The effect section's entry | code (decomp) | — |
+| 83 | 0608B128 | effect_end | `void effect_end(void)` | Its clean-up | code (decomp) | — |
+| 84 | 0608F160 | stages_flag | `void stages_flag(void)` | The stages' flag | code (decomp) | — |
+| 85 | 06098F98 | effect_slot_is38 | `int effect_slot_is38(int id)` | Slot 38 | code (decomp) | — |
+| 86 | 06098C24 | pack | `const Pack *pack(int n)` | A model pack's record {file, entry size, entries' mask} | code (decomp) | — |
+| 87 | 06099734 | fit_clear | `void fit_clear(void)` | The camera fit's points cleared | code (decomp) | — |
+| 88 | 06099740 | fit_add | `void fit_add(const Vec *p, int r)` | A point and radius added (8 at most) | code (decomp) | — |
+| 89 | 06099784 | fit_angles | `void fit_angles(int x, int y)` | Its view angles | code (decomp) | — |
+| 90 | 0609979C | cam_fit | `void cam_fit(int back)` | The camera fitted round the points: position 0x0609D4E0, target 0x0609D4D0 | code (decomp) | — |
+| 91 | 06099798 | nothing | `void nothing(void)` | — | code (decomp) | — |
+| 133 | 06091FAC | ember_new | `void *ember_new(const Vec *p)` | An ember sprite effect at p | code (decomp) | — |
+
 ### 5. Notes for the SDK
 
 - Spawning an NPC: `o = obj_create(0x1000|sprite, x, y, z); obj_set_anim(o, 1); o->angle = a;
