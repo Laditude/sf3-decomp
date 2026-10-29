@@ -2866,6 +2866,47 @@ in SCENE_API "4. X008".
   it); the list page ignores its first argument; the debug wall line leaves the VDP1 line command's points C and D as
   the stack holds them.
 
+## Objects, sprites and the camera, X005 (code, from the decomp, 29 Oct 2026; `decomp/s3/x005.c`)
+
+All 130 of S3's X005 functions (0x0603C900, file 0x1C8, 20,292 bytes; resident in the field and in battle) are in
+`decomp/s3/x005.c`: the 79 the disassembler finds, the 39 field accessors of the script ops 21-23 (table
+0x06041780) and 12 others it doesn't (0x0603D174, 0x0603D238, 0x0603D2F0, 0x0603D4A4, 0x0603E228, 0x0603E280,
+0x0603F0B8, 0x0603F720, 0x0603F93C, 0x0603F97C, 0x0603FAE4, 0x06040B90). Exports and ops in SCENE_API "1. X005"
+and "2.".
+
+- **Sprites**: instances of 0x44 bytes (0x0603CB08 makes one, 0x0603CC10 frees it; 0x0603CCCC runs its animation
+  script (frames, waits, sounds, jumps) and draws it: the facing mode picks the frame from the angle to the camera
+  (2, 8 or 64 ways, mirrored on the left), a changed frame is uploaded, decompressed, at most 10 a frame); a shadow
+  texture laid out at init (handle 0x27E, from 0x060414DC). The directory: 64 slots (0x060429E0) and 1,024 ids mapped
+  to them (0x06042AF0, 63 none). A sheet's entries (24 bytes) register their id in a free slot (export 8; a
+  character's entry, id up to 59, only for its class tier now, X002 export 37) with their two pointer lists moved by
+  the sheet's address once. A sheet copied into VRAM (0x0603D2F0, "TEXTURE SLOT OVER" / "TEXTURE AREA OVER" on the
+  debug screen when full) and unloaded (0x0603D4A4: a BUGS_AND_FIXES candidate, only the first entry's slot freed).
+- **Objects** (80 x 0x74 at 0x060FA000): free when +0 (the script) is 0; export 12 zeroes all 116 bytes (also at
+  address 0 for a null object). The kind (+0x5C low nibble) picks the drawing (the task 0x0603DEFC, priority 0x100;
+  flag 0x10F off): 1 a sprite with its shadow unless bit 6 (a square of its radius at its ground height +0x50, turned
+  with the camera's yaw), 2 a model (+0x58), 4 and 7 X006 export 31, 5 its own function, 8 X006 export 32; bit 7 a
+  ground quad first (0x0603D664, the height map's four corners); flag 0x13C draws under the object's own matrix
+  (+0x54). The colours at 0x25C0BCC0 cycle each frame (0x0603E13C).
+- **The script VM** (task 0x0603E2C8, priority 0x10A): each object in use runs its callback (+0x70), then its
+  script's ops until one yields (unless +0x63), then its movement: toward the target (+0x3C-0x44, 0x80000000 none) at
+  speed +0x34 with acceleration +0x38, in three dimensions or on the ground (+0x5D); on the ground it follows the
+  height map (0x060B2000), falls and bounces, bobs, and the tile attribute map (0x060B6000) hides its shadow; it
+  arrives when it passes the target on the axis +0x5E (16 x, 17 y, 18 z), and turns to face its way unless +0x62 bit
+  0. On the ground the speed's cap is tested against the acceleration (+0x38) but set to the top speed (+0x34), so
+  past the acceleration the speed jumps to the top (in three dimensions both are the top speed). Jump labels (ops
+  12-15) are found in the first 1,024 words and the operand overwritten with the index (scripts must be in RAM). Op 8
+  (wander) stops in battle (flag 0x103) and turns back past its radius from home (+0x68, +0x6A); ops 8, 9 and 24 test
+  the walls through X007/X008 export 14.
+- **The camera** (0x06040BFC, after the objects each frame): debug keys move the pitch (flag 0x10E); unless flag
+  0x10C a button (GS +0x10A, every 10 frames at most) steps the camera mode GS +0x11E through 0-2 (0x06040B90: each
+  mode's angle and distance), another (GS +0x10C) sets the yaw to GS +0x114, the shoulder buttons (or analog
+  triggers) turn it; the yaw and distance ease toward the camera block's (*0x0603CA80). With an object to follow
+  (export 13): flag 0x134 turns the yaw toward it, 0x133 banks the roll; the point looked at is the object's, 20 up;
+  the pitch is the block's (flag 0x108) or the mode's, raised over the ground (unless flag 0x125: 26 samples of the
+  height map along the line of sight, 8 above it), eased; the camera is put behind the point at the distance unless
+  flag 0x10D. A shake (export 36) jitters both points at random, fading out over its frames.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

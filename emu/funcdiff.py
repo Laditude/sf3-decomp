@@ -9,7 +9,11 @@ agree.
 for functions that read stack slots they never set (the C uses a fixed stand-in value; check it with that value).
 
 --set ADDR=HEX[,ADDR=HEX...]: those bytes written in every grid and random run (before the random ones): values a
-function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded.
+function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded, unless
+--set-captured (29 Oct 2026: X005's VM prints 1ST's memory figures in debug mode, 0x06023AC2, from a buffer that call
+leaves partly unwritten; --set 06023AC2=00 --set-captured turns that off). --nargs ADDR=N[,...]: ARGS_READ entries
+for this run (a scene's object callbacks, one register); --nargs-default N for every callee nothing names
+(ARGS_READ, the C's CALLF declarations): X005's VM calls only object callbacks so (one register).
 
 --load ADDR=FILE[,...]: a file's bytes written at ADDR before every run (a disc file the stubbed loads would have
 read: X026's FACE32C at 0x06090000; 28 Oct 2026).
@@ -267,6 +271,9 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06014720: 0,     # 1ST SCU DSP programs loaded (blocks marked 0x19670704 at 0x060FA000-0x060FF5FF): none
              0x060171C4: 2,     # 1ST a sprite command queued (r4 its 30 bytes, r5 the depth): r4, r5 (sets r6/r7)
              0x06009BF8: 3,     # 1ST the matrix turned to look from point r4 at point r5, r6 about z: r4-r6 (sets r7)
+             0x0600CC7C: 1,     # 1ST the projection's distance (r4; GBR +104 and 0x060FFE54): r4
+             0x060130F0: 2,     # 1ST a decompressor (source, destination; r6, r7 set before use): r4, r5
+             0x0600C91C: 2,     # 1ST a point and radius on screen (r6, r7 pushed and restored): r4, r5
              0x0602A324: 1,     # X002 export 67 -> 0x0602B918 (portrait(unit)): r4
              0x060680B4: 3,     # X021 / X011 export 15 (an icon composed: a, b, mode): r4-r6
              0x060714D8: 1,     # X022 export 28's code (actor_get: X008 export 1 of r4): r4. By its code, not its
@@ -318,7 +325,10 @@ def nargs(c, pc):
         w = c.rd(pc, 2)
         if w & 0xFF00 == 0xD000 and c.rd(pc + 2, 2) == 0x402B:
             n = ARGS_READ.get(c.rd(((pc + 4) & ~3) + (w & 0xFF) * 4, 4))
-    return 4 if n is None else n
+    return NARGS_DEFAULT[0] if n is None else n
+
+
+NARGS_DEFAULT = [4]                          # --nargs-default
 
 
 def overflow(hybrid):
@@ -481,7 +491,9 @@ def detail(ro, rh, void=False):
     if mo != mh:
         a = min(x for x in set(mo) | set(mh) if mo.get(x) != mh.get(x))
         return f'byte {a:08X}: {mo.get(a)} vs {mh.get(a)} ({len(mo)} vs {len(mh)} bytes written)'
-    if io_o != io_h: return f'hardware writes {io_o[:3]} vs {io_h[:3]}'
+    if io_o != io_h:
+        k = next((i for i, (x, y) in enumerate(zip(io_o, io_h)) if x != y), min(len(io_o), len(io_h)))
+        return f'hardware write {k}: {io_o[k:k + 3]} vs {io_h[k:k + 3]} ({len(io_o)} vs {len(io_h)} writes)'
     k = next((i for i, (x, y) in enumerate(zip(ro[2], rh[2])) if x != y), min(len(ro[2]), len(rh[2])))
     f = lambda c: f'{c[0]:08X}({", ".join(x if isinstance(x, str) else hex(x) for x in c[1])})' if c else '-'
     return f'call {k}: {f(ro[2][k] if k < len(ro[2]) else None)} vs {f(rh[2][k] if k < len(rh[2]) else None)}'
@@ -499,7 +511,17 @@ def main():
     ap.add_argument('--per-frame', default='', help='ADDR=HEX[/HEX...][,...]: written at each frame wait in turn')
     ap.add_argument('--stack-fill', type=lambda x: int(x, 16), help='a 16-bit word (hex) repeated over the stack window')
     ap.add_argument('--load', default='', help='ADDR=FILE[,...]: a file written at ADDR before every run')
+    ap.add_argument('--set-captured', action='store_true',
+                    help='--set in the captured calls too (a debug mode the states were saved with, turned off)')
+    ap.add_argument('--nargs-default', type=int, default=4,
+                    help='registers compared for a call whose callee nothing names (an object callback: 1)')
+    ap.add_argument('--nargs', default='',
+                    help='ADDR=N[,...]: calls to ADDR compared by N registers (ARGS_READ for this run: scene callbacks)')
     a = ap.parse_args()
+    NARGS_DEFAULT[0] = a.nargs_default
+    for kv in filter(None, a.nargs.split(',')):
+        k, v = kv.split('=')
+        ARGS_READ[int(k, 16)] = int(v)
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
     voids = set()                              # functions the C declares void: their r0 at return isn't compared
@@ -518,6 +540,12 @@ def main():
                 commas += ch == ',' and depth == 1
             body = src[m.end():k - 1].strip()
             nparams[int(m.group(1), 16)] = 0 if body in ('', 'void') else commas + 1
+        # a call out the C makes through CALLF(addr, type, (params)) is compared by the registers it declares when
+        # ARGS_READ has no entry (29 Oct 2026, X006's forty 1ST calls): the original's leftovers beyond them aren't
+        # arguments, and a declaration too short still shows, as the callee reads the hybrid's other leftovers
+        for m in re.finditer(r'CALLF\(0x([0-9A-Fa-f]{8}),\s*[^,()]+(?:\([^)]*\))?[^,()]*,\s*\(([^)]*)\)\)', src):
+            ps = m.group(2).strip()
+            ARGS_READ.setdefault(int(m.group(1), 16), min(4, 0 if ps in ('', 'void') else ps.count(',') + 1))
     starts = sorted(starts)
     changed = sorted({max(s for s in starts if s <= a.base + o) for o in range(len(orig)) if orig[o] != hyb[o]})
     if a.only: changed = [f for f in changed if f'{f:08X}' in a.only.upper().split(',')]
@@ -583,6 +611,7 @@ def main():
                     runners.clear()
                     runners[st] = Runner(st, a.base, len(orig), ovl)
                     runners[st].stack_fill = a.stack_fill
+                    if a.set_captured: runners[st].fixed = R.fixed
                 # another module at the same base (X022 in X012's place during a battle cutscene) was loaded when the
                 # call was captured: the address was its code, so the call is skipped (27 Oct 2026)
                 runners[st].restore()
