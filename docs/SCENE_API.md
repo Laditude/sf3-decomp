@@ -1021,42 +1021,45 @@ the actor far away, clears the target, plays sound 547 and ends. X022 0x06076578
 Map header pointer: `*(u8**)0x06048700` (MPD, S3 24-word layout). Block grid pointer: 0x060489AC.
 Tile-attribute (walk) map: 0x002CE200.
 
+From the decomp (`decomp/s3/x006.c`, 29 Oct 2026, all 86 functions; ENGINE_NOTES "The map, X006"): the rows
+below were checked against it and corrected.
+
 | slot | address | proposed name | C prototype | behaviour | conf | example |
 |---|---|---|---|---|---|---|
-| 0 | 06043EC4 | map_init | `void map_init(void)` | 0x06044040 (header, light block, hooks cleared) and starts the per-frame task 0x06043EEC (priority 0x105). | code | X007 0x06056A26 |
-| 1 | 06043EEC | map_frame | `void map_frame(void)` | Calls 0x06044E44: streaming, hooks, draw. | code | — |
+| 0 | 06043EC4 | map_init | `void map_init(void)` | The map set up (0x06044040: the 3D window, the header and the file table at 0x00292000, hooks cleared, the light, the screens, the texture handles, the scenery, the height map, the polygon map, the walls, X005's bounds), then the per-frame task 0x06043EEC (priority 0x105). | code | X007 0x06056A26 |
+| 1 | 06043EEC | map_frame | `void map_frame(void)` | Calls 0x06044E44: texture animations, the camera and light, the polygon map and scenery (hooks 1, 2, 0, 7), the view window and streaming, the colours, the flag groups, the sky, the flashes. | code | — |
 | 2 | 06043F00 | map_load_default | `void (void)` | gfs_load2(file 0xD8, 0x00290000) | code / guess | — |
-| 3 | 060444AC | map_set_hooks | `void map_set_hooks(const struct{int idx; void(*fn)(void);} *l)` | 0x060486D0[idx] = fn until idx == -1. Hook 0 replaces the polygon-map draw (0x06044BE0), 1 the block update (0x06047C5C), 2 the block draw (0x060481F0), 6 the light/sky setup in 0x06045B28. Hooks 3, 5 and 7 are extra per-frame callbacks around drawing. | code | X1AHIRU@0605E174({3,0x0605E070},{-1}) |
-| 4 | 060444D0 | — | `s16 f(void)` | returns *(s16*)0x060486F4 | code | — |
-| 5 | 06046150 | obj_create_map_model | `Obj *obj_create_map_model(u16 model)` | X005#11, then kind 6, +6 = model, +0x18 = 3.0, scale 1, speeds 4.0/2.0, script 0 | code | — |
+| 3 | 060444AC | map_set_hooks | `void map_set_hooks(const struct{int idx; void(*fn)(void);} *l)` | 0x060486D0[idx] = fn until idx == -1. Hook 0 replaces the scenery draw (0x06044BE0), 1 the polygon map's blocks (0x06047C5C), 2 its one-quad models (0x060481F0), 6 the light and sky in 0x06045B28; 5 runs before the light is put, 3 after it, 7 after the scenery each frame. | code | X1AHIRU@0605E174({3,0x0605E070},{-1}) |
+| 4 | 060444D0 | — | `s16 f(void)` | returns *(s16*)0x060486F4, the count of map texture handles laid out at init | code | — |
+| 5 | 06046150 | obj_create_map_model | `Obj *obj_create_map_model(u16 model)` | X005#11, then kind 6 (a point light: its colour +6 lights the polygon map's cells within +0x18 x scale, 0x060461A4), +6 = model, +0x18 = 48.0, scale 1, speeds 4.0/2.0, script 0 | code | — |
 | 6 | 060463B8 | map_request_refresh | `void map_request_refresh(s8 mode)` | 0x0604897C = 0x80\|mode, 0x0604898C = 2, waits 1–2 frames, 0x060489B0 = 1. Scenes use mode 4 after editing tiles; X007 uses 2. | code | X1BTL301@06061974(4) |
-| 7 | 06043EB0 | map_get_coll | `void *f(void)` | *(0x06048710) or NULL (collision/height data; used by X008#14) | code / guess | — |
+| 7 | 06043EB0 | map_get_coll | `void *f(void)` | 0x06048710 (three words: points, walls, the cells' lists; from the three words before the scenery) when the map has walls, else NULL (X008#14) | code | — |
 | 8 | 06048448 | map_get_attr_map | `u8 *f(void)` | 0x002CE200 if header flag 2, else NULL | code | — |
 | 9 | 06048464 | — | `void f(int i, s16 out[2])` | copies 2 × s16 from 0x06002000 + 8i | code | — |
 | 10 | 0604850C | — | `u32 f(void)` | header +0x5C | code | — |
-| 11 | 0604716C | map_debug_rebuild | `void (void)` | rebuilds the visible-block table. Only called by the scenes' built-in debug map editor (flag 0x111). | code / guess | X1BORO@06060398 |
-| 12 | 0604648C | map_get_block | `u8 *map_get_block(s16 bx, s16 bz)` | 12-byte block record or NULL (debug editor) | code | X1BTL301@0605EF04 |
+| 11 | 0604716C | map_gouraud_build | `void (void)` | The map's Gouraud colours: the light's direction from its angles (light +0x20/+0x22), each of the 64 x 64 cells' corners shaded (light against the corner) through the light table, turned with the tile. Also called by the streaming set-up and each frame with flag 0x111 (the scenes' debug map editor). | code | X1BORO@06060398 |
+| 12 | 0604648C | map_get_block | `u8 *map_get_block(s16 bx, s16 bz)` | The cell's polygon attributes (SGL ATTR, 12 bytes) in its block's model, or NULL outside the 8 x 8-block view window | code | X1BTL301@0605EF04 |
 | 13 | 060445A8 | light_set_level | `void (int level)` | recomputes the 32 light-table entries from header+4 colours via 0x060467F0 | code / guess | — |
 | 14 | 06048190 | map_stream_busy | `int (void)` | sum of 3 streaming status bytes; decrements 0x060489A8 | code | X1BORO@06060478 |
-| 15 | 060481C4 | map_rebuild_blocks | `void (void)` | 0x06047D38 (resets block caches at 0x002BC000…) + 0x06047EF8 (rebuild from the grid) | code | X1BORO@0605E26C |
+| 15 | 060481C4 | map_rebuild_blocks | `void (void)` | 0x06047D38 (the 150 one-quad models at 0x002BC000 reset) + 0x06047EF8 (rebuilt from the grid's tiles with bit 15) | code | X1BORO@0605E26C |
 | 16 | 060481E0 | map_invalidate_stream | `void (void)` | 0x0604896C = 999, forcing visible blocks to re-stream next frame | code | X1BORO@0605E266 |
-| 17 | 06048644 | — | `u16 f(void)` | *(0x060489E8) | code | X1BTL303@0605E89A |
+| 17 | 06048644 | — | `u16 f(void)` | *(0x060489E8): shade colour 4 of the light pulse (set each frame) | code | X1BTL303@0605E89A |
 | 18 | 06048650 | map_refresh_state | `s8 f(void)` | *(0x0604897C) | code | X1DORA@06060E18 |
 | 19 | 06044604 | texanim_pause | `s16 f(int idx, int pause)` | sets (pause ≠ 0) or clears bit 0x8000 of texture-animation state[idx] (0x06048750). Returns the old state, or -1 if idx ≥ count. | code | X1D_FACT@0605EF5A(1,1) |
 | 20 | 06044640 | texanim_set_frame | `void f(int idx, s16 frame)` | state[idx] = frame; texture id from the header+0x18 animation list → 0x060487C0[idx] | code | X1D_PORT@0605E846(i,4) |
 | 21 | 0604537C | — | `s16 f(void)` | header +0x54 | code | — |
 | 22 | 0604538C | map_set_visible_rect | `void f(u8 on, s16 xmin, s16 zmin, s16 xmax, s16 zmax /*stack*/)` | With on = 1, objects drawn by slot 31 are culled outside the rectangle (integer world units). Interior rooms call it every frame. | code | X1BEERIN@0605EC52(1,…) |
-| 23 | 060453C8 | — | `void f(s16)` | camera-vector math (0x06023AD0/AE0) | guess | — |
+| 23 | 060453C8 | — | `void f(s16)` | slot 22's rectangle on, m whole units either side of the point 620 units from the camera toward where it looks (ground plane) | code | — |
 | 24 | 0604452C | gouraud_set | `void gouraud_set(int idx, u16 rgb555)` | DMA 4 copies to VDP1 VRAM 0x25C7FF00 + 8·idx (Gouraud table) | code | X1BTL302@0605E4B8 |
 | 25 | 060454B4 | light_tint | `void light_tint(s16 dr, s16 dg, s16 db)` | adds the offsets to all 32 light-table entries (light+0x26), then uploads (0x0604456C) | code | X1LEMO_C@0605F85A(-8,-8,-8) |
 | 26 | 0604847C | map_rebuild_attrs | `void (void)` | rebuilds the 0x002CE200 tile-attribute map from the block grid | code | X1BTL301@0606196E |
 | 27 | 06045D28 | light_set_vector | `void light_set_vector(fixed x, fixed y, fixed z)` | light+0/+4/+8. Initial value from header +0x4C/+0x4E/+0x50. Applied each frame in 0x06045B28 (translate, RotY(+0x0C), light). | code (meaning: usage) | X1AHIRU@0605E088 |
-| 28 | 06045E20 | — | `void (void)` | *(s8*)0x0604874C = -1 | code | — |
+| 28 | 06045E20 | — | `void (void)` | *(s8*)0x0604874C = -1: the sky redrawn next frame | code | — |
 | 29 | 06045E2C | light_get | `Light *light_get(void)` | 0x060488B0: +0 fixed[3] vector, +0x0C s16 angle (hdr +0x52), +0x1C/+0x1E s16 (hdr +0x56/+0x58), +0x20/+0x22 s16, +0x26 u16[32] RGB555 light table. Almost every scene's built-in light debug editor ("R G B", "Pnts/TPol/DPol") stores the pointer at init. | code | X1AHIRU@0605F92C |
 | 30 | 06045E38 | map_reload_backdrop | `void (void)` | Rebuilds the sky/back colour gradient from header +0x1C (colour pair and line range) into CRAM 0x25F00600 and the line-colour table at VRAM 0x25E59C00. If the spec is -1, DMAs the 512-byte palette (hdr +0x44) to CRAM+0x600. Use it after a scene has overwritten CRAM. | code | X1BARRIE@06060F54 |
-| 31 | 06044A1C | map_draw_obj | `void (Obj*, s8)` | draws an object (header +0x24/+0x28 models), honouring the slot-22 rectangle | code / guess | — |
-| 32 | 06044B90 | map_draw_obj2 | `void (Obj*)` | draws the header+0x2C model at the object (shadow?) | guess | — |
-| 33 | 0604851C | — | `void *f(void)` | *(0x060489F4) (debug editor) | code | X1BORO@06060488 |
+| 31 | 06044A1C | map_draw_obj | `void (Obj*, s8)` | Draws a map object (X005 kinds 4 and 7): the header's two-part model +0x24 (mode 1: +0x28), radius 32.0, only inside slot 22's rectangle while it's on | code | — |
+| 32 | 06044B90 | map_draw_obj2 | `void (Obj*)` | The header's model +0x2C at the object's place, turned by its +6/+8/+10, radius 32.0 (X005 kind 8) | code | — |
+| 33 | 0604851C | — | `void *f(void)` | *(0x060489F4): the VDP1 address of texture handle 0x101 (the polygon map's colour data) | code | X1BORO@06060488 |
 
 Map-edit sequence used by 27 scenes to open doors or gates or change terrain (X1BTL301 0x06061800):
 copy tile words into the block grid (0x060A0000 or the MPD at 0x00292000+0x10), fill 0x060B9000[4096] with

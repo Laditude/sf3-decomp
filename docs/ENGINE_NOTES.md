@@ -2907,6 +2907,47 @@ and "2.".
   height map along the line of sight, 8 above it), eased; the camera is put behind the point at the distance unless
   flag 0x10D. A shake (export 36) jitters both points at random, fading out over its frames.
 
+## The map, X006 (code, from the decomp, 29 Oct 2026; `decomp/s3/x006.c`)
+
+All 86 of S3's X006 functions (0x06043D00, file 0x1C9, 18,856 bytes; resident in the field and in battle) are in
+`decomp/s3/x006.c`: the 74 the disassembler finds and 12 it doesn't (0x06043E98, 0x06043EA4, 0x06043FF0,
+0x06044688, 0x06044E34, 0x06044E38, 0x06045AEC, 0x06045B24, 0x06046090, 0x06046418, 0x06046908, 0x06046E14).
+Exports in SCENE_API "3. X006".
+
+- **The header** (MPD, *0x06048700, from *(*0x00290000); the map file's chunk table at 0x00292000): byte 0 bit 0
+  scenery, bit 1 the polygon map, bits 2 and 4 the backdrop sequence, bit 3 the scrolling backdrop, bit 5 the second
+  shading rule, bit 7 scenery from the file instead of 0x060A0000; byte 1 bit 1 tiles turned (a polygon set for each
+  block; cleared at init when chunk 0xA4 is past 0xAFFF), bit 2 shade parity, bit 3 untextured tiles drawn, bit 4 the
+  second backdrop, bit 6 the first, bit 7 its palette's bit 15. Words: +4 the 32 light colours, +8 the light's
+  angles, +12 their tint (R, G, B), +16 the scenery's radius, +20 the flag groups, +24 the texture animations, +28
+  the gradient, +32 the backdrop sequence, +36/+40/+44 the map objects' models, +48 the scenery's turn, +50/+52 its
+  view range, +60/+64/+68 palettes, +76-+82 the light's vector and angle, +86/+88 the backdrop's scroll, +92 X005's
+  bounds.
+- **The polygon map**: a grid of 16 x 16 blocks of 4 x 4 tiles of 32 units (*0x060489AC; tile words: the texture in
+  the low byte, 0xFF none; bits 8-9 the turn, 12 and 13 flips, bit 15 raised). Each frame the view window (8 x 8
+  blocks) is put 704 units ahead of the camera along its direction; when it moves (or a refresh is asked, export 6)
+  its blocks are placed (0x060477D0: 25 points each from the height map, y = -2 x height; the mean height by the SH-2
+  divider; a radius from the height range) and their attributes set from the tiles and the tile kinds (0x0604796C);
+  each block is one SGL model (25 points, 16 polygons, 16 attributes; 0x06047448) drawn when on the screen
+  (0x06047C5C). Raised tiles are one-quad models (150 at 0x002BC000; 0x06047EF8, drawn by 0x060481F0).
+- **Light and colour**: the light's direction (from its angles) against each grid point's normal gives an angle (asin
+  of the dot product, 0x0604661C), its shade (0x06046660), and through the light table the four Gouraud colours of
+  each tile (export 11, 0x0604716C). The streaming copies the window's colours each time it moves (0x06046920), adds
+  the tile shading (0x06046F44: the tiles of kinds 1 and 2 around each point, from the map edits' table at
+  0x060B9000) and the light pulse (a wave of 20 shade colours), and map models (X005 kind 6) are point lights adding
+  their colour by distance (0x060461A4).
+- **Scenery** (60-byte records: 8 models by level of detail, place, turn, scale, flags; 0x06044BE0): drawn under the
+  header's turn, inside export 22's rectangle while it's on, on the screen, not hidden (model 0's top bit, which the
+  flag groups switch: export header +20, {flag, list a, list b, state}), with flag bit 4 only when its octant faces
+  the camera, flag bit 3 turned with the camera; the model by the depth.
+- **Backdrops and sky**: the screens set up at init (0x06045504, VDP2 through 1ST); a gradient of 240 lines (export
+  30); the backdrop sequence (17-byte records, header +32); the scrolling backdrop placed each frame from the
+  camera's direction (0x06045B28, which also puts the light unless hook 6). The block drawing runs on the slave SH-2
+  (1ST 0x0600E86C queues 0x06044E38, which clears the busy byte 0x06048892 the frame waits on).
+- Found: raised tiles' flips go to the wrong attribute (BUGS_AND_FIXES candidate). The block placing's height range
+  starts its lowest at 0 and tests a point for the highest only when it isn't a new lowest (a wider radius than the
+  blocks need for rising slopes; culling only).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
