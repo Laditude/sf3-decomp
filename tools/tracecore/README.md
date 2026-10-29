@@ -21,7 +21,8 @@ The slave SH-2 is never traced. With tracing off or on, emulation is unchanged: 
 | `size_t retro_sf3trace_edges(uint32_t *out, size_t max)` | write up to `max` records of 4 words (site, target, kind, count); returns how many exist |
 | `const uint8_t *retro_sf3trace_coverage(void)` | 0x60000-byte bitmap: H-WRAM 0x06000000 (0x10000 bytes), L-WRAM 0x00200000 (0x10000), cartridge 0x02400000 (0x40000); bit = (addr >> 1) & 7 of byte addr >> 4 |
 | `void retro_sf3trace_watch(uint32_t addr, unsigned on)` | watch an H-WRAM function entry for argument capture (flags bit 2) |
-| `size_t retro_sf3trace_captures(uint32_t *out, size_t max, unsigned clear)` | captured calls as 6 words (pc, r4, r5, r6, r7, pr), recorded at the function's first instruction (delay-slot arguments included); `emu/capture.py` |
+| `size_t retro_sf3trace_captures(uint32_t *out, size_t max, unsigned clear)` | captured calls as 6 words (pc, r4, r5, r6, r7, pr), recorded at the function's first instruction (delay-slot arguments included) |
+| `size_t retro_sf3trace_captures_ex(uint32_t *out, size_t max, unsigned clear)` | the same as 14 words: those 6 and the 8 words at r15 on entry, a function's fifth argument on (0 if r15 isn't in high work RAM; 29 Oct 2026); `emu/capture.py` |
 
 `emu/sf3trace.py` drives it: runs save states with pad input, attributes everything to module + offset
 using the resident modules each frame, and writes a JSON call graph and coverage.

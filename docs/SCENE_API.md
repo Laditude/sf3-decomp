@@ -654,29 +654,41 @@ battle won. The 0x110–0x141 system flags need X005/X008 analysis.
 
 ### X003 (text and windows, base 0x06036800)
 
+All 43 exports are in C (`decomp/s3/x003.c`, 29 Oct 2026); ENGINE_NOTES "Text and windows (X003)" has the
+structures. Counts in brackets: calls from scenes.
+
 | Slot | Target | Proposed name | C prototype | Behaviour | Conf. | Example |
 |---|---|---|---|---|---|---|
-| 0 | 06036A70 | text_init? | `(int)` | X026 calls it with 0 | guess | – |
-| 2 (19) | 06036FBC | window_open_se | `void *window_open_se(int cx, int cy, int w, int h, int style /*stack*/)` | SE 0x203, then slot 3 | code | X1ASPI_C@0605E0C2(?,?,84,28) |
-| 3 (1) | 06037000 | window_open | same | 12 windows × 56 bytes at 0x0603BEC0; (cx,cy) = centre; returns the handle or 0 | code | X1LECHA@06062988(160,172,236,?) |
-| 4 (35) | 06037324 | window_close_se | `void (void *win)` | SE 0x203, then slot 5 | code | X1ASPI_C@0605E0AE |
-| 5 (1) | 06037348 | window_close | `void (void *win)` | close animation, frees its elements | code | X1LECHA@06062B42 |
-| 6 (3) | 060373C8 | window_clear | `void (void *win)` | removes the text elements | code | X1SHOP_T@06061C4C |
-| 7 | 06037408 | window_remove_tag | `(win, tag)` | | code | – |
-| 8 / 9 (1+1) | 06037448 / 060374B4 | window_remove_rect / window_move_rect | `(win, x0, y0, x1, y1@stack[, dx, dy])` | | code | X1LECHA@060629EE |
-| 10 / 11 (3+2) | 0603757C / 0603752C | element_alloc / element_attach | `void *()`, `(win, elem, type)` | low-level, used by X1SHOP_T only | code | X1SHOP_T@060613C4 |
-| **14** (499) | 06039E04 | **msg_window** | `void msg_window(int msg_id, int x, int y, int flags)` | Expands message msg_id (text args, slot 23), opens a window sized to the text and prints it. **flags**: bit 0 wait until the text is fully typed; bit 7 (x,y) = top-left (else centre, clamped to 312×232); bits 8–11 window style. Clears the text args afterwards. Close with slot 39 or 4. With bit 0, a message ending with code 0x02 waits for a button; 0x1E (the game's window messages) returns once typed (Beetle, test_story). Typical: (msg, 87, 20, 0x81) top message box; (0x914 "{leader} finds {n} gold coins", 160, 144, 1) | code | X1ASCASL@0605FD7A(0x914,160,144,1) |
-| 15 / 16 / 17 | 06038F88 / 06039078 / 06038F48 | print_string variants | `(char *s, void *win, int x, int y)` | | code | – |
-| 18 (37) | 060390B0 | print_msg | `void print_msg(int msg_id, void *win, int x, int y)` | expands msg_id and prints it inside an open window (y = −1: top border line) | code | X1ASPI_C@0605E0D2(0xA14 "GOLD",?,0,−1) |
-| 19 (16) | 06039200 | print_number | `void print_number(int value, int digits, void *win, int x, int y /*stack*/)` | | code | X1ASPI_C@0605E0F2(gold,6,win,8; y 15) |
-| 20 / 21 | 060391D0 / 06039230 | number print variants | | | code | – |
-| 22 (51) | 060397D4 | msg_args_clear | `void (void)` | clears the 8 text arguments | code | X1BTL330@0605E4EE |
-| **23** (837) | 060397F8 | **msg_arg_set** | `void msg_arg_set(int value, int type)` | stores into the first free of 8 slots (0x0603C620 values, 0x0603C658 types). The expander takes the argument **by type**: 1 unit name (char ≤ 59 or monster), 2 item, 3 class, 4 spell, 5 number, 6 location, 7 special, 8 friendship level (codes 0x12–0x19, TEXT_BANKS.md) | code | X1BTL330@0605E4F6(0x11E,2) |
-| 24 (4) | 060388FC | text_style_reset | `void (void)` | colour 7, size 16, … | code | X1LECHA@0606299C |
-| 30 | 06039D44 | msg_measure | `(int msg, int *w, int *h)` | | code | – |
-| 31 | 06039C94 | msg_to_buffer | | used by X033 for default names (TEXT_BANKS) | doc | – |
-| 32 / 33 / 34 (1 each) | 0603A854 / 0603A8EC / 0603A958 | window graphic element create / set / free | | X024 creates (win,0,78,15) and frees with 34 | guess | X1LECHA@060629B4 |
-| **39** (448) | 06037698 | **windows_close_all** | `void (void)` | closes every open window marked auto-close (byte +55): message boxes from slot 14 | code | X1ASPI_C@0605EC32 |
+| 0 | 06036A70 | text_init | `void text_init(int small)` | The text system reset (windows, the element pool, the styles, the text cells; small: half the pool and cell area), then its two tasks: the windows' drawing (0x060379D8) and the text shading (0x06039F7C). X026 calls it with 0 | code (decomp) | – |
+| 1 | 06036DB0 | text_graphics_load | `void text_graphics_load(void)` | From the file loaded at 0x002E0000: the window palette (slot 41), the font to VDP2 0x25E42000, the frame cells to 0x25E5A000, the frame part tables to 0x0603C1D0, 0x600 bytes to VDP1 0x25C0BD00 | code (decomp) | – |
+| 2 (19) | 06036FBC | window_open_se | `void *window_open_se(int x, int y, int w, int h, int kind /*stack*/)` | sound 0x203, then slot 3 | code (decomp) | X1ASPI_C@0605E0C2(?,?,84,28) |
+| 3 (1) | 06037000 | window_open | same | One of 12 windows (56 bytes at 0x0603BEC0) centred on (x, y), w x h, with its opening animation; kind bit 0: no frame. Returns the window or 0 | code (decomp) | X1LECHA@06062988(160,172,236,?) |
+| 4 (35) | 06037324 | window_close_se | `void window_close_se(void *win)` | sound 0x203, then slot 5 | code (decomp) | X1ASPI_C@0605E0AE |
+| 5 (1) | 06037348 | window_close | `void window_close(void *win)` | The closing animation; its elements and cursors freed | code (decomp) | X1LECHA@06062B42 |
+| 6 (3) | 060373C8 | window_clear | `void window_clear(void *win)` | The text removed (elements of type 0 and 1), the frame kept | code (decomp) | X1SHOP_T@06061C4C |
+| 7 | 06037408 | window_remove_tag | `void window_remove_tag(void *win, int tag)` | The elements tagged tag (element +10) removed | code (decomp) | – |
+| 8 / 9 (1+1) | 06037448 / 060374B4 | window_remove_rect / window_move_rect | `(win, x0, y0, x1, y1 /*stack*/[, dx, dy])` | The elements inside (x0 + 2, y0 + 2)-(x1 - 2, y1 - 2) removed / moved by (dx, dy) | code (decomp) | X1LECHA@060629EE |
+| 10 / 11 (3+2) | 0603757C / 0603752C | element_alloc / element_attach | `void *()`, `(win, elem, type)` | A 48-byte element from the free list, cleared (none free: the first one never attached is freed first; 0 when none) / added after the window's last element. Low-level, used by X1SHOP_T only | code (decomp) | X1SHOP_T@060613C4 |
+| 12 / 13 | 06037608 / 06037518 | element_remove / window_tail_fix | `(link, elem)`, `(win)` | An element unlinked from after link and freed / the window's last-element link found again | code (decomp) | – |
+| **14** (499) | 06039E04 | **msg_window** | `void msg_window(int msg_id, int x, int y, int flags)` | Expands message msg_id (text args, slot 23), opens a window sized to the text and prints it, one window per part (parts split by a wait code), the typing handed to a text stream. **flags**: bit 0 wait until the text is fully typed; bit 7 (x,y) = top-left (else centre, clamped to 312×232); bits 8–11 window kind. Clears the text args afterwards. Close with slot 39 or 4. With bit 0, a message ending with code 0x02 waits for a button; 0x1E (the game's window messages) returns once typed (Beetle, test_story). Typical: (msg, 87, 20, 0x81) top message box; (0x914 "{leader} finds {n} gold coins", 160, 144, 1) | code (decomp) | X1ASCASL@0605FD7A(0x914,160,144,1) |
+| 15 | 06038F88 | print_codes | `void print_codes(short *codes, void *win, int x, int y)` | A string of codes (0: the code buffer) from (x, y): characters above 30, 3 a new line, 7 the style reset, 8-10 colour, style, size from the next code | code (decomp) | – |
+| 16 / 17 | 06039078 / 06038F48 | print_string / print_digits | `void (char *s, void *win, int x, int y)` | An ASCII string, as codes / a string of ASCII digits as digit elements 8 pixels apart | code (decomp) | – |
+| 18 (37) | 060390B0 | print_msg | `void print_msg(int msg_id, void *win, int x, int y)` | expands msg_id and prints it inside an open window (y = −1: top border line) | code (decomp) | X1ASPI_C@0605E0D2(0xA14 "GOLD",?,0,−1) |
+| 19 (16) | 06039200 | print_number | `void print_number(int value, int digits, void *win, int x, int y /*stack*/)` | In characters | code (decomp) | X1ASPI_C@0605E0F2(gold,6,win,8; y 15) |
+| 20 / 21 | 060391D0 / 06039230 | print_number_digits / print_number_wide | same | In digit elements / in full-width digits, the last `digits` (1-8) of eight | code (decomp) | – |
+| 22 (51) | 060397D4 | msg_args_clear | `void (void)` | clears the 8 text arguments | code (decomp) | X1BTL330@0605E4EE |
+| **23** (837) | 060397F8 | **msg_arg_set** | `void msg_arg_set(int value, int type)` | stores into the first free of 8 slots (0x0603C620 values, 0x0603C658 types). The expander takes the argument **by type**: 1 unit name (char ≤ 59 or monster), 2 item, 3 class, 4 spell, 5 number, 6 location, 7 special, 8 friendship level (codes 0x12–0x19, TEXT_BANKS.md) | code (decomp) | X1BTL330@0605E4F6(0x11E,2) |
+| 24 (4) | 060388FC | text_style_reset | `void (void)` | colour 7, size 16, no fixed advance, scale 1.0, no turn | code (decomp) | X1LECHA@0606299C |
+| 25-28 | 0603893C, 06038948, 06038954, 06038960 | text_colour / text_style / text_size / text_advance | `void (int)` | The text colour; the style flags (bit 0 bold, 4 shaken, 8 spun); the size (16 normal); a fixed advance (0: each character's own width) | code (decomp) | – |
+| 29 / 30 | 06039D0C / 06039D44 | msg_width / msg_measure | `int (int msg)`, `void (int msg, int *w, int *h)` | A message's width as laid out / its size at the window scale it sets (its arguments kept for the message itself) | code (decomp) | – |
+| 31 | 06039C94 | msg_to_buffer | `void msg_to_buffer(int msg, unsigned short *buf)` | Decoded (the second decoder) into codes, 0-ended; used by X033 for default names (TEXT_BANKS) | code (decomp) | – |
+| 32 / 33 / 34 (1 each) | 0603A854 / 0603A8EC / 0603A958 | cursor_new / cursor_move / cursor_free | `void *(win, int kind, int a, int b)`, `(c, int x, int y, int z)`, `(c)` | One of 4 cursors (32 bytes at 0x0603C870): kind 0 a box a × b, 1 the 3D hand turned by a; moved to (x, y) in its window (at once the first time, then in 3 steps), z its colour or scale. X024 creates (win, 0, 78, 15) and frees with 34 | code (decomp) | X1LECHA@060629B4 |
+| 35 | 06038970 | text_char | `int text_char(void *win, int code, int x, int y)` | One character as an element of the window (its 16 × 16 texture drawn with outline / shadow); returns its advance, -1 with no element free | code (decomp) | – |
+| 36 / 37 / 38 | 0603ABF0 / 0603ABFC / 0603AC64 | palette_undim_reset / palette_dim / palette_undim | `void (void)` | The window palette counted as not dimmed / dimmed once (kept, halved to colour RAM; the cursor's colour 1) / restored (colour 0) | code (decomp) | – |
+| **39** (448) | 06037698 | **windows_close_all** | `void (void)` | closes every open window marked auto-close (byte +55): message boxes from slot 14 | code (decomp) | X1ASPI_C@0605EC32 |
+| 40 | 0603ACC8 | debug_menu | `void (void)` | A debug menu of nine tests (their names at 0x0603B608): up / down, confirm runs one (an overlay's entry, some after loading files), cancel leaves | code (decomp) | – |
+| 41 | 06036B40 | window_palette | `void window_palette(void *file)` | The windows' palette from the file at 0x002E0000, turned by the hue GS+0xF5 and lightened by GS+0xF6 − 8, to colour RAM 0x25F00E00 and 0x25F001C0 | code (decomp) | – |
+| 42 | 06036EB0 | cursor_colour | `void cursor_colour(int k)` | The cursor's colour word (0x240F, or 0x2407 for 0) | code (decomp) | – |
 
 Gold window recipe (every church): `w = X003_2(x, y, 84, 28, 0); X003_18(GOLD_label, w, 0, −1);
 X003_18(G_label, w, 72, 15); X003_19(gs->gold, 6, w, 8, 15)` (label ids are per bank: 0xA14/0xA15 in

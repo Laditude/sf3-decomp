@@ -20,6 +20,11 @@ typedef signed int s32;
  * start, so the slot before it ends there (else a decompiled neighbour's slot would run over it). Expands to nothing. */
 #define ENTRY(addr)
 
+/* an address the disassembler takes for a function start (a run of register pushes inside a function, X014
+ * 0x06090B0C) that isn't one: hybrid.py and funcdiff.py read MIDDLE(0x...) and drop it from the starts, so the
+ * function holding it gets its whole slot. Expands to nothing. */
+#define MIDDLE(addr)
+
 /* memory at a fixed address */
 #define MEM8(a)  (*(volatile u8 *)(a))
 #define MEM16(a) (*(volatile u16 *)(a))

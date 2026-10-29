@@ -4,8 +4,8 @@ return address at each watched function's first instruction; the state at the st
     python -I emu/capture.py OUT_DIR CUE STATE ADDR[,ADDR...] [--frames 3000] [--cart "Extended RAM (4MB)"] [--auto]
                              [--max 200] [--spells SETS] [--monster-spells SETS] [--statuses P] [--hp-scale N]
 
-OUT_DIR/captures.json: [{pc, args: [r4..r7], pr, frame, state}] (at most --max per function), the states as
-OUT_DIR/f<frame>.state. --auto: the AI flag on the player's units and confirm taps, as emu/lockstep.py.
+OUT_DIR/captures.json: [{pc, args: [r4..r7], stack: [8 words at r15 on entry], pr, frame, state}] (at most --max
+per function; stack: the fifth argument on, since 29 Oct 2026), the states as OUT_DIR/f<frame>.state. --auto: the AI flag on the player's units and confirm taps, as emu/lockstep.py.
 --monkey SEED: no AI flag; random input from that seed instead, for the player's side (menus, the map, the free
 look) that --auto play never opens: every 8 frames a direction held (half the time), confirm or cancel tapped
 (28 Oct 2026, for X011's menus).
@@ -39,7 +39,7 @@ def main():
     watch = [int(x, 16) for x in a.addrs.split(',')]
     sets, msets = loadouts(a.spells), loadouts(a.monster_spells)
     h = Host(core=CORE, options={'beetle_saturn_cart': a.cart})
-    L = h.lib; L.retro_sf3trace_captures.restype = C.c_size_t
+    L = h.lib; L.retro_sf3trace_captures_ex.restype = C.c_size_t
     h.load_game(a.cue); h.load_state(blob_of(a.state))
     for w in watch: L.retro_sf3trace_watch(w, 1)
     L.retro_sf3trace_set(4)
@@ -83,15 +83,16 @@ def main():
         if a.monkey is not None:
             h.buttons = held if (PAD['B'] not in held and PAD['A'] not in held) or f % 8 < 3 else set()
         h.run(1)
-        n = L.retro_sf3trace_captures(None, 0, 0)
+        n = L.retro_sf3trace_captures_ex(None, 0, 0)
         if not n: continue
-        buf = (C.c_uint32 * (6 * n))(); L.retro_sf3trace_captures(buf, n, 1)
+        buf = (C.c_uint32 * (14 * n))(); L.retro_sf3trace_captures_ex(buf, n, 1)
         kept = False
         for i in range(n):
-            pc, r4, r5, r6, r7, pr = buf[6 * i:6 * i + 6]; pc &= 0x1FFFFFFF
+            pc, r4, r5, r6, r7, pr = buf[14 * i:14 * i + 6]; pc &= 0x1FFFFFFF
             if per.get(pc, a.max) >= a.max: continue
             per[pc] += 1; kept = True
-            caps.append(dict(pc=f'{pc:08X}', args=[r4, r5, r6, r7], pr=f'{pr:08X}', frame=f, state=f'f{f}.state'))
+            caps.append(dict(pc=f'{pc:08X}', args=[r4, r5, r6, r7], stack=list(buf[14 * i + 6:14 * i + 14]),
+                             pr=f'{pr:08X}', frame=f, state=f'f{f}.state'))
         if kept:
             open(os.path.join(a.out, f'f{f}.state'), 'wb').write(start)
         if all(v >= a.max for v in per.values()): break

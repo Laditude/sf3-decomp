@@ -2736,6 +2736,62 @@ share) are in `decomp/s3/x026.c`: the 54 the disassembler finds and 11 it doesn'
   the coverage and the mutations). A DMA
   from 0x0607C5F0's stack buffer made funcdiff count stack addresses in hardware writes as equal, as in calls.
 
+## Text and windows, X003 (code, from the decomp, 29 Oct 2026; `decomp/s3/x003.c`)
+
+All 83 of S3's X003 functions (0x06036800, file 0x1C6, 20,012 bytes; resident in the field and in battle) are in
+`decomp/s3/x003.c`: the 67 the disassembler finds and 16 it doesn't. The 43 exports are in `SCENE_API.md` "X003".
+
+- **Windows**: 12 x 56 bytes at 0x0603BEC0. +0 the first element, +4 the last one's link field; +8 the size, +12 the
+  position (+24 and +36 the two frames before it, the one drawn), +16 the scale, +20 the turn, +22 the layer;
+  +48..+52 the opening or closing animation (+52 its count, stepped by the shade task; +50 = 99 once closed: the
+  typing task frees it); +54 the kind (bit 0: no frame); +55 auto-close (export 39 closes those: the message windows).
+  A window opens with the scale and turn a message's codes 11 and 12 left at 0x0603C618 / 0x0603C600.
+- **Elements**: 48 bytes each from a pool (*0x0603AF7C: 255, or 127 after export 0 with small set), linked from the
+  window; the free list's head 0x0603C1C0 and its last link 0x0603C1C4 (the head's address when empty). With none free,
+  export 10 frees the first element of type 0 that was taken and never attached. Each element has its own VDP1
+  texture slot: type 0 and 1 text, 2 an image, 16-19 the frame's edges, 20-23 its corners (part tables 0x0603C1D0 and
+  0x0603C250, from the graphics file). +10 a tag (export 7), +34 an animation (1-6: turn, scale, a drop; +46 frames).
+- **Messages**: Huffman-coded with the character before as the context. A message's block is
+  *(*0x00200024 + msg / 256 * 4), the message msg % 256 in it (each a length byte, then its bits); the tree for the
+  character before is *(*0x00200018 + prev * 8) (its leaves, then its shape in pre-order, a 1 bit a leaf; a 1 in the
+  stream skips the left subtree, its leaves counted). Two decoders with their own state: 0x0603B6D8-0x0603B6E4 for
+  printing, 0x0603B6E5-0x0603B6EC for export 31. The expander (0x060398B4) fills TEXT_BUF (0x0603C660, 16-bit codes;
+  its index 0x0603C64C): 16 the leader's name, 17 a unit's name by the next code, 18-25 the message arguments by type
+  (a unit's name, a monster's from message 0x648 + its kind; a class 0x19F + n, an item 0x51C + n, a spell 0x4D2 + n,
+  a number, a place 0x20A + n, 0x71B + n, 0x185 + n), 26 three names, 28 a name cut to a length; 0, 1, 2 and 30 end
+  it. Codes 8-12 and 15 keep their next code, less 1.
+- **Characters**: codes 32-255 from the font at *0x00200000 (26 bytes each, with its width), above from the 24-byte
+  glyphs at *0x0020000C (14 wide); a dakuten (0xDE, 0xDF) is drawn over the character before. A glyph's 13 rows go
+  to a byte-a-pixel buffer (bold: twice, a pixel apart), outlined (an empty pixel beside a fill pixel with fill
+  diagonally above or below takes the outline colour), with the shadow option (game state +0xF8) a row down and a
+  pixel right, then packed into a 16 x 16 texture of 4-bit pixels. The outline's top row reads the bytes above the
+  buffer, which are the stack below it: the C does the same.
+- **The typing task** (0x060379D8, priority 0x100, every frame): three text streams (3 x 32 bytes at 0x0603C160:
+  window, x, y, the code index, a counter, colour, +24, size) typed by their codes: 0 the end (the window closed), 1
+  and 2 wait for a button (1 with the arrow), 3 a new line, 4 sixty frames, 5 and 6 up to 15 or 60 frames or a
+  button, 7 the style reset, 8-10 colour, +24 and size, 11 and 12 the window's turn and scale, 14 x (written twice,
+  the second wins), 15 the window's animation, 29 a random mouth, 30 the end with the window left for the next
+  close-all; characters a few a frame by the text speed (game state +0xFC), each one moving the speaker's mouth
+  (0x06023ADC). A stream whose window is opening or closing, or every other frame at speed 0 with no button held,
+  waits, and the streams after it wait too (the loop's counter moves on, the stream doesn't); the loop ends after a
+  stream is cleared. Then the closed windows are freed and the rest sorted by layer, top and left and drawn: each
+  element's sprite command by its type (characters shaken by style 4 and spun by 8), unchanged ones only queued again.
+  Story flag 0x10A hides every window.
+- **The shade task** (0x06039F7C, priority 0): the darkened area behind the windows as one span a screen line
+  (240 x {start, end} in half pixels at 0x0603B6F0), copied to VDP2 0x25E57C00 the frame after it's rebuilt; rebuilt
+  when a window moves (0x0603C860), a turned window by its four projected corners and the edges between them. It also
+  steps each window's open and close count and cycles the cursor's colour (0x0603B484, 32 words).
+- **Cursors**: 4 x 32 bytes at 0x0603C870 (exports 32-34): kind 0 a box, kind 1 the 3D hand (the polygon list
+  0x0603B5C4, tilted by the frame clock 0x060214CC); a move eased in eighths over 3 frames, a pulse sizing it.
+- **Dimming**: export 37 keeps the window palette (0x0603BAB4) and writes it halved (0x0603BCB4) to colour RAM, once;
+  38 restores it. The palette (export 41) is turned by the hue option (game state +0xF5, 24 steps) and lightened by
+  +0xF6.
+- **Debug menu** (export 40, no caller in the game): nine tests "Scn", "Flg", "Prm", "Itm", "Sav", "Lod", "Snd",
+  "12P", "Cfg", run through X003's own export slots. Scn, Flg, Itm, Snd and Cfg call the module at 0x06088000 (X018,
+  file 0x1D4) exports 5, 1, 4, 2 and 0; Prm loads X033 (0x1DF) at 0x06078000, then X018 export 3; Sav and Lod load X032
+  (0x1DE) and call its exports 9 (flag 0x109 set around it) and 8, then reload X018 and file 0xE5 (to 0x002D0000);
+  12P trims the party to 12 (X002 export 26).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

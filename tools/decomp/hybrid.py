@@ -37,7 +37,9 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
              0x06054500: (0x026FA000, 0x026FC000),     # X007 (X008 shares the base: give it --ovl)
              0x06068000: (0x026FC000, 0x026FD000),     # X011 (X021 shares the base: --ovl 026FF000, up to 0x02700000)
              0x06088000: (0x026FD000, 0x026FF000),     # X017 (X014, X018, X032, X035 share the base: give them --ovl)
-             0x06078000: (0x02700000, 0x02702000)}     # X026 (X023, X025, X027, X033, X044 share the base: --ovl)
+             0x06078000: (0x02700000, 0x02702000),     # X026 (X023, X025, X027, X033, X044 share the base: --ovl)
+             0x06036800: (0x02706800, 0x02708000)}     # X003
+# X014 (base 0x06088000, X017's): --ovl 02702000, 16,492 bytes to 0x0270606C
 
 
 # GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,
@@ -66,13 +68,13 @@ def run(cmd):
     return r.stdout
 
 
-def slots(data, base, extra=()):
+def slots(data, base, extra=(), middle=()):
     """{function start: slot end}: code and literal pool, never past the next function's start. `extra`: starts the
     C declares (ORIG, ENTRY) that the disassembler didn't find (reached only through a register, no prologue); such
     a function is traced from its start the same way, and it bounds the function before it. (Running its slot to the
     next start instead nop-filled X013's tables after its last function, 0x060869CC, 27 Oct 2026.)"""
     m = Module(data, base); found = m.find_functions()
-    starts = sorted(set(found) | set(extra)) + [base + len(data)]
+    starts = sorted((set(found) - set(middle)) | set(extra)) + [base + len(data)]   # middle: MIDDLE() in the C
     out = {}
     for a, nxt in zip(starts, starts[1:]):
         f = m.funcs.get(a)
@@ -95,8 +97,10 @@ def build(original, base, c_file, out, report=None, ovl_base=None):
     orig = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
     stray = [n for n, sz in secs if int(sz, 16) and n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.')]
     if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
-    entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', open(c_file, encoding='utf-8').read(), re.M)]
-    sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries)
+    src = open(c_file, encoding='utf-8').read()
+    entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', src, re.M)]
+    middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)]
+    sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
     lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in LIBGCC.items()] + ['SECTIONS {'], {}, lo_
     for n, sz in orig:
