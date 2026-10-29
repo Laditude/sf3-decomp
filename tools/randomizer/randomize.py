@@ -1,10 +1,11 @@
 """The SF3 randomizer, v1 (docs/RANDOMIZER.md "v1"): characters, items and enemies replaced within pools you edit
 as CSV files, written as a patched copy of your own disc (unmodded, or translated with any patch-wizard options).
 
-    python -I randomize.py init DISC.cue OUT_DIR [--packs DIR]
+    python -I randomize.py init DISC.cue OUT_DIR [--packs DIR [--roster ROSTER.csv [--class-map MAP.csv]]]
         writes the pool files for that disc into OUT_DIR: characters.csv, classes.csv, items.csv, enemies.csv
     python -I randomize.py make DISC.cue OUT_PREFIX [--seed N] [--mode random|class|scenario]
-                                [--pools DIR] [--draw POOL,...] [--packs DIR] [--no-items] [--no-enemies] [--no-names]
+                                [--pools DIR] [--draw POOL,...] [--packs DIR] [--roster ROSTER.csv] [--class-map MAP.csv]
+                                [--no-items] [--no-enemies] [--no-names]
         writes "OUT_PREFIX (Track 1).bin", "(Track 2).bin", OUT_PREFIX.cue and OUT_PREFIX_spoiler/ (what went
         where); the pool files from --pools (default: the init ones beside OUT_PREFIX, else the defaults)
 
@@ -19,11 +20,14 @@ Characters from outside this disc (Shining the Holy Ark, SF1, SF2 ...) come as c
 (docs/RANDOMIZER_PACKS.md): `init ... --packs DIR` lists each pack in characters.csv (key pack:<folder>, art the
 folder; variants are looks of another character and aren't listed), `make ... --packs DIR` draws the packs that
 are ready (models, and battle and field sets with set.json at every stage) like the disc's characters. A pack's
-newcomer keeps the slot's stats, class and portrait until the roster gives it its own, and gets the pack's name,
-combat models and map sprites (packart.py), written into the files of a disc character placed nowhere; the slot's
-enemy versions play it too (portrait excepted). It goes to no class pool before it has a class.
+newcomer gets its rows from Chris's roster sheet (--roster, its CSV export; roster.py): its class line, stats,
+spells, specials, types and kit, at the slot's level and tier (a pack the roster lacks keeps the slot's rows), and
+the pack's name, combat models and map sprites (packart.py), written into the files of a disc character placed
+nowhere; its portrait stays the slot's, and the slot's enemy versions play it too (portrait excepted). Its class
+pool is its roster line's lowest class (none without the roster). --class-map gives a disc class for the sheet's
+class names the disc lacks (a CSV: sheet, disc).
 """
-import os, sys, csv, random, argparse, tempfile, shutil, collections
+import os, sys, csv, random, argparse, tempfile, shutil, collections, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, '..', 'disc'))
 from s3_swap import Disc, Mod
@@ -117,6 +121,84 @@ def pack_info(t, packs, row):
     if not {'P', 'F'} <= kinds:
         return None, None, f'its battle and field sets need set.json at every stage (complete: {sorted(kinds) or "none"})'
     return folder, meta, kinds
+
+
+POOL_TYPES = {'Shining Force 1': 'SF1', 'Shining Force 2': 'SF2', 'Shining the Holy Ark': 'SArk'}   # pack pool: roster Type
+
+
+def roster_row(rows, folder, meta):
+    """a pack's row of Chris's roster: the folder is its roster name (docs/RANDOMIZER_PACKS.md); a name two rows
+    share (the two Lukes) or a folder the roster lacks (SF1's Luke is "Luke (Lug)") by the pack's name and pool"""
+    hits = [r for r in rows if r['Characters'] == os.path.basename(folder)]
+    by_name = not hits
+    if by_name: hits = [r for r in rows if r['Characters'] == meta['name']]
+    ty = POOL_TYPES.get(meta.get('pool', ''))
+    if ty and (by_name or len(hits) > 1): hits = [r for r in hits if r.get('Type') == ty]   # not SF3's Arthur
+    return hits[0] if len(hits) == 1 else None
+
+
+def read_class_map(path):
+    """{sheet class name: disc class name} from a CSV of two columns (header: sheet, disc), for the sheet's
+    class names the disc lacks (Chris maps each to the closest original)"""
+    if not path: return {}
+    with open(path, newline='', encoding='utf-8-sig') as f:
+        return {r[0].strip(): r[1].strip() for r in list(csv.reader(f))[1:] if len(r) >= 2 and r[0].strip()}
+
+
+def roster_own(t, rgame, items, row, p, classes=None):
+    """(rows, notes): a pack newcomer's rows in slot p from its roster row (roster.py), character byte p:
+    {'stats': its rows at the tiers the slot has, 'start': [the slot's level, the newcomer's class at the slot's
+    tier and kit], 'promo': [its second promotion]}, or None (the slot keeps its rows) when the sheet gives no
+    class of the disc at the slot's tiers. A tier the line lacks keeps the slot's row; unpromoted and promoted
+    go together (the engine promotes class u to u + 0x20)"""
+    import roster
+    line, notes = roster.class_line(row, rgame, classes)
+    slot = {castlib.tier_of(r[1]): r for r in t.stats(p)}
+    use = {k: line[k] for k in slot if k in line}
+    if 0 in slot and 1 in slot and (0 in use) != (1 in use): use.pop(0, None); use.pop(1, None)
+    if not use: return None, notes + ['no class of the disc at the slot\'s tiers: the slot\'s rows stay']
+    try:
+        made, more = roster.stats_rows(row, rgame, use, template=slot)
+    except ValueError as e:
+        return None, notes + [f'{e}: the slot\'s rows stay']
+    notes += more
+    tiers = sorted(slot)
+    stats = [bytes([p]) + bytes(made[k][1:]) if k in use else slot[k] for k in tiers]
+    notes += [f'tier {k}: the slot\'s row stays (class {slot[k][1]:#04x})' for k in tiers if k not in use]
+    cls = {k: r[1] for k, r in zip(tiers, stats)}
+    # starting row: the slot's level and joining tier; the newcomer's class there, sex, weapon, accessory, items
+    # and weapon skills (a weapon or accessory it can't use: the slot's if it can, else none)
+    rp = t.start(p); k = castlib.tier_of(rp[1]); jr = stats[tiers.index(k)]
+    st = bytearray(rp); st[1] = cls[k]
+    sex = {'male': 1, 'female': 2}.get(row.get('Sex', '').strip().lower())
+    if sex: st[3] = sex
+    item_id = {it['name'].lower(): it['id'] for it in items if it['id'] and it['name'] not in ('', '???')}
+    filled = lambda col: row.get(col, '') not in ('', '0')
+    def pick(col, types, old):
+        v, i = row.get(col, ''), None
+        if filled(col):
+            i = item_id.get(v.lower())
+            if i is None: notes.append(f'{col} {v}: no item of the disc')
+            elif items[i]['type'] not in types: notes.append(f'{col} {v}: a {items[i]["type_name"]}, not a type it uses'); i = None
+        if i is None:
+            i = old if old and items[old]['type'] in types else 0
+            if filled(col): notes.append(f'{col}: ' + (f'the slot\'s {items[i]["name"]}' if i else 'none'))
+        return i
+    ws, acc = [x for x in jr[0x73:0x77] if x], [x for x in jr[0x77:0x7B] if x]
+    struct.pack_into('>HH', st, 4, pick('Weapon', ws, struct.unpack_from('>H', rp, 4)[0]),
+                     pick('Accessory', acc, struct.unpack_from('>H', rp, 6)[0]))
+    if any(filled(f'Item #{i}') for i in range(1, 5)):         # none listed: the slot's
+        ids = []
+        for i in range(1, 5):
+            v = row.get(f'Item #{i}', '')
+            ids.append(item_id.get(v.lower(), 0) if filled(f'Item #{i}') else 0)
+            if filled(f'Item #{i}') and not ids[-1]: notes.append(f'Item #{i} {v}: no item of the disc')
+        struct.pack_into('>4H', st, 8, *ids)
+    for i in range(4):
+        ty, pts = jr[0x73 + i], int(roster.number(row.get(f'WXP #{i + 1}')) or 0)
+        st[16 + 4 * i:20 + 4 * i] = bytes([ty, 0]) + struct.pack('>H', min(pts, 9999)) if ty else bytes(4)
+    promo = [bytes([p, cls[1], cls[2]]) + r[3:] if {1, 2} <= set(cls) else r for r in t.promo(p)]
+    return {'stats': stats, 'start': [bytes(st)], 'promo': promo}, notes
 
 
 CHAR_COLS = ['key', 'name', 'origin', 'scenario', 'cls', 'class_name', 'pool', 'enabled', 'art', 'notes']
@@ -226,7 +308,7 @@ def place_packs(disc, t, mod, new_of, pack_of, packs):
         castlib.sheet_sets(disc, t, {p: key}, mod, targets, new_sets)
         if monster_names: castlib.rename(disc, t, mod, {}, {m: meta['name'] for m in monster_names})
         mod.rep.append(f'pack {key} in slot {p}: files of {donor} ({model}, {", ".join(files_of(donor).values())}); '
-                       f'the slot\'s stats, class and portrait stay')
+                       f'the slot\'s portrait stays')
 
 
 def write_image(cue, mod, out_prefix):
@@ -247,10 +329,29 @@ def write_image(cue, mod, out_prefix):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def roster_of(disc, path, class_map=None):
+    """Chris's roster sheet (its CSV export) for the packs' rows: {rows, game (roster.Game), items, classes,
+    line(row) -> {tier: class id}}"""
+    import roster
+    rg = roster.Game(disc)
+    classes = read_class_map(class_map)
+    return dict(rows=roster.load(path), game=rg, items=scenario.Game(disc).items(), classes=classes,
+                line=lambda row: roster.class_line(row, rg, classes)[0])
+
+
 def cmd_init(a):
     disc = Disc(track1(a.disc)); cat = Catalogue(disc)
     os.makedirs(a.out, exist_ok=True)
     packs = pack_rows(a.packs) if a.packs else []
+    if packs and a.roster:                               # a pack's class: its roster line's lowest class
+        import importer
+        sheet = roster_of(disc, a.roster, a.class_map)
+        for r in packs:
+            folder = os.path.join(a.packs, r['art'])
+            row = roster_row(sheet['rows'], folder, importer.load(os.path.join(folder, 'character.json'))['meta'])
+            line = sheet['line'](row) if row else {}
+            if line: r['cls'], r['class_name'] = f'{line[min(line)]:#04x}', cat.class_name(line[min(line)])
+            else: r['notes'] = 'not in the roster' if row is None else 'no class of the disc in the roster'
     write_csv(os.path.join(a.out, 'characters.csv'), CHAR_COLS, cat.characters() + packs)
     write_csv(os.path.join(a.out, 'classes.csv'), CLASS_COLS, cat.classes())
     import s3_items, s3_enemies
@@ -276,6 +377,13 @@ def cmd_make(a):
             folder, meta, kinds = pack_info(cat.t, a.packs, r)
             if folder: packs[r['key']] = (folder, meta, kinds)
             else: plog.append(f'{r["key"]}: {kinds}')
+    sheet = roster_of(disc, a.roster, a.class_map) if a.roster else None
+    if sheet:                                            # a pack's class pool: its roster line's lowest class
+        for r in chars:
+            if r['key'] in packs and not str(r.get('cls', '')).strip():
+                row = roster_row(sheet['rows'], *packs[r['key']][:2])
+                line = sheet['line'](row) if row else {}
+                if line: r['cls'], r['class_name'] = f'{line[min(line)]:#04x}', cat.class_name(line[min(line)])
     new_of, log = plan_characters(cat, chars, classes, a.mode, draw, rng, packs)
     log += plog
     mod = Mod(disc)
@@ -309,11 +417,22 @@ def cmd_make(a):
         with open(os.path.join(spoil, 'enemies.csv'), 'w', newline='', encoding='utf-8') as f:
             w = csv.writer(f); w.writerow(['battle', 'was', 'units', 'now', 'pool', 'scope'])
             w.writerows(s3_enemies.spoiler(game, plan))
-    # characters last: their sheet edits go on the sheets the enemy randomizer rebuilt. A pack's slot keeps its
-    # rows (stats and class until the roster gives the newcomer its own) and gets the pack's name and art
+    # characters last: their sheet edits go on the sheets the enemy randomizer rebuilt. A pack's slot gets the
+    # newcomer's rows from the roster (else it keeps its own), name and art
     pack_of = {p: c for p, c in new_of.items() if isinstance(c, str)}
+    own = {}
+    for p, key in sorted(pack_of.items()):
+        row = roster_row(sheet['rows'], *packs[key][:2]) if sheet else None
+        if row is None:
+            mod.rep.append(f'pack {key} in slot {p}: ' + ('not in the roster: ' if sheet else '') + 'the slot\'s rows stay')
+            continue
+        rows, notes = roster_own(cat.t, sheet['game'], sheet['items'], row, p, sheet['classes'])
+        if rows: own[p] = rows
+        mod.rep.append(f'pack {key} in slot {p}: ' + (f'the roster\'s rows ({row["Characters"]}, classes '
+                       + ', '.join(f'{r[1]:#04x}' for r in rows['stats']) + ')' if rows else 'the slot\'s rows stay')
+                       + ''.join(f'; {n}' for n in notes))
     castlib.place(disc, cat.t, {p: p if p in pack_of else c for p, c in new_of.items()}, names=a.names, mod=mod,
-                  keep=set(pack_of), extra_names={p: packs[c][1]['name'] for p, c in pack_of.items()})
+                  keep=set(pack_of), extra_names={p: packs[c][1]['name'] for p, c in pack_of.items()}, own=own)
     if pack_of:
         place_packs(disc, cat.t, mod, new_of, pack_of, packs)
     open(os.path.join(spoil, 'report.txt'), 'w', encoding='utf-8').write('\n'.join(log + mod.rep) + '\n')
@@ -332,6 +451,7 @@ def main():
     m.add_argument('--seed', type=int, default=1); m.add_argument('--mode', choices=['random', 'class', 'scenario'], default='random')
     m.add_argument('--pools'); m.add_argument('--draw'); m.add_argument('--packs')
     i.add_argument('--packs')
+    for p in (i, m): p.add_argument('--roster'); p.add_argument('--class-map')
     m.add_argument('--no-items', action='store_true'); m.add_argument('--no-enemies', action='store_true')
     m.add_argument('--no-names', dest='names', action='store_false')
     a = ap.parse_args()

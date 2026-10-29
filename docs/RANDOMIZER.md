@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (68 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (71 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -203,7 +203,10 @@ randomizer, the per-disc tables and the item list, the enemy randomizer (below);
 checks (frame sets in either naming, a tiny built X8PC with missing animations, an oversized mesh
 and too many attack chunks), auto-fill, path rebasing and checklist; x8view over all 384 S3 party
 sub-models (each parses to its part count, none breaks a limit); roster.py's growth figures, its
-audit of a sheet row against a stats row and the stats rows it builds from one; setjson.py's frame order. A review of the
+audit of a sheet row against a stats row and the stats rows it builds from one; a pack's roster row
+by name and game, a newcomer's roster rows in a kept slot (every copy, the starting row and kit, the
+second promotion, the story's set_class literals), a kept slot keeping its rows while its character
+plays elsewhere, and the rows nothing reads leaving for room; setjson.py's frame order. A review of the
 first commit found 12 issues; each has a fix and a test.
 
 ## Proof on S3 (27 Oct 2026)
@@ -531,14 +534,16 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   characters.csv as `pack:<folder>`; `make ... --packs DIR` draws the ready ones (models, battle
   and field sets with set.json at every stage) with the disc's characters. A pack newcomer:
   - needs every sprite kind the slot shows (a walking row can use its field sets) and, in class
-    mode, a class (none before the roster gives it one);
+    mode, a class: its roster line's lowest class (`init`/`make --roster`), none without the roster;
   - plays the slot's enemy versions too (S3: Edmund 0x80, Marky 0x9C, Produn 0xA7, the White
     Dragon 0x70): their HUD figure in ENEMY.CHP, their map sprite on their battles' sheets and their
     name in every dialogue bank (their model follows the slot's model row); their portrait stays
     until packs have portraits. Seed 158 puts the test pack in Edmund's slot: his enemy version in
     battle 312 becomes it (built; not reached in a run yet);
-  - keeps the slot's stats, class, promotions and portrait (`cast.place(keep=...)`, while the slot's
-    own character may play elsewhere) until Chris's roster gives it its own;
+  - gets its rows from Chris's roster with `--roster ROSTER.csv` (below, "A pack newcomer's rows"),
+    else keeps the slot's (`cast.place(keep=..., own=...)`); its portrait stays the slot's. The slot's
+    own character may play elsewhere as well: each copy of the tables then holds both. (Before 29 Oct
+    the slot lost its rows to that character, so the newcomer had none; a full draw hits it often.);
   - gets its pack's name (`rename` with text) and art, written into the files of a disc character
     placed nowhere (`place_packs`; the slot's own when its character is out), so no row that moved
     reads them.
@@ -547,8 +552,7 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
 - Shown in Beetle with a set.json written from the Imperial Knight's scripts and Synival's
   definition: SF1 Arthur's centaur model in Gracia's slot casts her spells, and his 4-direction battle
   figure (a monster host) draws on the battle map.
-- Still to do: a pack newcomer's stats from Chris's roster, portraits, an enemy-version battle in a
-  run, and S1/S2's model and sprite rows.
+- Still to do: portraits, an enemy-version battle in a run, and S1/S2's model and sprite rows.
 
 ## Roster
 
@@ -617,4 +621,37 @@ the caller), inside what the disc already has, so no list grows:
   7 curve-start quirks, and the promoted joiners: 35 (118 cells) don't reach the game's promoted
   start from unpromoted level 10 plus their bonus (`Work/roster/paste_promoted_bonuses_3.csv` has
   the bonuses that do; 4 would be below 0).
-- Not yet in `randomize.py`: a pack newcomer still keeps the slot's rows.
+
+### A pack newcomer's rows (`randomize.py --roster`, 29 Oct 2026)
+
+`make ... --packs DIR --roster ROSTER.csv [--class-map MAP.csv]` gives each pack newcomer its own
+rows (`randomize.roster_own`), in every copy of the tables, character byte the slot's:
+- **The roster row:** the pack's folder is its roster name. A name two rows share (the two Lukes), or
+  a folder the sheet lacks (SF1's Luke is `Luke (Lug)`), is resolved by the pack's name and pool
+  (Shining Force 1 → SF1, 2 → SF2, Shining the Holy Ark → SArk). It is never another game's character
+  of that name: the Holy Ark's Arthur doesn't take SF3's.
+- **Stats rows** at the tiers the slot has (the newcomer joins at the slot's level and tier), from
+  `class_line` and `stats_rows`. A tier the line lacks keeps the slot's row. Unpromoted and promoted
+  go together, because the engine promotes class u to u + 0x20. With no class of the disc at the
+  slot's tiers, or a needed tier without base stats or figures, the slot keeps all its rows (reported).
+  `--class-map` (a CSV: sheet, disc) gives a disc class for the sheet's names the disc lacks.
+- **Starting row:** the slot's level; the newcomer's class at the slot's joining tier, sex, weapon
+  and accessory (the sheet's when the disc has the item and the newcomer uses its type, else the
+  slot's when it can, else none), items (the slot's when the sheet lists none) and weapon skills
+  (its weapon types, points from WXP #1-4).
+- **Second promotion row:** {slot, promoted class, Innovator class}. The story's `set_class` literals
+  (X1BTLAHL: Julian 0x20/0x48, Gracia 0x58) take the newcomer's class of that tier.
+- **Room:** each table has room for one more row on S3. A kept slot whose own character plays elsewhere
+  can need more (3-tier slots, 2-tier leavers). Stats rows that don't fit then lose the rows nothing
+  reads: a moved character's tiers below the tier its new slot joins at.
+- **Coverage, sheet of 29 Oct 01:38:**
+  - 97 of 99 packs have a row (not Elise or Fidelity).
+  - The SF1 rows (29) and 25 of the 26 SF2 rows have no base stats yet, and Lorinil none, so those
+    packs keep the slot's rows.
+  - The expansion's classes (Advisor, Tactician, Strategos ...) need a `--class-map`.
+  - The Holy Ark, Monster and Soldier rows and the other Story rows are complete.
+- **Shown in Beetle** (seed 52, the Arthur (stha) test pack): it lands in Penn's slot (14), and Penn
+  plays slot 29. On a new game the record of 14 reads "Arthur", class 0x00 (Swordsman, the sheet's),
+  level 10 (the slot's), move 6, luck 6 and Egress 1 (the sheet's). HP 24 is the curve's level-10
+  point; MP, attack, defence and agility are within 1 of it (the routine varies them). Penn's record
+  in 29 is his own class 0x29 at that slot's level 17.

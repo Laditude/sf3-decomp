@@ -304,8 +304,8 @@ def stats_rows(r, game, line, template=None):
             else:
                 bonus = number(r.get(f'{s} {mark}'))
                 start = None if bonus is None else cv[tier - 1][2 if tier == 1 else 4] + bonus
-            if start is None or any(f is None for f in figs):
-                if tier in line: raise ValueError(f'{r["Characters"]}: {s} {label} has no base/bonus or figures')
+            if start is None or any(f is None for f in figs):       # a tier above needs this one too
+                if any(k >= tier for k in line): raise ValueError(f'{r["Characters"]}: {s} {label} has no base/bonus or figures')
                 break
             pts = [int(start)]
             for b, f in enumerate(figs):
