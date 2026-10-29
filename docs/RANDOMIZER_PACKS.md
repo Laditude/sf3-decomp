@@ -120,7 +120,10 @@ Eric/
     the host's sprite definition (`Walking 1`, `Idle (Field) 1` ...: Synival's names, which the
     drafts use). `tools/randomizer/setjson.py` derives the order from the host set's own animation
     scripts, so only the host (character, tier, set) is needed. Max's U sets fit Synbios tier 0;
-    his P1 set uses Walking 1-5, the layout of Synbios's tier 2.
+    his P1 set uses Walking 1-5, the layout of Synbios's tier 2. `setjson.py --batch` does this for
+    every folder and picks a host itself (the one your notes name when it fits). It needs the names of
+    one definition, at that definition's frame size: Campbell's are Idle 1-3 and Walking 1-3, not
+    Synbios's Idle (Battle) 1-3 and Walking 1-4. Its report lists the folders no host fits and why.
   - A host of any tier works for any stage: the converter gives each set the tier marker of the
     slot it goes into (a set keeping its host's marker doesn't show at another tier).
   - Build each pose once. The small set (12 frames) always takes the full set's frames for its

@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (71 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (74 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -206,7 +206,8 @@ sub-models (each parses to its part count, none breaks a limit); roster.py's gro
 audit of a sheet row against a stats row and the stats rows it builds from one; a pack's roster row
 by name and game, a newcomer's roster rows in a kept slot (every copy, the starting row and kit, the
 second promotion, the story's set_class literals), a kept slot keeping its rows while its character
-plays elsewhere, and the rows nothing reads leaving for room; setjson.py's frame order. A review of the
+plays elsewhere, and the rows nothing reads leaving for room; setjson.py's frame order, the hosts a
+pack's notes name and its batch over a packs folder (the noted host, a folder no host fits). A review of the
 first commit found 12 issues; each has a fix and a test.
 
 ## Proof on S3 (27 Oct 2026)
@@ -496,6 +497,24 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   the folder has, and one consistent match of all the scripts names every pose. Synbios's tier 0:
   battle Walking 1, Walking 4, Idle (Field) 1, Walking 2, Walking 3, Idle (Battle) 1-3; field
   Walking 1, 4, Idle (Field) 1, Walking 2, 3, Idle (Field) 2, 3, Nodding 2, 1, ShakingHead 1, 2.
+- `setjson.py IMAGE.cue PACKS_DIR --batch REPORT.csv [--write]` (29 Oct 2026): every sprite folder
+  of the packs without a set.json, on a party host whose scripts fit the folder's pose names, with
+  every listed frame in the folder and frames of the folder's size. The host is:
+  - the one the pack's notes name for that stage ("U on Masqurin tier 1; P on Zero tier 2", P = P1)
+    when it fits;
+  - else one of the stage's tier with the fewest frames left over (hosts of one script shape give
+    the same order: 55 fit a typical battle folder).
+
+  The report has each folder's host, or why none fits. On the 27 Oct packs: 196 of 315 folders, and
+  23 of the 99 packs ready at every stage (1 before). The other 119 folders:
+  - names from another scheme than any definition's: the centaur knights' battle sets on Campbell use
+    Synbios's names (Idle (Battle) 1-3, Walking 1-4) where Campbell's definition has Idle 1-3 and
+    Walking 1-3, and some field sets mix Walking 1, 3, 4, 5 with Idle (Field) 1-3;
+  - a frame size no host with those names has (48x40 field frames: the party's field sets are 40x40);
+  - monster hosts (setjson.py reads party hosts only).
+
+  The notes' host often doesn't fit while others do: the drafts carry Synbios's names, not the noted
+  host's own (Robby, Masqurin).
 - The modeller's CHRTool kit (28 Oct, built on Synival's CHRTool) is their own preview route, not
   ours: our tools stay our own code. Two of its facts agree with ours: a small set's frames are
   the full set's, and a CHP file's padding holds stale data (we write zeros, as only the sets are
@@ -533,6 +552,9 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
 - In the randomizer: `randomize.py init ... --packs DIR` lists the packs (variants excepted) in
   characters.csv as `pack:<folder>`; `make ... --packs DIR` draws the ready ones (models, battle
   and field sets with set.json at every stage) with the disc's characters. A pack newcomer:
+  - is one character however many looks it has: alternative packs (another rig or look with the same
+    name and pool, e.g. "Kazin (alt)", "Akane (Hagane rig)") are one candidate, whose look the seed
+    picks (`one_look`; a 29 Oct draw had placed Kazin, Sarah and Akane twice each);
   - needs every sprite kind the slot shows (a walking row can use its field sets) and, in class
     mode, a class: its roster line's lowest class (`init`/`make --roster`), none without the roster;
   - plays the slot's enemy versions too (S3: Edmund 0x80, Marky 0x9C, Produn 0xA7, the White

@@ -123,6 +123,21 @@ def pack_info(t, packs, row):
     return folder, meta, kinds
 
 
+def one_look(packs, seed):
+    """packs {key: (folder, meta, kinds)} keeps one pack per character: alternatives (another rig or look, the same
+    name and pool, no variant_of: "Kazin (alt)", "Akane (Hagane rig)") are one character, whose look the seed
+    picks. -> log lines for the others, taken out of packs"""
+    looks, log = collections.defaultdict(list), []
+    for k, (folder, meta, kinds) in sorted(packs.items()): looks[(meta['name'], meta.get('pool', ''))].append(k)
+    pick = random.Random(f'{seed} looks')
+    for (name, pool), keys in looks.items():
+        if len(keys) < 2: continue
+        keep = pick.choice(keys)
+        for k in keys:
+            if k != keep: del packs[k]; log.append(f'{k}: another look of {name} ({pool}); this seed uses {keep}')
+    return log
+
+
 POOL_TYPES = {'Shining Force 1': 'SF1', 'Shining Force 2': 'SF2', 'Shining the Holy Ark': 'SArk'}   # pack pool: roster Type
 
 
@@ -377,6 +392,7 @@ def cmd_make(a):
             folder, meta, kinds = pack_info(cat.t, a.packs, r)
             if folder: packs[r['key']] = (folder, meta, kinds)
             else: plog.append(f'{r["key"]}: {kinds}')
+        plog += one_look(packs, a.seed)               # alternatives of one character: one look
     sheet = roster_of(disc, a.roster, a.class_map) if a.roster else None
     if sheet:                                            # a pack's class pool: its roster line's lowest class
         for r in chars:

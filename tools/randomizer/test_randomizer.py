@@ -1142,6 +1142,44 @@ class SetJson(unittest.TestCase):
         with self.assertRaises(ValueError): setjson.order(6, 54, scripts, anims, have)      # pose 8 plays nowhere
         with self.assertRaises(ValueError): setjson.order(6, 48, scripts, anims, have - {'Walking 4'})
 
+    def test_noted_hosts(self):
+        import setjson
+        names = {'Robby': 34, 'Masqurin': 2, 'Zero': 27}
+        self.assertEqual(setjson.noted_hosts('SF1/SF2 draft: U on Masqurin tier 1; P on Zero tier 2. S1/S2 have two stages.', names),
+                         {'U': (2, 1), 'P1': (27, 2)})
+        self.assertEqual(setjson.noted_hosts('P on Master Mage (monster 56).', names), {})
+
+    @unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+    def test_batch(self):
+        """every sprite folder of a packs folder: the noted host when its scripts fit the frames' pose names and
+        size, a set.json written; a folder no host fits is reported and left alone"""
+        import setjson, cast, packart, chpset
+        if not os.path.isdir(setjson.SPRITES): self.skipTest('needs the sprite definitions')
+        d = disc(); t = cast.Tables(d)
+        small, full = packart.host_sets(d, t, {'disc': 'S3', 'kind': 'party', 'character': 0, 'tier': 0, 'set': 'battle'})
+        e = chpset.entries(full)[0]
+        nd, nframes, sc = setjson.scripts(full)
+        names = setjson.order(nd, nframes, sc, setjson.animations(os.path.join(setjson.SPRITES, 'Synbios (U).SF3Sprite'), nd),
+                              {'Walking 1', 'Walking 2', 'Walking 3', 'Walking 4', 'Idle (Field) 1', 'Idle (Battle) 1',
+                               'Idle (Battle) 2', 'Idle (Battle) 3'})
+        with tempfile.TemporaryDirectory() as tmp:
+            packs = os.path.join(tmp, 'packs')
+            for pack, frames in (('Tester', set(names)), ('Odd', {n.replace('Walking 4', 'Walking 9') for n in names})):
+                os.makedirs(os.path.join(packs, pack, 'U', 'sprites', 'battle'))
+                with open(os.path.join(packs, pack, 'character.json'), 'w', encoding='utf-8') as f:
+                    json.dump({'meta': {'name': pack, 'stages': ['U'], 'notes': 'U on Synbios tier 0.'}}, f)
+                for n in frames:
+                    write_png(os.path.join(packs, pack, 'U', 'sprites', 'battle', n + '.png'), e['w'], e['h'], bytes(4 * e['w'] * e['h']))
+            rows = {r[0]: r for r in setjson.batch(d, t, packs, write=True)}
+            self.assertEqual(rows['Tester'][3:], ('Synbios 0/0', 'the noted host'))
+            with open(os.path.join(packs, 'Tester', 'U', 'sprites', 'battle', 'set.json'), encoding='utf-8') as f:
+                sj = json.load(f)
+            self.assertEqual((sj['host'], sj['frames']), ({'disc': 'S3', 'kind': 'party', 'character': 0, 'tier': 0, 'set': 'battle'}, names))
+            self.assertEqual(rows['Odd'][3], '')
+            self.assertIn('no party host fits', rows['Odd'][4])
+            self.assertFalse(os.path.exists(os.path.join(packs, 'Odd', 'U', 'sprites', 'battle', 'set.json')))
+            self.assertEqual(setjson.batch(d, t, packs)[1][4], 'has a set.json')
+
 
 class Roster(unittest.TestCase):
     """roster.py: growth figures and the audit of a sheet row against a stats row (no disc)"""
@@ -1181,6 +1219,20 @@ class Roster(unittest.TestCase):
                                ('correct', 'U-MPCurve1'): '0.000', ('correct', 'Weapon #1'): 'Sword',
                                ('correct', 'Class P1'): 'Bow Master', ('info', 'Initial Class'): '',
                                ('correct', 'Initial Class'): '', ('info', 'U-AttackCurve4'): '', ('info', 'U-AttackCurve5'): ''})
+
+    def test_one_look_per_character(self):
+        """alternative packs of one character (same name and pool) are one candidate; the seed picks the look"""
+        import randomize
+        make = lambda: {f'pack:{f}': (f, {'name': n, 'pool': p}, {'P', 'F'}) for f, n, p in
+                        (('Kazin', 'Kazin', 'SF2'), ('Kazin (alt)', 'Kazin', 'SF2'), ('Akane', 'Akane', 'StHA'),
+                         ('Luke', 'Luke', 'SF2'), ('Luke (Lug)', 'Luke', 'SF1'))}
+        seen = set()
+        for seed in range(20):
+            packs = make(); log = randomize.one_look(packs, seed)
+            self.assertEqual(len(packs), 4); self.assertEqual(len(log), 1)
+            self.assertIn('pack:Akane', packs); self.assertIn('pack:Luke (Lug)', packs)
+            seen |= {k for k in packs if k.startswith('pack:Kazin')}
+        self.assertEqual(seen, {'pack:Kazin', 'pack:Kazin (alt)'})
 
     def test_pack_rows_by_name_and_game(self):
         """a pack's roster row: its folder's name; a name two rows share, or a folder the sheet lacks, by the
