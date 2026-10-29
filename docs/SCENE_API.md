@@ -123,8 +123,10 @@ conversation there (1,010 stores), then each say call prints it with X003 slot 1
 The speaker argument `who` is: an actor id (bits 0–11), plus 0x1000 to force the window right of the actor or
 0x2000 to the left; -1 means no speaker (window centred, no portrait); 0x800 | face shows portrait `face` with no actor.
 The portrait comes from X002 slot 67 (actor → face id: 0x800|n → n; 60 → the scenario leader's face; 61+ →
-the NPC sprite's face from table 0x0602D3B0). `pflags` is passed to the portrait window: 128 (0x80) at 2,326
-of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on screen is not identified; use 128.
+the NPC sprite's face from table 0x0602D3B0). `pflags` sets the portrait's eyes and mouth (ENGINE_NOTES "The
+cutscene library, X022"): 0x80 blinking eyes (128, at 2,326 of 3,297 sites), 0x100 blinking from half-shut eyes,
+0x200 eyes shut, 0x400 open eyes drawn with their transparent pixels; 0x1000 mouth shut (0x2000 undoes it); 0x800
+a kind-2 window.
 
 | Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
 |---|---|---|---|---|---|---|
@@ -139,17 +141,17 @@ of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on scree
 | 16 | 0x06070CC8 | portrait_preload | `void portrait_preload(s32 actor)` | Starts an asynchronous CD load of the actor's face (slot 99) unless cached or skipping. Avoids a pause at the next say. | code | X1BORO@0605E34A(64) (91/18) |
 | 20 | 0x06070D08 | portrait_open | `void portrait_open(s32 actor, s32 x, s32 y, u32 pflags)` | Opens the actor's portrait window at screen (x, y) (42,52 = top-left), loading it if needed (slot 100). | code | X1ASPI_C@0605EE7C(31,42,52,880) (95/29) |
 | 21 | 0x06070D88 | portrait_close | `void portrait_close(s32 actor)` | Closes the actor's portrait window (0x06074170). | code | X1ASPI_C@0605EF42(31) (48/16) |
-| 22 | 0x06070E24 | portrait_set | `void portrait_set(s32 actor, s32 n)` | 0x06074D4C(face, n): changes the open portrait (expression/frame?). | guess | unused |
+| 22 | 0x06070E24 | portrait_set | `void portrait_set(s32 actor, u32 pflags)` | Sets the eye and mouth modes (the pflags bits above) of the open portraits of the actor's face (0x06074D4C). | code | unused |
 | 23 | 0x06070DA8 | portrait_forget | `void portrait_forget(s32 actor)` | Drops the actor's face from the two-entry cache at 0x06023B08 and frees it (0x060741DC). | code | X1ASPI_C@0605EF48(31) (32/16) |
-| 98 | 0x06074C44 | face_status | `int face_status(u32 face)` | -3 if face > 299; otherwise a load state; scenes test for -1. | code (partial) | X1DESUTO@0605E65C(210) (4/2) |
-| 99 | 0x06074CC0 | face_prefetch | `void face_prefetch(u32 face, int n)` | Asynchronous CD read (1ST 0x060124DC) of the face file listed in table 0x060765B0 (12 bytes per face), at most 3 in flight. | code | X1DESUTO@0605EE70(210,3) |
-| 100 | 0x06074BB4 | face_load | `void face_load(u32 face)` | Synchronous load of the face into 0x060B9000 (1ST 0x06012510). | code | X1BEERIN@0605E2F4(118) (8/8) |
-| 101 | 0x0607387C | portrait_open_face | `int portrait_open_face(u32 face, s32 x, s32 y, int r7, u32 pflags /*stack*/)` | Opens a portrait window by face id (what slots 20/24/26 use). It doesn't load the face: S3 calls slot 100 first for a room person's face (Beetle, 19 Oct 2026: face 0x118 opened unloaded before X027 overwrote RAM and hung the game; a force member's face, already in memory, opens without it). | code | X1BEERIN@0605E304(118,42,52,1) (8/8) |
-| 102 | 0x06074170 | portrait_close_face | `void portrait_close_face(u32 face)` | Closes it (X003 slot 4 for its window). | code | internal |
-| 103 | 0x060741DC | face_free | `void face_free(u32 face)` | Releases a cached face. | code (partial) | internal |
+| 98 | 0x06074C44 | face_status | `int face_status(u32 face)` | 1 loaded; 0 not; -2 not, and three portraits are open; -1 no such face; -3 face > 299. Scenes test for -1. | code | X1DESUTO@0605E65C(210) (4/2) |
+| 99 | 0x06074CC0 | face_prefetch | `void face_prefetch(u32 face)` | Read-ahead (1ST 0x060124DC, address 0) of the face's file part listed in table 0x060765B0 (12 bytes per face), unless it is loaded or three portraits are open; a second argument some scenes pass is ignored. | code | X1DESUTO@0605EE70(210,3) |
+| 100 | 0x06074BB4 | face_load | `void face_load(u32 face)` | Synchronous load of the face's file part into 0x060B9000 (1ST 0x06012510); nothing if it is loaded or three portraits are open. | code | X1BEERIN@0605E2F4(118) (8/8) |
+| 101 | 0x0607387C | portrait_open_face | `int portrait_open_face(u32 face, s32 x, s32 y, int mode, u32 pflags /*stack*/)` | Opens a portrait window by face id (what slots 20/24/26 use), and makes it the current portrait. 0; -1 (no free portrait, no face, its window already open, no window or sprite command free); -2 (no VRAM room: `mode` 1-3 says how frames of open portraits are dropped to make it, 0 none). It unpacks whatever 0x060B9000 holds. It doesn't load the face: S3 calls slot 100 first for a room person's face (Beetle, 19 Oct 2026: face 0x118 opened unloaded before X027 overwrote RAM and hung the game; a force member's face, already in memory, opens without it). | code | X1BEERIN@0605E304(118,42,52,1) (8/8) |
+| 102 | 0x06074170 | portrait_close_face | `void portrait_close_face(u32 face)` | Closes the window of the face's portrait (X003 slot 4) and waits a frame; the face stays loaded. | code | internal |
+| 103 | 0x060741DC | face_free | `void face_free(u32 face)` | Unloads the face's portrait (its window, sprite handles) and closes up the list. | code | internal |
 | 104 | 0x06074358 | portraits_close_all | `void portraits_close_all(void)` | Used by slot 2. | code | internal |
-| 105 | 0x06074B74 | portrait_find | `int portrait_find(u32 face)` | Index of an open portrait. | code | internal |
-| 106 | 0x06075130 | face_viewer_debug | – | Debug portrait viewer (debug prints). | code | – |
+| 105 | 0x06074B74 | portrait_select | `int portrait_select(u32 face)` | Makes the face's portrait the current one (the one whose mouth moves): 0, or -1 if it has none. | code | internal |
+| 106 | 0x06075130 | face_test | `void face_test(void)` | Debug face tester driven by the pad; never returns (ENGINE_NOTES). | code | – |
 
 ### Force, items (with the standard message and jingle)
 
@@ -170,7 +172,7 @@ of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on scree
 | 29 | 0x06071518 | actor_set_speed | `void actor_set_speed(s32 actor, fix speed, fix accel)` | obj+52 = speed, obj+56 = second rate used by the move code (X005 slot 4). Typical (0x20000, 0x10000), (0x40000, 0x20000). | code (meaning: usage) | X1ASBRK3@0605E246(7,0x20000,0x10000) (630/86) |
 | 33 | 0x060715B8 | actor_walk_to | `void actor_walk_to(s32 actor, fix x, fix z)` | async: obj+99 = 0, X005 slot 4(obj, x, obj.y, z) sets the move target. Usually after `actor_set_anim(a,2)`, followed by slot 34. | code | X1PARIN@0605EFFA(31,0x3D00000,0x5100000) (1264/131) |
 | 34 | 0x060715F0 | actor_wait_move | `void actor_wait_move(s32 actor)` | blocks until the move target is reached (X005 slot 20, ≤300 frames). Usually followed by `actor_set_anim(a,1)`. | code | X1ASBRK3@0605F5AA(52) (703/128) |
-| 35 | 0x06071610 | actor_set_pos | `void actor_set_pos(s32 actor, fix x, fix z)` | Teleport: resets the script (X005 slot 22), zero velocity, sets x and z, clears the move target. (0x10000000, 0x10000000) hides the actor off the map (461 sites). | code | X1DESUTO@0605F7C8(62,0x1B00000,0x12C0000) (824/126) |
+| 35 | 0x06071610 | actor_set_pos | `void actor_set_pos(s32 actor, fix x, fix z)` | Teleport: resets the script (X005 slot 22), zero velocity, sets x and z, clears the move target's x and y (its x twice, so z stays: a wait_move afterwards runs to its limit if a move was under way; 68, 82, 92 the same). (0x10000000, 0x10000000) hides the actor off the map (461 sites). | code | X1DESUTO@0605F7C8(62,0x1B00000,0x12C0000) (824/126) |
 | 30 | 0x0607153C | actor_run_script | `void actor_run_script(s32 actor, const s32 *script)` | async: obj+98 \|= 1, X005 slot 5 starts an object script (word code in scene data: paths, gestures). | code | X1BARRIE@0605E910(7,0x06062E3C) (1001/81) |
 | 31 | 0x0607156C | actor_stop | `void actor_stop(s32 actor)` | obj+98 \|= 1, X005 slot 22: back to the idle script. | code | X1ATBTL2@0605E2C4(62) (27/9) |
 | 32 | 0x06071598 | actor_wait_script | `void actor_wait_script(s32 actor)` | blocks until the script reaches its end opcode (16) (X005 slot 28, ≤300 frames). Used after slots 30, 40, 83, 84. | code | X1DESUTO@0605F58A(40) (1799/77) |
@@ -197,10 +199,10 @@ of 3,297 sites. The code tests bits 0x80 and 0x800 but what they change on scree
 
 | Slot | Address | Proposed name | C prototype | Behaviour | Conf. | Example (n/s) |
 |---|---|---|---|---|---|---|
-| 86 | 0x06072AD4 | mapobj_get | `Obj *mapobj_get(u16 id)` | Map (MPD) object by id through X006 slot 5; gives it the idle script 0x06076574. Missing: debug print, dummy. | code | X1JASN00@0605E1AC(0x2198) (8/5) |
+| 86 | 0x06072AD4 | mapobj_get | `Obj *mapobj_get(u16 id)` | A new object for map (MPD) model id (X006 slot 5) with the idle script 0x06076574; the debug text calls it a spotlight. None free: debug print, dummy 0x060774AC. | code | X1JASN00@0605E1AC(0x2198) (8/5) |
 | 66 | 0x060726BC | obj_move_to | `void obj_move_to(Obj *o, fix x, fix y, fix z)` | async move (X005 slot 4). | code | X1IWAOKA@0605EDCC (3/3) |
-| 67 | 0x060726E0 | obj_wait_move | `void obj_wait_move(Obj *o)` | blocks until the target is cleared (≤900 frames). | code | X1BARRIE@0605E97C (195/25) |
-| 68 | 0x06072764 | obj_set_pos3 | `void obj_set_pos3(Obj *o, fix x, fix y, fix z)` | Teleport with y. | code | X1BARRIE@0605ED04 (38/9) |
+| 67 | 0x060726E0 | obj_wait_move | `void obj_wait_move(Obj *o)` | blocks until the target is cleared (≤900 frames), then zeroes the velocity. | code | X1BARRIE@0605E97C (195/25) |
+| 68 | 0x06072764 | obj_set_pos3 | `void obj_set_pos3(Obj *o, fix x, fix y, fix z)` | Teleport with y (like slot 35, the target's z is left set). | code | X1BARRIE@0605ED04 (38/9) |
 | 69 | 0x060727B0 | obj_move_frames | `void obj_move_frames(Obj *o, fix x, fix y, fix z, int frames /*stack*/)` | async: speed = distance / frames, then move. With slot 55's camera object or camera-rig objects this is the usual timed camera pan. | code | X1BARRIE@0605E976(cam,0x3F00000,0xFF540000,0x5210000) (280/26) |
 | 87–92 | 0x06072B1C… | obj_run_script / obj_stop / obj_wait_script / obj_walk_to(o,x,z) / obj_wait_move2 / obj_set_pos(o,x,z) | `(Obj *o, …)` | Raw-pointer versions of slots 30, 31, 32, 33, 34, 35. | code | X1BTL305@0605FC66 (87: 11/3) |
 | 75–82 | 0x0607287C… | sobj_get / sobj_set_speed / sobj_run_script / sobj_stop / sobj_wait_script / sobj_walk_to / sobj_wait_move / sobj_set_pos | `(s32 id, …)` | Same set for scene-defined objects: id < 0x4000 via the scene header stub at 0x0605E048, ≥ 0x4000 via 0x0605E054 (id − 0x4000). | code | unused |
@@ -221,7 +223,7 @@ camera distance directly to view+4 (199 sites, e.g. 0xFE980000 = −360.0).
 | 53 | 0x06071F5C | camera_move | `void camera_move(fix x, fix y, fix z, int glide)` | Stops the camera script; −1 keeps a coordinate; glide = 0 snaps, 1 starts a move (X005 slot 4). | code | X1BARRIE@0605E6C6(0x3F00000,−1,0x2700000,0) (410/98) |
 | 54 | 0x06071FEC | camera_wait | `void camera_wait(void)` | blocks until the camera arrives (X005 slot 20). | code | X1ASBRK3@0605EEC0 (279/70) |
 | 55 | 0x06072008 | camera_obj | `Obj *camera_obj(void)` | Returns the camera object (for slots 66–69). | code | X1ASBRK3@0605EDA4 (196/78) |
-| 56 | 0x06072014 | camera_rotate | `void camera_rotate(fix d_pitch, fix d_yaw, int frames, s8 mode)` | async: rotates the view angles by the given degrees (16.16: 0x5A0000 = 90°) over `frames`, with a per-frame task (0x06072110); mode stored at 0x060776B8. | code (partial) | X1ASBRK3@0605EEAA(0,−200°,200,0) (72/25) |
+| 56 | 0x06072014 | camera_rotate | `void camera_rotate(fix d_pitch, fix d_yaw, int frames, s8 mode)` | async: rotates the view angles by the given degrees (16.16: 0x5A0000 = 90°) over `frames`, speeding up for the first half and slowing down for the second, with a per-frame task (0x06072110); mode 1 also rolls the view with the yaw's speed and marks X006's sky to be redrawn. | code | X1ASBRK3@0605EEAA(0,−200°,200,0) (72/25) |
 | 57 | 0x06072274 | camera_wait_rotate | `void camera_wait_rotate(void)` | blocks until the rotation ends (≤150 frames). | code | X1DST_C@0605E5A4 (2/1) |
 | 58 | 0x060722B0 | camera_yaw_to | `void camera_yaw_to(fix deg, int frames)` | Turns the yaw to an absolute angle (0, 90°, 180°, 270° …) by the shortest way (slot 56). | code | X1ASBRK3@0605F304(0x140000,40) (113/41) |
 | 61 | 0x060725C0 | camrig_start | `void camrig_start(void)` | Starts a per-frame task that aims the camera from an "eye" object at a "target" object. | code | X1AHIRU@06060592 (176/131) |
@@ -252,7 +254,7 @@ camera distance directly to view+4 (199 sites, e.g. 0xFE980000 = −360.0).
 | 6 / 7 | 0x06070788 / 0x0607079C | – | `void (void)` | X002 slot 1(11) / X002 slot 1(12) (+ re-register sheets). | code | X1MAYA2 (1 each) |
 | 10 | 0x060708B8 | set_talk | `void (TalkEntry *t)` | *(0x06023AB0) = t: the current talk table (X008 reads it on every A press). HQs, inns and bars switch tables by story stage with it; the header's slot 1 table is only the first (S1 X1JIN01's is empty). The port renumbers every table passed here (`port_scenes.talk_tables`). | code | X1ASPI_H@0605E32C(0x060622B0) (27/23) |
 | 15, 60, 85 | – | – | – | `rts` (empty). | code | – |
-| 97 | 0x06072CA8 | portraits_reset | `void (void)` | Clears the portrait tables (slot 1). | code | internal |
+| 97 | 0x06072CA8 | portraits_reset | `void (void)` | Clears the portrait tables (slot 1; the face tester). | code | internal |
 
 
 ## X012: the battle library battle scripts call (S3, 0x06070000)

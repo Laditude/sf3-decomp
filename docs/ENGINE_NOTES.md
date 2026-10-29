@@ -2948,6 +2948,65 @@ Exports in SCENE_API "3. X006".
   starts its lowest at 0 and tests a point for the highest only when it isn't a new lowest (a wider radius than the
   blocks need for rising slopes; culling only).
 
+## The cutscene library, X022 (code, from the decomp, 29 Oct 2026; `decomp/s3/x022.c`)
+
+All 125 of S3's X022 functions (0x06070000, file 0x1D7, 29,632 bytes; resident in towns and the field, and at X012's
+address in battle only for a cutscene, X002 export 68) are in `decomp/s3/x022.c`: the 107 export slots (SCENE_API
+"X022"; 8 of them the disassembler misses: 0x06072B1C/34/4C/7C, 0x06074B74, 0x06074BB4, 0x06074C44, 0x06074CC0),
+the cutscene task 0x06070504 and 17 internal functions.
+
+- **Portraits** (three at most: count 0x060776C3, the current one 0x060776C0; 164-byte entries at 0x060776D0): +0 the
+  face (-1 none), +4 flags (1 the face image, 2 eyes, 4 a mouth, 8 its window open, 0x10 and 0x20 the blink's phase,
+  0x40 loaded, 0x80 / 0x100 / 0x200 / 0x400 the eye mode, 0x1000 mouth shut), +6/+8 the face's size, +10/+12 an
+  eye frame's, +14/+16 a mouth frame's, +18/+19 and +20/+21 where the eyes and the mouth go, +22.. nine frames (eyes
+  1-3, mouth 4-9: above 0 a frame of its own, else -1 - the frame shown instead), +40 the mouth's image, +42 the blink
+  counter, +44 the X003 window, +48/+52/+56 its sprite commands (face, eyes, mouth), +60 the colour bank (0-2; +64
+  its number for the commands, +68 its CRAM address, 0x25F00200 + 0x200 x bank), +72 the face's sprite handle,
+  +76.. the frames', +112.. the images' VRAM addresses (0 the face), +152/+156 an eye / mouth frame's bytes, +160 the
+  portrait's.
+- **Opening a face** (export 101, which slots 20, 24 and 26 use): a face not yet loaded is unpacked (1ST
+  0x06012FF8) from 0x060B9000, where export 100 loads its file part, to 0x060BC800: the header's sizes, frame
+  entries and places taken; its bytes counted (past 0x6000 for all portraits, 0x060778BC, frames are dropped by
+  0x06074450 with the caller's fourth argument as the mode; failing: -2 and no portrait); a free colour bank and its
+  256 colours queued to CRAM; a sprite handle and image for the face and for each frame; then the buffer's first
+  0x1000 bytes set to 0xFF. The open never checks that the buffer holds this face (the 19 Oct crash above: an
+  unloaded face unpacks whatever is there). Then a 64 x 64 window (X003 export 2; pflags 0x800 makes it kind 2),
+  three sprite commands, and the parts set up (0x06072D74). Export 22 sets the eye and mouth modes of a face's open
+  portraits as 101 does.
+- **Dropping frames** (0x06074450, mode 1: one step over every portrait before the next step; 2: every step on the
+  face's own portrait first, then as 1; 3: the same from a portrait found by comparing the last found one's face,
+  sic; 0: -1): the steps drop eye frame 1, mouth 7, 6, eye frame 2, mouth 5, 4 (in +22.. order); a dropped frame
+  shows another kept one (eye 1 as 0 or 2, eye 2 as 1 or 0, each mouth as the first kept in its own order; -999
+  none, which reads past the table) and its handle is freed. Any other mode never moves past portrait 0's first step
+  and loops for ever if that doesn't make room.
+- **Eyes and mouth** (the portrait task 0x0607313C, priority 0x100, every frame while portraits are open): mode 0x80
+  blinks (eye image 1 for a random spell of about a second, then 2, 3, 2), 0x100 the same with image 2 open (half
+  shut), 0x200 holds image 3 (shut), 0x400 holds image 1 drawn with its transparent pixels (VDP1 mode 0xE0 instead
+  of 0xA0); a phase's counter grows by a random step (halves of sums of remainders of six random values by the face
+  % 10 + 20 or + 50). The current portrait's mouth moves every other frame: image 3 + X003's lip flap (0x06023ADC;
+  0 is image 9, shut), shut again when the same image came twice in a row; pflags 0x1000 keeps it shut (image 9),
+  0x2000 clears that. Scenes pass 0x80 (2,326 of 3,297 say sites).
+- **The camera** (the X005 object at 0x0607752C, its view block *0x0603CA80): export 56 turns pitch and yaw by degrees
+  (16.16) over n frames, speeding up for the first half and slowing down for the second (a task); mode 1 also rolls
+  the view by the yaw's speed and marks X006's sky to be redrawn. 58 turns the yaw to an angle the short way.
+  The camera info (61-65, the "rig" in SCENE_API): every frame the view's distance and angles are taken from the
+  eye object to the target (the pitch from the direction turned back by the yaw) and the point it looks at is put on
+  the target; tracking (64) works the other way, the two objects put at the camera's position and the point it
+  looks at, 20 units up.
+- **Objects**: scene objects (75-82) are the scene's slot 6 for ids below 0x4000, else slot 7 (id - 0x4000); a missing
+  one prints "ERROR OBJ NOT EXIST.(MODEL)" and gets a dummy (0x06077434). Export 86 makes a map model's object (X006
+  export 5), which the debug text calls a spotlight (dummy 0x060774AC). Balloons (95) follow their actor (above it by
+  twice its +24 plus the balloon's own) and pulse (+28 from 0xC800 by 0x800 a frame, +32 from 0x17000 by -0x1000,
+  back every eighth frame).
+- **Debug**: in debug mode the portraits' colour banks show on the debug screen's line 26 ("1", "2", or "EEE");
+  export 106 is a face tester ("LOOP : KS Main"): make up to three faces by number, hide and show them at random
+  places, delete them, and step through them with the pad, the VRAM bytes in use shown at the top.
+- Found: exports 35, 68, 82 and 92 (teleports) write the move target's x twice and leave its z (+68): X005's mover
+  stops on x alone, but its "arrived" test (and 67's) also reads +68, so a wait for an object teleported in the middle
+  of a move runs out its 300 / 900 frames. Export 47 with all 32 tint entries taken writes the actor id over the high
+  half of the tint table's VRAM address (index 32 is 0x06077580), and the tint task then copies to that wrong address
+  every frame. Export 103 moves the portraits after a freed one down and skips the one that took its place.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
