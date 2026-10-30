@@ -905,13 +905,13 @@ ORIG(0x06085C74) void x013_status_59(s32 x)
 }
 
 /* status command 64 (ENGINE_NOTES "status 0x40") on the target: only on terrain 11 unless x, never for movement
- * type 6; message 0x8F3 */
+ * type 6 (option PD_FLYERS_STATUS40: 5 and 6); message 0x8F3 */
 ORIG(0x06085D00) void x013_status_64(s32 x)
 {
     u8 *r = s3_unit_record(ACT_TARGET);
     s32 t = (s16)x012_terrain(0x060B6000, U_MAPX(r), U_MAPZ(r));
     if (!x && t != 11) return;
-    if (U_MOVETYPE(r) == 6) return;
+    if (OPT_PD_FLYERS_STATUS40 ? (u32)(U_MOVETYPE(r) - 5) < 2 : U_MOVETYPE(r) == 6) return;
     x013_cmd3(64, ACT_TARGET, 1);
     x013_cmd2(36, ACT_TARGET);
     x013_cmd31(0x8F3);
@@ -2112,12 +2112,12 @@ ORIG(0x06083780) void x013_attack(s32 unit)
 /* ---- batch 30 ---------------------------------------------------------------------------------------------- */
 
 /* the special a side shows (0x06083204: the critical's on side 0, the counter's on side 1): where the attacker's
- * specials hold it, returned: its position in a weapon's three (the 12 slots from record +0x38: 0-2), 3 for +0xAE,
- * else -1 (always for ids 0-2); and the scene's code for it into 0x06087F50 (side 0) or 0x06087E7C (side 1): 0x80,
- * 0x90, 0xA0, 0xF0 by that; with none 96 when the target's class is 86, 106 or 164 and flag 0x135 is set, when
- * 0x06087F48 is set or when X012 export 21 (attacker, target) is above 1, else 112 for special 2 and 48. The first
- * argument isn't read. Debug: with 0x06087F40 and flag 0x128 the counter's and the critical's specials become
- * 0x06087F46 / 0x06087F44 */
+ * specials hold it, returned: its position in a weapon's three (the 12 slots from record +0x38: 0-2), 3 for +0xAE, else
+ * -1 (always for ids 0-2); and the scene's code for it into 0x06087F50 (side 0) or 0x06087E7C (side 1): 0x80, 0x90,
+ * 0xA0, 0xF0 by that; with none 96 when the target's class is 86, 106 or 164 (option FIX_BOSS_RULES: an enemy's) and
+ * flag 0x135 is set, when 0x06087F48 is set or when X012 export 21 (attacker, target) is above 1, else 112 for special
+ * 2 and 48. The first argument isn't read. Debug: with 0x06087F40 and flag 0x128 the counter's and the critical's
+ * specials become 0x06087F46 / 0x06087F44 */
 __attribute__((optimize("no-jump-tables", "no-tree-switch-conversion")))
 ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
 {
@@ -2140,7 +2140,8 @@ ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
     else if (k == 3) *dst = 0xF0;
     else {
         c = U_CLASS(rt);
-        if (c == 86 || c == 106 || c == 164) *dst = x002_flag(0x135) ? 96 : 48;
+        if ((!OPT_FIX_BOSS_RULES || (ACT_TARGET & 0x80)) && (c == 86 || c == 106 || c == 164))
+            *dst = x002_flag(0x135) ? 96 : 48;
         else if (VAR16S(0x06087F48)) *dst = 96;
         else if ((s16)x012_reach((s16)ACT_ATTACKER, (s16)ACT_TARGET) > 1) *dst = 96;
         else *dst = sp == 2 ? 112 : 48;
@@ -2153,32 +2154,35 @@ ORIG(0x06083AAC) s32 x013_special_side(s32 unused, s32 sp, s32 side)
 /* a luck table's {chance, amount} row for a luck level: *0x0608725C (row 0), *0x06087264 (row 2) */
 #define LUCK_ROW(row, ll) ((const s8 *)MEM32(0x0608725C + (row) * 4) + (ll) * 2)
 
+/* the Confuse family's "level 2" test: == 1, or with OPT_PD_CONFUSE_LEVELS above 0 (levels 3-4 as level 2) */
+#define CONFUSE_L2 (OPT_PD_CONFUSE_LEVELS ? ACT_LEVEL > 0 : ACT_LEVEL == 1)
+
 /* the Confuse family (spell 13; specials through 0x06083590): by the target's luck level in the table of the cast
  * level (*0x06087264 at level 1, else *0x0608725C): with x 0 or a chance of 0, a roll of 1-100 above the chance
  * resists (0x06087EA2). A resisted level-1 cast with an amount still works as level 0 (the level is set to 0) when
  * the roll is under level 0's chance. Then the snapshot stack (byte 15 at level 1, else 16) + the amount, within 0..5,
  * as command 55 / 56 (target, value), 36 (target) and message 0x8E9 / 0x8EA (SF3X build 52 makes the level test
- * "above 0" for levels 3-4) */
+ * "above 0" for levels 3-4: option PD_CONFUSE_LEVELS) */
 ORIG(0x06085458) void x013_confuse(s32 x)
 {
     s32 roll = 0, ll, row, c, a, v;
     ACT_EA2 = 0;
     ll = x013_luck_level();
-    row = ACT_LEVEL == 1 ? 2 : 0;
+    row = CONFUSE_L2 ? 2 : 0;
     c = LUCK_ROW(row, ll)[0];
     a = LUCK_ROW(row, ll)[1];
     if (x == 0 || c == 0) {
         roll = s1st_random(100) + 1;
         if (roll > c) ACT_EA2 = 1;
     }
-    if (ACT_EA2 && ACT_LEVEL == 1 && a && roll < LUCK_ROW(0, ll)[0]) {
+    if (ACT_EA2 && CONFUSE_L2 && a && roll < LUCK_ROW(0, ll)[0]) {
         ACT_EA2 = 0;
         ACT_LEVEL = 0;
         row = 0;
     }
     if (ACT_EA2) return;
     a = LUCK_ROW(row, ll)[1];
-    if (ACT_LEVEL == 1) {
+    if (CONFUSE_L2) {
         v = SNAP_B(x013_snap_find(ACT_TARGET), 15) + a;
         if (v > 5) v = 5;
         if (v < 0) v = 0;
@@ -2232,10 +2236,11 @@ ORIG(0x0608418C) void x013_spell_damage(void)
 }
 
 /* a spell's hit on the target (after its damage; SF3X's spell_hit wraps it): command 33; then Orb (44) on class 70
- * command 23 (0x8C6, 0) only; Drain (16) at level 0 the damage at most the target's HP, commands 23 (0x8D8, damage)
- * and 40 (the caster healed by it), at level 1 at most its MP, commands 28 (0x8DA), 2 (0x20F) and 41 (the caster's MP
- * up by it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message
- * 0x8F3, command 64), Acid Breath (36) status 53 down, Panic (48) Confuse at level 1, Black Breath (57) at level 0 */
+ * command 23 (0x8C6, 0) only; Drain (16) at level 0 the damage at most the target's HP, commands 23 (0x8D8, damage) and
+ * 40 (the caster healed by it), at level 1 at most its MP, commands 28 (0x8DA), 2 (0x20F) and 41 (the caster's MP up by
+ * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
+ * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
+ * (48) Confuse at level 1, Black Breath (57) at level 0 */
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
@@ -2261,9 +2266,13 @@ ORIG(0x0608443C) void x013_spell_hit(void)
     }
     x013_cmd3(23, 0x8BE, ACT_AMOUNT);
     if (ACT_SPELL == 68) {
-        x013_cmd2(36, ACT_TARGET);
-        x013_cmd31(0x8F3);
-        x013_cmd3(64, ACT_TARGET, 1);
+        if (OPT_PD_SPELL68_CHECK)
+            x013_status_64(1);
+        else {
+            x013_cmd2(36, ACT_TARGET);
+            x013_cmd31(0x8F3);
+            x013_cmd3(64, ACT_TARGET, 1);
+        }
     }
     if (ACT_SPELL == 36) x013_status_53();
     if (ACT_SPELL == 48) { ACT_LEVEL = 1; x013_confuse(0); }
@@ -2684,10 +2693,11 @@ ORIG(0x06083F64) void x013_use_item(s32 unit)
 /* the combat snapshot (export 0, at an action's start): the action's variables cleared (EXP, points, gold, rolls,
  * specials and their damage, the debug words 0x06087F40-0x06087F48, X014's copies), the drop list started at X002's
  * buffer (*0x0602A360) and the command script at 0x060C8000; X014's flag 0x06088510 set for a target of class 86, 106
- * or 164 with flag 0x135, else for one the attacker reaches from beyond 1 (X012 export 21; or 0x06087F48); then for
- * every unit with a record (characters 0-59, monsters 0x80-0xBB) an entry of 24 bytes: id, HP, MP, the regeneration
- * rates, its statuses (record +0x9B..+0xA9); a unit of class 145, 162, 166, 185 or 187 (164 while flag 0 is clear)
- * gets barrier high nibble 15 (0x06082624). The force list (X002 export 20, mode 3) is fetched for nothing */
+ * or 164 (option FIX_BOSS_RULES: an enemy's) with flag 0x135, else for one the attacker reaches from beyond 1 (X012
+ * export 21; or 0x06087F48); then for every unit with a record (characters 0-59, monsters 0x80-0xBB) an entry of 24
+ * bytes: id, HP, MP, the regeneration rates, its statuses (record +0x9B..+0xA9); a unit of class 145, 162, 166, 185 or
+ * 187 (164 while flag 0 is clear) gets barrier high nibble 15 (0x06082624). The force list (X002 export 20, mode 3) is
+ * fetched for nothing */
 __attribute__((optimize("no-bit-tests")))
 ORIG(0x0608030C) void x013_snapshot(void)
 {
@@ -2738,7 +2748,7 @@ ORIG(0x0608030C) void x013_snapshot(void)
         r = s3_unit_record(ACT_TARGET);
         *(u8 *)MEM32(0x06088510) = 0;
         c = U_CLASS(r);
-        if (c == 86 || c == 106 || c == 164) {
+        if ((!OPT_FIX_BOSS_RULES || (ACT_TARGET & 0x80)) && (c == 86 || c == 106 || c == 164)) {
             if (x002_flag(0x135)) *(u8 *)MEM32(0x06088510) = 1;
         } else if (VAR16S(0x06087F48) || x012_reach(ACT_ATTACKER, ACT_TARGET) > 1) {
             *(u8 *)MEM32(0x06088510) = 1;

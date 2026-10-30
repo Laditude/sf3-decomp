@@ -17,4 +17,39 @@
 #define OPT_FIX_EXP_TIERS 0
 #endif
 
+/* X013 0x0608030C (the combat snapshot) and 0x06083AAC (the special a side shows): the bosses' rules (classes 86, 106,
+ * 164: Abdark, Colossus, Kraken Head) only for enemy units (id bit 0x80); the original also applies them to party
+ * units with those class ids (David's Commando 0x56, Unoma's Hermit 0x6A). BUGS_AND_FIXES §1 "Boss rules"; SF3X
+ * build 42. Definitive */
+#ifndef OPT_FIX_BOSS_RULES
+#define OPT_FIX_BOSS_RULES 0
+#endif
+
+/* X013 0x06085D00 (status 0x40): movement types 5 and 6 (both flyers) immune; the original spares type 6 only. The
+ * PD's change; BUGS_AND_FIXES §1 "Blizzard / status 0x40 hit movement type 5 flyers"; SF3X build 52. Definitive */
+#ifndef OPT_PD_FLYERS_STATUS40
+#define OPT_PD_FLYERS_STATUS40 0
+#endif
+
+/* X013 0x0608443C (a spell's hit): spell 68's status 0x40 through the check (0x06085D00 with no terrain test), so
+ * flyers and units already affected are spared; the original sets it unconditionally. The PD's change; SF3X build
+ * 52. Definitive */
+#ifndef OPT_PD_SPELL68_CHECK
+#define OPT_PD_SPELL68_CHECK 0
+#endif
+
+/* X013 0x06085458 (the Confuse family): the level tests "above 0" instead of "== 1", so levels 3 and 4 act as level 2
+ * (the original takes them as level 1). The PD's change; BUGS_AND_FIXES §1 "Confuse-family level index"; SF3X
+ * build 52. Definitive */
+#ifndef OPT_PD_CONFUSE_LEVELS
+#define OPT_PD_CONFUSE_LEVELS 0
+#endif
+
+/* X014 0x060907B0 (a model's weapon kind, the hit sparks): item types 60-63 by one range test, so the Elbesem Staff
+ * (63) gets the staves' sparks instead of the swords'. BUGS_AND_FIXES §1 "Elbesem Staff shows sword hit sparks";
+ * SF3X build 42. Definitive */
+#ifndef OPT_FIX_STAFF_SPARKS
+#define OPT_FIX_STAFF_SPARKS 0
+#endif
+
 #endif
