@@ -3040,8 +3040,8 @@ ORIG(0x0605A06C) NO_TABLES s32 x008_list_draw(u32 win, s32 *list, s32 x, s32 y, 
 }
 
 /* the icon picked from icon k on: the one under the cursor pulses (z up to 0x15000 and back to 0x10000 in steps of
- * 0x1000), the others set back after a move; 0x0605A2FC moves it. Confirmed: its number; cancelled, or no item at k:
- * -1 */
+ * 0x1000), after a move it is set back (meant for the others); 0x0605A2FC moves it. Confirmed: its number;
+ * cancelled, or no item at k: -1 */
 ORIG(0x0605A1F0) s32 x008_list_cursor(s32 k)
 {
     s32 up = 0, r = 0, i;
@@ -3058,10 +3058,11 @@ ORIG(0x0605A1F0) s32 x008_list_cursor(s32 k)
             up = 1;
         if ((s32)c[3] <= 0xFFFE)
             up = 0;
-        if (r)
+        if (r)                                  /* the original indexes by k, not i: the icon under the
+                                                   cursor set back three times, the others never */
             for (i = 0; i <= 3; i++)
                 if (i != k)
-                    ((u32 *)LIST_REC[i * 7])[3] = 0x10000;
+                    ((u32 *)LIST_REC[k * 7])[3] = 0x10000;
         r = x008_list_input(k);
         if (r > -1) {
             k = r;

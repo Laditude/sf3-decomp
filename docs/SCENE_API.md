@@ -738,7 +738,7 @@ What the lines say: ENGINE_NOTES "The shops, X023".
 | X026 | 1 (16) | 0607A5A8 | hq_menu | `int hq_menu(void)` | The HQ's icon menu (X021 16, 17; messages 0x42-0x45, X026's images): 0, -1 leave, 1 deposit, 2 withdraw, 3 the party screen. Scenes pass 0, not read | code (decomp) | X1ASPI_H@0605E60A(0) |
 | X026 | 2 | 0607A70C | depot_withdraw | `int depot_withdraw(int msg, int label)` | The depot's items (pages of 7) to a member; msg the first line, label the first label. -1 for an empty depot (line msg + 42) | code (decomp) | X1ASPI_H@0605E652(msg+7, 0x976) |
 | X026 | 3 | 0607ABC4 | depot_deposit | `int depot_deposit(int msg, int label)` | A member's items into the depot (key items, cursed or locked equipment in the hands, broken items, a full kind refused) | code (decomp) | X1ASPI_H@0605E644(msg+1, 0x976) |
-| X027 (0x1DC) | 0 (8) | 0607B608 | blacksmith | `void blacksmith(int msg_greet)` | blacksmith service (flag 0x210 selects the path) | code / usage | X1BEERIN@0605E312(0x983) |
+| X027 (0x1DC) | 0 (8) | 0607B608 | blacksmith | `int blacksmith(int msg)` | The blacksmith (msg the first of its messages: 12 labels, then the lines from msg + 12). No order (story flag bytes 0x600/0x610 hold its weapon): a member's material (items 101, 102, 103, 286), a member to forge for, a weapon picked at random from the material's row for that member, the price paid; the order kept, flags 0x210 and 0x310 set. With an order and flag 0x210 set (any scene change clears it): not ready; clear: handed to a member, put on if wanted, the order cleared. Returns 0. ENGINE_NOTES "The blacksmith, X027" | code (decomp) | X1BEERIN@0605E312(0x983) |
 
 #### X033 (file 0x1DF; EXP_PROMOTION.md has the detail; X031's twin, decomp/s3/x033.c)
 

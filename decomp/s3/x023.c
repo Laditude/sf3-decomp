@@ -311,7 +311,7 @@ ORIG(0x0607892C) NO_TABLES s32 x023_icons4_draw(u32 win, s32 *list, s32 x, s32 y
 }
 
 /* the icon picked from icon k on (X008 0x0605A1F0; unused here): the one under the cursor pulses (z up to 0x15000 and
- * back), the others set back after a move. Confirmed: its number; cancelled, or no item at k: -1 */
+ * back), after a move it is set back (meant for the others). Confirmed: its number; cancelled, or no item at k: -1 */
 ORIG(0x06078AB0) s32 x023_icons4_cursor(s32 k)
 {
     s32 up = 0, r = 0, i;
@@ -328,10 +328,11 @@ ORIG(0x06078AB0) s32 x023_icons4_cursor(s32 k)
             up = 1;
         if ((s32)c[3] <= 0xFFFE)
             up = 0;
-        if (r)
+        if (r)                                  /* the original indexes by k, not i: the icon under the
+                                                   cursor set back three times, the others never */
             for (i = 0; i <= 3; i++)
                 if (i != k)
-                    ((u32 *)LIST_REC[i * 7])[3] = 0x10000;
+                    ((u32 *)LIST_REC[k * 7])[3] = 0x10000;
         r = x023_icons4_input(k);
         if (r > -1) {
             k = r;

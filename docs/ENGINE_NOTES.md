@@ -3209,6 +3209,59 @@ force. The code is 0x0607800C-0x06078C24 (the first function sits between the sl
 - **Testing**: no state has X025 loaded (the HQ scenes load it for the bookcase only); funcdiff writes the module into
   a town state (`decomp/README.md`).
 
+## The blacksmith, X027 (code, from the decomp, 30 Oct 2026; `decomp/s3/x027.c`)
+
+All 55 of S3's X027 functions (0x06078000, file 0x1DC, 24,948 bytes; X023, X025, X026, X033 and X044 share the
+address) are in `decomp/s3/x027.c`. The rooms with a blacksmith load it in X023's place and call its one export (slot
+0, 0x0607B608) with the first of its messages (X1BEERIN: 0x983). 42 of the 55 are X023's code at X027's addresses
+(generated from `x023.c` by scratch make_x027.py, as X024's): X008's four-icon helpers, the item picker with copies of
+X023's 41 shop lists (0x0607C454 on) and its deals list, the member list and its panels, the windows, the slot picker,
+the icon list, the question, the next class, the promotion panel and the two table lookups, most of them unused here.
+The 13 after them (0x0607B548-0x0607C454) are X027's own.
+
+- **Messages** (msg the first): msg + 0-11 are labels (X023's nine, then +9 "can't be forged", +10 "material", +11
+  "temper item", unused), msg + 12 + n the lines: +0 greeting, +1 and +2 nothing chosen, +3 not a material, +5 a rare
+  material (+25 instead for items 101 and 102 after story flag 0x3DF: "used to strengthen equipment"), +13 whose
+  equipment, +6 nobody chosen, +12 nothing to make for that member from it, +7 the price (a question), +8 refused, +9
+  gold short, +10 and +11 paid; +14 not ready; +15 or +16 the order ready, +17 every bag full, +18 that member's bag
+  full, +19 can't equip it (hand it over anyway?), +20 nobody took it, +21 who else, +22 handed over, +23 put it on
+  now?, +24 goodbye. +4, +26 and +27 aren't said: with +25 and the last two labels they are a cut "tempering"
+  (combining a material with a piece of equipment; the new order's kind 3 goes to 0x0607C3F8, which returns 0, and the
+  material lookup never answers 3).
+- **The order** is the weapon's id in story flag bytes 0x600 (high) and 0x610 (low), 0 none. With an order, flag 0x210
+  set means not ready (+14), clear the delivery. Ordering sets flags 0x210 and 0x310; X002's scene change (0x0602D088)
+  clears 0x200-0x2FF on every scene change and 0x300-0x37F in a new area, so the weapon is ready once the party has
+  left the room: +15 ("ready") in the same area, +16 ("holding it for you") after another area.
+- **Ordering** (0x0607BA9C): a member with items, one of its six slots (hands and bag); the item looked up in the
+  materials table (0x0607D830: 58 rows of 40 bytes: +0 the material, +2 a weapon type (0x81 any), 8 {weapon, weight}
+  from +4 (0 ends), +36 the price, u32; -1 ends). Material 101 has 25 types, three weapons each (4,000-15,000 gold;
+  type 0x50 one, 252, for 400), 102 one row for any type (the accessories 68-73, 80 and 81, for 1,500), 103 seven
+  types with one weapon each, 286 25 types with one each. Then the member to forge for, the weapon chosen (below;
+  none, or a weapon for character 31: +12 and another member), the price asked; paid, the material is taken (from
+  the hands: the slot emptied and the stats recomputed; from the bag: X002 export 46), the gold, and the order kept.
+  Any answer of the new order but 0 sets the two flags, so a forge cancelled after the material was picked sets them
+  too, with no order kept (no effect: they are read only with an order, and a scene change clears them).
+- **The weapon** (0x0607BC98): the first of the material's rows whose type is 0x81 or the kind (item row +2) of the
+  member's weapon or accessory worn; else the first whose type is one of the member's 8 weapon types (record
+  +0x5A-0x61; with debug flag 0x128 each test waits 30 frames). Of that row's weapons those the member may equip (X002
+  export 42 = 0); when there are none and the class is at most 72, once more with those it could equip after a
+  promotion (-5, -6) too. One of them at random by weight (1ST 0x060137BC over the weights' sum); the row's price. No
+  row or no weapon: 0 ("CAN NOT 2").
+- **The delivery** (0x0607B80C): when some member's last bag slot is free (else +17), the member list (mode 0, the
+  order's item): a full bag +18; a member who can't equip it, even with the class + 32 tried, is asked +19 (no: +21
+  and the list again); handed over (X002 export 43), the items panel, +22, then put on now? (+23, as X023's: not over
+  a cursed piece or one that can't be taken off; a cursed weapon's line 0x8BD with sound 0x104), the order cleared,
+  +24.
+- **Unused**: the tempering above, 0x0607C1B4 (returns the halfword at 0x0607E16C), the debug lines ("kajiya_bkup",
+  "Now EQ Ok", "MAKE" and others, debug mode only), and 19 of the X023 functions, which nothing here calls (the
+  four-icon helpers and the icon mark, the item picker with its price tags, lists and deals list, the line setter, the
+  item and count windows, the icons' release, the sign, the next class and the promotion panel), besides the class
+  panel (mode 6, which no call passes). One of them, X008's four-icon cursor (0x0605A1F0; X023 0x06078AB0, X024
+  0x0028C32C, X027 0x06078A98), after a move sets the icon under the cursor back to rest three times instead of the
+  other three: its loop indexes the records by the cursor, not the counter (`BUGS_AND_FIXES.md`).
+- **Testing**: no state has X027 loaded; funcdiff writes the module into the town state after X023's shop
+  (`decomp/README.md`).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
