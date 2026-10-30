@@ -3184,6 +3184,31 @@ messages 0x66-0x69, rows from 40), the member list (export 2) and its items pane
 - **Unused**: 0x0028CA5C and 0x0028D298 (return 0), the next class (0x0028D6DC), the four-icon helpers' cursor,
   release and list (0x0028C1A8, 0x0028C32C, 0x0028C3FC), the count window (0x0028D040).
 
+## The HQ bookcase, X025 (code, from the decomp, 30 Oct 2026; `decomp/s3/x025.c`)
+
+All 9 of S3's X025 functions (0x06078000, file 0x1DA, 10,868 bytes; X023, X026, X027, X033 and X044 share the address)
+are in `decomp/s3/x025.c`. The one export (slot 0, 0x06078058) is the HQ's bookcase: the advisor's records of the
+force. The code is 0x0607800C-0x06078C24 (the first function sits between the slot and what the disassembler finds;
+0x06078054, after its pool, is its exit); after it 198 source entries (0x06078C24) and two tables of portrait offsets.
+
+- **The entries** (8 halfwords): +0 the portrait (a character's id, or 0x1000 | n for FACE_OFFS2's portrait n in file
+  0xD1; 0x7FFF starts a section), +2 the condition (kind << 12 | argument), +4 the list's label (0x1000: the
+  character's name, message 0x137; else message (0x4E6 + n) & 0xFFF), +6 the details' first value (0x535 + n), +8 the
+  second (0x1000 | id: the name in message 0x425; else 0x5F0 + n), +10 the third (0x1000: the character's class; else
+  0x64E + n), +12 the fourth (0x6AD + n), +14 the text (0x42B + n). Labels 0x426 (the sections), 0x427-0x42A (the
+  details).
+- **Which are shown**: with story flag 0x170 every entry; otherwise an entry repeating the last one's portrait is left
+  out, and by the condition's kind: 1 the character (its id) joined (X002 export 21's force nibble), 2 a story flag
+  set, 3 one clear, 5 joined and promoted twice (X002 export 37 above 1); 0, 4 and others always. Up to 16 sections
+  start where the 0x7FFF rows stood (0x0607B6F4).
+- **The screen**: the sections' window with a cursor (section x 28), the portrait (64 x 64, X008's loader with file
+  0xD1 in place of FACE64M's 0xD2), the list (4 rows, arrows when more), the details and the text (its window's height
+  and place fitted to the text, X003 export 30). Up and down move the cursor (the list scrolls), right or R jumps to
+  the next section with entries, left or L to the previous one (from the first section, to the top), cancel (pad
+  0x0700) closes.
+- **Testing**: no state has X025 loaded (the HQ scenes load it for the bookcase only); funcdiff writes the module into
+  a town state (`decomp/README.md`).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
