@@ -3401,3 +3401,31 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   loaded), X033 0x0607828A (new game) and X002 0x0602C8E2: sound command 0xF4 (stereo) when 1, 0xF5 (mono) when
   0. A new game sets +0xFD from the Saturn's own setting (bit 0x200 of *(*0x06004F10 + 0x10): mono -> 0).
   SF3X build 85 makes the four always stereo and uses +0xFD for Battle Scenes (new games: 1, On).
+
+### X018 from the decomp (30 Oct 2026; `decomp/s3/x018.c`)
+
+All 12 of S3's X018 functions (0x06088000, file 0x1D4, 9,576 bytes; X014, X017, X032 and X035 share the address)
+are in `decomp/s3/x018.c`; the code is 0x06088054-0x06089F00. The field's options button (game state +0x110, Start in
+the default config; X008's region word 4) loads X018 over X017 and runs export 0, or in debug mode (0x06023A1E) X003's
+debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports 0-5. The pad bits are the raw ones
+(0x060214AE pressed, 0x060214AC held): B (0x0100) leaves every screen, A or C (0x0600) acts in the tools.
+
+- **The options** (export 0): the windows' palette part of the chapter file loaded (0x800 bytes to 0x0608A6C0), a
+  window with the labels and one slider per option (two sprites from X018's own images, the knob 0-63 eased over
+  (63 / last) >> 3 frames by a frame task at priority 0x105), the difficulty's slider off the window unless 0x060214D1
+  is set. The cursor waits for the pad to be released first. Each change is written to the game state at once (the
+  limits at 0x0608A55C: speed 3, colour 23, brightness 15, transparence 15, the others 1, difficulty 3); auto camera
+  off sets flag 0x125. Down on the last item, 0x060214D1 set, opens the sound test (sound 0x201) and then the options
+  again from the start with the cursor kept. Returns 0.
+- **The debug tools**: Flg shows 8 x 8 story flags (A clears, C sets; R and L page by 64, X, Y and Z jump to 0x400,
+  0x800 and 0xC00; Start leaves too); left at its top-left corner scrolls on by 8 instead of back (the code adds 8).
+  Snd plays music (the CD's load waited for), jingles (0x100 +), effects (0x200 +; A plays 0xFB-0xFD instead) and
+  voices (X039 export 0 with VOICE.DAT's clip table at 0x0608A00C), limits at 0x06089FFC. Prm lists ten characters
+  from 20 (R and L by ten, 0 to 68; name, force nibble, class, level, the worn weapon's skill) and changes them
+  through X033: the force, a promotion (the second ones from a table at 0x06089F00 matching character and class),
+  100 EXP (ten times with Start held), the skill to its next step (70, 150, 250); characters 31, 47 and 46 get items
+  0x12A, 0x104, 0x102 in hand when promoted. Itm gives an item (1-0x12B) to the force, the gold 999,999 or every item to the depot. Scn picks a
+  scene and entry (game state +16, +18) and leaves the field (exit word 999); B puts the old scene back.
+- **Testing** (`decomp/README.md`): no state has X018 loaded outside debug mode. Setting region word 4 in a town
+  state opens the debug menu with X018 loaded (the debug byte can't be patched in a state: the SH-2's data cache
+  keeps the old value), and from there lockstep runs the tools with the hybrid installed.
