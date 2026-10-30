@@ -8,6 +8,8 @@ Plan and rules: `docs/STRUCTURE.md`. This folder holds the C; the game's own byt
 |---|---|
 | `include/sf3.h` | types, `ORIG(addr)`, fixed-address memory and call macros, engine entry points used so far |
 | `s3/<module>.c` | decompiled functions of a Scenario 3 module, each marked `ORIG(0x...)` with the original's address |
+| `include/options.h` | the named build options (fixes, improvements), each off unless a build profile turns it on |
+| `profiles/<name>.txt` | build profiles: the options a build turns on (`reference`: none; `definitive`) |
 
 ## Workflow (one function at a time; the game stays playable throughout)
 
@@ -68,6 +70,25 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
    time, so a hybrid running then at another speed ends with other stats: the original's own records differ as much
    with Start pressed a frame later (30 Oct 2026), so compare that new game's logic in funcdiff instead. `--save FRAME OUT` saves a boot state (for captures of what happens
    then).
+
+## Build options (F3, the Definitive build)
+
+A change to the engine's behaviour (a bug fix, an improvement, a capacity change) is written into the module's C
+under a named option, never instead of the original's code: `include/options.h` defines each one (off) with what it
+changes and the `docs/BUGS_AND_FIXES.md` row it implements, and the C tests it as a plain constant,
+`if (OPT_FIX_EXP_TIERS) ... else <the original's>`. A build profile (`profiles/<name>.txt`, one name a line) turns
+options on: `hybrid.py ... --profile decomp/profiles/definitive.txt` (or `--opt NAME`) compiles with
+`-DOPT_<NAME>=1`; an unknown name is refused. Checks for each option:
+
+1. The Reference build (`--profile decomp/profiles/reference.txt`, nothing on) is byte-identical to the module's
+   tested hybrid, so the option leaves the original's behaviour and every earlier test standing.
+2. The Definitive build differs only in the option's function, and funcdiff shows the new behaviour: against the
+   original module it differs, against a reference for the fix (SF3X's patch of the original where there is one)
+   it is the same, on captured calls and random state chosen to reach the changed path.
+
+| Option | Module, function | Fix | Checked |
+|---|---|---|---|
+| `FIX_EXP_TIERS` | X013 0x06082268 (damage EXP) | the attacker's effective level by S3's tiers (+10 above class 31, 20 more above 71, as X002 0x0602A7F8) instead of S1/S2's boundary 63 (BUGS_AND_FIXES §1) | Reference build byte-identical to the X013 hybrid; Definitive differs in two bytes (the two constants); funcdiff Definitive against X013 with SF3X build 42's two-constant patch: the same on the 31 captured calls (`x013p_s3_*`) and 3,600 runs with the attacker's class random (character 7, state 7), against the original X013 different (30 Oct 2026) |
 
 ## Status
 
