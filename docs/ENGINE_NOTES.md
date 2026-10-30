@@ -3041,6 +3041,59 @@ moved by 0x0002B83C (their bytes differ only in the literal pools). The table of
   cap - cur as the promoted one does; harmless in S3, where an unpromoted class stops at level 20 far under the caps,
   but it matters for any change that raises unpromoted levels or curves (BUGS_AND_FIXES, candidate).
 
+## The saves, X032 (code, from the decomp, 30 Oct 2026; `decomp/s3/x032.c`)
+
+X032 (0x06088000, file 0x1DE, 34,652 bytes; the 0x06088000 overlay that X014, X017, X018 and X035 share) runs
+Gabriel's file menu at boot, the churches' save and the debug menu's saving and loading. 118 functions and 28 export
+slots (slot 7 is a data word). Three parts: SF3's own code (the files, their list, the menus, the name entry); a copy
+of X021's icon-menu library (the yes/no question and the level marks are the same code; the menus lose the
+description's memory and the pad's last direction, item words go unmasked); and Sega's backup-library wrappers, the
+unoptimised SBL code at 0x0608DCA8-0x0608E2EC. More on the files and the list: "X032's save slots" and "End of game
+and completed records" above.
+
+- **The backup library.** Every call goes through the BIOS's table at *0x06000354: +4 SelPart, +8 Format, +12 Stat,
+  +16 Write, +20 Read, +24 Delete, +28 Dir, +32 Verify, +36 GetDate, +40 SetDate; BUP_Init is *0x06000358. Each call
+  runs with the interrupt mask raised to 15 (0x0608DD1C / 0x0608DD70). The outermost call also points the BIOS
+  vectors 0x06000340 and 0x06000344 at an empty function (the old ones are kept at 0x0609FCD0 / 0x0609FCCC). GetDate's
+  32 December (the BIOS's bug) becomes 1 January of the next year. Export 11 sets the library up (at 0x0609B4F0, work
+  area 0x06097C60) with 1ST's tasks held and system call 12 / 11 around it. A device's status: 0 ready, 1 none,
+  2 unformatted; +20 in the status block counts the saves of the asked size that would fit.
+- **Counts** (0x0609F9F0: Saturn memory, cartridge, total; then the list's top row, the picked file, the cursor
+  row). Export 10's first argument: 0 counts every scenario's files (sizes 0x3268, 0x3F78, 0x5F18, the secret file
+  0x1BC), 1 this scenario's, 2 the previous scenario's complete ones. Export 26 counts the complete saves of
+  scenarios 1-3.
+- **The file menu** (export 6). Mode 0 loads, 1 saves. The command k is the icon chosen: 0 Begin (or a new file),
+  1 Continue (or Save), 2 Copy, 3 Delete, 9 the previous scenario's files for a carry-over. The set-up is 0x0608AF1C.
+  Begin warns of a device problem, starts the new game and, after scenario 1, offers a carry-over when the previous
+  scenario has complete saves (label 1, X032 export 5). The list (export 17) fills two windows:
+  - the rows: the leader's name and the play time, hours:minutes up to 999:59;
+  - the picked file's details by type: S1 or S2 the leader's class, level, COMPLETE and "Scenario 1/2"; S3 the class,
+    level and scene name; 0xF390 "Secret File"; a broken file message 11 and its name;
+  - its force's faces: three rows of four plus a column of two, 14 at most. Each face is drawn by its class's tier
+    (classes 0-31, 32-71, 72 and up), from the face set of the save's active force (+0x10E, 1-3: files 0xC9-0xCB,
+    FACE32C, FACE32D, FACE64A, to 0x002D0000; the offsets at 0x06097844, the palette queued to colour RAM +0x400);
+  - its device's icon.
+
+  Up and down move and scroll; confirm picks, but a broken file can't be loaded. The pick is acted on at 0x0608B124:
+  load; carry over (X002 export 32); save (the old file deleted and written again); copy to the device asked for
+  (0x0608B3A0); delete, after a second question.
+- **Device problems** (0x0608B498). The answers are message numbers for 0x0608B5C0:
+  - 1: no device; 2: the Saturn's memory is unformatted; 12: the cartridge is unformatted;
+  - 3: no room (4 for a new file); 9: neither device has room; 11: both are unformatted.
+
+  0x0608B5C0 maps numbers 1-14 to messages 9, 15, 7, 8, 36-39, 12, 40, 41, 16, 43 and 42; number 9's message 12 also
+  gives the blocks needed (203, 255 or 381).
+- **The save menu** (export 9). With a save slot (system byte +12 not 99) it asks "save here?" (label 2). Yes saves
+  into that slot (export 13): message 0x19E, then the jingle 0x105 unless event flag 0x103. No, or no slot, opens the
+  file menu in save mode. Export 8 is the load menu. Export 2 is a debug loop: pad A saves, B loads.
+- **The name entry** (export 0 for one character; export 1 for characters 0, 20 and 7 at a new game). Three pages
+  of 12 x 11 characters (0x0608FDF4, 0x0608FE78, 0x0608FEFC); the marks 0xDE and 0xDF sit over the character before.
+  Names hold six characters. The options on the right switch pages, delete and finish; Start jumps to them.
+- Found: the faces' fifth column (members 13 and 14) takes its class tiers from members 5 and 9. 0x0608ACDC indexes
+  the column with the grid's row-major formula, so a member whose tier differs from that one's shows the wrong face
+  stage (BUGS_AND_FIXES, candidate). The device check for a new game (0x0608B498 kind 0) sizes scenario 0's save
+  instead of scenario 1's, so scenario 1 gets size 0; harmless in S3.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

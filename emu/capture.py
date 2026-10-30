@@ -15,6 +15,8 @@ handlers a plain battle never reaches (status spells, levels above 1). The chang
 state is kept, so a captured call runs on the memory it saw.
 --levelup (with --auto): the player's units' EXP (+0x95) set to 99 every 30 frames, as autobattle.py's, so every
 action gains a level (X031's level-up, 29 Oct 2026).
+--title: Start tapped every 120 frames as well (emu/bootstep.py --title's), for X032's menus from a boot state: the
+name entry's Done (30 Oct 2026).
 """
 import os, sys, json, random, struct, argparse, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,6 +40,7 @@ def main():
     ap.add_argument('--statuses', type=int, default=0); ap.add_argument('--hp-scale', type=int, default=1)
     ap.add_argument('--monkey', type=int, help='random input from this seed (no AI flag)')
     ap.add_argument('--levelup', action='store_true', help='EXP 99 on the AI-driven units every 30 frames')
+    ap.add_argument('--title', action='store_true', help='Start tapped every 120 frames as well')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     watch = [int(x, 16) for x in a.addrs.split(',')]
@@ -87,6 +90,7 @@ def main():
         h.buttons = {PAD['B']} if a.auto and f % 20 in range(10, 13) else set()
         if a.monkey is not None:
             h.buttons = held if (PAD['B'] not in held and PAD['A'] not in held) or f % 8 < 3 else set()
+        if a.title and f % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
         h.run(1)
         n = L.retro_sf3trace_captures_ex(None, 0, 0)
         if not n: continue

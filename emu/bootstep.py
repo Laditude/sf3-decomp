@@ -4,6 +4,9 @@ state, so emu/lockstep.py leaves it original there; booting runs it from its sta
 
     python -I emu/bootstep.py ORIGINAL.cue HYBRID_IMAGE.cue [--ovl HYBRID.BIN] [--frames 6000] [--auto] [--show]
     python -I emu/bootstep.py IMAGE.cue --save FRAME OUT.state [--auto]      (a state from power-on, for captures)
+    --title: Start tapped every 120 frames from frame 900 as well (emu/story_run.py's boot input), through the title
+    into Gabriel's room, X032's file menu (Begin on an empty backup RAM) and the name entry (B types, Start: Done)
+    --saves DIR: the backup RAM from DIR (IMAGE.bkr, named as the image), each run on its own copy; else an empty one
 
 Each image boots in its own process (one core per process) with the same input. --ovl writes the hybrid's overflow
 code (HYBRID.BIN.ovl, tools/decomp/hybrid.py) into cartridge RAM after the first frame, in both runs as lockstep.py
@@ -11,7 +14,7 @@ does, and checks at the end that it is still there. --auto as lockstep.py's: con
 the logos, title and menus), characters on the battlefield given the AI flag. Verdict as lockstep.py's: the
 sequences of game-logic states must be identical, or identical apart from timing.
 """
-import os, sys, hashlib, argparse, subprocess, tempfile
+import os, sys, hashlib, argparse, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from libretro_host import Host, PAD
@@ -23,12 +26,12 @@ import state_patch
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
 
 
-def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None):
+def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, title=False, saves=None):
     """one image from power-on: the per-frame logic hashes to OUT, each logic byte's sequence of values to OUT.traj
     (lockstep.speed_only), with --show the logic bytes to OUT.mem; save (frame, path): the state before that frame to
     path, then stop; freeze: from that frame on the random seed is written back after every frame (lockstep.py
     --freeze-rng; not from power-on, where the BIOS and the game's boot seed it)"""
-    h = Host(core=CORE, options={'beetle_saturn_cart': cart})
+    h = Host(core=CORE, options={'beetle_saturn_cart': cart}, saves=saves or tempfile.mkdtemp())
     h.load_game(cue)
     ovl = overflow(ovl_from) if ovl_from else []
     hashes, mem_out = [], open(out + '.mem', 'wb') if show else None
@@ -39,6 +42,7 @@ def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None):
         if f == 1 and ovl:
             h.load_state(state_patch.patch(h.state_bytes(), ovl))
         h.buttons = {PAD['B']} if auto and f % 20 in range(10, 13) else set()
+        if title and f > 900 and f % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
         if auto and f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -66,6 +70,14 @@ def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None):
         json.dump(traj, open(out + '.traj', 'w'))
 
 
+def copy_saves(src):
+    """a new directory with src's files (the backup RAM a run boots with and may write); src None: empty"""
+    d = tempfile.mkdtemp(prefix='bram_')
+    for n in os.listdir(src) if src else []:
+        shutil.copy(os.path.join(src, n), d)
+    return d
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('original'); ap.add_argument('hybrid', nargs='?')
@@ -73,17 +85,20 @@ def main():
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--show', action='store_true')
     ap.add_argument('--cart', default='Extended RAM (4MB)'); ap.add_argument('--one')
     ap.add_argument('--save', nargs=2, metavar=('FRAME', 'OUT')); ap.add_argument('--freeze-rng', type=int, metavar='FRAME')
+    ap.add_argument('--title', action='store_true'); ap.add_argument('--saves')
     a = ap.parse_args()
     if a.save:
-        one(a.original, None, int(a.save[0]) + 1, a.auto, a.ovl, a.cart, False, (int(a.save[0]), a.save[1])); return
+        one(a.original, None, int(a.save[0]) + 1, a.auto, a.ovl, a.cart, False, (int(a.save[0]), a.save[1]), None, a.title,
+            copy_saves(a.saves))
+        return
     if a.one:
-        one(a.original, a.one, a.frames, a.auto, a.ovl, a.cart, a.show, None, a.freeze_rng); return
+        one(a.original, a.one, a.frames, a.auto, a.ovl, a.cart, a.show, None, a.freeze_rng, a.title, a.saves); return
     tmp = tempfile.mkdtemp()
     runs = []
     for k, cue in enumerate((a.original, a.hybrid)):
         out = os.path.join(tmp, f'run{k}.txt')
         cmd = [sys.executable, '-I', os.path.abspath(__file__), cue, '--one', out, '--frames', str(a.frames),
-               '--cart', a.cart] + (['--auto'] if a.auto else []) + (['--show'] if a.show else []) \
+               '--cart', a.cart] + (['--auto'] if a.auto else []) + (['--show'] if a.show else [])               + (['--title'] if a.title else []) + ['--saves', copy_saves(a.saves)] \
               + (['--ovl', a.ovl] if a.ovl else []) + (['--freeze-rng', str(a.freeze_rng)] if a.freeze_rng is not None else [])
         runs.append((subprocess.Popen(cmd), out))
     res = []
