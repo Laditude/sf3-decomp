@@ -535,7 +535,8 @@ def main():
         src = open(a.c, encoding='utf-8').read()
         starts |= {int(x, 16) for x in re.findall(r'(?:ORIG|ENTRY)\((0x[0-9A-Fa-f]+)\)', src)}
         starts -= {int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)}
-        voids = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)\s+void\s', src)}
+        voids = {int(x, 16) for x in re.findall(      # attributes or a macro (NO_TABLES) may stand before void
+            r'ORIG\((0x[0-9A-Fa-f]+)\)\s+(?:[A-Z_]+\s+|__attribute__\(\(.*?\)\)\s+)*void\s', src)}
         for m in re.finditer(r'ORIG\((0x[0-9A-Fa-f]+)\)[^(;{]*\(', src):
             depth, k, commas = 1, m.end(), 0
             while depth:

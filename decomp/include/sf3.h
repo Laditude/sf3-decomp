@@ -27,6 +27,12 @@ typedef signed int s32;
  * function holding it gets its whole slot. Expands to nothing. */
 #define MIDDLE(addr)
 
+/* a word of the original inside a function's slot that stays where it is: a literal that scenes and patches rewrite
+ * (X023's shop lists pointer 0x0607AF70, SDK X023_SHOP_LISTS), read by the C at that address. hybrid.py ends the slot
+ * of the function holding it there (its C must fit before it, else it goes to the overflow area) and leaves the
+ * original bytes from it on. Expands to nothing. */
+#define KEEP(addr)
+
 /* memory at a fixed address */
 #define MEM8(a)  (*(volatile u8 *)(a))
 #define MEM16(a) (*(volatile u16 *)(a))
