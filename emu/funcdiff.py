@@ -11,7 +11,9 @@ for functions that read stack slots they never set (the C uses a fixed stand-in 
 --set ADDR=HEX[,ADDR=HEX...]: those bytes written in every grid and random run (before the random ones): values a
 function needs to meet that random bytes rarely make (a list of special ids). Captured calls run as recorded, unless
 --set-captured (29 Oct 2026: X005's VM prints 1ST's memory figures in debug mode, 0x06023AC2, from a buffer that call
-leaves partly unwritten; --set 06023AC2=00 --set-captured turns that off). --nargs ADDR=N[,...]: ARGS_READ entries
+leaves partly unwritten; --set 06023AC2=00 --set-captured turns that off); --stub-captured likewise for --stub (30 Oct
+2026: the BIOS isn't mapped, so X032's backup-library set-up, BUP_Init at 0x0007D600, stops a run unless stubbed;
+the states hold the library set up). --nargs ADDR=N[,...]: ARGS_READ entries
 for this run (a scene's object callbacks, one register); --nargs-default N for every callee nothing names
 (ARGS_READ, the C's CALLF declarations): X005's VM calls only object callbacks so (one register).
 
@@ -513,6 +515,8 @@ def main():
     ap.add_argument('--load', default='', help='ADDR=FILE[,...]: a file written at ADDR before every run')
     ap.add_argument('--set-captured', action='store_true',
                     help='--set in the captured calls too (a debug mode the states were saved with, turned off)')
+    ap.add_argument('--stub-captured', action='store_true',
+                    help='--stub in the captured calls too (the BIOS, not mapped here: X032 0x0007D600, BUP_Init)')
     ap.add_argument('--nargs-default', type=int, default=4,
                     help='registers compared for a call whose callee nothing names (an object callback: 1)')
     ap.add_argument('--nargs', default='',
@@ -612,6 +616,10 @@ def main():
                     runners[st] = Runner(st, a.base, len(orig), ovl)
                     runners[st].stack_fill = a.stack_fill
                     if a.set_captured: runners[st].fixed = R.fixed
+                    if a.stub_captured:
+                        for item in filter(None, a.stub.split(',')):
+                            at, vs = item.split('=')
+                            runners[st].stub(int(at, 16), [int(v, 0) for v in vs.split('/')])
                 # another module at the same base (X022 in X012's place during a battle cutscene) was loaded when the
                 # call was captured: the address was its code, so the call is skipped (27 Oct 2026)
                 runners[st].restore()

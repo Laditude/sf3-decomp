@@ -773,10 +773,13 @@ Church save flow (X1ASPI_C 0x0605E1F8): ask_yes_no(save?) → windows_close_all 
 | Module | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
 |---|---|---|---|---|---|---|---|
 | X017 (0x1D3) | 0-7 | 06088248… | member list, status pages, portraits | see 4.4 | – | code (decomp) | – |
-| ? | 0 (54) | – | name_entry | `void name_entry(int char_id)` | name-entry screen; X1DREAM calls slot 0 for ids 1–57 after 0x99E "name the rest of your companions?": not X017's slot 0 (the member list), so another module is at 0x06088000 then (X035, file 0x1E0, is a candidate; not checked) | usage | X1DREAM@0605E608(1) |
-| ? | 3 (1) | – | ? | returns a value (X017's slot 3 is unit_pages; the module there not checked) | – | guess | X1DREAM@0605EF24 |
-| X032 (0x1DE) | 9 (16) | 0608A340 | save_game | `s8 save_game(void)` | church save dialog (X017 5, backup RAM write); result in r0 (signed byte) | usage / code | X1ASPI_C@0605E244 |
-| X032 | 10, 11, 17, 24 (1 each) | 0608A55C… | save/load helpers | X1DREAM only | guess | X1DREAM@0605EF0E(1) |
+| X032 (0x1DE) | 0 (54) | 06089414 | name_entry | `s32 name_entry(s32 char_id)` | the name-entry screen (X1DREAM: ids 1–57 after 0x99E "name the rest of your companions?"); 3 when backed out of an empty name | code (decomp) | X1DREAM@0605E608(1) |
+| X032 | 1 | 0608974C | names_new_game | `s32 (void)` | the new game's names (characters 0, 20, 7); -1 backed out | code | – |
+| X032 | 3 (1) | 06089084 | file_icons | `s32 file_icons(s32 pos)` | Gabriel's icon menu from icon pos: Begin 0, Continue 1, Copy 2, Delete 3, -1 back | code | X1DREAM@0605EF24 |
+| X032 | 5 | 0608BEEC | ask_yes_no | `s32 (void)` | X021's yes/no question (0 yes, 1 no or cancelled) | code | – |
+| X032 | 6 | 0608A7CC | file_menu | `s32 file_menu(s32 mode, s32 k)` | the file list for icon k (mode 0 load, 1 save; k 9 the previous scenario's complete files for a carry-over); 0 done, -1 back | code | X1DREAM |
+| X032 | 9 (16) | 0608A340 | save_game | `s8 save_game(void)` | church save dialog (X017 5, backup RAM write): "save here?" over the save slot, else the file list; result in r0 (signed byte: 0 saved, -1 back) | code (decomp) | X1ASPI_C@0605E244 |
+| X032 | 10, 11, 17, 24, 26 (1 each) | 0608A55C… | save/load helpers | file counts (10, 26), the backup library set up (11), the list (17), the scenario digit (24); ENGINE_NOTES "The saves, X032" | code (decomp) | X1DREAM@0605EF0E(1) |
 | X039 (0x1E1) | 0 (8) | 060C0140 | voice_start | `int voice_start(int file_id, int start)` | waits for loads, opens a PCM voice stream (VOICEEG.DAT 0x1C0: clips at sectors 0, 39, 82, 111, 198) and starts it at sector *start*; −1 if one is already running. Not a movie player (movies: X009, X049; ENGINE_NOTES.md) | code | X1EPILOG@0605E68A(0x1C0,39) |
 | X039 | 1 | 060C02D8 | voice_stop | `void (void)` | | code | – |
 | X039 | 2 (8) | 060C0350 | voice_wait | `void (void)` | waits until the stream ends | code | X1EPILOG@0605E696 |

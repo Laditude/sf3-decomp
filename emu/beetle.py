@@ -5,7 +5,8 @@
 
 Maps (addresses as sh2emu sees them; it folds the 0x2xxxxxxx cache-through mirrors):
 work RAM-H 0x06000000, work RAM-L 0x00200000, 4 MB RAM cartridge 0x02400000 (LO) + 0x02600000 (HI),
-VDP1 VRAM 0x05C00000, VDP2 VRAM 0x05E00000, VDP2 CRAM 0x05F00000.
+VDP1 VRAM 0x05C00000, VDP2 VRAM 0x05E00000, VDP2 CRAM 0x05F00000, the backup RAM 0x00180000 (its 32 KB on the odd
+addresses, 0xFF on the even ones, as the Saturn wires the 8-bit chip; X032's backup library reads it, 30 Oct 2026).
 """
 import os, sys, struct, gzip, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +63,9 @@ def load(path, cpu_name='SH2-M'):
     if cart:
         c.map(0x02400000, 0x200000, be16_words(cart['LO']))
         c.map(0x02600000, 0x200000, be16_words(cart['HI']))
+    if 'BackupRAM' in m:
+        bram = bytearray(b'\xff' * 0x10000); bram[1::2] = m['BackupRAM']
+        c.map(0x00180000, 0x10000, bram)
     v1, v2 = s['VDP1'], s['VDP2']
     c.map(0x05C00000, 0x80000, be16_words(v1['VRAM']))
     c.map(0x05E00000, 0x80000, be16_words(v2['VRAM']))
