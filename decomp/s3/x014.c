@@ -4218,14 +4218,15 @@ ORIG(0x06090788) void x014_backdrop_layer(void)
 }
 
 /* a model's weapon kind: 2 for the item kinds 0, ' ', '2'-'4', '<'-'>', 'F', 'G', '!', 'Z', 'P', 3 for 'H', else 1;
- * 0 without a model */
+ * 0 without a model (option FIX_STAFF_SPARKS: '<'-'?', 60-63 by one range test, the Elbesem Staff among them) */
 ORIG(0x060907B0) __attribute__((optimize("no-bit-tests"))) s32 x014_weapon_kind(u8 *m)
 {
     u8 c;
     if (!m)
         return 0;
     c = x002_item(MEMS16(s3_unit_record(MEMS16(m + 0x44)) + 0x2C))[2];
-    if (c == 0 || c == 32 || c == 50 || c == 51 || c == 52 || c == 60 || c == 61 || c == 62 || c == 70 || c == 71 ||
+    if (c == 0 || c == 32 || c == 50 || c == 51 || c == 52 ||
+        (OPT_FIX_STAFF_SPARKS ? (u8)(c - 60) <= 3 : c == 60 || c == 61 || c == 62) || c == 70 || c == 71 ||
         c == 33 || c == 90 || c == 80)
         return 2;
     if (c == 72)
