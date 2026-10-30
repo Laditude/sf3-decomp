@@ -1454,9 +1454,10 @@ ORIG(0x0608667C) void x013_move_luck_up(void)
 
 /* ---- batch 22 ---------------------------------------------------------------------------------------------- */
 
-/* points (0x06087E90) for damage dealt: by the attacker's level (+10 per promotion: class above 31, above 63) minus
- * the target's, + 2, within 0..7, a value from 650, 550, 500, 440, 390, 330, 280, 160; the damage x that over the
- * target's max HP, + the value again when the target is down */
+/* points (0x06087E90) for damage dealt: by the attacker's level (+10 per promotion: class above 31, above 63, sic:
+ * S1/S2's boundary; option FIX_EXP_TIERS: 20 more above 71, S3's) minus the target's, + 2, within 0..7, a value from
+ * 650, 550, 500, 440, 390, 330, 280, 160; the damage x that over the target's max HP, + the value again when the
+ * target is down */
 ORIG(0x06082268) void x013_damage_points(void)
 {
     s32 t[9], lv, d, f, x;
@@ -1464,7 +1465,10 @@ ORIG(0x06082268) void x013_damage_points(void)
     t[0] = 650; t[1] = 550; t[2] = 500; t[3] = 440; t[4] = 390; t[5] = 330; t[6] = 280; t[7] = 160; t[8] = 0;
     lv = ra[0x13];
     if (U_CLASS(ra) > 31) lv = (s16)(lv + 10);
-    if (U_CLASS(ra) > 63) lv = (s16)(lv + 10);
+    if (OPT_FIX_EXP_TIERS) {
+        if (U_CLASS(ra) > 71) lv = (s16)(lv + 20);
+    } else if (U_CLASS(ra) > 63)
+        lv = (s16)(lv + 10);
     d = (s16)(lv - rt[0x13] + 2);
     if (d < 0) d = 0;
     if (d > 7) d = 7;

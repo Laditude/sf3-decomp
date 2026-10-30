@@ -15,6 +15,8 @@ typedef signed int s32;
 
 #define ORIG(addr) __attribute__((section(".orig." #addr), noinline, used))
 
+#include "options.h"     /* named build options, all off unless a build profile turns them on */
+
 /* an entry point of original code that the disassembler doesn't find (reached only through a register, no
  * prologue) and that isn't decompiled yet: hybrid.py and funcdiff.py read ENTRY(0x...) from the C file as a function
  * start, so the slot before it ends there (else a decompiled neighbour's slot would run over it). Expands to nothing. */

@@ -1,6 +1,6 @@
 """Hybrid module build: decompiled C functions spliced into the original module at their own addresses.
 
-    python -I tools/decomp/hybrid.py ORIGINAL.BIN BASE C_FILE OUT.BIN [--report OUT.txt]
+    python -I tools/decomp/hybrid.py ORIGINAL.BIN BASE C_FILE OUT.BIN [--report OUT.txt] [--profile FILE] [--opt NAME]
 
 ORIGINAL.BIN: the module from the player's disc (e.g. Work/S3/X015.BIN); BASE: its load address (MODULES.md).
 Every function in C_FILE carries ORIG(0xADDR) (decomp/include/sf3.h): section ".orig.0xADDR". Each is linked at
@@ -11,6 +11,9 @@ every other byte stays original, so a module can be decompiled one function at a
 and calls the C compiler makes to its own helpers (division, ...) are refused for now.
 Compiler: sh2eb-elf-gcc 14.2 (Toolchain/sh-gcc-14.2.0), -Os -m2 -mb, freestanding (-Os: shared epilogues
 like the original's, so functions fit their slots more often).
+Build options (decomp/include/options.h): --profile FILE (decomp/profiles/<name>.txt, one name a line) and --opt NAME
+(repeatable or comma-separated) compile with -DOPT_<NAME>=1; a name options.h doesn't define is refused. With none
+on, the build is the Reference one (30 Oct 2026).
 """
 import os, re, sys, struct, argparse, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -99,11 +102,24 @@ def slots(data, base, extra=(), middle=()):
     return out
 
 
-def build(original, base, c_file, out, report=None, ovl_base=None):
+def options(profile=None, names=()):
+    """the -DOPT_<NAME>=1 flags for a build profile's names and more (decomp/include/options.h defines each)"""
+    known = set(re.findall(r'^#ifndef OPT_(\w+)', open(os.path.join(ROOT, 'decomp', 'include', 'options.h'),
+                                                       encoding='utf-8').read(), re.M))
+    want = [n for n in names if n]
+    if profile:
+        want += [l.split('#')[0].strip() for l in open(profile, encoding='utf-8')]
+    want = [n for n in want if n]
+    bad = [n for n in want if n not in known]
+    if bad: sys.exit(f'unknown build options {bad} (decomp/include/options.h: {sorted(known)})')
+    return [f'-DOPT_{n}=1' for n in dict.fromkeys(want)]
+
+
+def build(original, base, c_file, out, report=None, ovl_base=None, opts=()):
     data = bytearray(open(original, 'rb').read())
     work = tempfile.mkdtemp(prefix='hybrid_')
     obj = os.path.join(work, 'c.o')
-    run([tool('gcc'), *CFLAGS, '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', c_file, '-o', obj])
+    run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', c_file, '-o', obj])
     heads = run([tool('objdump'), '-h', obj])
     secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', heads, re.M)
     orig = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
@@ -155,8 +171,11 @@ def main():
     ap.add_argument('original'); ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('c_file')
     ap.add_argument('out'); ap.add_argument('--report')
     ap.add_argument('--ovl', type=lambda v: int(v, 16), help='the overflow area of a module not in OVL_AREAS')
+    ap.add_argument('--profile', help='a build profile: decomp/profiles/<name>.txt, the options it turns on')
+    ap.add_argument('--opt', action='append', default=[], help='a build option to turn on (NAME[,NAME...])')
     a = ap.parse_args()
-    build(a.original, a.base, a.c_file, a.out, a.report, a.ovl)
+    build(a.original, a.base, a.c_file, a.out, a.report, a.ovl,
+          options(a.profile, [n.strip() for o in a.opt for n in o.split(',')]))
 
 
 if __name__ == '__main__':
