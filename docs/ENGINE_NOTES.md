@@ -3160,6 +3160,30 @@ panel (X026's copy of it is X023's, with other places on screen).
   game-frame counter stands still, so lockstep's random input follows V-blanks there: one seed diverged by speed alone
   (C redraws the member list about 2 V-blanks sooner and took a short press the original missed).
 
+## The churches' library, X024 (code, from the decomp, 30 Oct 2026; `decomp/s3/x024.c`)
+
+All 37 of S3's X024 functions (0x0028C000 in work RAM-L, file 0x1D9, 8,996 bytes) are in `decomp/s3/x024.c`. The 16
+church scenes run one template on its 8 exports (`SCENE_API.md` "X024 church"); X033 is loaded with it at 0x06078000.
+27 of the 37 are X023's code at X024's addresses (generated from `x023.c` by scratch make_x024.py after scratch
+twinmap.py showed the same instructions apart from literals): X008's four-icon helpers, the icon menu (export 0:
+messages 0x66-0x69, rows from 40), the member list (export 2) and its items panel, the window set-up and close
+(exports 1 and 3), the item and gold windows, the icon list, the question (export 4) and the promotion panel (export
+5).
+
+- **What differs from X023.** The panel dispatcher knows modes 1 (items) and 6 (class) only. The class panel asks
+  export 7 for the next class (0x6A when there is none). The item window's details function is empty and the icon
+  list's usable test returns 0, so the church's item lists grey every item and draw no marks. X024's next-class
+  (0x0028D6DC, unreferenced) and export 7 match the second-promotion table (0x0028E1F4, 60 rows {character, class,
+  next, 0}) on character and class; X023's copy matches the class alone.
+- **Export 7, can a member be promoted** (0x0028D628; SF3X hooks it through its slot 0x0028C054): *new = the class;
+  above class 71 -1; up to 31: level 10 (else -2) gives class + 32; 32-71: story flag 0x15F (else -3), the table's row
+  for the character and class (none -1), level 20 (else -2) gives the row's next class.
+- **Export 5, the promotion screen** (0x0028D748): export 7's new class (its answer not checked) to X033 export 5 for
+  the gains, then X023's panel (face, name, class and new class, the five stats now and with the gains, X008 export
+  10's arrows).
+- **Unused**: 0x0028CA5C and 0x0028D298 (return 0), the next class (0x0028D6DC), the four-icon helpers' cursor,
+  release and list (0x0028C1A8, 0x0028C32C, 0x0028C3FC), the count window (0x0028D040).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

@@ -52,6 +52,7 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
 # X032 (base 0x06088000, X017's): --ovl 025A1000, 2,168 bytes to 0x025A1878 (the 0x026F4800 area is full; this one is
 #   free in SF3X's map too)
 # X023 (base 0x06078000, X026's): --ovl 025A2000, 2,176 bytes to 0x025A2880
+# X024 (base 0x0028C000): --ovl 025A3000, 1,936 bytes to 0x025A3790
 
 
 # GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,

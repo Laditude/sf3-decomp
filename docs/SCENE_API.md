@@ -752,18 +752,18 @@ What the lines say: ENGINE_NOTES "The shops, X023".
 | 5 | 06078F20 | promotion_preview | `s16 *promotion_preview(int char_id, int cls)` | the class's promotion bonuses, up to the caps (block 0x0607DC80); church only (via X024 5) | code | – |
 | 6 | 06078354 | earlier_force | `void earlier_force(void)` | flag 0x160 clear: scenario 1's members (0-3, 5, 8-10, 18, 19) joined and its story flags; 0x161 clear: scenario 2's (20-23, 27, 29, and 36 or 37 by flag 0x412) and its flags | code | – |
 
-#### X024 church (0x0028C000, file 0x1D9, 16 church scenes run one template)
+#### X024 church (0x0028C000, file 0x1D9, 16 church scenes run one template; decomp/s3/x024.c)
 
 | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
 |---|---|---|---|---|---|---|
-| 0 (14) | 0028C590 | church_gfx_init | `int (void)` | icon textures (0x28DA9C → 0x060BE000), icon menu set-up via X021 | code | X1ASPI_C@0605F0B6 |
-| 1 (32) | 0028CD8C | church_list_init | `void (int mode)` | lists the force (X002 20 mode 0) into 0x28E680, portraits (X017 6); mode 0 also prints a line through X022 20 | code | X1ASPI_C@0605EBF2(1) |
-| 2 (32) | 0028C72C | church_select_member | `int (int mode, int cursor, int arg)` | member list window with portrait; returns the list index or −1 | code / usage | X1ASPI_C@0605E6EC(1,0) |
-| 3 (96) | 0028CE64 | church_close | `void (int keep)` | closes the church windows (X003 4/34) | code | X1ASPI_C@0605EC44(0) |
+| 0 (14) | 0028C590 | church_menu | `int church_menu(void)` | The church's icon menu (X021 exports 17, 16; images 0x0028DA9C → 0x060BE000, messages 0x66-0x69): the icon picked, -1 closed | code (decomp) | X1ASPI_C@0605F0B6 |
+| 1 (32) | 0028CD8C | church_list_init | `void (int quiet)` | the windows' state cleared, the force listed (X002 20 mode 0) into 0x28E680, X017 6, the icon records; unless quiet, X022 20 opens the portrait of the actor at 0x0028E56C (which X024 never sets) | code (decomp) | X1ASPI_C@0605EBF2(1) |
+| 2 (32) | 0028C72C | church_select_member | `int (int mode, int cursor, int item)` | X023's member list (pad 0x060214B4): the list, the face, a panel by mode (1 the items, 6 the class and its promotion, others none); the list index or −1 | code (decomp) | X1ASPI_C@0605E6EC(1,0) |
+| 3 (96) | 0028CE64 | church_close | `void (int all)` | the member list's windows closed (X003 4/34); with all the face too | code (decomp) | X1ASPI_C@0605EC44(0) |
 | **4** (96) | 0028D2F8 | **ask_yes_no** | `int ask_yes_no(int msg_id, int menu)` | X003 14(msg, 87, 20, 0x81) + X021 slot 14 YES/NO icon menu (1, menu) + X003 39. **Returns 0 = yes**, non-zero = no/cancel. menu 100/105/115 seen | code / usage | X1ASPI_C@0605E212(msg,115) |
-| 5 (16) | 0028D748 | church_promote_ui | `int (int index)` | promotion screen for list entry index (X024 7 + X033 5) | code | X1ASPI_C@0605ED1E |
-| 6 (16) | 0028CD78 | church_set_msgs | `void (int a, int b)` | stores two message ids (both = the same id in all scenes) | code | X1ASPI_C@0605E592(0xA11,0xA11) |
-| 7 (32) | 0028D628 | church_can_promote | `int (int char_id, int *new_class)` | 0 OK, −1 top tier/not eligible, −2 level too low, −3 flag 0x15F clear (see EXP_PROMOTION.md) | code | X1ASPI_C@0605EC5E |
+| 5 (16) | 0028D748 | church_promote_ui | `int (int index)` | X023's promotion panel for list entry index: the new class from export 7 (its answer unchecked), X033 5's gains for it, the stats now and after; returns 0 | code (decomp) | X1ASPI_C@0605ED1E |
+| 6 (16) | 0028CD78 | church_set_msgs | `void (int labels, int msg)` | the label and line bases (0x0028E540, 0x0028E74C; the scenes pass the same id) | code (decomp) | X1ASPI_C@0605E592(0xA11,0xA11) |
+| 7 (32) | 0028D628 | church_can_promote | `int (int char_id, int *new_class)` | *new_class = the class, then: 0 OK (class + 32 from level 10 up to class 31; the second-promotion row for character and class 32-71 from level 20), −1 above class 71 or no row, −2 level too low, −3 flag 0x15F clear (EXP_PROMOTION.md) | code (decomp) | X1ASPI_C@0605EC5E |
 
 Church save flow (X1ASPI_C 0x0605E1F8): ask_yes_no(save?) → windows_close_all → gs+0x14 = gs+0x10
 → wait loads → flag 0x109 set → **X032 slot 9** (save) → flag 0x109 clear → ask_yes_no(continue?);
