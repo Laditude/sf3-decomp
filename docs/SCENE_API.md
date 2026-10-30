@@ -739,16 +739,17 @@ list of its own; screenplay `sp_shop`, Beetle 19 Oct 2026).
 | X026 | 3 | 0607ABC4 | depot_deposit | `int depot_deposit(int msg, int label)` | A member's items into the depot (key items, cursed or locked equipment in the hands, broken items, a full kind refused) | code (decomp) | X1ASPI_H@0605E644(msg+1, 0x976) |
 | X027 (0x1DC) | 0 (8) | 0607B608 | blacksmith | `void blacksmith(int msg_greet)` | blacksmith service (flag 0x210 selects the path) | code / usage | X1BEERIN@0605E312(0x983) |
 
-#### X033 (file 0x1DF; EXP_PROMOTION.md has the detail)
+#### X033 (file 0x1DF; EXP_PROMOTION.md has the detail; X031's twin, decomp/s3/x033.c)
 
 | Slot | Target | Name | Prototype | Behaviour | Conf. | Example |
 |---|---|---|---|---|---|---|
-| 0 | 0607807C | init_default_names | `()` | names of chars 0–59 from messages 0x13A+id (new game) | code | – |
-| 1 (35) | 060785CC | set_class | `int set_class(int char_id, int cls)` | promote / set class (−1 error); churches compare with −1 | doc / code | X1BTLAHL@0605FA40(31,0x58) |
-| 2 (1) | 06078D90 | level_to | `void level_to(int char_id, int level)` | | doc | X1GL_J@0605EC4C(43,11) |
-| 3 | 06078D2C | apply_pending_exp | `(int char_id)` | | doc | – |
-| 5 | 06078F20 | promotion_preview | | church only (via X024 5) | doc | – |
-| 6 | 06078354 | new_game_force_setup | `()` | if flag 0x160 clear: joins the starting members | code | – |
+| 0 | 0607807C | new_game | `void new_game(void)` | the 60 names from messages 0x13A + id; the starting force (table 0x0607D4E6: class, level, the record's +15, +44, +48, four weapon types and their points, the skills raised, HP and MP full); the game state's defaults (gold 500, the button map, options, sound mode from the Saturn's setting); joins 7, 31, 32, 40, 42, leader 7 | code | X002 export 10 |
+| 1 (35) | 060785CC | set_class | `int set_class(int char_id, int cls)` | the class's row copied, level and EXP 0, level 1 gained (a promotion's bonuses for a character with HP), HP and MP full; −1 when the character has no row for the class | code | X1BTLAHL@0605FA40(31,0x58) |
+| 2 (1) | 06078D90 | level_to | `void level_to(int char_id, int level)` | levels gained up to `level`, then the stats recomputed | code | X1GL_J@0605EC4C(43,11) |
+| 3 | 06078054 → 06078D2C | apply_pending_exp | `s16 *apply_pending_exp(int char_id)` | EXP past 99: a level (the result block 0x0607DC68: level, spell slot, five gains), 7/10 of the EXP past 100 kept; at the cap EXP 99; 0 when no level | code | – |
+| 4 | 06078068 → 06078DD8 | weapon_exp | `s16 *weapon_exp(int char_id)` | the equipped weapon's type's skill raised when its points reach the step (70, 150, 250): the block 0x0607DC78 (type, level, skill), or 0 | code | – |
+| 5 | 06078F20 | promotion_preview | `s16 *promotion_preview(int char_id, int cls)` | the class's promotion bonuses, up to the caps (block 0x0607DC80); church only (via X024 5) | code | – |
+| 6 | 06078354 | earlier_force | `void earlier_force(void)` | flag 0x160 clear: scenario 1's members (0-3, 5, 8-10, 18, 19) joined and its story flags; 0x161 clear: scenario 2's (20-23, 27, 29, and 36 or 37 by flag 0x412) and its flags | code | – |
 
 #### X024 church (0x0028C000, file 0x1D9, 16 church scenes run one template)
 

@@ -3,6 +3,7 @@ return address at each watched function's first instruction; the state at the st
 
     python -I emu/capture.py OUT_DIR CUE STATE ADDR[,ADDR...] [--frames 3000] [--cart "Extended RAM (4MB)"] [--auto]
                              [--max 200] [--spells SETS] [--monster-spells SETS] [--statuses P] [--hp-scale N]
+                             [--levelup]
 
 OUT_DIR/captures.json: [{pc, args: [r4..r7], stack: [8 words at r15 on entry], pr, frame, state}] (at most --max
 per function; stack: the fifth argument on, since 29 Oct 2026), the states as OUT_DIR/f<frame>.state. --auto: the AI flag on the player's units and confirm taps, as emu/lockstep.py.
@@ -12,6 +13,8 @@ look) that --auto play never opens: every 8 frames a direction held (half the ti
 --spells, --monster-spells, --statuses, --hp-scale: loadouts as emu/autobattle.py's, so the AI casts spells whose
 handlers a plain battle never reaches (status spells, levels above 1). The changes are made before each frame's
 state is kept, so a captured call runs on the memory it saw.
+--levelup (with --auto): the player's units' EXP (+0x95) set to 99 every 30 frames, as autobattle.py's, so every
+action gains a level (X031's level-up, 29 Oct 2026).
 """
 import os, sys, json, random, struct, argparse, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +37,7 @@ def main():
     ap.add_argument('--spells', default=''); ap.add_argument('--monster-spells', default='')
     ap.add_argument('--statuses', type=int, default=0); ap.add_argument('--hp-scale', type=int, default=1)
     ap.add_argument('--monkey', type=int, help='random input from this seed (no AI flag)')
+    ap.add_argument('--levelup', action='store_true', help='EXP 99 on the AI-driven units every 30 frames')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     watch = [int(x, 16) for x in a.addrs.split(',')]
@@ -70,6 +74,7 @@ def main():
                 r = CHARS + CHAR_REC * cid
                 if not (on_field(h, r) and h.read(r + 0x97, 1)[0] == 0): continue
                 h.write(r + 0x96, b'\x01')
+                if a.levelup: h.write(r + 0x95, bytes([99]))
                 if sets:
                     if cid not in given:
                         s = sets[len(given) % len(sets)]; given[cid] = s

@@ -3007,6 +3007,40 @@ the cutscene task 0x06070504 and 17 internal functions.
   half of the tint table's VRAM address (index 32 is 0x06077580), and the tint task then copies to that wrong address
   every frame. Export 103 moves the portraits after a freed one down and skips the one that took its place.
 
+## The character rules, X031 and X033 (code, from the decomp, 30 Oct 2026; `decomp/s3/x031.c`, `x033.c`)
+
+X031 (0x0604C800, file 0x1DD, 23,596 bytes; loaded by X014 for a combat scene) and X033 (0x06078000, file 0x1DF,
+23,656 bytes; one of the 0x06078000 overlays: Gabriel's room, the churches, a few scenes) are one module twice: the
+same 14 functions and the same 20 KB of data, X033 with five more export slots (2 against 7), every address inside
+moved by 0x0002B83C (their bytes differ only in the literal pools). The table of what calls which: EXP_PROMOTION.md.
+
+- **Class rows** (142 of 123 bytes at 0x0604D7F4 / 0x06079030, {character, class}, -1 ends): five stat curves of 8
+  bytes (HP +2, MP +10, attack +18, defence +26, agility +34: the promotion's bonus, the level-1 value, then values
+  at the curve's levels), 12 spells {level, spell, spell level} (+42), four weapon types (+115) with three skill
+  bytes each (+78), and the bytes set_class copies to the record (+90.. to +23..+35, +103.. to +78..+97).
+- **A level** (0x0604D180): refused past 20 for classes up to 31 and past 99 (0); level + 1; at level 1 the curves'
+  first values (HP still 0: a new character) or the promotion bonuses (set_class on a character with HP); else each
+  stat gains its curve's step per level for the old level, in 1/256, plus two random 0-127, the sum / 256: promoted
+  classes over levels 1-4, 5-9, 10-14, 15-19, 20-29 and 30-99, unpromoted over 1-4, 5-9, 10-11, 12-13, 14-16 and 17
+  on; caps HP 999, the rest 250. Then the first of the row's spells whose level is reached and that the record lacks
+  at that level (raised in its slot, or a free one of three), one a level. The result block (0x0605242C /
+  0x0607DC68): the level, the spell slot (-1), the five gains. EXP (+0x95) past 99 gives the level and keeps 7/10 of
+  what is past 100 (99 at the cap).
+- **Weapon skills** (+98: four {type, level, points}): a level when the points reach 70, 150, 250 (then 9999); the
+  class row's skill for that type and level goes to the record's +56 + 3 x the row's type slot + level - 1. After a
+  combat, export 1 raises the equipped weapon's type (X014).
+- **The new game** (X033 export 0, from X002 export 10): the names from messages 0x13A + id; the starting force
+  (32-byte entries at 0x06051CAA / 0x0607D4E6: class, level, +15, two words to +44, four to +48, four weapon types
+  and points, each skill raised up to three times); the game state: +0 0xF331, gold 500, the button map (+0x104
+  0x600, 0x100, 0x400, 64, 32, 16, 0x800), options (+0xF5 12, +0xF6 8, +0xF8 1, +0xF9 8, +0xFA, +0xFB, +0x11B, +0x11D
+  1, +0xFC 2, +0x119 -1), +0x101 and +0x102 3, sound mode +0xFD from the Saturn's setting (sound command 0xF4 stereo,
+  0xF5 mono); joins 7, 31, 32, 40 and 42, leader 7. Export 6 adds the earlier scenarios' members and story flags for a
+  game without their saves (flag 0x160 clear: 0-3, 5, 8-10, 18, 19 as scenario 1's; 0x161 clear: 20-23, 27, 29, and
+  36 or 37 by flag 0x412, as scenario 2's; the game state's +0x102 set to the scenario while they join).
+- Found: the unpromoted gain (0x0604D038) clamps a gain past the cap to the excess, cur + gain - cap, instead of
+  cap - cur as the promoted one does; harmless in S3, where an unpromoted class stops at level 20 far under the caps,
+  but it matters for any change that raises unpromoted levels or curves (BUGS_AND_FIXES, candidate).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

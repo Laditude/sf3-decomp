@@ -1,0 +1,504 @@
+/* X031 (S3 V1.001, base 0x0604C800, file 0x1DD, 23,596 bytes; loaded for combat scenes, X014): the character rules: a
+ * level gained from 100 EXP (the stat gains rolled from the class row's curves, a spell learned), levels set
+ * directly, the weapon skills, the class set and the promotion's stat bonuses, and the new game's force (records
+ * from the start table, the game state's defaults) and the earlier scenarios' members and flags. X033 (0x06078000)
+ * is the same code and data with five more export slots (decomp/s3/x033.c, made from this file). 2 export slots
+ * (0x0604C800 + 12 k: 0 0x0604D4F0, 1 0x0604D59C); code 0x0604C818-0x0604D7E4, then the data: the weapon skills'
+ * thresholds (0x0604D7E4), the class rows (0x0604D7F4, 123 bytes each), the new game's force (0x06051CAA, 32 bytes
+ * each); after the file, the result blocks the callers read (0x0605242C, 0x0605243C, 0x06052444).
+ *
+ * A class row: +0 the character (-1 ends), +1 the class; five stat curves of 8 bytes (+2 HP, +10 MP, +18 attack,
+ * +26 defence, +34 agility: 0 the promotion's bonus, 1 the level-1 value, then the values at the curve's levels);
+ * +42 12 spells {level, spell, spell level}; +78 four weapon types' 3 skill bytes each and +115 the types; +90.. the
+ * record's +23..+35 defaults; +103.. its +78..+97. */
+#include "sf3.h"
+
+#define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
+#define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */
+#define x002_flag_set       CALLF(0x0602A09C, s32, (u32))          /* export 13 */
+#define x002_flag_clear     CALLF(0x0602A0A8, s32, (u32))          /* export 14 */
+#define x002_force_join     CALLF(0x0602A114, s32, (u32))          /* export 23 */
+#define x002_recompute      CALLF(0x0602A1B0, void, (s32))         /* export 36: a character's current stats recomputed */
+#define x002_item_row       CALLF(0x0602A1EC, u8 *, (s32))         /* export 41: an item's row */
+#define x003_decode         CALLF(0x06036974, s32, (u32, u16 *))   /* X003 export 31: a message decoded into codes */
+#define s1st_random         CALLF(0x060137BC, s32, (s32))          /* 0 .. n-1 */
+#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
+#define GS                  ((u8 *)MEM32(0x0602A054))
+#define SKILL_STEPS         ((s32 *)0x0604D7E4)    /* a weapon skill's points for its next level: 70, 150, 250, 9999 */
+#define CLASS_ROWS          0x0604D7F4             /* 123-byte rows (+0 the character, -1 ends; +1 the class) */
+#define START_FORCE         0x06051CAA             /* the new game's force: 32-byte entries (+0 the character, -1 ends) */
+#define LEVEL_UP            ((s16 *)0x0605242C)    /* a level gained: the level, the spell slot (-1), five gains */
+#define SKILL_UP            ((s16 *)0x0605243C)    /* a weapon skill gained: the type, its level, the skill */
+#define PROMOTION           ((s16 *)0x06052444)    /* a class's bonuses: the level, -1, five gains */
+
+ORIG(0x0604C818) u8 *x031_exp_check_(s32 c);
+ORIG(0x0604C82C) s16 *x031_weapon_exp_(s32 c);
+ORIG(0x0604C840) void x031_new_game(void);
+ORIG(0x0604CB18) void x031_earlier_force(void);
+ORIG(0x0604CD58) u8 *x031_class_row(s32 c, s32 cls);
+ORIG(0x0604CD90) s32 x031_set_class(s32 c, s32 cls);
+ORIG(0x0604CEE0) s32 x031_growth_promoted(s32 lv, s32 cur, u8 *curve, s32 cap);
+ORIG(0x0604D038) s32 x031_growth(s32 lv, s32 cur, u8 *curve, s32 cap);
+ORIG(0x0604D180) s16 *x031_level_up(s32 c);
+ORIG(0x0604D4F0) s16 *x031_exp_check(s32 c);
+ORIG(0x0604D554) void x031_set_level(s32 c, s32 lv);
+ORIG(0x0604D59C) s16 *x031_weapon_exp(s32 c);
+ORIG(0x0604D5D0) s16 *x031_weapon_skill(s32 c, s32 type);
+ORIG(0x0604D6E4) s16 *x031_promotion(s32 c, s32 cls);
+
+/* X033 export 3's body: export 0 */
+ORIG(0x0604C818) u8 *x031_exp_check_(s32 c)
+{
+    return (u8 *)x031_exp_check(c);
+}
+
+/* X033 export 4's body: export 1 */
+ORIG(0x0604C82C) s16 *x031_weapon_exp_(s32 c)
+{
+    return x031_weapon_exp(c);
+}
+
+/* X033 export 0, a new game: the 60 characters' names (message 0x13A + c, 14 characters at most); the starting force
+ * (each entry: +3 to the record's +15, the class (+1), +4 two words to +44, +8 four to +48, the level (+2), four
+ * weapon types with their points (+16 {type, -, points}) at +98 {type, level 0, points}, each skill raised up to three
+ * times, the stats recomputed and HP and MP full); the game state: 0xF331 at +0, gold 500, the button map, the
+ * options, sound mode from the Saturn's setting (bit 0x200 of *(*0x06004F10 + 16): mono, sound command 0xF5, else
+ * 0xF4); characters 7, 31, 32, 40 and 42 joined, 7 the leader */
+ORIG(0x0604C840) void x031_new_game(void)
+{
+    u16 buf[16];
+    u8 *r, *e;
+    s32 i, k;
+    for (i = 0; i <= 59; i++) {
+        r = x002_record(i);
+        x003_decode(i + 0x13A, buf);
+        for (k = 0; k <= 13; k++) {
+            r[k] = buf[k];
+            if (!buf[k])
+                break;
+        }
+        r[14] = 0;
+    }
+    for (e = (u8 *)START_FORCE; (s8)e[0] != -1; e += 32) {
+        r = x002_record((s8)e[0]);
+        r[15] = e[3];
+        x031_set_class((s8)e[0], e[1]);
+        for (k = 0; k <= 1; k++)
+            MEM16(r + 44 + k * 2) = MEM16(e + 4 + k * 2);
+        for (k = 0; k <= 3; k++)
+            MEM16(r + 48 + k * 2) = MEM16(e + 8 + k * 2);
+        x031_set_level((s8)e[0], e[2]);
+        for (k = 0; k <= 3; k++) {
+            r[98 + k * 4] = e[16 + k * 4];
+            MEM16(r + 100 + k * 4) = MEM16(e + 18 + k * 4);
+            r[99 + k * 4] = 0;
+            x031_weapon_skill((s8)e[0], e[16 + k * 4]);
+            x031_weapon_skill((s8)e[0], e[16 + k * 4]);
+            x031_weapon_skill((s8)e[0], e[16 + k * 4]);
+        }
+        x002_recompute((s8)e[0]);
+        MEM16(r + 0x82) = MEM16(r + 16);
+        r[0x84] = r[18];
+    }
+    MEM32(GS) = 0xF331;
+    MEM32(GS + 12) = 500;
+    MEM32(GS + 4) = 0;
+    MEM32(GS + 8) = 0;
+    GS[0x102] = 3;
+    GS[0x101] = 3;
+    MEM16(GS + 0x104) = 0x600;
+    MEM16(GS + 0x106) = 0x100;
+    MEM16(GS + 0x108) = 0x400;
+    MEM16(GS + 0x10A) = 64;
+    MEM16(GS + 0x10C) = 32;
+    MEM16(GS + 0x10E) = 16;
+    MEM16(GS + 0x110) = 0x800;
+    GS[0xFC] = 2;
+    GS[0x11E] = 0;
+    GS[0x11D] = 1;
+    GS[0xFB] = 1;
+    GS[0xFA] = 1;
+    GS[0x11B] = 1;
+    GS[0xF5] = 12;
+    GS[0xF6] = 8;
+    GS[0xF8] = 1;
+    GS[0xF9] = 8;
+    GS[0x119] = -1;
+    if (MEM32(MEM32(0x06004F10) + 16) & 0x200)
+        GS[0xFD] = 0;
+    else
+        GS[0xFD] = 1;
+    s1st_sound(GS[0xFD] ? 0xF4 : 0xF5);
+    x002_force_join(7);
+    x002_force_join(31);
+    x002_force_join(32);
+    x002_force_join(40);
+    x002_force_join(42);
+    GS[0x100] = 7;
+    MEM32(0x060214CC) = 0;
+}
+
+/* X033 export 6: the earlier scenarios' members and flags for a game without them: flag 0x160 clear: characters 0-3,
+ * 5, 8-10, 18 and 19 joined as scenario 1's (game state +0x102 1 meanwhile) and its flags; flag 0x161 clear: 20-23,
+ * 27 and 29 as scenario 2's, 36 (flag 0x412 clear, then flag 0x8DA) or 37 (0x8DB), and its flags; +0x102 kept */
+ORIG(0x0604CB18) void x031_earlier_force(void)
+{
+    u8 sc = GS[0x102];
+    if (!x002_flag(0x160)) {
+        GS[0x102] = 1;
+        x002_force_join(0);
+        x002_force_join(1);
+        x002_force_join(2);
+        x002_force_join(3);
+        x002_force_join(5);
+        x002_force_join(8);
+        x002_force_join(9);
+        x002_force_join(10);
+        x002_force_join(18);
+        x002_force_join(19);
+        x002_flag_set(0x412);
+        x002_flag_clear(0x405);
+        x002_flag_set(0x420);
+        x002_flag_clear(0x421);
+        x002_flag_clear(0x422);
+        x002_flag_set(0x423);
+        x002_flag_set(0x424);
+        x002_flag_set(0x425);
+        x002_flag_set(0x426);
+        x002_flag_set(0x427);
+        x002_flag_set(0x42A);
+        x002_flag_set(0x489);
+        x002_flag_clear(0x518);
+        x002_flag_set(0x45E);
+        x002_flag_set(0x463);
+        x002_flag_set(0x46F);
+        x002_flag_clear(0x46D);
+        x002_flag_set(0x52D);
+    }
+    if (!x002_flag(0x161)) {
+        GS[0x102] = 2;
+        x002_force_join(20);
+        x002_force_join(21);
+        x002_force_join(22);
+        x002_force_join(23);
+        x002_force_join(27);
+        x002_force_join(29);
+        if (!x002_flag(0x412)) {
+            x002_force_join(36);
+            x002_flag_set(0x8DA);
+        } else {
+            x002_force_join(37);
+            x002_flag_set(0x8DB);
+        }
+        x002_flag_clear(0x81B);
+        x002_flag_set(0x88A);
+        x002_flag_set(0x88B);
+        x002_flag_set(0x88C);
+        x002_flag_set(0x88D);
+        x002_flag_set(0x88E);
+        x002_flag_set(0x831);
+        x002_flag_set(0x841);
+        x002_flag_set(0x8A4);
+        x002_flag_clear(0x8A5);
+        x002_flag_clear(0x8DD);
+        x002_flag_clear(0x8DE);
+        x002_flag_set(0x8E7);
+        x002_flag_clear(0x8EA);
+        x002_flag_clear(0x8FC);
+        x002_flag_clear(0x8FD);
+        x002_flag_clear(0x909);
+        x002_flag_set(0x90A);
+        x002_flag_set(0x90B);
+        x002_flag_clear(0x90C);
+        x002_flag_clear(0x946);
+        x002_flag_clear(0x947);
+        x002_flag_set(0x951);
+    }
+    GS[0x102] = sc;
+}
+
+/* a character's row for a class (0: none) */
+ORIG(0x0604CD58) u8 *x031_class_row(s32 c, s32 cls)
+{
+    u8 *p;
+    for (p = (u8 *)CLASS_ROWS; (s8)p[0] != -1; p += 123)
+        if ((s8)p[0] == c && p[1] == cls)
+            return p;
+    return 0;
+}
+
+/* X033 export 1: a character's class set from its row (none: -1): +120 the class, level (+19) and EXP (+0x95) 0,
+ * +24 and +23 from the row if 0, +25..+35, +78..+97 from it, then level 1 gained (a new character, HP 0, gets the
+ * row's first values; one with HP the class's bonuses: a promotion), HP and MP full: 0 */
+ORIG(0x0604CD90) s32 x031_set_class(s32 c, s32 cls)
+{
+    u8 *r = x002_record(c), *w = x031_class_row(c, cls);
+    s32 k;
+    if (!w)
+        return -1;
+    r[120] = cls;
+    r[19] = 0;
+    r[0x95] = 0;
+    if (!r[24])
+        r[24] = w[90];
+    if (!r[23])
+        r[23] = w[91];
+    r[25] = w[92];
+    r[26] = w[93];
+    r[27] = w[94];
+    for (k = 0; k <= 7; k++)
+        r[28 + k] = w[95 + k];
+    r[78] = w[103];
+    r[79] = w[104];
+    r[81] = w[106];
+    r[82] = w[107];
+    r[83] = w[108];
+    for (k = 0; k <= 5; k++)
+        r[84 + k] = w[109 + k];
+    for (k = 0; k <= 7; k++)
+        r[90 + k] = w[115 + k];
+    r[80] = w[105];
+    x031_level_up(c);
+    MEM16(r + 0x82) = MEM16(r + 16);
+    r[0x84] = r[18];
+    return 0;
+}
+
+/* a stat's gain at a promoted class's level lv from its curve (lv -1: the promotion's bonus, curve[0]; 0: the first
+ * value, curve[1]; then the curve's steps per level over levels 1-4, 5-9, 10-14, 15-19, 20-29 and 30-99, in 1/256,
+ * plus two random 0-127), no more than up to cap */
+ORIG(0x0604CEE0) s32 x031_growth_promoted(s32 lv, s32 cur, u8 *curve, s32 cap)
+{
+    s32 d, g;
+    if (lv == -1)
+        g = curve[0];
+    else if (!lv)
+        g = curve[1];
+    else {
+        if (lv <= 4)
+            d = (curve[2] - curve[1]) << 6;
+        else if (lv <= 9)
+            d = ((curve[3] - curve[2]) << 8) / 5;
+        else if (lv <= 14)
+            d = ((curve[4] - curve[3]) << 8) / 5;
+        else if (lv <= 19)
+            d = ((curve[5] - curve[4]) << 8) / 5;
+        else if (lv <= 29)
+            d = ((curve[6] - curve[5]) << 8) / 10;
+        else
+            d = ((curve[7] - curve[6]) << 8) / 69;
+        g = d + s1st_random(0x80);
+        g = (g + s1st_random(0x80)) / 256;
+    }
+    if (cur + g > cap)
+        g = cap - cur;
+    return g;
+}
+
+/* the same for an unpromoted class (levels 1-4, 5-9, 10-11, 12-13, 14-16, 17-29); past cap it answers the excess, cur
+ * + gain - cap, instead of what's left (sic; an unpromoted class stops at level 20, well under the caps) */
+ORIG(0x0604D038) s32 x031_growth(s32 lv, s32 cur, u8 *curve, s32 cap)
+{
+    s32 d, g;
+    if (lv == -1)
+        g = curve[0];
+    else if (!lv)
+        g = curve[1];
+    else {
+        if (lv <= 4)
+            d = (curve[2] - curve[1]) << 6;
+        else if (lv <= 9)
+            d = ((curve[3] - curve[2]) << 8) / 5;
+        else if (lv <= 11)
+            d = (curve[4] - curve[3]) << 7;
+        else if (lv <= 13)
+            d = (curve[5] - curve[4]) << 7;
+        else if (lv <= 16)
+            d = ((curve[6] - curve[5]) << 8) / 3;
+        else
+            d = ((curve[7] - curve[6]) << 8) / 13;
+        g = d + s1st_random(0x80);
+        g = (g + s1st_random(0x80)) / 256;
+    }
+    if (cur + g > cap)
+        g = cur + g - cap;
+    return g;
+}
+
+/* a level gained (none past 20 for classes up to 31, past 99 for the rest: 0): +19 + 1; at level 1 the first values
+ * (curve[1], or with HP already set the promotion's bonus added), else the gains for the old level (classes up to 31
+ * the unpromoted rule); HP up to 999, the rest 250; then the first spell of the row's 12 the new level has reached
+ * and the record lacks at that level (raised in its slot, or a free one of 3; none free: the next), one at most; the
+ * stats recomputed (X002 export 36). The result block: the level, the spell's slot (-1 none), the five gains */
+ORIG(0x0604D180) s16 *x031_level_up(s32 c)
+{
+    u8 *r = x002_record(c), *w, *s;
+    s32 cls = r[120], lv = r[19], i, k, lvl, sp, sl;
+    s32 (*grow)(s32, s32, u8 *, s32);
+    LEVEL_UP[0] = lv;
+    LEVEL_UP[1] = -1;
+    LEVEL_UP[2] = 0;
+    LEVEL_UP[3] = 0;
+    LEVEL_UP[4] = 0;
+    LEVEL_UP[5] = 0;
+    LEVEL_UP[6] = 0;
+    if (cls <= 31 && lv > 19)
+        return 0;
+    if (lv > 98)
+        return 0;
+    r[19] = r[19] + 1;
+    LEVEL_UP[0] = LEVEL_UP[0] + 1;
+    w = x031_class_row(c, cls);
+    if (!w)
+        goto done;
+    if (r[19] == 1) {
+        if (!MEM16(r + 16)) {
+            LEVEL_UP[2] = x031_growth_promoted(0, MEMS16(r + 16), w + 2, 999);
+            MEM16(r + 16) = LEVEL_UP[2];
+            LEVEL_UP[3] = x031_growth_promoted(0, r[18], w + 10, 250);
+            r[18] = LEVEL_UP[3];
+            LEVEL_UP[4] = x031_growth_promoted(0, r[20], w + 18, 250);
+            r[20] = LEVEL_UP[4];
+            LEVEL_UP[5] = x031_growth_promoted(0, r[21], w + 26, 250);
+            r[21] = LEVEL_UP[5];
+            LEVEL_UP[6] = x031_growth_promoted(0, r[22], w + 34, 250);
+            r[22] = LEVEL_UP[6];
+            goto spells;
+        }
+        lv = -1;
+        grow = x031_growth_promoted;
+    } else if (cls > 31)
+        grow = x031_growth_promoted;
+    else
+        grow = x031_growth;
+    LEVEL_UP[2] = grow(lv, MEMS16(r + 16), w + 2, 999);
+    MEM16(r + 16) = MEM16(r + 16) + LEVEL_UP[2];
+    LEVEL_UP[3] = grow(lv, r[18], w + 10, 250);
+    r[18] = r[18] + LEVEL_UP[3];
+    LEVEL_UP[4] = grow(lv, r[20], w + 18, 250);
+    r[20] = r[20] + LEVEL_UP[4];
+    LEVEL_UP[5] = grow(lv, r[21], w + 26, 250);
+    r[21] = r[21] + LEVEL_UP[5];
+    LEVEL_UP[6] = grow(lv, r[22], w + 34, 250);
+    r[22] = r[22] + LEVEL_UP[6];
+spells:
+    s = w + 42;
+    for (i = 0; i <= 11; i++) {
+        lvl = (s8)*s++;
+        sp = (s8)*s++;
+        sl = (s8)*s++;
+        if (!lvl || lvl > r[19])
+            continue;
+        if ((r[36] == sp && r[37] >= sl) || (r[38] == sp && r[39] >= sl) || (r[40] == sp && r[41] >= sl))
+            continue;
+        for (k = 0; k <= 2; k++)
+            if (r[36 + k * 2] == sp)
+                break;
+        if (k > 2) {
+            for (k = 0; k <= 2; k++)
+                if (!r[36 + k * 2])
+                    break;
+            if (k == 3)
+                continue;
+        } else if (r[37 + k * 2] >= sl)
+            continue;
+        r[36 + k * 2] = sp;
+        r[37 + k * 2] = sl;
+        LEVEL_UP[1] = k;
+        break;
+    }
+done:
+    x002_recompute(c);
+    return LEVEL_UP;
+}
+
+/* export 0: EXP (+0x95) past 99 gives a level (export: the result block) and leaves 7/10 of what is past 100; at the
+ * cap it stays at 99 */
+ORIG(0x0604D4F0) s16 *x031_exp_check(s32 c)
+{
+    u8 *e = x002_record(c) + 0x95;
+    s16 *u = 0;
+    if (*e > 99) {
+        u = x031_level_up(c);
+        if (u)
+            *e = (u8)(*e - 100) * 7 / 10;
+        else
+            *e = 99;
+    }
+    return u;
+}
+
+/* X033 export 2: levels gained from the record's level up to lv, then the stats recomputed */
+ORIG(0x0604D554) void x031_set_level(s32 c, s32 lv)
+{
+    s32 n = x002_record(c)[19];
+    for (; n < lv; n++)
+        x031_level_up(c);
+    x002_recompute(c);
+}
+
+/* export 1: a weapon skill raised for the type of the item at +44 (the weapon) */
+ORIG(0x0604D59C) s16 *x031_weapon_exp(s32 c)
+{
+    u8 *r = x002_record(c);
+    return x031_weapon_skill(c, x002_item_row(MEMS16(r + 44))[2]);
+}
+
+/* a weapon type's skill (one of the four +98 {type, level, points}) raised a level if its points reach the level's
+ * step (70, 150, 250, 9999): the class row's skill for that type and level to the record's +56 + 3 x the row's type
+ * slot + level - 1, the stats recomputed; the result block (type, level, skill), or 0 */
+ORIG(0x0604D5D0) s16 *x031_weapon_skill(s32 c, s32 type)
+{
+    u8 *r = x002_record(c), *p, *w;
+    s32 k, j, v = 0, n;
+    for (k = 0, p = r + 98; k <= 3; k++, p += 4)
+        if (p[0] == type)
+            break;
+    if (k == 4)
+        return 0;
+    if ((u16)MEM16(p + 2) < SKILL_STEPS[p[1]])
+        return 0;
+    p[1] = p[1] + 1;
+    w = x031_class_row(c, r[120]);
+    if (!w)
+        return 0;
+    for (j = 0; j <= 3; j++)
+        if (w[115 + j] == type) {
+            v = w[77 + j * 3 + p[1]];
+            break;
+        }
+    if (j == 4)
+        return 0;
+    n = j * 3 + p[1] - 1;
+    r[56 + n] = w[78 + n];
+    SKILL_UP[0] = type;
+    SKILL_UP[1] = p[1];
+    SKILL_UP[2] = v;
+    x002_recompute(c);
+    return SKILL_UP;
+}
+
+/* X033 export 5: what a class would add (its promotion bonuses, up to the caps): the result block (the level, -1,
+ * the five), zeros when it is the record's class or the character has no row for it */
+ORIG(0x0604D6E4) s16 *x031_promotion(s32 c, s32 cls)
+{
+    u8 *r = x002_record(c), *w;
+    PROMOTION[0] = r[19];
+    PROMOTION[1] = -1;
+    PROMOTION[2] = 0;
+    PROMOTION[3] = 0;
+    PROMOTION[4] = 0;
+    PROMOTION[5] = 0;
+    PROMOTION[6] = 0;
+    if (r[120] == cls)
+        return PROMOTION;
+    w = x031_class_row(c, cls);
+    if (!w)
+        return PROMOTION;
+    PROMOTION[2] = x031_growth_promoted(-1, MEMS16(r + 16), w + 2, 999);
+    PROMOTION[3] = x031_growth_promoted(-1, r[18], w + 10, 250);
+    PROMOTION[4] = x031_growth_promoted(-1, r[20], w + 18, 250);
+    PROMOTION[5] = x031_growth_promoted(-1, r[21], w + 26, 250);
+    PROMOTION[6] = x031_growth_promoted(-1, r[22], w + 34, 250);
+    return PROMOTION;
+}
