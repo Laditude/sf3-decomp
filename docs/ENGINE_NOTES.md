@@ -3094,6 +3094,72 @@ and completed records" above.
   stage (BUGS_AND_FIXES, candidate). The device check for a new game (0x0608B498 kind 0) sizes scenario 0's save
   instead of scenario 1's, so scenario 1 gets size 0; harmless in S3.
 
+## The shops, X023 (code, from the decomp, 30 Oct 2026; `decomp/s3/x023.c`)
+
+All 63 of S3's X023 functions (0x06078000, file 0x1D8, 25,268 bytes; the address X025, X026, X027, X033 and X044
+share) are in `decomp/s3/x023.c`. Exports: 0 the shop's icon menu (0x06078D14), 1 a weapon shop (0x06078E40), 2 an
+item shop (0x06078E8C); scenes call 1 and 2 with (keeper actor, shop id, first line, first label) (`SCENE_API.md`).
+About half the module is other modules' code copied in: X008's four-icon helpers (0x060787E4-0x06078CAC, only the
+first two used) and X026's member list, its panels, the item windows, the slot picker, the icon list and the promotion
+panel (X026's copy of it is X023's, with other places on screen).
+
+- **The shop** (0x0607919C): the windows' state cleared and the keeper's portrait opened (X022 export 20 at (42, 52)),
+  the members (X002 export 20 mode 0: the current group's, the reserve included), the greeting (line +0), the deals
+  unlocked; then the menu (export 0 through its own slot: X021's command menu with X023's images 0x06078024 and
+  messages 0x4A-0x4D) until it is closed: 0 buy, 1 sell (shop 101 doesn't buy back: +45), 2 repair, 3 the deals, each
+  followed by +8. Leaving: the offer below, or +9.
+- **Lines** (the scene's first line + n; what each says, by where the code says it): +0 greeting, +1 gold short, +2
+  who takes it, +3 the bag is full, +4 can't equip it (buy anyway?), +5 sold, +6 put it on now?, +7 put on, +8
+  anything else, +9 goodbye, +11 what to buy, +12 another?, +13 who sells, +14 a cursed piece worn, +15 the offer for
+  it (+16 sold, +17 kept), +18 a rare item's offer (+19, +20), +21 another?, +22 no deals, +23 the deals, +25 whose to
+  repair, +26 not broken, +27 cursed, +28 the price (+29 no, +30 gold short, +31 the hammer, +32 repaired), +34
+  nothing picked, +35-+40 the rare item offered on leaving (+36 the question, +37 refused or no taker, +38 gold short,
+  +40 who takes it), +41 sell the old piece? (+16 sold, +42 kept; +42 also an empty shop list), +44 worth nothing, +45
+  shop 101 doesn't buy. Labels (+n): +0 and +4 around a price, +1/+2 a count (unused), +3 GOLD, +5 EQUIP, +6 ITEMS, +7
+  can't be sold, +8 not broken.
+- **Prices** (item row +0, u16): buying the price; selling 3/4 of it (rounded down, unsigned); repair a quarter; the
+  old piece taken off for a new one 3/4 (signed); the deals and the rare offer the full price. Gold stays within
+  0-999,999 (0x06078DE8, the coin sound 0x276).
+- **Buying** (0x0607928C, the deals 0x06079B64): rows of 7 icons with price tags (the digits 0x0607CE7C drawn on the
+  tag 0x0607CEC0, leading zeros left out); right past the row's end goes to the next row and from the last to the
+  first (X026's depot picker stops), left from the first back to the last; then a member (gold checked first). A full
+  bag: equipment the member can wear with nothing worn in its place goes on at once through the fourth bag slot, whose
+  item goes back in (0x0607A4D0); else +3. Consumables (row +2 = 1) are just handed over. Equipment the member can't
+  wear asks +4 (no: taken back). Equipment it can wear asks +6 (0x0607A334; not when the piece worn is cursed, row +3
+  bit 0, or can't be taken off, bit 3): put on with the clang 0x219, a cursed one's line 0x8BD with sound 0x104, and
+  the old piece offered back at 3/4 (0x06079ED4; not when it was broken, nor items 0x100 and 0x12A, nor one worth
+  nothing).
+- **Selling** (0x060795A4): a member, then one of the six slots (hands and bag); a cursed piece worn and items worth
+  nothing are refused; a rare item (row +3 bits 4/5) gets its own lines. Sold items go into the deals (X002 export 50,
+  which counts only rare items). Equipment worn comes off with the stats recomputed (X002 export 36).
+- **Repairs** (0x0607990C): the item word's bit 14 (0x4000) marks a broken item (the mark X021's second 8 x 8 draws on
+  its icon; X008's comment called it "equipped"). The repair writes back the bare item id, clearing every flag bit,
+  with the keeper's portrait closed for the hammer's sounds (0x250, 0x251, 0x219, 0x215 over 195 frames) and reopened
+  at x 44.
+- **The deals.** Entering any shop of town k (list id % 100) adds, once each, the deal lists 0 to k (0x0607D7BC: a
+  story flag, then items; X002 export 13 sets the flag); after flag 0x3EB, items 87 and 89 go back into the deals when
+  nobody has one (deals, depot, carried; debug prints "Add AME", "Add HIKARI"). The deals menu lists kinds 0-0x12B
+  with a count (X002 export 51): the weapon shop's weapons (X002 export 66 = 0), the item shop's others.
+- **The offer on leaving** (0x0607A004): 1ST's random(16) at most 1 (one time in eight), the town's rare-item list
+  (0x0607D7F8; town 14 uses list 7, town 15 list 10): the first item whose flag (0x620..) isn't set and that this shop
+  sells, its flag set (so each is offered once). Offered at full price; refused, no member taking it or gold short, it
+  goes into the deals.
+- **The lists.** 41 shop lists through the literal 0x0607AF70 (list id = shop id % 100, + 20 above 99): scenes and
+  SF3X point it at copies (SDK `X023_SHOP_LISTS`), so the C reads the pointer there and the hybrid keeps that word in
+  place (`KEEP(0x0607AF70)`, sf3.h and hybrid.py, new). The list function's mode 2 (a table at 0x0607E620) and other
+  modes nothing passes (they read address 0).
+- **Unused**: X008's icon cursor, its icons' release and the four-icon list (0x0607892C, 0x06078AB0, 0x06078B80),
+  0x06079B60 (returns 0), 0x0607B9BC (sets the line and label bases), a count window (0x0607BF10), the next class
+  (0x0607CA1C: class + 32 up to 31, else the second promotion table copied at 0x0607D834), the promotion panel
+  (0x0607CA7C, calling X033 export 5 at 0x0607803C with (id, class + 32), which in X023 is the middle of the menu's
+  image), the class panel (mode 6) and two table lookups only modes 4, 5 and 7 reach (0x0607CDD8: a table at
+  0x0607D968; 0x0607CE30: an empty one at 0x0607E2A0).
+- **Testing X023** (`decomp/README.md`): Chris's states 11 and 12 sit inside the offer on leaving; states made from 12
+  (the field after the shop, and inside the shop's menu after B at the counter) gave lockstep runs with buying,
+  selling, repairs and the deals in C, and funcdiff pad paths through exports 1 and 2. In the shop menus the
+  game-frame counter stands still, so lockstep's random input follows V-blanks there: one seed diverged by speed alone
+  (C redraws the member list about 2 V-blanks sooner and took a short press the original missed).
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

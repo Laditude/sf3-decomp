@@ -3003,7 +3003,7 @@ ORIG(0x0605A00C) s32 x008_icon_remake(u32 *rec, u32 src, s32 z)
 
 /* the 4 items (modes 1, 3) or spells (2, 4) of list as 24 x 24 icons around (x, y) (above, left, right, below): X021's
  * frame (*0x06068000) to 0x060BE180, each image from ITEM_CG at 0x002D0000 (the offset tables *0x0606803C for items,
- * *0x06068030 + 0x12A48 for spells) composed by X021 export 15 into *0x06068054, an item given the equipped mark
+ * *0x06068030 + 0x12A48 for spells) composed by X021 export 15 into *0x06068054, a broken item given the broken mark
  * (0x0605A3EC). Modes 1 and 2 make the icons (0x06059F24), 3 and 4 remake them in place (0x0605A00C); 0 */
 ORIG(0x0605A06C) NO_TABLES s32 x008_list_draw(u32 win, s32 *list, s32 x, s32 y, s32 mode)
 {
@@ -3122,8 +3122,8 @@ ORIG(0x0605A2FC) s32 x008_list_input(s32 k)
     return k;
 }
 
-/* an item's icon at dst (24 bytes a row) given the "equipped" mark when its word v has bit 14: X021's image
- * (*0x06068024) unpacked to 0x0605C524 and its second 8 x 8 copied in at 0x190 */
+/* an item's icon at dst (24 bytes a row) given the broken mark when its word v has bit 14 (broken): X021's marks
+ * (*0x06068024) unpacked to 0x0605C524 and the second 8 x 8 (the first is the equipped mark) copied in at 0x190 */
 ORIG(0x0605A3EC) void x008_icon_mark(u8 *dst, u32 v)
 {
     s32 r, c;

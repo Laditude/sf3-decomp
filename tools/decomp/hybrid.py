@@ -51,6 +51,7 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
 # X033 (base 0x06078000, X026's): --ovl 02706100
 # X032 (base 0x06088000, X017's): --ovl 025A1000, 2,168 bytes to 0x025A1878 (the 0x026F4800 area is full; this one is
 #   free in SF3X's map too)
+# X023 (base 0x06078000, X026's): --ovl 025A2000, 2,176 bytes to 0x025A2880
 
 
 # GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,
@@ -129,6 +130,9 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=()):
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
+    for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', src, re.M)]:   # KEEP(): a slot ends
+        for a in sl:                                                                           # at the kept word
+            if a <= k < sl[a]: sl[a] = k
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
     lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in LIBGCC.items()] + ['SECTIONS {'], {}, lo_
     for n, sz in orig:
