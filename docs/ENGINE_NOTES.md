@@ -3295,6 +3295,30 @@ table 1-4, calls export 1 and export 2 after its own deployment (X012 0x06074BF8
 - **Testing** (`decomp/README.md`): the state from before battle 6 runs the set-up (both exports twice, seven units
   placed); battle 81's tables have no such spots, so funcdiff edits them.
 
+## The equip screen, X035 (code, from the decomp, 31 Oct 2026; `decomp/s3/x035.c`)
+
+All 11 of S3's X035 functions (0x06088000, file 0x1E0, 14,980 bytes; X014, X017, X018 and X032 share the address)
+are in `decomp/s3/x035.c`; the code is 0x06088030-0x06088B48, then the icon images. X008's item menu (0x060586B0)
+loads it over X017 for "equip" and calls its four exports.
+
+- **Export 0, the equip menu** (window, member): X021's icon menu (exports 17 and 16) with X035's eight icons (ids
+  48-55) and labels 0x5A-0x5D; 0 the weapon, 2 the accessory, odd: use the worn one, -1 cancelled. While an icon is
+  highlighted the panel shows the member without a change.
+- **The panel** (0x06088558, X021 export 9's callback): name, class, level, ATK, DEF, AGL, LCK and MOV (labels
+  0x9D-0xA2), the worn slot's item with a weapon's range (0xBC, its row +5 nibbles, 0xBD between when they differ).
+  For a carried item: the worn piece can't come off (row +3 bit 3) 0x64, the wrong slot 0x63, X002 export 42's no
+  0x5F or "not yet" (-5, -6) 0x65; else the item's name and range and the five stats with it put on (the record
+  changed, X002 export 36, X008 export 9's arrows, the record put back).
+- **Export 1, the item for a worn slot**: X021's item picker with the panel; a cursed worn piece buzzes (0x202) and
+  ends the pick; the "nothing" entry (0xFF) is taken as is; an item for the other slot or one the member can't equip
+  buzzes and asks again.
+- **Exports 2 and 3, the "nothing" entry**: export 3 puts 0xFF in the last carried slot when it is free and the worn
+  piece can come off (X008 calls it "unequip"), so the picker offers taking the piece off; export 2 clears it.
+- **Unused**: X008's two icon helpers (0x06088030, 0x06088118) and an older item icon menu (0x06088294: the worn
+  items for slots 0 and 2, the carried ones for 1 and 3, debug lines "aaaaa" to "fffff").
+- **Testing** (`decomp/README.md`): Chris's states 22 and 23 stand on the field menu's EQUIP icon; confirming loads
+  X035.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it
