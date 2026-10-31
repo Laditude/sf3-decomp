@@ -29,7 +29,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X027 | Blacksmith | known |
 | X031, X033 | Character stats rows, level-up growth (Garosh, Hagane, Penn patches) | known |
 | X032 | Save / load (Backup RAM) | known |
-| X035 | Used by a few towns and battles (GUILD, LEMON, MAYA) | unknown |
+| X035 | The field's equip screen: X008's item menu loads it for "equip" (ENGINE_NOTES "The equip screen, X035", 31 Oct 2026) | known |
 | X039, X049 | Identical across S2/S3/PD; loaded by the ending and opening scenes. Likely the movie player | likely |
 | X044 | Equip-screen 3D model | known |
 | X045 | Model helper used by menus and combat | likely |
