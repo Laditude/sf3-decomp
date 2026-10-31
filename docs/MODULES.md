@@ -7,7 +7,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | Module | Role | Confidence |
 |---|---|---|
 | 1ST | Main program: SGL graphics, GFS file system, file/module loading | known |
-| X001 | Item lookup helper (SF3X puts its item stub and table in this area) | known |
+| X001 | The boot module: 1ST runs its export at boot, which calls X002's main loop; the rest is debug starts (a debug new game, the battle modules, a sprite viewer, X022's and X026's tests, X046's combat test) picked by the button held (ENGINE_NOTES "The boot module, X001", 31 Oct 2026). SF3X puts its item stub and table in this boot-only block | known |
 | X002 | Game state, always resident: character records, force membership, friendship, items | known |
 | X003 | Text and window system (translation patches it for menu alignment) | likely |
 | X005, X006 | Field/town engine | likely |
@@ -32,9 +32,12 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X035 | The field's equip screen: X008's item menu loads it for "equip" (ENGINE_NOTES "The equip screen, X035", 31 Oct 2026) | known |
 | X039, X049 | Identical across S2/S3/PD; loaded by the ending and opening scenes. Likely the movie player | likely |
 | X044 | Equip-screen 3D model | known |
-| X045 | Model helper used by menus and combat | likely |
+| X045 | The combat scenes' voices: X014 loads it with Voice on and asks it for an action's or a special's clip (ENGINE_NOTES "The combat voices, X045", 31 Oct 2026) | known |
 | X046 | Combat-scene test driver (export 0), a spell/effect id table, and a **copy of X002's scene table** (0x060479B0, 168 rows); the Garosh fix also touches it | known |
-| X004, X009, X016, X048 | Not yet identified | — |
+| X016 | The battle map's overview: X007's map menu (third choice) loads it over X017 (ENGINE_NOTES "The battle map's overview, X016", 31 Oct 2026) | known |
+| X048 | The battle's debug action editor: X013 runs it before each action with story flag 0x128 (ENGINE_NOTES "The debug action editor, X048", 31 Oct 2026) | known |
+| X004 | Dead: an older 3D model system (model slots "POLYCHAR", user objects, parts, trails "KISEKI", colour pulses; parts of X014's and X044's code) linked against an older 1ST: byte-identical on all four discs, none of its 1ST call targets is a function start in any disc's 1ST, and nothing loads file 0x1C7 (ENGINE_NOTES "X004", 31 Oct 2026). Not decompiled: the build keeps the file as it is | known |
+| X009 | Not yet identified | — |
 
 ## Load addresses, exports and loaders
 

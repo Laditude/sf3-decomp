@@ -3319,6 +3319,125 @@ loads it over X017 for "equip" and calls its four exports.
 - **Testing** (`decomp/README.md`): Chris's states 22 and 23 stand on the field menu's EQUIP icon; confirming loads
   X035.
 
+## The boot module, X001 (code, from the decomp, 31 Oct 2026; `decomp/s3/x001.c`)
+
+Both of S3's X001 functions (0x060F6000, file 0x1C4, 1,768 bytes) are in `decomp/s3/x001.c`. 1ST runs export 0
+(0x060F605C) at boot: after 1ST 0x060146F4 it loops on 1ST 0x06009D0C(3, 0) and X002's main loop (export 0) with 1,
+which never comes back in play. The rest is for the developers: when the main loop returns, X001 sets the debug byte
+(0x06023A1E) and 0x06023AC2 and goes by the button held (exactly that button):
+
+- **R (0x80)**: X039 (file 0x1E1) loaded to 0x060C0100 with 0x060FFCC1 = 0x90; nothing runs it here.
+- **Z (0x10)**: the frame callbacks cleared, the text graphics (file 0x2CB to 0x002E0000, X003 export 1) and the
+  battle's modules X002, X003, X007 and X011 loaded, a fade in.
+- **C (0x200)**: file 0x2CA's text graphics, X007, then the sprite viewer (0x060F64B4, never returns): the map and
+  object systems reset, the sprite sheets of file 0x499 (at 0x00210000) registered, the first 32 codes below 0x400
+  that have a sheet made objects (code | 0x1000) in an 8 x 4 grid with animation 1 and a random start frame (a code
+  that fails: its number on the debug layer), a camera object following the first; Y gives every one animation 1, Z
+  animation 2.
+- **X (0x40)**: "X : Face" and "Y : Switch" on the debug layer until X (X022 loaded, its entry 0x060704F8 run) or Y
+  (X026 and file 0xE5 at 0x002D0000 loaded, the party screen run).
+- **A (0x400), a debug new game**: X033 export 6 (the earlier scenarios' members), characters 32, 40 and 31 join with
+  friendships (31 with 32, 40 and 31 by 20, 32 with 40 and 31 by 20, 40 with 31 by 30), flag bytes 0x180, 0x188,
+  0x190, 0x198 = monsters 54, 109, 45, 59 (X019's stored "Monster" allies), stored ally slots 0-7 (X002 export 80) =
+  0x87-0x8B, 0x87-0x89, scene 0xA6 entry 1, 0x060214D0 = 1 (the sound test and options' debug lines), then X002's
+  main loop with 0. **Start (0x800)** prints 0xCB, 0xFF, 0x17D and " BLOCKS" on the debug layer first, then the same.
+- Then, **B (0x100)** held or *(*0x06004F10 + 16) & 15 == 1: X046's combat-scene test (export 0) with the text bank
+  0x2E3 (at 0x00200000), the text graphics, X039, X011, X014, X046 (0x06040000) and X015 loaded.
+- **Testing** (`decomp/README.md`): funcdiff on a town state with X002's main loop and the entries the starts call
+  stubbed, the button held per frame; the loops never end, so each run is compared up to a step limit.
+
+## The battle map's overview, X016 (code, from the decomp, 31 Oct 2026; `decomp/s3/x016.c`)
+
+All 11 of S3's X016 functions (0x06088000, file 0x1D2, 3,500 bytes; X014, X017, X018, X032 and X035 share the
+address) are in `decomp/s3/x016.c`. X007's map menu (0x060594CC) loads it for its third choice and calls export 0
+(0x0608800C): the battlefield from above, four pixels a tile, until A, B or C is held (0; -1 when it can't open: no
+attribute map, window, sprite command or room in VDP1 memory). It was "not yet identified" until 31 Oct 2026; no
+save state holds it.
+
+- **The bounds**: the map header's word +92 (X006 export 10) points at the camera's bounds (+8 x min, +10 z min, +12
+  x max, +14 z max); the overview takes them / 8 (a tile of 32 units is 4 pixels), rounded out to multiples of 8, z
+  flipped (0x800 - z): the map's corner and size (0x06088DAC). The window (X003 export 2 at (0xA0, 120)) is the map's
+  width by at most 192 rows. Battle 81's ship: 128 x 216 from (48, 32), so it scrolls 24 rows.
+- **The image** (0x060890E4, a byte a pixel): built from the tile-attribute map (X006 export 8, 0x002CE200: 64 x 64
+  tile textures, 0xFF none, rows bottom up) four map rows a frame while the window zooms and turns in over 16 frames
+  (window +16 the scale, 1/16 a frame; +20 the angle, -0x6800 to 0). Each tile's 4 x 4 pixels average four texels
+  of their quarter of the texture (1ST 0x06013BEC; its size from X006 export 9), each component cut to its top 3
+  bits (blue 2), as a palette index bbgggrrr; a dark colour that comes out 0 becomes 64. The palette (0x060990E4,
+  256 RGB555) goes to colour RAM + 0x200.
+- **VDP1 memory**: the image is laid out with a sprite handle (1ST 0x06013A80, 8-bit) and scrolls by moving the
+  sprite command's texture address. If the free VDP1 memory (0x25C7D000 less 1ST 0x06013C0C, less 4 KB) is smaller
+  than the image, only the rows that fit (at most the window's) are laid out, again from RAM every frame.
+- **Scrolling**: the view starts centred on the point the camera looks at (0x06023AD0), clamped to the map; Up and
+  Down move it 4 rows a frame within the map.
+- **The markers**: X007 export 15's units (with HP, on the active front) each get a sprite command: an 8 x 4 sprite
+  (a 4 x 4 dot) from a strip of 4 frames x 16 colours (0x060992E4, made from the pattern and colours at
+  0x06088D78-0x06088DAB: colour by the unit's side, record +0x97, masked by the frame's shade FF, B6, 6D or 24, the
+  edge darker), at the unit's tile (record +0x7C x, +0x7E y), blinking on the frame counter; one off the window is
+  moved to y 9999. The set-up's first placement (0x06088B00) uses another y; 0x06088C38 replaces it before the first
+  frame is shown.
+- **The arrow**: a 32 x 32 window with X003's arrow (export 32) turned to the camera's heading (slAtan of where it
+  looks from where it is) and placed where it looks. 0x06088604 is an empty function.
+- **Testing** (`decomp/README.md`): Chris's state 5 (battle 81 under way) and state 20 (battle 85).
+
+## The debug action editor, X048 (code, from the decomp, 31 Oct 2026; `decomp/s3/x048.c`)
+
+All 5 of S3's X048 functions (0x06048D00, file 0x1E5, 1,772 bytes) are in `decomp/s3/x048.c`. With story flag 0x128
+(debug) X013's action start (0x06080B5C) loads it before every action and calls export 0 (0x06048F94) with the action
+(0x0605DC00) and the acting unit, on 1ST's debug text layer: "OFFENSE = " and the unit, then one row of fields under
+" ACT  NO LV HIT KAI HAN  D1  D2  D3  D4" with a ^ under the chosen one.
+
+- **The fields**: ACT the kind (0-4: "FIT", "MAG", "ITM", "EQI", "FAR"), NO the spell or item (0-101), LV (1-4), HIT
+  a forced roll result (0-4: "NRML", "CRTC" a critical, "SUKA" a miss, "N--H" a counter, "S--H" a miss and a
+  counter), KAI and HAN the special shown for the critical and for the counter (-1-0xBB, -1-0x82; both start
+  at 0), D1-D4 the first four targets (-1-0x96; -1 past the count).
+- **The pad**: Left and Right pick the field (wrapping over the ten), Up and Down change it by 1 (newly pressed), by 10
+  with X held, wrapping at the ends. A, C or Start writes it all back: the targets up to the first -1 and their count,
+  X013's debug overrides on (0x06087F40 = 1) with the roll result at 0x06087F41 and the specials at 0x06087F44 and
+  0x06087F46 (X013 0x06083AAC, 0x06082DDC read them); kind 3 becomes an attack with 0x06087F48 set (as if from beyond
+  1, the far-attack scene). B leaves the action as it was. X048 reaches those words through X013's literal at
+  0x06080090 (0x06087EA0) plus 0xA0-0xA8.
+- The number formatter (0x06048D0C) handles 1-12 digits; with 0 digits it would return from one place past the first
+  non-space (no caller asks for that).
+- **Testing** (`decomp/README.md`): funcdiff on Chris's state 5 (battle 81, X013 resident) with the action record set
+  per path and the pad per frame.
+
+## The combat voices, X045 (code, from the decomp, 31 Oct 2026; `decomp/s3/x045.c`)
+
+All 8 of S3's X045 functions (0x060A0000, file 0x1E3, 5,848 bytes) are in `decomp/s3/x045.c`. X014 loads it when
+Voice is on (game state +0xFA) and, before a combat scene plays, asks export 0 (an action) or export 1 (a special)
+for the acting unit's clip: two numbers (-1 and 0: none) it keeps at 0x0609D11C and 0x0609D120 for its voice player.
+MODULES.md had it as a "model helper" until 31 Oct 2026.
+
+- **Who**: a unit is looked up by its id when its combat model (X014 export 73) is below 0x2000, else by the model;
+  monsters 0x70, 0x80, 0xA7 and 0x9C (record +0x78) by 0x2000 + that id. Characters 14 and 38 always take a random
+  clip of their own (each number drawn on its own), 58 for attacks; models 0x203F (HP above half or not), 0x2090
+  (monster 0x90 or not) and 0x208D-0x208F (X014's side pose: 7, 0 or 20, other) have small tables of their own.
+- **Export 0, actions** (unit, action: 0 an attack, else the spell or item; the animation): 321 rows {id, action,
+  clip} (0x060A0660). Actions 0x3DD-0x3E5 in a row are kinds: 0x3E5 any action, 0x3DE-0x3E4 by the animation (0x80,
+  0x90, 0xA0, 0xF0 and pairs of them), 0x3DD actions 225-249; a row with bit 14 counts only when X013 has flagged a
+  far or boss scene (X014's flag byte, *0x06088510).
+- **Export 1, specials** (unit, special, a value X014 keeps at 0x0609D0B6): 206 rows {id, kind, value + 1 or 99,
+  clip} (0x060A1068); kind 99 any special, 0xC1 specials 38-41, 52-55 and 62-65, 0xBE, 0xBF, 0xC0 a spell whose
+  row +1 is 0, 1 or 2 (0xC0 also special 20), else that special.
+- Models 0x208D and 0x208F outside poses 7, 0 and 20 get the second number from the next clip's row (BUGS_AND_FIXES).
+- **Testing** (`decomp/README.md`): funcdiff on Chris's state 5 over every id and action in both tables.
+
+## X004, a dead model system (code, 31 Oct 2026)
+
+X004 (0x06048000, file 0x1C7, 12,464 bytes, 36 export slots, 74 functions: the 63 the disassembler finds and 11
+after literal pools or passed as callbacks) is the same file on S1, S2, S3 and the PD and is never loaded: no module
+names file 0x1C7 and no save state holds it. It can't run either: it was linked against an older 1ST. All 34 of its
+calls into 1ST (0x06004028, 0x060040FC, 0x0600CC34, 0x06008778, 0x060185F8, ...) land mid-function in every disc's
+1ST; its twin of X014's point-to-world (0x0609878C) calls 0x0600A59C, 0x060251E0, 0x0600CF3C, 0x0600CB18 where X014
+calls 0x0600A274, 0x0600CC60, 0x0600C7F0, 0x06009BCC.
+
+What it was: a 3D model system with 8 model slots of 0x54 bytes (0x0604DAF0; "Empty POLYCHAR Work"), user objects
+of 0x7C (0x0604FEA0, "Empty USR_OBJ Work"), parts of 0x2C (0x0604DDA0, "Empty PART Work"), 120 trail records of 0x54
+("Empty KISEKI Work"), four colour pulses (0x0604DA90; X014's 0x06092E44-0x06092FF8 are the same code), keyframe
+animation of position, rotation and scale per part, texture and palette slots, and a model loader that relocates a
+model file's pointers. Ten functions are near-copies of X014's or X044's. Not decompiled: the build carries the file
+as it is.
+
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
 - **The action flow.** X007 calls X013 export 0 (0x06080B5C, from 0x0605A988) to work the action out. X013 writes it

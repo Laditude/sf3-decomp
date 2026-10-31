@@ -58,6 +58,10 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
 # X018 (base 0x06088000, X017's): --ovl 025A6000, 820 bytes to 0x025A6334
 # X019 (base 0x060A0000): --ovl 025A7000, 96 bytes to 0x025A7060
 # X035 (base 0x06088000, X017's): --ovl 025A8000, 336 bytes to 0x025A8150
+# X001 (base 0x060F6000): --ovl 025A9000 (nothing overflows)
+# X016 (base 0x06088000, X017's): --ovl 025AA000, 332 bytes to 0x025AA14C
+# X048 (base 0x06048D00): --ovl 025AB000 (nothing overflows)
+# X045 (base 0x060A0000, X019's): --ovl 025AC000, 200 bytes to 0x025AC0C8
 
 
 # GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,
