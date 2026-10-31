@@ -20,7 +20,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X015 | Combat-scene helpers (the cut-in HUD's numbers and text): X014 calls its exports 0, 1, 3, 4, 5, 6, 10, 1ST export 2 every frame of a combat scene; reached only through its export table (traces, 26 Oct 2026). Show High HP touches it. First module of the decomp, **complete in C (27 Oct 2026, `decomp/s3/x015.c`)**: export 0 sets a combat scene's HUD state and splits each side's HP (hundreds 0..5 and the rest below 100), 1 opens a side's window, 2 is the per-frame gauge task, 4 takes new HP, 10 starts side 0's gauge; 0x0609E980 draws the 10-row gauge picture into the buffer at *0x0609FC48 (0x060B4000), 0x0609F3C0 the name, level and HP text; 8 is a developer test | known |
 | X017 | Status screens and portraits (face select/draw) | known |
 | X018 | Options, difficulty, sound test | known |
-| X019 | Special battle effects (Kraken Support/Slow fix) | likely |
+| X019 | Battle set-up: deployment (exports 1 and 2) and the monster records (0x060A0EB0, 0x4C each), loaded by X012 at a battle's start (ENGINE_NOTES "Deployment", corrected 30 Oct 2026) | known |
 | X022 | Scene script library (actor movement scripts, cutscene helpers) | known |
 | X023 | Shops (haggle patches) | known |
 | X024 | Church promotion (runs from low work RAM, 0x0028C000) | known |

@@ -394,6 +394,7 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   active members (force 3). With a full force none join (no 13th place). S3 tables: Julian's table 3
   has 7 "Ally Dragon" spots in almost every battle; Medion's table 2 has 4-5 "Monster" spots only in
   328 and 330-339 (PD: 5). S1/S2 battle tables have no such entries.
+  The decomp's account: "The extra deployment, X019" (31 Oct 2026).
   X007 0x06054B7C loads the stored allies' sprites at battle start; the HQ room (X1ASPI_H, NPC 45)
   counts and shows them (0x9A9-0x9AE).
 
@@ -3261,6 +3262,38 @@ The 13 after them (0x0607B548-0x0607C454) are X027's own.
   other three: its loop indexes the records by the cursor, not the counter (`BUGS_AND_FIXES.md`).
 - **Testing**: no state has X027 loaded; funcdiff writes the module into the town state after X023's shop
   (`decomp/README.md`).
+
+## The extra deployment, X019 (code, from the decomp, 31 Oct 2026; `decomp/s3/x019.c`)
+
+All 9 of S3's X019 functions (0x060A0000, file 0x1D5, 19,872 bytes) are in `decomp/s3/x019.c`; the code is
+0x060A0034-0x060A0EB0, and the rest is the monster records (slot 0's word, 0x060A0EB0: 76-byte rows by monster id,
+which X012 export 70 copies into a unit's record from +16). X012 loads it at a battle's start and, for each placement
+table 1-4, calls export 1 and export 2 after its own deployment (X012 0x06074BF8), with the next monster unit
+(0x0607FF30). It is not "special effects" (MODULES.md had it so until 31 Oct 2026).
+
+- **The tables**: the battle file's slot 3 word points at the list of placement tables (0x060A0618; with story flag
+  0x244 the first existing table is swapped for table 5). A table is a count, then 52-byte rows: +10 the monster
+  (0xB7 "Ally Dragon", 0xBC "Monster", -1 a member's place), +12 x (-1 none), +14 y, +23 bits 0-6 a kind (4: an
+  extra spot used only in battle 108), +26 the facing (top 3 bits, to +0x80 as << 13).
+- **Export 1, the "Ally Dragon" spots**: room = 12 - Julian's active members (group 3, not in reserve; X002 export 20
+  mode 5); each spot takes the next stored ally (flag byte 0xE80 + 8 n) while n < room, the unit being the first of
+  0x80-0xBB holding monster 0xB7 on the field (the ones X012 just deployed). A kind-4 spot: in battle 108 with room
+  above 1 the next ally, with no room the first (0xE80), else a plain 0xB7. No ally, or its cell taken by another
+  unit (X012 export 73): a plain 0xB7, kept off the field (+0x98, +0x99, HP 0); the others join the table (+0x98 k,
+  +0x99 1, +15 the order from 0x80). Placed units: the hand items' +6 and +7 taken off +20 and +21 (not below 0),
+  the carried items marked (bit 13), current stats from the maximums (HP at least 1), the status bytes cleared (X012
+  71), stats recomputed (X002 36), the AI byte 3 = 0xFF (X012 72).
+- **Export 2, the "Monster" spots**: the same with Medion's force (characters 20-39 in group 2: room = 12 - their
+  number), monster 0xBC, the stored monsters in flag bytes 0x180 + 8 n, and battle 108's kind-4 spots only with room
+  above 3. In the battle-81 test save (state 9) group 2 holds 19 of those 20, so room is 0 there and every spot
+  would stay a plain, hidden 0xBC.
+- **Battle 98** (export 1, first): the members' places (monster -1) after the force's own (X002 export 20 mode 1)
+  get the next stored allies (0xE80 + 8 n) as new units from 0x0607FF30 on free cells while 12 - the force size
+  lasts, then hidden plain 0xB7 units up to six in all (units at most 0xBB).
+- **Debug** (story flag 0x11E): the room, "D01"-"D04" (no ally, no room, its cell taken, no record), "ERR HAICHI"
+  (no table) and "ERR CHRNO" (no record), the monster's id and the hidden unit, on 1ST's text layer.
+- **Testing** (`decomp/README.md`): the state from before battle 6 runs the set-up (both exports twice, seven units
+  placed); battle 81's tables have no such spots, so funcdiff edits them.
 
 ## Combat scenes, X014 (code + Beetle traces, 27 Oct 2026; SF3X build 85 `cart/skip.c`)
 
