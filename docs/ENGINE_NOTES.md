@@ -3461,6 +3461,44 @@ at the same address.
   every key and two picks, `emu/capture.py --script`), explicit arguments for the functions play doesn't reach, and a
   compile check: each copy's code is X014's (funcdiff-tested there) but for the mapped constants.
 
+## The combat-scene test, X046 (code, from the decomp, 1 Nov 2026; `decomp/s3/x046.c`)
+
+All 45 of S3's X046 functions (0x06040000, file 0x1E4, 36,012 bytes) are in `decomp/s3/x046.c`; the code ends at
+0x060432A8, the rest is the test's data (names, the character records it reads weapons from, 123 bytes each at
+0x060434D0, and a copy of X002's scene table, 16-byte rows at 0x060479A0). The developers' combat test: X001 runs
+export 0 with B held at boot, and X014's debug viewer calls the others.
+
+- **Export 0** (never returns): characters 20, 21, 30 and 34 are put in the force on the near side with their first
+  weapon kind's item, monsters 0x80 and 0x81 on the far side as monsters 87 and 28; story flag 0x120 set. Then for
+  ever: while B is held, X044 shows unit 20's model (X044 and the text file 0x301 loaded on the first pass); else
+  the scene is set up (the debug byte on, X014's backdrop for the map at GS +0x1A, 15 at first, the units' HP, Voice
+  off when Up is held) and X014's combat scene runs between the two units at 0x060432A8 (Medion and the Assassin at
+  first). In debug mode the scene stops in X014's debug viewer.
+- **X014's debug viewer** opens X046's windows on a button held alone: B the model test (export 1), C the action test
+  (export 2), A the effect test (export 3). Its frame task draws export 6's marker at the camera's target, and when
+  0x0609D15E is set (and pad 2's Start isn't held) runs export 5 (X014's view turned, zoomed and its mode set on pad
+  2, shown on the debug layer) or export 4 (the camera flown on pad 2 at a speed growing with its distance).
+- **Export 1, the model test**: window A (a character's model by number, unit x 16 + variant, skipping those with no
+  entry in their pack; a monster model, skipping those with no file, Start for 0x91; an animation; a speed) and
+  window B (an attribute set, a light, a fade, +0x116), Y between them; X switches the side, Z frees the side's model,
+  A or C loads the model or monster (A with the weapon pose and no weapon, C with pose 1 and the weapon kind number % 4)
+  or plays the animation (A held sets the model's +0x101, C +0x100).
+- **Export 2, the action test**: each side's action (attack 0x30, attack 2 0x60, counter 0x70, magic 0x40, item
+  0x50, the criticals 0x80 / 0x90 / 0xA0, the weapon breaking 0xF0; each kept to one the model has), the damage taken and dealt, and the special; X or C
+  fills a row from the others (the special for an action from the unit's character record, the action for a
+  special). A (or C) runs the scene: X014's animations, flags and special set, the near unit's voice clip from X045,
+  the special's effect loaded and a command list put on X014's stream at 0x060C8000 (halfwords: {1}, {27, taken,
+  dealt, special}, for the far unit {36, unit} {34, damage} {30, message 0x8BE} or a miss {30, 0x8D0 or 0x8CF by X014's
+  miss kind}, {38, 69} {30, 0x8A9} for damage 3, both units marked and {9, 100, 10} for damage 2, {53 / 55, unit, 10}
+  with Z held, the near unit's damage likewise, {32}, {-1}). B leaves with {1} {32} {-1} only.
+- **Export 3, the effect test**: effect number (of X014's 74) and level, the place (animation 48, 64 or 96), the
+  terrain (X014's debug level), the stage (map, backdrop, scenery and floors loaded) and floors A and B; A or C on the
+  first two rows fires the effect (X014's effect id number | level << 8, the voice clip, the command list {1, 22,
+  -1}) and leaves; a running effect is ended (flag 0x123 cleared) when the window opens again.
+- **Testing** (`decomp/README.md`): funcdiff on the debug viewer's state (Work/runs/x046/p1_f500) with the pad per
+  frame through the three windows, captured calls from a scripted session, explicit arguments for the helpers, the
+  pad-2 exports under each pad value.
+
 ## X004, a dead model system (code, 31 Oct 2026)
 
 X004 (0x06048000, file 0x1C7, 12,464 bytes, 36 export slots, 74 functions: the 63 the disassembler finds and 11
