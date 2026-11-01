@@ -3,7 +3,8 @@ return address at each watched function's first instruction; the state at the st
 
     python -I emu/capture.py OUT_DIR CUE STATE ADDR[,ADDR...] [--frames 3000] [--cart "Extended RAM (4MB)"] [--auto]
                              [--max 200] [--spells SETS] [--monster-spells SETS] [--statuses P] [--hp-scale N]
-                             [--levelup]
+                             [--levelup] [--monkey SEED] [--title] [--script "F0-F1:BTN+BTN;..."]
+                             [--max-frame N]
 
 OUT_DIR/captures.json: [{pc, args: [r4..r7], stack: [8 words at r15 on entry], pr, frame, state}] (at most --max
 per function; stack: the fifth argument on, since 29 Oct 2026), the states as OUT_DIR/f<frame>.state. --auto: the AI flag on the player's units and confirm taps, as emu/lockstep.py.
@@ -17,6 +18,10 @@ state is kept, so a captured call runs on the memory it saw.
 action gains a level (X031's level-up, 29 Oct 2026).
 --title: Start tapped every 120 frames as well (emu/bootstep.py --title's), for X032's menus from a boot state: the
 name entry's Done (30 Oct 2026).
+--script "F0-F1:BTN+BTN;...": scripted input, RetroPad names held from frame F0 to F1 (a range "F-" lasts to the end),
+added to the other options' input (1 Nov 2026, for X044's viewer keys: X / Y / Z, Start's model picker).
+--max-frame N: at most N calls of each function kept per frame, so that a function called in a tight loop (X044's
+model load step, spun thousands of times a frame while a file loads) is captured over the frames, not used up in one.
 """
 import os, sys, json, random, struct, argparse, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,8 +46,15 @@ def main():
     ap.add_argument('--monkey', type=int, help='random input from this seed (no AI flag)')
     ap.add_argument('--levelup', action='store_true', help='EXP 99 on the AI-driven units every 30 frames')
     ap.add_argument('--title', action='store_true', help='Start tapped every 120 frames as well')
+    ap.add_argument('--script', default='', help='"F0-F1:BTN+BTN;...": RetroPad buttons held over frame ranges')
+    ap.add_argument('--max-frame', type=int, default=0, help='at most N calls of each function kept per frame')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    script = []
+    for part in filter(None, a.script.split(';')):
+        rng, btn = part.split(':')
+        f0, f1 = rng.split('-')
+        script.append((int(f0), int(f1) if f1 else 10 ** 9, {PAD[x] for x in btn.split('+') if x}))
     watch = [int(x, 16) for x in a.addrs.split(',')]
     sets, msets = loadouts(a.spells), loadouts(a.monster_spells)
     h = Host(core=CORE, options={'beetle_saturn_cart': a.cart})
@@ -91,15 +103,18 @@ def main():
         if a.monkey is not None:
             h.buttons = held if (PAD['B'] not in held and PAD['A'] not in held) or f % 8 < 3 else set()
         if a.title and f % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
+        for f0, f1, b in script:
+            if f0 <= f <= f1: h.buttons = h.buttons | b
         h.run(1)
         n = L.retro_sf3trace_captures_ex(None, 0, 0)
         if not n: continue
         buf = (C.c_uint32 * (14 * n))(); L.retro_sf3trace_captures_ex(buf, n, 1)
-        kept = False
+        kept, this = False, {}
         for i in range(n):
             pc, r4, r5, r6, r7, pr = buf[14 * i:14 * i + 6]; pc &= 0x1FFFFFFF
             if per.get(pc, a.max) >= a.max: continue
-            per[pc] += 1; kept = True
+            if a.max_frame and this.get(pc, 0) >= a.max_frame: continue
+            per[pc] += 1; this[pc] = this.get(pc, 0) + 1; kept = True
             caps.append(dict(pc=f'{pc:08X}', args=[r4, r5, r6, r7], stack=list(buf[14 * i + 6:14 * i + 14]),
                              pr=f'{pr:08X}', frame=f, state=f'f{f}.state'))
         if kept:

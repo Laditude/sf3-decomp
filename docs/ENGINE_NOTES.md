@@ -3422,6 +3422,45 @@ MODULES.md had it as a "model helper" until 31 Oct 2026.
 - Models 0x208D and 0x208F outside poses 7, 0 and 20 get the second number from the next clip's row (BUGS_AND_FIXES).
 - **Testing** (`decomp/README.md`): funcdiff on Chris's state 5 over every id and action in both tables.
 
+## The combat-scene model viewer, X044 (code, from the decomp, 1 Nov 2026; `decomp/s3/x044.c`)
+
+All 148 of S3's X044 functions (0x06078000, file 0x1E2, 27,928 bytes; X023, X025, X026, X027 and X033 share the
+address) are in `decomp/s3/x044.c`. It is a developers' tool: in S3 only X046's combat-scene test (X001's B start)
+loads it, calling export 0 (a unit's model preloaded) and export 1, the viewer ("kanshou start" / "kanshou end" on
+the debug layer). MODULES.md had it as the equip screen's 3D model until 1 Nov 2026; the PD puts its Character Viewer
+at the same address.
+
+- **Mostly X014's model code**: 126 functions are copies of X014's at other addresses, with X044's own variables
+  (model slots, parts, items, colour ramps, packs, animation events, effects, auras); one, the gouraud numbering
+  (0x0607A0F0), stops at 0x1FF tables instead of 0x200. 8 are near-copies: the model step (scale 4 / 3.6 / 4 instead of
+  1 / 0.9 / 1, no half sizes, of X014's per-model details only unit 38's metal, no shadow, the model file in one DMA),
+  the model load (no second side), the animation start and seek (no speed set from +0x60), the part seek (spans not
+  kept at 1 or more), the metal (gold for item 0xFC and silver for 0xFD, X014 the other way round; no debug number),
+  the animation load (the pack by the unit, +0x44, not by the model / 16) and the model animation (the hold counted
+  down by the clock's step, no sound at the end). 30 of the copies are called by nothing in X044 and named in no table
+  (X014's exports came along), nor are the helpers only they call.
+- **Its own 14**: the two exports; the viewer and its frame task (the view's turns stepped by their speeds, the
+  camera aimed at the model's point 9 from 400 behind, the model lit by a light that turns with the frame count, then
+  drawn, animated, stepped); a render without X014's aura, shadow, dust and ribbons; the picker; grey colour ramps;
+  an animation fallback chooser nothing calls (64 -> 80, 0x90 -> 0x80, 0xA0 -> 0x90, 0xF1-0xF9 -> 0xF0, ...); the metal
+  callback without debug numbers; a list counter that does nothing with its count; and X014's beam start as a stub
+  that returns 0.
+- **The viewer's pad**: B leaves; C resets the view; Up and Down move the camera in and out by 10; Left and Right
+  spin faster either way (at most 0x1000), A stops the spin; X and Z step to the previous and next animation that has
+  an id (Y plays the same again); holding X, Y or Z on animation 64 or 80 sets the model's +0x100. With the debug byte
+  (0x06023A1E), Start opens the picker and the second pad's Start toggles 1ST 0x06009D0C(3, 5 / 0).
+- **The picker**: 11 pages (0x0607ECAC; lengths 0x0607ECD8: 35, 30, 32, 34, 26, 3, 64, 11, 1, 12, 3, 251 entries)
+  of unit ids, a monster model as 0x2000 + its id; names are message 0x13A + id for a character, id - 0x19B8 for a
+  monster model. Up and Down step through all the entries, Left / L and Right / R move a page; A or C held shows the
+  entry: a monster model as unit 0x80 (the shown unit's record +0x78 gets the entry's number), a character with its
+  model and weapon pose. B or Start closes it.
+- **Reaching it headless**: Work/runs/x018/dbg_0.state (battle 81, debug menu) with X002 0x0602CD14 = A007 (the main
+  loop's exit test made unconditional), Scn and go in the debug menu, Saturn B held: X002's main loop returns to X001,
+  whose B start runs X046's combat test, which runs the viewer for unit 20 (Work/runs/x044/x044_f340.state).
+- **Testing** (`decomp/README.md`): funcdiff on captured viewer sessions (the monkey's and a scripted one through
+  every key and two picks, `emu/capture.py --script`), explicit arguments for the functions play doesn't reach, and a
+  compile check: each copy's code is X014's (funcdiff-tested there) but for the mapped constants.
+
 ## X004, a dead model system (code, 31 Oct 2026)
 
 X004 (0x06048000, file 0x1C7, 12,464 bytes, 36 export slots, 74 functions: the 63 the disassembler finds and 11

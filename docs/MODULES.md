@@ -31,7 +31,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 | X032 | Save / load (Backup RAM) | known |
 | X035 | The field's equip screen: X008's item menu loads it for "equip" (ENGINE_NOTES "The equip screen, X035", 31 Oct 2026) | known |
 | X039, X049 | Identical across S2/S3/PD; loaded by the ending and opening scenes. Likely the movie player | likely |
-| X044 | Equip-screen 3D model | known |
+| X044 | The combat-scene model viewer, a debug tool: only X046's combat test loads it; mostly copies of X014's model code (ENGINE_NOTES "The combat-scene model viewer, X044", 1 Nov 2026; until then listed as the equip screen's 3D model) | known |
 | X045 | The combat scenes' voices: X014 loads it with Voice on and asks it for an action's or a special's clip (ENGINE_NOTES "The combat voices, X045", 31 Oct 2026) | known |
 | X046 | Combat-scene test driver (export 0), a spell/effect id table, and a **copy of X002's scene table** (0x060479B0, 168 rows); the Garosh fix also touches it | known |
 | X016 | The battle map's overview: X007's map menu (third choice) loads it over X017 (ENGINE_NOTES "The battle map's overview, X016", 31 Oct 2026) | known |
@@ -260,7 +260,7 @@ cures had already run.
 His first unified129 states (the blacksmith's order and pickup, Support and Attack cast by his side, a Bulzome
 Golem's Rockfall, a battle's end; `u129_a.json`): **39.0%**; X014 49% -> 51% (13 functions: the real casts of
 Support and Rockfall run combat-scene code the remapped animations didn't), X013 46%, X008 43%, X027 21%. The
-pickup didn't load X044 (equip-screen 3D model); X1BEERIN's literals name it with X035/X045.
+pickup didn't load X044 (then thought the equip screen's 3D model; it is the debug model viewer); X1BEERIN's literals name it with X035/X045.
 
 His plain-S3 states (27 Oct; `GS-9203_V1.001.state4`-`15` on the translated plain disc: battle 1 mid-combat and with
 the poison message, battle 3, a shop, the church, a special deal; `s3_t25b.json`, the earlier plain states included):
