@@ -138,7 +138,9 @@ def one_look(packs, seed):
     return log
 
 
-POOL_TYPES = {'Shining Force 1': 'SF1', 'Shining Force 2': 'SF2', 'Shining the Holy Ark': 'SArk'}   # pack pool: roster Type
+POOL_TYPES = {'Shining Force 1': 'SF1', 'Shining Force 2': 'SF2', 'Shining the Holy Ark': 'SArk',      # pack pool:
+              'Shining Force Gaiden': 'SFG1', 'Shining Force Gaiden II': 'SFG2',                       # roster Type
+              'Shining Force Gaiden: Final Conflict': 'SFGFC', 'Shining Wisdom': 'SW', 'Shining in the Darkness': 'SitD'}
 
 
 def roster_row(rows, folder, meta):
