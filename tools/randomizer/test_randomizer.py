@@ -879,6 +879,55 @@ class PackPlan(unittest.TestCase):
                 self.assertEqual(sorted(r[1] for r in got if r[0] == q), sorted(r[1] for r in t.stats(p) if cast.tier_of(r[1]) >= 1))
 
 
+@unittest.skipUnless(HAVE_DISC, 'needs the S3 image')
+class MakePack(unittest.TestCase):
+    """makepack.py: a pack from a disc character, recoloured"""
+    def test_models_round_trip(self):
+        """every party sub-model rebuilt without rules reads as the original (textures, parts, animations) and
+        keeps every chunk but the recompressed textures byte for byte"""
+        import makepack, cast, x8view
+        d = disc(); t = cast.Tables(d)
+        for c in t.cast()[::7]:
+            for k in range(3):
+                for w, sub in makepack.sub_models(d, t, c, k).items():
+                    new = makepack.recolour_model(sub, [])
+                    a, b = x8view.Model(sub), x8view.Model(new)
+                    self.assertEqual((a.textures, a.parts, a.anims), (b.textures, b.parts, b.anims), (c, k, w))
+                    for i, (x, y) in enumerate(zip(x8view.chunks(sub), x8view.chunks(new))):
+                        if i != 1: self.assertEqual(sub[x['off']:x['off'] + x['size']], new[y['off']:y['off'] + y['size']])
+
+    def test_rules(self):
+        import makepack
+        blue, skin = makepack.word(0.1, 0.3, 0.7), makepack.word(0.97, 0.65, 0.52)
+        f = makepack.recolourer([{"hue": [180, 240], "to": 50}], 'models')
+        r, g, b = makepack.rgb(f(blue)); self.assertTrue(r > b and g > b, 'blue to yellow')
+        self.assertEqual(f(skin), skin)
+        for v in makepack.KEEP: self.assertEqual(f(v), v)
+        only = makepack.recolourer([{"hue": [180, 240], "to": 50, "flat": "only"}], 'models')
+        self.assertEqual(only(blue), blue)
+        self.assertNotEqual(makepack.recolourer([{"hue": [180, 240], "to": 50, "flat": "only"}], 'models', flat=True)(blue), blue)
+        tex = makepack.recolourer([{"hue": [180, 240], "to": 50, "textures": [3]}], 'models', texno=2)
+        self.assertEqual(tex(blue), blue)
+        swap = makepack.recolourer([{"from": "#1a4db3", "to": "#b31a1a", "tol": 10}], 'sprites')
+        r, g, b = makepack.rgb(swap(blue)); self.assertGreater(r, b)
+
+    def test_pack_is_ready(self):
+        """a built pack: a model per weapon slot, sets with the importer's frame names and set.json, ready for make"""
+        import makepack, cast, randomize, importer
+        d = disc(); t = cast.Tables(d)
+        recipe = {"name": "Tester", "pool": "Other", "stages": {"U": {"base": "Masqurin", "tier": 0}},
+                  "rules": [{"hue": [165, 232], "to": 50}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            pack, log = makepack.build(d, t, recipe, tmp)
+            self.assertTrue(os.path.isfile(os.path.join(pack, 'U', 'model1', 'model.x8')))
+            for kind in ('battle', 'field'):
+                sf = os.path.join(pack, 'U', 'sprites', kind)
+                prob, order = importer.set_order(sf, importer.frames_in(sf))
+                self.assertEqual(prob, ''); self.assertTrue(order)
+            folder, meta, kinds = randomize.pack_info(t, tmp, {'art': 'Tester'})
+            self.assertIsNotNone(folder, kinds); self.assertEqual(kinds, {'P', 'F'})
+
+
 class ChpEnc(unittest.TestCase):
     """the sprite frame encoder against the decoder (tools/port/chpset.py)"""
     def test_round_trip(self):

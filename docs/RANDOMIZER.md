@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (75 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (78 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -575,6 +575,35 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   definition: SF1 Arthur's centaur model in Gracia's slot casts her spells, and his 4-direction battle
   figure (a monster host) draws on the battle map.
 - Still to do: portraits, an enemy-version battle in a run, and S1/S2's model and sprite rows.
+
+### Packs built here (`makepack.py`, 2 Nov 2026)
+
+`makepack.py IMAGE.cue RECIPE.json ... --out PACKS_DIR` builds a pack from an SF3 party character of the player's
+disc. Recipes are in Work/roster/recipes; the packs stay in Work, being disc-derived. Per stage the recipe names
+a base character and tier, and the pack gets:
+- **Models:** the base's combat sub-models at that tier, every weapon slot it has (the model file holds the
+  mask's set bits in order, one per stride). Each model's textures (chunk 1, word-LZSS through
+  `tools/port/wlzss.py`) and flat polygon colours (chunk 2 attributes) are recoloured. The chunks are laid out
+  again as the disc does: back to back at 0x800 boundaries, the room the size rounded up.
+  - With no rules, all 384 party sub-models of S3 come back identical, apart from the recompressed texture
+    bytes (the same pixels).
+- **Sprites:** the base's battle-map and town sets (full sets) as recoloured PNG frames, named
+  `Pose <n>_<direction>`, with a set.json naming the base's own set as host. So every set fits its host: same
+  size, same order.
+- **character.json:** the weapons are the base's types, unless the recipe gives them.
+
+Rules recolour 15-bit colours. The first rule that matches a colour decides it:
+- a hue band (with saturation and brightness limits, so skin is spared);
+- a grey tint;
+- an exact colour shift.
+
+Each rule can be limited to models or sprites, to some texture numbers (a headband, eyes), or to flat polygons
+only. Kate's boots are flat polygons sharing her top's olive, so they can only be told apart that way.
+
+First batch, all on party bases: Shade (Hayward), Sonette (Kate), Wendy (Masqurin), Shriek (Zero), Julia
+(Eldar) and Hanzo (Hagane). Recolours can't add parts: Shade's feathered cap and Sonette's ponytail would need
+new geometry. Compare sheets of art, model and sprites come from `Work/roster/scripts/compare_sheet.py`, and the
+packs at large from `pack_sheet.py`.
 
 ## Roster
 
