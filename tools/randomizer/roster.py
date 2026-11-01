@@ -180,7 +180,7 @@ def audit(rows, game):
                 elif m[1].lower() not in game.spell_id: name_check(r, col, m[1], game.spell_id, 'spell')
 
         # ---- the Player characters: the disc's rows
-        cid = r.get('SF3XID', '')
+        cid = r.get('SF3XID', '') or (r.get('Ref', '') if r.get('Type') == 'Player' else '')   # 1 Nov: SF3XID blank, Ref 0-59
         if r.get('Type') != 'Player' or not cid.isdigit(): continue
         disc_rows = game.rows(int(cid))
         if not disc_rows: continue
