@@ -1220,6 +1220,17 @@ class Roster(unittest.TestCase):
                                ('correct', 'Class P1'): 'Bow Master', ('info', 'Initial Class'): '',
                                ('correct', 'Initial Class'): '', ('info', 'U-AttackCurve4'): '', ('info', 'U-AttackCurve5'): ''})
 
+    def test_load_repeated_column(self):
+        """a column name the sheet repeats reads its first column (1 Nov 2026: a stale second "Class UP")"""
+        import roster
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, 'r.csv')
+            with open(p, 'w', encoding='cp1252', newline='') as f:
+                csv.writer(f).writerows([['Characters', 'Class UP', 'Luck', 'Class UP'], ['Gatt', 'Warrior', '–', 'Werewolf']])
+            rows = roster.load(p)
+        self.assertEqual((rows[0]['Class UP'], rows[0]['Luck']), ('Warrior', ''))
+        self.assertEqual(roster.load.repeated, ['Class UP'])
+
     def test_one_look_per_character(self):
         """alternative packs of one character (same name and pool) are one candidate; the seed picks the look"""
         import randomize
