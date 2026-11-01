@@ -1257,6 +1257,10 @@ class Roster(unittest.TestCase):
         self.assertEqual(find('Arthur (stha)', 'Arthur', 'Shining the Holy Ark'), rows[3])
         self.assertIsNone(find('Arthur (stha) U', 'Arthur', 'Shining the Holy Ark'))
         self.assertEqual(find('Arthur', 'Arthur', 'Shining Force III'), rows[2])
+        # 1 Nov sheet: one Luke (SF1); SF2's is "Rude", so the SF2 "Luke" pack has no row (not SF1's)
+        rows[:2] = [dict(Characters='Luke', Type='SF1'), dict(Characters='Rude', Type='SF2')]
+        self.assertIsNone(find('Luke', 'Luke', 'Shining Force 2'))
+        self.assertEqual(find('Luke (Lug)', 'Luke', 'Shining Force 1'), rows[0])
 
     def test_rows(self):
         """a sheet row's stats rows within the disc: the line by the engine's promotion, curves by the sheet's

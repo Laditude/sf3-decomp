@@ -144,11 +144,10 @@ POOL_TYPES = {'Shining Force 1': 'SF1', 'Shining Force 2': 'SF2', 'Shining the H
 def roster_row(rows, folder, meta):
     """a pack's row of Chris's roster: the folder is its roster name (docs/RANDOMIZER_PACKS.md); a name two rows
     share (the two Lukes) or a folder the roster lacks (SF1's Luke is "Luke (Lug)") by the pack's name and pool"""
-    hits = [r for r in rows if r['Characters'] == os.path.basename(folder)]
-    by_name = not hits
-    if by_name: hits = [r for r in rows if r['Characters'] == meta['name']]
+    hits = [r for r in rows if r['Characters'] == os.path.basename(folder)] or \
+        [r for r in rows if r['Characters'] == meta['name']]
     ty = POOL_TYPES.get(meta.get('pool', ''))
-    if ty and (by_name or len(hits) > 1): hits = [r for r in hits if r.get('Type') == ty]   # not SF3's Arthur
+    if ty: hits = [r for r in hits if r.get('Type') == ty]   # never another game's: SF3's Arthur, SF1's Luke for SF2's
     return hits[0] if len(hits) == 1 else None
 
 
