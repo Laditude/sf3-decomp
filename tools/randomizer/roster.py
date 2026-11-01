@@ -50,12 +50,21 @@ PLUS_ONE = [sum(max(0, min(128, a + i - 0x80)) for a in range(128)) for i in ran
 
 
 def load(path):
+    """the sheet's rows as {column: cell}; a column name the sheet repeats takes its first column (1 Nov 2026: a
+    second, stale "Class UP" before U-HPCurve1), and the repeats are listed in load.repeated"""
     with open(path, encoding='cp1252', newline='') as f:
-        rows = list(csv.DictReader(f))
-    for r in rows:
+        raw = list(csv.reader(f))
+    head = raw[0]
+    first = {}
+    for i, c in enumerate(head): first.setdefault(c, i)
+    load.repeated = sorted({c for i, c in enumerate(head) if c and first[c] != i})
+    rows = []
+    for x in raw[1:]:
+        r = {c: (x[i] if i < len(x) else '') for c, i in first.items()}
         for k, v in r.items():
             v = (v or '').strip()
             r[k] = '' if v in ('–', '—', '-') else v
+        rows.append(r)
     return rows
 
 
