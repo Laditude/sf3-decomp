@@ -896,6 +896,39 @@ class MakePack(unittest.TestCase):
                     for i, (x, y) in enumerate(zip(x8view.chunks(sub), x8view.chunks(new))):
                         if i != 1: self.assertEqual(sub[x['off']:x['off'] + x['size']], new[y['off']:y['off'] + y['size']])
 
+    def test_mesh_rebuild_and_head_transplant(self):
+        """a mesh laid out again with nothing replaced is the original (bar two of S3's 384 that hold a block no
+        record names); a transplanted head is the donor's part, its bottom centre on the host head's, its textures
+        appended and renumbered, the rest of the host unchanged"""
+        import makepack, cast, x8view
+        d = disc(); t = cast.Tables(d)
+        for c in (0, 7, 21, 40):
+            for k in range(3):
+                for w, sub in makepack.sub_models(d, t, c, k).items():
+                    cs = x8view.chunks(sub); m = sub[cs[2]['off']:cs[2]['off'] + cs[2]['size']]
+                    self.assertEqual(bytes(makepack.rebuild_mesh(m, {})), m, (c, k, w))
+        host, donor = makepack.sub_models(d, t, 0, 0)[0], makepack.sub_models(d, t, 20, 0)[0]   # Synbios, Medion
+        new, head_tex, hp = makepack.transplant_head(host, donor)
+        H, D, N = x8view.Model(host), x8view.Model(donor), x8view.Model(new)
+        dp = makepack.head_part(D)
+        self.assertEqual(hp, makepack.head_part(H))
+        self.assertEqual(len(N.parts[hp][0]), len(D.parts[dp][0]))
+        self.assertEqual(len(N.textures), len(H.textures) + len(head_tex))
+        bottom = lambda pts: ((min(p[0] for p in pts) + max(p[0] for p in pts)) / 2, max(p[1] for p in pts))
+        for a, b in zip(bottom(N.parts[hp][0]), bottom(H.parts[hp][0])): self.assertAlmostEqual(a, b, places=3)
+        for i, part in enumerate(H.parts):
+            if i != hp: self.assertEqual(N.parts[i], part)
+        self.assertEqual(N.anims, H.anims)
+        self.assertLessEqual(len(new[x8view.chunks(new)[2]['off']:]), len(new))
+
+    def test_noted_monsters(self):
+        import setjson
+        self.assertEqual(setjson.noted_monsters('SF1/SF2 draft: U on Dwarf (monster 20); P on Dwarf (monster 20). S1/S2 ...'),
+                         {'U': (20, 'Dwarf'), 'P1': (20, 'Dwarf')})
+        self.assertEqual(setjson.noted_monsters('Variant of Eric: P1 = P-alt on Pegasus Knight (monster 6); U as Eric.'),
+                         {'P1': (6, 'Pegasus Knight')})            # the variant's P-alt is its P1
+        self.assertEqual(setjson.noted_monsters('Hazuki\'s models and animations.'), {})
+
     def test_rules(self):
         import makepack
         blue, skin = makepack.word(0.1, 0.3, 0.7), makepack.word(0.97, 0.65, 0.52)

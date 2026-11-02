@@ -97,6 +97,28 @@ def noted_hosts(notes, names):
     return out
 
 
+def noted_monsters(notes):
+    """{stage: (monster, name)} a pack's notes name ("U on Dwarf (monster 20); P on Dwarf (monster 20)": P is P1)"""
+    import re
+    return {{'P': 'P1'}.get(st, st): (int(m), who.strip())
+            for st, who, m in re.findall(r'\b(U|P1|P2|P)(?:-\w+)? on ([A-Z][\w\' ]*?) \(monster (\d+)\)', notes)}
+
+
+def monster_host(disc, t, m, name, sprites):
+    """(directions, frames, scripts, animations, (w, h)) of monster m's HUD figure named by `name`'s definition, or None"""
+    import packart, chpset
+    path = os.path.join(sprites, f'{name}.SF3Sprite')
+    if not os.path.isfile(path) or t.tag != 'S3': return None
+    import re
+    small, full = packart.monster_sets(disc, m)
+    e = chpset.entries(full)[0]
+    nd, nframes, sc = scripts(full)
+    # the packs name a monster definition's 'Idle n' frames 'Idle (Battle) n' in battle folders (their README)
+    ren = lambda f: re.sub(r'^Idle (\d+)$', r'Idle (Battle) \1', f)
+    anims = [(n, [(ren(f), d) for f, d in fr]) for n, fr in animations(path, nd)]
+    return nd, nframes, sc, anims, (e['w'], e['h'])
+
+
 def batch(disc, t, packs, write=False, sprites=SPRITES):
     """set.json for every sprite folder of the packs in PACKS (<pack>/<stage>/sprites/<battle|field>) that has none,
     on a party host whose scripts the folder's pose names fit (order()) with no frame left over and whose frames
@@ -141,6 +163,22 @@ def batch(disc, t, packs, write=False, sprites=SPRITES):
                         continue
                     if set(frames) <= stems:     # (a pose a host plays twice lists its frames twice)
                         fits.append(((c, k) != noted.get(stage), len(stems - set(frames)), k != STAGE.index(stage), c, k, frames))
+                mon = noted_monsters(meta.get('notes', '')).get(stage) if kind == 'battle' else None
+                mh = monster_host(disc, t, mon[0], mon[1], sprites) if mon else None
+                if mh and {mh[4]} == size:                   # the monster the notes name: its HUD figure
+                    try:
+                        frames = order(*mh[:4], have)
+                        if set(frames) <= stems:
+                            host = {'disc': t.tag, 'kind': 'monster', 'monster': mon[0]}
+                            if write:
+                                with open(os.path.join(folder, 'set.json'), 'w', encoding='utf-8') as f:
+                                    json.dump({'host': host, 'frames': frames}, f, indent=1)
+                            left = len(stems - set(frames))
+                            out.append((d, stage, kind, f'{mon[1]} (monster {mon[0]})', 'the noted monster host'
+                                        + (f'; {left} frames the host has no place for' if left else '')))
+                            continue
+                    except ValueError:
+                        pass
                 if not fits:
                     out.append((d, stage, kind, '', f'no party host fits: {len(pngs)} frames of {sorted(size)}, poses '
                                 + ', '.join(sorted(have)))); continue
