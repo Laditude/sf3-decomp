@@ -38,6 +38,12 @@ typedef signed int s32;
  * then popped in the jump's delay slot). Expands to nothing. */
 #define KEEPR0(addr)
 
+/* scene files (decomp/s3/scenes, tools/decomp/scenes.py): a library function written from one file's copy and linked
+ * at every copy's address, and a variable or scene function it uses (its address in that file; the build finds it
+ * in the others). The build replaces both before compiling. */
+#define LIB(file, addr)
+#define LIBSYM(file, addr)
+
 /* memory at a fixed address */
 #define MEM8(a)  (*(volatile u8 *)(a))
 #define MEM16(a) (*(volatile u16 *)(a))
