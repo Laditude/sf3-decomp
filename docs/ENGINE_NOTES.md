@@ -1032,6 +1032,11 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   position first). Markers may follow the last part. The weapon part is drawn at the 0x30 mount;
   Kate's model (no weapon part) has its arrow as part 0 at the origin. Limits seen: no sub-model
   over 512 body polygons or 8 attack chunks.
+  - (Beetle, 2 Nov 2026; makepack/headgear) **No part may have zero polygons.** None of the 8,852 part
+    records on S3's party models has a polygon count of 0. A model with one such part (Jubei's bun,
+    emptied) hung combat on a black screen in battle 301. With the bun's polygons kept and its points
+    folded to one, both combat scenes ran. Added flat polygons on the head part (a kabuto of 59
+    quads) draw and animate with it.
 - (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
   set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
   N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x

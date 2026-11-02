@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (80 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (82 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -629,9 +629,41 @@ Ruce (Luke (Lug)). Head swaps:
 - Mayfair and Cynthia (Grace, her own head moved over so the cap and hair recolour apart);
 - Mishaela (Masqurin, Hedva's head).
 
-Nick (Synbios) and Morton (Unoma) keep their base's heads. All 21 are ready and match their roster rows. Recolours can't add parts: Shade's feathered cap and Sonette's ponytail would need
-new geometry. Compare sheets of art, model and sprites come from `Work/roster/scripts/compare_sheet.py`, and the
-packs at large from `pack_sheet.py`.
+Nick (Synbios) and Morton (Unoma) keep their base's heads. All 21 are ready and match their roster rows. Compare
+sheets of art, model and sprites come from `Work/roster/scripts/compare_sheet.py`, and the packs at large from
+`pack_sheet.py`.
+
+- **Head part choice:** a head's "part" and "host_part" may be "largest", and its "drop" may be "group".
+  - "largest" picks the part of most polygons among those reaching above the topmost part's bottom. Jubei's
+    topmost part is her bun, and it has a different number in each weapon slot (23, then 11; the head is 22,
+    then 10).
+  - "group" folds the other parts of that group (the bun) to a point.
+  - A dropped part keeps its polygons with every point at its centre. No part on the disc has no polygons, and
+    Beetle's combat hung (a black screen) on Rush's model when the bun had none.
+- **New geometry** (`headgear.py`, a recipe's or stage's "gear"):
+  - Shapes are fitted to the head part's box and appended to that part, so the head's animations carry them:
+    - band (headband, circlet; "flare" widens its lower edge for a scarf or neck guard, "back" keeps it off
+      the face);
+    - cap (cap, helmet, turban, hood; "front" opens the face, "dome" rounds it off and drops straight down);
+    - brim (a hat's brim);
+    - cone (horn, spike);
+    - tube along a path (ponytail, plume);
+    - fin (feather, crest, face guard).
+  - Rings take the head's width at their height, unless "size" or "fit" says otherwise (ears and hair spikes
+    mislead).
+  - The polygons are flat-coloured, like the disc's own (attribute 0x4C4, its colour), and turned outward.
+  - "gear_part" puts the gear on another part.
+  - A mesh past the limit leaves that weapon's model without the gear (logged).
+  - In Beetle, Ian's red headband stays on through both combat scenes of battle 301.
+- Gear so far (recipes batch1, batch2_dwarves, batch3_heads, batch4_gear):
+  - Shade: feathered green cap. Sonette: ponytail and tie. Gates: horns. Ian: red headband.
+  - Cray (Kahn, Medion's head): white turban with a fall at the back.
+  - Sig (Kahn, Murasame's head): his own headband, hair to red.
+  - Bill (Kahn, Gracia's bald head part): red headband, blue-grey scarf.
+  - Rush (Jubei, the bun dropped): kabuto with neck guard, gold crescent crest, dark face guard.
+  - Kojirou (Jubei): a high tail of hair. Jubei's eye patch stays, being in her face texture.
+- Hue rules take "smax" too. Kahn's skin and his robe share a hue, and only saturation tells them apart.
+- Sprites still show the base's head: Kahn's turban on Sig and Bill's battle sprites, recoloured.
 
 ## Roster
 

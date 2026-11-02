@@ -921,6 +921,59 @@ class MakePack(unittest.TestCase):
         self.assertEqual(N.anims, H.anims)
         self.assertLessEqual(len(new[x8view.chunks(new)[2]['off']:]), len(new))
 
+    def test_head_modes(self):
+        """Jubei's topmost part is her bun, numbered differently in her two weapon slots: "largest" finds the head
+        in both, and drop "group" folds the bun to a point (its polygons kept)"""
+        import makepack, cast, x8view
+        d = disc(); t = cast.Tables(d)
+        subs = makepack.sub_models(d, t, 54, 1)
+        heads = [(makepack.head_part(x8view.Model(s)), makepack.head_part(x8view.Model(s), 'largest')) for s in subs.values()]
+        self.assertEqual(heads, [(23, 22), (11, 10)])
+        self.assertEqual(makepack.head_part(x8view.Model(subs[0]), 7), 7)
+        new, _, hp = makepack.transplant_head(subs[1], subs[0], 'largest', 'largest', 'group')
+        N = x8view.Model(new)
+        self.assertEqual((hp, len(N.parts[11][1])), (10, len(x8view.Model(subs[1]).parts[11][1])))
+        self.assertEqual(len(set(N.parts[11][0])), 1)
+        self.assertEqual(len(N.parts[10][1]), 61)
+        with self.assertRaises(ValueError): makepack.transplant_head(subs[1], subs[0], 30)
+
+    def test_headgear(self):
+        """gear is appended to the head part (points, polygons, flat attributes in its colour, normals), turned
+        outward, the other parts as they were; too much of it is refused (the mesh limit)"""
+        import makepack, cast, x8view, headgear, struct
+        d = disc(); t = cast.Tables(d)
+        sub = makepack.sub_models(d, t, 0, 0)[0]                          # Synbios
+        gear = [{"type": "band", "y": 0.3, "height": 0.1, "colour": "#d02020"},
+                {"type": "cap", "y": 0.6, "dome": 0.4, "front": 0.4, "fit": 0.4, "colour": "#ffffff"},
+                {"type": "band", "y": 0.4, "height": 0.4, "flare": 1.5, "back": True, "colour": "#808080"},
+                {"type": "brim", "y": 0.3, "colour": "#202020"},
+                {"type": "cone", "base": [0.7, 0.2, 0], "tip": [1.4, -0.4, 0], "colour": "#e0e0c0"},
+                {"type": "tube", "path": [[0, 0.1, 0.8], [0, 0.6, 1.6]], "radius": [0.3, 0.1], "colour": "#c06020"},
+                {"type": "fin", "corners": [[0, 0, -1], [0.2, -0.3, -1], [0.6, -0.6, -1], [0.4, -0.1, -1]], "colour": "#e0b020"}]
+        H = x8view.Model(sub); hp = makepack.head_part(H)
+        mesh = headgear.build(gear, H.parts[hp][0])
+        self.assertTrue(any(not f[2] for f in mesh.faces))                # cones and tubes are single-sided
+        N = x8view.Model(headgear.add_gear(sub, gear))
+        self.assertEqual(len(N.parts[hp][0]), len(H.parts[hp][0]) + len(mesh.pts))
+        self.assertEqual(len(N.parts[hp][1]), len(H.parts[hp][1]) + len(mesh.faces))
+        for i, part in enumerate(H.parts):
+            if i != hp: self.assertEqual(N.parts[i], part)
+        self.assertEqual(N.anims, H.anims)
+        box = headgear.head_box(H.parts[hp][0])
+        cx, cy, cz = box['cx'], box['top'] + box['h'] / 2, box['cz']
+        _, _, pl, _ = headgear.encode(mesh, 0)
+        P = mesh.pts
+        for k, (idx, col, double, out) in enumerate(mesh.faces):
+            n = struct.unpack_from('>3i', pl, 20 * k)
+            if out is not None and not double:                  # single-sided faces look away from their hint
+                c = [sum(P[i][j] for i in idx) / 4 for j in range(3)]
+                self.assertGreater(sum(n[j] * (c[j] - out[j]) for j in range(3)), 0, k)
+        _, _, _, at = headgear.encode(mesh, 0)
+        self.assertEqual(struct.unpack_from('>BBHHHHH', at, 0), (1, 0xC1, 0, headgear.FLAT, headgear.colour('#d02020'), 0, 4))
+        with self.assertRaises(ValueError):
+            headgear.add_gear(sub, [{"type": "tube", "path": [[0, 0, 0], [0, 0, 3]], "radius": 0.2, "segments": 2000,
+                                     "colour": "#000000"}])
+
     def test_noted_monsters(self):
         import setjson
         self.assertEqual(setjson.noted_monsters('SF1/SF2 draft: U on Dwarf (monster 20); P on Dwarf (monster 20). S1/S2 ...'),
@@ -932,6 +985,8 @@ class MakePack(unittest.TestCase):
     def test_rules(self):
         import makepack
         blue, skin = makepack.word(0.1, 0.3, 0.7), makepack.word(0.97, 0.65, 0.52)
+        sf = makepack.recolourer([{"hue": [0, 60], "smax": 0.5, "to": 120}], 'models')    # skin, not a vivid orange
+        self.assertNotEqual(sf(skin), skin); self.assertEqual(sf(makepack.word(0.9, 0.4, 0.0)), makepack.word(0.9, 0.4, 0.0))
         f = makepack.recolourer([{"hue": [180, 240], "to": 50}], 'models')
         r, g, b = makepack.rgb(f(blue)); self.assertTrue(r > b and g > b, 'blue to yellow')
         self.assertEqual(f(skin), skin)
