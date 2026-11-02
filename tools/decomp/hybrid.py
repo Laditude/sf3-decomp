@@ -64,6 +64,8 @@ OVL_AREAS = {0x06080000: (0x026F4800, 0x026F6000),     # X013
 # X045 (base 0x060A0000, X019's): --ovl 025AC000, 200 bytes to 0x025AC0C8
 # X044 (base 0x06078000, X026's): --ovl 025AD000, 3,268 bytes to 0x025ADCC4
 # X046 (base 0x06040000): --ovl 025AE000, 164 bytes to 0x025AE0A4
+# 1ST (base 0x06004000): --ovl 025B0000, 4,276 bytes to 0x025B10B4 (boot-path functions among them: a real build
+#   needs this area loaded before 1ST runs them, or the functions in C; 1 Nov 2026)
 
 
 # GCC's arithmetic-shift helpers (r4 shifted right in place, only T changed): 1ST holds the same ones (SHC's runtime,
@@ -76,9 +78,14 @@ LIBGCC = {'___ashiftrt_r4_1': 0x06020E0C, **{f'___ashiftrt_r4_{n}': 0x06020E0C -
           **{f'___ashiftrt_r4_{n}': 0x06020DD2 - 2 * (n - 24) for n in range(24, 31)}, '___ashiftrt_r4_31': 0x06020DC0}
 
 
-def stub(at, target):
+def stub(at, target, keep_r0=False):
     """the jump in an overflowed function's slot: mov.l @(disp,pc),r0; jmp @r0; nop; the target at the next 4-aligned
-    address (r0 is free at a function's entry; PR and the arguments pass on untouched)"""
+    address (r0 is free at a function's entry; PR and the arguments pass on untouched). keep_r0 (KEEPR0() in the C):
+    mov.l r0,@-r15; mov.l @(disp,pc),r0; jmp @r0; mov.l @r15+,r0, r0 back before the target runs"""
+    if keep_r0:
+        lit = (at + 8 + 3) & ~3
+        code = struct.pack('>HHHH', 0x2F06, 0xD000 | (lit - (((at + 2) & ~3) + 4)) // 4, 0x402B, 0x60F6)
+        return code + bytes.fromhex('0009') * ((lit - at - 8) // 2) + struct.pack('>I', target)
     lit = (at + 6 + 3) & ~3
     code = struct.pack('>HHH', 0xD000 | (lit - ((at & ~3) + 4)) // 4, 0x402B, 0x0009)
     return code + bytes.fromhex('0009') * ((lit - at - 6) // 2) + struct.pack('>I', target)
@@ -141,6 +148,7 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=()):
     src = open(c_file, encoding='utf-8').read()
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)]
+    keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', src, re.M)}
     sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
     for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', src, re.M)]:   # KEEP(): a slot ends
         for a in sl:                                                                           # at the kept word
@@ -169,7 +177,7 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=()):
         o, put, note = a - base, code, ''
         if a in ovl:
             blob[ovl[a] - lo_:ovl[a] - lo_ + len(code)] = code
-            put, note = stub(a, ovl[a]), f'  -> overflow {ovl[a]:08X}'
+            put, note = stub(a, ovl[a], a in keep_r0), f'  -> overflow {ovl[a]:08X}'
             if len(put) > room: sys.exit(f'{n}: the slot ({room} bytes) has no room for the jump')
         data[o:o + room] = put + bytes.fromhex('0009') * ((room - len(put)) // 2) + b'\0' * ((room - len(put)) % 2)
         lines.append(f'{a:08X}  slot {room:5d}  C {len(code):5d}  {n}{note}')

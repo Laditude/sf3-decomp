@@ -121,8 +121,8 @@
 #define VIEW                (*(u8 **)X014_VAR(119)) /* X014's view record (*0x0609D250): +12 / +14 turns, +20
                                                        distance, ... */
 
-/* 1ST 0x06020DF0: v >> 16 (arithmetic), the libgcc shift chain the original calls for it (r4 in, r4 out; as x007.c) */
-static inline __attribute__((always_inline)) s32 s1st_asr16(s32 v)
+/* 1ST 0x06020DF0: v >> 14 (arithmetic), the libgcc shift chain the original calls for it (r4 in, r4 out; as x007.c) */
+static inline __attribute__((always_inline)) s32 s1st_asr14(s32 v)
 {
     register s32 r4 __asm__("r4") = v;
     __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DF0) : "pr", "t");
@@ -609,7 +609,7 @@ ORIG(0x06042FE8) void x046_camera_pad(void)
     dz = (s16)((u32)dz >> 16);
     d = s1st_isqrt(dx * dx + dy * dy + dz * dz);
     far = d << 11;
-    s = (s16)s1st_asr16((s32)((u32)((d << 9) + 0x3333) * 182));
+    s = (s16)s1st_asr14((s32)((u32)((d << 9) + 0x3333) * 182));
     v = VIEW;
     tx = MEMS16(v + 12);
     ty = MEMS16(v + 14);

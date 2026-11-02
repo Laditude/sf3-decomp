@@ -52,7 +52,8 @@ the module written at BASE, the function called; recorded are r0, the bytes writ
 and cartridge compared as the final memory, since store order is the compiler's choice; anything else, i.e.
 hardware, in order), and every call that leaves the module, tail jumps included (target and r4..r7 on arrival; values pointing into the stack count as equal, since the C
 may use a different frame size). A fault or a step-limit stop is an outcome too: both
-versions must end the same way (two step-limit stops agree when their writes do and one's calls begin the other's). Waits, CD and sound (emu/harness.py COMMON_STUBS) return at once.
+versions must end the same way (two step-limit stops agree when their writes do and one's calls begin the other's). Waits, CD and sound (emu/harness.py COMMON_STUBS) return at once, except the function under test itself
+(1ST's own).
 """
 import os, sys, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -333,6 +334,19 @@ def nargs(c, pc):
 NARGS_DEFAULT = [4]                          # --nargs-default
 
 
+def jump_target(module, base, a):
+    """where the jump hybrid.py puts in an overflowed function's slot at a goes (tools/decomp/hybrid.py stub(): mov.l
+    @(d,pc),r0; jmp @r0, or with r0 kept: mov.l r0,@-r15 first, mov.l @r15+,r0 in the delay slot), or None"""
+    o = a - base
+    if not 0 <= o <= len(module) - 8: return None
+    w = lambda k: int.from_bytes(module[o + k:o + k + 2], 'big')
+    if w(0) & 0xFF00 == 0xD000 and w(2) == 0x402B: pc, d = a, w(0) & 0xFF
+    elif w(0) == 0x2F06 and w(2) & 0xFF00 == 0xD000 and w(4) == 0x402B and w(6) == 0x60F6: pc, d = a + 2, w(2) & 0xFF
+    else: return None
+    lit = (pc & ~3) + 4 + d * 4 - base
+    return int.from_bytes(module[lit:lit + 4], 'big') if 0 <= lit <= len(module) - 4 else None
+
+
 def overflow(hybrid):
     """the hybrid's overflow code (tools/decomp/hybrid.py, HYBRID.ovl: 'OVL1', u32 address, bytes): [(address,
     bytes)], or [] when every function fit its slot"""
@@ -443,7 +457,15 @@ class Runner:
                     calls.append((addr, tuple(stack(v) for v in cpu.r[4:4 + ARGS_READ.get(addr, 4)])))
                 f(cpu)
             return g
-        c.stubs = {a: recorded(a, f) for a, f in stubs.items()}
+        # the function under test runs even when it is one of the stubbed (1ST's own frame wait, loader and sound
+        # command, 1 Nov 2026); its calls to the others stay stubbed, also where the hybrid's C calls a stubbed
+        # function's C directly in the overflow area, past the jump in its slot (recorded as a call to the slot)
+        c.stubs = {}
+        for a, f in stubs.items():
+            if a == fn: continue
+            c.stubs[a] = recorded(a, f)
+            t = jump_target(module, self.base, a)
+            if t is not None and t != fn: c.stubs.setdefault(t, recorded(a, f))
         try:
             r0 = ('ret', c.call(fn, *args[:4], stack_args=tuple(args[4:])) & M32)   # a fifth value on: stack
         except StopEmu as e:

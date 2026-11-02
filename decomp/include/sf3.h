@@ -33,6 +33,11 @@ typedef signed int s32;
  * original bytes from it on. Expands to nothing. */
 #define KEEP(addr)
 
+/* a function that must see every register as its caller left it (1ST's DSP interrupt 0x060103EC, called through a
+ * dispatcher that saves nothing): when hybrid.py moves it to the overflow area, its slot's jump keeps r0 (pushed,
+ * then popped in the jump's delay slot). Expands to nothing. */
+#define KEEPR0(addr)
+
 /* memory at a fixed address */
 #define MEM8(a)  (*(volatile u8 *)(a))
 #define MEM16(a) (*(volatile u16 *)(a))

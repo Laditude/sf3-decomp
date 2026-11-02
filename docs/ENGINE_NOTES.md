@@ -3499,6 +3499,52 @@ export 0 with B held at boot, and X014's debug viewer calls the others.
   frame through the three windows, captured calls from a scripted session, explicit arguments for the helpers, the
   pad-2 exports under each pad value.
 
+## The program, 1ST: its game code (code, from the decomp, 2 Nov 2026; `decomp/s3/1st.c`)
+
+1ST (0x06004000, file 2, 124,272 bytes) is SGL (0x06004000-0x0601015F, its assembly at 0x060153D8-0x06016F6B and
+0x060170F0-0x06017277, the real-time gouraud library at 0x06013224-0x060137BB), the game's code, a sound-driver
+library (0x06017338-0x060192CB: self-contained, compiled like CDC and GFS, touching only SGL, its own variables at
+0x060239BC-0x060239E0 and 0x06029D84), CDC ("CDC Version 1.22") and GFS ("GFS_SGL Version 2.14"), the compiler's
+helpers and ZSYS. The 152 game functions are in `decomp/s3/1st.c`; the libraries stay as they are.
+
+- **Boot** (0x0601019C): the BSS cleared (0x06022570-0x06029E30), the hardware set up (interrupts 67, 77, 69, the
+  exception screens: address error, DMA, general and slot illegal instruction, matrix), the CD loader (GFS, 9 open
+  files, retried until it works; error -23 back to the BIOS), the resident modules queued, the sound started, X002
+  reset and X001 run.
+- **Jobs**: 20 records at 0x06024340 {function, state (-1 running, 0 paused), level/priority}, sorted by level, run
+  by the frame interrupt (level 0x100: in sync with the frame wait); "Intjob over" when full.
+- **The frame interrupt and wait** (0x06010EDC, 0x060111C0): the pad (SGL's peripheral record; soft reset on
+  A+B+C+Start), the jobs, the transfer queue (20 transfers, 0x060238CC-0x060239BB) flushed; the wait's debug frame
+  step (X+Y+Z), the load display and pad edges.
+- **The CD loader** (0x06011B54-0x06012730): 16 read records at 0x06024400 (32 bytes: file id, to, byte offset,
+  bytes, callback, its argument, state 2 to open / 1 reading), 8 load slots at 0x060237E4 (file id, sectors left,
+  GFS handle). The queue (0x06012238) reuses a file's slot or takes the next free one (its old file closed, the file
+  opened, the CD error screen after 1,000 tries); more than 0xFFFFF bytes reads the whole file. The frame job
+  (0x06011CA0) serves GFS, finishes a read (callback, sectors off, the next record) and starts the next (999 tries,
+  "Cannot OPEN"); the CD error screen after 300 frames. The waits poll frames unless the screen is faded out
+  (0x06021971 = 0xFF).
+- **Sound requests** (0x060128E8, 0x0601293C): music ids to an 8-entry queue (dropped when playing), jingles and
+  effects to another; the pump (MUSIC_AUDIT.md) handles one entry per frame, the effects first; a group's TON and
+  SEQ load with callbacks that start the song. 0xF4 / 0xF5 rewrite the SMPC setting's bit 0x200 (SETSMEM).
+- **Decompression**: 0x06012FF8 a word LZ (16 flags a word; a command word: offset << 5 | count - 2; a flag word of
+  0 = 16 literal words), 0x060130F0 a byte LZ with a 125-word ring dictionary and a gamma-coded run length; both
+  hand-written assembly in the original (the C makes the same stores, by longs where the original does).
+- **Textures** (0x06013814-0x06013C38): 640 handles over SGL's texture table (*0x06021924), a VDP1 VRAM map of
+  0x70D blocks of 256 bytes from 0x25C0C300 (0x06028320, the owning handle), kinds per handle (kind 17 allocates
+  from the top). **Gouraud tables** (0x06013C94-0x06013E7C): 279 tables of four colours at 0x06029140 (handles
+  0xFF00 up), sent to 0x25C7F800 when changed.
+- **Fades** (0x06013EB0-0x060142A8): the colour offset moved from the last target to a new one over n frames
+  (999: keep a channel); scripts of {frames, r, g, b} rows with a repeat count; black and white mark 0x06021971.
+- **Debug output** (0x060142E8-0x06014720): text, hex and decimal prints in debug mode, a stop point, vectors, the
+  stack check (0x060F7000-0x060FF5FF marked with 0x19670704).
+- **The DSP jobs** (0x060147BC-0x060152E8, the interrupt 0x060103EC): 32 jobs at 0x06029A00 (28 bytes) for three
+  SCU DSP programs, WaveMania (17), TexMan (34) and TransMix (51), each with checked parameters ("Illegal ... Param")
+  written to DSP data RAM and a loader program (4 words at program address 0xFC) that fetches the program; chains,
+  periodic jobs (a frame task), a watchdog ("Lost DSP Int.") and the end interrupt, which needs every register kept
+  (its C saves them around the body; `KEEPR0` keeps r0 through the overflow jump).
+- **Glue**: "Unsupported Feature / Please report to Kodera" (SGL's hook), ZSYS's interrupt set.
+- **Testing** (`decomp/README.md`): captured calls of a town and a battle, planted scenarios for the loader, the sound pump, the DSP jobs, textures and fades, lockstep on four states; a damage roll a point apart in a fifth is the frozen seed's frame timing (the same C with a delay matches).
+
 ## X004, a dead model system (code, 31 Oct 2026)
 
 X004 (0x06048000, file 0x1C7, 12,464 bytes, 36 export slots, 74 functions: the 63 the disassembler finds and 11
