@@ -737,6 +737,11 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
     Karry's mark read at the opening close-up.
   - Still short of the disc's: S3's face textures carry painted shading (cheeks, the nose, the lips), ours
     flat skin with drawn features; the hair silhouettes are simpler; the sprites keep the base's head.
+- **Second pass** after comparing with Synbios and Julian from eight angles: blade spikes, a nape point over the
+  neck, faceted shells, a narrower jaw, bigger ears, painted shading, and a headband painted across the face as
+  Julian's. Mars rebuilt with them (still 97); Ian made from nothing for review (`recipes/headtest_ian_new.json`:
+  107 polygons, his P2 trimmed to Synbios P2's 97 through per-stage overrides), beside his Medion-head pack.
+  Each technique, what it copies and the values used: `docs/HEAD_STYLE.md`.
 
 ## Roster
 
