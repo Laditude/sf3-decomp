@@ -6,7 +6,7 @@ touches. Modules sharing a base are overlays: only one of them is in memory at a
 
 | Module | Role | Confidence |
 |---|---|---|
-| 1ST | Main program: SGL graphics, GFS file system, file/module loading | known |
+| 1ST | Main program: SGL graphics, GFS file system, file/module loading. Its game code (boot, jobs, frame interrupt and wait, CD loader, sound requests, decompression, texture handles, gouraud tables, fades, debug prints, the SCU DSP jobs) **is in C (1 Nov 2026, `decomp/s3/1st.c`, 152 functions)**; SGL, the gouraud library, the sound-driver library, CDC, GFS, the compiler's helpers and ZSYS stay as they are (ENGINE_NOTES "The program, 1ST") | known |
 | X001 | The boot module: 1ST runs its export at boot, which calls X002's main loop; the rest is debug starts (a debug new game, the battle modules, a sprite viewer, X022's and X026's tests, X046's combat test) picked by the button held (ENGINE_NOTES "The boot module, X001", 31 Oct 2026). SF3X puts its item stub and table in this boot-only block | known |
 | X002 | Game state, always resident: character records, force membership, friendship, items | known |
 | X003 | Text and window system (translation patches it for menu alignment) | likely |

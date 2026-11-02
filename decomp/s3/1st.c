@@ -1,0 +1,3309 @@
+/* 1ST (S3 V1.001, base 0x06004000, file 2, 124,272 bytes): the program the BIOS boots. This file is its game code,
+ * all 152 functions: the boot, the hardware set-up and the exception screens, the jobs run each frame, the frame
+ * interrupt and wait, the CD loader and its queue, the sound requests and their pump, the two decompressors, the
+ * texture handles and gouraud tables, fades, debug prints, the SCU DSP jobs and their interrupt, and the glue in front
+ * of the sound library. The libraries stay as they are (ENGINE_NOTES "The program, 1ST"): SGL (0x06004000-
+ * 0x0601015F, its assembly at 0x060153D8-0x06016F6B and 0x060170F0-0x06017277), the real-time gouraud library
+ * (0x06013224-0x060137BB), the sound-driver library (0x06017338-0x060192CB), CDC, GFS, the compiler's helpers and
+ * ZSYS. Functions too big for their slots go to the cartridge at 0x025B0000 (hybrid.py --ovl 025B0000). */
+#include "sf3.h"
+
+#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* SGL: a string at a text cell */
+#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, u32))    /* SGL: a number in hex there */
+#define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned (the compiler's helper) */
+#define s1st_19304          CALLF(0x06019304, u32, (void))         /* CDC: the interrupt flags (HIRQ) */
+
+/* the jobs run each frame: 20 records {function, state (-1 running, 0 paused), level (high byte) and priority} */
+#define JOBS                0x06024340
+#define JOBS_OPEN           MEMS8(0x06021520)       /* -1 when the table may be run */
+#define JOBS_SYNC           MEM8(0x06021521)        /* in the level-0x100 (sync) pass */
+#define JOB_FN(i)           MEM32(JOBS + (i) * 8)
+#define JOB_STATE(i)        MEMS16(JOBS + (i) * 8 + 4)
+#define JOB_LEVEL(i)        MEMS16(JOBS + (i) * 8 + 6)
+#define DEBUG_ON            MEM8(0x06023A1E)
+#define FRAMES              MEM32(0x060214CC)
+#define PAD_HOLD            MEM16(0x060214AC)
+
+ORIG(0x06013C7C) u32 s1st_text_cell(s32, s32);      /* the debug text layer's cell (x, y) */
+ORIG(0x0601293C) void s1st_sound_pump(void);           /* the sound queue sent to the sound CPU */
+
+/* every job cleared (state 0, level -1), the table opened */
+ORIG(0x06010BA8) void s1st_callbacks_reset(void)
+{
+    s32 i;
+    JOBS_OPEN = 0;
+    JOBS_SYNC = 0;
+    for (i = 0; i <= 19; i++) {
+        JOB_FN(i) = 0;
+        MEM16(JOBS + i * 8 + 4) = 0;
+        MEM16(JOBS + i * 8 + 6) = -1;
+    }
+    JOBS_OPEN = -1;
+}
+
+/* the jobs sorted by level, highest first (a bubble sort whose passes also compare the last record with the word
+ * pair after the table, as the original does) */
+ORIG(0x06010BEC) void s1st_jobs_sort(void)
+{
+    s32 n, i;
+    u32 t0, t1;
+    for (n = 19; n > 1; n--)
+        for (i = 0; i <= n; i++)
+            if (MEMS16(JOBS + i * 8 + 14) > MEMS16(JOBS + i * 8 + 6)) {
+                t0 = MEM32(JOBS + i * 8);
+                t1 = MEM32(JOBS + i * 8 + 4);
+                MEM32(JOBS + i * 8) = MEM32(JOBS + i * 8 + 8);
+                MEM32(JOBS + i * 8 + 4) = MEM32(JOBS + i * 8 + 12);
+                MEM32(JOBS + i * 8 + 8) = t0;
+                MEM32(JOBS + i * 8 + 12) = t1;
+            }
+}
+
+/* a job added (or, already there, restarted) running at a level; the table sorted. 0, or -1 when it is full ("Intjob
+ * over" on the debug layer) */
+ORIG(0x06010C64) s32 s1st_task_add(u32 fn, s32 level)
+{
+    s32 r = -1, i;
+    JOBS_OPEN = 0;
+    for (i = 0; i <= 19; i++)
+        if (JOB_FN(i) == fn) {
+            MEM16(JOBS + i * 8 + 4) = -1;
+            MEM16(JOBS + i * 8 + 6) = level;
+            r = 0;
+            break;
+        }
+    if (r == -1)
+        for (i = 0; i <= 19; i++)
+            if (!JOB_FN(i)) {
+                JOB_FN(i) = fn;
+                MEM16(JOBS + i * 8 + 4) = -1;
+                MEM16(JOBS + i * 8 + 6) = level;
+                r = 0;
+                break;
+            }
+    s1st_jobs_sort();
+    JOBS_OPEN = -1;
+    if (r < 0)
+        s1st_print_str(0x06010C58, s1st_text_cell(27, 27));
+    return r;
+}
+
+/* a job removed (level 0x7FFF); 0, or -1 when it isn't there. The table's open flag is kept as it was */
+ORIG(0x06010D14) s32 s1st_task_remove(u32 fn)
+{
+    s32 r = -1, i;
+    s8 open = JOBS_OPEN;
+    JOBS_OPEN = 0;
+    for (i = 0; i <= 19; i++)
+        if (JOB_FN(i) == fn) {
+            JOB_FN(i) = 0;
+            MEM16(JOBS + i * 8 + 4) = 0;
+            MEM16(JOBS + i * 8 + 6) = 0x7FFF;
+            r = 0;
+            break;
+        }
+    JOBS_OPEN = open;
+    return r;
+}
+
+/* a job (0: every job) paused; 0, or -1 when none matched */
+ORIG(0x06010D68) s32 s1st_task_pause(u32 fn)
+{
+    s32 r = -1, i;
+    JOBS_OPEN = 0;
+    for (i = 0; i <= 19; i++)
+        if (!fn || JOB_FN(i) == fn) {
+            MEM16(JOBS + i * 8 + 4) = 0;
+            r = 0;
+        }
+    JOBS_OPEN = -1;
+    return r;
+}
+
+/* a job (0: every job) running again */
+ORIG(0x06010DA4) s32 s1st_task_resume(u32 fn)
+{
+    s32 r = -1, i;
+    JOBS_OPEN = 0;
+    for (i = 0; i <= 19; i++)
+        if (!fn || JOB_FN(i) == fn) {
+            MEM16(JOBS + i * 8 + 4) = -1;
+            r = 0;
+        }
+    JOBS_OPEN = -1;
+    return r;
+}
+
+/* the running jobs of a level (the level byte of their priority) called in order. Level 0x100 is the sync pass:
+ * entered again while running, in debug mode it stops with "Caution!! Re-Entry SyncJob!!" and the job's address */
+ORIG(0x06010E00) void s1st_jobs_run(s32 level)
+{
+    s32 i;
+    if (level == 0x100) {
+        if (JOBS_SYNC && DEBUG_ON) {
+            s1st_print_str(0x06010DE0, s1st_text_cell(10, 12));
+            s1st_print_hex(MEM32(0x06022574), s1st_text_cell(10, 13));
+            for (;;)
+                ;
+        }
+        JOBS_SYNC = 1;
+    }
+    if (JOBS_OPEN == -1)
+        for (i = 0; i <= 19; i++)
+            if (JOB_FN(i) && (JOB_LEVEL(i) & 0xFF00) == level && JOB_STATE(i) == -1) {
+                if (level == 0x100)
+                    MEM32(0x06022574) = JOB_FN(i);
+                ((void (*)(void))JOB_FN(i))();
+            }
+    if (level == 0x100)
+        JOBS_SYNC = 0;
+}
+
+#define s1st_114E4          CALLF(0x060114E4, void, (void))        /* the pad's edges and repeat */
+ORIG(0x06013EB0) void s1st_fade_job(void);
+#define s1st_13EB0          s1st_fade_job
+ORIG(0x06013E7C) void s1st_gou_flush(void);
+#define s1st_13E7C          s1st_gou_flush
+ORIG(0x06016FB8) void s1st_dmaq_flush(void);
+#define s1st_16FB8          s1st_dmaq_flush
+#define s1st_17CA8          CALLF(0x06017CA8, void, (s32))         /* a sound channel stopped */
+ORIG(0x06014FE8) void s1st_dsp_halt(void);
+#define s1st_14FE8          s1st_dsp_halt
+
+/* the frame's interrupt work: the frame count up; the pad from SGL's first peripheral record (a digital pad or the
+ * 3D pad, whose stick gives the directions when none is pressed; its raw bytes kept at 0x06023AC1, 0x06023A90,
+ * 0x06023AC0, 0x06023B14), the second pad from port 2; the pad's edges (0x060114E4), the level-0 jobs, the texture
+ * and VDP queues, the sound every other frame; the scroll values from SGL's work area; the CD's interrupt; A+B+C+
+ * Start held after A+B+C ... a soft reset (the sound channels stopped, the game's reset function or the BIOS's) */
+ORIG(0x06010EDC) void s1st_frame_irq(void)
+{
+    u8 *p;
+    u16 pad = 0;
+    u32 sh, v;
+    u32 (*fn)(void);
+    s32 i;
+    FRAMES++;
+    MEM8(0x06023AC3) = 0;
+    p = (u8 *)MEM32(0x06004F18);
+    if (p[0] == 2 || p[0] == 22) {
+        pad = (u16)~MEM16(p + 2);
+        MEM8(0x06023AC1) = p[8];
+        MEM8(0x06023A90) = p[9];
+        MEM8(0x06023AC0) = p[10];
+        MEM8(0x06023B14) = p[11];
+        if (p[0] == 22) {
+            MEM8(0x06023AC3) = 1;
+            if (!(pad & 0xF000)) {
+                if (p[8] <= 63)
+                    pad |= 0x4000;
+                else if (p[8] > 0xC0)
+                    pad |= 0x8000;
+                if (p[9] <= 63)
+                    pad |= 0x1000;
+                else if (p[9] > 0xC0)
+                    pad |= 0x2000;
+            }
+        }
+        MEM16(0x06022578) = ~MEM16(p + 2);
+    }
+    PAD_HOLD = pad;
+    MEM16(0x060214BA) = ~MEM16(MEM32(0x06004F18) + 0x16A);
+    s1st_114E4();
+    s1st_jobs_run(0);
+    s1st_13EB0();
+    s1st_13E7C();
+    s1st_16FB8();
+    if (FRAMES & 1)
+        s1st_sound_pump();
+    sh = MEM8(0x060FFCAC);
+    MEM32(0x06023A18) = s1st_shr(MEM32(0x060FFC68), sh) + 0x1000;
+    v = MEM32(0x060FFC68);
+    MEM32(0x06023A20) = s1st_shr(v, sh) + 0x10000;
+    MEM32(0x06023A14) = (MEMS16(0x060FFC70) << 16) + s1st_shr(v, sh);
+    MEM32(0x06023AEC) = v;
+    if (s1st_19304() & 32)
+        ((void (*)(void))MEM32(0x0600026C))();
+    if (MEM32(0x0602152C) && MEM8(0x06021525)) {
+        if (PAD_HOLD == 0x0F00) {
+            if (MEM8(0x06024600) != 1) {
+                for (i = 0; i <= 7; i++)
+                    s1st_17CA8((u8)i);
+                s1st_14FE8();
+                fn = (u32 (*)(void))MEM32(0x060214C8);
+                if (!fn)
+                    ((void (*)(void))MEM32(0x0600026C))();
+                else {
+                    MEM32(0x060214C8) = 0;
+                    MEM8(0x060214D0) = 1;
+                    fn();
+                }
+            }
+        } else if (PAD_HOLD != 0x0700)
+            MEM32(0x0602152C) = 0;
+    } else if (PAD_HOLD == 0x0700)
+        MEM32(0x0602152C) = 1;
+    if (!MEM32(0x0600433C))
+        MEM32(0x0600433C) = 0x06011CA0;
+}
+
+#define s1st_05544          CALLF(0x06005544, void, (u32, u32))    /* SGL */
+#define s1st_20D14          CALLF(0x06020D14, void, (void))
+ORIG(0x06012724) void s1st_sound_lock(void);
+#define s1st_12724          s1st_sound_lock
+ORIG(0x0601706C) void s1st_clear_words(u32, s32);   /* n longs cleared */
+ORIG(0x06010758) void s1st_hw_init(void);
+#define s1st_10758          s1st_hw_init
+ORIG(0x06010844) void s1st_display_init(void);
+#define s1st_10844          s1st_display_init
+ORIG(0x06011B54) s32 s1st_cd_init(void);
+#define s1st_11B54          s1st_cd_init
+#define s1st_int_func       CALLF(0x0600D288, void, (u32))         /* SGL: the frame interrupt's function */
+ORIG(0x0601249C) s32 s1st_load_cb_file(s32, u32, u32, u32);
+ORIG(0x060124BC) s32 s1st_queue_load(s32, u32);
+ORIG(0x0601252C) s32 s1st_sound_init(void);
+#define s1st_1252C          s1st_sound_init
+ORIG(0x060124F4) s32 s1st_load_file(s32, u32);
+#define x002_reset          CALLF(0x0602A078, void, (void))        /* X002: the game state reset */
+
+/* the level-0x100 job the boot adds: SGL's scroll for 0x060214D4 from 0x06023A18 */
+ORIG(0x06010160) void s1st_10160(void)
+{
+    s1st_05544(0x060214D4, MEM32(0x06023A18));
+}
+
+/* the callback of the boot's first file (0x19E into VDP1 RAM): the job above added */
+ORIG(0x06010180) void s1st_10180(void)
+{
+    s1st_task_add(0x06010160, 0x100);
+}
+
+/* the program's main: the BSS (0x06022570-0x06029E2F) cleared, the debug byte and two flags off, 0x06021525 on;
+ * the sound set up, X002's area (to 0x060C0000) and low RAM's first 1 MB cleared, the hardware and the CD set up,
+ * the jobs cleared and the frame interrupt set (0x06010EDC); file 0x19E to VDP1 RAM (adding the scroll job when
+ * loaded), 0xB2 to VDP2 RAM, the resident modules queued (X002, X003, X005, X006, 0x1DF at 0x06078000), 0x314 loaded
+ * to low RAM, the game state reset; X001 loaded and run */
+ORIG(0x0601019C) void s1st_main(void)
+{
+    u8 *p;
+    s1st_20D14();
+    for (p = (u8 *)0x06022570; p < (u8 *)0x06029E30; p++)
+        *p = 0;
+    DEBUG_ON = 0;
+    MEM8(0x06023B15) = 0;
+    MEM8(0x06023AC2) = 0;
+    MEM8(0x06021525) = 1;
+    s1st_12724();
+    s1st_clear_words(0x0602A000, (0x060C0000 - 0x0602A000) / 4);
+    s1st_clear_words(0x00200000, 0x40000);
+    s1st_10758();
+    s1st_10844();
+    s1st_11B54();
+    s1st_callbacks_reset();
+    s1st_int_func(0x06010EDC);
+    s1st_load_cb_file(0x19E, 0x25C20000, 0x06010180, 0);
+    s1st_queue_load(0xB2, 0x25E40000);
+    s1st_1252C();
+    s1st_queue_load(0x1C5, 0x0602A000);
+    s1st_queue_load(0x1C6, 0x06036800);
+    s1st_queue_load(0x1C8, 0x0603C900);
+    s1st_queue_load(0x1C9, 0x06043D00);
+    s1st_queue_load(0x1DF, 0x06078000);
+    s1st_load_file(0x314, 0x00200000);
+    x002_reset();
+    s1st_load_file(0x1C4, 0x060F6000);
+    ((void (*)(void))0x060F6000)();
+}
+
+/* its argument */
+ORIG(0x06010328) s32 s1st_identity(s32 v)
+{
+    return v;
+}
+
+/* 0x06024332 up by 0x100 */
+ORIG(0x0601032C) void s1st_1032C(void)
+{
+    MEM16(0x06024332) += 0x100;
+}
+
+/* SCSP's 0x25F80002 read; 0x06024330 = 0x06024332 | the low byte of SCSP's 0x25F8000A */
+ORIG(0x06010340) void s1st_10340(void)
+{
+    volatile u16 t = MEM16(0x25F80002);
+    (void)t;
+    MEM16(0x06024330) = MEM16(0x06024332) | (u8)MEM16(0x25F8000A);
+}
+
+/* the SCU DSP stopped, its program filled with END (0xF0000000) and its data RAM cleared; its control word kept at
+ * 0x06022570; 0x06021518 cleared, 0x06014FE8 run, 0x06021516 cleared */
+ORIG(0x06010370) void s1st_dsp_reset(void)
+{
+    s32 i;
+    MEM32(0x25FE0080) = 0;
+    for (i = 0; i <= 0xFF; i++)
+        MEM32(0x25FE0084) = 0xF0000000;
+    for (i = 0; i <= 0xFF; i++) {
+        MEM32(0x25FE0088) = i;
+        MEM32(0x25FE008C) = 0;
+    }
+    MEM32(0x06022570) = MEM32(0x25FE0080);
+    MEM32(0x06021518) = 0;
+    s1st_14FE8();
+    MEM16(0x06021516) = 0;
+}
+
+/* 0x06021518 replaced; its old value */
+ORIG(0x060103E0) u32 s1st_103E0(u32 v)
+{
+    u32 old = MEM32(0x06021518);
+    MEM32(0x06021518) = v;
+    return old;
+}
+
+#define s1st_20B18          CALLF(0x06020B18, void, (s32, u32, s32))
+ORIG(0x06016FAC) void s1st_dmaq_reset(void);
+#define s1st_16FAC          s1st_dmaq_reset
+ORIG(0x060172DC) s32 s1st_int_set(s32, u32);   /* an interrupt's function set */
+#define BIOS_SCU_MASK       (*(void (**)(s32, s32))0x06000344)     /* the BIOS: SCU interrupt mask changed */
+#define BIOS_SET_VECTOR     (*(void (**)(s32, u32))0x06000310)     /* the BIOS: an exception's handler set */
+
+/* the SCU DSP started on a program address (unless one runs, 0x06021516: 1); "What's ?" on the debug layer while
+ * it is still busy; 0 */
+ORIG(0x060104E4) s32 s1st_dsp_start(u32 pc)
+{
+    if (MEM16(0x06021516))
+        return 1;
+    while (MEM32(0x25FE0080) & 0x08010000)
+        s1st_print_str(0x060104D8, s1st_text_cell(10, 12));
+    MEM32(0x25FE0080) = pc | 0x8000;
+    MEM16(0x06021516) = 1;
+    MEM32(0x25FE0080) = 0x10000;
+    return 0;
+}
+
+/* the exception screens: the return address in hex, the message, a stop */
+__attribute__((noreturn)) ORIG(0x0601056C) void s1st_exc_address(void)
+{
+    s1st_print_hex((u32)__builtin_return_address(0), s1st_text_cell(32, 2));
+    s1st_print_str(0x0601055C, s1st_text_cell(0, 2));
+    for (;;)
+        ;
+}
+
+__attribute__((noreturn)) ORIG(0x060105B8) void s1st_exc_dma(void)
+{
+    s1st_print_hex((u32)__builtin_return_address(0), s1st_text_cell(32, 2));
+    s1st_print_str(0x060105A4, s1st_text_cell(0, 2));
+    for (;;)
+        ;
+}
+
+__attribute__((noreturn)) ORIG(0x06010610) void s1st_exc_general(void)
+{
+    s1st_print_hex((u32)__builtin_return_address(0), s1st_text_cell(32, 2));
+    s1st_print_str(0x060105F0, s1st_text_cell(0, 2));
+    for (;;)
+        ;
+}
+
+__attribute__((noreturn)) ORIG(0x06010664) void s1st_exc_slot(void)
+{
+    s1st_print_hex((u32)__builtin_return_address(0), s1st_text_cell(32, 2));
+    s1st_print_str(0x06010648, s1st_text_cell(0, 2));
+    for (;;)
+        ;
+}
+
+__attribute__((noreturn)) ORIG(0x060106B4) void s1st_exc_matrix(void)
+{
+    s1st_print_hex((u32)__builtin_return_address(0), s1st_text_cell(32, 2));
+    s1st_print_str(0x0601069C, s1st_text_cell(0, 2));
+    for (;;)
+        ;
+}
+
+/* the slave code's hook (the word at 0x06015A70) replaced, its first value kept at 0x0602151C */
+ORIG(0x060106EC) void s1st_hook_set(u32 v)
+{
+    if (!MEM32(0x0602151C))
+        MEM32(0x0602151C) = MEM32(0x06015A70);
+    MEM32(0x06015A70) = v;
+}
+
+/* the hook's first value put back */
+ORIG(0x06010708) void s1st_hook_reset(void)
+{
+    if (MEM32(0x0602151C))
+        MEM32(0x06015A70) = MEM32(0x0602151C);
+}
+
+/* two words of the slave code set (0x06015BB4 0x179E, 0x06015BB0 0x0868) and VDP1 RAM 0x25C0BCF0-0x25C0BCFF
+ * filled with v in both halves */
+ORIG(0x06010724) void s1st_10724(u32 v)
+{
+    u32 w = v << 16 | v;
+    MEM16(0x06015BB4) = 0x179E;
+    MEM16(0x06015BB0) = 0x0868;
+    MEM32(0x25C0BCF0) = w;
+    MEM32(0x25C0BCF4) = w;
+    MEM32(0x25C0BCF8) = w;
+    MEM32(0x25C0BCFC) = w;
+}
+
+/* the hardware set up: an SGL word, 0x06020B18, the DSP reset, 0x06016FAC, the slave code's words and hook; the
+ * interrupt functions (67: 0x0601032C, 77: 0x06010340, 69: 0x060103EC), the SCU timers, the SCU interrupt mask, and
+ * the exception screens on vectors 4, 6, 9, 10 and 32 */
+ORIG(0x06010758) void s1st_hw_init(void)
+{
+    MEM32(0x0600D788) = 0x80008000;
+    s1st_20B18(1, MEM32(0x06021924), -2);
+    s1st_dsp_reset();
+    s1st_16FAC();
+    s1st_10724(0);
+    s1st_hook_reset();
+    s1st_int_set(67, 0x0601032C);
+    MEM32(0x25FE0090) = 0;
+    MEM32(0x25FE0098) = 0x101;
+    BIOS_SCU_MASK(-9, 0);
+    s1st_int_set(77, 0x06010340);
+    s1st_int_set(69, 0x060103EC);
+    BIOS_SCU_MASK((s16)0xDFDF, 0);
+    BIOS_SET_VECTOR(4, 0x06010610);
+    BIOS_SET_VECTOR(6, 0x06010664);
+    BIOS_SET_VECTOR(9, 0x0601056C);
+    BIOS_SET_VECTOR(10, 0x060105B8);
+    BIOS_SET_VECTOR(32, 0x060106B4);
+}
+
+/* SGL's display functions the set-up calls (some are entries partway into SGL's routines) */
+#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
+#define s1st_DED0           CALLF(0x0600DED0, void, (u32, s32))
+#define s1st_dma            CALLF(0x0600DEDC, void, (u32, u32, u32, s32))
+#define s1st_16ED4          CALLF(0x06016ED4, void, (u32, u32, s32))
+#define s1st_CFA8           CALLF(0x0600CFA8, void, (s32, s32, u32))
+#define s1st_DF7C           CALLF(0x0600DF7C, void, (u32))
+#define s1st_DFEC           CALLF(0x0600DFEC, void, (u32))
+#define s1st_E06C           CALLF(0x0600E06C, void, (s32))
+#define s1st_E078           CALLF(0x0600E078, void, (u32, s32))
+#define s1st_E0EC           CALLF(0x0600E0EC, void, (s32))
+#define s1st_E0FC           CALLF(0x0600E0FC, void, (u32, s32))
+#define s1st_E158           CALLF(0x0600E158, void, (s32))
+#define s1st_E16C           CALLF(0x0600E16C, void, (s32, s32))
+#define s1st_E178           CALLF(0x0600E178, void, (s32, s32))
+#define s1st_E184           CALLF(0x0600E184, void, (s32, s32))
+#define s1st_E19A           CALLF(0x0600E19A, void, (s32, s32))
+#define s1st_E274           CALLF(0x0600E274, void, (s32))
+#define s1st_E280           CALLF(0x0600E280, void, (s32))
+#define s1st_E28C           CALLF(0x0600E28C, void, (s32))
+#define s1st_E29C           CALLF(0x0600E29C, void, (s32))
+#define s1st_E2AC           CALLF(0x0600E2AC, void, (s32))
+#define s1st_E2B8           CALLF(0x0600E2B8, void, (u32, u32, u32, u32))
+#define s1st_E368           CALLF(0x0600E368, void, (u32, u32, u32, u32))
+#define s1st_E41C           CALLF(0x0600E41C, void, (u32, u32, u32, u32))
+#define s1st_E4CC           CALLF(0x0600E4CC, void, (u32, u32, u32, u32))
+#define s1st_E1C8           CALLF(0x0600E1C8, void, (u32, s32, s32))
+#define s1st_E1D0           CALLF(0x0600E1D0, void, (u32, s32, s32))
+#define s1st_E1D8           CALLF(0x0600E1D8, void, (u32, s32, s32))
+#define s1st_E1E4           CALLF(0x0600E1E4, void, (u32, s32, s32))
+#define s1st_E580           CALLF(0x0600E580, void, (s32))
+#define s1st_E590           CALLF(0x0600E590, void, (s32))
+#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))
+#define s1st_E5A8           CALLF(0x0600E5A8, void, (s32))
+#define s1st_E5BC           CALLF(0x0600E5BC, void, (s32))
+#define s1st_E5CC           CALLF(0x0600E5CC, void, (s32, s32))
+#define s1st_E5DC           CALLF(0x0600E5DC, void, (s32, s32))
+#define s1st_A2A0           CALLF(0x0600A2A0, void, (s32))
+#define s1st_E5EC           CALLF(0x0600E5EC, void, (s32, s32, s32, s32, s32, u32, u32))   /* the projection window */
+#define s1st_CCD4           CALLF(0x0600CCD4, void, (s32, s32, u32, u32))   /* the 3D window (x0, y0, x1, y1) */
+#define s1st_CB28           CALLF(0x0600CB28, void, (s32, s32))
+#define s1st_E6BC           CALLF(0x0600E6BC, void, (s32))
+#define s1st_E6E8           CALLF(0x0600E6E8, void, (void))
+ORIG(0x06013814) void s1st_tex_reset(s32);
+#define s1st_13814          s1st_tex_reset
+ORIG(0x06014260) void s1st_fade_in(u32, s32);
+
+/* the display set up through SGL: VDP2's colour RAM and VRAM cleared (DMA from a zero word at 0x060B0000), VDP1's
+ * VRAM after its first command, 0x060214F4's 34 words to colour RAM; the scroll screens' maps, character and
+ * priority settings, the line and back screens, the window (0, 8)-(0x13F, 0xE7), the debug text's colours, a fade in */
+ORIG(0x06010844) void s1st_display_init(void)
+{
+    s1st_DEC0(0x001F0000);
+    s1st_DED0(0x25E59E00, 0);
+    MEM32(0x060B0000) = 0;
+    s1st_dma(0x060B0000, 0x25F00000, 0x1000, 17);
+    s1st_dma(0x060B0000, 0x25E00000, 0x80000, 17);
+    s1st_dma(0x060B0000, 0x25C00100, 0x7FF00, 17);
+    s1st_16ED4(0x060214F4, 0x25F00000, 34);
+    MEM16(0x060FFCCE) = 0x1307;
+    s1st_CFA8(16, 2, 0);
+    s1st_DF7C(0x25E3FE00);
+    s1st_DFEC(0x25E20000);
+    s1st_E06C(0);
+    s1st_E078(0x25E20000, 97);
+    s1st_E0EC(0);
+    s1st_E0FC(0x25E20000, 97);
+    s1st_E158(2);
+    s1st_E16C(16, 0);
+    s1st_E178(16, 0);
+    s1st_E184(16, 0);
+    s1st_E19A(16, 0);
+    s1st_E274(0);
+    s1st_E280(0);
+    s1st_E28C(0);
+    s1st_E29C(0);
+    s1st_E2AC(4);
+    s1st_E2B8(0x5C000, 0x5C000, 0x5C000, 0x5C000);
+    s1st_E368(0x5A000, 0x5A000, 0x5A000, 0x5A000);
+    s1st_E41C(0x58000, 0x58000, 0x58000, 0x58000);
+    s1st_E4CC(0x58000, 0x58000, 0x58000, 0x58000);
+    s1st_E1E4(0x60000, 0, 0xC000);
+    s1st_E1C8(0x42000, 0, 0xC000);
+    s1st_E1D0(0x40000, 0, 0xC000);
+    s1st_E1D8(0x40000, 0, 0xC000);
+    s1st_E580(0x400);
+    s1st_E590(82);
+    s1st_E59C(0, 8);
+    s1st_E59C(-8, 24);
+    s1st_E5A8(2);
+    s1st_E5BC(0);
+    s1st_E5CC(0, 0xFFFC0000);
+    s1st_E5DC(0xFFFF0000, 0xFFFB0000);
+    MEM16(0x060FFDAE) = 0x3F0;
+    MEM16(0x060FFDA4) = 0x7000;
+    MEM32(0x060FFDB0) = 0x04020303;
+    MEM32(0x060FFDB4) = 0;
+    MEM32(0x060FFDB8) = 0x04010005;
+    MEM32(0x060FFDBC) = 0x10000;
+    s1st_A2A0(23);
+    s1st_13814(-1);
+    s1st_E5EC(0, 8, 0x13F, 0xE7, 0x1000, 0xA0, 120);
+    s1st_CCD4(0, 8, 0x13F, 0xE7);
+    s1st_CB28(5, 12);
+    s1st_CB28(1, 12);
+    s1st_E6BC(2);
+    MEM32(0x0601621C) = 0;
+    s1st_DEC0(31);
+    MEM16(0x0602194C) = 0;
+    MEM16(0x0602194E) = 0;
+    MEM16(0x06021950) = 0;
+    MEM16(0x06021952) = 0;
+    MEM16(0x06021954) = 0;
+    MEM16(0x06021956) = 0;
+    s1st_fade_in(31, 1);
+    MEM8(0x06023B15) = 0;
+    s1st_E6E8();
+}
+
+#define s1st_09D0C          CALLF(0x06009D0C, void, (s32, s32))    /* SGL */
+#define s1st_E722           CALLF(0x0600E722, void, (void))        /* SGL: the frame's synch */
+#define s1st_slave_func     CALLF(0x0600E86C, void, (u32, s32))    /* SGL: a function run on the slave CPU */
+#define s1st_11564          CALLF(0x06011564, void, (void))
+#define PAD_RAW             MEM16(0x06022578)       /* the pad as read, every button */
+#define LOAD_SHOW           MEM8(0x06023AC2)        /* the debug load display on */
+#define PAUSED              MEM8(0x06023B15)        /* the debug frame-step pause */
+
+/* the slave CPU's start: its status register cleared but for the interrupt mask */
+ORIG(0x06011188) void s1st_slave_sr(void)
+{
+    u32 sr;
+    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    sr &= 0xF0;
+    __asm__ volatile("ldc %0,sr" : : "r"(sr));
+}
+
+/* SGL's work byte 0x060FFC13 */
+ORIG(0x06011198) void s1st_11198(u8 v)
+{
+    MEM8(0x060FFC13) = v;
+}
+
+/* nothing (the frame wait's delay) */
+ORIG(0x060111A4) void s1st_nothing(void)
+{
+}
+
+/* the SCSP's two status words shown in hex at a debug cell (the first only read) */
+static inline __attribute__((always_inline)) void s1st_show_scsp(u32 cell)
+{
+    volatile u16 t = MEM16(0x25F80002);
+    (void)t;
+    s1st_print_hex((u16)(MEM16(0x06024332) | (u8)MEM16(0x25F8000A)), cell);
+}
+
+/* n frames waited. Each: in debug mode X+Y+Z pauses (0x06023B15) and while paused the frame waits for a button (X,
+ * Y, Z released first): Start goes on, L / R turn the load display (0x06023AC2) on / off; without debug mode L+R
+ * held calls SGL 0x06009D0C(3, 0); the level-0x100 jobs; with the load display the SCSP's words and the master's
+ * and slave's times ("M:", "s:", "M+S:", "V:", "D:"); the slave CPU waited for; SGL's frame synch; the slave's next
+ * pass started (0x06011188), its counter kept at 0x06021530; 0x06011564; both pads' edges (0x060214B0, 0x060214BE) */
+ORIG(0x060111C0) void s1st_frame_wait(s32 n)
+{
+    s32 i, k;
+    u16 p;
+    for (i = 0; i < n; i++) {
+        if (DEBUG_ON) {
+            if (PAUSED) {
+                MEM8(0x06021970) = 1;
+                while (PAD_RAW & 0x70)
+                    ;
+                while (!MEMS16(0x06022578))
+                    ;
+                if (PAD_RAW & 0x800)
+                    PAUSED = 0;
+                if (PAD_RAW & 0x08) {
+                    LOAD_SHOW = 1;
+                    s1st_09D0C(3, 5);
+                }
+                if (PAD_RAW & 0x80) {
+                    LOAD_SHOW = 0;
+                    s1st_09D0C(3, 0);
+                }
+            } else if ((PAD_RAW & 0x70) == 0x70)
+                PAUSED = 1;
+        }
+        MEM8(0x06021970) = 0;
+        if (!DEBUG_ON && PAD_HOLD == 0x88)
+            s1st_09D0C(3, 0);
+        s1st_jobs_run(0x100);
+        if (LOAD_SHOW) {
+            s1st_show_scsp(s1st_text_cell(0, 1));
+            s1st_print_str(0x060111A8, s1st_text_cell(3, 1));
+            s1st_print_hex((MEM32(0x0601583C | 0x20000000) - MEM32(0x06021530)) >> 7, 0x25E58280);
+            s1st_print_str(0x060111AC, 0x25E58286);
+        }
+        while (MEM32(0x260FFC44) != MEM32(0x260FFC48))
+            for (k = 0; k <= 15; k++)
+                s1st_nothing();
+        if (LOAD_SHOW) {
+            s1st_show_scsp(s1st_text_cell(0, 2));
+            s1st_print_str(0x060111B0, s1st_text_cell(1, 2));
+        }
+        MEM16(0x060243E4) = MEM16(0x060FFC74);
+        MEM16(0x060243E0) = MEM16(0x060FFC76);
+        MEM16(0x060243E2) = MEM16(0x060FFCA4);
+        MEM16(0x060FFC88) = MEM16(0x06010152);
+        s1st_E722();
+        s1st_11198(1);
+        s1st_slave_func(0x06011188, 0);
+        MEM32(0x06021530) = MEM32(0x0601583C | 0x20000000);
+        if (LOAD_SHOW) {
+            s1st_print_hex(MEM16(0x06024330), s1st_text_cell(0, 3));
+            s1st_print_str(0x060111B8, s1st_text_cell(3, 3));
+            s1st_print_hex(MEM16(0x06023B20), s1st_text_cell(0, 4));
+            s1st_print_str(0x060111BC, s1st_text_cell(3, 4));
+        }
+        MEM16(0x06024332) = 0;
+        s1st_11564();
+        p = PAD_HOLD;
+        MEM16(0x060214B0) = (MEM16(0x06021534) ^ p) & p;
+        MEM16(0x06021534) = p;
+        p = MEM16(0x060214BA);
+        MEM16(0x060214BE) = (MEM16(0x06021536) ^ p) & p;
+        MEM16(0x06021536) = p;
+    }
+}
+
+#define PAD_PRESS           MEM16(0x060214AE)       /* the pad: pressed this frame, with repeat */
+#define PAD_LAST            MEM16(0x060214B2)       /* the held word last frame */
+#define PAD_DIR             MEM16(0x060214B4)       /* the pressed word with one direction kept */
+#define PAD_AXIS            MEM16(0x060214B6)       /* the axis that direction came from (0xC000 left/right,
+                                                       0x3000 up/down) */
+#define PAD_REPEAT          MEMS16(0x060214B8)      /* frames to the next repeat */
+#define s1st_17AF8          CALLF(0x06017AF8, void, (void))
+ORIG(0x060150CC) void s1st_task_off(void);
+#define s1st_C90C           CALLF(0x0600C90C, void, (void))        /* SGL */
+
+/* the pad's press word from the interrupt: a new set of buttons at once (repeat -1), none (repeat 20); the held word
+ * kept; the second pad's words copied */
+ORIG(0x060114E4) void s1st_pad_press(void)
+{
+    u16 p = PAD_HOLD;
+    s16 t;
+    if (!p) {
+        MEM16(0x060214B8) = 20;
+        PAD_PRESS = p;
+    } else if (p == PAD_LAST) {
+        t = PAD_REPEAT;
+        if (t > 0)
+            MEM16(0x060214B8) = t - 1;
+    } else {
+        MEM16(0x060214B8) = -1;
+        PAD_PRESS = p;
+    }
+    PAD_LAST = PAD_HOLD;
+    MEM16(0x060214BC) = MEM16(0x060214BE);
+    MEM16(0x060214C2) = MEM16(0x060214BE);
+    MEM16(0x060214C0) = MEM16(0x060214BA);
+}
+
+/* nothing */
+ORIG(0x06011560) void s1st_11560(void)
+{
+}
+
+/* the pad's repeat after the frame: the press word is the held one when the count runs out (then 6 frames to the
+ * next, 20 after a fresh press), else nothing; one direction kept of two pressed (the axis not pressed before), the
+ * first axis of three, none of four */
+ORIG(0x06011564) void s1st_pad_repeat(void)
+{
+    s16 t = PAD_REPEAT;
+    u16 press, v, keep = 0;
+    s32 n;
+    if (t > 0)
+        PAD_PRESS = 0;
+    else {
+        PAD_PRESS = PAD_HOLD;
+        MEM16(0x060214B8) = t ? 20 : 6;
+    }
+    press = PAD_PRESS;
+    if (!press) {
+        PAD_DIR = 0;
+        return;
+    }
+    n = (press & 0x1000) ? 1 : 0;
+    if (press & 0x2000)
+        n++;
+    if (press & 0x4000)
+        n++;
+    if (press & 0x8000)
+        n++;
+    PAD_DIR = press;
+    switch (n) {
+    case 0:
+        PAD_AXIS = 0xC000;
+        return;
+    case 1:
+        PAD_AXIS = PAD_PRESS & 0xF000;
+        return;
+    case 2:
+        v = PAD_DIR;
+        if (!(PAD_AXIS & v))
+            PAD_AXIS = 0xC000;
+        PAD_DIR = ~PAD_AXIS & v;
+        return;
+    case 3:
+        v = PAD_AXIS;
+        if (v & 0xC000)
+            keep = 0xC000;
+        if (v & 0x3000)
+            keep = 0x3000;
+        PAD_AXIS = ~keep & PAD_PRESS;
+        PAD_DIR = ~keep & PAD_DIR;
+        return;
+    }
+    PAD_AXIS = 0xC000;
+    PAD_DIR = press & 0x0FFF;
+}
+
+/* a restart: the jobs cleared, the SCU's interrupts masked, interrupt 69's function cleared, the sound system and
+ * the jobs off, the DSP stopped, VDP1's VRAM cleared, SGL's 0x0600C90C; the DSP waited for; the boot entry run */
+ORIG(0x06011684) void s1st_restart(void)
+{
+    volatile u32 t;
+    s1st_callbacks_reset();
+    BIOS_SCU_MASK(-1, 32);
+    s1st_int_set(69, 0);
+    s1st_17AF8();
+    s1st_task_off();
+    MEM32(0x25FE0080) = 0;
+    MEM32(0x060B0000) = 0;
+    s1st_dma(0x060B0000, 0x25C80000, 0x3C000, 17);
+    s1st_C90C();
+    do
+        t = MEM32(0x25FE0080);
+    while (t & 0x08010000);
+    ((void (*)(void))0x06004000)();
+}
+
+/* VDP1's frame-buffer word 0x25CBC408 0xFB00 for a frame, then 0xFB01 */
+ORIG(0x06011718) void s1st_11718(void)
+{
+    MEM16(0x25CBC408) = 0xFB00;
+    s1st_frame_wait(1);
+    MEM16(0x25CBC408) = 0xFB01;
+}
+
+ORIG(0x060142E8) void s1st_debug_print(u32, s32, s32);   /* (text, x, y); only in debug mode */
+#define FB_PAGE             MEM16(0x25CBC408)       /* VDP1's frame buffer page word: 0xFB00 or 0xFB01 */
+#define FBC_OFF0            MEM32(0x06021538)       /* the copy: its first part's offset, buffer, size */
+#define FBC_BUF0            MEM32(0x06021540)
+#define FBC_SIZE0           MEM32(0x0602257C)
+#define FBC_OFF1            MEM32(0x0602153C)       /* its second part's */
+#define FBC_BUF1            MEM32(0x06021544)
+#define FBC_SIZE1           MEM32(0x06022580)
+#define FBC_LEFT            MEMS32(0x06022584)      /* parts still to copy */
+#define FBC_DIR             MEM32(0x06022588)       /* 0: into the frame buffer, else out of it */
+
+/* size bytes between a buffer and VDP1's frame buffer (from 0x25C80280 + offset: rows of 0x180 bytes, 0x400
+ * apart), in words: into the frame buffer, or out of it when to_ram; 0 */
+ORIG(0x06011740) s32 s1st_fb_copy(s32 off, u32 *buf, s32 size, s32 to_ram)
+{
+    u32 *fb = (u32 *)(off + 0x25C80280);
+    s32 col = off - ((off / 6) >> 6) * 0x180;
+    u32 i, n;
+    if (!to_ram) {
+        if (col) {
+            n = (u32)(0x180 - col) >> 2;
+            for (i = 0; i < n; i++)
+                *fb++ = *buf++;
+            size = size - 0x180 + col;
+            fb = (u32 *)((u32)fb + 0x280);
+        }
+        for (; size > 0x17F; size -= 0x180, fb = (u32 *)((u32)fb + 0x280))
+            for (i = 0; i <= 95; i++)
+                *fb++ = *buf++;
+        if (size)
+            for (i = 0, n = size / 4; i < n; i++)
+                *fb++ = *buf++;
+    } else {
+        if (col) {
+            n = (u32)(0x180 - col) >> 2;
+            for (i = 0; i < n; i++)
+                *buf++ = *fb++;
+            size = size - 0x180 + col;
+            fb = (u32 *)((u32)fb + 0x280);
+        }
+        for (; size > 0x17F; size -= 0x180, fb = (u32 *)((u32)fb + 0x280))
+            for (i = 0; i <= 95; i++)
+                *buf++ = *fb++;
+        if (size)
+            for (i = 0, n = size / 4; i < n; i++)
+                *buf++ = *fb++;
+    }
+    return 0;
+}
+
+/* a copy between a buffer and the frame buffer (offset + size up to 0x30000; -1 past it) done over the frames: the
+ * part below 0x18000 while page 0xFB00 shows, the rest while 0xFB01 shows (the job 0x060119B8), waited for 30 frames
+ * at most; 0, or -1 when it didn't finish */
+ORIG(0x06011878) s32 s1st_fb_copy_start(s32 off, u32 buf, s32 size, u32 dir)
+{
+    s32 frames = 0, r = 0, first;
+    if (off + size > 0x30000)
+        return -1;
+    if (off > 0x17FFF) {
+        FBC_SIZE0 = 0;
+        FBC_OFF1 = off - 0x18000;
+        FBC_BUF1 = buf;
+        FBC_SIZE1 = size;
+        MEM32(0x06022584) = 1;
+    } else if (off + size <= 0x18000) {
+        FBC_SIZE1 = 0;
+        FBC_OFF0 = off;
+        FBC_BUF0 = buf;
+        FBC_SIZE0 = size;
+        MEM32(0x06022584) = 1;
+    } else {
+        FBC_OFF0 = off;
+        FBC_BUF0 = buf;
+        first = 0x18000 - off;
+        FBC_SIZE0 = first;
+        FBC_OFF1 = 0;
+        FBC_BUF1 = buf + first;
+        FBC_SIZE1 = size - first;
+        MEM32(0x06022584) = 2;
+    }
+    FBC_DIR = dir;
+    s1st_task_add(0x060119B8, 120);
+    while (FBC_LEFT > 0) {
+        s1st_frame_wait(1);
+        if (++frames > 30) {
+            r = -1;
+            break;
+        }
+    }
+    s1st_task_remove(0x060119B8);
+    return r;
+}
+
+/* the copy's job: the part for the page showing copied ("PageChanged fb00!" / "fb01!" when the page changed during
+ * it, "FBCOPY PID ERROR" for neither page), that part marked done; the job removed when none is left */
+ORIG(0x060119B8) void s1st_fb_copy_job(void)
+{
+    s32 r;
+    if (FB_PAGE == 0xFB00) {
+        if (!FBC_SIZE0)
+            goto end;
+        r = s1st_fb_copy(FBC_OFF0, (u32 *)FBC_BUF0, FBC_SIZE0, FBC_DIR);
+        if (FB_PAGE != 0xFB00) {
+            s1st_debug_print(0x0601197C, 10, 7);
+            goto end;
+        }
+        if (!r) {
+            FBC_SIZE0 = 0;
+            MEM32(0x06022584) = FBC_LEFT - 1;
+        }
+    } else if (FB_PAGE == 0xFB01) {
+        if (!FBC_SIZE1)
+            goto end;
+        r = s1st_fb_copy(FBC_OFF1, (u32 *)FBC_BUF1, FBC_SIZE1, FBC_DIR);
+        if (FB_PAGE != 0xFB01) {
+            s1st_debug_print(0x06011990, 10, 8);
+            goto end;
+        }
+        if (!r) {
+            FBC_SIZE1 = 0;
+            MEM32(0x06022584) = FBC_LEFT - 1;
+        }
+    } else
+        s1st_debug_print(0x060119A4, 10, 10);
+end:
+    if (FBC_LEFT <= 0)
+        s1st_task_remove(0x060119B8);
+}
+
+#define gfs_open            CALLF(0x06019BE8, s32, (s32))          /* GFS: a file opened by id, its handle */
+#define gfs_close           CALLF(0x06019C98, void, (s32))         /* GFS: a file closed */
+#define gfs_init            CALLF(0x06019828, s32, (s32, u32, u32))   /* GFS: the file system set up */
+#define gfs_1A344           CALLF(0x0601A344, void, (s32))         /* GFS: a file's reading stopped */
+#define BIOS_RESET          (*(void (**)(void))0x0600026C)          /* the BIOS: back to the system menu */
+
+/* a file opened by its id: GFS's handle */
+ORIG(0x06011AA8) s32 s1st_11AA8(s32 id)
+{
+    return gfs_open(id);
+}
+
+/* the CD error screen: the debug text layer cleared, "CD READ ERROR!" and "PLEASE CHECK CD AND PICKUP LENS.", the
+ * layer shown; 0x06021550 set */
+ORIG(0x06011AF0) void s1st_cd_error(void)
+{
+    MEM8(0x06021550) = 1;
+    s1st_clear_words(0x25E58000, 0x800);
+    s1st_print_str(0x06011ABC, s1st_text_cell(2, 2));
+    s1st_print_str(0x06011ACC, s1st_text_cell(2, 4));
+    s1st_09D0C(3, 5);
+}
+
+/* the loader set up: its queues and the 16 read records cleared, the 8 load slots emptied, GFS set up (9 open files,
+ * the directory at 0x06024620, 0x514 entries) until it succeeds (error -23: back to the BIOS's menu); 0 */
+ORIG(0x06011B54) s32 s1st_cd_init(void)
+{
+    s32 i;
+    MEM32(0x06021548) = 1;
+    MEM32(0x060237DC) = 0;
+    MEM32(0x060237D8) = 0;
+    MEM32(0x06024604) = 0;
+    MEM32(0x06028310) = 0;
+    for (i = 0; i <= 15; i++)
+        MEM32(0x06024400 + i * 32 + 24) = 0;
+    MEM32(0x060237D4) = 0;
+    for (i = 0; i <= 7; i++) {
+        MEM32(0x060237E4 + i * 12 + 8) = 0;
+        MEM32(0x060237E4 + i * 12) = 0;
+        MEM32(0x060237E4 + i * 12 + 4) = 0;
+    }
+    MEM32(0x06024610) = 0;
+    MEM32(0x06024614) = 0x514;
+    MEM32(0x06024618) = 0x06024620;
+    do {
+        MEM32(0x060243F0) = gfs_init(9, 0x0602258C, 0x06024610);
+        if ((s32)MEM32(0x060243F0) == -23)
+            BIOS_RESET();
+    } while ((s32)MEM32(0x060243F0) < 0);
+    MEM8(0x06024600) = 0;
+    MEM32(0x0602154C) = 0;
+    MEM32(0x06021548) = 0;
+    return 0;
+}
+
+/* the file being read (0x060237D8) stopped and closed */
+ORIG(0x06011C28) void s1st_cd_close(void)
+{
+    if (MEM32(0x060237D8)) {
+        gfs_1A344(MEM32(0x060237D8));
+        gfs_close(MEM32(0x060237D8));
+        MEM32(0x060237D8) = 0;
+        MEM32(0x060237DC) = 0;
+    }
+}
+
+#define gfs_1A51C           CALLF(0x0601A51C, void, (s32 *))       /* GFS: the reading served (one out) */
+#define gfs_1B2D0           CALLF(0x0601B2D0, void, (s32 *, s32 *, s32 *))   /* GFS: three figures; the third 0 stops the loader */
+#define gfs_1A3B0           CALLF(0x0601A3B0, void, (s32, s32 *, s32 *))     /* GFS: a file's read state (status, bytes) */
+#define gfs_1A188           CALLF(0x0601A188, s32, (s32, s32, u32, s32))     /* GFS: a file's read started (sectors, to, bytes) */
+#define s1st_E884           CALLF(0x0600E884, void, (s32, u32))    /* a number as eight full-width digit codes */
+#define s1st_to_bcd         CALLF(0x0600E8B0, u32, (s32))          /* a number as 8 BCD digits */
+#define LOAD_BUSY           MEM32(0x06021548)      /* the loader's records being changed: its job skips the frame */
+#define LOAD_STOP           MEM32(0x0602154C)      /* the loader stopped (GFS's third figure 0) until a read starts */
+#define LOAD_ERRSHOWN       MEM8(0x06021550)       /* the CD error screen shown */
+#define LOAD_FRAMES         MEM32(0x06021554)      /* frames the current read has taken: over 300, the CD error */
+#define LOAD_FILE           MEM32(0x060237D8)      /* GFS's handle of the file being read */
+#define LOAD_SLOT           MEM32(0x06023844)      /* the load slot being read */
+#define LOAD_INDEX          MEM32(0x06028310)      /* the read record being served (0-15) */
+#define LOAD_REC(i)         (0x06024400 + (i) * 32)   /* read record: +0 file id, +4 to, +12 bytes, +16 callback, +20 its
+                                                   * argument, +24 state (2 to open, 1 reading) */
+#define LOAD_SLOTS(i)       (0x060237E4 + (i) * 12)   /* load slot: +0 file id, +4 sectors left, +8 GFS handle */
+
+/* the loader's frame job: GFS served; the current record's read checked (done: its callback, the slot's sectors
+ * taken off, the next record; the CD error after 300 frames) and the next record's file read started (999 tries,
+ * then the CD error and "Cannot OPEN") */
+ORIG(0x06011CA0) void s1st_load_job(void)
+{
+    s32 out[3], stat, bytes, i;
+    u32 rec, cell;
+    if (LOAD_BUSY || MEM8(0x06024600) || LOAD_STOP)
+        return;
+    LOAD_BUSY = 1;
+    gfs_1A51C(&out[0]);
+    gfs_1B2D0(&out[1], &out[2], &stat);
+    if (stat == 0)
+        LOAD_STOP = 1;
+    rec = LOAD_REC(LOAD_INDEX);
+    if (MEM32(rec + 24) == 1) {
+        gfs_1A3B0(LOAD_FILE, &stat, &bytes);
+        if (DEBUG_ON && stat < 0) {
+            s1st_print_str(0x06011C60, s1st_text_cell(23, 1));
+            s1st_print_hex(stat, s1st_text_cell(32, 1));
+            s1st_print_hex(MEM32(0x060237D4), s1st_text_cell(32, 2));
+            s1st_print_hex(LOAD_FILE, s1st_text_cell(32, 3));
+        }
+        if (stat == 0 || bytes >= (s32)MEM32(rec + 12)) {
+            if (DEBUG_ON)
+                s1st_print_str(0x06011C6C, s1st_text_cell(1, 27));
+            if (MEM32(rec + 16))
+                ((void (*)(u32))MEM32(rec + 16))(MEM32(rec + 20));
+            MEM32(rec + 24) = 0;
+            MEM32(LOAD_SLOT + 4) -= (bytes + 0x7FF) / 0x800;
+            if ((s32)++LOAD_INDEX > 15)
+                LOAD_INDEX = 0;
+            if (LOAD_ERRSHOWN && !DEBUG_ON) {
+                s1st_09D0C(3, 0);
+                LOAD_ERRSHOWN = 0;
+            }
+        }
+        if ((s32)++LOAD_FRAMES > 300) {
+            s1st_cd_error();
+            LOAD_FRAMES = 0;
+        }
+    }
+    rec = LOAD_REC(LOAD_INDEX);
+    if (MEM32(rec + 24) == 2) {
+        if (DEBUG_ON) {
+            s1st_E884(MEM32(rec + 4), s1st_text_cell(16, 27));
+            cell = s1st_text_cell(7, 27);
+            s1st_print_hex(s1st_to_bcd(MEM32(rec)), cell);
+            s1st_print_str(0x06011C88, s1st_text_cell(1, 27));
+        }
+        for (i = 0; i <= 7; i++)
+            if (MEM32(LOAD_SLOTS(i)) == MEM32(rec)) {
+                LOAD_SLOT = LOAD_SLOTS(i);
+                LOAD_FILE = MEM32(LOAD_SLOTS(i) + 8);
+                break;
+            }
+        for (i = 0; ; ) {
+            s32 n = MEM32(rec + 12);
+            if (gfs_1A188(LOAD_FILE, (n + 0x7FF) / 0x800, MEM32(rec + 4), n) >= 0)
+                break;
+            if (++i > 998)
+                break;
+        }
+        if (i == 999) {
+            s1st_cd_error();
+            s1st_debug_print(0x06011C94, 26, 1);
+        }
+        MEM32(rec + 24) = 1;
+        LOAD_STOP = 0;
+        LOAD_FRAMES = 0;
+    }
+    LOAD_BUSY = 0;
+}
+
+/* the loader emptied: the records dropped, the open load slots' files closed and the slots emptied */
+ORIG(0x06011F7C) void s1st_load_flush(void)
+{
+    s16 i;
+    LOAD_BUSY = 1;
+    MEM32(0x06024604) = 0;
+    LOAD_INDEX = 0;
+    for (i = 0; i <= 15; i++)
+        MEM32(LOAD_REC(i) + 24) = 0;
+    for (i = 0; i <= 7; i++) {
+        u32 s = LOAD_SLOTS(i);
+        if (MEM32(s + 8) && MEM32(s + 4)) {
+            gfs_close(MEM32(s + 8));
+            MEM32(s + 4) = 0;
+            MEM32(s + 8) = 0;
+            MEM32(s) = 0;
+        }
+    }
+    LOAD_STOP = 0;
+    LOAD_BUSY = 0;
+}
+
+#define gfs_1A6C4           CALLF(0x0601A6C4, void, (s32, s32))    /* GFS: a file setting (32 at open) */
+#define gfs_1A5F4           CALLF(0x0601A5F4, void, (s32, s32))    /* GFS: a file setting (3 at open) */
+#define gfs_19E84           CALLF(0x06019E84, void, (s32, s32 *, s32 *, s32 *))   /* GFS: a file's sector size, sectors, last bytes */
+#define gfs_19CD0           CALLF(0x06019CD0, void, (s32, s32, s32))   /* GFS: a file sought (sector, 0) */
+#define gfs_1A294           CALLF(0x0601A294, void, (s32, s32))    /* GFS: a file's reading length (sectors) */
+#define snd_17380           CALLF(0x06017380, void, (void *))      /* sound: the 68K driver and area map handed over */
+#define snd_175F8           CALLF(0x060175F8, void, (s32))
+#define snd_1755C           CALLF(0x0601755C, void, (u32, s32, s32, s32))
+#define snd_177E0           CALLF(0x060177E0, void, (s32, s32))    /* sound: a tone bank registered */
+#define snd_17754           CALLF(0x06017754, void, (s32))
+#define snd_18824           CALLF(0x06018824, void, (s32, s32))
+#define snd_188F8           CALLF(0x060188F8, void, (s32, s32))
+#define snd_176C8           CALLF(0x060176C8, void, (s32))
+#define snd_slot_volume     CALLF(0x06017E4C, void, (s32, s32, s32))   /* sound: a slot's volume (slot, volume, fade) */
+#define SND_LOCK            MEM32(0x060238C4)      /* the request queues locked: the pump skips them */
+
+/* one file's reads dropped: its queued records and, when open, its load slot's file stopped and closed; 0 */
+ORIG(0x06012020) s32 s1st_load_drop(s32 id)
+{
+    s16 i;
+    LOAD_BUSY = 1;
+    for (i = 0; i <= 15; i++)
+        if (MEM32(LOAD_REC(i)) == (u32)id)
+            MEM32(LOAD_REC(i) + 24) = 0;
+    for (i = 0; i <= 7; i++) {
+        u32 s = LOAD_SLOTS(i);
+        s32 h = MEM32(s + 8);
+        if (MEM32(s) == (u32)id && h && MEM32(s + 4)) {
+            gfs_1A344(h);
+            gfs_close(h);
+            MEM32(s + 4) = 0;
+            MEM32(s + 8) = 0;
+            MEM32(s) = 0;
+        }
+    }
+    LOAD_STOP = 0;
+    LOAD_BUSY = 0;
+    return 0;
+}
+
+/* the records still queued or reading */
+ORIG(0x060121D8) s32 s1st_load_count(void)
+{
+    s32 n = 0, i;
+    for (i = 0; i <= 15; i++)
+        if (MEM32(LOAD_REC(i) + 24))
+            n++;
+    return n;
+}
+
+/* until the load queue is empty (frames waited unless 0x06021971 is 0xFF; a 600-frame mark is taken again, nothing
+ * else done); 0 */
+ORIG(0x060120D8) s32 s1st_load_wait(void)
+{
+    u32 start = FRAMES, now;
+    for (;;) {
+        s32 n = 0, i;
+        for (i = 0; i <= 15; i++)
+            if (MEM32(LOAD_REC(i) + 24))
+                n++;
+        if (!n)
+            return 0;
+        if (MEM8(0x06021971) != 0xFF)
+            s1st_frame_wait(1);
+        now = FRAMES;
+        if (now - start > 599)
+            start = now;
+    }
+}
+
+/* until record i is done (as s1st_load_wait); -1 for a record past 15, else 0 */
+ORIG(0x06012144) s32 s1st_load_wait_one(u32 i)
+{
+    u32 start = FRAMES, now;
+    if (i > 15)
+        return -1;
+    for (;;) {
+        if (!MEM32(LOAD_REC(i) + 24))
+            return 0;
+        if (MEM8(0x06021971) != 0xFF)
+            s1st_frame_wait(1);
+        now = FRAMES;
+        if (now - start > 599)
+            start = now;
+    }
+}
+
+/* record i's state (0 for a record past 15) */
+ORIG(0x060121B8) s32 s1st_load_state(u32 i)
+{
+    if (i > 15)
+        return 0;
+    return MEM32(LOAD_REC(i) + 24);
+}
+
+/* the state of the first record queued or reading for a file, else 0 */
+ORIG(0x060121F8) s32 s1st_file_busy(s32 id)
+{
+    s32 i, k = -1;
+    for (i = 0; i <= 15; i++)
+        if (MEM32(LOAD_REC(i) + 24) && MEM32(LOAD_REC(i)) == (u32)id) {
+            k = i;
+            break;
+        }
+    if (k == -1)
+        return 0;
+    return MEM32(LOAD_REC(k) + 24);
+}
+
+/* a read queued: (file id, to, byte offset, bytes, callback, its argument). Waits for a free record and a free load
+ * slot (running the loader job when jobs run in sync, else frames); the file's slot, or a new one (the next with no
+ * sectors left, its old file closed, the file opened - the CD error after 1,000 tries - with GFS's settings 32 and 3);
+ * bytes over 0xFFFFF read the whole file (its size from GFS); with no address or an empty slot the file is sought to
+ * the offset and, with bytes, its reading length set; with an address the record goes ahead and the loader job runs.
+ * The record's index, or 99 without an address (the record dropped) */
+ORIG(0x06012238) s32 s1st_load_cb(s32 id, u32 to, s32 offset, s32 bytes, u32 cb, u32 arg)
+{
+    s32 ssize, nsct, last, n, i, k;
+    s32 h = 0;
+    u32 slot = 0, rec;
+    for (;;) {
+        for (n = 0, i = 0; i <= 15; i++)
+            if (MEM32(LOAD_REC(i) + 24))
+                n++;
+        if (n != 16)
+            break;
+        if (JOBS_SYNC)
+            s1st_load_job();
+        else
+            s1st_frame_wait(1);
+    }
+    for (;;) {
+        for (n = 0, i = 0; i <= 7; i++)
+            if (MEM32(LOAD_SLOTS(i) + 4))
+                n++;
+        if (n != 8)
+            break;
+        if (JOBS_SYNC)
+            s1st_load_job();
+        else
+            s1st_frame_wait(1);
+    }
+    for (k = 0; k <= 7; k++)
+        if (MEM32(LOAD_SLOTS(k)) == (u32)id) {
+            slot = LOAD_SLOTS(k);
+            h = MEM32(slot + 8);
+            break;
+        }
+    LOAD_BUSY = 1;
+    rec = LOAD_REC(MEM32(0x06024604));
+    MEM32(rec) = id;
+    MEM32(rec + 4) = to;
+    MEM32(rec + 12) = bytes;
+    MEM32(rec + 24) = 2;
+    MEM32(rec + 16) = cb;
+    MEM32(rec + 20) = arg;
+    MEM32(rec + 8) = offset;
+    if (k == 8) {
+        do {
+            MEM32(0x060237D4) = (MEM32(0x060237D4) + 1) & 7;
+            slot = LOAD_SLOTS(MEM32(0x060237D4));
+        } while (MEM32(slot + 4));
+        h = MEM32(slot + 8);
+        if (h) {
+            gfs_1A344(h);
+            gfs_close(h);
+        }
+        for (i = 0; !(h = gfs_open(MEM32(rec))); )
+            if (i++ == 999)
+                s1st_cd_error();
+        MEM32(slot + 8) = h;
+        MEM32(slot) = MEM32(rec);
+        MEM32(slot + 4) = 0;
+        gfs_1A6C4(h, 32);
+        gfs_1A5F4(h, 3);
+    }
+    if ((s32)MEM32(rec + 12) > 0xFFFFF) {
+        gfs_19E84(h, &ssize, &nsct, &last);
+        MEM32(rec + 12) = (nsct - 1) * ssize + last;
+    } else
+        nsct = ((s32)MEM32(rec + 12) + 0x7FF) / 0x800;
+    if (!MEM32(rec + 4) || !MEM32(slot + 4)) {
+        gfs_19CD0(h, (s32)MEM32(rec + 8) / 0x800, 0);
+        if (MEM32(rec + 12)) {
+            gfs_1A294(h, nsct);
+            MEM32(slot + 4) = nsct;
+        }
+    }
+    if (MEM32(rec + 4)) {
+        k = MEM32(0x06024604);
+        MEM32(0x06024604) = k + 1;
+        if (k + 1 > 15)
+            MEM32(0x06024604) = 0;
+        LOAD_STOP = 0;
+    } else {
+        k = 99;
+        MEM32(rec + 24) = 0;
+    }
+    LOAD_BUSY = 0;
+    if (MEM32(rec + 4))
+        s1st_load_job();
+    return k;
+}
+
+/* a whole file queued with a callback (id, to, callback, its argument) */
+ORIG(0x0601249C) s32 s1st_load_cb_file(s32 id, u32 to, u32 cb, u32 arg)
+{
+    return s1st_load_cb(id, to, 0, 0x01000000, cb, arg);
+}
+
+/* a whole file queued (id, to) */
+ORIG(0x060124BC) s32 s1st_queue_load(s32 id, u32 to)
+{
+    return s1st_load_cb(id, to, 0, 0x01000000, 0, 0);
+}
+
+/* part of a file queued (id, to, byte offset, bytes) */
+ORIG(0x060124DC) s32 s1st_load_part(s32 id, u32 to, s32 offset, s32 bytes)
+{
+    return s1st_load_cb(id, to, offset, bytes, 0, 0);
+}
+
+/* a whole file loaded now (queued and waited for); 16 */
+ORIG(0x060124F4) s32 s1st_load_file(s32 id, u32 to)
+{
+    s1st_queue_load(id, to);
+    s1st_load_wait();
+    return 16;
+}
+
+/* part of a file loaded now; 16 */
+ORIG(0x06012510) s32 s1st_load_at(s32 id, u32 to, s32 offset, s32 bytes)
+{
+    s1st_load_part(id, to, offset, bytes);
+    s1st_load_wait();
+    return 16;
+}
+
+/* the sound system started: SOUND.ENV (0x1B4) loaded to 0x060A0000 and its driver and area map handed over, eight
+ * settings from 0x060A8000, SOUND.TON (0x1B5) to tone bank 0 and SOUND.DAT (0x1B3) to 0x25A4E040, tone banks 0-1
+ * registered, slots 2-7 at volume 127; the request queues emptied, no group or tone loaded, every slot's current id
+ * -1, the next song started at once (mode 1), the SMPC setting's bit 0x100 copied to 0x06029D84's flag byte (0x80),
+ * the overlay mode off, the queues unlocked; 0 */
+ORIG(0x0601252C) s32 s1st_sound_init(void)
+{
+    struct { u32 drv; u16 drv_size; u32 map; u16 map_size; } env;
+    s32 i;
+    s1st_load_file(0x1B4, 0x060A0000);
+    env.drv = 0x060A0000;
+    env.drv_size = 0x7E00;
+    env.map = 0x060A7E00;
+    env.map_size = 0x200;
+    snd_17380(&env);
+    snd_175F8(0);
+    snd_1755C(0x060A8000, 4, 0, 0);
+    snd_1755C(0x060A8004, 4, 0, 1);
+    snd_1755C(0x060A8008, 4, 0, 2);
+    snd_1755C(0x060A800C, 4, 1, 0);
+    snd_1755C(0x060A8010, 4, 1, 1);
+    snd_1755C(0x060A8014, 4, 1, 2);
+    snd_1755C(0x060A8018, 4, 1, 3);
+    snd_1755C(0x060A801C, 4, 2, 0);
+    s1st_queue_load(0x1B5, 0x25A0B000);
+    s1st_load_file(0x1B3, 0x25A4E040);
+    snd_177E0(0, 0);
+    snd_177E0(1, 0);
+    snd_17754(0);
+    snd_18824(7, 7);
+    snd_188F8(0, 0);
+    snd_176C8(15);
+    for (i = 2; i <= 7; i++)
+        snd_slot_volume((u8)i, 127, 0);
+    MEM32(0x0602831C) = -1;
+    MEM32(0x06028314) = -1;
+    MEM32(0x0602387C) = 0;
+    MEM32(0x06023878) = 0;
+    MEM32(0x06023874) = 0;
+    MEM32(0x06023870) = 0;
+    MEM32(0x060238C0) = 1;
+    for (i = 0; i <= 7; i++)
+        MEM32(0x06023850 + i * 4) = -1;
+    MEM32(0x06028318) = 0;
+    MEM32(0x060238C8) = 0;
+    if (MEM32(MEM32(0x06004F10) + 16) & 0x100)
+        MEM8(MEM32(0x06029D84) + 3) = 0x80;
+    MEM32(0x06021910) = 0;
+    SND_LOCK = 0;
+    MEM32(0x06021914) = 1;
+    return 0;
+}
+
+/* the sound request queues locked (the pump skips them) */
+ORIG(0x06012724) void s1st_sound_lock(void)
+{
+    SND_LOCK = 1;
+}
+
+#define snd_start           CALLF(0x06017BA8, void, (s32, s32, s32, s32))   /* sound: a song started (slot, SEQ bank, song, priority) */
+#define snd_stop            CALLF(0x06017CA8, void, (s32))         /* sound: a slot stopped */
+#define snd_hold            CALLF(0x06017D34, void, (s32))         /* sound: a slot held (the music, while a jingle plays) */
+#define snd_release         CALLF(0x06017DC0, void, (s32))         /* sound: a held slot let go */
+#define snd_17A48           CALLF(0x06017A48, void, (void))        /* sound: reset (with 0x06017AF8) */
+#define snd_17AF8           CALLF(0x06017AF8, void, (void))
+#define snd_189C0           CALLF(0x060189C0, void, (void *, s32)) /* sound: a slot's state (u16 flags & 0xFF00, a byte) */
+#define cdc_1B6C0           CALLF(0x0601B6C0, void, (void *))      /* CDC: CD audio played (from, to, mode) */
+#define SND_JINGLE          MEM32(0x06028318)      /* frames left of the jingle: at 5 slot 1 stopped, at 1 the music let go */
+#define SND_JWATCH          MEM32(0x060238C8)      /* the jingle's slot watched: when it ends early the timer drops to 3 */
+#define SND_CUR(s)          MEM32(0x06023850 + (s) * 4)   /* a slot's current id (-1: none) */
+#define SND_MODE            MEM32(0x060238C0)      /* how the next song starts: 1 at once, 2 faded in */
+#define SND_SONG_MODE       MEM32(0x06023848)      /* SND_MODE when the current song was asked for */
+#define SND_VOLUME          MEM32(0x0602384C)      /* the current song's volume (from 0x0602182C) */
+#define SND_OVERLAY         MEM32(0x06021910)      /* songs on slot 1 over the held music (0xF6 / 0xF7) */
+#define SND_SAVED           MEM32(0x0602190C)      /* the id 0xFA saved and 0xF9 plays */
+#define SND_GROUP           MEM32(0x0602831C)      /* the group whose SEQ is loaded (bank 3) */
+#define SND_TONE            MEM32(0x06028314)      /* the TON loaded (tone bank 2) */
+#define SND_MR              MEM32(0x06023870)      /* the music queue (0x06023880, 8): read */
+#define SND_MW              MEM32(0x06023874)      /*  and write */
+#define SND_ER              MEM32(0x06023878)      /* the effect queue (0x060238A0, 8): read */
+#define SND_EW              MEM32(0x0602387C)      /*  and write */
+#define SND_MQ(i)           MEM32(0x06023880 + (i) * 4)
+#define SND_EQ(i)           MEM32(0x060238A0 + (i) * 4)
+#define SND_GROUPS          0x06021558             /* per group {SEQ file id, TON index (99: none)} */
+#define SND_TONS            0x06021650             /* TON file ids */
+#define SND_IDMAP           0x06021680             /* s16: per group (-1 ends) its {id, song} pairs (-1 ends) */
+#define SND_VOLS            0x0602182C             /* s8 per music id: its volume */
+#define SND_EFSLOT          0x06021674             /* s8 per effect id (0x200 up): its slot; 8 and up rotate 5-7 */
+#define SMPC_IREG(i)        MEM8(0x20100001 + (i) * 2)
+#define SMPC_COMREG         MEM8(0x2010001F)
+#define SMPC_SF             MEM8(0x20100063)
+/* SMPC SETSMEM (0x17): SGL's copy of the saved setting (0x06004F10's +16), its bit 0x200 changed by OP, written back */
+#define SMPC_SETSMEM(OP)                                                                                            \
+    do {                                                                                                            \
+        u32 smem;                                                                                                   \
+        while (SMPC_SF & 1)                                                                                         \
+            ;                                                                                                       \
+        SMPC_SF = 1;                                                                                                \
+        smem = MEM32(0x06004F10);                                                                                   \
+        SMPC_IREG(0) = MEM32(smem + 16) >> 24;                                                                      \
+        SMPC_IREG(1) = MEM32(smem + 16) >> 16;                                                                      \
+        SMPC_IREG(2) = (MEM32(smem + 16) OP) >> 8;                                                                  \
+        SMPC_IREG(3) = MEM32(smem + 16) OP;                                                                         \
+        SMPC_COMREG = 0x17;                                                                                         \
+        while (SMPC_SF & 1)                                                                                         \
+            ;                                                                                                       \
+    } while (0)
+
+/* until the music queue is empty */
+ORIG(0x06012730) void s1st_sound_flush(void)
+{
+    while (SND_MR != SND_MW)
+        s1st_frame_wait(1);
+}
+
+/* frames waited for the jingle to end: at most 300, after 30 any held button ends the wait */
+ORIG(0x0601276C) void s1st_sound_wait(void)
+{
+    s32 i = 0;
+    do {
+        s1st_frame_wait(1);
+        if (!SND_JINGLE)
+            return;
+        if (i > 30 && PAD_HOLD)
+            return;
+    } while (++i <= 299);
+}
+
+/* (nothing calls it) CD audio: track t played whole, repeated (mode 15) when rep, after the music queue and the loads
+ * are done; 0 */
+ORIG(0x060127B0) s32 s1st_cd_track(s32 t, s32 rep)
+{
+    struct pos { s32 type; u8 track, index; };
+    struct { struct pos from, to; u8 mode; } ply;
+    s1st_sound_flush();
+    s1st_load_wait();
+    ply.from.type = 2;
+    ply.from.track = t;
+    ply.from.index = 0;
+    ply.to.type = 2;
+    ply.to.track = t;
+    ply.to.index = 0;
+    ply.mode = rep ? 15 : 0;
+    cdc_1B6C0(&ply);
+    return 0;
+}
+
+/* a group's SEQ loaded (its callback; arg = SEQ bank << 16 | song): the song started on slot 0, faded in from volume
+ * 1 when it was asked for in mode 2; held again while a jingle plays */
+ORIG(0x06012814) void s1st_song_start(s32 arg)
+{
+    if (SND_SONG_MODE == 2) {
+        snd_slot_volume(0, 1, 0);
+        snd_start(0, (u8)(arg / 0x10000), (u8)arg, 3);
+        snd_slot_volume(0, (u8)SND_VOLUME, 1);
+    } else {
+        snd_start(0, (u8)(arg / 0x10000), (u8)arg, 3);
+        snd_slot_volume(0, (u8)SND_VOLUME, 0);
+    }
+    if (SND_JINGLE)
+        snd_hold(0);
+}
+
+/* a group's TON loaded (its callback): tone bank 2 registered */
+ORIG(0x060128B4) void s1st_tone_loaded(void)
+{
+    snd_177E0(2, 0);
+}
+
+/* the current music id saved (for 0xF9) */
+ORIG(0x060128C8) void s1st_sound_save(void)
+{
+    SND_SAVED = SND_CUR(0);
+}
+
+/* (nothing calls it) the saved music id set */
+ORIG(0x060128DC) void s1st_sound_set_saved(s32 id)
+{
+    SND_SAVED = id;
+}
+
+/* a sound command queued: up to 0xFF on the music queue (dropped when it is the current music), the rest (jingles
+ * 0x100-0x1FF, effects 0x200 up) on the effect queue; the queues locked meanwhile */
+ORIG(0x060128E8) void s1st_sound(s32 id)
+{
+    u32 w, q, i;
+    SND_LOCK = 1;
+    if (id > 0xFF) {
+        w = 0x0602387C;
+        q = 0x060238A0;
+    } else {
+        if ((u32)id == SND_CUR(0))
+            goto out;
+        w = 0x06023874;
+        q = 0x06023880;
+    }
+    i = MEM32(w);
+    MEM32(q + i * 4) = id;
+    MEM32(w) = (i + 1) & 7;
+out:
+    SND_LOCK = 0;
+}
+
+/* the sound pump (unless the queues are locked): the jingle timer first (an early end of the jingle drops it to 3;
+ * at 5 slot 1 stopped, at 1 the music let go, slot 1 and the overlay mode cleared), then one effect-queue entry
+ * (jingle: the music held, slot 1 at 105, 0x1C2 frames; effect: on its slot, priority 2 on slot 2, else 1), else one
+ * music-queue entry: 0 stop slots 0-1, 0xF0 fade out, 0xF1 fade the next song in, 0xF2/0xF3 volume to 3/4 / back,
+ * 0xF4/0xF5 the SMPC setting's bit 0x200 cleared/set (and 0x06029D84's flag byte), 0xF6 overlay on (the music at
+ * volume 1), 0xF7 overlay off (slot 1 faded, the music back in 30 frames; not in overlay: as 0xF9), 0xF8 nothing,
+ * 0xF9 the saved id played, 0xFA the current id saved, 0xFB/0xFC/0xFD/0xFE slots 2/3/4-7/1 stopped, 0xFF reset; any
+ * other id is music: its song found in group 0 or the loaded group, else any group, else resident song 0; in
+ * overlay mode it plays on slot 1 when its group is resident or loaded (else overlay mode ends); otherwise on slot
+ * 0: the group's TON and SEQ loaded first when they differ (their callbacks start it), else started now */
+ORIG(0x0601293C) void s1st_sound_pump(void)
+{
+    struct { u16 flags; u8 b; } st;
+    s32 n, id, slot, group, song, bank, tone, i;
+    s16 *p;
+    if (SND_LOCK)
+        return;
+    SND_LOCK = 1;
+    if (SND_JINGLE) {
+        n = 0;
+        if (SND_JWATCH && (s32)SND_JINGLE <= 0x1A3) {
+            snd_189C0(&st, 1);
+            if (st.flags == 0) {
+                SND_JINGLE = 3;
+                SND_JWATCH = 0;
+            }
+        }
+        if (SND_JINGLE == 5) {
+            snd_stop(1);
+            n++;
+        }
+        if (SND_JINGLE == 1) {
+            if (SND_CUR(0) != (u32)-1) {
+                snd_release(0);
+                n++;
+            }
+            SND_CUR(1) = -1;
+            SND_JINGLE = 0;
+            SND_OVERLAY = 0;
+        } else
+            SND_JINGLE--;
+        if (n)
+            goto out;
+    }
+    if (SND_EW != SND_ER) {
+        id = SND_EQ(SND_ER);
+        if (id <= 0x1FF) {
+            snd_hold(0);
+            snd_slot_volume(1, 105, 0);
+            snd_start(1, 1, (u8)SND_EQ(SND_ER), 2);
+            SND_JINGLE = 0x1C2;
+            SND_JWATCH = 1;
+            SND_CUR(1) = SND_EQ(SND_ER);
+        } else {
+            slot = MEMS8(SND_EFSLOT + id);
+            if (slot > 7) {
+                slot = MEM32(0x06021918);
+                MEM32(0x06021918) = slot + 1;
+                if (slot + 1 == 8)
+                    MEM32(0x06021918) = 5;
+            }
+            song = SND_EQ(SND_ER) - 0x200;
+            if (slot == 2)
+                snd_start((u8)slot, 0, (u8)song, 2);
+            else
+                snd_start((u8)slot, 0, (u8)song, 1);
+            SND_CUR(slot) = SND_EQ(SND_ER);
+        }
+        SND_ER = (SND_ER + 1) & 7;
+        goto out;
+    }
+    if (SND_MW == SND_MR)
+        goto out;
+    id = SND_MQ(SND_MR);
+    switch (id) {
+    case 0x00:
+        for (i = 0; i <= 1; i++) {
+            snd_stop((u8)i);
+            SND_CUR(i) = -1;
+        }
+        break;
+    case 0xF0:
+        snd_slot_volume(0, 0, 1);
+        SND_CUR(0) = -1;
+        break;
+    case 0xF1:
+        SND_MODE = 2;
+        break;
+    case 0xF2:
+        snd_slot_volume(0, (s32)SND_VOLUME * 3 / 4 & 0xFF, 1);
+        break;
+    case 0xF3:
+        snd_slot_volume(0, (u8)SND_VOLUME, 1);
+        break;
+    case 0xF4:
+        MEM8(MEM32(0x06029D84) + 3) = 0;
+        SMPC_SETSMEM(& ~0x200);
+        break;
+    case 0xF5:
+        MEM8(MEM32(0x06029D84) + 3) = 0x80;
+        SMPC_SETSMEM(| 0x200);
+        break;
+    case 0xF6:
+        if (!SND_OVERLAY) {
+            snd_slot_volume(0, 1, 0);
+            SND_OVERLAY = 1;
+        }
+        break;
+    case 0xF7:
+        if (SND_OVERLAY == 1) {
+            snd_slot_volume(1, 0, 1);
+            SND_JINGLE = 30;
+            SND_JWATCH = 0;
+            break;
+        }
+        id = SND_SAVED;
+        goto music;
+    case 0xF8:
+        break;
+    case 0xF9:
+        id = SND_SAVED;
+        goto music;
+    case 0xFA:
+        SND_SAVED = SND_CUR(0);
+        break;
+    case 0xFB:
+        snd_stop(2);
+        break;
+    case 0xFC:
+        snd_stop(3);
+        break;
+    case 0xFD:
+        snd_stop(4);
+        snd_stop(5);
+        snd_stop(6);
+        snd_stop(7);
+        break;
+    case 0xFE:
+        snd_stop(1);
+        break;
+    case 0xFF:
+        snd_17A48();
+        snd_17AF8();
+        SND_ER = 0;
+        SND_EW = 0;
+        SND_MR = 0;
+        SND_MW = 0;
+        for (i = 0; i <= 7; i++)
+            SND_CUR(i) = -1;
+        break;
+    default:
+    music:
+        /* group 0 and the loaded group first */
+        group = 999;
+        song = 0;
+        p = (s16 *)SND_IDMAP;
+        for (;;) {
+            s32 g = *p++;
+            if (g == -1)
+                break;
+            if (g == 0 || g == (s32)SND_GROUP) {
+                for (; *p != -1; p += 2)
+                    if (*p == id) {
+                        song = p[1];
+                        group = g;
+                        goto found;
+                    }
+                p++;
+            } else if (*p++ != -1)
+                while (*p++ != -1)
+                    ;
+        }
+    found:
+        if (group == 999) {
+            /* then any group, else resident song 0 */
+            group = 0;
+            song = 0;
+            p = (s16 *)SND_IDMAP;
+            for (;;) {
+                s32 g = *p++;
+                if (g == -1)
+                    break;
+                for (; *p != -1; p += 2)
+                    if (*p == id) {
+                        group = g;
+                        song = p[1];
+                        goto found2;
+                    }
+                p++;
+            }
+        }
+    found2:
+        bank = group ? 3 : 2;
+        if (SND_OVERLAY) {
+            if (group && SND_GROUP != (u32)group) {
+                SND_OVERLAY = 0;
+            } else {
+                if (SND_CUR(1) == (u32)id)
+                    break;
+                snd_slot_volume(1, (u8)MEMS8(SND_VOLS + id), 0);
+                snd_start(1, (u8)bank, (u8)song, 2);
+                SND_CUR(1) = id;
+                break;
+            }
+        }
+        if (SND_CUR(0) == (u32)id)
+            break;
+        SND_SONG_MODE = SND_MODE;
+        SND_VOLUME = MEMS8(SND_VOLS + id);
+        SND_MODE = 1;
+        tone = MEM32(SND_GROUPS + group * 8 + 4);
+        if (SND_TONE != (u32)tone && tone != 99) {
+            snd_stop(0);
+            s1st_load_cb_file(MEM32(SND_TONS + tone * 4), 0x25A70800, 0x060128B4, 0);
+            SND_TONE = tone;
+        }
+        if (group && SND_GROUP != (u32)group) {
+            snd_stop(0);
+            s1st_load_cb_file(MEM32(SND_GROUPS + group * 8), 0x25A6A800, 0x06012814, bank << 16 | song);
+            SND_GROUP = group;
+        } else
+            s1st_song_start(bank << 16 | song);
+        SND_CUR(0) = id;
+        break;
+    }
+    SND_MR = (SND_MR + 1) & 7;
+out:
+    SND_LOCK = 0;
+}
+
+/* the word LZ decompressor (hand-written assembly in the original): flag words give 16 flags from the top (0: a
+ * literal word, 1: a command word: offset in words << 5 | count - 2, copied from the output behind; 0 ends). A flag
+ * word of 0 means 16 literal words, which the original copies by longs where both pointers allow it (the same
+ * stores here, for VRAM). 0 */
+ORIG(0x06012FF8) s32 s1st_decompress(u32 src, u32 dst)
+{
+    const u16 *s = (const u16 *)src;
+    volatile u16 *d = (volatile u16 *)dst;
+    u32 flags = 0x80000000;
+    for (;;) {
+        u32 bit = flags >> 31;
+        u16 w;
+        s32 n, off;
+        flags <<= 1;
+        w = *s++;
+        if (!bit) {
+            *d++ = w;
+            continue;
+        }
+        if (flags) {
+            if (!w)
+                return 0;
+            off = w >> 5;
+            n = (w & 31) + 2;
+            do {
+                *d = d[-off];
+                d++;
+            } while (--n);
+            continue;
+        }
+        while (!w) {
+            if (!((u32)s & 2) && !((u32)d & 2)) {
+                for (n = 0; n < 8; n++)
+                    ((volatile u32 *)d)[n] = ((const u32 *)s)[n];
+            } else if ((u32)s & 2 && (u32)d & 2) {
+                d[0] = s[0];
+                for (n = 0; n < 7; n++)
+                    ((volatile u32 *)(d + 1))[n] = ((const u32 *)(s + 1))[n];
+                d[15] = s[15];
+            } else
+                for (n = 0; n < 16; n++)
+                    d[n] = s[n];
+            s += 16;
+            d += 16;
+            w = *s++;
+        }
+        flags = (u32)w << 16 | 0x8000;
+    }
+}
+
+/* the next bit of s1st_decompress2's bit stream (16-bit words, a 0x8000 marker under the bits left) */
+static inline __attribute__((always_inline)) u32 dc2_bit(u32 *bits, const u16 **bp)
+{
+    u32 b = *bits >> 31;
+    *bits <<= 1;
+    if (b && !*bits) {
+        *bits = (u32)*(*bp)++ << 16 | 0x8000;
+        b = *bits >> 31;
+        *bits <<= 1;
+    }
+    return b;
+}
+
+/* the byte LZ decompressor (hand-written assembly in the original): a u32 at the source gives where the bit stream
+ * starts (after the byte stream; a first odd byte holds 8 bits). Per item a byte: 0x80 up, with the next byte a new
+ * word (kept in a ring of 125 entries), else entry n (125-127: 0, 0x8000, 0x7FFF); then a bit: 0 one word, 1 a
+ * count (gamma: k = 1 + the 1 bits before a 0, then k bits under a 1) of it, stored by longs where aligned. Ends when
+ * the byte stream does */
+ORIG(0x060130F0) void s1st_decompress2(u32 src, u32 dst)
+{
+    u16 dict[128];
+    const u8 *p = (const u8 *)src + 4;
+    const u8 *end = (const u8 *)(src + ((u32)MEM16(src) << 16 | MEM16(src + 2)));
+    volatile u16 *d = (volatile u16 *)dst;
+    const u16 *bp;
+    u16 *ring = dict;
+    u32 bits;
+    s32 b, k, n;
+    u16 v;
+    if ((u32)end & 1) {
+        bits = (u32)*end << 24 | 0x00800000;
+        bp = (const u16 *)(end + 1);
+    } else {
+        bits = 0x80000000;
+        bp = (const u16 *)end;
+    }
+    dict[125] = 0;
+    dict[126] = 0x8000;
+    dict[127] = 0x7FFF;
+    for (;;) {
+        b = *(const s8 *)p++;
+        if (b < 0) {
+            v = (u16)((u32)b << 8 | *p++);
+            *ring = v;
+            if (ring == &dict[124])
+                ring = dict;
+            else
+                ring++;
+        } else
+            v = dict[b];
+        if (!dc2_bit(&bits, &bp)) {
+            *d++ = v;
+        } else {
+            k = 1;
+            while (dc2_bit(&bits, &bp))
+                k++;
+            n = 1;
+            while (k--)
+                n = n * 2 + dc2_bit(&bits, &bp);
+            if ((u32)d & 2) {
+                *d++ = v;
+                n--;
+            }
+            if (n >= 2) {
+                u32 vv = (u32)v << 16 | v;
+                if (n & 2) {
+                    *(volatile u32 *)d = vv;
+                    d += 2;
+                }
+                for (k = n >> 2; k; k--) {
+                    ((volatile u32 *)d)[0] = vv;
+                    ((volatile u32 *)d)[1] = vv;
+                    d += 4;
+                }
+            }
+            if (n & 1)
+                *d++ = v;
+        }
+        if (p >= end)
+            return;
+    }
+}
+
+#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* SGL: a 16-bit random number */
+#define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b (the compiler's helper) */
+#define s1st_dma_copy       CALLF(0x06016E04, void, (u32, u32, s32))   /* (to, from, bytes) */
+#define s1st_dma_fill       CALLF(0x06016DFC, void, (u32, u32, s32))   /* (to, the address of a fill word, bytes) */
+ORIG(0x0601700C) s32 s1st_vdp_queue(u32, u32, u32);
+#define s1st_print_number   CALLF(0x0600CB34, void, (s32, u32))    /* SGL: a fixed-point number at a text cell */
+#define s1st_E950           CALLF(0x0600E950, u32, (s32))          /* SGL: an angle converted for printing */
+#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL: cosine of an angle (16.16) */
+#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL: sine */
+#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* SGL: 16.16 product */
+#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* SGL: integer square root */
+#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))
+#define s1st_color_mode     CALLF(0x0600E938, void, (u32))         /* SGL: colour offset use (the fade's mode) */
+#define s1st_color_offset   CALLF(0x0600E940, void, (s32, s32, s32))   /* SGL: colour offset (r, g, b) */
+#define TEX_TABLE           MEM32(0x06021924)      /* SGL's texture table: per handle {width, height, CG address / 8,
+                                                    * width / 8 << 8 | height}, 640 handles */
+#define TEX_KIND            MEM32(0x0602191C)      /* s8 per handle: its kind (-1: free) */
+#define TEX_CG              MEM32(0x06021920)      /* u16 per handle: its CG address / 8 */
+#define TEX_MAP(i)          MEMS16(0x06028320 + (i) * 2)   /* per 256 bytes of VDP1 VRAM from 0x25C0C300 (0x70D):
+                                                            * the handle owning them, -1 free */
+#define GOU_TABLE           0x06029140             /* 279 gouraud tables of 4 colours (handles 0xFF00 up), sent to VDP1
+                                                    * VRAM 0x25C7F800; a first colour 0 is free */
+#define GOU_DIRTY           MEM32(0x06021928)
+#define FADE_START(i)       MEMS16(0x0602192C + (i) * 2)   /* the colour offset (r, g, b) the fade goes from */
+#define FADE_TARGET(i)      MEMS16(0x06021932 + (i) * 2)   /*  to */
+#define FADE_CUR(i)         MEMS16(0x06021938 + (i) * 2)   /*  and is at */
+#define FADE_STEP           MEM16(0x0602193E)      /* frames done */
+#define FADE_LEN            MEM16(0x06021940)      /* frames in all (0: no fade) */
+#define FADE_SEQ            MEM32(0x06021944)      /* a fade script: {frames, r, g, b} rows (999: as before), -1 then
+                                                    * a repeat count ends it */
+#define FADE_POS            MEMS16(0x06021948)     /* its halfword index */
+#define FADE_LOOPS          MEMS16(0x0602194A)     /* repeats left (-1: not counted yet) */
+#define FADE_MODE           MEM32(0x06023B18)      /* the colour offset use passed to SGL */
+#define FADE_DONE           MEM8(0x06021971)       /* 1 after a fade to black or white, 0xFF once it is there */
+#define DIV_DVSR            MEM32(0xFFFFFF00)      /* the SH-2 divider: divisor, */
+#define DIV_DVDNT           MEM32(0xFFFFFF04)      /*  32-bit dividend (starts it), */
+#define DIV_DVDNTL          MEM32(0xFFFFFF14)      /*  quotient */
+
+/* a random number from 0 to n - 1 (0 for n under 1): SGL's random >> 4, modulo n */
+ORIG(0x060137BC) s32 s1st_random(s32 n)
+{
+    s32 v, r;
+    if (n <= 0)
+        return 0;
+    do {
+        v = s1st_rand16() >> 4;
+        r = v - s1st_div(v, n) * n;
+    } while (r == n);
+    return r;
+}
+
+/* (nothing calls it) n (n + 1) / 2 */
+ORIG(0x060137FC) s32 s1st_triangle(s32 n)
+{
+    return n * (n + 1) / 2;
+}
+
+ORIG(0x060139F8) s32 s1st_tex_free(u32 h);
+
+/* the texture handles: kind -1 sets them all up (the VRAM map free, every handle 8 x 8 at CG 0 with no kind or
+ * offset); any other kind: its handles freed */
+ORIG(0x06013814) void s1st_tex_reset(s32 kind)
+{
+    s32 i;
+    u16 *t;
+    if (kind == -1) {
+        for (i = 0; i <= 0x70C; i++)
+            TEX_MAP(i) = -1;
+        t = (u16 *)TEX_TABLE;
+        for (i = 0; i <= 0x27F; i++) {
+            t[0] = 8;
+            t[1] = 8;
+            t[2] = 0;
+            t[3] = 0x808;
+            t += 4;
+            MEM8(TEX_KIND + i) = 0xFF;
+            MEM16(TEX_CG + i * 2) = 0;
+        }
+        return;
+    }
+    for (i = 0; i <= 0x27F; i++)
+        if (MEMS8(TEX_KIND + i) == kind)
+            s1st_tex_free(i);
+}
+
+/* VDP1 VRAM for handle h (bytes): kind 17 just under the free space at the top (whatever is there when there is
+ * none), else the first free run from the bottom; marked as h's. Its offset from 0x25C0C300, or -1 */
+ORIG(0x060138C4) s32 s1st_tex_alloc(s32 h, s32 bytes, s32 kind)
+{
+    s32 n, i, j, start;
+    if (h > 0x27F)
+        return -1;
+    n = (bytes + 0xFF) / 0x100;
+    if (kind == 17) {
+        start = 0;
+        for (i = 0x70C; i >= 0; i--) {
+            if (TEX_MAP(i) != -1)
+                break;
+            start = i;
+        }
+        n += start;
+        if (n > 0x70C)
+            return -1;
+        for (i = start; i < n; i++)
+            TEX_MAP(i) = h;
+        return start << 8;
+    }
+    for (i = 0; ; i++) {
+        if (i > 0x70C)
+            return -1;
+        if (TEX_MAP(i) != -1)
+            continue;
+        start = i;
+        if (n <= 0)
+            return start << 8;
+        for (;;) {
+            if (TEX_MAP(i) != -1)
+                break;
+            i++;
+            if (i - start >= n) {
+                for (j = start; j < i; j++)
+                    TEX_MAP(j) = h;
+                return start << 8;
+            }
+        }
+    }
+}
+
+/* handle h's VRAM blocks freed: -1 when it had any, else 0 (-1 for a handle past 639) */
+ORIG(0x060139A8) s32 s1st_tex_unmark(s32 h)
+{
+    s32 i, n = 0;
+    if (h > 0x27F)
+        return -1;
+    for (i = 0; i <= 0x70C; i++)
+        if (TEX_MAP(i) == h) {
+            TEX_MAP(i) = -1;
+            n++;
+        }
+    return n ? -1 : 0;
+}
+
+/* a texture handle freed (its VRAM, its entry back to 8 x 8 at 0, no kind); "TexNoError FreeTex" past 639 */
+ORIG(0x060139F8) s32 s1st_tex_free(u32 h)
+{
+    u16 *t = (u16 *)(TEX_TABLE + h * 8);
+    if (h > 0x27F) {
+        s1st_debug_print(0x060139E4, 10, 8);
+        return -1;
+    }
+    s1st_tex_unmark(h);
+    t[0] = 8;
+    t[1] = 8;
+    t[2] = 0;
+    t[3] = 0x808;
+    MEM8(TEX_KIND + h) = 0xFF;
+    MEM16(TEX_CG + h * 2) = 0;
+    return 0;
+}
+
+/* texture handle i set to w x h pixels of (w h 4 >> shift) bytes: its VRAM kept when the size is the same, else
+ * freed and allocated (kind); its entry filled; the data copied from src (-1: zeroes; 0: none). Its VRAM address,
+ * or 0 */
+ORIG(0x06013A80) u32 s1st_tex_set(s32 i, s32 w, s32 h, s32 shift, u32 src, s32 kind)
+{
+    u16 *t = (u16 *)(TEX_TABLE + i * 8);
+    s32 bytes = s1st_shr(w * h << 2, shift);
+    s32 off, cg;
+    u32 vram, zero;
+    if (i > 0x27F || w <= 0 || h <= 0)
+        return 0;
+    if (t[2] && t[0] == w && t[1] == h)
+        off = MEM16(TEX_CG + i * 2) * 8 - 0xC300;
+    else {
+        if (t[2])
+            s1st_tex_free(i);
+        off = s1st_tex_alloc(i, bytes, kind);
+    }
+    if (off == -1)
+        return 0;
+    cg = (off + 0xC300) / 8;
+    MEM16(TEX_CG + i * 2) = cg;
+    t[0] = w;
+    t[1] = h;
+    t[2] = cg;
+    t[3] = (w / 8) << 8 | h;
+    vram = off + 0x25C0C300;
+    if (src) {
+        if (src == (u32)-1) {
+            zero = 0;
+            s1st_dma_fill(vram, (u32)&zero, bytes);
+        } else
+            s1st_dma_copy(vram, src, bytes);
+    }
+    MEM8(TEX_KIND + i) = kind;
+    return vram;
+}
+
+/* handle i's VRAM address */
+ORIG(0x06013BEC) u32 s1st_tex_addr(s32 i)
+{
+    return 0x25C00000 + MEM16(TEX_CG + i * 2) * 8;
+}
+
+/* where the free space at the top of the texture VRAM starts */
+ORIG(0x06013C0C) u32 s1st_tex_top(void)
+{
+    s32 i, k = 0x70C;
+    for (i = 0x70C; i >= 0; i--) {
+        if (TEX_MAP(i) != -1)
+            break;
+        k = i;
+    }
+    return 0x25C0C300 + (k << 8);
+}
+
+/* the first unused texture handle (640 when none is) */
+ORIG(0x06013C38) s32 s1st_handle_alloc(void)
+{
+    s32 i;
+    for (i = 0; i <= 0x27F; i++)
+        if (s1st_tex_addr(i) == 0x25C00000)
+            return i;
+    return 0x280;
+}
+
+/* the debug text layer's cell (x, y) */
+ORIG(0x06013C7C) u32 s1st_text_cell(s32 x, s32 y)
+{
+    return 0x25E58000 + y * 128 + x * 2;
+}
+
+/* every gouraud table free */
+ORIG(0x06013C94) void s1st_gou_clear(void)
+{
+    s32 i;
+    for (i = 0; i <= 0x45B; i++)
+        MEM16(GOU_TABLE + i * 2) = 0;
+}
+
+/* the first free gouraud table's handle (0xFF16 when none is) */
+ORIG(0x06013CB0) s32 s1st_gou_find(void)
+{
+    s32 i;
+    for (i = 0; i <= 0x457; i += 4)
+        if (!MEM16(GOU_TABLE + i * 2))
+            break;
+    return i / 4 + 0xFF00;
+}
+
+/* gouraud table h's four colours set (bit 15 on), to be sent; h */
+ORIG(0x06013CE4) s32 s1st_gou_set(s32 h, u32 a, u32 b, u32 c, u32 d)
+{
+    u32 i = (h - 0xFF00) * 4;
+    MEM16(GOU_TABLE + i * 2) = a | 0x8000;
+    MEM16(GOU_TABLE + (i + 1) * 2) = b | 0x8000;
+    MEM16(GOU_TABLE + (i + 2) * 2) = c | 0x8000;
+    MEM16(GOU_TABLE + (i + 3) * 2) = d | 0x8000;
+    GOU_DIRTY = 1;
+    return h;
+}
+
+/* (nothing calls it) colours a, a, b, b */
+ORIG(0x06013D34) s32 s1st_gou_set2(s32 h, u32 a, u32 b)
+{
+    return s1st_gou_set(h, a, a, b, b);
+}
+
+/* (nothing calls it) one colour */
+ORIG(0x06013D4C) s32 s1st_gou_set1(s32 h, u32 a)
+{
+    return s1st_gou_set(h, a, a, a, a);
+}
+
+/* a new gouraud table of four colours: its handle */
+ORIG(0x06013D64) s32 s1st_gou_new(u32 a, u32 b, u32 c, u32 d)
+{
+    s32 h = s1st_gou_find();
+    s1st_gou_set(h, a, b, c, d);
+    return h;
+}
+
+ORIG(0x06013DA8) s32 s1st_gouraud(u32 a, u32 b, u32 c, u32 d)
+{
+    return s1st_gou_new(a, b, c, d);
+}
+
+/* (nothing calls it) a new table of colours a, a, b, b */
+ORIG(0x06013DBC) s32 s1st_gou_new2(u32 a, u32 b)
+{
+    return s1st_gou_new(a, a, b, b);
+}
+
+/* (nothing calls it) of one colour */
+ORIG(0x06013DD4) s32 s1st_gou_new1(u32 a)
+{
+    return s1st_gou_new(a, a, a, a);
+}
+
+/* (nothing calls it) n new tables from a list of four colours each, their handles to out unless it is 0 */
+ORIG(0x06013DEC) void s1st_gou_new_list(u32 *list, s32 n, s32 *out)
+{
+    s32 i;
+    if (!out) {
+        for (i = 0; i < n; i++, list += 4)
+            s1st_gou_new(list[0], list[1], list[2], list[3]);
+    } else
+        for (i = 0; i < n; i++, list += 4)
+            out[i] = s1st_gou_new(list[0], list[1], list[2], list[3]);
+}
+
+/* (nothing calls it) gouraud table h freed */
+ORIG(0x06013E50) void s1st_gou_free(s32 h)
+{
+    MEM16(GOU_TABLE + (h - 0xFF00) * 8) = 0;
+}
+
+/* (nothing calls it) gouraud table h's address */
+ORIG(0x06013E64) u32 s1st_gou_ptr(s32 h)
+{
+    return GOU_TABLE + (h - 0xFF00) * 8;
+}
+
+/* the gouraud tables sent to VDP1 when changed */
+ORIG(0x06013E7C) void s1st_gou_flush(void)
+{
+    if (GOU_DIRTY) {
+        s1st_dma_copy(0x25C7F800, GOU_TABLE, 0x8B8);
+        GOU_DIRTY = 0;
+    }
+}
+
+ORIG(0x060140D0) void s1st_fade_start(u32 mode, s32 len, s16 *rgb);
+
+/* the fade job (not while the frame-step pause holds): the colour offset moved a step towards the target (when it
+ * gets there: no fade, a pending black/white fade marked 0xFF); then, when no fade runs, the next script row */
+ORIG(0x06013EB0) void s1st_fade_job(void)
+{
+    s16 rgb[3];
+    u32 seq;
+    s16 *p;
+    s32 n, step, i;
+    if (MEMS8(0x06021970))
+        return;
+    n = FADE_LEN;
+    if (n) {
+        step = (u16)++FADE_STEP;
+        for (i = 0; i < 3; i++)
+            FADE_CUR(i) = FADE_START(i) + s1st_div((FADE_TARGET(i) - FADE_START(i)) * step, n);
+        s1st_color_mode((u16)FADE_MODE);
+        s1st_color_offset(FADE_CUR(0), FADE_CUR(1), FADE_CUR(2));
+        if (FADE_STEP == FADE_LEN) {
+            FADE_STEP = 0;
+            FADE_LEN = 0;
+            if (FADE_DONE)
+                FADE_DONE = 0xFF;
+        }
+    }
+    seq = FADE_SEQ;
+    if (!seq || FADE_STEP != FADE_LEN)
+        return;
+    p = (s16 *)(seq + FADE_POS * 2);
+    if (*p == -1) {
+        if (FADE_LOOPS == -1)
+            FADE_LOOPS = p[1];
+        if (FADE_LOOPS != -1) {
+            FADE_LOOPS = FADE_LOOPS - 1;
+            if (FADE_LOOPS == 0) {
+                FADE_SEQ = 0;
+                FADE_LOOPS = -1;
+            }
+        }
+        FADE_POS = 0;
+    }
+    if (!FADE_SEQ)
+        return;
+    p = (s16 *)(FADE_SEQ + FADE_POS * 2);
+    rgb[0] = p[1];
+    rgb[1] = p[2];
+    rgb[2] = p[3];
+    if (p[1] == 999)
+        rgb[0] = MEM16(0x06021952);
+    if (p[2] == 999)
+        rgb[1] = MEM16(0x06021954);
+    if (p[3] == 999)
+        rgb[2] = MEM16(0x06021956);
+    s1st_fade_start(FADE_MODE, p[0], rgb);
+    FADE_POS += 4;
+}
+
+/* until the fade is over (at most 300 frames) */
+ORIG(0x06014090) void s1st_fade_wait(void)
+{
+    s32 i = 0;
+    if (!FADE_LEN)
+        return;
+    while (i <= 299) {
+        s1st_frame_wait(1);
+        if (!FADE_LEN)
+            return;
+        i++;
+    }
+}
+
+/* a fade started from the last target to rgb (999: the colour kept at 0x0602194C-50) over len frames, unless it is
+ * the target already */
+ORIG(0x060140D0) void s1st_fade_start(u32 mode, s32 len, s16 *rgb)
+{
+    s32 r = rgb[0], g = rgb[1], b = rgb[2];
+    if (r == 999)
+        r = MEMS16(0x0602194C);
+    if (g == 999)
+        g = MEMS16(0x0602194E);
+    if (b == 999)
+        b = MEMS16(0x06021950);
+    if (FADE_TARGET(0) == r && FADE_TARGET(1) == g && FADE_TARGET(2) == b)
+        return;
+    FADE_LEN = 0;
+    FADE_START(0) = FADE_TARGET(0);
+    FADE_START(1) = FADE_TARGET(1);
+    FADE_START(2) = FADE_TARGET(2);
+    FADE_TARGET(0) = r;
+    FADE_TARGET(1) = g;
+    FADE_TARGET(2) = b;
+    FADE_STEP = 0;
+    FADE_LEN = len;
+    FADE_MODE = mode;
+}
+
+/* a fade, any script stopped */
+ORIG(0x0601417C) void s1st_fade(u32 mode, s32 len, s16 *rgb)
+{
+    s1st_fade_start(mode, len, rgb);
+    FADE_SEQ = 0;
+    FADE_LOOPS = -1;
+}
+
+/* a fade script started (from the current colour when none ran) */
+ORIG(0x060141A4) void s1st_sequence(u32 mode, u32 seq)
+{
+    FADE_DONE = 0;
+    if (!FADE_SEQ) {
+        MEM16(0x06021952) = FADE_CUR(0);
+        MEM16(0x06021954) = FADE_CUR(1);
+        MEM16(0x06021956) = FADE_CUR(2);
+    }
+    FADE_SEQ = seq;
+    FADE_POS = 0;
+    FADE_LOOPS = -1;
+    FADE_STEP = 0;
+    FADE_LEN = 0;
+    FADE_MODE = mode;
+}
+
+/* (nothing calls it) a fade to grey level v */
+ORIG(0x0601420C) void s1st_fade_grey(u32 mode, s32 len, s32 v)
+{
+    s16 rgb[3];
+    FADE_DONE = 0;
+    rgb[0] = v;
+    rgb[1] = v;
+    rgb[2] = v;
+    s1st_fade(mode, len, rgb);
+}
+
+/* a fade to black (0x0602195E), marked */
+ORIG(0x0601423C) void s1st_fade_black(u32 mode, s32 len)
+{
+    s1st_fade(mode, len, (s16 *)0x0602195E);
+    FADE_DONE = 1;
+}
+
+/* a fade back to normal (0x06021958) */
+ORIG(0x06014260) void s1st_fade_in(u32 mode, s32 len)
+{
+    FADE_DONE = 0;
+    s1st_fade(mode, len, (s16 *)0x06021958);
+}
+
+/* a fade to white (0x06021964), marked */
+ORIG(0x06014284) void s1st_fade_white(u32 mode, s32 len)
+{
+    s1st_fade(mode, len, (s16 *)0x06021964);
+    FADE_DONE = 1;
+}
+
+/* (nothing calls it) a fade to 0x0602196A's colour */
+ORIG(0x060142A8) void s1st_fade_142A8(u32 mode, s32 len)
+{
+    FADE_DONE = 0;
+    s1st_fade(mode, len, (s16 *)0x0602196A);
+}
+
+/* SGL 0x060055BC with (a, b, c) unless all three are 0 */
+ORIG(0x060142CC) void s1st_142CC(s32 a, s32 b, s32 c)
+{
+    if (a | b | c)
+        s1st_055BC(a, b, c);
+}
+
+/* in debug mode: a string at text cell (x, y) */
+ORIG(0x060142E8) void s1st_debug_print(u32 s, s32 x, s32 y)
+{
+    if (DEBUG_ON)
+        s1st_print_str(s, s1st_text_cell(x, y));
+}
+
+/* in debug mode: a value in hex */
+ORIG(0x0601431C) void s1st_debug_value(u32 v, s32 x, s32 y)
+{
+    if (DEBUG_ON)
+        s1st_print_hex(v, s1st_text_cell(x, y));
+}
+
+/* in debug mode: a number in decimal (a '-' over the first digit when negative) */
+ORIG(0x06014354) void s1st_debug_number(s32 v, s32 x, s32 y)
+{
+    u32 cell;
+    if (!DEBUG_ON)
+        return;
+    cell = s1st_text_cell(x, y);
+    if (v >= 0) {
+        s1st_print_hex(s1st_to_bcd(v), cell);
+        return;
+    }
+    s1st_print_hex(s1st_to_bcd(-v), cell);
+    s1st_print_str(0x06014350, s1st_text_cell(x, y));
+}
+
+/* (nothing calls it) a stop point: sound 0x202, the number at (24, 1) with a '?', then (debug mode) a button
+ * released and pressed, else 10 frames; the line cleared */
+ORIG(0x060143EC) void s1st_debug_stop(s32 v)
+{
+    u32 cell;
+    s1st_sound(0x202);
+    cell = s1st_text_cell(24, 1);
+    s1st_print_hex(s1st_to_bcd(v), cell);
+    s1st_print_str(0x060143D8, s1st_text_cell(24, 1));
+    if (DEBUG_ON) {
+        if (PAD_HOLD)
+            do
+                s1st_frame_wait(1);
+            while (PAD_HOLD);
+        if (!PAD_HOLD)
+            do
+                s1st_frame_wait(1);
+            while (!PAD_HOLD);
+    } else
+        s1st_frame_wait(10);
+    s1st_print_str(0x060143DC, s1st_text_cell(1, 1));
+}
+
+/* (nothing calls it) in debug mode: a vector of three 16.16 numbers at a cell (z, y 22 and x 44 bytes on) */
+ORIG(0x060144B0) void s1st_debug_vector(s32 *v, u32 cell)
+{
+    if (DEBUG_ON) {
+        s1st_print_number(v[2], cell + 44);
+        s1st_print_number(v[1], cell + 22);
+        s1st_print_number(v[0], cell);
+    }
+}
+
+/* (nothing calls it) in debug mode: three angles, converted, in hex */
+ORIG(0x060144EC) void s1st_debug_angles(s16 *a, u32 cell)
+{
+    if (DEBUG_ON) {
+        s1st_print_hex((u16)s1st_E950(a[2]), cell + 44);
+        s1st_print_hex((u16)s1st_E950(a[1]), cell + 22);
+        s1st_print_hex((u16)s1st_E950(a[0]), cell);
+    }
+}
+
+/* (nothing calls it) in debug mode: three halfwords in hex */
+ORIG(0x06014550) void s1st_debug_halves(s16 *a, u32 cell)
+{
+    if (DEBUG_ON) {
+        s1st_print_hex(a[2], cell + 44);
+        s1st_print_hex(a[1], cell + 22);
+        s1st_print_hex(a[0], cell);
+    }
+}
+
+/* (nothing calls it) in debug mode: an integer as a 16.16 number */
+ORIG(0x06014594) void s1st_debug_int(s32 v, u32 cell)
+{
+    if (DEBUG_ON)
+        s1st_print_number(v << 16, cell);
+}
+
+/* colours (n) queued for colour RAM entry i */
+ORIG(0x060145B4) s32 s1st_cram_queue(u32 src, s32 i, s32 n)
+{
+    return s1st_vdp_queue(src, 0x25F00000 + (s16)i * 2, (u16)((s16)n * 2));
+}
+
+/* (nothing calls it) out = a + (x, y, z) */
+ORIG(0x060145D8) void s1st_vec_add(s32 *a, s32 x, s32 y, s32 z, s32 *out)
+{
+    out[0] = a[0] + x;
+    out[1] = a[1] + y;
+    out[2] = a[2] + z;
+}
+
+/* out = pos moved dist along the ground at an angle (x by its cosine, z by its sine) */
+ORIG(0x060145F0) void s1st_move_angle(s32 *pos, s32 angle, s32 dist, s32 *out)
+{
+    s32 c = s1st_cos((s16)angle);
+    out[0] = pos[0] + s1st_mulfx(c, dist);
+    out[1] = pos[1];
+    out[2] = pos[2] + s1st_mulfx(s1st_sin((s16)angle), dist);
+}
+
+/* out = the unit vector (16.16) from a to b, by whole units and the CPU's divider */
+ORIG(0x0601464C) void s1st_direction(s32 *a, s32 *b, s32 *out)
+{
+    s32 dx = (s16)((b[0] - a[0]) >> 16);
+    s32 dy = (s16)((b[1] - a[1]) >> 16);
+    s32 dz = (s16)((b[2] - a[2]) >> 16);
+    s32 q;
+    DIV_DVSR = s1st_isqrt(dx * dx + dy * dy + dz * dz);
+    DIV_DVDNT = 0x10000;
+    q = DIV_DVDNTL;
+    out[0] = dx * q;
+    out[1] = dy * q;
+    out[2] = dz * q;
+}
+
+/* the debug text layer cleared (SGL's DMA from 0x06021974, 0xE00 bytes) */
+ORIG(0x060146C4) void s1st_debug_mark(void)
+{
+    s1st_dma(0x06021974, s1st_text_cell(0, 0), 0xE00, 10);
+}
+
+/* the stack area 0x060F7000-0x060FF5FF marked every 256 bytes (0x19670704), for the stack check */
+ORIG(0x060146F4) void s1st_stack_mark(void)
+{
+    u32 p;
+    MEM32(0x06021978) = 1;
+    for (p = 0x060F7000; p <= 0x060FF5FF; p += 0x100)
+        MEM32(p) = 0x19670704;
+}
+
+/* in debug mode, once marked: the first mark from 0x060FA000 and the last one after it before a used word, at
+ * (32, 26) and (32, 27) */
+ORIG(0x06014720) void s1st_stack_check(void)
+{
+    u32 p;
+    if (!MEM32(0x06021978))
+        return;
+    for (p = 0x060FA000; MEM32(p) != 0x19670704; ) {
+        p += 0x100;
+        if ((s32)p > 0x060FF5FF)
+            break;
+    }
+    s1st_debug_value(p, 32, 26);
+    if ((s32)p <= 0x060FF5FF)
+        while (MEM32(p) == 0x19670704) {
+            p += 0x100;
+            if ((s32)p > 0x060FF5FF)
+                break;
+        }
+    s1st_debug_value(p - 0x100, 32, 27);
+}
+
+/* an SCU DSP program loaded: n words at program address a */
+ORIG(0x0601478C) void s1st_dsp_load(u32 *prog, u32 n, u32 a)
+{
+    u32 i;
+    MEM32(0x25FE0080) = a | 0x8000;
+    for (i = 0; i < n; i++)
+        MEM32(0x25FE0084) = *prog++;
+}
+
+#define SCU_PPAF            MEM32(0x25FE0080)      /* SCU DSP: program control */
+#define SCU_PDA             MEM32(0x25FE0088)      /*  data RAM address */
+#define SCU_PDD             MEM32(0x25FE008C)      /*  data RAM data */
+#define DSP_BUSY            MEMS16(0x06021516)     /* a DSP program runs */
+#define DSP_OFF             MEMS16(0x060224C8)     /* the DSP jobs stopped */
+#define DSP_WATCH           MEM16(0x060224CA)      /* frames the DSP has been busy */
+#define DSP_PROG            MEM32(0x060224CC)      /* the program loaded: 17 WaveMania, 34 TexMan, 51 TransMix, 0 */
+#define DSP_CUR             MEMS16(0x06029D82)     /* the job running (-1: none) */
+#define DSP_SERIAL          MEMS16(0x06029D80)     /* the next job id's serial (7 bits) */
+#define DSP_LAST            MEM32(0x060224E0)      /* the last job made (-1: none) */
+#define DSP_JOB(i)          (0x06029A00 + (i) * 28)   /* 32 jobs: +0 s16 id (serial << 8 | slot; -1 free), +2 s16 the
+                                                    * job chained after it, +4 program, +8 state (0 free, 1 queued,
+                                                    * 2 waiting for the DSP, 3 running, 4 stopping), +12 its
+                                                    * parameters, +16 a callback (parameters, calls so far), +20 u16
+                                                    * period in frames (0: once), +22 u16 frames left, +24 calls */
+#define DSP_RANGE(v)        ((v) >= 0x06004000 && (v) < 0x060CC000)   /* a work-RAM H address a job may use */
+
+static inline __attribute__((always_inline)) u32 sr_get(void)
+{
+    u32 sr;
+    __asm__ volatile("stc sr,%0" : "=r"(sr));
+    return sr;
+}
+
+static inline __attribute__((always_inline)) void sr_set(u32 sr)
+{
+    __asm__ volatile("ldc %0,sr" : : "r"(sr) : "memory");
+}
+
+/* a DSP program loaded and started: the loader at program address 0xFC (4 words from 0x06022148) told where it is
+ * (data RAM 62: its address / 4, then n); s1st_dsp_start's answer */
+ORIG(0x060147BC) s32 s1st_dsp_run(u32 prog, u32 n)
+{
+    SCU_PDA = 62;
+    SCU_PDD = prog >> 2;
+    SCU_PDD = n;
+    s1st_dsp_load((u32 *)0x06022148, 4, 0xFC);
+    return s1st_dsp_start(0xFC);
+}
+
+/* a DSP program runs */
+ORIG(0x060147FC) s32 s1st_dsp_busy(void)
+{
+    return DSP_BUSY;
+}
+
+/* a parameter error: "Illegal ... Param" (1, 10) and the word's index (10, 11) in debug mode; 1 */
+#define DSP_PARAM_ERROR(TEXT)                                                                                       \
+    do {                                                                                                            \
+        if (DEBUG_ON) {                                                                                             \
+            s1st_print_str(TEXT, s1st_text_cell(1, 10));                                                            \
+            s1st_print_hex(((s32)((u32)p - (u32)params) >> 2) - 1, s1st_text_cell(10, 11));                         \
+        }                                                                                                           \
+        return 1;                                                                                                   \
+    } while (0)
+
+/* WaveMania's parameters to DSP data RAM 0 (checked as they go: addresses in work RAM H, the second and third may
+ * be 0; word 4 up to 2, 8 up to 32, 9 up to 0x1000); 1 when the DSP is busy or a word is wrong */
+ORIG(0x06014820) s32 s1st_wavemania(u32 *params)
+{
+    u32 *p, v;
+    if (s1st_dsp_busy())
+        return 1;
+    SCU_PDA = 0;
+    p = params;
+    v = *p++ & 0x0FFFFFFF;
+    if (!DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    v = *p++ & 0x0FFFFFFF;
+    if (v && !DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    v = *p++ & 0x0FFFFFFF;
+    if (v && !DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    SCU_PDD = *p++;
+    v = *p++;
+    if (v > 2)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++ & 0x0FFFFFFF;
+    if (!DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    SCU_PDD = *p++;
+    SCU_PDD = *p++;
+    v = *p++;
+    if (v > 32)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++;
+    if (v > 0x1000)
+        goto bad;
+    SCU_PDD = v;
+    return 0;
+bad:
+    DSP_PARAM_ERROR(0x06014808);
+}
+
+/* TexMan's parameters to DSP data RAM 98 (two addresses, an optional third; 3: up to 2; 4: w up to 32; 5: h up to
+ * 0x1000; 6, 7: x, y under them; 8, 9: x + width, y + height within them; 10 up to 7; 11 up to 0x80; 12 a VDP1 VRAM
+ * address; 13 up to 0x1000; 14 up to 0x10000); 1 when the DSP is busy or a word is wrong */
+ORIG(0x06014948) s32 s1st_texman(u32 *params)
+{
+    u32 *p, v, w, h, x, y;
+    if (s1st_dsp_busy())
+        return 1;
+    SCU_PDA = 98;
+    p = params;
+    v = *p++ & 0x0FFFFFFF;
+    if (!DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    v = *p++ & 0x0FFFFFFF;
+    if (!DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    v = *p++ & 0x0FFFFFFF;
+    if (v && !DSP_RANGE(v))
+        goto bad;
+    SCU_PDD = v >> 2;
+    v = *p++;
+    if (v > 2)
+        goto bad;
+    SCU_PDD = v;
+    w = *p++;
+    if (w > 32)
+        goto bad;
+    SCU_PDD = w;
+    h = *p++;
+    if (h > 0x1000)
+        goto bad;
+    SCU_PDD = h;
+    x = *p++;
+    if (x >= w)
+        goto bad;
+    SCU_PDD = x;
+    y = *p++;
+    if (y >= h)
+        goto bad;
+    SCU_PDD = y;
+    v = *p++;
+    if (x + v > w)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++;
+    if (y + v > h)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++;
+    if (v > 7)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++;
+    if (v > 0x80)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++;
+    if (v - 0x25C00000 > 0x3FFFFE)
+        goto bad;
+    SCU_PDD = v >> 2;
+    v = *p++;
+    if (v > 0x1000)
+        goto bad;
+    SCU_PDD = v;
+    v = *p++;
+    if (v > 0x10000)
+        goto bad;
+    SCU_PDD = v;
+    return 0;
+bad:
+    DSP_PARAM_ERROR(0x06014930);
+}
+
+/* TransMix's parameters to DSP data RAM 96 (three addresses / 4, a count / 2, word 4 up to 4, word 5); 1 when the
+ * DSP is busy or word 4 is wrong */
+ORIG(0x06014AC8) s32 s1st_transmix(u32 *params)
+{
+    u32 *p, v;
+    if (s1st_dsp_busy())
+        return 1;
+    SCU_PDA = 96;
+    p = params;
+    SCU_PDD = (*p++ & 0x0FFFFFFF) >> 2;
+    SCU_PDD = (*p++ & 0x0FFFFFFF) >> 2;
+    SCU_PDD = (*p++ & 0x0FFFFFFF) >> 2;
+    SCU_PDD = *p++ >> 1;
+    v = *p++;
+    if (v > 4)
+        goto bad;
+    SCU_PDD = v;
+    SCU_PDD = *p;
+    return 0;
+bad:
+    DSP_PARAM_ERROR(0x06014AB0);
+}
+
+/* the current job started: its parameters written (2 when wrong), its program loaded unless it is (1 when the DSP
+ * won't take it), running (state 3); else started at once (1 when it won't). 0 for another program */
+ORIG(0x06014B88) s32 s1st_dsp_job_start(void)
+{
+    u32 job = DSP_JOB(DSP_CUR & 31);
+    u32 kind = MEM32(job + 4);
+    u32 prog, n;
+    if (kind == 34) {
+        if (s1st_texman((u32 *)MEM32(job + 12)))
+            return 2;
+        if (DSP_PROG == 34)
+            goto start;
+        prog = 0x06021D48;
+        n = 0x100;
+    } else if (kind > 34) {
+        if (kind != 51)
+            return 0;
+        if (s1st_transmix((u32 *)MEM32(job + 12)))
+            return 2;
+        if (DSP_PROG == 51)
+            goto start;
+        prog = 0x06022158;
+        n = 0xDC;
+    } else {
+        if (kind != 17)
+            return 0;
+        if (s1st_wavemania((u32 *)MEM32(job + 12)))
+            return 2;
+        if (DSP_PROG == 17)
+            goto start;
+        prog = 0x0602197C;
+        n = 0xF3;
+    }
+    if (s1st_dsp_run(prog, n))
+        return 1;
+    DSP_PROG = kind;
+    MEM32(job + 8) = 3;
+    return 0;
+start:
+    if (s1st_dsp_start(0))
+        return 1;
+    MEM32(job + 8) = 3;
+    return 0;
+}
+
+/* (s1st_dsp_end's) a string at a text cell in the text palette (0x060FFC21) */
+ORIG(0x06014C98) void s1st_print_pal(const u8 *s, u16 *cell)
+{
+    s32 pal = MEMS8(0x060FFC21) << 8;
+    u32 c;
+    while ((c = *s++))
+        *cell++ = pal | c * 2;
+}
+
+/* the DSP's end interrupt (when the jobs run): "DSP- " and the job's letter at (2, 15); a stopping job freed, else
+ * (SGL's status at 0x060042CC) 1: counted at (2, 14) and started again with its program reloaded, 2: counted at
+ * (2, 13); the job back to queued. Then the job chained after it, when queued, or the first one waiting starts */
+ORIG(0x06014CC4) void s1st_dsp_end(void)
+{
+    s32 slot = DSP_CUR & 31, i, next;
+    u32 job;
+    u16 v;
+    DSP_WATCH = 0;
+    if (DSP_OFF)
+        return;
+    for (i = 0; i <= 2; i++) {
+        MEM8(MEM32(0x060224DC) + 4) = 'A' + slot;
+        s1st_print_pal((const u8 *)MEM32(0x060224DC), (u16 *)s1st_text_cell(2, 15));
+    }
+    job = DSP_JOB(slot);
+    if (MEM32(job + 8) == 4)
+        MEM32(job + 8) = 0;
+    else {
+        v = MEM16(0x060042CC);
+        if (v == 1) {
+            MEM32(0x060224D4) = MEM32(0x060224D4) + 1;
+            s1st_print_hex(MEM32(0x060224D4), s1st_text_cell(2, 14));
+            DSP_PROG = 0;
+            s1st_dsp_job_start();
+            return;
+        }
+        if (v == 2) {
+            MEM32(0x060224D8) = MEM32(0x060224D8) + 1;
+            s1st_print_hex(MEM32(0x060224D8), s1st_text_cell(2, 13));
+        }
+        MEM32(job + 8) = 1;
+    }
+    DSP_CUR = -1;
+    next = MEMS16(DSP_JOB(slot) + 2);
+    if (next != -1) {
+        DSP_CUR = next;
+        if (MEM32(DSP_JOB(DSP_CUR & 31) + 8) == 1)
+            s1st_dsp_job_start();
+        return;
+    }
+    for (i = 0; i <= 31; i++)
+        if (MEM32(DSP_JOB(i) + 8) == 2)
+            break;
+    if (i == 32)
+        return;
+    DSP_CUR = MEMS16(DSP_JOB(i));
+    s1st_dsp_job_start();
+}
+
+/* job id's callbacks (it and the once-only jobs chained after it) called, then (interrupts masked) it started, or
+ * when the DSP is busy marked waiting (0x060224D0 set when it wasn't queued); -1 for a stale id, else 0 */
+ORIG(0x06014E20) s32 s1st_dsp_tick(s32 id)
+{
+    s32 slot = id & 31, n;
+    u32 job = DSP_JOB(slot), sr;
+    if (MEMS16(job) != id)
+        return -1;
+    for (;;) {
+        if (MEM32(job + 16)) {
+            n = MEM32(job + 24);
+            MEM32(job + 24) = n + 1;
+            ((void (*)(u32, s32))MEM32(job + 16))(MEM32(job + 12), n);
+        }
+        n = MEMS16(job + 2);
+        if (n == -1)
+            break;
+        job = DSP_JOB(n & 31);
+        if (MEM16(job + 20))
+            break;
+    }
+    sr_set(sr_get() | 0xF0);
+    if (s1st_dsp_busy()) {
+        job = DSP_JOB(slot);
+        if (MEM32(job + 8) == 1)
+            MEM32(job + 8) = 2;
+        else
+            MEM32(0x060224D0) = 1;
+        sr = sr_get() & 0xFF0F;
+    } else {
+        DSP_CUR = MEMS16(DSP_JOB(slot));
+        s1st_dsp_job_start();
+        sr = sr_get() & 0xFF0F;
+    }
+    sr_set(sr);
+    return 0;
+}
+
+/* the DSP jobs' frame task: a DSP busy for 10 frames with no end flag lost ("Lost DSP Int." at (10, 10), the
+ * running jobs back to queued); every periodic job's countdown, ticked when it runs out */
+ORIG(0x06014F04) void s1st_dsp_timer(void)
+{
+    s32 i;
+    u32 job;
+    if (s1st_dsp_busy()) {
+        u16 w = ++DSP_WATCH;
+        if (w > 9 && !(SCU_PPAF & 0x10000)) {
+            u32 v;
+            DSP_BUSY = 0;
+            v = SCU_PPAF;
+            s1st_mulfx(v, v);
+            for (i = 0; i <= 31; i++)
+                if (MEM32(DSP_JOB(i) + 8) == 3)
+                    MEM32(DSP_JOB(i) + 8) = 1;
+            DSP_WATCH = 0;
+            s1st_print_str(0x06014EF4, s1st_text_cell(10, 10));
+        }
+    }
+    for (i = 0; i <= 31; i++) {
+        job = DSP_JOB(i);
+        if (MEM16(job + 20)) {
+            MEM16(job + 22) = MEM16(job + 22) - 1;
+            if (!MEM16(job + 22)) {
+                MEM16(job + 22) = MEM16(job + 20);
+                s1st_dsp_tick(MEMS16(job));
+            }
+        }
+    }
+}
+
+/* the DSP jobs stopped and the DSP halted (the soft reset) */
+ORIG(0x06014FE8) void s1st_dsp_halt(void)
+{
+    DSP_OFF = 1;
+    while (SCU_PPAF & 0x08010000)
+        SCU_PPAF = 0;
+}
+
+/* the DSP jobs set up (only while stopped and the DSP idle, else 1): every job free, no program, the end interrupt
+ * and the frame task (level 0x100) set; 0 */
+ORIG(0x06015018) s32 s1st_dsp_init(void)
+{
+    s32 i;
+    u32 job;
+    if (s1st_dsp_busy() || !DSP_OFF)
+        return 1;
+    DSP_PROG = 0;
+    for (i = 0; i <= 31; i++) {
+        job = DSP_JOB(i);
+        MEM16(job) = -1;
+        MEM16(job + 2) = -1;
+        MEM32(job + 8) = 0;
+        MEM32(job + 16) = 0;
+        MEM16(job + 20) = 0;
+        MEM16(job + 22) = 0;
+        MEM32(job + 24) = 0;
+    }
+    MEM16(0x060042CC) = 0;
+    DSP_OFF = 0;
+    DSP_CUR = -1;
+    DSP_SERIAL = 0;
+    DSP_WATCH = 0;
+    s1st_103E0(0x06014CC4);
+    s1st_task_add(0x06014F04, 0x100);
+    return 0;
+}
+
+/* the DSP jobs stopped: their frame task removed */
+ORIG(0x060150CC) void s1st_task_off(void)
+{
+    DSP_OFF = 1;
+    s1st_task_remove(0x06014F04);
+}
+
+/* up to 10 frames waited for the DSP, then it is taken as idle and its end interrupt cleared */
+ORIG(0x060150F0) void s1st_dsp_release(void)
+{
+    s32 i = 0;
+    u32 v;
+    while (s1st_dsp_busy()) {
+        s1st_frame_wait(1);
+        if (++i > 9)
+            break;
+    }
+    DSP_BUSY = 0;
+    v = SCU_PPAF;
+    s1st_mulfx(v, v);
+    s1st_103E0(0);
+}
+
+/* the DSP jobs shut down */
+ORIG(0x0601514C) void s1st_dsp_shutdown(void)
+{
+    s1st_task_off();
+    s1st_dsp_release();
+}
+
+/* a DSP job made (program, parameters, callback, period; interrupts masked while a slot is taken) and its callback
+ * called once: its id (also kept as the last), or -1 with "DSPJOB FULL" (10, 10) in debug mode */
+ORIG(0x06015174) s32 s1st_dsp_job_new(u32 kind, u32 params, u32 cb, u32 period)
+{
+    s32 i, s, n;
+    u32 job;
+    sr_set(sr_get() | 0xF0);
+    for (i = 0; i <= 31; i++) {
+        job = DSP_JOB(i);
+        if (!MEM32(job + 8)) {
+            s = DSP_SERIAL;
+            MEM16(job) = s << 8 | i;
+            DSP_SERIAL = (s + 1) & 127;
+            MEM16(job + 2) = -1;
+            MEM32(job + 4) = kind;
+            MEM32(job + 8) = 1;
+            MEM32(job + 12) = params;
+            MEM32(job + 16) = cb;
+            MEM16(job + 20) = period;
+            MEM16(job + 22) = MEM16(job + 20);
+            MEM32(job + 24) = 0;
+            break;
+        }
+    }
+    sr_set(sr_get() & 0xFF0F);
+    if (i == 32) {
+        if (DEBUG_ON)
+            s1st_print_str(0x06015168, s1st_text_cell(10, 10));
+        DSP_LAST = -1;
+        return -1;
+    }
+    job = DSP_JOB(i);
+    if (MEM32(job + 16)) {
+        n = MEM32(job + 24);
+        MEM32(job + 24) = n + 1;
+        ((void (*)(u32, s32))MEM32(job + 16))(MEM32(job + 12), n);
+    }
+    DSP_LAST = MEMS16(job);
+    return MEMS16(job);
+}
+
+/* job b chained after job a (both current ids); 1 when either is stale or -1, else 0 */
+ORIG(0x06015254) s32 s1st_dsp_job_link(s32 a, s32 b)
+{
+    u32 ja = DSP_JOB(a & 31);
+    if (MEMS16(ja) != a || a == -1)
+        return 1;
+    if (MEMS16(DSP_JOB(b & 31)) != b || b == -1)
+        return 1;
+    MEM16(ja + 2) = b;
+    return 0;
+}
+
+/* a job made and chained after the last one: its id, or -1 */
+ORIG(0x060152A0) s32 s1st_dsp_job_chain(u32 kind, u32 params, u32 cb)
+{
+    s32 prev = DSP_LAST, n;
+    if (prev == -1)
+        return -1;
+    n = s1st_dsp_job_new(kind, params, cb, 0);
+    if (n == -1)
+        return -1;
+    if (s1st_dsp_job_link(prev, n))
+        return -1;
+    return n;
+}
+
+/* a job and the jobs chained after it ended (interrupts masked): while the DSP is busy a running one is marked
+ * stopping, the others freed; else all freed. 1 for a stale id, else 0 */
+ORIG(0x060152E8) s32 s1st_dsp_job_kill(s32 id)
+{
+    s32 slot = id & 31;
+    u32 job = DSP_JOB(slot), j = job;
+    s32 next;
+    sr_set(sr_get() | 0xF0);
+    if (MEMS16(job) != id) {
+        sr_set(sr_get() & 0xFF0F);
+        return 1;
+    }
+    if (s1st_dsp_busy()) {
+        for (;;) {
+            j = DSP_JOB(slot);
+            if (MEM32(j + 8) == 3) {
+                MEM32(j + 8) = 4;
+                MEM16(j + 20) = 0;
+            } else {
+                MEM32(j + 8) = 0;
+                MEM16(j) = -1;
+                MEM16(j + 20) = 0;
+            }
+            next = MEMS16(DSP_JOB(slot) + 2);
+            if (next == -1)
+                break;
+            slot = next & 31;
+        }
+        sr_set(sr_get() & 0xFF0F);
+        return 0;
+    }
+    sr_set(sr_get() & 0xFF0F);
+    MEM32(job + 8) = 0;
+    MEM16(job) = -1;
+    MEM16(job + 20) = 0;
+    for (next = MEMS16(job + 2); next != -1; next = MEMS16(j + 2)) {
+        j = DSP_JOB(next & 31);
+        MEM32(j + 8) = 0;
+        MEM16(j) = -1;
+        MEM16(j + 20) = 0;
+    }
+    return 0;
+}
+
+#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL: (b << 16) / a */
+#define s1st_15740          CALLF(0x06015740, s32, (u32))          /* SGL (assembly, its GBR area) */
+#define zsys_211BC          CALLF(0x060211BC, s32, (s32, u32))     /* ZSYS: an interrupt's function set */
+#define zsys_21248          CALLF(0x06021248, s32, (s32))
+#define DMAQ_N              MEM32(0x060224E4)      /* transfers queued for the next frame (up to 20): */
+#define DMAQ_SRC(i)         MEM32(0x060238CC + (i) * 4)   /*  from, */
+#define DMAQ_DST(i)         MEM32(0x0602391C + (i) * 4)   /*  to, */
+#define DMAQ_SIZE(i)        MEM32(0x0602396C + (i) * 4)   /*  bytes */
+
+/* the DSP's interrupt (int 69 through a dispatcher that saves nothing, so every register is kept): r0-r7, MACH,
+ * MACL and SR saved around s1st_dsp_irq_body, which follows it in the same slot */
+KEEPR0(0x060103EC)
+ORIG(0x060103EC) void s1st_dsp_irq(void)
+{
+    __asm__ volatile("mov.l r0,@-r15\n\tmov.l r1,@-r15\n\tmov.l r2,@-r15\n\tmov.l r3,@-r15\n\t"
+                     "mov.l r4,@-r15\n\tmov.l r5,@-r15\n\tmov.l r6,@-r15\n\tmov.l r7,@-r15\n\t"
+                     "sts.l macl,@-r15\n\tsts.l mach,@-r15\n\tstc.l sr,@-r15\n\t"
+                     "mov.l 1f,r0\n\tjsr @r0\n\tnop\n\t"
+                     "ldc.l @r15+,sr\n\tlds.l @r15+,mach\n\tlds.l @r15+,macl\n\tmov.l @r15+,r7\n\t"
+                     "mov.l @r15+,r6\n\tmov.l @r15+,r5\n\tmov.l @r15+,r4\n\tmov.l @r15+,r3\n\t"
+                     "mov.l @r15+,r2\n\tmov.l @r15+,r1\n\tbra 2f\n\tmov.l @r15+,r0\n\t"
+                     ".align 2\n1:\t.long _s1st_dsp_irq_body\n2:" ::: "memory", "pr");
+}
+
+/* its body (interrupts masked): VDP2's TVSTAT and the VCNT low byte (| 0x06024332) kept; with the DSP marked
+ * running (0x06021516): the first interrupt (2) marks it 1, the next ends it: PPAF read (kept at 0x06022570) and,
+ * while the DSP still runs or has ended, cleared with 0x060042CC = 1; the end function (0x06021518) called;
+ * 0x060042CC = 0 */
+__attribute__((section(".orig.0x060103EC"), noinline, used)) static void s1st_dsp_irq_body(void)
+{
+    u32 mask = (sr_get() & 0xF0) >> 4, v;
+    sr_set(sr_get() | 0xF0);
+    MEM16(0x06023B22) = MEM16(0x25F80002);
+    MEM16(0x06023B20) = MEMS16(0x06024332) | (u8)MEM16(0x25F8000A);
+    if (DSP_BUSY) {
+        if (DSP_BUSY != 1)
+            DSP_BUSY = 1;
+        else {
+            DSP_BUSY = 0;
+            v = SCU_PPAF;
+            MEM32(0x06022570) = v;
+            while (v & 0x08010000) {
+                SCU_PPAF = 0;
+                MEM16(0x060042CC) = 1;
+                v = SCU_PPAF;
+                MEM32(0x06022570) = v;
+            }
+            if (MEM32(0x06021518))
+                ((void (*)(void))MEM32(0x06021518))();
+            MEM16(0x060042CC) = 0;
+        }
+    }
+    sr_set((sr_get() & 0xFF0F) | mask << 4);
+}
+
+/* the transfer queue emptied */
+ORIG(0x06016FAC) void s1st_dmaq_reset(void)
+{
+    DMAQ_N = 0;
+}
+
+/* the queued transfers made (SGL's DMA), the queue emptied (the frame interrupt) */
+ORIG(0x06016FB8) void s1st_dmaq_flush(void)
+{
+    s32 i;
+    for (i = 0; i < (s32)DMAQ_N; i++)
+        s1st_dma_copy(DMAQ_DST(i), DMAQ_SRC(i), DMAQ_SIZE(i));
+    DMAQ_N = 0;
+}
+
+/* a transfer queued (from, to, bytes up to 0xFFFF), interrupts masked meanwhile: 1, or 0 when 20 are queued */
+ORIG(0x0601700C) s32 s1st_vdp_queue(u32 src, u32 dst, u32 n)
+{
+    u32 mask = (sr_get() & 0xF0) >> 4;
+    s32 k, r;
+    n = (u16)n;
+    sr_set(sr_get() | 0xF0);
+    k = DMAQ_N;
+    if (k > 19)
+        r = 0;
+    else {
+        DMAQ_SRC(k) = src;
+        DMAQ_DST(k) = dst;
+        DMAQ_SIZE(k) = n;
+        DMAQ_N = k + 1;
+        r = 1;
+    }
+    sr_set((sr_get() & 0xFF0F) | mask << 4);
+    return r;
+}
+
+/* n longs cleared (one, then pairs) */
+ORIG(0x0601706C) void s1st_clear_words(u32 a, s32 n)
+{
+    volatile u32 *p = (volatile u32 *)a;
+    s32 k = n >> 1;
+    if (n & 1)
+        *p++ = 0;
+    while (k) {
+        p[0] = 0;
+        p[1] = 0;
+        p += 2;
+        k--;
+    }
+}
+
+/* SGL's divide of an angle's cosine by its sine (16.16) */
+ORIG(0x060170A4) s32 s1st_tan(s32 a)
+{
+    s32 c = s1st_cos((s16)a);
+    return s1st_divfx(s1st_sin((s16)a), c);
+}
+
+/* SGL 0x06015740 called through */
+ORIG(0x060170DC) s32 s1st_170DC(u32 a)
+{
+    return s1st_15740(a);
+}
+
+/* "Unsupported Feature" and "Please report to Kodera" at text cells (1, 5) and (1, 6) */
+ORIG(0x06017278) void s1st_unsupported(void)
+{
+    s1st_print_pal((const u8 *)0x0601724C, (u16 *)s1st_text_cell(1, 5));
+    s1st_print_pal((const u8 *)0x06017260, (u16 *)s1st_text_cell(1, 6));
+}
+
+/* the same, as SGL's hook for a feature it lacks */
+ORIG(0x060172B4) void s1st_unsupported2(void)
+{
+    s1st_unsupported();
+}
+
+/* (nothing calls it) the same */
+ORIG(0x060172C8) void s1st_unsupported3(void)
+{
+    s1st_unsupported();
+}
+
+/* an interrupt's function set (through ZSYS) */
+ORIG(0x060172DC) s32 s1st_int_set(s32 n, u32 fn)
+{
+    return zsys_211BC(n, fn);
+}
+
+/* (nothing calls it) ZSYS 0x06021248 called through */
+ORIG(0x06017308) s32 s1st_17308(s32 n)
+{
+    return zsys_21248(n);
+}
