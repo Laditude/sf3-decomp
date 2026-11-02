@@ -135,11 +135,14 @@ def options(profile=None, names=()):
     return [f'-DOPT_{n}=1' for n in dict.fromkeys(want)]
 
 
-def build(original, base, c_file, out, report=None, ovl_base=None, opts=()):
+def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=()):
+    """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
+    which sit at other addresses in each file); includes: more header folders"""
     data = bytearray(open(original, 'rb').read())
     work = tempfile.mkdtemp(prefix='hybrid_')
     obj = os.path.join(work, 'c.o')
-    run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'), '-c', c_file, '-o', obj])
+    run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'), *[x for d in includes for x in ('-I', d)],
+         '-c', c_file, '-o', obj])
     heads = run([tool('objdump'), '-h', obj])
     secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', heads, re.M)
     orig = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
@@ -154,7 +157,7 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=()):
         for a in sl:                                                                           # at the kept word
             if a <= k < sl[a]: sl[a] = k
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
-    lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in LIBGCC.items()] + ['SECTIONS {'], {}, lo_
+    lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**LIBGCC, **(syms or {})}.items()] + ['SECTIONS {'], {}, lo_
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')

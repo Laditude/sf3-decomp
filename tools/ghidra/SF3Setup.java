@@ -10,8 +10,18 @@ import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.CodeUnit;
 import ghidra.program.model.mem.MemoryBlock;
 import ghidra.program.model.symbol.SourceType;
+import ghidra.program.model.data.DWordDataType;
+import ghidra.program.model.data.IntegerDataType;
+import ghidra.program.model.data.MutabilitySettingsDefinition;
+import ghidra.program.model.data.VoidDataType;
+import ghidra.program.model.data.WordDataType;
+import ghidra.program.model.listing.Data;
+import ghidra.program.model.listing.ParameterImpl;
+import ghidra.program.model.listing.ReturnParameterImpl;
+import ghidra.program.model.listing.Variable;
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 
 public class SF3Setup extends GhidraScript {
@@ -49,6 +59,35 @@ public class SF3Setup extends GhidraScript {
                     if (f != null) {
                         funcs++;
                         if (p.length > 2) { f.setName(p[2], SourceType.USER_DEFINED); names++; }
+                    }
+                    break;
+                }
+                case "SIG": {                         // SIG addr name nparams v|i: a callee with that many int
+                    String[] q = line.trim().split(" ");    // parameters and a void or int result (scene files'
+                    Address a = toAddr(Long.parseLong(q[1], 16));   // engine calls, 2 Nov 2026)
+                    disassemble(a);
+                    Function f = getFunctionAt(a);
+                    if (f == null) f = createFunction(a, q[2]);
+                    if (f != null) {
+                        f.setName(q[2], SourceType.USER_DEFINED);
+                        List<Variable> ps = new ArrayList<>();
+                        for (int i = 0; i < Integer.parseInt(q[3]); i++)
+                            ps.add(new ParameterImpl("a" + i, IntegerDataType.dataType, currentProgram));
+                        f.updateFunction(null, new ReturnParameterImpl(q[4].equals("v") ? VoidDataType.dataType
+                                : IntegerDataType.dataType, currentProgram), ps,
+                                Function.FunctionUpdateType.DYNAMIC_STORAGE_ALL_PARAMS, true, SourceType.USER_DEFINED);
+                        funcs++; names++;
+                    }
+                    break;
+                }
+                case "CONST": {                       // CONST addr size: a literal the code never changes, so
+                    String[] q = line.trim().split(" ");    // the decompiler folds its value in
+                    Address a = toAddr(Long.parseLong(q[1], 16));
+                    try {
+                        Data d = createData(a, q[2].equals("4") ? DWordDataType.dataType : WordDataType.dataType);
+                        MutabilitySettingsDefinition.DEF.setChoice(d, MutabilitySettingsDefinition.CONSTANT);
+                    } catch (Exception e) {
+                        // already code or data: leave it
                     }
                     break;
                 }

@@ -3561,6 +3561,24 @@ helpers and ZSYS. The 152 game functions are in `decomp/s3/1st.c`; the libraries
 - **Glue**: "Unsupported Feature / Please report to Kodera" (SGL's hook), ZSYS's interrupt set.
 - **Testing** (`decomp/README.md`): captured calls of a town and a battle, planted scenarios for the loader, the sound pump, the DSP jobs, textures and fades, lockstep on four states; a damage roll a point apart in a fifth is the frozen seed's frame timing (the same C with a delay matches).
 
+## Scene files: the code Sega linked into every scene (code, from the decomp, 2 Nov 2026; `decomp/s3/scenes`)
+
+S3's 169 scene files (X1*.BIN at 0x0605E000) hold about 12,700 functions but only about 2,300 distinct ones: Sega
+linked the same object files into most scenes, each copy at another address with its variables past the file's end
+(265 functions are in three files or more). `tools/decomp/scenes.py` finds the copies by signature; the C of the
+shared ones is written once (`lib*.c`, `decomp/README.md` "Scene files").
+
+- **Scene objects** (`lib_objects.c`): a scene lists its objects in entries of 20 bytes {places, objects, x, y, z},
+  ended by places 0. Places are 8 bytes {s16 id (-1 ends), s8 parent, u8 kind}, objects 56 bytes (+52 the object).
+  Kind 1 is a model object from a pool of 96 at 0x06053500 (36 bytes, +28 = 0x7FFFFFFF when free; "error 11" when
+  the pool is full), the others X005 objects. The lists start from the scene (spawn each), then a frame task moves
+  and draws them. Header slot 6 answers X022's scene-object lookups for ids below 0x4000 (the object, 0 for a model
+  object or none), slot 7 those from 0x4000 (the first object of list id - 0x4000; 0 past list 96).
+- **Scenery tables**: the start picks the map's scenery records (60 bytes) as X006 does: in place at 0x0029210C
+  (count at 0x00292108) when the header streams without bit 7, else the copy at 0x060A000C (count 0x060A0008).
+- Not every scene that carries this code runs it: X1RYUTA's scene (row 168) never starts the lists (no call in 900
+  frames from its load).
+
 ## X004, a dead model system (code, 31 Oct 2026)
 
 X004 (0x06048000, file 0x1C7, 12,464 bytes, 36 export slots, 74 functions: the 63 the disassembler finds and 11
