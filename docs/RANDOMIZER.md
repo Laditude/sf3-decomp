@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (78 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (80 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -600,8 +600,36 @@ Rules recolour 15-bit colours. The first rule that matches a colour decides it:
 Each rule can be limited to models or sprites, to some texture numbers (a headband, eyes), or to flat polygons
 only. Kate's boots are flat polygons sharing her top's olive, so they can only be told apart that way.
 
+- **Head swaps** (`transplant_head`): a stage can take another character's head ("head": {"base", "tier"}).
+  The head is the topmost part of 20 polygons or more. The donor's points move so the bottom centre of its head
+  sits on the host head's, and its polygons, attributes and vertex normals replace the host head's data.
+  `rebuild_mesh` lays the mesh out again as the disc does: header, each part's points, normals, polygons and
+  attributes, then the tail from the end of the part data (moved by a multiple of 16).
+  - The rebuild with nothing replaced gives back 382 of S3's 384 meshes byte for byte. The other two (Noon and
+    Uryudo promoted, second weapon) hold a block no record names, which it leaves out.
+  - The donor head's textures are appended and renumbered. Rules with "head": true touch only the new head's
+    textures and its part's flat polygons (Medion's hair is flat-coloured), "head": false only the rest.
+  - The host's part slot keeps its animations. In Beetle, Synbios's body with Medion's head cast Spark in
+    Julian's slot in battle 301: the head stays on through every combat pose.
+  - A mesh past 0x8000 bytes leaves that weapon's model out (the slot takes model 1). Campbell's promoted third
+    weapon with Unoma's head is 0x816C.
+  - Sprites aren't head-swapped; sprite-only rules recolour the base's hair (Ian's blond).
+- **Other packs as bases** ("pack": the modeller's pack, stage by stage): their models and every sprite folder
+  recoloured. set.json then comes from `setjson.py --batch`, which tries the monster a pack's notes name
+  ("U on Dwarf (monster 20)") as host for battle sets. The modeller names the monster definitions' "Idle n"
+  frames "Idle (Battle) n". Over the modeller's packs this brings 220 of 315 folders (196 before).
+
 First batch, all on party bases: Shade (Hayward), Sonette (Kate), Wendy (Masqurin), Shriek (Zero), Julia
-(Eldar) and Hanzo (Hagane). Recolours can't add parts: Shade's feathered cap and Sonette's ponytail would need
+(Eldar) and Hanzo (Hagane). The dwarves on the modeller's: Gates and Ridion (Gort), Paige (Jaha promoted) and
+Ruce (Luke (Lug)). Head swaps:
+- Ian (Synbios, Medion's head);
+- Deanna (Synbios, Julian's head, its hair brown);
+- Varios and Kashing (Campbell, Unoma's head);
+- Yeesha and Natasha (Masqurin promoted, Isabella's head);
+- Mayfair and Cynthia (Grace, her own head moved over so the cap and hair recolour apart);
+- Mishaela (Masqurin, Hedva's head).
+
+Nick (Synbios) and Morton (Unoma) keep their base's heads. All 21 are ready and match their roster rows. Recolours can't add parts: Shade's feathered cap and Sonette's ponytail would need
 new geometry. Compare sheets of art, model and sprites come from `Work/roster/scripts/compare_sheet.py`, and the
 packs at large from `pack_sheet.py`.
 

@@ -10,6 +10,8 @@ Recipe (JSON):
      "stages": {"U": {"base": "Hayward", "tier": 1}, "P1": {"base": "Hayward", "tier": 2}},
      "weapons": ["Arrow", "Quarrel"],                 (optional: the base's own weapon types)
      "rules": [rule, ...], "stage_rules": {"P1": [rule, ...]}}       (stage rules come first)
+  or another pack as the base: {"name": ..., "pack": "PACK_DIR", "stages": {"U": {"stage": "U"}, ...}, "rules": ...}:
+  its models and sprite frames recoloured; set.json from setjson.batch (the monster hosts its notes name).
 A rule changes a 15-bit colour; the first rule that matches a colour decides it:
     {"hue": [lo, hi], "to": deg, "sat": 1.0, "val": 1.0, "smin": 0.15, "vmin": 0.0, "vmax": 1.0}
         colours whose hue (degrees; lo > hi wraps) is in the band, saturation >= smin and value in vmin..vmax:
@@ -18,7 +20,10 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
         greys (saturation <= smax): tinted to hue `to` at saturation s
     {"from": "#rrggbb", "to": "#rrggbb", "tol": 24}
         colours within tol (per channel, 0-255) of `from`: shifted by the same difference to `to`
-  optional on any rule: "on": "models" | "sprites" (default both), "textures": [n, ...] (a model's texture numbers,
+  A stage may take another character's head: "U": {"base": "Synbios", "tier": 0, "head": {"base": "Julian",
+  "tier": 0, "drop": [parts], "scale": 1.0, "lift": 0.0, "part": n, "host_part": n}} (transplant_head; models only).
+  optional on any rule: "head": true | false (only a transplanted head's textures, or only the rest),
+  "on": "models" | "sprites" (default both), "textures": [n, ...] (a model's texture numbers,
   for details on one texture: eyes, a headband), "flat": false (leave flat-coloured polygons) or "only" (only
   them: parts that share a textured part's colour, such as Kate's boots and her top).
 """
@@ -66,11 +71,14 @@ def rule_fn(rule):
     return f
 
 
-def recolourer(rules, on, texno=None, flat=False):
+def recolourer(rules, on, texno=None, flat=False, head=None):
+    """head: whether the texture is the new head's (transplant_head), None where that doesn't apply (sprites)"""
     fns = [(r, rule_fn(r)) for r in rules if r.get('on', on) == on
            and (texno is None or 'textures' not in r or texno in r['textures'])
            and not (flat and r.get('flat', True) is False) and not (flat and 'textures' in r)
-           and not (not flat and r.get('flat') == 'only')]
+           and not (not flat and r.get('flat') == 'only')
+           and not ('head' in r and head is not None and r['head'] != head)
+           and not ('head' in r and head is None and flat and r['head'])]
     def f(v):
         if v in KEEP or not v & 0x8000: return v
         for _, fn in fns:
@@ -98,9 +106,11 @@ def sub_models(disc, t, c, tier):
     return out
 
 
-def recolour_model(d, rules):
+def recolour_model(d, rules, head_tex=None, head_part=None):
     """the sub-model with its textures (chunk 1, word-LZSS) and flat polygon colours (chunk 2 attributes) recoloured;
-    chunks after a grown texture chunk move along"""
+    chunks after a grown texture chunk move along. head_tex: the texture numbers of a transplanted head (rules
+    with "head": true touch only those, "head": false only the others); head_part: its part, whose flat polygons
+    count as the head's too"""
     import wlzss
     cs = x8view.chunks(d)
     o0 = cs[0]['off']
@@ -109,7 +119,7 @@ def recolour_model(d, rules):
     words = list(words)
     for k in range(cnt):
         w, h, off, _ = struct.unpack_from('>HHHH', d, o0 + hs + 8 * k)
-        f = recolourer(rules, 'models', texno=k)
+        f = recolourer(rules, 'models', texno=k, head=(k in head_tex) if head_tex is not None else None)
         for i in range(off * 4, min(len(words), off * 4 + w * h)): words[i] = f(words[i])
     tex = wlzss.compress(words)
     m = bytearray(d[cs[2]['off']:cs[2]['off'] + cs[2]['size']])
@@ -118,8 +128,9 @@ def recolour_model(d, rules):
     while o + 24 <= len(m) and struct.unpack_from('>I', m, o)[0] != 0xFFFFFFFF:
         recs.append(struct.unpack_from('>6I', m, o)); o += 24
     if weapon and weapon + 24 <= len(m): recs.append(struct.unpack_from('>6I', m, weapon))
-    flat = recolourer(rules, 'models', flat=True)
-    for _pt, _npt, _pl, npl, at, _vn in recs:
+    flats = {h: recolourer(rules, 'models', flat=True, head=h) for h in (None, True, False)}
+    for i, (_pt, _npt, _pl, npl, at, _vn) in enumerate(recs):
+        flat = flats[None if head_part is None else i == head_part]
         if npl > 4096 or at >= len(m): continue
         for k in range(npl):
             a = at + 12 * k
@@ -137,6 +148,126 @@ def recolour_model(d, rules):
     out = out[:end]                                         # no padding after the last chunk, as sub_models cuts
     x8view.Model(bytes(out))                                # it reads back
     return bytes(out)
+
+
+def part_records(m):
+    """([(record offset, (points, n, polygons, n, attributes, normals))], weapon record offset or None) of a mesh"""
+    _, _, table, weapon = struct.unpack_from('>4I', m, 0)
+    recs, o = [], table
+    while o + 24 <= len(m) and struct.unpack_from('>I', m, o)[0] != 0xFFFFFFFF:
+        recs.append((o, struct.unpack_from('>6I', m, o))); o += 24
+    return recs, (weapon if weapon and weapon + 24 <= len(m) else None)
+
+
+def rebuild_mesh(m, replace, empty=()):
+    """a mesh chunk laid out again with some parts' data replaced: replace {part: (points, polygons, (point bytes,
+    normal bytes, polygon bytes, attribute bytes))}; empty: parts that keep their points but draw no polygon"""
+    h0, hier, table, weapon = struct.unpack_from('>4I', m, 0)
+    recs, wr = part_records(m)
+    allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
+    first = min(p for r in allrec for p in (r[0], r[2], r[4], r[5]) if p)
+    out = bytearray(m[:first])
+    new = []
+    for i, (pt, npt, pl, npl, at, vn) in enumerate(allrec):
+        if i in replace:
+            npt, npl, (bp, bn, bl, ba) = replace[i]
+        else:
+            bp, bn, bl, ba = m[pt:pt + 12 * npt], (m[vn:vn + 6 * npt] if vn else b''), m[pl:pl + 20 * npl], m[at:at + 12 * npl]
+        ptrs = []
+        for b in (bp, bn, bl, ba):
+            while len(out) % 4: out.append(0)
+            ptrs.append(len(out) if b else 0); out += b
+        p_at, n_at, l_at, a_at = ptrs
+        new.append((p_at, npt, l_at, 0 if i in empty else npl, a_at, n_at))
+    # the tail (from the end of the part data: what lies before the table, the table, weapon record and hierarchy)
+    # as it is, its records repointed, moved by a multiple of 16 (the table keeps its alignment)
+    data_end = max(max(r[0] + 12 * r[1], r[2] + 20 * r[3], r[4] + 12 * r[3], (r[5] + 6 * r[1]) if r[5] else 0)
+                   for r in allrec)
+    tail_from = (data_end + 3) & ~3
+    while len(out) % 4 or (len(out) - tail_from) % 16: out.append(0)
+    shift = len(out) - tail_from
+    tail = bytearray(m[tail_from:])
+    for (o, _), r in zip(recs, new): struct.pack_into('>6I', tail, o - tail_from, *r)
+    if wr is not None: struct.pack_into('>6I', tail, wr - tail_from, *new[-1])
+    out += tail
+    struct.pack_into('>4I', out, 0, h0, hier + shift, table + shift, weapon + shift if wr is not None else weapon)
+    return out
+
+
+def head_part(model):
+    """the head: the topmost part (least y, y down) of 20 polygons or more, the weapon and alternates left out"""
+    best = None
+    for i, (pts, polys) in enumerate(model.parts):
+        if i == model.weapon_part or i in model.alternates or len(polys) < 20 or not pts: continue
+        top = min(p[1] for p in pts)
+        if best is None or top < best[1]: best = (i, top)
+    if best is None: raise ValueError('no head part (no part of 20 polygons or more)')
+    return best[0]
+
+
+def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale=1.0, lift=0.0):
+    """host's sub-model with donor's head part in place of its own (-> (bytes, the new texture numbers)): the
+    donor's points moved so the bottom centre of its head sits on the host head's (scaled about it), its polygons,
+    attributes (textures renumbered after the host's), and vertex normals appended to the host's mesh, the host's
+    head record pointed at them; the donor's head textures appended to the host's. drop: host parts emptied (extra
+    hair parts behind the head). The part keeps its slot, so the host's animations move the new head"""
+    import wlzss
+    H, D = x8view.Model(host), x8view.Model(donor)
+    hp = head_part(H) if host_part is None else host_part
+    dp = head_part(D) if donor_part is None else donor_part
+    hc, dc = x8view.chunks(host), x8view.chunks(donor)
+    hm = bytearray(host[hc[2]['off']:hc[2]['off'] + hc[2]['size']])
+    dm = donor[dc[2]['off']:dc[2]['off'] + dc[2]['size']]
+    hrecs, _ = part_records(hm); drecs, _ = part_records(dm)
+    _, (dpt, dnpt, dpl, dnpl, dat, dvn) = drecs[dp]
+    # anchor: the bottom centre of each head at rest
+    def anchor(pts):
+        xs, ys, zs = zip(*pts)
+        return ((min(xs) + max(xs)) / 2, max(ys), (min(zs) + max(zs)) / 2)
+    ha, da = anchor(H.parts[hp][0]), anchor(D.parts[dp][0])
+    pts = []
+    for k in range(dnpt):
+        x, y, z = (v / 65536 for v in struct.unpack_from('>3i', dm, dpt + 12 * k))
+        p = ((x - da[0]) * scale + ha[0], (y - da[1]) * scale + ha[1] - lift, (z - da[2]) * scale + ha[2])
+        pts.append(struct.pack('>3i', *(round(v * 65536) for v in p)))
+    # textures: the donor head's, appended after the host's
+    words, _ = wlzss.decompress(host, hc[1]['off']); words = list(words)
+    dwords, _ = wlzss.decompress(donor, dc[1]['off'])
+    ho0, do0 = hc[0]['off'], dc[0]['off']
+    hhs, hcnt, _ = struct.unpack_from('>III', host, ho0)
+    dhs, _, _ = struct.unpack_from('>III', donor, do0)
+    used = sorted({struct.unpack_from('>H', dm, dat + 12 * k + 2)[0] for k in range(dnpl)
+                   if struct.unpack_from('>H', dm, dat + 12 * k + 10)[0] & 0xF == 2})
+    remap, entries = {}, []
+    for n, tx in enumerate(used):
+        w, h, off, size = struct.unpack_from('>HHHH', donor, do0 + dhs + 8 * tx)
+        while len(words) % 4: words.append(0)
+        entries.append(struct.pack('>HHHH', w, h, len(words) // 4, size))
+        words += list(dwords[off * 4:off * 4 + w * h]) + [0] * max(0, w * h - len(dwords[off * 4:off * 4 + w * h]))
+        remap[tx] = hcnt + n
+    attrs = bytearray(dm[dat:dat + 12 * dnpl])
+    for k in range(dnpl):
+        texno, dirr = struct.unpack_from('>H', attrs, 12 * k + 2)[0], struct.unpack_from('>H', attrs, 12 * k + 10)[0]
+        if dirr & 0xF == 2: struct.pack_into('>H', attrs, 12 * k + 2, remap[texno])
+    # the mesh again (the disc's layout: header, each part's points, normals, polygons and attributes back to back,
+    # the part table, the weapon record, the hierarchy stream), the donor head's data in the host head's place
+    head_data = (b''.join(pts), dm[dvn:dvn + 6 * dnpt] if dvn else b'', dm[dpl:dpl + 20 * dnpl], bytes(attrs))
+    hm = rebuild_mesh(hm, {hp: (dnpt, dnpl, head_data)}, set(drop))
+    if len(hm) > x8view.MESH_MAX:
+        raise ValueError(f'mesh {len(hm):#x} bytes with the new head, over {x8view.MESH_MAX:#x} (0x80B8 crashed)')
+    # chunk 0 again: the host's header and entries, then the new ones
+    c0 = bytearray(host[ho0:ho0 + hhs + 8 * hcnt]) + b''.join(entries)
+    struct.pack_into('>II', c0, 4, hcnt + len(entries), 2 * len(words))
+    bodies = {0: bytes(c0), 1: wlzss.compress(words), 2: bytes(hm)}
+    out = bytearray(host[:0x800])
+    for i, c in enumerate(hc):
+        body = bodies.get(i, host[c['off']:c['off'] + c['size']])
+        off, room = len(out), (len(body) + 0x7FF) & ~0x7FF
+        struct.pack_into('>III', out, 16 * i, off, len(body), room)
+        out += body + bytes(room - len(body)); end = off + len(body)
+    out = bytes(out[:end])
+    x8view.Model(out)
+    return out, set(remap.values()), hp
 
 
 # ---- sprites -------------------------------------------------------------------------------------------------
@@ -174,6 +305,29 @@ def write_set(disc, t, c, tier, kind, folder, rules):
     return len(names)
 
 
+def from_pack(src, stage_from, pack, stage, rules):
+    """a stage of another pack (the modeller's, say a dwarf on the Dwarf monster's body) recoloured: its models and
+    every sprite folder's frames; set.json comes from setjson.batch afterwards (the source's notes name its hosts)"""
+    import chpenc
+    n = {}
+    for k in range(1, 5):
+        p = os.path.join(src, stage_from, f'model{k}', 'model.x8')
+        if not os.path.isfile(p): continue
+        os.makedirs(os.path.join(pack, stage, f'model{k}'), exist_ok=True)
+        with open(p, 'rb') as f: d = f.read()
+        with open(os.path.join(pack, stage, f'model{k}', 'model.x8'), 'wb') as f: f.write(recolour_model(d, rules))
+    sprites = os.path.join(src, stage_from, 'sprites')
+    f = recolourer(rules, 'sprites')
+    for kind in (sorted(os.listdir(sprites)) if os.path.isdir(sprites) else []):
+        out = os.path.join(pack, stage, 'sprites', kind); os.makedirs(out, exist_ok=True)
+        pngs = [x for x in os.listdir(os.path.join(sprites, kind)) if x.lower().endswith('.png')]
+        for x in pngs:
+            w, h, px = chpenc.png_pixels(os.path.join(sprites, kind, x))
+            write_png(os.path.join(out, x), w, h, [f(v) for v in px])
+        n[kind] = len(pngs)
+    return n
+
+
 def build(disc, t, recipe, out_dir):
     import scenario, cast, roster
     game = scenario.Game(disc)
@@ -183,15 +337,46 @@ def build(disc, t, recipe, out_dir):
     os.makedirs(pack, exist_ok=True)
     weapons = recipe.get('weapons')
     log = []
+    if 'pack' in recipe:                                  # another pack as the base, stage by stage
+        src = recipe['pack']
+        with open(os.path.join(src, 'character.json'), encoding='utf-8') as f: smeta = json.load(f)['meta']
+        for stage, s in recipe['stages'].items():
+            rules = recipe.get('stage_rules', {}).get(stage, []) + recipe.get('rules', [])
+            n = from_pack(src, s['stage'], pack, stage, rules)
+            log.append(f'{stage}: {os.path.basename(src)} {s["stage"]}, sprites {n}')
+        # the source's hosts, said in its notes as the source's stages ("U on Dwarf (monster 20)"): ours
+        import setjson
+        src_hosts = setjson.noted_monsters(smeta.get('notes', ''))
+        host_notes = '; '.join(f'{st} on {src_hosts[s["stage"]][1]} (monster {src_hosts[s["stage"]][0]})'
+                               for st, s in recipe['stages'].items() if s['stage'] in src_hosts)
+        meta = {'name': recipe['name'], 'pool': recipe.get('pool', ''), 'csv_key': recipe.get('csv_key', recipe['name']),
+                'stages': [s for s in STAGES if s in recipe['stages']], 'weapons': weapons or smeta.get('weapons', []),
+                'options': recipe.get('options', smeta.get('options', {})),
+                'notes': f'{host_notes}. ' + recipe.get('notes', '') + ' Built by makepack.py: ' + '; '.join(log)}
+        with open(os.path.join(pack, 'character.json'), 'w', encoding='utf-8') as f:
+            json.dump({'format': 'sf3-randomizer-character/2', 'meta': meta, 'files': {}}, f, indent=2)
+        return pack, log
     for stage, s in recipe['stages'].items():
         c, tier = ids[s['base']], s['tier']
         rules = recipe.get('stage_rules', {}).get(stage, []) + recipe.get('rules', [])
         subs = sub_models(disc, t, c, tier)
         if not subs: raise SystemExit(f'{s["base"]} has no combat model at tier {tier}')
+        hd = s.get('head')                               # another character's head on the base's body
+        donor = sub_models(disc, t, ids[hd['base']], hd['tier']) if hd else None
         for w, d in subs.items():
+            head_tex = head_p = None
+            if hd:
+                try:
+                    d, head_tex, head_p = transplant_head(d, donor[min(donor)], hd.get('host_part'), hd.get('part'),
+                                                  hd.get('drop', ()), hd.get('scale', 1.0), hd.get('lift', 0.0))
+                except ValueError as e:                  # the slot takes model1 (packart.pack_models)
+                    log.append(f'{stage} weapon slot {w + 1} left out: {e}')
+                    if w == min(subs): raise
+                    continue
             p = os.path.join(pack, stage, f'model{w + 1}')
             os.makedirs(p, exist_ok=True)
-            with open(os.path.join(p, 'model.x8'), 'wb') as f: f.write(recolour_model(d, rules))
+            with open(os.path.join(p, 'model.x8'), 'wb') as f: f.write(recolour_model(d, rules, head_tex, head_p))
+        if hd: log.append(f'{stage}: head of {hd["base"]} tier {hd["tier"]} (models; the sprites are the base\'s)')
         if weapons is None:
             row = next(r for r in t.stats(c) if cast.tier_of(r[1]) == tier)
             weapons = [types[row[0x73 + w]] for w in sorted(subs)]
@@ -218,8 +403,14 @@ def main():
         with open(r, encoding='utf-8') as f: recipe = json.load(f)
         recipes = recipe if isinstance(recipe, list) else [recipe]
         for rc in recipes:
-            pack, log = build(disc, t, rc, a.out)
+            try:
+                pack, log = build(disc, t, rc, a.out)
+            except (ValueError, SystemExit) as e:
+                print(f'{rc["name"]}: not built: {e}'); continue
             print(pack); [print('  ', x) for x in log]
+    import setjson                                       # packs built on other packs: their set.json files
+    for pack, stage, kind, host, note in setjson.batch(disc, t, a.out, write=True):
+        if note != 'has a set.json': print(f'  set.json {pack} {stage} {kind}: {host or "none"} ({note[:80]})')
 
 
 if __name__ == '__main__':
