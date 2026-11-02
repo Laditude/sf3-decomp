@@ -1032,6 +1032,17 @@ class MakePack(unittest.TestCase):
             n = struct.unpack_from('>3i', pl, 20 * k)
             c = [sum(M.pts[i][j] for i in idx) / 4 for j in range(3)]
             self.assertGreater(sum(n[j] * (c[j] - mid[j]) for j in range(3)), 0, k)
+        # the style options (docs/HEAD_STYLE.md): a blade spike, nape, facets, a narrower jaw, shading and a headband
+        # painted across the face (red texels in its textures) with flat quads over the hair
+        styled = dict(spec, jaw=0.86, facet=0.07, shading=1.0, nape={"width": 100, "segments": 2},
+                      headband={"y": 0.3, "height": 0.08, "colour": "#d02424", "tails": 0.5},
+                      spikes=[{"at": [65, 0.22], "dir": [0.55, 0.05, 0.6], "width": 0.24, "root": 0.55}])
+        M2, tex2, _ = headmodel.build(styled)
+        red = headgear.colour('#d02424') & 0x7FFF
+        self.assertTrue(any(any(abs((v & 31) - (red & 31)) < 3 and (v >> 5 & 31) < 8 for v in px) for _, _, px in tex2))
+        self.assertTrue(any(f[1] == headgear.colour('#d02424') for f in M2.faces))
+        jaw = lambda m: max(abs(p[0]) for p in m.pts[:80] if p[1] > 0.8 * headmodel.Head(spec).H)
+        self.assertLess(jaw(M2), jaw(M))
         k = M.faces.index(textured[0])
         self.assertEqual(struct.unpack_from('>BBHHHHH', at, 12 * k), (0, 0xC7, textured[0][4], headgear.TEXTURED, 0, 0, 2))
         d = disc(); t = cast.Tables(d)

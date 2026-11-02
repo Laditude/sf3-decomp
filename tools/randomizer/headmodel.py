@@ -23,14 +23,21 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "hairline": {"front": 2, "temple": 3, "side": 4, "back": 7}   rows of cells from the crown that are hair, by
                       column: front (within 30 degrees), temple (60), side (95), back
     "nose": 0.14, "chin": [x, y, z] the chin's point (JAW[0])
-    "ears": "human" | "elf" | {"type": "elf", "length": 0.6, "rise": 0.12, "back": 0.25}
+    "ears": "human" | "elf" | {"type": "elf", "length": 0.6, "rise": 0.12, "back": 0.25} | {"type": "human",
+            "size": 1.3}
+    "jaw": 1.0       the jaw's width (chin to under the ears); "facet": 0.06 the hair shell's ridges
+    "shading": 1.0   soft shadows painted in the face (hairline, eye sockets, nose, lip, chin)
+    "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
+    "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
+                      over the hair, tails from a knot behind
     "eyes": {"x": 0.42, "y": 0.6, "w": 0.36, "h": 0.17, "iris": "#..", "iris_light": "#..", "lid": "#..",
              "white": "#..", "tilt": 4 (degrees, outer corner up)}
     "brows": {"y": 0.47, "w": 0.32, "thick": 0.03, "colour": "#..", "tilt": 6}
     "mouth": {"y": 0.86, "w": 0.15, "colour": "#..", "open": 0.0}, "nose_mark": "#.." (the shadow under it)
     "blush": "#.." (cheeks), "paint": [{"poly" | "line": [[x, y], ...], "ellipse": [x, y, rx, ry], "colour": "#..",
              "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
-    "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "colour": optional}]   3-sided spikes of hair
+    "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "root": 0.5, "colour": optional}]   3-sided
+                      spikes of hair; "root": a blade, its base trailing that far behind (half-widths)
     "locks":  [{"from": [deg, deg], "y": 0.2, "tip": [deg, y], "out": 0.08, "ridge": 0.1}]   fringe over the face
                       (two triangles folded along a ridge; "ridge": 0 one flat triangle)
     "curtain": [{"from": deg, "to": deg, "y": 0.45, "length": 1.4, "flare": 1.25, "segments": 8, "jag": 0.25,
@@ -70,7 +77,9 @@ class Head:
         self.W, self.H, self.D = s.get('size', (4.4, 4.8, 4.6))
         self.volume = s.get('volume', 1.14)
         self.nose = s.get('nose', 0.14)
-        self.jaw = [(a, tuple(s['chin']) if a == 0 and 'chin' in s else p) for a, p in JAW]
+        jw = s.get('jaw', 1.0)                         # the jaw's width from the chin to under the ears
+        self.jaw = [(a, tuple(s['chin']) if a == 0 and 'chin' in s else (p[0] * jw, p[1], p[2]) if a <= 95 else p)
+                    for a, p in JAW]
         self.middle = (0.0, 0.5 * self.H, 0.0)
 
     # ---- the surface -----------------------------------------------------------------------------------------
@@ -201,6 +210,23 @@ def paint_face(h, density, ss=4):
     def ellipse(x, y, rx, ry, col, mir=False, alpha=1.0):
         for xx in ([x, -x] if mir else [x]): cv.ellipse(*P(xx, y), rx * ux, ry * uy, col, alpha)
 
+    if 'shading' in s:
+        # soft shadows painted into the skin, as S3's faces carry (Masqurin's, Julian's): under the fringe, in the
+        # eye sockets, down the nose's shaded side, under the lower lip and along the chin; built of stacked faint
+        # shapes so the edges fade. Kept off the face's sides, where it meets the flat-coloured skin polygons
+        k = s['shading'].get('strength', 1.0) if isinstance(s['shading'], dict) else float(s['shading'])
+        dk = rgb(s.get('skin_shade', shade(s.get('skin', '#f8c8a0'), 0.82)))
+        top = CROWN_Y[min(4, h.line_front)] if hasattr(h, 'line_front') else 0.26
+        for j in range(4):                                     # under the hairline
+            poly([(1.2, top - 0.05), (-1.2, top - 0.05), (-1.2, top + 0.01 + 0.02 * j), (0.0, top + 0.04 + 0.03 * j),
+                  (1.2, top + 0.01 + 0.02 * j)], dk, alpha=0.1 * k)
+        for j in range(3):                                     # eye sockets, toward the nose
+            ellipse(0.3, 0.53, 0.16 - 0.03 * j, 0.05 - 0.01 * j, dk, True, 0.08 * k)
+        for j in range(3):                                     # the nose's shaded side (the viewer's right)
+            poly([(-0.02, 0.56), (-0.07 - 0.02 * j, 0.62), (-0.08 - 0.02 * j, 0.72), (-0.01, 0.74)], dk, alpha=0.1 * k)
+        for j in range(3):                                     # under the lower lip, the chin
+            ellipse(0.0, 0.915, 0.12 - 0.025 * j, 0.03 - 0.006 * j, dk, False, 0.12 * k)
+            poly([(0.5, 0.9 + 0.03 * j), (0.0, 0.97 + 0.01 * j), (-0.5, 0.9 + 0.03 * j), (-0.5, 1.08), (0.5, 1.08)], dk, alpha=0.08 * k)
     if 'blush' in s:
         for k in range(6): ellipse(0.5, 0.74, 0.2 - 0.025 * k, 0.05 - 0.006 * k, rgb(s['blush']), True, 0.09)
     nm = s.get('nose_mark', shade(s.get('skin', '#f8c8a0'), 0.8))
@@ -214,7 +240,11 @@ def paint_face(h, density, ss=4):
             sm = m.get('smile', 0.006)
             line([(w, y - sm), (w * 0.4, y), (-w * 0.4, y), (-w, y - sm)], mc, 0.012)
     if 'eyes' in s: eyes(cv, s['eyes'], s.get('brows'), P, ux, uy, skin)
-    for item in s.get('paint', []):
+    paint = list(s.get('paint', []))
+    if 'headband' in s:
+        hb = s['headband']; y0 = hb.get('y', 0.3); y1 = y0 + hb.get('height', 0.07)
+        paint.insert(0, {'poly': [(1.2, y0), (-1.2, y0), (-1.2, y1), (1.2, y1)], 'colour': hb['colour']})
+    for item in paint:
         col = rgb(item['colour'])
         if 'poly' in item: poly(item['poly'], col, item.get('mirror'))
         elif 'line' in item: line(item['line'], col, item.get('width', 0.03), item.get('mirror'))
@@ -308,6 +338,7 @@ def build(spec):
     skin = s.get('skin', '#f8c8a0'); skin_shade = s.get('skin_shade', shade(skin, 0.82))
     hair = s.get('hair', '#603018')
     line = dict(front=2, temple=3, side=4, back=7); line.update(s.get('hairline', {}))
+    h.line_front = line['front']
     n = len(COLS)
     is_hair = lambda b, c: b < line[colgroup(COLS[c], COLS[(c + 1) % n])]
     # vertices: grown where every cell about them is hair
@@ -317,7 +348,12 @@ def build(spec):
             if r == 0 and c: ids[r, c] = ids[0, 0]; continue
             around = [(b, cc % n) for b in (r - 1, r) if 0 <= b < 7 for cc in (c - 1, c)] if r else [(0, cc) for cc in range(n)]
             p = h.ring(r, COLS[c])
-            if around and all(is_hair(b, cc) for b, cc in around): p = h.grow(p)
+            if around and all(is_hair(b, cc) for b, cc in around):
+                # facets: every other column of the shell out, its neighbours in: ridges running down from the
+                # crown like locks, so the gouraud light breaks on them as on the disc's hair (one colour; the
+                # shading comes from the faces' angles). Alternating by row as well striped the back across
+                f = s.get('facet', 0.0) * ((1.0 if c % 2 else -0.5) if r else 0.0)
+                p = h.grow(p, h.volume * (1 + f))
             ids[r, c] = M.point(p)
     centre_at = lambda y: (0.0, y, 0.0)
     textured = []
@@ -348,18 +384,21 @@ def build(spec):
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
             else: M.quad(q, col(hair if hair_cell else skin))
+    if 'headband' in s: headband(M, h, s['headband'], ids, is_hair, col)
     # the neck: a square tube from inside the head down to its bottom
     nl, nr = s.get('neck', (0.6, 0.2)); nr *= h.W
     zc = 0.2 * h.D / 2
     top = [M.point((nr * math.cos(a), 0.8 * h.H, zc + nr * math.sin(a))) for a in (0.785, 2.356, 3.927, 5.498)]
     bot = [M.point((nr * math.cos(a), h.H + nl, zc + nr * math.sin(a))) for a in (0.785, 2.356, 3.927, 5.498)]
     for k in range(4):
+        if k == 0 and 'nape' in s: continue                # its back, under the nape's hair
         M.quad(orient(M, [top[k], top[(k + 1) % 4], bot[(k + 1) % 4], bot[k]], (0.0, h.H, zc)), col(skin_shade))
     skull = list(M.pts)
     ears(M, h, s.get('ears', 'human'), col(skin), col(skin_shade))
     for sp in s.get('spikes', []): spike(M, h, sp, col(sp.get('colour', hair)))
     for lk in s.get('locks', []): lock(M, h, lk, col(lk.get('colour', hair)))
     for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
+    if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
     if s.get('gear'):                                   # headgear.py's shapes, fitted to the skull and neck
         G = headgear.build(s['gear'], skull)
         base = len(M.pts); M.pts += G.pts
@@ -403,9 +442,11 @@ def ears(M, h, e, skin, shade_):
             M.quad([a, t, c, a], skin, True)
             M.quad([c, t, b, c], shade_, True)
         else:
+            k = e.get('size', 1.0)
             a, b = M.point(out(top, 0.0)), M.point(out(bot, 0.0))
-            c = M.point((bot[0] + side * 0.04 * h.W, bot[1] - 0.03 * h.H, bot[2] + 0.14 * h.D / 2))
-            d = M.point((top[0] + side * 0.07 * h.W, top[1] - 0.01 * h.H, top[2] + 0.16 * h.D / 2))
+            c = M.point((bot[0] + side * 0.04 * k * h.W, bot[1] - 0.03 * h.H, bot[2] + 0.14 * k * h.D / 2))
+            d = M.point((top[0] + side * 0.07 * k * h.W, top[1] - 0.01 * h.H - 0.04 * (k - 1) * h.H,
+                         top[2] + 0.16 * k * h.D / 2))
             M.quad([a, d, c, b], skin, True)
 
 
@@ -422,10 +463,26 @@ def spike(M, h, sp, colour):
     p, u, v = tangents(h, deg, y)
     w = sp.get('width', 0.25) * h.W / 2
     sink = [h.middle[i] + (p[i] - h.middle[i]) * 0.97 for i in range(3)]    # a little into the shell
-    base = [M.point(tuple(sink[i] + w * (math.cos(a) * u[i] + math.sin(a) * v[i]) for i in range(3)))
-            for a in (0.0, 2.094, 4.189)]
     dx, dy, dz = sp['dir']
     tip_p = (p[0] + dx * h.W / 2, p[1] + dy * h.H, p[2] + dz * h.D / 2)
+    if 'root' in sp:
+        # a blade, as Synbios's spikes: the base a long narrow triangle along the spike's sweep, its point toward
+        # the tip and its wide end trailing behind, so the spike tapers from a broad root into a long point
+        nrm = [p[i] - h.middle[i] for i in range(3)]; L = math.sqrt(sum(x * x for x in nrm)) or 1
+        nrm = [x / L for x in nrm]
+        dvec = [tip_p[i] - p[i] for i in range(3)]
+        dn = sum(dvec[i] * nrm[i] for i in range(3))
+        along = [dvec[i] - dn * nrm[i] for i in range(3)]; L = math.sqrt(sum(x * x for x in along))
+        along = [x / L for x in along] if L > 1e-6 else u
+        across = [nrm[1] * along[2] - nrm[2] * along[1], nrm[2] * along[0] - nrm[0] * along[2],
+                  nrm[0] * along[1] - nrm[1] * along[0]]
+        back = sp['root'] * h.W / 2
+        base = [M.point(tuple(sink[i] + along[i] * w * 0.5 for i in range(3))),
+                M.point(tuple(sink[i] - along[i] * back + across[i] * w for i in range(3))),
+                M.point(tuple(sink[i] - along[i] * back - across[i] * w for i in range(3)))]
+    else:
+        base = [M.point(tuple(sink[i] + w * (math.cos(a) * u[i] + math.sin(a) * v[i]) for i in range(3)))
+                for a in (0.0, 2.094, 4.189)]
     tip = M.point(tip_p)
     axis = tuple((sink[i] * 2 + tip_p[i]) / 3 for i in range(3))
     for k in range(3):
@@ -476,6 +533,54 @@ def curtain(M, h, cu, colour):
             tip = M.point(tuple((a[i] + b[i]) / 2 for i in range(3)))
             M.pts[tip] = (M.pts[tip][0], M.pts[tip][1] + jag * (1 if k % 2 else 0.55), M.pts[tip][2])
             M.quad(orient(M, [bots[k], bots[k + 1], tip, bots[k]], inside), c, True)
+
+
+def headband(M, h, hb, ids, is_hair, col):
+    """a band round the head as Julian's: painted across the face's textures (paint_face), flat quads just off the
+    lattice where it passes over hair or the sides (each column's points taken along the lattice's own edges, so
+    the band sits on the shell whether a point was grown or not); "tails": two strips hanging from a knot behind"""
+    y0, y1 = hb.get('y', 0.3) * h.H, (hb.get('y', 0.3) + hb.get('height', 0.07)) * h.H
+    colour = col(hb['colour'])
+    n = len(COLS)
+
+    def on_column(c, y):
+        pts = [M.pts[ids[r, c]] for r in range(8)]
+        for a, b in zip(pts, pts[1:]):
+            if a[1] <= y <= b[1] and b[1] > a[1]:
+                f = (y - a[1]) / (b[1] - a[1]); q = [a[i] + (b[i] - a[i]) * f for i in range(3)]
+                return (q[0] * 1.03, q[1], q[2] * 1.03)
+        return pts[-1]
+    band_of = lambda y: max(r for r in range(7) if CROWN_Y[min(r, 4)] * h.H <= y) if y < CROWN_Y[4] * h.H else 4
+    b = band_of((y0 + y1) / 2)
+    top = [M.point(on_column(c, y0)) for c in range(n)]
+    bot = [M.point(on_column(c, y1)) for c in range(n)]
+    for c in range(n):
+        c2 = (c + 1) % n
+        face = not is_hair(b, c) and abs(COLS[c]) <= FACE_COLS and abs(COLS[c2]) <= FACE_COLS
+        if face: continue                                  # painted there
+        M.quad(orient(M, [top[c], top[c2], bot[c2], bot[c]], (0.0, (y0 + y1) / 2, 0.0)), colour)
+    if hb.get('tails'):
+        L = hb['tails'] * h.H
+        knot = M.pts[top[COLS.index(180)]]
+        for side in (1, -1):
+            a = M.point((knot[0], knot[1], knot[2] + 0.05))
+            b_ = M.point((knot[0] + side * 0.08 * h.W, knot[1] + L, knot[2] + 0.2 * h.D / 2))
+            c_ = M.point((knot[0] + side * 0.17 * h.W, knot[1] + L * 0.9, knot[2] + 0.16 * h.D / 2))
+            M.quad([a, b_, c_, a], colour, True)
+
+
+def nape(M, h, na, colour):
+    """the back hair brought down to a point over the neck, as Synbios's: a fan from the shell at the nape (from
+    -"width" to +"width" degrees through the back) to a point "length" (of H) below it"""
+    wd, n, y = na.get('width', 110), na.get('segments', 4), na.get('y', 0.78)
+    pts = [h.surface(180 - wd + 2 * wd * k / n, y, True) for k in range(n + 1)]
+    mid = h.surface(180, y, True)
+    apex = (mid[0], mid[1] + na.get('length', 0.35) * h.H, mid[2] * na.get('in', 0.75))    # in toward the neck
+    ia = M.point(apex)
+    ids = [M.point(q) for q in pts]
+    inside = (0.0, mid[1], 0.0)
+    for k in range(n):
+        M.quad(orient(M, [ids[k], ids[k + 1], ia, ids[k]], inside), colour)
 
 
 def placed(spec, anchor):
