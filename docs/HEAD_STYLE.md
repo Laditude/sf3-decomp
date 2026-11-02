@@ -1,5 +1,8 @@
 # Replicating S3's head style: technique log
 
+The rules to follow are in `docs/ART_STYLE.md` (the style guide); this log keeps what was measured and tried, and
+why, in the order it happened.
+
 How the combat models' heads on the disc are built, and how `tools/randomizer/headmodel.py` copies each trait for
 heads made from nothing (makepack: a stage's "head": {"new": spec}). Each entry says what we measured on the disc,
 the technique and its spec option, the values that worked, and how it was checked. Newest entries at the end of
@@ -9,7 +12,8 @@ render, and a sheet of the same heads from eight angles at one scale.
 
 References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and P2, Grace P1; for faces and eyes
 every party member's head front-on at tiers 0-2 (scratch eyestudy.py, measure.py: face outline, neck, eye boxes
-and pixel classes).
+and pixel classes); 25 heads front-on scaled to one eye-line-to-chin distance for their features (feat.py,
+eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py).
 
 ## Budget and structure
 
@@ -19,12 +23,15 @@ and pixel classes).
   *Technique:* aim at the base's own head count; spend polygons on the face and the hair's outline, not on what the
   camera hardly sees: the crown and the underside fans pair their triangles into quads, and the neck's back face
   is left out when the nape covers it. Per-stage spec overrides (the recipe builder's "head_stage") trim a stage
-  that has less room: Ian's P2 head drops its top blades and headband tails (107 to 97).
+  that has less room: Ian's P2 head drops its top blades and headband tails (107 to 97); with Medion's fringe
+  (113 polygons) his P2 head also drops the side blades and makes four of its six locks single triangles.
 - **Flat versus textured** (2 Nov). About three quarters of a head's polygons are flat-coloured (attribute mode
   0x4C4); the face is 20 to 26 textured ones (0x4AC), each with its own small texture, 8 to 64 texels wide.
   *Technique:* skin cells of the skull lattice within 60 degrees of the front are textured; everything else is
   flat. Each face polygon's texture is sampled from one front-view painting through the polygon's corners (VDP1
-  maps a texture's corners A B C D, top left clockwise, onto the polygon), 18 texels a model unit.
+  maps a texture's corners A B C D, top left clockwise, onto the polygon), 18 texels a model unit. On a face
+  copied from the disc (below) the textured cells reach 95 degrees, as the disc's do (26 textured polygons for
+  Mars, the count of polygons unchanged).
 - **Lighting does the shading** (2 Nov). Hair is a single flat colour on every reference (Synbios one brown,
   Julian one orange); its light and shade come only from gouraud over the faces' angles.
   *Technique:* one hair colour per head; shape the geometry so the light breaks on it (see Facets).
@@ -61,6 +68,24 @@ and pixel classes).
   *Technique:* the head is placed by its chin on the host head's chin (makepack `chin_anchor`: the lowest of the
   front-most points of the head's lowest quarter); the neck is a stub 0.3 units below the chin, 0.64 of the skull's
   width across, hidden in the collar.
+- **Face shapes copied from the disc** (2 Nov; the user: the face shapes, jaws and cheeks, can be replicated;
+  eyes, mouths, hair and ears carry the personal details). Seen side by side at one eye-line-to-chin scale, the
+  disc's textured face is a broad mask: a flat band across the eyes reaching the sides of the head (half-width
+  0.84 to 0.9 of the eye line to chin on Synbios, Julian, Medion, Murasame and Syntesis), its lower half a wedge of
+  triangles to the chin, the jaw running straight back under the ears. Ours stopped at 60 degrees, so the hair at
+  the temples crowded the eyes and the face read narrow.
+  *Technique:* "face": a disc character's name (or {name: weight, ...}). makepack reads that head's face
+  (headmodel `face_ref`: its textured polygons and the flat skin ones in front of the ears, scaled to its eye line
+  to chin, the eye line where its eye whites' texels are) and the face lattice's points from row 2 down, within 95
+  degrees of the front, are put on it (`Head.fit`): along the ray from the middle of the head at the eye line, the
+  face's farthest crossing; where the ray misses (the jaw line under a narrow chin) the face's nearest point, if
+  within 0.2 of the eye line to chin; both sides meaned so the face stays symmetric; several faces weighted. The
+  disc face's eye line goes on ours, its eye line to chin on ours, its front at the eye line on the skull's. The
+  texture painting is unchanged (it maps through each polygon's corners), the hair grows from the fitted points,
+  and the head is placed by its fitted chin. Mars: half Synbios, half Medion; Ian: Medion (his chin now as pointed
+  as Medion's; before the nearest-point fallback it stayed wide, 0.78 and 0.5 of the eye line's width at 3/4 and
+  0.9 of the way down against Medion's 0.68 and 0.3); Pyra: Marky; Karry: Syntesis. "jaw" stays for heads without
+  a "face".
 - **Ears stand out** (2 Nov). Synbios's ears are large single quads angled out and back.
   *Technique:* "ears": {"type": "human", "size": 1.35} (one double-sided quad each); elves take a two-triangle
   ear (light and shade halves).
@@ -87,7 +112,19 @@ and pixel classes).
   below the brows; Julian's shell edge is cut into points over the forehead.
   *Technique:* "locks": two triangles folded along a ridge (or one flat one, "ridge": 0) from the shell's hairline
   to a tip just in front of the face, sort byte 0xC1 (the nearest corner's depth) so they draw over the forehead.
-  Tips at 0.5 of the head's height, 0.12 out.
+  Tips at 0.5 of the head's height, 0.12 out (superseded below: they covered the eyes).
+- **Fringe clear of the eyes, as Medion's** (2 Nov; the user: Ian's eyes were covered, his fringe should resemble
+  Medion's). Measured in face units (x of the half-face at the eye line; height from the eye line, 0, to the chin,
+  1, negative above): Medion's front hair ends at -0.48 to -0.55 right across the forehead, above his brows, with
+  the parting a shallow point in the middle; his side locks hang at x about 1.0, beside the eyes, down to +0.25 to
+  +0.44. Synbios's fringe tips stop at -0.4 to -0.66 over the face and reach the eye line only at the sides (x 0.68
+  to 1.0). Our locks' tips were at -0.19, the eyes' tops at -0.15.
+  *Technique:* fringe tips no lower than 0.36 of the head's height (about -0.36, just above the brows) within 45
+  degrees of the front; anything longer hangs at 70 degrees or more, outside the eyes (their outer corners are at
+  about 53 degrees). Ian: four short points over his headband (moved up to 0.24-0.31, above the brows as in his
+  art) and two locks at 86 degrees down to 0.7; Pyra's and Karry's front locks shortened the same way, their long
+  ones moved out to 72 degrees, and their temples' hairline raised a row so the hair no longer covers the outer
+  halves of the eyes.
 - **Back hair over the neck** (2 Nov). Synbios's back hair comes down to a point at the nape, hiding the neck;
   ours showed a bare square neck from behind.
   *Technique:* "nape": a fan from the shell at the nape to a point below it, angled in toward the neck ("in":
@@ -140,6 +177,29 @@ and pixel classes).
   *Technique:* "iris_w" 0.42; the face polygons that carry the eyes are textured at 26 texels a unit across and 12
   down ("eye_texel"), the others at 16 ("texel"), so Mars's eye cells are 24 x 9-10 texels and his face's textures
   6 KB (18 KB before).
+- **Eye spacing, size, lids and brows** (2 Nov; the user: the eyes appear too far apart). On the 25-face sheet at
+  one scale the irises' middles sit 0.40 (Medion) to 0.47 (Synbios) of the eye line to chin from the face's
+  middle, and each eye, lid included, is about half that distance wide; the earlier "0.6 of the way out" was
+  measured against a face narrowed by our own hair. Ours were at 0.58 of W/2 (0.51 of the eye line to chin) and
+  0.6 wide plus a long flick and lashes: about 0.7. The dark upper lid is thick and ends in a short downturn at the
+  outer corner; Medion's and Marky's have a dark lower lid. Brows are short thick bars close over the eyes
+  (Medion's about 0.13 of the head's height above the eye's middle, Murasame's closer), often the hair's colour.
+  *Technique:* eyes x 0.48 (0.42 of the eye line to chin; measured 0.50 to 0.53 of the half-face against the
+  disc's 0.47 to 0.6), w 0.5, h 0.14, lid band 0.45, a short downturn instead of the flick; "lower": "dark" per
+  character. Brows: the eye's width, 0.85 of the eye's height above its middle, 0.03 thick.
+- **No eyelashes** (2 Nov; the user: incongruous). The lash strokes are gone from the painter, for every
+  character; the women's eyes differ by shape, lid and colour instead.
+- **Mouth and nose** (2 Nov). The disc's mouths are a short dark mark with a lighter lower lip under it, 0.57 to
+  0.67 of the way from the eye line to the chin (Medion 0.57, Synbios and Murasame 0.63, Justin 0.67); ours sat at
+  0.70 and was wider. The nose is a small shade about 0.35 to 0.45 of the way down.
+  *Technique:* mouth y 0.82 of the height (0.62 of the way), w 0.1, a lower-lip stroke under it; the painted lip
+  and chin shadow follow the mouth; the nose's painted side shortened to the nose's tip.
+- **Personal features** (2 Nov). The face's shape is copied; what tells the characters apart is chosen per
+  character from the disc's range, after their art: Mars (big round blue eyes in his art) a taller eye (h 0.16),
+  a wider iris (0.46), a dark lower lid like Medion's and thick auburn brows; Ian narrower, calmer eyes (h 0.13)
+  under fair brows tilted 8 degrees; Pyra brown eyes with a dark lower lid like Marky's, blush and a red mouth;
+  Karry a violet mouth and her forehead mark. Ears stay the head's own pieces (human size, elf length and rise)
+  and the hair its own shell and pieces.
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the

@@ -388,6 +388,25 @@ def chin_anchor(pts):
     return (min(p[0] for p in low) + max(p[0] for p in low)) / 2, chin[1], chin[2]
 
 
+def face_shapes(disc, t, ids, spec):
+    """spec with its "face" (a disc character's name, "Name:tier", or {name: weight}) read into "_face" for
+    headmodel: each face's shape (headmodel.face_ref) from the head part of its combat model (its lowest tier
+    unless said)"""
+    if 'face' not in spec: return spec
+    faces = spec['face'] if isinstance(spec['face'], dict) else {spec['face']: 1.0}
+    out = []
+    for name, w in faces.items():
+        nm, _, tier = name.partition(':')
+        if nm not in ids: raise SystemExit(f'face: no character {nm!r}')
+        subs = next((s for s in (sub_models(disc, t, ids[nm], k) for k in ([int(tier)] if tier else range(4))) if s), None)
+        if not subs: raise SystemExit(f'face: {nm} has no combat model' + (f' at tier {tier}' if tier else ''))
+        import headmodel
+        m = x8view.Model(subs[min(subs)])
+        pts, polys = m.parts[head_part(m, 'largest')]
+        out.append((w, headmodel.face_ref(pts, polys, m.textures)[0]))
+    return dict(spec, _face=out)
+
+
 def new_head(host, spec, host_part=None, drop=()):
     """host's sub-model with a head made from nothing (headmodel.py: spec) in place of its own, its chin on the
     host head's (-> (bytes, the new texture numbers, the head part))"""
@@ -574,7 +593,8 @@ def build(disc, t, recipe, out_dir):
             if hd:
                 try:
                     if 'new' in hd:                      # a head made from nothing (headmodel.py)
-                        d, head_tex, head_p = new_head(d, hd['new'], hd.get('host_part'), hd.get('drop', ()))
+                        d, head_tex, head_p = new_head(d, face_shapes(disc, t, ids, hd['new']), hd.get('host_part'),
+                                                       hd.get('drop', ()))
                     else:
                         d, head_tex, head_p = transplant_head(d, donor[min(donor)], hd.get('host_part'), hd.get('part'),
                                                               hd.get('drop', ()), hd.get('scale', 1.0), hd.get('lift', 0.0))

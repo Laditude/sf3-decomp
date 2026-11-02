@@ -5,7 +5,7 @@ for that polygon (as S3's heads have: Synbios's 94 polygons, 22 textures of 8-40
 
 The head is built in its own frame: x across (+x the model's left, the viewer's left as it faces them), y down
 from the top of the skull (0) to the chin (H), z from front (-) to back (+), the middle of the skull at x = z = 0.
-It is then moved so the bottom of its neck sits where the host head's neck ends.
+It is then moved so its chin sits on the host head's chin (makepack.chin_anchor).
 
   skull   a lattice of rings round the head: r0 the crown, r1-r4 the cranium (CROWN_Y), r5-r7 from r4 down to the
           jaw line (JAW: the chin in front, the jaw's angle under the ears, the nape behind), ten columns (COLS:
@@ -27,14 +27,19 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
             "size": 1.3}
     "jaw": 0.5       the face's outline from the eye line to the chin, between Synbios's slim face (0) and
                       Julian's full one (1); "facet": 0.06 the hair shell's ridges
+    "face": "Synbios" | "Synbios:0" (its lowest tier unless said) | {"Synbios": 0.5, "Julian": 0.5}   the face's
+                      shape (jaw, cheeks, nose, brow) taken from disc heads (makepack.py reads them into "_face": [(weight, face_ref's triangles)]):
+                      the face lattice's points put on them, weighted (Head.fit); "jaw" then unused
     "shading": 1.0   soft shadows painted in the face (hairline, eye sockets, nose, lip, chin)
     "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
     "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
                       over the hair, tails from a knot behind
-    "eyes": {"x": 0.58, "y": 0.53, "w": 0.6, "h": 0.15, "iris_w": 0.42, "iris": "#..", "iris_light": "#..", "lid": "#..",
-             "white": "#..", "tilt": 4 (degrees, outer corner up)}
-    "brows": {"y": 0.36, "w": 0.51, "thick": 0.022, "colour": "#..", "tilt": 6}
-    "mouth": {"y": 0.86, "w": 0.15, "colour": "#..", "open": 0.0}, "nose_mark": "#.." (the shadow under it)
+    "eyes": {"x": 0.48, "y": 0.53, "w": 0.5, "h": 0.14, "iris_w": 0.42, "iris": "#..", "iris_light": "#..", "lid": "#..",
+             "white": "#..", "tilt": 4 (degrees, outer corner up),
+             "lower": "dark" (a dark lower lid; else a light stroke), "lid_width": 0.45}   no lashes (docs/ART_STYLE.md)
+    "brows": {"y": eye y - 0.85 h, "w": the eye's, "thick": 0.03, "colour": "#..", "tilt": 6}
+    "mouth": {"y": 0.82, "w": 0.1, "colour": "#..", "open": 0.0, "smile": 0.006}, "nose_mark": "#.." (the shadow
+             under the nose)
     "blush": "#.." (cheeks), "paint": [{"poly" | "line": [[x, y], ...], "ellipse": [x, y, rx, ry], "colour": "#..",
              "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
     "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "root": 0.5, "colour": optional}]   3-sided
@@ -63,7 +68,11 @@ SLIM = ((0.0, 1.0), (0.25, 0.97), (0.5, 0.86), (0.75, 0.65), (0.9, 0.27), (1.0, 
 FULL = ((0.0, 1.0), (0.25, 0.99), (0.5, 0.97), (0.75, 0.53), (0.9, 0.22), (1.0, 0.0))
 LOWER = (0.38, 0.72, 1.0)                        # r5-r7: from r4 toward the jaw line
 EYE_Y = 0.53                                     # the eye line, of H
-FACE_COLS = 60                                   # the textured face: skin cells within this many degrees
+FACE_COLS = 60                                   # the textured face: skin cells within this many degrees (95 on a
+                                                 # disc face's shape: theirs reach the sides of the head)
+EYE_X = 0.48                                     # the eyes' middles, of W/2: half way out across the disc's faces
+MOUTH_Y = 0.82                                   # 0.6 of the way from the eye line to the chin, as the disc's
+EYE_W, EYE_H = 0.5, 0.14                         # the eye's width (of W/2) and height (of H), the lid's flick apart
 
 
 def rgb(c):
@@ -98,8 +107,41 @@ class Head:
         self.jaw = [(a, tuple(s['chin']) if a == 0 and 'chin' in s else
                      (outline((p[1] - ye) / (1 - ye)) * hw_e, p[1], p[2]) if 0 < a <= 95 else p) for a, p in JAW]
         self.middle = (0.0, 0.5 * self.H, 0.0)
+        # "_face": disc faces (face_ref) to put the face on, weighted; their eye line on ours, their eye line to chin
+        # on ours, their front at the eye line on the skull's
+        self.refs, self.fitted = [], {}
+        if s.get('_face'):
+            U, y_e = self.H * (1 - ye), self.H * ye
+            zf = self.surface(0, ye)[2]
+            tot = sum(w for w, _ in s['_face'])
+            for w, tris in s['_face']:
+                self.refs.append((w / tot, [tuple((x * U, y_e + y * U, zf + z * U) for x, y, z in t) for t in tris]))
+            self.fit_from = (0.0, y_e, 0.0)
+            self.snap = 0.2 * U
+        self.face_cols = s.get('face_cols', 95 if self.refs else FACE_COLS)
 
     # ---- the surface -----------------------------------------------------------------------------------------
+    def fit(self, p):
+        """p (the skull's point) moved onto the disc faces: where the ray to it from the middle of the head at the
+        eye line crosses each face (the farthest crossing); where it misses (the jaw line below a narrow chin, the
+        sides past the face) the face's nearest point if that is near, else p. Both sides found and meaned (x
+        mirrored), so the face stays symmetric; the faces' points weighted"""
+        c = self.fit_from
+        acc = [0.0, 0.0, 0.0]
+        for w, tris in self.refs:
+            for sx in (1, -1):
+                q = (p[0] * sx, p[1], p[2])
+                d = [q[i] - c[i] for i in range(3)]
+                L = math.sqrt(sum(v * v for v in d)) or 1
+                d = [v / L for v in d]
+                ts = [v for v in (ray_tri(c, d, tri) for tri in tris) if v is not None]
+                if ts: r = tuple(c[i] + d[i] * max(ts) for i in range(3))
+                else:
+                    r = min((closest_on_tri(q, tri) for tri in tris), key=lambda v: math.dist(v, q))
+                    if math.dist(r, q) >= self.snap: r = q
+                for i in range(3): acc[i] += w / 2 * (r[i] * sx if i == 0 else r[i])
+        return tuple(acc)
+
     def jaw_at(self, deg):
         a = abs((deg + 180) % 360 - 180)
         for (a0, p0), (a1, p1) in zip(self.jaw, self.jaw[1:]):
@@ -110,7 +152,14 @@ class Head:
         raise ValueError(deg)
 
     def ring(self, r, deg):
-        """ring r's point at deg (the skin, not grown)"""
+        """ring r's point at deg (the skin, not grown): on the disc faces of "_face" (fit) from r2 down, within 95
+        degrees of the front"""
+        if not self.refs or r < 2 or abs(deg) > 95: return self.shape(r, deg)
+        if (r, deg) not in self.fitted: self.fitted[r, deg] = self.fit(self.shape(r, deg))
+        return self.fitted[r, deg]
+
+    def shape(self, r, deg):
+        """ring r's point at deg as drawn by the tables (CROWN_*, JAW and the outline)"""
         t = math.radians(deg)
         if r <= 4:
             c, s = math.cos(t), math.sin(t)
@@ -119,7 +168,7 @@ class Head:
             p = [k * self.W / 2 * s, CROWN_Y[r] * self.H, (-k * zf + CROWN_Z[r]) * self.D / 2]
             if r == 4 and deg == 0: p[2] -= 0.05 * self.D / 2              # the bridge of the nose
             return tuple(p)
-        p4, j = self.ring(4, deg), self.jaw_at(deg)
+        p4, j = self.shape(4, deg), self.jaw_at(deg)
         f = LOWER[r - 5]
         p = [p4[i] + (j[i] - p4[i]) * f for i in range(3)]
         if r == 5:
@@ -149,6 +198,94 @@ class Head:
     def face_xy(self, p):
         """a head-frame point -> the face canvas's (x in half-widths, y in heights)"""
         return p[0] / (self.W / 2), p[1] / self.H
+
+
+def ray_tri(o, d, tri):
+    """the distance along the ray o + t d (d of length 1) to the triangle, or None (Moller-Trumbore, both faces)"""
+    a, b, c = tri
+    e1 = [b[i] - a[i] for i in range(3)]; e2 = [c[i] - a[i] for i in range(3)]
+    p = (d[1] * e2[2] - d[2] * e2[1], d[2] * e2[0] - d[0] * e2[2], d[0] * e2[1] - d[1] * e2[0])
+    det = sum(e1[i] * p[i] for i in range(3))
+    if abs(det) < 1e-12: return None
+    s = [o[i] - a[i] for i in range(3)]
+    u = sum(s[i] * p[i] for i in range(3)) / det
+    if not -1e-6 <= u <= 1 + 1e-6: return None
+    q = (s[1] * e1[2] - s[2] * e1[1], s[2] * e1[0] - s[0] * e1[2], s[0] * e1[1] - s[1] * e1[0])
+    v = sum(d[i] * q[i] for i in range(3)) / det
+    if v < -1e-6 or u + v > 1 + 1e-6: return None
+    t = sum(e2[i] * q[i] for i in range(3)) / det
+    return t if t > 0 else None
+
+
+def closest_on_tri(p, tri):
+    """the triangle's point nearest p (Ericson, Real-Time Collision Detection 5.1.5)"""
+    a, b, c = tri
+    sub = lambda u, v: [u[i] - v[i] for i in range(3)]
+    dot = lambda u, v: sum(u[i] * v[i] for i in range(3))
+    at = lambda o, u, s, v=None, t=0.0: tuple(o[i] + u[i] * s + (v[i] * t if v else 0.0) for i in range(3))
+    ab, ac, ap = sub(b, a), sub(c, a), sub(p, a)
+    d1, d2 = dot(ab, ap), dot(ac, ap)
+    if d1 <= 0 and d2 <= 0: return tuple(a)
+    bp = sub(p, b); d3, d4 = dot(ab, bp), dot(ac, bp)
+    if d3 >= 0 and d4 <= d3: return tuple(b)
+    vc = d1 * d4 - d3 * d2
+    if vc <= 0 and d1 >= 0 and d3 <= 0: return at(a, ab, d1 / (d1 - d3))
+    cp = sub(p, c); d5, d6 = dot(ab, cp), dot(ac, cp)
+    if d6 >= 0 and d5 <= d6: return tuple(c)
+    vb = d5 * d2 - d1 * d6
+    if vb <= 0 and d2 >= 0 and d6 <= 0: return at(a, ac, d2 / (d2 - d6))
+    va = d3 * d6 - d5 * d4
+    if va <= 0 and d4 - d3 >= 0 and d5 - d6 >= 0:
+        return at(b, sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)))
+    den = 1.0 / (va + vb + vc)
+    return at(a, ab, vb * den, ac, vc * den)
+
+
+def face_ref(pts, polys, textures):
+    """a disc head part's face as a shape for "face" (Head.fit) -> (triangles, report): its textured polygons and
+    its flat skin-coloured ones in front of the ears and above the chin, in units of its eye line to chin, from the
+    face's middle (x), its eye line (y: the mean height of the eye whites' texels) and its front at the eye line (z).
+    pts the part's points (y down, the front at -z), polys [(4 point numbers, dir, texture, colour)] (x8view's),
+    textures [(w, h, 15-bit words)]"""
+    from collections import Counter
+    unpack = lambda v: ((v & 31) * 255 // 31, (v >> 5 & 31) * 255 // 31, (v >> 10 & 31) * 255 // 31)
+    tex = [p for p in polys if p[1] & 0xF == 2 and p[2] < len(textures)]
+    if not tex: raise ValueError('no textured polygons')
+    skin = unpack(Counter(v for p in tex for v in textures[p[2]][2] if v & 0x8000).most_common(1)[0][0])
+    tp = [pts[v] for p in tex for v in p[0]]
+    cx = (min(p[0] for p in tp) + max(p[0] for p in tp)) / 2
+    xr = max(abs(p[0] - cx) for p in tp)
+    chin = max(p[1] for p in tp)
+    # the eye line: where the whites are (only the eyes hold near-white texels)
+    ys = []
+    for vs, dirr, tx, _ in tex:
+        tw, th, px = textures[tx]
+        A, B, C, D = (pts[v] for v in vs)
+        for j in range(th):
+            for i in range(tw):
+                r, g, b = unpack(px[j * tw + i])
+                if not (px[j * tw + i] & 0x8000 and min(r, g, b) > 165 and max(r, g, b) - min(r, g, b) < 60): continue
+                s_, t_ = (i + 0.5) / tw, (j + 0.5) / th
+                if dirr & 0x10: s_ = 1 - s_
+                if dirr & 0x20: t_ = 1 - t_
+                ys.append((1 - s_) * (1 - t_) * A[1] + s_ * (1 - t_) * B[1] + s_ * t_ * C[1] + (1 - s_) * t_ * D[1])
+    if not ys: raise ValueError('no eye whites in the face textures')
+    eye = sum(ys) / len(ys)
+    U = chin - eye
+    near = lambda c: sum(abs(a - b) for a, b in zip(unpack(c), skin)) < 70
+    tris = []
+    for vs, dirr, tx, colour in polys:
+        q = [pts[v] for v in vs]
+        cen = [sum(p[i] for p in q) / 4 for i in range(3)]
+        if not (dirr & 0xF == 2 or (near(colour) and abs(cen[0] - cx) <= xr and cen[1] <= chin)): continue
+        q = [((p[0] - cx) / U, (p[1] - eye) / U, p[2] / U) for p in q]
+        for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+            if len({tuple(p) for p in t}) == 3: tris.append(t)
+    ts = [v for v in (ray_tri((0.0, 0.0, 100.0), (0.0, 0.0, -1.0), t) for t in tris) if v is not None]
+    if not ts: raise ValueError('the eye line misses the face')
+    zf = 100.0 - max(ts)
+    tris = [tuple((x, y, z - zf) for x, y, z in t) for t in tris]
+    return tris, {'eye_line_to_chin': round(U, 3), 'half_width': round(xr / U, 3), 'triangles': len(tris)}
 
 
 def colgroup(d0, d1):
@@ -233,6 +370,7 @@ def paint_face(h, density, ss=4):
         # shapes so the edges fade. Kept off the face's sides, where it meets the flat-coloured skin polygons
         k = s['shading'].get('strength', 1.0) if isinstance(s['shading'], dict) else float(s['shading'])
         dk = rgb(s.get('skin_shade', shade(s.get('skin', '#f8c8a0'), 0.82)))
+        my = s.get('mouth', {}).get('y', MOUTH_Y)
         top = CROWN_Y[min(4, h.line_front)] if hasattr(h, 'line_front') else 0.26
         for j in range(4):                                     # under the hairline
             poly([(1.2, top - 0.05), (-1.2, top - 0.05), (-1.2, top + 0.01 + 0.02 * j), (0.0, top + 0.04 + 0.03 * j),
@@ -240,9 +378,9 @@ def paint_face(h, density, ss=4):
         for j in range(3):                                     # eye sockets, toward the nose
             ellipse(0.4, 0.45, 0.2 - 0.04 * j, 0.04 - 0.008 * j, dk, True, 0.07 * k)
         for j in range(3):                                     # the nose's shaded side (the viewer's right)
-            poly([(-0.02, 0.56), (-0.07 - 0.02 * j, 0.62), (-0.08 - 0.02 * j, 0.72), (-0.01, 0.74)], dk, alpha=0.1 * k)
+            poly([(-0.02, 0.63), (-0.06 - 0.015 * j, 0.67), (-0.07 - 0.015 * j, 0.73), (-0.01, 0.745)], dk, alpha=0.1 * k)
         for j in range(3):                                     # under the lower lip, the chin
-            ellipse(0.0, 0.915, 0.12 - 0.025 * j, 0.03 - 0.006 * j, dk, False, 0.12 * k)
+            ellipse(0.0, my + 0.055, 0.12 - 0.025 * j, 0.03 - 0.006 * j, dk, False, 0.12 * k)
             poly([(0.5, 0.9 + 0.03 * j), (0.0, 0.97 + 0.01 * j), (-0.5, 0.9 + 0.03 * j), (-0.5, 1.08), (0.5, 1.08)], dk, alpha=0.08 * k)
     if 'blush' in s:
         for k in range(6): ellipse(0.5, 0.74, 0.2 - 0.025 * k, 0.05 - 0.006 * k, rgb(s['blush']), True, 0.09)
@@ -250,12 +388,14 @@ def paint_face(h, density, ss=4):
     poly([(0.0, 0.69), (-0.06, 0.745), (0.02, 0.75)], rgb(nm))                 # the nose's shadow
     if 'mouth' in s:
         m = s['mouth']; mc = rgb(m.get('colour', '#a0503c'))
-        y, w = m.get('y', 0.86), m.get('w', 0.15); op = m.get('open', 0.0)
+        y, w = m.get('y', MOUTH_Y), m.get('w', 0.1); op = m.get('open', 0.0)
         if op:
             poly([(w, y), (0, y - 0.004), (-w, y), (-w * 0.5, y + op), (w * 0.5, y + op)], mc)
         else:
             sm = m.get('smile', 0.006)
             line([(w, y - sm), (w * 0.4, y), (-w * 0.4, y), (-w, y - sm)], mc, 0.012)
+            # the lower lip: a short shade under the mouth, as the disc's small mouths have it
+            line([(w * 0.45, y + 0.022), (-w * 0.45, y + 0.022)], tuple((a + 2 * b) // 3 for a, b in zip(mc, skin)), 0.01)
     if 'eyes' in s: eyes(cv, s['eyes'], s.get('brows'), P, ux, uy, skin)
     paint = list(s.get('paint', []))
     if 'headband' in s:
@@ -270,12 +410,12 @@ def paint_face(h, density, ss=4):
 
 
 def eyes(cv, e, b, P, ux, uy, sk):
-    """both eyes (the model's left at +x) and their brows, as the disc's young faces draw them (docs/HEAD_STYLE.md,
-    Eyes): wide and low (about 0.6 as tall as wide), a nearly flat top under a heavy dark upper lid that runs past
-    the outer corner into a flick with short lashes; a big iris half the eye's width filling its height, dark under
-    the lid and light below, a narrow upright pupil, one large highlight high on the iris and a small one low;
-    the white only small shaded wedges either side; a short light stroke of lower lid on the outer half"""
-    x0, y0, w, h = e.get('x', 0.58), e.get('y', EYE_Y), e.get('w', 0.6), e.get('h', 0.15)
+    """both eyes (the model's left at +x) and their brows, as the disc's young faces draw them (docs/ART_STYLE.md,
+    Eyes): wide and low, a nearly flat top under a thick dark upper lid that turns down a little past the outer
+    corner, no lashes; an iris 0.42 of the eye's width filling its height, dark under the lid and light below, a
+    narrow upright pupil, one large highlight high on the iris and a small one low; the white only small shaded
+    wedges either side; the lower lid a short light stroke on the outer half, or dark ("lower": "dark")"""
+    x0, y0, w, h = e.get('x', EYE_X), e.get('y', EYE_Y), e.get('w', EYE_W), e.get('h', EYE_H)
     tilt = math.radians(e.get('tilt', 4))
     white, lid = rgb(e.get('white', '#eef0f4')), rgb(e.get('lid', '#2a1a14'))
     iris, light = rgb(e.get('iris', '#3060c0')), rgb(e.get('iris_light', '#88b8f0'))
@@ -313,21 +453,23 @@ def eyes(cv, e, b, P, ux, uy, sk):
             hx, hy = P(*pt(hu, hv)); rr = r * w / 2 * ux
             layer.ellipse(hx, hy, rr, rr, (255, 255, 255))
         cv.paste(layer, almond)
-        lw = e.get('lid_width', 0.3)                    # the upper lid's thickness at its outer end, of h/2
+        lw = e.get('lid_width', 0.45)                   # the upper lid's thickness at its outer end, of h/2
         top = [pt(u, -0.95 * (1 - u * u) ** 0.3 + 0.12 * (1 - u) / 2 - lw * (0.35 + 0.65 * (u + 1) / 2)) for u in us]
-        flick = [pt(1.22, -0.25), pt(1.12, 0.05)]
+        flick = [pt(1.12, -0.3), pt(1.06, 0.1)]       # the lid's dark end turned down past the outer corner
         cv.polygon([P(*p) for p in upper + flick + top[::-1]], lid)
-        for a, b_ in (((1.05, -0.75), (1.3, -0.95)), ((1.12, -0.45), (1.38, -0.55))):          # lashes
-            cv.line([P(*pt(*a)), P(*pt(*b_))], lid, 0.012 * uy)
-        cv.line([P(*pt(u, 0.85 * (1 - u * u) ** 0.55)) for u in (0.15, 0.45, 0.75, 0.95)],
-                tuple((a + c) // 2 for a, c in zip(lid, sk)), 0.01 * uy)
+        if e.get('lower') == 'dark':                   # a dark lower lid on the outer part (Medion, Marky)
+            cv.line([P(*pt(u, 0.85 * max(0.0, 1 - u * u) ** 0.55)) for u in (0.0, 0.35, 0.7, 0.95, 1.06)], lid, 0.016 * uy)
+        else:
+            cv.line([P(*pt(u, 0.85 * (1 - u * u) ** 0.55)) for u in (0.15, 0.45, 0.75, 0.95)],
+                    tuple((a + c) // 2 for a, c in zip(lid, sk)), 0.01 * uy)
         if b:
+            # short thick bars close over the eyes, often the hair's colour (Medion's, Syntesis's, Murasame's)
             bc = rgb(b.get('colour', '#3a2010'))
-            by, bw = b.get('y', y0 - h * 1.1), b.get('w', w * 0.85)
+            by, bw = b.get('y', y0 - h * 0.85), b.get('w', w)
             bt = math.radians(b.get('tilt', 6))
             brow = [(side * (x0 - bw / 2 + bw * k / 6), by - math.sin(math.pi * k / 6) * 0.012 - (k / 6 - 0.5) * math.sin(bt) * bw * 0.5)
                     for k in range(7)]
-            cv.line([P(*p) for p in brow], bc, b.get('thick', 0.022) * uy)
+            cv.line([P(*p) for p in brow], bc, b.get('thick', 0.03) * uy)
 
 
 def sample(canvas, px_u, h, corners, density):
@@ -361,7 +503,7 @@ def sample(canvas, px_u, h, corners, density):
 
 # ---- the mesh ----------------------------------------------------------------------------------------------------
 def build(spec):
-    """-> (headgear.Mesh in the head frame, its faces' textures numbered from 0, [(w, h, words)], neck bottom)"""
+    """-> (headgear.Mesh in the head frame, its faces' textures numbered from 0, [(w, h, words)], its chin)"""
     h = Head(spec)
     s = spec
     M = headgear.Mesh()
@@ -410,13 +552,12 @@ def build(spec):
             c2 = (c + 1) % n
             q = [ids[b, c], ids[b, c2], ids[b + 1, c2], ids[b + 1, c]]
             hair_cell = is_hair(b, c)
-            face = not hair_cell and abs(COLS[c]) <= FACE_COLS and abs(COLS[c2]) <= FACE_COLS
+            face = not hair_cell and abs(COLS[c]) <= h.face_cols and abs(COLS[c2]) <= h.face_cols
             ymid = sum(M.pts[i][1] for i in q) / 4
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
             else: M.quad(q, col(hair if hair_cell else skin))
     if 'headband' in s: headband(M, h, s['headband'], ids, is_hair, col)
-    # the neck: a square tube from inside the head down to its bottom
     # the neck: a short wide stub. The disc's head parts end at the chin (the body's collar or scarf brings the
     # rest), so the head is placed by its chin and the neck only reaches a little below it into the body; seen
     # from the front it is about 0.6 of the face's width
@@ -447,7 +588,7 @@ def build(spec):
     def on_eye(corners):
         if e is None: return False
         xs, ys = zip(*(h.face_xy(p) for p in corners))
-        ex, ey, ew, eh = e.get('x', 0.58), e.get('y', EYE_Y), e.get('w', 0.6), e.get('h', 0.15)
+        ex, ey, ew, eh = e.get('x', EYE_X), e.get('y', EYE_Y), e.get('w', EYE_W), e.get('h', EYE_H)
         return any(min(xs) < sx * ex + ew / 2 and max(xs) > sx * ex - ew / 2 for sx in (1, -1)) and \
             min(ys) < ey + eh * 0.6 and max(ys) > ey - eh * 0.8
     textures = []
@@ -455,7 +596,7 @@ def build(spec):
         corners = [M.pts[i] for i in q]
         textures.append(sample(canvas, px_u, h, corners, eye_density if on_eye(corners) else (density, density)))
         M.quad(q, 0, tex=len(textures) - 1)
-    return M, textures, (0.0, h.H, h.jaw[0][1][2] * h.D / 2)
+    return M, textures, h.ring(7, 0)
 
 
 def orient(M, q, inside):
@@ -600,7 +741,7 @@ def headband(M, h, hb, ids, is_hair, col):
     bot = [M.point(on_column(c, y1)) for c in range(n)]
     for c in range(n):
         c2 = (c + 1) % n
-        face = not is_hair(b, c) and abs(COLS[c]) <= FACE_COLS and abs(COLS[c2]) <= FACE_COLS
+        face = not is_hair(b, c) and abs(COLS[c]) <= h.face_cols and abs(COLS[c2]) <= h.face_cols
         if face: continue                                  # painted there
         M.quad(orient(M, [top[c], top[c2], bot[c2], bot[c]], (0.0, (y0 + y1) / 2, 0.0)), colour)
     if hb.get('tails'):

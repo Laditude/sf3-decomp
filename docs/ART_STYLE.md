@@ -1,0 +1,138 @@
+# S3 art style guide
+
+The rules new art must follow to sit beside Scenario 3's own. Every rule here was measured on the disc or set by
+the project owner; the measurements, what was tried and why, are in `docs/HEAD_STYLE.md` (the technique log). When
+a rule changes, change it here and log the reason there. Numbers are given in the units named with them; "face
+units" are fractions of the distance from the eye line to the chin (U), across from the face's middle.
+
+Scope so far: combat models (the 3D battle scenes), mostly their heads. Field sprites, portraits and bodies are
+listed under Not yet studied; nothing here should be applied to them without measuring them first.
+
+## 1. Combat models: budget and construction
+
+- **Polygons.** A model may not pass its base's own polygon total or 483, whichever is larger (more can hang a
+  combat). A head part is 93 to 106 polygons (Synbios 94 to 97, Julian 104, Medion 96); aim at the base's own head.
+- **Spend polygons where the camera looks:** the face, the hair's outline, spikes and locks. Pair triangles of one
+  colour into quads on the crown and under the jaw; leave out faces nothing sees (the neck's back under the nape).
+- **Mostly flat colour.** About three quarters of a head's polygons are flat-coloured; only the face (20 to 26
+  polygons) is textured. Hair, ears, neck and headgear are flat.
+- **One colour per surface.** Hair is a single flat colour on every reference; its light and shade come from the
+  engine's gouraud lighting over the faces' angles. Do not paint shading into hair, and do not use two hair colours
+  for light and shade. Shape the geometry (facets, ridges) so the light breaks on it.
+- **Textures** are small, one per polygon, 8 to 64 texels wide in multiples of 8, painted for that polygon's own
+  shape. Mirrored halves of the face share a texture (flipped). Eyes are stored at about half the vertical detail
+  they show (Synbios's eye 24 x 8 texels on a 1.81 x 1.31 polygon): about 26 texels a unit across and 12 down on
+  the eyes' polygons, 16 a unit elsewhere on the face. No transparent texels on the face.
+- **Draw order.** Locks of fringe that hang in front of the face sort by their nearest corner (sort byte 0xC1),
+  so they draw over the forehead.
+
+## 2. Head proportions
+
+- **Size** (Synbios, front-on): face 3.0 units wide at the eye line, 1.9 from the eye line to the chin, 4.2 from
+  the top of the hair to the chin. Skull defaults 3.2 x 3.9 x 3.5 (width, top to chin, depth); eye line at 0.53 of
+  the height.
+- **The head ends at the chin.** The body's collar or scarf supplies the neck. Place a head by its chin on the
+  host's chin; any neck is a stub (0.3 units) hidden in the collar. No long or thin necks.
+- **Face shape: copy it, don't invent it.** Jaws, cheeks, nose and brow are generic across the cast; take them
+  from a disc face ("face": a character's name, or several weighted). The textured face is a broad mask reaching
+  the sides of the head (half-width 0.84 to 0.9 U), a flat band across the eyes and a wedge down to a small chin;
+  the jaw runs straight back under the ears.
+- **Acceptable faces lie between Synbios (slim) and Julian (full).** Width at fractions of the way from the eye
+  line to the chin, over the width at the eye line: Synbios 0.97 / 0.86 / 0.65 / 0.27 at 1/4, 1/2, 3/4 and 0.9;
+  Julian 0.99 / 0.97 / 0.53 / 0.22. Cheeks stay full to about halfway, then the face tapers fast to the chin. No
+  sharply angled chins with hollow cheeks. Choose the source face by build and age: Synbios, Medion or Julian for
+  young men; Murasame for a sterner one; Marky for young women; Syntesis for elves.
+
+## 3. Personal features
+
+What tells characters apart is the eyes, mouth, brows, hair, ears and gear; choose these after the character's
+own art, within the ranges below.
+
+### Eyes
+
+- **Place.** Iris middles 0.40 to 0.47 U from the face's middle (Medion 0.40, Synbios 0.47): about halfway out
+  across the face. The gap between the eyes is a little less than an eye's width. On the eye line, which is
+  just over half the head's height from the top.
+- **Size.** Each eye, lid included, about 0.45 to 0.5 U wide; height 0.6 to 0.9 of the width, rounder for
+  younger or gentler characters (Medion), narrower for stern ones (Murasame).
+- **Shape.** A nearly flat top under a thick dark upper lid; the inner corner a little lower than the outer;
+  the lid ends in a short downturn at the outer corner. The lower lid is a short light stroke on the outer half,
+  or a dark line (Medion, Marky).
+- **No eyelashes** on anyone, women included (the owner: incongruous). Women's eyes differ by shape, a dark lower
+  lid, colour, and softer brows.
+- **Iris** 0.41 to 0.43 of the eye's width (read straight off the stored textures), filling the eye's height and
+  cut by the lid; dark under the lid, lighter below, a darker rim. Pupil narrow and upright, about 0.4 of the
+  iris's width.
+- **Highlights:** one large white one high on the iris, often a small one low on the other side; the same side
+  on both eyes.
+- **White:** small shaded wedges either side of the iris only (4 to 14 percent of the eye). Too much white is the
+  commonest way a new eye looks wrong.
+- Colours: any iris colour the character's art gives; the lid near black, tinted toward the hair or skin.
+
+### Brows
+
+- Short thick bars close over the eyes (about 0.85 of the eye's height above its middle), about the eye's width,
+  often in the hair's colour (Medion yellow, Syntesis green, Murasame dark brown). Tilt sets the mood: angled down
+  toward the nose for stern, level or raised for gentle.
+
+### Mouth and nose
+
+- Mouth: a short dark mark with a lighter lower lip under it, 0.57 to 0.67 of the way from the eye line to the
+  chin, about 0.1 of the head's half-width each side of the middle. Closed and small; a red or tinted mouth for
+  some women.
+- Nose: a small shade under its tip, about 0.35 to 0.45 of the way down; no outline. The nose's shape comes from
+  the copied face's geometry.
+
+### Ears
+
+- Human: one large flat quad each side, angled out and back, at the eye line to the nose. Elf: a long two-triangle
+  blade (a light and a shaded half), length and rise per character.
+
+### Hair
+
+- A shell over the skull, grown out about 1.14 to 1.24 of the skull's size, faceted so the light breaks into
+  ridges running down from the crown (every other column out).
+- **The fringe never covers the eyes.** Front hair ends above the brows (Medion's lower edge at -0.48 to -0.55 U
+  above the eye line right across the forehead, the parting a shallow point in the middle). Any lock longer than
+  that hangs beside the eyes, 70 degrees or more from the front (Medion's side locks at the face's edge, down to
+  the cheeks). Locks in front of the face are short pointed triangles, tips just in front of the forehead.
+- **The temples stay clear to the eye's outer corner;** side hair covers the ears and the head's sides, not the eye
+  band.
+- **Spikes are blades:** three-sided pyramids whose base is long and narrow, pointed toward the tip and wide at the
+  trailing end, so each sweeps from a broad root to a long point. Even-based cones read as a hedgehog.
+- **Back hair** comes down to a point over the nape, angled in toward the neck, hiding it from behind.
+- Long hair hangs as strips with pointed ends; strands may alternate between two close shades of the hair colour.
+- Silhouette and colour are the character's: follow their art for parting, length, spikes and stray strands.
+
+### Bands and gear
+
+- A headband is painted into the forehead's textures where it crosses the face and built as flat quads only where
+  it passes over hair (Julian's); knot tails hang behind. It sits on the forehead above the brows; the fringe may
+  fall over it.
+- Rings of gear round the whole head stand off the face; use them for crowns and circlets, not headbands.
+
+## 4. Face painting
+
+- Skin is one flat tone with faint painted shading at most: under the hairline, in the eye sockets, on the nose's
+  shaded side, under the lower lip and along the chin, in stacked faint shapes so the edges fade. Keep it off the
+  face's edges, where the textured face meets flat skin polygons (a darker edge shows a seam). Synbios's and
+  Julian's faces are nearly plain; Masqurin's are the most shaded.
+- Blush (two soft ellipses on the cheeks) for some young women only.
+- Marks (forehead jewels, tattoos) are painted, small and flat-coloured.
+
+## 5. Checks before a head is shown or shipped
+
+1. Front-on, unlit, at one eye-line-to-chin scale beside the disc faces it is meant to match (scratch eyecmp.py,
+   feat.py): eye place and size, mouth height, brow place, fringe edge.
+2. Measured face outline and eye numbers against section 2 and 3 (scratch measure.py).
+3. Lit renders from eight angles beside Synbios and the source face (angles.py, prev2.py), and the full model
+   beside the character's art.
+4. Polygon count against the base's and 483 (makepack warns).
+5. Beetle: the pack in a slot, battle 301, both combat scenes run, the head read at the opening close-up.
+
+## Not yet studied
+
+- Field and battle sprites, portraits, and bodies: no rules yet.
+- Julian's jagged hair hem (points all round the shell's edge) and the disc's hand-placed hair masses.
+- Long hair and hoods against a disc reference (Masqurin's ponytail part, Grace's hood).
+- Older faces (Edmund, Arthur) and non-human heads: the rules above are for young humans and elves.

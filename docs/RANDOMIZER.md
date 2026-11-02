@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (85 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (86 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -742,6 +742,12 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   Julian's. Mars rebuilt with them (still 97); Ian made from nothing for review (`recipes/headtest_ian_new.json`:
   107 polygons, his P2 trimmed to Synbios P2's 97 through per-stage overrides), beside his Medion-head pack.
   Each technique, what it copies and the values used: `docs/HEAD_STYLE.md`.
+- **Third pass: copied face shapes and personal features** (2 Nov). "face": a disc character's name (or several,
+  weighted): makepack (`face_shapes`) reads that head's face and the face lattice is put on it (headmodel
+  `face_ref`, `Head.fit`), the textured face then reaching the sides of the head as the disc's does. The
+  characters differ by eyes, brows, mouth, hair and ears, chosen after their art. Eyes moved in and made smaller,
+  no eyelashes, mouth higher; fringes kept off the eyes (Ian's like Medion's). Mars on Synbios and Medion's faces,
+  Ian on Medion's, Pyra on Marky's, Karry on Syntesis's. The rules to follow for any new art: `docs/ART_STYLE.md`.
 
 ## Roster
 
