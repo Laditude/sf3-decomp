@@ -130,6 +130,16 @@ and pixel classes).
   iris_w 0.5, a flat-topped outline, the lid band thickening outward with a flick and two lashes, the iris's top
   three tenths shaded under the lid, a narrow pupil, highlights high and low, the whites shaded under the lid.
   Both eyes' highlights on the light's side.
+- **The eye textures as stored** (2 Nov; laid out by number as SF3 Editor's texture atlas shows them, scratch
+  atlas.py and eyeascii.py). One texture holds a whole eye on Synbios, Medion and Hazuki (Kate's are split over
+  several pieces). They are stored at about half the vertical resolution they show: Synbios's eye is 24 x 8
+  texels on a polygon 1.81 x 1.31 units, Medion's and Hazuki's 48 x 14 on 1.6 x 1.0, so 13 to 30 texels a unit
+  across and 6 to 14 down; VDP1 stretches them. Horizontal proportions survive the stretch, so they can be read
+  straight off the texture, row by row: eye (with its lid line) 19, 30 and 34 texels, iris 8, 13 and 14: the iris
+  0.41 to 0.43 of the eye's width (not the half estimated from the renders), the pupil about 0.4 of the iris.
+  *Technique:* "iris_w" 0.42; the face polygons that carry the eyes are textured at 26 texels a unit across and 12
+  down ("eye_texel"), the others at 16 ("texel"), so Mars's eye cells are 24 x 9-10 texels and his face's textures
+  6 KB (18 KB before).
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the

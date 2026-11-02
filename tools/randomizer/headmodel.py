@@ -31,7 +31,7 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
     "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
                       over the hair, tails from a knot behind
-    "eyes": {"x": 0.58, "y": 0.53, "w": 0.6, "h": 0.15, "iris_w": 0.5, "iris": "#..", "iris_light": "#..", "lid": "#..",
+    "eyes": {"x": 0.58, "y": 0.53, "w": 0.6, "h": 0.15, "iris_w": 0.42, "iris": "#..", "iris_light": "#..", "lid": "#..",
              "white": "#..", "tilt": 4 (degrees, outer corner up)}
     "brows": {"y": 0.36, "w": 0.51, "thick": 0.022, "colour": "#..", "tilt": 6}
     "mouth": {"y": 0.86, "w": 0.15, "colour": "#..", "open": 0.0}, "nose_mark": "#.." (the shadow under it)
@@ -45,7 +45,7 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
                  "back": 0.0, "stripe": "#.."}]   long hair hanging from the shell, through the back (100 to -100
                       by 180), every other strand in "stripe"
     "gear": [...]    headgear.py's shapes (braids, ribbons, circlets), their box the skull's and neck's
-    "texel": 18      texels a model unit on the face
+    "texel": 16      texels a model unit on the face; "eye_texel": [26, 12] across and down on the eyes' polygons
 """
 import math
 import headgear
@@ -280,7 +280,7 @@ def eyes(cv, e, b, P, ux, uy, sk):
     white, lid = rgb(e.get('white', '#eef0f4')), rgb(e.get('lid', '#2a1a14'))
     iris, light = rgb(e.get('iris', '#3060c0')), rgb(e.get('iris_light', '#88b8f0'))
     shadow_w = tuple(round(v * 0.78) for v in white)
-    iw = e.get('iris_w', 0.5)                             # the iris's width, of the eye's
+    iw = e.get('iris_w', 0.42)    # the iris's width, of the eye's (Synbios, Medion, Hazuki's textures: 0.41-0.43)
     for side in (1, -1):
         def pt(u, v):                    # u -1 inner .. 1 outer corner, v -1 top .. 1 bottom (of h/2)
             return side * (x0 + u * w / 2), y0 + v * h / 2 - u * math.sin(tilt) * w / 2 * 0.6
@@ -335,8 +335,9 @@ def sample(canvas, px_u, h, corners, density):
     3 x 3 canvas samples through the corners' bilinear map"""
     L = lambda a, b: math.dist(a, b)
     A, B, C, D = corners
-    tw = min(64, max(8, -(-round(max(L(A, B), L(D, C)) * density) // 8) * 8))
-    th = min(64, max(2, round(max(L(A, D), L(B, C)) * density)))
+    dx, dy = density if isinstance(density, tuple) else (density, density)     # texels a unit across, down
+    tw = min(64, max(8, -(-round(max(L(A, B), L(D, C)) * dx) // 8) * 8))
+    th = min(64, max(2, round(max(L(A, D), L(B, C)) * dy)))
     uv = [h.face_xy(p) for p in corners]
     CW, CH = canvas.w, canvas.h
     to_px = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)
@@ -436,13 +437,23 @@ def build(spec):
         G = headgear.build(s['gear'], skull)
         base = len(M.pts); M.pts += G.pts
         for idx, c, double, out, tex, sort in G.faces: M.quad([base + i for i in idx], c, double, out, tex, sort)
-    # the face's textures
-    density = s.get('texel', 18)
-    canvas, px_u = paint_face(h, density)
+    # the face's textures. As the disc's, the eyes' polygons spend their texels across more than down (Synbios's
+    # eye 24 x 8 texels on a 1.81 x 1.31 polygon, Medion's and Hazuki's 48 x 14 on 1.6 x 1.0): sharp lid lines
+    # across, the vertical stretch softening them; the rest of the face plainer
+    density = s.get('texel', 16)
+    eye_density = tuple(s.get('eye_texel', (26, 12)))
+    canvas, px_u = paint_face(h, max(density, *eye_density))
+    e = s.get('eyes')
+    def on_eye(corners):
+        if e is None: return False
+        xs, ys = zip(*(h.face_xy(p) for p in corners))
+        ex, ey, ew, eh = e.get('x', 0.58), e.get('y', EYE_Y), e.get('w', 0.6), e.get('h', 0.15)
+        return any(min(xs) < sx * ex + ew / 2 and max(xs) > sx * ex - ew / 2 for sx in (1, -1)) and \
+            min(ys) < ey + eh * 0.6 and max(ys) > ey - eh * 0.8
     textures = []
     for q in textured:
         corners = [M.pts[i] for i in q]
-        textures.append(sample(canvas, px_u, h, corners, density))
+        textures.append(sample(canvas, px_u, h, corners, eye_density if on_eye(corners) else (density, density)))
         M.quad(q, 0, tex=len(textures) - 1)
     return M, textures, (0.0, h.H, h.jaw[0][1][2] * h.D / 2)
 
