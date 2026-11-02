@@ -217,6 +217,8 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   107) ran both scenes too; Ian's band, knot tails and fringe hold up in the game's camera.
   With the new size, chin placement, face outline and eyes, Mars and Ian ran both scenes again, their heads on the
   collar like Synbios's.
+  On faces copied from the disc, with the new eyes and Medion's fringe, Mars, Ian, Pyra and Karry all ran both
+  scenes (Ian's P2 within Synbios P2's budget after its trim).
 
 ## Open
 
