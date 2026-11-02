@@ -3524,7 +3524,8 @@ helpers and ZSYS. The 152 game functions are in `decomp/s3/1st.c`; the libraries
   "Cannot OPEN"); the CD error screen after 300 frames. The waits poll frames unless the screen is faded out
   (0x06021971 = 0xFF).
 - **Sound requests** (0x060128E8, 0x0601293C): music ids to an 8-entry queue (dropped when playing), jingles and
-  effects to another; the pump (MUSIC_AUDIT.md) handles one entry per frame, the effects first; a group's TON and
+  effects to another; the pump (MUSIC_AUDIT.md; the song data's gates, loops and tempo map measured on the driver:
+  AUDIO_EDITOR.md) handles one entry per frame, the effects first; a group's TON and
   SEQ load with callbacks that start the song. 0xF4 / 0xF5 rewrite the SMPC setting's bit 0x200 (SETSMEM).
 - **Decompression**: 0x06012FF8 a word LZ (16 flags a word; a command word: offset << 5 | count - 2; a flag word of
   0 = 16 literal words), 0x060130F0 a byte LZ with a 125-word ring dictionary and a gamma-coded run length; both

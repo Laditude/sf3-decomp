@@ -1787,7 +1787,17 @@ PREVIEW = Preview()
 # HTTP
 
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-         '.png': 'image/png', '.json': 'application/json', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml'}
+         '.png': 'image/png', '.json': 'application/json', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.wav': 'audio/wav'}
+
+# the audio editor (/audio, tools/editor/audio_api.py): made on first use, with the --work folder
+sys.path.insert(0, HERE)
+import audio_api
+_AUDIO = []
+
+
+def audio():
+    if not _AUDIO: _AUDIO.append(audio_api.Audio(WORK))
+    return _AUDIO[0]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1902,6 +1912,7 @@ class Handler(BaseHTTPRequestHandler):
             if p == '/api/run/frame':
                 if not PREVIEW.frame: return self.send(204, b'', 'image/jpeg')
                 return self.send(200, PREVIEW.frame, 'image/jpeg')
+            if (p == '/audio' or p.startswith('/api/audio/')) and audio_api.routes_get(self, p, q, audio()): return
             return self.send(404, {'error': 'not found'})
         except Exception as ex:
             traceback.print_exc()
@@ -1912,6 +1923,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local(post=True): return self.send(403, {'error': 'the editor takes changes from its own pages only'})
         try:
             b = self.body()
+            if p.startswith('/api/audio/') and audio_api.routes_post(self, p, b, audio()): return
             if p == '/api/parse': return self.send(200, parse(b.get('name'), b.get('config', {}), b.get('script', '')))
             if p == '/api/castgroups':               # scenes/cast_groups.json from the cast's right-click menu
                 return self.send(200, {'id': int(b['id']), 'groups': set_cast_group(b['id'], b['group'], bool(b.get('on')))})

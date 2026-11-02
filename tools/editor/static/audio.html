@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Audio</title>
+<link rel="stylesheet" href="/static/editor.css">
+<link rel="stylesheet" href="/static/audio.css">
+</head>
+<body class="audio">
+<header id="top">
+  <div class="brand">SF3Sync <span>Audio</span></div>
+  <button id="play" class="accent" title="Play in the browser (a quick approximation of the game's sound: space)">&#9654; Preview</button>
+  <button id="stop" title="Stop (space)">&#9632;</button>
+  <button id="render" title="Play it exactly as the game does (renders in the emulator: up to a minute)">Exact render</button>
+  <audio id="exact" controls></audio>
+  <span class="spacer"></span>
+  <button id="saveAs" title="Save these edits as a song of its own: a new music id in the build">Save as new song&hellip;</button>
+  <a class="btnlink" href="/">Scene editor</a><a class="btnlink" href="/maps">Maps</a><a class="btnlink" href="/campaign">Campaign map</a>
+  <span id="status" class="status"></span>
+</header>
+<main id="amain">
+  <aside id="browser" class="panel">
+    <div class="pad">
+      <div class="tabs" id="discTabs"></div>
+      <input id="filter" placeholder="Filter files...">
+    </div>
+    <div id="fileList" class="scroll"></div>
+    <div class="pad">
+      <h4>Your songs <span class="dim" id="recipeCount"></span></h4>
+      <div id="recipeList" class="dim">None yet.</div>
+    </div>
+  </aside>
+  <section id="center">
+    <div id="songHead" class="pad"><span class="dim">Pick a song on the left.</span></div>
+    <div id="rollWrap">
+      <canvas id="roll"></canvas>
+    </div>
+    <div id="loopBar" class="pad">
+      <label><input type="checkbox" id="loopOn"> loop</label>
+      <label>from <input id="loopStart" size="7"></label>
+      <label>to <input id="loopEnd" size="7"></label>
+      <span class="dim">ticks (drag the markers on the roll; snap to</span>
+      <select id="snap"><option value="1">tick</option><option value="beat" selected>beat</option><option value="bar">bar</option></select><span class="dim">)</span>
+      <button id="loopReset" title="Back to the song's own loop">Original loop</button>
+      <span class="spacer"></span>
+      <label>zoom <input type="range" id="zoom" min="10" max="400" value="60"></label>
+    </div>
+    <div id="instruments" class="pad"></div>
+  </section>
+  <aside id="voicePanel" class="panel">
+    <div class="pad">
+      <h3 id="voiceTitle">Voice</h3>
+      <div id="voiceInfo" class="dim">Click an instrument or a tone bank's voice.</div>
+      <canvas id="wave" height="150"></canvas>
+      <div id="layerBar"></div>
+      <div id="loopEdit"></div>
+      <div id="keys"></div>
+    </div>
+  </aside>
+</main>
+<div id="picker" class="modal hidden">
+  <div class="box">
+    <h3>Swap <span id="pickWhat"></span></h3>
+    <div class="row"><select id="pickDisc"></select><select id="pickFile"></select><input id="pickFind" placeholder="Filter..."></div>
+    <div id="pickList" class="scroll"></div>
+    <div class="row"><span class="dim">Click &#9654; to hear a voice, then Use it.</span><span class="spacer"></span>
+      <button id="pickRestore">Back to the original</button><button id="pickClose">Close</button></div>
+  </div>
+</div>
+<script src="/static/audio.js"></script>
+</body>
+</html>
