@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (84 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (85 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -698,6 +698,45 @@ sheets of art, model and sprites come from `Work/roster/scripts/compare_sheet.py
     over [0.5, 1], the horse's flat legs by saturation (the gauntlets near 0.54 are more saturated).
 - Hue rules take "smax" too. Kahn's skin and his robe share a hue, and only saturation tells them apart.
 - Sprites still show the base's head: Kahn's turban on Sig and Bill's battle sprites, recoloured.
+
+#### Heads made from nothing (`headmodel.py`, 2 Nov 2026)
+
+For characters whose bases are a weak fit, a stage's head may be built from parameters instead of taken from
+another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
+
+- **What S3's heads are made of** (measured on Synbios, Medion, Julian, Masqurin and Grace):
+  - 93 to 106 polygons a head part, plus separate parts for a ponytail (Masqurin's 20) and the like.
+  - About three quarters are flat-coloured: hair, the back and sides of the head, the ears, the neck.
+  - The face is 20 to 26 textured polygons (Synbios 22 of 94, Masqurin 20 of 93, Medion 24 of 96, Julian 26 of
+    104; Grace's hooded head is 96 of 106). Each draws its own small texture (8 to 64 texels wide, 1 to 58 high),
+    painted for that polygon. Left and right halves often share one, flipped (dir 0x22).
+  - Attributes: flat 0x4C4 with sort byte 0xC3 (some 0xC1 or 0xC2), textured 0x4AC with 0xC7 (some 0xC6 or 0xC5).
+- **Our heads follow that:**
+  - The skull is a lattice of 8 rings by 10 columns: the crown, four cranium rings, then three rings down to a
+    jaw line (the chin, the jaw's angle under the ears, the nape).
+  - Cells above the hairline (set per column group: front, temple, side, back) are hair and grow outward
+    ("volume"). Skin cells within 60 degrees of the front are the textured face. The crown and underside fans
+    pair their triangles into quads.
+  - Hair pieces: three-sided spikes, fringe locks (sort 0xC1, drawn over the forehead), and a curtain of long
+    hair through the back with jagged ends and alternating strand colours. Ears are human or elf, and any of
+    headgear's shapes may be added ("gear", fitted to the skull).
+  - The face is painted on a front-view canvas without any imaging library (makepack runs under `python -I`):
+    almond eyes with a dark-to-light iris, pupil, highlight and a heavy upper lid; brows, the nose's shadow, a
+    mouth, blush and free shapes ("paint": hair over the forehead, marks). Each face polygon's texture samples
+    that canvas through its corners, 18 texels a model unit.
+  - The neck's bottom goes where the host head's neck ends (`neck_anchor`): the middle of its lowest tenth.
+- **First three** (recipes batch6_newheads), all low-confidence bases:
+  - Mars (Shining Wisdom; Synbios U and P2): auburn hair with a cowlick, a fringe of four locks and five spikes,
+    blue eyes. 97 polygons, Synbios P2's own 97, so his promoted model keeps Synbios P2's 493.
+  - Pyra (Shining in the Darkness; Masqurin, her ponytail dropped): red hair parted in the middle, two braids
+    with red bows, amber eyes, small elf ears. 124 polygons (Masqurin's head and ponytail are 113).
+  - Karry (Shining Wisdom; Masqurin): pale blue skin, wild blue hair falling to the waist, long ears, a red mark
+    on the forehead. 125 polygons.
+  - Their face textures are 16 to 18 a head and about 10 KB.
+  - In Beetle (Julian's slot, battle 301) all three ran both combat scenes, and the faces, bows, ears and
+    Karry's mark read at the opening close-up.
+  - Still short of the disc's: S3's face textures carry painted shading (cheeks, the nose, the lips), ours
+    flat skin with drawn features; the hair silhouettes are simpler; the sprites keep the base's head.
 
 ## Roster
 

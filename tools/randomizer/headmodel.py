@@ -1,0 +1,487 @@
+"""New heads made from nothing for a combat model (makepack.py: a stage's "head": {"new": {...}}), at the disc's own
+level of detail: about a hundred polygons, the hair and the back and sides of the head flat-coloured (gouraud-lit
+by the engine from the vertex normals), the face in textured polygons, each with its own small texture painted
+for that polygon (as S3's heads have: Synbios's 94 polygons, 22 textures of 8-40 x 3-27 texels).
+
+The head is built in its own frame: x across (+x the model's left, the viewer's left as it faces them), y down
+from the top of the skull (0) to the chin (H), z from front (-) to back (+), the middle of the skull at x = z = 0.
+It is then moved so the bottom of its neck sits where the host head's neck ends.
+
+  skull   a lattice of rings round the head: r0 the crown, r1-r4 the cranium (CROWN_Y), r5-r7 from r4 down to the
+          jaw line (JAW: the chin in front, the jaw's angle under the ears, the nape behind), ten columns (COLS:
+          degrees from the face, + toward +x). Its cells are hair or skin by the hairline; hair cells are pushed out
+          from the middle ("volume"), skin cells in front (columns within 60 degrees) are the textured face.
+  face    painted on a canvas in front view (paint_face: x in half-widths, + the viewer's left; y in heights) and
+          sampled into each face cell's texture through its corners (VDP1 maps a texture's corners A B C D, top
+          left clockwise, onto the polygon's four points), "texel" texels a model unit.
+
+Spec (every key optional; sizes of the face in fractions: x of the half-width W/2, y of the height H, z of D/2):
+    "size": [W, H, D]  model units (4.4, 4.8, 4.6: about S3's heads without their hair); "scale", "lift"
+    "neck": [length, radius]  (0.6 units, 0.2 of W)
+    "skin": "#rrggbb", "skin_shade": (darker skin: neck, under the jaw, inner ears), "hair": "#rrggbb"
+    "volume": 1.14    the hair's distance from the middle of the head, against the skull's
+    "hairline": {"front": 2, "temple": 3, "side": 4, "back": 7}   rows of cells from the crown that are hair, by
+                      column: front (within 30 degrees), temple (60), side (95), back
+    "nose": 0.14, "chin": [x, y, z] the chin's point (JAW[0])
+    "ears": "human" | "elf" | {"type": "elf", "length": 0.6, "rise": 0.12, "back": 0.25}
+    "eyes": {"x": 0.42, "y": 0.6, "w": 0.36, "h": 0.17, "iris": "#..", "iris_light": "#..", "lid": "#..",
+             "white": "#..", "tilt": 4 (degrees, outer corner up)}
+    "brows": {"y": 0.47, "w": 0.32, "thick": 0.03, "colour": "#..", "tilt": 6}
+    "mouth": {"y": 0.86, "w": 0.15, "colour": "#..", "open": 0.0}, "nose_mark": "#.." (the shadow under it)
+    "blush": "#.." (cheeks), "paint": [{"poly" | "line": [[x, y], ...], "ellipse": [x, y, rx, ry], "colour": "#..",
+             "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
+    "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "colour": optional}]   3-sided spikes of hair
+    "locks":  [{"from": [deg, deg], "y": 0.2, "tip": [deg, y], "out": 0.08, "ridge": 0.1}]   fringe over the face
+                      (two triangles folded along a ridge; "ridge": 0 one flat triangle)
+    "curtain": [{"from": deg, "to": deg, "y": 0.45, "length": 1.4, "flare": 1.25, "segments": 8, "jag": 0.25,
+                 "back": 0.0, "stripe": "#.."}]   long hair hanging from the shell, through the back (100 to -100
+                      by 180), every other strand in "stripe"
+    "gear": [...]    headgear.py's shapes (braids, ribbons, circlets), their box the skull's and neck's
+    "texel": 18      texels a model unit on the face
+"""
+import math
+import headgear
+
+CROWN_Y = (0.0, 0.1, 0.26, 0.42, 0.57)
+CROWN_R = (0.0, 0.62, 0.92, 1.0, 0.97)          # the cranium rings' half-width and half-depth, of the head's
+CROWN_Z = (0.12, 0.08, 0.03, 0.0, 0.0)          # the crown sits a little back
+COLS = (0, 30, 60, 95, 135, 180, -135, -95, -60, -30)
+JAW = ((0, (0.0, 1.0, -0.76)), (30, (0.28, 0.96, -0.68)), (60, (0.58, 0.86, -0.42)), (95, (0.8, 0.74, 0.05)),
+       (135, (0.62, 0.78, 0.55)), (180, (0.0, 0.8, 0.62)))
+LOWER = (0.38, 0.72, 1.0)                        # r5-r7: from r4 toward the jaw line
+FACE_COLS = 60                                   # the textured face: skin cells within this many degrees
+
+
+def rgb(c):
+    c = c.lstrip('#'); return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def word(r, g, b):
+    return 0x8000 | (b >> 3) << 10 | (g >> 3) << 5 | r >> 3
+
+
+def shade(c, k):
+    return '#%02x%02x%02x' % tuple(max(0, min(255, round(v * k))) for v in rgb(c))
+
+
+class Head:
+    def __init__(self, spec):
+        self.s = s = spec
+        self.W, self.H, self.D = s.get('size', (4.4, 4.8, 4.6))
+        self.volume = s.get('volume', 1.14)
+        self.nose = s.get('nose', 0.14)
+        self.jaw = [(a, tuple(s['chin']) if a == 0 and 'chin' in s else p) for a, p in JAW]
+        self.middle = (0.0, 0.5 * self.H, 0.0)
+
+    # ---- the surface -----------------------------------------------------------------------------------------
+    def jaw_at(self, deg):
+        a = abs((deg + 180) % 360 - 180)
+        for (a0, p0), (a1, p1) in zip(self.jaw, self.jaw[1:]):
+            if a0 <= a <= a1:
+                f = (a - a0) / (a1 - a0)
+                x, y, z = (p0[i] + (p1[i] - p0[i]) * f for i in range(3))
+                return (x if deg >= 0 else -x) * self.W / 2, y * self.H, z * self.D / 2
+        raise ValueError(deg)
+
+    def ring(self, r, deg):
+        """ring r's point at deg (the skin, not grown)"""
+        t = math.radians(deg)
+        if r <= 4:
+            c, s = math.cos(t), math.sin(t)
+            k = CROWN_R[r]
+            zf = (0.92 * c ** 0.7) if c >= 0 else (-1.08 * (-c) ** 0.9)
+            p = [k * self.W / 2 * s, CROWN_Y[r] * self.H, (-k * zf + CROWN_Z[r]) * self.D / 2]
+            if r == 4 and deg == 0: p[2] -= 0.05 * self.D / 2              # the bridge of the nose
+            return tuple(p)
+        p4, j = self.ring(4, deg), self.jaw_at(deg)
+        f = LOWER[r - 5]
+        p = [p4[i] + (j[i] - p4[i]) * f for i in range(3)]
+        if r == 5:
+            if deg == 0: p[2] -= self.nose * self.D / 2                     # the nose
+            elif abs(deg) < 100: p[0] *= 1.04                               # cheeks
+        if r == 6 and deg == 0: p[2] -= 0.02 * self.D / 2
+        return tuple(p)
+
+    def grow(self, p, k=None):
+        k = self.volume if k is None else k
+        m = self.middle
+        return tuple(m[i] + (p[i] - m[i]) * k for i in range(3))
+
+    def surface(self, deg, y, grown=False):
+        """the skull's (or the hair shell's) point at deg and height y (of H), between the rings about it"""
+        pts = [self.ring(r, deg) for r in range(8)]
+        y *= self.H
+        p = pts[-1]
+        for a, b in zip(pts, pts[1:]):
+            if a[1] <= y <= b[1] and b[1] > a[1]:
+                f = (y - a[1]) / (b[1] - a[1]); p = tuple(a[i] + (b[i] - a[i]) * f for i in range(3)); break
+        else:
+            if y < pts[0][1]: p = pts[0]
+        return self.grow(p) if grown else p
+
+    # ---- the face ----------------------------------------------------------------------------------------------
+    def face_xy(self, p):
+        """a head-frame point -> the face canvas's (x in half-widths, y in heights)"""
+        return p[0] / (self.W / 2), p[1] / self.H
+
+
+def colgroup(d0, d1):
+    a = max(abs(d0), abs(d1)) if (d0, d1) != (180, -135) and (d0, d1) != (-135, 180) else 180
+    return 'front' if a <= 30 else 'temple' if a <= 60 else 'side' if a <= 95 else 'back'
+
+
+# ---- painting ----------------------------------------------------------------------------------------------------
+X0, X1, Y0, Y1 = -1.15, 1.15, -0.05, 1.08        # the canvas: x half-widths (the viewer's left first), y heights
+
+
+class Canvas:
+    """an RGB picture filled by polygons (scanlines, pixel centres; no imaging library, so makepack runs under
+    python -I): px a list of rows of [r, g, b]"""
+    def __init__(self, w, h, col):
+        self.w, self.h = w, h
+        self.px = [[list(col) for _ in range(w)] for _ in range(h)]
+
+    def spans(self, pts):
+        """(y, x0, x1) pixel spans inside the polygon (even-odd)"""
+        n = len(pts)
+        ys = [p[1] for p in pts]
+        for y in range(max(0, int(min(ys))), min(self.h, int(max(ys)) + 2)):
+            yc = y + 0.5
+            xs = []
+            for k in range(n):
+                (xa, ya), (xb, yb) = pts[k], pts[(k + 1) % n]
+                if (ya <= yc) != (yb <= yc): xs.append(xa + (yc - ya) * (xb - xa) / (yb - ya))
+            xs.sort()
+            for a, b in zip(xs[::2], xs[1::2]):
+                x0, x1 = max(0, int(math.ceil(a - 0.5))), min(self.w - 1, int(math.floor(b - 0.5)))
+                if x0 <= x1: yield y, x0, x1
+
+    def polygon(self, pts, col, alpha=1.0):
+        for y, x0, x1 in self.spans(pts):
+            row = self.px[y]
+            for x in range(x0, x1 + 1):
+                if alpha >= 1: row[x] = list(col)
+                else: row[x] = [row[x][k] + (col[k] - row[x][k]) * alpha for k in range(3)]
+
+    def ellipse(self, cx, cy, rx, ry, col, alpha=1.0, n=24):
+        self.polygon([(cx + rx * math.cos(2 * math.pi * k / n), cy + ry * math.sin(2 * math.pi * k / n)) for k in range(n)],
+                     col, alpha)
+
+    def line(self, pts, col, width):
+        r = max(0.5, width / 2)
+        for (xa, ya), (xb, yb) in zip(pts, pts[1:]):
+            L = math.hypot(xb - xa, yb - ya) or 1
+            nx, ny = -(yb - ya) / L * r, (xb - xa) / L * r
+            self.polygon([(xa + nx, ya + ny), (xb + nx, yb + ny), (xb - nx, yb - ny), (xa - nx, ya - ny)], col)
+        for x, y in pts: self.ellipse(x, y, r, r, col, n=12)
+
+    def paste(self, other, pts):
+        """other's pixels inside the polygon"""
+        for y, x0, x1 in self.spans(pts):
+            self.px[y][x0:x1 + 1] = [list(c) for c in other.px[y][x0:x1 + 1]]
+
+
+def paint_face(h, density, ss=4):
+    """the face canvas (Canvas) at density * ss pixels a model unit, and that scale"""
+    s = h.s
+    px_u = density * ss
+    CW, CH = round((X1 - X0) * h.W / 2 * px_u), round((Y1 - Y0) * h.H * px_u)
+    skin = rgb(s.get('skin', '#f8c8a0'))
+    cv = Canvas(CW, CH, skin)
+    P = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)   # +x: the viewer's left
+    ux, uy = CW / (X1 - X0), CH / (Y1 - Y0)                                    # pixels a half-width, a height
+    mirror = lambda pts: [(-x, y) for x, y in pts]
+
+    def poly(pts, col, mir=False, alpha=1.0):
+        for q in ([pts, mirror(pts)] if mir else [pts]): cv.polygon([P(*p) for p in q], col, alpha)
+
+    def line(pts, col, width, mir=False):
+        for q in ([pts, mirror(pts)] if mir else [pts]): cv.line([P(*p) for p in q], col, width * uy)
+
+    def ellipse(x, y, rx, ry, col, mir=False, alpha=1.0):
+        for xx in ([x, -x] if mir else [x]): cv.ellipse(*P(xx, y), rx * ux, ry * uy, col, alpha)
+
+    if 'blush' in s:
+        for k in range(6): ellipse(0.5, 0.74, 0.2 - 0.025 * k, 0.05 - 0.006 * k, rgb(s['blush']), True, 0.09)
+    nm = s.get('nose_mark', shade(s.get('skin', '#f8c8a0'), 0.8))
+    poly([(0.0, 0.69), (-0.06, 0.745), (0.02, 0.75)], rgb(nm))                 # the nose's shadow
+    if 'mouth' in s:
+        m = s['mouth']; mc = rgb(m.get('colour', '#a0503c'))
+        y, w = m.get('y', 0.86), m.get('w', 0.15); op = m.get('open', 0.0)
+        if op:
+            poly([(w, y), (0, y - 0.004), (-w, y), (-w * 0.5, y + op), (w * 0.5, y + op)], mc)
+        else:
+            sm = m.get('smile', 0.006)
+            line([(w, y - sm), (w * 0.4, y), (-w * 0.4, y), (-w, y - sm)], mc, 0.012)
+    if 'eyes' in s: eyes(cv, s['eyes'], s.get('brows'), P, ux, uy, skin)
+    for item in s.get('paint', []):
+        col = rgb(item['colour'])
+        if 'poly' in item: poly(item['poly'], col, item.get('mirror'))
+        elif 'line' in item: line(item['line'], col, item.get('width', 0.03), item.get('mirror'))
+        elif 'ellipse' in item: ellipse(*item['ellipse'], col, item.get('mirror'))
+    return cv, px_u
+
+
+def eyes(cv, e, b, P, ux, uy, sk):
+    """both eyes (the model's left at +x) and their brows: an almond of white, the iris (dark above, light below),
+    the pupil and a highlight (drawn on a layer cut to the almond), a heavy upper lid that overshoots the outer
+    corner, a light lower lid"""
+    x0, y0, w, h = e.get('x', 0.42), e.get('y', 0.6), e.get('w', 0.36), e.get('h', 0.17)
+    tilt = math.radians(e.get('tilt', 4))
+    white, lid = rgb(e.get('white', '#f6f2ee')), rgb(e.get('lid', '#2a1a14'))
+    iris, light = rgb(e.get('iris', '#3060c0')), rgb(e.get('iris_light', '#88b8f0'))
+    for side in (1, -1):
+        def pt(u, v):                    # u -1 inner .. 1 outer corner, v up -1 .. down 1 (of h/2)
+            return side * (x0 + u * w / 2), y0 + v * h / 2 - u * math.sin(tilt) * w / 2 * 0.6
+        n = 12
+        upper = [pt(-1 + 2 * k / n, -0.95 * math.sin(math.pi * k / n) ** 0.7) for k in range(n + 1)]
+        lower = [pt(1 - 2 * k / n, 0.75 * math.sin(math.pi * k / n) ** 0.9) for k in range(n + 1)]
+        almond = [P(*p) for p in upper + lower]
+        xs, ys = [p[0] for p in almond], [p[1] for p in almond]
+        layer = Canvas(cv.w, cv.h, white)               # only the almond's rows are drawn on and pasted
+        cx, cy = pt(-0.05, 0.12)                          # the iris: bands from dark to light
+        rx, ry = w * 0.3, h * 0.62
+        for k in range(24):
+            f0, f1 = k / 24, (k + 1) / 24
+            col = tuple(round(iris[i] + (light[i] - iris[i]) * max(0.0, f0 - 0.35) / 0.65) for i in range(3))
+            band = []
+            for f in (f0, f1):
+                yy = cy - ry + 2 * ry * f
+                half = rx * math.sqrt(max(0.0, 1 - ((yy - cy) / ry) ** 2))
+                band.append((P(cx + half, yy), P(cx - half, yy)))
+            layer.polygon([band[0][0], band[0][1], band[1][1], band[1][0]], col)
+        layer.ellipse(*P(cx, cy + ry * 0.05), rx * 0.42 * ux, ry * 0.5 * uy, tuple(v // 4 for v in iris))
+        hl = P(cx + rx * 0.35, cy - ry * 0.35)            # both lit from the viewer's upper left
+        layer.ellipse(*hl, rx * 0.28 * ux, rx * 0.28 * ux, (255, 255, 255))
+        cv.paste(layer, almond)
+        lw = e.get('lid_width', 0.032)
+        # the upper lid: a band along the top of the almond, thickest toward the outer corner, which it overshoots
+        k_ = len(upper) - 1
+        thick = [lw * (0.5 + 0.9 * k / k_) for k in range(k_ + 1)]
+        top_edge = [(x, y - t) for (x, y), t in zip(upper, thick)] + [pt(1.18, -0.35)]
+        cv.polygon([P(*p) for p in upper[1:] + top_edge[::-1]], lid)
+        cv.line([P(*p) for p in lower[2:-3]], tuple((a + c) // 2 for a, c in zip(lid, sk)), lw * 0.35 * uy)
+        if b:
+            bc = rgb(b.get('colour', '#3a2010'))
+            by, bw = b.get('y', y0 - h * 1.2), b.get('w', w * 0.9)
+            bt = math.radians(b.get('tilt', 6))
+            brow = [(side * (x0 - bw / 2 + bw * k / 6), by - math.sin(math.pi * k / 6) * 0.012 - (k / 6 - 0.5) * math.sin(bt) * bw * 0.5)
+                    for k in range(7)]
+            cv.line([P(*p) for p in brow], bc, b.get('thick', 0.03) * uy)
+
+
+def sample(canvas, px_u, h, corners, density):
+    """a texture for a polygon of these head-frame corners (A B C D): (w, h, 15-bit words), each texel the mean of
+    3 x 3 canvas samples through the corners' bilinear map"""
+    L = lambda a, b: math.dist(a, b)
+    A, B, C, D = corners
+    tw = min(64, max(8, -(-round(max(L(A, B), L(D, C)) * density) // 8) * 8))
+    th = min(64, max(2, round(max(L(A, D), L(B, C)) * density)))
+    uv = [h.face_xy(p) for p in corners]
+    CW, CH = canvas.w, canvas.h
+    to_px = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)
+    pix = canvas.px
+    out = []
+    n = 3
+    for j in range(th):
+        for i in range(tw):
+            acc = [0, 0, 0]
+            for sj in range(n):
+                for si in range(n):
+                    s_, t_ = (i + (si + 0.5) / n) / tw, (j + (sj + 0.5) / n) / th
+                    x = (1 - s_) * (1 - t_) * uv[0][0] + s_ * (1 - t_) * uv[1][0] + s_ * t_ * uv[2][0] + (1 - s_) * t_ * uv[3][0]
+                    y = (1 - s_) * (1 - t_) * uv[0][1] + s_ * (1 - t_) * uv[1][1] + s_ * t_ * uv[2][1] + (1 - s_) * t_ * uv[3][1]
+                    cx, cy = to_px(x, y)
+                    c = pix[min(CH - 1, max(0, int(cy)))][min(CW - 1, max(0, int(cx)))]
+                    for k in range(3): acc[k] += c[k]
+            out.append(word(*(min(255, round(v / n / n)) for v in acc)))
+    return tw, th, out
+
+
+# ---- the mesh ----------------------------------------------------------------------------------------------------
+def build(spec):
+    """-> (headgear.Mesh in the head frame, its faces' textures numbered from 0, [(w, h, words)], neck bottom)"""
+    h = Head(spec)
+    s = spec
+    M = headgear.Mesh()
+    col = lambda c: headgear.colour(c)
+    skin = s.get('skin', '#f8c8a0'); skin_shade = s.get('skin_shade', shade(skin, 0.82))
+    hair = s.get('hair', '#603018')
+    line = dict(front=2, temple=3, side=4, back=7); line.update(s.get('hairline', {}))
+    n = len(COLS)
+    is_hair = lambda b, c: b < line[colgroup(COLS[c], COLS[(c + 1) % n])]
+    # vertices: grown where every cell about them is hair
+    ids = {}
+    for r in range(8):
+        for c in range(n):
+            if r == 0 and c: ids[r, c] = ids[0, 0]; continue
+            around = [(b, cc % n) for b in (r - 1, r) if 0 <= b < 7 for cc in (c - 1, c)] if r else [(0, cc) for cc in range(n)]
+            p = h.ring(r, COLS[c])
+            if around and all(is_hair(b, cc) for b, cc in around): p = h.grow(p)
+            ids[r, c] = M.point(p)
+    centre_at = lambda y: (0.0, y, 0.0)
+    textured = []
+    # the crown and the underside are fans: two of their triangles of one colour make one quad (as the disc's heads
+    # spend their polygons on the face and the hair's outline, not on what the camera hardly sees)
+    u = M.point((0.0, 0.88 * h.H, 0.12 * h.D / 2))
+    for c in range(0, n, 2):
+        a, b_, d = ids[1, c], ids[1, (c + 1) % n], ids[1, (c + 2) % n]
+        if is_hair(0, c) == is_hair(0, c + 1):
+            M.quad(orient(M, [ids[0, 0], d, b_, a], centre_at(0.3 * h.H)), col(hair if is_hair(0, c) else skin))
+        else:
+            for cc, q in ((c, [ids[0, 0], b_, a, ids[0, 0]]), (c + 1, [ids[0, 0], d, b_, ids[0, 0]])):
+                M.quad(orient(M, q, centre_at(0.3 * h.H)), col(hair if is_hair(0, cc) else skin))
+        a, b_, d = ids[7, c], ids[7, (c + 1) % n], ids[7, (c + 2) % n]
+        c1, c2_ = col(hair if is_hair(6, c) else skin_shade), col(hair if is_hair(6, (c + 1) % n) else skin_shade)
+        if c1 == c2_:
+            M.quad(orient(M, [a, b_, d, u], (0.0, 0.5 * h.H, 0.0)), c1)
+        else:
+            M.quad(orient(M, [a, b_, u, a], (0.0, 0.5 * h.H, 0.0)), c1)
+            M.quad(orient(M, [b_, d, u, b_], (0.0, 0.5 * h.H, 0.0)), c2_)
+    for b in range(1, 7):
+        for c in range(n):
+            c2 = (c + 1) % n
+            q = [ids[b, c], ids[b, c2], ids[b + 1, c2], ids[b + 1, c]]
+            hair_cell = is_hair(b, c)
+            face = not hair_cell and abs(COLS[c]) <= FACE_COLS and abs(COLS[c2]) <= FACE_COLS
+            ymid = sum(M.pts[i][1] for i in q) / 4
+            q = orient(M, q, centre_at(ymid))
+            if face: textured.append(q)
+            else: M.quad(q, col(hair if hair_cell else skin))
+    # the neck: a square tube from inside the head down to its bottom
+    nl, nr = s.get('neck', (0.6, 0.2)); nr *= h.W
+    zc = 0.2 * h.D / 2
+    top = [M.point((nr * math.cos(a), 0.8 * h.H, zc + nr * math.sin(a))) for a in (0.785, 2.356, 3.927, 5.498)]
+    bot = [M.point((nr * math.cos(a), h.H + nl, zc + nr * math.sin(a))) for a in (0.785, 2.356, 3.927, 5.498)]
+    for k in range(4):
+        M.quad(orient(M, [top[k], top[(k + 1) % 4], bot[(k + 1) % 4], bot[k]], (0.0, h.H, zc)), col(skin_shade))
+    skull = list(M.pts)
+    ears(M, h, s.get('ears', 'human'), col(skin), col(skin_shade))
+    for sp in s.get('spikes', []): spike(M, h, sp, col(sp.get('colour', hair)))
+    for lk in s.get('locks', []): lock(M, h, lk, col(lk.get('colour', hair)))
+    for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
+    if s.get('gear'):                                   # headgear.py's shapes, fitted to the skull and neck
+        G = headgear.build(s['gear'], skull)
+        base = len(M.pts); M.pts += G.pts
+        for idx, c, double, out, tex, sort in G.faces: M.quad([base + i for i in idx], c, double, out, tex, sort)
+    # the face's textures
+    density = s.get('texel', 18)
+    canvas, px_u = paint_face(h, density)
+    textures = []
+    for q in textured:
+        corners = [M.pts[i] for i in q]
+        textures.append(sample(canvas, px_u, h, corners, density))
+        M.quad(q, 0, tex=len(textures) - 1)
+    return M, textures, (0.0, h.H + nl, zc)
+
+
+def orient(M, q, inside):
+    """the polygon's corners in the order that turns it away from `inside` (a triangle keeps its repeated corner
+    last)"""
+    P = M.pts
+    a, b, c = (P[i] for i in q[:3])
+    u = [b[k] - a[k] for k in range(3)]; v = [c[k] - a[k] for k in range(3)]
+    nrm = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    cen = [sum(P[i][k] for i in q) / 4 for k in range(3)]
+    if sum(nrm[k] * (cen[k] - inside[k]) for k in range(3)) >= 0: return q
+    return [q[0], q[2], q[1], q[0]] if q[3] == q[0] else [q[0], q[3], q[2], q[1]]
+
+
+def ears(M, h, e, skin, shade_):
+    if isinstance(e, str): e = {'type': e}
+    if e.get('type', 'human') == 'none': return
+    for side in (1, -1):
+        deg = side * 97
+        top, bot = h.surface(deg, 0.53), h.surface(deg, 0.71)
+        mid = tuple((top[i] + bot[i]) / 2 for i in range(3))
+        out = lambda p, d: (p[0] + side * d, p[1], p[2])
+        if e['type'] == 'elf':
+            L = e.get('length', 0.6) * h.W
+            tip = (mid[0] + side * L, mid[1] - e.get('rise', 0.12) * h.H, mid[2] + e.get('back', 0.25) * h.D / 2)
+            crease = out(mid, 0.06 * h.W)
+            a, t, c, b = M.point(out(top, 0.02)), M.point(tip), M.point(crease), M.point(out(bot, 0.02))
+            M.quad([a, t, c, a], skin, True)
+            M.quad([c, t, b, c], shade_, True)
+        else:
+            a, b = M.point(out(top, 0.0)), M.point(out(bot, 0.0))
+            c = M.point((bot[0] + side * 0.04 * h.W, bot[1] - 0.03 * h.H, bot[2] + 0.14 * h.D / 2))
+            d = M.point((top[0] + side * 0.07 * h.W, top[1] - 0.01 * h.H, top[2] + 0.16 * h.D / 2))
+            M.quad([a, d, c, b], skin, True)
+
+
+def tangents(h, deg, y):
+    p = h.surface(deg, y, True)
+    pa, pb = h.surface(deg + 5, y, True), h.surface(deg, min(1.0, y + 0.03), True)
+    u = [pa[i] - p[i] for i in range(3)]; v = [pb[i] - p[i] for i in range(3)]
+    nu, nv = math.sqrt(sum(x * x for x in u)) or 1, math.sqrt(sum(x * x for x in v)) or 1
+    return p, [x / nu for x in u], [x / nv for x in v]
+
+
+def spike(M, h, sp, colour):
+    deg, y = sp['at']
+    p, u, v = tangents(h, deg, y)
+    w = sp.get('width', 0.25) * h.W / 2
+    sink = [h.middle[i] + (p[i] - h.middle[i]) * 0.97 for i in range(3)]    # a little into the shell
+    base = [M.point(tuple(sink[i] + w * (math.cos(a) * u[i] + math.sin(a) * v[i]) for i in range(3)))
+            for a in (0.0, 2.094, 4.189)]
+    dx, dy, dz = sp['dir']
+    tip_p = (p[0] + dx * h.W / 2, p[1] + dy * h.H, p[2] + dz * h.D / 2)
+    tip = M.point(tip_p)
+    axis = tuple((sink[i] * 2 + tip_p[i]) / 3 for i in range(3))
+    for k in range(3):
+        M.quad(orient(M, [base[k], base[(k + 1) % 3], tip, base[k]], axis), colour)
+
+
+def lock(M, h, lk, colour):
+    (d0, d1), y0 = lk['from'], lk.get('y', 0.2)
+    a, b = h.surface(d0, y0, True), h.surface(d1, y0, True)
+    td, ty = lk['tip']
+    t = h.surface(td, ty)
+    out = lk.get('out', 0.08) * h.D / 2
+    ax = (0.0, t[1], 0.0)
+    r = math.dist((t[0], t[2]), (0, 0)) or 1
+    tip = (t[0] + (t[0] / r) * out, t[1], t[2] + (t[2] / r) * out)
+    m = tuple((a[i] + b[i]) / 2 for i in range(3))
+    rm = math.dist((m[0], m[2]), (0, 0)) or 1
+    rg = lk.get('ridge', 0.1) * h.D / 2
+    ridge = (m[0] + m[0] / rm * rg, m[1] + (tip[1] - m[1]) * 0.3, m[2] + m[2] / rm * rg)
+    ia, ib, it = M.point(a), M.point(b), M.point(tip)
+    inside = (0.0, (a[1] + tip[1]) / 2, 0.0)
+    if not rg:                                                     # one flat triangle
+        M.quad(orient(M, [ia, ib, it, ia], inside), colour, sort=0xC1); return
+    ir = M.point(ridge)
+    M.quad(orient(M, [ia, ir, it, ia], inside), colour, sort=0xC1)
+    M.quad(orient(M, [ir, ib, it, ir], inside), colour, sort=0xC1)
+
+
+def curtain(M, h, cu, colour):
+    stripe = headgear.colour(cu['stripe']) if 'stripe' in cu else colour      # every other strand
+    d0, d1 = cu.get('from', 100), cu.get('to', -100)
+    n = cu.get('segments', 8)
+    span = (d1 - d0) % 360                                       # 100 to -100: through the back
+    y, L, fl = cu.get('y', 0.45), cu.get('length', 1.4) * h.H, cu.get('flare', 1.25)
+    jag, back = cu.get('jag', 0.25) * h.H, cu.get('back', 0.0) * h.D / 2
+    tops, bots = [], []
+    for k in range(n + 1):
+        deg = d0 + span * k / n
+        p = h.surface(deg, y, True)
+        tops.append(M.point(p))
+        bots.append(M.point((p[0] * fl, p[1] + L, p[2] * fl + back)))
+    for k in range(n):
+        inside = (0.0, M.pts[tops[k]][1] + L / 2, back / 2)
+        c = stripe if k % 2 else colour
+        M.quad(orient(M, [tops[k], tops[k + 1], bots[k + 1], bots[k]], inside), c, True)
+        if jag:
+            a, b = M.pts[bots[k]], M.pts[bots[k + 1]]
+            tip = M.point(tuple((a[i] + b[i]) / 2 for i in range(3)))
+            M.pts[tip] = (M.pts[tip][0], M.pts[tip][1] + jag * (1 if k % 2 else 0.55), M.pts[tip][2])
+            M.quad(orient(M, [bots[k], bots[k + 1], tip, bots[k]], inside), c, True)
+
+
+def placed(spec, anchor):
+    """build(spec) moved so the neck's bottom sits on anchor (x, y, z, model space), scaled by "scale" about it and
+    raised by "lift" -> (Mesh, textures)"""
+    M, textures, neck = build(spec)
+    k, lift = spec.get('scale', 1.0), spec.get('lift', 0.0)
+    M.pts = [tuple(anchor[i] + (p[i] - neck[i]) * k - (lift if i == 1 else 0) for i in range(3)) for p in M.pts]
+    return M, textures

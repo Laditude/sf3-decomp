@@ -984,7 +984,7 @@ class MakePack(unittest.TestCase):
         cx, cy, cz = box['cx'], box['top'] + box['h'] / 2, box['cz']
         _, _, pl, _ = headgear.encode(mesh, 0)
         P = mesh.pts
-        for k, (idx, col, double, out) in enumerate(mesh.faces):
+        for k, (idx, col, double, out, _tex, _sort) in enumerate(mesh.faces):
             n = struct.unpack_from('>3i', pl, 20 * k)
             if out is not None and not double:                  # single-sided faces look away from their hint
                 c = [sum(P[i][j] for i in idx) / 4 for j in range(3)]
@@ -1005,6 +1005,52 @@ class MakePack(unittest.TestCase):
         with self.assertRaises(ValueError):
             headgear.add_gear(sub, [{"type": "tube", "path": [[0, 0, 0], [0, 0, 3]], "radius": 0.2, "segments": 2000,
                                      "colour": "#000000"}])
+
+    def test_new_head(self):
+        """a head made from nothing (headmodel.py) has about the disc heads' polygons, its face in textured polygons
+        with their own small textures (widths in 8s), every polygon turned outward from the middle; new_head puts it
+        in the host head's part (its neck's bottom on the host's), the host head's textures out, the rest as they
+        were"""
+        import makepack, cast, x8view, headmodel, headgear, struct
+        spec = {"hair": "#b0582c", "eyes": {}, "brows": {}, "mouth": {}, "ears": "elf",
+                "spikes": [{"at": [10, 0.04], "dir": [0.05, -0.32, 0.1]}],
+                "locks": [{"from": [-20, 10], "y": 0.1, "tip": [-4, 0.47], "ridge": 0}, {"from": [5, 35], "tip": [18, 0.45]}],
+                "curtain": [{"from": 90, "to": -90, "segments": 4, "stripe": "#804020"}],
+                "gear": [{"type": "band", "y": 0.3, "height": 0.1, "colour": "#d02020"}]}
+        M, textures, neck = headmodel.build(spec)
+        textured = [f for f in M.faces if f[4] is not None]
+        self.assertTrue(80 <= len(M.faces) <= 130, len(M.faces))
+        self.assertTrue(12 <= len(textured) <= 24, len(textured))
+        self.assertEqual(sorted(f[4] for f in textured), list(range(len(textures))))
+        for w, h, px in textures:
+            self.assertEqual((w % 8, len(px)), (0, w * h)); self.assertTrue(8 <= w <= 64 and 1 <= h <= 64)
+            self.assertTrue(all(v & 0x8000 for v in px))
+        _, _, pl, at = headgear.encode(M, 0)
+        mid = headmodel.Head(spec).middle
+        for k, (idx, col, double, out, tex, sort) in enumerate(M.faces[:50]):     # the skull: outward
+            if double: continue
+            n = struct.unpack_from('>3i', pl, 20 * k)
+            c = [sum(M.pts[i][j] for i in idx) / 4 for j in range(3)]
+            self.assertGreater(sum(n[j] * (c[j] - mid[j]) for j in range(3)), 0, k)
+        k = M.faces.index(textured[0])
+        self.assertEqual(struct.unpack_from('>BBHHHHH', at, 12 * k), (0, 0xC7, textured[0][4], headgear.TEXTURED, 0, 0, 2))
+        d = disc(); t = cast.Tables(d)
+        sub = makepack.sub_models(d, t, 0, 0)[0]                          # Synbios
+        new, head_tex, hp = makepack.new_head(sub, spec)
+        H, N = x8view.Model(sub), x8view.Model(new)
+        self.assertEqual(hp, makepack.head_part(H))
+        self.assertEqual(len(N.parts[hp][1]), len(M.faces))
+        self.assertEqual(sorted(N.textures[k][:2] for k in head_tex), sorted((w, h) for w, h, _ in textures))
+        only_head = {t for _, _, t, _ in H.parts[hp][1]} - {t for i, (_, ps) in enumerate(H.parts) if i != hp
+                                                             for _, _, t, _ in ps}
+        self.assertEqual(len(N.textures), len(H.textures) - len(only_head) + len(textures))
+        ax, ay, az = makepack.neck_anchor(H.parts[hp][0])                    # the neck's bottom (4 corners) on it
+        low = [p for p in N.parts[hp][0] if abs(p[1] - ay) < 1e-3]
+        self.assertEqual(len(low), 4)
+        self.assertAlmostEqual(sum(p[0] for p in low) / 4, ax, places=3)
+        for i, part in enumerate(H.parts):
+            if i != hp: self.assertEqual(N.parts[i][0], part[0])
+        self.assertEqual(N.anims, H.anims)
 
     def test_noted_monsters(self):
         import setjson

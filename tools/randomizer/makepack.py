@@ -25,7 +25,8 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
   A part may be "largest" instead of a number (head_part: where the topmost part is a bun or a plume, as Jubei's,
   whose numbers differ between weapon slots), and drop may be "group" (the parts beside the head: the bun) or
   list "+n" / "-n" for the part n after or before the head (Kate's back hair is "+1" in every slot). A stage
-  without a head swap may "drop" parts too (drop_parts: its textures untouched).
+  without a head swap may "drop" parts too (drop_parts: its textures untouched). A head made from nothing:
+  "head": {"new": {...headmodel.py spec...}, "drop": [...], "host_part": n} (new_head: its neck on the host's).
   "gear": [...] (the recipe's, or a stage's own): new geometry on the head, after the colours (headgear.py);
   "gear_part": n | "largest" puts it on another part than the head.
   optional on any rule: "head": true | false (only a transplanted head's textures, or only the rest),
@@ -331,23 +332,19 @@ def drop_parts(d, drop, head=None):
 
 
 def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale=1.0, lift=0.0):
-    """host's sub-model with donor's head part in place of its own (-> (bytes, the new texture numbers)): the
-    donor's points moved so the bottom centre of its head sits on the host head's (scaled about it), its polygons,
-    attributes (textures renumbered after the host's), and vertex normals appended to the host's mesh, the host's
-    head record pointed at them; the donor's head textures appended to the host's. drop: host parts emptied (extra
-    hair parts behind the head). The part keeps its slot, so the host's animations move the new head"""
+    """host's sub-model with donor's head part in place of its own (-> (bytes, the new texture numbers, the head
+    part)): the donor's points moved so the bottom centre of its head sits on the host head's (scaled about it),
+    its polygons, attributes and vertex normals and the textures they draw with put in by put_head. drop: host
+    parts emptied (extra hair parts behind the head). The part keeps its slot, so the host's animations move the
+    new head"""
     import wlzss
     H, D = x8view.Model(host), x8view.Model(donor)
     hp, dp = head_part(H, host_part), head_part(D, donor_part)
-    if drop == 'group': drop = [i for i, *_ in head_group(H) if i != hp]
-    drop = [hp + int(i) if isinstance(i, str) else i for i in drop]     # "+1": the part after the head
-    for i in (hp, *drop):
-        if not 0 <= i < len(H.parts): raise ValueError(f'host has no part {i} ({len(H.parts)} parts)')
+    if not 0 <= hp < len(H.parts): raise ValueError(f'host has no part {hp} ({len(H.parts)} parts)')
     if not 0 <= dp < len(D.parts): raise ValueError(f'donor has no part {dp} ({len(D.parts)} parts)')
-    hc, dc = x8view.chunks(host), x8view.chunks(donor)
-    hm = bytearray(host[hc[2]['off']:hc[2]['off'] + hc[2]['size']])
+    dc = x8view.chunks(donor)
     dm = donor[dc[2]['off']:dc[2]['off'] + dc[2]['size']]
-    hrecs, _ = part_records(hm); drecs, _ = part_records(dm)
+    drecs, _ = part_records(dm)
     _, (dpt, dnpt, dpl, dnpl, dat, dvn) = drecs[dp]
     # anchor: the bottom centre of each head at rest
     def anchor(pts):
@@ -359,30 +356,81 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
         x, y, z = (v / 65536 for v in struct.unpack_from('>3i', dm, dpt + 12 * k))
         p = ((x - da[0]) * scale + ha[0], (y - da[1]) * scale + ha[1] - lift, (z - da[2]) * scale + ha[2])
         pts.append(struct.pack('>3i', *(round(v * 65536) for v in p)))
-    # textures: the donor head's, appended after the host's
-    words, _ = wlzss.decompress(host, hc[1]['off']); words = list(words)
+    # the textures the donor head draws with, numbered from 0 for put_head
     dwords, _ = wlzss.decompress(donor, dc[1]['off'])
-    ho0, do0 = hc[0]['off'], dc[0]['off']
-    hhs, hcnt, _ = struct.unpack_from('>III', host, ho0)
+    do0 = dc[0]['off']
     dhs, _, _ = struct.unpack_from('>III', donor, do0)
     used = sorted({struct.unpack_from('>H', dm, dat + 12 * k + 2)[0] for k in range(dnpl)
                    if struct.unpack_from('>H', dm, dat + 12 * k + 10)[0] & 0xF == 2})
-    remap, entries = {}, []
-    for n, tx in enumerate(used):
+    textures = []
+    for tx in used:
         w, h, off, size = struct.unpack_from('>HHHH', donor, do0 + dhs + 8 * tx)
-        while len(words) % 4: words.append(0)
-        entries.append(struct.pack('>HHHH', w, h, len(words) // 4, size))
-        words += list(dwords[off * 4:off * 4 + w * h]) + [0] * max(0, w * h - len(dwords[off * 4:off * 4 + w * h]))
-        remap[tx] = hcnt + n
+        px = list(dwords[off * 4:off * 4 + w * h])
+        textures.append((w, h, px + [0] * (w * h - len(px)), size))
+    local = {tx: n for n, tx in enumerate(used)}
     attrs = bytearray(dm[dat:dat + 12 * dnpl])
     for k in range(dnpl):
         texno, dirr = struct.unpack_from('>H', attrs, 12 * k + 2)[0], struct.unpack_from('>H', attrs, 12 * k + 10)[0]
+        if dirr & 0xF == 2: struct.pack_into('>H', attrs, 12 * k + 2, local[texno])
+    head_data = (b''.join(pts), dm[dvn:dvn + 6 * dnpt] if dvn else b'', dm[dpl:dpl + 20 * dnpl], bytes(attrs))
+    out, new_tex = put_head(host, hp, drop, dnpt, dnpl, head_data, textures)
+    return out, new_tex, hp
+
+
+def neck_anchor(pts):
+    """the bottom of a head part's neck: the middle (x, z) of its points in the lowest tenth of its height, and its
+    lowest y (y down)"""
+    ymax = max(p[1] for p in pts); h = ymax - min(p[1] for p in pts)
+    low = [p for p in pts if p[1] >= ymax - 0.1 * h]
+    return sum(p[0] for p in low) / len(low), ymax, sum(p[2] for p in low) / len(low)
+
+
+def new_head(host, spec, host_part=None, drop=()):
+    """host's sub-model with a head made from nothing (headmodel.py: spec) in place of its own, the bottom of its
+    neck on the host head's (-> (bytes, the new texture numbers, the head part))"""
+    import headmodel, headgear
+    H = x8view.Model(host)
+    hp = head_part(H, host_part)
+    if not 0 <= hp < len(H.parts): raise ValueError(f'host has no part {hp} ({len(H.parts)} parts)')
+    M, tex = headmodel.placed(spec, neck_anchor(H.parts[hp][0]))
+    head_data = headgear.encode(M, 0)
+    textures = [(w, h, px, (w // 8) << 8 | h) for w, h, px in tex]
+    out, new_tex = put_head(host, hp, drop, len(M.pts), len(M.faces), head_data, textures)
+    return out, new_tex, hp
+
+
+def put_head(host, hp, drop, npt, npl, head_data, textures):
+    """host's sub-model with part hp's data replaced by head_data (point, vertex normal, polygon and attribute
+    bytes; its textured attributes numbered from 0 into textures [(w, h, words, VDP1 CMDSIZE)]) -> (bytes, the
+    textures' new numbers): the textures appended after the host's; drop: host parts folded away (rebuild_mesh's
+    empty): numbers, "+n" / "-n" from the head, or "group"; the host head's own textures, now drawn by nothing,
+    left out"""
+    import wlzss
+    H = x8view.Model(host)
+    if drop == 'group': drop = [i for i, *_ in head_group(H) if i != hp]
+    drop = [hp + int(i) if isinstance(i, str) else i for i in drop]     # "+1": the part after the head
+    for i in (hp, *drop):
+        if not 0 <= i < len(H.parts): raise ValueError(f'host has no part {i} ({len(H.parts)} parts)')
+    hc = x8view.chunks(host)
+    hm = bytearray(host[hc[2]['off']:hc[2]['off'] + hc[2]['size']])
+    words, _ = wlzss.decompress(host, hc[1]['off']); words = list(words)
+    ho0 = hc[0]['off']
+    hhs, hcnt, _ = struct.unpack_from('>III', host, ho0)
+    remap, entries = {}, []
+    for n, (w, h, px, size) in enumerate(textures):
+        while len(words) % 4: words.append(0)
+        entries.append(struct.pack('>HHHH', w, h, len(words) // 4, size))
+        words += list(px[:w * h]) + [0] * max(0, w * h - len(px))
+        remap[n] = hcnt + n
+    bp, bn, bl, ba = head_data
+    attrs = bytearray(ba)
+    for k in range(npl):
+        texno, dirr = struct.unpack_from('>H', attrs, 12 * k + 2)[0], struct.unpack_from('>H', attrs, 12 * k + 10)[0]
         if dirr & 0xF == 2: struct.pack_into('>H', attrs, 12 * k + 2, remap[texno])
     # the mesh again (the disc's layout: header, each part's points, normals, polygons and attributes back to back,
-    # the part table, the weapon record, the hierarchy stream), the donor head's data in the host head's place
-    head_data = (b''.join(pts), dm[dvn:dvn + 6 * dnpt] if dvn else b'', dm[dpl:dpl + 20 * dnpl], bytes(attrs))
+    # the part table, the weapon record, the hierarchy stream), the new head's data in the host head's place
     old_head_tex = textures_of(hm, [hp, *drop])
-    hm = rebuild_mesh(hm, {hp: (dnpt, dnpl, head_data)}, set(drop))
+    hm = rebuild_mesh(hm, {hp: (npt, npl, (bp, bn, bl, bytes(attrs)))}, set(drop))
     # the host head's own textures, now drawn by nothing, are left out (the rest renumbered): a sub-model larger
     # than its base's hung Beetle's combat (Campbell with Masqurin's or Unoma's head against the Masked Pegasus)
     gone = sorted(old_head_tex - textures_of(hm))
@@ -391,7 +439,7 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
         new_no = {k: i for i, k in enumerate(keep)}
         new_no.update({hcnt + n: len(keep) + n for n in range(len(entries))})
         hm = renumber_textures(hm, new_no)
-        donor_from = min(struct.unpack('>HHHH', e)[2] for e in entries) * 4 if entries else len(words)   # its words
+        new_from = min(struct.unpack('>HHHH', e)[2] for e in entries) * 4 if entries else len(words)   # their words
         hdr_entries, kept = [], []
         for k in keep:                                       # the host's textures still drawn, packed again
             w, h, off, size = struct.unpack_from('>HHHH', host, ho0 + hhs + 8 * k)
@@ -399,11 +447,11 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
             hdr_entries.append(struct.pack('>HHHH', w, h, len(kept) // 4, size))
             kept += words[off * 4:off * 4 + w * h]
         while len(kept) % 4: kept.append(0)
-        for e in entries:                                    # the donor's, after them
+        for e in entries:                                    # the new head's, after them
             w, h, off, size = struct.unpack('>HHHH', e)
-            hdr_entries.append(struct.pack('>HHHH', w, h, (off * 4 - donor_from + len(kept)) // 4, size))
-        words = kept + words[donor_from:]
-        remap = {tx: new_no[v] for tx, v in remap.items()}
+            hdr_entries.append(struct.pack('>HHHH', w, h, (off * 4 - new_from + len(kept)) // 4, size))
+        words = kept + words[new_from:]
+        remap = {n: new_no[v] for n, v in remap.items()}
     else:
         hdr_entries = [host[ho0 + hhs + 8 * k:ho0 + hhs + 8 * k + 8] for k in range(hcnt)] + entries
     if len(hm) > x8view.MESH_MAX:
@@ -420,7 +468,7 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
         out += body + bytes(room - len(body)); end = off + len(body)
     out = bytes(out[:end])
     x8view.Model(out)
-    return out, set(remap.values()), hp
+    return out, set(remap.values())
 
 
 # ---- sprites -------------------------------------------------------------------------------------------------
@@ -517,13 +565,16 @@ def build(disc, t, recipe, out_dir):
         subs = sub_models(disc, t, c, tier)
         if not subs: raise SystemExit(f'{s["base"]} has no combat model at tier {tier}')
         hd = s.get('head')                               # another character's head on the base's body
-        donor = sub_models(disc, t, ids[hd['base']], hd['tier']) if hd else None
+        donor = sub_models(disc, t, ids[hd['base']], hd['tier']) if hd and 'new' not in hd else None
         for w, d in subs.items():
             head_tex = head_p = None
             if hd:
                 try:
-                    d, head_tex, head_p = transplant_head(d, donor[min(donor)], hd.get('host_part'), hd.get('part'),
-                                                  hd.get('drop', ()), hd.get('scale', 1.0), hd.get('lift', 0.0))
+                    if 'new' in hd:                      # a head made from nothing (headmodel.py)
+                        d, head_tex, head_p = new_head(d, hd['new'], hd.get('host_part'), hd.get('drop', ()))
+                    else:
+                        d, head_tex, head_p = transplant_head(d, donor[min(donor)], hd.get('host_part'), hd.get('part'),
+                                                              hd.get('drop', ()), hd.get('scale', 1.0), hd.get('lift', 0.0))
                 except ValueError as e:                  # the slot takes model1 (packart.pack_models)
                     log.append(f'{stage} weapon slot {w + 1} left out: {e}')
                     if w == min(subs): raise
@@ -544,7 +595,8 @@ def build(disc, t, recipe, out_dir):
             if n_polys > budget:
                 log.append(f'{stage} weapon slot {w + 1}: {n_polys} polygons, over {budget} (may hang a combat)')
             with open(os.path.join(p, 'model.x8'), 'wb') as f: f.write(data)
-        if hd: log.append(f'{stage}: head of {hd["base"]} tier {hd["tier"]} (models; the sprites are the base\'s)')
+        if hd: log.append(f'{stage}: ' + ('a new head' if 'new' in hd else f'head of {hd["base"]} tier {hd["tier"]}')
+                          + " (models; the sprites are the base's)")
         if weapons is None:
             row = next(r for r in t.stats(c) if cast.tier_of(r[1]) == tier)
             weapons = [types[row[0x73 + w]] for w in sorted(subs)]
