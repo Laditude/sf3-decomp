@@ -1037,6 +1037,16 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     emptied) hung combat on a black screen in battle 301. With the bun's polygons kept and its points
     folded to one, both combat scenes ran. Added flat polygons on the head part (a kabuto of 59
     quads) draw and animate with it.
+  - (Beetle, 2 Nov 2026) **Too many polygons hang a combat.** The test is battle 301, with the model in
+    Julian's slot. Scene 1 (the unit attacking) always ran. In scene 2 the Masked Pegasus attacks the unit.
+    - Scene 2 ran with 395 to 483 polygons: Kojirou, Rush, Ian, Apis and Campbell's own 483.
+    - It went black after a few frames and never ended with 510 (Sylvia, three builds), 521 and 581.
+    - File, mesh and texture size didn't decide it. A model of 480 polygons in a 0x7604-byte mesh ran; one
+      of 521 in 0x6F00 hung. Sylvia hung at exactly Campbell's file size (0x48FC4).
+    - The count is every part's polygons (the weapon's included).
+    - Unoma's own model has 512, so the room presumably depends on the other combatant.
+    - makepack warns above the base's own count or 483, whichever is more.
+    - Sylvia slimmed to 492 (Campbell's slot-1 base count) and Sonette at 499 (Kate's own) then ran both scenes.
 - (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
   set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
   N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x

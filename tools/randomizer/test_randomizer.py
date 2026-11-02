@@ -913,17 +913,38 @@ class MakePack(unittest.TestCase):
         dp = makepack.head_part(D)
         self.assertEqual(hp, makepack.head_part(H))
         self.assertEqual(len(N.parts[hp][0]), len(D.parts[dp][0]))
-        self.assertEqual(len(N.textures), len(H.textures) + len(head_tex))
+        # the host head's own textures are left out, the rest renumbered: every part but the head draws the same
+        # pixels as before, the head the donor's
+        only_head = {t for _, _, t, _ in H.parts[hp][1]} - {t for i, (_, ps) in enumerate(H.parts) if i != hp
+                                                             for _, _, t, _ in ps}
+        self.assertEqual(len(N.textures), len(H.textures) - len(only_head) + len(head_tex))
+        for i, part in enumerate(H.parts):
+            if i == hp: continue
+            for (_, d0, t0, _), (_, d1, t1, _) in zip(part[1], N.parts[i][1]):
+                if d0 & 0xF == 2: self.assertEqual(H.textures[t0], N.textures[t1], (i, t0, t1))
+        for (_, d0, t0, _), (_, d1, t1, _) in zip(D.parts[dp][1], N.parts[hp][1]):
+            if d0 & 0xF == 2: self.assertEqual(D.textures[t0], N.textures[t1])
+        self.assertLess(len(new), len(host) + 0x1000)
         bottom = lambda pts: ((min(p[0] for p in pts) + max(p[0] for p in pts)) / 2, max(p[1] for p in pts))
         for a, b in zip(bottom(N.parts[hp][0]), bottom(H.parts[hp][0])): self.assertAlmostEqual(a, b, places=3)
         for i, part in enumerate(H.parts):
-            if i != hp: self.assertEqual(N.parts[i], part)
+            if i != hp: self.assertEqual(N.parts[i][0], part[0])
         self.assertEqual(N.anims, H.anims)
-        self.assertLessEqual(len(new[x8view.chunks(new)[2]['off']:]), len(new))
+
+    def test_compress_optimal(self):
+        """the optimal parse reads back the same words and is never larger than the greedy one"""
+        import makepack, cast, x8view, wlzss
+        d = disc(); t = cast.Tables(d)
+        sub = makepack.sub_models(d, t, 21, 0)[0]                         # Campbell
+        words, _ = wlzss.decompress(sub, x8view.chunks(sub)[1]['off'])
+        for ws in (list(words), [0] * 3000, [1, 2] * 40 + list(range(50)), []):
+            opt = wlzss.compress_optimal(ws)
+            self.assertEqual(list(wlzss.decompress(opt)[0]), ws)
+            self.assertLessEqual(len(opt), len(wlzss.compress(ws)))
 
     def test_head_modes(self):
         """Jubei's topmost part is her bun, numbered differently in her two weapon slots: "largest" finds the head
-        in both, and drop "group" folds the bun to a point (its polygons kept)"""
+        in both, and drop "group" folds the bun to a point (one polygon kept)"""
         import makepack, cast, x8view
         d = disc(); t = cast.Tables(d)
         subs = makepack.sub_models(d, t, 54, 1)
@@ -932,7 +953,7 @@ class MakePack(unittest.TestCase):
         self.assertEqual(makepack.head_part(x8view.Model(subs[0]), 7), 7)
         new, _, hp = makepack.transplant_head(subs[1], subs[0], 'largest', 'largest', 'group')
         N = x8view.Model(new)
-        self.assertEqual((hp, len(N.parts[11][1])), (10, len(x8view.Model(subs[1]).parts[11][1])))
+        self.assertEqual((hp, len(N.parts[11][1])), (10, 1))                    # one polygon kept, folded
         self.assertEqual(len(set(N.parts[11][0])), 1)
         self.assertEqual(len(N.parts[10][1]), 61)
         with self.assertRaises(ValueError): makepack.transplant_head(subs[1], subs[0], 30)
@@ -970,6 +991,17 @@ class MakePack(unittest.TestCase):
                 self.assertGreater(sum(n[j] * (c[j] - out[j]) for j in range(3)), 0, k)
         _, _, _, at = headgear.encode(mesh, 0)
         self.assertEqual(struct.unpack_from('>BBHHHHH', at, 0), (1, 0xC1, 0, headgear.FLAT, headgear.colour('#d02020'), 0, 4))
+        # rings hug the head: Medion's hair reaches far behind, and a band about the box's middle stood well out
+        # in front of his face; hugging, neither band nor helmet passes the face by more than a little
+        Md = x8view.Model(makepack.sub_models(d, t, 20, 0)[0]); mp = Md.parts[makepack.head_part(Md)][0]
+        mb = headgear.head_box(mp); y = mb['top'] + 0.3 * mb['h']
+        face = min(p[2] for p in mp if abs(p[1] - y) < mb['h'] * 0.12)
+        for g in ({"type": "band", "y": 0.3, "height": 0.1, "colour": "#d02020"},
+                  {"type": "cap", "y": 0.42, "dome": 0.3, "hug": True, "colour": "#ffffff"}):
+            front = min(p[2] for p in headgear.build([g], mp).pts)
+            self.assertGreater(front, face - 0.15 * mb['hz'], g['type'])
+        old = min(p[2] for p in headgear.build([{"type": "band", "y": 0.3, "size": [0.93, 1.0], "colour": "#000000"}], mp).pts)
+        self.assertLess(old, face - 0.4 * mb['hz'])                             # the box ellipse, for comparison
         with self.assertRaises(ValueError):
             headgear.add_gear(sub, [{"type": "tube", "path": [[0, 0, 0], [0, 0, 3]], "radius": 0.2, "segments": 2000,
                                      "colour": "#000000"}])
@@ -998,6 +1030,34 @@ class MakePack(unittest.TestCase):
         self.assertEqual(tex(blue), blue)
         swap = makepack.recolourer([{"from": "#1a4db3", "to": "#b31a1a", "tol": 10}], 'sprites')
         r, g, b = makepack.rgb(swap(blue)); self.assertGreater(r, b)
+        low = [{"hue": [180, 240], "to": 50, "zone": [0.5, 1.0]}]          # zones: a centaur's horse below its rider
+        self.assertNotEqual(makepack.recolourer(low, 'models', zone=0.7)(blue), blue)
+        self.assertEqual(makepack.recolourer(low, 'models', zone=0.2)(blue), blue)
+        self.assertEqual(makepack.recolourer(low, 'models')(blue), blue)
+        frame = makepack.recolour_frame(low, [0, blue, blue, blue, blue, 0], 1, 6)   # opaque rows 1-4
+        self.assertEqual(frame[:3], [0, blue, blue]); self.assertNotEqual(frame[4], blue); self.assertEqual(frame[5], 0)
+
+    def test_zone_rules_on_a_centaur(self):
+        """Campbell: a horse rule ("zone": [0.5, 1]) recolours the horse's legs (flat, low) and leaves the rider's
+        parts and the weapon as they were"""
+        import makepack, cast, x8view, struct
+        d = disc(); t = cast.Tables(d)
+        sub = makepack.sub_models(d, t, 21, 0)[0]
+        z = makepack.part_zones(sub)
+        M = x8view.Model(sub)
+        self.assertIsNone(z[M.weapon_part])
+        self.assertLess(z[makepack.head_part(M)], 0.2); self.assertGreater(z[11], 0.85)    # head, a hoof
+        new = makepack.recolour_model(sub, [{"hue": [150, 260], "smin": 0.1, "zone": [0.5, 1.0], "to": 0, "sat": 3,
+                                             "val": 3, "flat": "only"}])
+        def flats(data):
+            cs = x8view.chunks(data); m = data[cs[2]['off']:cs[2]['off'] + cs[2]['size']]
+            return [[struct.unpack_from('>H', m, at + 12 * q + 6)[0] for q in range(npl)
+                     if struct.unpack_from('>H', m, at + 12 * q + 10)[0] & 0xF == 4]
+                    for _, (_pt, _n, _pl, npl, at, _vn) in makepack.part_records(m)[0]]
+        a, b = flats(sub), flats(new)
+        for i in range(len(a)):
+            if z[i] is not None and z[i] < 0.45: self.assertEqual(a[i], b[i], i)
+        self.assertNotEqual(a[10], b[10])                                      # a front leg
 
     def test_pack_is_ready(self):
         """a built pack: a model per weapon slot, sets with the importer's frame names and set.json, ready for make"""
