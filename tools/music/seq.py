@@ -75,7 +75,9 @@ def timing(d, so):
     res, nt = be16(d, so), be16(d, so + 2)
     tm, a = [], 0
     for i in range(nt):
-        dt, us = struct.unpack_from('>II', d, so + 8 + 8 * i); a += dt; tm.append((a, us))
+        # an event's tempo holds for its ticks, the next starts after them (2 Nov 2026: the loop's tempo event
+        # starts where the loop does, CASTTEI, ENDING, PIANOL; soundlib.tempo_map)
+        dt, us = struct.unpack_from('>II', d, so + 8 + 8 * i); tm.append((a, us)); a += dt
     base = so + be16(d, so + 4)
     marks, t = [], 0
     def step(p):

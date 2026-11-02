@@ -1,0 +1,57 @@
+body.audio { grid-template-rows: auto 1fr; }
+#top { flex-wrap: wrap; }
+#exact { height: 26px; width: 260px; }
+#amain { display: grid; grid-template-columns: 260px minmax(0, 1fr) 330px; min-height: 0; }
+.pad { padding: 6px 8px; }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs .tab { padding: 2px 9px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); cursor: pointer; font-size: 12px; }
+.tabs .tab.on { background: #2b3f72; border-color: #5e7fd0; color: #fff; }
+#filter { width: 100%; }
+#fileList .file { padding: 3px 8px; cursor: pointer; border-top: 1px solid #1a2240; font-size: 12px; }
+#fileList .file:hover { background: #18213a; }
+#fileList .file .k { font: 10px var(--mono); padding: 0 4px; border-radius: 3px; margin-right: 4px; }
+#fileList .file .k.seq { background: #23406e; color: #bcd4ff; }
+#fileList .file .k.ton { background: #3d2a55; color: #e2c8ff; }
+#fileList .file .note { color: var(--dim); font-size: 11px; }
+#fileList .songs { padding: 2px 0 4px 18px; }
+#fileList .songs div, #fileList .voices div { cursor: pointer; padding: 1px 4px; font: 11.5px var(--mono); border-radius: 3px; }
+#fileList .songs div:hover, #fileList .voices div:hover { background: #22305a; }
+#fileList .songs div.on { background: #2b3f72; color: #fff; }
+#fileList .voices { padding: 2px 0 4px 18px; }
+#recipeList .rc { display: flex; gap: 6px; align-items: center; padding: 2px 0; font-size: 12px; }
+#recipeList .rc a { color: var(--text); cursor: pointer; }
+#recipeList .rc .id { font: 11px var(--mono); color: var(--gold); }
+#recipeList .rc .x { margin-left: auto; color: var(--red); cursor: pointer; }
+#center { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+#songHead { border-bottom: 1px solid var(--line); font-size: 12px; }
+#songHead b { color: var(--gold); }
+#rollWrap { flex: 1; overflow: auto; position: relative; min-height: 180px; background: #070a12; }
+#roll { display: block; cursor: crosshair; }
+#loopBar { display: flex; gap: 8px; align-items: center; border-top: 1px solid var(--line); flex-wrap: wrap; font-size: 12px; }
+#loopBar input[size] { width: 70px; }
+#instruments { border-top: 1px solid var(--line); max-height: 36%; overflow: auto; }
+#instruments table { border-collapse: collapse; width: 100%; font-size: 12px; }
+#instruments td, #instruments th { padding: 2px 6px; border-bottom: 1px solid #1d2742; text-align: left; white-space: nowrap; }
+#instruments th { color: var(--dim); font-weight: 400; }
+#instruments .sw { width: 10px; height: 10px; display: inline-block; border-radius: 2px; vertical-align: -1px; }
+#instruments tr.swapped td.voice { color: var(--green); }
+#instruments tr.sel { background: #1b2748; }
+#voicePanel h3 { margin: 0 0 4px; font-size: 14px; color: var(--gold); }
+#voiceInfo { font-size: 12px; }
+#wave { width: 100%; background: #070a12; border: 1px solid var(--line); border-radius: 3px; margin: 6px 0; cursor: ew-resize; }
+#layerBar { display: flex; flex-wrap: wrap; gap: 3px; }
+#layerBar .lb { font: 11px var(--mono); padding: 1px 6px; border-radius: 3px; border: 1px solid var(--line); cursor: pointer; }
+#layerBar .lb.on { background: #2b3f72; border-color: #5e7fd0; }
+#loopEdit { margin-top: 6px; font-size: 12px; display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; }
+#loopEdit input { width: 90px; }
+#loopEdit .edited { color: var(--green); }
+#keys { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 2px; }
+#keys button { padding: 2px 5px; font: 11px var(--mono); }
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; width: min(720px, 94vw); max-height: 86vh; display: flex; flex-direction: column; padding: 10px; gap: 8px; }
+.modal h3 { margin: 0; font-size: 14px; color: var(--gold); }
+.modal .row { display: flex; gap: 6px; align-items: center; }
+#pickList { border: 1px solid var(--line); border-radius: 4px; min-height: 240px; }
+#pickList .pv { display: flex; gap: 8px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #1a2240; font: 12px var(--mono); }
+#pickList .pv .info { color: var(--dim); flex: 1; }

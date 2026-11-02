@@ -118,10 +118,18 @@ def main():
     base += sum(1 for f in os.listdir(os.path.join(out, 'mod')) if not f.upper().endswith('.DFR'))   # files only
     # Shining the Holy Ark's music (tools/music/stha.py), when the player has the disc: its files sort
     # after the compiled scenes' (prefix _ZZH), so they take the ids from `base` on
+    # and the audio editor's songs (music/*.json, tools/music/custom.py), ids 0x80 on; made again when a recipe is newer
     music = os.path.join(W, 'build', 'music')
-    if a.stha and os.path.exists(a.stha):
-        if need('music', os.path.join(music, 'music.json')):
-            run([os.path.join(HERE, 'music', 'stha.py'), music, '--stha', a.stha])
+    stha = bool(a.stha and os.path.exists(a.stha))
+    rdir = os.path.join(ROOT, 'music')
+    recipes = [os.path.join(rdir, f) for f in os.listdir(rdir) if f.endswith('.json')] if os.path.isdir(rdir) else []
+    mj = os.path.join(music, 'music.json')
+    stale = recipes and (not os.path.exists(os.path.join(music, 'report_custom.txt'))
+                         or max(os.path.getmtime(f) for f in recipes) > os.path.getmtime(mj))
+    if stha or recipes:
+        if need('music', mj) or stale:
+            if stha: run([os.path.join(HERE, 'music', 'stha.py'), music, '--stha', a.stha])
+            if recipes or stha: run([os.path.join(HERE, 'music', 'custom.py'), music] + ([] if stha else ['--fresh']))
     else: music = None
     stage = os.path.join(W, 'build', 'stage')
     if need('sf3x', os.path.join(stage, 'SF3X Engine' + (' Test Roster' if a.test_roster else ''))):
@@ -151,7 +159,7 @@ def main():
         ids = {x['dirindex']: x['name'] for x in Iso(a.image + ' (Track 1).bin').walk()}
         if music:
             js = json.load(open(os.path.join(music, 'music.json'), encoding='utf-8'))
-            names = sorted(n for x in js['songs'] for n in (x['seq'], x['ton']))
+            names = sorted({n for x in js['songs'] for n in (x['seq'], x['ton'])})
             for i, n in enumerate(names):
                 if ids.get(base + i) != n:
                     raise SystemExit(f'music file {n} is id {[k for k, v in ids.items() if v == n]} on the disc, '

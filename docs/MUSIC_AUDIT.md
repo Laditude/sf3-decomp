@@ -152,6 +152,9 @@ SE.SEQ to 0x64040 and JOCHU.SEQ (resident) to 0x66C00. The merged disc uses S3's
   - notes: status below 0x80 (channel in the low nibble), 5 bytes;
   - 0x81 reference, 0x82 loop, 0x83 end, 0x88–0x8F step extensions;
   - Bx/Cx/Dx/Ex/Ax are MIDI-like, with a trailing step byte.
+  - Measured on the driver (2 Nov 2026, docs/AUDIO_EDITOR.md "The sound data"): a note's status bit 6 adds
+    0x100 to its gate; 0x88 / 0x89 before a note add 0x200 / 0x800 to its gate, not time; the music between
+    the two 0x82 markers repeats; a tempo event holds for its ticks (the loop's tempo event starts with the loop).
   - All 812 music, jingle and effect songs on the four discs parse cleanly to 0x83 with this event
     set.
 - **Tone bank select = control change 0x20.**

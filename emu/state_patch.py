@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'disc'))
 
 REGIONS = [  # (section, variable, base address, size); all stored as little-endian 16-bit words
     ('MAIN', 'WorkRAMH', 0x06000000, 0x100000), ('MAIN', 'WorkRAML', 0x00200000, 0x100000),
-    ('CART_EXTRAM', 'LO', 0x02400000, 0x200000), ('CART_EXTRAM', 'HI', 0x02600000, 0x200000)]
+    ('CART_EXTRAM', 'LO', 0x02400000, 0x200000), ('CART_EXTRAM', 'HI', 0x02600000, 0x200000),
+    ('SCSP', 'RAM', 0x05A00000, 0x80000)]   # sound RAM (0x25A00000), for emu/quick_render.py
 DISC = 'P:/Projects/Modding - SF3 Project/SF3Sync/GS-9203_V1.001.bin'
 BASES = {'1ST.BIN': 0x06004000, 'X001.BIN': 0x060F6000, 'X002.BIN': 0x0602A000, 'X003.BIN': 0x06036800,
          'X005.BIN': 0x0603C900,
