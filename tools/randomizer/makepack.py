@@ -13,8 +13,8 @@ Recipe (JSON):
   or another pack as the base: {"name": ..., "pack": "PACK_DIR", "stages": {"U": {"stage": "U"}, ...}, "rules": ...}:
   its models and sprite frames recoloured; set.json from setjson.batch (the monster hosts its notes name).
 A rule changes a 15-bit colour; the first rule that matches a colour decides it:
-    {"hue": [lo, hi], "to": deg, "sat": 1.0, "val": 1.0, "smin": 0.15, "vmin": 0.0, "vmax": 1.0}
-        colours whose hue (degrees; lo > hi wraps) is in the band, saturation >= smin and value in vmin..vmax:
+    {"hue": [lo, hi], "to": deg, "sat": 1.0, "val": 1.0, "smin": 0.15, "smax": 1.0, "vmin": 0.0, "vmax": 1.0}
+        colours whose hue (degrees; lo > hi wraps) is in the band, saturation in smin..smax and value in vmin..vmax:
         hue to `to` (or kept), saturation and value scaled
     {"grey": true, "to": deg, "sat": s, "val": 1.0, "smax": 0.15, "vmin": 0.55, "vmax": 1.0}
         greys (saturation <= smax): tinted to hue `to` at saturation s
@@ -22,6 +22,10 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
         colours within tol (per channel, 0-255) of `from`: shifted by the same difference to `to`
   A stage may take another character's head: "U": {"base": "Synbios", "tier": 0, "head": {"base": "Julian",
   "tier": 0, "drop": [parts], "scale": 1.0, "lift": 0.0, "part": n, "host_part": n}} (transplant_head; models only).
+  A part may be "largest" instead of a number (head_part: where the topmost part is a bun or a plume, as Jubei's,
+  whose numbers differ between weapon slots), and drop may be "group" (the parts beside the head: the bun).
+  "gear": [...] (the recipe's, or a stage's own): new geometry on the head, after the colours (headgear.py);
+  "gear_part": n | "largest" puts it on another part than the head.
   optional on any rule: "head": true | false (only a transplanted head's textures, or only the rest),
   "on": "models" | "sprites" (default both), "textures": [n, ...] (a model's texture numbers,
   for details on one texture: eyes, a headband), "flat": false (leave flat-coloured polygons) or "only" (only
@@ -65,7 +69,8 @@ def rule_fn(rule):
     def f(v):
         h, s, val = colorsys.rgb_to_hsv(*rgb(v)); hd = h * 360
         inb = lo <= hd <= hi if lo <= hi else (hd >= lo or hd <= hi)
-        if not inb or s < rule.get('smin', 0.15) or not rule.get('vmin', 0.0) <= val <= rule.get('vmax', 1.0): return None
+        if not inb or not rule.get('smin', 0.15) <= s <= rule.get('smax', 1.0) or not rule.get('vmin', 0.0) <= val <= rule.get('vmax', 1.0):
+            return None
         nh = rule['to'] / 360 if 'to' in rule else h
         return word(*colorsys.hsv_to_rgb(nh, min(1, s * rule.get('sat', 1.0)), min(1, val * rule.get('val', 1.0))))
     return f
@@ -161,7 +166,8 @@ def part_records(m):
 
 def rebuild_mesh(m, replace, empty=()):
     """a mesh chunk laid out again with some parts' data replaced: replace {part: (points, polygons, (point bytes,
-    normal bytes, polygon bytes, attribute bytes))}; empty: parts that keep their points but draw no polygon"""
+    normal bytes, polygon bytes, attribute bytes))}; empty: parts drawn as nothing, their points all moved to their
+    centre (their polygons kept: no part on the disc has none, and Beetle's combat hung on one that had)"""
     h0, hier, table, weapon = struct.unpack_from('>4I', m, 0)
     recs, wr = part_records(m)
     allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
@@ -173,12 +179,15 @@ def rebuild_mesh(m, replace, empty=()):
             npt, npl, (bp, bn, bl, ba) = replace[i]
         else:
             bp, bn, bl, ba = m[pt:pt + 12 * npt], (m[vn:vn + 6 * npt] if vn else b''), m[pl:pl + 20 * npl], m[at:at + 12 * npl]
+        if i in empty and npt:
+            xyz = [struct.unpack_from('>3i', bp, 12 * k) for k in range(npt)]
+            bp = struct.pack('>3i', *(sum(p[j] for p in xyz) // npt for j in range(3))) * npt
         ptrs = []
         for b in (bp, bn, bl, ba):
             while len(out) % 4: out.append(0)
             ptrs.append(len(out) if b else 0); out += b
         p_at, n_at, l_at, a_at = ptrs
-        new.append((p_at, npt, l_at, 0 if i in empty else npl, a_at, n_at))
+        new.append((p_at, npt, l_at, npl, a_at, n_at))
     # the tail (from the end of the part data: what lies before the table, the table, weapon record and hierarchy)
     # as it is, its records repointed, moved by a multiple of 16 (the table keeps its alignment)
     data_end = max(max(r[0] + 12 * r[1], r[2] + 20 * r[3], r[4] + 12 * r[3], (r[5] + 6 * r[1]) if r[5] else 0)
@@ -194,15 +203,23 @@ def rebuild_mesh(m, replace, empty=()):
     return out
 
 
-def head_part(model):
-    """the head: the topmost part (least y, y down) of 20 polygons or more, the weapon and alternates left out"""
-    best = None
-    for i, (pts, polys) in enumerate(model.parts):
-        if i == model.weapon_part or i in model.alternates or len(polys) < 20 or not pts: continue
-        top = min(p[1] for p in pts)
-        if best is None or top < best[1]: best = (i, top)
-    if best is None: raise ValueError('no head part (no part of 20 polygons or more)')
-    return best[0]
+def head_group(model):
+    """[(part, top, bottom, polygons)] of the parts of 20 polygons or more (the weapon and alternates left out) that
+    reach above the topmost one's bottom: the head and what sits beside it (a bun, a plume, shoulders), topmost first"""
+    c = sorted((min(p[1] for p in pts), i, max(p[1] for p in pts), len(polys)) for i, (pts, polys) in enumerate(model.parts)
+               if i != model.weapon_part and i not in model.alternates and len(polys) >= 20 and pts)
+    if not c: raise ValueError('no head part (no part of 20 polygons or more)')
+    return [(i, top, bottom, n) for top, i, bottom, n in c if top < c[0][2]]
+
+
+def head_part(model, mode=None):
+    """the head: the topmost part (least y, y down) of 20 polygons or more, the weapon and alternates left out;
+    mode "largest": the one of most polygons among head_group's (the head under a topmost bun); a number: itself"""
+    if isinstance(mode, int): return mode
+    g = head_group(model)
+    if mode == 'largest': return max(g, key=lambda x: x[3])[0]
+    if mode is not None: raise ValueError(f'head part {mode!r}: a number or "largest"')
+    return g[0][0]
 
 
 def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale=1.0, lift=0.0):
@@ -213,8 +230,11 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
     hair parts behind the head). The part keeps its slot, so the host's animations move the new head"""
     import wlzss
     H, D = x8view.Model(host), x8view.Model(donor)
-    hp = head_part(H) if host_part is None else host_part
-    dp = head_part(D) if donor_part is None else donor_part
+    hp, dp = head_part(H, host_part), head_part(D, donor_part)
+    if drop == 'group': drop = [i for i, *_ in head_group(H) if i != hp]
+    for i in (hp, *drop):
+        if not 0 <= i < len(H.parts): raise ValueError(f'host has no part {i} ({len(H.parts)} parts)')
+    if not 0 <= dp < len(D.parts): raise ValueError(f'donor has no part {dp} ({len(D.parts)} parts)')
     hc, dc = x8view.chunks(host), x8view.chunks(donor)
     hm = bytearray(host[hc[2]['off']:hc[2]['off'] + hc[2]['size']])
     dm = donor[dc[2]['off']:dc[2]['off'] + dc[2]['size']]
@@ -305,7 +325,7 @@ def write_set(disc, t, c, tier, kind, folder, rules):
     return len(names)
 
 
-def from_pack(src, stage_from, pack, stage, rules):
+def from_pack(src, stage_from, pack, stage, rules, gear=None):
     """a stage of another pack (the modeller's, say a dwarf on the Dwarf monster's body) recoloured: its models and
     every sprite folder's frames; set.json comes from setjson.batch afterwards (the source's notes name its hosts)"""
     import chpenc
@@ -315,7 +335,11 @@ def from_pack(src, stage_from, pack, stage, rules):
         if not os.path.isfile(p): continue
         os.makedirs(os.path.join(pack, stage, f'model{k}'), exist_ok=True)
         with open(p, 'rb') as f: d = f.read()
-        with open(os.path.join(pack, stage, f'model{k}', 'model.x8'), 'wb') as f: f.write(recolour_model(d, rules))
+        data = recolour_model(d, rules)
+        if gear:
+            import headgear
+            data = headgear.add_gear(data, gear)
+        with open(os.path.join(pack, stage, f'model{k}', 'model.x8'), 'wb') as f: f.write(data)
     sprites = os.path.join(src, stage_from, 'sprites')
     f = recolourer(rules, 'sprites')
     for kind in (sorted(os.listdir(sprites)) if os.path.isdir(sprites) else []):
@@ -342,7 +366,7 @@ def build(disc, t, recipe, out_dir):
         with open(os.path.join(src, 'character.json'), encoding='utf-8') as f: smeta = json.load(f)['meta']
         for stage, s in recipe['stages'].items():
             rules = recipe.get('stage_rules', {}).get(stage, []) + recipe.get('rules', [])
-            n = from_pack(src, s['stage'], pack, stage, rules)
+            n = from_pack(src, s['stage'], pack, stage, rules, s.get('gear', recipe.get('gear')))
             log.append(f'{stage}: {os.path.basename(src)} {s["stage"]}, sprites {n}')
         # the source's hosts, said in its notes as the source's stages ("U on Dwarf (monster 20)"): ours
         import setjson
@@ -375,7 +399,15 @@ def build(disc, t, recipe, out_dir):
                     continue
             p = os.path.join(pack, stage, f'model{w + 1}')
             os.makedirs(p, exist_ok=True)
-            with open(os.path.join(p, 'model.x8'), 'wb') as f: f.write(recolour_model(d, rules, head_tex, head_p))
+            data = recolour_model(d, rules, head_tex, head_p)
+            gear = s.get('gear', recipe.get('gear'))       # new geometry on the head (headgear.py), after the colours
+            if gear:
+                import headgear
+                try:                                     # gear_part: the head where head_part picks a bun or plume
+                    data = headgear.add_gear(data, gear, s.get('gear_part', recipe.get('gear_part', head_p)))
+                except ValueError as e:
+                    log.append(f'{stage} weapon slot {w + 1}: no gear ({e})')
+            with open(os.path.join(p, 'model.x8'), 'wb') as f: f.write(data)
         if hd: log.append(f'{stage}: head of {hd["base"]} tier {hd["tier"]} (models; the sprites are the base\'s)')
         if weapons is None:
             row = next(r for r in t.stats(c) if cast.tier_of(r[1]) == tier)
