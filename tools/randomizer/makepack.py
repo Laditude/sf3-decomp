@@ -377,22 +377,25 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
     return out, new_tex, hp
 
 
-def neck_anchor(pts):
-    """the bottom of a head part's neck: the middle (x, z) of its points in the lowest tenth of its height, and its
-    lowest y (y down)"""
+def chin_anchor(pts):
+    """a head part's chin: among its points in the lowest quarter of its height (chin, jaw, the stub of neck) those
+    in the front three tenths of their depth, the lowest of them (x the middle of the lowest quarter's). The disc's
+    head parts end about there, the body's collar or scarf bringing the neck"""
     ymax = max(p[1] for p in pts); h = ymax - min(p[1] for p in pts)
-    low = [p for p in pts if p[1] >= ymax - 0.1 * h]
-    return sum(p[0] for p in low) / len(low), ymax, sum(p[2] for p in low) / len(low)
+    low = [p for p in pts if p[1] >= ymax - 0.25 * h]
+    zf, zb = min(p[2] for p in low), max(p[2] for p in low)
+    chin = max((p for p in low if p[2] <= zf + 0.3 * (zb - zf)), key=lambda p: p[1])
+    return (min(p[0] for p in low) + max(p[0] for p in low)) / 2, chin[1], chin[2]
 
 
 def new_head(host, spec, host_part=None, drop=()):
-    """host's sub-model with a head made from nothing (headmodel.py: spec) in place of its own, the bottom of its
-    neck on the host head's (-> (bytes, the new texture numbers, the head part))"""
+    """host's sub-model with a head made from nothing (headmodel.py: spec) in place of its own, its chin on the
+    host head's (-> (bytes, the new texture numbers, the head part))"""
     import headmodel, headgear
     H = x8view.Model(host)
     hp = head_part(H, host_part)
     if not 0 <= hp < len(H.parts): raise ValueError(f'host has no part {hp} ({len(H.parts)} parts)')
-    M, tex = headmodel.placed(spec, neck_anchor(H.parts[hp][0]))
+    M, tex = headmodel.placed(spec, chin_anchor(H.parts[hp][0]))
     head_data = headgear.encode(M, 0)
     textures = [(w, h, px, (w // 8) << 8 | h) for w, h, px in tex]
     out, new_tex = put_head(host, hp, drop, len(M.pts), len(M.faces), head_data, textures)

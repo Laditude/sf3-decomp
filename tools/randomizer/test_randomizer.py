@@ -1011,7 +1011,7 @@ class MakePack(unittest.TestCase):
         with their own small textures (widths in 8s), every polygon turned outward from the middle; new_head puts it
         in the host head's part (its neck's bottom on the host's), the host head's textures out, the rest as they
         were"""
-        import makepack, cast, x8view, headmodel, headgear, struct
+        import makepack, cast, x8view, headmodel, headgear, struct, math
         spec = {"hair": "#b0582c", "eyes": {}, "brows": {}, "mouth": {}, "ears": "elf",
                 "spikes": [{"at": [10, 0.04], "dir": [0.05, -0.32, 0.1]}],
                 "locks": [{"from": [-20, 10], "y": 0.1, "tip": [-4, 0.47], "ridge": 0}, {"from": [5, 35], "tip": [18, 0.45]}],
@@ -1034,7 +1034,7 @@ class MakePack(unittest.TestCase):
             self.assertGreater(sum(n[j] * (c[j] - mid[j]) for j in range(3)), 0, k)
         # the style options (docs/HEAD_STYLE.md): a blade spike, nape, facets, a narrower jaw, shading and a headband
         # painted across the face (red texels in its textures) with flat quads over the hair
-        styled = dict(spec, jaw=0.86, facet=0.07, shading=1.0, nape={"width": 100, "segments": 2},
+        styled = dict(spec, jaw=0.0, facet=0.07, shading=1.0, nape={"width": 100, "segments": 2},
                       headband={"y": 0.3, "height": 0.08, "colour": "#d02424", "tails": 0.5},
                       spikes=[{"at": [65, 0.22], "dir": [0.55, 0.05, 0.6], "width": 0.24, "root": 0.55}])
         M2, tex2, _ = headmodel.build(styled)
@@ -1055,10 +1055,9 @@ class MakePack(unittest.TestCase):
         only_head = {t for _, _, t, _ in H.parts[hp][1]} - {t for i, (_, ps) in enumerate(H.parts) if i != hp
                                                              for _, _, t, _ in ps}
         self.assertEqual(len(N.textures), len(H.textures) - len(only_head) + len(textures))
-        ax, ay, az = makepack.neck_anchor(H.parts[hp][0])                    # the neck's bottom (4 corners) on it
-        low = [p for p in N.parts[hp][0] if abs(p[1] - ay) < 1e-3]
-        self.assertEqual(len(low), 4)
-        self.assertAlmostEqual(sum(p[0] for p in low) / 4, ax, places=3)
+        anchor = makepack.chin_anchor(H.parts[hp][0])                        # its chin on the host's chin
+        self.assertAlmostEqual(min(math.dist(p, anchor) for p in N.parts[hp][0]), 0.0, places=3)
+        self.assertAlmostEqual(anchor[1], -20.63, places=2)                   # Synbios's chin, above his neck stub
         for i, part in enumerate(H.parts):
             if i != hp: self.assertEqual(N.parts[i][0], part[0])
         self.assertEqual(N.anims, H.anims)
