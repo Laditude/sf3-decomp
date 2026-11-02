@@ -1062,6 +1062,34 @@ class MakePack(unittest.TestCase):
             if i != hp: self.assertEqual(N.parts[i][0], part[0])
         self.assertEqual(N.anims, H.anims)
 
+    def test_new_head_face(self):
+        """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
+        lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""
+        import makepack, cast, headmodel, scenario, math
+        d = disc(); t = cast.Tables(d)
+        game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        spec = {"eyes": {}, "brows": {}, "mouth": {}}
+        one = makepack.face_shapes(d, t, ids, dict(spec, face='Medion'))
+        self.assertEqual(len(one['_face']), 1); self.assertGreater(len(one['_face'][0][1]), 20)
+        h = headmodel.Head(one)
+        tris = h.refs[0][1]
+        for r in (4, 5, 6):
+            for deg in (0, 30, 60):
+                p = h.ring(r, deg)
+                self.assertLess(min(math.dist(p, headmodel.closest_on_tri(p, tr)) for tr in tris), 1e-3, (r, deg))  # sides meaned
+                q = h.ring(r, -deg)
+                self.assertAlmostEqual(p[0], -q[0], places=9); self.assertAlmostEqual(p[1], q[1], places=9)
+        two = makepack.face_shapes(d, t, ids, dict(spec, face={'Medion': 1, 'Synbios': 1}))
+        syn = headmodel.Head(makepack.face_shapes(d, t, ids, dict(spec, face='Synbios:0')))
+        mid = headmodel.Head(two).ring(5, 30)
+        for i in range(3): self.assertAlmostEqual(mid[i], (h.ring(5, 30)[i] + syn.ring(5, 30)[i]) / 2, places=9)
+        M, textures, chin = headmodel.build(one)
+        M0, _, _ = headmodel.build(spec)
+        self.assertEqual(chin, h.ring(7, 0))
+        self.assertGreater(sum(f[4] is not None for f in M.faces), sum(f[4] is not None for f in M0.faces))
+        self.assertEqual(len(M.faces), len(M0.faces))
+
     def test_noted_monsters(self):
         import setjson
         self.assertEqual(setjson.noted_monsters('SF1/SF2 draft: U on Dwarf (monster 20); P on Dwarf (monster 20). S1/S2 ...'),
