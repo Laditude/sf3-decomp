@@ -7,7 +7,9 @@ each section. Measuring tools (scratch, not in the repo): a per-polygon dump of 
 stands off the skull, sort byte, double-sided flag, which points are shared) with a numbered wireframe over a lit
 render, and a sheet of the same heads from eight angles at one scale.
 
-References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and P2, Grace P1.
+References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and P2, Grace P1; for faces and eyes
+every party member's head front-on at tiers 0-2 (scratch eyestudy.py, measure.py: face outline, neck, eye boxes
+and pixel classes).
 
 ## Budget and structure
 
@@ -29,10 +31,36 @@ References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and
 
 ## Skull and face shape
 
-- **Narrow pointed jaw** (2 Nov). Synbios's lower face narrows to a point at the chin, the cheeks cut in under
-  the cheekbones. Our first heads had a broad, round lower face.
-  *Technique:* the jaw line (chin, jaw angle under the ears, nape) is a table in head fractions; spec "jaw" scales
-  its width from the chin to under the ears. 0.86 for Mars and Ian.
+- **Narrow pointed jaw** (2 Nov, superseded below). Our first fix only scaled the jaw line's width (0.86): the
+  chins came out too angled, with little cheek.
+- **Head size** (2 Nov, measured front-on, unlit, one scale). Synbios's face is 3.0 units wide at the eye line,
+  1.9 from there to the chin, 4.2 from the top of the hair to the chin. Our first skull (4.4 wide, 4.8 tall) made
+  a face about 4.25 wide over the same 1.9: too wide and too tall for its lower face.
+  *Technique:* the skull's default size is 3.2 x 3.9 x 3.5 (width, top to chin, depth); the eye line sits at 0.53
+  of the height.
+- **Face outline: Synbios to Julian** (2 Nov; the user set these two as the bounds of an acceptable jawline).
+  Measured as the face's width at fractions of the way from the eye line to the chin, over its width at the eye
+  line (the textured and skin polygons, the ears left out):
+
+  | | 1/4 | 1/2 | 3/4 | 0.9 | eye line to chin |
+  |---|---|---|---|---|---|
+  | Synbios (slim) | 0.97 | 0.86 | 0.65 | 0.27 | 0.64 |
+  | Julian (full) | 0.99 | 0.97 | 0.53 | 0.22 | 0.62 |
+  | Medion, Murasame, Kate, Isabella, Hazuki, Marky, Syntesis | 0.97-1.03 | 0.84-0.95 | 0.59-0.68 | 0.23-0.31 | 0.66-0.77 |
+  | our first Mars | 0.96 | 0.74 | 0.50 | 0.30 | 0.57 |
+
+  The cheeks stay full to about halfway down and the face then tapers fast to a small chin; ours lost the cheeks
+  early and the lower face was short.
+  *Technique:* the outline is a profile between those two (SLIM and FULL in headmodel.py); "jaw" picks a point
+  between them (0 Synbios, 1 Julian, 0.5 the default) and the jaw line's columns up to the ears are put on it.
+  Mars 0.25 now measures 0.94 / 0.99 / 0.67 / 0.30, eye line to chin 0.70; Ian 0.55, Pyra 0.65, Karry 0.4.
+- **No neck in the head part** (2 Nov). The disc's head parts end at the chin: Synbios's lowest point is a stub
+  0.2 units below his chin, Medion's lowest point is his chin. The body's collar or scarf brings the neck, which
+  where it shows is about 0.6 of the face's width. Ours had a neck 0.6 units long below the chin, a third of the
+  face's width, and stood it on the host's lowest point (its chin), lifting our chin about 1.2 units.
+  *Technique:* the head is placed by its chin on the host head's chin (makepack `chin_anchor`: the lowest of the
+  front-most points of the head's lowest quarter); the neck is a stub 0.3 units below the chin, 0.64 of the skull's
+  width across, hidden in the collar.
 - **Ears stand out** (2 Nov). Synbios's ears are large single quads angled out and back.
   *Technique:* "ears": {"type": "human", "size": 1.35} (one double-sided quad each); elves take a two-triangle
   ear (light and shade halves).
@@ -80,11 +108,28 @@ References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and
 
 ## Face painting
 
-- **Eyes** (2 Nov). The disc's eyes are the face's main detail: large, a dark upper lid, the iris dark above and
-  light below, a highlight.
-  *Technique:* "eyes": an almond of white, the iris in bands from dark to light, the pupil and a highlight (drawn
-  on a layer cut to the almond), a heavy upper lid thickest at the outer corner, which it overshoots; a light
-  lower lid. Both highlights on the same side (the light's). Then brows, the nose's shadow, the mouth.
+- **Eyes** (2 Nov, first pass). An almond of white, the iris in bands from dark to light, the pupil and a highlight
+  (drawn on a layer cut to the almond), a heavy upper lid. They came out too round and tall, with too much white.
+- **Eyes as the disc draws them** (2 Nov). Studied on every party member's head rendered front-on (an eye texture
+  alone is no guide: each is painted for its own polygon's shape; Synbios's are squashed flat in the texture and
+  stretched on the face). On the young human and elf faces (Synbios, Medion, Kate, Isabella, Hazuki, Marky,
+  Spiriel, Murasame, Harold, Syntesis):
+  - shape: wide and low, about 0.6 to 0.7 as tall as wide; a nearly flat top under a thick dark upper lid that
+    runs past the outer corner into a flick with short lashes; the inner corner a little lower; the lower lid a
+    short light stroke on the outer half, or none;
+  - iris: big, about half the eye's width, filling its height (cut by the upper lid), dark under the lid and light
+    below, a darker rim;
+  - pupil: narrow and upright, about 0.4 of the iris's width;
+  - highlights: one large white one high on the iris, often a small one low on the other side;
+  - white: only small wedges either side of the iris, shaded under the lid;
+  - size and place: each eye about 0.27 to 0.34 of the face's width, centred about 0.6 of the way out from the
+    middle; the brows thin, well above;
+  - pixel counts inside the eyes (white / iris / dark): 4-14% / 50-77% / 18-46%; our first eyes 18% white.
+  - Masqurin's eyes are a different, painted style (brown, soft, no heavy lid): an older-looking elf variant.
+  *Technique:* "eyes" defaults now follow that: x 0.58, y 0.53, w 0.6 (half-widths), h 0.15 (of the height),
+  iris_w 0.5, a flat-topped outline, the lid band thickening outward with a flick and two lashes, the iris's top
+  three tenths shaded under the lid, a narrow pupil, highlights high and low, the whites shaded under the lid.
+  Both eyes' highlights on the light's side.
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the
@@ -100,6 +145,8 @@ References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and
   Mars, Pyra and Karry (first versions) ran both scenes; the faces, bows, ears and Karry's mark read at the
   opening close-up. Mars's second version (blades, nape, facets, 97 polygons) and Ian (headband, side strands,
   107) ran both scenes too; Ian's band, knot tails and fringe hold up in the game's camera.
+  With the new size, chin placement, face outline and eyes, Mars and Ian ran both scenes again, their heads on the
+  collar like Synbios's.
 
 ## Open
 
