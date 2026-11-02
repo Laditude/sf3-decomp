@@ -27,6 +27,7 @@ Rings (band, brim, cap) take the head's width at their height unless "size": [x,
 import math, struct
 
 FLAT = 0x4C4          # attribute mode of the disc's flat polygons
+TEXTURED = 0x4AC      # and of its textured ones
 
 
 def colour(c):
@@ -47,13 +48,15 @@ def at(box, x, y, z):
 
 class Mesh:
     def __init__(self):
-        self.pts, self.faces = [], []          # faces: (indices x 4, colour, double-sided, outward hint)
+        self.pts, self.faces = [], []          # faces: (indices x 4, colour, double-sided, outward hint, texture, sort)
 
     def point(self, p):
         self.pts.append(p); return len(self.pts) - 1
 
-    def quad(self, idx, col, double=False, out=None):
-        self.faces.append((list(idx), col, double, out))
+    def quad(self, idx, col, double=False, out=None, tex=None, sort=None):
+        """tex: a texture number (a textured polygon, its corners A B C D the texture's top left clockwise); sort:
+        SGL's sort byte (0xC3 the centre's depth, 0xC1 the nearest corner's: drawn over its neighbours)"""
+        self.faces.append((list(idx), col, double, out, tex, sort))
 
 
 def ring_radii(box, pts, y, grow, g=None):
@@ -222,7 +225,7 @@ def encode(M, base_index):
     norm = lambda u: (lambda L: [x / L for x in u] if L else [0.0, -1.0, 0.0])(math.sqrt(sum(x * x for x in u)))
     vnorm = [[0.0, 0.0, 0.0] for _ in P]
     polys, attrs = [], []
-    for idx, col, double, out in M.faces:
+    for idx, col, double, out, tex, sort in M.faces:
         a, b, c = (P[i] for i in idx[:3])
         n = cross(sub(b, a), sub(c, a))
         if out is not None:
@@ -234,7 +237,10 @@ def encode(M, base_index):
         for i in set(idx):
             for k in range(3): vnorm[i][k] += n[k]
         polys.append(struct.pack('>3i4H', *(round(x * 65536) for x in n), *(base_index + i for i in idx)))
-        attrs.append(struct.pack('>BBHHHHH', 1 if double else 0, 0xC1 if double else 0xC3, 0, FLAT, col, 0, 4))
+        if tex is None:
+            attrs.append(struct.pack('>BBHHHHH', 1 if double else 0, sort or (0xC1 if double else 0xC3), 0, FLAT, col, 0, 4))
+        else:                                  # as the disc's textured face polygons: 15-bit colour, gouraud
+            attrs.append(struct.pack('>BBHHHHH', 1 if double else 0, sort or 0xC7, tex, TEXTURED, 0, 0, 2))
     pts = b''.join(struct.pack('>3i', *(round(x * 65536) for x in p)) for p in P)
     nrm = b''.join(struct.pack('>3h', *(round(x * 4096) for x in norm(v))) for v in vnorm)
     return pts, nrm, b''.join(polys), b''.join(attrs)

@@ -1047,6 +1047,13 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     - Unoma's own model has 512, so the room presumably depends on the other combatant.
     - makepack warns above the base's own count or 483, whichever is more.
     - Sylvia slimmed to 492 (Campbell's slot-1 base count) and Sonette at 499 (Kate's own) then ran both scenes.
+  - (data and Beetle, 2 Nov 2026; headmodel) **Attribute bytes of the heads.** The second byte reads as SGL's
+    sort and option bits: 0xC3 / 0xC1 / 0xC2 (gouraud, near clip, sort by the centre / nearest / farthest
+    corner) on flat polygons, 0xC7 / 0xC5 / 0xC6 (the same with texture) on textured ones. Flat polygons are
+    mode 0x4C4, textured 0x4AC with colno 0. A head's face is 20 to 26 textured polygons, each with its own
+    texture (8 to 64 texels wide); mirrored halves share one with dir 0x22. Heads built that way from nothing
+    (Mars on Synbios, 97 polygons; Pyra and Karry on Masqurin, 124 and 125, her ponytail part folded) drew and
+    animated in both combat scenes of battle 301, their fringe triangles (0xC1) over the forehead.
 - (data, 27 Oct 2026; all of S3's party sets, revised the same day) **Map sprite frame order.** A
   set's frames run pose after pose, each pose a frame per direction (SSE, ESE, ENE, NNE, then S and
   N in 6-direction sets; the entry's byte +6 is the count); the scripts' frame numbers are pose x
