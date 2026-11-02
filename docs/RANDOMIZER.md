@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (82 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (84 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -649,19 +649,53 @@ sheets of art, model and sprites come from `Work/roster/scripts/compare_sheet.py
     - cone (horn, spike);
     - tube along a path (ponytail, plume);
     - fin (feather, crest, face guard).
-  - Rings take the head's width at their height, unless "size" or "fit" says otherwise (ears and hair spikes
-    mislead).
+  - A band follows the head's outline at its height, taken per direction from the middle of the points there.
+    A cap does the same with "hug": true. Otherwise rings are ellipses about the head box's middle, and "size"
+    or "fit" can override that ellipse.
+    - The box can mislead badly. Medion's hair reaches far behind his head, so a band about the box's middle
+      stood about 1.6 model units out in front of Ian's face (the head is 4.6 tall).
   - The polygons are flat-coloured, like the disc's own (attribute 0x4C4, its colour), and turned outward.
   - "gear_part" puts the gear on another part.
   - A mesh past the limit leaves that weapon's model without the gear (logged).
   - In Beetle, Ian's red headband stays on through both combat scenes of battle 301.
-- Gear so far (recipes batch1, batch2_dwarves, batch3_heads, batch4_gear):
+- Gear so far (recipes batch1, batch2_dwarves, batch3_heads, batch4_gear, batch5_heads):
   - Shade: feathered green cap. Sonette: ponytail and tie. Gates: horns. Ian: red headband.
   - Cray (Kahn, Medion's head): white turban with a fall at the back.
   - Sig (Kahn, Murasame's head): his own headband, hair to red.
   - Bill (Kahn, Gracia's bald head part): red headband, blue-grey scarf.
   - Rush (Jubei, the bun dropped): kabuto with neck guard, gold crescent crest, dark face guard.
   - Kojirou (Jubei): a high tail of hair. Jubei's eye patch stays, being in her face texture.
+  - Centaurs on Campbell:
+    - Mead (Dantares's head, hair brown);
+    - Dawn (Spiriel's head), Apis (Irene's head, red headband);
+    - Sylvia (Masqurin's head, hair blue, a hugging helm with a plume);
+    - Polnareff (Medion's head, hair auburn, gold circlet).
+  - Knuckles (Kahn, Gracia's head scaled up): a red topknot.
+  - Odd-Eye (Julian, hair blue); Minto (Masqurin, hair orange, a bun); Sasuke (Hagane, Murasame's head): a
+    tuft.
+  - Astral (Masqurin's promoted robe, Syntesis's head, Masqurin's own hair dropped): a wide-brimmed hat with
+    a band and a feather, a long beard, white hair at the back.
+- **Size and polygons:**
+  - A head swap now leaves out the host head's own textures, which nothing draws any more. The rest are
+    renumbered, and every other part keeps its pixels.
+  - `wlzss.compress_optimal` (makepack's textures) parses optimally: the fewest items, searching 256 matches
+    back. On 150 S3 sub-models it comes within 0.14% of the disc's streams. The greedy `compress`, still the
+    default for the builds, came out 0.25% larger on Campbell's. Each model costs about 0.7 s.
+  - The polygon count is what hangs a combat (ENGINE_NOTES): 483 ran, 510 and above hung, against the Masked
+    Pegasus. makepack logs a sub-model over its base's own count or 483, whichever is more.
+  - Dropped parts keep a single folded polygon, so dropping saves polygons.
+  - Kept under the budget:
+    - Sylvia's helm has fewer segments and her plume is a cone.
+    - Sonette drops Kate's back hair (drop ["+1"]: the part after the head, in every slot) for a 5-sided
+      ponytail, without the tie.
+    - Ian's P2 has no headband.
+    - Kashing and Varios take Edmund's head (91 polygons) instead of Unoma's (216).
+  - Deanna's P2 stays a few polygons over (Synbios P2's 493 with Julian's head: 500).
+- **Zones** (rule "zone": [from, to], heights from the figure's top 0 to its feet 1). A model part counts by its
+  middle at rest, a texture by the parts that use it, and a sprite pixel by its row within the frame's opaque
+  rows. The weapon has no zone.
+  - Campbell's horse and his armour share colours. A centaur recolours its rider over [0, 0.5] and its horse
+    over [0.5, 1], the horse's flat legs by saturation (the gauntlets near 0.54 are more saturated).
 - Hue rules take "smax" too. Kahn's skin and his robe share a hue, and only saturation tells them apart.
 - Sprites still show the base's head: Kahn's turban on Sig and Bill's battle sprites, recoloured.
 

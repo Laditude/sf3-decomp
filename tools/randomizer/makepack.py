@@ -23,10 +23,14 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
   A stage may take another character's head: "U": {"base": "Synbios", "tier": 0, "head": {"base": "Julian",
   "tier": 0, "drop": [parts], "scale": 1.0, "lift": 0.0, "part": n, "host_part": n}} (transplant_head; models only).
   A part may be "largest" instead of a number (head_part: where the topmost part is a bun or a plume, as Jubei's,
-  whose numbers differ between weapon slots), and drop may be "group" (the parts beside the head: the bun).
+  whose numbers differ between weapon slots), and drop may be "group" (the parts beside the head: the bun) or
+  list "+n" / "-n" for the part n after or before the head (Kate's back hair is "+1" in every slot). A stage
+  without a head swap may "drop" parts too (drop_parts: its textures untouched).
   "gear": [...] (the recipe's, or a stage's own): new geometry on the head, after the colours (headgear.py);
   "gear_part": n | "largest" puts it on another part than the head.
   optional on any rule: "head": true | false (only a transplanted head's textures, or only the rest),
+  "zone": [from, to] (heights, 0 the figure's top to 1 its feet: a model part by its middle, a texture by its
+  parts', a sprite pixel by its row; a centaur's horse below its rider),
   "on": "models" | "sprites" (default both), "textures": [n, ...] (a model's texture numbers,
   for details on one texture: eyes, a headband), "flat": false (leave flat-coloured polygons) or "only" (only
   them: parts that share a textured part's colour, such as Kate's boots and her top).
@@ -38,6 +42,12 @@ import x8view
 
 KEEP = (0, 0x8000, 0x7FFF)
 STAGES = ('U', 'P1', 'P2')
+# polygons (every part's) a sub-model may have: in battle 301 (Beetle, 2 Nov 2026) the unit in Julian's slot
+# attacked and was then attacked by the Masked Pegasus; at 483 polygons or fewer both scenes ran, at 510, 514, 521
+# and 581 the second went black and never ended, whatever the file, mesh or texture size (480 polygons in a 0x7604
+# mesh ran, 521 in 0x6F00 hung). The disc has models of up to 512 (Unoma), so the room presumably depends on the
+# other side: a model may have its base's own count or COMBAT_POLYS, whichever is more
+COMBAT_POLYS = 483
 
 
 def rgb(v): return ((v & 31) / 31, (v >> 5 & 31) / 31, (v >> 10 & 31) / 31)
@@ -76,9 +86,12 @@ def rule_fn(rule):
     return f
 
 
-def recolourer(rules, on, texno=None, flat=False, head=None):
-    """head: whether the texture is the new head's (transplant_head), None where that doesn't apply (sprites)"""
+def recolourer(rules, on, texno=None, flat=False, head=None, zone=None):
+    """head: whether the texture is the new head's (transplant_head), None where that doesn't apply (sprites); zone:
+    the height (0 the top of the figure, 1 its feet) of the part or sprite row being recoloured, None if unknown
+    (rules with a "zone" then pass it by)"""
     fns = [(r, rule_fn(r)) for r in rules if r.get('on', on) == on
+           and ('zone' not in r or zone is not None and r['zone'][0] <= zone <= r['zone'][1])
            and (texno is None or 'textures' not in r or texno in r['textures'])
            and not (flat and r.get('flat', True) is False) and not (flat and 'textures' in r)
            and not (not flat and r.get('flat') == 'only')
@@ -91,6 +104,24 @@ def recolourer(rules, on, texno=None, flat=False, head=None):
             if n is not None: return n
         return v
     return f
+
+
+def recolour_frame(rules, px, w, h):
+    """a sprite frame's pixels recoloured; rules with a "zone" by the row's height in the frame's figure (its opaque
+    rows, top 0 to bottom 1)"""
+    if not any('zone' in r for r in rules):
+        f = recolourer(rules, 'sprites')
+        return [f(v) for v in px[:w * h]]
+    rows = [y for y in range(h) if any(v & 0x8000 for v in px[y * w:(y + 1) * w])]
+    if not rows: return list(px[:w * h])
+    top, span = rows[0], max(1, rows[-1] - rows[0])
+    fs = {}
+    out = []
+    for y in range(h):
+        z = round((y - top) / span, 2)
+        f = fs.get(z) or fs.setdefault(z, recolourer(rules, 'sprites', zone=min(1.0, max(0.0, z))))
+        out += [f(v) for v in px[y * w:(y + 1) * w]]
+    return out
 
 
 # ---- models --------------------------------------------------------------------------------------------------
@@ -122,20 +153,31 @@ def recolour_model(d, rules, head_tex=None, head_part=None):
     hs, cnt, _ = struct.unpack_from('>III', d, o0)
     words, _ = wlzss.decompress(d, cs[1]['off'])
     words = list(words)
+    zones, tex_zone = part_zones(d), {}                     # zone rules: each part's height, a texture's parts'
+    if any('zone' in r for r in rules):
+        cm = d[cs[2]['off']:cs[2]['off'] + cs[2]['size']]
+        for i, (_o, (_pt, _npt, _pl, npl, at, _vn)) in enumerate(part_records(cm)[0]):
+            if npl > 4096 or at >= len(cm): continue
+            for q in range(npl):
+                if struct.unpack_from('>H', cm, at + 12 * q + 10)[0] & 0xF == 2:
+                    tex_zone.setdefault(struct.unpack_from('>H', cm, at + 12 * q + 2)[0], []).append(zones[i])
     for k in range(cnt):
         w, h, off, _ = struct.unpack_from('>HHHH', d, o0 + hs + 8 * k)
-        f = recolourer(rules, 'models', texno=k, head=(k in head_tex) if head_tex is not None else None)
+        tz = tex_zone.get(k)
+        f = recolourer(rules, 'models', texno=k, head=(k in head_tex) if head_tex is not None else None,
+                       zone=sum(tz) / len(tz) if tz else None)
         for i in range(off * 4, min(len(words), off * 4 + w * h)): words[i] = f(words[i])
-    tex = wlzss.compress(words)
+    tex = wlzss.compress_optimal(words)                     # the fewest bytes: a sub-model's size can matter
     m = bytearray(d[cs[2]['off']:cs[2]['off'] + cs[2]['size']])
     _, _, table, weapon = struct.unpack_from('>4I', m, 0)
     recs, o = [], table
     while o + 24 <= len(m) and struct.unpack_from('>I', m, o)[0] != 0xFFFFFFFF:
         recs.append(struct.unpack_from('>6I', m, o)); o += 24
     if weapon and weapon + 24 <= len(m): recs.append(struct.unpack_from('>6I', m, weapon))
-    flats = {h: recolourer(rules, 'models', flat=True, head=h) for h in (None, True, False)}
+    flats = {}
     for i, (_pt, _npt, _pl, npl, at, _vn) in enumerate(recs):
-        flat = flats[None if head_part is None else i == head_part]
+        key = (None if head_part is None else i == head_part, zones[i] if i < len(zones) else None)
+        flat = flats.get(key) or flats.setdefault(key, recolourer(rules, 'models', flat=True, head=key[0], zone=key[1]))
         if npl > 4096 or at >= len(m): continue
         for k in range(npl):
             a = at + 12 * k
@@ -155,6 +197,48 @@ def recolour_model(d, rules, head_tex=None, head_part=None):
     return bytes(out)
 
 
+def polygons(d):
+    """a sub-model's polygons, every part's (the weapon's and alternates' included)"""
+    return sum(len(polys) for _, polys in x8view.Model(d).parts)
+
+
+def part_zones(d):
+    """[height of each part's middle: 0 the model's top, 1 its feet (y = 0)] of a sub-model, as stored at rest; None
+    for the weapon (no zone rule touches it)"""
+    m = x8view.Model(d)
+    tops = [min(p[1] for p in pts) for i, (pts, _) in enumerate(m.parts) if pts and i != m.weapon_part]
+    top = min(tops) if tops else -1.0
+    return [((min(p[1] for p in pts) + max(p[1] for p in pts)) / 2 - top) / (0 - top)
+            if pts and top < 0 and i != m.weapon_part else None for i, (pts, _) in enumerate(m.parts)]
+
+
+def textures_of(m, parts=None):
+    """the texture numbers a mesh's parts (all, the weapon's included, or those given) draw with"""
+    recs, wr = part_records(m)
+    allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
+    out = set()
+    for i, (_pt, _n, _pl, npl, at, _vn) in enumerate(allrec):
+        if parts is not None and i not in parts or npl > 4096: continue
+        for q in range(npl):
+            if struct.unpack_from('>H', m, at + 12 * q + 10)[0] & 0xF == 2:
+                out.add(struct.unpack_from('>H', m, at + 12 * q + 2)[0])
+    return out
+
+
+def renumber_textures(m, new_no):
+    """the mesh with its textured attributes' numbers mapped by new_no"""
+    m = bytearray(m)
+    recs, wr = part_records(m)
+    allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
+    for _pt, _n, _pl, npl, at, _vn in allrec:
+        if npl > 4096: continue
+        for q in range(npl):
+            if struct.unpack_from('>H', m, at + 12 * q + 10)[0] & 0xF == 2:
+                tx = struct.unpack_from('>H', m, at + 12 * q + 2)[0]
+                struct.pack_into('>H', m, at + 12 * q + 2, new_no.get(tx, tx))
+    return m
+
+
 def part_records(m):
     """([(record offset, (points, n, polygons, n, attributes, normals))], weapon record offset or None) of a mesh"""
     _, _, table, weapon = struct.unpack_from('>4I', m, 0)
@@ -167,7 +251,8 @@ def part_records(m):
 def rebuild_mesh(m, replace, empty=()):
     """a mesh chunk laid out again with some parts' data replaced: replace {part: (points, polygons, (point bytes,
     normal bytes, polygon bytes, attribute bytes))}; empty: parts drawn as nothing, their points all moved to their
-    centre (their polygons kept: no part on the disc has none, and Beetle's combat hung on one that had)"""
+    centre and only their first polygon kept (no part on the disc has none, and Beetle's combat hung on one that
+    had; one is enough, as some disc parts have, and every polygon counts against a combat's budget)"""
     h0, hier, table, weapon = struct.unpack_from('>4I', m, 0)
     recs, wr = part_records(m)
     allrec = [r for _, r in recs] + ([struct.unpack_from('>6I', m, wr)] if wr is not None else [])
@@ -182,6 +267,7 @@ def rebuild_mesh(m, replace, empty=()):
         if i in empty and npt:
             xyz = [struct.unpack_from('>3i', bp, 12 * k) for k in range(npt)]
             bp = struct.pack('>3i', *(sum(p[j] for p in xyz) // npt for j in range(3))) * npt
+            if npl > 1: npl, bl, ba = 1, bl[:20], ba[:12]
         ptrs = []
         for b in (bp, bn, bl, ba):
             while len(out) % 4: out.append(0)
@@ -222,6 +308,28 @@ def head_part(model, mode=None):
     return g[0][0]
 
 
+def drop_parts(d, drop, head=None):
+    """the sub-model with parts folded away (rebuild_mesh's empty): numbers, "+n" / "-n" from the head (head_part,
+    mode head), or "group"; the textures stay as they are, so texture-numbered rules still fit"""
+    M = x8view.Model(d)
+    hp = head_part(M, head)
+    if drop == 'group': drop = [i for i, *_ in head_group(M) if i != hp]
+    drop = [hp + int(i) if isinstance(i, str) else i for i in drop]
+    for i in drop:
+        if not 0 <= i < len(M.parts): raise ValueError(f'no part {i} ({len(M.parts)} parts)')
+    cs = x8view.chunks(d)
+    m = rebuild_mesh(d[cs[2]['off']:cs[2]['off'] + cs[2]['size']], {}, set(drop))
+    out = bytearray(d[:0x800])
+    for i, c in enumerate(cs):
+        body = bytes(m) if i == 2 else d[c['off']:c['off'] + c['size']]
+        off, room = len(out), (len(body) + 0x7FF) & ~0x7FF
+        struct.pack_into('>III', out, 16 * i, off, len(body), room)
+        out += body + bytes(room - len(body)); end = off + len(body)
+    out = bytes(out[:end])
+    x8view.Model(out)
+    return out
+
+
 def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale=1.0, lift=0.0):
     """host's sub-model with donor's head part in place of its own (-> (bytes, the new texture numbers)): the
     donor's points moved so the bottom centre of its head sits on the host head's (scaled about it), its polygons,
@@ -232,6 +340,7 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
     H, D = x8view.Model(host), x8view.Model(donor)
     hp, dp = head_part(H, host_part), head_part(D, donor_part)
     if drop == 'group': drop = [i for i, *_ in head_group(H) if i != hp]
+    drop = [hp + int(i) if isinstance(i, str) else i for i in drop]     # "+1": the part after the head
     for i in (hp, *drop):
         if not 0 <= i < len(H.parts): raise ValueError(f'host has no part {i} ({len(H.parts)} parts)')
     if not 0 <= dp < len(D.parts): raise ValueError(f'donor has no part {dp} ({len(D.parts)} parts)')
@@ -272,12 +381,36 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
     # the mesh again (the disc's layout: header, each part's points, normals, polygons and attributes back to back,
     # the part table, the weapon record, the hierarchy stream), the donor head's data in the host head's place
     head_data = (b''.join(pts), dm[dvn:dvn + 6 * dnpt] if dvn else b'', dm[dpl:dpl + 20 * dnpl], bytes(attrs))
+    old_head_tex = textures_of(hm, [hp, *drop])
     hm = rebuild_mesh(hm, {hp: (dnpt, dnpl, head_data)}, set(drop))
+    # the host head's own textures, now drawn by nothing, are left out (the rest renumbered): a sub-model larger
+    # than its base's hung Beetle's combat (Campbell with Masqurin's or Unoma's head against the Masked Pegasus)
+    gone = sorted(old_head_tex - textures_of(hm))
+    if gone:
+        keep = [k for k in range(hcnt) if k not in set(gone)]
+        new_no = {k: i for i, k in enumerate(keep)}
+        new_no.update({hcnt + n: len(keep) + n for n in range(len(entries))})
+        hm = renumber_textures(hm, new_no)
+        donor_from = min(struct.unpack('>HHHH', e)[2] for e in entries) * 4 if entries else len(words)   # its words
+        hdr_entries, kept = [], []
+        for k in keep:                                       # the host's textures still drawn, packed again
+            w, h, off, size = struct.unpack_from('>HHHH', host, ho0 + hhs + 8 * k)
+            while len(kept) % 4: kept.append(0)
+            hdr_entries.append(struct.pack('>HHHH', w, h, len(kept) // 4, size))
+            kept += words[off * 4:off * 4 + w * h]
+        while len(kept) % 4: kept.append(0)
+        for e in entries:                                    # the donor's, after them
+            w, h, off, size = struct.unpack('>HHHH', e)
+            hdr_entries.append(struct.pack('>HHHH', w, h, (off * 4 - donor_from + len(kept)) // 4, size))
+        words = kept + words[donor_from:]
+        remap = {tx: new_no[v] for tx, v in remap.items()}
+    else:
+        hdr_entries = [host[ho0 + hhs + 8 * k:ho0 + hhs + 8 * k + 8] for k in range(hcnt)] + entries
     if len(hm) > x8view.MESH_MAX:
         raise ValueError(f'mesh {len(hm):#x} bytes with the new head, over {x8view.MESH_MAX:#x} (0x80B8 crashed)')
-    # chunk 0 again: the host's header and entries, then the new ones
-    c0 = bytearray(host[ho0:ho0 + hhs + 8 * hcnt]) + b''.join(entries)
-    struct.pack_into('>II', c0, 4, hcnt + len(entries), 2 * len(words))
+    # chunk 0 again: the host's header, its entries kept, then the new ones
+    c0 = bytearray(host[ho0:ho0 + hhs]) + b''.join(hdr_entries)
+    struct.pack_into('>II', c0, 4, len(hdr_entries), 2 * len(words))
     bodies = {0: bytes(c0), 1: wlzss.compress(words), 2: bytes(hm)}
     out = bytearray(host[:0x800])
     for i, c in enumerate(hc):
@@ -309,14 +442,13 @@ def write_set(disc, t, c, tier, kind, folder, rules):
     small, full = packart.host_sets(disc, t, host)
     e = chpset.entries(full)[0]
     import setjson
-    f = recolourer(rules, 'sprites')
     os.makedirs(folder, exist_ok=True)
     nd = full[e['at'] + 6]                       # directions; frames run pose after pose, a frame per direction
     dirs = setjson.DIRS.get(nd) or [f'D{k}' for k in range(nd)]
     names = []
     for i, off in enumerate(chpset.offsets(full, e['ft'])):
         px, _ = chpset.decode(full, off)
-        px = [f(v) for v in px[:e['w'] * e['h']]]
+        px = recolour_frame(rules, px, e['w'], e['h'])
         nm = f'Pose {i // nd + 1}_{dirs[i % nd]}'     # the importer's frame names: '<pose> <n>_<direction>'
         write_png(os.path.join(folder, nm + '.png'), e['w'], e['h'], px)
         names.append(nm)
@@ -341,13 +473,12 @@ def from_pack(src, stage_from, pack, stage, rules, gear=None):
             data = headgear.add_gear(data, gear)
         with open(os.path.join(pack, stage, f'model{k}', 'model.x8'), 'wb') as f: f.write(data)
     sprites = os.path.join(src, stage_from, 'sprites')
-    f = recolourer(rules, 'sprites')
     for kind in (sorted(os.listdir(sprites)) if os.path.isdir(sprites) else []):
         out = os.path.join(pack, stage, 'sprites', kind); os.makedirs(out, exist_ok=True)
         pngs = [x for x in os.listdir(os.path.join(sprites, kind)) if x.lower().endswith('.png')]
         for x in pngs:
             w, h, px = chpenc.png_pixels(os.path.join(sprites, kind, x))
-            write_png(os.path.join(out, x), w, h, [f(v) for v in px])
+            write_png(os.path.join(out, x), w, h, recolour_frame(rules, px, w, h))
         n[kind] = len(pngs)
     return n
 
@@ -397,6 +528,8 @@ def build(disc, t, recipe, out_dir):
                     log.append(f'{stage} weapon slot {w + 1} left out: {e}')
                     if w == min(subs): raise
                     continue
+            if s.get('drop') and not hd:                  # parts folded away, the textures as they were
+                d = drop_parts(d, s['drop'], s.get('gear_part', recipe.get('gear_part')))
             p = os.path.join(pack, stage, f'model{w + 1}')
             os.makedirs(p, exist_ok=True)
             data = recolour_model(d, rules, head_tex, head_p)
@@ -407,6 +540,9 @@ def build(disc, t, recipe, out_dir):
                     data = headgear.add_gear(data, gear, s.get('gear_part', recipe.get('gear_part', head_p)))
                 except ValueError as e:
                     log.append(f'{stage} weapon slot {w + 1}: no gear ({e})')
+            n_polys, budget = polygons(data), max(COMBAT_POLYS, polygons(subs[w]))
+            if n_polys > budget:
+                log.append(f'{stage} weapon slot {w + 1}: {n_polys} polygons, over {budget} (may hang a combat)')
             with open(os.path.join(p, 'model.x8'), 'wb') as f: f.write(data)
         if hd: log.append(f'{stage}: head of {hd["base"]} tier {hd["tier"]} (models; the sprites are the base\'s)')
         if weapons is None:

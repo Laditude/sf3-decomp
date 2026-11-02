@@ -4,7 +4,8 @@ Stream of 16-bit big-endian words: a control word, then 16 items, its bits from 
 word, 1 = a reference word v = (distance << 5) | (length - 2) copying `length` (2..33) words from
 `distance` (1..2047) words back (overlapping copies allowed); a reference word 0 ends the stream.
 
-compress(words) -> bytes; decompress(data, off=0) -> (words, end offset)."""
+compress(words) -> bytes (greedy); compress_optimal(words) -> bytes (the fewest items, slower);
+decompress(data, off=0) -> (words, end offset)."""
 import struct, collections
 
 MAXLEN, MAXDIST = 33, 2047
@@ -30,6 +31,44 @@ def compress(words, depth=48):
             i += bl
         else:
             items.append((0, words[i])); add(i); i += 1
+    items.append((1, 0))
+    out = []
+    for g in range(0, len(items), 16):
+        grp = items[g:g + 16]
+        out.append(sum(f << (15 - k) for k, (f, v) in enumerate(grp)))
+        out += [v for f, v in grp]
+    return struct.pack(f'>{len(out)}H', *out)
+
+
+def compress_optimal(words, depth=256):
+    """the fewest items: every item (a literal or a reference) is one word and one control bit, so the shortest
+    parse, found backwards over each position's longest match (any shorter length at its distance works too), is
+    the smallest stream (compress, greedy longest-first, is faster and its streams are what the builds expect; this one came
+    within 0.14% of the disc's own on 150 S3 combat models, greedy 0.25%)"""
+    n = len(words); chains = collections.defaultdict(list); best = [(0, 0)] * n
+    for i in range(n):                                   # the longest match at each position, nearest first
+        if i + 1 < n:
+            key = (words[i], words[i + 1]); bl, bd = 0, 0
+            for p in reversed(chains[key][-depth:]):
+                d = i - p
+                if d > MAXDIST: break
+                l = 2
+                while l < MAXLEN and i + l < n and words[p + l] == words[i + l]: l += 1
+                if l > bl: bl, bd = l, d
+                if l == MAXLEN: break
+            best[i] = (bl, bd)
+            chains[key].append(i)
+    cost = [0] * (n + 1); step = [1] * n
+    for i in range(n - 1, -1, -1):
+        c, s = cost[i + 1] + 1, 1
+        bl = best[i][0]
+        for l in range(bl, 1, -1):
+            if cost[i + l] + 1 < c: c, s = cost[i + l] + 1, l
+        cost[i], step[i] = c, s
+    items = []; i = 0
+    while i < n:
+        s = step[i]
+        items.append((1, (best[i][1] << 5) | (s - 2)) if s > 1 else (0, words[i])); i += s
     items.append((1, 0))
     out = []
     for g in range(0, len(items), 16):

@@ -8,14 +8,16 @@ Model space: y down (the feet at 0), the model faces -z, x to its left. A shape'
 the head part's box (head_box): x and z from its centre in half-widths, y from its top (0) to its bottom (1).
 
 Gear (a list in a stage's recipe; every item has "colour": "#rrggbb"):
-    {"type": "band", "y": 0.3, "height": 0.12, "grow": 1.08}         a ring round the head (headband, circlet);
+    {"type": "band", "y": 0.3, "height": 0.12, "grow": 1.08}         a ring round the head (headband, circlet),
+                                                                      hugging its outline at that height;
                                                                       "flare": 1.4 widens its lower edge (a scarf, a
                                                                       neck guard), "back": true keeps it off the face
                                                                       (a number: from that cosine round the back)
     {"type": "cap", "y": 0.45, "grow": 1.1, "front": 0.0}            a shell over the top down to y (cap, helmet,
                                                                       turban, hood); front > 0 leaves the face open
                                                                       below that height; "dome": 0.4 rounds it off
-                                                                      there and drops straight down to y
+                                                                      there and drops straight down to y; "hug": true
+                                                                      follows the head's outline (a helmet)
     {"type": "cone", "base": [x, y, z], "radius": 0.25, "tip": [x, y, z]}   a horn, a pointed hat, a spike
     {"type": "tube", "path": [[x, y, z], ...], "radius": [r0, r1, ...]}     a ponytail, a braid, a plume
     {"type": "fin", "corners": [[x, y, z] x 4]}                       a flat double-sided piece (feather, crest)
@@ -66,6 +68,34 @@ def ring_radii(box, pts, y, grow, g=None):
     return rx * grow, rz * grow
 
 
+def outline(box, pts, y, n, grow, g=None):
+    """n points (x, z) round the head at height y, hugging it: per direction from the middle of the points near that
+    height, the farthest of them in that direction (gaps filled from the neighbours, a lone spike cut to its
+    neighbours' reach), grown; "size" / "fit" as ring_radii"""
+    g = g or {}
+    if 'size' in g:
+        rx, rz = ring_radii(box, pts, y, grow, g)
+        return [(box['cx'] + rx * math.sin(2 * math.pi * k / n), box['cz'] + rz * math.cos(2 * math.pi * k / n))
+                for k in range(n)]
+    if 'fit' in g: y = box['top'] + g['fit'] * box['h']
+    near = [p for p in pts if abs(p[1] - y) < box['h'] * 0.12] or pts
+    mx, mz = sum(p[0] for p in near) / len(near), sum(p[2] for p in near) / len(near)
+    r = [0.0] * n
+    for p in near:
+        dx, dz = p[0] - mx, p[2] - mz
+        d = math.hypot(dx, dz)
+        if not d: continue
+        a = math.atan2(dx, dz) % (2 * math.pi)                  # 0 = +z (the back), as the rings run
+        k = round(a / (2 * math.pi / n)) % n
+        r[k] = max(r[k], d)
+    if not any(r): r = [max(box['hx'], box['hz'])] * n
+    while not all(r):                                          # gaps: the mean of the filled neighbours
+        r = [v or (lambda a, b: (a + b) / 2 if a and b else a or b)(r[k - 1], r[(k + 1) % n]) for k, v in enumerate(r)]
+    r = [min(v, max(r[k - 1], r[(k + 1) % n])) for k, v in enumerate(r)]
+    return [(mx + v * grow * math.sin(2 * math.pi * k / n), mz + v * grow * math.cos(2 * math.pi * k / n))
+            for k, v in enumerate(r)]
+
+
 def build(gear, pts):
     """the head part's points -> Mesh of every gear item"""
     box = head_box(pts)
@@ -80,17 +110,20 @@ def build(gear, pts):
             if t == 'band':
                 y1 = y0 + g.get('height', 0.12) * box['h']
                 grow = g.get('grow', 1.08)
-                rx0, rz0 = ring_radii(box, pts, y0, grow, g)
-                rings = [(y0, rx0, rz0), (y1, rx0 * g.get('flare', 1.0), rz0 * g.get('flare', 1.0)) if 'flare' in g
-                         else (y1, *ring_radii(box, pts, y1, grow, g))]
-                ids = [[M.point((box['cx'] + rx * math.sin(2 * math.pi * k / n), y, box['cz'] + rz * math.cos(2 * math.pi * k / n)))
-                        for k in range(n)] for y, rx, rz in rings]
+                o0 = outline(box, pts, y0, n, grow, g)
+                if 'flare' in g:                               # the lower edge: the upper one widened about its middle
+                    mx, mz = sum(x for x, _ in o0) / n, sum(z for _, z in o0) / n
+                    o1 = [(mx + (x - mx) * g['flare'], mz + (z - mz) * g['flare']) for x, z in o0]
+                else:
+                    o1 = outline(box, pts, y1, n, grow, g)
+                ids = [[M.point((x, y, z)) for x, z in o] for y, o in ((y0, o0), (y1, o1))]
                 for k in range(n):
                     # back: only the segments behind the face (a helmet's neck guard, a hood's fall)
                     if 'back' in g and math.cos(2 * math.pi * (k + 0.5) / n) < (-0.2 if g['back'] is True else g['back']):
                         continue
                     a, b = ids[0][k], ids[0][(k + 1) % n]; c, d = ids[1][(k + 1) % n], ids[1][k]
-                    M.quad((a, b, c, d), col, g.get('double', True), out=(box['cx'], y0, box['cz']))
+                    M.quad((a, b, c, d), col, g.get('double', True),
+                           out=(sum(x for x, _ in o0) / n, y0, sum(z for _, z in o0) / n))
             else:
                 rx, rz = ring_radii(box, pts, y0, 1.0, g)
                 outer = [M.point((box['cx'] + rx * g.get('grow', 1.5) * math.sin(2 * math.pi * k / n), y0,
@@ -103,24 +136,29 @@ def build(gear, pts):
         elif t == 'cap':
             n, nl = g.get('segments', 12), g.get('rings', 4)
             grow, ybot = g.get('grow', 1.1), box['top'] + g['y'] * box['h']
-            rxb, rzb = ring_radii(box, pts, ybot, grow, g)
-            top = box['top'] - g.get('lift', 0.04) * box['h']
-            apex = M.point((box['cx'] + g.get('dx', 0) * box['hx'], top, box['cz'] + g.get('dz', 0) * box['hz']))
             # the dome reaches its full width at "dome" (a height) and falls straight from there to y, as a head's
             # widest part is near its middle; without "dome" it curves all the way down to y
             ydome = box['top'] + g['dome'] * box['h'] if 'dome' in g and g['dome'] < g['y'] else ybot
+            if g.get('hug'):                                   # the head's own outline (at the dome's height)
+                ob = outline(box, pts, ydome, n, grow, g)
+                mx, mz = sum(x for x, _ in ob) / n, sum(z for _, z in ob) / n
+            else:                                              # an ellipse about the box's middle
+                rxb, rzb = ring_radii(box, pts, ybot, grow, g)
+                mx, mz = box['cx'], box['cz']
+                ob = [(mx + rxb * math.sin(2 * math.pi * k / n), mz + rzb * math.cos(2 * math.pi * k / n)) for k in range(n)]
+            front_z = mz - (mz - min(z for _, z in ob)) * 0.3 if g.get('hug') else box['cz'] - box['hz'] * 0.3
+            top = box['top'] - g.get('lift', 0.04) * box['h']
+            apex = M.point((mx + g.get('dx', 0) * box['hx'], top, mz + g.get('dz', 0) * box['hz']))
             rings = []
             for j in range(1, nl + 1):
                 f = j / nl                                         # 0 at the top, 1 at the bottom edge
                 y = top + (ydome - top) * (1 - math.cos(f * math.pi / 2))
                 s = math.sin(f * math.pi / 2)
-                rings.append([M.point((box['cx'] + rxb * s * math.sin(2 * math.pi * k / n), y,
-                                       box['cz'] + rzb * s * math.cos(2 * math.pi * k / n))) for k in range(n)])
+                rings.append([M.point((mx + s * (x - mx), y, mz + s * (z - mz))) for x, z in ob])
             if ydome < ybot:
                 nl += 1
-                rings.append([M.point((box['cx'] + rxb * math.sin(2 * math.pi * k / n), ybot,
-                                       box['cz'] + rzb * math.cos(2 * math.pi * k / n))) for k in range(n)])
-            centre = (box['cx'], ybot, box['cz'])
+                rings.append([M.point((x, ybot, z)) for x, z in ob])
+            centre = (mx, ybot, mz)
             front = g.get('front', 0.0)
             for k in range(n):
                 M.quad((apex, rings[0][k], rings[0][(k + 1) % n], apex), col, g.get('double', True), out=centre)
@@ -128,7 +166,7 @@ def build(gear, pts):
                 for k in range(n):
                     a, b, c, d = rings[j][k], rings[j][(k + 1) % n], rings[j + 1][(k + 1) % n], rings[j + 1][k]
                     zmid = (M.pts[a][2] + M.pts[b][2]) / 2
-                    if front and zmid < box['cz'] - box['hz'] * 0.3 and (j + 1) / nl > 1 - front: continue   # the face
+                    if front and zmid < front_z and (j + 1) / nl > 1 - front: continue   # the face
                     M.quad((a, b, c, d), col, g.get('double', True), out=centre)
         elif t == 'cone':
             n = g.get('segments', 8)
