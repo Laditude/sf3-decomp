@@ -4,6 +4,7 @@ file for each scene's own code, a hybrid of each file built from them.
     python -I tools/decomp/scenes.py scan                  functions and shared clusters -> OUT/scan.txt
     python -I tools/decomp/scenes.py build [FILE...]        hybrids -> OUT/<FILE> (+ .ovl), OUT/src/<FILE>.c
     python -I tools/decomp/scenes.py where FILE:ADDR|NAME   every copy of one function, with each file's address
+    python -I tools/decomp/scenes.py links [FILE...]        every built library copy's addresses against its model's
 
 OUT is Work/decomp_build/S3/scenes; the originals come from the player's S3 disc (copied to Work/S3/scenes).
 
@@ -48,7 +49,7 @@ OUT = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', '
 CACHE = os.path.join(WORK, 'decomp_build', 'S3', 'scenes', 'cache')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'scenes')
 PROLOGUES = {0x2F86, 0x2F96, 0x2FA6, 0x2FB6, 0x2FC6, 0x2FD6, 0x2FE6, 0x4F22}
-VERSION = 2                                    # of the analysis below (the cache is redone when it changes)
+VERSION = 3                                    # of the analysis below (the cache is redone when it changes)
 
 
 def originals():
@@ -69,10 +70,20 @@ def originals():
 DELAYED = {'bt/s', 'bf/s', 'bra', 'braf', 'bsr', 'bsrf', 'jmp', 'jsr', 'rts', 'rte'}
 
 
-def _in_delay_slot(m, a):
+def _in_delay_slot(m, a, pools):
     """a is the delay slot of the instruction before it (SHC puts a prologue's `sts.l pr,@-r15` there: X1AHIRU
-    0x0605F136 is inside 0x0605F130's function)"""
-    return m.inside(a - 2) and disasm.decode(m.w(a - 2), a - 2).mn in DELAYED
+    0x0605F136 is inside 0x0605F130's function); not when that word belongs to a literal pool (its low half can
+    read as a branch: 0x0602A33C, 0x0602A0A8 drop the real start after them; found by the library batches)"""
+    return a - 2 not in pools and m.inside(a - 2) and disasm.decode(m.w(a - 2), a - 2).mn in DELAYED
+
+
+def _pools(m, d):
+    """every word a PC-relative load in the file refers to (a linear sweep: functions not found yet count too)"""
+    out = set()
+    for pc in range(BASE, BASE + len(d) - 1, 2):
+        ins = disasm.decode(m.w(pc), pc)
+        if ins.lit is not None and m.inside(ins.lit): out.update(range(ins.lit, ins.lit + ins.litsize, 2))
+    return out
 
 
 def _clean(m, code, lits):
@@ -98,7 +109,8 @@ def find_functions(d):
                 c, l, ca = m.walk(w[2]); m.funcs[w[2]] = dict(code=c, lits=l, calls=ca)
         elif not BASE <= w[0] < BASE + len(d): break
         k += 1
-    for e in [e for e in m.funcs if _in_delay_slot(m, e) and e not in stubs]:
+    pools = _pools(m, d)
+    for e in [e for e in m.funcs if _in_delay_slot(m, e, pools) and e not in stubs]:
         del m.funcs[e]
     for _ in range(8):
         cov = set()
@@ -118,7 +130,7 @@ def find_functions(d):
             if m.inside(v) and v % 2 == 0 and v not in cov and v >= BASE + 0x6C: cands.add(v)
         added = 0
         for a in sorted(cands):
-            if a in m.funcs or a in cov or _in_delay_slot(m, a): continue
+            if a in m.funcs or a in cov or _in_delay_slot(m, a, pools): continue
             c, l, ca = m.walk(a)
             if not _clean(m, c, l) or c & cov: continue
             m.funcs[a] = dict(code=c, lits=l, calls=ca); added += 1
@@ -199,6 +211,19 @@ def _decl_name(text):
     return ids[-1] if ids else None
 
 
+def strip_attributes(text):
+    """text without its __attribute__((...)) groups (a LIB line may carry one before the function's name)"""
+    while '__attribute__' in text:
+        k = text.index('__attribute__'); j = text.find('(', k)
+        if j < 0: break
+        depth, e = 0, j
+        while e < len(text):
+            depth += (text[e] == '(') - (text[e] == ')'); e += 1
+            if not depth: break
+        text = text[:k] + text[e:]
+    return text
+
+
 class Library:
     """lib*.c: prelude lines, LIB blocks and LIBSYM declarations"""
 
@@ -220,7 +245,7 @@ class Library:
                     while j < len(lines) and lines[j].rstrip() != '}': j += 1
                     if j == len(lines): sys.exit(f'{path}:{i + 1}: LIB block without a closing "}}" line')
                     body = [m.group(3)] + lines[i + 1:j + 1]
-                    name = re.search(r'(\w+)\s*\(', m.group(3) or lines[i + 1])
+                    name = re.search(r'(\w+)\s*\(', strip_attributes(m.group(3) or lines[i + 1]))
                     self.blocks.append(dict(file=m.group(1) + '.BIN', addr=int(m.group(2), 16), path=path, line=i + 1,
                                             body=body, name=name.group(1) if name else None))
                     self.parts.append(('block', len(self.blocks) - 1))
@@ -240,6 +265,7 @@ def resolve(sc, lib, file):
     left original]. A copy that calls a function of another signature where the library calls one of its own (the
     file's variant of a shared caller) stays original: the C would call the wrong function there."""
     lib_at = {(b['file'], b['addr']): i for i, b in enumerate(lib.blocks)}
+    lib_name = {b['name']: i for i, b in enumerate(lib.blocks)}
     sym_at = collections.defaultdict(list)
     for s in lib.syms: sym_at[s['file']].append(s)
     copies, problems = {}, []                                   # block -> every copy in this file
@@ -257,7 +283,7 @@ def resolve(sc, lib, file):
             b = lib.blocks[i]
             rsel = sc.funcs[b['file']][b['addr']]['selfs']
             for a in sorted(present[i]):
-                local, why = {}, None
+                local, calls, why = {}, {}, None
                 for (_, vr), (_, vf) in zip(rsel, sc.funcs[file][a]['selfs']):
                     j = lib_at.get((b['file'], vr))
                     if j is not None:                           # a library function: one of its copies, or the
@@ -265,16 +291,31 @@ def resolve(sc, lib, file):
                             if vf not in copies[j]:
                                 why = f'it calls {vf:08X} where {lib.blocks[j]["name"]} would be'; break
                         else:
-                            local.setdefault(lib.blocks[j]['name'], set()).add(vf)
+                            calls.setdefault(lib.blocks[j]['name'], set()).add(vf)
                         continue
                     best = None
                     for s in sym_at[b['file']]:
                         if 0 <= vr - s['addr'] < 0x100 and (best is None or s['addr'] > best['addr']): best = s
                     if best is None:
-                        probs.append(f'{b["name"]}: literal {vr:08X} in {b["file"]} has no LIB or LIBSYM'); continue
-                    local.setdefault(best['name'], set()).add(vf - (vr - best['addr']))
+                        probs.append(f'{b["name"]} at {a:08X}: literal {vr:08X} in {b["file"]} has no LIB or LIBSYM'); continue
+                    v = vf - (vr - best['addr'])
+                    j = lib_name.get(best['name'])
+                    if j is not None and vr == best['addr']:    # a LIBSYM naming a library function (written from
+                        if j in copies:                         # another file): as a call to it above
+                            if v not in copies[j]:
+                                why = f'it calls {v:08X} where {best["name"]} would be'; break
+                        else:
+                            calls.setdefault(best['name'], set()).add(v)
+                        continue
+                    local.setdefault(best['name'], set()).add(v)
+                for k, vs in calls.items():                     # the file's own variant of a library function:
+                    for v in vs:                                # two copies calling two (twins) can't both use its
+                        if k in syms and syms[k] != v or len(vs) > 1:    # name: this one stays original
+                            why = why or f'it calls its own {k} at {v:08X}, another copy calls another'
                 if why:
                     drop.add((i, a, why)); continue
+                for k, vs in calls.items():
+                    syms.setdefault(k, min(vs))
                 for k, vs in local.items():
                     for v in vs:
                         if syms.setdefault(k, v) != v:
@@ -284,8 +325,19 @@ def resolve(sc, lib, file):
             present[i].discard(a)
             kept.append(f'{lib.blocks[i]["name"]} at {a:08X} left original: {why}')
             if not present[i]: del present[i]
+    # two blocks of one signature, told apart only by an address they use (sc_unit_figure_add and _remove, which call
+    # two scene functions): where the loop above couldn't tell them apart (a file with one copy, X1KANSHO), the copy
+    # is linked once, as the first block; the other's name goes to the same address below (there both line up to the
+    # same literals, so they do the same)
+    claimed = {}
+    for i in sorted(present):
+        for a in sorted(present[i]):
+            if claimed.setdefault(a, i) != i: present[i].discard(a)
+    present = {i: v for i, v in present.items() if v}
     for i in copies:                                            # every copy left original: calls by name go to one
         if i not in present: syms.setdefault(lib.blocks[i]['name'], min(copies[i]))
+    linked = {a for v in present.values() for a in v}           # twins: another block links the copy after all
+    kept = [k for k in kept if int(k.split(' at ')[1][:8], 16) not in linked]
     return {i: sorted(v) for i, v in present.items()}, syms, problems + sorted(set(probs)), kept
 
 
@@ -314,7 +366,7 @@ def source(sc, lib, file, present):
             b = lib.blocks[p[1]]
             for k, a in enumerate(sorted(present[p[1]])):
                 body = list(b['body'])
-                if k: body[0] = re.sub(r'\b%s\s*\(' % re.escape(b['name']), f'{b["name"]}__{a:08X}(', body[0], 1)
+                if k: body[0] = re.sub(r'\b%s\s*\(' % re.escape(b['name']), f'{b["name"]}__{a:08X}(', body[0], count=1)
                 out.append(f'#line {b["line"]} "{b["path"]}"'.replace('\\', '/'))
                 out.append(f'ORIG(0x{a:08X}) ' + body[0]); out += body[1:]
     own = own_source(file)
@@ -384,6 +436,82 @@ def scan():
     print('\n'.join(out[:3]), f'\n-> {os.path.join(OUT, "scan.txt")}')
 
 
+def built_copies(file):
+    """{address: (C bytes, where they are)} of a built hybrid's replaced functions, from its report (OUT/<FILE>.txt):
+    in the slot, or in the overflow area"""
+    hyb = open(os.path.join(OUT, file), 'rb').read()
+    p = os.path.join(OUT, file + '.ovl')
+    ovl = open(p, 'rb').read()[8:] if os.path.exists(p) else b''            # 'OVL1', its address (OVL), the code
+    out = {}
+    for ln in open(os.path.join(OUT, file + '.txt'), encoding='utf-8').read().splitlines()[1:]:
+        m = re.match(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> overflow ([0-9A-F]{8}))?', ln)
+        if not m: continue
+        a, n = int(m.group(1), 16), int(m.group(3))
+        at = int(m.group(4), 16) if m.group(4) else a
+        out[a] = (ovl[at - OVL:at - OVL + n] if m.group(4) else hyb[a - BASE:a - BASE + n], at)
+    return out
+
+
+def links(files):
+    """every library copy's C against the copy it was written from, word by word: each 32-bit word inside the scene
+    area must be the same object in both files, as the two originals' literals line up (that symbol's address in
+    each file, plus the same offset), or the copy's own address. Catches what the tests can miss: a LIBSYM resolved
+    to the wrong variable in one file, or an address of one file written into the C as a number."""
+    sc, lib = Scenes(), Library()
+    copies = collections.defaultdict(list)                   # block -> [(file, addr, C bytes, at)]
+    for file in files or sorted(sc.data):
+        if not os.path.exists(os.path.join(OUT, file + '.txt')): continue
+        present = resolve(sc, lib, file)[0]
+        built = built_copies(file)
+        for i, addrs in present.items():
+            for a in addrs:
+                if a in built: copies[i].append((file, a) + built[a])
+    spans = collections.defaultdict(list)                    # file -> [(start, end, block)]: slots and overflow code
+    for i, cs in copies.items():
+        for f, a, c, at in cs:
+            spans[f].append((a, sc.funcs[f][a]['end'], i))
+            if at != a: spans[f].append((at, at + len(c), i))
+    def obj(f, v):                                           # (block, offset) of an address inside a library copy
+        return next(((i, v - s) for s, e, i in spans[f] if s <= v < e), None)
+    word = lambda c, o: struct.unpack_from('>I', c, o)[0] if o + 4 <= len(c) else None
+    bad, other, n = [], [], 0
+    for i, cs in sorted(copies.items()):
+        b = lib.blocks[i]
+        ref = next((c for c in cs if c[:2] == (b['file'], b['addr'])), cs[0])
+        rf, ra, rc, rat = ref
+        rsel = sc.funcs[rf][ra]['selfs']
+        for f, a, c, at in cs:
+            if (f, a) == (rf, ra): continue
+            n += 1
+            if len(c) != len(rc) or (at - rat) % 4:              # compiled otherwise (a callee inlined in one file):
+                other.append(f'{b["name"]}: {f}:{a:08X} C is {len(c)} bytes at {at:08X}, '   # left to the tests
+                             f'{rf}:{ra:08X} {len(rc)} at {rat:08X}')
+                continue
+            pairs = list(zip((v for _, v in rsel), (v for _, v in sc.funcs[f][a]['selfs'])))
+            for o in range((-rat) % 4, len(rc) - 3, 4):
+                x, y = word(rc, o), word(c, o)
+                inside = BASE <= x < AREA_END or x != y and OVL <= x < OVL + 0x100000   # (code can look like one)
+                if x == y and not inside: continue
+                # a library function, in its slot or overflow code (itself; another; one of twins called by name)
+                if inside and obj(rf, x) is not None and obj(rf, x) == obj(f, y): continue
+                # a variable: where the originals' closest literal below it lines up, at the same offset (an array's
+                # end, a field), or one just above (the C loads an array, the original its element: sc_prop_ang + 2)
+                below = [(vr, vf) for vr, vf in pairs if vr <= x]
+                top = max((vr for vr, _ in below), default=None)
+                above = [(vr, vf) for vr, vf in pairs if x < vr < x + 0x10]
+                low = min((vr for vr, _ in above), default=None)
+                if BASE <= x < AREA_END and any(L and all(x - vr == y - vf for vr, vf in L if vr == k)
+                                                for L, k in ((below, top), (above, low))): continue
+                near = [(vr, vf) for vr, vf in below if x - vr < 0x100]
+                bad.append(f'{b["name"]}: {f}:{a:08X} +{o:X}: {y:08X} where {rf}:{ra:08X} has {x:08X}'
+                           + (f' (originals: {", ".join(f"{vr:08X}->{vf:08X}" for vr, vf in near)})' if near else ''))
+    for x in bad: print(x)
+    for x in other: print(x)
+    print(f'{n} library copies checked against the copy they were written from ({len(copies)} functions), '
+          f'{len(bad)} problems, {len(other)} compiled to another size (left to the tests)')
+    return bad
+
+
 def where(arg):
     sc, lib = Scenes(), Library()
     if ':' in arg:
@@ -399,11 +527,12 @@ def where(arg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['scan', 'build', 'where'])
+    ap.add_argument('cmd', choices=['scan', 'build', 'where', 'links'])
     ap.add_argument('args', nargs='*')
     a = ap.parse_args()
     if a.cmd == 'scan': scan()
     elif a.cmd == 'build': build([x if x.endswith('.BIN') else x + '.BIN' for x in a.args])
+    elif a.cmd == 'links': sys.exit(1 if links([x if x.endswith('.BIN') else x + '.BIN' for x in a.args]) else 0)
     else: where(a.args[0])
 
 
