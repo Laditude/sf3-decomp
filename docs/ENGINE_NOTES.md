@@ -3585,6 +3585,20 @@ shared ones is written once (`lib*.c`, `decomp/README.md` "Scene files").
   (count at 0x00292108) when the header streams without bit 7, else the copy at 0x060A000C (count 0x060A0008).
 - Not every scene that carries this code runs it: X1RYUTA's scene (row 168) never starts the lists (no call in 900
   frames from its load).
+- **The whole library** (2 Nov 2026: `lib_objects.c`, `lib_field1/2.c`, `lib_battle1/2.c`, `lib_town1/2/3.c`, 259
+  functions, about 10,500 copies): besides the objects, the field's water and sky (wave tables scrolled into the
+  line-scroll table, RBG0 palette and colour-offset edits), battle props lit by the map light (X006 export 29
+  returns the light record, +32/+34 its turn), the HQ's class figures, the fairy, script CALL helpers (turn toward
+  +104, wait for a move target), palette fades and the debug editors. Sega's twins: functions of one code that
+  differ only in an address they use (sc_unit_figure_add and _remove call two scene functions; X1BARRIE
+  0x06060CA4 and its twin, left original).
+- **Pad**: the SF3 pad words (0x060214AC held, 0x060214AE pressed, 0x060214B0 the edge the menus confirm with) use
+  0x1000 up, 0x2000 down, 0x4000 left, 0x8000 right, 0x0800 Start, 0x0400 A, 0x0100 B, 0x0200 C, 0x0040 X, 0x0020 Y,
+  0x0010 Z, 0x0008 L, 0x0080 R; pad 2's held word is 0x060214BA. With debug mode on, R skips all conversation
+  text and L turns that off again; in battles it can crash while animations are processed (the user, 3 Nov 2026;
+  not yet traced in the code).
+- Open: the fairy's visit (sc_fairy_visit) keeps r12 from its caller for scenarios other than 1-3 (not reached in
+  any state yet); X1KANSHO's light fetch calls 0x0604415C without setting r4 (whatever the caller left there).
 
 ## X004, a dead model system (code, 31 Oct 2026)
 

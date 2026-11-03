@@ -135,15 +135,15 @@ typedef struct {
 #define x005_obj_script_player           ((s32 (*)())0x0603C9FC)   /* export 21 */
 #define x005_obj_stop                    ((s32 (*)())0x0603CA08)   /* export 22 */
 #define x005_obj_script_follow           ((s32 (*)())0x0603CA14)   /* export 23 */
-#define x005_gouraud_set                 ((s32 (*)())0x0603CA20)   /* export 24 */
-#define x005_light_tint                  ((s32 (*)())0x0603CA2C)   /* export 25 */
+#define x005_camera_angles               (*(s16 **)0x0603CA20)     /* export 24, data: pitch, yaw, roll (0x060418C0) */
+#define x005_camera_dist                 (*(s32 **)0x0603CA2C)     /* export 25, data: 16.16 distance, its target (0x060418A0) */
 #define x005_input_poll_action           ((s32 (*)())0x0603CA38)   /* export 26 */
-#define x005_light_set_vector            ((s32 (*)())0x0603CA44)   /* export 27 */
+#define x005_obj_pool                    (*(u8 **)0x0603CA44)      /* export 27, data: 80 objects of 0x74 bytes (0x060FA000) */
 #define x005_obj_wait_script             ((s32 (*)())0x0603CA50)   /* export 28 */
 #define x005_camera_get_target           ((s32 (*)())0x0603CA5C)   /* export 29 */
 #define x005_debug_camera_begin          ((s32 (*)())0x0603CA68)   /* export 30 */
 #define x005_debug_camera_end            ((s32 (*)())0x0603CA74)   /* export 31 */
-#define x005_map_draw_obj2               ((s32 (*)())0x0603CA80)   /* export 32 */
+#define x005_camera_params               (*(u8 **)0x0603CA80)      /* export 32, data: the active camera block (0x06043300) */
 #define x005_sprite_table_reset          ((s32 (*)())0x0603CA8C)   /* export 33 */
 #define x005_stub                        ((s32 (*)())0x0603CA98)   /* export 34 */
 #define x005_effect_load                 ((s32 (*)())0x0603CAA4)   /* export 35 */
@@ -353,7 +353,7 @@ typedef struct {
 #define s1st_debug_print_hex             ((s32 (*)())0x0601431C)
 #define s1st_debug_print_dec             ((s32 (*)())0x06014354)
 #define s1st_slScale                     ((s32 (*)())0x060156F0)
-#define s1st_sprite                      ((s32 (*)())0x06015740)
+#define s1st_slPutPolygon                ((s32 (*)())0x06015740)   /* SGL: a polygon model drawn (x008.c) */
 #define s1st_dma_copy                    ((s32 (*)())0x06016E04)
 #define s1st_cpu_copy                    ((s32 (*)())0x06016ED4)
 #define s1st___sdivsi3                   ((s32 (*)())0x06020E14)

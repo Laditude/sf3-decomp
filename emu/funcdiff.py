@@ -30,7 +30,11 @@ waits' are.
 the last from then on: the pad (0x060214AC held, 0x060214AE pressed, 0x060214B0) changing from frame to frame for a
 function that reads it in a loop (X007's free-look map: the next unit, a pick, then cancel). --steps N: the first
 run's step limit (default 2,000,000; a disagreement at the limit is run again with ten times it, 20M at least, and
-when both still stop there, 5% further).
+when both still stop there, 5% further). --quick: no second runs when both versions stopped at the limit (one that
+returned is still run again, as the other may only be slower), and grid runs where both stopped and disagree are listed under the function's line ("apart at the step limit") instead of
+counted as differences: for passes over many copies of functions tested before (the scene files' library copies,
+where junk grid pointers loop until the limit; a full pass took about 45 minutes a file with the second runs, 2 Nov
+2026).
 A function's grid and captured runs whose original didn't return (the step limit, a fault) are counted under its
 line ("original ended without returning"): such a run is compared only as far as both versions got, so a grid
 meant to test a path should end (28 Oct 2026: several of X007's stopped at their first object create).
@@ -81,6 +85,14 @@ DEFAULT_ARGS = [(0, 0, 0, 0), (1, 1, 1, 1), (2, 0, 1, 0), (59, 1, 0, 0), (60, 0,
 BYTE_VALUES = (0, 0, 1, 2, 3, 14, 15, 16, 99, 100, 0x7F, 0x80, 0xFF)
 WORD_VALUES = (-2, -1, 0, 0, 1, 1, 2, 3, 4, 5, 15, 16, 50, 98, 99, 100, 101, 150, 255, 256, 599, 600, 999)
 ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602A3F8): r4 only
+             0x0600E59C: 2,     # 1ST system byte set: mov.b r5,@(r0,r4) (scene files, 2 Nov 2026)
+             0x0600E590: 1,     # 1ST: r4 to a byte at 0x060FFDAD (scene files, 2 Nov 2026)
+             0x0600CD5C: 1,     # 1ST: r4 to GBR+224 (scene files, 2 Nov 2026)
+             0x0600DEC0: 1,     # 1ST: GBR+224's word | r4, less r4's high half: r4 (scene files' slot 16 and set-ups,
+                                # 3 Nov 2026)
+             0x0600E06C: 1,     # 1ST: r4 << 2 into GBR+250's bits 2-3: r4 (X1BTL324's and X1SINKO's own set-up
+                                # calls it with leftovers in r5-r7, 3 Nov 2026)
+             0x0600A234: 2,     # 1ST: r4 to GBR+304, r5 to GBR+308 (X1EPILOG's set-up: leftovers in r6, r7)
              0x06012FF8: 2,     # 1ST decompressor (source, destination); reads neither r6 nor r7 (disassembly)
              0x060139F8: 1,     # 1ST text-handle free: r4 only (its helper 0x060139A8 too; the error path's debug
                                 # print gets r5/r6 set)
@@ -108,8 +120,8 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0602A15C: 3,     # X002 export 29 -> 0x0602B0F0 (a pair's points changed): r4-r6
              0x06036914: 2,     # X003 export 23 -> 0x060397F8 (a message parameter): r4, r5 (sets r6, r7)
              0x0602A0F0: 2,     # X002 export 20 -> 0x0602A9AC (the force's ids): r4, r5
-             0x06070084: 3,     # X012 export 11 -> 0x06074388 (terrain at x, z): r4-r6
-             0x060700FC: 2,     # X012 export 21 -> 0x06072984 (can a reach b): r4, r5 (sets r6, r7 before use)
+             0x06074388: 3,     # X012 export 11 -> 0x06074388 (terrain at x, z): r4-r6
+             0x06072984: 2,     # X012 export 21 -> 0x06072984 (can a reach b): r4, r5 (sets r6, r7 before use)
              0x060883C0: 1,     # X014 export 80 -> 0x06098E3C (a target's miss message kind): r4 (its helper 0x06098AC8
                                 # too)
              0x06020E14: 2,     # 1ST signed divide r4 / r5
@@ -221,9 +233,9 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0601700C: 3,     # 1ST's VDP copy queue (source, destination, bytes): r4-r6 (r7 set at 0x06017012)
              0x0602A138: 1,     # X002 export 26 -> 0x0602A7B4 -> 0x0602A840 (party_resize(n)): r4 (r5 set to r15)
              0x06036800: 1,     # X003 export 0 -> 0x06036A70: r4 (kept in r9; r4, r5 set for its callees)
-             0x060704E0: 0,     # X022 export 104 -> 0x06074358 (portraits_close_all): no register (r4 set for
+             0x06074358: 0,     # X022 export 104 -> 0x06074358 (portraits_close_all): no register (r4 set for
                                 # 1ST's task remove)
-             0x0607048C: 0,     # X022 export 97 -> 0x06072CA8 (portraits_reset): no register (r4-r7 set first)
+             0x06072CA8: 0,     # X022 export 97 -> 0x06072CA8 (portraits_reset): no register (r4-r7 set first)
              0x0602A120: 1,     # X002 export 24 -> 0x0602A730 (reserve_leave(id)): r4
              0x0602A21C: 2,     # X002 export 45 -> 0x0602BE80 (equip(unit, slot)): r4, r5
              0x0602A318: 1,     # X002 export 66 -> 0x0602BE40 (equip_slot(item)): r4
@@ -234,9 +246,9 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060680C0: 3,     # X021 export 16 -> 0x060680E4 (icon_menu(m, sel, cb)): r4-r6
              0x060680CC: 1,     # X021 export 17 -> 0x06068B00 (menu_open(m)): r4
              0x060369D4: 0,     # X003 export 39 -> 0x06037698 (the message windows closed): no register
-             0x06054584: 0,     # X008 export 11 -> 0x0605A5D8 (icons_load): no register (r4, r5 set first)
-             0x06054590: 0,     # X008 export 12 -> 0x0605A5A8 (icons_free): no register
-             0x060545D8: 2,     # X008 export 18 -> 0x0605A454 (char_count_item(id, item)): r4, r5
+             0x0605A5D8: 0,     # X008 export 11 -> 0x0605A5D8 (icons_load): no register (r4, r5 set first)
+             0x0605A5A8: 0,     # X008 export 12 -> 0x0605A5A8 (icons_free): no register
+             0x0605A454: 2,     # X008 export 18 -> 0x0605A454 (char_count_item(id, item)): r4, r5
              0x06088048: 0,     # X017 export 6 -> 0x0608D5C8 (the portrait table cleared): no register
              0x0609D800: 2,     # X015 (the combat HUD, decomp/s3/x015.c) exports as X014 calls them: 0 scene_start(u0,
              0x0609D80C: 1,     # u1), 1 open_side(side), 3 close_side(side), 4 hp_update(void), 5 state_is_1(void),
@@ -286,10 +298,10 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0607101C: 2,     # X022 export 19's code (say: export 18 with r4-r7 as they come): r4, r5
              0x060717F0: 2,     # X022 export 43's code (two actors face each other): r4, r5
              0x06071828: 2,     # X022 export 44's code (an actor turned to an angle): r4, r5
-             0x060702AC: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
+             0x06075A7C: 1,     # X012 export 57 -> 0x06075A7C (a boss): r4
              0x06043D48: 1,     # X006 export 6 -> 0x060463B8: r4
-             0x0607000C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
-             0x06070060: 0,     # X012 export 8 -> 0x06074BF8 (battle_deploy(void)): no register
+             0x06070E3C: 1,     # X012 export 1 -> 0x06070E3C (range_clear(range)): r4
+             0x06074BF8: 0,     # X012 export 8 -> 0x06074BF8 (battle_deploy(void)): no register
              0x0602A1F8: 2,     # X002 export 42 -> 0x0602BC84 (can_equip(id, kind)): r4, r5
              0x06020DFC: 1,     # 1ST libgcc r4 >> 8 (arithmetic): r4 in and out
              0x0603C93C: 2,     # X005 export 5 -> 0x0603DBD4 (set_script(obj, script)): r4, r5
@@ -300,7 +312,7 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0600A6E4: 1,     # 1ST square root << 8: r4
              0x0602A3E4: 1,     # X002 export 83 -> 0x0602BB1C (scenario(s)): r4
              0x0603C90C: 1,     # X005 export 1 -> 0x0603D158 (a code's sheet, by its table 0x06042AF0): r4
-             0x06070198: 1,     # X012 export 34 -> 0x06075ECC (slot_flags(unit)): r4
+             0x06075ECC: 1,     # X012 export 34 -> 0x06075ECC (slot_flags(unit)): r4
              0x0602A00C: 1,     # X002 export 1 -> 0x0602CE78 (scene_files(mode)): r4
              0x0602A024: 0,     # X002 export 3 -> 0x0602D120 (scene_music()): no register
              0x0602A030: 0,     # X002 export 4 -> 0x0602D02C (prefetch_map()): no register
@@ -318,6 +330,35 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x060124DC: 4,     # part of a file (id, address, offset, size): passed to 0x06012238
              0x06012238: 4,     # part of a file queued: r4-r7 (and two stack words, not compared)
              0x06012510: 4}     # part of a file loaded: r4-r7 to 0x060124DC
+
+
+# ARGS_READ entries for exports of modules that share a base (X007/X008 0x06054500, X012/X022 0x06070000) are keyed
+# by the export's code, not its slot: nargs() follows the slot to whichever module is loaded (2 Nov 2026: the slot keys
+# gave a field scene's x022_cutscene_start(script) X012 export 8's count, 0, so its argument went unchecked)
+
+
+def decomp_nargs():
+    """{address: parameter count} of every engine function the decomp has in C (decomp/s3/*.c ORIG definitions):
+    a call to one (or through an export slot to one) is compared by that many registers when ARGS_READ has no entry
+    (2 Nov 2026: scene files call X002's cutscene begin/end and 1ST's fades with leftovers in r4-r7, which no version
+    reads). Modules sharing a base (X012/X022, X007/X008, ...) can give one address two counts: the larger is taken."""
+    import re
+    out = {}
+    d = os.path.join(HERE, '..', 'decomp', 's3')
+    for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not fn.endswith('.c'): continue
+        src = open(os.path.join(d, fn), encoding='utf-8').read()
+        for m in re.finditer(r'^ORIG\((0x[0-9A-Fa-f]+)\)[^(;{]*\(', src, re.M):
+            depth, k, commas = 1, m.end(), 0
+            while depth and k < len(src):
+                ch = src[k]; k += 1
+                depth += (ch == '(') - (ch == ')')
+                commas += ch == ',' and depth == 1
+            body = src[m.end():k - 1].strip()
+            n = min(4, 0 if body in ('', 'void') else commas + 1)
+            a = int(m.group(1), 16)
+            out[a] = max(out.get(a, 0), n)
+    return out
 
 
 def nargs(c, pc):
@@ -477,12 +518,15 @@ class Runner:
         return r0, (mem, io), calls
 
 
+QUICK = [False]                               # --quick
+
+
 def pair(runner, orig, hyb, fn, args, void):
     """both versions run; when they disagree and one stopped at the step limit, both again with ten times the steps: a
     long function (X013's friendship gain on random state) stops at another point in a faster C, with other writes
     (27 Oct 2026)"""
     ro, rh = runner.run(orig, fn, args), runner.run(hyb, fn, args)
-    if not same(ro, rh, void) and ('stop', 'step limit') in (ro[0], rh[0]):
+    if not same(ro, rh, void) and ('stop', 'step limit') in (ro[0], rh[0]) and not (QUICK[0] and ro[0] == rh[0]):
         n = max(20_000_000, 10 * runner.steps)
         ro, rh = runner.run(orig, fn, args, n), runner.run(hyb, fn, args, n)
         # both still stopped, their RAM apart: a loop that never ends (a junk pointer's list) stops mid-way through a
@@ -532,6 +576,7 @@ def main():
     ap.add_argument('--random-runs', type=int, default=200); ap.add_argument('--set', default='')
     ap.add_argument('--stub', default='', help='ADDR=V[/V...][,...]: answers in turn instead of the function')
     ap.add_argument('--steps', type=int, default=2_000_000, help='the first run step limit (grid and random runs)')
+    ap.add_argument('--quick', action='store_true', help='no second runs when both stopped at the step limit; grid runs apart there listed, not counted')
     ap.add_argument('--per-frame', default='', help='ADDR=HEX[/HEX...][,...]: written at each frame wait in turn')
     ap.add_argument('--stack-fill', type=lambda x: int(x, 16), help='a 16-bit word (hex) repeated over the stack window')
     ap.add_argument('--load', default='', help='ADDR=FILE[,...]: a file written at ADDR before every run')
@@ -548,6 +593,8 @@ def main():
     for kv in filter(None, a.nargs.split(',')):
         k, v = kv.split('=')
         ARGS_READ[int(k, 16)] = int(v)
+    for k, v in decomp_nargs().items():        # the callee's own C before the caller's CALLF declarations
+        ARGS_READ.setdefault(k, v)
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
     voids = set()                              # functions the C declares void: their r0 at return isn't compared
@@ -581,6 +628,7 @@ def main():
     R = Runner(a.state, a.base, len(orig), ovl)
     R.stack_fill = a.stack_fill
     R.steps = a.steps
+    QUICK[0] = a.quick
     for item in filter(None, a.set.split(',')):          # ADDR=HEX: fixed bytes in the grid and random runs
         at, hx = item.split('=')
         R.fixed += [(int(at, 16) + i, b) for i, b in enumerate(bytes.fromhex(hx))]
@@ -593,16 +641,17 @@ def main():
     for item in filter(None, a.per_frame.split(',')):    # ADDR=HEX/HEX/...: one per frame wait
         at, vs = item.split('=')
         R.per_frame(int(at, 16), [bytes.fromhex(v) for v in vs.split('/')])
-    bad = 0
+    bad = apart_only = 0
     end_of = lambda r: None if r[0][0] == 'ret' else 'step limit' if r[0] == ('stop', 'step limit') else r[0][0]
     for fn in changed:
-        diffs = []
+        diffs, apart = [], []
         stops = {}                               # how the original's grid and captured runs ended without returning
         for args in sets:
             ro, rh = pair(R, orig, hyb, fn, args, fn in voids)
             if end_of(ro): stops['grid ' + end_of(ro)] = stops.get('grid ' + end_of(ro), 0) + 1
             if not same(ro, rh, fn in voids):
-                diffs.append(f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}')
+                d = f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}'
+                (apart if a.quick and ro[0] == rh[0] == ('stop', 'step limit') else diffs).append(d)
         n = len(sets); ncap = nrand = foreign = stacked = 0
         if a.random or a.random_words:
             import random
@@ -666,17 +715,22 @@ def main():
                                  f'{detail(ro, rh, fn in voids)}')
             ncap = len(caps) - foreign - stacked; n += ncap
         bad += bool(diffs)
+        apart_only += bool(apart) and not diffs
         ended = ''.join(f', {v} {k}' + ('s' if v > 1 else '') for k, v in sorted(ends.items())) if nrand else ''
         skipped = f', {foreign} skipped: another module loaded' if foreign else ''
         skipped += f', {stacked} skipped: stack arguments not captured' if stacked else ''
-        print(f'{fn:08X}: ' + (f'same in all {n} runs ({ncap} captured calls{skipped}'
+        same_in = f'same in {n - len(apart)} of {n} runs' if apart else f'same in all {n} runs'
+        print(f'{fn:08X}: ' + (f'{same_in} ({ncap} captured calls{skipped}'
                                + (f', {nrand} with random bytes{ended})' if nrand else ')')
                                if not diffs else 'DIFFERS' + (f' (random runs: {ended[2:]})' if ended else '')), flush=True)
         if stops:                                # a run that never got through its path only compared a prefix
             print('    original ended without returning: ' + ', '.join(f'{k} {v}' for k, v in sorted(stops.items())),
                   flush=True)
         for d in diffs[:6]: print('   ', d)
-    print(f'{len(changed)} functions, {bad} differ')
+        if apart:
+            print(f'    apart at the step limit in {len(apart)} grid run' + 's' * (len(apart) > 1) + ' (--quick: not counted)')
+            for d in apart[:2]: print('       ', d)
+    print(f'{len(changed)} functions, {bad} differ' + (f', {apart_only} apart only at the step limit' if apart_only else ''))
     sys.exit(1 if bad else 0)
 
 
