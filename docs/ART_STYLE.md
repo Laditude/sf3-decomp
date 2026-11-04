@@ -23,6 +23,11 @@ listed under Not yet studied; nothing here should be applied to them without mea
   shape. Mirrored halves of the face share a texture (flipped). Eyes are stored at about half the vertical detail
   they show (Synbios's eye 24 x 8 texels on a 1.81 x 1.31 polygon): about 26 texels a unit across and 12 down on
   the eyes' polygons, 16 a unit elsewhere on the face. No transparent texels on the face.
+- **A few clear face planes.** The disc's textured face is 18 to 26 polygons over only 17 to 26 points, mostly
+  triangles fanned from a few points, neighbouring planes meeting at 25 to 40 degrees: under the engine's
+  per-vertex light it reads as a bright front, darker cheeks and a chin wedge. Keep the face's points few and
+  its own (not shared with the hair), so its light comes from its own planes; many shallow folds light as a
+  banded gradient.
 - **Draw order.** Locks of fringe that hang in front of the face sort by their nearest corner (sort byte 0xC1),
   so they draw over the forehead.
 
@@ -170,3 +175,9 @@ own art, within the ranges below.
 - Julian's jagged hair hem (points all round the shell's edge) and the disc's hand-placed hair masses.
 - Long hair and hoods against a disc reference (Masqurin's ponytail part, Grace's hood).
 - Older faces (Edmund, Arthur) and non-human heads: the rules above are for young humans and elves.
+- The heads still to model, surveyed from the art (Work/roster/head_survey.md, 4 Nov): of 155 characters from
+  outside SF3, 63 young faces with headwear (headbands, hoods, open and closed helms, hats, circlets, mitres,
+  turbans), 24 old faces or facial hair (moustaches to waist-long beards), 34 non-human heads (birds, beasts,
+  dragons, robots, kyantol muzzles), 14 with the face hidden, 15 young faces with hair only, 5 on the base's own
+  head. Each new kind needs its rules studied on the disc's own examples first (Edmund, Arthur, Hagane, the
+  birdmen, Frank) before it is made.
