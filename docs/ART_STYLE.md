@@ -55,9 +55,13 @@ own art, within the ranges below.
   just over half the head's height from the top.
 - **Size.** Each eye, lid included, about 0.45 to 0.5 U wide; height 0.6 to 0.9 of the width, rounder for
   younger or gentler characters (Medion), narrower for stern ones (Murasame).
-- **Shape.** A nearly flat top under a thick dark upper lid; the inner corner a little lower than the outer;
-  the lid ends in a short downturn at the outer corner. The lower lid is a short light stroke on the outer half,
-  or a dark line (Medion, Marky).
+- **An eye reads as a dark mass.** The upper lid is a solid black (or near-black, tinted) bar about a third of
+  the eye's height, across its full width, its outer end turning down the outer side (Medion, Marky). Below the
+  lid the iris is near black in its upper two thirds; its colour shows in the lower third and the highlights.
+- **Shape.** Blocky: a flat top, near-vertical sides, a flat or gently rounded bottom; the inner corner a little
+  lower than the outer. Not a lens with pointed corners.
+- **Open below.** No outline round the lower edge: the iris and white meet the skin, usually over a band of
+  brown skin shadow under the eye. A dark lower lid only for characters whose art has one (Marky).
 - **No eyelashes** on anyone, women included (the owner: incongruous). Women's eyes differ by shape, a dark lower
   lid, colour, and softer brows.
 - **Vary the eyes a little** between characters: the upper lid's curve (flat for calm or stern, rounder for
@@ -66,16 +70,18 @@ own art, within the ranges below.
 - **Iris** 0.41 to 0.43 of the eye's width (read straight off the stored textures), filling the eye's height and
   cut by the lid; dark under the lid, lighter below, a darker rim. Pupil narrow and upright, about 0.4 of the
   iris's width.
-- **Highlights:** one large white one high on the iris, often a small one low on the other side; the same side
-  on both eyes.
-- **White:** small shaded wedges either side of the iris only (4 to 14 percent of the eye). Too much white is the
-  commonest way a new eye looks wrong.
+- **Highlights:** one large pure-white block high on the iris (Synbios's a bar the iris's width), often a small
+  one low on the other side; the same side on both eyes. Blocks, not round dots or crosses.
+- **White:** small wedges in the corners only (4 to 14 percent of the eye), pure white or one light grey. No pale
+  ring round the iris. Too much white or light grey is the commonest way a new eye looks wrong.
 - Colours: any iris colour the character's art gives; the lid near black, tinted toward the hair or skin.
 
 ### Brows
 
-- Bars close over the eyes (about 0.85 of the eye's height above its middle), about the eye's width, often in
-  the hair's colour (Medion yellow, Syntesis green, Murasame dark brown).
+- Thick bars sitting on or just above the lid (Medion's nearly touch it; Irene's are the lid's top), about the
+  eye's width or longer, in the hair's colour or dark brown (Medion yellow, Syntesis green, Murasame dark brown).
+  Mostly near level: on the texel grid a thin slope turns into a staircase, so slope only thick brows, and only a
+  little.
 - **Every character's brows are their own.** The disc's range: Medion's broad arcs reaching past the eyes,
   Murasame's straight heavy bars sloping down to the nose, Syntesis's and Hayward's long thin arcs, Irene's short
   blocks low over the lid, Cybel's thin stepped bars, Harold's rough arcs. Choose weight (thin 0.02 to heavy 0.045
@@ -85,9 +91,10 @@ own art, within the ranges below.
 
 ### Mouth and nose
 
-- Mouth: a short dark mark, often with a lighter lower lip under it, 0.57 to 0.67 of the way from the eye line
-  to the chin, about 0.1 of the head's half-width each side of the middle. Small; a red or tinted mouth for some
-  women.
+- Mouth: straight chunky strokes in a dark skin brown (not red), often broken in two, with lighter lit blocks
+  under them (the lower lip) and a darker block lower (the chin), 0.57 to 0.67 of the way from the eye line to the
+  chin, about 0.1 of the head's half-width each side of the middle. No curves. A red or tinted mouth for some
+  women (Marky's purple).
 - **Mouths are seldom symmetric and never one shape for the cast.** The disc's: a mark off to one side and slanted
   (Synbios), one corner up (Medion), two short strokes (Julian, Murasame), an L at one corner (Justin), open
   (Cybel), wide and flat (Irene), a dot (Kate), a zigzag (Harold, gritted). Pick one after the character's
@@ -95,8 +102,9 @@ own art, within the ranges below.
 - **Make the mark readable.** Face textures are about 16 texels a unit: a mouth needs about 0.018 of the head's
   height in thickness, a colour well darker than the skin (the men's a dark brown-red, not pink), and any
   asymmetry 0.02 or more, or it blurs back into a mirrored smile.
-- Nose: a small shade under its tip, about 0.35 to 0.45 of the way down; no outline. The nose's shape comes from
-  the copied face's geometry.
+- Nose: a clear tan shadow block on one side under the tip, about 0.35 to 0.45 of the way down (Synbios,
+  Murasame, Julian), sometimes a light block on the bridge (Medion); no outline. Not a faint smudge on the middle
+  line.
 
 ### Ears
 
@@ -127,6 +135,11 @@ own art, within the ranges below.
 - Rings of gear round the whole head stand off the face; use them for crowns and circlets, not headbands.
 
 ## 4. Face painting
+
+- **Draw on the texel grid.** The disc's faces are pixel art: features built of horizontal and vertical strokes
+  and blocks with hard steps between a few colours (black, white, the iris's two or three, the skin's shadow).
+  Do not draw smooth shapes and average them down: every edge gets a fringe of blended texels and the face looks
+  airbrushed. Gradients only in the skin's faint shading.
 
 - Skin is one flat tone with faint painted shading at most: under the hairline, in the eye sockets, on the nose's
   shaded side, under the lower lip and along the chin, in stacked faint shapes so the edges fade. Keep it off the
