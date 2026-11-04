@@ -55,7 +55,8 @@ pieces of decomp; from now on the decomp is the base, and the patches become C s
   change. The full list is §3a.
 - **Target:** Saturn + 4 MB RAM cartridge, emulator first (RetroArch Beetle Saturn; Mednafen, Yaba
   Sanshiro and SSF desirable; real hardware desired, not required). Compiler: our sh-gcc 14.2
-  (the original was built with GCC: `ENGINE_NOTES.md` "Tools", switch idiom).
+  (the original was built with GCC: `ENGINE_NOTES.md` "Tools", switch idiom). Under review since 3 Nov 2026:
+  the Saturn without a cartridge and a native PC version are the targets that matter most (§4a).
 
 ## 3a. What moves out of code into data
 
@@ -98,6 +99,34 @@ Confirmed by Chris, 26 Oct 2026.
 | SF3-in-1, SF3 Synchronous | **One "Complete" disc** with New Game choices: any single scenario, back to back (SF3-in-1) or Synchronous (perspective switching, `CAMPAIGN.md`). Same build; only the campaign data differs. It must fit one 80-minute disc: game data of all four scenarios is at most 540 MiB with duplicates removed, and unified29 was 445 MiB with video placeholders (`DISC_BUDGET.md`); video is what decides the margin. |
 | Gaidens | **Prelude** (Julian's journey from Enrich to Aspia), **Aspia** (three chapters of 5-6 battles, Republic figures), **Destonia** (three chapters, Imperial figures), **Bulzome** (three chapters, Bulzome priests). Independent: any order, none requires another. The builder needs the S1, S2 and S3 discs (nothing from the PD); English only. |
 | Options: Translation, Mods | On any build: the patcher's items (§2; English needs the translation data) and mods (made with the project's tools). Gaidens English only. |
+
+## 4a. Platforms, capacity and build axes (under review, 3-4 Nov 2026)
+
+The user's draft plan (3 Nov) and the discussion after it; §4's names are kept until a glossary replaces them.
+
+- **Platforms:** Saturn without a cartridge, Saturn + 4 MB RAM cart, emulators (Beetle/Mednafen for the automated
+  tests; SSF, Kronos, Yaba Sanshiro smoke-tested per release), PC with an emulator wrapper (the user supplies the
+  BIOS; packaging only), PC native. **Most valuable: the Saturn without a cartridge, and PC.**
+- **Native PC is the ultimate goal** (a recomp on our C). The decomp keeps that path open from now on: named data
+  instead of raw addresses, hardware access behind a few macros, data files loaded byte-order-safe. It becomes the
+  next focus once the decomp is complete.
+- **Proposed axes** instead of one list of builds: *content* (Reference S3, S1-on-S3, S2-on-S3, 3-in-1, Chrono Cut,
+  Gaiden disc, Gaiden-ready main game), *options* (translation, bug fixes, QoL, randomizer, widescreen; the builder's
+  patcher), *capacity tier* (no-cart, 4 MB, PC: character slots, save layout, compression) and *platform* (disc
+  image, PC executable). A release is one choice on each. The player sees the slot capacity of the options chosen.
+- **Single-scenario discs** (S1 or S2 on the S3 engine) are a content choice of the builder and the first no-cart
+  target (one scenario's data in RAM).
+- **Saves:** readable by the original discs where possible, within limits that don't risk scope or stability;
+  compressed only when needed, and the builder tells the player what compression means. Facts and breakpoints:
+  `SAVES_AND_CAPACITY.md` (today's layout: 81 characters per internal-memory save; compact records: about 136).
+- **Friendship:** every recruitable character should have it (the PD and Gaiden battles let most pairs fight
+  together); the model is settled once the roster sizes are; faction friendship later.
+- **The Premium Disc's content:** a scene after the final battle puts the player back in Remotest outside the final
+  dungeon (to the PD battles), with NPCs as shortcuts to the PD's features.
+- **Gaidens:** complete Gaiden saves start Jumesyn games with Gaiden options; each Gaiden can load another's complete
+  save to keep its flags.
+- **No-cart RAM:** about 20 KB of work RAM is free in every scene of the original (`SAVES_AND_CAPACITY.md` §6); the
+  rest must come from what the decomp frees.
 
 ## 5. Tools
 
@@ -168,6 +197,7 @@ replaces each piece.
 | Force context, new game, campaign order | `FORCE_CONTEXT.md`, `NEW_GAME.md`, `CAMPAIGN.md` |
 | Known bugs and fixes | `BUGS_AND_FIXES.md` |
 | Disc space | `DISC_BUDGET.md` |
+| Save layout, record census, enemy counts, save and RAM capacity | `SAVES_AND_CAPACITY.md` |
 | Function names (so far) | `docs/symbols/s3.csv` |
 
 ## 9. Decisions log
@@ -177,3 +207,7 @@ replaces each piece.
   (any order); "higher resolution" = widescreen and upscaling options; the patcher's items are applied
   with the patcher's result when selected and their data is present. The four Gaidens replace the
   earlier plan of one Gaiden per scenario in banks 4 and 5 (`MONSTER_BANKS.md`, `NEW_GAME.md`).
+- 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
+  Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
+  possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind
+  a post-ending scene in Remotest; build names to be fixed in a glossary (§4a).
