@@ -219,6 +219,38 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   two short flat strokes (Julian's), long thin fair arcs, narrow flat eyes; Pyra a small open mouth (Cybel's),
   thin raised arcs, round eyes with big highlights; Karry a tiny mark off centre (Kate's), long thin arcs sloping
   up outward (Syntesis's), almond eyes.
+- **Texel-level review: why the new faces still look odd** (4 Nov; the user: something odd compared with the
+  originals, maybe the detail). Not the resolution: the disc's faces hold as many texels and colours as ours or
+  more (scratch texstats.py: Synbios 5,864 texels and 92 colours, Murasame 5,744 and 83, Medion 16,024 and 247;
+  Mars 4,624 and 145, Ian 4,320 and 134). The drawing differs. Rendered at three times the eyecmp scale (scratch
+  zeyes.png, zmouth.png; Work/review_texels.png):
+  - Eyes are dark masses on the disc, light ones on ours. The upper lid is a solid black bar about a third of the
+    eye's height (Synbios, Medion, Murasame), not a thin brown curve; the iris is near black in its upper two
+    thirds and shows its colour only at the bottom (Synbios green, Medion teal, Julian light blue), where ours is
+    mid-blue throughout with vertical streaks from the ring and pupil.
+  - The whites: one big pure-white highlight block high on the iris (Synbios's a bar the iris's width) and small
+    white or grey wedges at the corners. Ours have a pale grey ring round the whole iris and a small cross-shaped
+    highlight: too much light grey, too little pure white.
+  - Outline: the disc's eyes are open below (the iris and white meet the skin, with a brown skin-shadow band under
+    the eye on Synbios, Medion, Julian); the lid wraps down the outer side on Medion and Marky. Ours are almonds
+    outlined all round, which reads as a different (western cartoon) style.
+  - Shape: the disc's are blocky, flat-topped with near-vertical sides (Irene's and Justin's plain rectangles); ours
+    are lenses with pointed corners.
+  - Brows: thick bars in the hair's colour or dark brown, mostly near level and sitting right on the lid
+    (Medion's nearly touch it, Irene's are the lid's top). Ours are thin diagonals a skin gap above the eye, and
+    every slope renders as a staircase with a soft fringe: they look scratched on.
+  - Nose: a clear tan shadow block on one side under the tip (Synbios, Murasame, Julian), with a light bridge on
+    Medion. Ours is a faint narrow smudge on the middle line.
+  - Mouth: straight chunky strokes in a dark skin brown, often broken in two, with lighter lit blocks under them
+    (the lower lip) and a darker block lower (the chin). Ours are thin curves, red-brown, with a soft smudge.
+  - Edges: the disc's art is drawn on the texel grid in horizontal and vertical strokes with hard steps; ours is
+    drawn as smooth shapes and averaged (3 x 3 samples a texel), so every edge has a fringe of blended texels (a
+    blended step at 0.54 to 0.63 of the colour steps on our faces, 0.36 to 0.47 on most disc faces; Synbios's
+    0.62 comes from his eyes' gradients).
+  *Technique:* none yet; the rules are in ART_STYLE.md (Eyes, Brows, Mouth and nose, Face painting). The painter
+  needs to draw the features as texel-aligned blocks: a lid bar, a dark iris with a coloured base and a block
+  highlight, corner wedges, no lower outline, level thick brows, a nose shadow block, a broken blocky mouth, and
+  no averaging on the features.
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the
