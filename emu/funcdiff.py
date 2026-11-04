@@ -121,6 +121,8 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06036914: 2,     # X003 export 23 -> 0x060397F8 (a message parameter): r4, r5 (sets r6, r7)
              0x0602A0F0: 2,     # X002 export 20 -> 0x0602A9AC (the force's ids): r4, r5
              0x06074388: 3,     # X012 export 11 -> 0x06074388 (terrain at x, z): r4-r6
+             0x060731D4: 2,     # X012 export 56 -> 0x060731D4 (the unit on a cell): r4, r5 (X022's export 56,
+                                # camera_rotate, reads four: decomp_nargs takes the larger)
              0x06072984: 2,     # X012 export 21 -> 0x06072984 (can a reach b): r4, r5 (sets r6, r7 before use)
              0x060883C0: 1,     # X014 export 80 -> 0x06098E3C (a target's miss message kind): r4 (its helper 0x06098AC8
                                 # too)

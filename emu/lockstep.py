@@ -172,7 +172,12 @@ def main():
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--show', action='store_true')
     ap.add_argument('--monkey', type=int, help='the same random input in both runs from this seed')
     ap.add_argument('--freeze-rng', action='store_true')
+    ap.add_argument('--watch', default='', help='LO-HI[,...] (hex, inclusive): more memory compared as logic (scene '
+                    "files: X005's object pool 060FA000-060FC43F and the current message 06023B04-06023B05)")
     a = ap.parse_args()
+    for r in filter(None, a.watch.split(',')):          # appended: speed_only's flag bytes stay the first three
+        lo, hi = (int(x, 16) for x in r.split('-'))
+        LOGIC.append((lo, hi - lo + 1))
     orig = open(a.original, 'rb').read(); hyb = open(a.hybrid, 'rb').read()
     ovl = overflow(a.hybrid)                      # the hybrid's overflow code, written into both runs' states
     h = Host(core='P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll', options={'beetle_saturn_cart': a.cart})

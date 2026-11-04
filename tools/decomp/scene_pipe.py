@@ -566,7 +566,11 @@ def lib_section(file, chunks, kinds, lib):
     compiled now (lib_scnpipe.c without these) -> (lines, {line within: addr}, {addr: failure}, {block name: addr})"""
     sc = scenes.Scenes(); funcs = sc.funcs[file]
     st, F = stem(file), file[:-4]
-    bname = lambda v: f'sc_{st}_{v:08X}'
+    # a block takes the name a lib file already declares at its address (lib_town2.c's LIBSYM sc_dma_job_done at
+    # X1DREAM 0x060608AC): scenes.resolve() then reads that LIBSYM as a call to the block, where a new name would
+    # leave the old one undefined (4 Nov 2026)
+    named = {s['addr']: s['name'] for s in lib.syms if s['file'] == file and not s['name'].startswith('scs_')}
+    bname = lambda v: named.get(v) or f'sc_{st}_{v:08X}'
     engine, known = engine_names(file)
     lib_at = {(b['file'], b['addr']): b for b in lib.blocks}
     syms = [s for s in lib.syms if s['file'] == file             # in the library's order, as scenes.resolve() reads
@@ -578,9 +582,12 @@ def lib_section(file, chunks, kinds, lib):
         symfor, extra = {}, []
         for v in sorted({v for _, v in funcs[a]['selfs']}):       # every literal in the scene area needs a LIB or a
             if v in chunks or (file, v) in lib_at: continue       # LIBSYM: the one resolve() would take, else new
+            # another lib file's LIBSYM only for its own bytes (16 at most): far above it, another variable of another
+            # layout in the other files (sc_drift_cam + 0x9C in X1HIGASI, two addresses in X1NISI, 4 Nov 2026)
             s = None
             for x in syms:
-                if 0 <= v - x['addr'] < 0x100 and (s is None or x['addr'] > s['addr']): s = x
+                near = 0x10 if not x['name'].startswith('scs_') else 0x100
+                if 0 <= v - x['addr'] < near and (s is None or x['addr'] > s['addr']): s = x
             if s:
                 symfor[v] = (s['name'], s['addr'])
                 if later(s['path']): extra.append(open(s['path'], encoding='utf-8').read().split('\n')[s['line'] - 1])
