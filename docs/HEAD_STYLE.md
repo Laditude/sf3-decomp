@@ -307,6 +307,10 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   On faces copied from the disc, with the new eyes and Medion's fringe, Mars, Ian, Pyra and Karry all ran both
   scenes (Ian's P2 within Synbios P2's budget after its trim).
   The varied mouths, brows and eyes (4 Nov) change textures only: the same polygons and texture sizes.
+  With the texel-grid painter (4 Nov) Mars, Ian, Pyra, Karry, Nick and Natasha all ran both scenes (lit frames
+  scene 1 / scene 2: 35/10, 35/14, 24/15, 24/15, 35/15, 25/17). Natasha's close-up reads as the disc's faces do:
+  dark lid bars, green irises, the block highlights. Seen there: reddish-brown pieces at her collar, Masqurin's
+  own hair in the body's neck part, not recoloured (open).
 
 ## Open
 
