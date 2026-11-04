@@ -258,3 +258,60 @@ ORIG(0x0605E5DC) void f_0605E5DC(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_cos ((s32 (*)())0x060057E0)
+void f_0605E8D4(void);
+
+ORIG(0x0605E8D4) void f_0605E8D4(void)
+{
+  s32 c;
+  u8 *p;
+
+  c = s1st_cos(MEMS16(0x06062B10));
+  p = (u8 *)MEM32(0x06062BA8);
+  MEM32(p + 0x10) = MEM32(p + 0x10) + c / 4;
+  MEM32(p + 0x40) = 0x80000000;
+  if (MEM8(0x06062BA0) == 1) {
+    c = s1st_cos((s16)(MEM16(0x06062B10) + 0xc000));
+    p = (u8 *)MEM32(0x06062B9C);
+    MEM32(p + 0x14) = MEM32(0x06062BA4) + c * 8;
+    MEM32(p + 0x44) = 0x80000000;
+    c = s1st_cos((s16)(MEM16(0x06062B10) + 0x4000));
+    MEM32(MEM32(0x06062B9C) + 0x1c) = c / 26 + 0x10000;
+    c = s1st_cos((s16)(MEM16(0x06062B10) + 0x4000));
+    MEM32(MEM32(0x06062B9C) + 0x20) = c / 26 + 0x10000;
+    c = s1st_cos((s16)(MEM16(0x06062B10) + 0x4000));
+    MEM32(MEM32(0x06062B9C) + 0x24) = c / 26 + 0x10000;
+  }
+  MEM16(0x06062B10) = MEM16(0x06062B10) + 0x200;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605F3C8 ((s32 (*)())0x0605F3C8)
+#define f_0605F448 ((s32 (*)())0x0605F448)
+#define f_0605FA8C ((s32 (*)())0x0605FA8C)
+#define f_060603C4 ((s32 (*)())0x060603C4)
+s32 f_0605E9DC(void);
+
+ORIG(0x0605E9DC) s32 f_0605E9DC(void)
+{
+  u8 *p;
+
+  p = (u8 *)MEM32(MEM32(0x00290000));
+  MEM32(0x06062BB8) = (u32)p;
+  if ((MEM8(p) & 2) && !(MEM8(p) & 0x80)) {
+    MEM32(0x06062BB4) = 0x060A000C;
+    MEM16(0x06062BB0) = MEM16(0x060A0008);
+  } else {
+    MEM32(0x06062BB4) = 0x0029210C;
+    MEM16(0x06062BB0) = MEM16(0x00292108);
+  }
+  f_0605F3C8();
+  f_0605F448(0x06061C10);
+  f_0605FA8C((s8)MEMS16(MEM32(MEM32(0x06062BB8) + 12) + 12));
+  f_060603C4();
+  return ((s32 (*)())0x0600DEC0)(1);
+}
+

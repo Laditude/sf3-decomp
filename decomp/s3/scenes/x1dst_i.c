@@ -392,3 +392,350 @@ ORIG(0x0605EE20) int f_0605EE20(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E47C(void);
+
+ORIG(0x0605E47C) void f_0605E47C(void)
+{
+  int iVar1;
+  int a1;
+  
+  a1 = 0x66;
+  iVar1 = x002_flag_test(0x3d4);
+  if (iVar1 != 0) {
+    a1 = 0x67;
+  }
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  s1st_file_load(0x1d8,0x6078000);
+  x022_actor_turn_toward(0x56,7);
+  s1st_load_wait();
+  x033_level_to(0x56,a1,0x9db,0x9a5);
+  x022_actor_turn_to(0x56,0x4000);
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E6D4(void);
+
+ORIG(0x0605E6D4) void f_0605E6D4(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x201);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x27,0x60642c8);
+    x002_flag_set(0x201);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E72C(void);
+
+ORIG(0x0605E72C) void f_0605E72C(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x202);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x28,0x6064268);
+    x002_flag_set(0x202);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E784(void);
+
+ORIG(0x0605E784) void f_0605E784(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x203);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0xa8,0x6064268);
+    x002_flag_set(0x203);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E7E0(void);
+
+ORIG(0x0605E7E0) void f_0605E7E0(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x204);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0xa9,0x60642c8);
+    x002_flag_set(0x204);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E510(void);
+
+ORIG(0x0605E510) void f_0605E510(void)
+{
+  int iVar1;
+  int a1;
+  
+  a1 = 2;
+  iVar1 = x002_flag_test(0x3d4);
+  if (iVar1 != 0) {
+    a1 = 3;
+  }
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  s1st_file_load(0x1d8,0x6078000);
+  x022_actor_turn_toward(0x55,7);
+  s1st_load_wait();
+  x033_set_class(0x55,a1,0x9ae,0x9a5);
+  x022_actor_turn_to(0x55,0);
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E83C(void);
+
+ORIG(0x0605E83C) void f_0605E83C(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x205);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x140,0x60642c8);
+    x002_flag_set(0x205);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E898(void);
+
+ORIG(0x0605E898) void f_0605E898(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x206);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x141,0x6064268);
+    x002_flag_set(0x206);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E8F4(void);
+
+ORIG(0x0605E8F4) void f_0605E8F4(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x207);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x112,0x60642c8);
+    x002_flag_set(0x207);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E950(void);
+
+ORIG(0x0605E950) void f_0605E950(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x208);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0xde,0x60642c8);
+    x002_flag_set(0x208);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E9AC(void);
+
+ORIG(0x0605E9AC) void f_0605E9AC(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x209);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0xdf,0x60642c8);
+    x002_flag_set(0x209);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EA08(void);
+
+ORIG(0x0605EA08) void f_0605EA08(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x20a);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x1ab,0x6064268);
+    x002_flag_set(0x20a);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EA64(void);
+
+ORIG(0x0605EA64) void f_0605EA64(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x20b);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x1aa,0x6064268);
+    x002_flag_set(0x20b);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EAC0(void);
+
+ORIG(0x0605EAC0) void f_0605EAC0(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x20c);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x232,0x60642c8);
+    x002_flag_set(0x20c);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EB1C(void);
+
+ORIG(0x0605EB1C) void f_0605EB1C(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x20d);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x231,0x60642c8);
+    x002_flag_set(0x20d);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EB78(void);
+
+ORIG(0x0605EB78) void f_0605EB78(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x20e);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    ((void (*)(int,int))f_0605E6A4)(0x230,0x60642c8);
+    x002_flag_set(0x20e);
+    x002_cutscene_end();
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605F158 ((s32 (*)())0x0605F158)
+#define f_0605FAE0 ((s32 (*)())0x0605FAE0)
+#define f_0605FB60 ((s32 (*)())0x0605FB60)
+#define f_060601A4 ((s32 (*)())0x060601A4)
+#define f_06061028 ((s32 (*)())0x06061028)
+undefined4 f_0605EFE8(void);
+
+ORIG(0x0605EFE8) undefined4 f_0605EFE8(void)
+{
+  undefined4 uVar1;
+  
+  (*(u32 *volatile *)0x06064888) = (char *)*(*(u32 *volatile *)0x00290000);
+  if (((*(*(s8 *volatile *)0x06064888) & 2) == 0) || ((*(*(s8 *volatile *)0x06064888) & 0x80) != 0)) {
+    (*(volatile u32 *)0x06064884) = 0x29210c;
+    (*(volatile u16 *)0x06064880) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x06064884) = 0x60a000c;
+    (*(volatile u16 *)0x06064880) = (*(volatile u16 *)0x060A0008);
+  }
+  f_0605FAE0();
+  f_0605FB60(0x6063544);
+  f_060601A4((int)(char)*(undefined2 *)(*(int *)((*(char *volatile *)0x06064888) + 0xc) + 0xc));
+  f_06061028();
+  uVar1 = f_0605F158(2,1,2);
+  __asm__ volatile("" : "+r"(uVar1));
+  return uVar1;
+}
+

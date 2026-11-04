@@ -1037,3 +1037,60 @@ ORIG(0x0605E130) int f_0605E130(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_A234 ((s32 (*)())0x0600A234)
+#define s1st_D108 ((s32 (*)())0x0600D108)
+#define s1st_E590 ((s32 (*)())0x0600E590)
+#define f_0606007C ((s32 (*)())0x0606007C)
+#define f_06060BFC ((s32 (*)())0x06060BFC)
+#define f_06060C7C ((s32 (*)())0x06060C7C)
+#define f_060612C0 ((s32 (*)())0x060612C0)
+#define f_06061BDC ((s32 (*)())0x06061BDC)
+void f_0605FE0C(void);
+
+ORIG(0x0605FE0C) void f_0605FE0C(void)
+{
+  (*(u8 *volatile *)0x06065404) = (u8 *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)(char)*(*(u8 *volatile *)0x06065404) & 2U) == 0) || (((int)(char)*(*(u8 *volatile *)0x06065404) & 0x80U) != 0)) {
+    (*(volatile u32 *)0x060647F4) = 0x29210c;
+    (*(volatile u16 *)0x060647F0) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x060647F4) = 0x60a000c;
+    (*(volatile u16 *)0x060647F0) = (*(volatile u16 *)0x060A0008);
+  }
+  f_06060BFC();
+  f_06060C7C(0x6063648);
+  f_060612C0((int)(char)*(undefined2 *)(*(int *)((*(u8 *volatile *)0x06065404) + 0xc) + 0xc));
+  f_06061BDC();
+  *(*(u8 *volatile *)0x06065404) = *(*(u8 *volatile *)0x06065404) & 0xfb;
+  s1st_DEC0(0x100000);
+  *(*(u8 *volatile *)0x06065404) = *(*(u8 *volatile *)0x06065404) & 0xf7;
+  s1st_09D0C(1,3);
+  s1st_DEC0(0x10000);
+  s1st_E590(0x43);
+  s1st_set_sys_byte(1,0x15);
+  s1st_A234(0,0);
+  s1st_D108(1,0xe);
+  f_0606007C(5,0xffffffff,7);
+  (*(volatile u8 *)0x06065400) = 0;
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605FF1C(void);
+
+ORIG(0x0605FF1C) undefined4 f_0605FF1C(void)
+{
+  f_0605FE0C();
+  s1st_task_add(0x6060d08,0x100);
+  s1st_task_add(0x6061c28,0x100);
+  s1st_task_add(0x60600f0,0x100);
+  s1st_task_add(0x60602b4,0);
+  s1st_task_add(0x6061290,0);
+  return 0;
+}
+

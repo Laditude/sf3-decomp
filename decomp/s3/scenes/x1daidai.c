@@ -1240,3 +1240,68 @@ ORIG(0x060637B0) int f_060637B0(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605F7B4
+void f_0605F7B4(void);
+
+ORIG(0x0605F7B4) void f_0605F7B4(void)
+{
+  int iVar1;
+  word *pwVar2;
+  int iVar3;
+  int iVar4;
+  dword dVar5;
+  
+  iVar1 = x006_light_get();
+  iVar3 = 0;
+  iVar4 = 0x26;
+  do {
+    f_0605F5C8(9,5,0xfffffff9,iVar1 + iVar4);
+    iVar4 = iVar4 + 2;
+    iVar3 = iVar3 + 1;
+  } while (iVar3 < 0x20);
+  *(word *)(iVar1 + 0x4e) = 0x3569;
+  *(word *)(iVar1 + 0x50) = 0x2d8d;
+  *(word *)(iVar1 + 0x52) = 0x256b;
+  *(word *)(iVar1 + 0x54) = 0x29af;
+  iVar1 = 0;
+  dVar5 = 0x6067340;
+  iVar4 = 0x6067346;
+  iVar3 = 0;
+  do {
+    f_0605F5C8(9,6,0xfffffff8,dVar5);
+    f_0605F5C8(9,6,0xfffffff8,&(*(volatile u8 *)0x06067342) + iVar3);
+    f_0605F5C8(9,6,0xfffffff8,iVar3 + 0x6067344);
+    f_0605F5C8(9,6,0xfffffff8,iVar4);
+    iVar4 = iVar4 + 8;
+    dVar5 = dVar5 + 8;
+    iVar1 = iVar1 + 1;
+    iVar3 = iVar3 + 8;
+  } while (iVar1 < 0x20);
+  (*(volatile u16 *)0x06067348) = 0x1109;
+  (*(volatile u16 *)0x0606734A) = 0x1109;
+  (*(volatile u16 *)0x0606734C) = 0x1109;
+  (*(volatile u16 *)0x0606734E) = 0x1109;
+  (*(volatile u16 *)0x060673C8) = 0x2df0;
+  (*(volatile u16 *)0x060673CA) = 0x2df0;
+  (*(volatile u16 *)0x060673CC) = 0x2df0;
+  (*(volatile u16 *)0x060673CE) = 0x2df0;
+  (*(volatile u16 *)0x06067430) = 0x25f0;
+  (*(volatile u16 *)0x06067432) = 0x25f0;
+  (*(volatile u16 *)0x06067434) = 0x25f0;
+  (*(volatile u16 *)0x06067436) = 0x25f0;
+  x002_flag_set(0x111);
+  s1st_wait_frames(1);
+  x002_flag_clear(0x111);
+  f_0605FCCC(0xfffffffe,0xfffffffb,0xfffffff6);
+  iVar1 = 0;
+  pwVar2 = (word *)0x6065dd0;
+  do {
+    *pwVar2 = 0x4210;
+    iVar1 = iVar1 + 1;
+    pwVar2 = pwVar2 + 1;
+  } while (iVar1 < 4);
+  return;
+}
+

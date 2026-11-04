@@ -615,3 +615,239 @@ ORIG(0x0605FA4C) undefined1 f_0605FA4C(int param_1)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09A64 ((s32 (*)())0x06009A64)
+#define s1st_09ADC ((s32 (*)())0x06009ADC)
+#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_15620 ((s32 (*)())0x06015620)
+#define s1st_15650 ((s32 (*)())0x06015650)
+#define s1st_1568A ((s32 (*)())0x0601568A)
+#define s1st_170DC ((s32 (*)())0x060170DC)
+#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_sin ((s32 (*)())0x06005804)
+#undef f_0605F260
+int f_0605F260(int param_1);
+void f_0605F2D0(void);
+void f_0605F7A8(void);
+
+ORIG(0x0605F260) int f_0605F260(int param_1)
+{
+  int iVar1;
+  
+  (*(volatile u32 *)0x06064960) = param_1;
+  (*(volatile u8 *)0x06063734) = 0;
+  (*(volatile u16 *)0x06063744) = 1;
+  (*(volatile u16 *)0x06063746) = 0;
+  (*(volatile u16 *)0x06063748) = 0;
+  (*(volatile u16 *)0x0606374A) = 0;
+  (*(volatile u32 *)0x06063738) = 0;
+  (*(volatile u32 *)0x0606373C) = 0;
+  (*(volatile u32 *)0x06063740) = 0;
+  iVar1 = x022_actor_get(param_1);
+  (*(volatile u32 *)0x060648C4) = *(undefined4 *)(iVar1 + 0x10);
+  iVar1 = s1st_task_add(0x605f2d0,0x100);
+  return iVar1;
+}
+
+ORIG(0x0605F2D0) void f_0605F2D0(void)
+{
+  word wVar1;
+  short sVar2;
+  int iVar3;
+  short sVar4;
+  
+  iVar3 = x022_actor_get((*(volatile u32 *)0x06064960));
+  (*(volatile u32 *)0x060648C0) = *(int *)(iVar3 + 0xc);
+  iVar3 = x022_actor_get((*(volatile u32 *)0x06064960));
+  (*(volatile u32 *)0x060648C4) = *(int *)(iVar3 + 0x10);
+  iVar3 = x022_actor_get((*(volatile u32 *)0x06064960));
+  (*(volatile u32 *)0x060648C8) = *(int *)(iVar3 + 0x14);
+  (*(volatile u16 *)0x060648B8) = 0;
+  (*(volatile u16 *)0x060648B4) = 0;
+  if ((*(volatile u32 *)0x06063738) < (int)0x10000) {
+    (*(volatile u32 *)0x06063738) = (*(volatile u32 *)0x06063738) + 0x51e;
+    (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + 0x51e;
+    (*(volatile u32 *)0x06063740) = (*(volatile u32 *)0x06063740) + 0x51e;
+  }
+  if (((*(volatile u16 *)0x0606374A) == 1) && ((*(volatile u32 *)0x06063738) < (int)0x20000)) {
+    (*(volatile u32 *)0x06063738) = (*(volatile u32 *)0x06063738) + 0x51e;
+    (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + 0x51e;
+    (*(volatile u32 *)0x06063740) = (*(volatile u32 *)0x06063740) + 0x51e;
+  }
+  if ((*(volatile u16 *)0x0606374C) == 1) {
+    if ((*(volatile u32 *)0x06063738) < (int)0x28000) {
+      (*(volatile u32 *)0x06063738) = (*(volatile u32 *)0x06063738) + 0x51e;
+      (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + 0x51e;
+      (*(volatile u32 *)0x06063740) = (*(volatile u32 *)0x06063740) + 0x51e;
+    }
+  }
+  if ((*(volatile u8 *)0x06063734) == '\x01') {
+    if (0 < (*(volatile u32 *)0x0606373C)) {
+      (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + -0x28f;
+    }
+  }
+  if (((*(volatile u16 *)0x0606374A) == 1) && ((*(volatile u16 *)0x0606374C) == 0)) {
+    sVar4 = 0x40;
+  }
+  else {
+    sVar4 = 0x18;
+    if ((*(volatile u16 *)0x0606374C) == 1) {
+      sVar4 = 0x56;
+    }
+  }
+  sVar2 = (*(volatile u16 *)0x06063748);
+  if ((*(volatile u16 *)0x06063746) < sVar4) {
+    sVar2 = (*(volatile u16 *)0x06063748) + 1;
+    if ((short)((*(volatile u16 *)0x06063748) + 1) == 2) {
+      (*(volatile u16 *)0x06063746) = (*(volatile u16 *)0x06063746) + 1;
+      sVar2 = (*(volatile u16 *)0x06063748) + 2;
+    }
+  }
+  (*(volatile u16 *)0x06063748) = sVar2;
+  if ((*(volatile u16 *)0x0606374C) == 0) {
+    wVar1 = 0x666;
+  }
+  else {
+    wVar1 = 0x9f4;
+  }
+  (*(volatile u16 *)0x060648B6) = (*(volatile u16 *)0x060648B6) + wVar1;
+  (*(volatile u16 *)0x06063746) = (*(volatile u16 *)0x06063746) + (*(volatile u16 *)0x06063744);
+  if (0x18 < (*(volatile u16 *)0x06063746)) {
+    (*(volatile u16 *)0x06063744) = -1;
+  }
+  if ((*(volatile u16 *)0x06063746) < 0x12) {
+    (*(volatile u16 *)0x06063744) = 1;
+  }
+  s1st_15620();
+  s1st_1568A(0);
+  s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile u16 *)0x06023A1C));
+  s1st_slTranslate((*(volatile u32 *)0x060648C0),(*(volatile u32 *)0x060648C4),(*(volatile u32 *)0x060648C8));
+  s1st_09A64((int)(*(volatile u16 *)0x060648B4));
+  s1st_09ADC((int)(*(volatile u16 *)0x060648B6));
+  s1st_09B54((int)(*(volatile u16 *)0x060648B8));
+  iVar3 = 0;
+  do {
+    s1st_15620();
+    {
+      register s32 r4 __asm__("r4");
+      s32 n = iVar3 * 0x140000;
+      r4 = (s32)(((longlong)n * (s32)0xB60B60B7) >> 32) + n;
+      __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
+      s1st_09ADC((int)(short)(r4 + (n < 0)));
+    }
+    s1st_slTranslate((int)(*(volatile u16 *)0x06063746) << 0x10,0,0);
+    (void)(*(volatile u8 *)0x06063734);
+    s1st_slScale((*(volatile u32 *)0x06063738),(*(volatile u32 *)0x0606373C),(*(volatile u32 *)0x06063740));
+    s1st_170DC(0x6063720);
+    s1st_15650();
+    iVar3 = (int)(short)((short)iVar3 + 1);
+  } while (iVar3 < 0x12);
+  s1st_15650();
+  return;
+}
+
+ORIG(0x0605F7A8) void f_0605F7A8(void)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  int iVar5;
+  
+  iVar2 = (*(volatile u32 *)0x0606393C);
+  if ((*(volatile u8 *)0x06063940) == '\0') {
+    (*(volatile u8 *)0x06063940) = '\x01';
+    iVar1 = s1st_sin((int)(*(volatile s16 *)0x060648B0));
+    iVar1 = s1st_slMulFX(iVar1,iVar2);
+    iVar2 = x022_actor_get(0x44);
+    iVar4 = *(int *)(iVar2 + 0x14);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    iVar5 = *(int *)(iVar3 + 0x10);
+    iVar3 = s1st_cos((int)(*(volatile s16 *)0x060648B0));
+    iVar2 = s1st_slMulFX(iVar3,iVar2);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = x005_obj_create(0x1192,iVar2 + *(int *)(iVar3 + 0xc),iVar5,iVar1 + iVar4);
+    if (iVar2 != 0) {
+      *(undefined1 *)(iVar2 + 0x5d) = 0;
+      *(undefined1 *)(iVar2 + 0x61) = 0;
+      *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 2;
+      *(byte *)(iVar2 + 0x5c) = *(byte *)(iVar2 + 0x5c) | 0x40;
+      *(undefined2 *)(iVar2 + 0x68) = 0xffff;
+      x005_obj_set_script(iVar2,0x6063944);
+    }
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    (*(volatile s16 *)0x060648B0) = (*(volatile s16 *)0x060648B0) + 0x4000;
+    iVar1 = s1st_sin((int)(*(volatile s16 *)0x060648B0));
+    iVar1 = s1st_slMulFX(iVar1,iVar2);
+    iVar2 = x022_actor_get(0x44);
+    iVar4 = *(int *)(iVar2 + 0x14);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    iVar5 = *(int *)(iVar3 + 0x10);
+    iVar3 = s1st_cos((int)(*(volatile s16 *)0x060648B0));
+    iVar2 = s1st_slMulFX(iVar3,iVar2);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = x005_obj_create(0x1192,iVar2 + *(int *)(iVar3 + 0xc),iVar5,iVar1 + iVar4);
+    if (iVar2 != 0) {
+      *(undefined1 *)(iVar2 + 0x5d) = 0;
+      *(undefined1 *)(iVar2 + 0x61) = 0;
+      *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 2;
+      *(byte *)(iVar2 + 0x5c) = *(byte *)(iVar2 + 0x5c) | 0x40;
+      *(undefined2 *)(iVar2 + 0x68) = 0xffff;
+      x005_obj_set_script(iVar2,0x6063944);
+    }
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    (*(volatile s16 *)0x060648B0) = (*(volatile s16 *)0x060648B0) + 0x4000;
+    iVar1 = s1st_sin((int)(*(volatile s16 *)0x060648B0));
+    iVar1 = s1st_slMulFX(iVar1,iVar2);
+    iVar2 = x022_actor_get(0x44);
+    iVar4 = *(int *)(iVar2 + 0x14);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    iVar5 = *(int *)(iVar3 + 0x10);
+    iVar3 = s1st_cos((int)(*(volatile s16 *)0x060648B0));
+    iVar2 = s1st_slMulFX(iVar3,iVar2);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = x005_obj_create(0x1192,iVar2 + *(int *)(iVar3 + 0xc),iVar5,iVar1 + iVar4);
+    if (iVar2 != 0) {
+      *(undefined1 *)(iVar2 + 0x5d) = 0;
+      *(undefined1 *)(iVar2 + 0x61) = 0;
+      *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 2;
+      *(byte *)(iVar2 + 0x5c) = *(byte *)(iVar2 + 0x5c) | 0x40;
+      *(undefined2 *)(iVar2 + 0x68) = 0xffff;
+      x005_obj_set_script(iVar2,0x6063944);
+    }
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    (*(volatile s16 *)0x060648B0) = (*(volatile s16 *)0x060648B0) + 0x4000;
+    iVar1 = s1st_sin((int)(*(volatile s16 *)0x060648B0));
+    iVar1 = s1st_slMulFX(iVar1,iVar2);
+    iVar2 = x022_actor_get(0x44);
+    iVar4 = *(int *)(iVar2 + 0x14);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = (*(volatile u32 *)0x0606393C);
+    iVar5 = *(int *)(iVar3 + 0x10);
+    iVar3 = s1st_cos((int)(*(volatile s16 *)0x060648B0));
+    iVar2 = s1st_slMulFX(iVar3,iVar2);
+    iVar3 = x022_actor_get(0x44);
+    iVar2 = x005_obj_create(0x1192,iVar2 + *(int *)(iVar3 + 0xc),iVar5,iVar1 + iVar4);
+    if (iVar2 != 0) {
+      *(undefined1 *)(iVar2 + 0x5d) = 0;
+      *(undefined1 *)(iVar2 + 0x61) = 0;
+      *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 2;
+      *(byte *)(iVar2 + 0x5c) = *(byte *)(iVar2 + 0x5c) | 0x40;
+      *(undefined2 *)(iVar2 + 0x68) = 0xffff;
+      x005_obj_set_script(iVar2,0x6063944);
+    }
+    (*(volatile s16 *)0x060648B0) = (*(volatile s16 *)0x060648B0) + 0x4600;
+  }
+  else {
+    (*(volatile u8 *)0x06063940) = (*(volatile u8 *)0x06063940) + '\x01';
+    if ('\x02' < (*(volatile u8 *)0x06063940)) {
+      (*(volatile u8 *)0x06063940) = '\0';
+    }
+  }
+  return;
+}
+

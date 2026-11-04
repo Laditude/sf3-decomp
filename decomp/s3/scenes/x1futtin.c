@@ -1161,3 +1161,113 @@ ORIG(0x0605E898) undefined4 f_0605E898(void)
   return uVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x006_texanim_set_frame ((s32 (*)())0x06043DF0)
+#define f_06060B98 ((s32 (*)())0x06060B98)
+#define f_06060C18 ((s32 (*)())0x06060C18)
+#define f_06060F2C ((s32 (*)())0x06060F2C)
+#define f_0606125C ((s32 (*)())0x0606125C)
+#define f_06061F68 ((s32 (*)())0x06061F68)
+int f_0605E710(void);
+int f_0605E78C(void);
+void f_0605FEE4(void);
+
+ORIG(0x0605E710) int f_0605E710(void)
+{
+  int iVar1;
+  
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  s1st_file_load(0x1d8,0x6078000);
+  x022_actor_turn_toward(0x48,7);
+  s1st_load_wait();
+  x033_level_to(0x48,0x68,0x9f4,0x9be);
+  x022_actor_turn_to(0x48,-0x4000);
+  iVar1 = x002_cutscene_end();
+  return iVar1;
+}
+
+ORIG(0x0605E78C) int f_0605E78C(void)
+{
+  int iVar1;
+  
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  s1st_file_load(0x1d8,0x6078000);
+  x022_actor_turn_toward(0x47,7);
+  s1st_load_wait();
+  x033_set_class(0x47,4,0x9c7,0x9be);
+  x022_actor_turn_to(0x47,-0x8000);
+  iVar1 = x002_cutscene_end();
+  return iVar1;
+}
+
+ORIG(0x0605FEE4) void f_0605FEE4(void)
+{
+  uint uVar1;
+  short *psVar2;
+  int iVar3;
+  int iVar4;
+  short sVar5;
+  
+  (*(u8 *volatile *)0x06065100) = (u8 *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)*(*(u8 *volatile *)0x06065100) & 2U) == 0) || (((int)*(*(u8 *volatile *)0x06065100) & 0x80U) != 0)) {
+    (*(volatile u32 *)0x06064E50) = 0x29210c;
+    (*(volatile u16 *)0x06064D40) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x06064E50) = 0x60a000c;
+    (*(volatile u16 *)0x06064D40) = (*(volatile u16 *)0x060A0008);
+  }
+  iVar3 = 0;
+  f_06060B98();
+  f_06060C18(0x60648f0);
+  f_0606125C((int)(char)*(undefined2 *)(*(int *)((*(u8 *volatile *)0x06065100) + 0xc) + 0xc));
+  f_06061F68();
+  do {
+    psVar2 = (short *)(iVar3 * 2 + 0x606480c);
+    x006_texanim_set_frame((int)*psVar2,8);
+    x006_texanim_pause((int)*psVar2,1);
+    iVar3 = iVar3 + 1;
+  } while (iVar3 < 6);
+  iVar3 = f_06060F2C(0x10b);
+  *(undefined1 *)(iVar3 + 0x5c) = 0;
+  uVar1 = x002_force_nibble_get(0xbc);
+  if ((uVar1 & 7) == 3) {
+    s1st_task_add(0x60600e0,0x100);
+    s1st_task_add(0x6060240,0);
+  }
+  else {
+    iVar3 = f_06060F2C(0x10b);
+    *(undefined1 *)(iVar3 + 0x5c) = 3;
+    x002_flag_set(0x280);
+    iVar3 = x002_flag_test(0xc1a);
+    iVar4 = 0;
+    if (iVar3 == 0) {
+      sVar5 = 0;
+      do {
+        psVar2 = (short *)(iVar4 * 2 + 0x60647f4);
+        iVar3 = f_06060F2C((int)*psVar2);
+        *(short *)(iVar3 + 0x66) = sVar5;
+        f_06060FC4((int)*psVar2,0x606462c);
+        iVar4 = iVar4 + 1;
+        sVar5 = sVar5 + 0x10;
+      } while (iVar4 < 6);
+      iVar3 = 0;
+      sVar5 = 0;
+      do {
+        psVar2 = (short *)(iVar3 * 2 + 0x6064800);
+        iVar4 = f_06060F2C((int)*psVar2);
+        *(short *)(iVar4 + 0x66) = sVar5;
+        f_06060FC4((int)*psVar2,0x60646f0);
+        iVar3 = iVar3 + 1;
+        sVar5 = sVar5 + 0x10;
+      } while (iVar3 < 6);
+      (*(volatile u16 *)0x06064D42) = 0;
+      s1st_task_add(0x605fe74,0x100);
+    }
+  }
+  return;
+}
+

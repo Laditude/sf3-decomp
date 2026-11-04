@@ -15,7 +15,7 @@ Build options (decomp/include/options.h): --profile FILE (decomp/profiles/<name>
 (repeatable or comma-separated) compile with -DOPT_<NAME>=1; a name options.h doesn't define is refused. With none
 on, the build is the Reference one (30 Oct 2026).
 """
-import os, re, sys, struct, argparse, subprocess, tempfile
+import os, re, sys, struct, shutil, argparse, subprocess, tempfile, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
@@ -138,8 +138,17 @@ def options(profile=None, names=()):
 def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=()):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
     which sit at other addresses in each file); includes: more header folders"""
-    data = bytearray(open(original, 'rb').read())
+    # the object, script and section files go to a temporary folder, removed afterwards (until 4 Nov 2026 every
+    # build left its folder in %TEMP%: about 7,300 of them filled drive C:)
     work = tempfile.mkdtemp(prefix='hybrid_')
+    try:
+        _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes):
+    data = bytearray(open(original, 'rb').read())
     obj = os.path.join(work, 'c.o')
     run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'), *[x for d in includes for x in ('-I', d)],
          '-c', c_file, '-o', obj])
@@ -170,13 +179,32 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms
     lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
     elf = os.path.join(work, 'c.elf')
-    run([tool('ld'), '-EB', '-T', ld, '-o', elf, obj])
+    run([tool('ld'), '-EB', '-q', '-T', ld, '-o', elf, obj])       # -q: relocations kept, for the rewrite below
+    # an overflowed function's address taken in C (a task, a callback, a table) would be its overflow address, where
+    # the original has its slot (which now jumps there): code that compares such pointers (a task list searched by
+    # function) would miss. So every 32-bit relocation naming the function is pointed at its slot (calls then pass
+    # through the slot's jump). 4 Nov 2026: X1BTL303 0x06060074 registered task 0x06060154 as 0x025C0000.
+    fix = collections.defaultdict(list)                  # section -> [(offset, slot)]
+    if ovl:
+        at_ovl = {v: k for k, v in ovl.items()}
+        names = {}
+        for m in re.finditer(r'^([0-9a-f]{8})\s.{6}F\s+\S+\s+[0-9a-f]+\s+(\S+)$', run([tool('objdump'), '-t', elf]), re.M):
+            if int(m.group(1), 16) in at_ovl: names[m.group(2)] = at_ovl[int(m.group(1), 16)]
+        sec = None
+        for ln in run([tool('objdump'), '-r', elf]).splitlines():
+            m = re.match(r'RELOCATION RECORDS FOR \[(.+)\]:', ln)
+            if m: sec = m.group(1); continue
+            m = re.match(r'([0-9a-f]{8})\s+R_SH_DIR32\s+(\S+)$', ln)
+            if m and m.group(2) in names: fix[sec].append((int(m.group(1), 16), names[m.group(2)]))
     lines, blob = [], bytearray(nxt - lo_)
     for n, sz in orig:
         a = int(n.split('.')[2], 16); room = sl[a] - a
         b = os.path.join(work, n.strip('.') + '.bin')
         run([tool('objcopy'), '-O', 'binary', '-j', n, elf, b])
-        code = open(b, 'rb').read()
+        code = bytearray(open(b, 'rb').read())
+        for off, slot in fix.get(n, ()):
+            if struct.unpack_from('>I', code, off)[0] == ovl[slot]: struct.pack_into('>I', code, off, slot)
+        code = bytes(code)
         o, put, note = a - base, code, ''
         if a in ovl:
             blob[ovl[a] - lo_:ovl[a] - lo_ + len(code)] = code

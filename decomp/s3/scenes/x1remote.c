@@ -444,3 +444,145 @@ ORIG(0x0605F0E4) void f_0605F0E4(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_05544 ((s32 (*)())0x06005544)
+#define s1st_09A64 ((s32 (*)())0x06009A64)
+#define s1st_09ADC ((s32 (*)())0x06009ADC)
+#define s1st_15650 ((s32 (*)())0x06015650)
+#define s1st_15676 ((s32 (*)())0x06015676)
+#define s1st_C9F4 ((s32 (*)())0x0600C9F4)
+void f_0605E4C8(void);
+
+ORIG(0x0605E4C8) void f_0605E4C8(void)
+{
+  int quad[8];
+  int pt[3];
+  int *wp;
+  int *p;
+  int i;
+  int j;
+  int k;
+  int off;
+  int ret;
+  char *q;
+  int iVar1;
+  uint uVar2;
+  int iVar3;
+  word wVar4;
+  char *pcVar5;
+  int *piVar6;
+  int iVar7;
+  int iVar8;
+  
+  if ((*(volatile u8 *)0x060647F8) != -1) {
+    i = 0;
+    piVar6 = (int *)0x6063f30;
+    do {
+      if ((*(char *)(piVar6 + 6) == -1) && (iVar7 = s1st_rand_n(100), iVar7 < (*(volatile u8 *)0x060647F0) + 1)) {
+        *piVar6 = (*(volatile u32 *)0x060647F4) << 0x10;
+        piVar6[1] = (*(volatile u32 *)0x06064800) * -0x10000;
+        piVar6[2] = (*(volatile u32 *)0x060647FC) << 0x10;
+        uVar2 = s1st_rand16();
+        piVar6[3] = (10 - (uVar2 + ((int)uVar2 / 0x14 + ((int)uVar2 >> 0x1f) +
+                                   (uint)((uVar2 & 0x80000000) != 0)) * -0x14)) * 0x10000;
+        uVar2 = s1st_rand16();
+        piVar6[4] = (uVar2 + ((int)uVar2 / 5 + ((int)uVar2 >> 0x1f) +
+                             (uint)((uVar2 & 0x80000000) != 0)) * -5 + 10) * -0x10000;
+        uVar2 = s1st_rand16();
+        piVar6[5] = (10 - (uVar2 + ((int)uVar2 / 0x14 + ((int)uVar2 >> 0x1f) +
+                                   (uint)((uVar2 & 0x80000000) != 0)) * -0x14)) * 0x10000;
+        uVar2 = s1st_rand16();
+        *(char *)(piVar6 + 6) =
+             (char)uVar2 +
+             ((char)((int)uVar2 / 0x3c) + (char)((int)uVar2 >> 0x1f) + ((uVar2 & 0x80000000) != 0))
+             * -0x3c + '\x1e';
+        uVar2 = s1st_rand16();
+        uVar2 = uVar2 + ((int)uVar2 / 5 + ((int)uVar2 >> 0x1f) + (uint)((uVar2 & 0x80000000) != 0)) * -5;
+        if (uVar2 <= 4) {
+          wVar4 = 0xd7b3;
+          if (uVar2 == 0) wVar4 = 0xd314;
+          __asm__ volatile("");
+          if (uVar2 == 1) wVar4 = 0xfa92;
+          __asm__ volatile("");
+          if (uVar2 == 2) wVar4 = 0xfff4;
+          __asm__ volatile("");
+          if (uVar2 == 3) wVar4 = 0xd2b5;
+          *(word *)((int)piVar6 + 0x1a) = wVar4;
+        }
+        if ('\0' < (*(volatile u8 *)0x060647F0)) {
+          (*(volatile u8 *)0x060647F0) = (*(volatile u8 *)0x060647F0) + -1;
+        }
+        if ((*(volatile u8 *)0x060647F0) < '\0') {
+          (*(volatile u8 *)0x060647F0) = '\0';
+        }
+      }
+      piVar6 = piVar6 + 7;
+      i = i + 1;
+    } while (i < 0x50);
+  }
+  i = 0;
+  j = 0;
+  do {
+    p = (int *)(0x6063f30 + j);
+    if (-1 < *(char *)(0x6063f48 + j)) {
+      p[0] = p[0] + p[3];
+      p[1] = p[1] + p[4];
+      p[2] = p[2] + p[5];
+      p[4] = p[4] + 0x10000;
+      s1st_15676();
+      s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile s16 *)0x06023A1C));
+      k = 0;
+      off = 0;
+      wp = quad;
+      do {
+        k = k + 1;
+        s1st_15676();
+        s1st_slTranslate(p[0],p[1],p[2]);
+        iVar3 = s1st_rand16();
+        s1st_09A64((int)(short)iVar3);
+        iVar3 = s1st_rand16();
+        s1st_09ADC((int)(short)iVar3);
+        s1st_slCalcPoint(*(int *)(off + 0x6064810),0,*(int *)(off + 0x6064814),(int)pt);
+        off = off + 8;
+        s1st_15650();
+        ret = s1st_C9F4((int)pt,(int)wp);
+        wp = wp + 2;
+      } while (k < 4);
+      s1st_15650();
+      (*(volatile u16 *)0x06062E00) = (u16)quad[0];
+      (*(volatile u16 *)0x06062E02) = (u16)quad[1];
+      (*(volatile u16 *)0x06062E04) = (u16)quad[2];
+      (*(volatile u16 *)0x06062E06) = (u16)quad[3];
+      (*(volatile u16 *)0x06062E08) = (u16)quad[4];
+      (*(volatile u16 *)0x06062E0A) = (u16)quad[5];
+      (*(volatile u16 *)0x06062E0C) = (u16)quad[6];
+      (*(volatile u16 *)0x06062E0E) = (u16)quad[7];
+      (*(volatile u16 *)0x06062DFA) = *(u16 *)((int)p + 0x1a);
+      s1st_05544(0x6062df4,ret + 0x800000);
+      if ((*(volatile u8 *)0x060647F8) == -1) {
+        (*(volatile u8 *)0x060647F8) = -2;
+      }
+      if ((int)(*(volatile u32 *)0x06064800) * -0x10000 < p[1]) {
+        *(char *)((int)p + 0x18) = 0xff;
+      }
+      q = (char *)((int)p + 0x18);
+      if (-1 < *q) {
+        *q = *q + -1;
+      }
+      if (((*(volatile u8 *)0x060647F8) == -2) && (*q == -1)) {
+        (*(volatile u8 *)0x060647F8) = -1;
+      }
+    }
+    j = j + 0x1c;
+    i = i + 1;
+  } while (i < 0x50);
+  if ((*(volatile u8 *)0x060647F8) == -1) {
+    s1st_task_remove(0x605e4c8);
+  }
+  if ((*(volatile u8 *)0x060647F8) == -2) {
+    (*(volatile u8 *)0x060647F8) = -1;
+  }
+  return;
+}
+

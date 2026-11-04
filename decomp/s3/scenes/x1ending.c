@@ -406,3 +406,29 @@ ORIG(0x0605F280) undefined4 f_0605F280(void)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605EE34
+dword f_0605EE34(int param_1);
+
+ORIG(0x0605EE34) dword f_0605EE34(int param_1)
+{
+  s32 r;
+  u8 c0;
+  
+  (*(volatile u8 *)0x06062EC0) = (*(volatile u8 *)0x0605EE30);
+  (*(volatile u8 *)0x06062EC1) = (*(volatile u8 *)0x0605EE31);
+  (*(volatile u8 *)0x06062EC2) = (*(volatile u8 *)0x0605EE32);
+  (*(volatile u8 *)0x06062EC3) = (*(volatile u8 *)0x0605EE33);
+  c0 = (*(volatile u8 *)0x0605EE30);
+  r = param_1 - (param_1 / 1000) * 1000;
+  (*(volatile u8 *)0x06062EC0) = c0 + r / 100;
+  r = param_1 - (param_1 / 100) * 100;
+  (*(volatile u8 *)0x06062EC1) = (*(volatile u8 *)0x06062EC1) + r / 10;
+  (*(volatile u8 *)0x06062EC2) = (*(volatile u8 *)0x06062EC2) + (param_1 - (param_1 / 10) * 10);
+  if (((*(volatile s8 *)0x06062EC0) == '0') && ((*(volatile u8 *)0x06062EC0) = ' ', (*(volatile s8 *)0x06062EC1) == '0')) {
+    (*(volatile u8 *)0x06062EC1) = ' ';
+  }
+  return 0x6062ec0;
+}
+

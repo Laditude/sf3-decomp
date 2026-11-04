@@ -174,3 +174,56 @@ ORIG(0x06060D94) void f_06060D94(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x006_set_hooks ((s32 (*)())0x06043D24)
+#define f_0605EB90 ((s32 (*)())0x0605EB90)
+#define f_0605EC10 ((s32 (*)())0x0605EC10)
+#define f_0605F158 ((s32 (*)())0x0605F158)
+#define f_0605F254 ((s32 (*)())0x0605F254)
+#define f_0605F7F4 ((s32 (*)())0x0605F7F4)
+undefined4 f_0605E178(void);
+undefined4 f_0605E22C(void);
+
+ORIG(0x0605E178) undefined4 f_0605E178(void)
+{
+  undefined4 uVar1;
+  
+  (*(u8 *volatile *)0x06062358) = (u8 *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)*(*(u8 *volatile *)0x06062358) & 2U) == 0) || (((int)*(*(u8 *volatile *)0x06062358) & 0x80U) != 0)) {
+    (*(volatile u32 *)0x06062354) = 0x29210c;
+    (*(volatile u16 *)0x06062350) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x06062354) = 0x60a000c;
+    (*(volatile u16 *)0x06062350) = (*(volatile u16 *)0x060A0008);
+  }
+  f_0605EB90();
+  f_0605EC10(0x6061028);
+  f_0605F254((int)(char)*(undefined2 *)(*(int *)((*(u8 *volatile *)0x06062358) + 0xc) + 0xc));
+  f_0605F158(0x189,0x20000);
+  x006_set_hooks(0x6061050);
+  uVar1 = f_0605F7F4();
+  return uVar1;
+}
+
+ORIG(0x0605E22C) undefined4 f_0605E22C(void)
+{
+  f_0605E178();
+  s1st_task_add(0x605ec9c,0x100);
+  s1st_task_add(0x605f840,0x100);
+  s1st_task_add(0x605f224,10);
+  f_06060D94();
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605F1C4 ((s32 (*)())0x0605F1C4)
+void f_0605E160(void);
+
+ORIG(0x0605E160) void f_0605E160(void)
+{
+  f_0605F1C4(0x8000);
+}
+

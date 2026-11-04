@@ -408,3 +408,73 @@ ORIG(0x0605E79C) int f_0605E79C(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E918(int param_1);
+
+ORIG(0x0605E918) void f_0605E918(int param_1)
+{
+  f_0605E7E4(param_1,0);
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E92C(int param_1);
+
+ORIG(0x0605E92C) void f_0605E92C(int param_1)
+{
+  f_0605E7E4(param_1,1);
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E940(int param_1);
+
+ORIG(0x0605E940) void f_0605E940(int param_1)
+{
+  f_0605E7E4(param_1,2);
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605EBC4 ((s32 (*)())0x0605EBC4)
+#define f_0605F54C ((s32 (*)())0x0605F54C)
+#define f_0605F5CC ((s32 (*)())0x0605F5CC)
+#define f_0605FC10 ((s32 (*)())0x0605FC10)
+#define f_060601B0 ((s32 (*)())0x060601B0)
+void f_0605EA14(void);
+
+__attribute__((optimize("no-optimize-sibling-calls")))
+void f_0605EA14(void);
+ORIG(0x0605EA14) void f_0605EA14(void)
+{
+  char *p;
+  int iVar1;
+  
+  p = (char *)*(*(u32 *volatile *)0x00290000);
+  (*(char *volatile *)0x060632C8) = p;
+  if ((((int)*p & 2U) == 0) || (((int)*p & 0x80U) != 0)) {
+    (*(volatile u32 *)0x060632C4) = 0x29210c;
+    (*(volatile u16 *)0x060632C0) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x060632C4) = 0x60a000c;
+    (*(volatile u16 *)0x060632C0) = (*(volatile u16 *)0x060A0008);
+  }
+  f_0605F54C();
+  f_0605F5CC(0x6062018);
+  f_0605FC10((int)(char)*(volatile u16 *)(*(int *)((*(char *volatile *)0x060632C8) + 0xc) + 0xc));
+  f_060601B0();
+  iVar1 = f_0605F8E0(0x15c);
+  *(volatile u32 *)(iVar1 + 0x70) = 0x605e92c;
+  iVar1 = f_0605F8E0(0x15e);
+  *(volatile u32 *)(iVar1 + 0x70) = 0x605e940;
+  iVar1 = f_0605F8E0(0x160);
+  *(volatile u32 *)(iVar1 + 0x70) = 0x605e918;
+  f_0605EBC4(2,2,2);
+  return;
+}
+

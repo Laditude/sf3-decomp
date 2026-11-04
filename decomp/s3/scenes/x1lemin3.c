@@ -108,3 +108,54 @@ ORIG(0x0605FBFC) undefined4 f_0605FBFC(void)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605FFB8(char param_1);
+
+ORIG(0x0605FFB8) void f_0605FFB8(char param_1)
+{
+  int iVar1;
+  int iVar3;
+  int lo;
+  int hi;
+
+  iVar3 = 0;
+  do {
+    iVar1 = x022_actor_get(*(int *)(iVar3 * 4 + 0x6063af8));
+    *(undefined1 *)(iVar1 + 0x5c) = 0;
+    iVar3 = (int)(short)((short)iVar3 + 1);
+  } while (iVar3 < 0x18);
+  if (0xd < (int)param_1 - 1U) return;
+  switch(param_1) {
+  case 1:
+    iVar3 = x022_actor_get(*(int *)0x6063af8);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    break;
+  case 6: lo = 1; hi = 6; goto range;
+  case 7: lo = 7; hi = 11; goto range;
+  case 8: lo = 12; hi = 13; goto range;
+  case 9: lo = 14; hi = 15; goto range;
+  case 10: lo = 16; hi = 17; goto range;
+  case 11: lo = 18; hi = 19; goto range;
+  case 12: lo = 20; hi = 21; goto range;
+  case 13:
+    iVar3 = x022_actor_get(*(int *)0x6063b50);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    break;
+  case 14:
+    iVar3 = x022_actor_get(*(int *)0x6063b54);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    break;
+  default:
+    break;
+  }
+  return;
+range:
+  iVar3 = lo;
+  do {
+    iVar1 = x022_actor_get(*(int *)(iVar3 * 4 + 0x6063af8));
+    *(undefined1 *)(iVar1 + 0x5c) = 1;
+    iVar3 = (int)(short)((short)iVar3 + 1);
+  } while (iVar3 <= hi);
+}
+

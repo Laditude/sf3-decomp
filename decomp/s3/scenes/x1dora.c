@@ -1310,3 +1310,63 @@ ORIG(0x060609D4) uint f_060609D4(void)
   return uVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_sin ((s32 (*)())0x06005804)
+void f_0605FB24(int param_1);
+
+ORIG(0x0605FB24) void f_0605FB24(int param_1)
+{
+  int iVar1;
+  int iVar2;
+  int iVar5;
+  short *psVar4;
+  
+  psVar4 = (short *)(param_1 + 0x68);
+  iVar2 = *(int *)(param_1 + 0x1c);
+  iVar1 = s1st_sin((int)*psVar4);
+  iVar1 = s1st_slMulFX(iVar1,0x10000 - iVar2);
+  *(int *)(param_1 + 0xc) = *(int *)(param_1 + 0xc) + iVar1 * 3;
+  iVar2 = *(int *)(param_1 + 0x1c);
+  iVar1 = s1st_cos((int)*psVar4);
+  iVar1 = s1st_slMulFX(iVar1,0x10000 - iVar2);
+  *(int *)(param_1 + 0x10) = *(int *)(param_1 + 0x10) + iVar1 * 5;
+  *(int *)(param_1 + 0x1c) = *(int *)(param_1 + 0x1c) + -0x80;
+  *(int *)(param_1 + 0x20) = *(int *)(param_1 + 0x20) + -0x80;
+  *(int *)(param_1 + 0x24) = *(int *)(param_1 + 0x24) + -0x80;
+  iVar5 = s1st_rand16();
+  *psVar4 = *psVar4 + iVar5 % 0x4000;
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605FBD4
+void f_0605FBD4(void);
+
+ORIG(0x0605FBD4) void f_0605FBD4(void)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  uint uVar4;
+  
+  uVar4 = 0;
+  do {
+    iVar1 = s1st_cos((int)(*(volatile s16 *)0x0606425E));
+    iVar2 = (*(volatile u32 *)0x06065734);
+    iVar3 = (int)uVar4 / 0x28 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0) + 4;
+    *(dword *)((*(volatile u32 *)0x06065734) + 0x2c) = 0xffff6000;
+    *(int *)(iVar2 + 0x28) = iVar1 * iVar3;
+    iVar2 = s1st_sin((int)(*(volatile s16 *)0x0606425E));
+    *(int *)((*(volatile u32 *)0x06065734) + 0x30) = -iVar2 * iVar3;
+    (*(volatile s16 *)0x0606425E) = (*(volatile s16 *)0x0606425E) + 0x200;
+    s1st_wait_frames(1);
+    if (uVar4 == 0x96) {
+      s1st_sound_cmd(0x253);
+    }
+    uVar4 = uVar4 + 1;
+  } while ((int)uVar4 < 0x168);
+  return;
+}
+

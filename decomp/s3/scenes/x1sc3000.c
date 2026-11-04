@@ -185,3 +185,37 @@ LAB_0605e4b2:
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E220(void);
+
+ORIG(0x0605E220) void f_0605E220(void)
+{
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x002_flag_set(0xceb);
+  x022_actor_turn_toward(0x40,7);
+  s1st_file_load(0x1d8,0x6078000);
+  s1st_load_wait();
+  x033_set_class(0x40,9,0x99a,0x991);
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E298(void);
+
+ORIG(0x0605E298) void f_0605E298(void)
+{
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x002_flag_set(0xcec);
+  x022_actor_turn_toward(0x42,7);
+  s1st_file_load(0x1d8,0x6078000);
+  s1st_load_wait();
+  x033_level_to(0x42,0x6d,0x9c7,0x991);
+  x002_cutscene_end();
+  return;
+}
+
