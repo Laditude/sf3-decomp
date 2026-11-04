@@ -1090,6 +1090,26 @@ class MakePack(unittest.TestCase):
         self.assertGreater(sum(f[4] is not None for f in M.faces), sum(f[4] is not None for f in M0.faces))
         self.assertEqual(len(M.faces), len(M0.faces))
 
+    def test_new_head_features(self):
+        """mouths and brows: mirrored by default; "corners", "offset" and a brow's "taper" make them the character's
+        own (one corner up, off to one side, two strokes with "gap")"""
+        import headmodel
+        def face(**s):
+            cv, _ = headmodel.paint_face(headmodel.Head(dict(s)), 32, 1)
+            return cv.px
+        bare = face()
+        def mirrored(**s):                          # what the mouth painted, mirrored (the nose's shadow is one-sided)
+            mark = [[p != q for p, q in zip(r, r0)] for r, r0 in zip(face(**s), bare)]
+            self.assertTrue(any(map(any, mark)))
+            return all(row == row[::-1] for row in mark)
+        self.assertTrue(mirrored(mouth={}))
+        self.assertTrue(mirrored(mouth={'gap': 0.3}))
+        self.assertFalse(mirrored(mouth={'corners': [0.02, 0.0]}))
+        self.assertFalse(mirrored(mouth={'offset': 0.03}))
+        self.assertNotEqual(face(mouth={'gap': 0.3}), face(mouth={}))
+        plain, tapered = face(eyes={}, brows={}), face(eyes={}, brows={'taper': 0.3})
+        self.assertNotEqual(plain, tapered)
+
     def test_noted_monsters(self):
         import setjson
         self.assertEqual(setjson.noted_monsters('SF1/SF2 draft: U on Dwarf (monster 20); P on Dwarf (monster 20). S1/S2 ...'),

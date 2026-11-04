@@ -60,6 +60,9 @@ own art, within the ranges below.
   or a dark line (Medion, Marky).
 - **No eyelashes** on anyone, women included (the owner: incongruous). Women's eyes differ by shape, a dark lower
   lid, colour, and softer brows.
+- **Vary the eyes a little** between characters: the upper lid's curve (flat for calm or stern, rounder for
+  young or eager), the lower lid's depth, tilt (0 to 10 degrees), the iris's width and the highlights' size.
+  Keep every eye inside the ranges here; a cast with one eye shape repeated looks stamped.
 - **Iris** 0.41 to 0.43 of the eye's width (read straight off the stored textures), filling the eye's height and
   cut by the lid; dark under the lid, lighter below, a darker rim. Pupil narrow and upright, about 0.4 of the
   iris's width.
@@ -71,15 +74,27 @@ own art, within the ranges below.
 
 ### Brows
 
-- Short thick bars close over the eyes (about 0.85 of the eye's height above its middle), about the eye's width,
-  often in the hair's colour (Medion yellow, Syntesis green, Murasame dark brown). Tilt sets the mood: angled down
-  toward the nose for stern, level or raised for gentle.
+- Bars close over the eyes (about 0.85 of the eye's height above its middle), about the eye's width, often in
+  the hair's colour (Medion yellow, Syntesis green, Murasame dark brown).
+- **Every character's brows are their own.** The disc's range: Medion's broad arcs reaching past the eyes,
+  Murasame's straight heavy bars sloping down to the nose, Syntesis's and Hayward's long thin arcs, Irene's short
+  blocks low over the lid, Cybel's thin stepped bars, Harold's rough arcs. Choose weight (thin 0.02 to heavy 0.045
+  of the head's height), arch, taper toward the outer end, length and tilt: angled down toward the nose for stern
+  or determined, level for calm, inner ends raised for gentle or worried. No two characters in one cast share a
+  brow.
 
 ### Mouth and nose
 
-- Mouth: a short dark mark with a lighter lower lip under it, 0.57 to 0.67 of the way from the eye line to the
-  chin, about 0.1 of the head's half-width each side of the middle. Closed and small; a red or tinted mouth for
-  some women.
+- Mouth: a short dark mark, often with a lighter lower lip under it, 0.57 to 0.67 of the way from the eye line
+  to the chin, about 0.1 of the head's half-width each side of the middle. Small; a red or tinted mouth for some
+  women.
+- **Mouths are seldom symmetric and never one shape for the cast.** The disc's: a mark off to one side and slanted
+  (Synbios), one corner up (Medion), two short strokes (Julian, Murasame), an L at one corner (Justin), open
+  (Cybel), wide and flat (Irene), a dot (Kate), a zigzag (Harold, gritted). Pick one after the character's
+  temperament: a lifted corner for confidence, flat strokes for calm, open for eager, small for shy or serene.
+- **Make the mark readable.** Face textures are about 16 texels a unit: a mouth needs about 0.018 of the head's
+  height in thickness, a colour well darker than the skin (the men's a dark brown-red, not pink), and any
+  asymmetry 0.02 or more, or it blurs back into a mirrored smile.
 - Nose: a small shade under its tip, about 0.35 to 0.45 of the way down; no outline. The nose's shape comes from
   the copied face's geometry.
 
@@ -123,7 +138,8 @@ own art, within the ranges below.
 ## 5. Checks before a head is shown or shipped
 
 1. Front-on, unlit, at one eye-line-to-chin scale beside the disc faces it is meant to match (scratch eyecmp.py,
-   feat.py): eye place and size, mouth height, brow place, fringe edge.
+   feat.py; ZOOM=2 for the features): eye place and size, mouth height, brow place, fringe edge. Then beside the
+   rest of the cast: no two share a mouth or brow, and the eyes differ a little.
 2. Measured face outline and eye numbers against section 2 and 3 (scratch measure.py).
 3. Lit renders from eight angles beside Synbios and the source face (angles.py, prev2.py), and the full model
    beside the character's art.
