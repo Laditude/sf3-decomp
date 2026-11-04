@@ -394,7 +394,7 @@ def face_shapes(disc, t, ids, spec):
     unless said)"""
     if 'face' not in spec: return spec
     faces = spec['face'] if isinstance(spec['face'], dict) else {spec['face']: 1.0}
-    out = []
+    out, meshes = [], []
     for name, w in faces.items():
         nm, _, tier = name.partition(':')
         if nm not in ids: raise SystemExit(f'face: no character {nm!r}')
@@ -403,8 +403,17 @@ def face_shapes(disc, t, ids, spec):
         import headmodel
         m = x8view.Model(subs[min(subs)])
         pts, polys = m.parts[head_part(m, 'largest')]
-        out.append((w, headmodel.face_ref(pts, polys, m.textures)[0]))
-    return dict(spec, _face=out)
+        tris, rep = headmodel.face_ref(pts, polys, m.textures)
+        out.append((w, tris)); meshes.append((name, w, rep['mesh']))
+    # the face's polygons: a face's own (headmodel.disc_face), tried in turn until one fits our head: "face_mesh"
+    # its name, else the heaviest first, of equals the first named; false: the lattice's
+    pick = spec.get('face_mesh', True)
+    if pick is True: order = [m[2] for m in sorted(meshes, key=lambda m: -m[1])]
+    elif pick:
+        order = [m[2] for m in meshes if pick in (m[0], m[0].partition(':')[0])]
+        if not order: raise SystemExit(f'face_mesh: {pick!r} is not one of "face"')
+    else: order = []
+    return dict(spec, _face=out, _face_mesh=order)
 
 
 def new_head(host, spec, host_part=None, drop=()):

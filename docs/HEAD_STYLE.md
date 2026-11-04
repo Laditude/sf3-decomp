@@ -306,9 +306,49 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   - Our previews lit each polygon flat (headprev), which made every facet show; scratch gouraud.py lights by
     vertex as the Saturn does. Lit that way (Work/review_lighting.png) the disc's faces read as a bright front
     with darker side planes, ours as a smoother, banded gradient.
-  *Technique (not done yet):* build the face from the source face's own triangles (its points fitted onto our
-  head, its polygon layout kept), and give the face its own points along the hairline and jaw so its normals
-  come from the face alone.
+  *Technique:* the face built on the source face's own polygons (the next entry).
+- **The face on the disc's own polygons** (4 Nov; the user: "rebuild the faces from the disc's own triangles").
+  headmodel.disc_face replaces the lattice's face cells with one disc face's own polygons and points
+  (face_ref keeps them), fitted onto the "face" blend as the lattice's points are. Of the faces named, the
+  heaviest is tried first, of equals the first named ("face_mesh": a name, or false for the lattice's cells);
+  one that does not fit is refused for the next, then the lattice's (M.face_rejects says why). Steps:
+  - the face's sides past 75 degrees drawn forward to end at 97 ("face_sides"): the disc's faces reach on
+    behind their hair (Medion's jaw angle at 117 degrees), past our skull, and hid the ears; the ears are also
+    put out onto the face's side if it reaches past them;
+  - its points above our hairline brought down onto it; its polygons under the jaw facing down and back left out
+    (our lattice's underside is there), as are those the bringing down turned over or flattened (Medion's band
+    above his forehead line lies almost all under our hair), and any piece apart from the main one (Julian's
+    textured skin at the back of his head);
+  - the hairline's points and the 95 degree columns' (the sides) put into the face's outline: onto its point
+    near them, else the face grows out to them, so the hairline and the head's width stay as the spec draws
+    them (without the sides, Synbios's diagonal side edge left the side hair sloping back from the eye and the
+    background showed beside it). Where the face already reaches over a point, the point goes onto the face's
+    edge: the hairline's square step at the temples (front row 2, temple row 3) eases into the face's own top
+    edge there, an arch, as Synbios's and Medion's tops run;
+  - the jaw's points matched to the face's outline in order, nearest overall (by angle round the face, they
+    crossed where an outline turns back on itself: Murasame's notch at the jaw angle);
+  - the model's left half kept and mirrored: the disc's layouts are mirror twins, but the cuts and welds came
+    out differently on each side (one temple eased, the other stepped);
+  - the face's outline points the lattice did not take put into the lattice's polygons along those edges, and
+    lattice polygons that moving their corners folded cut in two (an eased step had folded a temple hair
+    polygon over and left a hole); so the face and the hair meet exactly, each with its own points.
+  Measured on the packs (scratch lightcmp.py), before and after:
+
+  | | Disc faces | Lattice face | Disc layout |
+  |---|---|---|---|
+  | Face polygons | 20-26 | 24-26 | 22-24 |
+  | Face points | 17-26 | 36-38 | 27-29 |
+  | Median crease between face polygons | 25-38 degrees | 14-20 | 21-27 (Natasha 15) |
+  | Face points shared with hair or skin | 0-10 | 22 | 0 |
+
+  The thin strips that keep the head's width at the sides bring the median crease down; the face's middle
+  creases as the disc's (the lit front, the cheek planes, the chin wedge: Work/review_face_layout.png, lit per
+  vertex). Whole heads stay at their polygon counts (Mars 97, Nick P2 94). Texture words 4,900 to 6,400 (the
+  disc's faces 5,900 to 20,300): face polygons with nothing painted on them take 8 texels a unit ("skin_texel"),
+  one-colour ones 8 x 2. Packs now store each polygon's normal by Newell's method over all its corners
+  (headgear.encode): a quad's first three corners can lie in a line (a point put on an edge).
+  Of the S3 cast's faces as layouts under Mars's and Karry's hair, 57 of 104 fit (scratch sweep.py); the
+  refused are mostly beasts and robots (outlines pinched or folded), and some old men's (Campbell, Noon).
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
@@ -342,6 +382,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
   neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
   (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
+  With the faces on the disc's polygons (4 Nov): Mars, Pyra, Karry, Nick, Natasha and Ian all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14). The camera kept behind and beside them this run (no close-up of the faces); the heads draw whole at every angle shown, Natasha's cheek in profile and the far shots facing the camera (Work/review_faces_ingame_layout.png).
 
 ## Open
 
@@ -350,3 +391,9 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   lattice plus pieces.
 - Long hair against a disc reference (Masqurin's ponytail part, Grace's hood).
 - Sprites still show the base's head.
+- Faces on the disc's polygons: about half the S3 cast's faces fit as layouts (57 of 104 tries under
+  Mars's and Karry's hair). Since the sides grow out to the 95 degree column, Murasame's and Justin's fold a
+  side hair polygon under Karry's hair (the face's outline points put into it run past the column) and are
+  refused; the old men's (Campbell, Noon) turn a polygon over. Refused faces fall back cleanly.
+- The temples' square hairline step eases into the disc face's top edge where it runs over it (an arch): kept
+  for the user to judge; a true notch would need the face cut along the step.

@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (88 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (89 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -754,6 +754,10 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   averaged. Each character's mouth, brows and eyes differ (corners, gap, offset; arch, taper, tilt; round, lid
   depth). Nick (Synbios and Julian's faces) and Natasha (Marky and Kate's) get heads made from nothing, built
   for review beside their packs with borrowed heads.
+- **Fifth pass: faces on the disc's polygons** (4 Nov). A new head's face is one disc face's own polygons and
+  points (headmodel.disc_face) instead of the lattice's cells, lit by the engine as the disc's faces are: a few
+  clear planes, no points shared with the hair. The hairline and the head's width follow the spec; a face
+  that does not fit falls back to the next named, then the lattice ("face_mesh" picks one or turns it off).
 
 ## Roster
 

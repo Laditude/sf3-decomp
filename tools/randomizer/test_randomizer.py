@@ -1069,7 +1069,7 @@ class MakePack(unittest.TestCase):
         d = disc(); t = cast.Tables(d)
         game = scenario.Game(d)
         ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
-        spec = {"eyes": {}, "brows": {}, "mouth": {}}
+        spec = {"eyes": {}, "brows": {}, "mouth": {}, "face_mesh": False}
         one = makepack.face_shapes(d, t, ids, dict(spec, face='Medion'))
         self.assertEqual(len(one['_face']), 1); self.assertGreater(len(one['_face'][0][1]), 20)
         h = headmodel.Head(one)
@@ -1087,8 +1087,55 @@ class MakePack(unittest.TestCase):
         M, textures, chin = headmodel.build(one)
         M0, _, _ = headmodel.build(spec)
         self.assertEqual(chin, h.ring(7, 0))
+        self.assertIsNone(M.face_mesh)
         self.assertGreater(sum(f[4] is not None for f in M.faces), sum(f[4] is not None for f in M0.faces))
         self.assertEqual(len(M.faces), len(M0.faces))
+
+    def test_new_head_disc_face(self):
+        """the face built on a disc face's own polygons (headmodel.disc_face): its own points, none shared with the
+        hair or skin round it, fewer of them than the lattice's; its outline running exactly along the polygons
+        round it (no gap); the hairline where the spec puts it; every polygon facing out; a face that does not fit
+        (Zero's: its outline pinched) refused for the next one named, or the lattice's"""
+        import makepack, cast, headmodel, scenario, math
+        from collections import Counter
+        d = disc(); t = cast.Tables(d)
+        game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        spec = {"eyes": {}, "brows": {}, "mouth": {}, "hairline": {"front": 2, "temple": 3, "side": 4, "back": 7}}
+        for face in ('Medion', 'Marky', 'Synbios'):
+            s = makepack.face_shapes(d, t, ids, dict(spec, face=face))
+            M, textures, _ = headmodel.build(s)
+            self.assertEqual(M.face_mesh, 0, (face, M.face_rejects))
+            lattice, _, _ = headmodel.build(dict(s, _face_mesh=[]))
+            face_polys = [f[0] for f in M.faces if f[4] is not None]
+            other = [f[0] for f in M.faces if f[4] is None]
+            fv = {i for q in face_polys for i in q}
+            self.assertEqual(fv & {i for q in other for i in q}, set(), face)
+            self.assertLess(len(fv), len({i for f in lattice.faces if f[4] is not None for i in f[0]}), face)
+            self.assertTrue(15 <= len(face_polys) <= 30, (face, len(face_polys)))
+            e = Counter(frozenset((a, b)) for q in face_polys for a, b in zip(q, q[1:] + q[:1]) if a != b)
+            segs = [(M.pts[a], M.pts[b]) for q in other for a, b in zip(q, q[1:] + q[:1]) if a != b]
+            for k, c in e.items():
+                if c != 1: continue
+                A, B = (M.pts[i] for i in k)
+                self.assertTrue(any(headmodel.seg_dist(A, *g) < 1e-6 and headmodel.seg_dist(B, *g) < 1e-6 for g in segs),
+                                (face, A, B))
+            hd = headmodel.Head(s)                    # the hairline's front point (r2, fitted onto the face)
+            top = min(M.pts[i][1] for i in fv)
+            self.assertAlmostEqual(top / hd.H, hd.ring(2, 0)[1] / hd.H, delta=0.02)
+            for q in face_polys:
+                n = headmodel.newell([M.pts[i] for i in q])
+                c = [sum(M.pts[i][k] for i in q) / len(q) for k in range(3)]
+                self.assertGreater(n[0] * c[0] + n[2] * c[2], 0, face)                  # out from the middle
+            for i in fv:                                                                # both sides alike
+                p = M.pts[i]
+                self.assertLess(min(math.dist((-p[0], p[1], p[2]), M.pts[j]) for j in fv), 1e-6, face)
+        zero = headmodel.build(makepack.face_shapes(d, t, ids, dict(spec, face='Zero')))[0]
+        self.assertIsNone(zero.face_mesh); self.assertTrue(zero.face_rejects)
+        both = headmodel.build(makepack.face_shapes(d, t, ids, dict(spec, face={'Zero': 1, 'Marky': 1})))[0]
+        self.assertEqual(both.face_mesh, 1); self.assertEqual(len(both.face_rejects), 1)
+        with self.assertRaises(SystemExit):
+            makepack.face_shapes(d, t, ids, dict(spec, face='Marky', face_mesh='Zero'))
 
     def test_new_head_features(self):
         """mouths and brows: mirrored by default; "corners", "offset" and a brow's "taper" make them the character's

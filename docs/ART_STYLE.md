@@ -27,7 +27,9 @@ listed under Not yet studied; nothing here should be applied to them without mea
   triangles fanned from a few points, neighbouring planes meeting at 25 to 40 degrees: under the engine's
   per-vertex light it reads as a bright front, darker cheeks and a chin wedge. Keep the face's points few and
   its own (not shared with the hair), so its light comes from its own planes; many shallow folds light as a
-  banded gradient.
+  banded gradient. New heads build the face on a disc face's own polygons (the first of "face" that fits:
+  headmodel.disc_face), the hairline and the head's width kept from the spec; judge the lighting in renders lit
+  per vertex (scratch gouraud.py), never flat per polygon.
 - **Draw order.** Locks of fringe that hang in front of the face sort by their nearest corner (sort byte 0xC1),
   so they draw over the forehead.
 
