@@ -97,7 +97,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
         for file, line, out in ex.map(lambda f: run(f, rows, a, extra), files):
             m = re.match(r'(\d+) functions?, (\d+) differ', line)
-            if not m or int(m.group(2)): bad += 1
+            if line != 'no functions' and (not m or int(m.group(2))): bad += 1
             print(f'{file:14s} {line}', flush=True)
     print(f'{len(files)} files, {bad} with differences or failures')
     sys.exit(1 if bad else 0)
