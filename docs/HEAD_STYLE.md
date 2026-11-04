@@ -287,6 +287,35 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     row: at "side": 4 the temples' hair clipped her eyes' outer corners on the broad copied face.
   The recipes: scratch bodies_nn.json through mkrecipe.py to a review recipe; Nick's and Natasha's packs with
   their old borrowed heads stay in Work/newpacks until the user chooses.
+- **The face under the engine's light** (4 Nov; the user: do our faces have more faces when lit?). Measured on
+  the head parts as stored (scratch lightcmp.py), the disc's Synbios, Medion, Julian, Murasame, Marky, Kate,
+  Syntesis, Justin, Irene against Mars, Nick, Pyra, Karry, Natasha:
+  - Both light each vertex by a normal that is the plain mean of its polygons' normals (0 degrees off on every
+    head), and the engine blends the light across each polygon (gouraud). No trick such as forward-facing
+    normals on the disc.
+  - Polygons: not more. The disc's textured faces have 18 to 26 (Synbios 22, Medion 24, Julian 26, Murasame
+    24, Marky 22, Kate 20); ours 24 to 26.
+  - Vertices: about twice as many. The disc's faces have 17 to 26 points, ours 36 to 38: the lattice's quads
+    each bring their own corners where the disc fans triangles from a few points. Every vertex is a sample of
+    the light, so our faces' light changes in more, smaller steps.
+  - Creases: the disc's neighbouring face polygons meet at a median 25 to 38 degrees (a few clear planes: the
+    front band, the cheeks, the chin wedge); ours at 14 to 20 (many shallow folds, in the lattice's rows).
+  - Shared points: 22 of our face's points are shared with hair or skin polygons, so the hairline's and jaw's
+    normals take in the hair's and neck's angles (4 to 9 degrees off the face's own); the disc's faces share 0
+    to 10 (Medion, Murasame and Marky none).
+  - Our previews lit each polygon flat (headprev), which made every facet show; scratch gouraud.py lights by
+    vertex as the Saturn does. Lit that way (Work/review_lighting.png) the disc's faces read as a bright front
+    with darker side planes, ours as a smoother, banded gradient.
+  *Technique (not done yet):* build the face from the source face's own triangles (its points fitted onto our
+  head, its polygon layout kept), and give the face its own points along the hairline and jaw so its normals
+  come from the face alone.
+- **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
+  Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
+  and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
+  with gold trim; the same numbers in every weapon slot). Our heads' jaws are narrower than hers, so both show.
+  *Technique:* the head drops the neck too ("drop": ["-1", "-2"]: our head brings its own neck stub), and a
+  stage rule recolours the collar's red: navy for Pyra and Karry (both stages), dark slate for Natasha (her art's
+  collar), the gold trim kept.
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the
@@ -309,8 +338,10 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   The varied mouths, brows and eyes (4 Nov) change textures only: the same polygons and texture sizes.
   With the texel-grid painter (4 Nov) Mars, Ian, Pyra, Karry, Nick and Natasha all ran both scenes (lit frames
   scene 1 / scene 2: 35/10, 35/14, 24/15, 24/15, 35/15, 25/17). Natasha's close-up reads as the disc's faces do:
-  dark lid bars, green irises, the block highlights. Seen there: reddish-brown pieces at her collar, Masqurin's
-  own hair in the body's neck part, not recoloured (open).
+  dark lid bars, green irises, the block highlights. Seen there: reddish pieces at her collar, which turned out
+  to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
+  neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
+  (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
 
 ## Open
 
