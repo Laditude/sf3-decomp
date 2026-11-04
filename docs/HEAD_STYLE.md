@@ -247,10 +247,46 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     drawn as smooth shapes and averaged (3 x 3 samples a texel), so every edge has a fringe of blended texels (a
     blended step at 0.54 to 0.63 of the colour steps on our faces, 0.36 to 0.47 on most disc faces; Synbios's
     0.62 comes from his eyes' gradients).
-  *Technique:* none yet; the rules are in ART_STYLE.md (Eyes, Brows, Mouth and nose, Face painting). The painter
-  needs to draw the features as texel-aligned blocks: a lid bar, a dark iris with a coloured base and a block
-  highlight, corner wedges, no lower outline, level thick brows, a nose shadow block, a broken blocky mouth, and
-  no averaging on the features.
+  *Technique:* the texel-grid painter, next entry; the rules are in ART_STYLE.md (Eyes, Brows, Mouth and nose,
+  Face painting).
+- **The texel-grid painter** (4 Nov). Read off the disc's stored eye textures (scratch eyetex.py: Synbios 24 x 8,
+  Medion 48 x 14, Murasame 32 x 9, Irene and Justin 32 x 10), row by row from the top: the brow; a black lid bar
+  two rows deep running a texel or two past the outer corner; under it the iris near black with a white block in
+  its top row, its colour (and a lighter shade) only in the bottom rows; grey and white texels in the wedges
+  beside it; a grey or skin-shadow row along the bottom, no outline.
+  *Technique:* paint_face paints two canvases: the skin with its soft shading (the hairline, eye sockets, chin;
+  blush), averaged 3 x 3 into each texel as before, and the features on a layer of their own, hard-edged, each
+  texel taking the colour drawn at its middle. The features are built of blocks and bars in the eye's own frame
+  (u across, v down): the eye a flat-topped block with its bottom corners cut ("round" arches the top and cuts the
+  corners more); grey under the lid, white wedges low beside the iris (i0 - 0.34 and i1 + 0.4 of the half-eye),
+  a shadow band (the lid mixed into the grey) under the lid; the iris near black to v 0.3, its colour to 0.68,
+  then its light colour, a pupil strip down its middle; a white block under the lid toward the viewer's left on
+  both eyes, a small one low on the other side; the lid bar ("lid_h" 0.32 of the eye's height) over it all,
+  running "lid_ext" 0.12 past the outer corner and down that side to v 0.5; a row of skin shadow under the eye
+  ("under"), or a dark lower lid ("lower": "dark"). Brows: thick (0.035) near-level bars just over the lid. Nose:
+  a light strip down the shaded side and a darker block under the tip, to the viewer's right. Mouth: straight
+  rectangles in a dark skin brown (skin x 0.62 / 0.42 / 0.36 unless a colour is given), ends stepped up for
+  "corners", a lit block under it and a darker one lower. A face of flat skin now holds 15 colours (the averaged
+  faces about 140).
+  Per character: lids near black tinted toward the hair (Karry navy, Natasha plum); Mars's dark lower lid dropped
+  (his art has none); brows thickened to 0.028-0.042 and their slopes cut to 9 degrees or less (thin slopes
+  broke into steps); mouths in the computed skin brown unless the art says otherwise (Pyra red, Karry violet,
+  Natasha pink).
+- **Two more faces: Nick and Natasha** (4 Nov; the user asked for two more). Chosen from the roster's characters
+  that wear another character's head now (Nick Synbios's, Natasha Isabella's), one young man and one young
+  woman, both with clear art (sfcd_book_nick.jpg, sfcd_book_natasha.jpg).
+  - Nick: on Synbios and Julian's faces; brown shaggy hair (five short pointed locks above the brows, side locks
+    over the ears' tops, blades at the sides and back, a tuft on the crown); light round blue eyes (round 0.6,
+    the lid bar 0.28), brown level brows, a wide mouth stepped up at both ends (his grin). 111 polygons; on
+    Synbios P2 that passed the budget by 14, so P2 drops the tuft and back blades and folds four locks flat.
+  - Natasha: on Marky and Kate's faces half and half (Isabella's face can't be read: no white texels on its eye
+    line; Kate's alone left her eyes too wide for the face); lilac hair parted in the middle (two locks swept to
+    the sides, the forehead showing between), long locks beside the face to the chin, hair to the shoulders
+    behind (curtain, a darker stripe), two gold balls high on the sides (tubes); green eyes, plum lids, lilac
+    brows raised a little, a small pink mouth up at both ends. 134 polygons. Her side hairline had to come up a
+    row: at "side": 4 the temples' hair clipped her eyes' outer corners on the broad copied face.
+  The recipes: scratch bodies_nn.json through mkrecipe.py to a review recipe; Nick's and Natasha's packs with
+  their old borrowed heads stay in Work/newpacks until the user chooses.
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the

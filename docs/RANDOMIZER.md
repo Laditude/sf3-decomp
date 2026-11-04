@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (87 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (88 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -748,6 +748,12 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   characters differ by eyes, brows, mouth, hair and ears, chosen after their art. Eyes moved in and made smaller,
   no eyelashes, mouth higher; fringes kept off the eyes (Ian's like Medion's). Mars on Synbios and Medion's faces,
   Ian on Medion's, Pyra on Marky's, Karry on Syntesis's. The rules to follow for any new art: `docs/ART_STYLE.md`.
+- **Fourth pass: the texel-grid painter, Nick and Natasha** (4 Nov). The face's features are painted on a layer
+  of their own and sampled at each texel's middle, as the disc's pixel art (black lid bars, dark irises coloured
+  at the base, block highlights, thick level brows, blocky noses and mouths); only the skin's shading is
+  averaged. Each character's mouth, brows and eyes differ (corners, gap, offset; arch, taper, tilt; round, lid
+  depth). Nick (Synbios and Julian's faces) and Natasha (Marky and Kate's) get heads made from nothing, built
+  for review beside their packs with borrowed heads.
 
 ## Roster
 

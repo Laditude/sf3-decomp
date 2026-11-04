@@ -1095,8 +1095,8 @@ class MakePack(unittest.TestCase):
         own (one corner up, off to one side, two strokes with "gap")"""
         import headmodel
         def face(**s):
-            cv, _ = headmodel.paint_face(headmodel.Head(dict(s)), 32, 1)
-            return cv.px
+            base, ft, _ = headmodel.paint_face(headmodel.Head(dict(s)), 32, 1)
+            return headmodel.flat(base, ft).px
         bare = face()
         def mirrored(**s):                          # what the mouth painted, mirrored (the nose's shadow is one-sided)
             mark = [[p != q for p, q in zip(r, r0)] for r, r0 in zip(face(**s), bare)]
@@ -1109,6 +1109,18 @@ class MakePack(unittest.TestCase):
         self.assertNotEqual(face(mouth={'gap': 0.3}), face(mouth={}))
         plain, tapered = face(eyes={}, brows={}), face(eyes={}, brows={'taper': 0.3})
         self.assertNotEqual(plain, tapered)
+
+    def test_new_head_texel_grid(self):
+        """the features are drawn on the texel grid as the disc's pixel art: a feature texel is the colour drawn at
+        its middle, never a blend, so a face of flat skin holds only the painted colours (the averaged faces held
+        about 140); the skin's soft shading still blends"""
+        import headmodel
+        spec = {"eyes": {}, "brows": {}, "mouth": {}}
+        _, textures, _ = headmodel.build(spec)
+        words = {v for _, _, px in textures for v in px}
+        self.assertLessEqual(len(words), 20, len(words))
+        _, shaded, _ = headmodel.build(dict(spec, shading=1.0))
+        self.assertGreater(len({v for _, _, px in shaded for v in px}), len(words))
 
     def test_noted_monsters(self):
         import setjson

@@ -11,9 +11,11 @@ It is then moved so its chin sits on the host head's chin (makepack.chin_anchor)
           jaw line (JAW: the chin in front, the jaw's angle under the ears, the nape behind), ten columns (COLS:
           degrees from the face, + toward +x). Its cells are hair or skin by the hairline; hair cells are pushed out
           from the middle ("volume"), skin cells in front (columns within 60 degrees) are the textured face.
-  face    painted on a canvas in front view (paint_face: x in half-widths, + the viewer's left; y in heights) and
-          sampled into each face cell's texture through its corners (VDP1 maps a texture's corners A B C D, top
-          left clockwise, onto the polygon's four points), "texel" texels a model unit.
+  face    painted in front view (paint_face: x in half-widths, + the viewer's left; y in heights), the skin and its
+          soft shading on one canvas and the features hard-edged on another, and sampled into each face cell's
+          texture through its corners (VDP1 maps a texture's corners A B C D, top left clockwise, onto the polygon's
+          four points), "texel" texels a model unit: a feature texel is the feature at the texel's middle (the
+          texel grid's hard steps, as the disc's pixel art), a skin texel the mean about it.
 
 Spec (every key optional; sizes of the face in fractions: x of the half-width W/2, y of the height H, z of D/2):
     "size": [W, H, D]  model units, the skull from its top to the chin (3.2, 3.9, 3.5: Synbios's); "scale", "lift"
@@ -34,18 +36,19 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
     "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
                       over the hair, tails from a knot behind
-    "eyes": {"x": 0.48, "y": 0.53, "w": 0.5, "h": 0.14, "iris_w": 0.42, "iris": "#..", "iris_light": "#..", "lid": "#..",
-             "white": "#..", "tilt": 4 (degrees, outer corner up),
-             "lower": "dark" (a dark lower lid; else a light stroke), "lid_width": 0.45, "top": 0.3 (the upper
-             lid's curve: low flat, higher rounder), "bottom": 0.85 (the lower lid's depth, of h/2), "shine": 1.0
-             (the highlights' size)}   no lashes (docs/ART_STYLE.md)
-    "brows": {"y": eye y - 0.85 h, "w": the eye's, "x": 0.0 (shifted out), "thick": 0.03, "colour": "#..",
-             "tilt": 6 (degrees, outer end up: stern; below 0 gentle), "arch": 0.012, "taper": 1.0 (the outer
-             end's thickness, of the inner's)}
-    "mouth": {"y": 0.82, "w": 0.1, "colour": "#..", "open": 0.0, "smile": 0.006, "corners": [left, right] (each
-             corner's lift; "smile" both), "offset": 0.0 (toward the model's left), "gap": 0.0 (a break in the
-             middle, of w: two strokes), "thick": 0.012, "lip": 1.0 (the lower lip's strength, 0 none)},
-             "nose_mark": "#.." (the shadow under the nose)
+    "eyes": {"x": 0.48, "y": 0.53, "w": 0.5, "h": 0.14, "tilt": 3 (degrees, outer corner up), "lid": "#..",
+             "lid_h": 0.32 (the lid bar's depth, of h), "lid_ext": 0.12, "wrap": 0.5 (how far the bar runs down the
+             outer side, v -1 top .. 1 bottom), "round": 0.3 (the top's arch, the bottom corners' cut), "iris": "#..",
+             "iris_light": "#..", "iris_dark": (near black), "iris_w": 0.42, "iris_x": -0.06, "pupil": true,
+             "white": "#..", "white_shade": "#..", "shine": 1.0 (the highlight block's size), "lower": "dark" (a
+             dark lower lid), "under": true (a row of skin shadow under the eye)}   no lashes (docs/ART_STYLE.md)
+    "brows": {"y": just over the lid, "gap": 0.012, "w": 1.05 of the eye's, "x": 0.02 (shifted out), "thick":
+             0.035, "colour": "#..", "tilt": 0 (degrees, outer end up: stern; below 0 gentle), "arch": 0.006,
+             "taper": 1.0 (the outer end's thickness, of the inner's)}
+    "mouth": {"y": 0.82, "w": 0.1, "colour": "#.." (a dark skin brown), "open": 0.0, "corners": [left, right]
+             (each end's step up; "smile" both), "offset": 0.0 (toward the model's left), "gap": 0.0 (a break in the
+             middle, of w: two strokes), "thick": 0.02, "lip": 1.0 (the lit lip and chin blocks' strength, 0 none)}
+    "nose_mark": "#.." (the block under the nose's tip), "nose_paint": {"y": 0.7, "side": "#..", "bridge": "#.."}
     "blush": "#.." (cheeks), "paint": [{"poly" | "line": [[x, y], ...], "ellipse": [x, y, rx, ry], "colour": "#..",
              "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
     "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "root": 0.5, "colour": optional}]   3-sided
@@ -350,68 +353,85 @@ class Canvas:
             self.px[y][x0:x1 + 1] = [list(c) for c in other.px[y][x0:x1 + 1]]
 
 
+class Layer(Canvas):
+    """hard-edged features over the skin: None where nothing is drawn. Sampled at each texel's middle with no
+    averaging (sample), so the features keep the texel grid's hard steps as the disc's are drawn"""
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.px = [[None] * w for _ in range(h)]
+
+    def polygon(self, pts, col, alpha=1.0):
+        col = tuple(col)
+        for y, x0, x1 in self.spans(pts):
+            self.px[y][x0:x1 + 1] = [col] * (x1 - x0 + 1)
+
+    def paste(self, other, pts):
+        for y, x0, x1 in self.spans(pts):
+            self.px[y][x0:x1 + 1] = other.px[y][x0:x1 + 1]
+
+
+def flat(base, ft):
+    """the face as one Canvas: the features over the skin (previews, tests)"""
+    out = Canvas(base.w, base.h, (0, 0, 0))
+    out.px = [[list(f) if f is not None else list(b) for b, f in zip(rb, rf)] for rb, rf in zip(base.px, ft.px)]
+    return out
+
+
+def mix(a, b, k):
+    return tuple(round(x + (y - x) * k) for x, y in zip(a, b))
+
+
 def paint_face(h, density, ss=4):
-    """the face canvas (Canvas) at density * ss pixels a model unit, and that scale"""
+    """the face in front view at density * ss pixels a model unit: (the skin with its soft shading, a Canvas; the
+    features drawn hard-edged on top, a Layer; that scale). The features are built of blocks and bars as the
+    disc's are (docs/ART_STYLE.md, Face painting): no curves, no blended edges"""
     s = h.s
     px_u = density * ss
     CW, CH = round((X1 - X0) * h.W / 2 * px_u), round((Y1 - Y0) * h.H * px_u)
-    skin = rgb(s.get('skin', '#f8c8a0'))
-    cv = Canvas(CW, CH, skin)
+    sk_hex = s.get('skin', '#f8c8a0'); skin = rgb(sk_hex)
+    base, ft = Canvas(CW, CH, skin), Layer(CW, CH)
     P = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)   # +x: the viewer's left
     ux, uy = CW / (X1 - X0), CH / (Y1 - Y0)                                    # pixels a half-width, a height
     mirror = lambda pts: [(-x, y) for x, y in pts]
 
-    def poly(pts, col, mir=False, alpha=1.0):
+    def poly(pts, col, mir=False, alpha=1.0, cv=ft):
         for q in ([pts, mirror(pts)] if mir else [pts]): cv.polygon([P(*p) for p in q], col, alpha)
 
     def line(pts, col, width, mir=False):
-        for q in ([pts, mirror(pts)] if mir else [pts]): cv.line([P(*p) for p in q], col, width * uy)
+        for q in ([pts, mirror(pts)] if mir else [pts]): ft.line([P(*p) for p in q], col, width * uy)
 
-    def ellipse(x, y, rx, ry, col, mir=False, alpha=1.0):
+    def ellipse(x, y, rx, ry, col, mir=False, alpha=1.0, cv=ft):
         for xx in ([x, -x] if mir else [x]): cv.ellipse(*P(xx, y), rx * ux, ry * uy, col, alpha)
 
+    def rect(x0, y0, x1, y1, col):
+        poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], col)
+
     if 'shading' in s:
-        # soft shadows painted into the skin, as S3's faces carry (Masqurin's, Julian's): under the fringe, in the
-        # eye sockets, down the nose's shaded side, under the lower lip and along the chin; built of stacked faint
-        # shapes so the edges fade. Kept off the face's sides, where it meets the flat-coloured skin polygons
+        # soft shadows in the skin (the only gradients on the face), as S3's faces carry (Masqurin's, Julian's):
+        # under the fringe, in the eye sockets and along the chin; stacked faint shapes so the edges fade. Kept off
+        # the face's sides, where it meets the flat-coloured skin polygons
         k = s['shading'].get('strength', 1.0) if isinstance(s['shading'], dict) else float(s['shading'])
-        dk = rgb(s.get('skin_shade', shade(s.get('skin', '#f8c8a0'), 0.82)))
-        my = s.get('mouth', {}).get('y', MOUTH_Y)
+        dk = rgb(s.get('skin_shade', shade(sk_hex, 0.82)))
         top = CROWN_Y[min(4, h.line_front)] if hasattr(h, 'line_front') else 0.26
         for j in range(4):                                     # under the hairline
             poly([(1.2, top - 0.05), (-1.2, top - 0.05), (-1.2, top + 0.01 + 0.02 * j), (0.0, top + 0.04 + 0.03 * j),
-                  (1.2, top + 0.01 + 0.02 * j)], dk, alpha=0.1 * k)
+                  (1.2, top + 0.01 + 0.02 * j)], dk, alpha=0.1 * k, cv=base)
         for j in range(3):                                     # eye sockets, toward the nose
-            ellipse(0.4, 0.45, 0.2 - 0.04 * j, 0.04 - 0.008 * j, dk, True, 0.07 * k)
-        for j in range(3):                                     # the nose's shaded side (the viewer's right)
-            poly([(-0.02, 0.63), (-0.06 - 0.015 * j, 0.67), (-0.07 - 0.015 * j, 0.73), (-0.01, 0.745)], dk, alpha=0.1 * k)
-        for j in range(3):                                     # under the lower lip, the chin
-            ellipse(0.0, my + 0.055, 0.12 - 0.025 * j, 0.03 - 0.006 * j, dk, False, 0.12 * k)
-            poly([(0.5, 0.9 + 0.03 * j), (0.0, 0.97 + 0.01 * j), (-0.5, 0.9 + 0.03 * j), (-0.5, 1.08), (0.5, 1.08)], dk, alpha=0.08 * k)
+            ellipse(0.4, 0.45, 0.2 - 0.04 * j, 0.04 - 0.008 * j, dk, True, 0.07 * k, cv=base)
+        for j in range(3):                                     # along the chin
+            poly([(0.5, 0.9 + 0.03 * j), (0.0, 0.97 + 0.01 * j), (-0.5, 0.9 + 0.03 * j), (-0.5, 1.08), (0.5, 1.08)], dk,
+                 alpha=0.08 * k, cv=base)
     if 'blush' in s:
-        for k in range(6): ellipse(0.5, 0.74, 0.2 - 0.025 * k, 0.05 - 0.006 * k, rgb(s['blush']), True, 0.09)
-    nm = s.get('nose_mark', shade(s.get('skin', '#f8c8a0'), 0.8))
-    poly([(0.0, 0.69), (-0.06, 0.745), (0.02, 0.75)], rgb(nm))                 # the nose's shadow
-    if 'mouth' in s:
-        m = s['mouth']; mc = rgb(m.get('colour', '#a0503c'))
-        y, w = m.get('y', MOUTH_Y), m.get('w', 0.1); op = m.get('open', 0.0)
-        # the disc's mouths are seldom symmetric: a mark off to one side (Synbios, Syntesis), one corner up
-        # (Medion, Justin), two short strokes (Julian, Murasame), wide and flat (Irene) or a dot (Kate)
-        ox = m.get('offset', 0.0)
-        sm = m.get('smile', 0.006); cl, cr = m.get('corners', [sm, sm])
-        if op:
-            poly([(ox + w, y - cl), (ox, y - 0.004), (ox - w, y - cr), (ox - w * 0.5, y + op), (ox + w * 0.5, y + op)], mc)
-        else:
-            lift = lambda u: (cl if u > 0 else cr) * max(0.0, (abs(u) - 0.4) / 0.6)
-            g = m.get('gap', 0.0)
-            for us in ([(1, 0.4, g), (-g, -0.4, -1)] if g else [(1, 0.4, -0.4, -1)]):
-                line([(ox + w * u, y - lift(u)) for u in us], mc, m.get('thick', 0.012))
-        lip = m.get('lip', 1.0)
-        if lip and not op:
-            # the lower lip: a short shade under the mouth, as the disc's small mouths have it
-            line([(ox + w * 0.45, y + 0.022), (ox - w * 0.45, y + 0.022)],
-                 tuple(round(b + (a - b) * lip / 3) for a, b in zip(mc, skin)), 0.01)
-    if 'eyes' in s: eyes(cv, s['eyes'], s.get('brows'), P, ux, uy, skin)
+        for k in range(6): ellipse(0.5, 0.74, 0.2 - 0.025 * k, 0.05 - 0.006 * k, rgb(s['blush']), True, 0.09, cv=base)
+    # the nose: a shadow block under its tip on the side away from the light (the viewer's right) and a lighter
+    # strip down that side (Synbios's, Murasame's, Julian's); a light bridge on the lit side (Medion's)
+    n = s.get('nose_paint', {})
+    ny = n.get('y', 0.7)
+    rect(-0.005, ny - 0.05, -0.06, ny, rgb(n.get('side', shade(sk_hex, 0.93))))
+    rect(0.03, ny, -0.09, ny + 0.03, rgb(s.get('nose_mark', shade(sk_hex, 0.8))))
+    if n.get('bridge'): rect(0.045, ny - 0.11, 0.005, ny - 0.02, rgb(n['bridge']))
+    if 'mouth' in s: mouth(rect, poly, s['mouth'], skin)
+    if 'eyes' in s: eyes(ft, s['eyes'], s.get('brows'), P, skin)
     paint = list(s.get('paint', []))
     if 'headband' in s:
         hb = s['headband']; y0 = hb.get('y', 0.3); y1 = y0 + hb.get('height', 0.07)
@@ -421,101 +441,130 @@ def paint_face(h, density, ss=4):
         if 'poly' in item: poly(item['poly'], col, item.get('mirror'))
         elif 'line' in item: line(item['line'], col, item.get('width', 0.03), item.get('mirror'))
         elif 'ellipse' in item: ellipse(*item['ellipse'], col, item.get('mirror'))
-    return cv, px_u
+    return base, ft, px_u
 
 
-def eyes(cv, e, b, P, ux, uy, sk):
-    """both eyes (the model's left at +x) and their brows, as the disc's young faces draw them (docs/ART_STYLE.md,
-    Eyes): wide and low, a nearly flat top under a thick dark upper lid that turns down a little past the outer
-    corner, no lashes; an iris 0.42 of the eye's width filling its height, dark under the lid and light below, a
-    narrow upright pupil, one large highlight high on the iris and a small one low; the white only small shaded
-    wedges either side; the lower lid a short light stroke on the outer half, or dark ("lower": "dark")"""
+def mouth(rect, poly, m, skin):
+    """the mouth as the disc draws it: straight chunky strokes in a dark skin brown (no curves), a lifted corner a
+    step up (Synbios's, Justin's), two strokes with a "gap" (Julian's, Murasame's); a lighter lit block under it
+    (the lower lip) and a darker one lower (the chin); or "open": a dark block with a lighter one in its bottom"""
+    mc = rgb(m['colour']) if 'colour' in m else (round(skin[0] * 0.62), round(skin[1] * 0.42), round(skin[2] * 0.36))
+    y, w, ox = m.get('y', MOUTH_Y), m.get('w', 0.1), m.get('offset', 0.0)
+    th, op = m.get('thick', 0.02), m.get('open', 0.0)
+    sm = m.get('smile', 0.0); cl, cr = m.get('corners', [sm, sm])      # the model's left (+x) and right corners
+    lip = m.get('lip', 1.0)
+    if op:
+        poly([(ox + w, y - cl), (ox - w, y - cr), (ox - w * 0.6, y + op), (ox + w * 0.6, y + op)], mc)
+        rect(ox + w * 0.4, y + op * 0.5, ox - w * 0.4, y + op, mix(mc, (240, 150, 140), 0.45))
+        y += op - th
+    else:
+        g = m.get('gap', 0.0)
+        for u0, u1 in ([(-1, -g), (g, 1)] if g else [(-1, 1)]):
+            for a, b, lift in ((-1, -0.6, cr), (-0.6, 0.6, 0.0), (0.6, 1, cl)):
+                a, b = max(a, u0), min(b, u1)
+                if a < b: rect(ox + w * a, y - lift, ox + w * b, y - lift + th, mc)
+    if lip:
+        rect(ox + w * 0.5, y + th, ox - w * 0.5, y + th + 0.016, mix(skin, mix(skin, (255, 255, 255), 0.3), lip))
+        rect(ox + w * 0.35, y + th + 0.04, ox - w * 0.35, y + th + 0.058, mix(skin, rgb(shade('#%02x%02x%02x' % skin, 0.88)), lip))
+
+
+def eyes(ft, e, b, P, sk):
+    """both eyes and their brows as the disc draws them (docs/ART_STYLE.md, Eyes), hard-edged: a blocky eye under
+    a solid near-black lid bar about a third of its height, the bar running past the outer corner and down its
+    side; the iris near black under the lid with its colour only in its lower rows, a pure-white block high on it
+    (both eyes' toward the light, the viewer's left) and a small one low on the other side; grey just under the
+    lid and white below in the wedges either side; open below, over a row of skin shadow ("lower": "dark" a dark
+    lower lid, Marky's). The brows thick bars on or just above the lid"""
     x0, y0, w, h = e.get('x', EYE_X), e.get('y', EYE_Y), e.get('w', EYE_W), e.get('h', EYE_H)
-    tilt = math.radians(e.get('tilt', 4))
-    white, lid = rgb(e.get('white', '#eef0f4')), rgb(e.get('lid', '#2a1a14'))
+    tilt = math.radians(e.get('tilt', 3))
+    lid = rgb(e.get('lid', '#181010'))
+    white, grey = rgb(e.get('white', '#f4f4f8')), rgb(e.get('white_shade', '#a4a4b4'))
     iris, light = rgb(e.get('iris', '#3060c0')), rgb(e.get('iris_light', '#88b8f0'))
-    shadow_w = tuple(round(v * 0.78) for v in white)
-    iw = e.get('iris_w', 0.42)    # the iris's width, of the eye's (Synbios, Medion, Hazuki's textures: 0.41-0.43)
+    dark = rgb(e['iris_dark']) if 'iris_dark' in e else tuple(round(v * 0.15) + 10 for v in iris)
+    iw, cu = e.get('iris_w', 0.42), e.get('iris_x', -0.06)    # the iris's half-width (of the eye's half), middle
+    lh = e.get('lid_h', 0.32)                                 # the lid bar's depth, of the eye's height
+    rd = e.get('round', 0.3)                                  # the top's arch, the bottom corners' cut
+    shine = e.get('shine', 1.0)
+    under = rgb(shade('#%02x%02x%02x' % sk, 0.84))
+    us = [-1 + k / 5 for k in range(11)]
+    top = lambda u: -1 - rd * 0.5 * (1 - u * u)
+    low = lambda u: top(u) + 2 * lh                           # the lid bar's bottom
+    rc = 0.25 + 0.5 * rd
     for side in (1, -1):
-        def pt(u, v):                    # u -1 inner .. 1 outer corner, v -1 top .. 1 bottom (of h/2)
-            return side * (x0 + u * w / 2), y0 + v * h / 2 - u * math.sin(tilt) * w / 2 * 0.6
-        n = 14
-        us = [-1 + 2 * k / n for k in range(n + 1)]
-        tp, bt_ = e.get('top', 0.3), e.get('bottom', 0.85)
-        upper = [pt(u, -0.95 * (1 - u * u) ** tp + 0.12 * (1 - u) / 2) for u in us]           # flat top, inner corner low
-        lower = [pt(u, bt_ * (1 - u * u) ** 0.55) for u in reversed(us)]
-        almond = [P(*p) for p in upper + lower]
-        layer = Canvas(cv.w, cv.h, white)
-        layer.polygon([P(*p) for p in upper] + [P(*pt(1, -0.45)), P(*pt(-1, -0.45))][::-1], shadow_w)  # under the lid
-        cu, cvv = -0.08, 0.1
-        rx, ry = iw, 1.2                                  # in u, v units: as wide as iw of the eye, taller than it
-        for k in range(24):                               # the iris: bands, dark under the lid to light below
-            f0, f1 = k / 24, (k + 1) / 24
-            g = max(0.0, (f0 - 0.3) / 0.7)
-            col = tuple(round(iris[i] * (0.45 + 0.55 * min(1.0, f0 / 0.3)) if f0 < 0.3 else iris[i] + (light[i] - iris[i]) * g)
-                        for i in range(3))
-            band = []
-            for f in (f0, f1):
-                v = cvv - ry + 2 * ry * f
-                half = rx * math.sqrt(max(0.0, 1 - ((v - cvv) / ry) ** 2))
-                band.append((P(*pt(cu + half, v)), P(*pt(cu - half, v))))
-            layer.polygon([band[0][0], band[0][1], band[1][1], band[1][0]], col)
-        dark = tuple(v // 5 for v in iris)
-        ring = [P(*pt(cu + rx * math.cos(a), cvv + ry * math.sin(a))) for a in (2 * math.pi * k / 24 for k in range(25))]
-        layer.line(ring, tuple(v // 3 for v in iris), 0.012 * uy)
-        layer.polygon([P(*pt(cu + 0.4 * rx * math.cos(a), cvv - 0.1 + 0.6 * math.sin(a))) for a in
-                       (2 * math.pi * k / 16 for k in range(16))], dark)                  # the pupil, narrow, upright
-        for hu, hv, r in ((cu + 0.35 * rx, -0.35, 0.22), (cu - 0.3 * rx, 0.55, 0.09)):     # highlights, both eyes alike
-            hx, hy = P(*pt(hu, hv)); rr = r * e.get('shine', 1.0) * w / 2 * ux
-            layer.ellipse(hx, hy, rr, rr, (255, 255, 255))
-        cv.paste(layer, almond)
-        lw = e.get('lid_width', 0.45)                   # the upper lid's thickness at its outer end, of h/2
-        top = [pt(u, -0.95 * (1 - u * u) ** tp + 0.12 * (1 - u) / 2 - lw * (0.35 + 0.65 * (u + 1) / 2)) for u in us]
-        flick = [pt(1.12, -0.3), pt(1.06, 0.1)]       # the lid's dark end turned down past the outer corner
-        cv.polygon([P(*p) for p in upper + flick + top[::-1]], lid)
-        if e.get('lower') == 'dark':                   # a dark lower lid on the outer part (Medion, Marky)
-            cv.line([P(*pt(u, bt_ * max(0.0, 1 - u * u) ** 0.55)) for u in (0.0, 0.35, 0.7, 0.95, 1.06)], lid, 0.016 * uy)
-        else:
-            cv.line([P(*pt(u, bt_ * (1 - u * u) ** 0.55)) for u in (0.15, 0.45, 0.75, 0.95)],
-                    tuple((a + c) // 2 for a, c in zip(lid, sk)), 0.01 * uy)
+        def Q(pts):                      # u -1 inner .. 1 outer corner, v -1 top .. 1 bottom (of h/2)
+            return [P(side * (x0 + u * w / 2), y0 + v * h / 2 - u * math.sin(tilt) * w / 2 * 0.6) for u, v in pts]
+        body = [(u, top(u)) for u in us] + [(1, 1 - rc), (1 - rc, 1), (-1 + rc, 1), (-1, 1 - rc)]
+        layer = Layer(ft.w, ft.h)
+        i0, i1 = cu - iw, cu + iw
+        layer.polygon(Q(body), grey)
+        # the whites: wedges low beside the iris only, a shadow band under the lid across the eye (4-14% white)
+        for a, b_ in ((i0 - 0.34, i0), (i1, i1 + 0.4)):
+            layer.polygon(Q([(a, 0.2), (b_, 0.2), (b_, 1.5), (a, 1.5)]), white)
+        layer.polygon(Q([(u, low(u) - 0.1) for u in us] + [(1, low(1) + 0.3), (-1, low(-1) + 0.3)]), mix(lid, grey, 0.45))
+        vd, vc = 0.3, 0.68                          # near black down to vd, the iris's colour to vc, then its light
+        layer.polygon(Q([(i0, -2), (i1, -2), (i1, vd), (i0, vd)]), dark)
+        layer.polygon(Q([(i0, vd), (i1, vd), (i1, vc), (i0, vc)]), iris)
+        layer.polygon(Q([(i0, vc), (i1, vc), (i1, 1.5), (i0, 1.5)]), light)
+        if e.get('pupil', True):
+            layer.polygon(Q([(cu - 0.22 * iw, vd), (cu + 0.22 * iw, vd), (cu + 0.22 * iw, vc + 0.12), (cu - 0.22 * iw, vc + 0.12)]), dark)
+        hc, hw = cu + side * 0.22 * iw, 0.34 * iw * shine          # +u is the viewer's left on the model's left eye
+        layer.polygon(Q([(hc - hw, low(hc) - 0.1), (hc + hw, low(hc) - 0.1), (hc + hw, low(hc) + 0.42 * shine),
+                         (hc - hw, low(hc) + 0.42 * shine)]), (255, 255, 255))
+        lc = cu - side * 0.6 * iw
+        layer.polygon(Q([(lc - 0.08, 0.5), (lc + 0.08, 0.5), (lc + 0.08, 0.8), (lc - 0.08, 0.8)]), (255, 255, 255))
+        ft.paste(layer, Q(body))
+        ext, wrap = e.get('lid_ext', 0.12), e.get('wrap', 0.5)
+        ft.polygon(Q([(u, top(u) - 0.04) for u in us] + [(1 + ext, top(1) + 0.1), (1 + ext, wrap), (0.86, wrap)] +
+                     [(u, low(u)) for u in reversed(us) if u <= 0.86]), lid)
+        if e.get('lower') == 'dark':
+            ft.polygon(Q([(-0.3, 0.8), (1 - rc * 0.5, 0.8), (1 + ext * 0.5, 0.65), (1 + ext * 0.5, 1.0), (1 - rc * 0.6, 1.14),
+                          (-0.3, 1.14)]), lid)
+        elif e.get('under', True):
+            ft.polygon(Q([(-0.7, 1.0), (0.9, 1.0), (0.9, 1.32), (-0.7, 1.32)]), under)
         if b:
-            # bars close over the eyes, often the hair's colour: Medion's broad arcs, Murasame's straight bars sloping
-            # down to the nose, Syntesis's and Hayward's long thin arcs, Irene's short blocks
             bc = rgb(b.get('colour', '#3a2010'))
-            by, bw, bx = b.get('y', y0 - h * 0.85), b.get('w', w), x0 + b.get('x', 0.0)
-            bt, ar = math.radians(b.get('tilt', 6)), b.get('arch', 0.012)
-            th, tap = b.get('thick', 0.03), b.get('taper', 1.0)
+            th, gap = b.get('thick', 0.035), b.get('gap', 0.012)
+            by = b.get('y', y0 - h / 2 - gap - th / 2 - rd * 0.5 * h / 2)
+            bw, bx = b.get('w', w * 1.05), x0 + b.get('x', 0.02)
+            bt, ar, tap = math.radians(b.get('tilt', 0)), b.get('arch', 0.006), b.get('taper', 1.0)
             mid = [(bx - bw / 2 + bw * k / 6, by - math.sin(math.pi * k / 6) * ar - (k / 6 - 0.5) * math.sin(bt) * bw * 0.5)
                    for k in range(7)]                                    # inner end (k 0) to outer
             half = [th / 2 * (1 - (1 - tap) * k / 6) for k in range(7)]
-            cv.polygon([P(side * x, yy - t) for (x, yy), t in zip(mid, half)] +
+            ft.polygon([P(side * x, yy - t) for (x, yy), t in zip(mid, half)] +
                        [P(side * x, yy + t) for (x, yy), t in reversed(list(zip(mid, half)))], bc)
 
 
 def sample(canvas, px_u, h, corners, density):
-    """a texture for a polygon of these head-frame corners (A B C D): (w, h, 15-bit words), each texel the mean of
-    3 x 3 canvas samples through the corners' bilinear map"""
+    """a texture for a polygon of these head-frame corners (A B C D): (w, h, 15-bit words) through the corners'
+    bilinear map; canvas (skin, features) from paint_face: each texel the feature at its middle if one is drawn
+    there (hard steps on the texel grid, as the disc's), else the mean of 3 x 3 samples of the skin (its soft
+    shading)"""
+    base, ft = canvas
     L = lambda a, b: math.dist(a, b)
     A, B, C, D = corners
     dx, dy = density if isinstance(density, tuple) else (density, density)     # texels a unit across, down
     tw = min(64, max(8, -(-round(max(L(A, B), L(D, C)) * dx) // 8) * 8))
     th = min(64, max(2, round(max(L(A, D), L(B, C)) * dy)))
     uv = [h.face_xy(p) for p in corners]
-    CW, CH = canvas.w, canvas.h
-    to_px = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)
-    pix = canvas.px
+    CW, CH = base.w, base.h
+
+    def at(s_, t_):
+        x = (1 - s_) * (1 - t_) * uv[0][0] + s_ * (1 - t_) * uv[1][0] + s_ * t_ * uv[2][0] + (1 - s_) * t_ * uv[3][0]
+        y = (1 - s_) * (1 - t_) * uv[0][1] + s_ * (1 - t_) * uv[1][1] + s_ * t_ * uv[2][1] + (1 - s_) * t_ * uv[3][1]
+        return (min(CH - 1, max(0, int((y - Y0) / (Y1 - Y0) * CH))), min(CW - 1, max(0, int((X1 - x) / (X1 - X0) * CW))))
     out = []
     n = 3
     for j in range(th):
         for i in range(tw):
+            py, px = at((i + 0.5) / tw, (j + 0.5) / th)
+            f = ft.px[py][px]
+            if f is not None:
+                out.append(word(*f)); continue
             acc = [0, 0, 0]
             for sj in range(n):
                 for si in range(n):
-                    s_, t_ = (i + (si + 0.5) / n) / tw, (j + (sj + 0.5) / n) / th
-                    x = (1 - s_) * (1 - t_) * uv[0][0] + s_ * (1 - t_) * uv[1][0] + s_ * t_ * uv[2][0] + (1 - s_) * t_ * uv[3][0]
-                    y = (1 - s_) * (1 - t_) * uv[0][1] + s_ * (1 - t_) * uv[1][1] + s_ * t_ * uv[2][1] + (1 - s_) * t_ * uv[3][1]
-                    cx, cy = to_px(x, y)
-                    c = pix[min(CH - 1, max(0, int(cy)))][min(CW - 1, max(0, int(cx)))]
+                    py, px = at((i + (si + 0.5) / n) / tw, (j + (sj + 0.5) / n) / th)
+                    c = base.px[py][px]
                     for k in range(3): acc[k] += c[k]
             out.append(word(*(min(255, round(v / n / n)) for v in acc)))
     return tw, th, out
@@ -603,7 +652,7 @@ def build(spec):
     # across, the vertical stretch softening them; the rest of the face plainer
     density = s.get('texel', 16)
     eye_density = tuple(s.get('eye_texel', (26, 12)))
-    canvas, px_u = paint_face(h, max(density, *eye_density))
+    base, ft, px_u = paint_face(h, max(density, *eye_density))
     e = s.get('eyes')
     def on_eye(corners):
         if e is None: return False
@@ -614,7 +663,7 @@ def build(spec):
     textures = []
     for q in textured:
         corners = [M.pts[i] for i in q]
-        textures.append(sample(canvas, px_u, h, corners, eye_density if on_eye(corners) else (density, density)))
+        textures.append(sample((base, ft), px_u, h, corners, eye_density if on_eye(corners) else (density, density)))
         M.quad(q, 0, tex=len(textures) - 1)
     return M, textures, h.ring(7, 0)
 
