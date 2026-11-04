@@ -10,7 +10,9 @@ It is then moved so its chin sits on the host head's chin (makepack.chin_anchor)
   skull   a lattice of rings round the head: r0 the crown, r1-r4 the cranium (CROWN_Y), r5-r7 from r4 down to the
           jaw line (JAW: the chin in front, the jaw's angle under the ears, the nape behind), ten columns (COLS:
           degrees from the face, + toward +x). Its cells are hair or skin by the hairline; hair cells are pushed out
-          from the middle ("volume"), skin cells in front (columns within 60 degrees) are the textured face.
+          from the middle ("volume"), skin cells in front (columns within 60 degrees) are the textured face, or,
+          with "face", the face is built on a disc face's own polygons in their place (disc_face: a few large
+          planes over few points of its own, as the disc's faces are lit).
   face    painted in front view (paint_face: x in half-widths, + the viewer's left; y in heights), the skin and its
           soft shading on one canvas and the features hard-edged on another, and sampled into each face cell's
           texture through its corners (VDP1 maps a texture's corners A B C D, top left clockwise, onto the polygon's
@@ -31,7 +33,12 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
                       Julian's full one (1); "facet": 0.06 the hair shell's ridges
     "face": "Synbios" | "Synbios:0" (its lowest tier unless said) | {"Synbios": 0.5, "Julian": 0.5}   the face's
                       shape (jaw, cheeks, nose, brow) taken from disc heads (makepack.py reads them into "_face": [(weight, face_ref's triangles)]):
-                      the face lattice's points put on them, weighted (Head.fit); "jaw" then unused
+                      the face lattice's points put on them, weighted (Head.fit); "jaw" then unused. The face's
+                      polygons are one of these faces' own (disc_face), tried heaviest first, of equals in the order
+                      named, until one fits (M.face_mesh which, M.face_rejects why not the others)
+    "face_mesh": "Synbios" (that face's polygons only) | false (the lattice's cells, as before 4 Nov)
+    "face_sides": 97 the angle the disc face's sides are drawn forward to end at (past 75 degrees; 0 as they are)
+    "skin_texel": 8  texels a unit on face polygons with nothing drawn on them (one colour: 8 x 2 texels)
     "shading": 1.0   soft shadows painted in the face (hairline, eye sockets, nose, lip, chin)
     "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
     "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
@@ -118,7 +125,7 @@ class Head:
         self.middle = (0.0, 0.5 * self.H, 0.0)
         # "_face": disc faces (face_ref) to put the face on, weighted; their eye line on ours, their eye line to chin
         # on ours, their front at the eye line on the skull's
-        self.refs, self.fitted = [], {}
+        self.refs, self.fitted, self.meshes = [], {}, []
         if s.get('_face'):
             U, y_e = self.H * (1 - ye), self.H * ye
             zf = self.surface(0, ye)[2]
@@ -127,6 +134,8 @@ class Head:
                 self.refs.append((w / tot, [tuple((x * U, y_e + y * U, zf + z * U) for x, y, z in t) for t in tris]))
             self.fit_from = (0.0, y_e, 0.0)
             self.snap = 0.2 * U
+            for mp, mpolys in s.get('_face_mesh') or []:     # disc faces' own polygons to build the face on
+                self.meshes.append(([(x * U, y_e + y * U, zf + z * U) for x, y, z in mp], [tuple(q) for q in mpolys]))
         self.face_cols = s.get('face_cols', 95 if self.refs else FACE_COLS)
 
     # ---- the surface -----------------------------------------------------------------------------------------
@@ -282,19 +291,24 @@ def face_ref(pts, polys, textures):
     eye = sum(ys) / len(ys)
     U = chin - eye
     near = lambda c: sum(abs(a - b) for a, b in zip(unpack(c), skin)) < 70
-    tris = []
+    tris, sel = [], []
+    norm = lambda p: ((p[0] - cx) / U, (p[1] - eye) / U, p[2] / U)
     for vs, dirr, tx, colour in polys:
         q = [pts[v] for v in vs]
         cen = [sum(p[i] for p in q) / 4 for i in range(3)]
         if not (dirr & 0xF == 2 or (near(colour) and abs(cen[0] - cx) <= xr and cen[1] <= chin)): continue
-        q = [((p[0] - cx) / U, (p[1] - eye) / U, p[2] / U) for p in q]
+        sel.append(vs)
+        q = [norm(p) for p in q]
         for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
             if len({tuple(p) for p in t}) == 3: tris.append(t)
     ts = [v for v in (ray_tri((0.0, 0.0, 100.0), (0.0, 0.0, -1.0), t) for t in tris) if v is not None]
     if not ts: raise ValueError('the eye line misses the face')
     zf = 100.0 - max(ts)
     tris = [tuple((x, y, z - zf) for x, y, z in t) for t in tris]
-    return tris, {'eye_line_to_chin': round(U, 3), 'half_width': round(xr / U, 3), 'triangles': len(tris)}
+    # the face's own polygons and points (Head.mesh: the face built on them), in the same units
+    local = {v: k for k, v in enumerate(dict.fromkeys(v for vs in sel for v in vs))}
+    mesh = ([(x, y, z - zf) for x, y, z in (norm(pts[v]) for v in local)], [tuple(local[v] for v in vs) for vs in sel])
+    return tris, {'eye_line_to_chin': round(U, 3), 'half_width': round(xr / U, 3), 'triangles': len(tris), 'mesh': mesh}
 
 
 def colgroup(d0, d1):
@@ -534,11 +548,11 @@ def eyes(ft, e, b, P, sk):
                        [P(side * x, yy + t) for (x, yy), t in reversed(list(zip(mid, half)))], bc)
 
 
-def sample(canvas, px_u, h, corners, density):
+def sample(canvas, px_u, h, corners, density, stats=None):
     """a texture for a polygon of these head-frame corners (A B C D): (w, h, 15-bit words) through the corners'
     bilinear map; canvas (skin, features) from paint_face: each texel the feature at its middle if one is drawn
     there (hard steps on the texel grid, as the disc's), else the mean of 3 x 3 samples of the skin (its soft
-    shading)"""
+    shading). stats: a dict given the number of feature texels ("features")"""
     base, ft = canvas
     L = lambda a, b: math.dist(a, b)
     A, B, C, D = corners
@@ -554,12 +568,13 @@ def sample(canvas, px_u, h, corners, density):
         return (min(CH - 1, max(0, int((y - Y0) / (Y1 - Y0) * CH))), min(CW - 1, max(0, int((X1 - x) / (X1 - X0) * CW))))
     out = []
     n = 3
+    nf = 0
     for j in range(th):
         for i in range(tw):
             py, px = at((i + 0.5) / tw, (j + 0.5) / th)
             f = ft.px[py][px]
             if f is not None:
-                out.append(word(*f)); continue
+                out.append(word(*f)); nf += 1; continue
             acc = [0, 0, 0]
             for sj in range(n):
                 for si in range(n):
@@ -567,6 +582,7 @@ def sample(canvas, px_u, h, corners, density):
                     c = base.px[py][px]
                     for k in range(3): acc[k] += c[k]
             out.append(word(*(min(255, round(v / n / n)) for v in acc)))
+    if stats is not None: stats['features'] = nf
     return tw, th, out
 
 
@@ -616,16 +632,27 @@ def build(spec):
         else:
             M.quad(orient(M, [a, b_, u, a], (0.0, 0.5 * h.H, 0.0)), c1)
             M.quad(orient(M, [b_, d, u, b_], (0.0, 0.5 * h.H, 0.0)), c2_)
+    cells, top, side = [], set(), set()     # the face's cells; the points under the hair's lower edge; at its sides
     for b in range(1, 7):
         for c in range(n):
             c2 = (c + 1) % n
             q = [ids[b, c], ids[b, c2], ids[b + 1, c2], ids[b + 1, c]]
             hair_cell = is_hair(b, c)
             face = not hair_cell and abs(COLS[c]) <= h.face_cols and abs(COLS[c2]) <= h.face_cols
+            if face:
+                cells.append(q)
+                if is_hair(b - 1, c): top.update(q[:2])
+                if abs(COLS[c2]) >= 95: side.update((q[1], q[2]))
+                if abs(COLS[c]) >= 95: side.update((q[0], q[3]))
             ymid = sum(M.pts[i][1] for i in q) / 4
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
             else: M.quad(q, col(hair if hair_cell else skin))
+    h.face_mesh, h.face_rejects = None, []
+    for k, mesh in enumerate(h.meshes if cells else ()):  # the face on a disc face's own polygons: the first that fits
+        built = disc_face(M, h, ids, cells, line, top, side, mesh)
+        if built is not None: textured, h.face_mesh = built, k; break
+    M.face_mesh, M.face_rejects = h.face_mesh, h.face_rejects     # which (None: the lattice's face); why not others
     if 'headband' in s: headband(M, h, s['headband'], ids, is_hair, col)
     # the neck: a short wide stub. The disc's head parts end at the chin (the body's collar or scarf brings the
     # rest), so the head is placed by its chin and the neck only reaches a little below it into the body; seen
@@ -661,20 +688,448 @@ def build(spec):
         return any(min(xs) < sx * ex + ew / 2 and max(xs) > sx * ex - ew / 2 for sx in (1, -1)) and \
             min(ys) < ey + eh * 0.6 and max(ys) > ey - eh * 0.8
     textures = []
+    plain = s.get('skin_texel', 8)
     for q in textured:
         corners = [M.pts[i] for i in q]
-        textures.append(sample((base, ft), px_u, h, corners, eye_density if on_eye(corners) else (density, density)))
+        st = {}
+        tx = sample((base, ft), px_u, h, corners, eye_density if on_eye(corners) else (density, density), st)
+        if not st['features']:              # skin only: its soft shading wants fewer texels, one colour the fewest
+            tx = sample((base, ft), px_u, h, corners, (plain, plain))
+            if len(set(tx[2])) == 1: tx = (8, 2, tx[2][:1] * 16)
+        textures.append(tx)
         M.quad(q, 0, tex=len(textures) - 1)
+    used = sorted({i for f in M.faces for i in f[0]})        # points nothing draws (the lattice's face, replaced)
+    if len(used) < len(M.pts):
+        new = {o: k for k, o in enumerate(used)}
+        M.pts = [M.pts[o] for o in used]
+        M.faces = [([new[i] for i in f[0]],) + tuple(f[1:]) for f in M.faces]
     return M, textures, h.ring(7, 0)
+
+
+def disc_face(M, h, ids, cells, line, top, side, mesh):
+    """the face built on a disc face's own polygons (mesh: points and polygons, from face_ref, its points fitted
+    onto "face" as the lattice's are), in place of the lattice's face cells (cells): a few large planes over few
+    points, lit by the engine as the disc's (docs/HEAD_STYLE.md, the face under the engine's light). -> the face's
+    polygons (point numbers), their corners turned for their textures; None, M untouched, if the face does not fit
+    our head (h.face_rejects says why: a polygon folded or turned over, the outline pinched or out of order;
+    mostly beasts' and robots' faces, and some under hair as Kate's).
+      - its sides past 75 degrees are drawn forward to end at "face_sides" (97: the ears' place; the disc's faces
+        reach on behind their hair, past our skull), its points above our hairline brought down onto it (under the
+        hair), and these go: its polygons under the jaw facing down and back (the lattice's underside is there),
+        those the bringing down turned over or flattened, any piece apart from its main one (textured skin under
+        the hair behind);
+      - the hairline's points (top: the lattice's points under the hair's lower edge) and the sides' (side: on the
+        95 degree columns) into the face's outline: onto its point near them; else the face grows to them where
+        they are beyond it, so the hairline and the head's width stay as the spec draws them; where the face
+        already reaches over them (a step in the hairline its edge cuts across) onto its edge, the step eased;
+        then outline points nearer than that made one;
+      - the jaw's points onto the face's outline points between the hairline's and sides', in order, nearest
+        overall (by angle round the face would cross over where the outline turns back on itself);
+      - the model's left half (+x) kept and mirrored onto the right: the disc's faces are drawn alike on both
+        sides, the steps above can come out differently on each;
+      - the face's outline points no lattice point took put into the lattice's polygon along that edge, the
+        lattice's polygons cut where moving their points folded them; so the two meet exactly, and the face keeps
+        its own points and so its own normals"""
+    mp, mpolys = mesh
+    fit0 = [h.fit(p) for p in mp]
+    deg_of = lambda p: math.degrees(math.atan2(p[0], -p[2]))
+    tmax = max(abs(deg_of(p)) for p in fit0)
+    sides = h.s.get('face_sides', 97)
+    def squeeze(p):
+        d = deg_of(p)
+        if not sides or tmax <= sides or abs(d) <= 75: return p
+        return h.surface(math.copysign(75 + (abs(d) - 75) * (sides - 75) / (tmax - 75), d), p[1] / h.H)
+    fitted = [squeeze(p) for p in fit0]
+    face_cols = [c for c in range(len(COLS)) if abs(COLS[c]) <= 95 and abs(COLS[(c + 1) % len(COLS)]) <= 95]
+
+    def hair_y(deg):
+        """the hairline's height at deg: the row the hair comes down to in that column (by the lattice's points)"""
+        a = max(-95.0, min(95.0, deg))
+        for c in face_cols:
+            d0, d1 = COLS[c], COLS[(c + 1) % len(COLS)]
+            if min(d0, d1) <= a <= max(d0, d1):
+                r = min(7, line[colgroup(d0, d1)])
+                y0, y1 = M.pts[ids[r, c]][1], M.pts[ids[r, (c + 1) % len(COLS)]][1]
+                return y0 + (y1 - y0) * (a - d0) / (d1 - d0)
+        return 0.0
+    P = []
+    for p in fitted:
+        d, hy = deg_of(p), hair_y(deg_of(p))
+        P.append(h.surface(d, hy / h.H) if p[1] < hy else p)
+    size = lambda n: math.sqrt(sum(v * v for v in n))
+    def turned(q, n0, tiny):
+        """a polygon turned over against its normal on the disc n0 (larger than tiny), or a quad folded: a triangle of
+        it (either way across) turned over and more than a tenth of its area"""
+        dot = lambda n: sum(n[i] * n0[i] for i in range(3))
+        whole = newell([P[j] for j in q])
+        if size(whole) > tiny and dot(whole) <= 0: return True
+        if len(q) == 3: return False
+        for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]), (q[1], q[2], q[3]), (q[1], q[3], q[0])):
+            n = newell([P[j] for j in t])
+            if dot(n) <= 0 and size(n) > max(tiny, 0.1 * size(whole)): return True
+        return False
+    polys, dirs = [], []                                    # the polygons, each one's normal on the disc
+    for q in mpolys:
+        q = list(dict.fromkeys(q))
+        if len(q) < 3: continue
+        n0 = newell([fit0[i] for i in q])
+        if n0[1] > 0.5 * size(n0) and n0[2] > 0: continue                                      # under the jaw
+        # brought down onto the hairline and turned over or flattened there: under the hair, gone
+        if turned(q, n0, 0.0) or size(newell([P[i] for i in q])) < 0.05 * size(n0): continue
+        polys.append(q); dirs.append(n0)
+    # one piece: the polygons joined by edges to the most (some faces carry textured skin behind, under the hair)
+    group = list(range(len(polys)))
+    def root(k):
+        while group[k] != k: group[k] = group[group[k]]; k = group[k]
+        return k
+    by_edge = {}
+    for k, q in enumerate(polys):
+        for a, b in zip(q, q[1:] + q[:1]): by_edge.setdefault(frozenset((a, b)), []).append(k)
+    for ks in by_edge.values():
+        for k in ks[1:]: group[root(k)] = root(ks[0])
+    from collections import Counter
+    main = Counter(root(k) for k in range(len(polys))).most_common(1)[0][0]
+    dirs = [n for k, n in enumerate(dirs) if root(k) == main]
+    polys = [q for k, q in enumerate(polys) if root(k) == main]
+    if not simple(polys):
+        h.face_rejects.append('outline not one loop'); return None
+
+    def boundary():
+        """{edge: (polygon, a, b)} of the edges of one polygon, a -> b in its order"""
+        cnt = {}
+        for k, q in enumerate(polys):
+            for a, b in zip(q, q[1:] + q[:1]): cnt.setdefault(frozenset((a, b)), []).append((k, a, b))
+        return {e: v[0] for e, v in cnt.items() if len(v) == 1}
+    lb = loop_of([list(dict.fromkeys(q)) for q in cells])
+    # angles round the face, seen from the middle of the head at the eye line (psi)
+    c0 = h.fit_from
+    polar = lambda p: (math.atan2(p[0], -p[2]), math.atan2(c0[1] - p[1], math.hypot(p[0], p[2])))
+    ph = [polar(P[j])[1] for j in loop_of(polys)]
+    mid = (max(ph) + min(ph)) / 2
+    psi = lambda p: (lambda t, f: math.atan2(f - mid, t))(*polar(p))
+    turn = lambda a, b: (b - a + math.pi) % (2 * math.pi) - math.pi          # signed, the short way round
+    gap = lambda a, b: abs(turn(a, b))
+    # the hairline into the face's outline: each of its points onto the outline's point near it, else into the
+    # outline's edge across its angle round the face: itself where it is beyond the face (the face grows to it), on
+    # the edge where the face reaches over it (a step in the hairline the face's edge cuts across: the step eased)
+    tol = 0.04 * h.W
+    take = {}
+    for v in lb:
+        if v not in top and v not in side: continue
+        pos = M.pts[v]; pv = psi(pos)
+        bd = boundary()
+        j = min({x for e in bd for x in e}, key=lambda x: math.dist(P[x], pos))
+        if math.dist(P[j], pos) < tol: take[v] = j; continue
+        def across(e):
+            _, a, b = bd[e]
+            d = turn(psi(P[a]), psi(P[b]))
+            return d != 0 and 0 <= turn(psi(P[a]), pv) / d <= 1
+        cand = [e for e in bd if across(e)] or list(bd)
+        # (of equals, the edge on the model's left: that half is kept and mirrored below)
+        k, a, b = bd[min(cand, key=lambda e: (round(seg_dist(pos, *(P[x] for x in e)), 9), -sum(P[x][0] for x in e)))]
+        ray = [pos[i] - c0[i] for i in range(3)]; L = math.sqrt(sum(x * x for x in ray)) or 1
+        ray = [x / L for x in ray]
+        tris = [(P[r[0]], P[r[i]], P[r[i + 1]]) for r in polys for i in range(1, len(r) - 1)]
+        if any(ray_tri(c0, ray, t) is not None for t in tris):
+            t = max(0.0, min(1.0, turn(psi(P[a]), pv) / (turn(psi(P[a]), psi(P[b])) or 1)))
+            pos = tuple(P[a][i] + (P[b][i] - P[a][i]) * t for i in range(3))
+        P.append(tuple(pos)); take[v] = len(P) - 1
+        q = polys[k]; i = q.index(a)
+        polys[k] = q[:i + 1] + [take[v]] + q[i + 1:]
+    cut = [pieces(q, P, n) for q, n in zip(polys, dirs)]
+    dirs = [n for rs, n in zip(cut, dirs) for r in rs]
+    polys = [r for rs in cut for r in rs]
+    if not simple(polys):
+        h.face_rejects.append('outline not one loop with the hairline in'); return None
+    # neighbouring outline points nearer than tol made one (the one a lattice point took kept): tiny edges make
+    # slivers the lattice's straight edges then turn over
+    fb = loop_of(polys)
+    held = set(take.values())
+    weld = {}
+    for a, b in zip(fb, fb[1:] + fb[:1]):
+        a, b = weld.get(a, a), weld.get(b, b)
+        if a != b and math.dist(P[a], P[b]) < tol:
+            if b in held and a not in held: a, b = b, a
+            weld[b] = a
+            for k_, v_ in list(weld.items()):
+                if v_ == b: weld[k_] = a
+    if weld:
+        take = {v: weld.get(j, j) for v, j in take.items()}
+        merged = [(list(dict.fromkeys(weld.get(j, j) for j in q)), n) for q, n in zip(polys, dirs)]
+        polys, dirs = [q for q, n in merged if len(q) >= 3], [n for q, n in merged if len(q) >= 3]
+        if not simple(polys):
+            h.face_rejects.append('outline not one loop after welding'); return None
+        fb = loop_of(polys)
+    # the rest of the lattice's outline onto the face's in order: between each two hairline points (taken above)
+    # the lattice's points onto the face's outline points between theirs, keeping their order, nearest overall
+    # (by angle round the face would cross over where the face's outline turns back on itself: a notch at the jaw)
+    nf = len(fb)
+    anchors = [i for i, v in enumerate(lb) if v in take]
+    if anchors:
+        def runs(f):
+            at = {j: i for i, j in enumerate(f)}
+            seq = [at[take[lb[i]]] for i in anchors]
+            return sum((y - x) % nf for x, y in zip(seq, seq[1:] + seq[:1]))
+        if runs(fb[::-1]) < runs(fb): fb = fb[::-1]
+        if runs(fb) not in (0, nf):
+            h.face_rejects.append('hairline out of order round the face'); return None
+        at = {j: i for i, j in enumerate(fb)}
+        for i0, i1 in zip(anchors, anchors[1:] + [anchors[0] + len(lb)]):
+            inner = [lb[i % len(lb)] for i in range(i0 + 1, i1)]
+            if not inner: continue
+            p0, p1 = at[take[lb[i0]]], at[take[lb[i1 % len(lb)]]]
+            span_ = (p1 - p0) % nf if (p1 - p0) % nf or len(anchors) > 1 else nf
+            chain = [fb[(p0 + k) % nf] for k in range(span_ + 1)]
+            # cost[k][j]: the best for the first k + 1 points with point k on chain[j]
+            cost = [[math.dist(M.pts[inner[0]], P[c]) for c in chain]]
+            for v in inner[1:]:
+                prev, best_, row = cost[-1], float('inf'), []
+                for j, c in enumerate(chain):
+                    best_ = min(best_, prev[j])
+                    row.append(best_ + math.dist(M.pts[v], P[c]))
+                cost.append(row)
+            j = min(range(len(chain)), key=lambda j: cost[-1][j])
+            for k in range(len(inner) - 1, -1, -1):
+                take[inner[k]] = chain[j]
+                if k: j = min(range(j + 1), key=lambda jj: cost[k - 1][jj])
+    else:
+        fpsi = {j: psi(P[j]) for j in fb}
+        for v in lb:
+            if v not in take: take[v] = min(fb, key=lambda j: gap(fpsi[j], psi(M.pts[v])))
+    # one side mirrored onto the other: the disc's faces are drawn alike on both sides, but the steps above (the
+    # cuts, the welds, points just on the face's edge) can come out differently on each, so the model's left half
+    # (+x) is kept and mirrored, the lattice's points there take the mirrors of their twins' (a face with polygons
+    # across its middle is left as it is)
+    eps = 1e-6 * h.W
+    if not any(min(P[j][0] for j in q) < -eps and max(P[j][0] for j in q) > eps for q in polys):
+        cm = {c: COLS.index(-COLS[c]) if -COLS[c] in COLS else c for c in range(len(COLS))}     # 180 its own
+        twin = {ids[r, c]: ids[r, cm[c]] for r, c in ids}
+        mj = {}
+        def mirror(j):
+            if abs(P[j][0]) <= eps: return j
+            if j not in mj: P.append((-P[j][0], P[j][1], P[j][2])); mj[j] = len(P) - 1
+            return mj[j]
+        polys0, dirs0 = polys, dirs
+        half = [(q, n) for q, n in zip(polys, dirs) if all(P[j][0] >= -eps for j in q)]
+        polys = [q for q, n in half] + [[mirror(j) for j in reversed(q)] for q, n in half]
+        dirs = [n for q, n in half] + [(-n[0], n[1], n[2]) for q, n in half]
+        right = {v: j for v, j in take.items() if (M.pts[v][0] > eps and P[j][0] >= -eps) or
+                 (abs(M.pts[v][0]) <= eps and abs(P[j][0]) <= eps)}
+        if simple(polys):                               # onto the mirrored outline (its middle can change)
+            ring_ = [j for j in loop_of(polys) if P[j][0] >= -eps]
+            for v, j in right.items():
+                if j not in ring_:
+                    on = [k for k in ring_ if abs(P[k][0]) <= eps] if abs(M.pts[v][0]) <= eps else ring_
+                    if on: right[v] = min(on, key=lambda k: math.dist(P[k], P[j]))
+        for v in lb:
+            if v in right: continue
+            if M.pts[v][0] < -eps and twin.get(v) in right and P[right[twin[v]]][0] >= -eps:
+                right[v] = mirror(right[twin[v]])
+            elif abs(M.pts[v][0]) <= eps:                    # on the middle: the face's middle point nearest
+                mids = [j for q in polys for j in q if abs(P[j][0]) <= eps]
+                if mids: right[v] = min(mids, key=lambda j: math.dist(P[j], M.pts[v]))
+        h.face_mirror = (len(right) == len(lb), simple(polys), set(right.values()) <= set(loop_of(polys)) if simple(polys) else None)
+        if all(h.face_mirror):
+            take = right
+            fb = loop_of(polys)
+        else: polys, dirs = polys0, dirs0               # as it was
+    # the lattice's outline in order should meet the face's in order (a check: h.face_order the steps back); the
+    # face's loop turned to run as the lattice's
+    pos = {j: i for i, j in enumerate(fb)}
+    seq = [pos[take[v]] for v in lb]
+    steps = [(y - x) % len(fb) for x, y in zip(seq, seq[1:] + seq[:1])]
+    fwd = sum(s for s in steps if s <= len(fb) // 2); back = sum(len(fb) - s for s in steps if s > len(fb) // 2)
+    h.face_order = min(fwd, back)
+    if back > fwd: fb = fb[::-1]
+    # the face's outline points no lattice point took (between two that did): into the lattice's polygon along
+    # that edge (hair, side, jaw), at the face's point, so neither side moves (moved onto the lattice's straight
+    # edge, inside the curve of the head, a thin face polygon turned over)
+    pos = {j: i for i, j in enumerate(fb)}
+    between = {}
+    for v1, v2 in zip(lb, lb[1:] + lb[:1]):
+        a, b = take[v1], take[v2]
+        if a == b: continue
+        k = (pos[b] - pos[a]) % len(fb)
+        mids = [fb[(pos[a] + t) % len(fb)] for t in range(1, k)]
+        if mids: between[v1, v2] = mids
+    if any(len(m) > 4 for m in between.values()):
+        h.face_rejects.append('a lattice edge along more than five of the face outline edges'); return None
+    # polygons flattened onto the hairline (their points all on the hair's lower edge, no area left) go
+    edge = [(P[take[a]], P[take[b]]) for a, b in zip(lb, lb[1:] + lb[:1]) if a in top and b in top]
+    on_edge = lambda j: any(seg_dist(P[j], a, b) < 1e-6 for a, b in edge)
+    span = max(math.dist(P[a], P[b]) for q in polys for a in q for b in q)
+    thin = lambda q: size(newell([P[j] for j in q])) < 0.02 * max(math.dist(P[a], P[b]) for a in q for b in q) ** 2
+    keep = [not (all(on_edge(j) for j in q) and thin(q)) for q in polys]
+    polys, dirs = [q for q, k in zip(polys, keep) if k], [n for n, k in zip(dirs, keep) if k]
+    # the face must fit: every polygon still facing the way it did on the disc, not folded, and the outlines in order
+    bad = [([P[j] for j in q], n0) for q, n0 in zip(polys, dirs) if turned(q, n0, 1e-4 * span ** 2)]
+    h.face_bad = bad
+    h.face_dbg = (list(P), [list(q) for q in polys], dict(take), list(lb), list(fb), [M.pts[v] for v in lb])
+    if h.face_order or bad:
+        h.face_rejects.append(f'outline steps back {h.face_order}' if h.face_order else f'{len(bad)} polygons turned in')
+        return None
+    # the lattice's polygons round the face: their points on the face's, the face's points between put in, each cut
+    # where that made it fold (an eased step pulls a hair polygon's corner across it), each piece facing as it did
+    saved = (list(M.pts), list(M.faces))
+    before = {k: newell([M.pts[i] for i in dict.fromkeys(f[0])]) for k, f in enumerate(M.faces) if set(take) & set(f[0])}
+    for v, j in take.items(): M.pts[v] = P[j]
+    faces, folded = [], 0
+    for k, f in enumerate(M.faces):
+        if k not in before: faces.append(f); continue
+        grown = list(dict.fromkeys(f[0]))
+        for (v1, v2), mids in between.items():
+            for i in range(len(grown)):
+                a, b = grown[i], grown[(i + 1) % len(grown)]
+                if (a, b) in ((v1, v2), (v2, v1)):
+                    ins = [M.point(P[j]) for j in (mids if (a, b) == (v1, v2) else mids[::-1])]
+                    grown = grown[:i + 1] + ins + grown[i + 1:]
+                    break
+        q = []                                          # corners now in one place: one
+        for i in grown:
+            if not q or math.dist(M.pts[i], M.pts[q[-1]]) > 1e-9: q.append(i)
+        while len(q) > 1 and math.dist(M.pts[q[0]], M.pts[q[-1]]) <= 1e-9: q.pop()
+        if len(q) < 3: continue
+        for r in pieces(q, M.pts, before[k]):
+            n = newell([M.pts[i] for i in r])
+            if sum(n[i] * before[k][i] for i in range(3)) <= 0 and size(n) > 1e-4 * span ** 2:
+                folded += 1; h.face_folds = getattr(h, 'face_folds', []) + [[M.pts[i] for i in r]]
+            faces.append((r + [r[0]] if len(r) == 3 else r, *f[1:]))
+    if folded:                                          # a lattice polygon turned over: not this face
+        M.pts, M.faces = saved[0], saved[1]
+        h.face_rejects.append(f'{folded} hair or skin polygons turned over'); return None
+    M.faces = faces
+    tidy(M)
+    new, out = {}, []
+    for q in polys:
+        q = [new.setdefault(i, M.point(P[i])) for i in q]
+        if len(q) == 3: q.append(q[0])
+        q = orient(M, q, (0.0, sum(M.pts[i][1] for i in q) / 4, 0.0))
+        out.append(tex_corners(M, q))
+    h.face_tris = [tuple(M.pts[i] for i in t) for q in out for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))
+                   if len(set(t)) == 3]
+    return out
+
+
+def newell(pts):
+    """a polygon's normal times twice its area (Newell's method)"""
+    n = [0.0, 0.0, 0.0]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    return n
+
+
+def seg_dist(p, a, b):
+    ab = [b[i] - a[i] for i in range(3)]
+    L = sum(v * v for v in ab)
+    t = 0.0 if not L else max(0.0, min(1.0, sum((p[i] - a[i]) * ab[i] for i in range(3)) / L))
+    return math.dist(p, [a[i] + ab[i] * t for i in range(3)])
+
+
+def simple(polys):
+    """the polygons' outline one loop, no point on it twice"""
+    from collections import Counter
+    e = Counter(frozenset((a, b)) for q in polys for a, b in zip(q, q[1:] + q[:1]) if a != b)
+    deg = Counter(x for k, c in e.items() if c == 1 for x in k)
+    return bool(deg) and all(v == 2 for v in deg.values()) and len(loop_of(polys)) == len(deg)
+
+
+def loop_of(polys):
+    """the outline of polygons (point numbers) as one loop of points in order (the longest, if several)"""
+    from collections import Counter
+    e = Counter(frozenset((a, b)) for q in polys for a, b in zip(q, q[1:] + q[:1]) if a != b)
+    nb = {}
+    for k, c in e.items():
+        if c == 1:
+            a, b = tuple(k); nb.setdefault(a, []).append(b); nb.setdefault(b, []).append(a)
+    seen, out = set(), []
+    for v0 in nb:
+        if v0 in seen: continue
+        loop, prev, v = [v0], None, v0
+        seen.add(v0)
+        while True:
+            nxt = [w for w in nb[v] if w != prev and w not in seen]
+            if not nxt: break
+            prev, v = v, nxt[0]; loop.append(v); seen.add(v)
+        out.append(loop)
+    return max(out, key=len)
+
+
+def pieces(q, P, n0):
+    """a polygon cut into convex quads and triangles where it has more than four corners or is not convex (points
+    put into the face's outline: the hairline's step makes a notch): every piece convex and turned as the polygon
+    was on the disc (n0), with no other corner inside it; of the ways to cut it, the fewest pieces of those whose
+    pieces all face within about 80 degrees of n0, else the one whose worst piece faces most nearly as n0"""
+    sub = lambda a, b: [a[i] - b[i] for i in range(3)]
+    cross = lambda u, v: (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    dot = lambda u, v: sum(u[i] * v[i] for i in range(3))
+    L0 = math.sqrt(dot(n0, n0)) or 1
+
+    def facing(r):
+        n = newell([P[i] for i in r]); L = math.sqrt(dot(n, n))
+        return dot(n, n0) / L / L0 if L else -1.0
+
+    def ok(r):
+        # each corner turns the way n0 does: a triangle's by at least 3 degrees (no slivers), a quad's may run
+        # straight (a point put on an edge: a triangle with a point on its side)
+        for k in range(len(r)):
+            a, b, c = P[r[k - 1]], P[r[k]], P[r[(k + 1) % len(r)]]
+            u, v = sub(b, a), sub(c, b)
+            sine = dot(cross(u, v), n0) / ((math.sqrt(dot(u, u) * dot(v, v)) * L0) or 1)
+            if sine < (0.05 if len(r) == 3 else -0.02): return False
+        for j in q:
+            if j in r: continue
+            if all(dot(cross(sub(P[r[(k + 1) % len(r)]], P[r[k]]), sub(P[j], P[r[k]])), n0) > 0 for k in range(len(r))):
+                return False
+        return True
+    memo = {}
+
+    def best(r):
+        if r in memo: return memo[r]
+        n, opts = len(r), []
+        if n == 3 or (n == 4 and ok(r)): opts.append((facing(r) if ok(r) else -2.0, [list(r)]))
+        for i in range(n if n > 3 else 0):
+            for L in (4, 3):
+                if L >= n: continue
+                a = tuple(r[(i + k) % n] for k in range(L))
+                if not ok(a): continue
+                sb, pb = best(tuple(r[(i + L - 1 + k) % n] for k in range(n - L + 2)))
+                opts.append((min(facing(a), sb), [list(a)] + pb))
+        if not opts: opts.append((-2.0, [[r[0], r[k], r[k + 1]] for k in range(1, n - 1)]))
+        memo[r] = max(opts, key=lambda o: (o[0] > 0.17, -len(o[1]), o[0]))
+        return memo[r]
+    return best(tuple(q))[1]
+
+
+def tidy(M):
+    """polygons whose corners met (the lattice's points put on the face's outline): two corners in one place make
+    a triangle (its repeated corner last, as orient's), fewer than three places nothing"""
+    faces = []
+    for idx, *rest in M.faces:
+        q = []
+        for i in (idx[:3] if idx[3] == idx[0] else idx):
+            if all(math.dist(M.pts[i], M.pts[k]) > 1e-9 for k in q): q.append(i)
+        if len(q) < 3: continue
+        faces.append((q + [q[0]] if len(q) == 3 else q, *rest))
+    M.faces = faces
+
+
+def tex_corners(M, q):
+    """the polygon's corners turned (its winding kept) so its texture's rows run across the face: a quad's A-B the
+    most level edge; a triangle's (A = D) B-C the most upright, A across from it (sample: texels across from A)"""
+    lev = lambda a, b: abs(M.pts[a][0] - M.pts[b][0]) - abs(M.pts[a][1] - M.pts[b][1])
+    if q[3] == q[0]:
+        t = q[:3]
+        k = max(range(3), key=lambda k: -lev(t[(k + 1) % 3], t[(k + 2) % 3]))
+        return [t[k], t[(k + 1) % 3], t[(k + 2) % 3], t[k]]
+    k = max(range(4), key=lambda k: lev(q[k], q[(k + 1) % 4]) + lev(q[(k + 3) % 4], q[(k + 2) % 4]))
+    return q[k:] + q[:k]
 
 
 def orient(M, q, inside):
     """the polygon's corners in the order that turns it away from `inside` (a triangle keeps its repeated corner
     last)"""
     P = M.pts
-    a, b, c = (P[i] for i in q[:3])
-    u = [b[k] - a[k] for k in range(3)]; v = [c[k] - a[k] for k in range(3)]
-    nrm = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    nrm = newell([P[i] for i in dict.fromkeys(q)])
     cen = [sum(P[i][k] for i in q) / 4 for k in range(3)]
     if sum(nrm[k] * (cen[k] - inside[k]) for k in range(3)) >= 0: return q
     return [q[0], q[2], q[1], q[0]] if q[3] == q[0] else [q[0], q[3], q[2], q[1]]
@@ -686,6 +1141,12 @@ def ears(M, h, e, skin, shade_):
     for side in (1, -1):
         deg = side * 97
         top, bot = h.surface(deg, 0.53), h.surface(deg, 0.71)
+        # on a disc face's polygons (disc_face) the face's sides can reach past the skull: the ear out on them
+        if getattr(h, 'face_tris', None):
+            def out_to_face(p):
+                ts = [v for v in (ray_tri((0.0, p[1], p[2]), (side, 0.0, 0.0), t) for t in h.face_tris) if v is not None]
+                return (side * (max(ts) + 0.01), p[1], p[2]) if ts and max(ts) > abs(p[0]) else p
+            top, bot = out_to_face(top), out_to_face(bot)
         mid = tuple((top[i] + bot[i]) / 2 for i in range(3))
         out = lambda p, d: (p[0] + side * d, p[1], p[2])
         if e['type'] == 'elf':

@@ -220,19 +220,22 @@ def build(gear, pts):
 def encode(M, base_index):
     """(point bytes, normal bytes, polygon bytes, attribute bytes) of the Mesh, its indices after base_index points"""
     P = M.pts
-    sub = lambda a, b: [a[i] - b[i] for i in range(3)]
-    cross = lambda u, v: [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
     norm = lambda u: (lambda L: [x / L for x in u] if L else [0.0, -1.0, 0.0])(math.sqrt(sum(x * x for x in u)))
     vnorm = [[0.0, 0.0, 0.0] for _ in P]
     polys, attrs = [], []
+    def newell(q):                              # the normal of the whole polygon, not its first three corners
+        q = [P[i] for i in dict.fromkeys(q)]   # (a quad's first three can lie in a line: a point on an edge)
+        n = [0.0, 0.0, 0.0]
+        for a, b in zip(q, q[1:] + q[:1]):
+            n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1])
+        return n
     for idx, col, double, out, tex, sort in M.faces:
-        a, b, c = (P[i] for i in idx[:3])
-        n = cross(sub(b, a), sub(c, a))
+        n = newell(idx)
         if out is not None:
             cen = [sum(P[i][k] for i in idx) / 4 for k in range(3)]
             if sum(n[k] * (cen[k] - out[k]) for k in range(3)) < 0:            # turn it outward
                 idx = [idx[0], idx[3], idx[2], idx[1]] if idx[3] != idx[0] else [idx[0], idx[2], idx[1], idx[0]]
-                a, b, c = (P[i] for i in idx[:3]); n = cross(sub(b, a), sub(c, a))
+                n = newell(idx)
         n = norm(n)
         for i in set(idx):
             for k in range(3): vnorm[i][k] += n[k]
