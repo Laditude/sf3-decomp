@@ -505,3 +505,67 @@ ORIG(0x0605E324) int f_0605E324(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x006_set_hooks ((s32 (*)())0x06043D24)
+#define f_0605FDF8 ((s32 (*)())0x0605FDF8)
+#define f_0605FE78 ((s32 (*)())0x0605FE78)
+#define f_060603BC ((s32 (*)())0x060603BC)
+#define f_060604B8 ((s32 (*)())0x060604B8)
+#define f_06060A58 ((s32 (*)())0x06060A58)
+void f_0605EB20(void);
+
+ORIG(0x0605EB20) void f_0605EB20(void)
+{
+  u8 *p;
+  u8 *o;
+  u16 *t;
+  s32 x, z;
+
+  p = (u8 *)MEM32(MEM32(0x00290000));
+  MEM32(0x060634C8) = (u32)p;
+  if ((MEM8(p) & 2) && !(MEM8(p) & 0x80)) {
+    MEM32(0x060634C4) = 0x060A000C;
+    MEM16(0x060634C0) = MEM16(0x060A0008);
+  } else {
+    MEM32(0x060634C4) = 0x0029210C;
+    MEM16(0x060634C0) = MEM16(0x00292108);
+  }
+  f_0605FDF8();
+  f_0605FE78(0x06062300);
+  f_060604B8((s8)MEMS16(MEM32(MEM32(0x060634C8) + 12) + 12));
+  f_06060A58();
+  f_060603BC(0x189, 0xC0000);
+  x006_set_hooks(0x0606233C);
+  o = (u8 *)x005_obj_alloc();
+  MEM32(0x060636D0) = (u32)o;
+  if (o == 0) {
+    s1st_debug_print(0x0605EB08, 0x18, 0x18);
+  } else {
+    MEM32(o + 88) = 0;
+    MEM8(o + 92) = 0;
+    o = (u8 *)MEM32(0x060636D0);
+    MEM32(o + 12) = 0;
+    MEM32(o + 16) = 0;
+    MEM32(o + 20) = 0;
+    MEM32(o + 60) = 0x80000000;
+    MEM32(o + 64) = 0x80000000;
+    MEM32(o + 60) = 0x80000000;
+    MEM32(o + 40) = 0;
+    MEM32(o + 44) = 0;
+    MEM32(o + 48) = 0;
+    MEM32(o + 28) = 0x10000;
+    MEM32(o + 32) = 0x10000;
+    MEM32(o + 36) = 0x10000;
+    if (MEMS16(MEM32(0x0602A054) + 0x12) == 4 && x002_flag_test(0xC11) == 0)
+      x005_obj_set_script(MEM32(0x060636D0), 0x0606229C);
+  }
+  MEM16(0x06063710) = 0x43C;
+  for (z = 4; z <= 59; z++) {
+    for (x = 4; x <= 59; x++) {
+      t = (u16 *)(0x060B6000 + (0x100 + (z - 4) * 0x40 + x) * 2);
+      *t = (*t & 0xFF00) | 2;
+    }
+  }
+}
+

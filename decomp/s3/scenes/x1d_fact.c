@@ -868,3 +868,34 @@ ORIG(0x0605EEB0) int f_0605EEB0(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605F128
+void f_0605F128(void);
+
+ORIG(0x0605F128) void f_0605F128(void)
+{
+  undefined4 uVar1;
+  undefined4 *puVar2;
+  int iVar3;
+  
+  iVar3 = 0;
+  do {
+    puVar2 = (undefined4 *)(iVar3 * 8 + 0x60632c8);
+    uVar1 = f_0606027C(*puVar2);
+    *(undefined4 *)(iVar3 * 4 + 0x6065d10) = uVar1;
+    f_06060314(*puVar2,*(undefined4 *)(iVar3 * 4 + 0x6063318));
+    iVar3 = (int)(char)((char)iVar3 + '\x01');
+  } while (iVar3 < 7);
+  iVar3 = 0;
+  do {
+    puVar2 = (undefined4 *)(iVar3 * 8 + 0x60632c8);
+    f_0606038C(*puVar2);
+    f_06060314(*puVar2,*(undefined4 *)(*(u32 *)(iVar3 * 8 + 0x60632cc) * 4 + 0x6063340));
+    iVar3 = (int)(char)((char)iVar3 + '\x01');
+  } while (iVar3 < 7);
+  s1st_task_add(0x605f1dc,0x100);
+  s1st_task_add(0x605f28c,0x100);
+  return;
+}
+

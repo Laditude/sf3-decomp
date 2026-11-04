@@ -542,3 +542,337 @@ ORIG(0x0605EBCC) void f_0605EBCC(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605F6F4 ((s32 (*)())0x0605F6F4)
+void f_0605E5A4(void);
+
+ORIG(0x0605E5A4) void f_0605E5A4(void)
+{
+  undefined2 *puVar1;
+  int iVar2;
+  
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  s1st_sound_cmd(0x20c);
+  (*(volatile u32 *)0x06023AF4) = 0xf;
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
+  s1st_fade_wait();
+  s1st_task_remove(0x605f69c);
+  f_0605F6F4(4);
+  x022_actor_set_pos(7,0x2f00000,0x2800000);
+  x022_actor_turn_to(7,0x4000);
+  f_0605EAD0();
+  iVar2 = x022_camera_obj();
+  *(undefined1 *)(iVar2 + 0x5d) = 0;
+  x022_camera_follow(7,0);
+  puVar1 = (*(u16 *volatile *)0x0603CA80);
+  (*(u16 *volatile *)0x0603CA80)[1] = 0xb000;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar1;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(u16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E6AC(void);
+
+ORIG(0x0605E6AC) void f_0605E6AC(void)
+{
+  undefined2 *puVar1;
+  int iVar2;
+  
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  s1st_sound_cmd(0x20c);
+  (*(volatile u32 *)0x06023AF4) = 0xf;
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
+  s1st_fade_wait();
+  s1st_task_remove(0x605f69c);
+  f_0605F6F4(1);
+  x022_actor_set_pos(7,0x2f00000,0x4400000);
+  x022_actor_turn_to(7,0x4000);
+  f_0605EAD0();
+  iVar2 = x022_camera_obj();
+  *(undefined1 *)(iVar2 + 0x5d) = 0;
+  x022_camera_follow(7,0);
+  puVar1 = (*(u16 *volatile *)0x0603CA80);
+  (*(u16 *volatile *)0x0603CA80)[1] = 0xb000;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar1;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(u16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E7B4(void);
+
+ORIG(0x0605E7B4) void f_0605E7B4(void)
+{
+  undefined2 *puVar1;
+  int iVar2;
+  
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  s1st_sound_cmd(0x20c);
+  (*(volatile u32 *)0x06023AF4) = 0xf;
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
+  s1st_fade_wait();
+  s1st_task_remove(0x605f69c);
+  f_0605F6F4(5);
+  x022_actor_set_pos(7,0x1b00000,0x400000);
+  x022_actor_turn_to(7,0x4000);
+  f_0605EAD0();
+  iVar2 = x022_camera_obj();
+  *(undefined1 *)(iVar2 + 0x5d) = 0;
+  x022_camera_follow(7,0);
+  puVar1 = (*(u16 *volatile *)0x0603CA80);
+  (*(u16 *volatile *)0x0603CA80)[1] = 0xb000;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar1;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(u16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E8BC(void);
+
+ORIG(0x0605E8BC) void f_0605E8BC(void)
+{
+  undefined2 *puVar1;
+  int iVar2;
+  
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  s1st_sound_cmd(0x20c);
+  (*(volatile u32 *)0x06023AF4) = 0xf;
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
+  s1st_fade_wait();
+  s1st_task_remove(0x605f69c);
+  f_0605F6F4(1);
+  x022_actor_set_pos(7,0x1100000,0x4400000);
+  x022_actor_turn_to(7,-0x4000);
+  x022_wait(6);
+  f_0605EAD0();
+  iVar2 = x022_camera_obj();
+  *(undefined1 *)(iVar2 + 0x5d) = 0;
+  x022_camera_follow(7,0);
+  puVar1 = (*(u16 *volatile *)0x0603CA80);
+  (*(u16 *volatile *)0x0603CA80)[1] = 0x5000;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar1;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(u16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_0CE84 ((s32 (*)())0x0600CE84)
+#define f_0605F4D4 ((s32 (*)())0x0605F4D4)
+void f_0605F32C(undefined1 param_1);
+
+ORIG(0x0605F32C) void f_0605F32C(undefined1 param_1)
+{
+  u32 pipe_frame[10];   /* the stack locals at Ghidra's offsets */
+  short sVar1;
+  undefined1 *puVar2;
+  char cVar3;
+  char *pcVar4;
+  undefined4 uVar5;
+  int iVar6;
+  int iVar7;
+  int iVar8;
+  uint uVar9;
+  
+  iVar7 = 0;
+  puVar2 = (undefined1 *)0x6063b14;
+  do {
+    *puVar2 = 0;
+    iVar7 = iVar7 + 1;
+    puVar2 = puVar2 + 1;
+  } while (iVar7 < 0x10);
+  switch(param_1) {
+  case 1:
+  case 2:
+  case 3:
+    (*(volatile u8 *)0x06063B18) = 1;
+    (*(volatile u8 *)0x06063B19) = 1;
+    (*(volatile u8 *)0x06063B1A) = 1;
+    (*(volatile u8 *)0x06063B1B) = 1;
+    uVar5 = 1;
+    break;
+  case 4:
+    (*(volatile u8 *)0x06063B1C) = 1;
+    (*(volatile u8 *)0x06063B1D) = 1;
+    (*(volatile u8 *)0x06063B1E) = 1;
+    (*(volatile u8 *)0x06063B1F) = 1;
+    uVar5 = 4;
+    break;
+  case 5:
+    (*(volatile u8 *)0x06063B20) = 1;
+    (*(volatile u8 *)0x06063B21) = 1;
+    (*(volatile u8 *)0x06063B22) = 1;
+    (*(volatile u8 *)0x06063B23) = 1;
+    uVar5 = 5;
+    break;
+  default:
+    goto switchD_0605f35c_default;
+  }
+  f_0605F4D4(uVar5);
+switchD_0605f35c_default:
+  (*(volatile u16 *)0x06063B10) = 4;
+  (*(volatile u16 *)0x06063B0C) = 4;
+  (*(volatile u16 *)0x06063B12) = -1;
+  (*(volatile u16 *)0x06063B0E) = -1;
+  iVar7 = 0;
+  do {
+    iVar6 = 0;
+    do {
+      iVar8 = iVar7 * 4 + iVar6;
+      uVar9 = iVar8 + 0xcU & 0xf;
+      if (*(char *)(iVar8 + 0x6063b14) == '\0') {
+        cVar3 = -4;
+      }
+      else {
+        if (iVar6 < (*(volatile u16 *)0x06063B0C)) {
+          (*(volatile u16 *)0x06063B0C) = (short)iVar6;
+        }
+        if ((short)(*(volatile u16 *)0x06063B0E) < iVar6) {
+          (*(volatile u16 *)0x06063B0E) = (short)iVar6;
+        }
+        if (iVar7 < (*(volatile u16 *)0x06063B10)) {
+          (*(volatile u16 *)0x06063B10) = (short)iVar7;
+        }
+        if ((short)(*(volatile u16 *)0x06063B12) < iVar7) {
+          (*(volatile u16 *)0x06063B12) = (short)iVar7;
+        }
+        cVar3 = (char)uVar9 * '\x04' + -0x40;
+      }
+      iVar6 = iVar6 + 1;
+      ((char *)((u8 *)pipe_frame + 0x0))[uVar9] = cVar3;
+    } while (iVar6 < 4);
+    iVar7 = iVar7 + 1;
+    iVar6 = 0;
+  } while (iVar7 < 4);
+  pcVar4 = (char *)0x6063b14;
+  do {
+    *pcVar4 = ((char *)((u8 *)pipe_frame + 0x0))[iVar6];
+    iVar6 = iVar6 + 1;
+    pcVar4 = pcVar4 + 1;
+  } while (iVar6 < 0x10);
+  if ((*(volatile u16 *)0x06063B0C) == 4) {
+    (*(volatile u16 *)0x06063B10) = 0;
+    (*(volatile u16 *)0x06063B0C) = 0;
+    (*(volatile u16 *)0x06063B12) = 0x800;
+    (*(volatile u16 *)0x06063B0E) = 0x800;
+  }
+  else {
+    (*(volatile u16 *)0x06063B0C) = (*(volatile u16 *)0x06063B0C) * 0x200;
+    (*(volatile u16 *)0x06063B0E) = ((*(volatile u16 *)0x06063B0E) + 1) * 0x200;
+    sVar1 = 3 - (*(volatile u16 *)0x06063B12);
+    (*(volatile u16 *)0x06063B12) = (4 - (*(volatile u16 *)0x06063B10)) * 0x200;
+    (*(volatile u16 *)0x06063B10) = sVar1 * 0x200;
+    s1st_0CE84(0x6063b14);
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605F4D4
+void f_0605F4D4(char param_1);
+
+ORIG(0x0605F4D4) void f_0605F4D4(char param_1)
+{
+  int iVar1;
+  undefined1 uVar2;
+  int iVar3;
+  
+  iVar3 = (int)param_1;
+  x002_cutscene_begin();
+  if (((iVar3 - 1U & 0xff) < 2) || (iVar3 == 3)) {
+    iVar1 = x022_actor_get(0x3f);
+    uVar2 = 1;
+  }
+  else {
+    iVar1 = x022_actor_get(0x3f);
+    uVar2 = 0;
+  }
+  *(undefined1 *)(iVar1 + 0x5c) = uVar2;
+  iVar1 = x022_actor_get(0x41);
+  *(undefined1 *)(iVar1 + 0x5c) = uVar2;
+  iVar1 = x022_actor_get(0x42);
+  *(undefined1 *)(iVar1 + 0x5c) = uVar2;
+  iVar1 = x022_actor_get(0x43);
+  *(undefined1 *)(iVar1 + 0x5c) = uVar2;
+  if (iVar3 == 4) {
+    iVar1 = x022_actor_get(0x40);
+  }
+  else {
+    iVar1 = x022_actor_get(0x40);
+  }
+  *(u8 *)(iVar1 + 0x5c) = (iVar3 == 4);
+  if (iVar3 == 5) {
+    iVar3 = x022_actor_get(0x3d);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    iVar3 = x022_actor_get(0x3e);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    iVar3 = x022_actor_get(0x44);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    iVar3 = x002_flag_test(0xc3d);
+    if (iVar3 == 0) {
+      x022_actor_set_pos(0x3d,0x1f00000,0xb00000);
+      x022_actor_set_pos(0x3e,0x2100000,0xb00000);
+    }
+    iVar3 = x002_flag_test(0xc3c);
+    if (iVar3 == 0) {
+      iVar3 = x002_flag_test(0x280);
+      if (iVar3 == 0) {
+        x022_load_char_sprites(0x60628b8,0x26ee0c);
+        s1st_load_wait();
+        x022_actors_add(0x6062858);
+        x002_flag_set(0x280);
+        x022_actor_set_pos(0x45,0x10000000,0x10000000);
+        x022_actor_set_pos(0x1f,0x10000000,0x10000000);
+        goto LAB_0605f644;
+      }
+    }
+    iVar3 = x002_flag_test(0x280);
+    if (iVar3 != 1) goto LAB_0605f644;
+    iVar3 = x022_actor_get(0x45);
+    uVar2 = 1;
+  }
+  else {
+    iVar3 = x022_actor_get(0x3d);
+    uVar2 = 0;
+    *(undefined1 *)(iVar3 + 0x5c) = 0;
+    iVar3 = x022_actor_get(0x3e);
+    *(undefined1 *)(iVar3 + 0x5c) = 0;
+    iVar3 = x022_actor_get(0x44);
+    *(undefined1 *)(iVar3 + 0x5c) = 0;
+    iVar3 = x002_flag_test(0x280);
+    if (iVar3 != 1) goto LAB_0605f644;
+    iVar3 = x022_actor_get(0x45);
+  }
+  *(undefined1 *)(iVar3 + 0x5c) = uVar2;
+  iVar3 = x022_actor_get(0x33);
+  *(undefined1 *)(iVar3 + 0x5c) = uVar2;
+  iVar3 = x022_actor_get(0x1f);
+  *(undefined1 *)(iVar3 + 0x5c) = uVar2;
+LAB_0605f644:
+  x002_cutscene_end();
+  __asm__ volatile ("");
+  return;
+}
+

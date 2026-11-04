@@ -597,3 +597,116 @@ ORIG(0x060624BC) void f_060624BC(char param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
+#define s1st_dsp_job_new ((s32 (*)())0x06015174)
+#define f_06061C6C ((s32 (*)())0x06061C6C)
+void f_06062104(void);
+
+ORIG(0x06062104) void f_06062104(void)
+{
+  int iVar1;
+  dword a2;
+  dword a1;
+  uint uVar2;
+  
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063940) = s1st_vdp1_slot_alloc(iVar1,0x30,0x30,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x0606397C) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063E54) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x60638e8,0x6061efc,1);
+  s1st_dsp_job_chain(0x22,0x6063910,0);
+  s1st_dsp_job_chain(0x22,0x606394c,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x060639E0) = s1st_vdp1_slot_alloc(iVar1,0x30,0x24,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x6063988,0x6061efc,1);
+  s1st_dsp_job_chain(0x22,0x60639b0,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063A44) = s1st_vdp1_slot_alloc(iVar1,0x30,0xc,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x60639ec,0x6061d78,1);
+  s1st_dsp_job_chain(0x22,0x6063a14,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063AE4) = s1st_vdp1_slot_alloc(iVar1,0x20,0x20,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063B20) = s1st_vdp1_slot_alloc(iVar1,0x10,0x10,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x6063a8c,0x6061d78,1);
+  s1st_dsp_job_chain(0x22,0x6063ab4,0);
+  s1st_dsp_job_chain(0x22,0x6063af0,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063B84) = s1st_vdp1_slot_alloc(iVar1,0x10,0x30,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x6063b2c,0x6061efc,1);
+  s1st_dsp_job_chain(0x22,0x6063b54,0);
+  f_06061C6C();
+  a1 = 0x606609c;
+  (*(volatile u32 *)0x060660A0) = (*(volatile u32 *)0x06063940);
+  (*(volatile u32 *)0x0606609C) = s1st_tex_addr(0xe);
+  (*(volatile u32 *)0x060660A4) = s1st_tex_addr(0xb);
+  (*(volatile u32 *)0x060660A8) = 0x900;
+  (*(volatile u32 *)0x060660AC) = 2;
+  if ((*(volatile u8 *)0x060638E4) == '\0') {
+    (*(volatile u32 *)0x060660AC) = 3;
+  }
+  (*(volatile u32 *)0x060660B0) = 1;
+  (*(volatile u32 *)0x06066100) = (*(volatile u32 *)0x060639E0);
+  (*(volatile u32 *)0x060660FC) = s1st_tex_addr(0xd);
+  (*(volatile u32 *)0x06066104) = s1st_tex_addr(10);
+  (*(volatile u32 *)0x06066104) = (*(volatile u32 *)0x06066104) + 0x480;
+  (*(volatile u32 *)0x06066108) = 0x6c0;
+  (*(volatile u32 *)0x0606610C) = 2;
+  if ((*(volatile u8 *)0x060638E4) == '\0') {
+    (*(volatile u32 *)0x0606610C) = 3;
+  }
+  (*(volatile u32 *)0x06066110) = 1;
+  (*(volatile u32 *)0x06066118) = (*(volatile u32 *)0x06063A44);
+  (*(volatile u32 *)0x06066114) = s1st_tex_addr(0xc);
+  (*(volatile u32 *)0x0606611C) = s1st_tex_addr(10);
+  (*(volatile u32 *)0x06066120) = 0x240;
+  (*(volatile u32 *)0x06066124) = 2;
+  if ((*(volatile u8 *)0x060638E4) == '\0') {
+    (*(volatile u32 *)0x06066124) = 3;
+  }
+  (*(volatile u32 *)0x06066128) = 0;
+  (*(volatile u32 *)0x06066130) = (*(volatile u32 *)0x06063AE4);
+  (*(volatile u32 *)0x0606612C) = s1st_tex_addr(0x27);
+  (*(volatile u32 *)0x06066134) = s1st_tex_addr(6);
+  (*(volatile u32 *)0x06066138) = 0x400;
+  (*(volatile u32 *)0x0606613C) = 2;
+  if ((*(volatile u8 *)0x060638E4) == '\0') {
+    (*(volatile u32 *)0x0606613C) = 3;
+  }
+  (*(volatile u32 *)0x06066140) = 0;
+  (*(volatile u32 *)0x06066148) = (*(volatile u32 *)0x06063B20);
+  (*(volatile u32 *)0x06066144) = s1st_tex_addr(0x24);
+  (*(volatile u32 *)0x0606614C) = s1st_tex_addr(0x22);
+  (*(volatile u32 *)0x0606614C) = (*(volatile u32 *)0x0606614C) + 0xa00;
+  (*(volatile u32 *)0x06066150) = 0x100;
+  (*(volatile u32 *)0x06066154) = 2;
+  if ((*(volatile u8 *)0x060638E4) == '\0') {
+    (*(volatile u32 *)0x06066154) = 3;
+  }
+  (*(volatile u32 *)0x06066158) = 1;
+  (*(volatile u32 *)0x06066160) = (*(volatile u32 *)0x06063B84);
+  (*(volatile u32 *)0x0606615C) = s1st_tex_addr(0x23);
+  (*(volatile u32 *)0x06066164) = s1st_tex_addr(0x21);
+  (*(volatile u32 *)0x06066168) = 0x300;
+  (*(volatile u32 *)0x0606616C) = 2;
+  if ((*(volatile u8 *)0x060638E4) == '\0') {
+    (*(volatile u32 *)0x0606616C) = 3;
+  }
+  (*(volatile u32 *)0x06066170) = 0;
+  uVar2 = 0;
+  do {
+    a2 = 0;
+    if (uVar2 == 1) {
+      a2 = 0x6062034;
+    }
+    s1st_dsp_job_chain(0x33,a1,a2);
+    uVar2 = uVar2 + 1;
+    a1 = a1 + 0x18;
+  } while (uVar2 < 9);
+  return;
+}
+

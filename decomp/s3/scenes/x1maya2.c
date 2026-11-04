@@ -912,3 +912,755 @@ ORIG(0x060617D8) void f_060617D8(short param_1,short param_2,short param_3,short
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605E1C0 ((s32 (*)())0x0605E1C0)
+void f_0605E374(void);
+
+ORIG(0x0605E374) void f_0605E374(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  s1st_task_remove(0x605fdd0);
+  x002_prefetch_exit(4);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x4000;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2f00000,0x900000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,0x4000);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x060669E0) < 1) {
+    (*(volatile s32 *)0x060669E0) = (*(volatile s32 *)0x060669E0) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x060669E0)) {
+    (*(volatile s32 *)0x060669E0) = (*(volatile s32 *)0x060669E0) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x060669E0) < 1) {
+    (*(volatile s32 *)0x060669E0) = (*(volatile s32 *)0x060669E0) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x060669E0) = 0;
+  x022_wait(0x14);
+  f_06063124(0x99,0x60649ec);
+  f_0606319C(0x99);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x3300000,0x900000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 4;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E53C(void);
+
+ORIG(0x0605E53C) void f_0605E53C(void)
+{
+  s1st_task_remove(0x605fdd0);
+  (*(volatile u16 *)0x060669CC) = 0;
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(5);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x5000;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2d00000,0x1900000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,0x4000);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x060669C0) < 1) {
+    (*(volatile s32 *)0x060669C0) = (*(volatile s32 *)0x060669C0) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x060669C0)) {
+    (*(volatile s32 *)0x060669C0) = (*(volatile s32 *)0x060669C0) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x060669C0) < 1) {
+    (*(volatile s32 *)0x060669C0) = (*(volatile s32 *)0x060669C0) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x060669C0) = 0;
+  x022_wait(0x14);
+  f_06063124(0x93,0x60649ec);
+  f_0606319C(0x93);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x3100000,0x1900000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 5;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E70C(void);
+
+ORIG(0x0605E70C) void f_0605E70C(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(6);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x8000;
+  x022_actor_set_speed(7,0x20000,0x10000);
+  f_0605E1C0();
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2700000,0xf00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,-0x8000);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x06066A00) < 1) {
+    (*(volatile s32 *)0x06066A00) = (*(volatile s32 *)0x06066A00) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x06066A00)) {
+    (*(volatile s32 *)0x06066A00) = (*(volatile s32 *)0x06066A00) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x06066A00) < 1) {
+    (*(volatile s32 *)0x06066A00) = (*(volatile s32 *)0x06066A00) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x06066A00) = 0;
+  x022_wait(0x14);
+  f_06063124(0xcf,0x60649ec);
+  f_0606319C(0xcf);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2700000,0xb00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 6;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E8D0(void);
+
+ORIG(0x0605E8D0) void f_0605E8D0(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(7);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xd000;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1100000,0x2f00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,-0x4000);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x06066900) < 1) {
+    (*(volatile s32 *)0x06066900) = (*(volatile s32 *)0x06066900) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x06066900)) {
+    (*(volatile s32 *)0x06066900) = (*(volatile s32 *)0x06066900) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x06066900) < 1) {
+    (*(volatile s32 *)0x06066900) = (*(volatile s32 *)0x06066900) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x06066900) = 0;
+  x022_wait(0x14);
+  f_06063124(0xcd,0x60649ec);
+  f_0606319C(0xcd);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0xd00000,0x2f00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 7;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EB74(void);
+
+ORIG(0x0605EB74) void f_0605EB74(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(8);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x4000;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2f00000,0x3400000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,0x4000);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x060669A0) < 1) {
+    (*(volatile s32 *)0x060669A0) = (*(volatile s32 *)0x060669A0) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x060669A0)) {
+    (*(volatile s32 *)0x060669A0) = (*(volatile s32 *)0x060669A0) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x060669A0) < 1) {
+    (*(volatile s32 *)0x060669A0) = (*(volatile s32 *)0x060669A0) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x060669A0) = 0;
+  x022_wait(0x14);
+  f_06063124(0xce,0x60649ec);
+  f_0606319C(0xce);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x3300000,0x3400000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 8;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605ED38(void);
+
+ORIG(0x0605ED38) void f_0605ED38(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(9);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xc000;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0xf00000,0xf00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,-0x4000);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x06066920) < 1) {
+    (*(volatile s32 *)0x06066920) = (*(volatile s32 *)0x06066920) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x06066920)) {
+    (*(volatile s32 *)0x06066920) = (*(volatile s32 *)0x06066920) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x06066920) < 1) {
+    (*(volatile s32 *)0x06066920) = (*(volatile s32 *)0x06066920) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x06066920) = 0;
+  f_06063124(0x85,0x60649ec);
+  x022_wait(0x14);
+  f_0606319C(0x85);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0xb00000,0xf00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 9;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EEFC(void);
+
+ORIG(0x0605EEFC) void f_0605EEFC(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(10);
+  *(undefined2 *)((*(volatile u32 *)0x0603CA80) + 2) = 0;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1100000,0x1700000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,0);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x06066940) < 1) {
+    (*(volatile s32 *)0x06066940) = (*(volatile s32 *)0x06066940) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x06066940)) {
+    (*(volatile s32 *)0x06066940) = (*(volatile s32 *)0x06066940) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x06066940) < 1) {
+    (*(volatile s32 *)0x06066940) = (*(volatile s32 *)0x06066940) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x06066940) = 0;
+  f_06063124(0x8c,0x60649ec);
+  x022_wait(0x14);
+  f_0606319C(0x8c);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1100000,0x1b00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 10;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605F0C0(void);
+
+ORIG(0x0605F0C0) void f_0605F0C0(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(0xb);
+  *(undefined2 *)((*(volatile u32 *)0x0603CA80) + 2) = 0;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1d00000,0x2f00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,0);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x06066960) < 1) {
+    (*(volatile s32 *)0x06066960) = (*(volatile s32 *)0x06066960) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x06066960)) {
+    (*(volatile s32 *)0x06066960) = (*(volatile s32 *)0x06066960) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x06066960) < 1) {
+    (*(volatile s32 *)0x06066960) = (*(volatile s32 *)0x06066960) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x06066960) = 0;
+  x022_wait(0x14);
+  f_06063124(0xa0,0x60649ec);
+  f_0606319C(0xa0);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1d00000,0x3300000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xb;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605F284(void);
+
+ORIG(0x0605F284) void f_0605F284(void)
+{
+  s1st_task_remove(0x605fdd0);
+  x002_flag_clear(0x141);
+  x002_flag_set(0x138);
+  x002_cutscene_begin();
+  x002_prefetch_exit(0xc);
+  *(undefined2 *)((*(volatile u32 *)0x0603CA80) + 2) = 0;
+  f_0605E1C0();
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2b40000,0x2f00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_turn_to(7,0);
+  s1st_sound_cmd(0x230);
+  while ((*(volatile s32 *)0x06066980) < 1) {
+    (*(volatile s32 *)0x06066980) = (*(volatile s32 *)0x06066980) + 0x40000;
+    x022_wait(1);
+  }
+  s1st_sound_cmd(0x209);
+  while (-0xa0001 < (*(volatile s32 *)0x06066980)) {
+    (*(volatile s32 *)0x06066980) = (*(volatile s32 *)0x06066980) - 0x20000;
+    x022_wait(1);
+  }
+  while ((*(volatile s32 *)0x06066980) < 1) {
+    (*(volatile s32 *)0x06066980) = (*(volatile s32 *)0x06066980) + 0x10000;
+    x022_wait(1);
+  }
+  x022_wait(2);
+  s1st_sound_cmd(0x209);
+  (*(volatile s32 *)0x06066980) = 0;
+  x022_wait(0x14);
+  f_06063124(0xa6,0x60649ec);
+  f_0606319C(0xa6);
+  x022_wait(10);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x2b40000,0x3300000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xc;
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605FDD0(void);
+
+ORIG(0x0605FDD0) void f_0605FDD0(void)
+{
+  int iVar1;
+  
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x06064F00));
+  (*(volatile u32 *)0x06066920) = iVar1 * 0x10 + 0xfed40000;
+  (*(volatile u32 *)0x06066960) = (*(volatile u32 *)0x06066920);
+  (*(volatile u32 *)0x060669E0) = (*(volatile u32 *)0x06066920);
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x06064F02));
+  (*(volatile u32 *)0x06066940) = iVar1 * 0x10 + 0xfed40000;
+  (*(volatile u32 *)0x06066980) = (*(volatile u32 *)0x06066940);
+  (*(volatile u32 *)0x060669C0) = (*(volatile u32 *)0x06066940);
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x06064F04));
+  (*(volatile u32 *)0x06066900) = iVar1 * 0x10 + 0xfed40000;
+  (*(volatile u32 *)0x060669A0) = (*(volatile u32 *)0x06066900);
+  (*(volatile u32 *)0x06066A00) = (*(volatile u32 *)0x06066900);
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x06064F06));
+  (*(volatile u32 *)0x060669C0) = iVar1 * 4 + 0xfed40000;
+  (*(volatile u16 *)0x06064F00) = (*(volatile u16 *)0x06064F00) + 0x16c;
+  (*(volatile u16 *)0x06064F02) = (*(volatile u16 *)0x06064F02) + 0x16c;
+  (*(volatile u16 *)0x06064F04) = (*(volatile u16 *)0x06064F04) + 0x16c;
+  (*(volatile u16 *)0x06064F06) = (*(volatile u16 *)0x06064F06) + 0x2000;
+  iVar1 = x002_flag_test(0x201);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06066900) = 0;
+    (*(volatile u32 *)0x06066A00) = 0;
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605FC98
+void f_0605FC98(void);
+
+ORIG(0x0605FC98) void f_0605FC98(void)
+{
+  int iVar1;
+  int iVar2;
+
+  iVar1 = 0;
+  do {
+    *(dword *)(&(*(volatile u8 *)0x06066900) + iVar1 * 0x20) = 0xfed40000;
+    iVar1 = (int)(short)((short)iVar1 + 1);
+  } while (iVar1 < 10);
+  iVar2 = (int)(*(volatile s16 *)((*(volatile u32 *)0x0602A054) + 0x12));
+  if (iVar2 == 4) {
+    f_0605FD34(7);
+  } else if (iVar2 == 5) {
+    f_0605FD34(6);
+  } else if (iVar2 == 6) {
+    f_0605FD34(8);
+  } else if (iVar2 == 7) {
+    f_0605FD34(0);
+  } else if (iVar2 == 8) {
+    f_0605FD34(5);
+  } else if (iVar2 == 9) {
+    f_0605FD34(1);
+  } else if (iVar2 == 10) {
+    f_0605FD34(2);
+  } else if (iVar2 == 0xb) {
+    f_0605FD34(3);
+  } else if (iVar2 == 0xc) {
+    f_0605FD34(4);
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_06060BD0
+void f_06060BD0(void);
+
+ORIG(0x06060BD0) void f_06060BD0(void)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  x022_load_char_sprites(0x6065070,0x230000);
+  s1st_load_wait();
+  x022_cutscene_start(0x6064fc8);
+  iVar1 = x022_camera_obj();
+  *(undefined1 *)(iVar1 + 0x5d) = 0;
+  iVar1 = x022_actor_get(0x20);
+  *(undefined1 *)(iVar1 + 0x5c) = 0;
+  iVar1 = x022_actor_get(0x28);
+  *(undefined1 *)(iVar1 + 0x5c) = 0;
+  iVar1 = x022_actor_get(0x1f);
+  *(undefined1 *)(iVar1 + 0x5c) = 0;
+  iVar1 = x022_actor_get(0x2b);
+  *(undefined1 *)(iVar1 + 0x5c) = 0;
+  iVar1 = x022_actor_get(0x3d);
+  *(undefined1 *)(iVar1 + 0x5c) = 0;
+  s1st_sound_cmd(0x107);
+  s1st_jingle_wait();
+  x002_play_scene_music();
+  x022_camera_move(0x1100000,-1,0x700000,0);
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  (*(volatile u32 *)0x06023B04) = 0x996;
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1100000,0x700000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_set_speed(0x20,0x30000,0x10000);
+  x022_actor_set_speed(0x28,0x30000,0x10000);
+  x022_actor_set_speed(0x1f,0x30000,0x10000);
+  x022_actor_set_speed(0x2b,0x30000,0x10000);
+  x022_actor_set_speed(0x3d,0x30000,0x10000);
+  iVar1 = x022_actor_get(0x20);
+  *(undefined1 *)(iVar1 + 0x5c) = 1;
+  iVar1 = x022_actor_get(0x28);
+  *(undefined1 *)(iVar1 + 0x5c) = 1;
+  iVar1 = x022_actor_get(0x1f);
+  *(undefined1 *)(iVar1 + 0x5c) = 1;
+  iVar1 = x022_actor_get(0x2b);
+  *(undefined1 *)(iVar1 + 0x5c) = 1;
+  iVar1 = x022_actor_get(0x3d);
+  *(undefined1 *)(iVar1 + 0x5c) = 1;
+  x022_actor_walk_to(0x20,0xf00000,0x900000);
+  x022_actor_walk_to(0x28,0xf00000,0x500000);
+  x022_actor_walk_to(0x1f,0x1100000,0x900000);
+  x022_actor_walk_to(0x2b,0xf00000,0x700000);
+  x022_actor_walk_to(0x3d,0x1100000,0x500000);
+  x022_wait(0xe);
+  x022_actor_run_script_arg(0x20,0x4000,0x60649d4);
+  x022_actor_run_script_arg(0x28,0x4000,0x60649d4);
+  x022_actor_run_script_arg(0x1f,0x4000,0x60649d4);
+  x022_actor_run_script_arg(0x2b,0x4000,0x60649d4);
+  x022_actor_run_script_arg(0x3d,0x4000,0x60649d4);
+  x022_wait(0x1e);
+  x022_actor_boing(0x28,2);
+  x022_actor_wait_script(0x28);
+  x022_actor_run_script_tgt(0x28,0x1002b,0x60649c0);
+  x022_say(0x28,0x80);
+  x022_wait(10);
+  x022_actor_run_script_tgt(0x2b,0x10028,0x60649c0);
+  x022_wait(10);
+  x022_actor_boing(0x2b,2);
+  x022_actor_wait_script(0x2b);
+  x022_say(0x2b,0x80);
+  x022_wait(10);
+  x022_actor_boing(0x28,1);
+  x022_actor_wait_script(0x28);
+  x022_wait(10);
+  x022_actor_run_script_tgt(0x20,0x10007,0x60649c0);
+  x022_wait(10);
+  x022_actor_boing(0x20,2);
+  x022_actor_wait_script(0x20);
+  x022_say(0x20,0x80);
+  x022_wait(10);
+  x022_say(0x37,0x80);
+  x022_actor_walk_to(0x37,0x1100000,0x1100000);
+  x022_actor_wait_move(0x37);
+  x022_actor_boing(0x20,2);
+  x022_actor_wait_script(0x20);
+  x022_actor_run_script_tgt(0x20,0x10037,0x60649c0);
+  x022_wait(10);
+  x022_camera_rotate(0,0x780000,0x3c,0);
+  x022_camera_wait();
+  x022_wait(0x3c);
+  x022_actor_boing(0x20,1);
+  x022_actor_wait_script(0x20);
+  x022_say(0x20,0x80);
+  x022_actor_turn_toward(7,0x37);
+  x022_actor_run_script_tgt(0x28,0x10037,0x60649c0);
+  x022_actor_run_script_tgt(0x1f,0x10037,0x60649c0);
+  x022_actor_run_script_tgt(0x2b,0x10037,0x60649c0);
+  x022_actor_run_script_tgt(0x3d,0x10037,0x60649c0);
+  x022_wait(0x14);
+  x022_actor_boing(0x37,1);
+  x022_actor_wait_script(0x37);
+  x022_say(0x37,0x80);
+  x022_wait(0x1e);
+  x022_actor_boing(0x20,3);
+  x022_actor_boing(0x37,3);
+  x022_wait(0x1e);
+  x022_actor_boing(0x1f,2);
+  x022_actor_wait_script(0x1f);
+  x022_say(0x1f,0x80);
+  x022_wait(10);
+  x022_actor_run_script_tgt(0x37,0x1001f,0x60649c0);
+  x022_wait(10);
+  x022_actor_boing(0x37,2);
+  x022_actor_wait_script(0x37);
+  x022_say(0x37,0x80);
+  x022_wait(10);
+  x022_actor_turn_toward(7,0x3d);
+  x022_actor_run_script_tgt(0x1f,0x1003d,0x60649c0);
+  x022_wait(0x1e);
+  x022_actor_boing(7,2);
+  x022_actor_boing(0x1f,2);
+  x022_actor_wait_script(0x1f);
+  x022_wait(0x1e);
+  x022_actor_turn_toward(7,0x37);
+  x022_actor_run_script_tgt(0x1f,0x10037,0x60649c0);
+  x022_wait(0x14);
+  x022_actor_boing(0x3d,2);
+  x022_actor_wait_script(0x3d);
+  x022_say(0x3d,0x80);
+  x022_wait(10);
+  x022_actor_boing(0x37,1);
+  x022_actor_wait_script(0x37);
+  x022_say(0x37,0x80);
+  x022_wait(10);
+  x022_actor_boing(7,2);
+  x022_actor_boing(0x20,2);
+  x022_actor_boing(0x28,2);
+  x022_actor_boing(0x1f,2);
+  x022_actor_boing(0x2b,2);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0x14);
+  x022_actor_run_script_tgt(0x20,0x10007,0x60649c0);
+  x022_actor_run_script_tgt(0x1f,0x10007,0x60649c0);
+  x022_actor_run_script_tgt(0x28,0x10007,0x60649c0);
+  x022_actor_run_script_tgt(0x2b,0x10007,0x60649c0);
+  x022_actor_run_script_tgt(0x3d,0x10007,0x60649c0);
+  x022_wait(10);
+  x022_actor_walk_to(0x20,0x1100000,0x700000);
+  x022_actor_walk_to(0x1f,0x1100000,0x700000);
+  x022_actor_walk_to(0x28,0x1100000,0x700000);
+  x022_actor_walk_to(0x2b,0x1100000,0x700000);
+  x022_actor_walk_to(0x3d,0x1100000,0x700000);
+  x022_wait(10);
+  x022_actor_set_pos(0x20,0x10000000,0x10000000);
+  x022_actor_set_pos(0x1f,0x10000000,0x10000000);
+  x022_actor_set_pos(0x28,0x10000000,0x10000000);
+  x022_actor_set_pos(0x2b,0x10000000,0x10000000);
+  x022_actor_set_pos(0x3d,0x10000000,0x10000000);
+  x022_wait(0x14);
+  x022_actor_run_script_arg(0x37,0,0x60649d4);
+  x022_wait(10);
+  x022_actor_set_speed(0x37,0x40000,0x20000);
+  x022_actor_walk_to(0x37,0x1100000,0x1300000);
+  x022_wait(0x14);
+  x022_actor_run_script_arg(0x37,-0x8000,0x60649d4);
+  x022_wait(0x14);
+  x022_actor_set_anim(7,3);
+  x022_actor_wait_anim(7);
+  x022_wait(0x14);
+  x022_camera_follow(7,1);
+  x022_actor_set_speed(7,0x40000,0x20000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x1100000,0x1100000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_run_script_arg(0x37,0,0x60649d4);
+  x022_actor_run_script_tgt(7,0x37,0x6064a1c);
+  x022_actor_walk_to(0x37,0x1100000,0x1d00000);
+  x022_actor_wait_move(0x37);
+  x022_actor_walk_to(0x37,0x1500000,0x2100000);
+  x022_actor_wait_move(0x37);
+  x022_actor_walk_to(0x37,0x1500000,0x2f00000);
+  x022_actor_wait_move(0x37);
+  x022_actor_run_script_arg(0x37,-0x4000,0x60649d4);
+  x022_actor_walk_to(0x37,0xf00000,0x2f00000);
+  x022_actor_wait_move(0x37);
+  x022_actor_stop(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_run_script_arg(0x37,-0x8000,0x60649d4);
+  x022_wait(0x14);
+  x022_actor_boing(0x37,1);
+  x022_actor_wait_script(0x37);
+  f_0605E1C0();
+  x022_wait(10);
+  f_0606147C(7,0);
+  x022_actor_run_script_arg(0x37,0x4000,0x60649d4);
+  x022_wait(0x14);
+  x022_actor_boing(0x37,1);
+  x022_actor_wait_script(0x37);
+  x022_say(0x37,0x80);
+  x022_wait(10);
+  x022_actor_set_anim(7,3);
+  x022_actor_wait_anim(7);
+  x022_wait(0x14);
+  x022_actor_run_script_arg(0x37,-0x4000,0x60649d4);
+  x022_wait(10);
+  f_06063124(0xcd,0x60649ec);
+  x022_wait(0x1e);
+  x022_actor_walk_to(0x37,0xd00000,0x2f00000);
+  x022_actor_wait_move(0x37);
+  x022_actor_set_pos(0x37,0x10000000,0x10000000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0xd00000,0x2f00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  s1st_sound_cmd(0x20c);
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xf;
+  x002_cutscene_end();
+  return;
+}
+

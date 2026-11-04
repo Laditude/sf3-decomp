@@ -324,6 +324,10 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x06088300: 0,     # X014 export 64 -> 0x06090550: no register
              0x0602A09C: 1,     # X002 exports 13, 14 -> 0x0602A4FC / 0x0602A530 (a flag set / cleared): r4
              0x0602A0A8: 1,
+             # read off their code (4 Nov 2026): scene fixers had passed the original's r5-r7 leftovers to these
+             0x0600CB1C: 1,     # 1ST: r4's top bit rotated into GBR +408 (scene.h s1st_CB1C): r4
+             0x0600E580: 1,     # 1ST: r4 or'ed into GBR +428 under a mask (s1st_E580): r4
+             0x060C0140: 2,     # X039 export 0 (0x060C0100, a voice clip: file, clip): r4, r5 (r6 set before use)
              # 1ST's stubbed functions (harness.py COMMON_STUBS), recorded since 28 Oct 2026
              0x060111C0: 1,     # frames waited: r4 (kept at @(4,r15))
              0x060120D8: 0,     # the load queue waited for: no register
@@ -366,11 +370,15 @@ def decomp_nargs():
 def nargs(c, pc):
     """the registers a call to pc is compared by: ARGS_READ's for pc, else for the code a module's export slot there
     jumps to (mov.l @(d,pc),r0; jmp @r0): the module at a shared base decides (29 Oct 2026), else 4"""
-    n = ARGS_READ.get(pc)
+    # the slot's target first: a count registered on the slot (a CALLF in some lib file: X012 export 33, region_check,
+    # 5 parameters) would otherwise apply to the other module at that base too (X022 export 33, actor_walk_to, 3:
+    # every field scene's walk compared on r7, 4 Nov 2026)
+    n = None
+    w = c.rd(pc, 2)
+    if w & 0xFF00 == 0xD000 and c.rd(pc + 2, 2) == 0x402B:
+        n = ARGS_READ.get(c.rd(((pc + 4) & ~3) + (w & 0xFF) * 4, 4))
     if n is None:
-        w = c.rd(pc, 2)
-        if w & 0xFF00 == 0xD000 and c.rd(pc + 2, 2) == 0x402B:
-            n = ARGS_READ.get(c.rd(((pc + 4) & ~3) + (w & 0xFF) * 4, 4))
+        n = ARGS_READ.get(pc)
     return NARGS_DEFAULT[0] if n is None else n
 
 

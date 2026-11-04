@@ -121,3 +121,63 @@ ORIG(0x0605E3C8) void f_0605E3C8(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E0BC(void);
+
+ORIG(0x0605E0BC) void f_0605E0BC(void)
+{
+  char cVar1;
+  int a1;
+  
+  cVar1 = *(char *)((*(volatile u32 *)0x0602A054) + 0x102);
+  a1 = 7;
+  if (cVar1 == '\x01') {
+    a1 = 0;
+  }
+  if (cVar1 == '\x02') {
+    a1 = 0x14;
+  }
+  if (cVar1 == '\x03') {
+    a1 = 7;
+  }
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_turn_toward(0x47,a1);
+  s1st_file_load(0x1d8,0x6078000);
+  s1st_load_wait();
+  x033_set_class(0x47,0xd,0x9b0,0x9a7);
+  x002_cutscene_end();
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E150(void);
+
+ORIG(0x0605E150) void f_0605E150(void)
+{
+  char cVar1;
+  int a1;
+  
+  cVar1 = *(char *)((*(volatile u32 *)0x0602A054) + 0x102);
+  a1 = 7;
+  if (cVar1 == '\x01') {
+    a1 = 0;
+  }
+  if (cVar1 == '\x02') {
+    a1 = 0x14;
+  }
+  if (cVar1 == '\x03') {
+    a1 = 7;
+  }
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_turn_toward(0x48,a1);
+  s1st_file_load(0x1d8,0x6078000);
+  s1st_load_wait();
+  x033_level_to(0x48,0x71,0x9dd,0x9a7);
+  x002_cutscene_end();
+  return;
+}
+

@@ -501,3 +501,121 @@ ORIG(0x06061AD4) void f_06061AD4(undefined4 param_1,uint param_2)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605EEC0 ((s32 (*)())0x0605EEC0)
+#define f_0605F848 ((s32 (*)())0x0605F848)
+#define f_0605F8C8 ((s32 (*)())0x0605F8C8)
+#define f_0605FF0C ((s32 (*)())0x0605FF0C)
+#define f_060604AC ((s32 (*)())0x060604AC)
+undefined4 f_0605ED44(void);
+
+ORIG(0x0605ED44) undefined4 f_0605ED44(void)
+{
+  undefined4 uVar1;
+  u8 *rec;
+
+  rec = *(u8 **)(*(u32 *)0x00290000);
+  (*(u8 *volatile *)0x06066318) = rec;
+  if (((rec[0] & 2) == 0) || ((rec[0] & 0x80) != 0)) {
+    (*(volatile u32 *)0x06066314) = 0x29210c;
+    (*(volatile u16 *)0x06066310) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x06066314) = 0x60a000c;
+    (*(volatile u16 *)0x06066310) = (*(volatile u16 *)0x060A0008);
+  }
+  f_0605F848();
+  f_0605F8C8(0x6062728);
+  f_0605FF0C((int)(s8)*(u16 *)(*(int *)((*(u8 *volatile *)0x06066318) + 0xc) + 0xc));
+  f_060604AC();
+  uVar1 = f_0605EEC0(4,3,4);
+  return uVar1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
+#define s1st_dsp_job_new ((s32 (*)())0x06015174)
+void f_06061D98(void);
+
+ORIG(0x06061D98) void f_06061D98(void)
+{
+  int iVar1;
+  dword a2;
+  dword a1;
+  uint uVar2;
+  
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x0606387C) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x060638B8) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063B4C) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063B50) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063B54) = s1st_vdp1_slot_alloc(iVar1,0x30,0x30,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x6063824,0x60619b4,1);
+  s1st_dsp_job_chain(0x22,0x606384c,0);
+  s1st_dsp_job_chain(0x22,0x6063888,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x0606373C) = s1st_vdp1_slot_alloc(iVar1,0x30,0x30,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063778) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x60636e4,0x60619b4,1);
+  s1st_dsp_job_chain(0x22,0x606370c,0);
+  s1st_dsp_job_chain(0x22,0x6063748,0);
+  f_06061900();
+  a1 = 0x6065f5c;
+  (*(volatile u32 *)0x06065F60) = (*(volatile u32 *)0x0606373C);
+  (*(volatile u32 *)0x06065F5C) = s1st_tex_addr(0x5b);
+  (*(volatile u32 *)0x06065F64) = s1st_tex_addr(0x26);
+  (*(volatile u32 *)0x06065F68) = 0x900;
+  (*(volatile u32 *)0x06065F6C) = 3;
+  (*(volatile u32 *)0x06065F70) = 1;
+  (*(volatile u32 *)0x06065F78) = (*(volatile u32 *)0x0606373C);
+  (*(volatile u32 *)0x06065F74) = s1st_tex_addr(0x5c);
+  (*(volatile u32 *)0x06065F7C) = s1st_tex_addr(0x27);
+  (*(volatile u32 *)0x06065F80) = 0x900;
+  (*(volatile u32 *)0x06065F84) = 3;
+  (*(volatile u32 *)0x06065F88) = 1;
+  (*(volatile u32 *)0x06065F90) = (*(volatile u32 *)0x0606373C);
+  (*(volatile u32 *)0x06065F8C) = s1st_tex_addr(0x5a);
+  (*(volatile u32 *)0x06065F94) = s1st_tex_addr(0x2a);
+  (*(volatile u32 *)0x06065F98) = 0x900;
+  (*(volatile u32 *)0x06065F9C) = 3;
+  (*(volatile u32 *)0x06065FA0) = 1;
+  (*(volatile u32 *)0x06065FA8) = (*(volatile u32 *)0x06063778);
+  (*(volatile u32 *)0x06065FA4) = s1st_tex_addr(0x5d);
+  (*(volatile u32 *)0x06065FAC) = s1st_tex_addr(0x2c);
+  (*(volatile u32 *)0x06065FB0) = 0x480;
+  (*(volatile u32 *)0x06065FB4) = 3;
+  (*(volatile u32 *)0x06065FB8) = 1;
+  (*(volatile u32 *)0x06065FC0) = (*(volatile u32 *)0x06063778);
+  (*(volatile u32 *)0x06065FBC) = s1st_tex_addr(0x58);
+  (*(volatile u32 *)0x06065FC4) = s1st_tex_addr(0x28);
+  (*(volatile u32 *)0x06065FC4) = (*(volatile u32 *)0x06065FC4) + 0x900;
+  (*(volatile u32 *)0x06065FC8) = 0x480;
+  (*(volatile u32 *)0x06065FCC) = 3;
+  (*(volatile u32 *)0x06065FD0) = 1;
+  (*(volatile u32 *)0x06065FD8) = (*(volatile u32 *)0x06063778);
+  (*(volatile u32 *)0x06065FD4) = s1st_tex_addr(0x59);
+  (*(volatile u32 *)0x06065FDC) = s1st_tex_addr(0x29);
+  (*(volatile u32 *)0x06065FDC) = (*(volatile u32 *)0x06065FDC) + 0x900;
+  (*(volatile u32 *)0x06065FE0) = 0x480;
+  (*(volatile u32 *)0x06065FE4) = 3;
+  (*(volatile u32 *)0x06065FE8) = 1;
+  uVar2 = 0;
+  do {
+    a2 = 0;
+    if (uVar2 == 6) {
+      a2 = 0x6061ad4;
+    }
+    s1st_dsp_job_chain(0x33,a1,a2);
+    uVar2 = uVar2 + 1;
+    a1 = a1 + 0x18;
+  } while (uVar2 < 0xf);
+  return;
+}
+

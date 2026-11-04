@@ -749,3 +749,130 @@ ORIG(0x0605E3A0) int f_0605E3A0(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+int f_0605E2C8(void);
+
+ORIG(0x0605E2C8) int f_0605E2C8(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x3d2);
+  if (iVar1 == 0) {
+    x002_flag_set(0x137);
+    x002_cutscene_begin();
+    x022_actor_turn_toward(0x43,7);
+    s1st_file_load(0x1d8,0x6078000);
+    s1st_load_wait();
+    x033_level_to(0x43,0x65,0x9b6,0x9ad);
+    x022_actor_turn_to(0x43,0x4000);
+    iVar1 = x002_cutscene_end();
+  }
+  return iVar1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x008_item_count ((s32 (*)())0x060545D8)
+#define f_0606244C ((s32 (*)())0x0606244C)
+#define f_06062478 ((s32 (*)())0x06062478)
+#define f_060624B4 ((s32 (*)())0x060624B4)
+#define f_06062534 ((s32 (*)())0x06062534)
+#define f_0606264C ((s32 (*)())0x0606264C)
+#define f_0606267C ((s32 (*)())0x0606267C)
+#define f_060626AC ((s32 (*)())0x060626AC)
+int f_06062740(int param_1);
+
+ORIG(0x06062740) int f_06062740(int param_1)
+{
+  word wVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  undefined4 uVar5;
+  int iVar6;
+  
+  iVar6 = 0x80;
+  do {
+    iVar2 = x002_get_unit_record(iVar6);
+    if (((*(short *)(iVar2 + 0x82) == 0) && (*(char *)(iVar2 + 0x99) != '\0')) &&
+       (((int)*(char *)(iVar2 + 0xf) & 0x80U) != 0)) {
+      f_0606267C(iVar6);
+    }
+    iVar6 = iVar6 + 1;
+  } while (iVar6 < 0xbc);
+  iVar6 = f_0606244C();
+  if (((param_1 == iVar6) && (*(*(short **)0x060545E4) == 0)) && (0 < (*(short **)0x060545E4)[3])) {
+    iVar6 = (int)(*(short **)0x060545E4)[4];
+    if (iVar6 < 0x80) {
+      return 0;
+    }
+    iVar2 = x002_get_unit_record(iVar6);
+    if (*(short *)(iVar2 + 0x82) < 1) {
+      iVar2 = f_06062478(*(undefined1 *)(iVar2 + 0x78));
+      if (iVar2 == 0) {
+        return 0;
+      }
+      iVar3 = f_06062534();
+      iVar4 = f_060626AC(0);
+      if (iVar3 <= iVar4) {
+        return 0;
+      }
+      iVar3 = f_0606264C(iVar6);
+      if (iVar3 != -1) {
+        x002_cutscene_begin();
+        x022_actor_balloon(iVar6,0);
+        x022_wait(0xf);
+        x022_camera_follow(iVar6,1);
+        x022_actor_turn_toward(iVar6,param_1);
+        x022_wait(0xf);
+        uVar5 = f_060624B4(iVar2);
+        f_060626F4(iVar6,uVar5);
+        x003_msg_arg_set(iVar6,1);
+        (*(volatile u32 *)0x06023B04) = 0xa08;
+        x022_say(-1,0x80);
+        while ((*(volatile u16 *)0x060214AC) != 0) {
+          s1st_wait_frames(1);
+        }
+        iVar2 = (*(code *)0x606809c)(0);
+        x003_windows_close_all();
+        if (iVar2 == 0) {
+          iVar2 = x022_actor_get(param_1);
+          x022_actor_walk_to(iVar6,*(int *)(iVar2 + 0xc),*(int *)(iVar2 + 0x14));
+          x022_actor_wait_move(iVar6);
+          x022_camera_follow(param_1,1);
+          x022_actor_set_pos(iVar6,0x10000000,0x10000000);
+          x003_msg_arg_set(param_1,1);
+          x003_msg_arg_set(iVar6,1);
+          (*(volatile u32 *)0x06023B04) = 0xa08;
+          iVar2 = 0x80;
+          x022_say(-1,0x80);
+          wVar1 = 0x107;
+        }
+        else {
+          x022_camera_follow(param_1,1);
+          x022_actor_set_pos(iVar6,0x10000000,0x10000000);
+          x003_msg_arg_set(iVar6,1);
+          (*(volatile u32 *)0x06023B04) = 0xa09;
+          iVar2 = 0x80;
+          x022_say(-1,0x80);
+          f_0606267C(iVar6);
+          wVar1 = 0x103;
+        }
+        s1st_sound_cmd((int)(short)wVar1);
+        s1st_jingle_wait();
+        s1st_wait_frames(2);
+        x003_windows_close_all();
+        x008_item_count(iVar6,iVar2);
+        iVar2 = x002_get_unit_record(iVar6);
+        *(undefined1 *)(iVar2 + 0x99) = 0;
+        iVar2 = x002_get_unit_record(iVar6);
+        *(undefined1 *)(iVar2 + 0x98) = 0;
+        x002_cutscene_end();
+        return iVar6;
+      }
+    }
+  }
+  return 0;
+}
+

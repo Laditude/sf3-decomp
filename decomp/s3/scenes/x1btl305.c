@@ -864,3 +864,10 @@ ORIG(0x060611B8) s32 b305_place_filter(s16 unit, s16 x, s16 y)
         return 0;
     return 1;
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+/* 0x06063C44 is data (a record ending in 0xFFFF, pointed to from 0x06064C70), not a function: the finder took it for
+ * code; written as an empty function it overwrote the battle's data and the reinforcements weren't placed (lockstep
+ * sc8_complete, 4 Nov 2026). Marked DATA in the batches. */
+

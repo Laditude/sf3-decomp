@@ -772,3 +772,46 @@ ORIG(0x0605E114) int f_0605E114(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EE38(void);
+
+static inline __attribute__((always_inline)) s32 s1st_asr7_20DFE(s32 v)
+{
+    register s32 r4 __asm__("r4") = v;
+    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFE) : "pr", "t");
+    return r4;
+}
+ORIG(0x0605EE38) void f_0605EE38(void)
+{
+  int iVar1;
+  int iVar2;
+  uint uVar3;
+  int iVar4;
+  int iVar5;
+  
+  iVar1 = s1st_rand_n(100);
+  if (iVar1 < 0x50) {
+    iVar1 = s1st_rand16();
+    iVar2 = s1st_asr7_20DFE((iVar1 < 0) ? iVar1 + 0x7f : iVar1);
+    iVar2 = (iVar1 - iVar2 * 0x80 + 0x4cd) * 0x10000;
+    uVar3 = s1st_rand16();
+    iVar4 = s1st_rand16();
+    iVar5 = s1st_asr7_20DFE((iVar4 < 0) ? iVar4 + 0x7f : iVar4);
+    iVar1 = x005_obj_create(0x1191,(iVar4 - iVar5 * 0x80 + 0x75) * 0x10000,
+                            -(((int)uVar3 % 0x60)) * 0x10000,iVar2);
+    if (iVar1 != 0) {
+      *(undefined1 *)(iVar1 + 0x5d) = 0;
+      *(undefined1 *)(iVar1 + 0x61) = 0;
+      *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 2;
+      *(byte *)(iVar1 + 0x5c) = *(byte *)(iVar1 + 0x5c) | 0x40;
+      *(dword *)(iVar1 + 0x34) = 0x80000;
+      *(dword *)(iVar1 + 0x38) = 0x10000;
+      *(undefined2 *)(iVar1 + 0x68) = 0;
+      *(dword *)(iVar1 + 0x70) = 0x605ef9c;
+      x005_obj_set_script(iVar1,0x6062d48);
+    }
+  }
+  return;
+}
+

@@ -778,3 +778,70 @@ ORIG(0x06061AF4) int f_06061AF4(byte *param_1,byte *param_2)
   return (uint)bVar1 - (uint)bVar2;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E138(void);
+
+ORIG(0x0605E138) void f_0605E138(void)
+{
+  int iVar1;
+  uint uVar2;
+  uint uVar3;
+  
+  x002_flag_set(0x108);
+  x002_flag_set(0x10c);
+  x002_flag_clear(0x10d);
+  uVar2 = (*(volatile u32 *)0x06061D28) + 1;
+  uVar3 = uVar2;
+  if ((int)uVar2 < 0) {
+    uVar3 = (*(volatile u32 *)0x06061D28) + 4;
+  }
+  uVar3 = uVar3 >> 1 & 0x1e;
+  (*(volatile u32 *)0x06061D28) = uVar2;
+  f_0605E0BC((int)(char)(&(*(volatile u8 *)0x06061D08))[uVar3],(int)*(char *)(uVar3 + 0x6061d09),0x11,9,5,4);
+  (*(volatile u32 *)0x06061D4C) = (*(volatile u32 *)0x06061D4C) + 1;
+  uVar3 = (*(volatile u32 *)0x06061D4C) + (((*(volatile u32 *)0x06061D4C) & 0x80000000) != 0) & 0x1e;
+  f_0605E0BC((int)(char)(&(*(volatile u8 *)0x06061D2C))[uVar3],(int)*(char *)(uVar3 + 0x6061d2d),0x1f,10,3,3);
+  (*(volatile int *)0x06061D5C) = (*(volatile int *)0x06061D5C) + -1;
+  if ((*(volatile int *)0x06061D5C) < 0) {
+    iVar1 = s1st_rand_n(0x5a);
+    (*(volatile int *)0x06061D5C) = iVar1 + 0x1e;
+  }
+  (*(volatile u32 *)0x06061CFC) = 0;
+  iVar1 = 0;
+  if ((*(volatile int *)0x06061D5C) < 4) {
+    iVar1 = 2;
+  }
+  if ((*(volatile int *)0x06061D5C) < 3) {
+    iVar1 = 4;
+  }
+  if ((*(volatile int *)0x06061D5C) < 1) {
+    iVar1 = 2;
+  }
+  if ((*(volatile u32 *)0x06061D00) != 0) {
+    iVar1 = 4;
+  }
+  f_0605E0BC((int)*(char *)(iVar1 + 0x6061d50),(int)*(char *)(iVar1 + 0x6061d51),0x1a,0xc,4,2);
+  if ((*(volatile u32 *)0x06023ADC) != 0) {
+    iVar1 = 0;
+    if ((*(volatile u32 *)0x06061D04) == 0) goto LAB_0605e24a;
+    (*(volatile int *)0x06061D68) = (*(volatile int *)0x06061D68) + -1;
+    if ((*(volatile int *)0x06061D68) < 0) {
+      iVar1 = s1st_rand_n(5);
+      (*(volatile int *)0x06061D68) = iVar1 + 7;
+    }
+    iVar1 = 2;
+    if ((*(volatile int *)0x06061D68) < 9) {
+      iVar1 = 4;
+    }
+    if ((*(volatile int *)0x06061D68) < 6) {
+      iVar1 = 2;
+    }
+    if (2 < (*(volatile int *)0x06061D68)) goto LAB_0605e24a;
+  }
+  iVar1 = 0;
+LAB_0605e24a:
+  f_0605E0BC((int)(char)(&(*(volatile u8 *)0x06061D60))[iVar1],(int)*(char *)(iVar1 + 0x6061d61),0x19,0xe,5,5);
+  return;
+}
+

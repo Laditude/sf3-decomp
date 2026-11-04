@@ -1075,3 +1075,73 @@ ORIG(0x06061970) undefined4 f_06061970(int param_1)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_A234 ((s32 (*)())0x0600A234)
+#define s1st_D108 ((s32 (*)())0x0600D108)
+#define s1st_E590 ((s32 (*)())0x0600E590)
+#define f_0605FE00 ((s32 (*)())0x0605FE00)
+#define f_0605FE70 ((s32 (*)())0x0605FE70)
+#define f_060609B4 ((s32 (*)())0x060609B4)
+#define f_06060A34 ((s32 (*)())0x06060A34)
+#define f_06061078 ((s32 (*)())0x06061078)
+int f_0605E0A4(void);
+int f_0605E114(void);
+void f_0605FC24(void);
+
+ORIG(0x0605E0A4) int f_0605E0A4(void)
+{
+  int iVar1;
+  
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_turn_toward(0x45,7);
+  s1st_file_load(0x1d8,0x6078000);
+  s1st_load_wait();
+  x033_set_class(0x45,10,0x9aa,0x9a1);
+  iVar1 = x002_cutscene_end();
+  return iVar1;
+}
+
+ORIG(0x0605E114) int f_0605E114(void)
+{
+  int iVar1;
+  
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_turn_toward(0x46,7);
+  s1st_file_load(0x1d8,0x6078000);
+  s1st_load_wait();
+  x033_level_to(0x46,0x6e,0x9d7,0x9a1);
+  iVar1 = x002_cutscene_end();
+  return iVar1;
+}
+
+ORIG(0x0605FC24) void f_0605FC24(void)
+{
+  (*(u8 *volatile *)0x06064E54) = (byte *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)(char)*(*(u8 *volatile *)0x06064E54) & 2U) == 0) || (((int)(char)*(*(u8 *volatile *)0x06064E54) & 0x80U) != 0)) {
+    (*(volatile u32 *)0x06064244) = 0x29210c;
+    (*(volatile u16 *)0x06064240) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x06064244) = 0x60a000c;
+    (*(volatile u16 *)0x06064240) = (*(volatile u16 *)0x060A0008);
+  }
+  f_060609B4();
+  f_06060A34(0x60631a8);
+  f_06061078((int)(char)*(undefined2 *)(*(int *)((*(u8 *volatile *)0x06064E54) + 0xc) + 0xc));
+  *(*(u8 *volatile *)0x06064E54) = *(*(u8 *volatile *)0x06064E54) & 0xf7;
+  s1st_09D0C(1,3);
+  s1st_DEC0(0x10000);
+  (*(volatile u8 *)0x06064E50) = 0;
+  s1st_E590(0x43);
+  s1st_set_sys_byte(1,0x15);
+  s1st_A234(0,0);
+  s1st_D108(1,0xe);
+  f_0605FE70(0x11,8,0xf);
+  f_0605FE00(0,0,0);
+  return;
+}
+

@@ -345,3 +345,96 @@ ORIG(0x0605E364) int f_0605E364(void)
   return (*(volatile u32 *)0x060658D8);
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
+#define s1st_dsp_job_new ((s32 (*)())0x06015174)
+#define f_06061518 ((s32 (*)())0x06061518)
+void f_060618B0(void);
+
+ORIG(0x060618B0) void f_060618B0(void)
+{
+  int iVar1;
+  dword a2;
+  dword a1;
+  uint uVar2;
+  
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063368) = s1st_vdp1_slot_alloc(iVar1,0x20,0x20,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x6063310,0x60615d0,1);
+  s1st_dsp_job_chain(0x22,0x6063338,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x060633CC) = s1st_vdp1_slot_alloc(iVar1,0x30,0xc,1,0,0x10);
+  s1st_dsp_job_chain(0x11,0x6063374,0x60615d0);
+  s1st_dsp_job_chain(0x22,0x606339c,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063430) = s1st_vdp1_slot_alloc(iVar1,0x30,8,1,0,0x10);
+  s1st_dsp_job_chain(0x11,0x60633d8,0x60615d0);
+  s1st_dsp_job_chain(0x22,0x6063400,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063494) = s1st_vdp1_slot_alloc(iVar1,0x20,8,1,0,0x10);
+  s1st_dsp_job_chain(0x11,0x606343c,0x60615d0);
+  s1st_dsp_job_chain(0x22,0x6063464,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x060634F8) = s1st_vdp1_slot_alloc(iVar1,0x18,0x14,1,0,0x10);
+  s1st_dsp_job_chain(0x11,0x60634a0,0x60615d0);
+  s1st_dsp_job_chain(0x22,0x60634c8,0);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x0606355C) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063598) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x0606382C) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
+  iVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x06063830) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
+  s1st_dsp_job_new(0x11,0x6063504,0x60615d0,1);
+  s1st_dsp_job_chain(0x22,0x606352c,0);
+  s1st_dsp_job_chain(0x22,0x6063568,0);
+  f_06061518();
+  a1 = 0x60657b4;
+  (*(volatile u32 *)0x060657B8) = (*(volatile u32 *)0x06063368);
+  (*(volatile u32 *)0x060657B4) = s1st_tex_addr(0x5f);
+  (*(volatile u32 *)0x060657BC) = s1st_tex_addr(0x52);
+  (*(volatile u32 *)0x060657C0) = 0x400;
+  (*(volatile u32 *)0x060657C4) = 2;
+  (*(volatile u32 *)0x060657C8) = 1;
+  (*(volatile u32 *)0x060657D0) = (*(volatile u32 *)0x060633CC);
+  (*(volatile u32 *)0x060657CC) = s1st_tex_addr(0x60);
+  (*(volatile u32 *)0x060657D4) = s1st_tex_addr(0x2c);
+  (*(volatile u32 *)0x060657D8) = 0x240;
+  (*(volatile u32 *)0x060657DC) = 2;
+  (*(volatile u32 *)0x060657E0) = 1;
+  (*(volatile u32 *)0x060657E8) = (*(volatile u32 *)0x06063430);
+  (*(volatile u32 *)0x060657E4) = s1st_tex_addr(0x5d);
+  (*(volatile u32 *)0x060657EC) = s1st_tex_addr(0x2b);
+  (*(volatile u32 *)0x060657EC) = (*(volatile u32 *)0x060657EC) + 0x180;
+  (*(volatile u32 *)0x060657F0) = 0x180;
+  (*(volatile u32 *)0x060657F4) = 2;
+  (*(volatile u32 *)0x060657F8) = 1;
+  (*(volatile u32 *)0x06065800) = (*(volatile u32 *)0x06063494);
+  (*(volatile u32 *)0x060657FC) = s1st_tex_addr(0x5e);
+  (*(volatile u32 *)0x06065804) = s1st_tex_addr(0x2e);
+  (*(volatile u32 *)0x06065804) = (*(volatile u32 *)0x06065804) + 0x100;
+  (*(volatile u32 *)0x06065808) = 0x100;
+  (*(volatile u32 *)0x0606580C) = 2;
+  (*(volatile u32 *)0x06065810) = 1;
+  (*(volatile u32 *)0x06065818) = (*(volatile u32 *)0x060634F8);
+  (*(volatile u32 *)0x06065814) = s1st_tex_addr(0x5c);
+  (*(volatile u32 *)0x0606581C) = s1st_tex_addr(0x2d);
+  (*(volatile u32 *)0x0606581C) = (*(volatile u32 *)0x0606581C) + 0xc0;
+  (*(volatile u32 *)0x06065820) = 0x1e0;
+  (*(volatile u32 *)0x06065824) = 2;
+  (*(volatile u32 *)0x06065828) = 1;
+  uVar2 = 0;
+  do {
+    a2 = 0;
+    if (uVar2 == 5) {
+      a2 = 0x60616f0;
+    }
+    s1st_dsp_job_chain(0x33,a1,a2);
+    uVar2 = uVar2 + 1;
+    a1 = a1 + 0x18;
+  } while (uVar2 < 10);
+  return;
+}
+

@@ -1370,3 +1370,77 @@ ORIG(0x06060E80) void f_06060E80(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605F17C(void);
+
+ORIG(0x0605F17C) void f_0605F17C(void)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  
+  iVar1 = s1st_rand_n(100);
+  if (iVar1 < 0x50) {
+    iVar1 = s1st_rand16();
+    iVar4 = (iVar1 % 0x80 + 0x3f0) * 0x10000;
+    iVar1 = s1st_rand16();
+    iVar3 = (iVar1 % 0x80 + -0x98) * 0x10000;
+    iVar1 = s1st_rand16();
+    iVar1 = x005_obj_create(0x1191,(iVar1 % 0x80 + 0x138) * 0x10000,iVar3,iVar4);
+    if (iVar1 != 0) {
+      *(undefined1 *)(iVar1 + 0x5d) = 0;
+      *(undefined1 *)(iVar1 + 0x61) = 0;
+      *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 2;
+      *(byte *)(iVar1 + 0x5c) = *(byte *)(iVar1 + 0x5c) | 0x40;
+      *(dword *)(iVar1 + 0x34) = 0x80000;
+      *(dword *)(iVar1 + 0x38) = 0x10000;
+      *(undefined2 *)(iVar1 + 0x68) = 0;
+      *(dword *)(iVar1 + 0x70) = 0x605f2d8;
+      x005_obj_set_script(iVar1,0x6063c20);
+    }
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_06060CD0(void);
+
+ORIG(0x06060CD0) void f_06060CD0(void)
+{
+  int iVar1;
+  int iVar2;
+  
+  iVar2 = s1st_cos((int)(*(volatile s16 *)0x060640C0));
+  iVar1 = (*(volatile u32 *)0x06064178);
+  if (iVar2 < 0) {
+    iVar2 = iVar2 + 3;
+  }
+  *(int *)((*(volatile u32 *)0x06064178) + 0x10) = *(int *)((*(volatile u32 *)0x06064178) + 0x10) + (iVar2 >> 2);
+  *(dword *)(iVar1 + 0x40) = 0x80000000;
+  (*(volatile u16 *)0x060640C0) = (*(volatile u16 *)0x060640C0) + 0x200;
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_06060DA0(int param_1);
+
+ORIG(0x06060DA0) undefined4 f_06060DA0(int param_1)
+{
+  int iVar1;
+  int iVar7;
+  int iVar8;
+  
+  iVar1 = s1st_rand16();
+  iVar7 = *(int *)((*(volatile u32 *)0x0606417C) + 0x14) + (iVar1 % 0x80 + -0x60) * 0x10000;
+  iVar1 = s1st_rand16();
+  iVar8 = *(int *)((*(volatile u32 *)0x0606417C) + 0x10) + (iVar1 % 0x80 + -0x40) * 0x10000;
+  iVar1 = s1st_rand16();
+  x005_obj_move_to(param_1,*(int *)((*(volatile u32 *)0x0606417C) + 0xc) + (iVar1 % 0x80 + -0x40) * 0x10000,
+                   iVar8,iVar7);
+  return 0;
+}
+

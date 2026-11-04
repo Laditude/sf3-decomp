@@ -668,3 +668,115 @@ ORIG(0x0605F4DC) int f_0605F4DC(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_060601D8
+void f_060601D8(void);
+
+ORIG(0x060601D8) void f_060601D8(void)
+{
+  int iVar1;
+  
+  (*(volatile u32 *)0x06023B04) = 0x997;
+  x022_actor_set_speed(7,0x20000,0x10000);
+  x022_actor_set_speed(0x43,0x20000,0x10000);
+  x022_actor_set_anim(0x43,2);
+  x022_actor_walk_to(0x43,0x3f00000,0x4f00000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x4100000,0x4f00000);
+  x022_actor_wait_move(7);
+  x022_actor_set_anim(7,1);
+  x022_actor_set_anim(0x43,1);
+  iVar1 = x022_camera_obj();
+  *(undefined1 *)(iVar1 + 0x5d) = 0;
+  x022_camera_set_speed(0x20000,0x10000);
+  iVar1 = x022_actor_get(7);
+  x022_camera_move((int)(short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) << 0x10,
+                   (int)(short)((uint)*(undefined4 *)(iVar1 + 0x10) >> 0x10) << 0x10,
+                   ((short)((uint)*(undefined4 *)(iVar1 + 0x14) >> 0x10) + -0x30) * 0x10000,1);
+  x022_camera_yaw_to(0,0x28);
+  x022_wait(0x3c);
+  x022_camera_rotate(0xa0000,0,100,0);
+  x022_wait(0x50);
+  x022_actor_turn_to(7,-0x8000);
+  x022_actor_turn_to(0x43,-0x8000);
+  x022_wait(10);
+  x022_actor_turn_toward(0x3d,7);
+  x022_wait(0x14);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_set_anim(7,3);
+  x022_actor_wait_anim(7);
+  x022_wait(0x14);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0x14);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_boing(7,2);
+  x022_wait(0x14);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0x14);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_balloon(7,7);
+  x022_wait(0x28);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0x14);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_set_anim(7,3);
+  x022_actor_wait_anim(7);
+  x022_wait(0x14);
+  x022_actor_boing(0x3d,1);
+  x022_wait(10);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0x14);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_boing(0x43,2);
+  x022_wait(0x14);
+  x022_actor_turn_toward(0x43,0x3d);
+  x022_wait(0x14);
+  x022_say(0x43,0x80);
+  x022_wait(0x14);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0x14);
+  x022_say(0x3d,0x80);
+  x022_wait(0x14);
+  x022_actor_set_anim(7,3);
+  x022_actor_wait_anim(7);
+  x022_wait(0x14);
+  x022_actor_boing(0x43,2);
+  x022_wait(0x14);
+  x022_actor_turn_toward(7,0x43);
+  x022_actor_turn_toward(0x43,7);
+  x022_wait(0x14);
+  x022_say(0x43,0x80);
+  x022_wait(0x14);
+  s1st_sound_cmd(0xf0);
+  x022_wait(0x14);
+  s1st_sound_cmd(0x47);
+  x022_actor_set_anim(7,3);
+  x022_actor_wait_anim(7);
+  x022_wait(0x14);
+  x022_actor_turn_to(7,0);
+  x022_actor_turn_to(0x43,0);
+  x022_wait(0x14);
+  f_06061638(0x151,0x6063704);
+  f_06061638(0x150,0x60636dc);
+  f_060616B0(0x150);
+  x022_wait(0x14);
+  x022_actor_set_anim(0x43,2);
+  x022_actor_walk_to(0x43,0x3f00000,0x5b00000);
+  x022_actor_set_anim(7,2);
+  x022_actor_walk_to(7,0x4100000,0x5b00000);
+  x022_wait(0x50);
+  x002_flag_set(0x100);
+  (*(volatile u32 *)0x06023AF4) = 0x78;
+  s1st_fade_white((*(volatile u32 *)0x06023AF0),0x78);
+  s1st_fade_wait();
+  return;
+}
+

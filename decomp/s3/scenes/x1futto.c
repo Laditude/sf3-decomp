@@ -920,3 +920,152 @@ ORIG(0x0605F074) int f_0605F074(void)
   return iVar1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605F0F8(void);
+
+ORIG(0x0605F0F8) undefined4 f_0605F0F8(void)
+{
+  int iVar1;
+  int iVar2;
+  
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x06062F94) = (iVar1 + iVar2) * -0xa0 + 0x6180000;
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x06062F98) = (iVar1 + iVar2) * -0x10 - 0x7c0000;
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x06062F9C) = (iVar1 + iVar2) * -0xa0 + 0x3e80000;
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605F198(void);
+
+ORIG(0x0605F198) undefined4 f_0605F198(void)
+{
+  int iVar1;
+  int iVar2;
+  
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x06063018) = (iVar1 + iVar2) * -0xa0 + 0x44c0000;
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x0606301C) = (iVar1 + iVar2) * -0x20 - 0xd00000;
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x06063020) = (iVar1 + iVar2) * -0xa0 + 0x4c40000;
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605F23C(void);
+
+ORIG(0x0605F23C) undefined4 f_0605F23C(void)
+{
+  int iVar1;
+  int iVar2;
+  
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x0606309C) = (iVar1 + iVar2) * -0x50 + 0x3fc0000;
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x060630A0) = (iVar1 + iVar2) * -0x20 - 0xa80000;
+  iVar1 = s1st_rand16();
+  iVar2 = s1st_rand16();
+  (*(volatile u32 *)0x060630A4) = (iVar1 + iVar2) * -0x50 + 0x4740000;
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_A234 ((s32 (*)())0x0600A234)
+#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_E590 ((s32 (*)())0x0600E590)
+#define f_0605F4D4 ((s32 (*)())0x0605F4D4)
+#define f_0605FFA4 ((s32 (*)())0x0605FFA4)
+#define f_06060024 ((s32 (*)())0x06060024)
+#define f_06060868 ((s32 (*)())0x06060868)
+#undef f_0605F30C
+void f_0605F30C(void);
+
+ORIG(0x0605F30C) void f_0605F30C(void)
+{
+  
+  (*(u8 *volatile *)0x06066E50) = (byte *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)(char)*(*(u8 *volatile *)0x06066E50) & 2U) == 0) || (((int)(char)*(*(u8 *volatile *)0x06066E50) & 0x80U) != 0)) {
+    (*(volatile u32 *)0x06066248) = 0x29210c;
+    (*(volatile u16 *)0x06066040) = (*(volatile u16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)0x06066248) = 0x60a000c;
+    (*(volatile u16 *)0x06066040) = (*(volatile u16 *)0x060A0008);
+  }
+  f_0605FFA4();
+  f_06060024(0x6063188);
+  f_06060868();
+  f_0605F4D4(5,8,4);
+  *(*(u8 *volatile *)0x06066E50) = *(*(u8 *volatile *)0x06066E50) & 0xf7;
+  s1st_09D0C(1,3);
+  s1st_DEC0(1);
+  s1st_E590(0x43);
+  s1st_set_sys_byte(1,0x15);
+  s1st_A234(0,0);
+  s1st_0D108(1,0xe);
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_cos ((s32 (*)())0x060057E0)
+void f_0605F558(void);
+
+ORIG(0x0605F558) void f_0605F558(void)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  short sVar4;
+  int iVar5;
+  dword *pdVar6;
+  int *piVar7;
+  
+  if ((int)0x2000000 < (*(volatile s32 *)0x06063214)) {
+    (*(volatile s32 *)0x06063214) = 0;
+  }
+  if ((*(volatile s32 *)0x0606320C) < (int)0xfe000000) {
+    (*(volatile s32 *)0x0606320C) = 0;
+  }
+  if (0 < (*(volatile s32 *)0x06063210)) {
+    (*(volatile s32 *)0x06063210) = 0;
+  }
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x0606321A));
+  iVar3 = 0;
+  piVar7 = (int *)0x6066250;
+  pdVar6 = (dword *)&(*(volatile u32 *)0x06066258);
+  iVar5 = 0;
+  sVar4 = 0;
+  do {
+    iVar2 = s1st_cos((int)(short)((*(volatile s16 *)0x06063218) + sVar4));
+    sVar4 = sVar4 + 0x80;
+    *piVar7 = (*(volatile s32 *)0x06063214) + iVar2 * 0x18;
+    iVar2 = iVar3 * 0x10000;
+    piVar7 = piVar7 + 3;
+    iVar3 = iVar3 + 1;
+    *(int *)(iVar5 + 0x6066254) = iVar2 + (*(volatile s32 *)0x0606320C) + iVar1 * 0x10;
+    *pdVar6 = 0x10000;
+    pdVar6 = pdVar6 + 3;
+    iVar5 = iVar5 + 0xc;
+  } while (iVar3 < 0xf0);
+  (*(volatile s16 *)0x06063218) = (*(volatile s16 *)0x06063218) + 0xb6;
+  (*(volatile s16 *)0x0606321A) = (*(volatile s16 *)0x0606321A) + 0x16c;
+  (*(volatile u32 *)0x06063208) = (*(volatile u32 *)0x06063208) ^ 1;
+  return;
+}
+
