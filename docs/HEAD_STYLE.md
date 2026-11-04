@@ -200,6 +200,25 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   under fair brows tilted 8 degrees; Pyra brown eyes with a dark lower lid like Marky's, blush and a red mouth;
   Karry a violet mouth and her forehead mark. Ears stay the head's own pieces (human size, elf length and rise)
   and the hair its own shell and pieces.
+- **Varied mouths, brows and eyes** (4 Nov; the user: the smiles and eyebrows were uniform, the eyes could vary
+  a little). The four heads had one mouth (a small mirrored upturn) and one brow (a level arc). Close up at one
+  scale (scratch featzoom.py: brows and eyes, and the mouth, of 14 disc faces), the disc's mouths are seldom
+  symmetric: Synbios's a short mark off to his left, slanted; Medion's one corner up over a lip mark; Julian's and
+  Murasame's two short strokes; Justin's an L at one corner; Cybel's open; Irene's wide and flat; Kate's a dot;
+  Harold's a zigzag. The brows differ as much: Medion's broad arcs reaching past the eyes, Murasame's straight
+  bars sloping down to the nose, Syntesis's and Hayward's long thin arcs, Irene's short blocks over the lid,
+  Cybel's thin stepped bars, Harold's rough arcs; Synbios's and Marky's hidden by hair. Eyes differ mostly in how
+  round the upper lid is (Medion's and Justin's round, Murasame's flat and narrow) and the lower lid's depth.
+  The first try, with the corners lifted by 0.012, read as symmetric again: the mouth's texture is about 16
+  texels a unit, so a mark has to be about 0.018 thick, darker than skin by a lot, and its asymmetry 0.02 or more
+  to survive.
+  *Technique:* mouth "corners" (each corner's lift), "offset", "gap" (two strokes), "thick", "lip"; brows drawn as
+  a tapering polygon: "arch", "taper", "x", plus "tilt" (outer end up: stern; below 0: gentle); eyes "top" (the
+  upper lid's curve), "bottom" (the lower lid's depth), "shine" (highlight size). Per character: Mars a firm mouth
+  up at one corner and off to the side (Synbios's), heavy brows sloping 20 degrees to the nose, rounder eyes; Ian
+  two short flat strokes (Julian's), long thin fair arcs, narrow flat eyes; Pyra a small open mouth (Cybel's),
+  thin raised arcs, round eyes with big highlights; Karry a tiny mark off centre (Kate's), long thin arcs sloping
+  up outward (Syntesis's), almond eyes.
 - **Painted shading** (2 Nov). Masqurin's face textures carry soft painted shading; Synbios's and Julian's are
   nearly plain skin. *Technique:* "shading": stacked faint shapes under the hairline, in the eye sockets, down
   the nose's shaded side, under the lower lip and along the chin, kept off the face's sides where it meets the
@@ -219,6 +238,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   collar like Synbios's.
   On faces copied from the disc, with the new eyes and Medion's fringe, Mars, Ian, Pyra and Karry all ran both
   scenes (Ian's P2 within Synbios P2's budget after its trim).
+  The varied mouths, brows and eyes (4 Nov) change textures only: the same polygons and texture sizes.
 
 ## Open
 
