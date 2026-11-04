@@ -70,8 +70,9 @@ own art, within the ranges below.
 - **Iris** 0.41 to 0.43 of the eye's width (read straight off the stored textures), filling the eye's height and
   cut by the lid; dark under the lid, lighter below, a darker rim. Pupil narrow and upright, about 0.4 of the
   iris's width.
-- **Highlights:** one large pure-white block high on the iris (Synbios's a bar the iris's width), often a small
-  one low on the other side; the same side on both eyes. Blocks, not round dots or crosses.
+- **Highlights:** one large pure-white block high on the iris, just under the lid (Synbios's a bar the iris's
+  width), often a small one low on the other side; on the same side of both eyes (toward the light: the viewer's
+  left), not mirrored. Blocks, not round dots or crosses.
 - **White:** small wedges in the corners only (4 to 14 percent of the eye), pure white or one light grey. No pale
   ring round the iris. Too much white or light grey is the commonest way a new eye looks wrong.
 - Colours: any iris colour the character's art gives; the lid near black, tinted toward the hair or skin.
@@ -139,7 +140,11 @@ own art, within the ranges below.
 - **Draw on the texel grid.** The disc's faces are pixel art: features built of horizontal and vertical strokes
   and blocks with hard steps between a few colours (black, white, the iris's two or three, the skin's shadow).
   Do not draw smooth shapes and average them down: every edge gets a fringe of blended texels and the face looks
-  airbrushed. Gradients only in the skin's faint shading.
+  airbrushed. Gradients only in the skin's faint shading. (headmodel: each feature texel is the colour drawn at
+  its middle; a face of flat skin holds about 15 colours.)
+- **Features at least a texel or two.** Face textures are 16 texels a unit (26 across and 12 down on the eyes'
+  polygons): a brow 0.03 of the head's height or more, a mouth stroke 0.02, a lid bar a third of the eye. Thinner
+  marks come and go between texels.
 
 - Skin is one flat tone with faint painted shading at most: under the hairline, in the eye sockets, on the nose's
   shaded side, under the lower lip and along the chin, in stacked faint shapes so the edges fade. Keep it off the
