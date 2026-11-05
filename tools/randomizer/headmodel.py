@@ -53,7 +53,10 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
              colour to the second, light below), "pupil": true, "white": "#..", "white_shade": "#..", "shine": 1.0
              (the highlight block's size), "lower": "dark" | "none" (lens: a thin dark line under the outer part
              by default; block: a dark lower lid), "under": a row of skin shadow under the eye (block's default),
-             "runs": [-1, -0.8, -0.6, -0.4, -0.15, 0.15, 0.4, 0.6, 0.8, 1] (the edges' level runs across the eye)}
+             "runs": [-1, -0.8, -0.6, -0.4, -0.15, 0.15, 0.4, 0.6, 0.8, 1] (the edges' level runs across the eye),
+             "iris_right": "#.." (and "iris_light_right", "iris_dark_right": the model's right eye its own, odd
+             eyes), "glasses": {"colour": "#..", "r": 0.6 (of the eye's width), "thick": 0.034, "dy": -0.1 (of
+             its height), "arms": true, "glint": true} (round rims painted about each eye where it sits)}
              no lashes (docs/ART_STYLE.md). With "face" the eyes go where its own sit (face_ref "eye_at": inside its
              eye polygon, about 0.1 U above the eye line); "x" still sets their spacing
     "brows": {"y": just over the lid, "gap": 0.012, "w": 1.05 of the eye's, "x": 0.02 (shifted out), "thick":
@@ -507,7 +510,7 @@ def paint_face(h, density, ss=4):
     br = n.get('bridge', '#%02x%02x%02x' % mix(skin, (255, 255, 255), 0.25))
     if br: rect(0.05, ny - 0.1, 0.005, ny - 0.03, rgb(br))
     if 'mouth' in s: mouth(rect, poly, s['mouth'], skin)
-    if 'eyes' in s: eyes(ft, s['eyes'], s.get('brows'), P, skin)
+    if 'eyes' in s: eyes(ft, s['eyes'], s.get('brows'), P, skin, h.W / 2 / h.H)
     paint = list(s.get('paint', []))
     if 'headband' in s:
         hb = s['headband']; y0 = hb.get('y', 0.3); y1 = y0 + hb.get('height', 0.07)
@@ -544,7 +547,7 @@ def mouth(rect, poly, m, skin):
         rect(ox + w * 0.35, y + th + 0.04, ox - w * 0.35, y + th + 0.058, mix(skin, rgb(shade('#%02x%02x%02x' % skin, 0.88)), lip))
 
 
-def eyes(ft, e, b, P, sk):
+def eyes(ft, e, b, P, sk, asp=1.6 / 3.9):
     """both eyes and their brows as the disc draws them (docs/ART_STYLE.md, Eyes), hard-edged. "shape": "lens" (the
     default; Synbios's, Medion's, Masqurin's, Murasame's, Marky's): the eye pointed at both corners, the inner one
     lower, a near-black lid thickest over the iris and thinning to the corners, flicking out past the outer one,
@@ -554,7 +557,10 @@ def eyes(ft, e, b, P, sk):
     black under the lid with its colour only in its lower rows, a pure-white block high on it (both eyes' toward
     the light, the viewer's left) and a small one low on the other side; grey just under the lid and white below
     in the wedges either side. The brows thick bars on or just above the lid. Every edge is drawn in level runs
-    with upright steps between ("runs"), as the disc's pixel art: smooth curves broke into teeth a texel high"""
+    with upright steps between ("runs"), as the disc's pixel art: smooth curves broke into teeth a texel high.
+    "iris_right" (and "iris_light_right", "iris_dark_right"): the model's right eye its own colours (odd eyes);
+    "glasses": round rims about each eye where it sits, a bridge and arms (asp: a half-width over a height, so the
+    rims come out round)"""
     x0, y0, w, h = e.get('x', EYE_X), e.get('y', EYE_Y), e.get('w', EYE_W), e.get('h', EYE_H)
     tilt = math.radians(e.get('tilt', 3))
     lid = rgb(e.get('lid', '#181010'))
@@ -598,7 +604,13 @@ def eyes(ft, e, b, P, sk):
         top = lambda u: -1 - rd * 0.5 * (1 - u * u)
         low = lambda u: top(u) + 2 * lh                       # the lid bar's bottom
     rc = 0.25 + 0.5 * rd
+    cols = {1: (iris, light, dark)}
+    if 'iris_right' in e:                                     # odd eyes: the model's right its own
+        ir = rgb(e['iris_right'])
+        cols[-1] = (ir, rgb(e.get('iris_light_right', '#%02x%02x%02x' % mix(ir, (255, 255, 255), 0.5))),
+                    rgb(e['iris_dark_right']) if 'iris_dark_right' in e else tuple(round(v * 0.15) + 10 for v in ir))
     for side in (1, -1):
+        iris, light, dark = cols.get(side, cols[1])
         def Q(pts):                      # u -1 inner .. 1 outer corner, v -1 top .. 1 bottom (of h/2)
             # tilted by steps, each run level: (u, v, uc) at its run's middle uc, (u, v) all at the polygon's middle
             um = sum(p[0] for p in pts) / len(pts)
@@ -660,6 +672,28 @@ def eyes(ft, e, b, P, sk):
             rs = [(mid[k][0], mid[k + 1][0], (mid[k][1] + mid[k + 1][1]) / 2, (half[k] + half[k + 1]) / 2) for k in range(6)]
             ft.polygon([P(side * x, yy - t) for a, b_, yy, t in rs for x in (a, b_)] +
                        [P(side * x, yy + t) for a, b_, yy, t in reversed(rs) for x in (b_, a)], bc)
+        gl = e.get('glasses')
+        if gl:
+            # round rims about the eye (radius "r" of the eye's width, "thick" half-widths), a bridge to the middle
+            # and an arm out to the side, in one dark colour; a small glint high on the lens
+            gc = rgb(gl.get('colour', '#2a2020'))
+            R, t = gl.get('r', 0.6) * w, gl.get('thick', 0.034)
+            cx_, cy_ = side * x0, y0 + gl.get('dy', -0.1) * h
+            ring = lambda r_, a: (cx_ + r_ * math.cos(a), cy_ - r_ * math.sin(a) * asp)
+            n = 16
+            for k in range(n):
+                a0, a1 = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+                ft.polygon([P(*ring(R, a0)), P(*ring(R, a1)), P(*ring(R - t, a1)), P(*ring(R - t, a0))], gc)
+            by_ = cy_ - 0.25 * R * asp
+            ft.polygon([P(cx_ - side * (R - t / 2), by_ - t * asp * 0.6), P(0.0, by_ - t * asp * 0.6),
+                        P(0.0, by_ + t * asp * 0.6), P(cx_ - side * (R - t / 2), by_ + t * asp * 0.6)], gc)
+            if gl.get('arms', True):
+                ft.polygon([P(cx_ + side * (R - t / 2), by_ - t * asp * 0.5), P(side * 1.15, by_ - t * asp * 0.5),
+                            P(side * 1.15, by_ + t * asp * 0.5), P(cx_ + side * (R - t / 2), by_ + t * asp * 0.5)], gc)
+            if gl.get('glint', True):
+                gx, gy = cx_ + 0.45 * R, cy_ - 0.55 * R * asp
+                ft.polygon([P(gx, gy), P(gx - 0.18 * R, gy), P(gx - 0.18 * R, gy + 0.2 * R * asp), P(gx, gy + 0.2 * R * asp)],
+                           (255, 255, 255))
 
 
 def sample(canvas, px_u, h, corners, density, stats=None):

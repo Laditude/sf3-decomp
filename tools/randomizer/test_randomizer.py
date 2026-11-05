@@ -1186,6 +1186,27 @@ class MakePack(unittest.TestCase):
         self.assertTrue(base)
         for p in base: self.assertGreater(abs(math.degrees(math.atan2(p[0], -p[2]))), 180 - 60 - 1e-6, p)
 
+    def test_new_head_odd_eyes_glasses(self):
+        """"iris_right" paints the model's right eye its own colour (Odd-Eye's), the left keeping "iris"; "glasses"
+        draws dark rims round each eye where it sits, a bridge across the nose and arms out to the sides"""
+        import headmodel
+        blue, gold, rim = (58, 102, 200), (200, 154, 42), (38, 32, 30)
+        def face(e):
+            _, ft, _ = headmodel.paint_face(headmodel.Head({'eyes': e}), 32, 1)
+            return ft
+        def cols(ft, x0, x1):                    # canvas columns: +x (the model's left) on the canvas's left
+            return {c for row in ft.px for c in row[x0:x1] if c is not None}
+        ft = face({'iris': '#3a66c8', 'iris_right': '#c89a2a'})
+        half = ft.w // 2
+        self.assertIn(blue, cols(ft, 0, half)); self.assertNotIn(gold, cols(ft, 0, half))
+        self.assertIn(gold, cols(ft, half, ft.w)); self.assertNotIn(blue, cols(ft, half, ft.w))
+        plain = face({})
+        g = face({'glasses': {'colour': '#26201e'}})
+        self.assertNotIn(rim, cols(plain, 0, ft.w))
+        # the rim's colour on both sides, in the middle (the bridge) and at the canvas's edges (the arms)
+        for x0, x1 in ((0, half), (half, g.w), (half - 2, half + 2), (0, 3), (g.w - 3, g.w)):
+            self.assertIn(rim, cols(g, x0, x1), (x0, x1))
+
     def test_new_head_features(self):
         """mouths and brows: mirrored by default; "corners", "offset" and a brow's "taper" make them the character's
         own (one corner up, off to one side, two strokes with "gap")"""

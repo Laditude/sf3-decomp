@@ -483,6 +483,38 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     then a hat's brim when widened). On Jubei P1 and P2: the head put in place of his largest part ("host_part":
     "largest"; the default, the topmost part of 20 polygons or more, is Jubei's topknot, so the new head went there
     and his own stayed), his topknot and face mask dropped, his recipe's colours.
+- **Odd-Eye, Hawel, Minto, Sig and Dawn** (5 Nov; the user: more consistent with the disc; pick five more). The
+  ten the roster plans new heads for, five chosen for what the twelve so far did not have: odd eyes, glasses, a
+  bun with a pin, a broad comic face, a centaur woman with a winged circlet. All on Medion's layout, every eye in
+  one polygon.
+  - Odd-Eye (SFGFC): dark blue shaggy hair, a fringe of four broad strands over both eyes, points round the crown;
+    odd eyes (his name; his art shows them shut), blue and gold. *Technique:* "iris_right" (and its light and dark)
+    paints the model's right eye its own colours. On Julian P1 and P2 (his recipe's colours): Julian's promoted
+    body has a high face guard in its torso part, over the mouth (his own head sits in it), so the head is raised
+    ("lift": 1.3 units unpromoted, 0.6 promoted) and the guard sits under the chin as a high collar.
+  - Hawel (SFGFC): a boy, Julian and Medion's faces, a big round head of combed-back hair (volume 1.34, facet 0.05:
+    at 0.12 its outline was jagged where the art's is smooth), big ears (1.5), round brown eyes, round glasses.
+    *Technique:* "glasses" in the eyes' spec: rims painted about each eye where it sits (16 segments, "r" 0.6 of
+    the eye's width, "thick" 0.034), a bridge to the middle, arms to the canvas's sides, a white glint; painted in
+    the eyes' own place, so they follow the layout's eye. On Syntesis P1 and P2: her face part (28 polygons) is the
+    host and her head and hair part (157) after it dropped; her blue to near black. Her body is the plan's: an
+    archer's tunic and bare legs, not his long robe.
+  - Minto (SFGFC): an elf girl on Marky and Medion's faces, orange hair, a light fringe of four strands to the
+    brows, locks beside the face, a big two-tier bun rising from the back of the crown (two tubes and a yellow
+    band), a teal pin through it, red bead earrings, half-lidded green eyes, blush. The bun first stood on top of
+    the head as a separate stack; moved back and down into the hair. The pin, a flat strip lying level, was
+    edge-on from every side; set upright. On Masqurin P1 and P2 (her ponytail and neck dropped; her recipe's
+    colours).
+  - Sig (SFG1): Murasame and Medion's faces, red hair spiking up and back over a blue-grey headband with tails, a
+    big round red nose (a painted ellipse, 0.15 x 0.038, the nose's lit bridge off), a wide open grin (w 0.22,
+    open 0.04), brown eyes, tanned skin. On Kahn (his recipe's colours), Kahn's hat top dropped.
+  - Dawn (SFG2): a centaur woman on Marky and Medion's faces, wild red hair, three flat fringe strands, long
+    strands beside her face past the chin, a silver circlet painted and over the hair, a dark wing on it (a
+    two-sided fin), elf ears, green eyes. 103 polygons: Campbell's model is at the limit with his 118-polygon head.
+    Her long strands, single flat triangles along the sides of the head, showed only side-on; moved forward
+    beside the face and folded. On Campbell (her recipe's colours).
+  - Previews (scratch gouraud.py) now draw two-sided polygons from behind, as the Saturn does; they had hidden
+    pins, wings and long hair from one side.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
@@ -516,6 +548,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
   neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
   (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
+  Odd-Eye, Hawel, Minto, Sig and Dawn (5 Nov) all ran both scenes (frames scene 1 / scene 2: 34/10, 34/17, 25/14, 35/17, 33/17), on their promoted bodies in the test slot; Hawel's promoted violet top was turned near black after the run (colours only). The camera came in on Minto: her bun, pin and eyes read at the game's size (Work/review_minto_ingame.png).
   Deanna, Ruburan and Kojirou (5 Nov) all ran both scenes (frames scene 1 / scene 2: 35/10, 35/17, 34/15), Ruburan on Hagane's rig and Kojirou on Jubei's in Julian's slot. The camera came in on Ruburan: his ears, rings, eyes and grin read at the game's size (Work/review_ruburan_ingame.png).
   With the eyes in place and drawn in level runs, the two-tone noses, skin undersides, the nape's segments capped, every head on Medion's layout and the temples' hairline at row 2 (5 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14, 26/17, 35/15, 33/17). The camera came in on Max at the same moments as on 4 Nov: the hair under his chin is gone, the jaw's underside skin and the neck in shade below it (Work/review_max_chin_ingame.png); the others were seen from behind and beside, whole.
   With the lens eyes, level texture rows and wider mouths, and Max, Sheela and Pazort (4 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 34/12, 34/14, 34/14, 35/17, 34/14, 35/14, 26/17, 34/15, 33/17); Pazort on the Dark Mage's rig in Julian's slot. The camera came in on Max (Work/review_max_ingame.png): the lens eyes, brows, band and fringe read at the game's size.
