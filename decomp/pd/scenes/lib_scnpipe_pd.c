@@ -234,4 +234,894 @@ LIB(X1BTLP01, 0x06061680) void pd_btlp01_06061680(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1BTLP02 ---- */
+extern int pd_btlp02_06060F94(short param_1,short param_2,int param_3,short param_4);
+extern int pd_btlp02_0606105C(short param_1,gh_ushort param_2,int param_3);
+extern void pd_btlp02_06061138(short param_1,short param_2,gh_ushort *param_3,gh_ushort *param_4);
+extern gh_uint pd_btlp02_06061178(short param_1);
+/* X1BTLP02 0x06060F94: LIB, 3 files */
+LIB(X1BTLP02, 0x06060F94) int pd_btlp02_06060F94(short param_1,short param_2,int param_3,short param_4)
+{
+  u32 pipe_frame[12];   /* the stack locals at Ghidra's offsets */
+  gh_byte bVar1;
+  int iVar2;
+  int iVar3;
+  short sVar5;
+  int iVar4;
+  gh_byte *pbVar6;
+  gh_uint uVar7;
+  int iVar8;
+  
+  iVar3 = x002_get_unit_record((int)param_1);
+  bVar1 = *(gh_byte *)(iVar3 + 0x84);
+  sVar5 = pd_btlp02_0606105C((int)param_1,(int)param_2,((gh_byte *)((u8 *)pipe_frame + 0x0)));
+  iVar3 = 0;
+  iVar8 = 0;
+  if (0 < sVar5) {
+    do {
+      iVar2 = iVar8 * 2;
+      iVar4 = x002_spell_data((int)((gh_byte *)((u8 *)pipe_frame + 0x0))[iVar2]);
+      uVar7 = (gh_uint)((gh_byte *)((u8 *)pipe_frame + 0x0))[iVar2 + 1];
+      if (uVar7 != 0) {
+        do {
+          if (*(gh_byte *)((uVar7 - 1) * 4 + iVar4 + 6) <= bVar1) {
+            pbVar6 = (gh_byte *)(iVar3 * 2 + param_3);
+            *pbVar6 = ((gh_byte *)((u8 *)pipe_frame + 0x0))[iVar2];
+            pbVar6[1] = (gh_byte)uVar7;
+            iVar3 = (int)(short)((short)iVar3 + 1);
+            if (param_4 == 1) break;
+          }
+          uVar7 = (gh_uint)(short)(uVar7 - 1);
+        } while (0 < (int)uVar7);
+      }
+      iVar8 = (int)(short)((short)iVar8 + 1);
+    } while (iVar8 < sVar5);
+  }
+  return iVar3;
+}
+
+/* X1BTLP02 0x0606105C: LIB, 2 files */
+LIB(X1BTLP02, 0x0606105C) int pd_btlp02_0606105C(short param_1,gh_ushort param_2,int param_3)
+{
+  int iVar1;
+  int iVar2;
+  short sVar3;
+  char *pcVar4;
+  char *pcVar5;
+  char *pcVar6;
+  
+  iVar1 = x002_get_unit_record((int)param_1);
+  if (((*(char *)(iVar1 + 0x97) != '\0') || (iVar2 = 0, *(char *)(iVar1 + 0xa1) == '\0')) &&
+     ((1 < (gh_ushort)(*(gh_byte *)(iVar1 + 0x44) - 2) || (iVar2 = 0, *(char *)(iVar1 + 0xa1) == '\0'))))
+  {
+    pcVar5 = (char *)(iVar1 + 0x24);
+    sVar3 = 0;
+    pcVar6 = (char *)(iVar1 + 0x25);
+    iVar2 = 0;
+    do {
+      if ((*pcVar5 != '\0') &&
+         ((((iVar1 = x002_spell_data((int)*pcVar5), *(gh_byte *)(iVar1 + 1) == param_2 ||
+            (param_2 == 4)) || ((*pcVar5 == '\x05' && (param_2 == 0)))) &&
+          (*(char *)(iVar1 + 3) == '\0')))) {
+        pcVar4 = (char *)(iVar2 * 2 + param_3);
+        *pcVar4 = *pcVar5;
+        pcVar4[1] = *pcVar6;
+        iVar2 = (int)(short)((short)iVar2 + 1);
+      }
+      sVar3 = sVar3 + 1;
+      pcVar6 = pcVar6 + 2;
+      pcVar5 = pcVar5 + 2;
+    } while (sVar3 < 3);
+  }
+  return iVar2;
+}
+
+/* X1BTLP02 0x06061138: LIB, 2 files */
+LIB(X1BTLP02, 0x06061138) void pd_btlp02_06061138(short param_1,short param_2,gh_ushort *param_3,gh_ushort *param_4)
+{
+  int iVar1;
+  gh_byte *pbVar2;
+  
+  iVar1 = x002_spell_data((int)param_1);
+  pbVar2 = (gh_byte *)(iVar1 + (param_2 + -1) * 4 + 4);
+  *param_3 = (gh_ushort)(*pbVar2 >> 4);
+  *param_4 = (short)(char)*pbVar2 & 0xf;
+  return;
+}
+
+/* X1BTLP02 0x06061178: LIB, 2 files */
+LIB(X1BTLP02, 0x06061178) gh_uint pd_btlp02_06061178(short param_1)
+{
+  int iVar1;
+  
+  iVar1 = x002_get_unit_record((int)param_1);
+  return *(gh_uint *)(iVar1 + 0x74) >> 0x18;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1BTLP07 ---- */
+extern gh_undefined4 pd_btlp07_0605E278(gh_undefined4 param_1);
+/* X1BTLP07 0x0605E278: LIB, 2 files */
+LIBSYM(X1BTLP07, 0x0605FEA4) extern u8 pds_btlp07_0605FEA4[];
+LIB(X1BTLP07, 0x0605E278) gh_undefined4 pd_btlp07_0605E278(gh_undefined4 param_1)
+{
+  int iVar1;
+  
+  iVar1 = ((s32 (*)())0x0605450C)(0x80);
+  if (iVar1 != 0) {
+    iVar1 = ((s32 (*)())0x0605450C)(0x80);
+    *(gh_byte *)(iVar1 + 0x62) = *(gh_byte *)(iVar1 + 0x62) | 2;
+    iVar1 = ((s32 (*)())0x0605450C)(0x80);
+    *(gh_byte *)(iVar1 + 0x5c) = *(gh_byte *)(iVar1 + 0x5c) | 0x40;
+  }
+  iVar1 = ((s32 (*)())0x0605450C)(0x81);
+  if (iVar1 != 0) {
+    iVar1 = ((s32 (*)())0x0605450C)(0x81);
+    *(gh_byte *)(iVar1 + 0x62) = *(gh_byte *)(iVar1 + 0x62) | 2;
+    iVar1 = ((s32 (*)())0x0605450C)(0x81);
+    *(gh_byte *)(iVar1 + 0x5c) = *(gh_byte *)(iVar1 + 0x5c) | 0x40;
+  }
+  iVar1 = ((s32 (*)())0x0605450C)(0x82);
+  if (iVar1 != 0) {
+    iVar1 = ((s32 (*)())0x0605450C)(0x82);
+    *(gh_byte *)(iVar1 + 0x62) = *(gh_byte *)(iVar1 + 0x62) | 2;
+    iVar1 = ((s32 (*)())0x0605450C)(0x82);
+    *(gh_byte *)(iVar1 + 0x5c) = *(gh_byte *)(iVar1 + 0x5c) | 0x40;
+  }
+  ((s32 (*)())((u32)&pds_btlp07_0605FEA4))(param_1);
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1BTLP06 ---- */
+extern gh_undefined4 pd_btlp06_0605E278(gh_undefined4 param_1);
+extern gh_undefined4 pd_btlp06_06060BA4(gh_word param_1);
+extern int pd_btlp06_06060E18(short param_1,int param_2,int param_3);
+extern int pd_btlp06_06060F28(short param_1,int param_2,int param_3);
+/* X1BTLP06 0x0605E278: LIB, 3 files */
+LIBSYM(X1BTLP06, 0x0605FD84) extern u8 pds_btlp06_0605FD84[];
+LIB(X1BTLP06, 0x0605E278) gh_undefined4 pd_btlp06_0605E278(gh_undefined4 param_1)
+{
+  int iVar1;
+  
+  iVar1 = ((s32 (*)())0x0605450C)(0x80);
+  if (iVar1 != 0) {
+    iVar1 = ((s32 (*)())0x0605450C)(0x80);
+    *(gh_byte *)(iVar1 + 0x62) = *(gh_byte *)(iVar1 + 0x62) | 2;
+    iVar1 = ((s32 (*)())0x0605450C)(0x80);
+    *(gh_byte *)(iVar1 + 0x5c) = *(gh_byte *)(iVar1 + 0x5c) | 0x40;
+  }
+  ((s32 (*)())((u32)&pds_btlp06_0605FD84))(param_1);
+  return 0;
+}
+
+/* X1BTLP06 0x06060BA4: LIB, 3 files */
+LIBSYM(X1BTLP06, 0x06060C64) extern u8 pds_btlp06_06060C64[];
+LIB(X1BTLP06, 0x06060BA4) gh_undefined4 pd_btlp06_06060BA4(gh_word param_1)
+{
+  gh_undefined4 uVar1;
+  
+  if (param_1 == 0x80) {
+    uVar1 = ((s32 (*)())((u32)&pds_btlp06_06060C64))();
+  }
+  else {
+    uVar1 = 0;
+  }
+  return uVar1;
+}
+
+/* X1BTLP06 0x06060E18: LIB, 5 files */
+LIBSYM(X1BTLP06, 0x06061094) extern u8 pds_btlp06_06061094[];
+LIB(X1BTLP06, 0x06060E18) int pd_btlp06_06060E18(short param_1,int param_2,int param_3)
+{
+  gh_bool bVar1;
+  int iVar2;
+  int iVar3;
+  gh_ushort uVar4;
+  gh_ushort uVar5;
+  int iVar6;
+  int iVar7;
+  int iVar8;
+  int iVar9;
+  int iVar10;
+  int iVar11;
+  
+  x012_occ_clear();
+  x012_occ_build((int)param_1,2);
+  if (param_3 != 0) {
+    x012_range_clear(param_3);
+  }
+  iVar11 = 0;
+  iVar2 = x002_get_unit_record((int)param_1);
+  iVar9 = -5;
+  bVar1 = 0;
+  do {
+    iVar6 = iVar9;
+    if (!bVar1) {
+      iVar6 = -iVar9;
+    }
+    iVar10 = (int)(short)(5 - (short)iVar6);
+    iVar6 = -iVar10;
+    while( 1 ) {
+      iVar8 = (int)(short)iVar6;
+      if (iVar10 < iVar8) break;
+      iVar3 = iVar8;
+      if (iVar8 < 0) {
+        iVar3 = -iVar8;
+      }
+      iVar7 = iVar9;
+      if (iVar9 < 0) {
+        iVar7 = -iVar9;
+      }
+      if (-1 < iVar3 + iVar7) {
+        uVar4 = (gh_ushort)*(gh_byte *)(iVar2 + 0x7c) + (short)iVar6;
+        uVar5 = (gh_ushort)*(gh_byte *)(iVar2 + 0x7e) + (short)iVar9;
+        if ((uVar4 < 0x41) && (uVar5 < 0x41)) {
+          if (param_3 != 0) {
+            ((s32 (*)())((u32)&pds_btlp06_06061094))(param_3,(int)(short)uVar4,(int)(short)uVar5);
+          }
+          iVar6 = x012_occ_get((int)(short)uVar4,(int)(short)uVar5);
+          if ((gh_word)iVar6 != 0xff) {
+            *(gh_word *)(iVar11 * 2 + param_2) = (gh_word)iVar6;
+            iVar11 = (int)(short)((short)iVar11 + 1);
+          }
+        }
+      }
+      iVar6 = iVar8 + 1;
+    }
+    iVar9 = (int)(short)((short)iVar9 + 1);
+    bVar1 = -1 < iVar9;
+  } while (iVar9 < 6);
+  *(gh_undefined2 *)(iVar11 * 2 + param_2) = 0xffff;
+  return iVar11;
+}
+
+/* X1BTLP06 0x06060F28: LIB, 5 files */
+LIBSYM(X1BTLP06, 0x06061094) extern u8 pds_btlp06_06061094[];
+LIB(X1BTLP06, 0x06060F28) int pd_btlp06_06060F28(short param_1,int param_2,int param_3)
+{
+  int iVar1;
+  short sVar2;
+  int iVar3;
+  
+  x012_occ_clear();
+  x012_occ_build((int)param_1,2);
+  if (param_3 != 0) {
+    x012_range_clear(param_3);
+  }
+  iVar3 = 0;
+  sVar2 = 0;
+  do {
+    iVar1 = x012_occ_get((int)(short)(sVar2 + 7),0xd);
+    if (param_3 != 0) {
+      ((s32 (*)())((u32)&pds_btlp06_06061094))(param_3,(int)(short)(sVar2 + 7),0xd);
+    }
+    if ((gh_word)iVar1 != 0xff) {
+      *(gh_word *)(param_2 + iVar3 * 2) = (gh_word)iVar1;
+      iVar3 = (int)(short)((short)iVar3 + 1);
+    }
+    sVar2 = sVar2 + 1;
+  } while (sVar2 < 5);
+  sVar2 = 0;
+  do {
+    iVar1 = x012_occ_get((int)(short)(sVar2 + 7),0x11);
+    if (param_3 != 0) {
+      ((s32 (*)())((u32)&pds_btlp06_06061094))(param_3,(int)(short)(sVar2 + 7),0x11);
+    }
+    if ((gh_word)iVar1 != 0xff) {
+      *(gh_word *)(param_2 + iVar3 * 2) = (gh_word)iVar1;
+      iVar3 = (int)(short)((short)iVar3 + 1);
+    }
+    sVar2 = sVar2 + 1;
+  } while (sVar2 < 5);
+  sVar2 = 0;
+  do {
+    iVar1 = x012_occ_get(7,(int)(short)(sVar2 + 0xe));
+    if (param_3 != 0) {
+      ((s32 (*)())((u32)&pds_btlp06_06061094))(param_3,7,(int)(short)(sVar2 + 0xe));
+    }
+    if ((gh_word)iVar1 != 0xff) {
+      *(gh_word *)(param_2 + iVar3 * 2) = (gh_word)iVar1;
+      iVar3 = (int)(short)((short)iVar3 + 1);
+    }
+    sVar2 = sVar2 + 1;
+  } while (sVar2 < 3);
+  sVar2 = 0;
+  do {
+    iVar1 = x012_occ_get(0xb,(int)(short)(sVar2 + 0xe));
+    if (param_3 != 0) {
+      ((s32 (*)())((u32)&pds_btlp06_06061094))(param_3,0xb,(int)(short)(sVar2 + 0xe));
+    }
+    if ((gh_word)iVar1 != 0xff) {
+      *(gh_word *)(param_2 + iVar3 * 2) = (gh_word)iVar1;
+      iVar3 = (int)(short)((short)iVar3 + 1);
+    }
+    sVar2 = sVar2 + 1;
+  } while (sVar2 < 3);
+  *(gh_undefined2 *)(param_2 + iVar3 * 2) = 0xffff;
+  return iVar3;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1HNSNOP ---- */
+extern void pd_hnsnop_0605E08C(void);
+extern void pd_hnsnop_0605E0E0(void);
+extern void pd_hnsnop_0605E158(void);
+/* X1HNSNOP 0x0605E08C: LIB, 3 files */
+LIB(X1HNSNOP, 0x0605E08C) void pd_hnsnop_0605E08C(void)
+{
+  int iVar1;
+  
+  (*(volatile u32 *)0x060214C8) = 0x6011684;
+  if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 5) {
+    ((s32 (*)())0x0602A3E4)(1);
+    iVar1 = (*(volatile u32 *)0x0602A054);
+    *(gh_undefined2 *)((*(volatile u32 *)0x0602A054) + 0x10) = 4;
+    *(gh_undefined2 *)(iVar1 + 0x12) = 1;
+    *(gh_undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
+  }
+  return;
+}
+
+/* X1HNSNOP 0x0605E0E0: LIB, 2 files */
+LIB(X1HNSNOP, 0x0605E0E0) void pd_hnsnop_0605E0E0(void)
+{
+  (*(volatile u32 *)0x060224A0) = 0;
+  return;
+}
+
+/* X1HNSNOP 0x0605E158: LIB, 2 files */
+LIBSYM(X1HNSNOP, 0x0605E0EC) extern u8 pds_hnsnop_0605E0EC[];
+LIBSYM(X1HNSNOP, 0x06060218) extern u8 pds_hnsnop_06060218[];
+LIB(X1HNSNOP, 0x0605E158) void pd_hnsnop_0605E158(void)
+{
+  u32 pipe_frame[10];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  int iVar2;
+  
+  ((s32 (*)())0x0600E86C)(((u32)((u32)&pds_hnsnop_0605E0EC)),0);
+  iVar2 = 0;
+  do {
+    if ((*(volatile s8 *)0x06023AD2) != '\0') {
+      iVar1 = ((s32 (*)())0x06013C0C)();
+      s1st_debug_print_hex(0x25c7d000 - iVar1,0x10,1);
+      ((s32 (*)())0x0601B2D0)((int)((gh_undefined1 *)((u8 *)pipe_frame + 0x0)),(int)((gh_undefined1 *)((u8 *)pipe_frame + 0x4)),(int)((int *)((u8 *)pipe_frame + 0x8)));
+      s1st_debug_print_dec(((int *)((u8 *)pipe_frame + 0x8))[0],0x18,1);
+    }
+    iVar2 = iVar2 + 1;
+  } while (iVar2 < 10);
+  iVar2 = 0;
+  do {
+    s1st_vdp1_slot_alloc((int)(*(volatile u16 *)((u32)((u32)&pds_hnsnop_06060218))),0x10,0x10,1,0x60b0000,0x10);
+    iVar2 = iVar2 + 1;
+  } while (iVar2 < 0x100);
+  iVar2 = s1st_text_cell_addr(2,10);
+  ((s32 (*)())0x0600D2B4)((*(volatile u32 *)0x25FE00C8),iVar2);
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1KANSHO ---- */
+extern void pd_kansho_0605E210(void);
+extern void pd_kansho_0605E290(void);
+/* X1KANSHO 0x0605E210: LIB, 3 files */
+LIBSYM(X1KANSHO, 0x06060AF8) extern u8 pds_kansho_06060AF8[];
+LIBSYM(X1KANSHO, 0x06060AFC) extern u8 pds_kansho_06060AFC[];
+LIBSYM(X1KANSHO, 0x06060B00) extern u8 pds_kansho_06060B00[];
+LIBSYM(X1KANSHO, 0x06060B04) extern u8 pds_kansho_06060B04[];
+LIB(X1KANSHO, 0x0605E210) void pd_kansho_0605E210(void)
+{
+  (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B00))) = (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B00))) + (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B04))) * -0x10000;
+  if ((int)(*(volatile s32 *)((u32)((u32)&pds_kansho_06060B00))) < (int)0xfd5c0001) {
+    (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B00))) = 0xff5c0000;
+  }
+  ((s32 (*)())0x06015676)();
+  s1st_slTranslate((*(volatile s32 *)((u32)((u32)&pds_kansho_06060B00))),(*(volatile u32 *)((u32)((u32)&pds_kansho_06060AFC))),(*(volatile u32 *)((u32)((u32)&pds_kansho_06060AF8))));
+  ((s32 (*)())0x06009A64)(-0x28);
+  ((s32 (*)())0x06009D28)();
+  ((s32 (*)())0x06009D50)();
+  ((s32 (*)())0x06015650)();
+  return;
+}
+
+/* X1KANSHO 0x0605E290: LIB, 3 files */
+LIBSYM(X1KANSHO, 0x06060B08) extern u8 pds_kansho_06060B08[];
+LIBSYM(X1KANSHO, 0x06060B0C) extern u8 pds_kansho_06060B0C[];
+LIB(X1KANSHO, 0x0605E290) void pd_kansho_0605E290(void)
+{
+  ((s32 (*)())0x0600A234)((*(volatile s32 *)((u32)((u32)&pds_kansho_06060B0C))),(*(volatile u32 *)((u32)((u32)&pds_kansho_06060B08))));
+  (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B0C))) = (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B0C))) + 0x20000;
+  if ((int)0x1ffffff < (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B0C)))) {
+    (*(volatile s32 *)((u32)((u32)&pds_kansho_06060B0C))) = 0;
+  }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1BTLPRE ---- */
+extern gh_undefined4 pd_btlpre_0605E2CC(void);
+/* X1BTLPRE 0x0605E2CC: LIB, 2 files */
+LIB(X1BTLPRE, 0x0605E2CC) gh_undefined4 pd_btlpre_0605E2CC(void)
+{
+  gh_undefined4 uVar1;
+  
+  uVar1 = (*(gh_code *)0x6068090)();
+  x003_windows_close_all();
+  return uVar1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1ILLUST ---- */
+extern gh_undefined4 pd_illust_0605F284(void);
+extern gh_undefined4 pd_illust_0606018C(int param_1,int *param_2,int param_3,gh_ushort param_4,int param_5);
+extern gh_undefined4 pd_illust_06060314(void);
+extern gh_undefined4 pd_illust_060603A8(gh_undefined4 param_1,int param_2,gh_uint param_3,gh_undefined4 param_4,gh_undefined4 param_5, gh_undefined4 param_6,int param_7,int param_8);
+extern int pd_illust_06060464(int param_1,char param_2);
+extern void pd_illust_060606B4(void);
+extern void pd_illust_06060720(gh_undefined1 param_1);
+extern void pd_illust_060607C8(void);
+extern gh_undefined4 pd_illust_060608BC(void);
+extern gh_undefined4 pd_illust_060608E8(void);
+extern gh_undefined4 pd_illust_060609A0(void);
+extern gh_uint pd_illust_06060A8C(gh_uint param_1,char param_2);
+/* X1ILLUST 0x0605F284: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06060C0C) extern u8 pds_illust_06060C0C[];
+LIB(X1ILLUST, 0x0605F284) gh_undefined4 pd_illust_0605F284(void)
+{
+  return *(gh_undefined4 *)(((int)*(char *)((*(volatile u32 *)0x0602A054) + 0xf4) & 3U) * 4 + ((u32)((u32)&pds_illust_06060C0C)));
+}
+
+/* X1ILLUST 0x0606018C: LIB, 3 files */
+LIB(X1ILLUST, 0x0606018C) gh_undefined4 pd_illust_0606018C(int param_1,int *param_2,int param_3,gh_ushort param_4,int param_5)
+{
+  int iVar1;
+  gh_undefined4 uVar2;
+  int iVar3;
+  
+  iVar1 = s1st_vdp1_slot_find_free();
+  param_2[1] = iVar1;
+  iVar1 = s1st_vdp1_slot_alloc(iVar1,param_2[5],param_2[6],2,param_3,0x40);
+  param_2[2] = iVar1;
+  iVar1 = x003_element_alloc();
+  *param_2 = iVar1;
+  if (iVar1 == 0) {
+    uVar2 = 0xffffffff;
+  }
+  else {
+    *(short *)(iVar1 + 8) = (short)param_2[3];
+    *(short *)(*param_2 + 10) = (short)param_2[4];
+    if (param_5 == 0) {
+      *(gh_dword *)(*param_2 + 0xc) = 0x10000;
+    }
+    else {
+      *(int *)(*param_2 + 0xc) = param_5;
+    }
+    iVar3 = *param_2;
+    *(gh_undefined2 *)(iVar3 + 0x10) = 2;
+    *(gh_word *)(iVar3 + 0x14) = 0xa0;
+    *(gh_ushort *)(iVar3 + 0x16) = param_4 | 0x2000;
+    iVar1 = param_2[5];
+    if (iVar1 < 0) {
+      iVar1 = iVar1 + 7;
+    }
+    *(gh_ushort *)(iVar3 + 0x1a) = (gh_ushort)((iVar1 >> 3) << 8) | (gh_ushort)param_2[6];
+    *(short *)(iVar3 + 0x18) = (short)(param_2[2] >> 3);
+    *(gh_undefined2 *)(iVar3 + 0x2c) = 0;
+    *(gh_ushort *)(iVar3 + 0x2e) = *(gh_ushort *)(iVar3 + 0x2e) | 0x4000;
+    ((s32 (*)())0x06036884)(param_1,*param_2,2);
+    uVar2 = 0;
+  }
+  return uVar2;
+}
+
+/* X1ILLUST 0x06060314: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x060602DC) extern u8 pds_illust_060602DC[];
+LIBSYM(X1ILLUST, 0x060602F8) extern u8 pds_illust_060602F8[];
+LIBSYM(X1ILLUST, 0x06060C50) extern u8 pds_illust_06060C50[];
+LIBSYM(X1ILLUST, 0x06066620) extern u8 pds_illust_06066620[];
+LIB(X1ILLUST, 0x06060314) gh_undefined4 pd_illust_06060314(void)
+{
+  gh_undefined4 uVar1;
+  int iVar2;
+  gh_undefined4 *puVar3;
+  gh_undefined4 *a0;
+  int iVar4;
+  
+  iVar4 = 0;
+  a0 = (gh_undefined4 *)0x2d0000;
+  (*(gh_code *)0x24312a0)(0xaa,0x2d0000);
+  puVar3 = (gh_undefined4 *)((u32)((u32)&pds_illust_06066620));
+  do {
+    uVar1 = *a0;
+    a0 = a0 + 1;
+    iVar4 = iVar4 + 1;
+    *puVar3 = uVar1;
+    puVar3 = puVar3 + 1;
+  } while (iVar4 < 0x100);
+  iVar4 = 0;
+  do {
+    iVar2 = iVar4 * 4;
+    iVar4 = iVar4 + 1;
+    *(gh_undefined4 *)(iVar2 + (*(volatile u32 *)((u32)((u32)&pds_illust_06060C50)))) = 0;
+  } while (iVar4 < 0x100);
+  iVar4 = ((s32 (*)())0x0601700C)((int)a0,0x25f00400,0x200);
+  if (iVar4 == 0) {
+    s1st_debug_print(((u32)((u32)&pds_illust_060602DC)),0,0x1b);
+    s1st_debug_print(((u32)((u32)&pds_illust_060602F8)),0,0x1b);
+  }
+  return 0;
+}
+
+/* X1ILLUST 0x060603A8: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x0606027C) extern u8 pds_illust_0606027C[];
+LIBSYM(X1ILLUST, 0x06060C50) extern u8 pds_illust_06060C50[];
+LIBSYM(X1ILLUST, 0x06066620) extern u8 pds_illust_06066620[];
+LIB(X1ILLUST, 0x060603A8) gh_undefined4 pd_illust_060603A8(gh_undefined4 param_1,int param_2,gh_uint param_3,gh_undefined4 param_4,gh_undefined4 param_5, gh_undefined4 param_6,int param_7,int param_8)
+{
+  gh_undefined4 uVar1;
+  int iVar2;
+  int iVar3;
+  
+  if ((-1 < param_7) && (param_7 <= (int)(gh_uint)(-1 < param_7))) {
+    if (0xff < param_3) {
+      param_3 = 0;
+    }
+    *(gh_undefined4 *)(param_2 + 0xc) = param_4;
+    *(gh_undefined4 *)(param_2 + 0x10) = param_5;
+    *(gh_undefined4 *)(param_2 + 0x14) = 0x20;
+    *(gh_undefined4 *)(param_2 + 0x18) = 0x20;
+    iVar3 = *(int *)(param_3 * 4 + ((u32)((u32)&pds_illust_06066620)));
+    if (param_8 == 1) {
+      iVar3 = -1;
+    }
+    if (param_7 == 0) {
+      iVar2 = (*(volatile u32 *)((u32)((u32)&pds_illust_06060C50)));
+      if (-1 < iVar3) {
+        iVar2 = iVar3 + 0x2d0000;
+      }
+      pd_illust_0606018C(param_1,param_2,iVar2,0x200,param_6);
+    }
+    if (param_7 == 1) {
+      iVar2 = (*(volatile u32 *)((u32)((u32)&pds_illust_06060C50)));
+      if (-1 < iVar3) {
+        iVar2 = iVar3 + 0x2d0000;
+      }
+      ((s32 (*)())((u32)&pds_illust_0606027C))(param_2,iVar2,param_6);
+    }
+    uVar1 = 0;
+  }
+  else {
+    uVar1 = 0xffffffff;
+  }
+  return uVar1;
+}
+
+/* X1ILLUST 0x06060464: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06060458) extern u8 pds_illust_06060458[];
+LIBSYM(X1ILLUST, 0x06060C54) extern u8 pds_illust_06060C54[];
+LIBSYM(X1ILLUST, 0x06060C58) extern u8 pds_illust_06060C58[];
+LIBSYM(X1ILLUST, 0x06060C5C) extern u8 pds_illust_06060C5C[];
+LIBSYM(X1ILLUST, 0x06060C60) extern u8 pds_illust_06060C60[];
+LIBSYM(X1ILLUST, 0x06060C64) extern u8 pds_illust_06060C64[];
+LIBSYM(X1ILLUST, 0x06060C68) extern u8 pds_illust_06060C68[];
+LIBSYM(X1ILLUST, 0x06066A20) extern u8 pds_illust_06066A20[];
+LIBSYM(X1ILLUST, 0x06067B48) extern u8 pds_illust_06067B48[];
+LIBSYM(X1ILLUST, 0x06067B4C) extern u8 pds_illust_06067B4C[];
+LIBSYM(X1ILLUST, 0x06067B54) extern u8 pds_illust_06067B54[];
+LIB(X1ILLUST, 0x06060464) int pd_illust_06060464(int param_1,char param_2)
+{
+  gh_bool bVar1;
+  int iVar2;
+  gh_dword dVar3;
+  int iVar4;
+  
+  iVar4 = 0;
+  (*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))) = x003_window_open_se(0x33,0x52,0x52,0x74,0);
+  if ((((*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))) == 0) ||
+      ((*(volatile u32 *)((u32)((u32)&pds_illust_06060C54))) = x003_window_open_se(0xca,0x75,0xc0,0xba,0), (*(volatile u32 *)((u32)((u32)&pds_illust_06060C54))) == 0)) ||
+     ((*(volatile u32 *)((u32)((u32)&pds_illust_06060C5C))) = x003_window_open_se(0x33,0xae,0x52,0x28,0), (*(volatile u32 *)((u32)((u32)&pds_illust_06060C5C))) == 0)) {
+    return -1;
+  }
+  iVar2 = 7;
+  do {
+    x003_print_msg(iVar4 + 0xa07,(*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))),2,iVar2);
+    iVar4 = iVar4 + 1;
+    iVar2 = iVar2 + 0xd;
+  } while (iVar4 < 7);
+  ((s32 (*)())pd_illust_06060314)(0);
+  s1st_load_wait();
+  (*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))) = 0;
+  if (param_2 == '\0') {
+    (*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) = 0;
+    (*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) = 0;
+    (*(volatile u32 *)((u32)((u32)&pds_illust_06067B54))) = 0;
+  }
+  else {
+    bVar1 = 0;
+    iVar4 = 0;
+    dVar3 = ((u32)((u32)&pds_illust_06060C68));
+    do {
+      iVar2 = 0;
+      do {
+        if (*(int *)(dVar3 + iVar2 * 4) == param_1) {
+          bVar1 = 1;
+          (*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) = iVar4;
+          (*(volatile u32 *)((u32)((u32)&pds_illust_06067B54))) = iVar2;
+          break;
+        }
+        iVar2 = iVar2 + 1;
+      } while (iVar2 < 0x19);
+      iVar4 = iVar4 + 1;
+      dVar3 = dVar3 + 100;
+    } while (iVar4 < 7);
+    if (!bVar1) {
+      x003_window_close_se((*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))));
+      x003_window_close_se((*(volatile u32 *)((u32)((u32)&pds_illust_06060C54))));
+      x003_window_close_se((*(volatile u32 *)((u32)((u32)&pds_illust_06060C5C))));
+      s1st_wait_frames(1);
+      return -1;
+    }
+  }
+  (*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))) = x003_cursor_new((*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))),0,0x4c,0xd);
+  ((s32 (*)())0x0603698C)((*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))),2,8,6);
+  pd_illust_06060720(0);
+  bVar1 = 0;
+  do {
+    if (!bVar1) {
+      pd_illust_060606B4();
+      pd_illust_06060720(1);
+      pd_illust_060607C8();
+    }
+    s1st_wait_frames(1);
+    iVar4 = pd_illust_060608BC();
+    bVar1 = iVar4 == 0;
+  } while (-1 < iVar4);
+  x003_window_close_se((*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))));
+  x003_window_close_se((*(volatile u32 *)((u32)((u32)&pds_illust_06060C54))));
+  x003_window_close_se((*(volatile u32 *)((u32)((u32)&pds_illust_06060C5C))));
+  s1st_wait_frames(1);
+  iVar2 = 0;
+  dVar3 = ((u32)((u32)&pds_illust_06066A20));
+  do {
+    ((s32 (*)())0x060139F8)(*(int *)(dVar3 + 4));
+    iVar2 = iVar2 + 1;
+    dVar3 = dVar3 + 0x1c;
+  } while (iVar2 < 0x19);
+  iVar2 = -1;
+  if (iVar4 != -1) {
+    iVar2 = *(int *)((*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) * 100 + ((u32)((u32)&pds_illust_06060C68)) + (*(volatile u32 *)((u32)((u32)&pds_illust_06067B54))) * 4);
+  }
+  s1st_debug_print(((u32)((u32)&pds_illust_06060458)),10,10);
+  s1st_debug_print_dec(iVar2,10,0xb);
+  s1st_debug_print_dec(iVar4,10,0xc);
+  return iVar2;
+}
+
+/* X1ILLUST 0x060606B4: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06060C5C) extern u8 pds_illust_06060C5C[];
+LIBSYM(X1ILLUST, 0x06060C68) extern u8 pds_illust_06060C68[];
+LIBSYM(X1ILLUST, 0x06067B48) extern u8 pds_illust_06067B48[];
+LIBSYM(X1ILLUST, 0x06067B4C) extern u8 pds_illust_06067B4C[];
+LIBSYM(X1ILLUST, 0x06067B54) extern u8 pds_illust_06067B54[];
+LIB(X1ILLUST, 0x060606B4) void pd_illust_060606B4(void)
+{
+  x003_window_clear((*(volatile u32 *)((u32)((u32)&pds_illust_06060C5C))));
+  x003_text_style_reset();
+  if ((*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) != '\0') {
+    x003_print_msg(*(int *)((*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) * 100 + ((u32)((u32)&pds_illust_06060C68)) + (*(volatile u32 *)((u32)((u32)&pds_illust_06067B54))) * 4) + 0xa10,
+                   (*(volatile u32 *)((u32)((u32)&pds_illust_06060C5C))),-1,4);
+  }
+  return;
+}
+
+/* X1ILLUST 0x06060720: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06060C54) extern u8 pds_illust_06060C54[];
+LIBSYM(X1ILLUST, 0x06060C68) extern u8 pds_illust_06060C68[];
+LIBSYM(X1ILLUST, 0x06066A20) extern u8 pds_illust_06066A20[];
+LIBSYM(X1ILLUST, 0x06067B48) extern u8 pds_illust_06067B48[];
+LIB(X1ILLUST, 0x06060720) void pd_illust_06060720(gh_undefined1 param_1)
+{
+  int iVar1;
+  int iVar2;
+  gh_uint uVar3;
+  int iVar4;
+  
+  uVar3 = 0;
+  iVar4 = 0;
+  do {
+    iVar2 = (int)uVar3 / 5 + ((int)uVar3 >> 0x1f) + (gh_uint)((uVar3 & 0x80000000) != 0);
+    iVar1 = *(int *)((*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) * 100 + ((u32)((u32)&pds_illust_06060C68)) + uVar3 * 4);
+    ((s32 (*)())pd_illust_060603A8)((*(volatile u32 *)((u32)((u32)&pds_illust_06060C54))),iVar4 + ((u32)((u32)&pds_illust_06066A20)),iVar1,(uVar3 + iVar2 * -5) * 0x26 + 0x14,
+               iVar2 * 0x24 + 0x14,0x10000,param_1,iVar1 == -1,0);
+    uVar3 = uVar3 + 1;
+    iVar4 = iVar4 + 0x1c;
+  } while ((int)uVar3 < 0x19);
+  return;
+}
+
+/* X1ILLUST 0x060607C8: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06060C54) extern u8 pds_illust_06060C54[];
+LIBSYM(X1ILLUST, 0x06060C58) extern u8 pds_illust_06060C58[];
+LIBSYM(X1ILLUST, 0x06060C60) extern u8 pds_illust_06060C60[];
+LIBSYM(X1ILLUST, 0x06060C64) extern u8 pds_illust_06060C64[];
+LIBSYM(X1ILLUST, 0x06067B48) extern u8 pds_illust_06067B48[];
+LIBSYM(X1ILLUST, 0x06067B4C) extern u8 pds_illust_06067B4C[];
+LIBSYM(X1ILLUST, 0x06067B54) extern u8 pds_illust_06067B54[];
+LIB(X1ILLUST, 0x060607C8) void pd_illust_060607C8(void)
+{
+  int iVar1;
+  
+  if ((*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) == '\0') {
+    if ((*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))) == 0) {
+      (*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))) = x003_cursor_new((*(volatile u32 *)((u32)((u32)&pds_illust_06060C58))),0,0x4c,0xd);
+    }
+    ((s32 (*)())0x0603698C)((*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))),2,(*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) * 0xd + 8,6);
+    if ((*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))) != 0) {
+      ((s32 (*)())0x06036998)((*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))));
+      (*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))) = 0;
+    }
+  }
+  if ((*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) == '\x01') {
+    if ((*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))) == 0) {
+      (*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))) = x003_cursor_new((*(volatile u32 *)((u32)((u32)&pds_illust_06060C54))),0,0x20,0x20);
+    }
+    iVar1 = (int)(*(volatile s32 *)((u32)((u32)&pds_illust_06067B54))) / 5 + ((int)(*(volatile s32 *)((u32)((u32)&pds_illust_06067B54))) >> 0x1f) +
+            (gh_uint)(((*(volatile s32 *)((u32)((u32)&pds_illust_06067B54))) & 0x80000000) != 0);
+    ((s32 (*)())0x0603698C)((*(volatile u32 *)((u32)((u32)&pds_illust_06060C64))),((*(volatile s32 *)((u32)((u32)&pds_illust_06067B54))) + iVar1 * -5) * 0x26 + 4,iVar1 * 0x24 + 4,0x17);
+    if ((*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))) != 0) {
+      ((s32 (*)())0x06036998)((*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))));
+      (*(volatile u32 *)((u32)((u32)&pds_illust_06060C60))) = 0;
+    }
+  }
+  return;
+}
+
+/* X1ILLUST 0x060608BC: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06067B4C) extern u8 pds_illust_06067B4C[];
+LIB(X1ILLUST, 0x060608BC) gh_undefined4 pd_illust_060608BC(void)
+{
+  gh_code *pcVar1;
+  gh_undefined4 uVar2;
+  
+  if ((*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) == '\0') {
+    pcVar1 = (gh_code *)((u32)(&pd_illust_060608E8));
+  }
+  else {
+    pcVar1 = (gh_code *)((u32)(&pd_illust_060609A0));
+  }
+  uVar2 = (*pcVar1)();
+  return uVar2;
+}
+
+/* X1ILLUST 0x060608E8: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06067B48) extern u8 pds_illust_06067B48[];
+LIBSYM(X1ILLUST, 0x06067B4C) extern u8 pds_illust_06067B4C[];
+LIBSYM(X1ILLUST, 0x06067B54) extern u8 pds_illust_06067B54[];
+LIB(X1ILLUST, 0x060608E8) gh_undefined4 pd_illust_060608E8(void)
+{
+  gh_undefined4 *puVar1;
+  
+  if (((*(volatile s16 *)0x060214B4) & 0x1000) == 0) {
+    if (((*(volatile s16 *)0x060214B4) & 0x2000) == 0) {
+      if ((*(gh_ushort *)((*(volatile u32 *)0x0602A054) + 0x104) & (*(volatile u16 *)0x060214AE)) != 0) {
+        s1st_sound_cmd(0x201);
+        (*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) = 1;
+        return 1;
+      }
+      if (((*(volatile u16 *)0x060214AE) & 0x100) != 0) {
+        s1st_sound_cmd(0x201);
+        return 0xffffffff;
+      }
+      return 0;
+    }
+    s1st_sound_cmd(0x200);
+    (*(volatile s32 *)((u32)((u32)&pds_illust_06067B48))) = (*(volatile s32 *)((u32)((u32)&pds_illust_06067B48))) + 1;
+    if (6 < (*(volatile s32 *)((u32)((u32)&pds_illust_06067B48)))) {
+      (*(volatile s32 *)((u32)((u32)&pds_illust_06067B48))) = 6;
+      return 1;
+    }
+  }
+  else {
+    s1st_sound_cmd(0x200);
+    puVar1 = (gh_undefined4 *)((u32)((u32)&pds_illust_06067B48));
+    (*(volatile s32 *)((u32)((u32)&pds_illust_06067B48))) = (*(volatile s32 *)((u32)((u32)&pds_illust_06067B48))) + -1;
+    if ((*(volatile s32 *)((u32)((u32)&pds_illust_06067B48))) < 0) goto LAB_06060932;
+  }
+  puVar1 = (gh_undefined4 *)((u32)((u32)&pds_illust_06067B54));
+LAB_06060932:
+  *puVar1 = 0;
+  return 1;
+}
+
+/* X1ILLUST 0x060609A0: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06067B4C) extern u8 pds_illust_06067B4C[];
+LIBSYM(X1ILLUST, 0x06067B54) extern u8 pds_illust_06067B54[];
+LIB(X1ILLUST, 0x060609A0) gh_undefined4 pd_illust_060609A0(void)
+{
+  gh_undefined4 uVar1;
+  
+  if (((*(volatile s16 *)0x060214B4) & 0x1000) == 0) {
+    if (((*(volatile s16 *)0x060214B4) & 0x2000) == 0) {
+      if (((*(volatile s16 *)0x060214B4) & 0x4000) == 0) {
+        if (((int)(short)(*(volatile s16 *)0x060214B4) & 0x8000U) == 0) {
+          if (((*(volatile s16 *)0x060214AE) & 0x100) != 0) {
+            s1st_sound_cmd(0x201);
+            (*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) = 0;
+            return 1;
+          }
+          if ((*(gh_ushort *)((*(volatile u32 *)0x0602A054) + 0x104) & (*(volatile s16 *)0x060214AE)) == 0) {
+            return 0;
+          }
+          s1st_sound_cmd(0x201);
+          (*(volatile u8 *)((u32)((u32)&pds_illust_06067B4C))) = 1;
+          return 0xfffffffe;
+        }
+        s1st_sound_cmd(0x200);
+        uVar1 = 3;
+      }
+      else {
+        s1st_sound_cmd(0x200);
+        uVar1 = 2;
+      }
+    }
+    else {
+      s1st_sound_cmd(0x200);
+      uVar1 = 1;
+    }
+  }
+  else {
+    s1st_sound_cmd(0x200);
+    uVar1 = 0;
+  }
+  (*(volatile u32 *)((u32)((u32)&pds_illust_06067B54))) = pd_illust_06060A8C((*(volatile u32 *)((u32)((u32)&pds_illust_06067B54))),uVar1);
+  return 1;
+}
+
+/* X1ILLUST 0x06060A8C: LIB, 2 files */
+LIBSYM(X1ILLUST, 0x06060C68) extern u8 pds_illust_06060C68[];
+LIBSYM(X1ILLUST, 0x06067B48) extern u8 pds_illust_06067B48[];
+LIB(X1ILLUST, 0x06060A8C) gh_uint pd_illust_06060A8C(gh_uint param_1,char param_2)
+{
+  gh_bool bVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  
+  bVar1 = 0;
+  iVar2 = 0;
+  iVar3 = (int)param_1 / 5 + ((int)param_1 >> 0x1f) + (gh_uint)((param_1 & 0x80000000) != 0);
+  iVar4 = param_1 + iVar3 * -5;
+  while( 1 ) {
+    if (param_2 == '\0') {
+      iVar3 = iVar3 + -1;
+    }
+    if (param_2 == '\x01') {
+      iVar3 = iVar3 + 1;
+    }
+    if (param_2 == '\x02') {
+      iVar4 = iVar4 + -1;
+    }
+    if (param_2 == '\x03') {
+      iVar4 = iVar4 + 1;
+    }
+    if (iVar3 < 0) {
+      iVar3 = 4;
+    }
+    if (4 < iVar3) {
+      iVar3 = 0;
+    }
+    if (iVar4 < 0) {
+      iVar4 = 4;
+    }
+    if (4 < iVar4) {
+      iVar4 = 0;
+    }
+    iVar2 = iVar2 + 1;
+    if (*(int *)((*(volatile u32 *)((u32)((u32)&pds_illust_06067B48))) * 100 + ((u32)((u32)&pds_illust_06060C68)) + (iVar3 * 5 + iVar4) * 4) != -1) break;
+    if (4 < iVar2) {
+LAB_06060b18:
+      if (bVar1) {
+        param_1 = iVar4 + iVar3 * 5;
+      }
+      return param_1;
+    }
+  }
+  bVar1 = 1;
+  goto LAB_06060b18;
+}
+
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */
