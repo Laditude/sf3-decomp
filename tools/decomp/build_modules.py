@@ -3,11 +3,15 @@ lockstep, emu/system_lockstep.py), with a manifest and a check that no two overf
 base (X012/X022, X007/X008, the overlays at 0x06078000 and 0x06088000) are resident by turns, but their overflow
 code all sits in cartridge RAM at once.
 
-    python -I tools/decomp/build_modules.py [--out Work/decomp_build/S3/modules] [--profile FILE] [MODULE ...]
+    python -I tools/decomp/build_modules.py [--out Work/decomp_build/S3/modules] [--profile FILE] [--pack] [MODULE ...]
 
 Writes OUT/<MODULE>.BIN (+ .ovl, .txt) and OUT/manifest.json [{module, base, size, ovl: [lo, hi] or null}].
+--pack (5 Nov 2026): hybrid.py --pack, no overflow area (default OUT Work/decomp_build/S3/modules_packed); the check
+is then that no module has an overflow file. Each manifest entry adds moved, free (bytes of its slots left) and
+funcs, [start, slot end, address of its code, C bytes] per function (emu/system_lockstep.py installs a packed module
+function by function from it).
 """
-import os, sys, json, struct, argparse, subprocess
+import os, re, sys, json, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
@@ -44,7 +48,9 @@ def main():
     ap.add_argument('modules', nargs='*')
     ap.add_argument('--out', default=os.path.join(WORK, 'decomp_build', 'S3', 'modules'))
     ap.add_argument('--profile')
+    ap.add_argument('--pack', action='store_true', help='no overflow area (hybrid.py --pack)')
     a = ap.parse_args()
+    if a.pack and a.out == ap.get_default('out'): a.out = os.path.join(WORK, 'decomp_build', 'S3', 'modules_packed')
     os.makedirs(a.out, exist_ok=True)
     want = [m.upper() for m in a.modules] or sorted(MODULES)
     man, bad = [], 0
@@ -54,13 +60,29 @@ def main():
         out = os.path.join(a.out, m + '.BIN')
         cmd = [sys.executable, '-I', os.path.join(HERE, 'hybrid.py'), orig, f'{base:08X}',
                os.path.join(ROOT, 'decomp', 's3', m.lower() + '.c'), out, '--report', out + '.txt']
-        if ovl: cmd += ['--ovl', f'{ovl:08X}']
+        if ovl and not a.pack: cmd += ['--ovl', f'{ovl:08X}']
         if a.profile: cmd += ['--profile', a.profile]
+        if a.pack: cmd += ['--pack']
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
-            bad += 1; print(f'{m}: FAILED {(r.stdout + r.stderr).strip()[-300:]}'); continue
+            msg = (r.stdout + r.stderr).strip()
+            bad += 1; print(f'{m}: FAILED {msg.split(": --pack: ", 1)[-1] if a.pack else msg[-300:]}'); continue
         rng = ovl_range(out + '.ovl')
         man.append(dict(module=m, base=base, size=os.path.getsize(out), ovl=rng))
+        if a.pack:
+            rep = open(out + '.txt', encoding='utf-8').read().splitlines()
+            funcs = []
+            for ln in rep[1:]:
+                f = re.match(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> moved ([0-9A-F]{8}))?', ln)
+                if f: funcs.append([int(f.group(1), 16), int(f.group(1), 16) + int(f.group(2)),
+                                    int(f.group(4) or f.group(1), 16), int(f.group(3))])
+            free = re.search(r'(\d+) bytes of the slots free \(the largest part (\d+)\)', rep[0])
+            man[-1].update(moved=sum(f[2] != f[0] for f in funcs), free=int(free.group(1)), largest=int(free.group(2)),
+                           funcs=funcs)
+            if rng: bad += 1
+            print(f'{m}: built, {man[-1]["moved"]} of {len(funcs)} functions moved, {man[-1]["free"]} bytes free '
+                  f'(the largest part {man[-1]["largest"]})' + (f', OVERFLOW FILE {out}.ovl' if rng else ''), flush=True)
+            continue
         print(f'{m}: built' + (f', overflow {rng[0]:08X}-{rng[1]:08X} ({rng[1] - rng[0]} bytes)' if rng else ''), flush=True)
     # overflow areas of modules that can be resident together, or that share a base, must not overlap (all of
     # them sit in cartridge RAM at once); the scene files' area starts at 0x025C0000
