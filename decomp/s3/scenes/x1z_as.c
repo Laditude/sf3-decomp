@@ -1967,7 +1967,7 @@ ORIG(0x060623D4) void f_060623D4(void)
             ((*(volatile u32 *)0x06065B28),(int)*(short *)((*(volatile u32 *)0x06066AE8) + 0x4e) << 0x10,
              (int)*(short *)((*(volatile u32 *)0x06066AE8) + 0x50) << 0x10);
   (*(volatile u32 *)0x06065B28) = (*(volatile u32 *)0x06065B28) + -0x2000;
-  if ((*(volatile u32 *)0x06065B28) < (int)0xc0000000) {
+  if ((*(volatile s32 *)0x06065B28) < (int)0xc0000000) {
     (*(volatile u32 *)0x06065B28) = 0;
   }
   return;

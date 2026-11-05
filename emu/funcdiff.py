@@ -383,6 +383,8 @@ def nargs(c, pc):
 
 
 NARGS_DEFAULT = [4]                          # --nargs-default
+PORT_THUNKS = 0x02431200                     # the unified build's file-load thunks (main(): their argument counts)
+PORT_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # 1ST, port_scenes' order
 
 
 def jump_target(module, base, a):
@@ -605,6 +607,13 @@ def main():
         ARGS_READ[int(k, 16)] = int(v)
     for k, v in decomp_nargs().items():        # the callee's own C before the caller's CALLF declarations
         ARGS_READ.setdefault(k, v)
+    # the unified build's port thunks (cart/hooks.s port_load, tools/port/port_scenes.py PORT_THUNKS): entry
+    # 0x02431200 + 8 * (8 * source + i) maps the file id in r4 and jumps to 1ST loader i with r5-r7 as they are, so a
+    # call is compared by what that loader reads (5 Nov 2026: PD X1SEWIN's queue_load (id, address) through its thunk
+    # had a leftover in r7 the C doesn't keep)
+    for i, ld in enumerate(PORT_LOADERS):
+        for src in range(4):
+            ARGS_READ.setdefault(PORT_THUNKS + 8 * (8 * src + i), ARGS_READ.get(ld, 4))
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
     voids = set()                              # functions the C declares void: their r0 at return isn't compared

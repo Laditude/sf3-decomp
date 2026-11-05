@@ -360,13 +360,13 @@ ORIG(0x0605EFD0) void f_0605EFD0(void)
              (int)*(short *)((*(volatile u32 *)0x06063FF8) + 0x4e) << 0x10,(*(volatile u32 *)0x06062F44));
   (*(volatile u32 *)0x06062F40) = (*(volatile u32 *)0x06062F40) + 0x2666;
   (*(volatile u32 *)0x06062F44) = (*(volatile u32 *)0x06062F44) + (*(volatile u32 *)0x06062D8C);
-  if ((int)0x1ffffff < (*(volatile u32 *)0x06062F44)) {
+  if ((int)0x1ffffff < (*(volatile s32 *)0x06062F44)) {
     (*(volatile u32 *)0x06062F44) = (*(volatile u32 *)0x06062F44) + 0xfc000000;
   }
-  if ((int)0x75300000 < (*(volatile u32 *)0x06062F40)) {
+  if ((int)0x75300000 < (*(volatile s32 *)0x06062F40)) {
     (*(volatile u32 *)0x06062F40) = 0;
   }
-  if ((int)0x75300000 < (*(volatile u32 *)0x06062F44)) {
+  if ((int)0x75300000 < (*(volatile s32 *)0x06062F44)) {
     (*(volatile u32 *)0x06062F44) = 0;
   }
   return;

@@ -383,8 +383,10 @@ def resolve(sc, lib, file):
     address the file's own C defines (ORIG) is left to that C. The blocks' model copies are S3's (sc.model); on
     another disc a copy whose variables don't line up as the model's (a LIBSYM at two addresses: another layout of
     the scene's variables) stays original too, where in S3 that is a problem (a LIBSYM missing in the library).
-    A block of the disc's own library has its model on the disc and its variables are checked as S3's are (its
-    literals at a copy of an S3 block go through LIBSYMs, as a block's at another file's block do in S3)."""
+    A block of the disc's own library has its model on the disc, so in the model's file the model copy comes first;
+    a copy whose variables don't line up as its model's stays original as above (S2 X1S2SRM1's twins, two copies
+    each of four functions with two variables swapped). Its literals at a copy of an S3 block go through LIBSYMs, as
+    a block's at another file's block do in S3."""
     port = sc.model is not sc
     reff = lambda b: (sc.model if b['disc'] == 'S3' else sc).funcs
     lib_at = {(b['disc'], b['file'], b['addr']): i for i, b in enumerate(lib.blocks)}
@@ -407,7 +409,8 @@ def resolve(sc, lib, file):
         for i in sorted(present):
             b = lib.blocks[i]
             rsel = reff(b)[b['file']][b['addr']]['selfs']
-            for a in sorted(present[i]):
+            model = b['addr'] if port and b['disc'] == sc.disc and b['file'] == file else None   # a disc block's model
+            for a in sorted(present[i], key=lambda x: (x != model, x)):
                 local, calls, why = {}, {}, None
                 for (_, vr), (_, vf) in zip(rsel, sc.funcs[file][a]['selfs']):
                     j = lib_at.get((b['disc'], b['file'], vr))
@@ -437,7 +440,7 @@ def resolve(sc, lib, file):
                     for v in vs:                                # two copies calling two (twins) can't both use its
                         if k in syms and syms[k] != v or len(vs) > 1:    # name: this one stays original
                             why = why or f'it calls its own {k} at {v:08X}, another copy calls another'
-                if port and b['disc'] == 'S3':                  # another disc: a copy whose variables don't line up
+                if port:                                        # another disc: a copy whose variables don't line up
                     for k, vs in local.items():                 # as its model's (S1 X1S_RM01's sc_view_rect fields in
                         if len(vs) > 1 or k in syms and syms[k] not in vs:   # another order; S2 X1BTL219's two
                             got = sorted(vs | ({syms[k]} if k in syms else set()))    # sc_slot5_run, twins) stays

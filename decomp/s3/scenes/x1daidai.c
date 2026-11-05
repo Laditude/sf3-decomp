@@ -1189,13 +1189,13 @@ ORIG(0x060635C8) void f_060635C8(void)
     }
     (*(volatile u32 *)0x06065B08) = 4;
   }
-  if (0 < (*(volatile u32 *)0x06065B00)) {
+  if (0 < (*(volatile s32 *)0x06065B00)) {
     (*(volatile u32 *)0x06065B00) = (*(volatile u32 *)0x06065B00) + -1;
   }
-  if (0 < (*(volatile u32 *)0x06065B04)) {
+  if (0 < (*(volatile s32 *)0x06065B04)) {
     (*(volatile u32 *)0x06065B04) = (*(volatile u32 *)0x06065B04) + -1;
   }
-  if (0 < (*(volatile u32 *)0x06065B08)) {
+  if (0 < (*(volatile s32 *)0x06065B08)) {
     (*(volatile u32 *)0x06065B08) = (*(volatile u32 *)0x06065B08) + -1;
   }
   s1st_debug_print(0x60635b0,0x18,0x14);
