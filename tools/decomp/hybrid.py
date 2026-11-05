@@ -1,6 +1,7 @@
 """Hybrid module build: decompiled C functions spliced into the original module at their own addresses.
 
     python -I tools/decomp/hybrid.py ORIGINAL.BIN BASE C_FILE OUT.BIN [--report OUT.txt] [--profile FILE] [--opt NAME]
+                                     [--pack]
 
 ORIGINAL.BIN: the module from the player's disc (e.g. Work/S3/X015.BIN); BASE: its load address (MODULES.md).
 Every function in C_FILE carries ORIG(0xADDR) (decomp/include/sf3.h): section ".orig.0xADDR". Each is linked at
@@ -14,6 +15,8 @@ like the original's, so functions fit their slots more often).
 Build options (decomp/include/options.h): --profile FILE (decomp/profiles/<name>.txt, one name a line) and --opt NAME
 (repeatable or comma-separated) compile with -DOPT_<NAME>=1; a name options.h doesn't define is refused. With none
 on, the build is the Reference one (30 Oct 2026).
+--pack (5 Nov 2026): no overflow area; what doesn't fit its slot goes into free space of the module's other slots
+(PACK below; pack_slots()). The report marks those functions "-> moved ADDR".
 """
 import os, re, sys, struct, shutil, argparse, subprocess, tempfile, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -91,6 +94,182 @@ def stub(at, target, keep_r0=False):
     return code + bytes.fromhex('0009') * ((lit - at - 6) // 2) + struct.pack('>I', target)
 
 
+# PACK (--pack, 5 Nov 2026): the module built without the overflow area, so that it runs without a cartridge. The
+# slots of the functions in C are the pool. A function that fits its slot stays at its address; one that doesn't (or
+# whose slot is at 2 mod 4) goes into a free part of another slot (the tails GCC's shorter code leaves), its own slot
+# holding the jump: a bra (4 bytes) where the code is within its reach (about 4 KB either way), else stub()'s
+# (12 bytes, 10 at 2 mod 4). Where no free part is big enough, functions that do fit move too, each leaving its jump, so
+# that their slots open up: every original entry address still works (other modules, scenes and data tables call
+# and point at them). Moved functions keep hybrid.py's rule that 32-bit relocations naming them point at their
+# slot. (Moving a function stays within its module's bytes: data and literal words outside the slots are the
+# original's, as without --pack.)
+# Code is moved only where it is resident whenever its own slot is: another file loaded at an address inside the
+# module's range overwrites the module from there while the part before it (the export table) stays in use. X012
+# loads X023 and X027 at 0x06078000, over its own end; X046 at 0x06040000 covers X005's end. So a function's code
+# goes only to bytes that nothing overwrites except what overwrites its own slot (pack_parts). A file loaded at or
+# before a module's base takes its export table: the module is gone, which constrains nothing. The S3 files at fixed
+# work-RAM addresses (MODULES.md; the scene files at 0x0605E000, the largest X1BTL328's 39,060 bytes; X009 is the
+# movie player, loaded over X003's body for the boot movies; X004 at 0x06048000 is never loaded, ENGINE_NOTES):
+S3_FILES = {'1ST': (0x06004000, 124272), 'X001': (0x060F6000, 1768), 'X002': (0x0602A000, 25600),
+            'X003': (0x06036800, 20012), 'X005': (0x0603C900, 20292),
+            'X006': (0x06043D00, 18856), 'X007': (0x06054500, 37696), 'X008': (0x06054500, 32580),
+            'X009': (0x06037000, 25548), 'X011': (0x06068000, 27736), 'X012': (0x06070000, 47832),
+            'X013': (0x06080000, 32364), 'X014': (0x06088000, 85744), 'X015': (0x0609D800, 9636),
+            'X016': (0x06088000, 3500), 'X017': (0x06088000, 27032), 'X018': (0x06088000, 9576),
+            'X019': (0x060A0000, 19872), 'X021': (0x06068000, 22668), 'X022': (0x06070000, 29632),
+            'X023': (0x06078000, 25268), 'X024': (0x0028C000, 8996), 'X025': (0x06078000, 10868),
+            'X026': (0x06078000, 25816), 'X027': (0x06078000, 24948), 'X031': (0x0604C800, 23596),
+            'X032': (0x06088000, 34652), 'X033': (0x06078000, 23656), 'X035': (0x06088000, 14980),
+            'X039': (0x060C0100, 29404), 'X044': (0x06078000, 27928), 'X045': (0x060A0000, 5848),
+            'X046': (0x06040000, 36012), 'X048': (0x06048D00, 1772), 'X049': (0x06048D00, 26268),
+            'X1 scenes': (0x0605E000, 39060)}
+# and data laid over part of a module while the rest is still called (ENGINE_NOTES, X013 during a combat scene)
+S3_DATA = [(0x06080000, 0x06081000, 'combat data'), (0x06083F00, 0x06083F40, 'combat data')]
+
+
+def pack_parts(base, size):
+    """[(start, end, what)]: the parts of the module at base that can be overwritten while the rest stays in use"""
+    end = base + size
+    out = [(b, min(b + n, end), f'{f} at {b:08X}') for f, (b, n) in S3_FILES.items() if base < b < end]
+    return out + [(lo, min(hi, end), w) for lo, hi, w in S3_DATA if base <= lo < end]
+
+
+class PackError(Exception):
+    """why a module can't be packed; fn: the function that found no place"""
+    def __init__(self, msg, fn=None):
+        super().__init__(msg); self.fn = fn
+
+
+def pack_needs(sl, sizes, keep_r0=(), parts=()):
+    """what --pack would need where pack_slots() fails: [(start, bytes)] functions whose C would have to fit their own
+    slots, that many bytes shorter (each the one that found no place, assumed fitted, and packed again); [] if it
+    packs as it is. A slot at 2 mod 4 can't be fitted that way: (start, None), and the list ends there."""
+    sizes, out = dict(sizes), []
+    while True:
+        try:
+            pack_slots(sl, sizes, keep_r0, parts)
+            return out
+        except PackError as e:
+            u = e.fn
+            if u is None or u % 4 or sizes[u] <= sl[u] - u: return out + [(u, None)]
+            out.append((u, sizes[u] - (sl[u] - u)))
+            sizes[u] = sl[u] - u
+
+
+def near(at, target):
+    """a bra at `at` reaches target (a 12-bit displacement in halfwords from at + 4)"""
+    d = target - (at + 4)
+    return -4096 <= d <= 4094 and not d % 2
+
+
+def pack_stub(at, target, keep_r0=False):
+    """--pack's jump in a moved function's slot: bra and a nop (4 bytes; every register as the caller left it, r0
+    too) where the code is within the bra's reach, else stub() (12 bytes at an address 0 mod 4: its word 4-aligned)"""
+    if near(at, target): return struct.pack('>HH', 0xA000 | ((target - at - 4) >> 1) & 0xFFF, 0x0009)
+    return stub(at, target, keep_r0)
+
+
+def pack_slots(sl, sizes, keep_r0=(), parts=(), depth=12):
+    """--pack's placement. sl: {start: slot end}, sizes: {start: C bytes} of the functions in C; parts: pack_parts().
+    Returns ({start: address} of the moved functions, [[start, end]] the free parts left, [the starts moved only to
+    make room]); raises PackError when a function finds no place. The functions that don't fit their slots, biggest
+    first, each into the free part that fits it best (the nearest of equal fits; a part within a bra's reach saves
+    the long jump's 8 more bytes, counted in the fit). One that fits no free part takes the slot of a function that
+    fits its own (that slot emptied but for the jump), which moves on in turn, until one lands in a free part: the
+    shortest such chain (breadth first; the smaller functions first at each step). Each moved function's slot keeps
+    room for the long jump until its code has a place; a bra gives the rest back."""
+    far = {a: len(stub(a, 0, a in keep_r0)) for a in sizes}
+    al = lambda x: (x + 3) & ~3
+    must = sorted((a for a in sizes if sizes[a] > sl[a] - a or a % 4), key=lambda a: (-sizes[a], a))
+    for a in must:
+        if 4 > sl[a] - a: raise PackError(f'{a:08X}: the slot ({sl[a] - a} bytes) has no room for a jump', a)
+    lab = lambda lo, hi: frozenset(w for s, e, w in parts if s < hi and lo < e)
+    own = {a: lab(a, sl[a]) for a in sizes}          # what overwrites the function's own slot
+    ok = lambda x, lo: not parts or lab(lo, lo + sizes[x]) <= own[x]
+    jump_ok = lambda x, p: near(x, p) or far[x] <= sl[x] - x       # its jump fits its slot
+    home = set(sizes) - set(must)
+    free = {}                                        # slot -> [[start, end]]: its free parts, each start 4-aligned
+    for a in sizes:
+        lo = al(a + (sizes[a] if a in home else far[a] if far[a] <= sl[a] - a else 4))
+        free[a] = [[lo, sl[a]]] if lo < sl[a] else []
+    place, extra, pend = {}, [], set(must)
+
+    def best(x, skip, bra=False):                    # the free part that fits x best: (key, slot, part); bra: only
+        r = None                                     # within a bra's reach of x
+        for a, parts_ in free.items():
+            if a in skip: continue
+            for g in parts_:
+                if g[1] - g[0] >= sizes[x] and ok(x, g[0]) and jump_ok(x, g[0]) and (near(x, g[0]) or not bra):
+                    k = (g[1] - g[0] - sizes[x] + (0 if near(x, g[0]) else far[x] - 4), abs(g[0] - x), g[0])
+                    if r is None or k < r[0]: r = (k, a, g)
+        return r
+
+    def opened(b, n=None):                           # the free part at b's start once b moves (a jump of n bytes,
+        lo, end = al(b + (n or far[b])), min(al(b + sizes[b]), sl[b])          # the long one by default)
+        for g in free[b]:
+            if g[0] == end: end = g[1]               # b's tail, nothing put in it yet
+        return lo, end
+
+    def put(x, a, g):
+        p = place[x] = g[0]
+        g[0] = al(g[0] + sizes[x])
+        if g[0] >= g[1]: free[a].remove(g)
+        if x in pend:                                # its slot kept room for the long jump: a bra gives it back
+            pend.discard(x)
+            lo, hi = al(x + 4), min(al(x + far[x]), sl[x])
+            if near(x, p) and lo < hi and far[x] <= sl[x] - x:
+                for h in free[x]:
+                    if h[0] == hi: h[0] = lo; break
+                else: free[x].insert(0, [lo, hi])
+
+    def empty(b, n):                                 # b's slot emptied but for a jump of n bytes: its first part
+        lo, end = opened(b, n)
+        free[b] = [g for g in free[b] if g[0] != min(al(b + sizes[b]), sl[b])]
+        free[b].insert(0, [lo, end])
+        return free[b][0]
+
+    for u in must:
+        r = best(u, {u})
+        if r:
+            put(u, r[1], r[2]); continue
+        # breadth first; bra[b]: what b's slot took counted on b's jump being a bra, so b's code must land within reach
+        prev, bra, q, found = {u: None}, {u: False}, collections.deque([u]), None
+        fits = lambda x, b, n: (opened(b, n)[0] + sizes[x] <= opened(b, n)[1] and ok(x, opened(b, n)[0])
+                                and jump_ok(x, opened(b, n)[0]) and (near(x, opened(b, n)[0]) or not bra[x]))
+        while q and not found:
+            x = q.popleft()
+            path = [x]
+            while prev[path[-1]] is not None: path.append(prev[path[-1]])
+            path.reverse()                           # u, the functions moved for it so far, x
+            if x != u:
+                r = best(x, set(path[1:]), bra[x])
+                if r: found = path, r; break
+            if len(path) > depth: continue
+            for b in sorted(home - prev.keys(), key=lambda b: (sizes[b], b)):
+                if far[b] > sl[b] - b: continue
+                if fits(x, b, None): prev[b], bra[b] = x, False; q.append(b)
+                elif fits(x, b, 4): prev[b], bra[b] = x, True; q.append(b)
+        if not found:
+            big = sorted((sizes[b], b) for b in home if opened(b)[0] + sizes[u] <= opened(b)[1] and ok(u, opened(b)[0]))
+            other = sorted({w for s, e, w in parts} - own[u])
+            where = f' it may use (none where {", ".join(other)} loads)' if other else ''
+            raise PackError(f'{u:08X} ({sizes[u]} bytes of C, its slot {sl[u] - u}) finds no place: no free part{where} '
+                            f'holds it, and ' + (f'the slots that would once emptied ({", ".join(f"{b:08X} with {n} bytes" for n, b in big[:4])}'
+                                                 + (' ...' if len(big) > 4 else '') + ') hold functions that find no place '
+                                                 f'in turn (no chain of up to {depth} moves ends in a free part)'
+                                                 if big else 'no slot would once emptied'), u)
+        path, (k, a, g) = found
+        for b in path[1:]:
+            home.discard(b); extra.append(b)
+        put(path[-1], a, g)
+        for x, b in zip(path[-2::-1], path[:0:-1]):  # each into the slot emptied for it (from the chain's end, so
+            g = empty(b, len(pack_stub(b, place[b], b in keep_r0)))   # that each jump's length is known)
+            if not (ok(x, g[0]) and jump_ok(x, g[0]) and (near(x, g[0]) or not bra[x])):
+                g[0] = al(b + far[b])                # where the long jump's room was counted
+            put(x, b, g)
+    return place, sorted(g for f in free.values() for g in f), extra
+
+
 def tool(name):
     return os.path.join(TC, 'sh2eb-elf-' + name + ('.exe' if os.name == 'nt' else ''))
 
@@ -135,19 +314,19 @@ def options(profile=None, names=()):
     return [f'-DOPT_{n}=1' for n in dict.fromkeys(want)]
 
 
-def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=()):
+def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
-    which sit at other addresses in each file); includes: more header folders"""
+    which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area)"""
     # the object, script and section files go to a temporary folder, removed afterwards (until 4 Nov 2026 every
     # build left its folder in %TEMP%: about 7,300 of them filled drive C:)
     work = tempfile.mkdtemp(prefix='hybrid_')
     try:
-        _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes)
+        _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes):
+def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack=False):
     data = bytearray(open(original, 'rb').read())
     obj = os.path.join(work, 'c.o')
     run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'), *[x for d in includes for x in ('-I', d)],
@@ -167,12 +346,25 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             if a <= k < sl[a]: sl[a] = k
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
     lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**LIBGCC, **(syms or {})}.items()] + ['SECTIONS {'], {}, lo_
+    if pack:                                    # PACK: the moved functions' addresses inside the module
+        sizes = {int(n.split('.')[2], 16): sz for n, sz in orig}
+        for a in sizes:
+            if a not in sl: sys.exit(f'.orig.0x{a:08X}: no original function starts at {a:08X}')
+        try:
+            moved, free, extra = pack_slots(sl, sizes, keep_r0, pack_parts(base, len(data)))
+        except PackError as e:
+            need = pack_needs(sl, sizes, keep_r0, pack_parts(base, len(data)))
+            fix = ', '.join(f'{u:08X} {n} bytes shorter' if n else f'{u:08X} (not by its size)' for u, n in need)
+            sys.exit(f'{c_file}: --pack: {e}' + (f'\n  it would pack with {fix} (each C fitting its own slot)'
+                                                  if need else ''))
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')
         # doesn't fit, or a slot at 2 mod 4 (X014's SGL-style helpers): GCC's sections are 4-aligned (the literal
         # pools), so ld would start it 2 bytes late; linked in the overflow area, a jump in its slot
-        if sz > sl[a] - a or a % 4:
+        if pack:
+            if a in moved: ovl[a] = moved[a]
+        elif sz > sl[a] - a or a % 4:
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
         lds.append(f'  {n} 0x{ovl.get(a, a):08X} : {{ *({n}) }}')
     if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
@@ -190,13 +382,15 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         names = {}
         for m in re.finditer(r'^([0-9a-f]{8})\s.{6}F\s+\S+\s+[0-9a-f]+\s+(\S+)$', run([tool('objdump'), '-t', elf]), re.M):
             if int(m.group(1), 16) in at_ovl: names[m.group(2)] = at_ovl[int(m.group(1), 16)]
+        if pack:      # a static function's address goes through its section's symbol (none in the modules' C so far)
+            names.update({n: int(n.split('.')[2], 16) for n, _ in orig if int(n.split('.')[2], 16) in ovl})
         sec = None
         for ln in run([tool('objdump'), '-r', elf]).splitlines():
             m = re.match(r'RELOCATION RECORDS FOR \[(.+)\]:', ln)
             if m: sec = m.group(1); continue
             m = re.match(r'([0-9a-f]{8})\s+R_SH_DIR32\s+(\S+)$', ln)
             if m and m.group(2) in names: fix[sec].append((int(m.group(1), 16), names[m.group(2)]))
-    lines, blob = [], bytearray(nxt - lo_)
+    lines, blob, later = [], bytearray(nxt - lo_), []
     for n, sz in orig:
         a = int(n.split('.')[2], 16); room = sl[a] - a
         b = os.path.join(work, n.strip('.') + '.bin')
@@ -207,16 +401,46 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         code = bytes(code)
         o, put, note = a - base, code, ''
         if a in ovl:
-            blob[ovl[a] - lo_:ovl[a] - lo_ + len(code)] = code
-            put, note = stub(a, ovl[a], a in keep_r0), f'  -> overflow {ovl[a]:08X}'
+            if pack: later.append((ovl[a], code))     # into another slot's free part, once every slot is written
+            else: blob[ovl[a] - lo_:ovl[a] - lo_ + len(code)] = code
+            put = (pack_stub if pack else stub)(a, ovl[a], a in keep_r0)
+            note = f'  -> {"moved" if pack else "overflow"} {ovl[a]:08X}'
             if len(put) > room: sys.exit(f'{n}: the slot ({room} bytes) has no room for the jump')
         data[o:o + room] = put + bytes.fromhex('0009') * ((room - len(put)) // 2) + b'\0' * ((room - len(put)) % 2)
         lines.append(f'{a:08X}  slot {room:5d}  C {len(code):5d}  {n}{note}')
+    if pack:
+        # every moved function's code inside a slot's free part, apart from the code and jumps at the slots' starts
+        # and from the other moved functions (a check of pack_slots())
+        used = bytearray(len(data))
+        for n, sz in orig:
+            a = int(n.split('.')[2], 16)
+            used[a - base:sl[a] - base] = b'\1' * (sl[a] - a)
+        for n, sz in orig:
+            a = int(n.split('.')[2], 16)
+            k = len(pack_stub(a, ovl[a], a in keep_r0)) if a in ovl else sz
+            used[a - base:a - base + k] = b'\2' * k
+        for at, code in later:
+            if used[at - base:at - base + len(code)] != b'\1' * len(code):
+                sys.exit(f'--pack: the code moved to {at:08X} would overlap other code or leave the slots')
+            used[at - base:at - base + len(code)] = b'\2' * len(code)
+            data[at - base:at - base + len(code)] = code
+        for s, e in free:
+            if used[s - base:e - base] != b'\1' * (e - s): sys.exit(f'--pack: the free part {s:08X}-{e:08X} isn\'t free')
+        nfree, nbra = sum(e - s for s, e in free), sum(near(a, at) for a, at in ovl.items())
     open(out, 'wb').write(data)
-    if ovl: open(out + '.ovl', 'wb').write(b'OVL1' + struct.pack('>I', lo_) + bytes(blob))
+    if ovl and not pack: open(out + '.ovl', 'wb').write(b'OVL1' + struct.pack('>I', lo_) + bytes(blob))
     elif os.path.exists(out + '.ovl'): os.remove(out + '.ovl')
-    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig)} functions replaced'
-           + (f', {len(ovl)} in the overflow area ({len(blob)} bytes at {lo_:08X}, {out}.ovl)' if ovl else '')] + lines
+    if pack:
+        head = (f', {len(ovl)} moved within the module ({len(ovl) - len(extra)} not fitting their slot, {len(extra)} '
+                f'to make room; {nbra} jumps a bra), {nfree} bytes of the slots free (the largest part '
+                f'{max([e - s for s, e in free], default=0)})'
+                + ''.join(f'; {s:08X}-{e:08X} can hold {", ".join(w)}, so only its own functions\' code'
+                          for (s, e), w in collections.OrderedDict(
+                              (k, [x[2] for x in pack_parts(base, len(data)) if x[:2] == k])
+                              for k in [x[:2] for x in pack_parts(base, len(data))]).items()))
+    else:
+        head = f', {len(ovl)} in the overflow area ({len(blob)} bytes at {lo_:08X}, {out}.ovl)' if ovl else ''
+    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig)} functions replaced' + head] + lines
     if report: open(report, 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -228,9 +452,11 @@ def main():
     ap.add_argument('--ovl', type=lambda v: int(v, 16), help='the overflow area of a module not in OVL_AREAS')
     ap.add_argument('--profile', help='a build profile: decomp/profiles/<name>.txt, the options it turns on')
     ap.add_argument('--opt', action='append', default=[], help='a build option to turn on (NAME[,NAME...])')
+    ap.add_argument('--pack', action='store_true', help='no overflow area: what doesn\'t fit goes into the module\'s '
+                                                        'other slots (PACK)')
     a = ap.parse_args()
     build(a.original, a.base, a.c_file, a.out, a.report, a.ovl,
-          options(a.profile, [n.strip() for o in a.opt for n in o.split(',')]))
+          options(a.profile, [n.strip() for o in a.opt for n in o.split(',')]), pack=a.pack)
 
 
 if __name__ == '__main__':
