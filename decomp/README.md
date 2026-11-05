@@ -153,7 +153,10 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     in seconds, no emulator (S3's 2,249 C functions in 27 s). `data`: a "function" nothing calls whose bytes are a
     table (invalid or unused instructions, file addresses, small numbers); the 29 known DATA lines all flagged, 24
     more on the four discs (marked DATA in the batches, none in C). `inner`: a start inside another function's code
-    (X1DREAM's kind). `sign`: a global compared or shifted with the other signedness than the code's (the 64 compares
+    (X1DREAM's kind). `entries`: the other way round, code entered past the function's start (another start, a call's
+    target, an aligned pointer outside the code to a prologue there): its C would overwrite those entries (PD
+    X1ILLUST 0x0605E084, which 0x0605E9E0 calls at +8; words alone were coincidences every time: coordinates,
+    pixels, return addresses left in data). `sign`: a global compared or shifted with the other signedness than the code's (the 64 compares
     of 849238c); the converter's C on S1, S2 and the PD has none, S3's older C 29 (byte and halfword corners,
     counters), fixed after the S1/S2 runs.
   - `python -I emu/verify_cache.py test|lockstep [--disc D] [FILE...] [--full] [-- TOOL ARGUMENTS]`: scene_test or
@@ -172,7 +175,17 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     loops took 60 s a function at 2,000,000), and the converter casts an argument the code cuts right before a call
     (`extu.b`, `exts.w`; r8-r14 followed across calls): Ghidra leaves the cut out where its stub's parameter is
     narrower (S1 X1ASPI_C 0x0605E964's halfword item id passed whole to x002_item_data; 29 of the PD's 161 drafts
-    gain casts). On X1ASPI_C, 3 of 5 drafts pass that failed before.
+    gain casts). On X1ASPI_C, 3 of 5 drafts pass that failed before. Every merge is played in lockstep (the
+    grid-only drafts taken out first when the scene differs): PD X1F3BKUP's start-up passed its one captured call
+    with the frame waits stubbed and changed row 24.
+  - **A function's own test options**: a comment `/* funcdiff: OPTIONS */` as the first line of a function's body
+    makes scene_test and the pipeline test it with those funcdiff options too, in a run of its own (`--nargs`,
+    `--load ADDR=WORK/...`, `--args`, `--set`, `--stub`, `--stack-fill`, `--per-frame`, `--steps`, `--nargs-default`;
+    nothing else is taken), with a second comment saying why. For differences that are the test's own: an engine
+    function's real argument count (PD X1BTLP02: x012_unit_move_range reads r4-r6, the grid's r7 differs), the
+    overlay a scene loads, a valid structure instead of junk grid pointers. Test data built for it lives in
+    `Work/decomp_build/<D>/scenes/testdata/`. The PD's fixers (5 Sonnet lists, 33 packets, 5 Nov) merged 19 and
+    showed most of the rest equal only with such options.
 - **The other discs** (4 Nov 2026): `scenes.py --disc S1|S2|PD` (or `SCENES_DISC`) builds the scene files the
   unified build carries for Scenario 1, 2 and the Premium Disc from the same library. Its originals are
   `port_scenes.py`'s bank files (`Work/port/<D>bank/mod/<prefix>S<id>.BIN`: retargeted to S3's engine, message ids

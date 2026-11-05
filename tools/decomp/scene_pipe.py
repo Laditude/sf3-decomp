@@ -1760,10 +1760,15 @@ def process(file, a):
             called = sorted(e for e in mine if counts.get(e))
             if not called: continue
             t = time.time()
-            code, text = run([PY, '-I', os.path.join(EMU, 'funcdiff.py'), scene_test.state_of(f, rows, 'end'),
-                              os.path.join(ORIGS, f), os.path.join(out, f), '0605E000',
-                              '--c', os.path.join(out, 'src', f[:-4] + '.c'), '--only', ','.join(f'{e:08X}' for e in called),
-                              '--captures', cd, '--quick', '--args', '0,0,0,0'])
+            csrc = os.path.join(out, 'src', f[:-4] + '.c')
+            texts = []                                 # a function's own test options (scene_test.directives)
+            for opts, xs in scene_test.groups([f'0x{e:08X}' for e in called], read(csrc) or ''):
+                code, part = run([PY, '-I', os.path.join(EMU, 'funcdiff.py'), scene_test.state_of(f, rows, 'end'),
+                                  os.path.join(ORIGS, f), os.path.join(out, f), '0605E000', '--c', csrc,
+                                  '--only', ','.join(x[2:] for x in xs), '--captures', cd, '--quick', '--args', '0,0,0,0',
+                                  *opts])
+                texts.append((f'## with its own options: {" ".join(opts)}\n' if opts else '') + part)
+            text = ''.join(texts)
             write(os.path.join(out, 'test', f'{f}_{os.path.basename(st)[:-6]}.txt'), text)
             res = parse_funcdiff(text)
             log(f'captured {f} {os.path.basename(st)}: {len(called)} functions called '
