@@ -44,7 +44,7 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
                       over the hair, tails from a knot behind
     "eyes": {"shape": "lens" (pointed corners, the lid thinning to them; most disc faces) | "block" (Julian's,
-             Justin's, Irene's), "x": 0.48, "y": 0.53, "w": 0.5, "h": 0.14, "tilt": 3 (degrees, outer corner up),
+             Justin's, Irene's), "x": 0.48 (with "face": where its eyes sit), "y": 0.53, "w": 0.54, "h": 0.16, "tilt": 3 (degrees, outer corner up),
              "lid": "#..", "lid_h": 0.32 (the lid's depth over the iris, of h), "lid_ext": 0.12 (past the outer
              corner), "corners": [0.25, 0.0] (lens: the inner and outer corners' heights, v -1 top .. 1 bottom),
              "wrap": 0.5 (block: how far the bar runs down the outer side), "round": 0.3 (the top's arch; block: the
@@ -52,8 +52,10 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
              "iris_x": -0.06, "iris_split": [0.0, 0.55] (lens; block [0.3, 0.68]: near black down to the first,
              colour to the second, light below), "pupil": true, "white": "#..", "white_shade": "#..", "shine": 1.0
              (the highlight block's size), "lower": "dark" | "none" (lens: a thin dark line under the outer part
-             by default; block: a dark lower lid), "under": a row of skin shadow under the eye (block's default)}
-             no lashes (docs/ART_STYLE.md)
+             by default; block: a dark lower lid), "under": a row of skin shadow under the eye (block's default),
+             "runs": [-1, -0.8, -0.6, -0.4, -0.15, 0.15, 0.4, 0.6, 0.8, 1] (the edges' level runs across the eye)}
+             no lashes (docs/ART_STYLE.md). With "face" the eyes go where its own sit (face_ref "eye_at": inside its
+             eye polygon, about 0.1 U above the eye line); "x" still sets their spacing
     "brows": {"y": just over the lid, "gap": 0.012, "w": 1.05 of the eye's, "x": 0.02 (shifted out), "thick":
              0.035, "colour": "#..", "tilt": 0 (degrees, outer end up: stern; below 0 gentle), "arch": 0.006,
              "taper": 1.0 (the outer end's thickness, of the inner's)}
@@ -61,7 +63,10 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
              skin brown), "open": 0.0, "corners": [left, right]
              (each end's step up; "smile" both), "offset": 0.0 (toward the model's left), "gap": 0.0 (a break in the
              middle, of w: two strokes), "thick": 0.02, "lip": 1.0 (the lit lip and chin blocks' strength, 0 none)}
-    "nose_mark": "#.." (the block under the nose's tip), "nose_paint": {"y": 0.7, "side": "#..", "bridge": "#.."}
+    "nose_mark": "#.." (the block under the nose's tip), "nose_paint": {"y": 0.725 (the tip), "side": "#..", "bridge":
+             "#.." (false: none)}
+    "eye_lift": -0.1 the eyes' and brows' middle against the eye line, in U (negative up; with "face" read from
+             the faces' own eyes, face_ref "eye_mid")
     "blush": "#.." (cheeks), "paint": [{"poly" | "line": [[x, y], ...], "ellipse": [x, y, rx, ry], "colour": "#..",
              "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
     "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "root": 0.5, "colour": optional}]   3-sided
@@ -94,7 +99,7 @@ FACE_COLS = 60                                   # the textured face: skin cells
                                                  # disc face's shape: theirs reach the sides of the head)
 EYE_X = 0.48                                     # the eyes' middles, of W/2: half way out across the disc's faces
 MOUTH_Y = 0.82                                   # 0.6 of the way from the eye line to the chin, as the disc's
-EYE_W, EYE_H = 0.5, 0.14                         # the eye's width (of W/2) and height (of H), the lid's flick apart
+EYE_W, EYE_H = 0.54, 0.16                        # the eye's width (of W/2) and height (of H), the lid's flick apart
 
 
 def rgb(c):
@@ -140,8 +145,10 @@ class Head:
                 self.refs.append((w / tot, [tuple((x * U, y_e + y * U, zf + z * U) for x, y, z in t) for t in tris]))
             self.fit_from = (0.0, y_e, 0.0)
             self.snap = 0.2 * U
-            for mp, mpolys in s.get('_face_mesh') or []:     # disc faces' own polygons to build the face on
-                self.meshes.append(([(x * U, y_e + y * U, zf + z * U) for x, y, z in mp], [tuple(q) for q in mpolys]))
+            for m in s.get('_face_mesh') or []:     # disc faces' own polygons to build the face on (and their eye's place)
+                mp, mpolys = m[:2]
+                self.meshes.append(([(x * U, y_e + y * U, zf + z * U) for x, y, z in mp], [tuple(q) for q in mpolys],
+                                    m[2] if len(m) > 2 else None))
         self.face_cols = s.get('face_cols', 95 if self.refs else FACE_COLS)
 
     # ---- the surface -----------------------------------------------------------------------------------------
@@ -296,6 +303,30 @@ def face_ref(pts, polys, textures):
     if not ys: raise ValueError('no eye whites in the face textures')
     eye = sum(ys) / len(ys)
     U = chin - eye
+    # the eyes' middles against that line: their whites sit low in them (the wedges beside the iris), so the eye,
+    # lid to lowest white or black texel, is centred about 0.1 U above it (Synbios -0.11, Medion -0.12, Marky
+    # -0.17, Murasame -0.08): new eyes are painted that much higher (headmodel.build, "eye_lift")
+    mids, box = [], None
+    for side in (1, -1):
+        e_ys, e_xs = [], []
+        for vs, dirr, tx, _ in tex:
+            tw, th, px = textures[tx]
+            A, B, C, D = (pts[v] for v in vs)
+            for j in range(th):
+                for i in range(tw):
+                    if not px[j * tw + i] & 0x8000: continue
+                    r, g, b = unpack(px[j * tw + i])
+                    if not (max(r, g, b) < 70 or (min(r, g, b) > 200 and max(r, g, b) - min(r, g, b) < 50)): continue
+                    s_, t_ = (i + 0.5) / tw, (j + 0.5) / th
+                    if dirr & 0x10: s_ = 1 - s_
+                    if dirr & 0x20: t_ = 1 - t_
+                    p = [(1 - s_) * (1 - t_) * A[k] + s_ * (1 - t_) * B[k] + s_ * t_ * C[k] + (1 - s_) * t_ * D[k] for k in range(2)]
+                    x, y = side * (p[0] - cx) / U, (p[1] - eye) / U
+                    if 0.1 < x < 1.0 and abs(y) < 0.35: e_ys.append(y); e_xs.append(x)
+        if len(e_ys) >= 8:
+            mids.append((min(e_ys) + max(e_ys)) / 2)
+            if side == 1: box = ((min(e_xs) + max(e_xs)) / 2, (min(e_ys) + max(e_ys)) / 2, max(e_xs) - min(e_xs), max(e_ys) - min(e_ys))
+    eye_mid = max(-0.2, min(0.0, sum(mids) / len(mids))) if mids else -0.1
     near = lambda c: sum(abs(a - b) for a, b in zip(unpack(c), skin)) < 70
     tris, sel = [], []
     norm = lambda p: ((p[0] - cx) / U, (p[1] - eye) / U, p[2] / U)
@@ -314,7 +345,29 @@ def face_ref(pts, polys, textures):
     # the face's own polygons and points (Head.mesh: the face built on them), in the same units
     local = {v: k for k, v in enumerate(dict.fromkeys(v for vs in sel for v in vs))}
     mesh = ([(x, y, z - zf) for x, y, z in (norm(pts[v]) for v in local)], [tuple(local[v] for v in vs) for vs in sel])
-    return tris, {'eye_line_to_chin': round(U, 3), 'half_width': round(xr / U, 3), 'triangles': len(tris), 'mesh': mesh}
+    # the model's left eye's middle as a point of the face's polygons (the triangle under it, front-on, and its
+    # weights there): the disc paints each eye inside one polygon, no edge across it, and a new eye goes where
+    # this point goes when the face is fitted (disc_face), so it too sits in that polygon (5 Nov: ours straddled
+    # two or three, their texel grids meeting in teeth along the lids)
+    eye_at = None
+    if box:
+        ex, ey = box[0], box[1]
+        mpts = mesh[0]
+        for q in mesh[1]:
+            for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+                if len(set(t)) < 3: continue
+                (x0, y0, z0), (x1, y1, z1), (x2, y2, z2) = (mpts[i] for i in t)
+                d = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+                if abs(d) < 1e-9: continue
+                w0 = ((y1 - y2) * (ex - x2) + (x2 - x1) * (ey - y2)) / d
+                w1 = ((y2 - y0) * (ex - x2) + (x0 - x2) * (ey - y2)) / d
+                w2 = 1 - w0 - w1
+                if min(w0, w1, w2) < -1e-6: continue
+                z = w0 * z0 + w1 * z1 + w2 * z2
+                if eye_at is None or z < eye_at[2]: eye_at = (t, (w0, w1, w2), z)
+    return tris, {'eye_line_to_chin': round(U, 3), 'half_width': round(xr / U, 3), 'triangles': len(tris), 'mesh': mesh,
+                  'eye_mid': round(eye_mid, 3), 'eye_box': box and tuple(round(v, 3) for v in box),
+                  'eye_at': eye_at and eye_at[:2]}
 
 
 def colgroup(d0, d1):
@@ -443,13 +496,16 @@ def paint_face(h, density, ss=4):
                  alpha=0.08 * k, cv=base)
     if 'blush' in s:
         for k in range(6): ellipse(0.5, 0.74, 0.2 - 0.025 * k, 0.05 - 0.006 * k, rgb(s['blush']), True, 0.09, cv=base)
-    # the nose: a shadow block under its tip on the side away from the light (the viewer's right) and a lighter
-    # strip down that side (Synbios's, Murasame's, Julian's); a light bridge on the lit side (Medion's)
+    # the nose: a shadow block under its tip on the side away from the light (the viewer's right), a shaded strip
+    # down that side (Synbios's, Murasame's, Justin's) and a lit bridge on the other (Medion's). The disc's are
+    # 0.1 to 0.15 U wide and 0.15 to 0.2 tall, the tip 0.4 to 0.5 U below the eye line, in two clear tones: ours
+    # were a third of that and faint (scratch eyegrid.py, 5 Nov)
     n = s.get('nose_paint', {})
-    ny = n.get('y', 0.7)
-    rect(-0.005, ny - 0.05, -0.06, ny, rgb(n.get('side', shade(sk_hex, 0.93))))
-    rect(0.03, ny, -0.09, ny + 0.03, rgb(s.get('nose_mark', shade(sk_hex, 0.8))))
-    if n.get('bridge'): rect(0.045, ny - 0.11, 0.005, ny - 0.02, rgb(n['bridge']))
+    ny = n.get('y', 0.725)
+    rect(-0.005, ny - 0.085, -0.075, ny, rgb(n.get('side', shade(sk_hex, 0.88))))
+    rect(0.04, ny, -0.11, ny + 0.028, rgb(s.get('nose_mark', shade(sk_hex, 0.76))))
+    br = n.get('bridge', '#%02x%02x%02x' % mix(skin, (255, 255, 255), 0.25))
+    if br: rect(0.05, ny - 0.1, 0.005, ny - 0.03, rgb(br))
     if 'mouth' in s: mouth(rect, poly, s['mouth'], skin)
     if 'eyes' in s: eyes(ft, s['eyes'], s.get('brows'), P, skin)
     paint = list(s.get('paint', []))
@@ -497,7 +553,8 @@ def eyes(ft, e, b, P, sk):
     past the outer corner and down its side, open below over a row of skin shadow ("under"). Both: the iris near
     black under the lid with its colour only in its lower rows, a pure-white block high on it (both eyes' toward
     the light, the viewer's left) and a small one low on the other side; grey just under the lid and white below
-    in the wedges either side. The brows thick bars on or just above the lid"""
+    in the wedges either side. The brows thick bars on or just above the lid. Every edge is drawn in level runs
+    with upright steps between ("runs"), as the disc's pixel art: smooth curves broke into teeth a texel high"""
     x0, y0, w, h = e.get('x', EYE_X), e.get('y', EYE_Y), e.get('w', EYE_W), e.get('h', EYE_H)
     tilt = math.radians(e.get('tilt', 3))
     lid = rgb(e.get('lid', '#181010'))
@@ -509,13 +566,30 @@ def eyes(ft, e, b, P, sk):
     rd = e.get('round', 0.3)                                  # the top's arch, the bottom corners' cut
     shine = e.get('shine', 1.0)
     under = rgb(shade('#%02x%02x%02x' % sk, 0.84))
-    us = [-1 + k / 10 for k in range(21)]
+    # the edges drawn as the disc's pixel art draws them: flat runs with upright steps between, the long one over
+    # the middle (Medion's lid a flat bar stepping down at the corners); smooth curves on the texel grid broke into
+    # teeth a texel high, which read as lashes. "runs": the runs' ends across the eye, u -1 (inner) to 1 (outer)
+    bins = tuple(e.get('runs', (-1, -0.8, -0.6, -0.4, -0.15, 0.15, 0.4, 0.6, 0.8, 1)))
+    def binc(u):
+        for u0, u1 in zip(bins, bins[1:]):
+            if u <= u1: return (u0 + u1) / 2
+        return (bins[-2] + bins[-1]) / 2
+    def run(f, a=-1.0, b=1.0, rev=False):
+        pts = []
+        for u0, u1 in zip(bins, bins[1:]):
+            lo, hi = max(u0, a), min(u1, b)
+            if lo >= hi: continue
+            uc = (u0 + u1) / 2; v = f(min(max(uc, a), b))
+            pts += [(lo, v, uc), (hi, v, uc)]
+        return pts[::-1] if rev else pts
     lens = e.get('shape', 'lens') == 'lens'
     ext = e.get('lid_ext', 0.12)
     if lens:
         # the corners' heights (v), the top's and bottom's curves (powers of |u|: the top rounder with "round")
         vi, vo = e.get('corners', (0.25, 0.0))
-        pt, pb = 2.2 - 1.4 * rd, 3.0
+        # the top flat over most of the eye and stepping down at its ends, as the disc's lid bars run (Medion's,
+        # Synbios's): rounder curves, drawn on the eye polygon's coarse texels, peaked into a small diamond
+        pt, pb = 3.2 - 1.4 * rd, 3.0
         corner = lambda u: vi if u < 0 else vo
         top = lambda u: -1 + (1 + corner(u)) * abs(u) ** pt
         bot = lambda u: 1 - (1 - corner(u)) * abs(u) ** pb
@@ -526,16 +600,19 @@ def eyes(ft, e, b, P, sk):
     rc = 0.25 + 0.5 * rd
     for side in (1, -1):
         def Q(pts):                      # u -1 inner .. 1 outer corner, v -1 top .. 1 bottom (of h/2)
-            return [P(side * (x0 + u * w / 2), y0 + v * h / 2 - u * math.sin(tilt) * w / 2 * 0.6) for u, v in pts]
-        if lens: body = [(u, top(u)) for u in us] + [(u, bot(u)) for u in reversed(us)]
-        else: body = [(u, top(u)) for u in us] + [(1, 1 - rc), (1 - rc, 1), (-1 + rc, 1), (-1, 1 - rc)]
+            # tilted by steps, each run level: (u, v, uc) at its run's middle uc, (u, v) all at the polygon's middle
+            um = sum(p[0] for p in pts) / len(pts)
+            return [P(side * (x0 + p[0] * w / 2), y0 + p[1] * h / 2 - (p[2] if len(p) > 2 else um) * math.sin(tilt) * w / 2 * 0.6)
+                    for p in pts]
+        if lens: body = run(top) + run(bot, rev=True)
+        else: body = run(top) + [(1, 1 - rc, binc(1)), (1 - rc, 1, binc(1 - rc)), (-1 + rc, 1, binc(-1 + rc)), (-1, 1 - rc, binc(-1))]
         layer = Layer(ft.w, ft.h)
         i0, i1 = cu - iw, cu + iw
         layer.polygon(Q(body), grey)
         # the whites: wedges low beside the iris only, a shadow band under the lid across the eye (4-14% white)
         for a, b_ in ((i0 - 0.34, i0), (i1, i1 + 0.4)):
             layer.polygon(Q([(a, 0.2), (b_, 0.2), (b_, 1.5), (a, 1.5)]), white)
-        layer.polygon(Q([(u, low(u) - 0.1) for u in us] + [(1, low(1) + 0.3), (-1, low(-1) + 0.3)]), mix(lid, grey, 0.45))
+        layer.polygon(Q(run(lambda u: low(u) - 0.1) + [(1, low(1) + 0.3, binc(1)), (-1, low(-1) + 0.3, binc(-1))]), mix(lid, grey, 0.45))
         # near black down to vd, the iris's colour to vc, then its light: the lens's lid comes lower in the middle,
         # so its iris turns to colour higher (Medion's, Synbios's: colour from just under the lid)
         vd, vc = e.get('iris_split', (0.0, 0.55) if lens else (0.3, 0.68))
@@ -553,20 +630,18 @@ def eyes(ft, e, b, P, sk):
         if lens:
             # the lid: a crescent over the top, thickest over the iris, its outer end flicking out past the corner;
             # a thin dark line along the bottom's outer part, up into the flick
-            ft.polygon(Q([(u, top(u) - 0.06) for u in us] + [(1 + ext, vo - 0.16)] +
-                         [(u, low(u)) for u in reversed(us)]), lid)
+            ft.polygon(Q(run(lambda u: top(u) - 0.06) + [(1 + ext, vo - 0.16, binc(1))] + run(low, rev=True)), lid)
             lw = {'dark': 0.3, 'none': 0.0}.get(e.get('lower'), 0.13)
             if lw:
-                part = [u for u in us if u >= -0.25]
-                ft.polygon(Q([(u, bot(u) - lw) for u in part] + [(1 + ext * 0.6, vo - 0.05)] +
-                             [(u, bot(u) + 0.04) for u in reversed(part)]), lid)
+                # under the outer part only: under the middle it hung a block below the eye on coarse texels
+                ft.polygon(Q(run(lambda u: bot(u) - lw, a=0.15) + [(1 + ext * 0.6, vo - 0.05, binc(1))] +
+                             run(lambda u: bot(u) + 0.04, a=0.15, rev=True)), lid)
             if e.get('under', False):
-                ft.polygon(Q([(u, bot(u) + 0.06) for u in us if -0.7 <= u <= 0.9] +
-                             [(u, bot(u) + 0.38) for u in reversed(us) if -0.7 <= u <= 0.9]), under)
+                ft.polygon(Q(run(lambda u: bot(u) + 0.06, -0.7, 0.9) + run(lambda u: bot(u) + 0.38, -0.7, 0.9, rev=True)), under)
         else:
             wrap = e.get('wrap', 0.5)
-            ft.polygon(Q([(u, top(u) - 0.04) for u in us] + [(1 + ext, top(1) + 0.1), (1 + ext, wrap), (0.86, wrap)] +
-                         [(u, low(u)) for u in reversed(us) if u <= 0.86]), lid)
+            ft.polygon(Q(run(lambda u: top(u) - 0.04) + [(1 + ext, top(1) + 0.1, binc(1)), (1 + ext, wrap, binc(1)),
+                                                              (0.86, wrap, binc(1))] + run(low, b=0.86, rev=True)), lid)
             if e.get('lower') == 'dark':
                 ft.polygon(Q([(-0.3, 0.8), (1 - rc * 0.5, 0.8), (1 + ext * 0.5, 0.65), (1 + ext * 0.5, 1.0),
                               (1 - rc * 0.6, 1.14), (-0.3, 1.14)]), lid)
@@ -581,8 +656,10 @@ def eyes(ft, e, b, P, sk):
             mid = [(bx - bw / 2 + bw * k / 6, by - math.sin(math.pi * k / 6) * ar - (k / 6 - 0.5) * math.sin(bt) * bw * 0.5)
                    for k in range(7)]                                    # inner end (k 0) to outer
             half = [th / 2 * (1 - (1 - tap) * k / 6) for k in range(7)]
-            ft.polygon([P(side * x, yy - t) for (x, yy), t in zip(mid, half)] +
-                       [P(side * x, yy + t) for (x, yy), t in reversed(list(zip(mid, half)))], bc)
+            # six level runs stepping along the brow (as the eye's edges): its arch, tilt and taper in steps
+            rs = [(mid[k][0], mid[k + 1][0], (mid[k][1] + mid[k + 1][1]) / 2, (half[k] + half[k + 1]) / 2) for k in range(6)]
+            ft.polygon([P(side * x, yy - t) for a, b_, yy, t in rs for x in (a, b_)] +
+                       [P(side * x, yy + t) for a, b_, yy, t in reversed(rs) for x in (b_, a)], bc)
 
 
 def sample(canvas, px_u, h, corners, density, stats=None):
@@ -628,6 +705,12 @@ def build(spec):
     """-> (headgear.Mesh in the head frame, its faces' textures numbered from 0, [(w, h, words)], its chin)"""
     h = Head(spec)
     s = spec
+    # the eyes (and their brows) painted where the copied faces' own are: their middles about 0.1 U above the eye
+    # line the face is fitted by (face_ref "eye_mid"; "eye_lift" in U, negative up, sets it)
+    lift = s.get('eye_lift', s.get('_eye_lift', 0.0))
+    if lift and 'eyes' in s:
+        ye = s['eyes'].get('y', EYE_Y)
+        s = dict(s, eyes=dict(s['eyes'], y=ye + lift * (1 - ye))); h.s = s
     M = headgear.Mesh()
     col = lambda c: headgear.colour(c)
     skin = s.get('skin', '#f8c8a0'); skin_shade = s.get('skin_shade', shade(skin, 0.82))
@@ -662,13 +745,10 @@ def build(spec):
         else:
             for cc, q in ((c, [ids[0, 0], b_, a, ids[0, 0]]), (c + 1, [ids[0, 0], d, b_, ids[0, 0]])):
                 M.quad(orient(M, q, centre_at(0.3 * h.H)), col(hair if is_hair(0, cc) else skin))
+        # the underside is skin all round, as on every disc head: seen from below (a combat camera low in front, the
+        # head tilted back) the back hair's underside showed as a plate of hair under the chin (Max's)
         a, b_, d = ids[7, c], ids[7, (c + 1) % n], ids[7, (c + 2) % n]
-        c1, c2_ = col(hair if is_hair(6, c) else skin_shade), col(hair if is_hair(6, (c + 1) % n) else skin_shade)
-        if c1 == c2_:
-            M.quad(orient(M, [a, b_, d, u], (0.0, 0.5 * h.H, 0.0)), c1)
-        else:
-            M.quad(orient(M, [a, b_, u, a], (0.0, 0.5 * h.H, 0.0)), c1)
-            M.quad(orient(M, [b_, d, u, b_], (0.0, 0.5 * h.H, 0.0)), c2_)
+        M.quad(orient(M, [a, b_, d, u], (0.0, 0.5 * h.H, 0.0)), col(skin_shade))
     cells, top, side = [], set(), set()     # the face's cells; the points under the hair's lower edge; at its sides
     for b in range(1, 7):
         for c in range(n):
@@ -690,6 +770,12 @@ def build(spec):
         built = disc_face(M, h, ids, cells, line, top, side, mesh)
         if built is not None: textured, h.face_mesh = built, k; break
     M.face_mesh, M.face_rejects = h.face_mesh, h.face_rejects     # which (None: the lattice's face); why not others
+    # the eyes where the face's own sit, inside its eye polygon (face_ref "eye_at"), unless the spec places them
+    ea = getattr(h, 'eye_at', None) if h.face_mesh is not None else None
+    if ea and 'eyes' in s:
+        e0 = spec['eyes']
+        s = dict(s, eyes=dict(s['eyes'], x=e0.get('x', abs(ea[0])), y=e0.get('y', ea[1]))); h.s = s
+    M.eyes_at = (s['eyes'].get('x', EYE_X), s['eyes'].get('y', EYE_Y)) if 'eyes' in s else None
     if 'headband' in s: headband(M, h, s['headband'], ids, is_hair, col)
     # the neck: a short wide stub. The disc's head parts end at the chin (the body's collar or scarf brings the
     # rest), so the head is placed by its chin and the neck only reaches a little below it into the body; seen
@@ -755,7 +841,8 @@ def build(spec):
 
 def disc_face(M, h, ids, cells, line, top, side, mesh):
     """the face built on a disc face's own polygons (mesh: points and polygons, from face_ref, its points fitted
-    onto "face" as the lattice's are), in place of the lattice's face cells (cells): a few large planes over few
+    onto "face" as the lattice's are; and its eye's middle on them, "eye_at", carried through the fit to h.eye_at
+    for the eyes' place), in place of the lattice's face cells (cells): a few large planes over few
     points, lit by the engine as the disc's (docs/HEAD_STYLE.md, the face under the engine's light). -> the face's
     polygons (point numbers), their corners turned for their textures; None, M untouched, if the face does not fit
     our head (h.face_rejects says why: a polygon folded or turned over, the outline pinched or out of order;
@@ -777,7 +864,7 @@ def disc_face(M, h, ids, cells, line, top, side, mesh):
       - the face's outline points no lattice point took put into the lattice's polygon along that edge, the
         lattice's polygons cut where moving their points folded them; so the two meet exactly, and the face keeps
         its own points and so its own normals"""
-    mp, mpolys = mesh
+    mp, mpolys = mesh[:2]
     fit0 = [h.fit(p) for p in mp]
     deg_of = lambda p: math.degrees(math.atan2(p[0], -p[2]))
     tmax = max(abs(deg_of(p)) for p in fit0)
@@ -787,6 +874,8 @@ def disc_face(M, h, ids, cells, line, top, side, mesh):
         if not sides or tmax <= sides or abs(d) <= 75: return p
         return h.surface(math.copysign(75 + (abs(d) - 75) * (sides - 75) / (tmax - 75), d), p[1] / h.H)
     fitted = [squeeze(p) for p in fit0]
+    anchor = mesh[2] if len(mesh) > 2 else None             # the disc eye's middle on these polygons (face_ref)
+    eye_at = h.face_xy([sum(w * fitted[i][k] for i, w in zip(*anchor)) for k in range(3)]) if anchor else None
     face_cols = [c for c in range(len(COLS)) if abs(COLS[c]) <= 95 and abs(COLS[(c + 1) % len(COLS)]) <= 95]
 
     def hair_y(deg):
@@ -1061,6 +1150,7 @@ def disc_face(M, h, ids, cells, line, top, side, mesh):
         if len(q) == 3: q.append(q[0])
         q = orient(M, q, (0.0, sum(M.pts[i][1] for i in q) / 4, 0.0))
         out.append(tex_corners(M, q))
+    h.eye_at = eye_at
     h.face_tris = [tuple(M.pts[i] for i in t) for q in out for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))
                    if len(set(t)) == 3]
     return out
@@ -1406,8 +1496,11 @@ def headband(M, h, hb, ids, is_hair, col):
 
 def nape(M, h, na, colour):
     """the back hair brought down to a point over the neck, as Synbios's: a fan from the shell at the nape (from
-    -"width" to +"width" degrees through the back) to a point "length" (of H) below it"""
+    -"width" to +"width" degrees through the back) to a point "length" (of H) below it. Each segment spans at most
+    60 degrees (the fan narrowed to fit): wider ones' bases cut through the head, and one or two of them across
+    95 to 110 degrees stood out below it as a flap to one side"""
     wd, n, y = na.get('width', 110), na.get('segments', 4), na.get('y', 0.78)
+    wd = min(wd, 30 * n)
     pts = [h.surface(180 - wd + 2 * wd * k / n, y, True) for k in range(n + 1)]
     mid = h.surface(180, y, True)
     apex = (mid[0], mid[1] + na.get('length', 0.35) * h.H, mid[2] * na.get('in', 0.75))    # in toward the neck

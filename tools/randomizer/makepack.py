@@ -393,10 +393,11 @@ def chin_anchor(pts):
 def face_shapes(disc, t, ids, spec):
     """spec with its "face" (a disc character's name, "Name:tier", or {name: weight}) read into "_face" for
     headmodel: each face's shape (headmodel.face_ref) from the head part of its combat model (its lowest tier
-    unless said)"""
+    unless said); "_face_mesh" their polygons in the order to try; "_eye_lift" where their eyes sit against their
+    eye line, weighted"""
     if 'face' not in spec: return spec
     faces = spec['face'] if isinstance(spec['face'], dict) else {spec['face']: 1.0}
-    out, meshes = [], []
+    out, meshes, lifts = [], [], []
     for name, w in faces.items():
         nm, _, tier = name.partition(':')
         if nm not in ids: raise SystemExit(f'face: no character {nm!r}')
@@ -406,7 +407,7 @@ def face_shapes(disc, t, ids, spec):
         m = x8view.Model(subs[min(subs)])
         pts, polys = m.parts[head_part(m, 'largest')]
         tris, rep = headmodel.face_ref(pts, polys, m.textures)
-        out.append((w, tris)); meshes.append((name, w, rep['mesh']))
+        out.append((w, tris)); meshes.append((name, w, rep['mesh'] + (rep['eye_at'],))); lifts.append((w, rep['eye_mid']))
     # the face's polygons: a face's own (headmodel.disc_face), tried in turn until one fits our head: "face_mesh"
     # its name, else the heaviest first, of equals the first named; false: the lattice's
     pick = spec.get('face_mesh', True)
@@ -415,7 +416,9 @@ def face_shapes(disc, t, ids, spec):
         order = [m[2] for m in meshes if pick in (m[0], m[0].partition(':')[0])]
         if not order: raise SystemExit(f'face_mesh: {pick!r} is not one of "face"')
     else: order = []
-    return dict(spec, _face=out, _face_mesh=order)
+    # the eyes painted where the faces' own are against their eye line (headmodel.face_ref "eye_mid"), weighted
+    lift = sum(w * v for w, v in lifts) / sum(w for w, _ in lifts)
+    return dict(spec, _face=out, _face_mesh=order, _eye_lift=round(lift, 3))
 
 
 def new_head(host, spec, host_part=None, drop=()):

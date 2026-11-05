@@ -10,7 +10,9 @@ each section. Measuring tools (scratch, not in the repo): a per-polygon dump of 
 stands off the skull, sort byte, double-sided flag, which points are shared) with a numbered wireframe over a lit
 render, and a sheet of the same heads from eight angles at one scale.
 
-References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and P2, Grace P1; for faces and eyes
+References studied so far: Synbios U and P2, Julian U, Medion U, Masqurin P1 and P2, Grace P1; all 59 cast heads
+front-on and from below, and close up Grace, Hazuki, Isabella, Jade, Honesty, Spiriel, Primula, Waltz, Dantares,
+Arthur, Pappets, Hera, Harold, Kate, Hayward and Noon (5 Nov); for faces and eyes
 every party member's head front-on at tiers 0-2 (scratch eyestudy.py, measure.py: face outline, neck, eye boxes
 and pixel classes); 25 heads front-on scaled to one eye-line-to-chin distance for their features (feat.py,
 eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py).
@@ -397,6 +399,64 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     Dark Mage's beard texture on the chest to bare pale skin.
   - Locks on a disc face's polygons: the face's flat planes stand out past the skull at 30 to 45 degrees, so
     lock tips are put out from the face (as the ears are).
+- **More disc heads; the eyes in place** (5 Nov; the user: review more original heads, refine the new ones, and
+  Max's hair clips under his chin). All 59 cast heads rendered front-on and from below (scratch allheads.py,
+  under.py), and 16 not studied before close up, unlit, at one scale (facezoom.py; Work/review_disc_faces.png,
+  review_disc_below.png). Measured, disc against ours:
+  - *Under the chin.* Every disc head's underside is skin (Synbios, Medion, Julian, Justin, Irene, Kate, Waltz,
+    Dantares, Pappets); hair lower than the jaw hangs behind the neck (Honesty, Arthur, Justin, Waltz). Ours: the
+    lattice's underside fan took the hair's colour under hair cells, so under the back hair it was hair, and from
+    below (Beetle's camera low in front, Max's head tilted back as he cast) a plate of hair showed between his
+    chin and his collar. *Technique:* the underside always skin (headmodel.build).
+  - *The nape.* Short back hair ends 1.11 to 1.19 U below the eye line (Synbios and Medion 1.12, Julian 1.19,
+    Murasame 1.11; scratch hairext.py); Max's and Ian's 1.30 (length 0.42), now 0.36 (1.17). Their fans of one
+    or two segments spanning 95 to 220 degrees had bases cutting through the head and showed below as a flap to
+    one side. *Technique:* each nape segment at most 60 degrees (the fan narrowed to fit; no more polygons).
+  - *The eyes' place.* On every disc face measured each eye's middle sits above its eye line (the whites' line:
+    they sit low in the eye), by 0.07 to 0.17 U (Synbios 0.11, Medion 0.12, Marky 0.17, Kate 0.12, Irene 0.10,
+    Masqurin 0.10, Murasame, Syntesis and Justin 0.08, Julian 0.07; scratch eyemeas.py). Ours were centred on it:
+    0.1 U low. *Technique:* face_ref finds the model's left eye's middle and records it as a point of its face
+    polygons (the triangle under it, its weights: "eye_at"); disc_face carries it through the fit and build paints
+    the eyes there ("eyes" "x" still sets the spacing; "eye_lift", from the faces' "eye_mid", for the lattice).
+  - *Teeth on the lids.* Each disc eye lies inside one polygon with a regular grid of texels (Medion's: one quad
+    from the face's middle to its side across the eye band). Ours straddled two or three, triangles among them
+    whose texels fan into slivers (scratch eyegrid.py, WIRE=tex): the lid's level edges came out as teeth a
+    texel high that read as lashes. Two causes: the eyes painted off the layout's eye polygon, and the temples'
+    hairline (row 3, 0.42 of the height) reaching below the raised eyes' tops, its points put into the eye quad's
+    top edge and the quad cut into pieces through the eye. *Technique:* the eyes at the layout's eye (above);
+    every head's temple hairline at row 2 (the guide's "temples stay clear" rule); and the layout chosen so the
+    eye sits in one polygon (scratch eyecross.py: edges across the eye): Medion's for all nine (Mars "face_mesh":
+    "Medion"; Nick, Pyra, Natasha, Sheela, Karry a weight of 0.1 to 0.3 of Medion in "face" for his layout,
+    their faces' shapes otherwise as before). Synbios's layout kept an edge through the eye's outer part (Mars,
+    Nick); Marky's put the eyes 0.6 U out and 0.16 up, into the side hair and the fringe (Pyra, Natasha, Sheela).
+  - *Texel size* (corrected for triangles, whose D-C edge is a point): the disc's eye polygons carry 25 to 72
+    texels across a U, most 40 to 55 (Synbios 25, Murasame 40, Irene 40, Justin 46, Medion 50, Marky 51, Jade
+    55, Harold 65, Pappets 68, Waltz 72); ours 48 to 56. Not the cause.
+  - *Strokes.* The disc's lids are flat runs stepping down at the ends; ours were smooth curves. *Technique:* the
+    eye's edges (outline, lid, lower line, skin shadow) drawn as level runs over nine spans across the eye, the
+    longest over the middle ("runs"), its tilt applied a run at a time; the lens's top flatter (power 3.2 - 1.4 x
+    "round", was 2.2): rounder tops on the coarse eye polygon came out as small diamonds; the lower line under the
+    outer part only (under the middle it hung a block below the eye); brows six level runs.
+  - *Size.* The disc's eyes 0.43 to 0.66 U wide, 0.28 to 0.40 tall (the young women's 0.35 to 0.46: Jade 0.35,
+    Marky 0.37, Kate 0.40, Pappets 0.46). Ours, on the coarse eye polygons, measured 0.43 x 0.23 to 0.30 (their
+    thin corners lost); defaults now w 0.54, h 0.16 (measured 0.45 to 0.49 x 0.27 to 0.34), Pyra, Natasha and
+    Sheela taller (h 0.175 to 0.185: 0.35 to 0.36 U). Fill of the box 0.47 to 0.64 (the disc's lenses 0.33 to
+    0.54, blocks 0.70 to 0.83).
+  - *Noses.* The disc's are two tones, 0.1 to 0.15 U wide and 0.15 to 0.2 tall, the tip 0.4 to 0.5 U down
+    (Synbios a lit block over a shadow, Medion a lit bridge and a shadow under the tip, Justin, Murasame, Waltz,
+    Honesty's with nostrils); ours a third of that and faint. *Technique:* a shaded strip down the side (skin x
+    0.88), a shadow under the tip (x 0.76) and a lit bridge (a quarter toward white), the tip at 0.725 of the
+    height.
+  - *Fringes against the raised brows.* Mars's, Nick's and Max's fringe tips (0.38 to 0.44 of the height) now
+    reached the brows; raised to just over them (0.32 to 0.33; Max's headband up to 0.245). Sheela's blunt fringe
+    was the hair shell cut at row 3 (0.42), at her raised lids: now the shell at row 2 and five flat locks with
+    level tips at 0.32.
+  - *Seen, not acted on:* several young women's fringes come to points between the eyes (Jade, Primula, Arthur's
+    locks cross his eye), against the owner's rule; young women's cheeks often carry blush or light patches
+    (Hazuki, Kate, Spiriel, Honesty; Pyra has blush); their side hair frames the face to the jaw (Kate, Jade,
+    Primula, Isabella, Honesty, Noon), as Natasha's and Sheela's do.
+  - Polygons: Mars 99 on Medion's layout (95), so promoted his back blades go and his locks fold flat (Synbios
+    P1's budget); the others within theirs.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
@@ -430,6 +490,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
   neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
   (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
+  With the eyes in place and drawn in level runs, the two-tone noses, skin undersides, the nape's segments capped, every head on Medion's layout and the temples' hairline at row 2 (5 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14, 26/17, 35/15, 33/17). The camera came in on Max at the same moments as on 4 Nov: the hair under his chin is gone, the jaw's underside skin and the neck in shade below it (Work/review_max_chin_ingame.png); the others were seen from behind and beside, whole.
   With the lens eyes, level texture rows and wider mouths, and Max, Sheela and Pazort (4 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 34/12, 34/14, 34/14, 35/17, 34/14, 35/14, 26/17, 34/15, 33/17); Pazort on the Dark Mage's rig in Julian's slot. The camera came in on Max (Work/review_max_ingame.png): the lens eyes, brows, band and fringe read at the game's size.
   With the faces on the disc's polygons (4 Nov): Mars, Pyra, Karry, Nick, Natasha and Ian all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14). The camera kept behind and beside them this run (no close-up of the faces); the heads draw whole at every angle shown, Natasha's cheek in profile and the far shots facing the camera (Work/review_faces_ingame_layout.png).
 
@@ -445,4 +506,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   side hair polygon under Karry's hair (the face's outline points put into it run past the column) and are
   refused; the old men's (Campbell, Noon) turn a polygon over. Refused faces fall back cleanly.
 - The temples' square hairline step eases into the disc face's top edge where it runs over it (an arch): kept
-  for the user to judge; a true notch would need the face cut along the step.
+  for the user to judge; a true notch would need the face cut along the step. (Since 5 Nov the temples' hairline
+  is at the front's row on every head, so there is no step at the temples.)
+- All nine heads are on Medion's layout now (the one whose eye polygon holds the eye under their hair); others
+  could serve if their eye polygon survives the hairline (scratch eyecross.py).

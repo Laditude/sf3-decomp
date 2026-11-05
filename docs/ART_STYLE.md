@@ -30,6 +30,14 @@ listed under Not yet studied; nothing here should be applied to them without mea
   banded gradient. New heads build the face on a disc face's own polygons (the first of "face" that fits:
   headmodel.disc_face), the hairline and the head's width kept from the spec; judge the lighting in renders lit
   per vertex (scratch gouraud.py), never flat per polygon.
+- **Each eye inside one polygon.** On every disc face each eye lies in one face polygon, no edge across it, so its
+  texels are one regular grid (Medion's: one quad from the face's middle to its side across the eye band). An
+  eye split over two or three polygons, triangles among them, meets their differently slanted grids along its lid
+  in teeth a texel high, which read as lashes. New heads take the layout whose eye polygon holds the eye under
+  their hair (Medion's for all nine so far: a small weight of Medion in "face" gives its layout while keeping
+  the face's shape; Synbios's put an edge through the eye's outer part, Marky's set the eyes high and far out
+  into the side hair), paint the eye where the copied face's own sits in it, and keep the temples' hairline
+  above the eyes (row 2), or its points cut the eye's polygon.
 - **Draw order.** Locks of fringe that hang in front of the face sort by their nearest corner (sort byte 0xC1),
   so they draw over the forehead.
 
@@ -40,6 +48,9 @@ listed under Not yet studied; nothing here should be applied to them without mea
   the height.
 - **The head ends at the chin.** The body's collar or scarf supplies the neck. Place a head by its chin on the
   host's chin; any neck is a stub (0.3 units) hidden in the collar. No long or thin necks.
+- **Skin under the jaw.** Seen from below, every disc head's underside is skin; hair that hangs lower than the jaw
+  (Julian's, Justin's, Honesty's, Arthur's, Waltz's) hangs behind the neck. A combat camera low in front sees
+  it when the head tilts back.
 - **Face shape: copy it, don't invent it.** Jaws, cheeks, nose and brow are generic across the cast; take them
   from a disc face ("face": a character's name, or several weighted). The textured face is a broad mask reaching
   the sides of the head (half-width 0.84 to 0.9 U), a flat band across the eyes and a wedge down to a small chin;
@@ -58,10 +69,14 @@ own art, within the ranges below.
 ### Eyes
 
 - **Place.** Iris middles 0.40 to 0.47 U from the face's middle (Medion 0.40, Synbios 0.47): about halfway out
-  across the face. The gap between the eyes is a little less than an eye's width. On the eye line, which is
-  just over half the head's height from the top.
-- **Size.** Each eye, lid included, about 0.45 to 0.5 U wide; height 0.6 to 0.9 of the width, rounder for
-  younger or gentler characters (Medion), narrower for stern ones (Murasame).
+  across the face. The gap between the eyes is a little less than an eye's width. Each eye's middle (lid top to
+  its lowest dark or white texel) is about 0.1 U above the eye line (where its whites are: they sit low in the
+  eye): Synbios 0.11, Medion 0.12, Marky 0.17, Kate 0.12, Irene 0.10, Masqurin 0.10, Murasame, Syntesis and
+  Justin 0.08, Julian 0.07; the eye from about 0.27 above the line to 0.05 below. (New eyes sat centred on the
+  line until 5 Nov: 0.1 U low on every head.)
+- **Size.** Each eye, lid included, about 0.43 to 0.55 U wide (Marky's 0.66) and 0.28 to 0.40 tall: rounder for
+  younger or gentler characters (Medion), narrower for stern ones (Murasame 0.28); the young women's taller
+  (Kate 0.40, Pappets 0.46, Marky 0.37, Jade 0.35).
 - **An eye reads as a dark mass.** The upper lid is a solid black (or near-black, tinted) crescent, thickest
   over the iris (about a third of the eye's height there) and thinning to the corners, its outer end flicking out
   past the corner. Below the lid the iris is near black only in its top rows; its colour shows from about the
@@ -118,9 +133,10 @@ own art, within the ranges below.
 - **Make the mark readable.** Face textures are about 16 texels a unit: a mouth needs about 0.018 of the head's
   height in thickness, a colour well darker than the skin (the men's a dark brown-red, not pink), and any
   asymmetry 0.02 or more, or it blurs back into a mirrored smile.
-- Nose: a clear tan shadow block on one side under the tip, about 0.35 to 0.45 of the way down (Synbios,
-  Murasame, Julian), sometimes a light block on the bridge (Medion); no outline. Not a faint smudge on the middle
-  line.
+- Nose: two clear tones, no outline: a tan shadow block under the tip and a shaded strip down the side away from
+  the light, a lit block on the bridge (Synbios, Medion, Justin, Murasame, Waltz). 0.1 to 0.15 U wide and 0.15 to
+  0.2 tall in all, the tip 0.4 to 0.5 U below the eye line. Not a faint smudge or a thin peg on the middle line
+  (ours were a third of that until 5 Nov).
 
 ### Ears
 
@@ -136,10 +152,11 @@ own art, within the ranges below.
   that hangs beside the eyes, 70 degrees or more from the front (Medion's side locks at the face's edge, down to
   the cheeks). Locks in front of the face are short pointed triangles, tips just in front of the forehead.
 - **The temples stay clear to the eye's outer corner;** side hair covers the ears and the head's sides, not the eye
-  band.
+  band. (headmodel: the temple hairline at row 2 with the front; at row 3 it reached below the eyes' tops.)
 - **Spikes are blades:** three-sided pyramids whose base is long and narrow, pointed toward the tip and wide at the
   trailing end, so each sweeps from a broad root to a long point. Even-based cones read as a hedgehog.
-- **Back hair** comes down to a point over the nape, angled in toward the neck, hiding it from behind.
+- **Back hair** comes down to a point over the nape, angled in toward the neck, hiding it from behind, ending
+  about 0.1 to 0.2 U below the chin (Synbios and Medion 1.12 U below the eye line, Julian 1.19, Murasame 1.11).
 - Long hair hangs as strips with pointed ends; strands may alternate between two close shades of the hair colour.
 - Silhouette and colour are the character's: follow their art for parting, length, spikes and stray strands.
 
@@ -159,7 +176,12 @@ own art, within the ranges below.
   its middle; a face of flat skin holds about 15 colours.)
 - **Features at least a texel or two.** Face textures are 16 texels a unit (26 across and 12 down on the eyes'
   polygons): a brow 0.03 of the head's height or more, a mouth stroke 0.02, a lid bar a third of the eye. Thinner
-  marks come and go between texels.
+  marks come and go between texels. (Against the face, the disc's eye polygons carry 25 to 72 texels across a U,
+  most 40 to 55: Synbios 25, Murasame 40, Medion 50, Marky 51, Jade 55, Pappets 68; ours 48 to 56.)
+- **Edges in level runs.** The disc draws a lid, an eye's outline and a brow as flat runs with upright steps
+  between, the longest over the middle (Medion's lid a flat bar stepping down at the ends). A smooth curve on
+  the texel grid breaks into teeth a texel high, which read as lashes. Keep the eye's top flat over most of its
+  width, stepping down to the corners.
 - **Rows run level under the features.** A texture's rows follow its polygon: a quad's from its A-B edge to its
   D-C, a triangle's (corners C = D) parallel to its A-B edge, so each takes its most level edge as A-B. Where a
   layout puts a diagonal across an eye (Synbios's), the rows there slant and tall texels saw the lid's and brow's
@@ -176,7 +198,10 @@ own art, within the ranges below.
 ## 5. Checks before a head is shown or shipped
 
 0. Previews light per vertex and sort as the Saturn does (scratch gouraud.py: locks with sort byte 0xC1 by their
-   nearest corner; sorted by their middles a face polygon hid Max's fringe).
+   nearest corner; sorted by their middles a face polygon hid Max's fringe). Look from below too (under.py): skin
+   under the jaw, nothing hanging in front of the neck.
+0. No face polygon's edge across an eye (scratch eyecross.py), the fringe's tips above the brows (fringecheck.py),
+   the eyes against the disc's on a 0.05 U grid (eyegrid.py; WIRE=tex draws each polygon's texels).
 1. Front-on, unlit, at one eye-line-to-chin scale beside the disc faces it is meant to match (scratch eyecmp.py,
    feat.py; ZOOM=2 for the features): eye place and size, mouth height, brow place, fringe edge. Then beside the
    rest of the cast: no two share a mouth or brow, and the eyes differ a little.
@@ -190,7 +215,8 @@ own art, within the ranges below.
 
 - Field and battle sprites, portraits, and bodies: no rules yet.
 - Julian's jagged hair hem (points all round the shell's edge) and the disc's hand-placed hair masses.
-- Long hair and hoods against a disc reference (Masqurin's ponytail part, Grace's hood).
+- Long hair and hoods against a disc reference (Masqurin's ponytail part, Grace's hood); seen only from below so
+  far (it hangs behind the neck).
 - Older faces (Edmund, Arthur) and non-human heads: the rules above are for young humans and elves.
 - The heads still to model, surveyed from the art (Work/roster/head_survey.md, 4 Nov): of 155 characters from
   outside SF3, 63 young faces with headwear (headbands, hoods, open and closed helms, hats, circlets, mitres,
