@@ -13,14 +13,24 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
 2. Drafts from Ghidra's export (Work/decomp/full/S3SC2/<FILE>): f_<start>, else f_<start+2> when the start is a
    register push (Ghidra took it for a branch's delay slot: the same function), else FUN_<start>. Before ghidra2c's
    conversion (Original.prepare): the function named f_<start>, FUN_ names in the scene area f_ names; PTR_ words and
-   DAT_ reads inside code (literal pools, which the hybrid overwrites) folded to their values; the other DAT_ globals
-   made memory accesses here (a pointer global by the size of the first access through it in the disassembly, else
-   Ghidra's cast; a scalar by its access size, displacements and register arithmetic followed; ghidra2c would read
-   most such pointers' elements as u32, fields as bytes, and take x * DAT_y for a pointer); calls of SHC's
-   shift helpers (1ST 0x06020DC0-0x06020E0C, the result in r4) made shifts; extraout_r0 (r0 a call left) taken from
-   the nearest call before each use; and when a stack local's address is taken, Ghidra's stack locals laid out at
-   their offsets in one buffer (Ghidra splits vectors into scalars). A packet's .c (step 6) that differs from the
-   draft written there replaces the draft (a fixer's version).
+   DAT_ reads inside code (literal pools, which the hybrid overwrites) folded to their values; an engine label Ghidra
+   reads as data (_x008_field_levelup) a global at its address; the other DAT_ globals made memory accesses typed
+   from the disassembly (Flow: literals followed through mov, add, displacements, r0 indexes and a call's delay slot):
+   a scalar by its access size, signed where the code reads it so (a mov.b/mov.w read not zero-extended after; a
+   32-bit one compared or shifted signed, never unsigned); a pointer global as Ghidra types it (its cast in an
+   assignment), else by its pointer arithmetic (g + 0xc where the code reads 12 bytes on: a byte pointer), else by
+   what the code reads at offset 0 through it (the register stored into it counts); Ghidra's SUB14(c, 0) (movt) and
+   SUBnm/ZEXTnm/SEXTnm as casts; a switch's jump-table arithmetic (switchD_x::switchdataD_y) dropped (step 3 builds
+   a draft whose switch GCC made a .rodata table of again with NO_TABLES); arguments the import dropped appended from the
+   call's block in the disassembly (constants only, up to what funcdiff compares the callee by: x033_set_class's
+   messages where X023's shop export is loaded); SHC's shift helpers (1ST 0x06020DC0-0x06020E0C: r4 shifted in
+   place, r0 kept) as shifts, Ghidra's signed-division idiom around them as a division; extraout_r0 (r0 a call left)
+   taken from the nearest call before each use; and when a stack local's address is taken, Ghidra's stack locals
+   laid out at their offsets in one buffer (Ghidra splits vectors into scalars). After ghidra2c (finish()), with the
+   file's other C known: a function returning what a void function left in r0 declared void, and a call to a file
+   function whose declaration takes another number of arguments (or whose void result is used) made through an
+   unprototyped pointer. A packet's .c (step 6) that differs from the draft written there replaces the draft (a
+   fixer's version).
    OWN functions become ORIG() functions of x1<name>.c (Ghidra's names and ghidra.h types, as ghidra2c writes them).
    PAIR/LIB ones become LIB blocks of decomp/s3/scenes/lib_scnpipe.c, the pipeline's own lib file: named
    sc_<name>_<ADDR>; every in-file address through a LIBSYM (one some lib file declares at it or up to 0x100 below,
@@ -48,7 +58,7 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
 
 Reruns skip what was merged. --jobs N runs N files at once (one emulator process each).
 """
-import os, re, io, sys, json, time, glob, bisect, shutil, hashlib, argparse, datetime, tempfile, contextlib
+import os, re, io, sys, json, time, glob, bisect, shutil, struct, hashlib, argparse, datetime, tempfile, contextlib
 import subprocess, collections, traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -104,44 +114,271 @@ def _scenes_once():                                    # one analysis per proces
 scenes.Scenes = _scenes_once
 
 
-_access_sizes = ghidra2c.access_sizes
+# ---- the disassembly's view of a function (4 Nov 2026) --------------------------------------------------------------
+# What Ghidra's C leaves open, read off the instructions: the size of every absolute access, how a value read from a
+# global is used (sign), the accesses through a pointer read from a global, each call's argument registers.
+BW = {'b': 1, 'w': 2, 'l': 4}
+CALLS = ('jsr', 'bsr', 'bsrf')
+SIGNED_USE = ('cmp/gt', 'cmp/ge', 'cmp/pl', 'cmp/pz', 'shar', 'shad', 'dmuls.l')
+UNSIGNED_USE = ('cmp/hi', 'cmp/hs', 'shlr', 'shlr2', 'shlr8', 'shlr16', 'shld', 'dmulu.l')
+ONE_REG = ('shll', 'shll2', 'shll8', 'shll16', 'shal', 'shlr', 'shlr2', 'shlr8', 'shlr16', 'shar', 'rotl', 'rotr',
+           'rotcl', 'rotcr', 'dt')                     # rN from rN
+FROM_SRC = ('neg', 'negc', 'not', 'exts.b', 'exts.w', 'extu.b', 'extu.w', 'swap.b', 'swap.w')   # rN from rM
+TWO_REG = ('add', 'addc', 'addv', 'sub', 'subc', 'subv', 'and', 'or', 'xor', 'xtrct', 'shad', 'shld')   # rN from both
+MAC = ('mul.l', 'muls.w', 'mulu.w', 'dmuls.l', 'dmulu.l')
+STOPS = ('bra', 'braf', 'jmp', 'rts', 'rte')
+
+
+def shift_helpers():
+    import hybrid
+    return {v: int(k.rsplit('_', 1)[1]) for k, v in hybrid.LIBGCC.items()}
+
+
+def mem_operand(op):
+    """'@(12,r1)' -> ('d', 'r1', 12); '@r1' ('d', 'r1', 0); '@r1+' ('inc', 'r1', 0); '@-r1' ('dec', 'r1', 0);
+    '@(r0,r1)' ('idx', 'r1', 0); anything else (gbr, a literal) None"""
+    mo = re.fullmatch(r'@\((\d+),(r\d+)\)', op)
+    if mo: return 'd', mo.group(2), int(mo.group(1))
+    mo = re.fullmatch(r'@(-?)(r\d+)(\+?)', op)
+    if mo: return ('dec' if mo.group(1) else 'inc' if mo.group(3) else 'd'), mo.group(2), 0
+    mo = re.fullmatch(r'@\(r0,(r\d+)\)', op)
+    if mo: return 'idx', mo.group(1), 0
+    return None
+
+
+class Flow:
+    """One pass over a function's instructions in address order, registers followed through literal loads, mov,
+    add #imm (a call's delay slot before its r0-r7 are dropped; branches not followed, as the drafts' other rules):
+    sizes    {address: bytes} of each absolute access (the first one in address order)
+    loaded   the absolute addresses read
+    marks    {('g', address) | ('e', global): {'s', 'u', 'z'}}: a value read from a global (or through the pointer a
+             global holds) compared or shifted signed ('s') or unsigned ('u'), zero-extended ('z')
+    through  {global: [(offset or None for an index, bytes, 'ld'|'st')]}: accesses through the pointer a global holds
+             (read from it, or the register just stored into it)
+    targets  {pc: address} the calls' targets
+    calls    [dict(pc, target, args={reg: value or None})]: each call's argument registers set in its block (from the
+             last call, branch or label on, the delay slot included), with their value where it is a constant"""
+
+    def __init__(self, m, code):
+        self.m, self.pcs = m, sorted(code)
+        self.sizes, self.loaded, self.through, self.targets = {}, set(), collections.defaultdict(list), {}
+        self.marks, self.literals = collections.defaultdict(set), set()
+        self.helpers = shift_helpers()
+        self._scan()
+        self.calls = self._calls()
+
+    def _scan(self):
+        m = self.m
+        val, org = {}, collections.defaultdict(frozenset)       # reg -> ('A', addr) | ('C', v) | ('P', g, off)
+        mac = frozenset()
+        pending = None                                          # a call whose delay slot comes next
+        def mark(regs, how):
+            for r in regs:
+                for k in org[r]: self.marks[k].add(how)
+        def where(kind, base, disp):
+            """('abs', address, exact) | ('ptr', global, offset or None) | None for a memory operand"""
+            bv = val.get(base)
+            if kind == 'idx':                                   # @(r0,rN): either may be the base
+                rv = val.get('r0')
+                for p, q in ((bv, rv), (rv, bv)):
+                    if p and p[0] == 'A': return ('abs', p[1] + (q[1] if q and q[0] == 'C' else 0), bool(q and q[0] == 'C'))
+                    if p and p[0] == 'X': return ('abs', p[1], False)
+                    if p and p[0] == 'P': return ('ptr', p[1], p[2] + q[1] if q and q[0] == 'C' else None)
+                return None
+            if bv and bv[0] in 'AX': return ('abs', bv[1] + disp, bv[0] == 'A')
+            if bv and bv[0] == 'P': return ('ptr', bv[1], bv[2] + disp)
+            return None
+        for pc in self.pcs:
+            ins = disasm.decode(m.w(pc), pc)
+            mn, ops, s = ins.mn, ins.ops or '', str(ins)
+            a, b = split_ops(ops)
+            if ins.lit is not None:                             # a literal load
+                v = m.l(ins.lit) if ins.litsize == 4 and m.inside(ins.lit) else \
+                    (m.w(ins.lit) - (0x10000 if m.w(ins.lit) & 0x8000 else 0)) if m.inside(ins.lit) else None
+                val[b] = ('A', v) if ins.litsize == 4 and v is not None else ('C', v) if v is not None else None
+                org[b] = frozenset()
+                if ins.litsize == 4 and v is not None: self.literals.add(v)
+            elif mn == 'mova':
+                val['r0'], org['r0'] = ('A', ins.target), frozenset()
+            elif mn.startswith('mov.') and mn[4] in BW:
+                n = BW[mn[4]]
+                if b.startswith('@'):                           # a store
+                    op = mem_operand(b)
+                    if op:
+                        kind, base, disp = op
+                        w = where(kind, base, disp) if kind != 'dec' else None
+                        if w and w[0] == 'abs':
+                            self.sizes.setdefault(w[1], n)
+                            if n == 4 and w[2] and kind == 'd' and not (val.get(a) and val[a][0] in 'AX'):
+                                val[a] = ('P', w[1], 0)         # the register now holds what the global holds
+                        elif w:
+                            self.through[w[1]].append((w[2], n, 'st'))
+                        if kind == 'dec': val[base] = None
+                else:                                           # a load
+                    op = mem_operand(a)
+                    got, o = None, frozenset()
+                    if op:
+                        kind, base, disp = op
+                        w = where(kind, base, disp)
+                        if w and w[0] == 'abs':
+                            self.sizes.setdefault(w[1], n); self.loaded.add(w[1])
+                            o = frozenset([('g', w[1])])
+                            if n == 4 and w[2]: got = ('P', w[1], 0)
+                        elif w:
+                            self.through[w[1]].append((w[2], n, 'ld'))
+                            if w[2] in (0, None): o = frozenset([('e', w[1])])
+                        bv = val.get(base)
+                        if kind == 'inc' and bv and bv[0] in 'AXP' and base != b:
+                            val[base] = bv[:-1] + (bv[-1] + n,)
+                    val[b], org[b] = got, o
+            elif mn == 'mov':
+                if a.startswith('#'): val[b], org[b] = ('C', int(a[1:])), frozenset()
+                else: val[b], org[b] = val.get(a), org[a]
+            elif mn == 'add' and a.startswith('#'):
+                v, k = val.get(b), int(a[1:])
+                val[b] = (v[:-1] + (v[-1] + k,)) if v and v[0] in 'ACPX' else None
+            elif mn in TWO_REG and b.startswith('r'):
+                va, vb = val.get(a), val.get(b)
+                if mn == 'add' and va and vb and {va[0], vb[0]} in ({'A', 'C'}, {'P', 'C'}, {'X', 'C'}):
+                    p, c = (va, vb) if va[0] != 'C' else (vb, va)
+                    val[b] = p[:-1] + (p[-1] + c[1],)
+                elif mn == 'add' and bool(va and va[0] in 'AX') != bool(vb and vb[0] in 'AX') and \
+                        not (va and va[0] == 'C') and not (vb and vb[0] == 'C'):
+                    p = va if va and va[0] in 'AX' else vb      # an address plus an index: an array
+                    val[b] = ('X', p[1])
+                else:
+                    val[b] = None
+                if mn in ('shad', 'shld'): mark([b], 's' if mn == 'shad' else 'u')
+                org[b] = org[b] | org[a]
+            elif mn in ('and', 'or', 'xor') and a.startswith('#'):
+                val['r0'] = None
+            elif mn in FROM_SRC:
+                if mn in ('extu.b', 'extu.w'): mark([a], 'z')
+                val[b], org[b] = None, org[a]
+            elif mn in ONE_REG:
+                if mn in SIGNED_USE: mark([a], 's')
+                elif mn in UNSIGNED_USE: mark([a], 'u')
+                val[a] = None
+            elif mn in ('tst', 'div0s', 'cmp/str'):
+                pass
+            elif mn.startswith('cmp/'):
+                regs = [x for x in (a, b) if re.fullmatch(r'r\d+', x)]
+                if mn in SIGNED_USE: mark(regs, 's')
+                elif mn in UNSIGNED_USE: mark(regs, 'u')
+            elif mn in MAC:
+                if mn in SIGNED_USE: mark([a, b], 's')
+                elif mn in UNSIGNED_USE: mark([a, b], 'u')
+                mac = org[a] | org[b]
+            elif mn == 'sts' and a in ('macl', 'mach'):
+                val[b], org[b] = None, mac
+            elif mn in CALLS:
+                if mn == 'bsr': t = ins.target
+                else:
+                    v = val.get(a.lstrip('@'))
+                    t = v[1] if v and v[0] == 'A' and mn == 'jsr' else None
+                if t is not None: self.targets[pc] = t
+                if t in self.helpers: mark(['r4'], 's')         # SHC's arithmetic shifts: r4 in place
+                pending = (pc, t)                               # dropped after the delay slot
+                continue
+            else:
+                dst = re.search(r',(r\d+)$', ops)
+                if dst: val[dst.group(1)], org[dst.group(1)] = None, frozenset()
+                elif re.fullmatch(r'r\d+', ops) and mn not in ('jsr', 'jmp', 'braf', 'bsrf', 'tas.b'):
+                    val[ops], org[ops] = None, frozenset()      # movt rN and the like
+            if pending:
+                if pending[1] in self.helpers:
+                    val['r4'] = None                            # r4 shifted, its origins kept; r0-r3, r5-r7 kept
+                else:
+                    for r in ('r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'):
+                        val[r], org[r] = None, frozenset()
+                pending = None
+
+    def _calls(self):
+        """each call's block: back from the call to the previous call's delay slot, an unconditional branch's, or
+        a label (kept); then forward through it with constants followed"""
+        m, pcs = self.m, self.pcs
+        idx = {pc: i for i, pc in enumerate(pcs)}
+        dec = [disasm.decode(m.w(pc), pc) for pc in pcs]
+        labels = {x.target for x in dec if x.target is not None and x.kind in ('cbr', 'br')}
+        out = []
+        for i, ins in enumerate(dec):
+            if ins.mn not in CALLS: continue
+            end = i + 1 if i + 1 < len(pcs) and pcs[i + 1] == pcs[i] + 2 else i
+            start, j = i, i - 1
+            while j >= 0 and pcs[start] not in labels:
+                if pcs[j] != pcs[j + 1] - 2: break               # a gap: a literal pool between
+                p = dec[j]
+                if p.mn in CALLS or p.mn in STOPS:              # its delay slot (j + 1) runs before it
+                    start = min(j + 2, i); break
+                start, j = j, j - 1
+            val, args = {}, {}
+            for j in range(start, end + 1):
+                x = dec[j]
+                if j == i: continue
+                a, b = split_ops(x.ops or '')
+                dst = None
+                if x.lit is not None:
+                    dst = b
+                    if m.inside(x.lit):
+                        v = m.l(x.lit) if x.litsize == 4 else m.w(x.lit) - (0x10000 if m.w(x.lit) & 0x8000 else 0)
+                    else: v = None
+                    val[b] = v
+                elif x.mn == 'mov' and a.startswith('#'): dst = b; val[b] = int(a[1:])
+                elif x.mn == 'mov' and re.fullmatch(r'r\d+', a): dst = b; val[b] = val.get(a)
+                elif x.mn == 'add' and a.startswith('#'):
+                    dst = b; val[b] = None if val.get(b) is None else (val[b] + int(a[1:])) & 0xFFFFFFFF
+                elif x.mn == 'mova': dst = 'r0'; val['r0'] = x.target
+                else:
+                    mo = re.search(r',(r\d+)$', x.ops or '')
+                    if mo and not (x.mn.startswith('mov.') and b.startswith('@')): dst = mo.group(1); val[dst] = None
+                    elif re.fullmatch(r'r\d+', x.ops or '') and x.mn not in ('jsr', 'jmp', 'braf', 'bsrf'):
+                        dst = x.ops; val[dst] = None
+                    if x.mn.startswith('mov.') and re.fullmatch(r'@-?r\d+\+?', a) and a.endswith('+'):
+                        val[a[1:-1]] = None                     # @rM+ moves rM
+                if dst in ('r4', 'r5', 'r6', 'r7'):
+                    if j > 0 and dec[j - 1].mn in ('bt/s', 'bf/s'): args.pop(dst, None)    # for the branch's path
+                    else: args[dst] = val.get(dst)
+            out.append(dict(pc=pcs[i], target=self.targets.get(pcs[i]), args=args, start=pcs[start]))
+        return out
+
+    def scalar_type(self, at, size):
+        """'u8'..'s32' for a global read or written at at with that size"""
+        mk = self.marks.get(('g', at), set())
+        if size in (1, 2):
+            signed = at in self.loaded and 'z' not in mk
+        else:
+            signed = 's' in mk and 'u' not in mk
+        return ('s' if signed else 'u') + str(8 * size)
+
+    def element(self, g):
+        """(bytes, signed) of what the pointer in global g points at, by the accesses at offset 0 or indexed, else
+        the one size every access through it has; None"""
+        acc = self.through.get(g, [])
+        first = [n for off, n, k in acc if off in (0, None)]
+        if first: n = first[0]
+        else:
+            ns = {n for off, n, k in acc}
+            if len(ns) != 1: return None
+            n = ns.pop()
+            if any(off % n for off, _, _ in acc): return None
+        mk = self.marks.get(('e', g), set())
+        loads = any(k == 'ld' and off in (0, None) for off, _, k in acc)
+        return n, (n < 4 and loads and 'z' not in mk) or (n == 4 and 's' in mk and 'u' not in mk)
+
+
+_flow_cache = {}
+def flow(m, code):
+    k = (id(m), tuple(sorted(code)))
+    if k not in _flow_cache:
+        if len(_flow_cache) > 64: _flow_cache.clear()
+        _flow_cache[k] = Flow(m, code)
+    return _flow_cache[k]
+
+
 def access_sizes(m, code):
-    """ghidra2c.access_sizes, with the addresses reached from a literal through mov rA,rB / add #imm,rN and
-    @(disp,rN) or @rN+ (a field: Ghidra names it DAT_<literal + offset>, which ghidra2c otherwise reads as a byte)"""
-    out = _access_sizes(m, code)
-    regs = {}
-    for pc in sorted(code):
-        ins = disasm.decode(m.w(pc), pc)
-        s, ops = str(ins), ins.ops or ''
-        if ins.lit is not None and ins.litsize == 4 and m.inside(ins.lit):
-            regs[ops.rsplit(',', 1)[1]] = m.l(ins.lit); continue
-        mo = re.match(r'mov\.([bwl])\s+(?:@\((\d+),(r\d+)\)|@(r\d+)(\+?)),(r\d+)$', s)       # loads
-        if mo:
-            n = {'b': 1, 'w': 2, 'l': 4}[mo.group(1)]
-            base = mo.group(3) or mo.group(4)
-            if base in regs:
-                out.setdefault(regs[base] + int(mo.group(2) or 0), n)
-                if mo.group(5): regs[base] += n
-            regs.pop(mo.group(6), None); continue
-        mo = re.match(r'mov\.([bwl])\s+r\d+,@(?:\((\d+),(r\d+)\)|(r\d+))$', s)              # stores
-        if mo:
-            base = mo.group(3) or mo.group(4)
-            if base in regs: out.setdefault(regs[base] + int(mo.group(2) or 0), {'b': 1, 'w': 2, 'l': 4}[mo.group(1)])
-            continue
-        mo = re.match(r'mov\s+(r\d+),(r\d+)$', s)
-        if mo:
-            if mo.group(1) in regs: regs[mo.group(2)] = regs[mo.group(1)]
-            else: regs.pop(mo.group(2), None)
-            continue
-        mo = re.match(r'add\s+#(-?\d+),(r\d+)$', s)
-        if mo:
-            if mo.group(2) in regs: regs[mo.group(2)] += int(mo.group(1))
-            continue
-        dst = re.search(r',(r\d+)$', ops)
-        if dst: regs.pop(dst.group(1), None)
-        if ins.mn in ('jsr', 'bsr', 'bsrf'):                    # a call: r0-r7 are the callee's
-            for r in ('r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'): regs.pop(r, None)
-    return out
+    """{address: bytes} of the absolute addresses a function reads or writes (literals followed through mov, add #imm
+    and displacements; a store in a call's delay slot counted): the size Ghidra's untyped DAT_ needs"""
+    return dict(flow(m, code).sizes)
 ghidra2c.access_sizes = access_sizes
 
 
@@ -160,67 +397,52 @@ CAST = (r'\((?:unsigned |signed )?(?:int|uint|short|ushort|char|uchar|byte|word|
 
 
 def pointer_elems(m, code):
-    """{global: access size} for the globals a function loads a pointer from (Ghidra's *DAT_x, DAT_x[i]): the size of
-    the first access through that pointer"""
-    out, regs = {}, {}
-    for pc in sorted(code):
-        ins = disasm.decode(m.w(pc), pc)
-        ops = ins.ops or ''
-        if ins.lit is not None and ins.litsize == 4 and m.inside(ins.lit):
-            regs[ops.rsplit(',', 1)[1]] = ('g', m.l(ins.lit)); continue
-        if ins.mn in ('mov.b', 'mov.w', 'mov.l'):
-            n = {'mov.b': 1, 'mov.w': 2, 'mov.l': 4}[ins.mn]
-            src, dst = split_ops(ops)
-            for op in (src, dst):
-                mm = MEM.match(op)
-                v = regs.get(mm.group(2) or mm.group(3)) if mm else None
-                if v and v[0] == 'p': out.setdefault(v[1], n)
-            mm = MEM.match(src)
-            if mm and re.fullmatch(r'r\d+', dst):
-                v = regs.get(mm.group(2) or mm.group(3))
-                if v and v[0] == 'g' and n == 4 and mm.group(1) != 'r0':
-                    regs[dst] = ('p', v[1] + int(mm.group(1) or 0))
-                else:
-                    regs.pop(dst, None)
-            continue
-        mo = re.match(r'mov\s+(r\d+),(r\d+)$', str(ins))
-        if mo:
-            if mo.group(1) in regs: regs[mo.group(2)] = regs[mo.group(1)]
-            else: regs.pop(mo.group(2), None)
-            continue
-        if ins.mn == 'add':                              # a global plus an offset; a pointer plus an index still
-            r = ops.rsplit(',', 1)[1]                    # points into what it pointed at
-            mo = re.match(r'add\s+#(-?\d+),(r\d+)$', str(ins))
-            v = regs.get(r)
-            if v and v[0] == 'g':
-                if mo: regs[r] = ('g', v[1] + int(mo.group(1)))
-                else: regs.pop(r)
-            continue
-        dst = re.search(r',(r\d+)$', ops)
-        if dst: regs.pop(dst.group(1), None)
-        if ins.mn in ('jsr', 'bsr', 'bsrf'):
-            for r in ('r0', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'): regs.pop(r, None)
-    return out
+    """{global: bytes} of what the pointer a global holds points at (Flow.element)"""
+    fl = flow(m, code)
+    return {g: e[0] for g in fl.through for e in [fl.element(g)] if e}
+
+
+def pointer_steps(text, g, offsets):
+    """the element size Ghidra's pointer arithmetic on g (g + n, not *g + n) implies: n bytes, 2n or 4n, whichever
+    the accesses through it in the disassembly (offsets) show; None"""
+    votes = collections.Counter()
+    for mo in re.finditer(r'(\S?)\s*\b%s\s*[-+]\s*(0x[0-9a-fA-F]+|\d+)\b' % g, text):
+        if mo.group(1) == '*': continue                 # *g + n: the value plus n
+        n = int(mo.group(2), 0)
+        for k in (1, 2, 4):
+            if n * k in offsets: votes[k] += 1; break
+    return votes.most_common(1)[0][0] if votes else None
 
 
 def globals_(text, m, code):
-    """Ghidra's DAT_ globals as fixed-address memory, before ghidra2c sees them: a pointer global (dereferenced, not
-    multiplied) with the element size of its first access through it (else Ghidra's cast in an assignment to it, a
-    local's type, u32); a scalar with its access size (displacements and register arithmetic followed)"""
-    sizes, elems = access_sizes(m, code), pointer_elems(m, code)
-    T = {1: 'u8', 2: 'u16', 4: 'u32'}
+    """Ghidra's DAT_ globals as fixed-address memory, before ghidra2c sees them (Flow: the disassembly's accesses).
+    A pointer global (dereferenced, not multiplied) as Ghidra types it: its cast in an assignment to the global, else
+    the element its pointer arithmetic implies (g + 0xc where the code reads 12 bytes on: a byte pointer), else what
+    the code reads at offset 0 or by an index through it (mov.b/mov.w reads signed unless zero-extended), else a
+    local's type, else u32. A scalar with its access size, signed where the code reads it so: a mov.b/mov.w read
+    not zero-extended after; a 32-bit one compared or shifted signed and never unsigned (4 Nov 2026: a counter
+    compared with cmp/pl was read as u32, a halfword angle passed to cos as u16)."""
+    fl = flow(m, code)
+    # *(T *)(&DAT_x + n): Ghidra adds bytes to the label's own (byte) type and casts (one of T it would index,
+    # (&DAT_x)[i]); read as a u32 the label would step 4 bytes (4 Nov 2026: X1MAYA2 0x0605FC98, i * 0x20)
+    text = re.sub(r'(\*\s*\(\s*[A-Za-z_][\w ]*\*\s*\)\s*\(\s*)&\s*_?DAT_([0-9a-fA-F]{8})(?=\s*[-+])',
+                  lambda mo: f'{mo.group(1)}((u8 *)0x{int(mo.group(2), 16):08X})', text)
     decl = dict((v, t.strip()) for t, v in re.findall(r'^\s*([\w ]+?)\s*\*\s*(\w+);', text, re.M))
     def conv(mo):
         g, v = mo.group(0), int(mo.group(2), 16)
         unary = re.search(r'(?:^|[^\w)\]\s]|%s)\s*\*\s*%s\b' % (CAST, g), text, re.M) or re.search(r'\b%s\s*\[' % g, text)
         if unary:
-            if v in elems: t = T[elems[v]]
+            c = re.search(r'\b%s\s*=\s*\(\s*([A-Za-z_][\w ]*?)\s*\*\s*\)' % g, text)
+            e = fl.element(v)
+            k = pointer_steps(text, g, {off for off, _, _ in fl.through.get(v, []) if off is not None})
+            if c: t = c.group(1)
+            elif k: t = ('s' if e and e[1] and e[0] == k else 'u') + str(8 * k)
+            elif e: t = ('s' if e[1] else 'u') + str(8 * e[0])
             else:
-                c = re.search(r'\b%s\s*=\s*\(\s*([A-Za-z_][\w ]*?)\s*\*\s*\)' % g, text)
                 lv = re.search(r'(\w+)\s*=\s*%s\s*;' % g, text)
-                t = c.group(1) if c else decl.get(lv.group(1), 'u32') if lv else 'u32'
+                t = decl.get(lv.group(1), 'u32') if lv else 'u32'
             return f'(*({t} *volatile *)0x{v:08X})'
-        return f'(*(volatile {T[sizes.get(v, 4 if mo.group(1) else 1)]} *)0x{v:08X})'
+        return f'(*(volatile {fl.scalar_type(v, fl.sizes.get(v, 4 if mo.group(1) else 1))} *)0x{v:08X})'
     return re.sub(r'(?<![\w])(_?)DAT_([0-9a-fA-F]{8})\b', conv, text)
 
 
@@ -289,6 +511,253 @@ def engine_names(file):
     return engine, known
 
 
+_sigs = {}
+def engine_sigs(file):
+    """{name: [(address, parameters, 'v'|'i')]} of every SIG line of the file's .setup, and scene.h's names
+    ({name: [(address, None, None)]} where the .setup has none)"""
+    if file not in _sigs:
+        out = collections.defaultdict(list)
+        p = os.path.join(WORK, 'S3SC2', file + '.setup')
+        for ln in open(p) if os.path.exists(p) else []:
+            q = ln.split()
+            if len(q) > 4 and q[0] == 'SIG': out[q[2]].append((int(q[1], 16), int(q[3]), q[4]))
+        for n, v in re.findall(r'#define\s+(\w+)\s+\(\(s32 \(\*\)\(\)\)(0x[0-9A-Fa-f]+)\)',
+                               read(os.path.join(SRC, 'scene.h')) or ''):
+            if n not in out: out[n].append((int(v, 16), None, None))
+        _sigs[file] = dict(out)
+    return _sigs[file]
+
+
+# ---- Ghidra's C, what its import got wrong (4 Nov 2026) ------------------------------------------------------------
+KEYWORDS = {'if', 'while', 'for', 'switch', 'return', 'sizeof', 'do', 'else', '__attribute__', 'optimize', 'case'}
+NO_TABLES = '__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))'
+
+
+def iter_calls(text, names=None):
+    """[(name, start, open paren, close paren, [arguments])] of the calls name(...) in text (balanced parentheses,
+    the arguments split at top-level commas); names: only those"""
+    out = []
+    for mo in re.finditer(r'(?<![\w.&>])([A-Za-z_]\w*)\s*\(', text):
+        n = mo.group(1)
+        if n in KEYWORDS or names is not None and n not in names: continue
+        depth, k, cut = 1, mo.end(), [mo.end()]
+        while k < len(text) and depth:
+            ch = text[k]
+            if ch in '([': depth += 1
+            elif ch in ')]': depth -= 1
+            elif ch == ',' and depth == 1: cut.append(k + 1)
+            k += 1
+        if depth: continue
+        cut.append(k)
+        args = [text[cut[i]:cut[i + 1] - 1].strip() for i in range(len(cut) - 1)]
+        out.append((n, mo.start(), mo.end() - 1, k - 1, [] if args == [''] else args))
+    return out
+
+
+def nparams(sig):
+    """a signature's parameter count: None for an unprototyped (), 0 for (void)"""
+    mo = re.search(r'\(([^()]*)\)\s*$', sig.strip())
+    if not mo: return None
+    p = mo.group(1).strip()
+    return None if p == '' else 0 if p == 'void' else p.count(',') + 1
+
+
+def int_literal(s):
+    """an argument written as an integer constant (Ghidra's 0x.., -0x.., decimals, casts and U/L suffixes) -> int"""
+    s = re.sub(r'^\((?:u?int|s32|u32|undefined4|dword)\)\s*', '', s.strip())
+    mo = re.fullmatch(r'(-?)(0x[0-9a-fA-F]+|\d+)[uUlL]*', s)
+    return (-1 if mo.group(1) else 1) * int(mo.group(2), 0) if mo else None
+
+
+def hexlit(v):
+    return f'-0x{-v:x}' if v < 0 else f'0x{v:x}'
+
+
+_reads = {}
+def args_read_tables():
+    """emu/funcdiff.py's ARGS_READ (callees that read fewer than four registers) and the decomp's parameter counts
+    (decomp/s3/*.c ORIG definitions, at most 4): what funcdiff compares a call by"""
+    if not _reads:
+        import ast
+        table = {}
+        for node in ast.parse(read(os.path.join(EMU, 'funcdiff.py')) or '').body:
+            if isinstance(node, ast.Assign) and any(getattr(t, 'id', None) == 'ARGS_READ' for t in node.targets):
+                table = ast.literal_eval(node.value)
+        dn = {}
+        d = os.path.join(ROOT, 'decomp', 's3')
+        for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if not fn.endswith('.c'): continue
+            for mo in re.finditer(r'^ORIG\((0x[0-9A-Fa-f]+)\)[^(;{]*(\([^)]*\))', read(os.path.join(d, fn)), re.M):
+                x = int(mo.group(1), 16); dn[x] = max(dn.get(x, 0), min(4, nparams(mo.group(2)) or 0))
+        _reads.update(t=table, d=dn, mods={})
+    return _reads['t'], _reads['d']
+
+
+OVERLAY_BASES = {0x06078000, 0x06088000, 0x060A0000, 0x0028C000}   # modules there vary from scene to scene
+
+
+def callee_reads(file, t):
+    """how many argument registers funcdiff compares a call to t by in this file's scenes (as funcdiff.nargs: an
+    export slot by its code in the module the file's .setup maps there), None when unknown (it compares 4). An
+    overlay's slot (0x06078000: X023's shops, X033's classes, ...) is unknown: the module differs per scene."""
+    table, dn = args_read_tables()
+    eff = lambda x: table[x] if x in table else dn.get(x)
+    p = os.path.join(WORK, 'S3SC2', file + '.setup')
+    for ln in open(p) if os.path.exists(p) else []:
+        q = ln.split()
+        if len(q) < 4 or q[0] != 'BLOCK': continue
+        base = int(q[3], 16)
+        if q[1] not in _reads['mods']:
+            _reads['mods'][q[1]] = read_bin(os.path.join(WORK, 'S3', q[1] + '.BIN'))
+        d = _reads['mods'][q[1]]
+        if not d or not base <= t < base + len(d): continue
+        if base in OVERLAY_BASES: return None
+        o = t - base
+        if o + 12 <= len(d) and d[o:o + 4] == b'\xD0\x01\x40\x2B':
+            n = eff(struct.unpack_from('>I', d, o + 8)[0])
+            return n if n is not None else eff(t)
+        return eff(t)
+    return None if any(b <= t < b + 0x10000 for b in OVERLAY_BASES) else eff(t)
+
+
+def read_bin(p):
+    return open(p, 'rb').read() if os.path.exists(p) else b''
+
+
+def call_args(text, fl, sigs, reads=lambda t: None):
+    """arguments Ghidra's import dropped (its SIG line gives the engine function fewer parameters than the scene sets,
+    x033_set_class's message ids in r6/r7 where X023's shop export is loaded; a file function Ghidra thinks takes
+    none): each call of a name paired with the calls to that address in the disassembly (in order, when there are
+    as many and their constant arguments agree; else when every call there sets the same ones) and the registers
+    its block sets beyond Ghidra's arguments appended, where all are constants, up to the count the callee reads
+    (reads(target): funcdiff's; a register set in a conditional branch's delay slot is that branch's)"""
+    head, brace, body = text.partition('{')
+    if not brace: return text
+    sites = collections.defaultdict(list)
+    for c in fl.calls:
+        if c['target'] is not None and c['target'] not in fl.helpers: sites[c['target']].append(c)
+    if not sites: return text
+    def addrs(n):
+        mo = re.fullmatch(r'(?:f_([0-9A-F]{8})|FUN_([0-9a-f]{8}))', n)
+        if mo: return {int(mo.group(1) or mo.group(2), 16)}
+        return {x[0] for x in sigs.get(n, [])}
+    def need(s):
+        rs = [int(r[1:]) for r in s['args']]
+        return max(rs) - 3 if rs else 0
+    groups = collections.defaultdict(list)
+    for c in iter_calls(body): groups[c[0]].append(c)
+    edits = []
+    for n, gcs in groups.items():
+        ss = sorted((c for t in addrs(n) for c in sites.get(t, [])), key=lambda c: c['pc'])
+        if not ss: continue
+        def agree(gc, s):
+            for k, arg in enumerate(gc[4][:4]):
+                v, w = s['args'].get(f'r{4 + k}'), int_literal(arg)
+                if v is not None and w is not None and (v - w) & 0xFFFFFFFF: return False
+            return True
+        pairs = list(zip(gcs, ss)) if len(gcs) == len(ss) and all(agree(g, s) for g, s in zip(gcs, ss)) else None
+        if pairs is None:                              # every call there the same: each Ghidra call the same
+            ns = {need(s) for s in ss}
+            if len(ns) != 1: continue
+            k0 = min(len(g[4]) for g in gcs)
+            vals = {tuple(s['args'].get(f'r{4 + k}') for k in range(k0, need(ss[0]))) for s in ss}
+            if len(vals) != 1: continue
+            pairs = [(g, ss[0]) for g in gcs]
+        for gc, s in pairs:
+            have, want = len(gc[4]), need(s)
+            r = reads(s['target'])
+            if r is not None: want = min(want, r)
+            if want <= have: continue
+            extra = [s['args'].get(f'r{4 + k}') for k in range(have, want)]
+            if any(v is None for v in extra): continue
+            edits.append((gc[3], (', ' if have else '') + ', '.join(hexlit(v) for v in extra)))
+    for at, add in sorted(edits, reverse=True):
+        body = body[:at] + add + body[at:]
+    return head + brace + body
+
+
+def data_symbols(text, sigs, fl):
+    """_<name> where name is an engine function's: Ghidra's label read as data (0x060545E4, X008's export slot in its
+    SIG list, holds the level-up result block's pointer in the church scenes: _x008_field_levelup[4]) -> _DAT_ at the
+    address the function loads"""
+    def one(mo):
+        n = mo.group(1)
+        if n not in sigs: return mo.group(0)
+        cand = [x[0] for x in sigs[n] if x[0] in fl.literals] or [sigs[n][0][0]]
+        return f'_DAT_{cand[0]:08x}'
+    return re.sub(r'(?<![\w&])_([A-Za-z][A-Za-z0-9]*_\w+)\b(?!\s*\()', one, text)
+
+
+def ghidra_macros(text):
+    """Ghidra's SUBnm / ZEXTnm / SEXTnm (n bytes in, m out) as casts: SUB14(cond, 0), a movt, is the comparison's
+    value (0 or 1)"""
+    for _ in range(4):
+        calls = [c for c in iter_calls(text) if re.fullmatch(r'(SUB|ZEXT|SEXT)([1248])([1248])', c[0])]
+        if not calls: break
+        for n, st, op, cl, args in sorted(calls, key=lambda c: -c[1]):
+            if any(x[1] < st < x[3] for x in calls if x[1] != st): continue      # the inner ones first
+            mo = re.fullmatch(r'(SUB|ZEXT|SEXT)([1248])([1248])', n)
+            kind, i, o = mo.group(1), int(mo.group(2)), int(mo.group(3))
+            x = args[0] if args else '0'
+            if kind == 'SUB':
+                k = int_literal(args[1]) if len(args) > 1 else 0
+                if k is None: continue
+                src = f'(u32)({x})' if i <= 4 else f'(unsigned long long)({x})'
+                r = f'((s32)({x}))' if i < o and not k else f'((u{8 * o})({src} >> {8 * k}))' if k else \
+                    f'((u{8 * o})({x}))'
+            elif kind == 'ZEXT': r = f'((u{8 * o})(u{8 * i})({x}))'
+            else: r = f'((s{8 * o})(s{8 * i})({x}))'
+            text = text[:st] + r + text[cl + 1:]
+    return text
+
+
+def switch_data(text):
+    """a switch: Ghidra's jump-table arithmetic (switchD_x::switchdataD_y, not C) dropped. (A switch GCC makes a
+    table of in .rodata, outside the ORIG slots, is built again with NO_TABLES as x008.c has it: process())"""
+    if '::switchdataD_' in text:
+        lines, out, skip = text.split('\n'), [], False
+        for ln in lines:
+            if '::switchdataD_' in ln or skip:
+                skip = not ln.rstrip().endswith(';'); continue
+            out.append(ln)
+        text = '\n'.join(out)
+    return text
+
+
+def pieces(text):
+    """Ghidra's piece of an array local, buf._4_4_ (bytes 4-7 of the buffer as one value), as a read at that offset"""
+    arrays = set(re.findall(r'^\s*[A-Za-z_][\w \*]*?\b(\w+)\s*\[\s*\w+\s*\]\s*;', text, re.M))
+    T = {1: 'u8', 2: 'u16', 4: 'u32', 8: 'unsigned long long'}
+    def one(mo):
+        if mo.group(1) not in arrays or int(mo.group(3)) not in T: return mo.group(0)
+        return f'(*({T[int(mo.group(3))]} *)((u8 *){mo.group(1)} + {int(mo.group(2))}))'
+    return re.sub(r'\b(\w+)\._(\d+)_(\d+)_\b', one, text)
+
+
+def shift_statements(text):
+    """SHC's shift helpers (1ST 0x06020DC0-0x06020E0C) shift r4 in place and leave r0 alone; Ghidra's import takes
+    them for calls returning r0 that keep r4, so after `w = FUN_06020dfe(v)` its v is the shifted value and its w
+    what r0 held. In C: the signed division idiom `if (v < 0) v = v + 0x7f; w = FUN_06020dfe(v);` (r0 still the
+    value before the adjustment) as `w = v; v = v / 0x80;`; `FUN_06020dfa(v);` as `v = v >> 9;`; `w = FUN_(v);` as
+    v and w both the shifted value (the old reading, w alone). A helper called with no argument or with its result
+    in another register (extraout_r2) stays as it was (4 Nov 2026: X1HNEND2, X1DESUTO's rand % 0x80)."""
+    sh = shift_helpers()
+    def idiom(mo):
+        v = int(mo.group(5), 16)
+        n = sh.get(v)
+        if n is None or int(mo.group(3), 0) != (1 << n) - 1: return mo.group(0)
+        ind, x, w = mo.group(1), mo.group(2), mo.group(4)
+        return f'{ind}{w} = {x};\n{ind}{x} = (s32)({x}) / 0x{1 << n:x};'
+    text = re.sub(r'^([ \t]*)if \((\w+) < 0\) \{\n[ \t]*\2 = \2 \+ (0x[0-9a-fA-F]+|\d+);\n[ \t]*\}\n[ \t]*(\w+) = '
+                  r'FUN_([0-9a-fA-F]{8})\(\2\);', idiom, text, flags=re.M)
+    def stmt(mo):
+        v = int(mo.group(3), 16)
+        if v not in sh: return mo.group(0)
+        ind, w, x = mo.group(1), mo.group(2), mo.group(4)
+        return f'{ind}{x} = (s32)({x}) >> {sh[v]};' + (f'\n{ind}{w} = {x};' if w else '')
+    return re.sub(r'^([ \t]*)(?:(\w+) = )?FUN_([0-9a-fA-F]{8})\s*\(\s*([A-Za-z_]\w*)\s*\)\s*;', stmt, text, flags=re.M)
+
+
 # ---- drafts -----------------------------------------------------------------------------------------------------
 class Original:
     """one scene file: its functions (scenes.py's finder), literal sizes, Ghidra's draft files"""
@@ -328,7 +797,10 @@ class Original:
 
     def prepare(self, a, g, text):
         """Ghidra's text made ready for ghidra2c: named f_<a>, the scene area's FUN_ names f_, PTR_ words and DAT_ reads
-        inside code folded to their values (the hybrid overwrites literal pools), Ghidra's string labels addresses"""
+        inside code folded to their values (the hybrid overwrites literal pools), Ghidra's string labels addresses;
+        engine labels read as data (_name) globals; the globals typed from the disassembly (globals_); Ghidra's SUB/
+        ZEXT/SEXT macros as casts; a switch without tables; arguments the import dropped (call_args); SHC's shift
+        helpers as shifts; extraout_r0; the stack frame"""
         text = re.sub(r'\b(?:f|FUN)_%08x\b' % g, f'f_{a:08X}', text, flags=re.I)
         def fun(mo):
             v = int(mo.group(1), 16)
@@ -340,6 +812,9 @@ class Original:
             if self.m.inside(v) and self.in_code(v) and v + 4 <= self.m.end: return f'((u32)0x{self.m.l(v):08X})'
             return f'(*(u8 *volatile *)0x{v:08X})'
         text = re.sub(r'\bPTR_\w*?_([0-9a-fA-F]{8})\b', ptr, text)
+        code = self.funcs[a]['code']
+        fl, sigs = flow(self.m, code), engine_sigs(self.file)
+        text = data_symbols(text, sigs, fl)
         assigned = set(re.findall(r'\b(_?DAT_[0-9a-fA-F]{8})\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)', text))
         def dat(mo):
             v = int(mo.group(2), 16)
@@ -349,9 +824,10 @@ class Original:
             if n == 2: return f'((s16)0x{self.m.w(v):04X})'
             return mo.group(0)
         text = re.sub(r'(?<![&\w])(_?)DAT_([0-9a-fA-F]{8})\b', dat, text)
-        text = globals_(text, self.m, self.funcs[a]['code'])
+        text = globals_(text, self.m, code)
         text = re.sub(r'\bs_\w*?_([0-9a-f]{8})\b', lambda mo: f'((char *)0x{int(mo.group(1), 16):08X})', text)
-        return stack_frame(extraout(fold_shifts(text)))
+        text = call_args(switch_data(ghidra_macros(text)), fl, sigs, lambda t: callee_reads(self.file, t))
+        return stack_frame(extraout(fold_shifts(shift_statements(pieces(text)))))
 
 
 def extraout(text):
@@ -376,8 +852,11 @@ STACK_DECL = re.compile(r'^\s*([A-Za-z_][\w \*]*?)\s*\b((?:local|[a-z]+Stack)_([
 def stack_frame(text):
     """when a stack local's address is taken (a vector, an array handed to a call), every stack local Ghidra named by
     its offset (local_40, iStack_3c, adStack_34[3]) laid out in one buffer at those offsets: Ghidra splits a vector
-    into scalars, which GCC needn't keep side by side"""
-    if not re.search(r'&\s*(?:local|[a-z]+Stack)_[0-9a-f]+\b', text) and not re.search(
+    into scalars, which GCC needn't keep side by side. Ghidra's other names for this frame go there too (4 Nov 2026):
+    &stack0xffffffa0 (an address 0x60 below the entry stack pointer, undeclared) and in_stack_ffffffcc (a word there
+    the function reads without writing: what a callee left)"""
+    def neg(x): return (1 << 32) - int(x, 16)
+    if not re.search(r'&\s*(?:local|[a-z]+Stack)_[0-9a-f]+\b|&\s*stack0xf[0-9a-f]{7}\b', text) and not re.search(
             r'^\s*[A-Za-z_][\w \*]*?\b(?:local|[a-z]+Stack)_[0-9a-f]+\s*\[', text, re.M):
         return text
     lines = text.split('\n')
@@ -386,9 +865,14 @@ def stack_frame(text):
         mo = STACK_DECL.match(ln)
         if mo and '(' not in mo.group(1) and mo.group(1).strip() not in ('return', 'goto'):
             decls[mo.group(2)] = (mo.group(1).strip(), int(mo.group(3), 16), mo.group(4), i)
+        mo = re.match(r'^\s*([A-Za-z_][\w \*]*?)\s*\b(in_stack_(f[0-9a-f]{7}))\s*;\s*$', ln)
+        if mo: decls[mo.group(2)] = (mo.group(1).strip(), neg(mo.group(3)), None, i)
+    for x in sorted(set(re.findall(r'\bstack0x(f[0-9a-f]{7})\b', text))):
+        decls[f'stack0x{x}'] = ('u8', neg(x), None, None)       # undeclared: &stack0x.. is the address
     if not decls: return text
     top = (max(off for _, off, _, _ in decls.values()) + 3) & ~3
-    for name, (t, off, n, i) in decls.items(): lines[i] = None
+    for name, (t, off, n, i) in decls.items():
+        if i is not None: lines[i] = None
     k = next((i for i, ln in enumerate(lines) if ln is not None and ln.strip() == '{'), None)
     if k is None: return text
     lines.insert(k + 1, f'  u32 pipe_frame[{top // 4 + 2}];   /* the stack locals at Ghidra\'s offsets */')
@@ -519,13 +1003,167 @@ def drafts(orig, todo, shared, log):
                 out[a] = got[a]; src[a] = 'ghidra ' + found[a]
             else:
                 log(f'{a:08X}: ghidra2c gave no definition for the draft ({found[a]})')
+        finish(orig, {a: out[a] for a in group if a in out}, lib_of is None)
     out.update(over)
     return out, src
 
 
+ATTRS = r'(?:__attribute__\(\((?:[^()]|\([^()]*\))*\)\)\s*|[A-Z_]{4,}\s+)*'   # before a definition's type (NO_TABLES)
+
+
+def c_functions(text):
+    """{name: (return type, parameter count or None)} of the ORIG/LIB definitions in a C text"""
+    out = {}
+    for mo in re.finditer(r'^\s*(?:ORIG|LIB)\([^)]*\)\s*%s([^;{(]*?)\b(\w+)\s*(\([^)]*\))' % ATTRS, text, re.M):
+        out[mo.group(2)] = (mo.group(1).strip(), nparams(mo.group(3)))
+    return out
+
+
+R0_WRITES = ('mov', 'mova', 'movt', 'sts', 'stc', 'mov.b', 'mov.w', 'mov.l')   # with r0 as the destination
+
+
+def r0_after(m, pcs, i, labels=None):
+    """whether the code after the call at pcs[i] reads the r0 it returned, on every path through the function's code
+    from there (branches followed, delay slots run first): 'used' (read, or handed on by a return), 'unused' (written
+    first, or another call) or None (a jump through a register, code outside the function)"""
+    code = set(pcs)
+    def reads(ins):
+        a, b = split_ops(ins.ops or '')
+        if re.search(r'\br0\b', a) or (b.startswith('@') and re.search(r'\br0\b', b)): return 'used'
+        if b == 'r0': return 'unused' if ins.mn in R0_WRITES else 'used'
+        if not b and a == 'r0' and ins.mn not in ('jsr', 'jmp'): return 'used'   # shll r0, cmp/pz r0, dt r0
+        return None
+    seen, todo, out = set(), [pcs[i] + 4], set()       # after the call's delay slot
+    while todo and len(seen) < 4000:
+        pc = todo.pop()
+        while True:
+            if pc in seen: break
+            if pc not in code: out.add(None); break
+            seen.add(pc)
+            ins = disasm.decode(m.w(pc), pc)
+            if ins.mn in ('rts', 'rte'):
+                d = disasm.decode(m.w(pc + 2), pc + 2)
+                out.add(reads(d) or 'used'); break
+            if ins.mn in CALLS or ins.kind in ('br', 'jumpr') or ins.mn in ('bt/s', 'bf/s'):
+                r = reads(ins)                         # the instruction itself (jsr @r0), then its delay slot
+                if r: out.add(r); break
+                r = reads(disasm.decode(m.w(pc + 2), pc + 2))
+                if r: out.add(r); break
+                seen.add(pc + 2)
+                if ins.mn in CALLS: out.add('unused'); break
+                if ins.kind == 'jumpr': out.add(None); break
+                todo.append(ins.target)
+                if ins.kind == 'br': break
+                pc += 4; continue
+            r = reads(ins)
+            if r: out.add(r); break
+            if ins.kind == 'cbr': todo.append(ins.target)
+            pc += 2
+    if not out or None in out: return None
+    return 'used' if 'used' in out else 'unused'
+
+
+_callers = {}
+def callers_ignore_r0(orig, a):
+    """True when every call of the file's function at a reads no r0 after it, there is one at least, and no code
+    takes its address otherwise (a task, a hook: its caller is engine code)"""
+    if orig.file not in _callers:
+        sites, data = collections.defaultdict(list), set()
+        starts = set(orig.funcs)
+        for e, f in orig.funcs.items():
+            pcs = sorted(f['code'])
+            fl = flow(orig.m, pcs)
+            labels = {disasm.decode(orig.m.w(pc), pc).target for pc in pcs}
+            for c in fl.calls:
+                if c['target'] in starts:
+                    sites[c['target']].append(r0_after(orig.m, pcs, pcs.index(c['pc']), labels))
+            data |= (fl.literals & starts) - set(c['target'] for c in fl.calls)
+            for c in fl.calls:                         # an address also handed over as an argument
+                data |= {v for v in c['args'].values() if v in starts}
+        _callers[orig.file] = (sites, data)
+    sites, data = _callers[orig.file]
+    return bool(sites.get(a)) and all(x == 'unused' for x in sites[a]) and a not in data
+
+
+def ghidra_returns(orig, name):
+    """Ghidra's own return type for a file function f_<addr> (its export's signature), or None"""
+    mo = re.fullmatch(r'f_([0-9A-F]{8})', name)
+    d = orig.draft(int(mo.group(1), 16)) if mo and int(mo.group(1), 16) in orig.funcs else None
+    if not d: return None
+    sig = (read(d[2]) or '').split('{')[0]
+    m2 = re.search(r'^(\w[\w \*]*?)\s*\**\s*\b(?:f|FUN)_[0-9a-fA-F]{8}\s*\(', sig, re.M)
+    return m2.group(1).strip() if m2 else None
+
+
+def finish(orig, chunks, own):
+    """after ghidra2c, with the file's other C known: a function Ghidra makes return what a void function left in r0
+    (`uVar1 = f_void(x); return uVar1;`, a wrapper or a hook) declared void (r0 is junk there: the C callee's junk
+    differs from the original's), and so is one of this file's own that the file calls, never reading r0 after any
+    call, and whose address it takes nowhere else; a call to a file function whose declaration takes another number of arguments,
+    or whose void result is used, made through an unprototyped pointer (4 Nov 2026: X1DST_I's f_0605E6A4 merged as
+    (void), called with two)"""
+    file = orig.file
+    base = read(os.path.join(SRC, x1name(file))) if own else None
+    known = c_functions(base or '')
+    for a, c in chunks.items():
+        known[fn_name(c['sig'])] = (re.sub(r'^' + ATTRS, '', c['sig'].split(fn_name(c['sig']))[0]).strip(),
+                                    nparams(c['sig']))
+    sigs = engine_sigs(file)
+    def is_void(n):
+        if n in known: return known[n][0] == 'void'
+        if n in sigs: return all(x[2] == 'v' for x in sigs[n])
+        return ghidra_returns(orig, n) == 'void'
+    def void_call(e):
+        mo = re.fullmatch(r'(?:\(\(s32 \(\*\)\(\)\)\s*(\w+)\)|(\w+))\s*\((.*)\)', e.strip(), re.S)
+        return (mo.group(1) or mo.group(2)) if mo and is_void(mo.group(1) or mo.group(2)) else None
+    for a, c in chunks.items():                        # 1. wrappers of void calls; functions no caller reads r0 of
+        name = fn_name(c['sig'])
+        if known[name][0] == 'void': continue
+        body = '\n'.join(c['body'])
+        rets = list(re.finditer(r'\breturn\b\s*([^;]*);', body))
+        if own and callers_ignore_r0(orig, a):         # the file calls it and never reads r0 after: void (the
+            def drop(mo):                              # value Ghidra returns is a leftover, 4 Nov 2026: X1LEMIN1)
+                e = mo.group(1).strip()
+                return f'{e};\n  return;' if re.search(r'\w\s*\(|[^=!<>]=[^=]|\+\+|--', e) else 'return;'
+            c['body'] = re.sub(r'\breturn\b\s*([^;]*);', drop, body).split('\n')
+            c['sig'] = re.sub(r'^(%s)(.*?)\b(%s\s*\()' % (ATTRS, re.escape(name)), r'\1void \3', c['sig'], count=1)
+            known[name] = ('void', known[name][1])
+            continue
+        ok = bool(rets)
+        for r in rets:
+            e = r.group(1).strip()
+            if void_call(e): continue
+            asg = re.findall(r'(?<![\w.>])%s\s*=(?!=)\s*([^;]*);' % re.escape(e), body) if re.fullmatch(r'\w+', e) else []
+            if not asg or not all(void_call(x) for x in asg): ok = False; break
+        if not ok: continue
+        def ret(mo):
+            e = mo.group(1).strip()
+            return f'{e};\n  return;' if void_call(e) and not re.fullmatch(r'\w+', e) else 'return;'
+        body = re.sub(r'\breturn\b\s*([^;]*);', ret, body)
+        def asg(mo):                                   # a C function's void result can't be assigned
+            n = void_call(mo.group(2))
+            return mo.group(2) + ';' if n in known else mo.group(0)
+        for v in {r.group(1).strip() for r in rets if re.fullmatch(r'\w+', r.group(1).strip())}:
+            body = re.sub(r'(?<![\w.>])(%s)\s*=(?!=)\s*([^;]*);' % re.escape(v), asg, body)
+        c['sig'] = re.sub(r'^(%s)(.*?)\b(%s\s*\()' % (ATTRS, re.escape(name)), r'\1void \3', c['sig'], count=1)
+        c['body'] = body.split('\n')
+        known[name] = ('void', known[name][1])
+    for a, c in chunks.items():                        # 2. calls the declarations don't fit
+        body = '\n'.join(c['body'])
+        for n, st, op, cl, args in sorted(iter_calls(body), key=lambda x: -x[1]):
+            if not re.fullmatch(r'f_[0-9A-F]{8}', n) or n not in known: continue
+            k = known[n][1]
+            pre = body[:st].rstrip()
+            used = not (pre.endswith((';', '{', '}', ')')) or pre == '' or pre.endswith('else')) or \
+                not body[cl + 1:].lstrip().startswith(';')
+            if (k is not None and k != len(args)) or (known[n][0] == 'void' and used):
+                body = body[:st] + f'((s32 (*)()){n})' + body[op:]
+        c['body'] = body.split('\n')
+
+
 # ---- sources ----------------------------------------------------------------------------------------------------
 def fn_name(sig):
-    mo = re.search(r'(\w+)\s*\(', sig)
+    mo = re.search(r'(\w+)\s*\(', re.sub(r'^' + ATTRS, '', sig.strip()))
     return mo.group(1) if mo else None
 
 
@@ -536,12 +1174,12 @@ def x1_text(file, chunks, base):
     engine, known = engine_names(file)
     every = '\n'.join('\n'.join(c['pre'] + [c['sig']] + c['body']) for c in chunks.values())
     base_defs = set(re.findall(r'^\s*#\s*define\s+(\w+)', base, re.M))
-    base_fns = set(re.findall(r'ORIG\(\s*0x[0-9A-Fa-f]+\s*\)[^;{]*?\b(\w+)\s*\(', base))
+    base_fns = set(c_functions(base))
     mine = {fn_name(c['sig']) for c in chunks.values()}
     lines = base.rstrip('\n').split('\n') + [
         '', f'/* ---- tools/decomp/scene_pipe.py, {TODAY}: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed '
         'the tests; to be named and read ---- */', '#include "ghidra.h"']
-    for n in sorted(set(re.findall(r'(\w+)\s*\(', every)) & set(engine) - known - base_defs):
+    for n in sorted(set(re.findall(r'(\w+)\s*\)?\s*\(', every)) & set(engine) - known - base_defs):   # cast calls too
         lines.append(f'#define {n} ((s32 (*)())0x{engine[n]:08X})')      # engine functions scene.h doesn't name
     for n in sorted(set(re.findall(r'\bFUN_([0-9a-f]{8})\b', every))):
         if 'FUN_' + n not in base_defs: lines.append(f'#define FUN_{n} ((s32 (*)())0x{int(n, 16):08X})')
@@ -614,7 +1252,7 @@ def lib_section(file, chunks, kinds, lib):
             t = re.sub(r'\bf_([0-9A-F]{8})\b', lambda mo: bname(int(mo.group(1), 16)) if int(mo.group(1), 16) in chunks
                        else expr(int(mo.group(1), 16), True), t)
             t = re.sub(r'\bFUN_([0-9a-f]{8})\b', lambda mo: f'((s32 (*)())0x{int(mo.group(1), 16):08X})', t)
-            for n in sorted(set(re.findall(r'(\w+)\s*\(', t)) & set(engine) - known):
+            for n in sorted(set(re.findall(r'(\w+)\s*\)?\s*\(', t)) & set(engine) - known):
                 t = re.sub(r'\b%s\b' % re.escape(n), f'((s32 (*)())0x{engine[n]:08X})', t)
             t = re.sub(r'\b0[xX]([0-9a-fA-F]{1,8})[uUlL]*\b', lambda mo: expr(int(mo.group(1), 16), False)
                        if scenes.BASE <= int(mo.group(1), 16) < scenes.AREA_END else mo.group(0), t)
@@ -928,7 +1566,14 @@ def process(file, a):
                 log(f'  partner {f} left out (it does not build for other reasons)'); partners.pop(f, None)
             new.update(found)
         if base_error or not new: break
-        for x, m in new.items(): fails[x] = 'compile: ' + m
+        for x, m in new.items():
+            c = chunks[x]                              # a switch GCC made a table of (.rodata): again without tables
+            if m.startswith('data outside ORIG()') and NO_TABLES not in c['sig'] and \
+                    re.search(r'\bswitch\s*\(', '\n'.join(c['body'])):
+                c['sig'] = NO_TABLES + ' ' + c['sig']
+                log(f'  {x:08X}: built again without tables (NO_TABLES)')
+                continue
+            fails[x] = 'compile: ' + m
     if base_error:
         log(f'the file does not build without the drafts being at fault: {base_error}')
         return f'{file}: not built (not the drafts\' fault): {base_error[:200]}'

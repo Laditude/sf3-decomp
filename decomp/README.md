@@ -126,6 +126,23 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   `Work/decomp_build/S3/scenes/todo/<FILE>_<ADDR>.md` (failure, draft, disassembly, commands) and `.c` (the draft
   to fix; `scene_pipe.py FILE --only ADDR` takes it from there). Its docstring has the details. A block takes the
   name a lib file already declares at its address (a LIBSYM), so earlier references keep resolving.
+- **Draft fixes** (4 Nov 2026). The faults the 19 fixer lists corrected by hand are now corrected in the pipeline's
+  preparation of Ghidra's text (`Original.prepare` and after):
+  - globals typed and signed from the disassembly's loads and stores (mov.w/mov.b sign-extend; access sizes);
+  - byte offsets on struct pointers instead of Ghidra's scaled `u32 *` arithmetic;
+  - arguments Ghidra's import dropped, such as x033_set_class's and x033_level_to's message ids in r6/r7, taken
+    from the call's block;
+  - engine labels read as data, such as `_x008_field_levelup` = `*(s16 **)0x060545E4`;
+  - SHC's shift helpers (1ST 0x06020DC0-0x06020E0C: result in r4, r0 untouched);
+  - Ghidra's SUB/ZEXT/SEXT macros, and `SUB14` = movt;
+  - switches compiled without a jump table (`no-jump-tables`: the hybrid refuses `.rodata`);
+  - void wrappers, and calls that don't fit a declaration.
+  Measured on 139 functions the fixers had fixed: 17 passed from the draft before, 130 after. Of 62 drafts that
+  passed before, 58 still pass (the other 4 had nothing to test).
+  Battle files' Ghidra import failed before 4 Nov: X012 and X033 overlap, and `SF3Setup.java` stopped at the second
+  block, so those files had no names or signatures. Since then it maps the later block from the end of the earlier
+  one, and the 53 battle files were exported again. The import steps are `tools/ghidra/scenes_import.py prep |
+  import | export`.
 - **Scene lockstep** (4 Nov 2026): `python -I emu/scene_lockstep.py [FILE...] [--jobs 3]` plays each file's scene
   in every load state of its rows (debug, story and complete-save states) for 3,000 frames with confirm tapped and
   battles played by the AI, original against hybrid (`emu/lockstep.py --watch`: the records, game state and flags,

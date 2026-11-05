@@ -47,8 +47,25 @@ public class SF3Setup extends GhidraScript {
                     String[] q = line.trim().split(" ");
                     byte[] bytes = Files.readAllBytes(new File(dir, q[2]).toPath());
                     Address start = toAddr(Long.parseLong(q[3], 16));
-                    MemoryBlock b = createMemoryBlock(q[1], start, bytes, false);
-                    b.setRead(true); b.setWrite(true); b.setExecute(true);
+                    // a block overlapping one mapped before (a battle scene's X012, 0x06070000-0x0607BAD7, and X033 at
+                    // 0x06078000) is mapped from the end of the other on: until 4 Nov 2026 the exception ended the
+                    // script there, so the 53 battle files got no FUNC, SIG or CONST line (X1BTL99: no function)
+                    long skip = 0;
+                    for (MemoryBlock o : currentProgram.getMemory().getBlocks()) {
+                        if (o.contains(start)) skip = Math.max(skip, o.getEnd().subtract(start) + 1);
+                    }
+                    if (skip >= bytes.length) { println("SF3Setup: BLOCK " + q[1] + " inside another block, skipped"); break; }
+                    if (skip > 0) {
+                        println("SF3Setup: BLOCK " + q[1] + " overlaps a block mapped before: its first " + skip + " bytes left out");
+                        bytes = java.util.Arrays.copyOfRange(bytes, (int) skip, bytes.length);
+                        start = start.add(skip);
+                    }
+                    try {
+                        MemoryBlock b = createMemoryBlock(q[1], start, bytes, false);
+                        b.setRead(true); b.setWrite(true); b.setExecute(true);
+                    } catch (Exception e) {
+                        println("SF3Setup: BLOCK " + q[1] + " not mapped: " + e.getMessage());
+                    }
                     break;
                 }
                 case "FUNC": {                        // FUNC addr [name]
