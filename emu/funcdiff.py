@@ -606,6 +606,9 @@ def main():
                     help='--set in the captured calls too (a debug mode the states were saved with, turned off)')
     ap.add_argument('--stub-captured', action='store_true',
                     help='--stub in the captured calls too (the BIOS, not mapped here: X032 0x0007D600, BUP_Init)')
+    ap.add_argument('--load-captured', action='store_true',
+                    help='--load in the captured calls too (their states stub the loads as well: PD X1OPPREM calls X032, '
+                         'which its stubbed load never brought in)')
     ap.add_argument('--nargs-default', type=int, default=4,
                     help='registers compared for a call whose callee nothing names (an object callback: 1)')
     ap.add_argument('--nargs', default='',
@@ -717,6 +720,7 @@ def main():
                     runners[st] = Runner(st, a.base, len(orig), ovl)
                     runners[st].stack_fill = a.stack_fill
                     if a.set_captured: runners[st].fixed = R.fixed
+                    if a.load_captured: runners[st].loads = R.loads
                     if a.stub_captured:
                         for item in filter(None, a.stub.split(',')):
                             at, vs = item.split('=')
