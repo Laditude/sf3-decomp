@@ -43,16 +43,22 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
     "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
                       over the hair, tails from a knot behind
-    "eyes": {"x": 0.48, "y": 0.53, "w": 0.5, "h": 0.14, "tilt": 3 (degrees, outer corner up), "lid": "#..",
-             "lid_h": 0.32 (the lid bar's depth, of h), "lid_ext": 0.12, "wrap": 0.5 (how far the bar runs down the
-             outer side, v -1 top .. 1 bottom), "round": 0.3 (the top's arch, the bottom corners' cut), "iris": "#..",
-             "iris_light": "#..", "iris_dark": (near black), "iris_w": 0.42, "iris_x": -0.06, "pupil": true,
-             "white": "#..", "white_shade": "#..", "shine": 1.0 (the highlight block's size), "lower": "dark" (a
-             dark lower lid), "under": true (a row of skin shadow under the eye)}   no lashes (docs/ART_STYLE.md)
+    "eyes": {"shape": "lens" (pointed corners, the lid thinning to them; most disc faces) | "block" (Julian's,
+             Justin's, Irene's), "x": 0.48, "y": 0.53, "w": 0.5, "h": 0.14, "tilt": 3 (degrees, outer corner up),
+             "lid": "#..", "lid_h": 0.32 (the lid's depth over the iris, of h), "lid_ext": 0.12 (past the outer
+             corner), "corners": [0.25, 0.0] (lens: the inner and outer corners' heights, v -1 top .. 1 bottom),
+             "wrap": 0.5 (block: how far the bar runs down the outer side), "round": 0.3 (the top's arch; block: the
+             bottom corners' cut), "iris": "#..", "iris_light": "#..", "iris_dark": (near black), "iris_w": 0.42,
+             "iris_x": -0.06, "iris_split": [0.0, 0.55] (lens; block [0.3, 0.68]: near black down to the first,
+             colour to the second, light below), "pupil": true, "white": "#..", "white_shade": "#..", "shine": 1.0
+             (the highlight block's size), "lower": "dark" | "none" (lens: a thin dark line under the outer part
+             by default; block: a dark lower lid), "under": a row of skin shadow under the eye (block's default)}
+             no lashes (docs/ART_STYLE.md)
     "brows": {"y": just over the lid, "gap": 0.012, "w": 1.05 of the eye's, "x": 0.02 (shifted out), "thick":
              0.035, "colour": "#..", "tilt": 0 (degrees, outer end up: stern; below 0 gentle), "arch": 0.006,
              "taper": 1.0 (the outer end's thickness, of the inner's)}
-    "mouth": {"y": 0.82, "w": 0.1, "colour": "#.." (a dark skin brown), "open": 0.0, "corners": [left, right]
+    "mouth": {"y": 0.82, "w": 0.1 (half its width, of W/2: the disc's men's 0.15-0.21), "colour": "#.." (a dark
+             skin brown), "open": 0.0, "corners": [left, right]
              (each end's step up; "smile" both), "offset": 0.0 (toward the model's left), "gap": 0.0 (a break in the
              middle, of w: two strokes), "thick": 0.02, "lip": 1.0 (the lit lip and chin blocks' strength, 0 none)}
     "nose_mark": "#.." (the block under the nose's tip), "nose_paint": {"y": 0.7, "side": "#..", "bridge": "#.."}
@@ -483,12 +489,15 @@ def mouth(rect, poly, m, skin):
 
 
 def eyes(ft, e, b, P, sk):
-    """both eyes and their brows as the disc draws them (docs/ART_STYLE.md, Eyes), hard-edged: a blocky eye under
-    a solid near-black lid bar about a third of its height, the bar running past the outer corner and down its
-    side; the iris near black under the lid with its colour only in its lower rows, a pure-white block high on it
-    (both eyes' toward the light, the viewer's left) and a small one low on the other side; grey just under the
-    lid and white below in the wedges either side; open below, over a row of skin shadow ("lower": "dark" a dark
-    lower lid, Marky's). The brows thick bars on or just above the lid"""
+    """both eyes and their brows as the disc draws them (docs/ART_STYLE.md, Eyes), hard-edged. "shape": "lens" (the
+    default; Synbios's, Medion's, Masqurin's, Murasame's, Marky's): the eye pointed at both corners, the inner one
+    lower, a near-black lid thickest over the iris and thinning to the corners, flicking out past the outer one,
+    a thin dark line under the outer part of the eye (a "lower": "dark" lid thicker, "none" none). "block"
+    (Julian's, Justin's, Irene's): a blocky eye under a solid lid bar about a third of its height, the bar running
+    past the outer corner and down its side, open below over a row of skin shadow ("under"). Both: the iris near
+    black under the lid with its colour only in its lower rows, a pure-white block high on it (both eyes' toward
+    the light, the viewer's left) and a small one low on the other side; grey just under the lid and white below
+    in the wedges either side. The brows thick bars on or just above the lid"""
     x0, y0, w, h = e.get('x', EYE_X), e.get('y', EYE_Y), e.get('w', EYE_W), e.get('h', EYE_H)
     tilt = math.radians(e.get('tilt', 3))
     lid = rgb(e.get('lid', '#181010'))
@@ -500,14 +509,26 @@ def eyes(ft, e, b, P, sk):
     rd = e.get('round', 0.3)                                  # the top's arch, the bottom corners' cut
     shine = e.get('shine', 1.0)
     under = rgb(shade('#%02x%02x%02x' % sk, 0.84))
-    us = [-1 + k / 5 for k in range(11)]
-    top = lambda u: -1 - rd * 0.5 * (1 - u * u)
-    low = lambda u: top(u) + 2 * lh                           # the lid bar's bottom
+    us = [-1 + k / 10 for k in range(21)]
+    lens = e.get('shape', 'lens') == 'lens'
+    ext = e.get('lid_ext', 0.12)
+    if lens:
+        # the corners' heights (v), the top's and bottom's curves (powers of |u|: the top rounder with "round")
+        vi, vo = e.get('corners', (0.25, 0.0))
+        pt, pb = 2.2 - 1.4 * rd, 3.0
+        corner = lambda u: vi if u < 0 else vo
+        top = lambda u: -1 + (1 + corner(u)) * abs(u) ** pt
+        bot = lambda u: 1 - (1 - corner(u)) * abs(u) ** pb
+        low = lambda u: min(bot(u) - 0.3, top(u) + 2 * lh * (1 - 0.65 * abs(u) ** 1.5))    # the lid's lower edge
+    else:
+        top = lambda u: -1 - rd * 0.5 * (1 - u * u)
+        low = lambda u: top(u) + 2 * lh                       # the lid bar's bottom
     rc = 0.25 + 0.5 * rd
     for side in (1, -1):
         def Q(pts):                      # u -1 inner .. 1 outer corner, v -1 top .. 1 bottom (of h/2)
             return [P(side * (x0 + u * w / 2), y0 + v * h / 2 - u * math.sin(tilt) * w / 2 * 0.6) for u, v in pts]
-        body = [(u, top(u)) for u in us] + [(1, 1 - rc), (1 - rc, 1), (-1 + rc, 1), (-1, 1 - rc)]
+        if lens: body = [(u, top(u)) for u in us] + [(u, bot(u)) for u in reversed(us)]
+        else: body = [(u, top(u)) for u in us] + [(1, 1 - rc), (1 - rc, 1), (-1 + rc, 1), (-1, 1 - rc)]
         layer = Layer(ft.w, ft.h)
         i0, i1 = cu - iw, cu + iw
         layer.polygon(Q(body), grey)
@@ -515,7 +536,9 @@ def eyes(ft, e, b, P, sk):
         for a, b_ in ((i0 - 0.34, i0), (i1, i1 + 0.4)):
             layer.polygon(Q([(a, 0.2), (b_, 0.2), (b_, 1.5), (a, 1.5)]), white)
         layer.polygon(Q([(u, low(u) - 0.1) for u in us] + [(1, low(1) + 0.3), (-1, low(-1) + 0.3)]), mix(lid, grey, 0.45))
-        vd, vc = 0.3, 0.68                          # near black down to vd, the iris's colour to vc, then its light
+        # near black down to vd, the iris's colour to vc, then its light: the lens's lid comes lower in the middle,
+        # so its iris turns to colour higher (Medion's, Synbios's: colour from just under the lid)
+        vd, vc = e.get('iris_split', (0.0, 0.55) if lens else (0.3, 0.68))
         layer.polygon(Q([(i0, -2), (i1, -2), (i1, vd), (i0, vd)]), dark)
         layer.polygon(Q([(i0, vd), (i1, vd), (i1, vc), (i0, vc)]), iris)
         layer.polygon(Q([(i0, vc), (i1, vc), (i1, 1.5), (i0, 1.5)]), light)
@@ -527,14 +550,28 @@ def eyes(ft, e, b, P, sk):
         lc = cu - side * 0.6 * iw
         layer.polygon(Q([(lc - 0.08, 0.5), (lc + 0.08, 0.5), (lc + 0.08, 0.8), (lc - 0.08, 0.8)]), (255, 255, 255))
         ft.paste(layer, Q(body))
-        ext, wrap = e.get('lid_ext', 0.12), e.get('wrap', 0.5)
-        ft.polygon(Q([(u, top(u) - 0.04) for u in us] + [(1 + ext, top(1) + 0.1), (1 + ext, wrap), (0.86, wrap)] +
-                     [(u, low(u)) for u in reversed(us) if u <= 0.86]), lid)
-        if e.get('lower') == 'dark':
-            ft.polygon(Q([(-0.3, 0.8), (1 - rc * 0.5, 0.8), (1 + ext * 0.5, 0.65), (1 + ext * 0.5, 1.0), (1 - rc * 0.6, 1.14),
-                          (-0.3, 1.14)]), lid)
-        elif e.get('under', True):
-            ft.polygon(Q([(-0.7, 1.0), (0.9, 1.0), (0.9, 1.32), (-0.7, 1.32)]), under)
+        if lens:
+            # the lid: a crescent over the top, thickest over the iris, its outer end flicking out past the corner;
+            # a thin dark line along the bottom's outer part, up into the flick
+            ft.polygon(Q([(u, top(u) - 0.06) for u in us] + [(1 + ext, vo - 0.16)] +
+                         [(u, low(u)) for u in reversed(us)]), lid)
+            lw = {'dark': 0.3, 'none': 0.0}.get(e.get('lower'), 0.13)
+            if lw:
+                part = [u for u in us if u >= -0.25]
+                ft.polygon(Q([(u, bot(u) - lw) for u in part] + [(1 + ext * 0.6, vo - 0.05)] +
+                             [(u, bot(u) + 0.04) for u in reversed(part)]), lid)
+            if e.get('under', False):
+                ft.polygon(Q([(u, bot(u) + 0.06) for u in us if -0.7 <= u <= 0.9] +
+                             [(u, bot(u) + 0.38) for u in reversed(us) if -0.7 <= u <= 0.9]), under)
+        else:
+            wrap = e.get('wrap', 0.5)
+            ft.polygon(Q([(u, top(u) - 0.04) for u in us] + [(1 + ext, top(1) + 0.1), (1 + ext, wrap), (0.86, wrap)] +
+                         [(u, low(u)) for u in reversed(us) if u <= 0.86]), lid)
+            if e.get('lower') == 'dark':
+                ft.polygon(Q([(-0.3, 0.8), (1 - rc * 0.5, 0.8), (1 + ext * 0.5, 0.65), (1 + ext * 0.5, 1.0),
+                              (1 - rc * 0.6, 1.14), (-0.3, 1.14)]), lid)
+            elif e.get('under', True):
+                ft.polygon(Q([(-0.7, 1.0), (0.9, 1.0), (0.9, 1.32), (-0.7, 1.32)]), under)
         if b:
             bc = rgb(b.get('colour', '#3a2010'))
             th, gap = b.get('thick', 0.035), b.get('gap', 0.012)
@@ -692,12 +729,22 @@ def build(spec):
     for q in textured:
         corners = [M.pts[i] for i in q]
         st = {}
-        tx = sample((base, ft), px_u, h, corners, eye_density if on_eye(corners) else (density, density), st)
+        dens = eye_density if on_eye(corners) else (density, density)
+        if on_eye(corners) and slant(corners) > 8:
+            # rows slanting across the eye or brow (a layout's diagonal there): tall texels would saw the lid's
+            # and brow's level edges into teeth, one row's height each; square ones keep the steps small
+            dens = (max(dens), max(dens))
+        tx = sample((base, ft), px_u, h, corners, dens, st)
         if not st['features']:              # skin only: its soft shading wants fewer texels, one colour the fewest
             tx = sample((base, ft), px_u, h, corners, (plain, plain))
             if len(set(tx[2])) == 1: tx = (8, 2, tx[2][:1] * 16)
         textures.append(tx)
         M.quad(q, 0, tex=len(textures) - 1)
+    for k, f in enumerate(M.faces):                           # first three corners turning (bent)
+        q = f[0]
+        if len(set(q)) == 4 and not bent(M, q):
+            r = next((q[j:] + q[:j] for j in range(1, 4) if bent(M, q[j:] + q[:j])), q)
+            if f[4] is None: M.faces[k] = (r,) + tuple(f[1:])
     used = sorted({i for f in M.faces for i in f[0]})        # points nothing draws (the lattice's face, replaced)
     if len(used) < len(M.pts):
         new = {o: k for k, o in enumerate(used)}
@@ -793,6 +840,15 @@ def disc_face(M, h, ids, cells, line, top, side, mesh):
     polys = [q for k, q in enumerate(polys) if root(k) == main]
     if not simple(polys):
         h.face_rejects.append('outline not one loop'); return None
+    # "eye_band": the eyes and brows on level rows: the face cut along level lines over the brows and under the
+    # eyes (in its own planes: its shape unchanged), so the polygons between have level top and bottom edges and
+    # their textures' rows run level (a layout's long diagonal across an eye, Synbios's, puts half of it on rows
+    # slanting at 40 degrees)
+    for c in eye_band(h):
+        polys, dirs = hcut(polys, dirs, P, c)
+    cut = [pieces(q, P, n) for q, n in zip(polys, dirs)]
+    dirs = [n for rs, n in zip(cut, dirs) for r in rs]
+    polys = [r for rs in cut for r in rs]
 
     def boundary():
         """{edge: (polygon, a, b)} of the edges of one polygon, a -> b in its order"""
@@ -1010,6 +1066,52 @@ def disc_face(M, h, ids, cells, line, top, side, mesh):
     return out
 
 
+def slant(corners):
+    """how far (degrees, seen from the front) a polygon's texture rows run from level: a quad's A-B and D-C, a
+    triangle's (C = D) A-B"""
+    A, B, C, D = corners
+    ang = lambda u, v: abs(math.degrees(math.atan2(v[1] - u[1], v[0] - u[0])) + 90) % 180 - 90
+    rows = [(A, B)] if math.dist(C, D) < 1e-9 else [(A, B), (D, C)]
+    return max(abs(ang(u, v)) for u, v in rows if math.dist(u, v) > 1e-9) if rows else 0.0
+
+
+def eye_band(h):
+    """the heights (model units) of the level cuts through the face, over the brows and under the eyes, with
+    "eye_band": true (about ten more face polygons; else the slanting rows get square texels: build)"""
+    s = h.s
+    if 'eyes' not in s or not s.get('eye_band'): return []
+    e, b = s['eyes'], s.get('brows') or {}
+    y0, eh, rd = e.get('y', EYE_Y), e.get('h', EYE_H), e.get('round', 0.3)
+    th, gap = b.get('thick', 0.035), b.get('gap', 0.012)
+    by = b.get('y', y0 - eh / 2 - gap - th / 2 - rd * 0.5 * eh / 2) if b else y0 - eh / 2
+    return [(by - th / 2 - 0.02) * h.H, (y0 + eh * 0.75 + 0.02) * h.H]
+
+
+def hcut(polys, dirs, P, c):
+    """the polygons cut by the level plane y = c (P grows by the points on it, one per edge cut, shared by the
+    polygons either side)"""
+    made, out, outd = {}, [], []
+    eps = 1e-9
+    for q, n in zip(polys, dirs):
+        ys = [P[j][1] for j in q]
+        if min(ys) >= c - eps or max(ys) <= c + eps: out.append(q); outd.append(n); continue
+        up, down = [], []
+        for a, b in zip(q, q[1:] + q[:1]):
+            ya, yb = P[a][1], P[b][1]
+            if ya <= c + eps: up.append(a)
+            if ya >= c - eps: down.append(a)
+            if (ya - c) * (yb - c) < -eps * eps and abs(ya - c) > eps and abs(yb - c) > eps:
+                k = frozenset((a, b))
+                if k not in made:
+                    t = (c - ya) / (yb - ya)
+                    P.append(tuple(P[a][i] + (P[b][i] - P[a][i]) * t for i in range(3))); made[k] = len(P) - 1
+                up.append(made[k]); down.append(made[k])
+        for r in (up, down):
+            r = list(dict.fromkeys(r))
+            if len(r) >= 3: out.append(r); outd.append(n)
+    return out, outd
+
+
 def newell(pts):
     """a polygon's normal times twice its area (Newell's method)"""
     n = [0.0, 0.0, 0.0]
@@ -1114,15 +1216,29 @@ def tidy(M):
 
 
 def tex_corners(M, q):
-    """the polygon's corners turned (its winding kept) so its texture's rows run across the face: a quad's A-B the
-    most level edge; a triangle's (A = D) B-C the most upright, A across from it (sample: texels across from A)"""
+    """the polygon's corners turned (its winding kept) so its texture's rows run across the face, as the eyes, brows
+    and mouth are drawn: a quad's A-B the most level edge; a triangle's most level edge as A-B and its apex doubled
+    as C and D, so each row runs parallel to that edge (with A = D, the disc's way, the rows fan out from A and a
+    level lid or brow crosses them in steps; A = B would do as well but leaves the first three corners, which
+    some readers take the polygon's facing from, in a line)"""
     lev = lambda a, b: abs(M.pts[a][0] - M.pts[b][0]) - abs(M.pts[a][1] - M.pts[b][1])
-    if q[3] == q[0]:
-        t = q[:3]
-        k = max(range(3), key=lambda k: -lev(t[(k + 1) % 3], t[(k + 2) % 3]))
-        return [t[k], t[(k + 1) % 3], t[(k + 2) % 3], t[k]]
-    k = max(range(4), key=lambda k: lev(q[k], q[(k + 1) % 4]) + lev(q[(k + 3) % 4], q[(k + 2) % 4]))
+    if len(set(q)) == 3:
+        t = list(dict.fromkeys(q))
+        k = max(range(3), key=lambda k: lev(t[(k + 1) % 3], t[(k + 2) % 3]))
+        return [t[(k + 1) % 3], t[(k + 2) % 3], t[k], t[k]]
+    ks = [k for k in range(4) if bent(M, q[k:] + q[:k])] or list(range(4))
+    k = max(ks, key=lambda k: lev(q[k], q[(k + 1) % 4]) + lev(q[(k + 3) % 4], q[(k + 2) % 4]))
     return q[k:] + q[:k]
+
+
+def bent(M, q):
+    """the polygon's first three corners turn (not in a line: a quad with a point on an edge has one straight
+    corner), so that whatever takes its facing from them gets it right"""
+    a, b, c = (M.pts[i] for i in q[:3])
+    u = [b[k] - a[k] for k in range(3)]; v = [c[k] - a[k] for k in range(3)]
+    cr = math.sqrt(sum(x * x for x in (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])))
+    n = newell([M.pts[i] for i in dict.fromkeys(q)])
+    return cr >= 0.05 * math.sqrt(sum(x * x for x in n))
 
 
 def orient(M, q, inside):
@@ -1212,7 +1328,11 @@ def lock(M, h, lk, colour):
     out = lk.get('out', 0.08) * h.D / 2
     ax = (0.0, t[1], 0.0)
     r = math.dist((t[0], t[2]), (0, 0)) or 1
-    tip = (t[0] + (t[0] / r) * out, t[1], t[2] + (t[2] / r) * out)
+    # on a disc face's polygons (disc_face) its flat planes can stand out past the skull: the tip out from them
+    # (Medion's front planes hid Max's fringe at 30 to 45 degrees)
+    far = [v for v in (ray_tri(ax, (t[0] / r, 0.0, t[2] / r), tri) for tri in getattr(h, 'face_tris', ())) if v is not None]
+    rt = max([r] + far)
+    tip = (t[0] / r * (rt + out), t[1], t[2] / r * (rt + out))
     m = tuple((a[i] + b[i]) / 2 for i in range(3))
     rm = math.dist((m[0], m[2]), (0, 0)) or 1
     rg = lk.get('ridge', 0.1) * h.D / 2
