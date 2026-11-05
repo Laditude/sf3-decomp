@@ -1055,9 +1055,12 @@ class MakePack(unittest.TestCase):
         only_head = {t for _, _, t, _ in H.parts[hp][1]} - {t for i, (_, ps) in enumerate(H.parts) if i != hp
                                                              for _, _, t, _ in ps}
         self.assertEqual(len(N.textures), len(H.textures) - len(only_head) + len(textures))
-        anchor = makepack.chin_anchor(H.parts[hp][0])                        # its chin on the host's chin
+        anchor = makepack.chin_anchor(*H.parts[hp])                          # its chin on the host's chin
         self.assertAlmostEqual(min(math.dist(p, anchor) for p in N.parts[hp][0]), 0.0, places=3)
         self.assertAlmostEqual(anchor[1], -20.63, places=2)                   # Synbios's chin, above his neck stub
+        P2 = x8view.Model(makepack.sub_models(d, t, 0, 2)[0])               # promoted: his hair swept to one side
+        a2 = makepack.chin_anchor(*P2.parts[makepack.head_part(P2)])
+        self.assertAlmostEqual(a2[0], 0.0, places=2)                          # on his face's middle, not his hair's
         for i, part in enumerate(H.parts):
             if i != hp: self.assertEqual(N.parts[i][0], part[0])
         self.assertEqual(N.anims, H.anims)
@@ -1215,6 +1218,45 @@ class MakePack(unittest.TestCase):
             q = [f[0] for f in m.faces if f[5] == 0xC1][0]
             return max(m.pts[i][1] for i in q if m.pts[i][1] < max(m.pts[j][1] for j in q))   # the fold's height
         self.assertGreater(fold(0.5), fold(0.2))
+
+    def test_new_head_crest_fringe_paint(self):
+        """"crest": a mohawk whose feet lie on the scalp's own polygons (it grows out of the head; a tube over it stood
+        off in an arch), its edge out from them; a curtain across the front "near" (0xC1), lifted off the shell, its
+        edges' "lengths" (a fringe joined to the hair, swept one side); a fin with "paint" textured with its drawing"""
+        import headmodel, headgear, math
+        bald = {"hair": "#d4502c", "hairline": {"front": 0, "temple": 0, "side": 0, "back": 0}}
+        base, _, _ = headmodel.build(bald)
+        M, _, _ = headmodel.build(dict(bald, crest={"segments": 8}))
+        hc = headgear.colour('#d4502c')
+        crest = [f for f in M.faces if f[1] == hc]
+        self.assertGreaterEqual(len(crest), 16)
+        h = headmodel.Head(bald); mid = (0.0, 0.5 * h.H, 0.0)
+        head = [tuple(base.pts[i] for i in t) for f in base.faces
+                for t in ((f[0][0], f[0][1], f[0][2]), (f[0][0], f[0][2], f[0][3])) if len(set(t)) == 3]
+        feet = 0
+        for i in {i for f in crest for i in f[0]}:
+            p = M.pts[i]; d = [p[k] - mid[k] for k in range(3)]; L = math.sqrt(sum(v * v for v in d))
+            r = max([v for v in (headmodel.ray_tri(mid, [v / L for v in d], t) for t in head) if v is not None] or [0])
+            if abs(L / r - 0.99) < 0.012: feet += 1                  # on the scalp
+            else: self.assertGreater(L / r, 1.0, p)                  # or out from it
+        self.assertGreaterEqual(feet, 16)
+        spec = {"hair": "#5e3820", "hairline": {"front": 2, "temple": 2, "side": 4, "back": 7}}
+        cu = {"from": -60, "to": 60, "y": 0.18, "length": 0.3, "segments": 4, "jag": 0.0, "lift": 0.05, "near": True,
+              "lengths": [1.0, 0.8, 0.6, 0.4, 0.2], "flare": 1.1}
+        F, _, _ = headmodel.build(dict(spec, curtain=[cu]))
+        fr = [f for f in F.faces if f[5] == 0xC1 and f[2]]
+        self.assertEqual(len(fr), 4)
+        lows = sorted((max(F.pts[i][1] for i in f[0]), sum(F.pts[i][0] for i in f[0])) for f in fr)
+        self.assertLess(lows[-1][1], 0)             # the longest on the -x side (the lengths run from -60 degrees)
+        self.assertGreater(lows[0][1], lows[-1][1])
+        P, tex, _ = headmodel.build({"gear": [{"type": "fin", "corners": [[0.2, -0.05, 0.9], [0.9, -0.3, 0.9], [1.6, -0.32, 0.9],
+                                                                            [0.9, -0.12, 0.9]], "colour": "#3aa8a0",
+                                                "paint": {"kind": "feather"}}]})
+        fin = [f for f in P.faces if f[2] and f[4] is not None]
+        self.assertEqual(len(fin), 1)
+        self.assertGreaterEqual(len(set(tex[fin[0][4]][2])), 3)        # vane, shaft and barbs
+        W = headmodel.paint_piece({"colour": "#6a6a7c", "kind": "wing"})
+        self.assertGreaterEqual(len(set(W[2])), 3)
 
     def test_new_head_odd_eyes_glasses(self):
         """"iris_right" paints the model's right eye its own colour (Odd-Eye's), the left keeping "iris"; "glasses"

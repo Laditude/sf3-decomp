@@ -379,15 +379,19 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
     return out, new_tex, hp
 
 
-def chin_anchor(pts):
+def chin_anchor(pts, polys=None):
     """a head part's chin: among its points in the lowest quarter of its height (chin, jaw, the stub of neck) those
-    in the front three tenths of their depth, the lowest of them (x the middle of the lowest quarter's). The disc's
-    head parts end about there, the body's collar or scarf bringing the neck"""
+    in the front three tenths of their depth, the lowest of them; x the middle of its textured face's (polys
+    given), else of the lowest quarter's. The disc's head parts end about there, the body's collar or scarf
+    bringing the neck. (By the lowest quarter alone, hair swept to one side drew the middle aside: Synbios P2's
+    0.35 units, and a new head on his body sat that far off his neck)"""
     ymax = max(p[1] for p in pts); h = ymax - min(p[1] for p in pts)
     low = [p for p in pts if p[1] >= ymax - 0.25 * h]
     zf, zb = min(p[2] for p in low), max(p[2] for p in low)
     chin = max((p for p in low if p[2] <= zf + 0.3 * (zb - zf)), key=lambda p: p[1])
-    return (min(p[0] for p in low) + max(p[0] for p in low)) / 2, chin[1], chin[2]
+    face = [pts[v] for vs, d, tx, c in (polys or []) if d & 0xF == 2 for v in vs]
+    xs = [p[0] for p in face] or [p[0] for p in low]
+    return (min(xs) + max(xs)) / 2, chin[1], chin[2]
 
 
 def face_shapes(disc, t, ids, spec):
@@ -428,7 +432,7 @@ def new_head(host, spec, host_part=None, drop=()):
     H = x8view.Model(host)
     hp = head_part(H, host_part)
     if not 0 <= hp < len(H.parts): raise ValueError(f'host has no part {hp} ({len(H.parts)} parts)')
-    M, tex = headmodel.placed(spec, chin_anchor(H.parts[hp][0]))
+    M, tex = headmodel.placed(spec, chin_anchor(*H.parts[hp]))
     head_data = headgear.encode(M, 0)
     textures = [(w, h, px, (w // 8) << 8 | h) for w, h, px in tex]
     out, new_tex = put_head(host, hp, drop, len(M.pts), len(M.faces), head_data, textures)

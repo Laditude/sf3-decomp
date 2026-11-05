@@ -542,6 +542,44 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     first, front to back, was edge-on, and the mirrored one, its corners reversed by the mirroring, faced back and
     showed nearly black); the locks before her ears to her chest (1.7 of the height), a curtain behind to just below
     the shoulders; 110 polygons.
+- **The owner's second notes** (5 Nov; the user: Max's front neck looks missing; the fringes of Max, Deanna and
+  Odd-Eye clip the headband (Deanna's may sweep over his eye), Max's a smaller, messier, thicker Deanna's,
+  Odd-Eye's looks detached, all need thicker hair and a more joined fringe; Minto's pin looks more like a feather in
+  her art; Sig's mohawk is an arch joining front and back, it should grow out of his head; Hawel more lines; Dawn's
+  wings angled as her ears, with drawn detail as Minto's feather).
+  - Max's neck: on Synbios P2 the body keeps Synbios's neck piece (9 polygons: four skin, five near black,
+    16,16,24), his choker; with the head tilted back in the combat camera it showed between the chin and the
+    collar as a hole. A stage rule turns that black olive (Max's neck wrap), at neck height only.
+  - The fringes. Each now a short curtain across the front from 0.18 of the height, lifted 3 to 5 percent off the
+    shell, flared 1.12 to 1.14, jagged, sorted by its nearest corner, its edges' lengths longer on the side it
+    sweeps to (Max's 0.22 of the height at his left to 0.09 at his right, Deanna's 0.36 over his left eye to 0.11,
+    Odd-Eye's 0.3 across both eyes), and three or four broad clumps over it with their roots lifted 4 to 6 percent
+    (over the band); the hair round the head fuller (volume 1.27 to 1.3). *Technique:* the curtain's "lift",
+    "near" and "lengths", the lock's "root_out". Promoted on Synbios P2 (its budget) Max's and Deanna's fringes are
+    the curtain alone in four or five segments.
+  - Minto's pin a teal feather: a kite from the bun out to a point, drawn: a light shaft from the root to the tip,
+    darker barbs slanting back, a dark tip. *Technique:* a fin's "paint" ("feather" or "wing"; headmodel.paint_piece)
+    gives it a texture of its own (32 x 16 texels), double-sided.
+  - Sig's mohawk a crest: its feet on the head's own polygons either side of the middle at eight places from the
+    brow over the crown to the nape, its edge out from them, every other one lower and swept back, two faces a
+    segment. *Technique:* "crest". The feet on the face's polygons too: a bald brow is face.
+  - Hawel: ten lines across 0.85 of the half-width, in coarser steps (three up the front, four down the back:
+    "steps") so his head fits Syntesis's budget (137 polygons).
+  - Dawn's wings out from the circlet as her ears go (out, a little up, back), three drawn feathers each.
+- **The owner's third notes** (5 Nov; the user: Deanna looks great; Max's and Odd-Eye's hair could be puffier;
+  Dawn's long bangs clip through her cheeks facing forward, her wings at the right angle but more level; Minto,
+  Hawel and Deanna finished). Max's volume 1.35, Odd-Eye's 1.37. Dawn's locks before her ears rooted at 60 to 94
+  degrees and hanging to 74 (they were at 44 to 80, hanging to 60, through the cheeks of her broad face), bowed out
+  ("ridge" 0.26, "swell" 0.4, "out" 0.3); her wings' tips at 0.14 of the box's height, the root 0.24 to 0.34 (they
+  rose to 0.02). Finished by the owner: Deanna, Minto, Hawel.
+- **The owner's fourth notes** (5 Nov; the user: Max and Odd-Eye don't need the one point of hair up out of the
+  middle; there still looks to be a gap between Max's head and chest; his promoted head offset from his body).
+  The crown tufts gone. Max's neck stub 0.4 of the width and 0.8 units down (0.32, 0.3). The offset:
+  makepack.chin_anchor put a new head across at the middle of the host head's lowest quarter, which on Synbios P2
+  (his hair swept to one side, his head part -3.74 to 2.2 across) is 0.35 units aside: Max's and Deanna's promoted
+  heads, and Ian's and Nick's, sat that far off their necks, Odd-Eye's 0.17 on Julian P2. *Technique:* the anchor
+  across at the middle of the host's textured face (0.0 on every host with one); the lowest quarter's only for a
+  host without (a beast's). Every new head's pack rebuilt.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
@@ -575,6 +613,9 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
   neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
   (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
+  With the owner's fourth notes (5 Nov): Max, Odd-Eye and Deanna, their packs rebuilt with the head centred on the host's face, ran both scenes again (26/17, 34/10, 35/10); the other new heads' packs rebuilt for the same change of place, not run again.
+  With the owner's third notes (5 Nov): Max, Odd-Eye, Sig and Dawn ran both scenes again (26/17, 34/10, 35/17, 33/17).
+  With the owner's second notes (5 Nov): all seven ran both scenes again (frames scene 1 / scene 2: 26/17, 35/10, 34/10, 34/17, 25/17, 35/17, 33/17).
   With the owner's notes on seven heads (5 Nov): Max, Deanna, Odd-Eye, Hawel, Minto, Sig and Dawn all ran both scenes again (frames scene 1 / scene 2: 26/17, 35/10, 34/10, 34/17, 25/17, 35/17, 33/17; Hawel's on his pack rebuilt with the lines left out past the hairline). The camera came in on Max (promoted): his fringe reads as a mass over his forehead and headband (Work/review_max_fringe_ingame.png).
   Odd-Eye, Hawel, Minto, Sig and Dawn (5 Nov) all ran both scenes (frames scene 1 / scene 2: 34/10, 34/17, 25/14, 35/17, 33/17), on their promoted bodies in the test slot; Hawel's promoted violet top was turned near black after the run (colours only). The camera came in on Minto: her bun, pin and eyes read at the game's size (Work/review_minto_ingame.png).
   Deanna, Ruburan and Kojirou (5 Nov) all ran both scenes (frames scene 1 / scene 2: 35/10, 35/17, 34/15), Ruburan on Hagane's rig and Kojirou on Jubei's in Julian's slot. The camera came in on Ruburan: his ears, rings, eyes and grin read at the game's size (Work/review_ruburan_ingame.png).
