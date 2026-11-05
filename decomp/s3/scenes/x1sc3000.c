@@ -1,6 +1,7 @@
 /* X1SC3000.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605E06C sc_sc3000_0605E06C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -15,13 +16,6 @@ void f_0605E1B8(void);
 void f_0605E338(void);
 void f_0605E440(void);
 
-ORIG(0x0605E06C) undefined4 f_0605E06C(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_0605FDC4(0x98c);
-  return uVar1;
-}
 
 ORIG(0x0605E09C) undefined4 f_0605E09C(void)
 {

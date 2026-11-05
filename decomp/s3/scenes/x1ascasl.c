@@ -93,20 +93,11 @@ ORIG(0x0605E380) s32 cas_door_213(void)
 /* notes read: 0x9BA-0x9C9 */
 ORIG(0x0605E3DC) s32 cas_read_9ba(void) { CAS_READ(0x9BA); }
 ORIG(0x0605E408) s32 cas_read_9bb(void) { CAS_READ(0x9BB); }
-ORIG(0x0605E434) s32 cas_read_9bc(void) { CAS_READ(0x9BC); }
 ORIG(0x0605E460) s32 cas_read_9bd(void) { CAS_READ(0x9BD); }
 ORIG(0x0605E48C) s32 cas_read_9be(void) { CAS_READ(0x9BE); }
 ORIG(0x0605E4B8) s32 cas_read_9bf(void) { CAS_READ(0x9BF); }
 ORIG(0x0605E4E4) s32 cas_read_9c0(void) { CAS_READ(0x9C0); }
-ORIG(0x0605E510) s32 cas_read_9c1(void) { CAS_READ(0x9C1); }
-ORIG(0x0605E53C) s32 cas_read_9c2(void) { CAS_READ(0x9C2); }
-ORIG(0x0605E568) s32 cas_read_9c3(void) { CAS_READ(0x9C3); }
-ORIG(0x0605E594) s32 cas_read_9c4(void) { CAS_READ(0x9C4); }
 ORIG(0x0605E5C0) s32 cas_read_9c5(void) { CAS_READ(0x9C5); }
-ORIG(0x0605E5EC) s32 cas_read_9c6(void) { CAS_READ(0x9C6); }
-ORIG(0x0605E618) s32 cas_read_9c7(void) { CAS_READ(0x9C7); }
-ORIG(0x0605E644) s32 cas_read_9c8(void) { CAS_READ(0x9C8); }
-ORIG(0x0605E670) s32 cas_read_9c9(void) { CAS_READ(0x9C9); }
 
 /* actor 69: 0x9A3 and a question; no: 0x9A7; yes: another line and question (no: 0x9A6, yes: the next line) */
 ORIG(0x0605E69C) s32 cas_talk69(void)

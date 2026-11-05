@@ -1,6 +1,7 @@
 /* X1LEMON.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605EF04 sc_lemon_0605EF04   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -420,15 +421,6 @@ ORIG(0x0605E1C8) void f_0605E1C8(void)
   return;
 }
 
-ORIG(0x0605EF04) undefined4 f_0605EF04(void)
-{
-  undefined4 uVar1;
-  
-  (*(code *)((u32)0x0605EF2C))();
-  (*(code *)((u32)0x060603C8))();
-  uVar1 = (*(code *)((u32)0x06060FEC))();
-  return uVar1;
-}
 
 ORIG(0x0605EF2C) void f_0605EF2C(void)
 {

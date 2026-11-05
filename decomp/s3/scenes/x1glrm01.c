@@ -1,6 +1,7 @@
 /* X1GLRM01.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605EED0 sc_glrm01_0605EED0   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -408,11 +409,6 @@ ORIG(0x0605EDD4) void f_0605EDD4(void)
   return;
 }
 
-ORIG(0x0605EED0) undefined4 f_0605EED0(void)
-{
-  f_0605F27C((int)(char)*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12));
-  return 0;
-}
 
 ORIG(0x0605EEF0) void f_0605EEF0(undefined1 param_1)
 {

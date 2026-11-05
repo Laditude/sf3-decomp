@@ -1,6 +1,9 @@
 /* X1HNKO00.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_06060C48 sc_hnko00_06060C48   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06060D00 sc_hnko00_06060D00   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06060D94 sc_hnko00_06060D94   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -46,133 +49,8 @@ ORIG(0x0605E120) undefined4 f_0605E120(void)
   return 0;
 }
 
-ORIG(0x06060C48) int f_06060C48(void)
-{
-  uint uVar1;
-  uint uVar2;
-  ushort uVar3;
-  int iVar4;
-  int iVar5;
-  uint uVar6;
-  
-  iVar5 = 0;
-  do {
-    uVar1 = iVar5 - 0x48;
-    uVar3 = 0;
-    if (-1 < (int)uVar1) {
-      if (((int)uVar1 < 0x32) && ((uVar1 & 4) == 0)) {
-        uVar1 = iVar5 - 0x50;
-      }
-      uVar6 = ((int)(((uVar1 & 0x80000000) != 0) + uVar1) >> 1) - 8;
-      if (0x1f < (int)uVar6) {
-        uVar6 = 0x1f;
-      }
-      if ((int)uVar6 < 0) {
-        uVar6 = 0;
-      }
-      uVar2 = uVar1;
-      if ((int)uVar1 < 0) {
-        uVar2 = uVar1 + 3;
-      }
-      iVar4 = ((int)uVar2 >> 2) + -8;
-      if (0x1f < iVar4) {
-        iVar4 = 0x1f;
-      }
-      if (iVar4 < 0) {
-        iVar4 = 0;
-      }
-      uVar2 = uVar1;
-      if ((int)uVar1 < 0) {
-        uVar2 = uVar1 + 3;
-      }
-      uVar1 = (((int)uVar2 >> 2) + (uVar1 & 1)) - 8;
-      if (0x1f < (int)uVar1) {
-        uVar1 = 0x1f;
-      }
-      if ((int)uVar1 < 0) {
-        uVar1 = 0;
-      }
-      uVar3 = (ushort)((uVar6 & 0x1f) << 10) | (ushort)((uVar1 & 0x1f) << 5) | (ushort)iVar4 & 0x1f
-              | 0x8000;
-    }
-    *(ushort *)(iVar5 * 2 + 0x6062004) = uVar3;
-    iVar5 = iVar5 + 1;
-  } while (iVar5 < 0x80);
-  return iVar5;
-}
 
-ORIG(0x06060D00) void f_06060D00(undefined4 param_1,uint param_2)
-{
-  undefined2 *puVar1;
-  word *pwVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  
-  if (param_2 == 0) {
-    iVar4 = 0;
-    iVar3 = 0;
-    do {
-      iVar5 = 0;
-      pwVar2 = (word *)(iVar4 * 4 + 0x6062204);
-      puVar1 = (undefined2 *)(iVar4 * 4 + 0x6062104);
-      do {
-        *puVar1 = 0;
-        puVar1[1] = 0;
-        *pwVar2 = 0xff;
-        pwVar2[1] = 0x400;
-        iVar5 = iVar5 + 1;
-        pwVar2 = pwVar2 + 2;
-        puVar1 = puVar1 + 2;
-        iVar4 = iVar4 + 1;
-      } while (iVar5 < 8);
-      iVar3 = iVar3 + 1;
-    } while (iVar3 < 8);
-  }
-  else {
-    iVar3 = s1st_rand16();
-    *(ushort *)(((param_2 & 7) + 0x38) * 4 + 0x6062106) = (ushort)iVar3 & 0xff;
-  }
-  return;
-}
 
-ORIG(0x06060D94) void f_06060D94(void)
-{
-  int iVar1;
-  int iVar2;
-  
-  s1st_dsp_job_new(0x11,0x6061f18,0x6060d00,3);
-  (*(volatile u32 *)0x06061F70) = s1st_tex_addr(0xf0);
-  s1st_dsp_job_chain(0x22,0x6061f40,0);
-  (*(volatile u32 *)0x06062308) = (*(volatile u32 *)0x06061F70);
-  (*(volatile u32 *)0x06062304) = s1st_tex_addr(0xef);
-  (*(volatile u32 *)0x0606230C) = s1st_tex_addr(4);
-  (*(volatile u32 *)0x06062310) = 0x100;
-  (*(volatile u32 *)0x06062314) = 3;
-  (*(volatile u32 *)0x06062318) = 0;
-  (*(volatile u32 *)0x06062320) = (*(volatile u32 *)0x06061F70);
-  (*(volatile u32 *)0x0606231C) = s1st_tex_addr(0xfd);
-  (*(volatile u32 *)0x06062324) = s1st_tex_addr(0xe);
-  (*(volatile u32 *)0x06062324) = (*(volatile u32 *)0x06062324) + 0x600;
-  (*(volatile u32 *)0x06062328) = 0x100;
-  (*(volatile u32 *)0x0606232C) = 3;
-  (*(volatile u32 *)0x06062330) = 0;
-  (*(volatile u32 *)0x06062338) = (*(volatile u32 *)0x06061F70);
-  (*(volatile u32 *)0x06062334) = s1st_tex_addr(0xfe);
-  (*(volatile u32 *)0x0606233C) = s1st_tex_addr(0x82);
-  (*(volatile u32 *)0x06062340) = 0x100;
-  (*(volatile u32 *)0x06062344) = 3;
-  (*(volatile u32 *)0x06062348) = 0;
-  iVar2 = 0;
-  iVar1 = 0;
-  do {
-    s1st_dsp_job_chain(0x33,iVar1 + 0x6062304,0);
-    iVar2 = iVar2 + 1;
-    iVar1 = iVar1 + 0x18;
-  } while (iVar2 < 3);
-  f_06060C48();
-  return;
-}
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"

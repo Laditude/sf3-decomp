@@ -141,16 +141,6 @@ ORIG(0x0605E43C) s32 brk3_slot5(void)
     return 0;
 }
 
-/* 1 when one of flags 0x423-0x427 is set */
-ORIG(0x0605E530) s32 brk3_any_flag_423(void)
-{
-    s32 f;
-
-    for (f = 0x423; f <= 0x427; f = (s16)(f + 1))
-        if (x002_flag_test(f) == 1)
-            return 1;
-    return 0;
-}
 
 /* the meeting: the force's leader walks to actors 79 and 80 (31 and 80 come along); they talk (messages from 0x96F),
  * item 121 handed over (to the depot when nobody can carry it: 0x97C), then 31 and 80 walk to the leader and all three

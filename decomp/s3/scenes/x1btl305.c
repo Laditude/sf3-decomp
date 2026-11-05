@@ -830,22 +830,6 @@ ORIG(0x0605FFCC) void b305_force_returns(void)
     }
 }
 
-/* the light's 32 Gouraud colours put back from the map's table, applied for a frame (flag 0x111) */
-ORIG(0x06060170) void b305_light_back(void)
-{
-    u16 *light = (u16 *)x006_light_rec();
-    s32 k;
-    u16 c;
-
-    for (k = 0; k <= 31; k++, light++) {
-        c = GREY_TABLE[k];
-        light[0x26 / 2] = c;
-        x006_gouraud_entry((s16)k, c);
-    }
-    x002_flag_set(0x111);
-    x022_wait(1);
-    x002_flag_clear(0x111);
-}
 
 /* stub 19 (AI override): monster 0x83 gets AI mode 1 once flag 0xF11 is set; never handles the turn */
 ORIG(0x0606117C) s32 b305_ai_hook(s16 unit)

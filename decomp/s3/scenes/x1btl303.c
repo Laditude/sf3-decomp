@@ -643,26 +643,3 @@ ORIG(0x06061A84) s32 btl303_gate_units(s32 unit, s32 g, s16 *out, u8 *map, s32 o
     return count;
 }
 
-/* the gate number in flags 0x24A-0x24D: read (get 1), else written from v (0) */
-ORIG(0x06062190) s32 btl303_gate_flags(s32 get, s32 v)
-{
-    s32 g = 0;
-
-    v = (s16)v;
-    if ((s16)get == 1) {
-        if (x002_flag_test(0x24A))
-            g = 1;
-        if (x002_flag_test(0x24B))
-            g |= 2;
-        if (x002_flag_test(0x24C))
-            g |= 4;
-        if (x002_flag_test(0x24D))
-            g |= 8;
-        return g;
-    }
-    (v & 1 ? x002_flag_set : x002_flag_clear)(0x24A);
-    (v & 2 ? x002_flag_set : x002_flag_clear)(0x24B);
-    (v & 4 ? x002_flag_set : x002_flag_clear)(0x24C);
-    (v & 8 ? x002_flag_set : x002_flag_clear)(0x24D);
-    return 0;
-}

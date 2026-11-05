@@ -240,14 +240,6 @@ ORIG(0x0605E7C4) void s316_monster_text(void)
     x002_cutscene_end();
 }
 
-/* message 0x9BD */
-ORIG(0x0605E8D8) void s316_line_9bd(void)
-{
-    x002_cutscene_begin();
-    S316_MSG = 0x9BD;
-    x022_say(S316_NARRATOR, S316_PFLAGS);
-    x002_cutscene_end();
-}
 
 /* the two allies come: without the key item a line (0x9BE; none for 120); with it, once (flag 0xC62), the camera
  * turns, they are placed and walk up to the gate, speak (0x9B9 naming the unit, or 0x9C1; then 0x9BA), the gate

@@ -1,6 +1,11 @@
 /* X1DREAM.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605E0BC sc_dream_0605E0BC   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E138 sc_dream_0605E138   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E2B8 sc_dream_0605E2B8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E3D8 sc_dream_0605E3D8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E424 sc_dream_0605E424   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -27,105 +32,9 @@ void f_0605E5D0(void);
 void f_060603D4(void);
 int f_06061AF4(byte *param_1,byte *param_2);
 
-ORIG(0x0605E0BC) void f_0605E0BC(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6)
-{
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar4 = 0;
-  if (0 < param_6) {
-    do {
-      iVar3 = 0;
-      if (0 < param_5) {
-        do {
-          iVar1 = param_3 + iVar3;
-          iVar2 = param_1 + iVar3;
-          iVar3 = iVar3 + 1;
-          *(undefined2 *)((param_4 + iVar4) * 0x80 + iVar1 * 2 + 0x25e5c000U) =
-               *(undefined2 *)(iVar2 * 2 + 0x25e5c000U + (param_2 + iVar4) * 0x80);
-        } while (iVar3 < param_5);
-      }
-      iVar4 = iVar4 + 1;
-    } while (iVar4 < param_6);
-  }
-  return;
-}
 
-ORIG(0x0605E2B8) void f_0605E2B8(void)
-{
-  u32 pipe_frame[15];   /* the stack locals at Ghidra's offsets */
-  int iVar1;
-  short sVar2;
-  short *psVar3;
-  int iVar4;
-  word wVar5;
-  
-  (*(undefined4 *)((u8 *)pipe_frame + 0x0)) = 0;
-  (*(undefined4 *)((u8 *)pipe_frame + 0x4)) = 0;
-  (*(undefined4 *)((u8 *)pipe_frame + 0x8)) = 0;
-  (*(dword *)((u8 *)pipe_frame + 0xC)) = 0x10000;
-  iVar4 = 0;
-  wVar5 = 0x88;
-  do {
-    psVar3 = (short *)(iVar4 * 2 + 0x6063a70);
-    sVar2 = (*psVar3 - 0xa3U) - wVar5;
-    *psVar3 = sVar2;
-    if (((int)sVar2 + 0x4000U & 0x8000) == 0) {
-      (*(volatile u16 *)0x06061D70) = 0x4000;
-    }
-    else {
-      (*(volatile u16 *)0x06061D70) = 0x6000;
-    }
-    s1st_15676();
-    s1st_slTranslate(0xfff70000,0xffd60000,0x3000000);
-    iVar1 = iVar4 * 2;
-    s1st_09B54((int)*(short *)(iVar1 + 0x6063a78));
-    s1st_09A64((int)*(short *)(iVar1 + 0x6063a68));
-    s1st_09ADC((int)*(short *)(iVar1 + 0x6063a70));
-    s1st_slTranslate(0,0,*(int *)(iVar4 * 4 + 0x6063a84));
-    (*(volatile u16 *)0x06061D6C) = (undefined2)*(undefined4 *)(iVar4 * 4 + 0x6063a5c);
-    FUN_06009906(&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),0x6061d6c,0);
-    iVar4 = iVar4 + 1;
-    s1st_15650();
-    wVar5 = wVar5 + 0x88;
-  } while (iVar4 < 3);
-  return;
-}
 
-ORIG(0x0605E3D8) void f_0605E3D8(void)
-{
-  if (((*(volatile u8 *)0x06023A1E) == '\0') && ((*(volatile u16 *)0x060214BA) == 0x150)) {
-    (*(volatile u8 *)0x06023A1E) = '\x01';
-    (*(volatile u8 *)0x06023AC2) = 1;
-    s1st_09D0C(3,6);
-    s1st_sound_cmd(0x246);
-  }
-  return;
-}
 
-ORIG(0x0605E424) void f_0605E424(void)
-{
-  int iVar1;
-  
-  (*(volatile u32 *)0x06061D78) = (*(volatile u32 *)0x06061D78) + -1;
-  if ((*(volatile u32 *)0x06061D78) < 1) {
-    iVar1 = s1st_rand_n(2);
-    if (iVar1 < 1) {
-      x022_actor_set_anim(0x3f,3);
-      iVar1 = 3;
-    }
-    else {
-      x022_actor_set_anim(0x3f,5);
-      iVar1 = 5;
-    }
-    x022_actor_set_anim(0x40,iVar1);
-    iVar1 = s1st_rand_n(0x96);
-    (*(volatile u32 *)0x06061D78) = iVar1 + 0x96;
-  }
-  return;
-}
 
 ORIG(0x0605E480) undefined4 f_0605E480(void)
 {
@@ -782,66 +691,4 @@ ORIG(0x06061AF4) int f_06061AF4(byte *param_1,byte *param_2)
 #include "ghidra.h"
 void f_0605E138(void);
 
-ORIG(0x0605E138) void f_0605E138(void)
-{
-  int iVar1;
-  uint uVar2;
-  uint uVar3;
-  
-  x002_flag_set(0x108);
-  x002_flag_set(0x10c);
-  x002_flag_clear(0x10d);
-  uVar2 = (*(volatile u32 *)0x06061D28) + 1;
-  uVar3 = uVar2;
-  if ((int)uVar2 < 0) {
-    uVar3 = (*(volatile u32 *)0x06061D28) + 4;
-  }
-  uVar3 = uVar3 >> 1 & 0x1e;
-  (*(volatile u32 *)0x06061D28) = uVar2;
-  f_0605E0BC((int)(char)(&(*(volatile u8 *)0x06061D08))[uVar3],(int)*(char *)(uVar3 + 0x6061d09),0x11,9,5,4);
-  (*(volatile u32 *)0x06061D4C) = (*(volatile u32 *)0x06061D4C) + 1;
-  uVar3 = (*(volatile u32 *)0x06061D4C) + (((*(volatile u32 *)0x06061D4C) & 0x80000000) != 0) & 0x1e;
-  f_0605E0BC((int)(char)(&(*(volatile u8 *)0x06061D2C))[uVar3],(int)*(char *)(uVar3 + 0x6061d2d),0x1f,10,3,3);
-  (*(volatile int *)0x06061D5C) = (*(volatile int *)0x06061D5C) + -1;
-  if ((*(volatile int *)0x06061D5C) < 0) {
-    iVar1 = s1st_rand_n(0x5a);
-    (*(volatile int *)0x06061D5C) = iVar1 + 0x1e;
-  }
-  (*(volatile u32 *)0x06061CFC) = 0;
-  iVar1 = 0;
-  if ((*(volatile int *)0x06061D5C) < 4) {
-    iVar1 = 2;
-  }
-  if ((*(volatile int *)0x06061D5C) < 3) {
-    iVar1 = 4;
-  }
-  if ((*(volatile int *)0x06061D5C) < 1) {
-    iVar1 = 2;
-  }
-  if ((*(volatile u32 *)0x06061D00) != 0) {
-    iVar1 = 4;
-  }
-  f_0605E0BC((int)*(char *)(iVar1 + 0x6061d50),(int)*(char *)(iVar1 + 0x6061d51),0x1a,0xc,4,2);
-  if ((*(volatile u32 *)0x06023ADC) != 0) {
-    iVar1 = 0;
-    if ((*(volatile u32 *)0x06061D04) == 0) goto LAB_0605e24a;
-    (*(volatile int *)0x06061D68) = (*(volatile int *)0x06061D68) + -1;
-    if ((*(volatile int *)0x06061D68) < 0) {
-      iVar1 = s1st_rand_n(5);
-      (*(volatile int *)0x06061D68) = iVar1 + 7;
-    }
-    iVar1 = 2;
-    if ((*(volatile int *)0x06061D68) < 9) {
-      iVar1 = 4;
-    }
-    if ((*(volatile int *)0x06061D68) < 6) {
-      iVar1 = 2;
-    }
-    if (2 < (*(volatile int *)0x06061D68)) goto LAB_0605e24a;
-  }
-  iVar1 = 0;
-LAB_0605e24a:
-  f_0605E0BC((int)(char)(&(*(volatile u8 *)0x06061D60))[iVar1],(int)*(char *)(iVar1 + 0x6061d61),0x19,0xe,5,5);
-  return;
-}
 

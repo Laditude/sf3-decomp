@@ -758,22 +758,6 @@ ORIG(0x0605FA8C) void btl310_mark_tex(void)
         ((u16 *)MARK_SLOT)[k] = MARK_COLS[k];
 }
 
-/* a unit's sprite marked (draw mode 0x42C, the mark texture at slot / 8) or not (0x428, none) */
-ORIG(0x0605FB0C) void btl310_unit_mark(s32 unit, s32 on, s32 slot)
-{
-    u8 *o = x007_unit_obj(unit), *s;
-
-    if (!o || o[92] != 1)
-        return;
-    s = (u8 *)MEM32(o + 88);
-    if (on) {
-        MEM16(s + 4) = 0x42C;
-        MEM16(s + 28) = slot / 8;
-    } else {
-        MEM16(s + 4) = 0x428;
-        MEM16(s + 28) = 0xFFFF;
-    }
-}
 
 /* on front 3 before the gate: every unit of the turn list (not 60) standing on the switch (region 0x81) marked
  * (with on 0 the acting unit left unmarked), the others not */

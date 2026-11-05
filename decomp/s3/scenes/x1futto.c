@@ -1,6 +1,7 @@
 /* X1FUTTO.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_06061EF8 sc_futto_06061EF8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -474,68 +475,6 @@ ORIG(0x06061CBC) void f_06061CBC(void)
   return;
 }
 
-ORIG(0x06061EF8) void f_06061EF8(int *param_1,int param_2)
-{
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  uint uVar4;
-  int iVar5;
-  int a1;
-  bool bVar6;
-  
-  a1 = param_1[8];
-  iVar3 = param_1[9];
-  if (param_2 == 0) {
-    iVar2 = 0;
-    bVar6 = a1 * iVar3 < 1;
-    if (!bVar6) {
-      do {
-        iVar1 = iVar2 * 4;
-        iVar2 = iVar2 + 1;
-        *(undefined2 *)(*param_1 + iVar1) = 0;
-        *(undefined2 *)(iVar1 + *param_1 + 2) = 0;
-      } while (iVar2 < a1 * iVar3);
-      bVar6 = a1 * iVar3 < 1;
-    }
-    if (!bVar6) {
-      iVar2 = 0;
-      do {
-        iVar1 = iVar2 * 4;
-        *(word *)(iVar1 + param_1[5]) = 0xf5;
-        *(word *)(param_1[5] + iVar1 + 2) = 0x300;
-        if (iVar2 < a1 * 2) {
-          *(undefined2 *)(param_1[5] + iVar1 + 2) = 0x28;
-          *(word *)(iVar1 + param_1[5]) = 0xfe;
-        }
-        if (a1 * (iVar3 + -1) <= iVar2) {
-          *(undefined2 *)(param_1[5] + iVar1 + 2) = 10;
-          *(undefined2 *)(iVar1 + param_1[5]) = 0x28;
-        }
-        iVar2 = iVar2 + 1;
-      } while (iVar2 < a1 * iVar3);
-    }
-  }
-  else {
-    iVar3 = 0;
-    do {
-      iVar2 = s1st___sdivsi3(param_2 * 2,a1);
-      uVar4 = (param_2 * 2 - iVar2 * a1) + a1;
-      iVar2 = s1st_rand16();
-      iVar5 = uVar4 * 4;
-      *(ushort *)(iVar5 + *param_1 + 2) = ((ushort)iVar2 & 0x1f) * 0x80 - 0x7c0;
-      iVar2 = s1st_rand16();
-      iVar1 = (uVar4 ^ 1) * 4;
-      *(ushort *)(iVar1 + *param_1 + 2) = ((ushort)iVar2 & 0x1f) * 0x80 - 0x7c0;
-      iVar2 = s1st_rand16();
-      *(ushort *)(*param_1 + iVar5) = ((ushort)iVar2 & 0xf) * 0x40 + 0x1080;
-      iVar2 = s1st_rand16();
-      iVar3 = iVar3 + 1;
-      *(ushort *)(*param_1 + iVar1) = ((ushort)iVar2 & 0xf) * 0x40 + 0x1080;
-    } while (iVar3 < 1);
-  }
-  return;
-}
 
 ORIG(0x060621E0) void f_060621E0(undefined4 param_1,int param_2)
 {

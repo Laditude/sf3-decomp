@@ -1,6 +1,8 @@
 /* X1BUBBLE.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605E494 sc_bubble_0605E494   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E51C sc_bubble_0605E51C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -166,25 +168,7 @@ ORIG(0x0605E42C) void f_0605E42C(void)
   return;
 }
 
-ORIG(0x0605E494) void f_0605E494(void)
-{
-  x002_flag_set(0x138);
-  x002_flag_set(0x137);
-  x002_cutscene_begin();
-  f_06062558(0x995);
-  x002_cutscene_end();
-  return;
-}
 
-ORIG(0x0605E51C) void f_0605E51C(void)
-{
-  x002_flag_set(0x138);
-  x002_flag_set(0x137);
-  x002_cutscene_begin();
-  f_060621B4(1,0xffffffff);
-  x002_cutscene_end();
-  return;
-}
 
 ORIG(0x0605E55C) void f_0605E55C(void)
 {

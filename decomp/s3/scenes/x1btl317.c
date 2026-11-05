@@ -1126,13 +1126,6 @@ ORIG(0x060627C0) s32 s317_monsters_left(void)
     return n;
 }
 
-/* a group's placement slots (its count, then 52-byte slots from +10) */
-ORIG(0x06062888) s32 s317_slots(s16 group)
-{
-    u32 t = S317_SLOT_TABLES;
-
-    return *(u32 *)(t + sc_unit_remap5(group) * 4 - 4);
-}
 
 /* a monster's arrival slot in a group's table: the n-th free one (-3), n its id past X012 67's base */
 ORIG(0x060628B0) s32 s317_slot_found(s16 unit, s16 group)

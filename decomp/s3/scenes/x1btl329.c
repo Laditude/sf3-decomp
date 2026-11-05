@@ -1026,11 +1026,3 @@ ORIG(0x060619EC) s32 cross_targets(s32 unit, s16 *out, u8 *range)
     return n;
 }
 
-/* a range-map cell (64 x 64) still 0xFF marked 2 */
-ORIG(0x06061B24) void range_mark(u8 *range, s32 x, s32 y)
-{
-    u8 *p = range + (s16)y * 64 + (s16)x;
-
-    if (*p == 0xFF)
-        *p = 2;
-}

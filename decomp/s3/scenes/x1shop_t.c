@@ -1,6 +1,15 @@
 /* X1SHOP_T.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_06061390 sc_shop_t_06061390   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06061478 sc_shop_t_06061478   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0606165C sc_shop_t_0606165C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0606172C sc_shop_t_0606172C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06061768 sc_shop_t_06061768   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06061858 sc_shop_t_06061858   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06061C20 sc_shop_t_06061C20   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06061D34 sc_shop_t_06061D34   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_06061F84 sc_shop_t_06061F84   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -260,212 +269,12 @@ ORIG(0x06061040) void f_06061040(int param_1,int param_2)
   return;
 }
 
-ORIG(0x06061478) undefined4 f_06061478(int *param_1,int param_2,undefined4 param_3)
-{
-  int iVar1;
-  
-  s1st_tex_free(param_1[1]);
-  iVar1 = s1st_vdp1_slot_find_free();
-  param_1[1] = iVar1;
-  iVar1 = s1st_vdp1_slot_alloc(iVar1,param_1[5],param_1[6],2,param_2,0x40);
-  param_1[2] = iVar1;
-  *(short *)(*param_1 + 0x18) = (short)(iVar1 >> 3);
-  *(undefined4 *)(*param_1 + 0xc) = param_3;
-  return 0;
-}
 
-ORIG(0x0606165C) int f_0606165C(int param_1)
-{
-  bool bVar1;
-  int iVar2;
-  int iVar3;
-  bool bVar4;
-  
-  bVar1 = false;
-  iVar3 = 0;
-  if (*(int *)(param_1 * 4 + 0x6063500) != 0) {
-    bVar4 = true;
-    while( true ) {
-      if (bVar4) {
-        iVar2 = *(int *)(param_1 * 0x1c + 0x6063490);
-        *(int *)(iVar2 + 0xc) = *(int *)(iVar2 + 0xc) + 0x1000;
-      }
-      if (bVar1) {
-        iVar2 = *(int *)(param_1 * 0x1c + 0x6063490);
-        *(int *)(iVar2 + 0xc) = *(int *)(iVar2 + 0xc) + -0x1000;
-      }
-      iVar2 = *(int *)(*(int *)(param_1 * 0x1c + 0x6063490) + 0xc);
-      if ((int)0x14fff < iVar2) {
-        bVar1 = true;
-      }
-      if (iVar2 < (int)0xffff) {
-        bVar1 = false;
-      }
-      iVar2 = 0;
-      if (iVar3 != 0) {
-        bVar4 = param_1 == 0;
-        do {
-          if (!bVar4) {
-            *(dword *)(*(int *)(param_1 * 0x1c + 0x6063490) + 0xc) = 0x10000;
-          }
-          iVar2 = iVar2 + 1;
-          bVar4 = iVar2 == param_1;
-        } while (iVar2 < 4);
-      }
-      iVar3 = f_06061768(param_1);
-      if (iVar3 < 0) break;
-      bVar4 = !bVar1;
-      param_1 = iVar3;
-    }
-    if (iVar3 != -1) {
-      if (iVar3 != -2) {
-        return 0;
-      }
-      return param_1;
-    }
-  }
-  return -1;
-}
 
-ORIG(0x0606172C) undefined4 f_0606172C(void)
-{
-  dword dVar1;
-  int iVar2;
-  
-  iVar2 = 0;
-  s1st_wait_frames(1);
-  dVar1 = 0x6063490;
-  do {
-    s1st_tex_free(*(int *)(dVar1 + 4));
-    iVar2 = iVar2 + 1;
-    dVar1 = dVar1 + 0x1c;
-  } while (iVar2 < 4);
-  return 0;
-}
 
-ORIG(0x06061768) undefined4 f_06061768(undefined4 param_1)
-{
-  s1st_11560();
-  if ((*(ushort *)((*(volatile u32 *)0x0602A054) + 0x106) & (*(volatile u16 *)0x060214B4)) == 0) {
-    if ((*(ushort *)((*(volatile u32 *)0x0602A054) + 0x104) & (*(volatile u16 *)0x060214B4)) == 0) {
-      if ((((*(volatile u16 *)0x060214B4) & 0x1000) != 0) && (s1st_sound_cmd(0x201), (*(volatile u32 *)0x06063500) != 0)) {
-        param_1 = 0;
-      }
-      if ((((*(volatile u16 *)0x060214B4) & 0x4000) != 0) && (s1st_sound_cmd(0x201), (*(volatile u32 *)0x06063504) != 0)) {
-        param_1 = 1;
-      }
-      if ((((int)(short)(*(volatile u16 *)0x060214B4) & 0x8000U) != 0) && (s1st_sound_cmd(0x201), (*(volatile u32 *)0x06063508) != 0)
-         ) {
-        param_1 = 2;
-      }
-      if ((((*(volatile u16 *)0x060214B4) & 0x2000) != 0) && (s1st_sound_cmd(0x201), (*(volatile u32 *)0x0606350C) != 0)) {
-        param_1 = 3;
-      }
-    }
-    else {
-      s1st_sound_cmd(0x201);
-      param_1 = 0xfffffffe;
-    }
-  }
-  else {
-    s1st_sound_cmd(0x201);
-    param_1 = 0xffffffff;
-  }
-  return param_1;
-}
 
-ORIG(0x06061858) void f_06061858(int param_1,uint param_2)
-{
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  undefined1 *puVar4;
-  undefined1 *puVar5;
-  int iVar6;
-  
-  iVar6 = 0;
-  if ((param_2 >> 0xe & 1) != 0) {
-    s1st_decompress((*(volatile u32 *)0x06068024),0x60631d0);
-    puVar4 = (undefined1 *)(param_1 + 400);
-    iVar3 = 0;
-    do {
-      iVar2 = 0;
-      do {
-        puVar5 = puVar4;
-        iVar1 = iVar3 + iVar2;
-        iVar2 = iVar2 + 1;
-        *puVar5 = *(undefined1 *)(iVar1 + 0x6063210);
-        puVar4 = puVar5 + 1;
-      } while (iVar2 < 8);
-      puVar4 = puVar5 + 0x11;
-      iVar6 = iVar6 + 1;
-      iVar3 = iVar3 + 8;
-    } while (iVar6 < 8);
-  }
-  return;
-}
 
-ORIG(0x06061C20) undefined4 f_06061C20(void)
-{
-  s1st_11560();
-  if (((*(volatile u16 *)0x060214B4) & 0x4000) != 0) {
-    s1st_sound_cmd(0x201);
-    if ((*(volatile u8 *)0x06062D90) == '\x01') {
-      x003_window_clear((*(volatile u32 *)0x06063520));
-      x003_text_style_reset();
-      x003_print_msg(0x77,(*(volatile u32 *)0x06063520),8,0);
-    }
-    if ((*(volatile u8 *)0x06062D90) < '\x01') {
-      return 0;
-    }
-    (*(volatile u8 *)0x06062D90) = (*(volatile u8 *)0x06062D90) + -1;
-    return 0;
-  }
-  if (((int)(short)(*(volatile u16 *)0x060214B4) & 0x8000U) == 0) {
-    if ((*(ushort *)((*(volatile u32 *)0x0602A054) + 0x104) & (*(volatile u16 *)0x060214B0)) != 0) {
-      s1st_sound_cmd(0x201);
-      return 0xffffffff;
-    }
-    if ((*(ushort *)((*(volatile u32 *)0x0602A054) + 0x106) & (*(volatile u16 *)0x060214B0)) != 0) {
-      s1st_sound_cmd(0x201);
-      return 0xfffffffe;
-    }
-  }
-  else {
-    s1st_sound_cmd(0x201);
-    if ((*(volatile u8 *)0x06062D90) == '\0') {
-      x003_window_clear((*(volatile u32 *)0x06063520));
-      x003_text_style_reset();
-      x003_print_msg(0x78,(*(volatile u32 *)0x06063520),6,0);
-    }
-    if ((*(volatile u8 *)0x06062D90) < '\x01') {
-      (*(volatile u8 *)0x06062D90) = (*(volatile u8 *)0x06062D90) + '\x01';
-    }
-  }
-  return 0;
-}
 
-ORIG(0x06061D34) undefined4 f_06061D34(int param_1,int param_2,undefined4 param_3,int param_4,int param_5,ushort param_6, undefined4 param_7,ushort param_8,int param_9)
-{
-  if (param_9 == 0) {
-    *(dword *)(param_2 + 0xc) = 0xffff;
-  }
-  else if (param_9 != -1) {
-    *(int *)(param_2 + 0xc) = param_9;
-  }
-  *(undefined2 *)(param_2 + 0x10) = 2;
-  *(word *)(param_2 + 0x14) = 0xa0;
-  *(ushort *)(param_2 + 0x16) = param_8 | 0x2000;
-  if (param_5 < 0) {
-    param_5 = param_5 + 7;
-  }
-  *(ushort *)(param_2 + 0x1a) = (ushort)((param_5 >> 3) << 8) | param_6;
-  *(short *)(param_2 + 0x18) = (short)(param_4 >> 3);
-  *(undefined2 *)(param_2 + 0x2c) = 0;
-  *(ushort *)(param_2 + 0x2e) = *(ushort *)(param_2 + 0x2e) | 0x4000;
-  x003_elem_attach(param_1,param_2,2);
-  return 0;
-}
 
 ORIG(0x06061DE0) void f_06061DE0(int param_1)
 {
@@ -558,35 +367,6 @@ ORIG(0x06061F2C) bool f_06061F2C(undefined4 param_1,int param_2)
   return iVar3 != iVar1;
 }
 
-ORIG(0x06061F84) int f_06061F84(int param_1,int param_2)
-{
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  
-  iVar1 = x002_get_unit_record(param_1);
-  iVar2 = iVar1;
-  iVar4 = 0;
-  do {
-    iVar3 = iVar4;
-    if (*(short *)(iVar2 + 0x30) == param_2) break;
-    iVar4 = iVar3 + 1;
-    iVar2 = iVar2 + 2;
-    iVar3 = -1;
-  } while (iVar4 < 4);
-  iVar2 = 0;
-  if (iVar3 == -1) {
-    do {
-      if (*(short *)(iVar1 + 0x2c) == param_2) {
-        return iVar2 + 4;
-      }
-      iVar2 = iVar2 + 1;
-      iVar1 = iVar1 + 2;
-    } while (iVar2 < 2);
-  }
-  return iVar3;
-}
 
 ORIG(0x06061FE4) void f_06061FE4(int param_1,int param_2)
 {
@@ -607,47 +387,6 @@ ORIG(0x06061FE4) void f_06061FE4(int param_1,int param_2)
 undefined4 f_06061390(int param_1,int *param_2,int param_3,ushort param_4,int param_5);
 undefined4 f_060614D8(undefined4 param_1,uint *param_2,int param_3,int param_4,int param_5);
 
-ORIG(0x06061390) undefined4 f_06061390(int param_1,int *param_2,int param_3,ushort param_4,int param_5)
-{
-  int iVar1;
-  undefined4 uVar2;
-  int iVar3;
-  
-  iVar1 = s1st_vdp1_slot_find_free();
-  param_2[1] = iVar1;
-  iVar1 = s1st_vdp1_slot_alloc(iVar1,param_2[5],param_2[6],2,param_3,0x40);
-  param_2[2] = iVar1;
-  iVar1 = x003_element_alloc();
-  *param_2 = iVar1;
-  if (iVar1 == 0) {
-    uVar2 = 0xffffffff;
-  }
-  else {
-    *(short *)(iVar1 + 8) = (short)param_2[3];
-    *(short *)(*param_2 + 10) = (short)param_2[4];
-    if (param_5 == 0) {
-      *(dword *)(*param_2 + 0xc) = 0x10000;
-    }
-    else {
-      *(int *)(*param_2 + 0xc) = param_5;
-    }
-    iVar3 = *param_2;
-    *(undefined2 *)(iVar3 + 0x10) = 2;
-    *(word *)(iVar3 + 0x14) = 0xa0;
-    *(ushort *)(iVar3 + 0x16) = param_4 | 0x2000;
-    iVar1 = param_2[5];
-    if (iVar1 < 0) {
-      iVar1 = iVar1 + 7;
-    }
-    *(ushort *)(iVar3 + 0x1a) = (ushort)((iVar1 >> 3) << 8) | (ushort)param_2[6];
-    *(short *)(iVar3 + 0x18) = (short)(param_2[2] >> 3);
-    *(undefined2 *)(iVar3 + 0x2c) = 0;
-    *(undefined2 *)(iVar3 + 0x2e) = 0;
-    x003_elem_attach(param_1,*param_2,2);
-    uVar2 = 0;
-  }
-  return uVar2;
-}
 
 ORIG(0x060614D8) undefined4 f_060614D8(undefined4 param_1,uint *param_2,int param_3,int param_4,int param_5)
 {

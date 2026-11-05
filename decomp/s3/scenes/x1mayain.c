@@ -1,6 +1,11 @@
 /* X1MAYAIN.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605E06C sc_mayain_0605E06C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E084 sc_mayain_0605E084   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E09C sc_mayain_0605E09C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E0CC sc_mayain_0605E0CC   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E0E4 sc_mayain_0605E0E4   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -18,45 +23,10 @@ void f_0605E348(void);
 undefined4 f_0605E558(void);
 void f_0605E604(void);
 
-ORIG(0x0605E06C) undefined4 f_0605E06C(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_06060178(0x98d);
-  return uVar1;
-}
 
-ORIG(0x0605E084) undefined4 f_0605E084(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_06060178(0x98e);
-  return uVar1;
-}
 
-ORIG(0x0605E09C) undefined4 f_0605E09C(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_06060178(0x98f);
-  return uVar1;
-}
 
-ORIG(0x0605E0CC) undefined4 f_0605E0CC(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_06060178(0x98a);
-  return uVar1;
-}
 
-ORIG(0x0605E0E4) undefined4 f_0605E0E4(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_06060178(0x98b);
-  return uVar1;
-}
 
 ORIG(0x0605E114) undefined4 f_0605E114(void)
 {

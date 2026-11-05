@@ -3,6 +3,9 @@
     python -I tools/ghidra/scenes_import.py prep      # Work/S3SC2: scene copies, engine stubs, .setup files
     python -I tools/ghidra/scenes_import.py import    # into the Ghidra project Work/ghidra (folder SF3/S3SC2)
     python -I tools/ghidra/scenes_import.py export    # every function's C to Work/decomp/full/S3SC2/<file>/
+    ... --disc S1|S2|PD                                # the unified build's bank files of that scenario instead
+                                                       # (scenes.py --disc: retargeted to S3's engine, so the same
+                                                       # stubs): Work/<D>SC2, SF3/<D>SC2, Work/decomp/full/<D>SC2
 
 prep: stub images of the engine modules a scene runs with (rts at every function a scene can call, with its name,
 parameter count and return kind from the decomp's C: SIG lines), FUNC lines from tools/decomp/scenes.py's finder,
@@ -22,9 +25,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 R = os.path.normpath(os.path.join(HERE, '..', '..'))                  # the repository
 P = os.path.normpath(os.path.join(R, '..', '..'))                     # the project folder
 W = os.environ.get('SF3_WORK', os.path.join(P, 'Work'))
+DISC = 'S3'
 SRC = os.path.join(W, 'S3SC2')
 OUT = os.path.join(W, 'decomp', 'full', 'S3SC2')
 PROJ = os.path.join(W, 'ghidra')
+
+
+def set_disc(disc):
+    global DISC, SRC, OUT
+    DISC = disc.upper()
+    SRC = os.path.join(W, DISC + 'SC2')
+    OUT = os.path.join(W, 'decomp', 'full', DISC + 'SC2')
 TOOLCHAIN = os.environ.get('SF3_TOOLCHAIN_ROOT', os.path.join(P, 'Toolchain'))
 
 MODS = {'1ST': 0x06004000, 'X002': 0x0602A000, 'X003': 0x06036800, 'X005': 0x0603C900, 'X006': 0x06043D00,
@@ -58,6 +69,7 @@ def signatures():
 def prep():
     sys.path.insert(0, os.path.join(R, 'tools', 'decomp')); sys.path.insert(0, os.path.join(R, 'tools', 'sh2'))
     import scenes, disasm
+    scenes.set_disc(DISC)
     os.makedirs(SRC, exist_ok=True)
     sigs = signatures()
     hnames = collections.defaultdict(dict)    # scene.h's names: prefix -> address -> name
@@ -115,12 +127,13 @@ def headless(args):
     java = os.path.join(TOOLCHAIN, 'jdk-21.0.12.1+1')
     env = dict(os.environ, JAVA_HOME=java, PATH=os.path.join(java, 'bin') + os.pathsep + os.environ['PATH'])
     head = os.path.join(TOOLCHAIN, 'ghidra_12.1.4_PUBLIC', 'support', 'analyzeHeadless.bat')
-    return subprocess.run([head, PROJ, 'SF3/S3SC2', *args], env=env, stdin=subprocess.DEVNULL).returncode
+    return subprocess.run([head, PROJ, f'SF3/{DISC}SC2', *args], env=env, stdin=subprocess.DEVNULL).returncode
 
 
 def do_import(only=None):
     os.makedirs(PROJ, exist_ok=True)
-    files = sorted(f for f in os.listdir(SRC) if f.upper().endswith('.BIN') and f.startswith('X1'))
+    files = sorted(f for f in os.listdir(SRC) if f.upper().endswith('.BIN') and f.startswith('X1')
+                   and not re.search(r'_R\d+\.BIN$', f, re.I))         # S2 X1BTL230's row copies: same code
     if only: files = [f for f in files if f in only]
     for i in range(0, len(files), 30):        # chunks: the command line is limited
         args = []
@@ -137,8 +150,11 @@ def export():
 
 
 if __name__ == '__main__':
-    cmd = sys.argv[1] if len(sys.argv) > 1 else ''
+    argv = sys.argv[1:]
+    if '--disc' in argv:
+        i = argv.index('--disc'); set_disc(argv[i + 1]); del argv[i:i + 2]
+    cmd = argv[0] if argv else ''
     if cmd == 'prep': prep()
-    elif cmd == 'import': do_import(set(sys.argv[2:]) or None)
+    elif cmd == 'import': do_import(set(argv[1:]) or None)
     elif cmd == 'export': export()
     else: sys.exit(__doc__)
