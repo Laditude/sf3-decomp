@@ -349,6 +349,54 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   (headgear.encode): a quad's first three corners can lie in a line (a point put on an edge).
   Of the S3 cast's faces as layouts under Mars's and Karry's hair, 57 of 104 fit (scratch sweep.py); the
   refused are mostly beasts and robots (outlines pinched or folded), and some old men's (Campbell, Noon).
+- **The eyes against the disc's again: too square** (4 Nov; the user: do the eyes seem a bit too square? other
+  differences?). Measured off the stored textures (scratch eyemeas.py: every near-black and white texel placed on
+  the model through its polygon), in units of the eye line to the chin:
+  - Size was right: ours 0.45 wide, 0.29 to 0.38 tall; Medion 0.43 x 0.33, Synbios 0.55 x 0.40, Murasame 0.45 x
+    0.28.
+  - Shape was not. How much of its bounding box the eye fills: lenses (Synbios 0.47, Medion 0.54, Masqurin 0.41,
+    Murasame 0.42, Marky 0.43, Syntesis 0.33), blocks (Julian 0.82, Justin 0.83, Irene 0.70), ours 0.54 to 0.64:
+    a full-width lid bar running straight down the outer side over a near-rectangular body.
+  - The disc's textures (Synbios's 24 x 8, Medion's 48 x 14) draw the lens squashed, a dark line under its outer
+    part too.
+  *Technique:* eyes "shape": "lens" by default (headmodel.eyes): pointed corners (the inner at v 0.25, the outer
+  at 0), the top a power curve rounder with "round", the lid a crescent thickest over the iris (lid_h) thinning
+  to the corners and flicking past the outer one, a thin dark line under the outer part; the iris dark only
+  above v 0 (colour to 0.55, light below: "iris_split"). "shape": "block" keeps the old eye.
+  Other differences found:
+  - Sawn lids and brows: the texture rows fanned out from a triangle's doubled corner (A = D), and a layout's
+    diagonal across an eye (Synbios's) put half of it on rows slanting 40 degrees; the tall eye texels (26 x 12
+    a unit) stepped every level edge into teeth. *Technique:* triangles doubled at C = D with their most level
+    edge as A-B (rows parallel to it; A = B would leave the first three corners in a line), and eye polygons
+    whose rows slant more than 8 degrees take square texels. (Cutting the face along level lines over the brows
+    and under the eyes, "eye_band": true, also works but costs 10 to 14 polygons.) Texture words 10,500 to
+    14,000 a head (the disc's faces 5,900 to 20,300).
+  - Mouths half the disc's width: the men's measured 0.26 to 0.36 U (Medion 0.31, Murasame 0.28, Justin 0.36);
+    ours 0.19 U (w 0.11). Widened to w 0.16 (Mars, Ian, Nick) and 0.10 to 0.12 (the women).
+  - Irises showing little colour under the lens's lower lid: split moved up (above).
+  - Noses a little smaller and fainter than the disc's two-tone blocks: left as they are.
+  - Quads with a point on an edge (a straight corner) can start with three corners in a line, and whatever takes
+    a polygon's facing from its first three corners gets it wrong (a preview showed a hole over Pyra's eye):
+    every polygon's corners are turned so the first three bend (headmodel.bent).
+- **Max, Sheela and Pazort** (4 Nov; the user: choose three more faces with the updated guide and methods). From
+  the survey's simple groups and their art (Images/Profiles):
+  - Max (SF1): Medion's and Synbios's faces (Medion's layout), shaggy auburn hair with a fringe swept over an
+    olive headband (the Final Conflict art's; kept when promoted), locks to the jaw, green eyes, a one-sided
+    smile. On Synbios (the orange tunic to olive, the green trousers to maroon, the red back to blue) and promoted
+    on Synbios P2 (the blue darkened to navy); P1 was 13 polygons over in two weapon slots, so promoted the back
+    blades go, the locks fold flat and the nape is one segment (as Nick's P2).
+  - Sheela (SF2): Marky's and Irene's faces (Marky's layout), orange-auburn hair, a blunt fringe at the brows
+    (hairline row 3 across the front), a high ponytail with a red tie (gear tubes), half-lidded brown eyes (a
+    deeper lid). On Irene's promoted body (her neck dropped; her twin tails are in her head part), the red trim
+    to green over the cream top.
+  - Pazort (SW, a dark elf): Medion's and Murasame's faces (Medion's layout), long wild red hair swept back with
+    lighter streaks (blades back from the top, a curtain past the shoulders), long ears straight out, gold
+    earrings (gear), red tattoo marks painted on the brow and cheeks, pale skin, narrow upturned teal eyes, a sly
+    one-sided mouth. On the modeller's Dark Mage and Master Mage (Tyrin's pack: makepack's pack stages now take a
+    new head): the brown robe to red (textures only, so his hands keep a colour: pale), the green to gold, the
+    Dark Mage's beard texture on the chest to bare pale skin.
+  - Locks on a disc face's polygons: the face's flat planes stand out past the skull at 30 to 45 degrees, so
+    lock tips are put out from the face (as the ears are).
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
@@ -382,6 +430,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
   neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
   (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
+  With the lens eyes, level texture rows and wider mouths, and Max, Sheela and Pazort (4 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 34/12, 34/14, 34/14, 35/17, 34/14, 35/14, 26/17, 34/15, 33/17); Pazort on the Dark Mage's rig in Julian's slot. The camera came in on Max (Work/review_max_ingame.png): the lens eyes, brows, band and fringe read at the game's size.
   With the faces on the disc's polygons (4 Nov): Mars, Pyra, Karry, Nick, Natasha and Ian all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14). The camera kept behind and beside them this run (no close-up of the faces); the heads draw whole at every angle shown, Natasha's cheek in profile and the far shots facing the camera (Work/review_faces_ingame_layout.png).
 
 ## Open

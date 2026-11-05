@@ -62,21 +62,27 @@ own art, within the ranges below.
   just over half the head's height from the top.
 - **Size.** Each eye, lid included, about 0.45 to 0.5 U wide; height 0.6 to 0.9 of the width, rounder for
   younger or gentler characters (Medion), narrower for stern ones (Murasame).
-- **An eye reads as a dark mass.** The upper lid is a solid black (or near-black, tinted) bar about a third of
-  the eye's height, across its full width, its outer end turning down the outer side (Medion, Marky). Below the
-  lid the iris is near black in its upper two thirds; its colour shows in the lower third and the highlights.
-- **Shape.** Blocky: a flat top, near-vertical sides, a flat or gently rounded bottom; the inner corner a little
-  lower than the outer. Not a lens with pointed corners.
-- **Open below.** No outline round the lower edge: the iris and white meet the skin, usually over a band of
-  brown skin shadow under the eye. A dark lower lid only for characters whose art has one (Marky).
+- **An eye reads as a dark mass.** The upper lid is a solid black (or near-black, tinted) crescent, thickest
+  over the iris (about a third of the eye's height there) and thinning to the corners, its outer end flicking out
+  past the corner. Below the lid the iris is near black only in its top rows; its colour shows from about the
+  middle down, then a lighter colour, and the highlights.
+- **Shape: a lens, or a block for a few.** Measured off the stored textures (every near-black and white texel
+  placed on the model), most disc eyes are lenses pointed at both corners, the inner corner lower: Synbios,
+  Medion, Masqurin, Murasame, Marky, Syntesis, the eye filling 0.33 to 0.54 of its bounding box. Julian's,
+  Justin's and Irene's are blocks (a flat top, near-vertical sides), filling 0.70 to 0.83. Lens by default; block
+  for a character whose art is squarer. (Corrects the 4 Nov rule "blocky, not a lens", read off a few renders:
+  ours, blocks with a full-width lid bar running down the outer side, filled 0.54 to 0.64 and looked square.)
+- **Below the eye.** A lens has a thin dark line under its outer part, running up into the lid's flick (Synbios,
+  Medion); a block is open over a band of brown skin shadow. A heavy dark lower lid only for characters whose art
+  has one (Marky).
 - **No eyelashes** on anyone, women included (the owner: incongruous). Women's eyes differ by shape, a dark lower
   lid, colour, and softer brows.
 - **Vary the eyes a little** between characters: the upper lid's curve (flat for calm or stern, rounder for
   young or eager), the lower lid's depth, tilt (0 to 10 degrees), the iris's width and the highlights' size.
   Keep every eye inside the ranges here; a cast with one eye shape repeated looks stamped.
 - **Iris** 0.41 to 0.43 of the eye's width (read straight off the stored textures), filling the eye's height and
-  cut by the lid; dark under the lid, lighter below, a darker rim. Pupil narrow and upright, about 0.4 of the
-  iris's width.
+  cut by the lid; dark under the lid, its colour from about the middle, lighter below, a darker rim. Pupil narrow
+  and upright, about 0.4 of the iris's width.
 - **Highlights:** one large pure-white block high on the iris, just under the lid (Synbios's a bar the iris's
   width), often a small one low on the other side; on the same side of both eyes (toward the light: the viewer's
   left), not mirrored. Blocks, not round dots or crosses.
@@ -101,8 +107,10 @@ own art, within the ranges below.
 
 - Mouth: straight chunky strokes in a dark skin brown (not red), often broken in two, with lighter lit blocks
   under them (the lower lip) and a darker block lower (the chin), 0.57 to 0.67 of the way from the eye line to the
-  chin, about 0.1 of the head's half-width each side of the middle. No curves. A red or tinted mouth for some
-  women (Marky's purple).
+  chin. Width, measured off the textures: the men's 0.26 to 0.36 of the eye line to the chin (Medion 0.31,
+  Murasame 0.28, Justin 0.36, Irene 0.26; headmodel "w" 0.15 to 0.21); the women's a little narrower (w 0.10 to
+  0.13). Ours were 0.10 to 0.12 for the men, half the disc's. No curves. A red or tinted mouth for some women
+  (Marky's purple). Both corners up at a small width reads as a cat's mouth: lift one, or widen it.
 - **Mouths are seldom symmetric and never one shape for the cast.** The disc's: a mark off to one side and slanted
   (Synbios), one corner up (Medion), two short strokes (Julian, Murasame), an L at one corner (Justin), open
   (Cybel), wide and flat (Irene), a dot (Kate), a zigzag (Harold, gritted). Pick one after the character's
@@ -152,6 +160,11 @@ own art, within the ranges below.
 - **Features at least a texel or two.** Face textures are 16 texels a unit (26 across and 12 down on the eyes'
   polygons): a brow 0.03 of the head's height or more, a mouth stroke 0.02, a lid bar a third of the eye. Thinner
   marks come and go between texels.
+- **Rows run level under the features.** A texture's rows follow its polygon: a quad's from its A-B edge to its
+  D-C, a triangle's (corners C = D) parallel to its A-B edge, so each takes its most level edge as A-B. Where a
+  layout puts a diagonal across an eye (Synbios's), the rows there slant and tall texels saw the lid's and brow's
+  level edges into teeth a row high: those polygons take square texels (26 a unit both ways). Faces with polygons
+  sitting level over the eyes (Medion's band) keep the disc's tall ones.
 
 - Skin is one flat tone with faint painted shading at most: under the hairline, in the eye sockets, on the nose's
   shaded side, under the lower lip and along the chin, in stacked faint shapes so the edges fade. Keep it off the
@@ -162,6 +175,8 @@ own art, within the ranges below.
 
 ## 5. Checks before a head is shown or shipped
 
+0. Previews light per vertex and sort as the Saturn does (scratch gouraud.py: locks with sort byte 0xC1 by their
+   nearest corner; sorted by their middles a face polygon hid Max's fringe).
 1. Front-on, unlit, at one eye-line-to-chin scale beside the disc faces it is meant to match (scratch eyecmp.py,
    feat.py; ZOOM=2 for the features): eye place and size, mouth height, brow place, fringe edge. Then beside the
    rest of the cast: no two share a mouth or brow, and the eyes differ a little.

@@ -11,7 +11,9 @@ Recipe (JSON):
      "weapons": ["Arrow", "Quarrel"],                 (optional: the base's own weapon types)
      "rules": [rule, ...], "stage_rules": {"P1": [rule, ...]}}       (stage rules come first)
   or another pack as the base: {"name": ..., "pack": "PACK_DIR", "stages": {"U": {"stage": "U"}, ...}, "rules": ...}:
-  its models and sprite frames recoloured; set.json from setjson.batch (the monster hosts its notes name).
+  its models and sprite frames recoloured; set.json from setjson.batch (the monster hosts its notes name); a
+  stage may take a head made from nothing, "U": {"stage": "U", "head": {"new": {...}, "drop": [...]}} (after
+  the colours, which leave it alone; Pazort's on the modeller's Dark Mage).
 A rule changes a 15-bit colour; the first rule that matches a colour decides it:
     {"hue": [lo, hi], "to": deg, "sat": 1.0, "val": 1.0, "smin": 0.15, "smax": 1.0, "vmin": 0.0, "vmax": 1.0}
         colours whose hue (degrees; lo > hi wraps) is in the band, saturation in smin..smax and value in vmin..vmax:
@@ -536,9 +538,11 @@ def write_set(disc, t, c, tier, kind, folder, rules):
     return len(names)
 
 
-def from_pack(src, stage_from, pack, stage, rules, gear=None):
+def from_pack(src, stage_from, pack, stage, rules, gear=None, head=None, log=None):
     """a stage of another pack (the modeller's, say a dwarf on the Dwarf monster's body) recoloured: its models and
-    every sprite folder's frames; set.json comes from setjson.batch afterwards (the source's notes name its hosts)"""
+    every sprite folder's frames; set.json comes from setjson.batch afterwards (the source's notes name its hosts).
+    head: {"new": spec with "_face" read (face_shapes), "drop", "host_part"}: a head made from nothing in place of
+    the stage's own, after the colours (so they leave it alone)"""
     import chpenc
     n = {}
     for k in range(1, 5):
@@ -547,9 +551,15 @@ def from_pack(src, stage_from, pack, stage, rules, gear=None):
         os.makedirs(os.path.join(pack, stage, f'model{k}'), exist_ok=True)
         with open(p, 'rb') as f: d = f.read()
         data = recolour_model(d, rules)
+        if head:
+            data, _, _ = new_head(data, head['new'], head.get('host_part'), head.get('drop', ()))
         if gear:
             import headgear
             data = headgear.add_gear(data, gear)
+        if log is not None:
+            n_polys, budget = polygons(data), max(COMBAT_POLYS, polygons(d))
+            if n_polys > budget:
+                log.append(f'{stage} model{k}: {n_polys} polygons, over {budget} (may hang a combat)')
         with open(os.path.join(pack, stage, f'model{k}', 'model.x8'), 'wb') as f: f.write(data)
     sprites = os.path.join(src, stage_from, 'sprites')
     for kind in (sorted(os.listdir(sprites)) if os.path.isdir(sprites) else []):
@@ -576,8 +586,11 @@ def build(disc, t, recipe, out_dir):
         with open(os.path.join(src, 'character.json'), encoding='utf-8') as f: smeta = json.load(f)['meta']
         for stage, s in recipe['stages'].items():
             rules = recipe.get('stage_rules', {}).get(stage, []) + recipe.get('rules', [])
-            n = from_pack(src, s['stage'], pack, stage, rules, s.get('gear', recipe.get('gear')))
-            log.append(f'{stage}: {os.path.basename(src)} {s["stage"]}, sprites {n}')
+            hd = s.get('head')
+            if hd and 'new' in hd: hd = dict(hd, new=face_shapes(disc, t, ids, hd['new']))
+            elif hd: raise SystemExit(f'{stage}: a pack stage takes only a new head ("head": {{"new": ...}})')
+            n = from_pack(src, s['stage'], pack, stage, rules, s.get('gear', recipe.get('gear')), hd, log)
+            log.append(f'{stage}: {os.path.basename(src)} {s["stage"]}, sprites {n}' + (', a new head' if hd else ''))
         # the source's hosts, said in its notes as the source's stages ("U on Dwarf (monster 20)"): ours
         import setjson
         src_hosts = setjson.noted_monsters(smeta.get('notes', ''))

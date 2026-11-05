@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (89 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (90 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -758,6 +758,10 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   points (headmodel.disc_face) instead of the lattice's cells, lit by the engine as the disc's faces are: a few
   clear planes, no points shared with the hair. The hairline and the head's width follow the spec; a face
   that does not fit falls back to the next named, then the lattice ("face_mesh" picks one or turns it off).
+- **Sixth pass: lens eyes; Max, Sheela, Pazort** (4 Nov). Eyes are lenses by default, as most of the disc's are;
+  face textures' rows run level under the features; mouths at the disc's width. Max, Sheela and Pazort get heads
+  made from nothing, built for review; Pazort's on the modeller's Dark Mage body (a pack stage can now take a new
+  head).
 
 ## Roster
 

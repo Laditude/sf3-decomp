@@ -1130,6 +1130,9 @@ class MakePack(unittest.TestCase):
             for i in fv:                                                                # both sides alike
                 p = M.pts[i]
                 self.assertLess(min(math.dist((-p[0], p[1], p[2]), M.pts[j]) for j in fv), 1e-6, face)
+            for f in M.faces:                     # first three corners bend; a textured triangle doubled at C = D
+                if len(set(f[0])) >= 3: self.assertTrue(headmodel.bent(M, f[0]), (face, f[0]))
+                if f[4] is not None and len(set(f[0])) == 3: self.assertEqual(f[0][2], f[0][3], face)
         zero = headmodel.build(makepack.face_shapes(d, t, ids, dict(spec, face='Zero')))[0]
         self.assertIsNone(zero.face_mesh); self.assertTrue(zero.face_rejects)
         both = headmodel.build(makepack.face_shapes(d, t, ids, dict(spec, face={'Zero': 1, 'Marky': 1})))[0]
@@ -1156,6 +1159,20 @@ class MakePack(unittest.TestCase):
         self.assertNotEqual(face(mouth={'gap': 0.3}), face(mouth={}))
         plain, tapered = face(eyes={}, brows={}), face(eyes={}, brows={'taper': 0.3})
         self.assertNotEqual(plain, tapered)
+
+    def test_new_head_eyes_lens(self):
+        """eyes are lenses by default, as most of the disc's (pointed at both corners, the lid thinning to them): the
+        eye fills less of its box than the block eye ("shape": "block"), which fills most of it"""
+        import headmodel
+        def fill(shape):
+            h = headmodel.Head({'eyes': {'shape': shape}})
+            base, ft, _ = headmodel.paint_face(h, 32, 1)
+            rows = [r for r in range(ft.h) if 0.46 <= headmodel.Y0 + (r + 0.5) / ft.h * (headmodel.Y1 - headmodel.Y0) <= 0.62]
+            pts = [(x, y) for y in rows for x in range(ft.w // 2) if ft.px[y][x] is not None]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            return len(pts) / ((max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1))
+        lens, block = fill('lens'), fill('block')
+        self.assertLess(lens, 0.7); self.assertGreater(block, lens + 0.1)
 
     def test_new_head_texel_grid(self):
         """the features are drawn on the texel grid as the disc's pixel art: a feature texel is the colour drawn at
