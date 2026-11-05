@@ -367,6 +367,16 @@ def decomp_nargs():
     return out
 
 
+def slot_target(c, pc):
+    """the code a module's export slot at pc jumps to (mov.l @(d,pc),r0; jmp @r0), else pc: a call through the slot
+    and a direct call of its code are the same call (5 Nov 2026: S1's ported scenes call X005's code at 0x0603DBD4,
+    their C the export x005_obj_set_script at 0x0603C93C, whose slot jumps there)"""
+    w = c.rd(pc, 2)
+    if w & 0xFF00 == 0xD000 and c.rd(pc + 2, 2) == 0x402B:
+        return c.rd(((pc + 4) & ~3) + (w & 0xFF) * 4, 4)
+    return pc
+
+
 def nargs(c, pc):
     """the registers a call to pc is compared by: ARGS_READ's for pc, else for the code a module's export slot there
     jumps to (mov.l @(d,pc),r0; jmp @r0): the module at a shared base decides (29 Oct 2026), else 4"""
@@ -498,7 +508,7 @@ class Runner:
             if lp is not None and inside(lp) and not inside(pc) \
                     and pc != c.pr and not PURE_SHIFTS[0] <= pc < PURE_SHIFTS[1]:  # a call or a tail jump out
                                                                                     # (a return lands on PR)
-                calls.append((pc, tuple(stack(v) for v in c.r[4:4 + nargs(c, pc)])))
+                calls.append((slot_target(c, pc), tuple(stack(v) for v in c.r[4:4 + nargs(c, pc)])))
         c.write_hook, c.exec_hook, c.max_steps = wh, eh, steps
         # the stubbed waits, loads and sounds (COMMON_STUBS) run before the exec hook, so their calls were never
         # compared (a sound id or a frame count could differ unseen); a stub reached from the module is recorded
