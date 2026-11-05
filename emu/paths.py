@@ -15,8 +15,12 @@ WIZARD = os.environ.get('SF3_WIZARD', os.path.normpath(os.path.join(ROOT, '..', 
                                                                      'SF3PatchWizardV25.1')))
 CROSS = os.environ.get('SH_CROSS', os.path.normpath(os.path.join(ROOT, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf',
                                                                   'bin', 'sh2eb-elf-')))
-import tempfile
+import tempfile, sys as _sys
 TMP = tempfile.gettempdir()
+# the interpreter funcdiff runs under (pure-Python SH-2 emulation): PyPy where installed, about 6x faster with the
+# same output (5 Nov 2026: X1BTL304's 12 functions 80 s -> 13 s, logs identical); SF3_FAST_PY overrides it
+_PYPY = 'P:/sf3-toolchain/pypy/pypy3.12-v8.0.1-win64/pypy3.exe'
+FAST_PY = os.environ.get('SF3_FAST_PY') or (_PYPY if os.path.exists(_PYPY) else _sys.executable)
 
 # the sandbox's RAM dumps (states/h<N>.bin, l<N>.bin) were taken in these situations; here they come from
 # Beetle save states (emu/beetle.py): Chris's b10 states and a church state made by a test run

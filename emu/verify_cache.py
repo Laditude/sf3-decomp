@@ -24,12 +24,21 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
 from paths import WORK
 import scene_states, x5lib
 
-TOOLS = [os.path.join(HERE, f + '.py') for f in ('funcdiff', 'lockstep', 'scene_test', 'scene_lockstep', 'scene_states', 'npc_visit',
-                                                  'beetle', 'harness', 'libretro_host', 'sf3trace', 'state_patch', 'paths')]
-TOOLS += [os.path.join(ROOT, 'tools', 'sh2emu.py'), os.path.join(ROOT, 'tools', 'sh2', 'disasm.py')]
+_emu = lambda *fs: [os.path.join(HERE, f + '.py') for f in fs]
+TOOLS = {                                            # what each kind's results depend on (a change elsewhere keeps them)
+    'test': _emu('funcdiff', 'scene_test', 'scene_states', 'beetle', 'harness', 'paths')
+            + [os.path.join(ROOT, 'tools', 'sh2emu.py'), os.path.join(ROOT, 'tools', 'sh2', 'disasm.py')],
+    'lockstep': _emu('lockstep', 'scene_lockstep', 'scene_states', 'npc_visit', 'libretro_host', 'sf3trace',
+                     'state_patch', 'funcdiff', 'paths') + [os.path.join(ROOT, 'tools', 'sh2', 'disasm.py')]}
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
 SCRIPT = {'test': 'scene_test.py', 'lockstep': 'scene_lockstep.py'}
 LOGDIR = {'test': 'test', 'lockstep': 'lockstep'}
+
+
+def scene_states_fast_py():
+    """the interpreter scene_test runs funcdiff under (paths.FAST_PY): part of the test key"""
+    import paths
+    return paths.FAST_PY
 
 
 def sha(p):
@@ -83,7 +92,9 @@ def main():
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
         f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(build, 'src')) if f.endswith('.c'))
     common = hashlib.sha1('\n'.join(
-        [a.kind, disc, ' '.join(tool)] + [sha(p) for p in TOOLS] + [stamp(CORE)] + [stamp(p) for p in image_files(s['cue'])]
+        [a.kind, disc, ' '.join(tool)] + [sha(p) for p in TOOLS[a.kind]] + [stamp(CORE)]
+        + ([os.path.basename(os.path.dirname(scene_states_fast_py()))] if a.kind == 'test' else [])
+        + [stamp(p) for p in image_files(s['cue'])]
         + sorted(stamp(p) for p in glob.glob(os.path.join(s['states'], '*.state')))).encode()).hexdigest()
 
     def key(f):
