@@ -103,7 +103,8 @@ own art, within the ranges below.
   left), not mirrored. Blocks, not round dots or crosses.
 - **White:** small wedges in the corners only (4 to 14 percent of the eye), pure white or one light grey. No pale
   ring round the iris. Too much white or light grey is the commonest way a new eye looks wrong.
-- Colours: any iris colour the character's art gives; the lid near black, tinted toward the hair or skin.
+- Colours: any iris colour the character's art gives; the lid near black, tinted toward the hair or skin. Odd
+  eyes, one colour each, where the character has them (Odd-Eye: "iris_right").
 
 ### Brows
 
@@ -171,6 +172,11 @@ own art, within the ranges below.
   it passes over hair (Julian's); knot tails hang behind. It sits on the forehead above the brows; the fringe may
   fall over it.
 - Rings of gear round the whole head stand off the face; use them for crowns and circlets, not headbands.
+- **Glasses** on a young face are painted: round dark rims a texel or two thick about each eye where it sits, a
+  bridge across the nose, arms out to the sides, a small white glint high on each lens (Hawel's). The disc's one
+  pair (Unoma's, an old man's) is built frames standing off the face; study it before building a pair.
+- **Ornaments in the hair** (a pin through a bun, a feather, a wing on a circlet) are flat two-sided pieces, set
+  upright to the camera's usual view: lying level they are edge-on from every side (Minto's pin, Dawn's wing).
 
 ## 4. Face painting
 
