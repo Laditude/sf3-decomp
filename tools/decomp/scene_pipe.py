@@ -20,9 +20,11 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
    a scalar by its access size, signed where the code reads it so (a mov.b/mov.w read not zero-extended after; a
    32-bit one compared or shifted signed, never unsigned); a pointer global as Ghidra types it (its cast in an
    assignment), else by its pointer arithmetic (g + 0xc where the code reads 12 bytes on: a byte pointer), else by
-   what the code reads at offset 0 through it (the register stored into it counts); Ghidra's SUB14(c, 0) (movt) and
-   SUBnm/ZEXTnm/SEXTnm as casts; a switch's jump-table arithmetic (switchD_x::switchdataD_y) dropped (step 3 builds
-   a draft whose switch GCC made a .rodata table of again with NO_TABLES); arguments the import dropped appended from the
+   what the code reads at offset 0 through it (the register stored into it counts); Ghidra's names for globals
+   outside the import's blocks (iRam/uRam<address>) as its DAT_ ones; Ghidra's SUB14(c, 0) (movt) and
+   SUBnm/ZEXTnm/SEXTnm as casts, CONCATnm up to 4 bytes as shifts; a switch's jump-table arithmetic
+   (switchD_x::switchdataD_y) dropped (step 3 builds a draft whose switch GCC made a .rodata table of again with
+   NO_TABLES, one it made a bit test of, which calls libgcc's variable shift, with NO_BITS); arguments the import dropped appended from the
    call's block in the disassembly (constants only, up to what funcdiff compares the callee by: x033_set_class's
    messages where X023's shop export is loaded); SHC's shift helpers (1ST 0x06020DC0-0x06020E0C: r4 shifted in
    place, r0 kept) as shifts, Ghidra's signed-division idiom around them as a division; extraout_r0 (r0 a call left)
@@ -41,7 +43,8 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
 3. Build: scene.h, ghidra.h and the lib files (those SCENES_LIBS names if set, else all; lib_scnpipe.c with the new
    blocks) copied to STAGE/<FILE>/c with x1<name>.c and the drafts appended, built by scenes.py into STAGE/<FILE>/out:
    the file and, for shared functions, up to --partners other files with a copy. A compile, link or LIBSYM error
-   drops the draft it belongs to ("compile: ..."); built again until it builds. Overflows are recorded.
+   drops the draft it belongs to ("compile: ..."; a slot too small for the overflow jump, 6 bytes, too); built again
+   until it builds. Overflows are recorded.
 4. Test: emu/scene_test.py FILE --own --only <drafts> --jobs 1 -- --quick (in each built file), then captured calls:
    emu/capture.py --auto from each file's sc<N>_load.state and story states sc<N>_s*_load.state (at most --states,
    --frames frames, --max-calls calls a function) into Work/runs/capture/scenes_pipe/<FILE>/, and emu/funcdiff.py
@@ -584,6 +587,11 @@ def engine_sigs(file):
 # ---- Ghidra's C, what its import got wrong (4 Nov 2026) ------------------------------------------------------------
 KEYWORDS = {'if', 'while', 'for', 'switch', 'return', 'sizeof', 'do', 'else', '__attribute__', 'optimize', 'case'}
 NO_TABLES = '__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))'
+# a switch's grouped cases, or an if chain (x == 0x14 || x == 0x16 || x == 0x23), GCC tests as one bit of a mask
+# (1 << (x - 0x14)) call libgcc's variable shift (___ashlsi3_r0), which the hybrid doesn't link: built again with this
+# (5 Nov 2026: S1 X1BTL128 0x0605F87C, S2 X1BTL221 0x0605E8D4). Not a global flag: S3's X1BTL326 compiles a bit test
+# without the call, and its build would change.
+NO_BITS = '__attribute__((optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests")))'
 
 
 def iter_calls(text, names=None):
@@ -741,14 +749,25 @@ def data_symbols(text, sigs, fl):
     return re.sub(r'(?<![\w&])_([A-Za-z][A-Za-z0-9]*_\w+)\b(?!\s*\()', one, text)
 
 
+MACRO_RE = r'(SUB|ZEXT|SEXT)([1248])([1248])|(CONCAT)([123])([123])'
+
+
 def ghidra_macros(text):
     """Ghidra's SUBnm / ZEXTnm / SEXTnm (n bytes in, m out) as casts: SUB14(cond, 0), a movt, is the comparison's
-    value (0 or 1)"""
+    value (0 or 1); CONCATnm(hi, lo) up to 4 bytes (n bytes of hi above m of lo; 5 Nov 2026: S1 CONCAT22) as shifts"""
+    mask = lambda v, n: f'(u32)(u8)({v})' if n == 1 else f'(u32)(u16)({v})' if n == 2 else \
+        f'((u32)({v}) & 0xFFFFFF)' if n == 3 else f'(u32)({v})'
     for _ in range(4):
-        calls = [c for c in iter_calls(text) if re.fullmatch(r'(SUB|ZEXT|SEXT)([1248])([1248])', c[0])]
+        calls = [c for c in iter_calls(text) if re.fullmatch(MACRO_RE, c[0])
+                 and not (c[0].startswith('CONCAT') and int(c[0][6]) + int(c[0][7]) > 4)]
         if not calls: break
         for n, st, op, cl, args in sorted(calls, key=lambda c: -c[1]):
             if any(x[1] < st < x[3] for x in calls if x[1] != st): continue      # the inner ones first
+            if n.startswith('CONCAT'):
+                if len(args) != 2: continue
+                i, j = int(n[6]), int(n[7])
+                text = text[:st] + f'((u32)({mask(args[0], i)} << {8 * j}) | {mask(args[1], j)})' + text[cl + 1:]
+                continue
             mo = re.fullmatch(r'(SUB|ZEXT|SEXT)([1248])([1248])', n)
             kind, i, o = mo.group(1), int(mo.group(2)), int(mo.group(3))
             x = args[0] if args else '0'
@@ -860,6 +879,9 @@ class Original:
             return f'f_{v:08X}' if scenes.BASE <= v < scenes.AREA_END else mo.group(0)
         text = re.sub(r'\bFUN_([0-9a-fA-F]{8})\b', fun, text)
         text = re.sub(r'\bf_([0-9a-fA-F]{8})\b', lambda mo: f'f_{int(mo.group(1), 16):08X}', text)
+        # Ghidra's names for globals outside the import's blocks (a scene's variables past its file's end): iRam,
+        # uRam, pcRam... <address>, as its DAT_ globals (5 Nov 2026: S1 X1BTL1xx iRam060653e0)
+        text = re.sub(r'\b[a-z]{1,4}Ram([0-9a-f]{8})\b', r'DAT_\1', text)
         def ptr(mo):
             v = int(mo.group(1), 16)
             if self.m.inside(v) and self.in_code(v) and v + 4 <= self.m.end: return f'((u32)0x{self.m.l(v):08X})'
@@ -1405,9 +1427,10 @@ def attribute(err, text, linemap, names, amap, c_file, inc):
             hit = [a for n, a in names.items() if re.search(r'\b%s\b' % n, ln)]
             if hit: found.setdefault(hit[0], ln.strip())
             else: other.append(ln.strip())
-    else:
-        mo = re.search(r'no original function starts at ([0-9A-F]{8})', err)
-        if mo and int(mo.group(1), 16) in amap: found[amap[int(mo.group(1), 16)]] = err.strip()
+    else:                                              # hybrid.py naming a section: no slot there, a slot too small
+        mo = re.search(r'no original function starts at ([0-9A-F]{8})|\.orig\.0x([0-9A-Fa-f]{8})', err)   # for the
+        x = int(mo.group(1) or mo.group(2), 16) if mo else None                         # overflow jump (S1, 6 bytes)
+        if x in amap: found[amap[x]] = err.strip()
         else: other.append(err.strip())
     return found, other
 
@@ -1627,6 +1650,12 @@ def process(file, a):
                     re.search(r'\bswitch\s*\(', '\n'.join(c['body'])):
                 c['sig'] = NO_TABLES + ' ' + c['sig']
                 log(f'  {x:08X}: built again without tables (NO_TABLES)')
+                continue
+            if re.search(r'undefined reference to `_*(?:ashl|lshr|ashr)si3', m) and NO_BITS not in c['sig']:
+                # grouped cases or an if chain (x == 0x14 || x == 0x16 || x == 0x23, S2 X1BTL221) as a mask's bit:
+                # a variable shift, libgcc's (not linked)
+                c['sig'] = NO_BITS + ' ' + c['sig'].replace(NO_TABLES + ' ', '')
+                log(f'  {x:08X}: built again without tables or bit tests (NO_BITS)')
                 continue
             fails[x] = 'compile: ' + m
     if base_error:

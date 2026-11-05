@@ -431,12 +431,12 @@ ORIG(0x0605EF3C) void f_0605EF3C(void)
     *(undefined1 *)(iVar1 + 0x5c) = 3;
     (*(volatile u32 *)0x060627D4) = (*(volatile u32 *)0x060627D0);
     (*(volatile u32 *)0x060627D0) = (*(volatile u32 *)0x060627D0) + 1;
-    if (0xf < (*(volatile u32 *)0x060627D0)) {
+    if (0xf < (*(volatile s32 *)0x060627D0)) {
       (*(volatile u32 *)0x060627D0) = 0;
     }
   }
   (*(volatile u32 *)0x060627D8) = (*(volatile u32 *)0x060627D8) + 1;
-  if (2 < (*(volatile u32 *)0x060627D8)) {
+  if (2 < (*(volatile s32 *)0x060627D8)) {
     (*(volatile u32 *)0x060627D8) = 0;
     cVar2 = (*(volatile u8 *)0x060627DC) + '\x01';
     if (((*(volatile u8 *)0x060627DC) != -1) && ((*(volatile u8 *)0x060627DC) = cVar2, '\x03' < cVar2)) {
@@ -453,16 +453,16 @@ ORIG(0x0605F074) void f_0605F074(void)
   while( true ) {
     (*(volatile u32 *)0x06063C80) = (*(volatile u32 *)0x06063C80) + 0x8000;
     (*(volatile u32 *)0x06063C84) = (*(volatile u32 *)0x06063C84) - 0xa000;
-    if ((*(volatile u32 *)0x06063C84) < (int)0xfe480000) break;
-    if (((*(volatile u32 *)0x06063C84) < (int)0xffc40000) && ((*(volatile u8 *)0x060627DD) == '\0')) {
+    if ((*(volatile s32 *)0x06063C84) < (int)0xfe480000) break;
+    if (((*(volatile s32 *)0x06063C84) < (int)0xffc40000) && ((*(volatile u8 *)0x060627DD) == '\0')) {
       s1st_sound_cmd(0x39);
       (*(volatile u8 *)0x060627DD) = (*(volatile u8 *)0x060627DD) + '\x01';
     }
-    if (((*(volatile u32 *)0x06063C84) < (int)0xff880000) && ((*(volatile u8 *)0x060627DD) == '\x01')) {
+    if (((*(volatile s32 *)0x06063C84) < (int)0xff880000) && ((*(volatile u8 *)0x060627DD) == '\x01')) {
       x022_actor_boing(0x1f,3);
       (*(volatile u8 *)0x060627DD) = (*(volatile u8 *)0x060627DD) + '\x01';
     }
-    if (((*(volatile u32 *)0x06063C84) < (int)0xff600000) && ((*(volatile u8 *)0x060627DD) == '\x02')) {
+    if (((*(volatile s32 *)0x06063C84) < (int)0xff600000) && ((*(volatile u8 *)0x060627DD) == '\x02')) {
       x022_actor_balloon(0x3d,0);
       x022_actor_run_script(0x3d,0x60630c4);
       x022_actor_balloon(0x3e,0);
@@ -471,11 +471,11 @@ ORIG(0x0605F074) void f_0605F074(void)
       x022_actor_run_script(0x3f,0x60630c4);
       (*(volatile u8 *)0x060627DD) = (*(volatile u8 *)0x060627DD) + '\x01';
     }
-    if (((*(volatile u32 *)0x06063C84) < (int)0xff3d0000) && ((*(volatile u8 *)0x060627DD) == '\x03')) {
+    if (((*(volatile s32 *)0x06063C84) < (int)0xff3d0000) && ((*(volatile u8 *)0x060627DD) == '\x03')) {
       x022_actor_boing(0x40,3);
       (*(volatile u8 *)0x060627DD) = (*(volatile u8 *)0x060627DD) + '\x01';
     }
-    if (((*(volatile u32 *)0x06063C84) < (int)0xff380000) && ((*(volatile u8 *)0x060627DD) == '\x04')) {
+    if (((*(volatile s32 *)0x06063C84) < (int)0xff380000) && ((*(volatile u8 *)0x060627DD) == '\x04')) {
       x022_actor_boing(7,2);
       (*(volatile u8 *)0x060627DD) = (*(volatile u8 *)0x060627DD) + '\x01';
     }
@@ -501,7 +501,7 @@ ORIG(0x0605F1FC) void f_0605F1FC(void)
   (*(volatile u32 *)0x06063BA0) = *(undefined4 *)(iVar1 + 0x10);
   iVar1 = f_0606073C(0x4000);
   (*(volatile u32 *)0x06063BA4) = *(undefined4 *)(iVar1 + 0x14);
-  if ((*(volatile u32 *)0x06063B90) < (int)0x3e80000) {
+  if ((*(volatile s32 *)0x06063B90) < (int)0x3e80000) {
     iVar1 = f_0606073C(0x4000);
     *(dword *)(iVar1 + 0xc) = *(int *)(iVar1 + 0xc) + 0x40000;
     iVar1 = f_0606073C(0x4000);
@@ -509,7 +509,7 @@ ORIG(0x0605F1FC) void f_0605F1FC(void)
     iVar1 = f_0606073C(0x4000);
     *(dword *)(iVar1 + 0x14) = *(int *)(iVar1 + 0x14) - 0x60000;
   }
-  if ((*(volatile u32 *)0x06063B9C) < (int)0x3e80000) {
+  if ((*(volatile s32 *)0x06063B9C) < (int)0x3e80000) {
     iVar1 = f_0606073C(0x4001);
     *(dword *)(iVar1 + 0xc) = *(int *)(iVar1 + 0xc) + 0x40000;
     iVar1 = f_0606073C(0x4001);

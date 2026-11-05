@@ -334,7 +334,7 @@ int f_0605E364(void);
 
 ORIG(0x0605E364) int f_0605E364(void)
 {
-  if ((*(volatile u32 *)0x060658D8) < 10) {
+  if ((*(volatile s32 *)0x060658D8) < 10) {
     (*(volatile u32 *)0x060658D8) = (*(volatile u32 *)0x060658D8) + 1;
   }
   if ((((*(volatile u32 *)0x060658D8) == 10) && (*(int *)((*(volatile u32 *)0x060658D4) + 0xc) + 0xfb9fffffU < 0x3fffff)) &&

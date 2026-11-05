@@ -1681,7 +1681,7 @@ ORIG(0x060625F4) void f_060625F4(void)
     if (iVar2 == 0) {
       s1st_file_load_wait(0x1df,0x6078000);
       iVar3 = 0;
-      if (0 < (*(volatile u32 *)0x060660F4)) {
+      if (0 < (*(volatile s32 *)0x060660F4)) {
         do {
           piVar4 = (int *)(iVar3 * 4 + 0x6066000);
           if (*piVar4 - 0x2eU < 2) {
@@ -1689,7 +1689,7 @@ ORIG(0x060625F4) void f_060625F4(void)
           }
           x033_set_class(*piVar4,*(int *)(iVar3 * 4 + 0x6065ef0));
           iVar3 = iVar3 + 1;
-        } while (iVar3 < (*(volatile u32 *)0x060660F4));
+        } while (iVar3 < (*(volatile s32 *)0x060660F4));
       }
       s1st_file_load_wait(0x1d3,0x6088000);
       (*(volatile u32 *)0x06023B04) = 0x9b2;
@@ -1734,7 +1734,7 @@ ORIG(0x0606284C) void f_0606284C(void)
   
   bVar1 = false;
   iVar3 = 0;
-  if (0 < (*(volatile u32 *)0x060660F4)) {
+  if (0 < (*(volatile s32 *)0x060660F4)) {
     do {
       uVar2 = *(uint *)(iVar3 * 4 + 0x6066000);
       if ((uVar2 < 2) || (iVar3 = iVar3 + 1, uVar2 - 0x14 < 2)) {
@@ -1742,7 +1742,7 @@ ORIG(0x0606284C) void f_0606284C(void)
         bVar1 = true;
         break;
       }
-    } while (iVar3 < (*(volatile u32 *)0x060660F4));
+    } while (iVar3 < (*(volatile s32 *)0x060660F4));
   }
   if (bVar1) {
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;

@@ -405,12 +405,12 @@ ORIG(0x0605EC20) void f_0605EC20(void)
     *(undefined1 *)(iVar1 + 0x5c) = 3;
     (*(volatile u32 *)0x060627A4) = (*(volatile u32 *)0x060627A0);
     (*(volatile u32 *)0x060627A0) = (*(volatile u32 *)0x060627A0) + 1;
-    if (0xf < (*(volatile u32 *)0x060627A0)) {
+    if (0xf < (*(volatile s32 *)0x060627A0)) {
       (*(volatile u32 *)0x060627A0) = 0;
     }
   }
   (*(volatile u32 *)0x060627A8) = (*(volatile u32 *)0x060627A8) + 1;
-  if (2 < (*(volatile u32 *)0x060627A8)) {
+  if (2 < (*(volatile s32 *)0x060627A8)) {
     (*(volatile u32 *)0x060627A8) = 0;
   }
   return;

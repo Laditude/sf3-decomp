@@ -375,7 +375,7 @@ undefined4 f_0605EA24(void)
   f_0605F018(0,0x19a,2,8);
   f_0605F018(1,0x19a,4,4);
   iVar1 = (*(volatile u32 *)0x06065FA0);
-  if ((*(volatile u32 *)0x06065FA0) < 0) {
+  if ((*(volatile s32 *)0x06065FA0) < 0) {
     iVar1 = (*(volatile u32 *)0x06065FA0) + 7;
   }
   f_0605F018(1,0x19a,6,iVar1 >> 3 & 0xffff);

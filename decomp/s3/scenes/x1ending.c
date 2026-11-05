@@ -52,7 +52,7 @@ ORIG(0x0605F09C) void f_0605F09C(void)
       return;
     }
     uVar2 = (*(volatile u32 *)0x060618CC);
-    if ((int)(*(volatile u32 *)0x060618CC) < 0) {
+    if ((int)(*(volatile s32 *)0x060618CC) < 0) {
       uVar2 = (*(volatile u32 *)0x060618CC) + 0xffff;
     }
     puVar3 = (undefined4 *)(((int)(short)(uVar2 >> 0x10) - 0x7cU & 0xff) * 0x200 + 0x25e60000);

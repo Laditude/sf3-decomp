@@ -1975,7 +1975,7 @@ ORIG(0x060621AC) void f_060621AC(void)
     if (1 < (byte)((*(volatile u8 *)0x06066424) - 2U)) {
       (*(volatile u32 *)0x06065BB8) = (*(volatile u32 *)0x06065BB4);
       (*(volatile u32 *)0x06065BB4) = (*(volatile u32 *)0x06065BB4) + 1;
-      if (0xf < (*(volatile u32 *)0x06065BB4)) {
+      if (0xf < (*(volatile s32 *)0x06065BB4)) {
         (*(volatile u32 *)0x06065BB4) = 0;
       }
     }
@@ -1985,7 +1985,7 @@ ORIG(0x060621AC) void f_060621AC(void)
   }
   if ((*(volatile u8 *)0x06066424) != '\x02') {
     (*(volatile u32 *)0x06065BBC) = (*(volatile u32 *)0x06065BBC) + 1;
-    if (4 < (*(volatile u32 *)0x06065BBC)) {
+    if (4 < (*(volatile s32 *)0x06065BBC)) {
       (*(volatile u32 *)0x06065BBC) = 0;
     }
   }

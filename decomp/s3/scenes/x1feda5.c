@@ -261,10 +261,10 @@ ORIG(0x0605E9E0) void f_0605E9E0(void)
   }
   (*(volatile u32 *)0x06061750) = (*(volatile u32 *)0x06061750) + dVar2;
 switchD_0605ea06_default:
-  if ((int)0x1ffffff < (*(volatile u32 *)0x06061750)) {
+  if ((int)0x1ffffff < (*(volatile s32 *)0x06061750)) {
     (*(volatile u32 *)0x06061750) = (*(volatile u32 *)0x06061750) + 0xfe000000;
   }
-  if ((*(volatile u32 *)0x0606174C) < (int)0xff000000) {
+  if ((*(volatile s32 *)0x0606174C) < (int)0xff000000) {
     (*(volatile u32 *)0x0606174C) = (*(volatile u32 *)0x0606174C) + 0x1000000;
   }
   (*(volatile u16 *)0x06061754) = 0;

@@ -665,25 +665,25 @@ ORIG(0x0605F2D0) void f_0605F2D0(void)
   (*(volatile u32 *)0x060648C8) = *(int *)(iVar3 + 0x14);
   (*(volatile u16 *)0x060648B8) = 0;
   (*(volatile u16 *)0x060648B4) = 0;
-  if ((*(volatile u32 *)0x06063738) < (int)0x10000) {
+  if ((*(volatile s32 *)0x06063738) < (int)0x10000) {
     (*(volatile u32 *)0x06063738) = (*(volatile u32 *)0x06063738) + 0x51e;
     (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + 0x51e;
     (*(volatile u32 *)0x06063740) = (*(volatile u32 *)0x06063740) + 0x51e;
   }
-  if (((*(volatile u16 *)0x0606374A) == 1) && ((*(volatile u32 *)0x06063738) < (int)0x20000)) {
+  if (((*(volatile u16 *)0x0606374A) == 1) && ((*(volatile s32 *)0x06063738) < (int)0x20000)) {
     (*(volatile u32 *)0x06063738) = (*(volatile u32 *)0x06063738) + 0x51e;
     (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + 0x51e;
     (*(volatile u32 *)0x06063740) = (*(volatile u32 *)0x06063740) + 0x51e;
   }
   if ((*(volatile u16 *)0x0606374C) == 1) {
-    if ((*(volatile u32 *)0x06063738) < (int)0x28000) {
+    if ((*(volatile s32 *)0x06063738) < (int)0x28000) {
       (*(volatile u32 *)0x06063738) = (*(volatile u32 *)0x06063738) + 0x51e;
       (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + 0x51e;
       (*(volatile u32 *)0x06063740) = (*(volatile u32 *)0x06063740) + 0x51e;
     }
   }
   if ((*(volatile u8 *)0x06063734) == '\x01') {
-    if (0 < (*(volatile u32 *)0x0606373C)) {
+    if (0 < (*(volatile s32 *)0x0606373C)) {
       (*(volatile u32 *)0x0606373C) = (*(volatile u32 *)0x0606373C) + -0x28f;
     }
   }

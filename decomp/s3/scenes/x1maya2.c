@@ -279,14 +279,14 @@ ORIG(0x0605FAF0) undefined4 f_0605FAF0(void)
     f_06062EF0(0,0xe9,2,8);
     f_06062EF0(1,0xe9,4,4);
     iVar1 = (*(volatile u32 *)0x06065FD8);
-    if ((*(volatile u32 *)0x06065FD8) < 0) {
+    if ((*(volatile s32 *)0x06065FD8) < 0) {
       iVar1 = (*(volatile u32 *)0x06065FD8) + 7;
     }
     f_06062EF0(1,0xe9,6,iVar1 >> 3 & 0xffff);
     f_06062EF0(0,0x11b,2,8);
     f_06062EF0(1,0x11b,4,4);
     iVar1 = (*(volatile u32 *)0x06065FD8);
-    if ((*(volatile u32 *)0x06065FD8) < 0) {
+    if ((*(volatile s32 *)0x06065FD8) < 0) {
       iVar1 = (*(volatile u32 *)0x06065FD8) + 7;
     }
     f_06062EF0(1,0x11b,6,(iVar1 >> 3) + 1U & 0xffff);

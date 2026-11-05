@@ -475,7 +475,7 @@ ORIG(0x0605E35C) void f_0605E35C(void)
     a1 = 0x6062758;
     (*(volatile u32 *)0x060629C0) = 2;
   }
-  else if ((*(volatile u32 *)0x060629C0) < 2) {
+  else if ((*(volatile s32 *)0x060629C0) < 2) {
     if ((*(volatile u32 *)0x060629C0) == 0) {
       a1 = 0x6062788;
       (*(volatile u32 *)0x060629C0) = 1;
