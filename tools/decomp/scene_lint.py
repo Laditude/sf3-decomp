@@ -16,6 +16,9 @@ Checks
   inner  the function starts inside another function's code: a second entry that runs in that function's stack
          frame, its locals set by the outer part (S3 X1DREAM 0x060603D4: the draft read them uninitialized, scene
          row 163 stalled)
+  entries  the other way round: other code enters the function's code past its start (another start, a call's
+         target, a word holding the address): its C, compiled over those bytes, would replace the entries (PD X1ILLUST
+         0x0605E084 runs on into 0x0605E08C, which X1ILLUST's 0x0605E9E0 calls)
   sign   a global compared (<, >, <=, >=) or shifted right in the C with the other signedness than the code gives it
          (scene_pipe's Flow: cmp/gt, cmp/ge, cmp/pl, cmp/pz signed, cmp/hi, cmp/hs unsigned; a byte or halfword
          sign-extended unless extu follows). 64 compares of C written before the converter typed globals were wrong
@@ -29,7 +32,7 @@ for p in (HERE, os.path.join(HERE, '..', 'sh2')):
 import scenes, disasm
 
 RARE = {'sett', 'sleep', 'trapa', 'ldtlb', 'rte', 'mac.l', 'mac.w', 'tas.b'}
-FATAL = ('data', 'inner', 'sign')
+FATAL = ('data', 'inner', 'entries', 'sign')
 CAST_RE = re.compile(r'\(\*\(volatile ([us])(8|16|32) \*\)')
 REL = r'(<=|>=|<(?![<=])|>(?![>=]))'
 
@@ -54,6 +57,10 @@ class Facts:
         self.flow = lambda a: flow(self.m, set(self.fs[a]['code']))
         self.calls = collections.Counter(t for a in self.fs for t in self.flow(a).targets.values())
         self.words = collections.Counter(struct.unpack_from('>I', self.d, o)[0] for o in range(0, len(self.d) - 3, 2))
+        code = {pc for f in self.fs.values() for pc in f['code']}
+        self.pointers = collections.Counter(          # aligned words outside the code: tables, literal pools
+            struct.unpack_from('>I', self.d, o)[0] for o in range(0, len(self.d) - 3, 4)
+            if scenes.BASE + o not in code and scenes.BASE + o + 2 not in code)
         self.owners = collections.defaultdict(list)
         for a, f in self.fs.items():
             for pc in f['code']: self.owners[pc].append(a)
@@ -82,6 +89,19 @@ class Facts:
     def inner(self, a):
         """the functions whose code holds a's first instruction"""
         return [b for b in self.owners.get(a, []) if b != a]
+
+    def entries(self, a):
+        """addresses inside a's code, not its start, that something enters: another start, a call's target, or an
+        aligned word outside the code (a table, a literal) that points at a prologue there (sts.l pr / mov.l rN,@-r15).
+        Words alone were coincidences in every case of 5 Nov (coordinates, pixels, return addresses left in data)"""
+        f = self.fs.get(a)
+        if not f: return []
+        code = set(f['code'])
+        hits = {b for b in self.fs if b != a and b in code}
+        hits |= {x for x in self.calls if x != a and x in code}
+        hits |= {x for x in self.pointers if x != a and x in code and x & 1 == 0
+                 and (self.m.w(x) == 0x4F22 or self.m.w(x) & 0xFF0F == 0x2F06)}
+        return sorted(hits)
 
 
 def code_sign(fl, g, size):
@@ -140,6 +160,11 @@ class Lint:
         found = []
         why = fa.data(addr)
         if why: found.append(('data', 'looks like data, not code: ' + '; '.join(why)))
+        inside = fa.entries(addr)
+        if inside:
+            found.append(('entries', 'other code enters it at ' + ', '.join(f'0x{x:08X}' for x in inside) + ': its C would '
+                          'replace those entries; leave it original (HELD), or split it there (each entry its own '
+                          'function)'))
         outer = fa.inner(addr)
         if outer:
             found.append(('inner', 'starts inside ' + ', '.join(f'0x{b:08X}' for b in outer) + ': a second entry, '
