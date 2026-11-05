@@ -9,6 +9,9 @@ memory (the access size from the instruction that uses the address, from the dis
 functions declared (in C here, or called at their original address), r0 left by a call Ghidra calls void
 (extraout_r0) taken from that call. The result is a draft: it must build and pass emu/scene_test.py, and be read
 and named by hand (names, comments) before it is kept.
+tools/decomp/scene_pipe.py prepares Ghidra's text before this (Original.prepare: globals typed and signed from the
+disassembly, dropped arguments, Ghidra's macros, shift helpers) and finishes it after (void wrappers, calls that
+don't fit a declaration) and replaces access_sizes with its own; run alone, this file does none of that.
 """
 import os, re, sys, json, struct, argparse, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -72,7 +75,7 @@ def convert(file, only=None, lib_of=None):
         q = ln.split()
         if q and q[0] == 'SIG': engine.setdefault(q[2], int(q[1], 16))
     used = set()
-    for b in bodies.values(): used |= set(re.findall(r'(\w+)\s*\(', b))
+    for b in bodies.values(): used |= set(re.findall(r'(\w+)\s*\)?\s*\(', b))     # ((s32 (*)())name)(...) too
     for n in sorted(used & set(engine) - known):    # engine functions scene.h doesn't name (the decomp's names)
         out.append(f'#define {n} ((s32 (*)())0x{engine[n]:08X})')
     for n in sorted({x for b in bodies.values() for x in re.findall(r'\bFUN_([0-9a-f]{8})\b', b)}):
