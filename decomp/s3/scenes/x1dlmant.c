@@ -1,6 +1,7 @@
 /* X1DLMANT.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605F5BC sc_dlmant_0605F5BC   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -492,21 +493,6 @@ ORIG(0x0605F4D8) void f_0605F4D8(void)
   return;
 }
 
-ORIG(0x0605F5BC) int f_0605F5BC(short param_1,ushort param_2)
-{
-  int iVar1;
-  int iVar2;
-  
-  iVar1 = x002_get_unit_record((int)param_1);
-  iVar2 = 0;
-  do {
-    if (param_2 == (*(ushort *)(iVar2 * 2 + iVar1 + 0x30) & 0x1ff)) {
-      return iVar2;
-    }
-    iVar2 = (int)(short)((short)iVar2 + 1);
-  } while (iVar2 < 4);
-  return -1;
-}
 
 ORIG(0x0605F5FC) void f_0605F5FC(undefined4 param_1,undefined4 param_2,undefined4 param_3)
 {

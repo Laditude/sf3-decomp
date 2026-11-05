@@ -1,6 +1,8 @@
 /* X1FNKA6.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605E330 sc_fnka6_0605E330   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605E3C8 sc_fnka6_0605E3C8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -77,13 +79,6 @@ ORIG(0x0605E0F0) undefined4 f_0605E0F0(void)
   return 0;
 }
 
-ORIG(0x0605E3C8) undefined4 f_0605E3C8(void)
-{
-  undefined4 uVar1;
-  
-  uVar1 = f_06062560(0x987);
-  return uVar1;
-}
 
 ORIG(0x0605E418) void f_0605E418(void)
 {
@@ -367,15 +362,6 @@ ORIG(0x0606052C) undefined4 f_0606052C(int param_1)
 int f_0605E330(void);
 int f_0605EA24(void);
 
-ORIG(0x0605E330) int f_0605E330(void)
-{
-  int iVar1;
-  
-  x002_cutscene_begin();
-  f_06060FE8(0x3d,0xa22);
-  iVar1 = x002_cutscene_end();
-  return iVar1;
-}
 
 ORIG(0x0605EA24) int f_0605EA24(void)
 {

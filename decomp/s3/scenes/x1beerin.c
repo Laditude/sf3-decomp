@@ -47,15 +47,7 @@ ORIG(0x0605E0D4) s32 bin_read_9b5(void)
     return sc_say_random(0x9B5);
 }
 
-ORIG(0x0605E0EC) s32 bin_read_9b6(void)
-{
-    return sc_say_random(0x9B6);
-}
 
-ORIG(0x0605E108) s32 bin_read_9b7(void)
-{
-    return sc_say_random(0x9B7);
-}
 
 ORIG(0x0605E120) s32 bin_read_9b4(void)
 {
@@ -214,17 +206,6 @@ ORIG(0x0605E7EC) void bin_doors_keep(void)
         BIN_FACINGS[k] = MEM16(sc_obj_get(BIN_OBJS[k]) + 8);
 }
 
-/* the doors' facings back, each solid again (+92 = 3) and its flag cleared */
-ORIG(0x0605E82C) void bin_doors_back(void)
-{
-    s32 k;
-
-    for (k = 0; k < 4; k++) {
-        MEM16(sc_obj_get(BIN_OBJS[k]) + 8) = BIN_FACINGS[k];
-        MEM8(sc_obj_get(BIN_OBJS[k]) + 92) = 3;
-        x002_flag_clear(BIN_OBJ_FLAGS[k]);
-    }
-}
 
 /* the rooms of entry e (4-12) shown, with their actors; the shown cells' bounds (in 0x200 units, rows from the far
  * side) into the visible rectangle, each cell's byte its index * 4 - 64 (-52 hidden) for SGL */

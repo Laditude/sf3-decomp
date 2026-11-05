@@ -287,13 +287,6 @@ ORIG(0x0605EB60) __attribute__((optimize("no-bit-tests"))) s32 s318_free_y(void)
     return y;
 }
 
-/* flag 0x11A, sound 0xF0 */
-ORIG(0x0605EBD8) s32 s318_sound(void)
-{
-    x002_flag_set(0x11A);
-    s1st_sound_cmd(0xF0);
-    return 0;
-}
 
 /* the leader says message 0x9E0 */
 ORIG(0x0605EC0C) s32 s318_leader_says(void)

@@ -307,3 +307,72 @@ ORIG(0x0605F4BC) void f_0605F4BC(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define FUN_060703e4 ((s32 (*)())0x060703E4)
+#define f_0605E06C ((s32 (*)())0x0605E06C)
+#define f_0606109C ((s32 (*)())0x0606109C)
+#define f_06061740 ((s32 (*)())0x06061740)
+void f_0605E0D4(void);
+undefined4 f_0605E448(undefined4 param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x0605E0D4) void f_0605E0D4(void)
+{
+  int iVar1;
+  
+  iVar1 = f_0605E06C(0xeb);
+  if (iVar1 != 0) {
+    f_0606109C(0x3e,0x3e,0x1c,0x23,1,1);
+    f_06061740(0x3e,0x3e,0x1c,0x23,1,1);
+  }
+  return;
+}
+
+ORIG(0x0605E448) undefined4 f_0605E448(undefined4 param_1,int param_2,int param_3,int param_4)
+{
+  short sVar1;
+  int iVar2;
+  code *pcVar3;
+  int unaff_r8;
+  int in_pr;
+  
+  x002_cutscene_begin();
+  f_0605E0D4();
+  iVar2 = x012_unit_path_to(7,param_2,param_3,param_4,in_pr,unaff_r8);
+  if (iVar2 != 0) {
+    x012_ai_strategy_item(0x3d,*(int *)(iVar2 + 0xc),*(int *)(iVar2 + 0x14),param_4,in_pr);
+  }
+  FUN_060703e4(0x3d,7,0x6063d74);
+  x012_unit_path_to_partial(0x3d,0x80000,0x40000,param_4,in_pr,unaff_r8);
+  (*(volatile u8 *)0x060B89DD) = 0x11;
+  (*(volatile u8 *)0x060B89DC) = 0x11;
+  (*(volatile u8 *)0x060B89DE) = 0x11;
+  (*(volatile u8 *)0x060B839B) = 0x12;
+  (*(volatile u8 *)0x060B839C) = 0x12;
+  (*(volatile u8 *)0x060B839D) = 0x12;
+  (*(volatile u8 *)0x060B839E) = 0x12;
+  (*(volatile u8 *)0x060B839F) = 0x12;
+  (*(volatile u8 *)0x060B83A0) = 0x12;
+  sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
+  if (sVar1 == 10) {
+    pcVar3 = (code *)0x605e284;
+  }
+  else {
+    if (sVar1 == 2) goto LAB_0605e4e6;
+    if (sVar1 == 4) {
+      iVar2 = x002_flag_test(0xc46);
+      if (iVar2 != 0) goto LAB_0605e4e6;
+      x002_flag_set(0xc46);
+      pcVar3 = (code *)0x605e6a0;
+    }
+    else {
+      if (sVar1 != 5) goto LAB_0605e4e6;
+      pcVar3 = (code *)0x605f1bc;
+    }
+  }
+  (*pcVar3)();
+LAB_0605e4e6:
+  x002_cutscene_end();
+  return 0;
+}
+

@@ -123,20 +123,6 @@ ORIG(0x0605E54C) s32 hdr_16(void)
     return 0;
 }
 
-/* an object's callback: its angle (+8) turns toward +104 by 0x1000 at most a frame */
-ORIG(0x0605E59C) s32 face_step(u8 *o)
-{
-    s16 d = MEM16(o + 104) - MEM16(o + 8);
-
-    if (d) {
-        if (d > 0x1000)
-            d = 0x1000;
-        if (d < -0x1000)
-            d = -0x1000;
-        MEM16(o + 8) += d;
-    }
-    return 0;
-}
 
 /* a unit's object turns to its record's facing (+0x80) */
 ORIG(0x0605E5CC) void face_set(s32 unit)

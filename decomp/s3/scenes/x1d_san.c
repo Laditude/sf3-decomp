@@ -1,6 +1,8 @@
 /* X1D_SAN.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605F0B4 sc_d_san_0605F0B4   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
+#define f_0605F32C sc_d_san_0605F32C   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -323,56 +325,6 @@ ORIG(0x0605EA6C) void f_0605EA6C(int *param_1,int param_2)
   return;
 }
 
-ORIG(0x0605F0B4) void f_0605F0B4(void)
-{
-  u32 pipe_frame[19];   /* the stack locals at Ghidra's offsets */
-  int iVar1;
-  int iVar2;
-  dword a0;
-  short *psVar3;
-  dword a0_00;
-  
-  f_0605F32C();
-  iVar1 = x002_flag_test(0x111);
-  if (iVar1 == 1) {
-    x006_gouraud_build();
-  }
-  ((dword *)((u8 *)pipe_frame + 0xC))[0] = 0x10000;
-  ((dword *)((u8 *)pipe_frame + 0xC))[1] = 0x10000;
-  ((dword *)((u8 *)pipe_frame + 0xC))[2] = 0x10000;
-  (*(undefined2 *)((u8 *)pipe_frame + 0x18)) = 0;
-  (*(undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
-  (*(undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
-  iVar1 = 0;
-  a0_00 = 0x604af80;
-  psVar3 = (short *)0x604ad00;
-  do {
-    if (-1 < *psVar3) {
-      ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
-      (*(int *)((u8 *)pipe_frame + 0x24)) = (int)psVar3[2] << 0x10;
-      ((int *)((u8 *)pipe_frame + 0x0))[2] = (int)psVar3[3] << 0x10;
-      ((int *)((u8 *)pipe_frame + 0x0))[1] = 0;
-      if (((int *)((u8 *)pipe_frame + 0x0))[0] < (int)(*(volatile u16 *)0x06063710) << 0x10) {
-        a0 = 0x60636a0;
-      }
-      else {
-        a0 = 0x60636e0;
-      }
-      (*(int *)((u8 *)pipe_frame + 0x20)) = ((int *)((u8 *)pipe_frame + 0x0))[0];
-      (*(int *)((u8 *)pipe_frame + 0x28)) = ((int *)((u8 *)pipe_frame + 0x0))[2];
-      s1st_CC60(a0);
-      iVar2 = s1st_C91C((int)&(*(int *)((u8 *)pipe_frame + 0x20)),0xb40000);
-      if (-1 < iVar2) {
-        f_0605ED8C(((int *)((u8 *)pipe_frame + 0x0)),((dword *)((u8 *)pipe_frame + 0xC)),&(*(undefined2 *)((u8 *)pipe_frame + 0x18)));
-        s1st_sprite(a0_00);
-      }
-    }
-    a0_00 = a0_00 + 0x14;
-    iVar1 = iVar1 + 1;
-    psVar3 = psVar3 + 5;
-  } while (iVar1 < 0x40);
-  return;
-}
 
 ORIG(0x0605F1BC) void f_0605F1BC(void)
 {
@@ -442,44 +394,6 @@ LAB_0605f2ca:
   } while( true );
 }
 
-ORIG(0x0605F32C) void f_0605F32C(void)
-{
-  int iVar1;
-  int iVar2;
-  int iVar3;
-  int iVar4;
-  short *extraout_r2;
-  
-  x006_light_get();
-  s1st_15620();
-  iVar1 = (*(volatile u32 *)0x060636D0);
-  s1st_1568A(0);
-  s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile u16 *)0x06023A1C));
-  s1st_0A274(0x60636e0);
-  s1st_slTranslate(0x38e0000,0xffc00000,0x38e0000);
-  iVar2 = s1st_cos((int)(*(volatile u16 *)0x06062368));
-  if (iVar2 < 0) {
-    iVar2 = iVar2 + 0xff;
-  }
-  ((s32)(iVar2) >> 8);
-  s1st_09B54((int)(short)(*extraout_r2 + (short)iVar2));
-  s1st_09ADC((int)*(short *)(iVar1 + 8));
-  s1st_09A64((int)*(short *)(iVar1 + 6));
-  s1st_slScale(*(int *)(iVar1 + 0x1c),*(int *)(iVar1 + 0x20),*(int *)(iVar1 + 0x24));
-  s1st_slTranslate(0xfc720000,0x400000,0xfc720000);
-  iVar2 = s1st_sin((int)(*(volatile u16 *)0x06062366));
-  iVar2 = s1st_slMulFX(iVar2,0x18000);
-  iVar4 = *(int *)(iVar1 + 0x14);
-  iVar3 = s1st_sin((int)(*(volatile u16 *)0x06062364));
-  iVar3 = s1st_slMulFX(iVar3,0x19999);
-  s1st_slTranslate(*(int *)(iVar1 + 0xc),*(int *)(iVar1 + 0x10) + iVar3,iVar2 - iVar4);
-  s1st_0A274(0x60636a0);
-  s1st_15650();
-  (*(volatile u16 *)0x06062364) = (*(volatile u16 *)0x06062364) + 0x2d8;
-  (*(volatile u16 *)0x06062366) = (*(volatile u16 *)0x06062366) + 0x2d8;
-  (*(volatile u16 *)0x06062368) = (*(volatile u16 *)0x06062368) + 0x1b4;
-  return;
-}
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"

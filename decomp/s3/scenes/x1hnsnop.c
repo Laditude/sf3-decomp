@@ -1,6 +1,7 @@
 /* X1HNSNOP.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
  * (funcdiff: the grid and captured calls); to be named and read. */
 #include "scene.h"
+#define f_0605F8C8 sc_hnsnop_0605F8C8   /* lib_xdisc.c (tools/decomp/scene_promote.py) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
@@ -1150,16 +1151,4 @@ ORIG(0x0606023C) void f_0606023C(void)
 #include "ghidra.h"
 int f_0605F8C8(void);
 
-ORIG(0x0605F8C8) int f_0605F8C8(void)
-{
-  int iVar1;
-  int pipe_r0;
-  
-  iVar1 = s1st_rand_n(100);
-  if (iVar1 < 4) {
-    pipe_r0 = ((s32 (*)())s1st_sound_cmd)(0x245);
-    iVar1 = pipe_r0;
-  }
-  return iVar1;
-}
 
