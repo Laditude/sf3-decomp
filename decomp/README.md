@@ -192,6 +192,17 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     anyway; the boosted battle ends at 5,420 frames instead of 7,560), X1BTL328 (the three-front shrines, 60 enemies)
     52 -> 62, still not over: what's left there is outcome dialogue (whose reinforcements got away), so the story
     flags matter more than strength.
+  - **The whole system** (`tools/decomp/build_modules.py`, `emu/system_lockstep.py`, 5 Nov 2026): every module's
+    hybrid built at once with a check that no two overflow areas overlap (the first build found three: X022 on
+    X012's area, X031 and X033 on X026's; each has its own now), then the scene states played with all 32 hybrids,
+    1ST's game code and the scene's own installed together against the pure original (modules the game loads again
+    are reinstalled each frame). First runs: X1AHIRU and X1BTL304 0 with different logic (the battle "the same values
+    apart from speed": everything in C runs faster, 258 of 3,000 frames equal). Sizes from the build reports: GCC's
+    code for the 2,417 module functions is 88.1% of the original's bytes (each module 79-94%); 363 functions are
+    larger than their own slot, which is all the overflow is.
+  - **The AI-timing battles** (S3 X1BTL308/311/325/336, S2 X1BTL230_R38): holding the random seed per game frame
+    instead of per V-blank leaves X1BTL308's s0512 state differing the same way (the same two bytes), so the AI's
+    work crosses game frames, not only V-blanks; proving these the same needs random draws independent of timing.
   - funcdiff compares a call through a module's export slot (`mov.l @(d,pc),r0; jmp @r0`) as a call of the code it
     jumps to: the ported S1 scenes call X005's code at 0x0603DBD4 directly, their C the export x005_obj_set_script
     (0x0603C93C), 15 of S1's first 57 packets.
