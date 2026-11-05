@@ -54,6 +54,10 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
 5. Merge (unless --no-merge), under a lock: the passed drafts appended to x1<name>.c (created with a header if
    missing) and lib_scnpipe.c, then scenes.py build of the file (and of every file with a copy of a new block) with
    the default folders and scenes.py links on them; a draft an error or a links problem names is taken back out.
+   When a draft that passed the grid alone (no call captured) is merged, the file is then played in lockstep
+   (emu/scene_lockstep.py --freeze-rng, every state of its rows): if the logic differs, the grid-only drafts are taken
+   out (and, if it still differs, the rest); a file whose lockstep record already differed isn't checked (5 Nov 2026:
+   PD X1F3BKUP's new-game cutscene, which never returned in the grid, changed the scene).
 6. A packet for the rest: Work/decomp_build/S3/scenes/todo/<FILE>_<ADDR>.md (the failure, the draft, the disassembly,
    the commands) and <FILE>_<ADDR>.c (the draft: fix it there, keeping its ORIG()/LIB() line, then run
    `scene_pipe.py FILE --only ADDR`, with --no-merge to try it only). A merged function's packet is deleted.
@@ -1726,7 +1730,8 @@ def process(file, a):
     # 5. merge
     merged = []
     if passed and not a.no_merge:
-        merged = merge(file, {x: chunks[x] for x in passed}, shared, kinds, libs, fails, log)
+        merged = merge(file, {x: chunks[x] for x in passed}, shared, kinds, libs, fails, log,
+                       grid_only={x for x in passed if verdict[x] == 'grid'})
     for x in passed:
         if x not in merged and x in fails: verdict[x] = 'merge'
     # capture states only failed functions need are kept
@@ -1765,10 +1770,36 @@ def process(file, a):
     return f'{file}: {len(todo)} to do: ' + ', '.join(parts) + tail
 
 
-def merge(file, chunks, shared, kinds, libs, fails, log):
+def lockstep_ok(file, log):
+    """emu/scene_lockstep.py --freeze-rng on the file's default build: True when its logic is identical in every state
+    (or it has none), False when not, None when its record from before (DEFAULT_OUT/lockstep/<FILE>.txt) already
+    differed (not a check then)"""
+    rp = os.path.join(DEFAULT_OUT, 'lockstep', file + '.txt')
+    rec = read(rp)
+    if re.search(r'^\d+ states, [1-9]\d* with different logic', rec or '', re.M):
+        log(f'lockstep: {file} differed before the merge: not checked'); return None
+    t = time.time()
+    code, out = run([PY, '-I', os.path.join(EMU, 'scene_lockstep.py'), file[:-4], '--freeze-rng', '--jobs', '1']
+                    + (['--disc', DISC] if DISC != 'S3' else []), env=dict(SCENES_OUT=DEFAULT_OUT))
+    line = next((l for l in out.splitlines() if l.startswith(file)), out.strip()[-200:])
+    log(f'lockstep {line.strip()} ({time.time() - t:.0f} s)')
+    same = bool(re.search(r' 0 with different logic|no state', line))
+    if not same:                                       # the drafts come out again: the record from before stays
+        if rec is None:
+            if os.path.exists(rp): os.remove(rp)
+        else: write(rp, rec)
+    return same
+
+
+def merge(file, chunks, shared, kinds, libs, fails, log, grid_only=()):
     """appends the passed drafts to x1<name>.c and lib_scnpipe.c, builds the files they reach with the default folders
-    and runs scenes.py links on them; a draft an error or a problem names is taken back out -> [merged addrs]"""
+    and runs scenes.py links on them; a draft an error or a problem names is taken back out. When a draft that passed
+    the grid alone (grid_only: no call of it captured) is merged, the file is played in lockstep (lockstep_ok); if its
+    logic differs, those drafts are taken back out (5 Nov 2026: PD X1F3BKUP's new-game cutscene, which never returned
+    in the grid, changed the scene) -> [merged addrs]"""
     sc = scenes.Scenes()
+    grid_only = set(grid_only)
+    lock = 'todo'                                      # the lockstep check: todo / again (grid-only drafts out) / done
     x1 = os.path.join(OWN_SRC, x1name(file)); lp = os.path.join(OWN_SRC, LIBFILE)
     ok = dict(chunks)
     with merge_lock():
@@ -1823,16 +1854,28 @@ def merge(file, chunks, shared, kinds, libs, fails, log):
             if file in broken and not blamed:          # the file doesn't build in the default settings: undo all
                 for x in ok: fails[x] = 'merge: the file does not build with the default settings'
                 ok = {}; break
+            if not blamed and ok and file not in broken and (lock == 'again' or lock == 'todo' and set(ok) & grid_only):
+                res = lockstep_ok(file, log)           # the strong test: the scene played in lockstep
+                if res is False:                       # the grid-only drafts out; still different: all of them
+                    who = sorted(set(ok) & grid_only) if lock == 'todo' else sorted(ok)
+                    for x in who:
+                        blamed[x] = f'lockstep: the scene differs with these {len(who)} drafts in (taken out together)'
+                    lock = 'again' if lock == 'todo' and set(ok) - set(who) else 'done'
+                else:
+                    lock = 'done'
             if not blamed:
                 settled = bool(ok); break
             for x, m in blamed.items():
                 fails[x] = 'merge: ' + m; ok.pop(x, None)
             restore()
             if not ok: break
-        if not settled:                                # nothing (left) to merge: the files as they were
-            restore()
-            for x in ok: fails.setdefault(x, 'merge: no build settled')
+        if not settled:                                # nothing (left) to merge: the files as they were, and their
+            restore()                                  # builds (one with drafts a links problem or lockstep took out
+            for x in ok: fails.setdefault(x, 'merge: no build settled')    # was written)
             ok = {}
+            for f in files:
+                err, _ = build_one(f, OWN_SRC, DEFAULT_OUT, ','.join(libs) if USER_LIBS else None, None)
+                if err: log(f'rebuild of {f} as it was: {err[:200]}')
     log(f'merged {len(ok)}: ' + ', '.join(f'{x:08X}' for x in sorted(ok)))
     return sorted(ok)
 

@@ -193,6 +193,14 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   `scene_states.py --disc D`, the unified image): `--plan` writes the disc's batches (`Work/decomp_build/<D>/scenes/
   batches`: S1 285 LIB + 1,417 OWN lines, S2 371 + 1,924, the PD 42 + 121), the shared ones become blocks of
   `lib_scnpipe_<d>.c` (`<d>_<file>_<ADDR>`, LIBSYMs `<d>s_...`), packets go to `Work/decomp_build/<D>/scenes/todo`.
+  The PD (5 Nov): 122 of its 163 functions merged (32 blocks, 90 own), 41 packets; the PD at 1,679 of 1,792
+  functions in C (87.1% of the code bytes, from 71.5%), `links` 0 problems, `scene_lockstep.py --disc PD
+  --freeze-rng` 28 of 28 files identical (X1F3BKUP's new-game cutscene, a grid-only pass that never returned, made
+  row 24 differ: back to the original, and the pipeline now plays a file in lockstep after merging such a draft);
+  `scene_test.py --disc PD` the baseline's differences plus junk-argument ones in library C (`sc_hq_talk_start`
+  under the actor id 1 reaches a PD block whose call Ghidra gave the function's own r6/r7, where the original passes
+  what `x002_flag_test` left: X022's `say`, which reads two; `sc_map_set_heights` reading code bytes through a junk
+  pointer).
 - **Testing the other discs** (plan, 4 Nov 2026). Their scenes run only in the unified image (4 MB cart, banks,
   portals). There already: `emu/lockstep.py` and `funcdiff.py` take any image and state (the overflow code goes into
   the state's cart RAM at 0x025C0000, which SF3X leaves free); `emu/story_run.py IMAGE s1|s2 OUT --states`
