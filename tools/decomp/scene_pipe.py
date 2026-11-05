@@ -1,8 +1,9 @@
 """A scene file's own functions from Ghidra's drafts to tested C without an agent: drafted (tools/decomp/ghidra2c.py),
 built and tested in a staging area, those that pass merged into decomp/s3/scenes, a packet left for each that doesn't.
 
-    python -I tools/decomp/scene_pipe.py FILE [FILE...] [--jobs 1] [--only ADDR,...] [--no-merge] [--frames 400]
-                                         [--max-calls 5] [--states 3] [--partners 2] [--no-captures] [--build-only]
+    python -I tools/decomp/scene_pipe.py FILE [FILE...] [--disc S1|S2|PD] [--jobs 1] [--only ADDR,...] [--no-merge]
+                                         [--frames 400] [--max-calls 5] [--states 3] [--partners 2] [--no-captures]
+                                         [--build-only]
 
 FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; the details in STAGE/<FILE>/pipe.log
 (STAGE is Work/decomp_build/S3/scenes_pipe). Per file:
@@ -57,6 +58,16 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
    draft (Ghidra's export has no function there: a packet too) / overflows / merged.
 
 Reruns skip what was merged. --jobs N runs N files at once (one emulator process each).
+
+--disc S1|S2|PD (5 Nov 2026): that disc's scene files as the unified build ports them (tools/decomp/scenes.py --disc),
+with the disc's own C in decomp/<d>/scenes: x1<name>.c, and lib_scnpipe_<d>.c for the shared functions (blocks
+<d>_<file>_<ADDR>, LIBSYMs <d>s_<file>_<ADDR>, naming the disc's files; S3's library compiles before it). Its folders:
+batches, todo and the staging area under Work/decomp_build/<D>/ (scenes/batches, scenes/todo, scenes_pipe), Ghidra's
+drafts Work/decomp/full/<D>SC2 and the import's .setup files Work/<D>SC2 (tools/ghidra/scenes_import.py --disc),
+states, originals and the image from emu/scene_states.py's disc_setup (the unified image), captures
+Work/runs/capture/scenes_pipe_<D>. The batches: `scene_pipe.py --disc D --plan` writes them from scenes.py's analysis
+(the functions with no copy in S3 and no C: shared by two or more of the disc's files a LIB line in the batch of the
+first, the rest OWN lines).
 """
 import os, re, io, sys, json, time, glob, bisect, shutil, struct, hashlib, argparse, datetime, tempfile, contextlib
 import subprocess, collections, traceback
@@ -79,6 +90,31 @@ LIBFILE = 'lib_scnpipe.c'
 POP = '#pragma GCC diagnostic pop'
 USER_LIBS = os.environ.get('SCENES_LIBS')              # the caller's setting: the lib files every build compiles
 DEFAULT_OUT = scenes.OUT                               # "the default settings" of the merge check
+DISC = 'S3'                                            # set_disc(): another disc's folders and names
+OWN_SRC = SRC                                          # where x1<name>.c and LIBFILE are (decomp/<d>/scenes)
+SETUPS = os.path.join(WORK, 'S3SC2')                   # the Ghidra import's .setup files
+ORIGS = os.path.join(WORK, 'S3', 'scenes')             # the original scene files
+PFX = 'sc'                                             # LIB block names PFX_<file>_<ADDR>, LIBSYMs PFXs_<file>_<ADDR>
+
+
+def set_disc(disc):
+    """another disc's folders, lib file and names (before the first scenes.Scenes())"""
+    global DISC, OWN_SRC, SETUPS, ORIGS, PFX, BATCHES, STAGE, TODO, CAPS, STATES, GHIDRA, CUE, LIBFILE, DEFAULT_OUT
+    disc = disc.upper()
+    if disc == 'S3': return
+    if _SC: sys.exit('set_disc() after the analysis was read')
+    scenes.set_disc(disc)
+    sys.path.insert(0, EMU); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import scene_states
+    s = scene_states.disc_setup(disc)
+    base = os.path.join(WORK, 'decomp_build', disc)
+    DISC, OWN_SRC, PFX, LIBFILE = disc, scenes.disc_src(disc), disc.lower(), f'lib_scnpipe_{disc.lower()}.c'
+    BATCHES, TODO = os.path.join(base, 'scenes', 'batches'), os.path.join(base, 'scenes', 'todo')
+    STAGE, CAPS = os.path.join(base, 'scenes_pipe'), os.path.join(WORK, 'runs', 'capture', 'scenes_pipe_' + disc)
+    STATES, CUE, ORIGS = s['states'], s['cue'], s['originals']
+    GHIDRA = ghidra2c.DRAFTS = os.path.join(WORK, 'decomp', 'full', disc + 'SC2')
+    SETUPS = ghidra2c.SETUPS = os.path.join(WORK, disc + 'SC2')
+    DEFAULT_OUT = scenes.OUT
 PY = sys.executable
 GH_TYPES = r'\b(undefined[1248]?|byte|word|dword|uint|ushort|ulonglong|longlong|bool|code)\b'
 TODAY = datetime.date.today().isoformat()
@@ -105,6 +141,18 @@ typedef s32 gh_code();
 #define GH_CONCAT44(hi, lo) (((unsigned long long)(u32)(hi) << 32) | (u32)(lo))
 '''
 LIB_TAIL = POP + '   /* scene_pipe.py adds its blocks above this line */\n'
+
+
+def lib_head():
+    """a new LIBFILE's head: S3's, or another disc's (its blocks and LIBSYMs name that disc's files; the gh_ types
+    are lib_scnpipe.c's when S3's library compiles before it)"""
+    if DISC == 'S3': return LIB_HEAD
+    h = LIB_HEAD.replace('lib_scnpipe.c: functions two or more scene files share',
+                         f'{LIBFILE}: functions two or more of {DISC}\'s scene files share')
+    h = h.replace('(sc_<file>_<address>)', f'({PFX}_<file>_<address>; files are {DISC}\'s)')
+    h = h.replace('(scs_<file>_<address>,', f'({PFX}s_<file>_<address>,')
+    h = h.replace('typedef unsigned char gh_undefined', '#ifndef GH_CONCAT44\ntypedef unsigned char gh_undefined')
+    return h.rstrip('\n') + '\n#endif\n'
 
 _SC = []
 _Scenes = scenes.Scenes
@@ -464,9 +512,11 @@ class Log:
 
 @contextlib.contextmanager
 def scene_env(src, out=None, libs=None, own=None):
-    """scenes.py's source folder, build folder, SCENES_LIBS and SCENES_OWN for one step (None: unset)"""
-    saved = scenes.SRC, scenes.OUT, {k: os.environ.get(k) for k in ('SCENES_LIBS', 'SCENES_OWN')}
-    scenes.SRC = src
+    """scenes.py's source folder (another disc: its own folder, scenes.SRCS), build folder, SCENES_LIBS and SCENES_OWN
+    for one step (None: unset)"""
+    saved = scenes.SRC, scenes.OUT, {k: os.environ.get(k) for k in ('SCENES_LIBS', 'SCENES_OWN')}, scenes.SRCS.get(DISC)
+    if DISC == 'S3': scenes.SRC = src
+    else: scenes.SRCS[DISC] = src
     if out: scenes.OUT = out
     for k, v in (('SCENES_LIBS', libs), ('SCENES_OWN', own)):
         if v is None: os.environ.pop(k, None)
@@ -475,6 +525,9 @@ def scene_env(src, out=None, libs=None, own=None):
         yield
     finally:
         scenes.SRC, scenes.OUT = saved[0], saved[1]
+        if DISC != 'S3':
+            if saved[3] is None: scenes.SRCS.pop(DISC, None)
+            else: scenes.SRCS[DISC] = saved[3]
         for k, v in saved[2].items():
             if v is None: os.environ.pop(k, None)
             else: os.environ[k] = v
@@ -483,9 +536,9 @@ def scene_env(src, out=None, libs=None, own=None):
 def lib_set():
     """the lib files a build compiles: the caller's SCENES_LIBS, else every lib*.c; lib_scnpipe.c always"""
     only = [x.strip() for x in (USER_LIBS or '').split(',') if x.strip()]
-    names = sorted(f for f in os.listdir(SRC) if f.startswith('lib') and f.endswith('.c') and f != LIBFILE
-                   and (not only or f in only))
-    return names + [LIBFILE]
+    names = lambda d: sorted(f for f in os.listdir(d) if f.startswith('lib') and f.endswith('.c') and f != LIBFILE
+                             and (not only or f in only)) if os.path.isdir(d) else []
+    return (names(SRC) if DISC == 'S3' else names(SRC) + names(OWN_SRC)) + [LIBFILE]
 
 
 def batch_rows():
@@ -504,7 +557,7 @@ def engine_names(file):
     """{name: address} of the engine functions Ghidra's import named (its .setup), and the names scene.h defines"""
     known = set(re.findall(r'#define\s+(\w+)', read(os.path.join(SRC, 'scene.h')) or ''))
     engine = {}
-    p = os.path.join(WORK, 'S3SC2', file + '.setup')
+    p = os.path.join(SETUPS, file + '.setup')
     for ln in open(p) if os.path.exists(p) else []:
         q = ln.split()
         if len(q) > 2 and q[0] == 'SIG': engine.setdefault(q[2], int(q[1], 16))
@@ -517,7 +570,7 @@ def engine_sigs(file):
     ({name: [(address, None, None)]} where the .setup has none)"""
     if file not in _sigs:
         out = collections.defaultdict(list)
-        p = os.path.join(WORK, 'S3SC2', file + '.setup')
+        p = os.path.join(SETUPS, file + '.setup')
         for ln in open(p) if os.path.exists(p) else []:
             q = ln.split()
             if len(q) > 4 and q[0] == 'SIG': out[q[2]].append((int(q[1], 16), int(q[3]), q[4]))
@@ -602,7 +655,7 @@ def callee_reads(file, t):
     overlay's slot (0x06078000: X023's shops, X033's classes, ...) is unknown: the module differs per scene."""
     table, dn = args_read_tables()
     eff = lambda x: table[x] if x in table else dn.get(x)
-    p = os.path.join(WORK, 'S3SC2', file + '.setup')
+    p = os.path.join(SETUPS, file + '.setup')
     for ln in open(p) if os.path.exists(p) else []:
         q = ln.split()
         if len(q) < 4 or q[0] != 'BLOCK': continue
@@ -992,7 +1045,7 @@ def drafts(orig, todo, shared, log):
         if not group: continue
         saved = ghidra2c.DRAFTS; ghidra2c.DRAFTS = folder
         try:
-            with scene_env(SRC, libs=','.join(lib_set())):
+            with scene_env(OWN_SRC, libs=','.join(lib_set())):
                 text, n, total = ghidra2c.convert(file, set(group), lib_of)
         finally:
             ghidra2c.DRAFTS = saved
@@ -1103,7 +1156,7 @@ def finish(orig, chunks, own):
     or whose void result is used, made through an unprototyped pointer (4 Nov 2026: X1DST_I's f_0605E6A4 merged as
     (void), called with two)"""
     file = orig.file
-    base = read(os.path.join(SRC, x1name(file))) if own else None
+    base = read(os.path.join(OWN_SRC, x1name(file))) if own else None
     known = c_functions(base or '')
     for a, c in chunks.items():
         known[fn_name(c['sig'])] = (re.sub(r'^' + ATTRS, '', c['sig'].split(fn_name(c['sig']))[0]).strip(),
@@ -1207,13 +1260,16 @@ def lib_section(file, chunks, kinds, lib):
     # a block takes the name a lib file already declares at its address (lib_town2.c's LIBSYM sc_dma_job_done at
     # X1DREAM 0x060608AC): scenes.resolve() then reads that LIBSYM as a call to the block, where a new name would
     # leave the old one undefined (4 Nov 2026)
-    named = {s['addr']: s['name'] for s in lib.syms if s['file'] == file and not s['name'].startswith('scs_')}
-    bname = lambda v: named.get(v) or f'sc_{st}_{v:08X}'
+    SP = PFX + 's_'                                              # a new LIBSYM's prefix (scs_, s1s_...)
+    named = {s['addr']: s['name'] for s in lib.syms if s['disc'] == DISC and s['file'] == file
+             and not s['name'].startswith(SP)}
+    bname = lambda v: named.get(v) or f'{PFX}_{st}_{v:08X}'
     engine, known = engine_names(file)
-    lib_at = {(b['file'], b['addr']): b for b in lib.blocks}
-    syms = [s for s in lib.syms if s['file'] == file             # in the library's order, as scenes.resolve() reads
-            and not (s['addr'] in chunks and s['name'] == f'scs_{st}_{s["addr"]:08X}')]   # them (not one renamed below)
-    later = lambda path: os.path.basename(path) > LIBFILE        # compiled after lib_scnpipe.c: declare it again here
+    lib_at = {(b['file'], b['addr']): b for b in lib.blocks if b['disc'] == DISC}
+    syms = [s for s in lib.syms if s['disc'] == DISC and s['file'] == file   # in the library's order, as resolve()
+            and not (s['addr'] in chunks and s['name'] == f'{SP}{st}_{s["addr"]:08X}')]   # reads them (not one renamed)
+    # compiled after LIBFILE (another disc: S3's lib files never are): declare it again here
+    later = lambda x: x['disc'] == DISC and os.path.basename(x['path']) > LIBFILE
     fails, done = {}, {}
     for a in sorted(chunks):
         c = chunks[a]
@@ -1224,19 +1280,19 @@ def lib_section(file, chunks, kinds, lib):
             # layout in the other files (sc_drift_cam + 0x9C in X1HIGASI, two addresses in X1NISI, 4 Nov 2026)
             s = None
             for x in syms:
-                near = 0x10 if not x['name'].startswith('scs_') else 0x100
+                near = 0x10 if not x['name'].startswith(SP) else 0x100
                 if 0 <= v - x['addr'] < near and (s is None or x['addr'] > s['addr']): s = x
             if s:
                 symfor[v] = (s['name'], s['addr'])
-                if later(s['path']): extra.append(open(s['path'], encoding='utf-8').read().split('\n')[s['line'] - 1])
+                if later(s): extra.append(open(s['path'], encoding='utf-8').read().split('\n')[s['line'] - 1])
             else:
-                n = f'scs_{st}_{v:08X}'; symfor[v] = (n, v)
+                n = f'{SP}{st}_{v:08X}'; symfor[v] = (n, v)
                 extra.append(f'LIBSYM({F}, 0x{v:08X}) extern u8 {n}[];')
         def expr(v, call):
             if v in chunks: e = '&' + bname(v)
             elif (file, v) in lib_at:
                 b = lib_at[(file, v)]; e = '&' + b['name']
-                if later(b['path']): extra.append('extern ' + ' '.join(b['body']).split('{')[0].strip() + ';')
+                if later(b): extra.append('extern ' + ' '.join(b['body']).split('{')[0].strip() + ';')
             else:
                 near = [x for x in symfor if x <= v < x + 0x100]
                 if not near: raise ValueError(f'in-file address 0x{v:08X} is none of the function\'s literals '
@@ -1272,14 +1328,14 @@ def lib_section(file, chunks, kinds, lib):
         lines.append('')
     # an earlier block reached one of these through a LIBSYM (it wasn't a block then): scenes.resolve() takes the
     # address as the library function now and leaves that LIBSYM undefined, so the earlier blocks use the name
-    renames = {f'scs_{st}_{a:08X}': (bname(a), f'extern {d["sig"]};', f'LIBSYM({F}, 0x{a:08X})') for a, d in done.items()}
+    renames = {f'{SP}{st}_{a:08X}': (bname(a), f'extern {d["sig"]};', f'LIBSYM({F}, 0x{a:08X})') for a, d in done.items()}
     return lines, lmap, fails, {bname(a): a for a in done}, renames
 
 
 def lib_text(base, section, renames=None):
     """lib_scnpipe.c (base: its text now, None: new) with a section added above its closing pop (and the renames
     lib_section() gives applied to what was there) -> (text, offset)"""
-    lines = (base if base is not None else LIB_HEAD + '\n' + LIB_TAIL).rstrip('\n').split('\n')
+    lines = (base if base is not None else lib_head() + '\n' + LIB_TAIL).rstrip('\n').split('\n')
     for old, (new, proto, decl) in (renames or {}).items():
         lines = [proto if ln.startswith(decl) and re.search(r'\b%s\b' % old, ln) else re.sub(r'\b%s\b' % old, new, ln)
                  for ln in lines]
@@ -1306,7 +1362,7 @@ def stray_owners(c_file, inc):
     try:
         obj = os.path.join(work, 'c.o')
         hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', inc,
-                    '-c', c_file, '-o', obj])
+                    '-I', SRC, '-c', c_file, '-o', obj])     # SRC: scene.h, ghidra.h (another disc's staging has none)
         rel = hybrid.run([hybrid.tool('objdump'), '-r', obj])
     except SystemExit:
         return set()
@@ -1410,7 +1466,7 @@ def run(cmd, env=None, timeout=None):
 def emu_modules():
     sys.path.insert(0, EMU); sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import scene_test, scene_states
-    rows = scene_states.scene_files()
+    rows = scene_test.set_disc(DISC) if DISC != 'S3' else scene_states.scene_files()
     inv = collections.defaultdict(list)
     for k, f in rows.items(): inv[f].append(k)
     return scene_test, rows, inv
@@ -1422,8 +1478,8 @@ def load_states(f, inv, k):
     load = [os.path.join(STATES, f'sc{n}_load.state') for n in ns]
     story = []
     for n in ns:
-        xs = [x for x in os.listdir(STATES) if re.fullmatch(rf'sc{n}_s(\d+)_load\.state', x)]
-        story += [os.path.join(STATES, x) for x in sorted(xs, key=lambda x: int(re.search(r'_s(\d+)_', x).group(1)))]
+        xs = [x for x in os.listdir(STATES) if re.fullmatch(rf'sc{n}_st?(\d+)_load\.state', x)]   # another disc: _st
+        story += [os.path.join(STATES, x) for x in sorted(xs, key=lambda x: int(re.search(r'_st?(\d+)_', x).group(1)))]
     return [p for p in load + story if os.path.exists(p)][:k]
 
 
@@ -1493,11 +1549,10 @@ def process(file, a):
     orig = Original(file)
     libs = lib_set()
     # 1. to do
-    with scene_env(SRC, libs=None):
+    with scene_env(OWN_SRC, libs=None):
         every = scenes.Library()
-    covered = {sc.funcs[b['file']][b['addr']]['sig'] for b in every.blocks
-               if b['file'] in sc.funcs and b['addr'] in sc.funcs[b['file']]}
-    x1 = os.path.join(SRC, x1name(file))
+    covered = scenes.block_sigs(sc, every)
+    x1 = os.path.join(OWN_SRC, x1name(file))
     done = {int(x, 16) for x in re.findall(r'ORIG\((0x[0-9A-Fa-f]+)\)', read(x1) or '')}
     todo = []
     for r in batch_rows().get(file, []):
@@ -1531,14 +1586,14 @@ def process(file, a):
     built, base_error = [], None
     for it in range(40):
         shutil.rmtree(src, ignore_errors=True); os.makedirs(src)
-        for n in ['scene.h', 'ghidra.h'] + libs[:-1]:
-            if os.path.exists(os.path.join(SRC, n)): shutil.copy(os.path.join(SRC, n), src)
-        with scene_env(SRC, libs=','.join(libs)):
+        for n in (['scene.h', 'ghidra.h'] if DISC == 'S3' else []) + libs[:-1]:   # another disc: its own lib files
+            if os.path.exists(os.path.join(OWN_SRC, n)): shutil.copy(os.path.join(OWN_SRC, n), src)
+        with scene_env(OWN_SRC, libs=','.join(libs)):
             lib = scenes.Library()
         sh = {x: c for x, c in chunks.items() if x in shared and x not in fails}
         sec, smap, sfails, names, renames = lib_section(file, sh, kinds, lib)
         fails.update(sfails)
-        ltext, off = lib_text(read(os.path.join(SRC, LIBFILE)), sec, renames)
+        ltext, off = lib_text(read(os.path.join(OWN_SRC, LIBFILE)), sec, renames)
         write(os.path.join(src, LIBFILE), ltext)
         own_c = {x: c for x, c in chunks.items() if x not in shared and x not in fails}
         base_x1 = read(x1)
@@ -1598,7 +1653,7 @@ def process(file, a):
         if os.path.exists(logp): os.remove(logp)
         t = time.time()
         code, text = run([PY, '-I', os.path.join(EMU, 'scene_test.py'), f, '--own', '--only',
-                          ','.join(f'{e:08X}' for e in sorted(mine)), '--jobs', '1', '--', '--quick'],
+                          ','.join(f'{e:08X}' for e in sorted(mine)), '--jobs', '1', '--disc', DISC, '--', '--quick'],
                          env=dict(SCENES_OUT=out))
         log(f'grid {f}: {text.strip().splitlines()[0] if text.strip() else "?"} ({time.time() - t:.0f} s)')
         res = parse_funcdiff(read(logp) or '')
@@ -1613,7 +1668,7 @@ def process(file, a):
             if not called: continue
             t = time.time()
             code, text = run([PY, '-I', os.path.join(EMU, 'funcdiff.py'), scene_test.state_of(f, rows, 'end'),
-                              os.path.join(WORK, 'S3', 'scenes', f), os.path.join(out, f), '0605E000',
+                              os.path.join(ORIGS, f), os.path.join(out, f), '0605E000',
                               '--c', os.path.join(out, 'src', f[:-4] + '.c'), '--only', ','.join(f'{e:08X}' for e in called),
                               '--captures', cd, '--quick', '--args', '0,0,0,0'])
             write(os.path.join(out, 'test', f'{f}_{os.path.basename(st)[:-6]}.txt'), text)
@@ -1685,7 +1740,7 @@ def merge(file, chunks, shared, kinds, libs, fails, log):
     """appends the passed drafts to x1<name>.c and lib_scnpipe.c, builds the files they reach with the default folders
     and runs scenes.py links on them; a draft an error or a problem names is taken back out -> [merged addrs]"""
     sc = scenes.Scenes()
-    x1 = os.path.join(SRC, x1name(file)); lp = os.path.join(SRC, LIBFILE)
+    x1 = os.path.join(OWN_SRC, x1name(file)); lp = os.path.join(OWN_SRC, LIBFILE)
     ok = dict(chunks)
     with merge_lock():
         b_x1, b_lib = read(x1), read(lp)
@@ -1697,7 +1752,7 @@ def merge(file, chunks, shared, kinds, libs, fails, log):
         for it in range(10):
             own_c = {x: c for x, c in ok.items() if x not in shared}
             sh = {x: c for x, c in ok.items() if x in shared}
-            with scene_env(SRC, libs=','.join(libs)):
+            with scene_env(OWN_SRC, libs=','.join(libs)):
                 lib = scenes.Library()
             sec, smap, sfails, names, renames = lib_section(file, sh, kinds, lib)
             for x, m in sfails.items(): fails[x] = 'merge: ' + m; ok.pop(x)
@@ -1716,10 +1771,10 @@ def merge(file, chunks, shared, kinds, libs, fails, log):
             for x in own_c: amaps[file][x] = x
             blamed, broken, nbuilt = {}, [], 0
             for f in files:
-                err, text = build_one(f, SRC, DEFAULT_OUT, ','.join(libs) if USER_LIBS else None, None)
+                err, text = build_one(f, OWN_SRC, DEFAULT_OUT, ','.join(libs) if USER_LIBS else None, None)
                 if err is None:
                     nbuilt += 1; continue
-                found, other = attribute(err, text, linemap, names, amaps[f], os.path.join(DEFAULT_OUT, 'src', f[:-4] + '.c'), SRC)
+                found, other = attribute(err, text, linemap, names, amaps[f], os.path.join(DEFAULT_OUT, 'src', f[:-4] + '.c'), OWN_SRC)
                 found = {x: m for x, m in found.items() if x in ok}
                 log(f'merge build {f}: ' + ('; '.join(f'{x:08X}: {m}' for x, m in found.items()) or 'failed: '
                                             + '; '.join(other[:3])))
@@ -1729,7 +1784,7 @@ def merge(file, chunks, shared, kinds, libs, fails, log):
                 + (f'; {", ".join(broken)} not, for other reasons' if broken else ''))
             if not blamed:
                 buf = io.StringIO()
-                with scene_env(SRC, DEFAULT_OUT, ','.join(libs) if USER_LIBS else None, None), contextlib.redirect_stdout(buf):
+                with scene_env(OWN_SRC, DEFAULT_OUT, ','.join(libs) if USER_LIBS else None, None), contextlib.redirect_stdout(buf):
                     bad = scenes.links([f for f in files if f not in broken])
                 log('links: ' + (buf.getvalue().strip().splitlines() or ['?'])[-1])
                 for ln in bad:
@@ -1754,18 +1809,18 @@ def merge(file, chunks, shared, kinds, libs, fails, log):
 
 
 def packet(file, orig, row, kind, why, chunk, source, results, notes, out, rows, scene_test, log):
-    """Work/decomp_build/S3/scenes/todo/<FILE>_<ADDR>.md and .c for a function that didn't pass"""
+    """Work/decomp_build/<D>/scenes/todo/<FILE>_<ADDR>.md and .c for a function that didn't pass"""
     x = row['addr']
     name = f'{file[:-4]}_{x:08X}'
     shared = row['kind'] != 'OWN'
     end = orig.end(x)
-    o = os.path.join(WORK, 'S3', 'scenes', file)
+    o = os.path.join(ORIGS, file)
     code, dis = run([PY, '-I', os.path.join(ROOT, 'tools', 'sh2', 'scenedis.py'), o, f'{x:08X}', f'{end:08X}'])
     dis = '\n'.join(ln for ln in dis.splitlines() if re.match(r'[0-9A-F]{8}  ', ln))
     md = [f'# {file} 0x{x:08X} ({kind}, {row["size"]} bytes, batch {row["batch"]}): {why}', '']
     md += ['## Failure', '']
     if why == 'no draft':
-        md.append(f'Ghidra\'s export (Work/decomp/full/S3SC2/{file}) has no function at 0x{x:08X} (nor at +2): write it '
+        md.append(f'Ghidra\'s export ({os.path.relpath(GHIDRA, os.path.dirname(WORK)).replace(os.sep, "/")}/{file}) has no function at 0x{x:08X} (nor at +2): write it '
                   'from the disassembly.')
     elif str(why).startswith(('compile', 'merge')):
         md.append(f'    {why}')
@@ -1780,7 +1835,7 @@ def packet(file, orig, row, kind, why, chunk, source, results, notes, out, rows,
         if why == 'untested':
             md.append('funcdiff listed no result for it (the C may compile to the original\'s bytes).')
     for n in notes: md.append(f'- {n}')
-    md += ['', f'## Draft (from {source or "-"}; the pipeline\'s form{", made a LIB block of lib_scnpipe.c" if shared else ""})', '']
+    md += ['', f'## Draft (from {source or "-"}; the pipeline\'s form{", made a LIB block of {LIBFILE}" if shared else ""})', '']
     if chunk:
         md += ['```c', chunk_text(x, chunk, file if shared else None).rstrip('\n'), '```']
     else:
@@ -1791,7 +1846,8 @@ def packet(file, orig, row, kind, why, chunk, source, results, notes, out, rows,
            f'Fix the function in `{os.path.join(TODO, name + ".c")}` (the draft above; keep its '
            f'{"LIB(" + file[:-4] + ", 0x" + format(x, "08X") + ")" if shared else "ORIG(0x" + format(x, "08X") + ")"} line), '
            'then build it alone in the staging area and run its tests there (grid and captured calls, nothing merged):', '',
-           f'    python -I "{os.path.join(ROOT, "tools", "decomp", "scene_pipe.py")}" {file[:-4]} --only {x:08X} --no-merge', '',
+           f'    python -I "{os.path.join(ROOT, "tools", "decomp", "scene_pipe.py")}" {file[:-4]} --only {x:08X} --no-merge'
+           + (f' --disc {DISC}' if DISC != 'S3' else ''), '',
            'Without --no-merge it is merged when it passes (and this packet deleted). funcdiff on the staged build by hand:', '',
            f'    python -I "{os.path.join(EMU, "funcdiff.py")}" "{st}" "{o}" "{os.path.join(out, file)}" 0605E000 '
            f'--c "{os.path.join(out, "src", file[:-4] + ".c")}" --only {x:08X} --quick [--captures DIR]', '']
@@ -1807,9 +1863,47 @@ def packet(file, orig, row, kind, why, chunk, source, results, notes, out, rows,
 
 
 # ---- main -------------------------------------------------------------------------------------------------------
+def plan(per=15):
+    """another disc's batches (BATCHES/scn_NN.txt, per files each, alphabetically): its functions that are in no C and
+    have no copy in S3 (scenes.py cover's "the rest"); those two or more of its files share a LIB line in the batch of
+    the first file (the copy the block is written from; the number of files after it), the others OWN lines"""
+    if DISC == 'S3': sys.exit('--plan: S3\'s batches are written (Work/decomp_build/S3/scenes/batches)')
+    sc, lib = scenes.Scenes(), scenes.Library()
+    s3sigs = set(sc.model.by_sig)
+    groups = collections.defaultdict(list)                     # signature -> [(file, addr)]
+    for file in sorted(sc.data):
+        present = scenes.resolve(sc, lib, file)[0]
+        done = {a for v in present.values() for a in v} | scenes.own_addresses(file, DISC)
+        for a, f in sorted(sc.funcs[file].items()):
+            if a not in done and f['sig'] not in s3sigs: groups[f['sig']].append((file, a))
+    rows = collections.defaultdict(list)                       # file -> [line]
+    nlib = nown = 0
+    for s, L in groups.items():
+        nf = len({n for n, _ in L})
+        if nf > 1:
+            f, a = L[0]
+            rows[f].append((a, f'LIB {f} {a:08X} {sc.funcs[f][a]["size"]} {nf}')); nlib += 1
+        else:
+            for f, a in L:
+                rows[f].append((a, f'OWN {f} {a:08X} {sc.funcs[f][a]["size"]}')); nown += 1
+    os.makedirs(BATCHES, exist_ok=True)
+    old = glob.glob(os.path.join(BATCHES, 'scn_*.txt'))
+    if old: sys.exit(f'{BATCHES}: batches exist ({len(old)}); move them away to plan again')
+    files = sorted(rows)
+    for k in range(0, len(files), per):
+        part = files[k:k + per]
+        lines = [f'FILES {" ".join(part)}'] + [ln for f in part for _, ln in sorted(rows[f])]
+        write(os.path.join(BATCHES, f'scn_{k // per + 1:02d}.txt'), '\n'.join(lines) + '\n')
+    print(f'{DISC}: {nlib} shared functions (LIB lines), {nown} own (OWN lines) in {len(files)} files, '
+          f'{(len(files) + per - 1) // per} batches -> {BATCHES}')
+
+
 def main():
     ap = argparse.ArgumentParser(description='Ghidra drafts of scene files to tested C')
-    ap.add_argument('files', nargs='+')
+    ap.add_argument('files', nargs='*', help='X1 names, or ALL: every file with lines in the batches')
+    ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
+                    help='S3 (default), or S1, S2, PD as the unified build ports them')
+    ap.add_argument('--plan', action='store_true', help='another disc: write its batches')
     ap.add_argument('--jobs', type=int, default=1, help='files at once (one emulator process each)')
     ap.add_argument('--only', type=lambda v: {int(x, 16) for x in v.split(',') if x.strip()}, help='these addresses alone')
     ap.add_argument('--no-merge', action='store_true', help='build and test only')
@@ -1821,6 +1915,10 @@ def main():
     ap.add_argument('--build-only', action='store_true', help='draft and build only (no emulator, nothing merged)')
     ap.add_argument('--worker', action='store_true', help=argparse.SUPPRESS)
     a = ap.parse_args()
+    set_disc(a.disc)
+    if a.plan: return plan()
+    if not a.files: ap.error('no files (or ALL)')
+    if [f.upper() for f in a.files] == ['ALL']: a.files = sorted(batch_rows())
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files]
     if a.jobs > 1 and len(files) > 1 and not a.worker:
         import concurrent.futures
@@ -1828,7 +1926,8 @@ def main():
         for x in sys.argv[1:]:
             if skip: skip = False; continue
             if x == '--jobs': skip = True; continue
-            if x.startswith('--jobs=') or x.upper() in files or x.upper() + '.BIN' in files: continue
+            if x.startswith('--jobs=') or x.upper() in files or x.upper() + '.BIN' in files or x.upper() == 'ALL':
+                continue
             argv.append(x)
         def one(f):
             code, text = run([PY, '-I', os.path.abspath(__file__), f, '--worker', *argv])
