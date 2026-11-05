@@ -1140,6 +1140,52 @@ class MakePack(unittest.TestCase):
         with self.assertRaises(SystemExit):
             makepack.face_shapes(d, t, ids, dict(spec, face='Marky', face_mesh='Zero'))
 
+    def test_new_head_eyes_in_place(self):
+        """the eyes painted where the copied face's own sit: inside its eye polygon (no face polygon's edge across
+        the eye, as on the disc; edges across them met in teeth along the lids), their middles about 0.1 of the eye
+        line to the chin above that line (the disc's whites sit low in the eye); the head's underside skin, the back
+        hair's included (it showed under the chin as a plate of hair, Max's); the nape's segments at most 60
+        degrees (wider ones cut through the head and stood out as a flap)"""
+        import makepack, cast, headmodel, headgear, scenario, math
+        d = disc(); t = cast.Tables(d)
+        game = scenario.Game(d)
+        ids = {game.text(t.c['name_base'] + c): c for c in t.cast()}
+        hair = '#c4602c'
+        spec = {"eyes": {}, "brows": {}, "mouth": {}, "hair": hair, "face": "Medion",
+                "hairline": {"front": 2, "temple": 2, "side": 3, "back": 7},
+                "nape": {"width": 110, "segments": 2, "length": 0.36, "y": 0.72}}
+        s = makepack.face_shapes(d, t, ids, spec)
+        self.assertTrue(-0.2 <= s['_eye_lift'] <= -0.05, s['_eye_lift'])
+        M, textures, _ = headmodel.build(s)
+        self.assertEqual(M.face_mesh, 0, M.face_rejects)
+        h = headmodel.Head(s)
+        ex, ey = M.eyes_at
+        U = h.H * (1 - headmodel.EYE_Y)
+        self.assertTrue(-0.18 <= (ey * h.H - (h.H - U)) / U <= -0.05, ey)          # above the eye line
+        self.assertTrue(0.38 <= ex * h.W / 2 / U <= 0.55, ex)
+        w, eh = headmodel.EYE_W, headmodel.EYE_H
+        box = (ex - w / 2 * 0.95, ey - eh / 2 * 0.95, ex + w / 2 * 0.95, ey + eh / 2 * 0.95)
+        for f in M.faces:
+            if f[4] is None: continue
+            q = [h.face_xy(M.pts[i]) for i in f[0]]
+            for a, b in zip(q, q[1:] + q[:1]):
+                for k in range(41):
+                    x, y = a[0] + (b[0] - a[0]) * k / 40, a[1] + (b[1] - a[1]) * k / 40
+                    self.assertFalse(box[0] < x < box[2] and box[1] < y < box[3], (a, b))
+        hc = headgear.colour(hair)
+        under = [f for f in M.faces if all(M.pts[i][1] > 0.78 * h.H for i in f[0]) and f[4] is None
+                 and headmodel.newell([M.pts[i] for i in dict.fromkeys(f[0])])[1] > 0.5 * math.hypot(*headmodel.newell([M.pts[i] for i in dict.fromkeys(f[0])]))]
+        self.assertTrue(under)
+        self.assertFalse([f for f in under if f[1] == hc and f[5] != 0xC1 and
+                          all(abs(M.pts[i][0]) < 0.6 * h.W / 2 for i in f[0])])
+        nape = [M.pts[i] for f in M.faces if f[1] == hc for i in f[0] if M.pts[i][1] > 0.95 * h.H]
+        self.assertTrue(nape)
+        # the nape's base points (on the shell, its tip below the chin): within 60 degrees of the back each side
+        base = [p for f in M.faces if f[1] == hc and any(M.pts[i][1] > 0.95 * h.H for i in f[0])
+                for p in (M.pts[i] for i in f[0]) if p[1] < 0.9 * h.H]
+        self.assertTrue(base)
+        for p in base: self.assertGreater(abs(math.degrees(math.atan2(p[0], -p[2]))), 180 - 60 - 1e-6, p)
+
     def test_new_head_features(self):
         """mouths and brows: mirrored by default; "corners", "offset" and a brow's "taper" make them the character's
         own (one corner up, off to one side, two strokes with "gap")"""
@@ -1167,12 +1213,12 @@ class MakePack(unittest.TestCase):
         def fill(shape):
             h = headmodel.Head({'eyes': {'shape': shape}})
             base, ft, _ = headmodel.paint_face(h, 32, 1)
-            rows = [r for r in range(ft.h) if 0.46 <= headmodel.Y0 + (r + 0.5) / ft.h * (headmodel.Y1 - headmodel.Y0) <= 0.62]
+            rows = [r for r in range(ft.h) if 0.42 <= headmodel.Y0 + (r + 0.5) / ft.h * (headmodel.Y1 - headmodel.Y0) <= 0.66]
             pts = [(x, y) for y in rows for x in range(ft.w // 2) if ft.px[y][x] is not None]
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             return len(pts) / ((max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1))
         lens, block = fill('lens'), fill('block')
-        self.assertLess(lens, 0.7); self.assertGreater(block, lens + 0.1)
+        self.assertLess(lens, 0.55); self.assertGreater(block, lens + 0.1)      # the disc's lenses 0.33 to 0.54
 
     def test_new_head_texel_grid(self):
         """the features are drawn on the texel grid as the disc's pixel art: a feature texel is the colour drawn at
