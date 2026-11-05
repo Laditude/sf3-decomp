@@ -27,7 +27,7 @@ import os, re, sys, shlex, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'text'))
-from paths import WORK
+from paths import WORK, FAST_PY
 import scene_states
 
 BUILD = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')   # as scenes.py
@@ -150,7 +150,7 @@ def run(file, rows, a, extra):
     for st in states:
         texts, lines = [], []
         for opts, xs in parts:
-            cmd = [sys.executable, '-I', os.path.join(HERE, 'funcdiff.py'), st,
+            cmd = [FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), st,
                    os.path.join(ORIGINALS, file), os.path.join(BUILD, file), '0605E000', '--c', src,
                    '--only', ','.join(x[2:] for x in xs), *extra, *opts]
             r = subprocess.run(cmd, capture_output=True, text=True)
