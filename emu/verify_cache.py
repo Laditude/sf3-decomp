@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
 from paths import WORK
 import scene_states, x5lib
 
-TOOLS = [os.path.join(HERE, f + '.py') for f in ('funcdiff', 'lockstep', 'scene_test', 'scene_lockstep', 'scene_states',
+TOOLS = [os.path.join(HERE, f + '.py') for f in ('funcdiff', 'lockstep', 'scene_test', 'scene_lockstep', 'scene_states', 'npc_visit',
                                                   'beetle', 'harness', 'libretro_host', 'sf3trace', 'state_patch', 'paths')]
 TOOLS += [os.path.join(ROOT, 'tools', 'sh2emu.py'), os.path.join(ROOT, 'tools', 'sh2', 'disasm.py')]
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
@@ -92,9 +92,12 @@ def main():
         if a.kind == 'test': parts.append(sha(os.path.join(build, 'src', f[:-4] + '.c')))
         return hashlib.sha1('\n'.join(parts).encode()).hexdigest()
 
-    cdir = os.path.join(build, 'verify_cache', a.kind)
+    visit = a.kind == 'lockstep' and '--visit' in tool  # scene_lockstep --visit logs to lockstep_visit/: a cache
+    tag = a.kind + ('_visit' if visit else '')           # of its own, so the two kinds don't undo each other's
+    logdir = LOGDIR[a.kind] + ('_visit' if visit else '')
+    cdir = os.path.join(build, 'verify_cache', tag)
     os.makedirs(cdir, exist_ok=True)
-    cpath = os.path.join(build, 'verify_cache', a.kind + '.json')
+    cpath = os.path.join(build, 'verify_cache', tag + '.json')
     cache = json.load(open(cpath)) if os.path.exists(cpath) else {}
     keys = {f: key(f) for f in files}
     todo = [f for f in files if a.full or cache.get(f, {}).get('key') != keys[f]]
@@ -121,8 +124,8 @@ def main():
             res, tag = 'FAILED: no result line', 'CHANGED'
         else:
             res = lines[f]
-            log = norm(open(os.path.join(build, LOGDIR[a.kind], f + '.txt'), encoding='utf-8', errors='replace').read()
-                       if os.path.exists(os.path.join(build, LOGDIR[a.kind], f + '.txt')) else '')
+            log = norm(open(os.path.join(build, logdir, f + '.txt'), encoding='utf-8', errors='replace').read()
+                       if os.path.exists(os.path.join(build, logdir, f + '.txt')) else '')
             lp = os.path.join(cdir, f + '.txt')
             prev = norm(open(lp, encoding='utf-8').read()) if old and os.path.exists(lp) else None
             if prev is None: tag = 'new'

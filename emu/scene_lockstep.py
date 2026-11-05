@@ -5,7 +5,7 @@ battles played by the AI (--auto), the records, game state, flags, X005's object
 compared frame by frame.
 
     python -I emu/scene_lockstep.py [FILE...] [--disc S1|S2|PD [--image IMAGE]] [--jobs 3] [--frames 3000]
-                                    [--states load|all] [--freeze-rng]
+                                    [--states load|all] [--freeze-rng] [--visit]
 
 FILE: X1*.BIN names (default: every file with a built hybrid). One log per file in
 Work/decomp_build/S3/scenes/lockstep/<FILE>.txt, a summary line per file here. The function tests (scene_test.py)
@@ -15,6 +15,8 @@ they really see (4 Nov 2026: most scene functions had only grid tests).
 Work/images/unified131): originals, hybrids, rows and states as scene_test.py --disc takes them (the load states of
 emu/scene_states.py --disc, sc<N>_load and with --states all the story ones sc<N>_st<NNN>_load), logs in the build's
 lockstep/.
+--visit: lockstep.py --visit: in field rooms every talk target (people, shopkeepers, priests, examined cells) talked
+to in turn (emu/npc_visit.py), the menus backed out of; logs in lockstep_visit/ (5 Nov 2026).
 """
 import os, re, sys, glob, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,10 +47,12 @@ def run(file, rows, a):
     cmd = [sys.executable, '-I', os.path.join(HERE, 'lockstep.py'), cue, os.path.join(ORIGINALS, file),
            os.path.join(BUILD, file), '0605E000', *sts, '--frames', str(a.frames), '--auto', '--watch', WATCH]
     if a.freeze_rng: cmd.append('--freeze-rng')
+    if a.visit: cmd.append('--visit')
     r = subprocess.run(cmd, capture_output=True, text=True)
     out = r.stdout + r.stderr
-    os.makedirs(os.path.join(BUILD, 'lockstep'), exist_ok=True)
-    open(os.path.join(BUILD, 'lockstep', file + '.txt'), 'w', encoding='utf-8', newline='\n').write(out)
+    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
+    os.makedirs(logs, exist_ok=True)
+    open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write(out)
     last = [l for l in out.splitlines() if re.match(r'\d+ states, \d+ with different logic', l)]
     worst = [l.split(':')[0] for l in out.splitlines() if 'DIFFERS' in l]
     return file, (last[-1] if last else 'FAILED: ' + (out.strip().splitlines() or ['?'])[-1]) + (
@@ -64,6 +68,8 @@ def main():
     ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
                     help='S3 (default), or S1, S2, PD: the scene files the unified build ports (scenes.py --disc)')
     ap.add_argument('--image', help='--disc: the unified image (IMAGE.cue; default Work/images/unified131)')
+    ap.add_argument('--visit', action='store_true', help='lockstep.py --visit: every talk target of a field room '
+                    'talked to in turn (emu/npc_visit.py); logs in lockstep_visit/')
     a = ap.parse_args()
     global BUILD, STATES, ORIGINALS, CUE
     if a.disc.upper() != 'S3':

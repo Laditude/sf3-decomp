@@ -5,11 +5,14 @@ marking every instruction the master SH-2 executes, until another file replaces 
 made-up arguments, and captured calls where some state calls it), so this is how far lockstep vouches for the C, and
 which scenes need more states (5 Nov 2026).
 
-    python -I emu/scene_cover.py [--disc D] [FILE...] [--jobs 2] [--frames 3000] [--states load|all]
-    python -I emu/scene_cover.py --disc D --report          the summary of the last runs, the functions in C
+    python -I emu/scene_cover.py [--disc D] [FILE...] [--jobs 2] [--frames 3000] [--states load|all] [--visit]
+    python -I emu/scene_cover.py --disc D --report [--visit]   the summary of the last runs, the functions in C
 
 Results: <build>/cover/<FILE>.json ({start: instructions run, ...} for every function of the file, and the states),
 the report <build>/cover/report.txt: per file the functions in C, those run, the C nothing runs.
+--visit: played as scene_lockstep.py --visit plays it (emu/npc_visit.py: in field rooms every talk target talked to in
+turn, the menus backed out of; until the room idles and in battles the confirm taps); results in <build>/cover_visit/,
+whose report also gives each file's count without visits (cover/) and the functions only the visits ran.
 """
 import os, re, sys, json, struct, argparse, ctypes as C, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,11 +26,13 @@ BASE = 0x0605E000
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
 
 
-def play(cue, orig, states, frames):
-    """{instruction address: 1} run in the scene file while it was resident, per state: [(state, frames played)]"""
+def play(cue, orig, states, frames, visit=False):
+    """{instruction address: 1} run in the scene file while it was resident, per state: [(state, frames played)]
+    (with visit, [(state, frames played, the visits' summary)])"""
     from libretro_host import Host, PAD
     from sf3trace import blob_of
     import lockstep
+    if visit: import npc_visit
     h = Host(core=CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
     L = h.lib
     L.retro_sf3trace_coverage.restype = C.c_void_p
@@ -43,8 +48,11 @@ def play(cue, orig, states, frames):
         seed = h.read(lockstep.RNG_SEED, 4)
         L.retro_sf3trace_reset(); L.retro_sf3trace_set(3)
         f = 0
+        vs = npc_visit.Visit() if visit else None
         for f in range(frames):
             h.buttons = {PAD['B']} if f % 20 in range(10, 13) else set()
+            if vs is not None:
+                npc_visit.step(h, f, vs)                   # lockstep.py --visit: the buttons, the player placed
             if f % 30 == 0:                                # lockstep.py --auto: the AI plays every unit
                 for cid in range(60):
                     r = 0x06033BE0 + 0xB0 * cid
@@ -63,7 +71,7 @@ def play(cue, orig, states, frames):
                     if v >> bit & 1:
                         a = 0x06000000 + i * 16 + bit * 2
                         if BASE <= a < BASE + len(orig): run.add(a)
-        played.append((os.path.basename(st), f + 1))
+        played.append((os.path.basename(st), f + 1) + ((vs.summary(),) if vs is not None else ()))
     return run, played
 
 
@@ -73,25 +81,30 @@ def one(file, s, rows, a, funcs):
     sts = scene_lockstep.states_of(file, rows, a.states)
     out = dict(states=[], funcs={})
     if sts:
-        run, played = play(s['cue'], orig, sts, a.frames)
+        run, played = play(s['cue'], orig, sts, a.frames, a.visit)
         out['states'] = played
         out['funcs'] = {f'{x:08X}': sum(1 for pc in fn['code'] if pc in run) for x, fn in funcs.items()}
-    p = os.path.join(s['build'], 'cover', file + '.json')
+    p = os.path.join(s['build'], 'cover_visit' if a.visit else 'cover', file + '.json')
     json.dump(out, open(p, 'w'), indent=0)
     n = sum(1 for v in out['funcs'].values() if v)
-    return f'{file:14s} {len(sts)} states, {n} of {len(funcs)} functions run' if sts else f'{file:14s} no state'
+    visits = ('; visits: ' + ' / '.join(f'{x[0]}: {x[2]}' for x in out['states'] if len(x) > 2)) if a.visit else ''
+    return f'{file:14s} {len(sts)} states, {n} of {len(funcs)} functions run{visits}' if sts else f'{file:14s} no state'
 
 
-def report(disc, s):
+def report(disc, s, visit=False):
+    """visit: the report of cover_visit/, each file's count without visits (cover/) beside it"""
     import scenes
+    cdir = os.path.join(s['build'], 'cover_visit' if visit else 'cover')
     scenes.set_disc(disc)
     sc, lib = scenes.Scenes(disc), scenes.Library(disc)
     rows, tot = [], dict(c=0, cr=0, cb=0, crb=0, nostate=0)
     lines = []
     for file in sorted(sc.funcs):
-        p = os.path.join(s['build'], 'cover', file + '.json')
+        p = os.path.join(cdir, file + '.json')
         if not os.path.exists(p): continue
         js = json.load(open(p))
+        p0 = os.path.join(s['build'], 'cover', file + '.json')
+        js0 = json.load(open(p0)) if visit and os.path.exists(p0) else None
         present = scenes.resolve(sc, lib, file)[0]
         inc = {x for v in present.values() for x in v} | scenes.own_addresses(file, disc)
         ran = {int(k, 16) for k, v in js['funcs'].items() if v}
@@ -101,13 +114,20 @@ def report(disc, s):
         tot['c'] += len(c); tot['cr'] += len(cr); tot['cb'] += cb; tot['crb'] += crb
         if not js['states']: tot['nostate'] += 1
         notrun = sorted(set(c) - set(cr))
+        plain = ''
+        if js0 is not None:
+            ran0 = {int(k, 16) for k, v in js0['funcs'].items() if v}
+            cr0 = [x for x in c if x in ran0]
+            tot['cr0'] = tot.get('cr0', 0) + len(cr0); tot['f0'] = tot.get('f0', 0) + 1
+            plain = f'  (without visits {len(cr0)}; only with them {len(set(cr) - set(cr0))})'
         lines.append(f'{file:14s} {len(cr):4d} of {len(c):4d} in C run ({100 * crb / max(cb, 1):5.1f}% of their bytes)'
-                     + ('  NO STATE' if not js['states'] else '')
+                     + plain + ('  NO STATE' if not js['states'] else '')
                      + (('  not run: ' + ' '.join(f'{x:08X}' for x in notrun[:12]) + (' ...' if len(notrun) > 12 else ''))
                         if notrun else ''))
     head = (f'{disc}: {tot["cr"]} of {tot["c"]} functions in C run by some test state ({100 * tot["crb"] / max(tot["cb"], 1):.1f}% '
-            f'of their code bytes); {tot["nostate"]} files without a state')
-    open(os.path.join(s['build'], 'cover', 'report.txt'), 'w', encoding='utf-8', newline='\n').write(
+            f'of their code bytes); {tot["nostate"]} files without a state'
+            + (f'; without visits {tot["cr0"]} in the {tot["f0"]} files measured both ways' if tot.get('f0') else ''))
+    open(os.path.join(cdir, 'report.txt'), 'w', encoding='utf-8', newline='\n').write(
         head + '\n\n' + '\n'.join(lines) + '\n')
     print(head)
 
@@ -120,11 +140,13 @@ def main():
     ap.add_argument('--frames', type=int, default=3000)
     ap.add_argument('--states', default='all', choices=['load', 'all'])
     ap.add_argument('--report', action='store_true')
+    ap.add_argument('--visit', action='store_true', help='every talk target of a field room talked to in turn '
+                    '(emu/npc_visit.py); results in cover_visit/')
     a = ap.parse_args()
     disc = a.disc.upper()
     s = verify_cache.setup(disc)
-    os.makedirs(os.path.join(s['build'], 'cover'), exist_ok=True)
-    if a.report: return report(disc, s)
+    os.makedirs(os.path.join(s['build'], 'cover_visit' if a.visit else 'cover'), exist_ok=True)
+    if a.report: return report(disc, s, a.visit)
     import scenes
     scenes.set_disc(disc)
     sc = scenes.Scenes(disc)
@@ -133,14 +155,15 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
         futs = [ex.submit(lambda f: subprocess_one(f, disc, a), f) for f in files]
         for fu in futs: print(fu.result(), flush=True)
-    report(disc, s)
+    report(disc, s, a.visit)
 
 
 def subprocess_one(file, disc, a):
     """one file in its own process (the core is one instance per process)"""
     import subprocess
     r = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--worker', file, '--disc', disc,
-                        '--frames', str(a.frames), '--states', a.states], capture_output=True, text=True)
+                        '--frames', str(a.frames), '--states', a.states] + (['--visit'] if a.visit else []),
+                       capture_output=True, text=True)
     return (r.stdout.strip() or ('FAILED ' + file + ': ' + r.stderr.strip()[-300:]))
 
 
@@ -149,6 +172,7 @@ if __name__ == '__main__':
         i = sys.argv.index('--worker'); file = sys.argv[i + 1]; del sys.argv[i:i + 2]
         ap = argparse.ArgumentParser()
         ap.add_argument('--disc'); ap.add_argument('--frames', type=int); ap.add_argument('--states')
+        ap.add_argument('--visit', action='store_true')
         a = ap.parse_args()
         disc = a.disc.upper()
         s = verify_cache.setup(disc)
