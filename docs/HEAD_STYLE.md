@@ -116,7 +116,8 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to a tip just in front of the face, sort byte 0xC1 (the nearest corner's depth) so they draw over the forehead.
   Tips at 0.5 of the head's height, 0.12 out (superseded below: they covered the eyes).
 - **Fringe clear of the eyes, as Medion's** (2 Nov; the user: Ian's eyes were covered, his fringe should resemble
-  Medion's). Measured in face units (x of the half-face at the eye line; height from the eye line, 0, to the chin,
+  Medion's; read on 5 Nov as covering eyes being the fault, which it was not: the fault was his fringe reading as
+  a block over them, see "Fringes over the eyes"). Measured in face units (x of the half-face at the eye line; height from the eye line, 0, to the chin,
   1, negative above): Medion's front hair ends at -0.48 to -0.55 right across the forehead, above his brows, with
   the parting a shallow point in the middle; his side locks hang at x about 1.0, beside the eyes, down to +0.25 to
   +0.44. Synbios's fringe tips stop at -0.4 to -0.66 over the face and reach the eye line only at the sides (x 0.68
@@ -457,6 +458,31 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     Primula, Isabella, Honesty, Noon), as Natasha's and Sheela's do.
   - Polygons: Mars 99 on Medion's layout (95), so promoted his back blades go and his locks fold flat (Synbios
     P1's budget); the others within theirs.
+- **Fringes over the eyes; Deanna, Ruburan and Kojirou** (5 Nov; the user: a fringe may cover the eyes, the fault
+  was a fringe reading as a block over them rather than strands the eyes show through and past from other angles;
+  model three more heads with the new method). The rule "the fringe never covers the eyes" (2 Nov, from Ian's)
+  was a misreading and is replaced (ART_STYLE: a fringe is strands, never a block). Three more from the survey,
+  each adding something the nine had not: a fringe over an eye, black hair slicked into a long ponytail on an elf,
+  a samurai's tail; all on Medion's layout, every eye in one polygon (scratch eyecross.py: 0 edges).
+  - Deanna (SFG2): Synbios and Medion's faces, a brown bob (volume 1.26, side locks to the jaw), the fringe parted
+    on his right and swept across his left eye in five strands, each longer than the last (tips at 0.34 to 0.64 of
+    the height, 0.1 to 0.16 out, folded). As narrow strands (roots 26 degrees across) they read as needles and the
+    eye showed as if uncovered; broad ones (roots 34 to 46 degrees, overlapping) read as a heavy fringe with the eye
+    showing between their points from the front and clear behind them from the other side. A white headband under
+    it; teal eyes. On Synbios (his recipe's colours); promoted on Synbios P2, 10 polygons over, so there the back
+    blades go, the side locks fold flat and the nape is one segment.
+  - Ruburan (SFGFC): an elf on Syntesis, Murasame and Medion's faces, black hair slicked back (volume 1.12, no
+    fringe) into a long thick ponytail streaming out to his right (a tube of six rings, tied at the root), long ears
+    angled up (length 0.85, rise 0.36), a gold ring in each ear (closed tubes), narrow grey eyes tilted up under
+    heavy brows angled down to the nose, a one-sided grin. On Hagane P1 and P2: his helm's lower-face mask dropped
+    (the part after the head), the blue-grey armour to orange and the navy to red. Not done: the neck cloth to his
+    white scarf (it is in the torso's texture; a height zone matches parts by their middles).
+  - Kojirou (SFGFC): Medion and Murasame's faces, black hair parted in the middle, two strands framing the face,
+    swept back into a big tail tied at the crown with a dark red tie, rising and arcing back and down (a tube of
+    five rings). Tried first: blades standing up from the front (a crest), a smooth mass along the top (a bun,
+    then a hat's brim when widened). On Jubei P1 and P2: the head put in place of his largest part ("host_part":
+    "largest"; the default, the topmost part of 20 polygons or more, is Jubei's topknot, so the new head went there
+    and his own stayed), his topknot and face mask dropped, his recipe's colours.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
@@ -490,6 +516,7 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   to be Masqurin's red-striped neck and red collar, not her hair (Face painting, "Masqurin's collar"). With the
   neck dropped and the collar recoloured, Pyra (unpromoted body) and Natasha (promoted) ran both scenes again
   (35/15 each); the collar checked in close renders (scratch neckzoom.py), the camera not coming close that run.
+  Deanna, Ruburan and Kojirou (5 Nov) all ran both scenes (frames scene 1 / scene 2: 35/10, 35/17, 34/15), Ruburan on Hagane's rig and Kojirou on Jubei's in Julian's slot. The camera came in on Ruburan: his ears, rings, eyes and grin read at the game's size (Work/review_ruburan_ingame.png).
   With the eyes in place and drawn in level runs, the two-tone noses, skin undersides, the nape's segments capped, every head on Medion's layout and the temples' hairline at row 2 (5 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14, 26/17, 35/15, 33/17). The camera came in on Max at the same moments as on 4 Nov: the hair under his chin is gone, the jaw's underside skin and the neck in shade below it (Work/review_max_chin_ingame.png); the others were seen from behind and beside, whole.
   With the lens eyes, level texture rows and wider mouths, and Max, Sheela and Pazort (4 Nov): Mars, Pyra, Karry, Nick, Natasha, Ian, Max, Sheela and Pazort all ran both scenes (frames scene 1 / scene 2: 34/12, 34/14, 34/14, 35/17, 34/14, 35/14, 26/17, 34/15, 33/17); Pazort on the Dark Mage's rig in Julian's slot. The camera came in on Max (Work/review_max_ingame.png): the lens eyes, brows, band and fringe read at the game's size.
   With the faces on the disc's polygons (4 Nov): Mars, Pyra, Karry, Nick, Natasha and Ian all ran both scenes (frames scene 1 / scene 2: 35/10, 34/14, 34/14, 35/15, 34/14, 35/14). The camera kept behind and beside them this run (no close-up of the faces); the heads draw whole at every angle shown, Natasha's cheek in profile and the far shots facing the camera (Work/review_faces_ingame_layout.png).
