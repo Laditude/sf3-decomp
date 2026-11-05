@@ -1,0 +1,164 @@
+"""The whole system in lockstep: every S3 engine module's hybrid (tools/decomp/build_modules.py: 1ST's game code and
+the 31 modules), and the scene file's own hybrid, all at once, against the pure original. Each module was tested
+with the rest of the game original; this tests them together: values one C module leaves for another, overflow
+areas (all in cartridge RAM at once), the C's speed everywhere (5 Nov 2026: the first build of all modules together
+found three overflow areas shared).
+
+    python -I emu/system_lockstep.py [FILE...] [--jobs 3] [--frames 3000] [--states load|all] [--freeze-rng]
+                                     [--modules DIR] [--no-scene]
+
+Per state: both runs start from the same state with every overflow written into cartridge RAM. The original run
+plays it as it is. The system run first installs the hybrid of each module resident in the state (lockstep.install:
+a function the saved stack is inside of stays original until the module is reloaded) and the scene's (unless
+--no-scene), and after every frame reinstalls any module the game has just loaded again from the disc (found by a
+few bytes where hybrid and original differ). Compared as lockstep.py compares: the logic per frame (records, game
+state, flags, X005's objects, the current message), timing, speed. --auto input (confirm tapped, battles by the AI).
+Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (the modules are S3's).
+"""
+import os, re, sys, json, hashlib, argparse, subprocess, concurrent.futures
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+from paths import WORK
+
+BASE = 0x0605E000
+BUILD = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
+ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
+STATES = os.path.join(WORK, 'runs', 'scenes')
+MODULES = os.path.join(WORK, 'decomp_build', 'S3', 'modules')
+
+
+class Mod:
+    def __init__(self, name, base, orig, hyb):
+        self.name, self.base, self.orig, self.hyb = name, base, orig, hyb
+        diff = [i for i in range(min(len(orig), len(hyb))) if orig[i] != hyb[i]]
+        step = max(1, len(diff) // 6)
+        self.probes = [(i, orig[i]) for i in diff[::step][:6]]          # where the original shows itself
+
+    def original_there(self, h):
+        return bool(self.probes) and all(h.read(self.base + i, 1)[0] == b for i, b in self.probes)
+
+
+def load_mods(folder):
+    from funcdiff import overflow
+    mods, ovl = [], []
+    for m in json.load(open(os.path.join(folder, 'manifest.json'))):
+        hyb = open(os.path.join(folder, m['module'] + '.BIN'), 'rb').read()
+        orig = open(os.path.join(WORK, 'S3', m['module'] + '.BIN'), 'rb').read()
+        mods.append(Mod(m['module'], m['base'], orig, hyb))
+        ovl += overflow(os.path.join(folder, m['module'] + '.BIN'))
+    return mods, ovl
+
+
+def play(h, blob, frames, freeze, mods, scene):
+    """lockstep.play's loop with every module: (logic, full, left, traj); mods None: the original"""
+    import lockstep
+    from libretro_host import PAD
+    h.load_state(blob)
+    seed = h.read(lockstep.RNG_SEED, 4)
+    left = []
+    if mods is not None:
+        for m in mods:
+            if m.original_there(h): left += lockstep.install(h, m.base, m.hyb, m.orig)
+        if scene: left += lockstep.install(h, BASE, scene.hyb, scene.orig)
+    logic, full, traj, prev = [], [], None, None
+    for f in range(frames):
+        h.buttons = {PAD['B']} if f % 20 in range(10, 13) else set()
+        if f % 30 == 0:
+            for cid in range(60):
+                r = 0x06033BE0 + 0xB0 * cid
+                if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
+                    h.write(r + 0x96, b'\x01')
+        h.run(1)
+        if freeze: h.write(lockstep.RNG_SEED, seed)
+        if mods is not None:
+            for m in mods:
+                if m.original_there(h): h.write(m.base, m.hyb)        # loaded again from the disc
+            if scene and scene.original_there(h): h.write(BASE, scene.hyb)
+        mem = b''.join(h.read(a, n) for a, n in lockstep.LOGIC)
+        logic.append(hashlib.sha1(mem).digest())
+        if traj is None: traj = [[v] for v in mem]
+        elif mem != prev:
+            for i in range(len(mem)):
+                if mem[i] != prev[i]: traj[i].append(mem[i])
+        prev = mem
+        full.append(hashlib.sha1(h.read(0x06000000, 0x100000)).digest() if f % 8 == 0 else full[-1])
+    return logic, full, left, traj
+
+
+def one(file, a):
+    import lockstep, state_patch, scene_lockstep, scene_states, x5lib
+    from libretro_host import Host
+    from sf3trace import blob_of
+    from funcdiff import overflow
+    for r in a.watch.split(','):
+        lo, hi = (int(x, 16) for x in r.split('-')); lockstep.LOGIC.append((lo, hi - lo + 1))
+    rows = scene_states.scene_files()
+    scene_lockstep.STATES = STATES
+    sts = scene_lockstep.states_of(file, rows, a.states)
+    if not sts: return f'{file:14s} no state'
+    mods, ovl = load_mods(a.modules)
+    scene = None
+    if not a.no_scene:
+        scene = Mod(file, BASE, open(os.path.join(ORIGINALS, file), 'rb').read(), open(os.path.join(BUILD, file), 'rb').read())
+        ovl += overflow(os.path.join(BUILD, file))
+    h = Host(core='P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll', options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
+    h.load_game(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
+    out, bad = [], 0
+    for st in sts:
+        blob = blob_of(st)
+        if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)
+        blob = state_patch.patch(blob, ovl)
+        la, fa, _, ta = play(h, blob, a.frames, a.freeze_rng, None, None)
+        lb, fb, left, tb = play(h, blob, a.frames, a.freeze_rng, mods, scene)
+        ca, cb = lockstep.changes(la), lockstep.changes(lb)
+        ok = ca == cb
+        lag = None if ok else lockstep.timing_lag(la, lb)
+        odd = None if ok or lag is not None else lockstep.speed_only(ta, tb)
+        bad += not ok and lag is None and bool(odd)
+        addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
+        drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
+        verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
+                   'the same values apart from speed' if not odd else
+                   f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
+                   + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
+        resident = [m.name for m in mods if m.original_there(h) is False]
+        out.append(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order; equal on '
+                   f'{sum(x == y for x, y in zip(la, lb))}/{a.frames} frames); all RAM '
+                   + ('identical' if drift is None else f'drifts from frame ~{drift}')
+                   + (f'; left original (saved inside): {" ".join(f"{x:08X}" for x in left[:12])}' if left else ''))
+    out.append(f'{len(sts)} states, {bad} with different logic')
+    os.makedirs(os.path.join(BUILD, 'system_lockstep'), exist_ok=True)
+    open(os.path.join(BUILD, 'system_lockstep', file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+    return f'{file:14s} {out[-1]}'
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('files', nargs='*')
+    ap.add_argument('--jobs', type=int, default=3); ap.add_argument('--frames', type=int, default=3000)
+    ap.add_argument('--states', default='all', choices=['load', 'all']); ap.add_argument('--freeze-rng', action='store_true')
+    ap.add_argument('--modules', default=MODULES); ap.add_argument('--no-scene', action='store_true')
+    ap.add_argument('--watch', default='060FA000-060FC43F,06023B04-06023B05')
+    ap.add_argument('--worker', action='store_true')
+    a = ap.parse_args()
+    files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
+        f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
+    if a.worker:
+        print(one(files[0], a)); return
+    argv = [x for x in sys.argv[1:] if x.upper() not in files and x.upper() + '.BIN' not in files]
+    def sub(f):
+        r = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), f, '--worker'] + argv, capture_output=True, text=True)
+        return r.stdout.strip() or f'{f:14s} FAILED: ' + r.stderr.strip()[-300:]
+    bad = 0
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+        for line in ex.map(sub, files):
+            bad += bool(re.search(r', [1-9]\d* with different logic|FAILED', line))
+            print(line, flush=True)
+    print(f'{len(files)} files, {bad} with different logic or failures')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
