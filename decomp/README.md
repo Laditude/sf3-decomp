@@ -148,6 +148,31 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   battles played by the AI, original against hybrid (`emu/lockstep.py --watch`: the records, game state and flags,
   plus X005's object pool and the current message id), logs in `Work/decomp_build/S3/scenes/lockstep/`. The function
   tests call each function alone, many only on grid arguments; this runs them as the game does.
+- **Quick checks, result cache, coverage** (5 Nov 2026), from what got past the tests so far:
+  - `python -I tools/decomp/scene_lint.py [--disc D] [FILE...] | --todo | --packet DRAFT.c... [--fix]`: static checks
+    in seconds, no emulator (S3's 2,249 C functions in 27 s). `data`: a "function" nothing calls whose bytes are a
+    table (invalid or unused instructions, file addresses, small numbers); the 29 known DATA lines all flagged, 24
+    more on the four discs (marked DATA in the batches, none in C). `inner`: a start inside another function's code
+    (X1DREAM's kind). `sign`: a global compared or shifted with the other signedness than the code's (the 64 compares
+    of 849238c); the converter's C on S1, S2 and the PD has none, S3's older C 29 (byte and halfword corners,
+    counters), fixed after the S1/S2 runs.
+  - `python -I emu/verify_cache.py test|lockstep [--disc D] [FILE...] [--full] [-- TOOL ARGUMENTS]`: scene_test or
+    scene_lockstep again only for the files whose inputs changed (hybrid, overflow, generated C, original, states,
+    image, test tools, arguments); each new result compared with the file's last one (`same`, `CHANGED` with both
+    logs kept). A cached file answers in a fraction of a second; `--full` before a disc's commit.
+  - `python -I emu/scene_cover.py [--disc D] [FILE...] | --report`: each file's original played as scene_lockstep
+    plays it, the tracing core marking the instructions run while the file is resident: which C lockstep vouches for
+    and which has only the function tests. First measurement: X1AHIRU (a town, confirm tapped, nobody talked to) 9
+    of 56 functions run, X1BTL304 (a battle) 60 of 114.
+  - funcdiff compares a call through a module's export slot (`mov.l @(d,pc),r0; jmp @r0`) as a call of the code it
+    jumps to: the ported S1 scenes call X005's code at 0x0603DBD4 directly, their C the export x005_obj_set_script
+    (0x0603C93C), 15 of S1's first 57 packets.
+  - `scene_pipe.py` runs the quick checks on every draft and packet before building (data and second entries never
+    built, their packets say why; a compared global's signedness put right), its grid at 500,000 steps (S1's scene
+    loops took 60 s a function at 2,000,000), and the converter casts an argument the code cuts right before a call
+    (`extu.b`, `exts.w`; r8-r14 followed across calls): Ghidra leaves the cut out where its stub's parameter is
+    narrower (S1 X1ASPI_C 0x0605E964's halfword item id passed whole to x002_item_data; 29 of the PD's 161 drafts
+    gain casts). On X1ASPI_C, 3 of 5 drafts pass that failed before.
 - **The other discs** (4 Nov 2026): `scenes.py --disc S1|S2|PD` (or `SCENES_DISC`) builds the scene files the
   unified build carries for Scenario 1, 2 and the Premium Disc from the same library. Its originals are
   `port_scenes.py`'s bank files (`Work/port/<D>bank/mod/<prefix>S<id>.BIN`: retargeted to S3's engine, message ids
@@ -201,28 +226,77 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   under the actor id 1 reaches a PD block whose call Ghidra gave the function's own r6/r7, where the original passes
   what `x002_flag_test` left: X022's `say`, which reads two; `sc_map_set_heights` reading code bytes through a junk
   pointer).
-- **Testing the other discs** (plan, 4 Nov 2026). Their scenes run only in the unified image (4 MB cart, banks,
-  portals). There already: `emu/lockstep.py` and `funcdiff.py` take any image and state (the overflow code goes into
-  the state's cart RAM at 0x025C0000, which SF3X leaves free); `emu/story_run.py IMAGE s1|s2 OUT --states`
-  cold-boots the image into a scenario and saves a state at every scene change (S2: 10 scenes in 40,000 frames,
-  about 10 minutes); `emu/smoke_scenes.py` enters every row of a bank by number through a portal (it needs the
-  image's own SF3X stage for `state_patch.upgrade`). Missing: (1) a port mode of `scene_states.py` (`--disc D
-  --image IMAGE`): from a state in the bank, each row of `originals/index.json` entered by number and mode 999 (as
-  smoke_scenes), `Work/runs/scenes_<d>/sc<N>_load.state` once the row's file is in RAM (header exact, 90%) and
-  `sc<N>_end.state` 2,400 frames on: about 25 s a row, 1-1.5 h a disc on one process (PD 30 rows, S1 about 170,
-  S2 about 200); story states (story_run) for the main path and its battles, which need the scenario's force;
-  (2) `--disc` in `scene_test.py` and `scene_lockstep.py` (originals from `scenes.ORIGINALS`, builds from its OUT,
-  rows from `index.json`, states from `Work/runs/scenes_<d>`, the unified cue: some 30 lines each); then a funcdiff
-  pass (`-- --quick --steps 500000`, about 1.2 min a file: 383 files, under 3 h on three processes) and scene
-  lockstep (3,000 frames a state); (3) image and originals in step: a new port (port_scenes.py) changes the bank
-  files, and with them the originals (scenes.py copies them anew), the hybrids and the states. **Proof** (4 Nov):
-  S2's X1BTL201 (battle 1, 69 functions in C) and X1SNIOKI (the opening village, 50) from story_run's states on
-  unified131 (load and end states made from them as scene_states.py makes its own; `Work/runs/scenes_s2/sc7_*`,
-  `sc47_*`): `lockstep.py --auto --freeze-rng`,
-  3,000 frames: logic identical (912 and 1,485 states in order, equal on every frame; all RAM drifts from frame
-  336 and 40, so the C ran); funcdiff on the end states: 45 and 50 changed functions, 0 differ (3 each apart only
-  at the step limit, --quick). After the promotion, X1S2SRM2 (scene 57, with `lib_xdisc.c`'s `sc_bubble_0605E51C`
-  at 0x0605E22C): lockstep identical (82 states, every frame), funcdiff 49 changed functions, 0 differ.
+- **Testing the other discs** (5 Nov 2026). Their scenes run only in the unified image (`Work/images/unified131`:
+  4 MB cart, scenario banks, portals), each in its bank under its own scene numbers.
+  - **States**: `python -I emu/scene_states.py --disc S1|S2|PD [ROWS] [--start STATE [--portal P] [--join IDS]]
+    [--story DIR]` gives each row of `originals/index.json` a `sc<N>_load.state` and `sc<N>_end.state` in
+    `Work/decomp_build/<D>/scenes/states` (each run's results appended to `states.txt`). Every row starts from
+    `base.state`, a state in the bank where X008's field loop takes a scene request on the next frame: `--start` makes
+    it from a state of the image (after the portal, if any), confirm tapped every 40 frames (cancel while the field
+    menu is open) until a probe request is taken within 3 frames; `--join` then benches the active members and joins
+    those character ids (`smoke_scenes.join_force`). A row is requested as `smoke_scenes.py` does (game state
+    +0x10/+0x12 = row and entry 0, field state +4 = 999); the load state is saved once the request was taken and the
+    row's file is at 0x0605E000 (header exact, 90%; about 30 frames on), the end state 2,400 frames later (confirm
+    every 40 frames). A row whose file is the base scene's own (the area holds it on every frame) gets its load state
+    25 frames after the request, before the reload. `--story DIR` makes `sc<N>_st<NNN>_load/end` from `story_run.py
+    --states`' states (the row in the story's own force, flags and entry). 12-25 s a row. Bases (5 Nov): S1 from
+    story_run's state 004 (`Work/runs/scenes_ports/s1_story`: X1SARA1, Synbios and Dantares), S2 from its state 005
+    (`s2_story`: X1SAR_W, Medion's force), the PD from S1's base through the new-game portal 0x1CD with `--join 0`:
+    with Dantares in the force every PD battle faults in X005's sprite directory (0x0603D200) about 350 frames in,
+    with Synbios alone they play. Made: S1 171 of 173 rows and 11 story states, S2 203 of 204 and 10, the PD 30 of
+    30. The rows that never load are those `cart/banks.c` redirects: S1 row 2 (X1OPMOV: a scenario bank's title is
+    S3's; scene_test runs the file in X1SAMPLE's state, lockstep has none), S1 row 160 and S2 row 5 (X1DREAM after
+    the scenario's COMPLETE save: the next scenario's new game; both files have row 4 too). End states in 1ST's
+    fault handlers (the original's own fault in the port, not the C): PD X1KANSHO (the viewer, known), X1BTLPRE
+    (calls 0x06088148, an engine address no field module holds: undefined instruction) and X1SEWIN (undefined
+    instruction at 0x060C25B4, from SF3X's cart code 0x0243677C).
+  - **Tests**: `scene_test.py --disc D` and `scene_lockstep.py --disc D [--image IMAGE]` (or `SCENES_DISC`) take
+    originals, hybrids (`SCENES_OUT` as for S3), rows and states from the disc's namespace
+    (`scene_states.disc_setup`); scene_test runs a file in the first of its rows that has a state, else in the first
+    state of another file of its kind (battle or not), marked "(host scN, FILE)"; logs in the build's `test/` and
+    `lockstep/`.
+  - **Results** (5 Nov; S1, S2 and the PD built against the library after S3's merge pass, before the discs' own
+    pipeline: 4,813, 8,810 and 1,473 functions in C, `links` 0 problems). funcdiff `-- --quick --steps 500000` (1 min
+    an S1 file, about 3 an S2 or PD one): S1 159 files, 14 with a difference (14 functions); S2 196, 24 (30); the PD
+    28, 7 (8). Scene lockstep `--freeze-rng`, 3,000 frames: S1 158 files, 182 states, 0 with other logic (166
+    identical, 3 apart from timing, 13 the same values apart from speed); S2 196, 213, 1 (180, 12, 20); the PD 28, 30,
+    0 (22, 1, 7). Every funcdiff difference but one is a test artifact, each reproduced (the same function with valid
+    input agrees) or explained:
+    - a junk grid pointer writing over the scene file's own code (read-modify-write of bytes that differ between
+      original and hybrid, after which the runs part): the map editors `sc_map_set_terrain`, `sc_map_fill_terrain`,
+      `sc_map_set_heights` and `sc_map_tiles_set` once the map header has bit 1 (battles, some towns), with a grid
+      value such as 0x06030C50 taken as their cell list or range (S1 9, S2 16, the PD 7); with a real list or range
+      (`--set`/`--args`) the same;
+    - a junk pointer reading the file's code: `sc_light_gouraud` (S2 X1BTL51A: `sc_light`, never set in that state,
+      points into the file; S3's X1SD_30 alike), `sc_list_obj` (S2 X1SAR_W, X1SAR_W5: list 59, past the scene's
+      table), `sc_hq_sheet_add` (S1 X1SHOP_T: the game state as a sprite sheet, X005 turning its "offsets" into
+      pointers in place; both versions end on an illegal opcode, another one each);
+    - an entry contract: `sc_movmem_tail`, SHC's block move entered at its tail with -16..0 (grid counts above 0 run
+      the original into data; S3's copies differ alike; with -16..0 the same): S1 4, S2 4, the PD 1;
+    - stack junk shown: `sc_dma_test_frame`/`sc_dma_test_start` (S2 X1DREAM, X1ENDING, X1SAMPLE; S3's X1DREAM alike)
+      print GFS's third figure, which the call may leave unset (the block's comment): with `--stack-fill` the same.
+    No port differences: `port_scenes.py`'s patches change literals, so those copies don't match a signature, and
+    `resolve()` leaves copies with other variables original. Lockstep: S2 X1BTL230_R38 (row 38) differs in the turn
+    order of its second round (game state +0x33..+0x3F), the AI-timing class of S3's 308/311/325/336: the first
+    round's order (frame 350) is the same, the original's next round comes at frame 1057 and the hybrid's later, and
+    of its 55 C functions exactly two together reproduce it (`sc_lists_frame`, every frame, and `sc_land_effect`, the
+    AI's terrain score; either alone gives the original's logic): their saved cycles move the AI's work across a frame
+    boundary, and with the seed frozen per frame the next order draws other numbers. Where a "speed" verdict's change
+    counts part (S1 X1BTL119: 198 against 498) it is a one-frame shift from `sc_mobjs_init` at scene start, after
+    which `--auto`'s V-blank-tied confirm taps meet the dialogue at other points. (Both found by restoring function
+    slots to the original's bytes in a copy of the hybrid and playing it again.)
+    **The real fault**: S2 X1HNEND's `sc_hnend2_0605E938` (`lib_xdisc.c`, X1HNEND2's): six counters cycling from
+    -300 to 300 read as `volatile u32` where the original compares them signed (cmp/gt); after the first wrap the C
+    kept them at -300 and wrote 3 into the actors' +0x5C where the original writes 0. S2's state, its counters junk
+    negatives, showed it; S3's lockstep (3,000 frames) never reaches the wrap. Fixed (`volatile s32`), with the same
+    class in `sc_dream_0605E424` (`< 1` where the original has cmp/pl; S1, S2 and PD X1DREAM), `sc_epilog_0605E2A4`
+    (`< 0`, never true unsigned; cmp/pz; PD X1EPILOG) and `sc_ending_0605EBE4` (`99 <`, cmp/gt): S3's X1HNEND2,
+    X1DREAM, X1EPILOG and X1ENDING with the fix test the same (scene_test logs identical line for line, lockstep 0
+    with other logic), S2 X1HNEND 0 differ. The class in `lib_scnpipe.c` and the x1 files (S3 only) went to the
+    pipeline's converter (a 32-bit global compared with cmp/gt/ge/pl/pz is s32).
+  - The states belong to unified131: a new port (`port_scenes.py`) changes the bank files, the originals
+    (`scenes.py` copies them anew), the hybrids and the states. The first proof (4 Nov: S2 X1BTL201, X1SNIOKI,
+    X1S2SRM2 from story_run's states, `Work/runs/scenes_s2`) is the same method by hand.
 
 ## Build options (F3, the Definitive build)
 

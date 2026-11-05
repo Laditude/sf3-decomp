@@ -201,6 +201,10 @@ def mem_operand(op):
     return None
 
 
+EXTS = {'extu.b': 'u8', 'extu.w': 'u16', 'exts.b': 's8', 'exts.w': 's16'}
+SAVED = {f'r{n}' for n in range(8, 15)}
+
+
 class Flow:
     """One pass over a function's instructions in address order, registers followed through literal loads, mov,
     add #imm (a call's delay slot before its r0-r7 are dropped; branches not followed, as the drafts' other rules):
@@ -211,8 +215,9 @@ class Flow:
     through  {global: [(offset or None for an index, bytes, 'ld'|'st')]}: accesses through the pointer a global holds
              (read from it, or the register just stored into it)
     targets  {pc: address} the calls' targets
-    calls    [dict(pc, target, args={reg: value or None})]: each call's argument registers set in its block (from the
-             last call, branch or label on, the delay slot included), with their value where it is a constant"""
+    calls    [dict(pc, target, args={reg: value or None}, ext={reg: 'u8'|'u16'|'s8'|'s16'})]: each call's argument
+             registers set in its block (from the last call, branch or label on, the delay slot included), with their
+             value where it is a constant, and the extension (extu/exts) the last one the register got was"""
 
     def __init__(self, m, code):
         self.m, self.pcs = m, sorted(code)
@@ -355,6 +360,17 @@ class Flow:
         idx = {pc: i for i, pc in enumerate(pcs)}
         dec = [disasm.decode(m.w(pc), pc) for pc in pcs]
         labels = {x.target for x in dec if x.target is not None and x.kind in ('cbr', 'br')}
+        # r8-r14 survive calls: the extension each got last, in address order (branches not followed), before each pc
+        kept, kept_at = {}, {}
+        for x in dec:
+            kept_at[x.pc] = dict(kept)
+            a, b = split_ops(x.ops or '')
+            mo = re.search(r',(r\d+)$', x.ops or '')
+            d = mo.group(1) if mo and not (x.mn.startswith('mov.') and b.startswith('@')) else None
+            if d in SAVED:
+                if x.mn in EXTS: kept[d] = EXTS[x.mn]
+                elif x.mn == 'mov' and a in kept: kept[d] = kept[a]
+                else: kept.pop(d, None)
         out = []
         for i, ins in enumerate(dec):
             if ins.mn not in CALLS: continue
@@ -366,7 +382,7 @@ class Flow:
                 if p.mn in CALLS or p.mn in STOPS:              # its delay slot (j + 1) runs before it
                     start = min(j + 2, i); break
                 start, j = j, j - 1
-            val, args = {}, {}
+            val, args, ext, argext = {}, {}, dict(kept_at.get(pcs[start], {})), {}
             for j in range(start, end + 1):
                 x = dec[j]
                 if j == i: continue
@@ -390,10 +406,15 @@ class Flow:
                         dst = x.ops; val[dst] = None
                     if x.mn.startswith('mov.') and re.fullmatch(r'@-?r\d+\+?', a) and a.endswith('+'):
                         val[a[1:-1]] = None                     # @rM+ moves rM
+                if dst:                                         # extu/exts: the value the callee gets is cut
+                    if x.mn in EXTS: ext[dst] = EXTS[x.mn]
+                    elif x.mn == 'mov' and re.fullmatch(r'r\d+', a) and a in ext: ext[dst] = ext[a]
+                    else: ext.pop(dst, None)
                 if dst in ('r4', 'r5', 'r6', 'r7'):
-                    if j > 0 and dec[j - 1].mn in ('bt/s', 'bf/s'): args.pop(dst, None)    # for the branch's path
-                    else: args[dst] = val.get(dst)
-            out.append(dict(pc=pcs[i], target=self.targets.get(pcs[i]), args=args, start=pcs[start]))
+                    if j > 0 and dec[j - 1].mn in ('bt/s', 'bf/s'): args.pop(dst, None); argext.pop(dst, None)
+                    else: args[dst] = val.get(dst); argext[dst] = ext.get(dst)
+            out.append(dict(pc=pcs[i], target=self.targets.get(pcs[i]), args=args, start=pcs[start],
+                            ext={r: e for r, e in argext.items() if e}))
         return out
 
     def scalar_type(self, at, size):
@@ -689,13 +710,31 @@ def read_bin(p):
     return open(p, 'rb').read() if os.path.exists(p) else b''
 
 
+CASTS = r'\(\s*(?:unsigned |signed )?(?:char|short|u8|s8|u16|s16|uchar|ushort|byte|word|undefined[12])\s*\)'
+
+
+def arg_spans(text, open_at, close_at):
+    """[(start, end)] of the top-level arguments between a call's parentheses (iter_calls' positions)"""
+    out, depth, s = [], 0, open_at + 1
+    for k in range(open_at + 1, close_at):
+        ch = text[k]
+        if ch in '([': depth += 1
+        elif ch in ')]': depth -= 1
+        elif ch == ',' and depth == 0: out.append((s, k)); s = k + 1
+    if text[s:close_at].strip(): out.append((s, close_at))
+    return out
+
+
 def call_args(text, fl, sigs, reads=lambda t: None):
     """arguments Ghidra's import dropped (its SIG line gives the engine function fewer parameters than the scene sets,
     x033_set_class's message ids in r6/r7 where X023's shop export is loaded; a file function Ghidra thinks takes
     none): each call of a name paired with the calls to that address in the disassembly (in order, when there are
     as many and their constant arguments agree; else when every call there sets the same ones) and the registers
     its block sets beyond Ghidra's arguments appended, where all are constants, up to the count the callee reads
-    (reads(target): funcdiff's; a register set in a conditional branch's delay slot is that branch's)"""
+    (reads(target): funcdiff's; a register set in a conditional branch's delay slot is that branch's). An argument
+    the code cuts right before the call (extu.b, exts.w...) gets that cast where the C has none: Ghidra leaves the
+    cut out when the callee's parameter is narrower (5 Nov 2026: S1 X1ASPI_C 0x0605E964 passed a halfword item id
+    whole to x002_item_data, the code its low byte)"""
     head, brace, body = text.partition('{')
     if not brace: return text
     sites = collections.defaultdict(list)
@@ -721,6 +760,7 @@ def call_args(text, fl, sigs, reads=lambda t: None):
                 if v is not None and w is not None and (v - w) & 0xFFFFFFFF: return False
             return True
         pairs = list(zip(gcs, ss)) if len(gcs) == len(ss) and all(agree(g, s) for g, s in zip(gcs, ss)) else None
+        exact = pairs is not None                      # casts only where each call has its own site
         if pairs is None:                              # every call there the same: each Ghidra call the same
             ns = {need(s) for s in ss}
             if len(ns) != 1: continue
@@ -729,6 +769,11 @@ def call_args(text, fl, sigs, reads=lambda t: None):
             if len(vals) != 1: continue
             pairs = [(g, ss[0]) for g in gcs]
         for gc, s in pairs:
+            for k, (a0, a1) in enumerate(arg_spans(body, gc[2], gc[3])[:4] if exact else []):
+                e, arg = s.get('ext', {}).get(f'r{4 + k}'), body[a0:a1]
+                if e and int_literal(arg) is None and not re.match(CASTS, arg.strip()):
+                    lead = len(arg) - len(arg.lstrip()); tail = len(arg.rstrip())
+                    edits.append((a0 + lead, f'({e})(')); edits.append((a0 + tail, ')'))
             have, want = len(gc[4]), need(s)
             r = reads(s['target'])
             if r is not None: want = min(want, r)
@@ -1599,6 +1644,20 @@ def process(file, a):
     nodraft = [r['addr'] for r in todo if r['addr'] not in chunks]
     if nodraft: log('no draft: ' + ', '.join(f'{x:08X}' for x in nodraft))
     fails, notes = {}, collections.defaultdict(list)
+    # the quick checks (scene_lint.py) before any build: data or a second entry is never built; a compared global's
+    # signedness put right (a fixer's packet as well as a draft)
+    import scene_lint
+    lint = scene_lint.Lint(sc, flow)
+    for x in sorted(chunks):
+        found = [f'{k}: {m}' for k, m in lint.check(file, x) if k in ('data', 'inner')]
+        if found:
+            fails[x] = 'lint: ' + '; '.join(found)
+            log(f'  {x:08X}: {fails[x]}')
+            continue
+        new, n = lint.fix(file, x, '\n'.join(chunks[x]['body']))
+        if n:
+            chunks[x]['body'] = new.split('\n')
+            log(f'  {x:08X}: {n} compared globals given the code\'s signedness (scene_lint)')
     # partners: other files with a copy of a shared draft, those with a scene row first
     scene_test, rows, inv = emu_modules()
     partners = collections.defaultdict(dict)           # file -> {its address: rep address}
@@ -1686,8 +1745,9 @@ def process(file, a):
         if os.path.exists(logp): os.remove(logp)
         t = time.time()
         code, text = run([PY, '-I', os.path.join(EMU, 'scene_test.py'), f, '--own', '--only',
-                          ','.join(f'{e:08X}' for e in sorted(mine)), '--jobs', '1', '--disc', DISC, '--', '--quick'],
-                         env=dict(SCENES_OUT=out))
+                          ','.join(f'{e:08X}' for e in sorted(mine)), '--jobs', '1', '--disc', DISC, '--', '--quick',
+                          '--steps', '500000'], env=dict(SCENES_OUT=out))    # the verification standard's limit
+                                                    # (5 Nov 2026: S1's scene loops spent 60 s each at 2,000,000)
         log(f'grid {f}: {text.strip().splitlines()[0] if text.strip() else "?"} ({time.time() - t:.0f} s)')
         res = parse_funcdiff(read(logp) or '')
         endstate = os.path.basename(scene_test.state_of(f, rows, 'end'))
@@ -1757,11 +1817,12 @@ def process(file, a):
     nd = len(chunks)
     cnt = collections.Counter(verdict[x] for x in live)
     ncomp = sum(1 for x in chunks if str(fails.get(x, '')).startswith('compile'))
-    nfail = ncomp + cnt['differs'] + cnt['apart'] + cnt['untested'] + cnt['merge']
+    nlint = sum(1 for x in chunks if str(fails.get(x, '')).startswith('lint'))
+    nfail = ncomp + nlint + cnt['differs'] + cnt['apart'] + cnt['untested'] + cnt['merge']
     nweak = len(weaks & {x for x in live if verdict[x] == 'grid'})
     parts = [f'{nd} drafted', f'{cnt["captures"] + cnt["grid"]} passed ({cnt["captures"]} with captures, '
              f'{cnt["grid"]} grid only' + (f', {nweak} of them never returning' if nweak else '') + ')']
-    fl = [f'{n} {k}' for n, k in ((ncomp, 'compile'), (cnt['differs'], 'differ'), (cnt['apart'], 'apart'),
+    fl = [f'{n} {k}' for n, k in ((ncomp, 'compile'), (nlint, 'lint'), (cnt['differs'], 'differ'), (cnt['apart'], 'apart'),
                                   (cnt['untested'], 'untested'), (cnt['merge'], 'merge')) if n]
     parts.append(f'{nfail} failed' + (f' ({", ".join(fl)})' if fl else ''))
     parts.append(f'{len(nodraft)} no draft')

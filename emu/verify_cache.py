@@ -1,0 +1,147 @@
+"""Scene function tests and lockstep with a result cache: a file is tested again only when something its test depends
+on changed (its hybrid and overflow, its generated C, the original, the disc's states, the image, the test tools,
+the arguments); the others report their last result. Each new result is compared with the file's previous one, so a
+run says at once what changed (5 Nov 2026: a disc's full lockstep takes hours; after a merge batch only a few files
+change).
+
+    python -I emu/verify_cache.py test|lockstep [--disc D] [FILE...] [--jobs N] [--full] [-- TOOL ARGUMENTS]
+
+test       emu/scene_test.py, e.g. `test -- --own -- --quick --steps 500000` (after the first -- as scene_test takes
+           them, its own -- and funcdiff's arguments included)
+lockstep   emu/scene_lockstep.py, e.g. `lockstep -- --freeze-rng`
+--full     test every file again (refreshes the cache; before a disc's commit, so the cache never stands alone)
+Per file: 'cached' (inputs as at its last test), 'same' (tested again: the same log), 'CHANGED' (old and new result
+lines; both logs kept), 'new' (no earlier result). Cache: <build>/verify_cache/<kind>.json, logs in
+<build>/verify_cache/<kind>/<FILE>.txt (<FILE>.prev.txt the one before a change).
+The key leaves out what the tests never read; a test tool changed without being in TOOLS would leave stale results:
+add it there.
+"""
+import os, re, sys, json, glob, hashlib, argparse, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+from paths import WORK
+import scene_states, x5lib
+
+TOOLS = [os.path.join(HERE, f + '.py') for f in ('funcdiff', 'lockstep', 'scene_test', 'scene_lockstep', 'scene_states',
+                                                  'beetle', 'harness', 'libretro_host', 'sf3trace', 'state_patch', 'paths')]
+TOOLS += [os.path.join(ROOT, 'tools', 'sh2emu.py'), os.path.join(ROOT, 'tools', 'sh2', 'disasm.py')]
+CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
+SCRIPT = {'test': 'scene_test.py', 'lockstep': 'scene_lockstep.py'}
+LOGDIR = {'test': 'test', 'lockstep': 'lockstep'}
+
+
+def sha(p):
+    if not p or not os.path.exists(p): return '-'
+    h = hashlib.sha1()
+    with open(p, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
+    return h.hexdigest()
+
+
+def stamp(p):
+    """size and modification time: for the big files (states, image tracks, the core)"""
+    try:
+        s = os.stat(p); return f'{os.path.basename(p)}:{s.st_size}:{int(s.st_mtime)}'
+    except OSError: return f'{os.path.basename(p)}:-'
+
+
+def image_files(cue):
+    d = os.path.dirname(cue)
+    tracks = re.findall(r'FILE\s+"([^"]+)"', open(cue, encoding='utf-8', errors='replace').read()) if os.path.exists(cue) else []
+    return [cue] + [os.path.join(d, t) for t in tracks]
+
+
+def setup(disc):
+    if disc == 'S3':
+        build = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
+        return dict(build=build, originals=os.path.join(WORK, 'S3', 'scenes'), states=os.path.join(WORK, 'runs', 'scenes'),
+                    cue=os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
+    s = scene_states.disc_setup(disc)
+    return dict(build=s['build'], originals=s['originals'], states=s['states'], cue=s['cue'])
+
+
+def norm(t):
+    return '\n'.join(l.rstrip() for l in (t or '').strip().splitlines())
+
+
+def main():
+    argv = sys.argv[1:]
+    tool = argv[argv.index('--') + 1:] if '--' in argv else []
+    argv = argv[:argv.index('--')] if '--' in argv else argv
+    ap = argparse.ArgumentParser()
+    ap.add_argument('kind', choices=sorted(SCRIPT))
+    ap.add_argument('files', nargs='*')
+    ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3')
+    ap.add_argument('--jobs', type=int, default=3)
+    ap.add_argument('--full', action='store_true')
+    a = ap.parse_args(argv)
+    disc = a.disc.upper()
+    s = setup(disc)
+    build = s['build']
+    files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
+        f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(build, 'src')) if f.endswith('.c'))
+    common = hashlib.sha1('\n'.join(
+        [a.kind, disc, ' '.join(tool)] + [sha(p) for p in TOOLS] + [stamp(CORE)] + [stamp(p) for p in image_files(s['cue'])]
+        + sorted(stamp(p) for p in glob.glob(os.path.join(s['states'], '*.state')))).encode()).hexdigest()
+
+    def key(f):
+        parts = [common, sha(os.path.join(build, f)), sha(os.path.join(build, f + '.ovl')),
+                 sha(os.path.join(s['originals'], f))]
+        if a.kind == 'test': parts.append(sha(os.path.join(build, 'src', f[:-4] + '.c')))
+        return hashlib.sha1('\n'.join(parts).encode()).hexdigest()
+
+    cdir = os.path.join(build, 'verify_cache', a.kind)
+    os.makedirs(cdir, exist_ok=True)
+    cpath = os.path.join(build, 'verify_cache', a.kind + '.json')
+    cache = json.load(open(cpath)) if os.path.exists(cpath) else {}
+    keys = {f: key(f) for f in files}
+    todo = [f for f in files if a.full or cache.get(f, {}).get('key') != keys[f]]
+    print(f'{disc} {a.kind}: {len(files)} files, {len(files) - len(todo)} cached, {len(todo)} to test', flush=True)
+    lines = {}
+    if todo:
+        cmd = [sys.executable, '-I', os.path.join(HERE, SCRIPT[a.kind]), *todo, '--jobs', str(a.jobs)]
+        if disc != 'S3': cmd += ['--disc', disc]
+        if a.kind == 'test' and '--' in tool:            # scene_test: its options, then -- and funcdiff's
+            i = tool.index('--'); cmd = cmd[:3 + len(todo)] + tool[:i] + cmd[3 + len(todo):] + tool[i:]
+        else: cmd += tool
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for ln in p.stdout:
+            m = re.match(r'(X1\S+\.BIN)\s+(.*)$', ln.rstrip())
+            if m and m.group(1) in keys: lines[m.group(1)] = m.group(2)
+            elif ln.strip() and not re.match(r'\d+ files, ', ln): print('  ' + ln.rstrip(), flush=True)
+        p.wait()
+    bad = changed = 0
+    for f in files:
+        old = cache.get(f)
+        if f not in todo:
+            res, tag = old['line'], 'cached'
+        elif f not in lines:
+            res, tag = 'FAILED: no result line', 'CHANGED'
+        else:
+            res = lines[f]
+            log = norm(open(os.path.join(build, LOGDIR[a.kind], f + '.txt'), encoding='utf-8', errors='replace').read()
+                       if os.path.exists(os.path.join(build, LOGDIR[a.kind], f + '.txt')) else '')
+            lp = os.path.join(cdir, f + '.txt')
+            prev = norm(open(lp, encoding='utf-8').read()) if old and os.path.exists(lp) else None
+            if prev is None: tag = 'new'
+            elif prev == log and old['line'] == res: tag = 'same'
+            else:
+                tag = 'CHANGED'
+                os.replace(lp, os.path.join(cdir, f + '.prev.txt'))
+            open(lp, 'w', encoding='utf-8', newline='\n').write(log + '\n')
+            cache[f] = dict(key=keys[f], line=res)
+        ok = bool(re.match(r'\d+ (states|functions?), 0 (with|differ)', res)) or res.startswith('no ')
+        bad += not ok
+        changed += tag == 'CHANGED'
+        if tag != 'cached' or not ok:
+            print(f'{f:14s} {tag:8s} {res}' + (f'\n{"":24s}was: {old["line"]}' if tag == 'CHANGED' and old else ''))
+    json.dump(cache, open(cpath, 'w'), indent=0, sort_keys=True)
+    print(f'{len(files)} files: {len(todo)} tested, {changed} changed from their last result; '
+          f'{bad} with differences or failures (cached ones included)')
+    sys.exit(1 if changed else 0)
+
+
+if __name__ == '__main__':
+    main()
