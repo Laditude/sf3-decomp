@@ -42,10 +42,17 @@ pieces of decomp; from now on the decomp is the base, and the patches become C s
 - **Incremental, always playable.** A build links decompiled C for the functions done so far with the
   original machine code (read from the player's disc at build time) for the rest, module by module.
   The game boots at every stage.
-- **Library code stays binary**, taken from the player's disc and used through C headers: Sega's SGL
-  (graphics, 3D math, the slave-CPU routines), GFS (file system) and CD libraries in 1ST, the sound
-  driver (68000 program and SCSP tones, SEQ/TON files), the Cinepak movie player code (X009 opening,
-  X049 ending), and BIOS calls. Game code in 1ST is decompiled.
+- **Library code is decompiled last** (changed 5 Nov 2026, the user: "for the sake of the integrity of the
+  project, so that we have the full thing and can handle any potential issues"; low priority, after the
+  scenes). Until a library's C is verified, the builds use the binary from the player's disc through C
+  headers, as before. The libraries: Sega's SGL in 1ST (graphics, 3D math, the slave-CPU routines, its
+  hand-written assembly included), the gouraud library, GFS (file system), CDC (CD block) and ZSYS, the
+  sound library on the SH-2 side (1ST 0x06017338-0x060192CB), the sound driver (a 68000 program: a 68000
+  toolchain and decomp of its own; the SCSP tones and SEQ/TON files are data), the PCM voice library
+  (X039, "PCM Version 1.27"), and the Cinepak movie players (X009 opening, X049 ending, "CPK Version 1.25",
+  with their game code). Not on the disc, so not decompiled: the console's BIOS (backup RAM, system calls):
+  the game's calls to it are documented, and a native PC build implements them. Game code in 1ST is
+  decompiled (complete, 2 Nov 2026).
 - **Verification.** Each decompiled function runs against the original in sh2emu from the same save
   states with the same inputs, and the results and RAM writes are compared. The tracing core (Beetle
   Saturn v1.32.1 with a call log) shows which functions real play reaches. The Reference build (all
