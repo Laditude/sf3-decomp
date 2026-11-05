@@ -1,0 +1,80 @@
+"""Every S3 engine module's hybrid (and 1ST's game code) built at once, for running them together (the whole-system
+lockstep, emu/system_lockstep.py), with a manifest and a check that no two overflow areas overlap: modules sharing a
+base (X012/X022, X007/X008, the overlays at 0x06078000 and 0x06088000) are resident by turns, but their overflow
+code all sits in cartridge RAM at once.
+
+    python -I tools/decomp/build_modules.py [--out Work/decomp_build/S3/modules] [--profile FILE] [MODULE ...]
+
+Writes OUT/<MODULE>.BIN (+ .ovl, .txt) and OUT/manifest.json [{module, base, size, ovl: [lo, hi] or null}].
+"""
+import os, sys, json, struct, argparse, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, 'emu'))
+from paths import WORK
+
+# base and overflow area (None: hybrid.py's default for the base) per module, as decomp/README.md's rows build them;
+# X022, X031 and X033 had hybrid.py's default area of their base, which X012 and X026 use (5 Nov 2026: found by
+# the first build of all modules together): their own areas now
+MODULES = {
+    '1ST': (0x06004000, 0x025B0000), 'X001': (0x060F6000, 0x025A9000), 'X002': (0x0602A000, None),
+    'X003': (0x06036800, None), 'X005': (0x0603C900, None), 'X006': (0x06043D00, None), 'X007': (0x06054500, None),
+    'X008': (0x06054500, 0x02708000), 'X011': (0x06068000, None), 'X012': (0x06070000, None),
+    'X013': (0x06080000, None), 'X014': (0x06088000, 0x02702000), 'X015': (0x0609D800, None),
+    'X016': (0x06088000, 0x025AA000), 'X017': (0x06088000, None), 'X018': (0x06088000, 0x025A6000),
+    'X019': (0x060A0000, 0x025A7000), 'X021': (0x06068000, 0x026FF000), 'X022': (0x06070000, 0x025AF000),
+    'X023': (0x06078000, 0x025A2000), 'X024': (0x0028C000, 0x025A3000), 'X025': (0x06078000, 0x025A4000),
+    'X026': (0x06078000, None), 'X027': (0x06078000, 0x025A5000), 'X031': (0x0604C800, 0x0270F000),
+    'X032': (0x06088000, 0x025A1000), 'X033': (0x06078000, 0x0270F400), 'X035': (0x06088000, 0x025A8000),
+    'X044': (0x06078000, 0x025AD000), 'X045': (0x060A0000, 0x025AC000), 'X046': (0x06040000, 0x025AE000),
+    'X048': (0x06048D00, 0x025AB000)}
+
+
+def ovl_range(path):
+    """[lo, hi) of a hybrid's overflow file ('OVL1', u32 address, bytes), or None"""
+    if not os.path.exists(path): return None
+    d = open(path, 'rb').read()
+    if len(d) < 8 or d[:4] != b'OVL1': return None
+    lo = struct.unpack_from('>I', d, 4)[0]
+    return [lo, lo + len(d) - 8] if len(d) > 8 else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('modules', nargs='*')
+    ap.add_argument('--out', default=os.path.join(WORK, 'decomp_build', 'S3', 'modules'))
+    ap.add_argument('--profile')
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    want = [m.upper() for m in a.modules] or sorted(MODULES)
+    man, bad = [], 0
+    for m in want:
+        base, ovl = MODULES[m]
+        orig = os.path.join(WORK, 'S3', m + '.BIN')
+        out = os.path.join(a.out, m + '.BIN')
+        cmd = [sys.executable, '-I', os.path.join(HERE, 'hybrid.py'), orig, f'{base:08X}',
+               os.path.join(ROOT, 'decomp', 's3', m.lower() + '.c'), out, '--report', out + '.txt']
+        if ovl: cmd += ['--ovl', f'{ovl:08X}']
+        if a.profile: cmd += ['--profile', a.profile]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode:
+            bad += 1; print(f'{m}: FAILED {(r.stdout + r.stderr).strip()[-300:]}'); continue
+        rng = ovl_range(out + '.ovl')
+        man.append(dict(module=m, base=base, size=os.path.getsize(out), ovl=rng))
+        print(f'{m}: built' + (f', overflow {rng[0]:08X}-{rng[1]:08X} ({rng[1] - rng[0]} bytes)' if rng else ''), flush=True)
+    # overflow areas of modules that can be resident together, or that share a base, must not overlap (all of
+    # them sit in cartridge RAM at once); the scene files' area starts at 0x025C0000
+    rs = sorted((x['ovl'][0], x['ovl'][1], x['module']) for x in man if x['ovl'])
+    for (lo1, hi1, m1), (lo2, hi2, m2) in zip(rs, rs[1:]):
+        if lo2 < hi1:
+            bad += 1; print(f'OVERLAP: {m1} {lo1:08X}-{hi1:08X} and {m2} {lo2:08X}-{hi2:08X}')
+    for lo, hi, m in rs:
+        if lo < 0x025C0000 + 0x40000 and hi > 0x025C0000:
+            bad += 1; print(f'OVERLAP with the scenes\' area: {m} {lo:08X}-{hi:08X}')
+    json.dump(man, open(os.path.join(a.out, 'manifest.json'), 'w'), indent=1)
+    print(f'{len(man)} modules built, {bad} problems -> {a.out}')
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == '__main__':
+    main()
