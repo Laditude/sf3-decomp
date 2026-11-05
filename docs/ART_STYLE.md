@@ -147,10 +147,15 @@ own art, within the ranges below.
 
 - A shell over the skull, grown out about 1.14 to 1.24 of the skull's size, faceted so the light breaks into
   ridges running down from the crown (every other column out).
-- **The fringe never covers the eyes.** Front hair ends above the brows (Medion's lower edge at -0.48 to -0.55 U
-  above the eye line right across the forehead, the parting a shallow point in the middle). Any lock longer than
-  that hangs beside the eyes, 70 degrees or more from the front (Medion's side locks at the face's edge, down to
-  the cheeks). Locks in front of the face are short pointed triangles, tips just in front of the forehead.
+- **A fringe is strands, never a block.** A fringe may fall over the eyes (the owner, 5 Nov: covering them was
+  never the fault; a fringe that reads as one solid block across them was), as the disc's do (Jade's and
+  Primula's points between the eyes, Arthur's locks across one). Build it of separate pointed strands, broad at
+  the root and overlapping there, with gaps between their points, standing off the face (the locks' "out") so the
+  eyes show between them from the front and clear behind them from the side. Not the hair shell cut low across
+  the eyes, and not one wide flat piece. Where the art's fringe stops above the brows, end it there (Medion's
+  lower edge at -0.48 to -0.55 U above the eye line, the parting a shallow point in the middle; longer locks
+  beside the eyes, 70 degrees or more from the front, down to the cheeks). Deanna's (5 Nov) is the pattern for
+  one swept across an eye: five strands from the parting, each longer than the last, the eye showing through.
 - **The temples stay clear to the eye's outer corner;** side hair covers the ears and the head's sides, not the eye
   band. (headmodel: the temple hairline at row 2 with the front; at row 3 it reached below the eyes' tops.)
 - **Spikes are blades:** three-sided pyramids whose base is long and narrow, pointed toward the tip and wide at the
@@ -200,7 +205,8 @@ own art, within the ranges below.
 0. Previews light per vertex and sort as the Saturn does (scratch gouraud.py: locks with sort byte 0xC1 by their
    nearest corner; sorted by their middles a face polygon hid Max's fringe). Look from below too (under.py): skin
    under the jaw, nothing hanging in front of the neck.
-0. No face polygon's edge across an eye (scratch eyecross.py), the fringe's tips above the brows (fringecheck.py),
+0. No face polygon's edge across an eye (scratch eyecross.py); where the art's fringe stops above the brows, its
+   tips above them (fringecheck.py); a fringe over an eye seen from both sides (under.py), the eye clear of it;
    the eyes against the disc's on a 0.05 U grid (eyegrid.py; WIRE=tex draws each polygon's texels).
 1. Front-on, unlit, at one eye-line-to-chin scale beside the disc faces it is meant to match (scratch eyecmp.py,
    feat.py; ZOOM=2 for the features): eye place and size, mouth height, brow place, fringe edge. Then beside the

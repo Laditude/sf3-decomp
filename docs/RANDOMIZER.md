@@ -765,7 +765,9 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
 - **Seventh pass: more disc heads; eyes in place** (5 Nov). Sixteen more disc faces reviewed. New heads' eyes go
   where the copied face's own sit, inside its eye polygon, and draw in level runs (the teeth on their lids
   gone); noses in two clear tones at the disc's size; the head's underside skin (Max's hair showed under his
-  chin); the nape a point over the neck. All nine rebuilt on Medion's layout.
+  chin); the nape a point over the neck. All nine rebuilt on Medion's layout. Then Deanna (a fringe of strands
+  across one eye), Ruburan (an elf with a long ponytail, on Hagane) and Kojirou (a samurai's tail, on Jubei) made
+  the same way, for review.
 
 ## Roster
 
