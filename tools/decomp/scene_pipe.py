@@ -25,9 +25,16 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
    SUBnm/ZEXTnm/SEXTnm as casts, CONCATnm up to 4 bytes as shifts; a switch's jump-table arithmetic
    (switchD_x::switchdataD_y) dropped (step 3 builds a draft whose switch GCC made a .rodata table of again with
    NO_TABLES, one it made a bit test of, which calls libgcc's variable shift, with NO_BITS); arguments the import dropped appended from the
-   call's block in the disassembly (constants only, up to what funcdiff compares the callee by: x033_set_class's
-   messages where X023's shop export is loaded); SHC's shift helpers (1ST 0x06020DC0-0x06020E0C: r4 shifted in
-   place, r0 kept) as shifts, Ghidra's signed-division idiom around them as a division; extraout_r0 (r0 a call left)
+   call's block in the disassembly (constants, up to what funcdiff compares the callee by or what the engine
+   function takes in either module at a shared base, X012's or X022's: x033_set_class's messages where X023's shop
+   export is loaded, X022's cutscene_start(table) that the import calls X012's battle_deploy()); each call's argument
+   registers followed from the entry (reg_kinds; a callee's code read for the registers it leaves alone): the
+   function's own frame words Ghidra passes as stack arguments (in_pr, unaff_rN) and its last register arguments that
+   hold what the previous call left dropped (the C leaves them as the call did), registers never written since the
+   entry passed on as param_N; in_pr, unaff_r8..r14, unaff_gbr, in_r4..r7 the values the function was entered with;
+   in_stack_0000NN parameters param_5..; SHC's shift helpers (1ST 0x06020DC0-0x06020E0C: r4 shifted in
+   place, r0 kept) as shifts, Ghidra's signed-division idiom around them as a division (also with the helper called
+   bare, and Ghidra's extraout_rN after it the register's value from the call's block); extraout_r0 (r0 a call left)
    taken from the nearest call before each use; and when a stack local's address is taken, Ghidra's stack locals
    laid out at their offsets in one buffer (Ghidra splits vectors into scalars). After ghidra2c (finish()), with the
    file's other C known: a function returning what a void function left in r0 declared void, and a call to a file
@@ -47,7 +54,8 @@ FILE: an X1*.BIN name (.BIN may be left out). One summary line per file here; th
    until it builds. Overflows are recorded.
 4. Test: emu/scene_test.py FILE --own --only <drafts> --jobs 1 -- --quick (in each built file), then captured calls:
    emu/capture.py --auto from each file's sc<N>_load.state and story states sc<N>_s*_load.state (at most --states,
-   --frames frames, --max-calls calls a function) into Work/runs/capture/scenes_pipe/<FILE>/, and emu/funcdiff.py
+   --frames frames, --max-calls calls a function; a capture run past 900 s stopped, no captures from that state)
+   into Work/runs/capture/scenes_pipe/<FILE>/, and emu/funcdiff.py
    --captures on each folder. Passed: the same in every run; grid runs "apart at the step limit" count against a
    function only when no call of it was captured ("apart"); "grid only" when none was. Capture states that only
    passed functions use are deleted afterwards.
@@ -451,6 +459,151 @@ def flow(m, code):
     return _flow_cache[k]
 
 
+NOWRITE = ('cmp/', 'tst', 'div0s', 'jsr', 'jmp', 'braf', 'bsrf', 'tas.b', 'lds', 'ldc', 'mul.l', 'muls.w', 'mulu.w',
+           'dmuls.l', 'dmulu.l')
+
+
+def writes(ins):
+    """the registers r0-r15 an instruction writes (its destination, an @rM+ / @-rM operand's rM)"""
+    mn, ops = ins.mn, ins.ops or ''
+    a, b = split_ops(ops)
+    out = set()
+    for op in (a, b):
+        mo = re.fullmatch(r'@(r\d+)\+|@-(r\d+)', op)
+        if mo: out.add(mo.group(1) or mo.group(2))
+    if mn == 'mova': out.add('r0')
+    elif mn.startswith(NOWRITE) or mn in ('nop', 'clrt', 'sett', 'clrmac', 'rts', 'rte', 'sleep', 'div0u'): pass
+    elif mn.endswith('.b') and '@(r0,gbr)' in ops: pass                # and.b/or.b/xor.b/tst.b #imm,@(r0,gbr)
+    elif b and re.fullmatch(r'r\d+', b): out.add(b)
+    elif not b and re.fullmatch(r'r\d+', a): out.add(a)                # shll rN, dt rN, movt rN ...
+    return out
+
+
+DELAYED = ('br', 'jumpr', 'ret', 'call', 'callr')
+
+
+ARGREGS = frozenset(('r4', 'r5', 'r6', 'r7'))
+_mods, _pres, _alive = {}, {}, {}
+
+
+def module_at(name, base):
+    """a disasm.Module of an engine module's original (Work/S3/<name>.BIN) at base, or None"""
+    k = (name, base)
+    if k not in _mods:
+        d = read_bin(os.path.join(WORK, 'S3', name + '.BIN'))
+        _mods[k] = disasm.Module(d, base) if d else None
+    return _mods[k]
+
+
+def preserved(mods_at, t, depth=0):
+    """the argument registers (r4-r7) a call to t leaves as they were: no instruction of the function writes them,
+    nor of the functions it calls (3 deep), in every module mods_at(t) gives for t (an export slot followed); r4-r7
+    minus nothing known -> frozenset() (5 Nov 2026: S3 X1Z_AS 0x0605E3A8 hands its own r7 to x022_actor_set_pos after
+    several other X022 calls, which leave r7 alone; PD X1BTLP05's x012_e19 gets the r6/r7 x002_cutscene_begin left)"""
+    out = None
+    for mm in mods_at(t) if t is not None else []:
+        k = (id(mm), t)
+        _alive.setdefault(id(mm), mm)                  # (an id stays this module's: a scene file's Module dies
+        if k not in _pres:                             # with its Original, and its addresses are every file's)
+            _pres[k] = frozenset()                     # (a cycle: nothing kept)
+            _pres[k] = _preserved_in(mm, t, mods_at, depth)
+        out = _pres[k] if out is None else out & _pres[k]
+    return out or frozenset()
+
+
+def _preserved_in(mm, t, mods_at, depth):
+    if not mm.inside(t) or not mm.inside(t + 2): return frozenset()
+    w = mm.w(t)
+    if w & 0xFF00 == 0xD000 and mm.w(t + 2) == 0x402B:                   # an export slot: mov.l @(d,pc),r0; jmp @r0
+        lit = (t & ~3) + 4 + (w & 0xFF) * 4
+        return preserved(mods_at, mm.l(lit), depth) if mm.inside(lit) else frozenset()
+    code, lits, calls = mm.walk(t)
+    if len(code) > 3000: return frozenset()
+    kept = set(ARGREGS)
+    for pc in code:
+        x = disasm.decode(mm.w(pc), pc)
+        kept -= writes(x)
+        if x.mn in ('jmp', 'braf') and not (x.mn == 'jmp' and x.ops == '@r0' and mm.switch_table(pc)):
+            return frozenset()                         # a jump out: not followed
+        if not kept: return frozenset()
+    fl = Flow(mm, code)
+    for pc in code:
+        x = disasm.decode(mm.w(pc), pc)
+        if x.mn not in CALLS: continue
+        tg = fl.targets.get(pc)
+        if tg in fl.helpers: kept.discard('r4'); continue
+        if tg is None or depth >= 3: return frozenset()
+        kept &= preserved(mods_at, tg, depth + 1)
+        if not kept: return frozenset()
+    return frozenset(kept)
+
+
+def reg_kinds(m, code, entry, keeps=lambda t: frozenset()):
+    """{pc: {reg: frozenset}} for r0-r7 at each call (as the callee gets them: its delay slot run), by where their value
+    comes from on every path from the entry: 'E' the function's entry value (never written since), 'C' what a call
+    left (written last by a call: r0-r7 are the callee's to change, but for those keeps(target) says it leaves
+    alone), 'I' an instruction of the function (5 Nov 2026: Ghidra's import takes r4-r7 for kept across calls, so a
+    call's argument it reads from a register no instruction set since the last call is that call's leftover in the
+    original, and one never set since the entry the function's own argument passed on). Branches followed (delay
+    slots, switch tables); SHC's shift helpers change r4 only."""
+    pcs = sorted(code); cs = set(pcs)
+    dec = {pc: disasm.decode(m.w(pc), pc) for pc in pcs}
+    helpers = shift_helpers()
+    targets = flow(m, code).targets
+    helper_calls = {pc for pc, t in targets.items() if t in helpers}
+    owner = {}                                          # delay slot -> its branch
+    for pc, x in dec.items():
+        if (x.kind in DELAYED or x.mn in ('bt/s', 'bf/s')) and pc + 2 in cs: owner[pc + 2] = pc
+    def succ(pc):
+        """(successors, after-call clobber set) of the instruction at pc, a delay slot standing for its branch"""
+        br = dec[owner[pc]] if pc in owner else None
+        x = dec[pc]
+        if br is None:
+            if x.kind in DELAYED or x.mn in ('bt/s', 'bf/s'): return [pc + 2], None
+            if x.kind == 'cbr': return [pc + 2, x.target], None
+            return [pc + 2], None
+        b = owner[pc]
+        if br.kind == 'br': return [br.target], None
+        if br.mn in ('bt/s', 'bf/s'): return [b + 4, br.target], None
+        if br.kind in ('call', 'callr'):
+            t = targets.get(b)
+            if t in helpers: return [b + 4], {'r4'}
+            return [b + 4], {f'r{n}' for n in range(8)} - keeps(t)
+        if br.mn == 'jmp' and br.ops == '@r0': return [t for t, _ in m.switch_table(b)], None
+        return [], None
+    regs = [f'r{n}' for n in range(15)]
+    state = {entry: {r: frozenset('E') for r in regs}}
+    work = [entry]
+    at_call = {}
+    while work:
+        pc = work.pop()
+        if pc not in cs: continue
+        s = dict(state[pc])
+        for r in writes(dec[pc]):
+            if r in s: s[r] = frozenset('I')
+        nxt, clob = succ(pc)
+        if pc in owner and dec[owner[pc]].kind in ('call', 'callr'):
+            at_call[owner[pc]] = {r: s[r] for r in regs[:8]}
+        if clob:
+            for r in clob: s[r] = frozenset('I' if clob == {'r4'} and dec[owner[pc]].pc in helper_calls else 'C')
+        for n in nxt:
+            if n not in cs: continue
+            old = state.get(n)
+            new = s if old is None else {r: old[r] | s[r] for r in regs}
+            if new != old:
+                state[n] = new; work.append(n)
+    return at_call
+
+
+_kinds_cache = {}
+def call_kinds(m, code, entry, keeps=lambda t: frozenset()):
+    k = (id(m), entry, len(code))
+    if k not in _kinds_cache or _kinds_cache[k][0] is not m:
+        if len(_kinds_cache) > 64: _kinds_cache.clear()
+        _kinds_cache[k] = (m, reg_kinds(m, code, entry, keeps))
+    return _kinds_cache[k][1]
+
+
 def access_sizes(m, code):
     """{address: bytes} of the absolute addresses a function reads or writes (literals followed through mov, add #imm
     and displacements; a store in a call's delay slot counted): the size Ghidra's untyped DAT_ needs"""
@@ -710,6 +863,53 @@ def read_bin(p):
     return open(p, 'rb').read() if os.path.exists(p) else b''
 
 
+SHARED_BASE = 0x06070000                               # X012 (battles) and X022 (cutscenes, fields) both load here
+_blocks = {}
+
+
+def engine_blocks(file):
+    """[(module, base)] of the .setup's BLOCK lines (the engine modules the import maps for the file)"""
+    if file not in _blocks:
+        out = []
+        p = os.path.join(SETUPS, file + '.setup')
+        for ln in open(p) if os.path.exists(p) else []:
+            q = ln.split()
+            if len(q) >= 4 and q[0] == 'BLOCK': out.append((q[1], int(q[3], 16)))
+        _blocks[file] = out
+    return _blocks[file]
+
+
+def engine_modules(file):
+    """the engine modules a file's code may call into: the .setup's blocks, and X022 beside X012 at 0x06070000 (a
+    battle file's cutscenes run with X022 there: S1's battle states hold X022; the import names its exports X012's)"""
+    ms = list(engine_blocks(file))
+    if ('X012', SHARED_BASE) in ms and ('X022', SHARED_BASE) not in ms: ms.append(('X022', SHARED_BASE))
+    return ms
+
+
+def engine_arity(file, t):
+    """the parameter count (at most 4) of the engine function a call to t reaches, an export slot followed to its
+    code, in each module the file may call there (engine_modules: a battle file's cutscenes call X022's exports, its
+    battle X012's, the import names them X012's): the larger of the decomp's C and ARGS_READ; None when unknown or an
+    overlay's"""
+    table, dn = args_read_tables()
+    if any(b <= t < b + 0x10000 for b in OVERLAY_BASES): return None   # the module differs from scene to scene
+    mods = engine_modules(file)
+    best = None
+    for name, base in dict.fromkeys(mods):
+        if name not in _reads['mods']: _reads['mods'][name] = read_bin(os.path.join(WORK, 'S3', name + '.BIN'))
+        d = _reads['mods'][name]
+        if not d or not base <= t < base + len(d): continue
+        o, x = t - base, t
+        if o + 12 <= len(d) and d[o:o + 4] == b'\xD0\x01\x40\x2B': x = struct.unpack_from('>I', d, o + 8)[0]
+        ns = [n for n in (dn.get(x), table.get(x)) if n is not None]
+        if ns: best = max([best or 0] + ns)
+    if best is None:
+        ns = [n for n in (dn.get(t), table.get(t)) if n is not None]
+        best = max(ns) if ns else None
+    return best
+
+
 CASTS = r'\(\s*(?:unsigned |signed )?(?:char|short|u8|s8|u16|s16|uchar|ushort|byte|word|undefined[12])\s*\)'
 
 
@@ -725,25 +925,52 @@ def arg_spans(text, open_at, close_at):
     return out
 
 
-def call_args(text, fl, sigs, reads=lambda t: None):
+FRAME_WORD = re.compile(r'\(?\s*(?:\(\w+\)\s*)?(?:in_pr|unaff_r(?:8|9|1[0-4])|unaff_pr)\s*\)?')
+SIDE_EFFECT = re.compile(r'[A-Za-z_]\w*\s*\(|\+\+|--|[^=!<>]=[^=]')
+
+
+def call_args(text, fl, sigs, reads=lambda t: None, kinds=None, arity=lambda t: None):
     """arguments Ghidra's import dropped (its SIG line gives the engine function fewer parameters than the scene sets,
     x033_set_class's message ids in r6/r7 where X023's shop export is loaded; a file function Ghidra thinks takes
     none): each call of a name paired with the calls to that address in the disassembly (in order, when there are
     as many and their constant arguments agree; else when every call there sets the same ones) and the registers
-    its block sets beyond Ghidra's arguments appended, where all are constants, up to the count the callee reads
-    (reads(target): funcdiff's; a register set in a conditional branch's delay slot is that branch's). An argument
-    the code cuts right before the call (extu.b, exts.w...) gets that cast where the C has none: Ghidra leaves the
-    cut out when the callee's parameter is narrower (5 Nov 2026: S1 X1ASPI_C 0x0605E964 passed a halfword item id
-    whole to x002_item_data, the code its low byte)"""
+    its block sets beyond Ghidra's arguments appended, where all are constants (a register set in a conditional
+    branch's delay slot is that branch's). An argument the code cuts right before the call (extu.b, exts.w...) gets
+    that cast where the C has none: Ghidra leaves the cut out when the callee's parameter is narrower (5 Nov 2026: S1
+    X1ASPI_C 0x0605E964 passed a halfword item id whole to x002_item_data, the code its low byte).
+    With kinds (reg_kinds: where each argument register's value comes from at the call, 5 Nov 2026):
+    - Ghidra's stack arguments that are the function's own frame words (in_pr, unaff_r8..r14: the saved registers at
+      the bottom of its frame, which a callee given more parameters by the import's SIG line than the scene passes
+      reads as its 5th and 6th; X012's cost_fill (6) where a battle's cutscene calls X022's wait (1): S1, S2 and PD
+      battle files) dropped, and then Ghidra's last register arguments that hold what the previous call left
+      (kind 'C': the import takes r4-r7 for kept across calls, so it passes the value they had before it, PD X1BTLP05
+      0x0605E21C's x012_e19(0x86, 0x80, param_3, param_4)): the C leaves those registers as the previous call did, as
+      the original does (the PD fixers' hand fix);
+    - registers beyond Ghidra's arguments the function never wrote since its entry (kind 'E', its own arguments passed
+      on: PD X1SEWIN 0x0605E3A0's f_0605E620(param_1), X1BTLP02 0x06060A2C) appended as param_N, up to arity(target)
+      (the callee's parameter count: a file function's in Ghidra's own export, an engine function's in the decomp's
+      C), the function's signature given the parameters it lacks.
+    Constants are appended up to the larger of funcdiff's count (reads) and the engine function's parameters in either
+    module at a shared base (arity: 5 Nov 2026, X022's cutscene_start(table), X012's battle_deploy() to the import,
+    gets its table in r4; X022's export 71 three arguments where X012's unit_clear_status takes one)."""
     head, brace, body = text.partition('{')
     if not brace: return text
     sites = collections.defaultdict(list)
     for c in fl.calls:
         if c['target'] is not None and c['target'] not in fl.helpers: sites[c['target']].append(c)
     if not sites: return text
+    kinds = kinds or {}
+    needs_param = 0
+    # a call through a raw address, (*(code *)0x2431268)(...) (the port's file-load thunks, cart code, an overlay),
+    # by a name of its own here (5 Nov 2026: PD X1EPILOG 0x0605E594's thunk calls, S1 and S2 alike)
+    raw = {}
+    def rawname(mo):
+        n = f'PIPE_CODE_{int(mo.group(1), 16):08X}'
+        raw[n] = mo.group(0)[:-1]; return n + '('
+    body = re.sub(r'\(\*\(code \*\)0x([0-9a-fA-F]{1,8})\)\s*\(', rawname, body)
     def addrs(n):
-        mo = re.fullmatch(r'(?:f_([0-9A-F]{8})|FUN_([0-9a-f]{8}))', n)
-        if mo: return {int(mo.group(1) or mo.group(2), 16)}
+        mo = re.fullmatch(r'(?:f_([0-9A-F]{8})|FUN_([0-9a-f]{8})|PIPE_CODE_([0-9A-F]{8}))', n)
+        if mo: return {int(mo.group(1) or mo.group(2) or mo.group(3), 16)}
         return {x[0] for x in sigs.get(n, [])}
     def need(s):
         rs = [int(r[1:]) for r in s['args']]
@@ -769,21 +996,231 @@ def call_args(text, fl, sigs, reads=lambda t: None):
             if len(vals) != 1: continue
             pairs = [(g, ss[0]) for g in gcs]
         for gc, s in pairs:
-            for k, (a0, a1) in enumerate(arg_spans(body, gc[2], gc[3])[:4] if exact else []):
+            spans = arg_spans(body, gc[2], gc[3])
+            for k, (a0, a1) in enumerate(spans[:4] if exact else []):
                 e, arg = s.get('ext', {}).get(f'r{4 + k}'), body[a0:a1]
                 if e and int_literal(arg) is None and not re.match(CASTS, arg.strip()):
                     lead = len(arg) - len(arg.lstrip()); tail = len(arg.rstrip())
-                    edits.append((a0 + lead, f'({e})(')); edits.append((a0 + tail, ')'))
-            have, want = len(gc[4]), need(s)
-            r = reads(s['target'])
-            if r is not None: want = min(want, r)
-            if want <= have: continue
-            extra = [s['args'].get(f'r{4 + k}') for k in range(have, want)]
-            if any(v is None for v in extra): continue
-            edits.append((gc[3], (', ' if have else '') + ', '.join(hexlit(v) for v in extra)))
-    for at, add in sorted(edits, reverse=True):
+                    edits.append((a0 + lead, 3, f'({e})(')); edits.append((a0 + tail, 2, ')'))
+            ks = [kinds.get(x['pc']) for x in ([s] if exact else ss)]
+            known = bool(ks) and all(k is not None for k in ks)
+            def kind(i):
+                v = {k[f'r{4 + i}'] for k in ks}
+                return v.pop() if len(v) == 1 else None
+            args = [body[a0:a1].strip() for a0, a1 in spans]
+            have = len(args)
+            if known:                                  # frame words, then the previous call's leftovers, dropped
+                cut = have
+                if cut > 4 and all(FRAME_WORD.fullmatch(x) for x in args[4:]): cut = 4
+                while 0 < cut <= 4 and kind(cut - 1) == frozenset('C') and not SIDE_EFFECT.search(args[cut - 1]):
+                    cut -= 1
+                if cut < have:
+                    edits.append((spans[cut - 1][1] if cut else gc[2] + 1, 1, '\x02'))   # from here to the ')'
+                    edits.append((gc[3], 1, '\x03'))
+                    have = cut
+            if have > 4: continue
+            want, ar = need(s), arity(s['target'])
+            mine = scenes.BASE <= s['target'] < scenes.AREA_END     # a file function: no cap, as before
+            caps = [x for x in (reads(s['target']), None if mine else ar) if x is not None]
+            if caps: want = min(want, max(caps))       # constants up to what either module's function takes
+            if ar is not None and known: want = max(want, min(4, ar))
+            extra = []
+            for k in range(have, want):
+                v = s['args'].get(f'r{4 + k}')
+                if v is not None and not exact and len({x['args'].get(f'r{4 + k}') for x in ss}) != 1: break
+                if v is not None: extra.append(hexlit(v)); continue
+                if f'r{4 + k}' not in s['args'] and known and kind(k) == frozenset('E'):
+                    extra.append(f'param_{k + 1}'); needs_param = max(needs_param, k + 1); continue
+                break
+            if not extra: continue
+            edits.append((gc[3], 0, (', ' if have else '') + ', '.join(extra)))
+    # at one place: a cast's ')' (2), a dropped span's end (1), the arguments appended (0), in that order
+    for at, rank, add in sorted(edits, key=lambda e: (e[0], -e[1]), reverse=True):
         body = body[:at] + add + body[at:]
+    body = re.sub(r'\x02[^\x03]*\x03', '', body, flags=re.S)
+    for n, orig in raw.items(): body = re.sub(r'\b%s\(' % n, lambda mo: orig + '(', body)
+    if needs_param:
+        head = add_params(head, needs_param)
     return head + brace + body
+
+
+DECL = r'^([ \t]*)((?:const |unsigned |signed )*[A-Za-z_]\w*(?:\s*\*+\s*|\s+))(%s);[ \t]*$'
+
+
+def entry_values(text):
+    """what Ghidra reads from the registers as the function found them, made those values (5 Nov 2026, the PD fixers'
+    hand fixes; S1 and S2 battle files the most):
+    - in_pr (the return address, a saved register Ghidra passes as a callee's stack word, or reads) its value:
+      __builtin_return_address(0);
+    - unaff_r8..unaff_r14 (a register the caller leaves, read as a counter or an address: PD X1OPPREM 0x0605E7E8's
+      unaff_r14, the sound command's address its caller left) the register at the function's start (an asm copy
+      in the declaration; the register is the asm's clobber, so GCC keeps nothing of its own in it there);
+    - unaff_gbr (GBR, the system variables' base: PD X1ILLUST 0x0605E06C) __builtin_thread_pointer();
+    - in_r4..in_r7 (an argument Ghidra didn't make a parameter) the parameter param_1..param_4."""
+    def init(name, expr):
+        nonlocal text
+        decl = re.compile(DECL % re.escape(name), re.M)
+        if not re.search(r'\b%s\b' % re.escape(name), decl.sub('', text, count=1)):
+            text = decl.sub('', text, count=1)         # no use left (its calls' frame words were dropped)
+            return
+        text = decl.sub(lambda mo: f'{mo.group(1)}{mo.group(2)}{mo.group(3)} = '
+                        f'({mo.group(2).strip()})({expr});', text, count=1)
+    if re.search(r'\bin_pr\b', text): init('in_pr', '__builtin_return_address(0)')
+    if re.search(r'\bunaff_gbr\b', text): init('unaff_gbr', '__builtin_thread_pointer()')
+    for n in sorted({int(x) for x in re.findall(r'\bunaff_r(8|9|1[0-4])\b', text)}):
+        init(f'unaff_r{n}', f'{{ int v; __asm__ volatile ("mov r{n},%0" : "=r"(v) : : "r{n}"); v; }}')
+    for n in range(4, 8):                              # declared, no use left
+        decl = re.compile(DECL % f'in_r{n}', re.M)
+        if decl.search(text) and not re.search(r'\bin_r%d\b' % n, decl.sub('', text, count=1)):
+            text = decl.sub('', text, count=1)
+    ins = sorted({int(x) for x in re.findall(r'\bin_r([4-7])\b', text)})
+    if ins:
+        head, brace, body = text.partition('{')
+        h2 = add_params(head, max(ins) - 3)
+        if h2 != head or all(re.search(r'\bparam_%d\b' % (n - 3), head) for n in ins):
+            for n in ins:
+                body = re.sub(DECL % f'in_r{n}', '', body, count=1, flags=re.M)
+                body = re.sub(r'\bin_r%d\b' % n, f'param_{n - 3}', body)
+            text = h2 + brace + body
+    return text
+
+
+def stack_params(text):
+    """Ghidra's in_stack_000000NN (a word the caller put on the stack: the 5th parameter at offset 0, the 6th at 4, a
+    short at offset 2 of its word) as parameters param_5.. (5 Nov 2026: PD X1BTLP01 0x06061100 passes its 7th on to
+    x012_AI; X1BTLP06 0x06060C10 tests a short 5th)"""
+    found = {}
+    for mo in re.finditer(DECL % r'in_stack_0000([0-9a-f]{4})', text, re.M):
+        off, t = int(mo.group(4), 16), mo.group(2).strip()
+        size = 1 if re.fullmatch(r'(?:unsigned |signed )?char|u8|s8|byte|undefined1?|bool', t) else \
+            2 if re.fullmatch(r'(?:unsigned |signed )?short|u16|s16|ushort|word|undefined2', t) else 4
+        if off % 4 != (4 - size) % 4 or size == 4 and off % 4: return text   # not the low end of a word
+        found[mo.group(3)] = (off // 4 + 5, t)
+    if not found: return text
+    head, brace, body = text.partition('{')
+    mo = re.search(r'\(([^()]*)\)\s*$', head.rstrip())
+    if not mo: return text
+    ps = [p.strip() for p in mo.group(1).split(',')] if mo.group(1).strip() not in ('', 'void') else []
+    if any(not re.search(r'\bparam_%d$' % (k + 1), p) for k, p in enumerate(ps)): return text
+    n = max(k for k, _ in found.values())
+    byk = {k: (name, t) for name, (k, t) in found.items()}
+    if len(byk) != len(found): return text
+    while len(ps) < n:
+        k = len(ps) + 1
+        ps.append(f'{byk[k][1]} param_{k}' if k in byk else f'int param_{k}')
+    for name, (k, t) in found.items():
+        body = re.sub(DECL % re.escape(name), '', body, count=1, flags=re.M)
+        body = re.sub(r'\b%s\b' % re.escape(name), f'param_{k}', body)
+    return head[:mo.start(1)] + ','.join(ps) + head[mo.end(1):] + brace + body
+
+
+def shift_idiom(text, m, code):
+    """SHC's signed division by 2^n with a helper call Ghidra gives no argument (5 Nov 2026: S1 X1BTL102, S2 X12BAL
+    0x0605E998): `if (v < 0) { v = v + (2^n - 1); } FUN_06020dfe();`, the helper shifting r4 (v's copy) in place, made
+    `v = (s32)v >> n`; and Ghidra's extraout_rK after it, the register the copy came from (helpers keep every register
+    but r4), the value before the adjustment (pipe_shK). By the disassembly: the helper's call block moves rK to r4."""
+    sh = shift_helpers()
+    if not re.search(r'FUN_06020[de][0-9a-f]{2}\s*\(\s*\)\s*;', text): return text
+    pcs = sorted(code)
+    dec = [disasm.decode(m.w(pc), pc) for pc in pcs]
+    jumps = collections.defaultdict(set)               # label -> the indexes of the branches to it
+    for j, y in enumerate(dec):
+        if y.target is not None and y.kind in ('cbr', 'br'): jumps[y.target].add(j)
+    def value(i, reg, depth=0):
+        """reg's value as the instruction at index i starts, from its block: ('copy', rJ), ('const', v),
+        ('mem', bytes, address), else None"""
+        pending = set(jumps.get(pcs[i], ()))           # branches into the stretch: each must come after the write
+        for j in range(i - 1, max(-1, i - 24), -1):
+            if pcs[j + 1] - pcs[j] != 2: return None   # a literal pool between
+            y = dec[j]
+            if y.mn in CALLS or y.kind in ('br', 'ret', 'jumpr'): return None   # (a delay slot: the call after it)
+            if j > 0 and (dec[j - 1].mn in CALLS or dec[j - 1].kind in ('br', 'ret', 'jumpr')): return None
+            if reg in writes(y):
+                if any(s < j or s >= i for s in pending): return None   # a path around the write
+                return ins_value(j, reg, depth)
+            pending |= jumps.get(pcs[j], set())
+        return None
+    def ins_value(j, reg, depth=0, at=None):
+        """what the instruction at index j writes to reg (its operands as at index at, default j)"""
+        y = dec[j]
+        a, b = split_ops(y.ops or '')
+        if y.lit is not None and m.inside(y.lit):
+            v = m.l(y.lit) if y.litsize == 4 else m.w(y.lit) - (0x10000 if m.w(y.lit) & 0x8000 else 0)
+            return ('const', v & 0xFFFFFFFF)
+        if y.mn == 'mov' and a.startswith('#'): return ('const', int(a[1:]) & 0xFFFFFFFF)
+        if y.mn == 'mov' and re.fullmatch(r'r\d+', a): return ('copy', a)
+        mo = re.fullmatch(r'@(r\d+)', a)
+        if y.mn in ('mov.b', 'mov.w', 'mov.l') and mo and depth < 2:
+            base = value(j if at is None else at, mo.group(1), depth + 1)
+            if base and base[0] == 'const': return ('mem', BW[y.mn[4]], base[1])
+        return None
+    fl = flow(m, code)
+    srcs = [i for i, x in enumerate(dec) if x.mn in CALLS and fl.targets.get(pcs[i]) in sh and i + 1 < len(dec)]
+    def one(mo):
+        ind, v, mask, fn = mo.group(1), mo.group(2), int(mo.group(3), 0), int(mo.group(4), 16)
+        n = sh.get(fn)
+        if n is None or mask != (1 << n) - 1: return mo.group(0)
+        out = f'{ind}if ({v} < 0) {{\n{ind}  {v} = {v} + {mo.group(3)};\n{ind}}}\n{ind}{v} = (s32)({v}) >> {n};'
+        return out
+    new, cnt = re.subn(r'^([ \t]*)if \((\w+) < 0\) \{\n[ \t]*\2 = \2 \+ (0x[0-9a-fA-F]+|\d+);\n[ \t]*\}\n[ \t]*'
+                       r'FUN_([0-9a-fA-F]{8})\s*\(\s*\)\s*;', one, text, flags=re.M)
+    if not cnt or new == text: return text
+    # Ghidra's extraout_rK after the helper calls (the k-th name of a register, in the order of first use, after the
+    # k-th call): the register as the call's block left it (helpers keep it), when every helper call is a bare one
+    # of a converted idiom: the value before the adjustment (the block copied rK to r4: X12BAL), a constant, or a
+    # global the block read (PD X1BTLP01 0x0605ECE0's *(int *)0x06061F20)
+    names = collections.defaultdict(list)
+    body = new.partition('{')[2]
+    for mo in re.finditer(r'\bextraout_(r[1235-7])(?:_\d+)?\b', body):
+        if not re.match(r'[ \t]*[A-Za-z_][\w ]*\s\**\s*%s;' % re.escape(mo.group(0)),
+                        body[body.rfind('\n', 0, mo.start()) + 1:]) and mo.group(0) not in names[mo.group(1)]:
+            names[mo.group(1)].append(mo.group(0))
+    if not names or len(srcs) != cnt or len(re.findall(r'FUN_06020[de][0-9a-f]{2}\s*\(\s*\)\s*;', text)) != cnt:
+        return new
+    def r4_source(i):
+        for j in range(i + 1, max(-1, i - 10), -1):     # the delay slot, then back: mov rK,r4
+            y = dec[j]
+            if y.mn == 'mov' and split_ops(y.ops)[1] == 'r4' and re.fullmatch(r'r\d+', split_ops(y.ops)[0]):
+                return split_ops(y.ops)[0], j
+            if j < i and (y.mn in CALLS or y.kind in ('br', 'ret', 'jumpr')): return None, None
+        return None, None
+    subst, pre = {}, {}                                # name -> C; idiom k -> the variable keeping its value
+    for r, ns in names.items():
+        if len(ns) != len(srcs): continue
+        for k, (name, i) in enumerate(zip(ns, srcs)):
+            src, j = r4_source(i)
+            if src == r and not any(r in writes(dec[q]) for q in range(j + 1, i + 2)):
+                pre[k] = f'pipe_sh{k}'; subst[name] = pre[k]; continue
+            v = ins_value(i + 1, r, at=i) if r in writes(dec[i + 1]) else value(i, r)   # the delay slot first
+            if v and v[0] == 'const': subst[name] = hexlit(v[1] - (1 << 32) if v[1] & 0x80000000 else v[1])
+            elif v and v[0] == 'mem': subst[name] = f'(*(volatile s{8 * v[1]} *)0x{v[2]:08X})'
+    if not subst: return new
+    k = [-1]
+    def keep(mo):
+        k[0] += 1
+        if k[0] not in pre: return mo.group(0)
+        return f'{mo.group(1)}{pre[k[0]]} = {mo.group(2)};\n{mo.group(0)}'
+    new = re.sub(r'^([ \t]*)if \((\w+) < 0\) \{\n[ \t]*\2 = \2 \+ (?:0x[0-9a-fA-F]+|\d+);\n[ \t]*\}\n[ \t]*\2 = '
+                 r'\(s32\)\(\2\) >> \d+;', keep, new, flags=re.M)
+    for name, e in subst.items():
+        new = re.sub(DECL % re.escape(name), '', new, count=1, flags=re.M)
+        new = re.sub(r'\b%s\b' % re.escape(name), e, new)
+    if pre:
+        h, b, rest = new.partition('{')
+        new = h + b + '\n' + ''.join(f'  int {v};\n' for v in pre.values()) + rest.lstrip('\n')
+    return new
+
+
+def add_params(head, n):
+    """a signature with parameters param_1..param_n at least (int for the ones added)"""
+    mo = re.search(r'\(([^()]*)\)\s*$', head.rstrip())
+    if not mo: return head
+    ps = [p.strip() for p in mo.group(1).split(',')] if mo.group(1).strip() not in ('', 'void') else []
+    have = {int(x) for p in ps for x in re.findall(r'\bparam_(\d+)\b', p)}
+    if len(ps) != len(have) or (have and max(have) != len(ps)): return head   # not Ghidra's param_1.. list
+    ps += [f'int param_{k}' for k in range(len(ps) + 1, n + 1)]
+    end = mo.end(1)
+    return head[:mo.start(1)] + ','.join(ps) + head[end:]
 
 
 def data_symbols(text, sigs, fl):
@@ -950,8 +1387,34 @@ class Original:
         text = re.sub(r'(?<![&\w])(_?)DAT_([0-9a-fA-F]{8})\b', dat, text)
         text = globals_(text, self.m, code)
         text = re.sub(r'\bs_\w*?_([0-9a-f]{8})\b', lambda mo: f'((char *)0x{int(mo.group(1), 16):08X})', text)
-        text = call_args(switch_data(ghidra_macros(text)), fl, sigs, lambda t: callee_reads(self.file, t))
-        return stack_frame(extraout(fold_shifts(shift_statements(pieces(text)))))
+        text = call_args(switch_data(ghidra_macros(text)), fl, sigs, lambda t: callee_reads(self.file, t),
+                         call_kinds(self.m, code, a, self.keeps), self.arity)
+        text = stack_params(entry_values(text))
+        return stack_frame(extraout(fold_shifts(shift_statements(shift_idiom(pieces(text), self.m, code)))))
+
+    def mods_at(self, t):
+        """the modules whose code a call to t runs: the file itself, else the engine modules the .setup maps there
+        (engine_modules; none for an overlay, which differs from scene to scene)"""
+        if self.m.inside(t): return [self.m]
+        if any(b <= t < b + 0x10000 for b in OVERLAY_BASES): return []
+        out = []
+        ms = engine_modules(self.file)
+        for n, b in ms:
+            mm = module_at(n, b)
+            if mm and mm.inside(t): out.append(mm)
+        return out
+
+    def keeps(self, t):
+        """the argument registers a call to t leaves alone (preserved)"""
+        return preserved(self.mods_at, t)
+
+    def arity(self, t):
+        """the parameter count of the function a call to t reaches: one of the file's by Ghidra's own export of it,
+        an engine function's by the decomp's C (engine_arity); None when unknown"""
+        if t in self.funcs:
+            d = self.draft(t)
+            return nparams((read(d[2]) or '').split('{')[0]) if d else None
+        return engine_arity(self.file, t)
 
 
 def extraout(text):
@@ -1555,9 +2018,13 @@ def load_states(f, inv, k):
     return [p for p in load + story if os.path.exists(p)][:k]
 
 
+CAPTURE_TIMEOUT = 900                                  # seconds a capture run may take (then: no captures there)
+
+
 def capture(owner, f, state, addrs, a, log):
     """captured calls of addrs (f's addresses) from a state: (folder, {addr: calls}); reused when a folder of this
-    run's settings already watched them and kept their states"""
+    run's settings already watched them and kept their states. A run past CAPTURE_TIMEOUT is stopped and counts as
+    no captures from that state"""
     d = os.path.join(CAPS, owner[:-4], f'{f[:-4]}_{os.path.basename(state)[:-6]}')
     meta, cj = os.path.join(d, 'pipe.json'), os.path.join(d, 'captures.json')
     want = sorted(addrs)
@@ -1572,7 +2039,13 @@ def capture(owner, f, state, addrs, a, log):
            '--frames', str(a.frames), '--max', str(a.max_calls), '--max-frame', '1', '--auto',
            '--cart', 'Extended RAM (4MB)']
     t = time.time()
-    code, out = run(cmd)
+    try:
+        code, out = run(cmd, timeout=CAPTURE_TIMEOUT)
+    except subprocess.TimeoutExpired:                  # 5 Nov 2026: S2 X1LINE_C's capture from sc95_load ran 6.5
+        log(f'  capture {os.path.basename(state)}: timed out after {CAPTURE_TIMEOUT} s (no captures from this '
+            'state)')                                  # hours and stalled the disc's pass
+        shutil.rmtree(d, ignore_errors=True)
+        return None, {}
     log(f'  capture {os.path.basename(state)}: {out.strip().splitlines()[-1] if out.strip() else "?"} '
         f'({time.time() - t:.0f} s)')
     if not os.path.exists(cj): return None, {}
