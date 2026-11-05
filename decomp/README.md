@@ -182,6 +182,17 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   (169 files from one snapshot): with `lib_xdisc.c` every hybrid, overflow and report byte-identical to the build
   without it, `links` 0 problems; with the ORIGs taken out (what `unown` will do) 155 identical and 14 with other
   bytes whose `scene_test.py -- --quick` results are the same line for line, `links` 0 problems (575 functions).
+  5 Nov: `unown --apply` done (36 files; S3 checks as above).
+- **The other discs' own code** (5 Nov 2026). What S3 has no copy of: S1 3,723 functions (858 KB), S2 3,839
+  (1,018 KB), the PD 296 (67 KB); S1 and S2 share little of it with each other (108 small functions), but within a
+  disc a few hundred functions have copies in many files (S1: 285 functions, 2,306 copies, 62% of those bytes;
+  X1ASCASL 0x0605F528, 1,250 bytes, in 157 files). So each disc has its own library beside S3's, in
+  `decomp/<d>/scenes`: `lib*.c` whose LIB and LIBSYM lines name the disc's files (compiled after S3's library;
+  `scenes.py` checks those blocks against their model copy on the disc, as S3's), and `x1<name>.c` for each file's
+  own. `scene_pipe.py --disc D` runs the pipeline there (Ghidra drafts of `scenes_import.py --disc D`, states of
+  `scene_states.py --disc D`, the unified image): `--plan` writes the disc's batches (`Work/decomp_build/<D>/scenes/
+  batches`: S1 285 LIB + 1,417 OWN lines, S2 371 + 1,924, the PD 42 + 121), the shared ones become blocks of
+  `lib_scnpipe_<d>.c` (`<d>_<file>_<ADDR>`, LIBSYMs `<d>s_...`), packets go to `Work/decomp_build/<D>/scenes/todo`.
 - **Testing the other discs** (plan, 4 Nov 2026). Their scenes run only in the unified image (4 MB cart, banks,
   portals). There already: `emu/lockstep.py` and `funcdiff.py` take any image and state (the overflow code goes into
   the state's cart RAM at 0x025C0000, which SF3X leaves free); `emu/story_run.py IMAGE s1|s2 OUT --states`

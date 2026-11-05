@@ -1,7 +1,8 @@
 """funcdiff (emu/funcdiff.py) on the scene hybrids tools/decomp/scenes.py built: every function in C, original against
 C, in a save state inside that scene (emu/scene_states.py).
 
-    python -I emu/scene_test.py [FILE...] [--jobs 2] [--state end|load] [--only ADDR,...] [--own] [-- FUNCDIFF OPTIONS]
+    python -I emu/scene_test.py [FILE...] [--disc S1|S2|PD] [--jobs 2] [--state end|load] [--only ADDR,...] [--own]
+                                [-- FUNCDIFF OPTIONS]
 
 FILE: X1*.BIN names (default: every file with a built hybrid). The state is Work/runs/scenes/sc<N>_end.state for the
 file's first scene row N; the six files no row loads (X1BTL99, X1BTL399, X1FIELD, X1YSKI00, X1ZEEE, X1ZOKU) run in
@@ -9,6 +10,11 @@ another scene's state of their kind (funcdiff writes the file at 0x0605E000 firs
 Work/decomp_build/S3/scenes/test/<FILE>.txt, a summary line per file here; the exit status is 1 if any differ.
 --own: only the functions written outside the finished library (the scene's x1<name>.c and lib_scn*.c blocks): a
 batch's own tests, without the ~50 library copies a file carries (tested by the library's agents and the full pass).
+--disc S1|S2|PD (or SCENES_DISC): that disc's scene files as the unified build ports them (tools/decomp/scenes.py
+--disc): originals Work/decomp_build/<D>/originals, hybrids Work/decomp_build/<D>/scenes (or SCENES_OUT), rows from
+originals/index.json, states Work/decomp_build/<D>/scenes/states (emu/scene_states.py --disc: the first of the file's
+rows that has one; a file none has runs in the first state of another file of its kind, battle or not, marked
+"host scN"), logs in the build's test/.
 """
 import os, re, sys, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,10 +25,34 @@ import scene_states
 
 BUILD = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')   # as scenes.py
 STATES = os.path.join(WORK, 'runs', 'scenes')
+ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
+DISC = 'S3'
 HOSTS = {'battle': 10, 'field': 142}            # X1BTL307's and X1AHIRU's rows host the files no row loads
 
 
+def set_disc(disc):
+    """another disc's folders (scene_states.disc_setup); returns its rows"""
+    global BUILD, STATES, ORIGINALS, DISC
+    s = scene_states.disc_setup(disc)
+    BUILD, STATES, ORIGINALS, DISC = s['build'], s['states'], s['originals'], s['disc']
+    return s['rows']
+
+
+def host_of(file, rows, kind):
+    """a ported disc: the first row (another file's) of the file's kind that has a state"""
+    battle = file.startswith('X1BTL')
+    for k in sorted(rows):
+        if rows[k].startswith('X1BTL') == battle and os.path.exists(os.path.join(STATES, f'sc{k}_{kind}.state')):
+            return k
+    return None
+
+
 def state_of(file, rows, kind='end'):
+    if DISC != 'S3':
+        ks = sorted(k for k, f in rows.items() if f == file)
+        n = next((k for k in ks if os.path.exists(os.path.join(STATES, f'sc{k}_{kind}.state'))), None)
+        if n is None: n = host_of(file, rows, kind)
+        return os.path.join(STATES, f'sc{n}_{kind}.state')
     n = min((k for k, f in rows.items() if f == file), default=None)
     if n is None:
         n = HOSTS['battle' if file.startswith('X1BTL') else 'field']
@@ -32,6 +62,8 @@ def state_of(file, rows, kind='end'):
 def all_states(file, rows, kind='end'):
     """every state of the file's scene rows: the debug-select one and those with a save applied (story_states.py)"""
     ns = [k for k, f in rows.items() if f == file] or [HOSTS['battle' if file.startswith('X1BTL') else 'field']]
+    if DISC != 'S3' and not any(os.path.exists(os.path.join(STATES, f'sc{k}_{kind}.state')) for k in ns):
+        ns = [host_of(file, rows, kind)]
     out = []
     for n in sorted(ns):
         out += sorted(os.path.join(STATES, x) for x in os.listdir(STATES)
@@ -58,10 +90,13 @@ def run(file, rows, a, extra):
     if a.only: addrs = [x for x in addrs if x[2:].upper() in a.only]
     if not addrs: return file, 'no functions', ''
     states = all_states(file, rows, a.state) if a.all_states else [state_of(file, rows, a.state)]
+    if not states or not os.path.exists(states[0]): return file, 'FAILED: no state', ''
+    n = int(re.match(r'sc(\d+)', os.path.basename(states[0])).group(1))
+    host = '' if DISC == 'S3' or rows.get(n) == file else f' (host sc{n}, {rows.get(n)})'
     outs, worst = [], None
     for st in states:
         cmd = [sys.executable, '-I', os.path.join(HERE, 'funcdiff.py'), st,
-               os.path.join(WORK, 'S3', 'scenes', file), os.path.join(BUILD, file), '0605E000', '--c', src,
+               os.path.join(ORIGINALS, file), os.path.join(BUILD, file), '0605E000', '--c', src,
                '--only', ','.join(x[2:] for x in addrs), *extra]
         r = subprocess.run(cmd, capture_output=True, text=True)
         out = r.stdout + r.stderr
@@ -74,7 +109,7 @@ def run(file, rows, a, extra):
                 worst = line + (f' ({os.path.basename(st)})' if len(states) > 1 and (not m or int(m.group(2))) else '')
     os.makedirs(os.path.join(BUILD, 'test'), exist_ok=True)
     open(os.path.join(BUILD, 'test', file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(outs))
-    return file, worst + (f' [{len(states)} states]' if len(states) > 1 else ''), '\n'.join(outs)
+    return file, worst + (f' [{len(states)} states]' if len(states) > 1 else '') + host, '\n'.join(outs)
 
 
 def main():
@@ -89,8 +124,10 @@ def main():
     ap.add_argument('--own', action='store_true', help="only the scene's own C and lib_scn*.c blocks")
     ap.add_argument('--all-states', action='store_true',
                     help="every state of the file's rows: the debug-select one and those story_states.py made")
+    ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
+                    help='S3 (default), or S1, S2, PD: the scene files the unified build ports (scenes.py --disc)')
     a = ap.parse_args(argv)
-    rows = scene_states.scene_files()
+    rows = set_disc(a.disc) if a.disc.upper() != 'S3' else scene_states.scene_files()
     files = [f if f.endswith('.BIN') else f + '.BIN' for f in a.files] or sorted(
         f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
     bad = 0

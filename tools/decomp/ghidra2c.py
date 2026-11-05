@@ -20,6 +20,7 @@ sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
 import scenes, disasm
 
 DRAFTS = os.path.join(scenes.WORK, 'decomp', 'full', 'S3SC2')
+SETUPS = os.path.join(scenes.WORK, 'S3SC2')                # the import's .setup files (another disc: <D>SC2)
 SIZES = {'mov.b': 1, 'mov.w': 2, 'mov.l': 4}
 
 
@@ -69,7 +70,7 @@ def convert(file, only=None, lib_of=None):
     for e, b in bodies.items():
         called |= {int(x, 16) for x in re.findall(r'\bf_([0-9A-F]{8})\b', b)}
     known = set(re.findall(r'#define\s+(\w+)', open(os.path.join(scenes.SRC, 'scene.h'), encoding='utf-8').read()))
-    setup = os.path.join(scenes.WORK, 'S3SC2', file + '.setup')
+    setup = os.path.join(SETUPS, file + '.setup')
     engine = {}
     for ln in open(setup) if os.path.exists(setup) else []:
         q = ln.split()

@@ -51,7 +51,11 @@ LIBSYMs name S3 files and resolve against the block's model copy in S3. links co
 S3's build has it (SCENES_MODEL_OUT, default S3's OUT; where the model isn't built as the block there, with the
 block's first copy on the disc: lib_xdisc.c's blocks while their S3 ORIGs are in place; a build and SRC with those
 taken out checks them against S3's too). A copy whose variables lie otherwise than the model's stays original
-(resolve()). A disc's own C would be decomp/<d>/scenes/x1<name>.c (none yet). cover counts,
+(resolve()). A disc's own code (5 Nov 2026; tools/decomp/scene_pipe.py --disc writes it) is in decomp/<d>/scenes
+(disc_src(); SRCS points a disc at a staging copy): x1<name>.c as S3's, and the disc's own library, lib*.c there,
+whose LIB and LIBSYM lines name the disc's files: its blocks are the code two or more of the disc's files share that
+S3 has no copy of, compiled after S3's library, their model copy on the disc (resolve() and links() treat them as
+S3's blocks in S3: a variable that doesn't line up is a problem). cover counts,
 per file and in all, the functions and code bytes linked to the library or own C, the library copies left original,
 and for another disc those whose only C is an S3 scene's own function (scene_promote.py's candidates, also
 OUT/cover_s3own.txt) or that match S3 code not in C.
@@ -88,6 +92,15 @@ def set_disc(disc):
     ORIGINALS, CACHE = (S3_ORIGINALS, S3_CACHE) if disc == 'S3' else _port_folders(disc)
     OUT = os.environ.get('SCENES_OUT') or (S3_OUT if disc == 'S3' else os.path.join(WORK, 'decomp_build', disc, 'scenes'))
     DISC = disc
+
+
+SRCS = {}                                      # another disc's C folder when not decomp/<disc>/scenes (a staging copy)
+
+
+def disc_src(disc):
+    """the folder of a disc's own C and library files: SRC for S3, else decomp/<disc>/scenes (SRCS overrides)"""
+    disc = disc.upper()
+    return SRC if disc == 'S3' else SRCS.get(disc) or os.path.join(ROOT, 'decomp', disc.lower(), 'scenes')
 
 
 def _port_folders(disc):
@@ -319,14 +332,21 @@ def strip_attributes(text):
 
 
 class Library:
-    """lib*.c: prelude lines, LIB blocks and LIBSYM declarations"""
+    """lib*.c: prelude lines, LIB blocks and LIBSYM declarations: S3's (decomp/s3/scenes), and for another disc then
+    its own (decomp/<disc>/scenes/lib*.c, whose LIB and LIBSYM lines name that disc's files). Each block and LIBSYM
+    has the disc its model copy is on ('disc')."""
 
-    def __init__(self):
+    def __init__(self, disc=None):
+        self.disc = (disc or DISC).upper()
         self.parts, self.blocks, self.syms = [], [], []      # parts: ('text', file, line no, lines) / ('block', i)
         only = [x.strip() for x in os.environ.get('SCENES_LIBS', '').split(',') if x.strip()]
-        for fn in sorted(f for f in os.listdir(SRC) if f.startswith('lib') and f.endswith('.c')
-                         and (not only or f in only)) if os.path.isdir(SRC) else []:
-            path = os.path.join(SRC, fn)
+        for d in ['S3'] + ([self.disc] if self.disc != 'S3' else []):
+            self._read(d, disc_src(d), only)
+
+    def _read(self, d, folder, only):
+        for fn in sorted(f for f in os.listdir(folder) if f.startswith('lib') and f.endswith('.c')
+                         and (not only or f in only)) if os.path.isdir(folder) else []:
+            path = os.path.join(folder, fn)
             lines = open(path, encoding='utf-8').read().split('\n')
             i, text, start = 0, [], 1
             while i < len(lines):
@@ -340,7 +360,8 @@ class Library:
                     if j == len(lines): sys.exit(f'{path}:{i + 1}: LIB block without a closing "}}" line')
                     body = [m.group(3)] + lines[i + 1:j + 1]
                     name = re.search(r'(\w+)\s*\(', strip_attributes(m.group(3) or lines[i + 1]))
-                    self.blocks.append(dict(file=m.group(1) + '.BIN', addr=int(m.group(2), 16), path=path, line=i + 1,
+                    self.blocks.append(dict(disc=d, file=m.group(1) + '.BIN', addr=int(m.group(2), 16), path=path,
+                                            line=i + 1,
                                             body=body, name=name.group(1) if name else None))
                     self.parts.append(('block', len(self.blocks) - 1))
                     i = j + 1; start = i + 1
@@ -348,7 +369,8 @@ class Library:
                 if s:
                     name = _decl_name(s.group(3))
                     if not name: sys.exit(f'{path}:{i + 1}: LIBSYM without a declared name')
-                    self.syms.append(dict(file=s.group(1) + '.BIN', addr=int(s.group(2), 16), name=name, path=path, line=i + 1))
+                    self.syms.append(dict(disc=d, file=s.group(1) + '.BIN', addr=int(s.group(2), 16), name=name, path=path,
+                                          line=i + 1))
                     ln = s.group(3)
                 text.append(ln); i += 1
             if text: self.parts.append(('text', path, start, text))
@@ -360,14 +382,18 @@ def resolve(sc, lib, file):
     file's variant of a shared caller) stays original: the C would call the wrong function there. A copy at an
     address the file's own C defines (ORIG) is left to that C. The blocks' model copies are S3's (sc.model); on
     another disc a copy whose variables don't line up as the model's (a LIBSYM at two addresses: another layout of
-    the scene's variables) stays original too, where in S3 that is a problem (a LIBSYM missing in the library)."""
-    ref, port = sc.model.funcs, sc.model is not sc
-    lib_at = {(b['file'], b['addr']): i for i, b in enumerate(lib.blocks)}
+    the scene's variables) stays original too, where in S3 that is a problem (a LIBSYM missing in the library).
+    A block of the disc's own library has its model on the disc and its variables are checked as S3's are (its
+    literals at a copy of an S3 block go through LIBSYMs, as a block's at another file's block do in S3)."""
+    port = sc.model is not sc
+    reff = lambda b: (sc.model if b['disc'] == 'S3' else sc).funcs
+    lib_at = {(b['disc'], b['file'], b['addr']): i for i, b in enumerate(lib.blocks)}
     lib_name = {b['name']: i for i, b in enumerate(lib.blocks)}
     sym_at = collections.defaultdict(list)
-    for s in lib.syms: sym_at[s['file']].append(s)
+    for s in lib.syms: sym_at[(s['disc'], s['file'])].append(s)
     copies, problems = {}, []                                   # block -> every copy in this file
     for i, b in enumerate(lib.blocks):
+        ref = reff(b)
         if b['file'] not in ref: problems.append(f'LIB {b["name"]}: no file {b["file"]}'); continue
         rf = ref[b['file']].get(b['addr'])
         if not rf: problems.append(f'LIB {b["name"]}: no function at {b["file"]}:{b["addr"]:08X}'); continue
@@ -380,11 +406,11 @@ def resolve(sc, lib, file):
         syms, probs, drop = {}, [], set()
         for i in sorted(present):
             b = lib.blocks[i]
-            rsel = ref[b['file']][b['addr']]['selfs']
+            rsel = reff(b)[b['file']][b['addr']]['selfs']
             for a in sorted(present[i]):
                 local, calls, why = {}, {}, None
                 for (_, vr), (_, vf) in zip(rsel, sc.funcs[file][a]['selfs']):
-                    j = lib_at.get((b['file'], vr))
+                    j = lib_at.get((b['disc'], b['file'], vr))
                     if j is not None:                           # a library function: one of its copies, or the
                         if j in copies:                         # file's own variant (no copy here) at that address
                             if vf not in copies[j]:
@@ -393,7 +419,7 @@ def resolve(sc, lib, file):
                             calls.setdefault(lib.blocks[j]['name'], set()).add(vf)
                         continue
                     best = None
-                    for s in sym_at[b['file']]:
+                    for s in sym_at[(b['disc'], b['file'])]:
                         if 0 <= vr - s['addr'] < 0x100 and (best is None or s['addr'] > best['addr']): best = s
                     if best is None:
                         probs.append(f'{b["name"]} at {a:08X}: literal {vr:08X} in {b["file"]} has no LIB or LIBSYM'); continue
@@ -411,7 +437,7 @@ def resolve(sc, lib, file):
                     for v in vs:                                # two copies calling two (twins) can't both use its
                         if k in syms and syms[k] != v or len(vs) > 1:    # name: this one stays original
                             why = why or f'it calls its own {k} at {v:08X}, another copy calls another'
-                if port:                                        # another disc: a copy whose variables don't line up
+                if port and b['disc'] == 'S3':                  # another disc: a copy whose variables don't line up
                     for k, vs in local.items():                 # as its model's (S1 X1S_RM01's sc_view_rect fields in
                         if len(vs) > 1 or k in syms and syms[k] not in vs:   # another order; S2 X1BTL219's two
                             got = sorted(vs | ({syms[k]} if k in syms else set()))    # sc_slot5_run, twins) stays
@@ -448,9 +474,7 @@ def resolve(sc, lib, file):
 def own_source(file, disc=None):
     """decomp/s3/scenes/x1<name>.c (another disc's: decomp/<disc>/scenes), unless SCENES_OWN names the files to take
     (comma-separated, or none)"""
-    disc = disc or DISC
-    folder = SRC if disc == 'S3' else os.path.join(ROOT, 'decomp', disc.lower(), 'scenes')
-    p = os.path.join(folder, file[:-4].lower() + '.c')
+    p = os.path.join(disc_src(disc or DISC), file[:-4].lower() + '.c')
     only = os.environ.get('SCENES_OWN')
     if only is not None and os.path.basename(p) not in [x.strip() for x in only.split(',')]: return None
     return p if os.path.exists(p) else None
@@ -535,8 +559,7 @@ def build(files, report=True):
 def scan():
     sc = Scenes()
     lib = Library()
-    covered = {sc.model.funcs[b['file']][b['addr']]['sig'] for b in lib.blocks
-               if b['file'] in sc.model.funcs and b['addr'] in sc.model.funcs[b['file']]}
+    covered = block_sigs(sc, lib)
     nfiles = {s: len({n for n, _ in L}) for s, L in sc.by_sig.items()}
     rows = sorted(((nfiles[s], s, L) for s, L in sc.by_sig.items() if nfiles[s] > 1), key=lambda r: (-r[0], r[2][0]))
     out = [f'{len(sc.data)} files, {sum(len(f) for f in sc.funcs.values())} functions, {len(sc.by_sig)} signatures; '
@@ -597,14 +620,15 @@ def links(files):
     models = {}                                              # another disc: the model files as S3's build has them
     if sc.model is not sc:
         model_out = os.environ.get('SCENES_MODEL_OUT') or S3_OUT
-        for f in sorted({lib.blocks[i]['file'] for i in copies}): models[f] = linked(sc.model, f, model_out)
+        for f in sorted({lib.blocks[i]['file'] for i in copies if lib.blocks[i]['disc'] == 'S3'}):
+            models[f] = linked(sc.model, f, model_out)
     def obj(key, v):                                         # (block, offset) of an address inside a library copy
         return next(((i, v - s) for s, e, i in spans[key] if s <= v < e), None)
     word = lambda c, o: struct.unpack_from('>I', c, o)[0] if o + 4 <= len(c) else None
     bad, other, n, alone = [], [], 0, set()
     for i, cs in sorted(copies.items()):
         b = lib.blocks[i]
-        if sc.model is sc:
+        if sc.model is sc or b['disc'] != 'S3':               # S3, or a block of the disc's own library
             ref, rs = next((c for c in cs if c[:2] == (b['file'], b['addr'])), cs[0]), sc
         else:
             m = [c for c in models[b['file']].get(i, ()) if c[1] == b['addr']]
@@ -648,18 +672,29 @@ def links(files):
     for x in bad: print(x)
     for x in other: print(x)
     if sc.model is not sc:
-        print(f'{len(copies) - len(alone)} functions checked against S3\'s model copy, {len(alone)} against their first '
-              f'copy on {sc.disc} (no model built as the block for S3)')
+        own = sum(1 for i in copies if lib.blocks[i]['disc'] != 'S3')
+        print(f'{len(copies) - len(alone) - own} functions checked against S3\'s model copy, {len(alone)} against their '
+              f'first copy on {sc.disc} (no model built as the block for S3), {own} of {sc.disc}\'s own library against '
+              f'their model copy')
     print(f'{n} library copies checked against the copy they were written from ({len(copies)} functions), '
           f'{len(bad)} problems, {len(other)} compiled to another size (left to the tests)')
     return bad
+
+
+def block_sigs(sc, lib):
+    """the signatures of the library blocks' model copies (S3's, and the disc's own library's on the disc)"""
+    out = set()
+    for b in lib.blocks:
+        fs = (sc.model if b['disc'] == 'S3' else sc).funcs
+        if b['addr'] in fs.get(b['file'], {}): out.add(fs[b['file']][b['addr']]['sig'])
+    return out
 
 
 def s3_own(s3, lib):
     """{signature: (file, address)} of S3's functions (s3: S3's Scenes) that are in C only as a scene's own (an ORIG
     in x1<name>.c, no library block), the first such copy"""
     blocks = {s3.funcs[b['file']][b['addr']]['sig'] for b in lib.blocks
-              if b['file'] in s3.funcs and b['addr'] in s3.funcs[b['file']]}
+              if b['disc'] == 'S3' and b['file'] in s3.funcs and b['addr'] in s3.funcs[b['file']]}
     out = {}
     for f in sorted(s3.funcs):
         for a in sorted(own_addresses(f, 'S3')):
@@ -680,8 +715,7 @@ def cover(files):
     kinds = ('lib', 'own', 'kept', 's3own', 's3', 'none')
     total = {k: [0, 0] for k in kinds}
     rows, cands = [], collections.defaultdict(list)
-    blocks = {s3.funcs[b['file']][b['addr']]['sig'] for b in lib.blocks
-              if b['file'] in s3.funcs and b['addr'] in s3.funcs[b['file']]}
+    blocks = block_sigs(sc, lib)
     for file in files or sorted(sc.data):
         present, _, problems, _ = resolve(sc, lib, file)
         linked = {a for v in present.values() for a in v}
@@ -727,8 +761,8 @@ def where(arg):
         b = next((b for b in lib.blocks if b['name'] == arg), None)
         if not b: sys.exit(f'no LIB function {arg}')
         f, a = b['file'], b['addr']
-        L = sc.model.copies(f, a) if sc.model is sc else sc.by_sig[sc.model.funcs[f][a]['sig']]
-        if sc.model is not sc: f = f'S3 {f}'
+        L = sc.copies(f, a) if sc.model is sc or b['disc'] != 'S3' else sc.by_sig[sc.model.funcs[f][a]['sig']]
+        if sc.model is not sc and b['disc'] == 'S3': f = f'S3 {f}'
     print(f'{f}:{a:08X}: {len(L)} copies in {len({n for n, _ in L})} files' + (f' of {sc.disc}' if sc.model is not sc else ''))
     for n, e in L: print(f'  {n:14s} {e:08X}')
 
