@@ -1186,6 +1186,36 @@ class MakePack(unittest.TestCase):
         self.assertTrue(base)
         for p in base: self.assertGreater(abs(math.degrees(math.atan2(p[0], -p[2]))), 180 - 60 - 1e-6, p)
 
+    def test_new_head_hair_lines(self):
+        """"lines": strand lines lying on the hair shell front to back, each point just off the shell's own polygons
+        (put on the smooth surface they stood above its flat crown), drawn over it (0xC1); "hair_stripe" shades the
+        shell's cells 30-60 and 95-135 degrees each side, mirrored; a lock's "swell" moves its fold along it"""
+        import headmodel, headgear, math
+        spec = {"hair": "#c4703a", "volume": 1.34, "facet": 0.08, "hairline": {"front": 2, "temple": 2, "side": 3, "back": 7}}
+        base, _, _ = headmodel.build(spec)
+        M, _, _ = headmodel.build(dict(spec, lines={"count": 5, "colour": "#9a5228"}))
+        lc = headgear.colour('#9a5228')
+        lines = [f for f in M.faces if f[1] == lc]
+        self.assertGreater(len(lines), 20)
+        self.assertTrue(all(f[5] == 0xC1 for f in lines))
+        h = headmodel.Head(spec); mid = (0.0, 0.5 * h.H, 0.0)
+        shell = [tuple(base.pts[i] for i in t) for f in base.faces if f[4] is None
+                 for t in ((f[0][0], f[0][1], f[0][2]), (f[0][0], f[0][2], f[0][3])) if len(set(t)) == 3]
+        for f in lines:
+            for i in f[0]:
+                p = M.pts[i]; d = [p[k] - mid[k] for k in range(3)]; L = math.sqrt(sum(v * v for v in d))
+                r = max(v for v in (headmodel.ray_tri(mid, [v / L for v in d], t) for t in shell) if v is not None)
+                self.assertTrue(1.0 <= L / r <= 1.03, (p, L / r))
+        S, _, _ = headmodel.build(dict(spec, hair_stripe="#a4582a"))
+        sc = headgear.colour('#a4582a')
+        xs = [sum(S.pts[i][0] for i in f[0]) / 4 for f in S.faces if f[1] == sc]
+        self.assertTrue(xs); self.assertAlmostEqual(sum(xs), 0.0, delta=1e-6)          # mirrored
+        def fold(sw):
+            m, _, _ = headmodel.build({"locks": [{"from": [-20, 20], "y": 0.2, "tip": [0, 0.45], "ridge": 0.2, "swell": sw}]})
+            q = [f[0] for f in m.faces if f[5] == 0xC1][0]
+            return max(m.pts[i][1] for i in q if m.pts[i][1] < max(m.pts[j][1] for j in q))   # the fold's height
+        self.assertGreater(fold(0.5), fold(0.2))
+
     def test_new_head_odd_eyes_glasses(self):
         """"iris_right" paints the model's right eye its own colour (Odd-Eye's), the left keeping "iris"; "glasses"
         draws dark rims round each eye where it sits, a bridge across the nose and arms out to the sides"""

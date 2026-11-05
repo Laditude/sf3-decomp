@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (92 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (93 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -768,7 +768,8 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   chin); the nape a point over the neck. All nine rebuilt on Medion's layout. Then Deanna (a fringe of strands
   across one eye), Ruburan (an elf with a long ponytail, on Hagane) and Kojirou (a samurai's tail, on Jubei) made
   the same way, for review; then Odd-Eye (odd eyes), Hawel (glasses), Minto (a bun with a pin), Sig (a big nose and
-  a grin) and Dawn (a centaur with a winged circlet).
+  a grin) and Dawn (a centaur with a winged circlet). Then the owner's notes on seven of them: thick fringes, Hawel's
+  strand lines, Minto's bun joined to her hair, Sig bald with a mohawk, Dawn a girl with a wing each side.
 
 ## Roster
 

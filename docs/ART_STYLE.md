@@ -92,6 +92,9 @@ own art, within the ranges below.
   has one (Marky).
 - **No eyelashes** on anyone, women included (the owner: incongruous). Women's eyes differ by shape, a dark lower
   lid, colour, and softer brows.
+- **Make a girl read as one** at the game's size: Marky's face weighted most, the eyes larger and rounder with a
+  dark lower lid, thin raised arched brows, a small tinted mouth, blush (Dawn, on a third of Medion's face with
+  heavier level brows and a brown mouth, read as a boy).
 - **Vary the eyes a little** between characters: the upper lid's curve (flat for calm or stern, rounder for
   young or eager), the lower lid's depth, tilt (0 to 10 degrees), the iris's width and the highlights' size.
   Keep every eye inside the ranges here; a cast with one eye shape repeated looks stamped.
@@ -157,6 +160,16 @@ own art, within the ranges below.
   lower edge at -0.48 to -0.55 U above the eye line, the parting a shallow point in the middle; longer locks
   beside the eyes, 70 degrees or more from the front, down to the cheeks). Deanna's (5 Nov) is the pattern for
   one swept across an eye: five strands from the parting, each longer than the last, the eye showing through.
+- **A thick fringe is a mass of broad clumps** where the art draws one (Max's, Deanna's, Odd-Eye's): the locks
+  rooted low on the shell, just above the hairline, so their broad roots cover the forehead and overlap there,
+  folded well out and halfway down (headmodel "ridge" 0.24, "swell" 0.45): a mass with a jagged lower edge, gaps
+  between its points. Rooted high on the crown, the same locks read as thin strands over a bare forehead.
+- **Combed hair shows its lines** where the art draws them (Hawel's): thin strips in a darker shade lying on the
+  shell from the hairline over the crown to the back ("lines"). The one exception to one colour for hair.
+- **Bald heads and crests.** A bald scalp is skin (no hairline); a mohawk is a ridge along the middle from the brow
+  to the nape with blades swept back along it (Sig's), a headband going round the bare scalp.
+- **Buns are the hair's own.** The hair round the head made fuller, a wrap sunk into it, a modest puff out of the
+  wrap: one joined shape (Minto's). Tubes stacked on top of the head read as separate shapes, a tower.
 - **The temples stay clear to the eye's outer corner;** side hair covers the ears and the head's sides, not the eye
   band. (headmodel: the temple hairline at row 2 with the front; at row 3 it reached below the eyes' tops.)
 - **Spikes are blades:** three-sided pyramids whose base is long and narrow, pointed toward the tip and wide at the
@@ -177,6 +190,9 @@ own art, within the ranges below.
   pair (Unoma's, an old man's) is built frames standing off the face; study it before building a pair.
 - **Ornaments in the hair** (a pin through a bun, a feather, a wing on a circlet) are flat two-sided pieces, set
   upright to the camera's usual view: lying level they are edge-on from every side (Minto's pin, Dawn's wing).
+  Both sides take the light from the normals stored on one side: face that side toward the front, or the piece
+  shows nearly black; a mirrored copy needs its corners reversed (Dawn's second wing faced back). Keep their
+  corners convex.
 
 ## 4. Face painting
 
