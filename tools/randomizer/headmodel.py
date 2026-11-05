@@ -24,6 +24,10 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "neck": [length, radius]  below the chin (0.3 units) and half-width (0.32 of W): a stub into the body
     "skin": "#rrggbb", "skin_shade": (darker skin: neck, under the jaw, inner ears), "hair": "#rrggbb"
     "volume": 1.14    the hair's distance from the middle of the head, against the skull's
+    "hair_stripe": "#.."  the shell's cells 30 to 60 and 95 to 135 degrees each side in this shade
+    "lines": {"count": 5, "spread": 0.6, "width": 0.05, "from": 0.2, "to": 0.6, "colour": darker hair}   strand
+                      lines lying on the shell from the front hairline over the crown to the back (Hawel's combed
+                      hair), thin strips just off it
     "hairline": {"front": 2, "temple": 3, "side": 4, "back": 7}   rows of cells from the crown that are hair, by
                       column: front (within 30 degrees), temple (60), side (95), back
     "nose": 0.14, "chin": [x, y, z] the chin's point (JAW[0])
@@ -74,8 +78,9 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
              "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
     "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "root": 0.5, "colour": optional}]   3-sided
                       spikes of hair; "root": a blade, its base trailing that far behind (half-widths)
-    "locks":  [{"from": [deg, deg], "y": 0.2, "tip": [deg, y], "out": 0.08, "ridge": 0.1}]   fringe over the face
-                      (two triangles folded along a ridge; "ridge": 0 one flat triangle)
+    "locks":  [{"from": [deg, deg], "y": 0.2, "tip": [deg, y], "out": 0.08, "ridge": 0.1, "swell": 0.3}]   fringe
+                      over the face (two triangles folded along a ridge "swell" of the way down, out "ridge"; 0
+                      one flat triangle). A thick fringe: broad overlapping locks, ridge 0.2 or more, swell 0.45
     "curtain": [{"from": deg, "to": deg, "y": 0.45, "length": 1.4, "flare": 1.25, "segments": 8, "jag": 0.25,
                  "back": 0.0, "stripe": "#.."}]   long hair hanging from the shell, through the back (100 to -100
                       by 180), every other strand in "stripe"
@@ -102,6 +107,7 @@ FACE_COLS = 60                                   # the textured face: skin cells
                                                  # disc face's shape: theirs reach the sides of the head)
 EYE_X = 0.48                                     # the eyes' middles, of W/2: half way out across the disc's faces
 MOUTH_Y = 0.82                                   # 0.6 of the way from the eye line to the chin, as the disc's
+STRIPE_COLS = (1, 3, 6, 8)                       # the shell's cells 30-60 and 95-135 degrees each side ("hair_stripe")
 EYE_W, EYE_H = 0.54, 0.16                        # the eye's width (of W/2) and height (of H), the lid's flick apart
 
 
@@ -749,6 +755,7 @@ def build(spec):
     col = lambda c: headgear.colour(c)
     skin = s.get('skin', '#f8c8a0'); skin_shade = s.get('skin_shade', shade(skin, 0.82))
     hair = s.get('hair', '#603018')
+    stripe = s.get('hair_stripe', hair)         # strand lines: these columns of the shell in a second shade
     line = dict(front=2, temple=3, side=4, back=7); line.update(s.get('hairline', {}))
     h.line_front = line['front']
     n = len(COLS)
@@ -798,7 +805,7 @@ def build(spec):
             ymid = sum(M.pts[i][1] for i in q) / 4
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
-            else: M.quad(q, col(hair if hair_cell else skin))
+            else: M.quad(q, col((stripe if c in STRIPE_COLS else hair) if hair_cell else skin))
     h.face_mesh, h.face_rejects = None, []
     for k, mesh in enumerate(h.meshes if cells else ()):  # the face on a disc face's own polygons: the first that fits
         built = disc_face(M, h, ids, cells, line, top, side, mesh)
@@ -827,6 +834,7 @@ def build(spec):
     for lk in s.get('locks', []): lock(M, h, lk, col(lk.get('colour', hair)))
     for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
     if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
+    if 'lines' in s: hair_lines(M, h, s['lines'], col(s['lines'].get('colour', shade(hair, 0.72))), s.get('facet', 0.0))
     if s.get('gear'):                                   # headgear.py's shapes, fitted to the skull and neck
         G = headgear.build(s['gear'], skull)
         base = len(M.pts); M.pts += G.pts
@@ -1460,7 +1468,8 @@ def lock(M, h, lk, colour):
     m = tuple((a[i] + b[i]) / 2 for i in range(3))
     rm = math.dist((m[0], m[2]), (0, 0)) or 1
     rg = lk.get('ridge', 0.1) * h.D / 2
-    ridge = (m[0] + m[0] / rm * rg, m[1] + (tip[1] - m[1]) * 0.3, m[2] + m[2] / rm * rg)
+    sw = lk.get('swell', 0.3)                      # the fold's place along the lock: further down, a fuller clump
+    ridge = (m[0] + m[0] / rm * rg, m[1] + (tip[1] - m[1]) * sw, m[2] + m[2] / rm * rg)
     ia, ib, it = M.point(a), M.point(b), M.point(tip)
     inside = (0.0, (a[1] + tip[1]) / 2, 0.0)
     if not rg:                                                     # one flat triangle
@@ -1526,6 +1535,46 @@ def headband(M, h, hb, ids, is_hair, col):
             b_ = M.point((knot[0] + side * 0.08 * h.W, knot[1] + L, knot[2] + 0.2 * h.D / 2))
             c_ = M.point((knot[0] + side * 0.17 * h.W, knot[1] + L * 0.9, knot[2] + 0.16 * h.D / 2))
             M.quad([a, b_, c_, a], colour, True)
+
+
+def hair_lines(M, h, ln, colour, facet=0.0):
+    """strand lines lying on the hair shell from front to back, as combed hair is drawn (Hawel's): "count" thin strips
+    ("width" of the half-width) in vertical planes spread across ("spread" of the half-width), each from the front
+    hairline ("from", of H) up over the crown and down the back to "to", just off the grown shell (past its facets),
+    sorted by their nearest corner (0xC1) so they draw over it. Each point is put on the shell's own polygons (cast
+    out from the middle of the head) and lifted "out" off them: on the smooth surface the shell is built from, they
+    stood above its flat crown"""
+    n, spread, wid = ln.get('count', 5), ln.get('spread', 0.6), ln.get('width', 0.05) * h.W / 2
+    y0, y1 = ln.get('from', 0.2), ln.get('to', 0.6)
+    lift = 1.0 + ln.get('out', 0.015)
+    mid = (0.0, 0.5 * h.H, 0.0)
+    shell = [tuple(M.pts[i] for i in t) for f in M.faces if f[4] is None
+             for t in ((f[0][0], f[0][1], f[0][2]), (f[0][0], f[0][2], f[0][3])) if len(set(t)) == 3]
+
+    def at(xk, y, back):
+        """the grown shell's point at height y whose x is xk, on the front or the back half (None: narrower there)"""
+        side = 1 if xk >= 0 else -1
+        if abs(h.surface(side * 90, y, True)[0]) < abs(xk): return None
+        lo, hi = 0.0, 90.0
+        for _ in range(28):
+            m = (lo + hi) / 2
+            if abs(h.surface(side * (180 - m if back else m), y, True)[0]) < abs(xk): lo = m
+            else: hi = m
+        q = h.surface(side * (180 - lo if back else lo), y, True)
+        d = [q[i] - mid[i] for i in range(3)]; L = math.sqrt(sum(v * v for v in d)) or 1; d = [v / L for v in d]
+        ts = [v for v in (ray_tri(mid, d, t) for t in shell) if v is not None]
+        if not ts: return None                      # past the shell's edge (the hairline): the line starts after
+        return tuple(mid[i] + d[i] * max(ts) * lift for i in range(3))
+    ys = [(y, False) for y in (y0 - (y0 - 0.02) * k / 5 for k in range(6))] + \
+         [(y, True) for y in (0.02 + (y1 - 0.02) * k / 6 for k in range(1, 7))]
+    for j in range(n):
+        xk = (-spread + 2 * spread * j / (n - 1)) * h.W / 2 if n > 1 else 0.0
+        rows = []
+        for y, back in ys:
+            a, b = at(xk - wid / 2, y, back), at(xk + wid / 2, y, back)
+            if a and b: rows.append((M.point(a), M.point(b), y))
+        for (a, b, ya), (c, d, yb) in zip(rows, rows[1:]):
+            M.quad(orient(M, [a, b, d, c], (0.0, (ya + yb) / 2 * h.H, 0.0)), colour, sort=0xC1)
 
 
 def nape(M, h, na, colour):
