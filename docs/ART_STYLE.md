@@ -47,7 +47,14 @@ listed under Not yet studied; nothing here should be applied to them without mea
   the top of the hair to the chin. Skull defaults 3.2 x 3.9 x 3.5 (width, top to chin, depth); eye line at 0.53 of
   the height.
 - **The head ends at the chin.** The body's collar or scarf supplies the neck. Place a head by its chin on the
-  host's chin; any neck is a stub (0.3 units) hidden in the collar. No long or thin necks.
+  host's chin; any neck is a stub (0.3 units) hidden in the collar. No long or thin necks. The host body's own
+  neck piece stays and shows under the chin when the camera looks up: colour it as the character's neck or
+  collar (Synbios P2's black choker read as a hole in Max's neck). Where the head tilts back in combat, the stub
+  wide and long enough to fill the collar's opening (Max's 0.4 of the width, 0.8 units down: at 0.32 and 0.3 the
+  background showed between his chin and chest).
+- **Centred on the body.** The head goes where the host's face was: its chin on the host's chin, across at the
+  middle of the host's face (its textured polygons), not of its lowest part: a host's hair swept to one side
+  (Synbios P2's) put Max's and Deanna's promoted heads 0.35 units off their necks.
 - **Skin under the jaw.** Seen from below, every disc head's underside is skin; hair that hangs lower than the jaw
   (Julian's, Justin's, Honesty's, Arthur's, Waltz's) hangs behind the neck. A combat camera low in front sees
   it when the head tilts back.
@@ -164,10 +171,17 @@ own art, within the ranges below.
   rooted low on the shell, just above the hairline, so their broad roots cover the forehead and overlap there,
   folded well out and halfway down (headmodel "ridge" 0.24, "swell" 0.45): a mass with a jagged lower edge, gaps
   between its points. Rooted high on the crown, the same locks read as thin strands over a bare forehead.
+  **Joined to the hair:** under the clumps a short sheet across the front from just above the hairline, jagged at
+  its edge and longer on the side the fringe sweeps to (a curtain "near", "lengths"), so fringe and hair are one
+  mass; alone, the clumps hung apart from the hair (Odd-Eye's). **Over any headband:** the sheet's top and the
+  clumps' roots lifted off the shell past the band ("lift", "root_out"), or the band shows through them (Max's,
+  Deanna's); the band then shows only where the fringe leaves it. The hair round the head full too (volume 1.3
+  to 1.37 for a puffy head of hair: Max's, Odd-Eye's).
 - **Combed hair shows its lines** where the art draws them (Hawel's): thin strips in a darker shade lying on the
   shell from the hairline over the crown to the back ("lines"). The one exception to one colour for hair.
-- **Bald heads and crests.** A bald scalp is skin (no hairline); a mohawk is a ridge along the middle from the brow
-  to the nape with blades swept back along it (Sig's), a headband going round the bare scalp.
+- **Bald heads and crests.** A bald scalp is skin (no hairline); a mohawk grows out of it along the middle from the
+  brow to the nape, its feet on the scalp, its edge jagged and swept back ("crest"; a tube laid over the scalp
+  stood off it in an arch, Sig's first), a headband going round the bare scalp.
 - **Buns are the hair's own.** The hair round the head made fuller, a wrap sunk into it, a modest puff out of the
   wrap: one joined shape (Minto's). Tubes stacked on top of the head read as separate shapes, a tower.
 - **The temples stay clear to the eye's outer corner;** side hair covers the ears and the head's sides, not the eye
@@ -177,6 +191,9 @@ own art, within the ranges below.
 - **Back hair** comes down to a point over the nape, angled in toward the neck, hiding it from behind, ending
   about 0.1 to 0.2 U below the chin (Synbios and Medion 1.12 U below the eye line, Julian 1.19, Murasame 1.11).
 - Long hair hangs as strips with pointed ends; strands may alternate between two close shades of the hair colour.
+  Locks framing the face hang beside it from in front of the ears (60 to 94 degrees), bowed out past the cheeks;
+  rooted further forward they cut through the cheeks (Dawn's), which the Saturn's sort shows as pieces swapping in
+  front and behind as the camera moves.
 - Silhouette and colour are the character's: follow their art for parting, length, spikes and stray strands.
 
 ### Bands and gear
@@ -192,7 +209,9 @@ own art, within the ranges below.
   upright to the camera's usual view: lying level they are edge-on from every side (Minto's pin, Dawn's wing).
   Both sides take the light from the normals stored on one side: face that side toward the front, or the piece
   shows nearly black; a mirrored copy needs its corners reversed (Dawn's second wing faced back). Keep their
-  corners convex.
+  corners convex. Give them drawn detail as the art does (a fin's "paint": a feather's shaft and barbs, a wing's
+  feathers with light leading edges), and set them as the art sets them: a wing on a circlet points out and
+  back as the ears do (Dawn's), a feather through a bun out to the side (Minto's).
 
 ## 4. Face painting
 

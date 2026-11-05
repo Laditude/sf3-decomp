@@ -82,9 +82,13 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
                       over the face (two triangles folded along a ridge "swell" of the way down, out "ridge"; 0
                       one flat triangle). A thick fringe: broad overlapping locks, ridge 0.2 or more, swell 0.45
     "curtain": [{"from": deg, "to": deg, "y": 0.45, "length": 1.4, "flare": 1.25, "segments": 8, "jag": 0.25,
-                 "back": 0.0, "stripe": "#.."}]   long hair hanging from the shell, through the back (100 to -100
-                      by 180), every other strand in "stripe"
-    "gear": [...]    headgear.py's shapes (braids, ribbons, circlets), their box the skull's and neck's
+                 "back": 0.0, "stripe": "#..", "lift": 0.0, "lengths": [...], "near": false}]   long hair hanging
+                      from the shell, through the back (100 to -100 by 180), every other strand in "stripe"; across
+                      the front (-70 to 70), "near" and lifted off the shell, a fringe joined to the hair
+    "gear": [...]    headgear.py's shapes (braids, ribbons, circlets), their box the skull's and neck's; a "fin"
+                      with "paint": {"kind": "feather" | "wing", "light", "dark"} gets drawn detail (paint_piece)
+    "crest": {"from": 0.16, "to": 0.6, "width": 0.16, "height": 0.16, "segments": 8, "jag": 0.4, "sweep": 0.25}
+                      a mohawk growing out of the scalp along its middle (Sig's)
     "texel": 16      texels a model unit on the face; "eye_texel": [26, 12] across and down on the eyes' polygons
 """
 import math
@@ -835,10 +839,20 @@ def build(spec):
     for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
     if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
     if 'lines' in s: hair_lines(M, h, s['lines'], col(s['lines'].get('colour', shade(hair, 0.72))), s.get('facet', 0.0))
+    if 'crest' in s: crest(M, h, s['crest'], col(s['crest'].get('colour', hair)))
+    painted = []                                        # (face number, "paint"): fins with drawn detail
     if s.get('gear'):                                   # headgear.py's shapes, fitted to the skull and neck
-        G = headgear.build(s['gear'], skull)
+        plain = [g for g in s['gear'] if not (g.get('type') == 'fin' and g.get('paint'))]
+        G = headgear.build(plain, skull) if plain else headgear.Mesh()
         base = len(M.pts); M.pts += G.pts
         for idx, c, double, out, tex, sort in G.faces: M.quad([base + i for i in idx], c, double, out, tex, sort)
+        for g in s['gear']:
+            if not (g.get('type') == 'fin' and g.get('paint')): continue
+            G = headgear.build([g], skull)
+            base = len(M.pts); M.pts += G.pts
+            for idx, c, double, out, tex, sort in G.faces:
+                painted.append((len(M.faces), dict(g['paint'], colour=g['colour'])))
+                M.quad([base + i for i in idx], c, double, out, tex, sort)
     # the face's textures. As the disc's, the eyes' polygons spend their texels across more than down (Synbios's
     # eye 24 x 8 texels on a 1.81 x 1.31 polygon, Medion's and Hazuki's 48 x 14 on 1.6 x 1.0): sharp lid lines
     # across, the vertical stretch softening them; the rest of the face plainer
@@ -868,6 +882,10 @@ def build(spec):
             if len(set(tx[2])) == 1: tx = (8, 2, tx[2][:1] * 16)
         textures.append(tx)
         M.quad(q, 0, tex=len(textures) - 1)
+    for k, pt in painted:                                     # the painted fins' textures (their colour inside)
+        textures.append(paint_piece(pt))
+        f = M.faces[k]
+        M.faces[k] = (f[0], 0, f[2], f[3], len(textures) - 1, f[5])
     for k, f in enumerate(M.faces):                           # first three corners turning (bent)
         q = f[0]
         if len(set(q)) == 4 and not bent(M, q):
@@ -1455,6 +1473,8 @@ def spike(M, h, sp, colour):
 def lock(M, h, lk, colour):
     (d0, d1), y0 = lk['from'], lk.get('y', 0.2)
     a, b = h.surface(d0, y0, True), h.surface(d1, y0, True)
+    ro = 1.0 + lk.get('root_out', 0.0)                 # its root off the shell: over a headband, not through it
+    a, b = (a[0] * ro, a[1], a[2] * ro), (b[0] * ro, b[1], b[2] * ro)
     td, ty = lk['tip']
     t = h.surface(td, ty)
     out = lk.get('out', 0.08) * h.D / 2
@@ -1486,21 +1506,26 @@ def curtain(M, h, cu, colour):
     span = (d1 - d0) % 360                                       # 100 to -100: through the back
     y, L, fl = cu.get('y', 0.45), cu.get('length', 1.4) * h.H, cu.get('flare', 1.25)
     jag, back = cu.get('jag', 0.25) * h.H, cu.get('back', 0.0) * h.D / 2
+    # "lift": its top out off the shell (over a headband); "lengths": each edge's length, of "length" (a fringe
+    # swept longer one side); "near": sorted by the nearest corner, drawn over the face (a fringe)
+    lift, lens, srt = 1.0 + cu.get('lift', 0.0), cu.get('lengths'), 0xC1 if cu.get('near') else None
     tops, bots = [], []
     for k in range(n + 1):
         deg = d0 + span * k / n
         p = h.surface(deg, y, True)
+        p = (p[0] * lift, p[1], p[2] * lift)
+        Lk = L * (lens[k] if lens else 1.0)
         tops.append(M.point(p))
-        bots.append(M.point((p[0] * fl, p[1] + L, p[2] * fl + back)))
+        bots.append(M.point((p[0] * fl, p[1] + Lk, p[2] * fl + back)))
     for k in range(n):
         inside = (0.0, M.pts[tops[k]][1] + L / 2, back / 2)
         c = stripe if k % 2 else colour
-        M.quad(orient(M, [tops[k], tops[k + 1], bots[k + 1], bots[k]], inside), c, True)
+        M.quad(orient(M, [tops[k], tops[k + 1], bots[k + 1], bots[k]], inside), c, True, sort=srt)
         if jag:
             a, b = M.pts[bots[k]], M.pts[bots[k + 1]]
             tip = M.point(tuple((a[i] + b[i]) / 2 for i in range(3)))
             M.pts[tip] = (M.pts[tip][0], M.pts[tip][1] + jag * (1 if k % 2 else 0.55), M.pts[tip][2])
-            M.quad(orient(M, [bots[k], bots[k + 1], tip, bots[k]], inside), c, True)
+            M.quad(orient(M, [bots[k], bots[k + 1], tip, bots[k]], inside), c, True, sort=srt)
 
 
 def headband(M, h, hb, ids, is_hair, col):
@@ -1565,8 +1590,9 @@ def hair_lines(M, h, ln, colour, facet=0.0):
         ts = [v for v in (ray_tri(mid, d, t) for t in shell) if v is not None]
         if not ts: return None                      # past the shell's edge (the hairline): the line starts after
         return tuple(mid[i] + d[i] * max(ts) * lift for i in range(3))
-    ys = [(y, False) for y in (y0 - (y0 - 0.02) * k / 5 for k in range(6))] + \
-         [(y, True) for y in (0.02 + (y1 - 0.02) * k / 6 for k in range(1, 7))]
+    sf, sb = ln.get('steps', (5, 6))                 # the strips' steps up the front and down the back
+    ys = [(y, False) for y in (y0 - (y0 - 0.02) * k / sf for k in range(sf + 1))] + \
+         [(y, True) for y in (0.02 + (y1 - 0.02) * k / sb for k in range(1, sb + 1))]
     for j in range(n):
         xk = (-spread + 2 * spread * j / (n - 1)) * h.W / 2 if n > 1 else 0.0
         rows = []
@@ -1575,6 +1601,72 @@ def hair_lines(M, h, ln, colour, facet=0.0):
             if a and b: rows.append((M.point(a), M.point(b), y))
         for (a, b, ya), (c, d, yb) in zip(rows, rows[1:]):
             M.quad(orient(M, [a, b, d, c], (0.0, (ya + yb) / 2 * h.H, 0.0)), colour, sort=0xC1)
+
+
+def crest(M, h, cr, colour):
+    """a crest of hair growing out of the scalp along its middle from the brow ("from", of H) over the crown to the
+    nape ("to"), as a mohawk (Sig's): at each of "segments" places its foot is put on the head's own polygons
+    either side of the middle ("width", of the half-width) and its edge out from there ("height", of H), every
+    other one lower ("jag") and swept back ("sweep"); two faces a segment, ends closed. On the head's polygons
+    it grows out of them: a tube laid over the scalp stood off it in an arch"""
+    n, w = cr.get('segments', 8), cr.get('width', 0.16) * h.W / 2
+    y0, y1, ht = cr.get('from', 0.16), cr.get('to', 0.6), cr.get('height', 0.16) * h.H
+    jag, sweep = cr.get('jag', 0.4), cr.get('sweep', 0.25)
+    mid = (0.0, 0.5 * h.H, 0.0)
+    head = [tuple(M.pts[i] for i in t) for f in M.faces                  # the face's too: a bald brow is face
+            for t in ((f[0][0], f[0][1], f[0][2]), (f[0][0], f[0][2], f[0][3])) if len(set(t)) == 3]
+
+    def on_head(x, y, back):
+        side = 1 if x >= 0 else -1
+        lo, hi = 0.0, 90.0
+        for _ in range(28):
+            m = (lo + hi) / 2
+            if abs(h.surface(side * (180 - m if back else m), y)[0]) < abs(x): lo = m
+            else: hi = m
+        q = h.surface(side * (180 - lo if back else lo), y)
+        d = [q[i] - mid[i] for i in range(3)]; L = math.sqrt(sum(v * v for v in d)) or 1; d = [v / L for v in d]
+        ts = [v for v in (ray_tri(mid, d, t) for t in head) if v is not None]
+        return tuple(mid[i] + d[i] * (max(ts) if ts else L) * 0.99 for i in range(3)), d
+    # the places: up the front to the crown, then down the back
+    ys = [(y0 - (y0 - 0.02) * k / (n // 2), False) for k in range(n // 2 + 1)] + \
+         [(0.02 + (y1 - 0.02) * k / (n - n // 2), True) for k in range(1, n - n // 2 + 1)]
+    rows = []
+    for j, (y, back) in enumerate(ys):
+        (cl, d), (cr_, _) = on_head(w / 2, y, back), on_head(-w / 2, y, back)
+        c = tuple((cl[i] + cr_[i]) / 2 for i in range(3))
+        k = ht * (1.0 if j % 2 else 1.0 - jag) * (0.7 if j in (0, len(ys) - 1) else 1.0)
+        top = (c[0] + d[0] * k, c[1] + d[1] * k, c[2] + d[2] * k + sweep * k)
+        rows.append((M.point(cl), M.point(cr_), M.point(top), c))
+    for (l0, r0, t0, c0), (l1, r1, t1, c1) in zip(rows, rows[1:]):
+        for q in ([l0, l1, t1, t0], [r0, t0, t1, r1]):
+            M.quad(orient(M, q, tuple((c0[i] + c1[i]) / 2 for i in range(3))), colour)
+    for l, r, t_, c in (rows[0], rows[-1]):
+        M.quad(orient(M, [l, r, t_, l], mid), colour)
+
+
+def paint_piece(pt):
+    """a drawn texture for a flat piece of gear ("paint" on a fin): its corners A B C D the texture's top left
+    clockwise, so u runs A to B and v A to D. "feather": a kite, root A, tip C: a light shaft from A to C, the vane
+    in the fin's colour with darker barbs slanting back from the shaft, a dark tip (Minto's pin). "wing": A the root's
+    top, B the tip: three feathers along it, each with a light leading edge and a dark line under it, their ends
+    darker (Dawn's circlet). -> (w, h, words)"""
+    base = rgb(pt['colour']); dark = rgb(pt.get('dark', shade(pt['colour'], 0.55))); light = rgb(pt.get('light', shade(pt['colour'], 1.45)))
+    kind, tw, th = pt.get('kind', 'feather'), pt.get('w', 32), pt.get('h', 16)
+    out = []
+    for j in range(th):
+        for i in range(tw):
+            u, v = (i + 0.5) / tw, (j + 0.5) / th
+            if kind == 'wing':
+                band = min(2, int(v * 3)); f = v * 3 - band
+                c = light if f < 0.22 else dark if f > 0.86 else base
+                if u > 0.82 - 0.08 * band: c = mix(c, dark, 0.5)
+            else:
+                if abs(u - v) < 0.08: c = light
+                elif ((u + v) * 6 + abs(u - v) * 4) % 1 < 0.28: c = dark
+                else: c = base
+                if u + v > 1.7: c = mix(c, dark, 0.6)
+            out.append(word(*c))
+    return tw, th, out
 
 
 def nape(M, h, na, colour):
