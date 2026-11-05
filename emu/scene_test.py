@@ -79,7 +79,7 @@ def all_states(file, rows, kind='end'):
 
 
 DIRECTIVE_OPTS = {'--nargs', '--nargs-default', '--load', '--set', '--args', '--stub', '--stack-fill', '--per-frame',
-                  '--steps'}
+                  '--steps', '--stub-captured', '--set-captured', '--load-captured'}
 
 
 def directives(text):
@@ -93,7 +93,8 @@ def directives(text):
         if ln.rstrip() == '}': cur = None; continue
         m = re.search(r'/\*\s*funcdiff:\s*(.*?)\s*\*/', ln)
         if m and cur not in out:
-            args = shlex.split(m.group(1).replace('WORK/', WORK.replace('\\', '/') + '/'))
+            args = [x.replace('WORK/', WORK.replace('\\', '/') + '/') for x in shlex.split(m.group(1))]  # split first:
+                                                                    # the Work path has spaces (quotes optional)
             for x in args:
                 if x.startswith('--') and x.split('=')[0] not in DIRECTIVE_OPTS:
                     raise ValueError(f'{cur}: funcdiff option {x} not allowed in a directive')

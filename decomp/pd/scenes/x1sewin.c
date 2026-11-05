@@ -589,3 +589,157 @@ ORIG(0x0605EF4C) int f_0605EF4C(int param_1)
   return iVar2;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605E3A0
+#undef f_0605E47C
+void f_0605E3A0(int *param_1,char param_2);
+void f_0605E47C(int *param_1);
+
+ORIG(0x0605E3A0) void f_0605E3A0(int *param_1,char param_2)
+{
+  /* funcdiff: --args 0x060B6000,0,0,0 --load 060B6000="WORK/decomp_build/PD/scenes/testdata/X1SEWIN_0605E3A0_valid.bin" */
+  /* the grid passes 0/1 as the object array and the loop never ends; a valid 10-object array (entry 4 reaches its target) lets both versions return and compare their writes */
+  u32 pipe_frame[10];   /* the stack locals at Ghidra's offsets */
+  short *psVar1;
+  char cVar2;
+  short *psVar3;
+  short sVar4;
+  char *pcVar5;
+  int *piVar6;
+  int iVar7;
+  int iVar8;
+  
+  if (param_2 == '\x01') {
+    (*(volatile u16 *)0x0606065E) = 0xffff;
+    (*(volatile u16 *)0x06060660) = 4;
+    ((s32 (*)())f_0605E620)(param_1);
+  }
+  iVar7 = 0;
+  do {
+    ((char *)((u8 *)pipe_frame + 0x0))[iVar7] = '\0';
+    iVar7 = iVar7 + 1;
+  } while (iVar7 < 10);
+  do {
+    iVar8 = 0;
+    iVar7 = 0;
+    pcVar5 = ((char *)((u8 *)pipe_frame + 0x0));
+    piVar6 = param_1;
+    do {
+      if (*pcVar5 == '\0') {
+        psVar3 = (short *)(*piVar6 + 8);
+        psVar1 = (short *)(*piVar6 + 10);
+        *psVar3 = *psVar3 - (short)*(undefined4 *)(iVar7 + 0x6061668);
+        sVar4 = *psVar1 - (short)*(undefined4 *)((int)&(*(volatile u32 *)0x0606166C) + iVar7);
+        *psVar1 = sVar4;
+        cVar2 = (int)*psVar3 == *(int *)(iVar7 + 0x6061618);
+        if ((int)sVar4 == *(int *)((int)&(*(volatile u32 *)0x0606161C) + iVar7)) {
+          cVar2 = cVar2 + '\x01';
+        }
+        if (cVar2 == '\x02') {
+          *pcVar5 = '\x01';
+        }
+      }
+      pcVar5 = pcVar5 + 1;
+      iVar7 = iVar7 + 8;
+      iVar8 = iVar8 + 1;
+      piVar6 = piVar6 + 7;
+    } while (9 >= iVar8);
+    s1st_wait_frames(((s32)(9 < iVar8)));
+  } while (((char *)((u8 *)pipe_frame + 0x0))[4] != '\x01');
+  return;
+}
+
+ORIG(0x0605E47C) void f_0605E47C(int *param_1)
+{
+  /* funcdiff: --args 0x060B6000,0,0,0 --load 060B6000="WORK/decomp_build/PD/scenes/testdata/X1SEWIN_0605E47C_valid.bin" */
+  /* the grid passes 0/1 as the object array and the loop never ends; a valid 10-object array (entry 4 reaches its target) lets both versions return and compare their writes */
+  u32 pipe_frame[10];   /* the stack locals at Ghidra's offsets */
+  short *psVar1;
+  char cVar2;
+  short *psVar3;
+  short sVar4;
+  char *pcVar5;
+  int *piVar6;
+  int iVar7;
+  int iVar8;
+  
+  iVar7 = 0;
+  do {
+    ((char *)((u8 *)pipe_frame + 0x0))[iVar7] = '\0';
+    iVar7 = iVar7 + 1;
+  } while (iVar7 < 10);
+  do {
+    iVar8 = 0;
+    iVar7 = 0;
+    pcVar5 = ((char *)((u8 *)pipe_frame + 0x0));
+    piVar6 = param_1;
+    do {
+      if (*pcVar5 == '\0') {
+        psVar3 = (short *)(*piVar6 + 8);
+        psVar1 = (short *)(*piVar6 + 10);
+        *psVar3 = *psVar3 + (short)*(undefined4 *)(iVar7 + 0x6061668);
+        sVar4 = *psVar1 + (short)*(undefined4 *)((int)&(*(volatile u32 *)0x0606166C) + iVar7);
+        *psVar1 = sVar4;
+        cVar2 = (int)*psVar3 == *(int *)(iVar7 + 0x60615c8);
+        if ((int)sVar4 == *(int *)((int)&(*(volatile u32 *)0x060615CC) + iVar7)) {
+          cVar2 = cVar2 + '\x01';
+        }
+        if (cVar2 == '\x02') {
+          *pcVar5 = '\x01';
+        }
+      }
+      pcVar5 = pcVar5 + 1;
+      iVar7 = iVar7 + 8;
+      iVar8 = iVar8 + 1;
+      piVar6 = piVar6 + 7;
+    } while (9 >= iVar8);
+    s1st_wait_frames(((s32)(9 < iVar8)));
+  } while (((char *)((u8 *)pipe_frame + 0x0))[4] != '\x01');
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605F03C
+void f_0605F03C(int param_1);
+
+ORIG(0x0605F03C) void f_0605F03C(int param_1)
+{
+  /* funcdiff: --steps 5000000 --args 1,0,0,0 --load 060B6200="WORK/decomp_build/PD/scenes/testdata/X1SEWIN_0605F03C_objs.bin" --set 060214AE=0100,6061B30=060b6200000000000000000000000000000000000000000000000000060b6220000000000000000000000000000000000000000000000000060b6240000000000000000000000000000000000000000000000000060b6260000000000000000000000000000000000000000000000000060b6280000000000000000000000000000000000000000000000000060b62a0000000000000000000000000000000000000000000000000060b62c0000000000000000000000000000000000000000000000000060b62e0000000000000000000000000000000000000000000000000060b6300000000000000000000000000000000000000000000000000060b6320000000000000000000000000000000000000000000000000 */
+  /* the object table at 0x06061B30 (--set: it lies in the module, which is written after --load) points at valid objects so the two loops it calls (0605E3A0, 0605E47C) end, and a pad button is held so the wait loop ends; otherwise the step limit stops both */
+  int a1;
+  
+  x003_window_clear((*(volatile u32 *)0x06061B28));
+  x003_text_style_reset();
+  f_0605E3A0(0x6061b30,0);
+  a1 = x003_window_open_se(0xa0,0x78,0xf0,0x78,0);
+  if (a1 != 0) {
+    x003_print_msg(0xa7e,a1,0x37,0);
+    x003_print_msg(0xa7f,a1,0x1e,0x10);
+    x003_print_msg(0xa80,a1,0x1e,0x1e);
+    x003_print_msg(0xa81,a1,0x1e,0x2c);
+    x003_print_msg(0xa82,a1,0x1e,0x3a);
+    x003_print_msg(0xa83,a1,0x1e,0x48);
+    x003_print_msg(0xa84,a1,0x1e,0x56);
+    x003_print_msg(0xa85,a1,0x14,0x68);
+    x003_print_msg(0xa86,a1,0x46,0x10);
+    x003_print_msg(0xa87,a1,0x46,0x1e);
+    x003_print_msg(0xa88,a1,0x46,0x2c);
+    x003_print_msg(0xa89,a1,0x46,0x3a);
+    x003_print_msg(0xa8a,a1,0x46,0x48);
+    x003_print_msg(0xa8b,a1,0x46,0x56);
+    do {
+      s1st_wait_frames(1);
+      s1st_11560();
+    } while (((*(volatile s16 *)0x060214AE) & 0xf00) == 0);
+    x003_window_close_se(a1);
+    f_0605E47C(0x6061b30);
+    if (param_1 < 4) {
+      f_0605E9E4((*(volatile u32 *)0x06061B28));
+    }
+    s1st_11560();
+  }
+  return;
+}
+
