@@ -34,6 +34,7 @@ BUILD = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3',
 STATES = os.path.join(WORK, 'runs', 'scenes')
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 DISC = 'S3'
+OWNERS = {}                                         # lib_scn block -> the file that tests it (--own)
 HOSTS = {'battle': 10, 'field': 142}            # X1BTL307's and X1AHIRU's rows host the files no row loads
 
 
@@ -120,6 +121,32 @@ def summary(lines):
     return f'{n} functions, {dif} differ' + (f', {apart} apart only at the step limit' if apart else '')
 
 
+def lib_copies(text):
+    """{ORIG address: (lib file, source line)} of the generated source's functions from a batch's lib_scn file: the
+    library block each copy was compiled from (#line markers, counted on to the ORIG line)"""
+    out, path, line = {}, '', 0
+    for ln in text.splitlines():
+        m = re.match(r'#line (\d+) "(.*)"', ln)
+        if m: path, line = os.path.basename(m.group(2)).lower(), int(m.group(1)) - 1; continue
+        line += 1
+        m = re.match(r'ORIG\((0x[0-9A-Fa-f]+)\)', ln)
+        if m and path.startswith('lib_scn'): out[m.group(1)] = (path, line)
+    return out
+
+
+def copy_owners(files):
+    """{(lib file, line): the file whose run tests that library block}: the first file (by name) holding a copy
+    (5 Nov 2026: S1's verification tested ~3,500 copies of ~400 blocks, one in 157 files; scenes.py links proves the
+    copies the same code, apart from each file's addresses)"""
+    owner = {}
+    for f in sorted(files):
+        p = os.path.join(BUILD, 'src', f[:-4] + '.c')
+        if not os.path.exists(p): continue
+        for blk in lib_copies(open(p, encoding='utf-8').read()).values():
+            owner.setdefault(blk, f)
+    return owner
+
+
 def own_functions(text):
     """ORIG addresses of the generated source whose #line path is a scene's own C or a batch's lib_scn file"""
     out, path = set(), ''
@@ -135,7 +162,11 @@ def run(file, rows, a, extra):
     src = os.path.join(BUILD, 'src', file[:-4] + '.c')
     text = open(src, encoding='utf-8').read()
     addrs = sorted(set(re.findall(r'^ORIG\((0x[0-9A-Fa-f]+)\)', text, re.M)))
-    if a.own: addrs = sorted(own_functions(text))
+    if a.own:
+        addrs = own_functions(text)
+        if OWNERS:                                  # a library block's copy only in its owner's run
+            addrs -= {x for x, blk in lib_copies(text).items() if OWNERS.get(blk, file) != file}
+        addrs = sorted(addrs)
     if a.only: addrs = [x for x in addrs if x[2:].upper() in a.only]
     if not addrs: return file, 'no functions', ''
     states = all_states(file, rows, a.state) if a.all_states else [state_of(file, rows, a.state)]
@@ -180,6 +211,8 @@ def main():
     ap.add_argument('--state', default='end', choices=['end', 'load'])
     ap.add_argument('--only', type=lambda v: {x.strip().upper().replace('0X', '') for x in v.split(',')})
     ap.add_argument('--own', action='store_true', help="only the scene's own C and lib_scn*.c blocks")
+    ap.add_argument('--all-copies', action='store_true',
+                    help="--own: every copy of a lib_scn block (by default only in the first file holding it)")
     ap.add_argument('--all-states', action='store_true',
                     help="every state of the file's rows: the debug-select one and those story_states.py made")
     ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
@@ -190,6 +223,9 @@ def main():
         f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+        if a.own and not a.all_copies and not a.only:
+            OWNERS.update(copy_owners(sorted(f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src'))
+                                             if f.endswith('.c'))))
         for file, line, out in ex.map(lambda f: run(f, rows, a, extra), files):
             m = re.match(r'(\d+) functions?, (\d+) differ', line)
             if line != 'no functions' and (not m or int(m.group(2))): bad += 1
