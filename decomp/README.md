@@ -165,8 +165,33 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     logs kept). A cached file answers in a fraction of a second; `--full` before a disc's commit.
   - `python -I emu/scene_cover.py [--disc D] [FILE...] | --report`: each file's original played as scene_lockstep
     plays it, the tracing core marking the instructions run while the file is resident: which C lockstep vouches for
-    and which has only the function tests. First measurement: X1AHIRU (a town, confirm tapped, nobody talked to) 9
-    of 56 functions run, X1BTL304 (a battle) 60 of 114.
+    and which has only the function tests. First measurement: X1AHIRU (the Ark Hill mountain road: exits only, nobody
+    to talk to) 9 of 56 functions run, X1BTL304 (a battle) 60 of 114.
+  - **Visit mode** `--visit` (scene_cover.py, scene_lockstep.py, lockstep.py; `emu/npc_visit.py`): --auto's taps
+    press Saturn A, the field's menu button, so they never talked to anyone (the menu opens, its first icon searches).
+    With --visit, once a field room idles the player is put beside each talk target in turn, as an arrival would put
+    it there (the leader's place, facing and ground, game state +28..+40), on a spot it could walk to from where it
+    stands or from one of the scene's entry points (no wall crossed, no exit or step-on cell): the people in the
+    current talk table (0x06023AB0) and the examined cells (the counters behind which the shops, the smithy and the
+    church services sit; bookcases, drawers, chests). The talk button (Saturn C) starts it, the text is held through
+    and paged, X021's icon menus (buy/sell, raise/cure/promote/save) are cancelled; until the room idles, and in
+    battles, --auto's taps. Results in `cover_visit/` (whose report puts each file's count without visits beside it)
+    and `lockstep_visit/`. 3,000 frames a state: X1FUTTIN (Foothill indoors) 27 -> 46 of its 89 C functions, X1FUTT_C
+    (the church) 16 -> 16 (the priest's talk gained; the raise service that --auto's menu confirm reached is lost,
+    since visits cancel the service menu), X1AHIRU 9 -> 9. scene_lockstep --freeze-rng --visit: X1AHIRU, X1FUTTIN,
+    X1FUTT_C 0 with different logic, the same visits in both runs (X1FUTTIN's complete-save state "the same values
+    apart from speed": the hybrid was later at the smithy). The debug select's load states leave the leader at 400,400
+    outside every room, hence the entry points; a full pass over a busy room (21 targets) takes about 3,800 frames, so
+    give such rooms `--frames`. verify_cache.py keeps `lockstep -- --visit` results apart (`lockstep_visit.json`).
+  - **Synthetic states** (`emu/state_variants.py KIND [ROW|FILE...] [--disc D]`): variants of a row's load states
+    written beside them as `sc<N>[_<base>]_syn<kind>_load.state`, which the tests take as they take the others. The
+    rule (the user's, 5 Nov 2026): only what the game itself could produce, so a difference found in one is one a
+    player could meet; a fault of the original in one is noise, and "identical in real play" stays the headline.
+    `boost`: a battle's deployed player units with HP 400, attack, defence and agility 200, move 9 (bases and
+    current), message speed Fastest. Measured at 20,000 frames: X1BTL304 60 -> 61 functions run (its debug force wins
+    anyway; the boosted battle ends at 5,420 frames instead of 7,560), X1BTL328 (the three-front shrines, 60 enemies)
+    52 -> 62, still not over: what's left there is outcome dialogue (whose reinforcements got away), so the story
+    flags matter more than strength.
   - funcdiff compares a call through a module's export slot (`mov.l @(d,pc),r0; jmp @r0`) as a call of the code it
     jumps to: the ported S1 scenes call X005's code at 0x0603DBD4 directly, their C the export x005_obj_set_script
     (0x0603C93C), 15 of S1's first 57 packets.

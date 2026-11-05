@@ -2,7 +2,7 @@
 played with the same input, once with each.
 
     python -I emu/lockstep.py CUE ORIGINAL.BIN HYBRID.BIN BASE STATE... [--frames 4000] [--cart "Extended RAM (4MB)"]
-                              [--auto | --monkey SEED] [--show]
+                              [--auto] [--visit | --monkey SEED] [--show]
 
 Verdict (logic): the game-logic memory (character and monster records, game state, event flags) after every frame;
 the sequence of its distinct states, in order, must be identical in both runs. Non-matching code takes a different
@@ -24,6 +24,11 @@ where the counter stops for 8 V-blanks, as in a town's menus, one game frame eve
 not the emulator's frames: code that takes another number of cycles can end a game frame on another V-blank (one of
 X011's took 3 V-blanks in the original and 2 in the C), and input tied to V-blanks then meets the game at another
 point. Whether the decompiled functions ran at all: emu/capture.py.
+--visit (5 Nov 2026): in a field room the player is put beside each talk target in turn (people, shopkeepers,
+priests, examined cells such as bookcases and chests) and talks to it, menus backed out of (emu/npc_visit.py); until
+the room idles, and in battles, --auto's confirm taps. With --auto too, the AI flag stays; the buttons are the
+visit's. Each run gets its own visit state, so the input follows the game state the runs share. The visits are
+summarised after each state's line.
 """
 import os, sys, hashlib, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,7 +83,9 @@ def install(h, base, module, orig):
     return sorted(set(left))
 
 
-def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None):
+def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None):
+    """visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit)"""
+    if visit is not None: import npc_visit
     h.load_state(blob)
     seed = h.read(RNG_SEED, 4)
     import random
@@ -100,6 +107,8 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
                 held = ({PAD[mk.choice(('UP', 'DOWN', 'LEFT', 'RIGHT'))]} if k < 0.5 else {PAD['B']} if k < 0.85
                         else {PAD['A']})
             h.buttons = held if (PAD['B'] not in held and PAD['A'] not in held) or g % 4 < 2 else set()
+        if visit is not None:
+            npc_visit.step(h, f, visit)          # sets h.buttons (and puts the player beside a target)
         if auto and f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -171,10 +180,14 @@ def main():
     ap.add_argument('--frames', type=int, default=4000); ap.add_argument('--cart', default='Extended RAM (4MB)')
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--show', action='store_true')
     ap.add_argument('--monkey', type=int, help='the same random input in both runs from this seed')
+    ap.add_argument('--visit', action='store_true', help="field rooms: every talk target talked to in turn "
+                    "(emu/npc_visit.py); else --auto's confirm taps")
     ap.add_argument('--freeze-rng', action='store_true')
     ap.add_argument('--watch', default='', help='LO-HI[,...] (hex, inclusive): more memory compared as logic (scene '
                     "files: X005's object pool 060FA000-060FC43F and the current message 06023B04-06023B05)")
     a = ap.parse_args()
+    if a.visit and a.monkey is not None: ap.error('--visit and --monkey both choose the buttons')
+    if a.visit: import npc_visit
     for r in filter(None, a.watch.split(',')):          # appended: speed_only's flag bytes stay the first three
         lo, hi = (int(x, 16) for x in r.split('-'))
         LOGIC.append((lo, hi - lo + 1))
@@ -189,8 +202,9 @@ def main():
             if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)   # the core's own state inside
             blob = state_patch.patch(blob, ovl)
         ka, kb = ([], []) if a.show else (None, None)
-        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey)
-        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey)
+        va, vb = (npc_visit.Visit(), npc_visit.Visit()) if a.visit else (None, None)
+        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey, va)
+        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
@@ -212,6 +226,9 @@ def main():
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')
               + (f'; saved inside, so left original: {" ".join(f"{x:08X}" for x in left)}' if left else ''), flush=True)
+        if a.visit:
+            same = [x[1:3] for x in va.log] == [x[1:3] for x in vb.log]      # the same targets, spots and outcomes
+            print(f'    visit: original {va.summary()}; hybrid ' + ('the same' if same else vb.summary()), flush=True)
         if a.show and not ok:
             addrs = [x for lo, n in LOGIC for x in range(lo, lo + n)]
             for f in [f for f in range(min(len(la), len(lb))) if la[f] != lb[f]][:5]:
