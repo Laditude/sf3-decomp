@@ -1854,10 +1854,11 @@ def lockstep_ok(file, log):
 
 def merge(file, chunks, shared, kinds, libs, fails, log, grid_only=()):
     """appends the passed drafts to x1<name>.c and lib_scnpipe.c, builds the files they reach with the default folders
-    and runs scenes.py links on them; a draft an error or a problem names is taken back out. When a draft that passed
-    the grid alone (grid_only: no call of it captured) is merged, the file is played in lockstep (lockstep_ok); if its
-    logic differs, those drafts are taken back out (5 Nov 2026: PD X1F3BKUP's new-game cutscene, which never returned
-    in the grid, changed the scene) -> [merged addrs]"""
+    and runs scenes.py links on them; a draft an error or a problem names is taken back out. Then the file is played
+    in lockstep (lockstep_ok); if its logic differs, the drafts that passed the grid alone (grid_only: no call of them
+    captured) are taken back out first, and if it still differs, all of them (5 Nov 2026: PD X1F3BKUP's new-game
+    cutscene, which never returned in the grid, changed the scene; then its start-up 0x0605F1BC, which passed its one
+    captured call with the frame waits stubbed, did too: every merge is played since) -> [merged addrs]"""
     sc = scenes.Scenes()
     grid_only = set(grid_only)
     lock = 'todo'                                      # the lockstep check: todo / again (grid-only drafts out) / done
@@ -1915,10 +1916,10 @@ def merge(file, chunks, shared, kinds, libs, fails, log, grid_only=()):
             if file in broken and not blamed:          # the file doesn't build in the default settings: undo all
                 for x in ok: fails[x] = 'merge: the file does not build with the default settings'
                 ok = {}; break
-            if not blamed and ok and file not in broken and (lock == 'again' or lock == 'todo' and set(ok) & grid_only):
+            if not blamed and ok and file not in broken and lock in ('todo', 'again'):
                 res = lockstep_ok(file, log)           # the strong test: the scene played in lockstep
-                if res is False:                       # the grid-only drafts out; still different: all of them
-                    who = sorted(set(ok) & grid_only) if lock == 'todo' else sorted(ok)
+                if res is False:                       # the grid-only drafts out first; still different: all of them
+                    who = sorted(set(ok) & grid_only) if lock == 'todo' and set(ok) & grid_only else sorted(ok)
                     for x in who:
                         blamed[x] = f'lockstep: the scene differs with these {len(who)} drafts in (taken out together)'
                     lock = 'again' if lock == 'todo' and set(ok) - set(who) else 'done'

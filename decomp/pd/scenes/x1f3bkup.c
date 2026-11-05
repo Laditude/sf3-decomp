@@ -465,7 +465,9 @@ ORIG(0x0605EC90) void f_0605EC90(void)
 }
 
 /* 0x0605F3E4 stays original (5 Nov 2026): the new-game cutscene; it passed the grid only (every run ended without
- * returning) and the scene differs in lockstep with it (row 24: 0x06034AD5-7 take other values from change 395). */
+ * returning) and the scene differs in lockstep with it (row 24: 0x06034AD5-7 take other values from change 395).
+ * 0x0605F1BC, the scene's start-up (tasks removed, VDP1 slots, the task added), stays original too: it passed its
+ * one captured call, where the frame waits are stubbed, and row 24 differs in lockstep with it (a fixer's packet). */
 
 ORIG(0x0605FF10) void f_0605FF10(void)
 {
