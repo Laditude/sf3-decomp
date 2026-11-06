@@ -253,6 +253,19 @@ def _():
     assert 0x83 in rows(0x06062344, 0x060623AC)          # mov.w 0xFF7F; add; cmp/hi #1: param - 0x81 > 1
 
 
+@case("scenes.py: byte-array variables declared with their address's alignment; other types left alone")
+def _():
+    import scenes
+    t = ('#include "scene.h"\nLIBSYM(X1A, 0x06061000) extern u8 v4[];\nLIBSYM(X1A, 0x06061002) extern u8 v2[];\n'
+         'LIBSYM(X1A, 0x06061001) extern u8 v1[];\nLIBSYM(X1A, 0x06061008) extern u8 *vp;\n'
+         'u32 f(void) { return *(volatile u32 *)((u32)&v4); }\n')
+    out = scenes.aligned_syms(t, {'v4': 0x06061000, 'v2': 0x06061002, 'v1': 0x06061001, 'vp': 0x06061008})
+    assert 'extern u8 v4[] __attribute__((aligned(4)));' in out
+    assert 'extern u8 v2[] __attribute__((aligned(2)));' in out
+    assert 'v1[] __attribute__' not in out and 'vp[] __attribute__' not in out
+    assert out.index('aligned(4)') < out.index('LIBSYM(X1A, 0x06061000)')    # before the first declaration
+
+
 @case("scene_test --captures: a file's capture folders by name (<FILE>_<state>, not a longer name's)")
 def _():
     import scene_test as T, tempfile, json as J

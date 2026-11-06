@@ -360,6 +360,21 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
       6 Nov: S3 2,265 functions: 7% played with real calls, 31% played, 54% grid only, 2% differ (the documented
       artifacts), 6% untested; the PD 309: 13%, 41%, 29% grid only; S1 1,624 and S2 2,220: 20% and 22% real calls,
       71% and 73% grid only (no coverage measured for S1 and S2 yet, so "played" is unknown there).
+  - **The constant grid by default** (6 Nov 2026): scene_test passes funcdiff `--const-grid` (`--no-const-grid`
+    leaves it out; runs with `--args` never take it): up to 6 more grid rows a function, the values it compares its
+    arguments with and their neighbours. It caught the two planted faults the plain grid missed; on all of S3's
+    clean build it found no new difference (46 functions differ with it, 47 without, every one documented).
+  - **Variables declared with their alignment** (`scenes.py aligned_syms`, 6 Nov 2026): a generated source declares
+    each `extern u8 NAME[]` variable first with the alignment its address has in that file (4 or 2; the address
+    is the linker's, so it is the true one). Declared as bytes, `*(volatile u32 *)&NAME` compiled to four byte
+    loads, shifts and ORs (16 instructions for one `mov.l`), which also made the read tearable by an interrupt.
+    S3's scene C in the overflow area: 190,492 -> 158,924 bytes (all 169 files built); S1 X1MY_BAR 8,548 -> 1,120.
+    S1 X1MY_BAR, X1BTL102, X1ASPI_H built so: function tests 0 differ, lockstep 0 different.
+  - **Calls short of their stack arguments** (6 Nov 2026, a scan of every disc's merged C: each original call
+    whose pushed words are popped after it, against the C's call of the same target): Ghidra drops r7 and the
+    pushed fifth argument of calls to unprototyped in-file functions. Found and fixed: S1 X1MY_BAR 0x06061240
+    (5 files), PD X1BTLP06 0x06060BA4 (3 files) and X1BTLP08 0x06060C44, each passing an event handler's five
+    arguments on; S3 none.
   - **The AI-timing battles** (S3 X1BTL308/311/325/336, S2 X1BTL230_R38): holding the random seed per game frame
     instead of per V-blank leaves X1BTL308's s0512 state differing the same way (the same two bytes), so the AI's
     work crosses game frames, not only V-blanks; proving these the same needs random draws independent of timing.
