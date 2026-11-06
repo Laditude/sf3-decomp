@@ -275,9 +275,14 @@ def speed_only(ta, tb, na=None, nb=None):
     return out
 
 
-def calls_differ(ga, gb, identical):
+def calls_differ(ga, gb, identical, la=None, lb=None):
     """None when the runs' watched calls agree (--calls: equal in order with identical logic, else one a subsequence
-    of the other), else where they part: 'call K of A/B: frame F ENTRY ARGS / frame F ENTRY ARGS'"""
+    of the other, or parting only once the logic has: below), else where they part: 'call K of A/B: frame F ...'.
+    la, lb (the runs' logic per frame): with logic that isn't identical, calls that part where the logic already
+    went its own way follow from that (the speed rule's business), so they count only when the logic agreed on at
+    least 99% of the frames before the frame they part at (6 Nov 2026: X1BTL304's sc7_s0194 and sc7_synboost, battles
+    the AI's timing takes apart, 2,225 and 2,568 of 3,000 frames equal, parted on their calls with the clean build;
+    the planted sound and flag faults parted at frames 1015 and 1075 of sc7_s0203, whose logic agreed on all but 3)"""
     sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
     if sa == sb: return None
     if not identical:
@@ -285,7 +290,51 @@ def calls_differ(ga, gb, identical):
             it = iter(y)
             return all(v in it for v in x)
         if sub(sa, sb) or sub(sb, sa): return None
+        if la is not None and lb is not None:
+            f = part_frame(ga, gb)
+            if f and sum(x == y for x, y in zip(la[:f], lb[:f])) < 0.99 * f: return None
+            g = lasting_part(la, lb)
+            # calls parting with the logic (within 2 frames of where it parts for good) are that same divergence:
+            # X1BTL304 sc7_synboost's AI parted both at frame 2562 on the clean build. A planted left-out flag_set
+            # (frame 1075) does the same and passes here; the function tests catch it
+            if f is not None and g is not None and f >= g - 2: return None
     return calls_part(ga, gb)
+
+
+def lasting_part(la, lb, run=30):
+    """the first frame from which the runs' logic differs on `run` frames in a row (where they part for good), or
+    None: scattered frames a timing lag or speed shows don't count"""
+    n, start = 0, None
+    for i, (x, y) in enumerate(zip(la, lb)):
+        if x != y:
+            if n == 0: start = i
+            n += 1
+            if n >= run: return start
+        else:
+            n = 0
+    return None
+
+
+def call_words(ga, gb, note):
+    """the log's words on the watched calls"""
+    if note: return f'DIFFER: {note}'
+    sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
+    if sa == sb: return f'the same ({len(ga)}/{len(gb)})'
+    def sub(x, y):
+        it = iter(y)
+        return all(v in it for v in x)
+    if sub(sa, sb) or sub(sb, sa):
+        return (f'the same as a subsequence ({len(ga)}/{len(gb)}; prefix '
+                + ('yes' if calls_prefix(ga, gb) else f'NO: {calls_part(ga, gb)}') + ')')
+    return f'part after the logic did, as speed ({calls_part(ga, gb)})'
+
+
+def part_frame(ga, gb):
+    """the frame the runs' watched calls part at (the earlier of the two calls there)"""
+    sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
+    k = next((i for i, (x, y) in enumerate(zip(sa, sb)) if x != y), min(len(sa), len(sb)))
+    fs = [g[k][0] for g in (ga, gb) if k < len(g)]
+    return min(fs) if fs else None
 
 
 def calls_part(ga, gb):
@@ -354,7 +403,7 @@ def main():
         ok = ca == cb
         lag = None if ok else timing_lag(la, lb)
         odd = None if ok or lag is not None else speed_only(ta, tb, len(ca), len(cb))
-        call_note = calls_differ(ga, gb, ok) if calls else None
+        call_note = calls_differ(ga, gb, ok, la, lb) if calls else None
         differs = (not ok and lag is None and bool(odd)) or bool(call_note)
         bad += differs
         k = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
@@ -371,11 +420,7 @@ def main():
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')
               + (f'; saved inside, so left original: {" ".join(f"{x:08X}" for x in left)}' if left else '')
-              + (f'; calls ' + (f'DIFFER: {call_note}' if call_note else f'the same ({len(ga)}/{len(gb)})' if
-                                [x[1:] for x in ga] == [x[1:] for x in gb] else
-                                f'the same as a subsequence ({len(ga)}/{len(gb)}; prefix ' +
-                                ('yes' if calls_prefix(ga, gb) else f'NO: {calls_part(ga, gb)}') + ')')
-                 if calls else ''))
+              + (f'; calls ' + call_words(ga, gb, call_note) if calls else ''))
         if a.visit:
             same = [x[1:3] for x in va.log] == [x[1:3] for x in vb.log]      # the same targets, spots and outcomes
             say(f'    visit: original {va.summary()}; hybrid ' + ('the same' if same else vb.summary()))
