@@ -46,6 +46,8 @@ STATES = os.path.join(WORK, 'runs', 'scenes')
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 CUE = None                                           # S3's disc (x5lib.DISCS), or the unified image with --disc
 WATCH = '060FA000-060FC43F,06023B04-06023B05'        # X005's 80 objects (0x74 bytes), the current message id
+CALLS = '060128E8=1,0602A09C=1,0602A0A8=1'           # compared in order (6 Nov 2026): 1ST's sound command, X002's
+                                                     # flag set and clear (export slots 13, 14), by r4
 LOCKSTEP = os.path.join(HERE, 'lockstep.py')
 BASE = 0x0605E000
 REUSED = '  (reused)'                                # after a reused state's line (--impact)
@@ -62,7 +64,8 @@ def states_of(file, rows, which):
 
 def options(a):
     """lockstep.py's options after the states"""
-    return (['--frames', str(a.frames), '--auto', '--watch', WATCH] + (['--freeze-rng'] if a.freeze_rng else [])
+    return (['--frames', str(a.frames), '--auto', '--watch', WATCH, '--calls', CALLS]
+            + (['--freeze-rng'] if a.freeze_rng else [])
             + (['--visit'] if a.visit else []))
 
 

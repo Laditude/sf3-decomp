@@ -289,6 +289,36 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     --freeze-rng` with the 23 packed modules and the other 9 unpacked: X1AHIRU and X1BTL304 0 with different logic,
     the same figures as all unpacked (47 states, 108 of 3,000 frames equal; 1,637 states, 258), three X002 functions
     left original with the saved-inside slots that hold their code. `tools/test_tools.py` has a case for each.
+  - **Planted faults** (6 Nov 2026, S3 X1BTL304's C, one at a time in a scratch build; the function tests, then
+    lockstep on its 8 states): a flag id changed (0xC0F for 0xC10) and a sound effect changed (0xF0 for 0xF1) were
+    each caught by the function tests (3 and 4 functions differ) and by neither lockstep run. The flag's branch runs
+    only for unit 0x8E's event, past every state's 3,000 frames (the coverage file saying it runs was a 20,000-frame
+    measurement; only X1BTL304's and X1BTL328's are). The sound command runs at frame 1015 of sc7_s0203, but lockstep
+    watched no sound. Since then:
+    - **Watched calls** (`lockstep.py --calls ADDR=N,...`; scene_lockstep passes 1ST's sound command 0x060128E8 and
+      X002's flag set and clear, 0x0602A09C and 0x0602A0A8, each by r4): the tracing core captures r4..r7 at each
+      watched entry; the two runs' sequences must be equal with identical logic, else one a subsequence of the other,
+      or the state DIFFERS. On the clean build the sound commands of sc7_load and sc7_s0203 agreed (109 and 43
+      calls); with the planted sound, call 19 at frame 1015 differs.
+    - **The speed rule's blind spot**: a third planted fault, X1BTL304's flag_set(0x11A) left out of the function
+      that plays that sound, changed the battle (48 logic bytes differing in time instead of 3, the runs equal on
+      1,282 of 3,000 frames instead of 2,997) and still passed as "the same values apart from speed": a run that
+      skips an event looks like a run that is behind. Its calls are a subsequence too (one flag_set fewer). The log
+      line now also says whether the shorter run's calls are the start of the longer's (`prefix yes` / `prefix NO:`
+      where they part), reported but not yet counted, until the overnight runs show how often clean builds break it.
+    - **Real calls in the regression tests** (`scene_test.py --captures`): after the grid, the calls the merge check
+      captured in play (`Work/runs/capture/scenes_*`) are replayed on the current build, each from its frame's state.
+      The pipeline keeps only the states its failed functions need, so a set without them is captured again from its
+      load state with the settings in its pipe.json (capture.py is deterministic from a state; a median 5 s) into
+      `Work/tmp/recapture/`. The summary line counts their differences with the grid's: `N functions, D differ; real
+      calls: M functions, E differ`. Before this, scene_test vouched for merged C with the grid's made-up arguments
+      only. S2 X1BTL218 and X1BTL52: 7 functions on real calls, 49 s for both files.
+    - **Evidence per function** (`tools/decomp/evidence.py --disc D [--files]`, no emulator): each function in C (a
+      library block once) by what vouches for it: lockstep runs it and real calls agreed, lockstep only, real calls
+      only, the grid only, a grid difference, or nothing (base-library copies, tested by the library's own tests).
+      6 Nov: S3 2,265 functions: 7% played with real calls, 31% played, 54% grid only, 2% differ (the documented
+      artifacts), 6% untested; the PD 309: 13%, 41%, 29% grid only; S1 1,624 and S2 2,220: 20% and 22% real calls,
+      71% and 73% grid only (no coverage measured for S1 and S2 yet, so "played" is unknown there).
   - **The AI-timing battles** (S3 X1BTL308/311/325/336, S2 X1BTL230_R38): holding the random seed per game frame
     instead of per V-blank leaves X1BTL308's s0512 state differing the same way (the same two bytes), so the AI's
     work crosses game frames, not only V-blanks; proving these the same needs random draws independent of timing.

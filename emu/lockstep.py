@@ -36,6 +36,11 @@ instruction coverage, which leaves emulation unchanged; None outside work RAM); 
 writes when the hybrid was installed (install(): where the module differs from the original, the functions kept
 original for the stack, where RAM held something other than the original at the state's load); left: the starts left
 original. Only the hybrid's run is traced: the original's run doesn't depend on the hybrid.
+--calls ADDR=N[,...] (6 Nov 2026): engine entries whose calls are compared too, in order, by their first N argument
+registers (the tracing core's call captures). For what the logic memory doesn't hold: the sound commands (1ST
+0x060128E8, r4), which a planted fault (S3 X1BTL304 playing sound 0xF1 for 0xF0) changed without changing the logic.
+With identical logic the two runs' sequences must be equal; otherwise one must be a subsequence of the other (as
+speed_only's values: the faster run gets further). A call difference makes the state count as DIFFERS.
 """
 import os, sys, json, time, hashlib, argparse, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -117,10 +122,12 @@ def install(h, base, module, orig, plan=None):
     return sorted(set(base + k for k in left))
 
 
-def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None, cover=None):
+def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None, cover=None,
+         calls=None, got=None):
     """visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit); cover (a dict,
     --impact-out): gets dirty (module offsets where RAM isn't the original as the state loaded), install()'s plan,
-    and ran, the module offsets executed in this run (None where the tracing core doesn't cover the module's area)"""
+    and ran, the module offsets executed in this run (None where the tracing core doesn't cover the module's area);
+    calls ({entry: argument registers}, --calls): each call of those entries appended to got as (frame, entry, r4..)"""
     if visit is not None: import npc_visit
     h.load_state(blob)
     seed = h.read(RNG_SEED, 4)
@@ -130,9 +137,17 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
         ram = h.read(base, len(orig))
         cover.update(ranges=[], keep=[], dirty=runs(i for i in range(len(orig)) if ram[i] != orig[i]))
     left = install(h, base, module, orig, cover) if module != orig else []
+    mode = 0
     if cover is not None:                         # instruction coverage only (flags bit 1): emulation unchanged
         h.lib.retro_sf3trace_coverage.restype = C.c_void_p
-        h.lib.retro_sf3trace_reset(); h.lib.retro_sf3trace_set(2)
+        h.lib.retro_sf3trace_reset(); mode |= 2
+    if calls:                                     # call captures (flags bit 2): r4..r7 at each watched entry
+        h.lib.retro_sf3trace_captures_ex.restype = C.c_size_t
+        if cover is None: h.lib.retro_sf3trace_reset()
+        for w in calls: h.lib.retro_sf3trace_watch(w, 1)
+        h.lib.retro_sf3trace_captures_ex(None, 0, 1)          # nothing left over from before
+        mode |= 4
+    if mode: h.lib.retro_sf3trace_set(mode)
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
         h.buttons = {PAD['B']} if auto and f % 20 in range(10, 13) else set()
@@ -157,6 +172,13 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
+        if calls:
+            n = h.lib.retro_sf3trace_captures_ex(None, 0, 0)
+            if n:
+                buf = (C.c_uint32 * (14 * n))(); h.lib.retro_sf3trace_captures_ex(buf, n, 1)
+                for i in range(n):
+                    pc = buf[14 * i] & 0x1FFFFFFF
+                    got.append((f, pc) + tuple(buf[14 * i + 1:14 * i + 1 + calls.get(pc, 0)]))
         if freeze: h.write(RNG_SEED, seed)
         if module != orig and h.read(base, len(orig)) == orig:
             h.write(base, module)                 # reloaded from the disc
@@ -173,9 +195,13 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
             parts.append(ram[p - 0x06000000:lo - 0x06000000]); p = hi
         parts.append(ram[p - 0x06000000:])
         full.append(hashlib.sha1(b''.join(parts)).digest())
+    if calls and cover is None:
+        h.lib.retro_sf3trace_set(0); h.lib.retro_sf3trace_reset()
+        for w in calls: h.lib.retro_sf3trace_watch(w, 0)
     if cover is not None:
         cov = C.string_at(h.lib.retro_sf3trace_coverage(), 0x20000)     # a bit per halfword: H-WRAM, then L-WRAM
         h.lib.retro_sf3trace_set(0); h.lib.retro_sf3trace_reset()
+        for w in calls or (): h.lib.retro_sf3trace_watch(w, 0)
         area = next(((r, lo) for r, lo in ((0, 0x06000000), (0x10000, 0x00200000))
                      if lo <= base and base + len(orig) <= lo + 0x100000), None)
         if area is None: cover['ran'] = None
@@ -249,6 +275,35 @@ def speed_only(ta, tb, na=None, nb=None):
     return out
 
 
+def calls_differ(ga, gb, identical):
+    """None when the runs' watched calls agree (--calls: equal in order with identical logic, else one a subsequence
+    of the other), else where they part: 'call K of A/B: frame F ENTRY ARGS / frame F ENTRY ARGS'"""
+    sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
+    if sa == sb: return None
+    if not identical:
+        def sub(x, y):
+            it = iter(y)
+            return all(v in it for v in x)
+        if sub(sa, sb) or sub(sb, sa): return None
+    return calls_part(ga, gb)
+
+
+def calls_part(ga, gb):
+    """where two runs' watched calls part: 'call K of A/B: frame F ENTRY ARGS / frame F ENTRY ARGS'"""
+    sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
+    k = next((i for i, (x, y) in enumerate(zip(sa, sb)) if x != y), min(len(sa), len(sb)))
+    show = lambda g, s: (f'frame {g[k][0]} ' + ' '.join(f'{v:X}' for v in s[k])) if k < len(s) else 'none'
+    return f'call {k} of {len(sa)}/{len(sb)}: {show(ga, sa)} / {show(gb, sb)}'
+
+
+def calls_prefix(ga, gb):
+    """the stricter rule, reported only (6 Nov 2026, being measured): the shorter run's calls the start of the
+    longer's. A planted fault leaving out a flag_set passed as speed with its calls a subsequence (one call fewer)"""
+    sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
+    n = min(len(sa), len(sb))
+    return sa[:n] == sb[:n]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('cue'); ap.add_argument('original'); ap.add_argument('hybrid')
@@ -263,7 +318,10 @@ def main():
                     '(emu/scene_lockstep.py --impact)')
     ap.add_argument('--watch', default='', help='LO-HI[,...] (hex, inclusive): more memory compared as logic (scene '
                     "files: X005's object pool 060FA000-060FC43F and the current message 06023B04-06023B05)")
+    ap.add_argument('--calls', default='', help='ADDR=N[,...]: engine entries whose calls (first N argument '
+                    'registers) are compared in order (the sound commands: 060128E8=1)')
     a = ap.parse_args()
+    calls = {int(k, 16) & 0x1FFFFFFF: int(v) for k, v in (x.split('=') for x in filter(None, a.calls.split(',')))}
     if a.visit and a.monkey is not None: ap.error('--visit and --monkey both choose the buttons')
     if a.visit: import npc_visit
     for r in filter(None, a.watch.split(',')):          # appended: speed_only's flag bytes stay the first three
@@ -284,16 +342,20 @@ def main():
             blob = state_patch.patch(blob, ovl)
         ka, kb = ([], []) if a.show else (None, None)
         va, vb = (npc_visit.Visit(), npc_visit.Visit()) if a.visit else (None, None)
-        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey, va)
+        ga, gb = [], []
+        la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey, va,
+                             None, calls, ga)
         cv = {} if a.impact_out else None
-        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb, cv)
+        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb, cv,
+                                calls, gb)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
         ok = ca == cb
         lag = None if ok else timing_lag(la, lb)
         odd = None if ok or lag is not None else speed_only(ta, tb, len(ca), len(cb))
-        differs = not ok and lag is None and bool(odd)
+        call_note = calls_differ(ga, gb, ok) if calls else None
+        differs = (not ok and lag is None and bool(odd)) or bool(call_note)
         bad += differs
         k = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
         addrs = [x for lo, n in LOGIC for x in range(lo, lo + n)]
@@ -308,7 +370,12 @@ def main():
         say(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order'
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')
-              + (f'; saved inside, so left original: {" ".join(f"{x:08X}" for x in left)}' if left else ''))
+              + (f'; saved inside, so left original: {" ".join(f"{x:08X}" for x in left)}' if left else '')
+              + (f'; calls ' + (f'DIFFER: {call_note}' if call_note else f'the same ({len(ga)}/{len(gb)})' if
+                                [x[1:] for x in ga] == [x[1:] for x in gb] else
+                                f'the same as a subsequence ({len(ga)}/{len(gb)}; prefix ' +
+                                ('yes' if calls_prefix(ga, gb) else f'NO: {calls_part(ga, gb)}') + ')')
+                 if calls else ''))
         if a.visit:
             same = [x[1:3] for x in va.log] == [x[1:3] for x in vb.log]      # the same targets, spots and outcomes
             say(f'    visit: original {va.summary()}; hybrid ' + ('the same' if same else vb.summary()))
