@@ -8,13 +8,16 @@ which scenes need more states (5 Nov 2026).
     python -I emu/scene_cover.py [--disc D] [FILE...] [--jobs 2] [--frames 3000] [--states load|all] [--visit]
     python -I emu/scene_cover.py --disc D --report [--visit]   the summary of the last runs, the functions in C
 
-Results: <build>/cover/<FILE>.json ({start: instructions run, ...} for every function of the file, and the states),
-the report <build>/cover/report.txt: per file the functions in C, those run, the C nothing runs.
+Results: <build>/cover/<FILE>.json ({start: instructions run, ...} for every function of the file, and the states;
+per_state: {state file: [function starts]}, the functions each state ran, a function counting from its start up to
+the next function's start, the bytes before the first function as the file's start: the spans
+scene_lockstep.py --impact hashes the hybrid by, 5 Nov 2026), the report <build>/cover/report.txt: per file the
+functions in C, those run, the C nothing runs. Results from before 5 Nov have no per_state.
 --visit: played as scene_lockstep.py --visit plays it (emu/npc_visit.py: in field rooms every talk target talked to in
 turn, the menus backed out of; until the room idles and in battles the confirm taps); results in <build>/cover_visit/,
 whose report also gives each file's count without visits (cover/) and the functions only the visits ran.
 """
-import os, re, sys, json, struct, argparse, ctypes as C, concurrent.futures
+import os, re, sys, json, bisect, struct, argparse, ctypes as C, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -28,7 +31,7 @@ CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
 
 def play(cue, orig, states, frames, visit=False):
     """{instruction address: 1} run in the scene file while it was resident, per state: [(state, frames played)]
-    (with visit, [(state, frames played, the visits' summary)])"""
+    (with visit, [(state, frames played, the visits' summary)]), {state: {instruction address}} (each state's own)"""
     from libretro_host import Host, PAD
     from sf3trace import blob_of
     import lockstep
@@ -41,9 +44,10 @@ def play(cue, orig, states, frames, visit=False):
     def resident():                                       # the head, or (the scene rewrites words in it) two of
         if h.read(BASE, 32) == orig[:32]: return True     # three 16-byte samples from inside (sf3trace.py's rule)
         return sum(1 for o in probes if h.read(BASE + o, 16) == orig[o:o + 16]) >= 2
-    run, played = set(), []
+    run, played, per = set(), [], {}
     for st in states:
         h.load_state(blob_of(st))
+        here = per[os.path.basename(st)] = set()
         if not resident(): played.append((os.path.basename(st), 0)); continue
         seed = h.read(lockstep.RNG_SEED, 4)
         L.retro_sf3trace_reset(); L.retro_sf3trace_set(3)
@@ -70,9 +74,10 @@ def play(cue, orig, states, frames, visit=False):
                 for bit in range(8):
                     if v >> bit & 1:
                         a = 0x06000000 + i * 16 + bit * 2
-                        if BASE <= a < BASE + len(orig): run.add(a)
+                        if BASE <= a < BASE + len(orig): here.add(a)
+        run |= here
         played.append((os.path.basename(st), f + 1) + ((vs.summary(),) if vs is not None else ()))
-    return run, played
+    return run, played, per
 
 
 def one(file, s, rows, a, funcs):
@@ -81,9 +86,12 @@ def one(file, s, rows, a, funcs):
     sts = scene_lockstep.states_of(file, rows, a.states)
     out = dict(states=[], funcs={})
     if sts:
-        run, played = play(s['cue'], orig, sts, a.frames, a.visit)
+        run, played, per = play(s['cue'], orig, sts, a.frames, a.visit)
         out['states'] = played
         out['funcs'] = {f'{x:08X}': sum(1 for pc in fn['code'] if pc in run) for x, fn in funcs.items()}
+        spans = sorted({BASE} | {x for x in funcs if BASE < x < BASE + len(orig)})
+        out['per_state'] = {st: sorted({f'{spans[bisect.bisect_right(spans, pc) - 1]:08X}' for pc in pcs})
+                            for st, pcs in per.items()}
     p = os.path.join(s['build'], 'cover_visit' if a.visit else 'cover', file + '.json')
     json.dump(out, open(p, 'w'), indent=0)
     n = sum(1 for v in out['funcs'].values() if v)

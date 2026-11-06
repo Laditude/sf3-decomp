@@ -210,7 +210,19 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   - `python -I emu/scene_cover.py [--disc D] [FILE...] | --report`: each file's original played as scene_lockstep
     plays it, the tracing core marking the instructions run while the file is resident: which C lockstep vouches for
     and which has only the function tests. First measurement: X1AHIRU (the Ark Hill mountain road: exits only, nobody
-    to talk to) 9 of 56 functions run, X1BTL304 (a battle) 60 of 114.
+    to talk to) 9 of 56 functions run, X1BTL304 (a battle) 60 of 114. Since 5 Nov its JSON also has `per_state`
+    (the functions each state ran; earlier results have only the union). PD: 600 of its 1,734 C functions run.
+  - **Impact mode** `scene_lockstep.py --impact` (5 Nov 2026): only the states a change can affect are played again.
+    Each state's result is kept in `<logs>/<FILE>.states/` with the hybrid's hash per function span (start to next
+    start), the `.ovl`'s hash, the spans the hybrid's own run executed (`lockstep.py --impact-out`: the tracing core's
+    coverage, results unchanged) and what decided its install. A state is played again when a span it ran changed
+    (or scene_cover's `per_state` says the original ran it), when its key changed (original, state file,
+    verify_cache's lockstep TOOLS, core, image, options) or the `.ovl` did, or when the change would alter what the
+    install writes elsewhere; else its result is reused, marked `(reused)` in the log, which verify_cache ignores when
+    it compares (`verify_cache.py lockstep -- --freeze-rng --impact` works as before). Measured on the PD (one
+    emulator, busy machine): all 30 states 57 min; one function changed that both X1PD_MAP states run, 3.4 min (2
+    played, 28 reused); one that none runs, 1 s (none played; the full run of the changed file gave the same log);
+    an X1DREAM span only one of its states runs, 1 of 2 played. Every result equalled a full run's.
   - **Visit mode** `--visit` (scene_cover.py, scene_lockstep.py, lockstep.py; `emu/npc_visit.py`): --auto's taps
     press Saturn A, the field's menu button, so they never talked to anyone (the menu opens, its first icon searches).
     With --visit, once a field room idles the player is put beside each talk target in turn, as an arrival would put

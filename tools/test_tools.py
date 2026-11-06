@@ -1,6 +1,7 @@
 """Known answers for the scene test tools: each case is a fault class or an artifact found in real work, with the
-answer the tools must keep giving. Run it after changing scene_lint, the converter (scene_pipe/ghidra2c), funcdiff
-or scene_test (5 Nov 2026: those changed several times in a day, each checked by hand).
+answer the tools must keep giving. Run it after changing scene_lint, the converter (scene_pipe/ghidra2c), funcdiff,
+scene_test, lockstep/scene_lockstep (--impact's reuse rule) or verify_cache (5 Nov 2026: those changed several times
+in a day, each checked by hand).
 
     python -I tools/test_tools.py [-k SUBSTRING] [--fast]
 
@@ -112,6 +113,109 @@ def _():
                        capture_output=True, text=True)
     last = (r.stdout.strip().splitlines() or ['?'])[-1]
     assert re.match(r'1 functions?, 0 differ', last), r.stdout[-600:] + r.stderr[-300:]
+
+
+def _impact_file():
+    """a made-up 192-byte scene file: the bytes before the first function, functions at 16, 64 and 128 (0x0605E080);
+    the hybrid with C at 20-30 and 70-80; a stored result whose hybrid run executed the function at 16 only"""
+    import lockstep, scene_lockstep as sl
+    segs = sl.segments([16, 64, 128], 192)
+    orig = bytes(range(192))
+    hyb = bytearray(orig); hyb[20:30] = b'\xAA' * 10; hyb[70:80] = b'\xBB' * 10; hyb = bytes(hyb)
+    def record(keep=(), dirty=()):
+        ranges, keep = lockstep.diff_ranges(hyb, orig), [list(k) for k in keep]
+        return dict(key='K', ovl='O', segs=sl.seg_hashes(hyb, segs), covered=[f'{sl.BASE + 16:08X}'], ranges=ranges,
+                    keep=keep, dirty=lockstep.runs(sorted(dirty)), left=sorted(set(lockstep.install_parts(ranges, keep)[1])))
+    def judge(new, rec, also=(), key='K', ovl='O'):
+        return sl.reusable(rec, key, ovl, sl.seg_hashes(new, segs), segs, new, orig, lockstep.diff_ranges(new, orig),
+                           lockstep, also)
+    def edit(at, v):
+        b = bytearray(hyb); b[at] = v; return bytes(b)
+    return orig, hyb, record, judge, edit
+
+
+@case('scene_lockstep --impact: a state keeps its result unless it ran a changed function (or its key or the overflow changed)')
+def _():
+    orig, hyb, record, judge, edit = _impact_file()
+    rec = record()
+    assert judge(hyb, rec) == (True, '')
+    assert judge(edit(72, 0xCC), rec) == (True, '')                      # 64: not run in that state
+    assert judge(edit(22, 0xCC), rec)[0] is False                        # 16: run
+    assert judge(edit(140, 0xCC), rec, also={'0605E080'})[0] is False   # 128: scene_cover's record of the original
+    assert judge(hyb, rec, key='other')[0] is False and judge(hyb, rec, ovl='other')[0] is False
+    assert judge(hyb, dict(rec, covered=None))[0] is False and judge(hyb, None)[0] is False
+
+
+@case('scene_lockstep --impact: a change that alters what the install writes elsewhere is played again')
+def _():
+    orig, hyb, record, judge, edit = _impact_file()
+    new = bytearray(hyb); new[70:80] = orig[70:80]; new = bytes(new)    # 64's C taken out: the range is 20-30 now
+    r = judge(new, record(dirty=[60]))      # RAM not the original at 60 (a variable): range 20-80 wasn't written
+    assert r[0] is False and 'install differs' in r[1], r
+    r = judge(new, record(keep=[(64, 128)]))                             # 64 on the stack (kept original)
+    assert r[0] is False and 'left original' in r[1], r
+
+
+@case('hybrid --pack: a function too big for its slot goes into a free part; else a slot is emptied for it')
+def _():
+    import hybrid
+    # bra within reach (4 bytes), else the long jump (12 at an address 0 mod 4)
+    assert hybrid.pack_stub(0x2000, 0x3002) == bytes.fromhex('a7ff0009') and hybrid.pack_stub(0x2000, 0x1010) == \
+        bytes.fromhex('a8060009') and hybrid.pack_stub(0x2000, 0x3004) == hybrid.stub(0x2000, 0x3004)
+    # 0x1000 (72 bytes of C in a 64-byte slot) into the tail 0x10A0's 160 bytes leave in its 256, a bra in its slot
+    sl, sizes = {0x1000: 0x1040, 0x1040: 0x10A0, 0x10A0: 0x11A0}, {0x1000: 72, 0x1040: 88, 0x10A0: 160}
+    assert hybrid.pack_slots(sl, sizes) == ({0x1000: 0x1140}, [[0x1004, 0x1040], [0x1098, 0x10A0], [0x1188, 0x11A0]], [])
+    # no free part holds 0x3000's 120 bytes: 0x3070 (96 bytes, fits its slot) moves into 0x3000's slot, past the
+    # room kept for its jump, and 0x3000 into the slot 0x3070 leaves, past a bra
+    sl, sizes = {0x3000: 0x3070, 0x3070: 0x3100}, {0x3000: 120, 0x3070: 96}
+    place, free, extra = hybrid.pack_slots(sl, sizes)
+    assert place == {0x3000: 0x3074, 0x3070: 0x300C} and extra == [0x3070], (place, extra)
+    # the same where 0x3070's slot can be overwritten while 0x3000's can't (another file's base): no place
+    try:
+        hybrid.pack_slots(sl, sizes, parts=[(0x3070, 0x3100, 'X')])
+    except hybrid.PackError as e:
+        assert e.fn == 0x3000 and hybrid.pack_needs(sl, sizes, parts=[(0x3070, 0x3100, 'X')]) == [(0x3000, 8)]
+    else:
+        raise AssertionError('packed into a part another file overwrites')
+
+
+@case('system_lockstep: a packed slot left original keeps the functions whose code it holds original too')
+def _():
+    import lockstep, system_lockstep as sy
+    class Host:                                  # work RAM as a dict; the master stack holds 0x06001010
+        def __init__(self): self.m = {}
+        def read(self, a, n): return bytes(self.m.get(a + i, 0) for i in range(n))
+        def write(self, a, d): self.m.update((a + i, b) for i, b in enumerate(d))
+    orig, hyb = bytes(range(0x80)), bytes(0xFF - b for b in range(0x80))
+    funcs = [[0x06001000, 0x06001040, 0x06001000, 0x30],     # in place, 0x06001040's code in its tail
+             [0x06001040, 0x06001060, 0x06001030, 0x10],     # moved into 0x06001000's slot
+             [0x06001060, 0x06001080, 0x06001060, 0x18]]     # in place
+    h = Host(); h.write(0x06001000, orig); h.write(lockstep.STACK[0], (0x06001010).to_bytes(4, 'big'))
+    m = sy.Mod('T', 0x06001000, orig, hyb, funcs)
+    assert sy.install_packed(h, m) == ([0x06001000], [0x06001040])
+    assert h.read(0x06001000, 0x60) == orig[:0x60] and h.read(0x06001060, 0x20) == hyb[0x60:]
+
+
+@case('verify_cache: a reused state\'s "(reused)" is left out when logs are compared')
+def _():
+    import verify_cache
+    a = 'sc4_load.state: logic identical (12 states in order; equal on 3000/3000 frames); all RAM identical'
+    assert verify_cache.norm(a + '  (reused)\n1 states, 0 with different logic\n') == verify_cache.norm(
+        a + '\n1 states, 0 with different logic\n')
+
+
+@case('lockstep: an event flag one run keeps set and the other never sets is a difference; pulses and a run ahead are not')
+def _():
+    import lockstep as L
+    flags = sum(n for _, n in L.LOGIC[:3]); n = flags + 0x200; i = flags + 0x22
+    def tr(seq):
+        t = [[0] for _ in range(n)]; t[i] = list(seq); return t
+    assert L.speed_only(tr([0, 2]), tr([0, 4]), 100, 100)          # 0x111 for good against 0x112 for good
+    assert L.speed_only(tr([0, 2]), tr([0]), 100, 100)             # level: kept set against never set
+    assert L.speed_only(tr([0, 2]), tr([0]), 100, 200)             # kept by the run behind, never by the one ahead
+    assert not L.speed_only(tr([0, 2]), tr([0]), 200, 100)         # the run behind hasn't got there yet
+    assert not L.speed_only(tr([0, 2, 0]), tr([0]), 100, 100)      # a pulse sampling can miss
+    assert not L.speed_only(tr([0, 1, 3, 2]), tr([0, 2, 3, 1]), 100, 100)
 
 
 def main():

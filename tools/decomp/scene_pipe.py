@@ -2318,7 +2318,7 @@ def lockstep_ok(file, log):
     if re.search(r'^\d+ states, [1-9]\d* with different logic', rec or '', re.M):
         log(f'lockstep: {file} differed before the merge: not checked'); return None
     t = time.time()
-    code, out = run([PY, '-I', os.path.join(EMU, 'scene_lockstep.py'), file[:-4], '--freeze-rng', '--jobs', '1']
+    code, out = run([PY, '-I', os.path.join(EMU, 'scene_lockstep.py'), file[:-4], '--freeze-rng', '--jobs', '1', '--impact']
                     + (['--disc', DISC] if DISC != 'S3' else []), env=dict(SCENES_OUT=DEFAULT_OUT))
     line = next((l for l in out.splitlines() if l.startswith(file)), out.strip()[-200:])
     log(f'lockstep {line.strip()} ({time.time() - t:.0f} s)')
