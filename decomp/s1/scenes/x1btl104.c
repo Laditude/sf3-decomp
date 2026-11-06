@@ -34,7 +34,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
   if (iVar3 == 0) {
     x007_map_reset();
     x012_range_from_cost(0x6060128,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06060134);
     psVar7 = (*(u8 *volatile *)0x0603CA80);
     iVar8 = 200;
     iVar5 = 0xc80000;

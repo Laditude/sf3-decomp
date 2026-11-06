@@ -94,7 +94,7 @@ ORIG(0x0605E2E0) undefined4 f_0605E2E0(void)
   if (iVar3 != 1) {
     x007_map_reset();
     x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x0605FDEC);
     puVar2 = (*(u8 *volatile *)0x0603CA80);
     pwVar8 = (*(u8 *volatile *)0x0603CA80) + 1;
     *pwVar8 = 0;
@@ -357,7 +357,7 @@ ORIG(0x0605E9B4) undefined4 f_0605E9B4(undefined4 param_1,undefined4 param_2,int
   x002_cutscene_begin();
   FUN_06070468();
   x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x222000);
-  x012_battle_deploy();
+  x022_cutscene_start(0x0605FEDC);
   iVar5 = 0;
   x012_e36(0x3d,0);
   iVar3 = x012_unit_path_to(0x3d,iVar5,param_3,param_4,a4,a5);

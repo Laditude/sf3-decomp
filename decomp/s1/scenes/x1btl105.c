@@ -55,7 +55,7 @@ ORIG(0x0605E99C) undefined4 f_0605E99C(undefined4 param_1,undefined4 param_2,int
     dVar2 = 0x2d0000;
     x012_range_from_cost(0x6061108,0x2d0000);
     x012_list_adjacent(0,dVar2,param_3,param_4);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061114);
     a3 = 0;
     *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x8000;
     *(word *)((*(volatile u32 *)0x0603CA20) + 2) = 0x8000;

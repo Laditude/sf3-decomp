@@ -38,7 +38,7 @@ ORIG(0x0605E308) void f_0605E308(undefined4 param_1,undefined4 param_2,int param
   
   x007_map_reset();
   x012_range_from_cost(0x605fdf4,0x2d0000);
-  x012_battle_deploy();
+  x022_cutscene_start(0x0605FBB4);
   (*(volatile u32 *)0x06023B04) = 0x985;
   iVar1 = 0;
   x012_ai_strategy_magic(0,0,param_3,param_4,in_pr,unaff_r14);

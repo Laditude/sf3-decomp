@@ -96,7 +96,7 @@ switchD_0605e2d2_default:
     a0 = 7;
     f_0605E73C(7);
   }
-  x012_battle_deploy();
+  x022_cutscene_start(0x06061B2C);
 LAB_0605e3ec:
   a2 = 0x1b00000;
   x012_ai_strategy_item(a0,0x1300000,0x1b00000,in_r7,in_pr);

@@ -47,7 +47,7 @@ ORIG(0x0605E520) undefined4 f_0605E520(void)
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
     x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x060612E8);
     x012_ai_return_home_ex(0x4e00000,-1,0x2b00000,0,a4,a5);
     a1 = (*(s16 *volatile *)0x0603CA80);
     dVar4 = 0x603ca20;

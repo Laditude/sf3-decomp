@@ -46,7 +46,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int
     x007_map_reset();
     dVar3 = 0x2d0000;
     x012_range_from_cost(0x60617c4,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061704);
     x012_list_adjacent(1,dVar3,param_3,param_4);
     x012_list_adjacent(7,dVar3,param_3,param_4);
     x012_list_adjacent(10,dVar3,param_3,param_4);

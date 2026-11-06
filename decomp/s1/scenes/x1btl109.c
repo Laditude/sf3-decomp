@@ -58,7 +58,7 @@ ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
     x007_map_reset();
     dVar3 = 0x2d0000;
     x012_range_from_cost(0x6061d60,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061B38);
     uVar2 = x002_force_nibble_get(0x18);
     if ((uVar2 & 7) == 0) {
       dVar3 = 0x7d00000;

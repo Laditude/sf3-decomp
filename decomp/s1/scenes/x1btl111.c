@@ -118,7 +118,7 @@ ORIG(0x0605E620) undefined4 f_0605E620(void)
     x002_cutscene_begin();
     FUN_06070468();
     x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061030);
     ((s32 (*)())f_0605E888)();
     x002_flag_set(0x49b);
     x002_cutscene_end();

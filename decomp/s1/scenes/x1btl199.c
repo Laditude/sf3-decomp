@@ -38,7 +38,7 @@ ORIG(0x0605E258) undefined4 f_0605E258(void)
   dVar3 = 0x2d0000;
   x012_range_from_cost(0x6060514,0x2d0000);
   dVar2 = 0x60604b4;
-  x012_battle_deploy();
+  x022_cutscene_start(0x060604B4);
   (*(volatile u32 *)0x06023B04) = 0x985;
   iVar1 = x012_occ_build(dVar2,dVar3);
   *(undefined1 *)(iVar1 + 0x5d) = 0;
@@ -150,7 +150,7 @@ ORIG(0x0605E54C) undefined4 f_0605E54C(void)
   x002_cutscene_begin();
   FUN_06070468();
   x012_range_from_cost(0x6060514,0x2d0000);
-  x012_battle_deploy();
+  x022_cutscene_start(0x06060520);
   a3 = (*(s16 *volatile *)0x0603CA80);
   dVar2 = 0x6023af0;
   (*(volatile u32 *)0x06023B04) = 0x988;

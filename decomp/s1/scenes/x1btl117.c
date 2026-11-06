@@ -195,7 +195,7 @@ ORIG(0x0605E8D8) undefined4 f_0605E8D8(void)
   if (iVar1 == 0) {
     x007_map_reset();
     x012_range_from_cost(0x6060da8,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06060CA0);
     ((s32 (*)())f_0605EED4)();
     x002_flag_set(0x490);
     (*(code *)0x2431250)(0x153,0);

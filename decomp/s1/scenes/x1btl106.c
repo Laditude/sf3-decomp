@@ -218,7 +218,7 @@ ORIG(0x0605E644) void f_0605E644(undefined4 param_1,undefined4 param_2,int param
   x007_map_reset();
   dVar4 = 0x2d0000;
   x012_range_from_cost(0x60617e4,0x2d0000);
-  x012_battle_deploy();
+  x022_cutscene_start(0x06061694);
   psVar2 = (*(s16 *volatile *)0x0603CA80);
   (*(volatile u32 *)0x06023B04) = 0x985;
   (*(s16 *volatile *)0x0603CA80)[1] = 0xf000;

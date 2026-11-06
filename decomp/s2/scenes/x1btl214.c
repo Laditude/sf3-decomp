@@ -249,7 +249,7 @@ ORIG(0x0605E6FC) void f_0605E6FC(void)
   a6 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)((*(undefined2 *)((u8 *)pipe_frame + 0xA))));
   x007_map_reset();
   x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-  x012_battle_deploy();
+  x022_cutscene_start(0x06061C24);
   x012_ai_return_home_ex(0x2d00000,-1,0x4d00000,0,a4,a5);
   a2 = (*(s16 *volatile *)0x0603CA80);
   a3 = 0x603ca20;
