@@ -223,6 +223,16 @@ typedef struct {
 #define x022_sobj_get                    ((s32 (*)())0x06070384)   /* export 75 */
 #define x022_actor_run_script_tgt        ((s32 (*)())0x060703E4)   /* export 83 */
 #define x022_actor_run_script_arg        ((s32 (*)())0x060703F0)   /* export 84 */
+/* exports 85-92 (6 Nov 2026, from X022's slot table; 93 ask_yes_no 0x0607045C, 94 sprites_free_all 0x06070468 and
+   95 actor_balloon 0x06070474 are still defined per file, some as typed CALLFs) */
+#define x022_nop85                       ((s32 (*)())0x060703FC)   /* export 85 */
+#define x022_spotlight                   ((s32 (*)())0x06070408)   /* export 86 */
+#define x022_obj_set_script              ((s32 (*)())0x06070414)   /* export 87 */
+#define x022_obj_stop                    ((s32 (*)())0x06070420)   /* export 88 */
+#define x022_obj_wait_script             ((s32 (*)())0x0607042C)   /* export 89 */
+#define x022_obj_move_xz                 ((s32 (*)())0x06070438)   /* export 90 */
+#define x022_obj_wait_move_xz            ((s32 (*)())0x06070444)   /* export 91 */
+#define x022_obj_place_xz                ((s32 (*)())0x06070450)   /* export 92 */
 
 /* X012 (0x06070000), export k at base + 12 k */
 #define x012_cost_fill                   ((s32 (*)())0x06070000)   /* export 0 */
