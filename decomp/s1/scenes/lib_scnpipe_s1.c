@@ -2265,55 +2265,27 @@ extern void s1_btl102_06061EAC(void);
 /* X1BTL102 0x06060450: LIB, 2 files */
 LIB(X1BTL102, 0x06060450) void s1_btl102_06060450(int param_1,int param_2,gh_dword param_3,int param_4)
 {
-  gh_dword dVar1;
-  gh_dword dVar2;
-  int iVar3;
-  int iVar4;
-  int iVar5;
-  int iVar6;
-  int unaff_r14;
-  int in_pr;
-  
-  iVar6 = 6;
-  do {
-    dVar2 = 0x10000000;
-    dVar1 = 0x10000000;
-    x012_ai_strategy_item(param_1,0x10000000,0x10000000,param_4,in_pr);
-    iVar4 = 0;
-    do {
-      x012_cost_fill(1,dVar1,dVar2,param_4,in_pr,unaff_r14);
-      iVar4 = iVar4 + 1;
-      dVar2 = param_3;
-    } while (iVar4 < 2);
-    iVar3 = param_3 << 0x10;
-    iVar4 = param_2 << 0x10;
-    x012_ai_strategy_item(param_1,iVar4,iVar3,param_4,in_pr);
-    iVar5 = 0;
-    if (0 < iVar6) {
-      do {
-        x012_cost_fill(1,iVar4,iVar3,param_4,in_pr,unaff_r14);
-        iVar5 = iVar5 + 1;
-      } while (iVar5 < iVar6);
-    }
-    iVar6 = iVar6 + -1;
-    iVar4 = 0;
-  } while (1 < iVar6);
-  do {
-    dVar2 = 0x10000000;
-    dVar1 = 0x10000000;
-    x012_ai_strategy_item(param_1,0x10000000,0x10000000,param_4,in_pr);
-    x012_cost_fill(1,dVar2,dVar1,param_4,in_pr,unaff_r14);
-    iVar3 = param_3 << 0x10;
-    iVar6 = param_2 << 0x10;
-    x012_ai_strategy_item(param_1,iVar6,iVar3,param_4,in_pr);
-    x012_cost_fill(1,iVar6,iVar3,param_4,in_pr,unaff_r14);
-    iVar4 = iVar4 + 1;
-  } while (iVar4 < 0xc);
-  dVar1 = 0x10000000;
-  dVar2 = dVar1;
-  x012_ai_strategy_item(param_1,0x10000000,0x10000000,param_4,in_pr);
-  x012_cost_fill(1,dVar1,dVar2,param_4,in_pr,unaff_r14);
-  return;
+  /* An actor blinks out of sight (off the map) and back at cell (param_2, param_3), ever faster, then is parked
+   * off the map: X022 35 actor_set_pos and 0 wait (r4-r6 and r4 only; param_4 is not read). Written again (6 Nov
+   * 2026) so it fits its slot: in the overflow area (0x025C0000) the S1 port's actor lookup (cart 0x024354D4, X022
+   * calls for ids 61-90) doesn't find an S1 scene among the callers' return addresses, takes S3's table and finds
+   * no actor, so nothing blinked and the actor stayed on the map. */
+  int n, i;
+
+  for (n = 6; n > 1; n--) {
+    x022_actor_set_pos(param_1, 0x10000000, 0x10000000);
+    for (i = 0; i < 2; i++) x022_wait(1);
+    x022_actor_set_pos(param_1, (u32)param_2 << 16, (u32)param_3 << 16);
+    for (i = 0; i < n; i++) x022_wait(1);
+  }
+  for (i = 0; i < 12; i++) {
+    x022_actor_set_pos(param_1, 0x10000000, 0x10000000);
+    x022_wait(1);
+    x022_actor_set_pos(param_1, (u32)param_2 << 16, (u32)param_3 << 16);
+    x022_wait(1);
+  }
+  x022_actor_set_pos(param_1, 0x10000000, 0x10000000);
+  x022_wait(1);
 }
 
 /* X1BTL102 0x060609B0: LIB, 2 files */

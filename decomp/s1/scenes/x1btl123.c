@@ -39,7 +39,7 @@ ORIG(0x0605E268) undefined4 f_0605E268(void)
     (*(code *)0x2431260)(0x43d,0x210000);
     x005_sprite_register_sheet(0x210000);
     x002_flag_set(0x131);
-    x012_battle_deploy();
+    x022_cutscene_start(0x6061fc8);   /* the cutscene's actor table (r4) */
     ((s32 (*)())f_0605E680)();
     x002_flag_set(0x547);
     (*(code *)0x2431250)(0x153,0);
