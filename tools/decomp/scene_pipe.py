@@ -1390,7 +1390,8 @@ class Original:
         text = call_args(switch_data(ghidra_macros(text)), fl, sigs, lambda t: callee_reads(self.file, t),
                          call_kinds(self.m, code, a, self.keeps), self.arity)
         text = stack_params(entry_values(text))
-        return stack_frame(extraout(fold_shifts(shift_statements(shift_idiom(pieces(text), self.m, code)))))
+        return stack_frame(extraout(fold_shifts(shift_statements(shift_idiom(pieces(text), self.m, code)))),
+                           frame_size(self.m, a))
 
     def mods_at(self, t):
         """the modules whose code a call to t runs: the file itself, else the engine modules the .setup maps there
@@ -1436,7 +1437,29 @@ def extraout(text):
 STACK_DECL = re.compile(r'^\s*([A-Za-z_][\w \*]*?)\s*\b((?:local|[a-z]+Stack)_([0-9a-f]+))\s*(?:\[\s*(\w+)\s*\])?;\s*$')
 
 
-def stack_frame(text):
+def frame_size(m, a):
+    """the bytes the original's prologue takes for locals: after the register saves (mov.l Rn,@-r15; sts.l pr,@-r15),
+    add #-N,r15, or a pool constant -N added to r15 (mov.w/mov.l @(d,pc),Rm; add Rm,r15); None without one"""
+    regs, pc = {}, a
+    for _ in range(16):
+        try:
+            w = m.w(pc)
+        except Exception:
+            return None
+        if w & 0xFF0F == 0x2F06 or w == 0x4F22: pc += 2; continue
+        if w >> 8 == 0x7F and w & 0x80: return 0x100 - (w & 0xFF)
+        if w >> 12 == 0x9:                                   # mov.w @(disp,pc),Rn
+            v = m.w(pc + 4 + (w & 0xFF) * 2); regs[w >> 8 & 15] = v - 0x10000 if v & 0x8000 else v; pc += 2; continue
+        if w >> 12 == 0xD:                                   # mov.l @(disp,pc),Rn
+            v = m.l(((pc + 4) & ~3) + (w & 0xFF) * 4); regs[w >> 8 & 15] = v - (1 << 32) if v >> 31 else v
+            pc += 2; continue
+        if w & 0xFF0F == 0x3F0C and (w >> 4 & 15) in regs and regs[w >> 4 & 15] < 0:   # add Rm,r15
+            return -regs[w >> 4 & 15]
+        return None
+    return None
+
+
+def stack_frame(text, frame=None):
     """when a stack local's address is taken (a vector, an array handed to a call), every stack local Ghidra named by
     its offset (local_40, iStack_3c, adStack_34[3]) laid out in one buffer at those offsets: Ghidra splits a vector
     into scalars, which GCC needn't keep side by side. Ghidra's other names for this frame go there too (4 Nov 2026):
@@ -1462,7 +1485,12 @@ def stack_frame(text):
         if i is not None: lines[i] = None
     k = next((i for i, ln in enumerate(lines) if ln is not None and ln.strip() == '{'), None)
     if k is None: return text
-    lines.insert(k + 1, f'  u32 pipe_frame[{top // 4 + 2}];   /* the stack locals at Ghidra\'s offsets */')
+    # the buffer as big as the original's locals (its prologue's add #-N,r15) when that holds every local Ghidra named:
+    # a bigger frame moves every stack-relative write a callee makes (6 Nov 2026: the S1 and S2 fixers cut it by hand
+    # in X1BTL128, X1TANIDA's four drafts, ...); else Ghidra's deepest offset and two words more, as before
+    need = (top - min(off for _, off, _, _ in decls.values())) // 4 + 1
+    words = frame // 4 if frame and frame // 4 >= need else top // 4 + 2
+    lines.insert(k + 1, f'  u32 pipe_frame[{words}];   /* the stack locals at Ghidra\'s offsets */')
     body = '\n'.join(ln for ln in lines if ln is not None)
     for name, (t, off, n, i) in sorted(decls.items(), key=lambda kv: -len(kv[0])):
         at = f'(u8 *)pipe_frame + 0x{top - off:X}'

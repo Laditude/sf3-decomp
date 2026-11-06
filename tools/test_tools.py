@@ -253,6 +253,19 @@ def _():
     assert 0x83 in rows(0x06062344, 0x060623AC)          # mov.w 0xFF7F; add; cmp/hi #1: param - 0x81 > 1
 
 
+@case("converter: the stack locals' buffer as big as the original's frame (S1 X1TANIDA, the fixers' sizes)")
+def _():
+    import scene_pipe
+    from disasm import Module
+    from paths import WORK
+    o = open(os.path.join(WORK, 'decomp_build', 'S1', 'originals', 'X1TANIDA.BIN'), 'rb').read()
+    m = Module(o, 0x0605E000)
+    assert [scene_pipe.frame_size(m, a) for a in (0x0605E130, 0x0605E684, 0x0605E808)] == [80, 32, 40]
+    t = 'int f(void)\n{\n  int local_10;\n  int local_c;\n  g(&local_10, &local_c);\n  return 0;\n}'
+    assert 'pipe_frame[8]' in scene_pipe.stack_frame(t, 32)            # the frame holds both locals
+    assert 'pipe_frame[6]' in scene_pipe.stack_frame(t, 4)             # too small: Ghidra's offsets, as before
+
+
 @case("scenes.py: byte-array variables declared with their address's alignment; other types left alone")
 def _():
     import scenes
