@@ -242,6 +242,15 @@ def _():
     assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, blip)
 
 
+@case('funcdiff: a list option given twice is joined, not replaced (a directive plus scene_test options)')
+def _():
+    import funcdiff
+    got = funcdiff.merge_lists(['s', '--stub', '06070000=0', '--quick', '--stub=0607027C=0', '--nargs', '06070000=1',
+                                '--set-captured', '--nargs', '0607027C=4'])
+    assert got == ['s', '--stub', '06070000=0,0607027C=0', '--quick', '--nargs', '06070000=1,0607027C=4',
+                   '--set-captured'], got
+
+
 @case('funcdiff --const-grid: rows from the values a function compares with (S3 X1BTL304, the planted faults)')
 def _():
     import funcdiff

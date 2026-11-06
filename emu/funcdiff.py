@@ -367,6 +367,31 @@ def decomp_nargs():
     return out
 
 
+LIST_OPTS = ('--stub', '--nargs', '--set', '--load', '--per-frame', '--random', '--random-words')
+
+
+def merge_lists(argv):
+    """the comma-list options given more than once joined into one (6 Nov 2026: a directive's second --stub replaced
+    the first, so a fixer's grid ran to the step limit): --stub A=0 --stub B=0 -> --stub A=0,B=0"""
+    out, at, i = [], {}, 0
+    while i < len(argv):
+        x = argv[i]
+        name, val = (x.split('=', 1) if x.startswith('--') and '=' in x and x.split('=', 1)[0] in LIST_OPTS
+                     else (x, None))
+        if name in LIST_OPTS:
+            if val is None:
+                if i + 1 >= len(argv): out.append(x); break
+                val = argv[i + 1]; i += 1
+            if name in at:
+                k = at[name]; out[k] = out[k] + ',' + val if out[k] else val
+            else:
+                out += [name, val]; at[name] = len(out) - 1
+        else:
+            out.append(x)
+        i += 1
+    return out
+
+
 def const_rows(code, start, limit=6, have=()):
     """--const-grid: grid rows from the values the function's code compares with (6 Nov 2026: planted faults in S3
     X1BTL304 went unseen in branches the grid never takes, `param == 0x8E` and `(u16)(param - 0x81) < 2`, as no row
@@ -656,7 +681,7 @@ def main():
                     help='ADDR=N[,...]: calls to ADDR compared by N registers (ARGS_READ for this run: scene callbacks)')
     ap.add_argument('--const-grid', action='store_true',
                     help="grid rows from the values each function compares with (const_rows), without --args")
-    a = ap.parse_args()
+    a = ap.parse_args(merge_lists(sys.argv[1:]))
     NARGS_DEFAULT[0] = a.nargs_default
     for kv in filter(None, a.nargs.split(',')):
         k, v = kv.split('=')
