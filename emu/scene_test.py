@@ -320,7 +320,13 @@ def main():
                     help='S3 (default), or S1, S2, PD: the scene files the unified build ports (scenes.py --disc)')
     ap.add_argument('--captures', action='store_true',
                     help='also replay the real calls the merge check captured (WORK/runs/capture/scenes_*)')
+    ap.add_argument('--no-const-grid', action='store_true',
+                    help="the grid without funcdiff's rows from each function's compared values (const_rows)")
     a = ap.parse_args(argv)
+    # funcdiff --const-grid by default (6 Nov 2026): planted faults behind `param == 0x8E` and `param - 0x81 < 2` went
+    # unseen by the plain grid; on all of S3's clean build the rows found no new difference
+    if not a.no_const_grid and '--const-grid' not in extra and '--args' not in extra:
+        extra = extra + ['--const-grid']
     rows = set_disc(a.disc) if a.disc.upper() != 'S3' else scene_states.scene_files()
     files = [f if f.endswith('.BIN') else f + '.BIN' for f in a.files] or sorted(
         f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))

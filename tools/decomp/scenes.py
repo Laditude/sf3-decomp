@@ -545,7 +545,7 @@ def build(files, report=True):
         if not present and not own:
             continue
         c = os.path.join(OUT, 'src', file[:-4] + '.c')
-        open(c, 'w', encoding='utf-8', newline='\n').write(source(sc, lib, file, present))
+        open(c, 'w', encoding='utf-8', newline='\n').write(aligned_syms(source(sc, lib, file, present), syms))
         log = io.StringIO()
         with contextlib.redirect_stdout(log):
             hybrid.build(os.path.join(ORIGINALS, file), BASE, c, os.path.join(OUT, file),
@@ -557,6 +557,31 @@ def build(files, report=True):
     print(f'{n} files built, {done} functions in C, {len(over)} in the overflow area' + (':' if over else ''))
     for o in over[:40]: print('  ' + o)
     if bad: sys.exit(f'{bad} files not built')
+
+
+ARRAY_DECL = re.compile(r'^\s*(?:LIBSYM\([^)]*\)\s*)?extern\s+u8\s+(\w+)\s*\[\s*\]\s*;', re.M)
+
+
+def aligned_syms(text, syms):
+    """the generated source with each variable it declares `extern u8 NAME[];` declared first with the alignment its
+    address in this file has (4 or 2). Declared as bytes, a 32-bit read through it, *(volatile u32 *)&NAME, compiled
+    to four byte loads and shifts (6 Nov 2026, S1 X1MY_BAR 0x060605E8: 784 bytes of C for a 292-byte slot), and could
+    tear where an interrupt writes the variable between them; the address is the linker's (syms), so the alignment
+    told is the true one. Names declared with any other type anywhere in the text are left alone."""
+    names = set(ARRAY_DECL.findall(text))
+    other = {m.group(1) for m in re.finditer(r'\bextern\b[^;(]*?\b(\w+)\s*(?:\[[^\]]*\])?\s*;', text)
+             if not ARRAY_DECL.match(m.group(0))}
+    lines = []
+    for n in sorted(names - other):
+        a = syms.get(n)
+        if a is None: continue
+        al = 4 if a % 4 == 0 else 2 if a % 2 == 0 else 0
+        if al: lines.append(f'extern u8 {n}[] __attribute__((aligned({al})));')
+    if not lines: return text
+    m = ARRAY_DECL.search(text)
+    k = text.rfind('\n', 0, m.start()) + 1
+    return text[:k] + '/* the declared variables\' alignment at their addresses (scenes.py aligned_syms) */\n' + \
+        '\n'.join(lines) + '\n' + text[k:]
 
 
 def scan():
