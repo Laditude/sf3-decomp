@@ -248,6 +248,32 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     anyway; the boosted battle ends at 5,420 frames instead of 7,560), X1BTL328 (the three-front shrines, 60 enemies)
     52 -> 62, still not over: what's left there is outcome dialogue (whose reinforcements got away), so the story
     flags matter more than strength.
+    `story` (S3, 6 Nov 2026; the table `emu/story_points.json` gives each point's reasoning): most of the C no state
+    ran is story events a scene runs by the entry it is entered at (game state +0x12: after a battle is won, on a
+    first arrival), a few under story flags. Which scene sends which entry: the warp tables (header +0x18, words
+    `entry << 27 | guard flag << 15 | exit << 9 | scene`, a guard skipping its word while set) and the scenes'
+    scripted exits; a battle's exit 1 is the won end. A point is one of the user's chapter saves just before the
+    event with only what the game does in between applied to its data: for a save inside the battle before, X007's
+    end (won: flag 0x380 + battle, the rounds byte GS +0x120 + battle, GS +0x101 = +0x102; or Egress with the
+    battle's egress hook); the flags the story sets in between (the scenes' own constant flag_set calls, in story
+    order); nothing else. Each point is checked against the next real save, whose extra flags are the event's own,
+    later scenes', the battle-won flag or flag bytes the event doesn't test. The row is then entered as
+    scene_states.py enters it, the debug select's entry column set to the entry: `sc<row>_s<minute>_synstory<entry>`
+    (a screenshot 600 frames on in Work/runs/synstory/). 46 points in 25 files (the after-battle scenes of battles
+    1-27 and 31, first arrivals, Maya's morning after, battle 6's three endings, battle 27's lost-leader ending).
+    `scene_cover.py --visit --frames 6000`: S3 36.3% -> 41.6% of the C's bytes run (4,149 -> 4,361 functions); 212
+    functions newly run, all by these states (X1BTLAHL 17% -> 85%, X1DESUTO 25% -> 77%, X1DORA 20% -> 70%, X1SINKO
+    22% -> 67%, X1LEMON 13% -> 52%; per point `Work/runs/synstory/points_newly_run.txt`). X1LEMON's entry 5 and
+    X1Z_AS's entry 1 are cutscenes longer than 6,000 frames (14.7 KB of C still waiting in them). scene_lockstep
+    --freeze-rng on X1BTLAHL, X1LEMON, X1DORA, X1DESUTO: the plain states' verdicts unchanged, the new ones 0 with
+    different logic but X1BTLAHL's entries 1, 4 and 6: its start event (0x0605E06C) is wrong in C, reading GS +0x18
+    for the entry (the original's `add #18` is decimal) and pairing the cutscenes with the wrong entries (the
+    original's compares sit in delay slots: 1 -> 0x0605F628, 4 -> 0x0605E244 under 0xC6B, 5 -> 0x0605EB54, 6 ->
+    0x0605F9E4); the plain states, entry 0 with GS +0x18 = 0, could not tell. Not reachable this way: what needs an
+    answer or a menu choice (X1LECHA's "Are you prepared for the final battle?" behind the depot menu), scenario 2's data
+    (flag 0x81B: X1BTL91, X1HNSNOP; 0x46D/0x8F3: X1ASBRK3's Justice Sword), a new game (X1HNSNOP entry 4), battle
+    28's three fronts (X1KUNIEI, X1NISI, X1HIGASI). The chapter-7 save image's first header copy is damaged
+    (story_states.py never read its 17 saves); state_variants.py reads the second copy.
   - **The whole system** (`tools/decomp/build_modules.py`, `emu/system_lockstep.py`, 5 Nov 2026): every module's
     hybrid built at once with a check that no two overflow areas overlap (the first build found three: X022 on
     X012's area, X031 and X033 on X026's; each has its own now), then the scene states played with all 32 hybrids,
@@ -303,9 +329,12 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     - **The speed rule's blind spot**: a third planted fault, X1BTL304's flag_set(0x11A) left out of the function
       that plays that sound, changed the battle (48 logic bytes differing in time instead of 3, the runs equal on
       1,282 of 3,000 frames instead of 2,997) and still passed as "the same values apart from speed": a run that
-      skips an event looks like a run that is behind. Its calls are a subsequence too (one flag_set fewer). The log
-      line now also says whether the shorter run's calls are the start of the longer's (`prefix yes` / `prefix NO:`
-      where they part), reported but not yet counted, until the overnight runs show how often clean builds break it.
+      skips an event looks like a run that is behind. With the flag calls watched it differs: at frame 1075 the
+      original sets 0x11A where the C goes on to clear 0x10D, and the later calls part too, so neither sequence is a
+      subsequence of the other (the clean build: equal, 748 and 1,727 calls). A fault that only leaves a call out,
+      with nothing after it changing, would still pass; the log line also says whether the shorter run's calls are
+      the start of the longer's (`prefix yes` / `prefix NO:` where they part), reported but not yet counted, until
+      the overnight runs show how often clean builds break it.
     - **Real calls in the regression tests** (`scene_test.py --captures`): after the grid, the calls the merge check
       captured in play (`Work/runs/capture/scenes_*`) are replayed on the current build, each from its frame's state.
       The pipeline keeps only the states its failed functions need, so a set without them is captured again from its
