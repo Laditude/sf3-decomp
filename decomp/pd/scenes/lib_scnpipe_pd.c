@@ -373,7 +373,7 @@ LIB(X1BTLP07, 0x0605E278) gh_undefined4 pd_btlp07_0605E278(gh_undefined4 param_1
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1BTLP06 ---- */
 extern gh_undefined4 pd_btlp06_0605E278(gh_undefined4 param_1);
-extern gh_undefined4 pd_btlp06_06060BA4(gh_word param_1);
+extern gh_undefined4 pd_btlp06_06060BA4(int param_1,int param_2,int param_3,int param_4,int param_5);
 extern int pd_btlp06_06060E18(short param_1,int param_2,int param_3);
 extern int pd_btlp06_06060F28(short param_1,int param_2,int param_3);
 /* X1BTLP06 0x0605E278: LIB, 3 files */
@@ -395,12 +395,14 @@ LIB(X1BTLP06, 0x0605E278) gh_undefined4 pd_btlp06_0605E278(gh_undefined4 param_1
 
 /* X1BTLP06 0x06060BA4: LIB, 3 files */
 LIBSYM(X1BTLP06, 0x06060C64) extern u8 pds_btlp06_06060C64[];
-LIB(X1BTLP06, 0x06060BA4) gh_undefined4 pd_btlp06_06060BA4(gh_word param_1)
+LIB(X1BTLP06, 0x06060BA4) gh_undefined4 pd_btlp06_06060BA4(int param_1,int param_2,int param_3,int param_4,int param_5)
 {
   gh_undefined4 uVar1;
-  
-  if (param_1 == 0x80) {
-    uVar1 = ((s32 (*)())((u32)&pds_btlp06_06060C64))();
+
+  /* unit 0x80's handler gets all five arguments as they came: r4-r7 untouched and the fifth pushed again
+     (6 Nov 2026: the draft called it with none, so its fifth was whatever lay on the stack) */
+  if ((short)param_1 == 0x80) {
+    uVar1 = ((s32 (*)())((u32)&pds_btlp06_06060C64))((int)(short)param_1,param_2,param_3,param_4,param_5);
   }
   else {
     uVar1 = 0;
