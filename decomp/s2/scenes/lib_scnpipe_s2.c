@@ -5038,6 +5038,8 @@ LAB_060617b8:
 LIBSYM(X1BTL222, 0x06064738) extern u8 s2s_btl222_06064738[];
 LIB(X1BTL222, 0x06061828) void s2_btl222_06061828(int *param_1,int param_2)
 {
+  /* the job record's buffer pointers at +0 and +0x14 are words (6 Nov 2026: read as bytes, the third job's
+     fill wrote 2 KB from address 6 instead of its table; found by S2 fixer 14) */
   int iVar1;
   int iVar2;
   int iVar3;
@@ -5059,14 +5061,14 @@ LIB(X1BTL222, 0x06061828) void s2_btl222_06061828(int *param_1,int param_2)
       if (0 < iVar4 * iVar6) {
         do {
           iVar1 = iVar5 * 4;
-          *(gh_word *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738 + 0x14)))) = 0xff;
-          *(gh_word *)((*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738 + 0x14))) + iVar1 + 2) = 0x200;
+          *(gh_word *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738 + 0x14)))) = 0xff;
+          *(gh_word *)((*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738 + 0x14))) + iVar1 + 2) = 0x200;
           if (iVar5 < iVar4) {
-            *(gh_word *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738 + 0x14)))) = 0xfa;
-            *(gh_undefined2 *)((*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738 + 0x14))) + iVar1 + 2) = 0x10;
+            *(gh_word *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738 + 0x14)))) = 0xfa;
+            *(gh_undefined2 *)((*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738 + 0x14))) + iVar1 + 2) = 0x10;
           }
           if (iVar4 * (iVar6 + -1) < iVar5) {
-            *(gh_word *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738 + 0x14)))) = 200;
+            *(gh_word *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738 + 0x14)))) = 200;
           }
           iVar5 = iVar5 + 1;
         } while (iVar5 < iVar4 * iVar6);
@@ -5102,9 +5104,9 @@ LIB(X1BTL222, 0x06061828) void s2_btl222_06061828(int *param_1,int param_2)
         iVar1 = s1st___sdivsi3(iVar6,iVar4);
         iVar2 = s1st_rand16();
         iVar1 = (iVar6 - iVar1 * iVar4) * 4;
-        *(gh_ushort *)((*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738))) + iVar1) = ((gh_ushort)iVar2 & 0x1f) * 0x40 + 0xd80;
+        *(gh_ushort *)((*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738))) + iVar1) = ((gh_ushort)iVar2 & 0x1f) * 0x40 + 0xd80;
         iVar6 = s1st_rand16();
-        *(gh_ushort *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s2s_btl222_06064738))) + 2) = ((gh_ushort)iVar6 & 0x1f) * 0x80 - 0x7c0;
+        *(gh_ushort *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s2s_btl222_06064738))) + 2) = ((gh_ushort)iVar6 & 0x1f) * 0x80 - 0x7c0;
       } while (iVar5 < 1);
     }
     else {
