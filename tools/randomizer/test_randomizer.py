@@ -1061,6 +1061,9 @@ class MakePack(unittest.TestCase):
         P2 = x8view.Model(makepack.sub_models(d, t, 0, 2)[0])               # promoted: his hair swept to one side
         a2 = makepack.chin_anchor(*P2.parts[makepack.head_part(P2)])
         self.assertAlmostEqual(a2[0], 0.0, places=2)                          # on his face's middle, not his hair's
+        given = (0.0, -20.0, -1.0)                                            # "chin": where the host hangs a beard
+        N2 = x8view.Model(makepack.new_head(sub, spec, chin=given)[0])
+        self.assertAlmostEqual(min(math.dist(p, given) for p in N2.parts[hp][0]), 0.0, places=3)
         for i, part in enumerate(H.parts):
             if i != hp: self.assertEqual(N.parts[i][0], part[0])
         self.assertEqual(N.anims, H.anims)
@@ -1257,6 +1260,45 @@ class MakePack(unittest.TestCase):
         self.assertGreaterEqual(len(set(tex[fin[0][4]][2])), 3)        # vane, shaft and barbs
         W = headmodel.paint_piece({"colour": "#6a6a7c", "kind": "wing"})
         self.assertGreaterEqual(len(set(W[2])), 3)
+
+    def test_new_head_beard_moustache_nose(self):
+        """"beard": flat polygons over the lower face, standing off it, hanging below the chin and closed underneath
+        in a darker shade, the face's texture under it painted its colour; "moustache": a strip under the nose off the
+        face; "nose_ball": a nose standing out in front of the face; "rim": a helmet's rim the shell's lowest row"""
+        import headmodel, headgear, math
+        spec = {"hair": "#5a6a80", "hairline": {"front": 2, "temple": 2, "side": 3, "back": 5}, "eyes": {}, "mouth": {}}
+        base, _, _ = headmodel.build(spec)
+        bc, mc, nc = '#f0ece0', '#141414', '#e05848'
+        M, tex, _ = headmodel.build(dict(spec, beard={"colour": bc, "segments": 6, "rows": 3, "length": 0.4},
+                                         moustache={"colour": mc}, nose_ball={"colour": nc}))
+        h = headmodel.Head(spec)
+        of = lambda c: [f for f in M.faces if f[1] == headgear.colour(c)]
+        beard, under = of(bc), of(headmodel.shade(bc, 0.7))
+        self.assertEqual((len(beard), len(under)), (18, 6))
+        self.assertEqual(len(of(mc)), 8); self.assertEqual(len(of(nc)), 12)
+        self.assertGreater(max(M.pts[i][1] for f in beard for i in f[0]), h.H * 1.3)    # below the chin
+        solid = headmodel.headgear.Mesh(); solid.pts = base.pts
+        solid.faces = [f for f in base.faces if not f[2]]           # the head's surface, not the ears beside it
+        tris = headmodel.head_tris(solid)
+        for f in beard + of(mc):                                    # on the face or off it, never inside
+            for i in f[0]:
+                p = M.pts[i]
+                if p[1] > h.H * 0.95: continue
+                o = (0.0, p[1], 0.0); d = [p[k] - o[k] for k in range(3)]; L = math.sqrt(sum(v * v for v in d))
+                r = max([v for v in (headmodel.ray_tri(o, [v / L for v in d], t) for t in tris) if v is not None] or [0])
+                self.assertGreaterEqual(L, r, p)
+        front = min(p[2] for p in base.pts)
+        self.assertLess(min(M.pts[i][2] for f in of(nc) for i in f[0]), front - 0.05 * h.H)
+        w = headmodel.word(*headmodel.rgb(bc))
+        self.assertTrue(any(w in px for _, _, px in tex))           # painted under the beard
+        # "rim": a helmet's rim is the shell's own lowest row in each column (a band of quads over it sank into it)
+        R, _, _ = headmodel.build(dict(spec, rim='#3c4a5c'))
+        rim = [f for f in R.faces if f[1] == headgear.colour('#3c4a5c')]
+        shell = lambda m: [f for f in m.faces if f[1] == headgear.colour('#5a6a80')]
+        self.assertEqual(len(rim), 10)                              # one a column
+        self.assertEqual(len(shell(R)), len(shell(base)) - 10)
+        for f in rim:                                               # below the shell's cells of its column
+            self.assertGreater(max(R.pts[i][1] for i in f[0]), h.H * 0.2)
 
     def test_new_head_odd_eyes_glasses(self):
         """"iris_right" paints the model's right eye its own colour (Odd-Eye's), the left keeping "iris"; "glasses"

@@ -580,6 +580,63 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
   heads, and Ian's and Nick's, sat that far off their necks, Odd-Eye's 0.17 on Julian P2. *Technique:* the anchor
   across at the middle of the host's textured face (0.0 on every host with one); the lowest quarter's only for a
   host without (a beast's). Every new head's pack rebuilt.
+- **The Warriors** (5 Nov; the user: model each of the Warrior class characters' heads and helmets). Fourteen heads,
+  the humanoid Warriors and Red Barons from outside SF3 (the beast and bird Warriors and SF3's own on their monster
+  models left for later), each against its art (Gort's the owner's, sent that day), in Work/newpacks_review
+  (recipe review_warriors, with Bill, a Monk, below): Luke (Lug) and Gort with a promoted head of their own (a
+  helm), Jaha, Randolf, Gyan,
+  Ruce, Gates, Aaron, Lloyd, Paige and Ridion on the modeller's Dwarf packs, Lemon on his (the Kaiser Guard
+  body), Vyrun on Obright's body, Mortred on Rogan's.
+  - Beards studied on the disc (flat polygons grouped by colour, extents in the face's height, wireframes over
+    lit renders): Obright's hair and beard one blue, 51 polygons, from 0.28 of the height to 1.47 (below the
+    chin by nearly half the face), wrapping from ear to ear, the green cap textured; Donhort's dark red, 69, to
+    1.31, three points, his nose standing out; Unoma's grey beard and hair 73, his glasses 94 more; Campbell's a
+    block under the mouth. Every one over a whole textured face. Helmets: Hagane's hood a flat shell with a
+    textured brow plate and textured cheek plates standing off; Rogan's beret and Campbell's hat flat shells
+    and bands.
+  - *Technique:* "beard": columns from -width to +width degrees, the top edge cast onto the head's own polygons
+    (the face's included) from under the nose rising to "side_top", each column's rows out from the face to
+    "out" and down past the jaw to "length", widening by "flare", every other column "jag" shorter; a fan under
+    it to a point before the neck in a darker shade; the face's texture under it painted its colour (Head.covers).
+    "moustache": five columns, top, front and underside rows, the ends one point. "nose_ball": a six-point ring,
+    a ring out and a tip. "neck_colour" for a coif. makepack "chin" for where a host head's beard misleads
+    chin_anchor (Gort's pack: -14.18, the beard's point; Obright's -16.58).
+  - Helmets as the hair shell in their colour; the first draft's helms low over the brow (the shell's edge at row
+    3) put a face polygon's edge across the eye of Gort, Gates and Aaron, and temples at row 3 Luke's and Ruce's
+    (scratch eyecross.py: 1 or 2 edges): the shells to row 2 and the rims painted lower and deeper (0.24 to
+    0.36). Lemon's coif at temple 3 lost Medion's layout for the lattice's (10 face polygons): at row 2 it fits.
+  - The first draft's eyes at their defaults (0.46 to 0.48 across, 0.12 to 0.17 high) read as young humans' beside
+    the dwarves' art: 0.36 to 0.44, 0.09 to 0.12. The heads 1.12 larger on the Dwarf body (Vyrun's 1.15 on
+    Obright's). Randolf's lavender hair as spikes stuck out like blades: shorter and broader, down and back.
+    Gyan's plume a thin tube: radius 0.25 to 0.4 of the box's half-width, arcing back past the nape.
+  - The owner's notes (5 Nov; the user: Jaha and Randolf both have bandanas, not a helm for Jaha nor plain hair for
+    Randolf; his hair grey-lavender, his bandana red; the others looking good). The first draft gave them a
+    helm promoted (the plan's Gladiator helm) and Randolf's bandana, faceted (0.1) and puffed out (1.18) over
+    nothing below it, read as red hair. Both now keep their wraps in both stages; the wraps smooth and close
+    (facet 0, volume 1.12), a darker hem and knot tails; under Randolf's (to row 4 all round) a lavender curtain
+    from its edge through the back (0.3 of the height, two shades) and two tufts each side over the ears.
+  - The owner's second notes (5 Nov; the user: the reference for Luke (Lug) is bald; Gort has a tiny gap between
+    the band of his helmet and the helmet). Luke bald under his red headband (and under the promoted helm, the
+    black hair gone). Gort's gap: his rim was a "headband" (painted across the face, flat quads over the shell);
+    the face's top edge sat above the painted band's top (0.24), its first texel row skin; and at the sides each
+    band quad ran straight from 0.24 to 0.36 across the shell's row at 0.23 grown out 1.14, so its middle sank
+    inside the shell and the rim showed in pieces, the helm between. *Technique:* "rim": the shell's own lowest
+    row of cells in the rim's colour, the forehead's part painted from 0.18; every helm (Luke's, Gort's, Gyan's,
+    Gates's, Aaron's, Lloyd's, Paige's) so, 6 to 10 polygons fewer each.
+  - The owner's third note (6 Nov; the user: all fine but Lug's promoted helmet: he's a monk, named Bill in their
+    roster; their names follow the US SF1 and SF2, a Gaiden name that clashes taking the American or Japanese one
+    not yet used). The art taken for Luke (Lug), sfcd_book_luke (bald, a red headband, a staff), is Bill's (SFG2,
+    a Monk): that head moved to Bill on Kahn's bodies (tiers 0 and 1, his earlier recipe's green, 1.12 larger),
+    the same in both stages, no helm. Luke (Lug) a head of his own from sfcd_book_lug (an axe: brown hair, a full
+    brown beard and moustache, a red ball nose, his eyes shut in a smile, painted as two arcs with no "eyes"),
+    the pack's blue horned helm over it promoted. Bill's headband on his bald head broke at the temples: Medion's
+    temple polygon runs from the crown to the cheek on a head with no hairline and its texture twists, the painted
+    band landing below the rest. *Technique:* headband "ring": quads all round, over the face too (sorted by
+    their nearest corner), the paint under them. His thick brow at tilt 10 stepped down onto the lid (a stroke into
+    the eye): tilt 6, "gap" 0.03.
+  - Polygons: the heads 86 (Lemon) to 154 (Lloyd), Lloyd's 176 in the first draft until his curved horns
+    went to three rings of four sides; on the Dwarf body (314) the packs within 483.
+  Beetle (6 Nov): all fourteen and Bill ran both combat scenes in slot 7, which shows the promoted stage (frames scene 1 / scene 2: Luke (Lug) 35/17, Gort 35/17, Jaha 35/17, Randolf 35/17, Gyan 35/17, Lemon 36/15, Ruce 35/14, Gates 35/17, Aaron 34/17, Lloyd 35/17, Paige 35/17, Ridion 35/17, Vyrun 33/10, Mortred 34/14, Bill 35/15; Luke's, Gort's, Gyan's and Bill's run again after the owner's second and third notes). At the opening close-up the heads read: Jaha's wrap, Randolf's bandana, Gates's, Lloyd's, Paige's and Ridion's beards and helms (Work/review_warriors_ingame.png). The unpromoted heads, different only for Luke and Gort (no helm), not run.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red

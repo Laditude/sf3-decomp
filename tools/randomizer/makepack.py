@@ -28,7 +28,8 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
   whose numbers differ between weapon slots), and drop may be "group" (the parts beside the head: the bun) or
   list "+n" / "-n" for the part n after or before the head (Kate's back hair is "+1" in every slot). A stage
   without a head swap may "drop" parts too (drop_parts: its textures untouched). A head made from nothing:
-  "head": {"new": {...headmodel.py spec...}, "drop": [...], "host_part": n} (new_head: its neck on the host's).
+  "head": {"new": {...headmodel.py spec...}, "drop": [...], "host_part": n, "chin": [x, y, z]} (new_head: its
+  chin on the host's, or on "chin" where the host head hangs a beard below its own).
   "gear": [...] (the recipe's, or a stage's own): new geometry on the head, after the colours (headgear.py);
   "gear_part": n | "largest" puts it on another part than the head.
   optional on any rule: "head": true | false (only a transplanted head's textures, or only the rest),
@@ -425,14 +426,16 @@ def face_shapes(disc, t, ids, spec):
     return dict(spec, _face=out, _face_mesh=order, _eye_lift=round(lift, 3))
 
 
-def new_head(host, spec, host_part=None, drop=()):
+def new_head(host, spec, host_part=None, drop=(), chin=None):
     """host's sub-model with a head made from nothing (headmodel.py: spec) in place of its own, its chin on the
-    host head's (-> (bytes, the new texture numbers, the head part))"""
+    host head's, or on chin ([x, y, z], model units: where the host's head part hangs a beard below its chin, as
+    Obright's and the modeller's Gort's do, chin_anchor finds the beard's point) (-> (bytes, the new texture
+    numbers, the head part))"""
     import headmodel, headgear
     H = x8view.Model(host)
     hp = head_part(H, host_part)
     if not 0 <= hp < len(H.parts): raise ValueError(f'host has no part {hp} ({len(H.parts)} parts)')
-    M, tex = headmodel.placed(spec, chin_anchor(*H.parts[hp]))
+    M, tex = headmodel.placed(spec, tuple(chin) if chin else chin_anchor(*H.parts[hp]))
     head_data = headgear.encode(M, 0)
     textures = [(w, h, px, (w // 8) << 8 | h) for w, h, px in tex]
     out, new_tex = put_head(host, hp, drop, len(M.pts), len(M.faces), head_data, textures)
@@ -548,8 +551,8 @@ def write_set(disc, t, c, tier, kind, folder, rules):
 def from_pack(src, stage_from, pack, stage, rules, gear=None, head=None, log=None):
     """a stage of another pack (the modeller's, say a dwarf on the Dwarf monster's body) recoloured: its models and
     every sprite folder's frames; set.json comes from setjson.batch afterwards (the source's notes name its hosts).
-    head: {"new": spec with "_face" read (face_shapes), "drop", "host_part"}: a head made from nothing in place of
-    the stage's own, after the colours (so they leave it alone)"""
+    head: {"new": spec with "_face" read (face_shapes), "drop", "host_part", "chin"}: a head made from nothing in
+    place of the stage's own, after the colours (so they leave it alone)"""
     import chpenc
     n = {}
     for k in range(1, 5):
@@ -559,7 +562,7 @@ def from_pack(src, stage_from, pack, stage, rules, gear=None, head=None, log=Non
         with open(p, 'rb') as f: d = f.read()
         data = recolour_model(d, rules)
         if head:
-            data, _, _ = new_head(data, head['new'], head.get('host_part'), head.get('drop', ()))
+            data, _, _ = new_head(data, head['new'], head.get('host_part'), head.get('drop', ()), head.get('chin'))
         if gear:
             import headgear
             data = headgear.add_gear(data, gear)
@@ -623,7 +626,7 @@ def build(disc, t, recipe, out_dir):
                 try:
                     if 'new' in hd:                      # a head made from nothing (headmodel.py)
                         d, head_tex, head_p = new_head(d, face_shapes(disc, t, ids, hd['new']), hd.get('host_part'),
-                                                       hd.get('drop', ()))
+                                                       hd.get('drop', ()), hd.get('chin'))
                     else:
                         d, head_tex, head_p = transplant_head(d, donor[min(donor)], hd.get('host_part'), hd.get('part'),
                                                               hd.get('drop', ()), hd.get('scale', 1.0), hd.get('lift', 0.0))

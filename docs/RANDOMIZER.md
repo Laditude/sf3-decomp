@@ -194,7 +194,7 @@ Known limits:
 
 ## Tests
 
-`tools/randomizer/test_randomizer.py` (94 tests; the disc tests read `../GS-9203_V1.001.bin` or
+`tools/randomizer/test_randomizer.py` (95 tests; the disc tests read `../GS-9203_V1.001.bin` or
 SF3_S3_IMAGE): the DFR run merging (200 random cases against the wizard's apply rules); 2- and
 3-cycles across portrait files, checked table by table on the mod as the wizard applies it; swapping
 back restores every file; Rogan's and the stray set ids; FACE32 rebuild is an identity on all four
@@ -773,6 +773,11 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   second notes: fringes joined to the hair and over the headbands, Max's neck, drawn feathers and wings, Sig's
   mohawk growing from his scalp; a new head centred on the host's face (it sat off the neck of a host whose hair
   sweeps to one side).
+- **The Warriors' heads** (5 Nov). Fourteen Warriors and Red Barons from outside SF3 with heads made from nothing
+  (Work/roster/recipes/review_warriors.json, packs in Work/newpacks_review): dwarves on the modeller's Dwarf packs
+  with built beards, moustaches and ball noses, helms with horns, spikes and plumes; Lemon's mail coif, Vyrun's
+  huge moustache on Obright's body, Mortred on Rogan's. headmodel's "beard", "moustache", "nose_ball" and
+  "neck_colour"; makepack's "chin" (where a host head hangs a beard below its chin).
 
 ## Roster
 
