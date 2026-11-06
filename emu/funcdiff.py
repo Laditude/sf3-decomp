@@ -367,6 +367,47 @@ def decomp_nargs():
     return out
 
 
+def const_rows(code, start, limit=6, have=()):
+    """--const-grid: grid rows from the values the function's code compares with (6 Nov 2026: planted faults in S3
+    X1BTL304 went unseen in branches the grid never takes, `param == 0x8E` and `(u16)(param - 0x81) < 2`, as no row
+    holds 0x8E or 0x83). Collected in code order: cmp/eq #imm; tst #imm; a constant loaded into a register (mov #imm,
+    mov.w/mov.l from the literal pool, not an address) that a register compare then uses; and add #-imm, a base taken
+    off before a compare. Each value with its neighbours (c-1, c, c+1; a base: base, +1, +2), at most `limit`, those
+    in the grid already left out; a row is the value in all four registers."""
+    rd16 = lambda o: int.from_bytes(code[o:o + 2], 'big') if 0 <= o and o + 2 <= len(code) else None
+    rd32 = lambda o: int.from_bytes(code[o:o + 4], 'big') if 0 <= o and o + 4 <= len(code) else None
+    sx8 = lambda v: v - 0x100 if v & 0x80 else v
+    sx16 = lambda v: v - 0x10000 if v & 0x8000 else v
+    regs, vals = {}, []
+    def add(vs):
+        for v in vs:
+            v &= 0xFFFFFFFF
+            if v not in vals and v not in have: vals.append(v)
+    for o in range(0, len(code) - 1, 2):
+        w = rd16(o); n, m = w >> 8 & 15, w >> 4 & 15
+        if w >> 8 == 0x88 or w >> 8 == 0xC8:                         # cmp/eq #imm,r0; tst #imm,r0
+            c = sx8(w & 0xFF) if w >> 8 == 0x88 else w & 0xFF
+            add([c, c - 1, c + 1] if w >> 8 == 0x88 else [c])
+        elif w >> 12 == 0xE: regs[n] = sx8(w & 0xFF)                 # mov #imm,Rn
+        elif w >> 12 == 0x9:                                         # mov.w @(disp,pc),Rn
+            v = rd16(o + 4 + (w & 0xFF) * 2)
+            if v is not None: regs[n] = sx16(v)
+        elif w >> 12 == 0xD:                                         # mov.l @(disp,pc),Rn: a number, not an address
+            v = rd32(((start + o + 4) & ~3) - start + (w & 0xFF) * 4)
+            if v is not None and (v < 0x10000 or v >= 0xFFFF0000): regs[n] = sx16(v & 0xFFFF) if v >= 0xFFFF0000 else v
+            else: regs.pop(n, None)
+        elif w >> 12 == 0x7 and w & 0x80:                            # add #-imm,Rn: a base taken off
+            b = -sx8(w & 0xFF); add([b, b + 1, b + 2])
+        elif w >> 12 == 0x3 and w & 15 in (0xC, 0x8) and m in regs:  # add Rm,Rn with Rm = -c; sub Rm,Rn with Rm = c
+            b = -regs[m] if w & 15 == 0xC else regs[m]               # (X1BTL304 0x06062344: mov.w 0xFF7F; add)
+            if b > 0: add([b, b + 1, b + 2])
+        elif w >> 12 == 0x3 and w & 15 in (0, 2, 3, 6, 7):           # cmp/eq, cmp/hs, cmp/ge, cmp/hi, cmp/gt Rm,Rn
+            for r in (m, n):
+                if r in regs: c = regs[r]; add([c, c - 1, c + 1])
+        if len(vals) >= limit * 3: break
+    return [(v, v, v, v) for v in vals[:limit]]
+
+
 def slot_target(c, pc):
     """the code a module's export slot at pc jumps to (mov.l @(d,pc),r0; jmp @r0), else pc: a call through the slot
     and a direct call of its code are the same call (5 Nov 2026: S1's ported scenes call X005's code at 0x0603DBD4,
@@ -613,6 +654,8 @@ def main():
                     help='registers compared for a call whose callee nothing names (an object callback: 1)')
     ap.add_argument('--nargs', default='',
                     help='ADDR=N[,...]: calls to ADDR compared by N registers (ARGS_READ for this run: scene callbacks)')
+    ap.add_argument('--const-grid', action='store_true',
+                    help="grid rows from the values each function compares with (const_rows), without --args")
     a = ap.parse_args()
     NARGS_DEFAULT[0] = a.nargs_default
     for kv in filter(None, a.nargs.split(',')):
@@ -684,13 +727,17 @@ def main():
     for fn in changed:
         diffs, apart = [], []
         stops = {}                               # how the original's grid and captured runs ended without returning
-        for args in sets:
+        fsets = sets
+        if a.const_grid and not a.args:
+            nxt = min([s for s in starts if s > fn] + [a.base + len(orig)])
+            fsets = sets + const_rows(orig[fn - a.base:nxt - a.base], fn, have={x for s in sets for x in s})
+        for args in fsets:
             ro, rh = pair(R, orig, hyb, fn, args, fn in voids)
             if end_of(ro): stops['grid ' + end_of(ro)] = stops.get('grid ' + end_of(ro), 0) + 1
             if not same(ro, rh, fn in voids):
                 d = f'args {tuple(hex(x) for x in args)}: {detail(ro, rh, fn in voids)}'
                 (apart if a.quick and ro[0] == rh[0] == ('stop', 'step limit') else diffs).append(d)
-        n = len(sets); ncap = nrand = foreign = stacked = 0
+        n = len(fsets); ncap = nrand = foreign = stacked = 0
         if a.random or a.random_words:
             import random
             rnd = random.Random(fn)
