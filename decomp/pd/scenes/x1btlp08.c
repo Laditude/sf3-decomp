@@ -14,7 +14,7 @@
 #define f_0606121C ((s32 (*)())0x0606121C)
 #define f_06061294 ((s32 (*)())0x06061294)
 undefined4 f_0605E8E0(void);
-undefined4 f_06060C44(short param_1);
+undefined4 f_06060C44(short param_1,int param_2,int param_3,int param_4,int param_5);
 void f_06060D4C(short param_1,undefined4 param_2,short param_3);
 undefined4 f_06060DD8(short param_1,undefined4 param_2,int param_3,undefined2 *param_4,undefined2 *param_5);
 
@@ -53,7 +53,7 @@ ORIG(0x0605E8E0) undefined4 f_0605E8E0(void)
   return 0;
 }
 
-ORIG(0x06060C44) undefined4 f_06060C44(short param_1)
+ORIG(0x06060C44) undefined4 f_06060C44(short param_1,int param_2,int param_3,int param_4,int param_5)
 {
   undefined4 uVar1;
   int iVar2;
@@ -70,7 +70,8 @@ ORIG(0x06060C44) undefined4 f_06060C44(short param_1)
       if (a0 != 0x80) {
         return 0;
       }
-      uVar1 = ((s32 (*)())f_06060DD8)(0x80);
+      /* the handler gets r5-r7 as they came and the fifth argument pushed again (6 Nov 2026: the draft passed 0x80 only) */
+      uVar1 = ((s32 (*)())f_06060DD8)(0x80,param_2,param_3,param_4,param_5);
       return uVar1;
     }
     if (a0 != 0x82) {
