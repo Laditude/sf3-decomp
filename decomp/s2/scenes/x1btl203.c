@@ -56,7 +56,7 @@ ORIG(0x0605E1EC) undefined4 f_0605E1EC(void)
   if (iVar3 == 0) {
     x007_map_reset();
     x012_range_from_cost(0x6061f04,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061DCC);
     pwVar1 = (*(u8 *volatile *)0x0603CA80);
     iVar7 = 0;
     (*(u8 *volatile *)0x0603CA80)[1] = 0xa000;

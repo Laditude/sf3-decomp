@@ -33,7 +33,7 @@ ORIG(0x0605E4D0) undefined4 f_0605E4D0(void)
     dVar3 = 0x2d0000;
     x012_range_from_cost(0x6061544,0x2d0000);
     dVar2 = 0x6061484;
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061484);
     (*(volatile u32 *)0x06023B04) = 0x985;
     iVar1 = x012_occ_build(dVar2,dVar3);
     *(undefined1 *)(iVar1 + 0x5d) = 0;

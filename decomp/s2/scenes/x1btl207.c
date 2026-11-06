@@ -35,7 +35,7 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
   iVar1 = x002_flag_test(0x812);
   if (iVar1 == 0) {
     x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061944);
     ((s32 (*)())f_0605E304)();
   }
   x002_force_nibble_set(0x6c,2);

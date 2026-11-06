@@ -30,7 +30,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
   if (iVar2 == 0) {
     x007_map_reset();
     x012_range_from_cost(0x606268c,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x060625E4);
     s1st_sound_cmd(0x22c);
     pwVar1 = (*(s16 *volatile *)0x0603CA80);
     a2_00 = 0x1100000;

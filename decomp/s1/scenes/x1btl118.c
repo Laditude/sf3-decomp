@@ -56,7 +56,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
   if (iVar1 == 0) {
     x007_map_reset();
     x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06060EBC);
     ((s32 (*)())f_0605E86C)();
     x002_flag_set(0x492);
     (*(code *)0x2431250)(0x153,0);
@@ -152,7 +152,7 @@ ORIG(0x0605E728) undefined4 f_0605E728(void)
     x002_cutscene_begin();
     FUN_06070468();
     x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06060F34);
     ((s32 (*)())f_0605EA98)();
     x002_cutscene_end();
   }

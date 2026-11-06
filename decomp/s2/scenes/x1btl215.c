@@ -49,7 +49,7 @@ ORIG(0x0605E1F8) void f_0605E1F8(void)
   
   x007_map_reset();
   x012_range_from_cost(0x60643fc,0x2d0000);
-  x012_battle_deploy();
+  x022_cutscene_start(0x06064384);
   (*(volatile u32 *)0x06023B04) = 0x990;
   dVar2 = 0x7100000;
   x012_ai_return_home_ex(0x1900000,-1,0x7100000,0,in_pr,unaff_r14);

@@ -30,7 +30,7 @@ ORIG(0x0605E4B4) undefined4 f_0605E4B4(void)
   if (iVar1 == 0) {
     x007_map_reset();
     x012_range_from_cost(0x6061768,0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06061510);
     (*(volatile u32 *)0x06023B04) = 0x985;
     ((s32 (*)())f_0605F3DC)();
     x002_flag_set(0x485);

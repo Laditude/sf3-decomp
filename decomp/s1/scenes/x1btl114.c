@@ -47,7 +47,7 @@ ORIG(0x0605E7EC) undefined4 f_0605E7EC(void)
   if (iVar1 == 0) {
     x007_map_reset();
     x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_cutscene_start(0x06062764);
     ((s32 (*)())f_0605EFE8)();
     x002_flag_set(0x48a);
     (*(code *)0x2431250)(0x153,0);
