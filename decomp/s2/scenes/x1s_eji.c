@@ -1,0 +1,38 @@
+/* X1S_EJI.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
+ * (funcdiff: the grid and captured calls); to be named and read. */
+#include "scene.h"
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_load_flush ((s32 (*)())0x06011F7C)
+void f_0605E06C(void);
+
+ORIG(0x0605E06C) void f_0605E06C(void)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  (*(code *)0x2431210)(0x2ea,0);
+  (*(code *)0x2431210)(0x176,0);
+  (*(volatile u32 *)0x06023B04) = 0xa71;
+  x022_say(-1,0x80);
+  while ((*(volatile u16 *)0x060214AC) != 0) {
+    s1st_wait_frames(1);
+  }
+  iVar1 = (*(code *)0x606809c)(0);
+  x003_windows_close_all();
+  if (iVar1 == 0) {
+    (*(code *)0x2431210)(0x2ea,0x200000);
+    (*(code *)0x2431210)(0x176,0x6078000);
+    s1st_load_wait();
+    x033_new_game();
+    x002_scene_load_files(0x5d);
+    s1st_load_wait();
+  }
+  else {
+    s1st_load_flush();
+  }
+  x002_cutscene_end();
+  return;
+}
+
