@@ -955,14 +955,14 @@ LAB_060630b6:
         (*(volatile u16 *)0x06065AF4) = 3;
       }
       if (((*(volatile u16 *)0x060214BA) & 0x2000) == 0) {
-        if ((((*(volatile u16 *)0x060214BA) & 0x1000) != 0) && ((*(volatile u16 *)0x06065AF8) = (*(volatile u16 *)0x06065AF8) + -1, (*(volatile u16 *)0x06065AF8) < 0))
+        if ((((*(volatile u16 *)0x060214BA) & 0x1000) != 0) && ((*(volatile u16 *)0x06065AF8) = (*(volatile u16 *)0x06065AF8) + -1, (*(volatile s16 *)0x06065AF8) < 0))
         {
           (*(volatile u16 *)0x06065AF8) = 0;
         }
       }
       else {
         (*(volatile u16 *)0x06065AF8) = (*(volatile u16 *)0x06065AF8) + 1;
-        if (0x1f < (*(volatile u16 *)0x06065AF8)) {
+        if (0x1f < (*(volatile s16 *)0x06065AF8)) {
           (*(volatile u16 *)0x06065AF8) = 0x1f;
         }
       }
@@ -1102,13 +1102,13 @@ LAB_06062efe:
   }
   else {
     (*(volatile u16 *)0x06065AF6) = (*(volatile u16 *)0x06065AF6) + 4;
-    if (0xc < (*(volatile u16 *)0x06065AF6)) {
+    if (0xc < (*(volatile s16 *)0x06065AF6)) {
       (*(volatile u16 *)0x06065AF6) = 0xc;
     }
     (*(volatile u16 *)0x06065AF4) = 4;
   }
 LAB_06063388:
-  if (0 < (*(volatile u16 *)0x06065AF4)) {
+  if (0 < (*(volatile s16 *)0x06065AF4)) {
     (*(volatile u16 *)0x06065AF4) = (*(volatile u16 *)0x06065AF4) + -1;
   }
   (*(volatile u32 *)0x06065BA8) = 0x3c0000;

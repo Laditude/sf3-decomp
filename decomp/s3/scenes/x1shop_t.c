@@ -581,3 +581,131 @@ ORIG(0x0606108C) int f_0606108C(int param_1)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+int f_060618C0(undefined4 param_1,int param_2);
+
+ORIG(0x060618C0) int f_060618C0(undefined4 param_1,int param_2)
+{
+  u8 *p90 = (u8 *)0x06062D90;
+  u8 *p91 = (u8 *)0x06062D91;
+  int *g = (int *)0x06063510;
+  bool bVar1;
+  bool bVar2;
+  int iVar3;
+  int iVar4;
+  char cVar5;
+  char cVar7;
+  dword dVar6;
+  int *piVar8;
+  int iVar9;
+  uint a4;
+  bool bVar10;
+  
+  cVar7 = '\0';
+  *p90 = '\0';
+  *p91 = '\0';
+  bVar1 = false;
+  bVar2 = false;
+  g[0] = x003_element_alloc();
+  if ((g[0] == 0) || (g[1] = x003_element_alloc(), g[1] == 0)) {
+    iVar3 = -1;
+  }
+  else {
+    *(undefined2 *)(g[0] + 8) = 0x10;
+    *(undefined2 *)(g[0] + 10) = 0xc;
+    *(undefined2 *)(g[1] + 8) = 0x10;
+    *(undefined2 *)(g[1] + 10) = 0xc;
+    iVar3 = 0;
+    s1st_decompress(0x6062d94,0x60be000);
+    do {
+      iVar9 = 0;
+      do {
+        iVar4 = s1st_vdp1_slot_find_free();
+        *(int *)(iVar3 * 8 + 0x6063540U + iVar9 * 4) = iVar4;
+        iVar4 = s1st_vdp1_slot_alloc
+                          (iVar4,0x20,0x18,2,iVar3 * 0x600 + iVar9 * 0x300 + 0x60be000,0x40);
+        *(int *)(iVar3 * 8 + 0x6063530U + iVar9 * 4) = iVar4;
+        iVar9 = (int)(char)((char)iVar9 + '\x01');
+      } while (1 >= iVar9);
+      iVar3 = (int)(char)((char)iVar3 + '\x01');
+      a4 = (uint)(1 < iVar9);
+    } while ((int)a4 >= iVar3);
+    g[2] = x003_window_open_se(0x6b,param_2,0x20,0x18,(uint)((int)a4 < iVar3));
+    g[3] = x003_window_open_se(0xd6,param_2,0x20,0x18,a4);
+    iVar9 = x003_window_open_se(0xa0,param_2,0x30,0x10,0);
+    iVar3 = g[2];
+    g[4] = iVar9;
+    *(undefined2 *)(g[2] + 0x16) = 3;
+    *(undefined2 *)(g[3] + 0x16) = 4;
+    *(undefined2 *)(iVar9 + 0x16) = 5;
+    f_06061D34(iVar3,g[0],g[12],g[8],0x20,0x18,0x60be000,0,0x10000);
+    f_06061D34(g[3],g[1],g[14],g[10],0x20,0x18,0x60be600,0,0x10000
+              );
+    x003_window_clear(g[4]);
+    x003_text_style_reset();
+    x003_print_msg(0x77,g[4],8,0);
+    do {
+      cVar7 = cVar7 + '\x01';
+      if ('\x06' < cVar7) {
+        if (*p90 == '\0') {
+          bVar10 = !bVar1;
+          dVar6 = 0x6063530;
+          iVar3 = g[0];
+          bVar1 = bVar10;
+LAB_06061afa:
+          *(short *)(iVar3 + 0x18) = (short)(*(int *)(dVar6 + (uint)bVar10 * 4) >> 3);
+        }
+        else if (*p90 == '\x01') {
+          bVar10 = !bVar2;
+          dVar6 = 0x6063538;
+          iVar3 = g[1];
+          bVar2 = bVar10;
+          goto LAB_06061afa;
+        }
+        cVar7 = '\0';
+      }
+      if (*p91 == '\0') {
+        iVar3 = g[*p90];
+        *(int *)(iVar3 + 0xc) = *(int *)(iVar3 + 0xc) + 0x1000;
+      }
+      if (*p91 == '\x01') {
+        iVar3 = g[*p90];
+        *(int *)(iVar3 + 0xc) = *(int *)(iVar3 + 0xc) + -0x1000;
+      }
+      iVar3 = (int)*p90;
+      piVar8 = &g[iVar3];
+      if ((int)0x14fff < *(int *)(*piVar8 + 0xc)) {
+        *p91 = '\x01';
+      }
+      if (*(int *)(*piVar8 + 0xc) < (int)0xffff) {
+        *p91 = '\0';
+      }
+      iVar9 = g[1];
+      if ((iVar3 == 0) || (iVar9 = g[0], iVar3 == 1)) {
+        *(dword *)(iVar9 + 0xc) = 0x10000;
+      }
+      s1st_wait_frames(1);
+      cVar5 = f_06061C20();
+    } while (-1 < cVar5);
+    x003_window_close_se(g[2]);
+    x003_window_close_se(g[3]);
+    x003_window_close_se(g[4]);
+    s1st_wait_frames(1);
+    s1st_tex_free(g[12]);
+    s1st_tex_free(g[13]);
+    s1st_tex_free(g[14]);
+    s1st_tex_free(g[15]);
+    if (cVar5 == -1) {
+      iVar3 = (int)*p90;
+    }
+    else {
+      iVar3 = 0;
+      if (cVar5 == -2) {
+        iVar3 = 1;
+      }
+    }
+  }
+  return iVar3;
+}
+

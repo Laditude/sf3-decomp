@@ -979,7 +979,7 @@ ORIG(0x0605FC38) void f_0605FC38(void)
     }
   }
   (*(volatile u8 *)0x06063634) = (*(volatile u8 *)0x06063634) + '\x01';
-  if ('\x03' < (*(volatile u8 *)0x06063634)) {
+  if ('\x03' < (*(volatile s8 *)0x06063634)) {
     (*(volatile u8 *)0x06063634) = '\0';
   }
   return;

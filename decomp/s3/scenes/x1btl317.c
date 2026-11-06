@@ -1259,3 +1259,166 @@ ORIG(0x06062948) s32 s317_place_arrival(s16 unit, u8 group, s16 ent)
     }
     return 0;
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09A64 ((s32 (*)())0x06009A64)
+#define s1st_09ADC ((s32 (*)())0x06009ADC)
+#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_15620 ((s32 (*)())0x06015620)
+#define s1st_15650 ((s32 (*)())0x06015650)
+#define s1st_1568A ((s32 (*)())0x0601568A)
+#define s1st_170DC ((s32 (*)())0x060170DC)
+#define s1st_cos ((s32 (*)())0x060057E0)
+#define FUN_06020dfc ((s32 (*)())0x06020DFC)
+void f_0605F5DC(void);
+
+ORIG(0x0605F5DC) void f_0605F5DC(void)
+{
+  int iVar1;
+  uint uVar2;
+  uint extraout_r1;
+  uint extraout_r1_00;
+  uint extraout_r1_01;
+  uint extraout_r1_02;
+  uint extraout_r1_03;
+  int iVar3;
+  int extraout_r3;
+  int extraout_r3_00;
+  int extraout_r3_01;
+  undefined4 uVar4;
+  short sVar5;
+  short *psVar6;
+  short *psVar7;
+  short *psVar8;
+  uint uVar9;
+  int local_24;
+  
+  s1st_15620();
+  iVar1 = s1st_slAtan((*(volatile u32 *)0x06023AE8) - (*(volatile u32 *)0x06023AD8),(*(volatile u32 *)0x06023AE0) - (*(volatile u32 *)0x06023AD0));
+  s1st_1568A(0);
+  s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile s16 *)0x06023A1C));
+  s1st_slTranslate((*(volatile u32 *)0x06066510),(*(volatile u32 *)0x06066514),(*(volatile u32 *)0x06066518));
+  s1st_09B54(0);
+  s1st_09ADC((s16)((int)(short)iVar1));
+  s1st_09A64(0);
+  s1st_slScale(0x10000,0x10000,0x10000);
+  uVar9 = 0;
+  s1st_170DC(0x6063854);
+  iVar1 = 0;
+  local_24 = 0;
+  do {
+    sVar5 = *(short *)(iVar1 + 0x60664d0U);
+    if (sVar5 == 0) {
+      iVar3 = *(int *)(((u8 *)0x06066174) + local_24) + *(int *)(uVar9 * 4 + 0x60662d8);
+      *(int *)(((u8 *)0x06066174) + local_24) = iVar3;
+      if ((uVar9 & 1) == 0) {
+        if (iVar3 < 0) {
+          iVar3 = iVar3 + 0xffff;
+        }
+        uVar4 = (undefined4)
+                ((ulonglong)((longlong)((short)((uint)iVar3 >> 0x10) * 0x10000) * 0xb60b60b7) >>
+                0x20);
+        uVar4 = (s32)(uVar4) >> 8;
+        sVar5 = ((short)uVar4 + (ushort)((extraout_r1 & 0x80000000) != 0)) * 2;
+      }
+      else {
+        if (iVar3 < 0) {
+          iVar3 = iVar3 + 0xffff;
+        }
+        uVar4 = (undefined4)
+                ((ulonglong)((longlong)((short)((uint)iVar3 >> 0x10) * -0x20000) * 0xb60b60b7) >>
+                0x20);
+        uVar4 = (s32)(uVar4) >> 8;
+        sVar5 = (short)uVar4 + (ushort)((extraout_r1_00 & 0x80000000) != 0);
+      }
+      iVar3 = s1st_cos((s16)((int)sVar5));
+      *(int *)(local_24 + 0x6066170U) = *(int *)(local_24 + 0x6066170U) + iVar3 * 2;
+      psVar8 = (short *)(iVar1 + 0x6066350);
+      *psVar8 = *psVar8 + *(short *)(iVar1 + 0x6066390);
+      psVar6 = (short *)(iVar1 + 0x60663d0);
+      *psVar6 = *psVar6 + *(short *)(iVar1 + 0x6066410);
+      psVar7 = (short *)(iVar1 + 0x6066450);
+      *psVar7 = *psVar7 + *(short *)(iVar1 + 0x6066490);
+      s1st_15620();
+      s1st_slTranslate(*(int *)(local_24 + 0x6066170U),*(int *)(((u8 *)0x06066174) + local_24),
+                       *(int *)(((u8 *)0x06066178) + local_24));
+      s1st_09A64((int)*psVar6);
+      s1st_09ADC((int)*psVar8);
+      s1st_09B54((int)*psVar7);
+      s1st_slScale(0x10000,0x10000,0x10000);
+      s1st_170DC(0x60638b8);
+      s1st_15650();
+      if ((int)0x3c0000 < *(int *)(((u8 *)0x06066174) + local_24)) {
+        uVar2 = s1st_rand16();
+        if ((uVar2 & 1) == 0) {
+          uVar2 = s1st_rand16();
+          iVar3 = (uVar2 + ((int)uVar2 / 0x3c + ((int)uVar2 >> 0x1f) +
+                           (uint)((uVar2 & 0x80000000) != 0)) * -0x3c) * 0x10000;
+        }
+        else {
+          uVar2 = s1st_rand16();
+          iVar3 = (uVar2 + ((int)uVar2 / 100 + ((int)uVar2 >> 0x1f) +
+                           (uint)((uVar2 & 0x80000000) != 0)) * -100) * -0x10000;
+        }
+        *(int *)(local_24 + 0x6066170U) = iVar3;
+        *(dword *)(((u8 *)0x06066174) + local_24) = (*(volatile u32 *)0x06066514) - 0x640000;
+        uVar2 = s1st_rand16();
+        if ((uVar2 & 1) == 0) {
+          uVar2 = s1st_rand16();
+          iVar3 = (uVar2 + ((int)uVar2 / 100 + ((int)uVar2 >> 0x1f) +
+                           (uint)((uVar2 & 0x80000000) != 0)) * -100) * -0x10000;
+        }
+        else {
+          uVar2 = s1st_rand16();
+          iVar3 = (uVar2 + ((int)uVar2 / 100 + ((int)uVar2 >> 0x1f) +
+                           (uint)((uVar2 & 0x80000000) != 0)) * -100) * 0x10000;
+        }
+        *(int *)(((u8 *)0x06066178) + local_24) = iVar3;
+        s1st_rand16();
+        *(dword *)(uVar9 * 4 + 0x60662d8) = 0x10000;
+        *(undefined2 *)(iVar1 + 0x6066450) = 0;
+        *(undefined2 *)(iVar1 + 0x60663d0) = 0;
+        *(undefined2 *)(iVar1 + 0x6066350) = 0;
+        uVar2 = s1st_rand16();
+        sVar5 = (short)((ulonglong)
+                        ((longlong)
+                         (int)((uVar2 + ((int)uVar2 / 10 + ((int)uVar2 >> 0x1f) +
+                                        (uint)((uVar2 & 0x80000000) != 0)) * -10) * 0x10000) *
+                        0xb60b60b7) >> 0x20);
+        FUN_06020dfc();
+        *(ushort *)(extraout_r3 + iVar1) = sVar5 + (ushort)((extraout_r1_01 & 0x80000000) != 0);
+        uVar2 = s1st_rand16();
+        sVar5 = (short)((ulonglong)
+                        ((longlong)
+                         (int)((uVar2 + ((int)uVar2 / 10 + ((int)uVar2 >> 0x1f) +
+                                        (uint)((uVar2 & 0x80000000) != 0)) * -10) * 0x10000) *
+                        0xb60b60b7) >> 0x20);
+        FUN_06020dfc();
+        *(ushort *)(extraout_r3_00 + iVar1) = sVar5 + (ushort)((extraout_r1_02 & 0x80000000) != 0);
+        uVar2 = s1st_rand16();
+        sVar5 = (short)((ulonglong)
+                        ((longlong)
+                         (int)((uVar2 + ((int)uVar2 / 10 + ((int)uVar2 >> 0x1f) +
+                                        (uint)((uVar2 & 0x80000000) != 0)) * -10) * 0x10000) *
+                        0xb60b60b7) >> 0x20);
+        FUN_06020dfc();
+        *(ushort *)(extraout_r3_01 + iVar1) = sVar5 + (ushort)((extraout_r1_03 & 0x80000000) != 0);
+        uVar2 = s1st_rand16();
+        *(ushort *)(iVar1 + 0x60664d0) =
+             (short)uVar2 +
+             ((short)((int)uVar2 / 0x3c) + (short)((int)uVar2 >> 0x1f) +
+             (ushort)((uVar2 & 0x80000000) != 0)) * -0x3c;
+      }
+    }
+    else {
+      *(short *)(iVar1 + 0x60664d0U) = sVar5 + -1;
+    }
+    iVar1 = iVar1 + 2;
+    uVar9 = uVar9 + 1;
+    local_24 = local_24 + 0xc;
+  } while ((int)uVar9 < 0x1e);
+  s1st_15650();
+  return;
+}
+

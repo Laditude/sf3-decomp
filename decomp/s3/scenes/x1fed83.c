@@ -149,10 +149,10 @@ ORIG(0x0605E44C) void f_0605E44C(void)
                       *(int *)((*(volatile u32 *)0x06062AE8) + 0xc) - (*(volatile u32 *)0x060619AC));
   psVar2 = (short *)((*(volatile u32 *)0x06062AE8) + 8);
   (*(volatile u16 *)0x06062A1C) = ((short)iVar1 + 0xc000U) - *psVar2;
-  if ((short)0x300 < (*(volatile u16 *)0x06062A1C)) {
+  if ((short)0x300 < (*(volatile s16 *)0x06062A1C)) {
     *psVar2 = *psVar2 + 0x80;
   }
-  if ((*(volatile u16 *)0x06062A1C) < (short)0xfd00) {
+  if ((*(volatile s16 *)0x06062A1C) < (short)0xfd00) {
     *(short *)((*(volatile u32 *)0x06062AE8) + 8) = *(short *)((*(volatile u32 *)0x06062AE8) + 8) + -0x80;
   }
   (*(volatile u32 *)0x060619AC) = *(undefined4 *)((*(volatile u32 *)0x06062AE8) + 0xc);
