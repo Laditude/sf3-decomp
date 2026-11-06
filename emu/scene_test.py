@@ -23,7 +23,7 @@ give it: the real argument count of an engine function it calls (--nargs ADDR=N)
 --nargs-default are taken (5 Nov 2026: the PD fixers proved such functions the same by hand, and the pipeline could
 not merge them).
 """
-import os, re, sys, shlex, argparse, subprocess, concurrent.futures
+import os, re, sys, glob, json, shlex, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'text'))
@@ -159,6 +159,69 @@ def own_functions(text):
     return out
 
 
+CAPTURE = os.path.join(WORK, 'runs', 'capture')
+PORT_CAPTURES = {'S1': 'scenes_pipe_S1', 'S2': 'scenes_pipe_S2', 'PD': 'scenes_pipe_PD'}
+
+
+def capture_sets(file):
+    """[(folder, captures)]: the real calls the merge check compared the file's C on (WORK/runs/capture/scenes_*):
+    the pipeline's folders <OWNER>/<FILE>_<state> (a shared function's partner file plays under its owner's folder),
+    and on S3 its earlier batches' <FILE>/.../captures.json"""
+    roots = [PORT_CAPTURES[DISC]] if DISC in PORT_CAPTURES else sorted(
+        d for d in os.listdir(CAPTURE) if d.startswith('scenes_') and d not in PORT_CAPTURES.values())
+    stem, out = file[:-4].upper(), []
+    for r in roots:
+        top = os.path.join(CAPTURE, r)
+        ps = set(glob.glob(os.path.join(top, '*', stem + '_*', 'captures.json')))       # the pipeline's
+        ps = {p for p in ps if re.fullmatch(re.escape(stem) + r'_sc\d+\w*', os.path.basename(os.path.dirname(p)), re.I)}
+        for d in (x for x in os.listdir(top) if x.upper() == stem):                     # S3's earlier batches
+            ps |= {p for p in glob.glob(os.path.join(top, d, '**', 'captures.json'), recursive=True)
+                   if not os.path.exists(os.path.join(os.path.dirname(p), 'pipe.json'))
+                   and not re.fullmatch(r'X1\w+?_sc\d+\w*', os.path.basename(os.path.dirname(p)), re.I)}  # (a
+                   # pipeline folder, maybe a partner file's under this owner: the first glob's when it's this file's)
+        for p in sorted(ps):
+            try:
+                caps = json.load(open(p, encoding='utf-8'))
+            except (ValueError, OSError):
+                continue
+            if caps: out.append((os.path.dirname(p), caps))
+    return out
+
+
+def disc_cue():
+    if DISC == 'S3':
+        import x5lib
+        return os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
+    return scene_states.disc_setup(DISC)['cue']
+
+
+def ready_set(cd, caps, called, file):
+    """a folder whose captures of the called functions have their frame states: cd itself, or (the merge check
+    keeps only the states its failed functions need) the same capture run again into WORK/tmp/recapture/ from the
+    load state with the settings in pipe.json (capture.py from a state is deterministic); None if it can't be"""
+    want = {x[2:].upper().zfill(8) for x in called}
+    if all(os.path.exists(os.path.join(cd, c['state'])) for c in caps if c['pc'].upper() in want): return cd
+    meta = os.path.join(cd, 'pipe.json')
+    m = re.fullmatch(r'\w+?_(sc\d+\w*)', os.path.basename(cd))
+    if not (os.path.exists(meta) and m): return None
+    js = json.load(open(meta))
+    st = os.path.join(STATES, m.group(1) + '.state')
+    if not os.path.exists(st): return None
+    out = os.path.join(WORK, 'tmp', 'recapture', DISC, os.path.basename(os.path.dirname(cd)), os.path.basename(cd))
+    cj = os.path.join(out, 'captures.json')
+    if os.path.exists(cj):
+        again = json.load(open(cj, encoding='utf-8'))
+        if {c['pc'].upper() for c in again} >= {c['pc'].upper() for c in caps if c['pc'].upper() in want} and all(
+                os.path.exists(os.path.join(out, c['state'])) for c in again if c['pc'].upper() in want):
+            return out
+    import shutil
+    shutil.rmtree(out, ignore_errors=True)
+    r = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'capture.py'), out, disc_cue(), st, ','.join(sorted(want)),
+                        '--frames', str(js.get('frames', 400)), '--max', str(js.get('max', 5)), '--max-frame', '1',
+                        '--auto', '--cart', 'Extended RAM (4MB)'], capture_output=True, text=True, timeout=1800)
+    return out if os.path.exists(cj) else None
+
+
 def run(file, rows, a, extra):
     src = os.path.join(BUILD, 'src', file[:-4] + '.c')
     text = open(src, encoding='utf-8').read()
@@ -199,6 +262,41 @@ def run(file, rows, a, extra):
         if worst is None or not m or int(m.group(2)):     # the first state that differs, else the last line
             if worst is None or not re.search(r', [1-9]\d* differ|FAILED', worst):
                 worst = line + (f' ({os.path.basename(st)})' if len(states) > 1 and (not m or int(m.group(2))) else '')
+    if a.captures:
+        # the real calls the merge check compared, replayed on this build (6 Nov 2026: the grid's made-up arguments
+        # alone vouched for the C after a merge; each captured call runs from the state of its own frame)
+        clines, n_fun = [], set()
+        base = state_of(file, rows, 'end')
+        for cd0, caps in capture_sets(file):
+            pcs = {c['pc'].upper() for c in caps}
+            called = [x for x in addrs if x[2:].upper().zfill(8) in pcs]
+            if not called: continue
+            try:
+                cd = ready_set(cd0, caps, called, file)
+            except subprocess.TimeoutExpired:
+                cd = None
+            if cd is None:
+                outs.append(f'### real calls: {os.path.relpath(cd0, CAPTURE)}: states gone, not captured again\n')
+                continue
+            texts = []
+            for opts, xs in groups(called, text):
+                r = subprocess.run([FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), base, os.path.join(ORIGINALS, file),
+                                    os.path.join(BUILD, file), '0605E000', '--c', src, '--only', ','.join(x[2:] for x in xs),
+                                    '--captures', cd, '--quick', '--args', '0,0,0,0', *opts], capture_output=True, text=True)
+                o = r.stdout + r.stderr
+                texts.append((f'## with its own options: {" ".join(opts)}\n' if opts else '') + o)
+                last = [l for l in o.splitlines() if re.match(r'\d+ functions?, \d+ differ', l)]
+                clines.append(last[-1] if last else 'FAILED: ' + (o.strip().splitlines() or ['?'])[-1])
+            n_fun.update(called)
+            outs.append(f'### real calls: {os.path.relpath(cd0, CAPTURE)}' + (' (captured again)' if cd != cd0 else '')
+                        + '\n' + ''.join(texts))
+        if clines:
+            cl = summary(clines)
+            cm, gm = re.match(r'(\d+) functions?, (\d+) differ', cl), re.match(r'(\d+) functions?, (\d+) differ(.*)', worst)
+            if not cm: worst = cl + '; grid: ' + worst
+            elif gm:      # the real calls' differences in the count verify_cache and main() read
+                worst = (f'{gm.group(1)} functions, {int(gm.group(2)) + int(cm.group(2))} differ{gm.group(3)}; '
+                         f'real calls: {len(n_fun)} functions, {cm.group(2)} differ')
     os.makedirs(os.path.join(BUILD, 'test'), exist_ok=True)
     open(os.path.join(BUILD, 'test', file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(outs))
     return file, worst + (f' [{len(states)} states]' if len(states) > 1 else '') + host, '\n'.join(outs)
@@ -220,6 +318,8 @@ def main():
                     help="every state of the file's rows: the debug-select one and those story_states.py made")
     ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3',
                     help='S3 (default), or S1, S2, PD: the scene files the unified build ports (scenes.py --disc)')
+    ap.add_argument('--captures', action='store_true',
+                    help='also replay the real calls the merge check captured (WORK/runs/capture/scenes_*)')
     a = ap.parse_args(argv)
     rows = set_disc(a.disc) if a.disc.upper() != 'S3' else scene_states.scene_files()
     files = [f if f.endswith('.BIN') else f + '.BIN' for f in a.files] or sorted(

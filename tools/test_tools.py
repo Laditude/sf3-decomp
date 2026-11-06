@@ -218,6 +218,37 @@ def _():
     assert not L.speed_only(tr([0, 1, 3, 2]), tr([0, 2, 3, 1]), 100, 100)
 
 
+@case('lockstep --calls: equal with identical logic, a subsequence otherwise; prefix reported (planted faults, 6 Nov)')
+def _():
+    import lockstep as L
+    snd = lambda *ids: [(f * 10, 0x060128E8, v) for f, v in enumerate(ids)]
+    assert L.calls_differ(snd(1, 2, 3), snd(1, 2, 3), True) is None
+    assert L.calls_differ(snd(1, 0xF0, 3), snd(1, 0xF1, 3), False)            # F2: another sound, any verdict
+    assert L.calls_differ(snd(1, 2, 3), snd(1, 2), True)                       # identical logic: every call
+    assert L.calls_differ(snd(1, 2, 3), snd(1, 2), False) is None              # behind: the start of the other's
+    assert L.calls_differ(snd(1, 2, 3), snd(1, 3), False) is None              # F3's kind: one call fewer passes...
+    assert not L.calls_prefix(snd(1, 2, 3), snd(1, 3))                         # ...but isn't the start (reported)
+    assert L.calls_prefix(snd(1, 2, 3), snd(1, 2))
+    assert 'call 1 of 3/3' in L.calls_part(snd(1, 0xF0, 3), snd(1, 0xF1, 3))
+
+
+@case("scene_test --captures: a file's capture folders by name (<FILE>_<state>, not a longer name's)")
+def _():
+    import scene_test as T, tempfile, json as J
+    old = T.CAPTURE, T.DISC
+    with tempfile.TemporaryDirectory() as d:
+        for owner, sub in (('X1BTL21', 'X1BTL21_sc5_load'), ('X1BTL21', 'X1BTL218_sc24_load'),
+                           ('X1STIN', 'X1BTL21_sc6_load')):        # a partner file's set under another owner
+            p = os.path.join(d, 'scenes_pipe_S2', owner, sub); os.makedirs(p)
+            J.dump([{'pc': '0605E000', 'state': 'f1.state'}], open(os.path.join(p, 'captures.json'), 'w'))
+        try:
+            T.CAPTURE, T.DISC = d, 'S2'
+            got = sorted(os.path.basename(x) for x, _ in T.capture_sets('X1BTL21.BIN'))
+        finally:
+            T.CAPTURE, T.DISC = old
+    assert got == ['X1BTL21_sc5_load', 'X1BTL21_sc6_load'], got
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-k'); ap.add_argument('--fast', action='store_true')
