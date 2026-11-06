@@ -459,6 +459,7 @@ def nargs(c, pc):
 
 
 NARGS_DEFAULT = [4]                          # --nargs-default
+LIB_NARGS = {0x0600FF80: 1}                  # 1ST library routines without C: the registers each reads
 PORT_THUNKS = 0x02431200                     # the unified build's file-load thunks (main(): their argument counts)
 PORT_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06012510]   # 1ST, port_scenes' order
 
@@ -687,6 +688,10 @@ def main():
         k, v = kv.split('=')
         ARGS_READ[int(k, 16)] = int(v)
     for k, v in decomp_nargs().items():        # the callee's own C before the caller's CALLF declarations
+        ARGS_READ.setdefault(k, v)
+    # 1ST's library routines with no C of their own (the libraries stay binary), by what they read (6 Nov 2026:
+    # S1 fixers gave 0x0600FF80 --nargs 0600FF80=1 by hand in four functions; it only sets the SR mask from r4)
+    for k, v in LIB_NARGS.items():
         ARGS_READ.setdefault(k, v)
     # the unified build's port thunks (cart/hooks.s port_load, tools/port/port_scenes.py PORT_THUNKS): entry
     # 0x02431200 + 8 * (8 * source + i) maps the file id in r4 and jumps to 1ST loader i with r5-r7 as they are, so a
