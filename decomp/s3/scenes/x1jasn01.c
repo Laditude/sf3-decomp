@@ -697,7 +697,7 @@ ORIG(0x0605F2D0) void f_0605F2D0(void)
     }
   }
   sVar2 = (*(volatile u16 *)0x06063748);
-  if ((*(volatile u16 *)0x06063746) < sVar4) {
+  if ((*(volatile s16 *)0x06063746) < sVar4) {
     sVar2 = (*(volatile u16 *)0x06063748) + 1;
     if ((short)((*(volatile u16 *)0x06063748) + 1) == 2) {
       (*(volatile u16 *)0x06063746) = (*(volatile u16 *)0x06063746) + 1;
@@ -713,10 +713,10 @@ ORIG(0x0605F2D0) void f_0605F2D0(void)
   }
   (*(volatile u16 *)0x060648B6) = (*(volatile u16 *)0x060648B6) + wVar1;
   (*(volatile u16 *)0x06063746) = (*(volatile u16 *)0x06063746) + (*(volatile u16 *)0x06063744);
-  if (0x18 < (*(volatile u16 *)0x06063746)) {
+  if (0x18 < (*(volatile s16 *)0x06063746)) {
     (*(volatile u16 *)0x06063744) = -1;
   }
-  if ((*(volatile u16 *)0x06063746) < 0x12) {
+  if ((*(volatile s16 *)0x06063746) < 0x12) {
     (*(volatile u16 *)0x06063744) = 1;
   }
   s1st_15620();
@@ -844,7 +844,7 @@ ORIG(0x0605F7A8) void f_0605F7A8(void)
   }
   else {
     (*(volatile u8 *)0x06063940) = (*(volatile u8 *)0x06063940) + '\x01';
-    if ('\x02' < (*(volatile u8 *)0x06063940)) {
+    if ('\x02' < (*(volatile s8 *)0x06063940)) {
       (*(volatile u8 *)0x06063940) = '\0';
     }
   }

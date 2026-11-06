@@ -250,13 +250,13 @@ LAB_0605e6f2:
         cVar3 = -4;
       }
       else {
-        if (iVar7 < (*(volatile u16 *)0x06062C40)) {
+        if (iVar7 < (*(volatile s16 *)0x06062C40)) {
           (*(volatile u16 *)0x06062C40) = (short)iVar7;
         }
         if ((short)(*(volatile u16 *)0x06062C42) < iVar7) {
           (*(volatile u16 *)0x06062C42) = (short)iVar7;
         }
-        if (iVar5 < (*(volatile u16 *)0x06062C44)) {
+        if (iVar5 < (*(volatile s16 *)0x06062C44)) {
           (*(volatile u16 *)0x06062C44) = (short)iVar5;
         }
         if ((short)(*(volatile u16 *)0x06062C46) < iVar5) {

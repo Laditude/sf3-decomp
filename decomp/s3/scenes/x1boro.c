@@ -1014,3 +1014,30 @@ ORIG(0x06060084) void f_06060084(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605FFC4(int param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x0605FFC4) void f_0605FFC4(int param_1,int param_2,int param_3,int param_4)
+{
+  int iVar1;
+  dword dVar2;
+  
+  x005_obj_move_to(param_1,param_2,param_3,param_4);
+  dVar2 = *(dword *)(param_1 + 0x3c);
+  while (((dVar2 != 0x80000000 || (*(dword *)(param_1 + 0x40) != 0x80000000)) ||
+         (*(dword *)(param_1 + 0x44) != 0x80000000))) {
+    iVar1 = x022_actor_get(0x45);
+    *(undefined4 *)(iVar1 + 0xc) = *(undefined4 *)(param_1 + 0xc);
+    iVar1 = x022_actor_get(0x45);
+    *(undefined4 *)(iVar1 + 0x14) = *(undefined4 *)(param_1 + 0x14);
+    iVar1 = x022_actor_get(0x45);
+    *(dword *)(iVar1 + 0x3c) = 0x80000000;
+    iVar1 = x022_actor_get(0x45);
+    *(dword *)(iVar1 + 0x44) = 0x80000000;
+    s1st_wait_frames(1);
+    dVar2 = *(dword *)(param_1 + 0x3c);
+  }
+  return;
+}
+

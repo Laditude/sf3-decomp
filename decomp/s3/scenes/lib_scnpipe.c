@@ -4852,4 +4852,51 @@ LIB(X1BTL92, 0x06061E68) void sc_btl92_06061E68(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: X1BORO ---- */
+extern void sc_boro_060600BC(void);
+extern void sc_boro_0606037C(void);
+extern int sc_boro_0606045C(void);
+extern void sc_boro_060615B0(gh_ushort *param_1);
+extern gh_undefined4 sc_boro_060616B4(short param_1,short param_2,short param_3,short param_4,short param_5,short param_6);
+extern void sc_boro_06061DF4(short *param_1);
+/* X1BTL399 0x0605E4EC: PAIR with X1YSKI00.BIN */
+LIBSYM(X1BTL399, 0x0605E618) extern u8 scs_btl399_0605E618[];
+LIBSYM(X1BTL399, 0x0605F010) extern u8 scs_btl399_0605F010[];
+LIBSYM(X1BTL399, 0x0605F090) extern u8 scs_btl399_0605F090[];
+LIBSYM(X1BTL399, 0x06061BD4) extern u8 scs_btl399_06061BD4[];
+LIBSYM(X1BTL399, 0x06061C10) extern u8 scs_btl399_06061C10[];
+LIBSYM(X1BTL399, 0x06065460) extern u8 scs_btl399_06065460[];
+LIBSYM(X1BTL399, 0x06065464) extern u8 scs_btl399_06065464[];
+LIBSYM(X1BTL399, 0x06065468) extern u8 scs_btl399_06065468[];
+LIB(X1BTL399, 0x0605E4EC) void sc_btl399_0605E4EC(void)
+{
+  gh_dword *pdVar1;
+  gh_undefined4 pipe_r0;
+  
+  (*(char *volatile *)((u32)((u32)&scs_btl399_06065468))) = (char *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)*(*(char *volatile *)((u32)((u32)&scs_btl399_06065468))) & 2U) == 0) || (((int)*(*(char *volatile *)((u32)((u32)&scs_btl399_06065468))) & 0x80U) != 0)) {
+    (*(volatile u32 *)((u32)((u32)&scs_btl399_06065464))) = 0x29210c;
+    (*(volatile u16 *)((u32)((u32)&scs_btl399_06065460))) = (*(volatile s16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)((u32)((u32)&scs_btl399_06065464))) = 0x60a000c;
+    (*(volatile u16 *)((u32)((u32)&scs_btl399_06065460))) = (*(volatile s16 *)0x060A0008);
+  }
+  ((s32 (*)())((u32)&scs_btl399_0605F010))();
+  ((s32 (*)())((u32)&scs_btl399_0605F090))(((u32)((u32)&scs_btl399_06061BD4)));
+  ((s32 (*)())0x0600CD5C)(1);
+  ((s32 (*)())0x06009D0C)(5,3);
+  ((s32 (*)())0x0600DEC0)(0x10);
+  ((s32 (*)())0x0600E590)(0x52);
+  s1st_set_sys_byte(5,0xb);
+  pdVar1 = (gh_dword *)((s32 (*)())0x06043E5C)();
+  *(gh_undefined2 *)(pdVar1 + 3) = 0xffd8;
+  pdVar1[2] = 0x2000000;
+  pdVar1[1] = 0xff900000;
+  *pdVar1 = 0xff5c0000;
+  ((s32 (*)())((u32)&scs_btl399_0605E618))(0x624,0xc0000);
+  pipe_r0 = ((s32 (*)())((s32 (*)())0x06043D24))(((u32)((u32)&scs_btl399_06061C10)));
+  return;
+}
+
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */

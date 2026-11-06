@@ -805,7 +805,7 @@ ORIG(0x0605F954) void f_0605F954(void)
 ORIG(0x0605F9D0) void f_0605F9D0(void)
 {
   if ((*(volatile u32 *)0x060636AC) +
-      ((int)(*(volatile u32 *)0x060636AC) / 0x14 + ((int)(*(volatile u32 *)0x060636AC) >> 0x1f) +
+      ((int)(*(volatile u32 *)0x060636AC) / 0x14 + ((int)(*(volatile s32 *)0x060636AC) >> 0x1f) +
       (uint)(((*(volatile u32 *)0x060636AC) & 0x80000000) != 0)) * -0x14 == 0) {
     s1st_sound_cmd(0x208);
     (*(volatile u32 *)0x060636AC) = 0;

@@ -373,7 +373,7 @@ ORIG(0x0605FCEC) void f_0605FCEC(int param_1)
   int iVar5;
   
   piVar1 = (int *)0x6063690;
-  iVar5 = (int)(short)((ushort)((uint)(*(volatile u32 *)0x060624DC) >> 0x10) & 0x1ff);
+  iVar5 = (int)(short)((ushort)((uint)(*(volatile s32 *)0x060624DC) >> 0x10) & 0x1ff);
   (*(volatile u32 *)0x060624DC) = (*(volatile u32 *)0x060624DC) + param_1;
   iVar3 = 0;
   piVar4 = (int *)0x6023a80;
@@ -690,5 +690,76 @@ LAB_06060794:
   iVar6 = FUN_06013cb8(0x1d,0x1a);
   pipe_r0 = ((s32 (*)())s1st_SGL)((*(u8 *volatile *)0x060646C0)[2],iVar6);
   return pipe_r0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E850(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+void f_0605E8C8(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+void f_0605E940(undefined4 param_1,int param_2);
+void f_0605E988(undefined4 param_1,int param_2);
+
+ORIG(0x0605E850) void f_0605E850(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int a1;
+
+
+  
+  x002_flag_set(0x138);
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_tint(0x28,1);
+  *(dword *)((*(volatile u32 *)0x0603CA80) + 4) = 0xff000000;
+  x022_wait(10);
+  a1 = 0xb;
+  x022_ask_yes_no(0x28,0xb);
+  x022_wait(0x3c);
+  x022_actors_face_each_other(0x28);
+  x022_wait(1);
+  x002_cutscene_end();
+  return;
+}
+
+ORIG(0x0605E8C8) void f_0605E8C8(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int a1;
+
+
+  
+  x002_flag_set(0x138);
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_tint(0x38,1);
+  *(dword *)((*(volatile u32 *)0x0603CA80) + 4) = 0xff000000;
+  x022_wait(10);
+  a1 = 0xb;
+  x022_ask_yes_no(0x38,0xb);
+  x022_wait(0x3c);
+  x022_actors_face_each_other(0x38);
+  x022_wait(1);
+  x002_cutscene_end();
+  return;
+}
+
+ORIG(0x0605E940) void f_0605E940(undefined4 param_1,int param_2)
+{
+  x002_flag_set(0x138);
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actors_face_each_other(0x4a);
+  x022_wait(1);
+  x002_cutscene_end();
+  return;
+}
+
+ORIG(0x0605E988) void f_0605E988(undefined4 param_1,int param_2)
+{
+  x002_flag_set(0x138);
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actors_face_each_other(0x4b);
+  x022_wait(1);
+  x002_cutscene_end();
+  return;
 }
 

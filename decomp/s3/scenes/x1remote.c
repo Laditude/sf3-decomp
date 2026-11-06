@@ -479,7 +479,7 @@ ORIG(0x0605E4C8) void f_0605E4C8(void)
     i = 0;
     piVar6 = (int *)0x6063f30;
     do {
-      if ((*(char *)(piVar6 + 6) == -1) && (iVar7 = s1st_rand_n(100), iVar7 < (*(volatile u8 *)0x060647F0) + 1)) {
+      if ((*(char *)(piVar6 + 6) == -1) && (iVar7 = s1st_rand_n(100), iVar7 < (*(volatile s8 *)0x060647F0) + 1)) {
         *piVar6 = (*(volatile u32 *)0x060647F4) << 0x10;
         piVar6[1] = (*(volatile u32 *)0x06064800) * -0x10000;
         piVar6[2] = (*(volatile u32 *)0x060647FC) << 0x10;
@@ -510,10 +510,10 @@ ORIG(0x0605E4C8) void f_0605E4C8(void)
           if (uVar2 == 3) wVar4 = 0xd2b5;
           *(word *)((int)piVar6 + 0x1a) = wVar4;
         }
-        if ('\0' < (*(volatile u8 *)0x060647F0)) {
+        if ('\0' < (*(volatile s8 *)0x060647F0)) {
           (*(volatile u8 *)0x060647F0) = (*(volatile u8 *)0x060647F0) + -1;
         }
-        if ((*(volatile u8 *)0x060647F0) < '\0') {
+        if ((*(volatile s8 *)0x060647F0) < '\0') {
           (*(volatile u8 *)0x060647F0) = '\0';
         }
       }

@@ -506,13 +506,13 @@ switchD_0605ef1e_default:
         cVar5 = -0x14;
       }
       else {
-        if (iVar8 < (*(volatile u16 *)0x06063678)) {
+        if (iVar8 < (*(volatile s16 *)0x06063678)) {
           (*(volatile u16 *)0x06063678) = (short)iVar8;
         }
         if ((short)(*(volatile u16 *)0x0606367A) < iVar8) {
           (*(volatile u16 *)0x0606367A) = (short)iVar8;
         }
-        if (iVar2 < (*(volatile u16 *)0x0606367C)) {
+        if (iVar2 < (*(volatile s16 *)0x0606367C)) {
           (*(volatile u16 *)0x0606367C) = (short)iVar2;
         }
         if ((short)(*(volatile u16 *)0x0606367E) < iVar2) {
