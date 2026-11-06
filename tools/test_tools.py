@@ -242,6 +242,17 @@ def _():
     assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, blip)
 
 
+@case('funcdiff --const-grid: rows from the values a function compares with (S3 X1BTL304, the planted faults)')
+def _():
+    import funcdiff
+    from paths import WORK
+    o = open(os.path.join(WORK, 'S3', 'scenes', 'X1BTL304.BIN'), 'rb').read(); B = 0x0605E000
+    have = {x for s in funcdiff.DEFAULT_ARGS for x in s}
+    rows = lambda fn, nxt: [r[0] for r in funcdiff.const_rows(o[fn - B:nxt - B], fn, have=have)]
+    assert 0x8E in rows(0x0605E754, 0x0605E774)          # cmp/eq #0x8E: the branch F1 hid a fault in
+    assert 0x83 in rows(0x06062344, 0x060623AC)          # mov.w 0xFF7F; add; cmp/hi #1: param - 0x81 > 1
+
+
 @case("scene_test --captures: a file's capture folders by name (<FILE>_<state>, not a longer name's)")
 def _():
     import scene_test as T, tempfile, json as J
