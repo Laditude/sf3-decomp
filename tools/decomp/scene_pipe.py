@@ -2423,7 +2423,12 @@ def merge(file, chunks, shared, kinds, libs, fails, log, grid_only=()):
                 for x in ok: fails[x] = 'merge: the file does not build with the default settings'
                 ok = {}; break
             if not blamed and ok and file not in broken and lock in ('todo', 'again'):
-                res = lockstep_ok(file, log)           # the strong test: the scene played in lockstep
+                # the strong test: the scene played in lockstep, and every other file the drafts reach (a shared
+                # block): 6 Nov 2026, six X1BORO blocks paired with X1BTL313 merged after X1BORO alone was played
+                # and took X1BTL313's late state from 2,998/3,000 frames equal to a monster moving elsewhere.
+                # --impact replays only the states that ran a changed function, so the others cost little
+                rs = [lockstep_ok(f, log) for f in [file] + [g for g in files if g != file and g not in broken]]
+                res = False if False in rs else (True if True in rs else None)
                 if res is False:                       # the grid-only drafts out first; still different: all of them
                     who = sorted(set(ok) & grid_only) if lock == 'todo' and set(ok) & grid_only else sorted(ok)
                     for x in who:
