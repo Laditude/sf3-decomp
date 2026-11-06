@@ -25,8 +25,26 @@ def load():
     return json.load(open(QF)) if os.path.exists(QF) else []
 
 
+class locked:
+    """the queue file's lock (a directory: os.mkdir is atomic): add and the runner's load-change-save take turns
+    (5 Nov 2026: jobs added while the runner was between its load and its save were lost)"""
+    def __enter__(self):
+        os.makedirs(Q, exist_ok=True)
+        for _ in range(600):
+            try:
+                os.mkdir(QF + '.lock'); return self
+            except FileExistsError:
+                time.sleep(0.1)
+        raise SystemExit('the queue stays locked (remove Work/jobq/queue.json.lock if no runner or add is running)')
+    def __exit__(self, *exc):
+        os.rmdir(QF + '.lock')
+
+
 def save(jobs):
+    """the runner's or add's jobs written back, with any job another writer added meanwhile kept"""
     os.makedirs(Q, exist_ok=True)
+    have = {(j['name'], j.get('added')) for j in jobs}
+    jobs = jobs + [j for j in load() if (j['name'], j.get('added')) not in have]
     tmp = QF + '.tmp'
     json.dump(jobs, open(tmp, 'w'), indent=1)
     os.replace(tmp, QF)
@@ -59,6 +77,11 @@ def alive(pid):
 
 
 def add(a, cmd):
+    with locked():
+        _add(a, cmd)
+
+
+def _add(a, cmd):
     jobs = load()
     if any(j['name'] == a.name and j['state'] in ('queued', 'running') for j in jobs):
         sys.exit(f'{a.name} is already queued or running')
@@ -72,10 +95,21 @@ def add(a, cmd):
 def run(a):
     procs = {}
     env = dict(os.environ, TMP=TMPDIR, TEMP=TMPDIR)
+    adopted = {}                                       # running jobs a previous runner started: watched by PID
+    with locked():
+        for j in load():
+            if j['state'] == 'running' and j.get('pid'): adopted[j['name']] = j['pid']
     while True:
+        lk = locked(); lk.__enter__()
         jobs = load()
         byname = {}
         for j in jobs: byname[j['name']] = j          # the latest of a name
+        for name, pid in list(adopted.items()):
+            if alive(pid): continue
+            j = byname.get(name)
+            if j: j['state'] = 'done'; j['ended'] = time.strftime('%H:%M:%S'); j['note'] = 'adopted; exit status unknown'
+            print(f'{time.strftime("%H:%M:%S")} {name} ended (adopted)', flush=True)
+            del adopted[name]
         for name, p in list(procs.items()):
             rc = p.poll()
             if rc is None: continue
@@ -89,18 +123,22 @@ def run(a):
         ready = [j for j in jobs if j['state'] == 'queued'
                  and all(byname.get(x, {}).get('state') in ('done', 'failed', 'dropped') or x not in byname for x in j['after'])
                  and not any(alive(pid) for pid in j.get('after_pid', []))]
-        if not procs and not ready and not any(j['state'] == 'queued' for j in jobs):
-            print('queue empty', flush=True); return
-        used = sum(byname[n]['slots'] for n in procs)
+        if not procs and not adopted and not ready and not any(j['state'] == 'queued' for j in jobs):
+            save(jobs); lk.__exit__(); print('queue empty', flush=True); return
+        used = sum(byname[n]['slots'] for n in procs) + sum(byname[n]['slots'] for n in adopted if n in byname)
+        save(jobs); lk.__exit__()
         cpu = cpu_percent()
+        lk = locked(); lk.__enter__()
+        jobs = load(); byname = {j['name']: j for j in jobs}
+        ready = [byname[j['name']] for j in ready if byname.get(j['name'], {}).get('state') == 'queued']
         for j in ready:
-            if used + j['slots'] > a.budget or (procs and cpu >= a.target): break
+            if used + j["slots"] > a.budget or ((procs or adopted) and cpu >= a.target): break
             log = open(os.path.join(Q, j['name'] + '.log'), 'w')
             procs[j['name']] = subprocess.Popen(j['cmd'], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
-            j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S')
+            j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = procs[j['name']].pid
             used += j['slots']; cpu += 100.0 * j['slots'] / os.cpu_count()
             print(f'{j["started"]} start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%)', flush=True)
-        save(jobs)
+        save(jobs); lk.__exit__()
         time.sleep(10)
 
 
