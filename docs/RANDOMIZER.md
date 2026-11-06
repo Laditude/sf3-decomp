@@ -776,8 +776,10 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
 - **The Warriors' heads** (5 Nov). Fourteen Warriors and Red Barons from outside SF3 with heads made from nothing
   (Work/roster/recipes/review_warriors.json, packs in Work/newpacks_review): dwarves on the modeller's Dwarf packs
   with built beards, moustaches and ball noses, helms with horns, spikes and plumes; Lemon's mail coif, Vyrun's
-  huge moustache on Obright's body, Mortred on Rogan's. headmodel's "beard", "moustache", "nose_ball" and
-  "neck_colour"; makepack's "chin" (where a host head hangs a beard below its chin).
+  huge moustache on Obright's body, Mortred on Rogan's; and Bill, a Monk (the art first taken for Luke), on
+  Kahn's. headmodel's "beard", "moustache", "nose_ball", "neck_colour", "rim" (a helmet's rim the shell's own
+  row) and headband "ring" (all round a bald head); makepack's "chin" (where a host head hangs a beard below
+  its chin).
 
 ## Roster
 
