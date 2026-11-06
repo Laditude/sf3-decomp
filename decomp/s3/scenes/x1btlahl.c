@@ -112,11 +112,14 @@ ORIG(0x0605E06C) int f_0605E06C(void)
 {
   short sVar1;
 
-  sVar1 = *(short *)(*(int *)((u32)0x0602A054) + 0x18);
+  /* the entry the scene was entered at, game state +0x12 (the original's `add #18` is decimal); each compare sits
+     in the delay slot of the branch before it (6 Nov 2026: the draft read +0x18 and paired 4/5/6 with the next
+     case's call; the synthetic story states entering at 1, 4 and 6 showed it in lockstep) */
+  sVar1 = *(short *)(*(int *)((u32)0x0602A054) + 0x12);
   if (sVar1 == 1) {
     (*(code *)((u32)0x0605F628))();
   }
-  else if (sVar1 == 5) {
+  else if (sVar1 == 4) {
     if ((*(code *)((u32)0x0602A090))(0xC6B) == 0) {
       (*(code *)((u32)0x0602A330))();
       (*(code *)((u32)0x0602A09C))(0xC6B);
@@ -124,12 +127,12 @@ ORIG(0x0605E06C) int f_0605E06C(void)
       (*(code *)((u32)0x0602A33C))();
     }
   }
-  else if (sVar1 == 6) {
+  else if (sVar1 == 5) {
     (*(code *)((u32)0x0602A330))();
     (*(code *)((u32)0x0605EB54))();
     (*(code *)((u32)0x0602A33C))();
   }
-  else if (sVar1 == 4) {
+  else if (sVar1 == 6) {
     (*(code *)((u32)0x0605F9E4))();
   }
   return 0;
