@@ -424,7 +424,6 @@ ORIG(0x06061E70) int f_06061E70(int param_1)
   s32 extraout_r0;
   int a0;
   int pipe_r0;
-  int extraout_r0_00;
   
   if (param_1 < 1) {
     if (param_1 == -1) {
@@ -440,8 +439,7 @@ ORIG(0x06061E70) int f_06061E70(int param_1)
       param_1 = pipe_r0;
     }
     else if (param_1 == -9) {
-      x003_window_close_se((*(volatile u32 *)0x0606334C));
-      param_1 = extraout_r0_00;
+      param_1 = x003_window_close_se((*(volatile u32 *)0x0606334C));
     }
     else if (param_1 < -9) {
       s1st_sound_cmd(0x108);

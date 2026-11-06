@@ -105,22 +105,22 @@ ORIG(0x0605E280) undefined4 f_0605E280(int param_1)
   f_0605E254(0x89, 0xe3);
   if (param_1 == 0x86) {
     iVar4 = param_1;
-    ((s32 (*)())f_0605F4FC)();
+    f_0605F4FC(param_1,0xe0);
     iVar1 = iVar5;
   }
   if (param_1 == 0x8a) {
     iVar1 = 0xe1;
     iVar4 = param_1;
-    ((s32 (*)())f_0605F4FC)();
+    f_0605F4FC(param_1,0xe1);
   }
   if (param_1 == 0x88) {
     iVar1 = 0xe2;
     iVar4 = param_1;
-    ((s32 (*)())f_0605F4FC)();
+    f_0605F4FC(param_1,0xe2);
   }
   if (param_1 == 0x89) {
     iVar1 = 0xe3;
-    ((s32 (*)())f_0605F4FC)();
+    f_0605F4FC(param_1,0xe3);
     iVar4 = param_1;
   }
   iVar5 = f_0605F1C0();

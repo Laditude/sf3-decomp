@@ -194,6 +194,11 @@ ORIG(0x0605E5A0) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
 
 ORIG(0x0605E73C) __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) void f_0605E73C(s16 param_1,int param_2,int param_3,int param_4)
 {
+  /* funcdiff: --stub 0x060700A8=0xFFFFFFFF,0x06070000=0 */
+  /* The test state has X012 at 0x06070000, but this function calls X022's slots (give_item_to at 0x060700A8, then
+     X022 slot 0): X012's mark_spell_range reads a list pointer from r7 and the stack that nothing here sets (grid
+     chr 8..10 beyond its table, junk writes at 0x0FFFFFF1), and X012's cost_fill reads stack arguments, so the
+     frame depth of the two builds shows. Both are stubbed (full path); chr in range already agrees unstubbed. */
   int iVar3;
   int iVar4;
 
