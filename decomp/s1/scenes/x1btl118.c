@@ -588,3 +588,92 @@ ORIG(0x06060A90) void f_06060A90(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605EA98
+void f_0605EA98(int param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x0605EA98) void f_0605EA98(int param_1,int param_2,int param_3,int param_4)
+{
+  int iVar1;
+  dword dVar2;
+  undefined2 *a3;
+  int a1;
+
+  dword a2;
+
+  
+  (*(volatile u32 *)0x06023B04) = 0x98c;
+  iVar1 = x012_occ_build(param_1,param_2);
+  *(undefined1 *)(iVar1 + 0x5d) = 0;
+  x012_ai_follow_order(0xe0000,0x70000);
+  a2 = 0x2f00000;
+  x012_ai_return_home_ex(0x4f00000,0xffa00000,0x2f00000,0);
+  a3 = (*(s16 *volatile *)0x0603CA80);
+  dVar2 = 0x603ca80;
+  (*(s16 *volatile *)0x0603CA80)[1] = 0x3000;
+  *(*(u16 *volatile *)0x0603CA20) = *a3;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  iVar1 = 2;
+  x012_unit_has_held_triggers(2, 0x2);
+  x012_cost_fill(10);
+  a1 = 0x80;
+  iVar1 = a1;
+  x012_e19(2,0x80);
+  x012_cost_fill(10);
+  x012_unit_set_trigger_mask(2,3);
+  iVar1 = 2;
+  x012_unit_set_trigger_mask(3,2);
+  x012_cost_fill(10);
+  x012_unit_set_trigger_mask(2,0);
+  iVar1 = 0;
+  x012_unit_set_trigger_mask(3,0);
+  x012_cost_fill(10);
+  iVar1 = a1;
+  x012_e19(3,0x80);
+  x012_cost_fill(10);
+  iVar1 = 1;
+  x012_unit_set_trigger_mask(0,1);
+  x012_cost_fill(10);
+  iVar1 = 1;
+  x012_unit_has_held_triggers(0, 0x1);
+  x012_cost_fill(10);
+  iVar1 = a1;
+  x012_e19(0,0x80);
+  x012_cost_fill(10);
+  iVar1 = 0;
+  x012_unit_set_trigger_mask(1,0);
+  x012_cost_fill(10);
+  iVar1 = 4;
+  x012_e36(1,4);
+  x012_unit_set_ai_mode(1);
+  iVar1 = a1;
+  x012_e19(1,0x80);
+  x012_cost_fill(10);
+  x012_e36(0,3);
+  iVar1 = 3;
+  x012_e36(1,3);
+  x012_unit_set_ai_mode(1);
+  x012_e19(1,0x80);
+  x012_cost_fill(10);
+  x012_unit_set_trigger_mask(2,3);
+  iVar1 = 2;
+  x012_unit_set_trigger_mask(3,2);
+  x012_cost_fill(10);
+  x012_AI(2,0x4f00000,0x2f00000);
+  x012_AI(3,0x4f00000,0x2f00000);
+  dVar2 = 0x4f00000;
+  x012_AI(1,0x4f00000,0x2f00000);
+  x012_cost_fill(0x14);
+  x012_ai_strategy_item(2,0x10000000,0x10000000);
+  x012_ai_strategy_item(3,0x10000000,0x10000000);
+  x012_ai_strategy_item(1,0x10000000,0x10000000);
+  x012_e36(0,2);
+  x012_AI(0,0x5900000,0x2f00000);
+  x012_unit_slot_flags(0);
+  x012_e36(0,1);
+  return;
+}
+

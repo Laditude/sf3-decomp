@@ -8759,4 +8759,149 @@ LIB(X1ASPI_C, 0x0605F0D8) void s1_aspi_c_0605F0D8(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: X1ASPI_H ---- */
+extern void s1_aspi_h_0605F044(int param_1,int param_2);
+/* X1ASPI_H 0x0605F044: LIB, 16 files */
+LIBSYM(X1ASPI_H, 0x0605EEF8) extern u8 s1s_aspi_h_0605EEF8[];
+LIBSYM(X1ASPI_H, 0x0605EFC0) extern u8 s1s_aspi_h_0605EFC0[];
+LIBSYM(X1ASPI_H, 0x0605EFE8) extern u8 s1s_aspi_h_0605EFE8[];
+LIBSYM(X1ASPI_H, 0x0605F010) extern u8 s1s_aspi_h_0605F010[];
+LIBSYM(X1ASPI_H, 0x0605F028) extern u8 s1s_aspi_h_0605F028[];
+LIBSYM(X1ASPI_H, 0x06060B78) extern u8 s1s_aspi_h_06060B78[];
+LIBSYM(X1ASPI_H, 0x06060B98) extern u8 s1s_aspi_h_06060B98[];
+LIB(X1ASPI_H, 0x0605F044) void s1_aspi_h_0605F044(int param_1,int param_2)
+{
+  int a0;
+  int iVar1;
+  int a0_00;
+  int iVar2;
+  
+  a0 = s1st_vdp1_slot_find_free();
+  iVar1 = s1st_vdp1_slot_alloc(a0,0x120,0x60,1,0,0x40);
+  a0_00 = s1st_vdp1_slot_find_free();
+  iVar2 = s1st_vdp1_slot_alloc(a0_00,0x30,0x30,1,0,0x40);
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  if (param_1 < 1) {
+    param_1 = 1;
+  }
+  if (7 < param_1) {
+    param_1 = 7;
+  }
+  if (param_2 != 0) {
+    if (iVar2 == 0) {
+      s1st_debug_print(((u32)((u32)&s1s_aspi_h_0605F010)),10,10);
+    }
+    else {
+      (*(gh_code *)0x2431268)(0x132,iVar2,0,0x1200);
+    }
+  }
+  s1st_wait_frames(1);
+  if (iVar1 == 0) {
+    s1st_debug_print(((u32)((u32)&s1s_aspi_h_0605F028)),10,0xb);
+  }
+  else {
+    (*(gh_code *)0x2431268)(0x132,iVar1,param_1 * 0xd800, 0xd800);
+  }
+  s1st_fade_wait();
+  if (param_2 != 0) {
+    ((s32 (*)())((u32)&s1s_aspi_h_0605EEF8))(((u32)((u32)&s1s_aspi_h_06060B98)),0,0x40,0x30,0x30,iVar2,0);
+    s1st_task_add(((u32)((u32)&s1s_aspi_h_0605EFE8)),0x100);
+  }
+  ((s32 (*)())((u32)&s1s_aspi_h_0605EEF8))(((u32)((u32)&s1s_aspi_h_06060B78)),0,0xfffffff0,0x120,0x60,iVar1,0);
+  s1st_task_add(((u32)((u32)&s1s_aspi_h_0605EFC0)),0x100);
+  x002_flag_set(0x113);
+  x002_flag_set(0x10f);
+  s1st_wait_frames(1);
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  if (param_2 == 0) {
+    iVar1 = 0;
+    if (param_1 == 7) {
+      do {
+        if ((*(volatile u16 *)0x060214AC) != 0) break;
+        s1st_wait_frames(1);
+        iVar1 = iVar1 + 1;
+      } while (iVar1 < 300);
+    }
+    iVar1 = 0;
+    do {
+      if ((*(volatile u16 *)0x060214AC) != 0) break;
+      s1st_wait_frames(1);
+      iVar1 = iVar1 + 1;
+    } while (iVar1 < 0x96);
+  }
+  else {
+    s1st_sound_cmd(0);
+    s1st_wait_frames(3);
+    s1st_sound_cmd(0x102);
+    s1st_jingle_wait();
+    x002_flag_set(0x119);
+  }
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  s1st_task_remove(((u32)((u32)&s1s_aspi_h_0605EFC0)));
+  s1st_task_remove(((u32)((u32)&s1s_aspi_h_0605EFE8)));
+  ((s32 (*)())0x060139F8)(a0);
+  ((s32 (*)())0x060139F8)(a0_00);
+  x002_flag_clear(0x113);
+  x002_flag_clear(0x10f);
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: X1BTL111 ---- */
+extern gh_undefined4 s1_btl111_0605E82C(gh_undefined4 param_1,gh_undefined4 param_2,int param_3,int param_4);
+/* X1BTL111 0x0605E82C: LIB, 2 files */
+LIB(X1BTL111, 0x0605E82C) gh_undefined4 s1_btl111_0605E82C(gh_undefined4 param_1,gh_undefined4 param_2,int param_3,int param_4)
+{
+  x002_cutscene_begin();
+  (*(volatile u32 *)0x06023B04) = 0x990;
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: X1BTL108 ---- */
+extern gh_undefined4 s1_btl108_0605F690(int param_1,int param_2,int param_3,int param_4);
+/* X1BTL108 0x0605F690: LIB, 2 files */
+LIB(X1BTL108, 0x0605F690) gh_undefined4 s1_btl108_0605F690(int param_1,int param_2,int param_3,int param_4)
+{
+  gh_dword dVar1;
+  int a1;
+  gh_dword dVar2;
+  int a2;
+  int iVar3;
+
+
+  
+  iVar3 = 0;
+  do {
+    dVar1 = 0x10000000;
+    dVar2 = 0x10000000;
+    x012_unit_path_to_partial(param_1,0x10000000,0x10000000,param_4);
+    x012_cost_fill(1);
+    a2 = param_3 << 0x10;
+    a1 = param_2 << 0x10;
+    x012_unit_path_to_partial(param_1,a1,a2);
+    x012_cost_fill(1);
+    iVar3 = iVar3 + 1;
+  } while (iVar3 < 0x10);
+  dVar2 = 0x10000000;
+  dVar1 = dVar2;
+  x012_unit_path_to_partial(param_1,0x10000000,0x10000000);
+  x012_cost_fill(1);
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: X1BTL118 ---- */
+extern gh_undefined4 s1_btl118_0605E814(gh_undefined4 param_1,gh_undefined4 param_2,int param_3,int param_4);
+/* X1BTL118 0x0605E814: LIB, 2 files */
+LIB(X1BTL118, 0x0605E814) gh_undefined4 s1_btl118_0605E814(gh_undefined4 param_1,gh_undefined4 param_2,int param_3,int param_4)
+{
+  x002_cutscene_begin();
+  (*(volatile u32 *)0x06023B04) = 0x991;
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */

@@ -364,3 +364,24 @@ ORIG(0x0605ED6C) undefined4 f_0605ED6C(void)
   return 1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605E724(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+
+ORIG(0x0605E724) undefined4 f_0605E724(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x205);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x98f;
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = 0x990;
+  }
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+

@@ -1027,3 +1027,47 @@ ORIG(0x0605E784) void f_0605E784(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_06060938 ((s32 (*)())0x06060938)
+void f_0605ED68(int param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x0605ED68) void f_0605ED68(int param_1,int param_2,int param_3,int param_4)
+{
+  code *pcVar1;
+  int iVar2;
+  dword a1;
+
+
+  
+  x002_cutscene_begin();
+  if (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) < 4) {
+    iVar2 = 0x30;
+    x012_cell_taken(0xe10000,0x30);
+    x012_cost_fill(0x20);
+    iVar2 = x002_flag_test(0x2a0);
+    if (iVar2 == 0) {
+      a1 = 0x6061d60;
+      f_060608C0(0x400a, 0x6061d60);
+      pcVar1 = (code *)0x602a09c;
+    }
+    else {
+      a1 = 0x6061db0;
+      f_060608C0(0x400a, 0x6061db0);
+      pcVar1 = (code *)0x602a0a8;
+    }
+    (*pcVar1)(0x2a0);
+    f_06060938(0x400a);
+    x012_cost_fill(0x10);
+    x003_msg_arg_set(param_1,1);
+    (*(volatile u32 *)0x06023B04) = 0x998;
+  }
+  else {
+    x012_cost_fill(0x10);
+    (*(volatile u32 *)0x06023B04) = 0x999;
+  }
+  x012_e19(-1,0x80);
+  x002_cutscene_end();
+  return;
+}
+
