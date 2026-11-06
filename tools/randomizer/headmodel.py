@@ -45,8 +45,8 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "skin_texel": 8  texels a unit on face polygons with nothing drawn on them (one colour: 8 x 2 texels)
     "shading": 1.0   soft shadows painted in the face (hairline, eye sockets, nose, lip, chin)
     "nape": {"width": 110, "length": 0.35, "segments": 4}   the back hair down to a point over the neck
-    "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5}   painted across the face, flat quads
-                      over the hair, tails from a knot behind
+    "headband": {"y": 0.3, "height": 0.07, "colour": "#..", "tails": 0.5, "ring": false}   painted across the face,
+                      flat quads over the hair, tails from a knot behind; "ring": quads over the face too (a bald head)
     "eyes": {"shape": "lens" (pointed corners, the lid thinning to them; most disc faces) | "block" (Julian's,
              Justin's, Irene's), "x": 0.48 (with "face": where its eyes sit), "y": 0.53, "w": 0.54, "h": 0.16, "tilt": 3 (degrees, outer corner up),
              "lid": "#..", "lid_h": 0.32 (the lid's depth over the iris, of h), "lid_ext": 0.12 (past the outer
@@ -88,7 +88,19 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "gear": [...]    headgear.py's shapes (braids, ribbons, circlets), their box the skull's and neck's; a "fin"
                       with "paint": {"kind": "feather" | "wing", "light", "dark"} gets drawn detail (paint_piece)
     "crest": {"from": 0.16, "to": 0.6, "width": 0.16, "height": 0.16, "segments": 8, "jag": 0.4, "sweep": 0.25}
-                      a mohawk growing out of the scalp along its middle (Sig's)
+                      a mohawk growing out of the scalp along its middle (Sig's); on a helmet, a plume (Gort's)
+    "beard": {"colour": hair, "top": 0.8, "side_top": 0.55, "width": 100, "length": 0.35, "out": 0.1, "flare": 1.1,
+              "jag": 0.0, "segments": 6, "rows": 3, "under": darker}   a mass over the lower face from its top edge
+                      (under the nose in the middle, rising to the sideburns) hanging below the chin, points along its
+                      edge; the face's texture under it painted its colour (beard)
+    "moustache": {"colour": the beard's, "y": 0.76, "w": 0.42, "thick": 0.06, "droop": 0.06, "out": 0.05}   a strip
+                      under the nose standing off the face, its ends pointed (moustache)
+    "nose_ball": {"colour": darker skin, "y": 0.7, "w": 0.14, "h": 0.06, "out": 0.08}   a big round nose built
+                      out from the face (a dwarf's)
+    "neck_colour": "#.."   the neck stub's (a hood or coif over the neck); a helmet is the hair shell in the
+                      helmet's colour ("facet" 0), horns and spikes "gear" cones and tubes
+    "rim": "#.."     the shell's lowest row of cells in this colour (a helmet's rim, part of the shell: a band of
+                      quads over it sank into it where it bulged); across the forehead painted ("paint")
     "texel": 16      texels a model unit on the face; "eye_texel": [26, 12] across and down on the eyes' polygons
 """
 import math
@@ -520,6 +532,8 @@ def paint_face(h, density, ss=4):
     br = n.get('bridge', '#%02x%02x%02x' % mix(skin, (255, 255, 255), 0.25))
     if br: rect(0.05, ny - 0.1, 0.005, ny - 0.03, rgb(br))
     if 'mouth' in s: mouth(rect, poly, s['mouth'], skin)
+    for pts, c in getattr(h, 'covers', ()):                   # under a beard, moustache or nose built on the face
+        poly(pts, rgb(c))
     if 'eyes' in s: eyes(ft, s['eyes'], s.get('brows'), P, skin, h.W / 2 / h.H)
     paint = list(s.get('paint', []))
     if 'headband' in s:
@@ -760,6 +774,7 @@ def build(spec):
     skin = s.get('skin', '#f8c8a0'); skin_shade = s.get('skin_shade', shade(skin, 0.82))
     hair = s.get('hair', '#603018')
     stripe = s.get('hair_stripe', hair)         # strand lines: these columns of the shell in a second shade
+    rim = s.get('rim')                          # a helmet's rim: the shell's lowest row of cells in this colour
     line = dict(front=2, temple=3, side=4, back=7); line.update(s.get('hairline', {}))
     h.line_front = line['front']
     n = len(COLS)
@@ -809,6 +824,7 @@ def build(spec):
             ymid = sum(M.pts[i][1] for i in q) / 4
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
+            elif hair_cell and rim and not is_hair(b + 1, c): M.quad(q, col(rim))       # a helmet's rim: its last row
             else: M.quad(q, col((stripe if c in STRIPE_COLS else hair) if hair_cell else skin))
     h.face_mesh, h.face_rejects = None, []
     for k, mesh in enumerate(h.meshes if cells else ()):  # the face on a disc face's own polygons: the first that fits
@@ -831,7 +847,11 @@ def build(spec):
     bot = [M.point((nr * math.cos(a), h.H + nl, zc + nr * math.sin(a))) for a in (0.785, 2.356, 3.927, 5.498)]
     for k in range(4):
         if k == 0 and 'nape' in s: continue                # its back, under the nape's hair
-        M.quad(orient(M, [top[k], top[(k + 1) % 4], bot[(k + 1) % 4], bot[k]], (0.0, h.H, zc)), col(skin_shade))
+        M.quad(orient(M, [top[k], top[(k + 1) % 4], bot[(k + 1) % 4], bot[k]], (0.0, h.H, zc)),
+               col(s.get('neck_colour', skin_shade)))
+    # the head's surface (the face's own polygons too) for what is built on it: beard, moustache, nose
+    h.covers = []
+    face_tris = head_tris(M, textured) if any(k in s for k in ('beard', 'moustache', 'nose_ball')) else None
     skull = list(M.pts)
     ears(M, h, s.get('ears', 'human'), col(skin), col(skin_shade))
     for sp in s.get('spikes', []): spike(M, h, sp, col(sp.get('colour', hair)))
@@ -840,6 +860,15 @@ def build(spec):
     if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
     if 'lines' in s: hair_lines(M, h, s['lines'], col(s['lines'].get('colour', shade(hair, 0.72))), s.get('facet', 0.0))
     if 'crest' in s: crest(M, h, s['crest'], col(s['crest'].get('colour', hair)))
+    if 'beard' in s:
+        bd = dict({'colour': hair}, **s['beard'])
+        beard(M, h, bd, col(bd['colour']), col(bd.get('under', shade(bd['colour'], 0.7))), face_tris)
+    if 'moustache' in s:
+        mu = dict({'colour': s.get('beard', {}).get('colour', hair)}, **s['moustache'])
+        moustache(M, h, mu, col(mu['colour']), face_tris)
+    if 'nose_ball' in s:
+        nb = dict({'colour': shade(skin, 0.9)}, **s['nose_ball'])
+        nose_ball(M, h, nb, col(nb['colour']), face_tris)
     painted = []                                        # (face number, "paint"): fins with drawn detail
     if s.get('gear'):                                   # headgear.py's shapes, fitted to the skull and neck
         plain = [g for g in s['gear'] if not (g.get('type') == 'fin' and g.get('paint'))]
@@ -1547,11 +1576,15 @@ def headband(M, h, hb, ids, is_hair, col):
     b = band_of((y0 + y1) / 2)
     top = [M.point(on_column(c, y0)) for c in range(n)]
     bot = [M.point(on_column(c, y1)) for c in range(n)]
+    ring = hb.get('ring')
     for c in range(n):
         c2 = (c + 1) % n
         face = not is_hair(b, c) and abs(COLS[c]) <= h.face_cols and abs(COLS[c2]) <= h.face_cols
-        if face: continue                                  # painted there
-        M.quad(orient(M, [top[c], top[c2], bot[c2], bot[c]], (0.0, (y0 + y1) / 2, 0.0)), colour)
+        if face and not ring: continue                     # painted there
+        # "ring": quads all round, drawn over the face (a bald head: Medion's temple polygon runs from the crown to
+        # the cheek there and its texture twists, the painted band on it landing below the rest)
+        M.quad(orient(M, [top[c], top[c2], bot[c2], bot[c]], (0.0, (y0 + y1) / 2, 0.0)), colour,
+               sort=0xC1 if ring and face else None)
     if hb.get('tails'):
         L = hb['tails'] * h.H
         knot = M.pts[top[COLS.index(180)]]
@@ -1642,6 +1675,142 @@ def crest(M, h, cr, colour):
             M.quad(orient(M, q, tuple((c0[i] + c1[i]) / 2 for i in range(3))), colour)
     for l, r, t_, c in (rows[0], rows[-1]):
         M.quad(orient(M, [l, r, t_, l], mid), colour)
+
+
+def head_tris(M, extra=()):
+    """the head's surface as triangles: its polygons so far and the face's (extra: point numbers, not yet drawn)"""
+    out = []
+    for q in [f[0] for f in M.faces] + [list(q) for q in extra]:
+        for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3])):
+            if len(set(t)) == 3: out.append(tuple(M.pts[i] for i in t))
+    return out
+
+
+def on_head(h, tris, deg, y, lift=0.0):
+    """the head's surface at deg round it and height y (of H): the lattice's point there cast out level from the
+    head's axis onto its polygons (the face's own: the lattice's points lie inside or outside them), then lift
+    (units) further out"""
+    q = h.surface(deg, y)
+    o = (0.0, q[1], 0.0)
+    d = [q[i] - o[i] for i in range(3)]; L = math.sqrt(sum(v * v for v in d)) or 1; d = [v / L for v in d]
+    ts = [v for v in (ray_tri(o, d, t) for t in tris) if v is not None]
+    r = (max(ts) if ts else L) + lift
+    return tuple(o[i] + d[i] * r for i in range(3))
+
+
+def deg_at(h, x, y):
+    """the angle round the head (front half) whose surface at height y (of H) is x (of the half-width) across"""
+    xk = abs(x) * h.W / 2
+    lo, hi = 0.0, 95.0
+    for _ in range(26):
+        m = (lo + hi) / 2
+        if abs(h.surface(m, y)[0]) < xk: lo = m
+        else: hi = m
+    return lo if x >= 0 else -lo
+
+
+def beard(M, h, bd, colour, under, tris):
+    """a beard as the disc's (Obright's, Donhort's, Unoma's): a mass of flat polygons over the lower face from its
+    top edge ("top", of H, in the middle under the nose; rising to "side_top" at the sides, "width" degrees round,
+    where it meets the hair by the ears) standing off the face ("out", of H, at its lower edge) and hanging
+    "length" (of H) below the chin in the middle, less to the sides, widening ("flare"); every other column
+    "jag" (of H) shorter, so the middle and alternate columns hang as points (0: one point, the middle). Closed
+    underneath (a fan to under the chin, darker). The face's texture under it is painted its colour (h.covers):
+    where the Saturn's sort puts a face polygon over it, beard shows, not skin"""
+    n = bd.get('segments', 6); n += n % 2
+    R = bd.get('rows', 3)
+    wd = bd.get('width', 100)
+    yt0, yts = bd.get('top', 0.8), bd.get('side_top', 0.55)
+    ln, out, flare, jag = bd.get('length', 0.35), bd.get('out', 0.1) * h.H, bd.get('flare', 1.1), bd.get('jag', 0.0)
+    lift = 0.012 * h.H
+    cols, edge = [], []
+    for j in range(n + 1):
+        deg = -wd + 2 * wd * j / n
+        a = abs(deg) / wd
+        yt = yt0 + (yts - yt0) * a ** 1.5
+        yj = h.jaw_at(deg)[1] / h.H                          # the jaw line under the column
+        yb = max(yj + 0.05, 1.0 + ln * (1 - a * a)) - (jag if (j - n // 2) % 2 else 0.0)
+        col = []
+        for k in range(R + 1):
+            t = k / R
+            y = yt + (yb - yt) * t
+            p = on_head(h, tris, deg, min(y, yj), lift + out * t ** 0.8)
+            if y > yj:                                       # below the jaw: hanging down, widening
+                f = 1 + (flare - 1) * t
+                p = (p[0] * f, y * h.H, p[2])
+            col.append(M.point(p))
+        cols.append(col)
+        edge.append(h.face_xy(M.pts[col[0]]))
+    for j in range(n):
+        for k in range(R):
+            q = [cols[j][k], cols[j + 1][k], cols[j + 1][k + 1], cols[j][k + 1]]
+            ym = sum(M.pts[i][1] for i in q) / 4
+            M.quad(orient(M, q, (0.0, ym, 0.0)), colour)
+    # underneath: a fan from the lower edge to a point under the chin, in front of the neck
+    bz = sum(M.pts[c[-1]][2] for c in cols) / len(cols)
+    ny = max(M.pts[c[-1]][1] for c in cols) * 0.5 + h.H * 0.5
+    N = M.point((0.0, ny, 0.12 * h.D / 2 - 0.3 * h.W))
+    for j in range(n):
+        M.quad(orient(M, [cols[j][-1], cols[j + 1][-1], N, cols[j][-1]], (0.0, 0.7 * h.H, bz)), under)
+    # the face's texture painted under it, out past the face's edges
+    edge[0] = (edge[0][0] - 0.3 * (1 if edge[0][0] > 0 else -1), edge[0][1])
+    edge[-1] = (edge[-1][0] - 0.3 * (1 if edge[-1][0] > 0 else -1), edge[-1][1])
+    edge = [(x if abs(x) < 1.6 else math.copysign(1.6, x), y) for x, y in edge]
+    h.covers.append((edge + [(edge[-1][0], 1.5), (edge[0][0], 1.5)], bd['colour']))
+
+
+def moustache(M, h, mu, colour, tris):
+    """a moustache built as the disc's (Donhort's, Unoma's): a strip across under the nose ("y", of H, its top in the
+    middle) out to "w" (of the half-width) each side, "thick" (of H) in the middle and thinning to a point at
+    each end, its tips "droop" (of H) lower (negative: up), bulging "out" (of H) off the face in the middle: two
+    rows of faces (its top and its underside) over five columns. Painted under, as a beard"""
+    y, w, th = mu.get('y', 0.76), mu.get('w', 0.42), mu.get('thick', 0.06)
+    droop, out = mu.get('droop', 0.06), mu.get('out', 0.05) * h.H
+    lift = 0.012 * h.H
+    xs = (-1.0, -0.5, 0.0, 0.5, 1.0)
+    cols, cover_t, cover_b = [], [], []
+    for xf in xs:
+        a = abs(xf)
+        yt = y + droop * a ** 1.5
+        tk = th * (1 - 0.55 * a)
+        x = xf * w
+        if a == 1.0:                                         # the tip: one point
+            p = M.point(on_head(h, tris, deg_at(h, x, yt + tk / 2), yt + tk / 2, lift + 0.2 * out))
+            cols.append((p, p, p))
+        else:
+            o = lift + out * (1 - a * a)
+            cols.append(tuple(M.point(on_head(h, tris, deg_at(h, x, yy), yy, lf)) for yy, lf in
+                              ((yt, lift), (yt + tk / 2, o), (yt + tk, lift))))
+        cover_t.append((x, yt)); cover_b.append((x, yt + tk))
+    for (t0, f0, b0), (t1, f1, b1) in zip(cols, cols[1:]):
+        for q in ([t0, t1, f1, f0], [f0, f1, b1, b0]):
+            q = [i for k, i in enumerate(q) if i not in q[:k]]
+            q = q + [q[0]] * (4 - len(q))
+            ym = sum(M.pts[i][1] for i in q) / 4
+            M.quad(orient(M, q, (0.0, ym, 0.0)), colour)
+    h.covers.append((cover_t + cover_b[::-1], mu['colour']))
+
+
+def nose_ball(M, h, nb, colour, tris):
+    """a big round nose standing off the face (a dwarf's ball nose; Donhort's is built): a ring of six points on the
+    face about its middle ("y", of H; "w" of the half-width and "h" of H its half-sizes), a smaller ring "out"
+    (of H) and a tip: six quads and six triangles, lit round by the engine. Painted under, as a beard"""
+    y, w, hh, out = nb.get('y', 0.7), nb.get('w', 0.14), nb.get('h', 0.06), nb.get('out', 0.08) * h.H
+    base, mid, cover = [], [], []
+    for i in range(6):
+        a = 2 * math.pi * i / 6
+        x, yy = w * math.sin(a), y - hh * math.cos(a)
+        base.append(M.point(on_head(h, tris, deg_at(h, x, yy), yy, 0.006 * h.H)))
+        x2, y2 = 0.85 * x, y - 0.85 * hh * math.cos(a)
+        mid.append(M.point(on_head(h, tris, deg_at(h, x2, y2), y2, 0.7 * out)))
+        cover.append((x, yy))
+    tip = M.point(on_head(h, tris, 0.0, y + 0.15 * hh, out))
+    inside = on_head(h, tris, 0.0, y, -0.3 * h.H)
+    for i in range(6):
+        j = (i + 1) % 6
+        M.quad(orient(M, [base[i], base[j], mid[j], mid[i]], inside), colour)
+        M.quad(orient(M, [mid[i], mid[j], tip, mid[i]], inside), colour)
+    h.covers.append((cover, nb['colour']))
 
 
 def paint_piece(pt):

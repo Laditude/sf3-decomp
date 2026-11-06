@@ -200,7 +200,9 @@ own art, within the ranges below.
 
 - A headband is painted into the forehead's textures where it crosses the face and built as flat quads only where
   it passes over hair (Julian's); knot tails hang behind. It sits on the forehead above the brows; the fringe may
-  fall over it.
+  fall over it. On a bald head make it quads all round, over the face too ("ring"), the paint under them: with
+  no hairline, Medion's temple polygon runs from the crown to the cheek and its texture twists, and the painted
+  band broke at the temples (Bill's).
 - Rings of gear round the whole head stand off the face; use them for crowns and circlets, not headbands.
 - **Glasses** on a young face are painted: round dark rims a texel or two thick about each eye where it sits, a
   bridge across the nose, arms out to the sides, a small white glint high on each lens (Hawel's). The disc's one
@@ -212,6 +214,55 @@ own art, within the ranges below.
   corners convex. Give them drawn detail as the art does (a fin's "paint": a feather's shaft and barbs, a wing's
   feathers with light leading edges), and set them as the art sets them: a wing on a circlet points out and
   back as the ears do (Dawn's), a feather through a bun out to the side (Minto's).
+
+### Beards, moustaches and big noses
+
+- **A beard is built, one flat colour, over a whole face texture** (Obright's, Donhort's, Unoma's, Campbell's: their
+  hair and beard 50 to 70 polygons together). A mass over the lower face from just under the nose in the middle,
+  rising to the sideburns by the ears; standing off the face, most at its lower edge; hanging below the chin
+  (Obright's 0.47 of the face's height, Donhort's 0.31), widest at the jaw; its lower edge in points (Donhort's
+  three, Obright's one) and closed underneath in a darker shade (headmodel "beard"). End it in front of the ears
+  where the art shows them. Paint the face's texture under it in its colour: where the Saturn's sort puts a face
+  polygon over it, beard shows, not skin.
+- **A heavy moustache is built** (Donhort's, Unoma's: blocks off the lip), a fine one painted (Edmund's): a strip
+  under the nose, thickest in the middle, its ends pointed, drooping or level ("moustache"); it hides the mouth.
+- **A big nose stands off the face** (Donhort's): a dwarf's ball nose a ring of six points on the face, a smaller
+  ring out and a tip, in a darker skin or red ("nose_ball"), painted under as a beard.
+
+### Helmets and hoods
+
+- **The disc's closed headgear is a flat-coloured shell over the skull** in place of the hair (Hagane's hood,
+  Rogan's beret, Campbell's hat), its detail in textured bands (Hagane's brow plate) and plates beside the face
+  (Hagane's cheek guards). Build a helmet as the hair shell in its colour, smooth ("facet" 0), its rim the shell's
+  own lowest row of cells ("rim") and painted on across the forehead from above the face's top edge (0.18 of the
+  height: from lower, the face's top texel row showed skin between rim and helm). Not a band of flat quads over
+  the shell: a quad's straight edge between two heights sinks into the shell where it bulges, and the rim showed
+  broken, the helm between its pieces (Gort's, the owner, 5 Nov). Keep the shell's edge at row 2 at the front and
+  temples, so the face polygons over the eyes stay whole (at row 3 their edges crossed the eyes: teeth on the
+  lids); a helm worn low over the brow is its rim painted lower (Gort's, Gates's, Aaron's: to 0.36).
+- Horns, spikes and knobs are cones of five sides; curved horns and a horse-tail plume tubes (gear); a feather
+  plume a crest on the helm (Gort's); cheek guards flat two-sided plates beside the face (Gates's, Lloyd's); a
+  kettle helm's brim a flat ring (Aaron's).
+- **A coif or hood** is the shell down to the jaw at the sides (hairline "side" 7), framing the face within 60
+  degrees; the neck stub in its colour ("neck_colour"); a flared band at the neck for its fall over the shoulders
+  (Lemon's). No ears.
+- **A cloth wrap or bandana** is the shell in its colour too, but smooth and close ("facet" 0, volume 1.12),
+  a darker hem across the forehead and knot tails behind (a "headband"), and the hair showing below it at the
+  sides and back (a curtain hung from its edge, tufts over the ears). Faceted and puffed out like hair it read as
+  hair (Randolf's red bandana as red hair, the owner, 5 Nov). Keep a character's wrap when promoted where the art
+  has no helm (Jaha's, Randolf's).
+
+### Dwarves
+
+- Head 3.9 x 4.3 x 3.9, scaled 1.12 on the Dwarf body (the modeller's packs: big heads, as their art); a full face
+  (Julian's weighted with Medion's, on Medion's layout); small eyes, 0.36 to 0.44 of the half-width across and
+  0.09 to 0.12 high (the default 0.54 read as a young human's beside their art; Lloyd's bulging and Paige's
+  chibi eyes larger). Ears large and round (Jaha's, Randolf's), pointed where the art has them (Paige's).
+- On the Dwarf body the chin goes at y -15.55 for a bare chin, -16.15 for a beard (it falls over the chest): the
+  body's collar tops out at -15.64, and the modeller's own heads sat anywhere from -14.2 to -16.3 (makepack
+  "chin": Gort's and Gyan's head parts hang a beard below the chin, which chin_anchor takes for it).
+- The body leaves 169 polygons for the head (314 of 483): a beard about 24, a moustache 8, a ball nose 12, a horn
+  cone 6, a curved horn or plume 12 to 25.
 
 ## 4. Face painting
 
@@ -264,7 +315,9 @@ own art, within the ranges below.
 - Julian's jagged hair hem (points all round the shell's edge) and the disc's hand-placed hair masses.
 - Long hair and hoods against a disc reference (Masqurin's ponytail part, Grace's hood); seen only from below so
   far (it hangs behind the neck).
-- Older faces (Edmund, Arthur) and non-human heads: the rules above are for young humans and elves.
+- Older faces (Edmund, Arthur) and non-human heads: the rules above are for young humans, elves and dwarves;
+  beards studied on Obright, Donhort, Unoma and Campbell, helmets on Hagane, Rogan and Campbell (5 Nov). Horns:
+  no playable disc head has them; the Dwarf monster's horned helm (its part 19) is not yet studied.
 - The heads still to model, surveyed from the art (Work/roster/head_survey.md, 4 Nov): of 155 characters from
   outside SF3, 63 young faces with headwear (headbands, hoods, open and closed helms, hats, circlets, mitres,
   turbans), 24 old faces or facial hair (moustaches to waist-long beards), 34 non-human heads (birds, beasts,
