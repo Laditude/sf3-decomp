@@ -230,6 +230,16 @@ def _():
     assert not L.calls_prefix(snd(1, 2, 3), snd(1, 3))                         # ...but isn't the start (reported)
     assert L.calls_prefix(snd(1, 2, 3), snd(1, 2))
     assert 'call 1 of 3/3' in L.calls_part(snd(1, 0xF0, 3), snd(1, 0xF1, 3))
+    # calls parting once the logic already has (a battle the AI's timing takes apart) are the speed rule's
+    far = lambda *ids: [(f * 200, 0x060128E8, v) for f, v in enumerate(ids)]     # part at frame 200
+    same = [b'x'] * 1000
+    assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, same)            # logic agreed: counts
+    apart = [b'x'] * 50 + [b'y'] * 950                                                     # parted at 50
+    assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, apart) is None
+    late = [b'x'] * 200 + [b'y'] * 800                               # parts for good at frame 200, where the calls do
+    assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, late) is None
+    blip = [b'x'] * 30 + [b'y'] + [b'x'] * 969                       # a scattered frame: the calls still count
+    assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, blip)
 
 
 @case("scene_test --captures: a file's capture folders by name (<FILE>_<state>, not a longer name's)")

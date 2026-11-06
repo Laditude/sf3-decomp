@@ -325,16 +325,28 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
       X002's flag set and clear, 0x0602A09C and 0x0602A0A8, each by r4): the tracing core captures r4..r7 at each
       watched entry; the two runs' sequences must be equal with identical logic, else one a subsequence of the other,
       or the state DIFFERS. On the clean build the sound commands of sc7_load and sc7_s0203 agreed (109 and 43
-      calls); with the planted sound, call 19 at frame 1015 differs.
+      calls); with the planted sound, call 19 at frame 1015 differs. In a battle the AI's timing takes apart
+      (sc7_s0194, sc7_synboost: 2,225 and 2,568 of 3,000 frames equal) the calls part with the logic on the clean
+      build too, so with logic that isn't identical a call difference counts only where the logic still agreed on
+      99% of the frames before it and hadn't yet parted for good (30 frames in a row) within 2 frames: calls that
+      part before the logic does, a fault the logic can't see (the planted sound). Calls parting with the logic are
+      the speed rule's, logged as `part after the logic did, as speed`.
     - **The speed rule's blind spot**: a third planted fault, X1BTL304's flag_set(0x11A) left out of the function
       that plays that sound, changed the battle (48 logic bytes differing in time instead of 3, the runs equal on
       1,282 of 3,000 frames instead of 2,997) and still passed as "the same values apart from speed": a run that
-      skips an event looks like a run that is behind. With the flag calls watched it differs: at frame 1075 the
-      original sets 0x11A where the C goes on to clear 0x10D, and the later calls part too, so neither sequence is a
-      subsequence of the other (the clean build: equal, 748 and 1,727 calls). A fault that only leaves a call out,
-      with nothing after it changing, would still pass; the log line also says whether the shorter run's calls are
-      the start of the longer's (`prefix yes` / `prefix NO:` where they part), reported but not yet counted, until
-      the overnight runs show how often clean builds break it.
+      skips an event looks like a run that is behind. Its calls part at frame 1075 (the original sets 0x11A where the
+      C goes on to clear 0x10D), but so does the logic, for good, the way an AI-timing battle's does on the clean
+      build (sc7_synboost, frame 2562): lockstep can't tell those apart, and passes it; the function tests catch it.
+      The log line also says whether the shorter run's calls are the start of the longer's (`prefix yes` / `prefix
+      NO:`), reported only.
+    - **All seven planted faults**, function by function against the clean log (X1BTL304 has 3 artefact differences
+      of its own): the function tests caught 3 (the sound, the left-out flag_set, a wait 0x1E -> 0x1D), lockstep with
+      the call watch 1 (the sound); nothing caught a flag id in a branch for unit 0x8E or a compare `< 2` -> `< 3` on
+      `param - 0x81` (no grid row is 0x8E or 0x83, and no state reaches them), nor two faults inside 0x0605ED64, a
+      function that already differs as an artefact (its first difference hides the rest). So: the grid should add
+      the values a function compares its arguments with; artefacts should be settled with directives so their
+      functions stay meaningful; and a state whose logic went from nearly identical to far apart against its last
+      result (the flag_set and the wait faults: 2,997 -> about 1,300 of 3,000 frames) is worth a flag.
     - **Real calls in the regression tests** (`scene_test.py --captures`): after the grid, the calls the merge check
       captured in play (`Work/runs/capture/scenes_*`) are replayed on the current build, each from its frame's state.
       The pipeline keeps only the states its failed functions need, so a set without them is captured again from its
