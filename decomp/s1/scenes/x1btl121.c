@@ -14,7 +14,7 @@ undefined4 f_0605E4B0(void);
 
 ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
 {
-  u32 pipe_frame[10];   /* the stack locals at Ghidra's offsets */
+  u32 pipe_frame[5];   /* the stack locals at Ghidra's offsets */
   int iVar1;
   
   (*(undefined2 *)((u8 *)pipe_frame + 0x0)) = 0;
@@ -29,8 +29,8 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)
   iVar1 = x002_flag_test(0x498);
   if (iVar1 == 0) {
     x007_map_reset();
-    x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-    x012_battle_deploy();
+    x022_load_char_sprites((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
+    x022_cutscene_start(0x06060544);
     ((s32 (*)())f_0605E74C)();
     x002_flag_set(0x498);
     (*(code *)0x2431250)(0x153,0);

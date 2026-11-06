@@ -231,7 +231,7 @@ LAB_0605e630:
 
 ORIG(0x0605E6F0) void f_0605E6F0(void)
 {
-  u32 pipe_frame[13];   /* the stack locals at Ghidra's offsets */
+  u32 pipe_frame[3];   /* the stack locals: five halfwords */
   undefined2 *puVar1;
   int iVar2;
   dword dVar3;
@@ -250,10 +250,15 @@ ORIG(0x0605E6F0) void f_0605E6F0(void)
   
   a4 = 0x140001;
   a5 = 0x150001;
-  a6 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)((*(undefined2 *)((u8 *)pipe_frame + 0xA))));
-  x007_map_reset();
-  x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-  x012_battle_deploy();
+  a6 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)(0));
+  (*(undefined2 *)((u8 *)pipe_frame + 0x0)) = 0x14;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 0x15;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x6)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x8)) = 0xffff;
+  x007_map_reset(0);
+  x022_load_char_sprites((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
+  x022_cutscene_start(0x060622EC);
   dVar3 = 0x2900000;
   iVar4 = -1;
   x012_ai_return_home_ex(0x2900000,-1,0x2b00000,0,a4,a5);
