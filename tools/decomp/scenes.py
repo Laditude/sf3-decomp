@@ -674,6 +674,14 @@ def links(files):
                            + (f' (originals: {", ".join(f"{vr:08X}->{vf:08X}" for vr, vf in near)})' if near else ''))
     for x in bad: print(x)
     for x in other: print(x)
+    # the copies left to the tests, for scene_test --own to test where they are (FILE ADDR a line): it tests a
+    # shared block in one file only, and the base library's copies not at all (5 Nov 2026)
+    try:
+        lines = sorted({m.group(1) + ' ' + m.group(2) for x in other
+                        for m in [re.search(r': (X1\w+\.BIN):([0-9A-F]{8}) C ', x)] if m})
+        open(os.path.join(OUT, 'links_other.txt'), 'w', encoding='utf-8', newline='\n').write(''.join(l + '\n' for l in lines))
+    except OSError:
+        pass
     if sc.model is not sc:
         own = sum(1 for i in copies if lib.blocks[i]['disc'] != 'S3')
         print(f'{len(copies) - len(alone) - own} functions checked against S3\'s model copy, {len(alone)} against their '

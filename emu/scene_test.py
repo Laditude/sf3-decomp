@@ -35,6 +35,7 @@ STATES = os.path.join(WORK, 'runs', 'scenes')
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 DISC = 'S3'
 OWNERS = {}                                         # lib_scn block -> the file that tests it (--own)
+OTHER = set()                                       # (FILE, ADDR) of copies scenes.py links left to the tests
 HOSTS = {'battle': 10, 'field': 142}            # X1BTL307's and X1AHIRU's rows host the files no row loads
 
 
@@ -163,9 +164,11 @@ def run(file, rows, a, extra):
     text = open(src, encoding='utf-8').read()
     addrs = sorted(set(re.findall(r'^ORIG\((0x[0-9A-Fa-f]+)\)', text, re.M)))
     if a.own:
-        addrs = own_functions(text)
+        addrs = own_functions(text) | {x for x in re.findall(r'^ORIG\((0x[0-9A-Fa-f]+)\)', text, re.M)
+                                       if (file, x[2:].upper()) in OTHER}     # copies links left to the tests
         if OWNERS:                                  # a library block's copy only in its owner's run
-            addrs -= {x for x, blk in lib_copies(text).items() if OWNERS.get(blk, file) != file}
+            addrs -= {x for x, blk in lib_copies(text).items()
+                  if OWNERS.get(blk, file) != file and (file, x[2:].upper()) not in OTHER}
         addrs = sorted(addrs)
     if a.only: addrs = [x for x in addrs if x[2:].upper() in a.only]
     if not addrs: return file, 'no functions', ''
@@ -223,6 +226,9 @@ def main():
         f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
     bad = 0
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+        lo = os.path.join(BUILD, 'links_other.txt')     # written by scenes.py links on this build
+        if a.own and os.path.exists(lo):
+            OTHER.update(tuple(l.split()) for l in open(lo, encoding='utf-8') if len(l.split()) == 2)
         if a.own and not a.all_copies and not a.only:
             OWNERS.update(copy_owners(sorted(f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src'))
                                              if f.endswith('.c'))))
