@@ -627,6 +627,12 @@ def main():
     for i, ld in enumerate(PORT_LOADERS):
         for src in range(4):
             ARGS_READ.setdefault(PORT_THUNKS + 8 * (8 * src + i), ARGS_READ.get(ld, 4))
+    # entries 6 and 7 (tools/port/port_scenes.py redirect_loads): the capped force list (mode, out) and the voice clip
+    # (file id, sector offset), two registers each (6 Nov 2026: S2 X1BTL218's 0x06061D3C, still assembly, reached
+    # entry 6 with a leftover r6 the C caller doesn't keep)
+    for src in range(4):
+        for e in (6, 7):
+            ARGS_READ.setdefault(PORT_THUNKS + 8 * (8 * src + e), 2)
     orig, hyb = open(a.original, 'rb').read(), open(a.hybrid, 'rb').read()
     starts = set(Module(orig, a.base).find_functions())
     voids = set()                              # functions the C declares void: their r0 at return isn't compared
