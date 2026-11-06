@@ -743,3 +743,122 @@ ORIG(0x06061290) int f_06061290(short param_1,short param_2,short param_3,short 
   return iVar8;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x005_camera_shake ((s32 (*)())0x0603CAB0)
+#define FUN_06070414 ((s32 (*)())0x06070414)
+#define f_0605E774 ((s32 (*)())0x0605E774)
+#define f_06060B50 ((s32 (*)())0x06060B50)
+#define f_06060C10 ((s32 (*)())0x06060C10)
+undefined4 f_0605E53C(undefined4 param_1,undefined4 param_2,int param_3);
+void f_0605E878(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+void f_0605ECAC(short param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x0605E53C) undefined4 f_0605E53C(undefined4 param_1,undefined4 param_2,int param_3)
+{
+  int iVar1;
+  uint uVar2;
+  undefined4 *puVar3;
+  undefined1 *puVar4;
+  dword a1;
+  int iVar5;
+
+
+  
+  puVar3 = (undefined4 *)0x6064fb4;
+  uVar2 = 0;
+  iVar5 = 0x1c;
+  do {
+    *puVar3 = 0;
+    uVar2 = uVar2 + 1;
+    puVar3 = puVar3 + 1;
+  } while (uVar2 < 0x1d);
+  x005_camera_set_target(0x6064fb4);
+  iVar1 = x002_flag_test(0x2f0);
+  if (iVar1 != 0) {
+    x002_flag_clear(0x2f0);
+    x002_flag_set(0x310);
+  }
+  iVar1 = x002_flag_test(0x2f1);
+  if (iVar1 != 0) {
+    x002_flag_clear(0x2f0);
+    x002_flag_set(0x311);
+  }
+  x002_cutscene_begin();
+  x012_battle_tables_mask(0x6061ff4);
+  if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x01') {
+    a1 = 0x606209c;
+    x012_path_dirs(0x3d,0x606209c);
+    iVar1 = x012_unit_path_to(0x3d);
+    *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 2;
+    iVar5 = x012_unit_path_to(0x3d);
+    *(byte *)(iVar5 + 0x5c) = *(byte *)(iVar5 + 0x5c) | 0x40;
+    FUN_06070414((*(volatile u32 *)0x060668EC),0x60620bc);
+    f_06060B50(0x4002,0x6061c04);
+    iVar5 = x002_flag_test(0x280);
+    if (iVar5 == 1) {
+      f_0605E774();
+      iVar5 = x002_flag_test(0x310);
+      if (iVar5 != 0) {
+        f_06060C10(0x2002,0x10000000,0x10000000);
+      }
+      iVar5 = x002_flag_test(0x311);
+      if (iVar5 != 0) {
+        f_06060C10(0x2001,0x10000000,0x10000000);
+      }
+    }
+    else {
+      f_06060B50(0x2000,0x6064cc8);
+      f_06060C10(0x2001,0x10000000,0x10000000);
+      f_06060C10(0x2002,0x10000000,0x10000000);
+    }
+    iVar5 = 0xc;
+    puVar4 = (undefined1 *)0x60b6f19;
+    do {
+      *puVar4 = 0;
+      iVar5 = iVar5 + 1;
+      puVar4 = puVar4 + 2;
+    } while (iVar5 < 0x15);
+  }
+  x002_cutscene_end();
+  return 0;
+}
+
+ORIG(0x0605E878) void f_0605E878(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int a1;
+
+
+  
+  s1st_sound_cmd(0x220);
+  a1 = 0x10;
+  x005_camera_shake(0x20000,0x10);
+  x012_cost_fill(0x14,a1,param_3,param_4);
+  x005_camera_shake(0,0);
+  return;
+}
+
+ORIG(0x0605ECAC) void f_0605ECAC(short param_1,int param_2,int param_3,int param_4)
+{
+  int iVar1;
+  int iVar2;
+  uint uVar3;
+  int a0;
+
+
+  
+  a0 = (int)param_1;
+  iVar1 = x002_get_unit_record((s16)(a0));
+  if ((((iVar1 != 0) && (0 < *(short *)(iVar1 + 0x82))) && (*(char *)(iVar1 + 0x98) == '\x01')) &&
+     ((*(char *)(iVar1 + 0x99) != '\0' &&
+      ((4 < (byte)(*(char *)(iVar1 + 0x7c) - 0xeU) || (6 < (byte)(*(char *)(iVar1 + 0x7e) - 0x17U)))
+      )))) {
+    iVar2 = x012_unit_path_to(a0);
+    uVar3 = s1st_rand16();
+    *(uint *)(iVar2 + 0x34) = (uVar3 & 0x3ff) * 0x100 + 0x8000;
+    x012_path_dirs(a0,0x6061bdc);
+    *(short *)(iVar1 + 0x82) = 0;
+  }
+  return;
+}
+

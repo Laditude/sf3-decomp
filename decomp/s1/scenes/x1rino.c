@@ -680,3 +680,73 @@ ORIG(0x06060AD4) void f_06060AD4(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define FUN_0600ff80 ((s32 (*)())0x0600FF80)
+void f_06060914(undefined4 param_1,uint param_2);
+
+ORIG(0x06060914) void f_06060914(undefined4 param_1,uint param_2)
+{
+  int pipe_sh0;
+  int pipe_sh1;
+  uint uVar1;
+  int iVar2;
+
+
+  int iVar3;
+  
+  FUN_0600ff80(0xf);
+  uVar1 = param_2;
+  if ((int)param_2 < 0) {
+    uVar1 = param_2 + 3;
+  }
+  iVar2 = (int)uVar1 >> 2;
+  pipe_sh0 = iVar2;
+  if (iVar2 < 0) {
+    iVar2 = iVar2 + 0x3f;
+  }
+  iVar2 = (s32)(iVar2) >> 6;
+  iVar3 = pipe_sh0 + iVar2 * -0x40;
+  (*(volatile u32 *)0x060650CC) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651EC)));
+  (*(volatile u32 *)0x060650D0) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F0)));
+  (*(volatile u32 *)0x060650D0) = (*(volatile u32 *)0x060650D0) + iVar3 * 0x40;
+  (*(volatile u32 *)0x060650D4) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F0)));
+  (*(volatile u32 *)0x060650D4) = (*(volatile u32 *)0x060650D4) + iVar3 * 0x40;
+  (*(volatile u32 *)0x060650D8) = (0x40 - iVar3) * 0x20;
+  (*(volatile u32 *)0x060650DC) = 0;
+  (*(volatile u32 *)0x060650E4) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651EC)));
+  (*(volatile u32 *)0x060650E4) = (0x3f - iVar3) * 0x40 + (*(volatile u32 *)0x060650E4);
+  (*(volatile u32 *)0x060650E8) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F0)));
+  (*(volatile u32 *)0x060650EC) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F0)));
+  (*(volatile u32 *)0x060650F4) = 0;
+  iVar2 = (int)(((param_2 & 0x80000000) != 0) + param_2) >> 1;
+  (*(volatile u32 *)0x060650F0) = iVar3 * 0x20;
+  pipe_sh1 = iVar2;
+  if (iVar2 < 0) {
+    iVar2 = iVar2 + 0x3f;
+  }
+  iVar2 = (s32)(iVar2) >> 6;
+  iVar2 = pipe_sh1 + iVar2 * -0x40;
+  (*(volatile u32 *)0x060650FC) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651EC)));
+  (*(volatile u32 *)0x06065100) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F0)));
+  (*(volatile u32 *)0x06065100) = (*(volatile u32 *)0x06065100) + iVar2 * 0x40;
+  (*(volatile u32 *)0x06065104) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F2)));
+  (*(volatile u32 *)0x06065104) = (*(volatile u32 *)0x06065104) + iVar2 * 0x40;
+  (*(volatile u32 *)0x06065108) = (0x40 - iVar2) * 0x20;
+  (*(volatile u32 *)0x0606510C) = 1;
+  (*(volatile u32 *)0x06065114) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651EC)));
+  (*(volatile u32 *)0x06065114) = (0x3f - iVar2) * 0x40 + (*(volatile u32 *)0x06065114);
+  (*(volatile u32 *)0x06065118) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F0)));
+  (*(volatile u32 *)0x0606511C) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F2)));
+  (*(volatile u32 *)0x06065120) = iVar2 * 0x20;
+  (*(volatile u32 *)0x06065124) = 1;
+  (*(volatile u32 *)0x0606512C) = s1st_tex_addr(0x5b);
+  (*(volatile u32 *)0x06065130) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x060651F2)));
+  (*(volatile u32 *)0x06065134) = s1st_tex_addr(0x58);
+  (*(volatile u32 *)0x06065138) = 0x800;
+  (*(volatile u32 *)0x0606513C) = 3;
+  (*(volatile u32 *)0x06065140) = 1;
+  FUN_0600ff80(0);
+  return;
+}
+

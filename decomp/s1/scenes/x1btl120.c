@@ -103,3 +103,90 @@ ORIG(0x0605E67C) undefined4 f_0605E67C(void)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x007_unit_obj_replace ((s32 (*)())0x06054638)
+#undef f_0605E704
+undefined4 f_0605E69C(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+void f_0605E704(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+
+ORIG(0x0605E69C) undefined4 f_0605E69C(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x519);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x98c;
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = 0x98d;
+  }
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+
+ORIG(0x0605E704) void f_0605E704(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int iVar1;
+  dword dVar2;
+  int a1;
+
+
+  
+  x002_cutscene_begin();
+  a1 = 0x80;
+  iVar1 = 1;
+  x012_ai_strategy_magic(0x80,1);
+  x012_occ_clear();
+  x012_cost_fill(0x1e);
+  iVar1 = 0;
+  x012_unit_set_trigger_mask(0x80,0);
+  x012_cost_fill(10);
+  iVar1 = 3;
+  x012_e36(0x80,3);
+  x012_unit_set_ai_mode(0x80);
+  x012_cost_fill(10);
+  (*(volatile u32 *)0x06023B04) = 0x987;
+  iVar1 = a1;
+  x012_e19(0x80,0x80);
+  x012_cost_fill(10);
+  iVar1 = 4;
+  x012_e36(0x80,4);
+  x012_unit_set_ai_mode(0x80);
+  x012_cost_fill(10);
+  iVar1 = a1;
+  x012_e19(0x80,0x80);
+  x012_cost_fill(10);
+  iVar1 = a1;
+  x012_e19(1,0x80);
+  x012_cost_fill(10);
+  iVar1 = 3;
+  x012_e36(0x80,3);
+  x012_unit_set_ai_mode(0x80);
+  x012_cost_fill(10);
+  iVar1 = a1;
+  x012_e19(0x80,0x80);
+  x012_cost_fill(10);
+  iVar1 = 1;
+  x012_unit_has_held_triggers(0x91, 0x1);
+  x012_cost_fill(10);
+  x012_e19(0x91,0x80);
+  x012_cost_fill(10);
+  s1st_sound_cmd(0x214);
+  dVar2 = 0x605fc8c;
+  x012_path_dirs(0x80,0x605fc8c);
+  x012_ai_return_home(0x80);
+  dVar2 = 0x10000000;
+  x012_ai_strategy_item(0x80,0x10000000,0x10000000);
+  x007_unit_obj_replace(0x80);
+  iVar1 = x002_get_unit_record(0x80);
+  *(undefined1 *)(iVar1 + 0x99) = 0;
+  iVar1 = x002_get_unit_record(0x80);
+  *(undefined1 *)(iVar1 + 0x98) = 0;
+  x002_cutscene_end();
+  x002_flag_set(0x519);
+  return;
+}
+
