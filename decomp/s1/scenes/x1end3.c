@@ -1,0 +1,187 @@
+/* X1END3.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
+ * (funcdiff: the grid and captured calls); to be named and read. */
+#include "scene.h"
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605E5B8 ((s32 (*)())0x0605E5B8)
+undefined4 f_0605E088(void);
+void f_0605E0B0(void);
+
+ORIG(0x0605E088) undefined4 f_0605E088(void)
+{
+  f_0605E0B0();
+  f_0605E5B8();
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
+  return 0;
+}
+
+ORIG(0x0605E0B0) void f_0605E0B0(void)
+{
+  undefined2 *puVar1;
+  
+  x002_cutscene_begin();
+  x022_load_char_sprites(0x6060a2c,0x2d0000);
+  x022_load_char_sprites(0x6060a3a,0x278000);
+  s1st_load_wait();
+  x022_cutscene_start(0x6060a40);
+  (*(volatile u32 *)0x06023B04) = 0x9c0;
+  x022_actor_set_pos(0,0x3c00000,0x2a00000);
+  x022_actor_turn_to(0,-0x4000);
+  x022_camera_follow(0x3f,0);
+  puVar1 = (*(s16 *volatile *)0x0603CA80);
+  (*(s16 *volatile *)0x0603CA80)[1] = 0x2000;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar1;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  x022_camera_yaw_to(0xffd30000,0x5a);
+  x022_wait(0x5a);
+  x022_actor_set_anim(1,3);
+  x022_actor_wait_anim(1);
+  x022_say(1,0x80);
+  x022_say(0x15,0x80);
+  x022_actor_turn_toward(0x15,0x14);
+  x022_wait(0x1e);
+  x022_actor_boing(0x14,2);
+  x022_say(0x14,0x80);
+  x022_actor_turn_toward(0x14,0x18);
+  x022_wait(0x1e);
+  x022_actor_boing(0x18,2);
+  x022_actor_set_anim(0x18,2);
+  x022_actor_walk_to(0x18,0x3300000,0x2700000);
+  x022_actor_wait_move(0x18);
+  x022_actor_set_anim(0x18,1);
+  x022_actor_boing(0x16,2);
+  x022_say(0x16,0x80);
+  x022_actor_turn_toward(0x18,0x16);
+  x022_camera_follow(0x16,1);
+  x022_wait(0x1e);
+  x022_actor_turn_toward(0x16,0x17);
+  x022_actor_boing(0x17,2);
+  x022_say(0x17,0x80);
+  x022_say(9,0x80);
+  x022_actor_boing(0x18,2);
+  x022_actor_turn_toward(0x18,9);
+  x022_say(0x18,0x80);
+  x022_camera_follow(0x3f,1);
+  x022_camera_yaw_to(0x2d0000,0x3c);
+  x022_wait(0x3c);
+  x022_actor_set_speed(9,0x80000,0x10000);
+  x022_actor_set_anim(9,2);
+  x022_actor_walk_to(9,0x3c00000,0x2700000);
+  x022_actor_wait_move(9);
+  x022_actor_set_anim(9,1);
+  x022_wait(0x1e);
+  x022_say(9,0x80);
+  x022_actor_turn_toward(0,9);
+  x022_actor_set_anim(0,3);
+  x022_actor_wait_anim(0);
+  x022_say(0,0x80);
+  x022_camera_yaw_to(0xffd30000,0x1e);
+  x022_wait(0x1e);
+  x022_actor_boing(0x14,2);
+  x022_say(0x14,0x80);
+  x022_actor_set_anim(0x14,3);
+  x022_actor_set_anim(0x15,3);
+  x022_actor_wait_anim(0x15);
+  x022_wait(0x1e);
+  x022_actor_set_anim(0,3);
+  x022_actor_set_anim(1,3);
+  x022_actor_wait_anim(1);
+  x022_wait(0x1e);
+  x022_actor_boing(0x3d,2);
+  x022_say(0x3d,0x80);
+  x022_actor_set_anim(0x14,3);
+  x022_actor_set_anim(0x15,3);
+  x022_actor_wait_anim(0x15);
+  x022_wait(0x1e);
+  x022_actor_set_anim(0x3d,3);
+  x022_actor_wait_anim(0x3d);
+  x022_say(0x3d,0x80);
+  x022_actors_face_each_other(0x14,0x15);
+  x022_wait(0x1e);
+  x022_actor_boing(0x3e,2);
+  x022_say(0x3e,0x80);
+  x022_actor_set_anim(0x3d,3);
+  x022_actor_wait_anim(0x3d);
+  x022_say(0x3d,0x80);
+  x022_actors_face_each_other(0x14,0x3e);
+  x022_wait(0x1e);
+  x022_actor_set_anim(0x3d,4);
+  x022_actor_wait_anim(0x3d);
+  x022_say(0x3d,0x80);
+  x022_actor_boing(0x3e,2);
+  x022_actors_face_each_other(0x14,0x3e);
+  x022_wait(0xf);
+  x022_actor_set_anim(0x14,3);
+  x022_actor_wait_anim(0x14);
+  x022_wait(0xf);
+  x022_actor_turn_toward(0x3e,0x3d);
+  x022_say(0x3e,0x80);
+  x022_actor_set_anim(0x14,3);
+  x022_actor_wait_anim(0x14);
+  x022_wait(0xf);
+  x022_actors_face_each_other(0x14,0x3e);
+  x022_actor_set_anim(0,3);
+  x022_actor_set_anim(1,3);
+  x022_actor_wait_anim(1);
+  x022_wait(0xf);
+  x022_actors_face_each_other(0x14,0x15);
+  x022_actor_set_anim(0x14,3);
+  x022_actor_set_anim(0x15,3);
+  x022_actor_wait_anim(0x15);
+  x022_wait(0xf);
+  x022_actor_boing(0x3d,2);
+  x022_wait(0xf);
+  x022_actor_turn_toward(0x3d,10);
+  x022_camera_yaw_to(0x2d0000,0x1e);
+  x022_wait(0x1e);
+  x022_say(0x3d,0x80);
+  x022_actor_turn_toward(10,0x3d);
+  x022_actor_boing(10,2);
+  x022_wait(0xf);
+  x022_actor_turn_toward(10,0x14);
+  x022_actor_boing(10,2);
+  x022_say(10,0x80);
+  x022_camera_yaw_to(0xffd30000,0x1e);
+  x022_wait(0x1e);
+  x022_actor_boing(0x14,2);
+  x022_say(0x14,0x80);
+  x022_actor_boing(0,2);
+  x022_actor_turn_toward(0,0x14);
+  x022_say(0,0x80);
+  x022_actor_turn_toward(0x15,0x14);
+  x022_actor_boing(0x15,2);
+  x022_wait(0xf);
+  x022_actor_turn_to(0x15,-0x8000);
+  x022_say(0x15,0x80);
+  x022_actor_turn_toward(0,0x14);
+  x022_actor_turn_toward(1,0x14);
+  x022_actor_turn_toward(0x3d,0x14);
+  x022_actor_turn_toward(0x14,0);
+  x022_actor_turn_toward(0x15,0);
+  x022_actor_set_anim(0,3);
+  x022_actor_set_anim(1,3);
+  x022_actor_set_anim(0x3d,3);
+  x022_actor_set_anim(0x14,3);
+  x022_actor_set_anim(0x15,3);
+  x022_actor_wait_anim(0x15);
+  x022_wait(0x1e);
+  x022_actor_run_script_tgt(0x18,0x10014,0x6060d24);
+  x022_actor_set_anim(0x15,2);
+  x022_actor_walk_to(0x15,0x900000,0x2b00000);
+  x022_wait(0xf);
+  x022_actor_set_anim(0x3e,2);
+  x022_actor_walk_to(0x3e,0x900000,0x2b00000);
+  x022_wait(0xf);
+  x022_actor_set_anim(0x14,2);
+  x022_actor_walk_to(0x14,0x900000,0x2b00000);
+  x022_wait(0x3c);
+  s1st_sound_cmd(0xf0);
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x002_flag_clear(0x10d);
+  x002_cutscene_end();
+  return;
+}
+

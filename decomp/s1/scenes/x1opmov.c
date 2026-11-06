@@ -1,0 +1,53 @@
+/* X1OPMOV.BIN: the scene's own code: Ghidra's drafts (tools/decomp/ghidra2c.py) that passed tools/decomp/scene_pipe.py's tests
+ * (funcdiff: the grid and captured calls); to be named and read. */
+#include "scene.h"
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_decompress ((s32 (*)())0x06012FF8)
+#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define f_0605E088 ((s32 (*)())0x0605E088)
+undefined4 f_0605E1A4(void);
+
+ORIG(0x0605E1A4) undefined4 f_0605E1A4(void)
+{
+  bool bVar1;
+  int iVar2;
+  
+  do {
+    x002_opening();
+    (*(code *)0x2431250)(0x76,0x25e40000);
+    (*(code *)0x2431250)(0x14b,0x6036800);
+    (*(code *)0x2431250)(0x14d,0x603c900);
+    (*(code *)0x2431250)(0x14e,0x6046000);
+    (*(code *)0x2431250)(0x150,0x6054500);
+    (*(code *)0x2431250)(0x154,0x6080000);
+    (*(code *)0x2431250)(0x158,0x6088000);
+    (*(code *)0x2431250)(0x15b,0x6068000);
+    (*(code *)0x2431250)(0x15c,0x6070000);
+    s1st_decompress(0x605f490,0x60a0000);
+    s1st_dma_copy(0x25c20000,0x60a0000,0x3000);
+    f_0605E088(0x605fc7c,0,0x38,0xc0,0x20,0x25c20000,0);
+    iVar2 = x002_chapter_file_id();
+    (*(code *)0x2431260)(iVar2,0x2e0000);
+    iVar2 = 0;
+    x003_text_graphics_load();
+    s1st_task_add(0x605e154,0x100);
+    (*(volatile u32 *)0x0605FC74) = 10;
+    do {
+      bVar1 = ((*(volatile s16 *)0x060214AC) & 0x800) == 0;
+      if (!bVar1) {
+        *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;
+        (*(volatile u32 *)0x0605FC74) = 9999;
+        return 0;
+      }
+      s1st_wait_frames(((s32)(bVar1)));
+      iVar2 = iVar2 + 1;
+    } while (iVar2 < 900);
+    s1st_fade_to_black(0x73,0x1e);
+    s1st_sound_cmd(0xf0);
+    s1st_sound_pump();
+    s1st_fade_wait();
+  } while( true );
+}
+
