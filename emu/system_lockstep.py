@@ -152,7 +152,7 @@ def one(file, a):
         ca, cb = lockstep.changes(la), lockstep.changes(lb)
         ok = ca == cb
         lag = None if ok else lockstep.timing_lag(la, lb)
-        odd = None if ok or lag is not None else lockstep.speed_only(ta, tb)
+        odd = None if ok or lag is not None else lockstep.speed_only(ta, tb, len(ca), len(cb))
         bad += not ok and lag is None and bool(odd)
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)

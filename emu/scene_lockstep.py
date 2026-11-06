@@ -5,7 +5,7 @@ battles played by the AI (--auto), the records, game state, flags, X005's object
 compared frame by frame.
 
     python -I emu/scene_lockstep.py [FILE...] [--disc S1|S2|PD [--image IMAGE]] [--jobs 3] [--frames 3000]
-                                    [--states load|all] [--freeze-rng] [--visit]
+                                    [--states load|all] [--freeze-rng] [--visit] [--impact]
 
 FILE: X1*.BIN names (default: every file with a built hybrid). One log per file in
 Work/decomp_build/S3/scenes/lockstep/<FILE>.txt, a summary line per file here. The function tests (scene_test.py)
@@ -17,8 +17,24 @@ emu/scene_states.py --disc, sc<N>_load and with --states all the story ones sc<N
 lockstep/.
 --visit: lockstep.py --visit: in field rooms every talk target (people, shopkeepers, priests, examined cells) talked
 to in turn (emu/npc_visit.py), the menus backed out of; logs in lockstep_visit/ (5 Nov 2026).
+
+--impact (5 Nov 2026): only the states a change of the hybrid can affect are played again; the others keep their
+stored result. Each state's result is kept in <logs>/<FILE>.states/<state>.<options>.json with what it was played
+with: the hybrid's hash per function (each function's span, from its start up to the next start, as
+tools/decomp/scenes.py finds them; the bytes before the first function one more), the overflow file <FILE>.ovl's
+hash, the functions the hybrid's run executed (lockstep.py --impact-out: the tracing core's instruction coverage)
+and what decided the hybrid's install (where it differs from the original, the functions kept original for the
+stack, where the state's RAM wasn't the original). A state is played again when it has no stored result, when its key
+changed (the original, the state file, the test tools of verify_cache.py's TOOLS, the core, the image, the options),
+when the overflow file changed, when a function it ran changed (the hybrid's run, and scene_cover.py's per-state
+record of the original's run where the file has one: <build>/cover/<FILE>.json, cover_visit/ with --visit), or when
+the changed functions would change what the install writes elsewhere (64-byte gaps merged into a range that RAM
+doesn't hold as the original) or which functions it leaves original. Everything else being equal, a run that never
+executes a byte that changed is the same run, so the result stands. The log and the summary line are written as
+without --impact, a reused state's line ending in "(reused)" (verify_cache.py leaves that out when it compares
+logs); a line "  impact FILE: ..." here says how many states were played and why.
 """
-import os, re, sys, glob, argparse, subprocess, concurrent.futures
+import os, re, sys, glob, json, time, bisect, hashlib, argparse, importlib, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'text'))
@@ -30,6 +46,10 @@ STATES = os.path.join(WORK, 'runs', 'scenes')
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 CUE = None                                           # S3's disc (x5lib.DISCS), or the unified image with --disc
 WATCH = '060FA000-060FC43F,06023B04-06023B05'        # X005's 80 objects (0x74 bytes), the current message id
+LOCKSTEP = os.path.join(HERE, 'lockstep.py')
+BASE = 0x0605E000
+REUSED = '  (reused)'                                # after a reused state's line (--impact)
+NOTES = {}                                           # --impact: file -> the line saying what was played
 
 
 def states_of(file, rows, which):
@@ -40,23 +60,180 @@ def states_of(file, rows, which):
     return out
 
 
+def options(a):
+    """lockstep.py's options after the states"""
+    return (['--frames', str(a.frames), '--auto', '--watch', WATCH] + (['--freeze-rng'] if a.freeze_rng else [])
+            + (['--visit'] if a.visit else []))
+
+
 def run(file, rows, a):
     sts = states_of(file, rows, a.states)
     if not sts: return file, 'no state (no scene row loads this file)'
+    if a.impact and os.path.exists(os.path.join(BUILD, file)): return run_impact(file, sts, a)
     cue = CUE or os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
-    cmd = [sys.executable, '-I', os.path.join(HERE, 'lockstep.py'), cue, os.path.join(ORIGINALS, file),
-           os.path.join(BUILD, file), '0605E000', *sts, '--frames', str(a.frames), '--auto', '--watch', WATCH]
-    if a.freeze_rng: cmd.append('--freeze-rng')
-    if a.visit: cmd.append('--visit')
+    cmd = [sys.executable, '-I', LOCKSTEP, cue, os.path.join(ORIGINALS, file),
+           os.path.join(BUILD, file), '0605E000', *sts, *options(a)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     out = r.stdout + r.stderr
     logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
     os.makedirs(logs, exist_ok=True)
     open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write(out)
+    return file, result_line(out)
+
+
+def result_line(out):
     last = [l for l in out.splitlines() if re.match(r'\d+ states, \d+ with different logic', l)]
     worst = [l.split(':')[0] for l in out.splitlines() if 'DIFFERS' in l]
-    return file, (last[-1] if last else 'FAILED: ' + (out.strip().splitlines() or ['?'])[-1]) + (
+    return (last[-1] if last else 'FAILED: ' + (out.strip().splitlines() or ['?'])[-1]) + (
         f' ({", ".join(worst)})' if worst else '')
+
+
+# --- --impact ---
+
+def lockstep_module():
+    """the lockstep script's module (its install helpers)"""
+    return importlib.import_module(os.path.splitext(os.path.basename(LOCKSTEP))[0])
+
+
+def function_starts(file, orig, disc):
+    """the file's function starts (module offsets) as tools/decomp/scenes.py finds them: its analysis cache when it
+    is of this original, else found again"""
+    d = os.path.join(HERE, '..', 'tools', 'decomp')
+    if d not in sys.path: sys.path.insert(0, d)
+    import scenes
+    p = os.path.join(scenes.folders(disc)[1], file + '.json')
+    try:
+        js = json.load(open(p))
+        if js.get('hash') == hashlib.md5(orig).hexdigest()[:16] and js.get('version') == scenes.VERSION:
+            return sorted(int(e, 16) - BASE for e in js['funcs'])
+    except (OSError, ValueError):
+        pass
+    return sorted(e - BASE for e in scenes.find_functions(orig).funcs)
+
+
+def segments(starts, n):
+    """[start, ...] of the spans the hybrid is hashed by: the bytes before the first function, then each function from
+    its start up to the next"""
+    return sorted({0} | {s for s in starts if 0 < s < n})
+
+
+def seg_hashes(data, segs):
+    ends = segs[1:] + [len(data)]
+    return {f'{BASE + lo:08X}': hashlib.sha1(data[lo:hi]).hexdigest()[:16] for lo, hi in zip(segs, ends)}
+
+
+def seg_of(segs, offsets_runs):
+    """the spans ([start, end) runs of module offsets) touch, as their hex names"""
+    out = set()
+    for lo, hi in offsets_runs:
+        i = max(bisect.bisect_right(segs, lo) - 1, 0)
+        while i < len(segs) and segs[i] < hi:
+            out.add(f'{BASE + segs[i]:08X}'); i += 1
+    return out
+
+
+def reusable(rec, key, ovl, hashes, segs, new, orig, ranges, lk, also=()):
+    """(True, '') when a state's stored result REC still holds for the hybrid NEW (its spans' HASHES, its overflow
+    file's hash OVL, its install ranges RANGES); else (False, why). also: more spans the state runs (scene_cover.py's
+    record of the original). lk: the lockstep module (install_parts)."""
+    if rec is None: return False, 'no result'
+    if rec.get('key') != key: return False, 'new key'
+    if rec.get('covered') is None: return False, 'no coverage'
+    if rec.get('ovl') != ovl: return False, 'overflow changed'
+    if len(new) != len(orig): return False, 'size'
+    old = rec.get('segs', {})
+    changed = {s for s in set(hashes) | set(old) if hashes.get(s) != old.get(s)}
+    hit = changed & (set(rec['covered']) | set(also))
+    if hit: return False, 'ran ' + ' '.join(sorted(hit)[:4]) + (' ...' if len(hit) > 4 else '')
+    if not changed: return True, ''
+    n = len(orig)
+    dirty = bytearray(n)
+    for lo, hi in rec['dirty']: dirty[lo:hi] = b'\1' * (hi - lo)
+    def written(rs):
+        w = bytearray(n)
+        parts, left = lk.install_parts(rs, rec['keep'])
+        for lo, hi in parts:
+            if 1 not in dirty[lo:hi]: w[lo:hi] = b'\1' * (hi - lo)
+        return w, sorted(set(left))
+    w_old, _ = written(rec['ranges'])
+    w_new, left = written(ranges)
+    if left != rec['left']: return False, 'left original: ' + ' '.join(f'{BASE + x:08X}' for x in left)
+    ends = segs[1:] + [n]
+    for lo, hi in zip(segs, ends):                 # outside the changed spans: the same bytes in RAM after install
+        if f'{BASE + lo:08X}' in changed or w_old[lo:hi] == w_new[lo:hi]: continue
+        if any(w_old[x] != w_new[x] and (dirty[x] or new[x] != orig[x]) for x in range(lo, hi)):
+            return False, f'install differs at {BASE + lo:08X}'
+    return True, ''
+
+
+def run_impact(file, sts, a):
+    logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
+    rdir = os.path.join(logs, file + '.states')
+    os.makedirs(rdir, exist_ok=True)
+    import verify_cache as vc
+    lk = lockstep_module()
+    cue = CUE or os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
+    opts = options(a)
+    tag = hashlib.sha1(' '.join(opts).encode()).hexdigest()[:8]
+    orig_p, hyb_p = os.path.join(ORIGINALS, file), os.path.join(BUILD, file)
+    orig, new = open(orig_p, 'rb').read(), open(hyb_p, 'rb').read()
+    ovl = vc.sha(hyb_p + '.ovl')
+    segs = segments(function_starts(file, orig, a.disc.upper()), len(orig))
+    hashes = seg_hashes(new, segs)
+    ranges = lk.diff_ranges(new, orig)
+    common = '\n'.join(['impact 1', '0605E000', *opts] + [vc.sha(p) for p in vc.TOOLS['lockstep']] + [vc.stamp(vc.CORE)]
+                       + [vc.stamp(p) for p in vc.image_files(cue)] + [vc.sha(orig_p)])
+    cp = os.path.join(BUILD, 'cover_visit' if a.visit else 'cover', file + '.json')
+    try: per = json.load(open(cp)).get('per_state', {})
+    except (OSError, ValueError): per = {}
+    recs, keys, todo, why = {}, {}, [], {}
+    for st in sts:
+        name = os.path.basename(st)
+        keys[name] = hashlib.sha1((common + '\n' + vc.sha(st)).encode()).hexdigest()
+        p = os.path.join(rdir, f'{name}.{tag}.json')
+        try: rec = json.load(open(p))
+        except (OSError, ValueError): rec = None
+        also = seg_of(segs, [(int(x, 16) - BASE, int(x, 16) - BASE + 1) for x in per.get(name, [])])
+        ok, w = reusable(rec, keys[name], ovl, hashes, segs, new, orig, ranges, lk, also)
+        if ok: recs[name] = rec
+        else: todo.append(st); why[name] = w
+    out = ''
+    if todo:
+        part = os.path.join(rdir, f'run.{tag}.json')
+        if os.path.exists(part): os.remove(part)
+        cmd = [sys.executable, '-I', LOCKSTEP, cue, orig_p, hyb_p, '0605E000', *todo, *opts, '--impact-out', part]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        out = r.stdout + r.stderr
+        try: got = json.load(open(part))
+        except (OSError, ValueError): got = {}
+        if os.path.exists(part): os.remove(part)
+        same = open(hyb_p, 'rb').read() == new and vc.sha(hyb_p + '.ovl') == ovl     # not rebuilt meanwhile
+        for name, res in got.items():              # every state it finished, kept even if a later one failed
+            if not same: recs[name] = dict(res, played=True); continue
+            rec = dict(key=keys[name], ovl=ovl, hybrid=hashlib.sha1(new).hexdigest(), segs=hashes,
+                       covered=None if res['ran'] is None else sorted(seg_of(segs, res['ran'])),
+                       **{k: res[k] for k in ('ranges', 'keep', 'dirty', 'left', 'lines', 'bad', 'secs')},
+                       when=time.strftime('%Y-%m-%d %H:%M'))
+            json.dump(rec, open(os.path.join(rdir, f'{name}.{tag}.json'), 'w'))
+            recs[name] = dict(rec, played=True)
+    names = [os.path.basename(st) for st in sts]
+    def block(n):
+        ls = list(recs[n]['lines'])
+        if not recs[n].get('played'): ls[0] += REUSED
+        return ls
+    if all(n in recs for n in names) and (not todo or re.search(r'^\d+ states, \d+ with different logic', out, re.M)):
+        bad = sum(recs[n]['bad'] for n in names)
+        log = '\n'.join([l for n in names for l in block(n)] + [f'{len(names)} states, {bad} with different logic']) + '\n'
+    else:                                           # the run failed: as without --impact, its output (after the
+        log = ''.join(l + '\n' for n in names if n in recs and not recs[n].get('played') for l in block(n)) + out
+    open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write(log)
+    saved = sum(recs[n].get('secs', 0) for n in names if n in recs and not recs[n].get('played'))
+    reasons = {}
+    for st in todo: reasons.setdefault(why[os.path.basename(st)], []).append(os.path.basename(st))
+    NOTES[file] = (f'  impact {file}: {len(todo)} of {len(sts)} states played'
+                   + (f', {len(sts) - len(todo)} reused (about {saved:.0f} s)' if len(todo) < len(sts) else '')
+                   + ''.join(f'; {w}: {" ".join(ns)}' for w, ns in reasons.items()))
+    return file, result_line(log)
 
 
 def main():
@@ -70,6 +247,8 @@ def main():
     ap.add_argument('--image', help='--disc: the unified image (IMAGE.cue; default Work/images/unified131)')
     ap.add_argument('--visit', action='store_true', help='lockstep.py --visit: every talk target of a field room '
                     'talked to in turn (emu/npc_visit.py); logs in lockstep_visit/')
+    ap.add_argument('--impact', action='store_true', help="only the states a change can affect played again, the "
+                    "others' stored results reused (<logs>/<FILE>.states/)")
     a = ap.parse_args()
     global BUILD, STATES, ORIGINALS, CUE
     if a.disc.upper() != 'S3':
@@ -83,6 +262,7 @@ def main():
         for file, line in ex.map(lambda f: run(f, rows, a), files):
             bad += not re.match(r'\d+ states, 0 with', line) and not line.startswith('no state')
             print(f'{file:14s} {line}', flush=True)
+            if file in NOTES: print(NOTES[file], flush=True)
     print(f'{len(files)} files, {bad} with different logic or failures')
     sys.exit(1 if bad else 0)
 

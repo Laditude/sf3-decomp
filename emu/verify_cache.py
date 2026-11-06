@@ -8,7 +8,9 @@ change).
 
 test       emu/scene_test.py, e.g. `test -- --own -- --quick --steps 500000` (after the first -- as scene_test takes
            them, its own -- and funcdiff's arguments included)
-lockstep   emu/scene_lockstep.py, e.g. `lockstep -- --freeze-rng`
+lockstep   emu/scene_lockstep.py, e.g. `lockstep -- --freeze-rng`; with `-- --impact` a file tested again plays only
+           the states its change can affect (scene_lockstep.py --impact); a reused state's "(reused)" is left out
+           when logs are compared
 --full     test every file again (refreshes the cache; before a disc's commit, so the cache never stands alone)
 Per file: 'cached' (inputs as at its last test), 'same' (tested again: the same log), 'CHANGED' (old and new result
 lines; both logs kept), 'new' (no earlier result). Cache: <build>/verify_cache/<kind>.json, logs in
@@ -72,7 +74,8 @@ def setup(disc):
 
 
 def norm(t):
-    return '\n'.join(l.rstrip() for l in (t or '').strip().splitlines())
+    """a log as compared and kept: trailing blanks and scene_lockstep --impact's "(reused)" marks left out"""
+    return '\n'.join(re.sub(r'  \(reused\)$', '', l.rstrip()) for l in (t or '').strip().splitlines())
 
 
 def main():
