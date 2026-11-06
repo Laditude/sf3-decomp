@@ -78,6 +78,23 @@ def norm(t):
     return '\n'.join(re.sub(r'  \(reused\)$', '', l.rstrip()) for l in (t or '').strip().splitlines())
 
 
+EQUAL = re.compile(r'^(\S+\.state): .*?equal on (\d+)/(\d+) frames', re.M)
+
+
+def drift(prev, log):
+    """the states a lockstep log went from nearly identical (99% of frames equal) to far apart (under 90%) since its
+    last result, reported, not counted (6 Nov 2026: a planted left-out flag_set and a wait one frame short took
+    X1BTL304's sc7_s0203 from 2,997 to about 1,300 of 3,000 and passed as speed; a merge took X1BTL313's
+    sc16_complete from 2,998 to 1,617): 'STATE: equal frames A -> B of N'"""
+    old = {m.group(1): (int(m.group(2)), int(m.group(3))) for m in EQUAL.finditer(prev or '')}
+    out = []
+    for m in EQUAL.finditer(log or ''):
+        st, n, tot = m.group(1), int(m.group(2)), int(m.group(3))
+        if st in old and old[st][1] == tot and old[st][0] >= 0.99 * tot and n < 0.9 * tot:
+            out.append(f'{st}: equal frames {old[st][0]} -> {n} of {tot} (was nearly identical)')
+    return out
+
+
 def main():
     argv = sys.argv[1:]
     tool = argv[argv.index('--') + 1:] if '--' in argv else []
@@ -154,6 +171,10 @@ def main():
         changed += tag == 'CHANGED'
         if tag != 'cached' or not ok:
             print(f'{f:14s} {tag:8s} {res}' + (f'\n{"":24s}was: {old["line"]}' if tag == 'CHANGED' and old else ''))
+        if tag == 'CHANGED' and a.kind == 'lockstep':
+            for note in drift(open(os.path.join(cdir, f + '.prev.txt'), encoding='utf-8').read()
+                              if os.path.exists(os.path.join(cdir, f + '.prev.txt')) else '', log):
+                print(f'{"":24s}DRIFT {note}')
     json.dump(cache, open(cpath, 'w'), indent=0, sort_keys=True)
     print(f'{len(files)} files: {len(todo)} tested, {changed} changed from their last result; '
           f'{bad} with differences or failures (cached ones included)')

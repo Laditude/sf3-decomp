@@ -204,6 +204,17 @@ def _():
         a + '\n1 states, 0 with different logic\n')
 
 
+@case('verify_cache: a state gone from nearly identical to far apart is reported as drift (X1BTL313 sc16_complete)')
+def _():
+    import verify_cache
+    was = ('sc16_complete_load.state: logic the same values apart from speed (...; equal on 2998/3000 frames); all RAM\n'
+           'sc16_load.state: logic identical (12 states in order; equal on 3000/3000 frames); all RAM identical\n')
+    now = ('sc16_complete_load.state: logic DIFFERS (...; equal on 1617/3000 frames); all RAM drifts\n'
+           'sc16_load.state: logic identical (12 states in order; equal on 2990/3000 frames); all RAM identical\n')
+    d = verify_cache.drift(was, now)
+    assert len(d) == 1 and d[0].startswith('sc16_complete_load.state: equal frames 2998 -> 1617'), d
+
+
 @case('lockstep: an event flag one run keeps set and the other never sets is a difference; pulses and a run ahead are not')
 def _():
     import lockstep as L
