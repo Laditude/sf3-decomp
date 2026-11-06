@@ -7061,7 +7061,9 @@ LIB(X1MY_BAR, 0x06061240) int s1_my_bar_06061240(gh_undefined4 param_1,gh_uint *
           } while (iVar1 < 8);
         }
         if (piVar7[1] == -1) {
-          ((s32 (*)())((u32)&s1s_my_bar_0606182C))((*(gh_undefined4 *)((u8 *)pipe_frame + 0x2C8)),piVar7,((char *)((u8 *)pipe_frame + 0x84)));
+          /* r7 = 0 (the branch's delay slot) and 0x10000 pushed as a fifth argument, which 0x0606182C reads (6 Nov 2026,
+             S1 fixer 02: without them the callee wrote a frame address into 0x060CA0BC) */
+          ((s32 (*)())((u32)&s1s_my_bar_0606182C))((*(gh_undefined4 *)((u8 *)pipe_frame + 0x2C8)),piVar7,((char *)((u8 *)pipe_frame + 0x84)),0,0x10000);
         }
         else {
           ((s32 (*)())((u32)&s1s_my_bar_06061914))(piVar7,((char *)((u8 *)pipe_frame + 0x84)),0x10000,0);
