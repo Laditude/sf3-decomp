@@ -28,11 +28,10 @@ ORIG(0x0605E4D0) undefined4 f_0605E4D0(void)
   if (iVar1 != 1) {
     x007_map_reset();
     dVar3 = 0x2d0000;
-    x012_range_from_cost(0x6061584,0x2d0000);
-    dVar2 = 0x60614c4;
-    x012_battle_deploy();
+    x022_load_char_sprites(0x6061584,0x2d0000);
+    x022_cutscene_start(0x060614C4);
     (*(volatile u32 *)0x06023B04) = 0x985;
-    iVar1 = x012_occ_build(dVar2,dVar3);
+    iVar1 = x022_camera_obj();
     *(undefined1 *)(iVar1 + 0x5d) = 0;
     dVar3 = 0x2400000;
     dVar2 = 0xff600000;

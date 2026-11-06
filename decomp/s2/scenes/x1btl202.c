@@ -127,7 +127,7 @@ ORIG(0x0605E37C) undefined4 f_0605E37C(void)
 
 ORIG(0x0605E3C4) void f_0605E3C4(void)
 {
-  u32 pipe_frame[13];   /* the stack locals at Ghidra's offsets */
+  u32 pipe_frame[3];   /* the stack locals: three halfwords */
   undefined2 *puVar1;
   int iVar2;
   int iVar3;
@@ -144,9 +144,12 @@ ORIG(0x0605E3C4) void f_0605E3C4(void)
   
   a4 = 0x150001;
   a5 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)((*(undefined2 *)((u8 *)pipe_frame + 0x6))));
-  x007_map_reset();
-  x012_range_from_cost((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
-  x012_battle_deploy();
+  (*(undefined2 *)((u8 *)pipe_frame + 0x0)) = 0x15;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 0xffff;
+  x007_map_reset(0);
+  x022_load_char_sprites((int)&(*(u8 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
+  x022_cutscene_start(0x06062C14);
   x012_ai_return_home_ex(0x4e00000,-1,0x2b00000,0,a4,a5);
   a1 = (*(s16 *volatile *)0x0603CA80);
   dVar5 = 0x603ca20;
