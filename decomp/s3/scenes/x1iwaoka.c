@@ -438,8 +438,11 @@ ORIG(0x0605EF3C) void f_0605EF3C(void)
   (*(volatile u32 *)0x060627D8) = (*(volatile u32 *)0x060627D8) + 1;
   if (2 < (*(volatile s32 *)0x060627D8)) {
     (*(volatile u32 *)0x060627D8) = 0;
-    cVar2 = (*(volatile u8 *)0x060627DC) + '\x01';
-    if (((*(volatile u8 *)0x060627DC) != -1) && ((*(volatile u8 *)0x060627DC) = cVar2, '\x03' < cVar2)) {
+    /* the counter is a signed byte, -1 once the sound has played (mov.b sign-extends; 8 Nov 2026: read as u8 it never
+       equalled -1, so the stop and its task came back every 30 frames: 95 sound commands for the original's 1, found
+       by lockstep's sound watch) */
+    cVar2 = (*(volatile s8 *)0x060627DC) + '\x01';
+    if (((*(volatile s8 *)0x060627DC) != -1) && ((*(volatile u8 *)0x060627DC) = cVar2, '\x03' < cVar2)) {
       s1st_sound_cmd(0);
       s1st_task_add(0x605f1fc,0x100);
       (*(volatile u8 *)0x060627DC) = -1;

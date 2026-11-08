@@ -2263,7 +2263,7 @@ def process(file, a):
             t = time.time()
             csrc = os.path.join(out, 'src', f[:-4] + '.c')
             texts = []                                 # a function's own test options (scene_test.directives)
-            for opts, xs in scene_test.groups([f'0x{e:08X}' for e in called], read(csrc) or ''):
+            for opts, xs in scene_test.groups([f'0x{e:08X}' for e in called], read(csrc) or '', f):
                 code, part = run([scene_test.FAST_PY, '-I', os.path.join(EMU, 'funcdiff.py'), scene_test.state_of(f, rows, 'end'),
                                   os.path.join(ORIGS, f), os.path.join(out, f), '0605E000', '--c', csrc,
                                   '--only', ','.join(x[2:] for x in xs), '--captures', cd, '--quick', '--args', '0,0,0,0',
