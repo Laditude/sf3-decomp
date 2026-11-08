@@ -475,7 +475,7 @@ ORIG(0x0605E4C8) void f_0605E4C8(void)
   int iVar7;
   int iVar8;
   
-  if ((*(volatile u8 *)0x060647F8) != -1) {
+  if ((*(volatile s8 *)0x060647F8) != -1) {
     i = 0;
     piVar6 = (int *)0x6063f30;
     do {
@@ -560,7 +560,7 @@ ORIG(0x0605E4C8) void f_0605E4C8(void)
       (*(volatile u16 *)0x06062E0E) = (u16)quad[7];
       (*(volatile u16 *)0x06062DFA) = *(u16 *)((int)p + 0x1a);
       s1st_05544(0x6062df4,ret + 0x800000);
-      if ((*(volatile u8 *)0x060647F8) == -1) {
+      if ((*(volatile s8 *)0x060647F8) == -1) {
         (*(volatile u8 *)0x060647F8) = -2;
       }
       if ((int)(*(volatile u32 *)0x06064800) * -0x10000 < p[1]) {
@@ -570,17 +570,17 @@ ORIG(0x0605E4C8) void f_0605E4C8(void)
       if (-1 < *q) {
         *q = *q + -1;
       }
-      if (((*(volatile u8 *)0x060647F8) == -2) && (*q == -1)) {
+      if (((*(volatile s8 *)0x060647F8) == -2) && (*q == -1)) {
         (*(volatile u8 *)0x060647F8) = -1;
       }
     }
     j = j + 0x1c;
     i = i + 1;
   } while (i < 0x50);
-  if ((*(volatile u8 *)0x060647F8) == -1) {
+  if ((*(volatile s8 *)0x060647F8) == -1) {
     s1st_task_remove(0x605e4c8);
   }
-  if ((*(volatile u8 *)0x060647F8) == -2) {
+  if ((*(volatile s8 *)0x060647F8) == -2) {
     (*(volatile u8 *)0x060647F8) = -1;
   }
   return;
