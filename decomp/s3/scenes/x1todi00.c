@@ -114,7 +114,7 @@ LAB_06060262:
         goto LAB_06060262;
       }
     }
-    if ((*(volatile u16 *)0x0606235E) != -1) {
+    if ((*(volatile s16 *)0x0606235E) != -1) {
       *(short *)((int)(*(u16 *volatile *)0x06063810) + (*(volatile u16 *)0x0606235C) * 2 + 0x26) = (*(volatile u16 *)0x0606235E);
     }
     if (((*(volatile u16 *)0x060214BA) & 0x800) != 0) {
