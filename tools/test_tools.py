@@ -251,6 +251,12 @@ def _():
     assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, late) is None
     blip = [b'x'] * 30 + [b'y'] + [b'x'] * 969                       # a scattered frame: the calls still count
     assert L.calls_differ(far(1, 0xF0, 3), far(1, 0xF1, 3), False, same, blip)
+    # timing: a call two frames off pairs; one past the cut-off at the end is left over (safe-flag lockstep, 6 Nov)
+    at = lambda *fv: [(f, 0x060128E8, v) for f, v in fv]
+    assert L.calls_differ(at((100, 1), (102, 2)), at((101, 2), (103, 1)), True, same, same) is None
+    assert L.calls_differ(at((100, 1), (2900, 0xF0)), at((101, 1)), True, same, same) is None
+    assert L.calls_differ(at((100, 1), (500, 0xF0)), at((101, 1)), True, same, same)     # mid-run: still counts
+    assert L.calls_differ(at((100, 0x201)), at((99, 0)), True, same, same)              # another value: counts
 
 
 @case('funcdiff: a list option given twice is joined, not replaced (a directive plus scene_test options)')
