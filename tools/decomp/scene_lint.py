@@ -140,7 +140,12 @@ class Lint:
             if j is None: continue
             expr = text[mo.end():j - 1].strip()
             before, after = text[:mo.start()].rstrip(), text[j:].lstrip()
-            if not (re.search(REL + r'$', before) or re.match(REL, after) or re.match(r'>>(?!=)', after)): continue
+            # an unsigned byte or halfword compared equal to a negative constant never is: the original's mov.b /
+            # mov.w sign-extends before cmp/eq #-1 (8 Nov 2026: S3 X1IWAOKA's "played" marker 0xFF read as u8 never
+            # equalled -1, and a stop sound repeated 95 times; X1REMOTE, X1DAIDAI, X1TODI00 the same)
+            neg = mo.group(1) == 'u' and mo.group(2) != '32' and (re.match(r'(==|!=)\s*-\d', after)
+                                                                   or re.search(r'-\d+\s*(==|!=)$', before))
+            if not (neg or re.search(REL + r'$', before) or re.match(REL, after) or re.match(r'>>(?!=)', after)): continue
             recast = re.search(r'\(\s*(signed |unsigned )?(char|short|[us]8|[us]16|uchar|ushort|byte|word)\s*\)\s*\(?\s*$',
                                before)                 # (short)(*(volatile u16 *)g) < x: the cast decides
             if recast and mo.group(2) != '32': continue
@@ -151,7 +156,7 @@ class Lint:
                 g = self.syms[m2.group(1)][file] + (int(m2.group(2), 0) if m2.group(2) else 0)
             else: continue
             size = int(mo.group(2)) // 8
-            want = code_sign(fl, g, size)
+            want = 's' if neg else code_sign(fl, g, size)
             out.append((mo.start(), mo.end(), mo.group(1), size, g, want))
         return out
 

@@ -84,15 +84,82 @@ DIRECTIVE_OPTS = {'--nargs', '--nargs-default', '--load', '--set', '--args', '--
                   '--steps', '--stub-captured', '--set-captured', '--load-captured'}
 
 
-def directives(text):
+_SLOTS = {}
+
+
+def export_slots():
+    """({slot: (name, registers)} for X022, the same for X012, {name: address} of scene.h's engine names): the two
+    modules at 0x06070000 by their slot tables (Work/S3/X0xx.BIN) and their C's parameters (decomp/s3/x0xx.c)"""
+    if _SLOTS: return _SLOTS['x22'], _SLOTS['x12'], _SLOTS['names']
+    import struct
+    root = os.path.join(HERE, '..')
+    def table(mod, cfile):
+        d = open(os.path.join(WORK, 'S3', mod + '.BIN'), 'rb').read(); base = 0x06070000
+        src = open(os.path.join(root, 'decomp', 's3', cfile), encoding='utf-8').read()
+        sig = {}
+        for m in re.finditer(r'^ORIG\(0x([0-9A-Fa-f]{8})\)\s+([^;{]*?)\b(\w+)\s*\(([^)]*)\)', src, re.M):
+            ps = m.group(4).strip()
+            sig[int(m.group(1), 16)] = (m.group(3), 0 if ps in ('', 'void') else ps.count(',') + 1)
+        out = {}
+        for i in range(96):
+            pc = base + 12 * i; w = struct.unpack('>H', d[pc - base:pc - base + 2])[0]
+            if w >> 8 != 0xD0: continue
+            tgt = struct.unpack('>I', d[((pc + 4) & ~3) + (w & 0xFF) * 4 - base:][:4])[0]
+            if tgt in sig: out[pc] = sig[tgt]
+        return out
+    h = open(os.path.join(root, 'decomp', 's3', 'scenes', 'scene.h'), encoding='utf-8').read()
+    names = {m.group(1): int(m.group(2), 16)
+             for m in re.finditer(r'#define\s+(\w+)\s+\(\(s32 \(\*\)\(\)\)0x([0-9A-Fa-f]{8})\)', h)}
+    _SLOTS.update(x22=table('X022', 'x022.c'), x12=table('X012', 'x012.c'), names=names)
+    return _SLOTS['x22'], _SLOTS['x12'], names
+
+
+BEGIN, END, WAIT = 0x0602A330, 0x0602A33C, 0x06070000
+POINTERS = {0x06070150: 0x060E0000, 0x06070294: 0x060E0000}     # actor_get / unit_path_to, camera_obj: a scratch record
+WAITS_1ST = {0x060111C0: 1, 0x060120D8: 0, 0x060124F4: 0, 0x0601276C: 0, 0x06014090: 0}   # wait_frames, load_wait,
+                                                    # file_load_wait, jingle_wait, fade_wait: answered, by these registers
+
+
+def auto_directive(file, body):
+    """funcdiff options for a function that waits or starts a cutscene and has no directive of its own (8 Nov 2026:
+    such functions ran both versions to the grid's step limit, comparing only their start, and the fixers wrote
+    these stubs by hand in nearly every cutscene packet; S2 fixer 21's ten passed with nothing else): every engine
+    slot at 0x06070000 it calls answered (0, or a scratch record for the pointer ones) and compared by the export's
+    real registers: X022's in a cutscene (it calls cutscene_begin) or a field/town file, X012's in battle code;
+    cutscene begin/end answered; captured calls the same (--stub-captured). None when it doesn't apply"""
+    x22, x12, names = export_slots()
+    called = set()
+    for nm, a in names.items():
+        if 0x06070000 <= a < 0x06070480 or a in (BEGIN, END) or a in WAITS_1ST:
+            if re.search(r'\b' + re.escape(nm) + r'\b', body): called.add(a)
+    for m in re.finditer(r'0x(060704[0-7][0-9A-Fa-f]|0607[0-3][0-9A-Fa-f]{3}|0602A33[0C]|060111C0|060120D8|060124F4|'
+                         r'0601276C|06014090)\b', body, re.I):
+        called.add(int(m.group(1), 16))
+    if not (WAIT in called or BEGIN in called or called & set(WAITS_1ST)): return None
+    # X022's registers throughout: code that waits is cutscene code, where X022 is loaded (a battle file's helpers
+    # called from a cutscene too: X012's cost_fill, 6 registers, at slot 0 compared leftovers, S3 X1BTL91 0x06060A70)
+    tab = x22
+    stubs, nargs = [], []
+    for a in sorted(called):
+        if a in (BEGIN, END) or a in WAITS_1ST:
+            stubs.append(f'{a:08X}=0'); nargs.append(f'{a:08X}={WAITS_1ST.get(a, 0)}'); continue
+        if a not in tab: continue
+        stubs.append(f'{a:08X}={POINTERS.get(a, 0):#x}' if a in POINTERS else f'{a:08X}=0')
+        nargs.append(f'{a:08X}={min(4, tab[a][1])}')
+    return ['--stub', ','.join(stubs), '--nargs', ','.join(nargs), '--stub-captured'] if stubs else None
+
+
+def directives(text, file=None):
     """{'0xADDR' (as ORIG writes it): [funcdiff options]} from each ORIG function's first /* funcdiff: ... */
-    comment; options outside DIRECTIVE_OPTS are refused (ValueError)"""
-    out, cur = {}, None
+    comment; options outside DIRECTIVE_OPTS are refused (ValueError). With file, a function without one that waits
+    or starts a cutscene gets auto_directive's options"""
+    out, cur, bodies = {}, None, {}
     for ln in text.splitlines():
         m = re.match(r'(?:ORIG|LIB\(\s*\w+\s*,)\s*\(?(0x[0-9A-Fa-f]+)\)', ln.strip())
-        if m: cur = m.group(1); continue
+        if m: cur = m.group(1); bodies[cur] = []; continue
         if cur is None: continue
         if ln.rstrip() == '}': cur = None; continue
+        bodies[cur].append(ln)
         m = re.search(r'/\*\s*funcdiff:\s*(.*?)\s*\*/', ln)
         if m and cur not in out:
             args = [x.replace('WORK/', WORK.replace('\\', '/') + '/') for x in shlex.split(m.group(1))]  # split first:
@@ -101,12 +168,21 @@ def directives(text):
                 if x.startswith('--') and x.split('=')[0] not in DIRECTIVE_OPTS:
                     raise ValueError(f'{cur}: funcdiff option {x} not allowed in a directive')
             out[cur] = args
+    if file and AUTO[0]:
+        for a, lines in bodies.items():
+            if a not in out:
+                opts = auto_directive(file, '\n'.join(lines))
+                if opts: out[a] = opts
     return out
 
 
-def groups(addrs, text):
-    """[(options, [addrs])]: the functions without a directive together first, then each set of options"""
-    d = directives(text)
+AUTO = [True]                                       # --no-auto-directive: auto_directive off
+
+
+def groups(addrs, text, file=None):
+    """[(options, [addrs])]: the functions without a directive together first, then each set of options (with
+    file: auto_directive's for those that wait or start a cutscene)"""
+    d = directives(text, file)
     g = {}
     for x in addrs: g.setdefault(tuple(d.get(x, ())), []).append(x)
     return sorted(g.items(), key=lambda kv: (len(kv[0]) > 0, kv[0]))
@@ -241,7 +317,7 @@ def run(file, rows, a, extra):
     host = '' if DISC == 'S3' or rows.get(n) == file else f' (host sc{n}, {rows.get(n)})'
     outs, worst = [], None
     try:
-        parts = groups(addrs, text)
+        parts = groups(addrs, text, file)
     except ValueError as e:
         return file, f'FAILED: {e}', ''
     for st in states:
@@ -279,7 +355,7 @@ def run(file, rows, a, extra):
                 outs.append(f'### real calls: {os.path.relpath(cd0, CAPTURE)}: states gone, not captured again\n')
                 continue
             texts = []
-            for opts, xs in groups(called, text):
+            for opts, xs in groups(called, text, file):
                 r = subprocess.run([FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), base, os.path.join(ORIGINALS, file),
                                     os.path.join(BUILD, file), '0605E000', '--c', src, '--only', ','.join(x[2:] for x in xs),
                                     '--captures', cd, '--quick', '--args', '0,0,0,0', *opts], capture_output=True, text=True)
@@ -322,7 +398,10 @@ def main():
                     help='also replay the real calls the merge check captured (WORK/runs/capture/scenes_*)')
     ap.add_argument('--no-const-grid', action='store_true',
                     help="the grid without funcdiff's rows from each function's compared values (const_rows)")
+    ap.add_argument('--no-auto-directive', action='store_true',
+                    help='no automatic stubs for functions that wait or start a cutscene (auto_directive)')
     a = ap.parse_args(argv)
+    if a.no_auto_directive: AUTO[0] = False
     # funcdiff --const-grid by default (6 Nov 2026): planted faults behind `param == 0x8E` and `param - 0x81 < 2` went
     # unseen by the plain grid; on all of S3's clean build the rows found no new difference
     if not a.no_const_grid and '--const-grid' not in extra and '--args' not in extra:

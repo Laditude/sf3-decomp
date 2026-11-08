@@ -70,6 +70,15 @@ def _():
     assert n == 1 and '(*(volatile s16 *)0x06063B0C)' in fixed
 
 
+@case('lint: an unsigned byte compared equal to -1 (S3 X1IWAOKA 0x0605EF3C: never true, the sound repeated)')
+def _():
+    text = ('ORIG(0x0605EF3C) void f(void)\n{\n  if ((*(volatile u8 *)0x060627DC) != -1) { }\n'
+            '  if ((*(volatile u8 *)0x060627DC) == 3) { }\n}\n')
+    assert 'sign' in kinds(lint_for('S3').check('X1IWAOKA.BIN', 0x0605EF3C, text))
+    fixed, n = lint_for('S3').fix('X1IWAOKA.BIN', 0x0605EF3C, text)
+    assert n == 1 and '(*(volatile s8 *)0x060627DC) != -1' in fixed and '(*(volatile u8 *)0x060627DC) == 3' in fixed
+
+
 @case('converter: an argument the code cuts with extu.b is cast (S1 X1ASPI_C 0x0605E964, both item_data calls)')
 def _():
     import scene_pipe as sp
@@ -303,6 +312,19 @@ def _():
     assert 'extern u8 v2[] __attribute__((aligned(2)));' in out
     assert 'v1[] __attribute__' not in out and 'vp[] __attribute__' not in out
     assert out.index('aligned(4)') < out.index('LIBSYM(X1A, 0x06061000)')    # before the first declaration
+
+
+@case('scene_test: functions that wait or start a cutscene get stubs at X022 counts; others none (8 Nov)')
+def _():
+    import scene_test as T
+    cut = '  x002_cutscene_begin();\n  x012_unit_slot_param(0x16,-0x8000);\n  x022_actor_get(0x3e);\n'
+    opts = T.auto_directive('X1BTL63.BIN', cut)
+    assert opts and '--stub-captured' in opts
+    stubs, nargs = opts[opts.index('--stub') + 1], opts[opts.index('--nargs') + 1]
+    assert '06070210=2' in nargs and '0602A330=0' in nargs                 # X022's actor_turn_to: two registers
+    assert '06070150=0x60e0000' in stubs                                   # actor_get answers a scratch record
+    assert T.auto_directive('X1BTL63.BIN', '  x012_slot_param(5);\n') is None   # battle AI: no wait, no stubs
+    assert '060111C0=1' in T.auto_directive('X1SARA22.BIN', '  s1st_wait_frames(10);\n')[3]
 
 
 @case("scene_test --captures: a file's capture folders by name (<FILE>_<state>, not a longer name's)")
