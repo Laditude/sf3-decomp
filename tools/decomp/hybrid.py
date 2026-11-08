@@ -26,7 +26,9 @@ from disasm import Module
 
 TC = r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
-          '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function']
+          '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv']
+# -fno-strict-aliasing -fwrapv (6 Nov 2026): the C reads memory through mismatched pointer types and
+# relies on wrapping arithmetic; without these GCC may assume neither happens (17.8% of module functions differed)
 # -fno-ipa-icf: two identical functions (X013 0x06084410 / 0x06084A0C) each keep their own code, not a jump to the other
 
 
