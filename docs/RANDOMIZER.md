@@ -440,7 +440,8 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
     it the set checks fine, and `--status` counts the sets that still lack one.
 
   The small field and battle sets are derived from these (copies of full-set frames in 310 of 363
-  S3 tiers; the nearest full-set frame otherwise). There is no colour cap (SF3's own frames use a
+  S3 tiers; the nearest full-set frame otherwise; a small set of its own shape where the host's has
+  frames of another size, below). There is no colour cap (SF3's own frames use a
   median of 372 colours); what counts is the encoded size of a set written into a room sheet.
 - Combat models, per stage and weapon type: one X8PC sub-model (`.x8`), the weapon in its mesh and
   every animation inside.
@@ -528,7 +529,8 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
     reads them (`x8view.fix_loadable`, below under "Other packs as bases").
   - Sprites: for each sprite row of the slot (battle P, field F, leader W) and tier, the set.json
     host's full set is rebuilt with the pack's frames in the listed order and its small set with the
-    pack frames its frames copy (the nearest otherwise); both register under the slot. The slot's
+    pack frames its frames copy (the nearest otherwise; `cut_small` where the host's small set has
+    frames of another size, see Morton below); both register under the slot. The slot's
     CBx file is rewritten with its six sets a sector apart (the slot's own where the pack has none)
     and every row of the slot points at them; `cast.sheet_sets` then puts the new sets on every room,
     cutscene and battle sheet that shows the slot.
@@ -645,9 +647,26 @@ only. Kate's boots are flat polygons sharing her top's olive, so they can only b
       also moves Special 1-3 onto each other's chunks.
     - Shown in Beetle with the fix: Higins and Jaro in slot 7 run both scenes (frames 969 and 2042; 740 and
       2200) and animate. Their sprites were in for these runs too.
-  - **Open: Morton's sprites stop packart.** His recipe's sets (Unoma's own, 40 x 40 frames, set.json naming Unoma
-    tiers 1 and 2) in slot 7: `frame 0: 1600 pixels, expected 48 x 32` (chpenc.rebuild, a set of the slot's with
-    other frame sizes). Models only he runs (9 Nov, 26/11).
+  - **Morton's sprites (fixed 9 Nov).** His sets are Unoma's own (40 x 40), and packart stopped on them with
+    `frame 0: 1600 pixels, expected 48 x 32`. The cause was the host, not slot 7 or the stage-to-tier mapping
+    (U, P1 and P2 go to tiers 0-2 as in every pack). Unoma's small field sets (CBF58, all three tiers) are
+    another pose, him sitting at a bowl: 48 x 32 frames, 24 of them, with an eating animation. No pack frame
+    can fill them, and in a slot that stands in rooms they would be the wrong shape anyway.
+    - On S3, 6 of 369 party tiers have a small set whose frame size differs from its full set's: Unoma's three
+      field tiers, Jade's field tiers 0 and 1 (37: the full set 48 x 40, the small 40 x 40) and David's
+      field tier 0 (29: the full set 40 x 40, the small 48 x 40). Unoma's and Jade's have no set of the
+      same layout (scripts, frame count and size) whose small set is a cut to borrow.
+    - `packart.cut_small` builds that small set from a template: a small set cut from its full set (3 poses
+      in the host's directions and frame size, the idle on script 1). It takes the slot's own small set at
+      that tier when that fits, else the first such set of the party rows, the host's kind first. The
+      template's poses take the host's script-1 poses in order of first appearance. That rule holds in 269
+      of S3's 310 tiers whose small set is a cut: the small set's script 1 plays the full set's script-1
+      poses step for step.
+    - Morton in slot 7: tiers 0 and 1 are cut on Julian's own small sets, tier 2 on Synbios's (Julian's
+      has 6 directions). Each holds the pack's standing pose and its two idle poses (Unoma's 4, 0, 1),
+      registered under 7 with filters 0-2. packart reports each such cut. With models and sprites he plays
+      both combat scenes of battle 1's self-playing state (Beetle, run15's route, 9 Nov: 33 and 13 frames
+      kept). The rooms that show the small field sets were not visited.
 
 First batch, all on party bases: Shade (Hayward), Sonette (Kate), Wendy (Masqurin), Shriek (Zero), Julia
 (Eldar) and Hanzo (Hagane). The dwarves on the modeller's: Gates and Ridion (Gort), Paige (Jaha promoted) and

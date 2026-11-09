@@ -844,6 +844,38 @@ class PackArt(unittest.TestCase):
             built = packart.build_sets(d, t, pack, meta, 'P', tier, 7)
             self.assertEqual([st[chpset.entries(st)[0]['at'] + 0x0A] for st in built], [tier, tier], f'tier {tier}')
 
+    def test_small_set_of_another_size(self):
+        """a host whose small set has frames of another size than its full set (Unoma's field sets: 48 x 32, him
+        sitting at a bowl; the full set 40 x 40) gets one cut from the full set (cut_small): the slot's own small
+        set's shape where it fits, its poses the host's idle (script 1: 4, 0, 1, 0). Morton's pack on Unoma's sets
+        stopped packart in slot 7 (9 Nov 2026: 'frame 0: 1600 pixels, expected 48 x 32')"""
+        import packart, cast, chpset, setjson
+        d = disc(); t = cast.Tables(d)
+        host = {'disc': 'S3', 'kind': 'party', 'character': 58, 'tier': 0, 'set': 'field'}
+        small, full = packart.host_sets(d, t, host)
+        es, e = chpset.entries(small)[0], chpset.entries(full)[0]
+        self.assertEqual(((es['w'], es['h']), (e['w'], e['h'])), ((48, 32), (40, 40)))
+        pack = tempfile.mkdtemp(prefix='pack_')
+        folder = os.path.join(pack, 'U', 'sprites', 'field'); os.makedirs(folder)
+        offs = chpset.offsets(full, e['ft'])
+        names = [f'Walking {i + 1}_SSE' for i in range(len(offs))]
+        frames = [[0 if v == 0x7FFF else v for v in chpset.decode(full, fo)[0][:e['w'] * e['h']]] for fo in offs]
+        for nm, px in zip(names, frames): write_png(os.path.join(folder, nm + '.png'), e['w'], e['h'], px)
+        with open(os.path.join(folder, 'set.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'host': host, 'frames': names}, fh)
+        meta = dict(charspec.default_meta(), stages=['U'])
+        name, fmt, rows = t.sprite['F'][0]
+        for tier in range(3):                                         # Julian's tier 2 small set has 6 directions
+            notes = []
+            st = packart.build_sets(d, t, pack, meta, 'F', tier, 7, notes)[0]
+            en = chpset.entries(st)[0]
+            got = [chpset.decode(st, fo)[0][:en['w'] * en['h']] for fo in chpset.offsets(st, en['ft'])]
+            self.assertEqual(got, [frames[4 * p + k] for p in (4, 0, 1) for k in range(4)], f'tier {tier}')
+            self.assertEqual((en['id'], st[en['at'] + 0x0A], len(notes)), (7, tier, 1))
+            if tier == 0:
+                own = (lambda f, o, s: d.read(f)[o:o + s])(*t.row_sets(name, fmt, rows[7])[0])
+                self.assertEqual(setjson.scripts(st), setjson.scripts(own))
+
     def test_sheet_keeps_tier_filter(self):
         """sheet sets written over others keep the old ones' class-tier filters, one character listed at two
         tiers included (XASBRK3.CHR has character 14 with filters 0 and 1)"""

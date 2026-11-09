@@ -8,7 +8,8 @@
 Sprites (S3 and the PD: 28-byte sprite rows {u16 character, u16 file, 6 x {u16 sector, u16 size / 16}}, the sets
 tier 0-2 x {small, full}): each tier's full set is the set.json host's full set rebuilt with the pack's frames in
 the listed order (chpenc.rebuild: its entry and animation scripts kept), its small set the host's small set with
-the pack frames its frames copy (small_map); both register under the slot. The slot's sprite file is rewritten
+the pack frames its frames copy (small_map; where the host's small set has frames of another size, a small set
+cut from the full one as most are: cut_small); both register under the slot. The slot's sprite file is rewritten
 with every set of its row (the pack's, or the slot's own where the pack has none) a sector apart, and every table
 row of the slot points at them; then every sheet set showing the slot gets the new set of its kind and tier.
 
@@ -157,6 +158,53 @@ def small_map(small, full):
             for f in fs]
 
 
+def idle_poses(s):
+    """the poses of a one-entry set's script 1 (the idle in party sets) in order of first appearance"""
+    import chpset
+    e = chpset.entries(s)[0]
+    nd, sc, out = s[e['at'] + 6], chpset.offsets(s, e['at_']), []
+    o = sc[1] if len(sc) > 1 else None
+    while o is not None:
+        f, _ = struct.unpack_from('>HH', s, o); o += 4
+        if f >= 0xF0: break
+        if f // nd not in out: out.append(f // nd)
+    return out
+
+
+def cut_small(disc, t, kind, full, slot, tier):
+    """(small set, the full-set frame each of its frames copies, where it lies) for a host whose own small set has
+    another frame size than its full set, so that no pack frame fits it (6 of S3's 369 party tiers; Unoma's three
+    field tiers, 48 x 32, show him sitting at a bowl). The small set is a template cut from its full set as most
+    are: 3 poses in the host's directions and frame size, the idle on script 1; the slot's own small set at that
+    tier when it is one, else the first such small set of the party rows (the host's kind first). Its poses take
+    the host's in their order of first appearance in each set's script 1: in 269 of S3's 310 tiers whose small
+    set is a cut, its script 1 plays the full set's script-1 poses step for step."""
+    import chpset
+    e = chpset.entries(full)[0]
+    nd, n = full[e['at'] + 6], len(chpset.offsets(full, e['ft']))
+    host = idle_poses(full)[:3]
+    if len(host) < 3:
+        raise SystemExit(f'the host\'s small set has frames of another size than its full set ({e["w"]} x {e["h"]}), '
+                         f'whose idle (script 1) has {len(host)} poses, not 3: no small set can be cut from it')
+    def fits(s):
+        es = chpset.entries(s)
+        if len(es) != 1 or (es[0]['w'], es[0]['h'], s[es[0]['at'] + 6]) != (e['w'], e['h'], nd): return None
+        if len(chpset.offsets(s, es[0]['ft'])) != 3 * nd or sorted(idle_poses(s)) != [0, 1, 2]: return None
+        return idle_poses(s)
+    name, fmt, rows = t.sprite[kind][0]
+    own = [t.row_sets(name, fmt, rows[slot])[2 * tier]] if slot in rows else []
+    others = [st for k in sorted(t.sprite, key=lambda k: (k != kind, 'PFW'.index(k))) for nm, ft, rs in t.sprite[k][:1]
+              for c in sorted(rs) for st in t.row_sets(nm, ft, rs[c])[0::2]]
+    for f, o, size in own + others:
+        if size < 0x30: continue
+        s = disc.read(f)[o:o + size]
+        poses = fits(s)
+        if poses is None: continue
+        smap = [host[poses.index(k // nd)] * nd + k % nd for k in range(3 * nd)]
+        if max(smap) < n: return s, smap, f'{f} {o:#x}'
+    raise SystemExit(f'no small set of {e["w"]} x {e["h"]} frames in {nd} directions to cut the host\'s from')
+
+
 def tier_filters(disc, t, kind, tier, slot):
     """(small, full): the class-tier filter byte (entry +0x0A) of the slot's own sets of that kind and tier. X005
     0x0603D194 registers a character's set only when the byte is 0 or the character's class tier (X002 export
@@ -166,10 +214,10 @@ def tier_filters(disc, t, kind, tier, slot):
     return tuple(disc.read(f)[o + 0x0A] if size >= 0x30 else 0 for f, o, size in sets[2 * tier:2 * tier + 2])
 
 
-def build_sets(disc, t, folder, meta, kind, tier, slot):
-    """(small, full) set bytes of the pack's set for a sprite table kind and tier, in its host's shape,
-    registered under the slot with the slot's class-tier filters (tier_filters), or None when the pack has no
-    such set"""
+def build_sets(disc, t, folder, meta, kind, tier, slot, notes=None):
+    """(small, full) set bytes of the pack's set for a sprite table kind and tier, in its host's shape (the small
+    one cut_small's where the host's own is of another frame size; notes gets a line then), registered under the
+    slot with the slot's class-tier filters (tier_filters), or None when the pack has no such set"""
     import json, chpset, chpenc
     stage = charspec.stage_art(meta, TIERS[tier])
     sf = set_folder(folder, stage, SET_OF_KIND[kind]) if stage else None
@@ -190,8 +238,15 @@ def build_sets(disc, t, folder, meta, kind, tier, slot):
         w, h, p = chpenc.png_pixels(os.path.join(sf, nm if nm.lower().endswith('.png') else nm + '.png'))
         if (w, h) != (e['w'], e['h']): raise SystemExit(f'{sf}/{nm}: {w} x {h}, the host set\'s frames are {e["w"]} x {e["h"]}')
         px.append(p)
+    es = chpset.entries(small)[0]
+    if (es['w'], es['h']) == (e['w'], e['h']): smap = small_map(small, full)
+    else:
+        small, smap, where = cut_small(disc, t, kind, full, slot, tier)
+        if notes is not None:
+            notes.append(f'{kind} tier {tier}: the host\'s small set is {es["w"]} x {es["h"]}, its full set '
+                         f'{e["w"]} x {e["h"]}: small set cut on {where}')
     out = []
-    for st, frs, tf in zip((small, full), ([px[j] for j in small_map(small, full)], px), tier_filters(disc, t, kind, tier, slot)):
+    for st, frs, tf in zip((small, full), ([px[j] for j in smap], px), tier_filters(disc, t, kind, tier, slot)):
         new = bytearray(chpenc.rebuild(st, frs))
         for en in chpset.entries(bytes(new)): struct.pack_into('>H', new, en['at'], slot); new[en['at'] + 0x0A] = tf
         out.append(bytes(new))
@@ -220,7 +275,7 @@ def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK, sheets=T
     except a leader's walking row (W), which without a 6-direction set gets the pack's field row (as
     cast.move_sprites gives a newcomer who never led) and with one needs a file of its own in files"""
     import cast
-    new_sets, done, field_row = {}, [], None
+    new_sets, done, field_row, notes = {}, [], None, []
     for kind in sorted(t.sprite, key='PFW'.index):
         tabs = t.sprite[kind]
         name, fmt, rows = tabs[0]
@@ -228,7 +283,7 @@ def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK, sheets=T
         if fmt != 28: raise SystemExit(f'{t.tag}: {fmt}-byte sprite rows (S3 and the PD only so far)')
         built = {}
         if kind != 'W' or not files or files.get('W'):
-            built = {tier: build_sets(disc, t, folder, meta, kind, tier, slot) for tier in range(t.tiers)}
+            built = {tier: build_sets(disc, t, folder, meta, kind, tier, slot, notes) for tier in range(t.tiers)}
         if kind == 'W' and not any(built.values()) and field_row:
             for tab, f2, rows2 in tabs:
                 if slot in rows2: mod.put(tab, rows2[slot] + 2, field_row)
@@ -252,6 +307,7 @@ def put_sprites(disc, t, mod, slot, folder, meta, files=None, key=PACK, sheets=T
     if new_sets and sheets:
         cast.sheet_sets(disc, t, {slot: key}, mod, new_sets=new_sets)
     mod.rep.append(f'sprites: slot {slot} <- {os.path.basename(folder)}: ' + '; '.join(done))
+    mod.rep += [f'sprites: {x}' for x in notes]
     return done, new_sets
 
 
