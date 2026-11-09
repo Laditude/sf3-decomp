@@ -43,7 +43,10 @@ With identical logic the two runs' sequences must be equal; otherwise one must b
 speed_only's values: the faster run gets further). A call difference makes the state count as DIFFERS.
 Speed has a limit (9 Nov 2026, stalled()): where the logic isn't identical, a run with under 90% of the other's
 logic states or calls (and more than 3 fewer) DIFFERS ("falls behind and stays behind"): a run that hangs had passed
-as the slower one. With identical logic, calls left over in the last 150 frames after one run's calls are the start
+as the slower one. A run behind at the window's end gets half the window again (not with --visit): reaching the
+original's count of logic states by then, at most LATE_MAX (60) frames after the original did, is speed ("the
+hybrid N frames later"); later than that is a difference with its delay (9 Nov 2026: X007's C reached battle 301's
+states a few hundred frames late, which a player sees). With identical logic, calls left over in the last 150 frames after one run's calls are the start
 of the other's are the cut-off run's, not a difference.
 --hybrid-cue IMAGE (9 Nov 2026): the second run plays IMAGE, the build on a disc of its own (tools/decomp/
 decomp_image.py), installed by nothing: the game reads it as it reads the original from CUE (a copy of the core DLL
@@ -223,7 +226,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     if mode: h.lib.retro_sf3trace_set(mode)
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
-        h.buttons = {PAD['B']} if auto and f % 20 in range(10, 13) else set()
+        h.buttons = {PAD['B']} if auto and f % 20 in range(10, 10 + PRESS) else set()
         if monkey is not None:
             d, raw = (h.r32(GAME_FRAME) - raw) & 0xFFFFFFFF, h.r32(GAME_FRAME)
             g += d if d <= 8 else 1              # game frames so far (a reset of the counter counts as one)
@@ -400,6 +403,45 @@ def stalled(na, nb, ka=None, kb=None, ratio=0.9, slack=3):
     return ', '.join(out) or None
 
 
+LATE_MAX = 60      # frames a run may lag the other at the same logic and still count as speed (9 Nov 2026, the user:
+                   # a few hundred frames later is very noticeable to a player and points to an issue)
+
+
+def reach(l, n):
+    """the frame at which per-frame logic list l has shown n distinct states in turn (changes()), or None"""
+    k, prev = 0, object()
+    for f, x in enumerate(l):
+        if x != prev:
+            k += 1; prev = x
+        if k >= n: return f
+    return None
+
+
+PRESS = 3          # the auto input holds B this many frames in every 20 (from frame 10)
+PRESS_LONG = 6     # input_phase()'s second look
+
+
+def input_phase(play_orig, play_hyb, frames):
+    """a run later than LATE_MAX under the auto input's 3-frame presses, played again (both runs) with B held
+    PRESS_LONG frames in 20: the hybrid's lag then (frames), when it reaches the original's count of logic states within
+    LATE_MAX and the values agree (speed_only), else None. play_orig(n) and play_hyb(n) play n frames (play()'s
+    result). 9 Nov 2026: X007's C was 120 frames later through battle 301's level-up text, which reads the pad less
+    often than every 3 frames, so the frame's phase (the C one frame earlier from frame 339) decided which presses
+    counted; with presses of 4 or 6 frames the C and the original stayed within a frame over all 291 states they share,
+    and the original misses short presses too at other phases."""
+    global PRESS
+    PRESS = PRESS_LONG
+    try:
+        la, _, _, ta = play_orig(frames)[:4]
+        lb, _, _, tb = play_hyb(frames * 3 // 2)[:4]
+    finally:
+        PRESS = 3
+    ca, cb = changes(la), changes(lb)
+    if speed_only(ta, tb, len(ca), len(cb)): return None
+    fo, fh = reach(la, len(ca)), reach(lb, len(ca))
+    return fh - fo if fh is not None and fh - fo <= LATE_MAX else None
+
+
 def ahead(na, nb, ka=None, kb=None):
     """the hybrid's run far ahead of the original's (stalled() the other way round): words for the log (original's
     count first, as everywhere), or None"""
@@ -566,6 +608,27 @@ def main():
         lag = None if ok else timing_lag(la, lb)
         odd = None if ok or lag is not None else speed_only(ta, tb, len(ca), len(cb))
         stop = None if ok or lag is not None else stalled(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))
+        shifted = late = None
+        if stop and not odd and not a.visit:
+            # behind at the window's end, or only later? (9 Nov 2026: X007's C in battle 301 did the same turns a few
+            # hundred frames later, so fewer fitted in 3,000 frames.) The hybrid gets half the window again: if it
+            # reaches the original's count of logic states (and calls) by then, it is a time shift, not a stall
+            ext = play(hb, blob, hyb, orig, a.base, a.frames * 3 // 2, a.auto, None, a.freeze_rng, a.monkey, None, None,
+                       calls, [] if calls else None, funcs, request=a.request, scene=scene, sgot=[] if scene else None)[0]
+            fo, fh = reach(la, len(ca)), reach(ext, len(ca))
+            if fh is not None:
+                if fh - fo <= LATE_MAX: shifted, stop = fh - fo, None
+                else: late = (fh - fo, fh)
+        phase = None
+        if stop and not odd and not a.visit and a.auto and a.monkey is None:   # the auto input's short presses
+                                                                               # missed by the frame's phase?
+            sub = lambda: [] if calls else None
+            d6 = input_phase(
+                lambda n: play(h, blob, orig, orig, a.base, n, a.auto, None, a.freeze_rng, None, None, None, calls,
+                               sub(), request=a.request, scene=scene, sgot=[] if scene else None),
+                lambda n: play(hb, blob, hyb, orig, a.base, n, a.auto, None, a.freeze_rng, None, None, None, calls,
+                               sub(), funcs, request=a.request, scene=scene, sgot=[] if scene else None), a.frames)
+            if d6 is not None: phase, stop, late = (f'{late[0]} frames later' if late else 'behind', d6), None, None
         call_note = calls_differ(ga, gb, ok, la, lb) if calls else None
         # the scene's own matrix calls (what it draws where, turned how): counted where the logic is the same (9 Nov
         # 2026: X1D_SAN's ship rolled over and over with identical logic); where the logic went apart, only reported
@@ -581,11 +644,17 @@ def main():
                    (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                     + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
                    if odd else
+                   f'DIFFERS (the hybrid {late[0]} frames later: it reaches the original\'s {len(ca)} states at frame '
+                   f'{late[1]})' if stop and late else
                    f'DIFFERS (the hybrid falls behind and stays behind: {stop})' if stop else
                    f'the same values apart from speed (for each of the {moved} logic bytes whose values differ in time, '
                    f'one run\'s sequence of values is part of the other\'s'
                    + (f'; the hybrid far ahead: {ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))}'
-                      if ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ())) else '') + ')')
+                      if ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ())) else '')
+                   + (f'; the hybrid {shifted} frames later' if shifted else '')
+                   + (f'; input phase: the hybrid {phase[0]} with B held {PRESS} frames in 20, {phase[1]} frames later '
+                      f'with {PRESS_LONG} (a screen reading the pad less often misses short presses by the frame\'s '
+                      f'phase)' if phase else '') + ')')
         say(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order'
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')

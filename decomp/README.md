@@ -60,6 +60,13 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
    those writes). Battles need `--freeze-rng` too: 1ST's seed (0x060FFF3C) advances with time (21 values in 40
    idle frames), so an attack resolved a few frames earlier rolls other numbers; the option writes the seed back
    after every frame in both runs, so a roll no longer depends on the frame it falls in.
+   **Late or behind.** A hybrid that reaches the original's logic states only later is given half the window again:
+   up to 60 frames later (`LATE_MAX`) is speed; more is DIFFERS with the delay (9 Nov 2026, the user: a few hundred
+   frames is very noticeable to a player). A run still late or behind is played again, both runs, with `--auto`'s B
+   held 6 frames in 20 instead of 3 (`input_phase()`): the combat scene's level-up text reads the pad less often
+   than every 3 frames, so a 3-frame press counts or not by the frame's phase, and X007's C, one frame earlier from
+   frame 339 of battle 301, lost 117 frames there (original against C with 4 or 6-frame presses: within a frame).
+   Within `LATE_MAX` with the longer presses is speed, noted "input phase".
 6. **Boot test** (`emu/bootstep.py ORIGINAL.cue HYBRID_IMAGE.cue --ovl HYBRID.BIN --auto`): a module resident from
    boot runs its own start only from power-on: the hybrid is written into a copy of the image
    (`tools/disc/quick_patch.py`), both boot with the same input, and the logic is compared as lockstep's. `--auto`
@@ -87,8 +94,10 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   build no image used.
 - **Whole-image checks after a round** (9 Nov 2026): what a scene's lockstep can't see, since it runs with the engine
   modules original: (1) `system_lockstep.py` (every module's packed C with the scene's; its verdict has the stall rule
-  since 9 Nov, and its 8 Nov "0 differences" predates it: X1RYUTA's packed run, stopped in the pre-load test, passed
-  there as speed); (2) `bootstep.py --title --auto` from power-on, 12,000 frames (input in game frames since 9 Nov:
+  since 9 Nov, and its 8 Nov "0 differences" predates it. With the rule, every file's system run stopped at 2-3
+  logic states: a packed 1ST installed under a running game hangs it, the 8 Nov set's 1ST too, so that run tested
+  nothing. 1ST is now left out (`--leave`, default 1ST; without it X1A_RM01's run is identical, 49/49 states) and
+  tested from power-on); (2) `bootstep.py --title --auto` from power-on, 12,000 frames (input in game frames since 9 Nov:
   by V-blank, code of another speed met the menus elsewhere and runs went other ways); compare the state sequences
   (both images end in the same state; S3 round 8's image: 54/51 states, two passing windows, the new-game stat
   set-up and one later, equal on 11,964 of 12,000 frames, as the earlier image). (3) Stale calls: scenes calling into

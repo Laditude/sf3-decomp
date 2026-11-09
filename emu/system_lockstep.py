@@ -13,7 +13,9 @@ a function the saved stack is inside of stays original until the module is reloa
 --no-scene), and after every frame reinstalls any module the game has just loaded again from the disc (found by a
 few bytes where hybrid and original differ). Compared as lockstep.py compares: the logic per frame (records, game
 state, flags, X005's objects, the current message), timing, speed, and the system run falling behind and staying
-behind (lockstep.stalled(), 9 Nov 2026: before that a stalled run passed as speed here too). --auto input (confirm tapped, battles by the AI).
+behind (lockstep.stalled(), 9 Nov 2026: before that a stalled run passed as speed here too). 1ST is left out (--leave): a
+packed 1ST installed under a running game hangs it (9 Nov 2026: every file's system run, the 8 Nov one's too, stopped
+at 2-3 logic states); bootstep.py tests 1ST from power-on. --auto input (confirm tapped, battles by the AI).
 Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (the modules are S3's).
 Packed modules (build_modules.py --pack, whose manifest lists each function's slot and code: no overflow area) are
 installed function by function (install_packed): a moved function's code sits in another function's slot, so where
@@ -45,11 +47,27 @@ class Mod:
     def original_there(self, h):
         return bool(self.probes) and all(h.read(self.base + i, 1)[0] == b for i, b in self.probes)
 
+    def note_installed(self, h):
+        """probes for a reload: bytes the install wrote (RAM now the hybrid's, not the original's). 9 Nov 2026: the
+        reload check probed any differing bytes, so a function left original (saved inside) looked like a fresh load
+        and the whole module was written over it mid-game: every battle froze (X007's main loop is on the stack)"""
+        ram = h.read(self.base, len(self.hyb))
+        done = [i for i in range(min(len(self.orig), len(self.hyb))) if self.orig[i] != self.hyb[i] and ram[i] == self.hyb[i]]
+        step = max(1, len(done) // 6)
+        self.inst_probes = [(i, self.orig[i]) for i in done[::step][:6]]
 
-def load_mods(folder):
+    def reloaded(self, h):
+        return bool(getattr(self, 'inst_probes', None)) and all(h.read(self.base + i, 1)[0] == b for i, b in self.inst_probes)
+
+
+def load_mods(folder, leave=('1ST',)):
+    """the manifest's modules but those in leave: 1ST by default (9 Nov 2026: a packed 1ST installed under a running
+    game hangs it, the earlier packed 1ST too, so every file's system run stopped at 2-3 logic states, which the old
+    verdict passed as speed; without 1ST the same runs are identical. 1ST is tested from power-on: bootstep.py)"""
     from funcdiff import overflow
     mods, ovl = [], []
     for m in json.load(open(os.path.join(folder, 'manifest.json'))):
+        if m['module'] in leave: continue
         hyb = open(os.path.join(folder, m['module'] + '.BIN'), 'rb').read()
         orig = open(os.path.join(WORK, 'S3', m['module'] + '.BIN'), 'rb').read()
         mods.append(Mod(m['module'], m['base'], orig, hyb, m.get('funcs')))
@@ -92,18 +110,26 @@ def play(h, blob, frames, freeze, mods, scene):
     h.load_state(blob)
     seed = h.read(lockstep.RNG_SEED, 4)
     left, dragged = [], []
+    def put(m, base):                            # a module's install, by its own rules (the stack's functions kept)
+        nonlocal left, dragged
+        if base == BASE:
+            left += (lockstep.install(h, BASE, m.hyb, m.orig) if m.funcs is None
+                     else lockstep.install_funcs(h, BASE, m.hyb, m.orig, m.funcs))
+        elif m.funcs is None: left += lockstep.install(h, m.base, m.hyb, m.orig)
+        else:
+            s, d = install_packed(h, m)
+            left += s; dragged += d
+        m.note_installed(h)
     if mods is not None:
         for m in mods:
-            if not m.original_there(h): continue
-            if m.funcs is None: left += lockstep.install(h, m.base, m.hyb, m.orig)
-            else:
-                s, d = install_packed(h, m)
-                left += s; dragged += d
-        if scene and scene.funcs is None: left += lockstep.install(h, BASE, scene.hyb, scene.orig)
-        elif scene: left += lockstep.install_funcs(h, BASE, scene.hyb, scene.orig, scene.funcs)
+            m.inst_probes = []
+            if m.original_there(h): put(m, m.base)
+        if scene:
+            scene.inst_probes = []
+            put(scene, BASE)
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
-        h.buttons = {PAD['B']} if f % 20 in range(10, 13) else set()
+        h.buttons = {PAD['B']} if f % 20 in range(10, 10 + lockstep.PRESS) else set()
         if f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -111,10 +137,10 @@ def play(h, blob, frames, freeze, mods, scene):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
         if freeze: h.write(lockstep.RNG_SEED, seed)
-        if mods is not None:
+        if mods is not None:                      # loaded again from the disc: installed again, by the same rules
             for m in mods:
-                if m.original_there(h): h.write(m.base, m.hyb)        # loaded again from the disc
-            if scene and scene.original_there(h): h.write(BASE, scene.hyb)
+                if m.reloaded(h) or (not getattr(m, 'inst_probes', None) and m.original_there(h)): put(m, m.base)
+            if scene and scene.reloaded(h): put(scene, BASE)
         mem = b''.join(h.read(a, n) for a, n in lockstep.LOGIC)
         logic.append(hashlib.sha1(mem).digest())
         if traj is None: traj = [[v] for v in mem]
@@ -137,7 +163,7 @@ def one(file, a):
     scene_lockstep.STATES = STATES
     sts = scene_lockstep.states_of(file, rows, a.states)
     if not sts: return f'{file:14s} no state'
-    mods, ovl = load_mods(a.modules)
+    mods, ovl = load_mods(a.modules, tuple(x for x in a.leave.upper().split(',') if x))
     scene = None
     if not a.no_scene:
         import lockstep                          # a packed scene (scenes.py --pack): installed a slot at a time
@@ -160,6 +186,18 @@ def one(file, a):
         # the system run falling behind and staying behind is a difference, as in lockstep.py (9 Nov 2026: the speed
         # rule alone passed stalled runs; this tool's verdict hadn't the stall rule until then)
         stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
+        shifted = late = None
+        if stop and not odd:                     # later, not behind? half the window again (lockstep.py's rule)
+            ext = play(h, blob, a.frames * 3 // 2, a.freeze_rng, mods, scene)[0]
+            fo, fh = lockstep.reach(la, len(ca)), lockstep.reach(ext, len(ca))
+            if fh is not None:
+                if fh - fo <= lockstep.LATE_MAX: shifted, stop = fh - fo, None
+                else: late = (fh - fo, fh)
+        phase = None
+        if stop and not odd:                     # the auto input's short presses missed by the frame's phase?
+            d6 = lockstep.input_phase(lambda n: play(h, blob, n, a.freeze_rng, None, None),
+                                      lambda n: play(h, blob, n, a.freeze_rng, mods, scene), a.frames)
+            if d6 is not None: phase, stop, late = (f'{late[0]} frames later' if late else 'behind', d6), None, None
         far = None if ok or lag is not None else lockstep.ahead(len(ca), len(cb))
         bad += not ok and lag is None and (bool(odd) or bool(stop))
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
@@ -168,8 +206,13 @@ def one(file, a):
                    (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                     + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
                    if odd else
+                   f'DIFFERS (the system run {late[0]} frames later: it reaches the original\'s {len(ca)} states at '
+                   f'frame {late[1]})' if stop and late else
                    f'DIFFERS (the system run falls behind and stays behind: {stop})' if stop else
-                   'the same values apart from speed' + (f' (the system run far ahead: {far})' if far else ''))
+                   'the same values apart from speed' + (f' (the system run far ahead: {far})' if far else '')
+                   + (f' (the system run {shifted} frames later)' if shifted else '')
+                   + (f' (input phase: the system run {phase[0]} with B held {lockstep.PRESS} frames in 20, '
+                      f'{phase[1]} frames later with {lockstep.PRESS_LONG})' if phase else ''))
         resident = [m.name for m in mods if m.original_there(h) is False]
         out.append(f'{os.path.basename(st)}: logic {verdict} ({len(ca)}/{len(cb)} states; equal on '
                    f'{sum(x == y for x, y in zip(la, lb))}/{a.frames} frames); all RAM '
@@ -188,6 +231,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=3); ap.add_argument('--frames', type=int, default=3000)
     ap.add_argument('--states', default='all', choices=['load', 'all']); ap.add_argument('--freeze-rng', action='store_true')
     ap.add_argument('--modules', default=MODULES); ap.add_argument('--no-scene', action='store_true')
+    ap.add_argument('--leave', default='1ST', help='modules not installed (default 1ST: see load_mods)')
     ap.add_argument('--watch', default='060FA000-060FC43F,06023B04-06023B05')
     ap.add_argument('--worker', action='store_true')
     a = ap.parse_args()

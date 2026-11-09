@@ -2533,6 +2533,12 @@ All 107 of S3's X007 functions (0x06054500, file 0x1CA; loaded for the whole bat
   turn, the free-look map and the menus are tested by funcdiff only. Left as artifacts: the AI turn's stale act bytes;
   a texture copy's hardware-write order and the debug sheet register's crash on the default grid's garbage arguments;
   export 17 and the map's return exceed the step limit (lockstep runs them).
+- **Timing (9 Nov 2026).** The map objects (0x06055178, run by the map's return after a combat scene) in C are faster
+  than the original, so the map's return ends a frame sooner (battle 301 from frame 339). Everything after shifts a
+  frame, which matters only for input: the combat scene's level-up text reads the pad less often than every 3 frames,
+  so a press of 3 frames is seen or missed by the frame's phase (lockstep's `--auto` taps were 3 frames: 117 frames
+  lost through the text; with 4 or 6-frame presses the C and the original stay within a frame). A player's press is
+  longer; the original misses 3-frame taps too at other phases.
 
 ## The battle menus, X011 (code, from the decomp, 28 Oct 2026; `decomp/s3/x011.c`)
 
