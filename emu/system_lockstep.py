@@ -12,7 +12,8 @@ plays it as it is. The system run first installs the hybrid of each module resid
 a function the saved stack is inside of stays original until the module is reloaded) and the scene's (unless
 --no-scene), and after every frame reinstalls any module the game has just loaded again from the disc (found by a
 few bytes where hybrid and original differ). Compared as lockstep.py compares: the logic per frame (records, game
-state, flags, X005's objects, the current message), timing, speed. --auto input (confirm tapped, battles by the AI).
+state, flags, X005's objects, the current message), timing, speed, and the system run falling behind and staying
+behind (lockstep.stalled(), 9 Nov 2026: before that a stalled run passed as speed here too). --auto input (confirm tapped, battles by the AI).
 Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (the modules are S3's).
 Packed modules (build_modules.py --pack, whose manifest lists each function's slot and code: no overflow area) are
 installed function by function (install_packed): a moved function's code sits in another function's slot, so where
@@ -156,15 +157,21 @@ def one(file, a):
         ok = ca == cb
         lag = None if ok else lockstep.timing_lag(la, lb)
         odd = None if ok or lag is not None else lockstep.speed_only(ta, tb, len(ca), len(cb))
-        bad += not ok and lag is None and bool(odd)
+        # the system run falling behind and staying behind is a difference, as in lockstep.py (9 Nov 2026: the speed
+        # rule alone passed stalled runs; this tool's verdict hadn't the stall rule until then)
+        stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
+        far = None if ok or lag is not None else lockstep.ahead(len(ca), len(cb))
+        bad += not ok and lag is None and (bool(odd) or bool(stop))
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
         verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
-                   'the same values apart from speed' if not odd else
-                   f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
-                   + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
+                   (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
+                    + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
+                   if odd else
+                   f'DIFFERS (the system run falls behind and stays behind: {stop})' if stop else
+                   'the same values apart from speed' + (f' (the system run far ahead: {far})' if far else ''))
         resident = [m.name for m in mods if m.original_there(h) is False]
-        out.append(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order; equal on '
+        out.append(f'{os.path.basename(st)}: logic {verdict} ({len(ca)}/{len(cb)} states; equal on '
                    f'{sum(x == y for x, y in zip(la, lb))}/{a.frames} frames); all RAM '
                    + ('identical' if drift is None else f'drifts from frame ~{drift}')
                    + (f'; left original (saved inside): {" ".join(f"{x:08X}" for x in left[:12])}' if left else '')

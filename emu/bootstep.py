@@ -7,6 +7,10 @@ state, so emu/lockstep.py leaves it original there; booting runs it from its sta
     --title: Start tapped every 120 frames from frame 900 as well (emu/story_run.py's boot input), through the title
     into Gabriel's room, X032's file menu (Begin on an empty backup RAM) and the name entry (B types, Start: Done)
     --saves DIR: the backup RAM from DIR (IMAGE.bkr, named as the image), each run on its own copy; else an empty one
+    The taps (--title's Start, --auto's B) are counted in game frames (9 Nov 2026), lockstep.py --monkey's clock: 1ST's
+    game-frame counter, and where it stands for 8 V-blanks one every 2 (by V-blank, code of another speed meets the
+    menus on other frames); --vblank-input counts V-blanks as before. The verdict has lockstep.stalled() too: the
+    hybrid falling behind and staying behind is a difference.
 
 Each image boots in its own process (one core per process) with the same input. --ovl writes the hybrid's overflow
 code (HYBRID.BIN.ovl, tools/decomp/hybrid.py) into cartridge RAM after the first frame, in both runs as lockstep.py
@@ -18,7 +22,7 @@ import os, sys, hashlib, argparse, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from libretro_host import Host, PAD
-from lockstep import LOGIC, RNG_SEED, changes, timing_lag, speed_only
+from lockstep import LOGIC, RNG_SEED, GAME_FRAME, changes, timing_lag, speed_only, stalled, ahead
 import json
 from funcdiff import overflow
 import state_patch
@@ -26,7 +30,7 @@ import state_patch
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
 
 
-def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, title=False, saves=None):
+def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, title=False, saves=None, vblank=False):
     """one image from power-on: the per-frame logic hashes to OUT, each logic byte's sequence of values to OUT.traj
     (lockstep.speed_only), with --show the logic bytes to OUT.mem; save (frame, path): the state before that frame to
     path, then stop; freeze: from that frame on the random seed is written back after every frame (lockstep.py
@@ -36,13 +40,15 @@ def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, ti
     ovl = overflow(ovl_from) if ovl_from else []
     hashes, mem_out = [], open(out + '.mem', 'wb') if show else None
     traj, prev, seed = None, None, None
+    g, raw, stall = 0, None, 0                   # game frames so far (lockstep.py --monkey's clock)
     for f in range(frames):
         if save and f == save[0]:
             h.save_state(save[1]); return
         if f == 1 and ovl:
             h.load_state(state_patch.patch(h.state_bytes(), ovl))
-        h.buttons = {PAD['B']} if auto and f % 20 in range(10, 13) else set()
-        if title and f > 900 and f % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
+        t = f if vblank else g
+        h.buttons = {PAD['B']} if auto and t % 20 in range(10, 13) else set()
+        if title and t > 900 and t % 120 in range(60, 64): h.buttons = h.buttons | {PAD['START']}
         if auto and f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -51,6 +57,12 @@ def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, ti
         if freeze is not None and f == freeze: seed = h.read(RNG_SEED, 4)
         h.run(1)
         if seed: h.write(RNG_SEED, seed)
+        cur = h.r32(GAME_FRAME)                  # the clock: 1ST's game-frame counter; a jump (boot, a reset) counts
+        d = 0 if raw is None else (cur - raw) & 0xFFFFFFFF   # one; 8 V-blanks without one, then one every 2
+        raw = cur
+        g += d if d <= 8 else 1
+        stall = 0 if d else stall + 1
+        if stall >= 8 and stall % 2 == 0: g += 1
         mem = b''.join(h.read(a, n) for a, n in LOGIC)
         hashes.append(hashlib.sha1(mem).hexdigest())
         if mem_out: mem_out.write(mem)
@@ -86,19 +98,21 @@ def main():
     ap.add_argument('--cart', default='Extended RAM (4MB)'); ap.add_argument('--one')
     ap.add_argument('--save', nargs=2, metavar=('FRAME', 'OUT')); ap.add_argument('--freeze-rng', type=int, metavar='FRAME')
     ap.add_argument('--title', action='store_true'); ap.add_argument('--saves')
+    ap.add_argument('--vblank-input', action='store_true', help='the taps by V-blank, as before 9 Nov 2026')
     a = ap.parse_args()
     if a.save:
         one(a.original, None, int(a.save[0]) + 1, a.auto, a.ovl, a.cart, False, (int(a.save[0]), a.save[1]), None, a.title,
-            copy_saves(a.saves))
+            copy_saves(a.saves), a.vblank_input)
         return
     if a.one:
-        one(a.original, a.one, a.frames, a.auto, a.ovl, a.cart, a.show, None, a.freeze_rng, a.title, a.saves); return
+        one(a.original, a.one, a.frames, a.auto, a.ovl, a.cart, a.show, None, a.freeze_rng, a.title, a.saves,
+            a.vblank_input); return
     tmp = tempfile.mkdtemp()
     runs = []
     for k, cue in enumerate((a.original, a.hybrid)):
         out = os.path.join(tmp, f'run{k}.txt')
         cmd = [sys.executable, '-I', os.path.abspath(__file__), cue, '--one', out, '--frames', str(a.frames),
-               '--cart', a.cart] + (['--auto'] if a.auto else []) + (['--show'] if a.show else [])               + (['--title'] if a.title else []) + ['--saves', copy_saves(a.saves)] \
+               '--cart', a.cart] + (['--auto'] if a.auto else []) + (['--show'] if a.show else [])               + (['--title'] if a.title else []) + (['--vblank-input'] if a.vblank_input else []) + ['--saves', copy_saves(a.saves)] \
               + (['--ovl', a.ovl] if a.ovl else []) + (['--freeze-rng', str(a.freeze_rng)] if a.freeze_rng is not None else [])
         runs.append((subprocess.Popen(cmd), out))
     res = []
@@ -113,13 +127,17 @@ def main():
     lag = None if ok else timing_lag(la, lb)
     ta, tb = (json.load(open(os.path.join(tmp, f'run{k}.txt.traj'))) for k in (0, 1))
     odd = None if ok or lag is not None else speed_only(ta, tb)
+    stop = None if ok or lag is not None else stalled(len(ca), len(cb))   # the hybrid behind for good (9 Nov 2026)
+    far = None if ok or lag is not None else ahead(len(ca), len(cb))
     moved = sum(x != y for x, y in zip(ta, tb))
     addrs = [x for lo, m in LOGIC for x in range(lo, lo + m)]
     same = sum(x == y for x, y in zip(la, lb))
     k = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
     verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
+               f'DIFFERS (the hybrid falls behind and stays behind: {stop})' if stop and not odd else
                f'the same values apart from speed ({moved} logic bytes change at other times; each one\'s sequence of '
-               f'values is part of the other run\'s)' if not odd else
+               f'values is part of the other run\'s' + (f'; the hybrid far ahead: {far}' if far else '') + ')'
+               if not odd else
                f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
     print(f'boot: logic {verdict} ({len(ca)} states in order' + ('' if ok else f'; first difference at change {k} of '
@@ -134,7 +152,7 @@ def main():
             d = [(addrs[i], fa[i], fb[i]) for i in range(n) if fa[i] != fb[i]]
             print(f'    frame {f}: {len(d)} bytes (address original/hybrid): '
                   + ' '.join(f'{x:08X} {u:02X}/{v:02X}' for x, u, v in d[:16]), flush=True)
-    sys.exit(0 if ok or lag is not None or not odd else 1)
+    sys.exit(0 if ok or lag is not None or not (odd or stop) else 1)
 
 
 if __name__ == '__main__':

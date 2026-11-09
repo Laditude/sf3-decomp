@@ -82,6 +82,10 @@ LIBSYM(X1ASPI_H, 0x06063D0C) extern const s16 sc_hq_class_tbl[];          /* {ow
 #define NO_SIBCALL          __attribute__((optimize("no-optimize-sibling-calls")))
 NO_SIBCALL void sc_leader_resprite(void);
 NO_SIBCALL void sc_promo_weapon(s32 id);
+/* its last call (sc_light_fetch) a call and a return, as the original's: made a jump (GCC's sibling call), S3
+ * X1RYUTA's scene stops where it starts (frame 476 of sc168_load: 145 logic states to the original's 1,403), and
+ * the original patched to jump there stops the same way (9 Nov 2026) */
+NO_SIBCALL void sc_scene_start(void);
 s32 sc_hq_to_front(s32 a, s32 force);
 s32 sc_hq_pair_map(s32 k);
 

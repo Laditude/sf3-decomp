@@ -583,7 +583,6 @@ LIB(X1D_SAN, 0x0605F32C) void sc_d_san_0605F32C(void)
   int iVar2;
   int iVar3;
   int iVar4;
-  short *extraout_r2;
   ((s32 (*)())0x06043E5C)();
   ((s32 (*)())0x06015620)();
   iVar1 = (*(volatile u32 *)((int)((u32)&scs_d_san_060636A0 + 0x30)));
@@ -591,12 +590,12 @@ LIB(X1D_SAN, 0x0605F32C) void sc_d_san_0605F32C(void)
   s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile u16 *)0x06023A1C));
   ((s32 (*)())0x0600A274)(((int)((u32)&scs_d_san_060636A0 + 0x40)));
   s1st_slTranslate(0x38e0000,0xffc00000,0x38e0000);
+  /* the ship's roll: its own angle (+10) and the rocking, the cosine / 256 (the original: + 0xFF when negative,
+     then SHC's shift helper 0x06020DFC, which leaves its result in r4). Ghidra dropped the shift's result and read
+     the angle through a placeholder for r2 (the object + 10), so the ship turned over and over (seen in play at
+     Destonia's port, 9 Nov 2026) */
   iVar2 = ((s32 (*)())0x060057E0)((int)(*(volatile u16 *)((int)((u32)&scs_d_san_06062364 + 0x4))));
-  if (iVar2 < 0) {
-    iVar2 = iVar2 + 0xff;
-  }
-  ((s32)(iVar2) >> 8);
-  ((s32 (*)())0x06009B54)((int)(short)(*extraout_r2 + (short)iVar2));
+  ((s32 (*)())0x06009B54)((int)(short)(*(short *)(iVar1 + 10) + iVar2 / 256));
   ((s32 (*)())0x06009ADC)((int)*(short *)(iVar1 + 8));
   ((s32 (*)())0x06009A64)((int)*(short *)(iVar1 + 6));
   s1st_slScale(*(int *)(iVar1 + 0x1c),*(int *)(iVar1 + 0x20),*(int *)(iVar1 + 0x24));
@@ -622,16 +621,16 @@ LIBSYM(X1ENDING, 0x06063070) extern u8 scs_ending_06063070[];
 LIB(X1ENDING, 0x0605EBE4) void sc_ending_0605EBE4(void)
 {
   int iVar1;
-  gh_uint extraout_r2;
   int iVar2;
   gh_dword a1;
   gh_uint uVar3;
   gh_uint uVar4;
   uVar3 = 0;
   a1 = 0x60c0000;
-  iVar2 = (int)((gh_ulonglong)((gh_longlong)*(int *)((*(volatile u32 *)0x0602A054) + 4) * 0x91a2b3c5) >> 0x20);
-  ((s32 (*)())0x06020DF6)();
-  uVar4 = iVar2 + (gh_uint)((extraout_r2 & 0x80000000) != 0);
+  /* the play time (frames) in minutes: the original divides by 3600 as a multiply by 0x91A2B3C5, SHC's shift
+     helper 0x06020DF6 (>> 11) and the dividend's sign bit; Ghidra lost the shift and read the sign from a
+     placeholder, as in S2's and S1's x1ending.c (fixed there 9 Nov 2026 morning; this copy the afternoon) */
+  uVar4 = *(int *)((*(volatile u32 *)0x0602A054) + 4) / 3600;
   ((s32 (*)())0x06012FF8)(((int)((u32)&scs_ending_06061958)),a1);
   iVar2 = 0;
   do {
@@ -1019,6 +1018,7 @@ LIB(X1EPILOG, 0x0605E4E8) void sc_epilog_0605E4E8(void)
 
 /* X1EPILOG 0x0605E85C (PD 1 copies; x1epilog.c f_0605E85C) */
 LIBSYM(X1EPILOG, 0x0605F230) extern u8 scs_epilog_0605F230[];
+LIBSYM(X1EPILOG, 0x0605F2B0) extern s32 scs_epilog_0605F2B0();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIB(X1EPILOG, 0x0605E85C) void sc_epilog_0605E85C(void)
 {
   (*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) = (gh_byte *)*(*(u32 *volatile *)0x00290000);
@@ -1031,7 +1031,7 @@ LIB(X1EPILOG, 0x0605E85C) void sc_epilog_0605E85C(void)
     (*(volatile u16 *)((int)((u32)&scs_epilog_0605FF4C + 0xB4))) = (*(volatile u16 *)0x060A0008);
   }
   ((s32 (*)())((int)((u32)&scs_epilog_0605F230)))();
-  ((s32 (*)())((int)((u32)&scs_epilog_0605F230 + 0x80)))(((int)((u32)&scs_epilog_0605FB58 + 0x20)));
+  scs_epilog_0605F2B0(((int)((u32)&scs_epilog_0605FB58 + 0x20)));
   *(*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) = *(*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) & 0xf7;
   ((s32 (*)())0x0600DEC0)(1);
   s1st_0A234(0,0);
@@ -1272,6 +1272,7 @@ LIB(X1HNEND2, 0x0605EC60) void sc_hnend2_0605EC60(void)
 
 /* X1HNEND2 0x0605F058 (S2 1 copies; x1hnend2.c f_0605F058) */
 LIBSYM(X1HNEND2, 0x0605F9F4) extern u8 scs_hnend2_0605F9F4[];
+LIBSYM(X1HNEND2, 0x0605FA74) extern s32 scs_hnend2_0605FA74();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIBSYM(X1HNEND2, 0x060614DC) extern u8 scs_hnend2_060614DC[];
 LIBSYM(X1HNEND2, 0x06062E74) extern u8 scs_hnend2_06062E74[];
 LIB(X1HNEND2, 0x0605F058) gh_undefined4 sc_hnend2_0605F058(void)
@@ -1287,7 +1288,7 @@ LIB(X1HNEND2, 0x0605F058) gh_undefined4 sc_hnend2_0605F058(void)
     (*(volatile u16 *)((int)((u32)&scs_hnend2_06063F20 + 0xD0))) = (*(volatile u16 *)0x060A0008);
   }
   ((s32 (*)())((int)((u32)&scs_hnend2_0605F9F4)))();
-  ((s32 (*)())((int)((u32)&scs_hnend2_0605F9F4 + 0x80)))(((int)((u32)&scs_hnend2_06062E74)));
+  scs_hnend2_0605FA74(((int)((u32)&scs_hnend2_06062E74)));
   ((s32 (*)())0x06043D24)(((int)((u32)&scs_hnend2_06062E74 + 0xD4)));
   ((s32 (*)())((int)((u32)&scs_hnend2_060614DC)))();
   pipe_r0 = ((s32 (*)())((s32 (*)())0x0600DEC0))(1);

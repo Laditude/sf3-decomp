@@ -191,12 +191,24 @@ def main():
     ap.add_argument('--disc', default=os.environ.get('SCENES_DISC') or 'S3')
     ap.add_argument('--jobs', type=int, default=3)
     ap.add_argument('--full', action='store_true')
+    ap.add_argument('--packed-only', action='store_true',
+                    help='lockstep: only the files whose image copy is the packed build (no relinked build whose '
+                         'pre-load test passed: tools/decomp/decomp_image.relink_passed)')
     a = ap.parse_args(argv)
     disc = a.disc.upper()
     s = setup(disc)
     build = s['build']
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
         f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(build, 'src')) if f.endswith('.c'))
+    if a.packed_only:
+        # 9 Nov 2026: a file that goes into images relinked (its pre-load test passed) needs no packed lockstep, which
+        # only guards the packed build it doesn't ship; their cached results stay as they are
+        sys.path.insert(0, os.path.join(HERE, '..', 'tools', 'decomp'))
+        import decomp_image
+        decomp_image.set_disc(disc)
+        rel = [f for f in files if decomp_image.relink_passed(f)]
+        files = [f for f in files if f not in rel]
+        print(f'{len(rel)} files ship relinked (pre-load passed): not run; {len(files)} to run', flush=True)
     common = hashlib.sha1('\n'.join(
         [a.kind, disc, ' '.join(tool)] + [code_sha(p) for p in TOOLS[a.kind]] + [stamp(CORE)]
         + ([os.path.basename(os.path.dirname(scene_states_fast_py()))] if a.kind == 'test' else [])

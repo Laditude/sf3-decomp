@@ -3577,6 +3577,60 @@ helpers and ZSYS. The 152 game functions are in `decomp/s3/1st.c`; the libraries
 - **Glue**: "Unsupported Feature / Please report to Kodera" (SGL's hook), ZSYS's interrupt set.
 - **Testing** (`decomp/README.md`): captured calls of a town and a battle, planted scenarios for the loader, the sound pump, the DSP jobs, textures and fades, lockstep on four states; a damage roll a point apart in a fifth is the frozen seed's frame timing (the same C with a delay matches).
 
+## The program, 1ST: the sound library (code, from the decomp, 9 Nov 2026; `decomp/s3/1st_sound.c`)
+
+The SH-2 side of the sound system, 0x06017338-0x060192CB: 46 functions compiled without optimisation (a frame pointer,
+every value through the stack), the library linked whole: 26 are called on S3 (1ST's start-up and request pump, the
+PCM voice library X039, the movie players X009/X049), 20 by no S3 file. It touches only SGL (two calls), the
+compiler's memset/memcpy (0x06020EB4, 0x06020F08), its variables at 0x060239BC-0x060239E0 and 0x06029D84, and
+sound RAM (0x25A00000), which it shares with the 68000 driver (SOUND.ENV, `MUSIC_AUDIT.md`).
+
+- **The driver's header** (sound RAM): +0x400 the area table, +0x404 the command queue, +0x408 the area map (each an
+  offset into sound RAM), +0x412/+0x414 a flag area's address in two halfwords (kept at 0x06029D84; 1ST's stereo
+  setting writes its byte +3), +0x418 a result word (command 0x89), +0x4E0/+0x4E1 a byte pair (below). On S3 the
+  queue is at 0x25A00700, the map at 0x25A00500.
+- **Variables**: 0x060239BC busy (commands refused while set), 0x060239C0 the area table, 0x060239C4 the queue,
+  0x060239C8 the map, 0x060239CC the queue + 0x80 (a state word per slot), 0x060239D0 + 0x90 (two words),
+  0x060239D4 + 0x94 (six words), 0x060239D8 + 0xA0 and 0x060239DC + 0xB0 (word tables), 0x060239E0 the queue slot in
+  use.
+- **A command**: 7 slots of 16 bytes; the parameters from +2, then the command word at +0 (the command in its high
+  byte), which the driver clears when it takes the command. Each command function: busy -> 1; busy set, a free slot
+  found (0x060191F8: from the slot in use onward when that one is still taken, else from the first slot; none -> busy
+  cleared, 1), the parameters and the word written, busy cleared, 0. Nothing waits for the driver except command 0x08
+  (sent twice, each waited for: 0x06017338 spins until the slot's word is 0, or, when the driver's byte +0x4E1 has
+  bit 7, writes 0x80 to +0x4E0) and 0x89 (+0x418 cleared, then read until the driver sets it).
+- **Commands** (function, parameters as written at +2...): 0x01 song start 0x06017BA8 (slot, SEQ bank, song,
+  priority); 0x02 stop 0x06017CA8 (slot); 0x03 hold 0x06017D34; 0x04 let go 0x06017DC0; 0x05 volume 0x06017E4C
+  (slot, volume, fade); 0x07 0x06017F28 (slot, -, a 16-bit value high byte first); 0x08 0x060175F8 (a: the start-up,
+  0); 0x09 0x06018000 (b << 3 | c, a << 5 | d, e, f); 0x0A, 0x0B, 0x13 (none); 0x0E 0x06018158 (a, b | c); 0x10
+  (5 bytes: 0x06017A48 sends 0,0,0,1,0 and 0x06017AF8 1,0,0,0,0, the reset request 0xFF; 0x06018D78 sends five
+  arguments into the slot in use with no busy check or slot search, then clears busy); 0x11 (a, b, c); 0x12, 0x14
+  (a, b); 0x15 0x06018F94 (slot, -, v >> 8, v: as 0x07, but v is a byte, so +4 is always 0); 0x80 0x06018824
+  (a << 5, b << 5: the start-up 7, 7); 0x81 0x060188F8 (two pan codes: 0, 0); 0x82 (a: 15); 0x83 (a: 0); 0x85
+  0x06018270 (12 bytes, the last 0, from two parameter blocks: X039's voice clips, the movie players through 0x06018230, which
+  clears the second block's byte 10 first); 0x86 0x06018424 (a); 0x87 0x060177E0 tone bank (bank, b: banks 0 and 1
+  at the start-up, 2 when a group's TON is in); 0x88 (a, b << 5 | pan code); 0x89 (a; the result word); 0x8A
+  0x060184E8 (7 bytes from a block, X039; 0x060184B0 clears its byte 10 first); 0x8B, 0x8C (a byte through a
+  pointer). Unused on S3: 0x07, 0x09-0x0B, 0x0E, 0x11-0x15, 0x88, 0x89, 0x8B, 0x8C and 0x06018D78's 0x10.
+- **Pan code** (0x06019190): -15..15 as 0..15 and 0x11..0x1F (bit 4 the left side).
+- **Areas** (0x06019098, 0x0601755C): the map's 8-byte entries {kind << 28 | id << 24 | offset (20 bits), size word},
+  ended by an entry whose top byte is 0xFF; 0x0601755C copies n bytes into the area (kind, id) and sets bit 31 of its
+  size word (an area not in the map: the copy goes through an address never set). 1ST loads eight 4-byte settings
+  from 0x060A8000 into areas (0,0-2), (1,0-3), (2,0).
+- **Reads**: 0x060189C0 a slot's state word (its high byte as a word, its low byte; 1ST's jingle watch reads slot 1),
+  0x06018A28 / 0x06018A64 the words at + 0xB0 / + 0xA0, 0x06018AC8 / 0x06018AF8 the words at + 0x90 / + 0x94.
+- **The start-up** (0x06017380, from 1ST 0x0601252C with {driver 0x060A0000, 0x7E00 bytes, map 0x060A7E00, 0x200
+  halfwords}): SGL system command 4 and a frame synch, the sound chip's common register 0x25B00400 = 0x200, 0xB000
+  bytes of sound RAM cleared, the driver program copied to its start, the header's addresses taken, the map copied
+  into the area the area table's third word names (n * 2 + 4 - (n * 2) % 4 bytes), SGL command 3 and a synch, 1,000
+  reads of work RAM-L as a delay, busy cleared.
+- **Testing** (`decomp/README.md`): funcdiff on all 46 (the low 4 KB of sound RAM from a state loaded into each run);
+  in the emulator from four saves (towns 11 and 13, battles 4, 8 and 15) and from power-on, the library's C sends
+  the same commands in the same order as the original (the queue's parameter bytes recorded every frame), with
+  identical game logic. The audio is not bit-identical: the C reaches a command's word in fewer cycles, so the driver
+  takes it a tick earlier (two driver bytes apart, its tick count); 1ST's game code in C (the sound library original)
+  moves the audio as much, so any change of the SH-2's timing does.
+
 ## Scene files: the code Sega linked into every scene (code, from the decomp, 2 Nov 2026; `decomp/s3/scenes`)
 
 S3's 169 scene files (X1*.BIN at 0x0605E000) hold about 12,700 functions but only about 2,300 distinct ones: Sega
@@ -3608,6 +3662,19 @@ shared ones is written once (`lib*.c`, `decomp/README.md` "Scene files").
   not yet traced in the code).
 - Open: the fairy's visit (sc_fairy_visit) keeps r12 from its caller for scenarios other than 1-3 (not reached in
   any state yet); X1KANSHO's light fetch calls 0x0604415C without setting r4 (whatever the caller left there).
+- (verified, 9 Nov 2026, a scan of every literal call target in S3's scene files and modules) **Stale calls into the
+  middle of engine functions**, entries of older modules: X1RYUTA (scene 168) 0x06044550 (its start, above) and
+  0x06044538 (a debug display), both inside X006's `x006_gouraud_set`; X1KANSHO (scene 165, the gallery) 0x06044144
+  and 0x0604415C (its light fetches, inside X006's map set-up 0x06044040) and 0x0605480C / 0x06054818 (inside X007's
+  0x06054650 or X008's 0x0605477C, whichever is at 0x06054500). The same two call into the middle of some 40 of
+  1ST's game functions (the sound pump + 0x30, the debug prints, the waits). No other scene or module calls into no
+  entry of the decompiled modules or 1ST's C (X004, dead, aside); the ported scenes in the bank files don't either.
+  Both scenes are developer tools left on the disc: their text is a viewer's (camera position and target, angles,
+  distance, polygon counts, colour rates for the background layers and sprites, pad help: C display, Z control, R
+  speed, L translation, X/A zoom; X1RYUTA's S exit and a yes/no question), they sit after the epilogue with X1SAMPLE
+  (166) and X1SHOP_T (167), no story scene or scene change asks for rows 165 or 168, and from a row request both stay
+  faded out (X1RYUTA, lit by hand, shows only a flat textured floor). Reached through the debug menu's Scn only. The
+  decomp doesn't keep the stale entries' bytes, so in decomp images these two don't play as on the disc.
 
 ## X004, a dead model system (code, 31 Oct 2026)
 
