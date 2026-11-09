@@ -101,6 +101,17 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   frames of a run as a difference when the logic drifted by a few frames (S1 X1BOCHIM, X1BTL24, S2 X1BTL214, PD
   X1OPPREM: the "known" differences); call_args's data flow stops at a switch's jump table.
 
+- **Normal linking (F2b), 9 Nov 2026: `python -I tools/decomp/relink.py FILE [--disc D]`** for a scene file that is
+  entirely C (no ENTRY(), nothing kept) and whose C names nothing inside the file by number: its functions are linked
+  one after another from the start of the code region (no slots, no original code); the header, the data after the
+  code and the data islands between functions (strings, small tables the C names through symbols at fixed addresses)
+  keep the original's bytes at their addresses; the header's code entries (jump trampolines `d001 402b 0009 0009
+  ADDR`) and any word outside the code naming a function's start get the new address. Output `<build>/relink/FILE`
+  (the original's size: a drop-in file) and `FILE.map`. Test: scene_lockstep with `SCENES_OUT=<build>/relink` (the
+  whole file is written over the original at a load state). First results: the 41 eligible files (S3 9, S1 7, S2 22,
+  PD 3) all play with no logic difference; 23,928 bytes of code freed (7.2%). Function tests (funcdiff) don't apply
+  yet: they call a function at the same address in both builds.
+
 ## Scene files (S3's 169 X1*.BIN, loaded at 0x0605E000; 2 Nov 2026)
 
 Sega linked the same object files into most scenes: scene objects, the debug displays, battle helpers... About 12,700
