@@ -193,6 +193,14 @@ def main():
     cache = json.load(open(cpath)) if os.path.exists(cpath) else {}
     keys = {f: key(f) for f in files}
     todo = [f for f in files if a.full or cache.get(f, {}).get('key') != keys[f]]
+    # the biggest files first (9 Nov 2026): the workers take the files in this order, so a big one left for last
+    # ran alone while the job's other slots idled (S3's test round: 159 files in 30 minutes, one more for 30).
+    # Size: the functions or states the file's last result counted, plus its real calls; a file never tested first.
+    def size(f):
+        line = cache.get(f, {}).get('line', '')
+        n = [int(x) for x in re.findall(r'(\d+) (?:functions?|states)', line)]
+        return sum(n) if n else 10 ** 6
+    todo.sort(key=lambda f: -size(f))
     print(f'{disc} {a.kind}: {len(files)} files, {len(files) - len(todo)} cached, {len(todo)} to test', flush=True)
     lines = {}
     if todo:

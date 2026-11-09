@@ -72,6 +72,35 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
    with Start pressed a frame later (30 Oct 2026), so compare that new game's logic in funcdiff instead. `--save FRAME OUT` saves a boot state (for captures of what happens
    then).
 
+## How the work runs (revised 9 Nov 2026, from the 8-9 Nov night)
+
+- **Rounds per disc, small and often.** A round is: every file of the disc rebuilt (packed), then
+  `verify_cache.py test`, then `verify_cache.py lockstep --impact`, then a commit of exactly the files that round
+  built. Never test after a partial rebuild (a library edit changes every file that includes it: round 2 of 8 Nov
+  tested 166 stale S3 hybrids). Since the cache keys narrowed (8 Nov) a round after a few fixes takes minutes (S3
+  round 5: 4 files retested in under a minute, 2 replayed in lockstep), so a disc can be verified and committed
+  after each fixer batch instead of after a night's worth.
+- **Sources frozen per disc while its round builds**; fixers work on the other discs. Shared sources span discs:
+  S3's library files (lib_*.c in decomp/s3/scenes) are compiled into S1/S2/PD files too, and `lib_xdisc.c` is used
+  by every port: edit them only when no disc's rebuild is pending, and verify every disc with a copy.
+- **Fix bug classes at the source first, fixers for what is left.** The night's fixes were mostly classes a tool
+  finds by itself: missing arguments (`call_args.py`, from the original's registers by data flow), junk stack
+  arguments (`--trim`), register placeholders read as values (`--placeholders`), SHC's shift helpers and Ghidra's
+  multiply-and-shift divisions (plain `>> N` and `/ N`), a pointer typed with the wrong element size (the camera
+  object). Run these on every new draft before it is tested; fixers get lists of what they can't settle, each
+  source file in one list (`shrink_list.py`, the regs/args lists), two at a time.
+- **Where fixer time pays**: functions whose test differs (DIFF lists: 8 of 8 battle functions on S1/S2 fixed or
+  explained), shared library blocks (one fix, many copies), and register placeholders. Not: shrinking a scene's own
+  functions to fit the packed layout (about 1 in 6 per list; GCC's code generation, not the C, is what's left):
+  F2b removes those limits.
+- **Small fixes by hand** when the cause is already known (S2 X1ENDING's lost shift: one disassembly read), a fixer
+  when it needs a search.
+- **Known limits of the tools** (to fix when the tool is next changed anyway, since a change invalidates the
+  results it keys): funcdiff's retries at 20,000,000 steps can run for hours on one function (scene_test now stops
+  a run after 30 minutes: S3 X1BTL321 0x0605E544); lockstep's call check takes an extra sound call in the last
+  frames of a run as a difference when the logic drifted by a few frames (S1 X1BOCHIM, X1BTL24, S2 X1BTL214, PD
+  X1OPPREM: the "known" differences); call_args's data flow stops at a switch's jump table.
+
 ## Scene files (S3's 169 X1*.BIN, loaded at 0x0605E000; 2 Nov 2026)
 
 Sega linked the same object files into most scenes: scene objects, the debug displays, battle helpers... About 12,700

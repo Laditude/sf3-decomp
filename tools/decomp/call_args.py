@@ -40,6 +40,9 @@ def nparams(ps):
     return 0 if ps in ('', 'void') else ps.count(',') + 1
 
 
+X22_COUNTS = {}                              # slot -> X022's own count (a call named x022_ is counted by it)
+
+
 def engine_counts():
     """{address: registers read} for the engine functions with C (capped at 4), the export slots by X012/X022"""
     out = {}
@@ -50,7 +53,17 @@ def engine_counts():
     x22, x12, _ = scene_test.export_slots()
     for slot in set(x22) | set(x12):
         out[slot] = min(max(x22.get(slot, ('', 0))[1], x12.get(slot, ('', 0))[1]), 4)
+        if slot in x22: X22_COUNTS[slot] = min(x22[slot][1], 4)
     return out
+
+
+def call_count(body, s, tgt, counts):
+    """the registers the callee of the call at body[s:] reads: a call the C names x022_... by X022's count at a shared
+    export slot (the converter's judgement that X022 is loaded there; 9 Nov 2026: X022's actor_get reads r4 alone,
+    X012's slot reads four), any other by the larger of the two"""
+    name = body[s:body.index('(', s)].strip()
+    if name.startswith('x022_') and tgt in X22_COUNTS: return X22_COUNTS[tgt]
+    return counts.get(tgt, 0)
 
 
 def names_of(text):
@@ -182,10 +195,8 @@ def cval(v):
 def folders(disc):
     """(generated sources, originals, analysis cache) of a disc's scene build"""
     import scenes
-    if disc == 'S3':
-        build = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
-    else:
-        build = os.path.join(WORK, 'decomp_build', disc, 'scenes')
+    # SCENES_OUT on any disc (9 Nov 2026: fixers building in their own folder on S1/S2/PD saw the main build's sources)
+    build = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', disc, 'scenes')
     orig, cache = scenes.folders(disc)
     return os.path.join(build, 'src'), orig, cache
 
@@ -218,7 +229,7 @@ def scan(disc, files, counts):
             stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
             body = text[pos:stop]
             cs = calls_in(body, names)
-            short = [c for c in cs if nargs(c[3]) < counts.get(c[2], 0)]
+            short = [c for c in cs if nargs(c[3]) < call_count(body, c[0], c[2], counts)]
             if not short: continue
             fend = min([s for s in starts if s > a] + [BASE + len(code)])
             oc = trace(code, a, fend)
@@ -231,14 +242,19 @@ def scan(disc, files, counts):
                 call = body[s:e]
                 cl = ln + body[:s].count('\n')
                 rec = dict(file=file, func=a, k=idx, src=src, line=cl, call=call, tgt=tgt, n=nargs(args),
-                           want=counts[tgt], regs=None, verdict='', new=None)
+                           want=call_count(body, s, tgt, counts), regs=None, verdict='', new=None)
                 if len(mine) != len(theirs):
                     rec['verdict'] = f'unpaired: {len(mine)} C calls to {tgt:08X}, {len(theirs)} in the original'
                     out.append(rec); continue
                 regs = theirs[idx]; rec['regs'] = regs
                 have = nargs(args)
-                top = max([r - 3 for r in regs] + [have])            # the registers the original sets: r4.. -> 1..
-                need = min(counts[tgt], top)
+                # the arguments the original passes: the run of registers it sets from r4 up (r4.. -> 1..); one set
+                # above a register it leaves alone is scratch, not an argument (9 Nov 2026: X022's actor_get(32) with
+                # r7 set and r5 not, counted by X012's four parameters at the shared slot)
+                run = 0
+                while 4 + run in regs: run += 1
+                top = max(run, have)
+                need = min(rec['want'], top)
                 if need <= have:
                     rec['verdict'] = 'the original sets no more registers for it'
                     out.append(rec); continue
