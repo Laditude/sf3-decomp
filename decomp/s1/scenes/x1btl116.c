@@ -310,7 +310,7 @@ ORIG(0x0605EBB8) void f_0605EBB8(int param_1,int param_2,int param_3,int param_4
   dVar2 = 0x606035c;
   f_0605FD5C(0x72,0x606035c);
   f_0605FD5C(0x75,0x6060338);
-  f_0605FD5C(0x74);
+  f_0605FD5C(0x74,0x606035c);   /* original: r5 = r10 (0x606035c) */
   s1st_sound_cmd(0x234);
   f_0605FDD4(0x74);
   s1st_sound_cmd(0x233);

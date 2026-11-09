@@ -30,7 +30,7 @@ undefined4 f_0605EA38(int param_1);
 int f_0605ECC8(uint param_1,undefined4 param_2,int param_3,int param_4);
 void f_0605ED34(void);
 undefined1 f_06060548(short param_1);
-undefined4 f_06060610(word param_1);
+undefined4 f_06060610(word param_1,int param_2,int param_3,int param_4,int param_5,word *param_6);
 undefined4 f_06060650(undefined4 param_1,undefined4 param_2,word *param_3);
 
 ORIG(0x0605E7EC) undefined4 f_0605E7EC(void)
@@ -228,18 +228,17 @@ ORIG(0x06060548) undefined1 f_06060548(short param_1)
   return uVar3;
 }
 
-ORIG(0x06060610) undefined4 f_06060610(word param_1)
+ORIG(0x06060610) undefined4 f_06060610(word param_1,int param_2,int param_3,int param_4,int param_5,word *param_6)
 {
   short sVar2;
   undefined4 uVar1;
-  word *in_stack_00000008;
   
   if (param_1 == 0x96) {
     sVar2 = f_060606C8(param_1 == 0x96,0);
     uVar1 = 0xffffffff;
     if (sVar2 == 1) {
-      *in_stack_00000008 = 0x84;
-      in_stack_00000008[1] = 0xffff;
+      *param_6 = 0x84;
+      param_6[1] = 0xffff;
       uVar1 = 1;
     }
   }
@@ -925,7 +924,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
   x012_e36(2,4);
   x012_unit_has_held_triggers(0x40, 0x3);
   iVar2 = 1;
-  (*(code *)0x2718428)(0x40);
+  (*(code *)0x2718428)(0x40,iVar2);   /* original: r5 = r14 (=1, as in ai_strategy_magic(0x40,1)) */
   x012_cost_fill(5);
   s1st_sound_cmd(0x213);
   s1st_sound_cmd(0xf0);
@@ -960,7 +959,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
   x012_unit_slot_param(2, 0x3000);
   x012_ai_strategy_magic(0,1);
   (*(s16 *volatile *)0x0603CA80)[1] = 0xf000;
-  (*(code *)0x2718428)(0x3e,1);
+  (*(code *)0x2718428)(0x3e,1,0x10000000,1);   /* original: r5 = r14 (1); r6/r7 are what the earlier calls left (strategy_item's 0x10000000, return_home_ex's 1) */
   dVar6 = 0x606259c;
   x012_path_dirs(0x3e,0x606259c);
   x012_ai_return_home(0x3e);

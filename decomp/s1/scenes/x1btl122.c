@@ -913,7 +913,7 @@ ORIG(0x0605EF98) void f_0605EF98(undefined4 param_1,int param_2,int param_3,int 
   x012_unit_set_trigger_mask(0x3f,0x3d);
   x012_cost_fill(10);
   iVar2 = 1;
-  (*(code *)0x2718428)(0x3d, 0x1);
+  (*(code *)0x2718428)(0x3d, 0x1, 0x4900000, 0x1);
   x012_cost_fill(0x14);
   dVar4 = 0x606191c;
   x012_path_dirs(0x3d,0x606191c);

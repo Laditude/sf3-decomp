@@ -212,7 +212,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(undefined4 param_1,undefined4 param_2,int
     *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 2;
     iVar5 = x012_unit_path_to(0x3d);
     *(byte *)(iVar5 + 0x5c) = *(byte *)(iVar5 + 0x5c) | 0x40;
-    FUN_06070414((*(volatile u32 *)0x060621F4),0x6060194);
+    FUN_06070414((*(volatile u32 *)0x060621F4),0x6060194,param_3,0x1c);
     iVar5 = 10;
     do {
       iVar4 = 0x11;
