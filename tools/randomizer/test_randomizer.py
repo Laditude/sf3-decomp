@@ -492,6 +492,13 @@ class Importer(unittest.TestCase):
         self.assertEqual(importer.set_order(os.path.join(self.dir, folder), frames)[1], names[::-1])
         write({'frames': names[1:]})
         self.assertIn('orders 43 of the folder\'s 44', self.problem('U/sprites/field', folder))
+        import makepack                    # a built pack: a third idle pose the host has no place for goes
+        self.frames(folder, [('Idle (Field)', 3)])
+        write({'frames': names})
+        self.assertIn('orders 44 of the folder\'s 48', self.problem('U/sprites/field', folder))
+        makepack.drop_unplaced(os.path.join(self.dir, folder))
+        self.assertEqual(self.problem('U/sprites/field', folder), '')
+        self.assertEqual(len(importer.frames_in(os.path.join(self.dir, folder))), 44)
         write({'frames': names + ['Walking 9_SSE']})
         self.assertIn('lacks: Walking 9_SSE', self.problem('U/sprites/field', folder))
 
@@ -1299,6 +1306,23 @@ class MakePack(unittest.TestCase):
         self.assertEqual(len(shell(R)), len(shell(base)) - 10)
         for f in rim:                                               # below the shell's cells of its column
             self.assertGreater(max(R.pts[i][1] for i in f[0]), h.H * 0.2)
+        # "flat_top": the crown's rows level at y, the shell's polygons the same, nothing of the hair above it
+        F, _, _ = headmodel.build(dict(spec, flat_top={"y": -0.05, "spread": 0.9}))
+        top = -0.05 * h.H
+        hair = [f for f in F.faces if f[1] == headgear.colour('#5a6a80')]
+        self.assertEqual(len(hair), len(shell(base)))
+        self.assertEqual(sum(abs(p[1] - top) < 1e-9 for p in F.pts), 11)   # the crown point and row 1's ten
+        self.assertAlmostEqual(min(F.pts[i][1] for f in hair for i in f[0]), top)
+        # "tonsure": the crown's first rows skin on the skull (not grown), the hair a ring round them
+        T, _, _ = headmodel.build(dict(spec, tonsure=2))
+        self.assertLessEqual(len(shell(T)), len(shell(base)) - 10)
+        self.assertGreater(min(p[1] for p in T.pts), min(p[1] for p in base.pts))   # the top on the skull
+        # a "mesh" gear item: polygons as given, in the head's own frame (Stella's hair on Sylvia's head)
+        G, _, _ = headmodel.build(dict(spec, gear=[{"type": "mesh", "pts": [[0, -1, 0], [1, -1, 0], [1, -2, 0], [0, -2, 0]],
+                                                    "quads": [[0, 1, 2, 3]], "colour": "#123456"}]))
+        piece = [f for f in G.faces if f[1] == headgear.colour('#123456')]
+        self.assertEqual(len(piece), 1)
+        self.assertEqual(sorted(G.pts[i] for i in piece[0][0]), sorted([(0, -1, 0), (1, -1, 0), (1, -2, 0), (0, -2, 0)]))
 
     def test_new_head_odd_eyes_glasses(self):
         """"iris_right" paints the model's right eye its own colour (Odd-Eye's), the left keeping "iris"; "glasses"

@@ -24,6 +24,10 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
     "neck": [length, radius]  below the chin (0.3 units) and half-width (0.32 of W): a stub into the body
     "skin": "#rrggbb", "skin_shade": (darker skin: neck, under the jaw, inner ears), "hair": "#rrggbb"
     "volume": 1.14    the hair's distance from the middle of the head, against the skull's
+    "tonsure": 2      the crown's first rows of cells bare skin on the skull, the hair a ring round them (a monk's,
+                      an old man's bald crown with tufts at the sides)
+    "flat_top": {"y": -0.1, "spread": 1.0}   the crown's rows level at y (of H, above the skull's top below 0),
+                      their edge straight over row 2's shell (spread of it): a flat-top haircut (hairline front 2)
     "hair_stripe": "#.."  the shell's cells 30 to 60 and 95 to 135 degrees each side in this shade
     "lines": {"count": 5, "spread": 0.6, "width": 0.05, "from": 0.2, "to": 0.6, "colour": darker hair}   strand
                       lines lying on the shell from the front hairline over the crown to the back (Hawel's combed
@@ -779,6 +783,10 @@ def build(spec):
     h.line_front = line['front']
     n = len(COLS)
     is_hair = lambda b, c: b < line[colgroup(COLS[c], COLS[(c + 1) % n])]
+    flat_top = s.get('flat_top')
+    tonsure = s.get('tonsure', 0)                  # the crown's first rows bare (skin on the skull), hair round them,
+                                                   # growing out from the bare edge (grown there, the bare crown rose
+                                                   # to the ring as a cone: Morton's)
     # vertices: grown where every cell about them is hair
     ids = {}
     for r in range(8):
@@ -786,12 +794,16 @@ def build(spec):
             if r == 0 and c: ids[r, c] = ids[0, 0]; continue
             around = [(b, cc % n) for b in (r - 1, r) if 0 <= b < 7 for cc in (c - 1, c)] if r else [(0, cc) for cc in range(n)]
             p = h.ring(r, COLS[c])
-            if around and all(is_hair(b, cc) for b, cc in around):
+            if around and all(is_hair(b, cc) for b, cc in around) and not (tonsure and r <= tonsure):
                 # facets: every other column of the shell out, its neighbours in: ridges running down from the
                 # crown like locks, so the gouraud light breaks on them as on the disc's hair (one colour; the
                 # shading comes from the faces' angles). Alternating by row as well striped the back across
                 f = s.get('facet', 0.0) * ((1.0 if c % 2 else -0.5) if r else 0.0)
                 p = h.grow(p, h.volume * (1 + f))
+                if flat_top and r <= 1:                 # the crown level, its edge straight over row 2's (a flat-top)
+                    q = h.grow(h.ring(2, COLS[c]), h.volume * (1 + f)) if r else p
+                    k = flat_top.get('spread', 1.0) if r else 1.0
+                    p = (q[0] * k, flat_top.get('y', -0.1) * h.H, q[2] * k)
             ids[r, c] = M.point(p)
     centre_at = lambda y: (0.0, y, 0.0)
     textured = []
@@ -801,10 +813,10 @@ def build(spec):
     for c in range(0, n, 2):
         a, b_, d = ids[1, c], ids[1, (c + 1) % n], ids[1, (c + 2) % n]
         if is_hair(0, c) == is_hair(0, c + 1):
-            M.quad(orient(M, [ids[0, 0], d, b_, a], centre_at(0.3 * h.H)), col(hair if is_hair(0, c) else skin))
+            M.quad(orient(M, [ids[0, 0], d, b_, a], centre_at(0.3 * h.H)), col(hair if is_hair(0, c) and not tonsure else skin))
         else:
             for cc, q in ((c, [ids[0, 0], b_, a, ids[0, 0]]), (c + 1, [ids[0, 0], d, b_, ids[0, 0]])):
-                M.quad(orient(M, q, centre_at(0.3 * h.H)), col(hair if is_hair(0, cc) else skin))
+                M.quad(orient(M, q, centre_at(0.3 * h.H)), col(hair if is_hair(0, cc) and not tonsure else skin))
         # the underside is skin all round, as on every disc head: seen from below (a combat camera low in front, the
         # head tilted back) the back hair's underside showed as a plate of hair under the chin (Max's)
         a, b_, d = ids[7, c], ids[7, (c + 1) % n], ids[7, (c + 2) % n]
@@ -825,7 +837,7 @@ def build(spec):
             q = orient(M, q, centre_at(ymid))
             if face: textured.append(q)
             elif hair_cell and rim and not is_hair(b + 1, c): M.quad(q, col(rim))       # a helmet's rim: its last row
-            else: M.quad(q, col((stripe if c in STRIPE_COLS else hair) if hair_cell else skin))
+            else: M.quad(q, col((stripe if c in STRIPE_COLS else hair) if hair_cell and b >= tonsure else skin))
     h.face_mesh, h.face_rejects = None, []
     for k, mesh in enumerate(h.meshes if cells else ()):  # the face on a disc face's own polygons: the first that fits
         built = disc_face(M, h, ids, cells, line, top, side, mesh)

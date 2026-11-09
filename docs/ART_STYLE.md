@@ -55,6 +55,11 @@ listed under Not yet studied; nothing here should be applied to them without mea
 - **Centred on the body.** The head goes where the host's face was: its chin on the host's chin, across at the
   middle of the host's face (its textured polygons), not of its lowest part: a host's hair swept to one side
   (Synbios P2's) put Max's and Deanna's promoted heads 0.35 units off their necks.
+- **A host head hanging hair or a beard below its chin** misleads the chin's place (its lowest point in front is
+  the beard's tip, or among long hair the hair's ends behind the neck): set the chin by hand at the body's neck
+  (makepack "chin": Gort's and Gyan's dwarf packs, Obright's, Mae's and Earnest's unpromoted packs, whose heads
+  landed behind their necks, Eric's and Jaro's a unit and more low). Compare each pack head's anchor with the
+  bottom of its textured face before building on it.
 - **Skin under the jaw.** Seen from below, every disc head's underside is skin; hair that hangs lower than the jaw
   (Julian's, Justin's, Honesty's, Arthur's, Waltz's) hangs behind the neck. A combat camera low in front sees
   it when the head tilts back.
@@ -115,6 +120,9 @@ own art, within the ranges below.
   ring round the iris. Too much white or light grey is the commonest way a new eye looks wrong.
 - Colours: any iris colour the character's art gives; the lid near black, tinted toward the hair or skin. Odd
   eyes, one colour each, where the character has them (Odd-Eye: "iris_right").
+- **Eyes shut in a grin** (Knuckles's): the painted eye hidden (every colour of it the skin's, no pupil, no shine)
+  and an arc drawn over its place ("paint" "line", raised in the middle), thinner than the brow above it. Short
+  eyes in the lid colour read as two black bars under the brows.
 
 ### Brows
 
@@ -184,6 +192,24 @@ own art, within the ranges below.
   stood off it in an arch, Sig's first), a headband going round the bare scalp.
 - **Buns are the hair's own.** The hair round the head made fuller, a wrap sunk into it, a modest puff out of the
   wrap: one joined shape (Minto's). Tubes stacked on top of the head read as separate shapes, a tower.
+- **An updo with loops** (S3's Stella, monster 155, X8PC855): her head is a face with a cage of flat bands over it
+  and no scalp, a bun of bands high at the back of the crown. Sylvia wears Stella's own bands (headgear "mesh",
+  fitted by the faces' heights and pressed to our head's depth) over a close cap of her hair (volume about 1.08, no
+  facets). Built from scratch, loops must close back onto the bun's side (two ribbons, up and out, then down);
+  left open or as thin tubes they read as antennae.
+- **A flat-top** (Varios's, a short Guile-style cut): the sides short (volume about 1.07, no facets), the crown level
+  and its edge stepped in from the side hair (headmodel "flat_top", spread about 0.86), so the walls lean in like
+  cropped hair. The edge straight over the side hair, or the top high above the skull, reads as a hat. **A mullet**
+  adds long hair behind only: the back hairline at row 7 and a curtain from about 125 to -125 through the back.
+- **A tonsure** (Frayja's, Morton's): the crown's first rows bare skin on the skull ("tonsure"), the hair a ring
+  round them growing out from the bare edge. Grown at that edge too, the bare crown rose to the ring as a cone.
+  Keep the hairline a full head's (front 2) so the face is fitted as usual; the tonsure bares the front rows.
+- **Caps and hoods over hair** are the shell in the cap's colour (no facets), the hair below it its own colour:
+  fringe locks rooted under the cap's edge, joined by a short sheet ("near" curtain) so they don't read as a tiara
+  or a visor, and long hair as a curtain from the ears (Mayfair's, Cynthia's, Khris's, Milo's, as Aaron's pot). A
+  tall cylinder cap is a flat-top raised high (Sane's, y -0.42); a mitre the same narrowed (Torasu's). A turban is
+  a smooth shell with its edge a shade darker ("rim") and its tail a tube outside the shell (Cray's: inside it the
+  tail was buried).
 - **The temples stay clear to the eye's outer corner;** side hair covers the ears and the head's sides, not the eye
   band. (headmodel: the temple hairline at row 2 with the front; at row 3 it reached below the eyes' tops.)
 - **Spikes are blades:** three-sided pyramids whose base is long and narrow, pointed toward the tip and wide at the
@@ -204,6 +230,12 @@ own art, within the ranges below.
   no hairline, Medion's temple polygon runs from the crown to the cheek and its texture twists, and the painted
   band broke at the temples (Bill's).
 - Rings of gear round the whole head stand off the face; use them for crowns and circlets, not headbands.
+- **A jewelled band** (Polnareff's circlet): the band's front painted, its jewels too (a diamond in the middle with
+  a lighter facet, smaller round ones either side, scrollwork lines between). Build nothing out of a band the art
+  doesn't show standing out: a dark streak beside his circlet was a spike of his hair, and the "feather" built
+  there was wrong (the owner, 9 Nov). A band painted across the face shows only below the hairline: for a deep
+  one, move the front hairline a row higher (Polnareff's at row 1, the band 0.13 to 0.32), or the shell hides its
+  top half.
 - **Glasses** on a young face are painted: round dark rims a texel or two thick about each eye where it sits, a
   bridge across the nose, arms out to the sides, a small white glint high on each lens (Hawel's). The disc's one
   pair (Unoma's, an old man's) is built frames standing off the face; study it before building a pair.
@@ -244,8 +276,12 @@ own art, within the ranges below.
   plume a crest on the helm (Gort's); cheek guards flat two-sided plates beside the face (Gates's, Lloyd's); a
   kettle helm's brim a flat ring (Aaron's).
 - **A coif or hood** is the shell down to the jaw at the sides (hairline "side" 7), framing the face within 60
-  degrees; the neck stub in its colour ("neck_colour"); a flared band at the neck for its fall over the shoulders
-  (Lemon's). No ears.
+  degrees, the neck stub in its colour ("neck_colour"), and below it the mail falls from the ears to the shoulders:
+  a curtain from the shell at ear height round the sides and back, flaring out, and a second under the chin across
+  the front (Lemon's). Not in at the neck: following the jaw in and then out in a flared band it read as a
+  bonnet (the owner, 8 Nov). No ears.
+- **Other things worn as helmets** are built the same way: Aaron's cooking pot upside down is the shell smooth with
+  a lighter rim and its three feet standing up on top (cones a third of the way round each), no brim.
 - **A cloth wrap or bandana** is the shell in its colour too, but smooth and close ("facet" 0, volume 1.12),
   a darker hem across the forehead and knot tails behind (a "headband"), and the hair showing below it at the
   sides and back (a curtain hung from its edge, tufts over the ears). Faceted and puffed out like hair it read as
