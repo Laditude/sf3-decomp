@@ -48,6 +48,7 @@ input[type=checkbox] { vertical-align: -2px; }
 .status.ok { color: var(--green); }
 
 #main { display: grid; grid-template-columns: 148px 1fr 1fr; min-height: 0; }
+#main > section { min-width: 0; }   /* a wide table or line scrolls in its panel instead of widening the column */
 
 /* the cast palette */
 #cast { background: #10172b; }
@@ -175,6 +176,34 @@ input[type=checkbox] { vertical-align: -2px; }
 .town .tev { margin: 3px 0 6px; padding-left: 6px; border-left: 2px solid #24305a; cursor: pointer; }
 .town .tsay ul { margin: 2px 0 4px 18px; padding: 0; }
 .town .tsay li { margin: 1px 0; }
+/* the Battle tab: the battle's units, the force's places, its events */
+.battle { padding: 6px 10px 24px; }
+.battle .bsum { margin: 2px 0 8px; line-height: 1.5; }
+.battle .bhead { color: var(--gold); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 12px 0 4px; }
+.battle table.bunits { border-collapse: collapse; width: 100%; font-size: 12px; }
+.battle .bunits th { text-align: left; color: var(--dim); font-weight: 600; border-bottom: 1px solid var(--line); padding: 3px 5px; position: sticky; top: 0; background: var(--panel); }
+.battle .bunits td { padding: 3px 5px; border-bottom: 1px solid #1f2a4a; vertical-align: middle; }
+.battle .bunits td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.battle .bunits td.u { color: var(--dim); font-family: var(--mono); }
+.battle .bunits td.mon { white-space: nowrap; }
+.battle .bunits td.mon img { height: 22px; image-rendering: pixelated; vertical-align: middle; margin-right: 4px; }
+.battle .bunits td.ai { color: var(--dim); }
+.battle .bunits .holds { color: var(--gold); white-space: nowrap; }
+.battle .bunits tbody tr { cursor: pointer; }
+.battle .bunits tbody tr:not(.more) td { border-bottom: none; padding-bottom: 0; }
+.battle .bunits tbody tr.more td { padding-top: 0; }
+.battle .bunits tbody tr:hover, .battle .bunits tbody tr:hover + tr.more { background: #1b2546; }
+.battle .bunits tr.sel { background: #24305a; outline: 1px solid var(--gold); }
+.battle .bunits tr.res td.state { color: var(--cyan); }
+.battle .bunits tr.ally td.state { color: var(--accent); }
+.battle .bunits tr.off { opacity: .5; }
+.battle .bunits tr.inert td.state { color: var(--dim); }
+.battle .bunits .bad { color: var(--red); }
+.battle .badge { font-size: 10px; padding: 0 4px; border: 1px solid var(--orange); color: var(--orange); border-radius: 3px; }
+.battle .bplaces, .battle .bevents { display: flex; flex-wrap: wrap; gap: 6px; }
+.battle .bplace, .battle .bevents span[data-line] { padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); cursor: pointer; }
+.battle .bplace:hover, .battle .bevents span[data-line]:hover { border-color: var(--gold); }
+.battle .bplace.sel { border-color: var(--gold); background: #24305a; }
 .town .tflag { display: inline-block; font-size: 10px; padding: 0 5px; margin: 1px 3px 1px 0; border-radius: 8px; background: #24305a; color: var(--dim); cursor: pointer; }
 .town .tflag.set, .town .tflag.clear { background: #2f3b25; color: #b9d68a; }
 .town .tsvc, .town .tsvcrow { color: #9fd0ff; margin: 2px 0; cursor: pointer; }

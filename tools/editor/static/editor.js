@@ -98,6 +98,7 @@ async function openScene(name) {
   if (S.config.battle) {                        // a mixed bank's battle: the base battle's slots, the bank's monsters
     S.battle = await api(`/api/battle/${S.roomBank}/${S.config.base}`);
     S.bankMons = await api(`/api/mixbank/${S.bank}/report`);
+    await loadMonNames();
     if (S.bankMons.error) status('bank monsters: ' + S.bankMons.error, 'err');
     if (sc.script === null) {
       S.script = '# a battle scene: its enemies are set on the map. Its events (Help):\n#   on battle start:  /  after each action:  /  when NAME falls:  /  on victory:  /  on defeat:\n'
@@ -1595,6 +1596,7 @@ function drawMap() {
   if (st.fade > 0) { c.fillStyle = `rgba(0,0,0,${st.fade * 0.85})`; c.fillRect(0, 0, W, H); }
   drawMinimap(c, W, H);
   dialogBox(S.playing || S.t > 0 ? dlg : null);
+  scheduleBattle();
 }
 
 // the minimap (build 79): the whole map in a corner with the view's frame; click or drag it to move the view
@@ -1908,6 +1910,116 @@ function moveSlot(sel, cx, cz) {
   else { const key = `${sel.t}:${sel.slot}`, c = slotCfg(key); setSlotCfg(key, Object.assign({}, c, x === sel.sl.x && y === sel.sl.y ? { x: undefined, y: undefined } : { x, y })); }
   S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
 }
+// ---- the Battle tab (9 Nov 2026): a battle as a whole: its units (monster, level and stats, cell, facing, whether it
+// is on the field, its AI in words, what it holds, its name in the script), the force's places and guests, the exits
+// and the battle's events. A unit's row selects it on the map (its settings stay the inspector's)
+const FACE8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+let battleTimer = null;
+function scheduleBattle() {                       // after map redraws, at most every 250 ms
+  if (battleTimer || !S.battle || !$('rtab-battle').classList.contains('on')) return;
+  battleTimer = setTimeout(() => { battleTimer = null; renderBattle(); }, 250);
+}
+function scriptCasts() {                          // {unit: name} from "cast NAME = unit 0xNN"
+  const out = {};
+  for (const m of $('code').value.matchAll(/^cast\s+(\S[^=]*?)\s*=\s*(?:unit|actor)\s+(0x[0-9a-f]+|\d+)\s*$/gim)) out[parseNum(m[2])] = m[1];
+  return out;
+}
+// the monster record of a slot's monster (level, HP, MP, attack, defense, agility, move, luck: tools/monsters)
+const monStats = (m) => (m && m.tag !== undefined ? ((S.monNames || {})[m.tag] || {})[m.src] : null) || null;
+function unitCfg(t, sl) { return sl.added !== undefined ? ((S.config.battle || {}).add || [])[sl.added] || {} : slotCfg(`${t}:${sl.slot}`); }
+function unitState(t, sl) {                       // [kind, words]: on the field, a reinforcement, an ally, not on it
+  const c = unitCfg(t, sl), base = sl.added === undefined;
+  if (c.remove) return ['off', 'not on the field'];
+  // a barrel (0x5F) or another inert unit (slot flag 0x40): on the field but not needed for victory
+  if ((base && (sl.flags & 0x40)) || slotMonster(t, sl).id === 0x5F) return ['inert', 'not needed for victory'];
+  if (c.reserve || (base && sl.group >= 2)) return ['res', 'a reinforcement'];          // group 2+: waits off the field
+  if (c.ally || (base && sl.side === 0)) return ['ally', 'an ally'];                     // side 0: fights for the force
+  return ['on', 'on the field'];
+}
+function unitAiWords(t, sl) {
+  const c = unitCfg(t, sl), tab = S.battle.tables.find((q) => q.table === t) || {}, [x, y] = slotPos(t, sl);
+  const w = [c.ai ? (typeof c.ai === 'string' ? aiPresetWords(c.ai) : 'custom (scene.json)')
+    : sl.added !== undefined ? 'as the slot it copies' : sl.ai ? aiWords(sl.ai, tab, x, y) : ''];
+  if (c.still) w.push('never moves');
+  if (c.until_flag) w.push(`doesn't move until flag ${c.until_flag}`);
+  if (c.favours !== undefined) w.push(`attacks ${c.favours} first`);
+  if (c.revenge) w.push('whoever hit it last first');
+  if (!c.ai && sl.added === undefined && sl.flags && w.length === 1) w.push(aiFlagWords(sl.flags, sl.ai ? sl.ai.unit50 : 0));
+  return w.filter(Boolean).join('; ');
+}
+function unitItem(t, sl) {
+  if (sl.added !== undefined) { const a = unitCfg(t, sl); return a.item ? itemName(a.item) : ''; }
+  return sl.item > 0 ? itemName(sl.item) : '';
+}
+function battleEvents() {                        // the script's battle events: [{line, title}]
+  const out = [];
+  $('code').value.split('\n').forEach((l, i) => {
+    const m = /^(on battle start|after each action|when .+? falls|on victory|on defeat|event \S+?)\s*:\s*(#.*)?$/.exec(l);
+    if (m) out.push({ line: i + 1, title: m[1] });
+  });
+  return out;
+}
+function selectUnit(t, slot) {
+  const st = slotTables().find((q) => q.table === t), sl = st && st.slots.find((q) => String(q.slot) === String(slot));
+  if (!sl) return;
+  S.selSlot = { t, slot: sl.slot, sl }; S.selChest = null; S.selEntry = null; S.sel = -1;
+  const [ix, iy] = cellToImg(...slotPos(t, sl));
+  S.view.px = ix - map.clientWidth / 2 / S.view.zoom; S.view.py = iy - map.clientHeight / 2 / S.view.zoom;
+  inspector(); drawMap(); renderBattle();
+}
+function renderBattle() {
+  if (!$('rtab-battle').classList.contains('on')) return;
+  const box = $('battleOut');
+  if (!S.battle) {
+    box.innerHTML = '<span class="dim">Open a battle: a battle scene of a Gaiden bank (New scene, bank 4 or 5, a battle row), '
+      + 'or a game battle (Game scenes) to read.</span>';
+    return;
+  }
+  const casts = scriptCasts(), units = battleUnits(), byKey = {};
+  for (const u of units) byKey[`${u.t}:${u.sl.slot}`] = u.unit;
+  const n = (v) => (v === undefined || v === null ? '' : v);
+  const rows = [], places = [], sum = { on: [], res: 0, ally: 0, off: 0, inert: 0 };
+  for (const t of slotTables()) for (const sl of t.slots) {
+    if (sl.x === -1 && sl.added === undefined) continue;
+    const [x, y] = slotPos(t.table, sl), sel = S.selSlot && S.selSlot.t === t.table && String(S.selSlot.slot) === String(sl.slot);
+    if (sl.added === undefined && (sl.id < 0 || TOKENS.has(sl.id))) {      // the force's places, guests
+      const guest = sl.id === 0x5B || sl.id === -3;
+      places.push({ t: t.table, sl, x, y, sel, who: guest ? ((S.castById[sl.char] || {}).name || `character ${sl.char}`) : null });
+      continue;
+    }
+    const m = slotMonster(t.table, sl), st = monStats(m), [kind, words] = unitState(t.table, sl), unit = byKey[`${t.table}:${sl.slot}`];
+    if (kind === 'on') sum.on.push(st); else sum[kind]++;
+    const img = m.tag !== undefined ? `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" onerror="this.style.visibility='hidden'">` : '';
+    const face = sl.added === undefined ? FACE8[sl.facing] || '' : '';
+    rows.push(`<tr data-t="${t.table}" data-slot="${sl.slot}" class="${kind}${sel ? ' sel' : ''}" title="table ${t.table} slot ${sl.slot}${sl.added !== undefined ? ' (added)' : ''}">
+      <td class="u">${unit !== undefined ? unit.toString(16).toUpperCase() : ''}</td><td>${esc(casts[unit] || '')}</td>
+      <td class="mon">${img}<span class="${m.missing ? 'bad' : ''}">${esc(m.name)}</span>${sl.added === undefined && sl.ai && sl.ai.boss ? ' <span class="badge" title="slot +16 bit 4: the default-target search skips it (SF3Tools: boss)">boss</span>' : ''}</td>
+      <td class="num">${st ? n(st.level) : ''}</td><td class="num">${st ? n(st.hp) : ''}</td><td class="num">${st ? n(st.mp) : ''}</td>
+      <td class="num">${st ? n(st.attack) : ''}</td><td class="num">${st ? n(st.defense) : ''}</td><td class="num">${st ? n(st.agility) : ''}</td><td class="num">${st ? n(st.move) : ''}</td>
+      <td>${x},${y}</td><td>${face}</td><td class="state">${words}</td></tr>
+      <tr data-t="${t.table}" data-slot="${sl.slot}" class="more ${kind}${sel ? ' sel' : ''}"><td></td><td colspan="12" class="ai">${esc(unitAiWords(t.table, sl))}${unitItem(t.table, sl) ? ` <span class="holds">holds ${esc(unitItem(t.table, sl))}</span>` : ''}</td></tr>`);
+  }
+  const lv = sum.on.filter(Boolean).map((s) => s.level), hp = sum.on.filter(Boolean).reduce((a, s) => a + (s.hp || 0), 0);
+  const exits = [[1, 'victory'], [2, 'defeat'], [62, 'retreat']].map(([d, w]) => {
+    const l = (S.config.links || []).find((q) => parseNum(q.door) === d);
+    return `${w}: ${l ? `scene ${l.to[0]} entry ${parseNum(l.to[1])}` : 'as the base battle'}`;
+  });
+  const evs = battleEvents();
+  box.innerHTML = `<div class="bsum">
+      <b>${sum.on.length}</b> enemies on the field${lv.length ? `, level ${Math.min(...lv)}-${Math.max(...lv)} (mean ${(lv.reduce((a, v) => a + v, 0) / lv.length).toFixed(1)}), ${hp} HP in all` : ''}${sum.res ? `; ${sum.res} reinforcement${sum.res > 1 ? 's' : ''}` : ''}${sum.ally ? `; ${sum.ally} all${sum.ally > 1 ? 'ies' : 'y'}` : ''}${sum.inert ? `; ${sum.inert} not needed for victory (barrels)` : ''}${sum.off ? `; ${sum.off} not on the field` : ''}.
+      The force: ${places.filter((p) => !p.who).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
+      <div class="dim">${S.template ? 'A game battle (read only)' : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div></div>
+    <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th><th title="its name in the script (cast NAME = unit 0x..)">name</th><th>monster</th>
+      <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
+      <th>cell</th><th>faces</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <div class="bhead">the force's places</div>
+    <div class="bplaces">${places.map((p, k) => `<span data-t="${p.t}" data-slot="${p.sl.slot}" class="bplace${p.sel ? ' sel' : ''}" title="table ${p.t} slot ${p.sl.slot}">${p.who ? esc(p.who) + ' (guest)' : 'place ' + (k + 1)}: ${p.x},${p.y}</span>`).join('') || '<span class="dim">none</span>'}</div>
+    <div class="bhead">the battle's events</div>
+    <div class="bevents">${evs.map((e) => `<span data-line="${e.line}">${esc(e.title)}</span>`).join('') || '<span class="dim">none in the script (Help: on battle start, after each action, when NAME falls, on victory, on defeat)</span>'}</div>`;
+  for (const r of box.querySelectorAll('[data-slot]')) r.onclick = () => selectUnit(+r.dataset.t, r.dataset.slot);
+  for (const e of box.querySelectorAll('[data-line]')) e.onclick = () => { document.querySelector('[data-rtab="script"]').click(); goLine(+e.dataset.line); };
+}
+
 function slotInspector(box) {
   const { t, sl } = S.selSlot, b = S.config.battle;
   if (S.template) {                                   // a game scene: read only
@@ -2665,16 +2777,19 @@ function setTemplateUI(t) {
     o.value = ''; o.textContent = `game scene: ${BANKS[t.bank] || 'bank ' + t.bank} ${t.row} (${t.x1})`; sel.value = '';
   } else if (o) o.remove();
 }
+// every monster of the four discs, {tag: {id: monster}} (name, level, stats, items, spells: tools/monsters), once
+async function loadMonNames() {
+  if (S.monNames) return;
+  const all = await api('/api/monsters').catch(() => []); S.monNames = {};
+  for (const m of all) (S.monNames[m.tag] = S.monNames[m.tag] || {})[m.id] = m;
+}
 async function openTemplate(bank, row) {
   if (S.dirty && !confirm(`Discard unsaved changes to ${S.name}?`)) return false;
   status('loading the game scene ...');
   const t = await api(`/api/template/${bank}/${row}`);
   const base = await api(`/api/base/${bank}/${row}`);
   const battle = t.battle ? await api(`/api/battle/${bank}/${row}`) : null;
-  if (!S.monNames) {                                  // {tag: {id: monster}} from the one-list listing
-    const all = await api('/api/monsters').catch(() => []); S.monNames = {};
-    for (const m of all) (S.monNames[m.tag] = S.monNames[m.tag] || {})[m.id] = m;
-  }
+  await loadMonNames();
   S.name = null; S.sel = -1; S.t = 0; S.playing = false;
   S.config = { scene: row, base: row, bank, test: true };
   if (t.battle) S.config.battle = {};
@@ -3213,9 +3328,10 @@ for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => {
 };
 for (const b of document.querySelectorAll('[data-rtab]')) b.onclick = () => {
   for (const x of document.querySelectorAll('[data-rtab]')) x.classList.toggle('on', x === b);
-  for (const t of ['script', 'read', 'town', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
+  for (const t of ['script', 'read', 'town', 'battle', 'c', 'msgs', 'cfg', 'help']) $('rtab-' + t).classList.toggle('on', t === b.dataset.rtab);
   if (b.dataset.rtab === 'read') renderRead();
   if (b.dataset.rtab === 'town') renderTown();
+  if (b.dataset.rtab === 'battle') renderBattle();
 };
 for (const k of ['stage', 'cam', 'story', 'code', 'town']) {         // the Read tab's filters, kept per browser
   const box = $('read_' + k); const v = localGet('read_' + k);
