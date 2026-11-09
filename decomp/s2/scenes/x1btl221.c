@@ -497,7 +497,7 @@ ORIG(0x0605E9FC) undefined4 f_0605E9FC(undefined4 param_1,undefined4 param_2,int
   if ((*(short *)(iVar1 + 0x82) < 1) &&
      (iVar1 = x002_get_unit_record(0x8a), *(char *)(iVar1 + 0x99) != '\0')) {
     x002_cutscene_begin();
-    x012_ai_strategy_magic(0x8a,1,param_3,param_4,in_pr,unaff_r9);
+    x012_ai_strategy_magic(0x8a,1,param_3,param_4);
     (*(volatile u32 *)0x06023B04) = 0x99f;
     x012_e19(0x8a,0x80,param_3,param_4);
     x002_cutscene_end();
@@ -881,5 +881,201 @@ LAB_060612d2:
     x002_force_nibble_set(0x8c,uVar2 & 7);
   }
   return 1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x022_actor_balloon ((s32 (*)())0x06072C3C)
+#define FUN_06070480 ((s32 (*)())0x06070480)
+undefined4 f_0605EBD4(int param_1);
+undefined4 f_0605EF7C(int param_1);
+
+ORIG(0x0605EBD4) undefined4 f_0605EBD4(int param_1)
+{
+  /* funcdiff: --stub 06070474=0,060701E0=0,06070150=0x060E0000,060701B0=0,060701A4=0,0607015C=0,06070210=0,06070198=0,06070180=0,0607018C=0,0607024C=0,0607027C=0,06070288=0,060700E4=0,06070000=0,06070060=0,06070084=0,060368A8=0,06036914=0,06070480=0 --nargs 06070474=2,060701E0=2,06070150=1,060701B0=2,060701A4=3,0607015C=3,06070210=2,06070198=1,06070180=1,0607018C=3,0607024C=2,0607027C=4,06070288=0,060700E4=2,06070000=1,06070480=1,06036914=2,060368A8=4 --stub-captured */
+  /* scene cutscene: x022 exports stubbed, nargs are the real counts */
+  int unit;
+  int rec;
+  int actor;
+  int n;
+  int flag;
+  short *list;
+
+  flag = 0;
+  list = (short *)0x60c8000;
+  if (param_1 == 1) {
+    n = 0;
+    x002_cutscene_begin();
+    while (1) {
+      unit = *list++;
+      if (unit == -1) break;
+      (*(u16 **)0x0603CA80)[1] = 0x3333;
+      x022_camera_move(0x36c0000, -1, 0x3ec0000, 1);
+      n = n + 1;
+      x022_camera_wait();
+      rec = x002_get_unit_record(unit);
+      *(u8 *)(rec + 0x99) = 1;
+      *(u8 *)(rec + 0x98) = 2;
+      actor = x022_actor_get(unit);
+      *(u8 *)(actor + 0x61) = 0;
+      x022_actor_set_speed(unit, 0x80000, 0x40000);
+      s1st_sound_cmd(0x22e);
+      x022_actor_set_pos(unit, 0x38c0000, 0x3ec0000);
+      x022_actor_turn_to(unit, -0x4000);
+      x022_wait(0x10);
+      x022_actor_set_anim(unit, 2);
+      x022_actor_walk_to(unit, 0x36c0000, 0x3ec0000);
+      x022_actor_wait_move(unit);
+      x022_actor_set_anim(unit, 1);
+      x022_actor_set_anim(unit, 2);
+      x022_actor_walk_to(unit, ((uint)*(u8 *)(rec + 0x7c) * 0x20 + 0x10) * 0x10000,
+                         ((uint)*(u8 *)(rec + 0x7e) * 0x20 + 0x10) * 0x10000);
+      x022_actor_wait_move(unit);
+      x022_actor_set_anim(unit, 1);
+      x022_actor_turn_to(unit, -0x4000);
+      FUN_06070480(unit);
+      x003_msg_arg_set(unit, 1);
+      x003_msg_window(0x97c, 0xa0, 0x90, 1);
+      if (n > 0x1f) break;
+    }
+  }
+  else {
+    if (param_1 != 2) {
+      return 0;
+    }
+    n = 0;
+    x002_cutscene_begin();
+    while (1) {
+      unit = *list++;
+      if (unit == -1) break;
+      s1st_debug_print_dec(unit, 0x18, 0x18);
+      if (unit == 0x8a) {
+        flag = 1;
+      }
+      (*(u16 **)0x0603CA80)[1] = 0xcccd;
+      x022_camera_move(0x4ac0000, -1, 0x56c0000, 1);
+      n = n + 1;
+      x022_camera_wait();
+      rec = x002_get_unit_record(unit);
+      *(u8 *)(rec + 0x99) = 1;
+      *(u8 *)(rec + 0x98) = 2;
+      actor = x022_actor_get(unit);
+      *(u8 *)(actor + 0x61) = 0;
+      x022_actor_set_speed(unit, 0x80000, 0x40000);
+      s1st_sound_cmd(0x22e);
+      x022_actor_set_pos(unit, 0x48c0000, 0x56c0000);
+      x022_actor_turn_to(unit, 0x4000);
+      x022_wait(0x10);
+      x022_actor_set_anim(unit, 2);
+      x022_actor_walk_to(unit, 0x4ac0000, 0x56c0000);
+      x022_actor_wait_move(unit);
+      x022_actor_set_anim(unit, 1);
+      x022_actor_set_anim(unit, 2);
+      x022_actor_walk_to(unit, ((uint)*(u8 *)(rec + 0x7c) * 0x20 + 0x10) * 0x10000,
+                         ((uint)*(u8 *)(rec + 0x7e) * 0x20 + 0x10) * 0x10000);
+      x022_actor_wait_move(unit);
+      x022_actor_set_anim(unit, 1);
+      x022_actor_turn_to(unit, 0x4000);
+      FUN_06070480(unit);
+      x003_msg_arg_set(unit, 1);
+      x003_msg_window(0x97c, 0xa0, 0x90, 1);
+      if (n > 0x1f) break;
+    }
+    x022_wait(0x10);
+    if (flag != 0) {
+      x022_camera_follow(0x8a, 1);
+      x022_wait(0x10);
+      x022_actor_balloon(0x8a, 0);
+      x022_wait(0x1e);
+      (*(volatile u32 *)0x06023B04) = 0x99d;
+      x022_say(0x8a, 0x80);
+      x022_actor_boing(0x8a, 1);
+      x022_actor_wait_script(0x8a);
+      x022_say(0x8a, 0x80);
+    }
+  }
+  x002_cutscene_end();
+  return 1;
+}
+
+ORIG(0x0605EF7C) undefined4 f_0605EF7C(int param_1)
+{
+  u32 pipe_frame[81];   /* the stack locals at Ghidra's offsets */
+  bool bVar1;
+  int iVar2;
+  uint uVar3;
+  short sVar4;
+  int iVar5;
+  int iVar6;
+  short *psVar7;
+  int iVar8;
+  short *psVar9;
+  
+  psVar9 = ((short *)((u8 *)pipe_frame + 0x0));
+  if (param_1 == 0) {
+    iVar8 = 0;
+    do {
+      psVar7 = (short *)(iVar8 * 2 + 0x606197c);
+      iVar2 = (int)*psVar7;
+      if (iVar2 == -1) break;
+      iVar2 = x002_force_nibble_get(iVar2 << 2);
+      if (iVar2 == 3) {
+        x002_force_nibble_set((int)*psVar7 << 2,2);
+      }
+      iVar8 = iVar8 + 1;
+    } while (iVar8 < 10);
+  }
+  uVar3 = x002_force_nibble_get(0x8c);
+  if ((uVar3 & 7) != 0) {
+    x002_force_bench(0x23);
+  }
+  sVar4 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar8 = 0;
+  iVar2 = 0;
+  if (0 < sVar4) {
+    do {
+      bVar1 = false;
+      iVar5 = 0;
+      do {
+        if (*psVar9 == *(short *)(iVar5 * 2 + 0x6061aac)) {
+          bVar1 = true;
+          break;
+        }
+        iVar5 = (int)(short)((short)iVar5 + 1);
+      } while (iVar5 < 5);
+      if (!bVar1) {
+        ((short *)((u8 *)pipe_frame + 0x92))[iVar2 + 1] = *psVar9;
+        iVar2 = (int)(short)((short)iVar2 + 1);
+      }
+      iVar8 = iVar8 + 1;
+      psVar9 = psVar9 + 1;
+    } while (iVar8 < sVar4);
+  }
+  iVar8 = 0;
+  psVar9 = (short *)0x6061aac;
+  do {
+    bVar1 = false;
+    sVar4 = (*(code *)0x2431230)(1,((short *)((u8 *)pipe_frame + 0x0)));
+    iVar6 = (int)sVar4;
+    iVar5 = 0;
+    if (0 < iVar6) {
+      do {
+        if (((short *)((u8 *)pipe_frame + 0x0))[iVar5] == *psVar9) {
+          bVar1 = true;
+        }
+        iVar5 = (int)(short)((short)iVar5 + 1);
+      } while (iVar5 < iVar6);
+    }
+    if ((!bVar1) && (0 < iVar2)) {
+      if (0xb < iVar6) {
+        x002_force_bench((int)((short *)((u8 *)pipe_frame + 0x92))[iVar2]);
+        iVar2 = (int)(short)((short)iVar2 + -1);
+      }
+      x002_force_nibble_set((int)*psVar9 << 2,(u8)((int)*(undefined1 *)((*(volatile u32 *)0x0602A054) + 0x102)));
+    }
+    iVar8 = iVar8 + 1;
+    psVar9 = psVar9 + 1;
+  } while (iVar8 < 5);
+  return 0;
 }
 

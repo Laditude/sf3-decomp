@@ -545,3 +545,26 @@ ORIG(0x0605F270) void f_0605F270(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E078(void);
+
+ORIG(0x0605E078) void f_0605E078(void)
+{
+  int iVar1;
+  
+  x002_flag_set(0x138);
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  x022_actor_turn_toward(0x41,0x14);
+  (*(volatile u32 *)0x06023B04) = 0x96a;
+  x022_say(0x41,0x80);
+  iVar1 = x022_ask_yes_no(0x14,0);
+  if (iVar1 != 0) {
+    (*(volatile u32 *)0x06023B04) = 0x96c;
+  }
+  x022_say(0x41,0x80);
+  x002_cutscene_end();
+  return;
+}
+

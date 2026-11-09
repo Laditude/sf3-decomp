@@ -78,9 +78,9 @@ ORIG(0x0605E2F8) void f_0605E2F8(void)
   iVar3 = x022_actor_get(0x43);
   *(undefined1 *)(iVar3 + 0x5c) = 0;
   puVar2 = (*(s16 *volatile *)0x0603CA80);
-  (*(s16 *volatile *)0x0603CA80)[1] = 0xa000;
+  puVar2[1] = 0xa000;
   puVar1 = (*(u16 *volatile *)0x0603CA20);
-  (*(u16 *volatile *)0x0603CA20)[1] = 0xa000;
+  puVar1[1] = 0xa000;
   *puVar1 = *puVar2;
   (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));

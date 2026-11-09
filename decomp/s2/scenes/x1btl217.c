@@ -892,3 +892,211 @@ ORIG(0x0605EC04) void f_0605EC04(undefined4 param_1,int param_2,int param_3,int 
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_clear_words ((s32 (*)())0x0601706C)
+#define s1st_decompress ((s32 (*)())0x06012FF8)
+#define x005_camera_shake ((s32 (*)())0x0603CAB0)
+#define f_0605F034 ((s32 (*)())0x0605F034)
+#define f_06060C2C ((s32 (*)())0x06060C2C)
+#define f_06060D08 ((s32 (*)())0x06060D08)
+#define f_0606208C ((s32 (*)())0x0606208C)
+#undef f_060611CC
+undefined4 f_0605E7B0(void);
+void f_0605E9A4(void);
+void f_0605EAD4(void);
+void f_0605EF64(int param_1);
+undefined4 f_060606E8(void);
+__attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) int f_060607F0(int param_1,int param_2,int param_3);
+void f_060611CC(void);
+
+ORIG(0x0605E7B0) undefined4 f_0605E7B0(void)
+{
+  u32 v = 0x9fb;
+  asm volatile("" : "+r"(v));   /* kept in a saved register across the call */
+  x002_cutscene_begin();
+  ((u32 *)0x06023AF0)[5] = v;
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+
+ORIG(0x0605E9A4) void f_0605E9A4(void)
+{
+  /* funcdiff: --stub 06070000=0,0607027C=0,06070288=0 --nargs 06070000=1,0607027C=4,06070288=0 */
+  /* cutscene wait calls (cost_fill, ai_return_home_ex, occ_clear) stubbed so the grid runs the whole sequence; their arguments are still compared */
+  s16 list[10];
+  u16 v;
+
+  list[0] = 2; list[1] = 0x16; list[2] = 14; list[3] = 2; list[4] = 0x17;
+  list[5] = 14; list[6] = 2; list[7] = 0x18; list[8] = 14; list[9] = -1;
+  x002_cutscene_begin();
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = 0xf000;
+  f_0606208C(list);
+  x012_cost_fill(0x3c);
+  s1st_sound_cmd(0x21f);
+  x005_camera_shake(0x30000,0x3c);
+  x012_cost_fill(0x3c);
+  s1st_sound_cmd(0x220);
+  x005_camera_shake(0,0x3c);
+  x012_cost_fill(0x78);
+  x002_flag_set(0x281);
+  v = 0x7000;
+  asm volatile("" : "+r"(v));
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = v;
+  x012_ai_return_home_ex(0x2ef0000,-1,0x2200000,1);
+  x012_occ_clear();
+  x012_cost_fill(0x1e);
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 0x14) = 0x1000;
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = v;
+  x012_cost_fill(0x5a);
+  x002_cutscene_end();
+  (*(volatile u8 *)0x060B672D) = 2;
+  (*(volatile u8 *)0x060B672F) = 2;
+  (*(volatile u8 *)0x060B6731) = 2;
+}
+
+ORIG(0x0605EAD4) void f_0605EAD4(void)
+{
+  /* funcdiff: --stub 06070000=0,0607027C=0,06070288=0 --nargs 06070000=1,0607027C=4,06070288=0 */
+  /* cutscene wait calls (cost_fill, ai_return_home_ex, occ_clear) stubbed so the grid runs the whole sequence; their arguments are still compared */
+  s16 list[10];
+  u16 v;
+
+  list[0] = 2; list[1] = 0x16; list[2] = 19; list[3] = 2; list[4] = 0x17;
+  list[5] = 19; list[6] = 2; list[7] = 0x18; list[8] = 19; list[9] = -1;
+  x002_cutscene_begin();
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = 0x9000;
+  f_0606208C(list);
+  x012_cost_fill(0x3c);
+  s1st_sound_cmd(0x21f);
+  x005_camera_shake(0x30000,0x3c);
+  x012_cost_fill(0x3c);
+  s1st_sound_cmd(0x220);
+  x005_camera_shake(0,0x3c);
+  x012_cost_fill(0x3c);
+  x002_flag_set(0x282);
+  v = 0x7000;
+  asm volatile("" : "+r"(v));
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = v;
+  x012_ai_return_home_ex(0x2ef0000,-1,0x2200000,1);
+  x012_occ_clear();
+  x012_cost_fill(0x1e);
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 0x14) = 0x1000;
+  *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = v;
+  x012_cost_fill(0x5a);
+  x002_cutscene_end();
+  (*(volatile u8 *)0x060B69AD) = 2;
+  (*(volatile u8 *)0x060B69AF) = 2;
+  (*(volatile u8 *)0x060B69B1) = 2;
+}
+
+ORIG(0x0605EF64) void f_0605EF64(int param_1)
+{
+  int iVar1;
+  u32 v = 0x9ff;
+  u32 a = 0x80;
+  u32 *base = (u32 *)0x06023AF0;
+
+  asm volatile("" : "+r"(v), "+r"(a));
+  x002_cutscene_begin();
+  x003_msg_arg_set(param_1,1);
+  base[5] = v;
+  x012_e19(-1,a);
+  iVar1 = f_0605F034(0x1e3);
+  if (iVar1 == 0) {
+    base[5] = v + 1;
+    x012_e19(-1,a);
+  }
+  else {
+    s1st_sound_cmd(0x222);
+    iVar1 = f_0605FEF0(0x87);
+    *(u8 *)(iVar1 + 0x5c) = 0;
+    x012_cost_fill(0x1e);
+    base[5] = v - 3;
+    x012_e19(0x3c,a);
+    x002_flag_set(0x932);
+    x002_flag_set(0x81f);
+    ((s32 (*)())f_0605E858)(0);
+  }
+  x002_cutscene_end();
+}
+
+ORIG(0x060606E8) undefined4 f_060606E8(void)
+{
+  int iVar1;
+  u8 uVar3;
+  uint uVar2;
+
+  f_06060C2C();
+  iVar1 = x002_get_unit_record(0x20);
+  uVar3 = f_06060E4C();
+  *(u8 *)(iVar1 + 0x47) = uVar3;
+  f_06060D08(0x1e3,0x9d1);
+  uVar2 = x002_force_nibble_get(0x88);
+  if ((uVar2 & 7) == 2) {
+    iVar1 = x002_get_unit_record(0x22);
+    *(u8 *)(iVar1 + 0x97) = 0;
+    *(u8 *)(iVar1 + 0x7c) = 0x1e;
+    *(u8 *)(iVar1 + 0x7e) = 0x13;
+    *(u16 *)(iVar1 + 0x80) = 0;
+    *(u8 *)(iVar1 + 0x98) = 2;
+    x002_force_nibble_set(0x88,*(u8 *)((*(volatile u32 *)0x0602A054) + 0x102));
+  }
+  return 1;
+}
+
+ORIG(0x060607F0) __attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) int f_060607F0(int param_1,int param_2,int param_3)
+{
+  s32 (*pcVar1)();
+  u32 uVar3;
+  int kind = (s16)param_2;
+
+  s1st_wait_frames(1);
+  if (kind == 5) {
+    uVar3 = 0x8f;
+    pcVar1 = (s32 (*)())0x06060A88;
+  }
+  else if (kind == 6) {
+    uVar3 = 0x91;
+    pcVar1 = (s32 (*)())0x06060B38;
+  }
+  else if (kind == 7) {
+    uVar3 = 0x94;
+    pcVar1 = (s32 (*)())0x06060B6C;
+  }
+  else {
+    if (kind != 8) {
+      return -1;
+    }
+    uVar3 = 0x92;
+    pcVar1 = (s32 (*)())0x06060BE8;
+  }
+  return (s16)pcVar1(uVar3,param_3,0);
+}
+
+ORIG(0x060611CC) void f_060611CC(void)
+{
+  u32 slot;
+
+  s1st_clear_words(0x60667d0,0x2c0);
+  s1st_clear_words(0x60672e0,0x100);
+  (*(volatile u16 *)0x060676E8) = 0x801f;
+  (*(volatile u16 *)0x060676EC) = 0x801f;
+  (*(volatile u16 *)0x060676EE) = 0x801f;
+  (*(volatile u16 *)0x060676F0) = 0x801f;
+  (*(volatile u32 *)0x06064E00) = 0;
+  (*(volatile u32 *)0x06064E04) = 0;
+  (*(volatile u32 *)0x06064E08) = 0;
+  (*(volatile u32 *)0x060672D0) = s1st_vdp1_slot_find_free();
+  s1st_decompress(0x6064ce4,0x60b0000);
+  (*(volatile u32 *)0x060672D4) = s1st_vdp1_slot_alloc((*(volatile u32 *)0x060672D0),0x40,0x20,1,0x60b0000,-1);
+  slot = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)0x060676F0) = slot;
+  (*(volatile u32 *)0x060676E0) = s1st_vdp1_slot_alloc(slot,8,8,2,0x60676e8,-1);
+  (*(volatile u8 *)0x060676F4) = 0;
+  (*(volatile u32 *)0x060676F8) = 0;
+  s1st_task_add(0x60617e0,0);
+  s1st_task_add(0x60612d8,0x100);
+}
+

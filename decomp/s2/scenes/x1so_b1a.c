@@ -7,7 +7,6 @@
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x008_unit_obj ((s32 (*)())0x0605450C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define FUN_06020df4 ((s32 (*)())0x06020DF4)
 #define f_0605EDF0 ((s32 (*)())0x0605EDF0)
 #define f_0605F198 ((s32 (*)())0x0605F198)
 #define f_0605F1C4 ((s32 (*)())0x0605F1C4)
@@ -26,13 +25,13 @@ void f_0605EA78(void);
 ORIG(0x0605E264) void f_0605E264(void)
 {
   int iVar1;
-  int extraout_r3;
+  int obj;
   short sVar2;
   int iVar3;
   int iVar4;
   int iVar5;
   
-  x008_unit_obj(0x14);
+  obj = x008_unit_obj(0x14);
   iVar3 = 0;
   iVar4 = (int)(short)((uint)*(undefined4 *)((*(volatile u32 *)0x060630F8) + 0xc) >> 0x10);
   iVar5 = (int)(short)((uint)*(undefined4 *)((*(volatile u32 *)0x060630F8) + 0x14) >> 0x10);
@@ -40,19 +39,18 @@ ORIG(0x0605E264) void f_0605E264(void)
     if ((*(volatile u32 *)0x060630F8) == *(int *)(iVar3 * 4 + 0x6063100)) break;
     iVar3 = (int)(short)((short)iVar3 + 1);
   } while (iVar3 < 2);
-  sVar2 = *(short *)((*(volatile u32 *)0x060630F8) + 8);
-  FUN_06020df4();
+  sVar2 = (short)((s32)(*(short *)((*(volatile u32 *)0x060630F8) + 8)) >> 12);   /* the original calls SHC's shift helper 0x06020DF4 (>> 12) */
   if (sVar2 == 4) {
-    iVar4 = (short)((uint)*(undefined4 *)(extraout_r3 + 0xc) >> 0x10) + -0x20;
+    iVar4 = (short)((uint)*(undefined4 *)(obj + 0xc) >> 0x10) + -0x20;
   }
   else if (sVar2 == -8) {
-    iVar5 = (short)((uint)*(undefined4 *)(extraout_r3 + 0x14) >> 0x10) + 0x20;
+    iVar5 = (short)((uint)*(undefined4 *)(obj + 0x14) >> 0x10) + 0x20;
   }
   else if (sVar2 == -4) {
-    iVar4 = (short)((uint)*(undefined4 *)(extraout_r3 + 0xc) >> 0x10) + 0x20;
+    iVar4 = (short)((uint)*(undefined4 *)(obj + 0xc) >> 0x10) + 0x20;
   }
   else if (sVar2 == 0) {
-    iVar5 = (short)((uint)*(undefined4 *)(extraout_r3 + 0x14) >> 0x10) + -0x20;
+    iVar5 = (short)((uint)*(undefined4 *)(obj + 0x14) >> 0x10) + -0x20;
   }
   iVar3 = iVar3 + 0x3d;
   x002_cutscene_begin();

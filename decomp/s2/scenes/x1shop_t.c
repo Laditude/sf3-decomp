@@ -558,3 +558,52 @@ LAB_06064058:
   } while( true );
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x022_face_load ((s32 (*)())0x060704B0)
+#define x022_portrait_open_face ((s32 (*)())0x060704BC)
+#define f_06062F6C ((s32 (*)())0x06062F6C)
+void f_0605E178(void);
+void f_0605E260(void);
+
+ORIG(0x0605E178) void f_0605E178(void)
+{
+  /* funcdiff: --steps 2000000 */
+  /* the original never returns in the grid (engine waits, junk pointers): both stop at a step limit mid-loop, so a 500000 cut shows the C's different speed as RAM bytes (a text/counter byte); at 2,000,000 both agree and every call matches */
+  int iVar1;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_get_unit_record(0x14);
+  if (*(short *)(iVar1 + 0x2e) != 0) {
+    iVar1 = x002_get_unit_record(0x14);
+    *(ushort *)(iVar1 + 0x2e) = *(ushort *)(iVar1 + 0x2e) | 0x4000;
+  }
+  iVar1 = x002_get_unit_record(0x16);
+  if (*(short *)(iVar1 + 0x2e) != 0) {
+    iVar1 = x002_get_unit_record(0x16);
+    *(ushort *)(iVar1 + 0x2e) = *(ushort *)(iVar1 + 0x2e) | 0x4000;
+  }
+  x022_face_load(0xdc);
+  x022_portrait_open_face(0xdc,0x2a,0x34,1,0x880);
+  f_06062F6C(0x98a);
+  x002_cutscene_end();
+  asm volatile("");
+  return;
+}
+
+ORIG(0x0605E260) void f_0605E260(void)
+{
+  /* funcdiff: --stub 06078000=0 */
+  /* the scene loads X033 (file 0x176) to 0x06078000 and calls its export 0; the test does not load it, so both versions ran junk there and ended wherever their registers led; stubbed, the call and its arguments are compared */
+  x002_cutscene_begin();
+  (*(code *)0x2431210)(0x2ea,0x200000);
+  (*(code *)0x2431210)(0x176,0x6078000);
+  s1st_load_wait();
+  { u32 a = 0x06078000; asm volatile("" : "+r"(a)); ((void (*)())a)(); }
+  x002_scene_load_files(0x5d);
+  s1st_load_wait();
+  x002_cutscene_end();
+  asm volatile("");
+  return;
+}
+

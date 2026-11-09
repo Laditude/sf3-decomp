@@ -221,3 +221,19 @@ ORIG(0x0605E89C) int f_0605E89C(int param_1,int param_2)
   } while( true );
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E148(void);
+
+ORIG(0x0605E148) void f_0605E148(void)
+{
+  x002_cutscene_begin();
+  x022_actors_face_each_other(0x26,0x14);
+  s1st_sound_cmd(0x24d);
+  (*(volatile u32 *)0x06023B04) = 0x976;
+  x022_say(0x26,0x80);
+  x022_say(-1,0x80);
+  x002_cutscene_end();
+  return;
+}
+

@@ -44,11 +44,11 @@ ORIG(0x0605E534) undefined4 f_0605E534(int param_1)
       x002_cutscene_begin();
       iVar1 = x012_occ_build(a0,a1);
       *(undefined1 *)(iVar1 + 0x5d) = 0;
-      x012_ai_return_home_ex(0x3900000,0xffa00000,0x5700000,1,in_pr,unaff_r11);
+      x012_ai_return_home_ex(0x3900000,0xffa00000,0x5700000,1);
       *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x8889;
       x012_occ_clear();
       f_0605ECDC();
-      x012_ai_return_home_ex(0x2900000,0xffa00000,0x5d00000,1,in_pr,unaff_r11);
+      x012_ai_return_home_ex(0x2900000,0xffa00000,0x5d00000,1);
       *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xf334;
       x012_occ_clear();
       pcVar2 = (code *)0x605ef68;
@@ -57,11 +57,11 @@ ORIG(0x0605E534) undefined4 f_0605E534(int param_1)
       x002_cutscene_begin();
       iVar1 = x012_occ_build(a0,a1);
       *(undefined1 *)(iVar1 + 0x5d) = 0;
-      x012_ai_return_home_ex(0x3900000,0xffa00000,0x5700000,1,in_pr,unaff_r11);
+      x012_ai_return_home_ex(0x3900000,0xffa00000,0x5700000,1);
       *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x8889;
       x012_occ_clear();
       f_0605F184();
-      x012_ai_return_home_ex(0x2900000,0xffa00000,0x5d00000,1,in_pr,unaff_r11);
+      x012_ai_return_home_ex(0x2900000,0xffa00000,0x5d00000,1);
       *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xf334;
       x012_occ_clear();
       pcVar2 = (code *)0x605f410;
@@ -201,7 +201,7 @@ ORIG(0x0605FDE8) void f_0605FDE8(undefined4 param_1,undefined4 param_2,int param
       iVar2 = x002_get_unit_record(a0);
       *(undefined1 *)(iVar2 + 0x99) = 1;
       *(undefined1 *)(iVar2 + 0x98) = 2;
-      x012_ai_follow_order(0x80000,0x40000,param_3,param_4,in_pr);
+      x012_ai_follow_order(0x80000,0x40000,param_3,param_4);
       a3 = 1;
       x012_ai_return_home_ex
                 (((uint)*(byte *)(iVar2 + 0x7c) * 0x20 + 0x10) * 0x10000,0,
@@ -211,11 +211,11 @@ ORIG(0x0605FDE8) void f_0605FDE8(undefined4 param_1,undefined4 param_2,int param
       *pwVar1 = 0xec00;
       x012_occ_clear();
       a2 = ((uint)*(byte *)(iVar2 + 0x7e) * 0x20 + 0x10) * 0x10000;
-      x012_ai_strategy_item(a0,((uint)*(byte *)(iVar2 + 0x7c) * 0x20 + 0x10) * 0x10000,a2,a3,in_pr);
+      x012_ai_strategy_item(a0,((uint)*(byte *)(iVar2 + 0x7c) * 0x20 + 0x10) * 0x10000,a2,a3);
       s1st_sound_cmd(0x22f);
       a1 = 0x6065778;
-      x012_path_dirs(a0,0x6065778,a2,a3,in_pr,unaff_r14);
-      x012_ai_return_home(a0,a1,a2,a3,in_pr);
+      x012_path_dirs(a0,0x6065778,a2,a3);
+      x012_ai_return_home(a0,a1,a2,a3);
       FUN_06070480(a0);
       x003_msg_arg_set(a0,1);
       param_4 = 1;
@@ -309,5 +309,614 @@ ORIG(0x06061580) undefined4 f_06061580(void)
     *(undefined1 *)(iVar1 + 0x99) = 0;
   }
   return 1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x005_camera_shake ((s32 (*)())0x0603CAB0)
+#define x006_invalidate_stream ((s32 (*)())0x06043DC0)
+#define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
+#define x006_request_refresh ((s32 (*)())0x06043D48)
+#define f_0605EBC8 ((s32 (*)())0x0605EBC8)
+#define f_0605EC4C ((s32 (*)())0x0605EC4C)
+#define f_06060130 ((s32 (*)())0x06060130)
+#define f_06060E98 ((s32 (*)())0x06060E98)
+#undef f_0605ECDC
+#undef f_0605F184
+undefined4 f_0605E774(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+undefined4 f_0605E7E0(void);
+void f_0605ECDC(void);
+void f_0605EF68(void);
+void f_0605F184(void);
+void f_0605F410(int param_1,int param_2,int param_3,int param_4);
+void f_0605FF28(void);
+
+ORIG(0x0605E774) undefined4 f_0605E774(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int iVar1;
+  u32 v = 0x9ac;
+  asm volatile("" : "+r"(v));
+
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x489);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = v;
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = v + 1;
+  }
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+
+ORIG(0x0605E7E0) undefined4 f_0605E7E0(void)
+{
+  int iVar1;
+  code *pcVar2;
+  undefined1 *puVar3;
+  undefined1 uVar4;
+  
+  if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x02') {
+    if (((*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) & 1) == 0) && (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) != 0)) {
+      pcVar2 = (code *)0x605e920;
+    }
+    else {
+      pcVar2 = (code *)0x605ea74;
+    }
+    (*pcVar2)();
+    iVar1 = x002_flag_test(0x489);
+    if (iVar1 == 1) {
+      iVar1 = x002_flag_test(0x37f);
+      if (iVar1 == 1) {
+        (*(volatile u8 *)0x060B7C29) = 0;
+        (*(volatile u8 *)0x060B7BA9) = 0;
+        (*(volatile u8 *)0x060B7BAB) = 0;
+        (*(volatile u8 *)0x060B7B29) = 0;
+        (*(volatile u8 *)0x060B7B2B) = 0;
+        iVar1 = f_06060E98(0x15a);
+        *(undefined1 *)(iVar1 + 0x5c) = 3;
+        iVar1 = f_06060E98(0x15a);
+        *(dword *)(iVar1 + 0x10) = 0xffa00000;
+        return 0;
+      }
+    }
+    else {
+      (*(volatile u8 *)0x060B7C29) = 0xd;
+      (*(volatile u8 *)0x060B8E14) = 0x61;
+    }
+    iVar1 = f_06060E98(0x15a);
+    *(undefined1 *)(iVar1 + 0x5c) = 0;
+    return 0;
+  }
+  if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) != '\x04') {
+    return 0;
+  }
+  iVar1 = x002_flag_test(0x37f);
+  if (iVar1 == 1) {
+    iVar1 = x002_flag_test(0x489);
+    uVar4 = 0;
+    if (iVar1 == 1) {
+      (*(volatile u8 *)0x060B610D) = 0;
+      puVar3 = &(*(volatile u8 *)0x060B610F);
+      goto LAB_0605e8ae;
+    }
+  }
+  (*(volatile u8 *)0x060B610D) = 0xd;
+  (*(volatile u8 *)0x060B610F) = 0xd;
+  uVar4 = 0x61;
+  (*(volatile u8 *)0x060B8086) = 0x61;
+  puVar3 = (undefined1 *)0x60b8087;
+LAB_0605e8ae:
+  *puVar3 = uVar4;
+  return 0;
+}
+
+ORIG(0x0605ECDC) void f_0605ECDC(void)
+{
+  /* funcdiff: --stub 06070000=0 --nargs 06070000=1 */  /* cutscene waits (the cost_fill wait export) answered at once so the whole sequence runs; the wait reads r4 only */
+  short sVar1;
+  int iVar2;
+  short *psVar3;
+  int iVar4;
+  int iVar5;
+  int a2;
+
+  int iVar6;
+
+
+  
+  a2 = 0;
+  x012_unit_clear_status(0x40, 0x10, 0x0);
+  s1st_sound_cmd(0x21f);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 8;
+  x005_camera_shake(0x30000,8);
+  x012_cost_fill(0x10,iVar5);
+  sVar1 = (*(volatile s16 *)0x0606283A);
+  psVar3 = (short *)0x606271c;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x0606283C);
+  psVar3 = (short *)0x6062752;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x0606283E);
+  iVar6 = 0xb;
+  psVar3 = (short *)0x6062770;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x606271c);
+  f_06060130(0x6062752);
+  f_06060130(0x6062770);
+  x006_request_refresh(4);
+  iVar4 = 0;
+  x006_invalidate_stream();
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062812));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (iVar4 < 3);
+  x012_cost_fill(0x18);
+  sVar1 = (*(volatile s16 *)0x06062844);
+  psVar3 = (short *)0x606271c;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062846);
+  psVar3 = (short *)0x6062752;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062848);
+  iVar6 = 0xb;
+  psVar3 = (short *)0x6062770;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x606271c);
+  f_06060130(0x6062752);
+  f_06060130(0x6062770);
+  x006_request_refresh(4);
+  x006_invalidate_stream();
+  iVar4 = 0;
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062826));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (2 >= iVar4);
+  x012_cost_fill((uint)(2 < iVar4));
+  s1st_sound_cmd(0x233);
+  x012_cost_fill(0x17);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  s1st_sound_cmd(0x220);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 0;
+  x012_unit_clear_status(0, 0x0, 0x0);
+  iVar4 = 8;
+  x005_camera_shake(0x10000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar4 = 8;
+  x005_camera_shake(0,8);
+  x012_cost_fill(0x10,iVar4);
+  return;
+}
+
+ORIG(0x0605EF68) void f_0605EF68(void)
+{
+  /* funcdiff: --stub 06070000=0 --nargs 06070000=1 */  /* cutscene waits (the cost_fill wait export) answered at once so the whole sequence runs; the wait reads r4 only */
+  short sVar1;
+  int iVar2;
+  short *psVar3;
+  int iVar4;
+  int iVar5;
+  int a2;
+
+  int iVar6;
+
+
+  
+  a2 = 0;
+  x012_unit_clear_status(0x40, 0x10, 0x0);
+  s1st_sound_cmd(0x21f);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 8;
+  x005_camera_shake(0x30000,8);
+  x012_cost_fill(0x10,iVar5);
+  sVar1 = (*(volatile s16 *)0x06062840);
+  iVar4 = 0;
+  psVar3 = (short *)0x60627be;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062842);
+  iVar4 = 0;
+  iVar6 = 0xb;
+  psVar3 = (short *)0x60627f4;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x60627be);
+  f_06060130(0x60627f4);
+  x006_request_refresh(4);
+  iVar4 = 3;
+  x006_invalidate_stream();
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062812));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (iVar4 < 5);
+  x012_cost_fill(0x18);
+  sVar1 = (*(volatile s16 *)0x0606284A);
+  iVar4 = 0;
+  psVar3 = (short *)0x60627be;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x0606284C);
+  iVar4 = 0;
+  iVar6 = 0xb;
+  psVar3 = (short *)0x60627f4;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x60627be);
+  f_06060130(0x60627f4);
+  x006_request_refresh(4);
+  x006_invalidate_stream();
+  iVar4 = 3;
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062826));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (4 >= iVar4);
+  x012_cost_fill((uint)(4 < iVar4));
+  s1st_sound_cmd(0x233);
+  x012_cost_fill(0x17);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  s1st_sound_cmd(0x220);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 0;
+  x012_unit_clear_status(0, 0x0, 0x0);
+  iVar4 = 8;
+  x005_camera_shake(0x10000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar4 = 8;
+  x005_camera_shake(0,8);
+  x012_cost_fill(0x10,iVar4);
+  return;
+}
+
+ORIG(0x0605F184) void f_0605F184(void)
+{
+  /* funcdiff: --stub 06070000=0 --nargs 06070000=1 */  /* cutscene waits (the cost_fill wait export) answered at once so the whole sequence runs; the wait reads r4 only */
+  short sVar1;
+  int iVar2;
+  short *psVar3;
+  int iVar4;
+  int iVar5;
+  int a2;
+
+  int iVar6;
+
+
+  
+  a2 = 0;
+  x012_unit_clear_status(0x40, 0x10, 0x0);
+  s1st_sound_cmd(0x21f);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 8;
+  x005_camera_shake(0x30000,8);
+  x012_cost_fill(0x10,iVar5);
+  sVar1 = (*(volatile s16 *)0x0606283A);
+  psVar3 = (short *)0x606271c;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x0606283C);
+  psVar3 = (short *)0x6062752;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x0606283E);
+  iVar6 = 0xb;
+  psVar3 = (short *)0x6062770;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x606271c);
+  f_06060130(0x6062752);
+  f_06060130(0x6062770);
+  x006_request_refresh(4);
+  iVar4 = 0;
+  x006_invalidate_stream();
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062826));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (iVar4 < 3);
+  x012_cost_fill(0x18);
+  sVar1 = (*(volatile s16 *)0x06062830);
+  psVar3 = (short *)0x606271c;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062832);
+  psVar3 = (short *)0x6062752;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062834);
+  iVar6 = 0xb;
+  psVar3 = (short *)0x6062770;
+  iVar4 = 0;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x606271c);
+  f_06060130(0x6062752);
+  f_06060130(0x6062770);
+  x006_request_refresh(4);
+  x006_invalidate_stream();
+  iVar4 = 0;
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062812));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (2 >= iVar4);
+  x012_cost_fill((uint)(2 < iVar4));
+  s1st_sound_cmd(0x233);
+  x012_cost_fill(0x17);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  s1st_sound_cmd(0x220);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 0;
+  x012_unit_clear_status(0, 0x0, 0x0);
+  iVar4 = 8;
+  x005_camera_shake(0x10000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar4 = 8;
+  x005_camera_shake(0,8);
+  x012_cost_fill(0x10,iVar4);
+  return;
+}
+
+ORIG(0x0605F410) void f_0605F410(int param_1,int param_2,int param_3,int param_4)
+{
+  /* funcdiff: --stub 06070000=0 --nargs 06070000=1 */  /* cutscene waits (the cost_fill wait export) answered at once so the whole sequence runs; the wait reads r4 only */
+  short sVar1;
+  int iVar2;
+  short *psVar3;
+  int iVar4;
+  int iVar5;
+  int a2;
+
+  int iVar6;
+
+
+  
+  a2 = 0;
+  x012_occ_get(0x40,0x10, 0x0, param_4);
+  s1st_sound_cmd(0x21f);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 8;
+  x005_camera_shake(0x30000,8);
+  x012_cost_fill(0x10,iVar5);
+  sVar1 = (*(volatile s16 *)0x06062840);
+  iVar4 = 0;
+  psVar3 = (short *)0x60627be;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062842);
+  iVar4 = 0;
+  iVar6 = 0xb;
+  psVar3 = (short *)0x60627f4;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x60627be);
+  f_06060130(0x60627f4);
+  x006_request_refresh(4);
+  iVar4 = 3;
+  x006_invalidate_stream();
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062826));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (iVar4 < 5);
+  x012_cost_fill(0x18);
+  sVar1 = (*(volatile s16 *)0x06062836);
+  iVar4 = 0;
+  psVar3 = (short *)0x60627be;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  sVar1 = (*(volatile s16 *)0x06062838);
+  iVar4 = 0;
+  iVar6 = 0xb;
+  psVar3 = (short *)0x60627f4;
+  do {
+    if (*psVar3 == -1) break;
+    *psVar3 = sVar1;
+    iVar4 = iVar4 + 1;
+    psVar3 = psVar3 + 3;
+  } while (iVar4 < 0xc);
+  f_0605EBC8();
+  f_06060130(0x60627be);
+  f_06060130(0x60627f4);
+  x006_request_refresh(4);
+  x006_invalidate_stream();
+  iVar4 = 3;
+  x006_rebuild_blocks();
+  f_0605EC4C();
+  do {
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x606281c));
+    *(undefined1 *)(iVar2 + 0x5c) = 0;
+    iVar2 = f_06060E98((int)*(short *)(iVar4 * 2 + 0x6062812));
+    *(undefined1 *)(iVar2 + 0x5c) = 3;
+    iVar4 = iVar4 + 1;
+  } while (4 >= iVar4);
+  x012_cost_fill((uint)(4 < iVar4));
+  s1st_sound_cmd(0x233);
+  x012_cost_fill(0x17);
+  iVar4 = 8;
+  x005_camera_shake(0x20000,8);
+  s1st_sound_cmd(0x220);
+  x012_cost_fill(0x10,iVar4);
+  iVar5 = 0;
+  x012_occ_get(0,0, 0x0);
+  iVar4 = 8;
+  x005_camera_shake(0x10000,8);
+  x012_cost_fill(0x10,iVar4);
+  iVar4 = 8;
+  x005_camera_shake(0,8);
+  x012_cost_fill(0x10,iVar4);
+  return;
+}
+
+ORIG(0x0605FF28) void f_0605FF28(void)
+{
+  /* funcdiff: --stub 06070000=0,0607021C=0 --nargs 06070000=1 --nargs 0607021C=1 */  /* waits and the AI move export (a long cutscene tested on its own) answered at once, so only the call arguments are compared; both read r4 only */
+  int iVar1;
+  int a0;
+  int iVar2;
+  
+  iVar2 = 0;
+  do {
+    a0 = (int)*(short *)(iVar2 * 2 + (*(volatile u32 *)0x0602A054) + 0x2c);
+    if (a0 == -1) {
+      return;
+    }
+    if (a0 != 0x3c) {
+      iVar1 = x002_get_unit_record(a0);
+      if (((*(char *)(iVar1 + 0x98) == '\x02') && ((byte)(*(char *)(iVar1 + 0x7c) - 0x14U) < 2)) &&
+         ((byte)(*(char *)(iVar1 + 0x7e) - 0x36U) < 2)) {
+        *(undefined2 *)(iVar1 + 0x82) = 0;
+        *(undefined1 *)(iVar1 + 0x99) = 0;
+        *(char *)(iVar1 + 0x98) = '\0';
+        x012_ai_move_and_act(a0);
+      }
+    }
+    iVar2 = iVar2 + 1;
+  } while (iVar2 < 100);
+  return;
 }
 

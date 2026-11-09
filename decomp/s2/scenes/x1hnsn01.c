@@ -1350,3 +1350,194 @@ ORIG(0x0605E970) void f_0605E970(int param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09ADC ((s32 (*)())0x06009ADC)
+#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_sin ((s32 (*)())0x06005804)
+#define x006_gouraud_build ((s32 (*)())0x06043D84)
+void f_060603D8(void);
+void f_060606AC(void);
+void f_06060990(void);
+
+ORIG(0x060603D8) void f_060603D8(void)
+{
+  u32 pipe_frame[19];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  int iVar2;
+  char *pcVar3;
+  short sVar4;
+  int *piVar5;
+  ushort *puVar6;
+  int *piVar7;
+  int *piVar8;
+  short *psVar9;
+  
+  f_06060990();
+  (*(int *)((u8 *)pipe_frame + 0x20)) = *(short *)((*(volatile u32 *)0x06063EC4) + 0x10) * 0x20000;
+  iVar1 = s1st_slAtan((*(volatile u32 *)0x06023AE8) - (*(volatile u32 *)0x06023AD8),(*(volatile u32 *)0x06023AE0) - (*(volatile u32 *)0x06023AD0));
+  (*(int *)((u8 *)pipe_frame + 0x1C)) = (int)(short)iVar1;
+  iVar1 = 0;
+  pcVar3 = ((char *)((u8 *)pipe_frame + 0x14));
+  sVar4 = 0;
+  do {
+    if ((ushort)((sVar4 - (short)(*(int *)((u8 *)pipe_frame + 0x1C))) + 0x4cccU) < 0x9999) {
+      *pcVar3 = '\x01';
+    }
+    else {
+      *pcVar3 = '\0';
+    }
+    sVar4 = sVar4 + 0x2000;
+    iVar1 = iVar1 + 1;
+    pcVar3 = pcVar3 + 1;
+  } while (iVar1 < 8);
+  s1st_15620();
+  s1st_09ADC((int)*(short *)((*(volatile u32 *)0x06063EC4) + 0x30));
+  piVar5 = (*(volatile u32 *)0x06063EC0);
+  if ((*(volatile u32 *)0x06063EC0) < 0x6000000) {
+    piVar5 = (int *)((uint)(*(volatile u32 *)0x06063EC0) | 0x20000000);
+  }
+  (*(int *)((u8 *)pipe_frame + 0x24)) = (*(volatile s16 *)0x06064120) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x28)) = (*(volatile s16 *)0x06064164) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x2C)) = (*(volatile s16 *)0x06064128) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x30)) = (*(volatile s16 *)0x0606412A) * -0x10000;
+  iVar1 = (int)(*(volatile s16 *)0x06063CB0);
+  if (iVar1 != 0) {
+    (*(undefined2 * *)((u8 *)pipe_frame + 0x34)) = &(*(undefined2 *)((u8 *)pipe_frame + 0xC));
+    (*(short * *)((u8 *)pipe_frame + 0x38)) = &(*(short *)((u8 *)pipe_frame + 0xE));
+    puVar6 = (ushort *)((int)piVar5 + 0x3a);
+    (*(undefined2 * *)((u8 *)pipe_frame + 0x3C)) = (undefined2 *)((int)piVar5 + 0x2a);
+    (*(int * *)((u8 *)pipe_frame + 0x40)) = piVar5 + 10;
+    (*(undefined2 * *)((u8 *)pipe_frame + 0x44)) = (undefined2 *)((int)piVar5 + 0x26);
+    psVar9 = (short *)((int)piVar5 + 0x22);
+    piVar8 = piVar5 + 9;
+    piVar7 = piVar5 + 8;
+    do {
+      (*(int *)((u8 *)pipe_frame + 0x0)) = (int)*(short *)piVar7 << 0x10;
+      (*(int *)((u8 *)pipe_frame + 0x4)) = (int)*psVar9 << 0x10;
+      (*(int *)((u8 *)pipe_frame + 0x8)) = (int)*(short *)piVar8 << 0x10;
+      iVar2 = x002_flag_test(0x282);
+      if ((((iVar2 == 0) || ((*(int *)((u8 *)pipe_frame + 0x0)) <= (*(volatile s32 *)0x06062C7C))) && (0 < *piVar5)) &&
+         (((*(volatile s8 *)0x06064168) != '\x01' ||
+          ((((*(int *)((u8 *)pipe_frame + 0x0)) <= (*(int *)((u8 *)pipe_frame + 0x24)) && ((*(int *)((u8 *)pipe_frame + 0x8)) <= (*(int *)((u8 *)pipe_frame + 0x28)))) &&
+           (((*(int *)((u8 *)pipe_frame + 0x2C)) <= (*(int *)((u8 *)pipe_frame + 0x0)) && ((*(int *)((u8 *)pipe_frame + 0x30)) <= (*(int *)((u8 *)pipe_frame + 0x8)))))))))) {
+        *(*(undefined2 * *)((u8 *)pipe_frame + 0x34)) = *(*(undefined2 * *)((u8 *)pipe_frame + 0x44));
+        *(*(short * *)((u8 *)pipe_frame + 0x38)) = *(short *)(*(int * *)((u8 *)pipe_frame + 0x40));
+        (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = *(*(undefined2 * *)((u8 *)pipe_frame + 0x3C));
+        iVar2 = x002_flag_test(0x282);
+        if ((iVar2 == 0) || ((*(int *)((u8 *)pipe_frame + 0x0)) <= (*(volatile s32 *)0x06062C7C))) {
+          s1st_CC60(0x60640a0);
+          s1st_09ADC((int)*(short *)((*(volatile u32 *)0x06063EC4) + 0x30));
+          iVar2 = s1st_C91C((int)&(*(int *)((u8 *)pipe_frame + 0x0)),(*(int *)((u8 *)pipe_frame + 0x20)));
+          if (-1 < iVar2) {
+            if ((*puVar6 & 8) != 0) {
+              *(*(short * *)((u8 *)pipe_frame + 0x38)) = *(*(short * *)((u8 *)pipe_frame + 0x38)) + (short)(*(int *)((u8 *)pipe_frame + 0x1C));
+            }
+            (*(int *)((u8 *)pipe_frame + 0x48)) = iVar2;
+            f_06060370(&(*(int *)((u8 *)pipe_frame + 0x0)),piVar5 + 0xb,(*(undefined2 * *)((u8 *)pipe_frame + 0x34)));
+            iVar2 = (*(int *)((u8 *)pipe_frame + 0x48)) >> 0x17;
+            if (7 < iVar2) {
+              iVar2 = 7;
+            }
+            if ((((int)(short)*puVar6 & 0x10U) == 0) || (((char *)((u8 *)pipe_frame + 0x14))[(int)(short)*puVar6 & 7] != '\0'))
+            {
+              s1st_slPutPolygon(piVar5[iVar2]);
+            }
+          }
+        }
+      }
+      iVar1 = iVar1 + -1;
+      puVar6 = puVar6 + 0x1e;
+      psVar9 = psVar9 + 0x1e;
+      piVar8 = piVar8 + 0xf;
+      piVar7 = piVar7 + 0xf;
+      (*(undefined2 * *)((u8 *)pipe_frame + 0x3C)) = (*(undefined2 * *)((u8 *)pipe_frame + 0x3C)) + 0x1e;
+      piVar5 = piVar5 + 0xf;
+      (*(int * *)((u8 *)pipe_frame + 0x40)) = (*(int * *)((u8 *)pipe_frame + 0x40)) + 0xf;
+      (*(undefined2 * *)((u8 *)pipe_frame + 0x44)) = (*(undefined2 * *)((u8 *)pipe_frame + 0x44)) + 0x1e;
+    } while (iVar1 != 0);
+  }
+  s1st_15650();
+  return;
+}
+
+ORIG(0x060606AC) void f_060606AC(void)
+{
+  u32 pipe_frame[21];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  int iVar2;
+  short *psVar3;
+  short *psVar4;
+  dword a0;
+  
+  f_06060990();
+  iVar1 = x002_flag_test(0x111);
+  if (iVar1 == 1) {
+    x006_gouraud_build();
+  }
+  ((dword *)((u8 *)pipe_frame + 0xC))[0] = 0x10000;
+  ((dword *)((u8 *)pipe_frame + 0xC))[1] = 0x10000;
+  ((dword *)((u8 *)pipe_frame + 0xC))[2] = 0x10000;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x18)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
+  iVar1 = 0;
+  a0 = 0x604af80;
+  psVar4 = (short *)0x604ad00;
+  do {
+    if (-1 < *psVar4) {
+      psVar3 = psVar4 + 1;
+      ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)*psVar3 << 0x10;
+      (*(int *)((u8 *)pipe_frame + 0x24)) = (int)psVar4[2] << 0x10;
+      ((int *)((u8 *)pipe_frame + 0x0))[2] = (int)psVar4[3] << 0x10;
+      ((int *)((u8 *)pipe_frame + 0x0))[1] = 0;
+      (*(int *)((u8 *)pipe_frame + 0x20)) = ((int *)((u8 *)pipe_frame + 0x0))[0];
+      (*(int *)((u8 *)pipe_frame + 0x28)) = ((int *)((u8 *)pipe_frame + 0x0))[2];
+      iVar2 = x002_flag_test(0x282);
+      if ((iVar2 == 0) || (((int *)((u8 *)pipe_frame + 0x0))[0] <= (*(volatile s32 *)0x06062C7C))) {
+        s1st_CC60(0x60640a0);
+        if ((((*(volatile s16 *)0x06063CAC) <= *psVar3) && (*psVar3 < (short)0x5dd)) &&
+           (((iVar2 = x002_flag_test(0x282), iVar2 == 0 || (*psVar3 <= (*(volatile s16 *)0x06063CAE))) &&
+            (iVar2 = s1st_C91C((int)&(*(int *)((u8 *)pipe_frame + 0x20)),0xb40000), -1 < iVar2)))) {
+          f_06060370(((int *)((u8 *)pipe_frame + 0x0)),((dword *)((u8 *)pipe_frame + 0xC)),&(*(undefined2 *)((u8 *)pipe_frame + 0x18)));
+          s1st_slPutPolygon(a0);
+        }
+      }
+    }
+    a0 = a0 + 0x14;
+    iVar1 = iVar1 + 1;
+    psVar4 = psVar4 + 5;
+  } while (iVar1 < 0x40);
+  return;
+}
+
+ORIG(0x06060990) void f_06060990(void)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  uint uVar4;
+  int iVar5;
+  int iVar8;
+  
+  s1st_15620();
+  s1st_1568A(0);
+  s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile s16 *)0x06023A1C));
+  iVar1 = s1st_sin((int)(*(volatile s16 *)0x06062C7A));
+  iVar1 = s1st_slMulFX(iVar1,0x18000);
+  iVar5 = *(int *)((*(volatile u32 *)0x060640D0) + 0x14);
+  iVar2 = s1st_sin((int)(*(volatile s16 *)0x06062C78));
+  iVar2 = s1st_slMulFX(iVar2,0x19999);
+  iVar8 = *(int *)((*(volatile u32 *)0x060640D0) + 0x10);
+  iVar3 = s1st_cos((int)(*(volatile s16 *)0x06062C78));
+  iVar3 = s1st_slMulFX(iVar3,0x18000);
+  s1st_slTranslate(*(int *)((*(volatile u32 *)0x060640D0) + 0xc) + iVar3,iVar8 + iVar2,iVar1 - iVar5);
+  s1st_0A274(0x60640a0);
+  s1st_15650();
+  uVar4 = s1st_rand16();
+  (*(volatile s16 *)0x06062C78) = (*(volatile s16 *)0x06062C78) + ((int)uVar4 % 3 * 0x10000) / 360;
+  uVar4 = s1st_rand16();
+  (*(volatile s16 *)0x06062C7A) = (*(volatile s16 *)0x06062C7A) + ((int)uVar4 % 3 * 0x10000) / 360;
+  (*(volatile s16 *)0x06062C80) = (*(volatile s16 *)0x06062C80) + 0xda;
+}
+

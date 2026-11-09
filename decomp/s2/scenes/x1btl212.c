@@ -56,7 +56,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
     iVar2 = x002_flag_test(0x847);
     if ((iVar2 == 0) && (!bVar1)) {
       x002_cutscene_begin();
-      x012_battle_tables_mask();
+      x012_battle_tables_mask(0x606194C);
       s1st_sound_cmd(0xf);
       iVar2 = x002_get_unit_record(0x84);
       a3 = 1;
@@ -69,7 +69,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       x012_cell_taken(0x15c0000,0x30,iVar7,a3);
       x012_occ_clear();
       x012_unit_is_boss(dVar6);
-      x012_cost_fill(0x20,iVar2,iVar7,a3,in_pr,unaff_r14);
+      x012_cost_fill(0x20,iVar2,iVar7,a3);
       s1st_sound_cmd(0x261);
       (*(volatile u32 *)0x06023AF4) = 8;
       iVar2 = 8;
@@ -81,12 +81,12 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
         if (iVar8 == -1) break;
         if (((iVar8 != 0x84) && (iVar8 != 0x3c)) &&
            (iVar3 = x002_get_unit_record(iVar8), *(char *)(iVar3 + 0x98) == '\x02')) {
-          iVar8 = x012_unit_path_to(iVar8,iVar2,iVar7,a3,in_pr,unaff_r14);
+          iVar8 = x012_unit_path_to(iVar8,iVar2,iVar7,a3);
           *(undefined1 *)(iVar8 + 0x5c) = 0;
         }
         iVar9 = iVar9 + 1;
       } while (iVar9 < 100);
-      x012_unit_slot_param(0x84);
+      x012_unit_slot_param(0x84,-0x8000);
       x002_flag_set(0x2f8);
       f_0605E1EC(0);
       x006_light_tint(-0x1f,-0x1f,-0x1f);
@@ -116,36 +116,36 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       }
       (*(volatile u32 *)0x06023B04) = 0x994;
       iVar2 = 1;
-      x012_unit_has_held_triggers(0x84);
-      x012_ai_return_home(0x84,iVar2,iVar7,a3,in_pr);
+      x012_unit_has_held_triggers(0x84, 0x1);
+      x012_ai_return_home(0x84,iVar2,iVar7,a3);
       x012_e19(0x84,0x80,iVar7,a3);
       iVar2 = iVar9;
       x012_round_begin(0x3d,0x80,iVar9);
       iVar7 = 1;
-      x012_unit_has_held_triggers(0x84);
-      x012_ai_return_home(0x84,iVar7,iVar2,a3,in_pr);
+      x012_unit_has_held_triggers(0x84, 0x1);
+      x012_ai_return_home(0x84,iVar7,iVar2,a3);
       x012_e19(0x84,0x80,iVar2,a3);
       iVar2 = iVar9;
       x012_round_begin(0x3d,0x80,iVar9);
       iVar7 = 1;
-      x012_unit_has_held_triggers(0x84);
-      x012_ai_return_home(0x84,iVar7,iVar2,a3,in_pr);
+      x012_unit_has_held_triggers(0x84, 0x1);
+      x012_ai_return_home(0x84,iVar7,iVar2,a3);
       x012_e19(0x84,0x80,iVar2,a3);
       iVar7 = iVar9;
       x012_round_begin(0x3d,0x80,iVar9);
       iVar2 = 2;
-      x012_unit_has_held_triggers(0x84);
-      x012_ai_return_home(0x84,iVar2,iVar7,a3,in_pr);
+      x012_unit_has_held_triggers(0x84, 0x2);
+      x012_ai_return_home(0x84,iVar2,iVar7,a3);
       iVar2 = 2;
-      x012_unit_has_held_triggers(0x84);
-      x012_ai_return_home(0x84,iVar2,iVar7,a3,in_pr);
+      x012_unit_has_held_triggers(0x84, 0x2);
+      x012_ai_return_home(0x84,iVar2,iVar7,a3);
       iVar2 = 2;
-      x012_unit_has_held_triggers(0x84);
-      x012_ai_return_home(0x84,iVar2,iVar7,a3,in_pr);
+      x012_unit_has_held_triggers(0x84, 0x2);
+      x012_ai_return_home(0x84,iVar2,iVar7,a3);
       x012_e19(0x84,0x80,iVar7,a3);
       dVar6 = 0x6063b00;
-      x012_path_dirs(0x84,0x6063b00,iVar7,a3,in_pr,unaff_r14);
-      x012_cost_fill(0x10,dVar6,iVar7,a3,in_pr,unaff_r14);
+      x012_path_dirs(0x84,0x6063b00,iVar7,a3);
+      x012_cost_fill(0x10,dVar6,iVar7,a3);
       x012_ai_move_and_act
                 (0x84,dVar6,iVar7,a3,in_pr,unaff_r14,unaff_r13,unaff_r12,unaff_r11,unaff_r10,
                  unaff_r9);
@@ -154,7 +154,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       *(undefined1 *)(iVar2 + 0x99) = 0;
       iVar2 = x002_get_unit_record(0x84);
       *(undefined1 *)(iVar2 + 0x98) = 0;
-      x012_cost_fill(0x10,dVar6,iVar7,a3,in_pr,unaff_r14);
+      x012_cost_fill(0x10,dVar6,iVar7,a3);
       *(dword *)((*(volatile u32 *)0x0603CA80) + 4) = 0xfe000000;
       iVar2 = (*(volatile u32 *)0x06023AF4);
       s1st_fade_white((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
@@ -165,7 +165,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
         if (iVar3 == -1) break;
         if ((iVar3 != 0x3c) &&
            (iVar4 = x002_get_unit_record(iVar3), *(char *)(iVar4 + 0x98) == '\x02')) {
-          iVar3 = x012_unit_path_to(iVar3,iVar2,iVar7,a3,in_pr,unaff_r14);
+          iVar3 = x012_unit_path_to(iVar3,iVar2,iVar7,a3);
           *(undefined1 *)(iVar3 + 0x5c) = 1;
         }
         iVar8 = iVar8 + 1;
@@ -177,17 +177,17 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       s1st_DEC0(0x10);
       s1st_task_remove(0x605e8a0);
       *(undefined1 *)((*(volatile u32 *)0x06063F40) + 0x5c) = 0;
-      x012_cost_fill(0x10,iVar2,iVar7,a3,in_pr,unaff_r14);
+      x012_cost_fill(0x10,iVar2,iVar7,a3);
       iVar2 = (*(volatile u32 *)0x06023AF4);
       s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
-      x012_cost_fill(0x10,iVar2,iVar7,a3,in_pr,unaff_r14);
+      x012_cost_fill(0x10,iVar2,iVar7,a3);
       iVar8 = 0x80;
       iVar2 = iVar8;
       x012_e19(iVar9,0x80,iVar7,a3);
-      x012_cost_fill(0x18,iVar2,iVar7,a3,in_pr,unaff_r14);
+      x012_cost_fill(0x18,iVar2,iVar7,a3);
       x012_e19(0x3c,0x80,iVar7,a3);
       s1st_sound_cmd(0xf9);
-      iVar2 = x012_unit_path_to(0x3d,iVar8,iVar7,a3,in_pr,unaff_r14);
+      iVar2 = x012_unit_path_to(0x3d,iVar8,iVar7,a3);
       x005_obj_free(iVar2);
       puVar5 = (undefined4 *)x007_unit_obj_slot(0x3d);
       *puVar5 = 0;
@@ -226,5 +226,28 @@ ORIG(0x0605E83C) void f_0605E83C(void)
     pwVar2 = pwVar2 + 1;
   } while (iVar1 < 4);
   return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-08: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605E768(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
+
+ORIG(0x0605E768) undefined4 f_0605E768(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
+{
+  int iVar1;
+  u32 v = 0x9a9;
+  asm volatile("" : "+r"(v));
+
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x847);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = v;
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = v + 1;
+  }
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
 }
 
