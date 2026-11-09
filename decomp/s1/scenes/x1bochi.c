@@ -6,13 +6,13 @@
 #include "ghidra.h"
 #define x006_map_model_new ((s32 (*)())0x06043D3C)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605F754 ((s32 (*)())0x0605F754)
-#define f_0605F7D4 ((s32 (*)())0x0605F7D4)
-#define f_0605F9E4 ((s32 (*)())0x0605F9E4)
-#define f_0605FA5C ((s32 (*)())0x0605FA5C)
-#define f_0605FB7C ((s32 (*)())0x0605FB7C)
-#define f_0605FE64 ((s32 (*)())0x0605FE64)
-#define f_06060284 ((s32 (*)())0x06060284)
+#define f_0605F754 ((s32 (*)())FN(0x0605F754))
+#define f_0605F7D4 ((s32 (*)())FN(0x0605F7D4))
+#define f_0605F9E4 ((s32 (*)())FN(0x0605F9E4))
+#define f_0605FA5C ((s32 (*)())FN(0x0605FA5C))
+#define f_0605FB7C ((s32 (*)())FN(0x0605FB7C))
+#define f_0605FE64 ((s32 (*)())FN(0x0605FE64))
+#define f_06060284 ((s32 (*)())FN(0x06060284))
 void f_0605E960(void);
 void f_0605EA58(void);
 undefined4 f_0605EBDC(void);

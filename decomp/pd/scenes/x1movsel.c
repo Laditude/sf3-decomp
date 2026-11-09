@@ -181,7 +181,7 @@ ORIG(0x0605E1AC) int f_0605E1AC(uint param_1)
   (*(code *)0x2431290)(0x199,0x6068000);
   (*(code *)0x2431290)(0x19a,0x6070000);
   s1st_fade_in(0x73,0x1e);
-  s1st_task_add(0x605e074,0x100);
+  s1st_task_add(FN(0x0605E074),0x100);
   s1st_task_add(0x605e178,0x100);
   (*(volatile u32 *)0x06067BF4) = 1;
   s1st_11560();
@@ -225,7 +225,7 @@ LAB_0605e2ec:
         s1st_fade_to_black(0x73,0x1e);
         s1st_wait_frames(0xf);
         s1st_task_remove(0x605e178);
-        s1st_task_remove(0x605e074);
+        s1st_task_remove(FN(0x0605E074));
         s1st_sound_cmd(0xf0);
         return iVar4;
       }

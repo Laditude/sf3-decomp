@@ -6,8 +6,8 @@
 #include "ghidra.h"
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F264 ((s32 (*)())0x0605F264)
-#define f_0605F2DC ((s32 (*)())0x0605F2DC)
+#define f_0605F264 ((s32 (*)())FN(0x0605F264))
+#define f_0605F2DC ((s32 (*)())FN(0x0605F2DC))
 void f_0605E07C(void);
 void f_0605E558(void);
 undefined4 f_0605E608(void);

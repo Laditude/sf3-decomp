@@ -9,7 +9,7 @@
 #define s1st_hook_reset ((s32 (*)())0x06010708)
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
-#define f_0605E74C ((s32 (*)())0x0605E74C)
+#define f_0605E74C ((s32 (*)())FN(0x0605E74C))
 undefined4 f_0605E4B0(void);
 
 ORIG(0x0605E4B0) undefined4 f_0605E4B0(void)

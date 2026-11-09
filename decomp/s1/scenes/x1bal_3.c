@@ -8,12 +8,12 @@
 #define s1st_fade_142A8 ((s32 (*)())0x060142A8)
 #define x006_set_rect ((s32 (*)())0x06043E08)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06061290 ((s32 (*)())0x06061290)
-#define f_06061310 ((s32 (*)())0x06061310)
-#define f_06061520 ((s32 (*)())0x06061520)
-#define f_06061598 ((s32 (*)())0x06061598)
-#define f_06061650 ((s32 (*)())0x06061650)
-#define f_06061DFC ((s32 (*)())0x06061DFC)
+#define f_06061290 ((s32 (*)())FN(0x06061290))
+#define f_06061310 ((s32 (*)())FN(0x06061310))
+#define f_06061520 ((s32 (*)())FN(0x06061520))
+#define f_06061598 ((s32 (*)())FN(0x06061598))
+#define f_06061650 ((s32 (*)())FN(0x06061650))
+#define f_06061DFC ((s32 (*)())FN(0x06061DFC))
 void f_0605E14C(void);
 void f_0605E18C(void);
 void f_0605E1F8(void);
@@ -506,7 +506,7 @@ ORIG(0x0605EB08) undefined4 f_0605EB08(void)
     pcVar3 = (code *)0x602a33c;
   }
   else {
-    pcVar3 = (code *)0x605ee68;
+    pcVar3 = (code *)FN(0x0605EE68);
   }
   uVar2 = (*pcVar3)();
   return uVar2;
@@ -549,7 +549,7 @@ ORIG(0x0605EB68) void f_0605EB68(void)
     pcVar2 = (code *)0x602a33c;
   }
   else {
-    pcVar2 = (code *)0x605eeb8;
+    pcVar2 = (code *)FN(0x0605EEB8);
   }
   (*pcVar2)();
   return;
@@ -570,7 +570,7 @@ ORIG(0x0605EC78) undefined4 f_0605EC78(void)
     pcVar3 = (code *)0x602a33c;
   }
   else {
-    pcVar3 = (code *)0x605ef08;
+    pcVar3 = (code *)FN(0x0605EF08);
   }
   uVar2 = (*pcVar3)();
   return uVar2;

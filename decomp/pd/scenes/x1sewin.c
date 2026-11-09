@@ -7,11 +7,11 @@
 #define s1st_11560 ((s32 (*)())0x06011560)
 #define s1st_decompress ((s32 (*)())0x06012FF8)
 #define s1st_tex_free ((s32 (*)())0x060139F8)
-#define f_0605E3A0 ((s32 (*)())0x0605E3A0)
-#define f_0605E47C ((s32 (*)())0x0605E47C)
-#define f_0605F03C ((s32 (*)())0x0605F03C)
-#define f_0606050C ((s32 (*)())0x0606050C)
-#define f_060605FC ((s32 (*)())0x060605FC)
+#define f_0605E3A0 ((s32 (*)())FN(0x0605E3A0))
+#define f_0605E47C ((s32 (*)())FN(0x0605E47C))
+#define f_0605F03C ((s32 (*)())FN(0x0605F03C))
+#define f_0606050C ((s32 (*)())FN(0x0606050C))
+#define f_060605FC ((s32 (*)())FN(0x060605FC))
 void f_0605E164(void);
 void f_0605E534(int param_1);
 void f_0605E620(int param_1);
@@ -259,6 +259,11 @@ LAB_0605e8d8:
   return;
 }
 
+/* the strings f_0605E9E4 shows ("Sound Effects" at 0x0605E9AE, "Jingle" at 0x0605E9BC) and its literal pool sit
+ * after f_0605E778's code: data, kept where they are (the slot ends here; 9 Nov 2026, the packed build had them
+ * overwritten) */
+KEEP(0x0605E9AE)
+
 ORIG(0x0605E9E4) void f_0605E9E4(int param_1)
 {
   dword dVar1;
@@ -326,10 +331,10 @@ ORIG(0x0605EB3C) int f_0605EB3C(int *param_1)
   
   if (((*(volatile s16 *)0x060214AE) & 0x800) == 0) {
     if (*param_1 < 4) {
-      pcVar2 = (code *)0x605ecac;
+      pcVar2 = (code *)FN(0x0605ECAC);
     }
     else {
-      pcVar2 = (code *)0x605ef4c;
+      pcVar2 = (code *)FN(0x0605EF4C);
     }
     iVar1 = (*pcVar2)();
     if (iVar1 != -1) {

@@ -45,12 +45,12 @@ ORIG(0x0605EC04) dword f_0605EC04(int param_1)
   int iVar3;
   
   if (param_1 < 0x4000) {
-    pcVar1 = (code *)0x605eb40;
+    pcVar1 = (code *)FN(0x0605EB40);
     iVar3 = (int)(short)param_1;
   }
   else {
     iVar3 = param_1 + -0x4000;
-    pcVar1 = (code *)0x605eb98;
+    pcVar1 = (code *)FN(0x0605EB98);
   }
   dVar2 = (*pcVar1)(iVar3);
   if (dVar2 == 0) {

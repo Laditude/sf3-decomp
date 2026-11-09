@@ -62,7 +62,7 @@ ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
   s1st_09D0C(-6,2);
   s1st_A234(0,0);
   iVar9 = 0;
-  s1st_task_add(0x605e4b0,0x100);
+  s1st_task_add(FN(0x0605E4B0),0x100);
   dVar11 = 0x280000;
   do {
     iVar5 = s1st_vdp1_slot_find_free();
@@ -77,13 +77,13 @@ ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
     iVar9 = iVar9 + 1;
     dVar11 = dVar11 + 0x40000;
   } while (iVar9 < 3);
-  s1st_task_add(0x605e2c0,0x100);
+  s1st_task_add(FN(0x0605E2C0),0x100);
   if ((*(volatile s8 *)0x06023A10) != '\0') {
-    s1st_task_add(0x605e3e0,0x100);
+    s1st_task_add(FN(0x0605E3E0),0x100);
   }
   s1st_load_wait();
   x002_cutscene_begin();
-  s1st_task_add(0x605e140,0x178);
+  s1st_task_add(FN(0x0605E140),0x178);
   x002_flag_clear(0x10f);
   iVar9 = x022_actor_get((u8)((uint)*(byte *)((*(u8 *volatile *)0x0602A054) + 0x40)));
   *(undefined1 *)(iVar9 + 0x5c) = 0;
@@ -109,9 +109,9 @@ LAB_0605eda0:
       (*(code *)0x6088120)();
       (*(code *)0x6088084)();
       iVar9 = (*(code *)0x6088078)(1,(*(*(u8 *volatile *)0x0602A054) & 0xf0) >> 4);
-      s1st_task_add(0x605e42c,0x100);
+      s1st_task_add(FN(0x0605E42C),0x100);
       iVar9 = (*(code *)0x6088024)(0 < iVar9);
-      s1st_task_remove(0x605e42c);
+      s1st_task_remove(FN(0x0605E42C));
       s1st_wait_frames(3);
     } while (iVar9 == -1);
     switch(iVar9) {

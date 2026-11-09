@@ -18,7 +18,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   *(*(s8 *volatile *)0x06061BD8) = *(*(s8 *volatile *)0x06061BD8) & 0xef;
   s1st_DEC0(0x10);
   s1st_09D0C(5,1);
-  s1st_task_add(0x605e1b4,0x100);
+  s1st_task_add(FN(0x0605E1B4),0x100);
   (*(code *)0x24312a0)(0x193,0x6088000);
   (*(code *)0x24312a0)(0x1a5,0x6078000);
   do {

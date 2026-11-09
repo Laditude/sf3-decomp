@@ -6,8 +6,8 @@
 #include "ghidra.h"
 #define x008_field_levelup ((s32 (*)())0x060545E4)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06060058 ((s32 (*)())0x06060058)
-#define f_06060F3C ((s32 (*)())0x06060F3C)
+#define f_06060058 ((s32 (*)())FN(0x06060058))
+#define f_06060F3C ((s32 (*)())FN(0x06060F3C))
 undefined4 f_0605E2F8(void);
 void f_0605E3B0(void);
 void f_0605F188(void);
@@ -24,12 +24,12 @@ ORIG(0x0605E2F8) undefined4 f_0605E2F8(void)
   if (iVar1 == 0) {
     iVar1 = x002_flag_test(0x455);
     if (iVar1 != 0) goto LAB_0605e33c;
-    pcVar2 = (code *)0x605e3b0;
+    pcVar2 = (code *)FN(0x0605E3B0);
   }
   else {
     iVar1 = x002_flag_test(0x456);
     if (iVar1 != 0) goto LAB_0605e33c;
-    pcVar2 = (code *)0x605f188;
+    pcVar2 = (code *)FN(0x0605F188);
   }
   (*pcVar2)();
 LAB_0605e33c:

@@ -153,7 +153,7 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
   s1st_11560();
   s1st_wait_frames(1);
   s1st_task_add(0x605e1b4,0x100);
-  s1st_task_add(0x605e5a4,0x100);
+  s1st_task_add(FN(0x0605E5A4),0x100);
   s1st_fade_in(0x73,0x1e);
   (*(code *)0x2431290)(0x19a,0x6070000);
   bVar1 = pad_moves == 0;
@@ -255,8 +255,8 @@ LAB_0605ea42:
 #include "ghidra.h"
 #define s1st_debug_mark ((s32 (*)())0x060146C4)
 #define s1st_sound_pump ((s32 (*)())0x0601293C)
-#define f_0605E078 ((s32 (*)())0x0605E078)
-#define f_0605E098 ((s32 (*)())0x0605E098)
+#define f_0605E078 ((s32 (*)())FN(0x0605E078))
+#define f_0605E098 ((s32 (*)())FN(0x0605E098))
 undefined4 f_0605E1F0(void);
 
 ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
@@ -312,14 +312,14 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
           x003_text_graphics_load();
           x003_text_init(0);
           s1st_wait_frames(1);
-          s1st_task_remove(0x605e164);
-          s1st_task_remove(0x605e5a4);
+          s1st_task_remove(FN(0x0605E164));
+          s1st_task_remove(FN(0x0605E5A4));
           return 0;
         }
         s1st_wait_frames(10);
         (*(code *)0x24312a0)(0x15a,0x25c30000);
         iVar4 = 0;
-        s1st_task_remove(0x605e5a4);
+        s1st_task_remove(FN(0x0605E5A4));
         if (bVar2) {
           (*(volatile u32 *)0x06064FE8) = 10;
           s1st_fade_in(0x73,0x1e);
@@ -370,7 +370,7 @@ LAB_0605e300:
     iVar6 = x002_chapter_file_id();
     (*(code *)0x24312a0)(iVar6,0x2e0000);
     x003_text_graphics_load();
-    s1st_task_add(0x605e164,0x100);
+    s1st_task_add(FN(0x0605E164),0x100);
     (*(volatile u32 *)0x06064FE8) = 10;
   } while( true );
 }

@@ -11,8 +11,8 @@
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605F3DC ((s32 (*)())0x0605F3DC)
-#define f_0605FA80 ((s32 (*)())0x0605FA80)
+#define f_0605F3DC ((s32 (*)())FN(0x0605F3DC))
+#define f_0605FA80 ((s32 (*)())FN(0x0605FA80))
 undefined4 f_0605E4B4(void);
 undefined4 f_0605E5B0(void);
 undefined4 f_0605F0E8(int param_1,undefined4 param_2,undefined4 param_3,int param_4);

@@ -7,10 +7,10 @@
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x008_object_clear92 ((s32 (*)())0x06054548)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F458 ((s32 (*)())0x0605F458)
-#define f_0605F4D0 ((s32 (*)())0x0605F4D0)
-#define f_0605F588 ((s32 (*)())0x0605F588)
-#define f_0605FAC8 ((s32 (*)())0x0605FAC8)
+#define f_0605F458 ((s32 (*)())FN(0x0605F458))
+#define f_0605F4D0 ((s32 (*)())FN(0x0605F4D0))
+#define f_0605F588 ((s32 (*)())FN(0x0605F588))
+#define f_0605FAC8 ((s32 (*)())FN(0x0605FAC8))
 void f_0605E0A0(void);
 void f_0605E118(void);
 void f_0605E190(void);

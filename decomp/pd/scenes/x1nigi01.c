@@ -12,7 +12,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
 {
   s1st_DEC0(1);
   s1st_09D0C(1,2);
-  s1st_task_add(0x605e180,0x100);
+  s1st_task_add(FN(0x0605E180),0x100);
   return 0;
 }
 

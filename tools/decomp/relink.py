@@ -27,7 +27,7 @@ def raw_refs(text, end):
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
     body = re.sub(r'^#line.*$', '', body, flags=re.M)
-    body = re.sub(r'\b(ORIG|LIB|LIBSYM|ENTRY|MIDDLE|KEEP|KEEPR0|ORIG_KEPT)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|LIB|LIBSYM|ENTRY|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)', '', body)
     return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
 
 
@@ -40,9 +40,11 @@ def relink(file, disc='S3', out=None):
     text = open(src, encoding='utf-8').read()
     if re.search(r'^\s*ENTRY\(', text, re.M): sys.exit(f'{file}: functions not in C (ENTRY)')
     orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
-    raw = raw_refs(text, BASE + len(orig))
-    if raw: sys.exit(f'{file}: the C names {len(raw)} places inside the file by number ({raw[0]:08X} ...): symbols first')
     slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
+    # a number naming a place in the code would point at the old layout; the header, the data and the islands stay
+    # where they are, so numbers naming them still hold
+    raw = [r for r in raw_refs(text, BASE + len(orig)) if any(a <= r < a + n for a, n in slots)]
+    if raw: sys.exit(f'{file}: the C names {len(raw)} places in the code by number ({raw[0]:08X} ...): symbols first')
     lo, hi = slots[0][0], max(a + n for a, n in slots)
     islands, cur = [], lo                               # data between the functions' slots: stays where it is
     for a, n in slots:
@@ -55,7 +57,11 @@ def relink(file, disc='S3', out=None):
     work = tempfile.mkdtemp(prefix='relink_')
     try:
         obj = os.path.join(work, 'c.o')
-        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', scenes.SRC,
+        # FN(0x...) (sf3.h) as symbols, each declared ahead of the C (file-scope tables can name them too)
+        fn_h = os.path.join(work, 'fn.h')
+        open(fn_h, 'w').write(''.join(f'extern char _fn_0x{t}[];\n' for t in hybrid.fn_refs(text)))
+        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DFN_LINKED', '-include', fn_h,
+                    '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', os.path.dirname(src), '-I', scenes.SRC,
                     '-c', src, '-o', obj])
         secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', hybrid.run([hybrid.tool('objdump'), '-h', obj]), re.M)
         funcs = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
@@ -68,7 +74,11 @@ def relink(file, disc='S3', out=None):
             place[n] = at
             at += sz
         if at > hi: sys.exit(f'{file}: the code needs {at - lo} bytes, the region has {hi - lo}')
-        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: v for k, v in syms.items()}}.items()]
+        moved0 = {int(n.split('.')[2], 16): a for n, a in place.items()}
+        # FN(0x...) (sf3.h): the function the original has at that address, where it now is (another file's or the
+        # engine's: where it was)
+        fns = {f'__fn_0x{t}': moved0.get(a, a) for t, a in hybrid.fn_refs(text).items()}
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: v for k, v in syms.items()}, **fns}.items()]
         lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in place.items()]
         lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
         ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
@@ -106,12 +116,38 @@ def relink(file, disc='S3', out=None):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def fully_c(disc):
+    """the disc's scene files whose every function is C (a library block linked there or the file's own C), as
+    scenes.py cover counts them"""
+    if disc != 'S3': scenes.set_disc(disc)
+    sc, lib = scenes.Scenes(), scenes.Library()
+    out = []
+    for file in sorted(sc.data):
+        present, _, problems, _ = scenes.resolve(sc, lib, file)
+        if problems or not sc.funcs[file]: continue
+        linked = {a for v in present.values() for a in v}
+        own = scenes.own_addresses(file, sc.disc)
+        if all(a in linked or a in own for a in sc.funcs[file]): out.append(file)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('file'); ap.add_argument('--disc', default='S3'); ap.add_argument('--out')
+    ap.add_argument('file', nargs='?'); ap.add_argument('--disc', default='S3'); ap.add_argument('--out')
+    ap.add_argument('--all', action='store_true', help='every fully-C file of the disc; lists those that can\'t yet')
     a = ap.parse_args()
-    f = a.file.upper() if a.file.upper().endswith('.BIN') else a.file.upper() + '.BIN'
-    relink(f, a.disc.upper(), a.out)
+    disc = a.disc.upper()
+    if not a.all:
+        f = a.file.upper() if a.file.upper().endswith('.BIN') else a.file.upper() + '.BIN'
+        relink(f, disc, a.out); return
+    files, done, why = fully_c(disc), [], {}
+    for f in files:
+        try:
+            relink(f, disc); done.append(f)
+        except SystemExit as e:
+            why[f] = str(e)
+    print(f'{disc}: {len(files)} fully-C files, {len(done)} relinked: {" ".join(done)}')
+    for f, w in why.items(): print(f'  not relinked: {w}')
 
 
 if __name__ == '__main__':

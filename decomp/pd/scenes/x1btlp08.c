@@ -8,11 +8,11 @@
 #define s1st_print_hex ((s32 (*)())0x0600D2B4)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x007_unit_obj ((s32 (*)())0x0605450C)
-#define f_0605F8FC ((s32 (*)())0x0605F8FC)
-#define f_06060F40 ((s32 (*)())0x06060F40)
-#define f_06061050 ((s32 (*)())0x06061050)
-#define f_0606121C ((s32 (*)())0x0606121C)
-#define f_06061294 ((s32 (*)())0x06061294)
+#define f_0605F8FC ((s32 (*)())FN(0x0605F8FC))
+#define f_06060F40 ((s32 (*)())FN(0x06060F40))
+#define f_06061050 ((s32 (*)())FN(0x06061050))
+#define f_0606121C ((s32 (*)())FN(0x0606121C))
+#define f_06061294 ((s32 (*)())FN(0x06061294))
 undefined4 f_0605E8E0(void);
 undefined4 f_06060C44(short param_1,int param_2,int param_3,int param_4,int param_5);
 void f_06060D4C(short param_1,undefined4 param_2,short param_3);

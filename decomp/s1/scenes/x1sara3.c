@@ -7,8 +7,8 @@
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06060664 ((s32 (*)())0x06060664)
-#define f_060606DC ((s32 (*)())0x060606DC)
+#define f_06060664 ((s32 (*)())FN(0x06060664))
+#define f_060606DC ((s32 (*)())FN(0x060606DC))
 void f_0605E084(void);
 void f_0605E0EC(void);
 void f_0605E17C(void);
@@ -676,7 +676,7 @@ ORIG(0x0605E17C) void f_0605E17C(void)
     x022_wait(0xc);
     x005_camera_shake(0,0);
     s1st_sound_cmd(0x16);
-    s1st_task_add(0x605e0ec,0x100);
+    s1st_task_add(FN(0x0605E0EC),0x100);
     x022_wait(0x20);
     x022_wait(0x20);
     x022_actor_turn_toward(0,1);
@@ -790,17 +790,19 @@ ORIG(0x0605E17C) void f_0605E17C(void)
     x002_flag_set(0x432);
   }
   else {
-    (*(code *)(*(u8 *volatile *)0x0605F694))();
-    (*(code *)(*(u8 *volatile *)0x0605F698))(0,1);
-    iVar1 = x002_flag_test((int)(*(volatile u8 *)0x0605F66C));
+    /* the constants below were the original's literal-pool words read through memory, the 16-bit ones as single
+     * bytes (9 Nov 2026: flag 0x433 was tested as 4, and the store to 0x06023B04 went to a byte-sized address) */
+    (*(code *)((u32)0x0602A330))();
+    (*(code *)((u32)0x060701B0))(0,1);
+    iVar1 = x002_flag_test(0x433);
     if (iVar1 == 0) {
-      *(undefined4 *)((*(volatile u8 *)0x0605F69C) + 0x14) = (*(volatile u8 *)0x0605F6A0);
+      (*(volatile u32 *)0x06023B04) = 0x993;
     }
     else {
-      *(undefined4 *)((*(volatile u8 *)0x0605F69C) + 0x14) = (*(volatile u8 *)0x0605F6A4);
+      (*(volatile u32 *)0x06023B04) = 0x994;
     }
-    (*(code *)(*(u8 *volatile *)0x0605F6A8))(1,(int)(*(volatile u8 *)0x0605F66E));
-    (*(code *)(*(u8 *volatile *)0x0605F698))(0,2);
+    (*(code *)((u32)0x060700E4))(1,0x80);
+    (*(code *)((u32)0x060701B0))(0,2);
     x022_actor_walk_to(0,0x4f00000,0x1f00000);
     x022_actor_wait_move(0);
     x002_cutscene_end();
@@ -898,7 +900,7 @@ ORIG(0x0605F8A8) void f_0605F8A8(void)
   
   iVar1 = x002_flag_test(0x432);
   if ((iVar1 == 1) && (iVar1 = x002_flag_test(0x434), iVar1 == 0)) {
-    s1st_task_remove(0x605e0ec);
+    s1st_task_remove(FN(0x0605E0EC));
   }
   x002_prefetch_exit(1);
   x002_cutscene_begin();

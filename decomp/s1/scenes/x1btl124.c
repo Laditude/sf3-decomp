@@ -9,7 +9,7 @@
 #define s1st_hook_reset ((s32 (*)())0x06010708)
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
-#define f_0605EF40 ((s32 (*)())0x0605EF40)
+#define f_0605EF40 ((s32 (*)())FN(0x0605EF40))
 undefined4 f_0605E258(void);
 void f_0605E7D4(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 void f_0605E978(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -297,7 +297,7 @@ ORIG(0x0605E978) void f_0605E978(undefined4 param_1,undefined4 param_2,int param
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06060394 ((s32 (*)())0x06060394)
+#define f_06060394 ((s32 (*)())FN(0x06060394))
 undefined4 f_0605E3F4(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E470(int param_1,undefined4 param_2,int param_3,int param_4);
 

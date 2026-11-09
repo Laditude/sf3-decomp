@@ -7,9 +7,9 @@
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x007_unit_obj ((s32 (*)())0x0605450C)
-#define f_0606000C ((s32 (*)())0x0606000C)
-#define f_060611FC ((s32 (*)())0x060611FC)
-#define f_06061274 ((s32 (*)())0x06061274)
+#define f_0606000C ((s32 (*)())FN(0x0606000C))
+#define f_060611FC ((s32 (*)())FN(0x060611FC))
+#define f_06061274 ((s32 (*)())FN(0x06061274))
 undefined4 f_0605E21C(void);
 undefined4 f_0605E284(undefined4 param_1);
 undefined4 f_0605E910(void);

@@ -10,9 +10,9 @@
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605E258 ((s32 (*)())0x0605E258)
-#define f_0605F62C ((s32 (*)())0x0605F62C)
-#define f_06060DA8 ((s32 (*)())0x06060DA8)
+#define f_0605E258 ((s32 (*)())FN(0x0605E258))
+#define f_0605F62C ((s32 (*)())FN(0x0605F62C))
+#define f_06060DA8 ((s32 (*)())FN(0x06060DA8))
 int f_0605E6AC(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E99C(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605EDC0(void);
@@ -306,10 +306,10 @@ ORIG(0x0605F578) void f_0605F578(void)
     if (iVar1 == 0) {
       return;
     }
-    pcVar2 = (code *)0x605f5c4;
+    pcVar2 = (code *)FN(0x0605F5C4);
   }
   else {
-    pcVar2 = (code *)0x605f5f8;
+    pcVar2 = (code *)FN(0x0605F5F8);
   }
   (*pcVar2)(0x18,0x21);
   return;
@@ -365,7 +365,7 @@ ORIG(0x0605F6D8) undefined4 f_0605F6D8(short param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605E59C ((s32 (*)())0x0605E59C)
+#define f_0605E59C ((s32 (*)())FN(0x0605E59C))
 #undef f_0605F62C
 void f_0605F62C(void);
 
@@ -396,7 +396,7 @@ ORIG(0x0605F62C) void f_0605F62C(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_06060B48 ((s32 (*)())0x06060B48)
+#define f_06060B48 ((s32 (*)())FN(0x06060B48))
 undefined4 f_0605EED0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 
 ORIG(0x0605EED0) undefined4 f_0605EED0(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
@@ -617,11 +617,11 @@ ORIG(0x0605EED0) undefined4 f_0605EED0(undefined4 param_1,undefined4 param_2,int
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
-#define f_0605E2A0 ((s32 (*)())0x0605E2A0)
-#define f_0605E2FC ((s32 (*)())0x0605E2FC)
-#define f_0605E37C ((s32 (*)())0x0605E37C)
-#define f_0605E4B0 ((s32 (*)())0x0605E4B0)
-#define f_0605E6E4 ((s32 (*)())0x0605E6E4)
+#define f_0605E2A0 ((s32 (*)())FN(0x0605E2A0))
+#define f_0605E2FC ((s32 (*)())FN(0x0605E2FC))
+#define f_0605E37C ((s32 (*)())FN(0x0605E37C))
+#define f_0605E4B0 ((s32 (*)())FN(0x0605E4B0))
+#define f_0605E6E4 ((s32 (*)())FN(0x0605E6E4))
 void f_0605E75C(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 undefined4 f_0605EE0C(int param_1);
 

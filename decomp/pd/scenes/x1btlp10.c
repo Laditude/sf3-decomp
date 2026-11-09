@@ -7,9 +7,9 @@
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x007_unit_obj ((s32 (*)())0x0605450C)
-#define f_0605F87C ((s32 (*)())0x0605F87C)
-#define f_06060F30 ((s32 (*)())0x06060F30)
-#define f_06061040 ((s32 (*)())0x06061040)
+#define f_0605F87C ((s32 (*)())FN(0x0605F87C))
+#define f_06060F30 ((s32 (*)())FN(0x06060F30))
+#define f_06061040 ((s32 (*)())FN(0x06061040))
 undefined4 f_0605E8B0(void);
 undefined4 f_06060C88(short param_1,undefined4 param_2,int param_3,undefined2 *param_4,undefined2 *param_5);
 
@@ -164,11 +164,11 @@ LAB_06060d06:
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605E94C ((s32 (*)())0x0605E94C)
-#define f_0606025C ((s32 (*)())0x0606025C)
-#define f_0606059C ((s32 (*)())0x0606059C)
-#define f_06060900 ((s32 (*)())0x06060900)
-#define f_060609B0 ((s32 (*)())0x060609B0)
+#define f_0605E94C ((s32 (*)())FN(0x0605E94C))
+#define f_0606025C ((s32 (*)())FN(0x0606025C))
+#define f_0606059C ((s32 (*)())FN(0x0606059C))
+#define f_06060900 ((s32 (*)())FN(0x06060900))
+#define f_060609B0 ((s32 (*)())FN(0x060609B0))
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) undefined4 f_0605E2D8(void);
 
 ORIG(0x0605E2D8) __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) undefined4 f_0605E2D8(void)

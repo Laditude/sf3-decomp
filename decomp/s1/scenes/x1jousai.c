@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605FA44 ((s32 (*)())0x0605FA44)
-#define f_0605FABC ((s32 (*)())0x0605FABC)
+#define f_0605FA44 ((s32 (*)())FN(0x0605FA44))
+#define f_0605FABC ((s32 (*)())FN(0x0605FABC))
 void f_0605E0AC(void);
 void f_0605E130(void);
 void f_0605E1FC(void);
@@ -236,7 +236,7 @@ ORIG(0x0605E87C) undefined4 f_0605E87C(void)
     pcVar3 = (code *)0x602a33c;
   }
   else {
-    pcVar3 = (code *)0x605e8dc;
+    pcVar3 = (code *)FN(0x0605E8DC);
   }
   uVar2 = (*pcVar3)();
   return uVar2;
@@ -335,7 +335,7 @@ ORIG(0x0605E978) int f_0605E978(void)
     x022_actor_boing(0,2);
     x022_wait(0xf);
     x002_flag_set(0x280);
-    s1st_task_remove(0x605ec0c);
+    s1st_task_remove(FN(0x0605EC0C));
     iVar1 = x002_cutscene_end();
   }
   return iVar1;
@@ -347,7 +347,7 @@ ORIG(0x0605EBDC) undefined4 f_0605EBDC(void)
   
   iVar1 = x002_flag_test(0x280);
   if (iVar1 == 0) {
-    s1st_task_add(0x605ec0c,0x100);
+    s1st_task_add(FN(0x0605EC0C),0x100);
   }
   return 0;
 }

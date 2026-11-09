@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605E704 ((s32 (*)())0x0605E704)
+#define f_0605E704 ((s32 (*)())FN(0x0605E704))
 undefined4 f_0605E4B4(void);
 undefined4 f_0605E4DC(void);
 undefined4 f_0605E59C(int param_1,undefined4 param_2,int param_3,int param_4);

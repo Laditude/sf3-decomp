@@ -5,8 +5,8 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_060605D8 ((s32 (*)())0x060605D8)
-#define f_06060650 ((s32 (*)())0x06060650)
+#define f_060605D8 ((s32 (*)())FN(0x060605D8))
+#define f_06060650 ((s32 (*)())FN(0x06060650))
 void f_0605E0BC(void);
 void f_0605E10C(void);
 void f_0605E1C0(void);

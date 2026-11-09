@@ -11,7 +11,7 @@
 #define s1st_A234 ((s32 (*)())0x0600A234)
 #define s1st_sin ((s32 (*)())0x06005804)
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
-#define f_0605F974 ((s32 (*)())0x0605F974)
+#define f_0605F974 ((s32 (*)())FN(0x0605F974))
 void f_0605E0CC(void);
 void f_0605E2D0(void);
 void f_0605E328(void);
@@ -147,9 +147,9 @@ ORIG(0x0605F6FC) void f_0605F6FC(void)
 #define s1st_E590 ((s32 (*)())0x0600E590)
 #define x003_dim ((s32 (*)())0x060369BC)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605ECE4 ((s32 (*)())0x0605ECE4)
-#define f_0605ED64 ((s32 (*)())0x0605ED64)
-#define f_0605F908 ((s32 (*)())0x0605F908)
+#define f_0605ECE4 ((s32 (*)())FN(0x0605ECE4))
+#define f_0605ED64 ((s32 (*)())FN(0x0605ED64))
+#define f_0605F908 ((s32 (*)())FN(0x0605F908))
 void f_0605E074(uint param_1);
 void f_0605E148(void);
 undefined4 f_0605E3A8(void);
@@ -219,10 +219,10 @@ ORIG(0x0605E148) void f_0605E148(void)
 ORIG(0x0605E3A8) undefined4 f_0605E3A8(void)
 {
   f_0605E148();
-  s1st_task_add(0x605edd4,0x100);
-  s1st_task_add(0x605e2d0,0x100);
-  s1st_task_add(0x605f9d4,10);
-  s1st_task_add(0x605e328,10);
+  s1st_task_add(FN(0x0605EDD4),0x100);
+  s1st_task_add(FN(0x0605E2D0),0x100);
+  s1st_task_add(FN(0x0605F9D4),10);
+  s1st_task_add(FN(0x0605E328),10);
   return 0;
 }
 
