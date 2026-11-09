@@ -97,7 +97,11 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   since 9 Nov, and its 8 Nov "0 differences" predates it. With the rule, every file's system run stopped at 2-3
   logic states: a packed 1ST installed under a running game hangs it, the 8 Nov set's 1ST too, so that run tested
   nothing. 1ST is now left out (`--leave`, default 1ST; without it X1A_RM01's run is identical, 49/49 states) and
-  tested from power-on); (2) `bootstep.py --title --auto` from power-on, 12,000 frames (input in game frames since 9 Nov:
+  tested from power-on. Two harness faults found by battle 301's stalls (9 Nov evening): the reload check wrote the
+  whole C over functions kept original (battles froze: fixed with probes of what the install wrote), and a module
+  the game loads during the run went in half-loaded (X014 streams in over 15 frames; its probes matched mid-load and
+  the rest of the load wrote original code over the C: the combat scene hung at its start). A load now goes in when
+  the whole module equals the file, as lockstep.py's rule; one never equal is reported); (2) `bootstep.py --title --auto` from power-on, 12,000 frames (input in game frames since 9 Nov:
   by V-blank, code of another speed met the menus elsewhere and runs went other ways); compare the state sequences
   (both images end in the same state; S3 round 8's image: 54/51 states, two passing windows, the new-game stat
   set-up and one later, equal on 11,964 of 12,000 frames, as the earlier image). (3) Stale calls: scenes calling into
