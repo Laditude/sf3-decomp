@@ -363,7 +363,7 @@ ORIG(0x0605E0FC) void f_0605E0FC(void)
   x022_camera_move(0x4300000, 0xFF400000, 0x2F00000, 0x1);
   x022_camera_wait();
   x022_wait(0x14);
-  x022_actor_run_script_arg(0x3F, 0x8000, 0x6062254);
+  x022_actor_run_script_arg(0x3F, -0x8000, 0x6062254);   /* mov.w: sign-extended */
   x022_wait(0xA);
   x022_actor_boing(0x3F, 0x2);
   x022_actor_wait_script(0x3F);

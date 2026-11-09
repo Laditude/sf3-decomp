@@ -604,7 +604,7 @@ ORIG(0x0605F588) s32 guards_meet(s32 unit)
         SAY_MSG = 0x9D9;
         s1st_load_wait();
     } else {
-        x022_wait(40);
+        x022_wait(40, 0x1);
         SAY_MSG = 0x9DF;
     }
     x022_say(-1, 0x80);

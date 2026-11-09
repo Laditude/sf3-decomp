@@ -214,8 +214,31 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     arguments past the fourth (the drafts' `in_pr`, `unaff_r14`) dropped from engine calls in functions whose original
     can't pass a stack argument: no frame, no push of r0-r7 after the prologue, no store through r15 (pushes alone
     missed X003 print_number's fifth, stored at `@r15`). Each costs a push and the stack's adjustment, so the C
-    shrinks where packing needs it (PD's shared 0x0606000C 752 -> 700 bytes); 8 Nov: S3 206 sites, PD 21, S1/S2
-    after their merges.
+    shrinks where packing needs it (PD's shared 0x0606000C 752 -> 700 bytes); 8 Nov: S3 206 sites, PD 21, S1 836,
+    S2 442. Since 9 Nov the original's registers come from a data flow over the function's branches, from the code
+    reachable from its start (a straight pass forgot every value at a branch and read literal pools as code):
+    unpaired calls S3 3,412 -> 601, S2 1,879 -> 212, and 67 more arguments filled (S1 X1BTL112's actor_turn_to(0,
+    -0x8000), set before a branch).
+  - **What the shrink and register rounds found** (9 Nov 2026; `Work/decomp_build/BRIEF_SHRINK.md`, `BRIEF_REGS.md`,
+    the fix ledger):
+    - The camera object pointer `*(0x0603CA80)` was typed `u8 *` in 10 S1/S2 files while its angle fields are
+      `s16` (pitch +0, yaw +2, roll +4): `[1] = 0xA000` wrote one byte at +1. Retyped `s16 *`; X1BTL112, X1BTL203,
+      X1TAID00 went to 0 differ. S3 X1BORO stored the angles into X005's CAMERA_ANGLES (0x060418C0, through
+      `*(0x0603CA20)`) as 32-bit words where the original stores 16-bit ones (two functions). A test difference at
+      0x060418C0-C5 points here.
+    - SHC's runtime helpers at 0x06020DC0-0x06020E0C are arithmetic shifts right of r4 (result in r4, other
+      registers kept: DDA >>23, DDE >>21, DEE >>15, DF0 >>14, DF2 >>13, DF4 >>12, DFC >>8, DFE >>7, E00 >>6). Ghidra
+      drafts call them with no argument and read the result from a placeholder; the C is the plain shift.
+    - Shrinking: a global the original loads once but the draft reads twice (each volatile read is a load), the
+      draft's extra register and stack arguments, dead copies, Ghidra's magic-number remainders (`i % 3`). What
+      plain C can't fix: GCC's tail call of a final `cutscene_end()` (a second epilogue; `-fno-optimize-sibling-calls`
+      measured on all of S3 makes the C 6.5 KB bigger overall), function addresses cached in registers then spilled,
+      two pool words where the original adds 4 to a base. `volatile` on an ordinary scene global stops GCC filling a
+      call's delay slot with its load as the original does: the converter makes every global volatile; only hardware
+      and interrupt-shared ones need it (a converter change to make with a classification of the globals).
+    - Lockstep drift after the trims (S2 X1BTL52 3,000 -> 1,036 equal frames, the logic sequence identical) comes
+      from the C being faster overall, not from one function: bisected with `HYBRID_KEEP` (hybrid.py: functions left
+      the original's code in any build), each half alone plays 3,000/3,000.
   - `python -I emu/verify_cache.py test|lockstep [--disc D] [FILE...] [--full] [-- TOOL ARGUMENTS]`: scene_test or
     scene_lockstep again only for the files whose inputs changed (hybrid, overflow, generated C, original, states,
     image, test tools, arguments); each new result compared with the file's last one (`same`, `CHANGED` with both

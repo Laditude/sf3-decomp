@@ -458,7 +458,7 @@ ORIG(0x0605F0B8) s32 btl309_slot16(void)
             return 1;                                                                                               \
         }                                                                                                           \
         x012_unit_move_range(unit, cost, attr);                                                                     \
-        x012_unit_path_to(unit, cells[(k) * 2], cells[(k) * 2 + 1], ctx, cost, attr);                              \
+        x012_unit_path_to(unit, cells[(k) * 2], cells[(k) * 2 + 1], ctx);                              \
         return 1;                                                                                                   \
     } while (0)
 
@@ -544,7 +544,7 @@ ORIG_HELD(0x06060604) s32 btl309_ai(s32 unit, u16 *cost, u16 *attr, s16 *act, s1
         return 0;
     case 0x90:
         sc_ai_follow_leader(unit);
-        if ((s16)x012_ai_approach_attack(unit, cost, attr, act, ctx, 2) == 1)
+        if ((s16)x012_ai_approach_attack(unit, cost, attr, act) == 1)
             return 1;
         act[0] = 99;
         act[3] = 0;

@@ -366,7 +366,7 @@ ORIG(0x0605E35C) void f_0605E35C(void)
       x022_wait(0x19);
       iVar1 = iVar1 + 1;
     } while (iVar1 < 3);
-    x022_wait(0x1e);
+    x022_wait(0x1e, 0x4);
     iVar1 = x022_actor_get(0xe);
     *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) & 0xfe;
     iVar1 = x022_actor_get(0x26);
@@ -574,7 +574,7 @@ ORIG(0x06060A5C) int f_06060A5C(int param_1)
         iVar2 = (*(code *)0x606809c)(0);
         x003_windows_close_all();
         if (iVar2 == 0) {
-          iVar2 = x022_actor_get(param_1);
+          iVar2 = x022_actor_get(param_1, 0x1);
           x022_actor_walk_to(iVar6,*(int *)(iVar2 + 0xc),*(int *)(iVar2 + 0x14));
           x022_actor_wait_move(iVar6);
           x022_camera_follow(param_1,1);

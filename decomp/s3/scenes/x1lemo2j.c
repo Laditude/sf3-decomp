@@ -347,7 +347,7 @@ ORIG(0x060602BC) int f_060602BC(int param_1)
         iVar2 = (*(code *)0x606809c)(0);
         x003_windows_close_all();
         if (iVar2 == 0) {
-          iVar2 = x022_actor_get(param_1);
+          iVar2 = x022_actor_get(param_1, 0x1);
           x022_actor_walk_to(iVar6,*(int *)(iVar2 + 0xc),*(int *)(iVar2 + 0x14));
           x022_actor_wait_move(iVar6);
           x022_camera_follow(param_1,1);

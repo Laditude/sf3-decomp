@@ -223,6 +223,7 @@ ORIG(0x0605E5C4) s32 btl310_say_slot14(void)
 ORIG(0x0605E6B4) s32 btl310_slot16(void)
 {
     s32 k, x, y;
+    u8 ruins;
 
     if (GS[0x101] == 3) {
         sc_props_glow(0x14F0);
@@ -246,7 +247,8 @@ ORIG(0x0605E6B4) s32 btl310_slot16(void)
             sc_obj_script(21, SCR_OBJ21);
             sc_obj_script(24, SCR_OBJ24);
             sc_map_tiles_copy(35, 10, 35, 21, 6, 2);
-            if (!(GS[0x11F] & 1) && GS[0x11F]) {
+            ruins = GS[0x11F];
+            if (!(ruins & 1) && ruins) {
                 btl310_ruins_shade();
                 *(s16 *)(sc_obj_get(101) + 8) = 0x4000;
                 btl310_mark_tex();

@@ -252,7 +252,7 @@ ORIG(0x0605E810) void btl311_storm_talk(void)
     x022_say_face(0x81, 0x80, 50);
     s1st_sound_cmd(0xFB);
     x022_actor_set_anim(0x81, 2);
-    x022_actor_walk_to(0x81, 0x03F00000, 0x05500000);
+    x022_actor_walk_to(0x81, 0x03F00000, 0x05500000, 0x50);
     ((u8 *)x022_actor_get(0x80))[98] &= 0xFE;
     x022_actor_set_anim(0x80, 2);
     x022_actor_walk_to(0x80, 0x03D00000, 0x05100000);

@@ -833,8 +833,8 @@ ORIG(0x0605FB80) void fall_ae_cut(void)
 /* eye and target glide to their places over n frames */
 #define RIG_MOVE(ex, ey, ez, tx, ty, tz, n)                                                                         \
     do {                                                                                                            \
-        x022_obj_move_frames(B8_CAM_EYE, ex, ey, ez, n);                                                            \
-        x022_obj_move_frames(B8_CAM_AT, tx, ty, tz, n);                                                             \
+        x022_obj_move_frames(B8_CAM_EYE, ex, ey, ez);                                                            \
+        x022_obj_move_frames(B8_CAM_AT, tx, ty, tz);                                                             \
         x022_obj_wait_move(B8_CAM_AT);                                                                              \
     } while (0)
 /* the cannon's shot: the rig on the gate or the wall, the blast, the lines (7 and 31; 0x80 says the face line) */

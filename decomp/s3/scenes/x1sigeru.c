@@ -164,7 +164,7 @@ ORIG(0x0605E0C4) void f_0605E0C4(void)
   }
   else {
     (*(volatile u32 *)0x06023B04) = 0x9fd;
-    x022_wait(0x14);
+    x022_wait(0x14, 0x80);
     x022_actor_set_anim(0x1f,4);
     x022_actor_wait_anim(0x1f);
   }
@@ -265,7 +265,7 @@ ORIG(0x0605E6D4) void f_0605E6D4(void)
   x022_wait(0x14);
   iVar1 = x022_ask_yes_no(7,0);
   if (iVar1 == 0) {
-    x022_wait(0x14);
+    x022_wait(0x14, 0x2);
     x022_actor_set_anim(0x3d,3);
     x022_actor_wait_anim(0x3d);
     x022_wait(10);
