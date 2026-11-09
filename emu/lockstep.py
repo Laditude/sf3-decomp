@@ -42,7 +42,7 @@ registers (the tracing core's call captures). For what the logic memory doesn't 
 With identical logic the two runs' sequences must be equal; otherwise one must be a subsequence of the other (as
 speed_only's values: the faster run gets further). A call difference makes the state count as DIFFERS.
 """
-import os, sys, json, time, hashlib, argparse, ctypes as C
+import os, re, sys, json, time, hashlib, argparse, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from libretro_host import Host, PAD
@@ -122,8 +122,63 @@ def install(h, base, module, orig, plan=None):
     return sorted(set(base + k for k in left))
 
 
+def packed_funcs(hybrid):
+    """a packed hybrid's functions (tools/decomp/hybrid.py --pack, from its report HYBRID.txt): [[start, slot end,
+    address of its code, C bytes]] of those in C (one kept original, --pack-keep, left out: the original's code), or
+    None when the hybrid isn't packed"""
+    try: rep = open(hybrid + '.txt', encoding='utf-8').read().splitlines()
+    except OSError: return None
+    if not rep or 'moved within the module' not in rep[0]: return None
+    out = []
+    for ln in rep[1:]:
+        f = re.match(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> (?:moved ([0-9A-F]{8})|(kept)))?', ln)
+        if f and not f.group(5):
+            a = int(f.group(1), 16)
+            out.append([a, a + int(f.group(2)), int(f.group(4) or f.group(1), 16), int(f.group(3))])
+    return out
+
+
+def slot_ranges(module, orig, base, funcs):
+    """install_funcs()'s ranges: [[start, end)] module offsets of the slots that differ from the original"""
+    return [[a - base, end - base] for a, end, at, n in sorted(funcs)
+            if module[a - base:end - base] != orig[a - base:end - base]]
+
+
+def install_funcs(h, base, module, orig, funcs, plan=None):
+    """install() for a packed hybrid (packed_funcs(); 8 Nov 2026, the scene files), a function's slot at a time: a
+    moved function's code sits in another function's slot, so the slots left original are told as install()'s keep
+    (each [start, end) of a slot): the functions a master-stack word points into (the state saved inside: return
+    addresses only fit the original's code), those whose slot RAM doesn't hold as the original, and then every
+    function whose code is in a slot left original (its slot would jump to the original's code there), until none
+    more. The ranges are the slots that differ, each whole (no gaps merged: a merged range could take in a kept
+    slot's neighbour). Returns the starts of the functions left original that would have been written."""
+    import bisect
+    funcs = sorted(funcs)
+    starts = [f[0] for f in funcs]
+    def holder(x):                               # the function whose slot holds address x
+        i = bisect.bisect_right(starts, x) - 1
+        return funcs[i][0] if i >= 0 and x < funcs[i][1] else None
+    stack = h.read(STACK[0], STACK[1] - STACK[0])
+    live = {int.from_bytes(stack[k:k + 4], 'big') for k in range(0, len(stack), 4)}
+    ram = h.read(base, len(orig))
+    saved = {holder(w) for w in live} - {None}
+    ok = {a for a, end, at, n in funcs if a not in saved and ram[a - base:end - base] == orig[a - base:end - base]}
+    host = {a: holder(at) for a, end, at, n in funcs if at != a}
+    while True:
+        drop = {a for a in ok if a in host and host[a] not in ok}
+        if not drop: break
+        ok -= drop
+    ranges = slot_ranges(module, orig, base, funcs)
+    keep = [[a - base, end - base] for a, end, at, n in funcs if a not in ok]
+    parts, left = install_parts(ranges, keep)
+    if plan is not None: plan.update(ranges=ranges, keep=keep)
+    for a, b in parts:
+        if h.read(base + a, b - a) == orig[a:b]: h.write(base + a, module[a:b])
+    return sorted(set(base + k for k in left))
+
+
 def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None, cover=None,
-         calls=None, got=None):
+         calls=None, got=None, funcs=None):
     """visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit); cover (a dict,
     --impact-out): gets dirty (module offsets where RAM isn't the original as the state loaded), install()'s plan,
     and ran, the module offsets executed in this run (None where the tracing core doesn't cover the module's area);
@@ -136,7 +191,8 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     if cover is not None:
         ram = h.read(base, len(orig))
         cover.update(ranges=[], keep=[], dirty=runs(i for i in range(len(orig)) if ram[i] != orig[i]))
-    left = install(h, base, module, orig, cover) if module != orig else []
+    left = ([] if module == orig else install(h, base, module, orig, cover) if funcs is None
+            else install_funcs(h, base, module, orig, funcs, cover))     # funcs: packed_funcs() of a packed hybrid
     mode = 0
     if cover is not None:                         # instruction coverage only (flags bit 1): emulation unchanged
         h.lib.retro_sf3trace_coverage.restype = C.c_void_p
@@ -401,6 +457,7 @@ def main():
         LOGIC.append((lo, hi - lo + 1))
     orig = open(a.original, 'rb').read(); hyb = open(a.hybrid, 'rb').read()
     ovl = overflow(a.hybrid)                      # the hybrid's overflow code, written into both runs' states
+    funcs = packed_funcs(a.hybrid)                # packed (no overflow): installed a function's slot at a time
     h = Host(core='P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll', options={'beetle_saturn_cart': a.cart})
     h.load_game(a.cue)
     bad, rec, said = 0, {}, []
@@ -419,7 +476,7 @@ def main():
                              None, calls, ga)
         cv = {} if a.impact_out else None
         lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb, cv,
-                                calls, gb)
+                                calls, gb, funcs)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)

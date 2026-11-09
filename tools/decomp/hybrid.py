@@ -316,29 +316,63 @@ def options(profile=None, names=()):
     return [f'-DOPT_{n}=1' for n in dict.fromkeys(want)]
 
 
-def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False):
+def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms=None, includes=(), pack=False,
+          pack_keep=False):
     """syms: {name: address} for symbols the C declares extern (tools/decomp/scenes.py: a scene file's variables,
-    which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area)"""
+    which sit at other addresses in each file); includes: more header folders; pack: --pack (no overflow area);
+    pack_keep: a function --pack finds no place for stays the original's code instead of failing the build (KEPT)"""
     # the object, script and section files go to a temporary folder, removed afterwards (until 4 Nov 2026 every
     # build left its folder in %TEMP%: about 7,300 of them filled drive C:)
     work = tempfile.mkdtemp(prefix='hybrid_')
     try:
-        _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack)
+        _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack, pack_keep)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack=False):
+# KEPT (--pack-keep, 8 Nov 2026; the scene files): a function --pack finds no place for stays the original's code
+# at its address, its slot untouched, and the C that calls it calls the original there (every 32-bit relocation
+# naming it is pointed at its address, as for a moved function's slot). It is compiled again as ORIG_KEPT()
+# (decomp/include/sf3.h: noipa), so that the C calling it assumes nothing GCC learned from its C: IPA-RA (registers
+# a callee in the same file leaves alone are kept live across the call) would otherwise rely on registers the
+# original's code changes. One that no place was found for first (the biggest that doesn't fit, pack_slots()'s
+# order) is kept, and the module packed again, until it packs; then compiled again (the callers' code changes
+# with noipa) and packed again until nothing more is kept.
+def function_text(text, a):
+    """the source of the function ORIG(a) defines: from its ORIG() up to the next ORIG() (or the end); '' if none"""
+    m = re.search(r'\bORIG\(0x0*%X\)' % a, text, re.I)
+    if not m: return ''
+    n = re.search(r'\bORIG(?:_KEPT)?\(0x', text[m.end():])
+    return text[m.start():m.end() + (n.start() if n else len(text))]
+
+
+def kept_source(text, kept):
+    """the C with ORIG(0x...) of each address in kept written ORIG_KEPT(0x...), the address's text unchanged (the
+    section's name)"""
+    return re.sub(r'\bORIG\((0x[0-9A-Fa-f]+)\)',
+                  lambda m: ('ORIG_KEPT(' if int(m.group(1), 16) in kept else 'ORIG(') + m.group(1) + ')', text)
+
+
+def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack=False, pack_keep=False):
     data = bytearray(open(original, 'rb').read())
     obj = os.path.join(work, 'c.o')
-    run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'), *[x for d in includes for x in ('-I', d)],
-         '-c', c_file, '-o', obj])
-    heads = run([tool('objdump'), '-h', obj])
-    secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', heads, re.M)
-    orig = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
-    stray = [n for n, sz in secs if int(sz, 16) and n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.')]
-    if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
     src = open(c_file, encoding='utf-8').read()
+    kept = set()                                 # KEPT: the starts left the original's code
+
+    def compile_c():
+        c = c_file
+        if kept:                                 # its own folder searched for "..." includes as the original's is
+            c = os.path.join(work, 'kept_' + os.path.basename(c_file))
+            open(c, 'w', encoding='utf-8', newline='\n').write(kept_source(src, kept))
+        run([tool('gcc'), *CFLAGS, *opts, '-I', os.path.join(ROOT, 'decomp', 'include'),
+             '-I', os.path.dirname(os.path.abspath(c_file)), *[x for d in includes for x in ('-I', d)], '-c', c, '-o', obj])
+        heads = run([tool('objdump'), '-h', obj])
+        secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', heads, re.M)
+        stray = [n for n, sz in secs if int(sz, 16) and n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.')]
+        if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
+        return [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
+
+    orig = compile_c()
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', src, re.M)}
@@ -348,27 +382,46 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             if a <= k < sl[a]: sl[a] = k
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
     lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**LIBGCC, **(syms or {})}.items()] + ['SECTIONS {'], {}, lo_
-    if pack:                                    # PACK: the moved functions' addresses inside the module
+    parts = pack_parts(base, len(data))
+    while pack:                                 # PACK: the moved functions' addresses inside the module
         sizes = {int(n.split('.')[2], 16): sz for n, sz in orig}
         for a in sizes:
             if a not in sl: sys.exit(f'.orig.0x{a:08X}: no original function starts at {a:08X}')
-        try:
-            moved, free, extra = pack_slots(sl, sizes, keep_r0, pack_parts(base, len(data)))
-        except PackError as e:
-            need = pack_needs(sl, sizes, keep_r0, pack_parts(base, len(data)))
-            fix = ', '.join(f'{u:08X} {n} bytes shorter' if n else f'{u:08X} (not by its size)' for u, n in need)
-            sys.exit(f'{c_file}: --pack: {e}' + (f'\n  it would pack with {fix} (each C fitting its own slot)'
-                                                  if need else ''))
+        now = set(kept)
+        while True:
+            c_sizes = {a: s for a, s in sizes.items() if a not in now}
+            try:
+                moved, free, extra = pack_slots(sl, c_sizes, keep_r0, parts)
+                break
+            except PackError as e:
+                if pack_keep and e.fn in c_sizes:
+                    now.add(e.fn); continue
+                need = pack_needs(sl, c_sizes, keep_r0, parts)
+                fix = ', '.join(f'{u:08X} {n} bytes shorter' if n else f'{u:08X} (not by its size)' for u, n in need)
+                sys.exit(f'{c_file}: --pack: {e}' + (f'\n  it would pack with {fix} (each C fitting its own slot)'
+                                                      if need else ''))
+        if now == kept: break
+        kept |= now                             # KEPT: compiled again (noipa), the others' sizes then packed again
+        orig = compile_c()
+    # a kept function runs the original's code, so what its C changes on purpose would silently not happen: a build
+    # option (OPT_...) in one fails the build (8 Nov 2026; the scene C has none yet, X013's FIX_EXP_TIERS is a module's)
+    carried = [a for a in sorted(kept) if 'OPT_' in function_text(src, a)]
+    if carried:
+        sys.exit(f'{c_file}: --pack-keep: {", ".join(f"{a:08X}" for a in carried)} would stay the original\'s code but '
+                 f'carries build option code (OPT_): shorten its C to fit, or the option is lost')
+    kept_at, knxt = {}, lo_                     # KEPT: linked out of the way (never written), only for the relocations
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')
         # doesn't fit, or a slot at 2 mod 4 (X014's SGL-style helpers): GCC's sections are 4-aligned (the literal
         # pools), so ld would start it 2 bytes late; linked in the overflow area, a jump in its slot
-        if pack:
+        if a in kept:
+            kept_at[a] = knxt; knxt = (knxt + sz + 3) & ~3
+        elif pack:
             if a in moved: ovl[a] = moved[a]
         elif sz > sl[a] - a or a % 4:
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
-        lds.append(f'  {n} 0x{ovl.get(a, a):08X} : {{ *({n}) }}')
+        lds.append(f'  {n} 0x{kept_at.get(a, ovl.get(a, a)):08X} : {{ *({n}) }}')
     if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
     lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
@@ -379,13 +432,14 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     # function) would miss. So every 32-bit relocation naming the function is pointed at its slot (calls then pass
     # through the slot's jump). 4 Nov 2026: X1BTL303 0x06060074 registered task 0x06060154 as 0x025C0000.
     fix = collections.defaultdict(list)                  # section -> [(offset, slot)]
-    if ovl:
-        at_ovl = {v: k for k, v in ovl.items()}
+    linked = {**ovl, **kept_at}                          # where each function not linked at its slot was linked
+    if linked:
+        at_ovl = {v: k for k, v in linked.items()}
         names = {}
         for m in re.finditer(r'^([0-9a-f]{8})\s.{6}F\s+\S+\s+[0-9a-f]+\s+(\S+)$', run([tool('objdump'), '-t', elf]), re.M):
             if int(m.group(1), 16) in at_ovl: names[m.group(2)] = at_ovl[int(m.group(1), 16)]
         if pack:      # a static function's address goes through its section's symbol (none in the modules' C so far)
-            names.update({n: int(n.split('.')[2], 16) for n, _ in orig if int(n.split('.')[2], 16) in ovl})
+            names.update({n: int(n.split('.')[2], 16) for n, _ in orig if int(n.split('.')[2], 16) in linked})
         sec = None
         for ln in run([tool('objdump'), '-r', elf]).splitlines():
             m = re.match(r'RELOCATION RECORDS FOR \[(.+)\]:', ln)
@@ -395,11 +449,13 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     lines, blob, later = [], bytearray(nxt - lo_), []
     for n, sz in orig:
         a = int(n.split('.')[2], 16); room = sl[a] - a
+        if a in kept:                                    # KEPT: the original's code stays
+            lines.append(f'{a:08X}  slot {room:5d}  C {sz:5d}  {n}  -> kept original (no place)'); continue
         b = os.path.join(work, n.strip('.') + '.bin')
         run([tool('objcopy'), '-O', 'binary', '-j', n, elf, b])
         code = bytearray(open(b, 'rb').read())
         for off, slot in fix.get(n, ()):
-            if struct.unpack_from('>I', code, off)[0] == ovl[slot]: struct.pack_into('>I', code, off, slot)
+            if struct.unpack_from('>I', code, off)[0] == linked[slot]: struct.pack_into('>I', code, off, slot)
         code = bytes(code)
         o, put, note = a - base, code, ''
         if a in ovl:
@@ -414,10 +470,11 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         # every moved function's code inside a slot's free part, apart from the code and jumps at the slots' starts
         # and from the other moved functions (a check of pack_slots())
         used = bytearray(len(data))
-        for n, sz in orig:
+        c_orig = [(n, sz) for n, sz in orig if int(n.split('.')[2], 16) not in kept]    # a kept slot is no one's
+        for n, sz in c_orig:
             a = int(n.split('.')[2], 16)
             used[a - base:sl[a] - base] = b'\1' * (sl[a] - a)
-        for n, sz in orig:
+        for n, sz in c_orig:
             a = int(n.split('.')[2], 16)
             k = len(pack_stub(a, ovl[a], a in keep_r0)) if a in ovl else sz
             used[a - base:a - base + k] = b'\2' * k
@@ -440,9 +497,12 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
                           for (s, e), w in collections.OrderedDict(
                               (k, [x[2] for x in pack_parts(base, len(data)) if x[:2] == k])
                               for k in [x[:2] for x in pack_parts(base, len(data))]).items()))
+        if kept:
+            head += (f'; {len(kept)} kept original ({sum(sz for n, sz in orig if int(n.split(".")[2], 16) in kept)} '
+                     f'bytes of C finding no place)')
     else:
         head = f', {len(ovl)} in the overflow area ({len(blob)} bytes at {lo_:08X}, {out}.ovl)' if ovl else ''
-    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig)} functions replaced' + head] + lines
+    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig) - len(kept)} functions replaced' + head] + lines
     if report: open(report, 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
@@ -456,9 +516,11 @@ def main():
     ap.add_argument('--opt', action='append', default=[], help='a build option to turn on (NAME[,NAME...])')
     ap.add_argument('--pack', action='store_true', help='no overflow area: what doesn\'t fit goes into the module\'s '
                                                         'other slots (PACK)')
+    ap.add_argument('--pack-keep', action='store_true', help='with --pack: a function finding no place stays the '
+                                                             'original code (KEPT)')
     a = ap.parse_args()
     build(a.original, a.base, a.c_file, a.out, a.report, a.ovl,
-          options(a.profile, [n.strip() for o in a.opt for n in o.split(',')]), pack=a.pack)
+          options(a.profile, [n.strip() for o in a.opt for n in o.split(',')]), pack=a.pack, pack_keep=a.pack_keep)
 
 
 if __name__ == '__main__':

@@ -344,6 +344,122 @@ def _():
     assert got == ['X1BTL21_sc5_load', 'X1BTL21_sc6_load'], got
 
 
+@case('hybrid --pack-keep: only the kept addresses become ORIG_KEPT, the address text (the section name) kept (8 Nov)')
+def _():
+    import hybrid
+    t = 'ORIG(0x0605EEAC) void a(void) {}\nORIG(0x0605e670) void b(void) {}\nORIG(0x0605F000) void c(void) {}\n'
+    out = hybrid.kept_source(t, {0x0605EEAC, 0x0605E670})
+    assert 'ORIG_KEPT(0x0605EEAC) void a' in out and 'ORIG_KEPT(0x0605e670) void b' in out
+    assert 'ORIG(0x0605F000) void c' in out
+    # the text the OPT_ check reads: one function, up to the next ORIG
+    t2 = 'ORIG(0x06061000) void f(void) {\n#if OPT_FIX\n  g();\n#endif\n}\nORIG(0x06061100) void h(void) {}\n'
+    assert 'OPT_FIX' in hybrid.function_text(t2, 0x06061000)
+    assert 'OPT_' not in hybrid.function_text(t2, 0x06061100) and hybrid.function_text(t2, 0x06062000) == ''
+
+
+@case('scenes.py --pack: X1BTL319 packs with its 768-byte 0x0605EEAC kept original, its slot the original\'s bytes')
+def _():
+    import scenes, tempfile, lockstep
+    disc = scenes.DISC
+    with tempfile.TemporaryDirectory() as d:
+        wrapped = scenes.Scenes
+        try:
+            scenes.set_disc('S3')
+            old = scenes.OUT, scenes.PACK
+            scenes.OUT, scenes.PACK, scenes.Scenes = d, True, SCENES     # scene_pipe's cached disc analysis set aside
+            import io, contextlib
+            with contextlib.redirect_stdout(io.StringIO()): scenes.build(['X1BTL319.BIN'])
+            hyb = open(os.path.join(d, 'X1BTL319.BIN'), 'rb').read()
+            rep = open(os.path.join(d, 'X1BTL319.BIN.txt'), encoding='utf-8').read()
+            funcs = lockstep.packed_funcs(os.path.join(d, 'X1BTL319.BIN'))
+            orig = open(os.path.join(scenes.ORIGINALS, 'X1BTL319.BIN'), 'rb').read()
+        finally:
+            scenes.OUT, scenes.PACK = old
+            scenes.Scenes = wrapped
+            scenes.set_disc(disc)
+    assert '0605EEAC  slot   732  C   768  .orig.0x0605EEAC  -> kept original' in rep, rep[:300]
+    assert not os.path.exists(os.path.join(d, 'X1BTL319.BIN.ovl'))
+    o = 0x0605EEAC - scenes.BASE
+    assert hyb[o:o + 732] == orig[o:o + 732]                             # the kept slot untouched
+    assert 0x0605EEAC not in [f[0] for f in funcs] and any(f[2] != f[0] for f in funcs)
+    # no word of the hybrid names the kept function's link address (0x025C0000 on): its callers call its slot
+    assert all(not 0x025C0000 <= int.from_bytes(hyb[k:k + 4], 'big') < 0x025D0000 for k in range(0, len(hyb) - 3, 2))
+
+
+@case('lockstep.install_funcs: a moved function whose code sits in a slot left original (saved inside) stays original')
+def _():
+    import lockstep
+    base = 0x0605E000
+    orig = bytes(range(256)) * 3
+    hyb = bytearray(orig)
+    hyb[0x000:0x040] = b'\xAA' * 0x40                     # A at 0x000 (its slot 0x000-0x080; B's code at 0x040)
+    hyb[0x040:0x060] = b'\xBB' * 0x20                     # B moved into A's tail
+    hyb[0x100:0x104] = b'\xA0\x00\x00\x09'                # B's slot (0x100-0x110): its jump
+    hyb[0x200:0x210] = b'\xCC' * 0x10                     # C at 0x200, fits its slot
+    funcs = [[base, base + 0x80, base, 0x40], [base + 0x100, base + 0x110, base + 0x40, 0x20],
+             [base + 0x200, base + 0x210, base + 0x200, 0x10]]
+    class H:
+        def __init__(s): s.mem = {}
+        def read(s, a, n):
+            if a == lockstep.STACK[0]:                     # one stack word inside A: the state was saved in A
+                st = bytearray(n); st[0:4] = (base + 0x10).to_bytes(4, 'big'); return bytes(st)
+            return bytes(s.mem.get(a + i, orig[a + i - base] if 0 <= a + i - base < len(orig) else 0) for i in range(n))
+        def write(s, a, b):
+            for i, x in enumerate(b): s.mem[a + i] = x
+    h, plan = H(), {}
+    left = lockstep.install_funcs(h, base, bytes(hyb), orig, funcs, plan)
+    assert h.read(base + 0x200, 0x10) == b'\xCC' * 0x10                  # C written
+    assert h.read(base, 0x80) == orig[:0x80] and h.read(base + 0x100, 4) == orig[0x100:0x104]   # A and B original
+    assert sorted(left) == [base, base + 0x100], [hex(x) for x in left]
+
+
+@case('verify_cache: tools by code (docstrings and comments left out), a file by its own states, worse() (8 Nov)')
+def _():
+    import verify_cache as vc, tempfile
+    with tempfile.TemporaryDirectory() as d:
+        a, b = os.path.join(d, 'a.py'), os.path.join(d, 'b.py')
+        open(a, 'w').write('"""doc"""\nx = 1  # note\ndef f():\n    """d"""\n    return x\n')
+        open(b, 'w').write('"""other"""\n# more\nx = 1\ndef f():\n    return x\n')
+        assert vc.code_sha(a) == vc.code_sha(b)
+        open(b, 'w').write('x = 2\ndef f():\n    return x\n')
+        assert vc.code_sha(a) != vc.code_sha(b)
+    names = ['sc10_load.state', 'sc10_s1699_end.state', 'sc1_load.state', 'sc100_load.state', 'sc142_end.state']
+    rows = {10: 'X1BTL307.BIN', 1: 'X1A.BIN', 100: 'X1B.BIN', 142: 'X1AHIRU.BIN'}
+    assert vc.file_states('X1BTL307.BIN', rows, names, 'S3') == ['sc10_load.state', 'sc10_s1699_end.state']
+    assert vc.file_states('X1NOROW.BIN', rows, names, 'S3') == ['sc142_end.state']      # a field file: X1AHIRU's host
+    assert vc.worse('14 functions, 0 differ', '14 functions, 1 differ')
+    assert not vc.worse('14 functions, 1 differ', '14 functions, 0 differ')
+    assert vc.worse('3 states, 0 with different logic', 'FAILED: no result line')
+    assert not vc.worse('no functions', 'no functions')
+
+
+@case('call_args: the original\'s argument registers set for a call, the register jumped through left out (8 Nov)')
+def _():
+    import call_args, struct
+    base = 0x0605E000
+    # mov #3,r5 ; mov.l @(lit),r7 ; jsr @r7 ; mov #20,r4 (delay slot) ; rts ; nop ; literal 0x06070210
+    code = struct.pack('>HHHHHH', 0xE503, 0xD702, 0x470B, 0xE414, 0x000B, 0x0009) + struct.pack('>I', 0x06070210)
+    calls = call_args.trace(code, base, base + 12)
+    assert calls == [(0x06070210, {4: 20, 5: 3})], calls
+    assert call_args.nargs('0x14') == 1 and call_args.nargs('a, f(b, c)') == 2 and call_args.nargs(' ') == 0
+
+
+@case('call_args --trim: a stack argument is possible after a push, a store through r15, or with a frame (X003 print_number)')
+def _():
+    import call_args, struct
+    base = 0x0605E000
+    pk = lambda *ws: struct.pack('>' + 'H' * len(ws), *ws)
+    head = (0x2F86, 0x4F22)                                     # mov.l r8,@-r15 ; sts.l pr,@-r15 (the prologue)
+    tail = (0x4F26, 0x000B, 0x68F6)                             # lds.l @r15+,pr ; rts ; mov.l @r15+,r8
+    jsr = (0xD101, 0x410B, 0x0009)                              # mov.l @(lit),r1 ; jsr @r1 ; nop
+    cases = {'none': (False, head + jsr + tail), 'push': (True, head + (0x2F16,) + jsr + (0x7F04,) + tail),
+             'store @r15': (True, head + (0x2F12,) + jsr + tail),          # X003 print_number's fifth, 8 Nov
+             'store @(4,r15)': (True, head + (0x1F11,) + jsr + tail), 'frame': (True, head + (0x7FF8,) + jsr + tail)}
+    for name, (want, ws) in cases.items():
+        code = pk(*ws)
+        assert call_args.pushes_args(code, base, base + len(code)) == want, name
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-k'); ap.add_argument('--fast', action='store_true')

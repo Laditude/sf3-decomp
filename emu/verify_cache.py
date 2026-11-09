@@ -16,9 +16,15 @@ Per file: 'cached' (inputs as at its last test), 'same' (tested again: the same 
 lines; both logs kept), 'new' (no earlier result). Cache: <build>/verify_cache/<kind>.json, logs in
 <build>/verify_cache/<kind>/<FILE>.txt (<FILE>.prev.txt the one before a change).
 The key leaves out what the tests never read; a test tool changed without being in TOOLS would leave stale results:
-add it there.
+add it there. Since 8 Nov 2026 it is narrower, so that a run after a small change tests only what it touches: a tool
+counts by its code (code_sha(): comments and docstrings left out), and a file by its own states (file_states(): its
+scene rows', or the host's its tests borrow; before, any state added to a disc tested every file of it again). The
+captures scene_test --captures replays are not in it (as before: the capture folders are too big to look over).
+Exit status 1 only when a result got worse (worse()) or a lockstep state drifted (DRIFT); a result changed for the
+better, or a log changed with the same result line, reports CHANGED and exits 0 (before, any change exited 1, so a
+job's "failed" said nothing).
 """
-import os, re, sys, json, glob, hashlib, argparse, subprocess
+import os, re, sys, ast, json, glob, hashlib, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -56,6 +62,59 @@ def stamp(p):
     try:
         s = os.stat(p); return f'{os.path.basename(p)}:{s.st_size}:{int(s.st_mtime)}'
     except OSError: return f'{os.path.basename(p)}:-'
+
+
+def code_sha(p):
+    """a Python tool's hash by its code: the syntax tree without docstrings (comments aren't in it), so that a note
+    written into a tool keeps the results; another file, or one that doesn't parse, by its bytes"""
+    if not p.endswith('.py'): return sha(p)
+    try: tree = ast.parse(open(p, encoding='utf-8').read())
+    except (OSError, SyntaxError, ValueError): return sha(p)
+    for node in ast.walk(tree):
+        body = getattr(node, 'body', None)
+        if (isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and body
+                and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)):
+            node.body = body[1:] or [ast.Pass()]
+    return hashlib.sha1(ast.dump(tree).encode()).hexdigest()
+
+
+def state_rows(disc):
+    """{row: file} of the disc's scene rows (as scene_test.py and scene_lockstep.py take them)"""
+    import scene_test
+    return scene_test.set_disc(disc) if disc != 'S3' else scene_states.scene_files()
+
+
+def file_states(f, rows, names, disc):
+    """the names of the states (in the disc's state folder, NAMES) a file's tests can read: every state of its scene
+    rows (sc<N>_..., any kind), and of the rows hosting it where its own have none (scene_test.py's HOSTS on S3,
+    host_of() on a ported disc). More than either test reads (which states and which kind is theirs to choose), so a
+    state the test does read never goes unnoticed."""
+    import scene_test
+    ns = {k for k, x in rows.items() if x == f}
+    if disc == 'S3':
+        if not ns: ns = {scene_test.HOSTS['battle' if f.startswith('X1BTL') else 'field']}
+    else:
+        ns |= {h for h in (scene_test.host_of(f, rows, k) for k in ('end', 'load')) if h is not None}
+    pat = re.compile(r'sc(\d+)(?:_\w+?)?_\w+\.state')
+    out = []
+    for n in names:
+        m = pat.fullmatch(n)
+        if m and int(m.group(1)) in ns: out.append(n)
+    return sorted(out)
+
+
+COUNT = re.compile(r'(\d+) (?:states|functions?), (\d+) (?:with|differ)')
+
+
+def worse(old, new):
+    """a result line NEW worse than OLD: failing where it didn't, or more functions or states with differences"""
+    if old is None: return not (COUNT.match(new) and COUNT.match(new).group(2) == '0') and not new.startswith('no ')
+    if new.startswith('FAILED'): return not old.startswith('FAILED')
+    mo, mn = COUNT.match(old), COUNT.match(new)
+    if not mn: return not new.startswith('no ') and bool(mo)
+    if not mo: return False
+    return int(mn.group(2)) > int(mo.group(2))
 
 
 def image_files(cue):
@@ -112,14 +171,16 @@ def main():
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
         f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(build, 'src')) if f.endswith('.c'))
     common = hashlib.sha1('\n'.join(
-        [a.kind, disc, ' '.join(tool)] + [sha(p) for p in TOOLS[a.kind]] + [stamp(CORE)]
+        [a.kind, disc, ' '.join(tool)] + [code_sha(p) for p in TOOLS[a.kind]] + [stamp(CORE)]
         + ([os.path.basename(os.path.dirname(scene_states_fast_py()))] if a.kind == 'test' else [])
-        + [stamp(p) for p in image_files(s['cue'])]
-        + sorted(stamp(p) for p in glob.glob(os.path.join(s['states'], '*.state')))).encode()).hexdigest()
+        + [stamp(p) for p in image_files(s['cue'])]).encode()).hexdigest()
+    rows = state_rows(disc)
+    names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(s['states'], '*.state')))
 
     def key(f):
         parts = [common, sha(os.path.join(build, f)), sha(os.path.join(build, f + '.ovl')),
                  sha(os.path.join(s['originals'], f))]
+        parts += [stamp(os.path.join(s['states'], n)) for n in file_states(f, rows, names, disc)]
         if a.kind == 'test': parts.append(sha(os.path.join(build, 'src', f[:-4] + '.c')))
         return hashlib.sha1('\n'.join(parts).encode()).hexdigest()
 
@@ -146,7 +207,7 @@ def main():
             if m and m.group(1) in keys: lines[m.group(1)] = m.group(2)
             elif ln.strip() and not re.match(r'\d+ files, ', ln): print('  ' + ln.rstrip(), flush=True)
         p.wait()
-    bad = changed = 0
+    bad = changed = worse_n = 0
     for f in files:
         old = cache.get(f)
         if f not in todo:
@@ -169,16 +230,17 @@ def main():
         ok = bool(re.match(r'\d+ (states|functions?), 0 (with|differ)', res)) or res.startswith('no ')
         bad += not ok
         changed += tag == 'CHANGED'
+        if tag in ('CHANGED', 'new') and worse(old['line'] if old else None, res): worse_n += 1; tag = 'WORSE'
         if tag != 'cached' or not ok:
-            print(f'{f:14s} {tag:8s} {res}' + (f'\n{"":24s}was: {old["line"]}' if tag == 'CHANGED' and old else ''))
-        if tag == 'CHANGED' and a.kind == 'lockstep':
+            print(f'{f:14s} {tag:8s} {res}' + (f'\n{"":24s}was: {old["line"]}' if tag in ('CHANGED', 'WORSE') and old else ''))
+        if tag in ('CHANGED', 'WORSE') and a.kind == 'lockstep':
             for note in drift(open(os.path.join(cdir, f + '.prev.txt'), encoding='utf-8').read()
                               if os.path.exists(os.path.join(cdir, f + '.prev.txt')) else '', log):
-                print(f'{"":24s}DRIFT {note}')
+                print(f'{"":24s}DRIFT {note}'); worse_n += 1
     json.dump(cache, open(cpath, 'w'), indent=0, sort_keys=True)
-    print(f'{len(files)} files: {len(todo)} tested, {changed} changed from their last result; '
+    print(f'{len(files)} files: {len(todo)} tested, {changed} changed from their last result ({worse_n} worse); '
           f'{bad} with differences or failures (cached ones included)')
-    sys.exit(1 if changed else 0)
+    sys.exit(1 if worse_n else 0)
 
 
 if __name__ == '__main__':

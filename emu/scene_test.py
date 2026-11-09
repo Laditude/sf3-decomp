@@ -298,6 +298,20 @@ def ready_set(cd, caps, called, file):
     return out if os.path.exists(cj) else None
 
 
+FUNCDIFF_TIMEOUT = 1800                     # seconds a funcdiff run (one group of functions) may take
+
+
+def run_funcdiff(cmd):
+    """funcdiff's output, or a FAILED line when it runs past FUNCDIFF_TIMEOUT (9 Nov 2026: X1BTL321 0x0605E544 ran
+    over two hours, its runs retried at 20,000,000 steps one after another, and held the whole disc's test job)"""
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=FUNCDIFF_TIMEOUT)
+        return r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e:
+        part = e.stdout.decode(errors='replace') if isinstance(e.stdout, bytes) else (e.stdout or '')
+        return part + f'\nFAILED: timeout ({FUNCDIFF_TIMEOUT} s)\n'
+
+
 def run(file, rows, a, extra):
     src = os.path.join(BUILD, 'src', file[:-4] + '.c')
     text = open(src, encoding='utf-8').read()
@@ -310,7 +324,15 @@ def run(file, rows, a, extra):
                   if OWNERS.get(blk, file) != file and (file, x[2:].upper()) not in OTHER}
         addrs = sorted(addrs)
     if a.only: addrs = [x for x in addrs if x[2:].upper() in a.only]
-    if not addrs: return file, 'no functions', ''
+    # a packed build (scenes.py --pack): the functions hybrid.py kept original (no place for their C) run the
+    # original's code, so a test of them compares the original with itself; left out, and counted in the result
+    rep = os.path.join(BUILD, file + '.txt')
+    held = set(re.findall(r'^([0-9A-F]{8})\s+slot.*-> kept original', open(rep, encoding='utf-8').read(), re.M)) \
+        if os.path.exists(rep) else set()
+    kept = [x for x in addrs if x[2:].upper().zfill(8) in held]
+    addrs = [x for x in addrs if x not in kept]
+    tail = f'; {len(kept)} kept original' if kept else ''
+    if not addrs: return file, 'no functions' + tail, ''
     states = all_states(file, rows, a.state) if a.all_states else [state_of(file, rows, a.state)]
     if not states or not os.path.exists(states[0]): return file, 'FAILED: no state', ''
     n = int(re.match(r'sc(\d+)', os.path.basename(states[0])).group(1))
@@ -326,8 +348,7 @@ def run(file, rows, a, extra):
             cmd = [FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), st,
                    os.path.join(ORIGINALS, file), os.path.join(BUILD, file), '0605E000', '--c', src,
                    '--only', ','.join(x[2:] for x in xs), *extra, *opts]
-            r = subprocess.run(cmd, capture_output=True, text=True)
-            out = r.stdout + r.stderr
+            out = run_funcdiff(cmd)
             texts.append((f'## with its own options: {" ".join(opts)}\n' if opts else '') + out)
             last = [l for l in out.splitlines() if re.match(r'\d+ functions?, \d+ differ', l)]
             lines.append(last[-1] if last else 'FAILED: ' + (out.strip().splitlines() or ['?'])[-1])
@@ -356,10 +377,9 @@ def run(file, rows, a, extra):
                 continue
             texts = []
             for opts, xs in groups(called, text, file):
-                r = subprocess.run([FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), base, os.path.join(ORIGINALS, file),
-                                    os.path.join(BUILD, file), '0605E000', '--c', src, '--only', ','.join(x[2:] for x in xs),
-                                    '--captures', cd, '--quick', '--args', '0,0,0,0', *opts], capture_output=True, text=True)
-                o = r.stdout + r.stderr
+                o = run_funcdiff([FAST_PY, '-I', os.path.join(HERE, 'funcdiff.py'), base, os.path.join(ORIGINALS, file),
+                                  os.path.join(BUILD, file), '0605E000', '--c', src, '--only', ','.join(x[2:] for x in xs),
+                                  '--captures', cd, '--quick', '--args', '0,0,0,0', *opts])
                 texts.append((f'## with its own options: {" ".join(opts)}\n' if opts else '') + o)
                 last = [l for l in o.splitlines() if re.match(r'\d+ functions?, \d+ differ', l)]
                 clines.append(last[-1] if last else 'FAILED: ' + (o.strip().splitlines() or ['?'])[-1])
@@ -375,7 +395,7 @@ def run(file, rows, a, extra):
                          f'real calls: {len(n_fun)} functions, {cm.group(2)} differ')
     os.makedirs(os.path.join(BUILD, 'test'), exist_ok=True)
     open(os.path.join(BUILD, 'test', file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(outs))
-    return file, worst + (f' [{len(states)} states]' if len(states) > 1 else '') + host, '\n'.join(outs)
+    return file, worst + tail + (f' [{len(states)} states]' if len(states) > 1 else '') + host, '\n'.join(outs)
 
 
 def main():

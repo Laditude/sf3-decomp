@@ -98,7 +98,8 @@ def play(h, blob, frames, freeze, mods, scene):
             else:
                 s, d = install_packed(h, m)
                 left += s; dragged += d
-        if scene: left += lockstep.install(h, BASE, scene.hyb, scene.orig)
+        if scene and scene.funcs is None: left += lockstep.install(h, BASE, scene.hyb, scene.orig)
+        elif scene: left += lockstep.install_funcs(h, BASE, scene.hyb, scene.orig, scene.funcs)
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
         h.buttons = {PAD['B']} if f % 20 in range(10, 13) else set()
@@ -138,7 +139,9 @@ def one(file, a):
     mods, ovl = load_mods(a.modules)
     scene = None
     if not a.no_scene:
-        scene = Mod(file, BASE, open(os.path.join(ORIGINALS, file), 'rb').read(), open(os.path.join(BUILD, file), 'rb').read())
+        import lockstep                          # a packed scene (scenes.py --pack): installed a slot at a time
+        scene = Mod(file, BASE, open(os.path.join(ORIGINALS, file), 'rb').read(), open(os.path.join(BUILD, file), 'rb').read(),
+                    lockstep.packed_funcs(os.path.join(BUILD, file)))
         ovl += overflow(os.path.join(BUILD, file))
     h = Host(core='P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll', options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
     h.load_game(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')

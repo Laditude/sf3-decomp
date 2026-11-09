@@ -14,6 +14,9 @@ typedef unsigned int u32;
 typedef signed int s32;
 
 #define ORIG(addr) __attribute__((section(".orig." #addr), noinline, used))
+/* written for ORIG() by tools/decomp/hybrid.py (--pack-keep) where a function stays the original's code: noipa, so
+ * that the C calling it assumes nothing about it from its C (which registers it leaves alone: IPA-RA) */
+#define ORIG_KEPT(addr) __attribute__((section(".orig." #addr), noipa, used))
 
 #include "options.h"     /* named build options, all off unless a build profile turns them on */
 

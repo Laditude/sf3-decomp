@@ -1,0 +1,424 @@
+"""Calls in the scene C that pass fewer arguments than the engine function reads, checked against the original's code
+at the same call (8 Nov 2026). The scene C calls engine functions through unprototyped pointers (scene.h's
+`((s32 (*)())0x...)`), so a call Ghidra gave too few arguments compiles, and the callee reads whatever the C left in
+the register. That often happens to be the right value (the register held it already), until a change elsewhere in
+the function moves GCC's registers: the S2 turn_to fixes left 19 files with a function that differs, every one a
+call missing an argument the original sets just before it (X1BTL203 0x0605EAB8: actor_turn_to(0x14) with r5 = 3, the
+original 0x2000).
+
+How many registers each engine function reads: its C's parameters (decomp/s3/<module>.c, 1st.c; capped at the four
+argument registers), at the export slots 0x06070000-0x0607047C the larger of X012's and X022's counts (both load
+there; tools: emu/scene_test.py export_slots()). The original's argument registers at each call: traced through the
+function (mov #imm, mov.w/mov.l from the pool, mov Rm,Rn, add #imm; after a call r0-r7 unknown, r8-r14 kept), and a
+register counts as set for the call only when written since the previous call (the delay slot included) with no
+branch between: the original's compiler takes r4-r7 as lost across calls, so an argument it passes is set there.
+The C's calls to an address pair with the original's calls to it in the same function in order; a function where
+the counts differ is listed, not changed. A call gets the missing arguments (up to the callee's count, or the last
+register the original sets, the smaller) only where the original sets each of them to a constant; otherwise it is
+listed with what is known.
+
+Scans the generated sources of a build (<build>/src/X1*.c: every function compiled, library copies included);
+--apply edits the scene's own C (decomp/<disc>/scenes/x1*.c) at those calls. A call inside a library block (lib_*.c)
+is listed with its copies' values: one edit there changes every copy.
+
+    python -I tools/decomp/call_args.py [--disc S3|S1|S2|PD ...] [--apply] [FILE ...]
+"""
+import os, re, sys, glob, json, struct, argparse, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, 'emu'))
+from paths import WORK
+BASE = 0x0605E000
+SLOTS = (0x06070000, 0x06070480)             # the export tables at 0x06070000 (X012 or X022)
+ORIG_RE = re.compile(r'^ORIG\(0x([0-9A-Fa-f]{8})\)', re.M)
+SIG_RE = re.compile(r'^ORIG\(0x([0-9A-Fa-f]{8})\)\s+([^;{]*?)\b(\w+)\s*\(([^)]*)\)', re.M)
+
+
+def nparams(ps):
+    ps = ps.strip()
+    return 0 if ps in ('', 'void') else ps.count(',') + 1
+
+
+def engine_counts():
+    """{address: registers read} for the engine functions with C (capped at 4), the export slots by X012/X022"""
+    out = {}
+    for p in glob.glob(os.path.join(ROOT, 'decomp', 's3', '*.c')):
+        for m in SIG_RE.finditer(open(p, encoding='utf-8').read()):
+            out[int(m.group(1), 16)] = min(nparams(m.group(4)), 4)
+    import scene_test
+    x22, x12, _ = scene_test.export_slots()
+    for slot in set(x22) | set(x12):
+        out[slot] = min(max(x22.get(slot, ('', 0))[1], x12.get(slot, ('', 0))[1]), 4)
+    return out
+
+
+def names_of(text):
+    """{name: address} of the unprototyped engine pointers the source defines (scene.h, and #defines in the text)"""
+    h = open(os.path.join(ROOT, 'decomp', 's3', 'scenes', 'scene.h'), encoding='utf-8').read()
+    out = {}
+    for t in (h, text):
+        for m in re.finditer(r'#define\s+(\w+)\s+\(\(\w+ \(\*\)\(\)\)\s*0x([0-9A-Fa-f]{8})\)', t):
+            out[m.group(1)] = int(m.group(2), 16)
+    return out
+
+
+def sx(v, bits):
+    return v - (1 << bits) if v >> (bits - 1) & 1 else v
+
+
+def trace(code, start, end):
+    """[(target or None, {reg: value or None} of r4-r7 set for the call)] for each jsr in [start, end), in order"""
+    rd16 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 2], 'big')
+    rd32 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 4], 'big')
+    regs, fresh, out = {}, set(), []
+
+    def ex(pc, w):
+        n, m = w >> 8 & 15, w >> 4 & 15
+        top = w >> 12
+        if top == 0xE: regs[n] = sx(w & 0xFF, 8) & 0xFFFFFFFF; fresh.add(n)
+        elif top == 0x9: regs[n] = sx(rd16(pc + 4 + (w & 0xFF) * 2), 16) & 0xFFFFFFFF; fresh.add(n)
+        elif top == 0xD: regs[n] = rd32(((pc + 4) & ~3) + (w & 0xFF) * 4); fresh.add(n)
+        elif w & 0xF00F == 0x6003:                                   # mov Rm,Rn
+            regs[n] = regs.get(m); fresh.add(n)
+        elif top == 0x7:                                             # add #imm,Rn
+            regs[n] = None if regs.get(n) is None else (regs[n] + sx(w & 0xFF, 8)) & 0xFFFFFFFF; fresh.add(n)
+        elif top == 0x6 or top == 0x5 or (top == 0x3 and w & 15 not in (0, 2, 3, 6, 7)) \
+                or (top == 0x2 and w & 15 in (0x9, 0xA, 0xB, 0xD, 0xE, 0xF)) \
+                or (top == 0x0 and w & 15 in (0x2, 0x7, 0xA, 0xC, 0xD, 0xE)) \
+                or (top == 0x4 and (w & 0xFF) in (0x00, 0x01, 0x04, 0x05, 0x08, 0x09, 0x18, 0x19, 0x28, 0x29, 0x20,
+                                                  0x21, 0x24, 0x25, 0x10, 0x11, 0x15, 0x0A, 0x1A, 0x2A, 0x06, 0x16,
+                                                  0x26, 0x02, 0x12, 0x22)):
+            regs[n] = None; fresh.add(n)                             # written, value unknown
+        elif top == 0x4 and (w & 0xFF) in (0x0C, 0x0D, 0x0E, 0x0F, 0x1C, 0x2C, 0x3C, 0x4C, 0x0E, 0x1E, 0x2E, 0x07, 0x17, 0x27):
+            pass
+        elif w >> 8 in (0xC4, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF, 0x84, 0x85) or w >> 8 == 0xC9:
+            regs[0] = None; fresh.add(0)
+        elif top == 0x0 and w & 0xFF in (0x29,):                     # movt Rn
+            regs[n] = None; fresh.add(n)
+
+    pc = start
+    while pc < end - 1:
+        w = rd16(pc)
+        if w & 0xF0FF in (0x400B,) or w & 0xF000 == 0xB000:          # jsr @Rn / bsr
+            tgt = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
+            ex(pc + 2, rd16(pc + 2))                                 # the delay slot
+            via = w >> 8 & 15 if w & 0xF000 == 0x4000 else None      # the register jumped through: not an argument
+            out.append((tgt, {r: regs.get(r) for r in range(4, 8) if r in fresh and r != via}))
+            for r in range(8): regs.pop(r, None)
+            fresh.clear()
+            pc += 4; continue
+        if w & 0xF000 == 0xA000 or w & 0xFF00 in (0x8900, 0x8B00, 0x8D00, 0x8F00) or w & 0xF0FF in (0x402B, 0x0023,
+                                                                                                 0x0003) or w == 0x000B:
+            fresh.clear()                                            # a branch: what was set may not hold after
+        ex(pc, w)
+        pc += 2
+    return out
+
+
+def calls_in(body, names):
+    """[(start, end, address, args text)] of the body's calls through the names (or a raw pointer cast)"""
+    pat = re.compile(r'(?<![\w.])(?:(' + '|'.join(map(re.escape, sorted(names, key=len, reverse=True))) +
+                     r')|\(\(\w+ \(\*\)\(\)\)\s*0x([0-9A-Fa-f]{8})\))\s*\(') if names else None
+    out = []
+    for m in (pat.finditer(body) if pat else ()):
+        ls = body.rfind(chr(10), 0, m.start()) + 1
+        if body[ls:m.start()].lstrip().startswith('#'): continue       # a #define naming the pointer
+        i, d = m.end(), 1
+        while d and i < len(body):
+            d += (body[i] == '(') - (body[i] == ')'); i += 1
+        a = names[m.group(1)] if m.group(1) else int(m.group(2), 16)
+        out.append((m.start(), i, a, body[m.end():i - 1]))
+    return out
+
+
+def nargs(a):
+    d, n, any_ = 0, 0, False
+    for ch in a:
+        d += (ch == '(') - (ch == ')')
+        if ch == ',' and d == 0: n += 1
+        if not ch.isspace(): any_ = True
+    return n + 1 if any_ else 0
+
+
+def cval(v):
+    v = sx(v, 32)
+    return f'-0x{-v:X}' if v < 0 else f'0x{v:X}'
+
+
+def folders(disc):
+    """(generated sources, originals, analysis cache) of a disc's scene build"""
+    import scenes
+    if disc == 'S3':
+        build = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
+    else:
+        build = os.path.join(WORK, 'decomp_build', disc, 'scenes')
+    orig, cache = scenes.folders(disc)
+    return os.path.join(build, 'src'), orig, cache
+
+
+def starts_of(cache, file, code):
+    try:
+        return sorted(int(e, 16) for e in json.load(open(os.path.join(cache, file + '.json')))['funcs'])
+    except (OSError, ValueError, KeyError):
+        import scenes
+        return sorted(scenes.find_functions(code).funcs)
+
+
+def scan(disc, files, counts):
+    """[(file, function, call index, source path, line, call text, address, C args, callee count, original's regs,
+    verdict, new call text or None)]"""
+    srcd, origd, cache = folders(disc)
+    out = []
+    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):
+        file = os.path.basename(p)[:-2].upper() + '.BIN'
+        if files and file not in files: continue
+        op = os.path.join(origd, file)
+        if not os.path.exists(op): continue
+        code = open(op, 'rb').read()
+        text = open(p, encoding='utf-8').read()
+        names = {n: a for n, a in names_of(text).items() if a in counts}
+        starts = starts_of(cache, file, code)
+        marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
+        lines = [0] + [m.start() for m in re.finditer(r'\n', text)]
+        for i, (pos, a) in enumerate(marks):
+            stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+            body = text[pos:stop]
+            cs = calls_in(body, names)
+            short = [c for c in cs if nargs(c[3]) < counts.get(c[2], 0)]
+            if not short: continue
+            fend = min([s for s in starts if s > a] + [BASE + len(code)])
+            oc = trace(code, a, fend)
+            src, ln = where(text, pos)
+            for k, (s, e, tgt, args) in enumerate(cs):
+                if (s, e, tgt, args) not in short: continue
+                mine = [c for c in cs if c[2] == tgt]
+                theirs = [r for t, r in oc if t == tgt]
+                idx = mine.index((s, e, tgt, args))
+                call = body[s:e]
+                cl = ln + body[:s].count('\n')
+                rec = dict(file=file, func=a, k=idx, src=src, line=cl, call=call, tgt=tgt, n=nargs(args),
+                           want=counts[tgt], regs=None, verdict='', new=None)
+                if len(mine) != len(theirs):
+                    rec['verdict'] = f'unpaired: {len(mine)} C calls to {tgt:08X}, {len(theirs)} in the original'
+                    out.append(rec); continue
+                regs = theirs[idx]; rec['regs'] = regs
+                have = nargs(args)
+                top = max([r - 3 for r in regs] + [have])            # the registers the original sets: r4.. -> 1..
+                need = min(counts[tgt], top)
+                if need <= have:
+                    rec['verdict'] = 'the original sets no more registers for it'
+                    out.append(rec); continue
+                miss = [r for r in range(4 + have, 4 + need)]
+                if any(regs.get(r) is None for r in miss):
+                    rec['verdict'] = 'not constants: ' + ', '.join(f'r{r}' + ('' if r in regs else ' (not set)') for r in miss
+                                                                  if regs.get(r) is None)
+                    out.append(rec); continue
+                extra = ', '.join(cval(regs[r]) for r in miss)
+                inner = call[call.index('(') + 1:-1]
+                rec['new'] = call[:call.index('(') + 1] + (inner + ', ' if inner.strip() else '') + extra + ')'
+                rec['verdict'] = 'fix'
+                out.append(rec)
+    return out
+
+
+def pushes_args(code, start, end):
+    """the original function could pass a stack argument: it has a frame (add #-n,r15 in the prologue), or after the
+    prologue pushes a word (mov.l Rm,@-r15, SHC's usual way, popped after the call by add #4n,r15) or stores anything
+    through r15 (a frame's outgoing area: mov.x Rm,@r15 / @(disp,r15), mov.x R0,@(disp,r15)). Only a function with
+    none of these passes no argument past the fourth (8 Nov 2026: pushes alone missed X003 print_number's fifth,
+    stored at @r15)"""
+    prologue = True
+    for pc in range(start, end - 1, 2):
+        w = int.from_bytes(code[pc - BASE:pc - BASE + 2], 'big')
+        if prologue and (w & 0xFF0F == 0x2F06 and 8 <= w >> 4 & 15 <= 14 or w == 0x4F22): continue   # saves of r8-r14, pr
+        prologue = False
+        if w >> 8 == 0x7F and w & 0x80: return True                              # a frame (add #-n,r15)
+        if w & 0xFF0F in (0x2F06, 0x2F05, 0x2F04, 0x2F02, 0x2F01, 0x2F00): return True   # pushes, @r15 stores
+        if w >> 8 == 0x1F or w >> 4 in (0x81F, 0x80F): return True                # @(disp,r15) stores
+    return False
+
+
+SIMPLE = re.compile(r'\s*-?\w+\s*')
+
+
+def trims(disc, files):
+    """[(file, function, source, line, call text, new text)]: engine calls passing more than four arguments in a
+    function whose original pushes none (pushes_args()): the arguments from the fifth on dropped where each is a plain
+    name or number (the drafts' in_pr, unaff_r14, param_N). The original passed nothing there, so a callee reading a
+    fifth argument reads the caller's frame in both builds; in C each such argument costs a push and the frame's
+    adjustment (8 Nov 2026: PD's shared 0x0606000C, 752 bytes of C for a 664-byte slot in 9 files, passes in_pr and
+    unaff_r11 to seven calls)."""
+    srcd, origd, cache = folders(disc)
+    out = []
+    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):
+        file = os.path.basename(p)[:-2].upper() + '.BIN'
+        if files and file not in files: continue
+        op = os.path.join(origd, file)
+        if not os.path.exists(op): continue
+        code = open(op, 'rb').read()
+        text = open(p, encoding='utf-8').read()
+        names = names_of(text)
+        starts = starts_of(cache, file, code)
+        marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
+        for i, (pos, a) in enumerate(marks):
+            stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+            body = text[pos:stop]
+            cs = [c for c in calls_in(body, names) if nargs(c[3]) > 4]
+            if not cs: continue
+            fend = min([s for s in starts if s > a] + [BASE + len(code)])
+            if pushes_args(code, a, fend): continue
+            src, ln = where(text, pos)
+            for s, e, tgt, args in cs:
+                parts, d, cur = [], 0, ''
+                for ch in args:
+                    d += (ch == '(') - (ch == ')')
+                    if ch == ',' and d == 0: parts.append(cur); cur = ''
+                    else: cur += ch
+                parts.append(cur)
+                if not all(SIMPLE.fullmatch(x) for x in parts[4:]): continue
+                call = body[s:e]
+                new = call[:call.index('(') + 1] + ','.join(parts[:4]) + ')'
+                out.append(dict(disc=disc, file=file, func=a, src=src, line=ln + body[:s].count('\n'), call=call, new=new))
+    return out
+
+
+PLACEHOLDER = re.compile(r'\b(extraout_\w+|unaff_\w+|in_(?:pr|gbr|mach|macl|r\d+|stack_\w+))\b')
+
+
+def placeholders(disc, files, counts):
+    """reads of Ghidra's register placeholders (extraout_rN: a register after a call, unaff_rN / in_rN / in_pr: one
+    the function never set; in C an unset local, so whatever GCC's register holds): [(file, function, source, line,
+    text, how)]. Not counted: declarations, assignments to them, and arguments past the count an engine function
+    reads (the drafts pass in_pr, unaff_r14 there: never read). Such a read is right only by luck, until a change moves
+    GCC's registers (8 Nov 2026: S2 X1SO_1FA 0x0605E52C read extraout_r3 as a pointer after the shift helper 0x06020DF4)."""
+    srcd, origd, cache = folders(disc)
+    out = []
+    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):
+        file = os.path.basename(p)[:-2].upper() + '.BIN'
+        if files and file not in files: continue
+        text = open(p, encoding='utf-8').read()
+        names = {n: a for n, a in names_of(text).items() if a in counts}
+        marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
+        for i, (pos, a) in enumerate(marks):
+            stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+            body = text[pos:stop]
+            if not PLACEHOLDER.search(body): continue
+            harmless = []                            # [start, end) of call arguments past the callee's count
+            for s, e, tgt, args in calls_in(body, names):
+                cnt = counts.get(tgt, 4)                 # a pointer of no known count: the four registers
+                lo = body.index('(', s) + 1
+                d, k, at = 0, 0, lo
+                for j in range(lo, e - 1):
+                    ch = body[j]
+                    d += (ch == '(') - (ch == ')')
+                    if ch == ',' and d == 0:
+                        k += 1
+                        if k == cnt: at = j; break
+                if k >= cnt: harmless.append((at, e))
+            for m in PLACEHOLDER.finditer(body):
+                ls = body.rfind(chr(10), 0, m.start()) + 1
+                le = body.find(chr(10), m.end()); le = len(body) if le < 0 else le
+                line = body[ls:le]
+                if re.match(r'\s*[\w ]+?\**\s*' + re.escape(m.group(1)) + r'\s*(;|=(?!=))', line) \
+                        and re.match(r'\s*[A-Za-z_]\w*[\s*]', line) and not line.lstrip().startswith('return'):
+                    continue                                 # declared (with an initializer too)
+                if re.match(r'\s*=(?!=)', body[m.end():]) and not re.search(r'[\w)\]]\s*$', body[ls:m.start()].strip()[-1:] or ''):
+                    if body[ls:m.start()].strip() == '': continue                                        # assigned
+                if any(lo <= m.start() < hi for lo, hi in harmless): continue
+                src, ln = where(text, pos)
+                out.append(dict(disc=disc, file=file, func=a, src=src, line=ln + body[:m.start()].count('\n'),
+                                name=m.group(1), text=line.strip()[:120]))
+    return out
+
+
+def where(text, pos):
+    """(source path, line) of a position in a generated source, by its #line markers"""
+    best = None
+    for m in re.finditer(r'^#line (\d+) "([^"]+)"', text[:pos], re.M):
+        best = m
+    if not best: return None, None
+    return best.group(2), int(best.group(1)) + text[best.end():pos].count('\n') - 1
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('files', nargs='*')
+    ap.add_argument('--disc', action='append')
+    ap.add_argument('--apply', action='store_true')
+    ap.add_argument('--json', help='every call found, as JSON')
+    ap.add_argument('--placeholders', action='store_true', help='list reads of Ghidra\'s register placeholders instead')
+    ap.add_argument('--trim', action='store_true', help='drop spurious stack arguments (fifth on) where the original '
+                                                        'pushes none (with --apply: write it)')
+    a = ap.parse_args()
+    counts = engine_counts()
+    files = {f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files}
+    if a.trim:
+        for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:
+            ts = trims(disc, files)
+            sites = {(t['src'], t['line'], t['call']): t['new'] for t in ts if t['src']}
+            print(f'{disc}: {len(ts)} calls with spurious stack arguments ({len(sites)} source sites, '
+                  f'{len({(t["file"], t["func"]) for t in ts})} functions)')
+            if not a.apply: continue
+            done = 0
+            for src in sorted({s for s, _, _ in sites}):
+                L = open(src, encoding='utf-8').read().split('\n')
+                for (s2, ln, old), new in sites.items():
+                    if s2 != src: continue
+                    if ln > len(L): print(f'  {src}:{ln}: past the end (the build\'s source is older)'); continue
+                    if L[ln - 1].count(old) == 1: L[ln - 1] = L[ln - 1].replace(old, new); done += 1
+                    elif new not in L[ln - 1]: print(f'  {src}:{ln}: not found as scanned: {old[:70]}')
+                open(src, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
+            print(f'  applied {done}')
+        return
+    if a.placeholders:
+        allp = []
+        for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:
+            ps = placeholders(disc, files, counts)
+            allp += ps
+            fns = {(p['file'], p['func']) for p in ps}
+            print(f'{disc}: {len(ps)} placeholder reads in {len(fns)} functions')
+            for n, c in collections.Counter(re.sub(r'\d+$', 'N', p['name']) for p in ps).most_common(8):
+                print(f'    {c:5d} {n}')
+        if a.json: json.dump(allp, open(a.json, 'w'), indent=1)
+        return
+    allrecs = []
+    for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:
+        recs = scan(disc, files, counts)
+        for r in recs: r['disc'] = disc
+        allrecs += recs
+        fix = [r for r in recs if r['new']]
+        lib = [r for r in fix if r['src'] and os.path.basename(r['src']).startswith('lib_')]
+        print(f'{disc}: {len(recs)} calls short of the callee\'s count; {len(fix)} fixable from the original '
+              f'({len(lib)} in library blocks), {len(recs) - len(fix)} listed')
+        why = collections.Counter(r['verdict'].split(':')[0] for r in recs if not r['new'])
+        for w, n in why.most_common(): print(f'    {n:5d} {w}')
+        if a.apply:
+            edits = collections.defaultdict(dict)                    # source -> {(line, old): new}
+            libs = collections.defaultdict(set)                      # a library call: every copy's new text
+            for r in recs:
+                if r['src'] and os.path.basename(r['src']).startswith('lib_'):
+                    libs[(r['src'], r['line'], r['call'])].add(r['new'])
+            for r in fix:
+                if not r['src']: continue
+                if os.path.basename(r['src']).startswith('lib_'):
+                    news = libs[(r['src'], r['line'], r['call'])]
+                    if len(news) != 1: continue                      # copies that disagree, or one not fixable
+                edits[r['src']][(r['line'], r['call'])] = r['new']
+            lib = [k for k, v in libs.items() if len(v) != 1 or None in v]
+            done = 0
+            for src, es in edits.items():
+                L = open(src, encoding='utf-8').read().split('\n')
+                for (ln, old), new in es.items():
+                    if old in L[ln - 1] and L[ln - 1].count(old) == 1:
+                        L[ln - 1] = L[ln - 1].replace(old, new); done += 1
+                    else: print(f'  {src}:{ln}: not found as scanned: {old}')
+                open(src, 'w', encoding='utf-8', newline='\n').write('\n'.join(L))
+            print(f'  applied {done} in {len(edits)} files (library blocks left: {len(lib)})')
+    if a.json:
+        json.dump([dict(r, regs={str(k): v for k, v in (r['regs'] or {}).items()}) for r in allrecs],
+                  open(a.json, 'w'), indent=1)
+
+
+if __name__ == '__main__':
+    main()

@@ -71,6 +71,12 @@ import disasm
 
 BASE, AREA_END = 0x0605E000, 0x06068000        # scene files load at BASE; X011/X021 start at 0x06068000
 OVL = 0x025C0000                               # cart RAM free in SF3X's map (ENGINE_NOTES, cartridge map)
+# PACK (8 Nov 2026; --pack or SCENES_PACK=1): hybrid.py --pack --pack-keep, no overflow area: the C that doesn't fit
+# its slot goes into the free parts of the file's other slots (every original entry address kept, its slot a jump),
+# and what finds no place stays the original's code (hybrid.py KEPT). The scene runs from its own range as the
+# original does: no cartridge RAM, nothing the test tools must inject (an S1/S2 port's actor lookup tells the
+# scene's callers by their address, 0x0605E000-0x06067FFF).
+PACK = os.environ.get('SCENES_PACK') == '1'
 WORK = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 OUT = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
@@ -532,8 +538,8 @@ def build(files, report=True):
     import hybrid
     sc, lib = Scenes(), Library()
     os.makedirs(os.path.join(OUT, 'src'), exist_ok=True)
-    bad = n = done = 0
-    over = []
+    bad = n = done = moved = 0
+    over, held = [], []
     for file in files or sorted(sc.data):
         if file not in sc.data: sys.exit(f'{file}: no such scene file on {sc.disc}')
         present, syms, problems, kept = resolve(sc, lib, file)
@@ -550,12 +556,17 @@ def build(files, report=True):
         with contextlib.redirect_stdout(log):
             hybrid.build(os.path.join(ORIGINALS, file), BASE, c, os.path.join(OUT, file),
                          os.path.join(OUT, file + '.txt') if report else None, OVL, includes=[SRC],
-                         syms={'_' + k: v for k, v in syms.items()})      # sh-elf C names carry a leading _
+                         syms={'_' + k: v for k, v in syms.items()},      # sh-elf C names carry a leading _
+                         pack=PACK, pack_keep=PACK)
         rep = log.getvalue().splitlines()
-        n += 1; done += len(rep) - 1
+        n += 1; done += sum('-> kept original' not in r for r in rep[1:])
         over += [f'{file} {r.split()[0]} {r.split()[-3]}' for r in rep[1:] if 'overflow' in r]
-    print(f'{n} files built, {done} functions in C, {len(over)} in the overflow area' + (':' if over else ''))
-    for o in over[:40]: print('  ' + o)
+        held += [f'{file} {r.split()[0]} C {r.split()[4]} slot {r.split()[2]}' for r in rep[1:] if '-> kept original' in r]
+        moved += sum('-> moved' in r for r in rep[1:])
+    print(f'{n} files built, {done} functions in C, ' + (f'{moved} moved within their file, {len(held)} kept original'
+                                                         if PACK else f'{len(over)} in the overflow area')
+          + (':' if over or held else ''))
+    for o in (over + held)[:40]: print('  ' + o)
     if bad: sys.exit(f'{bad} files not built')
 
 
@@ -808,8 +819,12 @@ def main():
     ap.add_argument('cmd', choices=['scan', 'build', 'where', 'links', 'cover'])
     ap.add_argument('args', nargs='*')
     ap.add_argument('--disc', help=f'the scene files of {", ".join(DISCS)} (default S3, or SCENES_DISC)')
+    ap.add_argument('--pack', action='store_true', help='build: no overflow area (PACK; or SCENES_PACK=1)')
     a = ap.parse_args()
     if a.disc: set_disc(a.disc)
+    if a.pack:
+        global PACK
+        PACK = True
     names = [x if x.endswith('.BIN') else x + '.BIN' for x in a.args]
     if a.cmd == 'scan': scan()
     elif a.cmd == 'build': build(names)
