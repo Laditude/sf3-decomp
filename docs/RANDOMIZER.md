@@ -524,7 +524,8 @@ formats, built from the player's disc; `randomizer_out/modeller_reply.md`) and t
   - Models: every bit of the slot's mask and the pack's (tier x 4 + weapon slot) gets the pack's model
     of that stage (P2 uses P1's) and weapon slot, else the stage's first; the sub-models go over the
     slot's own X8PC file at a common stride (zero-padded to 0x800, as the disc's), and the X014 and
-    X044 rows get the new stride and mask.
+    X044 rows get the new stride and mask. Each sub-model's loadable animations are paired as X014
+    reads them (`x8view.fix_loadable`, below under "Other packs as bases").
   - Sprites: for each sprite row of the slot (battle P, field F, leader W) and tier, the set.json
     host's full set is rebuilt with the pack's frames in the listed order and its small set with the
     pack frames its frames copy (the nearest otherwise); both register under the slot. The slot's
@@ -621,10 +622,29 @@ only. Kate's boots are flat polygons sharing her top's olive, so they can only b
   - A host can fit with frames left over: setjson takes it and says so, but the importer takes a set.json only when
     it orders every frame. makepack drops the frames the host has no place for from the folder it built (9 Nov:
     Eric's, Ken's and Pelle's unpromoted field sets, 48 frames on a 44-frame host, stopped packart before).
-  - **Open: packs on monster models stall the battle.** Higins's and Jaro's packs (P1 only, on the Imperial Knight,
-    monster 4, and the Pegasus Knight, monster 6) in slot 7: no combat scene at all in 4000 frames of battle 1's
-    self-playing state (Beetle, run15). The same with their sprites removed (models only) and with the modeller's
-    own packs untouched (9 Nov), so it is the monster-based models, not the new heads or the sprite hosts.
+  - **Packs on monster rigs crashed the combat scene: loadable animations** (fixed 9 Nov). Higins's and Jaro's
+    packs (on the Imperial Knight, monster 4, and the Pegasus Knight, monster 6) in slot 7 never reached a combat
+    scene in battle 1's self-playing state. The cause is in the modeller's models, and packart now mends it:
+    - X014 gives the k-th animation record whose start frame has bit 0x1000 (one that loads when it plays) the
+      k-th header entry after the model's first four (0x06094A10). A record past the entries reads 0 bytes from
+      offset 0.
+    - The monster rigs have one such chunk, the attack's (frames 100-190). The modeller's models add Item and
+      Special 1-3 as copies of the attack record: 5 records, 1 chunk.
+    - In the scene, unit 7 casts: Magic (0x40) falls back to Item (0x50). X014 unpacks a stale buffer
+      (0x06099D24, from the load step 0x06095528) and takes an address error. In Beetle the CPU stays in 1ST's
+      exception loop (0x0601056C) from about frame 1000, X014's animation load state (0x0609D4C0) stays 1, and
+      the far side never loads. The Dwarf rig (Gort) ran because its Item has a chunk of its own (2 records,
+      2 chunks).
+    - `x8view.fix_loadable`, applied by `packart.pack_models`, gives each such record the entry of the chunk
+      whose unpacked key frames are its frames (`unpack_anim`, `anim_keys`). The chunk data stays where it
+      is. In 2,624 of S3's 2,627 loadable chunks the key frames are exactly the paired record's frames.
+      All 569 disc sub-models come back unchanged.
+    - `Model.problems()` names a record that no chunk holds; packart refuses such a model.
+    - 10 of the modeller's 401 models had more such records than chunks: Higins and Jaro, Chester (Pegasus
+      Knight), Eric (alt), Rick (alt), May (U, P1), Franz P2 and Bleu (U, P1). In Bleu the added Item record
+      also moves Special 1-3 onto each other's chunks.
+    - Shown in Beetle with the fix: Higins and Jaro in slot 7 run both scenes (frames 969 and 2042; 740 and
+      2200) and animate. Their sprites were in for these runs too.
   - **Open: Morton's sprites stop packart.** His recipe's sets (Unoma's own, 40 x 40 frames, set.json naming Unoma
     tiers 1 and 2) in slot 7: `frame 0: 1600 pixels, expected 48 x 32` (chpenc.rebuild, a set of the slot's with
     other frame sizes). Models only he runs (9 Nov, 26/11).
