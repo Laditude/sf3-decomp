@@ -776,6 +776,17 @@ def ai_preset(v, x, y):
     raise SystemExit(f'"ai": {v}: attack, hold, guard, wait N, guard 0x80, go X,Y, patrol X,Y [X,Y X,Y] or {{"mode", "orders", "triggers", "flags", "boss"}}')
 
 
+FACINGS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+
+
+def facing_bits(v, where):
+    """a slot's facing (scene.json "facing": a compass word or 0-7) as slot +16 bits 5-7 (north is +z)"""
+    s = str(v).strip().lower().replace(' ', '-')
+    k = FACINGS.index(s) if s in FACINGS else (int(s, 0) if re.fullmatch(r'0x[0-9a-f]+|\d+', s) else -1)
+    if not 0 <= k <= 7: raise SystemExit(f'{where}: "facing" {v!r}: north, north-east ... north-west or 0-7')
+    return k << 5
+
+
 def apply_ai(x1, off, so, ai, where):
     """a slot's AI (docs/BATTLE_TABLES.md): "mode" (+15 low nibble: 0-3 an order set, 15 attack freely), "orders" (up to 4,
     one a mode: [target, p1, p2], +35), "triggers" (up to 4: {"region", "mode", "repeat"}: a hero in the region
@@ -964,18 +975,31 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
     # units keep their ids, which the base battle's script may name; "add": [{"table", "monster", "x", "y",
     # "like": "table:slot"}]: more monsters after the table's slots (52 at most), with the AI settings of the
     # "like" slot (default the table's first monster slot)
+    # "facing" (any slot, the force's places too, and "add" entries): north, north-east ... north-west or 0-7, slot +16
+    # bits 5-7 (north is +z; X012 gives units and force members (n << 13) as their angle). "remove" on a force place
+    # takes it away (x = -1: X012 0x06074CD0 skips it without using up a member, so one fewer fights; 9 Nov 2026);
+    # "add" entries with "force": true are new places after the table's slots (a copy of its first force place)
     slots, place = {}, {}
     for k, v in bt.get('slots', {}).items():
         t_, s_ = str(k).split(':'); key = (int(t_), int(s_))
         v = v if isinstance(v, dict) else {'monster': v}
         if v.get('monster'): slots[key] = mb.id_of(v['monster'])
-        if v.get('remove') or 'x' in v or 'y' in v or 'ai' in v or v.get('reserve') or v.get('ally'): place[key] = v
+        if v.get('remove') or 'x' in v or 'y' in v or 'ai' in v or v.get('reserve') or v.get('ally') or 'facing' in v: place[key] = v
     tabs, added = dict(battle_tables(x1)), {}
     for k, a_ in enumerate(bt.get('add', [])):
         t = int(a_.get('table', next(iter(tabs))))
         if t not in tabs: raise SystemExit(f'{name}: "add" {k}: the base battle has no table {t}')
         off = tabs[t]; n = struct.unpack_from('>h', x1, off)[0]
         if n >= 52: raise SystemExit(f'{name}: "add" {k}: table {t} has 52 slots already')
+        if a_.get('force'):                       # a new place for a force member: a copy of the table's first one
+            src_ = next((off + 0x0A + 0x34 * i for i in range(n) if struct.unpack_from('>h', x1, off + 0x0A + 0x34 * i)[0] == -1), None)
+            if src_ is None: raise SystemExit(f'{name}: "add" {k}: table {t} has no force place to copy')
+            so = off + 0x0A + 0x34 * n
+            x1[so:so + 0x34] = x1[src_:src_ + 0x34]
+            struct.pack_into('>hh', x1, so + 2, int(a_['x']), int(a_['y']))
+            if 'facing' in a_: x1[so + 16] = (x1[so + 16] & 0x1F) | facing_bits(a_['facing'], f'{name}: "add" {k}')
+            struct.pack_into('>h', x1, off, n + 1)
+            continue
         if a_.get('like'):
             lt, ls = (int(x) for x in str(a_['like']).split(':'))
             src_ = tabs[lt] + 0x0A + 0x34 * ls
@@ -1002,6 +1026,7 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
         if any(k_ in a_ for k_ in ('still', 'until_flag', 'favours', 'revenge')): apply_ai_extras(x1, so, a_, f'{name}: "add" {k}')
         if a_.get('reserve'): x1[so + 13] = (x1[so + 13] & 0x80) | 2      # waits off the field until [Name arrives]
         if a_.get('ally'): x1[so + 17] = 0                                  # side 0: an AI-controlled ally
+        if 'facing' in a_: x1[so + 16] = (x1[so + 16] & 0x1F) | facing_bits(a_['facing'], f'{name}: "add" {k}')
         struct.pack_into('>h', x1, off, n + 1)
         added[(t, n)] = mid
     ids, done, log, removed, removed_ids = set(), set(), [], set(), []
@@ -1011,14 +1036,18 @@ def build_battle(sdir, cfg, src, rep, bank, mb, scenario=3, talk_table=None, ite
             so = off + 0x0A + 0x34 * i
             if (t, i) in place:
                 v = place[(t, i)]
-                if v.get('remove'):
+                if v.get('remove') and struct.unpack_from('>h', x1, so)[0] == -1:     # a force place taken away
+                    struct.pack_into('>h', x1, so + 2, -1); log.append(f'{t}:{i} force place taken away')
+                elif v.get('remove'):
                     if struct.unpack_from('>h', x1, so)[0] < 0 or struct.unpack_from('>h', x1, so)[0] in TOKENS:
-                        raise SystemExit(f'{name}: "slots" {t}:{i}: only monster slots can be removed')
+                        raise SystemExit(f'{name}: "slots" {t}:{i}: only monster slots and force places can be removed')
                     x1[so + 13] = (x1[so + 13] & 0x80) | RESERVE_OFF; x1[so + 15] = (x1[so + 15] & 0xF0) | 0xF
                     removed.add((t, i)); log.append(f'{t}:{i} kept off the field')
                 else:
                     struct.pack_into('>hh', x1, so + 2, int(v.get('x', struct.unpack_from('>h', x1, so + 2)[0])),
                                      int(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
+                if 'facing' in v:
+                    x1[so + 16] = (x1[so + 16] & 0x1F) | facing_bits(v['facing'], f'{name}: "slots" {t}:{i}'); log.append(f'{t}:{i} facing')
                 if 'ai' in v:                         # after the move: "hold" and "wait" take the slot's new cell
                     apply_ai(x1, off, so, v['ai'], f'{name}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
                 if any(k_ in v for k_ in ('still', 'until_flag', 'favours', 'revenge')):
@@ -1272,7 +1301,7 @@ def main():
                 cfg['cells_plan'] = plan_cells(n, cells_, mpd_edit.read_chunk5(mpd)[0x6000:0x7000], edits)
             for k, a_ in enumerate((cfg.get('battle') or {}).get('add', [])):
                 if 'flag' in a_: bank_flags.setdefault((bank, num(a_['flag'])), []).append(f'{n}: battle add[{k}]')
-            if any(mixed[bank].id_of(a_['monster']) == BARREL for a_ in (cfg.get('battle') or {}).get('add', [])) if bank in mixed else False:
+            if any(a_.get('monster') and mixed[bank].id_of(a_['monster']) == BARREL for a_ in (cfg.get('battle') or {}).get('add', [])) if bank in mixed else False:
                 ms = mpd_edit.meshes(mpd)
                 if ms is not None and 3 not in ms: rep.append(f'  warning: {n}: the map has no barrel model (mesh 3): added barrels are invisible')
             if edits: map_edits[(bank, sc)] = (mpd, edits)

@@ -1062,7 +1062,8 @@ function initState() {
       const reserve = bu.sl.added === undefined ? slotCfg(`${bu.t}:${bu.sl.slot}`).reserve : (S.config.battle.add[bu.sl.added] || {}).reserve;
       st.pos[k] = { x, z }; st.ang[k] = 0x8000; st.vis[k] = !reserve; st.label[k] = slotMonster(bu.t, bu.sl).name; st.kind[k] = 'unit';
     }
-    const fp = slotTables().flatMap((t) => t.slots.filter((sl) => sl.added === undefined && sl.id < 0 && sl.x !== -1).map((sl) => slotPos(t.table, sl)))[0];
+    const fp = slotTables().flatMap((t) => t.slots.filter((sl) => isPlace(sl) && sl.id === -1 && slotOn(t.table, sl)
+      && !unitCfg(t.table, sl).remove).map((sl) => slotPos(t.table, sl)))[0];
     if (fp) { st.pos.L = { x: fp[0], z: fp[1] }; st.vis.L = true; }
   }
   st.chr.L = S.leader;
@@ -1667,8 +1668,10 @@ function battleUnits() {
   const out = [], add = (S.config.battle && S.config.battle.add) || [];
   let u = 0x80;
   for (const t of S.battle.tables) {
-    for (const sl of t.slots) if (sl.id >= 0 && !TOKENS.has(sl.id)) out.push({ unit: u++, t: t.table, sl });
-    add.forEach((a, k) => { if (parseNum(a.table) === t.table) out.push({ unit: u++, t: t.table, sl: { slot: 'add' + k, added: k, id: 0, x: parseNum(a.x), y: parseNum(a.y) } }); });
+    // a monster slot without a cell (x = -1) is no unit (X012 0x06074EC0 skips it: S2 X1BTL209 table 4, S1 X1BTL128)
+    for (const sl of t.slots) if (sl.id >= 0 && !TOKENS.has(sl.id) && sl.x !== -1) out.push({ unit: u++, t: t.table, sl });
+    // added force places (a.force) are no units
+    add.forEach((a, k) => { if (parseNum(a.table) === t.table && !a.force) out.push({ unit: u++, t: t.table, sl: { slot: 'add' + k, added: k, id: 0, x: parseNum(a.x), y: parseNum(a.y) } }); });
   }
   return out;
 }
@@ -1857,19 +1860,24 @@ function slotTables() {
   return S.battle.tables.filter((t) => t.slots.some((sl) => sl.x !== -1) || add.some((a) => parseNum(a.table) === t.table)).map((t) => ({
     table: t.table,
     slots: t.slots.concat(add.map((a, k) => ({ a, k })).filter(({ a }) => parseNum(a.table) === t.table)
-      .map(({ a, k }) => ({ slot: 'add' + k, added: k, id: 0, x: parseNum(a.x), y: parseNum(a.y) }))) }));
+      .map(({ a, k }) => ({ slot: 'add' + k, added: k, id: a.force ? -1 : 0, force: !!a.force, x: parseNum(a.x), y: parseNum(a.y) }))) }));
 }
+const isPlace = (sl) => (sl.added === undefined || sl.force) && (sl.id < 0 || sl.id === 0x5B);   // a force place or a guest
+// on the map: its cell (the scene's, else the base battle's) isn't x = -1, the table's mark for an unused slot
+const slotOn = (t, sl) => slotPos(t, sl)[0] !== -1;
 function drawSlots(c, ppc) {
   const r = Math.max(8, Math.min(18, ppc * 0.45));
   for (const t of slotTables()) for (const sl of t.slots) {
-    if (sl.x === -1 && sl.added === undefined) continue;
+    if (!slotOn(t.table, sl)) continue;
     const removed = sl.added === undefined && slotCfg(`${t.table}:${sl.slot}`).remove;
     const [sx, sy] = cellScreen(...slotPos(t.table, sl));
     const sel = S.selSlot && S.selSlot.t === t.table && S.selSlot.slot === sl.slot;
     c.globalAlpha = removed ? 0.35 : 1;
-    if (sl.added === undefined && (sl.id < 0 || sl.id === 0x5B)) {   // the force's places (and guests)
-      c.fillStyle = 'rgba(94,160,255,.55)'; c.strokeStyle = sel ? '#fff' : '#0b1020'; c.lineWidth = sel ? 3 : 1.5;
+    if (isPlace(sl)) {                                 // the force's places (and guests); added ones gold-edged
+      c.fillStyle = 'rgba(94,160,255,.55)'; c.strokeStyle = sel ? '#fff' : sl.force ? '#e8c46a' : '#0b1020'; c.lineWidth = sel || sl.force ? 3 : 1.5;
       c.fillRect(sx - r * 0.7, sy - r * 0.7, r * 1.4, r * 1.4); c.strokeRect(sx - r * 0.7, sy - r * 0.7, r * 1.4, r * 1.4);
+      if (removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r * 0.7, sy - r * 0.7); c.lineTo(sx + r * 0.7, sy + r * 0.7); c.moveTo(sx + r * 0.7, sy - r * 0.7); c.lineTo(sx - r * 0.7, sy + r * 0.7); c.stroke(); }
+      c.globalAlpha = 1;
       continue;
     }
     const m = slotMonster(t.table, sl);
@@ -1898,7 +1906,7 @@ function slotAt(sx, sy) {
   if (!S.battle) return null;
   const r = Math.max(9, Math.min(18, pxPerCell() * 0.5));
   for (const t of slotTables()) for (const sl of t.slots) {
-    if (sl.x === -1 && sl.added === undefined) continue;
+    if (!slotOn(t.table, sl)) continue;
     const [x, y] = cellScreen(...slotPos(t.table, sl));
     if (Math.hypot(x - sx, y - sy) <= r) return { t: t.table, slot: sl.slot, sl };
   }
@@ -1914,10 +1922,42 @@ function moveSlot(sel, cx, cz) {
 // is on the field, its AI in words, what it holds, its name in the script), the force's places and guests, the exits
 // and the battle's events. A unit's row selects it on the map (its settings stay the inspector's)
 const FACE8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-let battleTimer = null;
-function scheduleBattle() {                       // after map redraws, at most every 250 ms
+// a scene.json "facing" (a compass word or 0-7) as its word, '' for none
+const faceWord = (v) => (v === undefined || v === null || v === '' ? '' : /^(\d+|0x[0-9a-f]+)$/i.test(String(v)) ? FACE8[parseNum(v)] || ''
+  : String(v).trim().toLowerCase().replace(/\s+/g, '-'));
+// one more force place, beside the last one, 12 at most: the table's next unused place (x = -1) gets a cell (scene.json
+// "slots" x, y), else a new one after its slots ("add" {table, force, x, y})
+function addPlace() {
+  const t = slotTables().find((q) => q.slots.some(isPlace)) || slotTables()[0];
+  if (!t) return;
+  const live = t.slots.filter((sl) => isPlace(sl) && sl.id === -1 && slotOn(t.table, sl) && !unitCfg(t.table, sl).remove);
+  if (live.length >= 12) { status('the force fields 12 at most: this battle has 12 places', 'err'); return; }
+  const [x, y] = live.length ? slotPos(t.table, live[live.length - 1]) : [32, 32];
+  const spare = t.slots.find((sl) => sl.added === undefined && sl.id === -1 && !slotOn(t.table, sl));
+  if (spare) {
+    const key = `${t.table}:${spare.slot}`;
+    setSlotCfg(key, Object.assign({}, slotCfg(key), { x: x + 1, y, remove: undefined }));
+    S.selSlot = { t: t.table, slot: spare.slot, sl: spare };
+  } else {
+    const b = S.config.battle; b.add = b.add || [];
+    b.add.push({ table: t.table, force: true, x: x + 1, y });
+    const k = b.add.length - 1;
+    S.selSlot = { t: t.table, slot: 'add' + k, sl: { slot: 'add' + k, added: k, id: -1, force: true } };
+  }
+  S.selChest = null; S.sel = -1; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  inspector(); drawMap(); renderBattle();
+  status('a new force place: drag it where it goes', 'ok');
+}
+let battleTimer = null, battleKey = '';
+// after map redraws, at most every 250 ms, and only when what the tab shows changed (a rebuild under the mouse loses
+// clicks and the scroll position)
+function scheduleBattle() {
   if (battleTimer || !S.battle || !$('rtab-battle').classList.contains('on')) return;
-  battleTimer = setTimeout(() => { battleTimer = null; renderBattle(); }, 250);
+  battleTimer = setTimeout(() => {
+    battleTimer = null;
+    const key = JSON.stringify([S.name, S.config.battle, S.config.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
+    if (key !== battleKey) renderBattle();
+  }, 250);
 }
 function scriptCasts() {                          // {unit: name} from "cast NAME = unit 0xNN"
   const out = {};
@@ -1969,6 +2009,7 @@ function selectUnit(t, slot) {
 }
 function renderBattle() {
   if (!$('rtab-battle').classList.contains('on')) return;
+  battleKey = JSON.stringify([S.name, S.config.battle, S.config.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
   const box = $('battleOut');
   if (!S.battle) {
     box.innerHTML = '<span class="dim">Open a battle: a battle scene of a Gaiden bank (New scene, bank 4 or 5, a battle row), '
@@ -1980,20 +2021,22 @@ function renderBattle() {
   const n = (v) => (v === undefined || v === null ? '' : v);
   const rows = [], places = [], sum = { on: [], res: 0, ally: 0, off: 0, inert: 0 };
   for (const t of slotTables()) for (const sl of t.slots) {
-    if (sl.x === -1 && sl.added === undefined) continue;
+    if (!slotOn(t.table, sl)) continue;
     const [x, y] = slotPos(t.table, sl), sel = S.selSlot && S.selSlot.t === t.table && String(S.selSlot.slot) === String(sl.slot);
-    if (sl.added === undefined && (sl.id < 0 || TOKENS.has(sl.id))) {      // the force's places, guests
-      const guest = sl.id === 0x5B || sl.id === -3;
-      places.push({ t: t.table, sl, x, y, sel, who: guest ? ((S.castById[sl.char] || {}).name || `character ${sl.char}`) : null });
+    if (isPlace(sl) || (sl.added === undefined && TOKENS.has(sl.id))) {       // the force's places, guests, X019's tokens
+      const c = unitCfg(t.table, sl), guest = sl.id === 0x5B || sl.id === -3;
+      places.push({ t: t.table, sl, x, y, sel, removed: !!c.remove, added: sl.added !== undefined,
+        face: faceWord(c.facing) || (sl.added === undefined ? FACE8[sl.facing] : ''),
+        who: guest ? ((S.castById[sl.char] || {}).name || `character ${sl.char}`) : sl.id > 0 ? `X019 token 0x${sl.id.toString(16).toUpperCase()}` : null });
       continue;
     }
     const m = slotMonster(t.table, sl), st = monStats(m), [kind, words] = unitState(t.table, sl), unit = byKey[`${t.table}:${sl.slot}`];
     if (kind === 'on') sum.on.push(st); else sum[kind]++;
     const img = m.tag !== undefined ? `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" onerror="this.style.visibility='hidden'">` : '';
-    const face = sl.added === undefined ? FACE8[sl.facing] || '' : '';
+    const face = faceWord(unitCfg(t.table, sl).facing) || (sl.added === undefined ? FACE8[sl.facing] || '' : '');
     rows.push(`<tr data-t="${t.table}" data-slot="${sl.slot}" class="${kind}${sel ? ' sel' : ''}" title="table ${t.table} slot ${sl.slot}${sl.added !== undefined ? ' (added)' : ''}">
       <td class="u">${unit !== undefined ? unit.toString(16).toUpperCase() : ''}</td><td>${esc(casts[unit] || '')}</td>
-      <td class="mon">${img}<span class="${m.missing ? 'bad' : ''}">${esc(m.name)}</span>${sl.added === undefined && sl.ai && sl.ai.boss ? ' <span class="badge" title="slot +16 bit 4: the default-target search skips it (SF3Tools: boss)">boss</span>' : ''}</td>
+      <td class="mon">${img}<span class="${m.missing ? 'bad' : ''}">${esc(m.missing && st ? st.name : m.name)}</span>${m.missing && !S.template ? ' <span class="bad" title="The build refuses a monster the bank lacks: add it to the bank (Monsters...) or give the slot one of the bank\'s">not in the bank</span>' : ''}${sl.added === undefined && sl.ai && sl.ai.boss ? ' <span class="badge" title="slot +16 bit 4: the default-target search skips it (SF3Tools: boss)">boss</span>' : ''}</td>
       <td class="num">${st ? n(st.level) : ''}</td><td class="num">${st ? n(st.hp) : ''}</td><td class="num">${st ? n(st.mp) : ''}</td>
       <td class="num">${st ? n(st.attack) : ''}</td><td class="num">${st ? n(st.defense) : ''}</td><td class="num">${st ? n(st.agility) : ''}</td><td class="num">${st ? n(st.move) : ''}</td>
       <td>${x},${y}</td><td>${face}</td><td class="state">${words}</td></tr>
@@ -2005,18 +2048,21 @@ function renderBattle() {
     return `${w}: ${l ? `scene ${l.to[0]} entry ${parseNum(l.to[1])}` : 'as the base battle'}`;
   });
   const evs = battleEvents();
-  box.innerHTML = `<div class="bsum">
+  const lacking = S.template ? 0 : units.filter((u) => slotMonster(u.t, u.sl).missing).length;
+  box.innerHTML = `<div class="bsum">${lacking ? `<div class="bad">${lacking} unit${lacking > 1 ? 's hold monsters' : ' holds a monster'} bank ${S.bank} lacks: the build refuses the battle until each is replaced or added to the bank.</div>` : ''}
       <b>${sum.on.length}</b> enemies on the field${lv.length ? `, level ${Math.min(...lv)}-${Math.max(...lv)} (mean ${(lv.reduce((a, v) => a + v, 0) / lv.length).toFixed(1)}), ${hp} HP in all` : ''}${sum.res ? `; ${sum.res} reinforcement${sum.res > 1 ? 's' : ''}` : ''}${sum.ally ? `; ${sum.ally} all${sum.ally > 1 ? 'ies' : 'y'}` : ''}${sum.inert ? `; ${sum.inert} not needed for victory (barrels)` : ''}${sum.off ? `; ${sum.off} not on the field` : ''}.
-      The force: ${places.filter((p) => !p.who).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
+      The force: ${places.filter((p) => !p.who && !p.removed).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
       <div class="dim">${S.template ? 'A game battle (read only)' : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div></div>
     <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th><th title="its name in the script (cast NAME = unit 0x..)">name</th><th>monster</th>
       <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
       <th>cell</th><th>faces</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <div class="bhead">the force's places</div>
-    <div class="bplaces">${places.map((p, k) => `<span data-t="${p.t}" data-slot="${p.sl.slot}" class="bplace${p.sel ? ' sel' : ''}" title="table ${p.t} slot ${p.sl.slot}">${p.who ? esc(p.who) + ' (guest)' : 'place ' + (k + 1)}: ${p.x},${p.y}</span>`).join('') || '<span class="dim">none</span>'}</div>
+    <div class="bhead">the force's places <span class="dim">(filled in this order; members past the last place wait in reserve)</span></div>
+    <div class="bplaces">${(() => { let k = 0; return places.map((p) => `<span data-t="${p.t}" data-slot="${p.sl.slot}" class="bplace${p.sel ? ' sel' : ''}${p.removed ? ' gone' : ''}${p.added ? ' added' : ''}" title="table ${p.t} slot ${p.sl.slot}${p.removed ? ': taken away' : ''}${p.added ? ' (added)' : ''}">${p.who ? esc(p.who) : p.removed ? 'taken away' : 'place ' + (++k)}: ${p.x},${p.y} ${p.face}</span>`).join(''); })() || '<span class="dim">none</span>'}
+      ${S.template ? '' : '<button id="bAddPlace" title="One more place for a force member, beside the last one (12 at most): drag it where it goes">+ place</button>'}</div>
     <div class="bhead">the battle's events</div>
     <div class="bevents">${evs.map((e) => `<span data-line="${e.line}">${esc(e.title)}</span>`).join('') || '<span class="dim">none in the script (Help: on battle start, after each action, when NAME falls, on victory, on defeat)</span>'}</div>`;
   for (const r of box.querySelectorAll('[data-slot]')) r.onclick = () => selectUnit(+r.dataset.t, r.dataset.slot);
+  if ($('bAddPlace')) $('bAddPlace').onclick = addPlace;
   for (const e of box.querySelectorAll('[data-line]')) e.onclick = () => { document.querySelector('[data-rtab="script"]').click(); goLine(+e.dataset.line); };
 }
 
@@ -2032,6 +2078,17 @@ function slotInspector(box) {
   const [px, py] = slotPos(t, sl);
   const cellInputs = `<label>X <input id="slX" type="number" value="${px}"></label><label>Y <input id="slY" type="number" value="${py}"></label>`;
   const bindCell = () => { $('slX').onchange = $('slY').onchange = () => { moveSlot(S.selSlot, +$('slX').value, +$('slY').value); drawMap(); }; };
+  // which way it faces at the start (scene.json "facing"; slot +16 bits 5-7): get / set the scene's value or none
+  const faceSel = (cur, baseWord) => `<label title="Which way it faces when the battle starts (slot +16; north is up the map). Force members get their place's facing too">faces <select id="slFace"><option value="">${esc(baseWord)}</option>${FACE8.map((f) => `<option value="${f}" ${faceWord(cur) === f ? 'selected' : ''}>${f}</option>`).join('')}</select></label>`;
+  const bindFace = (set) => { $('slFace').onchange = () => { set($('slFace').value || undefined); drawMap(); }; };
+  if (sl.added !== undefined && sl.force) {           // a force place the scene adds
+    const a = b.add[sl.added];
+    box.innerHTML = `<span class="title">Added force place</span><span class="dim">table ${t}, after the base battle's slots: one more force member fights here (the force fills its places in table order)</span>
+      ${cellInputs}${faceSel(a.facing, 'as the place it copies')}<button id="slDel">Remove</button>`;
+    bindCell(); bindFace((v) => { if (v) a.facing = v; else delete a.facing; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); });
+    $('slDel').onclick = () => { b.add.splice(sl.added, 1); if (!b.add.length) delete b.add; S.selSlot = null; S.dirty = true; inspector(); drawMap(); };
+    return;
+  }
   if (sl.added !== undefined) {                       // a monster the scene adds
     const a = b.add[sl.added], bm = (S.bankMons && S.bankMons.monsters) || [];
     const barrel = (bm.find((x) => x.spec === a.monster) || {}).id === 0x5F;
@@ -2039,7 +2096,7 @@ function slotInspector(box) {
       <label>monster <select id="slMon">${bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === a.monster ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)})</option>`).join('')}</select></label>
       <label>holds ${itemSelect('slItem', a.item)}</label>
       ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : AI_SELECT(true)}
-      ${cellInputs}<button id="slDel">Remove</button>
+      ${cellInputs}${faceSel(a.facing, 'as the slot it copies')}<button id="slDel">Remove</button>
       <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> <button id="slName">Name it in the script</button>`;
     $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), barrel ? 'Barrel' : 'Enemy');
     $('slMon').onchange = () => {
@@ -2053,12 +2110,22 @@ function slotInspector(box) {
       'the AI of the slot it copies (its "like", else the table\'s first monster)');
     if ($('slStill')) aiExtras(() => a, (o) => { for (const [k, v] of Object.entries(o)) { if (v === undefined) delete a[k]; else a[k] = v; } S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); });
     bindCell();
+    bindFace((v) => { if (v) a.facing = v; else delete a.facing; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); });
     $('slDel').onclick = () => { b.add.splice(sl.added, 1); if (!b.add.length) delete b.add; S.selSlot = null; S.dirty = true; inspector(); drawMap(); };
     return;
   }
   if (sl.id < 0 || sl.id === 0x5B) {
-    box.innerHTML = `<span class="title">Force place</span><span class="dim">table ${t} slot ${sl.slot}: a force member (or guest) stands here; drag to move</span>${cellInputs}`;
+    const key = `${t}:${sl.slot}`, place = sl.id === -1;
+    box.innerHTML = `<span class="title">${place ? 'Force place' : 'Guest place'}</span><span class="dim">table ${t} slot ${sl.slot}: ${place
+      ? 'a force member stands here (the force fills its places in table order; members past the last place wait in reserve)'
+      : `${esc((S.castById[sl.char] || {}).name || 'character ' + sl.char)} stands here`}; drag to move</span>${cellInputs}
+      ${faceSel(slotCfg(key).facing, `as the base battle (${FACE8[sl.facing]})`)}
+      ${place && sl.x === -1 ? '<button id="slUnuse" title="The base battle leaves this place unused (x = -1): back to that">Remove</button>'
+      : place ? `<label title="X012 skips a place whose X is -1 without using up a member (0x06074CD0): one fewer member fights"><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> take this place away <span class="dim">(one fewer member fights)</span></label>` : ''}`;
     bindCell();
+    bindFace((v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { facing: v })));
+    if ($('slRem')) $('slRem').onchange = () => { setSlotCfg(key, Object.assign({}, slotCfg(key), { remove: $('slRem').checked || undefined })); drawMap(); };
+    if ($('slUnuse')) $('slUnuse').onclick = () => { setSlotCfg(key, {}); S.selSlot = null; inspector(); drawMap(); };
     return;
   }
   const m = slotMonster(t, sl), bm = (S.bankMons && S.bankMons.monsters) || [];
@@ -2072,6 +2139,7 @@ function slotInspector(box) {
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
     <label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>
     <label title="It fights for the force, on the AI (side 0, as S3's guests): an escort, a monster that helps. It isn't needed for victory."><input type="checkbox" id="slAlly" ${slotCfg(key).ally ? 'checked' : ''}> an ally <span class="dim">(fights the enemies on its own)</span></label>
+    ${faceSel(slotCfg(key).facing, `as the base battle (${FACE8[sl.facing]})`)}
     ${AI_SELECT(false)}
     <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> <button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
     <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`;
@@ -2091,6 +2159,7 @@ function slotInspector(box) {
     sl.ai ? 'the base battle\'s: ' + [aiWords(sl.ai, tab, sl.x, sl.y), aiFlagWords(sl.flags || 0, sl.ai.unit50)].filter(Boolean).join('; ') : '');
   aiExtras(() => slotCfg(key), (o) => setSlotCfg(key, Object.assign({}, slotCfg(key), o)));
   bindCell();
+  bindFace((v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { facing: v })));
 }
 
 // ---- the map painters (build 79): terrain, slope, vertex heights and event cells, kept as scene.json "map"

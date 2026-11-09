@@ -1,0 +1,3 @@
+# a battle scene: its enemies are set on the map. Its events (Help):
+#   on battle start:  /  after each action:  /  when NAME falls:  /  on victory:  /  on defeat:
+# A unit gets a name with  cast NAME = unit 0x80  (click a monster slot: "Name it in the script").

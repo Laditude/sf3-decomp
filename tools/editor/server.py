@@ -1597,6 +1597,7 @@ class Preview:
         self.lock = threading.Lock()
         self.thread = None
         self.status, self.log, self.frame, self.seq = 'idle', [], None, 0
+        self.units = []                           # a battle's units on the field, every 60 frames (field_units)
         self.cmd, self.speed, self.auto = [], 2, True
         self.watch, self.watched = {}, {}         # the page's flags and counters, sampled while the game runs
         self.stop_req = False
@@ -1736,6 +1737,7 @@ class Preview:
                     for fid in self.watch.get('counters', []):
                         w[f'counter:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0]
                     self.watched = w
+                if f % 60 == 0: self.units = self.field_units(h)
                 now = time.time()
                 if now - last_cap > 1 / 20 and h.frame:  # ~20 frames a second to the page
                     self.frame = self.encode(h); self.seq += 1; last_cap = now
@@ -1748,6 +1750,22 @@ class Preview:
         except Exception:
             self.status = 'error'
             self.say(traceback.format_exc())
+
+    @staticmethod
+    def field_units(h):
+        """the battle's units on the field (record +0x99 set): characters 0-59 at 0x06033BE0 + 0xB0 id, monsters
+        0x80-0xBB at 0x0602BAA0 + 0xB0 id (docs/ENGINE_NOTES.md "Unit records"); the cell as bytes +0x7C / +0x7E (X012
+        0x06074CD0 writes the slot's x, y there), angle +0x80 (the slot's facing n as n x 0x2000), table +0x98, side
+        +0x97, HP +0x82"""
+        out = []
+        for u in list(range(60)) + list(range(0x80, 0xBC)):
+            r = (0x06033BE0 if u < 60 else 0x0602BAA0) + 0xB0 * u
+            d = h.read(r + 0x7C, 0x20)
+            if not d[0x99 - 0x7C]: continue
+            out.append({'unit': u, 'x': d[0], 'y': d[2],
+                        'angle': struct.unpack_from('>H', d, 4)[0], 'side': d[0x97 - 0x7C], 'table': d[0x98 - 0x7C],
+                        'hp': struct.unpack_from('>h', d, 6)[0]})
+        return out
 
     SNAP = property(lambda self: os.path.join(cache_dir(), 'editor_image_scenes.json'))
 
@@ -1913,6 +1931,7 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/map/(?:(\d)/)?(\d+)', p)
             if m: return self.send(200, DISC.map(int(m.group(2)), int(m.group(1) or 0)) or {'available': False, 'reason': 'no map'})
             if p == '/api/run/state': return self.send(200, PREVIEW.state())
+            if p == '/api/run/units': return self.send(200, PREVIEW.units)   # where the battle's units stand, live
             if p == '/api/run/frame':
                 if not PREVIEW.frame: return self.send(204, b'', 'image/jpeg')
                 return self.send(200, PREVIEW.frame, 'image/jpeg')

@@ -198,12 +198,15 @@ input[type=checkbox] { vertical-align: -2px; }
 .battle .bunits tr.ally td.state { color: var(--accent); }
 .battle .bunits tr.off { opacity: .5; }
 .battle .bunits tr.inert td.state { color: var(--dim); }
-.battle .bunits .bad { color: var(--red); }
+.battle .bad { color: var(--red); }
 .battle .badge { font-size: 10px; padding: 0 4px; border: 1px solid var(--orange); color: var(--orange); border-radius: 3px; }
 .battle .bplaces, .battle .bevents { display: flex; flex-wrap: wrap; gap: 6px; }
 .battle .bplace, .battle .bevents span[data-line] { padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel2); cursor: pointer; }
 .battle .bplace:hover, .battle .bevents span[data-line]:hover { border-color: var(--gold); }
 .battle .bplace.sel { border-color: var(--gold); background: #24305a; }
+.battle .bplace.gone { text-decoration: line-through; opacity: .55; }
+.battle .bplace.added { border-color: #8a7440; }
+.battle .bplaces button { padding: 1px 8px; }
 .town .tflag { display: inline-block; font-size: 10px; padding: 0 5px; margin: 1px 3px 1px 0; border-radius: 8px; background: #24305a; color: var(--dim); cursor: pointer; }
 .town .tflag.set, .town .tflag.clear { background: #2f3b25; color: #b9d68a; }
 .town .tsvc, .town .tsvcrow { color: #9fd0ff; margin: 2px 0; cursor: pointer; }

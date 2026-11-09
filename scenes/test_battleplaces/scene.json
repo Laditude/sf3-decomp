@@ -1,0 +1,52 @@
+{
+  "note": "Battle editor test (9 Nov 2026): S3's first battle (X1BTL301) in bank 4 as scene 7, its Masked Monks the bank's Masked Pegasus (\"enemies\" 0x51), unit 0x80 facing east (slot 3:12 \"facing\"), force place 1 facing south (3:0), place 2 taken away (3:1 \"remove\": x = -1), an unused place given a cell (3:5 at 26,23). Checked in Beetle (Run in game, /api/run/units) with a force of six (7, 31, 40, 41, 42, 43): Julian on 26,24 facing south, Gracia on place 3 (26,22: place 2 skipped), Kate 27,22, Rogan 25,23, Edmund on the new place 26,23, Isabella in reserve; unit 0x80 started facing east.",
+  "bank": 4,
+  "scene": 7,
+  "from": "S3",
+  "base": 4,
+  "test": true,
+  "place": "X1BTL301",
+  "battle": {
+    "enemies": {
+      "0x51": "S3:0xA8"
+    },
+    "slots": {
+      "3:12": {
+        "facing": "east"
+      },
+      "3:5": {
+        "x": 26,
+        "y": 23
+      },
+      "3:1": {
+        "remove": true
+      },
+      "3:0": {
+        "facing": "south"
+      }
+    }
+  },
+  "links": [
+    {
+      "door": 1,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "door": 2,
+      "to": [
+        0,
+        0
+      ]
+    },
+    {
+      "door": 62,
+      "to": [
+        0,
+        0
+      ]
+    }
+  ]
+}
