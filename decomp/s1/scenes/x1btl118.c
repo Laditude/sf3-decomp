@@ -179,7 +179,6 @@ ORIG(0x0605EC80) int f_0605EC80(void)
   undefined1 *a2;
   undefined1 *puVar9;
   dword dVar10;
-  int in_r7;
   int iVar11;
   int iVar12;
   word *pwVar13;
@@ -204,12 +203,12 @@ ORIG(0x0605EC80) int f_0605EC80(void)
         puVar9 = &(*(u8 *)((u8 *)pipe_frame + 0x0));
         a2 = &(*(u8 *)((u8 *)pipe_frame + 0x2));
         f_06060C48(iVar12);
-        iVar4 = x012_unit_path_to(iVar12,(int)puVar9,(int)a2,in_r7,(*(int *)((u8 *)pipe_frame + 0x0)),iVar3);
+        iVar4 = x012_unit_path_to(iVar12,(int)puVar9,(int)a2);
         *(undefined1 *)(iVar4 + 0x5c) = 0;
         puVar9 = (undefined1 *)(((short)(*(int *)((u8 *)pipe_frame + 0x0)) * 0x20 + 0x10) * 0x10000);
         x012_ai_strategy_item
                   (iVar12,((short)((uint)(*(int *)((u8 *)pipe_frame + 0x0)) >> 0x10) * 0x20 + 0x10) * 0x10000,
-                   (int)puVar9,in_r7,(*(int *)((u8 *)pipe_frame + 0x0)));
+                   (int)puVar9);
         psVar15 = psVar15 + 1;
         iVar14 = iVar14 + 1;
         iVar3 = iVar3 + 1;
@@ -221,7 +220,7 @@ ORIG(0x0605EC80) int f_0605EC80(void)
         iVar12 = 0x40;
         x005_camera_shake(0x10000,0x40);
         iVar14 = 0x20;
-        x012_cost_fill(0x20,iVar12,(int)puVar9,in_r7,(*(int *)((u8 *)pipe_frame + 0x0)),iVar3);
+        x012_cost_fill(0x20,iVar12,(int)puVar9);
         iVar14 = x012_occ_build(iVar14,iVar12);
         *(undefined1 *)(iVar14 + 0x5d) = 0;
         iVar4 = 1;

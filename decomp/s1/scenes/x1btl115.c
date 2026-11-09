@@ -789,8 +789,18 @@ ORIG(0x0605F1A4) undefined4 f_0605F1A4(int param_1,undefined4 param_2,undefined4
   int iVar5;
   
   iVar5 = (s16)param_1;
-  if (iVar5 == 0x84 || iVar5 == 0x85) {
-    if ((s16)x012_AI(3,0,0) == 1) {
+  if (iVar5 == 0x84) {
+    if ((s16)x012_AI(3,0,0,0,0) == 1) {
+      asm volatile("");
+      x012_unit_set_ai_mode(iVar5,0);
+      return 0;
+    }
+    if (f_0605F450(iVar5) != 0) {
+      return 1;
+    }
+  }
+  else if (iVar5 == 0x85) {
+    if ((s16)x012_AI(3,0,0,0,0) == 1) {
       asm volatile("");
       x012_unit_set_ai_mode(iVar5,0);
       return 0;
@@ -803,7 +813,7 @@ ORIG(0x0605F1A4) undefined4 f_0605F1A4(int param_1,undefined4 param_2,undefined4
     if ((x012_e41(iVar5) & 1) != 0) {
       return 0;
     }
-    if ((s16)x012_AI(6,0,0) == 1) {
+    if ((s16)x012_AI(6,0,0,0,0) == 1) {
       asm volatile("");
       x012_unit_set_ai_mode(iVar5,0);
       x012_unit_set_trigger_mask(iVar5,x012_e41(iVar5) & 1);

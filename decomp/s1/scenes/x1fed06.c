@@ -202,14 +202,11 @@ ORIG(0x0605E790) void f_0605E790(short param_1,uint param_2)
 ORIG(0x0605E7E8) void f_0605E7E8(void)
 {
   ushort *puVar1;
-  int extraout_r3;
-  int extraout_r3_00;
+  int t;
   int iVar2;
   ushort uVar5;
   uint uVar3;
   uint uVar4;
-  dword dVar6;
-  code *pcVar7;
   int iVar8;
   int iVar9;
   
@@ -222,29 +219,28 @@ ORIG(0x0605E7E8) void f_0605E7E8(void)
     (*(volatile s32 *)0x0605FD74) = 0x100;
     (*(volatile s32 *)0x0605FD78) = -(*(volatile s32 *)0x0605FD78);
   }
-  dVar6 = 0x605fd68;
-  iVar8 = 0x100 - (*(volatile s32 *)0x0605FD74);
-  iVar2 = (*(volatile s32 *)0x0605FD5C) * (*(volatile s32 *)0x0605FD74) + (*(volatile s32 *)0x0605FD68) * iVar8;
+  t = (*(volatile s32 *)0x0605FD74);
+  iVar8 = 0x100 - t;
+  iVar2 = (*(volatile s32 *)0x0605FD5C) * t + (*(volatile s32 *)0x0605FD68) * iVar8;
   if (iVar2 < 0) {
     iVar2 = iVar2 + 0xff;
   }
-  uVar5 = (ushort)iVar2;
-  pcVar7 = (code *)0x6020dfc;
-  iVar9 = (*(volatile s32 *)0x0605FD60) * (*(volatile s32 *)0x0605FD74);
-  iVar2 = FUN_06020dfc();
-  uVar3 = iVar9 + *(int *)(dVar6 + 4) * iVar8;
+  iVar9 = (*(volatile s32 *)0x0605FD60) * t;
+  /* SHC helper 0x06020DFC = arithmetic shift right 8 of r4; r3 (= t) and r7 survive it */
+  uVar5 = (ushort)(iVar2 >> 8);
+  uVar3 = iVar9 + (*(volatile s32 *)0x0605FD6C) * iVar8;
   if ((int)uVar3 < 0) {
     uVar3 = uVar3 + 0xff;
   }
-  iVar2 = *(int *)(iVar2 + 8) * extraout_r3;
-  (*pcVar7)();
-  uVar4 = iVar2 + *(int *)(dVar6 + 8) * iVar8;
+  iVar2 = (*(volatile s32 *)0x0605FD64) * t;
+  uVar3 = (int)uVar3 >> 8;
+  uVar4 = iVar2 + (*(volatile s32 *)0x0605FD70) * iVar8;
   if ((int)uVar4 < 0) {
     uVar4 = uVar4 + 0xff;
   }
-  (*pcVar7)();
+  uVar4 = (int)uVar4 >> 8;
   puVar1 = (ushort *)0x606061c;
-  iVar2 = extraout_r3_00;
+  iVar2 = 0;
   do {
     *puVar1 = (ushort)((uVar4 & 0x1f) << 10) | (ushort)((uVar3 & 0x1f) << 5) | uVar5 & 0x1f;
     iVar2 = iVar2 + 1;

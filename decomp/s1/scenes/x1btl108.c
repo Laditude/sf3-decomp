@@ -311,7 +311,6 @@ ORIG(0x0605EA30) void f_0605EA30(void)
   dword a1;
   int iVar11;
   int iVar12;
-  int in_r7;
   uint uVar13;
   int iVar14;
   int in_pr;
@@ -330,11 +329,10 @@ ORIG(0x0605EA30) void f_0605EA30(void)
     iVar3 = x002_flag_test(0x2a0);
     if (iVar3 == 1) {
       iVar3 = iVar14 * 4;
-      in_r7 = iVar14 * 2;
       (*(volatile u8 *)0x0606404B) = (byte)*(undefined2 *)(iVar3 + 0x606169c);
       (*(volatile u8 *)0x0606404D) = (byte)*(undefined2 *)(((u8 *)0x0606169E) + iVar3);
       puVar8 = (undefined1 *)0x606404c;
-      uVar7 = (undefined1)*(undefined2 *)(in_r7 + 0x60617f0);
+      uVar7 = (undefined1)*(undefined2 *)(iVar14 * 2 + 0x60617f0);
     }
     else {
       if (10 < iVar14) {
@@ -348,9 +346,9 @@ ORIG(0x0605EA30) void f_0605EA30(void)
     }
     *puVar8 = uVar7;
     dVar10 = 0x10000;
-    x012_ai_follow_order(0x100000,0x10000,iVar3,in_r7,in_stack_ffffffdc);
+    x012_ai_follow_order(0x100000,0x10000,iVar3);
     s1st_sound_cmd(0x238);
-    x012_cost_fill(0x30,dVar10,iVar3,in_r7,in_stack_ffffffdc,in_pr);
+    x012_cost_fill(0x30,dVar10,iVar3);
     iVar3 = f_06060828(0x4005);
     iVar9 = *(int *)(iVar3 + 0xc);
     if (iVar9 < 0) {
@@ -484,7 +482,7 @@ ORIG(0x0605EF0C) bool f_0605EF0C(undefined4 param_1,int param_2,int param_3,int 
   int unaff_r14;
   int in_pr;
   
-  a0 = x012_find_boss();
+  a0 = x012_find_boss(*(u8 *)((*(volatile u32 *)0x0602A054) + 0x102));
   iVar1 = x002_flag_test(0x283);
   if (iVar1 == 0) {
     x002_cutscene_begin();
@@ -590,6 +588,7 @@ ORIG(0x0605F1BC) undefined4 f_0605F1BC(undefined4 param_1,undefined4 param_2,int
   uint uVar3;
   uint a0;
   char cVar4;
+  u8 *pbVar5;
   int unaff_r14;
   int in_pr;
   
@@ -599,7 +598,7 @@ ORIG(0x0605F1BC) undefined4 f_0605F1BC(undefined4 param_1,undefined4 param_2,int
     if (cVar4 == '\x04') {
       cVar4 = *(char *)((*(volatile u32 *)0x0602A054) + 0x102);
     }
-    iVar1 = x012_find_boss();
+    iVar1 = x012_find_boss(*(u8 *)(pbVar5 + 0x102));
     iVar2 = x002_get_unit_record(iVar1);
     if ((*(short *)(iVar2 + 0x82) < 1) && (*(char *)(iVar2 + 0x99) != '\0')) {
       x002_cutscene_begin();

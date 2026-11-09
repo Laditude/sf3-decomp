@@ -18,7 +18,7 @@ undefined4 f_0605E268(void);
 undefined4 f_0605E468(void);
 undefined4 f_0605E4E4(void);
 undefined4 f_0605F528(void);
-int f_0605F564(short param_1);
+int f_0605F564(short param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7,int param_8);
 int f_0605F670(undefined4 param_1,undefined4 param_2,int param_3);
 int f_06061A14(short param_1,short param_2,short param_3,short param_4,short param_5,int param_6, int param_7);
 
@@ -82,7 +82,7 @@ ORIG(0x0605F528) undefined4 f_0605F528(void)
   return 1;
 }
 
-ORIG(0x0605F564) int f_0605F564(short param_1)
+ORIG(0x0605F564) int f_0605F564(short param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7,int param_8)
 {
   byte bVar1;
   int iVar2;
@@ -92,8 +92,6 @@ ORIG(0x0605F564) int f_0605F564(short param_1)
   uint uVar6;
   int iVar7;
   undefined4 uVar8;
-  int in_stack_00000008;
-  undefined4 in_stack_0000000c;
   
   if (param_1 != 0x80) {
     f_06061C70(0,0);
@@ -131,8 +129,8 @@ LAB_0605f658:
   iVar7 = (int)(short)(bVar1 - 0x1a);
   uVar5 = 0x19;
 LAB_0605f636:
-  sVar4 = f_06061A14(0x80,uVar6,iVar7,uVar8,uVar5,in_stack_00000008,in_stack_0000000c);
-  *(undefined2 *)(in_stack_00000008 + sVar4 * 2) = 0xffff;
+  sVar4 = f_06061A14(0x80,uVar6,iVar7,uVar8,uVar5,param_7,param_8);
+  *(undefined2 *)(param_7 + sVar4 * 2) = 0xffff;
   return (int)sVar4;
 }
 

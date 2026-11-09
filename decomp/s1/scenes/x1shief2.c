@@ -77,7 +77,7 @@ ORIG(0x0605F178) void f_0605F178(void)
   uint uVar1;
   uint uVar2;
   uint uVar3;
-  uint in_r2;
+  uint uColor;
   uint uVar4;
   undefined2 *puVar5;
   int iVar6;
@@ -114,9 +114,9 @@ ORIG(0x0605F178) void f_0605F178(void)
         if (0x1f < (int)uVar3) {
           uVar3 = 0x1f;
         }
-        in_r2 = (uVar1 & 0x1f) << 10 | (uVar3 & 0x1f) << 5 | uVar2 & 0x1f | 0x8000;
+        uColor = (uVar1 & 0x1f) << 10 | (uVar3 & 0x1f) << 5 | uVar2 & 0x1f | 0x8000;
       }
-      *puVar5 = (short)in_r2;
+      *puVar5 = (short)uColor;
       uVar4 = uVar4 + 1;
       puVar5 = puVar5 + 1;
     } while ((int)uVar4 < 0x80);

@@ -4602,7 +4602,6 @@ LIB(X1BTL129, 0x0605E72C) void s1_btl129_0605E72C(int param_1)
   int iVar2;
   gh_ushort uVar3;
   gh_ushort *puVar4;
-  int extraout_r3;
   short sVar5;
   
   *(gh_dword *)(param_1 + 0x20) = 0x9999;
@@ -4624,14 +4623,14 @@ LIB(X1BTL129, 0x0605E72C) void s1_btl129_0605E72C(int param_1)
     iVar2 = -iVar2;
     bVar1 = -1 < iVar2;
   }
-  sVar5 = (short)iVar2;
   if (!bVar1) {
-    sVar5 = sVar5 + 0x1fff;
+    iVar2 = iVar2 + 0x1fff;
   }
-  ((s32 (*)())0x06020DF2)();
+  /* SHC helper 0x06020DF2: arithmetic shift right 13; r3 = 0 is set in its call delay slot */
+  sVar5 = (short)((s32)iVar2 >> 13);
   uVar3 = sVar5 + 2U & 0x1f;
   puVar4 = (gh_ushort *)((u32)((u32)&s1s_btl129_060621B4));
-  iVar2 = extraout_r3;
+  iVar2 = 0;
   do {
     *puVar4 = uVar3 << 5 | 0x4000 | uVar3;
     iVar2 = iVar2 + 1;
@@ -4875,7 +4874,6 @@ LIBSYM(X1BTL128, 0x06066A9C) extern u8 s1s_btl128_06066A9C[];
 LIBSYM(X1BTL128, 0x06066AA0) extern u8 s1s_btl128_06066AA0[];
 LIB(X1BTL128, 0x060603C4) void s1_btl128_060603C4(short param_1,gh_ushort param_2,short param_3,gh_ushort param_4)
 {
-  gh_ushort unaff_1000001e;
   int iVar1;
   gh_ushort *puVar2;
   gh_byte *pbVar3;
@@ -4901,7 +4899,7 @@ LIB(X1BTL128, 0x060603C4) void s1_btl128_060603C4(short param_1,gh_ushort param_
         do {
           if (param_3 == 2) {
             if (param_1 == 0) {
-              *pbVar3 = *pbVar3 & (gh_byte)~unaff_1000001e;
+              *pbVar3 = *pbVar3 & (gh_byte)~param_4;
             }
             else {
               *pbVar3 = *pbVar3 | (gh_byte)param_4;
@@ -4917,7 +4915,7 @@ LIB(X1BTL128, 0x060603C4) void s1_btl128_060603C4(short param_1,gh_ushort param_
           }
           else if (param_3 == 4) {
             if (param_1 == 0) {
-              *puVar5 = *puVar5 & ~unaff_1000001e;
+              *puVar5 = *puVar5 & ~param_4;
             }
             else {
               *puVar5 = *puVar5 | param_4;
