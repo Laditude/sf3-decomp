@@ -357,6 +357,17 @@ def _():
     assert 'OPT_' not in hybrid.function_text(t2, 0x06061100) and hybrid.function_text(t2, 0x06062000) == ''
 
 
+@case('hybrid/relink FN(): every FN(0x...) found with its spelling; relink\'s raw-number check skips them (9 Nov)')
+def _():
+    import hybrid, relink
+    t = '#define f_06062144 ((s32 (*)())FN(0x06062144))\nx = FN(0x0605ea2c) + 0x0605E100; /* FN(0x0605E200) */\n'
+    assert hybrid.fn_refs(t) == {'06062144': 0x06062144, '0605ea2c': 0x0605EA2C, '0605E200': 0x0605E200}, hybrid.fn_refs(t)
+    assert relink.raw_refs(t, 0x06070000) == [0x0605E100], relink.raw_refs(t, 0x06070000)
+    for p in (hybrid.__file__, relink.__file__):        # 9 Nov: a shell heredoc wrote \b as a backspace (0x08)
+        bad = [c for c in (0, 7, 8, 11, 12) if chr(c) in open(p, encoding='utf-8').read()]
+        assert not bad, f'{os.path.basename(p)}: control characters {bad}'
+
+
 @case('scenes.py --pack: X1BTL319 packs with its 768-byte 0x0605EEAC kept original, its slot the original\'s bytes')
 def _():
     import scenes, tempfile, lockstep

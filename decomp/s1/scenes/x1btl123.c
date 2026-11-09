@@ -10,9 +10,9 @@
 #define s1st_print_hex ((s32 (*)())0x0600D2B4)
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
-#define f_0605E680 ((s32 (*)())0x0605E680)
-#define f_06060534 ((s32 (*)())0x06060534)
-#define f_06061C70 ((s32 (*)())0x06061C70)
+#define f_0605E680 ((s32 (*)())FN(0x0605E680))
+#define f_06060534 ((s32 (*)())FN(0x06060534))
+#define f_06061C70 ((s32 (*)())FN(0x06061C70))
 void f_0605E258(int param_1);
 undefined4 f_0605E268(void);
 undefined4 f_0605E468(void);
@@ -245,13 +245,13 @@ ORIG(0x06061A14) int f_06061A14(short param_1,short param_2,short param_3,short 
 #define x007_unit_obj_slot ((s32 (*)())0x0605453C)
 #define FUN_06070468 ((s32 (*)())0x06070468)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0606036C ((s32 (*)())0x0606036C)
-#define f_060603C8 ((s32 (*)())0x060603C8)
-#define f_06060404 ((s32 (*)())0x06060404)
-#define f_060604FC ((s32 (*)())0x060604FC)
-#define f_06061298 ((s32 (*)())0x06061298)
+#define f_0606036C ((s32 (*)())FN(0x0606036C))
+#define f_060603C8 ((s32 (*)())FN(0x060603C8))
+#define f_06060404 ((s32 (*)())FN(0x06060404))
+#define f_060604FC ((s32 (*)())FN(0x060604FC))
+#define f_06061298 ((s32 (*)())FN(0x06061298))
 #define f_06061374 ((s32 (*)())0x06061374)
-#define f_060617D4 ((s32 (*)())0x060617D4)
+#define f_060617D4 ((s32 (*)())FN(0x060617D4))
 #undef f_0605E680
 undefined4 f_0605E3A4(void);
 undefined4 f_0605E488(undefined4 param_1,undefined4 param_2,int param_3,int param_4);

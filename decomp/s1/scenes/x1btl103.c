@@ -12,7 +12,7 @@
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
 #define FUN_06070474 ((s32 (*)())0x06070474)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_06060E64 ((s32 (*)())0x06060E64)
+#define f_06060E64 ((s32 (*)())FN(0x06060E64))
 undefined4 f_0605E520(void);
 undefined4 f_0605EDC4(void);
 undefined4 f_0605F278(undefined4 param_1,undefined4 param_2,int param_3,int param_4);

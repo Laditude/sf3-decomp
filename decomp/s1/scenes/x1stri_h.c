@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605E490 ((s32 (*)())0x0605E490)
-#define f_0605E710 ((s32 (*)())0x0605E710)
-#define f_0605E858 ((s32 (*)())0x0605E858)
+#define f_0605E490 ((s32 (*)())FN(0x0605E490))
+#define f_0605E710 ((s32 (*)())FN(0x0605E710))
+#define f_0605E858 ((s32 (*)())FN(0x0605E858))
 int f_0605E090(void);
 void f_0605E1D0(word param_1,int param_2,int param_3);
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) undefined4 f_0605E224(void);
@@ -80,19 +80,19 @@ ORIG(0x0605E224) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
   (*(volatile u32 *)0x06023AA4) = 0x605fa54;
   switch(*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12)) {
   case 1:
-    pcVar3 = (code *)0x605e328;
+    pcVar3 = (code *)FN(0x0605E328);
     break;
   case 2:
-    pcVar3 = (code *)0x605e378;
+    pcVar3 = (code *)FN(0x0605E378);
     break;
   case 3:
-    pcVar3 = (code *)0x605e3c8;
+    pcVar3 = (code *)FN(0x0605E3C8);
     break;
   case 4:
-    pcVar3 = (code *)0x605e424;
+    pcVar3 = (code *)FN(0x0605E424);
     break;
   case 5:
-    pcVar3 = (code *)0x605e44c;
+    pcVar3 = (code *)FN(0x0605E44C);
     break;
   default:
     goto switchD_0605e27a_default;

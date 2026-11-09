@@ -10,7 +10,7 @@ int f_0605E3C4(undefined4 param_1,int param_2,int param_3,int param_4,int param_
 ORIG(0x0605E094) undefined4 f_0605E094(void)
 {
   x002_cutscene_begin();
-  s1st_task_add(0x605e3c4,0x100);
+  s1st_task_add(FN(0x0605E3C4),0x100);
   x002_cutscene_end();
   return 0;
 }

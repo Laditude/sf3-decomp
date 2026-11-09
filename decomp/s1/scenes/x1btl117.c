@@ -12,16 +12,16 @@
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
-#define f_0605E258 ((s32 (*)())0x0605E258)
-#define f_0605E2FC ((s32 (*)())0x0605E2FC)
-#define f_0605E37C ((s32 (*)())0x0605E37C)
-#define f_0605E4E8 ((s32 (*)())0x0605E4E8)
-#define f_0605EE20 ((s32 (*)())0x0605EE20)
-#define f_0605EED4 ((s32 (*)())0x0605EED4)
-#define f_06060488 ((s32 (*)())0x06060488)
-#define f_06060500 ((s32 (*)())0x06060500)
-#define f_06060620 ((s32 (*)())0x06060620)
-#define f_0606081C ((s32 (*)())0x0606081C)
+#define f_0605E258 ((s32 (*)())FN(0x0605E258))
+#define f_0605E2FC ((s32 (*)())FN(0x0605E2FC))
+#define f_0605E37C ((s32 (*)())FN(0x0605E37C))
+#define f_0605E4E8 ((s32 (*)())FN(0x0605E4E8))
+#define f_0605EE20 ((s32 (*)())FN(0x0605EE20))
+#define f_0605EED4 ((s32 (*)())FN(0x0605EED4))
+#define f_06060488 ((s32 (*)())FN(0x06060488))
+#define f_06060500 ((s32 (*)())FN(0x06060500))
+#define f_06060620 ((s32 (*)())FN(0x06060620))
+#define f_0606081C ((s32 (*)())FN(0x0606081C))
 int f_0605E4B0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 void f_0605E568(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 void f_0605E7D8(void);
@@ -321,10 +321,10 @@ ORIG(0x0605ED6C) void f_0605ED6C(void)
     if (iVar1 == 0) {
       return;
     }
-    pcVar2 = (code *)0x605edb8;
+    pcVar2 = (code *)FN(0x0605EDB8);
   }
   else {
-    pcVar2 = (code *)0x605edec;
+    pcVar2 = (code *)FN(0x0605EDEC);
   }
   (*pcVar2)(0x26,0x14);
   return;
@@ -351,23 +351,23 @@ ORIG(0x0605F434) void f_0605F434(undefined4 param_1,undefined4 param_2,int param
   x012_ai_strategy_magic(0xf,1,param_3,param_4);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xf000;
   x012_occ_clear();
-  s1st_task_add(0x605f61c,0x100);
+  s1st_task_add(FN(0x0605F61C),0x100);
   x012_e36(0xf,2);
   dVar2 = 0x3f00000;
   x012_AI(0xf,0x4500000,0x3f00000,param_4);
   x012_unit_slot_flags(0xf);
   x012_e36(0xf,1);
-  s1st_task_remove(0x605f61c);
+  s1st_task_remove(FN(0x0605F61C));
   iVar1 = 2;
   x012_unit_has_held_triggers(0xf, 0x2);
   x012_cost_fill(0x14,iVar1,dVar2,param_4);
-  s1st_task_add(0x605f61c,0x100);
+  s1st_task_add(FN(0x0605F61C),0x100);
   x012_e36(0xf,2);
   dVar2 = 0x3500000;
   x012_AI(0xf,0x4f00000,0x3500000,param_4);
   x012_unit_slot_flags(0xf);
   x012_e36(0xf,1);
-  s1st_task_remove(0x605f61c);
+  s1st_task_remove(FN(0x0605F61C));
   iVar1 = 1;
   x012_unit_has_held_triggers(0xf, 0x1);
   x012_cost_fill(10,iVar1,dVar2,param_4);
@@ -400,12 +400,12 @@ ORIG(0x0605F434) void f_0605F434(undefined4 param_1,undefined4 param_2,int param
   x012_cost_fill(10,iVar1,dVar2,param_4);
   x012_e19(0xf,0x80,dVar2,param_4);
   x012_cost_fill(10,a1,dVar2,param_4);
-  s1st_task_add(0x605f61c,0x100);
+  s1st_task_add(FN(0x0605F61C),0x100);
   x012_e36(0xf,2);
   x012_AI(0xf,0x5300000,0x3100000,param_4);
   x012_unit_slot_flags(0xf);
   x012_e36(0xf,1);
-  s1st_task_remove(0x605f61c);
+  s1st_task_remove(FN(0x0605F61C));
   x012_ai_strategy_item(0xf,0x10000000,0x10000000,param_4);
   return;
 }
@@ -437,7 +437,7 @@ ORIG(0x0605F64C) undefined4 f_0605F64C(short param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0606070C ((s32 (*)())0x0606070C)
+#define f_0606070C ((s32 (*)())FN(0x0606070C))
 #undef f_0605EE20
 void f_0605EE20(void);
 

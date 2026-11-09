@@ -9,11 +9,11 @@
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E830 ((s32 (*)())0x0605E830)
+#define f_0605E830 ((s32 (*)())FN(0x0605E830))
 #define f_0605EFF4 ((s32 (*)())0x0605EFF4)
-#define f_0605FC08 ((s32 (*)())0x0605FC08)
-#define f_0605FC88 ((s32 (*)())0x0605FC88)
-#define f_06060030 ((s32 (*)())0x06060030)
+#define f_0605FC08 ((s32 (*)())FN(0x0605FC08))
+#define f_0605FC88 ((s32 (*)())FN(0x0605FC88))
+#define f_06060030 ((s32 (*)())FN(0x06060030))
 void f_0605E07C(void);
 void f_0605E120(void);
 void f_0605E1C4(void);
@@ -383,8 +383,8 @@ ORIG(0x060607C0) void f_060607C0(void)
   int iVar1;
   
   f_06060388();
-  s1st_dsp_job_new(0x11,0x60613a4,0x60605c8,1);
-  s1st_dsp_job_new(0x11,0x60613cc,0x6060494,1);
+  s1st_dsp_job_new(0x11,0x60613a4,FN(0x060605C8),1);
+  s1st_dsp_job_new(0x11,0x60613cc,FN(0x06060494),1);
   s1st_dsp_job_chain(0x22,0x60613f4,0);
   (*(volatile u32 *)0x06061424) = s1st_tex_addr(0x5d);
   s1st_dsp_job_chain(0x22,0x6061430,0);

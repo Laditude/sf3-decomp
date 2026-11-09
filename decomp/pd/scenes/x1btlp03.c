@@ -8,10 +8,10 @@
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
-#define f_0605F8B0 ((s32 (*)())0x0605F8B0)
-#define f_06060630 ((s32 (*)())0x06060630)
-#define f_06060970 ((s32 (*)())0x06060970)
-#define f_06060CD4 ((s32 (*)())0x06060CD4)
+#define f_0605F8B0 ((s32 (*)())FN(0x0605F8B0))
+#define f_06060630 ((s32 (*)())FN(0x06060630))
+#define f_06060970 ((s32 (*)())FN(0x06060970))
+#define f_06060CD4 ((s32 (*)())FN(0x06060CD4))
 undefined4 f_0605E854(void);
 void f_0605FBB0(void);
 undefined4 f_06060F98(short param_1);

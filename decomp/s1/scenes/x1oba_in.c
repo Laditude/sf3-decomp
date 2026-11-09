@@ -8,12 +8,12 @@
 #define s1st_cos ((s32 (*)())0x060057E0)
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
-#define f_0605F920 ((s32 (*)())0x0605F920)
-#define f_0605F9A0 ((s32 (*)())0x0605F9A0)
-#define f_0605FB18 ((s32 (*)())0x0605FB18)
-#define f_0605FBB0 ((s32 (*)())0x0605FBB0)
-#define f_060603D8 ((s32 (*)())0x060603D8)
-#define f_0606048C ((s32 (*)())0x0606048C)
+#define f_0605F920 ((s32 (*)())FN(0x0605F920))
+#define f_0605F9A0 ((s32 (*)())FN(0x0605F9A0))
+#define f_0605FB18 ((s32 (*)())FN(0x0605FB18))
+#define f_0605FBB0 ((s32 (*)())FN(0x0605FBB0))
+#define f_060603D8 ((s32 (*)())FN(0x060603D8))
+#define f_0606048C ((s32 (*)())FN(0x0606048C))
 void f_0605E0A0(void);
 void f_0605E1A4(void);
 void f_0605E2A8(void);
@@ -708,10 +708,10 @@ LAB_0605ee70:
 ORIG(0x0605EFE4) undefined4 f_0605EFE4(void)
 {
   f_0605EC90();
-  s1st_task_add(0x605fa10,0x100);
+  s1st_task_add(FN(0x0605FA10),0x100);
   f_0605ED94();
   f_0605EDE0();
-  s1st_task_add(0x605ef8c,0x100);
+  s1st_task_add(FN(0x0605EF8C),0x100);
   return 0;
 }
 

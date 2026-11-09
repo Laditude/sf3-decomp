@@ -20,8 +20,8 @@ ORIG(0x0605EC48) undefined4 f_0605EC48(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EC9C ((s32 (*)())0x0605EC9C)
-#define f_0605EF1C ((s32 (*)())0x0605EF1C)
+#define f_0605EC9C ((s32 (*)())FN(0x0605EC9C))
+#define f_0605EF1C ((s32 (*)())FN(0x0605EF1C))
 void f_0605E21C(int param_1,int param_2,int param_3,int param_4);
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) void f_0605E404(s16 param_1,int param_2,int param_3,int param_4);
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) void f_0605E5A0(s16 param_1,int param_2,int param_3,int param_4);
@@ -370,7 +370,7 @@ LAB_0605ea1a:
   x012_cost_fill(0x78);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  s1st_task_remove(0x605ed04);
+  s1st_task_remove(FN(0x0605ED04));
   x002_cutscene_end();
   x002_force_heal(-1);
   return 0;

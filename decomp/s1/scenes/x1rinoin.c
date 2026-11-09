@@ -8,22 +8,22 @@
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_0605F620 ((s32 (*)())0x0605F620)
-#define f_0605F64C ((s32 (*)())0x0605F64C)
-#define f_0605FF60 ((s32 (*)())0x0605FF60)
-#define f_0606029C ((s32 (*)())0x0606029C)
-#define f_060602E4 ((s32 (*)())0x060602E4)
-#define f_0606033C ((s32 (*)())0x0606033C)
-#define f_06060404 ((s32 (*)())0x06060404)
-#define f_06060A68 ((s32 (*)())0x06060A68)
-#define f_06060EAC ((s32 (*)())0x06060EAC)
-#define f_06060FD0 ((s32 (*)())0x06060FD0)
-#define f_06061020 ((s32 (*)())0x06061020)
-#define f_060612E8 ((s32 (*)())0x060612E8)
-#define f_0606144C ((s32 (*)())0x0606144C)
-#define f_0606153C ((s32 (*)())0x0606153C)
-#define f_06061A18 ((s32 (*)())0x06061A18)
-#define f_0606327C ((s32 (*)())0x0606327C)
+#define f_0605F620 ((s32 (*)())FN(0x0605F620))
+#define f_0605F64C ((s32 (*)())FN(0x0605F64C))
+#define f_0605FF60 ((s32 (*)())FN(0x0605FF60))
+#define f_0606029C ((s32 (*)())FN(0x0606029C))
+#define f_060602E4 ((s32 (*)())FN(0x060602E4))
+#define f_0606033C ((s32 (*)())FN(0x0606033C))
+#define f_06060404 ((s32 (*)())FN(0x06060404))
+#define f_06060A68 ((s32 (*)())FN(0x06060A68))
+#define f_06060EAC ((s32 (*)())FN(0x06060EAC))
+#define f_06060FD0 ((s32 (*)())FN(0x06060FD0))
+#define f_06061020 ((s32 (*)())FN(0x06061020))
+#define f_060612E8 ((s32 (*)())FN(0x060612E8))
+#define f_0606144C ((s32 (*)())FN(0x0606144C))
+#define f_0606153C ((s32 (*)())FN(0x0606153C))
+#define f_06061A18 ((s32 (*)())FN(0x06061A18))
+#define f_0606327C ((s32 (*)())FN(0x0606327C))
 void f_0605E0B4(void);
 int f_0605E118(void);
 int f_0605E144(void);
@@ -111,10 +111,10 @@ ORIG(0x0605E1C8) undefined4 f_0605E1C8(void)
   x002_cutscene_begin();
   iVar1 = x002_flag_test(0x394);
   if (iVar1 == 0) {
-    pcVar2 = (code *)0x605e224;
+    pcVar2 = (code *)FN(0x0605E224);
   }
   else {
-    pcVar2 = (code *)0x605e250;
+    pcVar2 = (code *)FN(0x0605E250);
   }
   (*pcVar2)();
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 5) {

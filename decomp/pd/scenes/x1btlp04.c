@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
-#define f_0605F7F0 ((s32 (*)())0x0605F7F0)
+#define f_0605F7F0 ((s32 (*)())FN(0x0605F7F0))
 undefined4 f_0605E854(void);
 undefined4 f_06060B38(short param_1);
 

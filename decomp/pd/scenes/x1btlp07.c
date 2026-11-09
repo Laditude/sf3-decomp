@@ -7,13 +7,13 @@
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x007_unit_obj ((s32 (*)())0x0605450C)
-#define f_0605F97C ((s32 (*)())0x0605F97C)
-#define f_0606035C ((s32 (*)())0x0606035C)
-#define f_0606069C ((s32 (*)())0x0606069C)
-#define f_06060A00 ((s32 (*)())0x06060A00)
-#define f_06061000 ((s32 (*)())0x06061000)
-#define f_06061110 ((s32 (*)())0x06061110)
-#define f_060612A0 ((s32 (*)())0x060612A0)
+#define f_0605F97C ((s32 (*)())FN(0x0605F97C))
+#define f_0606035C ((s32 (*)())FN(0x0606035C))
+#define f_0606069C ((s32 (*)())FN(0x0606069C))
+#define f_06060A00 ((s32 (*)())FN(0x06060A00))
+#define f_06061000 ((s32 (*)())FN(0x06061000))
+#define f_06061110 ((s32 (*)())FN(0x06061110))
+#define f_060612A0 ((s32 (*)())FN(0x060612A0))
 undefined4 f_0605E8E0(void);
 undefined4 f_06060CC4(short param_1);
 int f_06060D50(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,int param_7,int param_8);
@@ -71,13 +71,13 @@ ORIG(0x06060CC4) undefined4 f_06060CC4(short param_1)
   
   iVar3 = (int)param_1;
   if (iVar3 == 0x80) {
-    pcVar1 = (code *)0x6060db0;
+    pcVar1 = (code *)FN(0x06060DB0);
   }
   else {
     if (1 < (iVar3 - 0x81U & 0xffff)) {
       return 0;
     }
-    pcVar1 = (code *)0x6060eb8;
+    pcVar1 = (code *)FN(0x06060EB8);
   }
   uVar2 = (*pcVar1)(iVar3);
   return uVar2;
@@ -92,10 +92,10 @@ ORIG(0x06060D50) int f_06060D50(short param_1,int param_2,int param_3,int param_
   iVar3 = (int)param_1;
   if (((iVar3 - 0x80U & 0xffff) < 2) || (iVar3 == 0x82)) {
     if (param_5 == 1) {
-      pcVar1 = (code *)0x6061110;
+      pcVar1 = (code *)FN(0x06061110);
     }
     else {
-      pcVar1 = (code *)0x6061000;
+      pcVar1 = (code *)FN(0x06061000);
     }
     sVar2 = (*pcVar1)(iVar3,param_7,param_8);
     iVar3 = (int)sVar2;

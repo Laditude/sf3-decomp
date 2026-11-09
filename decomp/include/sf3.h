@@ -17,6 +17,16 @@ typedef signed int s32;
 /* written for ORIG() by tools/decomp/hybrid.py (--pack-keep) where a function stays the original's code: noipa, so
  * that the C calling it assumes nothing about it from its C (which registers it leaves alone: IPA-RA) */
 #define ORIG_KEPT(addr) __attribute__((section(".orig." #addr), noipa, used))
+/* the address of the function the original has at addr, as a number (a script pointer, a task, a callback). Written
+ * for numbers that name a function of the same file (9 Nov 2026, tools/decomp/symbolize.py), so that its code can
+ * move. In a slotted build (tools/decomp/hybrid.py) it is addr itself (the slot, or its jump, is there), so the code
+ * is the same as with the number; in a normally linked one (tools/decomp/relink.py, FN_LINKED) it is a symbol the
+ * linker gives where the function now is (relink.py declares each one: _fn_0x...). */
+#ifdef FN_LINKED
+#define FN(addr) ((s32)_fn_##addr)
+#else
+#define FN(addr) ((s32)(addr))
+#endif
 
 #include "options.h"     /* named build options, all off unless a build profile turns them on */
 

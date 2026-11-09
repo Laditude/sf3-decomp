@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605FF44 ((s32 (*)())0x0605FF44)
-#define f_06060148 ((s32 (*)())0x06060148)
+#define f_0605FF44 ((s32 (*)())FN(0x0605FF44))
+#define f_06060148 ((s32 (*)())FN(0x06060148))
 void f_0605E080(void);
 undefined4 f_0605E1DC(void);
 void f_0605F1B8(int param_1,int param_2);
@@ -89,8 +89,8 @@ ORIG(0x0605F1B8) void f_0605F1B8(int param_1,int param_2)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F298 ((s32 (*)())0x0605F298)
-#define f_0605F328 ((s32 (*)())0x0605F328)
+#define f_0605F298 ((s32 (*)())FN(0x0605F298))
+#define f_0605F328 ((s32 (*)())FN(0x0605F328))
 #undef f_06060148
 void f_06060148(int param_1,int param_2,int param_3);
 
@@ -124,13 +124,13 @@ ORIG(0x06060148) void f_06060148(int param_1,int param_2,int param_3)
     x003_windows_close_all();
     switch(iVar1) {
     case 0:
-      pcVar3 = (code *)0x605f454;
+      pcVar3 = (code *)FN(0x0605F454);
       break;
     case 1:
-      pcVar3 = (code *)0x605f9d0;
+      pcVar3 = (code *)FN(0x0605F9D0);
       break;
     case 2:
-      pcVar3 = (code *)0x605fce4;
+      pcVar3 = (code *)FN(0x0605FCE4);
       break;
     case 3:
       iVar2 = f_0605F328();

@@ -14,7 +14,7 @@
 #define s1st_tex_free ((s32 (*)())0x060139F8)
 #define x008_unit_obj_slot ((s32 (*)())0x0605453C)
 #define f_0605EBEC ((s32 (*)())0x0605EBEC)
-#define f_0605ECD4 ((s32 (*)())0x0605ECD4)
+#define f_0605ECD4 ((s32 (*)())FN(0x0605ECD4))
 #define f_0605EF20 ((s32 (*)())0x0605EF20)
 void f_0605F0A4(void);
 void f_0605F148(void);
@@ -138,8 +138,8 @@ ORIG(0x0605F188) undefined4 f_0605F188(void)
   (*(code *)0x24312a0)(0x1a9,0x6048d00);
   s1st_wait_frames(0x1e);
   (*(volatile u32 *)0x06064D7C) = 0;
-  s1st_task_add(0x605f0a4,0);
-  s1st_task_add(0x605f148,0x100);
+  s1st_task_add(FN(0x0605F0A4),0);
+  s1st_task_add(FN(0x0605F148),0x100);
   s1st_wait_frames(0x3c);
   iVar8 = 2;
   iVar4 = x022_camera_obj();
@@ -157,7 +157,7 @@ ORIG(0x0605F188) undefined4 f_0605F188(void)
   (*(volatile u32 *)0x06064DAC) = 0xffffffff;
   f_0605F928((*(volatile u32 *)0x06061A5C),(*(volatile u32 *)0x06061A60),0x280000);
   (*(volatile s32 *)0x06064D80) = 0;
-  s1st_task_add(0x605fadc,0x100);
+  s1st_task_add(FN(0x0605FADC),0x100);
   (*(volatile u16 *)0x0606343C) = (undefined2)iVar4;
   (*(volatile u32 *)0x06063444) = 0xff740000;
   (*(volatile u32 *)0x06064D88) = s1st_vdp1_slot_find_free();
@@ -302,7 +302,7 @@ ORIG(0x0605F188) undefined4 f_0605F188(void)
   }
   s1st_wait_frames(0x3c);
   s1st_tex_free((*(volatile u32 *)0x06064D88));
-  s1st_task_remove(0x605fadc);
+  s1st_task_remove(FN(0x0605FADC));
   s1st_sound_cmd(0xf2);
   s1st_wait_frames(10);
   s1st_sound_cmd(0xf2);

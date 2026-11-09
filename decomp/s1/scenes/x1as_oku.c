@@ -8,9 +8,9 @@
 #define s1st_A234 ((s32 (*)())0x0600A234)
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define s1st_sound_pump ((s32 (*)())0x0601293C)
-#define f_0605E07C ((s32 (*)())0x0605E07C)
-#define f_0605E0DC ((s32 (*)())0x0605E0DC)
-#define f_0605F730 ((s32 (*)())0x0605F730)
+#define f_0605E07C ((s32 (*)())FN(0x0605E07C))
+#define f_0605E0DC ((s32 (*)())FN(0x0605E0DC))
+#define f_0605F730 ((s32 (*)())FN(0x0605F730))
 undefined4 f_0605E13C(void);
 void f_0605E17C(void);
 

@@ -148,10 +148,10 @@ ORIG(0x0605E364) undefined4 f_0605E364(void)
   x002_cutscene_begin();
   iVar1 = x002_flag_test(0x464);
   if (iVar1 == 0) {
-    pcVar2 = (code *)0x605e3a8;
+    pcVar2 = (code *)FN(0x0605E3A8);
   }
   else {
-    pcVar2 = (code *)0x605e4a8;
+    pcVar2 = (code *)FN(0x0605E4A8);
   }
   (*pcVar2)();
   x002_cutscene_end();

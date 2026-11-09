@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x008_object_clear92 ((s32 (*)())0x06054548)
-#define f_0605F8C4 ((s32 (*)())0x0605F8C4)
+#define f_0605F8C4 ((s32 (*)())FN(0x0605F8C4))
 int f_0605E0B8(void);
 int f_0605E124(void);
 undefined4 f_0605E150(void);

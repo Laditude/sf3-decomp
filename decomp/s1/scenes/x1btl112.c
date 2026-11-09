@@ -13,9 +13,9 @@
 #define FUN_06070408 ((s32 (*)())0x06070408)
 #define FUN_06070414 ((s32 (*)())0x06070414)
 #define FUN_06070450 ((s32 (*)())0x06070450)
-#define f_06060CB8 ((s32 (*)())0x06060CB8)
-#define f_06060E28 ((s32 (*)())0x06060E28)
-#define f_060612CC ((s32 (*)())0x060612CC)
+#define f_06060CB8 ((s32 (*)())FN(0x06060CB8))
+#define f_06060E28 ((s32 (*)())FN(0x06060E28))
+#define f_060612CC ((s32 (*)())FN(0x060612CC))
 undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E8DC(int param_1);
 undefined4 f_0605F06C(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -407,7 +407,7 @@ ORIG(0x0605F92C) undefined4 f_0605F92C(short param_1,int param_2,int param_3,und
 #include "ghidra.h"
 #define s1st_fade_142A8 ((s32 (*)())0x060142A8)
 #define x012_block_hostiles ((s32 (*)())0x06070378)
-#define f_0605F718 ((s32 (*)())0x0605F718)
+#define f_0605F718 ((s32 (*)())FN(0x0605F718))
 undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int param_3);
 
 ORIG(0x0605E964) undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int param_3)
@@ -742,11 +742,11 @@ ORIG(0x0605E964) undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x006_light_tint ((s32 (*)())0x06043E2C)
-#define f_0605F6A8 ((s32 (*)())0x0605F6A8)
-#define f_06060B20 ((s32 (*)())0x06060B20)
-#define f_06060C50 ((s32 (*)())0x06060C50)
-#define f_06061070 ((s32 (*)())0x06061070)
-#define f_060613C0 ((s32 (*)())0x060613C0)
+#define f_0605F6A8 ((s32 (*)())FN(0x0605F6A8))
+#define f_06060B20 ((s32 (*)())FN(0x06060B20))
+#define f_06060C50 ((s32 (*)())FN(0x06060C50))
+#define f_06061070 ((s32 (*)())FN(0x06061070))
+#define f_060613C0 ((s32 (*)())FN(0x060613C0))
 int f_0605F128(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
 
 ORIG(0x0605F128) int f_0605F128(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
@@ -784,7 +784,7 @@ ORIG(0x0605F128) int f_0605F128(int param_1,undefined4 param_2,undefined4 param_
         i = i + 1;
       } while (i < 0x80);
       i = 0;
-      s1st_task_add(0x605f5e0, 0x100);
+      s1st_task_add(FN(0x0605F5E0), 0x100);
       *((u8 *)x022_camera_obj() + 0x5d) = 0;
       x022_camera_move(0x1400000, 0xffa00000, 0x2200000, 1);
       x022_camera_yaw_to(0, 0x20);
@@ -864,7 +864,7 @@ ORIG(0x0605F128) int f_0605F128(int param_1,undefined4 param_2,undefined4 param_
       }
       ((s32 (*)())f_06060C50)(99, 0xfc180000, 0xfc180000);
       ((s32 (*)())f_06060C50)(0x62, 0xfc180000, 0xfc180000);
-      s1st_task_remove(0x605f5e0);
+      s1st_task_remove(FN(0x0605F5E0));
       x002_cutscene_end();
       return n;
     }

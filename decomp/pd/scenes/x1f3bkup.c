@@ -9,7 +9,7 @@
 #define x022_face_prefetch ((s32 (*)())0x060704A4)
 #define x022_portraits_close_all ((s32 (*)())0x060704E0)
 #define x022_portraits_reset ((s32 (*)())0x0607048C)
-#define f_0605E3FC ((s32 (*)())0x0605E3FC)
+#define f_0605E3FC ((s32 (*)())FN(0x0605E3FC))
 #define f_0605E47C ((s32 (*)())0x0605E47C)
 #define f_060617C0 ((s32 (*)())0x060617C0)
 void f_0605E53C(void);

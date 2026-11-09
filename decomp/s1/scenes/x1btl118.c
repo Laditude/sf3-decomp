@@ -17,13 +17,13 @@
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define FUN_06070468 ((s32 (*)())0x06070468)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605E86C ((s32 (*)())0x0605E86C)
-#define f_0605EA98 ((s32 (*)())0x0605EA98)
-#define f_0605F1C8 ((s32 (*)())0x0605F1C8)
-#define f_0605FF78 ((s32 (*)())0x0605FF78)
-#define f_0605FFF8 ((s32 (*)())0x0605FFF8)
-#define f_060603A0 ((s32 (*)())0x060603A0)
-#define f_06060C48 ((s32 (*)())0x06060C48)
+#define f_0605E86C ((s32 (*)())FN(0x0605E86C))
+#define f_0605EA98 ((s32 (*)())FN(0x0605EA98))
+#define f_0605F1C8 ((s32 (*)())FN(0x0605F1C8))
+#define f_0605FF78 ((s32 (*)())FN(0x0605FF78))
+#define f_0605FFF8 ((s32 (*)())FN(0x0605FFF8))
+#define f_060603A0 ((s32 (*)())FN(0x060603A0))
+#define f_06060C48 ((s32 (*)())FN(0x06060C48))
 undefined4 f_0605E4B0(void);
 undefined4 f_0605E5D0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E624(void);
@@ -215,7 +215,7 @@ ORIG(0x0605EC80) int f_0605EC80(void)
       } while (iVar14 < 0x20);
       if (iVar3 != 0) {
         (*(volatile u32 *)0x06063BF8) = 0x10000;
-        s1st_task_add(0x605f0ec,0x100);
+        s1st_task_add(FN(0x0605F0EC),0x100);
         s1st_sound_cmd(0x21f);
         iVar12 = 0x40;
         x005_camera_shake(0x10000,0x40);
@@ -338,7 +338,7 @@ ORIG(0x0605EC80) int f_0605EC80(void)
           FUN_06070480(0x80);
           x012_cost_fill(0x20,dVar7,iVar14,iVar11,(*(int *)((u8 *)pipe_frame + 0x0)),iVar3);
         }
-        s1st_task_remove(0x605f0ec);
+        s1st_task_remove(FN(0x0605F0EC));
         x002_flag_set(0x494);
       }
       x002_cutscene_end();
@@ -467,9 +467,9 @@ ORIG(0x0605F400) void f_0605F400(void)
 ORIG(0x0605F4F8) undefined4 f_0605F4F8(void)
 {
   f_0605F400();
-  s1st_task_add(0x6060068,0x100);
-  s1st_task_add(0x606046c,10);
-  s1st_task_add(0x605f4d4,10);
+  s1st_task_add(FN(0x06060068),0x100);
+  s1st_task_add(FN(0x0606046C),10);
+  s1st_task_add(FN(0x0605F4D4),10);
   f_06060A90();
   return 0;
 }
@@ -546,7 +546,7 @@ ORIG(0x06060A90) void f_06060A90(void)
   
   iVar2 = 0;
   f_060607E4();
-  s1st_dsp_job_new(0x11,0x6062dfc,0x6060898,1);
+  s1st_dsp_job_new(0x11,0x6062dfc,FN(0x06060898),1);
   iVar3 = 0;
   do {
     s1st_dsp_job_chain(0x22,iVar3 + 0x6062e24,0);
@@ -679,7 +679,7 @@ ORIG(0x0605EA98) void f_0605EA98(int param_1,int param_2,int param_3,int param_4
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
-#define f_0606040C ((s32 (*)())0x0606040C)
+#define f_0606040C ((s32 (*)())FN(0x0606040C))
 #undef f_0605E86C
 void f_0605E86C(void);
 void f_0605F38C(void);

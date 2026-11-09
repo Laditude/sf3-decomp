@@ -6,9 +6,9 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F488 ((s32 (*)())0x0605F488)
-#define f_0605F500 ((s32 (*)())0x0605F500)
-#define f_0605F5B8 ((s32 (*)())0x0605F5B8)
+#define f_0605F488 ((s32 (*)())FN(0x0605F488))
+#define f_0605F500 ((s32 (*)())FN(0x0605F500))
+#define f_0605F5B8 ((s32 (*)())FN(0x0605F5B8))
 void f_0605E09C(void);
 int f_0605E114(void);
 void f_0605E168(void);

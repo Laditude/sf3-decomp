@@ -6,13 +6,13 @@
 #include "ghidra.h"
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
-#define f_0605E844 ((s32 (*)())0x0605E844)
-#define f_0605E8EC ((s32 (*)())0x0605E8EC)
-#define f_0605EA10 ((s32 (*)())0x0605EA10)
-#define f_0605FC64 ((s32 (*)())0x0605FC64)
-#define f_06060024 ((s32 (*)())0x06060024)
-#define f_06060220 ((s32 (*)())0x06060220)
-#define f_0606030C ((s32 (*)())0x0606030C)
+#define f_0605E844 ((s32 (*)())FN(0x0605E844))
+#define f_0605E8EC ((s32 (*)())FN(0x0605E8EC))
+#define f_0605EA10 ((s32 (*)())FN(0x0605EA10))
+#define f_0605FC64 ((s32 (*)())FN(0x0605FC64))
+#define f_06060024 ((s32 (*)())FN(0x06060024))
+#define f_06060220 ((s32 (*)())FN(0x06060220))
+#define f_0606030C ((s32 (*)())FN(0x0606030C))
 undefined4 f_0605E27C(int param_1,int param_2,int param_3,int param_4);
 undefined4 f_0605E6C4(void);
 undefined4 f_0605E6F0(void);

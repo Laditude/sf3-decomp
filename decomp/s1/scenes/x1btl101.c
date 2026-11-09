@@ -13,8 +13,8 @@
 #define FUN_06070414 ((s32 (*)())0x06070414)
 #define FUN_06070450 ((s32 (*)())0x06070450)
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605FB98 ((s32 (*)())0x0605FB98)
-#define f_0605FC10 ((s32 (*)())0x0605FC10)
+#define f_0605FB98 ((s32 (*)())FN(0x0605FB98))
+#define f_0605FC10 ((s32 (*)())FN(0x0605FC10))
 void f_0605E258(int param_1,int param_2,int param_3,int param_4);
 undefined4 f_0605E2E0(void);
 undefined4 f_0605E9B4(undefined4 param_1,undefined4 param_2,int param_3,int param_4);

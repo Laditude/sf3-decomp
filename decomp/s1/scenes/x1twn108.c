@@ -7,7 +7,7 @@
 #define s1st_sound_pump ((s32 (*)())0x0601293C)
 #define x008_field_levelup ((s32 (*)())0x060545E4)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06060074 ((s32 (*)())0x06060074)
+#define f_06060074 ((s32 (*)())FN(0x06060074))
 undefined4 f_0605E2E8(void);
 void f_0605E390(void);
 void f_0605F2AC(void);
@@ -23,12 +23,12 @@ ORIG(0x0605E2E8) undefined4 f_0605E2E8(void)
   if (iVar1 == 0) {
     iVar1 = x002_flag_test(0x455);
     if (iVar1 != 0) goto LAB_0605e322;
-    pcVar2 = (code *)0x605e390;
+    pcVar2 = (code *)FN(0x0605E390);
   }
   else {
     iVar1 = x002_flag_test(0x456);
     if (iVar1 != 0) goto LAB_0605e322;
-    pcVar2 = (code *)0x605f2ac;
+    pcVar2 = (code *)FN(0x0605F2AC);
   }
   (*pcVar2)();
 LAB_0605e322:

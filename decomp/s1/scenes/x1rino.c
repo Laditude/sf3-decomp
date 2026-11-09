@@ -7,8 +7,8 @@
 #define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
 #define s1st_dsp_job_new ((s32 (*)())0x06015174)
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
-#define f_0606034C ((s32 (*)())0x0606034C)
-#define f_060603C4 ((s32 (*)())0x060603C4)
+#define f_0606034C ((s32 (*)())FN(0x0606034C))
+#define f_060603C4 ((s32 (*)())FN(0x060603C4))
 int f_0605E0CC(void);
 void f_0605E104(void);
 void f_0605E1AC(void);
@@ -500,7 +500,7 @@ ORIG(0x0605F488) undefined4 f_0605F488(void)
   
   iVar1 = x002_flag_test(0x394);
   if (iVar1 == 0) {
-    s1st_task_add(0x605f580,0x100);
+    s1st_task_add(FN(0x0605F580),0x100);
   }
   else {
     x002_cutscene_begin();
@@ -510,7 +510,7 @@ ORIG(0x0605F488) undefined4 f_0605F488(void)
   }
   iVar1 = x002_flag_test(0x51a);
   if (iVar1 == 0) {
-    s1st_task_add(0x605f520,0x100);
+    s1st_task_add(FN(0x0605F520),0x100);
   }
   else {
     x022_actor_set_pos(0x10,0x10000000,0x10000000);
@@ -528,7 +528,7 @@ ORIG(0x0605F520) int f_0605F520(void)
     if ((*(int *)(iVar1 + 0xc) + 0xfdffffffU < 0x1fffff) &&
        (*(int *)(iVar1 + 0x14) + 0xfadfffffU < 0x1fffff)) {
       *(*(u32 *volatile *)0x0602A06C) = 100;
-      iVar1 = s1st_task_remove(0x605f520);
+      iVar1 = s1st_task_remove(FN(0x0605F520));
     }
   }
   return iVar1;
@@ -658,7 +658,7 @@ ORIG(0x06060AD4) void f_06060AD4(void)
   a1 = 0x6061ec8;
   iVar4 = 0;
   do {
-    s1st_dsp_job_new(0x11,iVar4 + 0x6061e78,0x60607c0,1);
+    s1st_dsp_job_new(0x11,iVar4 + 0x6061e78,FN(0x060607C0),1);
     iVar2 = s1st_tex_addr((u16)((int)*(undefined2 *)(iVar3 * 2 + 0x60651ec)));
     *(int *)(a1 + 0x30) = iVar2;
     s1st_dsp_job_chain(0x22,a1,0);
@@ -666,7 +666,7 @@ ORIG(0x06060AD4) void f_06060AD4(void)
     iVar3 = iVar3 + 1;
     iVar4 = iVar4 + 0x28;
   } while (1 >= iVar3);
-  s1st_dsp_job_new(0x33,0x60650cc,0x6060914,((s32)(1 < iVar3)));
+  s1st_dsp_job_new(0x33,0x60650cc,FN(0x06060914),((s32)(1 < iVar3)));
   (*(volatile u32 *)0x060650E0) = 0;
   iVar3 = 1;
   iVar4 = 0x18;

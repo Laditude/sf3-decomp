@@ -7,7 +7,7 @@
 #define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
 #define s1st_dsp_job_new ((s32 (*)())0x06015174)
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
-#define f_0605F1DC ((s32 (*)())0x0605F1DC)
+#define f_0605F1DC ((s32 (*)())FN(0x0605F1DC))
 void f_0605F670(void);
 
 ORIG(0x0605F670) void f_0605F670(void)
@@ -22,7 +22,7 @@ ORIG(0x0605F670) void f_0605F670(void)
   a1 = 0x605f994;
   iVar3 = 0;
   do {
-    s1st_dsp_job_new(0x11,iVar3 + 0x605f91c,0x605f2dc,1);
+    s1st_dsp_job_new(0x11,iVar3 + 0x605f91c,FN(0x0605F2DC),1);
     iVar1 = s1st_tex_addr((u16)((int)*(undefined2 *)(iVar2 * 2 + 0x605fb10)));
     *(int *)(a1 + 0x30) = iVar1;
     s1st_dsp_job_new(0x22,a1,0,1);
@@ -43,7 +43,7 @@ ORIG(0x0605F670) void f_0605F670(void)
   (*(volatile u32 *)0x060605B4) = 0;
   (*(volatile u32 *)0x060605B8) = 0;
   (*(volatile u32 *)0x060605BC) = 0;
-  s1st_dsp_job_new(0x33,0x6060590,0x605f5b0,1);
+  s1st_dsp_job_new(0x33,0x6060590,FN(0x0605F5B0),1);
   iVar2 = 0;
   iVar3 = 0;
   do {
@@ -52,7 +52,7 @@ ORIG(0x0605F670) void f_0605F670(void)
     iVar3 = iVar3 + 0x18;
   } while (iVar2 < 2);
   f_0605F1DC();
-  s1st_dsp_job_new(0x11,0x605fa48,0x605f42c,1);
+  s1st_dsp_job_new(0x11,0x605fa48,FN(0x0605F42C),1);
   (*(volatile u32 *)0x0605FAC8) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x0605FB14)));
   s1st_dsp_job_chain(0x22,0x605fa98,0);
   (*(volatile u32 *)0x060615F4) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x0605FB14)));

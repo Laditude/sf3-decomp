@@ -10,15 +10,15 @@
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
-#define f_0605EBEC ((s32 (*)())0x0605EBEC)
-#define f_0605EE28 ((s32 (*)())0x0605EE28)
-#define f_0605F0B0 ((s32 (*)())0x0605F0B0)
-#define f_0605F758 ((s32 (*)())0x0605F758)
-#define f_06060320 ((s32 (*)())0x06060320)
-#define f_060603A0 ((s32 (*)())0x060603A0)
-#define f_060609A0 ((s32 (*)())0x060609A0)
-#define f_06060A08 ((s32 (*)())0x06060A08)
-#define f_06061388 ((s32 (*)())0x06061388)
+#define f_0605EBEC ((s32 (*)())FN(0x0605EBEC))
+#define f_0605EE28 ((s32 (*)())FN(0x0605EE28))
+#define f_0605F0B0 ((s32 (*)())FN(0x0605F0B0))
+#define f_0605F758 ((s32 (*)())FN(0x0605F758))
+#define f_06060320 ((s32 (*)())FN(0x06060320))
+#define f_060603A0 ((s32 (*)())FN(0x060603A0))
+#define f_060609A0 ((s32 (*)())FN(0x060609A0))
+#define f_06060A08 ((s32 (*)())FN(0x06060A08))
+#define f_06061388 ((s32 (*)())FN(0x06061388))
 undefined4 f_0605E258(int param_1);
 undefined4 f_0605E2A0(void);
 void f_0605E378(int param_1);
@@ -630,12 +630,12 @@ ORIG(0x06060B1C) dword f_06060B1C(int param_1)
   dword dVar2;
   
   if (param_1 < 0x4000) {
-    pcVar1 = (code *)0x6060ab4;
+    pcVar1 = (code *)FN(0x06060AB4);
     param_1 = (int)(short)param_1;
   }
   else {
     param_1 = param_1 + -0x4000;
-    pcVar1 = (code *)0x6060af8;
+    pcVar1 = (code *)FN(0x06060AF8);
   }
   dVar2 = (*pcVar1)(param_1);
   if (dVar2 == 0) {
@@ -746,9 +746,9 @@ ORIG(0x06061290) int f_06061290(short param_1,short param_2,short param_3,short 
 #include "ghidra.h"
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define FUN_06070414 ((s32 (*)())0x06070414)
-#define f_0605E774 ((s32 (*)())0x0605E774)
-#define f_06060B50 ((s32 (*)())0x06060B50)
-#define f_06060C10 ((s32 (*)())0x06060C10)
+#define f_0605E774 ((s32 (*)())FN(0x0605E774))
+#define f_06060B50 ((s32 (*)())FN(0x06060B50))
+#define f_06060C10 ((s32 (*)())FN(0x06060C10))
 undefined4 f_0605E53C(undefined4 param_1,undefined4 param_2,int param_3);
 void f_0605E878(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 void f_0605ECAC(short param_1,int param_2,int param_3,int param_4);
@@ -871,10 +871,10 @@ ORIG(0x0605ECAC) void f_0605ECAC(short param_1,int param_2,int param_3,int param
 #define x006_request_refresh ((s32 (*)())0x06043D48)
 #define FUN_0607042c ((s32 (*)())0x0607042C)
 #define f_0605E8B0 ((s32 (*)())0x0605E8B0)
-#define f_060603C4 ((s32 (*)())0x060603C4)
+#define f_060603C4 ((s32 (*)())FN(0x060603C4))
 #define f_0606049C ((s32 (*)())0x0606049C)
-#define f_06060B90 ((s32 (*)())0x06060B90)
-#define f_060619D0 ((s32 (*)())0x060619D0)
+#define f_06060B90 ((s32 (*)())FN(0x06060B90))
+#define f_060619D0 ((s32 (*)())FN(0x060619D0))
 #undef f_0605E774
 #undef f_0605EBEC
 #undef f_0605EE28
@@ -1442,7 +1442,7 @@ ORIG(0x06060220) undefined4 f_06060220(void)
   int a0;
   
   f_060600D4();
-  s1st_task_add(0x6060a70,0x100);
+  s1st_task_add(FN(0x06060A70),0x100);
   (*(volatile u32 *)0x060668EC) = x005_obj_alloc();
   if ((*(volatile u32 *)0x060668EC) != 0) {
     *(undefined1 *)((*(volatile u32 *)0x060668EC) + 0x5c) = 2;
@@ -1453,7 +1453,7 @@ ORIG(0x06060220) undefined4 f_06060220(void)
     x005_obj_set_script(a0,0x6064cb0);
   }
   if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x01') {
-    s1st_task_add(0x60601cc,10);
+    s1st_task_add(FN(0x060601CC),10);
   }
   else if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x04') {
     x002_flag_clear(0x2a1);

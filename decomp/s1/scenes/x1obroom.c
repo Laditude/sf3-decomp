@@ -5,11 +5,11 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
-#define f_0605E46C ((s32 (*)())0x0605E46C)
-#define f_0605F208 ((s32 (*)())0x0605F208)
-#define f_0605F280 ((s32 (*)())0x0605F280)
-#define f_0605F338 ((s32 (*)())0x0605F338)
-#define f_0605F9C0 ((s32 (*)())0x0605F9C0)
+#define f_0605E46C ((s32 (*)())FN(0x0605E46C))
+#define f_0605F208 ((s32 (*)())FN(0x0605F208))
+#define f_0605F280 ((s32 (*)())FN(0x0605F280))
+#define f_0605F338 ((s32 (*)())FN(0x0605F338))
+#define f_0605F9C0 ((s32 (*)())FN(0x0605F9C0))
 int f_0605E0F0(void);
 int f_0605E174(void);
 int f_0605E1A0(void);
@@ -239,8 +239,8 @@ ORIG(0x0605E644) undefined4 f_0605E644(void)
 {
   f_0605E46C();
   f_0605E4D8();
-  s1st_task_add(0x605f068,0x100);
-  s1st_task_add(0x605e5ec,0x100);
+  s1st_task_add(FN(0x0605F068),0x100);
+  s1st_task_add(FN(0x0605E5EC),0x100);
   return 0;
 }
 

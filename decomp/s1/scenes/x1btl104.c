@@ -9,8 +9,8 @@
 #define s1st_hook_reset ((s32 (*)())0x06010708)
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
-#define f_0605FC90 ((s32 (*)())0x0605FC90)
-#define f_0605FF04 ((s32 (*)())0x0605FF04)
+#define f_0605FC90 ((s32 (*)())FN(0x0605FC90))
+#define f_0605FF04 ((s32 (*)())FN(0x0605FF04))
 undefined4 f_0605E4B0(void);
 bool f_0605E878(void);
 

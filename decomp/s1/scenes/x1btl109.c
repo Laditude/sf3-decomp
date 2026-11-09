@@ -11,11 +11,11 @@
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
-#define f_06061050 ((s32 (*)())0x06061050)
-#define f_060610E8 ((s32 (*)())0x060610E8)
-#define f_06061160 ((s32 (*)())0x06061160)
-#define f_06061218 ((s32 (*)())0x06061218)
-#define f_060616C4 ((s32 (*)())0x060616C4)
+#define f_06061050 ((s32 (*)())FN(0x06061050))
+#define f_060610E8 ((s32 (*)())FN(0x060610E8))
+#define f_06061160 ((s32 (*)())FN(0x06061160))
+#define f_06061218 ((s32 (*)())FN(0x06061218))
+#define f_060616C4 ((s32 (*)())FN(0x060616C4))
 undefined4 f_0605E4D0(int param_1);
 undefined4 f_0605E4F8(void);
 undefined4 f_0605EE08(void);
@@ -549,7 +549,7 @@ ORIG(0x0605F564) void f_0605F564(undefined4 param_1,undefined4 param_2,int param
   *(undefined4 *)((*(volatile u32 *)0x06063E50) + 0x28) = 0;
   *(undefined4 *)(iVar1 + 0x2c) = 0;
   *(undefined4 *)(iVar1 + 0x30) = 0;
-  s1st_task_add(0x605ee54,0x100);
+  s1st_task_add(FN(0x0605EE54),0x100);
   x002_flag_set(0x2a0);
   x012_cost_fill(1,iVar4,a2,a3);
   dVar2 = 0x10000000;
@@ -565,7 +565,7 @@ ORIG(0x0605F564) void f_0605F564(undefined4 param_1,undefined4 param_2,int param
   x012_cost_fill(0x3c,iVar1,dVar3,a3);
   x012_ai_strategy_magic(0x88,1,dVar3,a3);
   x012_occ_clear();
-  s1st_task_remove(0x605ee54);
+  s1st_task_remove(FN(0x0605EE54));
   iVar1 = -0x4000;
   x012_unit_slot_param(0x88, -0x4000);
   x012_cost_fill(10,iVar1,dVar3,a3);

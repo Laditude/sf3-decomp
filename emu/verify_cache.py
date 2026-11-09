@@ -57,6 +57,14 @@ def sha(p):
     return h.hexdigest()
 
 
+def src_sha(p):
+    """a generated scene source's hash with FN(0xADDR) read as 0xADDR (sf3.h; 9 Nov 2026): in a slotted build the
+    two are the same address, and a change in the code they compile to shows in the hybrid's own hash"""
+    if not p or not os.path.exists(p): return '-'
+    t = re.sub(r'\bFN\((0x[0-9A-Fa-f]{8})\)', r'\1', open(p, encoding='utf-8').read())
+    return hashlib.sha1(t.encode('utf-8')).hexdigest()
+
+
 def stamp(p):
     """size and modification time: for the big files (states, image tracks, the core)"""
     try:
@@ -181,7 +189,7 @@ def main():
         parts = [common, sha(os.path.join(build, f)), sha(os.path.join(build, f + '.ovl')),
                  sha(os.path.join(s['originals'], f))]
         parts += [stamp(os.path.join(s['states'], n)) for n in file_states(f, rows, names, disc)]
-        if a.kind == 'test': parts.append(sha(os.path.join(build, 'src', f[:-4] + '.c')))
+        if a.kind == 'test': parts.append(src_sha(os.path.join(build, 'src', f[:-4] + '.c')))
         return hashlib.sha1('\n'.join(parts).encode()).hexdigest()
 
     visit = a.kind == 'lockstep' and '--visit' in tool  # scene_lockstep --visit logs to lockstep_visit/: a cache

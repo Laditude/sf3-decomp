@@ -6,11 +6,11 @@
 #include "ghidra.h"
 #define s1st_fade_white ((s32 (*)())0x06014284)
 #define x022_obj_set_script ((s32 (*)())0x06070414)
-#define f_0605E090 ((s32 (*)())0x0605E090)
-#define f_0605E0F0 ((s32 (*)())0x0605E0F0)
-#define f_06061914 ((s32 (*)())0x06061914)
-#define f_060619AC ((s32 (*)())0x060619AC)
-#define f_06061A24 ((s32 (*)())0x06061A24)
+#define f_0605E090 ((s32 (*)())FN(0x0605E090))
+#define f_0605E0F0 ((s32 (*)())FN(0x0605E0F0))
+#define f_06061914 ((s32 (*)())FN(0x06061914))
+#define f_060619AC ((s32 (*)())FN(0x060619AC))
+#define f_06061A24 ((s32 (*)())FN(0x06061A24))
 void f_0605E1AC(void);
 undefined4 f_0605E1F8(void);
 void f_0605E290(void);

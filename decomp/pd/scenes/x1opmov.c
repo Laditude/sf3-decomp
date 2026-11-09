@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_decompress ((s32 (*)())0x06012FF8)
 #define s1st_sound_pump ((s32 (*)())0x0601293C)
-#define f_0605E078 ((s32 (*)())0x0605E078)
+#define f_0605E078 ((s32 (*)())FN(0x0605E078))
 undefined4 f_0605E194(void);
 
 ORIG(0x0605E194) undefined4 f_0605E194(void)
@@ -33,7 +33,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     (*(code *)0x24312a0)(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
-    s1st_task_add(0x605e144,0x100);
+    s1st_task_add(FN(0x0605E144),0x100);
     (*(volatile u32 *)0x0605FEC4) = 10;
     do {
       bVar1 = ((*(volatile s16 *)0x060214AC) & 0x800) == 0;

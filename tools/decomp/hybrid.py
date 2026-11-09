@@ -340,6 +340,12 @@ def build(original, base, c_file, out, report=None, ovl_base=None, opts=(), syms
 # original's code changes. One that no place was found for first (the biggest that doesn't fit, pack_slots()'s
 # order) is kept, and the module packed again, until it packs; then compiled again (the callers' code changes
 # with noipa) and packed again until nothing more is kept.
+def fn_refs(text):
+    """FN(0x...) in the C (sf3.h): {the address as written: the address}; in a normally linked build
+    (tools/decomp/relink.py) the symbol is the text pasted (_fn_0x...), so its spelling is kept"""
+    return {a: int(a, 16) for a in re.findall(r'\bFN\(0x([0-9A-Fa-f]{8})\)', text)}
+
+
 def function_text(text, a):
     """the source of the function ORIG(a) defines: from its ORIG() up to the next ORIG() (or the end); '' if none"""
     m = re.search(r'\bORIG\(0x0*%X\)' % a, text, re.I)

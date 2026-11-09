@@ -12,17 +12,17 @@
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define x012_block_hostiles ((s32 (*)())0x06070378)
-#define f_0605E258 ((s32 (*)())0x0605E258)
-#define f_0605E2FC ((s32 (*)())0x0605E2FC)
-#define f_0605E37C ((s32 (*)())0x0605E37C)
-#define f_0605EF34 ((s32 (*)())0x0605EF34)
-#define f_0605EFE8 ((s32 (*)())0x0605EFE8)
-#define f_0605F1D8 ((s32 (*)())0x0605F1D8)
-#define f_0605F338 ((s32 (*)())0x0605F338)
-#define f_060606C8 ((s32 (*)())0x060606C8)
-#define f_06060794 ((s32 (*)())0x06060794)
-#define f_06061FE4 ((s32 (*)())0x06061FE4)
-#define f_060620F4 ((s32 (*)())0x060620F4)
+#define f_0605E258 ((s32 (*)())FN(0x0605E258))
+#define f_0605E2FC ((s32 (*)())FN(0x0605E2FC))
+#define f_0605E37C ((s32 (*)())FN(0x0605E37C))
+#define f_0605EF34 ((s32 (*)())FN(0x0605EF34))
+#define f_0605EFE8 ((s32 (*)())FN(0x0605EFE8))
+#define f_0605F1D8 ((s32 (*)())FN(0x0605F1D8))
+#define f_0605F338 ((s32 (*)())FN(0x0605F338))
+#define f_060606C8 ((s32 (*)())FN(0x060606C8))
+#define f_06060794 ((s32 (*)())FN(0x06060794))
+#define f_06061FE4 ((s32 (*)())FN(0x06061FE4))
+#define f_060620F4 ((s32 (*)())FN(0x060620F4))
 #define f_06065310 ((s32 (*)())0x06065310)
 undefined4 f_0605E7EC(void);
 undefined4 f_0605E900(undefined4 param_1,int param_2);
@@ -179,10 +179,10 @@ ORIG(0x0605ED34) void f_0605ED34(void)
     if (iVar1 == 0) {
       return;
     }
-    pcVar2 = (code *)0x605eecc;
+    pcVar2 = (code *)FN(0x0605EECC);
   }
   else {
-    pcVar2 = (code *)0x605ef00;
+    pcVar2 = (code *)FN(0x0605EF00);
   }
   (*pcVar2)(0x1e,0x23);
   return;
@@ -1042,7 +1042,7 @@ ORIG(0x0605F554) void f_0605F554(undefined4 param_1,undefined4 param_2,int param
 #include "ghidra.h"
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
-#define f_0605E4E8 ((s32 (*)())0x0605E4E8)
+#define f_0605E4E8 ((s32 (*)())FN(0x0605E4E8))
 #undef f_0605F338
 __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tree-dominator-opts,no-rerun-cse-after-loop,no-cse-follow-jumps,no-ira-share-spill-slots,no-caller-saves"))) void f_0605E560(int param_1);
 __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tree-dominator-opts,no-rerun-cse-after-loop,no-cse-follow-jumps,no-ira-share-spill-slots,no-caller-saves"))) void f_0605F338(void);

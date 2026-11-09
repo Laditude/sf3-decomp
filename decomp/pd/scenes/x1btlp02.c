@@ -9,11 +9,11 @@
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605E73C ((s32 (*)())0x0605E73C)
-#define f_0605F66C ((s32 (*)())0x0605F66C)
-#define f_0606004C ((s32 (*)())0x0606004C)
-#define f_0606038C ((s32 (*)())0x0606038C)
-#define f_060606F0 ((s32 (*)())0x060606F0)
+#define f_0605E73C ((s32 (*)())FN(0x0605E73C))
+#define f_0605F66C ((s32 (*)())FN(0x0605F66C))
+#define f_0606004C ((s32 (*)())FN(0x0606004C))
+#define f_0606038C ((s32 (*)())FN(0x0606038C))
+#define f_060606F0 ((s32 (*)())FN(0x060606F0))
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) undefined4 f_0605E28C(void);
 undefined4 f_0605E5C4(void);
 undefined4 f_0605E678(void);

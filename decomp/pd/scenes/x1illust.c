@@ -10,9 +10,9 @@
 #define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
 #define s1st_decompress ((s32 (*)())0x06012FF8)
 #define s1st_load_flush ((s32 (*)())0x06011F7C)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_0605E9E0 ((s32 (*)())0x0605E9E0)
-#define f_06060464 ((s32 (*)())0x06060464)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_0605E9E0 ((s32 (*)())FN(0x0605E9E0))
+#define f_06060464 ((s32 (*)())FN(0x06060464))
 void f_0605E208(void);
 void f_0605E250(void);
 void f_0605E2D0(void);
@@ -44,7 +44,7 @@ ORIG(0x0605E250) void f_0605E250(void)
   }
   (*(volatile s16 *)0x06067100) = (*(volatile s16 *)0x06067100) + 1;
   if ((*(volatile s16 *)0x06067100) == 10) {
-    s1st_task_remove(0x605e250);
+    s1st_task_remove(FN(0x0605E250));
     (*(volatile u16 *)0x06067108) = 1;
   }
   return;
@@ -63,7 +63,7 @@ ORIG(0x0605E2D0) void f_0605E2D0(void)
   }
   (*(volatile s16 *)0x06067100) = (*(volatile s16 *)0x06067100) + -1;
   if ((*(volatile s16 *)0x06067100) == 0) {
-    s1st_task_remove(0x605e2d0);
+    s1st_task_remove(FN(0x0605E2D0));
     (*(volatile u16 *)0x06067108) = 0;
   }
   return;
@@ -79,7 +79,7 @@ ORIG(0x0605E34C) int f_0605E34C(void)
   iVar1 = (int)(*(volatile s16 *)0x060670FC);
   if ((iVar1 == 1) || ((*(volatile s16 *)0x060670F0) == 0)) {
     if ((*(volatile s16 *)0x060670FE) < 1) {
-      iVar1 = s1st_task_remove(0x605e34c);
+      iVar1 = s1st_task_remove(FN(0x0605E34C));
     }
     else {
       (*(volatile s16 *)0x06060BFA) = (*(volatile s16 *)0x06060BFA) + 0x18;
@@ -166,10 +166,10 @@ ORIG(0x0605E3DC) undefined4 f_0605E3DC(void)
   s1st_wait_frames(5);
   s1st_callbacks_reset();
   s1st_wait_frames(1);
-  s1st_task_add(0x605e208,0x100);
+  s1st_task_add(FN(0x0605E208),0x100);
   if ((*(volatile u32 *)0x060670E4) != -1) {
     (*(volatile u32 *)0x06067104) = (*(volatile u32 *)0x06066CE0);
-    s1st_task_add(0x605e34c,0x100);
+    s1st_task_add(FN(0x0605E34C),0x100);
     do {
       f_0605E9E0(0xb6,0xffffffff,0xffffffff);
       (*(volatile u32 *)0x060670E4) = f_06060464((*(volatile u32 *)0x060670F8),1);
@@ -191,7 +191,7 @@ ORIG(0x0605F15C) void f_0605F15C(void)
 {
   if ((*(volatile s8 *)0x060FFC13) == '\0') {
     s1st_dma_copy(0x25e00000,0x210000,0x7fc00);
-    s1st_task_remove(0x605f15c);
+    s1st_task_remove(FN(0x0605F15C));
   }
   return;
 }
@@ -212,7 +212,7 @@ ORIG(0x0605F19C) void f_0605F19C(undefined4 param_1,int param_2)
   }
   s1st_decompress(0x290000,0x210000);
   s1st_DEC0(0x10000);
-  s1st_task_add(0x605f15c,0);
+  s1st_task_add(FN(0x0605F15C),0);
   s1st_wait_frames(2);
   s1st_DEC0(1);
   s1st_09D0C(-7,2);
@@ -275,7 +275,7 @@ ORIG(0x0605F260) void f_0605F260(undefined4 param_1,int param_2)
 #define FUN_0600e708 ((s32 (*)())0x0600E708)
 #define f_0605E08C ((s32 (*)())0x0605E08C)
 #define f_0605E152 ((s32 (*)())0x0605E152)
-#define f_0605F284 ((s32 (*)())0x0605F284)
+#define f_0605F284 ((s32 (*)())FN(0x0605F284))
 #undef f_0605E06C
 #undef f_0605E9E0
 void f_0605E06C(u32 param_1,u32 param_2);
@@ -484,7 +484,7 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
   (*(volatile u32 *)0x06023AF4) = 0x1e;
   (*(volatile u32 *)0x06023AF0) = 1;
   (*(volatile u8 *)0x0606710A) = 1;
-  s1st_task_add(0x605e74c,0x100);
+  s1st_task_add(FN(0x0605E74C),0x100);
   iVar8 = (*(volatile u32 *)0x06060B40);
   if ((*(volatile u32 *)0x06060B40) == -1) {
     iVar8 = 2;
@@ -509,9 +509,9 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
         (*(volatile u16 *)0x06060BE2) = 0xfef3;
         (*(volatile u16 *)0x06060BE4) = 0xfee0;
         (*(volatile u16 *)0x06060BE6) = 0xfef3;
-        s1st_task_remove(0x605e74c);
-        s1st_task_remove(0x605e250);
-        s1st_task_remove(0x605e2d0);
+        s1st_task_remove(FN(0x0605E74C));
+        s1st_task_remove(FN(0x0605E250));
+        s1st_task_remove(FN(0x0605E2D0));
         s1st_wait_frames(1);
         if (bVar1) {
           (*(volatile s8 *)0x06023A1E) = '\x01';
@@ -615,12 +615,12 @@ ORIG(0x0605E9E0) void f_0605E9E0(undefined4 param_1,int param_2,int param_3)
           if ((((*(volatile s16 *)0x060214AE) & 0xa00) != 0) || (uVar2 != 0)) {
             if (((*(volatile s16 *)0x06067108) == 0) && (((*(volatile s16 *)0x06067100) == 0 && (uVar2 == 0)))) {
               s1st_sound_cmd(0x203);
-              a0 = 0x605e250;
+              a0 = FN(0x0605E250);
             }
             else {
               if (((*(volatile s16 *)0x06067108) != 1) || ((*(volatile s16 *)0x06067100) != 10)) goto LAB_0605ed14;
               s1st_sound_cmd(0x203);
-              a0 = 0x605e2d0;
+              a0 = FN(0x0605E2D0);
             }
             s1st_task_add(a0,0x100);
           }

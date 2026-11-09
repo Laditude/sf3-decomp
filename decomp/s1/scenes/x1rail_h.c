@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EC24 ((s32 (*)())0x0605EC24)
-#define f_0605ED6C ((s32 (*)())0x0605ED6C)
+#define f_0605EC24 ((s32 (*)())FN(0x0605EC24))
+#define f_0605ED6C ((s32 (*)())FN(0x0605ED6C))
 void f_0605E08C(void);
 int f_0605E11C(void);
 int f_0605E180(void);
@@ -181,7 +181,7 @@ ORIG(0x0605E374) undefined4 f_0605E374(void)
       f_0605E48C();
       goto LAB_0605e426;
     }
-    pcVar2 = (code *)0x605e5e4;
+    pcVar2 = (code *)FN(0x0605E5E4);
   }
   else {
     f_0605EC24(0x605fdf4);
@@ -193,7 +193,7 @@ ORIG(0x0605E374) undefined4 f_0605E374(void)
     a0 = 0x41d;
     iVar1 = x002_flag_test(0x41d);
     if (iVar1 != 0) goto LAB_0605e426;
-    pcVar2 = (code *)0x605e908;
+    pcVar2 = (code *)FN(0x0605E908);
   }
   (*pcVar2)();
   x002_flag_set(a0);

@@ -13,9 +13,9 @@
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605F384 ((s32 (*)())0x0605F384)
-#define f_0605F404 ((s32 (*)())0x0605F404)
-#define f_0605F7AC ((s32 (*)())0x0605F7AC)
+#define f_0605F384 ((s32 (*)())FN(0x0605F384))
+#define f_0605F404 ((s32 (*)())FN(0x0605F404))
+#define f_0605F7AC ((s32 (*)())FN(0x0605F7AC))
 undefined4 f_0605E258(void);
 undefined4 f_0605E54C(void);
 undefined4 f_0605E740(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -252,7 +252,7 @@ ORIG(0x0605FF94) void f_0605FF94(void)
   a1 = 0x60622cc;
   iVar2 = 0;
   do {
-    s1st_dsp_job_new(0x11,iVar2 + 0x6062254,0x605f918,1);
+    s1st_dsp_job_new(0x11,iVar2 + 0x6062254,FN(0x0605F918),1);
     iVar1 = s1st_tex_addr((u16)((int)*(undefined2 *)(iVar3 * 2 + 0x6062484)));
     *(int *)(a1 + 0x30) = iVar1;
     s1st_dsp_job_new(0x22,a1,0,1);
@@ -319,7 +319,7 @@ ORIG(0x0605FF94) void f_0605FF94(void)
     iVar2 = iVar2 + 1;
     iVar3 = iVar3 + 0x18;
   } while (5 >= iVar2);
-  s1st_dsp_job_new(0x33,0x606471c,0x605fd80,((s32)(5 < iVar2)));
+  s1st_dsp_job_new(0x33,0x606471c,FN(0x0605FD80),((s32)(5 < iVar2)));
   iVar3 = 1;
   iVar2 = 0x18;
   do {
@@ -342,7 +342,7 @@ ORIG(0x0605FF94) void f_0605FF94(void)
     iVar2 = iVar2 + 0x18;
   } while (iVar3 < 0xc);
   f_0605F7AC();
-  s1st_dsp_job_new(0x11,0x6062380,0x605fa4c,1);
+  s1st_dsp_job_new(0x11,0x6062380,FN(0x0605FA4C),1);
   (*(volatile u32 *)0x060623D8) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x0606248C)));
   s1st_dsp_job_chain(0x22,0x60623a8,0);
   (*(volatile u32 *)0x06064E58) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x0606248C)));
@@ -390,7 +390,7 @@ ORIG(0x0605FF94) void f_0605FF94(void)
   (*(volatile u32 *)0x06064EC4) = 2;
   (*(volatile u32 *)0x06064EC8) = 0;
   s1st_dsp_job_chain(0x33,0x6064eb4,0);
-  s1st_dsp_job_new(0x11,0x6062420,0x605fc1c,1);
+  s1st_dsp_job_new(0x11,0x6062420,FN(0x0605FC1C),1);
   (*(volatile u32 *)0x06062478) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x0606248C)));
   s1st_dsp_job_chain(0x22,0x6062448,0);
   (*(volatile u32 *)0x0606574C) = s1st_tex_addr(0x60);

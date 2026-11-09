@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06060E34 ((s32 (*)())0x06060E34)
-#define f_06060EAC ((s32 (*)())0x06060EAC)
-#define f_06060F64 ((s32 (*)())0x06060F64)
+#define f_06060E34 ((s32 (*)())FN(0x06060E34))
+#define f_06060EAC ((s32 (*)())FN(0x06060EAC))
+#define f_06060F64 ((s32 (*)())FN(0x06060F64))
 void f_0605E0D8(void);
 void f_0605E1E0(void);
 void f_0605E2B4(void);

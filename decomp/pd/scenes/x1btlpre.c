@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_05544 ((s32 (*)())0x06005544)
 #define s1st_debug_mark ((s32 (*)())0x060146C4)
-#define f_0605E2CC ((s32 (*)())0x0605E2CC)
+#define f_0605E2CC ((s32 (*)())FN(0x0605E2CC))
 int f_0605E06C(void);
 void f_0605E1B0(undefined2 *param_1,short param_2,short param_3,uint param_4,uint param_5,int param_6, ushort param_7);
 void f_0605E358(void);
@@ -464,7 +464,7 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   s1st_09D0C(-5,1);
   s1st_09D0C(-6,2);
   s1st_A234(0,0);
-  s1st_task_add(0x605e2f0,0x100);
+  s1st_task_add(FN(0x0605E2F0),0x100);
   (*(volatile u32 *)0x06062398) = s1st_vdp1_slot_find_free();
   iVar5 = s1st_vdp1_slot_alloc((*(volatile u32 *)0x06062398),0x140,0xe0,1,0,0x20);
   f_0605E1B0(0x60623b0,0,0,0x140,0xe0,iVar5,0);
@@ -483,14 +483,14 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   a3 = 0x20;
   a2 = -0x3a;
   f_0605E1B0(0x6062430,8,0xffffffc6,0x20,0x10,iVar5,0);
-  s1st_task_add(0x605e27c,0x100);
+  s1st_task_add(FN(0x0605E27C),0x100);
   if ((*(volatile s8 *)0x06023A10) != '\0') {
-    s1st_task_add(0x605e280,0x100);
+    s1st_task_add(FN(0x0605E280),0x100);
   }
   s1st_load_wait();
   x002_cutscene_begin();
   a1 = 0x178;
-  s1st_task_add(0x605e06c,0x178);
+  s1st_task_add(FN(0x0605E06C),0x178);
   x002_flag_clear(0x10f);
   iVar5 = x012_unit_path_to((uint)*(byte *)((*(volatile u32 *)0x0602A054) + 0x100),a1,a2,a3,a4,a5);
   *(undefined1 *)(iVar5 + 0x5c) = 0;

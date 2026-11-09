@@ -6,10 +6,10 @@
 #include "ghidra.h"
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define FUN_06020dfc ((s32 (*)())0x06020DFC)
-#define f_0605F1B4 ((s32 (*)())0x0605F1B4)
-#define f_0605F234 ((s32 (*)())0x0605F234)
-#define f_0605F3AC ((s32 (*)())0x0605F3AC)
-#define f_0605F5DC ((s32 (*)())0x0605F5DC)
+#define f_0605F1B4 ((s32 (*)())FN(0x0605F1B4))
+#define f_0605F234 ((s32 (*)())FN(0x0605F234))
+#define f_0605F3AC ((s32 (*)())FN(0x0605F3AC))
+#define f_0605F5DC ((s32 (*)())FN(0x0605F5DC))
 undefined4 f_0605E090(void);
 void f_0605E3E4(void);
 void f_0605E478(word param_1);
