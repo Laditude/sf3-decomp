@@ -1,0 +1,177 @@
+{
+ "0": {
+  "file": "X1OPMOV.BIN",
+  "room": 30260,
+  "canary": "not loaded"
+ },
+ "1": {
+  "file": "X1DREAM.BIN",
+  "room": 14740,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "2": {
+  "file": "X1DREAM.BIN",
+  "room": 14740,
+  "canary": "not loaded"
+ },
+ "3": {
+  "file": "X1ENDING.BIN",
+  "room": 10276,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "4": {
+  "file": "X1BTLP01.BIN",
+  "room": 13312,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "5": {
+  "file": "X1BTLP02.BIN",
+  "room": 14272,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "6": {
+  "file": "X1BTLP03.BIN",
+  "room": 8288,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "7": {
+  "file": "X1BTLP04.BIN",
+  "room": 15136,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "8": {
+  "file": "X1BTLP05.BIN",
+  "room": 8852,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "9": {
+  "file": "X1BTLP06.BIN",
+  "room": 13872,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "10": {
+  "file": "X1BTLP07.BIN",
+  "room": 12944,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "11": {
+  "file": "X1BTLP08.BIN",
+  "room": 13280,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "12": {
+  "file": "X1BTLP09.BIN",
+  "room": 13952,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "13": {
+  "file": "X1BTLP10.BIN",
+  "room": 13600,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "14": {
+  "file": "X1HNSNOP.BIN",
+  "room": 19428,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "15": {
+  "file": "X1SETTEI.BIN",
+  "room": 27912,
+  "canary": "not loaded"
+ },
+ "16": {
+  "file": "X1PD_MAP.BIN",
+  "room": 11328,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "17": {
+  "file": "X1NIGI01.BIN",
+  "room": 20076,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "18": {
+  "file": "X1NIGI02.BIN",
+  "room": 20444,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "19": {
+  "file": "X1KANSHO.BIN",
+  "room": 24460,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "20": {
+  "file": "X1EPILOG.BIN",
+  "room": 32212,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "21": {
+  "file": "X1PD_MAP.BIN",
+  "room": 11328,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "22": {
+  "file": "X1ILLUST.BIN",
+  "room": 1196,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "23": {
+  "file": "X1BTLPRE.BIN",
+  "room": 20436,
+  "canary": "not loaded"
+ },
+ "24": {
+  "file": "X1F3BKUP.BIN",
+  "room": 15620,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "25": {
+  "file": "X1MOVSEL.BIN",
+  "room": 804,
+  "canary": "written +0x3f8 below the top",
+  "frames": 68
+ },
+ "26": {
+  "file": "X1SEWIN.BIN",
+  "room": 22916,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "27": {
+  "file": "X1OPPREM.BIN",
+  "room": 9476,
+  "canary": "not loaded"
+ },
+ "28": {
+  "file": "X1SAMPLE.BIN",
+  "room": 19428,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "29": {
+  "file": "X1SHOP_T.BIN",
+  "room": 19428,
+  "canary": "kept",
+  "frames": 1200
+ }
+}
