@@ -361,6 +361,20 @@ def kept_source(text, kept):
                   lambda m: ('ORIG_KEPT(' if int(m.group(1), 16) in kept else 'ORIG(') + m.group(1) + ')', text)
 
 
+def local_includes(c_file, text, seen=None):
+    """the text of the files a C file includes with "..." from its own folder, recursively (their ENTRY, KEEP,
+    KEEPR0 and MIDDLE marks count as the file's own)"""
+    seen = set() if seen is None else seen
+    out = ''
+    for name in re.findall(r'^\s*#\s*include\s+"([^"]+)"', text, re.M):
+        p = os.path.normpath(os.path.join(os.path.dirname(c_file), name))
+        if p in seen or not os.path.exists(p): continue
+        seen.add(p)
+        t = open(p, encoding='utf-8').read()
+        out += '\n' + t + local_includes(p, t, seen)
+    return out
+
+
 def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, includes, pack=False, pack_keep=False):
     data = bytearray(open(original, 'rb').read())
     obj = os.path.join(work, 'c.o')
@@ -385,11 +399,12 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
 
     orig = compile_c()
     kept &= {int(n.split('.')[2], 16) for n, _ in orig}       # HYBRID_KEEP: only functions this C defines
-    entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', src, re.M)]
-    middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)]
-    keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', src, re.M)}
+    marks = src + local_includes(c_file, src)    # the marks below in its own "..." includes too (9 Nov 2026: 1ST's
+    entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', marks, re.M)]   # library starts)
+    middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', marks, re.M)]
+    keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', marks, re.M)}
     sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
-    for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', src, re.M)]:   # KEEP(): a slot ends
+    for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', marks, re.M)]:   # KEEP(): a slot ends
         for a in sl:                                                                           # at the kept word
             if a <= k < sl[a]: sl[a] = k
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
