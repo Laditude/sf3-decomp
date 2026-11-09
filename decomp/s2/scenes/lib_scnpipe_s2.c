@@ -95,7 +95,11 @@ LIB(X12BALJI, 0x0605E2C4) void s2_2balji_0605E2C4(gh_dword *param_1)
             uVar2 = psVar9[iVar7 * 4 + 3];
             a0_00 = a0_00 + (gh_uint)uVar2 * -0x10;
             s1st_debug_print_hex(a0_00,0x20,2);
-            (*(gh_code *)0x2431200)((int)psVar9[1],a0_00,(gh_uint)uVar1 << 0xb,(gh_uint)uVar2 * 0x10);
+            /* the original passes two more on the stack: the callback 0x0605E298 (the file's, s2s_2balji_0605E298)
+               and the destination again; Ghidra dropped them and the loader took two stale stack words (S2's
+               temples stopped at their start: lockstep 18 of 61 logic states, 9 Nov 2026) */
+            (*(gh_code *)0x2431200)((int)psVar9[1],a0_00,(gh_uint)uVar1 << 0xb,(gh_uint)uVar2 * 0x10,
+                                    ((u32)&s2s_2balji_0605E298),a0_00);
           }
         }
       }
@@ -1466,6 +1470,7 @@ LAB_0605fcd4:
 
 /* X1AT_BTL 0x0605FEF0: LIB, 5 files */
 LIBSYM(X1AT_BTL, 0x060601F4) extern u8 s2s_at_btl_060601F4[];
+LIBSYM(X1AT_BTL, 0x0606025C) extern s32 s2s_at_btl_0606025C();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIBSYM(X1AT_BTL, 0x06064130) extern u8 s2s_at_btl_06064130[];
 LIBSYM(X1AT_BTL, 0x06064180) extern u8 s2s_at_btl_06064180[];
 LIBSYM(X1AT_BTL, 0x060641B0) extern u8 s2s_at_btl_060641B0[];
@@ -3353,6 +3358,7 @@ LIB(X1BTL212, 0x0605ED48) void s2_btl212_0605ED48(void)
 LIBSYM(X1BTL212, 0x0605F798) extern u8 s2s_btl212_0605F798[];
 LIBSYM(X1BTL212, 0x0605F818) extern u8 s2s_btl212_0605F818[];
 LIBSYM(X1BTL212, 0x0605FB00) extern u8 s2s_btl212_0605FB00[];
+LIBSYM(X1BTL212, 0x0605FB3C) extern s32 s2s_btl212_0605FB3C();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIBSYM(X1BTL212, 0x06061BB4) extern u8 s2s_btl212_06061BB4[];
 LIBSYM(X1BTL212, 0x06061C90) extern u8 s2s_btl212_06061C90[];
 LIBSYM(X1BTL212, 0x06061CC0) extern u8 s2s_btl212_06061CC0[];
@@ -13299,12 +13305,12 @@ LIB(X1BTL212, 0x0605E93C) void s2_btl212_0605E93C(void)
   ids[3] = 0xca;
   ids[4] = -1;
   for (i = 0; i < 4; i++) {
-    p = (u8 *)((s32 (*)())((u32)&s2s_btl212_0605FB00 + 0x3C))(ids[i]);
+    p = (u8 *)s2s_btl212_0605FB3C(ids[i]);
     c = ((s32 (*)())0x060057E0)((s16)(*(volatile s16 *)((u32)((u32)&s2s_btl212_0606197C)) + ang));
     p = p + 10;
     *(volatile u32 *)((u8 *)pipe_frame + 0xC) = (u32)p;
     *(s16 *)p = s1st___sdivsi3(c, div);
-    p = (u8 *)((s32 (*)())((u32)&s2s_btl212_0605FB00 + 0x3C))(ids[i]);
+    p = (u8 *)s2s_btl212_0605FB3C(ids[i]);
     c = ((s32 (*)())0x060057E0)(*(volatile s16 *)((u32)((u32)&s2s_btl212_0606197C)));
     if (c < 0) {
       c = c + 0xff;
@@ -13334,12 +13340,12 @@ LIB(X1BTL212, 0x0605EA10) void s2_btl212_0605EA10(void)
   ids[3] = 0x1e5;
   ids[4] = -1;
   for (i = 0; i < 4; i++) {
-    p = (u8 *)((s32 (*)())((u32)&s2s_btl212_0605FB00 + 0x3C))(ids[i]);
+    p = (u8 *)s2s_btl212_0605FB3C(ids[i]);
     c = ((s32 (*)())0x060057E0)((s16)(*(volatile s16 *)((u32)((u32)&s2s_btl212_0606197E)) + ang));
     p = p + 10;
     *(volatile u32 *)((u8 *)pipe_frame + 0xC) = (u32)p;
     *(s16 *)p = s1st___sdivsi3(c, div);
-    p = (u8 *)((s32 (*)())((u32)&s2s_btl212_0605FB00 + 0x3C))(ids[i]);
+    p = (u8 *)s2s_btl212_0605FB3C(ids[i]);
     c = ((s32 (*)())0x060057E0)(*(volatile s16 *)((u32)((u32)&s2s_btl212_0606197E)));
     if (c < 0) {
       c = c + 0xff;
@@ -13623,7 +13629,7 @@ LIB(X1AT_BTL, 0x0605F7D8) gh_undefined4 s2_at_btl_0605F7D8(void)
     (*(volatile u32 *)((u32)((u32)&s2s_at_btl_06063A70))) = 0x60a000c;
     (*(volatile u16 *)((u32)((u32)&s2s_at_btl_060637C0))) = (*(volatile s16 *)0x060A0008);
   }
-  ((s32 (*)())((u32)&s2s_at_btl_060601F4 + 0x68))();
+  s2s_at_btl_0606025C();
   iVar1 = x005_obj_alloc();
   (*(volatile u32 *)((u32)((u32)&s2s_at_btl_060641E0))) = iVar1;
   if (iVar1 == 0) {
@@ -14399,7 +14405,7 @@ LIB(X1BTL230, 0x0605E49C) gh_undefined4 s2_btl230_0605E49C(void)
   /* funcdiff: --stub 0605E4EC=0 */  /* child cutscene stubbed, so only its call is compared */
   s32 (*fn)();
 
-  if ((*(volatile s8 *)((u32)((u32)&s2s_btl230_06063A35))) == ' ') {
+  if ((*(volatile s8 *)((u32)((u32)&s2s_btl230_06063A35))) == 0) {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x18) == 0x4d) {
       x002_cutscene_begin();
       *(gh_undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;

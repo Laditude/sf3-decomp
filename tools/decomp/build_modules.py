@@ -34,6 +34,21 @@ MODULES = {
     'X048': (0x06048D00, 0x025AB000)}
 
 
+# functions left the original's code in a module's build (hybrid.py's HYBRID_KEEP), with why. 1ST (9 Nov 2026): the
+# twelve game functions the packed build kept original for want of room until the sound library's C freed it; placed,
+# they turn a power-on run (emu/bootstep.py --title --auto, 12,000 frames) away from the original's logic from state
+# 36 on for good, with the random seed frozen too (the old placement and the library alone come back to it). Bisected
+# to 0x060130F0 alone (s1st_decompress2): its C makes the same output on all 200 calls captured through a new game
+# and on 600 random streams (once the stack is filled alike: the original reads dictionary entries 0-124 it never
+# wrote, i.e. stack leftovers, on streams that use them), so it is its speed: the character stats rolled at the new
+# game come out otherwise (other random draws within a frame), the AI battles' timing class. Kept original as in the
+# images so far; the other eleven not yet tried without it
+KEEP_ORIGINAL = {
+    '1ST': [0x060142E8, 0x06011740, 0x060119B8, 0x060130F0, 0x060137BC, 0x060138C4, 0x06013C0C, 0x0601431C,
+            0x06014550, 0x06014820, 0x06014948, 0x06015174],
+}
+
+
 def ovl_range(path):
     """[lo, hi) of a hybrid's overflow file ('OVL1', u32 address, bytes), or None"""
     if not os.path.exists(path): return None
@@ -65,7 +80,8 @@ def main():
         if ovl and not a.pack: cmd += ['--ovl', f'{ovl:08X}']
         if a.profile: cmd += ['--profile', a.profile]
         if a.pack: cmd += ['--pack'] + (['--pack-keep'] if a.pack_keep else [])
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        env = dict(os.environ, HYBRID_KEEP=','.join(f'{x:08X}' for x in KEEP_ORIGINAL.get(m, [])))
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
         if r.returncode:
             msg = (r.stdout + r.stderr).strip()
             bad += 1; print(f'{m}: FAILED {msg.split(": --pack: ", 1)[-1] if a.pack else msg[-300:]}'); continue

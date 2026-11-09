@@ -2927,6 +2927,7 @@ LIB(X1BTL114, 0x06060880) void s1_btl114_06060880(void)
 /* X1BTL114 0x060608C8: LIB, 2 files */
 LIBSYM(X1BTL114, 0x06061364) extern u8 s1s_btl114_06061364[];
 LIBSYM(X1BTL114, 0x060613E4) extern u8 s1s_btl114_060613E4[];
+LIBSYM(X1BTL114, 0x06061454) extern s32 s1s_btl114_06061454();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIBSYM(X1BTL114, 0x06065340) extern u8 s1s_btl114_06065340[];
 LIBSYM(X1BTL114, 0x06065354) extern u8 s1s_btl114_06065354[];
 LIBSYM(X1BTL114, 0x0606536C) extern u8 s1s_btl114_0606536C[];
@@ -9617,7 +9618,7 @@ extern void s1_btl114_06061EBC(void);
 LIB(X1BTL114, 0x060609DC) gh_undefined4 s1_btl114_060609DC(u32 a, u32 b, u32 c, u32 d)
 {
   ((s32 (*)())(&s1_btl114_060608C8))(a, b, c, d);
-  s1st_task_add(((u32)((u32)&s1s_btl114_060613E4 + 0x70)),0x100);
+  s1st_task_add((u32)s1s_btl114_06061454,0x100);
   if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x01') {
     s1_btl114_06061EBC();
   }

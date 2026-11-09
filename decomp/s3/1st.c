@@ -2,10 +2,10 @@
  * all 152 functions: the boot, the hardware set-up and the exception screens, the jobs run each frame, the frame
  * interrupt and wait, the CD loader and its queue, the sound requests and their pump, the two decompressors, the
  * texture handles and gouraud tables, fades, debug prints, the SCU DSP jobs and their interrupt, and the glue in front
- * of the sound library. The libraries stay as they are (ENGINE_NOTES "The program, 1ST"): SGL (0x06004000-
- * 0x0601015F, its assembly at 0x060153D8-0x06016F6B and 0x060170F0-0x06017277), the real-time gouraud library
- * (0x06013224-0x060137BB), the sound-driver library (0x06017338-0x060192CB), CDC, GFS, the compiler's helpers and
- * ZSYS. Functions too big for their slots go to the cartridge at 0x025B0000 (hybrid.py --ovl 025B0000). */
+ * of the sound library. The sound library itself (0x06017338-0x060192CB) is 1st_sound.c, included at the end (9 Nov
+ * 2026). The other libraries stay as they are (ENGINE_NOTES "The program, 1ST"): SGL (0x06004000-0x0601015F, its
+ * assembly at 0x060153D8-0x06016F6B and 0x060170F0-0x06017277), the real-time gouraud library (0x06013224-
+ * 0x060137BB), CDC, GFS, the compiler's helpers and ZSYS. Functions too big for their slots go to the cartridge at 0x025B0000 (hybrid.py --ovl 025B0000). */
 #include "sf3.h"
 
 #define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* SGL: a string at a text cell */
@@ -3307,3 +3307,6 @@ ORIG(0x06017308) s32 s1st_17308(s32 n)
 {
     return zsys_21248(n);
 }
+
+/* the sound library (0x06017338-0x060192CB), in its own file */
+#include "1st_sound.c"

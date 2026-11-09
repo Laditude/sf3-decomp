@@ -2478,6 +2478,8 @@ LIB(X1MAYA, 0x06060150) void sc_maya_06060150(void)
 
 /* X1MAYA 0x060607F0: PAIR with X1MAYA2.BIN */
 LIBSYM(X1MAYA, 0x06060C78) extern u8 scs_maya_06060C78[];
+LIBSYM(X1MAYA, 0x06060CE0) extern s32 scs_maya_06060CE0();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
+LIBSYM(X1MAYA, 0x06060D60) extern s32 scs_maya_06060D60();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIBSYM(X1MAYA, 0x06066380) extern u8 scs_maya_06066380[];
 LIBSYM(X1MAYA, 0x060663B0) extern u8 scs_maya_060663B0[];
 LIBSYM(X1MAYA, 0x060663E0) extern u8 scs_maya_060663E0[];
@@ -3266,8 +3268,8 @@ LIB(X1MAYA, 0x0605F930) void sc_maya_0605F930(void)
     (*(volatile u32 *)((u32)((u32)&scs_maya_060658A8))) = 0x60a000c;
     (*(volatile u16 *)((u32)((u32)&scs_maya_06065278))) = (*(volatile u16 *)0x060A0008);
   }
-  ((s32 (*)())((u32)&scs_maya_06060C78 + 0x68))();
-  ((s32 (*)())((u32)&scs_maya_06060C78 + 0xE8))(((u32)((u32)&scs_maya_06063BE4)));
+  scs_maya_06060CE0();
+  scs_maya_06060D60(((u32)((u32)&scs_maya_06063BE4)));
   ((s32 (*)())0x06043D24)(((u32)((u32)&scs_maya_06063FCC)));
   ((s32 (*)())((u32)&scs_maya_0605FB6C))((int)(char)*(gh_undefined2 *)(*(int *)((*(u8 *volatile *)((u32)((u32)&scs_maya_06065BB0))) + 0xc) + 0xc));
   ((s32 (*)())((u32)&scs_maya_06061998))();
