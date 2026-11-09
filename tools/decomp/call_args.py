@@ -68,12 +68,63 @@ def sx(v, bits):
 
 
 def trace(code, start, end):
-    """[(target or None, {reg: value or None} of r4-r7 set for the call)] for each jsr in [start, end), in order"""
+    """[(target or None, {reg: value or None} of r4-r7 set for the call)] for each jsr/bsr reachable from start in
+    [start, end), in address order. A data flow over the function's branches (9 Nov 2026; before, one straight pass
+    that forgot everything at a branch, and decoded literal pools as code: S1 X1BTL112's actor_turn_to got r5 =
+    -0x8000 before a branch, and data words made calls the C doesn't have): each instruction's state is the join of
+    the paths reaching it, a register's value kept where every path agrees, a register "set for the call" where every
+    path set it since its last call; only code reachable from the start is read."""
     rd16 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 2], 'big')
-    rd32 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 4], 'big')
-    regs, fresh, out = {}, set(), []
+    states, work, calls = {start: ({}, frozenset())}, [start], {}
 
-    def ex(pc, w):
+    def merge(pc, regs, fresh):
+        if not (start <= pc < end - 1): return                       # a jump out of the function: not followed
+        old = states.get(pc)
+        fresh = frozenset(fresh)
+        if old is None:
+            states[pc] = (dict(regs), fresh); work.append(pc); return
+        oregs, ofresh = old
+        nregs = {r: v for r, v in oregs.items() if r in regs and regs[r] == v}
+        nfresh = ofresh & fresh
+        if nregs != oregs or nfresh != ofresh:
+            states[pc] = (nregs, nfresh); work.append(pc)
+
+    while work:
+        pc = work.pop()
+        regs, fresh = dict(states[pc][0]), set(states[pc][1])
+        w = rd16(pc)
+        if w & 0xF0FF == 0x400B or w & 0xF000 == 0xB000:             # jsr @Rn / bsr: a call
+            tgt = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
+            exec_one(pc + 2, rd16(pc + 2), regs, fresh, rd16, code)  # the delay slot
+            via = w >> 8 & 15 if w & 0xF000 == 0x4000 else None      # the register jumped through: not an argument
+            args = {r: regs.get(r) for r in range(4, 8) if r in fresh and r != via}
+            if pc in calls:                                          # reached again by another path: the join
+                t0, a0 = calls[pc]
+                args = {r: (v if a0[r] == v else None) for r, v in args.items() if r in a0}
+                tgt = tgt if t0 == tgt else None
+            calls[pc] = (tgt, args)
+            for r in range(8): regs.pop(r, None)
+            merge(pc + 4, regs, ())
+        elif w == 0x000B or w & 0xF0FF in (0x402B, 0x0023):          # rts / jmp / braf: the path ends
+            continue
+        elif w & 0xF000 == 0xA000:                                   # bra (delayed)
+            exec_one(pc + 2, rd16(pc + 2), regs, fresh, rd16, code)
+            merge(pc + 4 + sx(w & 0xFFF, 12) * 2, regs, fresh)
+        elif w & 0xFF00 in (0x8900, 0x8B00):                         # bt / bf
+            merge(pc + 2, regs, fresh); merge(pc + 4 + sx(w & 0xFF, 8) * 2, regs, fresh)
+        elif w & 0xFF00 in (0x8D00, 0x8F00):                         # bt/s / bf/s: the delay slot on both paths
+            exec_one(pc + 2, rd16(pc + 2), regs, fresh, rd16, code)
+            merge(pc + 4, regs, fresh); merge(pc + 4 + sx(w & 0xFF, 8) * 2, regs, fresh)
+        else:
+            exec_one(pc, w, regs, fresh, rd16, code)
+            merge(pc + 2, regs, fresh)
+    return [calls[pc] for pc in sorted(calls)]
+
+
+def exec_one(pc, w, regs, fresh, rd16, code):
+    """one instruction's effect on the tracked registers: a constant loaded or moved, or written with an unknown value"""
+    rd32 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 4], 'big')
+    if True:
         n, m = w >> 8 & 15, w >> 4 & 15
         top = w >> 12
         if top == 0xE: regs[n] = sx(w & 0xFF, 8) & 0xFFFFFFFF; fresh.add(n)
@@ -96,24 +147,6 @@ def trace(code, start, end):
             regs[0] = None; fresh.add(0)
         elif top == 0x0 and w & 0xFF in (0x29,):                     # movt Rn
             regs[n] = None; fresh.add(n)
-
-    pc = start
-    while pc < end - 1:
-        w = rd16(pc)
-        if w & 0xF0FF in (0x400B,) or w & 0xF000 == 0xB000:          # jsr @Rn / bsr
-            tgt = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
-            ex(pc + 2, rd16(pc + 2))                                 # the delay slot
-            via = w >> 8 & 15 if w & 0xF000 == 0x4000 else None      # the register jumped through: not an argument
-            out.append((tgt, {r: regs.get(r) for r in range(4, 8) if r in fresh and r != via}))
-            for r in range(8): regs.pop(r, None)
-            fresh.clear()
-            pc += 4; continue
-        if w & 0xF000 == 0xA000 or w & 0xFF00 in (0x8900, 0x8B00, 0x8D00, 0x8F00) or w & 0xF0FF in (0x402B, 0x0023,
-                                                                                                 0x0003) or w == 0x000B:
-            fresh.clear()                                            # a branch: what was set may not hold after
-        ex(pc, w)
-        pc += 2
-    return out
 
 
 def calls_in(body, names):

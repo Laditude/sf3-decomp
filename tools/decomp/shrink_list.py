@@ -64,12 +64,24 @@ def main():
           f'{len(libs)} blocks, {len(own)} own); {skipped} functions left for later (over the limits)')
     if not a.out:
         print('\n'.join(lines)); return
+    # every source file in one list only, so that two fixers working at once never edit the same file: the entries
+    # grouped by their source (a library file's blocks together, a scene's own functions together), the groups
+    # packed into lists of about --per entries
+    groups = collections.OrderedDict()
+    for ln in lines:
+        src = re.search(r'(?:^LIB |^\S+ [0-9A-F]{8} )(.+?):\d+ ', ln).group(1)
+        groups.setdefault(src, []).append(ln)
+    lists, cur = [], []
+    for src, ls in groups.items():
+        if cur and len(cur) + len(ls) > a.per: lists.append(cur); cur = []
+        cur += ls
+    if cur: lists.append(cur)
     os.makedirs(a.out, exist_ok=True)
     for old in glob.glob(os.path.join(a.out, 'shrink_*.txt')): os.remove(old)
-    for i in range(0, len(lines), a.per):
-        open(os.path.join(a.out, f'shrink_{i // a.per + 1:02d}.txt'), 'w', encoding='utf-8', newline='\n').write(
-            f'# disc {a.disc}\n' + '\n'.join(lines[i:i + a.per]) + '\n')
-    print(f'{(len(lines) + a.per - 1) // a.per} lists in {a.out}')
+    for i, ls in enumerate(lists):
+        open(os.path.join(a.out, f'shrink_{i + 1:02d}.txt'), 'w', encoding='utf-8', newline='\n').write(
+            f'# disc {a.disc}\n' + '\n'.join(ls) + '\n')
+    print(f'{len(lists)} lists in {a.out} (each source file in one list)')
 
 
 if __name__ == '__main__':
