@@ -15,6 +15,9 @@ States in RetroArch's format (RASTATE + MEM chunk) and raw core states both load
 import ctypes as C, os, sys, struct, zlib, argparse
 
 TOOLS = 'P:/Projects/Modding - SF3 Project/Toolchain/libretro'
+# the tracing core with retro_sf3trace_poke (tools/tracecore): Host.write through the CPUs' caches. The lockstep tools
+# use it; the function tests keep the core without it (their cached results stamp that DLL)
+POKE_CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_poke_libretro.dll'
 DEFAULT_OPTIONS = {   # Chris's RetroArch "Beetle Saturn.opt"
     'beetle_saturn_cart': 'Extended RAM (4MB)', 'beetle_saturn_region': 'Auto Detect',
     'beetle_saturn_autortc': 'enabled', 'beetle_saturn_autortc_lang': 'english',
@@ -80,6 +83,10 @@ class Host:
         L.retro_serialize_size.restype = C.c_size_t
         L.retro_serialize.restype = C.c_bool; L.retro_unserialize.restype = C.c_bool
         L.retro_load_game.restype = C.c_bool
+        # the tracing core's coherent write (9 Nov 2026, POKE_CORE): RAM and both SH-2s' caches; a plain write to
+        # work RAM stays invisible to a CPU holding that line (lockstep's frozen seed was ignored at some frames)
+        self._poke = getattr(L, 'retro_sf3trace_poke', None)
+        if self._poke is not None: self._poke.argtypes = [C.c_uint32, C.c_char_p, C.c_uint32]
 
     # ---- callbacks ------------------------------------------------------------------------
     def _log(self, level, fmt):
@@ -200,6 +207,8 @@ class Host:
 
     def write(self, addr, data):
         base, o = self._ram(), self._off(addr)
+        if self._poke is not None:                   # through the core: the CPUs' caches see it too
+            self._poke(addr & 0x0FFFFFFF, bytes(data), len(data)); return
         s, e = o & ~1, (o + len(data) + 1) & ~1
         cur = bytearray(self.read(addr - (o - s), e - s)); cur[o - s:o - s + len(data)] = data
         cur[0::2], cur[1::2] = cur[1::2], cur[0::2]

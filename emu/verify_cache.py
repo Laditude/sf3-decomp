@@ -39,6 +39,7 @@ TOOLS = {                                            # what each kind's results 
     'lockstep': _emu('lockstep', 'scene_lockstep', 'scene_states', 'npc_visit', 'libretro_host', 'sf3trace',
                      'state_patch', 'funcdiff', 'paths') + [os.path.join(ROOT, 'tools', 'sh2', 'disasm.py')]}
 CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
+CORES = {'test': CORE, 'lockstep': 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_poke_libretro.dll'}   # 9 Nov 2026
 SCRIPT = {'test': 'scene_test.py', 'lockstep': 'scene_lockstep.py'}
 LOGDIR = {'test': 'test', 'lockstep': 'lockstep'}
 
@@ -210,7 +211,7 @@ def main():
         files = [f for f in files if f not in rel]
         print(f'{len(rel)} files ship relinked (pre-load passed): not run; {len(files)} to run', flush=True)
     common = hashlib.sha1('\n'.join(
-        [a.kind, disc, ' '.join(tool)] + [code_sha(p) for p in TOOLS[a.kind]] + [stamp(CORE)]
+        [a.kind, disc, ' '.join(tool)] + [code_sha(p) for p in TOOLS[a.kind]] + [stamp(CORES[a.kind])]
         + ([os.path.basename(os.path.dirname(scene_states_fast_py()))] if a.kind == 'test' else [])
         + [stamp(p) for p in image_files(s['cue'])]).encode()).hexdigest()
     rows = state_rows(disc)

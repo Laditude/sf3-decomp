@@ -576,7 +576,8 @@ def main():
     orig = open(a.original, 'rb').read(); hyb = open(a.hybrid, 'rb').read()
     ovl = overflow(a.hybrid)                      # the hybrid's overflow code, written into both runs' states
     funcs = packed_funcs(a.hybrid)                # packed (no overflow): installed a function's slot at a time
-    core = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
+    from libretro_host import POKE_CORE
+    core = POKE_CORE                              # writes the CPUs see (installs, the frozen seed): Host.write
     h = Host(core=core, options={'beetle_saturn_cart': a.cart})
     h.load_game(a.cue)
     hb = h
