@@ -413,6 +413,25 @@ and appends the script's messages to the battle's dialogue bank. `scenes/test_mi
 (checked in Beetle: the intro before the first turn, Garosh's line after the action that followed his HP set to
 0, the victory line, then the move on to the next battle).
 
+## The Battle tab (9 Nov 2026)
+
+A battle as a whole, beside Script, Read and Town (a battle scene of a Gaiden bank, or a game battle from Game
+scenes, read only):
+- a summary: the enemies on the field (their level range and mean, all their HP), reinforcements, allies, the units
+  not needed for victory (barrels and other slots with flag 0x40), those kept off the field; the force's places and
+  guests; the base battle and where victory, defeat and retreat lead;
+- every unit in table order: its number in battle events (0x80 on), its name in the script (`cast NAME = unit
+  0x..`), the monster with its map sprite, level, HP, MP, attack, defense, agility and move (its record:
+  `tools/monsters`), cell, facing (slot +16 bits 5-7: north is +z), whether it is on the field, and under it its AI in
+  words (the scene's preset or the base battle's orders and slot flags) and what it holds (slot +6). A boss mark for
+  slot +16 bit 4 (the default-target search skips it). Click a unit to select it on the map (centred) and in the
+  inspector, where its settings are;
+- the force's places in table order (and guests by name), each selecting its slot;
+- the script's battle events (on battle start, after each action, when NAME falls, on victory, on defeat, named
+  events): click one to go to it in the script.
+
+It follows the map: any change to a unit (its monster, cell, AI, reserve, ally) shows there.
+
 ## Stepping and examine events (build 80)
 
 - `on step 12,8:` runs when the player steps on the cell (several cells: `on step 12,8 13,8:`), every time

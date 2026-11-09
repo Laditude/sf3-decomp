@@ -1230,6 +1230,10 @@ def battle_info(base, room):
             m, x, y = struct.unpack_from('>hhh', x1, so)
             slots.append({'slot': i, 'id': m, 'x': x, 'y': y, 'group': x1[so + 13] & 0x7F, 'side': x1[so + 17],
                           'facing': x1[so + 16] >> 5, 'flags': struct.unpack_from('>H', x1, so + 48)[0],
+                          # held item (+6; X002 gives it, unit +0x4A) and +8 (unit +0x4C: 1 = dropped when it falls,
+                          # as S3's barrels and the slots it adds), the guest's character id (+12) for 0x5B / -3 slots
+                          'item': struct.unpack_from('>h', x1, so + 6)[0], 'drop': struct.unpack_from('>h', x1, so + 8)[0],
+                          'char': x1[so + 12],
                           # AI (docs/BATTLE_TABLES.md "AI orders"): mode, orders [target, p1, p2] for modes 0-3,
                           # triggers [region byte, flags, param, mode], boss bit
                           'ai': {'mode': x1[so + 15] & 15, 'orders': [list(x1[so + 35 + 3 * k: so + 38 + 3 * k]) for k in range(4)],
