@@ -799,6 +799,10 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   the SF1 and SF2 ones on the modeller's packs, Milo and Sane on Gort's, the Gaidens' on their earlier bodies (their
   old head rules on the sprites only). headmodel's new "tonsure". The SF1 Knights, healers and Luke remade from
   Sega's SF1 art.
+- **The rest of SF1's heads** (9 Nov). Max (unpromoted and promoted), Hans, Tao, Diane, Anri, Arthur, Lyle,
+  Kokichi, Hanzou and Musashi from Sega's SF1 art on the modeller's packs (Work/roster/recipes/review_sf1.json;
+  Max on Synbios as before). SF1's nine beasts, birds, robot and dragon keep their packs' SF3 heads for now
+  (Work/roster/names_and_art_log.md).
 
 ## Roster
 
