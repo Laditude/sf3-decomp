@@ -1609,12 +1609,14 @@ class Preview:
     def say(self, m):
         self.log.append(m)
 
-    def start(self, name, entry, rebuild, setup=None, watch=None):
+    def start(self, name, entry, rebuild, setup=None, watch=None, orig=None):
+        """orig (original discs, tools/editor/original.py): {'image': PREFIX, 'state': a state of that disc, 'row'}:
+        that image as it is (no build, no SF3X state upgrade), the row asked for from the state"""
         if self.thread and self.thread.is_alive():
             self.stop_req = True; self.thread.join(5)
         self.stop_req, self.log, self.status = False, [], 'starting'
         self.watch, self.watched = watch or {}, {}
-        self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild, setup), daemon=True)
+        self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild, setup, orig), daemon=True)
         self.thread.start()
 
     FLAGS = 0x06030FA0                           # the story flags (flag f: bit f & 7 of byte f >> 3)
@@ -1661,8 +1663,9 @@ class Preview:
             done.append('the force: ' + ', '.join(map(str, party)))
         if done: self.say('assumed: ' + ', '.join(done))
 
-    def run(self, name, entry, rebuild, setup=None):
+    def run(self, name, entry, rebuild, setup=None, orig=None):
         try:
+            if orig: return self.run_orig(orig, entry, setup)
             cfg = read_scene(name)['config']
             scene = int(cfg['scene'])
             img = os.path.join(WORK, 'images', 'editor')
@@ -1707,49 +1710,69 @@ class Preview:
                 if not cands: raise ValueError(f'campaign.json has no test portal into bank {bank}')
                 self.say(f'into the {bank_name(bank)} bank through test portal 0x{0x1C0 + cands[0]:X} ...')
                 go(0x1C0 + cands[0], 0); h.run(900)
-            if setup: self.apply_setup(h, gs, setup)
-            req = lambda: h.r32(h.r32(0x0602A06C) + 4)
-            for tries in range(6):               # the field loop takes the request when no event holds it
-                go(scene, entry)
-                for _ in range(300):
-                    h.run(2)
-                    if req() != 999: break
-                if req() != 999: break
-                h.hold('B', 4, 4)                # an event is running: tap through it and ask again
-            else:
-                self.say('the warp was not taken (an event kept the room busy)')
-            self.status = 'running'
-            f, last_cap, tap = 0, 0.0, 0
-            while not self.stop_req:
-                t0 = time.time()
-                with self.lock:
-                    cmds, self.cmd = self.cmd, []
-                for c in cmds:                          # buttons from the page
-                    h.hold(c, 4, 4); f += 8
-                if self.auto and f % 40 == 0:           # auto-advance messages during cutscenes
-                    if h.read(0x06030FA0 + (0x116 >> 3), 1)[0] >> (0x116 & 7) & 1:   # flag 0x116: in a cutscene
-                        h.hold('B', 4, 4); f += 8
-                h.run(1); f += 1
-                if self.watch and f % 15 == 0:         # the page's flags (0/1) and counters (a byte), live
-                    w = {}
-                    for fid in self.watch.get('flags', []):
-                        w[f'flag:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0] >> (int(fid) & 7) & 1
-                    for fid in self.watch.get('counters', []):
-                        w[f'counter:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0]
-                    self.watched = w
-                if f % 60 == 0: self.units = self.field_units(h)
-                now = time.time()
-                if now - last_cap > 1 / 20 and h.frame:  # ~20 frames a second to the page
-                    self.frame = self.encode(h); self.seq += 1; last_cap = now
-                if self.speed < 99:                     # real-time multiple (60 fps x speed)
-                    dt = 1 / (60 * self.speed) - (time.time() - t0)
-                    if dt > 0: time.sleep(dt)
-                if f % 600 == 0: self.say(f'frame {f}: scene {h.r16(gs + 0x10)} entry {h.r16(gs + 0x12)}')
-            self.status = 'stopped'
-            h.close()
+            self.play(h, gs, go, scene, entry, setup)
         except Exception:
             self.status = 'error'
             self.say(traceback.format_exc())
+
+    def run_orig(self, orig, entry, setup):
+        """an original disc's image as it is, from a state of that disc: the row asked for, then play"""
+        try:
+            from libretro_host import Host
+            from state_patch import load_blob
+            self.status = 'booting'
+            self.say(f'playing row {orig["row"]} of {os.path.basename(orig["image"])} from {os.path.basename(orig["state"])} ...')
+            h = Host(); h.load_game(orig['image'] + '.cue'); h.load_state(load_blob(orig['state'])); h.run(2)
+            gs = h.r32(0x0602A054)
+            def go(sc, en):
+                h.write(gs + 0x10, struct.pack('>HH', sc, en)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
+            self.play(h, gs, go, int(orig['row']), entry, setup)
+        except Exception:
+            self.status = 'error'
+            self.say(traceback.format_exc())
+
+    def play(self, h, gs, go, scene, entry, setup):
+        """the page's assume box, the scene asked for until the field loop takes it, then the game until stopped"""
+        if setup: self.apply_setup(h, gs, setup)
+        req = lambda: h.r32(h.r32(0x0602A06C) + 4)
+        for tries in range(6):               # the field loop takes the request when no event holds it
+            go(scene, entry)
+            for _ in range(300):
+                h.run(2)
+                if req() != 999: break
+            if req() != 999: break
+            h.hold('B', 4, 4)                # an event is running: tap through it and ask again
+        else:
+            self.say('the warp was not taken (an event kept the room busy)')
+        self.status = 'running'
+        f, last_cap, tap = 0, 0.0, 0
+        while not self.stop_req:
+            t0 = time.time()
+            with self.lock:
+                cmds, self.cmd = self.cmd, []
+            for c in cmds:                          # buttons from the page
+                h.hold(c, 4, 4); f += 8
+            if self.auto and f % 40 == 0:           # auto-advance messages during cutscenes
+                if h.read(0x06030FA0 + (0x116 >> 3), 1)[0] >> (0x116 & 7) & 1:   # flag 0x116: in a cutscene
+                    h.hold('B', 4, 4); f += 8
+            h.run(1); f += 1
+            if self.watch and f % 15 == 0:         # the page's flags (0/1) and counters (a byte), live
+                w = {}
+                for fid in self.watch.get('flags', []):
+                    w[f'flag:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0] >> (int(fid) & 7) & 1
+                for fid in self.watch.get('counters', []):
+                    w[f'counter:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0]
+                self.watched = w
+            if f % 60 == 0: self.units = self.field_units(h)
+            now = time.time()
+            if now - last_cap > 1 / 20 and h.frame:  # ~20 frames a second to the page
+                self.frame = self.encode(h); self.seq += 1; last_cap = now
+            if self.speed < 99:                     # real-time multiple (60 fps x speed)
+                dt = 1 / (60 * self.speed) - (time.time() - t0)
+                if dt > 0: time.sleep(dt)
+            if f % 600 == 0: self.say(f'frame {f}: scene {h.r16(gs + 0x10)} entry {h.r16(gs + 0x12)}')
+        self.status = 'stopped'
+        h.close()
 
     @staticmethod
     def field_units(h):
@@ -1814,6 +1837,15 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=u
 # the audio editor (/audio, tools/editor/audio_api.py): made on first use, with the --work folder
 sys.path.insert(0, HERE)
 import audio_api
+# original discs (/?orig=S3, tools/editor/original.py): each disc's files read once
+import original
+_ORIG = {}
+def orig_source(disc):
+    if disc not in _ORIG: _ORIG[disc] = original.Source(disc)
+    return _ORIG[disc]
+def orig_battles(disc):
+    edited = original.load(disc)['battles']
+    return [dict(b, edited=str(b['row']) in edited) for b in orig_source(disc).battles()]
 _AUDIO = []
 
 
@@ -1913,6 +1945,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.file(f) if f else self.send(404, {'error': 'no picture'})
             m = re.fullmatch(r'/api/battle/(\d)/(\d+)', p)
             if m: return self.send(200, battle_info(int(m.group(2)), int(m.group(1))))
+            m = re.fullmatch(r'/api/orig/(\w+)/battles', p)                 # an original disc's battles
+            if m: return self.send(200, orig_battles(m.group(1)))
+            m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # a battle's edits in the disc's project
+            if m: return self.send(200, original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('battle', {}))
             if p == '/api/music': return self.send(200, music_list())
             if p == '/api/items': return self.send(200, item_list())
             if p == '/api/search': return self.send(200, search_scenes(q.get('q', [''])[0]))
@@ -1971,6 +2007,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {'ok': True})
             m = re.fullmatch(r'/api/check/([a-z0-9_]+)', p)
             if m: return self.send(200, check_build(m.group(1)))
+            m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # save a battle's edits
+            if m: return self.send(200, original.save_battle(m.group(1), int(m.group(2)), b.get('battle') or {}))
+            m = re.fullmatch(r'/api/orig/(\w+)/build', p)                   # a patched copy of the player's image
+            if m: return self.send(200, original.build(m.group(1)))
+            m = re.fullmatch(r'/api/orig/(\w+)/run/(\d+)', p)               # build, then play the row on it
+            if m:
+                disc, row = m.group(1), int(m.group(2))
+                r = original.build(disc)
+                if not r['ok']: return self.send(200, r)
+                PREVIEW.start(None, int(b.get('entry', 0)), False, b.get('setup') or None, b.get('watch'),
+                              orig={'image': r['image'], 'state': original.STATES[disc], 'row': row})
+                return self.send(200, {'ok': True, 'output': r['output']})
             if p == '/api/run/stop': PREVIEW.stop_req = True; return self.send(200, {'ok': True})
             if p == '/api/run/control':
                 if 'speed' in b: PREVIEW.speed = float(b['speed'])

@@ -46,7 +46,53 @@ function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.c
 // ------------------------------------------------------------------------------------------------
 // loading a scene
 
+// ---- original discs (/?orig=S3; tools/editor/original.py, 9 Nov 2026): the player's own disc as it is: its battles
+// opened as game scenes but editable (the disc's own monsters), saved to the disc's project, built into a patched copy
+// of the image (Check build) and played on it (Run in game)
+const ORIG = new URLSearchParams(location.search).get('orig');
+const ORIG_BANK = { S3: 0 };                          // the editor's bank that reads each disc's own files
+const ro = () => !!S.template && !S.orig;            // a game scene, read only (an original disc's battle is not)
+async function loadOrig(pick) {
+  document.body.classList.add('orig');
+  document.querySelector('#top .brand span').textContent = `Battle Editor: original ${ORIG} disc`;
+  $('btnCheck').textContent = 'Build disc'; $('btnCheck').title = `Apply the project's battles to a copy of your ${ORIG} disc image (Work/original/${ORIG})`;
+  $('btnSave').title = `Save this battle's edits to the ${ORIG} project (original/${ORIG}/battles.json)`;
+  $('btnRun').title = `Build the disc and play this battle on it (from a town state of the ${ORIG} disc)`;
+  document.querySelector('[data-rtab="battle"]').click();
+  const list = await api(`/api/orig/${ORIG}/battles`), sel = $('scenePick');
+  sel.innerHTML = '';
+  const g = document.createElement('optgroup'); g.label = `Original ${ORIG} disc: its battles`;
+  for (const b of list) {
+    const o = document.createElement('option'); o.value = 'orig:' + b.row;
+    o.textContent = `row ${b.row}  ${b.x1.replace('.BIN', '')}  (battle ${b.battle_id.toString(16)})${b.edited ? '  [edited]' : ''}`;
+    g.appendChild(o);
+  }
+  sel.appendChild(g);
+  const want = pick || +new URLSearchParams(location.search).get('row') || +localGet('orig.' + ORIG) || (list[0] || {}).row;
+  if (want !== undefined) { sel.value = 'orig:' + want; await openOrig(+want); }
+}
+async function openOrig(row) {
+  if (S.dirty && !confirm('Discard unsaved changes?')) { if (S.orig) $('scenePick').value = 'orig:' + S.orig.row; return; }
+  S.dirty = false;
+  await openTemplate(ORIG_BANK[ORIG], row);
+  S.orig = { disc: ORIG, row };
+  // a game scene's controls stay off except what an original battle uses: save, build, run, + Enemy
+  for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor']) $(id).disabled = false;
+  const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
+  $('scenePick').value = 'orig:' + row;
+  S.config.battle = await api(`/api/orig/${ORIG}/battle/${row}`);
+  // the disc's own monsters as the choices (a bank's list shape: spec, id, tag, src, name)
+  S.bankMons = { monsters: Object.values((S.monNames || {})[ORIG] || {}).filter((m) => m.name && m.name !== '???' && (m.level || m.hp))
+    .map((m) => ({ spec: `${ORIG}:0x${m.id.toString(16).toUpperCase()}`, id: m.id, tag: ORIG, src: m.id, name: m.name }))
+    .sort((a, b) => a.name.localeCompare(b.name)) };
+  S.dirty = false; localSet('orig.' + ORIG, String(row)); $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  inspector(); drawMap(); renderBattle();
+  status(`original ${ORIG} disc: row ${row} (${S.battle.x1}), battle ${S.battle.battle_id.toString(16)}. Click a unit to change it; `
+    + 'Save keeps the edits in the disc\'s project, Check build makes the patched image, Run in game plays it', 'ok');
+}
+
 async function loadScenes(pick) {
+  if (ORIG) return loadOrig(pick);
   S.scenes = await api('/api/scenes');
   if (!S.bankNames) { S.bankNames = {}; for (const b of await api('/api/banks')) S.bankNames[b.bank] = b.name; }
   const sel = $('scenePick');
@@ -77,7 +123,7 @@ async function openScene(name) {
   status('loading ' + name + ' ...');
   const sc = await api('/api/scene/' + name);
   setTemplateUI(null);
-  S.name = name; S.config = sc.config; S.sel = -1; S.t = 0; S.playing = false;
+  S.name = name; S.config = sc.config; S.sel = -1; S.t = 0; S.playing = false; S.orig = null;
   localSet('scene', name);
   S.script = sc.script !== null ? sc.script
     : `# ${name} has no script.sfs: its events are C (${Object.keys(sc.sources).join(', ')}).\n# Anything written here is added to it.\n`;
@@ -1896,7 +1942,7 @@ function drawSlots(c, ppc) {
     if (removed) { c.strokeStyle = '#ff6b6b'; c.lineWidth = 3; c.beginPath(); c.moveTo(sx - r, sy - r); c.lineTo(sx + r, sy + r); c.moveTo(sx + r, sy - r); c.lineTo(sx - r, sy + r); c.stroke(); }
     if (ppc > 10 && !(S.playing || S.t > 0)) {          // while the timeline plays, the units carry their names
       c.font = '10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'top';
-      const u = S.template ? null : unitOf(t.table, sl.slot), lab = m.name + (u !== undefined && u !== null ? ` \u00b7 ${u.toString(16).toUpperCase()}` : '');
+      const u = ro() ? null : unitOf(t.table, sl.slot), lab = m.name + (u !== undefined && u !== null ? ` \u00b7 ${u.toString(16).toUpperCase()}` : '');
       c.lineWidth = 3; c.strokeStyle = 'rgba(0,0,0,.8)'; c.strokeText(lab, sx, sy + r + 2); c.fillStyle = '#ffd9cf'; c.fillText(lab, sx, sy + r + 2);
     }
     c.globalAlpha = 1;
@@ -1955,7 +2001,8 @@ function scheduleBattle() {
   if (battleTimer || !S.battle || !$('rtab-battle').classList.contains('on')) return;
   battleTimer = setTimeout(() => {
     battleTimer = null;
-    const key = JSON.stringify([S.name, S.config.battle, S.config.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
+    const c = S.config || {};
+    const key = JSON.stringify([S.name, c.battle, c.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
     if (key !== battleKey) renderBattle();
   }, 250);
 }
@@ -2009,13 +2056,13 @@ function selectUnit(t, slot) {
 }
 function renderBattle() {
   if (!$('rtab-battle').classList.contains('on')) return;
-  battleKey = JSON.stringify([S.name, S.config.battle, S.config.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
   const box = $('battleOut');
-  if (!S.battle) {
+  if (!S.battle || !S.config) {
     box.innerHTML = '<span class="dim">Open a battle: a battle scene of a Gaiden bank (New scene, bank 4 or 5, a battle row), '
       + 'or a game battle (Game scenes) to read.</span>';
     return;
   }
+  battleKey = JSON.stringify([S.name, S.config.battle, S.config.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
   const casts = scriptCasts(), units = battleUnits(), byKey = {};
   for (const u of units) byKey[`${u.t}:${u.sl.slot}`] = u.unit;
   const n = (v) => (v === undefined || v === null ? '' : v);
@@ -2048,17 +2095,17 @@ function renderBattle() {
     return `${w}: ${l ? `scene ${l.to[0]} entry ${parseNum(l.to[1])}` : 'as the base battle'}`;
   });
   const evs = battleEvents();
-  const lacking = S.template ? 0 : units.filter((u) => slotMonster(u.t, u.sl).missing).length;
+  const lacking = ro() ? 0 : units.filter((u) => slotMonster(u.t, u.sl).missing).length;
   box.innerHTML = `<div class="bsum">${lacking ? `<div class="bad">${lacking} unit${lacking > 1 ? 's hold monsters' : ' holds a monster'} bank ${S.bank} lacks: the build refuses the battle until each is replaced or added to the bank.</div>` : ''}
       <b>${sum.on.length}</b> enemies on the field${lv.length ? `, level ${Math.min(...lv)}-${Math.max(...lv)} (mean ${(lv.reduce((a, v) => a + v, 0) / lv.length).toFixed(1)}), ${hp} HP in all` : ''}${sum.res ? `; ${sum.res} reinforcement${sum.res > 1 ? 's' : ''}` : ''}${sum.ally ? `; ${sum.ally} all${sum.ally > 1 ? 'ies' : 'y'}` : ''}${sum.inert ? `; ${sum.inert} not needed for victory (barrels)` : ''}${sum.off ? `; ${sum.off} not on the field` : ''}.
       The force: ${places.filter((p) => !p.who && !p.removed).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
-      <div class="dim">${S.template ? 'A game battle (read only)' : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div></div>
+      <div class="dim">${ro() ? 'A game battle (read only)' : S.orig ? `The original ${S.orig.disc} disc's row ${S.orig.row} (${esc(S.battle.x1 || '')}), battle ${S.battle.battle_id.toString(16)}: edited in place` : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div></div>
     <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th><th title="its name in the script (cast NAME = unit 0x..)">name</th><th>monster</th>
       <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
       <th>cell</th><th>faces</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>
     <div class="bhead">the force's places <span class="dim">(filled in this order; members past the last place wait in reserve)</span></div>
     <div class="bplaces">${(() => { let k = 0; return places.map((p) => `<span data-t="${p.t}" data-slot="${p.sl.slot}" class="bplace${p.sel ? ' sel' : ''}${p.removed ? ' gone' : ''}${p.added ? ' added' : ''}" title="table ${p.t} slot ${p.sl.slot}${p.removed ? ': taken away' : ''}${p.added ? ' (added)' : ''}">${p.who ? esc(p.who) : p.removed ? 'taken away' : 'place ' + (++k)}: ${p.x},${p.y} ${p.face}</span>`).join(''); })() || '<span class="dim">none</span>'}
-      ${S.template ? '' : '<button id="bAddPlace" title="One more place for a force member, beside the last one (12 at most): drag it where it goes">+ place</button>'}</div>
+      ${ro() ? '' : '<button id="bAddPlace" title="One more place for a force member, beside the last one (12 at most): drag it where it goes">+ place</button>'}</div>
     <div class="bhead">the battle's events</div>
     <div class="bevents">${evs.map((e) => `<span data-line="${e.line}">${esc(e.title)}</span>`).join('') || '<span class="dim">none in the script (Help: on battle start, after each action, when NAME falls, on victory, on defeat)</span>'}</div>`;
   for (const r of box.querySelectorAll('[data-slot]')) r.onclick = () => selectUnit(+r.dataset.t, r.dataset.slot);
@@ -2068,7 +2115,7 @@ function renderBattle() {
 
 function slotInspector(box) {
   const { t, sl } = S.selSlot, b = S.config.battle;
-  if (S.template) {                                   // a game scene: read only
+  if (ro()) {                                         // a game scene: read only
     const m = slotMonster(t, sl);
     box.innerHTML = `<span class="title">${sl.id < 0 || sl.id === 0x5B ? 'Force place' : 'Monster: ' + esc(m.name)}</span>
       <span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}${sl.id >= 0 && sl.id !== 0x5B ? `; ${S.battle.tag} monster 0x${sl.id.toString(16)}, group ${sl.group}, side ${sl.side}` : ''}</span>
@@ -2097,8 +2144,8 @@ function slotInspector(box) {
       <label>holds ${itemSelect('slItem', a.item)}</label>
       ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : AI_SELECT(true)}
       ${cellInputs}${faceSel(a.facing, 'as the slot it copies')}<button id="slDel">Remove</button>
-      <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> <button id="slName">Name it in the script</button>`;
-    $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), barrel ? 'Barrel' : 'Enemy');
+      <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> ${S.orig ? '' : '<button id="slName">Name it in the script</button>'}`;
+    if ($('slName')) $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), barrel ? 'Barrel' : 'Enemy');
     $('slMon').onchange = () => {
       a.monster = $('slMon').value;
       if ((bm.find((x) => x.spec === a.monster) || {}).id === 0x5F) { if (a.flag === undefined) a.flag = nextFlag(); } else delete a.flag;
@@ -2137,23 +2184,23 @@ function slotInspector(box) {
     <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
     ${cellInputs}
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
-    <label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>
+    ${S.orig ? '' : `<label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>`}
     <label title="It fights for the force, on the AI (side 0, as S3's guests): an escort, a monster that helps. It isn't needed for victory."><input type="checkbox" id="slAlly" ${slotCfg(key).ally ? 'checked' : ''}> an ally <span class="dim">(fights the enemies on its own)</span></label>
     ${faceSel(slotCfg(key).facing, `as the base battle (${FACE8[sl.facing]})`)}
     ${AI_SELECT(false)}
-    <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> <button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
-    <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`;
-  $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), m.name);
+    <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> ${S.orig ? '' : `<button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
+    <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`}`;
+  if ($('slName')) $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), m.name);
   const upd = () => {
     const v = $('slMon').value, all = $('slAll').checked, c = slotCfg(key);
     b.enemies = b.enemies || {};
     for (const k of Object.keys(b.enemies)) if (parseNum(k) === sl.id) delete b.enemies[k];
     if (v && all) b.enemies['0x' + sl.id.toString(16).toUpperCase()] = v;
     setSlotCfg(key, Object.assign({}, c, { monster: v && !all ? v : undefined, remove: $('slRem').checked || undefined,
-      reserve: $('slRes').checked && !$('slRem').checked || undefined, ally: $('slAlly').checked || undefined }));
+      reserve: $('slRes') && $('slRes').checked && !$('slRem').checked || undefined, ally: $('slAlly').checked || undefined }));
     drawMap();
   };
-  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd; $('slRes').onchange = upd; $('slAlly').onchange = upd;
+  $('slMon').onchange = upd; $('slAll').onchange = upd; $('slRem').onchange = upd; if ($('slRes')) $('slRes').onchange = upd; $('slAlly').onchange = upd;
   const tab = S.battle.tables.find((q) => q.table === t) || {};
   aiControls(t, sl, () => slotCfg(key).ai, (v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { ai: v })),
     sl.ai ? 'the base battle\'s: ' + [aiWords(sl.ai, tab, sl.x, sl.y), aiFlagWords(sl.flags || 0, sl.ai.unit50)].filter(Boolean).join('; ') : '');
@@ -2633,7 +2680,7 @@ map.addEventListener('mousedown', (e) => {
     drag = { paint: true, erase: e.altKey }; paintAt(cx, cz, e.altKey); return;
   }
   const slt = slotAt(sx, sy);
-  if (slt) { S.selSlot = slt; S.selChest = null; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = S.template ? null : { slot: slt }; return; }
+  if (slt) { S.selSlot = slt; S.selChest = null; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = ro() ? null : { slot: slt }; return; }
   S.selSlot = null;
   const cht = chestAt(sx, sy);
   if (cht) { S.selChest = { base: cht.base, k: cht.k }; S.selEntry = null; S.sel = -1; inspector(); drawMap(); drag = S.template ? null : { chest: cht }; return; }
@@ -2859,7 +2906,7 @@ async function openTemplate(bank, row) {
   const base = await api(`/api/base/${bank}/${row}`);
   const battle = t.battle ? await api(`/api/battle/${bank}/${row}`) : null;
   await loadMonNames();
-  S.name = null; S.sel = -1; S.t = 0; S.playing = false;
+  S.name = null; S.sel = -1; S.t = 0; S.playing = false; S.orig = null;
   S.config = { scene: row, base: row, bank, test: true };
   if (t.battle) S.config.battle = {};
   S.script = t.script; $('code').value = t.script;
@@ -3187,6 +3234,7 @@ $('btnAddEntry').onclick = () => {
 };
 $('btnAddActor').onclick = () => {
   if (S.battle) {                                     // a battle: one more monster of the bank
+    if (ro()) { status('a game scene is read only'); return; }
     const bm = (S.bankMons && S.bankMons.monsters) || [];
     if (!bm.length) { status('the bank has no monsters yet (Monsters page)', 'err'); return; }
     const t = slotTables().find((x) => x.slots.some((sl) => sl.id >= 0 && sl.id !== 0x5B)) || slotTables()[0];
@@ -3324,6 +3372,13 @@ $('entryPick').onchange = (e) => { S.entry = +e.target.value; rebuildSchedule();
 // save, check, new scene, run in game
 
 async function save() {
+  if (S.orig) {                                       // an original disc's battle: its edits to the disc's project
+    S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.row}`, { battle: S.config.battle });
+    S.dirty = false; status(`saved row ${S.orig.row} to the ${S.orig.disc} project`, 'ok');
+    const o = [...$('scenePick').options].find((q) => q.value === 'orig:' + S.orig.row);
+    if (o) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length ? '  [edited]' : '');
+    return;
+  }
   if (!S.name) return;
   await api('/api/scene/' + S.name, { config: S.config, script: $('code').value });
   S.dirty = false; status('saved ' + S.name, 'ok');
@@ -3341,7 +3396,7 @@ $('btnSave').onclick = () => save().catch((e) => status(e.message, 'err'));
 $('btnCheck').onclick = async () => {
   try {
     await save(); status('compiling ...');
-    const r = await api('/api/check/' + S.name, {});
+    const r = S.orig ? await api(`/api/orig/${S.orig.disc}/build`, {}) : await api('/api/check/' + S.name, {});
     status(r.ok ? 'build check passed' : 'build check failed', r.ok ? 'ok' : 'err');
     modal(`<h3>${r.ok ? 'Compiled' : 'Build failed'}</h3><pre>${esc(r.output)}</pre>`);
   } catch (e) { status(e.message, 'err'); }
@@ -3386,6 +3441,7 @@ $('scenePick').onchange = (e) => {
   if (v === '__game') {                               // the game's own scenes: the Game scenes dialog
     e.target.value = S.template ? '' : S.name; $('btnGame').click(); return;
   }
+  if (v && v.startsWith('orig:')) { openOrig(+v.slice(5)).catch((x) => status(x.message, 'err')); return; }
   if (v) openScene(v);
 };
 
@@ -3427,6 +3483,12 @@ $('btnRun').onclick = async () => {
       if (bad.length) { status(`not a character: ${bad.join(', ')}`, 'err'); return; }
     }
     S.game.watch = runWatch();
+    if (S.orig) {                                     // the disc's patched copy, from a town state of that disc
+      const r = await api(`/api/orig/${S.orig.disc}/run/${S.orig.row}`, { entry: 0, setup,
+        watch: { flags: Object.keys(S.game.watch.flags).map(Number), counters: Object.keys(S.game.watch.counters).map(Number) } });
+      if (!r.ok) { modal(`<h3>Build failed</h3><pre>${esc(r.output)}</pre>`); return; }
+      S.game.seq = -1; pollGame(); return;
+    }
     await api('/api/run/' + S.name, { entry: +S.entry || 1, rebuild: $('gRebuild').checked, setup,
       watch: { flags: Object.keys(S.game.watch.flags).map(Number), counters: Object.keys(S.game.watch.counters).map(Number) } });
     S.game.seq = -1; pollGame();
@@ -3476,7 +3538,7 @@ function histCheck(e) {                            // after a user action: a ste
   if (e && e.target === code) return;
   clearTimeout(HIST.timer);
   HIST.timer = setTimeout(() => {
-    if (!S.config || S.template) return;
+    if (!S.config || ro()) return;
     const now = JSON.stringify(S.config);
     if (HIST.last !== null && now !== HIST.last) { HIST.undo.push(HIST.last); if (HIST.undo.length > 300) HIST.undo.shift(); HIST.redo = []; }
     HIST.last = now; histButtons();
