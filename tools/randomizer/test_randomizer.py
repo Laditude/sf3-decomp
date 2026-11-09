@@ -391,8 +391,9 @@ class Enemies(unittest.TestCase):
         self.assertEqual(a.story, self.plan.story); self.assertNotEqual(a.story, b.story)
 
 
-def tiny_x8(codes, mesh_pad=0, attacks=0):
-    """a minimal X8PC sub-model: one 8 x 1 texture, one textured quad, animations with the given codes"""
+def tiny_x8(codes, mesh_pad=0, attacks=0, loads=(), bodies=()):
+    """a minimal X8PC sub-model: one 8 x 1 texture, one textured quad, animations with the given codes; loads: more
+    records (code, start, frames) that load (start | 0x1000), bodies: their chunks (after `attacks` empty ones)"""
     tex = struct.pack('>III', 12, 1, 8) + struct.pack('>HHHH', 8, 1, 0, 0)
     words = struct.pack('>H', 0x0080) + struct.pack('>8H', *[0x8000 | (31 << k % 3 * 5) for k in range(8)]) + bytes(2)
     pts = b''.join(struct.pack('>3i', x << 16, y << 16, 0) for x, y in ((-1, -2), (1, -2), (1, 0), (-1, 0)))
@@ -401,8 +402,9 @@ def tiny_x8(codes, mesh_pad=0, attacks=0):
     # {?, hierarchy 0x10, part table 0x14, no weapon}, push part pop, one part, points 0x30, polygon 0x60, attributes 0x74
     mesh = (struct.pack('>4I', 0, 0x10, 0x14, 0xFFFFFFFF) + b'\xfd\x00\xfe\x00'
             + struct.pack('>7I', 0x30, 4, 0x60, 1, 0x74, 0x80, 0xFFFFFFFF) + pts + poly + attr + bytes(mesh_pad))
-    anim = bytes(0x1C) + b''.join(struct.pack('>HHHHI', 1, 10, c, 0, 0) for c in codes) + b'\xff\xff' + bytes(10)
-    chunks = [tex, words, mesh, anim] + [bytes(16)] * attacks
+    anim = (bytes(0x1C) + b''.join(struct.pack('>HHHHI', 1, 10, c, 0, 0) for c in codes)
+            + b''.join(struct.pack('>HHHHI', 0x1000 | s, n, c, 0, 0) for c, s, n in loads) + b'\xff\xff' + bytes(10))
+    chunks = [tex, words, mesh, anim] + [bytes(16)] * attacks + list(bodies)
     head, body, off = bytearray(), bytearray(), 0x800
     for c in chunks:
         room = (len(c) + 0x7FF) & ~0x7FF
@@ -410,8 +412,83 @@ def tiny_x8(codes, mesh_pad=0, attacks=0):
     return bytes(head + bytes(0x800 - len(head)) + body)
 
 
+def pack_anim(samples):
+    """16-bit samples packed so that X014 0x06099D24 (x8view.unpack_anim) gives them back: each the difference from
+    its channel's prediction, zigzag-coded, raw or (two samples after a code below 0x249) in the bit stream"""
+    M, raw, bits = 0xFFFFFFFF, [], []
+    a = h = m = m2 = 0
+    for s in samples:
+        dlt = (s - a) & 0xFFFF
+        x = 2 * dlt if dlt < 0x8000 else 2 * (0x10000 - dlt) - 1
+        if not m:
+            raw.append(x)
+        else:
+            j = base = 0
+            while x >= base * 8 + 1: base = base * 8 + 1; j += 1
+            bits += [1] * j + [0] + [(x - base) >> (3 * j - 1 - i) & 1 for i in range(3 * j)]
+        v = ((x >> 1) ^ (-(x & 1) & M)) + a & M
+        t = v * 2 - h & M
+        h = (v << 16 | h >> 16) & M
+        a = (t << 16 | a >> 16) & M
+        m, m2 = m2, x < 0x249
+    head = struct.pack(f'>I4x{len(raw)}H', len(samples), *raw)
+    head += bytes(-len(head) % 4)
+    bits += [0] * (-len(bits) % 32)
+    words = [int(''.join(map(str, bits[i:i + 32])), 2) for i in range(0, len(bits), 32)]
+    return head[:4] + struct.pack('>I', len(head) - 4) + head[8:] + struct.pack(f'>{len(words)}I', *words)
+
+
+def anim_chunk(first, last):
+    """a loadable animation chunk with one track keying frames first to last (x8view.anim_keys)"""
+    keys = sorted(set(range(first, last + 1, 5)) | {last})
+    tab = struct.pack(f'>{len(keys)}H', *keys)
+    w0 = (4 + len(tab) + 3) & ~3
+    u = (struct.pack('>I', w0) + tab + bytes(w0 - 4 - len(tab)) + struct.pack('>6I40x', len(keys), 1, 1, 4, 4, 4)
+         + struct.pack('>I60x', 0xFFFFFFFF))
+    return pack_anim(list(struct.unpack(f'>{len(u) // 2}H', u)))
+
+
+class X8Loadable(unittest.TestCase):
+    """x8view.fix_loadable: one loadable entry per record that loads, the chunk holding its frames (packs on monster
+    rigs, Higins and Jaro, had more such records than chunks: X014 crashed on the first past them)"""
+    def test_unpack(self):
+        import x8view
+        rnd = random.Random(5)
+        s = [rnd.randrange(0x10000) for _ in range(50)] + [100 + k for k in range(40)] + [7] * 30
+        self.assertEqual(x8view.unpack_anim(pack_anim(s)), s)
+        self.assertEqual(x8view.anim_keys(anim_chunk(100, 190)), (100, 190))
+
+    def test_repair(self):
+        import x8view, packart
+        att, spell = anim_chunk(100, 190), anim_chunk(300, 350)
+        # as X014 pairs them: Attack close the attack's chunk, Item (the attack's frames) the spell's, Magic none
+        loads = [(0x30, 100, 91), (0x50, 100, 91), (0x40, 300, 51)]
+        d = tiny_x8(ALL_CODES[:3] + [0x80, 0x90, 0xA0], loads=loads, bodies=[att, spell])
+        m = x8view.Model(d)
+        self.assertEqual(m.problems(), [])
+        new, note = x8view.fix_loadable(d)
+        self.assertEqual([c['off'] for c in x8view.chunks(new)[4:]], [m.chunks[k]['off'] for k in (4, 4, 5)])
+        self.assertEqual(new[0x800:], d[0x800:], 'the chunks stay where they are')
+        self.assertEqual(x8view.fix_loadable(new), (new, ''))
+        good = tiny_x8(ALL_CODES[:3], loads=[(0x30, 100, 91), (0x40, 300, 51)], bodies=[att, spell])
+        self.assertEqual(x8view.fix_loadable(good), (good, ''))
+        lost = tiny_x8(ALL_CODES[:3], loads=loads + [(0x60, 400, 20)], bodies=[att, spell])
+        self.assertIn('frames 400-419', ' '.join(x8view.Model(lost).problems()))
+        # packart re-pairs a pack's models as they go in and refuses one it can't mend
+        pack = tempfile.mkdtemp(prefix='pack_')
+        meta = dict(charspec.default_meta(), stages=['P1'], weapons=['Spear'])
+        os.makedirs(os.path.join(pack, 'P1', 'model1'))
+        p = os.path.join(pack, 'P1', 'model1', 'model.x8')
+        with open(p, 'wb') as f: f.write(d)
+        notes = []
+        self.assertEqual(packart.pack_models(pack, meta, 0x10, notes)[0][1], new)
+        self.assertEqual(len(notes), 1)
+        with open(p, 'wb') as f: f.write(lost)
+        with self.assertRaises(SystemExit): packart.pack_models(pack, meta, 0x10)
+
+
 ALL_CODES = [0x00, 0x10, 0x20, 0x30, 0x50, 0x70, 0x80, 0x90, 0xA0]
-FIELD_B = [('Walking', 5), ('Idle (Field)', 2), ('Nodding', 2), ('ShakingHead', 2)]   # Arthur's naming
+FIELD_B =[('Walking', 5), ('Idle (Field)', 2), ('Nodding', 2), ('ShakingHead', 2)]   # Arthur's naming
 FIELD_A = [('Walking', 4), ('Idle (Field)', 3), ('Nodding', 2), ('ShakingHead', 2)]   # Julian's
 BATTLE = [('Walking', 5), ('Idle (Battle)', 3)]
 
@@ -658,6 +735,7 @@ class X8Models(unittest.TestCase):
                 if len(sub) < 0x800 or len(x8view.chunks(sub)) < 4: continue
                 mdl = x8view.Model(sub); n += 1
                 self.assertEqual(mdl.problems() + mdl.notes(), [], f'character {c} sub-model {k}')
+                self.assertEqual(x8view.fix_loadable(sub)[0], sub, f'character {c} sub-model {k}: its own pairing')
                 self.assertEqual(len(mdl.flags), len(mdl.parts), f'character {c} sub-model {k}')
                 self.assertTrue({0x00, 0x10, 0x20, 0x80, 0x90} <= set(mdl.codes()), f'character {c} sub-model {k}')
                 if 0x50 not in mdl.codes(): no_item.add(c)

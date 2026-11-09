@@ -17,7 +17,9 @@ the mask has bit tier x 4 + weapon slot set for each sub-model, which lie in the
 apart). Every bit of the slot's mask and of the pack's gets the pack's model of that stage and weapon slot: the
 stage whose art the pack has (charspec.stage_art: P2 uses P1's), and the stage's first model when the pack has
 none for that weapon slot. The sub-models are padded with zeros to a common stride (a multiple of 0x800, as on the
-disc) and written over the slot's own model file, whose file id the rows keep.
+disc) and written over the slot's own model file, whose file id the rows keep. Each one's loadable animations get
+one header entry per record that loads, the chunk holding its frames (x8view.fix_loadable: packs on monster rigs
+share the attack's chunk among Item and Special 1-3, which crashed X014).
 """
 import os, sys, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,9 +43,10 @@ def pack_mask(meta):
     return w | w << 4 | w << 8
 
 
-def pack_models(folder, meta, mask):
-    """[(bit, model bytes, path)] for every set bit of mask, the pack's model of that stage and weapon slot"""
-    out = []
+def pack_models(folder, meta, mask, notes=None):
+    """[(bit, model bytes, path)] for every set bit of mask, the pack's model of that stage and weapon slot, its
+    loadable animations paired as X014 reads them (x8view.fix_loadable; notes, a list, gets what that changed)"""
+    out, fixed = [], {}
     for b in range(12):
         if not mask >> b & 1: continue
         stage = charspec.stage_art(meta, TIERS[b // 4])
@@ -51,10 +54,15 @@ def pack_models(folder, meta, mask):
         paths = [os.path.join(folder, stage, f'model{b % 4 + 1}', 'model.x8'), os.path.join(folder, stage, 'model1', 'model.x8')]
         p = next((q for q in paths if os.path.isfile(q)), None)
         if p is None: raise SystemExit(f'{folder}: no combat model in stage {stage}')
-        with open(p, 'rb') as f:
-            d = f.read()
-        x8view.Model(d)                                 # it has to read as an X8PC sub-model
-        out.append((b, d, p))
+        if p not in fixed:
+            with open(p, 'rb') as f:
+                d = f.read()
+            try:
+                fixed[p] = x8view.fix_loadable(d)       # it has to read as an X8PC sub-model, too
+            except ValueError as e:
+                raise SystemExit(f'{p}: {e}')
+            if fixed[p][1] and notes is not None: notes.append(f'{os.path.relpath(p, folder)}: {fixed[p][1]}')
+        out.append((b, fixed[p][0], p))
     return out
 
 
@@ -76,13 +84,14 @@ def put_models(disc, t, mod, slot, folder, meta, file=None):
     name = disc.by_index.get(fid)
     if name is None: raise SystemExit(f'slot {slot}: its model row names no file ({fid:#x})')
     mask = mask0 | pack_mask(meta)
-    subs = pack_models(folder, meta, mask)
+    notes = []
+    subs = pack_models(folder, meta, mask, notes)
     stride, data = model_file(subs)
     mod.whole[name] = data
     for tab, base, size in t.c['models']:
         mod.put(tab, base + size * slot, struct.pack('>III', fid, stride, mask))
     mod.rep.append(f'models: slot {slot} ({name}) <- {os.path.basename(folder)}: {len(subs)} sub-models at stride '
-                   f'{stride:#x}, mask {mask:#05x}')
+                   f'{stride:#x}, mask {mask:#05x}' + ''.join(f'; {n}' for n in notes))
     return name, stride, mask, subs
 
 

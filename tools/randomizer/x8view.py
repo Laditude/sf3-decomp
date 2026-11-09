@@ -14,6 +14,10 @@ importer's viewer and the randomizer's checks. Our own reading of the format (27
       polygon of colour colno, 2 a textured one (texture texno, 0x10 / 0x20 flip it horizontally / vertically).
   chunk 3: from +0x1C, 12-byte entries {u16 start frame, u16 frames, u16 code, u16 distance, u32 commands} ended
       by 0xFFFF (ENGINE_NOTES "Combat animations in S3's character models").
+  chunks 4 on: the loadable animations (packed, X014 0x06099D24), one per record whose start frame has bit 0x1000,
+      in the records' order: X014 gives the k-th such record the k-th entry after the first four (0x06094A10 states
+      2 and 6) and reads that entry's room from its offset when the record plays (0x06095424). Unpacked, a chunk's
+      tracks key exactly its record's frames (start & 0xFFF to start + frames - 1) in 2,624 of S3's 2,627 (fix_loadable).
 
 Limits the engine's side-0 buffers set (ENGINE_NOTES "Summon creatures are X8 combat models"): mesh 0x8000 bytes,
 animations 0x18000, textures VDP1 0x1C000 plus 0x10000 overflow. Of S3's 569 models none has more than 512 body
@@ -54,6 +58,113 @@ def chunks(d):
         if off in (0, 0xFFFFFFFF) or off >= len(d): break
         out.append(dict(off=off, size=size, room=room))
     return out
+
+
+def unpack_anim(src, limit=None):
+    """a loadable animation chunk unpacked as X014 0x06099D24 does -> [u16]: {u32 samples, u32 the bit stream's offset
+    from +4}, then 16-bit raw values; two channels take turns, each sample a raw value or, two samples after one below
+    0x249, a code from the bit stream (ones, each adding 3 bits and 8 x the base + 1, a zero, the bits); zigzag-decoded
+    and added to the channel's prediction (twice its last less the one before). limit: the first so many samples"""
+    if len(src) < 8: return []
+    n, boff = struct.unpack_from('>II', src, 0)
+    if limit is not None: n = min(n, limit)
+    raw, bitp, buf = 8, 4 + boff, 0x80000000
+    M = 0xFFFFFFFF
+
+    def bit():
+        nonlocal buf, bitp
+        b = buf >> 31
+        buf = buf << 1 & M
+        if b and not buf:
+            w = int.from_bytes(src[bitp:bitp + 4], 'big'); bitp += 4
+            b = w >> 31
+            buf = (w << 1 | 1) & M
+        return b
+    out, a, h, m, m2 = [], 0, 0, 0, 0
+    for _ in range(n):
+        if not m:
+            if raw + 2 > len(src): break
+            v = src[raw] << 8 | src[raw + 1]; raw += 2
+        else:
+            base = k = 0
+            while bit():
+                base = base * 8 + 1; k += 3
+            v = 0
+            for _ in range(k): v = v * 2 + bit()
+            v += base
+        mn = v < 0x249
+        v = ((v >> 1) ^ (-(v & 1) & M)) + a & M
+        out.append(v & 0xFFFF)
+        t = v * 2 - h & M
+        h = (v << 16 | h >> 16) & M
+        a = (t << 16 | a >> 16) & M
+        m, m2 = m2, mn
+    return out
+
+
+def anim_keys(chunk):
+    """(first, last) key frame over every track of a loadable animation chunk (unpacked: its first word the offset of
+    64-byte track records {u32 key counts x 3, u32 their frame tables x 3, ...} ended by -1), None when it has none"""
+    s = unpack_anim(chunk)
+    u = struct.pack(f'>{len(s)}H', *s)
+    if len(u) < 4: return None
+    keys, o = [], struct.unpack_from('>I', u, 0)[0]
+    while o + 64 <= len(u):
+        e = struct.unpack_from('>16I', u, o)
+        if e[0] == 0xFFFFFFFF: break
+        for cnt, tab in zip(e[0:3], e[3:6]):
+            if cnt <= 0x1000 and tab + 2 * cnt <= len(u): keys += struct.unpack_from(f'>{cnt}H', u, tab)
+        o += 64
+    return (min(keys), max(keys)) if keys else None
+
+
+def loadable_pick(model):
+    """for each animation record flagged 0x1000 (in order), the loadable chunk (index from 4) holding its frames, or
+    None when the model's own pairing already does (X014 gives the k-th such record the k-th entry after the first
+    four: the record's frames start the entry's chunk; extra entries are never read). Each record gets the chunk whose
+    first key is its start frame (anim_keys), one whose last is its last frame first. ValueError when a record has
+    no entry of its own and no chunk holds its frames. The pairing of a model whose entries are as many as its records
+    stays when one of them holds no frames it can be matched by (as the disc's X8PC38X, a chunk without tracks)."""
+    d, cs = model.d, model.chunks
+    fl = [a for a in model.anims if a['start'] & 0x1000]
+    ch = cs[4:]
+    body = lambda c: d[c['off']:c['off'] + c['size']]
+    first = lambda c: (unpack_anim(body(c), 3) + [None] * 3)[2]  # the first track's first key (its table at +4)
+    if len(ch) >= len(fl) and all(first(c) == a['start'] & 0xFFF for a, c in zip(fl, ch)):
+        return None
+    keys = [anim_keys(body(c)) for c in ch]
+    pick = []
+    for a in fl:
+        s = a['start'] & 0xFFF
+        e = s + a['frames'] - 1
+        cand = [i for i, k in enumerate(keys) if k and k[0] == s]
+        cand = [i for i in cand if keys[i][1] == e] or cand
+        if not cand:
+            if len(ch) >= len(fl): return None
+            raise ValueError(f'{ANIM_NAMES.get(a["code"], hex(a["code"]))} ({a["code"]:#04x}, frames {s}-{e}) is loaded '
+                             f'from a chunk of its own, and none of the {len(ch)} holds those frames')
+        pick.append(cand[0] + 4)
+    return None if pick == list(range(4, 4 + len(pick))) else pick
+
+
+def fix_loadable(d):
+    """(sub-model, note): d with one loadable entry per animation record flagged 0x1000, in the records' order, each
+    the entry of the chunk holding that record's frames (loadable_pick); d itself and '' when its own pairing holds.
+    Packs built on a monster rig name the attack's frames for animations the monster hasn't (Item, Special 1-3) and
+    so have more such records than chunks: X014 reads the records past its entries as 0 bytes from offset 0 and
+    unpacks a stale buffer, an address error (Higins and Jaro in Beetle, 9 Nov 2026). The chunks stay where they are."""
+    mdl = Model(d)
+    pick = loadable_pick(mdl)
+    if pick is None: return d, ''
+    head = bytearray(d[:64]) + bytes(0x800 - 64)
+    for k, i in enumerate(pick):
+        c = mdl.chunks[i]
+        struct.pack_into('>IIII', head, 64 + 16 * k, c['off'], c['size'], c['room'], 0)
+    struct.pack_into('>I', head, 64 + 16 * len(pick), 0xFFFFFFFF)
+    codes = [a['code'] for a in mdl.anims if a['start'] & 0x1000]
+    note = (f'loadable animations {" ".join(f"{c:#04x}" for c in codes)} on chunks {" ".join(map(str, pick))} '
+            f'({len(mdl.chunks) - 4} in the file)')
+    return bytes(head) + d[0x800:], note
 
 
 def hierarchy(m, at, nparts):
@@ -129,12 +240,18 @@ class Model:
             self.anims.append(dict(start=start, frames=n, code=code, distance=dist, commands=cmds)); o += 12
 
     def problems(self):
-        """sizes the engine's buffers can't hold, and more attack animations than any disc model has"""
+        """sizes the engine's buffers can't hold, more attack animations than any disc model has, and a loadable
+        animation whose frames no chunk holds (fix_loadable mends the rest as packart writes the model)"""
         out = []
         if self.mesh_bytes > MESH_MAX: out.append(f'mesh {self.mesh_bytes:#x} bytes > {MESH_MAX:#x}')
         if self.anim_bytes > ANIM_MAX: out.append(f'animations {self.anim_bytes:#x} bytes > {ANIM_MAX:#x}')
         if self.tex_bytes > TEX_MAX: out.append(f'textures {self.tex_bytes:#x} bytes > {TEX_MAX:#x}')
-        if self.attack_chunks > ATTACKS_MAX: out.append(f'{self.attack_chunks} attack animations > {ATTACKS_MAX}')
+        n = max(self.attack_chunks, sum(1 for a in self.anims if a['start'] & 0x1000))
+        if n > ATTACKS_MAX: out.append(f'{n} attack animations > {ATTACKS_MAX}')
+        try:
+            loadable_pick(self)
+        except ValueError as e:
+            out.append(str(e))
         return out
 
     def notes(self):
