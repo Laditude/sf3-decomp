@@ -5,9 +5,9 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605F7C4 ((s32 (*)())0x0605F7C4)
-#define f_0605FEEC ((s32 (*)())0x0605FEEC)
-#define f_0606100C ((s32 (*)())0x0606100C)
+#define f_0605F7C4 ((s32 (*)())FN(0x0605F7C4))
+#define f_0605FEEC ((s32 (*)())FN(0x0605FEEC))
+#define f_0606100C ((s32 (*)())FN(0x0606100C))
 undefined4 f_0605E06C(void);
 void f_0605E0C4(void);
 void f_0605E2BC(void);
@@ -105,7 +105,7 @@ ORIG(0x0605E2BC) void f_0605E2BC(void)
   iVar2 = (*(volatile u32 *)0x06062AE4);
   *(dword *)((*(volatile u32 *)0x06062AE4) + 0x34) = 0x30000;
   *(dword *)(iVar2 + 0x38) = 0x10000;
-  s1st_task_add(0x605e44c,0x100);
+  s1st_task_add(FN(0x0605E44C),0x100);
   if (((*(volatile u32 *)0x06062AE8) != 0) && ((*(volatile u32 *)0x06062AE4) != 0)) {
     while (iVar2 = f_0605FEEC(0x60629ec,4,0x1c,&(*(int *)((u8 *)pipe_frame + 0x0))), iVar2 == 0) {
       x005_obj_move_to((*(volatile u32 *)0x06062AE8),(*(int *)((u8 *)pipe_frame + 0x0)),(*(int *)((u8 *)pipe_frame + 0x4)),(*(int *)((u8 *)pipe_frame + 0x8)));
@@ -135,7 +135,7 @@ ORIG(0x0605E2BC) void f_0605E2BC(void)
     *(undefined4 *)(iVar1 + 0x28) = 0;
     *(undefined4 *)(iVar1 + 0x2c) = 0;
     *(undefined4 *)(iVar1 + 0x30) = 0;
-    s1st_task_remove(0x605e44c);
+    s1st_task_remove(FN(0x0605E44C));
   }
   return;
 }
@@ -216,11 +216,11 @@ ORIG(0x0605E4D0) void f_0605E4D0(void)
 #include "ghidra.h"
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605F430 ((s32 (*)())0x0605F430)
-#define f_0605F4B0 ((s32 (*)())0x0605F4B0)
-#define f_0605F9F8 ((s32 (*)())0x0605F9F8)
-#define f_0605FAF4 ((s32 (*)())0x0605FAF4)
-#define f_06060410 ((s32 (*)())0x06060410)
+#define f_0605F430 ((s32 (*)())FN(0x0605F430))
+#define f_0605F4B0 ((s32 (*)())FN(0x0605F4B0))
+#define f_0605F9F8 ((s32 (*)())FN(0x0605F9F8))
+#define f_0605FAF4 ((s32 (*)())FN(0x0605FAF4))
+#define f_06060410 ((s32 (*)())FN(0x06060410))
 void f_0605E788(void);
 
 ORIG(0x0605E788) void f_0605E788(void)

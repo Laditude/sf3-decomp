@@ -16,18 +16,18 @@
 #define FUN_0607042c ((s32 (*)())0x0607042C)
 #define FUN_06070450 ((s32 (*)())0x06070450)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605E85C ((s32 (*)())0x0605E85C)
-#define f_0605E95C ((s32 (*)())0x0605E95C)
-#define f_0605F1C0 ((s32 (*)())0x0605F1C0)
-#define f_060602B0 ((s32 (*)())0x060602B0)
-#define f_06060FA8 ((s32 (*)())0x06060FA8)
-#define f_060611DC ((s32 (*)())0x060611DC)
+#define f_0605E85C ((s32 (*)())FN(0x0605E85C))
+#define f_0605E95C ((s32 (*)())FN(0x0605E95C))
+#define f_0605F1C0 ((s32 (*)())FN(0x0605F1C0))
+#define f_060602B0 ((s32 (*)())FN(0x060602B0))
+#define f_06060FA8 ((s32 (*)())FN(0x06060FA8))
+#define f_060611DC ((s32 (*)())FN(0x060611DC))
 #define f_06061FAC ((s32 (*)())0x06061FAC)
 #define f_06062354 ((s32 (*)())0x06062354)
-#define f_060623DC ((s32 (*)())0x060623DC)
-#define f_060628B0 ((s32 (*)())0x060628B0)
-#define f_06062F4C ((s32 (*)())0x06062F4C)
-#define f_060631D4 ((s32 (*)())0x060631D4)
+#define f_060623DC ((s32 (*)())FN(0x060623DC))
+#define f_060628B0 ((s32 (*)())FN(0x060628B0))
+#define f_06062F4C ((s32 (*)())FN(0x06062F4C))
+#define f_060631D4 ((s32 (*)())FN(0x060631D4))
 undefined4 f_0605E1F0(void);
 void f_0605E208(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6);
 undefined4 f_0605E348(int param_1);
@@ -317,7 +317,7 @@ ORIG(0x0605EB5C) undefined4 f_0605EB5C(void)
   x002_cutscene_begin();
   x012_battle_tables_mask(fr.buf);
   f_0605E8C8();
-  s1st_task_add(0x605e92c,0);
+  s1st_task_add(FN(0x0605E92C),0);
   (*(volatile u32 *)0x06066548) = FUN_06070408(0x721a);
   *(undefined1 *)((*(volatile u32 *)0x06066548) + 0x5c) = 0;
   *(dword *)((*(volatile u32 *)0x06066548) + 0x1c) = 0x10000;
@@ -491,7 +491,7 @@ ORIG(0x0605EB5C) undefined4 f_0605EB5C(void)
   s1st_fade_wait();
   iVar2 = 0x80;
   x012_e19(0x1d,0x80);
-  s1st_task_remove(0x605e92c);
+  s1st_task_remove(FN(0x0605E92C));
   *(undefined1 *)((*(volatile u32 *)0x06066548) + 0x5c) = 0;
   iVar3 = 0;
   do {
@@ -1339,7 +1339,7 @@ ORIG(0x06061EC4) undefined1 f_06061EC4(short param_1,short param_2)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_cos ((s32 (*)())0x060057E0)
-#define f_0605F2EC ((s32 (*)())0x0605F2EC)
+#define f_0605F2EC ((s32 (*)())FN(0x0605F2EC))
 undefined4 f_0605E684(void);
 void f_0605EA30(int param_1);
 undefined4 f_06061BE8(void);

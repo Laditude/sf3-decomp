@@ -6,8 +6,8 @@
 #include "ghidra.h"
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605FC74 ((s32 (*)())0x0605FC74)
-#define f_0605FCEC ((s32 (*)())0x0605FCEC)
+#define f_0605FC74 ((s32 (*)())FN(0x0605FC74))
+#define f_0605FCEC ((s32 (*)())FN(0x0605FCEC))
 void f_0605E06C(void);
 void f_0605E0F8(void);
 void f_0605E1BC(void);
@@ -503,11 +503,11 @@ ORIG(0x06061AD4) void f_06061AD4(undefined4 param_1,uint param_2)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EEC0 ((s32 (*)())0x0605EEC0)
-#define f_0605F848 ((s32 (*)())0x0605F848)
-#define f_0605F8C8 ((s32 (*)())0x0605F8C8)
-#define f_0605FF0C ((s32 (*)())0x0605FF0C)
-#define f_060604AC ((s32 (*)())0x060604AC)
+#define f_0605EEC0 ((s32 (*)())FN(0x0605EEC0))
+#define f_0605F848 ((s32 (*)())FN(0x0605F848))
+#define f_0605F8C8 ((s32 (*)())FN(0x0605F8C8))
+#define f_0605FF0C ((s32 (*)())FN(0x0605FF0C))
+#define f_060604AC ((s32 (*)())FN(0x060604AC))
 undefined4 f_0605ED44(void);
 
 ORIG(0x0605ED44) undefined4 f_0605ED44(void)
@@ -556,14 +556,14 @@ ORIG(0x06061D98) void f_06061D98(void)
   (*(volatile u32 *)0x06063B50) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063B54) = s1st_vdp1_slot_alloc(iVar1,0x30,0x30,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x6063824,0x60619b4,1);
+  s1st_dsp_job_new(0x11,0x6063824,FN(0x060619B4),1);
   s1st_dsp_job_chain(0x22,0x606384c,0);
   s1st_dsp_job_chain(0x22,0x6063888,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x0606373C) = s1st_vdp1_slot_alloc(iVar1,0x30,0x30,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063778) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x60636e4,0x60619b4,1);
+  s1st_dsp_job_new(0x11,0x60636e4,FN(0x060619B4),1);
   s1st_dsp_job_chain(0x22,0x606370c,0);
   s1st_dsp_job_chain(0x22,0x6063748,0);
   f_06061900();
@@ -610,7 +610,7 @@ ORIG(0x06061D98) void f_06061D98(void)
   do {
     a2 = 0;
     if (uVar2 == 6) {
-      a2 = 0x6061ad4;
+      a2 = FN(0x06061AD4);
     }
     s1st_dsp_job_chain(0x33,a1,a2);
     uVar2 = uVar2 + 1;

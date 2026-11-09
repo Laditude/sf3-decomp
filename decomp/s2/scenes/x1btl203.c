@@ -11,18 +11,18 @@
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605F67C ((s32 (*)())0x0605F67C)
-#define f_0605FA38 ((s32 (*)())0x0605FA38)
-#define f_0605FB88 ((s32 (*)())0x0605FB88)
-#define f_0605FBE4 ((s32 (*)())0x0605FBE4)
-#define f_0605FC88 ((s32 (*)())0x0605FC88)
-#define f_0605FD08 ((s32 (*)())0x0605FD08)
-#define f_0605FD9C ((s32 (*)())0x0605FD9C)
-#define f_0605FDF8 ((s32 (*)())0x0605FDF8)
-#define f_0605FE48 ((s32 (*)())0x0605FE48)
-#define f_060600DC ((s32 (*)())0x060600DC)
-#define f_06060DD8 ((s32 (*)())0x06060DD8)
-#define f_06061A70 ((s32 (*)())0x06061A70)
+#define f_0605F67C ((s32 (*)())FN(0x0605F67C))
+#define f_0605FA38 ((s32 (*)())FN(0x0605FA38))
+#define f_0605FB88 ((s32 (*)())FN(0x0605FB88))
+#define f_0605FBE4 ((s32 (*)())FN(0x0605FBE4))
+#define f_0605FC88 ((s32 (*)())FN(0x0605FC88))
+#define f_0605FD08 ((s32 (*)())FN(0x0605FD08))
+#define f_0605FD9C ((s32 (*)())FN(0x0605FD9C))
+#define f_0605FDF8 ((s32 (*)())FN(0x0605FDF8))
+#define f_0605FE48 ((s32 (*)())FN(0x0605FE48))
+#define f_060600DC ((s32 (*)())FN(0x060600DC))
+#define f_06060DD8 ((s32 (*)())FN(0x06060DD8))
+#define f_06061A70 ((s32 (*)())FN(0x06061A70))
 undefined4 f_0605E1EC(void);
 undefined4 f_0605E8AC(undefined4 param_1,int param_2,int param_3,int param_4);
 undefined4 f_0605EA04(int param_1);
@@ -344,7 +344,7 @@ ORIG(0x0605E8AC) undefined4 f_0605E8AC(undefined4 param_1,int param_2,int param_
       x012_cost_fill(0x1e,iVar1,a2,a3);
       (*(volatile u32 *)0x06023B04) = 0x9bc;
       x012_e19(-1,0x80,a2,a3);
-      s1st_task_add(0x605faa0,0x100);
+      s1st_task_add(FN(0x0605FAA0),0x100);
       x012_cost_fill(0x3c,a1,a2,a3);
       iVar1 = x012_unit_path_to(0x100,a1,a2,a3);
       *(undefined1 *)(iVar1 + 0x5c) = 1;
@@ -353,7 +353,7 @@ ORIG(0x0605E8AC) undefined4 f_0605E8AC(undefined4 param_1,int param_2,int param_
       iVar1 = f_06060DD8(0xff);
       *(undefined1 *)(iVar1 + 0x5c) = 0;
       x012_cost_fill(0x14,a1,a2,a3);
-      s1st_task_remove(0x605faa0);
+      s1st_task_remove(FN(0x0605FAA0));
       x012_cost_fill(0x28,a1,a2,a3);
       x002_flag_set(0x814);
       ((s32 (*)())f_0605EFE8)(0);

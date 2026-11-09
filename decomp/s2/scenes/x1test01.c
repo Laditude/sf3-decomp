@@ -135,7 +135,7 @@ ORIG(0x0605F96C) void f_0605F96C(void)
   a1 = 0x60613d0;
   iVar3 = 0;
   do {
-    s1st_dsp_job_new(0x11,iVar3 + 0x6061358,0x605f5d4,1);
+    s1st_dsp_job_new(0x11,iVar3 + 0x6061358,FN(0x0605F5D4),1);
     iVar1 = s1st_tex_addr((u16)((int)*(undefined2 *)(iVar2 * 2 + 0x60632c8)));
     *(int *)(a1 + 0x30) = iVar1;
     s1st_dsp_job_new(0x22,a1,0,1);

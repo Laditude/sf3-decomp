@@ -8,12 +8,12 @@
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_060604CC ((s32 (*)())0x060604CC)
-#define f_0606054C ((s32 (*)())0x0606054C)
-#define f_060608F8 ((s32 (*)())0x060608F8)
-#define f_06060A94 ((s32 (*)())0x06060A94)
-#define f_060610D4 ((s32 (*)())0x060610D4)
-#define f_06061528 ((s32 (*)())0x06061528)
+#define f_060604CC ((s32 (*)())FN(0x060604CC))
+#define f_0606054C ((s32 (*)())FN(0x0606054C))
+#define f_060608F8 ((s32 (*)())FN(0x060608F8))
+#define f_06060A94 ((s32 (*)())FN(0x06060A94))
+#define f_060610D4 ((s32 (*)())FN(0x060610D4))
+#define f_06061528 ((s32 (*)())FN(0x06061528))
 undefined4 f_0605E078(void);
 void f_0605E0BC(void);
 undefined4 f_0605F918(void);

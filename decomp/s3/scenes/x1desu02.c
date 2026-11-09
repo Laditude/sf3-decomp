@@ -5,10 +5,10 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605F75C ((s32 (*)())0x0605F75C)
-#define f_0605F7F4 ((s32 (*)())0x0605F7F4)
-#define f_0605FE84 ((s32 (*)())0x0605FE84)
-#define f_06060FC0 ((s32 (*)())0x06060FC0)
+#define f_0605F75C ((s32 (*)())FN(0x0605F75C))
+#define f_0605F7F4 ((s32 (*)())FN(0x0605F7F4))
+#define f_0605FE84 ((s32 (*)())FN(0x0605FE84))
+#define f_06060FC0 ((s32 (*)())FN(0x06060FC0))
 undefined4 f_0605E06C(void);
 void f_0605E150(void);
 void f_0605E5DC(void);
@@ -21,7 +21,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   (*(volatile u32 *)0x06062BA4) = *(undefined4 *)((*(volatile u32 *)0x06062B9C) + 0x14);
   (*(volatile u8 *)0x06062BA0) = 1;
   (*(volatile u32 *)0x06062BA8) = f_0605F75C(0x4000);
-  s1st_task_add(0x605e8d4,0x100);
+  s1st_task_add(FN(0x0605E8D4),0x100);
   x002_cutscene_end();
   switch(*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12)) {
   case 0:
@@ -289,10 +289,10 @@ ORIG(0x0605E8D4) void f_0605E8D4(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F3C8 ((s32 (*)())0x0605F3C8)
-#define f_0605F448 ((s32 (*)())0x0605F448)
-#define f_0605FA8C ((s32 (*)())0x0605FA8C)
-#define f_060603C4 ((s32 (*)())0x060603C4)
+#define f_0605F3C8 ((s32 (*)())FN(0x0605F3C8))
+#define f_0605F448 ((s32 (*)())FN(0x0605F448))
+#define f_0605FA8C ((s32 (*)())FN(0x0605FA8C))
+#define f_060603C4 ((s32 (*)())FN(0x060603C4))
 s32 f_0605E9DC(void);
 
 ORIG(0x0605E9DC) s32 f_0605E9DC(void)

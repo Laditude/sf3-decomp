@@ -5,11 +5,11 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x002_record_load ((s32 (*)())0x0602A1A4)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605F370 ((s32 (*)())0x0605F370)
-#define f_0606012C ((s32 (*)())0x0606012C)
-#define f_060601C4 ((s32 (*)())0x060601C4)
-#define f_0606023C ((s32 (*)())0x0606023C)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605F370 ((s32 (*)())FN(0x0605F370))
+#define f_0606012C ((s32 (*)())FN(0x0606012C))
+#define f_060601C4 ((s32 (*)())FN(0x060601C4))
+#define f_0606023C ((s32 (*)())FN(0x0606023C))
 #define f_06061438 ((s32 (*)())0x06061438)
 #define f_06062F64 ((s32 (*)())0x06062F64)
 undefined4 f_0605E22C(void);

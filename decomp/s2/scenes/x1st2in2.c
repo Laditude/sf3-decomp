@@ -7,11 +7,11 @@
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06060544 ((s32 (*)())0x06060544)
-#define f_060605DC ((s32 (*)())0x060605DC)
-#define f_06060654 ((s32 (*)())0x06060654)
-#define f_06060968 ((s32 (*)())0x06060968)
-#define f_06061AA0 ((s32 (*)())0x06061AA0)
+#define f_06060544 ((s32 (*)())FN(0x06060544))
+#define f_060605DC ((s32 (*)())FN(0x060605DC))
+#define f_06060654 ((s32 (*)())FN(0x06060654))
+#define f_06060968 ((s32 (*)())FN(0x06060968))
+#define f_06061AA0 ((s32 (*)())FN(0x06061AA0))
 void f_0605E06C(void);
 void f_0605E178(void);
 void f_0605E1FC(void);
@@ -912,7 +912,7 @@ ORIG(0x06061BC4) void f_06061BC4(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x06062824) = 0;
-  s1st_task_add(0x60609e4,0x100);
+  s1st_task_add(FN(0x060609E4),0x100);
   (*(volatile u32 *)0x06063650) = param_2;
   (*(volatile u32 *)0x06063654) = param_3;
   (*(volatile u32 *)0x06063658) = param_4;
@@ -927,7 +927,7 @@ ORIG(0x06061BC4) void f_06061BC4(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x60609e4);
+  s1st_task_remove(FN(0x060609E4));
   return;
 }
 

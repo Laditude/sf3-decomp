@@ -17,7 +17,7 @@
 #define x022_free_sprites   CALLF(0x06070468, void, (void))         /* X022 94 */
 #define x022_balloon        CALLF(0x06070474, void, (s32, s32))     /* X022 95 */
 #define x012_set_ai_mode    CALLF(0x060701BC, void, (s32, s32))     /* X012 37 */
-#define b307_062B04         CALLF(0x06062B04, void, (s32, s32, s32, s32))   /* shared, not yet in C */
+#define b307_062B04         CALLF(FN(0x06062B04), void, (s32, s32, s32, s32))   /* shared, not yet in C */
 
 #define MSG                 MEM32(0x06023B04)
 #define FADE_MASK           MEM32(0x06023AF0)

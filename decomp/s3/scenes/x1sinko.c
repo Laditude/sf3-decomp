@@ -8,7 +8,7 @@
 #define s1st_sin ((s32 (*)())0x06005804)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0606241C ((s32 (*)())0x0606241C)
+#define f_0606241C ((s32 (*)())FN(0x0606241C))
 undefined4 f_0605E0CC(void);
 void f_0605E9B0(void);
 void f_060606F0(int *param_1,int param_2);
@@ -33,11 +33,11 @@ ORIG(0x0605E0CC) undefined4 f_0605E0CC(void)
     iVar1 = x002_flag_test(0xc9a);
     if (iVar1 != 0) goto LAB_0605e104;
     x002_flag_set(0xc9a);
-    pcVar2 = (code *)0x605e130;
+    pcVar2 = (code *)FN(0x0605E130);
   }
   else {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) != 5) goto LAB_0605e104;
-    pcVar2 = (code *)0x605e9b0;
+    pcVar2 = (code *)FN(0x0605E9B0);
   }
   (*pcVar2)();
 LAB_0605e104:
@@ -411,7 +411,7 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   s1st_wait_frames(3);
   s1st_sound_cmd(0x25c);
   s1st_wait_frames(3);
-  s1st_task_add(0x60609f4,0x100);
+  s1st_task_add(FN(0x060609F4),0x100);
   x022_wait(0x1e);
   x022_actor_run_script(0x42,0x6063974);
   x022_actor_wait_script(0x42);
@@ -434,7 +434,7 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   x022_actor_turn_toward(0x28,0x42);
   x022_actor_turn_toward(0x2b,0x42);
   x022_actor_turn_toward(0x20,0x42);
-  s1st_task_remove(0x60609f4);
+  s1st_task_remove(FN(0x060609F4));
   x022_wait(0x1e);
   s1st_sound_cmd(0x25d);
   s1st_wait_frames(3);
@@ -566,7 +566,7 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   s1st_fade_wait();
   x022_actor_set_anim(0x41,2);
   s1st_sound_cmd(0x25d);
-  s1st_task_add(0x6060d08,0x100);
+  s1st_task_add(FN(0x06060D08),0x100);
   x022_actor_sprite_mode(0,1);
   x022_wait(0x1e);
   x022_flash(2);
@@ -599,7 +599,7 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   x022_flash_wait();
   x022_fade_color(0,0,0);
   s1st_fade_wait();
-  s1st_task_remove(0x6060d08);
+  s1st_task_remove(FN(0x06060D08));
   x022_wait(0x1e);
   x022_actor_boing(0x41,2);
   x022_say(0x41,0x80);
@@ -625,8 +625,8 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   iVar2 = x022_actor_get(0x1f);
   *(undefined1 *)(iVar2 + 0x5c) = 0;
   (*(volatile u16 *)0x06065B08) = 1;
-  s1st_task_add(0x6060774,0x100);
-  s1st_task_add(0x6060850,0x100);
+  s1st_task_add(FN(0x06060774),0x100);
+  s1st_task_add(FN(0x06060850),0x100);
   s1st_sound_cmd(0x21d);
   x022_fade_color(0,0,0x1f);
   s1st_fade_wait();
@@ -639,8 +639,8 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   *(undefined1 *)(iVar2 + 0x5c) = 1;
   x022_actor_boing(0x1f,2);
   x022_actor_wait_script(0x1f);
-  s1st_task_remove(0x6060850);
-  s1st_task_remove(0x6060774);
+  s1st_task_remove(FN(0x06060850));
+  s1st_task_remove(FN(0x06060774));
   iVar2 = (*(volatile u32 *)0x06065B1C);
   *(dword *)((*(volatile u32 *)0x06065B1C) + 0xc) = 0x10000000;
   *(dword *)(iVar2 + 0x14) = 0x10000000;
@@ -662,8 +662,8 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   *(undefined1 *)(iVar2 + 0x5c) = 0;
   *(undefined1 *)((*(volatile u32 *)0x06065B1C) + 0x5c) = 1;
   (*(volatile u16 *)0x06065B08) = 1;
-  s1st_task_add(0x6060774,0x100);
-  s1st_task_add(0x6060850,0x100);
+  s1st_task_add(FN(0x06060774),0x100);
+  s1st_task_add(FN(0x06060850),0x100);
   s1st_sound_cmd(0x21d);
   x022_actor_boing(0x41,2);
   x022_actor_set_anim(0x41,5);
@@ -726,8 +726,8 @@ ORIG(0x0605E9B0) void f_0605E9B0(void)
   *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
   x022_actor_set_anim(0x41,2);
   x022_actor_walk_to(0x41,0x4700000,0x2d00000);
-  s1st_task_remove(0x6060850);
-  s1st_task_remove(0x6060774);
+  s1st_task_remove(FN(0x06060850));
+  s1st_task_remove(FN(0x06060774));
   iVar2 = (*(volatile u32 *)0x06065B1C);
   *(dword *)((*(volatile u32 *)0x06065B1C) + 0xc) = 0x10000000;
   *(dword *)(iVar2 + 0x14) = 0x10000000;
@@ -1029,7 +1029,7 @@ ORIG(0x06060850) void f_06060850(void)
       iVar1 = x022_actor_get(0);
       iVar2 = s1st_sin((int)*psVar3);
       *(int *)(a0 + 0x44) = *(int *)(iVar1 + 0x14) + iVar2 * 0x18;
-      *(dword *)(a0 + 0x70) = 0x6060958;
+      *(dword *)(a0 + 0x70) = FN(0x06060958);
       x005_obj_set_script(a0,0x6064074);
     }
   }
@@ -1106,7 +1106,7 @@ ORIG(0x060609F4) void f_060609F4(void)
       *(dword *)(iVar1 + 0x34) = 0x80000;
       *(dword *)(iVar1 + 0x38) = 0x10000;
       *(undefined2 *)(iVar1 + 0x68) = 0;
-      *(dword *)(iVar1 + 0x70) = 0x6060b64;
+      *(dword *)(iVar1 + 0x70) = FN(0x06060B64);
       x005_obj_set_script(iVar1,0x606409c);
     }
   }
@@ -1136,7 +1136,7 @@ ORIG(0x06060B98) void f_06060B98(void)
       *(dword *)(a0 + 0x34) = 0xa0000;
       *(dword *)(a0 + 0x38) = 0x20000;
       *(undefined2 *)(a0 + 0x68) = 0;
-      *(dword *)(a0 + 0x70) = 0x6060b64;
+      *(dword *)(a0 + 0x70) = FN(0x06060B64);
       x005_obj_set_script(a0,0x60640b4);
       iVar1 = iVar1 + 1;
     }
@@ -1166,7 +1166,7 @@ ORIG(0x06060D08) int f_06060D08(void)
       *(dword *)(a0 + 0x34) = 0x80000;
       *(dword *)(a0 + 0x38) = 0x10000;
       *(undefined2 *)(a0 + 0x68) = 0;
-      *(dword *)(a0 + 0x70) = 0x6060ed4;
+      *(dword *)(a0 + 0x70) = FN(0x06060ED4);
       pipe_r0 = ((s32 (*)())x005_obj_set_script)(a0,0x606412c);
       iVar1 = pipe_r0;
     }
@@ -1250,7 +1250,7 @@ ORIG(0x06060C28) undefined4 f_06060C28(int param_1)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_load_flush ((s32 (*)())0x06011F7C)
-#define f_0606061C ((s32 (*)())0x0606061C)
+#define f_0606061C ((s32 (*)())FN(0x0606061C))
 void f_0605E130(void);
 
 ORIG(0x0605E130) void f_0605E130(void)

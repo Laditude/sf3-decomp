@@ -11,9 +11,9 @@
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605E0F8 ((s32 (*)())0x0605E0F8)
-#define f_0605F2A4 ((s32 (*)())0x0605F2A4)
-#define f_0605F3A0 ((s32 (*)())0x0605F3A0)
+#define f_0605E0F8 ((s32 (*)())FN(0x0605E0F8))
+#define f_0605F2A4 ((s32 (*)())FN(0x0605F2A4))
+#define f_0605F3A0 ((s32 (*)())FN(0x0605F3A0))
 undefined4 f_0605E06C(void);
 void f_0605E704(void);
 void f_0605E9AC(void);

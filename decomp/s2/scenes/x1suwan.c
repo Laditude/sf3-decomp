@@ -7,13 +7,13 @@
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605EEFC ((s32 (*)())0x0605EEFC)
-#define f_0605EFF4 ((s32 (*)())0x0605EFF4)
-#define f_060606E4 ((s32 (*)())0x060606E4)
-#define f_0606077C ((s32 (*)())0x0606077C)
-#define f_060607F4 ((s32 (*)())0x060607F4)
-#define f_06060F10 ((s32 (*)())0x06060F10)
-#define f_0606133C ((s32 (*)())0x0606133C)
+#define f_0605EEFC ((s32 (*)())FN(0x0605EEFC))
+#define f_0605EFF4 ((s32 (*)())FN(0x0605EFF4))
+#define f_060606E4 ((s32 (*)())FN(0x060606E4))
+#define f_0606077C ((s32 (*)())FN(0x0606077C))
+#define f_060607F4 ((s32 (*)())FN(0x060607F4))
+#define f_06060F10 ((s32 (*)())FN(0x06060F10))
+#define f_0606133C ((s32 (*)())FN(0x0606133C))
 #define f_06062354 ((s32 (*)())0x06062354)
 int f_0605E078(void);
 undefined4 f_0605E0AC(void);
@@ -584,7 +584,7 @@ ORIG(0x0605F01C) void f_0605F01C(int param_1)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605ef9c);
+  s1st_task_remove(FN(0x0605EF9C));
   f_0605EFF4((s8)((int)(char)param_1));
   s1st_sound_cmd(0x20c);
   x022_actor_set_pos(0x14,(int)sVar1 << 0x10,(int)sVar2 << 0x10);
@@ -978,7 +978,7 @@ ORIG(0x06061560) int f_06061560(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06060B08 ((s32 (*)())0x06060B08)
+#define f_06060B08 ((s32 (*)())FN(0x06060B08))
 void f_06061460(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, dword param_5);
 
 ORIG(0x06061460) void f_06061460(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, dword param_5)
@@ -998,7 +998,7 @@ ORIG(0x06061460) void f_06061460(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x06062C74) = 0;
-  s1st_task_add(0x6060b84,0x100);
+  s1st_task_add(FN(0x06060B84),0x100);
   (*(volatile u32 *)0x06063870) = param_2;
   (*(volatile u32 *)0x06063874) = param_3;
   (*(volatile u32 *)0x06063878) = param_4;
@@ -1013,7 +1013,7 @@ ORIG(0x06061460) void f_06061460(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x6060b84);
+  s1st_task_remove(FN(0x06060B84));
   return;
 }
 

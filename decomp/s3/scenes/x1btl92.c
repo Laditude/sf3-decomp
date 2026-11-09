@@ -35,7 +35,7 @@ ORIG(0x0605E11C) void f_0605E11C(void)
     (*(int *)((u8 *)pipe_frame + 0xC)) = (*(int *)((u8 *)pipe_frame + 0xC)) + iVar6;
     (*(undefined4 *)((u8 *)pipe_frame + 0x10)) = ((s32)0xFED40000);
     (*(int *)((u8 *)pipe_frame + 0x14)) = (*(int *)((u8 *)pipe_frame + 0x14)) + iVar6;
-    uVar4 = (*(code *)((u32)0x06061CDC))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
+    uVar4 = (*(code *)((u32)FN(0x06061CDC)))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
     *(undefined4 *)(((s32)0x060649F0) + iVar5 * 4) = uVar4;
     puVar3 = ((u32)0x06009BCC);
     iVar1 = ((s32)0x03D00000);
@@ -50,7 +50,7 @@ ORIG(0x0605E11C) void f_0605E11C(void)
     (*(int *)((u8 *)pipe_frame + 0xC)) = (*(int *)((u8 *)pipe_frame + 0xC)) + iVar1;
     (*(undefined4 *)((u8 *)pipe_frame + 0x10)) = ((s32)0xFF2E0000);
     (*(int *)((u8 *)pipe_frame + 0x14)) = (*(int *)((u8 *)pipe_frame + 0x14)) + iVar1;
-    uVar4 = (*(code *)((u32)0x06061CDC))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
+    uVar4 = (*(code *)((u32)FN(0x06061CDC)))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
     *(undefined4 *)(((s32)0x06064A00) + iVar6 * 4) = uVar4;
     puVar2 = ((u32)0x06009BCC);
     iVar5 = ((s32)0x03D00000);
@@ -65,7 +65,7 @@ ORIG(0x0605E11C) void f_0605E11C(void)
     (*(int *)((u8 *)pipe_frame + 0xC)) = (*(int *)((u8 *)pipe_frame + 0xC)) + iVar5;
     (*(undefined4 *)((u8 *)pipe_frame + 0x10)) = (*(undefined4 *)((u8 *)pipe_frame + 0x4));
     (*(int *)((u8 *)pipe_frame + 0x14)) = (*(int *)((u8 *)pipe_frame + 0x14)) + iVar5;
-    uVar4 = (*(code *)((u32)0x06061CDC))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
+    uVar4 = (*(code *)((u32)FN(0x06061CDC)))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
     *(undefined4 *)(((s32)0x06064A10) + iVar6 * 4) = uVar4;
     iVar7 = (int)(short)(((s16)0x4000) + (short)iVar7);
     iVar6 = iVar6 + 1;
@@ -310,9 +310,9 @@ ORIG(0x0605F4BC) void f_0605F4BC(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_060703e4 ((s32 (*)())0x060703E4)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_0606109C ((s32 (*)())0x0606109C)
-#define f_06061740 ((s32 (*)())0x06061740)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_0606109C ((s32 (*)())FN(0x0606109C))
+#define f_06061740 ((s32 (*)())FN(0x06061740))
 void f_0605E0D4(void);
 undefined4 f_0605E448(undefined4 param_1,int param_2,int param_3,int param_4);
 
@@ -355,7 +355,7 @@ ORIG(0x0605E448) undefined4 f_0605E448(undefined4 param_1,int param_2,int param_
   (*(volatile u8 *)0x060B83A0) = 0x12;
   sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   if (sVar1 == 10) {
-    pcVar3 = (code *)0x605e284;
+    pcVar3 = (code *)FN(0x0605E284);
   }
   else {
     if (sVar1 == 2) goto LAB_0605e4e6;
@@ -363,11 +363,11 @@ ORIG(0x0605E448) undefined4 f_0605E448(undefined4 param_1,int param_2,int param_
       iVar2 = x002_flag_test(0xc46);
       if (iVar2 != 0) goto LAB_0605e4e6;
       x002_flag_set(0xc46);
-      pcVar3 = (code *)0x605e6a0;
+      pcVar3 = (code *)FN(0x0605E6A0);
     }
     else {
       if (sVar1 != 5) goto LAB_0605e4e6;
-      pcVar3 = (code *)0x605f1bc;
+      pcVar3 = (code *)FN(0x0605F1BC);
     }
   }
   (*pcVar3)();
@@ -379,9 +379,9 @@ LAB_0605e4e6:
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605E554 ((s32 (*)())0x0605E554)
-#define f_0605E638 ((s32 (*)())0x0605E638)
-#define f_06061A00 ((s32 (*)())0x06061A00)
+#define f_0605E554 ((s32 (*)())FN(0x0605E554))
+#define f_0605E638 ((s32 (*)())FN(0x0605E638))
+#define f_06061A00 ((s32 (*)())FN(0x06061A00))
 void f_0605E284(undefined4 param_1,undefined4 param_2,int param_3);
 void f_0605E6A0(void);
 void f_0605F1BC(int param_1,int param_2,int param_3,int param_4);
@@ -720,10 +720,10 @@ ORIG(0x0605E6A0) void f_0605E6A0(void)
   x012_occ_clear();
   iVar1 = x002_flag_test(0x81b);
   if (iVar1 == 0) {
-    pcVar2 = (code *)0x605ef5c;
+    pcVar2 = (code *)FN(0x0605EF5C);
   }
   else {
-    pcVar2 = (code *)0x605f038;
+    pcVar2 = (code *)FN(0x0605F038);
   }
   (*pcVar2)();
   (*(volatile u32 *)0x06023B04) = 0x991;

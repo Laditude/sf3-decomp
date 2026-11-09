@@ -23,7 +23,7 @@ ORIG(0x0605E0E4) void f_0605E0E4(void)
   s32 ret35;
   x002_cutscene_begin();
   ((s32 (*)())0x0600DEC0)(0x10000);
-  ((s32 (*)())0x060604F4)(6, 0);
+  ((s32 (*)())FN(0x060604F4))(6, 0);
   ((s32 (*)())0x0600DEC0)(1);
   ret5 = x022_camera_obj();
   *(u8 *)((ret5 + 93)) = 0;
@@ -345,7 +345,7 @@ ORIG(0x0605EB0C) void f_0605EB0C(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605FC80 ((s32 (*)())0x0605FC80)
+#define f_0605FC80 ((s32 (*)())FN(0x0605FC80))
 void f_0605EBBC(void);
 
 ORIG(0x0605EBBC) void f_0605EBBC(void)

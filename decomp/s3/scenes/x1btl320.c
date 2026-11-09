@@ -17,7 +17,7 @@
 #define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells */
 #define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
 #define x007_unit_obj       CALLF(0x0605450C, u8 *, (s32))         /* X007 slot 1: a unit's object */
-#define cost_at             CALLF(0x0606189C, u16, (s32, s32, u16 *))  /* the cost map's cell (x, y) */
+#define cost_at             CALLF(FN(0x0606189C), u16, (s32, s32, u16 *))  /* the cost map's cell (x, y) */
 
 void face_set(s32 unit);
 s32 plan_move(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx, s32 mode);

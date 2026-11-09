@@ -116,7 +116,7 @@ ORIG(0x0605F248) void f_0605F248(int param_1)
   (*(undefined4 *)((u8 *)pipe_frame + 0x10)) = 0x2a;
   (*(code *)((u32)0x0607024C))(7,1);
   if (param_1 == 2) {
-    (*(code *)((u32)0x0605E280))(&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),5);
+    (*(code *)((u32)FN(0x0605E280)))(&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),5);
     (*(code *)((u32)0x060703E4))(0x3e,7,((u32)0x06063820));
     pcVar7 = (code *)((u32)0x060701B0);
     (*(code *)((u32)0x060701B0))(7,2);
@@ -127,7 +127,7 @@ ORIG(0x0605F248) void f_0605F248(int param_1)
     (*pcVar7)(7,1);
   }
   else {
-    (*(code *)((u32)0x0605E280))(&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),4);
+    (*(code *)((u32)FN(0x0605E280)))(&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),4);
     (*(code *)((u32)0x060703E4))(0x3e,7,((u32)0x06063820));
     puVar4 = ((u32)0x06070150);
     iVar6 = (*(code *)((u32)0x06070150))(0x32);
@@ -181,7 +181,7 @@ ORIG(0x060609A0) void f_060609A0(void)
   
   (*(code *)((u32)0x06070000))(0x28);
   puVar2 = ((u32)0x060111C0);
-  puVar1 = ((u32)0x06062CF8);
+  puVar1 = ((u32)FN(0x06062CF8));
   iVar6 = 0;
   puVar5 = ((s32)0x06064360) + 4;
   puVar4 = ((s32)0x06064360);
@@ -197,7 +197,7 @@ ORIG(0x060609A0) void f_060609A0(void)
     iVar6 = iVar6 + 1;
   } while (iVar6 < 4);
   (*(code *)((u32)0x060128E8))((int)((s16)0x00FB));
-  (*(code *)((u32)0x06062D28))();
+  (*(code *)((u32)FN(0x06062D28)))();
   return;
 }
 
@@ -271,11 +271,11 @@ ORIG(0x06060B1C) void f_06060B1C(void)
 #include "ghidra.h"
 #define FUN_060703e4 ((s32 (*)())0x060703E4)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605E3EC ((s32 (*)())0x0605E3EC)
-#define f_0605EA5C ((s32 (*)())0x0605EA5C)
+#define f_0605E3EC ((s32 (*)())FN(0x0605E3EC))
+#define f_0605EA5C ((s32 (*)())FN(0x0605EA5C))
 #define f_06060740 ((s32 (*)())0x06060740)
-#define f_060608E0 ((s32 (*)())0x060608E0)
-#define f_06062714 ((s32 (*)())0x06062714)
+#define f_060608E0 ((s32 (*)())FN(0x060608E0))
+#define f_06062714 ((s32 (*)())FN(0x06062714))
 #define f_060630E8 ((s32 (*)())0x060630E8)
 undefined4 f_0605E06C(void);
 void f_0605F3E8(void);
@@ -337,10 +337,10 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
         if (iVar2 == 0) {
           s1st_sound_cmd(0x34);
           s1st_wait_frames(2);
-          pcVar3 = (code *)0x605f3e8;
+          pcVar3 = (code *)FN(0x0605F3E8);
         }
         else {
-          pcVar3 = (code *)0x605fdb0;
+          pcVar3 = (code *)FN(0x0605FDB0);
         }
         (*pcVar3)();
         iVar2 = 0xc32;

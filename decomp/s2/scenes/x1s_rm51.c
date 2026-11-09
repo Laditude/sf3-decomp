@@ -8,25 +8,25 @@
 #define x008_texts_free ((s32 (*)())0x06054590)
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_0605F950 ((s32 (*)())0x0605F950)
-#define f_0605F9C8 ((s32 (*)())0x0605F9C8)
-#define f_0605FA80 ((s32 (*)())0x0605FA80)
-#define f_0605FCDC ((s32 (*)())0x0605FCDC)
-#define f_060610D0 ((s32 (*)())0x060610D0)
-#define f_060610FC ((s32 (*)())0x060610FC)
-#define f_060615A4 ((s32 (*)())0x060615A4)
-#define f_06061828 ((s32 (*)())0x06061828)
-#define f_06061D2C ((s32 (*)())0x06061D2C)
-#define f_06062238 ((s32 (*)())0x06062238)
-#define f_06062290 ((s32 (*)())0x06062290)
-#define f_06062358 ((s32 (*)())0x06062358)
-#define f_060629D4 ((s32 (*)())0x060629D4)
-#define f_06062DE4 ((s32 (*)())0x06062DE4)
-#define f_06062F08 ((s32 (*)())0x06062F08)
-#define f_060632DC ((s32 (*)())0x060632DC)
-#define f_060633FC ((s32 (*)())0x060633FC)
-#define f_060634A4 ((s32 (*)())0x060634A4)
-#define f_06063978 ((s32 (*)())0x06063978)
+#define f_0605F950 ((s32 (*)())FN(0x0605F950))
+#define f_0605F9C8 ((s32 (*)())FN(0x0605F9C8))
+#define f_0605FA80 ((s32 (*)())FN(0x0605FA80))
+#define f_0605FCDC ((s32 (*)())FN(0x0605FCDC))
+#define f_060610D0 ((s32 (*)())FN(0x060610D0))
+#define f_060610FC ((s32 (*)())FN(0x060610FC))
+#define f_060615A4 ((s32 (*)())FN(0x060615A4))
+#define f_06061828 ((s32 (*)())FN(0x06061828))
+#define f_06061D2C ((s32 (*)())FN(0x06061D2C))
+#define f_06062238 ((s32 (*)())FN(0x06062238))
+#define f_06062290 ((s32 (*)())FN(0x06062290))
+#define f_06062358 ((s32 (*)())FN(0x06062358))
+#define f_060629D4 ((s32 (*)())FN(0x060629D4))
+#define f_06062DE4 ((s32 (*)())FN(0x06062DE4))
+#define f_06062F08 ((s32 (*)())FN(0x06062F08))
+#define f_060632DC ((s32 (*)())FN(0x060632DC))
+#define f_060633FC ((s32 (*)())FN(0x060633FC))
+#define f_060634A4 ((s32 (*)())FN(0x060634A4))
+#define f_06063978 ((s32 (*)())FN(0x06063978))
 int f_0605E06C(void);
 int f_0605E0E8(void);
 void f_0605E158(void);
@@ -406,7 +406,7 @@ ORIG(0x06060F38) void f_06060F38(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x0606474C) = 0;
-  s1st_task_add(0x605fd58,0x100);
+  s1st_task_add(FN(0x0605FD58),0x100);
   (*(volatile u32 *)0x06065578) = param_2;
   (*(volatile u32 *)0x0606557C) = param_3;
   (*(volatile u32 *)0x06065580) = param_4;
@@ -421,7 +421,7 @@ ORIG(0x06060F38) void f_06060F38(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x605fd58);
+  s1st_task_remove(FN(0x0605FD58));
   return;
 }
 
@@ -618,7 +618,7 @@ ORIG(0x06061630) undefined4 f_06061630(void)
     s1st_debug_print_dec((*(volatile u32 *)0x06065B30),0x19,9);
     if (iVar1 == 2) break;
     if (iVar1 == 3) {
-      pcVar2 = (code *)0x6061f64;
+      pcVar2 = (code *)FN(0x06061F64);
 LAB_0606174e:
       uVar4 = (*pcVar2)(a0_02,a0,a0_01);
 LAB_06061756:
@@ -631,7 +631,7 @@ LAB_06061756:
     f_060633FC(1);
     a0_00 = 0x96d;
   }
-  pcVar2 = (code *)0x6061d80;
+  pcVar2 = (code *)FN(0x06061D80);
   goto LAB_0606174e;
 }
 

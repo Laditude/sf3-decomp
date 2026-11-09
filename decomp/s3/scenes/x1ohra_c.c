@@ -5,8 +5,8 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x008_texts_free ((s32 (*)())0x06054590)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_0605E144 ((s32 (*)())0x0605E144)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_0605E144 ((s32 (*)())FN(0x0605E144))
 void f_0605E098(int param_1,int param_2);
 undefined4 f_0605E56C(int param_1);
 
@@ -117,7 +117,7 @@ ORIG(0x0605E56C) undefined4 f_0605E56C(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F028 ((s32 (*)())0x0605F028)
+#define f_0605F028 ((s32 (*)())FN(0x0605F028))
 int f_0605F280(void);
 
 ORIG(0x0605F280) int f_0605F280(void)

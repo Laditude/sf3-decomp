@@ -6,14 +6,14 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605E700 ((s32 (*)())0x0605E700)
-#define f_0605E7B4 ((s32 (*)())0x0605E7B4)
-#define f_0605EA60 ((s32 (*)())0x0605EA60)
-#define f_0605F7F4 ((s32 (*)())0x0605F7F4)
-#define f_0605F88C ((s32 (*)())0x0605F88C)
-#define f_0605F904 ((s32 (*)())0x0605F904)
-#define f_06060D50 ((s32 (*)())0x06060D50)
-#define f_06060F74 ((s32 (*)())0x06060F74)
+#define f_0605E700 ((s32 (*)())FN(0x0605E700))
+#define f_0605E7B4 ((s32 (*)())FN(0x0605E7B4))
+#define f_0605EA60 ((s32 (*)())FN(0x0605EA60))
+#define f_0605F7F4 ((s32 (*)())FN(0x0605F7F4))
+#define f_0605F88C ((s32 (*)())FN(0x0605F88C))
+#define f_0605F904 ((s32 (*)())FN(0x0605F904))
+#define f_06060D50 ((s32 (*)())FN(0x06060D50))
+#define f_06060F74 ((s32 (*)())FN(0x06060F74))
 void f_0605E118(void);
 void f_0605E17C(void);
 void f_0605E1E0(void);

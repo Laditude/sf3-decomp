@@ -4,12 +4,12 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605FF24 ((s32 (*)())0x0605FF24)
-#define f_0605FFB4 ((s32 (*)())0x0605FFB4)
-#define f_060602B4 ((s32 (*)())0x060602B4)
-#define f_06061C60 ((s32 (*)())0x06061C60)
-#define f_06061D3C ((s32 (*)())0x06061D3C)
-#define f_06062E38 ((s32 (*)())0x06062E38)
+#define f_0605FF24 ((s32 (*)())FN(0x0605FF24))
+#define f_0605FFB4 ((s32 (*)())FN(0x0605FFB4))
+#define f_060602B4 ((s32 (*)())FN(0x060602B4))
+#define f_06061C60 ((s32 (*)())FN(0x06061C60))
+#define f_06061D3C ((s32 (*)())FN(0x06061D3C))
+#define f_06062E38 ((s32 (*)())FN(0x06062E38))
 undefined4 f_0605E614(void);
 undefined4 f_060607EC(void);
 undefined4 f_06061AC8(void);
@@ -23,17 +23,17 @@ ORIG(0x0605E614) undefined4 f_0605E614(void)
 ORIG(0x060607EC) undefined4 f_060607EC(void)
 {
   f_0605FF24();
-  s1st_task_add(0x60612a8,0x100);
+  s1st_task_add(FN(0x060612A8),0x100);
   if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x04') {
     f_06062E38();
     f_060602B4();
-    s1st_task_add(0x6060420,0x100);
-    s1st_task_add(0x60607b0,10);
+    s1st_task_add(FN(0x06060420),0x100);
+    s1st_task_add(FN(0x060607B0),10);
   }
   else {
     f_0605FFB4();
-    s1st_task_add(0x60600e0,0x100);
-    s1st_task_add(0x60607b0,10);
+    s1st_task_add(FN(0x060600E0),0x100);
+    s1st_task_add(FN(0x060607B0),10);
     *(*(s8 *volatile *)0x06067994) = *(*(s8 *volatile *)0x06067994) & 0xfb;
   }
   return 0;

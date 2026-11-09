@@ -6,10 +6,10 @@
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_060609F8 ((s32 (*)())0x060609F8)
-#define f_06060A90 ((s32 (*)())0x06060A90)
-#define f_06060B08 ((s32 (*)())0x06060B08)
-#define f_06060BC0 ((s32 (*)())0x06060BC0)
+#define f_060609F8 ((s32 (*)())FN(0x060609F8))
+#define f_06060A90 ((s32 (*)())FN(0x06060A90))
+#define f_06060B08 ((s32 (*)())FN(0x06060B08))
+#define f_06060BC0 ((s32 (*)())FN(0x06060BC0))
 #define f_06062064 ((s32 (*)())0x06062064)
 int f_0605E06C(void);
 undefined4 f_0605E0C4(void);

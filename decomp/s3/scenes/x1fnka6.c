@@ -7,17 +7,17 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x008_texts_free ((s32 (*)())0x06054590)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_0605E3E0 ((s32 (*)())0x0605E3E0)
-#define f_0605F904 ((s32 (*)())0x0605F904)
-#define f_0605FACC ((s32 (*)())0x0605FACC)
-#define f_0606002C ((s32 (*)())0x0606002C)
-#define f_06060104 ((s32 (*)())0x06060104)
-#define f_060612D0 ((s32 (*)())0x060612D0)
-#define f_06062560 ((s32 (*)())0x06062560)
-#define f_06062864 ((s32 (*)())0x06062864)
-#define f_0606288C ((s32 (*)())0x0606288C)
-#define f_060629A0 ((s32 (*)())0x060629A0)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_0605E3E0 ((s32 (*)())FN(0x0605E3E0))
+#define f_0605F904 ((s32 (*)())FN(0x0605F904))
+#define f_0605FACC ((s32 (*)())FN(0x0605FACC))
+#define f_0606002C ((s32 (*)())FN(0x0606002C))
+#define f_06060104 ((s32 (*)())FN(0x06060104))
+#define f_060612D0 ((s32 (*)())FN(0x060612D0))
+#define f_06062560 ((s32 (*)())FN(0x06062560))
+#define f_06062864 ((s32 (*)())FN(0x06062864))
+#define f_0606288C ((s32 (*)())FN(0x0606288C))
+#define f_060629A0 ((s32 (*)())FN(0x060629A0))
 undefined4 f_0605E0F0(void);
 undefined4 f_0605E3C8(void);
 void f_0605E418(void);
@@ -357,8 +357,8 @@ ORIG(0x0606052C) undefined4 f_0606052C(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06060FE8 ((s32 (*)())0x06060FE8)
-#define f_06061478 ((s32 (*)())0x06061478)
+#define f_06060FE8 ((s32 (*)())FN(0x06060FE8))
+#define f_06061478 ((s32 (*)())FN(0x06061478))
 int f_0605E330(void);
 int f_0605EA24(void);
 

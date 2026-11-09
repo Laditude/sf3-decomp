@@ -11,9 +11,9 @@
 #define x006_backdrop_gradient ((s32 (*)())0x06043E68)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_06061AF4 ((s32 (*)())0x06061AF4)
-#define f_06061B6C ((s32 (*)())0x06061B6C)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_06061AF4 ((s32 (*)())FN(0x06061AF4))
+#define f_06061B6C ((s32 (*)())FN(0x06061B6C))
 void f_0605E078(void);
 void f_0605E118(void);
 void f_0605E180(void);
@@ -663,7 +663,7 @@ ORIG(0x0605E180) void f_0605E180(void)
     x022_wait(0xc);
     x005_camera_shake(0,0);
     s1st_sound_cmd(0x16);
-    s1st_task_add(0x605e078,0x100);
+    s1st_task_add(FN(0x0605E078),0x100);
     x022_wait(0x20);
     x022_wait(0x20);
     x022_actor_turn_toward(0,1);
@@ -789,7 +789,8 @@ ORIG(0x0605E180) void f_0605E180(void)
     (*(code *)((u32)0x0602A330))();
     puVar1 = ((u32)0x060701B0);
     (*(code *)((u32)0x060701B0))(0x14,1);
-    *(undefined4 *)((*(volatile u8 *)0x0605F6EC) + 0x14) = (*(volatile u8 *)0x0605F6F0);
+    /* the original's literal-pool words 0x06023AF0 and 0x9E2, read through memory as bytes until 9 Nov 2026 */
+    (*(volatile u32 *)0x06023B04) = 0x9e2;
     x022_say(0x15,0x80);
     (*(code *)puVar1)(0x14,2);
     x022_actor_walk_to(0x14,0x6100000,0x1f00000);
@@ -1315,7 +1316,7 @@ ORIG(0x06060708) int f_06060708(void)
   iVar1 = x002_flag_test(0x802);
   if (iVar1 == 0) {
     x002_prefetch_exit(0x10);
-    s1st_task_remove(0x605e078);
+    s1st_task_remove(FN(0x0605E078));
     x002_cutscene_begin();
     *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x1000;
     iVar1 = x022_actor_get(0x14);
@@ -1477,7 +1478,7 @@ ORIG(0x06060B48) undefined4 f_06060B48(void)
       x022_actor_run_script(0x47,0x6063530);
       x022_actor_run_script(0x48,0x6063530);
       x022_actor_run_script(0x49,0x6063530);
-      s1st_task_add(0x605e078,0x100);
+      s1st_task_add(FN(0x0605E078),0x100);
       goto LAB_06060c74;
     }
     iVar1 = x022_actor_get(0x4b);

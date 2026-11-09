@@ -10,13 +10,13 @@
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_06060D48 ((s32 (*)())0x06060D48)
-#define f_06060DE0 ((s32 (*)())0x06060DE0)
-#define f_06060E58 ((s32 (*)())0x06060E58)
-#define f_06061470 ((s32 (*)())0x06061470)
-#define f_06061548 ((s32 (*)())0x06061548)
-#define f_0606242C ((s32 (*)())0x0606242C)
-#define f_06062684 ((s32 (*)())0x06062684)
+#define f_06060D48 ((s32 (*)())FN(0x06060D48))
+#define f_06060DE0 ((s32 (*)())FN(0x06060DE0))
+#define f_06060E58 ((s32 (*)())FN(0x06060E58))
+#define f_06061470 ((s32 (*)())FN(0x06061470))
+#define f_06061548 ((s32 (*)())FN(0x06061548))
+#define f_0606242C ((s32 (*)())FN(0x0606242C))
+#define f_06062684 ((s32 (*)())FN(0x06062684))
 int f_0605E06C(void);
 void f_0605E184(void);
 void f_0605E214(void);
@@ -219,10 +219,10 @@ ORIG(0x0605E5F8) undefined4 f_0605E5F8(void)
   x022_set_talk(a0);
   iVar1 = x002_flag_test(0xc68);
   if (iVar1 == 1) {
-    pcVar2 = (code *)0x605e6f4;
+    pcVar2 = (code *)FN(0x0605E6F4);
   }
   else {
-    pcVar2 = (code *)0x605e828;
+    pcVar2 = (code *)FN(0x0605E828);
   }
   (*pcVar2)();
   iVar1 = x022_actor_get(0x49);
@@ -498,7 +498,7 @@ ORIG(0x0605E874) void f_0605E874(void)
   x022_actor_wait_anim(0x4d);
   x022_wait(0x14);
   (*(volatile u16 *)0x06064038) = 1;
-  s1st_task_add(0x605fb00,0x100);
+  s1st_task_add(FN(0x0605FB00),0x100);
   s1st_sound_cmd(0x21d);
   (*(volatile u32 *)0x06023AF4) = 0x28;
   x022_fade_color(0x10,0x10,0);
@@ -964,7 +964,7 @@ LAB_0605fba2:
       *(dword *)(iVar3 + 0x3c) = 0x80000000;
       *(dword *)(iVar3 + 0x44) = 0x80000000;
       *(undefined1 *)(iVar3 + 0x5c) = 0;
-      s1st_task_remove(0x605fb00);
+      s1st_task_remove(FN(0x0605FB00));
     }
   }
   return;
@@ -1081,11 +1081,11 @@ ORIG(0x06061970) undefined4 f_06061970(int param_1)
 #define s1st_A234 ((s32 (*)())0x0600A234)
 #define s1st_D108 ((s32 (*)())0x0600D108)
 #define s1st_E590 ((s32 (*)())0x0600E590)
-#define f_0605FE00 ((s32 (*)())0x0605FE00)
-#define f_0605FE70 ((s32 (*)())0x0605FE70)
-#define f_060609B4 ((s32 (*)())0x060609B4)
-#define f_06060A34 ((s32 (*)())0x06060A34)
-#define f_06061078 ((s32 (*)())0x06061078)
+#define f_0605FE00 ((s32 (*)())FN(0x0605FE00))
+#define f_0605FE70 ((s32 (*)())FN(0x0605FE70))
+#define f_060609B4 ((s32 (*)())FN(0x060609B4))
+#define f_06060A34 ((s32 (*)())FN(0x06060A34))
+#define f_06061078 ((s32 (*)())FN(0x06061078))
 int f_0605E0A4(void);
 int f_0605E114(void);
 void f_0605FC24(void);

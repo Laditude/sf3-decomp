@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_load_flush ((s32 (*)())0x06011F7C)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E74C ((s32 (*)())0x0605E74C)
+#define f_0605E74C ((s32 (*)())FN(0x0605E74C))
 void f_0605E080(void);
 void f_0605E15C(void);
 void f_0605E208(void);
@@ -182,13 +182,13 @@ ORIG(0x06060108) void f_06060108(int param_1,int param_2)
 #include "ghidra.h"
 #define x008_item_count ((s32 (*)())0x060545D8)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605FE60 ((s32 (*)())0x0605FE60)
-#define f_0605FE8C ((s32 (*)())0x0605FE8C)
-#define f_0605FEC8 ((s32 (*)())0x0605FEC8)
-#define f_0605FF48 ((s32 (*)())0x0605FF48)
-#define f_06060060 ((s32 (*)())0x06060060)
-#define f_06060090 ((s32 (*)())0x06060090)
-#define f_060600C0 ((s32 (*)())0x060600C0)
+#define f_0605FE60 ((s32 (*)())FN(0x0605FE60))
+#define f_0605FE8C ((s32 (*)())FN(0x0605FE8C))
+#define f_0605FEC8 ((s32 (*)())FN(0x0605FEC8))
+#define f_0605FF48 ((s32 (*)())FN(0x0605FF48))
+#define f_06060060 ((s32 (*)())FN(0x06060060))
+#define f_06060090 ((s32 (*)())FN(0x06060090))
+#define f_060600C0 ((s32 (*)())FN(0x060600C0))
 int f_06060154(int param_1);
 
 ORIG(0x06060154) int f_06060154(int param_1)

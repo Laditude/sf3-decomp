@@ -7,11 +7,11 @@
 #define s1st_CC60 ((s32 (*)())0x0600CC60)
 #define s1st_FAE8 ((s32 (*)())0x0600FAE8)
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
-#define f_0605FCF8 ((s32 (*)())0x0605FCF8)
-#define f_0605FDD0 ((s32 (*)())0x0605FDD0)
-#define f_0605FE10 ((s32 (*)())0x0605FE10)
-#define f_06060774 ((s32 (*)())0x06060774)
-#define f_060609A4 ((s32 (*)())0x060609A4)
+#define f_0605FCF8 ((s32 (*)())FN(0x0605FCF8))
+#define f_0605FDD0 ((s32 (*)())FN(0x0605FDD0))
+#define f_0605FE10 ((s32 (*)())FN(0x0605FE10))
+#define f_06060774 ((s32 (*)())FN(0x06060774))
+#define f_060609A4 ((s32 (*)())FN(0x060609A4))
 int f_0605FEEC(void);
 
 ORIG(0x0605FEEC) int f_0605FEEC(void)
@@ -39,7 +39,7 @@ ORIG(0x0605FEEC) int f_0605FEEC(void)
     iVar5 = x002_flag_test(0x110);
     if (iVar5 == 0) {
       f_06060774();
-      iVar5 = s1st_task_add(0x6060940,0);
+      iVar5 = s1st_task_add(FN(0x06060940),0);
       return iVar5;
     }
     iVar5 = f_060609A4();
@@ -360,11 +360,11 @@ LAB_06060534:
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605EB60 ((s32 (*)())0x0605EB60)
-#define f_0605EBE0 ((s32 (*)())0x0605EBE0)
-#define f_0605F224 ((s32 (*)())0x0605F224)
-#define f_0605F9EC ((s32 (*)())0x0605F9EC)
-#define f_0605FEA0 ((s32 (*)())0x0605FEA0)
+#define f_0605EB60 ((s32 (*)())FN(0x0605EB60))
+#define f_0605EBE0 ((s32 (*)())FN(0x0605EBE0))
+#define f_0605F224 ((s32 (*)())FN(0x0605F224))
+#define f_0605F9EC ((s32 (*)())FN(0x0605F9EC))
+#define f_0605FEA0 ((s32 (*)())FN(0x0605FEA0))
 dword * f_0605E070(void);
 
 ORIG(0x0605E070) dword * f_0605E070(void)

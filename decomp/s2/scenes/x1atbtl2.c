@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define x008_unit_obj ((s32 (*)())0x0605450C)
 #define x008_unit_obj_slot ((s32 (*)())0x0605453C)
-#define f_0605E414 ((s32 (*)())0x0605E414)
+#define f_0605E414 ((s32 (*)())FN(0x0605E414))
 undefined4 f_0605E06C(void);
 void f_0605E0F4(int param_1);
 void f_0605E190(uint param_1);
@@ -49,7 +49,7 @@ ORIG(0x0605E0F4) void f_0605E0F4(int param_1)
     (*(volatile u32 *)0x06062C40) = (*(volatile u32 *)0x06062C40) + (uint)uVar2 * -0x10;
     s1st_debug_print_hex((*(volatile u32 *)0x06062C40),0x20,2);
     (*(code *)0x2431200)
-              ((int)psVar4[1],(*(volatile u32 *)0x06062C40),(uint)uVar1 << 0xb,(uint)uVar2 * 0x10,0x605e0c8,
+              ((int)psVar4[1],(*(volatile u32 *)0x06062C40),(uint)uVar1 << 0xb,(uint)uVar2 * 0x10,FN(0x0605E0C8),
                (*(volatile u32 *)0x06062C40));
   }
   return;

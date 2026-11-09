@@ -7,25 +7,25 @@
 #define s1st_debug_mark ((s32 (*)())0x060146C4)
 #define s1st_decompress ((s32 (*)())0x06012FF8)
 #define x008_texts_free ((s32 (*)())0x06054590)
-#define f_06060010 ((s32 (*)())0x06060010)
-#define f_06060214 ((s32 (*)())0x06060214)
-#define f_060602DC ((s32 (*)())0x060602DC)
-#define f_06060958 ((s32 (*)())0x06060958)
-#define f_06060D68 ((s32 (*)())0x06060D68)
-#define f_06060E8C ((s32 (*)())0x06060E8C)
-#define f_06061260 ((s32 (*)())0x06061260)
-#define f_06061380 ((s32 (*)())0x06061380)
-#define f_06061428 ((s32 (*)())0x06061428)
-#define f_060618FC ((s32 (*)())0x060618FC)
-#define f_06062514 ((s32 (*)())0x06062514)
-#define f_060625FC ((s32 (*)())0x060625FC)
-#define f_060629DC ((s32 (*)())0x060629DC)
-#define f_06062F40 ((s32 (*)())0x06062F40)
-#define f_06063414 ((s32 (*)())0x06063414)
-#define f_06063698 ((s32 (*)())0x06063698)
-#define f_06063B9C ((s32 (*)())0x06063B9C)
-#define f_060640A8 ((s32 (*)())0x060640A8)
-#define f_06064124 ((s32 (*)())0x06064124)
+#define f_06060010 ((s32 (*)())FN(0x06060010))
+#define f_06060214 ((s32 (*)())FN(0x06060214))
+#define f_060602DC ((s32 (*)())FN(0x060602DC))
+#define f_06060958 ((s32 (*)())FN(0x06060958))
+#define f_06060D68 ((s32 (*)())FN(0x06060D68))
+#define f_06060E8C ((s32 (*)())FN(0x06060E8C))
+#define f_06061260 ((s32 (*)())FN(0x06061260))
+#define f_06061380 ((s32 (*)())FN(0x06061380))
+#define f_06061428 ((s32 (*)())FN(0x06061428))
+#define f_060618FC ((s32 (*)())FN(0x060618FC))
+#define f_06062514 ((s32 (*)())FN(0x06062514))
+#define f_060625FC ((s32 (*)())FN(0x060625FC))
+#define f_060629DC ((s32 (*)())FN(0x060629DC))
+#define f_06062F40 ((s32 (*)())FN(0x06062F40))
+#define f_06063414 ((s32 (*)())FN(0x06063414))
+#define f_06063698 ((s32 (*)())FN(0x06063698))
+#define f_06063B9C ((s32 (*)())FN(0x06063B9C))
+#define f_060640A8 ((s32 (*)())FN(0x060640A8))
+#define f_06064124 ((s32 (*)())FN(0x06064124))
 void f_0605E078(void);
 int f_0605E0D4(void);
 int f_0605E120(void);
@@ -376,7 +376,7 @@ ORIG(0x060634A0) undefined4 f_060634A0(void)
     s1st_debug_print_dec((*(volatile u32 *)0x0606441C),0x19,9);
     if (iVar1 == 2) break;
     if (iVar1 == 3) {
-      pcVar2 = (code *)0x6063dd4;
+      pcVar2 = (code *)FN(0x06063DD4);
 LAB_060635be:
       uVar4 = (*pcVar2)(a0_02,a0,a0_01);
 LAB_060635c6:
@@ -389,7 +389,7 @@ LAB_060635c6:
     f_06061380(1);
     a0_00 = 0x969;
   }
-  pcVar2 = (code *)0x6063bf0;
+  pcVar2 = (code *)FN(0x06063BF0);
   goto LAB_060635be;
 }
 
@@ -562,7 +562,7 @@ LAB_06064058:
 #include "ghidra.h"
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_06062F6C ((s32 (*)())0x06062F6C)
+#define f_06062F6C ((s32 (*)())FN(0x06062F6C))
 void f_0605E178(void);
 void f_0605E260(void);
 

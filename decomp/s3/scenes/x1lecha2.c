@@ -7,10 +7,10 @@
 #define s1st_fade_white ((s32 (*)())0x06014284)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_060601D8 ((s32 (*)())0x060601D8)
-#define f_060615A0 ((s32 (*)())0x060615A0)
-#define f_06061638 ((s32 (*)())0x06061638)
-#define f_060616B0 ((s32 (*)())0x060616B0)
+#define f_060601D8 ((s32 (*)())FN(0x060601D8))
+#define f_060615A0 ((s32 (*)())FN(0x060615A0))
+#define f_06061638 ((s32 (*)())FN(0x06061638))
+#define f_060616B0 ((s32 (*)())FN(0x060616B0))
 void f_0605F2D8(void);
 void f_0605F3D0(void);
 void f_0605F458(void);
@@ -639,7 +639,7 @@ ORIG(0x060607CC) void f_060607CC(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F028 ((s32 (*)())0x0605F028)
+#define f_0605F028 ((s32 (*)())FN(0x0605F028))
 int f_0605F280(void);
 int f_0605F4DC(void);
 

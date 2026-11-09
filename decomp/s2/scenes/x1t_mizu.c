@@ -108,7 +108,7 @@ ORIG(0x0605F72C) void f_0605F72C(void)
   int iVar2;
   
   f_0605F4C8();
-  s1st_dsp_job_new(0x11,0x60612c0,0x605f5dc,1);
+  s1st_dsp_job_new(0x11,0x60612c0,FN(0x0605F5DC),1);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06061368) = s1st_vdp1_slot_alloc(iVar1,0x40,0x10,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();

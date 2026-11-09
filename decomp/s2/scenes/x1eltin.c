@@ -6,10 +6,10 @@
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_0605EF04 ((s32 (*)())0x0605EF04)
-#define f_0605FF38 ((s32 (*)())0x0605FF38)
-#define f_0605FFD0 ((s32 (*)())0x0605FFD0)
-#define f_06060048 ((s32 (*)())0x06060048)
-#define f_0606035C ((s32 (*)())0x0606035C)
+#define f_0605FF38 ((s32 (*)())FN(0x0605FF38))
+#define f_0605FFD0 ((s32 (*)())FN(0x0605FFD0))
+#define f_06060048 ((s32 (*)())FN(0x06060048))
+#define f_0606035C ((s32 (*)())FN(0x0606035C))
 void f_0605E06C(void);
 void f_0605E0FC(void);
 void f_0605E1E0(void);
@@ -621,7 +621,7 @@ ORIG(0x060615B8) void f_060615B8(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x06061F1C) = 0;
-  s1st_task_add(0x60603d8,0x100);
+  s1st_task_add(FN(0x060603D8),0x100);
   (*(volatile u32 *)0x06062D48) = param_2;
   (*(volatile u32 *)0x06062D4C) = param_3;
   (*(volatile u32 *)0x06062D50) = param_4;
@@ -636,7 +636,7 @@ ORIG(0x060615B8) void f_060615B8(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x60603d8);
+  s1st_task_remove(FN(0x060603D8));
   return;
 }
 

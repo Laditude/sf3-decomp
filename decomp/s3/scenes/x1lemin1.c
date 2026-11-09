@@ -5,8 +5,8 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E1A4 ((s32 (*)())0x0605E1A4)
-#define f_060606E8 ((s32 (*)())0x060606E8)
+#define f_0605E1A4 ((s32 (*)())FN(0x0605E1A4))
+#define f_060606E8 ((s32 (*)())FN(0x060606E8))
 void f_0605E238(void);
 void f_0605FA88(void);
 undefined4 f_0605FB90(void);
@@ -77,7 +77,7 @@ ORIG(0x0605FB90) undefined4 f_0605FB90(void)
     (*(volatile u32 *)0x06065CD0) = 7;
   }
   f_060606E8((int)(char)*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12));
-  s1st_task_add(0x60601c8,0x100);
+  s1st_task_add(FN(0x060601C8),0x100);
   f_0605E1A4();
   uVar1 = x002_force_nibble_get(0x9c);
   if ((uVar1 & 7) != 0) {

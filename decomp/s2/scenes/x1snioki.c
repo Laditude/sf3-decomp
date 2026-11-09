@@ -38,7 +38,7 @@ ORIG(0x0605F29C) undefined4 f_0605F29C(void)
   }
   else {
     if ((*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 9) && (iVar1 = x002_flag_test(0x3a9), iVar1 != 0)) {
-      pcVar2 = (code *)0x6060008;
+      pcVar2 = (code *)FN(0x06060008);
     }
     else {
       x002_cutscene_begin();
@@ -605,7 +605,7 @@ ORIG(0x06060008) void f_06060008(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EF8C ((s32 (*)())0x0605EF8C)
+#define f_0605EF8C ((s32 (*)())FN(0x0605EF8C))
 void f_0605F208(void);
 
 ORIG(0x0605F208) void f_0605F208(void)

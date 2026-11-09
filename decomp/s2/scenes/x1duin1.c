@@ -6,12 +6,12 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605EDB8 ((s32 (*)())0x0605EDB8)
-#define f_0605F210 ((s32 (*)())0x0605F210)
-#define f_0605FFA4 ((s32 (*)())0x0605FFA4)
-#define f_0606003C ((s32 (*)())0x0606003C)
-#define f_060600B4 ((s32 (*)())0x060600B4)
-#define f_06061500 ((s32 (*)())0x06061500)
+#define f_0605EDB8 ((s32 (*)())FN(0x0605EDB8))
+#define f_0605F210 ((s32 (*)())FN(0x0605F210))
+#define f_0605FFA4 ((s32 (*)())FN(0x0605FFA4))
+#define f_0606003C ((s32 (*)())FN(0x0606003C))
+#define f_060600B4 ((s32 (*)())FN(0x060600B4))
+#define f_06061500 ((s32 (*)())FN(0x06061500))
 void f_0605E06C(void);
 void f_0605E100(void);
 void f_0605E15C(void);
@@ -327,7 +327,7 @@ ORIG(0x0605E99C) void f_0605E99C(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f1b8);
+  s1st_task_remove(FN(0x0605F1B8));
   f_0605F210(2);
   x022_actor_set_pos(0x14,0xd00000,0x3a00000);
   x022_actor_turn_to(0x14,-0x4000);
@@ -356,7 +356,7 @@ ORIG(0x0605EAA4) void f_0605EAA4(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f1b8);
+  s1st_task_remove(FN(0x0605F1B8));
   f_0605F210(1);
   x022_actor_set_pos(0x14,0x1400000,0x7500000);
   x022_actor_turn_to(0x14,-0x8000);
@@ -385,7 +385,7 @@ ORIG(0x0605EBA8) void f_0605EBA8(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f1b8);
+  s1st_task_remove(FN(0x0605F1B8));
   f_0605F210(3);
   x022_actor_set_pos(0x14,0x7000000,0x3300000);
   x022_actor_turn_to(0x14,-0x8000);
@@ -414,7 +414,7 @@ ORIG(0x0605ECB0) void f_0605ECB0(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f1b8);
+  s1st_task_remove(FN(0x0605F1B8));
   f_0605F210(4);
   x022_actor_set_pos(0x14,0x6900000,0x7c00000);
   x022_actor_turn_to(0x14,-0x4000);

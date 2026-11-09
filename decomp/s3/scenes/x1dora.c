@@ -8,7 +8,7 @@
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605FBD4 ((s32 (*)())0x0605FBD4)
+#define f_0605FBD4 ((s32 (*)())FN(0x0605FBD4))
 undefined4 f_0605E108(void);
 void f_0605E17C(void);
 void f_0605E3C0(void);
@@ -28,24 +28,24 @@ ORIG(0x0605E108) undefined4 f_0605E108(void)
   
   switch(*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12)) {
   case 4:
-    pcVar1 = (code *)0x605e17c;
+    pcVar1 = (code *)FN(0x0605E17C);
     break;
   case 5:
-    pcVar1 = (code *)0x605fc7c;
+    pcVar1 = (code *)FN(0x0605FC7C);
     break;
   case 6:
-    pcVar1 = (code *)0x606036c;
+    pcVar1 = (code *)FN(0x0606036C);
     break;
   case 7:
-    pcVar1 = (code *)0x60606bc;
+    pcVar1 = (code *)FN(0x060606BC);
     break;
   case 8:
-    pcVar1 = (code *)0x60609d4;
+    pcVar1 = (code *)FN(0x060609D4);
     break;
   default:
     goto switchD_0605e122_caseD_9;
   case 10:
-    pcVar1 = (code *)0x606226c;
+    pcVar1 = (code *)FN(0x0606226C);
   }
   (*pcVar1)();
 switchD_0605e122_caseD_9:
@@ -398,10 +398,10 @@ ORIG(0x0605EB1C) void f_0605EB1C(void)
   *(undefined1 *)(iVar1 + 0x5d) = 0;
   iVar1 = x022_actor_get(0x40);
   *(undefined1 *)(iVar1 + 0x5d) = 0;
-  s1st_task_add(0x605f9d0,0x100);
+  s1st_task_add(FN(0x0605F9D0),0x100);
   x022_actor_run_script(0x44,0x6063658);
   x022_actor_wait_script(0x44);
-  s1st_task_add(0x605f954,0x100);
+  s1st_task_add(FN(0x0605F954),0x100);
   x022_wait(0x3c);
   x022_actor_boing(0x2d,2);
   x022_actor_wait_script(0x2d);
@@ -411,8 +411,8 @@ ORIG(0x0605EB1C) void f_0605EB1C(void)
   x022_actor_boing(0x44,2);
   x022_actor_wait_script(0x44);
   x022_wait(0x14);
-  s1st_task_remove(0x605f9d0);
-  s1st_task_remove(0x605f954);
+  s1st_task_remove(FN(0x0605F9D0));
+  s1st_task_remove(FN(0x0605F954));
   x022_actor_set_speed(0x44,0x80000,0x20000);
   x022_actor_run_script(0x44,0x6063694);
   x022_actor_wait_script(0x44);
@@ -482,13 +482,13 @@ ORIG(0x0605EB1C) void f_0605EB1C(void)
   x022_actor_set_anim(0x40,4);
   x022_actor_wait_anim(0x40);
   (*(volatile u8 *)0x0606574C) = 1;
-  s1st_task_add(0x605f954,0x100);
-  s1st_task_add(0x605f9d0,0x100);
-  s1st_task_add(0x605fa20,0x100);
+  s1st_task_add(FN(0x0605F954),0x100);
+  s1st_task_add(FN(0x0605F9D0),0x100);
+  s1st_task_add(FN(0x0605FA20),0x100);
   s1st_sound_cmd(0x21a);
   x022_wait(0x78);
   s1st_sound_cmd(0xfb);
-  s1st_task_remove(0x605fa20);
+  s1st_task_remove(FN(0x0605FA20));
   iVar1 = x022_actor_get(0x44);
   iVar2 = x022_actor_get(0x40);
   *(undefined4 *)(iVar1 + 0xc) = *(undefined4 *)(iVar2 + 0xc);
@@ -518,7 +518,7 @@ ORIG(0x0605EB1C) void f_0605EB1C(void)
   f_0605FBD4();
   x022_actor_set_pos(0x44,0x10000000,0x10000000);
   x022_actor_set_pos(0x40,0x10000000,0x10000000);
-  s1st_task_remove(0x605f9d0);
+  s1st_task_remove(FN(0x0605F9D0));
   x022_actor_boing(7,2);
   x022_actor_wait_script(7);
   x022_say(7,0x80);
@@ -837,7 +837,7 @@ ORIG(0x0605FA20) void f_0605FA20(void)
       *(dword *)(iVar1 + 0x34) = 0xc0000;
       *(undefined4 *)(iVar1 + 0x38) = 0x6666;
       *(undefined2 *)(iVar1 + 0x68) = 0;
-      *(dword *)(iVar1 + 0x70) = 0x605fb24;
+      *(dword *)(iVar1 + 0x70) = FN(0x0605FB24);
     }
   }
   (*(volatile u8 *)0x060636B0) = (*(volatile u8 *)0x060636B0) + 1;

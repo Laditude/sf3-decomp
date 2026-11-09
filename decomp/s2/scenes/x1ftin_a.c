@@ -9,13 +9,13 @@
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_0605E7A4 ((s32 (*)())0x0605E7A4)
-#define f_0605E7E4 ((s32 (*)())0x0605E7E4)
-#define f_0605EC50 ((s32 (*)())0x0605EC50)
-#define f_0605F9E4 ((s32 (*)())0x0605F9E4)
-#define f_0605FA7C ((s32 (*)())0x0605FA7C)
-#define f_0605FAF4 ((s32 (*)())0x0605FAF4)
-#define f_0605FE08 ((s32 (*)())0x0605FE08)
-#define f_06060FB0 ((s32 (*)())0x06060FB0)
+#define f_0605E7E4 ((s32 (*)())FN(0x0605E7E4))
+#define f_0605EC50 ((s32 (*)())FN(0x0605EC50))
+#define f_0605F9E4 ((s32 (*)())FN(0x0605F9E4))
+#define f_0605FA7C ((s32 (*)())FN(0x0605FA7C))
+#define f_0605FAF4 ((s32 (*)())FN(0x0605FAF4))
+#define f_0605FE08 ((s32 (*)())FN(0x0605FE08))
+#define f_06060FB0 ((s32 (*)())FN(0x06060FB0))
 void f_0605E06C(void);
 void f_0605E0C8(void);
 undefined4 f_0605E168(void);
@@ -158,7 +158,7 @@ ORIG(0x0605E364) void f_0605E364(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605ebf8);
+  s1st_task_remove(FN(0x0605EBF8));
   f_0605EC50(0xf);
   x022_actor_set_pos(0x14,0x5c00000,0x6700000);
   x022_actor_turn_to(0x14,-0x8000);
@@ -191,7 +191,7 @@ ORIG(0x0605E490) void f_0605E490(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605ebf8);
+  s1st_task_remove(FN(0x0605EBF8));
   f_0605EC50(0xe);
   x022_actor_set_pos(0x14,0x3800000,0x6600000);
   x022_actor_turn_to(0x14,-0x8000);
@@ -562,7 +562,7 @@ ORIG(0x06061064) void f_06061064(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x06061AB4) = 0;
-  s1st_task_add(0x605fe84,0x100);
+  s1st_task_add(FN(0x0605FE84),0x100);
   (*(volatile u32 *)0x060628E0) = param_2;
   (*(volatile u32 *)0x060628E4) = param_3;
   (*(volatile u32 *)0x060628E8) = param_4;
@@ -577,7 +577,7 @@ ORIG(0x06061064) void f_06061064(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x605fe84);
+  s1st_task_remove(FN(0x0605FE84));
   return;
 }
 

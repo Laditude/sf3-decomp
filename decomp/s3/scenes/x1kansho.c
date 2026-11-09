@@ -34,14 +34,14 @@
 #define FUN_0604415c ((s32 (*)())0x0604415C)
 #define FUN_0605480c ((s32 (*)())0x0605480C)
 #define FUN_060548d8 ((s32 (*)())0x060548D8)
-#define f_0605EAD0 ((s32 (*)())0x0605EAD0)
-#define f_0605EAFC ((s32 (*)())0x0605EAFC)
-#define f_0605EB38 ((s32 (*)())0x0605EB38)
+#define f_0605EAD0 ((s32 (*)())FN(0x0605EAD0))
+#define f_0605EAFC ((s32 (*)())FN(0x0605EAFC))
+#define f_0605EB38 ((s32 (*)())FN(0x0605EB38))
 #define f_0605EBB8 ((s32 (*)())0x0605EBB8)
-#define f_0605ECD0 ((s32 (*)())0x0605ECD0)
+#define f_0605ECD0 ((s32 (*)())FN(0x0605ECD0))
 #define f_0605ED00 ((s32 (*)())0x0605ED00)
 #define f_0605ED78 ((s32 (*)())0x0605ED78)
-#define f_06061840 ((s32 (*)())0x06061840)
+#define f_06061840 ((s32 (*)())FN(0x06061840))
 void f_0605E06C(void);
 int f_0605E410(int param_1,int param_2);
 int f_0605E530(int param_1);
@@ -509,7 +509,7 @@ ORIG(0x06060C38) undefined4 f_06060C38(void)
   uVar1 = 1;
   if ((*(volatile u8 *)0x060FFC13) != '\x01') {
     FUN_06016eac(0x25f00800,0x6063570,0x200);
-    uVar1 = FUN_06010d20(0x6060c38);
+    uVar1 = FUN_06010d20(FN(0x06060C38));
   }
   return uVar1;
 }
@@ -700,8 +700,8 @@ ORIG(0x0605E13C) int f_0605E13C(void)
 #define FUN_060143fc ((s32 (*)())0x060143FC)
 #define FUN_06044144 ((s32 (*)())0x06044144)
 #define f_060601E4 ((s32 (*)())0x060601E4)
-#define f_060602BC ((s32 (*)())0x060602BC)
-#define f_060602FC ((s32 (*)())0x060602FC)
+#define f_060602BC ((s32 (*)())FN(0x060602BC))
+#define f_060602FC ((s32 (*)())FN(0x060602FC))
 #define f_06060A6C ((s32 (*)())0x06060A6C)
 #define f_06060C9C ((s32 (*)())0x06060C9C)
 undefined4 f_060603D8(void);
@@ -728,7 +728,7 @@ ORIG(0x060603D8) undefined4 f_060603D8(void)
     iVar6 = x002_flag_test(0x110);
     if (iVar6 == 0) {
       f_06060A6C();
-      uVar7 = FUN_06010c70(0x6060c38,0);
+      uVar7 = FUN_06010c70(FN(0x06060C38),0);
       return uVar7;
     }
     uVar7 = ((s32 (*)())f_06060C9C)();

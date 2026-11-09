@@ -13,9 +13,9 @@
 #define x022_obj_place_xz ((s32 (*)())0x06070450)
 #define x022_obj_set_script ((s32 (*)())0x06070414)
 #define x022_spotlight ((s32 (*)())0x06070408)
-#define f_0605FCD8 ((s32 (*)())0x0605FCD8)
-#define f_0605FEA0 ((s32 (*)())0x0605FEA0)
-#define f_060612DC ((s32 (*)())0x060612DC)
+#define f_0605FCD8 ((s32 (*)())FN(0x0605FCD8))
+#define f_0605FEA0 ((s32 (*)())FN(0x0605FEA0))
+#define f_060612DC ((s32 (*)())FN(0x060612DC))
 undefined4 f_0605E078(void);
 void f_0605E0B4(int param_1);
 void f_0605E0C4(void);

@@ -31,7 +31,7 @@
 #define x007_map_reset      CALLF(0x060545CC, s32, (s32))        /* X007 slot 17 */
 #define x011_status_open    CALLF(0x060680E4, s32, (s32, s32))   /* X011 slot 19 */
 #define x011_status_close   CALLF(0x060680F0, s32, (s32))        /* X011 slot 20 */
-#define gate_object         CALLF(0x0605F468, void, (void))      /* the gate's object (X1BTL316's pair) */
+#define gate_object         CALLF(FN(0x0605F468), void, (void))      /* the gate's object (X1BTL316's pair) */
 
 /* the r0 the call leaves (the library's area functions are void) */
 #define RECT_UNBLOCK        ((s32 (*)(u16 *, s32, s32, s32, s32))sc_attr_rect_unblock)
@@ -817,7 +817,8 @@ ORIG(0x060618B0) s32 hook_move_range(s16 unit, u16 *attr, s16 phase)
     if ((u32)(unit - 0x86) > 7)
         return r;
     if (unit == 0x89)
-        return 0x060619A0;      /* the original's r0 there: its jump table's target, the epilogue */
+        return r;               /* (the original leaves its jump table's target, 0x060619A0, in r0: X012 ignores
+                                 * the answer before a move range, phase 1, the only way here) */
     if (unit <= 0x88) {
         r = MEM32(x002_get_unit_record(unit) + 0x74) & 15;
         if (r != 1)

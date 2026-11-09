@@ -8,9 +8,9 @@
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070474 ((s32 (*)())0x06070474)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605E77C ((s32 (*)())0x0605E77C)
-#define f_0605E7D8 ((s32 (*)())0x0605E7D8)
-#define f_06060408 ((s32 (*)())0x06060408)
+#define f_0605E77C ((s32 (*)())FN(0x0605E77C))
+#define f_0605E7D8 ((s32 (*)())FN(0x0605E7D8))
+#define f_06060408 ((s32 (*)())FN(0x06060408))
 undefined4 f_0605E1EC(void);
 undefined4 f_0605E21C(int param_1);
 undefined4 f_0605E284(void);

@@ -5,7 +5,7 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605FBFC ((s32 (*)())0x0605FBFC)
+#define f_0605FBFC ((s32 (*)())FN(0x0605FBFC))
 void f_0605E06C(void);
 void f_0605E108(void);
 void f_0605E190(void);
@@ -132,10 +132,10 @@ ORIG(0x0605E528) undefined4 f_0605E528(void)
   }
   iVar1 = x002_flag_test(0x3be);
   if (iVar1 == 0) {
-    pcVar2 = (code *)0x605e5d0;
+    pcVar2 = (code *)FN(0x0605E5D0);
   }
   else {
-    pcVar2 = (code *)0x605e720;
+    pcVar2 = (code *)FN(0x0605E720);
   }
   (*pcVar2)();
   x002_cutscene_end();
@@ -323,7 +323,7 @@ ORIG(0x06060E58) void f_06060E58(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x06061E00) = 0;
-  s1st_task_add(0x605fc78,0x100);
+  s1st_task_add(FN(0x0605FC78),0x100);
   (*(volatile u32 *)0x06062C2C) = param_2;
   (*(volatile u32 *)0x06062C30) = param_3;
   (*(volatile u32 *)0x06062C34) = param_4;
@@ -338,7 +338,7 @@ ORIG(0x06060E58) void f_06060E58(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x605fc78);
+  s1st_task_remove(FN(0x0605FC78));
   return;
 }
 

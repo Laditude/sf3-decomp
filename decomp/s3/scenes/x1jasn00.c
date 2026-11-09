@@ -7,10 +7,10 @@
 #define s1st_cos ((s32 (*)())0x060057E0)
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_spotlight ((s32 (*)())0x06070408)
-#define f_06060CB0 ((s32 (*)())0x06060CB0)
-#define f_06061438 ((s32 (*)())0x06061438)
-#define f_06061F40 ((s32 (*)())0x06061F40)
-#define f_060622EC ((s32 (*)())0x060622EC)
+#define f_06060CB0 ((s32 (*)())FN(0x06060CB0))
+#define f_06061438 ((s32 (*)())FN(0x06061438))
+#define f_06061F40 ((s32 (*)())FN(0x06061F40))
+#define f_060622EC ((s32 (*)())FN(0x060622EC))
 undefined4 f_0605E06C(void);
 void f_0605E10C(void);
 void f_0605E13C(void);
@@ -43,13 +43,13 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
       return 0;
     }
     if (sVar1 == 5) {
-      pcVar3 = (code *)0x605e13c;
+      pcVar3 = (code *)FN(0x0605E13C);
     }
     else {
       if (sVar1 != 6) {
         return 0;
       }
-      pcVar3 = (code *)0x605ece0;
+      pcVar3 = (code *)FN(0x0605ECE0);
     }
   }
   (*pcVar3)();
@@ -360,7 +360,7 @@ ORIG(0x0605E13C) void f_0605E13C(void)
   x022_actor_set_anim(0x41,1);
   x022_wait(0x3c);
   x022_fade_color(0x20,0x20,0x20);
-  s1st_task_add(0x605e10c,0x100);
+  s1st_task_add(FN(0x0605E10C),0x100);
   iVar3 = x022_actor_get(0x1f);
   f_06061D9C(iVar3);
   x022_actor_sprite_mode(0x41,1);
@@ -378,7 +378,7 @@ ORIG(0x0605E13C) void f_0605E13C(void)
   x022_wait(0x1e);
   x022_say(0x1f,0x80);
   x022_actor_set_anim(0x3e,3);
-  s1st_task_remove(0x605e10c);
+  s1st_task_remove(FN(0x0605E10C));
   x022_wait(0x1e);
   s1st_sound_cmd(0x215);
   (*(volatile u32 *)0x06023AF4) = 0x78;
@@ -477,7 +477,7 @@ ORIG(0x06061D9C) undefined4 f_06061D9C(int param_1)
   (*(volatile u16 *)0x06065422) = 0xeaab;
   (*(volatile u16 *)0x06065412) = 0xeaab;
   f_060622EC();
-  s1st_task_add(0x6061fd0,0x100);
+  s1st_task_add(FN(0x06061FD0),0x100);
   return 0;
 }
 

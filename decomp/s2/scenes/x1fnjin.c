@@ -5,13 +5,13 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
-#define f_0605E3A4 ((s32 (*)())0x0605E3A4)
-#define f_0605E600 ((s32 (*)())0x0605E600)
-#define f_0605F3F8 ((s32 (*)())0x0605F3F8)
-#define f_0605F490 ((s32 (*)())0x0605F490)
-#define f_0605F508 ((s32 (*)())0x0605F508)
-#define f_0605F9B0 ((s32 (*)())0x0605F9B0)
-#define f_0605FC28 ((s32 (*)())0x0605FC28)
+#define f_0605E3A4 ((s32 (*)())FN(0x0605E3A4))
+#define f_0605E600 ((s32 (*)())FN(0x0605E600))
+#define f_0605F3F8 ((s32 (*)())FN(0x0605F3F8))
+#define f_0605F490 ((s32 (*)())FN(0x0605F490))
+#define f_0605F508 ((s32 (*)())FN(0x0605F508))
+#define f_0605F9B0 ((s32 (*)())FN(0x0605F9B0))
+#define f_0605FC28 ((s32 (*)())FN(0x0605FC28))
 int f_0605E074(void);
 undefined4 f_0605E138(void);
 void f_0605E1A4(void);
@@ -41,7 +41,7 @@ ORIG(0x0605E138) undefined4 f_0605E138(void)
   iVar1 = x002_flag_test(0x8e1);
   if (iVar1 != 0) {
     (*(volatile u32 *)0x06062528) = 0;
-    s1st_task_add(0x605e674,0x100);
+    s1st_task_add(FN(0x0605E674),0x100);
   }
   x022_set_talk(0x6060e98);
   f_0605E3A4((s8)((int)(char)*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12)));
@@ -131,7 +131,7 @@ ORIG(0x0605E3CC) void f_0605E3CC(undefined4 param_1,undefined4 param_2,char para
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605e34c);
+  s1st_task_remove(FN(0x0605E34C));
   f_0605E3A4((s8)((int)param_3));
   x022_actor_set_pos(0x14,param_4 << 0x10,param_5 << 0x10);
   x022_actor_turn_to(0x14,(s16)((int)param_6));

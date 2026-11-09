@@ -10,12 +10,12 @@
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_obj_set_script ((s32 (*)())0x06070414)
 #define x022_obj_wait_script ((s32 (*)())0x0607042C)
-#define f_0605EB04 ((s32 (*)())0x0605EB04)
-#define f_0605EFB4 ((s32 (*)())0x0605EFB4)
-#define f_0605F478 ((s32 (*)())0x0605F478)
-#define f_06060690 ((s32 (*)())0x06060690)
-#define f_060612C4 ((s32 (*)())0x060612C4)
-#define f_06061960 ((s32 (*)())0x06061960)
+#define f_0605EB04 ((s32 (*)())FN(0x0605EB04))
+#define f_0605EFB4 ((s32 (*)())FN(0x0605EFB4))
+#define f_0605F478 ((s32 (*)())FN(0x0605F478))
+#define f_06060690 ((s32 (*)())FN(0x06060690))
+#define f_060612C4 ((s32 (*)())FN(0x060612C4))
+#define f_06061960 ((s32 (*)())FN(0x06061960))
 undefined4 f_0605E0E4(void);
 void f_0605E148(void);
 void f_0605F4E8(short param_1);
@@ -444,7 +444,7 @@ ORIG(0x0605F64C) void f_0605F64C(short param_1)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-08: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_fade_white ((s32 (*)())0x06014284)
-#define f_0605F594 ((s32 (*)())0x0605F594)
+#define f_0605F594 ((s32 (*)())FN(0x0605F594))
 #undef f_0605EB04
 #undef f_0605EFB4
 void f_0605EB04(void);

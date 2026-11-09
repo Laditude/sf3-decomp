@@ -4,16 +4,16 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605E0FC ((s32 (*)())0x0605E0FC)
-#define f_0605E92C ((s32 (*)())0x0605E92C)
-#define f_0605ECAC ((s32 (*)())0x0605ECAC)
-#define f_0605FEF8 ((s32 (*)())0x0605FEF8)
+#define f_0605E0FC ((s32 (*)())FN(0x0605E0FC))
+#define f_0605E92C ((s32 (*)())FN(0x0605E92C))
+#define f_0605ECAC ((s32 (*)())FN(0x0605ECAC))
+#define f_0605FEF8 ((s32 (*)())FN(0x0605FEF8))
 s32 f_0605E06C(void);
 
-#define f_0605FEF8 ((s32 (*)())0x0605FEF8)
-#define f_0605E0FC ((s32 (*)())0x0605E0FC)
-#define f_0605E92C ((s32 (*)())0x0605E92C)
-#define f_0605ECAC ((s32 (*)())0x0605ECAC)
+#define f_0605FEF8 ((s32 (*)())FN(0x0605FEF8))
+#define f_0605E0FC ((s32 (*)())FN(0x0605E0FC))
+#define f_0605E92C ((s32 (*)())FN(0x0605E92C))
+#define f_0605ECAC ((s32 (*)())FN(0x0605ECAC))
 ORIG(0x0605E06C) s32 f_0605E06C(void)
 {
   f_0605FEF8(-2, 0x10000000, 0x10000000);

@@ -7,8 +7,8 @@
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0606004C ((s32 (*)())0x0606004C)
-#define f_06060B18 ((s32 (*)())0x06060B18)
+#define f_0606004C ((s32 (*)())FN(0x0606004C))
+#define f_06060B18 ((s32 (*)())FN(0x06060B18))
 undefined4 f_0605E06C(void);
 undefined4 f_0605E084(void);
 undefined4 f_0605E09C(void);
@@ -233,7 +233,7 @@ ORIG(0x0605E310) void f_0605E310(void)
   s1st_sound_cmd(0x235);
   x022_wait(0x1e);
   (*(volatile u32 *)0x060622F0) = 6;
-  s1st_task_add(0x605f0a0,0x100);
+  s1st_task_add(FN(0x0605F0A0),0x100);
   x022_actor_turn_toward(0x28,0x3e);
   x022_wait(0x1e);
   x022_actor_turn_toward(0x28,0x2b);

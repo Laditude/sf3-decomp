@@ -9,11 +9,11 @@
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define x006_request_refresh ((s32 (*)())0x06043D48)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F054 ((s32 (*)())0x0605F054)
-#define f_0605F1A8 ((s32 (*)())0x0605F1A8)
-#define f_0605F22C ((s32 (*)())0x0605F22C)
+#define f_0605F054 ((s32 (*)())FN(0x0605F054))
+#define f_0605F1A8 ((s32 (*)())FN(0x0605F1A8))
+#define f_0605F22C ((s32 (*)())FN(0x0605F22C))
 #define f_0605F87C ((s32 (*)())0x0605F87C)
-#define f_060605E4 ((s32 (*)())0x060605E4)
+#define f_060605E4 ((s32 (*)())FN(0x060605E4))
 undefined4 f_0605E06C(void);
 int f_0605E0C8(void);
 void f_0605E628(void);
@@ -32,13 +32,13 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   *(undefined1 *)(iVar1 + 0x5c) = 0;
   f_0605F054();
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
-    pcVar2 = (code *)0x605e0c8;
+    pcVar2 = (code *)FN(0x0605E0C8);
   }
   else {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) != 0xb) {
       return 0;
     }
-    pcVar2 = (code *)0x605f2bc;
+    pcVar2 = (code *)FN(0x0605F2BC);
   }
   (*pcVar2)();
   return 0;
@@ -143,10 +143,10 @@ ORIG(0x0605E0C8) int f_0605E0C8(void)
     f_0605EBC8();
     iVar3 = x002_flag_test(0x489);
     if (iVar3 == 1) {
-      pcVar4 = (code *)0x605e628;
+      pcVar4 = (code *)FN(0x0605E628);
     }
     else {
-      pcVar4 = (code *)0x605e75c;
+      pcVar4 = (code *)FN(0x0605E75C);
     }
     (*pcVar4)();
     x022_wait(0x18);

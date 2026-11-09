@@ -10,10 +10,10 @@
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define x022_obj_place_xz ((s32 (*)())0x06070450)
 #define x022_spotlight ((s32 (*)())0x06070408)
-#define f_06060A0C ((s32 (*)())0x06060A0C)
-#define f_06060A84 ((s32 (*)())0x06060A84)
-#define f_0606283C ((s32 (*)())0x0606283C)
-#define f_06062BE8 ((s32 (*)())0x06062BE8)
+#define f_06060A0C ((s32 (*)())FN(0x06060A0C))
+#define f_06060A84 ((s32 (*)())FN(0x06060A84))
+#define f_0606283C ((s32 (*)())FN(0x0606283C))
+#define f_06062BE8 ((s32 (*)())FN(0x06062BE8))
 void f_0605F280(void);
 void f_0605F304(void);
 undefined4 f_0605F4C0(void);
@@ -367,7 +367,7 @@ ORIG(0x06062698) undefined4 f_06062698(int param_1)
   (*(volatile u16 *)0x060641C6) = 0xeaab;
   (*(volatile u16 *)0x060641B6) = 0xeaab;
   f_06062BE8();
-  s1st_task_add(0x60628cc,0x100);
+  s1st_task_add(FN(0x060628CC),0x100);
   return 0;
 }
 

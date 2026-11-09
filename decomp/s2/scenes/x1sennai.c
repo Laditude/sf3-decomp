@@ -7,7 +7,7 @@
 #define s1st_fade_white ((s32 (*)())0x06014284)
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605FFC0 ((s32 (*)())0x0605FFC0)
+#define f_0605FFC0 ((s32 (*)())FN(0x0605FFC0))
 undefined4 f_0605E0E4(void);
 void f_0605E194(void);
 void f_0605E570(void);

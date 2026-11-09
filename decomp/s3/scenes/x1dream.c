@@ -21,7 +21,7 @@
 #define x022_portraits_reset ((s32 (*)())0x0607048C)
 #define FUN_06009906 ((s32 (*)())0x06009906)
 #define f_06060464 ((s32 (*)())0x06060464)
-#define f_06060584 ((s32 (*)())0x06060584)
+#define f_06060584 ((s32 (*)())FN(0x06060584))
 void f_0605E0BC(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6);
 void f_0605E2B8(void);
 void f_0605E3D8(void);
@@ -253,7 +253,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   ((s32 (*)())0x06009D0C)(-5, 1);
   ((s32 (*)())0x06009D0C)(-6, 2);
   ((s32 (*)())0x0600A234)(0, 0);
-  s1st_task_add(0x0605E4A8, 0x100);
+  s1st_task_add(FN(0x0605E4A8), 0x100);
   for (i = 0; i <= 2; i++) {
     r = s1st_vdp1_slot_find_free();
     ((volatile s32 *)0x06063A5C)[i] = r;
@@ -263,11 +263,11 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     ((volatile s16 *)0x06063A78)[i] = (s16)0xf800;
     ((volatile s32 *)0x06063A84)[i] = 0x280000 + i * 0x40000;
   }
-  s1st_task_add(0x0605E2B8, 0x100);
-  if ((*(volatile s8 *)0x06023A10) != 0) s1st_task_add(0x0605E3D8, 0x100);
+  s1st_task_add(FN(0x0605E2B8), 0x100);
+  if ((*(volatile s8 *)0x06023A10) != 0) s1st_task_add(FN(0x0605E3D8), 0x100);
   s1st_load_wait();
   x002_cutscene_begin();
-  s1st_task_add(0x0605E138, 0x178);
+  s1st_task_add(FN(0x0605E138), 0x178);
   x002_flag_clear(0x10f);
   a = DM_ACT(DM_GS[0x100]);
   a[0x5c] = 0;
@@ -657,9 +657,9 @@ menu:                                           /* 0x0605EEF0 */
   do {
     DM_SCENARIO();
     r = DM_FILES_COUNT(1, (*(volatile u32 *)DM_GS & 0xf0) >> 4);
-    s1st_task_add(0x0605E424, 0x100);
+    s1st_task_add(FN(0x0605E424), 0x100);
     sel = DM_MENU_FILE(r > 0);
-    s1st_task_remove(0x0605E424);
+    s1st_task_remove(FN(0x0605E424));
     s1st_wait_frames(3);
   } while (sel == -1);
   if (sel == 1) {                               /* 0x0605F9E0: a save continued */

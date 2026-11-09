@@ -5,8 +5,8 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
-#define f_0605F88C ((s32 (*)())0x0605F88C)
-#define f_0605F904 ((s32 (*)())0x0605F904)
+#define f_0605F88C ((s32 (*)())FN(0x0605F88C))
+#define f_0605F904 ((s32 (*)())FN(0x0605F904))
 void f_0605E06C(void);
 void f_0605E114(void);
 void f_0605E1EC(void);
@@ -101,7 +101,7 @@ ORIG(0x0605E3C0) void f_0605E3C0(void)
 {
   x002_flag_set(0x138);
   x002_cutscene_begin();
-  s1st_task_remove(0x605e364);
+  s1st_task_remove(FN(0x0605E364));
   x002_prefetch_exit(7);
   *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x4000;
   f_0605F88C(0x238,0x6063074);
@@ -234,7 +234,7 @@ ORIG(0x0605E90C) undefined4 f_0605E90C(void)
   x002_cutscene_begin();
   (*(volatile u32 *)0x060658D8) = 0;
   (*(volatile u32 *)0x060658D4) = x022_actor_get(7);
-  s1st_task_add(0x605e364,0x100);
+  s1st_task_add(FN(0x0605E364),0x100);
   x002_cutscene_end();
   return 0;
 }
@@ -293,7 +293,7 @@ ORIG(0x06061BA0) int f_06061BA0(undefined4 param_1,undefined4 param_2,undefined4
   (*(volatile u32 *)0x06066F64) = param_3;
   (*(volatile u32 *)0x06066F68) = param_2;
   (*(volatile u32 *)0x06066F6C) = param_4;
-  iVar1 = s1st_task_add(0x6061bf0,0x100);
+  iVar1 = s1st_task_add(FN(0x06061BF0),0x100);
   return iVar1;
 }
 
@@ -349,7 +349,7 @@ ORIG(0x0605E364) int f_0605E364(void)
 #include "ghidra.h"
 #define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
 #define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define f_06061518 ((s32 (*)())0x06061518)
+#define f_06061518 ((s32 (*)())FN(0x06061518))
 void f_060618B0(void);
 
 ORIG(0x060618B0) void f_060618B0(void)
@@ -361,23 +361,23 @@ ORIG(0x060618B0) void f_060618B0(void)
   
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063368) = s1st_vdp1_slot_alloc(iVar1,0x20,0x20,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x6063310,0x60615d0,1);
+  s1st_dsp_job_new(0x11,0x6063310,FN(0x060615D0),1);
   s1st_dsp_job_chain(0x22,0x6063338,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x060633CC) = s1st_vdp1_slot_alloc(iVar1,0x30,0xc,1,0,0x10);
-  s1st_dsp_job_chain(0x11,0x6063374,0x60615d0);
+  s1st_dsp_job_chain(0x11,0x6063374,FN(0x060615D0));
   s1st_dsp_job_chain(0x22,0x606339c,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063430) = s1st_vdp1_slot_alloc(iVar1,0x30,8,1,0,0x10);
-  s1st_dsp_job_chain(0x11,0x60633d8,0x60615d0);
+  s1st_dsp_job_chain(0x11,0x60633d8,FN(0x060615D0));
   s1st_dsp_job_chain(0x22,0x6063400,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063494) = s1st_vdp1_slot_alloc(iVar1,0x20,8,1,0,0x10);
-  s1st_dsp_job_chain(0x11,0x606343c,0x60615d0);
+  s1st_dsp_job_chain(0x11,0x606343c,FN(0x060615D0));
   s1st_dsp_job_chain(0x22,0x6063464,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x060634F8) = s1st_vdp1_slot_alloc(iVar1,0x18,0x14,1,0,0x10);
-  s1st_dsp_job_chain(0x11,0x60634a0,0x60615d0);
+  s1st_dsp_job_chain(0x11,0x60634a0,FN(0x060615D0));
   s1st_dsp_job_chain(0x22,0x60634c8,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x0606355C) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
@@ -387,7 +387,7 @@ ORIG(0x060618B0) void f_060618B0(void)
   (*(volatile u32 *)0x0606382C) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063830) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x6063504,0x60615d0,1);
+  s1st_dsp_job_new(0x11,0x6063504,FN(0x060615D0),1);
   s1st_dsp_job_chain(0x22,0x606352c,0);
   s1st_dsp_job_chain(0x22,0x6063568,0);
   f_06061518();
@@ -429,7 +429,7 @@ ORIG(0x060618B0) void f_060618B0(void)
   do {
     a2 = 0;
     if (uVar2 == 5) {
-      a2 = 0x60616f0;
+      a2 = FN(0x060616F0);
     }
     s1st_dsp_job_chain(0x33,a1,a2);
     uVar2 = uVar2 + 1;

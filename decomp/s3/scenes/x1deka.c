@@ -7,7 +7,7 @@
 #define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
 #define s1st_dsp_job_new ((s32 (*)())0x06015174)
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
-#define f_06060B14 ((s32 (*)())0x06060B14)
+#define f_06060B14 ((s32 (*)())FN(0x06060B14))
 void f_06060ED4(void);
 
 ORIG(0x06060ED4) void f_06060ED4(void)
@@ -20,21 +20,21 @@ ORIG(0x06060ED4) void f_06060ED4(void)
   (*(volatile u32 *)0x060622C4) = s1st_vdp1_slot_alloc(iVar1,0x40,0x40,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06062300) = s1st_vdp1_slot_alloc(iVar1,0x20,0x40,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x606226c,0x6060da4,1);
+  s1st_dsp_job_new(0x11,0x606226c,FN(0x06060DA4),1);
   s1st_dsp_job_chain(0x22,0x6062294,0);
   s1st_dsp_job_chain(0x22,0x60622d0,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06062364) = s1st_vdp1_slot_alloc(iVar1,0x30,0x18,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x060623A0) = s1st_vdp1_slot_alloc(iVar1,0x18,0x18,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x606230c,0x6060da4,1);
+  s1st_dsp_job_new(0x11,0x606230c,FN(0x06060DA4),1);
   s1st_dsp_job_chain(0x22,0x6062334,0);
   s1st_dsp_job_chain(0x22,0x6062370,0);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06062404) = s1st_vdp1_slot_alloc(iVar1,0x30,0xc,1,0,0x10);
   iVar1 = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06062440) = s1st_vdp1_slot_alloc(iVar1,0x18,0xc,1,0,0x10);
-  s1st_dsp_job_new(0x11,0x60623ac,0x6060c20,1);
+  s1st_dsp_job_new(0x11,0x60623ac,FN(0x06060C20),1);
   s1st_dsp_job_chain(0x22,0x60623d4,0);
   s1st_dsp_job_chain(0x22,0x6062410,0);
   f_06060B14();

@@ -16,16 +16,16 @@
 #define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
 #define s1st_dsp_job_new ((s32 (*)())0x06015174)
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
-#define f_0605FCCC ((s32 (*)())0x0605FCCC)
-#define f_060607D0 ((s32 (*)())0x060607D0)
-#define f_060612DC ((s32 (*)())0x060612DC)
-#define f_0606135C ((s32 (*)())0x0606135C)
-#define f_06061670 ((s32 (*)())0x06061670)
-#define f_06061708 ((s32 (*)())0x06061708)
-#define f_06061780 ((s32 (*)())0x06061780)
-#define f_06061838 ((s32 (*)())0x06061838)
-#define f_060619A0 ((s32 (*)())0x060619A0)
-#define f_06061EF8 ((s32 (*)())0x06061EF8)
+#define f_0605FCCC ((s32 (*)())FN(0x0605FCCC))
+#define f_060607D0 ((s32 (*)())FN(0x060607D0))
+#define f_060612DC ((s32 (*)())FN(0x060612DC))
+#define f_0606135C ((s32 (*)())FN(0x0606135C))
+#define f_06061670 ((s32 (*)())FN(0x06061670))
+#define f_06061708 ((s32 (*)())FN(0x06061708))
+#define f_06061780 ((s32 (*)())FN(0x06061780))
+#define f_06061838 ((s32 (*)())FN(0x06061838))
+#define f_060619A0 ((s32 (*)())FN(0x060619A0))
+#define f_06061EF8 ((s32 (*)())FN(0x06061EF8))
 void f_0605E06C(void);
 void f_0605E128(void);
 int f_0605E200(void);
@@ -360,7 +360,7 @@ ORIG(0x0605EB90) void f_0605EB90(void)
   s1st_fade_wait();
   iVar2 = x022_actor_get(0x14);
   *(undefined1 *)(iVar2 + 0x5d) = 3;
-  s1st_task_remove(0x6060778);
+  s1st_task_remove(FN(0x06060778));
   iVar2 = x002_flag_test(0x863);
   if (iVar2 != 0) {
     x002_flag_set(0x201);
@@ -411,7 +411,7 @@ ORIG(0x0605ED88) void f_0605ED88(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x6060778);
+  s1st_task_remove(FN(0x06060778));
   f_060607D0(3);
   iVar2 = x022_actor_get(0x14);
   *(dword *)(iVar2 + 0x1c) = 0x10000;
@@ -575,8 +575,8 @@ ORIG(0x06060238) void f_06060238(void)
   (*(volatile u8 *)0x060658EC) = 0;
   (*(volatile u8 *)0x060658ED) = 3;
   (*(volatile u8 *)0x060658EE) = 7;
-  s1st_task_add(0x6060350,0x100);
-  s1st_task_add(0x6060434,0x100);
+  s1st_task_add(FN(0x06060350),0x100);
+  s1st_task_add(FN(0x06060434),0x100);
   return;
 }
 
@@ -908,7 +908,7 @@ ORIG(0x06062A4C) void f_06062A4C(void)
 ORIG(0x06062D70) void f_06062D70(void)
 {
   (*(volatile u32 *)0x06064C98) = s1st_tex_addr(0x43);
-  s1st_dsp_job_new(0x11,0x6064c40,0x6062c44,1);
+  s1st_dsp_job_new(0x11,0x6064c40,FN(0x06062C44),1);
   s1st_dsp_job_chain(0x22,0x6064c68,0);
   (*(volatile u32 *)0x060657B0) = (*(volatile u32 *)0x06064C98);
   (*(volatile u32 *)0x060657AC) = s1st_tex_addr(0x42);
@@ -931,7 +931,7 @@ ORIG(0x06062D70) void f_06062D70(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
-#define f_0606032C ((s32 (*)())0x0606032C)
+#define f_0606032C ((s32 (*)())FN(0x0606032C))
 #undef f_0605FCCC
 void f_0605E814(void);
 void f_0605EF20(void);
@@ -1518,7 +1518,7 @@ ORIG(0x0605FCCC) void f_0605FCCC(void)
   x022_wait(10);
   s1st_sound_cmd(0x216);
   x022_wait(10);
-  s1st_task_add(0x6060910,0x100);
+  s1st_task_add(FN(0x06060910),0x100);
   (*(volatile u8 *)0x06065918) = 1;
   s1st_sound_cmd(0x21d);
   x022_say(-1,0x80);
@@ -1599,7 +1599,7 @@ ORIG(0x0605FCCC) void f_0605FCCC(void)
   x022_camera_follow(0x14,1);
   x022_camera_wait();
   x022_actor_set_pos(0x20,0x10000000,0x10000000);
-  s1st_task_remove(0x6060910);
+  s1st_task_remove(FN(0x06060910));
   x002_flag_set(0x201);
   x002_flag_set(0x863);
   return;

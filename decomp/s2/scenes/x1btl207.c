@@ -10,13 +10,13 @@
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x007_map_reset ((s32 (*)())0x060545CC)
-#define f_0605E304 ((s32 (*)())0x0605E304)
-#define f_06060248 ((s32 (*)())0x06060248)
-#define f_06060284 ((s32 (*)())0x06060284)
-#define f_060602FC ((s32 (*)())0x060602FC)
-#define f_06060334 ((s32 (*)())0x06060334)
-#define f_0606037C ((s32 (*)())0x0606037C)
-#define f_060603B4 ((s32 (*)())0x060603B4)
+#define f_0605E304 ((s32 (*)())FN(0x0605E304))
+#define f_06060248 ((s32 (*)())FN(0x06060248))
+#define f_06060284 ((s32 (*)())FN(0x06060284))
+#define f_060602FC ((s32 (*)())FN(0x060602FC))
+#define f_06060334 ((s32 (*)())FN(0x06060334))
+#define f_0606037C ((s32 (*)())FN(0x0606037C))
+#define f_060603B4 ((s32 (*)())FN(0x060603B4))
 undefined4 f_0605E1F0(void);
 void f_0605EDA4(int param_1,int param_2);
 undefined4 f_060607BC(void);

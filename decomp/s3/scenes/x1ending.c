@@ -20,7 +20,7 @@
 #define s1st_decompress ((s32 (*)())0x06012FF8)
 #define s1st_vdp_queue ((s32 (*)())0x0601700C)
 #define FUN_06020df6 ((s32 (*)())0x06020DF6)
-#define f_0605EE34 ((s32 (*)())0x0605EE34)
+#define f_0605EE34 ((s32 (*)())FN(0x0605EE34))
 void f_0605EBE4(void);
 void f_0605ECCC(uint param_1);
 int f_0605ED00(int param_1);
@@ -176,8 +176,8 @@ ORIG(0x0605F280) undefined4 f_0605F280(void)
   s1st_file_load_wait(0x1e6,0x6048d00);
   s1st_wait_frames(0x1e);
   (*(volatile u32 *)0x0606307C) = 0;
-  s1st_task_add(0x605f09c,0);
-  s1st_task_add(0x605f188,0x100);
+  s1st_task_add(FN(0x0605F09C),0);
+  s1st_task_add(FN(0x0605F188),0x100);
   s1st_wait_frames(0x96);
   iVar5 = s1st_vdp1_slot_find_free();
   (*(code *)0x6048d00)(199,0,iVar5,0,0,0);

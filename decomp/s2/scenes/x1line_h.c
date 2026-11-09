@@ -7,7 +7,7 @@
 #define s1st_debug_mark ((s32 (*)())0x060146C4)
 #define s1st_load_flush ((s32 (*)())0x06011F7C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605EA8C ((s32 (*)())0x0605EA8C)
+#define f_0605EA8C ((s32 (*)())FN(0x0605EA8C))
 void f_0605E06C(void);
 int f_0605E148(void);
 void f_0605E1A0(void);

@@ -9,7 +9,7 @@
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0606028C ((s32 (*)())0x0606028C)
+#define f_0606028C ((s32 (*)())FN(0x0606028C))
 void f_0605E078(int param_1);
 undefined4 f_0605E0C4(void);
 void f_0605E0E8(void);
@@ -357,12 +357,12 @@ ORIG(0x0605EB08) void f_0605EB08(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605ECF8 ((s32 (*)())0x0605ECF8)
-#define f_0605F684 ((s32 (*)())0x0605F684)
-#define f_0605F704 ((s32 (*)())0x0605F704)
-#define f_0605FA18 ((s32 (*)())0x0605FA18)
-#define f_0605FD48 ((s32 (*)())0x0605FD48)
-#define f_060606E0 ((s32 (*)())0x060606E0)
+#define f_0605ECF8 ((s32 (*)())FN(0x0605ECF8))
+#define f_0605F684 ((s32 (*)())FN(0x0605F684))
+#define f_0605F704 ((s32 (*)())FN(0x0605F704))
+#define f_0605FA18 ((s32 (*)())FN(0x0605FA18))
+#define f_0605FD48 ((s32 (*)())FN(0x0605FD48))
+#define f_060606E0 ((s32 (*)())FN(0x060606E0))
 void f_0605EB44(void);
 
 ORIG(0x0605EB44) void f_0605EB44(void)

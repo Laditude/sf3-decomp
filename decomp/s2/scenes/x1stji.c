@@ -10,15 +10,15 @@
 #define x008_field_levelup ((s32 (*)())0x060545E4)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F0A4 ((s32 (*)())0x0605F0A4)
-#define f_0605FF0C ((s32 (*)())0x0605FF0C)
-#define f_06061390 ((s32 (*)())0x06061390)
-#define f_060613B0 ((s32 (*)())0x060613B0)
-#define f_060613D0 ((s32 (*)())0x060613D0)
-#define f_0606142C ((s32 (*)())0x0606142C)
-#define f_060615DC ((s32 (*)())0x060615DC)
+#define f_0605F0A4 ((s32 (*)())FN(0x0605F0A4))
+#define f_0605FF0C ((s32 (*)())FN(0x0605FF0C))
+#define f_06061390 ((s32 (*)())FN(0x06061390))
+#define f_060613B0 ((s32 (*)())FN(0x060613B0))
+#define f_060613D0 ((s32 (*)())FN(0x060613D0))
+#define f_0606142C ((s32 (*)())FN(0x0606142C))
+#define f_060615DC ((s32 (*)())FN(0x060615DC))
 #define f_0606160C ((s32 (*)())0x0606160C)
-#define f_0606163C ((s32 (*)())0x0606163C)
+#define f_0606163C ((s32 (*)())FN(0x0606163C))
 void f_0605E078(void);
 int f_0605E154(void);
 int f_0605E1A8(void);

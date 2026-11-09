@@ -5,11 +5,11 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605E92C ((s32 (*)())0x0605E92C)
-#define f_0605F884 ((s32 (*)())0x0605F884)
-#define f_06061668 ((s32 (*)())0x06061668)
-#define f_060616E0 ((s32 (*)())0x060616E0)
-#define f_06062650 ((s32 (*)())0x06062650)
+#define f_0605E92C ((s32 (*)())FN(0x0605E92C))
+#define f_0605F884 ((s32 (*)())FN(0x0605F884))
+#define f_06061668 ((s32 (*)())FN(0x06061668))
+#define f_060616E0 ((s32 (*)())FN(0x060616E0))
+#define f_06062650 ((s32 (*)())FN(0x06062650))
 undefined4 f_0605E06C(void);
 void f_0605E178(void);
 void f_0605E200(void);
@@ -24,7 +24,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   code *pcVar2;
   
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
-    pcVar2 = (code *)0x605f7ec;
+    pcVar2 = (code *)FN(0x0605F7EC);
   }
   else {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 0xb) {
@@ -59,7 +59,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
     f_06061668(0x2e,0x6063694);
     f_06061668(0x2f,0x6063694);
     f_06061668(0x26,0x6063694);
-    pcVar2 = (code *)0x605e200;
+    pcVar2 = (code *)FN(0x0605E200);
   }
   (*pcVar2)();
   return 0;
@@ -394,11 +394,11 @@ ORIG(0x0605F7EC) void f_0605F7EC(void)
 #define s1st_cos ((s32 (*)())0x060057E0)
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
-#define f_0605F3B8 ((s32 (*)())0x0605F3B8)
-#define f_060615D0 ((s32 (*)())0x060615D0)
-#define f_06062B9C ((s32 (*)())0x06062B9C)
-#define f_06062ED4 ((s32 (*)())0x06062ED4)
-#define f_06063238 ((s32 (*)())0x06063238)
+#define f_0605F3B8 ((s32 (*)())FN(0x0605F3B8))
+#define f_060615D0 ((s32 (*)())FN(0x060615D0))
+#define f_06062B9C ((s32 (*)())FN(0x06062B9C))
+#define f_06062ED4 ((s32 (*)())FN(0x06062ED4))
+#define f_06063238 ((s32 (*)())FN(0x06063238))
 #undef f_0605E92C
 #undef f_0605F884
 void f_0605E92C(void);
@@ -467,7 +467,7 @@ ORIG(0x0605E92C) void f_0605E92C(void)
     iVar3 = iVar3 + 1;
   } while (iVar3 < 0x1e);
   (*(volatile u8 *)0x06065F10) = 1;
-  s1st_task_add(0x605f07c,0x100);
+  s1st_task_add(FN(0x0605F07C),0x100);
   x022_wait(0x3c);
   pwVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[10] = 0x4000;
@@ -537,14 +537,14 @@ ORIG(0x0605E92C) void f_0605E92C(void)
   (*(volatile u32 *)0x06065F0C) = 0;
   (*(volatile u32 *)0x06065F08) = 0x36f;
   f_0605F270();
-  s1st_task_add(0x605f28c,0x100);
+  s1st_task_add(FN(0x0605F28C),0x100);
   x022_wait(10);
   f_0605F3B8();
   (*(volatile u32 *)0x06023AF4) = 0x5a;
   x022_fade_color(0,0,0);
   x022_wait(0x28);
   (*(volatile u8 *)0x06065EE4) = 0xff;
-  s1st_task_remove(0x605f28c);
+  s1st_task_remove(FN(0x0605F28C));
   x022_say(0x14,0x80);
   x022_say(0x43,0x80);
   x022_actor_boing(0x3e,3);
@@ -628,7 +628,7 @@ ORIG(0x0605E92C) void f_0605E92C(void)
   x022_actor_wait_anim(0x14);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  s1st_task_remove(0x605f07c);
+  s1st_task_remove(FN(0x0605F07C));
   (*(volatile u32 *)0x06065600) = 0;
   (*(volatile s16 *)0x06065ED8) = 0;
   (*(volatile u16 *)0x06065EDA) = 0;

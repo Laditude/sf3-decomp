@@ -9,12 +9,12 @@
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
 #define FUN_06020df6 ((s32 (*)())0x06020DF6)
 #define FUN_06020e00 ((s32 (*)())0x06020E00)
-#define FUN_0605ffc4 ((s32 (*)())0x0605FFC4)
-#define FUN_060619e0 ((s32 (*)())0x060619E0)
+#define FUN_0605ffc4 ((s32 (*)())FN(0x0605FFC4))
+#define FUN_060619e0 ((s32 (*)())FN(0x060619E0))
 #define f_060616B4 ((s32 (*)())0x060616B4)
-#define f_0606185C ((s32 (*)())0x0606185C)
-#define f_06061D44 ((s32 (*)())0x06061D44)
-#define f_06062144 ((s32 (*)())0x06062144)
+#define f_0606185C ((s32 (*)())FN(0x0606185C))
+#define f_06061D44 ((s32 (*)())FN(0x06061D44))
+#define f_06062144 ((s32 (*)())FN(0x06062144))
 undefined4 f_0605E06C(void);
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 
@@ -656,7 +656,7 @@ void f_0605F29C(void)
   }
   s1st_sound_cmd(0xf0);
   x022_say(0x31,0x80);
-  s1st_task_add(0x6060034,0x100);
+  s1st_task_add(FN(0x06060034),0x100);
   x022_actor_set_speed(0x31,0x30000,0x10000);
   iVar2 = x022_actor_get(0x31);
   *(undefined1 *)(iVar2 + 0x5c) = 1;
@@ -755,7 +755,7 @@ void f_0605F29C(void)
   x022_actor_wait_script(0x20);
   x022_wait(10);
   x022_actor_turn_toward(0x20,7);
-  s1st_task_remove(0x6060034);
+  s1st_task_remove(FN(0x06060034));
   x022_say(0x20,0x80);
   x022_actor_run_script_tgt(7,0x10020,0x60641c8);
   x022_actor_run_script_tgt(0x1f,0x10020,0x60641c8);
@@ -904,14 +904,14 @@ void f_0605F29C(void)
   x022_actor_set_anim(0x28,3);
   x022_actor_wait_anim(0x28);
   x022_wait(10);
-  s1st_task_add(0x6060084,0x100);
+  s1st_task_add(FN(0x06060084),0x100);
   x022_actor_turn_to(0x43,0);
   x022_actor_set_speed(0x43,0x40000,0x10000);
   x022_actor_set_anim(0x43,2);
   x022_actor_walk_to(0x43,0x2500000,0x46c0000);
   x022_actor_wait_move(0x43);
   x022_actor_set_anim(0x43,1);
-  s1st_task_remove(0x6060084);
+  s1st_task_remove(FN(0x06060084));
   x022_wait(0x14);
   x022_actor_run_script(7,0x6063ebc);
   x022_actor_run_script(0x1f,0x6063ebc);

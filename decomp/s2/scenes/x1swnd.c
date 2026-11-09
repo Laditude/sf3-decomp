@@ -5,7 +5,7 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06060F2C ((s32 (*)())0x06060F2C)
+#define f_06060F2C ((s32 (*)())FN(0x06060F2C))
 #define f_06061F34 ((s32 (*)())0x06061F34)
 undefined4 f_0605E078(void);
 void f_0605E17C(void);
@@ -16,10 +16,10 @@ ORIG(0x0605E078) undefined4 f_0605E078(void)
   code *pcVar1;
   
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
-    pcVar1 = (code *)0x605e724;
+    pcVar1 = (code *)FN(0x0605E724);
   }
   else {
-    pcVar1 = (code *)0x605e17c;
+    pcVar1 = (code *)FN(0x0605E17C);
   }
   (*pcVar1)();
   return 0;

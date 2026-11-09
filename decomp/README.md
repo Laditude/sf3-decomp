@@ -110,7 +110,19 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   (the original's size: a drop-in file) and `FILE.map`. Test: scene_lockstep with `SCENES_OUT=<build>/relink` (the
   whole file is written over the original at a load state). First results: the 41 eligible files (S3 9, S1 7, S2 22,
   PD 3) all play with no logic difference; 23,928 bytes of code freed (7.2%). Function tests (funcdiff) don't apply
-  yet: they call a function at the same address in both builds.
+  yet: they call a function at the same address in both builds. `--all [--disc D]` relinks every fully-C file of a
+  disc and lists those that can't be yet, with the reason.
+- **FN(0xADDR) (sf3.h), 9 Nov 2026**: a number in a scene's C that names one of the file's own functions (a script
+  pointer, a task, a callback). `tools/decomp/symbolize.py [--apply]` wrote it for 2,638 numbers in 410 files
+  (S3 984, S1 568, S2 983, PD 103). In a slotted build it is the number itself, so packed builds are byte-identical
+  (all four discs checked); relink.py compiles with `-DFN_LINKED`, where it is a symbol at the function's new
+  address. Numbers inside a function (not at its start) are listed, not changed. verify_cache's test key reads
+  FN(0xADDR) as 0xADDR.
+- **Data after a function's code, inside its slot** (strings, a literal pool another function reads) is lost when
+  the slot's C is written there: `KEEP(0xADDR)` at the data's start ends the slot so the original bytes stay. Found 9
+  Nov 2026 by looking at numbers that point inside a slot: PD X1SEWIN's "Sound Effects"/"Jingle" labels were blank
+  in the packed build. The S1 X1SARA3 / S2 X1SAR_W twins read literal-pool constants as bytes (Ghidra's DAT_ for an
+  unfolded pool word): the flag 0x433 test and the store to 0x06023B04 were wrong.
 
 ## Scene files (S3's 169 X1*.BIN, loaded at 0x0605E000; 2 Nov 2026)
 
