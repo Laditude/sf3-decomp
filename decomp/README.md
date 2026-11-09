@@ -334,7 +334,12 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     functions' code (`S3_FILES`, `S3_DATA` in hybrid.py). Default builds (no `--pack`) are byte-identical to before
     (the 32 modules and 4 scene files compared). **23 of the 32 pack** (209 functions moved, 130 of their jumps a
     `bra`; the free bytes left are in each report's first line and the manifest: X012 8,628, X007 4,252, X032 3,128
-    ...). **9 can't**: 1ST, X003, X005, X006, X014, X016, X024, X035, X045. In each, a function's C is a few bytes over
+    ...). **Since 9 Nov all 32 pack** with `build_modules.py --pack --pack-keep` (hybrid.py KEPT, below): 29 functions
+    stay the original's code (1ST 13, X014 4, X003 3, X045 2, X005/X006/X016/X024/X026/X035 1 each), none carrying
+    build option code. Whole-system lockstep with all 32 packed modules and the packed S3 scenes installed together
+    (`system_lockstep.py --modules .../modules_packed --states load --freeze-rng`): 169 files, 0 with different logic,
+    as before packing: the engine and every scene's C run together with no cartridge RAM. On 5 Nov **9 couldn't**:
+    1ST, X003, X005, X006, X014, X016, X024, X035, X045. In each, a function's C is a few bytes over
     its slot and every slot that would hold it once emptied holds a function bigger still, so no chain of moves ends
     in a free part. The failed build names C that, shortened to fit its own slot, lets the module pack (a sufficient
     set, found one at a time): X006 0x06045504, X016 0x06088954, X024 0x0028C72C by 4 bytes; X005 0x06040BFC and
