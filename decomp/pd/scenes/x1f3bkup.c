@@ -30,7 +30,7 @@ ORIG(0x0605E53C) void f_0605E53C(void)
   x022_say(0x3d,0x80);
   iVar1 = f_0605E3FC();
   if (iVar1 == 0) {
-    x022_wait(4);
+    x022_wait(4, 0x80);
     (*(volatile u32 *)0x06023B04) = 0x998;
     x022_say(0x3d,0x80);
     x022_say(0x3d,0x80);
@@ -503,7 +503,7 @@ ORIG(0x0605FF10) void f_0605FF10(void)
     s1st_wait_frames(1);
     iVar3 = (int)(short)((short)iVar3 + 1);
   } while (iVar3 < 0x20);
-  x022_wait(0x1e);
+  x022_wait(0x1e, 0x1F);
   sVar2 = 0;
   do {
     if ((*(volatile u16 *)0x060214AC) != 0) break;

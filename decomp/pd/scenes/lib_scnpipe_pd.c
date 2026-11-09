@@ -75,15 +75,12 @@ LIBSYM(X1BTLP01, 0x0605FF48) extern u8 pds_btlp01_0605FF48[];
 LIBSYM(X1BTLP01, 0x0605FF78) extern u8 pds_btlp01_0605FF78[];
 LIB(X1BTLP01, 0x0606000C) int pd_btlp01_0606000C(int param_1,gh_undefined4 param_2,int param_3,int param_4)
 {
-  gh_word wVar1;
+  int wVar1;
   int iVar2;
   int iVar3;
   int iVar4;
   gh_undefined4 uVar5;
-  gh_dword dVar6;
   int iVar7;
-  int unaff_r11;
-  int in_pr;
   
   iVar7 = 0x80;
   do {
@@ -114,48 +111,44 @@ LIB(X1BTLP01, 0x0606000C) int pd_btlp01_0606000C(int param_1,gh_undefined4 param
       iVar3 = ((s32 (*)())((u32)&pds_btlp01_0605FF18))(iVar7);
       if (iVar3 != -1) {
         x002_cutscene_begin();
-        iVar3 = 0;
         ((s32 (*)())0x06070474)(iVar7, 0x0);
-        x012_cost_fill(0xf,iVar3,param_3,param_4,in_pr,unaff_r11);
-        x012_ai_strategy_magic(iVar7,1,param_3,param_4,in_pr,unaff_r11);
-        iVar3 = param_1;
+        x012_cost_fill(0xf);
+        x012_ai_strategy_magic(iVar7,1);
         x012_unit_set_trigger_mask(iVar7,param_1);
-        x012_cost_fill(0xf,iVar3,param_3,param_4,in_pr,unaff_r11);
+        x012_cost_fill(0xf);
         uVar5 = ((s32 (*)())((u32)&pds_btlp01_0605FD80))(iVar2);
         ((s32 (*)())pd_btlp01_0605FFC0)(iVar7,uVar5);
         x003_msg_arg_set(iVar7,1);
         (*(volatile u32 *)0x06023B04) = 0xa68;
-        x012_e19(-1,0x80,param_3,param_4);
+        x012_e19(-1,0x80);
         while ((*(volatile u16 *)0x060214AC) != 0) {
           s1st_wait_frames(1);
         }
         iVar2 = (*(gh_code *)0x606809c)(0);
         x003_windows_close_all();
         if (iVar2 == 0) {
-          iVar2 = x012_unit_path_to(param_1,1,param_3,param_4,in_pr,unaff_r11);
+          iVar2 = x012_unit_path_to(param_1,1);
           iVar3 = *(int *)(iVar2 + 0x14);
-          x012_AI(iVar7,*(int *)(iVar2 + 0xc),iVar3,param_4,in_pr);
+          x012_AI(iVar7,*(int *)(iVar2 + 0xc),iVar3);
           x012_unit_slot_flags(iVar7);
-          x012_ai_strategy_magic(param_1,1,iVar3,param_4,in_pr,unaff_r11);
-          dVar6 = 0x10000000;
-          x012_ai_strategy_item(iVar7,0x10000000,0x10000000,param_4,in_pr);
+          x012_ai_strategy_magic(param_1,1);
+          x012_ai_strategy_item(iVar7,0x10000000,0x10000000);
           x003_msg_arg_set(param_1,1);
           x003_msg_arg_set(iVar7,1);
           (*(volatile u32 *)0x06023B04) = 0xa69;
-          x012_e19(-1,0x80,dVar6,param_4);
+          x012_e19(-1,0x80);
           wVar1 = 0x107;
         }
         else {
-          x012_ai_strategy_magic(param_1,1,param_3,param_4,in_pr,unaff_r11);
-          dVar6 = 0x10000000;
-          x012_ai_strategy_item(iVar7,0x10000000,0x10000000,param_4,in_pr);
+          x012_ai_strategy_magic(param_1,1);
+          x012_ai_strategy_item(iVar7,0x10000000,0x10000000);
           x003_msg_arg_set(iVar7,1);
           (*(volatile u32 *)0x06023B04) = 0xa6a;
-          x012_e19(-1,0x80,dVar6,param_4);
+          x012_e19(-1,0x80);
           ((s32 (*)())((u32)&pds_btlp01_0605FF48))(iVar7);
           wVar1 = 0x103;
         }
-        s1st_sound_cmd((int)(short)wVar1);
+        s1st_sound_cmd(wVar1);
         s1st_jingle_wait();
         s1st_wait_frames(2);
         x003_windows_close_all();

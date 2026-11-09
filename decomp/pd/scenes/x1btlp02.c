@@ -99,13 +99,13 @@ switchD_0605e2d2_default:
   x022_cutscene_start(0x06061B2C);
 LAB_0605e3ec:
   a2 = 0x1b00000;
-  x012_ai_strategy_item(a0,0x1300000,0x1b00000,in_r7,in_pr);
+  x012_ai_strategy_item(a0,0x1300000,0x1b00000,in_r7);
   iVar5 = 0;
   iVar3 = a0;
-  x012_unit_slot_param(a0);
+  x012_unit_slot_param(a0,0x0);
   iVar3 = x012_occ_build(iVar3,iVar5);
   *(undefined1 *)(iVar3 + 0x5d) = 0;
-  x012_unit_path_to(a0,iVar5,a2,in_r7,in_pr,unaff_r13);
+  x012_unit_path_to(a0,iVar5,a2,in_r7);
   iVar3 = s1st_rand_n(100);
   if (iVar3 < 0x32) {
     wVar4 = 0x7a2e;
@@ -121,22 +121,22 @@ LAB_0605e3ec:
   iVar3 = 0;
   *(*(u16 *volatile *)0x0603CA20) = *(*(s16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
-  x012_ai_strategy_magic(a0,0,a2,in_r7,in_pr,unaff_r13);
-  iVar3 = x012_unit_path_to(a0,iVar3,a2,in_r7,in_pr,unaff_r13);
+  x012_ai_strategy_magic(a0,0,a2,in_r7);
+  iVar3 = x012_unit_path_to(a0,iVar3,a2,in_r7);
   *(undefined1 *)(iVar3 + 0x5c) = 1;
   iVar3 = f_0605F66C(0x2000);
   *(undefined1 *)(iVar3 + 0x5c) = 0;
   iVar3 = (*(volatile u32 *)0x06023AF4);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  x012_cost_fill(0x1e,iVar3,a2,in_r7,in_pr,unaff_r13);
+  x012_cost_fill(0x1e,iVar3,a2,in_r7);
   puVar2 = (*(s16 *volatile *)0x0603CA80);
   (*(s16 *volatile *)0x0603CA80)[10] = 0xc00;
   puVar2[1] = 0;
-  x012_cost_fill(0x28,iVar3,a2,in_r7,in_pr,unaff_r13);
-  x012_unit_path_to_partial(a0,0x20000,0x10000,in_r7,in_pr,unaff_r13);
+  x012_cost_fill(0x28,iVar3,a2,in_r7);
+  x012_unit_path_to_partial(a0,0x20000,0x10000,in_r7);
   x012_e36(a0,2);
-  x012_AI(a0,0x1300000,0x2900000,in_r7,in_pr);
+  x012_AI(a0,0x1300000,0x2900000,in_r7);
   x012_unit_slot_flags(a0);
   x012_e36(a0,1);
   s1st_sound_cmd(0x20c);
