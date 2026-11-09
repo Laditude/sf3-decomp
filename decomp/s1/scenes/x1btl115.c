@@ -654,7 +654,7 @@ ORIG(0x0605ED78) void f_0605ED78(void)
   iVar3 = 0x2b0;
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) & 0xfe;
   iVar1 = a1_00;
-  ((s32 (*)())f_0605E258)(0x80);
+  ((s32 (*)())f_0605E258)(0x80,0x470,0x2b0);
   x012_cost_fill(1);
   iVar1 = x012_unit_path_to(0x80);
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
@@ -673,7 +673,7 @@ ORIG(0x0605ED78) void f_0605ED78(void)
   iVar1 = x012_unit_path_to(0x99);
   iVar3 = 0x200;
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) & 0xfe;
-  ((s32 (*)())f_0605E258)(0x99);
+  ((s32 (*)())f_0605E258)(0x99,0x470,0x200);
   x012_cost_fill(1);
   iVar1 = x012_unit_path_to(0x99);
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;

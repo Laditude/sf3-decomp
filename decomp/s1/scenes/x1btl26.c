@@ -197,7 +197,7 @@ ORIG(0x0605E22C) void f_0605E22C(void)
   *(undefined4 *)(iVar1 + 0x38) = 0x400;
   a3_01 = -1;
   iVar1 = -1;
-  f_0605E0E4(0x41, -0x1);
+  f_0605E0E4(0x41, -0x1, 0xff300000, -0x1);
   x012_unit_slot_flags(0x41);
   x012_cost_fill(0xa0);
   dVar3 = 0x10000000;
