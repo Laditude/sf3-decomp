@@ -430,7 +430,25 @@ scenes, read only):
 - the script's battle events (on battle start, after each action, when NAME falls, on victory, on defeat, named
   events): click one to go to it in the script.
 
-It follows the map: any change to a unit (its monster, cell, AI, reserve, ally) shows there.
+It follows the map: any change to a unit (its monster, cell, AI, reserve, ally) shows there. A unit holding a monster
+the bank lacks is marked: the build refuses the battle until it is replaced or added to the bank.
+
+**Facing and the force's places** (9 Nov 2026, the inspector):
+- **faces** on any slot: monsters, added monsters, the force's places (scene.json `"facing"`: north, north-east ...
+  north-west or 0-7; slot +16 bits 5-7). X012 gives a force member its place's facing too (0x06074CD0).
+- **take this place away** on a force place (`"remove": true`): the build sets its x to -1, which X012 skips without
+  using up a member, so one fewer member fights and the later ones move up a place.
+- **+ place** (the Battle tab): one more place beside the last, 12 at most. The table's next unused place (x = -1;
+  most S3 battles have 12 places, the first battle uses 5) gets a cell (`"slots"` x, y); a table with none left gets a
+  new one after its slots (`"add"` `{"table", "force": true, "x", "y"}`, a copy of its first place). Drag it where it
+  goes; Remove puts an unused place back.
+- Unit numbers (0x80 on) now skip monster slots without a cell, as X012 does (0x06074EC0): S2's X1BTL209 and S1's
+  X1BTL128 have such slots, and names in battle events after them pointed at the next unit.
+
+Checked in Beetle (`scenes/test_battleplaces`, bank 4 scene 7, a force of six): Julian on place 1 facing south,
+Gracia on place 3 (place 2 taken away), the others on places 4, 5 and the new place 6, the sixth member in reserve;
+unit 0x80 started facing east. While a game runs, `/api/run/units` gives the battle's units on the field (cell,
+facing angle, table, side, HP) every 60 frames.
 
 ## Stepping and examine events (build 80)
 
