@@ -35,27 +35,45 @@ for the script.
 **New battle like this one...** (the Battle tab, on any of the disc's battles) makes a copy of the battle in a row the
 game never reaches, with its own battle id; it opens like the others (the base's map and units, editable) and appears
 under "New battles" in the picker. The project keeps it as `"new": {row: {"base", "battle_id", "from": {"scene",
-"exit"}, "lost": {"scene", "entry"}, "keep": [hooks]}}`, its unit edits under `"battles"` as any battle's.
+"exit"}, "lost": {"scene", "entry"}, "keep": [hooks], "after": flag, "name"}}`, its unit edits under `"battles"` as
+any battle's.
 
 - **The way in**: a scene's exit (a door, or an exit an event asks for) leads into the battle while its won flag
-  (0x380 + id, set by the engine on victory) is clear: a warp word (entry 1, as every story warp into a battle) put
-  first among that exit's words, guarded by the flag, as the game guards its own (row 50's exit 2 into battle 5 under
-  0x3D2). Once won, the exit goes where it always went.
-- **Its exits**: won (1), the force goes on where that exit leads (a copy of each of its words, guards included);
-  lost (2) and left (62: Egress, the Angel Wing), back to the scene it came from (the entry the next scene's way back
-  uses) or a scene and entry chosen. A loss leaves the flag clear, so the way in leads into the battle again.
+  (0x380 + id, set by the engine on victory) is clear: a warp word (entry 1, as every story warp into a battle)
+  guarded by the flag, as the game guards its own (row 50's exit 2 into battle 5 under 0x3D2). It goes before the
+  exit's first unguarded word, so the story's own turns on that exit (a pending event or battle, guarded words) still
+  come first. Once won, the exit goes where it always went. The dialog offers the scene and exit that lead into the
+  base battle first.
+- **Not before a story flag** ("after"): one more word first, the exit's usual way guarded by that flag, so until the
+  flag is set the exit leads where it always did (an exit with no unguarded word can't take it).
+- **Its exits**: won (1), the force goes on where that exit leads (a copy of each of its words, guards included;
+  when they all have guards, a last one back to the way in's scene); lost (2) and left (62: Egress, the Angel Wing),
+  back to the scene it came from (the entry the next scene's way back uses) or a scene and entry chosen. A loss
+  leaves the flag clear, so the way in leads into the battle again.
 - **The base battle's story**: a battle file's header hooks 4-11 are its script (its start, each turn and action, the
   victory, defeat and retreat scenes: talk, cutscenes, story flags, people joining). A new battle runs with them off
   (pointed at an empty hook of the file) unless ticked in the dialog, which lists what each does (from the scene
   decomp's comments, `tools/editor/orig_hooks.py` -> `orig_hooks_S3.json`). Setup, deployment (26, 27), AI (19, 20,
-  33, 34) and round (31) hooks stay. With them off the battle is won when every monster is down and lost when the
-  leader falls (the engine's own rules, X007); a base whose turns move units between fronts (X1BTL303's ruins
-  entrances: hook 8) needs that hook kept.
+  33, 34) and round (31) hooks stay. With them off the battle is won when every monster that counts is down and lost
+  when the leader falls (the engine's own rules, X007 0x0605A1D0: a monster counts with HP, a side other than 0, 3,
+  6-9 and a front 1-127, wherever it stands).
+- **Fronts**: twelve S3 battles have more than one table (front). In most, hooks 6 and 8 move the force between
+  fronts (ruins entrances, gates) along with their talk and recruit questions; X1BTL328's three tables are the three
+  scenarios' forces. A monster on another front counts for victory out of reach, so with hooks 6 and 8 both off a
+  copy plays the force's own front only (S3's force is group 3, game state +0x102: its table, else the first): the
+  other fronts' monsters are kept off the field and the row's multi-front mode (column +12) is 0. Copies of the bonus
+  battles (ids above 109) keep their fronts: X012 uses only the active group's table there.
+- **Place name**: a save made during a battle lists the scene's place name (string 0x20A + row, X032 0x0608B948); the
+  free rows' own are "Polygon Character Test" and the like. The build sets it in every dialogue bank (71, re-encoded
+  by `x5lib.encode`, byte for byte as the disc's when nothing changes) to the base battle's or the name given.
 - **The files**: the free row's own file (a developer room's) is replaced by the copy; the row's scene table entry
   (X002) gets the base's columns with that file and the new id. The scene led in from gets one more warp word: its
   warp table can't grow in place (data follows it, and the scene's variables follow the file), so it moves to the top
   of the scene window (0x06068000, where X011/X021 load), at least 0x200 bytes above the highest address the file's
-  data points at, and the file grows to reach it (a scene with no such room is refused: lead in from another). Grown
+  data points at, and the file grows to reach it. `tools/editor/orig_tails.py` checked every S3 scene for it
+  (`orig_scenes_S3.json`: the room above its data, and a canary over the window's top 0x400 bytes while the scene
+  plays); the dialog marks each scene, and one whose data reaches there or that wrote over the canary can't be a way
+  in. Grown
   files mean a rebuilt image (`tools/disc/build_disc.py`: Track 1 and Track 2 files). A state saved on the player's
   disc holds what the game read before: GFS's directory (where each file is), X002 (read once at boot, with the scene
   table) and the scene it stands in. Run in game points the directory at the rebuilt image
@@ -82,6 +100,29 @@ only S3's own 0x3D1-0x3F7), so a new battle won once doesn't come back there.
 
 ## Checked
 
+**New battles, every S3 battle as a base** (`tools/editor/orig_test.py`, 9 Nov 2026, Beetle on the player's S3 image
+rebuilt each time): the 39 battles copied four at a time into rows 165-168 (led in from Foothill Village's door, row
+56 exit 4), each played from the town state as Run in game plays it, the force under the AI. Each copy deployed with
+its own id (0x22-0x25; the bonus battles 0x78, 0x7C-0x7E), no monster that counts for victory off the field or off the
+force's front, and a forced win (every counting monster down, reinforcements as they came) led to Foothill Indoors
+(row 57 entry 1) with the won flag set; losses (the leader down) on X1BTL303, 306, 310, 319, 323, 324, 328, 330 and
+337 went back to the village (row 56 entry 5). What the run found and the editor now does: X1BTL328's tables are the
+three forces (the copy keeps table 3, S3's own); X1BTL324 and X1BTL327 use multi-front mode 4 for their own units'
+sprite sheets (a copy with mode 0 drew nothing: mode 4 is kept) and put party members on the enemy side until their
+victory hook (always kept; after a copy's win no character is left on another side). The first image was also
+booted cold: the scene table X002 reads at boot has the new rows and GFS's directory has every moved file where the
+image has it, as Run in game writes them into a state.
+
+**Ways in** (`tools/editor/orig_tails.py` -> `orig_scenes_S3.json`): every S3 row asked for from the town state on
+the player's disc, the top 0x400 bytes of the scene window filled with a pattern once the scene ran, then 1,200 frames
+played. 161 kept it with room to spare and can lead into a new battle; refused: X1OPMOV (row 0, the opening, uses
+that memory at once), X1BTL310, X1BTL312 and X1BTL328 (their variables reach it: rows 13, 15, 31), and X1Z_AS,
+X1DLMANT and X1LEMON (rows 75, 102, 150: their data points within 0x300 bytes of the top). X1FNK6_J (row 111) did not
+load from that state: it stays usable, marked unchecked. The "not before a flag" word was checked in the same way on
+Foothill Village's door: with the flag clear the door led indoors, set it led into the battle (after a trip indoors
+and back through the indoors' own door; a scene asked for by writing the scene number straight after a warp can leave
+the field not taking exits, a test artifact). The place name: all 71 dialogue banks carried it.
+
 S3 row 4 (X1BTL301, Hinsen harbour) on the player's own S3 image, Beetle: the Masked Monks swapped for the disc's
 Masked Pegasus (all six with Pegasus HP), unit 0x80 facing east, force place 1 facing south, place 2 taken away, an
 unused place given a cell: Julian on place 1 facing south, Gracia, Donhort and Kate on places 3, 4 and 5, Edmund on
@@ -89,11 +130,15 @@ the new place; the engine is the disc's own.
 
 ## What comes next
 
-1. **More free rows on S3**: the 15 rows no warp reaches besides the developer rooms (see the table above), each
-   checked in the game for a scene change in code that enters it. New scenes (rooms, towns, cutscenes) for the
-   original discs would take the same rows.
-2. **The Premium Disc**: its engine is S3's with the changes in `ENGINE_S3_VS_PD.md`.
+1. **A new battle's own story**: its own lines before and after, its own win and lose rules, reinforcements that
+   arrive by an event. They compile to code that calls the disc's engine, and the code needs room in the battle's
+   file (the scene window's top, as the moved warp tables use). The biggest piece left.
+2. **The Premium Disc**: its engine is S3's with the changes in `ENGINE_S3_VS_PD.md`; one free row (29).
 3. **S1 and S2**: their own disc readers (S1's 72-slot tables: `PORT_S1.md`; S2 has about 20 free directory entries,
    and files no row loads: X1SAR_S2, X1FIELD, X1YSKI00), then battle events for their engines (the port's address
    maps, the other way round, each call checked).
-4. Battle events, AI regions, points and paths, win and lose rules, music and rewards on all four.
+4. **More free rows on S3**: the 15 rows no warp reaches besides the developer rooms (see the table above), each
+   checked in a playthrough for a scene change in code that enters it. New scenes (rooms, towns, cutscenes) for the
+   original discs would take the same rows.
+5. AI regions, points and paths, music and rewards on all four.
+6. Real hardware and other emulators: the rebuilt images are checked in Beetle only.

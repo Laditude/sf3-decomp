@@ -53,7 +53,7 @@ def main():
             if text is None:
                 fn = sc.funcs.get(name, {}).get(a)
                 text = lib_sig.get(fn['sig']) if fn else None
-            text = re.sub(r'^header slots? [\d, and]+(\([^)]*\))?:?\s*', '', text or '').strip()
+            text = re.sub(r'^(header )?(slots?|stub) \d+(?:(?:, | and )\d+)*\s*(\([^)]*\))?\s*[:,]?\s*', '', text or '').strip()
             hooks[str(s)] = re.sub(r'[;.]\s*(returns )?-?\d+( \([^)]*\))?\.?$', '', text).strip() or '(no description yet)'
         out[name] = hooks
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:

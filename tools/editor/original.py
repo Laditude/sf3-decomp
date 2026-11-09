@@ -19,7 +19,7 @@ import build_scenes, x5lib
 from build_scenes import battle_tables, apply_ai, apply_ai_extras, facing_bits, TOKENS, RESERVE_OFF, BARREL
 from paths import WORK
 
-PROJ = os.path.join(ROOT, 'original')
+PROJ = os.environ.get('SF3_ORIG_PROJECT') or os.path.join(ROOT, 'original')    # (tests use their own folders)
 DISCS = ('S3',)                             # the discs this version builds for (the PD, S1, S2 to come)
 # a state of each disc for Run in game: the row is asked for from it (a town with the player in control)
 STATES = {'S3': os.path.join(WORK, 'runs', 'scenes', 'sc56_end.state')}
@@ -38,7 +38,14 @@ IDS = {'S3': ((0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x50), (0x78, 0x7C, 0x7
 # and retreat scenes (9, 10, 11). A new battle runs the base's with these off unless asked (its "keep" list); its
 # setup (0-3), deployment (26, 27), AI (19, 20, 33, 34) and rounds (31) hooks stay.
 STORY_HOOKS = (4, 5, 6, 7, 8, 9, 10, 11)
+FORCE_GROUP = {'S3': 3}     # the force's group on the disc (game state +0x102): its battles' own table
+# story hooks a copy always keeps: X1BTL324's and X1BTL327's setup (hook 27) puts force members on the enemy side
+# (their AI and side bytes, +0x96 +0x97: the possessed, the members kept in flag bytes 0xD08 on) and only their victory
+# hook (9) puts them back: off, those characters would stay so after the battle
+ALWAYS_KEEP = {'X1BTL324.BIN': {9: 'puts back the party members its setup turned into enemies'},
+               'X1BTL327.BIN': {9: 'puts back the party members its setup turned into enemies'}}
 HOOKS_JSON = os.path.join(HERE, 'orig_hooks_S3.json')     # their descriptions (tools/editor/orig_hooks.py)
+SCENES_JSON = os.path.join(HERE, 'orig_scenes_S3.json')   # which scenes can be a way in (tools/editor/orig_tails.py)
 SCENE_BASE, SCENE_END = 0x0605E000, 0x06068000    # the scene window (X011 / X021 load at 0x06068000)
 VAR_MARGIN = 0x200          # room left above the highest address a scene's data points at (its variables)
 RET0 = b'\x00\x0b\xe0\x00'  # rts / mov #0, r0
@@ -170,20 +177,25 @@ def put_table(x1, words, where):
 
 
 def insert_words(x1, inserts, where):
-    """warp words put first among a scene's words for an exit: [(scene, exit, word)]"""
+    """warp words put among a scene's words for an exit: [(scene, exit, [words])], each list before the exit's first
+    word without a guard (the story's own guarded words for it, a pending event or battle, keep going first), or at
+    the end of the exit's words when they all have guards"""
     at, ws = warp_table(x1)
     ws = list(ws)
-    for scene, exit_, w in inserts:
-        cur, pos = None, None
+    for scene, exit_, new in inserts:
+        cur, pos, last = None, None, None
         for i, v in enumerate(ws):
             if v & 0xFFFFFE00 == 0:
-                if cur == scene and pos is None: pos = i       # the section's end: no word for the exit yet
+                if cur == scene: break                         # the section's end
                 cur = v
                 if cur == 0x1FF: break
                 continue
-            if cur == scene and fields(v)[0] == exit_: pos = i; break
-        if pos is None: raise ValueError(f'{where}: scene {scene} has no section in its file')
-        ws.insert(pos, w)
+            if cur != scene or fields(v)[0] != exit_: continue
+            last = i
+            if fields(v)[3] == 0xFFF: pos = i; break
+        if pos is None and last is None: raise ValueError(f'{where}: scene {scene} has no exit {exit_}')
+        pos = pos if pos is not None else last + 1
+        ws[pos:pos] = new
     return put_table(x1, ws, where)
 
 
@@ -206,7 +218,11 @@ def free_ids(disc, bonus, pj=None):
 
 def default_lost(src, scene, exit_):
     """where a lost or left new battle sends the force: back to the scene it came from, at the entry the scene it was
-    heading for uses for the way back (else the first entry any warp gives that scene, else 0)"""
+    heading for uses for the way back (else the first entry any warp gives that scene, else 0). Led in from a battle
+    (one of its exits, its victory), where that battle's own defeat goes: going back would fight it again"""
+    if src.src.row(int(scene))['chp']:
+        d = next((w for w in src.words(scene) if w[0] == 2), None)
+        if d: return {'scene': d[1], 'entry': d[2]}
     ws = [w for w in src.words(scene) if w[0] == exit_]
     if ws:
         back = [w for w in src.words(ws[0][1]) if w[1] == scene]
@@ -217,38 +233,73 @@ def default_lost(src, scene, exit_):
     return {'scene': scene, 'entry': 0}
 
 
-def create_new(disc, src, row, base, frm, keep=(), lost=None):
-    """a new battle in a free row: a copy of battle row `base`, led into from scene frm['scene']'s exit frm['exit']
-    the first times (until it is won)"""
+def way_in(scene):
+    """what the survey found for a scene as a way in: (usable, words)"""
+    try: s = json.load(open(SCENES_JSON, encoding='utf-8')).get(str(int(scene)))
+    except OSError: s = None
+    if not s: return True, 'not checked in the game'
+    if str(s.get('canary', '')).startswith('written'): return False, f'the scene uses the top of its memory ({s["canary"]})'
+    if s.get('room', 0) < VAR_MARGIN + 0x100: return False, 'the scene\'s data reaches the top of its memory'
+    if s.get('canary') == 'kept': return True, 'checked in the game'
+    return True, f'checked for a while only ({s.get("canary")})'
+
+
+def set_options(disc, src, pj, nb, ch):
+    """a new battle's settings from the page: "from" {scene, exit}, "lost" {scene, entry}, "keep" [hooks], "after" (a
+    story flag before which the way in leads where it always did; 0 or none: from the start), "name" (its place
+    name in the save files; empty: its base's)"""
+    if 'from' in ch:
+        scene, exit_ = int(ch['from']['scene']), int(ch['from']['exit'])
+        if not any(w[0] == exit_ for w in src.words(scene)): raise ValueError(f'scene {scene} has no exit {exit_}')
+        if str(scene) in pj.get('new', {}) or scene in FREE_ROWS[disc]: raise ValueError('lead in from one of the game\'s own scenes')
+        ok, why = way_in(scene)
+        if not ok: raise ValueError(f'scene {scene} can\'t lead into a new battle: {why}')
+        nb['from'] = {'scene': scene, 'exit': exit_}
+    if ch.get('lost'):
+        nb['lost'] = {'scene': int(ch['lost']['scene']), 'entry': int(ch['lost']['entry'])}; nb.pop('lost_auto', None)
+    elif 'lost' in ch or 'lost' not in nb or nb.get('lost_auto'):         # back where it came from: follows "from"
+        nb['lost'] = default_lost(src, nb['from']['scene'], nb['from']['exit']); nb['lost_auto'] = True
+    if 'keep' in ch: nb['keep'] = sorted(int(k) for k in ch['keep'] if int(k) in STORY_HOOKS)
+    if 'after' in ch:
+        f = int(str(ch['after'] or 0), 0)
+        if f and not 0 < f < 0xFFF: raise ValueError(f'"not before" takes a story flag 0x001-0xFFE ({f:#x})')
+        if 0x100 <= f <= 0x1FF: raise ValueError(f'{f:#x} is one of the engine\'s own flags (0x100-0x1FF): take a story flag, '
+                                                 'or a battle\'s won flag (0x380 + its id) for "after that battle"')
+        if f and not any(w[0] == nb['from']['exit'] and w[3] == 0xFFF for w in src.words(nb['from']['scene'])):
+            raise ValueError('this exit has no unconditional way to keep before the flag: pick another exit')
+        if f: nb['after'] = f
+        else: nb.pop('after', None)
+    if 'name' in ch:
+        name = (ch['name'] or '').strip()
+        if name and (x5lib.codes_to_text(x5lib.text_to_codes(name)) != name or len(name) > 24):
+            raise ValueError(f'place name "{name}": 24 characters at most, letters the game\'s font has')
+        if name: nb['name'] = name
+        else: nb.pop('name', None)
+
+
+def create_new(disc, src, row, base, ch):
+    """a new battle in a free row: a copy of battle row `base`, led into from scene ch['from']['scene']'s exit
+    ch['from']['exit'] until it is won (set_options for the rest)"""
     pj = load(disc)
     row, base = int(row), int(base)
     if row not in free_rows(disc, pj): raise ValueError(f'row {row} is not a free row of {disc} ({", ".join(map(str, free_rows(disc, pj)))})')
     if str(base) in pj.get('new', {}) or not src.src.row(base)['chp']: raise ValueError(f'row {base} is not one of the disc\'s battles')
-    scene, exit_ = int(frm['scene']), int(frm['exit'])
-    if not any(w[0] == exit_ for w in src.words(scene)): raise ValueError(f'scene {scene} has no exit {exit_}')
-    if str(scene) in pj.get('new', {}) or scene in FREE_ROWS[disc]: raise ValueError('lead in from one of the game\'s own scenes')
-    if lost: lost = {'scene': int(lost['scene']), 'entry': int(lost['entry'])}
     ids = free_ids(disc, src.src.row(base)['chp'] > 109, pj)
     if not ids: raise ValueError(f'no battle id left for a new battle like row {base}')
-    nb = {'base': base, 'battle_id': ids[0], 'from': {'scene': scene, 'exit': exit_},
-          'lost': lost or default_lost(src, scene, exit_), 'keep': sorted(int(k) for k in keep if int(k) in STORY_HOOKS)}
+    nb = {'base': base, 'battle_id': ids[0], 'keep': []}
+    set_options(disc, src, pj, nb, ch)
+    if 'from' not in nb: raise ValueError('a new battle needs its way in (a scene and its exit)')
     pj.setdefault('new', {})[str(row)] = nb
     write(disc, pj)
     return nb
 
 
 def update_new(disc, src, row, changes):
-    """a new battle's way in, where a loss sends the force, or the base's story hooks it keeps"""
+    """a new battle's settings changed (set_options)"""
     pj = load(disc)
     nb = pj.get('new', {}).get(str(int(row)))
     if not nb: raise ValueError(f'row {row} is not a new battle')
-    if 'from' in changes:
-        scene, exit_ = int(changes['from']['scene']), int(changes['from']['exit'])
-        if not any(w[0] == exit_ for w in src.words(scene)): raise ValueError(f'scene {scene} has no exit {exit_}')
-        if str(scene) in pj['new'] or scene in FREE_ROWS[disc]: raise ValueError('lead in from one of the game\'s own scenes')
-        nb['from'] = {'scene': scene, 'exit': exit_}
-    if 'lost' in changes: nb['lost'] = {'scene': int(changes['lost']['scene']), 'entry': int(changes['lost']['entry'])}
-    if 'keep' in changes: nb['keep'] = sorted(int(k) for k in changes['keep'] if int(k) in STORY_HOOKS)
+    set_options(disc, src, pj, nb, changes)
     write(disc, pj)
     return nb
 
@@ -269,22 +320,63 @@ def make_new(src, disc, row, nb, battle):
                  if 0 <= t - SCENE_BASE < len(x1) - 3 and x1[t - SCENE_BASE:t - SCENE_BASE + 4] == RET0), None)
     off = []
     for s in STORY_HOOKS:
-        if s in nb.get('keep', []) or x1[12 * s:12 * s + 4] != b'\xd0\x01\x40\x2b': continue
+        if s in nb.get('keep', []) or s in ALWAYS_KEEP.get(name, {}) or x1[12 * s:12 * s + 4] != b'\xd0\x01\x40\x2b': continue
         t = struct.unpack_from('>I', x1, 12 * s + 8)[0] - SCENE_BASE
         if 0 <= t < len(x1) - 3 and x1[t:t + 4] == RET0: continue                  # nothing there already
         if ret0 is None: raise ValueError(f'{where}: the base file has no empty hook to point the story hooks at')
         struct.pack_into('>I', x1, 12 * s + 8, ret0); off.append(s)
+    r, fronts = new_row(src, row, nb)
+    if fronts:                                   # the force's front only: the others' monsters kept off the field
+        tabs = dict(battle_tables(bytes(x1)))
+        for t in fronts[1:]:
+            off_, n = tabs[t], struct.unpack_from('>h', x1, tabs[t])[0]
+            for i in range(n):
+                so = off_ + 0x0A + 0x34 * i
+                m = struct.unpack_from('>h', x1, so)[0]
+                if m >= 0 and m not in TOKENS:
+                    x1[so + 13] = (x1[so + 13] & 0x80) | RESERVE_OFF; x1[so + 15] = (x1[so + 15] & 0xF0) | 0xF
+        off.append(f'front {fronts[0]} only (tables {", ".join(map(str, fronts[1:]))} kept off)')
     x1, log = apply_battle(bytes(x1), battle or {}, disc, where)
-    log = ([f'story hooks {", ".join(map(str, off))} off'] if off else []) + log
+    log = ([f'story hooks off: {", ".join(map(str, off))}'] if off else []) + log
     scene, exit_ = nb['from']['scene'], nb['from']['exit']
     win = [w for w in src.words(scene) if w[0] == exit_]
+    lost = [build_scenes.warp_word(int(nb['lost']['entry']), d, int(nb['lost']['scene'])) for d in (2, 62)]
     words = [row] + [build_scenes.warp_word(en, 1, sc, g) for _, sc, en, g in win]
-    words += [build_scenes.warp_word(int(nb['lost']['entry']), d, int(nb['lost']['scene'])) for d in (2, 62)] + [0x1FF]
-    x1 = put_table(x1, words, where)
-    r = dict(src.src.row(nb['base'])); r['x1'] = src.src.row(row)['x1']; r['chp'] = nb['battle_id']
+    if all(g != 0xFFF for _, _, _, g in win): words.append(lost[0] & ~(0x3F << 9) | 1 << 9)   # none sure to apply
+    x1 = put_table(x1, words + lost + [0x1FF], where)
     log.append(f'battle {nb["battle_id"]:#x}, a copy of row {nb["base"]} ({name}); won: as scene {scene} exit {exit_}; '
                f'lost: scene {nb["lost"]["scene"]} entry {nb["lost"]["entry"]}')
     return x1, [r[c] for c in build_scenes.COLS], log
+
+
+def new_row(src, row, nb):
+    """a new battle's scene table row (the base's columns, the free row's file, its id) and, when it plays its first
+    front only, the base's fronts (else []). A battle of several fronts moves the force between them in its turn and
+    action hooks (6, 8: ruins entrances, gates), which carry its story too: with both off, the other fronts' monsters
+    would count for victory out of reach, so the copy keeps them off the field and its row is single-front (+12 = 0).
+    Copies of the bonus battles (ids above 109) keep theirs: X012 uses the active group's table only."""
+    r = dict(src.src.row(nb['base'])); r['x1'] = src.src.row(int(row))['x1']; r['chp'] = nb['battle_id']
+    if nb['battle_id'] > 109 or {6, 8} & set(nb.get('keep', [])): return r, []
+    fronts = [t for t, _ in battle_tables(src.x1(nb['base'])[1]) if 1 <= t <= 4]
+    if len(fronts) < 2: return r, []
+    # modes 1-3 switch fronts (X007 0x06056D68); 4 (X1BTL324, X1BTL327, the bonus battles) is another thing: the
+    # scene's own units (header slot 42) added to the sprite sheets X007 loads, kept
+    if r['unknown'] in (1, 2, 3): r['unknown'] = 0
+    # the front kept is the force's own: a single-front battle is fought on the group's front (game state +0x102),
+    # S3's force is group 3 (X1BTL328's tables 1-3 are the three scenarios' forces)
+    main = FORCE_GROUP[src.disc] if FORCE_GROUP[src.disc] in fronts else fronts[0]
+    return r, ([main] + [t for t in fronts if t != main]) if len(fronts) > 1 else []
+
+
+def detour_words(src, row, nb):
+    """the words a new battle puts among its way in's: into the battle while its won flag is clear; with "after" (a
+    story flag) the exit's usual way first, while that flag is clear"""
+    out = []
+    if nb.get('after'):
+        plain = next((w for w in src.words(nb['from']['scene']) if w[0] == nb['from']['exit'] and w[3] == 0xFFF), None)
+        if plain: out.append(build_scenes.warp_word(plain[2], plain[0], plain[1], int(nb['after'])))
+    out.append(build_scenes.warp_word(BATTLE_ENTRY, nb['from']['exit'], int(row), 0x380 + (nb['battle_id'] & 0x7F)))
+    return out
 
 
 def apply_battle(x1, bt, disc, where):
@@ -365,7 +457,7 @@ def apply_battle(x1, bt, disc, where):
     return bytes(x1), log
 
 
-def image_prefix(disc): return os.path.join(WORK, 'original', disc, f'{disc} edited')
+def image_prefix(disc): return os.path.join(os.environ.get('SF3_ORIG_OUT') or os.path.join(WORK, 'original'), disc, f'{disc} edited')
 
 
 def build_files(disc, src=None):
@@ -388,15 +480,43 @@ def build_files(disc, src=None):
             files[name] = data
             struct.pack_into('>8H', x002, build_scenes.S3_TABLE + 16 * int(row), *cols)
             sc = nb['from']['scene']
-            links.setdefault(src.file(sc)[0], []).append(
-                (sc, nb['from']['exit'], build_scenes.warp_word(BATTLE_ENTRY, nb['from']['exit'], int(row), 0x380 + (nb['battle_id'] & 0x7F))))
+            ok, why = way_in(sc)
+            if not ok: raise ValueError(f'new battle row {row}: scene {sc} can\'t lead into it ({why}): pick another way in')
+            links.setdefault(src.file(sc)[0], []).append((sc, nb['from']['exit'], detour_words(src, row, nb)))
             out.append(f'row {row} {name}: new battle: ' + ', '.join(log))
         files['X002.BIN'] = bytes(x002)
         for name, ins in links.items():
             x1 = files.get(name) or src.iso.read(*next((e['lba'], e['size']) for e in src.files if e['name'] == name))
             files[name] = insert_words(x1, ins, f'{disc} {name}')
-            out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w & 0x1FF} until its battle is won' for s, e, w in ins))
+            out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w[-1] & 0x1FF} until its battle is won'
+                                               for s, e, w in ins))
+        files.update(place_banks(src, new, out))
     return files, out
+
+
+def place_names_codes(src, nb, x5):
+    """a new battle's place name in a dialogue bank: its own ("name"), else its base's"""
+    if nb.get('name'): return x5lib.text_to_codes(nb['name'])
+    return x5.strings[0x20A + nb['base']]
+
+
+def place_banks(src, new, out):
+    """every dialogue bank with the new battles' place names (string 0x20A + row: the save files list the scene a
+    battle was saved in by it, X032 0x0608B948; the rows' own are the developer rooms' "Polygon Character Test"...)"""
+    files = {}
+    for f in sorted({src.src.row(n)['x5'] for n in range(src.src.nrows())}):
+        if f not in src.by: continue
+        e = src.by[f]
+        x5 = x5lib.X5(src.iso.read(e['lba'], e['size']), e['name'])
+        if len(x5.strings) <= 0x20A + max(int(r) for r in new): continue
+        strings = list(x5.strings)
+        for row, nb in new.items(): strings[0x20A + int(row)] = place_names_codes(src, nb, x5)
+        if strings == x5.strings: continue
+        data = x5lib.encode(strings, x5.font_base, getattr(x5, 'font_kanji', b''))
+        if len(data) > x5lib.X5_RAM_LIMIT: raise ValueError(f'{e["name"]}: {len(data)} bytes with the new place names (0x10000 at most)')
+        files[e['name']] = data
+    if files: out.append(f'place names: {len(files)} dialogue banks')
+    return files
 
 
 def table_rows(disc, src=None):
@@ -404,7 +524,7 @@ def table_rows(disc, src=None):
     player's disc holds the old table: Run in game writes these over it (the table's address: the word at 0x06030260)"""
     src, out = src or Source(disc), {}
     for row, nb in load(disc).get('new', {}).items():
-        r = dict(src.src.row(nb['base'])); r['x1'] = src.src.row(int(row))['x1']; r['chp'] = nb['battle_id']
+        r = new_row(src, row, nb)[0]
         out[int(row)] = struct.pack('>8H', *[r[c] for c in build_scenes.COLS])
     return out
 
