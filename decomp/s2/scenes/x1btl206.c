@@ -1138,12 +1138,12 @@ ORIG(0x060603B8) void f_060603B8(int param_1,int param_2,int param_3,int param_4
   iVar2 = x002_flag_test(0x2fe);
   if (iVar2 == 0) {
     x012_path_dirs(0x3d,param_3);
-    x012_path_dirs(0x3e,param_4);
   }
   else {
     x012_path_dirs(0x3d,*(volatile int *)&param_5);
-    x012_path_dirs(0x3e,*(volatile int *)&param_6);
   }
+  /* the original has one shared call here, its argument picked by the same test */
+  x012_path_dirs(0x3e,(iVar2 == 0) ? param_4 : *(volatile int *)&param_6);
   s1st_sound_cmd(0x26b);
   x005_camera_shake(0x80000,3);
   x012_cost_fill(10);

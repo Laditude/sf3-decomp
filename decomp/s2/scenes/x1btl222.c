@@ -1394,7 +1394,7 @@ ORIG(0x0605EA20) void f_0605EA20(void)
   iVar7 = (int)(short)((uint)*(undefined4 *)(iVar1 + 0x14) >> 0x10) << 0x10;
   iVar1 = x022_actor_get(0x8d);
   iVar6 = (int)(short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) << 0x10;
-  FUN_06070450(iVar8);
+  FUN_06070450(iVar8,iVar6,iVar7);
   *(undefined1 *)(iVar8 + 0x5c) = 6;
   *(dword *)(iVar8 + 0x1c) = 0x18000;
   f_0606070C(0x8d);
