@@ -30,7 +30,7 @@ void f_0605F06C(int param_1);
 undefined4 f_0605FA34(short param_1);
 undefined4 f_0605FB80(void);
 bool f_0605FB94(void);
-int f_0605FC28(short param_1);
+int f_0605FC28(short param_1,int param_2,int param_3,int param_4,int param_5,int param_6,short *param_7,int param_8);
 void f_0605FCA4(short param_1);
 int f_0605FD4C(undefined4 param_1,short *param_2,int param_3);
 void f_0605FF54(int param_1);
@@ -313,15 +313,14 @@ ORIG(0x0605FB94) bool f_0605FB94(void)
   return 0x8d < iVar3;
 }
 
-ORIG(0x0605FC28) int f_0605FC28(short param_1)
+ORIG(0x0605FC28) int f_0605FC28(short param_1,int param_2,int param_3,int param_4,int param_5,int param_6,short *param_7,int param_8)
 {
   int iVar1;
   short sVar2;
-  undefined4 in_stack_00000008;
-  undefined4 in_stack_0000000c;
   
   if (param_1 == 0x80) {
-    sVar2 = f_0605FD4C(0x80,in_stack_00000008,in_stack_0000000c);
+    /* r5 = stack arg 7 (@sp+8), r6 = stack arg 8 (@sp+12) */
+    sVar2 = f_0605FD4C(0x80,param_7,param_8);
     iVar1 = (int)sVar2;
   }
   else {
@@ -1308,7 +1307,7 @@ ORIG(0x0605F0B0) void f_0605F0B0(void)
   *(dword *)(iVar6 + 0x40) = 0x80000000;
   *(dword *)(iVar6 + 0x14) = *(int *)(iVar4 + 0x14) - 0x80000;
   *(dword *)(iVar6 + 0x44) = 0x80000000;
-  FUN_06070414();
+  FUN_06070414(iVar6, dVar5);
   FUN_0607042c((*(volatile u32 *)0x060668EC));
   s1st_sound_cmd(0x250);
   x012_cost_fill(0x10,dVar5,dVar7,a3,(*(int *)((u8 *)pipe_frame + 0x0)),(*(int *)((u8 *)pipe_frame + 0x4)));

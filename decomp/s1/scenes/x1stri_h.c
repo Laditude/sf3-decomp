@@ -110,67 +110,52 @@ switchD_0605e27a_default:
 
 ORIG(0x0605E328) undefined4 f_0605E328(void)
 {
-  s32 extraout_r0;
   int iVar1;
-  undefined4 pipe_r0;
-  undefined4 extraout_r0_00;
   undefined4 uVar2;
   
   iVar1 = x002_flag_test(0x402);
   if (iVar1 == 0) {
-    pipe_r0 = ((s32 (*)())x022_set_talk)(0x605fc60);
+    uVar2 = x022_set_talk(0x605fc60);
     (*(volatile u32 *)0x0605FC4C) = 0x966;
-    uVar2 = pipe_r0;
   }
   else {
-    extraout_r0 = x022_set_talk(0x605fccc);
+    uVar2 = x022_set_talk(0x605fccc);
     (*(volatile u32 *)0x0605FC4C) = 0x96b;
-    uVar2 = extraout_r0_00;
   }
   return uVar2;
 }
 
 ORIG(0x0605E378) undefined4 f_0605E378(void)
 {
-  s32 extraout_r0;
   int iVar1;
-  undefined4 pipe_r0;
-  undefined4 extraout_r0_00;
   undefined4 uVar2;
   
   iVar1 = x002_flag_test(0x41c);
   if (iVar1 == 0) {
-    pipe_r0 = ((s32 (*)())x022_set_talk)(0x605fd44);
+    uVar2 = x022_set_talk(0x605fd44);
     (*(volatile u32 *)0x0605FC4C) = 0x982;
-    uVar2 = pipe_r0;
   }
   else {
-    extraout_r0 = x022_set_talk(0x605fdb0);
+    uVar2 = x022_set_talk(0x605fdb0);
     (*(volatile u32 *)0x0605FC4C) = 0x992;
-    uVar2 = extraout_r0_00;
   }
   return uVar2;
 }
 
 ORIG(0x0605E3C8) undefined4 f_0605E3C8(void)
 {
-  s32 extraout_r0;
   int iVar1;
-  undefined4 pipe_r0;
-  undefined4 extraout_r0_00;
   undefined4 uVar2;
   
   iVar1 = x002_flag_test(0x464);
   if (iVar1 == 0) {
-    pipe_r0 = ((s32 (*)())x022_set_talk)(0x605fe1c);
+    uVar2 = x022_set_talk(0x605fe1c);
     (*(volatile u32 *)0x0605FC4C) = 0x997;
-    uVar2 = pipe_r0;
   }
   else {
-    extraout_r0 = x022_set_talk(0x605fee8);
+    uVar2 = x022_set_talk(0x605fee8);
     (*(volatile u32 *)0x0605FC4C) = 0x9a4;
     (*(volatile u32 *)0x0605FC50) = 0x9b1;
-    uVar2 = extraout_r0_00;
   }
   return uVar2;
 }

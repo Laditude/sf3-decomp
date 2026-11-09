@@ -44,7 +44,6 @@ ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
   uint uVar2;
   dword dVar3;
   dword dVar4;
-  int in_r7;
   int iVar5;
   int a3;
   dword dVar6;
@@ -62,7 +61,7 @@ ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
     uVar2 = x002_force_nibble_get(0x18);
     if ((uVar2 & 7) == 0) {
       dVar3 = 0x7d00000;
-      x012_ai_strategy_item(6,0x7d00000,0x9900000,in_r7,a4);
+      x012_ai_strategy_item(6,0x7d00000,0x9900000);
       a4 = 1;
     }
     iVar1 = 0x10;
@@ -70,7 +69,7 @@ ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
     if ((uVar2 & 7) == 0) {
       dVar3 = 0x7d00000;
       iVar1 = 4;
-      x012_ai_strategy_item(4,0x7d00000,0x9900000,in_r7,a4);
+      x012_ai_strategy_item(4,0x7d00000,0x9900000);
       a5 = 1;
     }
     (*(volatile u32 *)0x06023B04) = 0x985;

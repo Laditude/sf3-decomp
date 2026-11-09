@@ -34,7 +34,7 @@ void f_060601A8(int *param_1);
 ORIG(0x0605ECEC) void f_0605ECEC(void)
 {
   int iVar1;
-  uint extraout_r2;
+  int val_r2;
   int iVar2;
   dword a1;
   uint uVar3;
@@ -42,9 +42,10 @@ ORIG(0x0605ECEC) void f_0605ECEC(void)
   
   uVar3 = 0;
   a1 = 0x60b0000;
-  iVar2 = (int)((ulonglong)((longlong)*(int *)((*(volatile u32 *)0x0602A054) + 4) * 0x91a2b3c5) >> 0x20);
-  FUN_06020df6();
-  uVar4 = iVar2 + (uint)((extraout_r2 & 0x80000000) != 0);
+  val_r2 = *(int *)((*(volatile u32 *)0x0602A054) + 4);
+  iVar2 = (int)(((longlong)val_r2 * (longlong)(int)0x91a2b3c5) >> 0x20);
+  /* SHC helper 0x06020DF6 = arithmetic shift right 11 of (mulhi + x); r2 (= x) survives it */
+  uVar4 = ((iVar2 + val_r2) >> 11) + (uint)((val_r2 & 0x80000000) != 0);
   s1st_decompress(0x6061234,a1);
   iVar2 = 0;
   do {
