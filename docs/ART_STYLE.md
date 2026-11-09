@@ -246,6 +246,9 @@ own art, within the ranges below.
   corners convex. Give them drawn detail as the art does (a fin's "paint": a feather's shaft and barbs, a wing's
   feathers with light leading edges), and set them as the art sets them: a wing on a circlet points out and
   back as the ears do (Dawn's), a feather through a bun out to the side (Minto's).
+- **A feather is a kite:** root A, tip C, its sides B and D a third of the way up from the root and close to the
+  shaft. With B and D halfway it read as a sheet of paper (Hans's, Diane's, 9 Nov). A cap's feather rises from
+  the band's side, up, out and back, broad to the front and three-quarter views; barbs a mid grey ("dark").
 
 ### Beards, moustaches and big noses
 
@@ -282,6 +285,20 @@ own art, within the ranges below.
   bonnet (the owner, 8 Nov). No ears.
 - **Other things worn as helmets** are built the same way: Aaron's cooking pot upside down is the shell smooth with
   a lighter rim and its three feet standing up on top (cones a third of the way round each), no brim.
+- **A kabuto** (Musashi's): the shell in steel with a darker rim and the forehead painted to match. The neck guard
+  is a curtain from ear height flaring wide (1.5), in the steel striped with the lacing's colour. The crescent horns
+  are tubes from the crest out mostly sideways, a little up and back, tapering. The crest is a short gold cone
+  forward, the knob on top a flat red cone sunk into the crown. Painted red across the forehead, it read as a cap.
+- **Gear heights are fractions of the head part's box, which runs down the neck:** half a box up is a head's
+  height above the crown. Musashi's first horns, given 0.75 upward, stood far above his helmet; out sideways,
+  0.15 up at the tips, they sit as the art's do.
+- **A pointed soft cap** (Hans's, Diane's archer caps): the shell in the cap's colour, its band the rim (Hans's
+  yellow), the hair as coloured locks under it and a curtain behind. Its point is a broad cone (four or five
+  sides, radius 0.5 to 0.62) from near the crown, leaning the way the art's flops: forward and to one side.
+- **A mask over the lower face is painted** (Hanzou's cloth mask, Musashi's face guard). Paint goes on after the
+  mouth, so a polygon from below the eyes (0.62 of the height) to under the chin hides the mouth. The neck stub
+  goes in the mask's colour. A ninja's hood is a coif (hairline side 7, no ears) with a band low over the brow:
+  painted at 0.3, below the hood's edge; at 0.22 the hood hid it.
 - **A cloth wrap or bandana** is the shell in its colour too, but smooth and close ("facet" 0, volume 1.12),
   a darker hem across the forehead and knot tails behind (a "headband"), and the hair showing below it at the
   sides and back (a curtain hung from its edge, tufts over the ears). Faceted and puffed out like hair it read as

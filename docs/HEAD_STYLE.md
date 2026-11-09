@@ -741,6 +741,37 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     Cynthia 34/16; from Sega's art Lowe 35/11, Gong 32/17, Khris 34/17, Torasu 35/17, Luke 35/17 (the High Priest
     bodies, monster 62, run: Frayja's, Torasu's, Lowe's promoted). Morton stopped in packart: his pack's sprites
     (Unoma's own, 40 x 40) against a set of slot 7's wanting 48 x 32 frames; models only, 26/11 (RANDOMIZER).
+- **The rest of SF1 from Sega's art** (9 Nov; the user: draft the rest of the SF1 characters from that page). Ten
+  with human faces, recipe review_sf1 (scratch sf1b.py, mkrecipe_s.py), on the modeller's packs (Hayward, Masqurin,
+  Kate, Campbell, Waltz, the Birdman and Wing Knight monsters, Hagane, Murasame; Hans's and Diane's promoted stage
+  the Sniper monster), each keeping its head promoted. Max (on Synbios, his earlier recipe) from the SF1 art now:
+  bright orange hair, a green band knotted at the side, blue eyes (the Final Conflict book's olive band and green
+  eyes before), his tunic green; promoted, the art's blue-grey band. The nine without human faces (Zylo, Bleu,
+  Amon, Balbaroy, Adam, Guntz, Alef, Jogurt, Domingo) not modelled: no muzzles or beaks in headmodel; their packs'
+  bodies logged in Work/roster/names_and_art_log.md.
+  - Hans and Diane: archer caps as the shell (Hans's yellow band its rim), the hair as coloured locks under it and a
+    curtain behind; the point a broad cone from near the crown (Hans's forward and to his right, radius 0.62;
+    Diane's back to her left). Their feathers first read as a sheet of paper (a quad, B and D halfway up the
+    shaft); a kite with B and D a third of the way up and barbs a mid grey reads as a feather.
+  - Tao's ponytail a tube rising from the back of the crown, over and down to the shoulders, tied with a short
+    brown tube. Anri's long silver hair parted near the middle, a lock over one eye. Arthur's fringe swept to his
+    left in four clumps, half-shut eyes, a lopsided smirk. Lyle's cream cap with a green rim over orange locks,
+    painted freckles (cap and hair first a near yellow: the cap read as hair).
+  - Kokichi: Gort's beard, moustache and nose, a green flying cap with a brown strap ("headband") and goggles
+    (two six-sided cones on its front), big ears, white brows, squinting eyes.
+  - Hanzou: a grey hood (side 7, no ears), the neck stub black, a black mask painted from 0.62 to under the chin
+    (paint goes on after the mouth: it hides it), the blue band with a steel plate painted at 0.3 (at 0.22 the hood
+    covered it).
+  - Musashi: a steel kabuto with a darker rim, a laced neck guard (a curtain from ear height flaring 1.5, striped
+    red), a blue-grey face guard painted over the lower face with a white moustache on it. His horns first as
+    cones 0.75 up stood far above the helmet (gear y is of the head part's box, which runs down the neck); as
+    tubes out sideways from the crest, 0.15 up at the tips, a crescent. A red band across the forehead read as a
+    cap: the band in steel, a flat red knob sunk into the crown.
+  - Budgets: Synbios P2 leaves Max's promoted head 97 polygons (117 was 20 over in every weapon slot): his band's
+    tails, spikes and nape gone, the fringe sheet in three strands, every lock flat. Diane's cap point four-sided
+    (one over).
+  - Beetle: Max 26/17, Hans 34/11, Tao 33/15, Diane 34/17, Anri 34/17, Arthur 34/15, Lyle 34/14, Kokichi 36/14 (the
+    Wing Knight body; his head sits on it, small in the bird's hunched poses), Hanzou 35/15, Musashi 35/14.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red
