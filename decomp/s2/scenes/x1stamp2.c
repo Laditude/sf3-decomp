@@ -6,9 +6,9 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define s1st_cos ((s32 (*)())0x060057E0)
-#define f_0605ED9C ((s32 (*)())0x0605ED9C)
-#define f_0605FD48 ((s32 (*)())0x0605FD48)
-#define f_0605FDE0 ((s32 (*)())0x0605FDE0)
+#define f_0605ED9C ((s32 (*)())FN(0x0605ED9C))
+#define f_0605FD48 ((s32 (*)())FN(0x0605FD48))
+#define f_0605FDE0 ((s32 (*)())FN(0x0605FDE0))
 void f_0605E06C(void);
 void f_0605E1B8(void);
 void f_0605E304(void);
@@ -104,7 +104,7 @@ ORIG(0x0605E304) void f_0605E304(void)
   x002_prefetch_exit(0xc);
   iVar1 = x002_flag_test(0x873);
   if (iVar1 == 0) {
-    s1st_task_add(0x605e688,0x100);
+    s1st_task_add(FN(0x0605E688),0x100);
     x002_flag_set(0x873);
   }
   *(undefined2 *)((*(volatile u32 *)0x0603CA80) + 2) = 0;
@@ -148,7 +148,7 @@ ORIG(0x0605E480) undefined4 f_0605E480(void)
   iVar1 = x002_flag_test(0x873);
   if (iVar1 == 1) {
     f_0605E898();
-    s1st_task_add(0x605e798,0x100);
+    s1st_task_add(FN(0x0605E798),0x100);
   }
   x002_cutscene_end();
   return 0;
@@ -264,8 +264,8 @@ ORIG(0x0605E688) void f_0605E688(void)
   }
   (*(volatile s16 *)0x0606144C) = (*(volatile s16 *)0x0606144C) + 1;
   if ((short)0x8a < (short)(*(volatile s16 *)0x0606144C)) {
-    s1st_task_remove(0x605e688);
-    s1st_task_add(0x605e798,0x100);
+    s1st_task_remove(FN(0x0605E688));
+    s1st_task_add(FN(0x0605E798),0x100);
   }
   return;
 }
@@ -467,13 +467,13 @@ ORIG(0x0605EE2C) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
 ORIG(0x0605F030) undefined4 f_0605F030(void)
 {
   f_0605ED9C();
-  s1st_task_add(0x605fac0,0x100);
-  s1st_task_add(0x606061c,0x100);
-  s1st_task_add(0x605e4f8,0x100);
-  s1st_task_add(0x605e5c0,0x100);
+  s1st_task_add(FN(0x0605FAC0),0x100);
+  s1st_task_add(FN(0x0606061C),0x100);
+  s1st_task_add(FN(0x0605E4F8),0x100);
+  s1st_task_add(FN(0x0605E5C0),0x100);
   s1st_task_add(0x605ea98,0x100);
   f_0605EE2C();
-  s1st_task_add(0x605efd8,0x100);
+  s1st_task_add(FN(0x0605EFD8),0x100);
   return 0;
 }
 

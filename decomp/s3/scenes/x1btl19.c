@@ -13,8 +13,8 @@
 
 #define x022_actor_emote    CALLF(0x06070474, s32, (s32, s32))     /* X022 export 95: a balloon over the actor */
 /* the scene's: actors[k] walk to (pos[2k], pos[2k + 1]) (map units) at speed 6/3, turned to yaw, then waited for */
-#define btl19_actors_walk   CALLF(0x0605E110, void, (s32 *, s32 *, s32, s32))
-#define btl19_actors_to_7   CALLF(0x0605E1E8, void, (s32 *, s32))  /* lib sc_actors_to_actor7 */
+#define btl19_actors_walk   CALLF(FN(0x0605E110), void, (s32 *, s32 *, s32, s32))
+#define btl19_actors_to_7   CALLF(FN(0x0605E1E8), void, (s32 *, s32))  /* lib sc_actors_to_actor7 */
 
 #define CAST_ARRIVAL        0x06061918      /* the sprite list x022_load_char_sprites loads for entry 4 */
 #define ACTORS_ARRIVAL      0x06061920      /* the actors x022_actors_add places */

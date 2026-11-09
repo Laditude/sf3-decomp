@@ -6,13 +6,13 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x006_set_rect ((s32 (*)())0x06043E08)
-#define f_0605EE58 ((s32 (*)())0x0605EE58)
-#define f_0605EED8 ((s32 (*)())0x0605EED8)
-#define f_0605F284 ((s32 (*)())0x0605F284)
-#define f_0605F2FC ((s32 (*)())0x0605F2FC)
-#define f_0605F3B4 ((s32 (*)())0x0605F3B4)
-#define f_0605FB70 ((s32 (*)())0x0605FB70)
-#define f_0605FC70 ((s32 (*)())0x0605FC70)
+#define f_0605EE58 ((s32 (*)())FN(0x0605EE58))
+#define f_0605EED8 ((s32 (*)())FN(0x0605EED8))
+#define f_0605F284 ((s32 (*)())FN(0x0605F284))
+#define f_0605F2FC ((s32 (*)())FN(0x0605F2FC))
+#define f_0605F3B4 ((s32 (*)())FN(0x0605F3B4))
+#define f_0605FB70 ((s32 (*)())FN(0x0605FB70))
+#define f_0605FC70 ((s32 (*)())FN(0x0605FC70))
 void f_0605E06C(int param_1,int param_2,int param_3,int param_4);
 void f_0605E0CC(int param_1,int param_2,int param_3,int param_4);
 void f_0605E130(void);

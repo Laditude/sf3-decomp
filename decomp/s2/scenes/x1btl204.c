@@ -91,7 +91,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
     x012_ai_return_home_ex(0x2f00000,0xffa60000,0x1100000,1,in_stack_ffffffdc,in_pr);
     x012_occ_clear();
     x012_cost_fill(0x1e,dVar4,a2_00,iVar6,in_stack_ffffffdc,in_pr);
-    s1st_task_add(0x605eec4,0x100);
+    s1st_task_add(FN(0x0605EEC4),0x100);
     iVar2 = 0x3d;
     x012_monster(0x15,0x3d,a2_00,iVar6,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
     x012_cost_fill(0x14,iVar2,a2_00,iVar6,in_stack_ffffffdc,in_pr);
@@ -277,7 +277,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
     (*(volatile u8 *)0x06064182) = 1;
     x002_flag_clear(0x280);
     x002_flag_set(0x808);
-    s1st_task_remove(0x605eec4);
+    s1st_task_remove(FN(0x0605EEC4));
     (*(volatile u32 *)0x06023AF4) = 1;
     x012_unit_clear_status(0, 0x0, 0x0);
     (*(volatile u32 *)0x06023AF4) = 0x1e;
@@ -303,7 +303,7 @@ ORIG(0x0605E340) undefined4 f_0605E340(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EE14 ((s32 (*)())0x0605EE14)
+#define f_0605EE14 ((s32 (*)())FN(0x0605EE14))
 undefined4 f_0605EAAC(void);
 undefined4 f_0605EDC8(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 
@@ -337,7 +337,7 @@ ORIG(0x0605EAAC) undefined4 f_0605EAAC(void)
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   x012_cost_fill(0x1e);
-  s1st_task_add(0x605eec4,0x100);
+  s1st_task_add(FN(0x0605EEC4),0x100);
   iVar1 = 1;
   x012_unit_has_held_triggers(0x3e, 0x1);
   x012_cost_fill(10);
@@ -417,7 +417,7 @@ ORIG(0x0605EAAC) undefined4 f_0605EAAC(void)
   a1 = 0x606285c;
   x012_path_dirs(0x3d,0x606285c);
   x012_cost_fill(0x2d);
-  s1st_task_remove(0x605eec4);
+  s1st_task_remove(FN(0x0605EEC4));
   (*(volatile u32 *)0x06023AF4) = 1;
   x012_unit_clear_status(0, 0x0, 0x0);
   (*(volatile u32 *)0x06023AF4) = 0x78;

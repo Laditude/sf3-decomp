@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_load_flush ((s32 (*)())0x06011F7C)
 #define s1st_memcpy ((s32 (*)())0x06020F08)
-#define f_0605E7E0 ((s32 (*)())0x0605E7E0)
+#define f_0605E7E0 ((s32 (*)())FN(0x0605E7E0))
 void f_0605E06C(void);
 int f_0605E148(void);
 int f_0605E1A4(void);
@@ -78,7 +78,7 @@ ORIG(0x0605E20C) undefined4 f_0605E20C(void)
   code *pcVar1;
   
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
-    pcVar1 = (code *)0x605e294;
+    pcVar1 = (code *)FN(0x0605E294);
   }
   else {
     x002_cutscene_begin();

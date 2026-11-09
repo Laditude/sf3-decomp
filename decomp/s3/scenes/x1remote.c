@@ -7,10 +7,10 @@
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E444 ((s32 (*)())0x0605E444)
-#define f_0605F07C ((s32 (*)())0x0605F07C)
-#define f_06060BA4 ((s32 (*)())0x06060BA4)
-#define f_06060CBC ((s32 (*)())0x06060CBC)
+#define f_0605E444 ((s32 (*)())FN(0x0605E444))
+#define f_0605F07C ((s32 (*)())FN(0x0605F07C))
+#define f_06060BA4 ((s32 (*)())FN(0x06060BA4))
+#define f_06060CBC ((s32 (*)())FN(0x06060CBC))
 undefined4 f_0605E06C(void);
 void f_0605E0DC(void);
 void f_0605E33C(void);
@@ -29,11 +29,11 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
     iVar1 = x002_flag_test(0xc9c);
     if (iVar1 != 0) goto LAB_0605e0a4;
     x002_flag_set(0xc9c);
-    pcVar2 = (code *)0x605e878;
+    pcVar2 = (code *)FN(0x0605E878);
   }
   else {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) != 5) goto LAB_0605e0a4;
-    pcVar2 = (code *)0x605ecb8;
+    pcVar2 = (code *)FN(0x0605ECB8);
   }
   (*pcVar2)();
 LAB_0605e0a4:
@@ -578,7 +578,7 @@ ORIG(0x0605E4C8) void f_0605E4C8(void)
     i = i + 1;
   } while (i < 0x50);
   if ((*(volatile s8 *)0x060647F8) == -1) {
-    s1st_task_remove(0x605e4c8);
+    s1st_task_remove(FN(0x0605E4C8));
   }
   if ((*(volatile s8 *)0x060647F8) == -2) {
     (*(volatile u8 *)0x060647F8) = -1;

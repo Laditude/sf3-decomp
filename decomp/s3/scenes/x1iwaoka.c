@@ -9,7 +9,7 @@
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
 #define x022_face_prefetch ((s32 (*)())0x060704A4)
 #define x022_face_status ((s32 (*)())0x06070498)
-#define f_0606073C ((s32 (*)())0x0606073C)
+#define f_0606073C ((s32 (*)())FN(0x0606073C))
 void f_0605E140(void);
 void f_0605E9E0(void);
 void f_0605EF3C(void);
@@ -228,7 +228,7 @@ LAB_0605e746:
   x022_obj_wait_move((*(volatile u32 *)0x06063B84));
   s1st_sound_cmd(0xf0);
   s1st_wait_frames(3);
-  s1st_task_add(0x605ef3c,0x100);
+  s1st_task_add(FN(0x0605EF3C),0x100);
   f_0605F074();
   x022_wait(0xa0);
   s1st_sound_cmd(0xf2);
@@ -444,7 +444,7 @@ ORIG(0x0605EF3C) void f_0605EF3C(void)
     cVar2 = (*(volatile s8 *)0x060627DC) + '\x01';
     if (((*(volatile s8 *)0x060627DC) != -1) && ((*(volatile u8 *)0x060627DC) = cVar2, '\x03' < cVar2)) {
       s1st_sound_cmd(0);
-      s1st_task_add(0x605f1fc,0x100);
+      s1st_task_add(FN(0x0605F1FC),0x100);
       (*(volatile u8 *)0x060627DC) = -1;
     }
   }
@@ -484,7 +484,7 @@ ORIG(0x0605F074) void f_0605F074(void)
     }
     s1st_wait_frames(1);
   }
-  s1st_task_add(0x605f1c0,0x100);
+  s1st_task_add(FN(0x0605F1C0),0x100);
   return;
 }
 
@@ -572,8 +572,8 @@ ORIG(0x0605EE98) void f_0605EE98(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F2BC ((s32 (*)())0x0605F2BC)
-#define f_060620C0 ((s32 (*)())0x060620C0)
+#define f_0605F2BC ((s32 (*)())FN(0x0605F2BC))
+#define f_060620C0 ((s32 (*)())FN(0x060620C0))
 undefined4 f_0605E06C(void);
 
 ORIG(0x0605E06C) undefined4 f_0605E06C(void)
@@ -593,7 +593,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
     f_060620C0();
     (*(volatile u32 *)0x06063C80) = 0;
     (*(volatile u32 *)0x06063C84) = 0xfe700000;
-    s1st_task_add(0x605ef3c,0x100);
+    s1st_task_add(FN(0x0605EF3C),0x100);
   }
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 4) {
     f_0605E140();

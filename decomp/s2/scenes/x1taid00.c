@@ -8,7 +8,7 @@
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_obj_set_script ((s32 (*)())0x06070414)
-#define f_0605E0AC ((s32 (*)())0x0605E0AC)
+#define f_0605E0AC ((s32 (*)())FN(0x0605E0AC))
 undefined4 f_0605E06C(void);
 void f_0605E180(int param_1);
 void f_0605E1C0(int param_1);
@@ -23,14 +23,14 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   code *pcVar2;
   
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 3) {
-    pcVar2 = (code *)0x605ed30;
+    pcVar2 = (code *)FN(0x0605ED30);
   }
   else {
     iVar1 = x002_flag_test(0x840);
     if (iVar1 != 0) {
       return 0;
     }
-    pcVar2 = (code *)0x605e218;
+    pcVar2 = (code *)FN(0x0605E218);
   }
   (*pcVar2)();
   return 0;
@@ -884,10 +884,10 @@ ORIG(0x0605ED30) void f_0605ED30(void)
   x022_wait(0x20);
   iVar3 = x002_flag_test(0x842);
   if (iVar3 == 1) {
-    pcVar4 = (code *)0x605f088;
+    pcVar4 = (code *)FN(0x0605F088);
   }
   else {
-    pcVar4 = (code *)0x605f65c;
+    pcVar4 = (code *)FN(0x0605F65C);
   }
   (*pcVar4)();
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;

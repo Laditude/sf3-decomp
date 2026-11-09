@@ -12,12 +12,12 @@
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_0605E548 ((s32 (*)())0x0605E548)
-#define f_06060FC4 ((s32 (*)())0x06060FC4)
-#define f_0606103C ((s32 (*)())0x0606103C)
-#define f_06061500 ((s32 (*)())0x06061500)
-#define f_06061BA8 ((s32 (*)())0x06061BA8)
-#define f_06061BD0 ((s32 (*)())0x06061BD0)
+#define f_0605E548 ((s32 (*)())FN(0x0605E548))
+#define f_06060FC4 ((s32 (*)())FN(0x06060FC4))
+#define f_0606103C ((s32 (*)())FN(0x0606103C))
+#define f_06061500 ((s32 (*)())FN(0x06061500))
+#define f_06061BA8 ((s32 (*)())FN(0x06061BA8))
+#define f_06061BD0 ((s32 (*)())FN(0x06061BD0))
 int f_0605E0A8(void);
 void f_0605E110(void);
 void f_0605E1D4(void);
@@ -122,10 +122,10 @@ ORIG(0x0605E5C0) undefined4 f_0605E5C0(void)
     if (iVar1 == 0) {
       uVar2 = x002_force_nibble_get(0xbc);
       if ((uVar2 & 7) == 3) {
-        pcVar3 = (code *)0x605e9a8;
+        pcVar3 = (code *)FN(0x0605E9A8);
       }
       else {
-        pcVar3 = (code *)0x605f204;
+        pcVar3 = (code *)FN(0x0605F204);
       }
       (*pcVar3)();
       x002_flag_set(0xc1a);
@@ -870,7 +870,7 @@ ORIG(0x0605FE74) void f_0605FE74(void)
       iVar1 = iVar1 + 0xf;
     }
     if ((short)(iVar1 >> 4) == 5) {
-      s1st_task_remove(0x605fe74);
+      s1st_task_remove(FN(0x0605FE74));
     }
   }
   (*(volatile u16 *)0x06064D42) = (*(volatile u16 *)0x06064D42) + 1;
@@ -958,7 +958,7 @@ ORIG(0x06060240) int f_06060240(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06061680 ((s32 (*)())0x06061680)
+#define f_06061680 ((s32 (*)())FN(0x06061680))
 #undef f_0605E548
 int f_0605E0DC(void);
 int f_0605E168(void);
@@ -1164,11 +1164,11 @@ ORIG(0x0605E898) undefined4 f_0605E898(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x006_texanim_set_frame ((s32 (*)())0x06043DF0)
-#define f_06060B98 ((s32 (*)())0x06060B98)
-#define f_06060C18 ((s32 (*)())0x06060C18)
-#define f_06060F2C ((s32 (*)())0x06060F2C)
-#define f_0606125C ((s32 (*)())0x0606125C)
-#define f_06061F68 ((s32 (*)())0x06061F68)
+#define f_06060B98 ((s32 (*)())FN(0x06060B98))
+#define f_06060C18 ((s32 (*)())FN(0x06060C18))
+#define f_06060F2C ((s32 (*)())FN(0x06060F2C))
+#define f_0606125C ((s32 (*)())FN(0x0606125C))
+#define f_06061F68 ((s32 (*)())FN(0x06061F68))
 int f_0605E710(void);
 int f_0605E78C(void);
 void f_0605FEE4(void);
@@ -1235,8 +1235,8 @@ ORIG(0x0605FEE4) void f_0605FEE4(void)
   *(undefined1 *)(iVar3 + 0x5c) = 0;
   uVar1 = x002_force_nibble_get(0xbc);
   if ((uVar1 & 7) == 3) {
-    s1st_task_add(0x60600e0,0x100);
-    s1st_task_add(0x6060240,0);
+    s1st_task_add(FN(0x060600E0),0x100);
+    s1st_task_add(FN(0x06060240),0);
   }
   else {
     iVar3 = f_06060F2C(0x10b);
@@ -1265,7 +1265,7 @@ ORIG(0x0605FEE4) void f_0605FEE4(void)
         sVar5 = sVar5 + 0x10;
       } while (iVar3 < 6);
       (*(volatile u16 *)0x06064D42) = 0;
-      s1st_task_add(0x605fe74,0x100);
+      s1st_task_add(FN(0x0605FE74),0x100);
     }
   }
   return;

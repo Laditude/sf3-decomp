@@ -5,14 +5,14 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605FE74 ((s32 (*)())0x0605FE74)
-#define f_0605FF0C ((s32 (*)())0x0605FF0C)
-#define f_0605FF84 ((s32 (*)())0x0605FF84)
-#define f_06060740 ((s32 (*)())0x06060740)
-#define f_06060964 ((s32 (*)())0x06060964)
-#define f_06060C68 ((s32 (*)())0x06060C68)
-#define f_06060DA4 ((s32 (*)())0x06060DA4)
-#define f_06060DF8 ((s32 (*)())0x06060DF8)
+#define f_0605FE74 ((s32 (*)())FN(0x0605FE74))
+#define f_0605FF0C ((s32 (*)())FN(0x0605FF0C))
+#define f_0605FF84 ((s32 (*)())FN(0x0605FF84))
+#define f_06060740 ((s32 (*)())FN(0x06060740))
+#define f_06060964 ((s32 (*)())FN(0x06060964))
+#define f_06060C68 ((s32 (*)())FN(0x06060C68))
+#define f_06060DA4 ((s32 (*)())FN(0x06060DA4))
+#define f_06060DF8 ((s32 (*)())FN(0x06060DF8))
 void f_0605E06C(void);
 void f_0605E0EC(void);
 void f_0605E174(void);
@@ -133,7 +133,7 @@ ORIG(0x0605E39C) undefined4 f_0605E39C(void)
   int iVar1;
   
   x002_cutscene_begin();
-  s1st_task_add(0x605ee20,0x100);
+  s1st_task_add(FN(0x0605EE20),0x100);
   f_06060DA4();
   f_0605EE88();
   iVar1 = x002_flag_test(0x3d4);
@@ -227,7 +227,7 @@ ORIG(0x0605EBD4) void f_0605EBD4(void)
   s1st_sound_cmd(0x20c);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  s1st_task_remove(0x6060c10);
+  s1st_task_remove(FN(0x06060C10));
   f_06060C68(8);
   x022_actor_set_pos(7,0xf00000,0x7d00000);
   x022_actor_turn_to(7,0x4000);
@@ -265,7 +265,7 @@ ORIG(0x0605ED24) void f_0605ED24(void)
   s1st_sound_cmd(0x20c);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
-  s1st_task_remove(0x6060c10);
+  s1st_task_remove(FN(0x06060C10));
   f_06060C68(7);
   x022_actor_set_pos(7,0x900000,0x5b00000);
   x022_actor_turn_to(7,0x4000);
@@ -710,11 +710,11 @@ ORIG(0x0605EB78) void f_0605EB78(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F158 ((s32 (*)())0x0605F158)
-#define f_0605FAE0 ((s32 (*)())0x0605FAE0)
-#define f_0605FB60 ((s32 (*)())0x0605FB60)
-#define f_060601A4 ((s32 (*)())0x060601A4)
-#define f_06061028 ((s32 (*)())0x06061028)
+#define f_0605F158 ((s32 (*)())FN(0x0605F158))
+#define f_0605FAE0 ((s32 (*)())FN(0x0605FAE0))
+#define f_0605FB60 ((s32 (*)())FN(0x0605FB60))
+#define f_060601A4 ((s32 (*)())FN(0x060601A4))
+#define f_06061028 ((s32 (*)())FN(0x06061028))
 undefined4 f_0605EFE8(void);
 
 ORIG(0x0605EFE8) undefined4 f_0605EFE8(void)

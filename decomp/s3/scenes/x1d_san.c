@@ -26,13 +26,13 @@
 #define x006_map_get_block ((s32 (*)())0x06043D90)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define x006_stream_busy ((s32 (*)())0x06043DA8)
-#define f_0605E260 ((s32 (*)())0x0605E260)
-#define f_0605ED8C ((s32 (*)())0x0605ED8C)
-#define f_0606018C ((s32 (*)())0x0606018C)
-#define f_060601E8 ((s32 (*)())0x060601E8)
-#define f_06060224 ((s32 (*)())0x06060224)
-#define f_06060354 ((s32 (*)())0x06060354)
-#define f_06061654 ((s32 (*)())0x06061654)
+#define f_0605E260 ((s32 (*)())FN(0x0605E260))
+#define f_0605ED8C ((s32 (*)())FN(0x0605ED8C))
+#define f_0606018C ((s32 (*)())FN(0x0606018C))
+#define f_060601E8 ((s32 (*)())FN(0x060601E8))
+#define f_06060224 ((s32 (*)())FN(0x06060224))
+#define f_06060354 ((s32 (*)())FN(0x06060354))
+#define f_06061654 ((s32 (*)())FN(0x06061654))
 undefined4 f_0605E06C(void);
 void f_0605E2D0(void);
 void f_0605E3DC(void);
@@ -397,7 +397,7 @@ LAB_0605f2ca:
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0606029C ((s32 (*)())0x0606029C)
+#define f_0606029C ((s32 (*)())FN(0x0606029C))
 int f_0605E324(void);
 
 ORIG(0x0605E324) int f_0605E324(void)
@@ -422,11 +422,11 @@ ORIG(0x0605E324) int f_0605E324(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605FDF8 ((s32 (*)())0x0605FDF8)
-#define f_0605FE78 ((s32 (*)())0x0605FE78)
-#define f_060603BC ((s32 (*)())0x060603BC)
-#define f_060604B8 ((s32 (*)())0x060604B8)
-#define f_06060A58 ((s32 (*)())0x06060A58)
+#define f_0605FDF8 ((s32 (*)())FN(0x0605FDF8))
+#define f_0605FE78 ((s32 (*)())FN(0x0605FE78))
+#define f_060603BC ((s32 (*)())FN(0x060603BC))
+#define f_060604B8 ((s32 (*)())FN(0x060604B8))
+#define f_06060A58 ((s32 (*)())FN(0x06060A58))
 void f_0605EB20(void);
 
 ORIG(0x0605EB20) void f_0605EB20(void)

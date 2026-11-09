@@ -48,17 +48,17 @@
 
 /* the scene's library code (lib_*.c) and others' */
 #define b9_reach            CALLF(0x060600AC, s32, (s32, s32, s32, s32, s32, s32))   /* a unit within reach of one */
-#define b9_ring_start       CALLF(0x06060194, s32, (u8 *, s32))    /* sc_ring_start */
-#define b9_unit_effect      CALLF(0x0605FD48, void, (s32))         /* sc_unit_effect */
-#define b9_map_tiles_copy   CALLF(0x0605FDFC, void, (s32, s32, s32, s32, s32, s32))
-#define b9_obj_get          CALLF(0x06061100, u8 *, (s32))         /* sc_obj_get */
-#define b9_obj_script       CALLF(0x06061198, void, (s32, u32))    /* sc_obj_script */
-#define b9_attr_rect_unblock CALLF(0x06061B84, void, (u16 *, s32, s32, s32, s32))
-#define b9_attr_rect_block  CALLF(0x06061BFC, void, (u16 *, s32, s32, s32, s32))
-#define b9_glow_start       CALLF(0x06062010, void, (u8 *))        /* the light effect (left original) */
-#define b9_glow_stop        CALLF(0x0606217C, void, (void))
-#define b9_spell_fx_start   CALLF(0x06062320, void, (u8 *))
-#define b9_spell_fx_stop    CALLF(0x06062498, void, (void))
+#define b9_ring_start       CALLF(FN(0x06060194), s32, (u8 *, s32))    /* sc_ring_start */
+#define b9_unit_effect      CALLF(FN(0x0605FD48), void, (s32))         /* sc_unit_effect */
+#define b9_map_tiles_copy   CALLF(FN(0x0605FDFC), void, (s32, s32, s32, s32, s32, s32))
+#define b9_obj_get          CALLF(FN(0x06061100), u8 *, (s32))         /* sc_obj_get */
+#define b9_obj_script       CALLF(FN(0x06061198), void, (s32, u32))    /* sc_obj_script */
+#define b9_attr_rect_unblock CALLF(FN(0x06061B84), void, (u16 *, s32, s32, s32, s32))
+#define b9_attr_rect_block  CALLF(FN(0x06061BFC), void, (u16 *, s32, s32, s32, s32))
+#define b9_glow_start       CALLF(FN(0x06062010), void, (u8 *))        /* the light effect (left original) */
+#define b9_glow_stop        CALLF(FN(0x0606217C), void, (void))
+#define b9_spell_fx_start   CALLF(FN(0x06062320), void, (u8 *))
+#define b9_spell_fx_stop    CALLF(FN(0x06062498), void, (void))
 
 /* data */
 #define B9_BOB_ANG          MEMS16(0x06062CC4)           /* the cushions' shared bob */
@@ -1166,9 +1166,9 @@ ORIG(0x06062010) void f_06062010(int param_1)
     (*(volatile u16 *)0x06065654) = (short)iVar1;
     s1st_vdp1_slot_alloc((u16)((int)iVar1),0x20,0x20,1,0,0x10);
     (*(volatile u32 *)0x06064894) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06065654)));
-    iVar1 = s1st_dsp_job_new(0x11,0x606483c,0x6061e44,1);
+    iVar1 = s1st_dsp_job_new(0x11,0x606483c,FN(0x06061E44),1);
     (*(volatile u16 *)0x0606656C) = (short)iVar1;
-    s1st_dsp_job_chain(0x11,0x606483c,0x6061e44);
+    s1st_dsp_job_chain(0x11,0x606483c,FN(0x06061E44));
     s1st_dsp_job_chain(0x22,0x6064864,0);
     f_06061F70();
     (*(volatile u8 *)0x06064664) = '\x01';
@@ -1193,7 +1193,7 @@ ORIG(0x06062010) void f_06062010(int param_1)
     (*(volatile u16 *)0x06064812) = (*(volatile u16 *)0x06065654);
     (*(volatile u16 *)0x0606481E) = (*(volatile u16 *)0x06065654);
     (*(volatile u32 *)0x06064660) = param_1;
-    s1st_task_add(0x6062200,0x100);
+    s1st_task_add(FN(0x06062200),0x100);
   }
   return;
 }
@@ -1204,7 +1204,7 @@ ORIG(0x0606217C) void f_0606217C(void)
     (*(volatile u32 *)0x06064660) = 0;
     (*(volatile u8 *)0x06064664) = '\0';
     (*(volatile u8 *)0x06064666) = 1;
-    s1st_task_add(0x60621bc,0x100);
+    s1st_task_add(FN(0x060621BC),0x100);
   }
   return;
 }
@@ -1212,9 +1212,9 @@ ORIG(0x0606217C) void f_0606217C(void)
 ORIG(0x060621BC) void f_060621BC(void)
 {
   if ((*(volatile u8 *)0x06064666) == '\x02') {
-    s1st_task_remove(0x6062200);
+    s1st_task_remove(FN(0x06062200));
     s1st_dsp_job_kill((int)(*(volatile s16 *)0x0606656C));
-    s1st_task_remove(0x60621bc);
+    s1st_task_remove(FN(0x060621BC));
   }
   return;
 }
@@ -1275,17 +1275,17 @@ ORIG(0x06062320) void f_06062320(undefined4 param_1)
   (*(volatile u8 *)0x060665A3) = 0;
   (*(volatile u32 *)0x06064660) = param_1;
   f_060627E8();
-  s1st_task_add(0x60624d0,0x100);
+  s1st_task_add(FN(0x060624D0),0x100);
   f_06062584();
   return;
 }
 
 ORIG(0x06062498) void f_06062498(void)
 {
-  s1st_task_remove(0x6062910);
-  s1st_task_remove(0x6062a3c);
-  s1st_task_remove(0x60624d0);
-  s1st_task_remove(0x60625e0);
+  s1st_task_remove(FN(0x06062910));
+  s1st_task_remove(FN(0x06062A3C));
+  s1st_task_remove(FN(0x060624D0));
+  s1st_task_remove(FN(0x060625E0));
   return;
 }
 
@@ -1322,7 +1322,7 @@ ORIG(0x06062584) void f_06062584(void)
     sVar1 = sVar1 + 1;
     iVar2 = sVar1 * 0xc;
   } while (sVar1 < 0xb);
-  s1st_task_add(0x60625e0,0x100);
+  s1st_task_add(FN(0x060625E0),0x100);
   return;
 }
 
@@ -1429,8 +1429,8 @@ ORIG(0x060627E8) void f_060627E8(void)
   (*(volatile u16 *)0x060653E8) = (undefined2)((*(volatile u32 *)0x060665D4) >> 3);
   (*(volatile u16 *)0x060653F4) = (undefined2)((*(volatile u32 *)0x060665D8) >> 3);
   (*(volatile u16 *)0x06065400) = (undefined2)((*(volatile u32 *)0x060665DC) >> 3);
-  s1st_task_add(0x6062910,0x100);
-  s1st_task_add(0x6062a3c,0x100);
+  s1st_task_add(FN(0x06062910),0x100);
+  s1st_task_add(FN(0x06062A3C),0x100);
   return;
 }
 

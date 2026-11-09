@@ -11,10 +11,10 @@
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605F740 ((s32 (*)())0x0605F740)
-#define f_060607EC ((s32 (*)())0x060607EC)
-#define f_06060DC0 ((s32 (*)())0x06060DC0)
-#define f_0606102C ((s32 (*)())0x0606102C)
+#define f_0605F740 ((s32 (*)())FN(0x0605F740))
+#define f_060607EC ((s32 (*)())FN(0x060607EC))
+#define f_06060DC0 ((s32 (*)())FN(0x06060DC0))
+#define f_0606102C ((s32 (*)())FN(0x0606102C))
 undefined4 f_0605E06C(void);
 void f_0605E224(void);
 void f_0605E9AC(void);
@@ -47,14 +47,14 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
     if (iVar2 == 0) {
       iVar2 = x002_flag_test(0xc33);
       if (iVar2 == 0) {
-        pcVar3 = (code *)0x605f02c;
+        pcVar3 = (code *)FN(0x0605F02C);
       }
       else {
-        pcVar3 = (code *)0x605ee60;
+        pcVar3 = (code *)FN(0x0605EE60);
       }
     }
     else {
-      pcVar3 = (code *)0x605ee60;
+      pcVar3 = (code *)FN(0x0605EE60);
     }
     (*pcVar3)();
     f_0605F1FC();

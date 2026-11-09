@@ -9,11 +9,11 @@
 #define x006_texanim_pause ((s32 (*)())0x06043DE4)
 #define x006_texanim_set_frame ((s32 (*)())0x06043DF0)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F8E0 ((s32 (*)())0x0605F8E0)
-#define f_0605F978 ((s32 (*)())0x0605F978)
-#define f_0605F9B8 ((s32 (*)())0x0605F9B8)
-#define f_0605F9F0 ((s32 (*)())0x0605F9F0)
-#define f_06060DAC ((s32 (*)())0x06060DAC)
+#define f_0605F8E0 ((s32 (*)())FN(0x0605F8E0))
+#define f_0605F978 ((s32 (*)())FN(0x0605F978))
+#define f_0605F9B8 ((s32 (*)())FN(0x0605F9B8))
+#define f_0605F9F0 ((s32 (*)())FN(0x0605F9F0))
+#define f_06060DAC ((s32 (*)())FN(0x06060DAC))
 void f_0605E06C(void);
 undefined4 f_0605E0E8(void);
 void f_0605E1D4(void);
@@ -440,11 +440,11 @@ ORIG(0x0605E940) void f_0605E940(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EBC4 ((s32 (*)())0x0605EBC4)
-#define f_0605F54C ((s32 (*)())0x0605F54C)
-#define f_0605F5CC ((s32 (*)())0x0605F5CC)
-#define f_0605FC10 ((s32 (*)())0x0605FC10)
-#define f_060601B0 ((s32 (*)())0x060601B0)
+#define f_0605EBC4 ((s32 (*)())FN(0x0605EBC4))
+#define f_0605F54C ((s32 (*)())FN(0x0605F54C))
+#define f_0605F5CC ((s32 (*)())FN(0x0605F5CC))
+#define f_0605FC10 ((s32 (*)())FN(0x0605FC10))
+#define f_060601B0 ((s32 (*)())FN(0x060601B0))
 void f_0605EA14(void);
 
 __attribute__((optimize("no-optimize-sibling-calls")))
@@ -469,11 +469,11 @@ ORIG(0x0605EA14) void f_0605EA14(void)
   f_0605FC10((int)(char)*(volatile u16 *)(*(int *)((*(char *volatile *)0x060632C8) + 0xc) + 0xc));
   f_060601B0();
   iVar1 = f_0605F8E0(0x15c);
-  *(volatile u32 *)(iVar1 + 0x70) = 0x605e92c;
+  *(volatile u32 *)(iVar1 + 0x70) = FN(0x0605E92C);
   iVar1 = f_0605F8E0(0x15e);
-  *(volatile u32 *)(iVar1 + 0x70) = 0x605e940;
+  *(volatile u32 *)(iVar1 + 0x70) = FN(0x0605E940);
   iVar1 = f_0605F8E0(0x160);
-  *(volatile u32 *)(iVar1 + 0x70) = 0x605e918;
+  *(volatile u32 *)(iVar1 + 0x70) = FN(0x0605E918);
   f_0605EBC4(2,2,2);
   return;
 }

@@ -9,12 +9,12 @@
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605E1F8 ((s32 (*)())0x0605E1F8)
-#define f_06062640 ((s32 (*)())0x06062640)
-#define f_06063630 ((s32 (*)())0x06063630)
-#define f_060636A8 ((s32 (*)())0x060636A8)
-#define f_06063CC0 ((s32 (*)())0x06063CC0)
-#define f_06064DFC ((s32 (*)())0x06064DFC)
+#define f_0605E1F8 ((s32 (*)())FN(0x0605E1F8))
+#define f_06062640 ((s32 (*)())FN(0x06062640))
+#define f_06063630 ((s32 (*)())FN(0x06063630))
+#define f_060636A8 ((s32 (*)())FN(0x060636A8))
+#define f_06063CC0 ((s32 (*)())FN(0x06063CC0))
+#define f_06064DFC ((s32 (*)())FN(0x06064DFC))
 void f_0605E078(void);
 undefined4 f_0605E160(void);
 void f_0605EB78(void);
@@ -1988,10 +1988,10 @@ ORIG(0x0605E140) int f_0605E140(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06063204 ((s32 (*)())0x06063204)
-#define f_06063284 ((s32 (*)())0x06063284)
-#define f_060638C8 ((s32 (*)())0x060638C8)
-#define f_06064200 ((s32 (*)())0x06064200)
+#define f_06063204 ((s32 (*)())FN(0x06063204))
+#define f_06063284 ((s32 (*)())FN(0x06063284))
+#define f_060638C8 ((s32 (*)())FN(0x060638C8))
+#define f_06064200 ((s32 (*)())FN(0x06064200))
 void f_0605E3A8(int a, int b, int c, int d);
 undefined4 f_0606241C(void);
 

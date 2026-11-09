@@ -28,9 +28,9 @@ ORIG(0x0605E5C8) int f_0605E5C8(undefined4 param_1,undefined4 param_2,int param_
 #define s1st_E590 ((s32 (*)())0x0600E590)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x006_texanim_pause ((s32 (*)())0x06043DE4)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
 #define f_0605E1A0 ((s32 (*)())0x0605E1A0)
-#define f_0605F4E4 ((s32 (*)())0x0605F4E4)
+#define f_0605F4E4 ((s32 (*)())FN(0x0605F4E4))
 undefined4 f_0605E078(void);
 
 ORIG(0x0605E078) undefined4 f_0605E078(void)

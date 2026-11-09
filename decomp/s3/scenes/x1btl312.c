@@ -11,7 +11,7 @@
 #define x007_appear         CALLF(0x060545C0, void, (s32, s32))    /* X007 export 16: a unit's appear effect */
 #define x011_status_open    CALLF(0x060680E4, s32, (s32, s32))     /* X011 slot 19: a unit's status window */
 #define x011_status_close   CALLF(0x060680F0, s32, (s32))          /* X011 slot 20 */
-#define sc_map_rect_set     CALLF(0x0605EA34, void, (s32, s32, s32, s32, s32, s32))   /* lib_scn02.c, 0x060617FC */
+#define sc_map_rect_set     CALLF(FN(0x0605EA34), void, (s32, s32, s32, s32, s32, s32))   /* lib_scn02.c, 0x060617FC */
 
 #define SAY_MSG             MEM32(0x06023B04)       /* X022's message base for say */
 #define CAM_BLOCK           (*(s16 **)0x0603CA80)   /* X005 export 32: the camera block (+0 pitch, +2 yaw) */

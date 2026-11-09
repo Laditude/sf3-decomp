@@ -13,9 +13,9 @@
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605E634 ((s32 (*)())0x0605E634)
-#define f_0605EA20 ((s32 (*)())0x0605EA20)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605E634 ((s32 (*)())FN(0x0605E634))
+#define f_0605EA20 ((s32 (*)())FN(0x0605EA20))
 undefined4 f_0605E52C(void);
 undefined4 f_0605E858(int param_1);
 void f_0605FBDC(undefined4 param_1,int param_2,int param_3,int param_4);
@@ -703,7 +703,7 @@ ORIG(0x0606070C) void f_0606070C(undefined4 param_1)
   int iVar1;
   
   (*(volatile u32 *)0x06067590) = param_1;
-  iVar1 = s1st_task_add(0x6060730,0x100);
+  iVar1 = s1st_task_add(FN(0x06060730),0x100);
   return;
 }
 
@@ -722,10 +722,10 @@ ORIG(0x06060B70) void f_06060B70(void)
     (*(volatile u16 *)0x060675A0) = (*(volatile s16 *)0x060A0008);
   }
   if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x04') {
-    pcVar1 = (code *)0x6061c78;
+    pcVar1 = (code *)FN(0x06061C78);
   }
   else {
-    pcVar1 = (code *)0x60615a4;
+    pcVar1 = (code *)FN(0x060615A4);
   }
   uVar2 = (*pcVar1)();
   return;
@@ -874,7 +874,7 @@ ORIG(0x06060534) undefined4 f_06060534(undefined4 param_1,undefined4 param_2,int
 #define FUN_06070408 ((s32 (*)())0x06070408)
 #define FUN_06070450 ((s32 (*)())0x06070450)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_06060950 ((s32 (*)())0x06060950)
+#define f_06060950 ((s32 (*)())FN(0x06060950))
 #undef f_0605E634
 #undef f_0605EA20
 void f_0605E634(void);
@@ -1442,9 +1442,9 @@ ORIG(0x0605EA20) void f_0605EA20(void)
   s1st_wait_frames(1);
   x002_flag_clear(0x111);
   *(undefined1 *)(iVar8 + 0x5c) = 0;
-  s1st_task_remove(0x6060730);
-  s1st_task_remove(0x60609f8);
-  s1st_task_remove(0x6060ae0);
+  s1st_task_remove(FN(0x06060730));
+  s1st_task_remove(FN(0x060609F8));
+  s1st_task_remove(FN(0x06060AE0));
   iVar1 = x022_actor_get(0x8d);
   *(byte *)(iVar1 + 0x5c) = *(byte *)(iVar1 + 0x5c) & 0xbf;
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));

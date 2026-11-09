@@ -185,12 +185,12 @@ ORIG(0x0605FA4C) dword f_0605FA4C(int param_1)
   int iVar3;
   
   if (param_1 < 0x4000) {
-    pcVar1 = (code *)0x605f808;
+    pcVar1 = (code *)FN(0x0605F808);
     iVar3 = (int)(short)param_1;
   }
   else {
     iVar3 = param_1 + -0x4000;
-    pcVar1 = (code *)0x605f860;
+    pcVar1 = (code *)FN(0x0605F860);
   }
   dVar2 = (*pcVar1)(iVar3);
   if (dVar2 == 0) {
@@ -288,7 +288,7 @@ ORIG(0x06060B64) undefined4 f_06060B64(void)
   uVar1 = 1;
   if ((*(volatile u8 *)0x060FFC13) != '\x01') {
     FUN_06016e40(0x25f00800,0x60646d0,0x200);
-    uVar1 = FUN_06010dc0(0x6060b64);
+    uVar1 = FUN_06010dc0(FN(0x06060B64));
   }
   return uVar1;
 }
@@ -404,8 +404,8 @@ ORIG(0x0605FCEC) void f_0605FCEC(int param_1)
 #define FUN_06044538 ((s32 (*)())0x06044538)
 #define f_0605E9D0 ((s32 (*)())0x0605E9D0)
 #define f_06060110 ((s32 (*)())0x06060110)
-#define f_060601E8 ((s32 (*)())0x060601E8)
-#define f_06060228 ((s32 (*)())0x06060228)
+#define f_060601E8 ((s32 (*)())FN(0x060601E8))
+#define f_06060228 ((s32 (*)())FN(0x06060228))
 #define f_06060998 ((s32 (*)())0x06060998)
 #define f_06060BC8 ((s32 (*)())0x06060BC8)
 void f_0605E204(void);
@@ -472,7 +472,7 @@ ORIG(0x06060304) undefined4 f_06060304(void)
     iVar6 = x002_flag_test(0x110);
     if (iVar6 == 0) {
       f_06060998();
-      uVar7 = FUN_06010d10(0x6060b64,0);
+      uVar7 = FUN_06010d10(FN(0x06060B64),0);
       return uVar7;
     }
     uVar7 = ((s32 (*)())f_06060BC8)();

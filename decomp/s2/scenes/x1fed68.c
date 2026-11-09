@@ -12,11 +12,11 @@
 #define s1st_1568A ((s32 (*)())0x0601568A)
 #define s1st_170DC ((s32 (*)())0x060170DC)
 #define s1st_decompress ((s32 (*)())0x06012FF8)
-#define f_0605F934 ((s32 (*)())0x0605F934)
-#define f_0605F990 ((s32 (*)())0x0605F990)
-#define f_0605F9CC ((s32 (*)())0x0605F9CC)
-#define f_0605FA7C ((s32 (*)())0x0605FA7C)
-#define f_0605FAFC ((s32 (*)())0x0605FAFC)
+#define f_0605F934 ((s32 (*)())FN(0x0605F934))
+#define f_0605F990 ((s32 (*)())FN(0x0605F990))
+#define f_0605F9CC ((s32 (*)())FN(0x0605F9CC))
+#define f_0605FA7C ((s32 (*)())FN(0x0605FA7C))
+#define f_0605FAFC ((s32 (*)())FN(0x0605FAFC))
 void f_0605E094(void);
 void f_0605E7C4(void);
 void f_0605E8DC(void);
@@ -249,8 +249,8 @@ ORIG(0x0605E7C4) void f_0605E7C4(void)
   (*(volatile u8 *)0x0606267C) = 0;
   (*(volatile u8 *)0x0606267D) = 1;
   (*(volatile u8 *)0x0606267E) = 2;
-  s1st_task_add(0x605e8dc,0x100);
-  s1st_task_add(0x605e9c8,0x100);
+  s1st_task_add(FN(0x0605E8DC),0x100);
+  s1st_task_add(FN(0x0605E9C8),0x100);
   return;
 }
 

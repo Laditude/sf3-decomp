@@ -7,12 +7,12 @@
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x008_unit_obj ((s32 (*)())0x0605450C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605EDF0 ((s32 (*)())0x0605EDF0)
-#define f_0605F198 ((s32 (*)())0x0605F198)
-#define f_0605F1C4 ((s32 (*)())0x0605F1C4)
-#define f_0605FE94 ((s32 (*)())0x0605FE94)
-#define f_0605FF2C ((s32 (*)())0x0605FF2C)
-#define f_0605FFA4 ((s32 (*)())0x0605FFA4)
+#define f_0605EDF0 ((s32 (*)())FN(0x0605EDF0))
+#define f_0605F198 ((s32 (*)())FN(0x0605F198))
+#define f_0605F1C4 ((s32 (*)())FN(0x0605F1C4))
+#define f_0605FE94 ((s32 (*)())FN(0x0605FE94))
+#define f_0605FF2C ((s32 (*)())FN(0x0605FF2C))
+#define f_0605FFA4 ((s32 (*)())FN(0x0605FFA4))
 void f_0605E264(void);
 void f_0605E434(int param_1);
 void f_0605E470(void);

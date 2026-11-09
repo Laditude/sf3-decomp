@@ -20,8 +20,8 @@
 #define x022_sync_grid      CALLF(0x06070480, void, (s32))          /* X022 96 */
 #define x012_move_to_group  CALLF(0x0607012C, s32, (s32, s32, s32)) /* X012 25: (unit, table, spawn) */
 #define x012_set_ai_mode    CALLF(0x060701BC, void, (s32, s32))     /* X012 37 */
-#define b306_062014         CALLF(0x06062014, void, (s32))          /* shared, not yet in C */
-#define b306_061BEC         CALLF(0x06061BEC, void, (s32, s32))     /* shared, not yet in C */
+#define b306_062014         CALLF(FN(0x06062014), void, (s32))          /* shared, not yet in C */
+#define b306_061BEC         CALLF(FN(0x06061BEC), void, (s32, s32))     /* shared, not yet in C */
 
 #define MSG                 MEM32(0x06023B04)
 #define FADE_MASK           MEM32(0x06023AF0)

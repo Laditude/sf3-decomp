@@ -6,9 +6,9 @@
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605FA14 ((s32 (*)())0x0605FA14)
-#define f_06060A78 ((s32 (*)())0x06060A78)
-#define f_06060AF0 ((s32 (*)())0x06060AF0)
+#define f_0605FA14 ((s32 (*)())FN(0x0605FA14))
+#define f_06060A78 ((s32 (*)())FN(0x06060A78))
+#define f_06060AF0 ((s32 (*)())FN(0x06060AF0))
 void f_0605E3F4(void);
 void f_0605E4E4(void);
 void f_0605E58C(void);
@@ -395,7 +395,7 @@ ORIG(0x0605EFDC) undefined4 f_0605EFDC(void)
   x002_cutscene_begin();
   s1st_debug_print(0x605efc0,0,0x14);
   f_0605F85C();
-  s1st_task_add(0x605f98c,0x100);
+  s1st_task_add(FN(0x0605F98C),0x100);
   x002_cutscene_end();
   return 0;
 }

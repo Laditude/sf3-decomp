@@ -39,13 +39,13 @@
 #define b6_obj_set_script   CALLF(0x0603C93C, s32, (u8 *, u32))
 
 /* the scene's library code (lib_*.c) */
-#define b6_unit_effect      CALLF(0x0605F5DC, void, (s32))         /* sc_unit_effect */
-#define b6_map_tiles_set    CALLF(0x06061BB0, void, (const s16 *)) /* sc_map_tiles_set */
-#define b6_map_tiles_copy   CALLF(0x06061CC8, void, (s32, s32, s32, s32, s32, s32))   /* sc_map_tiles_copy */
-#define b6_join_ask         CALLF(0x06061810, s32, (s32))          /* sc_join_ask */
-#define b6_attr_rect_unblock CALLF(0x0606142C, void, (u16 *, s32, s32, s32, s32))
-#define b6_attr_rect_block  CALLF(0x060614A4, void, (u16 *, s32, s32, s32, s32))
-#define b6_sparks_start     CALLF(0x0605F1B4, s32, (void))         /* lib_scn07.c: sc_sparks_start */
+#define b6_unit_effect      CALLF(FN(0x0605F5DC), void, (s32))         /* sc_unit_effect */
+#define b6_map_tiles_set    CALLF(FN(0x06061BB0), void, (const s16 *)) /* sc_map_tiles_set */
+#define b6_map_tiles_copy   CALLF(FN(0x06061CC8), void, (s32, s32, s32, s32, s32, s32))   /* sc_map_tiles_copy */
+#define b6_join_ask         CALLF(FN(0x06061810), s32, (s32))          /* sc_join_ask */
+#define b6_attr_rect_unblock CALLF(FN(0x0606142C), void, (u16 *, s32, s32, s32, s32))
+#define b6_attr_rect_block  CALLF(FN(0x060614A4), void, (u16 *, s32, s32, s32, s32))
+#define b6_sparks_start     CALLF(FN(0x0605F1B4), s32, (void))         /* lib_scn07.c: sc_sparks_start */
 
 /* data */
 #define B6_OPEN_ROUND(k)    MEMS8(0x06062824 + (k))      /* the round each floor (0-2) opened */

@@ -5,9 +5,9 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605F9A4 ((s32 (*)())0x0605F9A4)
-#define f_0605F9E0 ((s32 (*)())0x0605F9E0)
-#define f_0605FA58 ((s32 (*)())0x0605FA58)
+#define f_0605F9A4 ((s32 (*)())FN(0x0605F9A4))
+#define f_0605F9E0 ((s32 (*)())FN(0x0605F9E0))
+#define f_0605FA58 ((s32 (*)())FN(0x0605FA58))
 undefined4 f_0605E0A4(void);
 void f_0605E0F0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 void f_0605E6FC(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -21,7 +21,7 @@ ORIG(0x0605E0A4) undefined4 f_0605E0A4(void)
   a0 = 0x85e;
   iVar1 = x002_flag_test(0x85e);
   if (iVar1 == 0) {
-    pcVar2 = (code *)0x605e0f0;
+    pcVar2 = (code *)FN(0x0605E0F0);
   }
   else {
     a0 = 0x85f;
@@ -29,7 +29,7 @@ ORIG(0x0605E0A4) undefined4 f_0605E0A4(void)
     if (iVar1 != 0) {
       return 0;
     }
-    pcVar2 = (code *)0x605e6fc;
+    pcVar2 = (code *)FN(0x0605E6FC);
   }
   (*pcVar2)();
   x002_flag_set(a0);

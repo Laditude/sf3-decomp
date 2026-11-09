@@ -15,9 +15,9 @@
 #define s1st_fade_white ((s32 (*)())0x06014284)
 #define f_0605E9D0 ((s32 (*)())0x0605E9D0)
 #define f_0605EC3C ((s32 (*)())0x0605EC3C)
-#define f_0605FC6C ((s32 (*)())0x0605FC6C)
-#define f_0605FD04 ((s32 (*)())0x0605FD04)
-#define f_0606262C ((s32 (*)())0x0606262C)
+#define f_0605FC6C ((s32 (*)())FN(0x0605FC6C))
+#define f_0605FD04 ((s32 (*)())FN(0x0605FD04))
+#define f_0606262C ((s32 (*)())FN(0x0606262C))
 undefined4 f_0605E22C(void);
 void f_0605E35C(undefined4 param_1,int param_2,int param_3,int param_4);
 undefined4 f_0605E778(void);
@@ -144,7 +144,7 @@ ORIG(0x0605E35C) void f_0605E35C(undefined4 param_1,int param_2,int param_3,int 
   s1st_fade_wait();
   s1st_sound_cmd(0xfb);
   s1st_task_remove(0x605e918);
-  s1st_task_remove(0x605ea2c);
+  s1st_task_remove(FN(0x0605EA2C));
   iVar2 = f_0605FC6C(0xca);
   *(undefined1 *)(iVar2 + 0x5c) = 3;
   iVar2 = f_0605FC6C(0xc9);

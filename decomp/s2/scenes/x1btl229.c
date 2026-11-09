@@ -6,12 +6,12 @@
 #include "ghidra.h"
 #define s1st_print_hex ((s32 (*)())0x0600D2B4)
 #define x007_unit_obj ((s32 (*)())0x0605450C)
-#define f_0605E858 ((s32 (*)())0x0605E858)
-#define f_0605EA3C ((s32 (*)())0x0605EA3C)
-#define f_0605EAC0 ((s32 (*)())0x0605EAC0)
-#define f_0605EC0C ((s32 (*)())0x0605EC0C)
-#define f_0605EC58 ((s32 (*)())0x0605EC58)
-#define f_060617A8 ((s32 (*)())0x060617A8)
+#define f_0605E858 ((s32 (*)())FN(0x0605E858))
+#define f_0605EA3C ((s32 (*)())FN(0x0605EA3C))
+#define f_0605EAC0 ((s32 (*)())FN(0x0605EAC0))
+#define f_0605EC0C ((s32 (*)())FN(0x0605EC0C))
+#define f_0605EC58 ((s32 (*)())FN(0x0605EC58))
+#define f_060617A8 ((s32 (*)())FN(0x060617A8))
 undefined4 f_0605E1F0(void);
 undefined4 f_0605E220(void);
 void f_0605E2A0(int param_1,undefined4 param_2,int param_3,int param_4);
@@ -633,7 +633,7 @@ ORIG(0x0605EAF8) int f_0605EAF8(undefined4 param_1,undefined4 param_2,int param_
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define FUN_060703e4 ((s32 (*)())0x060703E4)
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605ECA4 ((s32 (*)())0x0605ECA4)
+#define f_0605ECA4 ((s32 (*)())FN(0x0605ECA4))
 #undef f_0605EA3C
 #undef f_0605EC0C
 #undef f_0605EC58

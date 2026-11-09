@@ -23,7 +23,7 @@
 #define S316_ALLIES             0x0606322C                           /* the two allies' places (X022 9) */
 #define S316_MARKS              ((s16 *)0x06063298)                  /* cells {kind, x, 63 - y}, -1 ends */
 #define S316_SINK               0x060633CC                           /* a scenery object's sinking script */
-#define S316_DUST               0x0605EC20                           /* s316_dust_task's slot */
+#define S316_DUST               FN(0x0605EC20)                           /* s316_dust_task's slot */
 #define S316_DUST_SCRIPT        0x06063274
 #define S316_GATE_A             MEM8(0x060B71C1)                     /* two map bytes the gate sets */
 #define S316_GATE_B             MEM8(0x060B88E0)

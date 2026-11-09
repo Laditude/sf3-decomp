@@ -6,10 +6,10 @@
 #include "ghidra.h"
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_0605F948 ((s32 (*)())0x0605F948)
-#define f_0605F9E0 ((s32 (*)())0x0605F9E0)
-#define f_0605FA58 ((s32 (*)())0x0605FA58)
-#define f_060601F0 ((s32 (*)())0x060601F0)
+#define f_0605F948 ((s32 (*)())FN(0x0605F948))
+#define f_0605F9E0 ((s32 (*)())FN(0x0605F9E0))
+#define f_0605FA58 ((s32 (*)())FN(0x0605FA58))
+#define f_060601F0 ((s32 (*)())FN(0x060601F0))
 undefined4 f_0605E0F4(void);
 void f_0605E124(void);
 void f_0605E1F8(void);
@@ -203,10 +203,10 @@ ORIG(0x0605E6D4) undefined4 f_0605E6D4(void)
   if (iVar1 == 1) {
     x022_cutscene_start(0x6061e00);
     x022_set_talk(0x6062274);
-    pcVar2 = (code *)0x605e87c;
+    pcVar2 = (code *)FN(0x0605E87C);
   }
   else {
-    pcVar2 = (code *)0x605e738;
+    pcVar2 = (code *)FN(0x0605E738);
   }
   (*pcVar2)();
   x002_cutscene_end();

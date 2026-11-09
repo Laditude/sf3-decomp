@@ -12,8 +12,8 @@
 #define s1st_tex_addr ((s32 (*)())0x06013BEC)
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
-#define f_0605EFBC ((s32 (*)())0x0605EFBC)
-#define f_0605F034 ((s32 (*)())0x0605F034)
+#define f_0605EFBC ((s32 (*)())FN(0x0605EFBC))
+#define f_0605F034 ((s32 (*)())FN(0x0605F034))
 void f_0605E06C(void);
 undefined4 f_0605E120(void);
 int f_06060C48(void);
@@ -55,11 +55,11 @@ ORIG(0x0605E120) undefined4 f_0605E120(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605EB90 ((s32 (*)())0x0605EB90)
-#define f_0605EC10 ((s32 (*)())0x0605EC10)
-#define f_0605F158 ((s32 (*)())0x0605F158)
-#define f_0605F254 ((s32 (*)())0x0605F254)
-#define f_0605F7F4 ((s32 (*)())0x0605F7F4)
+#define f_0605EB90 ((s32 (*)())FN(0x0605EB90))
+#define f_0605EC10 ((s32 (*)())FN(0x0605EC10))
+#define f_0605F158 ((s32 (*)())FN(0x0605F158))
+#define f_0605F254 ((s32 (*)())FN(0x0605F254))
+#define f_0605F7F4 ((s32 (*)())FN(0x0605F7F4))
 undefined4 f_0605E178(void);
 undefined4 f_0605E22C(void);
 
@@ -88,16 +88,16 @@ ORIG(0x0605E178) undefined4 f_0605E178(void)
 ORIG(0x0605E22C) undefined4 f_0605E22C(void)
 {
   f_0605E178();
-  s1st_task_add(0x605ec9c,0x100);
-  s1st_task_add(0x605f840,0x100);
-  s1st_task_add(0x605f224,10);
+  s1st_task_add(FN(0x0605EC9C),0x100);
+  s1st_task_add(FN(0x0605F840),0x100);
+  s1st_task_add(FN(0x0605F224),10);
   f_06060D94();
   return 0;
 }
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F1C4 ((s32 (*)())0x0605F1C4)
+#define f_0605F1C4 ((s32 (*)())FN(0x0605F1C4))
 void f_0605E160(void);
 
 ORIG(0x0605E160) void f_0605E160(void)

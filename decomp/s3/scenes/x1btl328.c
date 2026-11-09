@@ -62,27 +62,27 @@
 #define b8_block_hostiles   CALLF(0x06070378, s32, (u16 *, s32, s32))   /* X012 74 */
 
 /* the scene's library code (lib_*.c) and others' */
-#define b8_join_ask         CALLF(0x0606241C, s32, (s32))          /* sc_join_ask */
+#define b8_join_ask         CALLF(FN(0x0606241C), s32, (s32))          /* sc_join_ask */
 #define b8_join_try         CALLF(0x06062720, s32, (s32, s32, s32, s32, s32, s32))   /* inside sc_join_ask's code */
-#define b8_units_reset      CALLF(0x06062808, void, (void))        /* lib_scn07.c: sc_units_reset */
-#define b8_cannon_shake     CALLF(0x06060408, void, (void))        /* lib_scn07.c: sc_cannon_shake */
-#define b8_obj_script       CALLF(0x06061F8C, void, (s32, u32))    /* sc_obj_script */
-#define b8_scenery_attr     CALLF(0x06061D58, void, (s32, s32, s32, u32))   /* sc_scenery_attr */
-#define b8_effect_pair      CALLF(0x06063A0C, void, (s32, s32, s32))   /* sc_effect_pair */
-#define b8_map_tiles_set    CALLF(0x060628E4, void, (const s16 *)) /* sc_map_tiles_set */
-#define b8_act_wait         CALLF(0x0606333C, void, (s16 *, s16 *))    /* sc_act_wait */
-#define b8_units_in_rect    CALLF(0x06063700, s32, (s32, s32, s32, s32, s32, s16 *, u8 *, s32, s32, s32))
-#define b8_unit_home        CALLF(0x060639D4, void, (s32, s16 *, s16 *))   /* sc_unit_home */
-#define b8_attr_unblock     CALLF(0x0606380C, void, (u16 *, s32, s32))
-#define b8_attr_rect_unblock CALLF(0x06063848, void, (u16 *, s32, s32, s32, s32))
-#define b8_attr_rect_block  CALLF(0x060638C0, void, (u16 *, s32, s32, s32, s32))
-#define b8_nop2             CALLF(0x06063104, void, (s32, u16 *, s32))  /* sc_nop: front 2's move-range hook */
-#define b8_nop3             CALLF(0x06063338, void, (s32, u16 *, s32))  /* sc_nop: front 3's */
+#define b8_units_reset      CALLF(FN(0x06062808), void, (void))        /* lib_scn07.c: sc_units_reset */
+#define b8_cannon_shake     CALLF(FN(0x06060408), void, (void))        /* lib_scn07.c: sc_cannon_shake */
+#define b8_obj_script       CALLF(FN(0x06061F8C), void, (s32, u32))    /* sc_obj_script */
+#define b8_scenery_attr     CALLF(FN(0x06061D58), void, (s32, s32, s32, u32))   /* sc_scenery_attr */
+#define b8_effect_pair      CALLF(FN(0x06063A0C), void, (s32, s32, s32))   /* sc_effect_pair */
+#define b8_map_tiles_set    CALLF(FN(0x060628E4), void, (const s16 *)) /* sc_map_tiles_set */
+#define b8_act_wait         CALLF(FN(0x0606333C), void, (s16 *, s16 *))    /* sc_act_wait */
+#define b8_units_in_rect    CALLF(FN(0x06063700), s32, (s32, s32, s32, s32, s32, s16 *, u8 *, s32, s32, s32))
+#define b8_unit_home        CALLF(FN(0x060639D4), void, (s32, s16 *, s16 *))   /* sc_unit_home */
+#define b8_attr_unblock     CALLF(FN(0x0606380C), void, (u16 *, s32, s32))
+#define b8_attr_rect_unblock CALLF(FN(0x06063848), void, (u16 *, s32, s32, s32, s32))
+#define b8_attr_rect_block  CALLF(FN(0x060638C0), void, (u16 *, s32, s32, s32, s32))
+#define b8_nop2             CALLF(FN(0x06063104), void, (s32, u16 *, s32))  /* sc_nop: front 2's move-range hook */
+#define b8_nop3             CALLF(FN(0x06063338), void, (s32, u16 *, s32))  /* sc_nop: front 3's */
 #define b8_cannon_mode      CALLF(0x06060B1C, void, (s32))         /* the cannon's sprite (0 off, 1 on) */
 #define b8_fort_setup       CALLF(0x06060C58, void, (void))
 #define B8_CANNON_TASK      0x06060AB8                   /* the cannon's task */
 #define B8_GLOW_TASK        0x06060CB0
-#define B8_COLOURS_TASK     0x06060D9C                   /* sc_colours_put */
+#define B8_COLOURS_TASK     FN(0x06060D9C)                   /* sc_colours_put */
 
 /* data */
 #define B8_CANNON_STATE     MEMS8(0x06067944)            /* 1 firing, -2 stopping, -1 off */

@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F990 ((s32 (*)())0x0605F990)
-#define f_0605FB58 ((s32 (*)())0x0605FB58)
+#define f_0605F990 ((s32 (*)())FN(0x0605F990))
+#define f_0605FB58 ((s32 (*)())FN(0x0605FB58))
 int f_0605E06C(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E0C4(void);
 
@@ -85,11 +85,11 @@ ORIG(0x0605E0C4) undefined4 f_0605E0C4(void)
     iVar1 = x002_flag_test(0xc61);
     if (iVar1 != 0) goto LAB_0605e1d6;
     x002_flag_set(0xc61);
-    pcVar2 = (code *)0x605e3b0;
+    pcVar2 = (code *)FN(0x0605E3B0);
   }
   else {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) != 5) goto LAB_0605e1d6;
-    pcVar2 = (code *)0x605e6cc;
+    pcVar2 = (code *)FN(0x0605E6CC);
   }
   (*pcVar2)();
 LAB_0605e1d6:
@@ -101,8 +101,8 @@ LAB_0605e1d6:
 #include "ghidra.h"
 #define FUN_0607045c ((s32 (*)())0x0607045C)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605E270 ((s32 (*)())0x0605E270)
-#define f_0605E348 ((s32 (*)())0x0605E348)
+#define f_0605E270 ((s32 (*)())FN(0x0605E270))
+#define f_0605E348 ((s32 (*)())FN(0x0605E348))
 void f_0605E3B0(void);
 void f_0605E6CC(void);
 

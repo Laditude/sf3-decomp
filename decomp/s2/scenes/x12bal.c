@@ -6,8 +6,8 @@
 #include "ghidra.h"
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605FF34 ((s32 (*)())0x0605FF34)
-#define f_0605FFAC ((s32 (*)())0x0605FFAC)
+#define f_0605FF34 ((s32 (*)())FN(0x0605FF34))
+#define f_0605FFAC ((s32 (*)())FN(0x0605FFAC))
 void f_0605E074(void);
 void f_0605E128(void);
 void f_0605E1DC(void);
@@ -290,7 +290,7 @@ ORIG(0x0605EA2C) uint f_0605EA2C(void)
     x005_obj_set_script(a0,0x60617d0);
     *(undefined1 *)(a0 + 0x5d) = 0;
     *(undefined1 *)(a0 + 0x61) = 0;
-    *(dword *)(a0 + 0x70) = 0x605e998;
+    *(dword *)(a0 + 0x70) = FN(0x0605E998);
     *(byte *)(a0 + 0x62) = *(byte *)(a0 + 0x62) | 2;
     uVar1 = (int)*(char *)(a0 + 0x5c) | 0x40;
     *(char *)(a0 + 0x5c) = (char)uVar1;
@@ -320,7 +320,7 @@ ORIG(0x0605EAF4) void f_0605EAF4(void)
   x022_portrait_preload(0x14);
   x022_portrait_preload(0x15);
   x022_portrait_preload(0x44);
-  s1st_task_add(0x605ea2c,0x100);
+  s1st_task_add(FN(0x0605EA2C),0x100);
   s1st_sound_cmd(0x223);
   x022_fade_color(0xff,0,0);
   x005_camera_shake(0x30000,3);

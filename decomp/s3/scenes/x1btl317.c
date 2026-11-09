@@ -21,7 +21,7 @@
 #define s1st_sound_stop         CALLF(0x060128C8, void, (void))        /* 1ST 0x060128C8 */
 #define s1st_dec0               CALLF(0x0600DEC0, void, (s32))         /* 1ST 0x0600DEC0 */
 #define s317_bubbles_start      CALLF(0x0605F2F8, void, (void))        /* left original */
-#define S317_BUBBLE_TASK        0x0605F5DC                             /*   its task */
+#define S317_BUBBLE_TASK        FN(0x0605F5DC)                             /*   its task */
 #define s1st_text_print         CALLF(0x0600D298, void, (u32, s32))    /* 1ST 0x0600D298: a debug string at a cell */
 #define x012_e68                CALLF(0x06070330, void, (s32))         /* X012 68 */
 #define x012_cell_taken4        CALLF(0x060702B8, s32, (s32, s32, s32, s32))   /* X012 58 */

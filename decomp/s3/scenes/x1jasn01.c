@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F21C ((s32 (*)())0x0605F21C)
-#define f_0605F260 ((s32 (*)())0x0605F260)
-#define f_06063080 ((s32 (*)())0x06063080)
+#define f_0605F21C ((s32 (*)())FN(0x0605F21C))
+#define f_0605F260 ((s32 (*)())FN(0x0605F260))
+#define f_06063080 ((s32 (*)())FN(0x06063080))
 void f_0605E06C(int param_1);
 undefined4 f_0605E07C(void);
 void f_0605E0F0(void);
@@ -216,7 +216,7 @@ ORIG(0x0605E0F0) void f_0605E0F0(void)
   x022_actor_turn_to(0x40,-0x8000);
   x022_actor_turn_to(0x42,-0x8000);
   x022_wait(10);
-  s1st_task_add(0x605f7a8,0x100);
+  s1st_task_add(FN(0x0605F7A8),0x100);
   iVar2 = x022_actor_get(0x40);
   x022_camera_move(0x1b00000,(int)(short)((uint)*(undefined4 *)(iVar2 + 0x10) >> 0x10) << 0x10,
                    0x6200000,0);
@@ -263,8 +263,8 @@ ORIG(0x0605E0F0) void f_0605E0F0(void)
   s1st_sound_cmd(0xfb);
   x022_actor_run_script(0x44,0x606356c);
   x022_actor_wait_script(0x44);
-  s1st_task_remove(0x605f2d0);
-  s1st_task_remove(0x605f7a8);
+  s1st_task_remove(FN(0x0605F2D0));
+  s1st_task_remove(FN(0x0605F7A8));
   x022_fade_color(0,0,0);
   s1st_fade_wait();
   s1st_sound_cmd(0x287);
@@ -646,7 +646,7 @@ ORIG(0x0605F260) int f_0605F260(int param_1)
   (*(volatile u32 *)0x06063740) = 0;
   iVar1 = x022_actor_get(param_1);
   (*(volatile u32 *)0x060648C4) = *(undefined4 *)(iVar1 + 0x10);
-  iVar1 = s1st_task_add(0x605f2d0,0x100);
+  iVar1 = s1st_task_add(FN(0x0605F2D0),0x100);
   return iVar1;
 }
 

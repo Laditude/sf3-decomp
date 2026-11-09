@@ -7,8 +7,8 @@
 #define s1st_fade_white ((s32 (*)())0x06014284)
 #define s1st_load_flush ((s32 (*)())0x06011F7C)
 #define s1st_memset ((s32 (*)())0x06020EB4)
-#define f_0605E62C ((s32 (*)())0x0605E62C)
-#define f_0605E8A4 ((s32 (*)())0x0605E8A4)
+#define f_0605E62C ((s32 (*)())FN(0x0605E62C))
+#define f_0605E8A4 ((s32 (*)())FN(0x0605E8A4))
 void f_0605E06C(void);
 int f_0605E1A8(void);
 undefined4 f_0605E26C(void);

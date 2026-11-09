@@ -19,12 +19,12 @@
 #define x006_gouraud_set ((s32 (*)())0x06043E20)
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define FUN_06020df2 ((s32 (*)())0x06020DF2)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_06061904 ((s32 (*)())0x06061904)
-#define f_06061B08 ((s32 (*)())0x06061B08)
-#define f_06061B78 ((s32 (*)())0x06061B78)
-#define f_06062DE4 ((s32 (*)())0x06062DE4)
-#define f_06062FAC ((s32 (*)())0x06062FAC)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_06061904 ((s32 (*)())FN(0x06061904))
+#define f_06061B08 ((s32 (*)())FN(0x06061B08))
+#define f_06061B78 ((s32 (*)())FN(0x06061B78))
+#define f_06062DE4 ((s32 (*)())FN(0x06062DE4))
+#define f_06062FAC ((s32 (*)())FN(0x06062FAC))
 undefined4 f_0605E0F0(void);
 void f_0605E168(void);
 void f_0605E1D0(void);
@@ -55,14 +55,14 @@ ORIG(0x0605E0F0) undefined4 f_0605E0F0(void)
   (*(volatile u8 *)0x060B89D3) = 0x17;
   s1st_sound_cmd(0x22c);
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
-    pcVar1 = (code *)0x605e3e8;
+    pcVar1 = (code *)FN(0x0605E3E8);
   }
   else {
     if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) != 0xb) {
       return 0;
     }
     f_06061B78();
-    pcVar1 = (code *)0x605f128;
+    pcVar1 = (code *)FN(0x0605F128);
   }
   (*pcVar1)();
   return 0;
@@ -308,7 +308,7 @@ ORIG(0x0606129C) void f_0606129C(void)
   *(dword *)(iVar4 + 0x10) = 0xffc00000;
   iVar4 = f_06062DE4(0x400b);
   *(dword *)(iVar4 + 0x40) = 0xffc00000;
-  s1st_task_add(0x606133c,0x100);
+  s1st_task_add(FN(0x0606133C),0x100);
   return;
 }
 
@@ -413,7 +413,7 @@ ORIG(0x06061594) void f_06061594(void)
     *(undefined1 *)(iVar2 + 0x5c) = 0;
     iVar4 = iVar4 + 1;
   } while (iVar4 < 0x10);
-  s1st_task_remove(0x606133c);
+  s1st_task_remove(FN(0x0606133C));
   return;
 }
 
@@ -490,7 +490,7 @@ ORIG(0x06063168) int f_06063168(int param_1,int param_2,int param_3)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06061970 ((s32 (*)())0x06061970)
+#define f_06061970 ((s32 (*)())FN(0x06061970))
 void f_060609CC(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 
 ORIG(0x060609CC) void f_060609CC(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
@@ -578,9 +578,9 @@ ORIG(0x060609CC) void f_060609CC(undefined4 param_1,undefined4 param_2,int param
 #define FUN_0607042c ((s32 (*)())0x0607042C)
 #define FUN_06070450 ((s32 (*)())0x06070450)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_06062E7C ((s32 (*)())0x06062E7C)
-#define f_06062F2C ((s32 (*)())0x06062F2C)
-#define f_0606334C ((s32 (*)())0x0606334C)
+#define f_06062E7C ((s32 (*)())FN(0x06062E7C))
+#define f_06062F2C ((s32 (*)())FN(0x06062F2C))
+#define f_0606334C ((s32 (*)())FN(0x0606334C))
 #undef f_06061970
 void f_0605E3E8(void);
 void f_0605F128(void);
@@ -644,8 +644,8 @@ ORIG(0x0605E3E8) void f_0605E3E8(void)
   dVar9 = 0x6065230;
   iVar8 = (*(volatile u32 *)0x06066184);
   (*(volatile u32 *)0x06066180) = f_06063168(0x18,0x18, 0x6065230);
-  s1st_task_add(0x605e168,0x100);
-  s1st_task_add(0x605e1d0,0);
+  s1st_task_add(FN(0x0605E168),0x100);
+  s1st_task_add(FN(0x0605E1D0),0);
   *(undefined1 *)((*(volatile u32 *)0x06066180) + 0x5c) = 0;
   FUN_06070414((*(volatile u32 *)0x06066180),0x606454c);
   (*(volatile u32 *)0x06065EC4) = FUN_06070408(0x2198);
@@ -830,7 +830,7 @@ ORIG(0x0605E3E8) void f_0605E3E8(void)
   } while (iVar14 < 8);
   x012_cost_fill(0x20);
   iVar10 = 0;
-  s1st_task_add(0x605e21c,0x100);
+  s1st_task_add(FN(0x0605E21C),0x100);
   dVar9 = 0x6063cb8;
   x012_path_dirs(0x41,0x6063cb8);
   x012_cost_fill(1);
@@ -944,7 +944,7 @@ ORIG(0x0605E3E8) void f_0605E3E8(void)
     x012_cost_fill(4);
     iVar4 = iVar4 + 1;
   } while (iVar4 < 0xf);
-  s1st_task_remove(0x605e21c);
+  s1st_task_remove(FN(0x0605E21C));
   dVar9 = 0x6063c10;
   x012_path_dirs(0x40,0x6063c10);
   x012_cost_fill(0x40);
@@ -1140,8 +1140,8 @@ ORIG(0x0605F128) void f_0605F128(void)
   dVar10 = 0x6065230;
   iVar4 = (*(volatile u32 *)0x06066184);
   (*(volatile u32 *)0x06066180) = f_06063168(0x18,0x18, 0x6065230);
-  s1st_task_add(0x605e168,0x100);
-  s1st_task_add(0x605e1d0,0);
+  s1st_task_add(FN(0x0605E168),0x100);
+  s1st_task_add(FN(0x0605E1D0),0);
   dVar9 = 0x606454c;
   *(undefined1 *)((*(volatile u32 *)0x06066180) + 0x5c) = 0;
   FUN_06070414((*(volatile u32 *)0x06066180), 0x606454c);
@@ -1183,10 +1183,10 @@ ORIG(0x0605F128) void f_0605F128(void)
   x012_ai_move_and_act(0x40);
   x012_cost_fill(0x60);
   if (*(volatile int *)&pipe_frame[20] != 0) {
-    pcVar7 = (code *)0x60609cc;
+    pcVar7 = (code *)FN(0x060609CC);
   }
   else {
-    pcVar7 = (code *)0x6060b54;
+    pcVar7 = (code *)FN(0x06060B54);
   }
   (*pcVar7)();
   s1st_sound_cmd(0xf0);
@@ -1610,7 +1610,7 @@ ORIG(0x0605F128) void f_0605F128(void)
   s1st_fade_wait();
   f_0606129C();
   f_06061108();
-  s1st_task_add(0x606114c,0x100);
+  s1st_task_add(FN(0x0606114C),0x100);
   iVar6 = (*(volatile u32 *)0x06023AF4);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -1645,7 +1645,7 @@ ORIG(0x0605F128) void f_0605F128(void)
   x012_e36(0x41,2);
   s1st_sound_cmd(0xfb);
   s1st_sound_cmd(0x25a);
-  s1st_task_remove(0x606114c);
+  s1st_task_remove(FN(0x0606114C));
   f_06061228();
   f_06061594();
   (*(volatile u32 *)0x06023AF4) = 0x40;
@@ -2028,10 +2028,10 @@ ORIG(0x0605F128) void f_0605F128(void)
   s1st_fade_wait();
   (*(volatile u32 *)0x06023AF4) = 0x1e;
   if (*(volatile int *)&pipe_frame[20] != 0) {
-    pcVar7 = (code *)0x6060c70;
+    pcVar7 = (code *)FN(0x06060C70);
   }
   else {
-    pcVar7 = (code *)0x6060f04;
+    pcVar7 = (code *)FN(0x06060F04);
   }
   (*pcVar7)();
   x012_cost_fill(0x10);
@@ -2043,8 +2043,8 @@ ORIG(0x0605F128) void f_0605F128(void)
   x012_e36(0x14,1);
   iVar4 = x012_unit_path_to(0x14);
   *(undefined1 *)(iVar4 + 0x5c) = 0;
-  s1st_task_remove(0x605e168);
-  s1st_task_remove(0x605e1d0);
+  s1st_task_remove(FN(0x0605E168));
+  s1st_task_remove(FN(0x0605E1D0));
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 6;
   x002_cutscene_end();
   return;

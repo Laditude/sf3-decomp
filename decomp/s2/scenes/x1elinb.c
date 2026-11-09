@@ -16,13 +16,13 @@
 #define x008_unit_obj ((s32 (*)())0x0605450C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E710 ((s32 (*)())0x0605E710)
-#define f_06061108 ((s32 (*)())0x06061108)
-#define f_06061184 ((s32 (*)())0x06061184)
-#define f_06062218 ((s32 (*)())0x06062218)
-#define f_060623B4 ((s32 (*)())0x060623B4)
-#define f_0606244C ((s32 (*)())0x0606244C)
-#define f_06062B10 ((s32 (*)())0x06062B10)
+#define f_0605E710 ((s32 (*)())FN(0x0605E710))
+#define f_06061108 ((s32 (*)())FN(0x06061108))
+#define f_06061184 ((s32 (*)())FN(0x06061184))
+#define f_06062218 ((s32 (*)())FN(0x06062218))
+#define f_060623B4 ((s32 (*)())FN(0x060623B4))
+#define f_0606244C ((s32 (*)())FN(0x0606244C))
+#define f_06062B10 ((s32 (*)())FN(0x06062B10))
 undefined4 f_0605E0CC(void);
 void f_0605E170(void);
 void f_0605E3C0(void);
@@ -334,7 +334,7 @@ ORIG(0x0605F150) void f_0605F150(void)
   *(undefined1 *)(iVar2 + 0x5d) = 0;
   (*(volatile u16 *)0x06065928) = 0;
   (*(volatile u8 *)0x06065D7C) = 1;
-  s1st_task_add(0x6060778,0x100);
+  s1st_task_add(FN(0x06060778),0x100);
   x006_light_tint(9,9,7);
   iVar2 = x006_light_get();
   *(word *)(iVar2 + 0x20) = 0xddcc;
@@ -374,7 +374,7 @@ ORIG(0x0605F574) void f_0605F574(void)
   x022_wait(0x1e);
   s1st_sound_cmd(0x214);
   x022_wait(0x28);
-  s1st_task_remove(0x6060778);
+  s1st_task_remove(FN(0x06060778));
   x022_actor_set_speed(0x46,0x20000,0x10000);
   x022_actor_walk_to(0x46,0x3700000,0x2a00000);
   x022_actor_wait_move(0x46);
@@ -788,7 +788,7 @@ ORIG(0x0605FD54) void f_0605FD54(void)
   x022_camera_wait();
   iVar2 = f_060623B4(0x101);
   *(undefined1 *)(iVar2 + 0x5c) = 3;
-  s1st_task_add(0x6061050,0x100);
+  s1st_task_add(FN(0x06061050),0x100);
   pwVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[10] = 0x6000;
   pwVar1[1] = 0x8000;
@@ -797,7 +797,7 @@ ORIG(0x0605FD54) void f_0605FD54(void)
   x022_wait(0x5a);
   iVar2 = f_060623B4(0x102);
   *(undefined1 *)(iVar2 + 0x5c) = 0;
-  s1st_task_remove(0x6061050);
+  s1st_task_remove(FN(0x06061050));
   s1st_sound_cmd(0x220);
   x005_camera_shake(0,0x5a);
   x022_wait(0x1e);
@@ -1019,8 +1019,8 @@ ORIG(0x06060828) void f_06060828(void)
   (*(volatile u32 *)0x06023AF4) = (uint)bVar1;
   x022_fade_color(-0x10,-0x40,-0x10);
   s1st_fade_wait();
-  s1st_task_add(0x60608f0,0x100);
-  s1st_task_add(0x6060fc4,0x100);
+  s1st_task_add(FN(0x060608F0),0x100);
+  s1st_task_add(FN(0x06060FC4),0x100);
   return;
 }
 
@@ -1260,7 +1260,7 @@ LAB_06060cb6:
               (*(volatile u32 *)0x06023AF4) = 1;
               x022_fade_color(-0x10,-0x40,-0x10);
               (*(volatile s8 *)0x06065D78) = -9;
-              s1st_task_remove(0x60608f0);
+              s1st_task_remove(FN(0x060608F0));
             }
             else {
               (*(volatile s8 *)0x06065D78) = -1;
@@ -1361,11 +1361,11 @@ ORIG(0x0606160C) int f_0606160C(void)
 ORIG(0x0606163C) undefined4 f_0606163C(void)
 {
   f_06061108();
-  s1st_task_add(0x606212c,0x100);
+  s1st_task_add(FN(0x0606212C),0x100);
   f_06062B10();
   f_06061184();
-  s1st_task_add(0x60612f0,0x100);
-  s1st_task_add(0x606160c,10);
+  s1st_task_add(FN(0x060612F0),0x100);
+  s1st_task_add(FN(0x0606160C),10);
   return 0;
 }
 
@@ -1546,7 +1546,7 @@ ORIG(0x0605E710) void f_0605E710(void)
   x022_say_face(0x3e,0x100,0x1f);
   x022_camera_set_speed(0x30000,0x18000);
   x022_camera_move(0x3770000,0xffe00000,0x25b0000,1);
-  s1st_task_add(0x60606c4,0x100);
+  s1st_task_add(FN(0x060606C4),0x100);
   x022_actor_sprite_mode(0x3e,1);
   while ((*(volatile u8 *)0x06065D79) != '\x01') {
     s1st_wait_frames(1);
@@ -1561,7 +1561,7 @@ ORIG(0x0605E710) void f_0605E710(void)
   (*(volatile u16 *)0x06065928) = 0;
   (*(volatile u8 *)0x06065D7C) = '\0';
   x022_wait(0x14);
-  s1st_task_add(0x6060778,0x100);
+  s1st_task_add(FN(0x06060778),0x100);
   iVar2 = x022_actor_get(0x46);
   iVar2 = *(int *)(iVar2 + 0x58);
   *(word *)(iVar2 + 4) = 0x42c;
@@ -1651,8 +1651,8 @@ ORIG(0x0605E710) void f_0605E710(void)
   x022_actor_wait_script(0x3e);
   x022_wait(10);
   x022_say_face(0x3e,0x200,0x1f);
-  s1st_task_remove(0x60608f0);
-  s1st_task_remove(0x6060fc4);
+  s1st_task_remove(FN(0x060608F0));
+  s1st_task_remove(FN(0x06060FC4));
   (*(volatile u32 *)0x06023AF4) = 1;
   x022_fade_color(-0x10,-0x40,-0x10);
   s1st_fade_wait();

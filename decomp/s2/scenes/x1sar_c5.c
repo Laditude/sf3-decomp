@@ -5,9 +5,9 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F5D8 ((s32 (*)())0x0605F5D8)
-#define f_060609C0 ((s32 (*)())0x060609C0)
-#define f_06060A38 ((s32 (*)())0x06060A38)
+#define f_0605F5D8 ((s32 (*)())FN(0x0605F5D8))
+#define f_060609C0 ((s32 (*)())FN(0x060609C0))
+#define f_06060A38 ((s32 (*)())FN(0x06060A38))
 void f_0605E1C0(void);
 void f_0605E4CC(void);
 int f_0605E6F0(void);
@@ -137,7 +137,7 @@ ORIG(0x0605E4CC) void f_0605E4CC(void)
     *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
     x022_actor_set_pos(0x25,0x10000000,0x10000000);
     x002_flag_set(0x8db);
-    s1st_task_remove(0x605e6f0);
+    s1st_task_remove(FN(0x0605E6F0));
   }
   else {
     (*(volatile u32 *)0x06023B04) = 0x986;
@@ -535,7 +535,7 @@ ORIG(0x0605F468) undefined4 f_0605F468(void)
     f_0605F9BC();
     iVar1 = x002_flag_test(0x8da);
     if ((iVar1 == 0) && (iVar1 = x002_flag_test(0x8db), iVar1 == 0)) {
-      s1st_task_add(0x605e6f0,0x100);
+      s1st_task_add(FN(0x0605E6F0),0x100);
     }
   }
   else {
@@ -561,7 +561,7 @@ ORIG(0x0605F91C) void f_0605F91C(void)
   int iVar1;
   
   (*(volatile u16 *)0x0606564C) = 0;
-  iVar1 = s1st_task_add(0x605f964,0x100);
+  iVar1 = s1st_task_add(FN(0x0605F964),0x100);
   return;
 }
 
@@ -570,7 +570,7 @@ ORIG(0x0605F940) int f_0605F940(void)
   int iVar1;
   
   (*(volatile u16 *)0x0606564C) = 0;
-  iVar1 = s1st_task_add(0x605f990,0x100);
+  iVar1 = s1st_task_add(FN(0x0605F990),0x100);
   return iVar1;
 }
 
@@ -682,7 +682,7 @@ ORIG(0x0605E2F8) void f_0605E2F8(void)
     *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
     x022_actor_set_pos(0x4c,0x10000000,0x10000000);
     x002_flag_set(0x8da);
-    s1st_task_remove(0x605e6f0);
+    s1st_task_remove(FN(0x0605E6F0));
   }
   else {
     (*(volatile u32 *)0x06023B04) = 0x97c;
@@ -743,7 +743,7 @@ ORIG(0x0605F5D8) void f_0605F5D8(void)
   x022_camera_rotate(0,0xf0000,0x32,0);
   x022_actor_wait_move(0x4b);
   x022_wait(0x1e);
-  s1st_task_remove(0x605f964);
+  s1st_task_remove(FN(0x0605F964));
   x022_actor_turn_toward(0x4b,0x14);
   x022_actor_turn_toward(0x14,0x4b);
   x022_wait(0x1e);
@@ -781,7 +781,7 @@ ORIG(0x0605F5D8) void f_0605F5D8(void)
   x022_actor_walk_to(0x4b,0x4d00000,0x6100000);
   x022_wait(0x46);
   x022_actor_set_pos(0x4b,0x10000000,0x10000000);
-  s1st_task_remove(0x605f964);
+  s1st_task_remove(FN(0x0605F964));
   x022_wait(0x14);
   x002_flag_set(0x8d9);
   return;

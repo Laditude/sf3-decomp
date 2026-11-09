@@ -16,11 +16,11 @@
 #define FUN_06070450 ((s32 (*)())0x06070450)
 #define FUN_06070474 ((s32 (*)())0x06070474)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605FB84 ((s32 (*)())0x0605FB84)
-#define f_06060B44 ((s32 (*)())0x06060B44)
-#define f_06060BDC ((s32 (*)())0x06060BDC)
-#define f_06060C54 ((s32 (*)())0x06060C54)
-#define f_06060D0C ((s32 (*)())0x06060D0C)
+#define f_0605FB84 ((s32 (*)())FN(0x0605FB84))
+#define f_06060B44 ((s32 (*)())FN(0x06060B44))
+#define f_06060BDC ((s32 (*)())FN(0x06060BDC))
+#define f_06060C54 ((s32 (*)())FN(0x06060C54))
+#define f_06060D0C ((s32 (*)())FN(0x06060D0C))
 #define f_06062E64 ((s32 (*)())0x06062E64)
 void f_0605E1EC(int param_1,int param_2,int param_3,int param_4);
 undefined4 f_0605E28C(void);
@@ -608,14 +608,14 @@ ORIG(0x0605F308) void f_0605F308(void)
         x012_cost_fill(0x10);
         x012_ai_strategy_magic(iVar12,1);
         x012_unit_path_to_partial(iVar12,0x80000,0x40000);
-        s1st_task_add(0x605f2cc,0x100);
+        s1st_task_add(FN(0x0605F2CC),0x100);
         x012_e36(iVar12,2);
         iVar9 = (iVar11 * 0x20 + 0x10) * 0x10000;
         iVar10 = (iVar8 * 0x20 + 0x10) * 0x10000;
         x012_AI(iVar12,iVar10,iVar9);
         x012_unit_slot_flags(iVar12);
         x012_e36(iVar12,1);
-        s1st_task_remove(0x605f2cc);
+        s1st_task_remove(FN(0x0605F2CC));
         FUN_06070480(iVar12);
         x012_cost_fill(0x10);
         if (a4 == 3) {
@@ -684,13 +684,13 @@ LAB_0605f5ae:
         x012_cost_fill(0x10);
         x012_ai_strategy_magic(iVar11,1);
         x012_unit_path_to_partial(iVar11,0x80000,0x40000);
-        s1st_task_add(0x605f2cc,0x100);
+        s1st_task_add(FN(0x0605F2CC),0x100);
         x012_e36(iVar11,2);
         iVar9 = (sVar5 * 0x20 + 0x10) * 0x10000;
         x012_AI(iVar11,(sVar4 * 0x20 + 0x10) * 0x10000,iVar9);
         x012_unit_slot_flags(iVar11);
         x012_e36(iVar11,1);
-        s1st_task_remove(0x605f2cc);
+        s1st_task_remove(FN(0x0605F2CC));
         FUN_06070480(iVar11);
         x012_cost_fill(0x10);
       } while (iVar3 < 3);

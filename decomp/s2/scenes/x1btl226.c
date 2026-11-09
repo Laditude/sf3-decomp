@@ -11,11 +11,11 @@
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605ECDC ((s32 (*)())0x0605ECDC)
-#define f_0605F184 ((s32 (*)())0x0605F184)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605ECDC ((s32 (*)())FN(0x0605ECDC))
+#define f_0605F184 ((s32 (*)())FN(0x0605F184))
 #define f_06061C48 ((s32 (*)())0x06061C48)
-#define f_06061D74 ((s32 (*)())0x06061D74)
+#define f_06061D74 ((s32 (*)())FN(0x06061D74))
 undefined4 f_0605E534(int param_1);
 undefined4 f_0605E67C(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7, int param_8);
 void f_0605F62C(void);
@@ -51,7 +51,7 @@ ORIG(0x0605E534) undefined4 f_0605E534(int param_1)
       x012_ai_return_home_ex(0x2900000,0xffa00000,0x5d00000,1);
       *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xf334;
       x012_occ_clear();
-      pcVar2 = (code *)0x605ef68;
+      pcVar2 = (code *)FN(0x0605EF68);
     }
     else {
       x002_cutscene_begin();
@@ -64,7 +64,7 @@ ORIG(0x0605E534) undefined4 f_0605E534(int param_1)
       x012_ai_return_home_ex(0x2900000,0xffa00000,0x5d00000,1);
       *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xf334;
       x012_occ_clear();
-      pcVar2 = (code *)0x605f410;
+      pcVar2 = (code *)FN(0x0605F410);
     }
     (*pcVar2)();
     x002_cutscene_end();
@@ -317,10 +317,10 @@ ORIG(0x06061580) undefined4 f_06061580(void)
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define x006_request_refresh ((s32 (*)())0x06043D48)
-#define f_0605EBC8 ((s32 (*)())0x0605EBC8)
-#define f_0605EC4C ((s32 (*)())0x0605EC4C)
+#define f_0605EBC8 ((s32 (*)())FN(0x0605EBC8))
+#define f_0605EC4C ((s32 (*)())FN(0x0605EC4C))
 #define f_06060130 ((s32 (*)())0x06060130)
-#define f_06060E98 ((s32 (*)())0x06060E98)
+#define f_06060E98 ((s32 (*)())FN(0x06060E98))
 #undef f_0605ECDC
 #undef f_0605F184
 undefined4 f_0605E774(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -359,10 +359,10 @@ ORIG(0x0605E7E0) undefined4 f_0605E7E0(void)
   
   if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x02') {
     if (((*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) & 1) == 0) && (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) != 0)) {
-      pcVar2 = (code *)0x605e920;
+      pcVar2 = (code *)FN(0x0605E920);
     }
     else {
-      pcVar2 = (code *)0x605ea74;
+      pcVar2 = (code *)FN(0x0605EA74);
     }
     (*pcVar2)();
     iVar1 = x002_flag_test(0x489);

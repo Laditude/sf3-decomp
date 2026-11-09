@@ -6,17 +6,17 @@
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define s1st_E06C ((s32 (*)())0x0600E06C)
-#define f_0605E918 ((s32 (*)())0x0605E918)
-#define f_0605E954 ((s32 (*)())0x0605E954)
-#define f_0605FBB8 ((s32 (*)())0x0605FBB8)
-#define f_0605FC38 ((s32 (*)())0x0605FC38)
-#define f_0605FF4C ((s32 (*)())0x0605FF4C)
-#define f_0605FFE4 ((s32 (*)())0x0605FFE4)
-#define f_0606005C ((s32 (*)())0x0606005C)
-#define f_0606027C ((s32 (*)())0x0606027C)
-#define f_06060370 ((s32 (*)())0x06060370)
-#define f_060607D4 ((s32 (*)())0x060607D4)
-#define f_060614A8 ((s32 (*)())0x060614A8)
+#define f_0605E918 ((s32 (*)())FN(0x0605E918))
+#define f_0605E954 ((s32 (*)())FN(0x0605E954))
+#define f_0605FBB8 ((s32 (*)())FN(0x0605FBB8))
+#define f_0605FC38 ((s32 (*)())FN(0x0605FC38))
+#define f_0605FF4C ((s32 (*)())FN(0x0605FF4C))
+#define f_0605FFE4 ((s32 (*)())FN(0x0605FFE4))
+#define f_0606005C ((s32 (*)())FN(0x0606005C))
+#define f_0606027C ((s32 (*)())FN(0x0606027C))
+#define f_06060370 ((s32 (*)())FN(0x06060370))
+#define f_060607D4 ((s32 (*)())FN(0x060607D4))
+#define f_060614A8 ((s32 (*)())FN(0x060614A8))
 void f_0605E06C(void);
 void f_0605E0E8(void);
 void f_0605E194(void);
@@ -855,7 +855,7 @@ ORIG(0x060615CC) void f_060615CC(undefined4 param_1,undefined4 param_2,undefined
     }
   }
   (*(volatile u32 *)0x06062014) = 0;
-  s1st_task_add(0x60603ec,0x100);
+  s1st_task_add(FN(0x060603EC),0x100);
   (*(volatile u32 *)0x06062E40) = param_2;
   (*(volatile u32 *)0x06062E44) = param_3;
   (*(volatile u32 *)0x06062E48) = param_4;
@@ -870,7 +870,7 @@ ORIG(0x060615CC) void f_060615CC(undefined4 param_1,undefined4 param_2,undefined
   x002_flag_clear(0x141);
   x022_wait(3);
   s1st_sound_cmd(0x216);
-  s1st_task_remove(0x60603ec);
+  s1st_task_remove(FN(0x060603EC));
   return;
 }
 

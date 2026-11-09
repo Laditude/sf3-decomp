@@ -27,13 +27,13 @@
 #define b7_hex_cells        CALLF(0x0600D2B4, void, (s32, s32))    /* eight hex digits into text cells (value, cell) */
 
 /* the scene's library code (lib_*.c) and others' */
-#define b7_obj_get          CALLF(0x0605F3E4, u8 *, (s32))         /* sc_obj_get */
-#define b7_join_ask         CALLF(0x06062724, s32, (s32))          /* sc_join_ask */
-#define b7_attr_rect_unblock CALLF(0x06062010, void, (u16 *, s32, s32, s32, s32))
-#define b7_attr_rect_block  CALLF(0x06062088, void, (u16 *, s32, s32, s32, s32))
-#define b7_sort3            CALLF(0x06062100, void, (s32, s16 *, s16 *, s16 *, s32))   /* sc_sort3 */
-#define b7_unit_to_slot     CALLF(0x060621D4, s32, (s32, s32))     /* (unit, slot unit) */
-#define b7_unit_remap       CALLF(0x060623D8, s32, (s32))          /* the unit a placement stands for (-1 itself) */
+#define b7_obj_get          CALLF(FN(0x0605F3E4), u8 *, (s32))         /* sc_obj_get */
+#define b7_join_ask         CALLF(FN(0x06062724), s32, (s32))          /* sc_join_ask */
+#define b7_attr_rect_unblock CALLF(FN(0x06062010), void, (u16 *, s32, s32, s32, s32))
+#define b7_attr_rect_block  CALLF(FN(0x06062088), void, (u16 *, s32, s32, s32, s32))
+#define b7_sort3            CALLF(FN(0x06062100), void, (s32, s16 *, s16 *, s16 *, s32))   /* sc_sort3 */
+#define b7_unit_to_slot     CALLF(FN(0x060621D4), s32, (s32, s32))     /* (unit, slot unit) */
+#define b7_unit_remap       CALLF(FN(0x060623D8), s32, (s32))          /* the unit a placement stands for (-1 itself) */
 
 /* data */
 #define B7_FALL_SCRIPT      0x06064834                    /* a falling member's object script */

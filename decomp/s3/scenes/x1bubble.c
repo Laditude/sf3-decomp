@@ -8,12 +8,12 @@
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06060490 ((s32 (*)())0x06060490)
-#define f_06060528 ((s32 (*)())0x06060528)
-#define f_060605A0 ((s32 (*)())0x060605A0)
-#define f_060621B4 ((s32 (*)())0x060621B4)
-#define f_06062334 ((s32 (*)())0x06062334)
-#define f_06062558 ((s32 (*)())0x06062558)
+#define f_06060490 ((s32 (*)())FN(0x06060490))
+#define f_06060528 ((s32 (*)())FN(0x06060528))
+#define f_060605A0 ((s32 (*)())FN(0x060605A0))
+#define f_060621B4 ((s32 (*)())FN(0x060621B4))
+#define f_06062334 ((s32 (*)())FN(0x06062334))
+#define f_06062558 ((s32 (*)())FN(0x06062558))
 void f_0605E06C(void);
 void f_0605E218(void);
 void f_0605E3C4(void);
@@ -528,7 +528,7 @@ ORIG(0x0605EBCC) void f_0605EBCC(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F6F4 ((s32 (*)())0x0605F6F4)
+#define f_0605F6F4 ((s32 (*)())FN(0x0605F6F4))
 void f_0605E5A4(void);
 
 ORIG(0x0605E5A4) void f_0605E5A4(void)
@@ -542,7 +542,7 @@ ORIG(0x0605E5A4) void f_0605E5A4(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f69c);
+  s1st_task_remove(FN(0x0605F69C));
   f_0605F6F4(4);
   x022_actor_set_pos(7,0x2f00000,0x2800000);
   x022_actor_turn_to(7,0x4000);
@@ -575,7 +575,7 @@ ORIG(0x0605E6AC) void f_0605E6AC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f69c);
+  s1st_task_remove(FN(0x0605F69C));
   f_0605F6F4(1);
   x022_actor_set_pos(7,0x2f00000,0x4400000);
   x022_actor_turn_to(7,0x4000);
@@ -608,7 +608,7 @@ ORIG(0x0605E7B4) void f_0605E7B4(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f69c);
+  s1st_task_remove(FN(0x0605F69C));
   f_0605F6F4(5);
   x022_actor_set_pos(7,0x1b00000,0x400000);
   x022_actor_turn_to(7,0x4000);
@@ -641,7 +641,7 @@ ORIG(0x0605E8BC) void f_0605E8BC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f69c);
+  s1st_task_remove(FN(0x0605F69C));
   f_0605F6F4(1);
   x022_actor_set_pos(7,0x1100000,0x4400000);
   x022_actor_turn_to(7,-0x4000);
@@ -663,7 +663,7 @@ ORIG(0x0605E8BC) void f_0605E8BC(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
-#define f_0605F4D4 ((s32 (*)())0x0605F4D4)
+#define f_0605F4D4 ((s32 (*)())FN(0x0605F4D4))
 void f_0605F32C(undefined1 param_1);
 
 ORIG(0x0605F32C) void f_0605F32C(undefined1 param_1)

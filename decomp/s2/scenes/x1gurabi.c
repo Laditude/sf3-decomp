@@ -8,7 +8,7 @@
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_0605E420 ((s32 (*)())0x0605E420)
-#define f_06062A48 ((s32 (*)())0x06062A48)
+#define f_06062A48 ((s32 (*)())FN(0x06062A48))
 undefined4 f_0605E06C(void);
 void f_0605E108(void);
 void f_0605E22C(void);

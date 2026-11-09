@@ -5,9 +5,9 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E1A4 ((s32 (*)())0x0605E1A4)
-#define f_060601C8 ((s32 (*)())0x060601C8)
-#define f_06061A3C ((s32 (*)())0x06061A3C)
+#define f_0605E1A4 ((s32 (*)())FN(0x0605E1A4))
+#define f_060601C8 ((s32 (*)())FN(0x060601C8))
+#define f_06061A3C ((s32 (*)())FN(0x06061A3C))
 undefined4 f_0605E0FC(void);
 undefined4 f_0605E114(void);
 int f_0605E238(void);
@@ -102,7 +102,7 @@ ORIG(0x0605FBFC) undefined4 f_0605FBFC(void)
   }
   (*(volatile u32 *)0x06065790) = 7;
   f_060601C8((int)(char)*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12));
-  s1st_task_add(0x605fcc4,0x100);
+  s1st_task_add(FN(0x0605FCC4),0x100);
   f_0605E1A4();
   x002_cutscene_end();
   return 0;

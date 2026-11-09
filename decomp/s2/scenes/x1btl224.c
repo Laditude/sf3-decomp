@@ -6,17 +6,17 @@
 #include "ghidra.h"
 #define x006_45E20 ((s32 (*)())0x06043E50)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605E290 ((s32 (*)())0x0605E290)
-#define f_0605E310 ((s32 (*)())0x0605E310)
-#define f_0605E450 ((s32 (*)())0x0605E450)
-#define f_0605EB18 ((s32 (*)())0x0605EB18)
-#define f_0605EC98 ((s32 (*)())0x0605EC98)
-#define f_0606000C ((s32 (*)())0x0606000C)
-#define f_060600A4 ((s32 (*)())0x060600A4)
-#define f_0606011C ((s32 (*)())0x0606011C)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605E290 ((s32 (*)())FN(0x0605E290))
+#define f_0605E310 ((s32 (*)())FN(0x0605E310))
+#define f_0605E450 ((s32 (*)())FN(0x0605E450))
+#define f_0605EB18 ((s32 (*)())FN(0x0605EB18))
+#define f_0605EC98 ((s32 (*)())FN(0x0605EC98))
+#define f_0606000C ((s32 (*)())FN(0x0606000C))
+#define f_060600A4 ((s32 (*)())FN(0x060600A4))
+#define f_0606011C ((s32 (*)())FN(0x0606011C))
 #define f_06060660 ((s32 (*)())0x06060660)
-#define f_06060D18 ((s32 (*)())0x06060D18)
+#define f_06060D18 ((s32 (*)())FN(0x06060D18))
 undefined4 f_0605E534(void);
 undefined4 f_0605E598(int param_1,int param_2,int param_3,int param_4);
 undefined4 f_0605E894(void);
@@ -64,10 +64,10 @@ ORIG(0x0605E598) undefined4 f_0605E598(int param_1,int param_2,int param_3,int p
   
   iVar1 = f_0605EED0();
   if (iVar1 == 0) {
-    pcVar4 = (code *)0x605ef4c;
+    pcVar4 = (code *)FN(0x0605EF4C);
   }
   else {
-    pcVar4 = (code *)0x605f054;
+    pcVar4 = (code *)FN(0x0605F054);
   }
   (*pcVar4)();
   iVar1 = f_0605E1EC(param_1);
@@ -599,7 +599,7 @@ ORIG(0x0605EBE8) int f_0605EBE8(undefined4 param_1,undefined4 param_2,int param_
 #include "ghidra.h"
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
-#define f_0605EC20 ((s32 (*)())0x0605EC20)
+#define f_0605EC20 ((s32 (*)())FN(0x0605EC20))
 #undef f_0605EB18
 #undef f_0605EC98
 void f_0605EB18(void);

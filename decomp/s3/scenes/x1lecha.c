@@ -9,14 +9,14 @@
 #define x002_scenario ((s32 (*)())0x0602A3E4)
 #define x008_texts_free ((s32 (*)())0x06054590)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E078 ((s32 (*)())0x0605E078)
-#define f_0605E150 ((s32 (*)())0x0605E150)
-#define f_0605F238 ((s32 (*)())0x0605F238)
-#define f_06062954 ((s32 (*)())0x06062954)
-#define f_060638E0 ((s32 (*)())0x060638E0)
-#define f_06063978 ((s32 (*)())0x06063978)
-#define f_060639F0 ((s32 (*)())0x060639F0)
-#define f_0606461C ((s32 (*)())0x0606461C)
+#define f_0605E078 ((s32 (*)())FN(0x0605E078))
+#define f_0605E150 ((s32 (*)())FN(0x0605E150))
+#define f_0605F238 ((s32 (*)())FN(0x0605F238))
+#define f_06062954 ((s32 (*)())FN(0x06062954))
+#define f_060638E0 ((s32 (*)())FN(0x060638E0))
+#define f_06063978 ((s32 (*)())FN(0x06063978))
+#define f_060639F0 ((s32 (*)())FN(0x060639F0))
+#define f_0606461C ((s32 (*)())FN(0x0606461C))
 void f_0605E0A4(int param_1,int param_2);
 undefined4 f_0605E578(int param_1);
 int f_0605F4C4(int param_1,int param_2);
@@ -1832,7 +1832,7 @@ ORIG(0x06064180) void f_06064180(int param_1,int param_2)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F034 ((s32 (*)())0x0605F034)
+#define f_0605F034 ((s32 (*)())FN(0x0605F034))
 int f_06060290(void);
 
 ORIG(0x06060290) int f_06060290(void)
@@ -1910,13 +1910,13 @@ ORIG(0x06062954) void f_06062954(int param_1,int param_2)
 #include "ghidra.h"
 #define x008_item_count ((s32 (*)())0x060545D8)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_06063ED8 ((s32 (*)())0x06063ED8)
-#define f_06063F04 ((s32 (*)())0x06063F04)
-#define f_06063F40 ((s32 (*)())0x06063F40)
-#define f_06063FC0 ((s32 (*)())0x06063FC0)
-#define f_060640D8 ((s32 (*)())0x060640D8)
-#define f_06064108 ((s32 (*)())0x06064108)
-#define f_06064138 ((s32 (*)())0x06064138)
+#define f_06063ED8 ((s32 (*)())FN(0x06063ED8))
+#define f_06063F04 ((s32 (*)())FN(0x06063F04))
+#define f_06063F40 ((s32 (*)())FN(0x06063F40))
+#define f_06063FC0 ((s32 (*)())FN(0x06063FC0))
+#define f_060640D8 ((s32 (*)())FN(0x060640D8))
+#define f_06064108 ((s32 (*)())FN(0x06064108))
+#define f_06064138 ((s32 (*)())FN(0x06064138))
 int f_060641CC(int param_1);
 
 ORIG(0x060641CC) int f_060641CC(int param_1)

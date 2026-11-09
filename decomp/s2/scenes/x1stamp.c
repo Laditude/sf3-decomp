@@ -6,14 +6,14 @@
 #include "ghidra.h"
 #define s1st_E590 ((s32 (*)())0x0600E590)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_0605E078 ((s32 (*)())0x0605E078)
-#define f_0605EBE0 ((s32 (*)())0x0605EBE0)
-#define f_0605F3E0 ((s32 (*)())0x0605F3E0)
-#define f_06060854 ((s32 (*)())0x06060854)
-#define f_060608EC ((s32 (*)())0x060608EC)
-#define f_06060964 ((s32 (*)())0x06060964)
-#define f_06060A1C ((s32 (*)())0x06060A1C)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_0605E078 ((s32 (*)())FN(0x0605E078))
+#define f_0605EBE0 ((s32 (*)())FN(0x0605EBE0))
+#define f_0605F3E0 ((s32 (*)())FN(0x0605F3E0))
+#define f_06060854 ((s32 (*)())FN(0x06060854))
+#define f_060608EC ((s32 (*)())FN(0x060608EC))
+#define f_06060964 ((s32 (*)())FN(0x06060964))
+#define f_06060A1C ((s32 (*)())FN(0x06060A1C))
 void f_0605E084(void);
 void f_0605E0F4(void);
 void f_0605E204(void);
@@ -179,7 +179,7 @@ ORIG(0x0605E748) void f_0605E748(void)
      (*(int *)(iVar1 + 0x14) + 0xfb2fffffU < 0x5fffff)) {
     *(*(u32 *volatile *)0x0602A06C) = 0x10;
     (*(volatile u32 *)0x060620FC) = 0;
-    s1st_task_remove(0x605e748);
+    s1st_task_remove(FN(0x0605E748));
   }
   return;
 }
@@ -294,7 +294,7 @@ ORIG(0x0605EAD4) undefined4 f_0605EAD4(void)
   s1st_debug_print(0x605eacc,0,9);
   iVar1 = x022_actor_get(0x43);
   s1st_debug_print_hex(*(int *)(iVar1 + 0x18),0,10);
-  s1st_task_add(0x605e748,0x100);
+  s1st_task_add(FN(0x0605E748),0x100);
   x002_cutscene_end();
   (*(volatile u16 *)0x060FFDA0) = 0x2024;
   f_0605E06C(0);

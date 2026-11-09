@@ -9,9 +9,9 @@
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0605F0E8 ((s32 (*)())0x0605F0E8)
-#define f_0605F81C ((s32 (*)())0x0605F81C)
-#define f_06061544 ((s32 (*)())0x06061544)
+#define f_0605F0E8 ((s32 (*)())FN(0x0605F0E8))
+#define f_0605F81C ((s32 (*)())FN(0x0605F81C))
+#define f_06061544 ((s32 (*)())FN(0x06061544))
 void f_0605E1F4(void);
 undefined4 f_0605E2DC(void);
 int f_0605E3F0(void);
@@ -49,25 +49,25 @@ ORIG(0x0605E2DC) undefined4 f_0605E2DC(void)
   sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   if (sVar1 == 1) {
     (*(volatile u32 *)0x06062EF4) = 0xfed40000;
-    s1st_task_add(0x605f678,0x100);
+    s1st_task_add(FN(0x0605F678),0x100);
     f_0605E3F0();
   }
   else if (sVar1 == 0x12) {
     (*(volatile u32 *)0x06062EF4) = 0x1b80000;
-    s1st_task_add(0x605f678,0x100);
+    s1st_task_add(FN(0x0605F678),0x100);
     f_0605EB88();
   }
   else if (sVar1 == 0x13) {
     s1st_DEC0(1);
     s1st_E590(0x52);
     (*(volatile u32 *)0x06062EF4) = 0x1400000;
-    s1st_task_add(0x605f678,0x100);
+    s1st_task_add(FN(0x0605F678),0x100);
     f_0605F0E8();
   }
   else {
     s1st_sound_cmd(0x293);
     (*(volatile u32 *)0x06062EF4) = 0xfed40000;
-    s1st_task_add(0x605f678,0x100);
+    s1st_task_add(FN(0x0605F678),0x100);
   }
   return 0;
 }
@@ -484,7 +484,7 @@ ORIG(0x0605EB88) void f_0605EB88(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x008_unit_obj ((s32 (*)())0x0605450C)
-#define f_0605F74C ((s32 (*)())0x0605F74C)
+#define f_0605F74C ((s32 (*)())FN(0x0605F74C))
 int f_0605E278(void);
 int f_0605E2C8(void);
 
@@ -512,7 +512,7 @@ ORIG(0x0605E2C8) int f_0605E2C8(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_cos ((s32 (*)())0x060057E0)
-#define f_0606110C ((s32 (*)())0x0606110C)
+#define f_0606110C ((s32 (*)())FN(0x0606110C))
 #undef f_0605F0E8
 void f_0605F0E8(void);
 void f_0605F678(void);

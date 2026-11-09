@@ -10,16 +10,16 @@
 #define s1st_task_off ((s32 (*)())0x060150CC)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
-#define f_0605EDFC ((s32 (*)())0x0605EDFC)
-#define f_0605FF58 ((s32 (*)())0x0605FF58)
-#define f_060609B8 ((s32 (*)())0x060609B8)
-#define f_06061018 ((s32 (*)())0x06061018)
-#define f_060610BC ((s32 (*)())0x060610BC)
-#define f_0606113C ((s32 (*)())0x0606113C)
-#define f_060611D0 ((s32 (*)())0x060611D0)
-#define f_0606122C ((s32 (*)())0x0606122C)
-#define f_0606127C ((s32 (*)())0x0606127C)
-#define f_06061518 ((s32 (*)())0x06061518)
+#define f_0605EDFC ((s32 (*)())FN(0x0605EDFC))
+#define f_0605FF58 ((s32 (*)())FN(0x0605FF58))
+#define f_060609B8 ((s32 (*)())FN(0x060609B8))
+#define f_06061018 ((s32 (*)())FN(0x06061018))
+#define f_060610BC ((s32 (*)())FN(0x060610BC))
+#define f_0606113C ((s32 (*)())FN(0x0606113C))
+#define f_060611D0 ((s32 (*)())FN(0x060611D0))
+#define f_0606122C ((s32 (*)())FN(0x0606122C))
+#define f_0606127C ((s32 (*)())FN(0x0606127C))
+#define f_06061518 ((s32 (*)())FN(0x06061518))
 undefined4 f_0605E1EC(void);
 undefined4 f_0605E224(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E2B0(int param_1);
@@ -623,7 +623,7 @@ ORIG(0x0606084C) char f_0606084C(short param_1,short param_2,short param_3,short
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_06061358 ((s32 (*)())0x06061358)
+#define f_06061358 ((s32 (*)())FN(0x06061358))
 undefined4 f_0605E404(void);
 undefined4 f_0605E4A0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 void f_0605EB0C(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -758,10 +758,10 @@ ORIG(0x0605EB0C) void f_0605EB0C(undefined4 param_1,undefined4 param_2,int param
 #include "ghidra.h"
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
-#define f_0605ED84 ((s32 (*)())0x0605ED84)
-#define f_06061478 ((s32 (*)())0x06061478)
-#define f_06061554 ((s32 (*)())0x06061554)
-#define f_060618D4 ((s32 (*)())0x060618D4)
+#define f_0605ED84 ((s32 (*)())FN(0x0605ED84))
+#define f_06061478 ((s32 (*)())FN(0x06061478))
+#define f_06061554 ((s32 (*)())FN(0x06061554))
+#define f_060618D4 ((s32 (*)())FN(0x060618D4))
 #undef f_0605EDFC
 void f_0605EDFC(int param_1);
 undefined4 f_0606061C(void);

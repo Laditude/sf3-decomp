@@ -5,7 +5,7 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_06060E4C ((s32 (*)())0x06060E4C)
+#define f_06060E4C ((s32 (*)())FN(0x06060E4C))
 void f_0605E08C(void);
 
 ORIG(0x0605E08C) void f_0605E08C(void)

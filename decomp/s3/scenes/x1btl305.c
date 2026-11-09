@@ -24,7 +24,7 @@
 #define x022_balloon        CALLF(0x06070474, void, (s32, s32))     /* X022 95: an icon over an actor */
 #define x022_sync_grid      CALLF(0x06070480, void, (s32))          /* X022 96: an actor's cell back to its unit */
 #define x012_set_ai_mode    CALLF(0x060701BC, void, (s32, s32))     /* X012 37 */
-#define b305_cell_copy      CALLF(0x0605F8D8, void, (s32, s32, s32, s32, s32, s32))   /* lib_scn02: a map block
+#define b305_cell_copy      CALLF(FN(0x0605F8D8), void, (s32, s32, s32, s32, s32, s32))   /* lib_scn02: a map block
                                                                     copied (sx, sy, dx, dy, w, h) */
 #define b305_place_test     CALLF(0x060612B0, s32, (s32, s32, s32)) /* lib_scn02: (kind, x, y) */
 

@@ -25,9 +25,9 @@
 #define x006_stream_busy ((s32 (*)())0x06043DA8)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define FUN_06020dda ((s32 (*)())0x06020DDA)
-#define f_0605F280 ((s32 (*)())0x0605F280)
-#define f_060601F0 ((s32 (*)())0x060601F0)
-#define f_06060270 ((s32 (*)())0x06060270)
+#define f_0605F280 ((s32 (*)())FN(0x0605F280))
+#define f_060601F0 ((s32 (*)())FN(0x060601F0))
+#define f_06060270 ((s32 (*)())FN(0x06060270))
 undefined4 f_0605E0E4(void);
 void f_0605E130(void);
 void f_0605EC54(int param_1,ushort param_2,short param_3);
@@ -51,7 +51,7 @@ ORIG(0x0605E0E4) undefined4 f_0605E0E4(void)
     f_0605E130();
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 9;
   }
-  s1st_task_add(0x605ee68,0x100);
+  s1st_task_add(FN(0x0605EE68),0x100);
   return 0;
 }
 
@@ -524,13 +524,13 @@ ORIG(0x0605EE68) void f_0605EE68(void)
   if (iVar1 == 0) {
     if ((*(volatile s8 *)0x06060F78) == '\x01') {
       x005_debug_camera_end();
-      s1st_task_remove(0x605ef0c);
+      s1st_task_remove(FN(0x0605EF0C));
       (*(volatile s8 *)0x06060F78) = '\0';
     }
   }
   else if ((*(volatile s8 *)0x06060F78) == '\0') {
     x005_debug_camera_begin();
-    s1st_task_add(0x605ef0c,0x100);
+    s1st_task_add(FN(0x0605EF0C),0x100);
     (*(volatile s8 *)0x06060F78) = '\x01';
   }
   return;

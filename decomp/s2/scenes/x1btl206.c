@@ -6,8 +6,8 @@
 #include "ghidra.h"
 #define x007_unit_obj_free ((s32 (*)())0x060545D8)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_06060790 ((s32 (*)())0x06060790)
-#define f_06062554 ((s32 (*)())0x06062554)
+#define f_06060790 ((s32 (*)())FN(0x06060790))
+#define f_06062554 ((s32 (*)())FN(0x06062554))
 undefined4 f_0605E24C(void);
 undefined4 f_0605E7FC(int param_1);
 undefined4 f_0605E848(void);
@@ -272,13 +272,13 @@ ORIG(0x06061ADC) bool f_06061ADC(short param_1)
 #define s1st_cos ((s32 (*)())0x060057E0)
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define FUN_060703e4 ((s32 (*)())0x060703E4)
-#define f_0605EA90 ((s32 (*)())0x0605EA90)
-#define f_0605F1B0 ((s32 (*)())0x0605F1B0)
-#define f_0606179C ((s32 (*)())0x0606179C)
-#define f_06061834 ((s32 (*)())0x06061834)
-#define f_060618AC ((s32 (*)())0x060618AC)
-#define f_06061DA0 ((s32 (*)())0x06061DA0)
-#define f_06062470 ((s32 (*)())0x06062470)
+#define f_0605EA90 ((s32 (*)())FN(0x0605EA90))
+#define f_0605F1B0 ((s32 (*)())FN(0x0605F1B0))
+#define f_0606179C ((s32 (*)())FN(0x0606179C))
+#define f_06061834 ((s32 (*)())FN(0x06061834))
+#define f_060618AC ((s32 (*)())FN(0x060618AC))
+#define f_06061DA0 ((s32 (*)())FN(0x06061DA0))
+#define f_06062470 ((s32 (*)())FN(0x06062470))
 #undef f_06060790
 undefined4 f_0605E29C(void);
 undefined4 f_0605E870(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -1162,13 +1162,13 @@ ORIG(0x06060594) bool f_06060594(int param_1,int param_2,int param_3,int param_4
   word *pwVar1;
   int iVar3;
 
-  s1st_task_add(0x605f5e4,0x100);
+  s1st_task_add(FN(0x0605F5E4),0x100);
   s1st_sound_cmd(0x25c);
   pwVar1 = (*(s16 *volatile *)0x0603CA80);
   *(dword *)(pwVar1 + 8) = 0x1e;
   *(dword *)(pwVar1 + 2) = 0;
   x012_cost_fill(0x1e);
-  s1st_task_remove(0x605f5e4);
+  s1st_task_remove(FN(0x0605F5E4));
   iVar3 = f_0606179C(0xe1);
   *(undefined2 *)(iVar3 + 6) = 0;
   iVar3 = f_0606179C(0xe1);
@@ -1191,7 +1191,7 @@ ORIG(0x06060594) bool f_06060594(int param_1,int param_2,int param_3,int param_4
   (*(volatile u32 *)0x06065980) = param_3;
   (*(volatile u32 *)0x060659F4) = param_4;
   (*(volatile u32 *)0x060659F0) = param_5;
-  s1st_task_add(0x605f084,0x100);
+  s1st_task_add(FN(0x0605F084),0x100);
   f_0605F1B0();
   ((s32 (*)())f_0605F724)((s8)param_6);
   x002_flag_set(param_7);
@@ -1206,7 +1206,7 @@ ORIG(0x06060594) bool f_06060594(int param_1,int param_2,int param_3,int param_4
   x005_camera_shake(0,0x2d);
   x012_cost_fill(0x1e);
   (*(volatile u8 *)0x06065984) = 0xff;
-  s1st_task_remove(0x605f084);
+  s1st_task_remove(FN(0x0605F084));
   x012_cost_fill(0x5a);
   ((s32 (*)())f_0605F724)(9);
   x002_cutscene_end();

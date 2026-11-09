@@ -48,7 +48,7 @@ ORIG(0x0605E194) undefined4 f_0605E194(void)
     s1st_file_load_wait(iVar2,0x2e0000);
     iVar2 = 0;
     x003_text_graphics_load();
-    s1st_task_add(0x605e144,0x100);
+    s1st_task_add(FN(0x0605E144),0x100);
     (*(volatile u32 *)0x0605FEA8) = 10;
     do {
       bVar1 = ((*(volatile u16 *)0x060214AC) & 0x800) == 0;

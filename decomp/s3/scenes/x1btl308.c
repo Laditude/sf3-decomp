@@ -20,8 +20,8 @@
 #define x012_occ_build      CALLF(0x06070294, void, (s32, s32))     /* X012 55 */
 #define x012_occ_get        CALLF(0x060702A0, s32, (s32, s32))      /* X012 56: the unit on a cell, 0xFF none */
 #define x012_tile_is_free   CALLF(0x0607036C, s32, (s32, s32))      /* X012 73 */
-#define b308_061930         CALLF(0x06061930, void, (s32))          /* shared, not yet in C */
-#define b308_sort           CALLF(0x0606113C, void, (s32, s16 *, s32, s16 *, s32))   /* shared: units sorted by a key */
+#define b308_061930         CALLF(FN(0x06061930), void, (s32))          /* shared, not yet in C */
+#define b308_sort           CALLF(FN(0x0606113C), void, (s32, s16 *, s32, s16 *, s32))   /* shared: units sorted by a key */
 
 #define MSG                 MEM32(0x06023B04)
 #define FADE_MASK           MEM32(0x06023AF0)

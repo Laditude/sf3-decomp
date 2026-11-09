@@ -5,7 +5,7 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_print_hex ((s32 (*)())0x0600D2B4)
-#define f_06060BA0 ((s32 (*)())0x06060BA0)
+#define f_06060BA0 ((s32 (*)())FN(0x06060BA0))
 undefined4 f_0605E1FC(void);
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests"))) undefined4 f_06060490(short param_1);
 undefined4 f_06060684(void);

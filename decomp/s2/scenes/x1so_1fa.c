@@ -6,11 +6,11 @@
 #include "ghidra.h"
 #define x008_unit_obj ((s32 (*)())0x0605450C)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605F154 ((s32 (*)())0x0605F154)
-#define f_0605F4FC ((s32 (*)())0x0605F4FC)
-#define f_0605F528 ((s32 (*)())0x0605F528)
-#define f_06060290 ((s32 (*)())0x06060290)
-#define f_06060308 ((s32 (*)())0x06060308)
+#define f_0605F154 ((s32 (*)())FN(0x0605F154))
+#define f_0605F4FC ((s32 (*)())FN(0x0605F4FC))
+#define f_0605F528 ((s32 (*)())FN(0x0605F528))
+#define f_06060290 ((s32 (*)())FN(0x06060290))
+#define f_06060308 ((s32 (*)())FN(0x06060308))
 undefined4 f_0605E264(void);
 undefined4 f_0605E364(int param_1);
 undefined4 f_0605E448(int param_1);
@@ -277,10 +277,10 @@ ORIG(0x0605E9CC) void f_0605E9CC(void)
     x022_actor_set_pos(0x3d,0x10000000,0x10000000);
     iVar1 = x002_flag_test(0x8d6);
     if (iVar1 == 0) {
-      pcVar2 = (code *)0x605eb04;
+      pcVar2 = (code *)FN(0x0605EB04);
     }
     else {
-      pcVar2 = (code *)0x605ea3c;
+      pcVar2 = (code *)FN(0x0605EA3C);
     }
     (*pcVar2)();
     x002_flag_set(0x8d8);

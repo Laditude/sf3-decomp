@@ -8,8 +8,8 @@
 #define s1st_print_str ((s32 (*)())0x0600D298)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605F914 ((s32 (*)())0x0605F914)
-#define f_0605F98C ((s32 (*)())0x0605F98C)
+#define f_0605F914 ((s32 (*)())FN(0x0605F914))
+#define f_0605F98C ((s32 (*)())FN(0x0605F98C))
 void f_0605E06C(undefined4 param_1,int param_2,int param_3);
 void f_0605E148(void);
 void f_0605E1E8(void);

@@ -7,7 +7,7 @@
 #define s1st_memcpy ((s32 (*)())0x06020F08)
 #define s1st_memset ((s32 (*)())0x06020EB4)
 #define s1st_sound_pump ((s32 (*)())0x0601293C)
-#define f_060604E4 ((s32 (*)())0x060604E4)
+#define f_060604E4 ((s32 (*)())FN(0x060604E4))
 undefined4 f_0605E150(void);
 void f_0605E478(void);
 void f_06061074(void);
@@ -55,7 +55,7 @@ ORIG(0x0605E150) undefined4 f_0605E150(void)
     ((word *)((u8 *)pipe_frame + 0x0))[0xb] = 0x14;
     s1st_memset((int)(((word *)((u8 *)pipe_frame + 0x0)) + 0xc),0,6, 0xff);
     ((word *)((u8 *)pipe_frame + 0x0))[0xc] = 0xffff;
-    pcVar2 = (code *)0x6062be8;
+    pcVar2 = (code *)FN(0x06062BE8);
   }
   (*pcVar2)(pwVar4);
   iVar1 = x002_flag_test(0x816);
@@ -79,7 +79,7 @@ ORIG(0x0605E150) undefined4 f_0605E150(void)
     ((word *)((u8 *)pipe_frame + 0x20))[0xb] = 0x11;
     s1st_memset((int)(((word *)((u8 *)pipe_frame + 0x20)) + 0xc),0,6, 0xff);
     ((word *)((u8 *)pipe_frame + 0x20))[0xc] = 0xffff;
-    pcVar2 = (code *)0x6062be8;
+    pcVar2 = (code *)FN(0x06062BE8);
   }
   (*pcVar2)(pwVar4);
   iVar1 = x002_flag_test(0x817);
@@ -90,7 +90,7 @@ ORIG(0x0605E150) undefined4 f_0605E150(void)
   else {
     puVar3 = ((undefined1 *)((u8 *)pipe_frame + 0x40));
     s1st_memcpy((int)puVar3,0x605e108,0x24);
-    pcVar2 = (code *)0x6062be8;
+    pcVar2 = (code *)FN(0x06062BE8);
   }
   (*pcVar2)(puVar3);
   iVar1 = x002_flag_test(0x818);
@@ -101,7 +101,7 @@ ORIG(0x0605E150) undefined4 f_0605E150(void)
   else {
     puVar3 = ((undefined1 *)((u8 *)pipe_frame + 0x64));
     s1st_memcpy((int)puVar3,0x605e12c,0x24);
-    pcVar2 = (code *)0x6062be8;
+    pcVar2 = (code *)FN(0x06062BE8);
   }
   (*pcVar2)(puVar3);
   iVar1 = x002_flag_test(0x819);
@@ -125,7 +125,7 @@ ORIG(0x0605E150) undefined4 f_0605E150(void)
     ((word *)((u8 *)pipe_frame + 0x88))[0xb] = 0x1b;
     s1st_memset((int)(((word *)((u8 *)pipe_frame + 0x88)) + 0xc),0,6, 0xff);
     ((word *)((u8 *)pipe_frame + 0x88))[0xc] = 0xffff;
-    pcVar2 = (code *)0x6062be8;
+    pcVar2 = (code *)FN(0x06062BE8);
   }
   (*pcVar2)(pwVar4);
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 5) {
@@ -133,12 +133,12 @@ ORIG(0x0605E150) undefined4 f_0605E150(void)
     if (iVar1 == 0) {
       s1st_sound_cmd(0xf);
       s1st_sound_pump();
-      pcVar2 = (code *)0x605ff3c;
+      pcVar2 = (code *)FN(0x0605FF3C);
     }
     else {
       s1st_sound_cmd(0x31);
       s1st_sound_pump();
-      pcVar2 = (code *)0x605ea9c;
+      pcVar2 = (code *)FN(0x0605EA9C);
     }
     (*pcVar2)();
     s1st_sound_cmd(0xf0);
@@ -429,7 +429,7 @@ ORIG(0x06061750) void f_06061750(void)
 #define s1st_CC60 ((s32 (*)())0x0600CC60)
 #define s1st_cos ((s32 (*)())0x060057E0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0606121C ((s32 (*)())0x0606121C)
+#define f_0606121C ((s32 (*)())FN(0x0606121C))
 #undef f_060604E4
 void f_0605EA9C(void);
 void f_0605FF3C(void);
@@ -1047,8 +1047,8 @@ ORIG(0x0605EA9C) void f_0605EA9C(void)
   x022_wait(0x5a);
   x022_actor_run_script_tgt(0x40,0x10014,0x60642d4);
   x022_actor_run_script_tgt(0x41,0x10014,0x60642d4);
-  s1st_task_add(0x60616ec,0x100);
-  s1st_task_add(0x6061750,0x100);
+  s1st_task_add(FN(0x060616EC),0x100);
+  s1st_task_add(FN(0x06061750),0x100);
   (*(volatile u8 *)0x06064880) = 1;
   x022_actor_boing(0x14,1);
   x022_actor_boing(0x3d,1);
@@ -1083,8 +1083,8 @@ ORIG(0x0605EA9C) void f_0605EA9C(void)
   *(dword *)(pwVar1 + 2) = 0xfe000000;
   x022_wait(0x1e);
   (*(volatile u8 *)0x06064880) = 0;
-  s1st_task_remove(0x6061750);
-  s1st_task_remove(0x60616ec);
+  s1st_task_remove(FN(0x06061750));
+  s1st_task_remove(FN(0x060616EC));
   x022_actor_run_script(0x14,0x60642c0);
   x022_actor_run_script(0x15,0x60642c0);
   x022_actor_run_script(0x3d,0x60642c0);
@@ -1263,7 +1263,7 @@ ORIG(0x0605FF3C) void f_0605FF3C(void)
   *(dword *)(pwVar1 + 2) = 0xfce00000;
   x022_camera_move(0x4cc0000,-1,0x72a0000,1);
   x022_actor_run_script_tgt(0x40,0x10014,0x60642d4);
-  s1st_task_add(0x6061750,0x100);
+  s1st_task_add(FN(0x06061750),0x100);
   (*(volatile u8 *)0x06064880) = 2;
   x022_wait(300);
   x022_camera_set_speed(0x60000,0x30000);
@@ -1275,7 +1275,7 @@ ORIG(0x0605FF3C) void f_0605FF3C(void)
   x022_camera_wait();
   x022_wait(0x1e);
   (*(volatile u8 *)0x06064880) = 0;
-  s1st_task_remove(0x6061750);
+  s1st_task_remove(FN(0x06061750));
   (*(volatile u32 *)0x06064878) = 0x270f0000;
   x022_actor_set_pos(0x40,0x10000000,0x10000000);
   x022_actor_boing(0x14,1);

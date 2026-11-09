@@ -12,8 +12,8 @@
 #define s1st_C9F4 ((s32 (*)())0x0600C9F4)
 #define s1st_tex_free ((s32 (*)())0x060139F8)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605FC20 ((s32 (*)())0x0605FC20)
-#define f_060613D8 ((s32 (*)())0x060613D8)
+#define f_0605FC20 ((s32 (*)())FN(0x0605FC20))
+#define f_060613D8 ((s32 (*)())FN(0x060613D8))
 undefined4 f_0605E108(void);
 int f_0605E15C(void);
 void f_0605E1B8(void);
@@ -71,8 +71,8 @@ ORIG(0x0605E1B8) void f_0605E1B8(void)
   (*(volatile u16 *)0x0606372E) = 0xbdef;
   (*(volatile u32 *)0x0606467C) = s1st_vdp1_slot_find_free();
   (*(volatile u32 *)0x06063734) = s1st_vdp1_slot_alloc((*(volatile u32 *)0x0606467C),8,8,2,0x6063728,-1);
-  s1st_task_add(0x605e24c,0x100);
-  s1st_task_add(0x605e93c,0);
+  s1st_task_add(FN(0x0605E24C),0x100);
+  s1st_task_add(FN(0x0605E93C),0);
   return;
 }
 
@@ -203,8 +203,8 @@ ORIG(0x0605EF74) void f_0605EF74(int param_1)
     iVar2 = iVar2 + 1;
     puVar1 = puVar1 + 4;
   } while (iVar2 < 0x40);
-  s1st_task_remove(0x605efe0);
-  s1st_task_remove(0x605ea9c);
+  s1st_task_remove(FN(0x0605EFE0));
+  s1st_task_remove(FN(0x0605EA9C));
   s1st_tex_free((*(volatile u32 *)0x06064240));
   s1st_tex_free((*(volatile u32 *)0x06064668));
   return;
@@ -331,7 +331,7 @@ ORIG(0x0605F3DC) void f_0605F3DC(void)
   x022_actor_run_script(0x49,0x6062ca8);
   x022_actor_run_script(0x4a,0x6062eb0);
   x022_actor_run_script(0x4c,0x60630a0);
-  s1st_task_add(0x605e968,0x100);
+  s1st_task_add(FN(0x0605E968),0x100);
   pwVar2 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0xbbc0;
   *pwVar2 = 0xf6aa;
@@ -425,7 +425,7 @@ ORIG(0x0605F3DC) void f_0605F3DC(void)
        (iVar3 = x022_actor_get(0x4c), *(int *)(iVar3 + 0x54) == 1)) break;
     s1st_wait_frames(1);
   }
-  s1st_task_remove(0x605e968);
+  s1st_task_remove(FN(0x0605E968));
   x022_wait(0x3c);
   x022_actor_run_script(0x3e,0x6061964);
   x022_actor_run_script(0x3f,0x6061964);
@@ -579,14 +579,14 @@ ORIG(0x0605F84C) void f_0605F84C(void)
     x022_actor_set_pos(0x4a,*(int *)(iVar2 + 0xc),*(int *)(iVar2 + 0x14));
   }
   x022_actor_set_pos(0x4b,0x10000000,0x10000000);
-  s1st_task_add(0x605e968,0x100);
+  s1st_task_add(FN(0x0605E968),0x100);
   x022_actor_run_script(0x49,0x6063290);
   x022_wait(10);
   x022_actor_run_script(0x4c,0x6063290);
   x022_wait(0x14);
   x022_actor_run_script(0x4a,0x6063290);
   x022_wait(0x78);
-  s1st_task_remove(0x605e968);
+  s1st_task_remove(FN(0x0605E968));
   x022_wait(0x28);
   return;
 }
@@ -700,8 +700,8 @@ ORIG(0x060602BC) void f_060602BC(void)
 #include "ghidra.h"
 #define s1st_clear_words ((s32 (*)())0x0601706C)
 #define f_0605ED34 ((s32 (*)())0x0605ED34)
-#define f_0606123C ((s32 (*)())0x0606123C)
-#define f_06061470 ((s32 (*)())0x06061470)
+#define f_0606123C ((s32 (*)())FN(0x0606123C))
+#define f_06061470 ((s32 (*)())FN(0x06061470))
 #undef f_0605FC20
 void f_0605E24C(void);
 void f_0605E990(void);
@@ -877,8 +877,8 @@ switchD_0605e6c6_default:
     (*(volatile u32 *)0x06064670) = 0;
     (*(volatile u8 *)0x06063730) = 0;
     (*(volatile u16 *)0x06064654) = 0;
-    s1st_task_remove(0x605e24c);
-    s1st_task_remove(0x605e93c);
+    s1st_task_remove(FN(0x0605E24C));
+    s1st_task_remove(FN(0x0605E93C));
     s1st_tex_free((*(volatile u32 *)0x0606467C));
     goto switchD_0605e578_default;
   }
@@ -971,8 +971,8 @@ ORIG(0x0605E990) void f_0605E990(void)
   (*(volatile u32 *)0x06064650) = s1st_vdp1_slot_alloc((*(volatile u32 *)0x06064668),8,8,2,0x6064660,-1);
   (*(volatile u8 *)0x06064674) = 0;
   (*(volatile u32 *)0x06064678) = 0;
-  s1st_task_add(0x605efe0,0);
-  s1st_task_add(0x605ea9c,0x100);
+  s1st_task_add(FN(0x0605EFE0),0);
+  s1st_task_add(FN(0x0605EA9C),0x100);
   return;
 }
 

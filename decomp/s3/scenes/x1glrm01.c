@@ -8,9 +8,9 @@
 #define s1st_0CE84 ((s32 (*)())0x0600CE84)
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_0605F27C ((s32 (*)())0x0605F27C)
-#define f_060608C0 ((s32 (*)())0x060608C0)
-#define f_06060AE4 ((s32 (*)())0x06060AE4)
+#define f_0605F27C ((s32 (*)())FN(0x0605F27C))
+#define f_060608C0 ((s32 (*)())FN(0x060608C0))
+#define f_06060AE4 ((s32 (*)())FN(0x06060AE4))
 undefined4 f_0605E084(void);
 undefined4 f_0605E0F8(void);
 undefined4 f_0605E128(void);
@@ -80,7 +80,7 @@ ORIG(0x0605E2DC) void f_0605E2DC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(2);
   x022_actor_set_pos(7,0x1600000,0x6d00000);
   x022_actor_turn_to(7,0);
@@ -109,7 +109,7 @@ ORIG(0x0605E3E0) void f_0605E3E0(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(1);
   x022_actor_set_pos(7,0x5100000,0x6800000);
   x022_actor_turn_to(7,-0x4000);
@@ -137,7 +137,7 @@ ORIG(0x0605E4DC) void f_0605E4DC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(6);
   x022_actor_set_pos(7,0x3600000,0x4f00000);
   x022_actor_turn_to(7,0);
@@ -166,7 +166,7 @@ ORIG(0x0605E5E0) void f_0605E5E0(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(4);
   x022_actor_set_pos(7,0x6f00000,0x4a00000);
   x022_actor_turn_to(7,-0x4000);
@@ -194,7 +194,7 @@ ORIG(0x0605E6DC) void f_0605E6DC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(8);
   x022_actor_set_pos(7,0xe00000,0x2900000);
   x022_actor_turn_to(7,0);
@@ -222,7 +222,7 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(0xb);
   x022_actor_set_pos(7,0x3200000,0x900000);
   x022_actor_turn_to(7,0);
@@ -250,7 +250,7 @@ ORIG(0x0605E8CC) void f_0605E8CC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(4);
   x022_actor_set_pos(7,0x7200000,0x5a00000);
   x022_actor_turn_to(7,-0x8000);
@@ -278,7 +278,7 @@ ORIG(0x0605E9CC) void f_0605E9CC(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(0xd);
   x022_actor_set_pos(7,0x4900000,0x2a00000);
   x022_actor_turn_to(7,0x4000);
@@ -307,7 +307,7 @@ ORIG(0x0605EAD4) void f_0605EAD4(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(0xb);
   x022_actor_set_pos(7,0x2600000,0x1100000);
   x022_actor_turn_to(7,0);
@@ -335,7 +335,7 @@ ORIG(0x0605EBD0) void f_0605EBD0(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(8);
   x022_actor_set_pos(7,0xe00000,0x3700000);
   x022_actor_turn_to(7,-0x8000);
@@ -363,7 +363,7 @@ ORIG(0x0605ECD0) void f_0605ECD0(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(0x11);
   x022_actor_set_pos(7,0x2600000,0x6d00000);
   x022_actor_turn_to(7,0);
@@ -392,7 +392,7 @@ ORIG(0x0605EDD4) void f_0605EDD4(void)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605f224);
+  s1st_task_remove(FN(0x0605F224));
   f_0605F27C(0x10);
   x022_actor_set_pos(7,0xf00000,0xa00000);
   x022_actor_turn_to(7,0x4000);

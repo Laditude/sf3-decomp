@@ -12,18 +12,18 @@
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070474 ((s32 (*)())0x06070474)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605F9F4 ((s32 (*)())0x0605F9F4)
-#define f_0605FD98 ((s32 (*)())0x0605FD98)
-#define f_06060B54 ((s32 (*)())0x06060B54)
-#define f_06061504 ((s32 (*)())0x06061504)
-#define f_06061688 ((s32 (*)())0x06061688)
-#define f_0606172C ((s32 (*)())0x0606172C)
-#define f_060617AC ((s32 (*)())0x060617AC)
-#define f_06061840 ((s32 (*)())0x06061840)
-#define f_0606189C ((s32 (*)())0x0606189C)
-#define f_060618EC ((s32 (*)())0x060618EC)
-#define f_06061F50 ((s32 (*)())0x06061F50)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605F9F4 ((s32 (*)())FN(0x0605F9F4))
+#define f_0605FD98 ((s32 (*)())FN(0x0605FD98))
+#define f_06060B54 ((s32 (*)())FN(0x06060B54))
+#define f_06061504 ((s32 (*)())FN(0x06061504))
+#define f_06061688 ((s32 (*)())FN(0x06061688))
+#define f_0606172C ((s32 (*)())FN(0x0606172C))
+#define f_060617AC ((s32 (*)())FN(0x060617AC))
+#define f_06061840 ((s32 (*)())FN(0x06061840))
+#define f_0606189C ((s32 (*)())FN(0x0606189C))
+#define f_060618EC ((s32 (*)())FN(0x060618EC))
+#define f_06061F50 ((s32 (*)())FN(0x06061F50))
 undefined4 f_0605E1F8(void);
 undefined4 f_0605E230(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E2D0(int param_1);
@@ -1003,8 +1003,8 @@ ORIG(0x0605E4D0) undefined4 f_0605E4D0(undefined4 param_1,undefined4 param_2,int
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605F97C ((s32 (*)())0x0605F97C)
-#define f_060619C8 ((s32 (*)())0x060619C8)
+#define f_0605F97C ((s32 (*)())FN(0x0605F97C))
+#define f_060619C8 ((s32 (*)())FN(0x060619C8))
 #undef f_0605F9F4
 undefined4 f_0605E438(void);
 void f_0605F610(void);

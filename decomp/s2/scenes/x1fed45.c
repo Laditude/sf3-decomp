@@ -5,10 +5,10 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605E318 ((s32 (*)())0x0605E318)
-#define f_06061FD4 ((s32 (*)())0x06061FD4)
-#define f_0606206C ((s32 (*)())0x0606206C)
-#define f_0606219C ((s32 (*)())0x0606219C)
+#define f_0605E318 ((s32 (*)())FN(0x0605E318))
+#define f_06061FD4 ((s32 (*)())FN(0x06061FD4))
+#define f_0606206C ((s32 (*)())FN(0x0606206C))
+#define f_0606219C ((s32 (*)())FN(0x0606219C))
 undefined4 f_0605E5C4(void);
 void f_0605E610(void);
 void f_0605FDE8(void);

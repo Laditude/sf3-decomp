@@ -20,7 +20,7 @@
 #define S313_HEIGHTS_OPEN       ((u8 *)0x0606206C)
 #define S313_HEIGHTS_SHUT       ((u8 *)0x06062054)
 #define S313_TASK_PRIO          0x100
-#define S313_DUST_TASK          0x0605F060                             /* s313_dust_task's slot */
+#define S313_DUST_TASK          FN(0x0605F060)                             /* s313_dust_task's slot */
 
 /* the walls' flags cleared */
 ORIG(0x0605E21C) s32 s313_reset(void)

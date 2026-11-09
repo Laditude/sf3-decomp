@@ -7,9 +7,9 @@
 #define s1st_cos ((s32 (*)())0x060057E0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
-#define f_0606018C ((s32 (*)())0x0606018C)
-#define f_060608B4 ((s32 (*)())0x060608B4)
-#define f_060622F4 ((s32 (*)())0x060622F4)
+#define f_0606018C ((s32 (*)())FN(0x0606018C))
+#define f_060608B4 ((s32 (*)())FN(0x060608B4))
+#define f_060622F4 ((s32 (*)())FN(0x060622F4))
 undefined4 f_0605E06C(void);
 void f_0605E0B8(void);
 void f_0605EB6C(void);
@@ -26,19 +26,19 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   
   sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   if (sVar1 == 0) {
-    pcVar2 = (code *)0x60609ec;
+    pcVar2 = (code *)FN(0x060609EC);
   }
   else if (sVar1 == 1) {
-    pcVar2 = (code *)0x605e0b8;
+    pcVar2 = (code *)FN(0x0605E0B8);
   }
   else if (sVar1 == 0xe) {
-    pcVar2 = (code *)0x605efec;
+    pcVar2 = (code *)FN(0x0605EFEC);
   }
   else {
     if (sVar1 != 0xf) {
       return 0;
     }
-    pcVar2 = (code *)0x605eec4;
+    pcVar2 = (code *)FN(0x0605EEC4);
   }
   (*pcVar2)();
   return 0;
@@ -210,7 +210,7 @@ ORIG(0x0605E0B8) void f_0605E0B8(void)
   x022_actor_run_script(0x28,0x6062a5c);
   x022_actor_run_script(7,0x6062a5c);
   x022_say(0x1f,0x80);
-  s1st_task_add(0x605ec20,0x100);
+  s1st_task_add(FN(0x0605EC20),0x100);
   f_0605ED64();
   x022_wait(0x1e);
   s1st_sound_cmd(0x22d);
@@ -220,7 +220,7 @@ ORIG(0x0605E0B8) void f_0605E0B8(void)
   s1st_sound_cmd(0x22d);
   x022_actor_run_script(0x41,0x60626dc);
   x022_actor_wait_script(0x41);
-  s1st_task_add(0x605ef84,0x100);
+  s1st_task_add(FN(0x0605EF84),0x100);
   x022_wait(0x1e);
   x022_actor_boing(0x40,2);
   x022_actor_wait_script(0x40);
@@ -233,7 +233,7 @@ ORIG(0x0605E0B8) void f_0605E0B8(void)
   x022_actor_boing(0x40,1);
   x022_actor_wait_script(0x40);
   x022_say(0x40,0x80);
-  s1st_task_remove(0x605ef84);
+  s1st_task_remove(FN(0x0605EF84));
   s1st_sound_cmd(0x22f);
   x022_actor_set_speed(0x40,0x100000,0x100000);
   x022_actor_run_script(0x40,0x6062790);
@@ -545,11 +545,11 @@ ORIG(0x0605EFEC) void f_0605EFEC(void)
 #define s1st_DEC0 ((s32 (*)())0x0600DEC0)
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
-#define f_0605F400 ((s32 (*)())0x0605F400)
-#define f_0605FDF8 ((s32 (*)())0x0605FDF8)
-#define f_0605FE78 ((s32 (*)())0x0605FE78)
-#define f_060604BC ((s32 (*)())0x060604BC)
-#define f_06060F2C ((s32 (*)())0x06060F2C)
+#define f_0605F400 ((s32 (*)())FN(0x0605F400))
+#define f_0605FDF8 ((s32 (*)())FN(0x0605FDF8))
+#define f_0605FE78 ((s32 (*)())FN(0x0605FE78))
+#define f_060604BC ((s32 (*)())FN(0x060604BC))
+#define f_06060F2C ((s32 (*)())FN(0x06060F2C))
 undefined4 f_0605F100(void);
 
 ORIG(0x0605F100) undefined4 f_0605F100(void)

@@ -10,7 +10,7 @@
 #define s1st_E5EC ((s32 (*)())0x0600E5EC)
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define f_0605E134 ((s32 (*)())0x0605E134)
-#define f_060608B8 ((s32 (*)())0x060608B8)
+#define f_060608B8 ((s32 (*)())FN(0x060608B8))
 undefined4 f_0605E06C(void);
 void f_0605EEA8(void);
 

@@ -11,9 +11,9 @@
 #define x007_unit_obj_slot ((s32 (*)())0x0605453C)
 #define FUN_06070408 ((s32 (*)())0x06070408)
 #define FUN_06070450 ((s32 (*)())0x06070450)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605E7D0 ((s32 (*)())0x0605E7D0)
-#define f_0605E8D0 ((s32 (*)())0x0605E8D0)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605E7D0 ((s32 (*)())FN(0x0605E7D0))
+#define f_0605E8D0 ((s32 (*)())FN(0x0605E8D0))
 undefined4 f_0605E208(void);
 undefined4 f_0605E730(void);
 undefined4 f_0605E748(void);
@@ -97,7 +97,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       iVar9 = 0x59;
       s1st_DEC0(0x100000);
       f_0605E83C();
-      s1st_task_add(0x605e8a0,0);
+      s1st_task_add(FN(0x0605E8A0),0);
       (*(volatile u32 *)0x06063F40) = FUN_06070408(0x5b5c);
       *(undefined1 *)((*(volatile u32 *)0x06063F40) + 0x5c) = 6;
       *(dword *)((*(volatile u32 *)0x06063F40) + 0x1c) = 0x13333;
@@ -175,7 +175,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       f_0605E8D0();
       *(*(s8 *volatile *)0x06064858) = *(*(s8 *volatile *)0x06064858) | 4;
       s1st_DEC0(0x10);
-      s1st_task_remove(0x605e8a0);
+      s1st_task_remove(FN(0x0605E8A0));
       *(undefined1 *)((*(volatile u32 *)0x06063F40) + 0x5c) = 0;
       x012_cost_fill(0x10,iVar2,iVar7,a3);
       iVar2 = (*(volatile u32 *)0x06023AF4);

@@ -8,12 +8,12 @@
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define x022_face_load ((s32 (*)())0x060704B0)
 #define x022_portrait_open_face ((s32 (*)())0x060704BC)
-#define f_0605F540 ((s32 (*)())0x0605F540)
-#define f_0605F5D8 ((s32 (*)())0x0605F5D8)
-#define f_0605F650 ((s32 (*)())0x0605F650)
-#define f_0605F708 ((s32 (*)())0x0605F708)
-#define f_0605FDE8 ((s32 (*)())0x0605FDE8)
-#define f_0606000C ((s32 (*)())0x0606000C)
+#define f_0605F540 ((s32 (*)())FN(0x0605F540))
+#define f_0605F5D8 ((s32 (*)())FN(0x0605F5D8))
+#define f_0605F650 ((s32 (*)())FN(0x0605F650))
+#define f_0605F708 ((s32 (*)())FN(0x0605F708))
+#define f_0605FDE8 ((s32 (*)())FN(0x0605FDE8))
+#define f_0606000C ((s32 (*)())FN(0x0606000C))
 void f_0605E06C(void);
 void f_0605E120(void);
 undefined4 f_0605E1C8(void);

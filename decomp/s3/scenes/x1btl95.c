@@ -97,17 +97,17 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   x002_cutscene_begin();
   sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   if (sVar1 == 1) {
-    pcVar3 = (code *)0x605e950;
+    pcVar3 = (code *)FN(0x0605E950);
   }
   else if (sVar1 == 4) {
     iVar2 = x002_flag_test(0xc60);
     if (iVar2 != 0) goto LAB_0605e0ae;
     x002_flag_set(0xc60);
-    pcVar3 = (code *)0x605e230;
+    pcVar3 = (code *)FN(0x0605E230);
   }
   else {
     if (sVar1 != 5) goto LAB_0605e0ae;
-    pcVar3 = (code *)0x605e6c0;
+    pcVar3 = (code *)FN(0x0605E6C0);
   }
   (*pcVar3)();
 LAB_0605e0ae:
