@@ -39,7 +39,7 @@ ORIG(0x0605E27C) undefined4 f_0605E27C(int param_1,int param_2,int param_3,int p
     *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xb000;
     x012_cost_fill(0x1e,param_2,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 2;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x2);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     (*(volatile u32 *)0x06023B04) = 0x985;
     param_2 = 0x80;
@@ -51,7 +51,7 @@ ORIG(0x0605E27C) undefined4 f_0605E27C(int param_1,int param_2,int param_3,int p
     x012_ai_return_home(0x81,a1,param_3,param_4,param_1);
     x012_cost_fill(0x14,a1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 2;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x2);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = param_2;
     x012_e19(0x81,0x80,param_3,param_4);
@@ -64,7 +64,7 @@ ORIG(0x0605E27C) undefined4 f_0605E27C(int param_1,int param_2,int param_3,int p
     x012_e19(0x81,0x80,param_3,param_4);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 1;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x1);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = param_2;
     x012_e19(0x81,0x80,param_3,param_4);
@@ -73,19 +73,19 @@ ORIG(0x0605E27C) undefined4 f_0605E27C(int param_1,int param_2,int param_3,int p
     x012_e19(0x80,0x80,param_3,param_4);
     x012_cost_fill(0x14,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 1;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x1);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = param_2;
     x012_e19(0x81,0x80,param_3,param_4);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 2;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x2);
     x012_cost_fill(0xf,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 3;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x3);
     x012_cost_fill(0x14,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 1;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x1);
     x012_cost_fill(0x1e,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 8;
     x012_e36(0x81,8);
@@ -98,7 +98,7 @@ ORIG(0x0605E27C) undefined4 f_0605E27C(int param_1,int param_2,int param_3,int p
     x012_e19(0,0x80,param_3,param_4);
     x012_cost_fill(0x14,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = 2;
-    x012_unit_has_held_triggers(0x81);
+    x012_unit_has_held_triggers(0x81, 0x2);
     x012_cost_fill(10,iVar1,param_3,param_4,param_1,in_stack_ffffffd8);
     iVar1 = param_2;
     x012_e19(0x81,0x80,param_3,param_4);
@@ -383,5 +383,54 @@ ORIG(0x0605E724) undefined4 f_0605E724(undefined4 param_1,undefined4 param_2,int
   x012_e19(0x3c,0x80);
   x002_cutscene_end();
   return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605E844
+void f_0605E844(int param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x0605E844) void f_0605E844(int param_1,int param_2,int param_3,int param_4)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+
+
+  
+  iVar3 = 6;
+  do {
+    iVar1 = x012_unit_path_to(param_1,param_2,param_3,param_4);
+    *(undefined1 *)(iVar1 + 0x5c) = 0;
+    iVar1 = 0;
+    do {
+      x012_cost_fill(1);
+      iVar1 = iVar1 + 1;
+    } while (iVar1 < 2);
+    iVar1 = x012_unit_path_to(param_1);
+    iVar2 = 0;
+    *(undefined1 *)(iVar1 + 0x5c) = 1;
+    if (0 < iVar3) {
+      do {
+        x012_cost_fill(1);
+        iVar2 = iVar2 + 1;
+      } while (iVar2 < iVar3);
+    }
+    iVar3 = iVar3 + -1;
+    iVar1 = 0;
+  } while (1 < iVar3);
+  do {
+    iVar3 = x012_unit_path_to(param_1);
+    *(undefined1 *)(iVar3 + 0x5c) = 0;
+    x012_cost_fill(1);
+    iVar3 = x012_unit_path_to(param_1);
+    *(undefined1 *)(iVar3 + 0x5c) = 1;
+    x012_cost_fill(1);
+    iVar1 = iVar1 + 1;
+  } while (iVar1 < 0xc);
+  iVar3 = x012_unit_path_to(param_1);
+  *(undefined1 *)(iVar3 + 0x5c) = 0;
+  x012_cost_fill(1);
+  return;
 }
 

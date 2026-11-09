@@ -9,7 +9,7 @@ undefined4 f_0605E080(void);
 ORIG(0x0605E080) undefined4 f_0605E080(void)
 {
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 1) {
-    x012_battle_tables_mask();
+    x012_battle_tables_mask(0x605FF5C);
   }
   return 0;
 }

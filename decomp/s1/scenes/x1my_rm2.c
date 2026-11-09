@@ -483,3 +483,46 @@ ORIG(0x06062F40) void f_06062F40(int param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E110(void);
+
+ORIG(0x0605E110) void f_0605E110(void)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  x022_actor_turn_toward(0x4b,0);
+  x022_wait(10);
+  iVar1 = x002_flag_test(0x51b);
+  if (iVar1 == 0) {
+    iVar1 = x002_flag_test(0x51c);
+    if (iVar1 == 0) {
+      (*(volatile u32 *)0x06023B04) = 0x975;
+      x022_say(0x4b,0x80);
+      x022_actor_set_anim(0x4b,3);
+      x022_actor_wait_anim(0x4b);
+      x022_wait(10);
+      iVar1 = x022_give_item_force(0x57,0);
+      if (iVar1 != -1) {
+        (*(volatile u32 *)0x06023B04) = 0x977;
+        x022_say(0x4b,0x80);
+        x002_flag_set(0x51b);
+      }
+      x002_flag_set(0x51c);
+      goto LAB_0605e1aa;
+    }
+    (*(volatile u32 *)0x06023B04) = 0x975;
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = 0x978;
+  }
+  x022_say(0x4b,0x80);
+LAB_0605e1aa:
+  x022_wait(10);
+  x022_actor_turn_to(0x4b,0x4000);
+  x022_wait(10);
+  x002_cutscene_end();
+  return;
+}
+

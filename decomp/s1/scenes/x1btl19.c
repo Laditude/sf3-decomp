@@ -21,17 +21,17 @@ ORIG(0x0605E184) void f_0605E184(undefined4 param_1,int param_2,int param_3,int 
   int in_pr;
   
   x002_cutscene_begin();
-  x012_cost_fill(2,param_2,param_3,param_4,in_pr,unaff_r10);
+  x012_cost_fill(2,param_2,param_3,param_4);
   (*(volatile u32 *)0x06023B04) = 0x98e;
   x012_e19(-1,0x80,param_3,param_4);
   iVar2 = 2;
   x012_e36(0,2);
-  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar1 = *(int *)(iVar1 + 0x14);
   if (iVar1 < 0) {
     iVar1 = iVar1 + 0xffff;
   }
-  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar2 = *(int *)(iVar2 + 0xc);
   if (iVar2 < 0) {
     iVar2 = iVar2 + 0xffff;

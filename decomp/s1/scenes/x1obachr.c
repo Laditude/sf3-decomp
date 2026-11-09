@@ -87,3 +87,72 @@ ORIG(0x0605F1B8) void f_0605F1B8(int param_1,int param_2)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605F298 ((s32 (*)())0x0605F298)
+#define f_0605F328 ((s32 (*)())0x0605F328)
+#undef f_06060148
+void f_06060148(int param_1,int param_2,int param_3);
+
+ORIG(0x06060148) void f_06060148(int param_1,int param_2,int param_3)
+{
+  int iVar1;
+  int iVar2;
+  code *pcVar3;
+  
+  (*(volatile u32 *)0x06060F48) = param_3 + 1;
+  (*(volatile u32 *)0x06060F4C) = param_3 + 7;
+  (*(volatile u32 *)0x06060F54) = param_3 + 9;
+  (*(volatile u32 *)0x06060F50) = param_3 + 0xd;
+  (*(volatile u32 *)0x06060F60) = param_3 + 0x11;
+  (*(volatile u32 *)0x06060F5C) = param_3 + 0x18;
+  (*(volatile u32 *)0x06060F58) = (*(volatile u32 *)0x06060F44);
+  (*(volatile u32 *)0x06060F44) = param_1;
+  x022_portrait_open(param_1,0x2c,0x34,0x80);
+  f_0605F298();
+  iVar1 = x002_flag_test(0x128);
+  if (iVar1 != 0) {
+    iVar1 = x002_get_unit_record(0xc);
+    *(undefined2 *)(iVar1 + 0x82) = 0;
+    iVar1 = x002_get_unit_record(0xe);
+    *(undefined2 *)(iVar1 + 0x82) = 0;
+  }
+  x003_msg_window(param_2,0x5a,0x14,0x81);
+  s1st_load_wait();
+  do {
+    iVar1 = (*(code *)0x28c000)();
+    x003_windows_close_all();
+    switch(iVar1) {
+    case 0:
+      pcVar3 = (code *)0x605f454;
+      break;
+    case 1:
+      pcVar3 = (code *)0x605f9d0;
+      break;
+    case 2:
+      pcVar3 = (code *)0x605fce4;
+      break;
+    case 3:
+      iVar2 = f_0605F328();
+      x003_windows_close_all();
+      if (iVar2 != -1) goto switchD_060601f0_default;
+      goto LAB_06060258;
+    case -1:
+      x003_windows_close_all();
+      x003_msg_window((*(volatile u32 *)0x06060F48) + 5,0x5a,0x14,0x81);
+LAB_06060258:
+      s1st_load_wait();
+      x022_portrait_close((*(volatile u32 *)0x06060F44));
+      return;
+    default:
+      goto switchD_060601f0_default;
+    }
+    (*pcVar3)();
+switchD_060601f0_default:
+    x003_msg_window((*(volatile u32 *)0x06060F48) + 4,0x5a,0x14,0x81);
+    if (iVar1 == 3) {
+      s1st_load_wait();
+    }
+  } while( true );
+}
+

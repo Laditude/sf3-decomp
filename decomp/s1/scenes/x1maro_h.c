@@ -899,3 +899,114 @@ ORIG(0x0605F610) int f_0605F610(int param_1,int param_2)
   } while( true );
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E554(void);
+void f_0605E600(void);
+void f_0605EC18(void);
+
+ORIG(0x0605E554) void f_0605E554(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,060701F8=0,060700E4=0 --nargs 060701F8=2,060700E4=2 */
+  /* cutscene begin/end and the two actor calls stubbed: the sequence waits on the scene; flag reads and the text-id store are compared */
+  int iVar1;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x399);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x97a;
+  }
+  else {
+    iVar1 = x002_flag_test(0x39a);
+    if (iVar1 == 0) {
+      (*(volatile u32 *)0x06023B04) = 0x98b;
+    }
+    else {
+      iVar1 = x002_flag_test(0x39a);
+      if ((iVar1 == 1) && (iVar1 = x002_flag_test(0x39b), iVar1 == 0)) {
+        (*(volatile u32 *)0x06023B04) = 0x99d;
+      }
+      else {
+        iVar1 = x002_flag_test(0x39b);
+        if (iVar1 == 1) {
+          (*(volatile u32 *)0x06023B04) = 0x9af;
+        }
+      }
+    }
+  }
+  x022_actor_turn_toward(8,0);
+  x022_say(8,0x80);
+  x002_cutscene_end();
+  return;
+}
+
+ORIG(0x0605E600) void f_0605E600(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,060701F8=0,060700E4=0 --nargs 060701F8=2,060700E4=2 */
+  /* cutscene begin/end and the two actor calls stubbed: the sequence waits on the scene; flag reads and the text-id store are compared */
+  int iVar1;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x399);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x97b;
+  }
+  else {
+    iVar1 = x002_flag_test(0x39a);
+    if (iVar1 == 0) {
+      (*(volatile u32 *)0x06023B04) = 0x98c;
+    }
+    else {
+      iVar1 = x002_flag_test(0x39a);
+      if ((iVar1 == 1) && (iVar1 = x002_flag_test(0x39b), iVar1 == 0)) {
+        (*(volatile u32 *)0x06023B04) = 0x99e;
+      }
+      else {
+        iVar1 = x002_flag_test(0x39b);
+        if (iVar1 == 1) {
+          (*(volatile u32 *)0x06023B04) = 0x9b0;
+        }
+      }
+    }
+  }
+  x022_actor_turn_toward(9,0);
+  x022_say(9,0x80);
+  x002_cutscene_end();
+  return;
+}
+
+ORIG(0x0605EC18) void f_0605EC18(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,060701F8=0,060700E4=0 --nargs 060701F8=2,060700E4=2 */
+  /* cutscene begin/end and the two actor calls stubbed: the sequence waits on the scene; flag reads and the text-id store are compared */
+  int iVar1;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x399);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x984;
+  }
+  else {
+    iVar1 = x002_flag_test(0x39a);
+    if (iVar1 == 0) {
+      (*(volatile u32 *)0x06023B04) = 0x995;
+    }
+    else {
+      iVar1 = x002_flag_test(0x39a);
+      if ((iVar1 == 1) && (iVar1 = x002_flag_test(0x39b), iVar1 == 0)) {
+        (*(volatile u32 *)0x06023B04) = 0x9a7;
+      }
+      else {
+        iVar1 = x002_flag_test(0x39b);
+        if (iVar1 == 1) {
+          (*(volatile u32 *)0x06023B04) = 0x9b9;
+        }
+      }
+    }
+  }
+  x022_actor_turn_toward(0x12,0);
+  x022_say(0x12,0x80);
+  x002_cutscene_end();
+  return;
+}
+

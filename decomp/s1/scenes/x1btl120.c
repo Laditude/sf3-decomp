@@ -73,10 +73,10 @@ ORIG(0x0605E59C) undefined4 f_0605E59C(int param_1,undefined4 param_2,int param_
     if (*(short *)(iVar1 + 0x10) != *(short *)(iVar1 + 0x82)) {
       x002_cutscene_begin();
       x012_unit_set_trigger_mask(0x80,param_1);
-      x012_cost_fill(10,param_1,param_3,param_4,in_pr,unaff_r10);
+      x012_cost_fill(10,param_1,param_3,param_4);
       (*(volatile u32 *)0x06023B04) = 0x986;
       x012_e19(0x80,0x80,param_3,param_4);
-      x012_cost_fill(10,a1,param_3,param_4,in_pr,unaff_r10);
+      x012_cost_fill(10,a1,param_3,param_4);
       x002_flag_set(0x518);
       x002_cutscene_end();
     }

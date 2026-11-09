@@ -30,7 +30,7 @@ ORIG(0x0605E298) undefined4 f_0605E298(void)
   int iVar1;
   int iVar2;
   
-  iVar1 = x012_find_boss();
+  iVar1 = x012_find_boss(0x0);
   iVar2 = f_06060018();
   if (iVar2 != 0) {
     iVar1 = x002_get_unit_record(iVar1);

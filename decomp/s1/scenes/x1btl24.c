@@ -75,7 +75,7 @@ ORIG(0x0605E0B4) void f_0605E0B4(void)
   iVar2 = 0x6000;
   x012_unit_slot_param(0x12, 0x6000);
   x012_cost_fill(0xf,iVar2,dVar3,dVar5,in_stack_ffffffdc,in_pr);
-  x012_unit_slot_param(0x12);
+  x012_unit_slot_param(0x12,0x4000);
   x012_cost_fill(0x1e,iVar6,dVar3,dVar5,in_stack_ffffffdc,in_pr);
   dVar5 = 0x60701e0;
   x012_unit_has_held_triggers(0x12, 0x2);
