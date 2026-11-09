@@ -1,0 +1,118 @@
+"""F2b pilot (9 Nov 2026): a fully-C scene file linked normally - no ORIG slots, no original code bytes. Its
+functions are laid out one after another from the start of the file's code region; the header (0x0605E000 up to
+the first function), the data after the code, and the data islands between functions (strings and small tables the
+C names through symbols at fixed addresses) keep the original's bytes at their addresses, so nothing that refers to
+them changes. The header's code entries (jump trampolines: mov.l @(4,pc),r0; jmp @r0; nop; nop; .long ADDR) and
+any other word outside the code that names a function's start get the function's new address. Work/runs/
+f2b_pilot_plan.md has the plan; the file's C must name nothing inside the file by number (only through symbols).
+
+    python -I tools/decomp/relink.py FILE [--disc D] [--out PATH]
+
+Reads the packed build's generated source and report (<build>/src/<FILE>.c, <build>/<FILE>.txt: the function list
+and slots) and the original; writes PATH (default <build>/relink/<FILE>) and a map PATH.map (old -> new address).
+"""
+import os, re, sys, struct, argparse, tempfile, shutil
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, 'emu'))
+import hybrid, scenes
+BASE = 0x0605E000
+TRAMPOLINE = bytes.fromhex('d001402b00090009')       # mov.l @(4,pc),r0; jmp @r0; nop; nop
+
+
+def raw_refs(text, end):
+    """the addresses inside the file [BASE, end) the C names as numbers (comments, #line and the ORIG/LIB/LIBSYM/ENTRY
+    markers left out): each would stay where it was while the code moves"""
+    body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    body = re.sub(r'//[^\n]*', '', body)
+    body = re.sub(r'^#line.*$', '', body, flags=re.M)
+    body = re.sub(r'\b(ORIG|LIB|LIBSYM|ENTRY|MIDDLE|KEEP|KEEPR0|ORIG_KEPT)\s*\([^)]*\)', '', body)
+    return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
+
+
+def relink(file, disc='S3', out=None):
+    if disc != 'S3': scenes.set_disc(disc)
+    build = scenes.OUT
+    src = os.path.join(build, 'src', file[:-4] + '.c')
+    rep = open(os.path.join(build, file + '.txt'), encoding='utf-8').read()
+    if '-> kept original' in rep: sys.exit(f'{file}: functions kept original: not entirely C')
+    text = open(src, encoding='utf-8').read()
+    if re.search(r'^\s*ENTRY\(', text, re.M): sys.exit(f'{file}: functions not in C (ENTRY)')
+    orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
+    raw = raw_refs(text, BASE + len(orig))
+    if raw: sys.exit(f'{file}: the C names {len(raw)} places inside the file by number ({raw[0]:08X} ...): symbols first')
+    slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
+    lo, hi = slots[0][0], max(a + n for a, n in slots)
+    islands, cur = [], lo                               # data between the functions' slots: stays where it is
+    for a, n in slots:
+        if a > cur: islands.append((cur, a))
+        cur = max(cur, a + n)
+    # the symbols the C needs (the file's variables at their addresses), as scenes.build gives hybrid.py
+    sc, lib = scenes.Scenes(), scenes.Library()
+    present, syms, problems, kept = scenes.resolve(sc, lib, file)
+    if problems: sys.exit(f'{file}: {problems}')
+    work = tempfile.mkdtemp(prefix='relink_')
+    try:
+        obj = os.path.join(work, 'c.o')
+        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', scenes.SRC,
+                    '-c', src, '-o', obj])
+        secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', hybrid.run([hybrid.tool('objdump'), '-h', obj]), re.M)
+        funcs = [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
+        # placement: in the original's order, each 4-aligned, around the islands
+        place, at = {}, lo
+        for n, sz in sorted(funcs, key=lambda x: int(x[0].split('.')[2], 16)):
+            at = (at + 3) & ~3
+            for s, e in islands:
+                if at < e and s < at + sz: at = (e + 3) & ~3
+            place[n] = at
+            at += sz
+        if at > hi: sys.exit(f'{file}: the code needs {at - lo} bytes, the region has {hi - lo}')
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: v for k, v in syms.items()}}.items()]
+        lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in place.items()]
+        lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
+        ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
+        elf = os.path.join(work, 'c.elf')
+        hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, obj])
+        data = bytearray(orig)
+        for a in range(lo, hi, 2):                      # the code region: nop, but the islands keep their bytes
+            if not any(s <= a < e for s, e in islands): data[a - BASE:a - BASE + 2] = b'\x00\x09'
+        for n, a in place.items():
+            b = os.path.join(work, n.strip('.') + '.bin')
+            hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '-j', n, elf, b])
+            code = open(b, 'rb').read()
+            data[a - BASE:a - BASE + len(code)] = code
+        moved = {int(n.split('.')[2], 16): a for n, a in place.items()}
+        # words outside the code that name a function's start: the header's trampolines and any pointer in data
+        fixed = []
+        outside = [(BASE, lo)] + islands + [(hi, BASE + len(orig))]
+        for s, e in outside:
+            for a in range((s + 3) & ~3, e - 3, 4):
+                v = struct.unpack_from('>I', orig, a - BASE)[0]
+                if v in moved and moved[v] != v:
+                    struct.pack_into('>I', data, a - BASE, moved[v]); fixed.append((a, v, moved[v]))
+        out = out or os.path.join(build, 'relink', file)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        open(out, 'wb').write(data)
+        with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
+            m.write(f'{file}: {len(place)} functions linked from {lo:08X}, {at - lo} of {hi - lo} bytes; islands '
+                    + ', '.join(f'{s:08X}-{e:08X}' for s, e in islands) + '\n')
+            for o, a in sorted(moved.items()): m.write(f'{o:08X} -> {a:08X}\n')
+            for a, v, w in fixed: m.write(f'pointer at {a:08X}: {v:08X} -> {w:08X}\n')
+        print(f'{file}: {len(place)} functions linked in {at - lo} of {hi - lo} bytes from {lo:08X} '
+              f'({len(islands)} data islands kept); {len(fixed)} pointers outside the code updated -> {out}')
+        return out
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('file'); ap.add_argument('--disc', default='S3'); ap.add_argument('--out')
+    a = ap.parse_args()
+    f = a.file.upper() if a.file.upper().endswith('.BIN') else a.file.upper() + '.BIN'
+    relink(f, a.disc.upper(), a.out)
+
+
+if __name__ == '__main__':
+    main()
