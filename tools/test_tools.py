@@ -368,6 +368,32 @@ def _():
         assert not bad, f'{os.path.basename(p)}: control characters {bad}'
 
 
+@case('decomp_image: a relinked file counts only with a newer passing log that installed it whole (9 Nov)')
+def _():
+    import decomp_image, tempfile, time
+    old = decomp_image.SCENES
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            decomp_image.SCENES = d
+            os.makedirs(os.path.join(d, 'relink', 'lockstep'))
+            f, log = os.path.join(d, 'relink', 'X1A.BIN'), os.path.join(d, 'relink', 'lockstep', 'X1A.BIN.txt')
+            open(f, 'wb').write(b'\0' * 4)
+            ok = 'sc1_load.state: logic identical\n1 states, 0 with different logic\n'
+            open(log, 'w').write(ok); now = time.time()
+            os.utime(f, (now - 10, now - 10))
+            assert decomp_image.relink_passed('X1A.BIN') == f
+            os.utime(f, (now + 10, now + 10))                       # the file changed after its test
+            assert decomp_image.relink_passed('X1A.BIN') is None
+            os.utime(f, (now - 10, now - 10))
+            open(log, 'w').write('sc1_load.state: logic identical; saved inside, so left original: 0605E144\n'
+                                 '1 states, 0 with different logic\n')
+            assert decomp_image.relink_passed('X1A.BIN') is None    # part of the file left original
+            open(log, 'w').write('sc1_load.state: logic DIFFERS\n1 states, 1 with different logic (sc1_load.state)\n')
+            assert decomp_image.relink_passed('X1A.BIN') is None
+        finally:
+            decomp_image.SCENES = old
+
+
 @case('scenes.py --pack: X1BTL319 packs with its 768-byte 0x0605EEAC kept original, its slot the original\'s bytes')
 def _():
     import scenes, tempfile, lockstep

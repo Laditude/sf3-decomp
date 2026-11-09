@@ -111,7 +111,18 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   whole file is written over the original at a load state). First results: the 41 eligible files (S3 9, S1 7, S2 22,
   PD 3) all play with no logic difference; 23,928 bytes of code freed (7.2%). Function tests (funcdiff) don't apply
   yet: they call a function at the same address in both builds. `--all [--disc D]` relinks every fully-C file of a
-  disc and lists those that can't be yet, with the reason.
+  disc and lists those that can't be yet, with the reason. A function the packed build keeps original is linked as
+  C here (only the code region's total counts). Output is rewritten only when it changes. **A lockstep of a relinked
+  file only counts when the state installs the whole file**: a state saved with the file's code running (its words
+  on the stack: "saved inside, so left original") keeps that function's range original, which in the relinked layout
+  is other functions' code. All of S2's load states are like that (the scene's first function is running), so S2's
+  relinked results (77 passes, 2 differences: X12BAL_4, X1BTL213) are provisional until a test starts before the file
+  is loaded; S3, S1 and PD's load states install the whole file.
+- **A playable S3 image: `python -I tools/decomp/decomp_image.py [--out PREFIX] [--no-relinked] [--stage-only]`**
+  (9 Nov 2026): the player's S3 disc with 1ST, the 31 modules (packed) and the 169 scene files replaced; a scene
+  file is the relinked one where its lockstep log is newer than it and passed, else the packed hybrid. Every file
+  keeps the original's size (the 201 originals match the disc's files byte for byte). The staged scene files
+  (`<S3 build>/image`) are what emu/system_lockstep.py tests with `SCENES_OUT` set there.
 - **FN(0xADDR) (sf3.h), 9 Nov 2026**: a number in a scene's C that names one of the file's own functions (a script
   pointer, a task, a callback). `tools/decomp/symbolize.py [--apply]` wrote it for 2,638 numbers in 410 files
   (S3 984, S1 568, S2 983, PD 103). In a slotted build it is the number itself, so packed builds are byte-identical
