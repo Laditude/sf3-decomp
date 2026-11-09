@@ -41,7 +41,7 @@ void f_0605EEB8(void);
 void f_0605EEDC(void);
 void f_0605F09C(void);
 undefined4 f_0606047C(short param_1,undefined4 param_2,undefined4 param_3,undefined2 *param_4, undefined2 *param_5);
-int f_06060794(short param_1);
+int f_06060794(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,int param_7,int param_8);
 void f_06060870(short param_1,int param_2,short param_3);
 int f_060609B8(short param_1,short param_2,short param_3,short param_4,short param_5,int param_6, int param_7);
 int f_06060A88(short param_1,int param_2,undefined4 param_3);
@@ -454,30 +454,27 @@ LAB_0606065a:
   return 1;
 }
 
-ORIG(0x06060794) int f_06060794(short param_1)
+ORIG(0x06060794) __attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) int f_06060794(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,int param_7,int param_8)
 {
   code *pcVar1;
   short sVar2;
-  short in_stack_00000002;
-  undefined4 in_stack_00000008;
-  undefined4 in_stack_0000000c;
   
-  if (in_stack_00000002 == 5) {
+  if (param_5 == 5) {
     pcVar1 = (code *)0x6060a88;
   }
-  else if (in_stack_00000002 == 6) {
+  else if (param_5 == 6) {
     pcVar1 = (code *)0x6060b38;
   }
-  else if (in_stack_00000002 == 7) {
+  else if (param_5 == 7) {
     pcVar1 = (code *)0x6060b6c;
   }
   else {
-    if (in_stack_00000002 != 8) {
+    if (param_5 != 8) {
       return -1;
     }
     pcVar1 = (code *)0x6060be8;
   }
-  sVar2 = (*pcVar1)((int)param_1,in_stack_00000008,in_stack_0000000c);
+  sVar2 = (*pcVar1)((int)param_1,param_7,param_8);
   return (int)sVar2;
 }
 

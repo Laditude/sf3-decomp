@@ -27,15 +27,13 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(int param_1)
   int iVar1;
   int iVar2;
   int iVar3;
-  uint extraout_r1;
-  undefined4 uVar4;
   short sVar6;
   int iVar5;
-  
-  (*(volatile s32 *)0x06060B88) = (*(volatile s32 *)0x06060B88) + 1;
-  uVar4 = (undefined4)((ulonglong)((longlong)((*(volatile s32 *)0x06060B88) * 0x10000) * 0xb60b60b7) >> 0x20);
-  uVar4 = (s32)(uVar4) >> 8;
-  sVar6 = (short)uVar4 + (ushort)((extraout_r1 & 0x80000000) != 0);
+
+  s32 n = (*(volatile s32 *)0x06060B88) + 1;
+  (*(volatile s32 *)0x06060B88) = n;
+  /* angle = (counter << 16) / 360: multiply by 0xB60B60B7, >>8 (SHC helper 0x06020DFC), plus the sign of the dividend */
+  sVar6 = (short)((n * 0x10000) / 360);
   iVar5 = (int)sVar6;
   iVar1 = s1st_cos((s16)(iVar5));
   iVar2 = s1st_cos((s16)((int)(short)(sVar6 * 5)));
