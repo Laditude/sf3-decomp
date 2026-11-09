@@ -131,12 +131,16 @@ def run(a):
         lk = locked(); lk.__enter__()
         jobs = load(); byname = {j['name']: j for j in jobs}
         ready = [byname[j['name']] for j in ready if byname.get(j['name'], {}).get('state') == 'queued']
+        # a job starts only if the load it adds stays under the target (8 Nov 2026: started whenever the load was
+        # under it, a 4-slot job at 66% took the machine to 90%): a slot's share is what the running slots measure
+        # (about 10% on this machine, more than 100 / cpu_count), at least 100 / cpu_count
+        per = max(100.0 / os.cpu_count(), cpu / used if used else 0.0)
         for j in ready:
-            if used + j["slots"] > a.budget or ((procs or adopted) and cpu >= a.target): break
+            if used + j["slots"] > a.budget or ((procs or adopted) and cpu + per * j['slots'] > a.target): break
             log = open(os.path.join(Q, j['name'] + '.log'), 'w')
             procs[j['name']] = subprocess.Popen(j['cmd'], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = procs[j['name']].pid
-            used += j['slots']; cpu += 100.0 * j['slots'] / os.cpu_count()
+            used += j['slots']; cpu += per * j['slots']
             print(f'{j["started"]} start {j["name"]} ({j["slots"]} slots, {used}/{a.budget} used, cpu ~{cpu:.0f}%)', flush=True)
         save(jobs); lk.__exit__()
         time.sleep(10)

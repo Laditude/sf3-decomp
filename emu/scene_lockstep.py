@@ -135,14 +135,16 @@ def seg_of(segs, offsets_runs):
     return out
 
 
-def reusable(rec, key, ovl, hashes, segs, new, orig, ranges, lk, also=()):
+def reusable(rec, key, ovl, hashes, segs, new, orig, ranges, lk, also=(), layout=None):
     """(True, '') when a state's stored result REC still holds for the hybrid NEW (its spans' HASHES, its overflow
     file's hash OVL, its install ranges RANGES); else (False, why). also: more spans the state runs (scene_cover.py's
-    record of the original). lk: the lockstep module (install_parts)."""
+    record of the original). lk: the lockstep module (install_parts). layout: a packed hybrid's (layout_of()): its
+    install leaves slots original by where moved code sits, so a result stands only for the same layout."""
     if rec is None: return False, 'no result'
     if rec.get('key') != key: return False, 'new key'
     if rec.get('covered') is None: return False, 'no coverage'
     if rec.get('ovl') != ovl: return False, 'overflow changed'
+    if rec.get('layout') != layout: return False, 'packing changed'
     if len(new) != len(orig): return False, 'size'
     old = rec.get('segs', {})
     changed = {s for s in set(hashes) | set(old) if hashes.get(s) != old.get(s)}
@@ -169,6 +171,11 @@ def reusable(rec, key, ovl, hashes, segs, new, orig, ranges, lk, also=()):
     return True, ''
 
 
+def layout_of(funcs):
+    """a packed hybrid's layout (each function's slot and where its code sits) as a short hash; None: not packed"""
+    return None if funcs is None else hashlib.sha1(json.dumps([f[:3] for f in sorted(funcs)]).encode()).hexdigest()[:16]
+
+
 def run_impact(file, sts, a):
     logs = os.path.join(BUILD, 'lockstep_visit' if a.visit else 'lockstep')
     rdir = os.path.join(logs, file + '.states')
@@ -183,8 +190,10 @@ def run_impact(file, sts, a):
     ovl = vc.sha(hyb_p + '.ovl')
     segs = segments(function_starts(file, orig, a.disc.upper()), len(orig))
     hashes = seg_hashes(new, segs)
-    ranges = lk.diff_ranges(new, orig)
-    common = '\n'.join(['impact 1', '0605E000', *opts] + [vc.sha(p) for p in vc.TOOLS['lockstep']] + [vc.stamp(vc.CORE)]
+    funcs = lk.packed_funcs(hyb_p)                 # packed: installed a slot at a time (lockstep.install_funcs)
+    ranges = lk.diff_ranges(new, orig) if funcs is None else lk.slot_ranges(new, orig, BASE, funcs)
+    layout = layout_of(funcs)
+    common = '\n'.join(['impact 1', '0605E000', *opts] + [vc.code_sha(p) for p in vc.TOOLS['lockstep']] + [vc.stamp(vc.CORE)]
                        + [vc.stamp(p) for p in vc.image_files(cue)] + [vc.sha(orig_p)])
     cp = os.path.join(BUILD, 'cover_visit' if a.visit else 'cover', file + '.json')
     try: per = json.load(open(cp)).get('per_state', {})
@@ -197,7 +206,7 @@ def run_impact(file, sts, a):
         try: rec = json.load(open(p))
         except (OSError, ValueError): rec = None
         also = seg_of(segs, [(int(x, 16) - BASE, int(x, 16) - BASE + 1) for x in per.get(name, [])])
-        ok, w = reusable(rec, keys[name], ovl, hashes, segs, new, orig, ranges, lk, also)
+        ok, w = reusable(rec, keys[name], ovl, hashes, segs, new, orig, ranges, lk, also, layout)
         if ok: recs[name] = rec
         else: todo.append(st); why[name] = w
     out = ''
@@ -213,7 +222,7 @@ def run_impact(file, sts, a):
         same = open(hyb_p, 'rb').read() == new and vc.sha(hyb_p + '.ovl') == ovl     # not rebuilt meanwhile
         for name, res in got.items():              # every state it finished, kept even if a later one failed
             if not same: recs[name] = dict(res, played=True); continue
-            rec = dict(key=keys[name], ovl=ovl, hybrid=hashlib.sha1(new).hexdigest(), segs=hashes,
+            rec = dict(key=keys[name], ovl=ovl, layout=layout, hybrid=hashlib.sha1(new).hexdigest(), segs=hashes,
                        covered=None if res['ran'] is None else sorted(seg_of(segs, res['ran'])),
                        **{k: res[k] for k in ('ranges', 'keep', 'dirty', 'left', 'lines', 'bad', 'secs')},
                        when=time.strftime('%Y-%m-%d %H:%M'))

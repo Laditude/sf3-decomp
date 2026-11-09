@@ -203,10 +203,25 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     pixels, return addresses left in data). `sign`: a global compared or shifted with the other signedness than the code's (the 64 compares
     of 849238c); the converter's C on S1, S2 and the PD has none, S3's older C 29 (byte and halfword corners,
     counters), fixed after the S1/S2 runs.
+  - `python -I tools/decomp/call_args.py [--disc D] [FILE...] [--apply] | --placeholders` (8 Nov 2026): registers
+    the C never sets. Engine calls (unprototyped, scene.h) passing fewer arguments than the engine function reads
+    (its C's parameters; X012's or X022's at the export slots), checked against the original's registers at the
+    paired call: where the original sets each missing one to a constant, `--apply` writes it in (481 calls on 8 Nov:
+    S3 98 incl. two library sites, S1 169, S2 213, PD 1). `--placeholders`: reads of Ghidra's register placeholders
+    (`extraout_rN`, `in_rN`, `unaff_rN`, `in_stack_...`) other than as arguments past what the callee reads (273 in
+    76 functions). Both kinds pass or fail by which register GCC happens to use, and flip when nearby code changes:
+    the S2 round after the turn_to fixes had 19 functions go from passing to differing that way. `--trim [--apply]`:
+    arguments past the fourth (the drafts' `in_pr`, `unaff_r14`) dropped from engine calls in functions whose original
+    can't pass a stack argument: no frame, no push of r0-r7 after the prologue, no store through r15 (pushes alone
+    missed X003 print_number's fifth, stored at `@r15`). Each costs a push and the stack's adjustment, so the C
+    shrinks where packing needs it (PD's shared 0x0606000C 752 -> 700 bytes); 8 Nov: S3 206 sites, PD 21, S1/S2
+    after their merges.
   - `python -I emu/verify_cache.py test|lockstep [--disc D] [FILE...] [--full] [-- TOOL ARGUMENTS]`: scene_test or
     scene_lockstep again only for the files whose inputs changed (hybrid, overflow, generated C, original, states,
     image, test tools, arguments); each new result compared with the file's last one (`same`, `CHANGED` with both
-    logs kept). A cached file answers in a fraction of a second; `--full` before a disc's commit.
+    logs kept). A cached file answers in a fraction of a second; `--full` before a disc's commit. Since 8 Nov the key
+    is narrower: a tool by its code (comments and docstrings left out), a file by its own scene rows' states (or its
+    host's), not every state of the disc; exit status 1 only when a result got worse (`WORSE`) or a state drifted.
   - `python -I emu/scene_cover.py [--disc D] [FILE...] | --report`: each file's original played as scene_lockstep
     plays it, the tracing core marking the instructions run while the file is resident: which C lockstep vouches for
     and which has only the function tests. First measurement: X1AHIRU (the Ark Hill mountain road: exits only, nobody
@@ -305,8 +320,8 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     0x0608B32C by 60, 0x06090F5C by 40, 0x06090C54 and 0x06099628 by 4; 1ST ten functions, 308 bytes (0x06015174 76,
     0x06014948 64, 0x060130F0 60, ...). `emu/system_lockstep.py` installs a packed module (its manifest entry lists
     every function's slot and code) a slot at a time (`install_packed`): a slot left original (saved inside, or not
-    the original in RAM) keeps the functions whose code it holds original too. `emu/lockstep.py`'s install doesn't
-    know packed modules yet: a function moved into a slot it leaves original would jump to the original's bytes.
+    the original in RAM) keeps the functions whose code it holds original too. `emu/lockstep.py` installs packed
+    hybrids too since 8 Nov 2026 (install_funcs(), below; before, a moved function's jump could go to original bytes).
     Tests (5 Nov): funcdiff `--quick --steps 500000` on the packed and the unpacked hybrid, the same state each: X011
     (b10 state5, 54 functions), X013 (state5, 144), X021 and X023 (`runs/x023/field12.state`, 34 and 62) give the same
     verdict for every function (X011's 2 grid differences, junk-pointer calls, in both); the only other lines are
@@ -315,6 +330,29 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     --freeze-rng` with the 23 packed modules and the other 9 unpacked: X1AHIRU and X1BTL304 0 with different logic,
     the same figures as all unpacked (47 states, 108 of 3,000 frames equal; 1,637 states, 258), three X002 functions
     left original with the saved-inside slots that hold their code. `tools/test_tools.py` has a case for each.
+  - **Packed scenes** (`scenes.py build --pack` or `SCENES_PACK=1`: `hybrid.py --pack --pack-keep`, 8 Nov 2026), so
+    that the scene C runs from the scene area as the original does (no cartridge RAM; an S1/S2 port's actor lookup
+    tells scene code by its address, 0x0605E000-0x06067FFF, and code at 0x025C0000 isn't). A function no place is
+    found for stays the original's code (**KEPT**, `-> kept original (no place)` in the report): the first that finds
+    none (the biggest not fitting, pack_slots()'s order) is kept and the file packed again until it packs; the C is
+    then compiled again with the kept functions as `ORIG_KEPT()` (sf3.h, `noipa`: the C calling one assumes nothing
+    GCC learned from its C, such as the registers IPA-RA would keep live across the call) and packed again until no
+    more are kept. Their 32-bit relocations point at their own addresses, where the original's code stays. A kept
+    function runs the original's code, so a change its C makes on purpose would silently not happen: one carrying
+    build option code (`OPT_`) fails the build. The kept list moves with every edit (a fix that adds an argument
+    can push a function out): check the report's count after each round. The test
+    tools follow: `lockstep.py` installs a packed hybrid a slot at a time (`install_funcs()`, from the report's
+    `-> moved` lines, as system_lockstep's `install_packed`), `scene_lockstep --impact` reuses a state's result only
+    for the same layout, `system_lockstep` installs a packed scene the same way, `funcdiff`'s `jump_target` knows the
+    `bra` jump, and `scene_test` leaves out the kept functions ("N kept original" after the result). First file
+    (X1BTL319): 114 functions, 5 moved, 1 kept (768 bytes of C for a 732-byte slot; 1,936 bytes free in 240-byte
+    parts at most); function tests: the 5 moved the same as the original, the differing set a subset of the
+    unpacked build's. All of S3 (9 Nov, round 3: packed, with the turn_to fixes and call_args): 169 files, no
+    overflow, 12,900 of 12,969 C functions used (525 moved, 69 kept, 66 after the stack-argument trims); function
+    tests 18 files with differences (21 unpacked before; 11 files better, the 4 worse explained: a sign bug fixed,
+    a deeper cutscene reached by the automatic stubs, junk-argument table reads, a funcdiff run without end);
+    lockstep 169 files, none worse, the one file with a difference as before (X1BTL311, AI timing). Projected from
+    the reports: S1 133 kept, S2 89, PD 11 (10 after the trims).
   - **Planted faults** (6 Nov 2026, S3 X1BTL304's C, one at a time in a scratch build; the function tests, then
     lockstep on its 8 states): a flag id changed (0xC0F for 0xC10) and a sound effect changed (0xF0 for 0xF1) were
     each caught by the function tests (3 and 4 functions differ) and by neither lockstep run. The flag's branch runs

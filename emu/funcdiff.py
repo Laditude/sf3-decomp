@@ -466,10 +466,15 @@ PORT_LOADERS = [0x06012238, 0x0601249C, 0x060124BC, 0x060124DC, 0x060124F4, 0x06
 
 def jump_target(module, base, a):
     """where the jump hybrid.py puts in an overflowed function's slot at a goes (tools/decomp/hybrid.py stub(): mov.l
-    @(d,pc),r0; jmp @r0, or with r0 kept: mov.l r0,@-r15 first, mov.l @r15+,r0 in the delay slot), or None"""
+    @(d,pc),r0; jmp @r0, or with r0 kept: mov.l r0,@-r15 first, mov.l @r15+,r0 in the delay slot; a packed build's
+    moved function: that, or bra and a nop where the code is near), or None"""
     o = a - base
-    if not 0 <= o <= len(module) - 8: return None
+    if not 0 <= o <= len(module) - 4: return None
     w = lambda k: int.from_bytes(module[o + k:o + k + 2], 'big')
+    if w(0) & 0xF000 == 0xA000 and w(2) == 0x0009:            # --pack's near jump (hybrid.py pack_stub): bra; nop
+        d = w(0) & 0xFFF
+        return a + 4 + (d - 0x1000 if d & 0x800 else d) * 2
+    if o > len(module) - 8: return None
     if w(0) & 0xFF00 == 0xD000 and w(2) == 0x402B: pc, d = a, w(0) & 0xFF
     elif w(0) == 0x2F06 and w(2) & 0xFF00 == 0xD000 and w(4) == 0x402B and w(6) == 0x60F6: pc, d = a + 2, w(2) & 0xFF
     else: return None
