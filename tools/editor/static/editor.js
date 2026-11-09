@@ -87,6 +87,16 @@ async function openOrig(row) {
   const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
   $('scenePick').value = 'orig:' + row;
   S.config.battle = await api(`/api/orig/${ORIG}/battle/${row}`);
+  S.origEvents = false;
+  if (nb) {                                           // a new battle's own story: its script, editable
+    const sc = await api(`/api/orig/${ORIG}/script/${row}`);
+    S.origEvents = sc.events;
+    if (sc.events) {
+      $('code').readOnly = false; document.body.classList.remove('template');
+      $('code').value = S.script = sc.script || ORIG_SCRIPT_START;
+      await reparse();
+    }
+  }
   // the disc's own monsters as the choices (a bank's list shape: spec, id, tag, src, name)
   S.bankMons = { monsters: Object.values((S.monNames || {})[ORIG] || {}).filter((m) => m.name && m.name !== '???' && (m.level || m.hp))
     .map((m) => ({ spec: `${ORIG}:0x${m.id.toString(16).toUpperCase()}`, id: m.id, tag: ORIG, src: m.id, name: m.name }))
@@ -98,6 +108,19 @@ async function openOrig(row) {
     + 'Save keeps the edits in the disc\'s project, Build disc makes the patched image, Run in game plays it', 'ok');
 }
 
+// a new battle's script to start from (its own story: SCENE_EDITOR.md "Battle events")
+const ORIG_SCRIPT_START = `# This new battle's own story. Name a unit with "Name it in the script" on its slot, then:
+#
+# on battle start:
+#   Leader: ...
+# when NAME falls:
+#   NAME: ...
+#   [the battle is won]
+# on victory:
+#   Leader: ...
+# on defeat:
+#   Leader: ...
+`;
 // the Battle tab's line on an original disc's battle: edited in place, or a new battle and how the story reaches it
 function origWords() {
   const o = S.orig, nb = o.nb;
@@ -2228,7 +2251,7 @@ function slotInspector(box) {
       <label>holds ${itemSelect('slItem', a.item)}</label>
       ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : AI_SELECT(true)}
       ${cellInputs}${faceSel(a.facing, 'as the slot it copies')}<button id="slDel">Remove</button>
-      <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> ${S.orig ? '' : '<button id="slName">Name it in the script</button>'}`;
+      <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> ${S.orig && !S.origEvents ? '' : '<button id="slName">Name it in the script</button>'}`;
     if ($('slName')) $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), barrel ? 'Barrel' : 'Enemy');
     $('slMon').onchange = () => {
       a.monster = $('slMon').value;
@@ -2268,11 +2291,11 @@ function slotInspector(box) {
     <label><input type="checkbox" id="slAll" ${allKey !== undefined && !slotCfg(key).monster ? 'checked' : ''}> every slot of this base monster</label>
     ${cellInputs}
     <label><input type="checkbox" id="slRem" ${slotCfg(key).remove ? 'checked' : ''}> not on the field <span class="dim">(kept as a hidden reserve: the other units keep their numbers)</span></label>
-    ${S.orig ? '' : `<label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>`}
+    ${S.orig && !S.origEvents ? '' : `<label title="It waits off the field until a battle event brings it in: [Name arrives] (name it in the script first). Until then it doesn't count for victory."><input type="checkbox" id="slRes" ${slotCfg(key).reserve ? 'checked' : ''}> a reinforcement <span class="dim">(arrives on [Name arrives])</span></label>`}
     <label title="It fights for the force, on the AI (side 0, as S3's guests): an escort, a monster that helps. It isn't needed for victory."><input type="checkbox" id="slAlly" ${slotCfg(key).ally ? 'checked' : ''}> an ally <span class="dim">(fights the enemies on its own)</span></label>
     ${faceSel(slotCfg(key).facing, `as the base battle (${FACE8[sl.facing]})`)}
     ${AI_SELECT(false)}
-    <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> ${S.orig ? '' : `<button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
+    <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> ${S.orig && !S.origEvents ? '' : `<button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
     <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`}`;
   if ($('slName')) $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), m.name);
   const upd = () => {
@@ -3457,7 +3480,8 @@ $('entryPick').onchange = (e) => { S.entry = +e.target.value; rebuildSchedule();
 
 async function save() {
   if (S.orig) {                                       // an original disc's battle: its edits to the disc's project
-    S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.row}`, { battle: S.config.battle });
+    S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.row}`,
+      Object.assign({ battle: S.config.battle }, S.orig.nb && S.origEvents ? { script: $('code').value } : {}));
     S.dirty = false; status(`saved row ${S.orig.row} to the ${S.orig.disc} project`, 'ok');
     const o = [...$('scenePick').options].find((q) => q.value === 'orig:' + S.orig.row);
     if (o) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length ? '  [edited]' : '');

@@ -36,9 +36,9 @@ opens a row). Code:
   it and everything after it 0x920 lower (0x06030330): the flags at +0x350, the characters' records at +0x2F90, the
   monsters' at -0x51B0 + 0xB0 id. The scene table's pointer: S3 0x06030260, PD 0x0602FA9C.
 
-Not yet on original discs: battle events (scripted lines, win and lose rules; they compile to code that calls the
-disc's engine), reinforcements (they need an event to arrive), barrels (they need the battle's code), naming units
-for the script.
+Battle events (scripted lines, win and lose rules, reinforcements that arrive by an event) are a new battle's own
+story on S3 (below). Not yet on original discs: events for the game's own battles, events on the PD, barrels (they
+need the battle's code).
 
 ## New battles (S3)
 
@@ -90,6 +90,30 @@ any battle's.
   (`emu/state_patch.gfs_dir_writes`) and writes the new rows over the table (`original.table_rows`); a way in from
   the state's own scene works once that scene has been left and entered again. A game started on the image (a new
   game, or a save loaded) reads them all from the disc.
+
+### A new battle's own story (S3)
+
+A new battle's Script tab holds its own script (saved with it: `original/<DISC>/battles.json` "battles" {row:
+{"battle", "script"}}), the scene editor's battle events (`SCENE_EDITOR.md` "Battle events"): `cast Boss = unit
+0x80` (the slot inspector's "Name it in the script"), `on battle start:`, `after each action:`, `when Boss falls:`,
+`on victory:`, `on defeat:`, lines with the speaker's portrait, `[the battle is won]` / `[the battle is lost]` (win
+and lose rules), `[Boss arrives]` for a unit ticked "a reinforcement" (it waits off the field until then), flags,
+items, the camera. The build compiles it as the SF3Sync build compiles a mixed bank's battle
+(`build_scenes.battle_code`: header slots 6, 8, 9, 10 call the battle's own hook, then the events; once-events on
+flags 0x360-0x37E, which no game battle uses and the engine clears when a battle loads) at the top of the scene
+window, below a warp table moved there and at least 0x200 bytes above the battle's data; its lines go after the base
+battle's dialogue bank's own strings (no id of the game's moves). The code reaches the engine through its modules'
+export slots only (`scenes/sdk/sf3.h`), as on the original disc; what needs SF3Sync's cartridge (a complete save, a
+character leaving the force, the roster's characters past 59, items past 0xFF) is refused (`original.battle_events`).
+The PD's export slots are not checked against the SDK yet, so its new battles take no script.
+
+Checked in Beetle on the player's S3 image (a copy of X1BTL301 in row 165): `on battle start` said its line before
+the first turn with the monster's portrait; with Monk (unit 0x80) alone brought down and five monsters standing,
+`when Monk falls` said his line and `[the battle is won]` won the battle (won flag 0x3A2 set), `on victory` said
+the leader's line, and the force went on indoors. A reinforcement: the copy's last monster (0x85) ticked "a
+reinforcement" waited off the field (its front byte +0x98 0x83: the top bit keeps a unit out, and out of the
+victory count) until `when Monk falls: [Late arrives]` put it on front 3; left standing, Monk's fall never came and
+it stayed out.
 
 ### How many (per disc, without engine work)
 
@@ -150,9 +174,8 @@ the new place; the engine is the disc's own.
 
 ## What comes next
 
-1. **A new battle's own story**: its own lines before and after, its own win and lose rules, reinforcements that
-   arrive by an event. They compile to code that calls the disc's engine, and the code needs room in the battle's
-   file (the scene window's top, as the moved warp tables use). The biggest piece left.
+1. **Events beyond new S3 battles**: on the PD (its X002/X003/X022 export slots checked against the SDK), and for
+   the game's own battles (their hooks are their story: events would go beside them).
 2. **The Premium Disc's hook descriptions**: its scene C is still Ghidra's drafts, so the dialog lists the PD battles'
    story hooks as "not described yet" (`orig_hooks.py` once `decomp/pd/scenes` is read and named). The PD's battles
    are also shown from the editor's PD bank, which needs the port's files (`Work/port/PDbank`); reading the disc's own

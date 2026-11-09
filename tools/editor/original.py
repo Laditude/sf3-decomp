@@ -92,10 +92,14 @@ def write(disc, pj):
         json.dump(pj, f, indent=2, ensure_ascii=False); f.write('\n')
 
 
-def save_battle(disc, row, battle):
-    """a battle's edits (an empty one drops the battle from the project)"""
+def save_battle(disc, row, battle, script=None):
+    """a battle's edits and (a new battle's) script; an empty battle without a script drops out of the project"""
     pj = load(disc)
-    if battle and any(battle.get(k) for k in ('enemies', 'slots', 'add')): pj['battles'][str(int(row))] = {'battle': battle}
+    script = (script or '').strip('\n')
+    if script and str(int(row)) not in pj.get('new', {}): raise ValueError('only a new battle takes a script on an original disc')
+    keep = battle and any(battle.get(k) for k in ('enemies', 'slots', 'add'))
+    if keep or script:
+        pj['battles'][str(int(row))] = dict({'battle': battle or {}}, **({'script': script + '\n'} if script else {}))
     else: pj['battles'].pop(str(int(row)), None)
     write(disc, pj)
     return pj['battles'].get(str(int(row)), {}).get('battle', {})
@@ -352,10 +356,12 @@ def delete_new(disc, row):
     write(disc, pj)
 
 
-def make_new(src, disc, row, nb, battle):
-    """a new battle's scene file and its scene table row (8 words)"""
+def make_new(src, disc, row, nb, battle, script=None, appends=None):
+    """a new battle's scene file and its scene table row (8 words); with a script, its events compiled in and its
+    lines added to `appends` ({dialogue bank file id: [codes]}, the bank's new strings in order)"""
     where = f'{disc} new battle row {row}'
     name, x1 = src.x1(nb['base'])
+    base_x1 = x1
     x1 = bytearray(x1)
     stubs = [12 * s + 8 for s in range(64) if x1[12 * s:12 * s + 4] == b'\xd0\x01\x40\x2b']
     ret0 = next((t for t in (struct.unpack_from('>I', x1, o)[0] for o in stubs)
@@ -386,6 +392,24 @@ def make_new(src, disc, row, nb, battle):
     words = [row] + [build_scenes.warp_word(en, 1, sc, g) for _, sc, en, g in win]
     if all(g != 0xFFF for _, _, _, g in win): words.append(lost[0] & ~(0x3F << 9) | 1 << 9)   # none sure to apply
     x1 = put_table(x1, words + lost + [0x1FF], where)
+    if script and script.strip():
+        x5f = r['x5']
+        x5 = x5lib.X5(src.src.read(x5f), src.by[x5f]['name'])
+        hooks, c_src, msgs = battle_events(src, disc, script, x5, where)
+        if c_src:
+            res = build_scenes.reserve_units(bytes(x1))
+            for v, line in hooks.get('arrive', []):
+                if v not in res:
+                    raise ValueError(f'{where}: script line {line}: unit 0x{v:X} is not a reinforcement (tick "a reinforcement" '
+                                     f'on its slot); reserves here: {", ".join(f"0x{u:X}" for u in sorted(res)) or "none"}')
+            appends = appends if appends is not None else {}
+            first = len(x5.strings) + len(appends.get(x5f, []))
+            try:
+                x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)], where)
+            except SystemExit as e:                  # build_scenes' compile errors
+                raise ValueError(f'{where}: {e}')
+            appends.setdefault(x5f, []).extend(c for _, c in msgs)
+            log += elog + ([f'{len(msgs)} lines from 0x{first:X} in {src.by[x5f]["name"]}'] if msgs else [])
     log.append(f'battle {nb["battle_id"]:#x}, a copy of row {nb["base"]} ({name}); won: as scene {scene} exit {exit_}; '
                f'lost: scene {nb["lost"]["scene"]} entry {nb["lost"]["entry"]}')
     return x1, [r[c] for c in build_scenes.COLS], log
@@ -408,6 +432,76 @@ def new_row(src, row, nb):
     # S3's force is group 3 (X1BTL328's tables 1-3 are the three scenarios' forces)
     main = FORCE_GROUP[src.disc] if FORCE_GROUP[src.disc] in fronts else fronts[0]
     return r, ([main] + [t for t in fronts if t != main]) if len(fronts) > 1 else []
+
+
+# ---- a new battle's own story: its script (the scene editor's battle events, SCENE_EDITOR.md "Battle events")
+# compiled as the SF3Sync build compiles a mixed bank's battle (build_scenes.battle_code: header slots 6, 8, 9, 10
+# call the battle's own hook, then the events; "once" flags 0x360-0x37E, which no game battle uses and the engine
+# clears when a battle loads), its lines added to the battle's dialogue bank. The code calls the engine through its
+# modules' export slots only (scenes/sdk/sf3.h); what needs SF3Sync's cartridge is refused.
+EVENT_DISCS = ('S3',)           # the PD's export slots are not checked against the SDK yet
+EVENT_BANK = {'S3': 0, 'PD': 3}    # the flag names of the disc (tools/text/flagindex)
+NOT_ON_ORIGINALS = {'complete_save': 'a Gaiden\'s complete save', 'leave': 'a character leaving the force'}
+
+
+def battle_events(src, disc, script, x5, where):
+    """a battle script -> (hooks, C source, [(label, codes)]): build_scenes.battle_script with the disc's own speakers
+    (characters 0-59 of its dialogue bank) and items, and without what needs the cartridge"""
+    if disc not in EVENT_DISCS: raise ValueError(f'{where}: battle events are built for {", ".join(EVENT_DISCS)} only so far')
+    import screenplay, flagindex
+    names = {}
+    for c in range(60):
+        if 0x13A + c < len(x5.strings):
+            t = re.sub(r'\{[^}]*\}', '', x5lib.codes_to_text(x5.strings[0x13A + c])).strip()
+            if t: names.setdefault(t.lower(), c)
+    sc = screenplay.parse(script, {}, names, names=flagindex.names_for(EVENT_BANK[disc]),
+                          items=build_scenes.item_names() if screenplay.needs_items(script) else None)
+    if sc.errors: raise ValueError(f'{where}: the script:\n' + '\n'.join(f'  line {l}: {m}' for l, m in sc.errors))
+    if not sc.events: return {}, None, []                # comments only: nothing to build
+    bad = [e for e in sc.events if e['kind'] not in ('battle_start', 'after_action', 'unit_falls', 'victory', 'defeat', 'event')]
+    if bad: raise ValueError(f'{where}: line {bad[0]["line"]}: a battle takes battle events (on battle start, after each '
+                             f'action, when NAME falls, on victory, on defeat) and named events, not {bad[0]["kind"]}')
+    for e in sc.events:
+        for st in screenplay.walk_steps(e['body']):
+            if st['op'] in NOT_ON_ORIGINALS:
+                raise ValueError(f'{where}: line {st["line"]}: {NOT_ON_ORIGINALS[st["op"]]} needs SF3Sync, not an original disc')
+            if st['op'] in ('shop', 'forge', 'room_event'):
+                raise ValueError(f'{where}: line {st["line"]}: shops and room events are for field scenes, not battles')
+            if st['op'] in ('give', 'take', 'depot') and st.get('item', 0) > 0xFF:
+                raise ValueError(f'{where}: line {st["line"]}: item 0x{st["item"]:X} is not one of the disc\'s')
+    msgs, c_src = screenplay.c_source(sc, path='script.sfs', battle=True)
+    hooks = screenplay.battle_hooks(sc)
+    hooks['arrive'] = [(s['a'].value, s['line']) for e in sc.events for s in screenplay.walk_steps(e['body'])
+                       if s['op'] == 'arrive' and s['a'] is not None and s['a'].kind in ('actor', 'char')]
+    return hooks, c_src, [(lab, build_scenes.message_codes(lines)) for lab, lines in msgs]
+
+
+def data_top(x1):
+    """the highest address in the scene window a file's data points at (its variables reach at least there)"""
+    return max([v for o in range(0, len(x1) - 3, 2) for v in [struct.unpack_from('>I', x1, o)[0]]
+                if SCENE_BASE <= v < SCENE_END], default=SCENE_BASE)
+
+
+def add_events(x1, base_x1, hooks, c_src, msg_defs, where):
+    """the compiled events placed at the top of the scene window, below a warp table moved there, above the battle's
+    variables (as put_table); header slots 6, 8, 9, 10 pointed at them -> (x1, log)"""
+    name = where
+    x1 = bytearray(x1)
+    blob, _, _ = build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, SCENE_END - 0x8000)  # its size
+    table_at = struct.unpack_from('>I', x1, 0x18)[0]
+    ceiling = table_at if table_at >= SCENE_BASE + len(base_x1) else SCENE_END    # a moved table sits at the top
+    origin = (ceiling - len(blob) - 0x10) & ~0xFF
+    low = max(data_top(base_x1), SCENE_BASE + len(base_x1))
+    if origin - low < VAR_MARGIN:
+        raise ValueError(f'{where}: no room for the events\' code ({len(blob)} bytes) above the battle\'s data '
+                         f'({low:08X}): shorten the script')
+    blob, slots, clog = build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, origin)
+    if len(x1) < origin - SCENE_BASE: x1 += bytes(origin - SCENE_BASE - len(x1))
+    end = origin - SCENE_BASE + len(blob)
+    if len(x1) < end: x1 += bytes(end - len(x1))
+    x1[origin - SCENE_BASE:end] = blob
+    for k, a in slots.items(): struct.pack_into('>I', x1, build_scenes.SLOT_WORD[k], a)
+    return bytes(x1), [f'events {len(blob)} bytes at {origin:#x}: ' + ', '.join(clog)]
 
 
 def detour_words(src, row, nb):
@@ -515,10 +609,12 @@ def build_files(disc, src=None):
         out.append(f'row {row} {name}: ' + (', '.join(log) or 'no change'))
     if new:
         x002 = bytearray(src.src.x002)
+        appends = {}                                      # dialogue bank -> the new battles' lines
         links = {}                                        # scene file -> [(scene, exit, detour word)]
         for row, nb in sorted(new.items(), key=lambda kv: int(kv[0])):
             name = src.file(int(row))[0]
-            data, cols, log = make_new(src, disc, int(row), nb, pj['battles'].get(row, {}).get('battle'))
+            data, cols, log = make_new(src, disc, int(row), nb, pj['battles'].get(row, {}).get('battle'),
+                                       pj['battles'].get(row, {}).get('script'), appends)
             files[name] = data
             struct.pack_into('>8H', x002, TABLE[disc][0] + 16 * int(row), *cols)
             sc = nb['from']['scene']
@@ -532,7 +628,7 @@ def build_files(disc, src=None):
             files[name] = insert_words(x1, ins, f'{disc} {name}')
             out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w[-1] & 0x1FF} until its battle is won'
                                                for s, e, w in ins))
-        files.update(place_banks(src, new, out))
+        files.update(place_banks(src, new, out, appends))
     return files, out
 
 
@@ -542,20 +638,22 @@ def place_names_codes(src, nb, x5):
     return x5.strings[PLACE_BASE[src.disc] + nb['base']]
 
 
-def place_banks(src, new, out):
+def place_banks(src, new, out, appends=None):
     """every dialogue bank with the new battles' place names (string PLACE_BASE + row: the save files list the scene a
-    battle was saved in by it, X032 0x0608B948; the rows' own are the developer rooms' "Polygon Character Test"...)"""
-    files, base = {}, PLACE_BASE[src.disc]
+    battle was saved in by it, X032 0x0608B948; the rows' own are the developer rooms' "Polygon Character Test"...),
+    and the new battles' lines after a bank's own strings (`appends`)"""
+    files, base, appends = {}, PLACE_BASE[src.disc], appends or {}
     for f in sorted({src.src.row(n)['x5'] for n in range(src.src.nrows())}):
         if f not in src.by: continue
         e = src.by[f]
         x5 = x5lib.X5(src.iso.read(e['lba'], e['size']), e['name'])
-        if len(x5.strings) <= base + max(int(r) for r in new): continue
-        strings = list(x5.strings)
-        for row, nb in new.items(): strings[base + int(row)] = place_names_codes(src, nb, x5)
+        strings = list(x5.strings) + [list(c) for c in appends.get(f, [])]
+        for row, nb in new.items():
+            if base + int(row) < len(x5.strings): strings[base + int(row)] = place_names_codes(src, nb, x5)
         if strings == x5.strings: continue
         data = x5lib.encode(strings, x5.font_base, getattr(x5, 'font_kanji', b''))
-        if len(data) > x5lib.X5_RAM_LIMIT: raise ValueError(f'{e["name"]}: {len(data)} bytes with the new place names (0x10000 at most)')
+        if len(data) > x5lib.X5_RAM_LIMIT:
+            raise ValueError(f'{e["name"]}: {len(data)} bytes with the new place names and lines (0x10000 at most): shorten the script')
         files[e['name']] = data
     if files: out.append(f'place names: {len(files)} dialogue banks')
     return files

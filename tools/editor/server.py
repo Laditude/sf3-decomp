@@ -1993,6 +1993,12 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, orig_battles(m.group(1)))
             m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # a battle's edits in the disc's project
             if m: return self.send(200, original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('battle', {}))
+            m = re.fullmatch(r'/api/orig/(\w+)/script/(\d+)', p)            # a new battle's script (its own story)
+            if m: return self.send(200, {'script': original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('script', ''),
+                                         'events': m.group(1) in original.EVENT_DISCS})
+            m = re.fullmatch(r'/api/orig/(\w+)/script/(\d+)', p)            # a new battle's script (its own story)
+            if m: return self.send(200, {'script': original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('script', ''),
+                                         'events': m.group(1) in original.EVENT_DISCS})
             m = re.fullmatch(r'/api/orig/(\w+)/newinfo/(\d+)', p)           # what a new battle like this row can take
             if m: return self.send(200, orig_new_info(m.group(1), int(m.group(2))))
             m = re.fullmatch(r'/api/orig/(\w+)/exits/(\d+)', p)             # a scene's warps (a new battle's way in)
@@ -2056,7 +2062,7 @@ class Handler(BaseHTTPRequestHandler):
             m = re.fullmatch(r'/api/check/([a-z0-9_]+)', p)
             if m: return self.send(200, check_build(m.group(1)))
             m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # save a battle's edits
-            if m: return self.send(200, original.save_battle(m.group(1), int(m.group(2)), b.get('battle') or {}))
+            if m: return self.send(200, original.save_battle(m.group(1), int(m.group(2)), b.get('battle') or {}, b.get('script')))
             m = re.fullmatch(r'/api/orig/(\w+)/new', p)                     # a new battle in a free row
             if m:
                 return self.send(200, original.create_new(m.group(1), orig_source(m.group(1)), b['row'], b['base'], b))
