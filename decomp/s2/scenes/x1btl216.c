@@ -428,56 +428,45 @@ ORIG(0x0605E7B4) undefined4 f_0605E7B4(int param_1,int param_2,int param_3,int p
 ORIG(0x0605EBBC) void f_0605EBBC(int param_1,undefined4 param_2,int param_3,int param_4)
 {
   int iVar1;
-  int a1;
-  int a2;
-  int a4;
-  undefined2 in_stack_ffffffde;
-  int a5;
+  volatile s16 loc[3];
   
-  a4 = 0x210001;
-  a5 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)(in_stack_ffffffde));
+  /* the original keeps a three-short local (33, 1, -1) that nothing reads; it passes only r4/r5 (r4-r6 for round_begin) to the engine calls */
+  loc[0] = 0x21;
+  loc[1] = 1;
+  loc[2] = -1;
   iVar1 = x002_flag_test(0x889);
   if (iVar1 == 0) {
     x002_flag_set(0x889);
     x002_cutscene_begin();
     (*(volatile u32 *)0x06023B04) = 0x998;
-    iVar1 = 1;
     x012_unit_has_held_triggers(0x21, 0x1);
-    x012_ai_return_home(0x21,iVar1,param_3,param_4,a4);
+    x012_ai_return_home(0x21);
     x012_unit_set_trigger_mask(0x21,param_1);
-    x012_e19(0x21,0x80,param_3,param_4);
-    x012_e19(0x1d,0x80,param_3,param_4);
-    iVar1 = 1;
+    x012_e19(0x21,0x80);
+    x012_e19(0x1d,0x80);
     x012_unit_has_held_triggers(0x21, 0x1);
-    x012_ai_return_home(0x21,iVar1,param_3,param_4,a4);
+    x012_ai_return_home(0x21);
     x012_unit_set_trigger_mask(0x21,0x1d);
-    x012_e19(0x21,0x80,param_3,param_4);
-    x012_e19(0x1d,0x80,param_3,param_4);
-    iVar1 = 1;
+    x012_e19(0x21,0x80);
+    x012_e19(0x1d,0x80);
     x012_unit_has_held_triggers(0x21, 0x1);
-    x012_ai_return_home(0x21,iVar1,param_3,param_4,a4);
-    x012_e19(0x21,0x80,param_3,param_4);
-    a2 = 0xb4;
-    iVar1 = a2;
+    x012_ai_return_home(0x21);
+    x012_e19(0x21,0x80);
     x012_round_begin(0x3d,0x80,0xb4);
-    a1 = 2;
     x012_unit_has_held_triggers(0x21, 0x2);
-    x012_ai_return_home(0x21,a1,iVar1,param_4,a4);
-    x012_e19(0x21,0x80,iVar1,param_4);
+    x012_ai_return_home(0x21);
+    x012_e19(0x21,0x80);
     x012_round_begin(0x3d,0x80,0xb4);
-    iVar1 = 1;
     x012_unit_has_held_triggers(0x21, 0x1);
-    x012_ai_return_home(0x21,iVar1,a2,param_4,a4);
-    iVar1 = 0x14;
+    x012_ai_return_home(0x21);
     x012_unit_set_trigger_mask(0x21,0x14);
-    x012_cost_fill(10,iVar1,a2,param_4,a4,a5);
-    x012_e19(0x21,0x80,a2,param_4);
-    x012_map_terrain(0x21,0x101,a2);
+    x012_cost_fill(10);
+    x012_e19(0x21,0x80);
+    x012_map_terrain(0x21,0x101);
     x002_force_nibble_set(0x84,(u8)((uint)*(byte *)((*(volatile u32 *)0x0602A054) + 0x102)));
-    iVar1 = 2;
     x012_unit_has_held_triggers(0x21, 0x2);
-    x012_ai_return_home(0x21,iVar1,a2,param_4,a4);
-    x012_e19(0x21,0x80,a2,param_4);
+    x012_ai_return_home(0x21);
+    x012_e19(0x21,0x80);
     x002_cutscene_end();
   }
   return;

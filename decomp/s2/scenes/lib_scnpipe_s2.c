@@ -5424,7 +5424,7 @@ LIB(X1BTL224, 0x06060A7C) void s2_btl224_06060A7C(void)
 }
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: X1BTL227 ---- */
-extern gh_undefined4 s2_btl227_0605EE58(void);
+extern void s2_btl227_0605EE58(void);
 extern void s2_btl227_0605F388(void);
 extern void s2_btl227_0605F4A0(void);
 extern void s2_btl227_0605F640(void);
@@ -5450,13 +5450,10 @@ LIBSYM(X1BTL227, 0x060650A8) extern u8 s2s_btl227_060650A8[];
 LIBSYM(X1BTL227, 0x060652E4) extern u8 s2s_btl227_060652E4[];
 LIBSYM(X1BTL227, 0x060652E8) extern u8 s2s_btl227_060652E8[];
 LIBSYM(X1BTL227, 0x060652F0) extern u8 s2s_btl227_060652F0[];
-LIB(X1BTL227, 0x0605EE58) gh_undefined4 s2_btl227_0605EE58(void)
+LIB(X1BTL227, 0x0605EE58) void s2_btl227_0605EE58(void)
 {
   s32 extraout_r0;
-  gh_undefined4 uVar1;
   int iVar2;
-  gh_undefined4 pipe_r0;
-  gh_undefined4 extraout_r0_00;
   
   (*(char *volatile *)((u32)((u32)&s2s_btl227_060650A8))) = (char *)*(*(u32 *volatile *)0x00290000);
   if ((((int)*(*(char *volatile *)((u32)((u32)&s2s_btl227_060650A8))) & 2U) == 0) || (((int)*(*(char *volatile *)((u32)((u32)&s2s_btl227_060650A8))) & 0x80U) != 0)) {
@@ -5469,8 +5466,8 @@ LIB(X1BTL227, 0x0605EE58) gh_undefined4 s2_btl227_0605EE58(void)
   }
   extraout_r0 = ((s32 (*)())((u32)&s2s_btl227_060600CC))();
   if (*(char *)((*(volatile u32 *)0x0602A054) + 0x101) == '\x04') {
-    uVar1 = ((s32 (*)())((u32)&s2s_btl227_0606014C))(((u32)((u32)&s2s_btl227_06061EF0)));
-    return uVar1;
+    ((s32 (*)())((u32)&s2s_btl227_0606014C))(((u32)((u32)&s2s_btl227_06061EF0)));
+    return;
   }
   ((s32 (*)())((u32)&s2s_btl227_0606014C))(((u32)((u32)&s2s_btl227_06061EA0)));
   ((s32 (*)())0x06043D24)(((u32)((u32)&s2s_btl227_06061F18)));
@@ -5479,8 +5476,8 @@ LIB(X1BTL227, 0x0605EE58) gh_undefined4 s2_btl227_0605EE58(void)
   iVar2 = x005_obj_alloc();
   (*(volatile u32 *)((u32)((u32)&s2s_btl227_060652E4))) = iVar2;
   if (iVar2 == 0) {
-    pipe_r0 = ((s32 (*)())s1st_debug_print)(((u32)((u32)&s2s_btl227_0605EE40)),0x18,0x18);
-    return pipe_r0;
+    ((s32 (*)())s1st_debug_print)(((u32)((u32)&s2s_btl227_0605EE40)),0x18,0x18);
+    return;
   }
   *(gh_undefined4 *)(iVar2 + 0x58) = 0;
   *(gh_undefined1 *)(iVar2 + 0x5c) = 0;
@@ -5498,7 +5495,7 @@ LIB(X1BTL227, 0x0605EE58) gh_undefined4 s2_btl227_0605EE58(void)
   *(gh_dword *)(iVar2 + 0x20) = 0x10000;
   *(gh_dword *)(iVar2 + 0x24) = 0x10000;
   x005_obj_set_script(iVar2,((u32)((u32)&s2s_btl227_06064438)));
-  return extraout_r0_00;
+  return;
 }
 
 /* X1BTL227 0x0605F388: LIB, 2 files */
@@ -8496,15 +8493,13 @@ LIB(X1SARA23, 0x0605E1C0) gh_undefined4 s2_sara23_0605E1C0(int param_1)
   int iVar1;
   int iVar2;
   int iVar3;
-  gh_uint extraout_r1;
-  gh_undefined4 uVar4;
   short sVar6;
   int iVar5;
   
   (*(volatile s32 *)((u32)((u32)&s2s_sara23_060622A8))) = (*(volatile s32 *)((u32)((u32)&s2s_sara23_060622A8))) + 1;
-  uVar4 = (gh_undefined4)((gh_ulonglong)((gh_longlong)((*(volatile s32 *)((u32)((u32)&s2s_sara23_060622A8))) * 0x10000) * 0xb60b60b7) >> 0x20);
-  uVar4 = (s32)(uVar4) >> 8;
-  sVar6 = (short)uVar4 + (gh_ushort)((extraout_r1 & 0x80000000) != 0);
+  /* x * 0x10000 / 360: mulsh by 0xB60B60B7, >>8 via the 0x06020DFC helper, and the sign-bit rounding term
+     (Ghidra's register read after the helper was the dividend itself, still in r1) - a plain division */
+  sVar6 = (short)(((s32)((*(volatile s32 *)((u32)((u32)&s2s_sara23_060622A8))) * 0x10000)) / 360);
   iVar5 = (int)sVar6;
   iVar1 = ((s32 (*)())0x060057E0)((s16)(iVar5));
   iVar2 = ((s32 (*)())0x060057E0)((s16)((int)(short)(sVar6 * 5)));
@@ -8526,8 +8521,6 @@ LIB(X1SARA23, 0x0605E26C) gh_undefined4 s2_sara23_0605E26C(int param_1)
   int iVar1;
   int iVar2;
   int iVar3;
-  gh_uint extraout_r1;
-  gh_undefined4 uVar4;
   short sVar6;
   int iVar5;
   
@@ -8536,9 +8529,9 @@ LIB(X1SARA23, 0x0605E26C) gh_undefined4 s2_sara23_0605E26C(int param_1)
   }
   else {
     (*(volatile s32 *)((u32)((u32)&s2s_sara23_060622C0))) = (*(volatile s32 *)((u32)((u32)&s2s_sara23_060622C0))) + 1;
-    uVar4 = (gh_undefined4)((gh_ulonglong)((gh_longlong)((*(volatile s32 *)((u32)((u32)&s2s_sara23_060622C0))) * 0x10000) * 0xb60b60b7) >> 0x20);
-    uVar4 = (s32)(uVar4) >> 8;
-    sVar6 = (short)uVar4 + (gh_ushort)((extraout_r1 & 0x80000000) != 0);
+      /* x * 0x10000 / 360: mulsh by 0xB60B60B7, >>8 via the 0x06020DFC helper, and the sign-bit rounding term
+       (Ghidra's register read after the helper was the dividend itself, still in r1) - a plain division */
+    sVar6 = (short)(((s32)((*(volatile s32 *)((u32)((u32)&s2s_sara23_060622C0))) * 0x10000)) / 360);
     iVar5 = (int)sVar6;
     iVar1 = ((s32 (*)())0x060057E0)((s16)(iVar5));
     iVar2 = ((s32 (*)())0x060057E0)((s16)((int)(short)(sVar6 * 5)));
@@ -8561,8 +8554,6 @@ LIB(X1SARA23, 0x0605E330) gh_undefined4 s2_sara23_0605E330(int param_1)
   int iVar1;
   int iVar2;
   int iVar3;
-  gh_uint extraout_r1;
-  gh_undefined4 uVar4;
   short sVar6;
   int iVar5;
   
@@ -8571,9 +8562,9 @@ LIB(X1SARA23, 0x0605E330) gh_undefined4 s2_sara23_0605E330(int param_1)
   }
   else {
     (*(volatile s32 *)((u32)((u32)&s2s_sara23_060622DC))) = (*(volatile s32 *)((u32)((u32)&s2s_sara23_060622DC))) + 1;
-    uVar4 = (gh_undefined4)((gh_ulonglong)((gh_longlong)((*(volatile s32 *)((u32)((u32)&s2s_sara23_060622DC))) * 0x10000) * 0xb60b60b7) >> 0x20);
-    uVar4 = (s32)(uVar4) >> 8;
-    sVar6 = (short)uVar4 + (gh_ushort)((extraout_r1 & 0x80000000) != 0);
+      /* x * 0x10000 / 360: mulsh by 0xB60B60B7, >>8 via the 0x06020DFC helper, and the sign-bit rounding term
+       (Ghidra's register read after the helper was the dividend itself, still in r1) - a plain division */
+    sVar6 = (short)(((s32)((*(volatile s32 *)((u32)((u32)&s2s_sara23_060622DC))) * 0x10000)) / 360);
     iVar5 = (int)sVar6;
     iVar1 = ((s32 (*)())0x060057E0)((s16)(iVar5));
     iVar2 = ((s32 (*)())0x060057E0)((s16)((int)(short)(sVar6 * 5)));

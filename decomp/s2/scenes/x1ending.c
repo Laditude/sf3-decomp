@@ -34,7 +34,7 @@ void f_060602EC(int *param_1);
 ORIG(0x0605EDE4) void f_0605EDE4(void)
 {
   int iVar1;
-  uint extraout_r2;
+
   int iVar2;
   dword a1;
   uint uVar3;
@@ -42,9 +42,10 @@ ORIG(0x0605EDE4) void f_0605EDE4(void)
   
   uVar3 = 0;
   a1 = 0x60b0000;
-  iVar2 = (int)((ulonglong)((longlong)*(int *)((*(volatile u32 *)0x0602A054) + 4) * 0x91a2b3c5) >> 0x20);
-  FUN_06020df6();
-  uVar4 = iVar2 + (uint)((extraout_r2 & 0x80000000) != 0);
+  /* the play time (frames) in minutes: the original divides by 3600 as a multiply by 0x91A2B3C5, SHC's shift
+     helper 0x06020DF6 (>> 11) and the dividend's sign bit; Ghidra lost the shift (the minutes came out 2048 times
+     too big) and read the sign from a placeholder */
+  uVar4 = *(int *)((*(volatile u32 *)0x0602A054) + 4) / 3600;
   s1st_decompress(0x6061610,a1);
   iVar2 = 0;
   do {
