@@ -176,6 +176,9 @@ input[type=checkbox] { vertical-align: -2px; }
 .town .tev { margin: 3px 0 6px; padding-left: 6px; border-left: 2px solid #24305a; cursor: pointer; }
 .town .tsay ul { margin: 2px 0 4px 18px; padding: 0; }
 .town .tsay li { margin: 1px 0; }
+/* an original disc (/?orig=S3): its battles only; the SF3Sync scene tools out of the way */
+body.orig #btnNew, body.orig #btnFlags, body.orig #btnCheckAll, body.orig #findAll, body.orig #btnFromTemplate,
+body.orig #btnGame, body.orig #btnMonsters, body.orig a.btnlink[href="/campaign"] { display: none !important; }
 /* the Battle tab: the battle's units, the force's places, its events */
 .battle { padding: 6px 10px 24px; }
 .battle .bsum { margin: 2px 0 8px; line-height: 1.5; }

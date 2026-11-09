@@ -3674,7 +3674,9 @@ shared ones is written once (`lib*.c`, `decomp/README.md` "Scene files").
   speed, L translation, X/A zoom; X1RYUTA's S exit and a yes/no question), they sit after the epilogue with X1SAMPLE
   (166) and X1SHOP_T (167), no story scene or scene change asks for rows 165 or 168, and from a row request both stay
   faded out (X1RYUTA, lit by hand, shows only a flat textured floor). Reached through the debug menu's Scn only. The
-  decomp doesn't keep the stale entries' bytes, so in decomp images these two don't play as on the disc.
+  decomp keeps the stale entries' bytes (KEEP() in x006.c, x007.c, x008.c, 9 Nov 2026), so in decomp images these
+  two play as on the disc. Four rows no story reaches: the free rows of S3 for new battles on the original disc
+  (`BATTLE_EDITOR_ORIGINAL.md`).
 
 ## X004, a dead model system (code, 31 Oct 2026)
 
