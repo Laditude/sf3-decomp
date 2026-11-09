@@ -333,14 +333,14 @@ ORIG(0x0605EE6C) void f_0605EE6C(void)
   short sVar3;
   int iVar2;
   short sVar4;
-  
+  short sVar5;
+
   if (((*(volatile s8 *)0x06064BFD) == -1) && ((*(volatile u8 *)0x06064BFC) == '\0')) {
     s1st_sound_cmd(0x25d);
     iVar1 = s1st_rand16();
-    if (iVar1 < 0) {
-      iVar1 = iVar1 + 0x3f;
-    }
-    iVar1 = (s32)(iVar1) >> 6;
+    sVar5 = iVar1;
+    iVar1 = (s32)(iVar1) / 0x40;   /* 06020E00 helper: >>6 */
+    sVar5 = (short)(sVar5 + (short)iVar1 * -0x40 + 0x40);
     iVar1 = s1st_rand16();
     sVar3 = iVar1;
     iVar1 = (s32)(iVar1) / 0x40;
@@ -348,7 +348,8 @@ ORIG(0x0605EE6C) void f_0605EE6C(void)
     sVar4 = iVar2;
     iVar2 = (s32)(iVar2) / 0x40;
     x012_occ_get((s16)((int)(short)(sVar4 + (short)iVar2 * -0x40 + 0x40)),
-                 (s16)((int)(short)(sVar3 + (short)iVar1 * -0x40 + 0x40)));
+                 (s16)((int)(short)(sVar3 + (short)iVar1 * -0x40 + 0x40)),
+                 (s16)sVar5);
   }
   if (((*(volatile s8 *)0x06064BFD) == '\x01') && ((*(volatile u8 *)0x06064BFC) == '\0')) {
     x012_occ_get(0,0, 0x0);

@@ -103,7 +103,7 @@ ORIG(0x0605E208) undefined4 f_0605E208(void)
       *(dword *)((*(volatile u32 *)0x06063F40) + 0x1c) = 0x13333;
       iVar2 = x002_get_unit_record(0x84);
       iVar7 = ((uint)*(byte *)(iVar2 + 0x7e) * 0x20 + 0x10) * 0x10000;
-      FUN_06070450((*(volatile u32 *)0x06063F40),((uint)*(byte *)(iVar2 + 0x7c) * 0x20 + 0x10) * 0x10000);
+      FUN_06070450((*(volatile u32 *)0x06063F40),((uint)*(byte *)(iVar2 + 0x7c) * 0x20 + 0x10) * 0x10000,iVar7);
       (*(volatile u32 *)0x06023AF4) = 0x40;
       s1st_fade_in((*(volatile u32 *)0x06023AF0),0x40);
       s1st_fade_wait();

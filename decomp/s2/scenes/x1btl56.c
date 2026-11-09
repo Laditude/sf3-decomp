@@ -678,7 +678,7 @@ ORIG(0x0605EC10) void f_0605EC10(undefined4 param_1,undefined4 param_2,dword par
     x012_ai_return_home(0x21,iVar1,param_3,param_4,a4);
     x012_e19(0x21,0x80);
     iVar1 = 1;
-    x012_unit_has_held_triggers(0x3d);
+    x012_unit_has_held_triggers(0x3d, 0x1);
     x012_ai_return_home(0x3d,iVar1,param_3,param_4,a4);
   }
   else {
