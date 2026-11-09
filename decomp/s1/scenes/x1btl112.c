@@ -54,12 +54,12 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int
     a4 = FUN_06070408(0x4dea);
     *(undefined1 *)(iVar2 + 0x5c) = 0;
     *(undefined1 *)(a4 + 0x5c) = 0;
-    puVar1 = (*(u8 *volatile *)0x0603CA80);
+    puVar1 = (*(s16 *volatile *)0x0603CA80);
     dVar3 = 0x700000;
-    (*(u8 *volatile *)0x0603CA80)[1] = 0x9000;
+    (*(s16 *volatile *)0x0603CA80)[1] = 0x9000;
     *(*(u16 *volatile *)0x0603CA20) = *puVar1;
     a3 = 0;
-    (*(u16 *volatile *)0x0603CA20)[1] = (*(u8 *volatile *)0x0603CA80)[1];
+    (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
     x012_ai_return_home_ex(0x1400000,-1,0x700000,0,a4,in_pr);
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -68,36 +68,36 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int
     x012_e19(1,0x80,dVar3,a3);
     x012_cost_fill(10,iVar4,dVar3,a3,a4,in_pr);
     iVar4 = 0x4000;
-    x012_unit_slot_param(0);
+    x012_unit_slot_param(0,0x4000);
     iVar6 = -0x4000;
-    x012_unit_slot_param(1);
-    x012_unit_slot_param(0x3d);
-    x012_unit_slot_param(10);
-    x012_unit_slot_param(7);
+    x012_unit_slot_param(1,-0x4000);
+    x012_unit_slot_param(0x3d,0x4000);
+    x012_unit_slot_param(10,-0x4000);
+    x012_unit_slot_param(7,0x4000);
     x012_cost_fill(10,iVar4,dVar3,a3,a4,in_pr);
-    x012_unit_slot_param(0);
-    x012_unit_slot_param(1);
-    x012_unit_slot_param(0x3d);
-    x012_unit_slot_param(10);
-    x012_unit_slot_param(7);
+    x012_unit_slot_param(0,-0x4000);
+    x012_unit_slot_param(1,0x4000);
+    x012_unit_slot_param(0x3d,-0x4000);
+    x012_unit_slot_param(10,0x4000);
+    x012_unit_slot_param(7,-0x4000);
     x012_cost_fill(0x14,iVar6,dVar3,a3,a4,in_pr);
     iVar4 = 0x80;
     x012_e19(-1,0x80,dVar3,a3);
     x012_cost_fill(10,iVar4,dVar3,a3,a4,in_pr);
-    x012_unit_slot_param(0);
-    x012_unit_slot_param(1);
-    x012_unit_slot_param(0x3d);
-    x012_unit_slot_param(10);
+    x012_unit_slot_param(0,0x0);
+    x012_unit_slot_param(1,0x0);
+    x012_unit_slot_param(0x3d,0x0);
+    x012_unit_slot_param(10,0x0);
     iVar4 = 0;
-    x012_unit_slot_param(7);
+    x012_unit_slot_param(7,0x0);
     x012_cost_fill(10,iVar4,dVar3,a3,a4,in_pr);
-    puVar1 = (*(u8 *volatile *)0x0603CA80);
-    *(dword *)((*(u8 *volatile *)0x0603CA80) + 2) = 0xfd000000;
+    puVar1 = (*(s16 *volatile *)0x0603CA80);
+    *(dword *)((*(s16 *volatile *)0x0603CA80) + 2) = 0xfd000000;
     *(undefined4 *)(puVar1 + 6) = 2;
     x012_ai_follow_order(0x3c0000,0x1e0000,dVar3,a3,a4);
     dVar3 = 0x2a80000;
     iVar6 = 1;
-    (*(u8 *volatile *)0x0603CA80)[1] = 0xf000;
+    (*(s16 *volatile *)0x0603CA80)[1] = 0xf000;
     x012_ai_return_home_ex(0x1110000,-1,0x2a80000,1,a4,in_pr);
     iVar4 = 0x80;
     x012_e19(-1,0x80,dVar3,iVar6);
@@ -115,7 +115,7 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int
     x012_path_dirs(0x3e,0x60634c4,dVar3,iVar6,a4,in_pr);
     x012_ai_return_home(0x3e,dVar5,dVar3,iVar6,a4);
     dVar5 = a2;
-    FUN_06070450(iVar2,0x1300000);
+    FUN_06070450(iVar2,0x1300000, 0x1F00000);
     a1 = 0x6061600;
     dVar3 = a1;
     FUN_06070414(iVar2, 0x6061600);
@@ -126,24 +126,24 @@ ORIG(0x0605E4B0) undefined4 f_0605E4B0(undefined4 param_1,undefined4 param_2,int
     dVar5 = 0x60634c4;
     x012_path_dirs(0x3f,0x60634c4,dVar3,iVar6,a4,in_pr);
     x012_ai_return_home(0x3f,dVar5,dVar3,iVar6,a4);
-    FUN_06070450(a4,0x1500000);
-    FUN_06070414(a4);
+    FUN_06070450(a4,0x1500000, 0x1F00000);
+    FUN_06070414(a4, 0x6061600);
     s1st_sound_cmd(0x22d);
     x012_cost_fill(0x1e,a1,a2,iVar6,a4,in_pr);
     iVar2 = 0x80;
     x012_e19(-1,0x80,a2,iVar6);
     x012_cost_fill(10,iVar2,a2,iVar6,a4,in_pr);
-    puVar1 = (*(u8 *volatile *)0x0603CA80);
+    puVar1 = (*(s16 *volatile *)0x0603CA80);
     iVar4 = 1;
     dVar3 = 0x700000;
-    *(dword *)((*(u8 *volatile *)0x0603CA80) + 2) = 0xfe000000;
+    *(dword *)((*(s16 *volatile *)0x0603CA80) + 2) = 0xfe000000;
     puVar1[1] = 0x9000;
     x012_ai_return_home_ex(0x1400000,-1,0x700000,1,a4,in_pr);
     iVar2 = 0x80;
     x012_e19(10,0x80,dVar3,iVar4);
     x012_cost_fill(10,iVar2,dVar3,iVar4,a4,in_pr);
     iVar2 = 1;
-    x012_unit_has_held_triggers(7);
+    x012_unit_has_held_triggers(7, 0x1);
     x012_cost_fill(10,iVar2,dVar3,iVar4,a4,in_pr);
     iVar2 = 4;
     x012_e36(7,4);
@@ -514,7 +514,7 @@ ORIG(0x0605E964) undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int
   x012_e19(0x3d,0x80);
   x012_cost_fill(10);
   x012_unit_has_held_triggers(0, 0x1);
-  x012_unit_has_held_triggers(1);
+  x012_unit_has_held_triggers(1, 0x1);
   x012_unit_has_held_triggers(10, 0x1);
   x012_unit_has_held_triggers(7, 0x1);
   x012_monster(0,1);
@@ -626,7 +626,7 @@ ORIG(0x0605E964) undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int
   dVar4 = dVar3;
   x012_path_dirs(7,0x6063330);
   x012_ai_return_home(7);
-  x012_unit_slot_param(0);
+  x012_unit_slot_param(0, -0x8000);
   x012_unit_slot_param(1, -0x6000);
   x012_unit_slot_param(0x3d, -0x4000);
   x012_unit_slot_param(10, 0x6000);
@@ -736,6 +736,139 @@ ORIG(0x0605E964) undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int
   s1st_fade_wait();
   x002_cutscene_end();
   x002_flag_set(0x43b);
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x006_light_tint ((s32 (*)())0x06043E2C)
+#define f_0605F6A8 ((s32 (*)())0x0605F6A8)
+#define f_06060B20 ((s32 (*)())0x06060B20)
+#define f_06060C50 ((s32 (*)())0x06060C50)
+#define f_06061070 ((s32 (*)())0x06061070)
+#define f_060613C0 ((s32 (*)())0x060613C0)
+int f_0605F128(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
+
+ORIG(0x0605F128) int f_0605F128(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
+{
+  /* funcdiff: --stub 06070150=0x060E0000,06070168=0,060701A4=0,0607024C=0,0607027C=0,06070294=0x060E0000,060702A0=0,06070288=0,060702AC=0,060702B8=0,06070450=0,06070414=0,060700E4=0,06070408=0x060E0000,06070000=0 --nargs 06070150=1,06070168=2,060701A4=3,0607024C=2,0607027C=4,06070294=0,060702A0=4,06070288=0,060702AC=0,060702B8=2,06070450=3,06070414=2,060700E4=2,06070408=1,06070000=1 */
+  /* cutscene: the X022 exports are stubbed so the grid runs the whole sequence */
+  s16 xy[2];
+  u8 *spot;
+  s16 *p;
+  s16 i;
+  int id;
+  int n;
+
+  if (param_1 == 1) {
+    ((u8 *)x002_get_unit_record(0x80))[0x9a] = 3;
+    p = (s16 *)0x060C8000;
+    if (*p != -1) {
+      n = 0;
+      x002_cutscene_begin();
+      i = 0;
+      spot = (u8 *)x022_spotlight(0x4dea);
+      spot[0x5c] = 0;
+      do {
+        id = *p;
+        p++;
+        if (id == -1) break;
+        ((s32 (*)())f_060613C0)(id, &xy[0], &xy[1]);
+        ((u8 *)x022_actor_get(id))[0x5c] = 0;
+        if (id > 0x83) {
+          x022_actor_set_pos(id, (xy[0] * 0x20 + 0x10) << 16, (xy[1] * 0x20 + 0x10) << 16);
+        } else {
+          x022_actor_set_pos(id, xy[0] * 0x200000, (xy[1] * 0x20 + 0x10) << 16);
+        }
+        n++;
+        i = i + 1;
+      } while (i < 0x80);
+      i = 0;
+      s1st_task_add(0x605f5e0, 0x100);
+      *((u8 *)x022_camera_obj() + 0x5d) = 0;
+      x022_camera_move(0x1400000, 0xffa00000, 0x2200000, 1);
+      x022_camera_yaw_to(0, 0x20);
+      x022_camera_wait();
+      x022_camera_wait_rotate();
+      *(u32 *)((*(u32 *volatile *)0x0603CA80) + 1) = 0xfeaaaaab;
+      x022_camera_rotate(0x140000, 0, 0x18, 0);
+      do {
+        x006_light_tint(-1, (i < 8) ? -1 : 0, (i < 4) ? -1 : 0);
+        x022_wait(2);
+        i = i + 1;
+      } while (i < 0xc);
+      x022_wait(0x18);
+      (*(volatile u32 *)0x060637C8) = 0x1000;
+      ((u8 *)x022_actor_get(0x80))[0x5c] = 1;
+      ((s32 (*)())f_0605F6A8)(0x80, 1, (*(volatile u32 *)0x06063A78));
+      x002_flag_set(0x280);
+      ((s32 (*)())f_06060E28)(0x6063a94);
+      ((s32 (*)())f_06061070)(0x60637d4);
+      (*(volatile u32 *)0x06023B04) = 0x98e;
+      x022_say(-1, 0x80);
+      s1st_sound_cmd(0x232);
+      ((s32 (*)())f_06060B20)(99, 0x6063720);
+      ((s32 (*)())f_06060B20)(0x62, 0x60636f0);
+      x022_wait(0x12);
+      *(u32 *)((u8 *)x022_camera_obj() + 0x38) = 0x3333;
+      *(u32 *)((u8 *)x022_camera_obj() + 0x34) = 0x10000;
+      x022_camera_move(0x1400000, 0xffa00000, 0x2d00000, 1);
+      x022_wait(0x68);
+      x022_obj_place_xz(spot, 0x1400000, 0x2a00000);
+      x022_obj_set_script(spot, 0x6061678);
+      s1st_sound_cmd(0x22d);
+      i = 0;
+      do {
+        (*(volatile u32 *)0x060637C8) = (*(volatile u32 *)0x060637C8) + 0x1000;
+        x022_wait(1);
+        i = i + 1;
+      } while (i < 0xf);
+      x022_say(0x80, 0x80);
+      x022_wait(0x18);
+      x022_actor_run_script(0x81, 0x6063580);
+      ((u8 *)x022_actor_get(0x81))[0x5c] = 1;
+      x022_actor_run_script(0x82, 0x6063580);
+      ((u8 *)x022_actor_get(0x82))[0x5c] = 1;
+      x022_wait(0x18);
+      *(u32 *)((u8 *)x022_camera_obj() + 0x38) = 0x8000;
+      *(u32 *)((u8 *)x022_camera_obj() + 0x34) = 0x20000;
+      x022_camera_move(0x1400000, 0xffa00000, 0x2200000, 1);
+      x022_camera_rotate(0xffec0000, 0xa0000, 0x40, 0);
+      x022_actor_run_script(0x83, 0x6063580);
+      ((u8 *)x022_actor_get(0x83))[0x5c] = 1;
+      x022_wait(0x30);
+      *(u32 *)((*(u32 *volatile *)0x0603CA80) + 1) = 0xfe000000;
+      i = 0;
+      do {
+        x006_light_tint(1, (i < 8) ? 1 : 0, (i < 4) ? 1 : 0);
+        x022_wait(2);
+        i = i + 1;
+      } while (i < 0xc);
+      x022_camera_wait();
+      x022_actor_set_pos(0x80, 0x1500000, 0x2b00000);
+      x022_actor_set_pos(0x81, 0x1300000, 0x2900000);
+      x022_actor_set_pos(0x82, 0x1700000, 0x2900000);
+      x022_actor_set_pos(0x83, 0x1500000, 0x2700000);
+      ((s32 (*)())f_0605F6A8)(0x80, 0, (*(volatile u32 *)0x06063A78));
+      spot[0x5c] = 0;
+      if (x002_flag_test(0x44f) == 0) {
+        (*(volatile u32 *)0x06023B04) = 0x990;
+        x022_say(0x3c, 0x80);
+        x022_camera_follow(10, 1);
+        x022_camera_wait();
+        x022_say(10, 0x80);
+      } else {
+        (*(volatile u32 *)0x06023B04) = 0x992;
+        x022_say(0x3c, 0x80);
+        x022_say(0x3c, 0x80);
+      }
+      ((s32 (*)())f_06060C50)(99, 0xfc180000, 0xfc180000);
+      ((s32 (*)())f_06060C50)(0x62, 0xfc180000, 0xfc180000);
+      s1st_task_remove(0x605f5e0);
+      x002_cutscene_end();
+      return n;
+    }
+  }
   return 0;
 }
 

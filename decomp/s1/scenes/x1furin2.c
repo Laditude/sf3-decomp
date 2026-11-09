@@ -312,13 +312,13 @@ ORIG(0x0605EAA4) undefined4 f_0605EAA4(void)
     x022_actor_set_anim(0x3d,3);
     x022_actor_set_pos(0,0x3ef0000,0x3950000);
     x022_actor_turn_to(0,0x2000);
-    puVar1 = (*(u8 *volatile *)0x0603CA80);
-    (*(u8 *volatile *)0x0603CA80)[1] = 0x1000;
+    puVar1 = (*(s16 *volatile *)0x0603CA80);
+    (*(s16 *volatile *)0x0603CA80)[1] = 0x1000;
     *(dword *)(puVar1 + 2) = 0xfeaaaaab;
     *(*(u16 *volatile *)0x0603CA20) = *puVar1;
-    (*(u16 *volatile *)0x0603CA20)[1] = (*(u8 *volatile *)0x0603CA80)[1];
+    (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
     x022_camera_move(0x4100000,-1,0x3900000,0);
-    *(dword *)((*(u8 *volatile *)0x0603CA80) + 2) = 0xfeaaaaab;
+    *(dword *)((*(s16 *volatile *)0x0603CA80) + 2) = 0xfeaaaaab;
     s1st_sound_cmd(0xf);
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
     s1st_fade_wait();
@@ -445,10 +445,10 @@ ORIG(0x0605EAA4) undefined4 f_0605EAA4(void)
     x022_actor_walk_to(0x3e,0x4100000,0x32a0000);
     x022_actor_wait_move(0x3e);
     x022_actor_set_anim(0x3e,1);
-    (*(u8 *volatile *)0x0603CA80)[1] = 0x1000;
+    (*(s16 *volatile *)0x0603CA80)[1] = 0x1000;
     x022_camera_move(0x4100000,-1,0x3900000,1);
-    puVar1 = (*(u8 *volatile *)0x0603CA80);
-    *(undefined4 *)((*(u8 *volatile *)0x0603CA80) + 8) = 0x1e;
+    puVar1 = (*(s16 *volatile *)0x0603CA80);
+    *(undefined4 *)((*(s16 *volatile *)0x0603CA80) + 8) = 0x1e;
     *(dword *)(puVar1 + 2) = 0xfe000000;
     x022_actor_boing(1,1);
     x022_actor_boing(2,1);
@@ -673,5 +673,28 @@ ORIG(0x0605EAA4) undefined4 f_0605EAA4(void)
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xe;
   }
   return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+int f_0605E778(void);
+
+ORIG(0x0605E778) int f_0605E778(void)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  x022_actor_turn_toward(1,0);
+  x022_wait(10);
+  iVar1 = x002_flag_test(0x514);
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x96d;
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = 0x971;
+  }
+  x022_say(1,0x80);
+  iVar1 = x002_cutscene_end();
+  return iVar1;
 }
 

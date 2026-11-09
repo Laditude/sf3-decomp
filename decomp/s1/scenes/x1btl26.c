@@ -153,9 +153,9 @@ ORIG(0x0605E22C) void f_0605E22C(void)
   x012_path_xy(0x12);
   iVar4 = -0x8000;
   x012_unit_slot_param(0, -0x8000);
-  x012_unit_slot_param(1);
-  x012_unit_slot_param(0x3e);
-  x012_unit_slot_param(0x12);
+  x012_unit_slot_param(1,-0x8000);
+  x012_unit_slot_param(0x3e,-0x8000);
+  x012_unit_slot_param(0x12,-0x8000);
   x012_cost_fill(0xf);
   iVar1 = x012_unit_path_to(0);
   *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) & 0xfe;

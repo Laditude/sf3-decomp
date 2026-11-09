@@ -16,7 +16,7 @@ ORIG(0x0605E100) undefined4 f_0605E100(void)
     f_0605E154();
   }
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 1) {
-    x012_battle_tables_mask();
+    x012_battle_tables_mask(0x6060870);
   }
   return 0;
 }
@@ -92,9 +92,9 @@ ORIG(0x0605E154) void f_0605E154(void)
   x012_cost_fill(0x10,iVar3,dVar5,(int)a3,in_stack_ffffffdc,in_pr);
   iVar7 = 0x2000;
   x012_unit_slot_param(0, 0x2000);
-  x012_unit_slot_param(1);
+  x012_unit_slot_param(1,0x2000);
   iVar4 = 0x3d;
-  x012_unit_slot_param(0x3d);
+  x012_unit_slot_param(0x3d,0x2000);
   iVar3 = x012_occ_build();
   *(dword *)(iVar3 + 0x38) = 0x8000;
   iVar3 = x012_occ_build();
@@ -438,7 +438,7 @@ ORIG(0x0605E154) void f_0605E154(void)
   x012_unit_slot_param(0x41, -0x2000);
   x012_cost_fill(0x10,iVar3,dVar5,iVar8,in_stack_ffffffdc,in_pr);
   iVar3 = iVar4;
-  x012_unit_slot_param(0x40);
+  x012_unit_slot_param(0x40,0x4000);
   x012_cost_fill(4,iVar3,dVar5,iVar8,in_stack_ffffffdc,in_pr);
   iVar3 = 0x6000;
   x012_unit_slot_param(0x40, 0x6000);
@@ -467,7 +467,7 @@ ORIG(0x0605E154) void f_0605E154(void)
   x012_e19(0x3e,0x80);
   x012_cost_fill(4,iVar3,dVar5,iVar8,in_stack_ffffffdc,in_pr);
   x012_unit_has_held_triggers(0x3f, 0x1);
-  x012_unit_slot_param(0x40);
+  x012_unit_slot_param(0x40,0x4000);
   x012_cost_fill(7,iVar4,dVar5,iVar8,in_stack_ffffffdc,in_pr);
   iVar3 = 0x2000;
   x012_unit_slot_param(0x41, 0x2000);

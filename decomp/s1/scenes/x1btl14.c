@@ -13,7 +13,7 @@ ORIG(0x0605E3B8) undefined4 f_0605E3B8(undefined4 param_1,int param_2,int param_
   
   x002_flag_set(0x284);
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 1) {
-    x012_battle_tables_mask();
+    x012_battle_tables_mask(0x606022C);
   }
   iVar1 = x002_flag_test(0x48b);
   if (iVar1 == 1) {

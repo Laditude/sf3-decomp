@@ -618,8 +618,8 @@ ORIG(0x0605E888) void f_0605E888(int param_1,int param_2,int param_3,int param_4
   iVar1 = 0x80;
   x012_e19(0,0x80);
   x012_cost_fill(10);
-  x012_unit_slot_param(7);
-  x012_unit_slot_param(10);
+  x012_unit_slot_param(7,-0x8000);
+  x012_unit_slot_param(10,-0x8000);
   x012_unit_set_trigger_mask(0x3d,0);
   iVar1 = 0;
   x012_unit_set_trigger_mask(1,0);

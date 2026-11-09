@@ -12,7 +12,7 @@ ORIG(0x0605E080) undefined4 f_0605E080(undefined4 param_1,int param_2,int param_
   
   x002_cutscene_begin();
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 2) {
-    x012_battle_tables_mask();
+    x012_battle_tables_mask(0x605F890);
     a0 = 0x605f950;
   }
   else {

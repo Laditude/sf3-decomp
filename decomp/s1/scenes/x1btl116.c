@@ -296,10 +296,10 @@ ORIG(0x0605EBB8) void f_0605EBB8(int param_1,int param_2,int param_3,int param_4
   iVar1 = 0x80;
   x012_e19(1,0x80);
   x012_cost_fill(10);
-  x012_unit_slot_param(0);
-  x012_unit_slot_param(1);
-  x012_unit_slot_param(2);
-  x012_unit_slot_param(3);
+  x012_unit_slot_param(0,0x1000);
+  x012_unit_slot_param(1,0x1000);
+  x012_unit_slot_param(2,0x1000);
+  x012_unit_slot_param(3,0x1000);
   x012_cost_fill(10);
   dVar3 = 0x5100000;
   iVar4 = 1;
@@ -336,8 +336,8 @@ ORIG(0x0605EBB8) void f_0605EBB8(int param_1,int param_2,int param_3,int param_4
   iVar1 = 2;
   x012_unit_set_trigger_mask(3,2);
   x012_cost_fill(10);
-  x012_unit_slot_param(0);
-  x012_unit_slot_param(1);
+  x012_unit_slot_param(0, -0x8000);
+  x012_unit_slot_param(1,-0x8000);
   iVar1 = 0x80;
   x012_e19(2,0x80);
   x012_cost_fill(10);
@@ -367,5 +367,98 @@ ORIG(0x0605EBB8) void f_0605EBB8(int param_1,int param_2,int param_3,int param_4
   x012_e19(1,0x80);
   x012_cost_fill(10);
   return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605E6AC(void);
+undefined4 f_0605E82C(int param_1,undefined4 param_2,int param_3,int param_4);
+
+ORIG(0x0605E6AC) undefined4 f_0605E6AC(void)
+{
+  /* funcdiff: --stub 06070060=0,06070030=0,06070468=0 --nargs 06070060=1,06070030=2,06070468=0 */
+  /* cutscene: the X022 exports are stubbed so the grid runs the whole sequence */
+  u32 pipe_frame[5];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  
+  (*(undefined2 *)((u8 *)pipe_frame + 0x0)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x6)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x8)) = 2;
+  (*(undefined2 *)((u8 *)pipe_frame + 0xA)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0xC)) = 3;
+  (*(undefined2 *)((u8 *)pipe_frame + 0xE)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = 0xffff;
+  iVar1 = x002_flag_test(0x48f);
+  if (iVar1 == 0) {
+    (*(code *)0x2431250)(0x15c,0);
+    s1st_fade_to_black(0x73,0x1e);
+    s1st_fade_wait();
+    x002_cutscene_begin();
+    ((s32 (*)())0x06070468)();
+    x022_load_char_sprites((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
+    x022_cutscene_start(0x60604e0);
+    ((s32 (*)())f_0605EBB8)();
+    x002_flag_set(0x48f);
+    x002_cutscene_end();
+  }
+  return 0;
+}
+
+ORIG(0x0605E82C) undefined4 f_0605E82C(int param_1,undefined4 param_2,int param_3,int param_4)
+{
+  /* funcdiff: --stub 06070168=0,06070180=0,0607027C=0,060700E4=0,06070000=0,06070468=0 --nargs 06070168=2,06070180=1,0607027C=4,060700E4=2,06070000=1,06070468=0 */
+  /* cutscene: the X022 exports are stubbed so the grid runs the whole sequence */
+  undefined4 uVar3;
+
+  uVar3 = 0;
+  if (param_1 == 1) {
+    if (x002_flag_test(0x280) == 0) {
+      x002_cutscene_begin();
+      (*(volatile u32 *)0x06023B04) = 0x98a;
+      x022_say(-1, 0x80);
+      x022_wait(10);
+      x022_camera_move(0x4b00000, -1, 0x2900000, 1);
+      *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x7000;
+      x022_wait(0x3c);
+      ((s32 (*)())f_0605E7F4)(0x86);
+      x022_wait(0xf);
+      x022_actor_run_script(0x86, 0x6060558);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x88);
+      x022_wait(0xf);
+      x022_actor_run_script(0x88, 0x60605cc);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x87);
+      x022_wait(0xf);
+      x022_actor_run_script(0x87, 0x60605a0);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x89);
+      x022_wait(0xf);
+      x022_actor_run_script(0x89, 0x6060614);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x8b);
+      x022_wait(0xf);
+      x022_actor_run_script(0x8b, 0x6060688);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x8a);
+      x022_wait(0xf);
+      x022_actor_run_script(0x8a, 0x606065c);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x8c);
+      x022_wait(0xf);
+      x022_actor_run_script(0x8c, 0x60606d0);
+      x022_wait(0xf);
+      ((s32 (*)())f_0605E7F4)(0x8d);
+      x022_wait(0xf);
+      x022_actor_run_script(0x8d, 0x6060718);
+      x022_actor_wait_script(0x8d);
+      uVar3 = 1;
+      x002_cutscene_end();
+      x002_flag_set(0x280);
+    }
+  }
+  return uVar3;
 }
 

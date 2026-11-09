@@ -491,3 +491,191 @@ ORIG(0x0605F8DC) undefined4 f_0605F8DC(void)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_06060510 ((s32 (*)())0x06060510)
+int f_0605EEA8(void);
+int f_0605F200(void);
+
+ORIG(0x0605EEA8) int f_0605EEA8(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x439);
+  if ((iVar1 == 0) && (iVar1 = x002_flag_test(0x437), iVar1 == 0)) {
+    x002_cutscene_begin();
+    x022_camera_move(0x5390000,-1,0x3e20000,1);
+    iVar1 = (*(volatile u32 *)0x0603CA80);
+    *(dword *)((*(volatile u32 *)0x0603CA80) + 4) = 0xfd000000;
+    *(word *)(iVar1 + 2) = 0x5000;
+    x022_actor_set_anim(0,1);
+    x022_actor_turn_to(0,0x2000);
+    f_0605F624(0xdd,0x518,0x3d9,1);
+    x022_actor_turn_to(0,-0x2000);
+    f_0605F624(0xde,0x563,0x43e,1);
+    x022_actor_turn_to(0,0);
+    f_0605F624(0xdc,0x596,0x44c,1);
+    x022_actor_turn_to(0,0x2000);
+    x022_wait(0x14);
+    f_0605F624(0xdd,0x4de,0x426,1);
+    x022_actor_turn_to(0,-0x2000);
+    f_0605F624(0xde,0x550,0x402,1);
+    x022_actor_turn_to(0,0);
+    x022_wait(10);
+    f_0605F624(0xdc,0x5b0,0x460,1);
+    x022_actor_turn_to(0,0x2000);
+    x022_wait(0x14);
+    f_0605F624(0xdd,0x549,0x451,1);
+    x022_actor_turn_to(0,0);
+    f_0605F624(0xde,0x563,0x3d7,1);
+    f_0605F624(0xdc,0x5d9,0x42b,1);
+    x022_actor_turn_to(0,0x2000);
+    x022_wait(0x14);
+    f_0605F624(0xdd,0x570,0x410,1);
+    iVar1 = f_06060478(0xdd);
+    *(undefined2 *)(iVar1 + 8) = 0;
+    x022_wait(1);
+    f_0605F624(0xde,0x590,0x410,1);
+    iVar1 = f_06060478(0xde);
+    *(undefined2 *)(iVar1 + 8) = 0;
+    x022_wait(1);
+    f_0605F624(0xdc,0x590,0x3f0,1);
+    iVar1 = f_06060478(0xdc);
+    *(undefined2 *)(iVar1 + 8) = 0;
+    x022_wait(0x1e);
+    *(dword *)((*(volatile u32 *)0x0603CA80) + 4) = 0xfe000000;
+    x022_actor_set_anim(0,2);
+    x022_actor_walk_to(0,0x5700000,0x3f00000);
+    x022_actor_wait_move(0);
+    x022_actor_set_anim(0,1);
+    x022_actor_turn_to(0,0);
+    x022_wait(10);
+    x022_actor_turn_to(0,0x4000);
+    x022_wait(10);
+    x022_actor_turn_to(0,0);
+    x022_wait(10);
+    x022_actor_turn_to(0,0x4000);
+    x022_wait(10);
+    x022_actor_turn_to(0,0);
+    x022_wait(0x14);
+    x022_actor_boing(0,2);
+    x022_wait(0x14);
+    x022_actor_turn_to(0,0x4000);
+    x022_wait(0x14);
+    x022_actor_boing(0,2);
+    x022_wait(0x14);
+    x022_actor_turn_to(0,-0x4000);
+    x022_wait(0x14);
+    x022_actor_set_anim(0,4);
+    x022_actor_wait_anim(0);
+    x022_wait(0x14);
+    iVar1 = x022_actor_get(0);
+    if (iVar1 != 0) {
+      x022_actor_set_pos(3,*(int *)(iVar1 + 0xc),*(int *)(iVar1 + 0x14));
+    }
+    x022_actor_set_anim(3,2);
+    x022_actor_walk_to(3,0x55b0000,0x3c20000);
+    x022_actor_wait_move(3);
+    x022_actor_set_anim(3,1);
+    x022_actors_face_each_other(3,0);
+    x022_wait(10);
+    (*(volatile u32 *)0x06023B04) = 0x9a3;
+    x022_say(3,0x80);
+    x022_wait(10);
+    x022_actor_set_anim(3,2);
+    iVar1 = x022_actor_get(0);
+    if (iVar1 != 0) {
+      x022_actor_walk_to(3,*(int *)(iVar1 + 0xc),*(int *)(iVar1 + 0x14));
+    }
+    x022_actor_wait_move(3);
+    x022_actor_set_pos(3,0x10000000,0x10000000);
+    s1st_sound_cmd(0x261);
+    x002_cutscene_end();
+    iVar1 = x002_flag_set(0x439);
+  }
+  return iVar1;
+}
+
+ORIG(0x0605F200) int f_0605F200(void)
+{
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x43a);
+  if ((iVar1 == 0) && (iVar1 = x002_flag_test(0x437), iVar1 == 0)) {
+    x002_cutscene_begin();
+    x022_portrait_preload(3);
+    x022_actor_set_anim(0,1);
+    f_06060510(0xd7,0x6061b5c);
+    x022_wait(5);
+    s1st_sound_cmd(0x234);
+    x022_actor_turn_to(0,0x6000);
+    x022_camera_move(0x5600000,-1,0x2540000,1);
+    *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x6000;
+    x022_wait(0x28);
+    f_06060510(0xd7,0x6061b2c);
+    x022_wait(0x1e);
+    s1st_sound_cmd(0x235);
+    s1st_sound_cmd(0x242);
+    x022_wait(0xf);
+    s1st_sound_cmd(0x242);
+    x022_wait(5);
+    s1st_sound_cmd(0x245);
+    x022_wait(10);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(4);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x224);
+    x022_camera_follow(0,1);
+    *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x2000;
+    x022_wait(0x14);
+    s1st_sound_cmd(0x242);
+    iVar1 = x022_actor_get(0);
+    if (iVar1 != 0) {
+      x022_actor_set_pos(3,*(int *)(iVar1 + 0xc),*(int *)(iVar1 + 0x14));
+    }
+    x022_actor_set_anim(3,2);
+    x022_actor_walk_to(3,0x5910000,0x2920000);
+    x022_actor_wait_move(3);
+    x022_actor_set_anim(3,1);
+    x022_actor_turn_toward(3,0);
+    x022_wait(0x14);
+    (*(volatile u32 *)0x06023B04) = 0x9a4;
+    x022_say(3,0x80);
+    x022_wait(10);
+    x022_actor_set_anim(3,2);
+    iVar1 = x022_actor_get(0);
+    if (iVar1 != 0) {
+      x022_actor_walk_to(3,*(int *)(iVar1 + 0xc),*(int *)(iVar1 + 0x14));
+    }
+    x022_actor_wait_move(3);
+    x022_actor_set_pos(3,0x10000000,0x10000000);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(4);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x022_wait(2);
+    s1st_sound_cmd(0x245);
+    x002_cutscene_end();
+    iVar1 = x002_flag_set(0x43a);
+  }
+  return iVar1;
+}
+

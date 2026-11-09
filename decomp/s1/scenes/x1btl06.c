@@ -17,18 +17,18 @@ ORIG(0x0605E09C) void f_0605E09C(undefined4 param_1,int param_2,int param_3,int 
   int in_pr;
   
   x002_cutscene_begin();
-  x012_cost_fill(2,param_2,param_3,param_4,in_pr,unaff_r10);
+  x012_cost_fill(2,param_2,param_3,param_4);
   (*(volatile u32 *)0x06023B04) = 0x987;
   iVar1 = x002_promotion_tier(7);
   x012_e19(iVar1 * 0x3c + 7U | 0x800,0x80,param_3,param_4);
   iVar2 = 2;
   x012_e36(0,2);
-  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar1 = *(int *)(iVar1 + 0x14);
   if (iVar1 < 0) {
     iVar1 = iVar1 + 0xffff;
   }
-  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar2 = *(int *)(iVar2 + 0xc);
   if (iVar2 < 0) {
     iVar2 = iVar2 + 0xffff;
@@ -49,18 +49,18 @@ ORIG(0x0605E160) void f_0605E160(undefined4 param_1,int param_2,int param_3,int 
   int in_pr;
   
   x002_cutscene_begin();
-  x012_cost_fill(2,param_2,param_3,param_4,in_pr,unaff_r10);
+  x012_cost_fill(2,param_2,param_3,param_4);
   (*(volatile u32 *)0x06023B04) = 0x987;
   iVar1 = x002_promotion_tier(7);
   x012_e19(iVar1 * 0x3c + 7U | 0x800,0x80,param_3,param_4);
   iVar2 = 2;
   x012_e36(0,2);
-  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar1 = *(int *)(iVar1 + 0x14);
   if (iVar1 < 0) {
     iVar1 = iVar1 + 0xffff;
   }
-  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar2 = *(int *)(iVar2 + 0xc);
   if (iVar2 < 0) {
     iVar2 = iVar2 + 0xffff;
@@ -81,18 +81,18 @@ ORIG(0x0605E224) void f_0605E224(undefined4 param_1,int param_2,int param_3,int 
   int in_pr;
   
   x002_cutscene_begin();
-  x012_cost_fill(2,param_2,param_3,param_4,in_pr,unaff_r10);
+  x012_cost_fill(2,param_2,param_3,param_4);
   (*(volatile u32 *)0x06023B04) = 0x987;
   iVar1 = x002_promotion_tier(7);
   x012_e19(iVar1 * 0x3c + 7U | 0x800,0x80,param_3,param_4);
   iVar2 = 2;
   x012_e36(0,2);
-  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar1 = *(int *)(iVar1 + 0x14);
   if (iVar1 < 0) {
     iVar1 = iVar1 + 0xffff;
   }
-  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar2 = *(int *)(iVar2 + 0xc);
   if (iVar2 < 0) {
     iVar2 = iVar2 + 0xffff;
@@ -113,18 +113,18 @@ ORIG(0x0605E2E8) void f_0605E2E8(undefined4 param_1,int param_2,int param_3,int 
   int in_pr;
   
   x002_cutscene_begin();
-  x012_cost_fill(2,param_2,param_3,param_4,in_pr,unaff_r10);
+  x012_cost_fill(2,param_2,param_3,param_4);
   (*(volatile u32 *)0x06023B04) = 0x987;
   iVar1 = x002_promotion_tier(7);
   x012_e19(iVar1 * 0x3c + 7U | 0x800,0x80,param_3,param_4);
   iVar2 = 2;
   x012_e36(0,2);
-  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar1 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar1 = *(int *)(iVar1 + 0x14);
   if (iVar1 < 0) {
     iVar1 = iVar1 + 0xffff;
   }
-  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4,in_pr,unaff_r10);
+  iVar2 = x012_unit_path_to(0,iVar2,param_3,param_4);
   iVar2 = *(int *)(iVar2 + 0xc);
   if (iVar2 < 0) {
     iVar2 = iVar2 + 0xffff;

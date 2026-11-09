@@ -432,3 +432,88 @@ LAB_06060058:
   } while( true );
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define FUN_0600ff80 ((s32 (*)())0x0600FF80)
+void f_0605EC0C(void);
+void f_0605ECA0(int param_1,int *param_2);
+void f_0606042C(undefined4 param_1,int param_2);
+
+ORIG(0x0605EC0C) void f_0605EC0C(void)
+{
+  volatile int pos[2];   /* the original's 8-byte frame */
+  int iVar1;
+  
+  iVar1 = x022_actor_get(0x47);
+  f_0605ECA0(iVar1,(int *)pos);
+  if ((pos[0] == 0x24) && (pos[1] == 0x1f)) {
+    *(*(u32 *volatile *)0x0602A06C) = 0xfe;
+  }
+  else {
+    if ((pos[0] != (*(volatile u32 *)0x060619A0)) || (pos[1] != (*(volatile u32 *)0x060619A4))) {
+      if ((*(volatile s32 *)0x06060E18) < 3) {
+        (*(volatile s32 *)0x06060E18) = (*(volatile s32 *)0x06060E18) + 1;
+      }
+      else {
+        x002_flag_set(0x281);
+        *(*(u32 *volatile *)0x0602A06C) = 0xff;
+        (*(volatile s32 *)0x06060E18) = 0;
+      }
+    }
+    (*(volatile u32 *)0x060619A4) = pos[1];
+    (*(volatile u32 *)0x060619A0) = pos[0];
+  }
+  return;
+}
+
+ORIG(0x0605ECA0) void f_0605ECA0(int param_1,int *param_2)
+{
+  param_2[0] = *(int *)(param_1 + 0xc) / 0x200000 + 2;
+  param_2[1] = 0x34 - *(int *)(param_1 + 0x14) / 0x200000;
+  return;
+}
+
+ORIG(0x0606042C) void f_0606042C(undefined4 param_1,int param_2)
+{
+  /* funcdiff: --nargs 0600FF80=1 */  /* the SR-mask setter reads r4 only */
+  volatile u32 *t = (volatile u32 *)0x0606401C;
+  int iVar2;
+
+  FUN_0600ff80(0xf);
+  iVar2 = param_2 % 0x18;
+  t[0] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064154)));
+  t[1] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064164))) + iVar2 * 0x30;
+  t[2] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064164))) + iVar2 * 0x30;
+  t[3] = (0x18 - iVar2) * 0x18;
+  t[4] = 0;
+  t[6] = (0x17 - iVar2) * 0x30 + s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064154)));
+  t[7] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064164)));
+  t[8] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064164)));
+  t[9] = iVar2 * 0x18;
+  t[10] = 0;
+  iVar2 = (param_2 / 4) % 0x18;
+  t[12] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064164)));
+  t[13] = s1st_tex_addr(0x56) + iVar2 * 0x30;
+  t[14] = s1st_tex_addr(0x53) + iVar2 * 0x30;
+  t[15] = (0x18 - iVar2) * 0x18;
+  t[16] = 2;
+  t[18] = (0x17 - iVar2) * 0x30 + s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064164)));
+  t[19] = s1st_tex_addr(0x56);
+  t[20] = s1st_tex_addr(0x53);
+  t[21] = iVar2 * 0x18;
+  t[22] = 2;
+  t[24] = s1st_tex_addr(0x55);
+  t[25] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06064158)));
+  t[26] = s1st_tex_addr(0x52);
+  t[27] = 0x300;
+  t[28] = 1;
+  t[30] = s1st_tex_addr(0x57);
+  t[31] = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x0606415A)));
+  t[32] = s1st_tex_addr(0x54);
+  t[33] = 0x400;
+  t[34] = 1;
+  FUN_0600ff80(0);
+  return;
+}
+
