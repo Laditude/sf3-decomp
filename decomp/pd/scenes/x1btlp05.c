@@ -277,7 +277,7 @@ ORIG(0x0605E8D0) __attribute__((optimize("no-tree-switch-conversion", "no-jump-t
   int iVar2;
   int iVar4;
   s16 *a3;
-  register int unaff_r12 asm("r12");
+  int unit = 0;  /* the unit index the three battle-state arms set (r12 in the original) */
 
   iVar2 = x002_flagbyte_get(0xce0);
   switch(iVar2) {
@@ -326,28 +326,28 @@ switchD_0605e8f6_default:
   }
   bVar1 = *(byte *)((*(volatile u32 *)0x0602A054) + 0x102);
   if (bVar1 == 2) {
-    unaff_r12 = 0x14;
+    unit = 0x14;
     x012_range_from_cost(0x6060f52,0x2d0000);
     x012_battle_deploy(0x6060eec);
   }
   else if (bVar1 < 3) {
     if (bVar1 != 1) goto LAB_0605ea1a;
-    unaff_r12 = 0;
+    unit = 0;
     x012_range_from_cost(0x6060f4c,0x2d0000);
     x012_battle_deploy(0x6060ebc);
   }
   else {
     if (bVar1 != 3) goto LAB_0605ea1a;
-    unaff_r12 = 7;
+    unit = 7;
     x012_range_from_cost(0x6060f58,0x2d0000);
     x012_battle_deploy(0x6060f1c);
   }
 LAB_0605ea1a:
-  x012_ai_strategy_item(unaff_r12,0x1b00000,0x1b00000);
-  x012_unit_slot_param(unaff_r12,-0x8000);
+  x012_ai_strategy_item(unit,0x1b00000,0x1b00000);
+  x012_unit_slot_param(unit,-0x8000);
   iVar2 = x012_occ_build();
   *(undefined1 *)(iVar2 + 0x5d) = 0;
-  iVar2 = x012_unit_path_to(unaff_r12);
+  iVar2 = x012_unit_path_to(unit);
   iVar4 = (int)(short)((uint)*(undefined4 *)(iVar2 + 0x10) >> 0x10) << 0x10;
   x012_ai_return_home_ex
             ((int)(short)((uint)*(undefined4 *)(iVar2 + 0xc) >> 0x10) << 0x10,iVar4,
@@ -356,17 +356,17 @@ LAB_0605ea1a:
   (*(s16 *volatile *)0x0603CA80)[1] = 0;
   *(*(u16 *volatile *)0x0603CA20) = *a3;
   (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
-  iVar2 = x012_unit_path_to(unaff_r12,iVar4,0x603ca80,a3);
+  iVar2 = x012_unit_path_to(unit);
   *(undefined1 *)(iVar2 + 0x5c) = 1;
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   x012_cost_fill(0x1e);
-  x012_e41(unaff_r12,1);
-  f_0605EC9C(unaff_r12);
-  f_0605EF1C(unaff_r12);
+  x012_e41(unit,1);
+  f_0605EC9C(unit);
+  f_0605EF1C(unit);
   s1st_sound_cmd(600);
   s1st_wait_frames(0x50);
-  x012_path_dirs(unaff_r12,0x6060e60);
+  x012_path_dirs(unit,0x6060e60);
   x012_cost_fill(0x78);
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();

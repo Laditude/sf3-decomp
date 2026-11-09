@@ -458,7 +458,8 @@ ORIG(0x0605ECAC) int f_0605ECAC(int param_1)
 ORIG(0x0605EDDC) void f_0605EDDC(uint param_1)
 {
   bool bVar1;
-  uint in_r0;
+  uint slot_off;  /* byte offset of the current slot (every use is set first) */
+  uint mode;
   uint uVar2;
   int *piVar3;
   
@@ -499,9 +500,9 @@ ORIG(0x0605EDDC) void f_0605EDDC(uint param_1)
         piVar3 = (int *)((*(volatile s16 *)0x06060660) * 4 + 0x6060668);
         *piVar3 = *piVar3 + 1;
       }
-      in_r0 = (*(volatile s16 *)0x06060660) * 4;
-      if (*(int *)(in_r0 + 0x6060678) < *(int *)(in_r0 + 0x6060668)) {
-        *(int *)(in_r0 + 0x6060668) = 0;
+      slot_off = (*(volatile s16 *)0x06060660) * 4;
+      if (*(int *)(slot_off + 0x6060678) < *(int *)(slot_off + 0x6060668)) {
+        *(int *)(slot_off + 0x6060668) = 0;
         return;
       }
       break;
@@ -511,8 +512,8 @@ ORIG(0x0605EDDC) void f_0605EDDC(uint param_1)
       if (bVar1) {
         (*(volatile u8 *)0x0606065C) = '\x04';
       }
-      in_r0 = (uint)(*(volatile u8 *)0x06060666);
-      if (in_r0 == 1) {
+      mode = (uint)(*(volatile u8 *)0x06060666);
+      if (mode == 1) {
         piVar3 = (int *)((*(volatile s16 *)0x06060660) * 4 + 0x6060668);
         *piVar3 = *piVar3 + -10;
       }
@@ -532,9 +533,9 @@ ORIG(0x0605EDDC) void f_0605EDDC(uint param_1)
         piVar3 = (int *)((*(volatile s16 *)0x06060660) * 4 + 0x6060668);
         *piVar3 = *piVar3 + 10;
       }
-      in_r0 = (*(volatile s16 *)0x06060660) * 4;
-      if (*(int *)(in_r0 + 0x6060678) < *(int *)(in_r0 + 0x6060668)) {
-        *(int *)(in_r0 + 0x6060668) = *(int *)(in_r0 + 0x6060678);
+      slot_off = (*(volatile s16 *)0x06060660) * 4;
+      if (*(int *)(slot_off + 0x6060678) < *(int *)(slot_off + 0x6060668)) {
+        *(int *)(slot_off + 0x6060668) = *(int *)(slot_off + 0x6060678);
       }
     }
   }
