@@ -27,6 +27,8 @@ from disasm import Module
 TC = r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
           '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv']
+# HYBRID_EXTRA_CFLAGS (9 Nov 2026): more flags for an experiment build (a scratch SCENES_OUT), nothing when unset
+CFLAGS += os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()
 # -fno-strict-aliasing -fwrapv (6 Nov 2026): the C reads memory through mismatched pointer types and
 # relies on wrapping arithmetic; without these GCC may assume neither happens (17.8% of module functions differed)
 # -fno-ipa-icf: two identical functions (X013 0x06084410 / 0x06084A0C) each keep their own code, not a jump to the other
@@ -358,6 +360,9 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     obj = os.path.join(work, 'c.o')
     src = open(c_file, encoding='utf-8').read()
     kept = set()                                 # KEPT: the starts left the original's code
+    # HYBRID_KEEP=ADDR,... (9 Nov 2026, for bisecting a scene's lockstep by function): those functions left the
+    # original's code as KEPT ones are (their C compiled noipa, never written), in any build; nothing when unset
+    kept |= {int(x, 16) for x in os.environ.get('HYBRID_KEEP', '').replace(' ', '').split(',') if x}
 
     def compile_c():
         c = c_file
@@ -373,6 +378,7 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
         return [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
 
     orig = compile_c()
+    kept &= {int(n.split('.')[2], 16) for n, _ in orig}       # HYBRID_KEEP: only functions this C defines
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', src, re.M)]
     keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', src, re.M)}

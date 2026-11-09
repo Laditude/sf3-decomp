@@ -49,6 +49,8 @@ def main():
     ap.add_argument('--out', default=os.path.join(WORK, 'decomp_build', 'S3', 'modules'))
     ap.add_argument('--profile')
     ap.add_argument('--pack', action='store_true', help='no overflow area (hybrid.py --pack)')
+    ap.add_argument('--pack-keep', action='store_true', help='with --pack: a function finding no place stays the '
+                                                             'original code (hybrid.py --pack-keep, KEPT)')
     a = ap.parse_args()
     if a.pack and a.out == ap.get_default('out'): a.out = os.path.join(WORK, 'decomp_build', 'S3', 'modules_packed')
     os.makedirs(a.out, exist_ok=True)
@@ -62,7 +64,7 @@ def main():
                os.path.join(ROOT, 'decomp', 's3', m.lower() + '.c'), out, '--report', out + '.txt']
         if ovl and not a.pack: cmd += ['--ovl', f'{ovl:08X}']
         if a.profile: cmd += ['--profile', a.profile]
-        if a.pack: cmd += ['--pack']
+        if a.pack: cmd += ['--pack'] + (['--pack-keep'] if a.pack_keep else [])
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode:
             msg = (r.stdout + r.stderr).strip()
@@ -71,17 +73,19 @@ def main():
         man.append(dict(module=m, base=base, size=os.path.getsize(out), ovl=rng))
         if a.pack:
             rep = open(out + '.txt', encoding='utf-8').read().splitlines()
-            funcs = []
+            funcs, kept = [], 0
             for ln in rep[1:]:
+                if '-> kept original' in ln: kept += 1; continue          # the original's code: nothing to install
                 f = re.match(r'([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+\S+(?:\s+-> moved ([0-9A-F]{8}))?', ln)
                 if f: funcs.append([int(f.group(1), 16), int(f.group(1), 16) + int(f.group(2)),
                                     int(f.group(4) or f.group(1), 16), int(f.group(3))])
             free = re.search(r'(\d+) bytes of the slots free \(the largest part (\d+)\)', rep[0])
             man[-1].update(moved=sum(f[2] != f[0] for f in funcs), free=int(free.group(1)), largest=int(free.group(2)),
-                           funcs=funcs)
+                           funcs=funcs, kept=kept)
             if rng: bad += 1
             print(f'{m}: built, {man[-1]["moved"]} of {len(funcs)} functions moved, {man[-1]["free"]} bytes free '
-                  f'(the largest part {man[-1]["largest"]})' + (f', OVERFLOW FILE {out}.ovl' if rng else ''), flush=True)
+                  f'(the largest part {man[-1]["largest"]})' + (f', {kept} kept original' if kept else '')
+                  + (f', OVERFLOW FILE {out}.ovl' if rng else ''), flush=True)
             continue
         print(f'{m}: built' + (f', overflow {rng[0]:08X}-{rng[1]:08X} ({rng[1] - rng[0]} bytes)' if rng else ''), flush=True)
     # overflow areas of modules that can be resident together, or that share a base, must not overlap (all of

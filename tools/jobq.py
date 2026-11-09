@@ -136,7 +136,10 @@ def run(a):
         # (about 10% on this machine, more than 100 / cpu_count), at least 100 / cpu_count
         per = max(100.0 / os.cpu_count(), cpu / used if used else 0.0)
         for j in ready:
-            if used + j["slots"] > a.budget or ((procs or adopted) and cpu + per * j['slots'] > a.target): break
+            # a job that doesn't fit the slots left lets a smaller one behind it start (9 Nov 2026: a 7-slot test
+            # waiting for slots held back a 2-slot rebuild for half an hour); the load target still stops the queue
+            if used + j["slots"] > a.budget: continue
+            if (procs or adopted) and cpu + per * j['slots'] > a.target: break
             log = open(os.path.join(Q, j['name'] + '.log'), 'w')
             procs[j['name']] = subprocess.Popen(j['cmd'], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             j['state'] = 'running'; j['started'] = time.strftime('%H:%M:%S'); j['pid'] = procs[j['name']].pid
