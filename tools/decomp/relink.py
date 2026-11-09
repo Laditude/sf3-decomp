@@ -36,7 +36,8 @@ def relink(file, disc='S3', out=None):
     build = scenes.OUT
     src = os.path.join(build, 'src', file[:-4] + '.c')
     rep = open(os.path.join(build, file + '.txt'), encoding='utf-8').read()
-    if '-> kept original' in rep: sys.exit(f'{file}: functions kept original: not entirely C')
+    # a function the packed build keeps original (its C found no place among the slots) is linked as C here: the
+    # functions follow one another, so only the code region's total counts (9 Nov 2026)
     text = open(src, encoding='utf-8').read()
     if re.search(r'^\s*ENTRY\(', text, re.M): sys.exit(f'{file}: functions not in C (ENTRY)')
     orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
@@ -103,7 +104,10 @@ def relink(file, disc='S3', out=None):
                     struct.pack_into('>I', data, a - BASE, moved[v]); fixed.append((a, v, moved[v]))
         out = out or os.path.join(build, 'relink', file)
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        open(out, 'wb').write(data)
+        # written only when it changes: a lockstep log newer than the file is then a result for these bytes
+        # (tools/decomp/decomp_image.py takes a relinked file only so)
+        if not (os.path.exists(out) and open(out, 'rb').read() == bytes(data)):
+            open(out, 'wb').write(data)
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
             m.write(f'{file}: {len(place)} functions linked from {lo:08X}, {at - lo} of {hi - lo} bytes; islands '
                     + ', '.join(f'{s:08X}-{e:08X}' for s, e in islands) + '\n')
