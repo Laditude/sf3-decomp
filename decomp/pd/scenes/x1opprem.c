@@ -128,7 +128,8 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
   int iVar4;
   uint uVar5;
   int iVar6;
-  int unaff_r14 = 0x060128E8; /* r14 as the caller leaves it (the sound_cmd address, nonzero) */
+  /* r14 is never set here; the caller (0605E36C) keeps the sound_cmd address in it, nonzero: a count of d-pad moves, tested for 0 at the loop top */
+  int pad_moves = 0x060128E8;
   undefined4 local_24;
   
   iVar4 = 0;
@@ -155,7 +156,7 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
   s1st_task_add(0x605e5a4,0x100);
   s1st_fade_in(0x73,0x1e);
   (*(code *)0x2431290)(0x19a,0x6070000);
-  bVar1 = unaff_r14 == 0;
+  bVar1 = pad_moves == 0;
   do {
     if (bVar1) {
       if (iVar4 != 0x1f) {
@@ -181,7 +182,7 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
       iVar4 = 0;
     }
     else {
-      unaff_r14 = 0;
+      pad_moves = 0;
       iVar4 = 0;
       f_0605E5FC(param_1,0);
       param_1 = uVar5 * 3 + iVar6;
@@ -213,7 +214,7 @@ LAB_0605ea42:
       if ((int)uVar5 < 0) {
         uVar5 = 1;
       }
-      unaff_r14 = unaff_r14 + 1;
+      pad_moves = pad_moves + 1;
       s1st_sound_cmd(0x200);
     }
     if (((*(volatile s16 *)0x060214AE) & 0x2000) != 0) {
@@ -224,7 +225,7 @@ LAB_0605ea42:
       if ((int)uVar5 < 0) {
         uVar5 = 1;
       }
-      unaff_r14 = unaff_r14 + 1;
+      pad_moves = pad_moves + 1;
       s1st_sound_cmd(0x200);
     }
     if (((*(volatile s16 *)0x060214AE) & 0x4000) != 0) {
@@ -233,19 +234,19 @@ LAB_0605ea42:
         iVar6 = 2;
         uVar5 = (uint)(uVar5 == 0);
       }
-      unaff_r14 = unaff_r14 + 1;
+      pad_moves = pad_moves + 1;
       s1st_sound_cmd(0x200);
     }
-    bVar1 = unaff_r14 == 0;
+    bVar1 = pad_moves == 0;
     if (((int)(short)(*(volatile s16 *)0x060214AE) & 0x8000U) != 0) {
       iVar6 = iVar6 + 1;
       if (2 < iVar6) {
         iVar6 = 0;
         uVar5 = (uint)(uVar5 == 0);
       }
-      unaff_r14 = unaff_r14 + 1;
+      pad_moves = pad_moves + 1;
       s1st_sound_cmd(0x200);
-      bVar1 = unaff_r14 == 0;
+      bVar1 = pad_moves == 0;
     }
   } while( true );
 }

@@ -16,7 +16,7 @@
 #define f_060612A0 ((s32 (*)())0x060612A0)
 undefined4 f_0605E8E0(void);
 undefined4 f_06060CC4(short param_1);
-int f_06060D50(short param_1);
+int f_06060D50(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,int param_7,int param_8);
 undefined4 f_06060DB0(short param_1,undefined4 param_2,int param_3,undefined2 *param_4,undefined2 *param_5);
 undefined4 f_06060EB8(short param_1,undefined4 param_2,int param_3,undefined2 *param_4,undefined2 *param_5);
 int f_06061368(short param_1,ushort param_2,int param_3);
@@ -83,24 +83,21 @@ ORIG(0x06060CC4) undefined4 f_06060CC4(short param_1)
   return uVar2;
 }
 
-ORIG(0x06060D50) int f_06060D50(short param_1)
+ORIG(0x06060D50) int f_06060D50(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,int param_7,int param_8)
 {
   code *pcVar1;
   short sVar2;
   int iVar3;
-  short in_stack_00000002;
-  undefined4 in_stack_00000008;
-  undefined4 in_stack_0000000c;
   
   iVar3 = (int)param_1;
   if (((iVar3 - 0x80U & 0xffff) < 2) || (iVar3 == 0x82)) {
-    if (in_stack_00000002 == 1) {
+    if (param_5 == 1) {
       pcVar1 = (code *)0x6061110;
     }
     else {
       pcVar1 = (code *)0x6061000;
     }
-    sVar2 = (*pcVar1)(iVar3,in_stack_00000008,in_stack_0000000c);
+    sVar2 = (*pcVar1)(iVar3,param_7,param_8);
     iVar3 = (int)sVar2;
   }
   else {
