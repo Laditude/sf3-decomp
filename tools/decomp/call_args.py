@@ -28,7 +28,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'emu'))
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
 from paths import WORK
+from disasm import Module
 BASE = 0x0605E000
 SLOTS = (0x06070000, 0x06070480)             # the export tables at 0x06070000 (X012 or X022)
 ORIG_RE = re.compile(r'^ORIG\(0x([0-9A-Fa-f]{8})\)', re.M)
@@ -57,6 +59,30 @@ def engine_counts():
     return out
 
 
+def engine_params():
+    """{address: parameters} of the engine functions with C, not capped, by their own address and by their modules'
+    export thunks (a scene calls X003's export 32 at 0x06036980, which jumps to 0x0603A854); the shared slots at
+    0x06070000 by the larger of X012's and X022's counts"""
+    from disasm import exports, find_base
+    sys.path.insert(0, os.path.join(ROOT, 'emu'))
+    out = {}
+    for p in glob.glob(os.path.join(ROOT, 'decomp', 's3', '*.c')):
+        own = {int(m.group(1), 16): nparams(m.group(4)) for m in SIG_RE.finditer(open(p, encoding='utf-8').read())}
+        out.update(own)
+        b = os.path.join(WORK, 'S3', os.path.basename(p)[:-2].upper() + '.BIN')
+        if not os.path.exists(b) or os.path.basename(p).startswith('1st'): continue
+        d = open(b, 'rb').read()
+        base = find_base(d)
+        if base is None or base == 0x06070000: continue
+        for off, tgt in exports(d):
+            if tgt in own: out[base + off] = own[tgt]
+    import scene_test
+    x22, x12, _ = scene_test.export_slots()
+    for slot in set(x22) | set(x12):
+        out[slot] = max(x22.get(slot, ('', 0))[1], x12.get(slot, ('', 0))[1])
+    return out
+
+
 def call_count(body, s, tgt, counts):
     """the registers the callee of the call at body[s:] reads: a call the C names x022_... by X022's count at a shared
     export slot (the converter's judgement that X022 is loaded there; 9 Nov 2026: X022's actor_get reads r4 alone,
@@ -80,15 +106,24 @@ def sx(v, bits):
     return v - (1 << bits) if v >> (bits - 1) & 1 else v
 
 
-def trace(code, start, end, pcs=False):
+def trace(code, start, end, pcs=False, pushes=None):
     """[(target or None, {reg: value or None} of r4-r7 set for the call)] for each jsr/bsr reachable from start in
     [start, end), in address order. A data flow over the function's branches (9 Nov 2026; before, one straight pass
     that forgot everything at a branch, and decoded literal pools as code: S1 X1BTL112's actor_turn_to got r5 =
     -0x8000 before a branch, and data words made calls the C doesn't have): each instruction's state is the join of
     the paths reaching it, a register's value kept where every path agrees, a register "set for the call" where every
-    path set it since its last call; only code reachable from the start is read."""
+    path set it since its last call; only code reachable from the start is read. pushes ({}): each call's count of
+    words pushed (mov.l Rm,@-r15) since the previous call on every path to it (its stack arguments; the prologue's
+    saves not counted), where the paths agree."""
     rd16 = lambda a: int.from_bytes(code[a - BASE:a - BASE + 2], 'big')
-    states, work, calls = {start: ({}, frozenset())}, [start], {}
+    body0 = start                                                    # after the prologue's saves of r8-r14 and pr
+    while rd16(body0) & 0xFF0F == 0x2F06 and 8 <= rd16(body0) >> 4 & 15 <= 14 or rd16(body0) == 0x4F22: body0 += 2
+    states, work, calls = {start: ({'push': 0, 'entry': 1}, frozenset())}, [start], {}
+    mod = Module(code, BASE)
+
+    def step(pc, w, regs, fresh):
+        if w & 0xFF0F == 0x2F06 and pc >= body0 and 'push' in regs: regs['push'] += 1
+        exec_one(pc, w, regs, fresh, rd16, code)
 
     def merge(pc, regs, fresh):
         if not (start <= pc < end - 1): return                       # a jump out of the function: not followed
@@ -108,28 +143,43 @@ def trace(code, start, end, pcs=False):
         w = rd16(pc)
         if w & 0xF0FF == 0x400B or w & 0xF000 == 0xB000:             # jsr @Rn / bsr: a call
             tgt = regs.get(w >> 8 & 15) if w & 0xF000 == 0x4000 else pc + 4 + sx(w & 0xFFF, 12) * 2
-            exec_one(pc + 2, rd16(pc + 2), regs, fresh, rd16, code)  # the delay slot
+            step(pc + 2, rd16(pc + 2), regs, fresh)                  # the delay slot
             via = w >> 8 & 15 if w & 0xF000 == 0x4000 else None      # the register jumped through: not an argument
             args = {r: regs.get(r) for r in range(4, 8) if r in fresh and r != via}
+            # the pushed words are this call's stack arguments only when it gets all four register arguments too;
+            # otherwise they wait for a later call (an outer call's arguments pushed before an inner call is made:
+            # S1 X1BTL115's 0x02718480(..., x002_get_unit_record(a0), ...))
+            pend = regs.get('push')
+            full = regs.get('entry') or all(r in fresh for r in range(4, 8))   # (before the first call: the
+                                                                                 # incoming parameters)
+            k = pend if full else 0
             if pc in calls:                                          # reached again by another path: the join
                 t0, a0 = calls[pc]
                 args = {r: (v if a0[r] == v else None) for r, v in args.items() if r in a0}
                 tgt = tgt if t0 == tgt else None
+                if pushes is not None and pushes.get(pc) != k: k = None
             calls[pc] = (tgt, args)
+            if pushes is not None: pushes[pc] = k
             for r in range(8): regs.pop(r, None)
+            regs.pop('entry', None)
+            regs['push'] = 0 if full else pend
             merge(pc + 4, regs, ())
+        elif w == 0x402B:                                            # jmp @r0: a switch goes on in its cases
+            for t, _ in mod.switch_table(pc):                        # (9 Nov 2026: S1 X1BTL128 0x0605FD4C's calls
+                merge(t, {r: v for r, v in regs.items() if r not in (0, 1, 2, 3)},     # all sit in a switch's cases)
+                      fresh - {0, 1, 2, 3})
         elif w == 0x000B or w & 0xF0FF in (0x402B, 0x0023):          # rts / jmp / braf: the path ends
             continue
         elif w & 0xF000 == 0xA000:                                   # bra (delayed)
-            exec_one(pc + 2, rd16(pc + 2), regs, fresh, rd16, code)
+            step(pc + 2, rd16(pc + 2), regs, fresh)
             merge(pc + 4 + sx(w & 0xFFF, 12) * 2, regs, fresh)
         elif w & 0xFF00 in (0x8900, 0x8B00):                         # bt / bf
             merge(pc + 2, regs, fresh); merge(pc + 4 + sx(w & 0xFF, 8) * 2, regs, fresh)
         elif w & 0xFF00 in (0x8D00, 0x8F00):                         # bt/s / bf/s: the delay slot on both paths
-            exec_one(pc + 2, rd16(pc + 2), regs, fresh, rd16, code)
+            step(pc + 2, rd16(pc + 2), regs, fresh)
             merge(pc + 4, regs, fresh); merge(pc + 4 + sx(w & 0xFF, 8) * 2, regs, fresh)
         else:
-            exec_one(pc, w, regs, fresh, rd16, code)
+            step(pc, w, regs, fresh)
             merge(pc + 2, regs, fresh)
     return [((pc,) + calls[pc] if pcs else calls[pc]) for pc in sorted(calls)]
 
@@ -137,28 +187,49 @@ def trace(code, start, end, pcs=False):
 CAST_CALL = re.compile(r'\(\s*\*\s*\(\s*\w+\s*\*\s*\)\s*0x([0-9A-Fa-f]{7,8})\s*\)\s*\(')   # (*(gh_code *)0x2431200)(
 
 
+NAME_CAST_CALL = re.compile(r'\(\(\s*\w+\s*\(\*\)\(\)\s*\)\s*(\w+)\s*\)\s*\(')
+
+
+def own_names(text):
+    """{name: address} of the functions a source defines (ORIG(0x...) and LIB(FILE, 0x...) lines)"""
+    out = {}
+    for m in re.finditer(r'(?:ORIG\(0x([0-9A-Fa-f]{8})\)|LIB\(\w+,\s*0x([0-9A-Fa-f]{8})\))[^(;{]*?\b(\w+)\s*\(', text):
+        out[m.group(3)] = int(m.group(1) or m.group(2), 16)
+    return out
+
+
 def stack_short(disc, files):
-    """calls in the scene C passing fewer arguments than the original pushes for them: the original's compiler pops a
-    call's stack arguments (fifth on) right after it (add #4k,r15 after the delay slot), so k is read there; the C's
-    calls pair with the original's to the same address in order, per function (9 Nov 2026: S2's temples stopped
-    because the C passed four arguments to SF3X's cart loader 0x02431200, which takes six, the last two on the
-    stack). [dict(file, func, src, line, call, tgt, n, k)]"""
+    """calls in the scene C passing fewer arguments than the original pushes for them: a call's stack arguments (fifth
+    on) are the words pushed since the previous call on every path to it (trace()'s pushes), capped by the callee's
+    parameter count where it has C (its own file's, or the engine's by address or export thunk); the C's calls pair
+    with the original's to the same address in order, per function (9 Nov 2026: S2's temples stopped because the C
+    passed four arguments to SF3X's cart loader 0x02431200, which takes six, the last two on the stack; S1 X1BTL128's
+    f_0605FD4C passed four to its own seven-argument f_060611C0). [dict(file, func, src, line, call, tgt, n, k)]"""
     srcd, origd, cache = folders(disc)
     out = []
-    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):
-        file = os.path.basename(p)[:-2].upper() + '.BIN'
+    params = engine_params()                    # a callee with C reads only its parameters: the original's extra
+    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):   # pushed words are unused (9 Nov 2026: scenes push a
+        file = os.path.basename(p)[:-2].upper() + '.BIN'        # fifth word for X003's 4-parameter cursor_new)
         if files and file not in files: continue
         op = os.path.join(origd, file)
         if not os.path.exists(op): continue
         code = open(op, 'rb').read()
         text = open(p, encoding='utf-8').read()
         names = names_of(text)
-        starts = starts_of(cache, file, code)
+        names.update(own_names(text))           # the file's own functions by name too (9 Nov 2026: S1 X1BTL128's
+        starts = starts_of(cache, file, code)   # f_0605FD4C called its 7-argument f_060611C0 with 4)
+        own = {int(m.group(1), 16): nparams(m.group(4)) for m in SIG_RE.finditer(text)}
         marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
         for i, (pos, a) in enumerate(marks):
             stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
             body = text[pos:stop]
             cs = calls_in(body, names)
+            for m in NAME_CAST_CALL.finditer(body):    # ((s32 (*)())f_060611C0)(...)
+                if m.group(1) not in names: continue
+                j, d = m.end(), 1
+                while d and j < len(body):
+                    d += (body[j] == '(') - (body[j] == ')'); j += 1
+                cs.append((m.start(), j, names[m.group(1)], body[m.end():j - 1]))
             for m in CAST_CALL.finditer(body):
                 j, d = m.end(), 1
                 while d and j < len(body):
@@ -167,23 +238,19 @@ def stack_short(disc, files):
             cs.sort()
             if not cs: continue
             fend = min([s for s in starts if s > a] + [BASE + len(code)])
-            oc, rd = [], lambda x: int.from_bytes(code[x - BASE:x + 2 - BASE], 'big') if x + 2 - BASE <= len(code) else 0
-            body0 = a                                          # after the prologue's saves of r8-r14 and pr
-            while rd(body0) & 0xFF0F == 0x2F06 and 8 <= rd(body0) >> 4 & 15 <= 14 or rd(body0) == 0x4F22: body0 += 2
-            prev = body0
-            for pc, tgt, _ in trace(code, a, fend, pcs=True):
-                w = rd(pc + 4)
-                k = (w & 0xFF) // 4 if w >> 8 == 0x7F and not w & 0x80 else 0
-                # stack arguments: pushed since the previous call (the delay slot included) and popped right after;
-                # an add #n,r15 after the last call with no pushes before it is the frame's release, not arguments
-                pushes = sum(1 for x in range(prev, pc + 4, 2) if rd(x) & 0xFF0F == 0x2F06)
-                oc.append((tgt, k if k and pushes == k else 0))
-                prev = pc + 4
+            # stack arguments: the words pushed since the previous call on every path to the call (the delay slot
+            # included; 9 Nov 2026, before: pushed in address order and popped right after, which missed a switch's
+            # cases and the original's pops gathered after several calls, S1 X1BTL128 0x0605FD4C)
+            oc, pushed = [], {}
+            for pc, tgt, _ in trace(code, a, fend, pcs=True, pushes=pushed):
+                oc.append((tgt, pushed.get(pc) or 0))
             for tgt in {c[2] for c in cs}:
                 mine = [c for c in cs if c[2] == tgt]
                 theirs = [k for t, k in oc if t == tgt]
                 if len(mine) != len(theirs): continue                       # unpaired: the register scan lists those
+                want = own.get(tgt, params.get(tgt))
                 for (s, e, _, args), k in zip(mine, theirs):
+                    if k and want is not None: k = max(0, min(k, want - 4))
                     if k and nargs(args) < 4 + k:
                         src, ln = where(text, pos)
                         out.append(dict(file=file, func=a, src=src, line=ln + body[:s].count('\n'), call=body[s:e],
@@ -365,7 +432,8 @@ def trims(disc, files):
         code = open(op, 'rb').read()
         text = open(p, encoding='utf-8').read()
         names = names_of(text)
-        starts = starts_of(cache, file, code)
+        names.update(own_names(text))           # the file's own functions by name too (9 Nov 2026: S1 X1BTL128's
+        starts = starts_of(cache, file, code)   # f_0605FD4C called its 7-argument f_060611C0 with 4)
         marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
         for i, (pos, a) in enumerate(marks):
             stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
