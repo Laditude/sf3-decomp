@@ -1863,11 +1863,13 @@ def orig_new_info(disc, base):
     """what a new battle like row `base` can take: free rows, ids, the scenes to lead in from, the base's hooks"""
     src, pj = orig_source(disc), original.load(disc)
     names = src.place_names()
-    scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, '')} for n in range(src.src.nrows())
-              if n not in original.FREE_ROWS[disc] and src.file(n)[0]]
+    scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, ''), 'way_in': original.way_in(n)}
+              for n in range(src.src.nrows()) if n not in original.FREE_ROWS[disc] and src.file(n)[0]]
     into = next(({'scene': s['row'], 'exit': w[0]} for s in scenes for w in src.words(s['row'])
                  if w[1] == base and s['row'] != base), None)        # the way into the base battle: the default
-    return {'into': into,
+    fronts = len([t for t, _ in original.battle_tables(src.file(base)[1]) if 1 <= t <= 4])
+    return {'into': into, 'fronts': fronts, 'bonus': src.src.row(base)['chp'] > 109,
+            'always': original.ALWAYS_KEEP.get(src.file(base)[0], {}),
             'free': [{'row': r, 'file': src.file(r)[0], 'place': names.get(r, '')} for r in original.free_rows(disc, pj)],
             'ids': original.free_ids(disc, src.src.row(base)['chp'] > 109, pj), 'scenes': scenes,
             'hooks': original.hooks_of(src.file(base)[0]), 'story_hooks': list(original.STORY_HOOKS)}
@@ -2045,8 +2047,7 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, original.save_battle(m.group(1), int(m.group(2)), b.get('battle') or {}))
             m = re.fullmatch(r'/api/orig/(\w+)/new', p)                     # a new battle in a free row
             if m:
-                return self.send(200, original.create_new(m.group(1), orig_source(m.group(1)), b['row'], b['base'], b['from'],
-                                                          b.get('keep') or (), b.get('lost')))
+                return self.send(200, original.create_new(m.group(1), orig_source(m.group(1)), b['row'], b['base'], b))
             m = re.fullmatch(r'/api/orig/(\w+)/new/(\d+)', p)               # its settings changed, or the battle deleted
             if m:
                 if b.get('delete'): original.delete_new(m.group(1), int(m.group(2))); return self.send(200, {'ok': True})

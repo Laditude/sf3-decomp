@@ -102,9 +102,10 @@ function origWords() {
   if (!nb) return `The original ${o.disc} disc's row ${o.row} (${esc(S.battle.x1 || '')}), battle ${S.battle.battle_id.toString(16)}: edited in place`;
   const b = (S.origList || []).find((q) => q.row === o.row) || {};
   return `New battle in row ${o.row}: a copy of row ${nb.base} (${esc(S.battle.x1 || '')}), battle ${nb.battle_id.toString(16)}`
-    + ` (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
-    + ` until it is won; won, the force goes on where that exit goes; lost or left: scene ${nb.lost.scene} entry ${nb.lost.entry}.`
-    + ` The base battle's story hooks: ${nb.keep.length ? nb.keep.join(', ') + ' kept, the rest off' : 'off'}`;
+    + `${nb.name ? `, "${esc(nb.name)}"` : ''} (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
+    + `${nb.after ? ` once flag ${nb.after.toString(16)} is set` : ''} until it is won; won, the force goes on where that exit goes; lost or left: scene ${nb.lost.scene} entry ${nb.lost.entry}.`
+    + ` The base battle's story hooks: ${nb.keep.length ? nb.keep.join(', ') + ' kept, the rest off' : 'off'}`
+    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && nb.battle_id <= 109 && !nb.keep.includes(6) && !nb.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
 }
 
 // a new battle (original discs): a copy of a battle in a row the game never reaches, led into from a scene's exit until
@@ -115,7 +116,7 @@ async function newBattleDialog(edit) {
   if (!nb && !info.free.length) return modal('<p>Every free row has a new battle already (S3: rows 165-168, the developer rooms). Delete one to make another.</p>');
   if (!nb && !info.ids.length) return modal('<p>No battle id is left for a new battle like this one.</p>');
   const place = (s) => `${s.row} ${esc(s.place || '')} (${esc((s.file || '').replace('.BIN', ''))})`;
-  const from = nb ? nb.from : info.into || { scene: info.scenes[0].row, exit: 0 }, lost = nb ? nb.lost : null;
+  const from = nb ? nb.from : info.into || { scene: info.scenes[0].row, exit: 0 }, lost = nb && !nb.lost_auto ? nb.lost : null;
   const hooks = info.story_hooks.filter((k) => info.hooks[k]);
   modal(`<div class="newbattle"><b>${nb ? `New battle in row ${S.orig.row}` : `A new battle like row ${base} (${esc(S.battle.x1 || '')})`}</b>
     <p class="dim">A copy of the battle (its map, units and your edits to them) in a row the game never reaches, with its own
@@ -123,18 +124,26 @@ async function newBattleDialog(edit) {
     ${nb ? '' : `<label>row <select id="nbRow">${info.free.map((r) => `<option value="${r.row}">${place(r)}</option>`).join('')}</select></label>
       <span class="dim">battle id ${info.ids[0].toString(16)}</span>`}
     <div class="bhead">the way in</div>
-    <label>from scene <select id="nbScene">${info.scenes.map((s) => `<option value="${s.row}" ${s.row === from.scene ? 'selected' : ''}>${place(s)}</option>`).join('')}</select></label>
+    <label>from scene <select id="nbScene">${info.scenes.map((s) => `<option value="${s.row}" ${s.row === from.scene ? 'selected' : ''} ${s.way_in[0] ? '' : 'disabled'} title="${esc(s.way_in[1])}">${place(s)}${s.way_in[0] ? (s.way_in[1] === 'checked in the game' ? '' : '  (not checked)') : '  (can\'t: ' + esc(s.way_in[1]) + ')'}</option>`).join('')}</select></label>
     <label>its exit <select id="nbExit"></select></label>
+    <label title="A story flag (hex): until it is set the exit leads where it always did, then into the battle. A battle's won flag (380 + its id) makes it 'after that battle'. Empty: from the start of the game">not before story flag <input id="nbAfter" value="${nb && nb.after ? nb.after.toString(16) : ''}" placeholder="from the start" style="width:8em"></label>
+    <span class="dim">The exit's own story turns (a pending event or battle on it) still come first.</span>
+    <label title="The place a save made during this battle shows in the file list. Empty: the base battle's">place name <input id="nbName" value="${esc(nb && nb.name || '')}" placeholder="as the base battle's" maxlength="24" style="width:16em"></label>
     <div class="bhead">lost or left (Egress)</div>
-    <label><input type="radio" name="nbLost" value="back" ${lost ? '' : 'checked'}> back to the scene it came from</label>
+    <label title="Led in from a battle's exit: where that battle's own defeat goes, so it isn't fought again"><input type="radio" name="nbLost" value="back" ${lost ? '' : 'checked'}> back to the scene it came from</label>
     <label><input type="radio" name="nbLost" value="set" ${lost ? 'checked' : ''}> scene <input id="nbLostScene" type="number" value="${lost ? lost.scene : ''}" style="width:5em">
       entry <input id="nbLostEntry" type="number" value="${lost ? lost.entry : ''}" style="width:4em"></label>
     <div class="bhead">the base battle's story <span class="dim">(ticked: kept; the rest are off: no talk, cutscenes or story flags from them)</span></div>
-    ${hooks.map((k) => `<label class="nbhook"><input type="checkbox" data-hook="${k}" ${nb && nb.keep.includes(k) ? 'checked' : ''}> <b>${k}</b> ${esc(info.hooks[k])}</label>`).join('')
+    ${info.fronts > 1 && !info.bonus ? `<span class="dim">This battle has ${info.fronts} fronts, and hooks 6 and 8 move the force between them: with both off the copy plays the force's own front only (the other fronts' monsters stay off the field). Keeping them brings their talk and recruits too.</span>` : ''}
+    ${hooks.map((k) => info.always[k] ? `<label class="nbhook" title="Always kept: it ${esc(info.always[k])}"><input type="checkbox" checked disabled> <b>${k}</b> ${esc(info.hooks[k])} <span class="dim">(always kept: it ${esc(info.always[k])})</span></label>`
+      : `<label class="nbhook"><input type="checkbox" data-hook="${k}" ${nb && nb.keep.includes(k) ? 'checked' : ''}> <b>${k}</b> ${esc(info.hooks[k])}</label>`).join('')
       || '<span class="dim">none: the base battle has no story hooks</span>'}
     </div>`, async () => {
+    const after = $('nbAfter').value.trim().replace(/^0x/i, '');
+    if (after && !/^[0-9a-f]{1,3}$/i.test(after)) { status('"not before story flag" takes a flag number in hex (e.g. 3d7)', 'err'); return false; }
     const body = { from: { scene: +$('nbScene').value, exit: +$('nbExit').value },
-      keep: [...document.querySelectorAll('[data-hook]')].filter((c) => c.checked).map((c) => +c.dataset.hook) };
+      keep: [...document.querySelectorAll('[data-hook]')].filter((c) => c.checked).map((c) => +c.dataset.hook),
+      after: after ? parseInt(after, 16) : 0, name: $('nbName').value.trim(), lost: null };
     if (document.querySelector('[name=nbLost]:checked').value === 'set') body.lost = { scene: +$('nbLostScene').value, entry: +$('nbLostEntry').value };
     try {
       if (nb) { await api(`/api/orig/${ORIG}/new/${S.orig.row}`, body); await loadOrig(S.orig.row); }
@@ -143,8 +152,10 @@ async function newBattleDialog(edit) {
     } catch (x) { status(x.message, 'err'); return false; }
   }, nb ? 'Save' : 'Make it');
   const fillExits = async () => {
-    const ex = await api(`/api/orig/${ORIG}/exits/${$('nbScene').value}`), seen = new Set();
-    $('nbExit').innerHTML = ex.filter((w) => !seen.has(w.exit) && seen.add(w.exit)).map((w) => `<option value="${w.exit}" ${w.exit === from.exit && +$('nbScene').value === from.scene ? 'selected' : ''}>exit ${w.exit}: to ${w.scene} ${esc(w.place || '')} (${esc((w.file || '?').replace('.BIN', ''))}) entry ${w.entry}${w.guard !== 0xFFF ? ` while flag ${w.guard.toString(16)} is clear` : ''}</option>`).join('')
+    const ex = await api(`/api/orig/${ORIG}/exits/${$('nbScene').value}`), by = new Map();
+    for (const w of ex) { if (!by.has(w.exit)) by.set(w.exit, []); by.get(w.exit).push(w); }
+    const to = (w) => `${w.scene} ${esc(w.place || '')} (${esc((w.file || '?').replace('.BIN', ''))}) entry ${w.entry}${w.guard !== 0xFFF ? ` while flag ${w.guard.toString(16)} is clear` : ''}`;
+    $('nbExit').innerHTML = [...by].map(([e, ws]) => `<option value="${e}" ${e === from.exit && +$('nbScene').value === from.scene ? 'selected' : ''}>exit ${e}: to ${ws.map(to).join('; then ')}</option>`).join('')
       || '<option value="">no exits</option>';
   };
   $('nbScene').onchange = fillExits; await fillExits();

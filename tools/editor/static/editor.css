@@ -366,4 +366,5 @@ body.template #code { color: #9fb0d0; }
 .newbattle p { margin: 2px 0 4px; }
 .newbattle .bhead { color: var(--gold); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 0; }
 .newbattle select { max-width: 640px; }
-.newbattle .nbhook { display: block; font-size: 12px; line-height: 1.4; }
+.newbattle .nbhook { display: block; font-size: 12px; line-height: 1.4; white-space: normal; }
+.newbattle label, .newbattle span { white-space: normal; }
