@@ -483,3 +483,44 @@ ORIG(0x06060F24) int f_06060F24(int param_1)
   return iVar2;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605FBC8 ((s32 (*)())0x0605FBC8)
+void f_06060E24(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, dword param_5);
+
+ORIG(0x06060E24) void f_06060E24(undefined4 param_1,undefined4 param_2,undefined4 param_3,undefined4 param_4, dword param_5)
+{
+  uint uVar1;
+  int iVar2;
+  
+  if (param_5 == 0xffffffff) {
+    uVar1 = s1st_rand16();
+    iVar2 = uVar1 + ((int)uVar1 / 0xb + ((int)uVar1 >> 0x1f) + (uint)((uVar1 & 0x80000000) != 0)) *
+                    -0xb;
+    if (iVar2 < 10) {
+      param_5 = iVar2 + 0xa37;
+    }
+    else {
+      param_5 = 0x908;
+    }
+  }
+  (*(volatile u32 *)0x0606142C) = 0;
+  s1st_task_add(0x605fc44,0x100);
+  (*(volatile u32 *)0x06062258) = param_2;
+  (*(volatile u32 *)0x0606225C) = param_3;
+  (*(volatile u32 *)0x06062260) = param_4;
+  f_0605FBC8(0x6062258);
+  s1st_sound_cmd(0x207);
+  x022_wait(0xc);
+  (*(volatile u32 *)0x06023B04) = param_5;
+  x022_say(-1,0x80);
+  (*(volatile u32 *)0x0606225C) = param_4;
+  (*(volatile u32 *)0x06062260) = param_3;
+  f_0605FBC8(0x6062258);
+  x002_flag_clear(0x141);
+  x022_wait(3);
+  s1st_sound_cmd(0x216);
+  s1st_task_remove(0x605fc44);
+  return;
+}
+

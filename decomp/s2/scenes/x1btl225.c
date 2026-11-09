@@ -35,7 +35,7 @@ ORIG(0x0605E1FC) undefined4 f_0605E1FC(void)
       a3 = 0;
       a2 = -1;
       iVar1 = -1;
-      x012_ai_return_home_ex(-1,-1,-1,0,in_pr,unaff_r8);
+      x012_ai_return_home_ex(-1,-1,-1,0);
       x012_ai_move_and_act
                 (0x9b,iVar1,a2,a3,in_pr,unaff_r8,in_stack_00000000,in_stack_00000004,
                  in_stack_00000008,in_stack_0000000c,in_stack_00000010);

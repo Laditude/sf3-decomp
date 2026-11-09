@@ -64,3 +64,20 @@ ORIG(0x0605E0C4) void f_0605E0C4(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+int f_0605E22C(void);
+
+ORIG(0x0605E22C) int f_0605E22C(void)
+{
+  int iVar1;
+  
+  x002_cutscene_begin();
+  s1st_debug_print(0x605e210,0x13,0x16);
+  s1st_debug_print_dec((u8)((int)*(undefined1 *)((*(volatile u32 *)0x0602A054) + 0xfc)),0x13,0x17);
+  (*(volatile u32 *)0x06023B04) = 0x9ca;
+  x022_say_face(0x22,0x80,0x22);
+  iVar1 = x002_cutscene_end();
+  return iVar1;
+}
+

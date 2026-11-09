@@ -59,17 +59,17 @@ ORIG(0x0605ED34) void f_0605ED34(undefined4 param_1,int param_2,int param_3,int 
     dVar2 = 0x6061304;
     *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x9556;
     f_0605FF90(0x46, 0x6061304);
-    x012_cost_fill(0x14,dVar2,param_3,param_4,in_pr,unaff_r10);
-    iVar1 = x012_unit_path_to(0x14,dVar2,param_3,param_4,in_pr,unaff_r10);
+    x012_cost_fill(0x14,dVar2,param_3,param_4);
+    iVar1 = x012_unit_path_to(0x14,dVar2,param_3,param_4);
     *(undefined1 *)(iVar1 + 0x5d) = 0;
-    x012_unit_path_to_partial(0x14,0x20000,0x10000,param_4,in_pr,unaff_r10);
+    x012_unit_path_to_partial(0x14,0x20000,0x10000,param_4);
     x012_e36(0x14,2);
     dVar2 = 0x6700000;
-    x012_AI(0x14,0x2300000,0x6700000,param_4,in_pr);
+    x012_AI(0x14,0x2300000,0x6700000,param_4);
     x012_unit_slot_flags(0x14);
     iVar1 = 1;
     x012_e36(0x14,1);
-    iVar1 = x012_unit_path_to(0x14,iVar1,dVar2,param_4,in_pr,unaff_r10);
+    iVar1 = x012_unit_path_to(0x14,iVar1,dVar2,param_4);
     *(undefined1 *)(iVar1 + 0x5c) = 0;
     s1st_sound_cmd(0x20c);
     *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xb;
@@ -91,7 +91,7 @@ LAB_0605ee3c:
     }
     if ((*(volatile s16 *)0x06061644) == 6) {
       s1st_sound_cmd(0x236);
-      x012_cost_fill(0x30,param_2,param_3,param_4,in_pr,unaff_r10);
+      x012_cost_fill(0x30,param_2,param_3,param_4);
       (*(volatile u32 *)0x06023B04) = 0xa1e;
       iVar1 = 0x81d;
     }
@@ -101,7 +101,7 @@ LAB_0605ee3c:
         goto LAB_0605ee3c;
       }
       s1st_sound_cmd(0x236);
-      x012_cost_fill(0x30,param_2,param_3,param_4,in_pr,unaff_r10);
+      x012_cost_fill(0x30,param_2,param_3,param_4);
       (*(volatile u32 *)0x06023B04) = 0xa1f;
       iVar1 = 0x81d;
     }
@@ -155,13 +155,13 @@ ORIG(0x0605E144) void f_0605E144(undefined4 param_1,undefined4 param_2,int param
   x012_AI(0x3d,0x2b00000,0x6b00000);
   x012_unit_slot_flags(0x3d);
   x012_e36(0x3d,1);
-  x012_unit_slot_param(0x3d);
+  x012_unit_slot_param(0x3d, -0x8000);
   x012_ai_strategy_item(0x15,0x2d00000,0x6900000);
   x012_e36(0x15,2);
   x012_AI(0x15,0x2d00000,0x6b00000);
   x012_unit_slot_flags(0x15);
   x012_e36(0x15,1);
-  x012_unit_slot_param(0x15);
+  x012_unit_slot_param(0x15, -0x8000);
   x012_cost_fill(0x10);
   x012_unit_slot_param(0x14, 0x0);
   iVar1 = 0x14;

@@ -25,7 +25,6 @@
 #define x006_stream_busy ((s32 (*)())0x06043DA8)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define FUN_06020dda ((s32 (*)())0x06020DDA)
-#define FUN_06020e00 ((s32 (*)())0x06020E00)
 #define f_0605F280 ((s32 (*)())0x0605F280)
 #define f_060601F0 ((s32 (*)())0x060601F0)
 #define f_06060270 ((s32 (*)())0x06060270)
@@ -849,17 +848,17 @@ LAB_0605f75a:
 
 ORIG(0x0605F7C0) void f_0605F7C0(void)
 {
-  uint extraout_r2;
+  int x;
   dword a1;
   int iVar1;
   
   s1st_15620();
   s1st_1568A(0);
   s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile s16 *)0x06023A1C));
-  iVar1 = (int)((ulonglong)((longlong)(*(volatile u32 *)0x060611AC) * 0x7e07e07f) >> 0x20);
-  FUN_06020e00();
+  x = (int)(*(volatile u32 *)0x060611AC);
+  iVar1 = ((s32)((int)(((longlong)x * 0x7e07e07f) >> 0x20)) >> 6);   /* the original calls SHC's shift helper 0x06020E00 (>> 6) */
   a1 = 0x6666;
-  if ((extraout_r2 + (iVar1 + (uint)((extraout_r2 & 0x80000000) != 0)) * -0x82) - 0x7a < 7) {
+  if ((uint)(x - (iVar1 + (int)((uint)x >> 31)) * 0x82 - 0x7a) < 7) {
     a1 = 0x19999;
   }
   iVar1 = s1st_sin((int)(*(volatile s16 *)0x060611A8));

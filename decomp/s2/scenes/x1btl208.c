@@ -53,7 +53,7 @@ ORIG(0x0605E1EC) void f_0605E1EC(undefined4 param_1,int param_2,int param_3,int 
           bVar3 = *pbVar6 | 1;
         }
         *pbVar6 = bVar3;
-        x012_cost_fill(a0,param_2,param_3,param_4,in_pr,unaff_r14);
+        x012_cost_fill(a0,param_2,param_3,param_4);
         iVar4 = iVar4 + 1;
         bVar1 = (bool)(bVar1 ^ 1);
       } while (iVar4 < iVar2);
@@ -81,7 +81,7 @@ ORIG(0x0605E29C) undefined4 f_0605E29C(undefined4 param_1,undefined4 param_2,int
     if ((*(short *)(iVar1 + 0x82) < 1) &&
        (iVar1 = x002_get_unit_record(0x1c), *(char *)(iVar1 + 0x99) != '\0')) {
       x002_cutscene_begin();
-      x012_ai_strategy_magic(0x1c,1,param_3,param_4,in_pr,unaff_r8);
+      x012_ai_strategy_magic(0x1c,1,param_3,param_4);
       x012_cell_taken(0x80000,0x20,param_3,param_4);
       x012_occ_clear();
       (*(volatile u32 *)0x06023B04) = 0x9c0;
@@ -151,19 +151,19 @@ ORIG(0x0605E480) void f_0605E480(undefined4 param_1,undefined4 param_2,int param
     *(undefined1 *)(iVar1 + 0x96) = 1;
     *(undefined1 *)(iVar1 + 0x97) = 0;
     x002_cutscene_begin();
-    x012_ai_strategy_magic(0x1c,1,param_3,param_4,in_pr,unaff_r12);
+    x012_ai_strategy_magic(0x1c,1,param_3,param_4);
     x012_cell_taken(0x80000,0x30,param_3,param_4);
     x012_occ_clear();
     iVar1 = (*(volatile u32 *)0x06065364);
     x012_unit_set_trigger_mask(0x1c,(*(volatile u32 *)0x06065364));
-    x012_cost_fill(0x14,iVar1,param_3,param_4,in_pr,unaff_r12);
+    x012_cost_fill(0x14,iVar1,param_3,param_4);
     (*(volatile u32 *)0x06023B04) = 0x9b7;
     x012_e19(0x1c,0x80,param_3,param_4);
     x012_e19(0x3c,0x80,param_3,param_4);
     iVar1 = 1;
-    x012_unit_has_held_triggers(0x1c);
-    x012_cost_fill(0x18,iVar1,param_3,param_4,in_pr,unaff_r12);
-    x012_list_spell_targets(0x1c,0x80,param_3,param_4,in_pr);
+    x012_unit_has_held_triggers(0x1c, 0x1);
+    x012_cost_fill(0x18,iVar1,param_3,param_4);
+    x012_list_spell_targets(0x1c,0x80,param_3,param_4);
     iVar1 = FUN_0607045c(0xffffffff,0);
     if (iVar1 == 0) {
       x012_e19(0x14,0x80,param_3,param_4);

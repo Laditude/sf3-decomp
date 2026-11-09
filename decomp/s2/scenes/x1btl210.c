@@ -250,3 +250,77 @@ ORIG(0x0605E3F8) undefined4 f_0605E3F8(undefined4 param_1,undefined4 param_2,int
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605E450(int param_1,undefined4 param_2,undefined4 param_3,int param_4);
+
+ORIG(0x0605E450) undefined4 f_0605E450(int param_1,undefined4 param_2,undefined4 param_3,int param_4)
+{
+  byte bVar1;
+  byte bVar2;
+  byte bVar3;
+  byte bVar4;
+  int iVar5;
+  int iVar6;
+  undefined4 uVar7;
+  int a5;
+  int a3;
+  int *piVar8;
+  int *piVar9;
+  uint uVar10;
+  
+  uVar10 = param_1 - 1;
+  if (uVar10 < 2) {
+    a5 = uVar10 * 2 + 1;
+    x002_cutscene_begin();
+    piVar8 = (int *)(uVar10 * 8 + 0x6061114);
+    iVar5 = x002_get_unit_record(*piVar8 + 0x80);
+    bVar1 = *(byte *)(iVar5 + 0x7c);
+    iVar5 = x002_get_unit_record(*piVar8 + 0x80);
+    bVar2 = *(byte *)(iVar5 + 0x7e);
+    iVar5 = a5 * 4;
+    piVar9 = (int *)(iVar5 + 0x6061114);
+    iVar6 = x002_get_unit_record(*piVar9 + 0x80);
+    bVar3 = *(byte *)(iVar6 + 0x7c);
+    iVar6 = x002_get_unit_record(*piVar9 + 0x80);
+    bVar4 = *(byte *)(iVar6 + 0x7e);
+    iVar6 = (*(int *)(uVar10 * 0x10 + 0x60610f4) * 0x20 + 0x10) * 0x10000;
+    x012_ai_strategy_item
+              (*piVar8 + 0x80,(*(int *)(uVar10 * 0x10 + 0x60610f0) * 0x20 + 0x10) * 0x10000,iVar6,
+               param_4,param_1);
+    x012_ai_strategy_magic(*piVar8 + 0x80,1,iVar6,param_4,param_1,a5);
+    *(short *)((*(volatile u32 *)0x0603CA80) + 2) = (short)*(undefined4 *)(uVar10 * 8 + 0x6061128);
+    x012_occ_clear();
+    iVar6 = ((uint)bVar2 * 0x20 + 0x10) * 0x10000;
+    x012_AI(*piVar8 + 0x80,((uint)bVar1 * 0x20 + 0x10) * 0x10000,iVar6,param_4,param_1);
+    x012_ai_approach_attack(*piVar8 + 0x80,3,iVar6,param_4,param_1,a5);
+    x003_msg_arg_set(*piVar8 + 0x80,1);
+    a3 = 1;
+    x003_msg_window(0x97c,0xa0,0x90,1);
+    iVar6 = (*(int *)(a5 * 8 + 0x60610f4) * 0x20 + 0x10) * 0x10000;
+    x012_ai_strategy_item
+              (*piVar9 + 0x80,(*(int *)(a5 * 8 + 0x60610f0) * 0x20 + 0x10) * 0x10000,iVar6,a3,
+               param_1);
+    x012_ai_strategy_magic(*piVar9 + 0x80,1,iVar6,a3,param_1,a5);
+    *(short *)((*(volatile u32 *)0x0603CA80) + 2) = (short)*(undefined4 *)(iVar5 + 0x6061128);
+    x012_occ_clear();
+    iVar5 = ((uint)bVar4 * 0x20 + 0x10) * 0x10000;
+    x012_AI(*piVar9 + 0x80,((uint)bVar3 * 0x20 + 0x10) * 0x10000,iVar5,a3,param_1);
+    if (param_1 == 1) {
+      iVar6 = 1;
+    }
+    else {
+      iVar6 = 3;
+    }
+    x012_ai_approach_attack(*piVar9 + 0x80,iVar6,iVar5,a3,param_1,a5);
+    x003_msg_arg_set(*(int *)(a5 * 4 + 0x6061114) + 0x80,1);
+    x003_msg_window(0x97c,0xa0,0x90,1);
+    x002_cutscene_end();
+    uVar7 = 1;
+  }
+  else {
+    uVar7 = 0;
+  }
+  return uVar7;
+}
+

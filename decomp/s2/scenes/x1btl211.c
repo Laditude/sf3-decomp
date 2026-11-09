@@ -220,8 +220,8 @@ ORIG(0x0605E5D4) void f_0605E5D4(undefined4 param_1,undefined4 param_2,int param
   iVar2 = 0x30;
   *(undefined2 *)(iVar4 * 0x18 + 0x6060c9c) = 0xffff;
   x012_cell_taken(0x960000,0x30,param_3,param_4);
-  x012_cost_fill(0x30,iVar2,param_3,param_4,in_pr,unaff_r11);
-  x012_battle_tables_mask();
+  x012_cost_fill(0x30,iVar2,param_3,param_4);
+  x012_battle_tables_mask(0x6060C9C);
   (*(volatile u32 *)0x06023B04) = 0x990;
   a1 = 0x80;
   x012_e19(0x3c,0x80,param_3,param_4);
@@ -233,28 +233,28 @@ ORIG(0x0605E5D4) void f_0605E5D4(undefined4 param_1,undefined4 param_2,int param
   x012_cell_taken(0xffdc0000,0x40,param_3,param_4);
   a2 = 0x71c0000;
   iVar4 = 1;
-  x012_ai_return_home_ex(0x3000000,0xffa00000,0x71c0000,1,in_pr,unaff_r11);
+  x012_ai_return_home_ex(0x3000000,0xffa00000,0x71c0000,1);
   x012_occ_clear();
   iVar2 = 1;
-  x012_unit_has_held_triggers(0x17);
-  x012_ai_return_home(0x17,iVar2,a2,iVar4,in_pr);
+  x012_unit_has_held_triggers(0x17, 0x1);
+  x012_ai_return_home(0x17,iVar2,a2,iVar4);
   x012_e19(0x17,0x80,a2,iVar4);
   iVar2 = 0x16;
   do {
     uVar1 = x002_force_nibble_get(iVar2 << 2);
     if ((uVar1 & 7) != 0) {
       a1 = -0x8000;
-      x012_unit_slot_param(iVar2);
+      x012_unit_slot_param(iVar2, -0x8000);
     }
     iVar2 = iVar2 + 1;
   } while (iVar2 < 0x1d);
-  x012_cost_fill(0x10,a1,a2,iVar4,in_pr,unaff_r11);
+  x012_cost_fill(0x10,a1,a2,iVar4);
   iVar2 = 2;
-  x012_unit_has_held_triggers(0x16);
-  x012_ai_return_home(0x16,iVar2,a2,iVar4,in_pr);
+  x012_unit_has_held_triggers(0x16, 0x2);
+  x012_ai_return_home(0x16,iVar2,a2,iVar4);
   iVar2 = 8;
   FUN_06070474(0x16, 0x8);
-  x012_cost_fill(0x1e,iVar2,a2,iVar4,in_pr,unaff_r11);
+  x012_cost_fill(0x1e,iVar2,a2,iVar4);
   x012_e19(0x16,0x80,a2,iVar4);
   iVar2 = 0x16;
   do {

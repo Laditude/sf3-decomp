@@ -15,9 +15,9 @@ ORIG(0x0605E5C8) int f_0605E5C8(undefined4 param_1,undefined4 param_2,int param_
   x002_flag_set(0x138);
   x002_cutscene_begin();
   a1 = 0x60609f8;
-  x012_path_dirs(0x14,0x60609f8,param_3,param_4,in_pr,param_5);
+  x012_path_dirs(0x14,0x60609f8,param_3,param_4);
   s1st_sound_cmd(0x20c);
-  x012_cost_fill(10,a1,param_3,param_4,in_pr,param_5);
+  x012_cost_fill(10,a1,param_3,param_4);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 4;
   iVar1 = x002_cutscene_end();
   return iVar1;

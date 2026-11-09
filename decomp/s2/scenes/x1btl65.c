@@ -102,12 +102,12 @@ ORIG(0x0605E150) void f_0605E150(undefined4 param_1,undefined4 param_2,int param
   x012_e36(0x16,1);
   x012_e36(0x17,1);
   x012_unit_slot_param(0x15, -0x2000);
-  x012_unit_slot_param(0x16);
-  x012_unit_slot_param(0x17);
-  x012_unit_slot_param(0x3d);
+  x012_unit_slot_param(0x16,-0x2000);
+  x012_unit_slot_param(0x17,-0x2000);
+  x012_unit_slot_param(0x3d,-0x2000);
   (*(volatile u32 *)0x06023B04) = 0x966;
   iVar2 = 1;
-  x012_unit_has_held_triggers(0x17);
+  x012_unit_has_held_triggers(0x17, 0x1);
   x012_ai_return_home(0x17);
   x012_e19(0x17,0x80);
   iVar2 = 1;
@@ -152,7 +152,7 @@ ORIG(0x0605E150) void f_0605E150(undefined4 param_1,undefined4 param_2,int param
   x012_cost_fill(4);
   x012_path_dirs(0x3d,0x606264c);
   x012_cost_fill(0x14);
-  x012_unit_slot_param(0x15);
+  x012_unit_slot_param(0x15,-0x4000);
   x012_cost_fill(0x14);
   x012_e36(0x17,1);
   x012_unit_set_trigger_mask(0x17,0x40);
@@ -608,9 +608,9 @@ ORIG(0x0605ECAC) void f_0605ECAC(void)
   x012_path_dirs(0x3d,0x606207c);
   iVar2 = -0x4000;
   x012_unit_slot_param(0x15, -0x4000);
-  x012_unit_slot_param(0x3d);
-  x012_unit_slot_param(0x15);
-  x012_unit_slot_param(0x14);
+  x012_unit_slot_param(0x3d,-0x4000);
+  x012_unit_slot_param(0x15,-0x4000);
+  x012_unit_slot_param(0x14,-0x4000);
   s1st_sound_cmd(0x11);
   s1st_sound_cmd(0x22f);
   iVar2 = x012_unit_path_to(0x43);

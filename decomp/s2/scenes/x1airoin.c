@@ -475,7 +475,7 @@ ORIG(0x0605EE54) void f_0605EE54(void)
     x022_actor_turn_to(0x14,0);
     x022_camera_follow(0x14,0);
     puVar1 = (*(s16 *volatile *)0x0603CA80);
-    (*(s16 *volatile *)0x0603CA80)[1] = 0x8000;
+    puVar1[1] = 0x8000;
     *(*(u16 *volatile *)0x0603CA20) = *puVar1;
     (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
@@ -513,7 +513,7 @@ ORIG(0x0605EFD8) void f_0605EFD8(void)
     x022_actor_turn_to(0x14,0);
     x022_camera_follow(0x14,0);
     puVar1 = (*(s16 *volatile *)0x0603CA80);
-    (*(s16 *volatile *)0x0603CA80)[1] = 0x8000;
+    puVar1[1] = 0x8000;
     *(*(u16 *volatile *)0x0603CA20) = *puVar1;
     (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
     s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));

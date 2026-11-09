@@ -658,3 +658,101 @@ ORIG(0x0605EDE0) void f_0605EDE0(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E224(void);
+
+ORIG(0x0605E224) void f_0605E224(void)
+{
+  int iVar1;
+  int iVar2;
+  dword a1;
+  dword a2;
+  
+  x002_flag_set(0x138);
+  x002_flag_set(0x137);
+  x002_cutscene_begin();
+  iVar1 = s1st_rand_n(6);
+  (*(volatile u32 *)0x06023B04) = (int)(short)iVar1 + 0x9ad;
+  iVar1 = x022_actor_get(0x14);
+  x022_actor_set_pos(0x16,(int)(short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) << 0x10,
+                     (int)(short)((uint)*(undefined4 *)(iVar1 + 0x14) >> 0x10) << 0x10);
+  s1st_debug_print(0x605e214,0,10);
+  s1st_debug_print_dec(*(*(u32 *volatile *)0x0602A06C),0,0xb);
+  s1st_debug_print(0x605e21c,0,0xc);
+  s1st_debug_print_dec((*(u32 *volatile *)0x0602A06C)[6],0,0xd);
+  if (*(*(u32 *volatile *)0x0602A06C) == 3) {
+    *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x4000;
+    x022_wait(10);
+    iVar2 = x022_actor_get(0x16);
+    *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+    x022_actor_set_anim(0x16,2);
+    x022_actor_walk_to(0x16,0x3960000,0x4ef0000);
+    x022_actor_wait_move(0x16);
+    x022_actor_set_anim(0x16,1);
+    x022_wait(1);
+    iVar2 = x022_actor_get(0x16);
+  }
+  else if (*(*(u32 *volatile *)0x0602A06C) == 4) {
+    *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x5000;
+    x022_wait(10);
+    iVar2 = x022_actor_get(0x16);
+    *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+    x022_actor_set_anim(0x16,2);
+    x022_actor_walk_to(0x16,0x3b50000,0x34e0000);
+    x022_actor_wait_move(0x16);
+    x022_actor_set_anim(0x16,1);
+    x022_wait(1);
+    iVar2 = x022_actor_get(0x16);
+  }
+  else {
+    if ((*(u32 *volatile *)0x0602A06C)[6] == 0x32) {
+      *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x9000;
+      x022_wait(10);
+      iVar2 = x022_actor_get(0x16);
+      *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+      x022_actor_set_anim(0x16,2);
+      a2 = 0x4050000;
+      a1 = 0x3430000;
+    }
+    else {
+      if ((*(u32 *volatile *)0x0602A06C)[6] != 0x31) goto LAB_0605e432;
+      *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0xd000;
+      x022_wait(10);
+      iVar2 = x022_actor_get(0x16);
+      *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+      x022_actor_set_anim(0x16,2);
+      a2 = 0x40e0000;
+      a1 = 0x2b10000;
+    }
+    x022_actor_walk_to(0x16,a1,a2);
+    x022_actor_wait_move(0x16);
+    x022_actor_set_anim(0x16,1);
+    x022_wait(1);
+    iVar2 = x022_actor_get(0x16);
+  }
+  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) | 1;
+LAB_0605e432:
+  x022_actor_turn_toward(0x16,0x14);
+  x022_wait(10);
+  x022_actor_turn_toward(0x14,0x16);
+  x022_wait(10);
+  x022_actor_boing(0x16,3);
+  x022_wait(10);
+  x022_say(0x16,0x80);
+  x022_wait(10);
+  iVar2 = x022_actor_get(0x16);
+  *(byte *)(iVar2 + 0x62) = *(byte *)(iVar2 + 0x62) & 0xfe;
+  x022_actor_set_anim(0x16,2);
+  x022_actor_walk_to(0x16,(int)(short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) << 0x10,
+                     (int)(short)((uint)*(undefined4 *)(iVar1 + 0x14) >> 0x10) << 0x10);
+  x022_actor_wait_move(0x16);
+  x022_actor_set_anim(0x16,1);
+  x022_wait(1);
+  iVar1 = x022_actor_get(0x16);
+  *(byte *)(iVar1 + 0x62) = *(byte *)(iVar1 + 0x62) | 1;
+  x022_actor_set_pos(0x16,0x10000000,0x10000000);
+  x002_cutscene_end();
+  return;
+}
+
