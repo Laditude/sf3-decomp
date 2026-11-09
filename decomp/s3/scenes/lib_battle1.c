@@ -1197,7 +1197,7 @@ LIB(X1BTL306, 0x06062014) s32 sc_join_ask(s32 who)
     yes = x011_answer_at(0);
     x003_windows_close_all();
     if (!yes) {
-        o = x022_actor_get(who);
+        o = x022_actor_get(who, 0x1);
         x022_actor_walk_to(m, MEM32(o + 12), MEM32(o + 20));
         x022_actor_wait_move(m);
         x022_camera_follow(who, 1);

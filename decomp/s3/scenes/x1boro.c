@@ -99,8 +99,8 @@ void f_0605E2D4(void)
   *(undefined1 *)(iVar2 + 0x5d) = 0;
   pwVar1 = (*(word *volatile *)0x0603CA80);
   (*(word *volatile *)0x0603CA80)[1] = 0xde96;
-  *(*(u32 *volatile *)0x0603CA20) = *pwVar1;
-  (*(u32 *volatile *)0x0603CA20)[1] = (*(word *volatile *)0x0603CA80)[1];
+  *(*(word *volatile *)0x0603CA20) = *pwVar1;
+  (*(word *volatile *)0x0603CA20)[1] = (*(word *volatile *)0x0603CA80)[1];
   x022_camera_move(0x2500000,0xffd00000,0xa90000,0);
   x022_actors_add(0x6063cd4);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
@@ -588,8 +588,8 @@ void f_0605F29C(void)
   *(undefined1 *)(iVar2 + 0x5d) = 0;
   puVar1 = (*(undefined2 *volatile *)0x0603CA80);
   (*(undefined2 *volatile *)0x0603CA80)[1] = 0x8a4;
-  *(*(u32 *volatile *)0x0603CA20) = *puVar1;
-  (*(u32 *volatile *)0x0603CA20)[1] = (*(undefined2 *volatile *)0x0603CA80)[1];
+  *(*(word *volatile *)0x0603CA20) = *puVar1;
+  (*(word *volatile *)0x0603CA20)[1] = (*(undefined2 *volatile *)0x0603CA80)[1];
   x022_camera_move(0x2570000,0xff800000,0x38b0000,0);
   x022_actors_add(0x6063d84);
   x022_actor_set_pos(7,0x2500000,0x36c0000);

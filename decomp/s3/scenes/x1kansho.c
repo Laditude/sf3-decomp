@@ -300,7 +300,7 @@ ORIG(0x0605EDBC) int f_0605EDBC(int param_1)
         iVar3 = (*(code *)0x606809c)(0);
         x003_windows_close_all();
         if (iVar3 == 0) {
-          iVar3 = x022_actor_get(param_1);
+          iVar3 = x022_actor_get(param_1, 0x1);
           x022_actor_walk_to(iVar2,*(int *)(iVar3 + 0xc),*(int *)(iVar3 + 0x14));
           x022_actor_wait_move(iVar2);
           x022_camera_follow(param_1,1);

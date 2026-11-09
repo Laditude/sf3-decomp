@@ -533,24 +533,28 @@ LIB(X1FED83, 0x0605E6A8) void sc_fed83_0605E6A8(void)
 {
   int iVar1;
   short sVar2;
+  int fx;
+  u32 a;
+  u32 b;
   
-  sVar2 = (*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) +
-          ((*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) / 0x2e + ((*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) >> 0xf) +
-          (gh_ushort)(((int)(*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) & 0x80000000U) != 0)) * -0x2e;
-  (*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) = (*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) + 1;
-  iVar1 = ((s32 (*)())0x060057E0)((int)(short)(sVar2 * 0x590));
-  (*(volatile u32 *)((u32)((u32)&scs_fed83_06062A20))) = s1st_slMulFX(0x10000,iVar1 + 0x10000);
+  sVar2 = (*(volatile short *)((u32)((u32)&scs_fed83_06061B08)));
+  (*(volatile u16 *)((u32)((u32)&scs_fed83_06061B08))) = sVar2 + 1;
+  iVar1 = ((s32 (*)())0x060057E0)((int)(short)((short)(sVar2 % 0x2e) * 0x590));
+  fx = s1st_slMulFX(0x10000,iVar1 + 0x10000);
+  (*(volatile u32 *)((u32)((u32)&scs_fed83_06062A20))) = fx;
   ((s32 (*)())0x06043E44)
             ((*(volatile u32 *)((u32)((u32)&scs_fed83_06061B10))),
              (*(short *)((*(volatile u32 *)((u32)((u32)&scs_fed83_06062D04))) + 0x4e) + 6) * 0x10000 -
-             ((int)((((*(volatile u32 *)((u32)((u32)&scs_fed83_06062A20))) & 0x80000000) != 0) + (*(volatile u32 *)((u32)((u32)&scs_fed83_06062A20)))) >> 1),
-             (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) + (*(volatile u32 *)((u32)((u32)&scs_fed83_06062A20))));
-  (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) = (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) + 0xccc;
-  (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B10))) = (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B10))) + 0xa3d;
-  if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&scs_fed83_06061B0C)))) {
+             ((fx + (int)((u32)fx >> 31)) >> 1),
+             (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) + fx);
+  a = (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) + 0xccc;
+  (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) = a;
+  b = (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B10))) + 0xa3d;
+  (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B10))) = b;
+  if ((int)0x75300000 < (int)a) {
     (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B0C))) = 0;
   }
-  if ((int)0x75300000 < (*(volatile s32 *)((u32)((u32)&scs_fed83_06061B10)))) {
+  if ((int)0x75300000 < (int)b) {
     (*(volatile u32 *)((u32)((u32)&scs_fed83_06061B10))) = 0;
   }
   ((s32 (*)())((u32)&scs_fed83_0605FA64))(0x10000);
@@ -1492,9 +1496,9 @@ LIB(X1LEMIN1, 0x0605E818) void sc_lemin1_0605E818(void)
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   ((s32 (*)())((u32)&scs_lemin1_06061528))(0x235,((u32)((u32)&scs_lemin1_06064DF8)));
   ((s32 (*)())((u32)&scs_lemin1_060615A0))(0x235);
-  x022_actor_set_speed((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
-  x022_actor_set_anim((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
-  x022_actor_walk_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xd00000,0x6700000);
+  x022_actor_set_speed((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
+  x022_actor_set_anim((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
+  x022_actor_walk_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xd00000,0x6700000);
   s1st_sound_cmd(0x20c);
   x022_wait(10);
   (*(volatile u32 *)0x06023AF4) = 0xf;
@@ -1503,9 +1507,9 @@ LIB(X1LEMIN1, 0x0605E818) void sc_lemin1_0605E818(void)
   sc_lemin1_0605E1E4();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(0xc);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x7300000,0x7500000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x7300000,0x7500000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -1536,10 +1540,10 @@ LIB(X1LEMIN1, 0x0605E98C) void sc_lemin1_0605E98C(void)
   iVar1 = ((s32 (*)())((u32)&scs_lemin1_06061490))(0x12d);
   *(gh_undefined1 *)(iVar1 + 0x5c) = 0;
   x022_wait(10);
-  x022_actor_set_speed((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
+  x022_actor_set_speed((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
   s1st_sound_cmd(0x20c);
-  x022_actor_set_anim((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
-  x022_actor_walk_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xb00000,0x5f00000);
+  x022_actor_set_anim((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
+  x022_actor_walk_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xb00000,0x5f00000);
   x022_wait(10);
   *(gh_undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 7;
   x002_cutscene_end();
@@ -1562,9 +1566,9 @@ LIB(X1LEMIN1, 0x0605EA6C) void sc_lemin1_0605EA6C(void)
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   ((s32 (*)())((u32)&scs_lemin1_06061528))(0x130,((u32)((u32)&scs_lemin1_06064DF8)));
   ((s32 (*)())((u32)&scs_lemin1_060615A0))(0x130);
-  x022_actor_set_speed((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
-  x022_actor_set_anim((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
-  x022_actor_walk_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x2300000,0x4500000);
+  x022_actor_set_speed((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
+  x022_actor_set_anim((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
+  x022_actor_walk_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x2300000,0x4500000);
   s1st_sound_cmd(0x20c);
   x022_wait(10);
   (*(volatile u32 *)0x06023AF4) = 0xf;
@@ -1573,9 +1577,9 @@ LIB(X1LEMIN1, 0x0605EA6C) void sc_lemin1_0605EA6C(void)
   sc_lemin1_0605E1E4();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(9);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x4700000,0x5500000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x4700000,0x5500000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -1603,9 +1607,9 @@ LIB(X1LEMIN1, 0x0605EBE0) void sc_lemin1_0605EBE0(void)
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   ((s32 (*)())((u32)&scs_lemin1_06061528))(0x12e,((u32)((u32)&scs_lemin1_06064DF8)));
   ((s32 (*)())((u32)&scs_lemin1_060615A0))(0x12e);
-  x022_actor_set_speed((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
-  x022_actor_set_anim((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
-  x022_actor_walk_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x1900000,0x4500000);
+  x022_actor_set_speed((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
+  x022_actor_set_anim((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
+  x022_actor_walk_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x1900000,0x4500000);
   s1st_sound_cmd(0x20c);
   x022_wait(10);
   (*(volatile u32 *)0x06023AF4) = 0xf;
@@ -1614,9 +1618,9 @@ LIB(X1LEMIN1, 0x0605EBE0) void sc_lemin1_0605EBE0(void)
   sc_lemin1_0605E1E4();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(10);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x7300000,0x5500000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x7300000,0x5500000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -1644,9 +1648,9 @@ LIB(X1LEMIN1, 0x0605ED54) void sc_lemin1_0605ED54(void)
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   ((s32 (*)())((u32)&scs_lemin1_06061528))(0x132,((u32)((u32)&scs_lemin1_06064DF8)));
   ((s32 (*)())((u32)&scs_lemin1_060615A0))(0x132);
-  x022_actor_set_speed((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
-  x022_actor_set_anim((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
-  x022_actor_walk_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xb00000,0x4d00000);
+  x022_actor_set_speed((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x20000,0x10000);
+  x022_actor_set_anim((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),2);
+  x022_actor_walk_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xb00000,0x4d00000);
   s1st_sound_cmd(0x20c);
   x022_wait(10);
   (*(volatile u32 *)0x06023AF4) = 0xe;
@@ -1655,9 +1659,9 @@ LIB(X1LEMIN1, 0x0605ED54) void sc_lemin1_0605ED54(void)
   sc_lemin1_0605E1E4();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(0xe);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x6b00000,0x3100000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x6b00000,0x3100000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x8000);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0x8000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -1752,12 +1756,12 @@ LIB(X1LEMIN1, 0x0605F0F0) void sc_lemin1_0605F0F0(void)
   s1st_fade_wait();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(6);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x700000,0x7200000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x4000);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x700000,0x7200000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x4000);
   x022_wait(5);
   iVar2 = x022_camera_obj();
   *(gh_undefined1 *)(iVar2 + 0x5d) = 0;
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0x4000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -1776,7 +1780,7 @@ LIB(X1LEMIN1, 0x0605F204) void sc_lemin1_0605F204(void)
 {
   gh_undefined2 *puVar1;
   int iVar2;
-  
+
   x002_flag_set(0x138);
   x002_cutscene_begin();
   s1st_sound_cmd(0x20c);
@@ -1785,12 +1789,12 @@ LIB(X1LEMIN1, 0x0605F204) void sc_lemin1_0605F204(void)
   s1st_fade_wait();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(7);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x2900000,0x5000000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x4000);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0x2900000,0x5000000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x4000);
   x022_wait(5);
   iVar2 = x022_camera_obj();
   *(gh_undefined1 *)(iVar2 + 0x5d) = 0;
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0xc000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -2016,12 +2020,12 @@ LIB(X1LEMIN1, 0x0605F978) void sc_lemin1_0605F978(void)
   s1st_fade_wait();
   s1st_task_remove(((u32)((u32)&scs_lemin1_06060690)));
   ((s32 (*)())((u32)&scs_lemin1_060606E8))(7);
-  x022_actor_set_pos((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xb00000,0x5100000);
-  x022_actor_turn_to((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x3000);
+  x022_actor_set_pos((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0xb00000,0x5100000);
+  x022_actor_turn_to((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),-0x3000);
   x022_wait(5);
   iVar2 = x022_camera_obj();
   *(gh_undefined1 *)(iVar2 + 0x5d) = 0;
-  x022_camera_follow((*(volatile u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
+  x022_camera_follow((*(u32 *)((u32)((u32)&scs_lemin1_06065CD0))),0);
   puVar1 = (*(u16 *volatile *)0x0603CA80);
   (*(u16 *volatile *)0x0603CA80)[1] = 0xf000;
   *(*(u16 *volatile *)0x0603CA20) = *puVar1;
@@ -4563,7 +4567,7 @@ LIB(X1DLMA2J, 0x0606009C) int sc_dlma2j_0606009C(int param_1)
         iVar2 = (*(gh_code *)0x606809c)(0);
         x003_windows_close_all();
         if (iVar2 == 0) {
-          iVar2 = x022_actor_get(param_1);
+          iVar2 = x022_actor_get(param_1, 0x1);
           x022_actor_walk_to(iVar6,*(int *)(iVar2 + 0xc),*(int *)(iVar2 + 0x14));
           x022_actor_wait_move(iVar6);
           x022_camera_follow(param_1,1);

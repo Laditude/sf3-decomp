@@ -267,7 +267,7 @@ ORIG(0x0605E910) void s316_allies_come(s32 who)
     x022_portrait_preload(S316_LEADER);
     x022_actors_add(S316_ALLIES);
     if (who == 120) {
-        x022_wait(40);
+        x022_wait(40, 0x1);
         S316_MSG = 0x9C1;
     } else {
         x003_msg_arg_set(who, 1);

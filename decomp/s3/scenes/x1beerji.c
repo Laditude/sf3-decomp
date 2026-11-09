@@ -201,7 +201,7 @@ ORIG(0x060600BC) s32 bji_new_member(s32 who)
     r = bji_yes_no(0);
     x003_windows_close_all();
     if (r == 0) {
-        a = (u8 *)x022_actor_get(who);
+        a = (u8 *)x022_actor_get(who, 0x1);
         x022_actor_walk_to(u, MEM32(a + 12), MEM32(a + 20));
         x022_actor_wait_move(u);
         x022_camera_follow(who, 1);
