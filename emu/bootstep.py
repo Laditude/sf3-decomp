@@ -27,7 +27,7 @@ import json
 from funcdiff import overflow
 import state_patch
 
-CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
+CORE = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_poke_libretro.dll'   # Host.write through the CPUs' caches
 
 
 def one(cue, out, frames, auto, ovl_from, cart, show, save=None, freeze=None, title=False, saves=None, vblank=False):

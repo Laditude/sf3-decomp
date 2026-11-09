@@ -184,7 +184,8 @@ def one(file, a):
         scene = Mod(file, BASE, open(os.path.join(ORIGINALS, file), 'rb').read(), open(os.path.join(BUILD, file), 'rb').read(),
                     lockstep.packed_funcs(os.path.join(BUILD, file)))
         ovl += overflow(os.path.join(BUILD, file))
-    h = Host(core='P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll', options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
+    from libretro_host import POKE_CORE          # writes the CPUs see (installs, the frozen seed)
+    h = Host(core=POKE_CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
     h.load_game(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
     out, bad = [], 0
     for st in sts:

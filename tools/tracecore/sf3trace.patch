@@ -267,7 +267,7 @@ index f599293..f787f9f 100644
  	UCDelayBranch(R[instr_nyb2]);
  	FUSE_DELAY_SLOT_NOP();
 diff --git a/mednafen/ss/ss.cpp b/mednafen/ss/ss.cpp
-index 0b592db..001e6db 100644
+index 0b592db..396f192 100644
 --- a/mednafen/ss/ss.cpp
 +++ b/mednafen/ss/ss.cpp
 @@ -81,6 +81,7 @@ static MDFN_COLD void BackupBackupRAM(void);
@@ -278,3 +278,23 @@ index 0b592db..001e6db 100644
  
  static uint8_t SCU_MSH2VectorFetch(void);
  static uint8_t SCU_SSH2VectorFetch(void);
+@@ -468,6 +469,19 @@ static MDFN_COLD void CheatMemWrite(uint32_t A, uint8_t V)
+   }
+  }
+ }
++
++// sf3trace (9 Nov 2026): a write the CPUs see, their caches updated too (a plain write to work RAM stays invisible
++// while a CPU holds that line: lockstep's frozen random seed was ignored at some frames)
++#if defined(_WIN32)
++extern "C" __declspec(dllexport)
++#else
++extern "C" __attribute__((visibility("default")))
++#endif
++void retro_sf3trace_poke(uint32_t A, const uint8_t* data, uint32_t n)
++{
++ for(uint32_t i = 0; i < n; i++)
++  CheatMemWrite(A + i, data[i]);
++}
+ //
+ //
+ //
