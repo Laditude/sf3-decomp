@@ -4,14 +4,17 @@ A version of the battle editor that works on the player's own discs as they are,
 SF3Sync engine, banks or cartridge code. The editor for the merged SF3Sync project (the scene editor's battle scenes,
 `SCENE_EDITOR.md`) is a separate, larger tool; this one edits the games as they shipped.
 
-Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S3`** (`&row=N` opens a row). Code:
+Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S3`** or **`/?orig=PD`** (`&row=N`
+opens a row). Code:
 `tools/editor/original.py` (projects, edits, build), the scene editor's page in "original" mode (`editor.js`
 `loadOrig` / `openOrig`).
 
-## What it does (9 Nov 2026: S3)
+## What it does (9 Nov 2026: S3 and the Premium Disc)
 
-- The picker lists the disc's battles (each row of its scene table with a battle id; 40 on S3). A battle opens like a
-  game scene (its map, its units, the Battle tab, the outline of its own code) but editable.
+- The picker lists the disc's battles (each row of its scene table with a battle id; 39 on S3, 10 on the PD) with
+  their place names. A battle opens like a game scene (its map, its units, the Battle tab, the outline of its own
+  code) but editable. The PD's are shown from the editor's PD bank (bank 3, the port's files: their battle tables
+  are the disc's byte for byte), with the disc's own battle ids.
 - **Edits**, in the inspector and the Battle tab: a unit's monster (the disc's own monsters only: their sprites,
   models and records are on the disc), every slot of one monster at once, its cell (drag), facing, AI presets and
   extras (never moves, waits for a flag, attacks first, whoever hit it last), an ally (side 0), kept off the field;
@@ -22,9 +25,16 @@ Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S
 - **Build disc** applies every battle of the project to its scene file and patches the files into a fresh copy of the
   player's image: `Work/original/<DISC>/<DISC> edited.cue`. A battle's tables have a fixed size (0x1022 bytes, 52
   slots), so a scene file keeps its size and is written in place (`tools/disc/quick_patch.py`).
-- **Run in game** builds, then plays the battle on that image in the editor's Game tab: from a town state of the disc
-  (S3: `Work/runs/scenes/sc56_end.state`) the row is asked for (game state +0x10, field state +4 = 999). The run's
-  force box ("as the save") sets who is in the force. `/api/run/units` gives the units on the field while it runs.
+- **Run in game** builds, then plays the battle on that image in the editor's Game tab. S3: from a town state
+  (`Work/runs/scenes/sc56_end.state`) the row is asked for (game state +0x10, field state +4 = 999); the run's force
+  box ("as the save") sets who is in the force. The PD has no town and its menus take no such request: from battle
+  prep with a party picked and "Are you prepared to go forth into the temple?" open (`Work/runs/scenes/pd_ready.state`,
+  made from a viewer state of the player's PD: the party screen picks with C, cancel asks), YES is pressed and the
+  scene number X1BTLPRE's own code sets for the first battle (row 4; it doesn't use its warps) is changed to the
+  row's the frame it is set (`original.enter_pd`). `/api/run/units` gives the units on the field while it runs.
+- The engine's data is found from the game state (the word at 0x0602A054): S3's is 0x06030C50, the PD's X002 has
+  it and everything after it 0x920 lower (0x06030330): the flags at +0x350, the characters' records at +0x2F90, the
+  monsters' at -0x51B0 + 0xB0 id. The scene table's pointer: S3 0x06030260, PD 0x0602FA9C.
 
 Not yet on original discs: battle events (scripted lines, win and lose rules; they compile to code that calls the
 disc's engine), reinforcements (they need an event to arrive), barrels (they need the battle's code), naming units
@@ -90,7 +100,7 @@ and the PD keep theirs in each scene file); of those, only developer rooms are c
 | Disc | Scene rows | Free rows (new battles + new scenes) | Battle ids for new battles | Directory entries left |
 |---|---|---|---|---|
 | S3 | 169 | **4**: 165 X1KANSHO, 166 X1SAMPLE, 167 X1SHOP_T, 168 X1RYUTA. 15 more rows no warp reaches (2, 45, 77, 79, 134, 138, 142, 143, 156, 159-164) are mostly story scenes a scene change in code enters: each to check before use | **8** (0x22-0x28, 0x50); 5 more (0x78, 0x7C-0x7F) for copies of the bonus battles (rows 33-42) | 114 of 1,300 (a new battle replaces its row's file: none used) |
-| PD | 30 | **1**: 29 X1SHOP_T (28 X1SAMPLE is the illustration gallery's) | 117 of its own (PD saves carry nothing into S1-S3); the ids above 109 follow the bonus-battle rule there too (to check on its engine) | 480 |
+| PD | 30 | **1**: 29 X1SHOP_T (28 X1SAMPLE is the illustration gallery's) | **6** (0x22, 0x26-0x28, 0x50, 0x78: none of S1-S3's, as the PD reads an S3 record); its X012 has no bonus-battle rule, so any of them serves any base | 480 |
 | S1 | 173 | **6**: 1 X1SHOP_T, 168-172 X1SAMPLE (row 0 X1SAMPLE left alone) | the same 8 (+5) as S3: S2 imports S1's won flags and S3 S2's, so one id serves one new battle across the three | 106 |
 | S2 | 206 | **11**: 1 X1SHOP_T, 195 X1TMAP01, 196 X1TEST01, 197 X1TM_OC, 198 X1AMIDA, 199 X1T_KABE, 201 X1LVD_A, 202 X1LVD_B, 203 X1SAMPLE, 204 X1HOR, 205 X1SAMPLE (200 X1T_MIZU is reached from row 188) | the same shared 8 (+5) | 20 |
 
@@ -113,6 +123,16 @@ victory hook (always kept; after a copy's win no character is left on another si
 booted cold: the scene table X002 reads at boot has the new rows and GFS's directory has every moved file where the
 image has it, as Run in game writes them into a state.
 
+**The Premium Disc** (`orig_test.py --disc PD`, `orig_tails.py --disc PD`): its ten battles copied one at a time into
+row 29, led in from Special Battle 1's victory (row 4 exit 1), each entered from battle prep as Run in game enters it:
+every copy deployed (ids 0x22, 0x78), nothing out of reach, a forced win went on to Special Battle 2 (row 5 entry 1)
+with the won flag set, losses (copies of battles 1, 5 and 8) went where battle 1's defeat goes (battle prep, row 23
+entry 4); cold boot as on S3. What it found: the PD's X012 has no bonus-battle rule (no compare with 109), so a copy
+of Special Battle 5 (three tables) kept its fronts 2 and 3 out of reach until the front rule applied to it as to S3's
+battles (`BONUS_ABOVE`). Ways in: 24 of its 30 scenes kept the canary; X1MOVSEL (row 25, the movie select) uses the
+top of its memory and is refused; rows 0, 2, 15, 23 and 27 (the opening, a second X1DREAM row, the settings, battle
+prep itself and the mode menu) did not load from the prep state and stay unchecked.
+
 **Ways in** (`tools/editor/orig_tails.py` -> `orig_scenes_S3.json`): every S3 row asked for from the town state on
 the player's disc, the top 0x400 bytes of the scene window filled with a pattern once the scene ran, then 1,200 frames
 played. 161 kept it with room to spare and can lead into a new battle; refused: X1OPMOV (row 0, the opening, uses
@@ -133,7 +153,10 @@ the new place; the engine is the disc's own.
 1. **A new battle's own story**: its own lines before and after, its own win and lose rules, reinforcements that
    arrive by an event. They compile to code that calls the disc's engine, and the code needs room in the battle's
    file (the scene window's top, as the moved warp tables use). The biggest piece left.
-2. **The Premium Disc**: its engine is S3's with the changes in `ENGINE_S3_VS_PD.md`; one free row (29).
+2. **The Premium Disc's hook descriptions**: its scene C is still Ghidra's drafts, so the dialog lists the PD battles'
+   story hooks as "not described yet" (`orig_hooks.py` once `decomp/pd/scenes` is read and named). The PD's battles
+   are also shown from the editor's PD bank, which needs the port's files (`Work/port/PDbank`); reading the disc's own
+   map would drop that.
 3. **S1 and S2**: their own disc readers (S1's 72-slot tables: `PORT_S1.md`; S2 has about 20 free directory entries,
    and files no row loads: X1SAR_S2, X1FIELD, X1YSKI00), then battle events for their engines (the port's address
    maps, the other way round, each call checked).

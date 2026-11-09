@@ -50,7 +50,9 @@ function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.c
 // opened as game scenes but editable (the disc's own monsters), saved to the disc's project, built into a patched copy
 // of the image (Check build) and played on it (Run in game)
 const ORIG = new URLSearchParams(location.search).get('orig');
-const ORIG_BANK = { S3: 0 };                          // the editor's bank that reads each disc's own files
+// the editor's bank that shows each disc's battles (its map and tables: the PD port's are the disc's byte for byte;
+// the battle id shown is the disc's own, from its scene table)
+const ORIG_BANK = { S3: 0, PD: 3 };
 const ro = () => !!S.template && !S.orig;            // a game scene, read only (an original disc's battle is not)
 async function loadOrig(pick) {
   document.body.classList.add('orig');
@@ -77,9 +79,9 @@ async function loadOrig(pick) {
 async function openOrig(row) {
   if (S.dirty && !confirm('Discard unsaved changes?')) { if (S.orig) $('scenePick').value = 'orig:' + S.orig.row; return; }
   S.dirty = false;
-  const nb = ((S.origList || []).find((b) => b.row === row) || {}).new;
+  const entry = (S.origList || []).find((b) => b.row === row) || {}, nb = entry.new;
   await openTemplate(ORIG_BANK[ORIG], nb ? nb.base : row);    // a new battle: its base's map and tables
-  S.orig = { disc: ORIG, row, nb };
+  S.orig = { disc: ORIG, row, nb, battle_id: entry.battle_id };
   // a game scene's controls stay off except what an original battle uses: save, build, run, + Enemy
   for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor']) $(id).disabled = false;
   const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
@@ -92,20 +94,20 @@ async function openOrig(row) {
   S.dirty = false; localSet('orig.' + ORIG, String(row)); $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   inspector(); drawMap(); renderBattle();
   status(`original ${ORIG} disc: ${nb ? `new battle in row ${row} (a copy of row ${nb.base}, ${S.battle.x1}), battle ${nb.battle_id.toString(16)}`
-    : `row ${row} (${S.battle.x1}), battle ${S.battle.battle_id.toString(16)}`}. Click a unit to change it; `
+    : `row ${row} (${S.battle.x1}), battle ${(S.orig.battle_id || 0).toString(16)}`}. Click a unit to change it; `
     + 'Save keeps the edits in the disc\'s project, Build disc makes the patched image, Run in game plays it', 'ok');
 }
 
 // the Battle tab's line on an original disc's battle: edited in place, or a new battle and how the story reaches it
 function origWords() {
   const o = S.orig, nb = o.nb;
-  if (!nb) return `The original ${o.disc} disc's row ${o.row} (${esc(S.battle.x1 || '')}), battle ${S.battle.battle_id.toString(16)}: edited in place`;
+  if (!nb) return `The original ${o.disc} disc's row ${o.row} (${esc(S.battle.x1 || '')}), battle ${(o.battle_id || 0).toString(16)}: edited in place`;
   const b = (S.origList || []).find((q) => q.row === o.row) || {};
   return `New battle in row ${o.row}: a copy of row ${nb.base} (${esc(S.battle.x1 || '')}), battle ${nb.battle_id.toString(16)}`
     + `${nb.name ? `, "${esc(nb.name)}"` : ''} (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
     + `${nb.after ? ` once flag ${nb.after.toString(16)} is set` : ''} until it is won; won, the force goes on where that exit goes; lost or left: scene ${nb.lost.scene} entry ${nb.lost.entry}.`
     + ` The base battle's story hooks: ${nb.keep.length ? nb.keep.join(', ') + ' kept, the rest off' : 'off'}`
-    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && nb.battle_id <= 109 && !nb.keep.includes(6) && !nb.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
+    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && !(S.orig.disc === 'S3' && nb.battle_id > 109) && !nb.keep.includes(6) && !nb.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
 }
 
 // a new battle (original discs): a copy of a battle in a row the game never reaches, led into from a scene's exit until

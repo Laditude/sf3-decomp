@@ -1619,16 +1619,22 @@ class Preview:
         self.thread = threading.Thread(target=self.run, args=(name, entry, rebuild, setup, orig), daemon=True)
         self.thread.start()
 
-    FLAGS = 0x06030FA0                           # the story flags (flag f: bit f & 7 of byte f >> 3)
+    # the story flags (flag f: bit f & 7 of byte f >> 3) and X002's other data from the game state (S3 and the unified build 0x06030C50; the Premium Disc's X002 has it 0x920
+    # lower, 0x06030330, with everything after it): the flags, the characters' and the monsters' records
+    @staticmethod
+    def flags_at(gs): return gs + 0x350
+    @staticmethod
+    def record_at(gs, u): return gs + (0x2F90 if u < 0x80 else -0x51B0) + 0xB0 * u
 
     def apply_setup(self, h, gs, setup):
         """the page's assume box before the warp: flags, counters, force and reserve membership (the character's
         nibble at flags 4 x id: bits 0-2 the force, bit 3 the reserve), items carried (record +0x30 bag)"""
+        FLAGS = self.flags_at(gs)
         def bit(f, on):
-            a = self.FLAGS + (f >> 3); b = h.read(a, 1)[0]; m = 1 << (f & 7)
+            a = FLAGS + (f >> 3); b = h.read(a, 1)[0]; m = 1 << (f & 7)
             h.write(a, bytes([b | m if on else b & ~m & 0xFF]))
         def nib(c, fn):
-            a, sh = self.FLAGS + (4 * c >> 3), 4 * c & 7
+            a, sh = FLAGS + (4 * c >> 3), 4 * c & 7
             b = h.read(a, 1)[0]; n = fn(b >> sh & 15) & 15
             h.write(a, bytes([b & ~(15 << sh) & 0xFF | n << sh]))
         leader, force = h.read(gs + 0x100, 1)[0], h.read(gs + 0x102, 1)[0] & 7 or 3
@@ -1636,7 +1642,7 @@ class Preview:
         done = []
         for f, on in (setup.get('flags') or {}).items(): bit(int(f), on); done.append(f'flag 0x{int(f):X} {"set" if on else "clear"}')
         for f, v in (setup.get('counters') or {}).items():
-            h.write(self.FLAGS + (int(f) >> 3), bytes([int(v) & 0xFF])); done.append(f'counter 0x{int(f):X} = {int(v) & 0xFF}')
+            h.write(FLAGS + (int(f) >> 3), bytes([int(v) & 0xFF])); done.append(f'counter 0x{int(f):X} = {int(v) & 0xFF}')
         for w, on in (setup.get('force') or {}).items():
             c = who(w)
             if 0 <= c < 60: nib(c, lambda n: (n & 8 | force) if on else 0); done.append(f'{c} {"in" if on else "out of"} the force')
@@ -1646,7 +1652,7 @@ class Preview:
         for key, on in (setup.get('items') or {}).items():
             w, it = key.rsplit(':', 1); c, it = who(w), int(it, 0)
             if not 0 <= c < 60: continue
-            r = 0x06033BE0 + 0xB0 * c
+            r = self.record_at(gs, c)
             bag = [h.r16(r + 0x30 + 2 * i) for i in range(4)]
             has = any(x & 0x1FF == it for x in bag) or any(h.r16(r + o) & 0x1FF == it for o in (0x2C, 0x2E))
             if on and not has and 0 in bag: h.write(r + 0x30 + 2 * bag.index(0), struct.pack('>H', it))
@@ -1728,9 +1734,14 @@ class Preview:
                 import state_patch
                 blob = state_patch.patch(blob, state_patch.gfs_dir_writes(blob, t1)[1])
             h = Host(); h.load_game(orig['image'] + '.cue'); h.load_state(blob); h.run(2)
+            disc = orig.get('disc', 'S3')
             for row, data in (orig.get('rows') or {}).items():      # new battles' rows: X002 is in RAM since boot
-                h.write(h.r32(0x06030260) + 16 * int(row), data)
+                h.write(h.r32(original.TABLE_PTR[disc]) + 16 * int(row), data)
             gs = h.r32(0x0602A054)
+            if disc == 'PD':                # the PD's battle prep: YES, and the scene it sets for its first battle changed
+                if setup: self.apply_setup(h, gs, setup)
+                if not original.enter_pd(h, int(orig['row']), entry or 1): self.say('the PD did not leave battle prep')
+                return self.play(h, gs, None, int(orig['row']), entry, None)
             def go(sc, en):
                 h.write(gs + 0x10, struct.pack('>HH', sc, en)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
             self.play(h, gs, go, int(orig['row']), entry, setup)
@@ -1739,10 +1750,11 @@ class Preview:
             self.say(traceback.format_exc())
 
     def play(self, h, gs, go, scene, entry, setup):
-        """the page's assume box, the scene asked for until the field loop takes it, then the game until stopped"""
+        """the page's assume box, the scene asked for until the field loop takes it (go None: the caller took the
+        game there), then the game until stopped"""
         if setup: self.apply_setup(h, gs, setup)
         req = lambda: h.r32(h.r32(0x0602A06C) + 4)
-        for tries in range(6):               # the field loop takes the request when no event holds it
+        for tries in range(6 if go else 0):  # the field loop takes the request when no event holds it
             go(scene, entry)
             for _ in range(300):
                 h.run(2)
@@ -1750,7 +1762,7 @@ class Preview:
             if req() != 999: break
             h.hold('B', 4, 4)                # an event is running: tap through it and ask again
         else:
-            self.say('the warp was not taken (an event kept the room busy)')
+            if go: self.say('the warp was not taken (an event kept the room busy)')
         self.status = 'running'
         f, last_cap, tap = 0, 0.0, 0
         while not self.stop_req:
@@ -1760,17 +1772,17 @@ class Preview:
             for c in cmds:                          # buttons from the page
                 h.hold(c, 4, 4); f += 8
             if self.auto and f % 40 == 0:           # auto-advance messages during cutscenes
-                if h.read(0x06030FA0 + (0x116 >> 3), 1)[0] >> (0x116 & 7) & 1:   # flag 0x116: in a cutscene
+                if h.read(self.flags_at(gs) + (0x116 >> 3), 1)[0] >> (0x116 & 7) & 1:   # flag 0x116: in a cutscene
                     h.hold('B', 4, 4); f += 8
             h.run(1); f += 1
             if self.watch and f % 15 == 0:         # the page's flags (0/1) and counters (a byte), live
                 w = {}
                 for fid in self.watch.get('flags', []):
-                    w[f'flag:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0] >> (int(fid) & 7) & 1
+                    w[f'flag:{fid}'] = h.read(self.flags_at(gs) + (int(fid) >> 3), 1)[0] >> (int(fid) & 7) & 1
                 for fid in self.watch.get('counters', []):
-                    w[f'counter:{fid}'] = h.read(self.FLAGS + (int(fid) >> 3), 1)[0]
+                    w[f'counter:{fid}'] = h.read(self.flags_at(gs) + (int(fid) >> 3), 1)[0]
                 self.watched = w
-            if f % 60 == 0: self.units = self.field_units(h)
+            if f % 60 == 0: self.units = self.field_units(h, gs)
             now = time.time()
             if now - last_cap > 1 / 20 and h.frame:  # ~20 frames a second to the page
                 self.frame = self.encode(h); self.seq += 1; last_cap = now
@@ -1781,15 +1793,15 @@ class Preview:
         self.status = 'stopped'
         h.close()
 
-    @staticmethod
-    def field_units(h):
+    @classmethod
+    def field_units(cls, h, gs):
         """the battle's units on the field (record +0x99 set): characters 0-59 at 0x06033BE0 + 0xB0 id, monsters
-        0x80-0xBB at 0x0602BAA0 + 0xB0 id (docs/ENGINE_NOTES.md "Unit records"); the cell as bytes +0x7C / +0x7E (X012
+        0x80-0xBB at 0x0602BAA0 + 0xB0 id on S3 (record_at: from the game state; docs/ENGINE_NOTES.md "Unit records"); the cell as bytes +0x7C / +0x7E (X012
         0x06074CD0 writes the slot's x, y there), angle +0x80 (the slot's facing n as n x 0x2000), table +0x98, side
         +0x97, HP +0x82"""
         out = []
         for u in list(range(60)) + list(range(0x80, 0xBC)):
-            r = (0x06033BE0 if u < 60 else 0x0602BAA0) + 0xB0 * u
+            r = cls.record_at(gs, u)
             d = h.read(r + 0x7C, 0x20)
             if not d[0x99 - 0x7C]: continue
             out.append({'unit': u, 'x': d[0], 'y': d[2],
@@ -1863,16 +1875,16 @@ def orig_new_info(disc, base):
     """what a new battle like row `base` can take: free rows, ids, the scenes to lead in from, the base's hooks"""
     src, pj = orig_source(disc), original.load(disc)
     names = src.place_names()
-    scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, ''), 'way_in': original.way_in(n)}
+    scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, ''), 'way_in': original.way_in(disc, n)}
               for n in range(src.src.nrows()) if n not in original.FREE_ROWS[disc] and src.file(n)[0]]
     into = next(({'scene': s['row'], 'exit': w[0]} for s in scenes for w in src.words(s['row'])
                  if w[1] == base and s['row'] != base), None)        # the way into the base battle: the default
     fronts = len([t for t, _ in original.battle_tables(src.file(base)[1]) if 1 <= t <= 4])
-    return {'into': into, 'fronts': fronts, 'bonus': src.src.row(base)['chp'] > 109,
+    return {'into': into, 'fronts': fronts, 'bonus': original.bonus(disc, src.src.row(base)['chp']),
             'always': original.ALWAYS_KEEP.get(src.file(base)[0], {}),
             'free': [{'row': r, 'file': src.file(r)[0], 'place': names.get(r, '')} for r in original.free_rows(disc, pj)],
-            'ids': original.free_ids(disc, src.src.row(base)['chp'] > 109, pj), 'scenes': scenes,
-            'hooks': original.hooks_of(src.file(base)[0]), 'story_hooks': list(original.STORY_HOOKS)}
+            'ids': original.free_ids(disc, original.bonus(disc, src.src.row(base)['chp']), pj), 'scenes': scenes,
+            'hooks': original.hooks_of(src, base), 'story_hooks': list(original.STORY_HOOKS)}
 def orig_exits(disc, scene):
     """a scene's warp words, with where each goes"""
     src = orig_source(disc); names = src.place_names()
@@ -2062,7 +2074,7 @@ class Handler(BaseHTTPRequestHandler):
                 r = original.build(disc)
                 if not r['ok']: return self.send(200, r)
                 PREVIEW.start(None, int(b.get('entry', 0)), False, b.get('setup') or None, b.get('watch'),
-                              orig={'image': r['image'], 'state': original.STATES[disc], 'row': row,
+                              orig={'image': r['image'], 'state': original.STATES[disc], 'row': row, 'disc': disc,
                                     'rows': original.table_rows(disc, orig_source(disc))})
                 return self.send(200, {'ok': True, 'output': r['output']})
             if p == '/api/run/stop': PREVIEW.stop_req = True; return self.send(200, {'ok': True})
