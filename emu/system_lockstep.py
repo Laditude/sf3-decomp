@@ -20,7 +20,9 @@ Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (t
 Packed modules (build_modules.py --pack, whose manifest lists each function's slot and code: no overflow area) are
 installed function by function (install_packed): a moved function's code sits in another function's slot, so where
 a slot stays original (saved inside, or not the original in RAM) the functions whose code it holds stay original too
-("left original with them").
+("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
+RAM equal to the file, lockstep.py's rule; 9 Nov 2026: X014 streams in over 15 frames and went in half-loaded); one
+seen loading but never equal to the file is reported ("loaded but never installed").
 """
 import os, re, sys, json, hashlib, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -46,6 +48,14 @@ class Mod:
 
     def original_there(self, h):
         return bool(self.probes) and all(h.read(self.base + i, 1)[0] == b for i, b in self.probes)
+
+    def loaded(self, h):
+        """a load from the disc finished: the whole module equal to the file (lockstep.py's reload rule). The game
+        streams a module in over several frames (9 Nov 2026: X014 from frame 110 to 124 on X1BTL301's load state,
+        ~2 KB a frame); the six probes matched at frame 114, and even every byte the install changes matched at 115
+        (the area held an older copy of X014), so the C went in and the rest of the load wrote original code over it:
+        the combat scene hung at its start (frame ~818). Written at 124, the run follows the original."""
+        return h.read(self.base, len(self.orig)) == self.orig
 
     def note_installed(self, h):
         """probes for a reload: bytes the install wrote (RAM now the hybrid's, not the original's). 9 Nov 2026: the
@@ -120,8 +130,9 @@ def play(h, blob, frames, freeze, mods, scene):
             s, d = install_packed(h, m)
             left += s; dragged += d
         m.note_installed(h)
+    waiting = {}                                 # module -> frame a load was seen that isn't installed yet
     if mods is not None:
-        for m in mods:
+        for m in mods:                           # resident as the state loads (its data no longer the file's)
             m.inst_probes = []
             if m.original_there(h): put(m, m.base)
         if scene:
@@ -138,9 +149,11 @@ def play(h, blob, frames, freeze, mods, scene):
         h.run(1)
         if freeze: h.write(lockstep.RNG_SEED, seed)
         if mods is not None:                      # loaded again from the disc: installed again, by the same rules
-            for m in mods:
-                if m.reloaded(h) or (not getattr(m, 'inst_probes', None) and m.original_there(h)): put(m, m.base)
-            if scene and scene.reloaded(h): put(scene, BASE)
+            for m in mods + ([scene] if scene else []):   # put in only once the whole load is in (loaded())
+                if m.reloaded(h) or (m is not scene and not getattr(m, 'inst_probes', None) and m.original_there(h)):
+                    if m.loaded(h):
+                        put(m, BASE if m is scene else m.base); waiting.pop(m.name, None)
+                    else: waiting.setdefault(m.name, f)
         mem = b''.join(h.read(a, n) for a, n in lockstep.LOGIC)
         logic.append(hashlib.sha1(mem).digest())
         if traj is None: traj = [[v] for v in mem]
@@ -149,6 +162,7 @@ def play(h, blob, frames, freeze, mods, scene):
                 if mem[i] != prev[i]: traj[i].append(mem[i])
         prev = mem
         full.append(hashlib.sha1(h.read(0x06000000, 0x100000)).digest() if f % 8 == 0 else full[-1])
+    play.waiting = waiting                       # loads never installed (their data changed before the load ended)
     return logic, full, left, traj, dragged
 
 
@@ -179,6 +193,7 @@ def one(file, a):
         blob = state_patch.patch(blob, ovl)
         la, fa, _, ta, _ = play(h, blob, a.frames, a.freeze_rng, None, None)
         lb, fb, left, tb, dragged = play(h, blob, a.frames, a.freeze_rng, mods, scene)
+        waiting = dict(play.waiting)
         ca, cb = lockstep.changes(la), lockstep.changes(lb)
         ok = ca == cb
         lag = None if ok else lockstep.timing_lag(la, lb)
@@ -218,7 +233,9 @@ def one(file, a):
                    f'{sum(x == y for x, y in zip(la, lb))}/{a.frames} frames); all RAM '
                    + ('identical' if drift is None else f'drifts from frame ~{drift}')
                    + (f'; left original (saved inside): {" ".join(f"{x:08X}" for x in left[:12])}' if left else '')
-                   + (f'; left original with them: {" ".join(f"{x:08X}" for x in dragged[:12])}' if dragged else ''))
+                   + (f'; left original with them: {" ".join(f"{x:08X}" for x in dragged[:12])}' if dragged else '')
+                   + (f'; loaded but never installed (its data changed before the load ended): '
+                      + ' '.join(f'{k} (frame {v})' for k, v in sorted(waiting.items())) if waiting else ''))
     out.append(f'{len(sts)} states, {bad} with different logic')
     os.makedirs(os.path.join(BUILD, 'system_lockstep'), exist_ok=True)
     open(os.path.join(BUILD, 'system_lockstep', file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
