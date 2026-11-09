@@ -1,0 +1,374 @@
+{
+ "X1BTL301.BIN": {
+  "4": "the force healed",
+  "5": "the scene's flag-0x114 task started",
+  "19": "X012's per-unit AI override (unit, cost, attr, act, ctx): 0x80 and 0x83 switch to AI mode 1 once 0x81 or 0x82 is down; 0x84, unless game state +0x11F, holds (act: 99, 0, -1; ctx: -1, -1) and is handled (1); else 0",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL302.BIN": {
+  "8": "the scene's own routine",
+  "19": "X012's per-unit AI override (unit, cost, attr, act, ctx): 1 when the unit holds (act: 99, 0, -1; ctx: -1, -1)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "the leader's roused mark cleared"
+ },
+ "X1BTL303.BIN": {
+  "4": "flags 0x293, 0x295, 0x29A (three gates used from the start)",
+  "6": "on front 3 once the gate is open (0xC0A, 0x300; not 0xC0B) the camera pans to it and message 0xA06 is said (flag 0xC0B); elsewhere, the first time (0x303), monster 0x8F is shown and 60 says 0x9FB. For the boss 0x8A flag 0x158",
+  "8": "a unit on a ruins entrance goes through it (X012 25 to the entrance's group; moved: flags 0x27E/0x22D the first time, 0xC0A once 0x302 is set; else it falls, sound 0x246, HP and presence 0); on front 4 once the gate is open and the containers are empty the force leaves the ruins (flag 0x300); the ruins cleared; for the boss (flag 0x158 off) the gate opening",
+  "10": "flag 0xC0B once 0xC0A is set",
+  "11": "the same",
+  "19": "X012's per-unit AI override (unit, cost, attr, act, ctx); 1 handled. The boss 0x8A picks a gate (see the file's comment; gate 5 while front 4's flag 0xC03 holds at stage 2 or less) and acts on the units in front of it; 0x86 (flag 0xC03, stage 1) uses its special on 0x8D; 0x8B (flag 0xC03) switches its AI once its guards are down and, at stage 1 or 2, acts with the living guards and walks to (25, 30) or (24, 33)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "the boss's class byte 0x21, monsters dropping item 0xE9 set flag 0xC0B; with flag 0xC03 the guards 0x8C-0x8E 0x21 and 0x8B 0x11, 0x86's special enabled; else 0x8B-0x8E off the field"
+ },
+ "X1BTL304.BIN": {
+  "6": "(no description yet)",
+  "7": "(no description yet)",
+  "8": "(no description yet)",
+  "9": "(no description yet)",
+  "10": "(no description yet)",
+  "11": "(no description yet)",
+  "17": "(no description yet)",
+  "19": "(no description yet)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "(no description yet)"
+ },
+ "X1BTL305.BIN": {
+  "4": "stub 4: the intro, once (flag 0xC22)",
+  "6": "stub 6: the gates whose switch flags are set open",
+  "8": "stub 8: the first monster's on-field byte cleared once it is down",
+  "9": "the scene's own routine",
+  "17": "stub 17: after a turn, the seal scene when its condition holds",
+  "19": "stub 19 (AI override): monster 0x83 gets AI mode 1 once flag 0xF11 is set; never handles the turn",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL306.BIN": {
+  "6": "stub 4: on front 3 the far door's line once its flags allow (0xA2B, flag 0xC13); on front 4 the leader's line about unit 0x95 (0x9CC, once: flag 0x307)",
+  "8": "stub 6 (after an action): fades out once the battle is won (flag 0xC0D, 1); else a unit that reached the exit moves to the other front (X012 25) or is lost, the far door's flags, the ruins' doors on front 4",
+  "10": "stub 8: flag 0xC13 once 0xC12 is set",
+  "11": "stub 9: the same",
+  "17": "stub 17 (after a turn, 1 = the monster's turn): the monster takes off and flies the 10-point path over the ruins, the camera rig following; it lands, roars and talks with Gracia (face 0xD9); flag 0x304; 1 when it ran",
+  "19": "stub 19 (AI override): the monsters' AI modes as the battle goes (0x82 after 0x84 falls; 0x83 by the units near cell group 3 and flags; 0x87 after 0x8D falls; 0x8B once flag 0xC12 is set); never handles the turn",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "stub 26 (before deployment) on front 4: the force's cells set"
+ },
+ "X1BTL307.BIN": {
+  "4": "stub 4: the intro, once (flag 0xC27)",
+  "6": "stub 6 (after an action): the unit remembered; 48 meets the monster once flag 0x250 is set (flag 0x280)",
+  "8": "stub 8: the shared after-turn check, then whether 48 fell",
+  "9": "stub 9 (the battle won): 48 joins (turning to Julian) unless he fell or joined, then the ending",
+  "10": "stub 10: 48 leaves the force",
+  "11": "stub 11: the same",
+  "19": "stub 19 (AI override): 0x84 and 0x85 attack once 48 is down or away (AI mode 1); 0x88 waits on easy settings (the action set to 99: handled); 0x8B and 0x8C attack on difficulty 3",
+  "26": "stub: flag 0x139 set, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL308.BIN": {
+  "8": "stub 8 (after a turn): the gate's monster 0x94 marked; once it is down it leaves the map; when no counted monster is left and the leader stands, the exit is prefetched",
+  "17": "stub 17: event 1 the gate falls, 2 the guards come; 1 when one ran",
+  "18": "stub 18: flag 0x144",
+  "19": "stub 19 (AI override): monsters' modes by who has fallen; guards 0x89-0x8D on their cells wait in place",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "stub 27 (after deployment): the guards 0x83-0x8A put in table 3 on their cells, the force's cells set"
+ },
+ "X1BTL309.BIN": {
+  "4": "the opening, once (flag 0xC2D): the cutscene, then the battle's files (0x1CE, the map, the characters when flag 0x131) and the scene system reset",
+  "8": "after-action check: unit 0x90 (character byte 118) down: flag 0xC1F, she reacts and fades out (message 0x991, then 0x992 from actor 61), 62; else the join question (lib_battle1.c's sc_join_ask), 0",
+  "9": "a cutscene inside the battle: X022 loaded, faded to black, the scene's actors and sprites, its body, X012 back",
+  "19": "(no description yet)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "fter deployment: units 0x84 and 0x86 get +25 = 17, 0x85 +25 = 33; 0x84 and 0x85 state 2"
+ },
+ "X1BTL310.BIN": {
+  "6": "each round: on front 4 its talk; else the gate cutscene (flag 0x290: flag 0x22D cleared), or with flag 0x114 the ruins' mechanism by +0x11F (even: open, odd other than 1: the second form); the talks of flags 0x251 and 0x250; then the props' turn off",
+  "8": "fter an action: the join question; unit 0x95 (character byte 118) down ends the battle (flag 0xC1F; its words 0xA22, actor 60's 0xA23; 62); front-4 guard 0x9D down sends the other guards 0x9E-0xA2 off with an effect and the gate cutscene; a unit with an entrance moves to another front's group (flag 0x22D the first time), else it is cleared; off front 4 the props' turn on",
+  "17": "talk event: 1 units 0x88/0x89, 2 units 0x85/0x86, 3 unit 0x94 (none after the gate); 1 when it ran",
+  "19": "the AI: 0x80-0x84 wait until the gate opens; 0x85-0x8A switch to mode 2 until flag 0x28B is set; 0x8B-0x94 (mode 1 after the gate) go home while the mechanism is open; 0x95 follows the leader and attacks",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL311.BIN": {
+  "6": "each round: with flags 0x114 and 0xC41, 0x81 rises again",
+  "8": "fter an action: the join question (the unit printed, a debug line); the talks of flags 0x250 (0xC41 / 0xC43) and 0x251 (0xC42 / 0xC44) in the form flag 0x81B picks; in the first form 0x81 leaves the front once 0x80 is down; 0x81 down: its last words (0xC45); unit 0x8F (character byte 118) down ends the battle (messages from 0x9C2, flag 0xC1F, 62)",
+  "10": "the scene's own routine",
+  "11": "the scene's own routine",
+  "19": "the AI: 0x8F follows the leader and attacks (else waits); in the first form 0x82-0x84 go to mode 1 and 0x86/0x87 too once either of them is hurt (+116 bit 8 set); in the second form 0x8B and 0x8E go to mode 15 when +0x11F is 2",
+  "26": "before deployment: flags 0x139, 0x13A, 0x135 cleared, 0x244 set in the second form (cleared in the first); \"HAICHI START\" with flag 0x11E",
+  "27": "fter deployment: \"HAICHI END\" with flag 0x11E"
+ },
+ "X1BTL312.BIN": {
+  "6": "each round on front 3: Edmund's words (unless he has joined: force nibble 0xA8 & 7 = 3) at flag 0x250 or 0x255 or once hurt; with the containers found (flag 0xC49 and 0x300, not 0xC4A) the narrator's message 0x9BB (flag 0x22D cleared, 0xC4A set)",
+  "8": "fter an action: the dead monsters' flags, Edmund's flight when he falls (not joined), unit 0x8F (character byte 118) down ends the battle (message 0x9C2, flag 0xC1F, 62); a unit with an entrance moves to another front's group (flags 0x22D and 0x27E the first time; flag 0xC49 when the force carries item 0xEB), else it is cleared; on front 4 with the containers found and gone, the ruins left (flag 0x300); the ruins cleared, the join question",
+  "10": "Edmund's flags 0xC47 and 0xC48 cleared",
+  "11": "the same",
+  "19": "the AI. Front 3: 0x81/0x82 go to mode 1 once Edmund is down and flag 0x251 is set (mode 2 at flag 0x255 while he stands); 0x8F follows the leader and attacks (else waits). Elsewhere unit 0x97 walks its route: near its waypoint (2 cells) it moves on (more at the branches: +5 1 skips one while unit 0x9B lives, 4 picks a branch by units 0xA0/0xA1 into +6, 5-8 follow it; at most 10), +116 bit 15 cleared, and AI point 1 is the waypoint; flag 0x11E shows +5 and +6",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "fter deployment: Edmund removed once he has joined (force nibble 0xA8), the monsters' drop of item 0xEB on flag 0xC4A, unit 0x97's route reset"
+ },
+ "X1BTL313.BIN": {
+  "4": "the walls' flags cleared",
+  "6": "each turn: flag 0x253 sets 0x302; the walls fall once each when their flags come (0x252 -> 0xC51, 0x254 -> 0xC52, 0x251 -> 0xC53)",
+  "8": "each turn: the join question; unit 0x80 beaten talks (0x9BE on) and vanishes (flag 0x300; hurt: flag 0x303), then unit 0x81 with actor 61 (0x9C3 on; flag 0x301, hurt: 0x304); the battle music back when both are gone; unit 0x92 (class 118) beaten speaks 0x9C8 and the battle ends (62)",
+  "19": "the AI hook: unit 0x81 attacks once walls 1 and 2 are down; unit 0x92 follows the leader and attacks when it can, else waits",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL314.BIN": {
+  "4": "before the battle, once (flag 0xC58): the first talk, then X012 prefetched, the screen faded out and the battle's files loaded (set 12 too with flag 0x131)",
+  "8": "a turn hook: the join question only",
+  "9": "a cutscene inside the battle: X022 loaded, faded to black, the scene's actors and sprites, its body, X012 back",
+  "19": "the AI hook: a sleeping monster (trigger nibble 0) wakes with its group's flag or after its round: 0x80/0x82/ 0x83 flag 0x256 or round 15, 0x81/0x84/0x85 flag 0x255 or round 10, 0x87/0x88 flag 0x252 or round 6, 0x8B/0x8C flag 0x250 or round 3",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL315.BIN": {
+  "8": "debug: the join question for a unit, then its id printed",
+  "10": "Spiriel leaves the force",
+  "11": "the same, a second hook",
+  "17": "event 1 (Spiriel reached), once (flag 0x301), unless flag 0x52D: her scene; 1 when it ran",
+  "19": "unit 132 turns to AI mode 15 once any of flags 0x250-0x252 is set",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "Spiriel off the field",
+  "31": "with flag 0x255 (and not 0x52D), Spiriel enters the field (out: her id, -1); 1 when she does"
+ },
+ "X1BTL316.BIN": {
+  "6": "each turn on front 3: with the gate open (0xC62) and flag 0x300, the ruins rise (once, 0xC63; two lines); flag 0x251 without 0x302 brings the boss line; flags 0x250 and 0x114 before the gate bring the allies",
+  "8": "each turn: the join question; a unit at an entrance moves to its group (front 4: the game state's group) and appears; arriving opens the ruins front (flags 0x22D, 0x27E) and, with the key item, the gate (0xC62); else it is dropped (HP 0). On front 4 with the gate and no containers left, or with unit 0x80 down, the force leaves (flag 0x300); the ruins cleared, the marked cells checked",
+  "10": "with the gate open and the ruins not yet risen: they rise (flag 0xC63), message 0x9BC",
+  "11": "the same, a second hook",
+  "19": "the AI hook: monsters 0x86-0x8B charge (mode 15) with flag 0x250 or 0x251, 0x8C-0x8E with 0x252",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "the monsters drop the key item (flag 0xC63)"
+ },
+ "X1BTL317.BIN": {
+  "4": "before the battle, once (flag 0xC64): the meeting, then X012 prefetched, the screen faded out and the battle's files loaded (set 12 too with flag 0x131)",
+  "8": "each turn: the join question; Jubei beaten before he joined or left: he leaves; a unit at an entrance is placed in its group (front 4: the game state's) and appears (flag 0x22D)",
+  "9": "the ending: X022 prefetched, the screen faded, the end's actors placed; Jubei gone (0xC65): one ending, else the other",
+  "10": "Jubei's flag cleared (0xC65); if he had joined (0xC66) he leaves the force; flag 0xC66 cleared",
+  "11": "the same, a second hook",
+  "19": "the AI hook. Jubei on front 3 charges once flag 0x2F0 is set, else (and on other fronts) attacks when he can. Front 3: 0x82-0x84 act with their record's +5; 0x85-0x87 when 0x82-0x84 are gone or dead, their flags 0x2F1-0x2F3 set while asleep or cleared on their cells; 0x8A/0x8B when hurt; 0x8C/0x8D when hurt, Jubei dead or off-side. Front 4: 0x95 (flag 0x11E; with Jubei dead or off-side mode 15 and flag 0x2E0), 0x96/0x97 (+1 = 1: wait), 0x98/0x99",
+  "26": "stub: flag 0x139 set, 0x13A and 0x135 cleared",
+  "27": "monsters 0x82-0x84 woken (+5 cleared), flags 0x2F1-0x2F3 set"
+ },
+ "X1BTL318.BIN": {
+  "4": "before the battle, once (flag 0xC6A): the meeting, then X012 prefetched, the screen faded out and the battle's files loaded (set 12 too with flag 0x131)",
+  "8": "each turn: dead monsters' flags, the join question; once flag 0x2F0 is set, unit 0x80, then 0x9F, then 0xA0 walks to its cell (or, taken, the first free one), one a turn (flags 0x280-0x282)",
+  "9": "X1BTL318 0x0605EBD8 (S1 1 copies; x1btl318.c s318_sound): flag 0x11A, sound 0xF0",
+  "19": "the AI hook for a unit: 0x80/0x9F/0xA0 decide whether flag 0x2F0 is due (8 of monsters 0x81-0x8C down, or one of 0x81-0x84) and fill the answer (99); 0x81-0x84 wake when two of 0x85-0x87 fell or 3 rounds after flags 0x250/0x25C; 7, 8, 0x85 a round after them; 0x88-0x8A with flag 0x25C or 0x8B and 0x8C down",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1",
+  "31": "the rounds flags 0x250 and 0x25C were first seen in (flag bytes 0x2E0, 0x2E8)"
+ },
+ "X1BTL319.BIN": {
+  "6": "fter a unit's action: its cell remembered; on the third front, once the guard was met (0xC6C) and the ruins left (0x300) but not yet told (0xC6D), the camera turns to the ruins and message 0x9AA",
+  "8": "unit down: monster 0xA6 standing on the fourth front opens the gate; a defeated monster may ask to join; the guard; a unit at the ruins' entrance moves to the ruins front (its object vanishes; the first time flags 0x22D and 0x27E, and 0xC6C when the force has item 0xED) or, with no room, is out; on the ruins front with nobody left inside, the force leaves (0x300)",
+  "10": "flag 0xC6D once 0xC6C is set",
+  "11": "(no description yet)",
+  "19": "monster 0x80 turns to orders 1 once three of 0x83-0x88 are down; 0x86-0x88 wait (command 99) for the first rounds (+0x11F < 3), then take orders 1 once the guard was told; on the ruins front a unit (0x86-0x88, 0xA6) standing at (0x11, 0x25) loses AI bits 16-17 and takes orders 1",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "item 0xED to drop (flag 0xC6D), unit 31 placed at (0x1F, 0x21), monster 0xA6's +0x19 set to 0x21"
+ },
+ "X1BTL320.BIN": {
+  "8": "unit down (any unit): a defeated monster may ask to join; a marcher (0x80-0x83) turns to its kept facing (+0x80 = +5 << 8); a marcher standing on one of the centre's four cells sets its flag (0x300 + k). 1 once all four are there",
+  "9": "the marchers' arrival: the camera on the centre, the four turn (animation 3) and run their script, the exit's file fetched, a pillar of light rises at the centre (flag 0x100)",
+  "19": "for the marchers: from round 20 they attack (orders 1); else they walk on (plan_move; otherwise wait); where they stop, the terrain decides: 2 picks a reinforcement (0x92-0x9B, or 0x88-0x91 in the far corner) that is off the field or down and whose home is free (flag byte 0x2E0, for hook 22), 4-7 and 9 a blast on everyone around (kinds 4, 1, 2, 3, 18)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "the marchers' +5 cleared (the original takes the facing's low byte and then shifts it right by 8), +6 cleared, +0x19 = 0x21"
+ },
+ "X1BTL321.BIN": {
+  "8": "unit down: a defeated monster may ask to join; until flag 0xC6F, the boss down (and placed) leaves the field, and the fallen fall through the floor. 1 once 0xC6F is set",
+  "17": "in mode 1 every unit of the turn list drops onto its cell (the camera at each). 1 then, else 0",
+  "19": "for the boss, once a round: command 1 (kind 69, range 1) on every unit under the stones; flag 0x2F0 (reinforcements)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "0x8D-0x9E placed in group 3, 0x8A-0x8C on orders 15"
+ },
+ "X1BTL322.BIN": {
+  "4": "unit 31's item 0 again",
+  "8": "unit down: a defeated monster may ask to join; the boss down leaves the field",
+  "9": "flag 0x11A, unit 31 holds item 0x12A",
+  "10": "unit 31 holds item 0x12A",
+  "11": "(no description yet)",
+  "19": "the boss on orders 15 from the second round",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL323.BIN": {
+  "4": "the battle's start: the opening talk once (flag 0xC96), then the battle's files",
+  "6": "fter a unit's action: on the ruins front a character's flag 0x144; on the third front, once the guards let the force in (0xC93) and the ruins were left (0x300) but not yet told (0xC94): the camera on the gate, the sparks, message 0x9DC",
+  "8": "unit down: a defeated monster may ask to join; after flag 0x250 the boss's talk once (0xC97, messages from 0x9C7, monsters 0x80 and 0x81); a unit at the ruins' entrance moves to the ruins front or, with no room, is out; with nobody left inside, the force leaves (0x300)",
+  "9": "a cutscene inside the battle: X022 loaded, faded to black, the scene's actors and sprites, its body, X012 back",
+  "10": "(no description yet)",
+  "11": "(no description yet)",
+  "19": "monsters wake (orders 1) or hold back (15) as their leaders are hurt or down (0x81 hurt sets 0x2F0 for the arrivals); four rounds after the gate half opened, 0x80-0x85 attack when X012 33 (5) allows",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "item 0xEE to drop (flag 0xC94), monster 0xA0's +0x19 = 17"
+ },
+ "X1BTL324.BIN": {
+  "6": "fter a unit's action: after flag 0x250, once (0x300), monster 0x80 speaks of the possessed",
+  "8": "unit down: the fallen possessed wake; the boss down leaves the field; a defeated monster may ask to join",
+  "9": "characters 0-19 but 7 lose +0x96, +0x97",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "every monster's +8 cleared (-1); the possessed (kept in the flag bytes, after monsters 1-3) give their places to TAKERS (sc_unit_take_place)"
+ },
+ "X1BTL325.BIN": {
+  "6": "fter a unit's action: after flag 0x250 the heart opens; from flag 0x114 this round's fall-in, 1 when it crushed the boss",
+  "8": "unit down: its +0x97 shown (debug), a defeated monster may ask to join",
+  "9": "the scene's own routine",
+  "19": "0x89-0x8B from round 5 on orders 0 take orders 1 or 2 by X012 33 (3); 0x8C-0x8E take orders 1 from round 3",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL326.BIN": {
+  "6": "each round: a floor whose switch flag (0x251, 0x252, 0x253) is set opens (0x320, 0x322, 0x324); the first two say message 0x99D unless that was said (flag 0x327)",
+  "8": "fter an action by `who`: the open floors drop (0x321, 0x323, 0x325), the fallen talkers' last words, then a defeated monster may ask to join",
+  "17": "on 1 the scene's cutscene (and 1), else 0",
+  "19": "the AI's override for unit: sets the AI modes of the guards: 0x88/0x89 order set 2 once floor 2 opened, 0x8A/0x8B set 1 while 0x8F is not in reserve, 0x8F the default (15) once 0x8A or 0x8B is down (flag 0x2E0). Never takes over (0)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "1"
+ },
+ "X1BTL327.BIN": {
+  "8": "fter an action by `who`: a defeated monster may ask to join; each fallen member's parting line; 20 at 0 HP: the battle is lost (flags 0x311, 0x11A; fade, sound 0x23) and 1, else 0",
+  "9": "before deployment: members 20-39 but 31 and 32 lose their AI and side bytes (+0x96, +0x97)",
+  "19": "the AI's override for unit (by the placement it stands for): 0x80 and 0x81 hurt go to the default orders (15); 0x82 takes order set 1 for each of 0x80, 0x81, 0x82 hurt. Never takes over (0)",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "fter deployment: every monster's link (+8) cleared; the members kept in flag bytes 0xD08 + 8k (count 0xD00, at most 12) placed on slots 0x81 on. Returns 1"
+ },
+ "X1BTL328.BIN": {
+  "4": "every unit's battle state reset, flag 0x22D",
+  "6": "each round (flag 0x114): the front's round counted; front 1 and 2's intro once (0xC33, 0xC34, while the other front is still on); front 3: the cannon's shots (0xC25, 0xC26 after the fronts 0xCB2, 0xCB5), and while the cannon is loaded (0xC35) its count 0xC36-0xC39, 0xC3F, each round one more, then it fires and starts again",
+  "8": "fter an action by `who`: a defeated monster may ask to join. Front 1 or 2 won: its survivors kept (flags) and their charge; its leader (0x80, 0x96) down: the front ends. Front 3: 0xAE or 0xAF falling (the last one ends the front unless both cannon shots were fired: 1); the boss (0xB0) reached by a unit: the cannon stops (0xC35)",
+  "9": "-11 (the battle's ends): the scenario set (3 or 1; on 1 the units reset), the battle's flags cleared",
+  "10": "(no description yet)",
+  "11": "(no description yet)",
+  "17": "the cutscene hook: on front 3 at 1, front 1's survivors charge (once, 0xC23) or front 2's (0xC24); 1 when one ran",
+  "19": "the AI's override, by front",
+  "26": "before deployment: flags 0x139, 0x13A, 0x135 cleared; members 0-19 but 7 and 20-39 but 31, 32 lose their AI and side bytes (+0x96, +0x97). Returns 1",
+  "27": "fter deployment: the monsters' +6 cleared, the fronts' round counters 0, the boss (0xB0) +25 = 33. Returns 1",
+  "31": "each round on front 3: the reinforcements not yet arrived (+6 0xFF) arrive: their orders from their slot (+15 low nibble into +0x74), their region mask, placed, listed (ended by -1). 1 when any came"
+ },
+ "X1BTL329.BIN": {
+  "4": "the force healed",
+  "6": "each round: 0x88 alive keeps flag 0x287; 0x80's +0x9A = 15; each round (0x114) the spell's cutscene once 0x81 fell near (0x283) and 0x88 is held (0x285 not set); the held ones (0x88; 0x90 before 0x286) stay (+0xA5 = 2); 0x90's object hidden",
+  "8": "fter an action by `who`: 31 acting while 0x82 fell (0x281) sets 0x283; the lieutenants' last words; 0x90 down: off the field, and 0x88 (when it was alive) back on with 1 HP on the force's side; flag 0x287 cleared; 0x88 down: its ending (two forms by 0xCF0); 0x88 may be freed",
+  "10": "scenario 1, flags 0xCF0, 0xCAC, 0xCF1 cleared",
+  "11": "(no description yet)",
+  "17": "on 1 the scene's cutscene (and 1), else 0",
+  "19": "the AI's override: 0x85 takes order set 1 once 0x82 and 0x83 are down; 0x80 and 0x90 cast on whom they can reach",
+  "20": "boss special: X012's magic strategy (mode 2); 1 when it acted",
+  "26": "before deployment: flags 0x139, 0x13A cleared, 0x135 set. Returns 1",
+  "27": "fter deployment: 0x88 held (+0xA5 = 1), 0x84 and 0x85 in group 3. Returns 1"
+ },
+ "X1BTL330.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "X1BTL330 0x0606210C (PD 1 copies; x1btl330.c monsters_boost): every monster (0x80-0xBB): +5 set to 0xFF; one on the field on the enemy side of this front loses its held item (+0x4A, +0x4C) and gains 12 levels, its record recalculated. Returns 1 (the loop's last test)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL331.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "19": "AI hook: unless flag 0x244 is set, unit 0x80 on a coin toss uses action 49 (level 1) on every unit 1-3 cells away (act: {1, 49, 1, count, targets...}, no path) and answers 1; otherwise it follows its orders (1 when they gave an action, else it waits and answers 0). Other units answer 0",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "every monster (0x80-0xBB): +5 set to 0xFF; one on the field loses its held item (+0x4A, +0x4C) and gains 14 levels, its record recalculated. Returns 1 (the loop's last test)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL332.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "every monster (0x80-0xBB): +5 set to 0xFF; one on the field loses its held item (+0x4A, +0x4C) and gains 15 levels, its record recalculated. Returns 1 (the loop's last test)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL333.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "every monster (0x80-0xBB): +5 set to 0xFF; one on the field loses its held item (+0x4A, +0x4C) and gains 18 levels, its record recalculated. Returns 1 (the loop's last test)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL334.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "every monster (0x80-0xBB): +5 set to 0xFF; one on the field loses its held item (+0x4A, +0x4C) and gains 20 levels, its record recalculated. Returns 1 (the loop's last test)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL335.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "(no description yet)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL336.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "(no description yet)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL337.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "every monster (0x80-0xBB): +5 set to 0xFF; one on the field loses its held item (+0x4A, +0x4C) and gains 15 levels, its record recalculated. Returns 1 (the loop's last test)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL338.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "(no description yet)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ },
+ "X1BTL339.BIN": {
+  "4": "the force healed",
+  "6": "the living monsters' +5 set to 0xFF",
+  "8": "once the boss (0x80) has fallen on the field, the scenario's gift for the gift counter (flag byte 0xCE0) inside a cutscene bracket (debug lines 6-9 show both); then sc_join_ask(unit)",
+  "9": "the fairy's visit. The gift counter moves on (1-9: + 1, 10: 0), a cutscene with the scenario's fairy (actor 0, 20 or 7) circled by sparkles; the force healed after. Another scenario value leaves the actor id to the caller's r12 in the original (not reproduced: 0)",
+  "10": "the gift counter cleared, the force healed",
+  "11": "the gift counter cleared, the force healed",
+  "26": "flags 0x139, 0x13A and 0x135 cleared",
+  "27": "(no description yet)",
+  "31": "monsters 0x81-0xBB's +71 cleared; with flag 0x114 each fallen monster on the field counts its +5 down (0xFF: 0 or 1 at random)"
+ }
+}

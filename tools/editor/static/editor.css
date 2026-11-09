@@ -359,3 +359,11 @@ body.template #code { color: #9fb0d0; }
   white-space: pre; border-left: 1px solid var(--line); }
 #lineLinks a { color: #8fb4ff; text-decoration: none; cursor: pointer; }
 #lineLinks a:hover { color: #fff; text-decoration: underline; }
+
+/* original discs: a new battle's buttons (Battle tab) and its dialog */
+.battle .bnew { margin-top: 6px; display: flex; gap: 6px; }
+.newbattle { display: flex; flex-direction: column; gap: 6px; max-width: 760px; }
+.newbattle p { margin: 2px 0 4px; }
+.newbattle .bhead { color: var(--gold); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 8px 0 0; }
+.newbattle select { max-width: 640px; }
+.newbattle .nbhook { display: block; font-size: 12px; line-height: 1.4; }

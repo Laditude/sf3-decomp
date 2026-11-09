@@ -1722,7 +1722,14 @@ class Preview:
             from state_patch import load_blob
             self.status = 'booting'
             self.say(f'playing row {orig["row"]} of {os.path.basename(orig["image"])} from {os.path.basename(orig["state"])} ...')
-            h = Host(); h.load_game(orig['image'] + '.cue'); h.load_state(load_blob(orig['state'])); h.run(2)
+            blob = load_blob(orig['state'])
+            t1 = orig['image'] + ' (Track 1).bin'
+            if os.path.exists(t1):          # a rebuilt image (files moved): GFS's cached directory re-pointed at it
+                import state_patch
+                blob = state_patch.patch(blob, state_patch.gfs_dir_writes(blob, t1)[1])
+            h = Host(); h.load_game(orig['image'] + '.cue'); h.load_state(blob); h.run(2)
+            for row, data in (orig.get('rows') or {}).items():      # new battles' rows: X002 is in RAM since boot
+                h.write(h.r32(0x06030260) + 16 * int(row), data)
             gs = h.r32(0x0602A054)
             def go(sc, en):
                 h.write(gs + 0x10, struct.pack('>HH', sc, en)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
@@ -1844,8 +1851,31 @@ def orig_source(disc):
     if disc not in _ORIG: _ORIG[disc] = original.Source(disc)
     return _ORIG[disc]
 def orig_battles(disc):
-    edited = original.load(disc)['battles']
-    return [dict(b, edited=str(b['row']) in edited) for b in orig_source(disc).battles()]
+    """the disc's battles, then the project's new ones ("new": the new battle's settings)"""
+    pj, src = original.load(disc), orig_source(disc)
+    names = src.place_names()
+    out = [dict(b, edited=str(b['row']) in pj['battles'], place=names.get(b['row'], '')) for b in src.battles()]
+    for row, nb in sorted(pj.get('new', {}).items(), key=lambda kv: int(kv[0])):
+        out.append({'row': int(row), 'x1': src.file(nb['base'])[0], 'battle_id': nb['battle_id'], 'new': nb,
+                    'edited': row in pj['battles'], 'place': names.get(nb['from']['scene'], '')})
+    return out
+def orig_new_info(disc, base):
+    """what a new battle like row `base` can take: free rows, ids, the scenes to lead in from, the base's hooks"""
+    src, pj = orig_source(disc), original.load(disc)
+    names = src.place_names()
+    scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, '')} for n in range(src.src.nrows())
+              if n not in original.FREE_ROWS[disc] and src.file(n)[0]]
+    into = next(({'scene': s['row'], 'exit': w[0]} for s in scenes for w in src.words(s['row'])
+                 if w[1] == base and s['row'] != base), None)        # the way into the base battle: the default
+    return {'into': into,
+            'free': [{'row': r, 'file': src.file(r)[0], 'place': names.get(r, '')} for r in original.free_rows(disc, pj)],
+            'ids': original.free_ids(disc, src.src.row(base)['chp'] > 109, pj), 'scenes': scenes,
+            'hooks': original.hooks_of(src.file(base)[0]), 'story_hooks': list(original.STORY_HOOKS)}
+def orig_exits(disc, scene):
+    """a scene's warp words, with where each goes"""
+    src = orig_source(disc); names = src.place_names()
+    return [{'exit': e, 'scene': s, 'entry': en, 'guard': g, 'file': src.file(s)[0] if s < src.src.nrows() else None,
+             'place': names.get(s, '')} for e, s, en, g in src.words(scene)]
 _AUDIO = []
 
 
@@ -1949,6 +1979,10 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, orig_battles(m.group(1)))
             m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # a battle's edits in the disc's project
             if m: return self.send(200, original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('battle', {}))
+            m = re.fullmatch(r'/api/orig/(\w+)/newinfo/(\d+)', p)           # what a new battle like this row can take
+            if m: return self.send(200, orig_new_info(m.group(1), int(m.group(2))))
+            m = re.fullmatch(r'/api/orig/(\w+)/exits/(\d+)', p)             # a scene's warps (a new battle's way in)
+            if m: return self.send(200, orig_exits(m.group(1), int(m.group(2))))
             if p == '/api/music': return self.send(200, music_list())
             if p == '/api/items': return self.send(200, item_list())
             if p == '/api/search': return self.send(200, search_scenes(q.get('q', [''])[0]))
@@ -2009,15 +2043,26 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, check_build(m.group(1)))
             m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # save a battle's edits
             if m: return self.send(200, original.save_battle(m.group(1), int(m.group(2)), b.get('battle') or {}))
+            m = re.fullmatch(r'/api/orig/(\w+)/new', p)                     # a new battle in a free row
+            if m:
+                return self.send(200, original.create_new(m.group(1), orig_source(m.group(1)), b['row'], b['base'], b['from'],
+                                                          b.get('keep') or (), b.get('lost')))
+            m = re.fullmatch(r'/api/orig/(\w+)/new/(\d+)', p)               # its settings changed, or the battle deleted
+            if m:
+                if b.get('delete'): original.delete_new(m.group(1), int(m.group(2))); return self.send(200, {'ok': True})
+                return self.send(200, original.update_new(m.group(1), orig_source(m.group(1)), int(m.group(2)), b))
             m = re.fullmatch(r'/api/orig/(\w+)/build', p)                   # a patched copy of the player's image
             if m: return self.send(200, original.build(m.group(1)))
             m = re.fullmatch(r'/api/orig/(\w+)/run/(\d+)', p)               # build, then play the row on it
             if m:
                 disc, row = m.group(1), int(m.group(2))
+                if PREVIEW.thread and PREVIEW.thread.is_alive():   # the running game lets go of the image first
+                    PREVIEW.stop_req = True; PREVIEW.thread.join(5)
                 r = original.build(disc)
                 if not r['ok']: return self.send(200, r)
                 PREVIEW.start(None, int(b.get('entry', 0)), False, b.get('setup') or None, b.get('watch'),
-                              orig={'image': r['image'], 'state': original.STATES[disc], 'row': row})
+                              orig={'image': r['image'], 'state': original.STATES[disc], 'row': row,
+                                    'rows': original.table_rows(disc, orig_source(disc))})
                 return self.send(200, {'ok': True, 'output': r['output']})
             if p == '/api/run/stop': PREVIEW.stop_req = True; return self.send(200, {'ok': True})
             if p == '/api/run/control':
