@@ -618,6 +618,16 @@ only. Kate's boots are flat polygons sharing her top's olive, so they can only b
   recoloured. set.json then comes from `setjson.py --batch`, which tries the monster a pack's notes name
   ("U on Dwarf (monster 20)") as host for battle sets. The modeller names the monster definitions' "Idle n"
   frames "Idle (Battle) n". Over the modeller's packs this brings 220 of 315 folders (196 before).
+  - A host can fit with frames left over: setjson takes it and says so, but the importer takes a set.json only when
+    it orders every frame. makepack drops the frames the host has no place for from the folder it built (9 Nov:
+    Eric's, Ken's and Pelle's unpromoted field sets, 48 frames on a 44-frame host, stopped packart before).
+  - **Open: packs on monster models stall the battle.** Higins's and Jaro's packs (P1 only, on the Imperial Knight,
+    monster 4, and the Pegasus Knight, monster 6) in slot 7: no combat scene at all in 4000 frames of battle 1's
+    self-playing state (Beetle, run15). The same with their sprites removed (models only) and with the modeller's
+    own packs untouched (9 Nov), so it is the monster-based models, not the new heads or the sprite hosts.
+  - **Open: Morton's sprites stop packart.** His recipe's sets (Unoma's own, 40 x 40 frames, set.json naming Unoma
+    tiers 1 and 2) in slot 7: `frame 0: 1600 pixels, expected 48 x 32` (chpenc.rebuild, a set of the slot's with
+    other frame sizes). Models only he runs (9 Nov, 26/11).
 
 First batch, all on party bases: Shade (Hayward), Sonette (Kate), Wendy (Masqurin), Shriek (Zero), Julia
 (Eldar) and Hanzo (Hagane). The dwarves on the modeller's: Gates and Ridion (Gort), Paige (Jaha promoted) and
@@ -780,6 +790,15 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   Kahn's. headmodel's "beard", "moustache", "nose_ball", "neck_colour", "rim" (a helmet's rim the shell's own
   row) and headband "ring" (all round a bald head); makepack's "chin" (where a host head hangs a beard below
   its chin).
+- **The Knights' heads** (9 Nov). Seventeen Knights and Pegasus Knights from outside SF3 with heads made from
+  nothing (Work/roster/recipes/review_knights.json): SF2's on the modeller's packs, the Gaidens' on their earlier
+  bodies and colours, SF1's Ken, Mae, Pelle, Vankar and Earnest drafts from the survey awaiting art. Name
+  conflicts and missing art are logged in Work/roster/names_and_art_log.md (the owner, 9 Nov). headmodel's new
+  "flat_top" (Varios's); headgear's "mesh" (Stella's hair on Sylvia).
+- **The healers' heads** (9 Nov). Fourteen Priests and Monks from outside SF3 (Work/roster/recipes/review_healers.json):
+  the SF1 and SF2 ones on the modeller's packs, Milo and Sane on Gort's, the Gaidens' on their earlier bodies (their
+  old head rules on the sprites only). headmodel's new "tonsure". The SF1 Knights, healers and Luke remade from
+  Sega's SF1 art.
 
 ## Roster
 

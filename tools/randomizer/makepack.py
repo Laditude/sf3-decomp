@@ -686,6 +686,18 @@ def main():
     import setjson                                       # packs built on other packs: their set.json files
     for pack, stage, kind, host, note in setjson.batch(disc, t, a.out, write=True):
         if note != 'has a set.json': print(f'  set.json {pack} {stage} {kind}: {host or "none"} ({note[:80]})')
+        drop_unplaced(os.path.join(a.out, pack, stage, 'sprites', kind))
+
+
+def drop_unplaced(folder):
+    """the frames a written set.json's host has no place for (a source pack's fifth walking frame on a host that
+    walks in four) out of the built folder: the importer takes a set.json only when it orders every frame"""
+    p =os.path.join(folder, 'set.json')
+    if not os.path.isfile(p): return
+    with open(p, encoding='utf-8') as f: keep = {x.lower().removesuffix('.png') for x in json.load(f)['frames']}
+    for fn in os.listdir(folder):
+        if fn.lower().endswith('.png') and fn[:-4].lower() not in keep:
+            os.remove(os.path.join(folder, fn))
 
 
 if __name__ == '__main__':

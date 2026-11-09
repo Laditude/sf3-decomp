@@ -634,9 +634,113 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     band landing below the rest. *Technique:* headband "ring": quads all round, over the face too (sorted by
     their nearest corner), the paint under them. His thick brow at tilt 10 stepped down onto the lid (a stroke into
     the eye): tilt 6, "gap" 0.03.
+  - The owner's fourth note (8 Nov; the user: Aaron wears a cooking pot, not a helmet, the "spikes" the three
+    protrusions it rests on (his promoted art sent); Lemon's coif should come down from his ears to his
+    shoulders, not in at the neck; Ruce's hair has great volume but the bit poking out on top is slightly
+    detached; the rest good to commit). Aaron's pot smooth (facet 0, volume 1.24), a lighter rim, three feet
+    (four-sided cones) a third of the way round each at the crown, out and up, the brim gone; black hair under it
+    (his promoted art's), a short curtain. Lemon: the flared band at his neck gone; a curtain from the shell at
+    0.5 of the height (his ears) round the sides and back, 0.62 long, flaring 1.32, and one under the chin across
+    the front from 0.95, 0.3 long, both in two shades of the mail. Ruce's two points on top gone.
   - Polygons: the heads 86 (Lemon) to 154 (Lloyd), Lloyd's 176 in the first draft until his curved horns
     went to three rings of four sides; on the Dwarf body (314) the packs within 483.
   Beetle (6 Nov): all fourteen and Bill ran both combat scenes in slot 7, which shows the promoted stage (frames scene 1 / scene 2: Luke (Lug) 35/17, Gort 35/17, Jaha 35/17, Randolf 35/17, Gyan 35/17, Lemon 36/15, Ruce 35/14, Gates 35/17, Aaron 34/17, Lloyd 35/17, Paige 35/17, Ridion 35/17, Vyrun 33/10, Mortred 34/14, Bill 35/15; Luke's, Gort's, Gyan's and Bill's run again after the owner's second and third notes). At the opening close-up the heads read: Jaha's wrap, Randolf's bandana, Gates's, Lloyd's, Paige's and Ridion's beards and helms (Work/review_warriors_ingame.png). The unpromoted heads, different only for Luke and Gort (no helm), not run.
+- **The Knights** (9 Nov; the user: go over the remaining Knights). Seventeen, by the owner's roster (Knight and
+  Pegasus archetypes, SF3's own on their monster models left out): Eric, Chester, Rick, Higins and Jaro (SF2),
+  Apis, Kashing and Dongo (SFG1), Polnareff (SFG2), Mead and Sylvia (SFGFC), Varios, and SF1's Ken, Mae, Pelle,
+  Vankar and Earnest, those five drafts from the survey (no art on disk: one palette-swapped battle sprite).
+  Recipe review_knights; the SF1 and SF2 ones on the modeller's packs, the Gaiden ones on their earlier recipes'
+  bodies and colours (Campbell's centaur), Dongo on Campbell 0 and 1 in Kashing's silver (Dawn's turned him blue).
+  Each keeps its head promoted: no art of their promoted looks (the plan's helms are the modeller's, as Jaha's).
+  - New-head kit only: long elf ears for the SF2 and Gaiden centaurs; fringes as three broad clumps swept one way;
+    Higins's handlebar moustache with its tips up ("droop" -0.05); Kashing's drooping one (0.22); Dongo's full
+    beard and a painted scar; Polnareff's gold circlet with a green mark and a drawn feather beside it; Sylvia's
+    silver frame (a band), a round lens at one side (a short cone) and a crest; Apis's red headband with a bow
+    (two fins); Chester's white headband with long tails.
+  - Polnareff's feather showed as a grey stick: set side-on, then front-on with its stored normal facing back
+    (dark); its corners reversed, then moved to the art's side (mirrored, its corners reversed again).
+  - Placement: Mae's and Earnest's unpromoted packs (Arthur's body) hang long hair below the chin, and
+    chin_anchor took the hair's ends behind the neck (z +3.3, +2.5): the heads landed in the shoulders. Eric's
+    sat 1.4 units low, Jaro's 1.6. *Technique:* makepack "chin" at the body's neck (-25.82, as the pack's other
+    stage). Every pack head's anchor checked against the bottom of its textured face.
+  - Budgets: Rick's, Vankar's, Varios's and Dongo's packs over by 1 to 11 polygons in some weapon slots. Rick's nape gone and one clump flat; Varios's forelock gone; Vankar's moustache painted and his hair
+    in four strands; Dongo's beard in two rows and his hair in four strands.
+  - The owner's note (9 Nov; the user: the centaur heads look good; Polnareff a bejewelled headband, nothing
+    protruding from his head, longer and thicker hair; Varios a shorter Guile-style cut; Sylvia's hair close to
+    SF3's Stella). The packs hold 113 to 114 head polygons (each weapon slot within 0 to 5 of its budget), so
+    every change was paid for. *Technique:* scratch polycost.py (a spec's total, then without each key or gear
+    item).
+    - Polnareff (114): the feather gone (the art's dark streak was a spike of hair); the band 0.1 deep, its front
+      painted: a red diamond with a pink facet in the middle, blue round jewels either side, green scroll lines.
+      The fringe locks over the band gone, the hair spiking above it (four spikes); volume 1.3; a curtain from 100
+      to -100 through the back, 0.72 long, flare 1.3, six strands; flat locks beside the face from 76 to 100
+      degrees (rooted at 62 they crossed the cheek in profile).
+    - Varios (112): a flat-top, headmodel's new "flat_top": the crown's rows level at y (of H), their edge over row
+      2's shell times "spread". At y -0.17 and spread 1.02, then -0.05 and 1.0, it read as a chef's hat (walls
+      straight up from the hairline); at -0.02 and 0.86 the walls lean in, as cropped hair. Volume 1.07, no facets,
+      the hairline front 2 (all crown points then hair), back 6, the nape gone.
+    - Sylvia (113): Stella's head studied (monster 155, X8PC855; scratch monhead.py, the head region lit with
+      single-sided polygons culled by the SGL plane flag): teal hair close to the head, bands combed back to a tall
+      bun cage at the back of the crown, gold pins. Sylvia: volume 1.08, no facets, back 6, the spikes, nape and
+      crest gone; strand lines (36 polygons) and tube loops (16 each) over budget; a five-sided bun (a tube
+      flaring 0.26 to 0.32) and two loops of two flat ribbons each. Open, the loops read as antennae; closed back
+      onto the bun's sides they read as loops. Her lens and silver band kept.
+  - The owner's second note (9 Nov; the user: Varios more of a mullet; Polnareff's headband bigger; try Sylvia with
+    Stella's hair).
+    - Varios (114): the flat-top kept, the back hairline at 7 and a curtain behind from 125 to -125, 0.55 long,
+      four strands, jag 0.2; his beard in two rows to pay for it.
+    - Polnareff (114): the front hairline a row higher (1), so the band painted across the face from 0.13 to 0.32
+      shows whole (with the hairline at row 2 the shell hid its top half), its jewels and scrollwork scaled with it;
+      the side locks gone to pay for the band's two more quads over the temples.
+    - Sylvia (111): Stella's own hair. Her head part is a face with a cage of 22 flat teal bands over it, no scalp;
+      fitted with headgear's new "mesh" (scratch stella_hair.py): scaled by the faces' heights (1.12), her chin and
+      face front on ours; the depth behind the ears pressed to our head's (x 0.43: her cage runs far behind); the
+      bun's pieces moved forward onto the band round the head (her gold pins, 46 polygons, joined them). The two
+      strips hanging from the pins (parts 7 and 8) left out: alone they floated. Over Sylvia's close blue cap, in a
+      darker blue; her own bun, loops and silver band gone, the lens kept.
+  - Beetle (run15: slot 7, battle 1's two combat scenes, frames kept per scene): Aaron 34/17, Lemon 36/15, Ruce
+    35/14; Chester and Rick 26/11, Apis 33/17, Kashing 34/17, Dongo and Mead 34/15; after the owner's notes
+    Polnareff, Varios and Sylvia 34/15. Eric, Ken and Pelle first stopped in packart (their unpromoted field sets'
+    fifth walking frame on a 44-frame host; makepack now drops it): Eric 34/15. The SF1 five from Sega's art: Ken
+    and Pelle 34/15, Mae, Vankar and Earnest 26/11. Higins and Jaro: no combat scene in 4000 frames, with their
+    sprites, models only and the modeller's own packs alike (their monster-based models; RANDOMIZER).
+- **The healers** (9 Nov; the user: "start modelling the rest of the healers"). The roster's Priest and Monk lines
+  from outside SF3 without new heads: fourteen. Karna, Sarah, Frayja (SF2), Milo (SitD), Cray, Mayfair (SFG1), Sane
+  (SFG2), Knuckles, Cynthia, Morton (SFGFC) from their art; Lowe, Gong, Khris, Torasu (SF1) first as survey drafts,
+  then from Sega's art (below). Sara and Dayan (kyantol faces) left with the other beasts. Recipe review_healers
+  (scratch mkrecipe_h.py): the SF1 and SF2 ones on the modeller's packs (Grace, Kahn, Noon; Frayja's and Torasu's
+  only stage, and Lowe's promoted one, on the High Priest, monster 62); Milo and Sane on Gort's pack (the plan's
+  Dwarf, monster 20); the Gaiden ones on their earlier recipes' bodies and colours. Promoted, each keeps its head.
+  - headmodel's new "tonsure" (Frayja's bowl round a bare crown, Morton's bald crown and side tufts). Grown at the
+    bare edge, Morton's crown rose to the ring as a cone; then, with front and temple hairlines 0, the face was fitted
+    to a forehead running to the crown (12 polygons) and his dome came out pointed. A full head's hairline (front 2)
+    with the tonsure baring its front rows: round.
+  - Caps and hoods as the shell in their colour, the hair below in its own: Mayfair's white cap with a red stripe
+    (a "crest" from the cap's front edge, 0.24, to the crown), Cynthia's with a red jewel (a four-sided cone on its
+    front: higher, it floated off the cap's curve), Khris's hood (Lemon's coif), Milo's cap, Sane's tall cylinder
+    (a flat-top at y -0.42), Torasu's mitre (spread 0.8; its "rim" turns the front wall: the shell's last row there),
+    Cray's turban (a rim a shade darker, the tail a tube outside the shell: at 0.62 of the half-width it was buried).
+  - Fringes under caps: Mayfair's as locks from the parting down to 50 degrees crossed her eyes as grey wedges;
+    near sheets alone read as a visor (Mayfair's) or a headband (Cynthia's blunt one, until jagged: 6 strands, jag
+    0.14); clumps ending above the eyes joined by a short jagged sheet (ART_STYLE) read as hair, Khris's blonde
+    ones a tiara until the sheet was under them.
+  - Knuckles's eyes shut in a grin: the painted eye hidden (all its colours the skin's) and an arc drawn; short eyes
+    in the lid colour read as black bars under the brows.
+  - Karna's and Sarah's pack heads hang hair below the chin: chin_anchor took it, 0.7 and 1.4 units low; the chin
+    of Khris's pack on the same body. Cynthia's blue hair came out white: her earlier recipe's head rules (Grace's
+    hair to the old head's colours) recoloured the new head; makepack applies "head": true rules to it. They are
+    kept for the sprites only ("on": "sprites").
+- **The SF1 heads from Sega's art** (9 Nov; the user sent fantasyanime.com's page of Sega's SF1 art, saved to
+  Images/Profiles/fantasyanime). Ken (orange-red hair, an open grin), Mae (a red band with long tails), Pelle (fair,
+  not the survey's darker skin), Vankar (light brown hair, a painted pink nose), Earnest (silver hair across one
+  eye, a painted scar), all elf-eared; Lowe (teal-blue hair, big ears), Gong (a cream cap under a blue-grey band, not
+  bald), Khris (a teal hood, amber eyes, blonde side locks), Torasu (a pale mitre with a teal front, eyes shut in a
+  smile, a round nose). Luke remade: Sega's Luke is beardless and black-haired, grinning with his eyes shut;
+  sfcd_book_lug's bearded axe dwarf (his first head) is someone else.
+  - Beetle: Karna 33/14, Sarah 34/14, Frayja 35/11, Milo and Sane 35/17, Cray 33/15, Mayfair 34/15, Knuckles 35/17,
+    Cynthia 34/16; from Sega's art Lowe 35/11, Gong 32/17, Khris 34/17, Torasu 35/17, Luke 35/17 (the High Priest
+    bodies, monster 62, run: Frayja's, Torasu's, Lowe's promoted). Morton stopped in packart: his pack's sprites
+    (Unoma's own, 40 x 40) against a set of slot 7's wanting 48 x 32 frames; models only, 26/11 (RANDOMIZER).
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red

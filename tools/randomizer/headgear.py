@@ -22,6 +22,9 @@ Gear (a list in a stage's recipe; every item has "colour": "#rrggbb"):
     {"type": "tube", "path": [[x, y, z], ...], "radius": [r0, r1, ...]}     a ponytail, a braid, a plume
     {"type": "fin", "corners": [[x, y, z] x 4]}                       a flat double-sided piece (feather, crest)
     {"type": "brim", "y": 0.35, "grow": 1.5, "inner": 1.05}           a flat ring (a hat's brim)
+    {"type": "mesh", "pts": [[x, y, z], ...], "quads": [[a, b, c, d], ...], "double": true | [..]}   polygons as
+                      they are, the points in the frame of the head's own points (not box fractions): a piece
+                      taken from another model and fitted to this head beforehand (Stella's hair cage on Sylvia's)
 Rings (band, brim, cap) take the head's width at their height unless "size": [x, z] or "fit": y says otherwise.
 """
 import math, struct
@@ -212,6 +215,11 @@ def build(gear, pts):
         elif t == 'fin':
             ids = [M.point(at(box, *p)) for p in g['corners']]
             M.quad(ids, col, True, out=None)
+        elif t == 'mesh':
+            ids = [M.point(tuple(p)) for p in g['pts']]
+            dbl = g.get('double', True)
+            for k, q in enumerate(g['quads']):
+                M.quad([ids[i] for i in q], col, dbl[k] if isinstance(dbl, list) else dbl, out=None)
         else:
             raise ValueError(f'gear type {t!r} unknown')
     return M
