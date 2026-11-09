@@ -1277,16 +1277,8 @@ ORIG(0x0605F5DC) void f_0605F5DC(void)
 {
   int iVar1;
   uint uVar2;
-  uint extraout_r1;
-  uint extraout_r1_00;
-  uint extraout_r1_01;
-  uint extraout_r1_02;
-  uint extraout_r1_03;
   int iVar3;
-  int extraout_r3;
-  int extraout_r3_00;
-  int extraout_r3_01;
-  undefined4 uVar4;
+  int uVar4;
   short sVar5;
   short *psVar6;
   short *psVar7;
@@ -1316,21 +1308,16 @@ ORIG(0x0605F5DC) void f_0605F5DC(void)
         if (iVar3 < 0) {
           iVar3 = iVar3 + 0xffff;
         }
-        uVar4 = (undefined4)
-                ((ulonglong)((longlong)((short)((uint)iVar3 >> 0x10) * 0x10000) * 0xb60b60b7) >>
-                0x20);
-        uVar4 = (s32)(uVar4) >> 8;
-        sVar5 = ((short)uVar4 + (ushort)((extraout_r1 & 0x80000000) != 0)) * 2;
+        /* original: dmuls by 0xB60B60B7, helper 0x06020DFC (>>8), sign fix = x / 360, then doubled */
+        uVar4 = ((short)((uint)iVar3 >> 0x10) * 0x10000) / 360;
+        sVar5 = (short)uVar4 * 2;
       }
       else {
         if (iVar3 < 0) {
           iVar3 = iVar3 + 0xffff;
         }
-        uVar4 = (undefined4)
-                ((ulonglong)((longlong)((short)((uint)iVar3 >> 0x10) * -0x20000) * 0xb60b60b7) >>
-                0x20);
-        uVar4 = (s32)(uVar4) >> 8;
-        sVar5 = (short)uVar4 + (ushort)((extraout_r1_00 & 0x80000000) != 0);
+        uVar4 = ((short)((uint)iVar3 >> 0x10) * -0x20000) / 360;
+        sVar5 = (short)uVar4;
       }
       iVar3 = s1st_cos((s16)((int)sVar5));
       *(int *)(local_24 + 0x6066170U) = *(int *)(local_24 + 0x6066170U) + iVar3 * 2;
@@ -1381,29 +1368,14 @@ ORIG(0x0605F5DC) void f_0605F5DC(void)
         *(undefined2 *)(iVar1 + 0x60663d0) = 0;
         *(undefined2 *)(iVar1 + 0x6066350) = 0;
         uVar2 = s1st_rand16();
-        sVar5 = (short)((ulonglong)
-                        ((longlong)
-                         (int)((uVar2 + ((int)uVar2 / 10 + ((int)uVar2 >> 0x1f) +
-                                        (uint)((uVar2 & 0x80000000) != 0)) * -10) * 0x10000) *
-                        0xb60b60b7) >> 0x20);
-        FUN_06020dfc();
-        *(ushort *)(extraout_r3 + iVar1) = sVar5 + (ushort)((extraout_r1_01 & 0x80000000) != 0);
+        /* helper 0x06020DFC is >>8; (rand % 10 << 16) / 360 */
+        *(ushort *)(0x6066390 + iVar1) = (short)((((int)uVar2 % 10) * 0x10000) / 360);
         uVar2 = s1st_rand16();
-        sVar5 = (short)((ulonglong)
-                        ((longlong)
-                         (int)((uVar2 + ((int)uVar2 / 10 + ((int)uVar2 >> 0x1f) +
-                                        (uint)((uVar2 & 0x80000000) != 0)) * -10) * 0x10000) *
-                        0xb60b60b7) >> 0x20);
-        FUN_06020dfc();
-        *(ushort *)(extraout_r3_00 + iVar1) = sVar5 + (ushort)((extraout_r1_02 & 0x80000000) != 0);
+        /* helper 0x06020DFC is >>8; (rand % 10 << 16) / 360 */
+        *(ushort *)(0x6066410 + iVar1) = (short)((((int)uVar2 % 10) * 0x10000) / 360);
         uVar2 = s1st_rand16();
-        sVar5 = (short)((ulonglong)
-                        ((longlong)
-                         (int)((uVar2 + ((int)uVar2 / 10 + ((int)uVar2 >> 0x1f) +
-                                        (uint)((uVar2 & 0x80000000) != 0)) * -10) * 0x10000) *
-                        0xb60b60b7) >> 0x20);
-        FUN_06020dfc();
-        *(ushort *)(extraout_r3_01 + iVar1) = sVar5 + (ushort)((extraout_r1_03 & 0x80000000) != 0);
+        /* helper 0x06020DFC is >>8; (rand % 10 << 16) / 360 */
+        *(ushort *)(0x6066490 + iVar1) = (short)((((int)uVar2 % 10) * 0x10000) / 360);
         uVar2 = s1st_rand16();
         *(ushort *)(iVar1 + 0x60664d0) =
              (short)uVar2 +

@@ -2233,7 +2233,7 @@ LIB(X1LEMIN1, 0x060635F0) void sc_lemin1_060635F0(void)
 {
   gh_uint uVar1;
   gh_uint uVar2;
-  gh_uint in_r2;
+  gh_uint color;  /* r2: set on the first row (the only one, iVar5 < 1) and kept across columns */
   gh_uint uVar3;
   gh_uint uVar4;
   int iVar5;
@@ -2271,9 +2271,9 @@ LIB(X1LEMIN1, 0x060635F0) void sc_lemin1_060635F0(void)
         if (0x1f < (int)uVar3) {
           uVar3 = 0x1f;
         }
-        in_r2 = (uVar1 & 0x1f) << 10 | (uVar3 & 0x1f) << 5 | uVar2 & 0x1f | 0x8000;
+        color = (uVar1 & 0x1f) << 10 | (uVar3 & 0x1f) << 5 | uVar2 & 0x1f | 0x8000;
       }
-      *puVar6 = (short)in_r2;
+      *puVar6 = (short)color;
       uVar4 = uVar4 + 1;
       puVar6 = puVar6 + 1;
     } while ((int)uVar4 < 0x80);

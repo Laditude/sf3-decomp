@@ -51,7 +51,7 @@ f_06062158(short param_1,undefined4 param_2,undefined4 param_3,undefined2 *param
 undefined4 f_060622F8(short param_1);
 undefined4 f_06062344(short param_1,short param_2,short param_3);
 undefined4 f_060623AC(void);
-int f_060623DC(short param_1);
+int f_060623DC(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,word *param_7,int param_8);
 int f_060624C8(undefined4 param_1,short param_2,int param_3);
 void f_06062590(word param_1,undefined4 param_2,short param_3);
 void f_06064EF4(void);
@@ -796,25 +796,25 @@ ORIG(0x060623AC) undefined4 f_060623AC(void)
   return 1;
 }
 
-ORIG(0x060623DC) int f_060623DC(short param_1)
+ORIG(0x060623DC) int f_060623DC(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,word *param_7,int param_8)
 
 {
   short sVar1;
   int iVar2;
   int iVar3;
   int iVar4;
-  short in_stack_00000002;
-  int in_stack_00000008;
   word local_b4 [76];
-  
-  if (in_stack_00000002 == 6) {
+
+  if (param_5 == 6) {
     iVar4 = 0;
-    x022_begin();
+    x022_begin(param_8);
     iVar2 = 0;
     do {
       sVar1 = f_06062974((int)param_1,(int)*(short *)(iVar2 * 8 + 0x6064ef4),
-                         (int)*(short *)(f_06064EF4 + iVar2 * 8 + 2),
-                         (int)(short)(&(*(volatile u8 *)0x06064EF8))[iVar2 * 4]);
+                         (int)*(short *)(iVar2 * 8 + 0x6064ef4 + 2),
+                         (int)*(short *)(iVar2 * 8 + 0x6064ef4 + 4),
+                         (int)*(short *)(iVar2 * 8 + 0x6064ef4 + 6),
+                         local_b4 + iVar4,param_8,3,1,0);
       iVar4 = (int)(short)((short)iVar4 + sVar1);
       iVar2 = (int)(short)((short)iVar2 + 1);
     } while (iVar2 < 5);
@@ -823,7 +823,7 @@ ORIG(0x060623DC) int f_060623DC(short param_1)
     if (0 < iVar4) {
       do {
         if (local_b4[iVar3] != 0x8d) {
-          *(word *)(in_stack_00000008 + iVar2 * 2) = local_b4[iVar3];
+          param_7[iVar2] = local_b4[iVar3];
           iVar2 = (int)(short)((short)iVar2 + 1);
         }
         iVar3 = (int)(short)((short)iVar3 + 1);
