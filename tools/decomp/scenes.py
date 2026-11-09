@@ -36,6 +36,10 @@ was).
 The build adds ENTRY() for every function start this tool finds (its finder also scans the gaps between functions:
 debug code after strings, functions reached only through tables) and MIDDLE() for false starts inside them, then runs
 tools/decomp/hybrid.py with the overflow area OVL (one scene is loaded at a time, so every file uses the same area).
+A library line `LIBTAIL(X1AHIRU, 0x06060D8C, sc_movmem, sc_movmem_tail)` (one line, left out of the sources) names
+original code entered only from inside those library functions (SHC's block move's 16-word copy, entered at a
+computed point): where every copy of them in a file is linked and nothing else in the file refers into it (tails()),
+the build adds TAIL() beside its ENTRY(), cover and relink.py count it as C, and relink.py drops its bytes (sf3.h).
 
 **The other discs** (4 Nov 2026). The unified build (tools/build_unified.py) runs S1's, S2's and the PD's scenes on
 S3's engine: tools/port/retarget.py points their engine references at S3's (Work/port/<D>/X1*.BIN; S1's files first
@@ -314,6 +318,7 @@ class Scenes:
 LIB_RE = re.compile(r'^LIB\(\s*(X1\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\)\s?(.*)$')
 SYM_RE = re.compile(r'^LIBSYM\(\s*(X1\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\)\s?(.*)$')
 ORIG_RE = re.compile(r'^\s*ORIG\(\s*(0x[0-9A-Fa-f]+)\s*\)', re.M)
+TAIL_RE = re.compile(r'^LIBTAIL\(\s*(X1\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*((?:,\s*\w+\s*)+)\)')
 
 
 def _decl_name(text):
@@ -345,6 +350,7 @@ class Library:
     def __init__(self, disc=None):
         self.disc = (disc or DISC).upper()
         self.parts, self.blocks, self.syms = [], [], []      # parts: ('text', file, line no, lines) / ('block', i)
+        self.tails = []                                      # LIBTAIL lines (tails())
         only = [x.strip() for x in os.environ.get('SCENES_LIBS', '').split(',') if x.strip()]
         for d in ['S3'] + ([self.disc] if self.disc != 'S3' else []):
             self._read(d, disc_src(d), only)
@@ -357,6 +363,11 @@ class Library:
             i, text, start = 0, [], 1
             while i < len(lines):
                 ln = lines[i]
+                t = TAIL_RE.match(ln)
+                if t:                                       # not in the sources: they stay as they were
+                    self.tails.append(dict(disc=d, file=t.group(1) + '.BIN', addr=int(t.group(2), 16), path=path,
+                                           line=i + 1, owners=re.findall(r'\w+', t.group(3))))
+                    i += 1; continue
                 m = LIB_RE.match(ln)
                 s = SYM_RE.match(ln)
                 if m:
@@ -480,6 +491,37 @@ def resolve(sc, lib, file):
     return {i: sorted(v) for i, v in present.items()}, syms, problems + sorted(set(probs)), kept
 
 
+def tails(sc, lib, file, present):
+    """the file's copies of the library's LIBTAIL functions that the C covers: every copy of their owner functions
+    in the file is linked (present, from resolve()), and nothing else in the file refers into them (no word naming
+    an address inside one, no branch or mova into one from code that isn't an owner's)"""
+    out = set()
+    funcs, d = sc.funcs[file], sc.data[file]
+    by_name = {b['name']: i for i, b in enumerate(lib.blocks)}
+    sig_of = lambda disc, f, a: (sc.model if disc == 'S3' else sc).funcs.get(f, {}).get(a, {}).get('sig')
+    for t in lib.tails:
+        s = sig_of(t['disc'], t['file'], t['addr'])
+        if s is None: sys.exit(f'{t["path"]}:{t["line"]}: LIBTAIL: no function at {t["file"]}:{t["addr"]:08X}')
+        cs = [a for a, f in funcs.items() if f['sig'] == s]
+        if not cs: continue
+        owners, linked = set(), set()
+        for n in t['owners']:
+            if n not in by_name: sys.exit(f'{t["path"]}:{t["line"]}: LIBTAIL: no LIB function {n}')
+            i = by_name[n]; b = lib.blocks[i]
+            bs = sig_of(b['disc'], b['file'], b['addr'])
+            owners |= {a for a, f in funcs.items() if f['sig'] == bs}
+            linked |= set(present.get(i, ()))
+        if not owners or not owners <= linked: continue
+        words = [struct.unpack_from('>I', d, o)[0] for o in range(0, len(d) - 3, 2)]
+        for a in cs:
+            e = funcs[a]['end']
+            if any(a <= v < e for v in words): continue
+            targets = [disasm.decode(struct.unpack_from('>H', d, pc - BASE)[0], pc).target
+                       for s2, f in funcs.items() if s2 not in owners for pc in f['code'] if not a <= pc < e]
+            if not any(tg is not None and a <= tg < e for tg in targets): out.add(a)
+    return out
+
+
 def own_source(file, disc=None):
     """decomp/s3/scenes/x1<name>.c (another disc's: decomp/<disc>/scenes), unless SCENES_OWN names the files to take
     (comma-separated, or none)"""
@@ -524,6 +566,7 @@ def source(sc, lib, file, present):
     mine = sc.funcs[file]
     out.append('/* the file\'s other functions, so that slots end where they start */')
     out += [f'ENTRY(0x{e:08X})' for e in sorted(mine) if e not in orig]
+    out += [f'TAIL(0x{e:08X})' for e in sorted(tails(sc, lib, file, present)) if e not in orig]   # sf3.h
     m = disasm.Module(sc.data[file], BASE); found = m.find_functions()
     inside = {}
     for e, f in mine.items():
@@ -765,7 +808,7 @@ def cover(files):
     blocks = block_sigs(sc, lib)
     for file in files or sorted(sc.data):
         present, _, problems, _ = resolve(sc, lib, file)
-        linked = {a for v in present.values() for a in v}
+        linked = {a for v in present.values() for a in v} | tails(sc, lib, file, present)   # a tail: its owners' C
         own = own_addresses(file, sc.disc)
         per = {k: [0, 0] for k in kinds}
         for a, f in sc.funcs[file].items():

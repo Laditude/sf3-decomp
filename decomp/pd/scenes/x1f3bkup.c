@@ -556,3 +556,11 @@ ORIG(0x06060110) void f_06060110(int param_1,int param_2)
   return;
 }
 
+
+/* tasks drawing one of the file's VDP1 command lists, each with its own list (the title card's stile and "End"
+ * mark: lib_town3.c's sc_card_task adds them), so the scene's own code rather than a library block */
+
+ORIG(0x0605E06C) void sc_list_draw_0605E06C(void)
+{
+    s1st_05544(0x0606180C, MEM32(0x06023A18) + 0xA0000);
+}

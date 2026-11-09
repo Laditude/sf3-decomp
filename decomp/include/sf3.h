@@ -35,6 +35,13 @@ typedef signed int s32;
  * start, so the slot before it ends there (else a decompiled neighbour's slot would run over it). Expands to nothing. */
 #define ENTRY(addr)
 
+/* beside an ENTRY: original code entered only from inside functions that are C in this file, whose C does its work
+ * itself (scene files: SHC's block move's 16-word copy, which sc_movmem and sc_movmem_tail enter at a computed point
+ * to copy a block's last 0-16 words). tools/decomp/scenes.py writes it where the library declares the function
+ * (LIBTAIL below), every copy of the functions entering it is linked, and nothing else in the file refers into it.
+ * A slotted build leaves its bytes as they are (never run); tools/decomp/relink.py drops them. Expands to nothing. */
+#define TAIL(addr)
+
 /* an address the disassembler takes for a function start (a run of register pushes inside a function, X014
  * 0x06090B0C) that isn't one: hybrid.py and funcdiff.py read MIDDLE(0x...) and drop it from the starts, so the
  * function holding it gets its whole slot. Expands to nothing. */
@@ -56,6 +63,9 @@ typedef signed int s32;
  * in the others). The build replaces both before compiling. */
 #define LIB(file, addr)
 #define LIBSYM(file, addr)
+/* a TAIL function (above) in the library: its model copy and the library functions that enter it; one line, which
+ * the build leaves out of the generated sources */
+#define LIBTAIL(file, addr, ...)
 
 /* memory at a fixed address */
 #define MEM8(a)  (*(volatile u8 *)(a))

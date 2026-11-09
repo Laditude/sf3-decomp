@@ -1157,6 +1157,15 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 
 - Scene table rows (16 bytes: location, X1, battle id, X5, music, MPD, ?, CHR), pointer at
   0x06030260 (SF3X), X002 scene loader 0x0602CE78; warps `PORT_S2.md`.
+- (verified, 9 Nov 2026, decomp lockstep) **Scene 168 (X1RYUTA) calls X006 at a stale address.** Its start
+  (`sc_scene_start`, 0x0605ECEC, called from 0x0605ED68) ends with its light fetch (0x060602B8), which calls
+  0x06044550: inside `x006_gouraud_set` (0x0604452C), past its set-up, where it copies 8 bytes from the stack to r4's
+  address (whatever r4 holds), adds 8 to r15, pops pr and returns. Entered there it eats the light fetch's and the
+  start's saved return addresses and returns into the function above 0x0605ED68, leaving that function's saved r8
+  and r9 on the stack. So 0x0605ED68's two task adds (0x0605F7C4, 0x06060304, priority 0x100) never happen, and the
+  light pointer isn't stored. Every other scene's light fetch calls `x006_light_get` (0x06045E2C), so this scene was
+  probably built against an older X006. Code that changes the stack depth here (a tail call) changes where it
+  returns: the decomp keeps the call (`NO_SIBCALL`). In `BUGS_AND_FIXES.md` §1.
 - (verified, 13 Oct 2026) **Scene changes.** A scene asks for one by writing to the field state's +4
   (0x060304B0, pointer at 0x0602A06C); X008's field loop takes it only while it runs (not while the
   scene's event script, a message window or the field menu holds the game) and clears it. (verified

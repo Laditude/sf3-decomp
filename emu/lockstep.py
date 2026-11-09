@@ -41,6 +41,15 @@ registers (the tracing core's call captures). For what the logic memory doesn't 
 0x060128E8, r4), which a planted fault (S3 X1BTL304 playing sound 0xF1 for 0xF0) changed without changing the logic.
 With identical logic the two runs' sequences must be equal; otherwise one must be a subsequence of the other (as
 speed_only's values: the faster run gets further). A call difference makes the state count as DIFFERS.
+Speed has a limit (9 Nov 2026, stalled()): where the logic isn't identical, a run with under 90% of the other's
+logic states or calls (and more than 3 fewer) DIFFERS ("falls behind and stays behind"): a run that hangs had passed
+as the slower one. With identical logic, calls left over in the last 150 frames after one run's calls are the start
+of the other's are the cut-off run's, not a difference.
+--hybrid-cue IMAGE (9 Nov 2026): the second run plays IMAGE, the build on a disc of its own (tools/decomp/
+decomp_image.py), installed by nothing: the game reads it as it reads the original from CUE (a copy of the core DLL
+runs it, second_core()). With --request ROW both runs ask for that scene row as each state loads, so from a state
+before the file is read (any field state where the field loop takes requests: emu/scene_states.py base.state) the
+whole scene runs from its start, set-up included, which a state saved with the file in RAM may have run already.
 """
 import os, re, sys, json, time, hashlib, argparse, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -178,13 +187,21 @@ def install_funcs(h, base, module, orig, funcs, plan=None):
 
 
 def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, monkey=None, visit=None, cover=None,
-         calls=None, got=None, funcs=None):
+         calls=None, got=None, funcs=None, request=None, scene=None, sgot=None):
     """visit: an npc_visit.Visit (a fresh one per run) that chooses the buttons each frame (--visit); cover (a dict,
     --impact-out): gets dirty (module offsets where RAM isn't the original as the state loaded), install()'s plan,
     and ran, the module offsets executed in this run (None where the tracing core doesn't cover the module's area);
-    calls ({entry: argument registers}, --calls): each call of those entries appended to got as (frame, entry, r4..)"""
+    calls ({entry: argument registers}, --calls): each call of those entries appended to got as (frame, entry, r4..);
+    request (--request): that scene row asked for as the state loads, as a scripted scene change asks (the game
+    state's +0x10 row, +0x12 entry 0, the field state's +4 999; emu/scene_states.py request());
+    scene ((lo, hi, {entry: argument registers}), --scene-calls): those entries' calls made from code in [lo, hi)
+    (the return address there) appended to sgot as calls are to got"""
     if visit is not None: import npc_visit
+    if scene: calls = {**(calls or {}), **scene[2]}
     h.load_state(blob)
+    if request is not None:
+        h.write(h.r32(0x0602A054) + 0x10, request.to_bytes(2, 'big') + b'\0\0')
+        h.write(h.r32(0x0602A06C) + 4, (999).to_bytes(4, 'big'))
     seed = h.read(RNG_SEED, 4)
     import random
     mk, held, block, g, raw, stall = random.Random(monkey), set(), -1, 0, h.r32(GAME_FRAME), 0
@@ -234,6 +251,10 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
                 buf = (C.c_uint32 * (14 * n))(); h.lib.retro_sf3trace_captures_ex(buf, n, 1)
                 for i in range(n):
                     pc = buf[14 * i] & 0x1FFFFFFF
+                    if scene and pc in scene[2]:            # the record: entry, r4-r7, pr, 8 stack words
+                        if scene[0] <= buf[14 * i + 5] < scene[1]:
+                            sgot.append((f, pc) + tuple(buf[14 * i + 1:14 * i + 1 + scene[2][pc]]))
+                        continue
                     got.append((f, pc) + tuple(buf[14 * i + 1:14 * i + 1 + calls.get(pc, 0)]))
         if freeze: h.write(RNG_SEED, seed)
         if module != orig and h.read(base, len(orig)) == orig:
@@ -342,6 +363,12 @@ def calls_differ(ga, gb, identical, la=None, lb=None):
     sa, sb = [x[1:] for x in ga], [x[1:] for x in gb]
     if sa == sb: return None
     if la is not None and calls_in_time(ga, gb, len(la)): return None
+    # identical logic, one run's calls the start of the other's, the rest in the last 150 frames: the run that is
+    # behind is cut off before them (9 Nov 2026: a sound command at frame 2960-2996, S1 X1BOCHIM, S2 X1BTL214, PD
+    # X1OPPREM, whose other calls lie further apart in time than calls_in_time's pairing allows)
+    if identical and la is not None and calls_prefix(ga, gb):
+        n = min(len(ga), len(gb))
+        if all(x[0] >= len(la) - 150 for x in ga[n:] + gb[n:]): return None
     if not identical:
         def sub(x, y):
             it = iter(y)
@@ -356,6 +383,43 @@ def calls_differ(ga, gb, identical, la=None, lb=None):
             # (frame 1075) does the same and passes here; the function tests catch it
             if f is not None and g is not None and f >= g - 2: return None
     return calls_part(ga, gb)
+
+
+def stalled(na, nb, ka=None, kb=None, ratio=0.9, slack=3):
+    """where the logic isn't identical: one run far behind the other at the end, in logic states (changes()) or in
+    watched calls: under RATIO of the other's and more than SLACK fewer. Speed (the faster run a turn ahead) leaves
+    them within a few percent; a run that hangs, or waits where the other goes on, doesn't (9 Nov 2026: relinked
+    files whose run stopped ~250 frames in, 5 of 1,400 states, and S2's packed temple scenes, 5 of 48, had passed as
+    speed: "never reached" is a subsequence of anything). Returns the words for the log, or None.
+    One-sided: the hybrid's run (b) behind the original's (a). The original behind is the other run's timing (9 Nov
+    2026: S1 X1BTL119 with only sc_wave_scroll in C, the original's instructions and addresses, so nothing but its
+    cycles: the original waits at state 198 under the scripted taps, the hybrid goes on to 498); reported, not
+    counted (ahead())."""
+    far = lambda o, h: h < ratio * o and o - h > slack
+    out = ([f'{na}/{nb} logic states'] if far(na, nb) else []) + ([f'{ka}/{kb} calls'] if ka is not None and far(ka, kb) else [])
+    return ', '.join(out) or None
+
+
+def ahead(na, nb, ka=None, kb=None):
+    """the hybrid's run far ahead of the original's (stalled() the other way round): words for the log (original's
+    count first, as everywhere), or None"""
+    out = ([f'{na}/{nb} logic states'] if stalled(nb, na) else []) + (
+        [f'{ka}/{kb} calls'] if ka is not None and stalled(kb, ka) else [])
+    return ', '.join(out) or None
+
+
+def second_core(core):
+    """a copy of the core DLL under another name, so that a second Host (--hybrid-cue: another disc) runs beside the
+    first in this process (Windows loads it as a module of its own, with its own state)"""
+    import shutil, paths
+    s = os.stat(core)
+    d = os.path.join(paths.WORK, 'tmp', 'cores'); os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, f'{os.path.splitext(os.path.basename(core))[0]}_b_{s.st_size}_{int(s.st_mtime)}.dll')
+    if not os.path.exists(out):
+        tmp = f'{out}.{os.getpid()}'; shutil.copy2(core, tmp)
+        try: os.replace(tmp, out)
+        except OSError: os.remove(tmp)            # another process made it first and has it loaded
+    return out
 
 
 def calls_in_time(ga, gb, frames, slack=4, tail=150):
@@ -448,7 +512,19 @@ def main():
                     "files: X005's object pool 060FA000-060FC43F and the current message 06023B04-06023B05)")
     ap.add_argument('--calls', default='', help='ADDR=N[,...]: engine entries whose calls (first N argument '
                     'registers) are compared in order (the sound commands: 060128E8=1)')
+    ap.add_argument('--hybrid-cue', help='the second run plays this disc image (the build on the disc, read by the '
+                    'game itself) instead of CUE with HYBRID installed; HYBRID then names the file as that image has it')
+    ap.add_argument('--request', type=lambda v: int(v, 0), help='a scene row asked for in both runs as each state '
+                    'loads (a state before that scene file is read: with --hybrid-cue, the game loads it from each disc)')
+    ap.add_argument('--scene-calls', default='', help='LO-HI:ADDR=N[,...] (hex): calls of those entries made from '
+                    'code in [LO, HI) compared as --calls are, where the logic is the same (the scene\'s own matrix '
+                    'calls: 0605E000-06068000:06009A64=1,06009ADC=1,06009B54=1,060055BC=3,060156F0=3)')
     a = ap.parse_args()
+    scene = None
+    if a.scene_calls:
+        rng, ents = a.scene_calls.split(':', 1)
+        lo, hi = (int(x, 16) for x in rng.split('-'))
+        scene = (lo, hi, {int(k, 16) & 0x1FFFFFFF: int(v) for k, v in (x.split('=') for x in filter(None, ents.split(',')))})
     calls = {int(k, 16) & 0x1FFFFFFF: int(v) for k, v in (x.split('=') for x in filter(None, a.calls.split(',')))}
     if a.visit and a.monkey is not None: ap.error('--visit and --monkey both choose the buttons')
     if a.visit: import npc_visit
@@ -458,8 +534,14 @@ def main():
     orig = open(a.original, 'rb').read(); hyb = open(a.hybrid, 'rb').read()
     ovl = overflow(a.hybrid)                      # the hybrid's overflow code, written into both runs' states
     funcs = packed_funcs(a.hybrid)                # packed (no overflow): installed a function's slot at a time
-    h = Host(core='P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll', options={'beetle_saturn_cart': a.cart})
+    core = 'P:/sf3-toolchain/beetle-saturn/mednafen_saturn_libretro.dll'
+    h = Host(core=core, options={'beetle_saturn_cart': a.cart})
     h.load_game(a.cue)
+    hb = h
+    if a.hybrid_cue:                                # the build on its own disc: nothing installed, the game loads it
+        hb = Host(core=second_core(core), options={'beetle_saturn_cart': a.cart})
+        hb.load_game(a.hybrid_cue)
+        hyb, ovl, funcs = orig, None, None
     bad, rec, said = 0, {}, []
     def say(s):
         print(s, flush=True); said.append(s)
@@ -471,20 +553,24 @@ def main():
             blob = state_patch.patch(blob, ovl)
         ka, kb = ([], []) if a.show else (None, None)
         va, vb = (npc_visit.Visit(), npc_visit.Visit()) if a.visit else (None, None)
-        ga, gb = [], []
+        ga, gb, sa, sb = [], [], [], []
         la, fa, _, ta = play(h, blob, orig, orig, a.base, a.frames, a.auto, ka, a.freeze_rng, a.monkey, va,
-                             None, calls, ga)
+                             None, calls, ga, request=a.request, scene=scene, sgot=sa)
         cv = {} if a.impact_out else None
-        lb, fb, left, tb = play(h, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb, cv,
-                                calls, gb, funcs)
+        lb, fb, left, tb = play(hb, blob, hyb, orig, a.base, a.frames, a.auto, kb, a.freeze_rng, a.monkey, vb, cv,
+                                calls, gb, funcs, request=a.request, scene=scene, sgot=sb)
         ca, cb = changes(la), changes(lb)
         same_frames = sum(x == y for x, y in zip(la, lb))
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
         ok = ca == cb
         lag = None if ok else timing_lag(la, lb)
         odd = None if ok or lag is not None else speed_only(ta, tb, len(ca), len(cb))
+        stop = None if ok or lag is not None else stalled(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))
         call_note = calls_differ(ga, gb, ok, la, lb) if calls else None
-        differs = (not ok and lag is None and bool(odd)) or bool(call_note)
+        # the scene's own matrix calls (what it draws where, turned how): counted where the logic is the same (9 Nov
+        # 2026: X1D_SAN's ship rolled over and over with identical logic); where the logic went apart, only reported
+        scene_note = calls_differ(sa, sb, True, la, lb) if scene and (ok or lag is not None) else None
+        differs = (not ok and lag is None and (bool(odd) or bool(stop))) or bool(call_note) or bool(scene_note)
         bad += differs
         k = next((i for i, (x, y) in enumerate(zip(ca, cb)) if x != y), min(len(ca), len(cb)))
         addrs = [x for lo, n in LOGIC for x in range(lo, lo + n)]
@@ -492,15 +578,21 @@ def main():
         verdict = ('identical' if ok else
                    f'identical apart from timing (frames {lag}: one run shows the other\'s state of a frame or two before '
                    f'or after)' if lag is not None else
+                   (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
+                    + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
+                   if odd else
+                   f'DIFFERS (the hybrid falls behind and stays behind: {stop})' if stop else
                    f'the same values apart from speed (for each of the {moved} logic bytes whose values differ in time, '
-                   f'one run\'s sequence of values is part of the other\'s)' if not odd else
-                   f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
-                   + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
+                   f'one run\'s sequence of values is part of the other\'s'
+                   + (f'; the hybrid far ahead: {ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))}'
+                      if ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ())) else '') + ')')
         say(f'{os.path.basename(st)}: logic {verdict} ({len(ca)} states in order'
               + ('' if ok else f'; first difference at change {k} of {len(ca)}/{len(cb)}') + f'; equal on '
               f'{same_frames}/{a.frames} frames); all RAM ' + ('identical' if drift is None else f'drifts from frame {drift}')
               + (f'; saved inside, so left original: {" ".join(f"{x:08X}" for x in left)}' if left else '')
-              + (f'; calls ' + call_words(ga, gb, call_note, len(la)) if calls else ''))
+              + (f'; calls ' + call_words(ga, gb, call_note, len(la)) if calls else '')
+              + (f'; scene matrix calls ' + call_words(sa, sb, scene_note, len(la))
+                 + ('' if ok or lag is not None else ' (logic apart: not counted)') if scene else ''))
         if a.visit:
             same = [x[1:3] for x in va.log] == [x[1:3] for x in vb.log]      # the same targets, spots and outcomes
             say(f'    visit: original {va.summary()}; hybrid ' + ('the same' if same else vb.summary()))

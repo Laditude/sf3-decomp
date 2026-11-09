@@ -699,3 +699,4 @@ LIB(X1AHIRU, 0x06060DDC) NO_LOOP_MATH void sc_movmem(u32 *dst, const u32 *src, s
     for (k = -n - 1; k >= 0; k--)
         dst[k] = src[k];
 }
+LIBTAIL(X1AHIRU, 0x06060D8C, sc_movmem, sc_movmem_tail)   /* that copy: dropped when relinked (sf3.h TAIL) */

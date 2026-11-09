@@ -368,30 +368,73 @@ def _():
         assert not bad, f'{os.path.basename(p)}: control characters {bad}'
 
 
-@case('decomp_image: a relinked file counts only with a newer passing log that installed it whole (9 Nov)')
+@case('decomp_image: a relinked file counts only with a newer passing pre-load log (9 Nov)')
 def _():
     import decomp_image, tempfile, time
     old = decomp_image.SCENES
     with tempfile.TemporaryDirectory() as d:
         try:
             decomp_image.SCENES = d
-            os.makedirs(os.path.join(d, 'relink', 'lockstep'))
-            f, log = os.path.join(d, 'relink', 'X1A.BIN'), os.path.join(d, 'relink', 'lockstep', 'X1A.BIN.txt')
+            os.makedirs(os.path.join(d, 'relink', 'lockstep_preload'))
+            f, log = os.path.join(d, 'relink', 'X1A.BIN'), os.path.join(d, 'relink', 'lockstep_preload', 'X1A.BIN.txt')
             open(f, 'wb').write(b'\0' * 4)
-            ok = 'sc1_load.state: logic identical\n1 states, 0 with different logic\n'
+            ok = 'row 1: sc56_end.state: logic identical\n1 states, 0 with different logic\n'
             open(log, 'w').write(ok); now = time.time()
             os.utime(f, (now - 10, now - 10))
             assert decomp_image.relink_passed('X1A.BIN') == f
             os.utime(f, (now + 10, now + 10))                       # the file changed after its test
             assert decomp_image.relink_passed('X1A.BIN') is None
             os.utime(f, (now - 10, now - 10))
-            open(log, 'w').write('sc1_load.state: logic identical; saved inside, so left original: 0605E144\n'
-                                 '1 states, 0 with different logic\n')
-            assert decomp_image.relink_passed('X1A.BIN') is None    # part of the file left original
-            open(log, 'w').write('sc1_load.state: logic DIFFERS\n1 states, 1 with different logic (sc1_load.state)\n')
+            open(log, 'w').write('row 1: sc56_end.state: logic DIFFERS (one run falls behind and stays behind: 1410/5 '
+                                 'logic states)\n1 states, 1 with different logic (row 1)\n')
+            assert decomp_image.relink_passed('X1A.BIN') is None
+            os.makedirs(os.path.join(d, 'relink', 'lockstep'))      # the old whole-install log doesn't count
+            open(os.path.join(d, 'relink', 'lockstep', 'X1A.BIN.txt'), 'w').write(ok)
             assert decomp_image.relink_passed('X1A.BIN') is None
         finally:
             decomp_image.SCENES = old
+
+
+@case('lockstep: a hybrid that falls behind and stays behind differs (one-sided); a lone end-of-run call with identical logic doesn\'t (9 Nov)')
+def _():
+    import lockstep as L
+    assert L.stalled(1410, 5, 470, 5) == '1410/5 logic states, 470/5 calls'       # a relinked run that stopped
+    assert L.stalled(48, 5)                                                         # S2's temples
+    assert L.stalled(198, 498) is None and L.ahead(198, 498) == '198/498 logic states'   # the original waits: reported
+    assert L.stalled(1447, 1458, 2257, 2267) is None and L.stalled(84, 87, 475, 504) is None   # speed
+    assert L.stalled(5, 4, 21, 5) == '21/5 calls' and L.stalled(5, 4) is None
+    la = [b'x'] * 3000
+    assert L.calls_differ([(10, 1, 2), (2960, 3, 4)], [(40, 1, 2)], True, la, la) is None      # S1 X1BOCHIM's kind
+    assert L.calls_differ([(10, 1, 2), (2000, 3, 4)], [(40, 1, 2)], True, la, la)              # not at the end
+
+
+@case('TAIL: X1AHIRU\'s block-move copy is one while sc_movmem is linked; sources, test keys and relink (9 Nov)')
+def _():
+    import scenes, relink, verify_cache, tempfile
+    disc, wrapped = scenes.DISC, scenes.Scenes
+    try:
+        scenes.set_disc('S3')
+        scenes.Scenes = SCENES                                          # scene_pipe's cached analysis set aside
+        sc, lib = scenes.Scenes(), scenes.Library()
+        assert any(t['file'] == 'X1AHIRU.BIN' and t['addr'] == 0x06060D8C for t in lib.tails)
+        assert not any('LIBTAIL' in ln for p in lib.parts if p[0] == 'text' for ln in p[3])   # sources unchanged
+        present, syms, _, _ = scenes.resolve(sc, lib, 'X1AHIRU.BIN')
+        assert scenes.tails(sc, lib, 'X1AHIRU.BIN', present) == {0x06060D8C}
+        i = next(i for i, b in enumerate(lib.blocks) if b['name'] == 'sc_movmem')
+        assert scenes.tails(sc, lib, 'X1AHIRU.BIN', {k: v for k, v in present.items() if k != i}) == set()
+        assert 'TAIL(0x06060D8C)' in scenes.source(sc, lib, 'X1AHIRU.BIN', present)
+        with tempfile.TemporaryDirectory() as d:
+            a, b = os.path.join(d, 'a.c'), os.path.join(d, 'b.c')
+            open(a, 'w', newline='\n').write('ENTRY(0x06060D8C)\nTAIL(0x06060D8C)\nMIDDLE(0x06060D90)\n')
+            open(b, 'w', newline='\n').write('ENTRY(0x06060D8C)\nMIDDLE(0x06060D90)\n')
+            assert verify_cache.src_sha(a) == verify_cache.src_sha(b)
+            out = relink.relink('X1AHIRU.BIN', 'S3', os.path.join(d, 'X1AHIRU.BIN'))
+            data, orig = open(out, 'rb').read(), open(os.path.join(scenes.ORIGINALS, 'X1AHIRU.BIN'), 'rb').read()
+            k = 0x06060D8C - scenes.BASE
+            assert data[k:k + 68] != orig[k:k + 68] and 'dropped 80 bytes' in open(out + '.map').readline()
+    finally:
+        scenes.Scenes = wrapped
+        scenes.set_disc(disc)
 
 
 @case('scenes.py --pack: X1BTL319 packs with its 768-byte 0x0605EEAC kept original, its slot the original\'s bytes')

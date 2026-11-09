@@ -80,7 +80,7 @@ def sx(v, bits):
     return v - (1 << bits) if v >> (bits - 1) & 1 else v
 
 
-def trace(code, start, end):
+def trace(code, start, end, pcs=False):
     """[(target or None, {reg: value or None} of r4-r7 set for the call)] for each jsr/bsr reachable from start in
     [start, end), in address order. A data flow over the function's branches (9 Nov 2026; before, one straight pass
     that forgot everything at a branch, and decoded literal pools as code: S1 X1BTL112's actor_turn_to got r5 =
@@ -131,7 +131,64 @@ def trace(code, start, end):
         else:
             exec_one(pc, w, regs, fresh, rd16, code)
             merge(pc + 2, regs, fresh)
-    return [calls[pc] for pc in sorted(calls)]
+    return [((pc,) + calls[pc] if pcs else calls[pc]) for pc in sorted(calls)]
+
+
+CAST_CALL = re.compile(r'\(\s*\*\s*\(\s*\w+\s*\*\s*\)\s*0x([0-9A-Fa-f]{7,8})\s*\)\s*\(')   # (*(gh_code *)0x2431200)(
+
+
+def stack_short(disc, files):
+    """calls in the scene C passing fewer arguments than the original pushes for them: the original's compiler pops a
+    call's stack arguments (fifth on) right after it (add #4k,r15 after the delay slot), so k is read there; the C's
+    calls pair with the original's to the same address in order, per function (9 Nov 2026: S2's temples stopped
+    because the C passed four arguments to SF3X's cart loader 0x02431200, which takes six, the last two on the
+    stack). [dict(file, func, src, line, call, tgt, n, k)]"""
+    srcd, origd, cache = folders(disc)
+    out = []
+    for p in sorted(glob.glob(os.path.join(srcd, 'X1*.c'))):
+        file = os.path.basename(p)[:-2].upper() + '.BIN'
+        if files and file not in files: continue
+        op = os.path.join(origd, file)
+        if not os.path.exists(op): continue
+        code = open(op, 'rb').read()
+        text = open(p, encoding='utf-8').read()
+        names = names_of(text)
+        starts = starts_of(cache, file, code)
+        marks = [(m.start(), int(m.group(1), 16)) for m in ORIG_RE.finditer(text)]
+        for i, (pos, a) in enumerate(marks):
+            stop = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+            body = text[pos:stop]
+            cs = calls_in(body, names)
+            for m in CAST_CALL.finditer(body):
+                j, d = m.end(), 1
+                while d and j < len(body):
+                    d += (body[j] == '(') - (body[j] == ')'); j += 1
+                cs.append((m.start(), j, int(m.group(1), 16), body[m.end():j - 1]))
+            cs.sort()
+            if not cs: continue
+            fend = min([s for s in starts if s > a] + [BASE + len(code)])
+            oc, rd = [], lambda x: int.from_bytes(code[x - BASE:x + 2 - BASE], 'big') if x + 2 - BASE <= len(code) else 0
+            body0 = a                                          # after the prologue's saves of r8-r14 and pr
+            while rd(body0) & 0xFF0F == 0x2F06 and 8 <= rd(body0) >> 4 & 15 <= 14 or rd(body0) == 0x4F22: body0 += 2
+            prev = body0
+            for pc, tgt, _ in trace(code, a, fend, pcs=True):
+                w = rd(pc + 4)
+                k = (w & 0xFF) // 4 if w >> 8 == 0x7F and not w & 0x80 else 0
+                # stack arguments: pushed since the previous call (the delay slot included) and popped right after;
+                # an add #n,r15 after the last call with no pushes before it is the frame's release, not arguments
+                pushes = sum(1 for x in range(prev, pc + 4, 2) if rd(x) & 0xFF0F == 0x2F06)
+                oc.append((tgt, k if k and pushes == k else 0))
+                prev = pc + 4
+            for tgt in {c[2] for c in cs}:
+                mine = [c for c in cs if c[2] == tgt]
+                theirs = [k for t, k in oc if t == tgt]
+                if len(mine) != len(theirs): continue                       # unpaired: the register scan lists those
+                for (s, e, _, args), k in zip(mine, theirs):
+                    if k and nargs(args) < 4 + k:
+                        src, ln = where(text, pos)
+                        out.append(dict(file=file, func=a, src=src, line=ln + body[:s].count('\n'), call=body[s:e],
+                                        tgt=tgt, n=nargs(args), k=k))
+    return out
 
 
 def exec_one(pc, w, regs, fresh, rd16, code):
@@ -399,9 +456,26 @@ def main():
     ap.add_argument('--placeholders', action='store_true', help='list reads of Ghidra\'s register placeholders instead')
     ap.add_argument('--trim', action='store_true', help='drop spurious stack arguments (fifth on) where the original '
                                                         'pushes none (with --apply: write it)')
+    ap.add_argument('--stack', action='store_true', help='list calls passing fewer arguments than the original pushes '
+                    'on the stack for them (fifth on)')
     a = ap.parse_args()
-    counts = engine_counts()
     files = {f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files}
+    if a.stack:
+        allr = []
+        for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:
+            rs = stack_short(disc, files)
+            for r in rs: r['disc'] = disc
+            allr += rs
+            sites = {(r['src'], r['line'], r['call']) for r in rs}
+            print(f'{disc}: {len(rs)} calls short of the original\'s stack arguments ({len(sites)} source sites)')
+            for src, ln, call in sorted(sites, key=lambda x: (str(x[0]), x[1])):
+                r = next(r for r in rs if (r['src'], r['line'], r['call']) == (src, ln, call))
+                n = sum(1 for x in rs if (x['src'], x['line'], x['call']) == (src, ln, call))
+                print(f'    {os.path.basename(src or "?")}:{ln}  {r["tgt"]:08X} C {r["n"]} args, original 4 + {r["k"]} '
+                      f'({n} copies)  {call[:90]}')
+        if a.json: json.dump(allr, open(a.json, 'w'), indent=1)
+        return
+    counts = engine_counts()
     if a.trim:
         for disc in [d.upper() for d in (a.disc or ['S3', 'S1', 'S2', 'PD'])]:
             ts = trims(disc, files)
