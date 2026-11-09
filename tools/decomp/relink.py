@@ -5,6 +5,9 @@ C names through symbols at fixed addresses) keep the original's bytes at their a
 them changes. The header's code entries (jump trampolines: mov.l @(4,pc),r0; jmp @r0; nop; nop; .long ADDR) and
 any other word outside the code that names a function's start get the function's new address. Work/runs/
 f2b_pilot_plan.md has the plan; the file's C must name nothing inside the file by number (only through symbols).
+Original code that no longer runs is dropped (9 Nov 2026): a TAIL() function (sf3.h; SHC's block move's 16-word
+copy, entered only from sc_movmem and sc_movmem_tail, which are C) and a C function's instructions outside its slot;
+nothing may name them (the C, a variable, a word outside the code).
 
     python -I tools/decomp/relink.py FILE [--disc D] [--out PATH]
 
@@ -27,7 +30,7 @@ def raw_refs(text, end):
     body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
     body = re.sub(r'//[^\n]*', '', body)
     body = re.sub(r'^#line.*$', '', body, flags=re.M)
-    body = re.sub(r'\b(ORIG|LIB|LIBSYM|ENTRY|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)', '', body)
+    body = re.sub(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)', '', body)
     return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
 
 
@@ -39,22 +42,44 @@ def relink(file, disc='S3', out=None):
     # a function the packed build keeps original (its C found no place among the slots) is linked as C here: the
     # functions follow one another, so only the code region's total counts (9 Nov 2026)
     text = open(src, encoding='utf-8').read()
-    if re.search(r'^\s*ENTRY\(', text, re.M): sys.exit(f'{file}: functions not in C (ENTRY)')
+    entries = {int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', text, re.M)}
+    dropped = {int(x, 16) for x in re.findall(r'^\s*TAIL\((0x[0-9A-Fa-f]+)\)', text, re.M)}   # sf3.h TAIL
+    if entries - dropped: sys.exit(f'{file}: functions not in C (ENTRY)')
     orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
     slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
-    # a number naming a place in the code would point at the old layout; the header, the data and the islands stay
-    # where they are, so numbers naming them still hold
-    raw = [r for r in raw_refs(text, BASE + len(orig)) if any(a <= r < a + n for a, n in slots)]
-    if raw: sys.exit(f'{file}: the C names {len(raw)} places in the code by number ({raw[0]:08X} ...): symbols first')
-    lo, hi = slots[0][0], max(a + n for a, n in slots)
-    islands, cur = [], lo                               # data between the functions' slots: stays where it is
-    for a, n in slots:
-        if a > cur: islands.append((cur, a))
-        cur = max(cur, a + n)
+    inslot = lambda x: any(a <= x < a + n for a, n in slots)
     # the symbols the C needs (the file's variables at their addresses), as scenes.build gives hybrid.py
     sc, lib = scenes.Scenes(), scenes.Library()
     present, syms, problems, kept = scenes.resolve(sc, lib, file)
     if problems: sys.exit(f'{file}: {problems}')
+    # original code no longer run: a TAIL function (entered only from inside its owners, which are C) and a C
+    # function's instructions outside its slot (SHC put sc_movmem's computed jump before its start): freed
+    funcs = sc.funcs[file]
+    free = set()
+    for t in dropped: free |= set(range(t, funcs[t]['end'], 2))
+    for a, n in slots:
+        free |= {pc for pc in funcs.get(a, {}).get('code', ()) if not a <= pc < a + n}
+    free = {x for x in free if not inslot(x)}
+    # a number naming a place in the code would point at the old layout; the header, the data and the islands stay
+    # where they are, so numbers naming them still hold
+    raw = [r for r in raw_refs(text, BASE + len(orig)) if inslot(r) or r & ~1 in free]
+    if raw: sys.exit(f'{file}: the C names {len(raw)} places in the code by number ({raw[0]:08X} ...): symbols first')
+    if any(v & ~1 in free for v in syms.values()): sys.exit(f'{file}: a variable inside code that is dropped')
+    # a place in the code named as a variable plus an offset (&name + 0x70: the converter's way with an address
+    # near a LIBSYM): the name moves with its own function, if any, not with the one at the offset (9 Nov 2026:
+    # S1 X1INKA00's task sc_lists_frame was added 4 bytes in, and the scene stopped at once)
+    for m in re.finditer(r'&\s*(\w+)\s*\+\s*(0x[0-9A-Fa-f]+|\d+)\s*\)', text):
+        t = syms.get(m.group(1), -1) + int(m.group(2), 0)
+        if m.group(1) in syms and int(m.group(2), 0) and (inslot(t) or t in free):
+            sys.exit(f'{file}: the C names code as {m.group(1)} + {m.group(2)} ({t:08X}): a LIBSYM at the function first')
+    lo = min([a for a, n in slots] + list(dropped))
+    hi = max([a + n for a, n in slots] + [funcs[t]['end'] for t in dropped])
+    islands, cur = [], None                             # data between the functions: stays where it is
+    for x in range(lo, hi, 2):
+        if inslot(x) or x in free:
+            if cur is not None: islands.append((cur, x)); cur = None
+        elif cur is None: cur = x
+    if cur is not None: islands.append((cur, hi))
     work = tempfile.mkdtemp(prefix='relink_')
     try:
         obj = os.path.join(work, 'c.o')
@@ -79,7 +104,11 @@ def relink(file, disc='S3', out=None):
         # FN(0x...) (sf3.h): the function the original has at that address, where it now is (another file's or the
         # engine's: where it was)
         fns = {f'__fn_0x{t}': moved0.get(a, a) for t, a in hybrid.fn_refs(text).items()}
-        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: v for k, v in syms.items()}, **fns}.items()]
+        if any(a in free for a in hybrid.fn_refs(text).values()): sys.exit(f'{file}: FN() names code that is dropped')
+        # a variable at its address; a name for one of the file's functions (a LIBSYM the library calls, which the
+        # file's C may define under another name) where that function now is
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: moved0.get(v, v) for k, v in syms.items()},
+                                                          **fns}.items()]
         lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in place.items()]
         lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
         ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
@@ -100,6 +129,7 @@ def relink(file, disc='S3', out=None):
         for s, e in outside:
             for a in range((s + 3) & ~3, e - 3, 4):
                 v = struct.unpack_from('>I', orig, a - BASE)[0]
+                if v in free: sys.exit(f'{file}: the word at {a:08X} names {v:08X}, code that is dropped')
                 if v in moved and moved[v] != v:
                     struct.pack_into('>I', data, a - BASE, moved[v]); fixed.append((a, v, moved[v]))
         out = out or os.path.join(build, 'relink', file)
@@ -110,7 +140,9 @@ def relink(file, disc='S3', out=None):
             open(out, 'wb').write(data)
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
             m.write(f'{file}: {len(place)} functions linked from {lo:08X}, {at - lo} of {hi - lo} bytes; islands '
-                    + ', '.join(f'{s:08X}-{e:08X}' for s, e in islands) + '\n')
+                    + ', '.join(f'{s:08X}-{e:08X}' for s, e in islands)
+                    + (f'; dropped {2 * len(free)} bytes of original code (TAIL ' + ' '.join(f'{t:08X}' for t in sorted(dropped))
+                       + ')' if free else '') + '\n')
             for o, a in sorted(moved.items()): m.write(f'{o:08X} -> {a:08X}\n')
             for a, v, w in fixed: m.write(f'pointer at {a:08X}: {v:08X} -> {w:08X}\n')
         print(f'{file}: {len(place)} functions linked in {at - lo} of {hi - lo} bytes from {lo:08X} '
@@ -129,7 +161,7 @@ def fully_c(disc):
     for file in sorted(sc.data):
         present, _, problems, _ = scenes.resolve(sc, lib, file)
         if problems or not sc.funcs[file]: continue
-        linked = {a for v in present.values() for a in v}
+        linked = {a for v in present.values() for a in v} | scenes.tails(sc, lib, file, present)
         own = scenes.own_addresses(file, sc.disc)
         if all(a in linked or a in own for a in sc.funcs[file]): out.append(file)
     return out

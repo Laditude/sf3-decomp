@@ -1,20 +1,24 @@
 """Which library function makes a scene's lockstep differ: the file built with only part of its library blocks in C
 (the rest original), emu/lockstep.py run in one state, halved until one block is left.
 
-    python -I tools/decomp/scene_bisect.py FILE STATE [--frames 3000] [--own]
+    python -I tools/decomp/scene_bisect.py FILE STATE [--frames 3000] [--own] [--disc S1|S2|PD]
 
 FILE: an X1*.BIN name; STATE: a state of one of its rows (Work/runs/scenes/sc<N>_..._load.state). The scene's own C
 is left out (SCENES_OWN=none) unless --own. Builds go to Work/decomp_build/S3/scenes_bisect. Assumes one culprit (if
 both halves pass but the whole differs, it says so). 4 Nov 2026: X1BTL308/311/325 differed in battle states with the
-random seed frozen, with only library C in them.
+random seed frozen, with only library C in them. --disc (9 Nov 2026): another disc's scene files (its build, originals
+and the unified image they run in; builds to Work/decomp_build/<D>/scenes_bisect). Packed builds with SCENES_PACK=1.
 """
 import os, re, sys, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 sys.path.insert(0, HERE)
-OUT = os.path.join(os.path.normpath(os.path.join(ROOT, '..', '..', 'Work')), 'decomp_build', 'S3', 'scenes_bisect')
+DISC = (sys.argv[sys.argv.index('--disc') + 1] if '--disc' in sys.argv else 'S3').upper()
+WORKDIR = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
+OUT = os.path.join(WORKDIR, 'decomp_build', DISC, 'scenes_bisect')
 os.environ['SCENES_OUT'] = OUT
 import scenes
+if DISC != 'S3': scenes.set_disc(DISC)
 
 WATCH = '060FA000-060FC43F,06023B04-06023B05'
 
@@ -43,7 +47,8 @@ def build(file, keep):
 
 
 def differs(file, state, frames):
-    cue = os.path.join(ROOT, '..', 'GS-9203_V1.001.cue')
+    cue = (os.path.join(ROOT, '..', 'GS-9203_V1.001.cue') if DISC == 'S3'
+           else os.path.join(WORKDIR, 'images', 'unified131.cue'))
     r = subprocess.run([sys.executable, '-I', os.path.join(ROOT, 'emu', 'lockstep.py'), cue,
                         os.path.join(scenes.ORIGINALS, file), os.path.join(OUT, file), '0605E000', state,
                         '--frames', str(frames), '--auto', '--freeze-rng', '--watch', WATCH],
@@ -56,6 +61,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('file'); ap.add_argument('state'); ap.add_argument('--frames', type=int, default=3000)
     ap.add_argument('--own', action='store_true')
+    ap.add_argument('--disc', default='S3')
     a = ap.parse_args()
     file = a.file if a.file.endswith('.BIN') else a.file + '.BIN'
     if not a.own: os.environ['SCENES_OWN'] = 'none'

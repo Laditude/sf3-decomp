@@ -33,7 +33,7 @@ def scan(disc, files):
         text = open(p, encoding='utf-8').read()
         end = BASE + os.path.getsize(op)
         lines = text.split('\n')
-        marker = re.compile(r'\b(ORIG|LIB|LIBSYM|ENTRY|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)')
+        marker = re.compile(r'\b(ORIG|LIB|LIBSYM|LIBTAIL|ENTRY|TAIL|MIDDLE|KEEP|KEEPR0|ORIG_KEPT|FN)\s*\([^)]*\)')
         in_comment = False
         cur_src, cur_ln = None, 0
         for i, raw in enumerate(lines):

@@ -1,17 +1,22 @@
-"""A playable S3 image of the decomp (F2b, 9 Nov 2026): the player's S3 disc with 1ST, the 31 engine modules and the
-169 scene files replaced by their builds. Modules: the packed hybrids (tools/decomp/build_modules.py --pack
---pack-keep). Scene files: the normally linked one (tools/decomp/relink.py) where its lockstep passed, else the
-packed hybrid (tools/decomp/scenes.py, SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
+"""Disc images of the decomp (F2b, 9 Nov 2026). S3: the player's S3 disc with 1ST, the 31 engine modules and the 169
+scene files replaced by their builds. S1, S2, PD (--disc, 9 Nov 2026): the unified image (Work/images/unified131)
+with that disc's scene files (its bank files, decomp_build/<D>/originals/index.json) replaced; the engine is the
+unified image's. Modules: the packed hybrids (tools/decomp/build_modules.py --pack --pack-keep). Scene files: the
+normally linked one (tools/decomp/relink.py) where its test passed, else the packed hybrid (tools/decomp/scenes.py,
+SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
 
-    python -I tools/decomp/decomp_image.py [--out PREFIX] [--no-relinked] [--stage-only]
+    python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original NAMES] [--test]
+                                           [--stage-only]
 
-Stages the scene files in <S3 scene build>/image: packed hybrids with their reports, relinked ones without, as
-emu/system_lockstep.py installs them (SCENES_OUT=<that folder>, --modules <packed modules>). Then writes
-PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_S3/SF3 S3 decomp).
-A relinked file counts as passed when its lockstep log (<build>/relink/lockstep/FILE.txt, scene_lockstep run with
-SCENES_OUT=<build>/relink) is newer than the file, ends "N states, 0 with different logic", and installed the whole
-file (no state "saved inside" it: lockstep then leaves that function's range original, which in a relinked layout
-holds other functions' code).
+Stages the scene files in <scene build>/image (--test: image_test): packed hybrids with their reports, relinked ones
+without. Then writes PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_<D>/SF3 <D>
+decomp; --test Work/build/decomp_<D>_test/SF3 <D> scenes test).
+A relinked file counts as passed when its pre-load lockstep log (<build>/relink/lockstep_preload/FILE.txt:
+emu/scene_lockstep.py --preload run on a --test image with SCENES_OUT=<build>/relink) is newer than the file and ends
+"N states, 0 with different logic" (9 Nov 2026: not the lockstep that installs the file into a state saved with it
+loaded: its verdict let runs that stopped pass as slower, and S2's states were saved inside the files).
+--test: every relinked file, tested or not, the others packed, and no engine module replaced (a difference is the
+scene files'): the image emu/scene_lockstep.py --preload tests relinked files on.
 """
 import os, re, sys, glob, json, shutil, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,30 +28,43 @@ import x5lib
 SCENES = os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
 MODULES = os.path.join(WORK, 'decomp_build', 'S3', 'modules_packed')
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
+UNIFIED = os.path.join(WORK, 'images', 'unified131')          # the image S1, S2 and the PD's scenes run in
+
+
+def set_disc(disc):
+    """points SCENES and ORIGINALS at DISC's; returns (the base image's cue, {X1 name: its name on that disc})"""
+    global SCENES, ORIGINALS
+    SCENES = os.path.join(WORK, 'decomp_build', disc, 'scenes')
+    if disc == 'S3':
+        ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
+        return os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue', {}
+    ORIGINALS = os.path.join(WORK, 'decomp_build', disc, 'originals')
+    index = json.load(open(os.path.join(ORIGINALS, 'index.json')))
+    return UNIFIED + '.cue', {n: os.path.basename(v['file'].replace('\\', '/')) for n, v in index.items()}
 
 
 def relink_passed(name):
-    """the relinked file, if its lockstep passed on these bytes; else None"""
-    f, log = os.path.join(SCENES, 'relink', name), os.path.join(SCENES, 'relink', 'lockstep', name + '.txt')
+    """the relinked file, if its pre-load lockstep passed on these bytes; else None"""
+    f, log = os.path.join(SCENES, 'relink', name), os.path.join(SCENES, 'relink', 'lockstep_preload', name + '.txt')
     if not (os.path.exists(f) and os.path.exists(log)) or os.path.getmtime(log) < os.path.getmtime(f): return None
-    text = open(log, encoding='utf-8', errors='replace').read()
-    last = text.strip().splitlines()[-1:]
-    # a state saved with the file's code running (its words on the stack) has part of the file left original
-    # (lockstep.install): for a relinked file, whose functions sit elsewhere, that run tests a mix, not the file
-    if 'saved inside' in text: return None
+    last = open(log, encoding='utf-8', errors='replace').read().strip().splitlines()[-1:]
     return f if last and re.fullmatch(r'\d+ states, 0 with different logic', last[0]) else None
 
 
-def stage(relinked=True):
-    """{disc name: path} of the scene files, staged in SCENES/image; (relinked names, packed names)"""
-    img = os.path.join(SCENES, 'image')
+def stage(relinked=True, original=(), every=False, img=None):
+    """{X1 name: path} of the scene files, staged in SCENES/image (or IMG); (relinked names, packed names).
+    ORIGINAL: names left as the disc has them (a build under investigation); EVERY: every relinked file, tested or
+    not (a test image)"""
+    img = img or os.path.join(SCENES, 'image')
     os.makedirs(img, exist_ok=True)
     for p in glob.glob(os.path.join(img, 'X1*.BIN')) + glob.glob(os.path.join(img, 'X1*.BIN.txt')):
         os.remove(p)                                # the last staging (its test logs, in folders, stay)
     out, rel, pk = {}, [], []
     for o in sorted(glob.glob(os.path.join(ORIGINALS, 'X1*.BIN'))):
         n = os.path.basename(o)
-        r = relink_passed(n) if relinked else None
+        if n in original: continue
+        r = relink_passed(n) if relinked and not every else None
+        if every and os.path.exists(os.path.join(SCENES, 'relink', n)): r = os.path.join(SCENES, 'relink', n)
         src = r or os.path.join(SCENES, n)
         if not os.path.exists(src): sys.exit(f'{n}: no build')
         if os.path.getsize(src) != os.path.getsize(o): sys.exit(f'{n}: {os.path.getsize(src)} bytes, the original {os.path.getsize(o)}')
@@ -59,24 +77,34 @@ def stage(relinked=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--out', default=os.path.join(WORK, 'build', 'decomp_S3', 'SF3 S3 decomp'))
+    ap.add_argument('--disc', default='S3', help='S3 (default), or S1, S2, PD in the unified image')
+    ap.add_argument('--out', help='PREFIX of the image (default Work/build/decomp_<D>/SF3 <D> decomp)')
     ap.add_argument('--no-relinked', action='store_true', help='packed hybrids for every scene file')
     ap.add_argument('--stage-only', action='store_true', help='stage the scene files, no image')
+    ap.add_argument('--original', default='', help='NAME[,NAME...]: scene files left as the disc has them')
+    ap.add_argument('--test', action='store_true', help='a test image: every relinked file, tested or not, the others '
+                    'packed, no engine module replaced (so a difference is the scene files\'); staged in <build>/image_test')
     a = ap.parse_args()
-    files, rel, pk = stage(not a.no_relinked)
-    man = json.load(open(os.path.join(MODULES, 'manifest.json')))
+    disc = a.disc.upper()
+    cue, names = set_disc(disc)
+    orig = {x.strip().upper() + ('' if x.strip().upper().endswith('.BIN') else '.BIN') for x in a.original.split(',') if x.strip()}
+    a.out = a.out or (os.path.join(WORK, 'build', f'decomp_{disc}_test', f'SF3 {disc} scenes test') if a.test
+                      else os.path.join(WORK, 'build', f'decomp_{disc}', f'SF3 {disc} decomp'))
+    staged, rel, pk = stage(not a.no_relinked, orig, a.test, os.path.join(SCENES, 'image_test') if a.test else None)
+    files = {names.get(n, n): p for n, p in staged.items()}
+    man = [] if a.test or disc != 'S3' else json.load(open(os.path.join(MODULES, 'manifest.json')))
     for m in man:
         n = m['module'] + '.BIN'
         p = os.path.join(MODULES, n)
         if os.path.exists(p + '.ovl'): sys.exit(f'{n}: an overflow file (not a packed build)')
         if os.path.getsize(p) != os.path.getsize(os.path.join(WORK, 'S3', n)): sys.exit(f'{n}: not the original\'s size')
         files[n] = p
-    print(f'scene files: {len(rel)} relinked, {len(pk)} packed; modules: {len(man)} packed (staged in '
-          f'{os.path.join(SCENES, "image")})')
+    print(f'{disc} scene files: {len(rel)} relinked, {len(pk)} packed, {len(orig)} original ({" ".join(sorted(orig))}); '
+          f'modules: {len(man)} packed')
     if a.stage_only: return
     import build_disc
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    build_disc.build(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue', a.out, files, {}, repack=False)
+    build_disc.build(cue, a.out, files, {}, repack=False)
     print(f'image: {a.out}.cue')
 
 

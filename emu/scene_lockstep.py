@@ -17,6 +17,11 @@ emu/scene_states.py --disc, sc<N>_load and with --states all the story ones sc<N
 lockstep/.
 --visit: lockstep.py --visit: in field rooms every talk target (people, shopkeepers, priests, examined cells) talked
 to in turn (emu/npc_visit.py), the menus backed out of; logs in lockstep_visit/ (5 Nov 2026).
+--preload IMAGE [--base-state STATE] (9 Nov 2026): the build on a disc of its own (IMAGE.cue: tools/decomp/
+decomp_image.py), each of the file's rows asked for from one field state in both runs, so the game reads the file
+from each disc and runs it from its start, set-up included (lockstep.py --request, --hybrid-cue). Nothing is
+installed, so no state is "saved inside" the file (S2's load states are; their whole-file results needed this), and a
+relinked file is tested as the game would load it. Logs in lockstep_preload/.
 
 --impact (5 Nov 2026): only the states a change of the hybrid can affect are played again; the others keep their
 stored result. Each state's result is kept in <logs>/<FILE>.states/<state>.<options>.json with what it was played
@@ -69,7 +74,32 @@ def options(a):
             + (['--visit'] if a.visit else []))
 
 
+def run_preload(file, rows, a):
+    """--preload IMAGE: each row of the file asked for from one field state (--base-state) in both runs, the original
+    run reading the disc, the other IMAGE.cue (the build on the disc: tools/decomp/decomp_image.py), so the game loads
+    each file itself and runs it from its start (lockstep.py --request, --hybrid-cue). Logs in <build>/lockstep_preload"""
+    ns = sorted(k for k, f in rows.items() if f == file)
+    if not ns: return file, 'no state (no scene row loads this file)'
+    cue = CUE or os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue'
+    orig = os.path.join(ORIGINALS, file)
+    out, bad, worst = [], 0, []
+    for n in ns:
+        cmd = [sys.executable, '-I', LOCKSTEP, cue, orig, orig, '0605E000', a.base_state, '--request', str(n),
+               '--hybrid-cue', a.preload + '.cue', *options(a)]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        o = (r.stdout + r.stderr).strip().splitlines()
+        res = [l for l in o if re.match(r'\d+ states, \d+ with different logic', l)]
+        out += [f'row {n}: ' + l if l.startswith(os.path.basename(a.base_state)) else l for l in o if l not in res]
+        if not res or not res[-1].startswith('1 states, 0 with'): bad += 1; worst.append(f'row {n}')
+    out.append(f'{len(ns)} states, {bad} with different logic' + (f' ({", ".join(worst)})' if worst else ''))
+    logs = os.path.join(BUILD, 'lockstep_preload')
+    os.makedirs(logs, exist_ok=True)
+    open(os.path.join(logs, file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+    return file, out[-1]
+
+
 def run(file, rows, a):
+    if a.preload: return run_preload(file, rows, a)
     sts = states_of(file, rows, a.states)
     if not sts: return file, 'no state (no scene row loads this file)'
     if a.impact and os.path.exists(os.path.join(BUILD, file)): return run_impact(file, sts, a)
@@ -261,12 +291,20 @@ def main():
                     'talked to in turn (emu/npc_visit.py); logs in lockstep_visit/')
     ap.add_argument('--impact', action='store_true', help="only the states a change can affect played again, the "
                     "others' stored results reused (<logs>/<FILE>.states/)")
+    ap.add_argument('--preload', help='IMAGE (the prefix of IMAGE.cue): the build on its own disc, each row asked for '
+                    'from --base-state so the game reads the file itself (logs in lockstep_preload/)')
+    ap.add_argument('--base-state', help="--preload: a field state whose field loop takes a scene request at once (S3: "
+                    "the town scene 56 after 2,400 frames, sc56_end.state, takes one in 7 frames; S1, S2, PD: the "
+                    "states folder's base.state)")
     a = ap.parse_args()
     global BUILD, STATES, ORIGINALS, CUE
     if a.disc.upper() != 'S3':
         s = scene_states.disc_setup(a.disc, a.image)
         rows, BUILD, STATES, ORIGINALS, CUE = s['rows'], s['build'], s['states'], s['originals'], s['cue']
     else: rows = scene_states.scene_files()
+    if a.preload:
+        a.base_state = a.base_state or os.path.join(STATES, 'sc56_end.state' if a.disc.upper() == 'S3' else 'base.state')
+        if a.impact or a.visit: ap.error('--preload plays every row afresh (no --impact, --visit)')
     files = [f if f.endswith('.BIN') else f + '.BIN' for f in a.files] or sorted(
         f[:-2] + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
     bad = 0

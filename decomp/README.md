@@ -118,11 +118,30 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   is other functions' code. All of S2's load states are like that (the scene's first function is running), so S2's
   relinked results (77 passes, 2 differences: X12BAL_4, X1BTL213) are provisional until a test starts before the file
   is loaded; S3, S1 and PD's load states install the whole file.
-- **A playable S3 image: `python -I tools/decomp/decomp_image.py [--out PREFIX] [--no-relinked] [--stage-only]`**
-  (9 Nov 2026): the player's S3 disc with 1ST, the 31 modules (packed) and the 169 scene files replaced; a scene
-  file is the relinked one where its lockstep log is newer than it and passed, else the packed hybrid. Every file
-  keeps the original's size (the 201 originals match the disc's files byte for byte). The staged scene files
-  (`<S3 build>/image`) are what emu/system_lockstep.py tests with `SCENES_OUT` set there.
+  **9 Nov 2026: those whole-install passes didn't hold either.** (1) A library name for one of the file's functions
+  (a LIBSYM the library calls, `sc_lists_start`) whose C the file defines under another name (its own or the disc
+  library's variant, `s1_ascasl_0605FE84`) was linked at the function's old address: relink.py now gives such names
+  the new address (S3 102 of 117 relinked files changed, S1 61 of 61, S2 78 of 80, PD 5 of 8). (2) lockstep's speed
+  rule passed runs that had stopped (S1 X1BAL_7's relinked run: 5 logic states to the original's 87, 4 calls to 513;
+  207 relinked results were like that): lockstep.py's stalled() now makes them DIFFERS. The relinked files are tested
+  again with **scene_lockstep `--preload`**: each row asked for from a field state, the original run reading the disc
+  and the other a test image with the builds (`decomp_image.py --test [--disc D]`), so the game loads the file and
+  runs it from its start, nothing installed (no "saved inside" either: S2 included).
+  **TAIL() (sf3.h), 9 Nov 2026**: SHC's block move's 16-word copy (68 bytes, in 126 S3 files, 144 on all discs) is
+  entered only from inside `sc_movmem` and `sc_movmem_tail` (a computed jump), whose C copies those words itself;
+  `LIBTAIL(X1AHIRU, 0x06060D8C, sc_movmem, sc_movmem_tail)` (lib_field2.c) declares it, scenes.py's tails() checks
+  each copy (its owners linked, nothing else refers into it) and writes TAIL() beside its ENTRY(); cover and relink
+  count it as C and relink.py drops its bytes and the owners' code outside their slots (80 bytes a file). Packed
+  builds and test keys unchanged (verify_cache's test key leaves TAIL lines out). Fully-C files: S3 26 -> 119.
+- **Disc images: `python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original
+  NAMES] [--test] [--stage-only]`** (9 Nov 2026; --disc, --test, --original later that day): S3: the player's S3 disc with
+  1ST, the 31 modules (packed) and the 169 scene files replaced; S1, S2, PD: the unified image with that disc's
+  scene files (bank files) replaced. A scene file is the relinked one where its pre-load lockstep
+  (`<build>/relink/lockstep_preload/FILE.txt`) is newer than it and passed, else the packed hybrid; `--test` takes
+  every relinked file and replaces no module (the image `--preload` tests on). Every file keeps the original's size
+  (S3's 201 originals match the disc's files byte for byte). The image given for play on 9 Nov had relinked files
+  passed by the old rules: rebuilt the same afternoon with packed scene files only (`--no-relinked --original X1RYUTA`, whose
+  packed build's run also stops: 145 of 1,403 states).
 - **FN(0xADDR) (sf3.h), 9 Nov 2026**: a number in a scene's C that names one of the file's own functions (a script
   pointer, a task, a callback). `tools/decomp/symbolize.py [--apply]` wrote it for 2,638 numbers in 410 files
   (S3 984, S1 568, S2 983, PD 103). In a slotted build it is the number itself, so packed builds are byte-identical

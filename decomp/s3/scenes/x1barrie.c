@@ -636,3 +636,16 @@ ORIG(0x060611FC) void bar_barrier_task(void)
     }
     bar_mtx_pop();
 }
+
+/* tasks drawing one of the file's VDP1 command lists, each with its own list (the title card's stile and "End"
+ * mark: lib_town3.c's sc_card_task adds them), so the scene's own code rather than a library block */
+
+ORIG(0x06060CA4) void sc_card_stile_draw(void)
+{
+    s1st_05544(0x06065CEC, MEM32(0x06023A18) + 0xA0000);
+}
+
+ORIG(0x06060CCC) void sc_card_end_draw(void)
+{
+    s1st_05544(0x06065D0C, MEM32(0x06023A18) + 0xA0000);
+}

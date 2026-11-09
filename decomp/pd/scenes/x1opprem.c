@@ -375,3 +375,21 @@ LAB_0605e300:
   } while( true );
 }
 
+
+/* tasks drawing one of the file's VDP1 command lists, each with its own list (the title card's stile and "End"
+ * mark: lib_town3.c's sc_card_task adds them), so the scene's own code rather than a library block */
+
+ORIG(0x0605E1B4) void sc_list_draw_0605E1B4(void)
+{
+    s1st_05544(0x060605D0, MEM32(0x06023A18) + 0xA0000);
+}
+
+ORIG(0x0605FA48) void sc_card_stile_draw(void)
+{
+    s1st_05544(0x06065084, MEM32(0x06023A18) + 0xA0000);
+}
+
+ORIG(0x0605FA70) void sc_card_end_draw(void)
+{
+    s1st_05544(0x060650A4, MEM32(0x06023A18) + 0xA0000);
+}

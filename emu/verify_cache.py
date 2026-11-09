@@ -57,12 +57,31 @@ def sha(p):
     return h.hexdigest()
 
 
+def src_facts(text):
+    """what the function tests read from a generated scene source (9 Nov 2026), so that the key holds only that: the
+    function starts funcdiff --c takes (ORIG and ENTRY anywhere in the text, MIDDLE lines), each ORIG's declaration up
+    to its body or ';' (funcdiff's void and parameter count), and for each ORIG line the file its #line names
+    (scene_test's own functions and library copies), with the line for a lib_scn file (copy_owners). What compiles
+    differently shows in the hybrid's own hash; the rest of the text (comments, macros, other blocks' line numbers)
+    used to retest every file of every disc when a library file changed. FN(0xADDR) reads as 0xADDR (sf3.h)."""
+    t = re.sub(r'\bFN\((0x[0-9A-Fa-f]{8})\)', r'\1', text)
+    out = sorted(set(re.findall(r'(?:ORIG|ENTRY)\((0x[0-9A-Fa-f]+)\)', t)))
+    out += ['MIDDLE ' + x for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', t, re.M)]
+    out += [m.group(0) for m in re.finditer(r'ORIG\((0x[0-9A-Fa-f]+)\)[^{;]*', t)]
+    path, line = '', 0
+    for ln in t.splitlines():
+        m = re.match(r'#line (\d+) "(.*)"', ln)
+        if m: path, line = os.path.basename(m.group(2)).lower(), int(m.group(1)) - 1; continue
+        line += 1
+        m = re.match(r'ORIG\((0x[0-9A-Fa-f]+)\)', ln)
+        if m: out.append(f'{m.group(1)} {path}' + (f':{line}' if path.startswith('lib_scn') else ''))
+    return out
+
+
 def src_sha(p):
-    """a generated scene source's hash with FN(0xADDR) read as 0xADDR (sf3.h; 9 Nov 2026): in a slotted build the
-    two are the same address, and a change in the code they compile to shows in the hybrid's own hash"""
+    """the hash of src_facts() of a generated scene source (the test key's part for it)"""
     if not p or not os.path.exists(p): return '-'
-    t = re.sub(r'\bFN\((0x[0-9A-Fa-f]{8})\)', r'\1', open(p, encoding='utf-8').read())
-    return hashlib.sha1(t.encode('utf-8')).hexdigest()
+    return hashlib.sha1('\n'.join(src_facts(open(p, encoding='utf-8').read())).encode('utf-8')).hexdigest()
 
 
 def stamp(p):
