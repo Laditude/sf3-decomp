@@ -56,7 +56,13 @@ pieces of decomp; from now on the decomp is the base, and the patches become C s
 - **Verification.** Each decompiled function runs against the original in sh2emu from the same save
   states with the same inputs, and the results and RAM writes are compared. The tracing core (Beetle
   Saturn v1.32.1 with a call log) shows which functions real play reaches. The Reference build (all
-  Definitive changes off) must play like the original disc.
+  Definitive changes off) must play like the original disc, **equivalently rather than frame for frame**
+  (the user's decision, 10 Nov 2026). It must have the same game logic, the same sequence of events, and the same
+  results for the same random draws. Its timing may differ by a few frames, because compiled C is never
+  cycle-identical: a load can finish a frame earlier, so a random draw lands on another frame and the stats rolled
+  differ, all within the game's own ranges. Speed differences are chased only when they point to another
+  problem. Stalls, values the original never produces, and delays that remain under realistic input (the
+  lockstep tools hold the confirm button while a text window is open) are bugs, and they come first.
 - **Data out of code.** Tables become source files in the repo (JSON/CSV) compiled by the build;
   sizes and id ranges are named constants, so expanding a table or remapping ids is a data and header
   change. The full list is §3a.
