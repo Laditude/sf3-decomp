@@ -22,6 +22,19 @@ KEEP(0x0600433C)
 /* the table of SMPC command records (4 bytes each) after sgl_cmd_entry, the table of routines after sgl_smpc_cmd */
 KEEP(0x06004608)
 KEEP(0x06004C70)
+/* words a scene patches by address (10 Nov 2026): the DMA test (sc_dma_level2, lib_town2.c; S3 X1DREAM 0x060609F4,
+ * X1ENDING, X1SAMPLE, S2's and PD's copies; run at the scene's start only with flag 0x151, a debug flag) copies the
+ * halfword at 0x06004062 over 0x06004074 and makes any of the words 0x06004328-0x06004334 holding 0x25FE0020 (SCU DMA
+ * level 1) 0x25FE0040 (level 2). Written for an older SGL (S1's 1ST: the DMA 1 end handler's mov #1,r0 over the DMA 2
+ * one's mov #2,r0, and the V-blank-out handler's level 1 literal); in S3 it copies sgl_isr_dma1_end's rts over
+ * sgl_isr_dma2_end's mov #2,r0 (a handler never entered after it: SGL starts no level 2 DMA there, +189 stays 4) and
+ * the four words are code (the literal is at 0x0600437C). With the C at 0x06004074 the copy (a nop from 0x06004042's
+ * emptied slot) took sgl_isr_dma2_end's rts: so both words stay the original's, sgl_isr_dma2_end's C moves (a bra in
+ * its 8 bytes) and the copy lands in its kept original tail. The S1 port's copy (lib_scnpipe_s1.c) reads 0x0600404A:
+ * its target is the same kept word. The four words are kept already from 0x060042CC on: marked for the test too. */
+KEEP(0x06004062)
+KEEP(0x06004074)
+KEEP(0x06004328)
 
 /* the work area at its fixed address, for the handlers that set GBR themselves (SGL_G* follow the caller's GBR) */
 #define SGA8(d)  (*(volatile u8 *)(SGL_GBR + (d)))
