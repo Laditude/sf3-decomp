@@ -1,0 +1,1236 @@
+{
+ "0": {
+  "file": "X1SAMPLE.BIN",
+  "room": 19492,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "1": {
+  "file": "X1SHOP_T.BIN",
+  "room": 8320,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "2": {
+  "file": "X1OPMOV.BIN",
+  "room": 30292,
+  "canary": "not loaded"
+ },
+ "3": {
+  "file": "X1OPMOV.BIN",
+  "room": 30292,
+  "canary": "not loaded"
+ },
+ "4": {
+  "file": "X1DREAM.BIN",
+  "room": 18836,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "5": {
+  "file": "X1DREAM.BIN",
+  "room": 18836,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "6": {
+  "file": "X1ENDING.BIN",
+  "room": 18580,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "7": {
+  "file": "X1BTL201.BIN",
+  "room": 18080,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "8": {
+  "file": "X1BTL202.BIN",
+  "room": 6912,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "9": {
+  "file": "X1BTL203.BIN",
+  "room": 4976,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "10": {
+  "file": "X1BTL204.BIN",
+  "room": 11216,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "11": {
+  "file": "X1BTL205.BIN",
+  "room": 16640,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "12": {
+  "file": "X1BTL206.BIN",
+  "room": 9376,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "13": {
+  "file": "X1BTL207.BIN",
+  "room": 7696,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "14": {
+  "file": "X1BTL208.BIN",
+  "room": 5792,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "15": {
+  "file": "X1BTL209.BIN",
+  "room": 5840,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "16": {
+  "file": "X1BTL210.BIN",
+  "room": 14592,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "17": {
+  "file": "X1BTL211.BIN",
+  "room": 10240,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "18": {
+  "file": "X1BTL212.BIN",
+  "room": 9632,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "19": {
+  "file": "X1BTL213.BIN",
+  "room": 15456,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "20": {
+  "file": "X1BTL214.BIN",
+  "room": 7468,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "21": {
+  "file": "X1BTL215.BIN",
+  "room": 3472,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "22": {
+  "file": "X1BTL216.BIN",
+  "room": 11312,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "23": {
+  "file": "X1BTL217.BIN",
+  "room": 2304,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "24": {
+  "file": "X1BTL218.BIN",
+  "room": 1104,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "25": {
+  "file": "X1BTL219.BIN",
+  "room": 2212,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "26": {
+  "file": "X1BTL220.BIN",
+  "room": 10800,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "27": {
+  "file": "X1BTL221.BIN",
+  "room": 15536,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "28": {
+  "file": "X1BTL222.BIN",
+  "room": 2568,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "29": {
+  "file": "X1BTL223.BIN",
+  "room": 15280,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "30": {
+  "file": "X1BTL224.BIN",
+  "room": 10564,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "31": {
+  "file": "X1BTL225.BIN",
+  "room": 14160,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "32": {
+  "file": "X1BTL226.BIN",
+  "room": 1184,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "33": {
+  "file": "X1BTL227.BIN",
+  "room": 11440,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "34": {
+  "file": "X1BTL228.BIN",
+  "room": 3824,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "35": {
+  "file": "X1BTL229.BIN",
+  "room": 9760,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "36": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "37": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "38": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "39": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "40": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "41": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "42": {
+  "file": "X1BTL230.BIN",
+  "room": 12416,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "43": {
+  "file": "X1BTL237.BIN",
+  "room": 3808,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "44": {
+  "file": "X1BTL237.BIN",
+  "room": 3808,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "45": {
+  "file": "X1BTL237.BIN",
+  "room": 3808,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "46": {
+  "file": "X1OP201.BIN",
+  "room": 24064,
+  "canary": "left the scene after 98 frames",
+  "frames": 98
+ },
+ "47": {
+  "file": "X1SNIOKI.BIN",
+  "room": 11600,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "48": {
+  "file": "X1SAR_W.BIN",
+  "room": 1968,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "49": {
+  "file": "X1SAR_W.BIN",
+  "room": 1968,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "50": {
+  "file": "X1SARA21.BIN",
+  "room": 1488,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "51": {
+  "file": "X1S_WJI.BIN",
+  "room": 28676,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "52": {
+  "file": "X1SARA22.BIN",
+  "room": 7632,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "53": {
+  "file": "X1SARA23.BIN",
+  "room": 8256,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "54": {
+  "file": "X1SARCHR.BIN",
+  "room": 23088,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "55": {
+  "file": "X1MUBAR2.BIN",
+  "room": 23472,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "56": {
+  "file": "X1S2SRM1.BIN",
+  "room": 9152,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "57": {
+  "file": "X1S2SRM2.BIN",
+  "room": 16592,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "58": {
+  "file": "X1SERM21.BIN",
+  "room": 18848,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "59": {
+  "file": "X1SERM22.BIN",
+  "room": 19712,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "60": {
+  "file": "X1SERM23.BIN",
+  "room": 21312,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "61": {
+  "file": "X1S_HASI.BIN",
+  "room": 21552,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "62": {
+  "file": "X12BAL.BIN",
+  "room": 17280,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "63": {
+  "file": "X12BAL_1.BIN",
+  "room": 26320,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "64": {
+  "file": "X12BAL_2.BIN",
+  "room": 23952,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "65": {
+  "file": "X12BAL_3.BIN",
+  "room": 23472,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "66": {
+  "file": "X12BAL_4.BIN",
+  "room": 29120,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "67": {
+  "file": "X12BAL_5.BIN",
+  "room": 29536,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "68": {
+  "file": "X12BAL_6.BIN",
+  "room": 26144,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "69": {
+  "file": "X12BAL_7.BIN",
+  "room": 32676,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "70": {
+  "file": "X12BAL_8.BIN",
+  "room": 31364,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "71": {
+  "file": "X12BAL_9.BIN",
+  "room": 32372,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "72": {
+  "file": "X12BALCH.BIN",
+  "room": 22976,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "73": {
+  "file": "X12BALJI.BIN",
+  "room": 29028,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "74": {
+  "file": "X1BTL42.BIN",
+  "room": 26464,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "75": {
+  "file": "X1BTL43.BIN",
+  "room": 25984,
+  "canary": "left the scene after 218 frames",
+  "frames": 218
+ },
+ "76": {
+  "file": "X1ZOKU01.BIN",
+  "room": 23600,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "77": {
+  "file": "X1DUSTY.BIN",
+  "room": 10832,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "78": {
+  "file": "X1DUIN1.BIN",
+  "room": 15600,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "79": {
+  "file": "X1DUIN2.BIN",
+  "room": 19008,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "80": {
+  "file": "X1DUSCH.BIN",
+  "room": 23008,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "81": {
+  "file": "X1DUSJI.BIN",
+  "room": 28900,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "82": {
+  "file": "X1B4_DAS.BIN",
+  "room": 25856,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "83": {
+  "file": "X1FED45.BIN",
+  "room": 8320,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "84": {
+  "file": "X1BTL45.BIN",
+  "room": 23648,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "85": {
+  "file": "X1FUNE_T.BIN",
+  "room": 20880,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "86": {
+  "file": "X1FTIN_A.BIN",
+  "room": 13920,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "87": {
+  "file": "X1HASBTL.BIN",
+  "room": 8544,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "88": {
+  "file": "X1BTL47.BIN",
+  "room": 10256,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "89": {
+  "file": "X1TAID00.BIN",
+  "room": 5840,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "90": {
+  "file": "X1BTL49.BIN",
+  "room": 21248,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "91": {
+  "file": "X1LINE.BIN",
+  "room": 18240,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "92": {
+  "file": "X1LINE_H.BIN",
+  "room": 27076,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "93": {
+  "file": "X1LINE_C.BIN",
+  "room": 22608,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "94": {
+  "file": "X1L_RM01.BIN",
+  "room": 18592,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "95": {
+  "file": "X1L_HON.BIN",
+  "room": 21344,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "96": {
+  "file": "X1OP202.BIN",
+  "room": 6544,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "97": {
+  "file": "X1ANA.BIN",
+  "room": 7040,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "98": {
+  "file": "X1ANACH.BIN",
+  "room": 23088,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "99": {
+  "file": "X1ANAJI.BIN",
+  "room": 28964,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "100": {
+  "file": "X1TURIHA.BIN",
+  "room": 23504,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "101": {
+  "file": "X1FED50.BIN",
+  "room": 16112,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "102": {
+  "file": "X1EV210.BIN",
+  "room": 6336,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "103": {
+  "file": "X1TURI21.BIN",
+  "room": 10096,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "104": {
+  "file": "X1STAMP.BIN",
+  "room": 11856,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "105": {
+  "file": "X1STAMPN.BIN",
+  "room": 9760,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "106": {
+  "file": "X1STAMP2.BIN",
+  "room": 15200,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "107": {
+  "file": "X1STAMP3.BIN",
+  "room": 18368,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "108": {
+  "file": "X1STAIN.BIN",
+  "room": 9328,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "109": {
+  "file": "X1STAJI.BIN",
+  "room": 27236,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "110": {
+  "file": "X1STACH.BIN",
+  "room": 18720,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "111": {
+  "file": "X1BTL51A.BIN",
+  "room": 16752,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "112": {
+  "file": "X1BTL51B.BIN",
+  "room": 19024,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "113": {
+  "file": "X1BTL52.BIN",
+  "room": 4944,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "114": {
+  "file": "X1BTL53.BIN",
+  "room": 19504,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "115": {
+  "file": "X1B_LAND.BIN",
+  "room": 7824,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "116": {
+  "file": "X1B_RM01.BIN",
+  "room": 18880,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "117": {
+  "file": "X1B_YAKA.BIN",
+  "room": 18160,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "118": {
+  "file": "X1B_ROYA.BIN",
+  "room": 287,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "119": {
+  "file": "X1BLANCH.BIN",
+  "room": 23008,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "120": {
+  "file": "X1BLANJI.BIN",
+  "room": 28852,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "121": {
+  "file": "X1B_SANB.BIN",
+  "room": 11440,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "122": {
+  "file": "X1BTL54.BIN",
+  "room": 22832,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "123": {
+  "file": "X1MITI00.BIN",
+  "room": 17792,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "124": {
+  "file": "X1BTL56.BIN",
+  "room": 14336,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "125": {
+  "file": "X1ELBTL.BIN",
+  "room": 8304,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "126": {
+  "file": "X1ZOKU04.BIN",
+  "room": 26864,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "127": {
+  "file": "X1ELINA.BIN",
+  "room": 20976,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "128": {
+  "file": "X1ELINB.BIN",
+  "room": 3872,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "129": {
+  "file": "X1ELT.BIN",
+  "room": 15280,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "130": {
+  "file": "X1ELTIN.BIN",
+  "room": 16192,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "131": {
+  "file": "X1ELTIN2.BIN",
+  "room": 18096,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "132": {
+  "file": "X1ELBECH.BIN",
+  "room": 18720,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "133": {
+  "file": "X1ELBEJI.BIN",
+  "room": 25924,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "134": {
+  "file": "X1FNKA00.BIN",
+  "room": 6752,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "135": {
+  "file": "X1FNJIN.BIN",
+  "room": 18016,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "136": {
+  "file": "X1HNSN00.BIN",
+  "room": 6096,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "137": {
+  "file": "X1HNSN02.BIN",
+  "room": 17776,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "138": {
+  "file": "X1S_DECK.BIN",
+  "room": 11584,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "139": {
+  "file": "X1HNSN01.BIN",
+  "room": 11800,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "140": {
+  "file": "X1SAR_W5.BIN",
+  "room": 7024,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "141": {
+  "file": "X1S_WJI5.BIN",
+  "room": 25140,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "142": {
+  "file": "X1SAR_C5.BIN",
+  "room": 9124,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "143": {
+  "file": "X1SAR_E5.BIN",
+  "room": 3520,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "144": {
+  "file": "X1SARCH5.BIN",
+  "room": 21920,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "145": {
+  "file": "X1SARBR5.BIN",
+  "room": 21072,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "146": {
+  "file": "X1S_EJI.BIN",
+  "room": 29988,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "147": {
+  "file": "X1SWRM51.BIN",
+  "room": 18496,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "148": {
+  "file": "X1SWRM52.BIN",
+  "room": 14912,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "149": {
+  "file": "X1S_RM51.BIN",
+  "room": 1644,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "150": {
+  "file": "X1S_RM52.BIN",
+  "room": 19120,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "151": {
+  "file": "X1S_RM53.BIN",
+  "room": 20512,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "152": {
+  "file": "X1SO_1FA.BIN",
+  "room": 2049,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "153": {
+  "file": "X1SO_2FA.BIN",
+  "room": 19408,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "154": {
+  "file": "X1SO_B1A.BIN",
+  "room": 2049,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "155": {
+  "file": "X1SOGEST.BIN",
+  "room": 22800,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "156": {
+  "file": "X1SHASI5.BIN",
+  "room": 23216,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "157": {
+  "file": "X1S_ROYA.BIN",
+  "room": 18608,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "158": {
+  "file": "X1S_SOTO.BIN",
+  "room": 16768,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "159": {
+  "file": "X1GURABI.BIN",
+  "room": 5360,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "160": {
+  "file": "X1BTL63.BIN",
+  "room": 14112,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "161": {
+  "file": "X1FED63.BIN",
+  "room": 22968,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "162": {
+  "file": "X1UMI.BIN",
+  "room": 16412,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "163": {
+  "file": "X1AIRO.BIN",
+  "room": 9552,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "164": {
+  "file": "X1AIROIN.BIN",
+  "room": 15056,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "165": {
+  "file": "X1AIROCH.BIN",
+  "room": 21696,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "166": {
+  "file": "X1AIROJI.BIN",
+  "room": 27572,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "167": {
+  "file": "X1SWND.BIN",
+  "room": 11440,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "168": {
+  "file": "X1SWA_CT.BIN",
+  "room": 15872,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "169": {
+  "file": "X1SWA_RM.BIN",
+  "room": 18400,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "170": {
+  "file": "X1SWA_CH.BIN",
+  "room": 22048,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "171": {
+  "file": "X1SWA_JI.BIN",
+  "room": 27540,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "172": {
+  "file": "X1SUWAN.BIN",
+  "room": 12240,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "173": {
+  "file": "X1BTL65.BIN",
+  "room": 15408,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "174": {
+  "file": "X1MGMA02.BIN",
+  "room": 11088,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "175": {
+  "file": "X1BTL65.BIN",
+  "room": 15408,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "176": {
+  "file": "X1ST2.BIN",
+  "room": 19904,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "177": {
+  "file": "X1ST2IN.BIN",
+  "room": 15840,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "178": {
+  "file": "X1ST2IN2.BIN",
+  "room": 13216,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "179": {
+  "file": "X1ST2OLD.BIN",
+  "room": 19280,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "180": {
+  "file": "X1STIN.BIN",
+  "room": 2748,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "181": {
+  "file": "X1STCH.BIN",
+  "room": 22032,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "182": {
+  "file": "X1STJI.BIN",
+  "room": 17188,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "183": {
+  "file": "X1MGMA02.BIN",
+  "room": 11088,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "184": {
+  "file": "X1FED68.BIN",
+  "room": 287,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "185": {
+  "file": "X1AT_BTL.BIN",
+  "room": 15888,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "186": {
+  "file": "X1TANK00.BIN",
+  "room": 19744,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "187": {
+  "file": "X1SENNAI.BIN",
+  "room": 20864,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "188": {
+  "file": "X1CHIKA.BIN",
+  "room": 20088,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "189": {
+  "file": "X1ATBTL2.BIN",
+  "room": 16640,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "190": {
+  "file": "X1AS_BRK.BIN",
+  "room": 23648,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "191": {
+  "file": "X1ENDIN1.BIN",
+  "room": 26612,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "192": {
+  "file": "X1ENDIN2.BIN",
+  "room": 28852,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "193": {
+  "file": "X1ENDIN3.BIN",
+  "room": 26964,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "194": {
+  "file": "X1HNEND.BIN",
+  "room": 19712,
+  "canary": "kept",
+  "frames": 1208
+ },
+ "195": {
+  "file": "X1TMAP01.BIN",
+  "room": 26992,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "196": {
+  "file": "X1TEST01.BIN",
+  "room": 14944,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "197": {
+  "file": "X1TM_OC.BIN",
+  "room": 13472,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "198": {
+  "file": "X1AMIDA.BIN",
+  "room": 23648,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "199": {
+  "file": "X1T_KABE.BIN",
+  "room": 22480,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "200": {
+  "file": "X1T_MIZU.BIN",
+  "room": 19328,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "201": {
+  "file": "X1LVD_A.BIN",
+  "room": 23648,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "202": {
+  "file": "X1LVD_B.BIN",
+  "room": 23584,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "203": {
+  "file": "X1SAMPLE.BIN",
+  "room": 19492,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "204": {
+  "file": "X1HOR.BIN",
+  "room": 27024,
+  "canary": "kept",
+  "frames": 1200
+ },
+ "205": {
+  "file": "X1SAMPLE.BIN",
+  "room": 19492,
+  "canary": "kept",
+  "frames": 1200
+ }
+}
