@@ -141,7 +141,7 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
             put(scene, BASE)
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
-        h.buttons = {PAD['B']} if f % 20 in range(10, 10 + lockstep.PRESS) else set()
+        h.buttons = lockstep.auto_buttons(h, f)
         if f % 30 == 0:
             for cid in range(60):
                 r = 0x06033BE0 + 0xB0 * cid
@@ -173,6 +173,7 @@ def one(file, a):
     from libretro_host import Host
     from sf3trace import blob_of
     from funcdiff import overflow
+    lockstep.INPUT = a.input
     for r in a.watch.split(','):
         lo, hi = (int(x, 16) for x in r.split('-')); lockstep.LOGIC.append((lo, hi - lo + 1))
     rows = scene_states.scene_files()
@@ -267,6 +268,8 @@ def main():
     ap.add_argument('--leave', default='1ST', help='modules not installed (default 1ST: see load_mods)')
     ap.add_argument('--watch', default='060FA000-060FC43F,06023B04-06023B05')
     ap.add_argument('--worker', action='store_true')
+    ap.add_argument('--input', choices=['hold', 'taps'], default='hold', help="lockstep.INPUT (default: B held while "
+                    "a text window is open)")
     ap.add_argument('--shots', action='store_true', help='screenshots of both runs around the first logic difference')
     ap.add_argument('--only-state', help='only the states whose file name contains this')
     ap.add_argument('--shot-frames', help='with --shots: these frames (comma-separated) instead of around the difference')

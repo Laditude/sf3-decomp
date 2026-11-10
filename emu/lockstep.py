@@ -226,7 +226,7 @@ def play(h, blob, module, orig, base, frames, auto, keep=None, freeze=False, mon
     if mode: h.lib.retro_sf3trace_set(mode)
     logic, full, traj, prev = [], [], None, None
     for f in range(frames):
-        h.buttons = {PAD['B']} if auto and f % 20 in range(10, 10 + PRESS) else set()
+        h.buttons = auto_buttons(h, f) if auto else set()
         if monkey is not None:
             d, raw = (h.r32(GAME_FRAME) - raw) & 0xFFFFFFFF, h.r32(GAME_FRAME)
             g += d if d <= 8 else 1              # game frames so far (a reset of the counter counts as one)
@@ -419,6 +419,21 @@ def reach(l, n):
 
 PRESS = 3          # the auto input holds B this many frames in every 20 (from frame 10)
 PRESS_LONG = 6     # input_phase()'s second look
+# 'hold' (10 Nov 2026, the user's suggestion): B held for as long as one of X003's text windows is open (typing or
+# waiting for a button: X003 types every frame while a button is held and turns a waiting window 20 frames after it
+# began to wait, 0x060379D8), else the taps of 'taps'. A tapped window turns at the first press after it waits, so a
+# run a few frames faster or slower met each window at another point of the 20-frame rhythm and the differences
+# added up over a cutscene's windows to hundreds of frames that were the test's, not the game's (X007 9 Nov, X1BARRIE
+# and X1DESUTO 10 Nov). Held, a window's timing depends on the game alone. 'taps': the old input everywhere
+INPUT = 'hold'
+
+
+def auto_buttons(h, f):
+    """the auto input for frame f (see INPUT)"""
+    if INPUT == 'hold':
+        import npc_visit
+        if npc_visit.text_state(h): return {PAD['B']}
+    return {PAD['B']} if f % 20 in range(10, 10 + PRESS) else set()
 
 
 def input_phase(play_orig, play_hyb, frames):
@@ -544,6 +559,7 @@ def main():
     ap.add_argument('base', type=lambda v: int(v, 16)); ap.add_argument('states', nargs='+')
     ap.add_argument('--frames', type=int, default=4000); ap.add_argument('--cart', default='Extended RAM (4MB)')
     ap.add_argument('--auto', action='store_true'); ap.add_argument('--show', action='store_true')
+    ap.add_argument('--input', choices=['hold', 'taps'], default='hold', help='INPUT: the auto input (B held while a text window is open, or taps only)')
     ap.add_argument('--monkey', type=int, help='the same random input in both runs from this seed')
     ap.add_argument('--visit', action='store_true', help="field rooms: every talk target talked to in turn "
                     "(emu/npc_visit.py); else --auto's confirm taps")
@@ -562,6 +578,8 @@ def main():
                     'code in [LO, HI) compared as --calls are, where the logic is the same (the scene\'s own matrix '
                     'calls: 0605E000-06068000:06009A64=1,06009ADC=1,06009B54=1,060055BC=3,060156F0=3)')
     a = ap.parse_args()
+    global INPUT
+    INPUT = a.input
     scene = None
     if a.scene_calls:
         rng, ents = a.scene_calls.split(':', 1)
