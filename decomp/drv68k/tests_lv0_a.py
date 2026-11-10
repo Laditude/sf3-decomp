@@ -52,7 +52,9 @@ TESTS = {
     'flags_from_word': dict(addr=0x4668, func='flags_from_word',
                             inputs=[('d0', lambda r: r.choice([0, r.randrange(1, 65536) << 16, R32(r), r.randrange(65536)]))],
                             results='z', scramble=[]),
-    'chip_fade_wait': dict(addr=0x4E28, func='chip_fade_wait', inputs=[], results=None, scramble=[], cases=3),
+    # from a state where the slots it waits for come free (in the default one it waits ~65,000 rounds)
+    'chip_fade_wait': dict(addr=0x4E28, func='chip_fade_wait', inputs=[], results=None, scramble=[], cases=3,
+                           state=r'P:/Projects/Modding - SF3 Project/Work/runs/scenes/boot_x009_f1830.state'),
     'player_status0_set': dict(addr=0x4FC0, func='player_status0_set', inputs=[('a6', 'buf')], results='z',
                                scramble=[(0x780, 0x980)]),
     'pending_event_add': dict(addr=0x5014, func='pending_event_add',

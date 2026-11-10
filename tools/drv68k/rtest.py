@@ -4,7 +4,7 @@
                                     [--state STATE]
 
 The C (decomp/drv68k/*.c, or --src only those files) is built with m68k-elf GCC (tools/drv68k/build_toolchain.sh;
--m68000 -O2) and linked at 0x7C000, in sound RAM the tests don't otherwise touch. Each case starts from a game
+-m68000 -O2) and linked at 0x80000, past the 512 KB of sound RAM (the interpreter gets 1 MB). Each case starts from a game
 state's sound RAM (default: battle 301 after 3,000 frames, music playing), with A5 = the chip and A6 = the work area
 as the driver keeps them. The original routine is called with its inputs in its own registers, the C function with
 the same inputs as ordinary C arguments (in the order listed). Compared afterwards: all of sound RAM (but the stack
@@ -26,6 +26,9 @@ A spec is a dict:
               runs), so a read-modify-write's mask and a "chip answered" path are compared too (default: zeros)
     code_at   (optional) where the C is linked for this test (default 0x7C000): elsewhere for a routine that writes
               over that memory (0x243A's RAM test runs through 0x10000-0x7FFFF: 0xE000)
+    state     (optional) the game state whose sound RAM this test starts from (a routine that only makes sense in
+              one: 0x4E28 waits on slots that the default state keeps busy)
+    steps     (optional) the instruction limit per call (default 2,000,000)
     sp        (optional) the stack pointer for the calls (default 0x9F00): elsewhere for a routine that clears the
               stack's own page (0x3B4A clears 0x7000-0x9FC3; 0x7EF00 is free sound RAM below the test buffers)
 A test passes when every case is the same; check that it can fail too (plant a wrong offset in the C: a test whose
@@ -36,13 +39,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 sys.path.insert(0, HERE)
-from m68kemu import M68K, Z
+from m68kemu import M68K, Z, Stop, Illegal, AddressError
 import tickbench
 from paths_drv import TOOLBIN, MINGW_BIN
 
 SRC = os.path.join(ROOT, 'decomp', 'drv68k')
 OUT = os.path.join(os.path.dirname(ROOT), '..', 'Work', 'sound_driver', 'c_build')
-CODE_AT = 0x7C000
+CODE_AT = 0x80000          # past the 512 KB of sound RAM: the interpreter is given 1 MB (the sound CPU's window)
 BUF = 0x7F000
 OUTBUF = 0x7F800
 STACK_PAGE = (0x9E00, 0xA000)                # the stack (SP 0x9F00 for the calls; the driver's own starts at 0xA000)
@@ -88,12 +91,14 @@ def build(srcs=None, code_at=CODE_AT):
         p = ln.split()
         if len(p) == 3 and p[1] in 'Tt': syms[p[2]] = int(p[0], 16)
     code = open(binf, 'rb').read()
-    if code_at == CODE_AT and CODE_AT + len(code) > BUF: sys.exit(f'the C ({len(code)} bytes) runs into the test buffers at 0x{BUF:X}')
+    if code_at == CODE_AT and CODE_AT + len(code) > 0x100000: sys.exit(f'the C ({len(code)} bytes) is past 1 MB')
     return code, syms
 
 
-def run_case(ram, code, addr, regs, args, c_func=None, syms=None, chip=None, sp=0x9F00, code_at=CODE_AT):
-    cpu = M68K(ram)
+def run_case(ram, code, addr, regs, args, c_func=None, syms=None, chip=None, sp=0x9F00, code_at=CODE_AT,
+             steps=2_000_000):
+    cpu = M68K(ram, ram_size=0x100000)
+    cpu.max_steps = steps
     cpu.ram[code_at:code_at + len(code)] = code
     if chip: cpu.scsp[:] = chip
     cpu.a[5], cpu.a[6], cpu.a[7] = 0x100000, 0x7000, sp
@@ -121,7 +126,7 @@ def main():
     a = ap.parse_args()
     tests = load_tests(a.tests)
     builds = {CODE_AT: build(a.src)}
-    ram0, _ = tickbench.sound_state(a.state)
+    rams = {a.state: tickbench.sound_state(a.state)[0]}
     bad = 0
     for name in a.routines or sorted(tests):
         t = tests[name]
@@ -130,6 +135,9 @@ def main():
         code, syms = builds[at]
         res = t.get('results')
         rnd = random.Random(a.seed)
+        st = t.get('state', a.state)
+        if st not in rams: rams[st] = tickbench.sound_state(st)[0]
+        ram0 = rams[st]
         fails, n = 0, t.get('cases', a.cases)
         for k in range(n):
             ram = bytearray(ram0)
@@ -142,11 +150,24 @@ def main():
             if isinstance(res, list): args.append(OUTBUF)
             chip = bytes(rnd.randrange(256) for _ in range(0x1000)) if t.get('chip') else None
             sp = t.get('sp', 0x9F00)
-            o = run_case(bytes(ram), code, t['addr'], regs, args, chip=chip, sp=sp, code_at=at)
-            c = run_case(bytes(ram), code, t['addr'], regs, args, t['func'], syms, chip=chip, sp=sp, code_at=at)
+            kw = dict(chip=chip, sp=sp, code_at=at, steps=t.get('steps', 2_000_000))
+            try:
+                o = run_case(bytes(ram), code, t['addr'], regs, args, **kw)
+            except (Stop, Illegal, AddressError) as e:
+                print(f'  {name} case {k}: the ORIGINAL stopped: {e}'); fails += 1; continue
+            try:
+                c = run_case(bytes(ram), code, t['addr'], regs, args, t['func'], syms, **kw)
+            except (Stop, Illegal, AddressError) as e:
+                fails += 1
+                if fails <= 3: print(f'  {name} case {k}: the C stopped: {e}')
+                continue
             diffs = []
             stack = STACK_PAGE if sp == 0x9F00 else (sp - 0x100, sp + 0x100)
-            for lo, hi in sorted({(0, stack[0]), (stack[1], CODE_AT)} if stack[1] <= CODE_AT else {(0, stack[0])}):
+            skip = sorted([stack, (OUTBUF, OUTBUF + 0x40)])     # the calls' stack; the C's result slots
+            spans, at0 = [], 0
+            for s, e in skip: spans.append((at0, s)); at0 = max(at0, e)
+            spans.append((at0, 0x80000))
+            for lo, hi in spans:
                 if lo >= hi: continue
                 if o.ram[lo:hi] != c.ram[lo:hi]:
                     i = next(j for j in range(lo, hi) if o.ram[j] != c.ram[j])
