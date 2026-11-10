@@ -31,7 +31,10 @@ MODULES = {
     'X026': (0x06078000, None), 'X027': (0x06078000, 0x025A5000), 'X031': (0x0604C800, 0x0270F000),
     'X032': (0x06088000, 0x025A1000), 'X033': (0x06078000, 0x0270F400), 'X035': (0x06088000, 0x025A8000),
     'X044': (0x06078000, 0x025AD000), 'X045': (0x060A0000, 0x025AC000), 'X046': (0x06040000, 0x025AE000),
-    'X048': (0x06048D00, 0x025AB000)}
+    'X048': (0x06048D00, 0x025AB000),
+    # the libraries (10 Nov 2026): the opening and ending movie players (X049 shares X048's base, by turns) and the
+    # PCM voice library
+    'X009': (0x06037000, 0x025B4000), 'X049': (0x06048D00, 0x025B5000), 'X039': (0x060C0100, 0x025B6000)}
 
 
 # functions left the original's code in a module's build (hybrid.py's HYBRID_KEEP), with why. 1ST (9 Nov 2026): the
