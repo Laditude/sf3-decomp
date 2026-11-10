@@ -52,6 +52,8 @@ function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.c
 const ORIG = new URLSearchParams(location.search).get('orig');
 // the editor's bank that shows each disc's battles (their maps; the tables and battle ids are read from the disc)
 const ORIG_BANK = { S3: 0, PD: 3, S2: 2, S1: 1 };
+// new battles: the Premium Disc's only (S1, S2 and S3 have their own battles edited, nothing added)
+const ORIG_ADDS = ORIG === 'PD';
 const ro = () => !!S.template && !S.orig;            // a game scene, read only (an original disc's battle is not)
 async function loadOrig(pick) {
   document.body.classList.add('orig');
@@ -147,9 +149,9 @@ function fitWords(f) {
   if (m.free !== null && m.free !== undefined) {
     const used = m.room - m.free;
     out.push(`<div class="frow" title="The scene's memory (${kbx(m.window)}) above the battle file's own data (${kbx(m.data)}): what the battle adds (a longer warp table, its code: a script, stats, light, weather, the sprite list) and, in a shared row, the other battles' bytes"><b>${f.new ? `Row ${f.key.split('.')[0]} memory` : 'Memory for code'}</b> ${bar(used, m.room, 0.85)} ${kbx(m.free)} free of ${kbx(m.room)}`
-      + (f.new && f.shares ? ` <span class="dim">· ${f.row_battles.length} battle${f.row_battles.length > 1 ? 's' : ''} here; one more with every unit changed takes about ${kbx(m.battle)} (room for ${Math.max(0, Math.floor((m.free - 0x60) / m.battle))})</span>` : '') + '</div>');
+      + (f.new ? ` <span class="dim">· ${f.row_battles.length} battle${f.row_battles.length > 1 ? 's' : ''} here; one more with every unit changed takes about ${kbx(m.battle)} (room for ${Math.max(0, Math.floor((m.free - 0x60) / m.battle))})</span>` : '') + '</div>');
   }
-  out.push(`<div class="frow dim">Battle ids left ${f.ids_free} · free rows left ${f.rows_free}${f.new && f.shares ? ` · <a href="#" id="bShare" title="Another battle on this row's map and sprite sheet: its own units, id, way in, exits and script">another battle in this row...</a>` : ''}</div>`);
+  if (f.adds) out.push(`<div class="frow dim">Battle ids left ${f.ids_free} · free rows left ${f.rows_free}${f.new ? ` · <a href="#" id="bShare" title="Another battle on this row's map and sprite sheet: its own units, id, way in, exits and script">another battle in this row...</a>` : ''}</div>`);
   for (const p of f.problems || []) out.push(`<div class="frow err">${esc(p)}</div>`);
   return out.join('');
 }
@@ -205,7 +207,7 @@ function origWords() {
     + `${first.name ? `, "${esc(first.name)}"` : ''} (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
     + `${nb.after ? ` once flag ${nb.after.toString(16)} is set` : ''} until it is won; won, the force goes on where that exit goes; lost or left: scene ${nb.lost.scene} entry ${nb.lost.entry}.`
     + ` The base battle's story hooks${o.entry > 1 ? ' (the row\'s, set on its first battle)' : ''}: ${first.keep.length ? first.keep.join(', ') + ' kept, the rest off' : 'off'}`
-    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && !(S.orig.disc === 'S3' && nb.battle_id > 109) && !first.keep.includes(6) && !first.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
+    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && !first.keep.includes(6) && !first.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
 }
 
 // a new battle (original discs): a copy of a battle in a row the game never reaches, led into from a scene's exit until
@@ -218,7 +220,7 @@ async function newBattleDialog(edit, share) {
   const later = nb && S.orig.entry > 1;                     // a row's later battle: the row's hooks and name are its first's
   const shares = share ? info.share.filter((s) => s.row === S.orig.row) : info.share || [];
   const roomy = (s) => s.free !== null && s.free >= (s.battle || 0) + 0x60;
-  if (!nb && !info.ids.length) return modal(`<p>No battle id is left for a new battle like this one: each battle needs its own (its won flag is 380 + its id), and the ${ORIG} has ${ORIG === 'S3' ? '8 (5 more for copies of the bonus battles)' : ORIG === 'PD' ? '6' : '13'} no scenario's battle uses. Delete a new battle to free one.</p>`);
+  if (!nb && !info.ids.length) return modal(`<p>No battle id is left for a new battle: each battle needs its own (its won flag is 380 + its id), and the ${ORIG} has ${info.ids_all} no scenario's battle uses. Delete a new battle to free one.</p>`);
   if (!nb && !share && !info.free.length && !shares.some(roomy)) return modal(`<p>Every free row has a new battle already, and the rows that hold copies of this battle are full. Delete one, or make a battle like another of the disc's (its own map).</p>`);
   const place = (s) => `${s.row} ${esc(s.place || '')} (${esc((s.file || '').replace('.BIN', ''))})`;
   const from = nb ? nb.from : info.into || { scene: info.scenes[0].row, exit: 0 }, lost = nb && !nb.lost_auto ? nb.lost : null;
@@ -250,9 +252,8 @@ async function newBattleDialog(edit, share) {
     <label><input type="radio" name="nbLost" value="set" ${lost ? 'checked' : ''}> scene <input id="nbLostScene" type="number" value="${lost ? lost.scene : ''}" style="width:5em">
       entry <input id="nbLostEntry" type="number" value="${lost ? lost.entry : ''}" style="width:4em"></label>
     ${share || later ? '<div class="dim">The base battle\'s story hooks and the place name are the row\'s (set on its first battle).</div>' : `<div class="bhead">the base battle's story <span class="dim">(ticked: kept; the rest are off: no talk, cutscenes or story flags from them${info.share.length ? '; the row\'s other battles keep the same' : ''})</span></div>
-    ${info.fronts > 1 && !info.bonus ? `<span class="dim">This battle has ${info.fronts} fronts, and hooks 6 and 8 move the force between them: with both off the copy plays the force's own front only (the other fronts' monsters stay off the field). Keeping them brings their talk and recruits too.</span>` : ''}
-    ${hooks.map((k) => info.always[k] ? `<label class="nbhook" title="Always kept: it ${esc(info.always[k])}"><input type="checkbox" checked disabled> <b>${k}</b> ${esc(info.hooks[k])} <span class="dim">(always kept: it ${esc(info.always[k])})</span></label>`
-      : `<label class="nbhook"><input type="checkbox" data-hook="${k}" ${nb && nb.keep.includes(k) ? 'checked' : ''}> <b>${k}</b> ${esc(info.hooks[k])}</label>`).join('')
+    ${info.fronts > 1 ? `<span class="dim">This battle has ${info.fronts} fronts, and hooks 6 and 8 move the force between them: with both off the copy plays the force's own front only (the other fronts' monsters stay off the field). Keeping them brings their talk and recruits too.</span>` : ''}
+    ${hooks.map((k) => `<label class="nbhook"><input type="checkbox" data-hook="${k}" ${nb && nb.keep.includes(k) ? 'checked' : ''}> <b>${k}</b> ${esc(info.hooks[k])}</label>`).join('')
       || '<span class="dim">none: the base battle has no story hooks</span>'}`}
     </div>`, async () => {
     const after = $('nbAfter').value.trim().replace(/^0x/i, '');
@@ -2433,8 +2434,7 @@ function renderBattle() {
       The force: ${places.filter((p) => !p.who && !p.removed).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
       <div class="dim">${ro() ? 'A game battle (read only)' : S.orig ? origWords() : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div>
       ${S.orig ? `<div class="bnew">${S.orig.nb ? `<button id="bNewEdit" title="Where the story leads into it, where a loss sends the force${S.orig.entry > 1 ? '' : ', which of the base battle\'s story hooks it keeps'}">Way in and story...</button> <button id="bNewDel">${S.orig.entry > 1 ? 'Delete this battle' : 'Delete this new battle' + ((S.fit && S.fit.row_battles || []).length > 1 ? ' and its row\'s others' : '')}</button>`
-        : ORIG === 'S1' ? '<span class="dim">S1 keeps every scene\'s exits in one table in X002, so new battles need engine work there; its own battles are edited in place.</span>'
-        : '<button id="bNew" title="A copy of this battle in a row the game never reaches (or in a row that holds copies of it already), with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}
+        : ORIG_ADDS ? '<button id="bNew" title="A copy of this battle in a row the game never reaches (or in a row that holds copies of it already), with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>' : ''}
         ${!S.orig.nb && S.origCanEvents && !S.origEvents ? '<button id="bEvents" title="Lines, win and lose rules, reinforcements, AI changes: battle events of your own beside the game\'s story (which still runs first)">Add battle events</button>' : ''}
         ${!S.orig.nb ? '<button id="bStory" title="What the game\'s own code does in this battle (its hooks), outlined">The game\'s story</button>' : ''}</div>` : ''}</div>
     ${S.orig ? `<div class="bhead">what fits <span class="dim">(checked as you edit: the engine's counts, this battle's sprite sheet, the scene's memory)</span></div><div id="origFit" class="ofit">${fitWords(S.fit)}</div>` : ''}

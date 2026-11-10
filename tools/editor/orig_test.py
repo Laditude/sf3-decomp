@@ -1,30 +1,27 @@
-"""New battles on an original disc, every base at once (docs/BATTLE_EDITOR_ORIGINAL.md "Checked"): each battle of the
-disc copied into its free rows (S3 four at a time, the PD one), led in from a known exit, the image built, and each
-copy played in Beetle from the disc's Run in game state as Run in game plays it: its id, the units on the field, the
-monsters that count for victory and where they are (a counting monster off the field or off the active front can't be
-reached: the copy can't be won), a screenshot; then a forced win (the force played by the AI, every counting monster
-at 0 HP: the scene and the won flag after) and, for the bases given with --lost, a forced loss. The first image is
-also booted cold, to see the disc itself carry the new rows and the moved files.
+"""New battles on the Premium Disc, every base in turn (docs/BATTLE_EDITOR_ORIGINAL.md "Checked"): each battle of the
+disc copied into its free row, led in from a known exit, the image built, and each copy played in Beetle from the
+disc's Run in game state as Run in game plays it: its id, the units on the field, the monsters that count for victory
+and where they are (a counting monster off the field or off the active front can't be reached: the copy can't be won),
+a screenshot; then a forced win (the force played by the AI, every counting monster at 0 HP: the scene and the won
+flag after) and, for the bases given with --lost, a forced loss. The first image is also booted cold, to see the disc
+itself carry the new row and the moved files.
 
-    python -I tools/editor/orig_test.py OUT [--disc S3|PD] [--bases 4,5,...] [--lost 6,20]   -> OUT/report.json, *.png
+    python -I tools/editor/orig_test.py OUT [--bases 4,5,...] [--lost 6,20]   -> OUT/report.json, *.png
 
-S3: led in from Foothill Village's door (row 56 exit 4: won -> Foothill Indoors 57.1, lost -> back at 56.5). S2: from
-Saraband Docks' exit 2 (row 47: won -> the West District 48.14, lost -> back at the docks 47.2). PD: from
-Special Battle 1's victory (row 4 exit 1: won -> Special Battle 2, 5.1; lost -> where battle 1's defeat goes, battle
-prep 23.4). OUT gets its own project (OUT/proj) and images (OUT/img): the editor's project and image are not touched.
+Led in from Special Battle 1's victory (row 4 exit 1: won -> Special Battle 2, 5.1; lost -> where battle 1's defeat
+goes, battle prep 23.4). OUT gets its own project (OUT/proj) and images (OUT/img): the editor's project and image are
+not touched. (S1, S2 and S3 take no new battles: their own are edited.)
 """
 import os, sys, json, struct, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 
-CASE = {'S3': dict(frm={'scene': 56, 'exit': 4}, won=(57, 1), lost=(56, 5), way_in_file='X1FUTTO.BIN'),
-        'PD': dict(frm={'scene': 4, 'exit': 1}, won=(5, 1), lost=(23, 4), way_in_file='X1BTLP01.BIN'),
-        'S2': dict(frm={'scene': 47, 'exit': 2}, won=(48, 14), lost=(47, 2), way_in_file='X1SNIOKI.BIN')}
+CASE = {'PD': dict(frm={'scene': 4, 'exit': 1}, won=(5, 1), lost=(23, 4), way_in_file='X1BTLP01.BIN')}
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('out'); ap.add_argument('--disc', default='S3', choices=sorted(CASE))
+    ap.add_argument('out'); ap.add_argument('--disc', default='PD', choices=sorted(CASE))
     ap.add_argument('--bases', default=''); ap.add_argument('--lost', default='')
     a = ap.parse_args()
     out, disc, case = os.path.abspath(a.out), a.disc, CASE[a.disc]

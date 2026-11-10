@@ -6,7 +6,7 @@ ally, ai, still, until_flag, favours, revenge}}, "add" [{table, monster, x, y, l
 {table, force: true, x, y, facing}]. Monsters are the disc's own ("S3:0xA8"): their sprites, models and records are on
 it. A battle's tables keep their size (0x1022 bytes, 52 slots), so its scene file keeps its size and the build
 patches it into a copy of the player's image in place (tools/disc/quick_patch.py): Work/original/<DISC>/<DISC>
-edited.cue. S3 first; the PD, S1 (72-slot tables) and S2 next.
+edited.cue. S1, S2 and S3 have their own battles edited; the Premium Disc also takes new battles ("new").
 
 The same edits as build_battle makes for a mixed bank's battle, without the bank: the base battle's own monsters stay
 as they are, a swap names another monster of the disc by its own id.
@@ -47,34 +47,17 @@ STATES = {'S3': os.path.join(WORK, 'runs', 'scenes', 'sc56_end.state'),
 PLACE_BASE = {'S3': 0x20A, 'PD': 0x20B, 'S2': 0x1E5, 'S1': 0x593}
 PLACE_ROW = {'S3': 78, 'PD': 4, 'S2': 7, 'S1': 6}
 
-# New battles (docs/BATTLE_EDITOR_ORIGINAL.md "New battles"). The scene table can't grow without engine work, so a new
-# battle takes a row the game never reaches: developer rooms only a debug menu opens (no warp, scene change, menu or
-# new game leads to them; each row's file serves that row alone).
-FREE_ROWS = {'S3': (165, 166, 167, 168),    # X1KANSHO, X1SAMPLE, X1SHOP_T, X1RYUTA
-             'PD': (29,),                   # X1SHOP_T
-             # X1SHOP_T, X1TMAP01, X1TEST01, X1TM_OC, X1AMIDA, X1T_KABE, X1LVD_A, X1LVD_B, X1HOR (203 and 205 share
-             # X1SAMPLE with row 0; 200 X1T_MIZU is reached from row 188)
-             'S2': (1, 195, 196, 197, 198, 199, 201, 202, 204),
-             # none on S1: its exits are one table in X002 (0x0602DBB8, a literal points at it, data follows it), so a new
-             # battle's exits and a way in have nowhere to go without engine work; its own battles are edited in place
-             'S1': ()}
-# Battle ids. The engine sets flag 0x380 + id when a battle is won (X007 0x0605AF48); an S2 save brings S1's won flags
-# and S3's brings S2's (X002 0x0602B28C, 0x0602B3D4), so a new id must be one no scenario's battle has: S1 0x01-0x21
-# and 0x79-0x7B, S2 0x29-0x4F, S3 0x51-0x77. X012 treats ids above 109 as the bonus battles' (one active table, game
-# state +0x102: 0x06075F0C), so a story-like battle takes one of the first list and a copy of a bonus battle (S3 rows
-# 33-42; the PD's 0x79-0x7F battles, rows 4-10) one of the second. The PD's own are 0x23-0x25 and 0x79-0x7F, and it can
-# read an S3 record (X1F3BKUP), so its new ids avoid S3's too.
-IDS = {'S3': ((0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x50), (0x78, 0x7C, 0x7D, 0x7E, 0x7F)),
-       'PD': ((0x22, 0x26, 0x27, 0x28, 0x50, 0x78), ()),
-       'S2': ((0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x50, 0x78, 0x7C, 0x7D, 0x7E, 0x7F), ()),
-       'S1': ((), ())}
-# the ids above which X012 plays a battle as a bonus battle; the PD's X012 has no such rule (no compare with 109: its own
-# battles are 0x79-0x7F), so there any free id serves and a multi-front copy is cut to the force's front as on S3
-BONUS_ABOVE = {'S3': 109, 'PD': None, 'S2': None, 'S1': None}       # (S2's X012 has no compare with 109 either)
-
-
-def bonus(disc, battle_id):
-    return BONUS_ABOVE[disc] is not None and battle_id > BONUS_ABOVE[disc]
+# New battles (docs/BATTLE_EDITOR_ORIGINAL.md "New battles (the Premium Disc)") are made on the Premium Disc only: the
+# main story's discs (S1, S2, S3) have their own battles edited and nothing added (10 Nov 2026). The scene table can't
+# grow without engine work, so a new battle takes a row the game never reaches: the PD's developer room X1SHOP_T (row
+# 29, which only a debug menu opens; its file serves that row alone), and the row holds them side by side ("Several
+# battles in one row").
+FREE_ROWS = {'PD': (29,)}
+NEW_DISCS = tuple(FREE_ROWS)
+# Battle ids. The engine sets flag 0x380 + id when a battle is won (X007 0x0605AF48). The PD's own are 0x23-0x25 and
+# 0x79-0x7F and it can read an S3 record (X1F3BKUP), so a new id is one no scenario's battle has (S1 0x01-0x21 and
+# 0x79-0x7B, S2 0x29-0x4F, S3 0x51-0x77). The PD's X012 has no bonus-battle rule (no compare with 109), so any serves.
+IDS = {'PD': (0x22, 0x26, 0x27, 0x28, 0x50, 0x78)}
 
 
 # ---- battles by key: a game battle by its row ("4"); a new battle by its row, the row's first ("165"), or by its row
@@ -213,13 +196,7 @@ def sprite_report(src, disc, chr_fid, mode, base_x1, x1):
 # and retreat scenes (9, 10, 11). A new battle runs the base's with these off unless asked (its "keep" list); its
 # setup (0-3), deployment (26, 27), AI (19, 20, 33, 34) and rounds (31) hooks stay.
 STORY_HOOKS = (4, 5, 6, 7, 8, 9, 10, 11)
-FORCE_GROUP = {'S3': 3, 'PD': 1, 'S2': 2, 'S1': 1}     # the force's group on the disc (game state +0x102): its battles' own table
-# story hooks a copy always keeps: X1BTL324's and X1BTL327's setup (hook 27) puts force members on the enemy side
-# (their AI and side bytes, +0x96 +0x97: the possessed, the members kept in flag bytes 0xD08 on) and only their victory
-# hook (9) puts them back: off, those characters would stay so after the battle
-ALWAYS_KEEP = {'X1BTL324.BIN': {9: 'puts back the party members its setup turned into enemies'},
-               'X1BTL327.BIN': {9: 'puts back the party members its setup turned into enemies'}}
-def HOOKS_JSON(disc): return os.path.join(HERE, f'orig_hooks_{disc}.json')    # descriptions (tools/editor/orig_hooks.py)
+FORCE_GROUP = {'PD': 1}       # the force's group (game state +0x102): a battle's own table
 def SCENES_JSON(disc): return os.path.join(HERE, f'orig_scenes_{disc}.json')  # the ways in (tools/editor/orig_tails.py)
 SCENE_BASE, SCENE_END = 0x0605E000, 0x06068000    # the scene window (X011 / X021 load at 0x06068000)
 VAR_MARGIN = 0x200          # room left above the highest address a scene's data points at (its variables)
@@ -441,28 +418,25 @@ def insert_words(x1, inserts, where):
 
 # ---- new battles: project "new" {row: {base, battle_id, from: {scene, exit}, lost: {scene, entry}, keep: [hook]}} ----
 def hooks_of(src, base):
-    """{hook: description} of a battle's story hooks that do something: orig_hooks_<disc>.json's words, else (a disc
-    without them yet: the PD's scene C is Ghidra's drafts) each hook that isn't an empty one"""
+    """{hook: description} of a battle's story hooks that do something (each one that isn't an empty hook; the PD's
+    scene C is Ghidra's drafts, so they aren't described yet)"""
     name, x1 = src.x1(base)
-    try: known = json.load(open(HOOKS_JSON(src.disc), encoding='utf-8')).get(name, {})
-    except OSError: known = {}
     out = {}
-    for s in range(64):
+    for s in STORY_HOOKS:
         if x1[12 * s:12 * s + 4] != b'\xd0\x01\x40\x2b': continue
         t = struct.unpack_from('>I', x1, 12 * s + 8)[0] - SCENE_BASE
-        if str(s) in known: out[str(s)] = known[str(s)]
-        elif s in STORY_HOOKS and 0 <= t < len(x1) - 3 and x1[t:t + 4] != RET0: out[str(s)] = '(not described yet)'
+        if 0 <= t < len(x1) - 3 and x1[t:t + 4] != RET0: out[str(s)] = '(not described yet)'
     return out
 
 
 def free_rows(disc, pj=None):
     used = (pj or load(disc)).get('new', {})
-    return [r for r in FREE_ROWS[check_disc(disc)] if str(r) not in used]
+    return [r for r in FREE_ROWS.get(check_disc(disc), ()) if str(r) not in used]
 
 
-def free_ids(disc, bonus, pj=None):
+def free_ids(disc, pj=None):
     taken = {nb['battle_id'] for nb in (pj or load(disc)).get('new', {}).values()}
-    return [i for i in IDS[check_disc(disc)][1 if bonus else 0] if i not in taken]
+    return [i for i in IDS.get(check_disc(disc), ()) if i not in taken]
 
 
 def default_lost(src, scene, exit_):
@@ -504,7 +478,7 @@ def set_options(disc, src, pj, nb, ch, key):
     if 'from' in ch:
         scene, exit_ = int(ch['from']['scene']), int(ch['from']['exit'])
         if not any(w[0] == exit_ for w in src.words(scene)): raise ValueError(f'scene {scene} has no exit {exit_}')
-        if str(scene) in pj.get('new', {}) or scene in FREE_ROWS[disc]: raise ValueError('lead in from one of the game\'s own scenes')
+        if str(scene) in pj.get('new', {}) or scene in FREE_ROWS.get(disc, ()): raise ValueError('lead in from one of the game\'s own scenes')
         ok, why = way_in(disc, scene)
         if not ok: raise ValueError(f'scene {scene} can\'t lead into a new battle: {why}')
         nb['from'] = {'scene': scene, 'exit': exit_}
@@ -539,7 +513,9 @@ def create_new(disc, src, row, base, ch):
     """a new battle in a free row: a copy of battle row `base`, led into from scene ch['from']['scene']'s exit
     ch['from']['exit'] until it is won (set_options for the rest). ch["share"]: one more battle in `row`, a row that
     has a new battle already (on its base's map and sprite sheet, entered by the next entry number); ch["copy"]: a
-    battle's key whose unit edits it starts from. -> its key"""
+    battle's key whose unit edits it starts from. -> its key. The Premium Disc only: S1, S2 and S3 have their own
+    battles edited, nothing added"""
+    if check_disc(disc) not in NEW_DISCS: raise ValueError(f'new battles are made on the Premium Disc only; {disc}\'s own battles are edited')
     pj = load(disc)
     row, base = int(row), int(base)
     if ch.get('share'):
@@ -553,8 +529,8 @@ def create_new(disc, src, row, base, ch):
         if row not in free_rows(disc, pj): raise ValueError(f'row {row} is not a free row of {disc} ({", ".join(map(str, free_rows(disc, pj)))})')
         if str(base) in pj.get('new', {}) or not src.src.row(base)['chp']: raise ValueError(f'row {base} is not one of the disc\'s battles')
         entry, first = 1, None
-    ids = free_ids(disc, bonus(disc, src.src.row(base)['chp']), pj)
-    if not ids: raise ValueError(f'no battle id left for a new battle like row {base}')
+    ids = free_ids(disc, pj)
+    if not ids: raise ValueError(f'no battle id left for a new battle (the {disc} has {len(IDS[disc])})')
     key = battle_key(row, entry)
     nb = {'base': base, 'battle_id': ids[0], 'keep': list(first.get('keep', [])) if first else []}
     set_options(disc, src, pj, nb, ch, key)
@@ -598,7 +574,7 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None, top=SCENE_EN
                  if 0 <= t - SCENE_BASE < len(x1) - 3 and x1[t - SCENE_BASE:t - SCENE_BASE + 4] == RET0), None)
     off = []
     for s in STORY_HOOKS:
-        if s in nb.get('keep', []) or s in ALWAYS_KEEP.get(name, {}) or x1[12 * s:12 * s + 4] != b'\xd0\x01\x40\x2b': continue
+        if s in nb.get('keep', []) or x1[12 * s:12 * s + 4] != b'\xd0\x01\x40\x2b': continue
         t = struct.unpack_from('>I', x1, 12 * s + 8)[0] - SCENE_BASE
         if 0 <= t < len(x1) - 3 and x1[t:t + 4] == RET0: continue                  # nothing there already
         if ret0 is None: raise ValueError(f'{where}: the base file has no empty hook to point the story hooks at')
@@ -744,17 +720,14 @@ def new_row(src, row, nb):
     """a new battle's scene table row (the base's columns, the free row's file, its id) and, when it plays its first
     front only, the base's fronts (else []). A battle of several fronts moves the force between them in its turn and
     action hooks (6, 8: ruins entrances, gates), which carry its story too: with both off, the other fronts' monsters
-    would count for victory out of reach, so the copy keeps them off the field and its row is single-front (+12 = 0).
-    Copies of S3's bonus battles (ids above 109) keep theirs: X012 uses the active group's table only."""
+    would count for victory out of reach, so the copy keeps them off the field and its row is single-front (+12 = 0)"""
     r = dict(src.src.row(nb['base'])); r['x1'] = src.src.row(int(row))['x1']; r['chp'] = nb['battle_id']
-    if bonus(src.disc, nb['battle_id']) or {6, 8} & set(nb.get('keep', [])): return r, []
+    if {6, 8} & set(nb.get('keep', [])): return r, []
     fronts = [t for t, _ in disc_tables(src.disc, src.x1(nb['base'])[1]) if 1 <= t <= 4]
     if len(fronts) < 2: return r, []
-    # modes 1-3 switch fronts (X007 0x06056D68); 4 (X1BTL324, X1BTL327, the bonus battles) is another thing: the
-    # scene's own units (header slot 42) added to the sprite sheets X007 loads, kept
+    # modes 1-3 switch fronts (X007 0x06056D68); 4 is another thing (the sets header slot 42 lists, "What fits"), kept
     if r['unknown'] in (1, 2, 3): r['unknown'] = 0
-    # the front kept is the force's own: a single-front battle is fought on the group's front (game state +0x102),
-    # S3's force is group 3 (X1BTL328's tables 1-3 are the three scenarios' forces)
+    # the front kept is the force's own: a single-front battle is fought on the group's front (game state +0x102)
     main = FORCE_GROUP[src.disc] if FORCE_GROUP[src.disc] in fronts else fronts[0]
     return r, ([main] + [t for t in fronts if t != main]) if len(fronts) > 1 else []
 
@@ -1105,13 +1078,12 @@ def fit(disc, src, key, battle=None, script=None):
             ex = battle_extras(src, disc, base_x1, x1, bt, key, sprite_plan(src, disc, base_x1, x1, r['chr'], r['unknown'], key))
             mem['free'] = with_code(src, disc, r['x5'], x1, base_x1, pj['battles'].get(key, {}).get('script'), ex, {}, key)[2] - low - VAR_MARGIN
     except ValueError as e: problems.append(str(e))
-    bon = bonus(disc, (first or {}).get('battle_id') or src.src.row(base)['chp'])
     return {'key': key, 'base': base, 'file': name, 'map': src.by.get(cols['mpd'], {}).get('name'), 'new': bool(nb),
             'units': {'monsters': unit_count(disc, x1), 'max': MONSTER_UNITS, 'tables': tabs, 'force': force, 'force_max': 12},
             'sprites': sp, 'memory': mem, 'problems': problems,
             'row_battles': [{'key': k, 'entry': e, 'battle_id': n_['battle_id']} for e, k, n_ in row_battles(pj, row)] if nb else [],
-            'rows_free': len(free_rows(disc, pj)), 'ids_free': len(free_ids(disc, bon, pj)), 'events': disc in EVENT_DISCS,
-            'shares': disc in EVENT_DISCS and disc != 'S1'}
+            'adds': disc in NEW_DISCS, 'rows_free': len(free_rows(disc, pj)), 'ids_free': len(free_ids(disc, pj)),
+            'events': disc in EVENT_DISCS}
 
 
 def image_prefix(disc): return os.path.join(os.environ.get('SF3_ORIG_OUT') or os.path.join(WORK, 'original'), disc, f'{disc} edited')
@@ -1150,6 +1122,9 @@ def build_files(disc, src=None):
         log += elog
         files[name] = data
         out.append(f'row {row} {name}: ' + (', '.join(log) or 'no change'))
+    if new and disc not in NEW_DISCS:
+        raise ValueError(f'the {disc} project has new battles ({", ".join(sorted(new))}): new battles are made on the Premium '
+                         f'Disc only; delete them from original/{disc}/battles.json ("new")')
     if new:
         links = {}                                        # scene file -> [(scene, exit, detour word)]
         for row in sorted({split_key(k)[0] for k in new}):
