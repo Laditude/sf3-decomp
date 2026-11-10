@@ -150,7 +150,7 @@ def odd(a):
     return a % 4 and a not in ODD_OK
 
 
-def pool_keep(data, base, sl, c_starts):
+def pool_keep(data, base, sl, c_starts, must=None, room=12):
     """POOL (10 Nov 2026): SHC shares literal pools between neighbouring functions, so code that stays original (a
     function the C doesn't define, a KEPT one, hand-written code the C leaves) can load a literal from inside the slot
     of a neighbour the C replaces, and would read the C's bytes there (1ST: the vertical-blank handler 0x0600407E,
@@ -183,13 +183,15 @@ def pool_keep(data, base, sl, c_starts):
             for x in (ins.lit, ins.target if ins.mn in ('bra', 'bt', 'bf', 'bt/s', 'bf/s', 'bsr') else None):
                 if x is None: continue
                 r = inside(x)
-                if r and x - r[0] >= 4 and x < sl[r[0]]:
+                if r and x - r[0] < room:            # no room before it for the C's jump: the function stays
+                    if must is not None and r[0] != x: must.add(r[0])          # original (_build: KEPT)
+                elif r and x < sl[r[0]]:
                     sl[r[0]] = x
                     hits.append((pc, x, r[0]))
     return hits
 
 
-def c_keep(text, data, base, sl, c_starts):
+def c_keep(text, data, base, sl, c_starts, must=None, room=12):
     """CKEEP (10 Nov 2026): an address the C names as a number inside a replaced slot (past its start) is data the
     C reads there (a table after a hand-written routine, SGL's DMA end bits 0x0600F09C in 0x0600F02C's slot): --pack
     fills a moved function's emptied slot with other moved code (06004EA0's landed on that table and the power-on
@@ -202,7 +204,10 @@ def c_keep(text, data, base, sl, c_starts):
     for v in sorted({int(x, 16) for x in re.findall(r'\b0x0*([0-9A-Fa-f]{7,8})\b', body)}):
         if not base < v < base + len(data): continue
         for a in c_starts:
-            if a in sl and a + 4 <= v < sl[a]:
+            if a in sl and a < v < sl[a]:
+                if v - a < room:
+                    if must is not None: must.add(a)
+                    continue
                 sl[a] = v
                 hits.append((v, a))
     return hits
@@ -506,12 +511,21 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     entries = [int(x, 16) for x in re.findall(r'^\s*ENTRY\((0x[0-9A-Fa-f]+)\)', marks, re.M)]   # library starts)
     middle = [int(x, 16) for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', marks, re.M)]
     keep_r0 = {int(x, 16) for x in re.findall(r'^\s*KEEPR0\((0x[0-9A-Fa-f]+)\)', marks, re.M)}
-    sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
-    for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', marks, re.M)]:   # KEEP(): a slot ends
-        for a in sl:                                                                           # at the kept word
-            if a <= k < sl[a]: sl[a] = k
-    pools = pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - kept)   # POOL: see pool_keep()
-    ckeeps = c_keep(marks, data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - kept)  # CKEEP: c_keep()
+    room = 4 if pack else 12                     # a jump's bytes: --pack's bra, else stub()'s
+    while True:                                 # (10 Nov 2026) until no scan finds a function that must stay original
+      sl = slots(bytes(data), base, [int(n.split('.')[2], 16) for n, _ in orig] + entries, middle)
+      for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', marks, re.M)]:   # KEEP(): a slot ends
+          for a in sl:                                                                           # at the kept word
+              if a <= k < sl[a]: sl[a] = k
+      must = set()
+      pools = pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - kept, must, room)  # POOL
+      ckeeps = c_keep(marks, data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - kept, must, room)  # CKEEP
+      must &= {int(n.split('.')[2], 16) for n, _ in orig}
+      if not must - kept: break
+      print('kept original (a word the original uses lies under its jump): '
+            + ' '.join(f'{x:08X}' for x in sorted(must - kept)))
+      kept |= must
+      orig = compile_c()
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
     lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**LIBGCC, **(syms or {})}.items()] + ['SECTIONS {'], {}, lo_
     parts = pack_parts(base, len(data))
@@ -533,7 +547,7 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
                 sys.exit(f'{c_file}: --pack: {e}' + (f'\n  it would pack with {fix} (each C fitting its own slot)'
                                                       if need else ''))
         if now == kept: break
-        pools += pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - (kept | now))
+        pools += pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - (kept | now), None, room)
         kept |= now                             # KEPT: compiled again (noipa), the others' sizes then packed again
         orig = compile_c()
     # a kept function runs the original's code, so what its C changes on purpose would silently not happen: a build
@@ -542,7 +556,9 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     if carried:
         sys.exit(f'{c_file}: --pack-keep: {", ".join(f"{a:08X}" for a in carried)} would stay the original\'s code but '
                  f'carries build option code (OPT_): shorten its C to fit, or the option is lost')
-    kept_at, knxt = {}, lo_                     # KEPT: linked out of the way (never written), only for the relocations
+    # KEPT: linked out of the way (never written), only for the relocations: at an address nothing uses (10 Nov
+    # 2026: they started at the overflow area's base too, on top of the overflow code: 'overlaps section')
+    kept_at, knxt = {}, 0x0E000000
     for n, sz in orig:
         a = int(n.split('.')[2], 16)
         if a not in sl: sys.exit(f'{n}: no original function starts at {a:08X}')

@@ -464,30 +464,32 @@ ORIG(0x06004590) s32 sgl_ex_bit0_set(u32 on)
 {
     s32 r = sgl_lock_try();
     if (r) return r;
-    r = sgl_status_busy();
-    if (!r) {
+    sgl_status_busy();          /* called, its result not looked at: the original writes the bit and releases
+                                 * the lock with 0 even while a command is in progress */
+    {
         u8 v = SGL_SHADOW_EX;
         v |= 1;
         if ((u8)on) v ^= 1;
         SGL_SHADOW_EX = v;
         SMPC_EXLE = v;
     }
-    return sgl_lock_release(r);
+    return sgl_lock_release(0);
 }
 
 ORIG(0x060045C0) s32 sgl_ex_bit1_set(u32 on)
 {
     s32 r = sgl_lock_try();
     if (r) return r;
-    r = sgl_status_busy();
-    if (!r) {
+    sgl_status_busy();          /* called, its result not looked at: the original writes the bit and releases
+                                 * the lock with 0 even while a command is in progress */
+    {
         u8 v = SGL_SHADOW_EX;
         v |= 2;
         if ((u8)on) v ^= 2;
         SGL_SHADOW_EX = v;
         SMPC_EXLE = v;
     }
-    return sgl_lock_release(r);
+    return sgl_lock_release(0);
 }
 
 /* the address of command record idx (4 bytes each, the table at 0x06004608) */
