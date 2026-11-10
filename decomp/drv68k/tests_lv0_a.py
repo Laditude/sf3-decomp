@@ -13,8 +13,13 @@ R32 = lambda r: r.getrandbits(32)           # a register with garbage in its upp
 TESTS = {
     'midi_out_flush': dict(addr=0x116A, func='midi_out_flush', inputs=[], results=None,
                            scramble=[(0x8869, 0x886A), (0x886B, 0x886C), (0x9000, 0x9400)], chip=True),
+    # 0x1714 nops its own code at 0x29DC (with 0x4E1 bit 6 clear); the C turns drv_midi_log off instead. The RAM at
+    # 0x29DC isn't compared; the variable is: off after the call exactly when the original's 0x29DC holds the nops
+    # (it starts as 0x29DC was: the scramble makes it "not nopped", on, almost always)
     'driver_self_patch': dict(addr=0x1714, func='driver_self_patch', inputs=[], results=None,
-                              scramble=[(0x4E1, 0x4E2), (0x29DC, 0x29E0)]),
+                              scramble=[(0x4E1, 0x4E2), (0x29DC, 0x29E0)], skip=[(0x29DC, 0x29E0)],
+                              check=lambda o, c, syms: [] if (o.rl(0x29DC) == 0x4E714E71) == (c.rb(syms['drv_midi_log']) == 0)
+                              else [f"0x29DC {o.rl(0x29DC):08X} / drv_midi_log {c.rb(syms['drv_midi_log'])}"]),
     'mix_levels_load': dict(addr=0x1802, func='mix_levels_load', inputs=[('a0', lambda r: r.randrange(0x700, 0x800))],
                             results='a0', scramble=[MONO, MIX]),
     'mix_levels_load_fading': dict(addr=0x1802, func='mix_levels_load',

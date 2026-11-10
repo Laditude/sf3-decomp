@@ -22,10 +22,10 @@
 #define VOICE_PTR       (WORK + 0x182C) /* u32: the table of 0x18-byte voice (envelope) entries of the bank */
 #define VOICE_COUNT     (WORK + 0x1830) /* u8: its number of entries */
 #define VOICE_STATE     (WORK + 0x1E00) /* 0x10 bytes per voice entry: the state of its envelope */
-#define CODE_NOTE       0x37A0          /* u8 channel, u8 note, u16 velocity of the note being played (kept in the code range) */
-#define CODE_TONE_BASE  0x37A4          /* u32: the bank's address of the note being played */
-#define CODE_COUNTER    0x6250          /* u16: counted up for every note started (in the code range) */
-#define CODE_MIXER_REQ  0x3082          /* 3 bytes: the controllers 0x51-0x53 keep the mixer request's three values here */
+#define CODE_NOTE       DATA(drv_note_cells)        /* (0x37A0) u8 channel, u8 note, u16 velocity of the note being played (kept in the code range) */
+#define CODE_TONE_BASE  (DATA(drv_note_cells) + 4)  /* (0x37A4) u32: the bank's address of the note being played */
+#define CODE_COUNTER    DATA(drv_note_counter)      /* (0x6250) u16: counted up for every note started (in the code range) */
+#define CODE_MIXER_REQ  DATA(drv_mixer_cells)       /* (0x3082) 3 bytes: the controllers 0x51-0x53 keep the mixer request's three values here */
 #define HOST_FLAGS_417  0x0417          /* host bits: the MIDI messages the player doesn't act on */
 #define HOST_FLAGS_421  0x0421          /* host bits: trouble finding a note's tone / layers */
 #define HOST_FLAGS_422  0x0422          /* host bit 6: a controller that isn't handled */
@@ -725,8 +725,8 @@ static void midi_control_change(u32 chan, u32 num, u32 value)
  * MIDI_PUT): play one MIDI message of the queue at 0x8A00 (command 09 puts them there; 4 bytes each: +0 the status's
  * type (low 3 bits: 0 note off, 1 note on, 2 aftertouch, 3 controller, 4 program, 5 channel pressure, 6 pitch
  * bend, 7 system), +1 the player (bits 5-7) and channel (bits 0-3), +2 and +3 the data bytes). MIDI_GET moves on one.
- * The message is first copied to the MIDI log (0x2A3A) when the host's option byte 0x4E1 has bit 6 set (the original's
- * call at 0x29DC is nopped by the start-up otherwise, README "The driver patches itself"). The current player word
+ * The message is first copied to the MIDI log (0x2A3A) when the start-up left drv_midi_log on (0x1714: the host's
+ * option byte 0x4E1 had bit 6 set; the original's call at 0x29DC is nopped otherwise, README "The driver patches itself"). The current player word
  * (0x1800: 0x200 per player) and channel record offset (0x180A) and the channel number (0x1802) are set, then:
  *   0x8n note off (0x37A8)          0x9n note on (0x3086)              0xAn host bit 0x417.2 (nothing else)
  *   0xBn controller (0x2ABA)        0xCn program change (0x1994)       0xDn host bit 0x417.3
@@ -737,7 +737,7 @@ void midi_message_play(u32 d0)
 {
     u32 msg = MIDI_QUEUE + ((d0 & 0xFF) << 2), d1, d2, d3, player, chan;
     M8(MIDI_GET) = (u8)(M8(MIDI_GET) + 1);
-    if (M8(HOST_OPTIONS + 1) & 0x40) midi_msg_log((const u8 *)msg);
+    if (drv_midi_log) midi_msg_log((const u8 *)msg);
     d1 = M8(msg + 1);
     player = (d1 & 0xE0) << 4;
     M16(CUR_PLAYER) = (u16)player;

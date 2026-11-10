@@ -355,13 +355,12 @@ void effect_bank_prepare(u32 bank)
  * chip's start-up setup. Chip register 0x400 = 2; four reads of the MIDI-in byte 0x405 (empty its buffer); clears
  * the chip's 0x800-0xBFF, 0x780-0x7FF, 0x700-0x77F, 0xC00-0xDFF and 0x000-0x3FF (in that order), sets register 0x0D
  * of the 32 slots to 0xFF and register 0 to 0x10; master volume (0x401) and the host's copy (0x7F6) = 15; then 16
- * bytes from the table at 0x3A5C (word offset 0x041A, word count - 1 = 15, the bytes: the timer B reload 0x01D4 at
- * 0x41A, 0 at 0x41C, 0x0088 at 0x41E, 0 at 0x420, 0x00C0 at 0x422, 8 at 0x424, 0x0080 at 0x426, 8 at 0x428). Last
+ * bytes from the table at 0x3A5C (drv_chip_setup; word offset 0x041A, word count - 1 = 15, the bytes: the timer B
+ * reload 0x01D4 at 0x41A, 0 at 0x41C, 0x0088 at 0x41E, 0 at 0x420, 0x00C0 at 0x422, 8 at 0x424, 0x0080 at 0x426, 8 at
+ * 0x428). Last
  * the timer A reload (0x418) = 0x4E and the timer status word (0x422) = 0x40 */
 void chip_init(void)
 {
-    static const u8 tab[16] = { 0x01, 0xD4, 0x00, 0x00, 0x00, 0x88, 0x00, 0x00,
-                                0x00, 0xC0, 0x00, 0x08, 0x00, 0x80, 0x00, 0x08 };
     u32 i;
     M8(CHIP + 0x400) = 2;
     (void)M8(CHIP + 0x405);
@@ -377,7 +376,7 @@ void chip_init(void)
     chip_slots_write_0x10();
     M8(CHIP + 0x401) = 0xF;
     M16(0x7F6) = 0xF;
-    for (i = 0; i < 16; i++) M8(CHIP + 0x41A + i) = tab[i];
+    for (i = 0; i < 16; i++) M8(CHIP + 0x41A + i) = M8(DATA(drv_chip_setup) + i);
     M16(CHIP + 0x418) = 0x4E;
     M16(CHIP + 0x422) = 0x40;
 }

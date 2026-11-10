@@ -13,8 +13,8 @@
 #define SLOT_REG(n)     (CHIP + (n) * 0x20)     /* a slot's 0x20 chip registers */
 #define MIX_LEVELS      (WORK + 0x187E) /* the level byte each effect return / CD channel keeps for chip reg 0x17 */
 #define STREAM_TABLE    (WORK + 0x1890) /* 8 pairs of u8: the two slot numbers of each PCM stream (bit 7: running) */
-#define TONE_PTR        0x37A4          /* u32: the tone data's table (sound RAM), its word +4 / +6 an offset */
-#define STEP_TABLE      0x42AA          /* 128 words, entry i = i*i */
+#define TONE_PTR        (DATA(drv_note_cells) + 4) /* u32: the tone data's table (sound RAM), its word +4 / +6 an offset */
+#define STEP_TABLE      DATA(drv_squares) /* 256 words, entry i = i*i (0x42AA in the original) */
 #define HOST_FLAGS_423  0x0423          /* host status byte: bits the driver raises to report trouble */
 #define HOST_MIXER_CTL  0x0484          /* host byte: bits 4/5 say the host wants mixer-register writes (0x46B2) */
 #define HOST_MIXER_BASE 0x0485          /* host byte: offset into the chip's 0x700 mixer registers */
@@ -225,7 +225,7 @@ void mixer_regs_load(u32 d0, u32 d1)
     d0 = (d0 & d3) << 3;
     d1 = (d1 & 0x1F) << 3;
     a1 = CHIP + 0x700 + M8(HOST_MIXER_BASE) + d0;
-    a2 = 0x475A + d1;
+    a2 = DATA(drv_mixer_presets) + d1;
     for (i = 0; i < 4; i++) M16(a1 + i * 2) = M16(a2 + i * 2);
 }
 

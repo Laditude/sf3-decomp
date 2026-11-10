@@ -33,11 +33,16 @@ void midi_out_flush(void)
     }
 }
 
-/* 0x1714 (start-up): with bit 6 of the host's option byte 0x4E1 clear, write two nops over the call at 0x29DC
- * (the driver patches its own code: README "The driver patches itself") */
+/* the MIDI player's log switch (0x29DC's call to 0x2A3A in the original): on in the image, as the original's code is */
+u8 drv_midi_log = 1;
+
+/* 0x1714 (start-up): with bit 6 of the host's option byte 0x4E1 clear, the MIDI player stops copying its messages to
+ * the log. The original writes two nops over its call at 0x29DC (README "The driver patches itself"); the C keeps the
+ * decision in drv_midi_log instead. Like the nops, it is only ever turned off: a later start with the bit set (after
+ * a fault) doesn't bring the log back */
 void driver_self_patch(void)
 {
-    if (!(M8(HOST_OPTIONS + 1) & 0x40)) M32(0x29DC) = 0x4E714E71;
+    if (!(M8(HOST_OPTIONS + 1) & 0x40)) drv_midi_log = 0;
 }
 
 /* 0x1802: put the 16 effect-return level bytes (MIX_LEVELS) into the chip's reg 0x17 of slots 0-15, unless a fade
@@ -204,7 +209,7 @@ void chip_test_tone(u32 d2)
     u32 i;
     volatile u32 junk = 0;
     u32 a, b;
-    for (i = 0; i < 6; i++) M32(CHIP + i * 4) = M32(0x254C + i * 4);
+    for (i = 0; i < 6; i++) M32(CHIP + i * 4) = M32(DATA(drv_test_tone) + i * 4);
     M8(CHIP + 0x16) = d2;
     M8(CHIP) = 0x18;
     for (a = 0; a <= 0x2000; a++)
@@ -269,12 +274,12 @@ u32 slot_pitch_set(u32 d5, u32 a2, u32 a4, u32 a5)
     u32 d6, d2, step;
     d5 = (d5 + (u32)(s32)(s8)M8(a2 + 0x1A)) & 0xFFFF;
     d6 = ((d5 >> 8) + M8(a4 + 3) + 0x60 - (M8(a2 + 0x19) & 0x7F)) & 0xFF;
-    d6 = M8(0x3BA6 + d6);
+    d6 = M8(DATA(drv_pitch_octave) + d6);
     d6 = (d6 << 7) & 0xFFFF;
     d2 = ((d6 << 1) & 0xFFFF & 0xFF00) | (d5 & 0xFF);
     d6 &= 0x7800;
     d2 = (d2 & 0xFFE) >> 1;
-    step = M8(0x3C66 + d2);
+    step = M8(DATA(drv_pitch_step) + d2);
     if (d2 >= 0x1EF) {
         step += 0x100;
         if (d2 >= 0x383) {
