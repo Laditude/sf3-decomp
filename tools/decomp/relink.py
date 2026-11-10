@@ -34,6 +34,39 @@ def raw_refs(text, end):
     return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
 
 
+def hidden_code(orig, slot_lines, text):
+    """original code the scene scan doesn't count as a function, which a relink would leave where it is while the C
+    it branches into moves (10 Nov 2026: S2 X1S_DECK's SHC block move 0x06062064, called through a register and
+    without a prologue, ends with bf 0x06062004 into sc_movmem_tail, which is C there; relinked, that bf landed in
+    other code and the scene fell behind from its start). Register call targets (jsr @rN with rN loaded from the
+    literal pool a few instructions before) that are no C function's start and that the C still calls by number
+    (elsewhere the C calls its own copy, sc_movmem, and the original's is dead) are walked; ['TARGET -> C START'] for
+    each branch of theirs to a C function's start"""
+    import disasm
+    m = disasm.Module(bytes(orig), BASE)
+    starts = {int(x.group(1), 16) for x in slot_lines}
+    out = []
+    targets = set()
+    for pc in range(BASE, BASE + len(orig) - 1, 2):
+        ins = disasm.decode(m.w(pc), pc)
+        if ins.mn != 'jsr': continue
+        reg = ins.ops.strip('@')
+        for back in range(pc - 2, max(BASE, pc - 14) - 1, -2):
+            j = disasm.decode(m.w(back), back)
+            if j.lit is not None and j.litsize == 4 and j.ops.endswith(',' + reg):
+                if m.inside(j.lit): targets.add(m.l(j.lit))
+                break
+            if j.ops.endswith(',' + reg): break           # rN set otherwise
+    for t in sorted(targets):
+        if t in starts or not m.inside(t) or t % 2 or not re.search(f'{t:08X}', text, re.I): continue
+        code = m.walk(t)[0]
+        for pc in sorted(code):
+            ins = disasm.decode(m.w(pc), pc)
+            if ins.target is not None and ins.target in starts and not ins.target == t:
+                out.append(f'{t:08X} -> {ins.target:08X}')
+    return out
+
+
 def relink(file, disc='S3', out=None):
     if disc != 'S3': scenes.set_disc(disc)
     build = scenes.OUT
@@ -46,6 +79,8 @@ def relink(file, disc='S3', out=None):
     dropped = {int(x, 16) for x in re.findall(r'^\s*TAIL\((0x[0-9A-Fa-f]+)\)', text, re.M)}   # sf3.h TAIL
     if entries - dropped: sys.exit(f'{file}: functions not in C (ENTRY)')
     orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
+    hidden = hidden_code(orig, re.finditer(r'^([0-9A-F]{8})\s+slot', rep, re.M), text)
+    if hidden: sys.exit(f'{file}: original code the scan missed branches into C that would move: {hidden[0]}')
     slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
     inslot = lambda x: any(a <= x < a + n for a, n in slots)
     # the symbols the C needs (the file's variables at their addresses), as scenes.build gives hybrid.py
@@ -182,6 +217,11 @@ def main():
             relink(f, disc); done.append(f)
         except SystemExit as e:
             why[f] = str(e)
+            # an earlier relink of it must not stay (decomp_image takes a relinked file whose pre-load log passed:
+            # X1SUWAN's and X1SWND's broken ones had, the block move not reached in the test)
+            stale = os.path.join(scenes.OUT, 'relink', f)
+            for p in (stale, stale + '.map', os.path.join(scenes.OUT, 'relink', 'lockstep_preload', f + '.txt')):
+                if os.path.exists(p): os.remove(p)
     print(f'{disc}: {len(files)} fully-C files, {len(done)} relinked: {" ".join(done)}')
     for f, w in why.items(): print(f'  not relinked: {w}')
 

@@ -740,10 +740,12 @@ def links(files):
                 # a library function, in its slot or overflow code (itself; another; one of twins called by name)
                 if inside and obj((rs.disc, rf), x) is not None and obj((rs.disc, rf), x) == obj((sc.disc, f), y): continue
                 # a variable: where the originals' closest literal below it lines up, at the same offset (an array's
-                # end, a field), or one just above (the C loads an array, the original its element: sc_prop_ang + 2)
+                # end, a field), or one just above (the C loads an array, the original its element: sc_prop_ang + 2;
+                # 10 Nov 2026: up to 0x100 above, as scene_pipe's symbols, where GCC bases a struct's fields on its
+                # start: the fixers' asm pins only held GCC to the original's literal)
                 below = [(vr, vf) for vr, vf in pairs if vr <= x]
                 top = max((vr for vr, _ in below), default=None)
-                above = [(vr, vf) for vr, vf in pairs if x < vr < x + 0x10]
+                above = [(vr, vf) for vr, vf in pairs if x < vr < x + 0x100]
                 low = min((vr for vr, _ in above), default=None)
                 if BASE <= x < AREA_END and any(L and all(x - vr == y - vf for vr, vf in L if vr == k)
                                                 for L, k in ((below, top), (above, low))): continue
