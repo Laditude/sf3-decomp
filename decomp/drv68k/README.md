@@ -11,10 +11,12 @@ chip instead of the real one).
 Nothing outside the driver calls into it: the SH-2 writes command blocks into sound RAM and the driver works
 through them. So it is tested as a black box:
 
-- `tools/m68kemu.py`: our 68000 interpreter. It runs the original driver's start-up into its main loop. The main loop
-  runs a tick (0x29C2) whenever the timer interrupt's counter (+0x1840 against +0x1842 of the work area) has moved
-  on, so ticks can be stepped one at a time without real interrupts.
-- The tick bench (to write): the original image and the C build run side by side in the interpreter from the same
+- `tools/m68kemu.py`: our 68000 interpreter. It runs the original driver's start-up into its main loop. The music
+  runs in the timer B interrupt (0x16E0 -> 0x4852: the 32 slots, the 8 song players 0x48D6); the main loop plays
+  the queued MIDI messages (0x29C2, while +0x1842 of the work area hasn't caught up with +0x1840: command 09 queues
+  them), works through the command blocks and does timer A's work. Both timers can be stepped by hand, so a run is
+  repeatable without real interrupts.
+- The tick bench (`tools/drv68k/tickbench.py`): the original image and the C build run side by side in the interpreter from the same
   sound RAM (taken from a game state), with the same command blocks, and compared tick by tick on every write to the
   sound chip's registers and on the work area.
 - Single routines: their register interfaces come from `tools/drv68k/reginfo.py`, and each one's C is called with
@@ -91,6 +93,7 @@ ours.
 
 1. The compiler (`build_toolchain.sh`) and a C start-up for the 68000: vectors, stack, the work area at 0x7000.
 2. The tick bench (above), on the original against itself first, then against the interpreter's runs of Beetle states.
-3. The routines named and their interfaces written down (reginfo), group by group: commands, the song player (the
-   tick 0x29C2 and its event table 0x2AC8), voices and envelopes, streams, effects and the mixer, the interrupt.
+3. The routines named and their interfaces written down (reginfo), group by group: commands, the MIDI message
+   player (0x29C2 and its status table 0x2AC8), the song players (0x48D6), voices and envelopes, streams, effects and
+   the mixer, the interrupt.
 4. The C, group by group on the bench; then the whole driver; then Beetle.

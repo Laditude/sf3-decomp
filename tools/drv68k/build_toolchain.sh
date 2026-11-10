@@ -15,6 +15,21 @@ PREFIX=${PREFIX:-/p/sf3-toolchain/m68k-elf-14.2.0}
 JOBS=${JOBS:-4}
 export PATH=/mingw64/bin:/usr/bin:$PATH
 HOSTSYS=x86_64-w64-mingw32                  # native Windows tools (MSYS2's mingw64 gcc), whatever the shell reports
+# GCC's build compares generated files with cmp (move-if-change, the tm.texi check); MSYS2 here has no diffutils, so
+# a stand-in for "cmp [-s] FILE1 FILE2" (exit 0 alike, 1 different, 2 unreadable) when there is none
+if ! command -v cmp >/dev/null; then
+    mkdir -p "$BUILD/bin"
+    cat > "$BUILD/bin/cmp" <<'CMP'
+#!/usr/bin/bash
+quiet=0; [ "$1" = "-s" ] && { quiet=1; shift; }
+[ -r "$1" ] && [ -r "$2" ] || exit 2
+if [ "$(stat -c %s "$1")" = "$(stat -c %s "$2")" ] && [ "$(sha256sum < "$1")" = "$(sha256sum < "$2")" ]; then exit 0; fi
+[ $quiet = 1 ] || echo "$1 $2 differ"
+exit 1
+CMP
+    chmod +x "$BUILD/bin/cmp"
+    export PATH="$BUILD/bin:$PATH"
+fi
 cd "$SRC"
 [ -d binutils-2.43 ] || tar xf binutils-2.43.tar.xz
 [ -d gcc-14.2.0 ] || tar xf gcc-14.2.0.tar.xz
@@ -31,8 +46,11 @@ export PATH="$PREFIX/bin:$PATH"
 # libcody fails; 10 Nov 2026). The standards go in CC/CXX, not CFLAGS/CXXFLAGS: libcody tests for exactly C++11
 # and appends -std=c++11 itself, which then comes last and wins (CXXFLAGS would come after it)
 export CC="x86_64-w64-mingw32-gcc -std=gnu17" CXX="x86_64-w64-mingw32-g++ -std=gnu++14"
+# the source path in Windows form: GCC builds native helpers (gengtype) that read source paths from generated
+# lists, and a native program can't open /p/... (10 Nov 2026)
+SRCW=$(cygpath -m "$SRC")
 cd "$BUILD/gcc"
-"$SRC/gcc-14.2.0/configure" --build=$HOSTSYS --host=$HOSTSYS --target=m68k-elf --prefix="$PREFIX" --enable-languages=c --with-cpu=68000 \
+"$SRCW/gcc-14.2.0/configure" --build=$HOSTSYS --host=$HOSTSYS --target=m68k-elf --prefix="$PREFIX" --enable-languages=c --with-cpu=68000 \
     --disable-multilib --disable-nls --without-headers --disable-shared --disable-threads --disable-libssp \
     --disable-libquadmath --disable-libgomp --with-gmp=/mingw64 --with-mpfr=/mingw64 --with-mpc=/mingw64 \
     MAKEINFO=true
