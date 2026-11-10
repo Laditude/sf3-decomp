@@ -379,3 +379,24 @@ body.template #code { color: #9fb0d0; }
 .battle .blight .lgnums { display: flex; flex-wrap: wrap; gap: 6px 14px; flex-basis: 100%; }
 .battle .blight input { margin-left: 2px; }
 .battle .bhead .dim { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* a battle's unit palette (the left panel in a battle): the monsters as a table, dragged onto the map */
+body.unitpal #main { grid-template-columns: 300px 1fr 1fr; }
+body.unitpal .castsearch button, body.unitpal .castfilters, body.unitpal .casthead > .casthint { display: none; }
+.palbar { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin: 4px 2px 2px; }
+.palbar button { padding: 1px 8px; font-size: 11px; }
+.palmode button.on { border-color: var(--gold); color: var(--gold); }
+table.palunits { width: 100%; border-collapse: collapse; font-size: 11px; }
+.palunits th { color: var(--dim); font-weight: 600; text-align: right; padding: 2px 3px; cursor: pointer; position: sticky; top: 0; background: #10172b; }
+.palunits th.on { color: var(--gold); }
+.palunits td { padding: 1px 3px; border-bottom: 1px solid #1a2340; }
+.palunits td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.palunits td.good { color: #7fd38f; }
+.palunits td.bad { color: #e88; }
+.palunits td.spr { width: 34px; text-align: center; }
+.palunits td.spr img { height: 26px; image-rendering: pixelated; pointer-events: none; }
+.palunits tbody tr { cursor: grab; }
+.palunits tbody tr:hover { background: #1b2546; }
+.battle .bunits td.ai { white-space: nowrap; color: var(--fg, #ccd); }
+.battle .bunits .chip { display: inline-block; font-size: 10px; padding: 0 4px; margin-left: 3px; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); }
+.battle .bunits td.state { white-space: nowrap; font-size: 11px; }
