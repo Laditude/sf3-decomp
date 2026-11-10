@@ -3638,6 +3638,17 @@ sound RAM (0x25A00000), which it shares with the 68000 driver (SOUND.ENV, `MUSIC
   takes it a tick earlier (two driver bytes apart, its tick count); 1ST's game code in C (the sound library original)
   moves the audio as much, so any change of the SH-2's timing does.
 
+## X1DREAM's DMA test patches 1ST's code (code + Beetle, 10 Nov 2026)
+
+The dream scene's start (S3 X1DREAM 0x06060BD0; the same code in X1ENDING, X1SAMPLE and the S2/PD/S1 copies) calls
+`sc_dma_test_start` (0x06060A64) only when flag 0x151 is set (byte 0x06030FCA bit 0x02; no S3 code sets it, S2 tests it
+in debug mode). Its `sc_dma_level2` (0x060609F4) patches SGL's interrupt code in place, with offsets for an older SGL:
+it copies the halfword at 0x06004062 over 0x06004074 (in S1's 1ST that made the level-2 DMA end interrupt set the
+level-1 flag) and turns any of the words 0x06004328-0x06004334 equal to 0x25FE0020 (SCU DMA level 1) into 0x25FE0040.
+In S3 the offsets are stale: the copy puts `rts` over the level-2 end handler's `mov #2,r0` (a handler SGL never enters
+there) and the four words are code, so nothing changes. The C build of 1ST keeps those words original
+(`decomp/s3/1st_sgl1.c` KEEP(0x06004062), KEEP(0x06004074), KEEP(0x06004328)) so the patch lands where it did.
+
 ## Scene files: the code Sega linked into every scene (code, from the decomp, 2 Nov 2026; `decomp/s3/scenes`)
 
 S3's 169 scene files (X1*.BIN at 0x0605E000) hold about 12,700 functions but only about 2,300 distinct ones: Sega
