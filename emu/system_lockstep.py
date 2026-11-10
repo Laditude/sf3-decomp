@@ -206,6 +206,7 @@ def one(file, a):
         # the system run falling behind and staying behind is a difference, as in lockstep.py (9 Nov 2026: the speed
         # rule alone passed stalled runs; this tool's verdict hadn't the stall rule until then)
         stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
+        if stop and not lockstep.bytes_behind(ta, tb): stop = None         # behind in combined states only
         shifted = late = None
         if stop and not odd:                     # later, not behind? half the window again (lockstep.py's rule)
             ext = play(h, blob, a.frames * 3 // 2, a.freeze_rng, mods, scene)[0]
