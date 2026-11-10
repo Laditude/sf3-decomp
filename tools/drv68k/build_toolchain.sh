@@ -3,7 +3,8 @@
 # SH-2 compiler's version) for m68k-elf, C only, 68000 code by default, libgcc without multilibs. Run in MSYS2
 # (P:\sf3-toolchain\msys64, which has the host gcc, make and GCC's gmp/mpfr/mpc under /mingw64):
 #
-#     /p/sf3-toolchain/msys64/usr/bin/bash.exe -lc "/p/.../tools/drv68k/build_toolchain.sh"
+#     /p/sf3-toolchain/msys64/usr/bin/env.exe MSYSTEM=MINGW64 /p/sf3-toolchain/msys64/usr/bin/bash.exe -lc \
+#         "'/p/.../tools/drv68k/build_toolchain.sh'"
 #
 # Sources (the projects' own release files, unpacked in place): $SRC/binutils-2.43.tar.xz, $SRC/gcc-14.2.0.tar.xz.
 # Installs to $PREFIX (no spaces in the path: GCC's build can't take them).
@@ -13,18 +14,19 @@ BUILD=${BUILD:-/p/sf3-toolchain/build-m68k}
 PREFIX=${PREFIX:-/p/sf3-toolchain/m68k-elf-14.2.0}
 JOBS=${JOBS:-4}
 export PATH=/mingw64/bin:/usr/bin:$PATH
+HOSTSYS=x86_64-w64-mingw32                  # native Windows tools (MSYS2's mingw64 gcc), whatever the shell reports
 cd "$SRC"
 [ -d binutils-2.43 ] || tar xf binutils-2.43.tar.xz
 [ -d gcc-14.2.0 ] || tar xf gcc-14.2.0.tar.xz
 mkdir -p "$BUILD/binutils" "$BUILD/gcc"
 cd "$BUILD/binutils"
-"$SRC/binutils-2.43/configure" --target=m68k-elf --prefix="$PREFIX" --disable-nls --disable-werror \
+"$SRC/binutils-2.43/configure" --build=$HOSTSYS --host=$HOSTSYS --target=m68k-elf --prefix="$PREFIX" --disable-nls --disable-werror \
     --disable-gdb --disable-sim --disable-gprofng MAKEINFO=true
 make -j"$JOBS" MAKEINFO=true
 make install MAKEINFO=true
 export PATH="$PREFIX/bin:$PATH"
 cd "$BUILD/gcc"
-"$SRC/gcc-14.2.0/configure" --target=m68k-elf --prefix="$PREFIX" --enable-languages=c --with-cpu=68000 \
+"$SRC/gcc-14.2.0/configure" --build=$HOSTSYS --host=$HOSTSYS --target=m68k-elf --prefix="$PREFIX" --enable-languages=c --with-cpu=68000 \
     --disable-multilib --disable-nls --without-headers --disable-shared --disable-threads --disable-libssp \
     --disable-libquadmath --disable-libgomp --with-gmp=/mingw64 --with-mpfr=/mingw64 --with-mpc=/mingw64 \
     MAKEINFO=true
