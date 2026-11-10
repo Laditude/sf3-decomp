@@ -3,8 +3,11 @@ level of detail: about a hundred polygons, the hair and the back and sides of th
 by the engine from the vertex normals), the face in textured polygons, each with its own small texture painted
 for that polygon (as S3's heads have: Synbios's 94 polygons, 22 textures of 8-40 x 3-27 texels).
 
-The head is built in its own frame: x across (+x the model's left, the viewer's left as it faces them), y down
-from the top of the skull (0) to the chin (H), z from front (-) to back (+), the middle of the skull at x = z = 0.
+The head is built in its own frame: x across (+x the model's left, on the viewer's RIGHT as it faces them in the
+game: Minto's feather at +x shows right of her face in Beetle, 9 Nov 2026; the review renders before then drew mirror
+images, so their "viewer's left" in the notes below is +x, the model's left), y down from the top of the skull (0)
+to the chin (H), z from front (-) to back (+), the middle of the skull at x = z = 0. "mirror": true builds the head
+with its one-sided parts on the other side (mirror_spec: a spec made the wrong way round against its art).
 It is then moved so its chin sits on the host head's chin (makepack.chin_anchor).
 
   skull   a lattice of rings round the head: r0 the crown, r1-r4 the cranium (CROWN_Y), r5-r7 from r4 down to the
@@ -13,7 +16,7 @@ It is then moved so its chin sits on the host head's chin (makepack.chin_anchor)
           from the middle ("volume"), skin cells in front (columns within 60 degrees) are the textured face, or,
           with "face", the face is built on a disc face's own polygons in their place (disc_face: a few large
           planes over few points of its own, as the disc's faces are lit).
-  face    painted in front view (paint_face: x in half-widths, + the viewer's left; y in heights), the skin and its
+  face    painted in front view (paint_face: x in half-widths, + the model's left; y in heights), the skin and its
           soft shading on one canvas and the features hard-edged on another, and sampled into each face cell's
           texture through its corners (VDP1 maps a texture's corners A B C D, top left clockwise, onto the polygon's
           four points), "texel" texels a model unit: a feature texel is the feature at the texel's middle (the
@@ -82,9 +85,14 @@ Spec (every key optional; sizes of the face in fractions: x of the half-width W/
              "width": 0.03 (lines), "mirror": true}]   (hair over the forehead, marks, a circlet's front)
     "spikes": [{"at": [deg, y], "dir": [x, y, z], "width": 0.25, "root": 0.5, "colour": optional}]   3-sided
                       spikes of hair; "root": a blade, its base trailing that far behind (half-widths)
-    "locks":  [{"from": [deg, deg], "y": 0.2, "tip": [deg, y], "out": 0.08, "ridge": 0.1, "swell": 0.3}]   fringe
-                      over the face (two triangles folded along a ridge "swell" of the way down, out "ridge"; 0
-                      one flat triangle). A thick fringe: broad overlapping locks, ridge 0.2 or more, swell 0.45
+    "locks":  [{"from": [deg, deg], "y": 0.2, "tip": [deg, y], "out": 0.08, "ridge": 0.1, "swell": 0.3,
+               "tip_w": 0.0, "round": 0.03, "tuck": 0.92}]   fringe over the face (two triangles folded along a
+                      ridge "swell" of the way down, out "ridge"; 0 one flat triangle), its root inside the shell
+                      ("tuck" of its distance out). A thick fringe: broad overlapping locks, ridge 0.2 or more, swell
+                      0.45; "tip_w" a blunt, rounded end that wide (of the root's width): a thick clump, not a point
+    "sideburns": {"from": 64, "to": 94, "y": 0.7, "tip": 0.45, "out": 0.03, "rows": 2, "sides": [1, -1]}   hair
+                      lying down the side of the face in front of the ear from under the shell's side edge (in
+                      place of locks hung there, which stood off the face as chevrons)
     "curtain": [{"from": deg, "to": deg, "y": 0.45, "length": 1.4, "flare": 1.25, "segments": 8, "jag": 0.25,
                  "back": 0.0, "stripe": "#..", "lift": 0.0, "lengths": [...], "near": false}]   long hair hanging
                       from the shell, through the back (100 to -100 by 180), every other strand in "stripe"; across
@@ -492,7 +500,7 @@ def paint_face(h, density, ss=4):
     CW, CH = round((X1 - X0) * h.W / 2 * px_u), round((Y1 - Y0) * h.H * px_u)
     sk_hex = s.get('skin', '#f8c8a0'); skin = rgb(sk_hex)
     base, ft = Canvas(CW, CH, skin), Layer(CW, CH)
-    P = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)   # +x: the viewer's left
+    P = lambda x, y: ((X1 - x) / (X1 - X0) * CW, (y - Y0) / (Y1 - Y0) * CH)   # +x (the model's left) first
     ux, uy = CW / (X1 - X0), CH / (Y1 - Y0)                                    # pixels a half-width, a height
     mirror = lambda pts: [(-x, y) for x, y in pts]
 
@@ -765,6 +773,7 @@ def sample(canvas, px_u, h, corners, density, stats=None):
 # ---- the mesh ----------------------------------------------------------------------------------------------------
 def build(spec):
     """-> (headgear.Mesh in the head frame, its faces' textures numbered from 0, [(w, h, words)], its chin)"""
+    if spec.get('mirror'): spec = mirror_spec(spec)
     h = Head(spec)
     s = spec
     # the eyes (and their brows) painted where the copied faces' own are: their middles about 0.1 U above the eye
@@ -868,6 +877,9 @@ def build(spec):
     ears(M, h, s.get('ears', 'human'), col(skin), col(skin_shade))
     for sp in s.get('spikes', []): spike(M, h, sp, col(sp.get('colour', hair)))
     for lk in s.get('locks', []): lock(M, h, lk, col(lk.get('colour', hair)))
+    if 'sideburns' in s:
+        sb = s['sideburns']
+        sideburns(M, h, sb, col(sb.get('colour', hair)), h.ring(min(line['side'], 7), 80)[1] / h.H)
     for cu in s.get('curtain', []): curtain(M, h, cu, col(cu.get('colour', hair)))
     if 'nape' in s: nape(M, h, s['nape'], col(s['nape'].get('colour', hair)))
     if 'lines' in s: hair_lines(M, h, s['lines'], col(s['lines'].get('colour', shade(hair, 0.72))), s.get('facet', 0.0))
@@ -938,6 +950,62 @@ def build(spec):
         M.pts = [M.pts[o] for o in used]
         M.faces = [([new[i] for i in f[0]],) + tuple(f[1:]) for f in M.faces]
     return M, textures, h.ring(7, 0)
+
+
+def mirror_spec(s):
+    """the spec turned over left to right ("mirror": true), what is one-sided put on the other side: painted shapes'
+    x, locks' and spikes' angles, curtains' spans (and their lengths' order), headgear's x (a fin's corners the other
+    way round, so its face and drawn detail turn over with it), the mouth's corners and offset, odd eyes. The face's
+    painted light and shade (nose shadow, eye highlights) stay where every head has them, the light's side"""
+    s = dict(s); s.pop('mirror', None)
+    neg = lambda v: [-v[0]] + list(v[1:])
+    def flip_pts(v):
+        if isinstance(v, list) and v and all(isinstance(p, (list, tuple)) and len(p) in (2, 3) and
+                                             all(isinstance(c, (int, float)) for c in p) for p in v):
+            return [neg(p) for p in v]
+        if isinstance(v, list) and len(v) == 3 and all(isinstance(c, (int, float)) for c in v): return neg(v)
+        return v
+    if 'paint' in s:
+        out = []
+        for p in s['paint']:
+            p = dict(p)
+            for k in ('poly', 'line'):
+                if k in p: p[k] = [neg(q) for q in p[k]]
+            if 'ellipse' in p: p['ellipse'] = neg(p['ellipse'])
+            out.append(p)
+        s['paint'] = out
+    if 'locks' in s:
+        s['locks'] = [dict(lk, **{'from': [-lk['from'][1], -lk['from'][0]], 'tip': [-lk['tip'][0], lk['tip'][1]]})
+                      for lk in s['locks']]
+    if 'spikes' in s:
+        s['spikes'] = [dict(sp, at=[-sp['at'][0], sp['at'][1]], dir=neg(sp['dir'])) for sp in s['spikes']]
+    if 'curtain' in s:
+        cs = []
+        for cu in s['curtain']:
+            cu = dict(cu, **{'from': -cu.get('to', -100), 'to': -cu.get('from', 100)})
+            if cu.get('lengths'): cu['lengths'] = cu['lengths'][::-1]
+            cs.append(cu)
+        s['curtain'] = cs
+    if 'gear' in s:
+        gs = []
+        for g in s['gear']:
+            g = {k: flip_pts(v) if k not in ('radius', 'colour', 'paint', 'type') else v for k, v in g.items()}
+            if g.get('type') == 'fin' and 'corners' in g: g['corners'] = g['corners'][::-1]
+            gs.append(g)
+        s['gear'] = gs
+    if 'mouth' in s:
+        m = dict(s['mouth'])
+        if 'corners' in m: m['corners'] = m['corners'][::-1]
+        if 'offset' in m: m['offset'] = -m['offset']
+        s['mouth'] = m
+    if 'eyes' in s and any(k.endswith('_right') for k in s['eyes']):
+        e = dict(s['eyes'])
+        for k in [k for k in e if k.endswith('_right')]:
+            b = k[:-6]
+            e[k], e[b] = e.get(b), e[k]
+            if e[k] is None: del e[k]
+        s['eyes'] = e
+    return s
 
 
 def disc_face(M, h, ids, cells, line, top, side, mesh):
@@ -1466,10 +1534,22 @@ def ears(M, h, e, skin, shade_):
         else:
             k = e.get('size', 1.0)
             a, b = M.point(out(top, 0.0)), M.point(out(bot, 0.0))
-            c = M.point((bot[0] + side * 0.04 * k * h.W, bot[1] - 0.03 * h.H, bot[2] + 0.14 * k * h.D / 2))
-            d = M.point((top[0] + side * 0.07 * k * h.W, top[1] - 0.01 * h.H - 0.04 * (k - 1) * h.H,
-                         top[2] + 0.16 * k * h.D / 2))
-            M.quad([a, d, c, b], skin, True)
+            cp = (bot[0] + side * 0.04 * k * h.W, bot[1] - 0.03 * h.H, bot[2] + 0.14 * k * h.D / 2)
+            dp = (top[0] + side * 0.07 * k * h.W, top[1] - 0.01 * h.H - 0.04 * (k - 1) * h.H, top[2] + 0.16 * k * h.D / 2)
+            c, d = M.point(cp), M.point(dp)
+            if e.get('inner', True):
+                # the hollow: the half next to the head in the shade colour, its outer edge a little forward and
+                # out, so from the side the ear shows its inside and a rim (one flat skin piece read as covered
+                # over: the owner on Lowe, 9 Nov)
+                f = 0.5
+                mt = tuple(top[i] + (dp[i] - top[i]) * f for i in range(3))
+                mb = tuple(bot[i] + (cp[i] - bot[i]) * f for i in range(3))
+                mt, mb = M.point((mt[0] + side * 0.015 * k * h.W, mt[1], mt[2] - 0.03 * k * h.D / 2)), \
+                    M.point((mb[0] + side * 0.015 * k * h.W, mb[1], mb[2] - 0.03 * k * h.D / 2))
+                M.quad([a, mt, mb, b], shade_, True)
+                M.quad([mt, d, c, mb], skin, True)
+            else:
+                M.quad([a, d, c, b], skin, True)
 
 
 def tangents(h, deg, y):
@@ -1484,7 +1564,9 @@ def spike(M, h, sp, colour):
     deg, y = sp['at']
     p, u, v = tangents(h, deg, y)
     w = sp.get('width', 0.25) * h.W / 2
-    sink = [h.middle[i] + (p[i] - h.middle[i]) * 0.97 for i in range(3)]    # a little into the shell
+    # a little into the shell (deeper, a blade's long base trailing back inside it showed through the hair in the
+    # painter's order: Max's back blades, 9 Nov)
+    sink = [h.middle[i] + (p[i] - h.middle[i]) * sp.get('tuck', 0.97) for i in range(3)]
     dx, dy, dz = sp['dir']
     tip_p = (p[0] + dx * h.W / 2, p[1] + dy * h.H, p[2] + dz * h.D / 2)
     if 'root' in sp:
@@ -1511,33 +1593,100 @@ def spike(M, h, sp, colour):
         M.quad(orient(M, [base[k], base[(k + 1) % 3], tip, base[k]], axis), colour)
 
 
-def lock(M, h, lk, colour):
-    (d0, d1), y0 = lk['from'], lk.get('y', 0.2)
-    a, b = h.surface(d0, y0, True), h.surface(d1, y0, True)
-    ro = 1.0 + lk.get('root_out', 0.0)                 # its root off the shell: over a headband, not through it
-    a, b = (a[0] * ro, a[1], a[2] * ro), (b[0] * ro, b[1], b[2] * ro)
-    td, ty = lk['tip']
-    t = h.surface(td, ty)
-    out = lk.get('out', 0.08) * h.D / 2
+TUCK = 0.92          # hair pieces' roots this far out from the middle of the head, of the shell's: inside it, so each
+                     # piece grows out of the hair from every side (on the shell's smooth surface, its faceted cells
+                     # left gaps under them: the owner's "float", 9 Nov)
+
+
+def tucked(h, deg, y, k=TUCK):
+    p = h.surface(deg, y, True); m = h.middle
+    return tuple(m[i] + (p[i] - m[i]) * k for i in range(3))
+
+
+def off_face(h, deg, y, out):
+    """the skull's point at deg, y put out past the face's own planes (disc_face's can stand out past the skull) and
+    out "out" more, along the level line from the head's vertical axis"""
+    t = h.surface(deg, y)
     ax = (0.0, t[1], 0.0)
     r = math.dist((t[0], t[2]), (0, 0)) or 1
-    # on a disc face's polygons (disc_face) its flat planes can stand out past the skull: the tip out from them
-    # (Medion's front planes hid Max's fringe at 30 to 45 degrees)
     far = [v for v in (ray_tri(ax, (t[0] / r, 0.0, t[2] / r), tri) for tri in getattr(h, 'face_tris', ())) if v is not None]
     rt = max([r] + far)
-    tip = (t[0] / r * (rt + out), t[1], t[2] / r * (rt + out))
-    m = tuple((a[i] + b[i]) / 2 for i in range(3))
+    return (t[0] / r * (rt + out), t[1], t[2] / r * (rt + out))
+
+
+def lock(M, h, lk, colour):
+    """a lock of hair over the face: its root inside the shell ("tuck"), out along a ridge "ridge" ("swell" of the way
+    down) to its tip "out" off the face; "tip_w": the tip a blunt end that wide (of the root's width), a thick clump
+    with a rounded end rather than a point (two quads: the polygons of the pointed lock's two triangles)"""
+    (d0, d1), y0 = lk['from'], lk.get('y', 0.2)
+    g0, g1 = h.surface(d0, y0, True), h.surface(d1, y0, True)
+    k = lk.get('tuck', TUCK)
+    a, b = tucked(h, d0, y0, k), tucked(h, d1, y0, k)
+    td, ty = lk['tip']
+    out = lk.get('out', 0.08) * h.D / 2
+    # on a disc face's polygons (disc_face) its flat planes can stand out past the skull: the tip out from them
+    # (Medion's front planes hid Max's fringe at 30 to 45 degrees)
+    tip = off_face(h, td, ty, out)
+    m = tuple((g0[i] + g1[i]) / 2 for i in range(3))
     rm = math.dist((m[0], m[2]), (0, 0)) or 1
-    rg = lk.get('ridge', 0.1) * h.D / 2
+    # "root_out" (a headband under it) lifts the ridge further, so the lock arches over the band
+    rg = lk.get('ridge', 0.1)
+    rg = (rg + lk.get('root_out', 0.0) if rg else 0.0) * h.D / 2          # (a flat lock stays one triangle)
     sw = lk.get('swell', 0.3)                      # the fold's place along the lock: further down, a fuller clump
     ridge = (m[0] + m[0] / rm * rg, m[1] + (tip[1] - m[1]) * sw, m[2] + m[2] / rm * rg)
-    ia, ib, it = M.point(a), M.point(b), M.point(tip)
+    ia, ib = M.point(a), M.point(b)
     inside = (0.0, (a[1] + tip[1]) / 2, 0.0)
+    tw = lk.get('tip_w', 0.0)
+    if tw:
+        # the blunt end across the face at the tip, its middle a little lower (rounded)
+        p0, p1 = h.surface(td - 4, ty), h.surface(td + 4, ty)
+        ac = [p1[i] - p0[i] for i in range(3)]; L = math.sqrt(sum(v * v for v in ac)) or 1
+        half = tw * math.dist(g0, g1) / 2
+        tl = M.point(tuple(tip[i] - ac[i] / L * half * (1 if d1 >= d0 else -1) for i in range(3)))
+        tr = M.point(tuple(tip[i] + ac[i] / L * half * (1 if d1 >= d0 else -1) for i in range(3)))
+        mt = M.point((tip[0], tip[1] + lk.get('round', 0.03) * h.H, tip[2]))
+        ir = M.point(ridge if rg else tuple((m[i] + tip[i]) / 2 for i in range(3)))
+        M.quad(orient(M, [ia, ir, mt, tl], inside), colour, sort=0xC1)
+        M.quad(orient(M, [ir, ib, tr, mt], inside), colour, sort=0xC1)
+        return
+    it = M.point(tip)
     if not rg:                                                     # one flat triangle
         M.quad(orient(M, [ia, ib, it, ia], inside), colour, sort=0xC1); return
     ir = M.point(ridge)
     M.quad(orient(M, [ia, ir, it, ia], inside), colour, sort=0xC1)
     M.quad(orient(M, [ir, ib, it, ir], inside), colour, sort=0xC1)
+
+
+def sideburns(M, h, sb, colour, side_row):
+    """hair down the side of the face in front of the ear, lying on it: from inside the shell's lower edge at the
+    side (side_row: that edge's height, of H) down to "y", from "from" to "to" degrees (toward the ear), "out" off
+    the face, narrowing toward the ear to "tip" of its width at the bottom (0: a point); "rows" 2 (a bend half way,
+    following the cheek) or 1; "sides" [1, -1] (+1 the model's left). In place of a lock hung beside the face, which
+    stood off it as a chevron (the owner, 9 Nov)"""
+    d0, d1 = sb.get('from', 64), sb.get('to', 94)
+    yb, out = sb.get('y', 0.7), sb.get('out', 0.03) * h.D / 2
+    yt = side_row - sb.get('under', 0.08)            # a colour of its own under a cap or band: "under" 0.01
+    rows = sb.get('rows', 2)
+    tipf = sb.get('tip', 0.45)
+    yf = min(yb, 0.84)                               # past the jaw's side (long hair) it hangs straight down
+    def low(deg):
+        p = off_face(h, deg, yf, out)
+        return p if yb <= yf else (p[0] * 1.03, yb * h.H, p[2] * 1.03)
+    for side in sb.get('sides', (1, -1)):
+        f, e = side * d0, side * d1
+        top = [M.point(tucked(h, f, yt, sb.get('tuck', TUCK))), M.point(tucked(h, e, yt, sb.get('tuck', TUCK)))]
+        ym = side_row + (yf - side_row) * 0.45
+        fb = e + (f - e) * tipf                              # the bottom's front edge, toward the ear's side
+        if rows == 2:
+            mid = [M.point(off_face(h, f + (fb - f) * 0.4, ym, out)), M.point(off_face(h, e, ym, out))]
+        bot = [M.point(low(fb)), M.point(low(e))]
+        inside = (0.0, (yt + yb) / 2 * h.H, 0.0)
+        if rows == 2:
+            M.quad(orient(M, [top[0], top[1], mid[1], mid[0]], inside), colour, sort=0xC1)
+            q = [mid[0], mid[1], bot[1], bot[0]] if tipf else [mid[0], mid[1], bot[1], mid[0]]
+        else:
+            q = [top[0], top[1], bot[1], bot[0]] if tipf else [top[0], top[1], bot[1], top[0]]
+        M.quad(orient(M, q, inside), colour, sort=0xC1)
 
 
 def curtain(M, h, cu, colour):
@@ -1556,7 +1705,9 @@ def curtain(M, h, cu, colour):
         p = h.surface(deg, y, True)
         p = (p[0] * lift, p[1], p[2] * lift)
         Lk = L * (lens[k] if lens else 1.0)
-        tops.append(M.point(p))
+        # the top inside the shell ("tuck"), so the hair grows out of it: on the shell's smooth surface (or
+        # lifted off it) the faceted cells left a gap above the strands from the side ("float")
+        tops.append(M.point(tucked(h, deg, y, cu.get('tuck', TUCK))))
         bots.append(M.point((p[0] * fl, p[1] + Lk, p[2] * fl + back)))
     for k in range(n):
         inside = (0.0, M.pts[tops[k]][1] + L / 2, back / 2)
@@ -1597,13 +1748,35 @@ def headband(M, h, hb, ids, is_hair, col):
         # the cheek there and its texture twists, the painted band on it landing below the rest)
         M.quad(orient(M, [top[c], top[c2], bot[c2], bot[c]], (0.0, (y0 + y1) / 2, 0.0)), colour,
                sort=0xC1 if ring and face else None)
+    if hb.get('plate'):
+        # a metal plate on the band's front (a circlet's, a promoted hero's): a quad standing off the forehead over
+        # the band, taller than it, and its top edge back to the head, so it shows thick from the side
+        pl = hb['plate']
+        w, ht, po = pl.get('w', 22), pl.get('h', 1.6) * (y1 - y0) / h.H, pl.get('out', 0.05) * h.D / 2
+        ym = (y0 + y1) / 2 / h.H
+        ya, yb_ = ym - ht / 2, ym + ht / 2
+        fl, fr = off_face(h, w, ya, po), off_face(h, -w, ya, po)
+        bl, br = off_face(h, w * 1.1, yb_, po), off_face(h, -w * 1.1, yb_, po)
+        q = [M.point(p) for p in (fl, fr, br, bl)]
+        mid = (0.0, ym * h.H, 0.0)
+        pc = col(pl.get('colour', '#e8ecf0'))
+        M.quad(orient(M, q, mid), pc, sort=0xC1)
+        if pl.get('thick', True):
+            back = [M.point(off_face(h, w, ya, 0.0)), M.point(off_face(h, -w, ya, 0.0))]
+            M.quad(orient(M, [back[0], back[1], q[1], q[0]], (0.0, ya * h.H + 0.2 * h.H, 0.0)),
+                   col(pl.get('edge', shade(pl.get('colour', '#e8ecf0'), 1.12))), sort=0xC1)
     if hb.get('tails'):
         L = hb['tails'] * h.H
-        knot = M.pts[top[COLS.index(180)]]
+        kd = hb.get('knot', 180)                 # the knot's column: 180 behind, 135 / -135 behind an ear
+        knot = M.pts[top[COLS.index(kd)]]
+        t = math.radians(kd)
+        ou, ac = (math.sin(t), 0.0, -math.cos(t)), (math.cos(t), 0.0, math.sin(t))
         for side in (1, -1):
-            a = M.point((knot[0], knot[1], knot[2] + 0.05))
-            b_ = M.point((knot[0] + side * 0.08 * h.W, knot[1] + L, knot[2] + 0.2 * h.D / 2))
-            c_ = M.point((knot[0] + side * 0.17 * h.W, knot[1] + L * 0.9, knot[2] + 0.16 * h.D / 2))
+            a = M.point(tuple(knot[i] + ou[i] * 0.05 for i in range(3)))
+            b_ = M.point(tuple(knot[i] + ac[i] * side * 0.08 * h.W + ou[i] * 0.2 * h.D / 2 for i in range(3)))
+            c_ = M.point(tuple(knot[i] + ac[i] * side * 0.17 * h.W + ou[i] * 0.16 * h.D / 2 for i in range(3)))
+            M.pts[b_] = (M.pts[b_][0], knot[1] + L, M.pts[b_][2])
+            M.pts[c_] = (M.pts[c_][0], knot[1] + L * 0.9, M.pts[c_][2])
             M.quad([a, b_, c_, a], colour, True)
 
 
