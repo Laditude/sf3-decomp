@@ -160,6 +160,13 @@ LAYER_BYTES = _layer_bytes()
 def d0_index(r): return r.randrange(256)
 
 
+
+def mixer_values(ram):
+    """the mixer fade record's three current values (0x4A8, 0x4AA, 0x4AC: +0x28 of the host's mixer block 0x480) as
+    the driver keeps them, 0-0x7F (each fade step masks them; the image starts them at 0). Past 0x87 the original's
+    level tables (0x5EFE...) read its own code, which the C works out as triangles instead (lv0_b.c fade_triangle)"""
+    for a in (0x4A8, 0x4AA, 0x4AC): ram[a] &= 0x7F
+
 TESTS = {
     # 0x1DE4: the players' flags, the notes' flags (the state's notes stay: a record belongs to a player by its +8), the
     # MIDI queue; the area it clears from 0x9C00 and the stack page random so that the clearing is seen
@@ -178,7 +185,7 @@ TESTS = {
 
     # 0x2004: the three bytes random; the host's mixer block flag and the block random
     'cmd_11': dict(addr=0x2004, func='cmd_11', inputs=[('a0', 'buf')], results=None, cases=400,
-                   scramble=[(0x484, 0x485), (0x488, 0x48F), (0x4A8, 0x4D8)]),
+                   scramble=[(0x484, 0x485), (0x488, 0x48F), (0x4A8, 0x4D8)], fix=mixer_values),
 
     # 0x29C2: D0 an index into the queue. The queue as the state has it (real messages: notes, volumes, bank selects of
     # the players 0, 3 and 4), then with the slots' and channels' flag bytes random, with the status nibble random, with
@@ -200,12 +207,14 @@ TESTS = {
                                     scramble=MIDI_COMMON + SLOT_STATE + CHAN_STATE + queue_bytes(0)),
     'midi_message_play_ctl': dict(addr=0x29C2, func='midi_message_play', inputs=[('d0', d0_index)], results=None,
                                   cases=6000, chip=True,
-                                  scramble=MIDI_COMMON + MIXER_HOST + SLOT_STATE + CHAN_STATE + queue_bytes(0, 2, 3)),
+                                  scramble=MIDI_COMMON + MIXER_HOST + SLOT_STATE + CHAN_STATE + queue_bytes(0, 2, 3),
+                                  fix=mixer_values),
     # many more cases of the controller test: the hold pedal's release and the modulation need a controller number of
     # 1 in 128 and a slot of the message's channel
     'midi_message_play_ctl_wide': dict(addr=0x29C2, func='midi_message_play', inputs=[('d0', d0_index)], results=None,
                                        cases=16000, chip=True,
-                                       scramble=MIDI_COMMON + MIXER_HOST + SLOT_STATE2 + CHAN_STATE + queue_bytes(0, 2, 3)),
+                                       scramble=MIDI_COMMON + MIXER_HOST + SLOT_STATE2 + CHAN_STATE + queue_bytes(0, 2, 3),
+                                       fix=mixer_values),
     # the tone records' first bytes random: the pitch bend's range (low nibble) and the note's error bits (4-6)
     'midi_message_play_bend': dict(addr=0x29C2, func='midi_message_play', inputs=[('d0', d0_index)], results=None,
                                    cases=3000, chip=True,
@@ -249,5 +258,5 @@ TESTS = {
                                  (0x790, 0x7A0), (WORK + 0x1890, WORK + 0x18A0),
                                  (0x9900 + 0x16, 0x9900 + 0x18), (0x9900 + 0x20, 0x9900 + 0x22),
                                  (0x9900 + 0x2A, 0x9900 + 0x30), (0x9900 + 0x34, 0x9900 + 0x35),
-                                 (0x9900 + 0x36, 0x9900 + 0x38)] + NOTES_FLAGS + [(0x8840, 0x8841)]),
+                                 (0x9900 + 0x36, 0x9900 + 0x38)] + NOTES_FLAGS + [(0x8840, 0x8841)], fix=mixer_values),
 }

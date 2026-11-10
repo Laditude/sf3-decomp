@@ -12,11 +12,12 @@
                                          * 0x483 copied here by 0x1212 */
 #define CUR_CHANNEL     (WORK + 0x180A) /* u16: the current song player's channel record offset (0x20 per channel) */
 #define CUR_PLAYER_L2   (WORK + 0x1800) /* u16: the current song player's offset (0x200 per player) */
-#define TONE_TABLE      0x37A4          /* u32: the tone data's table (sound RAM) */
+#define TONE_TABLE      (DATA(drv_note_cells) + 4) /* u32: the tone data's table (sound RAM; 0x37A4) */
 #define NOTES_L2        0x9C00          /* 32 records of 12 bytes: the notes the song players have sounding */
-#define SEQ_NOTE_LOW    0x37A0          /* two data bytes the driver keeps inside its code range: slot +2 (word) and
-                                         * +1 (low byte of the word at 0x37A2) of a slot being started */
-#define SLOT_LOAD_6250  0x6250          /* u16 inside the code range: copied to word +0x3E of a slot being started */
+#define SEQ_NOTE_LOW    DATA(drv_note_cells)    /* (0x37A0) two data bytes the driver keeps inside its code range:
+                                         * slot +2 (word) and +1 (low byte of the word at 0x37A2) of a slot being started */
+#define SLOT_LOAD_6250  DATA(drv_note_counter)  /* u16 inside the code range (0x6250): copied to word +0x3E of a slot
+                                         * being started */
 
 extern void chip_slots_keep_high_bits(void);                          /* 0x1248 (lv0_b.c) */
 extern void slot_levels_load(void);                                   /* 0x1222 (lv1_b.c) */

@@ -69,6 +69,13 @@ def area_no(r): return r.choice([0, 0, 1, 2, 3, 4, 5, 8, r.randrange(256)])
 
 MAP_FLAGS = [(0x421, 0x423), (WORK + 0x1830, WORK + 0x1860)]
 
+
+def mixer_values(ram):
+    """the mixer fade record's three current values (0x4A8, 0x4AA, 0x4AC: +0x28 of the host's mixer block 0x480) as
+    the driver keeps them, 0-0x7F (each fade step masks them; the image starts them at 0). Past 0x87 the original's
+    level tables (0x5EFE...) read its own code, which the C works out as triangles instead (lv0_b.c fade_triangle)"""
+    for a in (0x4A8, 0x4AA, 0x4AC): ram[a] &= 0x7F
+
 TESTS = {
     # 0x119C: the players' step (low byte), counter, target, reload and level are random bytes (their high bytes stay
     # the state's 0), the flags too; 0x4C stays 0. The channel words feed 0x1D76
@@ -170,5 +177,5 @@ TESTS = {
     # 0x5696: the host block (0x480, A2 = the state's 0x480; its +6 and +7 stay: they pick chip groups and an odd
     # value would fault the original's word stores): the request bytes and the record at +0x28 random
     'mixer_block_update': dict(addr=0x5696, func='mixer_block_update', inputs=[], results=None, cases=400,
-                               scramble=[(0x488, 0x48F), (0x4A8, 0x4D8)]),
+                               scramble=[(0x488, 0x48F), (0x4A8, 0x4D8)], fix=mixer_values),
 }

@@ -3726,6 +3726,27 @@ past the name buffer, in the original too.
 - **Data tables** in the code range: 0x3C68 (a ramp), 0x42AA (squares n²), 0x44C2 (multiples of 0x20), and
   0x5A6A, 0x58F8 and 0x5EFE-0x61C8 (byte tables read through `move.b (table,PC,A0.w)`).
 
+## The 68000 sound driver as a whole, in C (code + tick bench + Beetle, 10 Nov 2026; decomp/drv68k/README.md)
+
+- **Sound RAM's first 0x400 bytes are all vectors**: 0x100-0x3FF are the 68000's vectors 64-255 (all 0x1A26, the
+  fault handler), so the host interface proper starts at 0x400; no game state has anything else there. The header's
+  area table (0x440) lists (0x1000, 0x6000) the code, (0xA000, 0x1000) the area lists, (0x7000, 0x3000) the work
+  area. 1ST copies SOUND.ENV's first 0x7E00 bytes to sound RAM 0 and the area map (0x404 bytes from +0x7E00) to
+  0xA000. The SH-2 (1ST's sound library, the movie and PCM pollers) reads only the host interface and the areas from
+  0xB000: nothing in the driver's code range, so the C driver's code can sit anywhere in 0x1000-0x6FFF.
+- **Timer A's rate depends on the main loop.** The main loop polls timer A once a pass and reloads it when it starts
+  the work, so the period is 178 samples plus the wait for the poll; and the timer B interrupt resets both timers'
+  pending bits (writes 0xC0 to 0x422), so a timer A tick that comes just before it is lost. In Beetle the original
+  gets 66-71% of the nominal 248 Hz (90-96% when the interrupt resets only its own bit). Timer A runs the players'
+  fades and the slots' pitch modulation and envelopes, so any change in the driver's speed changes those.
+- **The song stop (0x1C42)** looks a song up with D2 as the bank, which it never sets: only host bits 0x421.2,
+  0x422.0 and 0x423.6 come of it, depending on whatever D2 held.
+- Tables that are formulas: 0x42AA is i * i for all 256 words; 0x3BA6 is ((i / 12 + 8) & 15) << 4 | i % 12 for
+  0..0xBF (the octave and semitone of key + 0x60; past that the index runs into the pitch step table at 0x3C66, 0x600
+  bytes); 0x5EFE, 0x5FA8, 0x6052, 0x60FC are triangles over 128 (127 at 0, 0x20, 0x40, 0x60, 4 a step).
+- The main loop counts its passes in +0x185C (+2) and +0x1844 (+1); the original makes about 90 passes a frame with
+  music playing (scene state sc4_end).
+
 ## X1DREAM's DMA test patches 1ST's code (code + Beetle, 10 Nov 2026)
 
 The dream scene's start (S3 X1DREAM 0x06060BD0; the same code in X1ENDING, X1SAMPLE and the S2/PD/S1 copies) calls

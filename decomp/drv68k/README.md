@@ -36,13 +36,21 @@ Sound RAM 0 is the image's 0.
 | Range | What |
 |---|---|
 | 0x0000-0x00FF | 68000 vectors: stack 0xA000, reset 0x1000, timer interrupt 0x16E0 |
-| 0x0100-0x0FFF | host interface: system information, the current area map at 0x500, 8 command blocks of 16 bytes at 0x700 (+0 code, +1 reserved, +2.. 14 parameter bytes; the driver clears the code when it has done it) |
+| 0x0100-0x0FFF | host interface: system information, the current area map at 0x500, 8 command blocks of 16 bytes at 0x700 (+0 code, +1 reserved, +2.. 14 parameter bytes; the driver clears the code when it has done it). Its first 0x300 bytes are the 68000's vectors 64-255 (all 0x1A26); nothing else uses them |
 | 0x1000-0x6255 | code and its tables; 'SEGA' at 0x6252 is checked at start-up |
 | 0x61C8-0x7DFF | data |
-| 0x7000-0x9FFF | work area (A6 = 0x7000 throughout) |
+| 0x7000-0x9FFF | work area (A6 = 0x7000 throughout); its data ends at 0x9D80 (the note records), the stack is below 0xA000 |
+| 0xA000-0xAFFF | the area lists (the SH-2 copies SOUND.ENV's last 0x200 bytes here) |
+
+The header at 0x400 says the same: the area table at 0x440 lists (0x1000, 0x6000) code, (0xA000, 0x1000), (0x7000,
+0x3000). The SH-2 side (decomp/s3/1st_sound.c, X009/X039/X049's sound pollers) reads only the host interface (0x400-
+0x418, 0x4E0/0x4E1, the map at 0x500, the queue and its tables 0x700-0x7BF, the mixer block 0x480) and the areas from
+0xB000: nothing in 0x1000-0x6FFF. 1ST copies the driver's 0x7E00 bytes to sound RAM 0 at start-up.
 | A5 | the sound chip's registers (0x100000) |
 
 ## The driver patches itself
+
+(The C keeps the decision in a variable instead, `drv_midi_log`: "The whole driver" below.)
 
 At start-up (0x1714, from the reset routine) the driver reads the host's option byte 0x4E1. With its bit 6 clear it
 writes two `nop`s over 0x29DC, a `bsr 0x2A3A` in the sequence tick. SF3's games leave the bit clear, so in every
@@ -88,6 +96,53 @@ ours.
 | 89 | 0x2400 | `cmd_hw_check` | hardware self-tests (RAM, MIDI, outputs) |
 | 8A | 0x22E6 | `cmd_stream_params` | change a running stream's level, pan, pitch, sends |
 | 8B, 8C | 0x2584, 0x25FA | `cmd_8B`, `cmd_8C` | not in the 1995 manual: to read |
+
+## The whole driver (10 Nov 2026)
+
+`top.c` is the top level: the reset (0x1000: chip and work-area set-up, the 'SEGA' check, the start-up decisions,
+interrupts on), the main loop (0x10BA-0x1166, a pass at a time: `main_loop_pass`), the timer B interrupt (0x16E0,
+GCC's `interrupt_handler`), the other handlers and the 256 vectors. `start.S` is the only assembly: SR 0x2700, SP
+0xA000, then `drv_reset` (the reset vector and the fault handlers' "start again" come here; C can't set the stack).
+
+`tools/drv68k/build_driver.py SOUND.ENV OUT.ENV` builds a complete SOUND.ENV from the player's own: every C file and
+start.S, **-Os -flto** (-O2 is 6 KB too big for 0x1000-0x6FFF; -Os alone about 2 KB), linked as:
+
+| Range | What |
+|---|---|
+| 0x0000-0x03FF | the vectors (top.c): 26 the timer interrupt, 29 an empty one, 30 the original's rts quirk, 2/3/the rest the fault handlers |
+| 0x0400-0x0FFF | the host interface, SOUND.ENV's bytes |
+| 0x1000-0x6FFF | start.S, the code (about 19.7 KB), the tables the original keeps in its code range, the variables, the 'SEGA' tag last; about 250 bytes free |
+| 0x7000-0x7DFF | SOUND.ENV's bytes (zeros) |
+| 0x7E00-0x7FFF | SOUND.ENV's area map |
+
+The tables and cells the original keeps inside its code (`tools/drv68k/drvdata.py`: the pitch tables, the squares,
+the curve, the mixer presets, the mixer fade tables, the sequence streams at 0x5260, the note cells at 0x37A0, ...)
+are symbols the C reads through `DATA()` (drv.h). build_driver.py makes them C data from SOUND.ENV in its build folder
+(Sega's tables stay out of the repo); rtest.py puts the symbols at the original's addresses, so the routine tests read
+and scramble the same memory. Four tables are worked out instead (with them the image was 112 bytes too big): the
+mixer fade's triangles (lv0_b.c `fade_triangle`, the original's bytes for 0..0x87; past that the original reads its
+own code, so the tests that scramble the mixer fade record keep its current values 0-0x7F, as the driver does: rtest's
+`fix`). The original's self-patch at 0x29DC is `drv_midi_log`
+(lv0_a.c): on in the image, turned off at start-up when 0x4E1 bit 6 is clear, and never on again, like the nops.
+build_driver.py also walks the image's disassembly for the deepest stack (the main loop plus the timer interrupt on
+top: about 0xA000 - 620 = 0x9D92, above the note records' end 0x9D80; `player_tick` stays out of line for that).
+
+**Checked:** the routine tests (rtest.py, every file; also built with `--cflags=-Os`), the tick bench from game states and from
+a cold reset (`tickbench.py STATE --against OUT.ENV`, `--boot`), and Beetle (`tools/drv68k/beetle_check.py`: a state
+given the C driver against the same state on the original). On the bench the C is the original exactly: chip writes,
+host interface, work area. The one known difference: the song stop (0x1C42) looks a song up with a leftover D2 as
+the bank, which only sets or clears host bits 0x421.2, 0x422.0, 0x423.6; the C looks up bank 0.
+
+**Timer A depends on the main loop's speed** (seen in Beetle): the main loop polls timer A once a pass and reloads it
+when its work starts, so the period is 178 samples plus the wait for the poll; and the timer B interrupt resets both
+timers' pending bits (0x422 = 0xC0), so a timer A tick that comes just before it is lost. Timer A runs the players'
+fades and the slots' pitch modulation and envelopes. In Beetle (4 music states, 600 frames each, nominal 2478 ticks)
+the original gets 66-71% of the nominal rate as it is and 90-96% with the interrupt resetting timer B's bit only
+(beetle_check.py --no-race, a diagnostic); the C, slower (on the bench about 1.3x the instructions in the interrupt,
+1.55x in the main loop), gets 87-101% of the original's ticks as it is and 82-93% without the loss. So the C's
+timer A effects run up to about 10-15% slower than the original's in places. The two runs' work areas part from the
+first frames on for that reason (and frame ends falling at different points of the slower interrupt), not from what
+the C does: the bench, which has no such timing, keeps them alike.
 
 ## Order of work
 

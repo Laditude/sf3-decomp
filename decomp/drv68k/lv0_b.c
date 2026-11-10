@@ -12,8 +12,8 @@
 #define MIX_FLAGS       (WORK + 0x1831)     /* bit 7: affects how a stream's level bits are written (0x22E6) */
 #define MIDI_LOG_POS    (WORK + 0x1868)     /* u16: next free byte of the MIDI message log (ring of 0x400 bytes) */
 #define MIDI_LOG        (WORK + 0x2000)
-#define SEQ_STREAMS     0x5260              /* 8 sequence-stream records of 0x20 bytes, inside the code range (the
-                                             * driver fills them while running) */
+#define SEQ_STREAMS     DATA(drv_seq_streams)   /* 8 sequence-stream records of 0x20 bytes, inside the original's code
+                                             * range at 0x5260 (the driver fills them while running) */
 #define POINTER_412     0x0412              /* u32 in the host interface: points at a record whose +6 and +7 pick
                                              * the chip's mixer-register groups 0x700 and 0x780 for 0x5842 */
 
@@ -32,7 +32,8 @@ void chip_slots_keep_high_bits(void)
  * driver's start-up check: used at 0x10B2) */
 void host_marker_check(void)
 {
-    if (M8(0x1754) != 0x0D || M8(0x1755) != 0x0A || M8(0x1756) != 0x0D || M8(0x1757) != 0x0A)
+    if (M8(DATA(drv_marker)) != 0x0D || M8(DATA(drv_marker) + 1) != 0x0A || M8(DATA(drv_marker) + 2) != 0x0D
+        || M8(DATA(drv_marker) + 3) != 0x0A)
         M8(0x421) |= 0x10;
 }
 
@@ -205,14 +206,14 @@ void slot_env_load(u32 tone, u32 slot)
 {
     u32 a1, w2, w3;
     M32(slot + 0x0C) = 0;
-    a1 = M32(0x37A4);
+    a1 = M32(DATA(drv_note_cells) + 4);
     a1 += M16(a1 + 6);
     a1 += (u32)M8(tone + 0x1F) * 4;
-    M16(slot + 0x18) = M16(0x42AA + (u32)M8(a1) * 2) >> 2;
-    M32(slot + 0x10) = (u32)M16(0x42AA + (u32)M8(a1 + 1) * 2) << 8;
-    w2 = M16(0x42AA + (u32)M8(a1 + 2) * 2) >> 4;
+    M16(slot + 0x18) = M16(DATA(drv_squares) + (u32)M8(a1) * 2) >> 2;
+    M32(slot + 0x10) = (u32)M16(DATA(drv_squares) + (u32)M8(a1 + 1) * 2) << 8;
+    w2 = M16(DATA(drv_squares) + (u32)M8(a1 + 2) * 2) >> 4;
     M16(slot + 0x1A) = (u16)w2;
-    w3 = M16(0x42AA + (u32)M8(a1 + 3) * 2) >> 6;
+    w3 = M16(DATA(drv_squares) + (u32)M8(a1 + 3) * 2) >> 6;
     if (w3 == 0)
         w2 >>= 1;
     else
@@ -260,7 +261,7 @@ void chip_clear_0c00(void)
  * byte is set. Callers pass a byte (the original keeps D0's upper word as it was; here it comes back 0) */
 u32 step_table_signed(u32 d0)
 {
-    u32 v = M16(0x42AA + (d0 & 0x7F) * 2);
+    u32 v = M16(DATA(drv_squares) + (d0 & 0x7F) * 2);
     if (d0 & 0x80)
         v = (0 - v) & 0xFFFF;
     return v;
@@ -469,11 +470,11 @@ control:
         d1 += d7;
         goto after_event;
     } else if (d2 >= 0x88 && d2 <= 0x8B) {      /* add a constant to the first sum */
-        d3 = M16(0x5542 + (d7 & 0xFFFF));
+        d3 = M16(DATA(drv_seq_add) + (d7 & 0xFFFF));
         d6 += d3;
         goto again;
     } else if (d2 >= 0x8C && d2 <= 0x8F) {      /* add a constant to the second sum */
-        d3 = M16(0x5542 + (d7 & 0xFFFF));
+        d3 = M16(DATA(drv_seq_add) + (d7 & 0xFFFF));
         d1 += d3;
         goto again;
     }
@@ -526,6 +527,18 @@ static u32 fade_value(u32 rec, u32 k, u32 cur, u32 target)
     return cur & 0x7F;
 }
 
+/* the four level tables of 0x5842 (0x5EFE, 0x5FA8, 0x6052 and 0x60FC in the original, 0x88 bytes each): triangles over
+ * the second value's circle of 128 that peak (127) at 0, 0x20, 0x40 and 0x60 and fall by 4 a step to 0. Worked out
+ * here: they are the original's bytes for 0..0x87 (past those it reads its own code; the values only reach 0x7F) */
+static u32 fade_triangle(u32 i, u32 peak)
+{
+    u32 d = (i - peak) & 0x7F;
+    s32 v;
+    if (d > 64) d = 128 - d;
+    v = 128 - 4 * (s32)d;
+    return v < 0 ? 0 : v > 127 ? 127 : (u32)v;
+}
+
 /* 0x5842 (A6 = a fading record; in: D2-D4 the three targets, D5-D7 the three current values, all bytes): move each of
  * the record's three values (+0, +2, +4: volume-like 0-0x7F levels) a step towards its target: when current != target,
  * flag +0x2C bit 0 is set, the value gets the step at +6/+8/+0xA added, and the countdown at +0x20/+0x22/+0x24 loses the
@@ -534,8 +547,8 @@ static u32 fade_value(u32 rec, u32 k, u32 cur, u32 target)
  * levels worked out from table lookups: +0x5A from the first value; +0x4C from the third (folded to 0-0x3F around bit
  * 6); a 2-D table (at 0x5A6A, 0x21 wide) by the folded second and third values goes into the A3 words (+8, +0xA) of
  * group 0x780, and +0x4E..+0x58 from the tables at 0x5EFE, 0x5FA8, 0x6052, 0x60FC and 0x61C8 (twice: by the second
- * value and by 0x80 minus it), scaled by a gain from the table at 0x5EAC. The names of these three values (volume,
- * pan, ...) aren't settled */
+ * value and by 0x80 minus it; the first four are triangles, fade_triangle), scaled by a gain from the table at 0x5EAC.
+ * The names of these three values (volume, pan, ...) aren't settled */
 void mixer_fade_step(u32 rec, u32 d2, u32 d3, u32 d4, u32 d5, u32 d6, u32 d7)
 {
     u32 a2 = M32(POINTER_412);
@@ -552,9 +565,9 @@ void mixer_fade_step(u32 rec, u32 d2, u32 d3, u32 d4, u32 d5, u32 d6, u32 d7)
     M8(rec + 2) = (u8)d6;
     M8(rec + 4) = (u8)d7;
 
-    M16(a4 + 0x5A) = (u16)((u32)M8(0x58F8 + d5) << 8);
+    M16(a4 + 0x5A) = (u16)((u32)M8(DATA(drv_tab_58f8) + d5) << 8);
     d0 = (d7 & 0x40) ? ((0x80 - d7) & 0xFF) : d7;
-    M16(a4 + 0x4C) = (u16)((u32)M8(0x599A + d0) << 8);
+    M16(a4 + 0x4C) = (u16)((u32)M8(DATA(drv_tab_599a) + d0) << 8);
 
     t4 = d0 & 0x3F;                                     /* d0 still the folded third value */
     if (t4 & 0x20)
@@ -564,7 +577,7 @@ void mixer_fade_step(u32 rec, u32 d2, u32 d3, u32 d4, u32 d5, u32 d6, u32 d7)
     if (t1 & 0x20)
         t1 = (0x40 - d0) & 0xFF;
     idx = (t1 * 0x20 + t1 + t4) & 0xFFFF;
-    d0 = M8(0x5A6A + idx);
+    d0 = M8(DATA(drv_tab_5a6a) + idx);
     if (d6 & 0x40) {
         d0 = (d0 + M16(a3)) & 0xFFFF;
         M16(a3 + 8) = (u16)d0;
@@ -575,11 +588,11 @@ void mixer_fade_step(u32 rec, u32 d2, u32 d3, u32 d4, u32 d5, u32 d6, u32 d7)
         M16(a3 + 0xA) = (u16)d0;
     }
 
-    g = M8(0x5EAC + t4);
-    M16(a4 + 0x4E) = fade_word(M8(0x5EFE + d6), 0x20, g);
-    M16(a4 + 0x50) = fade_word(M8(0x5FA8 + d6), 0x20, g);
-    M16(a4 + 0x52) = fade_word(M8(0x6052 + d6), 0x20, g);
-    M16(a4 + 0x54) = fade_word(M8(0x60FC + d6), 0x20, g);
-    M16(a4 + 0x58) = fade_word(M8(0x61C8 + d6), 0x50, g);
-    M16(a4 + 0x56) = fade_word(M8(0x61C8 + ((0x80 - d6) & 0xFF)), 0x50, g);
+    g = M8(DATA(drv_tab_5eac) + t4);
+    M16(a4 + 0x4E) = fade_word(fade_triangle(d6, 0x00), 0x20, g);
+    M16(a4 + 0x50) = fade_word(fade_triangle(d6, 0x20), 0x20, g);
+    M16(a4 + 0x52) = fade_word(fade_triangle(d6, 0x40), 0x20, g);
+    M16(a4 + 0x54) = fade_word(fade_triangle(d6, 0x60), 0x20, g);
+    M16(a4 + 0x58) = fade_word(M8(DATA(drv_tab_61c8) + d6), 0x50, g);
+    M16(a4 + 0x56) = fade_word(M8(DATA(drv_tab_61c8) + ((0x80 - d6) & 0xFF)), 0x50, g);
 }
