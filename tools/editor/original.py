@@ -20,26 +20,44 @@ from build_scenes import battle_tables, apply_ai, apply_ai_extras, facing_bits, 
 from paths import WORK
 
 PROJ = os.environ.get('SF3_ORIG_PROJECT') or os.path.join(ROOT, 'original')    # (tests use their own folders)
-DISCS = ('S3', 'PD')                        # the discs this version builds for (S1 and S2 to come)
+DISCS = ('S3', 'PD', 'S2', 'S1')            # the discs this version builds for
 # each disc's scene table in X002 (file offset, rows) and the word in RAM that points at it (X002 reads it at boot)
-TABLE = {'S3': (0x57D0, 169), 'PD': (0x58BC, 30)}
-TABLE_PTR = {'S3': 0x06030260, 'PD': 0x0602FA9C}
+TABLE = {'S3': (0x57D0, 169), 'PD': (0x58BC, 30), 'S2': (0x4BD8, 206), 'S1': (0x47A4, 173)}
+TABLE_PTR = {'S3': 0x06030260, 'PD': 0x0602FA9C, 'S2': 0x0602F8B8, 'S1': 0x0602DA74}
+# the game state's pointer and the field state's (a scene request: game state +0x10 the row, field state +4 999); S1's
+# X002 loads at 0x06028800 (the others' at 0x0602A000), the words at the same offsets
+GS_PTR = {'S1': 0x06028854}
+FIELD_PTR = {'S1': 0x0602886C}
+def gs_ptr(disc): return GS_PTR.get(disc, 0x0602A054)
+def field_ptr(disc): return FIELD_PTR.get(disc, 0x0602A06C)
 # a state of each disc for Run in game. S3: a town with the player in control, the row asked for there (game state
 # +0x10, field state +4 = 999). PD: battle prep with a party picked and "Are you prepared to go forth into the
 # temple?" open (Work/runs/scenes/pd_ready.state, made from a viewer state of the player's PD): YES, and the scene
 # number prep sets for the first battle (row 4, X1BTLPRE's own code, not its warps) is changed to the row (enter_pd)
 STATES = {'S3': os.path.join(WORK, 'runs', 'scenes', 'sc56_end.state'),
-          'PD': os.path.join(WORK, 'runs', 'scenes', 'pd_ready.state')}
+          'PD': os.path.join(WORK, 'runs', 'scenes', 'pd_ready.state'),
+          # S2: Saraband Docks (row 47) after a new game's first battle, the player in control (made on the player's
+          # disc: the earlier S2 states are an older core's)
+          'S2': os.path.join(WORK, 'runs', 'scenes', 's2_docks.state'),
+          # S1: a new game's opening on the player's disc (row 39 X1OP102) just before it leaves for row 40 by itself;
+          # the scene word is changed then (enter_switch): its field takes no request in the opening
+          'S1': os.path.join(WORK, 'runs', 'scenes', 's1_opening.state')}
 # the place names in the dialogue banks (string base + row; a save made in a scene lists it, X032 0x0608B948), and a
 # row whose bank the editor reads them from
-PLACE_BASE = {'S3': 0x20A, 'PD': 0x20B}
-PLACE_ROW = {'S3': 78, 'PD': 4}
+PLACE_BASE = {'S3': 0x20A, 'PD': 0x20B, 'S2': 0x1E5, 'S1': 0x593}
+PLACE_ROW = {'S3': 78, 'PD': 4, 'S2': 7, 'S1': 6}
 
 # New battles (docs/BATTLE_EDITOR_ORIGINAL.md "New battles"). The scene table can't grow without engine work, so a new
 # battle takes a row the game never reaches: developer rooms only a debug menu opens (no warp, scene change, menu or
 # new game leads to them; each row's file serves that row alone).
 FREE_ROWS = {'S3': (165, 166, 167, 168),    # X1KANSHO, X1SAMPLE, X1SHOP_T, X1RYUTA
-             'PD': (29,)}                   # X1SHOP_T
+             'PD': (29,),                   # X1SHOP_T
+             # X1SHOP_T, X1TMAP01, X1TEST01, X1TM_OC, X1AMIDA, X1T_KABE, X1LVD_A, X1LVD_B, X1HOR (203 and 205 share
+             # X1SAMPLE with row 0; 200 X1T_MIZU is reached from row 188)
+             'S2': (1, 195, 196, 197, 198, 199, 201, 202, 204),
+             # none on S1: its exits are one table in X002 (0x0602DBB8, a literal points at it, data follows it), so a new
+             # battle's exits and a way in have nowhere to go without engine work; its own battles are edited in place
+             'S1': ()}
 # Battle ids. The engine sets flag 0x380 + id when a battle is won (X007 0x0605AF48); an S2 save brings S1's won flags
 # and S3's brings S2's (X002 0x0602B28C, 0x0602B3D4), so a new id must be one no scenario's battle has: S1 0x01-0x21
 # and 0x79-0x7B, S2 0x29-0x4F, S3 0x51-0x77. X012 treats ids above 109 as the bonus battles' (one active table, game
@@ -47,10 +65,12 @@ FREE_ROWS = {'S3': (165, 166, 167, 168),    # X1KANSHO, X1SAMPLE, X1SHOP_T, X1RY
 # 33-42; the PD's 0x79-0x7F battles, rows 4-10) one of the second. The PD's own are 0x23-0x25 and 0x79-0x7F, and it can
 # read an S3 record (X1F3BKUP), so its new ids avoid S3's too.
 IDS = {'S3': ((0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x50), (0x78, 0x7C, 0x7D, 0x7E, 0x7F)),
-       'PD': ((0x22, 0x26, 0x27, 0x28, 0x50, 0x78), ())}
+       'PD': ((0x22, 0x26, 0x27, 0x28, 0x50, 0x78), ()),
+       'S2': ((0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x50, 0x78, 0x7C, 0x7D, 0x7E, 0x7F), ()),
+       'S1': ((), ())}
 # the ids above which X012 plays a battle as a bonus battle; the PD's X012 has no such rule (no compare with 109: its own
 # battles are 0x79-0x7F), so there any free id serves and a multi-front copy is cut to the force's front as on S3
-BONUS_ABOVE = {'S3': 109, 'PD': None}
+BONUS_ABOVE = {'S3': 109, 'PD': None, 'S2': None, 'S1': None}       # (S2's X012 has no compare with 109 either)
 
 
 def bonus(disc, battle_id):
@@ -59,7 +79,7 @@ def bonus(disc, battle_id):
 # and retreat scenes (9, 10, 11). A new battle runs the base's with these off unless asked (its "keep" list); its
 # setup (0-3), deployment (26, 27), AI (19, 20, 33, 34) and rounds (31) hooks stay.
 STORY_HOOKS = (4, 5, 6, 7, 8, 9, 10, 11)
-FORCE_GROUP = {'S3': 3, 'PD': 1}     # the force's group on the disc (game state +0x102): its battles' own table
+FORCE_GROUP = {'S3': 3, 'PD': 1, 'S2': 2, 'S1': 1}     # the force's group on the disc (game state +0x102): its battles' own table
 # story hooks a copy always keeps: X1BTL324's and X1BTL327's setup (hook 27) puts force members on the enemy side
 # (their AI and side bytes, +0x96 +0x97: the possessed, the members kept in flag bytes 0xD08 on) and only their victory
 # hook (9) puts them back: off, those characters would stay so after the battle
@@ -76,6 +96,46 @@ BATTLE_ENTRY = 1            # the entry the story's warps into a battle give (S3
 def check_disc(disc):
     if disc not in DISCS: raise ValueError(f'{disc}: not an original disc this version builds for ({", ".join(DISCS)})')
     return disc
+
+
+# a battle file's layout: where the scene loads, the header word that points at P (P+0: the five placement tables'
+# pointers), the slots a table holds, where its regions, points and paths start (docs/BATTLE_TABLES.md; S1's 72-slot
+# tables put them 0x410 later, tools/port/s1layout.py)
+LAYOUTS = {'S1': dict(base=0x0605F000, p=0x18, slots=72, regions=0xEAA),
+           'S3': dict(base=0x0605E000, p=0x24, slots=52, regions=0xA9A)}
+def layout(disc): return LAYOUTS['S1' if disc == 'S1' else 'S3']
+
+
+def disc_tables(disc, x1):
+    """[(table 1..5, file offset)] of a battle file in its disc's layout (build_scenes.battle_tables for S3's)"""
+    L = layout(disc); B = L['base']
+    rl = lambda a: struct.unpack_from('>I', x1, a - B)[0]
+    p = struct.unpack_from('>I', x1, L['p'])[0]
+    if not B <= p < B + len(x1): raise ValueError('not a battle scene')
+    q = rl(p)
+    return [(k + 1, rl(q + 4 * k) - B) for k in range(5) if rl(q + 4 * k)]
+
+
+def s3_view(disc, x1, off):
+    """a table as S3 lays it out (52 slots, then regions, points, paths, spawn points), for build_scenes' AI edits"""
+    L = layout(disc)
+    return bytearray(x1[off:off + 0x0A + 52 * 0x34] + x1[off + L['regions']:off + L['regions'] + 0x580])
+
+
+def from_s3_view(disc, x1, off, v):
+    L = layout(disc)
+    x1[off:off + 0x0A + 52 * 0x34] = v[:0x0A + 52 * 0x34]
+    x1[off + L['regions']:off + L['regions'] + 0x580] = v[0xA9A:0xA9A + 0x580]
+
+
+def ai_edit(disc, x1, off, so, spec, where):
+    """build_scenes.apply_ai on a slot of a table in the disc's layout (S1's through an S3-shaped view)"""
+    if layout(disc)['regions'] == 0xA9A: return apply_ai(x1, off, so, spec, where)
+    if (so - off - 0x0A) // 0x34 >= 52: raise ValueError(f'{where}: AI orders on S1 slots past 51 are not built')
+    v = s3_view(disc, x1, off)
+    r = apply_ai(v, 0, so - off, spec, where)
+    from_s3_view(disc, x1, off, v)
+    return r
 
 
 def project_path(disc): return os.path.join(PROJ, check_disc(disc), 'battles.json')
@@ -148,10 +208,13 @@ class Source:
     def words(self, row):
         """the warp words of a row's section in its scene file: [(exit, scene, entry, guard)] (the disc's, read once)"""
         cache = self.__dict__.setdefault('_words', {})
+        if self.disc == 'S1': return []                      # (S1's exits are in X002's table, not its scene files)
         if int(row) not in cache:
             name, x1 = self.file(row)
             if not x1 or struct.unpack_from('>I', x1, 0)[0] != 0xD001402B: cache[int(row)] = []
-            else: cache[int(row)] = [fields(w) for w in section(warp_table(x1)[1], int(row))]
+            else:
+                try: cache[int(row)] = [fields(w) for w in section(warp_table(x1)[1], int(row))]
+                except ValueError: cache[int(row)] = []      # (a file whose +0x18 is no warp table)
         return cache[int(row)]
 
     def place_names(self):
@@ -171,12 +234,14 @@ class Source:
 # number, 0x1FF ends; X002 0x0602C6F8 takes the first word of the current scene's section for the exit whose guard
 # flag is clear, 0xFFF none) ----
 def warp_table(x1):
-    """(offset, words with the closing 0x1FF) of a scene file's warp table"""
+    """(offset, words with the closing 0x1FF) of a scene file's warp table; ValueError when +0x18 leads to none"""
     at = o = struct.unpack_from('>I', x1, 0x18)[0] - SCENE_BASE
+    if not 0x40 <= at < len(x1): raise ValueError('no warp table')
     out = []
-    while True:
+    while o + 4 <= len(x1):
         w = struct.unpack_from('>I', x1, o)[0]; o += 4; out.append(w)
         if w == 0x1FF: return at, out
+    raise ValueError('no warp table (it runs past the file)')
 
 
 def section(words, scene):
@@ -375,14 +440,18 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
         struct.pack_into('>I', x1, 12 * s + 8, ret0); off.append(s)
     r, fronts = new_row(src, row, nb)
     if fronts:                                   # the force's front only: the others' monsters kept off the field
-        tabs = dict(battle_tables(bytes(x1)))
+        tabs = dict(disc_tables(src.disc, bytes(x1)))
         for t in fronts[1:]:
             off_, n = tabs[t], struct.unpack_from('>h', x1, tabs[t])[0]
+            # kept off as reserves no event calls in, and inert (slot +48 flag 0x40: X007 counts no such monster for
+            # victory and passes it over in the turn order), keeping every unit's number: S2's X1BTL222 has kept hooks
+            # that bring front-4 units in by number (with them taken out, x = -1, a hook moved a stale record instead)
             for i in range(n):
                 so = off_ + 0x0A + 0x34 * i
                 m = struct.unpack_from('>h', x1, so)[0]
-                if m >= 0 and m not in TOKENS:
+                if m >= 0 and m != 0x5B:                 # (X019's tokens are monsters there too)
                     x1[so + 13] = (x1[so + 13] & 0x80) | RESERVE_OFF; x1[so + 15] = (x1[so + 15] & 0xF0) | 0xF
+                    struct.pack_into('>H', x1, so + 48, struct.unpack_from('>H', x1, so + 48)[0] | 0x40)
         off.append(f'front {fronts[0]} only (tables {", ".join(map(str, fronts[1:]))} kept off)')
     x1, log = apply_battle(bytes(x1), battle or {}, disc, where)
     log = ([f'story hooks off: {", ".join(map(str, off))}'] if off else []) + log
@@ -423,7 +492,7 @@ def new_row(src, row, nb):
     Copies of S3's bonus battles (ids above 109) keep theirs: X012 uses the active group's table only."""
     r = dict(src.src.row(nb['base'])); r['x1'] = src.src.row(int(row))['x1']; r['chp'] = nb['battle_id']
     if bonus(src.disc, nb['battle_id']) or {6, 8} & set(nb.get('keep', [])): return r, []
-    fronts = [t for t, _ in battle_tables(src.x1(nb['base'])[1]) if 1 <= t <= 4]
+    fronts = [t for t, _ in disc_tables(src.disc, src.x1(nb['base'])[1]) if 1 <= t <= 4]
     if len(fronts) < 2: return r, []
     # modes 1-3 switch fronts (X007 0x06056D68); 4 (X1BTL324, X1BTL327, the bonus battles) is another thing: the
     # scene's own units (header slot 42) added to the sprite sheets X007 loads, kept
@@ -440,7 +509,7 @@ def new_row(src, row, nb):
 # clears when a battle loads), its lines added to the battle's dialogue bank. The code calls the engine through its
 # modules' export slots only (scenes/sdk/sf3.h); what needs SF3Sync's cartridge is refused.
 EVENT_DISCS = ('S3',)           # the PD's export slots are not checked against the SDK yet
-EVENT_BANK = {'S3': 0, 'PD': 3}    # the flag names of the disc (tools/text/flagindex)
+EVENT_BANK = {'S3': 0, 'PD': 3, 'S2': 2, 'S1': 1}    # the flag names of the disc (tools/text/flagindex)
 NOT_ON_ORIGINALS = {'complete_save': 'a Gaiden\'s complete save', 'leave': 'a character leaving the force'}
 
 
@@ -529,12 +598,13 @@ def apply_battle(x1, bt, disc, where):
     for k, v in bt.get('slots', {}).items():
         t_, s_ = str(k).split(':')
         slots[(int(t_), int(s_))] = v if isinstance(v, dict) else {'monster': v}
-    tabs = dict(battle_tables(x1))
+    tabs = dict(disc_tables(disc, x1))
+    most = 52                                         # (S1's tables hold 72, but its AI edits go through S3's shape)
     for k, a in enumerate(bt.get('add', [])):           # after each table's slots, in order (unit numbers follow)
         t = num(a.get('table', next(iter(tabs))))
         if t not in tabs: raise ValueError(f'{where}: "add" {k}: the battle has no table {t}')
         off = tabs[t]; n = struct.unpack_from('>h', x1, off)[0]
-        if n >= 52: raise ValueError(f'{where}: "add" {k}: table {t} has 52 slots already')
+        if n >= most: raise ValueError(f'{where}: "add" {k}: table {t} has {most} slots already')
         so = off + 0x0A + 0x34 * n
         sl = lambda i: struct.unpack_from('>h', x1, off + 0x0A + 0x34 * i)[0]
         if a.get('force'):                               # a force place: a copy of the table's first one
@@ -554,14 +624,14 @@ def apply_battle(x1, bt, disc, where):
         x1[so:so + 0x34] = x1[src:src + 0x34]
         struct.pack_into('>hhh', x1, so, mid, num(a['x']), num(a['y']))
         if 'item' in a: struct.pack_into('>hh', x1, so + 6, num(a['item']), 1)    # held, dropped when it falls
-        if 'ai' in a: apply_ai(x1, off, so, a['ai'], f'{where}: "add" {k}')
+        if 'ai' in a: ai_edit(disc, x1, off, so, a['ai'], f'{where}: "add" {k}')
         if any(q in a for q in ('still', 'until_flag', 'favours', 'revenge')): apply_ai_extras(x1, so, a, f'{where}: "add" {k}')
         if a.get('reserve'): x1[so + 13] = (x1[so + 13] & 0x80) | 2
         if a.get('ally'): x1[so + 17] = 0
         if 'facing' in a: x1[so + 16] = (x1[so + 16] & 0x1F) | facing_bits(a['facing'], f'{where}: "add" {k}')
         struct.pack_into('>h', x1, off, n + 1); log.append(f'{t}:{n} added {mid:#x}')
     done = set()
-    for t, off in battle_tables(x1):
+    for t, off in disc_tables(disc, x1):
         for i in range(struct.unpack_from('>h', x1, off)[0]):
             so = off + 0x0A + 0x34 * i
             m = struct.unpack_from('>h', x1, so)[0]
@@ -577,7 +647,7 @@ def apply_battle(x1, bt, disc, where):
                 else:
                     struct.pack_into('>hh', x1, so + 2, num(v.get('x', struct.unpack_from('>h', x1, so + 2)[0])),
                                      num(v.get('y', struct.unpack_from('>h', x1, so + 4)[0])))
-                if 'ai' in v: apply_ai(x1, off, so, v['ai'], f'{where}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
+                if 'ai' in v: ai_edit(disc, x1, off, so, v['ai'], f'{where}: "slots" {t}:{i}'); log.append(f'{t}:{i} AI')
                 if any(q in v for q in ('still', 'until_flag', 'favours', 'revenge')):
                     log.append(f'{t}:{i} ' + ', '.join(apply_ai_extras(x1, so, v, f'{where}: "slots" {t}:{i}')))
                 if v.get('reserve'): x1[so + 13] = (x1[so + 13] & 0x80) | 2; log.append(f'{t}:{i} reserve')
@@ -659,24 +729,34 @@ def place_banks(src, new, out, appends=None):
     return files
 
 
-def enter_pd(h, row, entry=1, frames=6000):
-    """the PD from STATES['PD'] (battle prep, "Are you prepared...?" open) to a row: YES (Saturn A, RetroPad B), and
-    the frame X1BTLPRE sets scene 4 for its first battle the scene word becomes the row's (its X002 then loads the row's
-    files); lines tapped through until a battle has its id (game state +0x18) or a non-battle row's file is in.
-    True when the row is reached"""
-    gs = h.r32(0x0602A054)
+# discs whose Run in game states take no scene request: the game's own next scene change is caught and its scene word
+# made the row's. PD: battle prep's YES sets row 4 for its first battle (X1BTLPRE's code, not its warps); S1: the
+# opening (STATES['S1'], row 39 X1OP102, a new game on the player's disc) leaves for row 40 by itself
+SWITCH = {'PD': ('to', 4), 'S1': ('from', 39)}
+
+
+def enter_switch(h, disc, row, entry=1, frames=6000):
+    """the disc from its STATES state to a row (SWITCH): confirm pressed on, and the frame the game sets its next scene
+    the scene word becomes the row's (X002 then loads the row's files); lines tapped through until a battle has its id
+    (game state +0x18) or a non-battle row's file is in. True when the row is reached"""
+    gs = h.r32(gs_ptr(disc))
     scene = lambda: struct.unpack('>H', h.read(gs + 0x10, 2))[0]
+    kind, at = SWITCH[disc]
     h.hold('B', 6, 10)
-    switched = row == 4
+    switched = kind == 'to' and row == at
     for f in range(frames):
         h.run(1)
-        if not switched and scene() == 4:
+        if not switched and (scene() == at if kind == 'to' else scene() != at):
             h.write(gs + 0x10, struct.pack('>HH', row, entry)); switched = True
+        if not switched and kind == 'from' and f % 30 == 0: h.hold('B', 4, 4)
         if switched and f % 60 == 0:
             if struct.unpack('>h', h.read(gs + 0x18, 2))[0] > 0 and scene() == row: return True
-            if scene() == row and h.read(SCENE_BASE, 4) == b'\xd0\x01\x40\x2b' and f > 600: return True
+            if scene() == row and h.read(layout(disc)['base'], 4) == b'\xd0\x01\x40\x2b' and f > 600: return True
             h.hold('B', 6, 10)
     return False
+
+
+def enter_pd(h, row, entry=1, frames=6000): return enter_switch(h, 'PD', row, entry, frames)
 
 
 def table_rows(disc, src=None):

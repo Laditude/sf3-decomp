@@ -872,13 +872,14 @@ def battle_script(sdir, cfg, x5, bank):
 
 def reserve_units(x1):
     """the battle's reserve monster units (slot group >= 2), numbered as X012 deploys them: 0x80 up in table order,
-    slots with a monster id and a cell (0x5B guests and tokens take no number)"""
+    slots with a monster id and a cell (0x5B guests place a character and take no number; X019's tokens 0xB7 and 0xBC
+    are monsters there and take one: X012 0x06074EC0, S2 X1BTL222's unit 0x8D)"""
     u, out = 0x80, set()
     for t, off in battle_tables(x1):
         for i in range(struct.unpack_from('>h', x1, off)[0]):
             so = off + 0x0A + 0x34 * i
             m, x = struct.unpack_from('>hh', x1, so)
-            if m < 0 or m in TOKENS or x == -1: continue
+            if m < 0 or m == 0x5B or x == -1: continue
             if (x1[so + 13] & 0x7F) >= 2: out.add(u)
             u += 1
     return out

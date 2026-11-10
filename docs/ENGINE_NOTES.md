@@ -150,7 +150,8 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   0x060B9000 / 0x060BA000 / 0x060B6000, then export 22 (frame wait 0x060111C0 stubbed); it matched the game.
 - Deployment X012 export 8 (0x06074BF8): characters whose force nibble = table index fill that
   table's −1 slots; monster units are numbered 0x80, 0x81… in placement order across tables 1–4
-  (0x5B guests take no number). **Scene scripts refer to monster units by these numbers**, so
+  (0x5B guests take no number; X019's tokens 0xB7 and 0xBC are monsters there and do: X012 0x06074EC0, S2
+  X1BTL222's unit 0x8D holds 0xB7). **Scene scripts refer to monster units by these numbers**, so
   adding or removing slots shifts them.
 
 ### Sides and control (code)

@@ -50,9 +50,8 @@ function status(msg, cls = '') { const s = $('status'); s.textContent = msg; s.c
 // opened as game scenes but editable (the disc's own monsters), saved to the disc's project, built into a patched copy
 // of the image (Check build) and played on it (Run in game)
 const ORIG = new URLSearchParams(location.search).get('orig');
-// the editor's bank that shows each disc's battles (its map and tables: the PD port's are the disc's byte for byte;
-// the battle id shown is the disc's own, from its scene table)
-const ORIG_BANK = { S3: 0, PD: 3 };
+// the editor's bank that shows each disc's battles (their maps; the tables and battle ids are read from the disc)
+const ORIG_BANK = { S3: 0, PD: 3, S2: 2, S1: 1 };
 const ro = () => !!S.template && !S.orig;            // a game scene, read only (an original disc's battle is not)
 async function loadOrig(pick) {
   document.body.classList.add('orig');
@@ -82,6 +81,8 @@ async function openOrig(row) {
   const entry = (S.origList || []).find((b) => b.row === row) || {}, nb = entry.new;
   await openTemplate(ORIG_BANK[ORIG], nb ? nb.base : row);    // a new battle: its base's map and tables
   S.orig = { disc: ORIG, row, nb, battle_id: entry.battle_id };
+  // the tables from the disc's own file (the bank shows the SF3Sync port's: S2 changed some of them)
+  S.battle = await api(`/api/orig/${ORIG}/battleinfo/${nb ? nb.base : row}`);
   // a game scene's controls stay off except what an original battle uses: save, build, run, + Enemy
   for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor']) $(id).disabled = false;
   const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
@@ -124,7 +125,9 @@ const ORIG_SCRIPT_START = `# This new battle's own story. Name a unit with "Name
 // the Battle tab's line on an original disc's battle: edited in place, or a new battle and how the story reaches it
 function origWords() {
   const o = S.orig, nb = o.nb;
-  if (!nb) return `The original ${o.disc} disc's row ${o.row} (${esc(S.battle.x1 || '')}), battle ${(o.battle_id || 0).toString(16)}: edited in place`;
+  const shared = ((S.origList || []).find((q) => q.row === o.row) || {}).shared || [];
+  if (!nb) return `The original ${o.disc} disc's row ${o.row} (${esc(S.battle.x1 || '')}), battle ${(o.battle_id || 0).toString(16)}: edited in place`
+    + (shared.length ? `. <b>Its file also plays row${shared.length > 1 ? 's' : ''} ${shared.join(', ')}</b> (the disc's own code may swap monsters per row): an edit here changes ${shared.length > 1 ? 'them' : 'it'} too` : '');
   const b = (S.origList || []).find((q) => q.row === o.row) || {};
   return `New battle in row ${o.row}: a copy of row ${nb.base} (${esc(S.battle.x1 || '')}), battle ${nb.battle_id.toString(16)}`
     + `${nb.name ? `, "${esc(nb.name)}"` : ''} (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
@@ -1815,8 +1818,14 @@ function battleUnits() {
   const out = [], add = (S.config.battle && S.config.battle.add) || [];
   let u = 0x80;
   for (const t of S.battle.tables) {
-    // a monster slot without a cell (x = -1) is no unit (X012 0x06074EC0 skips it: S2 X1BTL209 table 4, S1 X1BTL128)
-    for (const sl of t.slots) if (sl.id >= 0 && !TOKENS.has(sl.id) && sl.x !== -1) out.push({ unit: u++, t: t.table, sl });
+    // a monster slot without a cell (x = -1) is no unit (X012 0x06074EC0 skips it: S2 X1BTL209 table 4, S1 X1BTL128);
+    // a guest (0x5B) places a character; X019's tokens (0xB7, 0xBC) are monsters there and take the next number (the
+    // records hold them: S2 X1BTL222's 0x8D is its 0xB7), so the units after them count them
+    for (const sl of t.slots) {
+      if (sl.id < 0 || sl.x === -1 || sl.id === 0x5B) continue;
+      if (TOKENS.has(sl.id)) { u++; continue; }
+      out.push({ unit: u++, t: t.table, sl });
+    }
     // added force places (a.force) are no units
     add.forEach((a, k) => { if (parseNum(a.table) === t.table && !a.force) out.push({ unit: u++, t: t.table, sl: { slot: 'add' + k, added: k, id: 0, x: parseNum(a.x), y: parseNum(a.y) } }); });
   }
@@ -2202,6 +2211,7 @@ function renderBattle() {
       The force: ${places.filter((p) => !p.who && !p.removed).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
       <div class="dim">${ro() ? 'A game battle (read only)' : S.orig ? origWords() : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div>
       ${S.orig ? `<div class="bnew">${S.orig.nb ? '<button id="bNewEdit" title="Where the story leads into it, where a loss sends the force, which of the base battle\'s story hooks it keeps">Way in and story...</button> <button id="bNewDel">Delete this new battle</button>'
+        : ORIG === 'S1' ? '<span class="dim">S1 keeps every scene\'s exits in one table in X002, so new battles need engine work there; its own battles are edited in place.</span>'
         : '<button id="bNew" title="A copy of this battle in a row the game never reaches, with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}</div>` : ''}</div>
     <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th><th title="its name in the script (cast NAME = unit 0x..)">name</th><th>monster</th>
       <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
