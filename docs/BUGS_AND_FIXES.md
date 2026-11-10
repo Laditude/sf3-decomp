@@ -178,3 +178,20 @@ so conversion, retargeting and item renumbering carry them. Status per row in th
 | Only Masqurin's join announced (Chris): S1 joins the two with X022 12 (`join_force2`), whose message 0x3A names both on S1/S2, but ported banks carry S3's shared range, where 0x3A (unused by S3) names one | **Fixed (unified53):** ported banks take the source's 0x3A (`port_scenes.py JOIN_TWO`) |
 | S1 battle 1's combats showed S3's ship backdrop with black blocks (Chris): the bank's combat scenery, model pairs and model files are set at battle start only if X014 is in memory then; after a cold boot it isn't at S1's first battles, so the whole battle used S3's tables | **Fixed (unified53):** X014's scenery lookup (0x06090468, five callers) goes through `cart/banks.c x014_scenery`, which sets the bank's tables first (hook 72). Combat test from a field state: Saraband's backdrop in battle 1 |
 | No bank-data block alignment check: build 54's 6-byte NPC table made S1's table length odd, so every later block (leader/actor faces, combat scenery, new game) sat at a 2-byte offset and X014's scenery lookup faulted at the start of S1 battles (unified49; S2's table was even) | **Fixed for unified50:** the table is padded and `port_scenes.py` refuses misaligned blocks |
+
+## 8. The sound driver (Sega's 68000 driver 2.2.0): bugs found by its decomp (10 Nov 2026)
+
+The C in `decomp/drv68k` reproduces each of these, since the base build is equivalent to the original. Each is a
+candidate fix for Definitive, to check by ear first: the game may never reach some of them.
+
+| Bug | Where | What happens | Notes |
+|---|---|---|---|
+| Note-off's release flag written to the wrong word | 0x37A8 | `move.w D4w,(2,SP)` lands 2 bytes past the word it tests, so the word stays 0 and the voice-envelope release (0x3848-0x38BC) never runs | `lv3.c` omits the unreachable release; a fix would restore it (a change in how released notes sound) |
+| Command 06 resets from the wrong base | 0x1DE4 | 0x1FD4 leaves A6 at 0x9C00, so 0x1F54 clears 128 records from 0x9C00 through 0xABFF, the stack page included, instead of the channel records at 0x7000 | SF3 probably never sends command 06 |
+| Command 10's fifth switch reads past its table | 0x1ECC | 0x1802 leaves A0 at 0x888E, the end of the level table, and the fifth parameter byte is read through it | reproduced |
+| Hold-pedal release compares against a changed value | 0x2DFA | D6 is overwritten by each matching slot's +0x34 byte, so later slots compare against the wrong value | reproduced |
+| Pan controller compares with the wrong record | 0x2D72 | two of its three paths compare the slot's player word with the channel record offset (0x180A), not the player's | reproduced |
+| Pitch-bend table entry 14 | 0x3000 | jumps into the middle of shared code and adds the high 7 bits shifted, not the bend value | reproduced |
+| Note-on writes a 33rd layer before the overflow check | 0x3086 | the extra layer lands at 0x8A00, the start of the MIDI queue | reproduced |
+| Mixer load leaves A0 for its caller | 0x1802 / 0x1F40 | the caller reads its next command byte through 0x1802's left-over A0 | reproduced |
+| Pending-event add leaves interrupts masked | 0x5014 | it saves SR after raising it to 0x2700, so it returns with interrupts masked | reproduced |
