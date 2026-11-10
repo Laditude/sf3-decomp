@@ -153,10 +153,12 @@ def write(disc, pj):
 
 
 def save_battle(disc, row, battle, script=None):
-    """a battle's edits and (a new battle's) script; an empty battle without a script drops out of the project"""
+    """a battle's edits and its script (a new battle's own story, or events beside a game battle's own); an empty
+    battle without a script drops out of the project"""
     pj = load(disc)
     script = (script or '').strip('\n')
-    if script and str(int(row)) not in pj.get('new', {}): raise ValueError('only a new battle takes a script on an original disc')
+    if script and check_disc(disc) not in EVENT_DISCS:
+        raise ValueError(f"battle scripts are built for {', '.join(EVENT_DISCS)} (S1: its engine's calls are not mapped yet)")
     keep = battle and any(battle.get(k) for k in ('enemies', 'slots', 'add', 'light', 'weather'))
     if keep or script:
         pj['battles'][str(int(row))] = dict({'battle': battle or {}}, **({'script': script + '\n'} if script else {}))
@@ -461,33 +463,9 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
     words = [row] + [build_scenes.warp_word(en, 1, sc, g) for _, sc, en, g in win]
     if all(g != 0xFFF for _, _, _, g in win): words.append(lost[0] & ~(0x3F << 9) | 1 << 9)   # none sure to apply
     x1 = put_table(x1, words + lost + [0x1FF], where)
-    ex, done = battle_extras(src, disc, base_x1, x1, battle or {}, where), False
-    if script and script.strip():
-        x5f = r['x5']
-        x5 = x5lib.X5(src.src.read(x5f), src.by[x5f]['name'])
-        hooks, c_src, msgs = battle_events(src, disc, script, x5, where)
-        if c_src:
-            res = build_scenes.reserve_units(bytes(x1))
-            for v, line in hooks.get('arrive', []):
-                if v not in res:
-                    raise ValueError(f'{where}: script line {line}: unit 0x{v:X} is not a reinforcement (tick "a reinforcement" '
-                                     f'on its slot); reserves here: {", ".join(f"0x{u:X}" for u in sorted(res)) or "none"}')
-            appends = appends if appends is not None else {}
-            first = len(x5.strings) + len(appends.get(x5f, []))
-            try:
-                x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)],
-                                      where, ex, disc)
-            except SystemExit as e:                  # build_scenes' compile errors
-                raise compile_error(where, e)
-            done = True
-            appends.setdefault(x5f, []).extend(c for _, c in msgs)
-            log += elog + ([f'{len(msgs)} lines from 0x{first:X} in {src.by[x5f]["name"]}'] if msgs else [])
-    if ex and not done:
-        try:
-            x1, elog = add_events(bytes(x1), base_x1, None, None, [], where, ex, disc)
-        except SystemExit as e:
-            raise compile_error(where, e)
-        log += elog
+    ex = battle_extras(src, disc, base_x1, x1, battle or {}, where)
+    x1, elog = with_code(src, disc, r['x5'], x1, base_x1, script, ex, appends, where)
+    log += elog
     log.append(f'battle {nb["battle_id"]:#x}, a copy of row {nb["base"]} ({name}); won: as scene {scene} exit {exit_}; '
                f'lost: scene {nb["lost"]["scene"]} entry {nb["lost"]["entry"]}')
     return x1, [r[c] for c in build_scenes.COLS], log
@@ -612,6 +590,39 @@ def monster_rows(src):
     return src._mrows
 
 
+def with_code(src, disc, x5f, x1, base_x1, script, ex, appends, where):
+    """a battle file with its script's events (and its extras, battle_extras) compiled in, at the top of the scene
+    window: (x1, log). The script's lines go after the dialogue bank's own strings (`appends`: {bank file id: [codes]},
+    each bank's new strings in order, which build_files writes)"""
+    log, done = [], False
+    if script and script.strip():
+        x5 = x5lib.X5(src.src.read(x5f), src.by[x5f]['name'])
+        hooks, c_src, msgs = battle_events(src, disc, script, x5, where)
+        if c_src:
+            res = build_scenes.reserve_units(bytes(x1))
+            for v, line in hooks.get('arrive', []):
+                if v not in res:
+                    raise ValueError(f'{where}: script line {line}: unit 0x{v:X} is not a reinforcement (tick "a reinforcement" '
+                                     f'on its slot); reserves here: {", ".join(f"0x{u:X}" for u in sorted(res)) or "none"}')
+            appends = appends if appends is not None else {}
+            first = len(x5.strings) + len(appends.get(x5f, []))
+            try:
+                x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)],
+                                      where, ex, disc)
+            except SystemExit as e:                  # build_scenes' compile errors
+                raise compile_error(where, e)
+            done = True
+            appends.setdefault(x5f, []).extend(c for _, c in msgs)
+            log += elog + ([f'{len(msgs)} lines from 0x{first:X} in {src.by[x5f]["name"]}'] if msgs else [])
+    if ex and not done:
+        try:
+            x1, elog = add_events(bytes(x1), base_x1, None, None, [], where, ex, disc)
+        except SystemExit as e:
+            raise compile_error(where, e)
+        log += elog
+    return x1, log
+
+
 def battle_extras(src, disc, base_x1, x1, bt, where):
     """a battle's extras for build_scenes.extras_header (or None): the units with stats of their own ("stats" on a
     "slots" entry or an "add" entry: {level, hp, mp, attack, defence, agility, move, luck}, each the number the unit
@@ -668,16 +679,6 @@ def battle_extras(src, disc, base_x1, x1, bt, where):
     if disc not in EXTRAS_DISCS: raise ValueError(f'{where}: units\' own stats, light and weather are built for '
                                                   f'{", ".join(EXTRAS_DISCS)} so far')
     return {'stats': stats, 'screen': screen, 'light': light, 'weather': weather}
-
-
-def with_extras(x1, base_x1, src, disc, bt, where):
-    """apply_battle's result with the battle's extras compiled in (when it has any) -> (x1, log)"""
-    ex = battle_extras(src, disc, base_x1, x1, bt, where)
-    if not ex: return x1, []
-    try:
-        return add_events(x1, base_x1, None, None, [], where, ex, disc)
-    except SystemExit as e:                          # build_scenes' compile errors
-        raise compile_error(where, e)
 
 
 def detour_words(src, row, nb):
@@ -777,22 +778,24 @@ def build_files(disc, src=None):
     """every scene file (and X002) the project changes: ({name: bytes}, log lines)"""
     src, pj, out = src or Source(disc), load(disc), []
     files, new, coded = {}, pj.get('new', {}), {}
+    appends = {}                                          # dialogue bank -> the scripts' lines
     for row, b in sorted(pj['battles'].items(), key=lambda kv: int(kv[0])):
         if row in new: continue                           # a new battle's edits go on its copy below
         name, x1 = src.x1(int(row))
         base_x1, x1 = x1, files.get(name, x1)             # rows sharing a scene file: their edits in turn
-        data, log = apply_battle(x1, b['battle'], disc, f'{disc} row {row} ({name})')
-        data, elog = with_extras(data, base_x1, src, disc, b['battle'], f'{disc} row {row} ({name})')
+        where = f'{disc} row {row} ({name})'
+        data, log = apply_battle(x1, b['battle'], disc, where)
+        ex = battle_extras(src, disc, base_x1, data, b['battle'], where)
+        data, elog = with_code(src, disc, src.src.row(int(row))['x5'], data, base_x1, b.get('script'), ex, appends, where)
         if elog:                                          # (the code sits at the window's top: once a file)
-            if name in coded: raise ValueError(f'{disc} rows {coded[name]} and {row} share {name}: give stats, light or '
-                                               f'weather on one of them (they are one battle file)')
+            if name in coded: raise ValueError(f'{disc} rows {coded[name]} and {row} share {name}: give a script, stats, '
+                                               f'light or weather on one of them (they are one battle file)')
             coded[name] = row
         log += elog
         files[name] = data
         out.append(f'row {row} {name}: ' + (', '.join(log) or 'no change'))
     if new:
         x002 = bytearray(src.src.x002)
-        appends = {}                                      # dialogue bank -> the new battles' lines
         links = {}                                        # scene file -> [(scene, exit, detour word)]
         for row, nb in sorted(new.items(), key=lambda kv: int(kv[0])):
             name = src.file(int(row))[0]
@@ -811,7 +814,7 @@ def build_files(disc, src=None):
             files[name] = insert_words(x1, ins, f'{disc} {name}')
             out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w[-1] & 0x1FF} until its battle is won'
                                                for s, e, w in ins))
-        files.update(place_banks(src, new, out, appends))
+    if new or appends: files.update(place_banks(src, new, out, appends))
     return files, out
 
 

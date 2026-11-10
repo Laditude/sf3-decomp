@@ -88,16 +88,11 @@ async function openOrig(row) {
   const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
   $('scenePick').value = 'orig:' + row;
   S.config.battle = await api(`/api/orig/${ORIG}/battle/${row}`);
-  S.origEvents = false;
-  if (nb) {                                           // a new battle's own story: its script, editable
-    const sc = await api(`/api/orig/${ORIG}/script/${row}`);
-    S.origEvents = sc.events;
-    if (sc.events) {
-      $('code').readOnly = false; document.body.classList.remove('template');
-      $('code').value = S.script = sc.script || ORIG_SCRIPT_START;
-      await reparse();
-    }
-  }
+  S.origEvents = false; S.origOutline = $('code').value;   // (the game's own story, outlined: read only)
+  const sc = await api(`/api/orig/${ORIG}/script/${row}`);
+  S.origCanEvents = sc.events;
+  // a new battle's own story, or events beside a game battle's own once it has some: the script, editable
+  if (sc.events && (nb || sc.script)) await origEventsOn(sc.script || ORIG_SCRIPT_START);
   // the disc's own monsters as the choices (a bank's list shape: spec, id, tag, src, name)
   S.bankMons = { monsters: Object.values((S.monNames || {})[ORIG] || {}).filter((m) => m.name && m.name !== '???' && (m.level || m.hp))
     .map((m) => ({ spec: `${ORIG}:0x${m.id.toString(16).toUpperCase()}`, id: m.id, tag: ORIG, src: m.id, name: m.name }))
@@ -109,6 +104,26 @@ async function openOrig(row) {
     + 'Save keeps the edits in the disc\'s project, Build disc makes the patched image, Run in game plays it', 'ok');
 }
 
+// the Script tab made the battle's own events (a new battle's story, or events added beside a game battle's)
+async function origEventsOn(text) {
+  S.origEvents = true;
+  $('code').readOnly = false; document.body.classList.remove('template');
+  $('code').value = S.script = text;
+  await reparse();
+}
+// a game battle's events to start from: the game's story still runs (its hooks first), these after it
+const ORIG_EVENTS_START = `# Events added to this battle. The game's own story still runs as it always did (its hooks
+# come first); these run after it. "The game's story" on the Battle tab shows what it does.
+# Name a unit with "Name it in the script" on its slot, then:
+#
+# on battle start:
+#   Leader: ...
+# when NAME falls:
+#   NAME: ...
+# after each action:
+#   if round is at least 3:
+#     [NAME attacks]
+`;
 // a new battle's script to start from (its own story: SCENE_EDITOR.md "Battle events")
 const ORIG_SCRIPT_START = `# This new battle's own story. Name a unit with "Name it in the script" on its slot, then:
 #
@@ -1610,6 +1625,7 @@ const EVNAME = { 1: 'exit ', 2: 'step ', 3: 'look ', 8: 'look ', 9: 'look ', 10:
 
 function drawMap() {
   if (!S.base) return;
+  syncPalette();
   resizeCanvas(map);
   const c = mctx, W = map.clientWidth, H = map.clientHeight;
   c.fillStyle = '#070a12'; c.fillRect(0, 0, W, H);
@@ -2084,6 +2100,7 @@ function moveSlot(sel, cx, cz) {
 // is on the field, its AI in words, what it holds, its name in the script), the force's places and guests, the exits
 // and the battle's events. A unit's row selects it on the map (its settings stay the inspector's)
 const FACE8 = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+const FACE_ARROW = ['&uarr;', '&nearr;', '&rarr;', '&searr;', '&darr;', '&swarr;', '&larr;', '&nwarr;'];
 // a scene.json "facing" (a compass word or 0-7) as its word, '' for none
 const faceWord = (v) => (v === undefined || v === null || v === '' ? '' : /^(\d+|0x[0-9a-f]+)$/i.test(String(v)) ? FACE8[parseNum(v)] || ''
   : String(v).trim().toLowerCase().replace(/\s+/g, '-'));
@@ -2224,6 +2241,44 @@ function unitAiWords(t, sl) {
   if (!c.ai && sl.added === undefined && sl.flags && w.length === 1) w.push(aiFlagWords(sl.flags, sl.ai ? sl.ai.unit50 : 0));
   return w.filter(Boolean).join('; ');
 }
+// the AI in a few words for the Battle tab's list (the whole of it in the cell's tooltip: unitAiWords)
+const STATE_SHORT = { on: '', res: 'reinf.', ally: 'ally', off: 'off', inert: 'inert' };
+function unitAiShort(t, sl) {
+  const c = unitCfg(t, sl), tab = S.battle.tables.find((q) => q.table === t) || {}, [x, y] = slotPos(t, sl);
+  const chips = [];
+  const hex = (u) => u.toString(16).toUpperCase();
+  let main;
+  if (c.ai && typeof c.ai === 'string') {
+    const v = c.ai.trim().toLowerCase(); let m;
+    main = v === 'attack' ? 'attacks' : v === 'hold' ? 'holds' : (m = v.match(/^wait\s+(\d+)/)) ? `waits (${m[1]})`
+      : (m = v.match(/^guard\s+0x([0-9a-f]+)/)) ? `guards ${m[1].toUpperCase()}` : (m = v.match(/^go\s+(-?\d+)\s*,\s*(-?\d+)/)) ? `&rarr; ${m[1]},${m[2]}`
+      : v.startsWith('patrol') ? 'patrols' : v;
+  } else if (c.ai) main = 'custom';
+  else if (sl.added !== undefined) main = '<span class="dim">as copied</span>';
+  else if (!sl.ai) main = '';
+  else {
+    const o = sl.ai.mode === 15 ? null : sl.ai.orders[sl.ai.mode], tg = o ? o[0] : 0xFF;
+    if (tg === 0xFF) main = 'attacks';
+    else if (tg >= 50 && tg < 83) { const p = (tab.points || [])[tg - 50]; main = p && p[0] === x && p[1] === y ? 'holds' : p ? `${o[1] & 2 ? '&rarr;' : 'near'} ${p[0]},${p[1]}` : 'to a point'; }
+    else if (tg >= 0x80 && tg <= 0xA0) main = `guards ${hex(tg)}`;
+    else if (tg >= 192 && tg <= 224) main = 'patrols';
+    else if (tg === 0) main = '&rarr; leader';
+    else if (tg === 1 || (ORIG === 'S1' && tg < 50)) main = 'chases';
+    else if (tg === 2) main = '&rarr; its unit';
+    else main = `&rarr; char ${tg}`;
+    if ((sl.ai.triggers || []).some((tr) => tr[0] !== 0xFF && tr[1] & 0x10)) chips.push('<span class="chip" title="a hero entering a region changes its orders">&#9873;</span>');
+    const fl = sl.flags || 0;
+    if (fl & 0x02) chips.push('<span class="chip">still</span>');
+    if (fl & 0x08) chips.push('<span class="chip">waits flag</span>');
+    if (fl & 0x10) chips.push('<span class="chip">picks</span>');
+    if (fl & 0x404) chips.push('<span class="chip">revenge</span>');
+  }
+  if (c.still) chips.push('<span class="chip">still</span>');
+  if (c.until_flag) chips.push('<span class="chip">waits flag</span>');
+  if (c.favours !== undefined) chips.push('<span class="chip">picks</span>');
+  if (c.revenge) chips.push('<span class="chip">revenge</span>');
+  return main + (chips.length ? ' ' + [...new Set(chips)].join('') : '');
+}
 function unitItem(t, sl) {
   if (sl.added !== undefined) { const a = unitCfg(t, sl); return a.item ? itemName(a.item) : ''; }
   return sl.item > 0 ? itemName(sl.item) : '';
@@ -2253,7 +2308,7 @@ function renderBattle() {
     return;
   }
   battleKey = JSON.stringify([S.name, S.config.battle, S.config.links, S.selSlot && [S.selSlot.t, S.selSlot.slot], $('code').value]);
-  const casts = scriptCasts(), units = battleUnits(), byKey = {};
+  const casts = scriptCasts(), units = battleUnits(), byKey = {}, named = Object.keys(casts).length > 0;
   for (const u of units) byKey[`${u.t}:${u.sl.slot}`] = u.unit;
   const n = (v) => (v === undefined || v === null ? '' : v);
   const rows = [], places = [], sum = { on: [], res: 0, ally: 0, off: 0, inert: 0 };
@@ -2276,12 +2331,12 @@ function renderBattle() {
     const img = m.tag !== undefined ? `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" onerror="this.style.visibility='hidden'">` : '';
     const face = faceWord(unitCfg(t.table, sl).facing) || (sl.added === undefined ? FACE8[sl.facing] || '' : '');
     rows.push(`<tr data-t="${t.table}" data-slot="${sl.slot}" class="${kind}${sel ? ' sel' : ''}" title="table ${t.table} slot ${sl.slot}${sl.added !== undefined ? ' (added)' : ''}">
-      <td class="u">${unit !== undefined ? unit.toString(16).toUpperCase() : ''}</td><td>${esc(casts[unit] || '')}</td>
+      <td class="u">${unit !== undefined ? unit.toString(16).toUpperCase() : ''}</td>${named ? `<td>${esc(casts[unit] || '')}</td>` : ''}
       <td class="mon">${img}<span class="${m.missing ? 'bad' : ''}">${esc(m.missing && st ? st.name : m.name)}</span>${m.missing && !S.template ? ' <span class="bad" title="The build refuses a monster the bank lacks: add it to the bank (Monsters...) or give the slot one of the bank\'s">not in the bank</span>' : ''}${sl.added === undefined && sl.ai && sl.ai.boss ? ' <span class="badge" title="slot +16 bit 4: the default-target search skips it (SF3Tools: boss)">boss</span>' : ''}</td>
       <td class="num">${st ? n(st.level, 'level') : ''}</td><td class="num">${st ? n(st.hp, 'hp') : ''}</td><td class="num">${st ? n(st.mp, 'mp') : ''}</td>
       <td class="num">${st ? n(st.attack, 'attack') : ''}</td><td class="num">${st ? n(st.defense, 'defence') : ''}</td><td class="num">${st ? n(st.agility, 'agility') : ''}</td><td class="num">${st ? n(st.move, 'move') : ''}</td>
-      <td>${x},${y}</td><td>${face}</td><td class="state">${words}</td></tr>
-      <tr data-t="${t.table}" data-slot="${sl.slot}" class="more ${kind}${sel ? ' sel' : ''}"><td></td><td colspan="12" class="ai">${esc(unitAiWords(t.table, sl))}${unitItem(t.table, sl) ? ` <span class="holds">holds ${esc(unitItem(t.table, sl))}</span>` : ''}</td></tr>`);
+      <td class="cell" title="cell ${x},${y}${face ? ', facing ' + face : ''}">${x},${y} ${FACE_ARROW[FACE8.indexOf(face)] || ''}</td><td class="ai" title="${esc(unitAiWords(t.table, sl))}">${unitAiShort(t.table, sl)}</td>
+      <td class="state" title="${esc(words)}">${STATE_SHORT[kind]}${unitItem(t.table, sl) ? ` <span class="holds" title="holds ${esc(unitItem(t.table, sl))}: dropped when it falls">&#9670;</span>` : ''}</td></tr>`);
   }
   const lv = sum.on.filter(Boolean).map((s) => s.level), hp = sum.on.filter(Boolean).reduce((a, s) => a + (s.hp || 0), 0);
   const exits = [[1, 'victory'], [2, 'defeat'], [62, 'retreat']].map(([d, w]) => {
@@ -2296,11 +2351,13 @@ function renderBattle() {
       <div class="dim">${ro() ? 'A game battle (read only)' : S.orig ? origWords() : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div>
       ${S.orig ? `<div class="bnew">${S.orig.nb ? '<button id="bNewEdit" title="Where the story leads into it, where a loss sends the force, which of the base battle\'s story hooks it keeps">Way in and story...</button> <button id="bNewDel">Delete this new battle</button>'
         : ORIG === 'S1' ? '<span class="dim">S1 keeps every scene\'s exits in one table in X002, so new battles need engine work there; its own battles are edited in place.</span>'
-        : '<button id="bNew" title="A copy of this battle in a row the game never reaches, with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}</div>` : ''}</div>
+        : '<button id="bNew" title="A copy of this battle in a row the game never reaches, with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}
+        ${!S.orig.nb && S.origCanEvents && !S.origEvents ? '<button id="bEvents" title="Lines, win and lose rules, reinforcements, AI changes: battle events of your own beside the game\'s story (which still runs first)">Add battle events</button>' : ''}
+        ${!S.orig.nb ? '<button id="bStory" title="What the game\'s own code does in this battle (its hooks), outlined">The game\'s story</button>' : ''}</div>` : ''}</div>
     ${extrasOn() ? lightBox() : ''}
-    <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th><th title="its name in the script (cast NAME = unit 0x..)">name</th><th>monster</th>
+    <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th>${named ? '<th title="its name in the script (cast NAME = unit 0x..)">name</th>' : ''}<th>monster</th>
       <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
-      <th>cell</th><th>faces</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>
+      <th title="its cell and the way it faces at the start">cell</th><th title="How it fights (hover a unit's for the whole of it)">AI</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>
     <div class="bhead">the force's places <span class="dim">(filled in this order; members past the last place wait in reserve)</span></div>
     <div class="bplaces">${(() => { let k = 0; return places.map((p) => `<span data-t="${p.t}" data-slot="${p.sl.slot}" class="bplace${p.sel ? ' sel' : ''}${p.removed ? ' gone' : ''}${p.added ? ' added' : ''}" title="table ${p.t} slot ${p.sl.slot}${p.removed ? ': taken away' : ''}${p.added ? ' (added)' : ''}">${p.who ? esc(p.who) : p.removed ? 'taken away' : 'place ' + (++k)}: ${p.x},${p.y} ${p.face}</span>`).join(''); })() || '<span class="dim">none</span>'}
       ${ro() ? '' : '<button id="bAddPlace" title="One more place for a force member, beside the last one (12 at most): drag it where it goes">+ place</button>'}</div>
@@ -2313,6 +2370,12 @@ function renderBattle() {
   if ($('bNew')) $('bNew').onclick = () => (S.dirty ? save() : Promise.resolve()).then(() => newBattleDialog(false)).catch(fail);
   if ($('bNewEdit')) $('bNewEdit').onclick = () => newBattleDialog(true).catch(fail);
   if ($('bNewDel')) $('bNewDel').onclick = () => deleteNewBattle().catch(fail);
+  if ($('bEvents')) $('bEvents').onclick = () => origEventsOn(ORIG_EVENTS_START).then(() => {
+    S.dirty = true; document.querySelector('[data-rtab="script"]').click(); renderBattle();
+    status('the Script tab now holds this battle\'s own events (empty them to drop them); Save keeps them', 'ok');
+  }).catch(fail);
+  if ($('bStory')) $('bStory').onclick = () => modal(`<div style="max-width:820px"><b>The game's own story in this battle</b> <span class="dim">(its code, outlined; it runs as it always did)</span>
+    <pre class="mono" style="max-height:60vh;overflow:auto;white-space:pre-wrap">${esc(S.origOutline || '')}</pre></div>`);
   for (const e of box.querySelectorAll('[data-line]')) e.onclick = () => { document.querySelector('[data-rtab="script"]').click(); goLine(+e.dataset.line); };
 }
 
@@ -3581,7 +3644,7 @@ $('entryPick').onchange = (e) => { S.entry = +e.target.value; rebuildSchedule();
 async function save() {
   if (S.orig) {                                       // an original disc's battle: its edits to the disc's project
     S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.row}`,
-      Object.assign({ battle: S.config.battle }, S.orig.nb && S.origEvents ? { script: $('code').value } : {}));
+      Object.assign({ battle: S.config.battle }, S.origEvents ? { script: $('code').value } : {}));
     S.dirty = false; status(`saved row ${S.orig.row} to the ${S.orig.disc} project`, 'ok');
     const o = [...$('scenePick').options].find((q) => q.value === 'orig:' + S.orig.row);
     if (o) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length ? '  [edited]' : '');
@@ -3940,10 +4003,87 @@ const castOn = new Set((localGet('castGroups') || '').split(',').filter(Boolean)
 function castPasses(e) {
   return CAST_ROWS.every((row) => { const on = row.filter((g) => castOn.has(g)); return !on.length || on.some((g) => (e.groups || []).includes(g)); });
 }
+// ---- in a battle the left panel is the unit palette: the monsters the battle may use (the bank's, an original
+// disc's own) as a table, sprite first, no names (the sprite's tooltip has them), their level, HP, MP, attack,
+// defence and agility, or their resistances (Earth .. Dark); a row dragged onto the map adds that monster there.
+// The force's members aren't needed here: a battle knows only the places they fill ("cast" shows them again)
+const MON_DRAG = 'application/x-sf3-mon';
+const RES_NAMES = ['Earth', 'Fire', 'Ice', 'Spark', 'Wind', 'Light', 'Dark'];
+S.palRes = localGet('palRes') === '1';
+S.palCast = false;
+S.palSort = localGet('palSort') || 'level';
+const unitPalette = () => !!S.battle && !S.palCast;
+function syncPalette() {
+  const on = unitPalette(), key = on ? `${S.name}|${((S.bankMons || {}).monsters || []).length}|${S.palRes}|${S.palSort}` : '';
+  document.body.classList.toggle('unitpal', on);
+  if (key !== S.palKey) { S.palKey = key; renderCast(); }
+}
+function paletteMonsters() {
+  let ms = (S.bankMons && S.bankMons.monsters) || [];
+  if (!ms.length && S.battle && S.battle.tag) {     // a game battle (read only): its scenario's monsters
+    const tag = S.battle.tag;
+    ms = Object.values((S.monNames || {})[tag] || {}).filter((m) => m.name && m.name !== '???' && (m.level || m.hp))
+      .map((m) => ({ spec: `${tag}:0x${m.id.toString(16).toUpperCase()}`, id: m.id, tag, src: m.id, name: m.name }));
+  }
+  return ms.map((m) => ({ m, st: monStats(m) || {} }));
+}
+function renderUnitPalette() {
+  const box = $('castList'), q = $('castFind').value.trim().toLowerCase(), keep = box.scrollTop;
+  const cols = S.palRes ? RES_NAMES.map((r, k) => [r.slice(0, 2), r + ' resistance (percent: above 0 it takes less, below 0 more)', (st) => (st.res || [])[k]])
+    : [['Lv', 'level', (st) => st.level], ['HP', 'HP', (st) => st.hp], ['MP', 'MP', (st) => st.mp], ['Atk', 'attack', (st) => st.attack],
+      ['Def', 'defence', (st) => st.defense], ['Agi', 'agility', (st) => st.agility]];
+  let rows = paletteMonsters().filter(({ m, st }) => !q || (st.name || m.name || '').toLowerCase().includes(q) || m.id.toString(16) === q.replace(/^0x/, ''));
+  const sk = cols.find((c) => c[0] === S.palSort);
+  rows.sort((a, b) => (sk ? (sk[2](a.st) ?? -999) - (sk[2](b.st) ?? -999) : 0) || (a.st.level || 0) - (b.st.level || 0) || a.m.name.localeCompare(b.m.name));
+  const can = !ro();
+  box.innerHTML = `<div class="palbar"><button id="palCast" title="The characters (for a battle script's lines)">cast</button>
+      <span class="palmode"><button data-pm="0" class="${S.palRes ? '' : 'on'}" title="Level, HP, MP, attack, defence, agility">stats</button><button data-pm="1" class="${S.palRes ? 'on' : ''}" title="Resistances to Earth, Fire, Ice, Spark, Wind, Light and Dark">resist</button></span></div>
+    <div class="dim casthint">${can ? 'Drag a monster onto the map to add it there.' : 'A game battle: read only.'} Click a column to sort.</div>
+    <table class="palunits"><thead><tr><th></th>${cols.map((c) => `<th data-sort="${c[0]}" title="${esc(c[1])}" class="${S.palSort === c[0] ? 'on' : ''}">${c[0]}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(({ m, st }, i) => `<tr draggable="${can}" data-i="${i}" title="${esc(palTip(m, st))}"><td class="spr">${st.map === false ? '' : `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" draggable="false" onerror="this.style.visibility='hidden'">`}</td>`
+      + cols.map((c) => { const v = c[2](st); return `<td class="num${S.palRes && v ? (v > 0 ? ' good' : ' bad') : ''}">${v ?? ''}</td>`; }).join('') + '</tr>').join('')}</tbody></table>
+    ${rows.length ? '' : '<div class="dim" style="padding:6px">No monsters for this battle yet.</div>'}`;
+  $('palCast').onclick = () => { S.palCast = true; syncPalette(); };
+  for (const b of box.querySelectorAll('[data-pm]')) b.onclick = () => { S.palRes = b.dataset.pm === '1'; localSet('palRes', S.palRes ? '1' : ''); syncPalette(); };
+  for (const th of box.querySelectorAll('[data-sort]')) th.onclick = () => { S.palSort = th.dataset.sort; localSet('palSort', S.palSort); syncPalette(); };
+  for (const tr of box.querySelectorAll('tbody tr')) {
+    const { m } = rows[+tr.dataset.i];
+    tr.addEventListener('dragstart', (ev) => {
+      ev.dataTransfer.setData(MON_DRAG, JSON.stringify({ spec: m.spec }));
+      ev.dataTransfer.effectAllowed = 'copy';
+      const img = tr.querySelector('img'); if (img && img.naturalWidth) ev.dataTransfer.setDragImage(img, img.naturalWidth / 2, img.naturalHeight / 2);
+    });
+  }
+  box.scrollTop = keep;
+}
+function palTip(m, st) {
+  const w = [`${st.name || m.name} (${m.tag} monster 0x${m.id.toString(16).toUpperCase()})`];
+  if (st.level !== undefined) w.push(`level ${st.level}, HP ${st.hp}, MP ${st.mp}, attack ${st.attack}, defence ${st.defense}, agility ${st.agility}, move ${st.move}, luck ${st.luck}`);
+  if (st.res) w.push('resists ' + RES_NAMES.map((r, k) => `${r} ${st.res[k]}`).join(', '));
+  if (st.movement) w.push('moves as ' + st.movement);
+  if ((st.spells || []).length) w.push('spells: ' + st.spells.map((s) => `${s[2]} ${s[1]}`).join(', '));
+  if ((st.items || []).length) w.push('holds ' + st.items.map((s) => s[1]).join(', '));
+  if ((st.weak || []).length) w.push('weak to ' + st.weak.join(', '));
+  return w.join('\n');
+}
+function addMonsterAt(spec, x, z) {
+  if (ro()) { status('a game battle is read only'); return; }
+  const t = slotTables().find((q) => q.slots.some((sl) => sl.id >= 0 && sl.id !== 0x5B && !(sl.added !== undefined && sl.force))) || slotTables()[0];
+  if (!t) return;
+  const b = S.config.battle; b.add = b.add || [];
+  b.add.push({ table: t.table, monster: spec, x: Math.round(x), y: Math.round(z) });
+  S.selSlot = { t: t.table, slot: 'add' + (b.add.length - 1), sl: { added: b.add.length - 1, slot: 'add' + (b.add.length - 1) } };
+  S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); inspector(); drawMap(); renderBattle();
+}
 function renderCast() {
+  if (unitPalette()) { renderUnitPalette(); return; }
   if (!S.cast.length) return;
   const q = $('castFind').value.trim().toLowerCase();
   const box = $('castList'); const keep = box.scrollTop; box.innerHTML = '';
+  if (S.battle) {                                   // a battle's cast: back to its units
+    box.insertAdjacentHTML('beforeend', '<div class="palbar"><button id="palUnits" title="The monsters this battle may use, to drag onto the map">units</button></div>');
+    $('palUnits').onclick = () => { S.palCast = false; syncPalette(); };
+  }
   box.classList.toggle('small', !!S.castSmall); $('castSmall').classList.toggle('on', !!S.castSmall);
   for (const b of document.querySelectorAll('.castfilters [data-g]')) b.classList.toggle('on', castOn.has(b.dataset.g));
   const groups = [['In this scene', inScene().map((c) => S.castById[c])]]
@@ -4325,9 +4465,19 @@ function charBudget() {
   return { n: ids.length, small, full, space, over: small > space, sets: full <= space ? 'full' : 'small' };
 }
 const mapWrap = $('mapWrap');
-mapWrap.addEventListener('dragover', (ev) => { if (!isCharDrag(ev)) return; ev.preventDefault(); mapWrap.classList.add('dropping'); });
+const isMonDrag = (ev) => [...ev.dataTransfer.types].includes(MON_DRAG);
+mapWrap.addEventListener('dragover', (ev) => { if (!isCharDrag(ev) && !isMonDrag(ev)) return; ev.preventDefault(); mapWrap.classList.add('dropping'); });
 mapWrap.addEventListener('dragleave', () => mapWrap.classList.remove('dropping'));
 mapWrap.addEventListener('drop', (ev) => {
+  if (isMonDrag(ev)) {                              // a monster from the unit palette: added on that cell
+    ev.preventDefault(); mapWrap.classList.remove('dropping');
+    let d = null; try { d = JSON.parse(ev.dataTransfer.getData(MON_DRAG)); } catch (x) { return; }
+    const r = map.getBoundingClientRect();
+    const [cx, cz] = imgToCell(...toImg(ev.clientX - r.left, ev.clientY - r.top));
+    addMonsterAt(d.spec, Math.round(cx), Math.round(cz));
+    status('monster added: its stats, AI and the rest in the inspector; drag it on the map to move it', 'ok');
+    return;
+  }
   if (!isCharDrag(ev)) return;
   ev.preventDefault(); mapWrap.classList.remove('dropping');
   if (S.template) { status('a game scene is read only: "New scene from this" makes one you can change'); return; }

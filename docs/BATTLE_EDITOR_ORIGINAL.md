@@ -43,9 +43,18 @@ Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S
   monsters' at -0x51B0 + 0xB0 id. The scene table's pointer: S3 0x06030260, PD 0x0602FA9C.
 
 Battle events (scripted lines, win and lose rules, reinforcements that arrive by an event) are a new battle's own
-story on S3, the PD and S2 (below). Any battle of any of the four discs takes **light, weather and units with stats of
-their own** (below). Not yet on original discs: events for the game's own battles, barrels (they need the battle's
-code).
+story on S3, the PD and S2 (below), and the game's own battles there take events of their own beside their story:
+**Add battle events** on the Battle tab makes the Script tab theirs (the game's hooks still run first; **The game's
+story** shows its outline). Any battle of any of the four discs takes **light, weather and units with stats of their
+own** (below). Not yet on original discs: events on S1, barrels (they need the battle's code).
+
+**The left panel in a battle** is the unit palette: the monsters the battle may use (the disc's own, a bank's) as a
+table, sprite first, with level, HP, MP, attack, defence and agility, or (resist) their seven resistances; a column
+sorts it, a row's tooltip has the name, spells, items, movement and weaknesses, and a row dragged onto the map adds
+that monster on the cell it is dropped on (as + Enemy, then the inspector has it). "cast" shows the characters again
+(a script's lines), "units" goes back. The Battle tab's list has a short AI column (attacks, holds, near x,y, guards a
+unit, patrols, chases; chips for a region trigger, never moves, waits for a flag, picks a target, revenge), the whole
+of it in the cell's tooltip.
 
 ## Light, weather, a unit's stats (all four discs, 10 Nov 2026)
 
@@ -263,8 +272,7 @@ the new place; the engine is the disc's own.
 
 ## What comes next
 
-1. **Events for the game's own battles** (their hooks are their story: events would go beside them), and on S1
-   (S1 takes no new battles; its X022 would need the same reading of the port's address table as S2's).
+1. **Events on S1** (its X022 would need the same reading of the port's address table as S2's: `xlate_S1_S3.json`).
 2. **The Premium Disc's hook descriptions**: its scene C is still Ghidra's drafts, so the dialog lists the PD battles'
    story hooks as "not described yet" (`orig_hooks.py` once `decomp/pd/scenes` is read and named). The PD's battles
    are also shown from the editor's PD bank, which needs the port's files (`Work/port/PDbank`); reading the disc's own
