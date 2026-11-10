@@ -847,6 +847,47 @@ BATTLE_ONCE = 0x360                # flags 0x360-0x37E: a compiled battle's even
                                     # uses them; 0x300-0x37F are cleared when a battle loads)
 SLOT_WORD = {6: 0x50, 8: 0x68, 9: 0x74, 10: 0x80}   # header slot k's target word (12 k + 8): before a turn, after an
                                                     # action, victory, defeat
+SLOT_WORD.update({0: 0x08, 11: 0x8C, 27: 0x14C})   # the scene set up (start, after each combat scene), retreat, after
+                                                    # deployment (X007 0x060568B0, 0x06059A10; X012 0x06074BF8)
+
+# the battle extras (scenes/sdk/battle_extras.c): the engine addresses they use on each disc. X002 exports 11-14 are
+# the same code on all four; X006's light-table tint is export 25 (S2: 22), its Gouraud build export 11; the light
+# table and angles X006 variables; the fade-in colour, 1ST's fade start and frame jobs, SGL's sprite put and the
+# screen's near depth (found by their code on each disc, 10 Nov 2026)
+EXTRAS_AT = {
+    'S3': dict(X002=0x0602A000, X006=0x06043D00, X006_TINT=25, LIGHT_ANG=0x060488D0, LIGHT_TAB=0x060488D6,
+               FADE_BASE=0x0602194C, FADE_START=0x060140D0, TASK_ADD=0x06010C64, SPRITE=0x06005544, NEAR=0x06023A18),
+    'PD': dict(X002=0x0602A000, X006=0x06043D00, X006_TINT=25, LIGHT_ANG=0x060488D0, LIGHT_TAB=0x060488D6,
+               FADE_BASE=0x0602191C, FADE_START=0x060140A4, TASK_ADD=0x06010C64, SPRITE=0x06005544, NEAR=0x060239E8),
+    'S2': dict(X002=0x0602A000, X006=0x06044800, X006_TINT=22, LIGHT_ANG=0x06048DF0, LIGHT_TAB=0x06048DF6,
+               FADE_BASE=0x060217C0, FADE_START=0x06014128, TASK_ADD=0x06010C68, SPRITE=0x06005544, NEAR=0x06023898),
+}
+WEATHER = {None: 0, '': 0, 'none': 0, 'rain': 1, 'snow': 2, 'storm': 3}
+STAT_KEYS = ('hp', 'mp', 'attack', 'defence', 'agility', 'move', 'luck')     # ExStat.d order; 'level' apart
+STAT_TOP = {'level': 99, 'hp': 999, 'mp': 250, 'attack': 250, 'defence': 250, 'agility': 250, 'move': 15, 'luck': 250}
+
+
+def extras_header(disc, ex):
+    """extras_gen.h for battle_extras.c: the disc's addresses and the battle's settings (ex: {'stats': [(unit, monster,
+    level, [7 deltas])], 'screen': (r, g, b), 'light': {'level': percent, 'tint': (r, g, b), 'angles': (x, y)},
+    'weather': name})"""
+    at = EXTRAS_AT[disc]
+    h = ['#pragma once'] + [f'#define EX_{k} 0x{v:X}' for k, v in at.items()]
+    st = ex.get('stats') or []
+    h.append(f'#define EX_NSTATS {len(st)}')
+    h.append('#define EX_STATS ' + ', '.join('{0x%X, 0x%X, %d, 0, {%s}}' % (u, m & 0xFF, lv, ', '.join(str(int(d)) for d in ds))
+                                             for u, m, lv, ds in st))
+    sc = ex.get('screen')
+    h.append(f'#define EX_SCREEN {1 if sc else 0}')
+    if sc: h += [f'#define EX_SCREEN_{c} ({int(v)})' for c, v in zip('RGB', sc)]
+    li = ex.get('light')
+    h.append(f'#define EX_LIGHT {1 if li else 0}')
+    if li:
+        h.append(f'#define EX_LEVEL 0x{round(li.get("level", 100) * 0x10000 / 100):X}')
+        h += [f'#define EX_TINT_{c} ({int(v)})' for c, v in zip('RGB', li.get('tint') or (0, 0, 0))]
+        if li.get('angles'): h += [f'#define EX_ANGLE_{c} ({int(v)})' for c, v in zip('XY', li['angles'])]
+    h.append(f'#define EX_WEATHER {WEATHER[ex.get("weather")]}')
+    return '\n'.join(h) + '\n'
 
 
 def battle_script(sdir, cfg, x5, bank):
@@ -885,27 +926,44 @@ def reserve_units(x1):
     return out
 
 
-def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin):
+def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=None, disc='S3'):
     """the code a compiled battle adds (after its tables): its header slots 6 (before a unit's turn), 8 (after
     every action), 9 (victory) and 10 (defeat) call the battle's own first, then the script's events (once a
-    battle: flags BATTLE_ONCE...), and slot 8 marks broken barrels. -> (blob, {slot: address}, [log])"""
+    battle: flags BATTLE_ONCE...), and slot 8 marks broken barrels. With extras (extras_header: units' own stats,
+    the light, the weather; scenes/sdk/battle_extras.c) slots 0, 27, 6, 9, 10 and 11 call those too.
+    -> (blob, {slot: address}, [log])"""
     hooks = hooks or {'start': None, 'after': None, 'victory': None, 'defeat': None, 'falls': []}
+    ex = extras if extras and (extras.get('stats') or extras.get('screen') or extras.get('light') or WEATHER[extras.get('weather')]) else None
+    used = {6, 8, 9, 10} | ({0, 6, 9, 10, 11, 27} if ex else set())
     orig = {}
-    for k, o in SLOT_WORD.items():
+    for k in sorted(used):
         if struct.unpack_from('>I', x1, 12 * k)[0] != 0xD001402B: raise SystemExit(f'{name}: header slot {k} is not code')
-        orig[k] = struct.unpack_from('>I', x1, o)[0]
+        orig[k] = struct.unpack_from('>I', x1, SLOT_WORD[k])[0]
     fns = [f for f in (hooks['start'], hooks['after'], hooks['victory'], hooks['defeat']) if f] + [f for _, f in hooks['falls']]
     if len(hooks['falls']) + 1 > 0x37F - BATTLE_ONCE: raise SystemExit(f'{name}: too many "when ... falls" events')
     g = ['#include "sf3.h"', '#include "scene_gen.h"', 'typedef s32 (*slot_fn)(s32, s32, s32, s32);',
          's32 sp_battle_result;                       /* [the battle is won / lost] */']
     g += [f'extern void {f}(void);' for f in fns]
+    if ex: g += ['void ex_scene_start(void);', 'void ex_after_deploy(void);', 'void ex_turn(void);', 'void ex_end(void);']
     slots, log = {}, []
-    if hooks['start']:
-        g += ['s32 scene_turn(s32 a, s32 b, s32 c, s32 d)     /* slot 6: before a unit\'s turn */', '{',
-              f'    s32 r = ((slot_fn)0x{orig[6]:08X})(a, b, c, d);', '    if (r) return r;',
-              f'    if (!flag_test(0x{BATTLE_ONCE:X})) {{ flag_set(0x{BATTLE_ONCE:X}); {hooks["start"]}(); }}',
-              '    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
-        slots[6] = 'scene_turn'; log.append(f'on battle start (slot 6, flag {BATTLE_ONCE:#x})')
+    if ex:
+        for k, fn, call, what in ((0, 'scene_setup', 'ex_scene_start', 'the scene set up (slot 0)'),
+                                  (27, 'scene_deployed', 'ex_after_deploy', 'after deployment (slot 27)')):
+            g += [f's32 {fn}(s32 a, s32 b, s32 c, s32 d)', '{', f'    s32 r = ((slot_fn)0x{orig[k]:08X})(a, b, c, d);',
+                  f'    {call}();', '    return r;', '}']
+            slots[k] = fn
+        log.append('extras: ' + ', '.join(w for w, on in ((f'{len(ex["stats"])} units\' own stats', ex.get('stats')),
+                                                          ('screen tint', ex.get('screen')), ('map light', ex.get('light')),
+                                                          (f'weather {ex.get("weather")}', WEATHER[ex.get('weather')])) if on))
+    if hooks['start'] or ex:
+        g += ['s32 scene_turn(s32 a, s32 b, s32 c, s32 d)     /* slot 6: before a unit\'s turn */', '{']
+        if ex: g.append('    ex_turn();')
+        g += [f'    s32 r = ((slot_fn)0x{orig[6]:08X})(a, b, c, d);', '    if (r) return r;']
+        if hooks['start']:
+            g.append(f'    if (!flag_test(0x{BATTLE_ONCE:X})) {{ flag_set(0x{BATTLE_ONCE:X}); {hooks["start"]}(); }}')
+            log.append(f'on battle start (slot 6, flag {BATTLE_ONCE:#x})')
+        g += ['    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
+        slots[6] = 'scene_turn'
     if hooks['after'] or hooks['falls'] or barrels:
         g += ['s32 scene_after_action(s32 a, s32 b, s32 c, s32 d)   /* slot 8: after every action (nonzero ends) */', '{',
               f'    s32 r = ((slot_fn)0x{orig[8]:08X})(a, b, c, d);']
@@ -924,16 +982,20 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin):
         if hooks['after']: g.append(f'    {hooks["after"]}();'); log.append('after each action (slot 8)')
         g += ['    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
         slots[8] = 'scene_after_action'
-    for k, key, fn in ((9, 'victory', 'scene_victory'), (10, 'defeat', 'scene_defeat')):
-        if hooks[key]:
-            g += [f's32 {fn}(s32 a, s32 b, s32 c, s32 d)', '{', f'    {hooks[key]}();',
-                  f'    return ((slot_fn)0x{orig[k]:08X})(a, b, c, d);', '}']
-            slots[k] = fn; log.append(f'on {key} (slot {k})')
+    for k, key, fn in ((9, 'victory', 'scene_victory'), (10, 'defeat', 'scene_defeat'), (11, 'retreat', 'scene_retreat')):
+        if hooks.get(key) or ex:
+            g += [f's32 {fn}(s32 a, s32 b, s32 c, s32 d)', '{'] + (['    ex_end();'] if ex else []) \
+                 + ([f'    {hooks[key]}();'] if hooks.get(key) else []) + [f'    return ((slot_fn)0x{orig[k]:08X})(a, b, c, d);', '}']
+            slots[k] = fn
+            if hooks.get(key): log.append(f'on {key} (slot {k})')
     tmp = tempfile.mkdtemp(prefix='sf3battle_')
     try:
         open(os.path.join(tmp, 'scene_gen.h'), 'w').write('#pragma once\n' + ''.join(f'#define MSG_{lab} 0x{v:X}\n' for lab, v in msg_defs))
         open(os.path.join(tmp, 'glue.c'), 'w', encoding='utf-8').write('\n'.join(g) + '\n')
         srcs = [os.path.join(tmp, 'glue.c')]
+        if ex:
+            open(os.path.join(tmp, 'extras_gen.h'), 'w').write(extras_header(disc, ex))
+            srcs.append(os.path.join(ROOT, 'scenes', 'sdk', 'battle_extras.c'))
         if script_c:
             open(os.path.join(tmp, 'script_gen.c'), 'w', encoding='utf-8').write(script_c); srcs.append(os.path.join(tmp, 'script_gen.c'))
         ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
