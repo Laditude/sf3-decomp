@@ -157,7 +157,7 @@ def save_battle(disc, row, battle, script=None):
     pj = load(disc)
     script = (script or '').strip('\n')
     if script and str(int(row)) not in pj.get('new', {}): raise ValueError('only a new battle takes a script on an original disc')
-    keep = battle and any(battle.get(k) for k in ('enemies', 'slots', 'add'))
+    keep = battle and any(battle.get(k) for k in ('enemies', 'slots', 'add', 'light', 'weather'))
     if keep or script:
         pj['battles'][str(int(row))] = dict({'battle': battle or {}}, **({'script': script + '\n'} if script else {}))
     else: pj['battles'].pop(str(int(row)), None)
@@ -461,6 +461,7 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
     words = [row] + [build_scenes.warp_word(en, 1, sc, g) for _, sc, en, g in win]
     if all(g != 0xFFF for _, _, _, g in win): words.append(lost[0] & ~(0x3F << 9) | 1 << 9)   # none sure to apply
     x1 = put_table(x1, words + lost + [0x1FF], where)
+    ex, done = battle_extras(src, disc, base_x1, x1, battle or {}, where), False
     if script and script.strip():
         x5f = r['x5']
         x5 = x5lib.X5(src.src.read(x5f), src.by[x5f]['name'])
@@ -474,11 +475,19 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
             appends = appends if appends is not None else {}
             first = len(x5.strings) + len(appends.get(x5f, []))
             try:
-                x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)], where)
+                x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)],
+                                      where, ex, disc)
             except SystemExit as e:                  # build_scenes' compile errors
                 raise ValueError(f'{where}: {e}')
+            done = True
             appends.setdefault(x5f, []).extend(c for _, c in msgs)
             log += elog + ([f'{len(msgs)} lines from 0x{first:X} in {src.by[x5f]["name"]}'] if msgs else [])
+    if ex and not done:
+        try:
+            x1, elog = add_events(bytes(x1), base_x1, None, None, [], where, ex, disc)
+        except SystemExit as e:
+            raise ValueError(f'{where}: {e}')
+        log += elog
     log.append(f'battle {nb["battle_id"]:#x}, a copy of row {nb["base"]} ({name}); won: as scene {scene} exit {exit_}; '
                f'lost: scene {nb["lost"]["scene"]} entry {nb["lost"]["entry"]}')
     return x1, [r[c] for c in build_scenes.COLS], log
@@ -551,12 +560,13 @@ def data_top(x1):
                 if SCENE_BASE <= v < SCENE_END], default=SCENE_BASE)
 
 
-def add_events(x1, base_x1, hooks, c_src, msg_defs, where):
-    """the compiled events placed at the top of the scene window, below a warp table moved there, above the battle's
-    variables (as put_table); header slots 6, 8, 9, 10 pointed at them -> (x1, log)"""
+def add_events(x1, base_x1, hooks, c_src, msg_defs, where, extras=None, disc='S3'):
+    """the compiled events (and extras) placed at the top of the scene window, below a warp table moved there, above
+    the battle's variables (as put_table); header slots 6, 8, 9, 10 (with extras 0, 11, 27) pointed at them -> (x1, log)"""
     name = where
     x1 = bytearray(x1)
-    blob, _, _ = build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, SCENE_END - 0x8000)  # its size
+    code = lambda origin: build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, origin, extras, disc)
+    blob, _, _ = code(SCENE_END - 0x8000)                                      # its size
     table_at = struct.unpack_from('>I', x1, 0x18)[0]
     ceiling = table_at if table_at >= SCENE_BASE + len(base_x1) else SCENE_END    # a moved table sits at the top
     origin = (ceiling - len(blob) - 0x10) & ~0xFF
@@ -564,13 +574,97 @@ def add_events(x1, base_x1, hooks, c_src, msg_defs, where):
     if origin - low < VAR_MARGIN:
         raise ValueError(f'{where}: no room for the events\' code ({len(blob)} bytes) above the battle\'s data '
                          f'({low:08X}): shorten the script')
-    blob, slots, clog = build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, origin)
+    blob, slots, clog = code(origin)
     if len(x1) < origin - SCENE_BASE: x1 += bytes(origin - SCENE_BASE - len(x1))
     end = origin - SCENE_BASE + len(blob)
     if len(x1) < end: x1 += bytes(end - len(x1))
     x1[origin - SCENE_BASE:end] = blob
     for k, a in slots.items(): struct.pack_into('>I', x1, build_scenes.SLOT_WORD[k], a)
-    return bytes(x1), [f'events {len(blob)} bytes at {origin:#x}: ' + ', '.join(clog)]
+    return bytes(x1), [f'code {len(blob)} bytes at {origin:#x}: ' + ', '.join(clog)]
+
+
+# ---- a battle's extras (scenes/sdk/battle_extras.c, compiled by build_scenes.battle_code): monsters with stats of
+# their own, the light (the screen's tint, the map light's brightness, tint and direction) and the weather (rain,
+# snow, a storm). The code calls only X002's exports 11/12 and the addresses build_scenes.EXTRAS_AT gives for the disc
+EXTRAS_DISCS = tuple(build_scenes.EXTRAS_AT)     # S1: its X006 and 1ST are another build, its window not mapped for code
+
+
+def monster_rows(src):
+    """the disc's monster rows (X019: +0 points at 76-byte rows, a record's +16 on): {id: bytes}"""
+    if '_mrows' not in src.__dict__:
+        e = next((e for e in src.files if e['name'] == 'X019.BIN'), None)
+        x = src.iso.read(e['lba'], e['size']) if e else b''
+        p = struct.unpack_from('>I', x, 0)[0] - 0x060A0000 if x else 0
+        src._mrows = {m: x[p + 76 * m:p + 76 * m + 76] for m in range(max(0, (len(x) - p) // 76))} if x else {}
+    return src._mrows
+
+
+def battle_extras(src, disc, base_x1, x1, bt, where):
+    """a battle's extras for build_scenes.extras_header (or None): the units with stats of their own ("stats" on a
+    "slots" entry or an "add" entry: {level, hp, mp, attack, defence, agility, move, luck}, each the number the unit
+    shows on Normal; numbered as X012 deploys them, on the edited file), "light" {screen: [r, g, b] (the colour the
+    screen fades in to, -255..255), level (the map light's brightness, percent), tint: [r, g, b] (added to its colours,
+    -31..31), angles: [about x, about y] (degrees)} and "weather" (rain, snow, storm)"""
+    num = lambda v: int(str(v), 0)
+    li, weather = bt.get('light') or {}, bt.get('weather') or None
+    if weather not in build_scenes.WEATHER: raise ValueError(f'{where}: weather "{weather}" (rain, snow or storm)')
+    slots = {}
+    for k, v in (bt.get('slots') or {}).items():
+        t_, s_ = str(k).split(':'); slots[(int(t_), int(s_))] = v if isinstance(v, dict) else {}
+    base_n = {t: struct.unpack_from('>h', base_x1, off)[0] for t, off in disc_tables(disc, base_x1)}
+    added, cnt = {}, dict(base_n)
+    for a in bt.get('add', []):                      # apply_battle puts them after each table's slots, in order
+        t = num(a.get('table', next(iter(base_n))))
+        added[(t, cnt[t])] = a; cnt[t] += 1
+    rows, stats, u = monster_rows(src), [], 0x80
+    for t, off in disc_tables(disc, x1):
+        for i in range(struct.unpack_from('>h', x1, off)[0]):
+            so = off + 0x0A + 0x34 * i
+            m, x = struct.unpack_from('>hh', x1, so)
+            if m < 0 or m == 0x5B or x == -1: continue
+            st = ((added.get((t, i)) if i >= base_n.get(t, 0) else slots.get((t, i))) or {}).get('stats') or {}
+            st = {k: v for k, v in st.items() if v not in (None, '')}
+            if st:
+                w = f'{where}: unit 0x{u:X} (table {t} slot {i})'
+                row = rows.get(m)
+                if not row or len(row) < 9: raise ValueError(f'{w}: monster 0x{m:X} has no row in X019')
+                own = [struct.unpack_from('>H', row, 0)[0], row[2], row[4], row[5], row[6], row[7], row[8]]
+                for k, v in st.items():
+                    if k not in build_scenes.STAT_TOP: raise ValueError(f'{w}: "stats" has no "{k}"')
+                    if not (1 if k in ('hp', 'level') else 0) <= num(v) <= build_scenes.STAT_TOP[k]:
+                        raise ValueError(f'{w}: {k} {v} (0-{build_scenes.STAT_TOP[k]})')
+                d = [num(st[k]) - own[j] if k in st else 0 for j, k in enumerate(build_scenes.STAT_KEYS)]
+                lv = num(st['level']) if 'level' in st and num(st['level']) != row[3] else 0
+                if lv or any(d): stats.append((u, m, lv, d))
+            u += 1
+    def trio(v, lo, hi, what):
+        if v in (None, '', [0, 0, 0]): return None
+        if not (isinstance(v, (list, tuple)) and len(v) == 3) or not all(lo <= num(c) <= hi for c in v):
+            raise ValueError(f'{where}: light "{what}" is three numbers {lo}..{hi}')
+        return tuple(num(c) for c in v)
+    screen = trio(li.get('screen'), -255, 255, 'screen')
+    tint, level = trio(li.get('tint'), -31, 31, 'tint'), num(li.get('level', 100) or 100)
+    if not 0 <= level <= 200: raise ValueError(f'{where}: light "level" {level} (percent, 0-200)')
+    ang = li.get('angles')
+    if ang not in (None, '', []):
+        if not (isinstance(ang, (list, tuple)) and len(ang) == 2): raise ValueError(f'{where}: light "angles" is two numbers (degrees)')
+        ang = tuple(((round(float(a) * 65536 / 360) + 0x8000) & 0xFFFF) - 0x8000 for a in ang)
+    else: ang = None
+    light = {'level': level, 'tint': tint or (0, 0, 0), 'angles': ang} if (level != 100 or tint or ang) else None
+    if not (stats or screen or light or build_scenes.WEATHER[weather]): return None
+    if disc not in EXTRAS_DISCS: raise ValueError(f'{where}: units\' own stats, light and weather are built for '
+                                                  f'{", ".join(EXTRAS_DISCS)} so far')
+    return {'stats': stats, 'screen': screen, 'light': light, 'weather': weather}
+
+
+def with_extras(x1, base_x1, src, disc, bt, where):
+    """apply_battle's result with the battle's extras compiled in (when it has any) -> (x1, log)"""
+    ex = battle_extras(src, disc, base_x1, x1, bt, where)
+    if not ex: return x1, []
+    try:
+        return add_events(x1, base_x1, None, None, [], where, ex, disc)
+    except SystemExit as e:                          # build_scenes' compile errors
+        raise ValueError(f'{where}: {e}')
 
 
 def detour_words(src, row, nb):
@@ -669,12 +763,18 @@ def image_prefix(disc): return os.path.join(os.environ.get('SF3_ORIG_OUT') or os
 def build_files(disc, src=None):
     """every scene file (and X002) the project changes: ({name: bytes}, log lines)"""
     src, pj, out = src or Source(disc), load(disc), []
-    files, new = {}, pj.get('new', {})
+    files, new, coded = {}, pj.get('new', {}), {}
     for row, b in sorted(pj['battles'].items(), key=lambda kv: int(kv[0])):
         if row in new: continue                           # a new battle's edits go on its copy below
         name, x1 = src.x1(int(row))
-        x1 = files.get(name, x1)                          # rows sharing a scene file: their edits in turn
+        base_x1, x1 = x1, files.get(name, x1)             # rows sharing a scene file: their edits in turn
         data, log = apply_battle(x1, b['battle'], disc, f'{disc} row {row} ({name})')
+        data, elog = with_extras(data, base_x1, src, disc, b['battle'], f'{disc} row {row} ({name})')
+        if elog:                                          # (the code sits at the window's top: once a file)
+            if name in coded: raise ValueError(f'{disc} rows {coded[name]} and {row} share {name}: give stats, light or '
+                                               f'weather on one of them (they are one battle file)')
+            coded[name] = row
+        log += elog
         files[name] = data
         out.append(f'row {row} {name}: ' + (', '.join(log) or 'no change'))
     if new:
