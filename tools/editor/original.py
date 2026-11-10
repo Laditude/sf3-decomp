@@ -14,7 +14,7 @@ as they are, a swap names another monster of the disc by its own id.
 import os, re, sys, json, shutil, struct
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
-for d in ('tools/scenes', 'tools/disc', 'tools/text', 'emu'): sys.path.insert(0, os.path.join(ROOT, d))
+for d in ('tools/scenes', 'tools/disc', 'tools/text', 'tools/port', 'emu'): sys.path.insert(0, os.path.join(ROOT, d))
 import build_scenes, x5lib
 from build_scenes import battle_tables, apply_ai, apply_ai_extras, facing_bits, TOKENS, RESERVE_OFF, BARREL
 from paths import WORK
@@ -75,6 +75,140 @@ BONUS_ABOVE = {'S3': 109, 'PD': None, 'S2': None, 'S1': None}       # (S2's X012
 
 def bonus(disc, battle_id):
     return BONUS_ABOVE[disc] is not None and battle_id > BONUS_ABOVE[disc]
+
+
+# ---- battles by key: a game battle by its row ("4"); a new battle by its row, the row's first ("165"), or by its row
+# and the entry number the way in gives ("165.2": the row's second battle, docs/BATTLE_EDITOR_ORIGINAL.md "Several
+# battles in one row") ----
+def split_key(key):
+    """'165' -> (165, 1), '165.2' -> (165, 2)"""
+    r, _, e = str(key).partition('.')
+    return int(r), int(e or 1)
+
+
+def battle_key(row, entry=1):
+    return str(int(row)) if int(entry) == 1 else f'{int(row)}.{int(entry)}'
+
+
+def norm_key(key): return battle_key(*split_key(key))
+
+
+ROW_ENTRIES = 31            # a warp word's entry is 5 bits: a row holds battles 1-31
+
+
+# ---- what a battle's sprites can be (docs/BATTLE_EDITOR_ORIGINAL.md "What fits"). A battle draws its units from its
+# row's sprite sheet (scene table column chr, at 0x00210000; sprite id 0xC8 + the monster's sprite index, X005 export 39's
+# alias pairs). The party's sets are loaded downward from 0x00290000 (X007 0x06054A30), so the sheet and the party share
+# 512 KB; S3's largest battle sheet (XBTL92.CHR, 0x4BE44 bytes) plays with any party of twelve beside it. A row in mode 4
+# (column +12) also loads the sets its file's header slot 42 lists (bit 12: a monster) from ENEMYS.CHP below the party's
+# (the bonus battles, X1BTL324, X1BTL327 do): monsters not on the sheet, as many as fit beside the sheet within the
+# largest sheet's size. X007 keeps 16 such sets (0x0605D930), 8 of them for the group's ally counters (X002 export 79).
+# S3 and the PD (S3's X007, its tables 0x40 lower) do this; S2's battle files have no slot 42, S1 has no ENEMYS.CHP ----
+SPRITE_AT = {'S3': dict(x005=0x0603C900, alias=0x06041824, x007=0x06054500, sets=0x0605CFE0),
+             'PD': dict(x005=0x0603C900, alias=0x06041834, x007=0x06054500, sets=0x0605CFA0)}
+SPRITE_ROOM = 0x4BE44       # S3's XBTL92.CHR: a battle's sheet and the sets loaded beside it stay within this
+EXTRA_KINDS = 8
+SPRITE_ID = 0xC8
+CATALOGUE = os.path.join(WORK, 'monsters', 'catalogue.json')    # tools/monsters/monsters.py (S2's, S1's sprite indices)
+
+
+def module(src, name):
+    cache = src.__dict__.setdefault('_mods', {})
+    if name not in cache:
+        e = next((e for e in src.files if e['name'] == name), None)
+        cache[name] = src.iso.read(e['lba'], e['size']) if e else b''
+    return cache[name]
+
+
+def sprite_of(src, m):
+    """the sprite index of monster m's map sprite (its sheet entry is 0xC8 + it): the disc's X005 alias pairs (S3, the
+    PD), else the monster catalogue's (S2, S1: from their own tables), else m"""
+    if '_alias' not in src.__dict__:
+        at = SPRITE_AT.get(src.disc)
+        if at:
+            d, o, src._alias = module(src, 'X005.BIN'), at['alias'] - at['x005'], {}
+            while o + 1 < len(d) and d[o] != 0xFF:
+                src._alias.setdefault(d[o], d[o + 1]); o += 2
+        else:
+            try: src._alias = {c['id']: c['sprite'] for c in json.load(open(CATALOGUE, encoding='utf-8')).get(src.disc, [])}
+            except (OSError, ValueError): src._alias = {}
+    return src._alias.get(m, m)
+
+
+def set_bytes(src, m):
+    """the size of monster m's map sprite set in ENEMYS.CHP (X007's table: sector, size / 16 by sprite index); 0 none"""
+    at = SPRITE_AT.get(src.disc)
+    if not at: return 0
+    d, s = module(src, 'X007.BIN'), sprite_of(src, m)
+    o = at['sets'] - at['x007'] + 4 * s
+    return struct.unpack_from('>H', d, o + 2)[0] * 16 if s < 192 and o + 4 <= len(d) else 0
+
+
+def sheet_ids(src, fid):
+    """the sprite ids a sprite sheet (file id) holds"""
+    cache = src.__dict__.setdefault('_sheets', {})
+    if fid not in cache:
+        import chpset
+        cache[fid] = {e['id'] for e in chpset.entries(src.src.read(fid))} if fid in src.by else set()
+    return cache[fid]
+
+
+def table_monsters(disc, x1):
+    """the monster ids a battle file's tables place (X019's tokens 0x5B, 0xB7 and 0xBC are no monsters to draw)"""
+    out = set()
+    for t, off in disc_tables(disc, x1):
+        for i in range(struct.unpack_from('>h', x1, off)[0]):
+            m = struct.unpack_from('>h', x1, off + 0x0A + 0x34 * i)[0]
+            if m >= 0 and m not in (0x5B, 0xB7, 0xBC): out.add(m)
+    return out
+
+
+def sprite_plan(src, disc, base_x1, x1, chr_fid, mode, where):
+    """the monsters a battle (its edited file x1) places that its sheet doesn't hold and the base battle didn't place
+    (the base's own are drawn as the game draws them: map objects, its own slot 42 list, another front's sheet): the
+    sets the row must load (sorted ids). ValueError when they can't be: S2 and S1, a row that switches fronts (modes
+    1-3), more than 8 kinds, or more than fits beside the sheet"""
+    ids, own = sheet_ids(src, chr_fid), table_monsters(disc, base_x1)
+    need = sorted(m for m in table_monsters(disc, x1) - own if SPRITE_ID + sprite_of(src, m) not in ids)
+    if not need: return []
+    names = ', '.join(f'0x{m:X}' for m in need)
+    if disc not in SPRITE_AT:
+        raise ValueError(f'{where}: monsters {names} are not on this battle\'s sprite sheet ({src.by[chr_fid]["name"]}), and '
+                         f'{"Scenario 2" if disc == "S2" else "Scenario 1"}\'s engine draws a battle\'s units from its sheet only')
+    if mode in (1, 2, 3):
+        raise ValueError(f'{where}: monsters {names} are not on this battle\'s sprite sheet, and a battle that switches fronts '
+                         f'(its row\'s mode {mode}) can\'t load more')
+    no_set = [m for m in need if set_bytes(src, m) <= 32]
+    if no_set: raise ValueError(f'{where}: monsters {", ".join(f"0x{m:X}" for m in no_set)} have no map sprite on the disc')
+    kinds = sorted({sprite_of(src, m) for m in need})
+    if len(kinds) > EXTRA_KINDS:
+        raise ValueError(f'{where}: {len(kinds)} kinds of monster not on the sprite sheet ({names}); {EXTRA_KINDS} at most')
+    size = sum(set_bytes(src, m) for m in {next(x for x in need if sprite_of(src, x) == k) for k in kinds})
+    room = SPRITE_ROOM - src.by[chr_fid]['size']
+    if size > room:
+        raise ValueError(f'{where}: the sprites of {names} take {size // 1024} KB; beside this battle\'s sheet there is room '
+                         f'for {max(0, room) // 1024} KB')
+    return need
+
+
+def sprite_report(src, disc, chr_fid, mode, base_x1, x1):
+    """for the page: the sheet, the room beside it, and every monster of the disc: 0 on the sheet, its set's bytes when
+    the row can load it, -1 when it can't be fielded here"""
+    ids, own = sheet_ids(src, chr_fid), table_monsters(disc, base_x1)
+    loads = disc in SPRITE_AT and mode not in (1, 2, 3)
+    room = SPRITE_ROOM - src.by[chr_fid]['size'] if chr_fid in src.by else 0
+    mons = {}
+    for m in monster_rows(src):
+        if SPRITE_ID + sprite_of(src, m) in ids or m in own: mons[m] = 0
+        else:
+            b = set_bytes(src, m) if loads else 0
+            mons[m] = b if b > 32 else -1
+    need = sorted(m for m in table_monsters(disc, x1) - own if SPRITE_ID + sprite_of(src, m) not in ids)
+    kinds = {sprite_of(src, m): m for m in need}
+    used = sum(set_bytes(src, m) for m in kinds.values()) if loads else 0
+    return {'sheet': src.by[chr_fid]['name'] if chr_fid in src.by else None, 'sheet_size': src.by.get(chr_fid, {}).get('size', 0),
+            'loads': loads, 'mode': mode, 'room': room if loads else 0, 'used': used, 'kinds': len(kinds),
+            'max_kinds': EXTRA_KINDS if loads else 0, 'extra': need, 'monsters': mons}
 # a battle file's header hooks that are its story: the start (4, 5), each turn and action (6, 7, 8), the victory, defeat
 # and retreat scenes (9, 10, 11). A new battle runs the base's with these off unless asked (its "keep" list); its
 # setup (0-3), deployment (26, 27), AI (19, 20, 33, 34) and rounds (31) hooks stay.
@@ -155,16 +289,17 @@ def write(disc, pj):
 def save_battle(disc, row, battle, script=None):
     """a battle's edits and its script (a new battle's own story, or events beside a game battle's own); an empty
     battle without a script drops out of the project"""
-    pj = load(disc)
+    pj, key = load(disc), norm_key(row)
     script = (script or '').strip('\n')
     if script and check_disc(disc) not in EVENT_DISCS:
         raise ValueError(f"battle scripts are built for {', '.join(EVENT_DISCS)} (S1: its engine's calls are not mapped yet)")
+    if split_key(key)[1] > 1 and key not in pj.get('new', {}): raise ValueError(f'{disc} {key}: no such battle')
     keep = battle and any(battle.get(k) for k in ('enemies', 'slots', 'add', 'light', 'weather'))
     if keep or script:
-        pj['battles'][str(int(row))] = dict({'battle': battle or {}}, **({'script': script + '\n'} if script else {}))
-    else: pj['battles'].pop(str(int(row)), None)
+        pj['battles'][key] = dict({'battle': battle or {}}, **({'script': script + '\n'} if script else {}))
+    else: pj['battles'].pop(key, None)
     write(disc, pj)
-    return pj['battles'].get(str(int(row)), {}).get('battle', {})
+    return pj['battles'].get(key, {}).get('battle', {})
 
 
 class Table:
@@ -258,23 +393,24 @@ def section(words, scene):
 def fields(w): return ((w >> 9) & 0x3F, w & 0x1FF, w >> 27, (w >> 15) & 0xFFF)
 
 
-def put_table(x1, words, where):
-    """the scene file with this warp table: in the old one's place when it is no longer, else at the top of the scene
-    window above the highest address the file's data points at (the scene's variables live past its end, so the file
-    grows to reach the table; the zeros it brings in land on variables the scene sets up itself)"""
+def put_table(x1, words, where, top=SCENE_END):
+    """the scene file with this warp table: in the old one's place when it is no longer, else below `top` (the top of
+    the scene window) above the highest address the file's data points at (the scene's variables live past its end, so
+    the file grows to reach the table; the zeros it brings in land on variables the scene sets up itself)"""
     x1 = bytearray(x1)
     at, old = warp_table(x1)
     data = b''.join(struct.pack('>I', w) for w in words)
     if len(words) <= len(old):
         x1[at:at + len(data)] = data
         return bytes(x1)
-    top = max([v for o in range(0, len(x1) - 3, 2) for v in [struct.unpack_from('>I', x1, o)[0]]
-               if SCENE_BASE <= v < SCENE_END], default=SCENE_BASE)
-    start = (SCENE_END - len(data)) & ~0xF
-    low = max(top, SCENE_BASE + len(x1))
+    reach = max([v for o in range(0, len(x1) - 3, 2) for v in [struct.unpack_from('>I', x1, o)[0]]
+                 if SCENE_BASE <= v < SCENE_END], default=SCENE_BASE)
+    start = (top - len(data)) & ~0xF
+    low = max(reach, SCENE_BASE + len(x1))
     if start - low < VAR_MARGIN:
-        raise ValueError(f'{where}: the scene has no room for a longer warp table (its data reaches {top:08X}): '
-                         'lead the story in through another scene')
+        raise ValueError(f'{where}: the scene has no room for a longer warp table (its data reaches {reach:08X}'
+                         + (f', the row\'s other battles from {top:08X}' if top < SCENE_END else '') + ')'
+                         + ('' if top < SCENE_END else ': lead the story in through another scene'))
     x1 += bytes(start - SCENE_BASE - len(x1)) + data
     struct.pack_into('>I', x1, 0x18, start)
     return bytes(x1)
@@ -357,10 +493,14 @@ def way_in(disc, scene):
     return True, f'checked for a while only ({s.get("canary")})'
 
 
-def set_options(disc, src, pj, nb, ch):
+def set_options(disc, src, pj, nb, ch, key):
     """a new battle's settings from the page: "from" {scene, exit}, "lost" {scene, entry}, "keep" [hooks], "after" (a
     story flag before which the way in leads where it always did; 0 or none: from the start), "name" (its place
-    name in the save files; empty: its base's)"""
+    name in the save files; empty: its base's). A row's later battles share its first's story hooks and place name"""
+    row, entry = split_key(key)
+    if entry > 1: ch = {k: v for k, v in ch.items() if k not in ('keep', 'name')}
+    if ch.get('lost') and (int(ch['lost']['scene']) == row or str(int(ch['lost']['scene'])) in pj.get('new', {})):
+        raise ValueError('lost or left, the force goes to one of the game\'s own scenes, not into a new battle\'s row')
     if 'from' in ch:
         scene, exit_ = int(ch['from']['scene']), int(ch['from']['exit'])
         if not any(w[0] == exit_ for w in src.words(scene)): raise ValueError(f'scene {scene} has no exit {exit_}')
@@ -390,43 +530,66 @@ def set_options(disc, src, pj, nb, ch):
         else: nb.pop('name', None)
 
 
+def row_battles(pj, row):
+    """a row's new battles: [(entry, key, settings)] by entry (its first is entry 1)"""
+    return sorted((split_key(k)[1], k, nb) for k, nb in pj.get('new', {}).items() if split_key(k)[0] == int(row))
+
+
 def create_new(disc, src, row, base, ch):
     """a new battle in a free row: a copy of battle row `base`, led into from scene ch['from']['scene']'s exit
-    ch['from']['exit'] until it is won (set_options for the rest)"""
+    ch['from']['exit'] until it is won (set_options for the rest). ch["share"]: one more battle in `row`, a row that
+    has a new battle already (on its base's map and sprite sheet, entered by the next entry number); ch["copy"]: a
+    battle's key whose unit edits it starts from. -> its key"""
     pj = load(disc)
     row, base = int(row), int(base)
-    if row not in free_rows(disc, pj): raise ValueError(f'row {row} is not a free row of {disc} ({", ".join(map(str, free_rows(disc, pj)))})')
-    if str(base) in pj.get('new', {}) or not src.src.row(base)['chp']: raise ValueError(f'row {base} is not one of the disc\'s battles')
+    if ch.get('share'):
+        first = pj.get('new', {}).get(str(row))
+        if not first: raise ValueError(f'row {row} has no new battle to share: make one there first')
+        base = first['base']
+        used = {e for e, _, _ in row_battles(pj, row)}
+        entry = next((e for e in range(2, ROW_ENTRIES + 1) if e not in used), None)
+        if entry is None: raise ValueError(f'row {row} holds {ROW_ENTRIES} battles: a warp\'s entry number goes no higher')
+    else:
+        if row not in free_rows(disc, pj): raise ValueError(f'row {row} is not a free row of {disc} ({", ".join(map(str, free_rows(disc, pj)))})')
+        if str(base) in pj.get('new', {}) or not src.src.row(base)['chp']: raise ValueError(f'row {base} is not one of the disc\'s battles')
+        entry, first = 1, None
     ids = free_ids(disc, bonus(disc, src.src.row(base)['chp']), pj)
     if not ids: raise ValueError(f'no battle id left for a new battle like row {base}')
-    nb = {'base': base, 'battle_id': ids[0], 'keep': []}
-    set_options(disc, src, pj, nb, ch)
+    key = battle_key(row, entry)
+    nb = {'base': base, 'battle_id': ids[0], 'keep': list(first.get('keep', [])) if first else []}
+    set_options(disc, src, pj, nb, ch, key)
     if 'from' not in nb: raise ValueError('a new battle needs its way in (a scene and its exit)')
-    pj.setdefault('new', {})[str(row)] = nb
+    pj.setdefault('new', {})[key] = nb
+    cp = ch.get('copy') and pj['battles'].get(norm_key(ch['copy']), {}).get('battle')
+    if cp: pj['battles'][key] = {'battle': json.loads(json.dumps(cp))}
     write(disc, pj)
-    return nb
+    return dict(nb, key=key)
 
 
-def update_new(disc, src, row, changes):
+def update_new(disc, src, key, changes):
     """a new battle's settings changed (set_options)"""
-    pj = load(disc)
-    nb = pj.get('new', {}).get(str(int(row)))
-    if not nb: raise ValueError(f'row {row} is not a new battle')
-    set_options(disc, src, pj, nb, changes)
+    pj, key = load(disc), norm_key(key)
+    nb = pj.get('new', {}).get(key)
+    if not nb: raise ValueError(f'{key} is not a new battle')
+    set_options(disc, src, pj, nb, changes, key)
     write(disc, pj)
     return nb
 
 
-def delete_new(disc, row):
-    pj = load(disc)
-    pj.get('new', {}).pop(str(int(row)), None); pj['battles'].pop(str(int(row)), None)
+def delete_new(disc, key):
+    """a new battle and its edits gone; a row's first takes the row's other battles with it"""
+    pj, key = load(disc), norm_key(key)
+    row, entry = split_key(key)
+    for e, k, _ in row_battles(pj, row):
+        if entry == 1 or k == key: pj['new'].pop(k, None); pj['battles'].pop(k, None)
     write(disc, pj)
 
 
-def make_new(src, disc, row, nb, battle, script=None, appends=None):
+def make_new(src, disc, row, nb, battle, script=None, appends=None, top=SCENE_END, entry=1):
     """a new battle's scene file and its scene table row (8 words); with a script, its events compiled in and its
-    lines added to `appends` ({dialogue bank file id: [codes]}, the bank's new strings in order)"""
-    where = f'{disc} new battle row {row}'
+    lines added to `appends` ({dialogue bank file id: [codes]}, the bank's new strings in order). What it adds above the
+    base file's data (a moved warp table, its code) goes below `top` -> (x1, row, log, the lowest address it added at)"""
+    where = f'{disc} new battle {battle_key(row, entry)}'
     name, x1 = src.x1(nb['base'])
     base_x1 = x1
     x1 = bytearray(x1)
@@ -462,13 +625,119 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
     lost = [build_scenes.warp_word(int(nb['lost']['entry']), d, int(nb['lost']['scene'])) for d in (2, 62)]
     words = [row] + [build_scenes.warp_word(en, 1, sc, g) for _, sc, en, g in win]
     if all(g != 0xFFF for _, _, _, g in win): words.append(lost[0] & ~(0x3F << 9) | 1 << 9)   # none sure to apply
-    x1 = put_table(x1, words + lost + [0x1FF], where)
-    ex = battle_extras(src, disc, base_x1, x1, battle or {}, where)
-    x1, elog = with_code(src, disc, r['x5'], x1, base_x1, script, ex, appends, where)
+    x1 = put_table(x1, words + lost + [0x1FF], where, top)
+    at = struct.unpack_from('>I', x1, 0x18)[0]
+    lo = at if SCENE_BASE + len(base_x1) <= at < top else top                    # (a table moved below `top`)
+    sprites = sprite_plan(src, disc, base_x1, x1, r['chr'], r['unknown'], where)
+    if sprites:
+        r['unknown'] = 4                                    # mode 4: header slot 42's monsters' sets loaded
+        log.append(f'sprites loaded beside the sheet: {", ".join(f"0x{m:X}" for m in sprites)}')
+    ex = battle_extras(src, disc, base_x1, x1, battle or {}, where, sprites)
+    x1, elog, lo = with_code(src, disc, r['x5'], x1, base_x1, script, ex, appends, where, lo)
     log += elog
     log.append(f'battle {nb["battle_id"]:#x}, a copy of row {nb["base"]} ({name}); won: as scene {scene} exit {exit_}; '
                f'lost: scene {nb["lost"]["scene"]} entry {nb["lost"]["entry"]}')
-    return x1, [r[c] for c in build_scenes.COLS], log
+    return x1, [r[c] for c in build_scenes.COLS], log, lo
+
+
+# ---- several battles in one row (docs/BATTLE_EDITOR_ORIGINAL.md "Several battles in one row"): the row's file is its
+# first battle's; each later battle (entry 2, 3...) is built as its own file on the same base, what it adds above the
+# base's data (a moved warp table, its code) below the battles before it, and kept as the bytes where its file differs
+# from the row's (scenes/sdk/battle_row.c writes them over the file once, by the warp's entry number) ----
+ROW_SLOTS = (0, 4, 18, 26, 42)       # the header slots that lead to the selector until a battle is chosen (42: S3, PD)
+_CODE = {}                           # compiled blobs by their inputs (the page's fit report builds a row again and again)
+
+
+def diff_runs(old, new, force=()):
+    """the bytes where `new` differs from `old` (as long), runs a few bytes apart joined, and the (offset, count)
+    ranges `force` always in: u16 offset, u16 count, the bytes (padded to even) per run, 0xFFFF after the last"""
+    mark = bytearray(1 if a != b else 0 for a, b in zip(old, new))
+    for a, n in force: mark[a:a + n] = b'\x01' * n
+    runs, i = [], 0
+    while i < len(mark):
+        if not mark[i]: i += 1; continue
+        j = i
+        while j < len(mark) and (mark[j] or any(mark[j:j + 6])): j += 1
+        runs.append((i, j)); i = j
+    return b''.join(struct.pack('>HH', a, b - a) + bytes(new[a:b]) + bytes((b - a) & 1) for a, b in runs) + b'\xff\xff'
+
+
+def row_code(disc, origin, battles, wrap):
+    """scenes/sdk/battle_row.c for a row's battles [(entry, battle id, diff_runs bytes)] (the first is the default),
+    linked at origin -> (blob, {slot: its function})"""
+    key = (disc, origin, tuple(battles), tuple(wrap))
+    if key in _CODE: return _CODE[key]
+    import tempfile
+    words, at = [], []
+    for _, _, d in battles:
+        at.append(len(words)); words += [struct.unpack_from('>H', d, o)[0] for o in range(0, len(d), 2)]
+    h = ['#pragma once', f'#define ROW_GS 0x{gs_ptr(disc):08X}', f'#define ROW_BASE 0x{layout(disc)["base"]:08X}',
+         f'#define ROW_N {len(battles)}',
+         'static const s16 ROW_ENTRY[] = {' + ', '.join(str(e) for e, _, _ in battles) + '};',
+         'static const s16 ROW_ID[] = {' + ', '.join(f'0x{i:X}' for _, i, _ in battles) + '};',
+         'static const u16 ROW_AT[] = {' + ', '.join(map(str, at)) + '};',
+         'static const u16 ROW_DIFF[] = {' + ', '.join(f'0x{w:X}' for w in words) + '};']
+    h += [f'#define ROW_W{k} 0x{build_scenes.slot_word(disc, k):X}' for k in wrap]
+    tmp = tempfile.mkdtemp(prefix='sf3row_')
+    try:
+        open(os.path.join(tmp, 'row_gen.h'), 'w').write('\n'.join(h) + '\n')
+        ld = open(os.path.join(ROOT, 'scenes', 'sdk', 'scene.ld')).read().replace('@ORIGIN@', f'0x{origin:08X}')
+        open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
+        run, tool = build_scenes.run, build_scenes.tool
+        libgcc = run([tool('gcc'), '-m2', '-mb', '-print-libgcc-file-name']).strip()
+        elf = os.path.join(tmp, 'row.elf')
+        run([tool('gcc')] + build_scenes.CFLAGS + ([f'-DSF3_{disc}'] if disc != 'S3' else [])
+            + ['-I', os.path.join(ROOT, 'scenes', 'sdk'), '-I', tmp, os.path.join(ROOT, 'scenes', 'sdk', 'battle_row.c'),
+               '-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
+        run([tool('objcopy'), '-O', 'binary', '-j', '.text', elf, os.path.join(tmp, 'row.bin')])
+        blob = open(os.path.join(tmp, 'row.bin'), 'rb').read()
+        syms = {p_[2].lstrip('_'): int(p_[0], 16) for p_ in (l.split() for l in run([tool('nm'), elf]).splitlines()) if len(p_) == 3}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    _CODE[key] = blob, {k: syms[f'row_slot_{k}'] for k in wrap}
+    return _CODE[key]
+
+
+def make_row(src, disc, row, members, appends=None):
+    """a free row's new battles [(entry, settings, battle edits, script)], its first (entry 1) first: (the row's scene
+    file, its scene table row, log lines, the bytes left free above the base's data). One battle: make_new's file.
+    More: the first's file, each later battle's own additions below the ones before, the selector (battle_row.c) with
+    each battle's bytes below them all. They share the first's base (map, sprite sheet), story hooks and place name"""
+    first = members[0][1]
+    B, base = layout(disc)['base'], first['base']
+    name, base_x1 = src.x1(base)
+    L, low = len(base_x1), max(data_top(base_x1, layout(disc)['base']), B + len(base_x1))
+    parts, top, log, cols = [], SCENE_END, [], None
+    for entry, nb, bt, sc in members:
+        nb = dict(nb, base=base, keep=first.get('keep', []))
+        x1, c, lg, lo = make_new(src, disc, row, nb, bt, sc, appends, top, entry)
+        parts.append((entry, nb, x1, top, lo))
+        log.append((f'{battle_key(row, entry)}: ' if len(members) > 1 else '') + ', '.join(lg))
+        if cols is None: cols = c
+        elif c[6] == 4: cols[6] = 4                     # (COLS[6], the mode: any battle's sprites make the row's 4)
+        top = lo
+    if len(parts) == 1: return parts[0][2], cols, log, top - low - VAR_MARGIN
+    merged = bytearray(parts[0][2])
+    for entry, nb, x1, hi, lo in parts[1:]:             # each battle's own warp table and code, where it was built
+        if lo < hi:
+            if len(merged) < hi - B: merged += bytes(hi - B - len(merged))
+            merged[lo - B:hi - B] = x1[lo - B:hi - B]
+    wrap = [k for k in ROW_SLOTS if (k != 42 or disc in SPRITE_AT)
+            and base_x1[build_scenes.slot_word(disc, k) - 8:build_scenes.slot_word(disc, k) - 4] == b'\xd0\x01\x40\x2b']
+    force = [(build_scenes.slot_word(disc, k), 4) for k in wrap]   # each battle's own target for the selector's slots
+    runs = [(entry, nb['battle_id'], diff_runs(merged[:L], x1[:L], force)) for entry, nb, x1, _, _ in parts]
+    blob, _ = row_code(disc, SCENE_END - 0x8000, runs, wrap)
+    origin = (top - len(blob) - 0x10) & ~0xF
+    if origin - low < VAR_MARGIN:
+        raise ValueError(f'{disc} row {row}: its {len(parts)} battles don\'t fit: the last needs '
+                         f'{low + VAR_MARGIN - origin} bytes more than the scene\'s memory has above its data')
+    blob, slots = row_code(disc, origin, runs, wrap)
+    if len(merged) < origin - B + len(blob): merged += bytes(origin - B + len(blob) - len(merged))
+    merged[origin - B:origin - B + len(blob)] = blob
+    for k, a in slots.items(): struct.pack_into('>I', merged, build_scenes.slot_word(disc, k), a)
+    log.append(f'{len(parts)} battles by entry ({", ".join(str(p[0]) for p in parts)}): selector and their bytes '
+               f'({sum(len(d) for _, _, d in runs)}) {len(blob)} bytes at {origin:#x}, {origin - low - VAR_MARGIN} free')
+    return bytes(merged), cols, log, origin - low - VAR_MARGIN
 
 
 def new_row(src, row, nb):
@@ -550,28 +819,35 @@ def data_top(x1, base=SCENE_BASE):
                 if base <= v < SCENE_END], default=base)
 
 
-def add_events(x1, base_x1, hooks, c_src, msg_defs, where, extras=None, disc='S3'):
-    """the compiled events (and extras) placed at the top of the scene window, below a warp table moved there, above
-    the battle's variables (as put_table); header slots 6, 8, 9, 10 (with extras 0, 11, 27) pointed at them -> (x1, log)"""
+def add_events(x1, base_x1, hooks, c_src, msg_defs, where, extras=None, disc='S3', top=SCENE_END):
+    """the compiled events (and extras) placed below `top` (the top of the scene window, a warp table moved below it
+    taken into account), above the battle's variables (as put_table); header slots 6, 8, 9, 10 (with extras 0, 11, 27,
+    with sprites 42) pointed at them -> (x1, log, the code's address)"""
     name = where
     x1 = bytearray(x1)
-    code = lambda origin: build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, origin, extras, disc)
+    def code(origin):
+        import hashlib
+        key = (hashlib.sha1(bytes(x1)).hexdigest(), repr(hooks), c_src, repr(msg_defs), origin, repr(extras), disc)
+        if key not in _CODE: _CODE[key] = build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, origin, extras, disc)
+        if len(_CODE) > 200: _CODE.pop(next(iter(_CODE)))
+        return _CODE[key]
     blob, _, _ = code(SCENE_END - 0x8000)                                      # its size
     B = layout(disc)['base']                                                  # (S1's scenes load at 0x0605F000)
     table_at = struct.unpack_from('>I', x1, 0x18)[0] if disc != 'S1' else 0  # (S1's +0x18 is P: no warps in its files)
-    ceiling = table_at if table_at >= B + len(base_x1) else SCENE_END        # a moved table sits at the top
+    ceiling = table_at if B + len(base_x1) <= table_at < top else top        # a moved table sits at the top
     origin = (ceiling - len(blob) - 0x10) & ~0xFF
     low = max(data_top(base_x1, B), B + len(base_x1))
     if origin - low < VAR_MARGIN:
-        raise ValueError(f'{where}: no room for the events\' code ({len(blob)} bytes) above the battle\'s data '
-                         f'({low:08X}): shorten the script')
+        raise ValueError(f'{where}: no room for the battle\'s code ({len(blob)} bytes) above its data ({low:08X})'
+                         + (f' below the row\'s other battles ({top:08X})' if top < SCENE_END else '')
+                         + ': shorten the script')
     blob, slots, clog = code(origin)
     if len(x1) < origin - B: x1 += bytes(origin - B - len(x1))
     end = origin - B + len(blob)
     if len(x1) < end: x1 += bytes(end - len(x1))
     x1[origin - B:end] = blob
     for k, a in slots.items(): struct.pack_into('>I', x1, build_scenes.slot_word(disc, k), a)
-    return bytes(x1), [f'code {len(blob)} bytes at {origin:#x}: ' + ', '.join(clog)]
+    return bytes(x1), [f'code {len(blob)} bytes at {origin:#x}: ' + ', '.join(clog)], origin
 
 
 # ---- a battle's extras (scenes/sdk/battle_extras.c, compiled by build_scenes.battle_code): monsters with stats of
@@ -590,11 +866,11 @@ def monster_rows(src):
     return src._mrows
 
 
-def with_code(src, disc, x5f, x1, base_x1, script, ex, appends, where):
-    """a battle file with its script's events (and its extras, battle_extras) compiled in, at the top of the scene
-    window: (x1, log). The script's lines go after the dialogue bank's own strings (`appends`: {bank file id: [codes]},
-    each bank's new strings in order, which build_files writes)"""
-    log, done = [], False
+def with_code(src, disc, x5f, x1, base_x1, script, ex, appends, where, top=SCENE_END):
+    """a battle file with its script's events (and its extras, battle_extras) compiled in, below `top` (the top of the
+    scene window): (x1, log, the lowest address used: the code's, else `top`). The script's lines go after the dialogue
+    bank's own strings (`appends`: {bank file id: [codes]}, each bank's new strings in order, which build_files writes)"""
+    log, done, lo = [], False, top
     if script and script.strip():
         x5 = x5lib.X5(src.src.read(x5f), src.by[x5f]['name'])
         hooks, c_src, msgs = battle_events(src, disc, script, x5, where)
@@ -607,8 +883,8 @@ def with_code(src, disc, x5f, x1, base_x1, script, ex, appends, where):
             appends = appends if appends is not None else {}
             first = len(x5.strings) + len(appends.get(x5f, []))
             try:
-                x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)],
-                                      where, ex, disc)
+                x1, elog, lo = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)],
+                                          where, ex, disc, top)
             except SystemExit as e:                  # build_scenes' compile errors
                 raise compile_error(where, e)
             done = True
@@ -616,19 +892,20 @@ def with_code(src, disc, x5f, x1, base_x1, script, ex, appends, where):
             log += elog + ([f'{len(msgs)} lines from 0x{first:X} in {src.by[x5f]["name"]}'] if msgs else [])
     if ex and not done:
         try:
-            x1, elog = add_events(bytes(x1), base_x1, None, None, [], where, ex, disc)
+            x1, elog, lo = add_events(bytes(x1), base_x1, None, None, [], where, ex, disc, top)
         except SystemExit as e:
             raise compile_error(where, e)
         log += elog
-    return x1, log
+    return x1, log, lo
 
 
-def battle_extras(src, disc, base_x1, x1, bt, where):
+def battle_extras(src, disc, base_x1, x1, bt, where, sprites=()):
     """a battle's extras for build_scenes.extras_header (or None): the units with stats of their own ("stats" on a
     "slots" entry or an "add" entry: {level, hp, mp, attack, defence, agility, move, luck}, each the number the unit
     shows on Normal; numbered as X012 deploys them, on the edited file), "light" {screen: [r, g, b] (the colour the
     screen fades in to, -255..255), level (the map light's brightness, percent), tint: [r, g, b] (added to its colours,
-    -31..31), angles: [about x, about y] (degrees)} and "weather" (rain, snow, storm)"""
+    -31..31), angles: [about x, about y] (degrees)}, "weather" (rain, snow, storm) and the monsters whose sprite sets
+    the row loads (sprite_plan: header slot 42)"""
     num = lambda v: int(str(v), 0)
     li, weather = bt.get('light') or {}, bt.get('weather') or None
     if weather not in build_scenes.WEATHER: raise ValueError(f'{where}: weather "{weather}" (rain, snow or storm)')
@@ -675,20 +952,20 @@ def battle_extras(src, disc, base_x1, x1, bt, where):
         ang = tuple(((round(float(a) * 65536 / 360) + 0x8000) & 0xFFFF) - 0x8000 for a in ang)
     else: ang = None
     light = {'level': level, 'tint': tint or (0, 0, 0), 'angles': ang} if (level != 100 or tint or ang) else None
-    if not (stats or screen or light or build_scenes.WEATHER[weather]): return None
+    if not (stats or screen or light or build_scenes.WEATHER[weather] or sprites): return None
     if disc not in EXTRAS_DISCS: raise ValueError(f'{where}: units\' own stats, light and weather are built for '
                                                   f'{", ".join(EXTRAS_DISCS)} so far')
-    return {'stats': stats, 'screen': screen, 'light': light, 'weather': weather}
+    return {'stats': stats, 'screen': screen, 'light': light, 'weather': weather, 'sprites': list(sprites)}
 
 
-def detour_words(src, row, nb):
-    """the words a new battle puts among its way in's: into the battle while its won flag is clear; with "after" (a
-    story flag) the exit's usual way first, while that flag is clear"""
+def detour_words(src, row, nb, entry=BATTLE_ENTRY):
+    """the words a new battle puts among its way in's: into the battle (its row, its entry) while its won flag is
+    clear; with "after" (a story flag) the exit's usual way first, while that flag is clear"""
     out = []
     if nb.get('after'):
         plain = next((w for w in src.words(nb['from']['scene']) if w[0] == nb['from']['exit'] and w[3] == 0xFFF), None)
         if plain: out.append(build_scenes.warp_word(plain[2], plain[0], plain[1], int(nb['after'])))
-    out.append(build_scenes.warp_word(BATTLE_ENTRY, nb['from']['exit'], int(row), 0x380 + (nb['battle_id'] & 0x7F)))
+    out.append(build_scenes.warp_word(entry, nb['from']['exit'], int(row), 0x380 + (nb['battle_id'] & 0x7F)))
     return out
 
 
@@ -768,7 +1045,73 @@ def apply_battle(x1, bt, disc, where):
                 if new == BARREL: raise ValueError(f'{where}: {t}:{i}: barrels need battle code, not built for original discs yet')
                 struct.pack_into('>h', x1, so, new); log.append(f'{t}:{i} {m:#x}->{new:#x}')
     for k in set(slots) - done: raise ValueError(f'{where}: "slots" {k[0]}:{k[1]}: no slot there')
+    n = unit_count(disc, x1)
+    if n > MONSTER_UNITS:
+        raise ValueError(f'{where}: {n} monster units; the engine has {MONSTER_UNITS} records for them (0x80-0xBB): '
+                         'take some away (a monster kept off the field still has its number)')
     return bytes(x1), log
+
+
+MONSTER_UNITS = 60          # unit records 0x80-0xBB (X012 numbers the tables' monsters in order, 0x0607FF30)
+
+
+def unit_count(disc, x1):
+    """the monster units X012 numbers in a battle file (slots with a monster and a cell: build_scenes.reserve_units)"""
+    n = 0
+    for t, off in disc_tables(disc, x1):
+        for i in range(struct.unpack_from('>h', x1, off)[0]):
+            m, x = struct.unpack_from('>hh', x1, off + 0x0A + 0x34 * i)
+            if m >= 0 and m != 0x5B and x != -1: n += 1
+    return n
+
+
+def fit(disc, src, key, battle=None, script=None):
+    """what fits, for the page: a battle as it is being edited (`battle`, `script`: the page's, unsaved; None: the
+    project's) against the engine's counts (monster units, slots, force places), its sprites against its sheet, its row's
+    memory (a new battle: the row's battles built; a game battle: the room its code has), the rows and ids left"""
+    pj, key = json.loads(json.dumps(load(disc))), norm_key(key)
+    row, entry = split_key(key)
+    if battle is not None or script is not None:
+        b = pj['battles'].setdefault(key, {'battle': {}})
+        if battle is not None: b['battle'] = battle
+        if script is not None: b['script'] = script
+    nb = pj.get('new', {}).get(key)
+    first = pj.get('new', {}).get(str(row)) if nb else None
+    base = first['base'] if nb else row
+    name, base_x1 = src.x1(base)
+    B, problems = layout(disc)['base'], []
+    bt = pj['battles'].get(key, {}).get('battle') or {}
+    try: x1 = apply_battle(base_x1, bt, disc, key)[0]
+    except ValueError as e: x1 = base_x1; problems.append(str(e))
+    tabs, force = [], 0
+    for t, off in disc_tables(disc, x1):
+        n = struct.unpack_from('>h', x1, off)[0]
+        tabs.append({'table': t, 'slots': n, 'max': 52})
+        force += sum(1 for i in range(n) if struct.unpack_from('>hh', x1, off + 0x0A + 0x34 * i) [0] == -1
+                     and struct.unpack_from('>h', x1, off + 0x0C + 0x34 * i)[0] != -1)
+    cols = new_row(src, row, first)[0] if nb else src.src.row(row)
+    sp = sprite_report(src, disc, cols['chr'], cols['unknown'], base_x1, x1)
+    try: sprite_plan(src, disc, base_x1, x1, cols['chr'], cols['unknown'], key)
+    except ValueError as e: problems.append(str(e))
+    low = max(data_top(base_x1, B), B + len(base_x1))
+    mem = {'window': SCENE_END - SCENE_BASE, 'data': low - B, 'room': SCENE_END - low - VAR_MARGIN, 'free': None,
+           'battle': sum(0x0A + 0x34 * t['slots'] for t in tabs) + 0x40}   # a battle here with every unit changed
+    try:
+        if nb:
+            mem['free'] = make_row(src, disc, row, [(e, n_, pj['battles'].get(k, {}).get('battle'), pj['battles'].get(k, {}).get('script'))
+                                                    for e, k, n_ in row_battles(pj, row)], {})[3]
+        else:
+            r = src.src.row(row)
+            ex = battle_extras(src, disc, base_x1, x1, bt, key, sprite_plan(src, disc, base_x1, x1, r['chr'], r['unknown'], key))
+            mem['free'] = with_code(src, disc, r['x5'], x1, base_x1, pj['battles'].get(key, {}).get('script'), ex, {}, key)[2] - low - VAR_MARGIN
+    except ValueError as e: problems.append(str(e))
+    bon = bonus(disc, (first or {}).get('battle_id') or src.src.row(base)['chp'])
+    return {'key': key, 'base': base, 'file': name, 'map': src.by.get(cols['mpd'], {}).get('name'), 'new': bool(nb),
+            'units': {'monsters': unit_count(disc, x1), 'max': MONSTER_UNITS, 'tables': tabs, 'force': force, 'force_max': 12},
+            'sprites': sp, 'memory': mem, 'problems': problems,
+            'row_battles': [{'key': k, 'entry': e, 'battle_id': n_['battle_id']} for e, k, n_ in row_battles(pj, row)] if nb else [],
+            'rows_free': len(free_rows(disc, pj)), 'ids_free': len(free_ids(disc, bon, pj)), 'events': disc in EVENT_DISCS,
+            'shares': disc in EVENT_DISCS and disc != 'S1'}
 
 
 def image_prefix(disc): return os.path.join(os.environ.get('SF3_ORIG_OUT') or os.path.join(WORK, 'original'), disc, f'{disc} edited')
@@ -779,43 +1122,67 @@ def build_files(disc, src=None):
     src, pj, out = src or Source(disc), load(disc), []
     files, new, coded = {}, pj.get('new', {}), {}
     appends = {}                                          # dialogue bank -> the scripts' lines
-    for row, b in sorted(pj['battles'].items(), key=lambda kv: int(kv[0])):
+    x002 = bytearray(src.src.x002)
+    T = TABLE[disc][0]
+    for row, b in sorted(pj['battles'].items(), key=lambda kv: split_key(kv[0])):
         if row in new: continue                           # a new battle's edits go on its copy below
         name, x1 = src.x1(int(row))
         base_x1, x1 = x1, files.get(name, x1)             # rows sharing a scene file: their edits in turn
         where = f'{disc} row {row} ({name})'
         data, log = apply_battle(x1, b['battle'], disc, where)
-        ex = battle_extras(src, disc, base_x1, data, b['battle'], where)
-        data, elog = with_code(src, disc, src.src.row(int(row))['x5'], data, base_x1, b.get('script'), ex, appends, where)
+        r = src.src.row(int(row))
+        sprites = sprite_plan(src, disc, base_x1, data, r['chr'], r['unknown'], where)
+        if sprites:                                       # mode 4 on every row the file plays (0 or 4 already)
+            for n in range(src.src.nrows()):
+                rn = src.src.row(n)
+                if rn['x1'] != r['x1']: continue
+                if rn['unknown'] not in (0, 4):
+                    raise ValueError(f'{where}: row {n} plays this file in mode {rn["unknown"]} (fronts): it can\'t load '
+                                     f'the sprites of {", ".join(f"0x{m:X}" for m in sprites)}')
+                struct.pack_into('>H', x002, T + 16 * n + 12, 4)
+            log.append(f'sprites loaded beside the sheet: {", ".join(f"0x{m:X}" for m in sprites)}')
+        ex = battle_extras(src, disc, base_x1, data, b['battle'], where, sprites)
+        data, elog, _ = with_code(src, disc, r['x5'], data, base_x1, b.get('script'), ex, appends, where)
         if elog:                                          # (the code sits at the window's top: once a file)
             if name in coded: raise ValueError(f'{disc} rows {coded[name]} and {row} share {name}: give a script, stats, '
-                                               f'light or weather on one of them (they are one battle file)')
+                                               f'light, weather or monsters from off its sheet on one of them (they are one battle file)')
             coded[name] = row
         log += elog
         files[name] = data
         out.append(f'row {row} {name}: ' + (', '.join(log) or 'no change'))
     if new:
-        x002 = bytearray(src.src.x002)
         links = {}                                        # scene file -> [(scene, exit, detour word)]
-        for row, nb in sorted(new.items(), key=lambda kv: int(kv[0])):
-            name = src.file(int(row))[0]
-            data, cols, log = make_new(src, disc, int(row), nb, pj['battles'].get(row, {}).get('battle'),
-                                       pj['battles'].get(row, {}).get('script'), appends)
+        for row in sorted({split_key(k)[0] for k in new}):
+            bs = row_battles(pj, row)
+            if bs[0][0] != 1: raise ValueError(f'{disc} row {row}: its first battle is missing (delete the others, or make one)')
+            name = src.file(row)[0]
+            data, cols, log, free = make_row(src, disc, row, [(e, nb, pj['battles'].get(k, {}).get('battle'),
+                                                               pj['battles'].get(k, {}).get('script')) for e, k, nb in bs], appends)
             files[name] = data
-            struct.pack_into('>8H', x002, TABLE[disc][0] + 16 * int(row), *cols)
-            sc = nb['from']['scene']
-            ok, why = way_in(disc, sc)
-            if not ok: raise ValueError(f'new battle row {row}: scene {sc} can\'t lead into it ({why}): pick another way in')
-            links.setdefault(src.file(sc)[0], []).append((sc, nb['from']['exit'], detour_words(src, row, nb)))
-            out.append(f'row {row} {name}: new battle: ' + ', '.join(log))
-        files['X002.BIN'] = bytes(x002)
+            struct.pack_into('>8H', x002, T + 16 * row, *cols)
+            for e, k, nb in bs:
+                sc = nb['from']['scene']
+                ok, why = way_in(disc, sc)
+                if not ok: raise ValueError(f'new battle {k}: scene {sc} can\'t lead into it ({why}): pick another way in')
+                links.setdefault(src.file(sc)[0], []).append((sc, nb['from']['exit'], detour_words(src, row, nb, e)))
+            out.append(f'row {row} {name}: new battle{"s" if len(bs) > 1 else ""}: ' + '; '.join(log))
         for name, ins in links.items():
             x1 = files.get(name) or src.iso.read(*next((e['lba'], e['size']) for e in src.files if e['name'] == name))
             files[name] = insert_words(x1, ins, f'{disc} {name}')
-            out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w[-1] & 0x1FF} until its battle is won'
-                                               for s, e, w in ins))
+            out.append(f'{name}: ' + '; '.join(f'scene {s} exit {e} leads into row {w[-1] & 0x1FF}'
+                                               + (f' entry {w[-1] >> 27}' if w[-1] >> 27 != BATTLE_ENTRY else '')
+                                               + ' until its battle is won' for s, e, w in ins))
+    if bytes(x002) != src.src.x002: files['X002.BIN'] = bytes(x002)
     if new or appends: files.update(place_banks(src, new, out, appends))
     return files, out
+
+
+def changed_rows(src, x002):
+    """{row: 16 bytes} of the scene table rows a built X002 changes"""
+    if not x002: return {}
+    T, n = TABLE[src.disc]
+    return {r: bytes(x002[T + 16 * r:T + 16 * r + 16]) for r in range(n)
+            if x002[T + 16 * r:T + 16 * r + 16] != src.src.x002[T + 16 * r:T + 16 * r + 16]}
 
 
 def place_names_codes(src, nb, x5):
@@ -834,8 +1201,9 @@ def place_banks(src, new, out, appends=None):
         e = src.by[f]
         x5 = x5lib.X5(src.iso.read(e['lba'], e['size']), e['name'])
         strings = list(x5.strings) + [list(c) for c in appends.get(f, [])]
-        for row, nb in new.items():
-            if base + int(row) < len(x5.strings): strings[base + int(row)] = place_names_codes(src, nb, x5)
+        for key, nb in new.items():                      # (a row's first battle names it)
+            row, entry = split_key(key)
+            if entry == 1 and base + row < len(x5.strings): strings[base + row] = place_names_codes(src, nb, x5)
         if strings == x5.strings: continue
         data = x5lib.encode(strings, x5.font_base, getattr(x5, 'font_kanji', b''))
         if len(data) > x5lib.X5_RAM_LIMIT:
@@ -876,22 +1244,25 @@ def enter_pd(h, row, entry=1, frames=6000): return enter_switch(h, 'PD', row, en
 
 
 def table_rows(disc, src=None):
-    """{row: its 16 bytes} of the new battles' scene table rows. X002 is read once at boot, so a state saved on the
-    player's disc holds the old table: Run in game writes these over it (the table's address: the word at TABLE_PTR)"""
-    src, out = src or Source(disc), {}
-    for row, nb in load(disc).get('new', {}).items():
-        r = new_row(src, row, nb)[0]
-        out[int(row)] = struct.pack('>8H', *[r[c] for c in build_scenes.COLS])
-    return out
+    """{row: its 16 bytes} of the scene table rows the project changes (new battles' rows, rows set to load more
+    sprites). X002 is read once at boot, so a state saved on the player's disc holds the old table: Run in game writes
+    these over it (the table's address: the word at TABLE_PTR). build() gives them as 'rows' too"""
+    src = src or Source(disc)
+    return changed_rows(src, build_files(disc, src)[0].get('X002.BIN'))
 
 
 def build(disc):
-    """a fresh copy of the player's image with the project's battles in: {ok, output, image}. Files that keep their
-    sectors are patched into a copy of the image in place; when one grows (a new battle, a scene with a longer warp
-    table) the image is rebuilt around them (tools/disc/build_disc.py: Track 1 and Track 2 files)"""
-    import io, contextlib, quick_patch, build_disc
+    """a fresh copy of the player's image with the project's battles in: {ok, output, image, rows (table_rows)}. Files
+    that keep their sectors are patched into a copy of the image in place; when one grows (a new battle, a scene with a
+    longer warp table) the image is rebuilt around them (tools/disc/build_disc.py: Track 1 and Track 2 files)"""
     src = Source(disc)
     files, out = build_files(disc, src)
+    return dict(image_of(disc, src, files, out), rows=changed_rows(src, files.get('X002.BIN')))
+
+
+def image_of(disc, src, files, out):
+    """the patched copy of the player's image with these files: {ok, output, image}"""
+    import io, contextlib, quick_patch, build_disc
     pre = image_prefix(disc)
     os.makedirs(os.path.dirname(pre), exist_ok=True)
     bin_src = x5lib.DISCS[disc]; cue_src = os.path.splitext(bin_src)[0] + '.cue'

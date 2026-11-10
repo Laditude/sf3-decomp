@@ -1880,14 +1880,16 @@ def orig_battles(disc):
     names = src.place_names()
     by_file = {}
     for b in src.battles(): by_file.setdefault(b['x1'], []).append(b['row'])
-    out = [dict(b, edited=str(b['row']) in pj['battles'], place=names.get(b['row'], ''),
+    out = [dict(b, key=str(b['row']), edited=str(b['row']) in pj['battles'], place=names.get(b['row'], ''),
                 shared=[r for r in by_file[b['x1']] if r != b['row']]) for b in src.battles()]
-    for row, nb in sorted(pj.get('new', {}).items(), key=lambda kv: int(kv[0])):
-        out.append({'row': int(row), 'x1': src.file(nb['base'])[0], 'battle_id': nb['battle_id'], 'new': nb,
-                    'edited': row in pj['battles'], 'place': names.get(nb['from']['scene'], '')})
+    for key, nb in sorted(pj.get('new', {}).items(), key=lambda kv: original.split_key(kv[0])):
+        row, entry = original.split_key(key)
+        out.append({'row': row, 'key': key, 'entry': entry, 'x1': src.file(nb['base'])[0], 'battle_id': nb['battle_id'],
+                    'new': nb, 'edited': key in pj['battles'], 'place': names.get(nb['from']['scene'], '')})
     return out
 def orig_new_info(disc, base):
-    """what a new battle like row `base` can take: free rows, ids, the scenes to lead in from, the base's hooks"""
+    """what a new battle like row `base` can take: free rows, rows that hold battles of this base already (another can
+    share one: its map and sprite sheet), ids, the scenes to lead in from, the base's hooks, the memory its file leaves"""
     src, pj = orig_source(disc), original.load(disc)
     names = src.place_names()
     scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, ''), 'way_in': original.way_in(disc, n)}
@@ -1895,9 +1897,25 @@ def orig_new_info(disc, base):
     into = next(({'scene': s['row'], 'exit': w[0]} for s in scenes for w in src.words(s['row'])
                  if w[1] == base and s['row'] != base), None)        # the way into the base battle: the default
     fronts = len([t for t, _ in original.battle_tables(src.file(base)[1]) if 1 <= t <= 4])
+    share = []
+    for key, nb in pj.get('new', {}).items():
+        row, entry = original.split_key(key)
+        if entry != 1 or nb['base'] != base: continue
+        try: f = original.fit(disc, src, key)
+        except ValueError as e: f = {'memory': {'free': None}, 'problems': [str(e)]}
+        share.append({'row': row, 'battles': len(original.row_battles(pj, row)), 'free': f['memory']['free'],
+                      'battle': f['memory'].get('battle'), 'problems': f['problems'][:1]})
+    x1 = src.file(base)[1]
+    low = max(original.data_top(x1), original.SCENE_BASE + len(x1))
+    ids = original.free_ids(disc, original.bonus(disc, src.src.row(base)['chp']), pj)
+    cols = original.new_row(src, base, {'base': base, 'battle_id': ids[0] if ids else src.src.row(base)['chp'], 'keep': []})[0]
+    sp = {k: v for k, v in original.sprite_report(src, disc, cols['chr'], cols['unknown'], x1, x1).items() if k != 'monsters'}
+    per = sum(0x0A + 0x34 * struct.unpack_from('>h', x1, off)[0] for _, off in original.disc_tables(disc, x1)) + 0x40
     return {'into': into, 'fronts': fronts, 'bonus': original.bonus(disc, src.src.row(base)['chp']),
             'always': original.ALWAYS_KEEP.get(src.file(base)[0], {}),
             'free': [{'row': r, 'file': src.file(r)[0], 'place': names.get(r, '')} for r in original.free_rows(disc, pj)],
+            'share': share, 'room': original.SCENE_END - low - original.VAR_MARGIN, 'battle': per, 'sprites': sp,
+            'map': src.by.get(cols['mpd'], {}).get('name'),
             'ids': original.free_ids(disc, original.bonus(disc, src.src.row(base)['chp']), pj), 'scenes': scenes,
             'hooks': original.hooks_of(src, base), 'story_hooks': list(original.STORY_HOOKS)}
 def orig_exits(disc, scene):
@@ -2006,12 +2024,12 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, battle_info(int(m.group(2)), int(m.group(1))))
             m = re.fullmatch(r'/api/orig/(\w+)/battles', p)                 # an original disc's battles
             if m: return self.send(200, orig_battles(m.group(1)))
-            m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # a battle's edits in the disc's project
-            if m: return self.send(200, original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('battle', {}))
+            m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+(?:\.\d+)?)', p)  # a battle's edits in the disc's project
+            if m: return self.send(200, original.load(m.group(1))['battles'].get(original.norm_key(m.group(2)), {}).get('battle', {}))
             m = re.fullmatch(r'/api/orig/(\w+)/battleinfo/(\d+)', p)        # a battle's tables from the disc's own file
             if m: return self.send(200, battle_info(int(m.group(2)), None, (m.group(1), orig_source(m.group(1)))))
-            m = re.fullmatch(r'/api/orig/(\w+)/script/(\d+)', p)            # a new battle's script (its own story)
-            if m: return self.send(200, {'script': original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('script', ''),
+            m = re.fullmatch(r'/api/orig/(\w+)/script/(\d+(?:\.\d+)?)', p)  # a new battle's script (its own story)
+            if m: return self.send(200, {'script': original.load(m.group(1))['battles'].get(original.norm_key(m.group(2)), {}).get('script', ''),
                                          'events': m.group(1) in original.EVENT_DISCS})
             m = re.fullmatch(r'/api/orig/(\w+)/newinfo/(\d+)', p)           # what a new battle like this row can take
             if m: return self.send(200, orig_new_info(m.group(1), int(m.group(2))))
@@ -2075,27 +2093,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {'ok': True})
             m = re.fullmatch(r'/api/check/([a-z0-9_]+)', p)
             if m: return self.send(200, check_build(m.group(1)))
-            m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # save a battle's edits
-            if m: return self.send(200, original.save_battle(m.group(1), int(m.group(2)), b.get('battle') or {}, b.get('script')))
-            m = re.fullmatch(r'/api/orig/(\w+)/new', p)                     # a new battle in a free row
+            m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+(?:\.\d+)?)', p)  # save a battle's edits
+            if m: return self.send(200, original.save_battle(m.group(1), m.group(2), b.get('battle') or {}, b.get('script')))
+            m = re.fullmatch(r'/api/orig/(\w+)/fit/(\d+(?:\.\d+)?)', p)     # what fits: the page's battle, unsaved
+            if m: return self.send(200, original.fit(m.group(1), orig_source(m.group(1)), m.group(2), b.get('battle'), b.get('script')))
+            m = re.fullmatch(r'/api/orig/(\w+)/new', p)                     # a new battle in a free row, or sharing one
             if m:
-                return self.send(200, original.create_new(m.group(1), orig_source(m.group(1)), b['row'], b['base'], b))
-            m = re.fullmatch(r'/api/orig/(\w+)/new/(\d+)', p)               # its settings changed, or the battle deleted
+                return self.send(200, original.create_new(m.group(1), orig_source(m.group(1)), b['row'], b.get('base', 0), b))
+            m = re.fullmatch(r'/api/orig/(\w+)/new/(\d+(?:\.\d+)?)', p)     # its settings changed, or the battle deleted
             if m:
-                if b.get('delete'): original.delete_new(m.group(1), int(m.group(2))); return self.send(200, {'ok': True})
-                return self.send(200, original.update_new(m.group(1), orig_source(m.group(1)), int(m.group(2)), b))
+                if b.get('delete'): original.delete_new(m.group(1), m.group(2)); return self.send(200, {'ok': True})
+                return self.send(200, original.update_new(m.group(1), orig_source(m.group(1)), m.group(2), b))
             m = re.fullmatch(r'/api/orig/(\w+)/build', p)                   # a patched copy of the player's image
             if m: return self.send(200, original.build(m.group(1)))
-            m = re.fullmatch(r'/api/orig/(\w+)/run/(\d+)', p)               # build, then play the row on it
+            m = re.fullmatch(r'/api/orig/(\w+)/run/(\d+(?:\.\d+)?)', p)     # build, then play the battle on it
             if m:
-                disc, row = m.group(1), int(m.group(2))
+                disc, (row, entry) = m.group(1), original.split_key(m.group(2))
                 if PREVIEW.thread and PREVIEW.thread.is_alive():   # the running game lets go of the image first
                     PREVIEW.stop_req = True; PREVIEW.thread.join(5)
                 r = original.build(disc)
                 if not r['ok']: return self.send(200, r)
-                PREVIEW.start(None, int(b.get('entry', 0)), False, b.get('setup') or None, b.get('watch'),
+                # a row's later battles by their entry number (the first's: as the page asks, 0 by default)
+                PREVIEW.start(None, entry if entry > 1 else int(b.get('entry', 0)), False, b.get('setup') or None, b.get('watch'),
                               orig={'image': r['image'], 'state': original.STATES[disc], 'row': row, 'disc': disc,
-                                    'rows': original.table_rows(disc, orig_source(disc))})
+                                    'rows': r['rows']})
                 return self.send(200, {'ok': True, 'output': r['output']})
             if p == '/api/run/stop': PREVIEW.stop_req = True; return self.send(200, {'ok': True})
             if p == '/api/run/control':

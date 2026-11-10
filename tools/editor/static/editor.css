@@ -400,3 +400,18 @@ table.palunits { width: 100%; border-collapse: collapse; font-size: 11px; }
 .battle .bunits td.ai { white-space: nowrap; color: var(--fg, #ccd); }
 .battle .bunits .chip { display: inline-block; font-size: 10px; padding: 0 4px; margin-left: 3px; border: 1px solid var(--line); border-radius: 8px; color: var(--dim); }
 .battle .bunits td.state { white-space: nowrap; font-size: 11px; }
+/* what fits (original discs): the engine's counts, the sprite sheet, the scene's memory */
+.ofit { font-size: 12px; margin: 2px 0 6px; }
+.ofit .frow { margin: 2px 0; }
+.ofit .frow b { font-weight: 600; margin-right: 3px; }
+.ofit .err, .nbfit .err { color: var(--red); }
+.fbar { display: inline-block; width: 90px; height: 7px; border: 1px solid var(--line); border-radius: 4px; vertical-align: middle; margin: 0 4px; overflow: hidden; }
+.fbar i { display: block; height: 100%; background: var(--accent); }
+.fbar.near i { background: #c9a227; }
+.fbar.over i { background: var(--red); }
+.nbfit { border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; margin: 6px 0; font-size: 12px; background: #111a33; }
+.nbfit div { margin: 2px 0; white-space: normal; }
+.palunits td.fit { text-align: center; font-size: 10px; color: var(--dim); width: 26px; }
+.palunits td.fit.load { color: #c9a227; }
+.palunits td.fit.no { color: var(--red); }
+.palunits tbody tr.nofit { opacity: .4; cursor: not-allowed; }
