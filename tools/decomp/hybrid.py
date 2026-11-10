@@ -26,7 +26,8 @@ from disasm import Module
 
 TC = r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
-          '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv']
+          '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv',
+          '-mtas']   # -mtas (10 Nov 2026): __atomic_test_and_set as tas.b (SGL's CPU locks); no other code changes
 # HYBRID_EXTRA_CFLAGS (9 Nov 2026): more flags for an experiment build (a scratch SCENES_OUT), nothing when unset
 CFLAGS += os.environ.get('HYBRID_EXTRA_CFLAGS', '').split()
 # -fno-strict-aliasing -fwrapv (6 Nov 2026): the C reads memory through mismatched pointer types and
@@ -138,6 +139,17 @@ def pack_parts(base, size):
     return out + [(lo, min(hi, end), w) for lo, hi, w in S3_DATA if base <= lo < end]
 
 
+# ODD_OK (10 Nov 2026): the starts at 2 mod 4 whose C section needs only 2-byte alignment (no literal pool: S2
+# X1BTL205's 4-byte 0x060608CA, `rts; mov.l r15,@(60,r7)`, in a 6-byte slot): they sit in their own slots like any
+# other, where before every start at 2 mod 4 went to the overflow area behind a 12-byte jump. _build sets it.
+ODD_OK = set()
+
+
+def odd(a):
+    """a start at 2 mod 4 whose C can't be linked there (its section is 4-aligned)"""
+    return a % 4 and a not in ODD_OK
+
+
 class PackError(Exception):
     """why a module can't be packed; fn: the function that found no place"""
     def __init__(self, msg, fn=None):
@@ -155,7 +167,7 @@ def pack_needs(sl, sizes, keep_r0=(), parts=()):
             return out
         except PackError as e:
             u = e.fn
-            if u is None or u % 4 or sizes[u] <= sl[u] - u: return out + [(u, None)]
+            if u is None or odd(u) or sizes[u] <= sl[u] - u: return out + [(u, None)]
             out.append((u, sizes[u] - (sl[u] - u)))
             sizes[u] = sl[u] - u
 
@@ -184,7 +196,7 @@ def pack_slots(sl, sizes, keep_r0=(), parts=(), depth=12):
     room for the long jump until its code has a place; a bra gives the rest back."""
     far = {a: len(stub(a, 0, a in keep_r0)) for a in sizes}
     al = lambda x: (x + 3) & ~3
-    must = sorted((a for a in sizes if sizes[a] > sl[a] - a or a % 4), key=lambda a: (-sizes[a], a))
+    must = sorted((a for a in sizes if sizes[a] > sl[a] - a or odd(a)), key=lambda a: (-sizes[a], a))
     for a in must:
         if 4 > sl[a] - a: raise PackError(f'{a:08X}: the slot ({sl[a] - a} bytes) has no room for a jump', a)
     lab = lambda lo, hi: frozenset(w for s, e, w in parts if s < hi and lo < e)
@@ -384,6 +396,35 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     # original's code as KEPT ones are (their C compiled noipa, never written), in any build; nothing when unset
     kept |= {int(x, 16) for x in os.environ.get('HYBRID_KEEP', '').replace(' ', '').split(',') if x}
 
+    # SAVEMAC(addr) (10 Nov 2026): a function whose caller expects MACH and MACL kept (SGL's vertical-blank handlers,
+    # called through a dispatcher that saves r0-r7, PR and GBR only): its section starts with a wrapper this tool
+    # writes (save_mac_wrapper: MACH, MACL and PR pushed, a bsr to the C, popped), so the C stays plain and the pair
+    # moves as one function (slot, overflow or --pack). Its C can't take stack arguments (the wrapper's 12 bytes).
+    save_mac = {int(x, 16) for x in re.findall(r'^\s*SAVEMAC\((0x[0-9A-Fa-f]+)\)', src + local_includes(c_file, src), re.M)}
+    wrap_obj = os.path.join(work, 'savemac.o')
+
+    def save_mac_wrapper(secs):
+        # the SAVEMAC wrappers assembled (savemac.o, linked before the C so each comes first in its section);
+        # returns {section: the wrapper's bytes}
+        names = {int(n.split('.')[2], 16): n for n, _ in secs if n.startswith('.orig.')}
+        syms = {}
+        for m in re.finditer(r'^[0-9a-f]{8}\s.{6}F\s+(\S+)\s+[0-9a-f]+\s+(\S+)$', run([tool('objdump'), '-t', obj]), re.M):
+            syms[m.group(1)] = m.group(2)
+        asm = []
+        for a in sorted(save_mac):
+            if a not in names or names[a] not in syms: sys.exit(f'SAVEMAC(0x{a:08X}): no ORIG function at that address')
+            n = names[a]
+            # r0 is free at a function's entry; the literal names the C (not the section's start, so the overflow
+            # rewrite below leaves it pointing at the C)
+            asm += [f'\t.section {n},"ax",@progbits', '\t.align 2', '\tsts.l\tmach,@-r15', '\tsts.l\tmacl,@-r15',
+                    '\tsts.l\tpr,@-r15', f'\tmov.l\t.Lsavemac_{a:08X},r0', '\tjsr\t@r0', '\tnop', '\tlds.l\t@r15+,pr',
+                    '\tlds.l\t@r15+,macl', '\trts', '\tlds.l\t@r15+,mach', '\t.align 2',
+                    f'.Lsavemac_{a:08X}:\t.long\t{syms[n]}']
+        s = os.path.join(work, 'savemac.s')
+        open(s, 'w').write('\n'.join(asm) + '\n')
+        run([tool('as'), '-big', '-o', wrap_obj, s])
+        return {names[a]: 24 for a in save_mac}
+
     def compile_c():
         c = c_file
         if kept:                                 # its own folder searched for "..." includes as the original's is
@@ -393,9 +434,13 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
              '-I', os.path.dirname(os.path.abspath(c_file)), *[x for d in includes for x in ('-I', d)], '-c', c, '-o', obj])
         heads = run([tool('objdump'), '-h', obj])
         secs = re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s', heads, re.M)
+        ODD_OK.clear()
+        ODD_OK.update(int(n.split('.')[2], 16) for n, al in re.findall(r'^\s*\d+\s+(\.orig\.\S+)\s.*\s2\*\*(\d+)\s*$',
+                                                                        heads, re.M) if int(al) <= 1)
         stray = [n for n, sz in secs if int(sz, 16) and n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.')]
         if stray: sys.exit(f'{c_file}: code or data outside ORIG() sections: {stray}')
-        return [(n, int(sz, 16)) for n, sz in secs if n.startswith('.orig.')]
+        extra = save_mac_wrapper(secs) if save_mac else {}
+        return [(n, int(sz, 16) + extra.get(n, 0)) for n, sz in secs if n.startswith('.orig.')]
 
     orig = compile_c()
     kept &= {int(n.split('.')[2], 16) for n, _ in orig}       # HYBRID_KEEP: only functions this C defines
@@ -446,14 +491,14 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
             kept_at[a] = knxt; knxt = (knxt + sz + 3) & ~3
         elif pack:
             if a in moved: ovl[a] = moved[a]
-        elif sz > sl[a] - a or a % 4:
+        elif sz > sl[a] - a or odd(a):
             ovl[a] = nxt; nxt = (nxt + sz + 3) & ~3
         lds.append(f'  {n} 0x{kept_at.get(a, ovl.get(a, a)):08X} : {{ *({n}) }}')
     if nxt > hi_: sys.exit(f'overflow area full: {nxt - lo_} bytes')
     lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
     ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
     elf = os.path.join(work, 'c.elf')
-    run([tool('ld'), '-EB', '-q', '-T', ld, '-o', elf, obj])       # -q: relocations kept, for the rewrite below
+    run([tool('ld'), '-EB', '-q', '-T', ld, '-o', elf, *([wrap_obj] if save_mac else []), obj])   # -q: relocations kept
     # an overflowed function's address taken in C (a task, a callback, a table) would be its overflow address, where
     # the original has its slot (which now jumps there): code that compares such pointers (a task list searched by
     # function) would miss. So every 32-bit relocation naming the function is pointed at its slot (calls then pass

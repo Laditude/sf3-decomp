@@ -58,6 +58,11 @@ typedef signed int s32;
  * then popped in the jump's delay slot). Expands to nothing. */
 #define KEEPR0(addr)
 
+/* a function whose caller expects MACH and MACL as they were (SGL's vertical-blank handlers 0x0600407E and
+ * 0x060041D4, called through a dispatcher that saves r0-r7, PR and GBR only): hybrid.py starts its section with a
+ * wrapper that pushes MACH, MACL and PR, calls the C and pops them (no stack arguments then). Expands to nothing. */
+#define SAVEMAC(addr)
+
 /* scene files (decomp/s3/scenes, tools/decomp/scenes.py): a library function written from one file's copy and linked
  * at every copy's address, and a variable or scene function it uses (its address in that file; the build finds it
  * in the others). The build replaces both before compiling. */
