@@ -478,7 +478,7 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
                 x1, elog = add_events(bytes(x1), base_x1, hooks, c_src, [(lab, first + i) for i, (lab, _) in enumerate(msgs)],
                                       where, ex, disc)
             except SystemExit as e:                  # build_scenes' compile errors
-                raise ValueError(f'{where}: {e}')
+                raise compile_error(where, e)
             done = True
             appends.setdefault(x5f, []).extend(c for _, c in msgs)
             log += elog + ([f'{len(msgs)} lines from 0x{first:X} in {src.by[x5f]["name"]}'] if msgs else [])
@@ -486,7 +486,7 @@ def make_new(src, disc, row, nb, battle, script=None, appends=None):
         try:
             x1, elog = add_events(bytes(x1), base_x1, None, None, [], where, ex, disc)
         except SystemExit as e:
-            raise ValueError(f'{where}: {e}')
+            raise compile_error(where, e)
         log += elog
     log.append(f'battle {nb["battle_id"]:#x}, a copy of row {nb["base"]} ({name}); won: as scene {scene} exit {exit_}; '
                f'lost: scene {nb["lost"]["scene"]} entry {nb["lost"]["entry"]}')
@@ -517,9 +517,21 @@ def new_row(src, row, nb):
 # call the battle's own hook, then the events; "once" flags 0x360-0x37E, which no game battle uses and the engine
 # clears when a battle loads), its lines added to the battle's dialogue bank. The code calls the engine through its
 # modules' export slots only (scenes/sdk/sf3.h); what needs SF3Sync's cartridge is refused.
-EVENT_DISCS = ('S3',)           # the PD's export slots are not checked against the SDK yet
+EVENT_DISCS = ('S3', 'PD', 'S2')   # the PD: S3's modules and export slots, its 1ST's addresses (sf3.h SF3_PD); S2: its
+                                   # module bases, 1ST's addresses and X022's renumbered slots (sf3.h SF3_S2)
 EVENT_BANK = {'S3': 0, 'PD': 3, 'S2': 2, 'S1': 1}    # the flag names of the disc (tools/text/flagindex)
 NOT_ON_ORIGINALS = {'complete_save': 'a Gaiden\'s complete save', 'leave': 'a character leaving the force'}
+
+
+LACKS = {'sf3_not_on_S2_actor_tints': 'actor tints ([A tints X])', 'sf3_not_on_S2_camera_rig': 'the camera rig and object moves (camera glides)',
+         'sf3_not_on_S2_depot': "the force's storage (depot)"}
+
+
+def compile_error(where, e):
+    """build_scenes' compile error as the editor says it: an engine call the disc lacks (sf3.h's link symbols) by name"""
+    lacks = sorted({w for k, w in LACKS.items() if k in str(e)})
+    if lacks: return ValueError(f"{where}: the script needs {', '.join(lacks)}, which Scenario 2's engine doesn't have")
+    return ValueError(f'{where}: {e}')
 
 
 def battle_events(src, disc, script, x5, where):
@@ -554,10 +566,10 @@ def battle_events(src, disc, script, x5, where):
     return hooks, c_src, [(lab, build_scenes.message_codes(lines)) for lab, lines in msgs]
 
 
-def data_top(x1):
+def data_top(x1, base=SCENE_BASE):
     """the highest address in the scene window a file's data points at (its variables reach at least there)"""
     return max([v for o in range(0, len(x1) - 3, 2) for v in [struct.unpack_from('>I', x1, o)[0]]
-                if SCENE_BASE <= v < SCENE_END], default=SCENE_BASE)
+                if base <= v < SCENE_END], default=base)
 
 
 def add_events(x1, base_x1, hooks, c_src, msg_defs, where, extras=None, disc='S3'):
@@ -567,26 +579,27 @@ def add_events(x1, base_x1, hooks, c_src, msg_defs, where, extras=None, disc='S3
     x1 = bytearray(x1)
     code = lambda origin: build_scenes.battle_code(name, bytes(x1), hooks, c_src, msg_defs, False, origin, extras, disc)
     blob, _, _ = code(SCENE_END - 0x8000)                                      # its size
-    table_at = struct.unpack_from('>I', x1, 0x18)[0]
-    ceiling = table_at if table_at >= SCENE_BASE + len(base_x1) else SCENE_END    # a moved table sits at the top
+    B = layout(disc)['base']                                                  # (S1's scenes load at 0x0605F000)
+    table_at = struct.unpack_from('>I', x1, 0x18)[0] if disc != 'S1' else 0  # (S1's +0x18 is P: no warps in its files)
+    ceiling = table_at if table_at >= B + len(base_x1) else SCENE_END        # a moved table sits at the top
     origin = (ceiling - len(blob) - 0x10) & ~0xFF
-    low = max(data_top(base_x1), SCENE_BASE + len(base_x1))
+    low = max(data_top(base_x1, B), B + len(base_x1))
     if origin - low < VAR_MARGIN:
         raise ValueError(f'{where}: no room for the events\' code ({len(blob)} bytes) above the battle\'s data '
                          f'({low:08X}): shorten the script')
     blob, slots, clog = code(origin)
-    if len(x1) < origin - SCENE_BASE: x1 += bytes(origin - SCENE_BASE - len(x1))
-    end = origin - SCENE_BASE + len(blob)
+    if len(x1) < origin - B: x1 += bytes(origin - B - len(x1))
+    end = origin - B + len(blob)
     if len(x1) < end: x1 += bytes(end - len(x1))
-    x1[origin - SCENE_BASE:end] = blob
-    for k, a in slots.items(): struct.pack_into('>I', x1, build_scenes.SLOT_WORD[k], a)
+    x1[origin - B:end] = blob
+    for k, a in slots.items(): struct.pack_into('>I', x1, build_scenes.slot_word(disc, k), a)
     return bytes(x1), [f'code {len(blob)} bytes at {origin:#x}: ' + ', '.join(clog)]
 
 
 # ---- a battle's extras (scenes/sdk/battle_extras.c, compiled by build_scenes.battle_code): monsters with stats of
 # their own, the light (the screen's tint, the map light's brightness, tint and direction) and the weather (rain,
 # snow, a storm). The code calls only X002's exports 11/12 and the addresses build_scenes.EXTRAS_AT gives for the disc
-EXTRAS_DISCS = tuple(build_scenes.EXTRAS_AT)     # S1: its X006 and 1ST are another build, its window not mapped for code
+EXTRAS_DISCS = tuple(build_scenes.EXTRAS_AT)     # all four (S1's addresses, header slots and window its own)
 
 
 def monster_rows(src):
@@ -664,7 +677,7 @@ def with_extras(x1, base_x1, src, disc, bt, where):
     try:
         return add_events(x1, base_x1, None, None, [], where, ex, disc)
     except SystemExit as e:                          # build_scenes' compile errors
-        raise ValueError(f'{where}: {e}')
+        raise compile_error(where, e)
 
 
 def detour_words(src, row, nb):

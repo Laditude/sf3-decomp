@@ -1834,10 +1834,11 @@ function battleUnits() {
 const unitOf = (t, slot) => (battleUnits().find((x) => x.t === t && x.sl.slot === slot) || {}).unit;
 
 // ---- battle AI (build 80; docs/BATTLE_TABLES.md "AI orders"): a slot's AI in words, the presets, its picture
-const AI_LEASH = { 0: 'within 4 cells of it', 1: 'within 2 cells of it (4 once hurt)', 2: 'within 4 cells of it' };
+const AI_LEASH = { 0: 'within 4 cells of it', 1: 'within 2 cells of it (4 once hurt)', 2: 'within 4 cells of it',
+  3: 'within one move of it', 4: 'within two moves of it' };   // 3 and 4: S1's slots (docs/BATTLE_TABLES.md "AI orders")
 function aiPresetWords(v) {
   const s = String(v).trim().toLowerCase(); let m;
-  if (s === 'attack') return 'attacks freely (S3\'s default)';
+  if (s === 'attack') return 'attacks freely (the default)';
   if (s === 'hold') return 'holds its place: fights within 2 cells of it (4 once hurt)';
   if (s === 'guard') return 'guards its place: fights within 4 cells of it';
   if ((m = s.match(/^wait\s+(\d+)$/))) return `holds its place until a hero comes within ${m[1]} cells, then attacks freely`;
@@ -1855,9 +1856,14 @@ function aiTarget(tg, tab, x, y) {               // [words, cell or null]
   if (tg >= 50 && tg < 83) { const p = (tab.points || [])[tg - 50]; return !p ? [`point ${tg - 50}`, null] : [p[0] === x && p[1] === y ? 'its own place' : `${p[0]},${p[1]}`, p]; }
   if (tg >= 0x80 && tg <= 0xA0) { const b = battleUnits().find((q) => q.unit === tg); return [`monster 0x${tg.toString(16).toUpperCase()}`, b ? slotPos(b.t, b.sl) : null]; }
   if (tg >= 192 && tg <= 224) { const p = (tab.paths || [])[tg - 192]; return [`path ${tg - 192}`, p && p.length ? p[p.length - 1] : null]; }
+  // points 0 and 1, set at the start of each AI unit's turn: the force leader's cell, the unit's focus (the opponent it
+  // picks then); S1's X012 reads every target 1..49 as point 1 (docs/BATTLE_TABLES.md, S1 0x060705D4)
+  const focus = 'its focus (the hero it picks each turn)';
+  if (tg === 0) return ['the force leader', null];
+  if (tg === 1 || (ORIG === 'S1' && tg < 50)) return [focus, null];
   if (tg === 2) return ['the unit its slot names', null];
   if (tg >= 3 && tg < 50) return [`character ${tg}`, null];
-  return [tg < 2 ? `the battle's point ${tg}` : `target ${tg}`, null];
+  return [`target ${tg}`, null];
 }
 function aiWords(ai, tab, x, y) {
   const order = (m) => {
@@ -1867,7 +1873,7 @@ function aiWords(ai, tab, x, y) {
     return (p1 & 2 ? `marches to ${w}` : `keeps to ${w}, ${(AI_LEASH[p2] || 'leash ' + p2).replace(' of it', '')}`) +
       ((p1 & 0xC) === 8 ? `; there, ${nxt}` : (p1 & 0xC) === 4 ? `; once it falls, ${nxt}` : '');
   };
-  let s = ai.mode === 15 ? 'attacks freely (S3\'s default)' : `orders ${ai.mode}: ${order(ai.mode)}`;
+  let s = ai.mode === 15 ? 'attacks freely (the default)' : `orders ${ai.mode}: ${order(ai.mode)}`;
   for (const tr of ai.triggers) {
     if (tr[0] === 0xFF || !(tr[1] & 0x10)) continue;
     const r = (tab.regions || [])[tr[0] & 0x7F], b = r ? regionBox(r) : null;
@@ -2123,6 +2129,80 @@ function scriptCasts() {                          // {unit: name} from "cast NAM
 }
 // the monster record of a slot's monster (level, HP, MP, attack, defense, agility, move, luck: tools/monsters)
 const monStats = (m) => (m && m.tag !== undefined ? ((S.monNames || {})[m.tag] || {})[m.src] : null) || null;
+// a battle's extras on an original disc (tools/editor/original.py battle_extras, scenes/sdk/battle_extras.c): a unit's
+// own stats ("stats" on its slot or "add" entry: the numbers it shows on Normal), the light and the weather
+const EXTRAS_DISCS = ['S3', 'PD', 'S2', 'S1'];
+const extrasOn = () => !!S.orig && EXTRAS_DISCS.includes(ORIG);
+const STAT_FIELDS = [['level', 'Lv', 1, 99], ['hp', 'HP', 1, 999], ['mp', 'MP', 0, 250], ['attack', 'Atk', 0, 250],
+  ['defence', 'Def', 0, 250], ['agility', 'Agi', 0, 250], ['move', 'Mv', 0, 15], ['luck', 'Luck', 0, 250]];
+const ownStat = (st, k) => (st ? st[k === 'defence' ? 'defense' : k] : undefined);
+function statsBox(cur, st) {
+  cur = cur || {};
+  return `<div class="ustats" title="This unit's own numbers (empty: the monster's, shown greyed). Other units of the same monster keep theirs. They are what it shows on Normal: held items and the harder difficulties work on them as on any monster. Built into the battle as code (after deployment; reinforcements when they arrive)">
+    <span>own stats</span>${STAT_FIELDS.map(([k, l, lo, hi]) => `<label>${l} <input type="number" data-stat="${k}" min="${lo}" max="${hi}" value="${cur[k] ?? ''}" placeholder="${ownStat(st, k) ?? ''}"></label>`).join('')}
+    <button id="slStatsOff" title="Back to the monster's own numbers">as the monster</button></div>`;
+}
+function bindStats(get, set) {
+  const put = (o) => { set(Object.keys(o).length ? o : undefined); drawMap(); renderBattle(); };
+  for (const i of document.querySelectorAll('[data-stat]')) i.onchange = () => {
+    const o = Object.assign({}, get() || {}), k = i.dataset.stat, [, , lo, hi] = STAT_FIELDS.find((f) => f[0] === k);
+    if (i.value === '') delete o[k];
+    else { o[k] = Math.max(lo, Math.min(hi, Math.round(+i.value))); i.value = o[k]; }
+    put(o);
+  };
+  if ($('slStatsOff')) $('slStatsOff').onclick = () => { for (const i of document.querySelectorAll('[data-stat]')) i.value = ''; put({}); };
+}
+// the light's presets: the colour the screen fades in to (R, G, B, -255..255), the map light's brightness (percent)
+// and tint (R, G, B, -31..31); "night" is the one checked in Beetle on S3 (orig_extras_test.py)
+const LIGHT_PRESETS = {
+  dusk: { screen: [48, 16, -24], level: 90, tint: [2, 0, -2] },
+  night: { screen: [-40, -40, 24], level: 85, tint: [0, 0, 2] },
+  dawn: { screen: [24, 8, 24], level: 95, tint: [1, 0, 1] },
+  overcast: { screen: [-24, -24, -16], level: 85, tint: [0, 0, 0] },
+};
+function lightBox() {
+  const b = S.config.battle || {}, li = b.light || {}, p = li.preset || (b.light ? 'custom' : '');
+  const trio = (id, v, lo, hi) => [0, 1, 2].map((k) => `<input type="number" id="${id}${k}" min="${lo}" max="${hi}" value="${(v || [0, 0, 0])[k]}" style="width:52px">`).join('');
+  const ang = li.angles || ['', ''];
+  return `<div class="bhead">light and weather <span class="dim">(built into the battle as code: it comes back after each combat scene; the screen's tint comes off when the battle ends)</span></div>
+    <div class="blight">
+      <label title="Dusk, night, dawn, overcast: the screen's colour and the map light together. Custom: your own numbers">light <select id="lgPreset">
+        <option value="">as the map</option>${Object.keys(LIGHT_PRESETS).map((k) => `<option value="${k}" ${p === k ? 'selected' : ''}>${k}</option>`).join('')}<option value="custom" ${p === 'custom' ? 'selected' : ''}>custom</option></select></label>
+      <label title="Falling across the screen in front of the map and its units, behind the windows. A storm: heavier rain and now and then a lightning flash">weather <select id="lgWeather">
+        ${[['', 'none'], ['rain', 'rain'], ['storm', 'storm'], ['snow', 'snow']].map(([v, w]) => `<option value="${v}" ${(b.weather || '') === v ? 'selected' : ''}>${w}</option>`).join('')}</select></label>
+      ${b.light ? `<div class="lgnums">
+        <label title="The colour the screen fades in to, added to everything on the field (the map, the units, the window frames; not the text): red, green, blue, -255..255">screen ${trio('lgS', li.screen, -255, 255)}</label>
+        <label title="The map light's brightness: its colours scaled (100 as the map)">map light <input type="number" id="lgLevel" min="0" max="200" value="${li.level ?? 100}" style="width:56px">%</label>
+        <label title="Added to the map light's colours (red, green, blue, -31..31): the map only, not the units">tint ${trio('lgT', li.tint, -31, 31)}</label>
+        <label title="Where the light comes from: its tilt (about the x axis) and turn (about the y axis) in degrees. Empty: the map's own">from <input type="number" id="lgA0" value="${ang[0]}" placeholder="map's" style="width:60px"> <input type="number" id="lgA1" value="${ang[1]}" placeholder="map's" style="width:60px"> degrees</label>
+      </div>` : ''}
+    </div>`;
+}
+function bindLight() {
+  if (!$('lgPreset')) return;
+  const b = S.config.battle, done = () => { S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); renderBattle(); };
+  $('lgPreset').onchange = () => {
+    const v = $('lgPreset').value;
+    if (!v) delete b.light;
+    else if (v === 'custom') b.light = Object.assign({ screen: [0, 0, 0], level: 100, tint: [0, 0, 0] }, b.light || {}, { preset: 'custom' });
+    else b.light = Object.assign({ preset: v }, JSON.parse(JSON.stringify(LIGHT_PRESETS[v])), b.light && b.light.angles ? { angles: b.light.angles } : {});
+    done();
+  };
+  $('lgWeather').onchange = () => { if ($('lgWeather').value) b.weather = $('lgWeather').value; else delete b.weather; done(); };
+  if (!$('lgLevel')) return;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v || 0)));
+  const read = () => {
+    const li = b.light;
+    li.screen = [0, 1, 2].map((k) => clamp($('lgS' + k).value, -255, 255));
+    li.tint = [0, 1, 2].map((k) => clamp($('lgT' + k).value, -31, 31));
+    li.level = clamp($('lgLevel').value, 0, 200);
+    if ($('lgA0').value === '' && $('lgA1').value === '') delete li.angles;
+    else li.angles = [clamp($('lgA0').value, -360, 360), clamp($('lgA1').value, -360, 360)];
+    li.preset = 'custom';
+    done();
+  };
+  for (const id of ['lgS0', 'lgS1', 'lgS2', 'lgT0', 'lgT1', 'lgT2', 'lgLevel', 'lgA0', 'lgA1']) $(id).onchange = read;
+}
 function unitCfg(t, sl) { return sl.added !== undefined ? ((S.config.battle || {}).add || [])[sl.added] || {} : slotCfg(`${t}:${sl.slot}`); }
 function unitState(t, sl) {                       // [kind, words]: on the field, a reinforcement, an ally, not on it
   const c = unitCfg(t, sl), base = sl.added === undefined;
@@ -2187,15 +2267,19 @@ function renderBattle() {
         who: guest ? ((S.castById[sl.char] || {}).name || `character ${sl.char}`) : sl.id > 0 ? `X019 token 0x${sl.id.toString(16).toUpperCase()}` : null });
       continue;
     }
-    const m = slotMonster(t.table, sl), st = monStats(m), [kind, words] = unitState(t.table, sl), unit = byKey[`${t.table}:${sl.slot}`];
+    const m = slotMonster(t.table, sl), st0 = monStats(m), [kind, words] = unitState(t.table, sl), unit = byKey[`${t.table}:${sl.slot}`];
+    // with stats of its own (an original disc's extras): those, marked, in place of the monster's
+    const ov = (extrasOn() && unitCfg(t.table, sl).stats) || null;
+    const st = ov && st0 ? Object.assign({}, st0, ...STAT_FIELDS.filter(([k]) => ov[k] !== undefined).map(([k]) => ({ [k === 'defence' ? 'defense' : k]: ov[k] }))) : st0;
+    const n = (v, k) => (v === undefined || v === null ? '' : ov && k && ov[k] !== undefined ? `<b class="own" title="its own (the monster's: ${ownStat(st0, k)})">${v}</b>` : v);
     if (kind === 'on') sum.on.push(st); else sum[kind]++;
     const img = m.tag !== undefined ? `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" onerror="this.style.visibility='hidden'">` : '';
     const face = faceWord(unitCfg(t.table, sl).facing) || (sl.added === undefined ? FACE8[sl.facing] || '' : '');
     rows.push(`<tr data-t="${t.table}" data-slot="${sl.slot}" class="${kind}${sel ? ' sel' : ''}" title="table ${t.table} slot ${sl.slot}${sl.added !== undefined ? ' (added)' : ''}">
       <td class="u">${unit !== undefined ? unit.toString(16).toUpperCase() : ''}</td><td>${esc(casts[unit] || '')}</td>
       <td class="mon">${img}<span class="${m.missing ? 'bad' : ''}">${esc(m.missing && st ? st.name : m.name)}</span>${m.missing && !S.template ? ' <span class="bad" title="The build refuses a monster the bank lacks: add it to the bank (Monsters...) or give the slot one of the bank\'s">not in the bank</span>' : ''}${sl.added === undefined && sl.ai && sl.ai.boss ? ' <span class="badge" title="slot +16 bit 4: the default-target search skips it (SF3Tools: boss)">boss</span>' : ''}</td>
-      <td class="num">${st ? n(st.level) : ''}</td><td class="num">${st ? n(st.hp) : ''}</td><td class="num">${st ? n(st.mp) : ''}</td>
-      <td class="num">${st ? n(st.attack) : ''}</td><td class="num">${st ? n(st.defense) : ''}</td><td class="num">${st ? n(st.agility) : ''}</td><td class="num">${st ? n(st.move) : ''}</td>
+      <td class="num">${st ? n(st.level, 'level') : ''}</td><td class="num">${st ? n(st.hp, 'hp') : ''}</td><td class="num">${st ? n(st.mp, 'mp') : ''}</td>
+      <td class="num">${st ? n(st.attack, 'attack') : ''}</td><td class="num">${st ? n(st.defense, 'defence') : ''}</td><td class="num">${st ? n(st.agility, 'agility') : ''}</td><td class="num">${st ? n(st.move, 'move') : ''}</td>
       <td>${x},${y}</td><td>${face}</td><td class="state">${words}</td></tr>
       <tr data-t="${t.table}" data-slot="${sl.slot}" class="more ${kind}${sel ? ' sel' : ''}"><td></td><td colspan="12" class="ai">${esc(unitAiWords(t.table, sl))}${unitItem(t.table, sl) ? ` <span class="holds">holds ${esc(unitItem(t.table, sl))}</span>` : ''}</td></tr>`);
   }
@@ -2213,6 +2297,7 @@ function renderBattle() {
       ${S.orig ? `<div class="bnew">${S.orig.nb ? '<button id="bNewEdit" title="Where the story leads into it, where a loss sends the force, which of the base battle\'s story hooks it keeps">Way in and story...</button> <button id="bNewDel">Delete this new battle</button>'
         : ORIG === 'S1' ? '<span class="dim">S1 keeps every scene\'s exits in one table in X002, so new battles need engine work there; its own battles are edited in place.</span>'
         : '<button id="bNew" title="A copy of this battle in a row the game never reaches, with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}</div>` : ''}</div>
+    ${extrasOn() ? lightBox() : ''}
     <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th><th title="its name in the script (cast NAME = unit 0x..)">name</th><th>monster</th>
       <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
       <th>cell</th><th>faces</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>
@@ -2223,6 +2308,7 @@ function renderBattle() {
     <div class="bevents">${evs.map((e) => `<span data-line="${e.line}">${esc(e.title)}</span>`).join('') || '<span class="dim">none in the script (Help: on battle start, after each action, when NAME falls, on victory, on defeat)</span>'}</div>`;
   for (const r of box.querySelectorAll('[data-slot]')) r.onclick = () => selectUnit(+r.dataset.t, r.dataset.slot);
   if ($('bAddPlace')) $('bAddPlace').onclick = addPlace;
+  bindLight();
   const fail = (x) => status(x.message, 'err');
   if ($('bNew')) $('bNew').onclick = () => (S.dirty ? save() : Promise.resolve()).then(() => newBattleDialog(false)).catch(fail);
   if ($('bNewEdit')) $('bNewEdit').onclick = () => newBattleDialog(true).catch(fail);
@@ -2261,7 +2347,9 @@ function slotInspector(box) {
       <label>holds ${itemSelect('slItem', a.item)}</label>
       ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : AI_SELECT(true)}
       ${cellInputs}${faceSel(a.facing, 'as the slot it copies')}<button id="slDel">Remove</button>
+      ${extrasOn() && !barrel ? statsBox(a.stats, monStats(slotMonster(t, sl))) : ''}
       <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()}</span> ${S.orig && !S.origEvents ? '' : '<button id="slName">Name it in the script</button>'}`;
+    bindStats(() => a.stats, (v) => { if (v) a.stats = v; else delete a.stats; S.dirty = true; $('cfgOut').textContent = JSON.stringify(S.config, null, 2); });
     if ($('slName')) $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), barrel ? 'Barrel' : 'Enemy');
     $('slMon').onchange = () => {
       a.monster = $('slMon').value;
@@ -2305,6 +2393,7 @@ function slotInspector(box) {
     <label title="It fights for the force, on the AI (side 0, as S3's guests): an escort, a monster that helps. It isn't needed for victory."><input type="checkbox" id="slAlly" ${slotCfg(key).ally ? 'checked' : ''}> an ally <span class="dim">(fights the enemies on its own)</span></label>
     ${faceSel(slotCfg(key).facing, `as the base battle (${FACE8[sl.facing]})`)}
     ${AI_SELECT(false)}
+    ${extrasOn() ? statsBox(slotCfg(key).stats, monStats(m)) : ''}
     <span class="dim">unit 0x${(unitOf(t, sl.slot) || 0).toString(16).toUpperCase()} in the battle's events</span> ${S.orig && !S.origEvents ? '' : `<button id="slName" title="cast Name = unit 0x.. at the top of the script: then the name works in battle events (when Name falls:, Name: lines, directions)">Name it in the script</button>
     <a href="#" onclick="openMonsters(${S.bank}); return false">Monsters of the bank...</a>`}`;
   if ($('slName')) $('slName').onclick = () => nameUnit(unitOf(t, sl.slot), m.name);
@@ -2322,6 +2411,7 @@ function slotInspector(box) {
   aiControls(t, sl, () => slotCfg(key).ai, (v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { ai: v })),
     sl.ai ? 'the base battle\'s: ' + [aiWords(sl.ai, tab, sl.x, sl.y), aiFlagWords(sl.flags || 0, sl.ai.unit50)].filter(Boolean).join('; ') : '');
   aiExtras(() => slotCfg(key), (o) => setSlotCfg(key, Object.assign({}, slotCfg(key), o)));
+  bindStats(() => slotCfg(key).stats, (v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { stats: v })));
   bindCell();
   bindFace((v) => setSlotCfg(key, Object.assign({}, slotCfg(key), { facing: v })));
 }

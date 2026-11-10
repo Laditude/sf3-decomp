@@ -803,6 +803,31 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   then the jingle, and closes the window itself when the message ends with code 0x1E. A message ending with
   0x02 waits for a button even in X003 14 msg_window (the game's window-only messages end with 0x1E or 0x06).
   X022 51 camera_set_speed(2.0, 1.0) moved a camera_move glide about 1 map unit a frame, (16.0, 8.0) about 7.
+- (Beetle and code, 10 Nov 2026; the battle editor's extras, `scenes/sdk/battle_extras.c`, BATTLE_EDITOR_ORIGINAL.md)
+  **A battle's field around its combat scenes, and the screen's colour there.** X007 sets the field up again after
+  each combat scene (0x060568B0 `x007_map_return`, 0x060569F8 `x007_map_reset`): X006 export 0, then the battle
+  file's header slot 0 again, then X006 export 6 (2) and a fade in (115, 20) to the fade base. So slot 0 runs at the
+  battle's start and after every combat scene, each time after X006 has set the map's light table and angles from the
+  map again. 1ST's frame jobs (0x06024340, 20 x {fn, state, level}; a job added again with the same function is only
+  restarted, 0x06010C64) are all cleared before a combat scene and after it (0x06010BA8, from X007's action code) and at
+  every scene change. The fade base (0x0602194C, X022 72) is what a fade to 999 goes to; only X022 export 1 (every
+  cutscene_begin) and 1ST's init set it back to (0, 0, 0), so a base left set leaks into the next scene. Seen in the
+  fade target over a S2 battle (Beetle): before a combat scene the screen goes to (-64, -64, -64) outright, then fades
+  to black (30 frames), and the field fades in again over 20; S2's engine also sets (0, 0, 0) outright twice at each
+  unit's turn start. 1ST's fade variables lie the same way on all four discs (target = base - 0x1A, start - 0x20,
+  frames - 0x0C, script - 0x08): base S3 0x0602194C, PD 0x0602191C, S2 0x060217C0, S1 0x0601FF74; fade start S3
+  0x060140D0, PD 0x060140A4, S2 0x06014128, S1 0x0601471C; jobs S3 0x06024340, PD 0x06024310, S2 0x060241C0, S1
+  0x06022980 (adding: S3/PD 0x06010C64, S2 0x06010C68, S1 0x06011268); SGL's sprite put 0x06005544 (S1 0x0600403C)
+  and the near depth X003's windows add 0x20000 to: S3 0x06023A18, PD 0x060239E8, S2 0x06023898, S1 0x06022058.
+  X006's light table (32 RGB555) and its angles: S3 and PD 0x060488D6 / 0x060488D0, S2 0x06048DF6 / 0x06048DF0, S1
+  0x0604A1F0 / 0x0604A0B0; the table tinted and uploaded by export 25 (S2 22, S1 21), the Gouraud colours built
+  again by export 11 on all four. A monster's record is cleared by X012 0x0607534C (+0 = 6, +1..+8 0), so its +0x0E
+  (padding after a name) is 0 until something writes it; the whole record goes into a battle save. S1's battle
+  headers: S1's X007 calls scene stubs 3-10 and X012 25 and 26 where S3's call 4-11, 26 and 27 (PORT_S1.md 6).
+  The PD's 1ST has the functions S3's SDK calls directly 0x2C lower past 0x06013000 (fade wait 0x06014064, fade out
+  0x06014210, fade in 0x06014234) and its variables at 0x06023xxx 0x30 lower; its X003, X005, X007 and X022 are S3's
+  slot for slot. S2's X022 has 92 export slots: S3's 0-25, then 28-37 at 26-35, 39-45 at 36-42, 49-60 at 43-54 and
+  70-106 at 55-91 (the port's address table read the other way); S3's 26, 27, 38, 46-48 and 61-69 have none.
   `scenes/test_colour`, `scenes/test_story`.
 - (Beetle, 19 Oct 2026) **Captions, message values, portraits.** X003 14 msg_window(msg, x, y, flags) with
   flag bit 7 clear puts the window's centre at (x, y): (160, 36) top, (160, 188) bottom, (160, 112) centre; bit 0
