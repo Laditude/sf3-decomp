@@ -22,6 +22,10 @@ A spec is a dict:
     scramble  [(lo, hi)]: memory filled with random bytes before each case (the memory the routine reads and writes;
               a state's RAM often holds zeros there, which hides a write to the wrong byte)
     cases     (optional) cases for this routine instead of --cases
+    chip      (optional) True: the chip's registers filled with random bytes before each case (the same in both
+              runs), so a read-modify-write's mask and a "chip answered" path are compared too (default: zeros)
+    sp        (optional) the stack pointer for the calls (default 0x9F00): elsewhere for a routine that clears the
+              stack's own page (0x3B4A clears 0x7000-0x9FC3; 0x7EF00 is free sound RAM below the test buffers)
 A test passes when every case is the same; check that it can fail too (plant a wrong offset in the C: a test whose
 scramble misses the routine's memory passes anything).
 """
@@ -86,10 +90,11 @@ def build(srcs=None):
     return code, syms
 
 
-def run_case(ram, code, addr, regs, args, c_func=None, syms=None):
+def run_case(ram, code, addr, regs, args, c_func=None, syms=None, chip=None, sp=0x9F00):
     cpu = M68K(ram)
     cpu.ram[CODE_AT:CODE_AT + len(code)] = code
-    cpu.a[5], cpu.a[6], cpu.a[7] = 0x100000, 0x7000, 0x9F00
+    if chip: cpu.scsp[:] = chip
+    cpu.a[5], cpu.a[6], cpu.a[7] = 0x100000, 0x7000, sp
     cpu.sr = 0x2000
     if c_func is None:
         for r, v in regs.items(): (cpu.d if r[0] == 'd' else cpu.a)[int(r[1])] = v & 0xFFFFFFFF
@@ -107,7 +112,8 @@ def reg(cpu, r): return (cpu.d if r[0] == 'd' else cpu.a)[int(r[1])]
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('routines', nargs='*'); ap.add_argument('--tests'); ap.add_argument('--src', nargs='*')
+    ap.add_argument('routines', nargs='*'); ap.add_argument('--tests')
+    ap.add_argument('--src', type=lambda s: [x for x in s.split(',') if x], help='C files, comma-separated')
     ap.add_argument('--state', default=STATE)
     ap.add_argument('--cases', type=int, default=200); ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
@@ -129,10 +135,14 @@ def main():
                 v = BUF if draw == 'buf' else draw if isinstance(draw, int) else draw(rnd)
                 regs[r] = v; args.append(v)
             if isinstance(res, list): args.append(OUTBUF)
-            o = run_case(bytes(ram), code, t['addr'], regs, args)
-            c = run_case(bytes(ram), code, t['addr'], regs, args, t['func'], syms)
+            chip = bytes(rnd.randrange(256) for _ in range(0x1000)) if t.get('chip') else None
+            sp = t.get('sp', 0x9F00)
+            o = run_case(bytes(ram), code, t['addr'], regs, args, chip=chip, sp=sp)
+            c = run_case(bytes(ram), code, t['addr'], regs, args, t['func'], syms, chip=chip, sp=sp)
             diffs = []
-            for lo, hi in ((0, STACK_PAGE[0]), (STACK_PAGE[1], CODE_AT)):
+            stack = STACK_PAGE if sp == 0x9F00 else (sp - 0x100, sp + 0x100)
+            for lo, hi in sorted({(0, stack[0]), (stack[1], CODE_AT)} if stack[1] <= CODE_AT else {(0, stack[0])}):
+                if lo >= hi: continue
                 if o.ram[lo:hi] != c.ram[lo:hi]:
                     i = next(j for j in range(lo, hi) if o.ram[j] != c.ram[j])
                     diffs.append(f'RAM {i:05X} {o.ram[i]:02X}/{c.ram[i]:02X}')
