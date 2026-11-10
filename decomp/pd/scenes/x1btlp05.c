@@ -320,10 +320,7 @@ switchD_0605e8f6_default:
   s1st_fade_to_black(0x73,0x1e);
   s1st_fade_wait();
   x002_cutscene_begin();
-  {
-    register void (*sfree)() asm("r1") = (void (*)())0x06070468;
-    sfree();
-  }
+  ((s32 (*)())0x06070468)();
   bVar1 = *(byte *)((*(volatile u32 *)0x0602A054) + 0x102);
   if (bVar1 == 2) {
     unit = 0x14;

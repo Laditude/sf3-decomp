@@ -252,3 +252,31 @@ ORIG(0x0605EF48) int f_0605EF48(int param_1)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+undefined4 f_0605E1E4(void);
+
+ORIG(0x0605E1E4) undefined4 f_0605E1E4(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,0603D258=0 --nargs 0602A330=0,0602A33C=0,0603D258=1 --stub-captured */
+  /* the sprite load wait (1ST, in the HQ member loader) never completes in the test: stubbed, so both versions run on past it instead of stopping at the step limit in different phases of its loop */
+  int base;
+  void (*pcVar1)(int, u32);
+  int dVar2;
+  
+  x002_cutscene_begin();
+  base = *(volatile int *)0x0602A054;
+  if (*(short *)(base + 0x12) == 10) {
+    dVar2 = 0x6061cd0;
+    pcVar1 = (void (*)(int, u32))0x605e690;
+  }
+  else {
+    dVar2 = 0x6061b08;
+    pcVar1 = (void (*)(int, u32))0x605e384;
+  }
+  pcVar1(dVar2, *(u8 *)(base + 0x102));
+  x002_flag_set(0x201);
+  x002_cutscene_end();
+  return 0;
+}
+

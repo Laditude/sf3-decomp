@@ -517,3 +517,58 @@ ORIG(0x0606042C) void f_0606042C(undefined4 param_1,int param_2)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
+#define s1st_dsp_job_new ((s32 (*)())0x06015174)
+void f_0606061C(void);
+
+ORIG(0x0606061C) void f_0606061C(void)
+{
+  /* funcdiff: --stub 060600C8=0 --nargs 060600C8=2 --stub-captured */  /* the job callback 060600C8 (merged C in lib_scnpipe_s1) reads a pointer field as a byte (u8 at 6061824+14) and writes through 6; stubbed so this function's own calls are compared */
+  uint uVar1;
+  int iVar2;
+  int iVar3;
+  
+  s1st_dsp_job_new(0x11,0x60617fc,0x60600c8,1);
+  iVar3 = 1;
+  iVar2 = 0x28;
+  do {
+    s1st_dsp_job_chain(0x11,iVar2 + 0x60617fc,0x60600c8);
+    iVar3 = iVar3 + 1;
+    iVar2 = iVar2 + 0x28;
+  } while (iVar3 < 3);
+  uVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u16 *)0x06064154) = (undefined2)uVar1;
+  (*(volatile u32 *)0x060618A4) = s1st_vdp1_slot_alloc((u16)(uVar1 & 0xffff),0x18,0x18,1,0,0x10);
+  s1st_dsp_job_chain(0x22,0x6061874,0);
+  (*(volatile u32 *)0x060618E0) = s1st_tex_addr(0x58);
+  s1st_dsp_job_chain(0x22,0x60618b0,0);
+  uVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u16 *)0x06064158) = (undefined2)uVar1;
+  (*(volatile u32 *)0x0606191C) = s1st_vdp1_slot_alloc((u16)(uVar1 & 0xffff),0x30,0x10,1,0,0x10);
+  s1st_dsp_job_chain(0x22,0x60618ec,0);
+  uVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u16 *)0x0606415A) = (undefined2)uVar1;
+  (*(volatile u32 *)0x06061958) = s1st_vdp1_slot_alloc((u16)(uVar1 & 0xffff),0x20,0x20,1,0,0x10);
+  s1st_dsp_job_chain(0x22,0x6061928,0);
+  (*(volatile u32 *)0x06061994) = s1st_tex_addr(0x4a);
+  s1st_dsp_job_chain(0x22,0x6061964,0);
+  iVar2 = 1;
+  uVar1 = s1st_vdp1_slot_find_free();
+  (*(volatile u16 *)0x06064164) = (undefined2)uVar1;
+  s1st_vdp1_slot_alloc((u16)(uVar1 & 0xffff),0x18,0x18,1,0,0x10);
+  s1st_dsp_job_chain(0x33,0x606401c,0x606042c);
+  (*(volatile u32 *)0x06064030) = 0;
+  iVar3 = 0x18;
+  do {
+    s1st_dsp_job_chain(0x33,iVar3 + 0x606401c,0);
+    *(undefined4 *)(((u8 *)0x06064030) + iVar3) = 0;
+    iVar2 = iVar2 + 1;
+    iVar3 = iVar3 + 0x18;
+  } while (iVar2 < 6);
+  f_0605FF34();
+  asm volatile("");
+  return;
+}
+

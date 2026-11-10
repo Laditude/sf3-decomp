@@ -729,13 +729,7 @@ ORIG(0x0605F2D0) void f_0605F2D0(void)
   iVar3 = 0;
   do {
     s1st_15620();
-    {
-      register s32 r4 __asm__("r4");
-      s32 n = iVar3 * 0x140000;
-      r4 = (s32)(((longlong)n * (s32)0xB60B60B7) >> 32) + n;
-      __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
-      s1st_09ADC((int)(short)(r4 + (n < 0)));
-    }
+    s1st_09ADC((int)(short)((iVar3 * 0x140000) / 360));
     s1st_slTranslate((int)(*(volatile u16 *)0x06063746) << 0x10,0,0);
     (void)(*(volatile u8 *)0x06063734);
     s1st_slScale((*(volatile u32 *)0x06063738),(*(volatile u32 *)0x0606373C),(*(volatile u32 *)0x06063740));

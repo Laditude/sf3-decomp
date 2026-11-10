@@ -750,3 +750,105 @@ ORIG(0x06060914) void f_06060914(undefined4 param_1,uint param_2)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x005_camera_shake ((s32 (*)())0x0603CAB0)
+#define f_06060C2C ((s32 (*)())0x06060C2C)
+void f_0605EE80(void);
+
+ORIG(0x0605EE80) void f_0605EE80(void)
+{
+  /* funcdiff: --stub 06070150=0x060E0000,060701D4=0,06070168=0,060701A4=0,06070198=0,06070180=0,0607018C=0,0607027C=0,06070264=0,06070288=0,060700E4=0,06070000=0,0602A330=0,0602A33C=0,0603CAB0=0,0602A024=0,060128E8=0 --nargs 06070150=1,060701D4=2,06070168=2,060701A4=3,06070198=1,06070180=1,0607018C=3,0607027C=4,06070264=2,06070288=0,060700E4=2,06070000=1,0602A330=0,0602A33C=0,0603CAB0=2,0602A024=0,060128E8=1 */
+  /* the x022 cutscene exports, the camera shake, cutscene begin/end and the sound command answer at once so the grid runs the whole sequence; their arguments are still compared */
+  u32 pipe_frame[61];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  word *pwVar2;
+  
+  x002_cutscene_begin();
+  iVar1 = x002_flag_test(0x513);
+  if (iVar1 == 0) {
+    f_06060C2C(((undefined1 *)((u8 *)pipe_frame + 0x0)),0x605ed90,10);
+    f_06060C2C(((undefined1 *)((u8 *)pipe_frame + 0x58)),0x605ede8,0xf);
+    f_06060C2C(((undefined1 *)((u8 *)pipe_frame + 0x9C)),0x605ee2c,0xb);
+    iVar1 = x022_actor_get(0);
+    if ((short)(*(short *)(iVar1 + 8) + 0x2000U) < 0) {
+      iVar1 = x022_actor_get(0);
+      if (0x3fff < -(int)(short)(*(short *)(iVar1 + 8) + 0x2000)) goto LAB_0605f14e;
+    }
+    else {
+      iVar1 = x022_actor_get(0);
+      if ((short)0x3fff < (short)(*(short *)(iVar1 + 8) + 0x2000U)) goto LAB_0605f14e;
+    }
+    s1st_sound_cmd(0x1e);
+    (*(word * *)((u8 *)pipe_frame + 0xF0)) = (word *)((*(volatile u32 *)0x0603CA80) + 0x14);
+    pwVar2 = (word *)((*(volatile u32 *)0x0603CA80) + 2);
+    *(*(word * *)((u8 *)pipe_frame + 0xF0)) = 0x71c7;
+    *pwVar2 = 0xe000;
+    x022_camera_move(0x1f00000,-1,0x6500000,1);
+    x022_wait(0x3c);
+    x022_actor_set_pos(0xe,0x1f00000,0x6500000);
+    s1st_sound_cmd(0x223);
+    x005_camera_shake(0xa0000,1);
+    x022_wait(10);
+    x005_camera_shake(0,0);
+    x022_wait(0x14);
+    s1st_sound_cmd(0x211);
+    x022_actor_run_script(0xe,(int)((undefined1 *)((u8 *)pipe_frame + 0x0)));
+    x022_actor_wait_script(0xe);
+    x022_camera_set_speed(0x3c0000,0x1e0000);
+    *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x2000;
+    x022_camera_move(0x4200000,-1,0x5d00000,1);
+    x022_camera_wait();
+    x022_wait(0x14);
+    x022_actor_run_script(0xe,(int)((undefined1 *)((u8 *)pipe_frame + 0x58)));
+    x022_actor_wait_script(0xe);
+    x022_wait(0x14);
+    s1st_sound_cmd(0x212);
+    x022_actor_run_script(0xe,(int)((undefined1 *)((u8 *)pipe_frame + 0x9C)));
+    x022_actor_wait_script(0xe);
+    x022_wait(10);
+    iVar1 = x022_actor_get(0xe);
+    *(undefined1 *)(iVar1 + 0x5d) = 2;
+    x022_actor_hop(0xe,3);
+    x022_actor_walk_to(0xe,0x4100000,0x56d0000);
+    x022_wait(0x12);
+    s1st_sound_cmd(0x249);
+    x022_actor_wait_move(0xe);
+    s1st_sound_cmd(0x249);
+    x022_actor_hop(0xe,2);
+    x022_actor_walk_to(0xe,0x4100000,0x52f0000);
+    x022_wait(10);
+    s1st_sound_cmd(0x249);
+    x022_actor_wait_move(0xe);
+    s1st_sound_cmd(0x249);
+    x022_wait(10);
+    x022_actor_hop(0xe,2);
+    x022_actor_walk_to(0xe,0x4100000,0x4fa0000);
+    x022_wait(10);
+    s1st_sound_cmd(0x249);
+    x022_actor_wait_move(0xe);
+    s1st_sound_cmd(0x249);
+    x022_wait(10);
+    s1st_sound_cmd(0x249);
+    x022_wait(8);
+    s1st_sound_cmd(0x249);
+    x022_wait(6);
+    s1st_sound_cmd(0x249);
+    x022_wait(4);
+    s1st_sound_cmd(0x249);
+    x022_wait(2);
+    s1st_sound_cmd(0x249);
+    x022_wait(1);
+    x022_actor_set_pos(0xe,0x10000000,0x10000000);
+    x002_flag_set(0x513);
+    x002_play_scene_music();
+  }
+  else {
+    (*(volatile u32 *)0x06023B04) = 0x98b;
+    x022_say(-1,0x80);
+  }
+LAB_0605f14e:
+  x002_cutscene_end();
+  return;
+}
+

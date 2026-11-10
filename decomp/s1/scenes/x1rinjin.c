@@ -324,7 +324,7 @@ ORIG(0x0605E274) void f_0605E274(void)
   x022_actors_face_each_other(0x3d,10);
   x022_actor_run_script_tgt(10,0x1003d,0x60608c4);
   x022_wait(10);
-  iVar2 = ((s32 (*)())f_0605EC74)(0xef,0x97f,10,&(*(undefined4 *)((u8 *)pipe_frame + 0x0)));
+  iVar2 = ((s32 (*)())f_0605EC74)(0xef,0x97f,10,&(*(undefined4 *)((u8 *)pipe_frame + 0x0)),3);
   if (iVar2 == -1) {
     (*(volatile u32 *)0x06023B04) = 0x97f;
     x022_say(-1,0x80);

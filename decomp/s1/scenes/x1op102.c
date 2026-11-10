@@ -419,3 +419,60 @@ ORIG(0x0605E8C8) void f_0605E8C8(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_sound_pump ((s32 (*)())0x0601293C)
+undefined4 f_0605E088(void);
+
+#define CAMB (*(volatile u32 *)0x0603CA80)
+#define CAMH(o) (*(volatile u16 *)(CAMB + (o)))
+#define CAMW(o) (*(volatile u32 *)(CAMB + (o)))
+ORIG(0x0605E088) undefined4 f_0605E088(void)
+{
+  int iVar2;
+  
+  x002_cutscene_begin();
+  iVar2 = x022_actor_get((u8)((int)*(undefined1 *)((*(volatile u32 *)0x0602A054) + 0x100)));
+  *(undefined1 *)(iVar2 + 0x5c) = 0;
+  x022_camera_set_speed(0x40000,0x20000);
+  x022_camera_follow(0x3f,1);
+  CAMH(2) = 0x9357;
+  *(*(u16 *volatile *)0x0603CA20) = CAMH(0);
+  (*(u16 *volatile *)0x0603CA20)[1] = CAMH(2);
+  CAMH(20) = 0x400;
+  CAMW(16) = 0x18;
+  CAMW(4) = 0xfd000000;
+  *(*(u32 *volatile *)0x0603CA2C) = 0xfd000000;
+  CAMW(4) = 0xfe000000;
+  CAMH(2) = 0xa357;
+  s1st_wait_frames(1);
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x022_wait(0xd);
+  iVar2 = x022_actor_get(0x3f);
+  *(dword *)(iVar2 + 0x1c) = 0xe000;
+  iVar2 = x022_actor_get(0x3f);
+  *(dword *)(iVar2 + 0x20) = 0x11000;
+  f_0605E268();
+  (*(code *)0x2431250)(0x488,0);
+  x022_actor_set_anim(3,5);
+  f_0605E420();
+  (*(code *)0x2431248)(0x488,0x2d0000,0x605e074,0x2d0000);
+  f_0605E6F4();
+  s1st_sound_cmd(0x1a);
+  s1st_sound_pump();
+  s1st_load_wait();
+  s1st_wait_frames(1);
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 999;
+  iVar2 = (*(volatile u32 *)0x0602A054);
+  *(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x10) = 0x28;
+  *(undefined2 *)(iVar2 + 0x12) = 1;
+  x002_scene_load_files(0);
+  iVar2 = x022_actor_get(2);
+  x005_obj_set_sprite(iVar2,-1);
+  x022_actor_set_anim(2,5);
+  f_0605E8C8();
+  x002_cutscene_end();
+  return 0;
+}
+

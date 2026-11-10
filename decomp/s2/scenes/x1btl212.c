@@ -236,7 +236,6 @@ ORIG(0x0605E768) undefined4 f_0605E768(undefined4 param_1,undefined4 param_2,int
 {
   int iVar1;
   u32 v = 0x9a9;
-  asm volatile("" : "+r"(v));
 
   x002_cutscene_begin();
   iVar1 = x002_flag_test(0x847);

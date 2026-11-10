@@ -362,3 +362,20 @@ ORIG(0x06060FB4) undefined4 f_06060FB4(void)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605E2E0 ((s32 (*)())0x0605E2E0)
+bool f_0605E2B8(void);
+
+ORIG(0x0605E2B8) bool f_0605E2B8(void)
+{
+  /* funcdiff: --stub 0605E2E0=0 --nargs 0605E2E0=0 */  /* the cutscene it starts (a shared library function, tested with its own file) is stubbed: only the call and the return value are compared */
+  bool ret = 0;
+
+  if (x002_flag_test(0x3cd) == 0) {
+    ret = 1;
+    f_0605E2E0();
+  }
+  return ret;
+}
+

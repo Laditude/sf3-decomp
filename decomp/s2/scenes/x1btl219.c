@@ -1497,6 +1497,8 @@ int f_0605F2C8(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 
 ORIG(0x0605E4F8) undefined4 f_0605E4F8(void)
 {
+  /* funcdiff: --stub 06060CF8=0 --nargs 06060CF8=0 */
+  /* the callee 06060CF8 (tested on its own, with its stubs) reaches X012's cost_fill on junk, which fills memory from a stale stack word: a return address, at another place in the C (the C wrote 06060D96, inside 06060CF8's slot) */
   x002_cutscene_begin();
   f_06060CF8();
   x002_cutscene_end();
@@ -1536,7 +1538,6 @@ ORIG(0x0605E558) undefined4 f_0605E558(undefined4 param_1,undefined4 param_2,int
 {
   u32 v = 0x9cb;
 
-  asm volatile("" : "+r"(v));
   x002_cutscene_begin();
   (*(volatile u32 *)0x06023B04) = v;
   x012_e19(0x3c,0x80);
@@ -1631,7 +1632,6 @@ ORIG(0x0605F34C) void f_0605F34C(undefined4 param_1)
   int iVar1;
   int id = 0xe4;
 
-  asm volatile("" : "+r"(id));
   iVar1 = f_0605EDB4(id);
   if (iVar1 == 0) {
     ((s32 (*)())f_0605F300)(0);
@@ -1648,9 +1648,8 @@ ORIG(0x0605F34C) void f_0605F34C(undefined4 param_1)
 ORIG(0x0605F3AC) void f_0605F3AC(undefined4 param_1)
 {
   int iVar1;
-  int id = 0xe5;
+  volatile int id = 0xe5;   /* lives in the frame across the first call, as the original keeps it in a saved register: same frame depth for the callees */
 
-  asm volatile("" : "+r"(id));
   iVar1 = f_0605EDB4(id);
   if (iVar1 == 0) {
     ((s32 (*)())f_0605F300)(0);
@@ -1669,7 +1668,6 @@ ORIG(0x0605F40C) void f_0605F40C(undefined4 param_1)
   int iVar1;
   int id = 0xe0;
 
-  asm volatile("" : "+r"(id));
   iVar1 = f_0605EDB4(id);
   if (iVar1 == 0) {
     ((s32 (*)())f_0605F300)(1);
@@ -1685,7 +1683,6 @@ ORIG(0x0605F448) void f_0605F448(undefined4 param_1)
   int iVar1;
   int id = 0xe1;
 
-  asm volatile("" : "+r"(id));
   iVar1 = f_0605EDB4(id);
   if (iVar1 == 0) {
     ((s32 (*)())f_0605F300)(1);
@@ -1701,7 +1698,6 @@ ORIG(0x0605F484) void f_0605F484(undefined4 param_1)
   int iVar1;
   int id = 0xe2;
 
-  asm volatile("" : "+r"(id));
   iVar1 = f_0605EDB4(id);
   if (iVar1 == 0) {
     ((s32 (*)())f_0605F300)(1);
@@ -1717,7 +1713,6 @@ ORIG(0x0605F4C0) void f_0605F4C0(undefined4 param_1)
   int iVar1;
   int id = 0xe3;
 
-  asm volatile("" : "+r"(id));
   iVar1 = f_0605EDB4(id);
   if (iVar1 == 0) {
     ((s32 (*)())f_0605F300)(1);
@@ -1760,5 +1755,570 @@ ORIG(0x06060E64) void f_06060E64(int param_1,undefined4 param_2,int param_3,int 
     ((s32 (*)())f_06060DF0)(0x22,a0);
   }
   asm volatile("");
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define x005_camera_shake ((s32 (*)())0x0603CAB0)
+#define x007_ground_obj_create ((s32 (*)())0x060545A8)
+#define FUN_06070414 ((s32 (*)())0x06070414)
+#define FUN_0607042c ((s32 (*)())0x0607042C)
+#define FUN_06070450 ((s32 (*)())0x06070450)
+#define f_0605FAF8 ((s32 (*)())0x0605FAF8)
+#undef f_0605E788
+#undef f_0605EEA4
+#undef f_0605EFD4
+#undef f_0605F548
+#undef f_06060CF8
+#undef f_060613D0
+void f_0605E788(short param_1);
+void f_0605EEA4(int param_1,int *param_2);
+void f_0605EF10(int param_1,int *param_2);
+void f_0605EFD4(undefined4 param_1,undefined4 param_2);
+void f_0605F548(undefined4 param_1,int param_2);
+__attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) void f_06060CF8(void);
+int f_060613D0(int param_1,int *param_2,uint param_3);
+
+ORIG(0x0605E788) void f_0605E788(short param_1)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,0607027C=0,060702B8=0,06070288=0,060702AC=0,06070000=0,06070150=0x060E0000,060701A4=0,06070450=0,06070480=0,06070414=0,0607042C=0,060700E4=0 --nargs 0602A330=0,0602A33C=0,0607027C=4,060702B8=2,06070288=0,060702AC=0,06070000=1,06070150=1,060701A4=3,06070450=3,06070480=1,06070414=2,0607042C=1,060700E4=2 */
+  /* battle cutscene: X012/X022 exports at the shared engine slots stubbed, each at its real argument count (cost_fill answers a wait; unit_path_to a scratch record); cutscene begin and end stubbed: end's callee reads leftover registers and writes a byte at an address made of them, so the frame depth moves that byte; the calls still compare */
+  int iVar1;
+  dword dVar2;
+  int iVar3;
+  int iVar4;
+  int iVar5;
+  int iVar6;
+  int iVar7;
+
+
+  
+  if ((ushort)(param_1 - 2U) < 6) {
+    iVar7 = 0;
+    x002_cutscene_begin();
+    iVar5 = 1;
+    iVar4 = ((short)(param_1 + -1) * 0x60 + 0x3a8) * 0x10000;
+    x012_ai_return_home_ex(0x3900000,0,iVar4,1);
+    dVar2 = 0x960000;
+    iVar3 = 0x40;
+    x012_cell_taken(0x960000,0x40);
+    x012_occ_clear();
+    x012_unit_is_boss();
+    x012_cost_fill(0x1e);
+    do {
+      iVar6 = (int)*(short *)(iVar7 * 2 + (*(volatile u32 *)0x0602A054) + 0x2c);
+      if (iVar6 == -1) break;
+      if (((iVar6 != 0x3c) &&
+          (iVar1 = x002_get_unit_record(iVar6), *(char *)(iVar1 + 0x98) == '\x02')) &&
+         (0xf < *(byte *)(iVar1 + 0x7c))) {
+        iVar6 = x012_unit_path_to(iVar6);
+        *(undefined1 *)(iVar6 + 0x5d) = 0;
+      }
+      iVar7 = iVar7 + 1;
+    } while (iVar7 < 100);
+    iVar3 = (int)(short)((param_1 + -2) * -3 + 0x1c);
+    iVar4 = (int)(short)((param_1 + -2) * -3 + 0x1f);
+    f_0605EB08(0x18,(s16)(iVar4),0x18,(s16)(iVar3),8,0x1f);
+    f_06063D7C(0x18,(s16)(iVar4),0x18,(s16)(iVar3),8,0x17);
+    f_06063BC8(0x18,(s16)(iVar4),0x18,(s16)(iVar3),8,0x17);
+    dVar2 = 0x600000;
+    FUN_06070450((*(volatile u32 *)0x060676C0),0, 0x600000);
+    iVar4 = 0;
+    do {
+      iVar5 = (int)*(short *)(iVar4 * 2 + (*(volatile u32 *)0x0602A054) + 0x2c);
+      if (iVar5 == -1) break;
+      if (((iVar5 != 0x3c) &&
+          (iVar7 = x002_get_unit_record(iVar5), *(char *)(iVar7 + 0x98) == '\x02')) &&
+         (0xf < *(byte *)(iVar7 + 0x7c))) {
+        dVar2 = ((*(byte *)(iVar7 + 0x7e) + 3) * 0x20 + 0x10) * 0x10000;
+        iVar7 = ((uint)*(byte *)(iVar7 + 0x7c) * 0x20 + 0x10) * 0x10000;
+        x012_ai_strategy_item(iVar5,iVar7,dVar2);
+        FUN_06070480(iVar5);
+        iVar5 = x012_unit_path_to(iVar5);
+        *(undefined1 *)(iVar5 + 0x5d) = 3;
+      }
+      iVar4 = iVar4 + 1;
+    } while (iVar4 < 100);
+    ((s32 (*)())f_0605EBD4)();
+    FUN_06070414((*(volatile u32 *)0x060676C0),0x6064324);
+    FUN_06070414((*(volatile u32 *)0x06067704),0x6064324);
+    FUN_0607042c((*(volatile u32 *)0x060676C0));
+    FUN_0607042c((*(volatile u32 *)0x06067704));
+    (*(volatile u32 *)0x06023B04) = 0x9c3;
+    x012_e19(0x3c,0x80);
+    x002_cutscene_end();
+    asm volatile("");
+  }
+  return;
+}
+
+ORIG(0x0605EEA4) void f_0605EEA4(int param_1,int *param_2)
+{
+  /* funcdiff: --args 224,0x60E1000;225,0x60E1000;226,0x60E1000;227,0x60E1000;228,0x60E1000;229,0x60E1000 */
+  /* the record table at 6063C48 sits in this file's image: the callers pass the ids 224 to 229, whose records are data, while the grid's small ids read this file's own code there (a table no scene reads that way), which the C build rewrites; the output goes to scratch memory */
+  int iVar1;
+  
+  param_1 = param_1 * 0xc;
+  iVar1 = *(int *)(param_1 + 0x6063c4c);
+  if (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) < 7) {
+    if (*(int *)(param_1 + 0x6063c50) != 0) {
+      iVar1 = iVar1 + (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) - 1) * 3;
+    }
+  }
+  else if (*(int *)(param_1 + 0x6063c50) != 0) {
+    iVar1 = iVar1 + 0x12;
+  }
+  *param_2 = *(int *)(param_1 + 0x6063c48) * 0x200000 + 0x100000;
+  param_2[1] = iVar1 * 0x200000 + 0x100000;
+  return;
+}
+
+ORIG(0x0605EF10) void f_0605EF10(int param_1,int *param_2)
+{
+  /* funcdiff: --args 224,0x60E1000;225,0x60E1000;226,0x60E1000;227,0x60E1000;228,0x60E1000;229,0x60E1000 */
+  /* the record table at 6063C48 sits in this file's image: the callers pass the ids 224 to 229, whose records are data, while the grid's small ids read this file's own code there (a table no scene reads that way), which the C build rewrites; the output goes to scratch memory */
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  
+  iVar1 = param_1 * 0xc;
+  iVar3 = *(int *)(iVar1 + 0x6063c48U);
+  iVar2 = *(int *)(iVar1 + 0x6063c4c);
+  if (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) < 7) {
+    if (*(int *)(iVar1 + 0x6063c50) != 0) {
+      iVar2 = iVar2 + (*(byte *)((*(volatile u32 *)0x0602A054) + 0x11f) - 1) * 3;
+    }
+  }
+  else if (*(int *)(iVar1 + 0x6063c50) != 0) {
+    iVar2 = iVar2 + 0x12;
+  }
+  *param_2 = iVar3 * 0x200000 + 0x100000;
+  param_2[2] = iVar2 * 0x200000 + 0x100000;
+  param_2[1] = (uint)*(byte *)(iVar2 * 0x80 + iVar3 * 2 + 0x60b6000);
+  (*(volatile u8 *)0x06066794) = (char)*(undefined4 *)(iVar1 + 0x6063ce4);
+  (*(volatile u8 *)0x06066795) = (char)*(undefined4 *)(iVar1 + 0x6063ce8);
+  (*(volatile u8 *)0x06067068) = (char)param_1 + ' ';
+  (*(volatile u8 *)0x0606707C) = (char)*(int *)(iVar1 + 0x6063c48U);
+  (*(volatile u8 *)0x0606707D) = (char)*(undefined4 *)(iVar1 + 0x6063c4c);
+  return;
+}
+
+ORIG(0x0605EFD4) void f_0605EFD4(undefined4 param_1,undefined4 param_2)
+{
+  /* funcdiff: --args 0,224;1,225;2,226;3,227;0,228;1,229 --stub 060613D0=0,06061310=0 --nargs 060613D0=3,06061310=2 */
+  /* the callers pass the unit and an id of 224 to 229 (the record table at 6063C48 holds data there; the grid's small ids read this file's own code); the two children (the selector loop, passing on its own, and the window opener) stubbed at their real argument counts: the selector waits for the pad and ran both versions to the step limit */
+  u32 pipe_frame[5];   /* the stack locals at Ghidra's offsets */
+  
+  (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = (undefined2)param_2;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x12)) = 0xffff;
+  f_0605EEA4(param_2,((undefined1 *)((u8 *)pipe_frame + 0x0)));
+  (*(undefined4 *)((u8 *)pipe_frame + 0x8)) = 0xffffffff;
+  f_06061310(0x84e,&(*(undefined2 *)((u8 *)pipe_frame + 0x10)));
+  f_060613D0(param_1,((undefined1 *)((u8 *)pipe_frame + 0x0)),1);
+  return;
+}
+
+ORIG(0x0605F548) void f_0605F548(undefined4 param_1,int param_2)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,0605EF10=0,06070294=0x060E0000,0607027C=0,06070288=0,06070000=0,06070354=0,0605FAF8=0,0605F198=1,06060054=0,0606082C=0,06060B2C=0 --nargs 0602A330=0,0602A33C=0,0605EF10=2,06070294=0,0607027C=4,06070288=0,06070000=1,06070354=3,0605FAF8=0,0605F198=1,06060054=0,0606082C=0,06060B2C=0 */
+  /* battle cutscene: X012 exports and the cutscene begin and end stubbed at their real argument counts, as are the scene's own children (each tested on its own); the junk-table helper at 0605EF10 stubbed (its table read is another function's code) */
+  bool bVar1;
+  word *pwVar2;
+  int iVar3;
+  int a5;
+  int iVar4;
+  int a0;
+  word wVar5;
+  int iVar6;
+  int iVar7;
+  dword a3;
+  dword dVar8;
+  dword *pdVar9;
+  
+  x002_cutscene_begin();
+  f_0605EF10(param_1,0x6067070);
+  f_0605EF10(param_2,0x60670a0);
+  iVar3 = s1st_slAtan((*(volatile u32 *)0x060670A8) - (*(volatile u32 *)0x06067078),(*(volatile s32 *)0x060670A0) - (*(volatile s32 *)0x06067070));
+  a5 = (int)(short)iVar3;
+  iVar4 = x005_obj_create(0x118b,0x27100000,0,0x27100000);
+  a0 = x005_obj_create(0x1186,0x27100000,0,0x27100000);
+  *(undefined1 *)(iVar4 + 0x5d) = 0;
+  *(undefined1 *)(iVar4 + 0x61) = 0;
+  iVar6 = 0;
+  *(byte *)(iVar4 + 0x62) = *(byte *)(iVar4 + 0x62) | 2;
+  *(undefined1 *)(iVar4 + 0x5c) = 0;
+  iVar3 = a0;
+  x005_obj_set_anim(a0,0);
+  *(undefined1 *)(a0 + 0x5d) = 0;
+  *(undefined1 *)(a0 + 0x61) = 0;
+  *(byte *)(a0 + 0x62) = *(byte *)(a0 + 0x62) | 2;
+  *(undefined1 *)(a0 + 0x5c) = 0;
+  bVar1 = (*(volatile s32 *)0x06067070) <= (*(volatile s32 *)0x060670A0);
+  if (bVar1) {
+    dVar8 = 0x180000;
+  }
+  else {
+    dVar8 = 0xffe80000;
+  }
+  iVar3 = x012_occ_build();
+  *(undefined1 *)(iVar3 + 0x5d) = 0;
+  if (bVar1) {
+    wVar5 = 0xf000;
+  }
+  else {
+    wVar5 = 0x1000;
+  }
+  (*(s16 *volatile *)0x0603CA80)[1] = wVar5;
+  iVar7 = 1;
+  iVar3 = (*(volatile u32 *)0x06067074);
+  iVar6 = (*(volatile u32 *)0x06067078);
+  x012_ai_return_home_ex((*(volatile s32 *)0x06067070),(*(volatile u32 *)0x06067074),(*(volatile u32 *)0x06067078),1);
+  x012_occ_clear();
+  x012_cost_fill(0x1e);
+  *(dword *)(iVar4 + 0xc) = (*(volatile s32 *)0x06067070) + dVar8;
+  *(int *)(iVar4 + 0x10) = (*(volatile u32 *)0x06067074);
+  pdVar9 = (dword *)(iVar4 + 0x40);
+  *(int *)(iVar4 + 0x14) = (*(volatile u32 *)0x06067078);
+  *(dword *)(iVar4 + 0x3c) = 0x80000000;
+  *pdVar9 = 0x80000000;
+  *(dword *)(iVar4 + 0x44) = 0x80000000;
+  *(undefined4 *)(iVar4 + 0x28) = 0;
+  *(undefined4 *)(iVar4 + 0x2c) = 0;
+  *(undefined4 *)(iVar4 + 0x30) = 0;
+  *(dword *)(a0 + 0xc) = (*(volatile s32 *)0x06067070) + dVar8;
+  *(int *)(a0 + 0x10) = (*(volatile u32 *)0x06067074);
+  *(int *)(a0 + 0x14) = (*(volatile u32 *)0x06067078);
+  *(dword *)(a0 + 0x3c) = 0x80000000;
+  *(dword *)(a0 + 0x40) = 0x80000000;
+  *(dword *)(a0 + 0x44) = 0x80000000;
+  *(undefined4 *)(a0 + 0x28) = 0;
+  *(undefined4 *)(a0 + 0x2c) = 0;
+  *(undefined4 *)(a0 + 0x30) = 0;
+  *(undefined1 *)(iVar4 + 0x5c) = 0x41;
+  *(undefined1 *)(a0 + 0x5c) = 0x41;
+  iVar3 = 0;
+  s1st_sound_cmd(0x26b);
+  x005_obj_set_anim(a0,1);
+  do {
+    *(dword *)(iVar4 + 0xc) = *(int *)(iVar4 + 0xc) + dVar8;
+    *(dword *)(iVar4 + 0x10) = *(int *)(iVar4 + 0x10) - 0x60000;
+    *(int *)(iVar4 + 0x3c) = *(int *)(iVar4 + 0x3c) + -0x80000000;
+    *pdVar9 = *pdVar9 + 0x80000000;
+    s1st_wait_frames(1);
+    iVar3 = iVar3 + 1;
+  } while (iVar3 < 0x10);
+  *(undefined1 *)(iVar4 + 0x5c) = 0;
+  s1st_wait_frames(2);
+  s1st_sound_cmd(0x25c);
+  s1st_wait_frames(2);
+  pwVar2 = (*(s16 *volatile *)0x0603CA80);
+  *(*(s16 *volatile *)0x0603CA80) = 0xf600;
+  pwVar2[1] = (word)a5;
+  *(*(u16 *volatile *)0x0603CA20) = *pwVar2;
+  pwVar2 = (*(s16 *volatile *)0x0603CA80);
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
+  *(dword *)(pwVar2 + 2) = 0xfce00000;
+  iVar7 = 0;
+  *(*(u32 *volatile *)0x0603CA2C) = 0xfce00000;
+  iVar3 = (*(volatile u32 *)0x060670A8);
+  x012_ai_return_home_ex((*(volatile s32 *)0x060670A0),(*(volatile u32 *)0x060670A4),(*(volatile u32 *)0x060670A8),0);
+  iVar6 = 0x100;
+  s1st_task_add(0x605ff14,0x100);
+  pwVar2 = (*(s16 *volatile *)0x0603CA80);
+  pwVar2[8] = 0;
+  pwVar2[9] = 0x1e;
+  *(dword *)(pwVar2 + 2) = 0xfff60000;
+  x012_cost_fill(0x1e);
+  s1st_task_remove(0x605ff14);
+  x005_obj_set_script(a0,0x6064800);
+  pwVar2 = (*(s16 *volatile *)0x0603CA80);
+  *(*(s16 *volatile *)0x0603CA80) = 0xec00;
+  if (bVar1) {
+    pwVar2[1] = 0x1000;
+  }
+  else {
+    pwVar2[1] = 0xf000;
+  }
+  *(*(u16 *volatile *)0x0603CA20) = *(*(s16 *volatile *)0x0603CA80);
+  pwVar2 = (*(s16 *volatile *)0x0603CA80);
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
+  *(dword *)(pwVar2 + 2) = 0xfe000000;
+  *(*(u32 *volatile *)0x0603CA2C) = 0xfe000000;
+  a3 = 0x60670a0;
+  *(dword *)(iVar4 + 0xc) = (*(volatile s32 *)0x060670A0) + dVar8 * -0x11;
+  *(int *)(iVar4 + 0x10) = (*(volatile u32 *)0x060670A4) + -0x660000;
+  *(int *)(iVar4 + 0x14) = (*(volatile u32 *)0x060670A8);
+  *(dword *)(iVar4 + 0x3c) = 0x80000000;
+  *(dword *)(iVar4 + 0x40) = 0x80000000;
+  *(dword *)(iVar4 + 0x44) = 0x80000000;
+  *(undefined4 *)(iVar4 + 0x28) = 0;
+  *(undefined4 *)(iVar4 + 0x2c) = 0;
+  *(undefined4 *)(iVar4 + 0x30) = 0;
+  *(undefined1 *)(iVar4 + 0x5c) = 0x41;
+  s1st_wait_frames(1);
+  iVar3 = 0;
+  do {
+    *(dword *)(iVar4 + 0xc) = *(int *)(iVar4 + 0xc) + dVar8;
+    *(dword *)(iVar4 + 0x3c) = 0x80000000;
+    *(int *)(iVar4 + 0x10) = *(int *)(iVar4 + 0x10) + 0x60000;
+    *(dword *)(iVar4 + 0x40) = 0x80000000;
+    s1st_wait_frames(1);
+    iVar3 = iVar3 + 1;
+  } while (iVar3 < 0x10);
+  x005_obj_set_script(iVar4,0x6064800);
+  s1st_wait_frames(2);
+  s1st_sound_cmd(0xfb);
+  s1st_wait_frames(2);
+  (*(volatile u32 *)0x06023AF4) = 1;
+  x012_unit_clear_status(0xff,0xff,0xff);
+  s1st_fade_wait();
+  s1st_wait_frames(2);
+  s1st_sound_cmd(0x248);
+  s1st_wait_frames(2);
+  s1st_task_add(0x605f9d0,0x100);
+  f_0605FAF8();
+  (*(volatile u32 *)0x06023AF4) = 0x2d;
+  iVar4 = 0;
+  x012_unit_clear_status(0, 0x0, 0x0);
+  iVar3 = 3;
+  x005_camera_shake(0xa0000,3);
+  x012_cost_fill(10);
+  iVar3 = 0x2d;
+  x005_camera_shake(0,0x2d);
+  x012_cost_fill(0x1e);
+  (*(volatile u8 *)0x06067061) = 0xff;
+  s1st_task_remove(0x605f9d0);
+  iVar3 = f_0605F198(param_2);
+  if (iVar3 != 0) {
+    ((s32 (*)())f_06060054)();
+  }
+  s1st_wait_frames(0x3c);
+  f_0606082C();
+  ((s32 (*)())f_06060B2C)();
+  x002_cutscene_end();
+  return;
+}
+
+ORIG(0x06060CF8) __attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) void f_06060CF8(void)
+{
+  /* funcdiff: --stub 06070000=0,060700E4=0,02431220=0,06060DF0=0 --nargs 06070000=1,060700E4=2,02431220=2,06060DF0=2 */
+  /* the callee (a cutscene: msg, e19, cost_fill) runs X012's real cost_fill on junk, which reads stale stack words (return addresses of this function's own calls, at other addresses in the C) and fills memory from one; both exports, the loader thunk and the callee's own child (06060DF0, merged and tested on its own) stubbed at their real argument counts, the call to the callee itself still compares */
+  int iVar1;
+  s32 (*ft)(s32) = (s32 (*)(s32))0x0602A090;
+  undefined4 uVar2;
+  byte bVar3;
+  char cVar4;
+  
+  iVar1 = ft(0x8cb);
+  cVar4 = iVar1 != 0;
+  iVar1 = ft(0x8cc);
+  if (iVar1 != 0) {
+    cVar4 = cVar4 + '\x01';
+  }
+  uVar2 = 0;
+  if (cVar4 != '\x02') {
+    iVar1 = ft(0x8cd);
+    bVar3 = iVar1 != 0;
+    iVar1 = ft(0x8ce);
+    if (iVar1 != 0) {
+      bVar3 = bVar3 + 1;
+    }
+    iVar1 = ft(0x8cf);
+    if (iVar1 != 0) {
+      bVar3 = bVar3 + 1;
+    }
+    iVar1 = ft(0x8c5);
+    if (iVar1 != 0) {
+      bVar3 = bVar3 + 1;
+    }
+    iVar1 = ft(0x8c4);
+    if (iVar1 != 0) {
+      bVar3 = bVar3 + 1;
+    }
+    iVar1 = ft(0x8c3);
+    if (iVar1 != 0) {
+      bVar3 = bVar3 + 1;
+    }
+    iVar1 = ft(0x8c2);
+    if (iVar1 != 0) {
+      bVar3 = bVar3 + 1;
+    }
+    uVar2 = 0x28;
+    if (4 < bVar3) {
+      if (bVar3 == 5) {
+        uVar2 = 0x1e;
+      }
+      else if (bVar3 == 6) {
+        uVar2 = 0x14;
+      }
+      else {
+        uVar2 = 10;
+        if (bVar3 != 7) {
+          return;
+        }
+      }
+    }
+  }
+  ((s32 (*)())f_06060E64)(uVar2);
+  asm volatile("");
+}
+
+ORIG(0x060613D0) int f_060613D0(int param_1,int *param_2,uint param_3)
+{
+  /* funcdiff: --set 060E1000=015000000190000001700000019000000190000001B00000ffffffff00000000 --args 0,0x60E1000,0;0,0x60E1000,1 --stub 0603C9F0=0,0603E244=0,0606132C=0,060613B0=0 --nargs 0603C9F0=1,0603E244=1,0606132C=1,060613B0=0 --per-frame 060214AE=0000/0000/5000/a000/a000/0000/0100 */
+  /* a list of three cells at a scratch address (the grid's junk pointer reads a list of 20 words); the pad goes: nothing, previous (wraps to the last), next twice (wraps to the first), nothing, cancel; flag 1 leaves on the first pass. The object wait and the two in-file children (tested on their own) are stubbed: the real wait loop ran both versions to the step limit at different points. The confirm branch is the flag-1 branch's twin, read from the disassembly */
+  bool bVar1;
+  int iVar2;
+  int iVar3;
+  undefined4 uVar4;
+  int *piVar5;
+  uint uVar6;
+  int iVar6;
+  int iVar7;
+  int iVar8;
+  int iVar9;
+  int a1;
+  int a3;
+  int iVar10;
+  
+  iVar2 = x007_unit_obj(param_1);
+  iVar3 = x005_camera_get_target();
+  iVar10 = 0;
+  iVar8 = 0;
+  uVar4 = *(undefined4 *)(iVar3 + 0x6c);
+  piVar5 = param_2;
+  do {
+    if (*piVar5 == -1) break;
+    iVar10 = iVar10 + 1;
+    iVar8 = iVar8 + 1;
+    piVar5 = piVar5 + 2;
+  } while (iVar8 < 0x14);
+  if (iVar10 == 0) {
+    return -2;
+  }
+  iVar8 = x007_ground_obj_create(iVar2,2,2);
+  if (iVar8 != 0) {
+    *(undefined4 *)(iVar8 + 0x18) = *(undefined4 *)(iVar2 + 0x18);
+    *(dword *)(iVar8 + 0x34) = 0x100000;
+    *(dword *)(iVar8 + 0x38) = 0x80000;
+    *(undefined1 *)(iVar8 + 0x62) = 0;
+    *(undefined1 *)(iVar8 + 0x60) = 1;
+    *(int *)(iVar3 + 0x6c) = iVar8;
+  }
+  s1st_wait_frames(1);
+  iVar9 = 0;
+  bVar1 = true;
+  do {
+    if (!bVar1) {
+      f_060613B0();
+    }
+    a1 = param_2[iVar9 * 2];
+    a3 = (param_2 + iVar9 * 2)[1];
+    iVar7 = a3 / 0x200000;
+    iVar6 = a1 / 0x200000;
+    if (iVar8 != 0) {
+      x005_obj_move_to(iVar8,a1,(uint)*(byte *)(iVar7 * 0x80 + iVar6 * 2 + 0x60b6000) *
+                                -0x20000,a3);
+    }
+    iVar7 = s1st_slAtan(a3 - *(int *)(iVar2 + 0x14),a1 - *(int *)(iVar2 + 0xc));
+    *(short *)(iVar2 + 0x68) = (short)iVar7;
+    x005_obj_set_script(iVar2,0x6064858);
+    if (iVar8 != 0) {
+      x005_obj_wait_move(iVar8);
+    }
+    f_0606132C(iVar9);
+    do {
+      s1st_wait_frames(1);
+      s1st_11560();
+      if ((param_3 & 1) != 0) {
+        s1st_wait_frames(5);
+        s1st_sound_cmd(0x201);
+        if (iVar8 != 0) {
+          iVar2 = 0;
+          uVar6 = *(uint *)(iVar8 + 0x1c);
+          while( true ) {
+            *(int *)(iVar8 + 0x1c) = (int)(uVar6 + ((uVar6 & 0x80000000) != 0)) >> 1;
+            *(int *)(iVar8 + 0x20) =
+                 (int)(*(uint *)(iVar8 + 0x20) + (uint)((*(uint *)(iVar8 + 0x20) & 0x80000000) != 0)
+                      ) >> 1;
+            *(int *)(iVar8 + 0x24) =
+                 (int)(*(uint *)(iVar8 + 0x24) + (uint)((*(uint *)(iVar8 + 0x24) & 0x80000000) != 0)
+                      ) >> 1;
+            s1st_wait_frames(1);
+            iVar2 = iVar2 + 1;
+            if (2 < iVar2) break;
+            uVar6 = *(uint *)(iVar8 + 0x1c);
+          }
+LAB_060615a0:
+          x005_obj_free(iVar8);
+        }
+        goto LAB_060615a6;
+      }
+      if ((*(ushort *)((*(volatile u32 *)0x0602A054) + 0x104) & (*(volatile u16 *)0x060214AE)) != 0) {
+        s1st_sound_cmd(0x201);
+        if (iVar8 != 0) {
+          iVar2 = 0;
+          do {
+            *(int *)(iVar8 + 0x1c) =
+                 (int)(*(uint *)(iVar8 + 0x1c) + (uint)((*(uint *)(iVar8 + 0x1c) & 0x80000000) != 0)
+                      ) >> 1;
+            *(int *)(iVar8 + 0x20) =
+                 (int)(*(uint *)(iVar8 + 0x20) + (uint)((*(uint *)(iVar8 + 0x20) & 0x80000000) != 0)
+                      ) >> 1;
+            *(int *)(iVar8 + 0x24) =
+                 (int)(*(uint *)(iVar8 + 0x24) + (uint)((*(uint *)(iVar8 + 0x24) & 0x80000000) != 0)
+                      ) >> 1;
+            s1st_wait_frames(1);
+            iVar2 = iVar2 + 1;
+          } while (iVar2 < 3);
+          goto LAB_060615a0;
+        }
+LAB_060615a6:
+        ((s32 (*)())f_060613B0)();
+        return iVar9;
+      }
+      if ((*(ushort *)((*(volatile u32 *)0x0602A054) + 0x106) & (*(volatile u16 *)0x060214AE)) != 0) {
+        s1st_sound_cmd(0x201);
+        f_060613B0();
+        if (iVar8 != 0) {
+          x005_obj_move_to(iVar8,*(int *)(iVar2 + 0xc),*(int *)(iVar8 + 0x10),*(int *)(iVar2 + 0x14)
+                          );
+          iVar2 = 0;
+          do {
+            *(int *)(iVar8 + 0x1c) =
+                 (int)(*(uint *)(iVar8 + 0x1c) + (uint)((*(uint *)(iVar8 + 0x1c) & 0x80000000) != 0)
+                      ) >> 1;
+            *(int *)(iVar8 + 0x20) =
+                 (int)(*(uint *)(iVar8 + 0x20) + (uint)((*(uint *)(iVar8 + 0x20) & 0x80000000) != 0)
+                      ) >> 1;
+            *(int *)(iVar8 + 0x24) =
+                 (int)(*(uint *)(iVar8 + 0x24) + (uint)((*(uint *)(iVar8 + 0x24) & 0x80000000) != 0)
+                      ) >> 1;
+            s1st_wait_frames(1);
+            iVar2 = iVar2 + 1;
+          } while (iVar2 < 3);
+          x005_obj_wait_move(iVar8);
+          *(undefined4 *)(iVar3 + 0x6c) = uVar4;
+          x005_obj_free(iVar8);
+          return -1;
+        }
+        return -1;
+      }
+      if (((*(volatile u16 *)0x060214AE) & 0x5000) != 0) {
+        iVar9 = iVar9 + -1;
+        if (iVar9 < 0) {
+          iVar9 = iVar10 + -1;
+        }
+        goto LAB_060616ba;
+      }
+    } while (((*(volatile u16 *)0x060214AE) & 0xa000) == 0);
+    iVar9 = iVar9 + 1;
+    if (iVar10 <= iVar9) {
+      iVar9 = 0;
+    }
+LAB_060616ba:
+    s1st_sound_cmd(0x200);
+    bVar1 = false;
+  } while( true );
 }
 

@@ -1394,3 +1394,76 @@ ORIG(0x0605F5DC) void f_0605F5DC(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605F2F8(void);
+
+ORIG(0x0605F2F8) void f_0605F2F8(void)
+{
+  int iVar1;
+  int iVar3;
+  int iVar6;
+  int r;
+  int *piVar5;
+  
+  /* unit_path_to reads r4 only: the original passes nothing else */
+  iVar1 = x012_unit_path_to(0x36);
+  (*(volatile u32 *)0x06066510) = *(undefined4 *)(iVar1 + 0xc);
+  iVar1 = x012_unit_path_to(0x36);
+  (*(volatile u32 *)0x06066514) = *(undefined4 *)(iVar1 + 0x10);
+  iVar1 = x012_unit_path_to(0x36);
+  (*(volatile u32 *)0x06066518) = *(undefined4 *)(iVar1 + 0x14);
+  iVar1 = x002_get_unit_record(0x36);
+  if (*(char *)(iVar1 + 0x98) == '\x04') {
+    (*(volatile u16 *)0x0606384A) = 0x25;
+    (*(volatile u16 *)0x060638AE) = 0x24;
+  }
+  else {
+    (*(volatile u16 *)0x0606384A) = 0x4f;
+    (*(volatile u16 *)0x060638AE) = 0x50;
+  }
+  iVar6 = 0;
+  piVar5 = (int *)0x6066170;
+  iVar1 = 0;
+  do {
+    if (((s1st_rand16() % 10) & 1) == 0) {
+      r = s1st_rand16();
+      iVar3 = r % 60;
+    }
+    else {
+      r = s1st_rand16();
+      iVar3 = -(r % 100);
+    }
+    *piVar5 = iVar3 << 0x10;
+    iVar3 = x012_unit_path_to(0x36);
+    piVar5[1] = *(int *)(iVar3 + 0x10) - 0x640000;
+    if (((s1st_rand16() % 10) & 1) == 0) {
+      r = s1st_rand16();
+      iVar3 = -(r % 100);
+    }
+    else {
+      r = s1st_rand16();
+      iVar3 = r % 100;
+    }
+    piVar5[2] = iVar3 << 0x10;
+    r = s1st_rand16();
+    *(int *)(iVar6 * 4 + 0x60662d8) = ((r % 2) + 1) * 0x10000;
+    *(s16 *)(iVar1 + 0x6066450) = 0;
+    *(s16 *)(iVar1 + 0x60663d0) = 0;
+    *(s16 *)(iVar1 + 0x6066350) = 0;
+    r = s1st_rand16();
+    *(s16 *)(iVar1 + 0x6066390) = (((r % 4) * 0x10000) / 0x168);
+    r = s1st_rand16();
+    *(s16 *)(iVar1 + 0x6066410) = (((r % 4) * 0x10000) / 0x168);
+    r = s1st_rand16();
+    *(s16 *)(iVar1 + 0x6066490) = (((r % 4) * 0x10000) / 0x168);
+    r = s1st_rand16();
+    iVar6 = iVar6 + 1;
+    *(s16 *)(iVar1 + 0x60664d0) = (s16)(r % 40);
+    piVar5 = piVar5 + 3;
+    iVar1 = iVar1 + 2;
+  } while (iVar6 < 0x1e);
+  s1st_task_add(0x605f5dc,0x100);
+  return;
+}
+

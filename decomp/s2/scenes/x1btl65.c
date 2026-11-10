@@ -1007,3 +1007,33 @@ ORIG(0x0605ECAC) void f_0605ECAC(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+__attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) undefined4 f_0605E0E4(void);
+
+ORIG(0x0605E0E4) __attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) undefined4 f_0605E0E4(void)
+{
+  short sVar1;
+  code *pcVar2 = (code *)0;
+
+  sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
+  if (sVar1 == 4) {
+    pcVar2 = (code *)0x605e150;
+  }
+  else if (sVar1 == 5) {
+    pcVar2 = (code *)0x605e860;
+  }
+  else if (sVar1 == 6) {
+    pcVar2 = (code *)0x605ecac;
+  }
+  if (pcVar2 != (code *)0) {
+    (*pcVar2)();
+  }
+  (*(volatile u8 *)0x060B8B53) = 0x13;
+  (*(volatile u8 *)0x060B852F) = 0x11;
+  (*(volatile u8 *)0x060B852E) = 0x11;
+  (*(volatile u8 *)0x060B84EF) = 0x11;
+  (*(volatile u8 *)0x060B84EE) = 0x11;
+  return 0;
+}
+

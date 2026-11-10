@@ -1869,7 +1869,6 @@ ORIG(0x0606376C) void f_0606376C(undefined4 param_1,undefined4 param_2,undefined
   /* wait and say of the cutscene engine stubbed with their real argument counts, so the grid runs the whole function */
   int iVar2;
   u32 *p = (u32 *)0x0606502C;
-  asm volatile("" : "+r"(p));
   
   if (param_5 == 0xffffffff) {
     iVar2 = s1st_rand16();

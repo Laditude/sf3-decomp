@@ -352,11 +352,14 @@ ORIG(0x0605F560) undefined4 f_0605F560(short param_1,int param_2,int param_3,und
         iVar3 = (int)(short)((short)iVar3 + 1);
       } while (iVar3 < iVar1);
     }
-    x002_get_unit_record(a0);
-    x002_get_unit_record(a0);
-    x002_get_unit_record(9);
-    x002_get_unit_record(9);
-    (*(code *)0x2718480)(a0,param_2,param_3,param_4);
+    {
+      /* 9 Nov 2026: the four record reads are the cart call's stack arguments (it takes eleven); the C passed four */
+      int a126 = *(u8 *)(x002_get_unit_record(a0) + 0x7e);
+      int a124 = *(u8 *)(x002_get_unit_record(a0) + 0x7c);
+      int n126 = *(u8 *)(x002_get_unit_record(9) + 0x7e);
+      int n124 = *(u8 *)(x002_get_unit_record(9) + 0x7c);
+      (*(code *)0x2718480)(a0,param_2,param_3,param_4,param_5,n124,n126,a124,a126,2,1);
+    }
     uVar2 = 1;
   }
   return uVar2;

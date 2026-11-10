@@ -180,8 +180,6 @@ ORIG(0x0605E12C) void f_0605E12C(undefined4 param_1,undefined4 param_2,int param
   int iVar4;
   dword dVar5;
   int a3;
-  int unaff_r13 = (int)({ int v; __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13"); v; });
-  int unaff_r14 = (int)({ int v; __asm__ volatile ("mov r14,%0" : "=r"(v) : : "r14"); v; });
   int a1;
   int in_pr = (int)(__builtin_return_address(0));
   int a4;
@@ -297,7 +295,7 @@ ORIG(0x0605E12C) void f_0605E12C(undefined4 param_1,undefined4 param_2,int param
   x012_e19(0x21,0x80);
   s1st_sound_cmd(0x17);
   iVar2 = 0x3f;
-  x012_monster(0x3e,0x3f,dVar3,a3,a4,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0x3e,0x3f);
   x012_cost_fill(0x18,iVar2,dVar3,a3,a4,in_pr);
   x012_unit_set_trigger_mask(0x3e,0x21);
   x012_unit_set_trigger_mask(0x3f,0x21);
@@ -376,7 +374,7 @@ ORIG(0x0605E12C) void f_0605E12C(undefined4 param_1,undefined4 param_2,int param
   x012_unit_set_trigger_mask(0x44,0x3e);
   x012_e19(0x44,0x80);
   iVar2 = 0x3f;
-  x012_monster(0x3e,0x3f,dVar3,a3,a4,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0x3e,0x3f);
   x012_cost_fill(10,iVar2,dVar3,a3,a4,in_pr);
   x012_unit_set_trigger_mask(0x3e,0x21);
   iVar2 = 0x21;
@@ -387,7 +385,7 @@ ORIG(0x0605E12C) void f_0605E12C(undefined4 param_1,undefined4 param_2,int param
   iVar4 = 0xa5;
   x012_round_begin(0x3f,0x80,0xa5);
   iVar2 = 0x3f;
-  x012_monster(0x3e,0x3f,iVar4,a3,a4,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0x3e,0x3f);
   x012_cost_fill(10,iVar2,iVar4,a3,a4,in_pr);
   iVar2 = 0x21;
   x012_unit_set_trigger_mask(0x3f,0x21);
@@ -466,7 +464,7 @@ ORIG(0x0605E12C) void f_0605E12C(undefined4 param_1,undefined4 param_2,int param
   x012_unit_set_trigger_mask(0x42,0x3f);
   x012_ai_strategy_magic(0x3e,1,dVar5,a3,a4,in_pr);
   iVar2 = 0x3f;
-  x012_monster(0x3e,0x3f,dVar5,a3,a4,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0x3e,0x3f);
   x012_cost_fill(10,iVar2,dVar5,a3,a4,in_pr);
   x012_e19(0x3e,0x80);
   iVar2 = 4;

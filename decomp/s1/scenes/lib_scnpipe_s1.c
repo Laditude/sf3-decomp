@@ -5523,18 +5523,19 @@ LIB(X1JOUSAI, 0x060600C8) void s1_jousai_060600C8(int *param_1,int param_2)
       *(gh_undefined2 *)(*param_1 + iVar6 * 4 + 2) = 0;
     }
     if (param_1 == (int *)((u32)((u32)&s1s_jousai_06061824))) {
+      /* its +0x14 a pointer, read by longs (mov.l @(20,r9)): the draft read a byte (9 Nov 2026, a fixer) */
       iVar6 = 0;
       if (0 < iVar5 * iVar7) {
         do {
           iVar1 = iVar6 * 4;
-          *(gh_word *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s1s_jousai_06061824 + 0x14)))) = 0xff;
-          *(gh_word *)((*(volatile u8 *)((u32)((u32)&s1s_jousai_06061824 + 0x14))) + iVar1 + 2) = 0x200;
+          *(gh_word *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s1s_jousai_06061824 + 0x14)))) = 0xff;
+          *(gh_word *)((*(volatile u32 *)((u32)((u32)&s1s_jousai_06061824 + 0x14))) + iVar1 + 2) = 0x200;
           if (iVar6 < iVar5) {
-            *(gh_word *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s1s_jousai_06061824 + 0x14)))) = 0xfa;
-            *(gh_undefined2 *)((*(volatile u8 *)((u32)((u32)&s1s_jousai_06061824 + 0x14))) + iVar1 + 2) = 0x10;
+            *(gh_word *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s1s_jousai_06061824 + 0x14)))) = 0xfa;
+            *(gh_undefined2 *)((*(volatile u32 *)((u32)((u32)&s1s_jousai_06061824 + 0x14))) + iVar1 + 2) = 0x10;
           }
           if (iVar5 * (iVar7 + -1) < iVar6) {
-            *(gh_word *)(iVar1 + (*(volatile u8 *)((u32)((u32)&s1s_jousai_06061824 + 0x14)))) = 200;
+            *(gh_word *)(iVar1 + (*(volatile u32 *)((u32)((u32)&s1s_jousai_06061824 + 0x14)))) = 200;
           }
           iVar6 = iVar6 + 1;
         } while (iVar6 < iVar5 * iVar7);
@@ -10406,7 +10407,6 @@ LIB(X1DREAM, 0x0605F868) gh_undefined4 s1_dream_0605F868(void)
       *p = 0x25fe0040;
     }
     i++;
-    asm volatile("" : "+r"(i));
   } while (i < 4);
   return 0x56;
 }
@@ -10608,6 +10608,281 @@ LIB(X1BTL133, 0x0605E2EC) gh_undefined4 s1_btl133_0605E2EC(gh_undefined4 param_1
   x012_e19(0x3c,0x80);
   x002_cutscene_end();
   return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: X1BALCHR ---- */
+extern gh_undefined4 s1_balchr_0605E818(int param_1);
+/* X1BALCHR 0x0605E818: LIB, 2 files */
+LIBSYM(X1BALCHR, 0x0605E310) extern u8 s1s_balchr_0605E310[];
+LIBSYM(X1BALCHR, 0x0605E3E8) extern u8 s1s_balchr_0605E3E8[];
+LIBSYM(X1BALCHR, 0x06060668) extern u8 s1s_balchr_06060668[];
+LIBSYM(X1BALCHR, 0x06060F88) extern u8 s1s_balchr_06060F88[];
+LIB(X1BALCHR, 0x0605E818) gh_undefined4 s1_balchr_0605E818(int param_1)
+{
+  /* funcdiff: --stub 0028C00C=0,0028C048=0,0028C018=-1,0028C024=0,060368A8=0,060369D4=0,06036914=0 --nargs 0028C00C=1,0028C048=2,0028C018=3,0028C024=1,060368A8=4,060369D4=0,06036914=2 */  /* X024 church menu is not loaded in the test state; answers -1 (cancel) */
+  u32 pipe_frame[35];   /* the stack locals at Ghidra's offsets */
+  gh_ushort uVar1;
+  short sVar2;
+  gh_bool bVar3;
+  int iVar4;
+  int iVar5;
+  int iVar6;
+  gh_ushort *puVar7;
+  short *psVar8;
+  gh_uint a0;
+  int iVar9;
+  gh_uint a1;
+  gh_undefined4 uVar10;
+  
+  psVar8 = ((short *)((u8 *)pipe_frame + 0x0));
+  bVar3 = 0;
+  iVar4 = x002_flag_test(0x22e);
+  x002_flag_set(0x22e);
+  (*(gh_code *)0x28c00c)(1);
+  (*(gh_code *)0x28c048)(0x98f,0x98f);
+  iVar5 = (*(gh_code *)0x2431270)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar9 = 0;
+  if (0 < iVar5) {
+    do {
+      iVar6 = x002_get_unit_record((int)*psVar8);
+      iVar9 = iVar9 + 1;
+      if (*(short *)(iVar6 + 0x36) == 0) {
+        bVar3 = 1;
+        break;
+      }
+      psVar8 = psVar8 + 1;
+    } while (iVar9 < iVar5);
+  }
+  ((s32 (*)())((u32)&s1s_balchr_0605E3E8))(1);
+  iVar5 = 0;
+  do {
+    iVar9 = x002_get_unit_record(param_1);
+    a1 = (gh_uint)*(short *)(iVar9 + iVar5 * 2 + 0x2c);
+    a0 = a1 & 0xff;
+    puVar7 = (gh_ushort *)x002_item_data((u8)(a0));
+    uVar1 = *puVar7;
+    iVar9 = x002_item_data((u8)(a0));
+    if ((*(gh_byte *)(iVar9 + 3) & 1) != 0) {
+      iVar9 = x002_give_item(param_1,a1);
+      if (iVar9 == -1) {
+        if (!bVar3) {
+          iVar9 = x002_get_unit_record(param_1);
+          *(gh_undefined2 *)(iVar9 + iVar5 * 2 + 0x2c) = 0;
+          x002_depot_add(a1);
+          break;
+        }
+        x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_balchr_06060F88))) + 4,(int)(*(volatile s16 *)((u32)((u32)&s1s_balchr_06060668))),0x14,0x81);
+        x003_msg_arg_set((u8)(a0),2);
+        x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_balchr_06060F88))) + 5,(int)(*(volatile s16 *)((u32)((u32)&s1s_balchr_06060668))),0x14,0x81);
+        while( 1 ) {
+          iVar9 = (*(gh_code *)0x28c018)(1,(u8)(*(gh_undefined1 *)((*(volatile u32 *)0x0602A054) + 0x100)),a1 & 0xff);
+          x003_windows_close_all();
+          if (iVar9 == -1) {
+            (*(gh_code *)0x28c024)(1);
+            x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_balchr_06060F88))) + 6,(int)(*(volatile s16 *)((u32)((u32)&s1s_balchr_06060668))),0x14,0x81);
+            x003_windows_close_all();
+            uVar10 = 0xffffffff;
+            goto LAB_0605ea72;
+          }
+          sVar2 = ((short *)((u8 *)pipe_frame + 0x0))[iVar9];
+          iVar9 = x002_get_unit_record((int)sVar2);
+          if (*(short *)(iVar9 + 0x36) == 0) break;
+          (*(gh_code *)0x2718098)();
+          s1st_sound_cmd(0x202);
+        }
+        (*(gh_code *)0x28c024)(1);
+        x002_give_item((int)sVar2,a1);
+      }
+      iVar9 = x002_get_unit_record(param_1);
+      *(gh_undefined2 *)(iVar5 * 2 + iVar9 + 0x2c) = 0;
+      ((s32 (*)())((u32)&s1s_balchr_0605E310))(-(gh_uint)(uVar1 >> 2));
+    }
+    iVar5 = iVar5 + 1;
+  } while (iVar5 < 2);
+  iVar5 = x002_get_unit_record(param_1);
+  *(gh_undefined1 *)(iVar5 + 0xa6) = 0;
+  x002_unit_recalc(param_1);
+  uVar10 = 0;
+  s1st_sound_cmd(0x101);
+  ((s32 (*)())(&s1_balchr_0605E33C))(0xf0,0x98);
+  x003_msg_arg_set(param_1,1);
+  s1st_jingle_wait();
+  x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_balchr_06060F88))) + 3,0x5a,0x14,0x81);
+LAB_0605ea72:
+  if (iVar4 == 0) {
+    x002_flag_clear(0x22e);
+  }
+  return uVar10;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: X1BAKA ---- */
+extern gh_undefined4 s1_baka_0605EE78(int param_1);
+/* X1BAKA 0x0605EE78: LIB, 3 files */
+LIBSYM(X1BAKA, 0x0605E970) extern u8 s1s_baka_0605E970[];
+LIBSYM(X1BAKA, 0x0605EA48) extern u8 s1s_baka_0605EA48[];
+LIBSYM(X1BAKA, 0x06061618) extern u8 s1s_baka_06061618[];
+LIBSYM(X1BAKA, 0x06061F04) extern u8 s1s_baka_06061F04[];
+LIB(X1BAKA, 0x0605EE78) gh_undefined4 s1_baka_0605EE78(int param_1)
+{
+  /* funcdiff: --stub 0028C00C=0,0028C048=0,0028C018=-1,0028C024=0,060368A8=0,060369D4=0,06036914=0 --nargs 0028C00C=1,0028C048=2,0028C018=3,0028C024=1,060368A8=4,060369D4=0,06036914=2 */  /* X024 church menu is not loaded in the test state; answers -1 (cancel) */
+  u32 pipe_frame[35];   /* the stack locals at Ghidra's offsets */
+  gh_ushort uVar1;
+  short sVar2;
+  gh_bool bVar3;
+  int iVar4;
+  int iVar5;
+  int iVar6;
+  gh_ushort *puVar7;
+  short *psVar8;
+  gh_uint a0;
+  int iVar9;
+  gh_uint a1;
+  gh_undefined4 uVar10;
+  
+  psVar8 = ((short *)((u8 *)pipe_frame + 0x0));
+  bVar3 = 0;
+  iVar4 = x002_flag_test(0x22e);
+  x002_flag_set(0x22e);
+  (*(gh_code *)0x28c00c)(1);
+  (*(gh_code *)0x28c048)(0x990,0x990);
+  iVar5 = (*(gh_code *)0x2431270)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar9 = 0;
+  if (0 < iVar5) {
+    do {
+      iVar6 = x002_get_unit_record((int)*psVar8);
+      iVar9 = iVar9 + 1;
+      if (*(short *)(iVar6 + 0x36) == 0) {
+        bVar3 = 1;
+        break;
+      }
+      psVar8 = psVar8 + 1;
+    } while (iVar9 < iVar5);
+  }
+  ((s32 (*)())((u32)&s1s_baka_0605EA48))(1);
+  iVar5 = 0;
+  do {
+    iVar9 = x002_get_unit_record(param_1);
+    a1 = (gh_uint)*(short *)(iVar9 + iVar5 * 2 + 0x2c);
+    a0 = a1 & 0xff;
+    puVar7 = (gh_ushort *)x002_item_data((u8)(a0));
+    uVar1 = *puVar7;
+    iVar9 = x002_item_data((u8)(a0));
+    if ((*(gh_byte *)(iVar9 + 3) & 1) != 0) {
+      iVar9 = x002_give_item(param_1,a1);
+      if (iVar9 == -1) {
+        if (!bVar3) {
+          iVar9 = x002_get_unit_record(param_1);
+          *(gh_undefined2 *)(iVar9 + iVar5 * 2 + 0x2c) = 0;
+          x002_depot_add(a1);
+          break;
+        }
+        x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_baka_06061F04))) + 4,(int)(*(volatile s16 *)((u32)((u32)&s1s_baka_06061618))),0x14,0x81);
+        x003_msg_arg_set((u8)(a0),2);
+        x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_baka_06061F04))) + 5,(int)(*(volatile s16 *)((u32)((u32)&s1s_baka_06061618))),0x14,0x81);
+        while( 1 ) {
+          iVar9 = (*(gh_code *)0x28c018)(1,(u8)(*(gh_undefined1 *)((*(volatile u32 *)0x0602A054) + 0x100)),a1 & 0xff);
+          x003_windows_close_all();
+          if (iVar9 == -1) {
+            (*(gh_code *)0x28c024)(1);
+            x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_baka_06061F04))) + 6,(int)(*(volatile s16 *)((u32)((u32)&s1s_baka_06061618))),0x14,0x81);
+            x003_windows_close_all();
+            uVar10 = 0xffffffff;
+            goto LAB_0605f0d2;
+          }
+          sVar2 = ((short *)((u8 *)pipe_frame + 0x0))[iVar9];
+          iVar9 = x002_get_unit_record((int)sVar2);
+          if (*(short *)(iVar9 + 0x36) == 0) break;
+          (*(gh_code *)0x2718098)();
+          s1st_sound_cmd(0x202);
+        }
+        (*(gh_code *)0x28c024)(1);
+        x002_give_item((int)sVar2,a1);
+      }
+      iVar9 = x002_get_unit_record(param_1);
+      *(gh_undefined2 *)(iVar5 * 2 + iVar9 + 0x2c) = 0;
+      ((s32 (*)())((u32)&s1s_baka_0605E970))(-(gh_uint)(uVar1 >> 2));
+    }
+    iVar5 = iVar5 + 1;
+  } while (iVar5 < 2);
+  iVar5 = x002_get_unit_record(param_1);
+  *(gh_undefined1 *)(iVar5 + 0xa6) = 0;
+  x002_unit_recalc(param_1);
+  uVar10 = 0;
+  s1st_sound_cmd(0x101);
+  ((s32 (*)())(&s1_baka_0605E99C))(0xf0,0x98);
+  x003_msg_arg_set(param_1,1);
+  s1st_jingle_wait();
+  x003_msg_window((*(volatile u32 *)((u32)((u32)&s1s_baka_06061F04))) + 3,0x5a,0x14,0x81);
+LAB_0605f0d2:
+  if (iVar4 == 0) {
+    x002_flag_clear(0x22e);
+  }
+  return uVar10;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1SAMPLE ---- */
+extern void s1_sample_06060184(int param_1,int param_2);
+/* X1SAMPLE 0x06060184: LIB, 2 files */
+LIBSYM(X1SAMPLE, 0x06060078) extern u8 s1s_sample_06060078[];
+LIBSYM(X1SAMPLE, 0x06060140) extern u8 s1s_sample_06060140[];
+LIBSYM(X1SAMPLE, 0x06060168) extern u8 s1s_sample_06060168[];
+LIBSYM(X1SAMPLE, 0x06062E70) extern u8 s1s_sample_06062E70[];
+LIB(X1SAMPLE, 0x06060184) void s1_sample_06060184(int param_1,int param_2)
+{
+  /* funcdiff: --stub 060111C0=0,06014090=0,06070000=0,060700E4=0 --nargs 060111C0=1,06014090=0,06070000=1,060700E4=2 --per-frame 060214AC=0000/0000/0001 --steps 2000000 */  /* the sample screen waits for a pad press and shows for up to 1800 frames; with the frame and fade waits and the speech calls answered and the pad register fed a release then a press, the grid runs to the return instead of stopping both versions at different places; the calls' arguments are compared */
+  int a0;
+  int iVar1;
+  
+  a0 = s1st_vdp1_slot_find_free();
+  iVar1 = s1st_vdp1_slot_alloc(a0,0x120,0x60,1,0,0x40);
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  if (param_1 < 0) {
+    param_1 = 0;
+  }
+  if (3 < param_1) {
+    param_1 = 3;
+  }
+  if (iVar1 == 0) {
+    s1st_debug_print(((u32)((u32)&s1s_sample_06060168)),10,0xb);
+  }
+  else {
+    (*(gh_code *)0x2431268)(0x13e,iVar1,param_1 * 0x18800, 0x18800);
+  }
+  s1st_fade_wait();
+  ((s32 (*)())((u32)&s1s_sample_06060078))(((u32)((u32)&s1s_sample_06062E70)),0,0,0xe0,0xe0,iVar1,0);
+  s1st_task_add(((u32)((u32)&s1s_sample_06060140)),0x100);
+  x002_flag_set(0x113);
+  x002_flag_set(0x10f);
+  s1st_wait_frames(1);
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  if (param_2 != -1) {
+    while ((*(volatile u16 *)0x060214AC) != 0) {
+      s1st_wait_frames(1);
+    }
+    (*(volatile u16 *)0x060214AC) = 0;
+    while ((*(volatile u16 *)0x060214AC) == 0) {
+      s1st_wait_frames(1);
+    }
+    (*(volatile u32 *)0x06023B04) = param_2;
+    x022_say(-1,0x80);
+    x022_wait(10);
+  }
+  iVar1 = 0;
+  do {
+    if ((*(volatile u16 *)0x060214AC) != 0) break;
+    s1st_wait_frames(1);
+    iVar1 = iVar1 + 1;
+  } while (iVar1 < 0x708);
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  s1st_task_remove(((u32)((u32)&s1s_sample_06060140)));
+  ((s32 (*)())0x060139F8)(a0);
+  x002_flag_clear(0x113);
+  x002_flag_clear(0x10f);
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  return;
 }
 
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */

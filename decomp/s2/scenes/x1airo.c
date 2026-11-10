@@ -856,3 +856,20 @@ ORIG(0x06060DF8) void f_06060DF8(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_cos ((s32 (*)())0x060057E0)
+void f_0605F65C(int param_1);
+
+ORIG(0x0605F65C) void f_0605F65C(int param_1)
+{
+  int iVar1;
+
+  /* cos(angle) / 720 (multiply-high then the >> 9 helper, plus 1 for a negative cosine) added to the halfword at +6, plus 0x16C */
+  param_1 += 6;
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x0606333C));
+  *(s16 *)param_1 = *(s16 *)param_1 + 0x16C + iVar1 / 720;
+  (*(volatile s16 *)0x0606333C) = (*(volatile s16 *)0x0606333C) + 0x80;
+  return;
+}
+

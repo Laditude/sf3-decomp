@@ -652,7 +652,6 @@ ORIG(0x0605E55C) undefined4 f_0605E55C(void)
   dword dVar2;
   s32 (*ft)() = x002_flag_test;
 
-  asm volatile("" : "+r"(ft));
   dVar2 = 0xa87;
   iVar1 = ft(0x210);
   if ((iVar1 != 0) || (iVar1 = ft(0x2d1), iVar1 != 0)) {
@@ -662,7 +661,6 @@ ORIG(0x0605E55C) undefined4 f_0605E55C(void)
   (*(volatile u32 *)0x06023B04) = dVar2;
   x012_e19(0x3c,0x80);
   x002_cutscene_end();
-  asm volatile("" : : "r"(ft));   /* ft stays in a saved register: the original's frame */
   return 0;
 }
 

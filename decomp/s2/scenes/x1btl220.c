@@ -456,7 +456,6 @@ void f_0605EF54(int param_1);
 ORIG(0x0605E3A0) undefined4 f_0605E3A0(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
 {
   u32 v = 0x9cc;
-  asm volatile("" : "+r"(v));
   x002_cutscene_begin();
   (*(volatile u32 *)0x06023B04) = v;
   x012_e19(0x3c,0x80);

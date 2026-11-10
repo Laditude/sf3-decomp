@@ -802,20 +802,10 @@ ORIG(0x0605F5D8) void f_0605F5D8(void)
   cVar6 = '\0';
   do {
     iVar1 = s1st_rand16();
-    {
-      register s32 r4 __asm__("r4");
-      r4 = (iVar1 < 0) ? iVar1 + 0xff : iVar1;
-      __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
-      iVar2 = iVar1 + r4 * -0x100;
-    }
+    iVar2 = iVar1 + (iVar1 / 0x100) * -0x100;
     uVar3 = s1st_rand16();
     iVar1 = s1st_rand16();
-    {
-      register s32 r4 __asm__("r4");
-      r4 = (iVar1 < 0) ? iVar1 + 0xff : iVar1;
-      __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
-      iVar5 = iVar1 + r4 * -0x100;
-    }
+    iVar5 = iVar1 + (iVar1 / 0x100) * -0x100;
     iVar1 = x005_obj_create(0x1192,(iVar5 + 0x130) * 0x10000,
                             (uVar3 + ((int)uVar3 / 0xc0 + ((int)uVar3 >> 0x1f) +
                                      (uint)((uVar3 & 0x80000000) != 0)) * -0xc0 + -0x60) * 0x10000,

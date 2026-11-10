@@ -331,3 +331,42 @@ ORIG(0x0605E854) void f_0605E854(char param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_sqrtfx ((s32 (*)())0x0600A6E4)
+void f_0605E06C(void);
+
+ORIG(0x0605E06C) void f_0605E06C(void)
+{
+  word wVar1;
+  int iVar2;
+  int iVar3;
+  int a0;
+  
+  iVar2 = x022_actor_get(0x4c);
+  iVar3 = x022_actor_get(0x14);
+  a0 = (*(int *)(iVar2 + 0xc) - *(int *)(iVar3 + 0xc)) >> 8;
+  iVar2 = x022_actor_get(0x4c);
+  iVar3 = x022_actor_get(0x14);
+  iVar3 = (*(int *)(iVar2 + 0x14) - *(int *)(iVar3 + 0x14)) >> 8;
+  iVar2 = s1st_slMulFX(a0,a0);
+  iVar3 = s1st_slMulFX(iVar3,iVar3);
+  iVar2 = s1st_sqrtfx(iVar2 + iVar3);
+  if (iVar2 << 8 < (int)0x780000) {
+    if ((*(volatile s8 *)0x0606100C) != '\0') {
+      return;
+    }
+    wVar1 = 0x27c;
+    (*(volatile s8 *)0x0606100C) = '\x01';
+  }
+  else {
+    if ((*(volatile s8 *)0x0606100C) != '\x01') {
+      return;
+    }
+    (*(volatile s8 *)0x0606100C) = '\0';
+    wVar1 = 0xfb;
+  }
+  s1st_sound_cmd((int)(short)wVar1);
+  return;
+}
+

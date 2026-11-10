@@ -122,13 +122,11 @@ ORIG(0x0605E5E8) undefined4 f_0605E5E8(void)
 {
   u16 v;
   int iVar1;
-  int off = 0x99;
   
   v = (u16)f_0605F988();
   if (v != 0) {
     iVar1 = x002_get_unit_record(0x80);
-    asm volatile("" : "+r"(off));
-    ((u8 *)iVar1)[off] = 0;
+    ((u8 *)iVar1)[0x99] = 0;
   }
   return 0;
 }

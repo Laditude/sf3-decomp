@@ -2294,12 +2294,6 @@ ORIG(0x06060F04) void f_06060F04(undefined4 param_1,int param_2,int param_3,int 
   return;
 }
 
-static inline __attribute__((always_inline)) s32 f_sar8(s32 n)
-{
-    register s32 r4 __asm__("r4") = n;
-    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
-    return r4;
-}
 ORIG(0x060615EC) void f_060615EC(void)
 {
   u32 pipe_frame[9];   /* the stack locals at Ghidra's offsets */
@@ -2384,32 +2378,16 @@ ORIG(0x060615EC) void f_060615EC(void)
     iVar4 = s1st_rand16();
     iVar5 = s1st_rand16();
     iVar4 = iVar4 >> 4;
-    iVar6 = iVar4;
-    if (iVar4 < 0) {
-      iVar6 = iVar4 + 0xff;
-    }
-    iVar6 = f_sar8(iVar6);
+    iVar6 = iVar4 / 256;
     iVar3 = iVar5 >> 4;
-    iVar5 = iVar3;
-    if (iVar3 < 0) {
-      iVar5 = iVar3 + 0xff;
-    }
-    iVar5 = f_sar8(iVar5);
+    iVar5 = iVar3 / 256;
     uVar7 = (iVar4 - (iVar6 << 8)) + (iVar3 - (iVar5 << 8));
     iVar4 = s1st_rand16();
     iVar5 = s1st_rand16();
     iVar4 = iVar4 >> 4;
-    iVar6 = iVar4;
-    if (iVar4 < 0) {
-      iVar6 = iVar4 + 0xff;
-    }
-    iVar6 = f_sar8(iVar6);
+    iVar6 = iVar4 / 256;
     iVar3 = iVar5 >> 4;
-    iVar5 = iVar3;
-    if (iVar3 < 0) {
-      iVar5 = iVar3 + 0xff;
-    }
-    iVar5 = f_sar8(iVar5);
+    iVar5 = iVar3 / 256;
     uVar8 = (iVar4 - (iVar6 << 8)) + (iVar3 - (iVar5 << 8));
     f_06062F2C((int)*psVar9,(0x80 - ((int)(uVar8 + ((uVar8 & 0x80000000) != 0)) >> 1)) * 0x10000,
                (0x80 - ((int)(uVar7 + ((uVar7 & 0x80000000) != 0)) >> 1)) * 0x10000);
@@ -2488,7 +2466,6 @@ ORIG(0x06063284) int f_06063284(int param_1)
     do {
       *pwVar3 = 0x4210;
       iVar4 = iVar4 + 1;
-      asm volatile("" : "+r"(iVar4));
       pwVar3 = pwVar3 + 1;
     } while (iVar4 < iVar8 << 2);
   }
@@ -2505,7 +2482,6 @@ ORIG(0x06063284) int f_06063284(int param_1)
     puVar7 = (volatile ushort *)(*(int *)(param_1 + 0x10) + 4);
     do {
       iVar5 = iVar5 + 1;
-      asm volatile("" : "+r"(iVar5), "+r"(psVar6), "+r"(puVar7));
       *puVar7 = *puVar7 | 4;
       *psVar6 = uVar10 + (iVar5 - 1);
       psVar6 = psVar6 + 6;
@@ -2526,7 +2502,6 @@ ORIG(0x06063334) void f_06063334(int param_1,undefined2 *param_2,undefined2 para
     do {
       *param_2 = param_3;
       iVar1 = iVar1 + 1;
-      asm volatile("" : "+r"(iVar1));
       param_2 = param_2 + 1;
     } while (iVar1 < iVar2);
   }

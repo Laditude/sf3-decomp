@@ -483,3 +483,104 @@ ORIG(0x0605EB20) void f_0605EB20(void)
   }
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EDF4(void);
+
+ORIG(0x0605EDF4) void f_0605EDF4(void)
+{
+  u32 pipe_frame[18];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  int iVar2;
+  char *pcVar3;
+  short sVar4;
+  dword a0;
+  int *piVar5;
+  ushort *puVar6;
+  int *piVar7;
+  short *psVar8;
+  
+  if ((*(*(u8 *volatile *)0x060634C8) & 2) == 0) {
+    f_0605F32C();
+  }
+  (*(int *)((u8 *)pipe_frame + 0x20)) = *(short *)((*(u8 *volatile *)0x060634C8) + 0x10) * 0x20000;
+  iVar1 = s1st_slAtan((*(volatile u32 *)0x06023AE8) - (*(volatile u32 *)0x06023AD8),(*(volatile u32 *)0x06023AE0) - (*(volatile u32 *)0x06023AD0));
+  (*(int *)((u8 *)pipe_frame + 0x1C)) = (int)(short)iVar1;
+  iVar1 = 0;
+  pcVar3 = ((char *)((u8 *)pipe_frame + 0x14));
+  sVar4 = 0;
+  do {
+    *pcVar3 = (ushort)((sVar4 - (short)(*(int *)((u8 *)pipe_frame + 0x1C))) + 0x4cccU) < 0x9999;
+    sVar4 = sVar4 + 0x2000;
+    iVar1 = iVar1 + 1;
+    pcVar3 = pcVar3 + 1;
+  } while (iVar1 < 8);
+  s1st_15620();
+  s1st_09ADC((int)*(short *)((*(u8 *volatile *)0x060634C8) + 0x30));
+  piVar5 = (*(volatile u32 *)0x060634C4);
+  if ((*(volatile u32 *)0x060634C4) < 0x6000000) {
+    piVar5 = (int *)((uint)(*(volatile u32 *)0x060634C4) | 0x20000000);
+  }
+  (*(int *)((u8 *)pipe_frame + 0x24)) = (*(volatile u16 *)0x06063720) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x28)) = (*(volatile u16 *)0x06063764) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x2C)) = (*(volatile u16 *)0x06063728) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x30)) = (*(volatile u16 *)0x0606372A) * -0x10000;
+  iVar1 = (int)(*(volatile u16 *)0x060634C0);
+  if (iVar1 != 0) {
+    (*(short * *)((u8 *)pipe_frame + 0x34)) = &(*(short *)((u8 *)pipe_frame + 0xE));
+    puVar6 = (ushort *)((int)piVar5 + 0x3a);
+    (*(undefined2 * *)((u8 *)pipe_frame + 0x38)) = (undefined2 *)((int)piVar5 + 0x2a);
+    (*(int * *)((u8 *)pipe_frame + 0x3C)) = piVar5 + 10;
+    (*(undefined2 * *)((u8 *)pipe_frame + 0x40)) = (undefined2 *)((int)piVar5 + 0x26);
+    psVar8 = (short *)((int)piVar5 + 0x22);
+    piVar7 = piVar5 + 9;
+    (*(int * *)((u8 *)pipe_frame + 0x44)) = piVar5 + 8;
+    do {
+      (*(int *)((u8 *)pipe_frame + 0x0)) = (int)*(short *)(*(int * *)((u8 *)pipe_frame + 0x44)) << 0x10;
+      (*(int *)((u8 *)pipe_frame + 0x4)) = (int)*psVar8 << 0x10;
+      (*(int *)((u8 *)pipe_frame + 0x8)) = (int)*(short *)piVar7 << 0x10;
+      if ((0 < *piVar5) &&
+         (((*(volatile u8 *)0x06063768) != '\x01' ||
+          (((((*(int *)((u8 *)pipe_frame + 0x0)) <= (*(int *)((u8 *)pipe_frame + 0x24)) && ((*(int *)((u8 *)pipe_frame + 0x8)) <= (*(int *)((u8 *)pipe_frame + 0x28)))) && ((*(int *)((u8 *)pipe_frame + 0x2C)) <= (*(int *)((u8 *)pipe_frame + 0x0)))) &&
+           ((*(int *)((u8 *)pipe_frame + 0x30)) <= (*(int *)((u8 *)pipe_frame + 0x8)))))))) {
+        (*(undefined2 *)((u8 *)pipe_frame + 0xC)) = *(*(undefined2 * *)((u8 *)pipe_frame + 0x40));
+        *(*(short * *)((u8 *)pipe_frame + 0x34)) = *(short *)(*(int * *)((u8 *)pipe_frame + 0x3C));
+        (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = *(*(undefined2 * *)((u8 *)pipe_frame + 0x38));
+        if ((*(volatile u16 *)0x06063710) * -0x10000 < (*(int *)((u8 *)pipe_frame + 0x0))) {
+          a0 = 0x60636a0;
+        }
+        else {
+          a0 = 0x60636e0;
+        }
+        s1st_CC60(a0);
+        s1st_09ADC((int)*(short *)((*(u8 *volatile *)0x060634C8) + 0x30));
+        iVar2 = s1st_C91C((int)&(*(int *)((u8 *)pipe_frame + 0x0)),(*(int *)((u8 *)pipe_frame + 0x20)));
+        if (-1 < iVar2) {
+          if ((*puVar6 & 8) != 0) {
+            *(*(short * *)((u8 *)pipe_frame + 0x34)) = *(*(short * *)((u8 *)pipe_frame + 0x34)) + (short)(*(int *)((u8 *)pipe_frame + 0x1C));
+          }
+          f_0605ED8C(&(*(int *)((u8 *)pipe_frame + 0x0)),piVar5 + 0xb,&(*(undefined2 *)((u8 *)pipe_frame + 0xC)));
+          iVar2 = iVar2 >> 23;
+          if (7 < iVar2) {
+            iVar2 = 7;
+          }
+          if ((((int)(short)*puVar6 & 0x10U) == 0) || (((char *)((u8 *)pipe_frame + 0x14))[(int)(short)*puVar6 & 7] != '\0')) {
+            s1st_slPutPolygon(piVar5[iVar2]);
+          }
+        }
+      }
+      iVar1 = iVar1 + -1;
+      puVar6 = puVar6 + 0x1e;
+      psVar8 = psVar8 + 0x1e;
+      piVar7 = piVar7 + 0xf;
+      (*(undefined2 * *)((u8 *)pipe_frame + 0x38)) = (*(undefined2 * *)((u8 *)pipe_frame + 0x38)) + 0x1e;
+      (*(int * *)((u8 *)pipe_frame + 0x3C)) = (*(int * *)((u8 *)pipe_frame + 0x3C)) + 0xf;
+      piVar5 = piVar5 + 0xf;
+      (*(undefined2 * *)((u8 *)pipe_frame + 0x40)) = (*(undefined2 * *)((u8 *)pipe_frame + 0x40)) + 0x1e;
+      (*(int * *)((u8 *)pipe_frame + 0x44)) = (*(int * *)((u8 *)pipe_frame + 0x44)) + 0xf;
+    } while (iVar1 != 0);
+  }
+  s1st_15650();
+  return;
+}
+

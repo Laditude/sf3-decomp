@@ -335,7 +335,6 @@ ORIG(0x0605E774) undefined4 f_0605E774(undefined4 param_1,undefined4 param_2,int
 {
   int iVar1;
   u32 v = 0x9ac;
-  asm volatile("" : "+r"(v));
 
   x002_cutscene_begin();
   iVar1 = x002_flag_test(0x489);
@@ -918,5 +917,231 @@ ORIG(0x0605FF28) void f_0605FF28(void)
     iVar2 = iVar2 + 1;
   } while (iVar2 < 100);
   return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_06060F30 ((s32 (*)())0x06060F30)
+#define f_06060FA8 ((s32 (*)())0x06060FA8)
+#define f_0606205C ((s32 (*)())0x0606205C)
+bool f_0605E8F8(int param_1);
+void f_0605F79C(void);
+
+ORIG(0x0605E8F8) bool f_0605E8F8(int param_1)
+{
+  /* funcdiff: --stub 0605F79C=0 --nargs 0605F79C=0 */  /* the cutscene it starts is a 300-call sequence tested on its own: stubbed here, so only the call and the return value are compared */
+  bool bVar1;
+  
+  bVar1 = param_1 - 1U < 2;
+  if (bVar1) {
+    ((s32 (*)())f_0605F79C)();
+  }
+  return bVar1;
+}
+
+ORIG(0x0605F79C) void f_0605F79C(void)
+{
+  /* funcdiff: --stub 06070000=0,0607006C=0,06070150=0x060E0000,060701A4=0,06070294=0x060E0000,06070264=0,06070288=0,06070168=0,06070180=0,06070210=0,060702A0=0,060702AC=0,060701E0=0,060701B0=0,060701EC=0,0607036C=0,0607021C=0,06070354=0,0607027C=0,06070480=0,0605FDE8=0,0605F6CC=0,0605FF28=0 --nargs 06070000=1,0607006C=1,06070150=1,060701A4=3,06070294=0,06070264=2,06070288=0,06070168=2,06070180=1,06070210=2,060702A0=4,060702AC=0,060701E0=2,060701B0=2,060701EC=1,0607036C=1,0607021C=1,06070354=3,0607027C=4,06070480=1,0605F6CC=0,0605FF28=0 */  /* cutscene engine calls (the exports after the cutscene begin) stubbed, actor_get and camera_obj answer a scratch address; the children are tested on their own */
+  /* the call target is loaded fresh at each call (the original keeps few pointers in registers: frame 72) */
+#define FARCALL(a) ((s32 (*)())(a))
+  u32 pipe_frame[18];
+  int iVar2;
+  int a0;
+  int i;
+  int t;
+
+  f_0606205C(&pipe_frame[0], 0x605f754, 0xe);
+  iVar2 = x002_flag_test(0x489);
+  a0 = 0x81;
+  if (iVar2 == 1) {
+    a0 = 0xa0;
+  }
+  x002_cutscene_begin();
+  x012_battle_tables_mask(&pipe_frame[0]);
+  t = x012_unit_path_to(0x3d);
+  *(byte *)(t + 0x62) = *(byte *)(t + 0x62) | 2;
+  t = x012_unit_path_to(0x3d);
+  *(byte *)(t + 0x5c) = *(byte *)(t + 0x5c) | 0x40;
+  t = x012_unit_path_to(a0);
+  *(undefined1 *)(t + 0x5c) = 0;
+  x012_ai_strategy_item(a0,0x2d00000,0x5500000);
+  t = x012_unit_path_to(a0);
+  *(dword *)(t + 0x10) = 0x400000;
+  if (a0 == 0xa0) {
+    s1st_sound_cmd(0x226);
+  }
+  else {
+    s1st_sound_cmd(0x224);
+  }
+  x012_cost_fill(0x40);
+  s1st_sound_cmd(6);
+  FARCALL(0x06070354)(0x30, 0x20, 0xc);
+  s1st_sound_cmd(0x21f);
+  x005_camera_shake(0x20000,8);
+  x012_cost_fill(0x10);
+  x005_camera_shake(0x30000,8);
+  x012_cost_fill(0x10);
+  t = x012_occ_build();
+  *(undefined1 *)(t + 0x5d) = 0;
+  x012_ai_follow_order(0x40000,0x10000);
+  t = (*(volatile u32 *)0x0603CA80);
+  *(undefined4 *)(t + 0x10) = 0x20;
+  *(dword *)(t + 4) = 0xfe800000;
+  FARCALL(0x0607027C)(0x2d00000,0x400000,0x5500000,1);
+  *(word *)((*(volatile u32 *)0x0603CA80) + 2) = 0x2aaa;
+  x012_occ_clear();
+  x012_cost_fill(0x18);
+  x012_path_dirs(0x3d,0x60620f4);
+  x012_ai_return_home(0x3d);
+  FARCALL(0x0607027C)(0x2d00000,0xffa00000,0x5500000,1);
+  x012_unit_slot_param(a0, 0x0);
+  t = x012_unit_path_to(a0);
+  *(undefined1 *)(t + 0x5c) = 1;
+  s1st_sound_cmd(0x241);
+  x012_path_dirs(a0,0x60622c0);
+  x012_cost_fill(0x20);
+  x012_path_dirs(0x3d,0x6062164);
+  x012_ai_return_home(a0);
+  x012_occ_clear();
+  FARCALL(0x0607027C)(0x2900000,0xff800000,0x5d00000,1);
+  x012_occ_get(0x100000,0x420000, 0x40, 0x0);
+  x012_path_dirs(0x3d,0x60621e8);
+  x005_camera_shake(0x20000,8);
+  s1st_sound_cmd(0x220);
+  x012_cost_fill(0x10);
+  FARCALL(0x06070354)(0, 0x0, 0x0);
+  x005_camera_shake(0x10000,8);
+  x012_cost_fill(0x10);
+  x005_camera_shake(0,8);
+  x012_cost_fill(0x10);
+  x012_path_dirs(0x3d,0x6062198);
+  s1st_task_add(0x605f62c,0x100);
+  x012_occ_clear();
+  x012_unit_is_boss();
+  if (a0 == 0xa0) {
+    s1st_sound_cmd(0x226);
+  }
+  else {
+    s1st_sound_cmd(0x224);
+  }
+  x012_unit_has_held_triggers(a0, 0x2);
+  x012_ai_return_home(a0);
+  x012_cost_fill(0x18);
+  x012_occ_clear();
+  x012_unit_is_boss();
+  if (a0 == 0xa0) {
+    x012_occ_get(0,0xff940000, 0x70, 0);
+    x012_cost_fill(8);
+    x012_path_dirs(a0,0x606232c);
+    x012_cost_fill(0x18);
+    s1st_sound_cmd(0x26b);
+    x012_e36(0x3d,1);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x606235c);
+    x012_cost_fill(0x18);
+    s1st_sound_cmd(0x26b);
+    x012_e36(0x3d,1);
+    x012_ai_return_home(a0);
+    i = 0;
+    x012_unit_is_boss();
+    x012_occ_get(0x60000,0, 0x20, 0x0);
+    *(dword *)((*(volatile u32 *)0x0603CA80) + 4) = 0xff000000;
+    do {
+      i = i + 1;
+      s1st_sound_cmd(0x208);
+      x012_cost_fill(0x30);
+    } while (1 >= i);
+    x012_e41(a0);
+    s1st_sound_cmd(0x226);
+    x012_unit_has_held_triggers(a0, 0x2);
+    x012_ai_return_home(a0);
+    x012_cost_fill(0x20);
+    x012_path_dirs(a0,0x60623bc);
+    x012_ai_return_home(a0);
+    s1st_sound_cmd(0x26b);
+    x012_path_dirs(a0,0x60623f8);
+    f_0605F6CC();
+    x012_path_dirs(0x3e,0x606221c);
+    x012_ai_return_home(0x3e);
+    s1st_sound_cmd(0x218);
+    x005_camera_shake(0x40000,8);
+    x012_tile_is_free(1);
+    x012_cost_fill(2);
+    x012_tile_is_free(1);
+    x012_cost_fill(0x16);
+    s1st_sound_cmd(0x21f);
+    x005_camera_shake(0x30000,8);
+    x012_cost_fill(0x20);
+    t = f_06060E98(0x15a);
+    *(undefined1 *)(t + 0x5c) = 3;
+    f_06060F30(0x15a,0x606241c);
+    f_06060FA8(0x15a);
+    s1st_sound_cmd(0x233);
+    t = (*(volatile u32 *)0x0603CA80);
+    *(dword *)(t + 4) = 0xfe800000;
+    x005_camera_shake(0x20000,8);
+    s1st_sound_cmd(0x220);
+    x012_cost_fill(0x10);
+    x005_camera_shake(0x10000,8);
+    x012_cost_fill(0x10);
+    x005_camera_shake(0,8);
+    x012_cost_fill(0x10);
+    ((s32 (*)())f_0605FF28)();
+    x012_occ_get(0xfffa0000,0xff940000, 0x70, 0x0);
+    x012_path_dirs(a0,0x6062374);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x606238c);
+    x012_cost_fill(0x18);
+    s1st_sound_cmd(0x26b);
+    x012_e36(0x3d,1);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x60623a4);
+    x012_ai_return_home(a0);
+    (*(volatile u8 *)0x060B7BA9) = 0;
+    (*(volatile u8 *)0x060B7BAB) = 0;
+    (*(volatile u8 *)0x060B7B29) = 0;
+    (*(volatile u8 *)0x060B7B2B) = 0;
+  }
+  else {
+    x012_occ_get(0,0xff280000, 0xe0, 0);
+    x012_cost_fill(8);
+    x012_path_dirs(a0,0x606232c);
+    x012_cost_fill(0x1c);
+    s1st_sound_cmd(0x26b);
+    x012_e36(0x3d,1);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x606235c);
+    x012_cost_fill(0x24);
+    s1st_sound_cmd(0x26b);
+    x012_e36(0x3d,1);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x6062374);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x606238c);
+    x012_cost_fill(0x18);
+    s1st_sound_cmd(0x26b);
+    x012_e36(0x3d,1);
+    x012_ai_return_home(a0);
+    x012_path_dirs(a0,0x60623a4);
+    x012_ai_return_home(a0);
+  }
+  s1st_sound_cmd(0xf0);
+  t = x012_unit_path_to(a0);
+  *(undefined1 *)(t + 0x5d) = 0x15;
+  t = x012_unit_path_to(a0);
+  *(dword *)(t + 0x50) = 0x80000;
+  t = x012_unit_path_to(a0);
+  *(dword *)(t + 0x10) = 0x80000;
+  t = x012_unit_path_to(a0);
+  *(dword *)(t + 0x40) = 0x80000000;
+  x012_cost_fill(0x1e);
+  ((s32 (*)())0x06070480)(a0);
+  s1st_sound_cmd(0x11);
+  s1st_task_remove(0x605f62c);
+  ((s32 (*)())f_0605FDE8)();
+  x002_cutscene_end();
+  x002_flag_set(0x37f);
+  return;
+#undef FARCALL
 }
 

@@ -428,3 +428,44 @@ ORIG(0x06060304) int f_06060304(int param_1)
   return iVar2;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605E458
+void f_0605E458(int param_1);
+
+ORIG(0x0605E458) void f_0605E458(int param_1)
+{
+  /* funcdiff: --args 0;1;2;3;4 */  /* the room index selects a 16-byte record of the table at 06061098; the grid's -1 reads the file's own literal pool before the table, which the C build rewrites (junk table), so only the real indices 0 to 4 are run */
+  short sVar1;
+  short sVar2;
+  short sVar3;
+  undefined2 uVar4;
+  undefined2 *puVar5;
+  int iVar6;
+  
+  iVar6 = param_1 * 0x10;
+  sVar1 = *(short *)(((u8 *)0x0606109C) + iVar6);
+  sVar2 = *(short *)(((u8 *)0x060610A0) + iVar6);
+  sVar3 = *(short *)(((u8 *)0x060610A2) + iVar6);
+  uVar4 = *(undefined2 *)(((u8 *)0x060610A4) + iVar6);
+  (*(volatile u32 *)0x06023AF4) = 0xf;
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
+  s1st_fade_wait();
+  s1st_task_remove(0x605e3d8);
+  f_0605E430((s8)((int)(char)param_1));
+  x022_actor_set_pos(0x14,(int)sVar1 << 0x10,(int)sVar2 << 0x10);
+  x022_actor_turn_to(0x14,(int)sVar3);
+  f_0605E5AC();
+  iVar6 = x022_camera_obj();
+  *(undefined1 *)(iVar6 + 0x5d) = 0;
+  x022_camera_follow(0x14,0);
+  puVar5 = (*(s16 *volatile *)0x0603CA80);
+  puVar5[1] = uVar4;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar5;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x022_wait(10);
+  return;
+}
+

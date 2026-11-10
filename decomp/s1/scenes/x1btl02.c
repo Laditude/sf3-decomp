@@ -46,9 +46,7 @@ ORIG(0x0605E154) void f_0605E154(void)
   int a0;
   dword a1_00;
   int iVar8;
-  int unaff_r13 = (int)({ int v; __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13"); v; });
   dword a2_00;
-  int unaff_r14 = (int)({ int v; __asm__ volatile ("mov r14,%0" : "=r"(v) : : "r14"); v; });
   int in_pr = (int)(__builtin_return_address(0));
   int in_stack_ffffffdc;
   
@@ -580,7 +578,7 @@ ORIG(0x0605E154) void f_0605E154(void)
   x012_cost_fill(0x10,iVar3,iVar4,iVar7,in_stack_ffffffdc,in_pr);
   x012_e19(0x40,0x80);
   iVar3 = 0x3f;
-  x012_monster(0x40,0x3f,iVar4,iVar7,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0x40,0x3f);
   x012_cost_fill(0x10,iVar3,iVar4,iVar7,in_stack_ffffffdc,in_pr);
   x012_e36(0x40,3);
   iVar3 = 3;
@@ -603,7 +601,7 @@ ORIG(0x0605E154) void f_0605E154(void)
   f_0606000C(0x4000, 0x6f00000, 0x3700000);
   x012_cost_fill(0x3c,dVar5,dVar6,iVar7,in_stack_ffffffdc,in_pr);
   iVar3 = 0x3e;
-  x012_monster(0x41,0x3e,dVar6,iVar7,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0x41,0x3e);
   x012_cost_fill(0x10,iVar3,dVar6,iVar7,in_stack_ffffffdc,in_pr);
   x012_e19(0x41,0x80);
   dVar5 = 0x10000000;

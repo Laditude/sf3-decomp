@@ -49,11 +49,8 @@
 #define SGL_BUSY            0x060FFC13             /* byte: SGL's work byte, waited on */
 #define BLANK_TEXTURE       0x060B0000             /* 8 x 8 words cleared for the tagged scenery */
 
-/* a constant GCC keeps in a register (an empty asm hides its value): SC_OBJ's test and subtraction then share one
- * 0x4000, which brings the wrappers into their slots */
-#define REG(v)              ({ s32 r_; __asm__("" : "=r"(r_) : "0"(v)); r_; })
 /* the object of scene object `id` (a list's first from 0x4000 on), 0 if none */
-#define SC_OBJ(id)          ({ s32 k_ = REG(0x4000); (id) >= k_ ? sc_list_obj((id) - k_) : sc_obj_by_id((s16)(id)); })
+#define SC_OBJ(id)          ({ s32 k_ = 0x4000; (id) >= k_ ? sc_list_obj((id) - k_) : sc_obj_by_id((s16)(id)); })
 #define CLAMP31(v)          ((v) > 31 ? 31 : (v) < 0 ? 0 : (v))
 #define NO_SIBCALL          __attribute__((optimize("no-optimize-sibling-calls")))
 
