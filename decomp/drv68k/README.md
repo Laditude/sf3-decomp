@@ -40,6 +40,20 @@ Sound RAM 0 is the image's 0.
 | 0x7000-0x9FFF | work area (A6 = 0x7000 throughout) |
 | A5 | the sound chip's registers (0x100000) |
 
+## The driver patches itself
+
+At start-up (0x1714, from the reset routine) the driver reads the host's option byte 0x4E1. With its bit 6 clear it
+writes two `nop`s over 0x29DC, a `bsr 0x2A3A` in the sequence tick. SF3's games leave the bit clear, so in every
+game state that call is gone (seen in battle 301's sound RAM). The C needs that as an option flag. The driver also
+fills tables inside its code range as it runs (0x37A1, 0x5261-0x5357, 0x6250), so a game's sound RAM differs from
+SOUND.ENV there too.
+
+## Timers
+
+Timer B is the interrupt (0x16E0 reloads it with 0x01D4: 88 samples, about 501 Hz at 44.1 kHz). Timer A is polled
+by the main loop (pending bit 6 of 0x420; reloaded with 0x004E: 178 samples, about 248 Hz). `tools/drv68k/
+tickbench.py` runs both on a sample clock.
+
 ## Host commands
 
 Dispatched at 0x1A30 through two tables of jumps: 0x1B06 for codes 0x00-0x1F, 0x1AC6 for 0x80-0x8F. The names are
