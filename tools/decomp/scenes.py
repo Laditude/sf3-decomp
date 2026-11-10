@@ -387,7 +387,7 @@ class Library:
                     name = _decl_name(s.group(3))
                     if not name: sys.exit(f'{path}:{i + 1}: LIBSYM without a declared name')
                     self.syms.append(dict(disc=d, file=s.group(1) + '.BIN', addr=int(s.group(2), 16), name=name, path=path,
-                                          line=i + 1))
+                                          line=i + 1, decl=s.group(3)))
                     ln = s.group(3)
                 text.append(ln); i += 1
             if text: self.parts.append(('text', path, start, text))
@@ -422,19 +422,19 @@ def resolve(sc, lib, file):
     present = {i: set(v) - own for i, v in copies.items() if set(v) - own}
     kept = []
     while True:
-        syms, probs, drop = {}, [], set()
+        syms, probs, drop, aliases = {}, [], set(), {}
         for i in sorted(present):
             b = lib.blocks[i]
             rsel = reff(b)[b['file']][b['addr']]['selfs']
             model = b['addr'] if port and b['disc'] == sc.disc and b['file'] == file else None   # a disc block's model
             for a in sorted(present[i], key=lambda x: (x != model, x)):
-                local, calls, why = {}, {}, None
+                local, calls, forced, why = {}, {}, {}, None
                 for (_, vr), (_, vf) in zip(rsel, sc.funcs[file][a]['selfs']):
                     j = lib_at.get((b['disc'], b['file'], vr))
                     if j is not None:                           # a library function: one of its copies, or the
                         if j in copies:                         # file's own variant (no copy here) at that address
-                            if vf not in copies[j]:
-                                why = f'it calls {vf:08X} where {lib.blocks[j]["name"]} would be'; break
+                            if vf not in copies[j]:             # (another function where the library has one of
+                                forced.setdefault(lib.blocks[j]['name'], set()).add(vf)   # its copies: an alias)
                         else:
                             calls.setdefault(lib.blocks[j]['name'], set()).add(vf)
                         continue
@@ -448,28 +448,35 @@ def resolve(sc, lib, file):
                     if j is not None and vr == best['addr']:    # a LIBSYM naming a library function (written from
                         if j in copies:                         # another file): as a call to it above
                             if v not in copies[j]:
-                                why = f'it calls {v:08X} where {best["name"]} would be'; break
+                                forced.setdefault(best['name'], set()).add(v)
                         else:
                             calls.setdefault(best['name'], set()).add(v)
                         continue
                     local.setdefault(best['name'], set()).add(v)
-                for k, vs in calls.items():                     # the file's own variant of a library function:
-                    for v in vs:                                # two copies calling two (twins) can't both use its
-                        if k in syms and syms[k] != v or len(vs) > 1:    # name: this one stays original
-                            why = why or f'it calls its own {k} at {v:08X}, another copy calls another'
-                if port:                                        # another disc: a copy whose variables don't line up
-                    for k, vs in local.items():                 # as its model's (S1 X1S_RM01's sc_view_rect fields in
-                        if len(vs) > 1 or k in syms and syms[k] not in vs:   # another order; S2 X1BTL219's two
-                            got = sorted(vs | ({syms[k]} if k in syms else set()))    # sc_slot5_run, twins) stays
-                            why = why or f'{k} would be {" and ".join(f"{v:08X}" for v in got)}'   # original
+                # a copy whose names would bind otherwise than the file's other copies (10 Nov 2026, until then left
+                # original): it calls another function where the library has one of its copies (S3 X1BTL311's
+                # sc_start_waves), the file's own variant other than another copy's (twins: S2 X1BTL227's
+                # sc_unit_figure_add), or, on another disc, its variables lie elsewhere than the other copies' (S1
+                # X1A_RM01's twins on two tables). Such a copy gets its own alias for each of those names
+                # (NAME__vADDR, at the copy's own address for it; source() declares it). Only a name the one copy
+                # would need at two addresses keeps it original. In S3 a variable at two places stays a problem (a
+                # LIBSYM missing from the library)
+                mine_al = {}
+                for k, vs in list(forced.items()) + list(calls.items()) + (list(local.items()) if port else []):
+                    if len(vs) > 1:
+                        why = why or f'{k} would be {" and ".join(f"{v:08X}" for v in sorted(vs))} in this one copy'
                 if why:
                     drop.add((i, a, why)); continue
+                for k, vs in forced.items(): mine_al[k] = min(vs)
                 for k, vs in calls.items():
-                    syms.setdefault(k, min(vs))
+                    if k in syms and syms[k] != min(vs): mine_al[k] = min(vs)
+                    else: syms.setdefault(k, min(vs))
                 for k, vs in local.items():
                     for v in vs:
-                        if syms.setdefault(k, v) != v:
+                        if port and k in syms and syms[k] != v: mine_al[k] = v
+                        elif syms.setdefault(k, v) != v:
                             probs.append(f'{k}: {syms[k]:08X} and {v:08X} ({b["name"]} at {a:08X})')
+                if mine_al: aliases[(i, a)] = mine_al
         if not drop: break
         for i, a, why in drop:
             present[i].discard(a)
@@ -478,17 +485,29 @@ def resolve(sc, lib, file):
     # two blocks of one signature, told apart only by an address they use (sc_unit_figure_add and _remove, which call
     # two scene functions): where the loop above couldn't tell them apart (a file with one copy, X1KANSHO), the copy
     # is linked once, as the first block; the other's name goes to the same address below (there both line up to the
-    # same literals, so they do the same)
-    claimed = {}
+    # same literals, so they do the same). A copy two blocks could link goes to one that needs no alias for it
+    # (resolve()'s aliases would let the other block call its twin's helper under its own helper's name)
+    claimed = collections.defaultdict(list)
     for i in sorted(present):
-        for a in sorted(present[i]):
-            if claimed.setdefault(a, i) != i: present[i].discard(a)
+        for a in sorted(present[i]): claimed[a].append(i)
+    for a, bs in claimed.items():
+        keep = next((i for i in bs if (i, a) not in aliases), bs[0])
+        for i in bs:
+            if i != keep: present[i].discard(a)
     present = {i: v for i, v in present.items() if v}
     for i in copies:                                            # every copy left original: calls by name go to one
         if i not in present: syms.setdefault(lib.blocks[i]['name'], min(copies[i]))
     linked = {a for v in present.values() for a in v}           # twins: another block links the copy after all
     kept = [k for k in kept if int(k.split(' at ')[1][:8], 16) not in linked]
+    COPY_ALIASES[(sc.disc, file)] = {a: al for (i, a), al in aliases.items() if a in present.get(i, ())}
+    for a, al in COPY_ALIASES[(sc.disc, file)].items():
+        for k, v in al.items(): syms[f'{k}__v{a:08X}'] = v
     return {i: sorted(v) for i, v in present.items()}, syms, problems + sorted(set(probs)), kept
+
+
+# (disc, file) -> {copy address: {name: its own address}}: the aliases resolve() gave copies that bind names otherwise
+# than the file's other copies (source() declares them; the linker gets NAME__vADDR in syms)
+COPY_ALIASES = {}
 
 
 def tails(sc, lib, file, present):
@@ -537,6 +556,16 @@ def own_addresses(file, disc=None):
     return {int(x, 16) for x in ORIG_RE.findall(open(p, encoding='utf-8').read())} if p else set()
 
 
+def alias_decl(lib, name):
+    """a declaration of name, written with the alias #define in force (source()): the LIBSYM's own, or the library
+    function's prototype"""
+    for s in lib.syms:
+        if s['name'] == name: return s['decl']
+    for b in lib.blocks:
+        if b['name'] == name: return 'extern ' + ' '.join(b['body']).split('{')[0].strip() + ';'
+    sys.exit(f'alias for {name}: no LIBSYM or library function of that name')
+
+
 def source(sc, lib, file, present):
     """the generated C of one file: the library prelude and present blocks (LIB -> ORIG), the scene's own C, ENTRY()
     for the other function starts, MIDDLE() for the hybrid finder's false starts inside functions"""
@@ -555,8 +584,13 @@ def source(sc, lib, file, present):
             for k, a in enumerate(sorted(present[p[1]])):
                 body = list(b['body'])
                 if k: body[0] = re.sub(r'\b%s\s*\(' % re.escape(b['name']), f'{b["name"]}__{a:08X}(', body[0], count=1)
+                al = COPY_ALIASES.get((sc.disc, file), {}).get(a, {})
+                for name in sorted(al):                         # resolve()'s aliases: the name bound to this copy's
+                    out.append(f'#define {name} {name}__v{a:08X}')   # own address, declared as the name is
+                    out.append(alias_decl(lib, name))
                 out.append(f'#line {b["line"]} "{b["path"]}"'.replace('\\', '/'))
                 out.append(f'ORIG(0x{a:08X}) ' + body[0]); out += body[1:]
+                for name in sorted(al): out.append(f'#undef {name}')
     own = own_source(file, sc.disc)
     if own:
         out.append(f'#line 1 "{own}"'.replace('\\', '/'))

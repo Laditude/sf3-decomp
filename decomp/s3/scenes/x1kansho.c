@@ -514,6 +514,11 @@ ORIG(0x06060C38) undefined4 f_06060C38(void)
   return uVar1;
 }
 
+/* 0x06060F88 stays original (10 Nov 2026, round 10): it calls 0x06014308, the last three instructions of 1ST's
+ * s1st_debug_print (lds.l @r15+,pr; rts; mov.l @r15+,r8), so the original returns through the first words of its
+ * own frame (filled by f_06061840 from 0x06060F40). The C's frame is laid out otherwise, so the call can't behave
+ * the same (funcdiff: r7 left over, and the original ends without returning). */
+#if 0
 ORIG(0x06060F88) void f_06060F88(void)
 {
   u32 pipe_frame[24];   /* the stack locals at Ghidra's offsets */
@@ -553,6 +558,7 @@ ORIG(0x06060F88) void f_06060F88(void)
   x002_cutscene_end();
   return;
 }
+#endif
 
 ORIG(0x060610D4) void f_060610D4(uint param_1,int param_2)
 {
