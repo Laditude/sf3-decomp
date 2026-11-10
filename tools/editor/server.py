@@ -1216,14 +1216,27 @@ def new_battle(name, base, bank, room):
     return read_scene(name)
 
 
-def battle_info(base, room):
+def battle_info(base, room, orig=None):
     """a battle row's placement tables: [{table, slots: [{slot, id, x, y, side, group, flags, facing}]}], the
-    room's scenario tag (monster ids are that scenario's)"""
+    room's scenario tag (monster ids are that scenario's). orig (disc, Source): the original disc's own file and
+    battle id (the editor's banks hold the port's files, which S2 changed in places: X1BTL230's rows, X1BTL213)"""
+    if orig:
+        disc, osrc = orig
+        name, x1 = osrc.x1(base); r = osrc.src.row(base)
+        info = battle_info_tables(x1, disc)
+        return {'tag': disc, 'battle_id': r['chp'], 'tables': info, 'x1': name, 'terrain_costs': terrain_costs(x1)}
     r = DISC.row(base, room)
     if not r['chp']: raise ValueError(f'{BANK_NAMES[room]} row {base} is not a battle')
     _, x1 = DISC.file(r['x1'], room)
+    return {'tag': BANK_TAG[room], 'battle_id': r['chp'], 'tables': battle_info_tables(x1), 'x1': DISC.room_name(base, room),
+            'terrain_costs': terrain_costs(x1)}
+
+
+def battle_info_tables(x1, disc=None):
+    """the placement tables of a battle file (battle_info); disc: an original disc's own layout (S1: 72-slot tables)"""
+    R = original.layout(disc)['regions'] if disc else 0xA9A
     tabs = []
-    for t, off in build_scenes.battle_tables(x1):
+    for t, off in (original.disc_tables(disc, x1) if disc else build_scenes.battle_tables(x1)):
         n = struct.unpack_from('>h', x1, off)[0]; slots = []
         for i in range(n):
             so = off + 0x0A + 0x34 * i
@@ -1240,15 +1253,14 @@ def battle_info(base, room):
                                  'triggers': [list(x1[so + 19 + 4 * k: so + 23 + 4 * k]) for k in range(4)],
                                  'boss': bool(x1[so + 16] & 0x10), 'unit50': struct.unpack_from('>h', x1, so + 50)[0]}})
         nreg, npt, npath = struct.unpack_from('>hhh', x1, off + 2)
-        regions = [[list(struct.unpack_from('>8h', x1, off + 0xA9A + 18 * k + 2)), x1[off + 0xA9A + 18 * k]] for k in range(min(nreg, 16))]
-        points = [list(struct.unpack_from('>hh', x1, off + 0xBBA + 4 * k)) for k in range(min(npt, 32))]
+        regions = [[list(struct.unpack_from('>8h', x1, off + R + 18 * k + 2)), x1[off + R + 18 * k]] for k in range(min(nreg, 16))]
+        points = [list(struct.unpack_from('>hh', x1, off + R + 0x120 + 4 * k)) for k in range(min(npt, 32))]
         paths = []
         for k in range(min(npath, 32)):
-            q = off + 0xC3A + 22 * k; c = min(4, max(0, struct.unpack_from('>h', x1, q + 4)[0]))
+            q = off + R + 0x1A0 + 22 * k; c = min(4, max(0, struct.unpack_from('>h', x1, q + 4)[0]))
             paths.append([list(struct.unpack_from('>hh', x1, q + 6 + 4 * j)) for j in range(c)])
         tabs.append({'table': t, 'slots': slots, 'regions': regions, 'points': points, 'paths': paths})
-    return {'tag': BANK_TAG[room], 'battle_id': r['chp'], 'tables': tabs, 'x1': DISC.room_name(base, room),
-            'terrain_costs': terrain_costs(x1)}
+    return tabs
 
 
 def terrain_costs(x1):
@@ -1737,23 +1749,23 @@ class Preview:
             disc = orig.get('disc', 'S3')
             for row, data in (orig.get('rows') or {}).items():      # new battles' rows: X002 is in RAM since boot
                 h.write(h.r32(original.TABLE_PTR[disc]) + 16 * int(row), data)
-            gs = h.r32(0x0602A054)
-            if disc == 'PD':                # the PD's battle prep: YES, and the scene it sets for its first battle changed
+            gs, fp = h.r32(original.gs_ptr(disc)), original.field_ptr(disc)
+            if disc in original.SWITCH:     # (PD, S1) the game's own next scene change made the row's
                 if setup: self.apply_setup(h, gs, setup)
-                if not original.enter_pd(h, int(orig['row']), entry or 1): self.say('the PD did not leave battle prep')
-                return self.play(h, gs, None, int(orig['row']), entry, None)
+                if not original.enter_switch(h, disc, int(orig['row']), entry or 1): self.say(f'the {disc} did not change scenes')
+                return self.play(h, gs, None, int(orig['row']), entry, None, fp)
             def go(sc, en):
-                h.write(gs + 0x10, struct.pack('>HH', sc, en)); h.write(h.r32(0x0602A06C) + 4, struct.pack('>I', 999))
-            self.play(h, gs, go, int(orig['row']), entry, setup)
+                h.write(gs + 0x10, struct.pack('>HH', sc, en)); h.write(h.r32(fp) + 4, struct.pack('>I', 999))
+            self.play(h, gs, go, int(orig['row']), entry, setup, fp)
         except Exception:
             self.status = 'error'
             self.say(traceback.format_exc())
 
-    def play(self, h, gs, go, scene, entry, setup):
+    def play(self, h, gs, go, scene, entry, setup, field=0x0602A06C):
         """the page's assume box, the scene asked for until the field loop takes it (go None: the caller took the
         game there), then the game until stopped"""
         if setup: self.apply_setup(h, gs, setup)
-        req = lambda: h.r32(h.r32(0x0602A06C) + 4)
+        req = lambda: h.r32(h.r32(field) + 4)
         for tries in range(6 if go else 0):  # the field loop takes the request when no event holds it
             go(scene, entry)
             for _ in range(300):
@@ -1866,7 +1878,10 @@ def orig_battles(disc):
     """the disc's battles, then the project's new ones ("new": the new battle's settings)"""
     pj, src = original.load(disc), orig_source(disc)
     names = src.place_names()
-    out = [dict(b, edited=str(b['row']) in pj['battles'], place=names.get(b['row'], '')) for b in src.battles()]
+    by_file = {}
+    for b in src.battles(): by_file.setdefault(b['x1'], []).append(b['row'])
+    out = [dict(b, edited=str(b['row']) in pj['battles'], place=names.get(b['row'], ''),
+                shared=[r for r in by_file[b['x1']] if r != b['row']]) for b in src.battles()]
     for row, nb in sorted(pj.get('new', {}).items(), key=lambda kv: int(kv[0])):
         out.append({'row': int(row), 'x1': src.file(nb['base'])[0], 'battle_id': nb['battle_id'], 'new': nb,
                     'edited': row in pj['battles'], 'place': names.get(nb['from']['scene'], '')})
@@ -1993,9 +2008,8 @@ class Handler(BaseHTTPRequestHandler):
             if m: return self.send(200, orig_battles(m.group(1)))
             m = re.fullmatch(r'/api/orig/(\w+)/battle/(\d+)', p)            # a battle's edits in the disc's project
             if m: return self.send(200, original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('battle', {}))
-            m = re.fullmatch(r'/api/orig/(\w+)/script/(\d+)', p)            # a new battle's script (its own story)
-            if m: return self.send(200, {'script': original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('script', ''),
-                                         'events': m.group(1) in original.EVENT_DISCS})
+            m = re.fullmatch(r'/api/orig/(\w+)/battleinfo/(\d+)', p)        # a battle's tables from the disc's own file
+            if m: return self.send(200, battle_info(int(m.group(2)), None, (m.group(1), orig_source(m.group(1)))))
             m = re.fullmatch(r'/api/orig/(\w+)/script/(\d+)', p)            # a new battle's script (its own story)
             if m: return self.send(200, {'script': original.load(m.group(1))['battles'].get(str(int(m.group(2))), {}).get('script', ''),
                                          'events': m.group(1) in original.EVENT_DISCS})

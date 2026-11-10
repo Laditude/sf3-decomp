@@ -4,17 +4,21 @@ A version of the battle editor that works on the player's own discs as they are,
 SF3Sync engine, banks or cartridge code. The editor for the merged SF3Sync project (the scene editor's battle scenes,
 `SCENE_EDITOR.md`) is a separate, larger tool; this one edits the games as they shipped.
 
-Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S3`** or **`/?orig=PD`** (`&row=N`
-opens a row). Code:
+Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S3`**, **`/?orig=S2`**,
+**`/?orig=S1`** or **`/?orig=PD`** (`&row=N` opens a row). Code:
 `tools/editor/original.py` (projects, edits, build), the scene editor's page in "original" mode (`editor.js`
 `loadOrig` / `openOrig`).
 
-## What it does (9 Nov 2026: S3 and the Premium Disc)
+## What it does (10 Nov 2026: S3, S2, S1 and the Premium Disc)
 
-- The picker lists the disc's battles (each row of its scene table with a battle id; 39 on S3, 10 on the PD) with
-  their place names. A battle opens like a game scene (its map, its units, the Battle tab, the outline of its own
-  code) but editable. The PD's are shown from the editor's PD bank (bank 3, the port's files: their battle tables
-  are the disc's byte for byte), with the disc's own battle ids.
+- The picker lists the disc's battles (each row of its scene table with a battle id; 39 on S3, 39 on S2, 36 on S1,
+  10 on the PD) with their place names. A battle opens like a game scene (its map from the editor's bank of that
+  scenario, the Battle tab, the outline of its own code) but editable; its placement tables and battle id are read
+  from the disc's own file (`/api/orig/<disc>/battleinfo`: the banks hold the SF3Sync port's files, and S2's port
+  changed some: X1BTL230's six rows, which the disc plays from one file whose code swaps the monsters, and 213, 227).
+- **S1**'s battle files have their own layout (loaded at 0x0605F000, P at header +0x18, 72-slot tables with the
+  regions, points and paths 0x410 later: `original.LAYOUTS`); its battles are edited in place, AI orders through an
+  S3-shaped view of the table (no S1 battle uses more than 47 slots). S1 takes no new battles (below).
 - **Edits**, in the inspector and the Battle tab: a unit's monster (the disc's own monsters only: their sprites,
   models and records are on the disc), every slot of one monster at once, its cell (drag), facing, AI presets and
   extras (never moves, waits for a flag, attacks first, whoever hit it last), an ally (side 0), kept off the field;
@@ -70,8 +74,10 @@ any battle's.
 - **Fronts**: twelve S3 battles have more than one table (front). In most, hooks 6 and 8 move the force between
   fronts (ruins entrances, gates) along with their talk and recruit questions; X1BTL328's three tables are the three
   scenarios' forces. A monster on another front counts for victory out of reach, so with hooks 6 and 8 both off a
-  copy plays the force's own front only (S3's force is group 3, game state +0x102: its table, else the first): the
-  other fronts' monsters are kept off the field and the row's multi-front mode (column +12) is 0. Copies of the bonus
+  copy plays the force's own front only (S3's force is group 3, S2's 2, the PD's 1: game state +0x102; its table,
+  else the first): the other fronts' monsters are kept off the field as reserves no event calls in, and inert (slot
+  +48 flag 0x40: X007 leaves them out of the victory count and the turn order) in case a kept hook brings one in by
+  its number, and the row's multi-front mode (column +12, modes 1-3) is 0. Copies of the bonus
   battles (ids above 109) keep their fronts: X012 uses only the active group's table there.
 - **Place name**: a save made during a battle lists the scene's place name (string 0x20A + row, X032 0x0608B948); the
   free rows' own are "Polygon Character Test" and the like. The build sets it in every dialogue bank (71, re-encoded
@@ -125,8 +131,8 @@ and the PD keep theirs in each scene file); of those, only developer rooms are c
 |---|---|---|---|---|
 | S3 | 169 | **4**: 165 X1KANSHO, 166 X1SAMPLE, 167 X1SHOP_T, 168 X1RYUTA. 15 more rows no warp reaches (2, 45, 77, 79, 134, 138, 142, 143, 156, 159-164) are mostly story scenes a scene change in code enters: each to check before use | **8** (0x22-0x28, 0x50); 5 more (0x78, 0x7C-0x7F) for copies of the bonus battles (rows 33-42) | 114 of 1,300 (a new battle replaces its row's file: none used) |
 | PD | 30 | **1**: 29 X1SHOP_T (28 X1SAMPLE is the illustration gallery's) | **6** (0x22, 0x26-0x28, 0x50, 0x78: none of S1-S3's, as the PD reads an S3 record); its X012 has no bonus-battle rule, so any of them serves any base | 480 |
-| S1 | 173 | **6**: 1 X1SHOP_T, 168-172 X1SAMPLE (row 0 X1SAMPLE left alone) | the same 8 (+5) as S3: S2 imports S1's won flags and S3 S2's, so one id serves one new battle across the three | 106 |
-| S2 | 206 | **11**: 1 X1SHOP_T, 195 X1TMAP01, 196 X1TEST01, 197 X1TM_OC, 198 X1AMIDA, 199 X1T_KABE, 201 X1LVD_A, 202 X1LVD_B, 203 X1SAMPLE, 204 X1HOR, 205 X1SAMPLE (200 X1T_MIZU is reached from row 188) | the same shared 8 (+5) | 20 |
+| S1 | 173 | **none without engine work**: S1 keeps every scene's exits in one table in X002 (0x0602DBB8, 790 words, one literal points at it, other data follows it), so a new battle's exits and a way in have nowhere to go; its developer rows (1 X1SHOP_T, 168-172 X1SAMPLE) stay unused. Its own battles can be edited | - | 106 |
+| S2 | 206 | **9**: 1 X1SHOP_T, 195 X1TMAP01, 196 X1TEST01, 197 X1TM_OC, 198 X1AMIDA, 199 X1T_KABE, 201 X1LVD_A, 202 X1LVD_B, 204 X1HOR (203 and 205 share X1SAMPLE with row 0, so a new battle can't take its file; 200 X1T_MIZU is reached from row 188) | **13** (0x22-0x28, 0x50, 0x78, 0x7C-0x7F: none of S1-S3's battles; S2's X012 has no bonus-battle rule, so any serves any base), the same ids S1 and S3 draw on | 20 |
 
 The PD, S1 and S2 numbers come from their discs' tables; the editor builds for S3 only so far, and each disc's rows
 are to be checked in its own game before use. A battle id's won flag also stays set through S3's New Game+ (it clears
@@ -156,6 +162,22 @@ of Special Battle 5 (three tables) kept its fronts 2 and 3 out of reach until th
 battles (`BONUS_ABOVE`). Ways in: 24 of its 30 scenes kept the canary; X1MOVSEL (row 25, the movie select) uses the
 top of its memory and is refused; rows 0, 2, 15, 23 and 27 (the opening, a second X1DREAM row, the settings, battle
 prep itself and the mode menu) did not load from the prep state and stay unchecked.
+
+**Scenario 2** (`orig_test.py --disc S2`, 10 Nov 2026, the player's GS-9188 V2.000 image): Run in game's state is a
+new game's (Saraband Docks, row 47, after its first battle, made on that image: the T24 states on file are an older
+core's and don't load). Its 39 battles copied nine at a time into its free rows, led in from the docks' exit 2:
+every copy deployed, a forced win went on to the West District (row 48 entry 14) with the won flag set, losses
+(copies of 201, 227, 230, 222) went back to the docks (row 47 entry 2); cold boot as on S3. What it found: S2's
+guests (0x5B slots) keep their slot's side after a battle, as the game leaves them (the next deployment sets it);
+X1BTL222's kept hooks brought front-4 monsters onto front 4 by their numbers though kept off (and, with those
+slots taken out, a stale record under the same number), so a dropped front's monsters are now also inert (slot flag
+0x40), keeping their numbers (S3's 303, 310, 328 and the PD's Special Battle 5 run again with it).
+
+**Scenario 1** (the player's MK-81383 V1.001 image): Run in game's state is a new game's opening (row 39, made on
+that image), the scene word changed as the opening leaves for row 40 by itself (`enter_switch`). X1BTL101 (battle
+1) edited: its first monster moved a cell and turned east with orders to hold, the next swapped for monster 0x10;
+in Beetle after the battle's intro unit 0x80 stood on the new cell facing east and unit 0x81 was monster 0x10. Every
+S1 battle reads in its own layout and comes back byte for byte from an empty edit.
 
 **Ways in** (`tools/editor/orig_tails.py` -> `orig_scenes_S3.json`): every S3 row asked for from the town state on
 the player's disc, the top 0x400 bytes of the scene window filled with a pattern once the scene ran, then 1,200 frames
