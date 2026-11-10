@@ -171,7 +171,10 @@ every copy deployed, a forced win went on to the West District (row 48 entry 14)
 guests (0x5B slots) keep their slot's side after a battle, as the game leaves them (the next deployment sets it);
 X1BTL222's kept hooks brought front-4 monsters onto front 4 by their numbers though kept off (and, with those
 slots taken out, a stale record under the same number), so a dropped front's monsters are now also inert (slot flag
-0x40), keeping their numbers (S3's 303, 310, 328 and the PD's Special Battle 5 run again with it).
+0x40), keeping their numbers (S3's 303, 310, 328 and the PD's Special Battle 5 run again with it). Ways in (`orig_tails.py --disc S2`): 200 of its 206 scenes kept the canary; X1B_ROYA and X1FED68
+(rows 118, 184) are refused (their data points within 0x300 bytes of the window's top); the opening movie's two rows
+didn't load from the docks state and X1OP201 and X1BTL43 moved on by themselves within a few hundred frames: those
+stay usable, marked as checked briefly.
 
 **Scenario 1** (the player's MK-81383 V1.001 image): Run in game's state is a new game's opening (row 39, made on
 that image), the scene word changed as the opening leaves for row 40 by itself (`enter_switch`). X1BTL101 (battle
