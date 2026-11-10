@@ -403,6 +403,18 @@ def stalled(na, nb, ka=None, kb=None, ratio=0.9, slack=3):
     return ', '.join(out) or None
 
 
+def bytes_behind(ta, tb, ratio=0.9, slack=3, active=20):
+    """the logic bytes the hybrid's run (b) is behind on, from the runs' per-byte sequences of values (play()'s traj):
+    bytes the original changes at least ACTIVE times whose sequence in b has under RATIO of a's values and more than
+    SLACK fewer. [(index, values in a, values in b)]. stalled() counts the runs' combined states, which misreads a
+    hybrid that writes two bytes within one frame where the original writes them a frame apart: fewer combined
+    states, every byte through the same values (10 Nov 2026: X1DESUTO with X005 and X006 in C, 3,842 states against
+    3,065, read as 794 frames late, while every logic byte was at most one value apart and each state came 1-2 frames
+    earlier). A run that really stops (X1AHIRU2's long name) is behind on every byte that moves."""
+    return [(i, len(x), len(y)) for i, (x, y) in enumerate(zip(ta, tb))
+            if len(x) >= active and len(y) < ratio * len(x) and len(x) - len(y) > slack]
+
+
 LATE_MAX = 60      # frames a run may lag the other at the same logic and still count as speed (9 Nov 2026, the user:
                    # a few hundred frames later is very noticeable to a player and points to an issue)
 
@@ -627,6 +639,7 @@ def main():
         lag = None if ok else timing_lag(la, lb)
         odd = None if ok or lag is not None else speed_only(ta, tb, len(ca), len(cb))
         stop = None if ok or lag is not None else stalled(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))
+        if stop and not calls and not bytes_behind(ta, tb): stop = None     # behind in combined states only
         shifted = late = None
         if stop and not odd and not a.visit:
             # behind at the window's end, or only later? (9 Nov 2026: X007's C in battle 301 did the same turns a few
