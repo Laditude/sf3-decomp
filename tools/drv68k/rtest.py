@@ -24,6 +24,8 @@ A spec is a dict:
     cases     (optional) cases for this routine instead of --cases
     chip      (optional) True: the chip's registers filled with random bytes before each case (the same in both
               runs), so a read-modify-write's mask and a "chip answered" path are compared too (default: zeros)
+    code_at   (optional) where the C is linked for this test (default 0x7C000): elsewhere for a routine that writes
+              over that memory (0x243A's RAM test runs through 0x10000-0x7FFFF: 0xE000)
     sp        (optional) the stack pointer for the calls (default 0x9F00): elsewhere for a routine that clears the
               stack's own page (0x3B4A clears 0x7000-0x9FC3; 0x7EF00 is free sound RAM below the test buffers)
 A test passes when every case is the same; check that it can fail too (plant a wrong offset in the C: a test whose
@@ -58,8 +60,8 @@ def load_tests(group=None):
     return tests
 
 
-def build(srcs=None):
-    """compile and link the C at CODE_AT: (binary, {symbol: address})"""
+def build(srcs=None, code_at=CODE_AT):
+    """compile and link the C at code_at: (binary, {symbol: address})"""
     os.makedirs(OUT, exist_ok=True)
     out = tempfile.mkdtemp(dir=OUT)              # one per run: agents build at the same time
     env = dict(os.environ, PATH=MINGW_BIN + os.pathsep + os.environ['PATH'])
@@ -74,7 +76,7 @@ def build(srcs=None):
         if r.stderr.strip(): print(r.stderr.strip())
         objs.append(o)
     elf = os.path.join(out, 'drv.elf')
-    r = subprocess.run([gcc, '-m68000', '-nostdlib', '-Wl,-Ttext=0x%X' % CODE_AT, '-Wl,-e,0', '-o', elf] + objs
+    r = subprocess.run([gcc, '-m68000', '-nostdlib', '-Wl,-Ttext=0x%X' % code_at, '-Wl,-e,0', '-o', elf] + objs
                        + ['-lgcc'], env=env, capture_output=True, text=True)
     if r.returncode: sys.exit(f'link:\n{r.stderr}')
     binf = os.path.join(out, 'drv.bin')
@@ -86,13 +88,13 @@ def build(srcs=None):
         p = ln.split()
         if len(p) == 3 and p[1] in 'Tt': syms[p[2]] = int(p[0], 16)
     code = open(binf, 'rb').read()
-    if CODE_AT + len(code) > BUF: sys.exit(f'the C ({len(code)} bytes) runs into the test buffers at 0x{BUF:X}')
+    if code_at == CODE_AT and CODE_AT + len(code) > BUF: sys.exit(f'the C ({len(code)} bytes) runs into the test buffers at 0x{BUF:X}')
     return code, syms
 
 
-def run_case(ram, code, addr, regs, args, c_func=None, syms=None, chip=None, sp=0x9F00):
+def run_case(ram, code, addr, regs, args, c_func=None, syms=None, chip=None, sp=0x9F00, code_at=CODE_AT):
     cpu = M68K(ram)
-    cpu.ram[CODE_AT:CODE_AT + len(code)] = code
+    cpu.ram[code_at:code_at + len(code)] = code
     if chip: cpu.scsp[:] = chip
     cpu.a[5], cpu.a[6], cpu.a[7] = 0x100000, 0x7000, sp
     cpu.sr = 0x2000
@@ -118,11 +120,14 @@ def main():
     ap.add_argument('--cases', type=int, default=200); ap.add_argument('--seed', type=int, default=1)
     a = ap.parse_args()
     tests = load_tests(a.tests)
-    code, syms = build(a.src)
+    builds = {CODE_AT: build(a.src)}
     ram0, _ = tickbench.sound_state(a.state)
     bad = 0
     for name in a.routines or sorted(tests):
         t = tests[name]
+        at = t.get('code_at', CODE_AT)
+        if at not in builds: builds[at] = build(a.src, at)
+        code, syms = builds[at]
         res = t.get('results')
         rnd = random.Random(a.seed)
         fails, n = 0, t.get('cases', a.cases)
@@ -137,8 +142,8 @@ def main():
             if isinstance(res, list): args.append(OUTBUF)
             chip = bytes(rnd.randrange(256) for _ in range(0x1000)) if t.get('chip') else None
             sp = t.get('sp', 0x9F00)
-            o = run_case(bytes(ram), code, t['addr'], regs, args, chip=chip, sp=sp)
-            c = run_case(bytes(ram), code, t['addr'], regs, args, t['func'], syms, chip=chip, sp=sp)
+            o = run_case(bytes(ram), code, t['addr'], regs, args, chip=chip, sp=sp, code_at=at)
+            c = run_case(bytes(ram), code, t['addr'], regs, args, t['func'], syms, chip=chip, sp=sp, code_at=at)
             diffs = []
             stack = STACK_PAGE if sp == 0x9F00 else (sp - 0x100, sp + 0x100)
             for lo, hi in sorted({(0, stack[0]), (stack[1], CODE_AT)} if stack[1] <= CODE_AT else {(0, stack[0])}):
