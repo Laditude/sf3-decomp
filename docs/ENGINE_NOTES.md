@@ -467,6 +467,23 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   so the two never meet in S3; five S2 sheets (and three S1 sheets) are bigger, and their last
   sets were overwritten. SF3X build 25 moves those frames to the cart (`cart/banks.c`
   chr_register).
+- (code and Beetle, 10 Nov 2026; the original-disc battle editor's "What fits",
+  BATTLE_EDITOR_ORIGINAL.md) **Monster sets beside the sheet.** X007 0x06054A30 also loads monster
+  sets from ENEMYS.CHP (its table 0x0605CFE0: sector, size / 16 by sprite index) below the party's:
+  the eight ally counters of the group's flag block (X002 export 79, flag bytes 0xE80 + 8k for
+  group 3; X001's debug sets them) and, when the row's mode (column +12, GS +0x103) is 4, the ids the
+  battle file's header slot 42 lists with bit 12 set (X1BTL324's 0x10BD; entries without it are
+  characters for the party pass). A set already registered (X005 export 39's sprite + 200) is
+  skipped; at most 16 are kept (0x0605D930). Mode 4 does nothing else (the front change ignores it).
+  A row put in mode 4 with a slot 42 listing a monster its sheet lacks fields it with its sprite
+  (S3 and the PD, whose X007 is S3's with its tables 0x40 lower; X005's sprite slots 0x06042AF0 on
+  both). S2's battle files have header slots 0-40 only; S1 has no ENEMYS.CHP.
+- (code, 10 Nov 2026; `decomp/s3/x007.c`, `x012.c`) **A battle's first calls into its file.** X002
+  sets GS +0x18 from the row's battle id and runs X007 with `SCENE_RUN(0)` (the entry, GS +0x12,
+  stays as the warp set it). X007 calls header slot 18 first in a fresh battle, then 42 (mode 4, the
+  sprite sets), 4, and 26 at the start of the deployment (X012 export 8; 0 skips it), 27 after it;
+  a battle resumed from a save (flag 0x109) calls 0 first (`x007_map_return`). X002 reads the scene
+  file only when the scene before had another (0x0602CE78, LOADED_X1).
 - (data, 27 Oct 2026; enemy randomizer, RANDOMIZER.md "Enemies") **What the sheets hold.** S3's battle
   sheets hold only their entries' sets: rebuilt from their entries they come out 0.2-0.3 % smaller
   (padding). Room and cutscene sheets hold more: XNEOPRO.CHR rebuilt from its entries lost 90 KB of

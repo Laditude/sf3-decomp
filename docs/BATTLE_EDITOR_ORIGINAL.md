@@ -21,8 +21,9 @@ Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S
   S3-shaped view of the table (no S1 battle uses more than 47 slots). S1 takes no new battles (below). The AI's words
   read S1's orders as S1's X012 does: every target 1-49 is the unit's focus (the hero it picks each turn; S1
   0x060705D4), and leashes 3 and 4 (within one or two moves of the target) are S1's (BATTLE_TABLES.md "AI orders").
-- **Edits**, in the inspector and the Battle tab: a unit's monster (the disc's own monsters only: their sprites,
-  models and records are on the disc), every slot of one monster at once, its cell (drag), facing, AI presets and
+- **Edits**, in the inspector and the Battle tab: a unit's monster (the disc's own monsters, which the battle's sprite
+  sheet holds; on S3 and the PD up to 8 kinds more, their sprite sets loaded beside the sheet: "What fits" below),
+  every slot of one monster at once, its cell (drag), facing, AI presets and
   extras (never moves, waits for a flag, attacks first, whoever hit it last), an ally (side 0), kept off the field;
   the force's places (move, face, take away, add up to 12); more monsters (+ Enemy, after the table's slots). The
   scene editor's schema (`scene.json` "battle": "enemies", "slots", "add"; `SCENE_EDITOR.md` "The Battle tab").
@@ -55,6 +56,39 @@ that monster on the cell it is dropped on (as + Enemy, then the inspector has it
 (a script's lines), "units" goes back. The Battle tab's list has a short AI column (attacks, holds, near x,y, guards a
 unit, patrols, chases; chips for a region trigger, never moves, waits for a flag, picks a target, revenge), the whole
 of it in the cell's tooltip.
+
+## What fits (10 Nov 2026)
+
+So that no one builds a battle that can't be played, the Battle tab's **what fits** box checks the battle as it is
+being edited (`original.fit`, `/api/orig/<disc>/fit/<key>` with the page's unsaved battle and script) and the palette
+and the inspector show what a monster costs:
+
+- **The map and the sprite sheet** come with the scene table row (columns mpd and chr): a battle's units can be moved,
+  swapped, added and given orders, the map stays. A battle draws its units from its row's sheet (at 0x00210000; sprite
+  id 0xC8 + the monster's sprite index, X005 export 39's alias pairs, S3 0x06041824, the PD 0x06041834; S2's and S1's
+  from the monster catalogue). The party's sets are loaded downward from 0x00290000 (X007 0x06054A30), so the sheet
+  and the party share 512 KB, and S3's largest battle sheet (XBTL92.CHR, 0x4BE44 bytes) plays with any party of
+  twelve beside it. A row in mode 4 (column +12) also loads the sets its file's header slot 42 lists (bit 12 marks a
+  monster) from ENEMYS.CHP below the party's, as the bonus battles, X1BTL324 and X1BTL327 do. So on **S3 and the
+  PD** (S3's X007) a battle may field monsters its sheet lacks: up to 8 kinds (X007 keeps 16 such sets at 0x0605D930,
+  8 of them for the group's ally counters, X002 export 79), their sets beside the sheet within that largest sheet's
+  size. The build sets the row's mode to 4 and gives the file a slot 42 that lists them after its own
+  (`original.sprite_plan`, `build_scenes.battle_code`); a game battle's file shared by several rows has all of them set
+  to 4. A battle that switches fronts (modes 1-3) can't load more. **S2** (its battle files have no slot 42) and **S1**
+  (no ENEMYS.CHP) field the monsters on the sheet only. The palette marks each monster: ● on the sheet, +K its set's
+  size loaded beside it, ✕ (greyed, last, not draggable) not possible here; the inspector's monster lists say the same.
+  The base battle's own monsters are always fine (map objects such as barrels and gates, another front's sheet).
+- **The engine's counts**: 60 monster units (records 0x80-0xBB; a monster kept off the field keeps its number, so it
+  counts; the build refuses a 61st), 52 slots a table, the force fields 12.
+- **The scene's memory**: a scene file and its variables sit in the scene window (0x0605E000-0x06068000, 40 KB);
+  what a battle adds (a longer warp table, its code: a script, stats, light, weather, the sprite list) goes above its
+  data. A game battle shows the room left for its code, a new battle its row's (below).
+- **Battle ids and free rows left.**
+
+The **New battle** dialog says the same before anything is made: the map and sheet the copy keeps, the monsters it
+can field, how many battles like it one row holds (with every unit changed, 1-3 KB each on S3's battles; fewer with
+code), the ids and rows left, and for each place it can go (a free row, or beside the battles in a row that holds
+copies of it already) the room there.
 
 ## Light, weather, a unit's stats (all four discs, 10 Nov 2026)
 
@@ -194,10 +228,41 @@ reinforcement" waited off the field (its front byte +0x98 0x83: the top bit keep
 victory count) until `when Monk falls: [Late arrives]` put it on front 3; left standing, Monk's fall never came and
 it stayed out.
 
+### Several battles in one row (S3, the PD, S2)
+
+A free row can hold several battles on its map and sprite sheet: **another battle in this row** (the what fits box of
+a new battle) or "beside the battles in row N" in the New battle dialog. Each is a battle of its own: its units, edits,
+battle id (its won flag), way in, exits, script, stats, light and weather, its monsters off the sheet. It shares the
+row's map, sprite sheet, music, dialogue bank, place name and the base battle's story hooks (set on the row's first
+battle). The project keys them by row and entry: `"new": {"165": {...}, "165.2": {...}}`, their edits under
+`"battles"` by the same keys.
+
+- **Entered by the warp's entry number.** The row's first battle is entry 1 (as every story warp into a battle); the
+  others 2, 3, ... (31 at most: a warp word's entry is 5 bits). X002 sets game state +0x12 from the warp and leaves it
+  alone in a battle (X007 runs a battle with `SCENE_RUN(0)`: the entry isn't used there).
+- **One file.** The row's file is its first battle's. Each later battle is built as its own file on the same base,
+  what it adds above the base's data (a moved warp table, its code) placed below the battles before it, and is kept as
+  the bytes where its file differs from the row's (`original.make_row`, `diff_runs`): its tables' changed slots, its
+  header slot targets, where its warp table is. A small selector (`scenes/sdk/battle_row.c`, below all of them) holds
+  header slots 0, 4, 18 and 26 (and 42 on S3 and the PD) until a battle is chosen: X007 calls 18 first in a fresh
+  battle (`x007_battle`), 0 first in one resumed from a save (`x007_map_return`), and 4, 26 and 42 come before the
+  deployment. Whichever comes first reads the entry, writes that battle's bytes over the file once (they put back
+  every slot's own target, the selector's too) and sets game state +0x18 to the battle's id, then calls the slot as
+  the battle has it. X002 reads a scene file again when the scene before had another (0x0602CE78), and every way into
+  these rows and out of them is another scene's: the editor refuses a loss that leads into a new battle's row.
+- **Its id** decides its won flag (X007 sets 0x380 + GS +0x18 after slot 9) and its rounds (GS +0x120 + id). The way
+  in is a warp word into (row, entry) guarded by that flag; several battles on one exit follow each other ("not
+  before" the one before's won flag: the dialog says so).
+- **Memory**: a later battle costs its changed bytes (a battle with every unit changed, the size of its tables' used
+  slots: 1-3 KB on S3's battles), what its code takes, and the selector (about 0x200 bytes once). The row's memory is
+  the room above the base's data (S3's battle files leave up to 13 KB, X1BTL310's and X1BTL328's none; the PD's 7-14
+  KB, S2's 0.6-17 KB); the what fits box and the dialog show it, and the build refuses a row whose battles don't fit.
+
 ### How many (per disc, without engine work)
 
 The scene table can't grow, so new battles and new scenes share the rows the game never reaches; battle ids are the
-other limit. Rows no warp leads to were listed from each disc's own tables (S1's warps are one table in X002; S2, S3
+other limit. With several battles in a row the ids are the limit: S3 8 new battles (5 more as copies of the bonus
+battles) in its 4 rows, the PD 6 in its 1, S2 13 in its 9. Rows no warp leads to were listed from each disc's own tables (S1's warps are one table in X002; S2, S3
 and the PD keep theirs in each scene file); of those, only developer rooms are counted as free.
 
 | Disc | Scene rows | Free rows (new battles + new scenes) | Battle ids for new battles | Directory entries left |
@@ -270,6 +335,17 @@ Masked Pegasus (all six with Pegasus HP), unit 0x80 facing east, force place 1 f
 unused place given a cell: Julian on place 1 facing south, Gracia, Donhort and Kate on places 3, 4 and 5, Edmund on
 the new place; the engine is the disc's own.
 
+**Several battles in one row, and monsters off the sheet** (Beetle on each player's image, 10 Nov 2026; a row's
+second battle entered first, won by force, then its first in a fresh run): S3 row 165, a copy of row 4 and beside it
+165.2 with its first Masked Monk (table 3 slot 12) swapped for monster 0x01, which XBTL301.CHR lacks: entered with
+entry 2 the battle ran as id 0x23, the slot in the scene's tables in RAM held 0x01, unit 0x80 was monster 0x01 on the
+field, its set registered (X005 0x06042AF0[0xC9] = slot 5, not 63); won, the force went on to row 57 entry 1 with
+0x3A3 set and 0x3A2 (the first's) clear. Entry 1: id 0x22, the slot's Masked Monk (0x51), no 0x01 set loaded. The
+PD row 29 (a copy of row 4, led in from Special Battle 1's victory) and 29.2 with its second monster (0x49) swapped
+for 0x01: id 0x26, unit 0x81 monster 0x01 with its set registered (slot 1), won to row 5 entry 1 with its flag set;
+entry 1 id 0x22 with 0x49. S2 row 1 (a copy of row 7) and 1.2 with a unit one cell east: ids 0x23 and 0x22, the cell
+19 and 18, won to row 48 entry 14 with its flag set. (S2 has no slot 42: its monsters off the sheet are refused.)
+
 ## What comes next
 
 1. **Events on S1** (its X022 would need the same reading of the port's address table as S2's: `xlate_S1_S3.json`).
@@ -280,6 +356,11 @@ the new place; the engine is the disc's own.
 3. **S2's missing calls**: actor tints and the camera rig have no S2 export; S2's own camera code could stand in.
 4. **More free rows on S3**: the 15 rows no warp reaches besides the developer rooms (see the table above), each
    checked in a playthrough for a scene change in code that enters it. New scenes (rooms, towns, cutscenes) for the
-   original discs would take the same rows.
-5. AI regions, points and paths, music and rewards on all four.
-6. Real hardware and other emulators: the rebuilt images are checked in Beetle only.
+   original discs would take the same rows; a row of its own is the only way to a map of its own.
+5. **Won flags past the battle ids**: with several battles in a row, the free ids are the limit (S3 8, the PD 6, S2
+   13). A battle could keep its id's flag unused and set a story flag of its own on victory (its way in guarded by
+   it), once each disc's unused story flags are known: a census of every flag the disc's scene code, warp guards,
+   talk tables and engine read or write (S3's notes say 0xD00-0xEFF, but some scenes keep byte variables at 0xD00 and
+   X002 export 79 reads ally counters at 0xE80 + 8k, so the census comes first).
+6. AI regions, points and paths, music and rewards on all four.
+7. Real hardware and other emulators: the rebuilt images are checked in Beetle only.

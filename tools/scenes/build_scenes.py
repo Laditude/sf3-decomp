@@ -940,7 +940,8 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=Non
     S3's slot numbers throughout (slot_word gives the disc's). -> (blob, {slot: address}, [log])"""
     hooks = hooks or {'start': None, 'after': None, 'victory': None, 'defeat': None, 'falls': []}
     ex = extras if extras and (extras.get('stats') or extras.get('screen') or extras.get('light') or WEATHER[extras.get('weather')]) else None
-    used = {6, 8, 9, 10} | ({0, 6, 9, 10, 11, 27} if ex else set())
+    sprites = (extras or {}).get('sprites') or []            # monsters whose sets X007 loads beside the sheet (mode 4)
+    used = {6, 8, 9, 10} | ({0, 6, 9, 10, 11, 27} if ex else set()) | ({42} if sprites else set())
     orig = {}
     for k in sorted(used):
         w = slot_word(disc, k)
@@ -953,6 +954,13 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=Non
     g += [f'extern void {f}(void);' for f in fns]
     if ex: g += ['void ex_scene_start(void);', 'void ex_after_deploy(void);', 'void ex_turn(void);', 'void ex_end(void);']
     slots, log = {}, []
+    if sprites:                       # slot 42 (a row in mode 4): the file's own list, then these monsters (bit 12 each)
+        g += ['s32 scene_units_list(s32 a, s32 b, s32 c, s32 d)   /* slot 42: units whose sprite sets X007 loads */', '{',
+              '    static const s16 own[] = {' + ', '.join(f'0x{0x1000 | m:X}' for m in sprites) + '};',
+              '    s16 *out = (s16 *)a;', f'    s32 n = ((slot_fn)0x{orig[42]:08X})(a, b, c, d), k;',
+              f'    for (k = 0; k < {len(sprites)}; k++) out[n++] = own[k];', '    out[n] = -1;', '    return n;', '}']
+        slots[42] = 'scene_units_list'
+        log.append(f'slot 42 lists {len(sprites)} monsters\' sprite sets')
     if ex:
         for k, fn, call, what in ((0, 'scene_setup', 'ex_scene_start', 'the scene set up (slot 0)'),
                                   (27, 'scene_deployed', 'ex_after_deploy', 'after deployment (slot 27)')):

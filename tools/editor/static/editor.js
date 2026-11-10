@@ -65,31 +65,35 @@ async function loadOrig(pick) {
   const g = document.createElement('optgroup'); g.label = `Original ${ORIG} disc: its battles`;
   const gn = document.createElement('optgroup'); gn.label = 'New battles (the project\'s, in rows the game never reaches)';
   for (const b of list) {
-    const o = document.createElement('option'); o.value = 'orig:' + b.row;
-    o.textContent = b.new ? `row ${b.row}  new: like row ${b.new.base} ${b.x1.replace('.BIN', '')}  (battle ${b.battle_id.toString(16)}), in from ${b.place || 'scene ' + b.new.from.scene}`
+    const o = document.createElement('option'); o.value = 'orig:' + b.key;
+    o.textContent = b.new ? `row ${b.key}  new${b.entry > 1 ? ` (battle ${b.entry} of row ${b.row})` : ''}: like row ${b.new.base} ${b.x1.replace('.BIN', '')}  (battle ${b.battle_id.toString(16)}), in from ${b.place || 'scene ' + b.new.from.scene}`
       : `row ${b.row}  ${b.x1.replace('.BIN', '')}  ${b.place ? b.place + '  ' : ''}(battle ${b.battle_id.toString(16)})${b.edited ? '  [edited]' : ''}`;
     (b.new ? gn : g).appendChild(o);
   }
   sel.appendChild(g); if (gn.children.length) sel.appendChild(gn);
-  const want = pick || +new URLSearchParams(location.search).get('row') || +localGet('orig.' + ORIG) || (list[0] || {}).row;
-  if (want !== undefined && list.some((b) => b.row === +want)) { sel.value = 'orig:' + want; await openOrig(+want); }
-  else if (list.length) { sel.value = 'orig:' + list[0].row; await openOrig(list[0].row); }
+  const want = String(pick || new URLSearchParams(location.search).get('row') || localGet('orig.' + ORIG) || (list[0] || {}).key);
+  if (list.some((b) => b.key === want)) { sel.value = 'orig:' + want; await openOrig(want); }
+  else if (list.length) { sel.value = 'orig:' + list[0].key; await openOrig(list[0].key); }
 }
-async function openOrig(row) {
-  if (S.dirty && !confirm('Discard unsaved changes?')) { if (S.orig) $('scenePick').value = 'orig:' + S.orig.row; return; }
+// a battle of the disc by its key: a game battle's row ("4"), a new battle's row ("165") or row and entry ("165.2": the
+// row's second battle, on the row's map and sprite sheet)
+async function openOrig(key) {
+  key = String(key);
+  if (S.dirty && !confirm('Discard unsaved changes?')) { if (S.orig) $('scenePick').value = 'orig:' + S.orig.key; return; }
   S.dirty = false;
-  const entry = (S.origList || []).find((b) => b.row === row) || {}, nb = entry.new;
+  const entry = (S.origList || []).find((b) => b.key === key) || {}, nb = entry.new, row = entry.row;
   await openTemplate(ORIG_BANK[ORIG], nb ? nb.base : row);    // a new battle: its base's map and tables
-  S.orig = { disc: ORIG, row, nb, battle_id: entry.battle_id };
+  S.orig = { disc: ORIG, row, key, entry: entry.entry || 1, nb, battle_id: entry.battle_id };
   // the tables from the disc's own file (the bank shows the SF3Sync port's: S2 changed some of them)
   S.battle = await api(`/api/orig/${ORIG}/battleinfo/${nb ? nb.base : row}`);
   // a game scene's controls stay off except what an original battle uses: save, build, run, + Enemy
   for (const id of ['btnSave', 'btnCheck', 'btnRun', 'btnAddActor']) $(id).disabled = false;
   const tmp = $('scenePick').querySelector('option[data-template]'); if (tmp) tmp.remove();
-  $('scenePick').value = 'orig:' + row;
-  S.config.battle = await api(`/api/orig/${ORIG}/battle/${row}`);
+  $('scenePick').value = 'orig:' + key;
+  S.config.battle = await api(`/api/orig/${ORIG}/battle/${key}`);
   S.origEvents = false; S.origOutline = $('code').value;   // (the game's own story, outlined: read only)
-  const sc = await api(`/api/orig/${ORIG}/script/${row}`);
+  S.fit = null;
+  const sc = await api(`/api/orig/${ORIG}/script/${key}`);
   S.origCanEvents = sc.events;
   // a new battle's own story, or events beside a game battle's own once it has some: the script, editable
   if (sc.events && (nb || sc.script)) await origEventsOn(sc.script || ORIG_SCRIPT_START);
@@ -97,11 +101,62 @@ async function openOrig(row) {
   S.bankMons = { monsters: Object.values((S.monNames || {})[ORIG] || {}).filter((m) => m.name && m.name !== '???' && (m.level || m.hp))
     .map((m) => ({ spec: `${ORIG}:0x${m.id.toString(16).toUpperCase()}`, id: m.id, tag: ORIG, src: m.id, name: m.name }))
     .sort((a, b) => a.name.localeCompare(b.name)) };
-  S.dirty = false; localSet('orig.' + ORIG, String(row)); $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
+  S.dirty = false; localSet('orig.' + ORIG, key); $('cfgOut').textContent = JSON.stringify(S.config, null, 2);
   inspector(); drawMap(); renderBattle();
-  status(`original ${ORIG} disc: ${nb ? `new battle in row ${row} (a copy of row ${nb.base}, ${S.battle.x1}), battle ${nb.battle_id.toString(16)}`
+  status(`original ${ORIG} disc: ${nb ? `new battle ${key} (a copy of row ${nb.base}, ${S.battle.x1}), battle ${nb.battle_id.toString(16)}`
     : `row ${row} (${S.battle.x1}), battle ${(S.orig.battle_id || 0).toString(16)}`}. Click a unit to change it; `
     + 'Save keeps the edits in the disc\'s project, Build disc makes the patched image, Run in game plays it', 'ok');
+  origFitSoon(0);
+}
+
+// ---- what fits (original discs): the battle as it is being edited against the engine's counts, its sprite sheet and
+// its row's memory (original.fit), shown in the Battle tab and used by the unit palette (monsters off the sheet)
+let origFitTimer = null, origFitSeq = 0;
+function origFitSoon(ms = 900) {
+  if (!S.orig) return;
+  clearTimeout(origFitTimer);
+  origFitTimer = setTimeout(async () => {
+    const seq = ++origFitSeq, key = S.orig.key;
+    S.fitSig = key + JSON.stringify(S.config.battle || {});
+    try {
+      const f = await api(`/api/orig/${ORIG}/fit/${key}`, { battle: S.config.battle || {}, script: S.origEvents ? $('code').value : null });
+      if (seq !== origFitSeq || !S.orig || S.orig.key !== key) return;
+      S.fit = f;
+    } catch (x) { if (seq === origFitSeq) S.fit = { error: x.message }; }
+    renderFit(); syncPalette(true);
+  }, ms);
+}
+// a monster in this battle: 0 its sprite is on the sheet, n the bytes its sprite set takes when loaded, -1 it can't be
+// fielded here, undefined not known yet
+// a monster's choice in the inspector (original discs): off when it can't be fielded here, marked when its sprites load
+function monOpt(x) { return S.orig && monFit(x.id) === -1 ? 'disabled' : ''; }
+function monOptWord(x) { if (!S.orig) return ''; const f = monFit(x.id); return f === -1 ? ' (not on this sheet)' : f > 0 ? ` (+${Math.round(f / 1024)} KB sprites)` : ''; }
+function monFit(id) { const m = S.fit && S.fit.sprites && S.fit.sprites.monsters; return m ? m[id] : undefined; }
+const kbx = (n) => n < 10240 ? `${(n / 1024).toFixed(1)} KB` : `${Math.round(n / 1024)} KB`;
+function fitWords(f) {
+  if (!f) return '<span class="dim">checking what fits...</span>';
+  if (f.error) return `<span class="err">${esc(f.error)}</span>`;
+  const sp = f.sprites, u = f.units, m = f.memory, out = [];
+  const bar = (used, max, warn) => `<span class="fbar ${used > max ? 'over' : used > warn * max ? 'near' : ''}"><i style="width:${Math.min(100, max ? 100 * used / max : 0)}%"></i></span>`;
+  out.push(`<div class="frow" title="The map and sprite sheet come with the row: every battle in it uses them"><b>Map</b> ${esc(f.map || '?')} <b>sheet</b> ${esc(sp.sheet || '?')} (${kbx(sp.sheet_size)})</div>`);
+  if (sp.loads) out.push(`<div class="frow" title="Monsters not on the sheet: their sprite sets are loaded beside it (as S3's bonus battles do), ${sp.max_kinds} kinds at most, as much as the game's largest battle sheet leaves">`
+    + `<b>Off-sheet monsters</b> ${bar(sp.used, sp.room, 0.8)} ${sp.kinds}/${sp.max_kinds} kinds, ${kbx(sp.used)} of ${kbx(sp.room)}</div>`);
+  else out.push(`<div class="frow dim">${sp.mode >= 1 && sp.mode <= 3 ? 'This battle switches fronts: only' : `${ORIG === 'S2' ? 'Scenario 2' : ORIG === 'S1' ? 'Scenario 1' : 'This disc'}'s engine draws`} the monsters on its sheet${sp.mode >= 1 && sp.mode <= 3 ? ' can be fielded' : ''} (the palette greys the others)</div>`);
+  out.push(`<div class="frow" title="Each monster on the field has one of the engine's 60 unit records (0x80-0xBB); a table holds 52 slots; the force fields 12 at most"><b>Monster units</b> ${bar(u.monsters, u.max, 0.9)} ${u.monsters}/${u.max}`
+    + ` ${u.tables.map((t) => `<span class="dim">table ${t.table}: ${t.slots}/${t.max} slots</span>`).join(' ')} <span class="dim">force places ${u.force}${u.force > 12 ? ' (12 fight)' : ''}</span></div>`);
+  if (m.free !== null && m.free !== undefined) {
+    const used = m.room - m.free;
+    out.push(`<div class="frow" title="The scene's memory (${kbx(m.window)}) above the battle file's own data (${kbx(m.data)}): what the battle adds (a longer warp table, its code: a script, stats, light, weather, the sprite list) and, in a shared row, the other battles' bytes"><b>${f.new ? `Row ${f.key.split('.')[0]} memory` : 'Memory for code'}</b> ${bar(used, m.room, 0.85)} ${kbx(m.free)} free of ${kbx(m.room)}`
+      + (f.new && f.shares ? ` <span class="dim">· ${f.row_battles.length} battle${f.row_battles.length > 1 ? 's' : ''} here; one more with every unit changed takes about ${kbx(m.battle)} (room for ${Math.max(0, Math.floor((m.free - 0x60) / m.battle))})</span>` : '') + '</div>');
+  }
+  out.push(`<div class="frow dim">Battle ids left ${f.ids_free} · free rows left ${f.rows_free}${f.new && f.shares ? ` · <a href="#" id="bShare" title="Another battle on this row's map and sprite sheet: its own units, id, way in, exits and script">another battle in this row...</a>` : ''}</div>`);
+  for (const p of f.problems || []) out.push(`<div class="frow err">${esc(p)}</div>`);
+  return out.join('');
+}
+function renderFit() {
+  const el = $('origFit'); if (!el) return;
+  el.innerHTML = fitWords(S.fit);
+  const b = $('bShare'); if (b) b.onclick = (e) => { e.preventDefault(); newBattleDialog(false, true); };
 }
 
 // the Script tab made the battle's own events (a new battle's story, or events added beside a game battle's)
@@ -143,54 +198,78 @@ function origWords() {
   const shared = ((S.origList || []).find((q) => q.row === o.row) || {}).shared || [];
   if (!nb) return `The original ${o.disc} disc's row ${o.row} (${esc(S.battle.x1 || '')}), battle ${(o.battle_id || 0).toString(16)}: edited in place`
     + (shared.length ? `. <b>Its file also plays row${shared.length > 1 ? 's' : ''} ${shared.join(', ')}</b> (the disc's own code may swap monsters per row): an edit here changes ${shared.length > 1 ? 'them' : 'it'} too` : '');
-  const b = (S.origList || []).find((q) => q.row === o.row) || {};
-  return `New battle in row ${o.row}: a copy of row ${nb.base} (${esc(S.battle.x1 || '')}), battle ${nb.battle_id.toString(16)}`
-    + `${nb.name ? `, "${esc(nb.name)}"` : ''} (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
+  const b = (S.origList || []).find((q) => q.key === o.key) || {};
+  const first = o.entry > 1 ? ((S.origList || []).find((q) => q.key === String(o.row)) || {}).new || nb : nb;
+  return (o.entry > 1 ? `Battle ${o.entry} of row ${o.row} (the story's warp gives entry ${o.entry}): on the row's map and sprite sheet, a copy of row ${nb.base} (${esc(S.battle.x1 || '')}), battle ${nb.battle_id.toString(16)}`
+    : `New battle in row ${o.row}: a copy of row ${nb.base} (${esc(S.battle.x1 || '')}), battle ${nb.battle_id.toString(16)}`)
+    + `${first.name ? `, "${esc(first.name)}"` : ''} (its won flag ${(0x380 + nb.battle_id).toString(16)}). The story leads in from scene ${nb.from.scene} ${esc(b.place || '')} exit ${nb.from.exit}`
     + `${nb.after ? ` once flag ${nb.after.toString(16)} is set` : ''} until it is won; won, the force goes on where that exit goes; lost or left: scene ${nb.lost.scene} entry ${nb.lost.entry}.`
-    + ` The base battle's story hooks: ${nb.keep.length ? nb.keep.join(', ') + ' kept, the rest off' : 'off'}`
-    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && !(S.orig.disc === 'S3' && nb.battle_id > 109) && !nb.keep.includes(6) && !nb.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
+    + ` The base battle's story hooks${o.entry > 1 ? ' (the row\'s, set on its first battle)' : ''}: ${first.keep.length ? first.keep.join(', ') + ' kept, the rest off' : 'off'}`
+    + `${(S.battle.tables || []).filter((t) => t.table >= 1 && t.table <= 4).length > 1 && !(S.orig.disc === 'S3' && nb.battle_id > 109) && !first.keep.includes(6) && !first.keep.includes(8) ? ' (so it plays the force\'s own front only)' : ''}`;
 }
 
 // a new battle (original discs): a copy of a battle in a row the game never reaches, led into from a scene's exit until
 // it is won (its won flag guards the way in), its exits back to where that exit went (won) or to a scene (lost, left)
-async function newBattleDialog(edit) {
-  const nb = edit ? S.orig.nb : null, base = nb ? nb.base : S.orig.row;
+// share: one more battle in the open new battle's row (its map and sprite sheet); from a game battle the dialog offers
+// the free rows and the rows that hold copies of it already, with what each can still hold
+async function newBattleDialog(edit, share) {
+  const nb = edit ? S.orig.nb : null, base = nb ? nb.base : share ? S.orig.nb.base : S.orig.row;
   const info = await api(`/api/orig/${ORIG}/newinfo/${base}`);
-  if (!nb && !info.free.length) return modal('<p>Every free row has a new battle already (S3: rows 165-168, the developer rooms). Delete one to make another.</p>');
-  if (!nb && !info.ids.length) return modal('<p>No battle id is left for a new battle like this one.</p>');
+  const later = nb && S.orig.entry > 1;                     // a row's later battle: the row's hooks and name are its first's
+  const shares = share ? info.share.filter((s) => s.row === S.orig.row) : info.share || [];
+  const roomy = (s) => s.free !== null && s.free >= (s.battle || 0) + 0x60;
+  if (!nb && !info.ids.length) return modal(`<p>No battle id is left for a new battle like this one: each battle needs its own (its won flag is 380 + its id), and the ${ORIG} has ${ORIG === 'S3' ? '8 (5 more for copies of the bonus battles)' : ORIG === 'PD' ? '6' : '13'} no scenario's battle uses. Delete a new battle to free one.</p>`);
+  if (!nb && !share && !info.free.length && !shares.some(roomy)) return modal(`<p>Every free row has a new battle already, and the rows that hold copies of this battle are full. Delete one, or make a battle like another of the disc's (its own map).</p>`);
   const place = (s) => `${s.row} ${esc(s.place || '')} (${esc((s.file || '').replace('.BIN', ''))})`;
   const from = nb ? nb.from : info.into || { scene: info.scenes[0].row, exit: 0 }, lost = nb && !nb.lost_auto ? nb.lost : null;
   const hooks = info.story_hooks.filter((k) => info.hooks[k]);
-  modal(`<div class="newbattle"><b>${nb ? `New battle in row ${S.orig.row}` : `A new battle like row ${base} (${esc(S.battle.x1 || '')})`}</b>
-    <p class="dim">A copy of the battle (its map, units and your edits to them) in a row the game never reaches, with its own
-      battle id. The story leads into it from a scene's exit until it is won; won, the force goes on where that exit went.</p>
-    ${nb ? '' : `<label>row <select id="nbRow">${info.free.map((r) => `<option value="${r.row}">${place(r)}</option>`).join('')}</select></label>
-      <span class="dim">battle id ${info.ids[0].toString(16)}</span>`}
+  const per = info.battle || 0x400, fitN = (free) => Math.max(0, Math.floor((free - 0x60) / per));
+  const sp = info.sprites || {};
+  // what a battle like this can be, before any work on it: the map and sheet it keeps, the monsters it can field, the
+  // memory a row of them has, the ids and rows left
+  const can = `<div class="nbfit"><b>What a battle like this can be</b>
+      <div>Its map is the base's (${esc(info.map || '?')}) and so is its sprite sheet (${esc(sp.sheet || '?')}, ${kbx(sp.sheet_size || 0)}): units can be moved, swapped, added and given orders, the map itself stays.
+        ${sp.loads ? `Monsters not on the sheet can be fielded too: up to ${sp.max_kinds} kinds, ${kbx(sp.room)} of sprites beside the sheet.` : `Only the monsters on the sheet can be fielded (${ORIG === 'S2' ? 'Scenario 2\'s' : ORIG === 'S1' ? 'Scenario 1\'s' : 'this disc\'s'} engine loads no more${sp.mode >= 1 && sp.mode <= 3 ? '; this battle switches fronts' : ''}).`}</div>
+      <div>The scene's memory above this battle's data: ${kbx(info.room)}. One row holds its battles side by side: about ${fitN(info.room)} like this one with every unit changed (${kbx(per)} each), fewer with scripts, stats, light or weather (their code).</div>
+      <div>Battle ids left: ${info.ids.length} (each battle needs one) · free rows left: ${info.free.length} (a row: one map).</div></div>`;
+  const whereBox = nb ? '' : `<div class="bhead">where</div>${share ? '' : info.free.map((r, k) => `<label title="A row of its own: this map and sprite sheet, ${kbx(info.room)} for its battles"><input type="radio" name="nbWhere" value="row:${r.row}" ${k === 0 && !share ? 'checked' : ''}> row ${place(r)}: a row of its own <span class="dim">(room for about ${fitN(info.room)})</span></label>`).join('')}
+      ${shares.map((s, k) => `<label title="${s.problems.length ? esc(s.problems[0]) : `Beside the row's ${s.battles} battle${s.battles > 1 ? 's' : ''}: the same map and sprite sheet, its own units, id, way in, exits and script`}"><input type="radio" name="nbWhere" value="share:${s.row}" ${roomy(s) ? '' : 'disabled'} ${(share || !info.free.length) && k === 0 && roomy(s) ? 'checked' : ''}> beside the ${s.battles} battle${s.battles > 1 ? 's' : ''} in row ${s.row} <span class="dim">(${s.free === null ? 'doesn\'t build: ' + esc(s.problems[0] || '') : `${kbx(s.free)} free: room for about ${fitN(s.free)}`})</span></label>`).join('')}
+      <span class="dim">battle id ${info.ids[0].toString(16)} · it starts from ${share ? 'this battle\'s units and edits' : 'this battle\'s units and your edits to them'}</span>`;
+  modal(`<div class="newbattle"><b>${nb ? (later ? `Battle ${S.orig.entry} of row ${S.orig.row}` : `New battle in row ${S.orig.row}`) : share ? `Another battle in row ${S.orig.row}` : `A new battle like row ${base} (${esc(S.battle.x1 || '')})`}</b>
+    <p class="dim">A copy of the battle in a row the game never reaches, with its own battle id. The story leads into it from a
+      scene's exit until it is won; won, the force goes on where that exit went.${share || later ? ' Battles sharing a row are told apart by the entry number the story\'s warp gives.' : ''}</p>
+    ${nb ? '' : can}${whereBox}
     <div class="bhead">the way in</div>
     <label>from scene <select id="nbScene">${info.scenes.map((s) => `<option value="${s.row}" ${s.row === from.scene ? 'selected' : ''} ${s.way_in[0] ? '' : 'disabled'} title="${esc(s.way_in[1])}">${place(s)}${s.way_in[0] ? (s.way_in[1] === 'checked in the game' ? '' : '  (not checked)') : '  (can\'t: ' + esc(s.way_in[1]) + ')'}</option>`).join('')}</select></label>
     <label>its exit <select id="nbExit"></select></label>
     <label title="A story flag (hex): until it is set the exit leads where it always did, then into the battle. A battle's won flag (380 + its id) makes it 'after that battle'. Empty: from the start of the game">not before story flag <input id="nbAfter" value="${nb && nb.after ? nb.after.toString(16) : ''}" placeholder="from the start" style="width:8em"></label>
-    <span class="dim">The exit's own story turns (a pending event or battle on it) still come first.</span>
-    <label title="The place a save made during this battle shows in the file list. Empty: the base battle's">place name <input id="nbName" value="${esc(nb && nb.name || '')}" placeholder="as the base battle's" maxlength="24" style="width:16em"></label>
+    <span class="dim">The exit's own story turns (a pending event or battle on it) still come first.${(share || later) ? ' Another battle of the row on the same exit: give its won flag here so this one comes after it.' : ''}</span>
+    ${share || later ? '' : `<label title="The place a save made during this battle shows in the file list (the row's battles share it). Empty: the base battle's">place name <input id="nbName" value="${esc(nb && nb.name || '')}" placeholder="as the base battle's" maxlength="24" style="width:16em"></label>`}
     <div class="bhead">lost or left (Egress)</div>
     <label title="Led in from a battle's exit: where that battle's own defeat goes, so it isn't fought again"><input type="radio" name="nbLost" value="back" ${lost ? '' : 'checked'}> back to the scene it came from</label>
     <label><input type="radio" name="nbLost" value="set" ${lost ? 'checked' : ''}> scene <input id="nbLostScene" type="number" value="${lost ? lost.scene : ''}" style="width:5em">
       entry <input id="nbLostEntry" type="number" value="${lost ? lost.entry : ''}" style="width:4em"></label>
-    <div class="bhead">the base battle's story <span class="dim">(ticked: kept; the rest are off: no talk, cutscenes or story flags from them)</span></div>
+    ${share || later ? '<div class="dim">The base battle\'s story hooks and the place name are the row\'s (set on its first battle).</div>' : `<div class="bhead">the base battle's story <span class="dim">(ticked: kept; the rest are off: no talk, cutscenes or story flags from them${info.share.length ? '; the row\'s other battles keep the same' : ''})</span></div>
     ${info.fronts > 1 && !info.bonus ? `<span class="dim">This battle has ${info.fronts} fronts, and hooks 6 and 8 move the force between them: with both off the copy plays the force's own front only (the other fronts' monsters stay off the field). Keeping them brings their talk and recruits too.</span>` : ''}
     ${hooks.map((k) => info.always[k] ? `<label class="nbhook" title="Always kept: it ${esc(info.always[k])}"><input type="checkbox" checked disabled> <b>${k}</b> ${esc(info.hooks[k])} <span class="dim">(always kept: it ${esc(info.always[k])})</span></label>`
       : `<label class="nbhook"><input type="checkbox" data-hook="${k}" ${nb && nb.keep.includes(k) ? 'checked' : ''}> <b>${k}</b> ${esc(info.hooks[k])}</label>`).join('')
-      || '<span class="dim">none: the base battle has no story hooks</span>'}
+      || '<span class="dim">none: the base battle has no story hooks</span>'}`}
     </div>`, async () => {
     const after = $('nbAfter').value.trim().replace(/^0x/i, '');
     if (after && !/^[0-9a-f]{1,3}$/i.test(after)) { status('"not before story flag" takes a flag number in hex (e.g. 3d7)', 'err'); return false; }
-    const body = { from: { scene: +$('nbScene').value, exit: +$('nbExit').value },
-      keep: [...document.querySelectorAll('[data-hook]')].filter((c) => c.checked).map((c) => +c.dataset.hook),
-      after: after ? parseInt(after, 16) : 0, name: $('nbName').value.trim(), lost: null };
+    const body = { from: { scene: +$('nbScene').value, exit: +$('nbExit').value }, after: after ? parseInt(after, 16) : 0, lost: null };
+    if ($('nbName')) body.name = $('nbName').value.trim();
+    if (!(share || later)) body.keep = [...document.querySelectorAll('[data-hook]')].filter((c) => c.checked).map((c) => +c.dataset.hook);
     if (document.querySelector('[name=nbLost]:checked').value === 'set') body.lost = { scene: +$('nbLostScene').value, entry: +$('nbLostEntry').value };
     try {
-      if (nb) { await api(`/api/orig/${ORIG}/new/${S.orig.row}`, body); await loadOrig(S.orig.row); }
-      else { const row = +$('nbRow').value; await api(`/api/orig/${ORIG}/new`, Object.assign(body, { row, base })); S.dirty = false; await loadOrig(row); }
+      if (nb) { await api(`/api/orig/${ORIG}/new/${S.orig.key}`, body); await loadOrig(S.orig.key); }
+      else {
+        const w = (document.querySelector('[name=nbWhere]:checked') || {}).value;
+        if (!w) { status('pick where the battle goes', 'err'); return false; }
+        const [kind, row] = w.split(':');
+        const made = await api(`/api/orig/${ORIG}/new`, Object.assign(body, { row: +row, base, share: kind === 'share', copy: S.orig.key }));
+        S.dirty = false; await loadOrig(made.key);
+      }
       status(nb ? 'saved the new battle\'s way in' : 'new battle made: edit its units, then Run in game', 'ok');
     } catch (x) { status(x.message, 'err'); return false; }
   }, nb ? 'Save' : 'Make it');
@@ -204,10 +283,14 @@ async function newBattleDialog(edit) {
   $('nbScene').onchange = fillExits; await fillExits();
 }
 async function deleteNewBattle() {
-  if (!confirm(`Delete the new battle in row ${S.orig.row} and its edits? (The disc's own scenes and battles are not touched.)`)) return;
-  await api(`/api/orig/${ORIG}/new/${S.orig.row}`, { delete: true });
-  S.dirty = false; localSet('orig.' + ORIG, String(S.orig.nb.base)); await loadOrig(S.orig.nb.base);
-  status('new battle deleted', 'ok');
+  const others = ((S.fit && S.fit.row_battles) || []).filter((b) => b.key !== S.orig.key);
+  const what = S.orig.entry > 1 ? `battle ${S.orig.key} (the row's other battles stay)`
+    : `the new battle in row ${S.orig.row}${others.length ? ` and the row's ${others.length} other battle${others.length > 1 ? 's' : ''} (${others.map((b) => b.key).join(', ')})` : ''}`;
+  if (!confirm(`Delete ${what} and the edits? (The disc's own scenes and battles are not touched.)`)) return;
+  await api(`/api/orig/${ORIG}/new/${S.orig.key}`, { delete: true });
+  const next = S.orig.entry > 1 ? String(S.orig.row) : String(S.orig.nb.base);
+  S.dirty = false; localSet('orig.' + ORIG, next); await loadOrig(next);
+  status('deleted', 'ok');
 }
 
 async function loadScenes(pick) {
@@ -2349,11 +2432,12 @@ function renderBattle() {
       <b>${sum.on.length}</b> enemies on the field${lv.length ? `, level ${Math.min(...lv)}-${Math.max(...lv)} (mean ${(lv.reduce((a, v) => a + v, 0) / lv.length).toFixed(1)}), ${hp} HP in all` : ''}${sum.res ? `; ${sum.res} reinforcement${sum.res > 1 ? 's' : ''}` : ''}${sum.ally ? `; ${sum.ally} all${sum.ally > 1 ? 'ies' : 'y'}` : ''}${sum.inert ? `; ${sum.inert} not needed for victory (barrels)` : ''}${sum.off ? `; ${sum.off} not on the field` : ''}.
       The force: ${places.filter((p) => !p.who && !p.removed).length} places${places.some((p) => p.who) ? ', guests ' + places.filter((p) => p.who).map((p) => esc(p.who)).join(', ') : ''}.
       <div class="dim">${ro() ? 'A game battle (read only)' : S.orig ? origWords() : `On ${esc(S.battle.x1 || '')}, ${S.battle.tag} battle ${S.battle.battle_id.toString(16)}`}${S.template ? '' : '; ' + exits.join('; ')}.</div>
-      ${S.orig ? `<div class="bnew">${S.orig.nb ? '<button id="bNewEdit" title="Where the story leads into it, where a loss sends the force, which of the base battle\'s story hooks it keeps">Way in and story...</button> <button id="bNewDel">Delete this new battle</button>'
+      ${S.orig ? `<div class="bnew">${S.orig.nb ? `<button id="bNewEdit" title="Where the story leads into it, where a loss sends the force${S.orig.entry > 1 ? '' : ', which of the base battle\'s story hooks it keeps'}">Way in and story...</button> <button id="bNewDel">${S.orig.entry > 1 ? 'Delete this battle' : 'Delete this new battle' + ((S.fit && S.fit.row_battles || []).length > 1 ? ' and its row\'s others' : '')}</button>`
         : ORIG === 'S1' ? '<span class="dim">S1 keeps every scene\'s exits in one table in X002, so new battles need engine work there; its own battles are edited in place.</span>'
-        : '<button id="bNew" title="A copy of this battle in a row the game never reaches, with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}
+        : '<button id="bNew" title="A copy of this battle in a row the game never reaches (or in a row that holds copies of it already), with its own id, led into from a scene\'s exit until it is won">New battle like this one...</button>'}
         ${!S.orig.nb && S.origCanEvents && !S.origEvents ? '<button id="bEvents" title="Lines, win and lose rules, reinforcements, AI changes: battle events of your own beside the game\'s story (which still runs first)">Add battle events</button>' : ''}
         ${!S.orig.nb ? '<button id="bStory" title="What the game\'s own code does in this battle (its hooks), outlined">The game\'s story</button>' : ''}</div>` : ''}</div>
+    ${S.orig ? `<div class="bhead">what fits <span class="dim">(checked as you edit: the engine's counts, this battle's sprite sheet, the scene's memory)</span></div><div id="origFit" class="ofit">${fitWords(S.fit)}</div>` : ''}
     ${extrasOn() ? lightBox() : ''}
     <table class="bunits"><thead><tr><th title="the unit's number in battle events (0x80 on)">unit</th>${named ? '<th title="its name in the script (cast NAME = unit 0x..)">name</th>' : ''}<th>monster</th>
       <th title="level">Lv</th><th>HP</th><th>MP</th><th title="attack">Atk</th><th title="defense">Def</th><th title="agility">Agi</th><th title="move">Mv</th>
@@ -2366,6 +2450,7 @@ function renderBattle() {
   for (const r of box.querySelectorAll('[data-slot]')) r.onclick = () => selectUnit(+r.dataset.t, r.dataset.slot);
   if ($('bAddPlace')) $('bAddPlace').onclick = addPlace;
   bindLight();
+  renderFit();
   const fail = (x) => status(x.message, 'err');
   if ($('bNew')) $('bNew').onclick = () => (S.dirty ? save() : Promise.resolve()).then(() => newBattleDialog(false)).catch(fail);
   if ($('bNewEdit')) $('bNewEdit').onclick = () => newBattleDialog(true).catch(fail);
@@ -2406,7 +2491,7 @@ function slotInspector(box) {
     const a = b.add[sl.added], bm = (S.bankMons && S.bankMons.monsters) || [];
     const barrel = (bm.find((x) => x.spec === a.monster) || {}).id === 0x5F;
     box.innerHTML = `<span class="title">${barrel ? 'Barrel' : 'Added monster'}</span><span class="dim">table ${t}, after the base battle's slots${barrel ? ': breaks when hit; its flag keeps it broken' : ' (AI settings of its first monster slot)'}</span>
-      <label>monster <select id="slMon">${bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === a.monster ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)})</option>`).join('')}</select></label>
+      <label>monster <select id="slMon">${bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === a.monster ? 'selected' : ''} ${monOpt(x)}>${esc(x.name)} (${x.tag} ${x.src.toString(16)})${monOptWord(x)}</option>`).join('')}</select></label>
       <label>holds ${itemSelect('slItem', a.item)}</label>
       ${barrel ? `<label>flag <input id="slFlag" value="${esc(a.flag !== undefined ? String(a.flag) : '')}" style="width:70px"> <span class="dim">(set once broken)</span></label>` : AI_SELECT(true)}
       ${cellInputs}${faceSel(a.facing, 'as the slot it copies')}<button id="slDel">Remove</button>
@@ -2445,7 +2530,7 @@ function slotInspector(box) {
   }
   const m = slotMonster(t, sl), bm = (S.bankMons && S.bankMons.monsters) || [];
   const key = `${t}:${sl.slot}`, allKey = Object.keys(b.enemies || {}).find((k) => parseNum(k) === sl.id);
-  const opts = bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === m.spec ? 'selected' : ''}>${esc(x.name)} (${x.tag} ${x.src.toString(16)} -> id ${x.id.toString(16)})</option>`).join('');
+  const opts = bm.map((x) => `<option value="${esc(x.spec)}" ${x.spec === m.spec ? 'selected' : ''} ${x.spec === m.spec ? '' : monOpt(x)}>${esc(x.name)} (${x.tag} ${x.src.toString(16)} -> id ${x.id.toString(16)})${monOptWord(x)}</option>`).join('');
   box.innerHTML = `<span class="title">Monster slot</span>
     <span class="dim">table ${t} slot ${sl.slot}, cell ${sl.x},${sl.y}; the base battle has ${S.battle.tag} monster ${sl.id.toString(16)}${m.missing ? ' - <b style="color:var(--red)">not in the bank</b>' : ''}</span>
     <label>monster <select id="slMon"><option value="">(the base monster)</option>${opts}</select></label>
@@ -3643,11 +3728,12 @@ $('entryPick').onchange = (e) => { S.entry = +e.target.value; rebuildSchedule();
 
 async function save() {
   if (S.orig) {                                       // an original disc's battle: its edits to the disc's project
-    S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.row}`,
+    S.config.battle = await api(`/api/orig/${S.orig.disc}/battle/${S.orig.key}`,
       Object.assign({ battle: S.config.battle }, S.origEvents ? { script: $('code').value } : {}));
-    S.dirty = false; status(`saved row ${S.orig.row} to the ${S.orig.disc} project`, 'ok');
-    const o = [...$('scenePick').options].find((q) => q.value === 'orig:' + S.orig.row);
-    if (o) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length ? '  [edited]' : '');
+    S.dirty = false; status(`saved ${S.orig.nb ? 'battle ' + S.orig.key : 'row ' + S.orig.row} to the ${S.orig.disc} project`, 'ok');
+    const o = [...$('scenePick').options].find((q) => q.value === 'orig:' + S.orig.key);
+    if (o && !S.orig.nb) o.textContent = o.textContent.replace(/\s+\[edited\]$/, '') + (Object.keys(S.config.battle).length ? '  [edited]' : '');
+    origFitSoon(0);
     return;
   }
   if (!S.name) return;
@@ -3712,7 +3798,7 @@ $('scenePick').onchange = (e) => {
   if (v === '__game') {                               // the game's own scenes: the Game scenes dialog
     e.target.value = S.template ? '' : S.name; $('btnGame').click(); return;
   }
-  if (v && v.startsWith('orig:')) { openOrig(+v.slice(5)).catch((x) => status(x.message, 'err')); return; }
+  if (v && v.startsWith('orig:')) { openOrig(v.slice(5)).catch((x) => status(x.message, 'err')); return; }
   if (v) openScene(v);
 };
 
@@ -3755,7 +3841,7 @@ $('btnRun').onclick = async () => {
     }
     S.game.watch = runWatch();
     if (S.orig) {                                     // the disc's patched copy, from a town state of that disc
-      const r = await api(`/api/orig/${S.orig.disc}/run/${S.orig.row}`, { entry: 0, setup,
+      const r = await api(`/api/orig/${S.orig.disc}/run/${S.orig.key}`, { entry: 0, setup,
         watch: { flags: Object.keys(S.game.watch.flags).map(Number), counters: Object.keys(S.game.watch.counters).map(Number) } });
       if (!r.ok) { modal(`<h3>Build failed</h3><pre>${esc(r.output)}</pre>`); return; }
       S.game.seq = -1; pollGame(); return;
@@ -4013,10 +4099,14 @@ S.palRes = localGet('palRes') === '1';
 S.palCast = false;
 S.palSort = localGet('palSort') || 'level';
 const unitPalette = () => !!S.battle && !S.palCast;
-function syncPalette() {
-  const on = unitPalette(), key = on ? `${S.name}|${((S.bankMons || {}).monsters || []).length}|${S.palRes}|${S.palSort}` : '';
+function syncPalette(force) {
+  const on = unitPalette(), key = on ? `${S.name}|${((S.bankMons || {}).monsters || []).length}|${S.palRes}|${S.palSort}|${S.fit ? S.fit.key : ''}` : '';
   document.body.classList.toggle('unitpal', on);
-  if (key !== S.palKey) { S.palKey = key; renderCast(); }
+  if (key !== S.palKey || (force && on)) { S.palKey = key; renderCast(); }
+  if (S.orig && S.fit !== null) {                      // an edit since the last check: what fits, again (shortly)
+    const sig = S.orig.key + JSON.stringify(S.config.battle || {});
+    if (sig !== S.fitSig) { S.fitSig = sig; origFitSoon(); }
+  }
 }
 function paletteMonsters() {
   let ms = (S.bankMons && S.bankMons.monsters) || [];
@@ -4034,14 +4124,22 @@ function renderUnitPalette() {
       ['Def', 'defence', (st) => st.defense], ['Agi', 'agility', (st) => st.agility]];
   let rows = paletteMonsters().filter(({ m, st }) => !q || (st.name || m.name || '').toLowerCase().includes(q) || m.id.toString(16) === q.replace(/^0x/, ''));
   const sk = cols.find((c) => c[0] === S.palSort);
-  rows.sort((a, b) => (sk ? (sk[2](a.st) ?? -999) - (sk[2](b.st) ?? -999) : 0) || (a.st.level || 0) - (b.st.level || 0) || a.m.name.localeCompare(b.m.name));
+  // an original disc's battle: the monsters it can't field (not on its sprite sheet, and none can be loaded) last, greyed
+  const fits = (m) => (S.orig ? monFit(m.id) : 0), nofit = (m) => fits(m) === -1;
+  rows.sort((a, b) => (nofit(a.m) - nofit(b.m)) || (sk ? (sk[2](a.st) ?? -999) - (sk[2](b.st) ?? -999) : 0) || (a.st.level || 0) - (b.st.level || 0) || a.m.name.localeCompare(b.m.name));
   const can = !ro();
+  const sp = S.orig && S.fit && S.fit.sprites;
+  const fitCell = (m) => { const f = fits(m); return !S.orig || f === undefined ? '' : f === 0 ? '<td class="fit" title="Its sprite is on this battle\'s sheet">●</td>'
+    : f > 0 ? `<td class="fit load" title="Not on this battle's sheet: its sprite set (${kbx(f)}) is loaded beside it">+${Math.round(f / 1024)}K</td>`
+    : '<td class="fit no" title="Not on this battle\'s sprite sheet, and this battle can\'t load more">✕</td>'; };
   box.innerHTML = `<div class="palbar"><button id="palCast" title="The characters (for a battle script's lines)">cast</button>
       <span class="palmode"><button data-pm="0" class="${S.palRes ? '' : 'on'}" title="Level, HP, MP, attack, defence, agility">stats</button><button data-pm="1" class="${S.palRes ? 'on' : ''}" title="Resistances to Earth, Fire, Ice, Spark, Wind, Light and Dark">resist</button></span></div>
-    <div class="dim casthint">${can ? 'Drag a monster onto the map to add it there.' : 'A game battle: read only.'} Click a column to sort.</div>
-    <table class="palunits"><thead><tr><th></th>${cols.map((c) => `<th data-sort="${c[0]}" title="${esc(c[1])}" class="${S.palSort === c[0] ? 'on' : ''}">${c[0]}</th>`).join('')}</tr></thead>
-    <tbody>${rows.map(({ m, st }, i) => `<tr draggable="${can}" data-i="${i}" title="${esc(palTip(m, st))}"><td class="spr">${st.map === false ? '' : `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" draggable="false" onerror="this.style.visibility='hidden'">`}</td>`
-      + cols.map((c) => { const v = c[2](st); return `<td class="num${S.palRes && v ? (v > 0 ? ' good' : ' bad') : ''}">${v ?? ''}</td>`; }).join('') + '</tr>').join('')}</tbody></table>
+    <div class="dim casthint">${can ? 'Drag a monster onto the map to add it there.' : 'A game battle: read only.'} Click a column to sort.${sp ? (sp.loads
+      ? ` ● on this map's sprite sheet; +K loaded beside it (${sp.kinds}/${sp.max_kinds} kinds, ${kbx(sp.used)} of ${kbx(sp.room)} used)`
+      : ' ● on this map\'s sprite sheet; ✕ the others can\'t be fielded here') : ''}</div>
+    <table class="palunits"><thead><tr><th></th>${S.orig ? '<th title="Its sprite: on this battle\'s sheet (●), loaded beside it (+K), or not possible here (✕)"></th>' : ''}${cols.map((c) => `<th data-sort="${c[0]}" title="${esc(c[1])}" class="${S.palSort === c[0] ? 'on' : ''}">${c[0]}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(({ m, st }, i) => `<tr draggable="${can && !nofit(m)}" data-i="${i}" class="${nofit(m) ? 'nofit' : ''}" title="${esc(palTip(m, st))}${nofit(m) ? '\n\nNot on this battle\'s sprite sheet: it can\'t be fielded here' : ''}"><td class="spr">${st.map === false ? '' : `<img src="/monster/${m.tag}/${m.src}_map.png" alt="" draggable="false" onerror="this.style.visibility='hidden'">`}</td>`
+      + fitCell(m) + cols.map((c) => { const v = c[2](st); return `<td class="num${S.palRes && v ? (v > 0 ? ' good' : ' bad') : ''}">${v ?? ''}</td>`; }).join('') + '</tr>').join('')}</tbody></table>
     ${rows.length ? '' : '<div class="dim" style="padding:6px">No monsters for this battle yet.</div>'}`;
   $('palCast').onclick = () => { S.palCast = true; syncPalette(); };
   for (const b of box.querySelectorAll('[data-pm]')) b.onclick = () => { S.palRes = b.dataset.pm === '1'; localSet('palRes', S.palRes ? '1' : ''); syncPalette(); };
@@ -4068,6 +4166,8 @@ function palTip(m, st) {
 }
 function addMonsterAt(spec, x, z) {
   if (ro()) { status('a game battle is read only'); return; }
+  const id = parseInt(String(spec).split(':')[1], 16);
+  if (S.orig && monFit(id) === -1) { status(`monster ${spec} is not on this battle's sprite sheet, and this battle can't load more: pick one marked ● or +K`, 'err'); return; }
   const t = slotTables().find((q) => q.slots.some((sl) => sl.id >= 0 && sl.id !== 0x5B && !(sl.added !== undefined && sl.force))) || slotTables()[0];
   if (!t) return;
   const b = S.config.battle; b.add = b.add || [];
