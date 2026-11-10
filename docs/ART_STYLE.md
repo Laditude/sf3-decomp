@@ -159,8 +159,10 @@ own art, within the ranges below.
 
 ### Ears
 
-- Human: one large flat quad each side, angled out and back, at the eye line to the nose. Elf: a long two-triangle
-  blade (a light and a shaded half), length and rise per character.
+- Human: a large flat piece each side, angled out and back, at the eye line to the nose, in two halves: the half
+  next to the head in the shaded skin (the hollow), set a little forward and out, and the outer half (the rim) in
+  the skin. One flat skin quad read as covered over from the side (the owner on Lowe, 9 Nov). Elf: a long
+  two-triangle blade (a light and a shaded half), length and rise per character.
 
 ### Hair
 
@@ -181,10 +183,32 @@ own art, within the ranges below.
   between its points. Rooted high on the crown, the same locks read as thin strands over a bare forehead.
   **Joined to the hair:** under the clumps a short sheet across the front from just above the hairline, jagged at
   its edge and longer on the side the fringe sweeps to (a curtain "near", "lengths"), so fringe and hair are one
-  mass; alone, the clumps hung apart from the hair (Odd-Eye's). **Over any headband:** the sheet's top and the
-  clumps' roots lifted off the shell past the band ("lift", "root_out"), or the band shows through them (Max's,
-  Deanna's); the band then shows only where the fringe leaves it. The hair round the head full too (volume 1.3
-  to 1.37 for a puffy head of hair: Max's, Odd-Eye's).
+  mass; alone, the clumps hung apart from the hair (Odd-Eye's). **Over any headband:** the clumps folded out past
+  the band ("root_out" lifts their ridge) and the fringe drawn over it by its sort (0xC1); the band then shows only
+  where the fringe leaves it. The hair round the head full too (volume 1.3 to 1.42 for a puffy head of hair: Max's,
+  Odd-Eye's).
+- **Every piece grows out of the hair** (the owner's "float", 9 Nov). Locks, curtains and sideburns start inside
+  the shell (headmodel TUCK, 0.92 of its distance out), so no gap shows above or beside them from any side. Set on
+  the shell's smooth surface, its faceted cells left gaps under them; lifted off it to clear a band, they floated.
+  Deeper is not better for everything: a blade's long base trailing back inside the shell showed through the hair
+  in the Saturn's sort (Max's back blades), so blades stay just under it (0.97). A piece of another colour than the
+  shell (a fringe under a cap, dark sideburns under a bandana) starts right at the shell's edge, or its hidden root
+  is drawn over the shell in that colour.
+- **Follow the art's fringe, not a pattern** (the owner, 9 Nov: many fringes were the same triangles across the
+  forehead; nine heads shared one three-lock set). Read the art's parting, how many locks, their widths, lengths
+  and sweep, and whether they end in points or in rounded clumps. **Thick, distinct locks** (Mae's) end blunt and
+  rounded ("tip_w" about 0.55, "round" 0.04), folded well out (ridge 0.26 to 0.28): a few big clumps, not a row of
+  spikes. **Long strands under a cap** (Hans's): parted in the middle, a narrow blunt end (tip_w 0.25), with a
+  longer framing lock outside each. **Messy hair** (Lowe's): five strands of uneven widths and lengths, parted to
+  one side.
+- **Thicker hair.** Where the art's hair stands off the head, grow the shell further (Max 1.42, Mae and Lowe 1.28
+  to 1.3) and fold the fringe's locks further out; flat hair reads as a helmet. (Not yet tried: the hair's lower
+  edge standing off the head; it is shared with the face's top edge.)
+- **Sideburns lie on the face** (the owner, 9 Nov: hair hung beside the face read as detached chevrons pointing
+  down by the ears). Hair down the side of the face in front of the ear (64 to 94 degrees) is a strip from under
+  the shell's side edge lying just off the cheek ("sideburns", out 0.03), narrowing a little toward a blunt end
+  (tip 0.7 to 0.8), bending once to follow the cheek (rows 2; one flat quad where polygons are short). Long hair
+  framing the face is the same strip carried on past the jaw, hanging straight down below it.
 - **Combed hair shows its lines** where the art draws them (Hawel's): thin strips in a darker shade lying on the
   shell from the hairline over the crown to the back ("lines"). The one exception to one colour for hair.
 - **Bald heads and crests.** A bald scalp is skin (no hairline); a mohawk grows out of it along the middle from the
@@ -217,9 +241,14 @@ own art, within the ranges below.
 - **Back hair** comes down to a point over the nape, angled in toward the neck, hiding it from behind, ending
   about 0.1 to 0.2 U below the chin (Synbios and Medion 1.12 U below the eye line, Julian 1.19, Murasame 1.11).
 - Long hair hangs as strips with pointed ends; strands may alternate between two close shades of the hair colour.
-  Locks framing the face hang beside it from in front of the ears (60 to 94 degrees), bowed out past the cheeks;
+  Locks framing the face are sideburns carried on below the jaw (above), in front of the ears (60 to 94 degrees);
   rooted further forward they cut through the cheeks (Dawn's), which the Saturn's sort shows as pieces swapping in
   front and behind as the camera moves.
+- **Left and right as the game draws them.** The model's left is +x and the Saturn draws it on the viewer's right
+  as the head faces them (Minto's feather in Beetle, 9 Nov). The review renders drew mirror images until then, so
+  three heads built to match the art in them were the wrong way round in the game (Minto, Ruburan, Deanna;
+  headmodel "mirror": true puts their one-sided parts across). Check a part, a parting or a sweep against the art
+  in a render drawn the game's way.
 - Silhouette and colour are the character's: follow their art for parting, length, spikes and stray strands.
 
 ### Bands and gear
@@ -236,6 +265,10 @@ own art, within the ranges below.
   there was wrong (the owner, 9 Nov). A band painted across the face shows only below the hairline: for a deep
   one, move the front hairline a row higher (Polnareff's at row 1, the band 0.13 to 0.32), or the shell hides its
   top half.
+- **A metal plate on a band** (Max promoted's, the owner, 9 Nov: "a thick white metal section in the front
+  middle"): a quad standing off the forehead over the band's middle, taller than the band (1.9 of its height,
+  about 20 degrees each side), and a lighter top edge back to the head so it shows thick ("headband" "plate").
+  Built, not painted: painted, it has no thickness from the side.
 - **Glasses** on a young face are painted: round dark rims a texel or two thick about each eye where it sits, a
   bridge across the nose, arms out to the sides, a small white glint high on each lens (Hawel's). The disc's one
   pair (Unoma's, an old man's) is built frames standing off the face; study it before building a pair.
@@ -292,9 +325,12 @@ own art, within the ranges below.
 - **Gear heights are fractions of the head part's box, which runs down the neck:** half a box up is a head's
   height above the crown. Musashi's first horns, given 0.75 upward, stood far above his helmet; out sideways,
   0.15 up at the tips, they sit as the art's do.
-- **A pointed soft cap** (Hans's, Diane's archer caps): the shell in the cap's colour, its band the rim (Hans's
-  yellow), the hair as coloured locks under it and a curtain behind. Its point is a broad cone (four or five
-  sides, radius 0.5 to 0.62) from near the crown, leaning the way the art's flops: forward and to one side.
+- **A pointed soft cap** (Hans's, Diane's archer caps): the cap's band level all round the head (the owner on
+  Hans, 9 Nov): as the shell's rim it followed the hairline's rows, high at the front and low behind, and the cap's
+  side looked odd. Hans's now: the shell is his hair (pale), the cap a cone over the crown (eight sides, radius
+  0.86 of the head's half-width, its tip leaning back) and its band a ring at one height ("band", 0.12 of the box
+  high, grown 1.12, wider than the cone's foot), the fringe from under the band. Diane's is still the shell-and-rim
+  cap. A cone wider than the head reads as a witch's hat.
 - **A mask over the lower face is painted** (Hanzou's cloth mask, Musashi's face guard). Paint goes on after the
   mouth, so a polygon from below the eyes (0.62 of the height) to under the chin hides the mouth. The neck stub
   goes in the mask's colour. A ninja's hood is a coif (hairline side 7, no ears) with a band low over the brow:
@@ -348,8 +384,10 @@ own art, within the ranges below.
 ## 5. Checks before a head is shown or shipped
 
 0. Previews light per vertex and sort as the Saturn does (scratch gouraud.py: locks with sort byte 0xC1 by their
-   nearest corner; sorted by their middles a face polygon hid Max's fringe). Look from below too (under.py): skin
-   under the jaw, nothing hanging in front of the neck.
+   nearest corner; sorted by their middles a face polygon hid Max's fringe), and draw left and right as it does
+   (+x on the viewer's right; until 9 Nov they were mirror images). Look from below too (under.py): skin under the
+   jaw, nothing hanging in front of the neck. Look from both sides and behind (look.py): no gap under a piece of
+   hair, nothing hidden inside the shell showing through it.
 0. No face polygon's edge across an eye (scratch eyecross.py); where the art's fringe stops above the brows, its
    tips above them (fringecheck.py); a fringe over an eye seen from both sides (under.py), the eye clear of it;
    the eyes against the disc's on a 0.05 U grid (eyegrid.py; WIRE=tex draws each polygon's texels).

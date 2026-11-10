@@ -772,6 +772,52 @@ eyecmp.py); the front hair's lower edge of Medion, Synbios and Julian (fringe.py
     (one over).
   - Beetle: Max 26/17, Hans 34/11, Tao 33/15, Diane 34/17, Anri 34/17, Arthur 34/15, Lyle 34/14, Kokichi 36/14 (the
     Wing Knight body; his head sits on it, small in the bird's hunched poses), Hanzou 35/15, Musashi 35/14.
+- **The owner's review of the first six, and the common faults** (9 Nov evening; the user, going through every head
+  on the face sheet: floating bits of hair ("float"), many fringes the same triangles across the forehead, hair
+  flatter than the art, sideburns standing off by the ears as downward chevrons, heads inverted against their art;
+  Max's neck too thick, his hair thicker, clipping his band's side; Max promoted a thick white metal plate on the
+  band; Lowe's side of the head odd, inside the ear covered; Hans's fringe, his cap's yellow rim level all round,
+  its side odd; Tao's sideburns detached; Mae's hair distinct thick locks, not a spiky fringe). The faults over all
+  76 heads: Work/roster/hair_audit.md (scratch audit.py).
+  - **Inverted:** the review renders (scratch gouraud.py, x8view.render) drew +x on the viewer's left. The Saturn
+    draws it on the right as the head faces them: Minto's feather (+x) shows right of her face in Beetle (ct
+    Minto, c01 frame 420) and left in the renders. Both renderers fixed (the light's x turned too, so it still
+    comes from the screen's upper left). Drawn the game's way, most heads match their art (the SF1 heads were made
+    by the model's left); three made to match the old renders were the wrong way round in the game: Minto,
+    Ruburan, Deanna, now "mirror": true (headmodel.mirror_spec puts their one-sided parts across; the face's light
+    and shade stay on the light's side). Each head's front and three-quarter views beside the same mirrored and
+    its art: scratch asym.py.
+  - **Float:** locks, curtains and sideburns now start inside the shell (TUCK 0.92 of its distance out); their
+    roots were on its smooth surface, which the faceted cells left gaps under, or lifted off it ("root_out",
+    "lift") to clear a band. "root_out" now lifts a lock's ridge instead. Blades stay at 0.97: deeper, Max's
+    back blades' long bases showed through the hair above his band in the painter's order.
+  - **Chevrons:** a lock hung beside the face stood off it, folded, a point by the ear. "sideburns" lie on the face
+    instead: a strip from under the shell's side edge (0.08 under it; 0.01 for another colour under a cap) bending
+    once over the cheek 0.03 off it, narrowing to a blunt end; past the jaw (long hair) it hangs straight down.
+    The 20 heads with such locks converted (scratch sf1c.py: two rows where the lock was folded, one where flat,
+    the same polygons), and the trimmed promoted variants only their recipes hold (Deanna P1, Ian P2, Nick P2).
+  - **Ears:** a human ear is two halves now, the inner (next to the head) in the shaded skin, a little forward
+    and out, the outer the rim: one flat skin quad read as covered over. One polygon more an ear ("inner": false
+    keeps one; Max promoted's).
+  - **The six** (scratch sf1c.py): Max's neck 0.31 wide (0.4; still 0.8 long for the collar), volume 1.42, sideburns
+    (his side locks had crossed the band). Max promoted the same, his band with a white plate (a quad off the
+    forehead 1.9 of the band's height, a lighter top edge back to the head: headband "plate"), within his 97
+    polygons (the fringe sheet two strands, the ears one piece). Lowe: five uneven strands parted toward his
+    right (in place of the shared three), sideburns to the jaw, volume 1.28, the ears' hollows. Hans: the shell his
+    pale hair; the cap an eight-sided cone (radius 0.86, the tip leaning back) with a yellow band level all round
+    (gear "band" 0.12 high, grown 1.12); the fringe two long strands parted in the middle with blunt ends and a
+    framing lock outside each; long sideburns. (A cone 1.04 wide read as a witch's hat.) Tao: sideburns, blunt.
+    Mae: three thick locks with blunt rounded ends ("tip_w" 0.55 to 0.6, folded out 0.26 to 0.28), volume 1.3,
+    long framing hair to below the jaw; her band as it was.
+  - New in headmodel: "tip_w" and "round" on locks, "sideburns", "mirror", the headband's "plate" and "knot" (the
+    tails' column: 135 behind an ear), ears' "inner".
+  - Every review pack rebuilt (Work/roster/recipes/review_all.json: one recipe per pack, the specs brought up to
+    date by scratch resync.py; six makepack processes at once, their last step, setjson.batch over the whole out
+    folder, then run once more alone: at once they removed each other's frames). Over budget only Deanna's P1, by
+    one in each weapon slot (the ears' hollows): her P1 ears one piece each. Jaha's and Aaron's dark sideburns
+    under the bandana and the pot narrowed to strips (30 degrees wide, they read as squares).
+  - Beetle (slot 7, both combat scenes): Max 26/17 (his promoted head, the plate in the close-ups), Lowe 35/11,
+    Hans 34/11, Tao 33/15, Mae 26/11, Deanna 35/10, Jaha 35/17, Minto 25/14.
 - **Masqurin's collar** (4 Nov). The reddish pieces under Natasha's chin (and Pyra's and Karry's) were not
   Masqurin's hair: her neck part (the part before the ponytail, 4 polygons under the jaw, skin with red stripes)
   and her collar (the torso's textures 25 to 28 unpromoted, navy with a red lining; 25 to 29 promoted, dark red

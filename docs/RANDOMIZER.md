@@ -842,6 +842,12 @@ another character: "head": {"new": {spec}, "drop": [...]} (makepack `new_head`).
   Kokichi, Hanzou and Musashi from Sega's SF1 art on the modeller's packs (Work/roster/recipes/review_sf1.json;
   Max on Synbios as before). SF1's nine beasts, birds, robot and dragon keep their packs' SF3 heads for now
   (Work/roster/names_and_art_log.md).
+- **Heads drawn the game's way round; common hair faults** (9 Nov). The model viewer (x8view.render) and the review
+  renders drew mirror images (+x on the viewer's left; the Saturn draws it on the right). Fixed; Minto, Ruburan and
+  Deanna were the wrong way round in the game and are mirrored ("mirror": true). Every head's hair now grows out
+  of the shell (nothing floats), side locks are sideburns lying on the face, human ears have a shaded hollow; the
+  owner's first six revised. Every review pack rebuilt from Work/roster/recipes/review_all.json (one recipe per
+  pack); the faults per head in Work/roster/hair_audit.md; the sheet of every head in Work/face_sheets.
 
 ## Roster
 

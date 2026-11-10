@@ -298,7 +298,9 @@ def render(model, yaw=0.0, pitch=-0.35, size=(260, 300), bg=(40, 40, 48), altern
     w, h = size
     s = 0.9 * min(w / max(1e-6, max(xs) - min(xs)), h / max(1e-6, max(ys) - min(ys)))
     ox, oy = w / 2 - s * (max(xs) + min(xs)) / 2, h / 2 - s * (max(ys) + min(ys)) / 2
-    scr = lambda v: (ox - s * v[0], oy + s * v[1])     # -x: the model faces -z, so its right is the viewer's left
+    # +x on the right, as the Saturn draws it: the model faces -z with y down, so +x is its left, on the viewer's right
+    # as it faces them (a head's feather at +x shows right of the face in Beetle, 9 Nov 2026; this drew mirror images)
+    scr = lambda v: (ox + s * v[0], oy + s * v[1])
     im = Image.new('RGB', size, bg); dr = ImageDraw.Draw(im)
     for _, q, dirr, texno, colno in sorted(faces, key=lambda f: -f[0]):   # far first (+z is away)
         p = [scr(v) for v in q]

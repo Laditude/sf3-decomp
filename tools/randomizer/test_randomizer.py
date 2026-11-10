@@ -1185,6 +1185,59 @@ class MakePack(unittest.TestCase):
             if i != hp: self.assertEqual(N.parts[i][0], part[0])
         self.assertEqual(N.anims, H.anims)
 
+    def test_new_head_hair_sides(self):
+        """the 9 Nov fixes (docs/HEAD_STYLE.md, the owner's review): sideburns lie on the face from inside the shell,
+        lock and curtain roots start inside it, a human ear has a shaded hollow, "mirror" puts the one-sided parts
+        across, and the viewer draws +x (the model's left) on the right as the Saturn does"""
+        import headmodel, headgear, math
+        hair = headgear.colour('#305070')
+        base = {"hair": "#305070", "eyes": {}, "brows": {}, "mouth": {}, "ears": "human", "volume": 1.3}
+        M0, _, _ = headmodel.build(base)
+        M1, _, _ = headmodel.build(dict(base, sideburns={"from": 64, "to": 94, "y": 0.75}))
+        self.assertEqual(len(M1.faces) - len(M0.faces), 4)                     # two quads a side
+        h = headmodel.Head(base)
+        new = [f for f in M1.faces if f[5] == 0xC1]                           # drawn over the face, by their nearest corner
+        self.assertEqual((len(new), {f[1] for f in new}), (4, {hair}))
+        top = min(M1.pts[i][1] for f in new for i in f[0])
+        p = [M1.pts[i] for f in new for i in f[0] if M1.pts[i][1] == top][0]  # its top inside the shell
+        shell = h.surface(math.degrees(math.atan2(p[0], -p[2])), top / h.H, True)
+        self.assertLess(math.dist((p[0], p[2]), (0, 0)), math.dist((shell[0], shell[2]), (0, 0)))
+        self.assertGreater(max(M1.pts[i][1] for f in new for i in f[0]), 0.7 * h.H)
+        # a lock's root inside the shell: nearer the head's axis than the shell at its root
+        lk = {"from": [-20, 10], "y": 0.12, "tip": [-4, 0.45], "ridge": 0.2}
+        M2, _, _ = headmodel.build(dict(base, locks=[lk]))
+        root = [M2.pts[i] for f in M2.faces if f[5] == 0xC1 for i in f[0]]
+        g, tk = h.surface(10, 0.12, True), headmodel.tucked(h, 10, 0.12)
+        self.assertTrue(any(math.dist(q, tk) < 1e-6 for q in root))
+        self.assertLess(math.dist((tk[0], tk[2]), (0, 0)), math.dist((g[0], g[2]), (0, 0)))
+        # the ear: two halves, the inner in the shaded skin
+        shade = headgear.colour(headmodel.shade('#f8c8a0', 0.82))
+        self.assertEqual(sum(f[1] == shade and f[2] for f in M0.faces) - sum(
+            f[1] == shade and f[2] for f in headmodel.build(dict(base, ears={"type": "human", "inner": False}))[0].faces), 2)
+        # mirrored: a lock and a fin on the model's left go to its right, the spec's other parts kept
+        one = dict(base, locks=[lk], gear=[{"type": "fin", "corners": [[0.2, 0, 0.9], [0.9, -0.3, 0.9], [1.6, -0.3, 0.9],
+                                                                      [0.9, -0.1, 0.9]], "colour": "#ffffff"}])
+        m = headmodel.mirror_spec(dict(one, mirror=True))
+        self.assertEqual(m['locks'][0]['from'], [-10, 20]); self.assertEqual(m['locks'][0]['tip'], [4, 0.45])
+        self.assertEqual(m['gear'][0]['corners'][0], [-0.9, -0.1, 0.9])         # x across, corners the other way round
+        A, _, _ = headmodel.build(one); B, _, _ = headmodel.build(dict(one, mirror=True))
+        self.assertEqual(len(A.faces), len(B.faces))
+        sx = lambda M: sum(p[0] for p in M.pts) / len(M.pts)
+        self.assertAlmostEqual(sx(A), -sx(B), places=3)
+        self.assertGreater(abs(sx(A)), 0.03)                                    # one-sided to begin with
+        # the viewer: a model's +x on the right of the picture
+        import x8view
+        mdl = x8view.Model(tiny_x8(ALL_CODES))
+        pts = mdl.parts[0][0]
+        mdl.parts[0] = ([(abs(x) + 5, y, z) for x, y, z in pts], mdl.parts[0][1])
+        mdl.parts.append(([(-5.0, 0.0, 0.0), (-5.0, 0.1, 0.0), (-5.1, 0.1, 0.0), (-5.1, 0.0, 0.0)], []))
+        try:
+            im = x8view.render(mdl, size=(40, 40), bg=(0, 0, 0))
+        except ImportError:
+            return
+        box = im.getbbox()
+        self.assertGreater(box[0], 20, box)                                  # what is drawn sits right of the middle
+
     def test_new_head_face(self):
         """a face's shape taken from disc heads (makepack.face_shapes, headmodel.face_ref and Head.fit): the face
         lattice's points on the disc face, symmetric, weighted between two faces; the textured face to the sides"""
