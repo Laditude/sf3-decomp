@@ -19,12 +19,18 @@ cd "$SRC"
 [ -d binutils-2.43 ] || tar xf binutils-2.43.tar.xz
 [ -d gcc-14.2.0 ] || tar xf gcc-14.2.0.tar.xz
 mkdir -p "$BUILD/binutils" "$BUILD/gcc"
+if [ ! -x "$PREFIX/bin/m68k-elf-as.exe" ]; then                 # binutils (skipped once installed)
 cd "$BUILD/binutils"
 "$SRC/binutils-2.43/configure" --build=$HOSTSYS --host=$HOSTSYS --target=m68k-elf --prefix="$PREFIX" --disable-nls --disable-werror \
     --disable-gdb --disable-sim --disable-gprofng MAKEINFO=true
 make -j"$JOBS" MAKEINFO=true
 make install MAKEINFO=true
+fi
 export PATH="$PREFIX/bin:$PATH"
+# GCC 14 predates its host compiler here (MSYS2 has 16, defaulting to C23 / C++20+, where u8"" is char8_t and
+# libcody fails; 10 Nov 2026). The standards go in CC/CXX, not CFLAGS/CXXFLAGS: libcody tests for exactly C++11
+# and appends -std=c++11 itself, which then comes last and wins (CXXFLAGS would come after it)
+export CC="x86_64-w64-mingw32-gcc -std=gnu17" CXX="x86_64-w64-mingw32-g++ -std=gnu++14"
 cd "$BUILD/gcc"
 "$SRC/gcc-14.2.0/configure" --build=$HOSTSYS --host=$HOSTSYS --target=m68k-elf --prefix="$PREFIX" --enable-languages=c --with-cpu=68000 \
     --disable-multilib --disable-nls --without-headers --disable-shared --disable-threads --disable-libssp \
