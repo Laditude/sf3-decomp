@@ -735,7 +735,6 @@ ORIG(0x0605EFE8) undefined4 f_0605EFE8(void)
   f_060601A4((int)(char)*(undefined2 *)(*(int *)((*(char *volatile *)0x06064888) + 0xc) + 0xc));
   f_06061028();
   uVar1 = f_0605F158(2,1,2);
-  __asm__ volatile("" : "+r"(uVar1));
   return uVar1;
 }
 

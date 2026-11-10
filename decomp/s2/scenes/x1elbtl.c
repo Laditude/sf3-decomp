@@ -1185,3 +1185,120 @@ ORIG(0x0605FC20) void f_0605FC20(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605ECCC ((s32 (*)())0x0605ECCC)
+#define f_0605ED00 ((s32 (*)())0x0605ED00)
+#undef f_0605ED34
+int f_0605ED34(int *param_1,int *param_2,int *param_3,int param_4,int param_5,int param_6);
+
+ORIG(0x0605ED34) int f_0605ED34(int *param_1,int *param_2,int *param_3,int param_4,int param_5,int param_6)
+{
+  /* funcdiff: --args 0x60E0000,0x60E0100,0x60E0200,5,4,0x10000;0x60E0000,0x60E0100,0x60E0200,2,2,-0x2000;0x60E0000,0x60E0100,0x60E0200,7,3,0x4000 */  /* three vector pointers into scratch RAM and small segment counts: the grid's junk counts (0x60b4400 segments) loop to the step limit in both versions and end apart, a loop that never returns */
+  undefined4 *puVar1;
+  int *piVar2;
+  int iVar3;
+  int iVar4;
+  int iVar5;
+  int iVar6;
+  int iVar7;
+  int iVar8;
+  int iVar9;
+  int *piVar11;
+  int iVar12;
+  int iVar13;
+  
+  piVar11 = (int *)0x0;
+  if ((1 < param_4) && ((int)(uint)(1 < param_4) < param_5)) {
+    (*(volatile u32 *)0x06064678) = param_4 + param_5;
+    (*(volatile s32 *)0x060629D8) = (*(volatile s32 *)0x060629D8) + 1;
+    if (200 < (*(volatile s32 *)0x060629D8)) {
+      (*(volatile s32 *)0x060629D8) = 0;
+    }
+    iVar7 = *param_2;
+    iVar3 = *param_1;
+    iVar8 = param_2[1];
+    iVar4 = param_1[1];
+    iVar9 = param_2[2];
+    iVar5 = param_1[2];
+    iVar12 = 0;
+    if (0 < param_4 + 1) {
+      piVar2 = piVar11;
+      do {
+        piVar11 = (int *)f_0605ECCC();
+        iVar6 = iVar12 * 0x100 + param_4 * -0x80;
+        iVar6 = s1st___sdivsi3((iVar6 * iVar6 + param_4 * param_4 * -0x4000) * param_6 * 4, param_4 * param_4);
+        piVar11[3] = iVar6;
+        iVar6 = s1st___sdivsi3((iVar7 - iVar3) * iVar12, param_4);
+        *piVar11 = *param_1 + iVar6;
+        iVar6 = s1st___sdivsi3((iVar8 - iVar4) * iVar12, param_4);
+        piVar11[1] = param_1[1] + iVar6 + piVar11[3];
+        iVar6 = s1st___sdivsi3((iVar9 - iVar5) * iVar12, param_4);
+        piVar11[2] = param_1[2] + iVar6;
+        piVar11[4] = 0x40000;
+        if ((iVar12 == 0) || (iVar12 == param_4)) {
+          piVar11[10] = -10;
+        }
+        else {
+          piVar11[10] = iVar12;
+        }
+        if (((piVar2 != (int *)0x0) && (piVar11 != (int *)0x0)) &&
+           (puVar1 = (undefined4 *)f_0605ED00(), puVar1 != (undefined4 *)0x0)) {
+          *puVar1 = piVar2;
+          puVar1[1] = piVar11;
+          puVar1[3] = (*(volatile s32 *)0x060629D8);
+          puVar1[2] = 6000;
+        }
+        iVar12 = iVar12 + 1;
+        piVar2 = piVar11;
+      } while (iVar12 < param_4 + 1);
+    }
+    iVar4 = *param_2;
+    iVar8 = *param_3;
+    iVar9 = param_3[1];
+    iVar5 = param_2[1];
+    iVar12 = param_3[2];
+    iVar7 = param_2[2];
+    iVar6 = 0;
+    iVar3 = (*(volatile s32 *)0x060629D8);
+    if (0 < param_5 + 1) {
+      iVar13 = 0;
+      do {
+        piVar2 = (int *)f_0605ECCC();
+        iVar3 = iVar13 + param_5 * -0x80;
+        iVar3 = s1st___sdivsi3((iVar3 * iVar3 + param_5 * param_5 * -0x4000) * param_6 * 4, param_5 * param_5);
+        piVar2[3] = iVar3;
+        iVar3 = s1st___sdivsi3((iVar8 - iVar4) * iVar6, param_5);
+        *piVar2 = *param_2 + iVar3;
+        iVar3 = s1st___sdivsi3((iVar9 - iVar5) * iVar6, param_5);
+        piVar2[1] = param_2[1] + iVar3 + piVar2[3];
+        iVar3 = s1st___sdivsi3((iVar12 - iVar7) * iVar6, param_5);
+        piVar2[2] = param_2[2] + iVar3;
+        piVar2[4] = 0x40000;
+        if ((iVar6 == 0) || (iVar6 == param_5)) {
+          iVar3 = -10;
+        }
+        else {
+          iVar3 = iVar6 + param_4;
+        }
+        piVar2[10] = iVar3;
+        if (((piVar11 != (int *)0x0) && (piVar2 != (int *)0x0)) &&
+           (puVar1 = (undefined4 *)f_0605ED00(), puVar1 != (undefined4 *)0x0)) {
+          *puVar1 = piVar11;
+          puVar1[1] = piVar2;
+          puVar1[3] = (*(volatile s32 *)0x060629D8);
+          puVar1[2] = 6000;
+        }
+        iVar13 = iVar13 + 0x100;
+        iVar6 = iVar6 + 1;
+        iVar3 = (*(volatile s32 *)0x060629D8);
+        piVar11 = piVar2;
+      } while (iVar6 < param_5 + 1);
+    }
+  }
+  else {
+    iVar3 = 0;
+  }
+  return iVar3;
+}
+

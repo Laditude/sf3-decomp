@@ -399,3 +399,20 @@ ORIG(0x0605EAC8) void f_0605EAC8(int param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E898(int param_1);
+
+ORIG(0x0605E898) void f_0605E898(int param_1)
+{
+  int iVar1;
+
+  iVar1 = s1st_cos((int)(*(volatile s16 *)0x060621FE));
+  if (iVar1 < 0) {
+    iVar1 = iVar1 + 0x3f;
+  }
+  *(word *)(param_1 + 8) = (iVar1 >> 6) + 0x8000;
+  (*(volatile s16 *)0x060621FE) = (*(volatile s16 *)0x060621FE) + 0x38e;
+  return;
+}
+

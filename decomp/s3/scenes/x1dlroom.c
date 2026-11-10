@@ -404,21 +404,13 @@ ORIG(0x0605EA64) void f_0605EA64(void)
   iVar5 = (int)*(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   puVar2 = (undefined1 *)0;
   if (puVar2 == (undefined1 *)0 && (iVar5 == 5)) puVar2 = (undefined1 *)0x6063552;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 6)) puVar2 = (undefined1 *)0x606354f;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 7)) puVar2 = (undefined1 *)0x6063553;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 8 || iVar5 == 9)) puVar2 = (undefined1 *)0x606354e;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 10)) puVar2 = (undefined1 *)0x606354c;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 0xb)) puVar2 = (undefined1 *)0x606354d;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 0xc)) puVar2 = (undefined1 *)0x6063550;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0 && (iVar5 == 0xd || iVar5 == 0xe)) puVar2 = (undefined1 *)0x6063551;
-  __asm__ volatile ("" : "+r"(puVar2));
   if (puVar2 == (undefined1 *)0) {
     iVar5 = 0;
     puVar2 = (undefined1 *)0x6063544;

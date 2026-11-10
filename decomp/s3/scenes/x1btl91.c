@@ -1946,3 +1946,72 @@ ORIG(0x0605EA5C) void f_0605EA5C(undefined4 param_1,int param_2,int param_3,int 
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_15620 ((s32 (*)())0x06015620)
+#define s1st_15650 ((s32 (*)())0x06015650)
+#define s1st_1568A ((s32 (*)())0x0601568A)
+#define f_06062AB8 ((s32 (*)())0x06062AB8)
+#define f_06062CF8 ((s32 (*)())0x06062CF8)
+#undef f_06060740
+void f_06060740(void);
+
+ORIG(0x06060740) void f_06060740(void)
+{
+  u32 pipe_frame[6];   /* the stack locals: two 3-word vectors */
+  int i;
+  int ang;
+  u32 *dst;
+  
+  (*(volatile u32 *)0x06023AF4) = 0x28;
+  x012_unit_clear_status(-0x14, -0x30, 0);
+  s1st_fade_wait();
+  x012_cost_fill(0x14);
+  pipe_frame[0] = 0x3d00000;
+  pipe_frame[1] = 0xfefc0000;
+  pipe_frame[2] = 0x5100000;
+  s1st_15620();
+  for (i = 0; i < 2; i++) {
+    s1st_1568A(0);
+    s1st_09B54(0);
+    pipe_frame[3] = 0x3d00000;
+    pipe_frame[4] = 0xfe980000;
+    pipe_frame[5] = 0x5300000;
+    ((u32 *)0x6064380)[i] = f_06062AB8(pipe_frame, pipe_frame + 3, 12, -10);
+  }
+  s1st_15650();
+  x012_cost_fill(10);
+  x012_tile_is_free(4);
+  x012_cost_fill(10);
+  s1st_sound_cmd(0x248);
+  dst = (u32 *)0x6064380;
+  for (i = 0; i < 2; i++) {
+    f_06062CF8(*dst++);
+  }
+  x012_cost_fill(10);
+  pipe_frame[0] = 0x3d00000;
+  pipe_frame[1] = 0xfe980000;
+  pipe_frame[2] = 0x5b00000;
+  s1st_15620();
+  ang = 0;
+  for (i = 0; i < 2; i++) {
+    s1st_1568A(0);
+    s1st_09B54(ang);
+    pipe_frame[3] = 0x3d00000;
+    pipe_frame[4] = 0xff380000;
+    pipe_frame[5] = 0x5900000;
+    ((u32 *)0x6064380)[i] = f_06062AB8(pipe_frame, pipe_frame + 3, 8, 10);
+    ang = (s16)(0x2000 + ang);
+  }
+  s1st_15650();
+  x012_cost_fill(8);
+  dst = (u32 *)0x6064380;
+  for (i = 0; i < 2; i++) {
+    f_06062CF8(*dst++);
+  }
+  (*(volatile u32 *)0x06023AF4) = 0x3c;
+  x012_unit_clear_status(0, 0, 0);
+  s1st_sound_cmd(0x260);
+}
+

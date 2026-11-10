@@ -589,3 +589,121 @@ ORIG(0x0605FF44) void f_0605FF44(word *param_1,word *param_2,int param_3,int par
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_1568A ((s32 (*)())0x0601568A)
+#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
+#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_memset ((s32 (*)())0x06020EB4)
+#define FUN_0601566a ((s32 (*)())0x0601566A)
+undefined4 f_0605E148(void);
+
+ORIG(0x0605E148) undefined4 f_0605E148(void)
+{
+  /* funcdiff: --stub 0605FF44=0,060111C0=0,06014090=0,060120D8=0,06020EB4=0,06016E04=0 --nargs 0605FF44=4,060111C0=1,06014090=0,060120D8=0,06020EB4=3,06016E04=3,060C02D8=0 --stub-captured --steps 20000000 */  /* the logo loop runs 900 frames; with the waits and the memset and dma copy answered, the grid runs to the return instead of stopping both versions at different places; the calls' arguments are compared; the draw routine in the file is tested on its own and stubbed here so the captured call, which would stop at its step limit in the middle of the drawing, runs to the return; 060C02D8 (the voice stop) takes no arguments */
+  bool bVar1;
+  ushort *puVar2;
+  uint uVar3;
+  int iVar4;
+  int local_24;
+  
+  s1st_callbacks_reset();
+  iVar4 = 0x30;
+  f_0605E9E8();
+  bVar1 = false;
+  f_0605ED48();
+  s1st_task_add(0x605e54c,0x100);
+  s1st_wait_frames(1);
+  s1st_fade_in(0x73,0x1e);
+  s1st_fade_wait();
+  FUN_0601566a();
+  s1st_1568A(0);
+  local_24 = 0;
+  while( true ) {
+    f_0605EB80();
+    if ((*(volatile s8 *)0x06060D58) == '\0') {
+      if ((*(volatile s8 *)0x06060CF8) == '\0') {
+        (*(volatile u32 *)0x06060D04) = 0;
+        (*(volatile u32 *)0x06060D84) = 0xfffffff1;
+        (*(volatile u32 *)0x06060E04) = 0;
+        (*(volatile u32 *)0x06060D64) = 0xfffffff1;
+        if (0 < iVar4) {
+          iVar4 = iVar4 + -1;
+        }
+        s1st_memset(0x60a0a00,0,0x10a00);
+        f_0605FF44(0x6090000,0x60a0a00,0x130,0x70,2,iVar4 << 2);
+        s1st_dma_copy((*(volatile u32 *)0x06060DB8),0x60a0a00,0x10a00);
+        puVar2 = (*(u16 *volatile *)0x06060D98);
+        (*(volatile s16 *)0x06060E18) = (*(volatile s16 *)0x06060E18) + 1;
+        uVar3 = (int)((int)(*(volatile s16 *)0x06060E18) + (uint)(((int)(*(volatile s16 *)0x06060E18) & 0x80000000U) != 0)) >> 1 &
+                0x1f;
+        *(*(u16 *volatile *)0x06060D98) = (ushort)(uVar3 << 10) | (ushort)(uVar3 << 5) | (ushort)uVar3;
+        uVar3 = (int)((int)(*(volatile s16 *)0x06060E18) + (uint)(((int)(*(volatile s16 *)0x06060E18) & 0x80000000U) != 0)) >> 1 &
+                0x1f;
+        puVar2[1] = (ushort)(uVar3 << 10) | (ushort)(uVar3 << 5) | (ushort)uVar3;
+        uVar3 = (int)((int)(*(volatile s16 *)0x06060E18) + (uint)(((int)(*(volatile s16 *)0x06060E18) & 0x80000000U) != 0)) >> 1 &
+                0x1f;
+        puVar2[2] = (ushort)(uVar3 << 10) | (ushort)(uVar3 << 5) | (ushort)uVar3;
+        if (iVar4 == 0) {
+          (*(volatile s8 *)0x06060D58) = '\x01';
+          (*(volatile s16 *)0x06060E18) = 0;
+          (*(volatile u16 *)0x06060A30) = 0;
+        }
+      }
+      else {
+        f_0605E6F8();
+        f_0605E870();
+      }
+    }
+    if ((*(volatile s8 *)0x06060D58) == '\x01') {
+      (*(volatile s16 *)0x06060E18) = (*(volatile s16 *)0x06060E18) + 1;
+      if ((*(volatile s16 *)0x06060E18) < 0x10) {
+        f_0605EC60();
+      }
+      if ((*(volatile s16 *)0x06060E18) == 0x1e) {
+        (*(volatile s8 *)0x06060D58) = '\x02';
+        (*(volatile s16 *)0x06060E18) = 0;
+      }
+    }
+    if ((*(volatile s8 *)0x06060D58) == '\x02') {
+      s1st_fade_white(0x73,1);
+      s1st_task_remove(0x605e54c);
+      (*(volatile u32 *)0x06060CE8) = 0x96;
+      s1st_task_add(0x605e088,0x100);
+      s1st_fade_wait();
+      s1st_fade_in(0x73,0x3c);
+      (*(volatile s8 *)0x06060D58) = '\x03';
+    }
+    if (((*(volatile s16 *)0x060214AC) & 0x800) != 0) break;
+    s1st_wait_frames(1);
+    local_24 = local_24 + 1;
+    if (899 < local_24) {
+LAB_0605e3f6:
+      (*(volatile u32 *)0x06060CE8) = 9999;
+      if (!bVar1) {
+        *(uint *)((*(volatile u32 *)0x0602A06C) + 4) = (uint)!bVar1;
+      }
+      else {
+        *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 2;
+      }
+      (*(code *)0x60c010c)();
+      (*(code *)0x2431250)(0x154,0x6080000);
+      (*(code *)0x2431250)(0x158,0x6088000);
+      (*(code *)0x2431250)(0x15b,0x6068000);
+      (*(code *)0x2431250)(0x15c,0x6070000);
+      s1st_load_wait();
+      return 0;
+    }
+  }
+  bVar1 = true;
+  if ((*(volatile s8 *)0x06060D58) != '\x03') {
+    s1st_fade_white(0x73,1);
+    s1st_task_remove(0x605e54c);
+    s1st_task_add(0x605e088,0x100);
+    s1st_fade_wait();
+    s1st_fade_in(0x73,0x3c);
+    s1st_fade_wait();
+  }
+  goto LAB_0605e3f6;
+}
+

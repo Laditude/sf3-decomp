@@ -2536,12 +2536,6 @@ ORIG(0x060644EC) int f_060644EC(void)
 #include "ghidra.h"
 void f_06061F34(void);
 
-static inline __attribute__((always_inline)) s32 s1st_asr7_20DFE(s32 v)
-{
-    register s32 r4 __asm__("r4") = v;
-    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFE) : "pr", "t");
-    return r4;
-}
 ORIG(0x06061F34) void f_06061F34(void)
 {
   int iVar1;
@@ -2553,11 +2547,11 @@ ORIG(0x06061F34) void f_06061F34(void)
   iVar1 = s1st_rand_n(100);
   if (iVar1 < 0x50) {
     iVar1 = s1st_rand16();
-    iVar2 = s1st_asr7_20DFE((iVar1 < 0) ? iVar1 + 0x7f : iVar1);
+    iVar2 = iVar1 / 0x80;
     iVar2 = (iVar1 - iVar2 * 0x80 + 0x390) * 0x10000;
     uVar3 = s1st_rand16();
     iVar4 = s1st_rand16();
-    iVar5 = s1st_asr7_20DFE((iVar4 < 0) ? iVar4 + 0x7f : iVar4);
+    iVar5 = iVar4 / 0x80;
     iVar1 = x005_obj_create(0x1191,(iVar4 - iVar5 * 0x80 + 0x3d8) * 0x10000,
                             (-0xa0 - ((int)uVar3 % 0x60)) * 0x10000,iVar2);
     if (iVar1 != 0) {

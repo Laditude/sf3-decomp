@@ -28,8 +28,6 @@ ORIG(0x0605E0B4) void f_0605E0B4(void)
   undefined2 *a3;
   dword dVar5;
   int iVar6;
-  int unaff_r13 = (int)({ int v; __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13"); v; });
-  int unaff_r14 = (int)({ int v; __asm__ volatile ("mov r14,%0" : "=r"(v) : : "r14"); v; });
   int in_pr = (int)(__builtin_return_address(0));
   int in_stack_ffffffdc;
   
@@ -119,7 +117,7 @@ ORIG(0x0605E0B4) void f_0605E0B4(void)
   x012_unit_has_held_triggers(0x12, 0x2);
   x012_e19(0x12,0x80);
   iVar2 = 0x3d;
-  x012_monster(0,0x3d,dVar3,dVar4,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0,0x3d);
   x012_cost_fill(0xf,iVar2,dVar3,dVar4,in_stack_ffffffdc,in_pr);
   x012_unit_set_trigger_mask(0x3d,0x12);
   x012_unit_set_trigger_mask(0,0x12);
@@ -165,12 +163,12 @@ ORIG(0x0605E0B4) void f_0605E0B4(void)
   iVar2 = 1;
   x012_ai_approach_attack(0x3d,1,dVar3,dVar4,in_stack_ffffffdc,in_pr);
   x012_cost_fill(0x3c,iVar2,dVar3,dVar4,in_stack_ffffffdc,in_pr);
-  x012_monster(0,1,dVar3,dVar4,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0,1);
   iVar2 = 3;
   x012_e36(1,3);
   x012_unit_set_ai_mode(1);
   x012_cost_fill(0xf,iVar2,dVar3,dVar4,in_stack_ffffffdc,in_pr);
-  x012_monster(0,0x3d,dVar3,dVar4,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0,0x3d);
   x012_e19(0x3d,0x80);
   x012_e36(0x3d,3);
   iVar2 = 3;

@@ -1214,3 +1214,29 @@ ORIG(0x06060B70) void sc_card_end_draw(void)
 {
     s1st_05544(0x0606335C, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_cos ((s32 (*)())0x060057E0)
+void f_0605E150(int param_1);
+
+ORIG(0x0605E150) void f_0605E150(int param_1)
+{
+  short sVar1;
+  int iVar2;
+  short *psVar4;
+  
+  psVar4 = (short *)(param_1 + 0x6a);
+  sVar1 = *psVar4;
+  *psVar4 = sVar1 + 0x400U;
+  iVar2 = s1st_cos((s16)((int)(short)(sVar1 + 0x400U)));
+  *(int *)(param_1 + 0xc) = ((int)*(short *)(param_1 + 0x68) << 16) + (iVar2 << 4);
+  iVar2 = s1st_cos((int)*psVar4);
+  iVar2 = -iVar2;
+  if (iVar2 < 0) {
+    iVar2 = iVar2 + 0x7f;
+  }
+  *(undefined2 *)(param_1 + 10) = iVar2 >> 7;
+  return;
+}
+

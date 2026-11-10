@@ -769,3 +769,61 @@ ORIG(0x06061684) void sc_card_end_draw(void)
 {
     s1st_05544(0x06063CC0, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_E590 ((s32 (*)())0x0600E590)
+#define x006_light_get ((s32 (*)())0x06043E5C)
+#define x006_light_tint ((s32 (*)())0x06043E2C)
+#define f_0605E06C ((s32 (*)())0x0605E06C)
+#define f_0605FA40 ((s32 (*)())0x0605FA40)
+#define f_0606107C ((s32 (*)())0x0606107C)
+#define f_060616E0 ((s32 (*)())0x060616E0)
+undefined4 f_0605E508(void);
+
+ORIG(0x0605E508) undefined4 f_0605E508(void)
+{
+  /* funcdiff: --stub 0605E06C=0,0605FA40=0,0606107C=0,060616E0=0,0605E678=0,0602A330=0,0602A33C=0,06070030=0,06070060=0,060701A4=0 --nargs 0605E06C=1,0605FA40=3,0606107C=3,060616E0=2,0605E678=0,0602A330=0,0602A33C=0,06070030=2,06070060=1,060701A4=3 */  /* scene setup that ends in a cutscene or a child task: the in-file children are stubbed (their own C is tested on its own), so the engine calls and the arguments of each are compared */
+  u32 pipe_frame[8];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  code *pcVar2;
+  
+  iVar1 = x006_light_get();
+  (*(volatile u16 *)0x060FFDA0) = 0x2024;
+  f_0605E06C(0);
+  s1st_E590(0x42);
+  s1st_set_sys_byte(-7,0);
+  s1st_set_sys_byte(5,0xf);
+  x003_cursor_colour(0);
+  f_0605FA40(0xfffffffd,0xfffffffd,0);
+  x006_light_tint(-6,-6,-3);
+  x002_flag_set(0x111);
+  s1st_wait_frames(1);
+  x002_flag_clear(0x111);
+  *(word *)(iVar1 + 0x20) = 0xbbac;
+  *(word *)(iVar1 + 0x22) = 0x32f;
+  f_0606107C(0x400e,0x10000000,0x10000000);
+  f_0606107C(0x400c,0x10000000,0x10000000);
+  f_0606107C(0x400d,0x10000000,0x10000000);
+  f_0606107C(0x400e,0x10000000,0x10000000);
+  (*(volatile u8 *)0x060B881C) = 0;
+  (*(volatile u8 *)0x060B8813) = 0;
+  iVar1 = x002_flag_test(0x870);
+  if (iVar1 == 0) {
+    f_060616E0(3,0);
+    pcVar2 = (code *)0x605e678;
+  }
+  else {
+    x002_cutscene_begin();
+    (*(undefined2 *)((u8 *)pipe_frame + 0x0)) = 0x16;
+    (*(undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
+    (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 0xffff;
+    x022_load_char_sprites((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x248800);
+    x022_cutscene_start(0x6062848);
+    x022_actor_set_pos(0x16,0x10000000,0x10000000);
+    pcVar2 = (code *)0x602a33c;
+  }
+  (*pcVar2)();
+  return 0;
+}
+

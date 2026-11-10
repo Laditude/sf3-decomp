@@ -547,12 +547,6 @@ ORIG(0x0605EAF8) void f_0605EAF8(void)
   return;
 }
 
-static inline __attribute__((always_inline)) s32 asr8_ed34_(s32 v)
-{
-    register s32 r4 __asm__("r4") = v;
-    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
-    return r4;
-}
 ORIG(0x0605ED34) void f_0605ED34(void)
 {
   int iVar1;
@@ -587,13 +581,13 @@ ORIG(0x0605ED34) void f_0605ED34(void)
   s1st_15650();
   uVar4 = s1st_rand16();
   t = (int)(uVar4 % 6) << 16;
-  *(volatile s16 *)0x06065A50 = *(volatile s16 *)0x06065A50 + asr8_ed34_((s32)((((long long)t * (long long)(s32)0xb60b60b7) >> 32) + t)) + ((u32)t >> 31);
+  *(volatile s16 *)0x06065A50 = *(volatile s16 *)0x06065A50 + t / 360;
   uVar4 = s1st_rand16();
   t = (int)(uVar4 % 6) << 16;
-  *(volatile s16 *)0x060659B8 = *(volatile s16 *)0x060659B8 + asr8_ed34_((s32)((((long long)t * (long long)(s32)0xb60b60b7) >> 32) + t)) + ((u32)t >> 31);
+  *(volatile s16 *)0x060659B8 = *(volatile s16 *)0x060659B8 + t / 360;
   uVar4 = s1st_rand16();
   t = (int)(uVar4 % 6) << 16;
-  *(volatile s16 *)0x06065970 = *(volatile s16 *)0x06065970 + asr8_ed34_((s32)((((long long)t * (long long)(s32)0xb60b60b7) >> 32) + t)) + ((u32)t >> 31);
+  *(volatile s16 *)0x06065970 = *(volatile s16 *)0x06065970 + t / 360;
   return;
 }
 
@@ -627,11 +621,9 @@ ORIG(0x0605EF20) void f_0605EF20(int param_1,int param_2)
 LAB_0605efa4:
   fl = (volatile u32 *)0x06023AF0;
   kf = 0x9ef;
-  asm volatile("" : "+r"(fl), "+r"(kf));
   fl[5] = kf;
   k80 = 0x80;
   k8b4 = 0x8b4;
-  asm volatile("" : "+r"(k80), "+r"(k8b4));
   x012_list_spell_targets(k8b4,k80);
   iVar1 = ((s32 (*)())0x0607045c)(0x14,0);
   if (iVar1 != 0) goto LAB_0605efdc;
@@ -642,11 +634,9 @@ LAB_0605efa4:
 LAB_0605efdc:
   fl = (volatile u32 *)0x06023AF0;
   kf = 0x9ed;
-  asm volatile("" : "+r"(fl), "+r"(kf));
   fl[5] = kf;
   k80 = 0x80;
   k8b4 = 0x8b4;
-  asm volatile("" : "+r"(k80), "+r"(k8b4));
   x012_list_spell_targets(k8b4,k80);
   iVar1 = ((s32 (*)())0x0607045c)(0x14,0);
   if (iVar1 != 0) goto LAB_0605efa4;
@@ -1220,7 +1210,6 @@ ORIG(0x06060790) __attribute__((optimize("no-tree-switch-conversion,no-jump-tabl
   u16 f[16];
   u32 p = (u8)param_1_in;
 
-  asm volatile("" : "+r"(p));
   f[0] = 1;
   f[3] = 1;
   f[6] = 1;

@@ -424,3 +424,34 @@ ORIG(0x06060200) void sc_card_end_draw(void)
 {
     s1st_05544(0x060627B8, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605EA50(int param_1);
+
+ORIG(0x0605EA50) void f_0605EA50(int param_1)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  
+  *(dword *)(param_1 + 0x10) = *(int *)(param_1 + 0x10) - 0xc000;
+  iVar2 = *(int *)(param_1 + 0x1c);
+  iVar3 = iVar2 / 0x80;
+  *(int *)(param_1 + 0x1c) = iVar2 + iVar3;
+  *(int *)(param_1 + 0x20) = *(int *)(param_1 + 0x20) + iVar3;
+  *(int *)(param_1 + 0x24) = *(int *)(param_1 + 0x24) + iVar3;
+  iVar2 = s1st_rand16();
+  if (iVar2 < 0) {
+    iVar2 = iVar2 + 0x1f;
+  }
+  *(short *)(param_1 + 10) = *(short *)(param_1 + 10) + (short)(iVar2 >> 5);
+  iVar2 = s1st_rand16();
+  iVar3 = iVar2 / 0x1000;
+  *(int *)(param_1 + 0x28) = iVar2 + iVar3 * -0x1000 + (*(int *)(param_1 + 0x28) + 0x1f000);
+  iVar2 = s1st_rand16();
+  iVar1 = s1st_rand16();
+  *(int *)(param_1 + 0x30) = *(int *)(param_1 + 0x30) + (iVar2 - iVar1) * 2;
+  return;
+}
+

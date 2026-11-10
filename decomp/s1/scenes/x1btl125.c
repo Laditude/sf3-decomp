@@ -401,18 +401,15 @@ ORIG(0x0605E540) undefined4 f_0605E540(void)
 ORIG(0x0605E568) int f_0605E568(int param_1)
 {
   /* funcdiff: --stub 0605E750=0 */  /* the cutscene child is tested on its own; here only the call is compared */
-  int one;
-
-  if (param_1 != 1) {
-    return 0;
+  if (param_1 == 1) {
+    x002_cutscene_begin();
+    f_0605E750();
+    x002_flag_set(0x280);
+    x002_flag_set(0x281);
+    x002_cutscene_end();
+    return 1;
   }
-  x002_cutscene_begin();
-  f_0605E750();
-  x002_flag_set(0x280);
-  x002_flag_set(0x281);
-  x002_cutscene_end();
-  asm volatile("mov #1,%0" : "=r"(one));   /* GCC would return the argument it knows is 1, kept in a saved register */
-  return one;
+  return 0;
 }
 
 ORIG(0x0605E5B4) void f_0605E5B4(void)
@@ -421,7 +418,6 @@ ORIG(0x0605E5B4) void f_0605E5B4(void)
   (*(volatile u32 *)0x06023B04) = 0x985;
   {
     u32 cx = 0x3f00000, cz = 0x5700000;   /* a fresh literal load per call, as the original has */
-    asm volatile("" : "+r"(cx), "+r"(cz));
     x022_camera_move(cx, -1, cz, 1);
   }
   (*(u16 *volatile *)0x0603CA80)[1] = 0x1000;
@@ -457,7 +453,6 @@ ORIG(0x0605E5B4) void f_0605E5B4(void)
   x022_wait(10);
   {
     u32 cx = 0x3f00000, cz = 0x5700000;   /* a fresh literal load per call, as the original has */
-    asm volatile("" : "+r"(cx), "+r"(cz));
     x022_camera_move(cx, -1, cz, 1);
   }
   (*(u16 *volatile *)0x0603CA80)[1] = 0x1000;

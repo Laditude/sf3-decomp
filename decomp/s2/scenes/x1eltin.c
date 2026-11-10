@@ -657,3 +657,42 @@ ORIG(0x060616B8) int f_060616B8(int param_1)
   return iVar2;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0605EF04
+void f_0605EF04(void);
+
+ORIG(0x0605EF04) void f_0605EF04(void)
+{
+  int iVar2;
+
+  ((s32 (*)())s1st_debug_print_hex)((int)*(short *)((*(volatile u32 *)0x0602A054) + 0x12),0,0x12);
+  switch (*(short *)((*(volatile u32 *)0x0602A054) + 0x12)) {
+  case 1:
+    iVar2 = x022_actor_get(0x40);
+    *(char *)(iVar2 + 0x61) |= 4;
+    break;
+  case 4:
+    if (x002_flagbyte_get(0x8b0) != 0) {
+      x022_actor_set_pos(0x48,0x10000000,0x10000000);
+    }
+    break;
+  case 5:
+    if (x002_flag_test(0x88c) == 1) {
+      x022_actor_set_pos(0x49,0x10000000,0x10000000);
+    }
+    if (x002_flag_test(0x88d) == 1) {
+      x022_actor_set_pos(0x4a,0x10000000,0x10000000);
+    }
+    break;
+  case 6:
+    if (x002_flag_test(0x88a) == 1) {
+      x022_actor_set_pos(0x4b,0x10000000,0x10000000);
+    }
+    if (x002_flag_test(0x88b) == 1) {
+      x022_actor_set_pos(0x4c,0x10000000,0x10000000);
+    }
+    break;
+  }
+}
+

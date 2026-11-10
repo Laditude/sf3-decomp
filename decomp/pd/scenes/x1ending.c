@@ -407,3 +407,16 @@ ORIG(0x0605FADC) void f_0605FADC(void)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605F8FC(undefined2 *param_1);
+
+ORIG(0x0605F8FC) void f_0605F8FC(undefined2 *param_1)
+{
+  /* funcdiff: --args 0x060E0000,0,0,0;0x060E0100,1,0,0 */  /* the grid's junk argument points into the file's own code; a pointer to scratch memory instead (same in both) */
+  *param_1 = (short)(*(volatile u32 *)0x06061A54);
+  x005_sprite_register_sheet((int)param_1);
+  asm volatile("");
+  return;
+}
+

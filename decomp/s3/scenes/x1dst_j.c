@@ -551,3 +551,50 @@ ORIG(0x06060CF0) void sc_card_end_draw(void)
 {
     s1st_05544(0x06064844, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_06060D4C ((s32 (*)())0x06060D4C)
+s32 f_0605E2B8(void);
+
+ORIG(0x0605E2B8) s32 f_0605E2B8(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,06070078=0,0603D258=0 --nargs 0602A330=0,0602A33C=0,06070078=1,0603D258=1 --stub-captured */
+  /* the sprite load wait (1ST, in the HQ member loader) never completes in the test: stubbed, so both versions run on past it instead of stopping at the step limit in different phases of its loop */
+  s32 (*fset)() = x002_flag_set;
+  s32 (*ftest)() = (void *)0x0602A3C0;
+  s32 k = 0x87;
+  u8 *gs;
+
+  fset(0x201);
+  if (MEMS16(MEM32(0x0602A054) + 0x12) == 0) {
+    ftest(0, k);
+    ftest(1, 0x8A);
+    ftest(2, k);
+    ftest(3, 0x8B);
+    ftest(4, 0x89);
+  }
+  x002_cutscene_begin();
+  ftest = x002_flag_test;
+  k = 0x3D4;
+  if (ftest(k) != 0)
+    x022_set_talk(0x06062B10);
+  if (ftest(k) != 0) {
+    k = 0xC16;
+    if (ftest(k) == 0) {
+      f_06060D4C(2, 0);
+      f_0605E3B8();
+      fset(k);
+      x002_cutscene_end();
+      return 0;
+    }
+  }
+  gs = (u8 *)MEM32(0x0602A054);
+  if (MEMS16(gs + 0x12) == 10)
+    ((s32 (*)())0x0605EF38)(0x06062908, MEM8(gs + 0x102));
+  else
+    ((s32 (*)())0x0605EC2C)(0x06062740, MEM8(gs + 0x102));
+  x002_cutscene_end();
+  return 0;
+}
+

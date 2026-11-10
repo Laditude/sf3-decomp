@@ -26,7 +26,7 @@ extern int pd_btlp01_0606000C(int param_1,gh_undefined4 param_2,int param_3,int 
 extern void pd_btlp01_06060C18(short *param_1);
 extern void pd_btlp01_06061680(void);
 /* X1BTLP01 0x0605EBB4: LIB, 9 files */
-LIBSYM(X1BTLP01, 0x0605EC30) extern u8 pds_btlp01_0605EC30[];
+extern void pd_btlp01_0605EC30(int param_1);
 LIBSYM(X1BTLP01, 0x06061754) extern u8 pds_btlp01_06061754[];
 LIB(X1BTLP01, 0x0605EBB4) void pd_btlp01_0605EBB4(int param_1)
 {
@@ -45,7 +45,7 @@ LIB(X1BTLP01, 0x0605EBB4) void pd_btlp01_0605EBB4(int param_1)
   uVar1 = iVar2 * 8 | 4;
   (*(gh_code *)0x2431280)
             ((int)psVar3[1],0x210000,(gh_uint)*(gh_ushort *)((int)psVar3 + uVar1 + 4) * 0x800,
-             (gh_uint)*(gh_ushort *)((int)psVar3 + uVar1 + 6) << 4,((u32)((u32)&pds_btlp01_0605EC30)),0x210000);
+             (gh_uint)*(gh_ushort *)((int)psVar3 + uVar1 + 6) << 4,((u32)((u32)&pd_btlp01_0605EC30)),0x210000);
   s1st_load_wait();
   return;
 }
@@ -1243,24 +1243,18 @@ extern void pd_btlp01_0605ECE0(int param_1);
 /* X1BTLP01 0x0605E968: LIB, 10 files */
 LIB(X1BTLP01, 0x0605E968) gh_undefined4 pd_btlp01_0605E968(void)
 {
-  register int iVar1 __asm__("r8");
-  register int base __asm__("r9");
-  register int a4 __asm__("r4");
-  register int a5 __asm__("r5");
-  register int a7 __asm__("r7");
+  int iVar1;
+  int base;
   int iVar2;
-  
+
   iVar1 = *(gh_byte *)((*(volatile u32 *)0x0602A054) + 0x102);
   base = 0xa93;
   x002_cutscene_begin();
   iVar1 = iVar1 - 1;
   iVar2 = s1st_rand16();
   (*(volatile u32 *)0x06023B04) = iVar1 * 3 + base + iVar2 % 3;
-  /* r6 is not set: x012_e19 gets what rand16 left in it */
-  a4 = 0x3c;
-  a5 = 0x80;
-  a7 = 0x6023af0;
-  __asm__ volatile("jsr @%3\n\tnop" : "+r"(a4), "+r"(a5), "+r"(a7) : "r"(0x060700E4) : "r0", "r1", "r2", "r3", "r6", "pr", "macl", "mach", "memory", "t");
+  /* X022's say (export 19) reads r4 and r5 only */
+  x022_say(0x3c, 0x80);
   x002_cutscene_end();
   return 0;
 }
@@ -1269,32 +1263,17 @@ LIB(X1BTLP01, 0x0605E968) gh_undefined4 pd_btlp01_0605E968(void)
 LIBSYM(X1BTLP01, 0x06061F20) extern u8 pds_btlp01_06061F20[];
 LIBSYM(X1BTLP01, 0x06061F24) extern u8 pds_btlp01_06061F24[];
 LIBSYM(X1BTLP01, 0x06061F28) extern u8 pds_btlp01_06061F28[];
-static inline __attribute__((always_inline)) s32 asr8_(s32 v)
-{
-    register s32 r4 __asm__("r4") = v;
-    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFC) : "pr", "t");
-    return r4;
-}
 LIB(X1BTLP01, 0x0605ECE0) void pd_btlp01_0605ECE0(int param_1)
 {
   int iVar1;
 
   *(gh_word *)(param_1 + 8) = 0x8000;
   iVar1 = ((s32 (*)())0x060057E0)((int)(*(volatile s16 *)((u32)((u32)&pds_btlp01_060634BC + 0x3C))));
-  if (iVar1 < 0) {
-    iVar1 = iVar1 + 0xff;
-  }
-  *(int *)(param_1 + 0x1c) = (*(int *)((u32)((u32)&pds_btlp01_06061F20))) + asr8_(iVar1);
+  *(int *)(param_1 + 0x1c) = (*(int *)((u32)((u32)&pds_btlp01_06061F20))) + iVar1 / 256;
   iVar1 = ((s32 (*)())0x060057E0)((int)(*(volatile s16 *)((u32)((u32)&pds_btlp01_060634BC + 0x3C))));
-  if (iVar1 < 0) {
-    iVar1 = iVar1 + 0xff;
-  }
-  *(int *)(param_1 + 0x20) = (*(int *)((u32)((u32)&pds_btlp01_06061F24))) - asr8_(iVar1);
+  *(int *)(param_1 + 0x20) = (*(int *)((u32)((u32)&pds_btlp01_06061F24))) - iVar1 / 256;
   iVar1 = ((s32 (*)())0x06005804)((int)(*(volatile s16 *)((u32)((u32)&pds_btlp01_060634BC + 0x3C))));
-  if (iVar1 < 0) {
-    iVar1 = iVar1 + 0xff;
-  }
-  *(int *)(param_1 + 0x24) = (*(int *)((u32)((u32)&pds_btlp01_06061F28))) + asr8_(iVar1);
+  *(int *)(param_1 + 0x24) = (*(int *)((u32)((u32)&pds_btlp01_06061F28))) + iVar1 / 256;
   (*(volatile s16 *)((u32)((u32)&pds_btlp01_060634BC + 0x3C))) = (*(volatile s16 *)((u32)((u32)&pds_btlp01_060634BC + 0x3C))) + 0x2d8;
   return;
 }
@@ -1480,6 +1459,260 @@ LIB(X1HNSNOP, 0x0605E9EC) void pd_hnsnop_0605E9EC(short *param_1,int param_2)
       iVar5 = iVar5 + 0x38;
     } while (sVar2 != -1);
   }
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: X1BTLP01 ---- */
+extern __attribute__((optimize("no-optimize-sibling-calls"))) gh_undefined4 pd_btlp01_0605ED7C(void);
+/* X1BTLP01 0x0605ED7C: LIB, 11 files */
+LIBSYM(X1BTLP01, 0x0605F750) extern u8 pds_btlp01_0605F750[];
+LIBSYM(X1BTLP01, 0x0605F7D0) extern u8 pds_btlp01_0605F7D0[];
+LIBSYM(X1BTLP01, 0x0605FAA8) extern u8 pds_btlp01_0605FAA8[];
+LIBSYM(X1BTLP01, 0x060649E0) extern u8 pds_btlp01_060649E0[];
+LIBSYM(X1BTLP01, 0x060649E4) extern u8 pds_btlp01_060649E4[];
+extern u8 pds_btlp01_060649E0[] __attribute__((aligned(4)));
+extern u8 pds_btlp01_060649E4[] __attribute__((aligned(4)));
+extern u8 pds_btlp01_060649E8[] __attribute__((aligned(4)));
+LIB(X1BTLP01, 0x0605ED7C) __attribute__((optimize("no-optimize-sibling-calls"))) gh_undefined4 pd_btlp01_0605ED7C(void)
+{
+  /* funcdiff: --stub 0605F948=5,0605F4D0=5,0605F714=5 --stub-captured */  /* the attr callee (F948 in X1BTLP01, F4D0 in X1BTLP02, F714 in X1BTLP03) is a void callee (S3's sc_scenery_attr in C): the original returns the r0 it leaves, the C version leaves another; stubbed it returns the same in both */
+  /* ED7C's own work (the three data stores, the calls and their arguments, FAA8's result) is still compared; equal with 0605FAA8 stubbed too */
+  gh_uint uVar1;
+  u8 *p;
+  
+  p = **(u8 ***)0x00290000;
+  (*(u8 *volatile *)((u32)((u32)&pds_btlp01_060649E8))) = p;
+  if ((((int)*p & 2U) == 0) || (((int)*p & 0x80U) != 0)) {
+    (*(volatile u32 *)((u32)((u32)&pds_btlp01_060649E4))) = 0x29210c;
+    (*(volatile u16 *)((u32)((u32)&pds_btlp01_060649E0))) = (*(volatile s16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)((u32)((u32)&pds_btlp01_060649E4))) = 0x60a000c;
+    (*(volatile u16 *)((u32)((u32)&pds_btlp01_060649E0))) = (*(volatile s16 *)0x060A0008);
+  }
+  ((s32 (*)())((u32)&pds_btlp01_0605F750))();
+  ((s32 (*)())((u32)&pds_btlp01_0605F7D0))(((u32)((u32)&pds_btlp01_06061F28 + 0x48)));
+  uVar1 = ((s32 (*)())0x06043D30)();
+  return ((s32 (*)())((u32)&pds_btlp01_0605FAA8))(0,0,3,uVar1 & 0xffff);
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: X1BTLP03 ---- */
+extern __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) gh_undefined4 pd_btlp03_0605E28C(void);
+/* X1BTLP03 0x0605E28C: LIB, 6 files */
+LIBSYM(X1BTLP03, 0x0605E980) extern u8 pds_btlp03_0605E980[];
+LIBSYM(X1BTLP03, 0x0605F8B0) extern u8 pds_btlp03_0605F8B0[];
+LIBSYM(X1BTLP03, 0x06060630) extern u8 pds_btlp03_06060630[];
+LIBSYM(X1BTLP03, 0x06060970) extern u8 pds_btlp03_06060970[];
+LIBSYM(X1BTLP03, 0x06060CD4) extern u8 pds_btlp03_06060CD4[];
+LIBSYM(X1BTLP03, 0x06060D84) extern u8 pds_btlp03_06060D84[];
+LIBSYM(X1BTLP03, 0x06062110) extern u8 pds_btlp03_06062110[];
+LIBSYM(X1BTLP03, 0x06062140) extern u8 pds_btlp03_06062140[];
+LIBSYM(X1BTLP03, 0x06062170) extern u8 pds_btlp03_06062170[];
+LIBSYM(X1BTLP03, 0x060621A0) extern u8 pds_btlp03_060621A0[];
+LIB(X1BTLP03, 0x0605E28C) __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) gh_undefined4 pd_btlp03_0605E28C(void)
+{
+  /* funcdiff: --args 0,0,0,0;1,0,0,0 --stub 06070468=0,0605E980=0,06070060=0,060701A4=0,06070210=0,06070294=0x06020000,06070150=0x06020000,0607024C=0,0605F8B0=0x06020000,06070000=0,06070354=0,06060630=0,06060CD4=0,06060970=0,06060D84=0,0607015C=0,060701B0=0,0607018C=0,06070198=0,0602A33C=0,0602A30C=0,0602B044=0,02431280=0,06074BF8=0,0602A530=0,0605E8C0=0,0605F7F0=0x06020000,060601D0=0,06060874=0,06060510=0,06060924=0,0605E92C=0,0605F85C=0x06020000,0606023C=0,060608E0=0,0606057C=0,06060990=0 --nargs 060701A4=3,06070210=2,06070294=0,06070150=1,0607024C=2,06070000=1,06070354=3,0607015C=3,060701B0=2,0607018C=3,06070198=1,06070060=1,0605F8B0=1,06060630=4,06060CD4=4,06060970=4,06060D84=1,0605E980=1,0602A33C=0,0602A30C=1,0605E8C0=1,0605F7F0=1,060601D0=4,06060874=4,06060510=4,06060924=1,0605E92C=1,0605F85C=1,0606023C=4,060608E0=4,0606057C=4,06060990=1 */
+  /* the callees run X012/X022 gh_code on a battle state's junk (they call back scene tasks and wander); stubbed they return at once, their calls stay compared; the in-file helpers of X1BTLP04 and X1BTLP06 (this block is a library copy) are listed at their own addresses; the counts are the engine functions' real arities */
+  gh_byte bVar1;
+  int iVar2;
+  gh_uint uVar3;
+  int iVar4;
+  u16 *cam;
+  int iVar7;
+  volatile u16 *b;
+  u16 v;
+  int a0;
+  
+  a0 = 0;
+  iVar2 = s1st_rand_n(100);
+  iVar4 = 0x19;
+  if (0x31 < iVar2) {
+    iVar4 = 0x25;
+  }
+  s1st_sound_cmd(iVar4);
+  iVar2 = x002_flagbyte_get(0xce0);
+  switch(iVar2) {
+  case 1:
+    iVar2 = 2;
+    break;
+  case 2:
+    iVar2 = 3;
+    break;
+  case 3:
+    iVar2 = 4;
+    break;
+  case 4:
+    iVar2 = 5;
+    break;
+  case 5:
+    iVar2 = 6;
+    break;
+  case 6:
+    iVar2 = 7;
+    break;
+  case 7:
+    iVar2 = 8;
+    break;
+  case 8:
+    iVar2 = 9;
+    break;
+  case 9:
+    iVar2 = 10;
+    break;
+  case 10:
+    iVar2 = 0;
+    break;
+  default:
+    goto switchD_0605e2d0_default;
+  }
+  x002_flagbyte_set(0xce0,iVar2);
+switchD_0605e2d0_default:
+  (*(gh_code *)0x2431290)(0x19a,0);
+  s1st_fade_to_black(0x73,0x1e);
+  s1st_fade_wait();
+  x002_cutscene_begin();
+  ((s32 (*)())0x06070468)();
+  bVar1 = *(gh_byte *)((*(volatile u32 *)0x0602A054) + 0x102);
+  if (bVar1 == 2) {
+    a0 = 0x14;
+    ((s32 (*)())((u32)&pds_btlp03_0605E980))(0x14);
+    x012_battle_deploy(((u32)((u32)&pds_btlp03_06062140)));
+  }
+  else if (bVar1 < 3) {
+    if (bVar1 != 1) goto LAB_0605e3e8;
+    a0 = 0;
+    ((s32 (*)())((u32)&pds_btlp03_0605E980))(0);
+    x012_battle_deploy(((u32)((u32)&pds_btlp03_06062110)));
+  }
+  else {
+    if (bVar1 != 3) goto LAB_0605e3e8;
+    a0 = 7;
+    ((s32 (*)())((u32)&pds_btlp03_0605E980))(7);
+    x012_battle_deploy(((u32)((u32)&pds_btlp03_06062170)));
+  }
+LAB_0605e3e8:
+  x012_ai_strategy_item(a0,0x1300000,0x1b00000);
+  x012_unit_slot_param(a0,0);
+  iVar2 = x012_occ_build(a0,0);
+  *(gh_undefined1 *)(iVar2 + 0x5d) = 0;
+  x012_unit_path_to(a0);
+  iVar2 = s1st_rand_n(100);
+  if (iVar2 < 0x32) {
+    v = 0x7a2e;
+  }
+  else {
+    iVar2 = s1st_rand_n(100);
+    v = 0;
+    if (iVar2 < 0x32) {
+      v = 0x85d2;
+    }
+  }
+  cam = (*(u16 *volatile *)0x0603CA80);
+  cam[1] = v;
+  *(*(u16 *volatile *)0x0603CA20) = *cam;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(u16 *volatile *)0x0603CA80)[1];
+  x012_ai_strategy_magic(a0,0);
+  iVar2 = x012_unit_path_to(a0);
+  *(gh_undefined1 *)(iVar2 + 0x5c) = 1;
+  iVar2 = ((s32 (*)())((u32)&pds_btlp03_0605F8B0))(0x2000);
+  *(gh_undefined1 *)(iVar2 + 0x5c) = 0;
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x012_cost_fill(0x28);
+  s1st_sound_cmd(0x221);
+  (*(volatile u32 *)0x06023AF4) = 3;
+  x012_unit_clear_status(0xff,0xff,0xff);
+  s1st_fade_wait();
+  ((s32 (*)())((u32)&pds_btlp03_06060630))(0x28,0x2e,8,0x2e,3,4);
+  ((s32 (*)())((u32)&pds_btlp03_06060CD4))(0x28,0x2e,8,0x2e,3,4);
+  ((s32 (*)())((u32)&pds_btlp03_06060970))(0x28,0x2e,8,0x2e,3,4);
+  ((s32 (*)())((u32)&pds_btlp03_06060D84))(((u32)((u32)&pds_btlp03_060621A0)));
+  s1st_wait_frames(3);
+  (*(volatile u32 *)0x06023AF4) = 10;
+  x012_unit_clear_status(0,0,0);
+  b = (volatile u16 *)((u32)((u32)&pds_btlp03_060621A0));
+  iVar7 = 1;
+  do {
+    uVar3 = 0x1fU - iVar7 & 0x1f;
+    v = (gh_ushort)(uVar3 << 10) | (gh_ushort)(uVar3 << 5) | (gh_ushort)uVar3;
+    b[2] = v;
+    b[3] = v;
+    b[4] = v;
+    b[5] = v;
+    b[8] = v;
+    b[9] = v;
+    b[10] = v;
+    b[11] = v;
+    b[14] = v;
+    b[15] = v;
+    b[16] = v;
+    b[17] = v;
+    b[20] = v;
+    b[21] = v;
+    b[22] = v;
+    b[23] = v;
+    b[26] = v;
+    b[27] = v;
+    b[28] = v;
+    b[29] = v;
+    b[32] = v;
+    b[33] = v;
+    b[34] = v;
+    b[35] = v;
+    b[38] = v;
+    b[39] = v;
+    b[40] = v;
+    b[41] = v;
+    b[44] = v;
+    b[45] = v;
+    b[46] = v;
+    b[47] = v;
+    b[50] = v;
+    b[51] = v;
+    b[52] = v;
+    b[53] = v;
+    b[56] = v;
+    b[57] = v;
+    b[58] = v;
+    b[59] = v;
+    b[62] = v;
+    b[63] = v;
+    b[64] = v;
+    b[65] = v;
+    b[68] = v;
+    b[69] = v;
+    b[70] = v;
+    b[71] = v;
+    ((s32 (*)())((u32)&pds_btlp03_06060D84))(((u32)((u32)&pds_btlp03_060621A0)));
+    s1st_wait_frames(2);
+    iVar7 = iVar7 + 1;
+  } while (iVar7 < 0xe);
+  cam = (*(u16 *volatile *)0x0603CA80);
+  cam[10] = 0xc00;
+  cam[1] = 0;
+  x012_cost_fill(0x28);
+  x012_unit_path_to_partial(a0,0x20000,0x10000);
+  x012_e36(a0,2);
+  x012_AI(a0,0x1300000,0x2900000);
+  x012_unit_slot_flags(a0);
+  x012_e36(a0,1);
+  s1st_sound_cmd(0x20c);
+  (*(volatile u32 *)0x06023AF4) = 0x28;
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0x28);
+  s1st_fade_wait();
+  x002_cutscene_end();
+  x002_force_heal(-1);
+  return 0;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BTLP01 ---- */
+extern void pd_btlp01_0605EC30(int param_1);
+/* X1BTLP01 0x0605EC30: LIB, 9 files */
+LIB(X1BTLP01, 0x0605EC30) void pd_btlp01_0605EC30(int param_1)
+{
+  /* funcdiff: --args 0x060E0000,0,0,0;0x060E0100,1,0,0 */  /* the grid's junk argument points into the file's own gh_code; a pointer to scratch memory instead (same in both) */
+  x005_sprite_register_sheet(param_1);
+  asm volatile("");
   return;
 }
 

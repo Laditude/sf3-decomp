@@ -599,7 +599,7 @@ ORIG(0x0605E260) void f_0605E260(void)
   (*(code *)0x2431210)(0x2ea,0x200000);
   (*(code *)0x2431210)(0x176,0x6078000);
   s1st_load_wait();
-  { u32 a = 0x06078000; asm volatile("" : "+r"(a)); ((void (*)())a)(); }
+  ((void (*)())0x06078000)();
   x002_scene_load_files(0x5d);
   s1st_load_wait();
   x002_cutscene_end();

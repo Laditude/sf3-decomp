@@ -948,3 +948,30 @@ ORIG(0x06061CC4) int f_06061CC4(int param_1)
   return iVar2;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_0605E0E8(void);
+
+ORIG(0x0605E0E8) void f_0605E0E8(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,060605DC=0,06060654=0,06060544=0x060E0000,0605EB08=0 --nargs 0602A330=0,0602A33C=0,060605DC=2,06060654=1,06060544=1,0605EB08=0 */  /* cutscene: begin/end and the children (their own C is tested on its own) are stubbed, 06060544 answers a scratch address, so the calls and their arguments are compared */
+  int iVar1;
+  
+  iVar1 = x002_flag_test(0x201);
+  if (iVar1 == 0) {
+    x002_cutscene_begin();
+    f_060605DC(0x19e,0x606334c);
+    f_06060654(0x19e);
+    iVar1 = f_06060544(0x19e);
+    *(undefined1 *)(iVar1 + 0x5c) = 0;
+    iVar1 = x002_flag_test(0x945);
+    if (iVar1 == 0) {
+      f_0605EB08();
+      x002_flag_set(0x945);
+    }
+    x002_cutscene_end();
+    x002_flag_set(0x201);
+  }
+  return;
+}
+

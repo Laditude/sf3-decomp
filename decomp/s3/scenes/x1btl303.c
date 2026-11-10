@@ -387,7 +387,6 @@ ORIG(0x0605EDB0) void btl303_lights_task(void)
     s32 *home = LIGHT_HOME, *l = LIGHTS, n;
     s32 far = 0x80000000, big = 0x30000;
 
-    __asm__("" : "+r"(l));                     /* the list's address kept in a register across the calls */
     if (!LIGHT_TICK) {
         MEM32(sc_obj_get(l[*next]) + 12) = home[0];
         MEM32(sc_obj_get(l[*next]) + 16) = home[1] + 0xFED40000;

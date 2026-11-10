@@ -910,7 +910,6 @@ void f_060611CC(void);
 ORIG(0x0605E7B0) undefined4 f_0605E7B0(void)
 {
   u32 v = 0x9fb;
-  asm volatile("" : "+r"(v));   /* kept in a saved register across the call */
   x002_cutscene_begin();
   ((u32 *)0x06023AF0)[5] = v;
   x012_e19(0x3c,0x80);
@@ -939,7 +938,6 @@ ORIG(0x0605E9A4) void f_0605E9A4(void)
   x012_cost_fill(0x78);
   x002_flag_set(0x281);
   v = 0x7000;
-  asm volatile("" : "+r"(v));
   *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = v;
   x012_ai_return_home_ex(0x2ef0000,-1,0x2200000,1);
   x012_occ_clear();
@@ -974,7 +972,6 @@ ORIG(0x0605EAD4) void f_0605EAD4(void)
   x012_cost_fill(0x3c);
   x002_flag_set(0x282);
   v = 0x7000;
-  asm volatile("" : "+r"(v));
   *(u16 *)((*(volatile u32 *)0x0603CA80) + 2) = v;
   x012_ai_return_home_ex(0x2ef0000,-1,0x2200000,1);
   x012_occ_clear();
@@ -995,7 +992,6 @@ ORIG(0x0605EF64) void f_0605EF64(int param_1)
   u32 a = 0x80;
   u32 *base = (u32 *)0x06023AF0;
 
-  asm volatile("" : "+r"(v), "+r"(a));
   x002_cutscene_begin();
   x003_msg_arg_set(param_1,1);
   base[5] = v;
@@ -1095,5 +1091,69 @@ ORIG(0x060611CC) void f_060611CC(void)
   (*(volatile u32 *)0x060676F8) = 0;
   s1st_task_add(FN(0x060617E0),0);
   s1st_task_add(FN(0x060612D8),0x100);
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#undef f_0606166C
+int f_0606166C(undefined4 *param_1,int param_2,int param_3);
+
+ORIG(0x0606166C) int f_0606166C(undefined4 *param_1,int param_2,int param_3)
+{
+  /* funcdiff: --args 0x60E0000,5,0x10000;0x60E0000,2,-0x2000;0x60E0000,7,0x4000 */  /* a point list in scratch RAM and small counts: the grid's junk count (0x60b4400 points) loops to the step limit in both versions and ends apart, a loop that never returns */
+  undefined4 *puVar1;
+  undefined4 *puVar2;
+  int iVar3;
+  undefined4 *puVar4;
+  int iVar5;
+  int iVar6;
+  
+  if (param_2 < 2) {
+    iVar3 = 0;
+  }
+  else {
+    (*(volatile s32 *)0x06064E08) = (*(volatile s32 *)0x06064E08) + 1;
+    if (200 < (*(volatile s32 *)0x06064E08)) {
+      (*(volatile s32 *)0x06064E08) = 0;
+    }
+    iVar5 = 0;
+    iVar6 = 0;
+    iVar3 = (*(volatile s32 *)0x06064E08);
+    puVar4 = (undefined4 *)0x0;
+    (*(volatile u32 *)0x060676F8) = param_2;
+    if (0 < param_2 + 1) {
+      do {
+        puVar1 = (undefined4 *)f_060614C0();
+        iVar3 = iVar6 + param_2 * -0x80;
+        iVar3 = s1st___sdivsi3((iVar3 * iVar3 + param_2 * param_2 * -0x4000) * param_3 * 4,
+                               param_2 * param_2);
+        puVar1[3] = iVar3;
+        *puVar1 = *param_1;
+        puVar2 = param_1 + 2;
+        puVar1[1] = param_1[1] - puVar1[3];
+        param_1 = param_1 + 3;
+        puVar1[2] = *puVar2;
+        puVar1[4] = 0x40000;
+        if ((iVar5 == 0) || (iVar5 == param_2)) {
+          puVar1[10] = 0xfffffff6;
+        }
+        else {
+          puVar1[10] = iVar5;
+        }
+        if (((puVar4 != (undefined4 *)0x0) && (puVar1 != (undefined4 *)0x0)) &&
+           (puVar2 = (undefined4 *)f_060614F4(), puVar2 != (undefined4 *)0x0)) {
+          *puVar2 = puVar4;
+          puVar2[1] = puVar1;
+          puVar2[3] = (*(volatile s32 *)0x06064E08);
+          puVar2[2] = 6000;
+        }
+        iVar6 = iVar6 + 0x100;
+        iVar5 = iVar5 + 1;
+        iVar3 = (*(volatile s32 *)0x06064E08);
+        puVar4 = puVar1;
+      } while (iVar5 < param_2 + 1);
+    }
+  }
+  return iVar3;
 }
 

@@ -399,12 +399,6 @@ ORIG(0x0605E114) int f_0605E114(void)
 #include "ghidra.h"
 void f_0605EE38(void);
 
-static inline __attribute__((always_inline)) s32 s1st_asr7_20DFE(s32 v)
-{
-    register s32 r4 __asm__("r4") = v;
-    __asm__ volatile("jsr @%1\n\tnop" : "+r"(r4) : "r"(0x06020DFE) : "pr", "t");
-    return r4;
-}
 ORIG(0x0605EE38) void f_0605EE38(void)
 {
   int iVar1;
@@ -416,11 +410,11 @@ ORIG(0x0605EE38) void f_0605EE38(void)
   iVar1 = s1st_rand_n(100);
   if (iVar1 < 0x50) {
     iVar1 = s1st_rand16();
-    iVar2 = s1st_asr7_20DFE((iVar1 < 0) ? iVar1 + 0x7f : iVar1);
+    iVar2 = iVar1 / 0x80;
     iVar2 = (iVar1 - iVar2 * 0x80 + 0x4cd) * 0x10000;
     uVar3 = s1st_rand16();
     iVar4 = s1st_rand16();
-    iVar5 = s1st_asr7_20DFE((iVar4 < 0) ? iVar4 + 0x7f : iVar4);
+    iVar5 = iVar4 / 0x80;
     iVar1 = x005_obj_create(0x1191,(iVar4 - iVar5 * 0x80 + 0x75) * 0x10000,
                             -(((int)uVar3 % 0x60)) * 0x10000,iVar2);
     if (iVar1 != 0) {
@@ -451,3 +445,36 @@ ORIG(0x06060810) void sc_card_end_draw(void)
 {
     s1st_05544(0x06063EE8, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_06061004 ((s32 (*)())0x06061004)
+#undef f_0605ED5C
+void f_0605ED5C(void);
+
+ORIG(0x0605ED5C) void f_0605ED5C(void)
+{
+  /* funcdiff: --stub 060111C0=0,06014090=0,0602A330=0,06070000=0,0607027C=0,06070354=0,06061004=0,060128E8=0 --nargs 060111C0=1,06014090=0,0602A330=0,06070000=1,0607027C=4,06070354=3,06061004=4,060128E8=1 --stub-captured */
+  /* the cutscene's endless loop: the waits and the effect call in it stubbed so both versions run the same calls to the step limit (the effect's two stack arguments, 0x140000 and 0x5b, are checked in the disassembly) */
+  undefined2 *puVar1;
+  
+  x002_cutscene_begin();
+  puVar1 = (*(s16 *volatile *)0x0603CA80);
+  (*(s16 *volatile *)0x0603CA80)[1] = 0x2000;
+  *(*(u16 *volatile *)0x0603CA20) = *puVar1;
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(s16 *volatile *)0x0603CA80)[1];
+  x022_camera_move(0xb50000,-1,0x50d0000,0);
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  x022_wait(0x1e);
+  do {
+    s1st_sound_cmd(0x215);
+    f_06061004(0xb50000,0,0x50d0000,0x200000,0x140000,0x5b);
+    s1st_wait_frames(0x14);
+    (*(volatile u32 *)0x06023AF4) = 0x1e;
+    x022_fade_color(0,0,0);
+    s1st_fade_wait();
+    x022_wait(0x28);
+  } while( true );
+}
+

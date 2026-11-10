@@ -134,3 +134,12 @@ switchD_0605f6c8_default:
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+void f_060608CA(int param_1,int param_2,int param_3,int param_4);
+
+ORIG(0x060608CA) void f_060608CA(int param_1,int param_2,int param_3,int param_4)
+{
+  *(void **)(param_4 + 0x3c) = __builtin_stack_address();
+}
+

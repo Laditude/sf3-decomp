@@ -726,7 +726,6 @@ ORIG(0x0605EF7C) undefined4 f_0605EF7C(void)
   int iVar1;
   volatile u32 *st = (volatile u32 *)0x06023AF0;   /* fade colours (0, 1), the scene id (5) */
 
-  asm volatile("" : "+r"(st));   /* one base register, as the original has */
   iVar1 = x002_flag_test(0x486);
   if (iVar1 == 0) {
     (*(code *)0x2431250)(0x15c,0);

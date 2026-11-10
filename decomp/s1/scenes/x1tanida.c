@@ -599,3 +599,17 @@ ORIG(0x0605F18C) undefined4 f_0605F18C(int param_1)
   return 1;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define FUN_06010cdc ((s32 (*)())0x06010CDC)
+#define f_0605E088 ((s32 (*)())0x0605E088)
+undefined4 f_0605E0F4(void);
+
+ORIG(0x0605E0F4) undefined4 f_0605E0F4(void)
+{
+  /* funcdiff: --stub 06010CDC=0 --nargs 06010CDC=2 --stub-captured */  /* S1's task_add(fn, prio): the test state's engine is S3's, where this address is the middle of another function and stores through leftover registers; the captured call has the same S3 engine, so it is stubbed there too */
+  f_0605E088();
+  FUN_06010cdc(0x605eafc,0x100);
+  return 0;
+}
+

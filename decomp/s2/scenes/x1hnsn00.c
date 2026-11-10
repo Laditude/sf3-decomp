@@ -729,7 +729,6 @@ ORIG(0x0605F884) void f_0605F884(short param_1)
   int iVar3;
   int k = 0x60;
   
-  asm volatile("" : "+r"(k));
   x022_camera_move(0x3900000,0,(param_1 * k + 0x3a8) * 0x10000,1);
   x022_camera_yaw_to(0x960000,0x40);
   iVar2 = 0;

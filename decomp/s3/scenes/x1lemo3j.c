@@ -377,3 +377,65 @@ ORIG(0x06060480) int f_06060480(int param_1)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605E7B0 ((s32 (*)())0x0605E7B0)
+#define f_0605EABC ((s32 (*)())0x0605EABC)
+undefined4 f_0605E5E0(void);
+
+ORIG(0x0605E5E0) undefined4 f_0605E5E0(void)
+{
+  /* funcdiff: --stub 0602A330=0,0602A33C=0,06070078=0,06070168=0,060701A4=0,0603D258=0 --nargs 0602A330=0,0602A33C=0,06070078=1,06070168=2,060701A4=3,0603D258=1 --stub-captured */
+  /* the sprite load wait (1ST, in the HQ member loader) never completes in the test: stubbed, so both versions run on past it instead of stopping at the step limit in different phases of its loop */
+  byte bVar1;
+  int iVar2;
+  uint uVar3;
+  dword a0;
+  
+  x002_cutscene_begin();
+  x002_flag_set(0x201);
+  iVar2 = x002_flag_test(0x3ed);
+  if (iVar2 == 0) {
+    if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
+      f_0605EABC(0x6062170,3);
+    }
+    else {
+      f_0605E7B0(0x6061fa8,3);
+      x022_actor_set_pos(0x1f,0x10000000,0x10000000);
+      uVar3 = x002_force_nibble_get(0xe4);
+      if ((uVar3 & 7) == 0) goto LAB_0605e64e;
+    }
+  }
+  else {
+    x022_actor_set_pos(0x3d,0x10000000,0x10000000);
+LAB_0605e64e:
+    x022_actor_set_pos(0x3e,0x10000000,0x10000000);
+  }
+  bVar1 = *(byte *)((*(volatile u32 *)0x0602A054) + 0x102);
+  if (bVar1 == 2) {
+    a0 = 0x6062468;
+    (*(volatile u32 *)0x06061EE8) = 0x14;
+LAB_0605e694:
+    x022_set_talk(a0);
+  }
+  else {
+    if (bVar1 < 3) {
+      if (bVar1 == 1) {
+        a0 = 0x60622d0;
+        (*(volatile u32 *)0x06061EE8) = 0;
+        goto LAB_0605e694;
+      }
+    }
+    else if (bVar1 == 3) {
+      (*(volatile u32 *)0x06061EE8) = 7;
+      a0 = 0x60625f4;
+      goto LAB_0605e694;
+    }
+    (*(volatile u32 *)0x06061EE8) = 7;
+  }
+  (*(volatile u32 *)0x06062290) = 0x9b5;
+  x022_actor_run_script(0x37,0x6061e94);
+  x002_cutscene_end();
+  return 0;
+}
+

@@ -211,8 +211,6 @@ ORIG(0x0605E8A0) undefined4 f_0605E8A0(undefined4 param_1,undefined4 param_2,int
   dword dVar3;
   int iVar4;
   word *a3;
-  int unaff_r13 = (int)({ int v; __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13"); v; });
-  int unaff_r14 = (int)({ int v; __asm__ volatile ("mov r14,%0" : "=r"(v) : : "r14"); v; });
   int a1;
   int in_pr = (int)(__builtin_return_address(0));
   int in_stack_ffffffdc;
@@ -248,7 +246,7 @@ ORIG(0x0605E8A0) undefined4 f_0605E8A0(undefined4 param_1,undefined4 param_2,int
   x012_e19(1,0x80);
   x012_cost_fill(0xf,iVar4,dVar3,(int)a3,in_stack_ffffffdc,in_pr);
   iVar4 = 0x3d;
-  x012_monster(0,0x3d,dVar3,(int)a3,in_stack_ffffffdc,in_pr,unaff_r14,unaff_r13);
+  x012_monster(0,0x3d);
   x012_cost_fill(5,iVar4,dVar3,(int)a3,in_stack_ffffffdc,in_pr);
   x012_e36(0,3);
   iVar4 = 3;

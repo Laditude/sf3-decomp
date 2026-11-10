@@ -749,3 +749,36 @@ ORIG(0x0605F03C) void f_0605F03C(int param_1)
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_vdp_queue ((s32 (*)())0x0601700C)
+undefined4 f_0605E06C(void);
+
+ORIG(0x0605E06C) undefined4 f_0605E06C(void)
+{
+  /* funcdiff: --stub 060120D8=0,06014090=0,0602A330=0,0602A33C=0,06070150=0x60e0000,0605E164=0 --nargs 060120D8=0,06014090=0,0602A330=0,0602A33C=0,06070150=1,0605E164=0 --stub-captured */
+  /* the child menu loop (the library's own function, tested on its own) never returns in a capture and the two builds stop at different phases of its bobbing animation; stubbed, this function's own calls and arguments are compared */
+  int iVar1;
+  
+  s1st_DEC0(1);
+  s1st_09D0C(1,2);
+  s1st_task_add(0x605f288,0x100);
+  x002_cutscene_begin();
+  (*(code *)0x2431290)(8,0x2d0000);
+  s1st_vdp_queue(0x6061778,0x25f00600,0x200);
+  s1st_load_wait();
+  iVar1 = x022_actor_get(0);
+  *(undefined1 *)(iVar1 + 0x5c) = 0;
+  s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  f_0605E164();
+  s1st_fade_to_black((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
+  s1st_fade_wait();
+  (*(code *)0x2431290)(0xb7,0x2d0000);
+  s1st_load_wait();
+  *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 1;
+  x002_cutscene_end();
+  return 0;
+}
+

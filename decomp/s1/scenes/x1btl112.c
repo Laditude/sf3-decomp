@@ -358,7 +358,7 @@ ORIG(0x0605F92C) undefined4 f_0605F92C(short param_1,int param_2,int param_3,und
     iVar7 = 0;
     if (0 < iVar1) {
       do {
-        sVar4 = (*(code *)0x27183d4)((*(int *)((u8 *)pipe_frame + 0x24C)),0x2c,1,((short *)((u8 *)pipe_frame + 0x90)));
+        sVar4 = (*(code *)0x27183d4)((*(int *)((u8 *)pipe_frame + 0x24C)),0x2c,1,((short *)((u8 *)pipe_frame + 0x90)),(*(int *)((u8 *)pipe_frame + 0x244)));
         ((short *)((u8 *)pipe_frame + 0x120))[iVar7] = 0;
         iVar6 = 0;
         if (0 < sVar4) {
@@ -395,7 +395,7 @@ ORIG(0x0605F92C) undefined4 f_0605F92C(short param_1,int param_2,int param_3,und
       iVar6 = (int)sVar4;
     } while (iVar6 < 4);
     (*(undefined2 * *)((u8 *)pipe_frame + 0x248))[1] = sVar4;
-    uVar5 = (*(code *)0x27183d4)((int)((short *)((u8 *)pipe_frame + 0x0))[iVar7],0x2c,1,(*(undefined2 * *)((u8 *)pipe_frame + 0x248)) + 4);
+    uVar5 = (*(code *)0x27183d4)((int)((short *)((u8 *)pipe_frame + 0x0))[iVar7],0x2c,1,(*(undefined2 * *)((u8 *)pipe_frame + 0x248)) + 4,(*(int *)((u8 *)pipe_frame + 0x244)));
     (*(undefined2 * *)((u8 *)pipe_frame + 0x248))[3] = uVar5;
     x012_ai_move_to_attack((*(int *)((u8 *)pipe_frame + 0x24C)),param_2,(*(int *)((u8 *)pipe_frame + 0x244)),(int)(*(undefined2 * *)((u8 *)pipe_frame + 0x248)),param_5);
     uVar2 = 1;

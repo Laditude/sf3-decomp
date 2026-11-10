@@ -838,19 +838,14 @@ ORIG(0x0605F1BC) void f_0605F1BC(int param_1,int param_2,int param_3,int param_4
 
   undefined2 *a3;
   int a2_00;
-  int unaff_r13 = (int)({ int v; __asm__ volatile ("mov r13,%0" : "=r"(v) : : "r13"); v; });
   int a1_00;
-  int unaff_r14 = (int)({ int v; __asm__ volatile ("mov r14,%0" : "=r"(v) : : "r14"); v; });
-  int in_pr = (int)(__builtin_return_address(0));
   int a4;
   int a5;
   int iVar4;
-  int a7;
   
   a4 = 0x1f;
   a5 = 0x3e;
   iVar4 = 0x28;
-  a7 = 0x20;
   a1 = 0x245000;
   dVar3 = 0x60638e4;
   bVar1 = false;
@@ -889,7 +884,7 @@ ORIG(0x0605F1BC) void f_0605F1BC(int param_1,int param_2,int param_3,int param_4
   iVar2 = 2;
   x012_unit_has_held_triggers(0x3f, 0x2);
   x012_ai_return_home(0x3f,iVar2,a2_00,(int)a3,a4);
-  x012_ai_move_and_act(0x3f,iVar2,a2_00,(int)a3,a4,a5,iVar4,a7,in_pr,unaff_r14,unaff_r13);
+  x012_ai_move_and_act(0x3f,iVar2,a2_00,(int)a3);
   dVar3 = 0x4700000;
   iVar4 = 1;
   x012_ai_return_home_ex(0x4100000,-1,0x4700000,1,a4,a5);

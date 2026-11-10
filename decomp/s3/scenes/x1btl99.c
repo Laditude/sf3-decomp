@@ -1020,3 +1020,342 @@ ORIG(0x0605E524) undefined4 f_0605E524(short param_1)
   return 0;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define FUN_06004028 ((s32 (*)())0x06004028)
+#define FUN_060040b4 ((s32 (*)())0x060040B4)
+#define FUN_060042d4 ((s32 (*)())0x060042D4)
+#define FUN_06008558 ((s32 (*)())0x06008558)
+#define FUN_060085d0 ((s32 (*)())0x060085D0)
+#define FUN_06008648 ((s32 (*)())0x06008648)
+#define FUN_0600fdd0 ((s32 (*)())0x0600FDD0)
+#define FUN_0601786c ((s32 (*)())0x0601786C)
+#define FUN_060179fc ((s32 (*)())0x060179FC)
+#define FUN_060181b0 ((s32 (*)())0x060181B0)
+#define FUN_060192cc ((s32 (*)())0x060192CC)
+#define FUN_06019704 ((s32 (*)())0x06019704)
+#define FUN_0602caf4 ((s32 (*)())0x0602CAF4)
+#define FUN_0602cb00 ((s32 (*)())0x0602CB00)
+#define FUN_06040084 ((s32 (*)())0x06040084)
+#define FUN_060480f0 ((s32 (*)())0x060480F0)
+#define f_06061188 ((s32 (*)())0x06061188)
+#define f_0606164C ((s32 (*)())0x0606164C)
+undefined4 f_0605E400(void);
+void f_0605E5F0(int param_1,int param_2);
+int f_0605E914(s16 *param_1, s16 *param_2, int param_3, int param_4, int param_5);
+void f_0605F0F4(s32 *param_1, s16 *param_2, s32 *param_3);
+dword f_0605F188(void);
+void f_0605F310(s16 *param_1, u8 *param_2);
+void f_0605F6D0(void);
+
+ORIG(0x0605E400) undefined4 f_0605E400(void)
+{
+  /* funcdiff: --stub 0602CAF4=0,0602CB00=0,060700D8=0 --nargs 0602CAF4=0,0602CB00=0,060700D8=2 */
+  /* 1ST's 0602CAF4 is a jump through r1 (the original jsr's through r1 = its own address, so it loops, the C's r1 is junk) and the X012 export is not loaded in this state: stubbed, their arguments still compared */
+  FUN_0602caf4();
+  ((u32 *)0x06024550)[5] = 0x7a1;
+  x012_list_spell_targets(0x3c, 0x80);
+  FUN_0602cb00();
+  return 0;
+}
+
+ORIG(0x0605E5F0) void f_0605E5F0(int param_1,int param_2)
+{
+  /* funcdiff: --stub 060042D4=0x6000,0600A874=0xFFFEDCBB,060480F0=0,0606164C=0 --nargs 060042D4=4,0600A874=2,060480F0=3,0606164C=1 */
+  /* the callees are junk in this state (0600A874 and the in-file 0606164C hold data or zeros) or wander off for each frame size; answered by stubs (an odd negative value for the halving), their argument registers are still compared */
+  s32 v;
+  s32 n;
+  s32 idx;
+  s32 *pa = (s32 *)0x060631C8;
+  s32 *pb = (s32 *)0x060631CC;
+  s16 *pc = (s16 *)0x060631C4;
+
+  n = *pc;
+  idx = (s16)(n % 46);
+  n = n + 1;
+  *pc = n;
+  v = FUN_060042d4((s16)(idx * 0x590), param_2, 0x60631c4, n);
+  v = FUN_0600a874(0x10000, v + 0x10000);
+  (*(volatile s32 *)0x060637B0) = v;
+  FUN_060480f0(*pb, ((*(s16 *)((*(u32 *)0x06063838) + 0x42) + 6) << 16) - v / 2, *pa + v);
+  *pa = *pa + 0xccc;
+  *pb = *pb + 0x51e;
+  if (*pa > 0x75300000) {
+    *pa = 0;
+  }
+  if (*pb > 0x75300000) {
+    *pb = 0;
+  }
+  f_0606164C(0x10000);
+}
+
+ORIG(0x0605E914) int f_0605E914(s16 *param_1, s16 *param_2, int param_3, int param_4, int param_5)
+{
+  /* funcdiff: --args 0x06090000,0x06095000,0x12000,0xFFFF3000,0x45000 --stub 06061188=0x06096000/0x06096200/0,06040084=0x06097000/0x06097200/0x06097400/0x06097600/0,060180AC=0,060192CC=0,06008648=0,060085D0=0,06008558=0,06004028=0x12345,06019704=0,060086C0=0,060192A8=0 --nargs 06061188=0,06040084=0,060180AC=3,060192CC=0,06008648=1,060085D0=1,06008558=1,06004028=2,06019704=3,060086C0=4,060192A8=0 --set 06090000=0002ff00111100000003000111110101fffeff0011110202000102001111030300040100111104040007ff01111105050005ff01111106060006ff0011110707ffff000000000000,06063834=06094000,06094000=0714212e3b4855626f7c8996a3b0bdcad7e4f1fe0b1825323f4c596673808d9aa7b4c1cedbe8f5020f1c293643505d6a7784919eabb8c5d2dfec001013202d3a4754616e7b8895a2afbcc9d6e3f0fd0a1724313e4b5865727f8c99a6b3c0cddae7f4010e1b2835424f5c697683909daab7c4d1deebf800101f2c394653606d7a8794a1aebbc8d5e2effc091623303d4a5764717e8b98a5b2bfccd9e6f3000d1a2734414e5b6875828f9ca9b6c3d0ddeaf70400082b3845525f6c798693a0adbac7d4e1eefb0815222f3c495663707d8a97a4b1becbd8e5f2ff0c192633404d5a6774818e9ba8b5c2cfdce9f6031000103744515e6b7885929facb9c6d3e0edfa0714212e3b4855626f7c8996a3b0bdcad7e4f1fe0b1825323f4c596673808d9aa7b4c1cedbe8f5020f1c000843505d6a7784919eabb8c5d2dfecf90613202d3a4754616e7b8895a2afbcc9d6e3f0fd0a1724313e4b5865727f8c99a6b3c0cddae7f4010e1b2800104f5c697683909daab7c4d1deebf805121f2c394653606d7a8794a1aebbc8d5e2effc091623303d4a5764717e8b98a5b2bfccd9e6f3000d1a273400105b6875828f9ca9b6c3d0ddeaf704111e2b3845525f6c798693a0adbac7d4e1eefb0815222f3c495663707d8a97a4b1becbd8e5f2ff0c192633400010 */
+  /* a real list (eight records: both types, a parent that is a normal node, the special node and none, two failed allocations) and node table instead of the grid's junk pointers; the allocators and the matrix calls are stubbed (older-1ST addresses that start mid-function in this state), their arguments compared */
+  s32 vec[3];
+  s32 scl[3];
+  s16 ang[3];
+  u32 *obj = 0;
+  u32 *e = 0;
+  u32 saved;
+  s16 *cur;
+  s16 *out;
+  u8 *n;
+  u8 *p;
+  s32 id;
+  s32 par;
+
+  if (*param_1 == -1) {
+    return -1;
+  }
+  cur = param_1;
+  out = param_2;
+  do {
+    if (*((u8 *)cur + 3) == 1) {
+      obj = (u32 *)f_06061188();
+      if (obj == 0) {
+        *cur = -3;
+        FUN_060180ac(0x06060900, 24, 24);
+        goto next;
+      }
+      *(u32 **)((u8 *)out + 0x34) = obj;
+    }
+    else {
+      e = (u32 *)FUN_06040084();
+      if (e == 0) {
+        *cur = -3;
+        FUN_060180ac(0x06060900, 24, 24);
+        goto next;
+      }
+      *(u32 **)((u8 *)out + 0x34) = e;
+    }
+    out[0] = cur[0];
+    *((u8 *)out + 2) = *((u8 *)cur + 2);
+    *((u8 *)out + 3) = 0;
+    id = cur[0];
+    if (id == -2) {
+      e[22] = 0;
+      e[3] = param_3;
+      e[4] = param_4;
+      e[5] = param_5;
+      e[15] = param_3;
+      e[16] = param_4;
+      e[17] = param_5;
+      *(s16 *)((u8 *)e + 6) = 0;
+      *(s16 *)((u8 *)e + 8) = 0x8000;
+      *(s16 *)((u8 *)e + 10) = 0;
+      e[7] = 0x10000;
+      e[8] = 0x10000;
+      e[9] = 0x10000;
+      e[0] = *(u32 *)((u8 *)cur + 4);
+      *(s16 *)((u8 *)e + 4) = 0;
+      *((u8 *)e + 92) = 3;
+      e[13] = 0x40000;
+      e[14] = 0x20000;
+      e[19] = 0x20000;
+      e[18] = 0x4000;
+      e[20] = param_4;
+      goto next;
+    }
+    n = (u8 *)(*(volatile u32 *)0x06063834);
+    if ((u32)n < 0x6000000) {
+      n = (u8 *)((u32)n | 0x20000000);
+    }
+    n = n + id * 60;
+    if ((*(u16 *)(n + 0x3a) & 8) != 0) {
+      *((u8 *)out + 3) = 1;
+    }
+    saved = *(u32 *)n;
+    *(u32 *)n = saved | 0x80000000;
+    par = *((s8 *)cur + 2);
+    if (par == -1) {
+      vec[0] = -((s32)*(s16 *)(n + 0x20) << 16);
+      vec[1] = (s32)*(s16 *)(n + 0x22) << 16;
+      vec[2] = -((s32)*(s16 *)(n + 0x24) << 16);
+      ang[0] = *(s16 *)(n + 0x26);
+      ang[1] = *(s16 *)(n + 0x28) + 0x8000;
+      ang[2] = *(s16 *)(n + 0x2a);
+      scl[0] = *(s32 *)(n + 0x2c);
+      scl[1] = *(s32 *)(n + 0x30);
+      scl[2] = *(s32 *)(n + 0x34);
+    }
+    else {
+      id = param_1[par * 4];
+      if (id == -2) {
+        vec[0] = -((s32)*(s16 *)(n + 0x20) << 16) - param_3;
+        vec[1] = ((s32)*(s16 *)(n + 0x22) << 16) - param_4;
+        vec[2] = -((s32)*(s16 *)(n + 0x24) << 16) - param_5;
+        FUN_060192cc();
+        FUN_060085d0(-0x8000);
+        FUN_060086c0(vec[0], vec[1], vec[2], vec);
+        FUN_060192a8();
+        ang[0] = *(s16 *)(n + 0x26);
+        ang[1] = *(s16 *)(n + 0x28);
+        ang[2] = *(s16 *)(n + 0x2a);
+        scl[0] = *(s32 *)(n + 0x2c);
+        scl[1] = *(s32 *)(n + 0x30);
+        scl[2] = *(s32 *)(n + 0x34);
+      }
+      else {
+        s32 s0;
+        s32 s1;
+        s32 s2;
+
+        p = (u8 *)((*(volatile u32 *)0x06063834) + id * 60);
+        vec[0] = ((s32)*(s16 *)(n + 0x20) - (s32)*(s16 *)(p + 0x20)) << 16;
+        vec[1] = ((s32)*(s16 *)(n + 0x22) - (s32)*(s16 *)(p + 0x22)) << 16;
+        vec[2] = ((s32)*(s16 *)(n + 0x24) - (s32)*(s16 *)(p + 0x24)) << 16;
+        FUN_060192cc();
+        FUN_06008648(*(s16 *)(p + 0x2a));
+        FUN_060085d0(*(s16 *)(p + 0x28));
+        FUN_06008558(*(s16 *)(p + 0x26));
+        s2 = FUN_06004028(*(s32 *)(p + 0x34), 0x10000);
+        s1 = FUN_06004028(*(s32 *)(p + 0x30), 0x10000);
+        s0 = FUN_06004028(*(s32 *)(p + 0x2c), 0x10000);
+        FUN_06019704(s0, s1, s2);
+        FUN_060086c0(vec[0], vec[1], vec[2], vec);
+        FUN_060192a8();
+        ang[0] = *(s16 *)(n + 0x26) - *(s16 *)(p + 0x26);
+        ang[1] = *(s16 *)(n + 0x28) - *(s16 *)(p + 0x28);
+        ang[2] = *(s16 *)(n + 0x2a) - *(s16 *)(p + 0x2a);
+        scl[0] = FUN_06004028(*(s32 *)(p + 0x2c), *(s32 *)(n + 0x2c));
+        scl[1] = FUN_06004028(*(s32 *)(p + 0x30), *(s32 *)(n + 0x30));
+        scl[2] = FUN_06004028(*(s32 *)(p + 0x34), *(s32 *)(n + 0x34));
+      }
+    }
+    if (*((u8 *)cur + 3) == 1) {
+      obj[0] = vec[0];
+      obj[1] = vec[1];
+      obj[2] = vec[2];
+      *(s16 *)((u8 *)obj + 12) = ang[0];
+      *(s16 *)((u8 *)obj + 14) = ang[1];
+      *(s16 *)((u8 *)obj + 16) = ang[2];
+      obj[5] = scl[0];
+      obj[6] = scl[1];
+      obj[7] = scl[2];
+      obj[8] = saved;
+    }
+    else {
+      e[3] = vec[0];
+      e[4] = vec[1];
+      e[5] = vec[2];
+      *(s16 *)((u8 *)e + 6) = ang[0];
+      *(s16 *)((u8 *)e + 8) = ang[1];
+      *(s16 *)((u8 *)e + 10) = ang[2];
+      e[7] = scl[0];
+      e[8] = scl[1];
+      e[9] = scl[2];
+      e[22] = saved;
+      e[0] = *(u32 *)((u8 *)cur + 4);
+      *(s16 *)((u8 *)e + 4) = 0;
+      *((u8 *)e + 92) = 3;
+      e[13] = 0x40000;
+      e[14] = 0x20000;
+      e[19] = 0x20000;
+      e[18] = 0x4000;
+      e[15] = e[3];
+      e[16] = e[4];
+      e[17] = e[5];
+      e[20] = e[4];
+      *(s16 *)((u8 *)e + 104) = 0;
+    }
+next:
+    cur = cur + 4;
+    out = out + 0x1c;
+  } while (*cur != -1);
+  return -1;
+}
+
+ORIG(0x0605F0F4) void f_0605F0F4(s32 *param_1, s16 *param_2, s32 *param_3)
+{
+  /* funcdiff: --stub 060040B4=0,06008648=0,060085D0=0,06008558=0,06019704=0 --nargs 060040B4=3,06008648=1,060085D0=1,06008558=1,06019704=3 */
+  /* this debug file calls addresses of an older 1ST (060040B4 starts at a tst r0,r0 inside a function and reads whatever r0 the caller left): stubbed, their argument registers are still compared */
+  FUN_060040b4(param_1[0], param_1[1], param_1[2]);
+  if (param_2[2] != 0) {
+    FUN_06008648(param_2[2]);
+  }
+  if (param_2[1] != 0) {
+    FUN_060085d0(param_2[1]);
+  }
+  if (param_2[0] != 0) {
+    FUN_06008558(param_2[0]);
+  }
+  FUN_06019704(param_3[0], param_3[1], param_3[2]);
+}
+
+ORIG(0x0605F188) dword f_0605F188(void)
+{
+  /* funcdiff: --stub 060181B0=0 --nargs 060181B0=1 */  /* the error report after a full table */
+  /* the grid's tables are junk, so the report (060181B0) is answered by a stub; its argument (11) is still compared */
+  u8 *p = (u8 *)0x06057000;
+  int i;
+
+  for (i = 0; i < 0x60; i++) {
+    if (*(s32 *)(p + 0x1c) == 0x7fffffff) {
+      return (dword)p;
+    }
+    p += 0x24;
+  }
+  FUN_060181b0(0xb);
+  return 0;
+}
+
+ORIG(0x0605F310) void f_0605F310(s16 *param_1, u8 *param_2)
+{
+  /* funcdiff: --args 0x06090000,0x06091000,0,0 --set 06090000=0001000100000000000200010000000000030000000000000004000000000000ffff000000000000,06091034=00000000,0609106C=06092000,060910A4=06092100,060910DC=00000000 --stub 06040090=0 --nargs 06040090=1 */
+  /* a real list (four records of eight bytes and the end mark, both flag values, with and without an object pointer at +34 hex of 56-byte objects) instead of the grid's junk pointers, which loop to the step limit; the object call is stubbed and its argument compared */
+  while (*param_1 != -1) {
+    if (*((u8 *)param_1 + 3) == 1) {
+      if (*(s32 *)(param_2 + 0x34) != 0) {
+        *(s32 *)(*(s32 *)(param_2 + 0x34) + 0x1c) = 0x7fffffff;
+      }
+    }
+    else if (*(s32 *)(param_2 + 0x34) != 0) {
+      FUN_06040090(*(s32 *)(param_2 + 0x34));
+    }
+    param_1 = param_1 + 4;
+    param_2 = param_2 + 0x38;
+  }
+}
+
+ORIG(0x0605F6D0) void f_0605F6D0(void)
+{
+  /* funcdiff: --stub 0600FDD0=0,060179FC=0x18123,0601786C=0 --nargs 0600FDD0=2,060179FC=0,0601786C=4 --set 06063830=0002,06063834=06090000,06090000=060910000609104006091080060910c00609104006091040060910400609104000000000000000000000000000000000000000000000000007d00000,06090074=1234,0609100C=0000000306092000,0609104C=0000000006092000,0609108C=ffffffff06092000,060910CC=0000000106092100,06092000=030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8,06092100=ff04090e13181d22272c3136 */
+  /* the three callees are addresses of an older 1ST (mid-function in this state): stubbed, their arguments compared; the object table (two entries, the first of type 2000 with 8 objects of 3, 0, -1, 1 records, the second not) is set so that the loops run, instead of the state's empty one */
+  s16 sVar1;
+  s16 i;
+  s16 k;
+  s16 j;
+  s16 n;
+  u32 count;
+  u8 *ent;
+  u8 *rec;
+
+  FUN_0600fdd0(-5, 0x1f);
+  for (i = 0; i < 0x40; i++) {
+    ((u8 *)0x06063A50)[i] = 8;
+  }
+  sVar1 = FUN_060179fc();
+  FUN_0601786c(sVar1, 8, 8, 2, 0x06063A50, 0);
+  count = (*(volatile u16 *)0x06063830);
+  ent = (u8 *)(*(volatile u32 *)0x06063834);
+  for (i = 0; i < (s32)count; i++, ent += 0x3c) {
+    if (*(u16 *)(ent + 0x38) != 2000) {
+      continue;
+    }
+    for (k = 0; k < 8; k++) {
+      u8 *obj = (u8 *)((u32 *)ent)[k];
+      n = *(s32 *)(obj + 12);
+      rec = (u8 *)*(u32 *)(obj + 16);
+      for (j = 0; j < n; j++) {
+        *(u16 *)(rec + 4) = (*(u16 *)(rec + 4) & 0xfff7) | 0x40;
+        *(u16 *)(rec + 6) = 0x4800;
+        *(s16 *)(rec + 2) = sVar1;
+        rec += 12;
+      }
+    }
+  }
+  (*(volatile u16 *)0x25F00010) = 0x8000;
+}
+
