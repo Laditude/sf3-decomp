@@ -368,3 +368,14 @@ body.template #code { color: #9fb0d0; }
 .newbattle select { max-width: 640px; }
 .newbattle .nbhook { display: block; font-size: 12px; line-height: 1.4; white-space: normal; }
 .newbattle label, .newbattle span { white-space: normal; }
+
+/* original discs: a unit's own stats (inspector), the light and weather (Battle tab) */
+.inspector .ustats { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; }
+.inspector .ustats > span { color: var(--gold); font-size: 12px; }
+.inspector .ustats input { width: 54px; }
+.inspector .ustats input::placeholder { color: var(--dim, #777); }
+.battle .bunits b.own { color: var(--gold); }
+.battle .blight { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
+.battle .blight .lgnums { display: flex; flex-wrap: wrap; gap: 6px 14px; flex-basis: 100%; }
+.battle .blight input { margin-left: 2px; }
+.battle .bhead .dim { text-transform: none; letter-spacing: 0; font-weight: 400; }

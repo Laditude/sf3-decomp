@@ -18,7 +18,9 @@ Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S
   changed some: X1BTL230's six rows, which the disc plays from one file whose code swaps the monsters, and 213, 227).
 - **S1**'s battle files have their own layout (loaded at 0x0605F000, P at header +0x18, 72-slot tables with the
   regions, points and paths 0x410 later: `original.LAYOUTS`); its battles are edited in place, AI orders through an
-  S3-shaped view of the table (no S1 battle uses more than 47 slots). S1 takes no new battles (below).
+  S3-shaped view of the table (no S1 battle uses more than 47 slots). S1 takes no new battles (below). The AI's words
+  read S1's orders as S1's X012 does: every target 1-49 is the unit's focus (the hero it picks each turn; S1
+  0x060705D4), and leashes 3 and 4 (within one or two moves of the target) are S1's (BATTLE_TABLES.md "AI orders").
 - **Edits**, in the inspector and the Battle tab: a unit's monster (the disc's own monsters only: their sprites,
   models and records are on the disc), every slot of one monster at once, its cell (drag), facing, AI presets and
   extras (never moves, waits for a flag, attacks first, whoever hit it last), an ally (side 0), kept off the field;
@@ -41,8 +43,65 @@ Open it with the scene editor's server (`tools/editor/server.py`) at **`/?orig=S
   monsters' at -0x51B0 + 0xB0 id. The scene table's pointer: S3 0x06030260, PD 0x0602FA9C.
 
 Battle events (scripted lines, win and lose rules, reinforcements that arrive by an event) are a new battle's own
-story on S3 (below). Not yet on original discs: events for the game's own battles, events on the PD, barrels (they
-need the battle's code).
+story on S3, the PD and S2 (below). Any battle of any of the four discs takes **light, weather and units with stats of
+their own** (below). Not yet on original discs: events for the game's own battles, barrels (they need the battle's
+code).
+
+## Light, weather, a unit's stats (all four discs, 10 Nov 2026)
+
+- **A unit's own stats**: the monster inspector's "own stats" row (level, HP, MP, attack, defence, agility, move,
+  luck; empty: the monster's, shown greyed) gives one unit numbers of its own, so units of the same monster can
+  differ. They are what the unit shows on Normal: the build stores how far each is from the monster's own row (X019)
+  and adds that to base and current alike, so worn items and the harder difficulties (X012 0x06074EC0 raises attack
+  and defence) work on them as on any monster. The Battle tab's list shows them in gold. `"stats"` on a "slots" or
+  "add" entry: {level 1-99, hp 1-999, mp 0-250, attack, defence, agility, luck 0-250, move 0-15}.
+- **Light**: "light" on the Battle tab: as the map, dusk, night, dawn, overcast or custom: the colour the screen
+  fades in to (1ST's fade base, the colour X022 72 sets; added to everything on the field, the map, the units and the
+  window frames, not their text: red, green, blue -255..255), the map light's brightness (its 32-colour table scaled,
+  percent) and tint (added to its colours, -31..31: the map only) and where it comes from (the X006 light's two
+  angles, degrees). `"light": {"preset", "screen": [r, g, b], "level", "tint": [r, g, b], "angles": [x, y]}`.
+- **Weather**: rain, a storm (heavier rain, now and then a lightning flash) or snow, drawn in front of the map and its
+  units and behind the windows. `"weather": "rain" | "storm" | "snow"`.
+
+All three are code the build compiles into the battle's scene file (`scenes/sdk/battle_extras.c` with the disc's
+addresses, `build_scenes.EXTRAS_AT`; `original.battle_extras`), placed as a new battle's events are (the top of the
+scene window, at least 0x200 bytes above the battle's data), beside the battle's own hooks, which it calls first:
+- header slot 0 (the scene set up: when the battle starts and again after each combat scene, as X007 0x060568B0
+  sets the field up again): the map light (its table and angles are the map's again by then, so nothing adds up), the
+  fade base (the fade-in that follows goes to it) and a frame job (1ST's jobs are cleared before each combat scene
+  and each scene change: slot 0 adds it again);
+- the frame job: the weather (each drop or flake an SGL sprite command at the screen's near depth + 0x40000; X003's
+  windows are at + 0x20000) and the tint kept: a cutscene sets the fade base back to black (X022 export 1) and a
+  battle's first fade-in doesn't go through the base, so whenever no cutscene runs (flag 0x116), no fade runs and the
+  screen shows another colour (not black or white: faded out), it sets the base and fades to it over 30 frames;
+- slot 27 (after deployment; S1's 26) and slots 6 and 8 (before each unit's turn, after its action): a unit's own
+  stats, once a record: the mark 0xA5 at record +0x0E (padding after the name, which X012 clears when it makes a
+  monster's record) says it is done and stays with the record in a battle save; reinforcements are done when they
+  arrive;
+- slots 9, 10, 11 (victory, defeat, retreat): the fade base back to black and the job no longer keeps it (else the
+  next scene would fade in to the tint).
+S1's battle headers have no warp slot: its slot k is S3's k + 1 from 2 on (`build_scenes.HEADER_SLOT`), and its
+scenes load at 0x0605F000. The addresses each disc uses (X006's light table and angles and its tint export, 25 on
+S3 and the PD, 22 on S2, 21 on S1; 1ST's fade, jobs and SGL's sprite put; the near depth) were found by their code
+on each disc (`EXTRAS_AT`).
+
+Checked (10 Nov 2026, Beetle on the player's images): `tools/editor/orig_extras_test.py`, each disc's first battle
+with night (screen (-40, -40, 24), map light 85 %, tint (0, 0, 2), angles 40 and 120 degrees), weather and one unit
+of a monster placed twice given its own numbers; the force on the AI (999 HP: the test's own) until a combat scene:
+- S3 row 4 (X1BTL301, rain): unit 0x80 (Masked Monk) with HP 126, level 25, attack 56 shown (base 51 + its item's
+  5), agility 20, move 7; its twin 0x81 as the monster (42, 15, 41); the tint shown once the intro was over; after
+  the first combat scene the light table as before it (nothing added twice), the job back, the tint kept; after the
+  won battle the fade base black and the job gone.
+- The PD row 4 (X1BTLP01, snow): the unit's numbers, the twin's, the tint, the job, the light; no combat scene came
+  while the force was on the AI there, so the PD's return from one wasn't seen (its X007 is S3's).
+- S2 row 7 (X1BTL201, storm) and S1 row 6 (X1BTL101, snow): the same as on S3 (the unit's numbers and its twin's,
+  the tint, the job, the light, all of it again after a combat scene with nothing added twice, the tint off after
+  the battle). S2's engine sets the plain colour outright at each turn's start and the keeper puts the tint back
+  in 2 frames.
+
+Battle scripts on the PD and S2: a new battle (PD row 29 a copy of row 4, S2 row 1 a copy of row 7) whose `on battle
+start` says a line and sets a flag and whose `when Foe falls` wins it: the line said, the flag set, unit 0x80 alone
+brought down won the battle (its won flag set, the force on where the way in's exit goes: PD 5.1, S2 48.14).
 
 ## New battles (S3)
 
@@ -97,7 +156,7 @@ any battle's.
   the state's own scene works once that scene has been left and entered again. A game started on the image (a new
   game, or a save loaded) reads them all from the disc.
 
-### A new battle's own story (S3)
+### A new battle's own story (S3, the PD, S2)
 
 A new battle's Script tab holds its own script (saved with it: `original/<DISC>/battles.json` "battles" {row:
 {"battle", "script"}}), the scene editor's battle events (`SCENE_EDITOR.md` "Battle events"): `cast Boss = unit
@@ -111,7 +170,12 @@ window, below a warp table moved there and at least 0x200 bytes above the battle
 battle's dialogue bank's own strings (no id of the game's moves). The code reaches the engine through its modules'
 export slots only (`scenes/sdk/sf3.h`), as on the original disc; what needs SF3Sync's cartridge (a complete save, a
 character leaving the force, the roster's characters past 59, items past 0xFF) is refused (`original.battle_events`).
-The PD's export slots are not checked against the SDK yet, so its new battles take no script.
+The PD's modules are S3's with the same export slots (their code alike), its 1ST's functions and variables the SDK
+names directly 0x2C / 0x30 lower (`sf3.h` `SF3_PD`). S2's modules load elsewhere (X003 0x06036000, X005 0x0603C100,
+X007 0x06054800) and its X022 has 92 export slots, S3's renumbered: the SDK reads the port's address table the other
+way (`tools/port/xlate.py`, `Work/port/xlate_S2_S3.json`: every slot it calls has S2's counterpart with the same
+code; `sf3.h` `SF3_S2`). S2 has no counterpart of S3's actor tints (X022 46-48), camera rig and object moves (61-69)
+or X002 73 (the depot): a script that needs one is refused by name (`original.compile_error`).
 
 Checked in Beetle on the player's S3 image (a copy of X1BTL301 in row 165): `on battle start` said its line before
 the first turn with the monster's portrait; with Monk (unit 0x80) alone brought down and five monsters standing,
@@ -134,8 +198,8 @@ and the PD keep theirs in each scene file); of those, only developer rooms are c
 | S1 | 173 | **none without engine work**: S1 keeps every scene's exits in one table in X002 (0x0602DBB8, 790 words, one literal points at it, other data follows it), so a new battle's exits and a way in have nowhere to go; its developer rows (1 X1SHOP_T, 168-172 X1SAMPLE) stay unused. Its own battles can be edited | - | 106 |
 | S2 | 206 | **9**: 1 X1SHOP_T, 195 X1TMAP01, 196 X1TEST01, 197 X1TM_OC, 198 X1AMIDA, 199 X1T_KABE, 201 X1LVD_A, 202 X1LVD_B, 204 X1HOR (203 and 205 share X1SAMPLE with row 0, so a new battle can't take its file; 200 X1T_MIZU is reached from row 188) | **13** (0x22-0x28, 0x50, 0x78, 0x7C-0x7F: none of S1-S3's battles; S2's X012 has no bonus-battle rule, so any serves any base), the same ids S1 and S3 draw on | 20 |
 
-The PD, S1 and S2 numbers come from their discs' tables; the editor builds for S3 only so far, and each disc's rows
-are to be checked in its own game before use. A battle id's won flag also stays set through S3's New Game+ (it clears
+The PD, S1 and S2 numbers come from their discs' tables; the editor builds new battles on S3, the PD and S2, and each
+disc's rows are to be checked in its own game before use. A battle id's won flag also stays set through S3's New Game+ (it clears
 only S3's own 0x3D1-0x3F7), so a new battle won once doesn't come back there.
 
 ## Checked
@@ -199,15 +263,13 @@ the new place; the engine is the disc's own.
 
 ## What comes next
 
-1. **Events beyond new S3 battles**: on the PD (its X002/X003/X022 export slots checked against the SDK), and for
-   the game's own battles (their hooks are their story: events would go beside them).
+1. **Events for the game's own battles** (their hooks are their story: events would go beside them), and on S1
+   (S1 takes no new battles; its X022 would need the same reading of the port's address table as S2's).
 2. **The Premium Disc's hook descriptions**: its scene C is still Ghidra's drafts, so the dialog lists the PD battles'
    story hooks as "not described yet" (`orig_hooks.py` once `decomp/pd/scenes` is read and named). The PD's battles
    are also shown from the editor's PD bank, which needs the port's files (`Work/port/PDbank`); reading the disc's own
    map would drop that.
-3. **S1 and S2**: their own disc readers (S1's 72-slot tables: `PORT_S1.md`; S2 has about 20 free directory entries,
-   and files no row loads: X1SAR_S2, X1FIELD, X1YSKI00), then battle events for their engines (the port's address
-   maps, the other way round, each call checked).
+3. **S2's missing calls**: actor tints and the camera rig have no S2 export; S2's own camera code could stand in.
 4. **More free rows on S3**: the 15 rows no warp reaches besides the developer rooms (see the table above), each
    checked in a playthrough for a scene change in code that enters it. New scenes (rooms, towns, cutscenes) for the
    original discs would take the same rows.

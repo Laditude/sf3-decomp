@@ -861,7 +861,13 @@ EXTRAS_AT = {
                FADE_BASE=0x0602191C, FADE_START=0x060140A4, TASK_ADD=0x06010C64, SPRITE=0x06005544, NEAR=0x060239E8),
     'S2': dict(X002=0x0602A000, X006=0x06044800, X006_TINT=22, LIGHT_ANG=0x06048DF0, LIGHT_TAB=0x06048DF6,
                FADE_BASE=0x060217C0, FADE_START=0x06014128, TASK_ADD=0x06010C68, SPRITE=0x06005544, NEAR=0x06023898),
+    'S1': dict(X002=0x06028800, X006=0x06046000, X006_TINT=21, LIGHT_ANG=0x0604A0B0, LIGHT_TAB=0x0604A1F0,
+               FADE_BASE=0x0601FF74, FADE_START=0x0601471C, TASK_ADD=0x06011268, SPRITE=0x0600403C, NEAR=0x06022058),
 }
+# S1's battle headers have no warp slot: its slot k is S3's k + 1 from 2 on (PORT_S1.md 6; the stubs S1's X007 and
+# X012 call: 3-10, 25, 26 where S3's call 4-11, 26, 27)
+HEADER_SLOT = {'S1': lambda k: k if k < 2 else k - 1}
+def slot_word(disc, k): return 12 * HEADER_SLOT.get(disc, lambda k: k)(k) + 8      # header slot k's target word
 WEATHER = {None: 0, '': 0, 'none': 0, 'rain': 1, 'snow': 2, 'storm': 3}
 STAT_KEYS = ('hp', 'mp', 'attack', 'defence', 'agility', 'move', 'luck')     # ExStat.d order; 'level' apart
 STAT_TOP = {'level': 99, 'hp': 999, 'mp': 250, 'attack': 250, 'defence': 250, 'agility': 250, 'move': 15, 'luck': 250}
@@ -931,14 +937,15 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=Non
     every action), 9 (victory) and 10 (defeat) call the battle's own first, then the script's events (once a
     battle: flags BATTLE_ONCE...), and slot 8 marks broken barrels. With extras (extras_header: units' own stats,
     the light, the weather; scenes/sdk/battle_extras.c) slots 0, 27, 6, 9, 10 and 11 call those too.
-    -> (blob, {slot: address}, [log])"""
+    S3's slot numbers throughout (slot_word gives the disc's). -> (blob, {slot: address}, [log])"""
     hooks = hooks or {'start': None, 'after': None, 'victory': None, 'defeat': None, 'falls': []}
     ex = extras if extras and (extras.get('stats') or extras.get('screen') or extras.get('light') or WEATHER[extras.get('weather')]) else None
     used = {6, 8, 9, 10} | ({0, 6, 9, 10, 11, 27} if ex else set())
     orig = {}
     for k in sorted(used):
-        if struct.unpack_from('>I', x1, 12 * k)[0] != 0xD001402B: raise SystemExit(f'{name}: header slot {k} is not code')
-        orig[k] = struct.unpack_from('>I', x1, SLOT_WORD[k])[0]
+        w = slot_word(disc, k)
+        if struct.unpack_from('>I', x1, w - 8)[0] != 0xD001402B: raise SystemExit(f'{name}: header slot {k} is not code')
+        orig[k] = struct.unpack_from('>I', x1, w)[0]
     fns = [f for f in (hooks['start'], hooks['after'], hooks['victory'], hooks['defeat']) if f] + [f for _, f in hooks['falls']]
     if len(hooks['falls']) + 1 > 0x37F - BATTLE_ONCE: raise SystemExit(f'{name}: too many "when ... falls" events')
     g = ['#include "sf3.h"', '#include "scene_gen.h"', 'typedef s32 (*slot_fn)(s32, s32, s32, s32);',
@@ -962,9 +969,10 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=Non
         if hooks['start']:
             g.append(f'    if (!flag_test(0x{BATTLE_ONCE:X})) {{ flag_set(0x{BATTLE_ONCE:X}); {hooks["start"]}(); }}')
             log.append(f'on battle start (slot 6, flag {BATTLE_ONCE:#x})')
+        if ex: g.append('    ex_turn();                                  /* again: a cutscene sets the tint back */')
         g += ['    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
         slots[6] = 'scene_turn'
-    if hooks['after'] or hooks['falls'] or barrels:
+    if hooks['after'] or hooks['falls'] or barrels or ex:          # (extras: after the story's cutscenes)
         g += ['s32 scene_after_action(s32 a, s32 b, s32 c, s32 d)   /* slot 8: after every action (nonzero ends) */', '{',
               f'    s32 r = ((slot_fn)0x{orig[8]:08X})(a, b, c, d);']
         if barrels:                               # each broken barrel's flag (its slot +50, X012 export 44): it stays
@@ -980,6 +988,7 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=Non
             g.append(f'    if (!flag_test(0x{fl:X}) && unit_hp({unit}) <= 0) {{ flag_set(0x{fl:X}); {f}(); }}')
             log.append(f'{f} (unit {unit}, flag {fl:#x})')
         if hooks['after']: g.append(f'    {hooks["after"]}();'); log.append('after each action (slot 8)')
+        if ex: g.append('    ex_turn();')
         g += ['    r = sp_battle_result; sp_battle_result = 0; return r;', '}']
         slots[8] = 'scene_after_action'
     for k, key, fn in ((9, 'victory', 'scene_victory'), (10, 'defeat', 'scene_defeat'), (11, 'retreat', 'scene_retreat')):
@@ -1002,8 +1011,8 @@ def battle_code(name, x1, hooks, script_c, msg_defs, barrels, origin, extras=Non
         open(os.path.join(tmp, 'scene.ld'), 'w').write(ld)
         libgcc = run([tool('gcc'), '-m2', '-mb', '-print-libgcc-file-name']).strip()
         elf = os.path.join(tmp, 'code.elf')
-        run([tool('gcc')] + CFLAGS + ['-I', os.path.join(ROOT, 'scenes', 'sdk'), '-I', tmp] + srcs
-            + ['-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
+        run([tool('gcc')] + CFLAGS + ([f'-DSF3_{disc}'] if disc != 'S3' else [])
+            + ['-I', os.path.join(ROOT, 'scenes', 'sdk'), '-I', tmp] + srcs + ['-T', os.path.join(tmp, 'scene.ld'), '-o', elf, libgcc])
         run([tool('objcopy'), '-O', 'binary', '-j', '.text', elf, os.path.join(tmp, 'code.bin')])
         blob = open(os.path.join(tmp, 'code.bin'), 'rb').read()
         syms = {p_[2].lstrip('_'): int(p_[0], 16) for p_ in (l.split() for l in run([tool('nm'), elf]).splitlines()) if len(p_) == 3}

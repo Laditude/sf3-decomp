@@ -1042,7 +1042,7 @@ static int sp_rig_on(int *cs)
     if (!sp_eye || !sp_tgt) return 0;
     sp_eye[0x5D] = 0; sp_tgt[0x5D] = 0;                      /* their moves count height */
     {                                                         /* at the camera's eye and target now, as X1BTL301's */
-        volatile fixed *e = (volatile fixed *)0x06023AE0, *t = (volatile fixed *)0x06023AD0;   /* intro does it */
+        volatile fixed *e = (volatile fixed *)A_CAM_EYE, *t = (volatile fixed *)A_CAM_AT;   /* intro does it */
         obj_set_pos3(sp_eye, e[0], e[1], e[2]); obj_set_pos3(sp_tgt, t[0], t[1], t[2]);
     }
     camrig_start();                                           /* start first: it clears the two pointers bind sets */

@@ -11,11 +11,72 @@ typedef unsigned short u16; typedef short s16;
 typedef unsigned int u32;   typedef int s32;
 typedef int fixed;                                  /* 16.16 */
 
+/* the disc: S3 by default; -DSF3_PD for the Premium Disc (tools/editor/original.py), whose modules are S3's with the
+ * same export slots (their code alike; 10 Nov 2026) and whose 1ST puts the functions and variables the SDK names
+ * directly 0x2C / 0x30 lower (found by their code and by the modules' literals); -DSF3_S2 for Scenario 2: its modules
+ * load elsewhere (X003, X005, X007) and its X022 has 92 export slots, S3's renumbered (the port's address table,
+ * tools/port/xlate.py, read the other way: each slot the SDK calls is S2's with the same code); S3's actor tints (X022
+ * 46-48), camera rig and object moves (61-69) and X002 73 have no S2 counterpart: a script that needs one fails to
+ * link on the symbols below, and the editor says so */
+#if defined(SF3_S2)
+#define A_MSG              0x06023984
+#define A_FADE_LAYERS      0x06023970
+#define A_FADE_FRAMES      0x06023974
+#define A_CAM_AT           0x06023950
+#define A_CAM_EYE          0x06023960
+#define A_CAM_VIEW         0x0603C280
+#define A_FADE_WAIT        0x060140E8
+#define A_FADE_OUT         0x06014294
+#define A_FADE_IN          0x060142B8
+#define A_SOUND            0x060128D8
+#define A_FILE_LOAD        0x060124F0
+#define X003_BASE          0x06036000
+#define X005_BASE          0x0603C100
+#define X007_BASE          0x06054800
+extern char sf3_not_on_S2_actor_tints[], sf3_not_on_S2_camera_rig[], sf3_not_on_S2_depot[];
+#define X022_SLOT(s)       ((s) <= 25 ? (s) : (s) >= 28 && (s) <= 37 ? (s) - 2 : (s) >= 39 && (s) <= 45 ? (s) - 3 : \
+                            (s) >= 49 && (s) <= 60 ? (s) - 6 : (s) >= 70 && (s) <= 106 ? (s) - 15 : -1)
+#define X022(slot)         (X022_SLOT(slot) >= 0 ? STUB(0x06070000, X022_SLOT(slot)) : (slot) >= 46 && (slot) <= 48 \
+                            ? (u32)sf3_not_on_S2_actor_tints : (u32)sf3_not_on_S2_camera_rig)
+#define X002(slot)         ((slot) == 73 ? (u32)sf3_not_on_S2_depot : STUB(0x0602A000, slot))
+#elif defined(SF3_PD)
+#define A_MSG              0x06023AD4
+#define A_FADE_LAYERS      0x06023AC0
+#define A_FADE_FRAMES      0x06023AC4
+#define A_CAM_AT           0x06023AA0
+#define A_CAM_EYE          0x06023AB0
+#define A_FADE_WAIT        0x06014064
+#define A_FADE_OUT         0x06014210
+#define A_FADE_IN          0x06014234
+#endif
+#if !defined(SF3_S2)
+#define A_CAM_VIEW         0x0603CA80
+#define A_SOUND            0x060128E8
+#define A_FILE_LOAD        0x060124F4
+#define X003_BASE          0x06036800
+#define X005_BASE          0x0603C900
+#define X007_BASE          0x06054500
+#endif
+#if !defined(SF3_S2) && !defined(SF3_PD)
+#define A_MSG              0x06023B04
+#define A_FADE_LAYERS      0x06023AF0
+#define A_FADE_FRAMES      0x06023AF4
+#define A_CAM_AT           0x06023AD0
+#define A_CAM_EYE          0x06023AE0
+#define A_FADE_WAIT        0x06014090
+#define A_FADE_OUT         0x0601423C
+#define A_FADE_IN          0x06014260
+#endif
+
 #define STUB(base, slot)   ((base) + 12 * (slot))
+#ifndef X002
 #define X002(slot)         STUB(0x0602A000, slot)
-#define X003(slot)         STUB(0x06036800, slot)
-#define X005(slot)         STUB(0x0603C900, slot)
+#endif
+#define X003(slot)         STUB(X003_BASE, slot)
+#define X005(slot)         STUB(X005_BASE, slot)
+#ifndef X022
 #define X022(slot)         STUB(0x06070000, slot)
+#endif
 #define CALL0(a)           ((void (*)(void))(a))()
 #define CALL1(a, x)        ((void (*)(s32))(a))(x)
 #define CALL2(a, x, y)     ((void (*)(s32, s32))(a))(x, y)
@@ -26,7 +87,7 @@ typedef int fixed;                                  /* 16.16 */
 #define GAME_STATE         (*(u8 *volatile *)0x0602A054)
 #define LEADER             (GAME_STATE[0x100])      /* leader's character id (actor id too) */
 #define GOLD               (*(volatile s32 *)(GAME_STATE + 0x0C))
-#define MSG                (*(volatile u32 *)0x06023B04)   /* current message id; say() advances it */
+#define MSG                (*(volatile u32 *)A_MSG)   /* current message id; say() advances it */
 
 /* ---- flags ------------------------------------------------------------------------------- */
 static inline int  flag_test(int id)  { return CALLR1(X002(12), id); }
@@ -119,10 +180,10 @@ static inline void actor_vanish(int a)                 { CALL1(X022(45), a); }  
 /* ---- screen ---------------------------------------------------------------------------------- */
 /* fade the scene in / out with the game's current settings and wait; a scene-start event (on_enter)
  * runs before the engine fades the scene in, so it fades in itself before anything is shown */
-#define FADE_LAYERS (*(volatile s32 *)0x06023AF0)
-#define FADE_FRAMES (*(volatile s32 *)0x06023AF4)
-static inline void fade_in(void)  { CALL2(0x06014260, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
-static inline void fade_out(void) { CALL2(0x0601423C, FADE_LAYERS, FADE_FRAMES); CALL0(0x06014090); }
+#define FADE_LAYERS (*(volatile s32 *)A_FADE_LAYERS)
+#define FADE_FRAMES (*(volatile s32 *)A_FADE_FRAMES)
+static inline void fade_in(void)  { CALL2(A_FADE_IN, FADE_LAYERS, FADE_FRAMES); CALL0(A_FADE_WAIT); }
+static inline void fade_out(void) { CALL2(A_FADE_OUT, FADE_LAYERS, FADE_FRAMES); CALL0(A_FADE_WAIT); }
 static inline void screen_flash(int speed) { CALL1(X022(73), speed); }
 static inline void flash_wait(void)        { CALL0(X022(74)); }
 /* the screen's colour: an offset added to every colour, -255..255 a channel ((0, 0, 0) as it is, (255, 255, 255)
@@ -134,7 +195,7 @@ static inline void screen_tint(int r, int g, int b, int frames)
 {
     screen_tint_base(r, g, b);
     ((void (*)(u32, s32, s32, s32, s32))X022(70))(FADE_LAYERS, frames ? frames : FADE_FRAMES, r, g, b);
-    CALL0(0x06014090);
+    CALL0(A_FADE_WAIT);
 }
 /* sprite tints (X022 46-48): an actor's sprite drawn with four corner colours (RGB555, bits 0-4 red, 5-9 green,
  * 10-14 blue; 16 a channel = as it is: 0x4210 normal, 0x2108 darker, 0 black). tint_begin sets up the table (32
@@ -166,7 +227,7 @@ static inline void camera_reset_speed(void) { CALL0(X022(52)); }
 static inline void camera_shake(fixed amp, int n) { CALL2(X005(36), amp, n); }
 /* the camera's view block (X005 data slot 32): +0 s16 pitch (0xEC00 = -28 deg, looking down), +2 s16 yaw,
  * +4 fixed distance (negative: -512.0 by default, 16 cells behind the target) */
-#define CAM_VIEW (*(u8 *volatile *)0x0603CA80)
+#define CAM_VIEW (*(u8 *volatile *)A_CAM_VIEW)
 /* the camera rig (X022 61-63): each frame the view is aimed from an eye object at a target object (pitch, yaw and
  * distance from the two), both moved freely; init = 1 places them at the camera's eye and target now */
 static inline void camrig_start(void) { CALL0(X022(61)); }
@@ -190,7 +251,7 @@ static inline void goto_scene(int scene, int entry)
 
 /* ---- waits, sound --------------------------------------------------------------------------- */
 static inline void wait_frames(int n)  { CALL1(X022(0), n); }
-static inline void sound(int id)       { CALL1(0x060128E8, id); }   /* <= 0xFF music, 0x100+ jingles, 0x200+ effects */
+static inline void sound(int id)       { CALL1(A_SOUND, id); }   /* <= 0xFF music, 0x100+ jingles, 0x200+ effects */
 
 /* ---- force and items ------------------------------------------------------------------------ */
 /* "{name} the {class} joins the force!" with the jingle; the character joins the active force */
@@ -226,7 +287,7 @@ static inline int unit_hp(int id) { u8 *r = unit(id); return r ? (s16)(r[0x82] <
 static inline void unit_ai_mode(int id, int mode) { u8 *r = unit(id); if (r) r[0x77] = (r[0x77] & 0xF0) | (mode & 15); }
 static inline int  unit_ai_mode_get(int id)       { u8 *r = unit(id); return r ? r[0x77] & 15 : 15; }
 /* battles: the appear effect S3's reinforcements get once placed (X007 export 16: the unit's map object grows in) */
-static inline void unit_appear(int id) { CALL2(0x060545C0, id, 0); }
+static inline void unit_appear(int id) { CALL2(STUB(X007_BASE, 16), id, 0); }
 /* monsters of a kind still standing after the last battle (e.g. "one Mega Loader left alive") */
 static inline int monsters_alive(int monster)
 {
@@ -236,7 +297,7 @@ static inline int monsters_alive(int monster)
 }
 
 /* ---- levels and classes, silently (X033, loaded over 0x06078000: field scenes only) ------------ */
-static inline void x033_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1DF, (void *)0x06078000); }
+static inline void x033_load(void) { ((s32 (*)(s32, void *))A_FILE_LOAD)(0x1DF, (void *)0x06078000); }
 static inline void level_to(int chr, int level) { x033_load(); CALL2(0x06078000 + 12 * 2, chr, level); }
 /* set class: level and EXP back to 0, promotion bonuses, spells, HP/MP refilled (as S3's own
  * promotions in X1BTLAHL); SF3X keeps the displayed class in step. The class needs a stats row for
@@ -248,7 +309,7 @@ static inline void set_class(int chr, int cls) { x033_load(); CALL2(0x06078000 +
  * keeper: the shopkeeper's actor (its portrait opens at the top left); id: the shop's list (weapons 1-20, items
  * 101-120: list id % 100, + 20 above 99); greet: the first of the shop's 45 lines (weapons and items each have
  * their own), common: the 9 labels before them (S3's banks: X5BEERIN 0x9B8 labels, 0x9C1 weapons, 0x9EE items) */
-static inline void x023_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1D8, (void *)0x06078000); }
+static inline void x023_load(void) { ((s32 (*)(s32, void *))A_FILE_LOAD)(0x1D8, (void *)0x06078000); }
 static inline void weapon_shop(int keeper, int id, int greet, int common)
 { ((void (*)(s32, s32, s32, s32))(0x06078000 + 12 * 1))(keeper, id, greet, common); }
 static inline void item_shop(int keeper, int id, int greet, int common)
@@ -256,7 +317,7 @@ static inline void item_shop(int keeper, int id, int greet, int common)
 #define X023_SHOP_LISTS (*(volatile u32 *)0x0607AF70)    /* X023's pointer to its 41 shop lists (u32 items, 0-ended) */
 /* the blacksmith (X027, file 0x1DC, over 0x06078000): mithril and other rare materials made into equipment, or
  * tempering; base = the first of its 48 messages (12 labels, then its lines; S3's X5BEERIN: 0x983) */
-static inline void x027_load(void) { ((s32 (*)(s32, void *))0x060124F4)(0x1DC, (void *)0x06078000); }
+static inline void x027_load(void) { ((s32 (*)(s32, void *))A_FILE_LOAD)(0x1DC, (void *)0x06078000); }
 static inline void blacksmith(int base) { CALL1(0x06078000 + 12 * 0, base); }
 /* EXP with the level-ups it earns, without screens (the record's +0x95, X033 export 3) */
 static inline void give_exp(int chr, int n)

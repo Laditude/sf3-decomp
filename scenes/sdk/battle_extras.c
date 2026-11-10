@@ -3,8 +3,8 @@
  * tools/editor/original.py EXTRAS_AT) and the battle's settings, and calls it from the battle's header slots:
  *   slot 0 (the scene set up: at its start and again after each combat scene)  ex_scene_start: light, weather, tint;
  *   slot 27 (after deployment)                                                  ex_units: the units' own stats;
- *   slot 6 (before each unit's turn)                                            ex_turn: those of units placed since,
- *                                                                               the tint back after a cutscene;
+ *   slots 6 and 8 (before each unit's turn, after its action; after the story's ex_turn: those of units placed since;
+ *   events there too)
  *   slots 9, 10, 11 (victory, defeat, retreat)                                  ex_end: the tint taken off.
  * The engine calls are X002's exports 11 (a unit's record) and 12 (a flag), X006's light-table tint and Gouraud
  * build, 1ST's fade, jobs and SGL's sprite list; docs/BATTLE_EDITOR_ORIGINAL.md "Light, weather, a unit's stats". */
@@ -59,25 +59,31 @@ static void ex_units(void)
 #endif
 
 /* ---- the screen's tint: the colour 1ST fades in to (as X022 72 sets it), which every fade-in after a combat scene
- * goes back to; a cutscene sets it to black (X022 export 1), so each turn puts it back and fades to it when no fade
- * runs and the screen shows the old one. Taken off when the battle ends, or the next scene would keep it */
+ * goes back to. A cutscene sets it to black (X022 export 1), and a battle's first fade-in doesn't go through it, so
+ * the frame job (below) puts it back whenever no cutscene runs (flag 0x116) and goes to it from the plain colour.
+ * Taken off when the battle ends (and the job stops keeping it), or the next scene would keep it */
 #if EX_SCREEN
 #define EX_FADE_TARGET   ((volatile s16 *)(EX_FADE_BASE - 0x1A))
 #define EX_FADE_LEN      (*(volatile u16 *)(EX_FADE_BASE - 0x0C))
 #define EX_FADE_SEQ      (*(volatile u32 *)(EX_FADE_BASE - 0x08))
-static void ex_tint(s32 r, s32 g, s32 b, s32 fade)
+static s32 ex_ended;
+static void ex_tint_set(void)
 {
     volatile s16 *base = (volatile s16 *)EX_FADE_BASE;
+    base[0] = EX_SCREEN_R; base[1] = EX_SCREEN_G; base[2] = EX_SCREEN_B;
+}
+static void ex_tint_keep(void)
+{
+    volatile s16 *t = EX_FADE_TARGET;
     s16 c[3];
-    s32 shown;
-    if (base[0] == r && base[1] == g && base[2] == b) return;
-    shown = !EX_FADE_LEN && !EX_FADE_SEQ && EX_FADE_TARGET[0] == base[0] && EX_FADE_TARGET[1] == base[1]
-            && EX_FADE_TARGET[2] == base[2];
-    base[0] = (s16)r; base[1] = (s16)g; base[2] = (s16)b;
-    if (fade && shown) {
-        c[0] = c[1] = c[2] = 999;                      /* to the base colour */
-        ((void (*)(u32, s32, s16 *))EX_FADE_START)(115, 30, c);
-    }
+    if (ex_ended || ((s32 (*)(s32))(EX_X002 + 12 * 12))(0x116)) return;
+    ex_tint_set();
+    /* the screen at the plain colour with no fade running: after a cutscene, and on S2 at each turn's start (its engine
+     * sets (0, 0, 0) outright there; Beetle, 10 Nov 2026): back to the tint in 2 frames. Other colours the game sets
+     * (the dimming before a combat scene, black, white, a story's own) are left as they are */
+    if (EX_FADE_LEN || EX_FADE_SEQ || t[0] || t[1] || t[2]) return;
+    c[0] = c[1] = c[2] = 999;                          /* to the base colour */
+    ((void (*)(u32, s32, s16 *))EX_FADE_START)(115, 2, c);
 }
 #endif
 
@@ -105,10 +111,11 @@ static void ex_light(void)
 }
 #endif
 
-/* ---- the weather: a job (1ST's frame jobs; cleared before each combat scene and scene change, so slot 0 adds it
- * again) moving drops or flakes across the screen and putting them in SGL's sprite list just in front of the map
+/* ---- the frame job (1ST's frame jobs; cleared before each combat scene and scene change, so slot 0 adds it again):
+ * the tint kept, and the weather: drops or flakes across the screen and putting them in SGL's sprite list just in front of the map
  * and its units, behind the windows (X003 draws those at *EX_NEAR + 0x20000): rain as lines (1 rain, 3 a storm:
  * more, faster, now and then a flash), snow (2) as small squares drifting */
+#if EX_WEATHER || EX_SCREEN
 #if EX_WEATHER
 #define EX_N        (EX_WEATHER == 3 ? 100 : EX_WEATHER == 2 ? 72 : 64)
 static s16 ex_p[EX_N][3];                              /* x, y (screen, centred), speed */
@@ -123,8 +130,10 @@ static void ex_drop_new(s16 *p, s32 top)
     p[2] = (s16)(EX_WEATHER == 2 ? 1 + ex_rand(2) : EX_WEATHER == 3 ? 11 + ex_rand(5) : 7 + ex_rand(4));
 }
 
-static void ex_weather_job(void)
+#endif
+static void ex_job(void)
 {
+#if EX_WEATHER
     u16 c[16];
     s32 k, z = *(volatile s32 *)EX_NEAR + 0x40000;
     static u32 tick;
@@ -166,6 +175,13 @@ static void ex_weather_job(void)
         }
     }
 #endif
+#endif
+#if EX_SCREEN
+#if EX_WEATHER == 3
+    if (!ex_flash)
+#endif
+        ex_tint_keep();
+#endif
 }
 #endif
 
@@ -176,15 +192,17 @@ void ex_scene_start(void)
     ex_light();
 #endif
 #if EX_SCREEN
-    ex_tint(EX_SCREEN_R, EX_SCREEN_G, EX_SCREEN_B, 0);   /* the fade-in that follows goes to it */
+    if (!ex_ended) ex_tint_set();                     /* the fade-in that follows goes to it */
 #endif
 #if EX_WEATHER
     {
         s32 k;
         for (k = 0; k < EX_N; k++) ex_drop_new(ex_p[k], 0);
         ex_flash = 0;
-        ((s32 (*)(u32, s32))EX_TASK_ADD)((u32)ex_weather_job, 0x100);
     }
+#endif
+#if EX_WEATHER || EX_SCREEN
+    ((s32 (*)(u32, s32))EX_TASK_ADD)((u32)ex_job, 0x100);
 #endif
 }
 
@@ -200,15 +218,13 @@ void ex_turn(void)
 #if EX_NSTATS
     ex_units();
 #endif
-#if EX_SCREEN
-    ex_tint(EX_SCREEN_R, EX_SCREEN_G, EX_SCREEN_B, 1);
-#endif
 }
 
 void ex_end(void)
 {
 #if EX_SCREEN
     volatile s16 *base = (volatile s16 *)EX_FADE_BASE;
+    ex_ended = 1;
     base[0] = base[1] = base[2] = 0;
 #endif
 }
