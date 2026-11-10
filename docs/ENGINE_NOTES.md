@@ -3663,6 +3663,19 @@ sound RAM (0x25A00000), which it shares with the 68000 driver (SOUND.ENV, `MUSIC
   takes it a tick earlier (two driver bytes apart, its tick count); 1ST's game code in C (the sound library original)
   moves the audio as much, so any change of the SH-2's timing does.
 
+## X003's message expander writes long names past its buffer (code + whole-system lockstep, 10 Nov 2026)
+
+X003 0x060398B4 (`x003_expand`) decodes a name (unit, class, item, spell, place...) into a 24-code stack buffer
+before copying it to the text buffer. Five of S3's place names are longer: 0x217 "Northern Great Lighthouse" (25),
+0x21C "River of a Thousand Miles" (25), 0x21E "Holy River Mountain Pass" (24), 0x279 "North Flagship Dragon Room"
+(26) and 0x299 "Ark Hill Mountain Road 2" (24). With the end code they run 2-6 bytes past the buffer. In the
+original that lands in the next local, a 16-byte name buffer that is rewritten before it's read, so it's harmless.
+A C version with two separate arrays put the overflow elsewhere: entering scenes 143 (X1AHIRU2, Ark Hill Mountain
+Road 2) and 111 (X1FNK6_J, the North Flagship Dragon Room) left flag 0x104 set and X003's window elements
+misallocated, and the field never gave the player control back. The C now keeps the two buffers together. Anyone
+changing name tables or the text system should keep this in mind: a place name of 32 codes or more would also run
+past the name buffer, in the original too.
+
 ## The 68000 sound driver: survey (Ghidra 68000 + our table decoder, 10 Nov 2026)
 
 - **Versions.** SOUND.ENV's first 0x7E00 bytes are byte-identical on S2, S3 and the PD, US and Japanese

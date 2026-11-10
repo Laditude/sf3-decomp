@@ -1260,8 +1260,15 @@ ORIG(0x06039854) void x003_name_cat(u8 *dst, s32 unit, s32 max)
  * 0x0603B6D8). Its first index */
 ORIG(0x060398B4) s32 x003_expand(void)
 {
-    u16 w[24];
-    u8 name[16];
+    /* the original's frame keeps w (24 codes) right before name (16 bytes), and a name decoded into w can be longer
+     * than 24 codes: S3's place names 0x217, 0x21C, 0x21E, 0x279 ("North Flagship Dragon Room", 26) and 0x299 ("Ark
+     * Hill Mountain Road 2", 24), with their end code one or three codes further. There they run on into name, which
+     * nothing reads after them (10 Nov 2026: as two separate arrays the end code landed elsewhere in the C's frame,
+     * and entering scenes 143 and 111 left the field loop busy for good, flag 0x104 set, the window elements
+     * misallocated; the whole-system lockstep's two stalls). Kept together, as the original lays them out */
+    struct { u16 w[24]; u8 name[16]; } fr;
+#define w (fr.w)
+#define name (fr.name)
     s32 start = MEM32(0x0603C64C), code, k, i, a, b;
     u8 *rec, *s;
     for (;;) {
@@ -1342,6 +1349,8 @@ ORIG(0x060398B4) s32 x003_expand(void)
     PUT(code);
     return start;
 }
+#undef w
+#undef name
 
 /* a string of codes added to the code buffer */
 ORIG(0x06039C60) void x003_put_codes(s16 *p)
