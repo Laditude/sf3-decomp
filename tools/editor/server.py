@@ -1888,12 +1888,14 @@ def orig_battles(disc):
                     'new': nb, 'edited': key in pj['battles'], 'place': names.get(nb['from']['scene'], '')})
     return out
 def orig_new_info(disc, base):
-    """what a new battle like row `base` can take: free rows, rows that hold battles of this base already (another can
-    share one: its map and sprite sheet), ids, the scenes to lead in from, the base's hooks, the memory its file leaves"""
+    """what a new battle like row `base` can take (the Premium Disc's): free rows, rows that hold battles of this base
+    already (another can share one: its map and sprite sheet), ids, the scenes to lead in from, the base's hooks, the
+    memory its file leaves"""
+    if disc not in original.NEW_DISCS: raise ValueError(f'new battles are made on the Premium Disc only; {disc}\'s own battles are edited')
     src, pj = orig_source(disc), original.load(disc)
     names = src.place_names()
     scenes = [{'row': n, 'file': src.file(n)[0], 'place': names.get(n, ''), 'way_in': original.way_in(disc, n)}
-              for n in range(src.src.nrows()) if n not in original.FREE_ROWS[disc] and src.file(n)[0]]
+              for n in range(src.src.nrows()) if n not in original.FREE_ROWS.get(disc, ()) and src.file(n)[0]]
     into = next(({'scene': s['row'], 'exit': w[0]} for s in scenes for w in src.words(s['row'])
                  if w[1] == base and s['row'] != base), None)        # the way into the base battle: the default
     fronts = len([t for t, _ in original.battle_tables(src.file(base)[1]) if 1 <= t <= 4])
@@ -1907,16 +1909,15 @@ def orig_new_info(disc, base):
                       'battle': f['memory'].get('battle'), 'problems': f['problems'][:1]})
     x1 = src.file(base)[1]
     low = max(original.data_top(x1), original.SCENE_BASE + len(x1))
-    ids = original.free_ids(disc, original.bonus(disc, src.src.row(base)['chp']), pj)
+    ids = original.free_ids(disc, pj)
     cols = original.new_row(src, base, {'base': base, 'battle_id': ids[0] if ids else src.src.row(base)['chp'], 'keep': []})[0]
     sp = {k: v for k, v in original.sprite_report(src, disc, cols['chr'], cols['unknown'], x1, x1).items() if k != 'monsters'}
     per = sum(0x0A + 0x34 * struct.unpack_from('>h', x1, off)[0] for _, off in original.disc_tables(disc, x1)) + 0x40
-    return {'into': into, 'fronts': fronts, 'bonus': original.bonus(disc, src.src.row(base)['chp']),
-            'always': original.ALWAYS_KEEP.get(src.file(base)[0], {}),
+    return {'into': into, 'fronts': fronts,
             'free': [{'row': r, 'file': src.file(r)[0], 'place': names.get(r, '')} for r in original.free_rows(disc, pj)],
             'share': share, 'room': original.SCENE_END - low - original.VAR_MARGIN, 'battle': per, 'sprites': sp,
-            'map': src.by.get(cols['mpd'], {}).get('name'),
-            'ids': original.free_ids(disc, original.bonus(disc, src.src.row(base)['chp']), pj), 'scenes': scenes,
+            'map': src.by.get(cols['mpd'], {}).get('name'), 'ids_all': len(original.IDS[disc]),
+            'ids': ids, 'scenes': scenes,
             'hooks': original.hooks_of(src, base), 'story_hooks': list(original.STORY_HOOKS)}
 def orig_exits(disc, scene):
     """a scene's warp words, with where each goes"""

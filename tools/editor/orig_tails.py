@@ -1,11 +1,11 @@
-"""Which scenes of an original disc can lead into a new battle (tools/editor/original.py put_table): a way in's warp
-table moves to the top of the scene window (below 0x06068000), above the scene's variables. For each row: the room
-there by the file's own pointers (the highest address its data points at) and, in Beetle, a canary: the scene entered
-from the disc's Run in game state on the player's disc as Run in game enters it (S3: asked for from a town; PD: from
-battle prep, original.enter_pd), its top 0x400 bytes filled with a pattern once it is in, then played 1,200 frames
-(cutscene lines tapped through); a scene that writes there can't keep a table there.
+"""Which scenes of the Premium Disc can lead into a new battle (tools/editor/original.py put_table; S1, S2 and S3 take
+no new battles): a way in's warp table moves to the top of the scene window (below 0x06068000), above the scene's
+variables. For each row: the room there by the file's own pointers (the highest address its data points at) and, in
+Beetle, a canary: the scene entered from the disc's Run in game state on the player's disc as Run in game enters it
+(from battle prep, original.enter_pd), its top 0x400 bytes filled with a pattern once it is in, then played 1,200
+frames (cutscene lines tapped through); a scene that writes there can't keep a table there.
 
-    python -I tools/editor/orig_tails.py [--disc S3|PD] [--rows 0-168]     -> tools/editor/orig_scenes_<disc>.json
+    python -I tools/editor/orig_tails.py [--rows 0-29]     -> tools/editor/orig_scenes_PD.json
 
 {row: {"file", "room" (bytes above the variables' top), "canary": "kept" | "written +0x..." | "left the scene
 after N frames" | "not loaded", "frames"}}. The editor refuses a way in whose canary was written, and says when a
@@ -31,7 +31,7 @@ def main():
     import original, x5lib
     from libretro_host import Host
     from state_patch import load_blob
-    ap = argparse.ArgumentParser(); ap.add_argument('--disc', default='S3'); ap.add_argument('--rows', default='')
+    ap = argparse.ArgumentParser(); ap.add_argument('--disc', default='PD', choices=['PD']); ap.add_argument('--rows', default='')
     a = ap.parse_args()
     disc = a.disc
     src = original.Source(disc)
