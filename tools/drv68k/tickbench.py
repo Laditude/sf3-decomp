@@ -11,7 +11,7 @@ where their register writes or work area differ is reported.
 
 A tick, as the hardware runs it: the timer interrupt (vector 0x68: 0x16E0 in 2.2.0, which reloads the timer and
 runs the slots and the eight song players, 0x4852), then one pass of the main loop from its top (0x10BA in 2.2.0:
-the songs' sequence ticks it owes, 0x29C2, the command blocks at 0x700, the slower timer's work), stopped when it
+the queued MIDI messages, 0x29C2, the command blocks at 0x700, timer A's work), stopped when it
 comes back to the top. Registers as the driver keeps them: A5 = 0x100000 (the chip), A6 = 0x7000 (its work area).
 The chip is plain memory here (no timers, no slot playback): both images see the same chip, which is what the
 comparison needs; the chip's own behaviour is Beetle's to check.
