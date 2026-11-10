@@ -3663,6 +3663,39 @@ sound RAM (0x25A00000), which it shares with the 68000 driver (SOUND.ENV, `MUSIC
   takes it a tick earlier (two driver bytes apart, its tick count); 1ST's game code in C (the sound library original)
   moves the audio as much, so any change of the SH-2's timing does.
 
+## The 68000 sound driver: survey (Ghidra 68000 + our table decoder, 10 Nov 2026)
+
+- **Versions.** SOUND.ENV's first 0x7E00 bytes are byte-identical on S2, S3 and the PD, US and Japanese
+  (`Ver-2.2.0 … Tue Jul 8 1997`); S1 (US and JP) has `Ver- 2.08`. Shining the Holy Ark ships its own file,
+  SHASOUND.DRV (33,024 bytes, `Ver-2.10`). All are Sega's standard driver, so StHA's songs and tone banks play
+  on SF3's driver (build 51 does).
+- **Layout** (sound RAM 0 = the image's 0). 0x000-0x0FF: the 68000's vector table, with the initial stack 0xA000,
+  reset 0x1000, bus and address errors 0x1A02 and 0x1A0C, every unused vector 0x1A26, and interrupt handlers at
+  0x16DC, 0x16E0 and 0x1A1E. 0x100-0xFFF: the host interface and work area; the SH-2 writes command blocks there
+  (1ST's sound library: 0x25A00400-0x25A00418; the manual puts command block 1 at 0x700). 0x1000-0x6255: code,
+  with its tables inline. 0x61C8 onwards: data, up to 0x7E00, where the sound-area map starts.
+- **Code.** 4,278 instructions (about 14.2 KB), 56 kinds, all plain 68000: move 1,409, moveq, add, andi, rts, lea,
+  bra, bsr, plus a few mulu, divu and muls. 188 entry points, 40 of them one-instruction `jmp` thunks in the command
+  tables. About 1 KB is not reached by any of these yet: 0x26B8 (778 bytes) and 0x4732 (288 bytes), which come
+  after an `rts` or `bra` and have no word or long pointing at them.
+- **Dispatch.** Hand-written, through tables the analysis doesn't follow (`tools/drv68k/jumptables.py` decodes
+  them for the next Ghidra pass; two passes reach the fixed point of 138 references):
+  - the host commands: `jsr (0x1B06,PC,D7.w*4)`, 32 four-byte `jmp`/`bra` entries for commands 0x00-0x1F
+    (0x00 an `rts`), and `jsr (0x1AC6,PC,…)`, 16 entries for 0x80-0x90 (the manual's list: 01H sequence start,
+    02H stop, 03H pause, 04H pause off, 80H CD-DA level, …);
+  - sequence events: `movea.w (0x2AC8,PC,D2.w*2),A0; jmp (A0)`, 128 absolute addresses for the status byte & 0x7F,
+    and 8 more at 0x2A2A;
+  - a relative table at 0x539C, 128 signed word offsets from the table for 0x80 + n;
+  - small inline tables of `bra.b` or `bra.w` (stride 2 or 4) at 0x1596, 0x15FE, 0x2FC8 and 0x34F4.
+- **Conventions.** Arguments and results travel in whatever registers each routine chose: D0, D7, A0, A1, A4 and
+  A6 as the work-area base. Ghidra's drafts read `in_D0` and `in_A0`, so every routine needs its register interface
+  written down before it can become C. Nothing outside the driver calls into it (the SH-2 only writes command
+  blocks), so the driver can be rewritten as one closed program with ordinary C conventions and tested as a black
+  box: the same commands and sound data, then the sound chip's register writes and the work area compared tick by
+  tick.
+- **Data tables** in the code range: 0x3C68 (a ramp), 0x42AA (squares n²), 0x44C2 (multiples of 0x20), and
+  0x5A6A, 0x58F8 and 0x5EFE-0x61C8 (byte tables read through `move.b (table,PC,A0.w)`).
+
 ## X1DREAM's DMA test patches 1ST's code (code + Beetle, 10 Nov 2026)
 
 The dream scene's start (S3 X1DREAM 0x06060BD0; the same code in X1ENDING, X1SAMPLE and the S2/PD/S1 copies) calls
