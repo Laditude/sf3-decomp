@@ -113,8 +113,9 @@ def install_packed(h, m):
     return sorted(saved), sorted(first - ok)
 
 
-def play(h, blob, frames, freeze, mods, scene):
-    """lockstep.play's loop with every module: (logic, full, left, traj, dragged); mods None: the original"""
+def play(h, blob, frames, freeze, mods, scene, shots=None):
+    """lockstep.play's loop with every module: (logic, full, left, traj, dragged); mods None: the original.
+    shots: {frame: png path}, a screenshot after that frame (10 Nov 2026, --shots)"""
     import lockstep
     from libretro_host import PAD
     h.load_state(blob)
@@ -147,6 +148,7 @@ def play(h, blob, frames, freeze, mods, scene):
                 if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
                     h.write(r + 0x96, b'\x01')
         h.run(1)
+        if shots and f in shots: h.screenshot(shots[f])
         if freeze: h.write(lockstep.RNG_SEED, seed)
         if mods is not None:                      # loaded again from the disc: installed again, by the same rules
             for m in mods + ([scene] if scene else []):   # put in only once the whole load is in (loaded())
@@ -176,6 +178,7 @@ def one(file, a):
     rows = scene_states.scene_files()
     scene_lockstep.STATES = STATES
     sts = scene_lockstep.states_of(file, rows, a.states)
+    if a.only_state: sts = [s for s in sts if a.only_state in os.path.basename(s)]
     if not sts: return f'{file:14s} no state'
     mods, ovl = load_mods(a.modules, tuple(x for x in a.leave.upper().split(',') if x))
     scene = None
@@ -218,6 +221,16 @@ def one(file, a):
         bad += not ok and lag is None and (bool(odd) or bool(stop))
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
+        first = next((f for f, (x, y) in enumerate(zip(la, lb)) if x != y), None)
+        shot_dir = None
+        if a.shots and first is not None:        # both runs pictured around the first logic difference
+            shot_dir = os.path.join(BUILD, 'system_lockstep', 'shots', file[:-4])
+            os.makedirs(shot_dir, exist_ok=True)
+            name = os.path.basename(st).replace('.state', '')
+            fr = sorted({x for x in ([int(v) for v in a.shot_frames.split(',')] if a.shot_frames else
+                                     (first - 30, first + 60, first + 300, first + 900, a.frames - 1)) if 0 <= x < a.frames})
+            play(h, blob, a.frames, a.freeze_rng, None, None, {x: os.path.join(shot_dir, f'{name}_f{x:04d}_orig.png') for x in fr})
+            play(h, blob, a.frames, a.freeze_rng, mods, scene, {x: os.path.join(shot_dir, f'{name}_f{x:04d}_system.png') for x in fr})
         verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
                    (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                     + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
@@ -233,6 +246,8 @@ def one(file, a):
         out.append(f'{os.path.basename(st)}: logic {verdict} ({len(ca)}/{len(cb)} states; equal on '
                    f'{sum(x == y for x, y in zip(la, lb))}/{a.frames} frames); all RAM '
                    + ('identical' if drift is None else f'drifts from frame ~{drift}')
+                   + (f'; first logic difference at frame {first}' if first is not None and not ok else '')
+                   + (f'; screenshots in {shot_dir}' if shot_dir else '')
                    + (f'; left original (saved inside): {" ".join(f"{x:08X}" for x in left[:12])}' if left else '')
                    + (f'; left original with them: {" ".join(f"{x:08X}" for x in dragged[:12])}' if dragged else '')
                    + (f'; loaded but never installed (its data changed before the load ended): '
@@ -252,6 +267,9 @@ def main():
     ap.add_argument('--leave', default='1ST', help='modules not installed (default 1ST: see load_mods)')
     ap.add_argument('--watch', default='060FA000-060FC43F,06023B04-06023B05')
     ap.add_argument('--worker', action='store_true')
+    ap.add_argument('--shots', action='store_true', help='screenshots of both runs around the first logic difference')
+    ap.add_argument('--only-state', help='only the states whose file name contains this')
+    ap.add_argument('--shot-frames', help='with --shots: these frames (comma-separated) instead of around the difference')
     a = ap.parse_args()
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
         f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
