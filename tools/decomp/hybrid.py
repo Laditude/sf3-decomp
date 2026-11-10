@@ -22,7 +22,7 @@ import os, re, sys, struct, shutil, argparse, subprocess, tempfile, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
-from disasm import Module
+from disasm import Module, decode
 
 TC = r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
@@ -148,6 +148,64 @@ ODD_OK = set()
 def odd(a):
     """a start at 2 mod 4 whose C can't be linked there (its section is 4-aligned)"""
     return a % 4 and a not in ODD_OK
+
+
+def pool_keep(data, base, sl, c_starts):
+    """POOL (10 Nov 2026): SHC shares literal pools between neighbouring functions, so code that stays original (a
+    function the C doesn't define, a KEPT one, hand-written code the C leaves) can load a literal from inside the slot
+    of a neighbour the C replaces, and would read the C's bytes there (1ST: the vertical-blank handler 0x0600407E,
+    kept for want of room, loads 0x060041D0 from 0x060041A6's slot; SGL batch 1's 0x06004B8A-0x06004D34 load from
+    0x06004E3C/44 in 0x06004DFC's: the power-on boot stalled; 1ST's game code kept original loads from its
+    neighbours too). Each such word ends its slot there, as a KEEP() does, so the original's bytes from it on stay.
+    The original code is that of every start the disassembler finds, and each slot start, that isn't replaced.
+    Shrinks sl in place; returns [(load pc, word, slot start)]."""
+    m = Module(bytes(data), base)
+    m.find_functions()
+    starts = set(m.funcs) | set(sl)
+    rng = sorted((a, sl[a]) for a in c_starts if a in sl)
+    los = [r[0] for r in rng]
+    import bisect
+
+    def inside(x):
+        i = bisect.bisect_right(los, x) - 1
+        return rng[i] if i >= 0 and x < rng[i][1] else None
+    hits = []
+    for f in sorted(starts - set(c_starts)):
+        if not m.inside(f) or inside(f): continue
+        code = m.funcs[f]['code'] if f in m.funcs else m.walk(f)[0]
+        for pc in sorted(code):
+            if inside(pc): continue
+            ins = decode(m.w(pc), pc)
+            # a literal it loads, or (10 Nov 2026) the target of a branch of its: SGL's 0x0600E1B2-0x0600E1D8 all end
+            # in a shared tail at 0x0600E1EA, inside 0x0600E1E4's slot; with 0x0600E1D0 kept original for want of
+            # room, its bra landed in 0x0600E1E4's C and the power-on boot stalled. The slot ends at the target, so
+            # the original tail stays (a branch to a slot's start reaches the C or its jump, as a call does)
+            for x in (ins.lit, ins.target if ins.mn in ('bra', 'bt', 'bf', 'bt/s', 'bf/s', 'bsr') else None):
+                if x is None: continue
+                r = inside(x)
+                if r and x - r[0] >= 4 and x < sl[r[0]]:
+                    sl[r[0]] = x
+                    hits.append((pc, x, r[0]))
+    return hits
+
+
+def c_keep(text, data, base, sl, c_starts):
+    """CKEEP (10 Nov 2026): an address the C names as a number inside a replaced slot (past its start) is data the
+    C reads there (a table after a hand-written routine, SGL's DMA end bits 0x0600F09C in 0x0600F02C's slot): --pack
+    fills a moved function's emptied slot with other moved code (06004EA0's landed on that table and the power-on
+    boot stalled), and a slot's own C overwrites it. Each such address ends its slot there, as a KEEP() does.
+    Marker lines (ORIG, ENTRY, KEEP and the like) and comments aside. Shrinks sl in place; returns [(addr, start)]."""
+    body = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    body = re.sub(r'//[^\n]*', '', body)
+    body = re.sub(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|LIB|LIBSYM|LIBTAIL|TAIL|FN)\s*\([^)]*\)', '', body)
+    hits = []
+    for v in sorted({int(x, 16) for x in re.findall(r'\b0x0*([0-9A-Fa-f]{7,8})\b', body)}):
+        if not base < v < base + len(data): continue
+        for a in c_starts:
+            if a in sl and a + 4 <= v < sl[a]:
+                sl[a] = v
+                hits.append((v, a))
+    return hits
 
 
 class PackError(Exception):
@@ -452,6 +510,8 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
     for k in [int(x, 16) for x in re.findall(r'^\s*KEEP\((0x[0-9A-Fa-f]+)\)', marks, re.M)]:   # KEEP(): a slot ends
         for a in sl:                                                                           # at the kept word
             if a <= k < sl[a]: sl[a] = k
+    pools = pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - kept)   # POOL: see pool_keep()
+    ckeeps = c_keep(marks, data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - kept)  # CKEEP: c_keep()
     lo_, hi_ = (ovl_base, OVL_END) if ovl_base else OVL_AREAS.get(base, (0x02700000, OVL_END))
     lds, ovl, nxt = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**LIBGCC, **(syms or {})}.items()] + ['SECTIONS {'], {}, lo_
     parts = pack_parts(base, len(data))
@@ -473,6 +533,7 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
                 sys.exit(f'{c_file}: --pack: {e}' + (f'\n  it would pack with {fix} (each C fitting its own slot)'
                                                       if need else ''))
         if now == kept: break
+        pools += pool_keep(data, base, sl, {int(n.split('.')[2], 16) for n, _ in orig} - (kept | now))
         kept |= now                             # KEPT: compiled again (noipa), the others' sizes then packed again
         orig = compile_c()
     # a kept function runs the original's code, so what its C changes on purpose would silently not happen: a build
@@ -574,7 +635,13 @@ def _build(work, original, base, c_file, out, report, ovl_base, opts, syms, incl
                      f'bytes of C finding no place)')
     else:
         head = f', {len(ovl)} in the overflow area ({len(blob)} bytes at {lo_:08X}, {out}.ovl)' if ovl else ''
-    rep = [f'{os.path.basename(c_file)} -> {out}: {len(orig) - len(kept)} functions replaced' + head] + lines
+    if pools:
+        head += f'; {len(pools)} literal words original code loads kept in replaced slots (POOL)'
+    if ckeeps:
+        head += f'; {len(ckeeps)} addresses the C names kept in replaced slots (CKEEP)'
+    rep = ([f'{os.path.basename(c_file)} -> {out}: {len(orig) - len(kept)} functions replaced' + head] + lines
+           + [f'pool {w:08X} (loaded at {pc:08X}) ends the slot of {a:08X}' for pc, w, a in sorted(set(pools))]
+           + [f'ckeep {v:08X} (named in the C) ends the slot of {a:08X}' for v, a in sorted(set(ckeeps))])
     if report: open(report, 'w', encoding='utf-8', newline='\n').write('\n'.join(rep) + '\n')
     print('\n'.join(rep))
 
