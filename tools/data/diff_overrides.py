@@ -251,7 +251,7 @@ def main():
     for t, e in sorted(edited.items()):
         nt = TABLE_RENAMES.get(t, t)
         if nt not in fresh: notes.append(f'{t}: no such table in the merge'); continue
-        if nt not in merge.MERGED_TABLES:           # a read-only view (name_slots, promotion_view)
+        if nt not in merge.MERGED_TABLES:           # a read-only view (name_slots)
             b = base.get(t)
             if b and sorted(map(lambda r: sorted(r.items()), e[1])) != sorted(map(lambda r: sorted(r.items()), b[1])):
                 notes.append(f'{t}: a read-only view, edited: not applied (edit the table it shows: DATA_TABLES.md)')
