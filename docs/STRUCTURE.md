@@ -268,6 +268,11 @@ replaces each piece.
   - **No content from the translation patcher.** Every bug fix and QoL change is the project's own, documented with
     the values it changes and how it works. This supersedes §2's "applied with the patcher's result". The patcher's
     item list is a reference for what to look at; only the English translation itself stays a player-supplied mod.
+- 11 Nov 2026, late (the user): **every data format is decompiled too**, not only the code and the game tables:
+  models, sprites, portraits, icons, maps, textures, effects, battle tables, text, sound and the rest. Each format
+  gets an extractor to editable form, underpinned by CSV (plus images or geometry where that makes it editable), and
+  a writer that rebuilds the binary byte for byte. The editable data is the raw disc data, generated on the player's
+  machine. Plan and status: `DATA_FORMATS.md`.
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
   Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
   possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind
