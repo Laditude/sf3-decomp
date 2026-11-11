@@ -3834,6 +3834,48 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
     members overrun by the end mark.
   - X026's party screen hangs (a debug print, then a loop) on a member id above 63.
 
+## The game-data tables on the four discs (code + data, 11 Nov 2026; `DATA_TABLES.md`, `tools/data`)
+
+Every table below round-trips (CSV -> binary = the disc's bytes) on S1, S2, S3 and the PD. Addresses: S3 / PD / S2 / S1
+(RAM; S1's X002 loads at 0x06028800). Found by following S3's code that loads each table into the other discs'
+modules (the same instructions with another literal), else by content and then checked against the code.
+
+- **X013:** specials' power rows 0x06086D18 / 0x06086BF4 / 0x06086FDC / 0x06087104 (256 / 256 / 201 / 188 rows, a
+  0xFF byte after); status lists 0x0608711C (PD -0x124; S1 and S2 keep them elsewhere, not located); trigger % tables
+  0x060871DC+0x060871E4 / 0x060870B8+C0 / 0x06087304+0C / 0x060873F8+0x06087400; effect descriptors 0x06087B0C /
+  0x060879F8 / 0x06087BCC / 0x06087C54, each running to the end of the file (216 / 216 / 167 / 155 entries; not sorted:
+  key 0xAE follows 0xBB); element-bonus rows 0x06086A40 / 0x06086914 / 0x06086EC8 / 0x06086E70 (75 / 76 / 32 / 20 rows;
+  **S1's rows are 32 bytes, a u32 per element**); magic bonus 0x06086D04 / 0x06086BE0 / 0x06086FC8 / 0x060870F0:
+  **4 rows of 5 bytes, by weapon-skill level then the weapon's spell rank** (`x013_weapon_table`), not 5 x 4;
+  friendship thresholds 0x06087270 / 0x0608714C / 0x06087388 / 0x0608747C; support types 0x06087278 / 0x06087154 /
+  0x06087390 / 0x06087484 (60 ids; S1 24); support values: 8 rows of {5 signed levels, 3 zero bytes} and the 15-type
+  pointer table 0x06087330 / 0x0608720C / 0x06087448 / 0x060874F4; pair rates (60 ids, 1,770 bytes, two zero bytes
+  after) 0x0608736C / 0x06087248 / 0x06087484 / 0x06087530; creature lists 0x06086C98-0x06086D04 / 0x06086B74-
+  0x06086BE0 (S1, S2 not located).
+- **X013 0x06087A58** (PD 0x06087934, S2 0x06087B70, S1 0x06087C1C): 4-byte rows (07 00 01 0B, 07 01 01 0B, 08 00 02
+  0B, ... 24 00 02 1E, 24 01 02 1E) between the pair rates and the effect list, read at 0x06086980. Meaning unknown
+  (the first two bytes look like {spell, level 0-3}).
+- **X002:** attack bonus by weapon rank 0x0602D39C / 0x0602D44C / 0x0602CD00 / 0x0602B1F8 (5 x 4 signed); spells
+  0x0602F16C / 0x0602F21C / 0x0602E69C / 0x0602CB28 (74 / 77 / 61 / 52 records); weapon spells right after them (31 /
+  31 / 24 / 21 rows of 5 bytes); hero list 0x0602D544 / 0x0602D5F4 / 0x0602CE94 / 0x0602B320. S3's and the PD's list
+  character ids (0, 20, 7, 31, 45); S1's and S2's hold 3, 0x23, 7, 0x27, 0x2B, 0x2A, which look like class ids: what
+  their equip check passes is not checked.
+- **X014:** spell -> EFFECT.BIN slot 0x0609B0D0 / 0x0609B1B0, effect type -> slot 0x0609B164 / 0x0609B24C (S1, S2 hold
+  other tables there: not located). Monster -> model pairs 0x0609CED0 / 0x0609CF78; X005 monster -> sprite pairs
+  0x06041824 / 0x06041834 (not sorted).
+- **Monster records** (X019, +0x10 = unit field): +0x28..+0x33 are the unit's twelve special bytes (monsters use 1-4;
+  5-12 are 0 on every disc), +0x34 caster kind (0-3), +0x35 AI and movement flags, +0x36 1 on map objects, +0x37
+  reinforcement bits (0 on every disc), +0x4A the first weapon type (0 on every disc), +0x4B not copied.
+- **Class rows** +0x5A is luck (record +0x18), +0x5B move (+0x17): x033_set_class copies them only when the record's
+  are 0. A few rows hold AI class 1 or an AI slot (S3: 3 rows).
+- **Start rows:** +17 + 4k (the byte after each weapon skill's type) is never read.
+- **Characters on S1 and S2:** the name list has 60 entries, but past each disc's own force the ids name speakers and
+  words ("Imperial", "PC52"), not S3's characters; S2's Julian is 0x1F and its Gracia 0x28 (S3: 7 and 0x1F); S2's 7 is
+  a second Julian with class rows nothing uses.
+- **Spells by id:** S1/S2 0x09 Pacify, 0x10 Tsunami, 0x21 Wind Wing, 0x2B Holy Cane are other spells than S3's Shining,
+  Drain, Negative Flash and *Meat at those ids; S2's 0x3C Discharge differs in values from S3's Electric Discharge.
+  Specials: S2 0xC4 Flame Prison and S1 0x26 Demon Call have no S3 counterpart.
+
 ## Scene files: the code Sega linked into every scene (code, from the decomp, 2 Nov 2026; `decomp/s3/scenes`)
 
 S3's 169 scene files (X1*.BIN at 0x0605E000) hold about 12,700 functions but only about 2,300 distinct ones: Sega
