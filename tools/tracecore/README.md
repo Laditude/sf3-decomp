@@ -9,8 +9,21 @@ The master SH-2 records:
 - one bit per executed instruction (halfword) in high work RAM, low work RAM and the 4 MB cartridge
   (delay slots aren't marked).
 
-The slave SH-2 is never traced. With tracing off or on, emulation is unchanged: RAM and video hashes over
+Edges and argument captures are the master's only. With tracing off or on, emulation is unchanged: RAM and video hashes over
 600 frames of an S1 state with input equal the official core's (checked 26 Oct 2026).
+
+Since 10 Nov 2026 (the code/data check, `tools/decomp/classify_check.py`) also, each behind its own flag:
+- bit 3: one bit per **byte the master SH-2 reads as data** in high and low work RAM (every data load: mov.b/w/l
+  through a register, @(disp,GBR), @(R0,...), mac, tas.b, ldc.l/lds.l, rte's pops, exception vectors). PC-relative
+  loads (mov.w/mov.l @(disp,PC)) are not marked, so functions' own literal pools stay unread; mova reads nothing.
+  Reads by instructions marked as a block copy's (`retro_sf3trace_copier`) go to a bitmap of their own;
+- bit 4: the **slave SH-2**: its executed instructions and the bytes it reads as data (in the default cache mode,
+  where the slave runs `Step<1>`; with full cache emulation the slave runs `RunSlaveUntil`, which isn't traced);
+- bit 5: the bytes **DMA** reads from work RAM (the SCU's DMA from high work RAM, both SH-2s' DMA controllers; the
+  SCU's indirect-DMA table reads go through the same read, so a table counts as DMA-read too).
+With every flag on, emulation is unchanged: RAM and picture hashes over 600 frames equal the official core's on an
+S1 real-play state, an S3 field load state and an S3 battle load state (`python -I emu/classify_trace.py validate`,
+10 Nov 2026: 600/600 frames each).
 
 ## Exports (C, from the DLL)
 
@@ -23,6 +36,10 @@ The slave SH-2 is never traced. With tracing off or on, emulation is unchanged: 
 | `void retro_sf3trace_watch(uint32_t addr, unsigned on)` | watch an H-WRAM function entry for argument capture (flags bit 2) |
 | `size_t retro_sf3trace_captures(uint32_t *out, size_t max, unsigned clear)` | captured calls as 6 words (pc, r4, r5, r6, r7, pr), recorded at the function's first instruction (delay-slot arguments included) |
 | `size_t retro_sf3trace_captures_ex(uint32_t *out, size_t max, unsigned clear)` | the same as 14 words: those 6 and the 8 words at r15 on entry, a function's fifth argument on (0 if r15 isn't in high work RAM; 29 Oct 2026); `emu/capture.py` |
+| `const uint8_t *retro_sf3trace_reads(unsigned who)` | 0x40000-byte bitmap of bytes read as data: who 0 master (flags bit 3), 1 slave (bit 4), 2 DMA (bit 5), 3 the master's block copies; H-WRAM 0x06000000 (0x20000 bytes) then L-WRAM 0x00200000 (0x20000); bit = addr & 7 of byte addr >> 3. Cleared by reset (10 Nov 2026) |
+| `const uint8_t *retro_sf3trace_slave_coverage(void)` | the slave's executed instructions, laid out as `retro_sf3trace_coverage` (flags bit 4) |
+| `void retro_sf3trace_copier(uint32_t lo, uint32_t hi, unsigned on)` | mark the H-WRAM instructions [lo, hi) as a block copy's: their reads go to `reads(3)` (not cleared by reset) |
+| `void retro_sf3trace_readlog_window(uint32_t lo, uint32_t hi)` / `size_t retro_sf3trace_readlog(uint32_t *out, size_t max, unsigned clear)` | log the master's data reads of [lo, hi) as (instruction address, address, bytes) triples (finding who reads what) |
 | `void retro_sf3trace_poke(uint32_t addr, const uint8_t *data, uint32_t n)` | write `n` bytes as the CPUs see them: RAM and both SH-2s' caches (the core's cheat write; 9 Nov 2026). A plain write to work RAM stays invisible to a CPU holding that line in its cache: lockstep's frozen random seed was ignored at some frames, so battle 301's damage differed by the code's cache use alone. `Host.write` uses it when the core has it |
 
 `emu/sf3trace.py` drives it: runs save states with pad input, attributes everything to module + offset
@@ -48,5 +65,10 @@ The DLL is `P:\sf3-toolchain\beetle-saturn\mednafen_saturn_libretro.dll`; it nee
 it. That one was built on 29 Oct, before the poke export; the function tests still load it, so their cached results
 keep their key. The poke export is in `mednafen_saturn_poke_libretro.dll` (`make -j8 platform=win
 TARGET_NAME=mednafen_saturn_poke`; `libretro_host.POKE_CORE`), which lockstep.py, system_lockstep.py and bootstep.py
-load (verify_cache stamps lockstep results with it). Native SF3 states need the core option `beetle_saturn_cart` = `Backup Memory`; SF3X builds use
+load (verify_cache stamps lockstep results with it). The data reads (10 Nov 2026) are in
+`P:\sf3-toolchain\beetle-saturn-reads\mednafen_saturn_reads_libretro.dll`, built in a copy of the source tree (so the
+tree the two DLLs above come from is untouched): `cp -a beetle-saturn beetle-saturn-reads`, the current patch's
+changes there, `make -j4 platform=win TARGET_NAME=mednafen_saturn_reads` (5 minutes: only ss.cpp and sf3trace.cpp
+compile, then the LTO link); `emu/classify_trace.py` (READS_CORE) loads it. This patch is that tree's
+`git diff HEAD` (carriage returns dropped); it applies to the clean commit as above and gives the same sources. Native SF3 states need the core option `beetle_saturn_cart` = `Backup Memory`; SF3X builds use
 `Extended RAM (4MB)`.
