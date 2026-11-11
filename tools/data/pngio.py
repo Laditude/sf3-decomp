@@ -2,7 +2,7 @@
 
 write(path, width, height, pixels, palette=None)
     pixels: a flat list, row by row: palette indices (palette = [(r, g, b)] up to 256: an 8-bit indexed PNG) or
-    (r, g, b) tuples (palette None: a 24-bit PNG).
+    (r, g, b) tuples (palette None: a 24-bit PNG) or (r, g, b, a) tuples (a 32-bit RGBA PNG).
 read(path) -> (width, height, pixels, palette)
     indexed PNGs (1, 2, 4, 8 bits) give indices and their palette; grey, RGB and RGBA (8 bits) give (r, g, b, a)
     tuples and palette None. Interlaced PNGs are refused (re-save without interlacing)."""
@@ -23,13 +23,14 @@ def write(path, width, height, pixels, palette=None):
         ihdr = struct.pack('>IIBBBBB', width, height, 8, 3, 0, 0, 0)
         body = _chunk(b'PLTE', b''.join(bytes(c[:3]) for c in palette))
     else:
+        n = 4 if pixels and len(pixels[0]) == 4 else 3          # (r, g, b, a) tuples: an RGBA PNG
         raw = bytearray()
         for y in range(height):
             raw.append(0)
-            for p in pixels[y * width:(y + 1) * width]: raw += bytes(p[:3])
-        ihdr = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+            for p in pixels[y * width:(y + 1) * width]: raw += bytes(p[:n])
+        ihdr = struct.pack('>IIBBBBB', width, height, 8, 6 if n == 4 else 2, 0, 0, 0)
         body = b''
-    data = SIG + _chunk(b'IHDR', ihdr) + body + _chunk(b'IDAT', zlib.compress(bytes(raw), 9)) + _chunk(b'IEND', b'')
+    data = SIG + _chunk(b'IHDR', ihdr) + body + _chunk(b'IDAT', zlib.compress(bytes(raw), 6)) + _chunk(b'IEND', b'')
     with open(path, 'wb') as f:
         f.write(data)
 

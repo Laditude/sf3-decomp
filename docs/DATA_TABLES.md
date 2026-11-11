@@ -240,16 +240,44 @@ request.
 | support_bonuses.type_name | only types 2, 4, 8, 10, 12 are named by code; the rest are not named by code |
 | items.flags 0x20, 0x40 | names from the registry ("rare message only", "healing (higher tier)") are not confirmed |
 
+## 9a. Faces, sprites and models (`tools/data/refs.py`, 11 Nov 2026)
+
+The tables that say which file and where each portrait, sprite set and combat model comes from, in the same pattern
+(stored and info columns, per disc, raw ids, the round trip): `python -I tools/data/refs.py` writes
+`Work/data/<disc>/<table>.csv` and `Work/data/refs_report.txt`. Every table rebuilds its bytes on every disc that has
+it (38 table-disc pairs, all identical). Not yet in `extract.py` / the merge: per-disc tables for now.
+
+| Table | Where (file offsets; S3's address) | Rows | Discs | What |
+|---|---|---|---|---|
+| `faces` | X022's last 300 x 12 bytes (S1, S2: 256; 0x060765B0) | a face | all | face -> KAO file (directory index), offset, size; info: character and tier for faces c + 60 x tier |
+| `npc_faces` | X002 +0x33B0 (S3), +0x3460 (PD), +0x2D14 (S2), +0x2A0C (S1); -1 ended | a key | all | a sprite's key (its sprite data +0x22) -> face; 6-byte rows {s16 key, u16 face, u16 face_b} on S3 and the PD, 4-byte {s16, u8, u8} on S1 and S2. S3's `x002_portrait` reads only `face` |
+| `portrait_slots` | X017 +0x58C8 (0x0608D8C8) and its copies in X008 and X025 (S1: X008, X032) | 256: file x 64 + character | all | the FACE64 byte offset per tier [file][character][tier] (u32; x017_face_draw indexes face x 4 + file x 256 + tier); info: the slots |
+| `monster_portraits` | X017 +0x68C8 (0x0608E8C8) and its copy in X008 (S1: and X032) | a FACE64M slot | all | the monster classes (record +0x78) that show FACE64M slot n: s16 lists split by 999, -1 ended |
+| `party_sprites` | X007 +0x8150 (0x0605C650; PD +0x8110; S2 +0x7EAC, 38 rows) | 60 | S2, S3, PD | 28-byte rows {s16 character, u16 CBPnn file, per tier: map set, HUD figure {u16 sector, u16 size / 16}}; searched by character |
+| `field_sprites` | X022 +0x5EE0 (0x06075EE0; S2 +0x54E4, 20 rows) | 60 | S2, S3, PD | the same rows for CBFnn: per tier the small (variant 0) and the full (variant 1) set |
+| `leader_sprites` | X008 +0x6BF4 (0x0605B0F4; PD +0x6BFC; S2 +0x6B84); -1 ended | 3 (S2 1) | S2, S3, PD | the same rows for CBWnn (x008_char_sprite reads each tier's second set) |
+| `monster_figures` | X007 +0x87E0 (0x0605CCE0; PD +0x87A0; S2 +0x82D4) | 192 | S2, S3, PD | HUD figure in ENEMY.CHP by monster sprite index {u16 sector, u16 size / 16} |
+| `monster_sprites` | X007 +0x8AE0 (0x0605CFE0; PD +0x8AA0; S2 +0x85D4) | 192 | S2, S3, PD | map sprite set in ENEMYS.CHP / ENEMYS2.CHP, the same rows |
+| `model_packs` | X014 +0x12A00 (0x0609AA00; PD +0x12AB4) | S3 59, PD 60 | S3, PD | character -> {X8PCnnX file, bytes a sub-model takes, the sub-models present (bit tier x 4 + slot)}; S3's row 59 (Jane) would be the next table's bytes, the PD has its own |
+| `model_sets` | X014 +0x125C4 (S2 0x0609A5C4) | 40 | S2 | character -> {first X8PCnnA-H file, a nibble per tier x 4 + slot (slot k in bits 4k of the u32): file first + nibble, 15 none} |
+| `model_files` | X014 +0xF5A8 (S1 0x060975A8) | 313 | S1 | model -> X8PC file (u32): characters 8 a character (21 x 8), then the monster models from 168 (X8PC700-839, 900-904) |
+| `monster_models` | X014 +0x14ED0 (0x0609CED0; PD +0x14F78; S2 +0x12528) | 13-30 | S2, S3, PD | the monsters drawn with another monster's model: byte pairs to 0xFF (S2: u16 pairs to 0xFFFF); not listed: its own id |
+
+Not on a disc: S1 keeps no party, field or leader rows of this layout (its X008 has 52-byte sprite rows, not done)
+and no ENEMY*.CHP; S1's monster -> model is a chain of compares in X014's code (0x06091ED4), not a table. The writers
+refuse a list that outgrows the disc's (npc_faces, leader_sprites, monster_portraits, monster_models): a longer one
+needs the builder to move it.
+
 ## 10. Later work
 
 - **Not located on S1 and S2:** the specials' status lists, the creature lists, the effect-slot tables (X014), the
   monster sprite and model aliases. Their columns are empty there.
 - **Linked tables not done yet:** shops (X023 shop, deal and haggle lists: `tools/randomizer/scenario.py` reads them),
   terrain costs and land effect (per battle scene file: the battle editor), the X013 table at 0x06087A58 ({spell, level,
-  ?, ?} rows before the effect list: meaning unknown), spell menu icons (X011 0x0606B980), item icon offset copies
-  (X021, X026, X032), the NPC face table (X002 0x0602D3B0), monster art tables (X007 HUD figures and sprite sets, X017
-  portraits, X007 battle music, X014 unit kinds and scale: `MONSTER_BANKS.md`), character art as round-tripping columns
-  (sprites, faces, models: info columns in characters today), friendship-level names, the difficulty multipliers.
+  ?, ?} rows before the effect list: meaning unknown), spell menu icons (X011 0x0606B980: the spell icons' offsets,
+  `DATA_FORMATS.md` icons), item icon offset copies (X021, X026, X032), monster art tables not in §9a (X007 battle
+  music, X014 unit kinds and scale: `MONSTER_BANKS.md`), friendship-level names, the difficulty multipliers. The NPC
+  faces, portraits, sprite rows and model tables are §9a.
 - **The build side:** packing the merged tables into the engine's binaries (items: `items.pack_merged`), the per-disc
   id lookups (§4.2), the widened id fields.
 
