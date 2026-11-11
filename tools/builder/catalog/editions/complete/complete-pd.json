@@ -41,10 +41,13 @@
   "target": "none",
   "includes": [],
   "defaults": [
+    "elbesems-light",
     "fix-boss-rules",
+    "fix-counter-item-loss",
     "fix-exp-tiers",
     "fix-item-counter",
     "fix-staff-sparks",
+    "looping-music",
     "pd-confuse-levels",
     "pd-flyers-status",
     "pd-spell68-check",

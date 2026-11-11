@@ -4147,3 +4147,28 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   tables end with two 0 words; frames on even offsets with 0xFF, the rest on multiples of 4; after a sheet the tool's
   0x800-byte sector buffer leaves the previous sector's bytes. chpenc's frame encoder writes every frame of the discs
   byte for byte (162,102 frames), and all 749 CHR / CHP files rebuild from CSV + PNG.
+
+## Builder-item checks (code + data, 11 Nov 2026; `Work/analysis/*.md`)
+
+- **Counter kills drop nothing.** `x013_ko` (0x0608009C) rolls a drop only when the acting unit (ACT_ATTACKER) is a
+  character not under AI (+0x96 != 1; or class 181 in battle 103), and X007 hands the drop list to the acting unit
+  (0x0605BF1C). A monster killed by a counter on its own turn is the acting unit, so its item is never rolled; the same
+  for kills on AI allies' turns. The Ruins of the Wise gift (X1BTL330-339 slot 8 `sc_boss_gift` -> `sc_gift1-3`)
+  goes to the acting unit too (a full bag sends it to the depot; its flag is set first). `counter_item_loss.md`.
+- **X013 data, S3 vs PD:** the healer list is the same (PD 0x060825EC); the PD changes 817 friendship rates (pairs
+  across scenarios, S3 mostly 10 -> PD mostly 3), Jane's support type (0x06087278 + 2 x 59: 0 -> 3), element row 75,
+  specials 254/255 (trigger 1, antimagic / slow lists), and the effect-code table (45 -> 49 entries, with a debug
+  print in the PD's `fx_code` 0x06086838). The PD's Chant (spell 19) only plays sound 0x202. `x013_s3_vs_pd.md`.
+- **Healer list gaps:** Irene's 0x4E and the PD's Jane 0x6B (Aura 1-4) heal but aren't on it. `healing_classes.md`.
+- **Growth rows:** every character's class rows are byte-identical on S1, S2, S3 and the PD except S1's Hagane MP
+  (0x2C, level-30 value 26) and Garosh's P2 HP (0x4C, 12) on S3/PD. `growth_variations.md`.
+- **PD portraits:** the PD changes only dialogue faces, final tier: new stills for Dantares, Irene, Julian, Edmund;
+  Synbios's and Medion's P2 overlay moved 1 pixel; Jane's KAO059 filled with her cutscene face (KAO131). No FACE32 /
+  FACE64 picture of the seven changes; Jane's P2 menu slots (FACE64C 62, D 182, FACE32C/D 238) are new.
+  `pd_portraits_tiers.md`.
+- **Jane's PD combat model** (X8PC59X: one sub-model, P2 Wand) has no Counter or Special 1-3 animations; X014's
+  `x014_anim_pick` falls back to Attack close. Her CBP59 HUD sets are 4-direction field-style sets (all other 59
+  characters: 6 directions). `jane_p2_check.md`.
+- **Battle id scan** (`battle_id_clashes.py`, four discs): the only shared barrel flag is S2 27's (0x92D / 0x92E);
+  no barrel flag equals a chest or wake flag. S2 X1BTL228 table 4 has seven side-1 0xBC entries, which X019 on the
+  S3 engine treats as stored-ally spots. -3 slots for monsters carry character byte 0 (Synbios's id).
