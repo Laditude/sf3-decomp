@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "turnbased-combat",
+  "kind": "mod",
+  "name": "Turnbased Combat",
+  "status": "planned",
+  "summary": "The allied force, the opponent force and the neutral forces each take their turn in one block.",
+  "description": "The allied force, the opponent force and the neutral forces each take their turn in one block.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Battle"
+}

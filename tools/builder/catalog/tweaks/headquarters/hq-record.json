@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "hq-record",
+  "kind": "mod",
+  "name": "HQ Record",
+  "status": "planned",
+  "summary": "Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.",
+  "description": "Grace, Uryudo and Gracia offer the option to save at the HQ after their standard dialogue is finished.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Headquarters"
+}

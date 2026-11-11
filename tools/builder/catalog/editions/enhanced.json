@@ -7,14 +7,14 @@
   "order": 20,
   "summary": "For emulators: Definitive with the limits pushed.",
   "description": [
-    "Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with Extra characters and widescreen on, and Extra characters goes up to 126 here (Definitive stops at 100).",
+    "Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with widescreen on, and has room for up to 126 characters through character mods.",
     "The chronological cut is always part of it, as in Definitive: the new opening menu offers Scenario 1, 2, 3 or the chronological cut.",
     "Saves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.",
     "The long-term plan is for the same build to become the PC version."
   ],
   "changes": [
     "Everything in Definitive",
-    "Extra characters (up to 126) and widescreen to start with"
+    "Widescreen to start with, and room for up to 126 characters"
   ],
   "discs": [
     "S1",
@@ -52,13 +52,10 @@
     "tp-english-translation-sc2-pd",
     "tp-gameshark-weapons",
     "tp-garosh-leveling-fix",
-    "tp-hagane-mp-curve-fix",
     "tp-irene-healer-xp-fix",
-    "tp-jane-sprite-fix",
     "tp-kraken-support-and-slow-fix",
     "tp-pd-portraits",
     "tp-reserves-available-in-shops",
-    "tp-rogan-sprite-fix",
     "tp-ruins-of-the-wise-reward-fix",
     "tp-sc1-character-stats-in-sc2-fix",
     "tp-sc2-battle-27-barrel-fix",
@@ -69,7 +66,6 @@
     "tp-thanatos-animation",
     "tp-titan-defeatable-with-orb",
     "tp-titan-hp-fix",
-    "extra-characters",
     "widescreen"
   ],
   "targets": [
@@ -83,8 +79,8 @@
       "id": "characters",
       "label": "Characters in the force",
       "value": 60,
-      "max": 60,
-      "note": "The original 60. Turn on Extra characters for more."
+      "max": 126,
+      "note": "The original 60. Each character mod adds its own; the engine holds up to 126."
     },
     {
       "id": "save",

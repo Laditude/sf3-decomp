@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-elbesem-orb-fix",
   "kind": "mod",
-  "name": "Elbesem Orb",
+  "name": "Duplicate Orb",
   "status": "planned",
   "order": 50,
-  "summary": "If Kahn's inventory is full when the Elbesem Orb is returned, you still get a working Orb.",
+  "summary": "The duplicate Elbesem Orb is fixed.",
   "applies_to": [
     "S1"
   ],
@@ -14,5 +14,10 @@
     "type": "translation-patcher",
     "item": "Elbesem Orb Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "Fixes the duplicate Elbesem Orb.",
+    "In the translation patcher this is \"Elbesem Orb Fix\": If Kahn's inventory is full when the Elbesem Orb is returned, you still get a working Orb."
+  ],
+  "x-type": "Item"
 }

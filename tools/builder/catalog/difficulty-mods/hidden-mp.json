@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "hidden-mp",
+  "kind": "mod",
+  "name": "Hidden MP",
+  "status": "planned",
+  "summary": "All enemies show ???/??? for MP.",
+  "description": "All enemies show ???/??? for MP.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Stats"
+}

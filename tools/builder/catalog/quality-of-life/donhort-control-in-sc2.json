@@ -5,7 +5,7 @@
   "name": "Control Donhort",
   "status": "planned",
   "order": 50,
-  "summary": "You control Donhort yourself in Scenario 2's battles.",
+  "summary": "You control Donhort once he joins your force.",
   "applies_to": [
     "S2"
   ],
@@ -14,5 +14,10 @@
     "type": "translation-patcher",
     "item": "Donhort Control in Sc2",
     "default_on": false
-  }
+  },
+  "description": [
+    "You control Donhort when he joins your force.",
+    "In the translation patcher this is \"Donhort Control in Sc2\": You control Donhort yourself in Scenario 2's battles."
+  ],
+  "x-type": "Battle"
 }

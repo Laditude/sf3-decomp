@@ -2,18 +2,25 @@
   "format": 2,
   "id": "tp-bookcase-ordered",
   "kind": "mod",
-  "name": "Bookcase in alphabetical order",
+  "name": "Universal Bookcase",
   "status": "planned",
   "order": 50,
-  "summary": "The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically.",
+  "summary": "A bookcase in every scenario, in alphabetical order.",
   "applies_to": [
+    "S1",
     "S2",
-    "S3"
+    "S3",
+    "PD"
   ],
   "patch_data": true,
   "source": {
     "type": "translation-patcher",
     "item": "Bookcase Ordered",
     "default_on": true
-  }
+  },
+  "description": [
+    "Adds the bookcase to all scenarios, in alphabetical order.",
+    "In the translation patcher this is \"Bookcase Ordered\": The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically."
+  ],
+  "x-type": "Bookcase"
 }

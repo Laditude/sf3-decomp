@@ -2,17 +2,28 @@
   "format": 2,
   "id": "tp-dantares-paladin-sprite-fix",
   "kind": "mod",
-  "name": "Dantares's Paladin sprite",
+  "name": "Sprite Fixes",
   "status": "planned",
   "order": 50,
-  "summary": "Dantares's field sprite changes after his final promotion (the Premium Disc's sprite).",
+  "summary": "Sprite fixes for Dantares, Jane and Rogan (and perhaps Eldar).",
   "applies_to": [
-    "S3"
+    "S3",
+    "PD"
   ],
   "patch_data": true,
   "source": {
     "type": "translation-patcher",
     "item": "Dantares Paladin Sprite Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "Sprite fixes for Dantares, Jane and Rogan, and maybe Eldar too (to be decided).",
+    "In the translation patcher these are three items. \"Dantares Paladin Sprite Fix\": his field sprite changes after his final promotion, as on the Premium Disc. \"Jane Sprite Fix\": Jane holds the right weapon. \"Rogan Sprite Fix\": Rogan's sprite works when he is added to the force."
+  ],
+  "x-type": "Artwork",
+  "x-patcher-items": [
+    "Dantares Paladin Sprite Fix",
+    "Jane Sprite Fix",
+    "Rogan Sprite Fix"
+  ]
 }

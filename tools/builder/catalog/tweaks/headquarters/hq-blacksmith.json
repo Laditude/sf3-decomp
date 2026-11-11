@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "hq-blacksmith",
+  "kind": "mod",
+  "name": "HQ Blacksmith",
+  "status": "planned",
+  "summary": "Adds a blacksmith kiosk to the HQ.",
+  "description": "Adds a blacksmith kiosk to the HQ.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Headquarters"
+}

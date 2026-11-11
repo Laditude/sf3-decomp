@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "starting-weapon",
+  "kind": "mod",
+  "name": "Starting Weapon",
+  "status": "planned",
+  "summary": "Each character can only use the weapon type they start with.",
+  "description": "Each character can only use the weapon type they start with.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Weapons",
+  "conflicts": [
+    "single-weapon"
+  ]
+}

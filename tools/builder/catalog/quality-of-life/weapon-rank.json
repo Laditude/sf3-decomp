@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "weapon-rank",
+  "kind": "mod",
+  "name": "Weapon Rank",
+  "status": "planned",
+  "summary": "Shows the rank of the equipped weapon type in its description.",
+  "description": [
+    "Shows the Weapon Rank of the equipped weapon type in its description, as Name (Attack Rank/Magic Rank)."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Weapons"
+}

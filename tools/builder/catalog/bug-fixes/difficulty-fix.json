@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-difficulty-fix",
   "kind": "mod",
-  "name": "Difficulty names and order",
+  "name": "Difficulty Order",
   "status": "planned",
   "order": 50,
-  "summary": "The difficulty choices are in order and clearly named: Standard, Hard, Harder, Insane.",
+  "summary": "The difficulty levels are reordered for clarity.",
   "applies_to": [
     "S1",
     "S2",
@@ -17,5 +17,10 @@
     "type": "translation-patcher",
     "item": "Difficulty Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "The difficulty levels are reordered for clarity.",
+    "In the translation patcher this is \"Difficulty Fix\": The difficulty choices are in order and clearly named: Standard, Hard, Harder, Insane."
+  ],
+  "x-type": "Difficulty"
 }

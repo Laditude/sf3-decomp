@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-sc1-character-weapons-in-sc2",
   "kind": "mod",
-  "name": "Scenario 1 weapons in Scenario 2",
+  "name": "Consistent Equipment",
   "status": "planned",
   "order": 60,
-  "summary": "Scenario 1's characters keep their own weapons in Scenario 2, including the final battle.",
+  "summary": "Characters keep all their equipment in every appearance.",
   "applies_to": [
     "S2"
   ],
@@ -14,5 +14,10 @@
     "type": "translation-patcher",
     "item": "Sc1 Character Weapons in Sc2",
     "default_on": false
-  }
+  },
+  "description": [
+    "Characters keep all their equipment in each of their appearances, including Scenario 2's final battle.",
+    "In the translation patcher this is \"Sc1 Character Weapons in Sc2\": Scenario 1's characters keep their own weapons in Scenario 2, including the final battle."
+  ],
+  "x-type": "Weapons"
 }

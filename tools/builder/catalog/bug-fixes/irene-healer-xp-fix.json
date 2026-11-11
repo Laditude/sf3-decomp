@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-irene-healer-xp-fix",
   "kind": "mod",
-  "name": "Irene's healing EXP",
+  "name": "Healer XP (Irene)",
   "status": "planned",
   "order": 50,
-  "summary": "Irene keeps earning EXP for healing after her final promotion.",
+  "summary": "Irene's innovator healing XP is fixed.",
   "applies_to": [
     "S3",
     "PD"
@@ -15,5 +15,10 @@
     "type": "translation-patcher",
     "item": "Irene Healer XP Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "Healer XP: Irene's innovator healing XP is fixed.",
+    "In the translation patcher this is \"Irene Healer XP Fix\": Irene keeps earning EXP for healing after her final promotion."
+  ],
+  "x-type": "Class XP"
 }

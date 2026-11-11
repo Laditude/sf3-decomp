@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "magic-randomizer",
+  "kind": "mod",
+  "name": "Magic Randomizer",
+  "status": "planned",
+  "summary": "Randomizes the magic that characters learn.",
+  "description": "Randomizes the magic that characters learn.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Magic"
+}

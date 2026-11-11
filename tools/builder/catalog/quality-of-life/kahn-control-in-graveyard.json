@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-kahn-control-in-graveyard",
   "kind": "mod",
-  "name": "Control Kahn in the graveyard",
+  "name": "Control Kahn",
   "status": "planned",
   "order": 50,
-  "summary": "You control Kahn yourself in Scenario 1's graveyard battle.",
+  "summary": "You control Kahn in battle 11.",
   "applies_to": [
     "S1"
   ],
@@ -14,5 +14,10 @@
     "type": "translation-patcher",
     "item": "Kahn Control in Graveyard",
     "default_on": false
-  }
+  },
+  "description": [
+    "You control Kahn during battle 11.",
+    "In the translation patcher this is \"Kahn Control in Graveyard\": You control Kahn yourself in Scenario 1's graveyard battle."
+  ],
+  "x-type": "Battle"
 }

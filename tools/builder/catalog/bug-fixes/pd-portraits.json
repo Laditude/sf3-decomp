@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "id": "tp-pd-portraits",
+  "kind": "mod",
+  "name": "PD Portraits",
+  "status": "planned",
+  "order": 80,
+  "summary": "Scenario 3 uses the Premium Disc's portraits for Dantares, Irene and Edmund.",
+  "applies_to": [
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "PD Portraits",
+    "default_on": true
+  },
+  "description": [
+    "Replaces Scenario 3's portraits with the Premium Disc's portraits for Dantares, Irene and Edmund.",
+    "In the translation patcher this is \"PD Portraits\": Scenario 3 uses the Premium Disc's portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane)."
+  ],
+  "x-type": "Artwork"
+}

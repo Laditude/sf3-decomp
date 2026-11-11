@@ -1,9 +1,9 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 11 Nov 2026: design
-pass 3 (the chronological cut always in, a Tweaks folder, the Debug menu as a mod, save size and where it saves, Extra
-characters to 126 in Enhanced).
+date as it is built. Each section says what works today and what is still planned. Last updated 11 Nov 2026 (later): the
+user's list of 66 items added to the catalog (a Difficulty mods folder, Randomizers, Tweaks groups), and the number of
+characters is no longer a setting: each character mod adds its own (up to 126).
 
 ## What the builder does
 
@@ -62,8 +62,8 @@ and see its limits, but it can't be built yet.
 | Edition | What it is | Status |
 |---|---|---|
 | **Complete** (one for each scenario: 1, 2, 3 and the Premium Disc) | that scenario on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on by default (you can change them) and only the items that suit that scenario. It keeps the original 60 characters and save, so it runs on a Saturn **without** the 4 MB cartridge | planned |
-| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. The **chronological cut is always included** (locked on): the game's new opening menu offers Scenario 1, 2, 3 or the chronological cut. Extras (more characters up to 100, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
-| **Enhanced** | for emulators: Definitive with the limits pushed (it starts with Extra characters and widescreen on, and Extra characters goes up to 126). The chronological cut is always included | planned |
+| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. The **chronological cut is always included** (locked on): the game's new opening menu offers Scenario 1, 2, 3 or the chronological cut. Extras (character mods, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
+| **Enhanced** | for emulators: Definitive with the limits pushed (it starts with widescreen on; character mods may take the cast up to the engine's 126). The chronological cut is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
 | Reference (Scenario 3), in the Developer folder | the rebuilt engine with every change off, which plays like the original disc. A testing tool, not something to play. Shown when **Show developer items** (under the tree's search box) is on | **can be built** in the Build tab (from the English translation's Scenario 3 image) |
 
@@ -90,13 +90,19 @@ memory or needs the external cartridge. If it doesn't fit the one you chose, the
 Complete is built for No cartridge only, and Enhanced for Emulator only; Definitive lets you pick, starting on No
 cartridge. Figures marked "about" are estimates: the designs they come from aren't built yet.
 
-Example: **Extra characters** (Game content; 61 to 100 in Definitive, up to 126 in Enhanced) shows what your number costs.
-Each character has one fixed record in the save, so a save is always the same size whatever you have done. Save sizes
-(a field save, then the biggest battle save): 61 characters 10,930 and 21,490 bytes; 80 characters 14,036 and 24,596;
-100 characters 17,696 and 28,256 (488 of 510 blocks: it fits the internal memory with 1,292 bytes to spare); 126
-characters 23,052 and 33,612. Up to 106 characters fit the internal memory; **107 to 126 need the external backup
-cartridge**. With 100 characters about 12,288 bytes of the estimated 20,480 bytes of spare memory are used; on No
-cartridge the builder warns that this takes more than half and offers to switch the target to the 4 MB cartridge.
+**Characters.** There is no "how many characters" setting. The cast is the original 60 plus what your chosen mods
+add: each character mod adds one character (or the number it says), and the list grows to fit. **Your build** shows
+what the cast costs: main memory, the size of the biggest save, whether that fits the internal memory or needs the
+external backup cartridge, and whether the 4 MB RAM cartridge is needed. The engine holds up to **126** characters
+(unit ids are one byte; more would need two-byte ids, a later Enhanced or PC change); the builder blocks a build that
+goes past it. The Characters folder (Game content) holds an example mod that adds one character, so you can see the
+effect. Each character has one fixed record in the save, so a save is always the same size whatever you have done; a
+battle save always carries 60 enemy slots. Save sizes (a field save, then the battle save): 61 characters 10,930 and
+21,490 bytes; 80 characters 14,036 and 24,596; 100 characters 17,696 and 28,256 (488 of 510 blocks: it fits the
+internal memory with 1,292 bytes to spare); 126 characters 23,052 and 33,612. Up to 106 characters fit the internal
+memory; **107 to 126 need the external backup cartridge**. With 100 characters about 10,240 bytes of the estimated
+20,480 bytes of spare memory are used; on No cartridge the builder warns when the cast takes a quarter or more of it
+and offers to switch the target to the 4 MB cartridge. Complete keeps the original 60 and doesn't offer character mods.
 
 ## The tree
 
@@ -105,14 +111,15 @@ Items are grouped by what they do:
 | Folder | What is in it |
 |---|---|
 | **Editions** | the editions above (Complete has its own folder) |
-| **Game content** | the campaigns, the Premium Disc's content, the chronological cut (always on in Definitive and Enhanced), **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, **Extra characters**, and the patcher's story changes |
+| **Game content** | the campaigns, the Premium Disc's content, the chronological cut (always on in Definitive and Enhanced), **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, the **Characters** folder (each added character is its own mod), and the patcher's story changes |
 | **Gaidens** | the four side stories |
-| **Bug fixes** | fixes in the engine and the translation patcher's fixes |
-| **Quality of life** | the patcher's small improvements, including Scenario 1 weapons in Scenario 2 |
-| **Tweaks** | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). All planned |
+| **Bug fixes** | fixes in the engine and the translation patcher's fixes, and the project's own (Remove Slowdown, which depends on measurement on a real Saturn and may become emulator-only) |
+| **Quality of life** | small improvements: the patcher's, and the project's own (Looping Music, Resistance Icons, Enemy Status, Weapon Rank, Sprite Portraits ...) |
+| **Tweaks** | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). The project's own tweaks sit in groups: **Headquarters** (a record point, church and kiosks), **Blacksmith** (choose, purchase, temper weapons), **Interface** (Weapon XP, Friendship Counter), **Sound** (StHA Music needs a Shining the Holy Ark (USA) disc, an optional input the disc list can't take yet; Revised Soundtrack; English and Japanese Voices, which can't be used together); also Enemy Levelling, Haggle Adjustment, Restored Friendships, Missing Weapons and Unhidden HP. All planned |
+| **Difficulty mods** | ways to make the games harder, all off unless ticked: Turnbased Combat, Permadeath and Chapter Death (not together), Hidden HP, Hidden MP and Hidden Stats (Hidden HP can't be used with Unhidden HP, Hidden Stats not with Enemy Status), Starting Weapon and Single Weapon (not together), Enemy Friendship, Enemy Specials. All planned |
 | **Display** | widescreen and the **New opening menu** (a placeholder: its design comes later) |
 | **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every edition) |
-| **Randomizer** | the character randomizer |
+| **Randomizers** | the character, class, item, magic, friendship, growth and special randomizers (each its own item; planned) |
 | **Developer** | for testing: Reference and the **Debug menu** (its own mod: the options button opens the developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg); hidden unless "Show developer items" is on |
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
@@ -141,7 +148,7 @@ Mods available in the source code today (under Bug fixes; on by default in Defin
 | Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
 | Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |
 
-Everything else in the tree is planned: the campaigns and other game content, Extra characters, Sync battles,
+Everything else in the tree is planned: the campaigns and other game content, character mods, Sync battles,
 widescreen, the New opening menu, Rename characters, the Gaidens, the character randomizer, and the translation
 patcher's 54 items (each with what it changes and what the patcher does by default). Also planned: the rest of the
 bug fixes (`BUGS_AND_FIXES.md`) and the Premium Disc's other engine improvements.
@@ -163,8 +170,8 @@ Features asked for, kept here until they're planned or built:
 - **The first milestone, Definitive Edition** (11 Nov 2026): one disc with the Scenario 1, 2 and 3 campaigns, the
   Premium Disc's content, the chronological cut (the heroes' stories in the order they happen), and whichever other
   patches and mods the builder offers. The item list is extended so every item of the four discs fits. *Pass 2: the
-  editions are in the Build tab, marked planned; the base keeps 60 characters, with Extra characters (61-100) as an
-  option.*
+  editions are in the Build tab, marked planned; the base keeps 60 characters, and character mods add more (see
+  Characters above).*
 - **A mod-manager layout:** editions and other mods in a folder tree on the left; the selected one's details and
   per-mod options on the right; tabs for the randomizer and the editors. *Built (Build, Randomizer, Editors, Discs,
   Patch an image); pass 2 put the editors inside the builder.*
@@ -184,12 +191,18 @@ Features asked for, kept here until they're planned or built:
   - **Save size is treated like RAM:** the builder shows the save file size the build's choices produce, and
     whether it fits the Saturn's internal memory or needs an external backup cartridge, on every target. On
     hardware both are real limits. The save target (internal memory or external cartridge) is your choice.
-  - Extra characters up to 126 in Enhanced (100 in Definitive); Scenario 1 weapons in Scenario 2 moved to Quality of life.
+  - Scenario 1 weapons in Scenario 2 moved to Quality of life. (Extra characters up to 126 in Enhanced and 100 in
+    Definitive was replaced the same day: see Characters.)
   - More on the builder's UI and the Gaidens to come from the user.
+- **The item list and the capacity decision** (the user, 11 Nov 2026), *done in the catalog (all planned)*: the user's list of
+  66 items (bug fixes, quality of life, tweaks, randomizers, a new Difficulty mods folder) is in the catalog; items
+  that matched an existing one (mostly the patcher's) took the user's name and description and kept the patcher link.
+  No fixed character counts: each character mod adds one character (or the number it declares), capacity is 60 plus
+  those, and the builder shows the memory, save size and save target they need; the engine's 126 is shown as a fact.
 
 ## Known limits
 
 - Unused areas the original discs left in (developer test rooms, unfinished maps) stay on the disc as they are.
   Normal play can't reach them, and they aren't tested; some crash, as they do on the original discs.
-- The memory and save figures for Extra characters and the merged campaigns are estimates until those designs are
+- The memory and save figures for characters and the merged campaigns are estimates until those designs are
   built (the campaign part of the save is still a guess).

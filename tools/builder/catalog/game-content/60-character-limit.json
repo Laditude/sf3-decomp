@@ -15,8 +15,8 @@
     "item": "60 Character Limit",
     "default_on": true
   },
-  "notes": "Extra characters replaces it.",
+  "notes": "Character mods replace it.",
   "conflicts": [
-    "extra-characters"
+    "example-extra-character"
   ]
 }

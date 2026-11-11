@@ -4,8 +4,11 @@
   "name": "Character randomizer",
   "status": "planned",
   "order": 10,
-  "summary": "Each character's place in the story goes to someone drawn from pools you choose.",
-  "description": "A newcomer plays the replaced character's part everywhere: scenes, battles, menus and names. Items and enemies can be shuffled too. Today the randomizer works on the original discs (Randomizer tab); this entry is the planned version for builder images.",
+  "summary": "Randomizes characters based on a variety of presets and customisable settings.",
+  "description": [
+    "Randomizes characters based on a variety of presets and customisable settings.",
+    "A newcomer plays the replaced character's part everywhere: scenes, battles, menus and names. Items and enemies can be shuffled too. Today the randomizer works on the original discs (Randomizer tab); this entry is the planned version for builder images."
+  ],
   "changes": [
     "The playable cast",
     "Items (optional)",
@@ -59,5 +62,12 @@
       "type": "bool",
       "default": true
     }
+  ],
+  "x-type": "Roster",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
   ]
 }

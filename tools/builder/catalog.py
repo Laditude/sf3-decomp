@@ -57,7 +57,7 @@ FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 
           'applies_to', 'patch_data', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
           'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
-          'setting_ranges'}
+          'setting_ranges', 'adds_characters', 'fixed_cast'}
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -232,14 +232,20 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
                 if not isinstance(ss, dict) or any(not isinstance(v, dict) or set(v) - {'min', 'max'} for v in ss.values()):
                     e.append(f'setting_ranges: {mid}: {{setting: {{min, max}}}}')
     if m.get('built_in') and m.get('kind', 'mod') != 'mod': e.append('built_in: only a mod can be built in')
+    if 'adds_characters' in m:
+        n = m['adds_characters']
+        if m.get('kind', 'mod') != 'mod': e.append('adds_characters: only a mod adds characters')
+        elif not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= CHAR_MAX - ORIGINAL_CHARS:
+            e.append(f'adds_characters: a whole number from 1 to {CHAR_MAX - ORIGINAL_CHARS} (the original {ORIGINAL_CHARS} plus what mods add can not pass {CHAR_MAX})')
+    if 'fixed_cast' in m and (m.get('kind') != 'preset' or not isinstance(m['fixed_cast'], bool)):
+        e.append('fixed_cast: true or false, on an edition')
     src = m.get('source')
     if src is not None and not isinstance(src, dict): e.append('source: an object {type, item, ...}')
     elif src and src.get('badge') is not None and not (isinstance(src['badge'], str) and 0 < len(src['badge']) <= 24):
         e.append('source.badge: short text (24 letters at most)')
     for lim in m.get('limits', []):
         if not isinstance(lim, dict) or not lim.get('id'): e.append('limits: each needs an id')
-        elif lim.get('cost') and lim['cost'] not in COSTS:
-            e.append(f"limits: cost {lim['cost']} isn't one of {', '.join(COSTS)}")
+        elif 'cost' in lim: e.append('limits: cost is gone: a character mod says adds_characters instead')
     e += check_files(m, base, mod_dir)
     return e
 
@@ -297,7 +303,13 @@ def normalise(m, fpath, user=False):
         m.setdefault(k, [])
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('target_notes', {})
+    if m['kind'] == 'mod':
+        m.setdefault('adds_characters', 0)
+        if m['adds_characters']:
+            n = m['adds_characters']
+            m['changes'] = list(m['changes']) + [f'Adds {n} character{"" if n == 1 else "s"} to the force']
     if m['kind'] == 'preset':
+        m.setdefault('fixed_cast', False)
         m.setdefault('accepts', 'all'); m.setdefault('recipe', None); m.setdefault('setting_ranges', {})
         m['save_target'] = m.get('save_target') or 'internal'
         m['targets'] = list(m.get('targets') or TARGETS)
@@ -346,14 +358,14 @@ def setting_values(m, given, ranges=None):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# costs: what a choice adds to the limits for a target. Named in a manifest's "limits" (`"cost": "extra-characters"`),
-# and shipped with the builder (a player's mod can't bring its own: mods have no code). Figures: docs/SAVE_FORMAT.md
-# section 0 and docs/SAVES_AND_CAPACITY.md. The compact save and the extra characters are designed, not built yet,
-# so these figures are estimates.
+# characters: the cast is the original 60 plus what the chosen mods add (a mod's `adds_characters`), up to the engine's
+# 126. What a cast costs for a target. Figures: docs/SAVE_FORMAT.md section 0 and docs/SAVES_AND_CAPACITY.md. The
+# compact save and the extra characters are designed, not built yet, so these figures are estimates.
 
-CHAR_MAX = 126                  # the engine's character limit (the Enhanced edition's top)
+ORIGINAL_CHARS = 60             # the original game's characters
+CHAR_MAX = 126                  # the engine's character limit: unit ids are one byte (more needs two-byte ids, a later Enhanced/PC change)
 RECORD_BYTES = 93               # the compact save's fixed record per character (SAVE_FORMAT.md section 3.1)
-ENEMY_RECORDS = 60 * 176        # the most a battle save adds: 60 enemy records
+ENEMY_RECORDS = 60 * 176        # a battle save always carries 60 enemy slots
 
 
 def extra_ram(n):
@@ -369,7 +381,7 @@ def compact_field_save(n):
 
 
 def compact_worst_save(n):
-    """the worst battle save: the field save plus 60 enemy records"""
+    """a battle save: the field save plus the 60 enemy slots every battle save carries (the biggest save there is)"""
     return compact_field_save(n) + ENEMY_RECORDS
 
 
@@ -378,23 +390,22 @@ def save_blocks(b):
 
 
 def characters_that_fit(save_max):
-    n = 60
+    n = ORIGINAL_CHARS
     while n < CHAR_MAX and compact_worst_save(n + 1) <= save_max: n += 1
     return n
 
 
-def cost_extra_characters(settings, target, save_target='internal'):
-    n = settings.get('count')
-    n = max(61, min(CHAR_MAX, int(n if n is not None else 100)))
+def character_costs(n, target):
+    """(limit changes, issues) of a cast of N characters (above 60) on TARGET"""
     worst, field = compact_worst_save(n), compact_field_save(n)
     ram = extra_ram(n)
     fit_int = characters_that_fit(SAVE_TARGETS['internal']['bytes'])
     changes = [
         {'id': 'characters', 'set': n, 'max': CHAR_MAX, 'estimate': False,
-         'note': 'Every character has friendship with every other. The tighter save holds up to '
-                 f'{fit_int} characters in the internal memory (worst battle save) and all {CHAR_MAX} in an external backup cartridge.'},
+         'note': f'The engine holds up to {CHAR_MAX} characters. Every character has friendship with every other. The tighter save '
+                 f'holds up to {fit_int} characters in the internal memory (battle save) and all {CHAR_MAX} in an external backup cartridge.'},
         {'id': 'save', 'set': worst, 'estimate': True, 'unit': 'bytes',
-         'note': f"Worst case, a battle with 60 enemies: {worst:,} bytes, {save_blocks(worst)} of the internal memory's 510 blocks. "
+         'note': f"A battle save always holds 60 enemy slots: {worst:,} bytes, {save_blocks(worst)} of the internal memory's 510 blocks. "
                  f'In the field it is always {field:,} bytes ({save_blocks(field)} blocks), whatever has happened.'},
         {'id': 'ram', 'add': ram, 'estimate': True},
     ]
@@ -408,9 +419,6 @@ def cost_extra_characters(settings, target, save_target='internal'):
     return changes, issues
 
 
-COSTS = {'extra-characters': cost_extra_characters}
-
-
 def unavailable_for(cat, preset):
     """{mod id: why not}: the mods this preset can't take (its own list, and mods for scenarios it doesn't include)"""
     out = {}
@@ -420,6 +428,8 @@ def unavailable_for(cat, preset):
         if m['kind'] != 'mod' or m['id'] in preset['includes']: continue
         if m['id'] in preset['excludes']:
             out[m['id']] = f'{preset["name"]} doesn\'t have this.'
+        elif m['adds_characters'] and preset['fixed_cast']:
+            out[m['id']] = f'{preset["name"]} keeps the original {ORIGINAL_CHARS} characters.'
         elif m['applies_to'] and not scen & set(m['applies_to']):
             out[m['id']] = (f'It changes {" and ".join(SLOT_NAMES[s] for s in m["applies_to"])}, '
                             f'which {preset["name"]} doesn\'t include.')
@@ -505,8 +515,10 @@ def plan(cat, sel, env):
     if any(cat.items[i]['patch_data'] for i in on):
         p = env.get('patch') or {'state': 'missing'}
         names = set(p.get('items', []))
+        def patcher_items(m):               # the patcher folders an item reads (a merged item may read several)
+            return [x for x in [(m.get('source') or {}).get('item')] + list(m.get('x-patcher-items') or []) if x]
         missing = [cat.items[i]['name'] for i in on if cat.items[i]['patch_data'] and
-                   (cat.items[i].get('source') or {}).get('item') and cat.items[i]['source']['item'] not in names]
+                   any(x not in names for x in patcher_items(cat.items[i]))]
         patch = {'ok': p.get('state') == 'ok' and not missing, 'path': p.get('path'), 'message': p.get('message'),
                  'missing': missing}
     # an original Japanese disc with no English translation item for it builds in Japanese: a plain note
@@ -521,14 +533,7 @@ def plan(cat, sel, env):
         limits[lim['id']] = dict(lim); order.append(lim['id'])
     settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), preset['setting_ranges'].get(i))
                 for i in on}
-    for i in on:
-        changes = list(cat.items[i]['limits'])
-        for ch in list(changes):
-            if ch.get('cost'):
-                changes.remove(ch)
-                more, more_issues = COSTS[ch['cost']](settings[i], target, save_target)
-                changes += more
-                for x in more_issues: issues.append(dict(x, item=i))
+    def apply(changes, by):
         for ch in changes:
             cur = limits.get(ch['id'])
             if cur is None:
@@ -537,7 +542,19 @@ def plan(cat, sel, env):
             if 'add' in ch and isinstance(cur.get('value'), (int, float)): cur['value'] = cur['value'] + ch['add']
             for k in ('max', 'text', 'note', 'unit', 'label', 'estimate'):
                 if k in ch: cur[k] = ch[k]
-            cur.setdefault('by', []).append(cat.items[i]['name'])
+            cur.setdefault('by', []).extend(by)
+    for i in on:
+        apply(cat.items[i]['limits'], [cat.items[i]['name']])
+    # the cast: the original 60 plus what the chosen mods add (no fixed count); the list grows to fit
+    char_mods = [i for i in on if cat.items[i]['adds_characters']]
+    added, tight = sum(cat.items[i]['adds_characters'] for i in char_mods), False
+    total = ORIGINAL_CHARS + added
+    if added:
+        more, more_issues = character_costs(total, target)
+        apply(more, [cat.items[i]['name'] for i in char_mods])
+        for x in more_issues: issues.append(dict(x, item=char_mods[0]))
+        tight = bool(more_issues)
+    characters = {'base': ORIGINAL_CHARS, 'added': added, 'total': total, 'max': CHAR_MAX, 'mods': char_mods}
     if 'ram' in limits:                                   # the target's budgets
         limits['ram'].update(max=tinfo['ram'], unit='bytes', estimate=True)
         limits['ram']['note'] = (limits['ram'].get('note', '') + ' ' + tinfo['ram_note']).strip()
@@ -564,6 +581,13 @@ def plan(cat, sel, env):
                  'emulator': 'Turn the emulator\'s on' if needs_cart else 'Not needed'}[target]
     limits['cart'] = {'id': 'cart', 'label': '4 MB RAM cartridge', 'text': cart_text}
     if 'cart' not in order: order.append('cart')
+    if added and total <= CHAR_MAX and 'save' in limits:        # the effect of the cast, in plain words
+        issues.append({'level': 'info', 'item': char_mods[0], 'text': (
+            f'{total} characters (the original {ORIGINAL_CHARS} and {added} added): '
+            f'about {extra_ram(total):,} bytes more main memory, and the biggest save (a battle, with its 60 enemy slots) is '
+            f'{limits["save"]["value"]:,} bytes, '
+            + ('so it fits the internal memory' if fits_internal else 'so it needs the external backup cartridge, not the internal memory')
+            + f'. The 4 MB RAM cartridge is {"needed" if needs_cart else "not needed" + (", though advised (see the warning)" if tight else "")}. The engine holds up to {CHAR_MAX} characters.')})
     lout = []
     for k in order:
         lim = dict(limits[k])
@@ -580,6 +604,10 @@ def plan(cat, sel, env):
                 issues.append({'level': 'bad', 'fix': cart_fix,
                                'text': f'This build needs more spare memory than {tinfo["name"].lower()} has '
                                        f'({v:,.0f} of {mx:,.0f} bytes).' + (' Choose the 4 MB cartridge.' if cart_fix and target == 'none' else '')})
+            elif k == 'characters':
+                issues.append({'level': 'bad', 'item': char_mods[0] if char_mods else None,
+                               'text': f'The character mods you chose bring the force to {v:,.0f} characters. '
+                                       f'The engine holds up to {CHAR_MAX} characters; turn off some character mods.'})
             elif k == 'save':
                 where = sinfo['name'].lower()
                 if save_target == 'internal' and 'external' in save_targets:
@@ -619,7 +647,7 @@ def plan(cat, sel, env):
               'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': preset['targets'],
               'needs_cart': needs_cart, 'save_target': save_target, 'save_targets': save_targets,
               'fits_internal': fits_internal, 'needs_backup': fits_internal is False,
-              'setting_ranges': preset['setting_ranges'],
+              'setting_ranges': preset['setting_ranges'], 'characters': characters,
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
               'options': sorted({o for i in on for o in cat.items[i]['options']}),
               'settings': settings,

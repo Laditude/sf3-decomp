@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "temper-weapons",
+  "kind": "mod",
+  "name": "Temper Weapons",
+  "status": "planned",
+  "summary": "The blacksmith upgrades an item's weapon rank or spell rank.",
+  "description": [
+    "The blacksmith offers to upgrade the weapon rank or spell rank of an item (in the disc version this affects all items of the same type)."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Blacksmith"
+}

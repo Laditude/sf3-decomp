@@ -28,7 +28,6 @@
     "chronological-cut",
     "sync-battles",
     "extended-items",
-    "extra-characters",
     "new-opening-menu",
     "gaiden-prelude",
     "gaiden-aspia",
@@ -57,9 +56,7 @@
     "tp-english-translation-sc2-pd",
     "tp-garosh-leveling-fix",
     "tp-irene-healer-xp-fix",
-    "tp-jane-sprite-fix",
     "tp-pd-portraits",
-    "tp-rogan-sprite-fix",
     "tp-ruins-of-the-wise-reward-fix",
     "tp-sc3-unpromoted-music-fix"
   ],
@@ -95,5 +92,6 @@
       "estimate": true,
       "note": "Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB."
     }
-  ]
+  ],
+  "fixed_cast": true
 }

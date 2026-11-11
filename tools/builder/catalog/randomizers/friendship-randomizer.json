@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "friendship-randomizer",
+  "kind": "mod",
+  "name": "Friendship Randomizer",
+  "status": "planned",
+  "summary": "Randomizes the friendship types.",
+  "description": "Randomizes the friendship types.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Friendship"
+}

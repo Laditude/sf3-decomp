@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "class-randomizer",
+  "kind": "mod",
+  "name": "Class Randomizer",
+  "status": "planned",
+  "summary": "Randomizes character classes.",
+  "description": "Randomizes character classes.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Class"
+}
