@@ -108,6 +108,7 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_
     the functions this one sees loading a module go into ovl_ctx['loaded']"""
     names, direct = _names()
     ovl = (ovl_ctx or {}).get('default')
+    record = (ovl_ctx or {}).get('record')             # outline(record=...): facts the lines don't show
     rd16 = lambda a: struct.unpack_from('>H', d, a - B)[0] if B <= a < B + len(d) - 1 else None
     rd32 = lambda a: struct.unpack_from('>I', d, a - B)[0] if B <= a < B + len(d) - 3 else None
     reg, lines, calls = {}, [], []
@@ -145,6 +146,8 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_
         if (hi == 0x2 and lo == 2 and reg.get(n) == MSG) or (hi == 0x1 and reg.get(n) is not None and reg[n] + 4 * lo == MSG):
             msg = reg.get(m)                                         # mov.l Rm, @Rn / @(disp, Rn): the current message
             if msg is not None: lines.append(f'MSG = 0x{msg:X}')
+            elif record is not None and 4 <= m <= 7 and not lines:   # before any call: still the caller's argument
+                record.setdefault('param_msg', {})[start] = m        # the message comes in as this argument register
         step(w, pc)
         if (hi == 0x4 and lo == 0xB and m == 0) or hi == 0xB:       # jsr @Rn / bsr: the delay slot runs first
             t = reg.get(n) if hi == 0x4 else pc + 4 + 2 * ((w & 0xFFF) - (0x1000 if w & 0x800 else 0))
@@ -154,6 +157,7 @@ def function(d, start, strings=None, actor_name=None, msg0=None, seen=None, ovl_
             if t is None: lines.append('call (computed address)')
             elif B <= t < B + len(d):
                 calls.append(t); lines.append(f'call sub_{t:08X}')
+                if record is not None: record.setdefault('call_args', {})[(start, len(lines) - 1)] = list(args)
                 if ovl_ctx and t in ovl_ctx.get('loads', {}): ovl = ovl_ctx['loads'][t]   # a helper that loads one
             else:
                 files = (ovl_ctx or {}).get('files') or OVL_FILES
@@ -228,17 +232,18 @@ def readable(lines):
     return bool(lines) and not (len(lines) == 1 and lines[0].startswith(('nothing here', 'no engine calls')))
 
 
-def outline(d, strings=None, actor_name=None, talk=True, battle=False, bank=0):
+def outline(d, strings=None, actor_name=None, talk=True, battle=False, bank=0, record=None):
     """[{title, address, lines}] for the scene's events: its code header slots, its talk table's handlers and
     the functions they call (each once). Two passes: the first finds the functions that load a module over
     0x06078000 (a shop, the blacksmith, an HQ screen, X033), the second names those modules' calls by it.
     bank: a ported bank's scenes (1 S1, 2 S2, 3 PD) load modules by their own disc's file ids"""
     files = PORT_OVL_FILES.get(bank)
-    ctx = {'files': files}
+    ctx = {'files': files, 'record': record}
     _outline(d, strings, actor_name, talk, battle, ctx)
     loaded = ctx.get('loaded', {})
     mods = set(loaded.values())
-    return _outline(d, strings, actor_name, talk, battle, {'loads': loaded, 'default': mods.pop() if len(mods) == 1 else None, 'files': files})
+    return _outline(d, strings, actor_name, talk, battle, {'loads': loaded, 'default': mods.pop() if len(mods) == 1 else None, 'files': files,
+                                                           'record': record})
 
 
 def _outline(d, strings, actor_name, talk, battle, ctx):
