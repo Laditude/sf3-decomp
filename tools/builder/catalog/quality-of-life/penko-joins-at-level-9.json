@@ -9,10 +9,11 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Penko Joins at Level 9",
-    "default_on": false
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Penko Joins at Level 9",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

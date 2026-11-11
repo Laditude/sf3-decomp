@@ -9,10 +9,11 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Sc1 Character Stats in Sc2 Fix",
-    "default_on": true
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Sc1 Character Stats in Sc2 Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

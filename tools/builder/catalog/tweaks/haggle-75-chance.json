@@ -11,11 +11,8 @@
     "S2",
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Haggle 75% Chance",
-    "default_on": false
+    "type": "sf3sync"
   },
   "description": [
     "Changes the haggle chance to any value. The default in the original is 10% (to be confirmed).",
@@ -32,5 +29,9 @@
       "default": 75,
       "help": "The chance a haggle succeeds. The original's value is believed to be 10% (to be confirmed); the translation patcher's version uses 75%."
     }
-  ]
+  ],
+  "x-reference": {
+    "translation_patcher_item": "Haggle 75% Chance",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

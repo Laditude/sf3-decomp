@@ -9,11 +9,12 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Silver Ring 1.003 Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
-  "notes": "Only for version 1.003 of Scenario 2. The builder uses version 2.000, which doesn't need it."
+  "notes": "Only for version 1.003 of Scenario 2. The builder uses version 2.000, which doesn't need it.",
+  "x-reference": {
+    "translation_patcher_item": "Silver Ring 1.003 Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

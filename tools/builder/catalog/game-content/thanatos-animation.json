@@ -9,10 +9,11 @@
   "applies_to": [
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Thanatos Animation",
-    "default_on": true
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Thanatos Animation",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

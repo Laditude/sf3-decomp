@@ -10,11 +10,12 @@
     "S1",
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Leader Always Active Fix v1.01",
-    "default_on": false
+    "type": "sf3sync"
   },
-  "notes": "Off by default in the patcher."
+  "notes": "Off by default in the patcher.",
+  "x-reference": {
+    "translation_patcher_item": "Leader Always Active Fix v1.01",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

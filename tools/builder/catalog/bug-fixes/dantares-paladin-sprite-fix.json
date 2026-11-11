@@ -10,11 +10,8 @@
     "S3",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Dantares Paladin Sprite Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Sprite fixes for Dantares, Jane and Rogan, and maybe Eldar too (to be decided).",
@@ -25,5 +22,9 @@
     "Dantares Paladin Sprite Fix",
     "Jane Sprite Fix",
     "Rogan Sprite Fix"
-  ]
+  ],
+  "x-reference": {
+    "translation_patcher_item": "Dantares Paladin Sprite Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

@@ -9,15 +9,16 @@
   "applies_to": [
     "S1"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Silver Beak in Sc1",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Allows the blacksmith in Scenario 1 to craft mithril beaks.",
     "In the translation patcher this is \"Silver Beak in Sc1\": The Silver Beak can be made by Scenario 1's blacksmith."
   ],
-  "x-type": "Blacksmith"
+  "x-type": "Blacksmith",
+  "x-reference": {
+    "translation_patcher_item": "Silver Beak in Sc1",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

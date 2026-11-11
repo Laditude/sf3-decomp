@@ -10,11 +10,8 @@
     "S1",
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "PCs with Enemy Weaknesses Fix v1.1",
-    "default_on": true
+    "type": "sf3sync"
   },
   "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
   "built_in": true,
@@ -22,5 +19,9 @@
     "Rock and others share types with various monsters, which made Rock weak to Demon attacks. This is fixed.",
     "In the translation patcher this is \"PCs with Enemy Weaknesses Fix v1.1\": Party members no longer suffer weaknesses meant for enemies (such as extra damage against undead)."
   ],
-  "x-type": "Weaknesses"
+  "x-type": "Weaknesses",
+  "x-reference": {
+    "translation_patcher_item": "PCs with Enemy Weaknesses Fix v1.1",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

@@ -12,10 +12,11 @@
     "S3",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Difficulty Options and Sound Test",
-    "default_on": true
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Difficulty Options and Sound Test",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

@@ -9,14 +9,15 @@
   "applies_to": [
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Walcuray Be Quiet",
-    "default_on": false
+    "type": "sf3sync"
   },
   "description": [
     "Walcuray's sound is reduced by half."
   ],
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-reference": {
+    "translation_patcher_item": "Walcuray Be Quiet",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }
