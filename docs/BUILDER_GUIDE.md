@@ -163,6 +163,15 @@ Features asked for, kept here until they're planned or built:
 - **The original discs as inputs** (11 Nov 2026): with the English font and text from the translation's data. *Pass 2:
   the Discs tab identifies original discs; building from them comes later.*
 - Design in a few passes with the user (5-6 expected). *Pass 1 and pass 2 done 11 Nov 2026.*
+- **For pass 3** (the user, 11 Nov 2026):
+  - The chronological cut is always included in Definitive and Enhanced (locked on). It takes little disc space,
+    and the game's new main menu offers starting from Scenario 1, 2 or 3, or the chronological cut.
+  - A **Tweaks** section for gameplay-altering content. The original debug mode's button-triggered functions go
+    there as separate tweaks (to be listed from the engine's debug code). The **Debug menu** is a separate mod.
+  - **Save size is treated like RAM:** the builder shows the save file size the build's choices produce, and
+    whether it fits the Saturn's internal memory or needs an external backup cartridge. On hardware both are
+    real limits.
+  - More on the builder's UI and the Gaidens to come from the user.
 
 ## Known limits
 

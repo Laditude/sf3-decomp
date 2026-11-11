@@ -328,3 +328,29 @@ is `Work/saves_design/character_record_breakdown.xlsx`. Answers so far:
 - Specials: they are often per character. Open: confirm that a character's specials always follow from its weapon
   skills and class data, before deciding whether the save keeps them.
 - Storage and gold: separate per force (the HQ depot and the gold pool), as SF3X kept storage (the user, 11 Nov).
+
+**Specials (checked 11 Nov 2026): rebuild them; nothing needs saving.** The specials are per character, and the
+rule already reads them that way: the class rows are one per (character, class), so the rule takes the character's
+own row. Checked on the original S1, S2, S3 and PD discs' class tables (X033, with the X031 twin identical on every
+disc; the translated discs are identical too) and on all 341 distinct saves of the user's (S1 2,160 records, S2 4,960,
+S3 6,396; PD has no saves):
+- **Saves:** the rebuilt specials equal the saved ones in every one of the 13,516 records. No saved record differs
+  from the rule. The only records without a row are never-joined dummies (S1 character 20, S3 character 59, specials
+  all 0) and the debug-edited class saves (`Sc3-class1/2/3`), whose classes the debug editor set to ones the
+  character has no row for; the game's own set-class refuses those, so they cannot arise in play.
+- **Tables:** inside every character, all the classes carry the same four weapon types in the same slots with the same
+  twelve specials (S1 20 characters, S2 40, S3 59, PD 60: no exception), so promotion cannot move or change them. The
+  discs agree with each other wherever a (character, class) row exists on both. Across characters the specials
+  differ only in classes 0x35 and 0x5E (S3 and PD; four characters: 41, 42, 50, 53); every other class has one
+  special set for all its characters.
+- **Writers:** the only code that writes record +0x38-+0x43 is the weapon-skill level-up (`x033_weapon_skill`,
+  X031 twin): it copies one special from the character's own row at the moment the skill reaches a level. Set-class
+  (promotion) does not touch the specials. No event, scene, item, church or debug tool writes them (a weapon's own
+  special, +0xAE, is a different field, rebuilt by the recompute).
+- **Conclusion: rebuild.** The record keeps the skill levels (already saved) and the specials follow from them and
+  the row. There are no exceptions to save, so no hybrid. The rule holds because each character's rows agree with
+  one another; the builder and the editors must enforce that for a character's data: "the same weapon types in the
+  same slots and the same specials in every class of a character". A mod that breaks it (a class with the sword in
+  another slot, or other specials) would give a different result for a character who levelled the skill in the
+  earlier class. It also means that editing a character's specials in the data changes existing saves at the next
+  load, which is the wanted behaviour.
