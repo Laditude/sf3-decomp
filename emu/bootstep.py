@@ -9,7 +9,7 @@ state, so emu/lockstep.py leaves it original there; booting runs it from its sta
     --saves DIR: the backup RAM from DIR (IMAGE.bkr, named as the image), each run on its own copy; else an empty one
     The taps (--title's Start, --auto's B) are counted in game frames (9 Nov 2026), lockstep.py --monkey's clock: 1ST's
     game-frame counter, and where it stands for 8 V-blanks one every 2 (by V-blank, code of another speed meets the
-    menus on other frames); --vblank-input counts V-blanks as before. The verdict has lockstep.stalled() too: the
+    menus on other frames); --vblank-input counts V-blanks as before. The verdict has lockstep.behind() too: the
     hybrid falling behind and staying behind is a difference.
 
 Each image boots in its own process (one core per process) with the same input. --ovl writes the hybrid's overflow
@@ -22,7 +22,7 @@ import os, sys, hashlib, argparse, subprocess, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from libretro_host import Host, PAD
-from lockstep import LOGIC, RNG_SEED, GAME_FRAME, changes, timing_lag, speed_only, stalled, ahead
+from lockstep import LOGIC, RNG_SEED, GAME_FRAME, changes, timing_lag, speed_only, behind, ahead_words
 import json
 from funcdiff import overflow
 import state_patch
@@ -127,8 +127,8 @@ def main():
     lag = None if ok else timing_lag(la, lb)
     ta, tb = (json.load(open(os.path.join(tmp, f'run{k}.txt.traj'))) for k in (0, 1))
     odd = None if ok or lag is not None else speed_only(ta, tb)
-    stop = None if ok or lag is not None else stalled(len(ca), len(cb))   # the hybrid behind for good (9 Nov 2026)
-    far = None if ok or lag is not None else ahead(len(ca), len(cb))
+    stop = None if ok or lag is not None else behind(la, lb)   # the hybrid behind for good (9 Nov 2026; in frames, 11 Nov)
+    far = None if ok or lag is not None else ahead_words(la, lb)
     moved = sum(x != y for x, y in zip(ta, tb))
     addrs = [x for lo, m in LOGIC for x in range(lo, lo + m)]
     same = sum(x == y for x, y in zip(la, lb))

@@ -90,8 +90,9 @@ CACHE_ROOT = os.environ.get('SCENES_CACHE')
 CACHE = os.path.join(CACHE_ROOT, 'S3') if CACHE_ROOT else os.path.join(WORK, 'decomp_build', 'S3', 'scenes', 'cache')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'scenes')
 PROLOGUES = {0x2F86, 0x2F96, 0x2FA6, 0x2FB6, 0x2FC6, 0x2FD6, 0x2FE6, 0x4F22}
-VERSION = 5                                    # of the analysis below (the cache is redone when it changes; 4: 10 Nov
-                                               # 2026, tables, header stubs and words inside code left out)
+VERSION = 6                                    # of the analysis below (the cache is redone when it changes; 4: 10 Nov
+                                               # 2026, tables, header stubs and words inside code left out; 6: 11 Nov,
+                                               # talk tables)
 DISCS = ('S3', 'S1', 'S2', 'PD')
 DISC = 'S3'                                    # the disc worked on (set_disc); S3's paths stay in these:
 S3_ORIGINALS, S3_OUT, S3_CACHE = ORIGINALS, os.path.join(WORK, 'decomp_build', 'S3', 'scenes'), CACHE
@@ -255,10 +256,24 @@ def _uses(m, code):
     return called, read
 
 
+def _talk_table(m, a):
+    """a start that is a talk table (11 Nov 2026; docs/ENGINE_NOTES.md "Field scene header"): 12-byte records {u32 key,
+    u16 condition flag, u16 0, u32 action}, ended by a record whose key is 0xFFFF0000. S3 X1FNKA01 0x06063C04's first
+    key 0x000BC801 reads as `rts` with a clean delay slot, so the finder took the table for a function (an empty one
+    in the drafts; relink refused the file). At least two records before the end, so a lone `rts` word in code
+    can't pass: the halfword of each at +6 is 0, which is no SH-2 instruction"""
+    k = 0
+    while m.inside(a + 12 * k + 11):
+        if m.l(a + 12 * k) == 0xFFFF0000: return k >= 2
+        if m.w(a + 12 * k + 6) != 0: return False
+        k += 1
+    return False
+
+
 def tables(m):
     """the starts found that are tables, not code (10 Nov 2026): no code calls or branches to one (a bsr, a branch,
     or a jsr/jmp through a register loaded with its address, in a start that isn't a table itself), and either its
-    bytes read as a table (_table_like()) or code reads through its address (a literal's value used as a load's
+    bytes read as a table (_table_like()), or are a talk table (_talk_table()), or code reads through its address (a literal's value used as a load's
     address: S2 X1FED45 0x06060E68, the constant 0xCCCCCCCD its function loads, whose walk ran on into that
     function and hid its real start 0x06060E6C); and a start whose first instruction is invalid, whatever calls it
     (S3 X1BTL99's code, linked for 0x2000 further on, calls 0x060612C0 in its table). The finder takes them for
@@ -274,7 +289,8 @@ def tables(m):
         c, r = _uses(m, f['code'])
         called |= c; read |= r
     bad = {a for a in m.funcs if disasm.decode(m.w(a), a).kind == 'bad'}
-    return (like | read & set(m.funcs)) - called | bad
+    talk = {a for a in m.funcs if _talk_table(m, a)}
+    return (like | read & set(m.funcs) | talk) - called | bad
 
 
 def inner_words(m):

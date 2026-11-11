@@ -371,29 +371,27 @@ def row_worker(a, row):
     ok = ca == cb
     lag = None if ok else lockstep.timing_lag(la, lb)
     odd = None if ok or lag is not None else lockstep.speed_only(ta, tb, len(ca), len(cb))
-    stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
-    if stop and not lockstep.bytes_behind(ta, tb): stop = None
+    stop = None if ok or lag is not None else lockstep.behind(la, lb)      # in frames (11 Nov 2026), not states
     shifted = late = phase = None
     if stop and not odd:                         # later, not behind? half the window again
         ext = play(hb, bb, row, a.frames * 3 // 2, mods, scenes)[0]
-        fo, fh = lockstep.reach(la, len(ca)), lockstep.reach(ext, len(ca))
-        if fh is not None:
-            if fh - fo <= lockstep.LATE_MAX: shifted, stop = fh - fo, None
-            else: late = (fh - fo, fh)
+        shifted, late, why = lockstep.lag_resolve(la, ext)
+        if shifted is not None: stop = None
+        elif why: stop = why
     if stop and not odd:                         # the auto input's short presses missed by the frame's phase?
         lo_, to_, _ = play(h, ba, row, a.frames, press=lockstep.PRESS_LONG)
         lh_, th_, _ = play(hb, bb, row, a.frames * 3 // 2, mods, scenes, press=lockstep.PRESS_LONG)
         co = lockstep.changes(lo_)
-        if not lockstep.speed_only(to_, th_, len(co), len(lockstep.changes(lh_))):
-            fo, fh = lockstep.reach(lo_, len(co)), lockstep.reach(lh_, len(co))
-            if fh is not None and fh - fo <= lockstep.LATE_MAX: phase, stop, late = fh - fo, None, None
+        if not lockstep.speed_only(to_, th_, len(co), len(lockstep.changes(lh_))) and not lockstep.frozen(lo_, lh_):
+            fl = lockstep.frame_lag(lo_, lh_)
+            if fl is not None and fl <= lockstep.LATE_MAX: phase, stop, late = max(fl, 0), None, None
     addrs = [x for lo, n in lockstep.LOGIC + WATCH for x in range(lo, lo + n)]
     first = next((f for f, (x, y) in enumerate(zip(la, lb)) if x != y), None)
     verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
                (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                 + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
                if odd else
-               f'DIFFERS (the image {late[0]} frames later: it reaches the original\'s {len(ca)} states at frame {late[1]})'
+               f'DIFFERS (the image {late[0]} frames later: it reaches the original\'s last states at frame {late[1]})'
                if stop and late else
                f'DIFFERS (the image falls behind and stays behind: {stop})' if stop else
                'the same values apart from speed' + (f' (the image {shifted} frames later)' if shifted else '')
