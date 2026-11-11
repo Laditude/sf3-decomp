@@ -3738,14 +3738,18 @@ past the name buffer, in the original too.
   the work, so the period is 178 samples plus the wait for the poll; and the timer B interrupt resets both timers'
   pending bits (writes 0xC0 to 0x422), so a timer A tick that comes just before it is lost. In Beetle the original
   gets 66-71% of the nominal 248 Hz (90-96% when the interrupt resets only its own bit). Timer A runs the players'
-  fades and the slots' pitch modulation and envelopes, so any change in the driver's speed changes those. The C driver,
-  made faster than the original (decomp/drv68k/README.md "Speed"), gets 103-116% of the original's ticks as it is
-  but 96-98% with the race taken out: the race costs the original more ticks than the C, so the count with the race
-  doesn't simply follow the speed.
+  fades and the slots' pitch modulation and envelopes, so any change in the driver's speed changes those. The race's
+  losses depend on how timer A's phase moves against timer B's (178 samples is close to two timer B periods of 88),
+  not simply on the speed. The C driver, faster than the original (decomp/drv68k/README.md "Speed"), lost fewer
+  ticks (111% of the original's over 20 s of 4 music states, 96-98% with the race taken out), and every other reload
+  tried (176-216 samples, 176 included) gave it more ticks still, by up to 28%. It now paces
+  its main loop instead (20 host reads a pass, drv.h DRV_IDLE_PAD_READS): 99.3% of the original's ticks, -3.8 to
+  +2.7% by state.
 - **Timer B's rate (the songs' tempo) depends on the interrupt's length.** The interrupt reloads timer B as it starts
   (0x16E0), so one that runs past its 88-sample period delays the next: in Beetle the original's interrupt runs
   0.07-0.26% below the nominal rate over 20 s of music (4 scene states, the busiest ticks are a few players' events at
-  once), the C driver a further 0.17-0.31% (decomp/drv68k/README.md "Timer B").
+  once). The C driver ran a further 0.17-0.31% slower until its per-event path was made faster too; now it runs
+  0.03-0.06% faster than the original (decomp/drv68k/README.md "Timer B").
 - **The song stop (0x1C42)** looks a song up with D2 as the bank, which it never sets: only host bits 0x421.2,
   0x422.0 and 0x423.6 come of it, depending on whatever D2 held.
 - Tables that are formulas: 0x42AA is i * i for all 256 words; 0x3BA6 is ((i / 12 + 8) & 15) << 4 | i % 12 for
@@ -3764,6 +3768,19 @@ level-1 flag) and turns any of the words 0x06004328-0x06004334 equal to 0x25FE00
 In S3 the offsets are stale: the copy puts `rts` over the level-2 end handler's `mov #2,r0` (a handler SGL never enters
 there) and the four words are code, so nothing changes. The C build of 1ST keeps those words original
 (`decomp/s3/1st_sgl1.c` KEEP(0x06004062), KEEP(0x06004074), KEEP(0x06004328)) so the patch lands where it did.
+
+## What the code/data check saw the original do (read-tracing core, 10-11 Nov 2026; docs/CODE_DATA_REGISTER.md)
+
+- DMA reads the same 32 bytes of 1ST's code area, 0x0600EA90-0x0600EAB0, in every S3 run (all 159 scene files' runs,
+  all 108 --visit runs, 25 of the 27 real-play and power-on runs): the pool area of the polygon-command handler 0x0600E984 (words 0x06021488, 0x0602148C,
+  0x060FFEFC, 0x060FFF00, 0x060FFF28, 0x060FFF2C, 0x8600EA92), and 16 bytes at 0x06015BAC-0x06015BCC in SGL's
+  cache-on routine, whose code there also runs. Either a transfer with its source there or an SCU indirect-DMA table
+  read (both count as DMA reads); its set-up isn't traced yet.
+- SGL's polygon clipper 0x0600F70C (kept original in `decomp/s3/1st_sgl5.c`, whose comment says the traces never run
+  it) runs, entered from 0x060057C0.
+- X009 (0x06037000-0x0603D3CC) loads over most of X003 (0x06036800-0x0603B62C) but not X003's first 0x800 bytes, so a
+  test of "X003 resident" by its first bytes still passes with X009 loaded (emu/classify_trace.py names X009's own
+  sites "X003+..." for that reason; tools/decomp/classify_check.py re-attributes them).
 
 ## Scene files: the code Sega linked into every scene (code, from the decomp, 2 Nov 2026; `decomp/s3/scenes`)
 

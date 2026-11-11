@@ -56,6 +56,16 @@ extern const u8 drv_marker[] EVEN, drv_test_tone[] EVEN, drv_chip_setup[] EVEN, 
     drv_sega_tag[] EVEN;
 extern u8 drv_mixer_cells[] EVEN, drv_note_cells[] EVEN, drv_seq_streams[] EVEN, drv_note_counter[] EVEN;
 
+/* the main loop's pace: this many volatile reads of a host byte at the start of every pass (top.c main_loop_pass).
+ * The C's passes and timer B interrupt are faster than the original's, so its main loop polls timer A more often and
+ * loses fewer ticks to the timer A race (README "Timer A": the interrupt clears timer A's pending bit), and its timer
+ * A effects ran fast: 111.4% of the original's ticks in Beetle over 4 music states. With 20 reads (an idle pass of 928
+ * cycles: the original's is 522, the C's own 406) the race loses ticks about as often as the original's does: 99.3%
+ * overall, -3.8 to +2.7% by state (README "Timer A"). Real work is not slowed, only started up to about 520 cycles
+ * later. 0 turns it off: a build with no such race to match (a PC version, the Definitive build with the race fixed)
+ * won't want it */
+#define DRV_IDLE_PAD_READS  20
+
 /* start-up's decision (0x1714) whether the MIDI player copies each message to the log (lv0_a.c, lv3.c) */
 extern u8 drv_midi_log;
 

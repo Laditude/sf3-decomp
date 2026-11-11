@@ -112,7 +112,7 @@ start.S, **-Os -flto** (-O2 -flto is 3.4 KB too big for 0x1000-0x6FFF, -Os alone
 |---|---|
 | 0x0000-0x03FF | the vectors (top.c): 26 the timer interrupt, 29 an empty one, 30 the original's rts quirk, 2/3/the rest the fault handlers |
 | 0x0400-0x0FFF | the host interface, SOUND.ENV's bytes |
-| 0x1000-0x6FFF | start.S, the code (about 18.1 KB), the tables the original keeps in its code range, the variables, the 'SEGA' tag last; about 1.8 KB free |
+| 0x1000-0x6FFF | start.S, the code (about 18.5 KB), the tables the original keeps in its code range, the variables, the 'SEGA' tag last; about 1.4 KB free |
 | 0x7000-0x7DFF | SOUND.ENV's bytes (zeros) |
 | 0x7E00-0x7FFF | SOUND.ENV's area map |
 
@@ -126,7 +126,7 @@ own code, so the tests that scramble the mixer fade record keep its current valu
 `fix`). The original's self-patch at 0x29DC is `drv_midi_log`
 (lv0_a.c): on in the image, turned off at start-up when 0x4E1 bit 6 is clear, and never on again, like the nops.
 build_driver.py also walks the image's disassembly for the deepest stack (the main loop plus the timer interrupt on
-top: 0xA000 - 352 - 6 - 256 = 0x9D9A, above the note records' end 0x9D80; the body of `player_tick` stays out of
+top: 0xA000 - 352 - 6 - 252 = 0x9D9E, above the note records' end 0x9D80; the body of `player_tick` stays out of
 line for that).
 
 **Checked:** the routine tests (rtest.py, every file; also built with `--cflags=-Os`), the tick bench from game states and from
@@ -153,19 +153,40 @@ loss (the race costs the original more ticks than the C):
 | sc60_end | 1768 | 1719 (97%) | 1978 (112%) | 2378, 2211 (93%), 2341 (98%) |
 | sc168_end | 1704 | 1643 (96%) | 1895 (111%) | 2296, 2052 (89%), 2249 (98%) |
 
-So the C's timer A effects (fades, vibrato, envelopes) now run as fast as the original's or a little faster. The two
-runs' work areas part from the first frames on for that reason (and frame ends falling at different points of the
+The C's timer A effects (fades, vibrato, envelopes) then ran up to 16% faster than the original's. How many ticks the
+race loses depends on how timer A's phase moves against timer B's (178 samples is close to two of timer B's 88), not
+simply on the speed (the reloads below). The C, faster everywhere (an idle pass 406 cycles against 522, the interrupt
+about 0.85x), polls more often and loses fewer. So the C's main loop is paced to lose
+ticks about as often as the original's: drv.h `DRV_IDLE_PAD_READS`, 20 volatile host reads at the start of every pass
+(an idle pass of 928 cycles; work is not slowed, only started up to about 520 cycles later). Over 20 s (1200 frames):
+
+| State | original | C without the pad | C with it |
+|---|---|---|---|
+| sc4_end | 3378 | 3875 (114.7%) | 3469 (102.7%) |
+| sc30_end | 3294 | 3621 (109.9%) | 3169 (96.2%) |
+| sc60_end | 3505 | 3927 (112.0%) | 3468 (98.9%) |
+| sc168_end | 3441 | 3742 (108.7%) | 3420 (99.4%) |
+| all 4 | 13618 | 111.4% | 99.3% |
+
+The pad moves the count steadily (4 reads 110.5%, 12 105.3%, 20 99.3%, 30 95.5%, the states in the same order). A
+different timer A reload doesn't: every one tried from 176 to 216 samples gave the C more ticks than 178 (0x32, 206
+samples, 99.0%, but 104-108% next to it), so the reload stays the original's. The pad only matches the original's
+race; a build without that race (a PC version, the Definitive build with it fixed) sets it to 0. The two runs' work
+areas part from the first frames on for these timing reasons (and frame ends falling at different points of the
 interrupt), not from what the C does: the bench, which has no such timing, keeps them alike.
 
 **Timer B, the songs' tempo, depends on the interrupt's length** (seen in Beetle, `beetle_check.py --wav`): the
 interrupt reloads timer B as it starts, so one that runs past the next 88-sample period delays the next and the song
 falls behind. Over 20 s (1200 frames, the same 4 states) the original's interrupt ran 10,017-10,036 times (about
-10,043 nominal); the C first written 0.33-0.60% fewer, the C made faster 0.17-0.31% fewer (its songs 35-60 ms behind
-the original's after 20 s). The C's interrupt is faster on most ticks but slower on the busiest (several players'
-events in one tick: `seq_step` 2.7x the original's cycles, the MIDI queueing `midi_enqueue_event` 1.7x), and those
-are the ones that overrun: on the bench the periods lost to overruns are 0.00-0.10% for the original, 0.08-0.26% for
-the C (0.15-0.40% before). The recordings (Work/sound_driver/ab) show nothing else apart: lined up, every second
-differs about alike.
+10,043 nominal). The C as first written ran 0.33-0.60% fewer; made faster on the whole, still 0.17-0.31% fewer (its
+songs 35-60 ms behind after 20 s): its interrupt was faster on most ticks but slower on the busiest (several players'
+events in one tick: `seq_step` 2.7x the original's cycles, `midi_enqueue_event` 1.7x), and those are the ones that
+overrun. With the per-event path made faster too ("Speed") the C runs +0.03% (sc4, sc30, sc60: 3 interrupts more in
+10,000) and +0.06% (sc168, 6 more): its busiest ticks are now shorter than the original's, so it overruns a little
+less. A delay of 36 cycles before the C's reload changes none of these counts. On the bench (14 states, 3,000 ticks)
+the C's 99th-percentile and longest interrupt are below the original's in every state, and so are the periods lost
+to overruns (the original 0.00-0.16%, the C 0.00-0.14%). In the A/B recordings (Work/sound_driver/ab) the C is now
+1.5-7 ms ahead of the original after 20 s (it was 36-60 ms behind).
 
 ## Volatile or plain (10 Nov 2026)
 
@@ -200,11 +221,12 @@ the 68000's timing tables), as the original's multiple:
 
 | | instructions before | after | cycles before | after |
 |---|---|---|---|---|
-| timer B interrupt | 1.30 | 0.99 | 1.29 | 0.83 (0.70-0.90 by state) |
+| timer B interrupt | 1.30 | 0.97 | 1.29 | 0.84 (0.70-0.92 by state) |
 | main-loop passes | 1.53 | 1.08 | 1.27 | 1.01 (0.98-1.04) |
-| an idle pass (the C / the original) | 74 / 52 | 36 / 52 | 720 / 522 | 406 / 522 |
+| an idle pass (the C / the original) | 74 / 52 | 36 / 52 | 720 / 522 | 406 / 522 (928 with the timer A pad) |
 
-(With each state's own commands: the interrupt 0.84, the main loop 1.06.) The rest of the main loop's excess is the
+(With each state's own commands: the interrupt 0.84, the main loop 1.06. The main-loop figures are without the timer
+A pad; with it the main loop is 1.17 here, the pad's reads, "Timer A" above.) The rest of the main loop's excess is the
 MIDI note-on and voice start. What made the difference:
 
 - **Plain accesses** (above): every access had been volatile, and GCC's m68k port won't put an offset into a volatile
@@ -217,9 +239,18 @@ MIDI note-on and voice start. What made the difference:
   calls a tick had cost about 250 cycles each.
 - **The main loop's pass** saves no registers (the 8 command blocks' codes are tested in line, the loop that takes them
   is out of line): an idle pass is 406 cycles (36 instructions) against the original's 522 (52); it was 720 (74).
+  (The timer A pad then adds 522 on purpose, "Timer A" above: a faster pass would make timer A faster.)
 - **Word reads of the code-range data:** the symbols are declared aligned (`EVEN`, drv.h); as byte arrays GCC read
   their words and longs byte by byte.
 - **The note-on's slot search** keeps its four candidates as four words instead of the halves of two longs.
+- **The per-event path** (what makes the busiest interrupts long, "Timer B" above): `player_tick_running` and
+  `pending_event_fire` are `flatten`ed, so the sequence reader, the queueing and the note table's routines are inlined
+  there with their arguments and results in registers (each event had cost a call, a frame and an `out[]` array); the
+  queue entry is four byte stores, as the original's (a long put together with 24-bit shifts before); the sequence
+  reader tests its commonest control bytes (0x88-0x8F, add a constant) first; `divu16` (the 68000's 32/16 divu) is
+  one libgcc division and a 16-bit multiply (it had been a division, a second one for the remainder and libgcc's
+  32-bit multiply), and the tempo's product a `mulu`. The 20 longest interrupts of sc4, sc30, sc168 went from about
+  1.28x the original's cycles to 0.93x; 366 bytes.
 
 Tried and not kept:
 - **-O2** on the hot routines (`__attribute__((optimize("O2")))`): on the interrupt's 0.3% faster for 504 bytes; on

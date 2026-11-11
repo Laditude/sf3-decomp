@@ -304,7 +304,7 @@ void player_result_post(u32 rec)
  * out[0] = D0 (its low byte cut to the high nibble), out[1] = D2 as changed */
 void midi_enqueue_event(u32 d0, u32 d1, u32 d2, u32 rec, u32 *out)
 {
-    u32 hi = d0 & 0xF0, vel = d2 & 0xFF, sub, i, q;
+    u32 hi = d0 & 0xF0, vel = d2 & 0xFF, sub, q;
     u8 b0 = (u8)((d0 >> 4) & 7);
     u8 b1;
     u16 sr;
@@ -317,11 +317,12 @@ void midi_enqueue_event(u32 d0, u32 d1, u32 d2, u32 rec, u32 *out)
     b1 = (u8)((d0 & 0xF) | (u8)(M8(rec + 1) << 5));
     sr = sr_get();
     sr_set(0x2700);
-    i = M8(MIDI_PUT);
-    M8(MIDI_PUT) = (u8)(i + 1);
-    q = MIDI_QUEUE + i * 4;
-    M32(q) = ((u32)b0 << 24) | ((u32)b1 << 16) | ((u32)(d1 & 0xFF) << 8) | vel;   /* the original's 4 byte stores (one long
-                                                         * here: GCC 14.2 got the third of four byte stores wrong) */
+    q = MIDI_QUEUE + (u32)M8(MIDI_PUT) * 4;          /* the entry's four bytes, as the original stores them */
+    M8(MIDI_PUT) += 1;
+    M8(q) = b0;
+    M8(q + 1) = b1;
+    M8(q + 2) = (u8)d1;
+    M8(q + 3) = (u8)vel;
     sr_set(sr);
     out[0] = (d0 & 0xFFFFFF00u) | hi;
     out[1] = (d2 & 0xFFFFFF00u) | vel;
@@ -422,8 +423,15 @@ after_event:
     M32(rec) = a0;
     goto finish;
 
-control:
-    d7 = (d2 - 0x80) * 2;                       /* handler by the control byte (the original's jump table at 0x539C) */
+control:                                        /* handler by the control byte (the original's jump table at 0x539C) */
+    if (d2 >= 0x88 && d2 <= 0x8F) {             /* add a constant to a sum (the commonest: tested first) */
+        d3 = M16(DATA(drv_seq_add) + (d2 - 0x80) * 2);
+        if (d2 <= 0x8B)
+            d6 += d3;                           /* 0x88-0x8B: the first sum */
+        else
+            d1 += d3;                           /* 0x8C-0x8F: the second */
+        goto again;
+    }
     if (d2 == 0x81) {                           /* repeat: count, then jump to base + offset */
         d7 = (u32)M8(a0++) << 8;
         d7 |= M8(a0++);
@@ -469,14 +477,6 @@ control:
         d7 = M8(a0++);
         d1 += d7;
         goto after_event;
-    } else if (d2 >= 0x88 && d2 <= 0x8B) {      /* add a constant to the first sum */
-        d3 = M16(DATA(drv_seq_add) + (d7 & 0xFFFF));
-        d6 += d3;
-        goto again;
-    } else if (d2 >= 0x8C && d2 <= 0x8F) {      /* add a constant to the second sum */
-        d3 = M16(DATA(drv_seq_add) + (d7 & 0xFFFF));
-        d1 += d3;
-        goto again;
     }
     d0 = 0xFF;                                  /* anything else: result 0xFF, pointer not advanced */
     d3 = 0x1C6;                                 /* (the jump-table word again) */

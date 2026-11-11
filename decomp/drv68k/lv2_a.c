@@ -86,14 +86,16 @@ void cmd_stream_stop(const u8 *p)
 }
 
 /* the 68000's divu (a 32-bit dividend by a 16-bit divisor): the remainder in the high half, the quotient in the
- * low half; when the quotient does not fit 16 bits the destination stays as it was */
+ * low half; when the quotient does not fit 16 bits the destination stays as it was (a divisor of 0 still divides,
+ * and traps as divu does). One division (libgcc's, two divu.w for a 16-bit divisor) and the remainder by a 16-bit
+ * multiply: a % would cost a second division and a 32-bit multiply */
 static u32 divu16(u32 dividend, u32 divisor)
 {
-    u32 q;
+    u16 q;
     divisor &= 0xFFFF;
-    q = dividend / divisor;
-    if (q > 0xFFFF) return dividend;
-    return ((dividend % divisor) << 16) | q;
+    if (divisor != 0 && (dividend >> 16) >= divisor) return dividend;
+    q = (u16)(dividend / divisor);
+    return ((dividend - (u32)q * (u16)divisor) << 16) | q;
 }
 
 /* a word register used as an index: sign-extended */
@@ -259,8 +261,12 @@ void player_tick(u32 rec)
 
 /* 0x48E2 on: player_tick for a running player that isn't held. Out of line (drv.h): the checks above are inlined
  * into the main tick's loop (lv3.c music_tick), so the 8 players' calls cost a frame (the registers this saves) only
- * for the players that run, as the original's two tests at 0x48D6 cost it nothing more */
-void player_tick_running(u32 rec)
+ * for the players that run, as the original's two tests at 0x48D6 cost it nothing more. Flattened (every routine it
+ * calls inlined: the sequence reader 0x51FE, the queueing 0x505A, 0x5014, ...): their arguments and results then stay
+ * in registers, as the original's do, instead of costing each event a call, a frame and the out[] arrays. The busiest
+ * ticks (a few players' events at once) are the ones that run past timer B's period and slow the song: README
+ * "Timer B" */
+__attribute__((flatten)) void player_tick_running(u32 rec)
 {
     u32 o[5], d0, d1, d2, d3, d4, t, old;
 
@@ -303,7 +309,7 @@ void player_tick_running(u32 rec)
                 M32(rec + 0x14) = divu16(d3, d2) & 0xFFFF;
             } else {
                 d2 = (u16)(d2 + 0x1000);
-                d3 = (M32(rec + 0x30) & 0xFFFF) * d2;
+                d3 = (u32)(u16)M32(rec + 0x30) * (u16)d2;       /* d2 below 0x10000: mulu */
                 M32(rec + 0x14) = d3 >> 12;
             }
         }
