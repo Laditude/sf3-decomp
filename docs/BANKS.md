@@ -1,5 +1,8 @@
 # Scenario banks (SF3X builds 23–24)
 
+SF3X is deprecated (`STRUCTURE.md` §9, 11 Nov 2026): this is research. Definitive's design, written in the decomp's C,
+is `SCENARIO_BANKS.md`.
+
 The unified campaign runs scenes from all four discs on the S3 engine. Each scenario's scene files
 were written against their own **scene numbers** (warps, scripted scene changes, battle exits) and
 their own **event flags** (story progress). Renumbering them into one merged space fails on 8-bit
