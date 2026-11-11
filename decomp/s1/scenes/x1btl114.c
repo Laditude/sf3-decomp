@@ -1203,3 +1203,226 @@ ORIG(0x0605F338) __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tre
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define FUN_06070468 ((s32 (*)())0x06070468)
+#define f_06062150 ((s32 (*)())0x06062150)
+undefined4 f_0605EB14(void);
+__attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tree-dominator-opts,no-rerun-cse-after-loop,no-cse-follow-jumps,no-ira-share-spill-slots,no-caller-saves"))) undefined4 f_060600B8(short param_1,int param_2,int param_3,undefined2 *param_4,undefined2 *param_5);
+
+ORIG(0x0605EB14) undefined4 f_0605EB14(void)
+{
+  /* funcdiff: --stub 06070468=0,06070030=0,06070060=0,0605F554=0,02431250=0,0601423C=0,06014090=0,0602A330=0,0602A33C=0 --nargs 06070030=2,06070060=1,06070468=0,0605F554=0,02431250=2,0601423C=2,06014090=0,0602A330=0,0602A33C=0 */  /* cutscene stubs: the calls' arguments are compared; the child cutscene and the waits would run both versions to the step limit */
+  u32 pipe_frame[3];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  (*(volatile undefined2 *)((u8 *)pipe_frame + 0x0)) = 2;
+  (*(volatile undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
+  (*(volatile undefined2 *)((u8 *)pipe_frame + 0x4)) = 7;
+  (*(volatile undefined2 *)((u8 *)pipe_frame + 0x6)) = 1;
+  (*(volatile undefined2 *)((u8 *)pipe_frame + 0x8)) = 0xffff;
+  iVar1 = x002_flag_test(0x550);
+  if (iVar1 == 1) {
+    x002_flag_set(0x551);
+    x002_flag_clear(0x301);
+  }
+  iVar1 = x002_flag_test(0x48b);
+  if (iVar1 == 0) {
+    (*(code *)0x2431250)(0x15c,0);
+    s1st_fade_to_black(0x73,0x1e);
+    s1st_fade_wait();
+    x002_cutscene_begin();
+    FUN_06070468();
+    x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
+    x012_battle_deploy(0x60628cc);
+    ((s32 (*)())f_0605F554)();
+    x002_flag_set(0x48b);
+    x002_cutscene_end();
+  }
+  return 0;
+}
+
+ORIG(0x060600B8) __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tree-dominator-opts,no-rerun-cse-after-loop,no-cse-follow-jumps,no-ira-share-spill-slots,no-caller-saves"))) undefined4 f_060600B8(short param_1,int param_2,int param_3,undefined2 *param_4,undefined2 *param_5)
+{
+  /* funcdiff: --stub 02718480=0 --nargs 02718480=4 */  /* the port's battle-action call (eleven arguments) is not run in the test state and both versions ran on into empty memory to the step limit; its register arguments are compared */
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  uint uVar4;
+  short *psVar5;
+  short sVar6;
+  int iVar7;
+  undefined1 uVar8;
+  undefined4 uVar9;
+  undefined4 uVar10;
+  
+  iVar7 = (int)param_1;
+  f_060606C8(0,0);
+  switch(iVar7) {
+  case 0x80:
+  case 0x81:
+  case 0x82:
+  case 0x83:
+  case 0x84:
+  case 0x85:
+    iVar1 = x002_flag_test(0x283);
+    if (iVar1 == 0) {
+      iVar1 = x002_get_unit_record(iVar7);
+      if (*(char *)(iVar1 + 1) == '\x01') {
+        uVar10 = 2;
+        uVar9 = 3;
+        iVar1 = x002_get_unit_record(iVar7);
+        uVar4 = (uint)*(byte *)(iVar1 + 0x7e);
+        iVar1 = x002_get_unit_record(iVar7);
+        uVar8 = *(undefined1 *)(iVar1 + 0x7c);
+        iVar1 = (iVar7 + -0x80) * 4;
+        psVar5 = (short *)(iVar1 + 0x6065328);
+        iVar1 = (int)*(short *)(((u8 *)0x0606532A) + iVar1);
+      }
+      else {
+        iVar1 = x002_get_unit_record(iVar7);
+        iVar2 = (iVar7 + -0x80) * 4;
+        if (((ushort)*(byte *)(iVar1 + 0x7c) == *(ushort *)(iVar2 + 0x6065310)) &&
+           (iVar1 = x002_get_unit_record(iVar7),
+           (ushort)*(byte *)(iVar1 + 0x7e) == *(ushort *)(iVar2 + 0x6065312))) {
+          return 1;
+        }
+        uVar10 = 2;
+        uVar9 = 3;
+        iVar1 = x002_get_unit_record(iVar7);
+        uVar4 = (uint)*(byte *)(iVar1 + 0x7e);
+        iVar1 = x002_get_unit_record(iVar7);
+        uVar8 = *(undefined1 *)(iVar1 + 0x7c);
+        iVar1 = (iVar7 + -0x80) * 4;
+        psVar5 = (short *)(iVar1 + 0x6065310);
+        iVar1 = (int)*(short *)(iVar1 + 0x6065312);
+      }
+      goto LAB_060603a8;
+    }
+    iVar1 = x002_flag_test(0x283);
+    if (((iVar1 != 0) && (iVar1 = x002_flag_test(0x284), iVar1 == 0)) &&
+       (iVar1 = x002_get_unit_record(0x95), 0 < *(short *)(iVar1 + 0x82))) {
+      *param_4 = 0;
+      param_4[3] = 1;
+      param_4[4] = 0x95;
+      param_4 = param_4 + 5;
+      goto LAB_060604f0;
+    }
+    iVar1 = x002_flag_test(0x284);
+    if (iVar1 == 0) {
+      return 0;
+    }
+    iVar1 = x002_flag_test(0x249);
+    if (iVar1 != 0) {
+      return 0;
+    }
+    iVar1 = x002_get_unit_record(iVar7);
+    sVar6 = 0;
+    if (*(char *)(iVar1 + 1) == '\x01') {
+      uVar10 = 2;
+      uVar9 = 3;
+      iVar1 = x002_get_unit_record(iVar7);
+      uVar4 = (uint)*(byte *)(iVar1 + 0x7e);
+      iVar1 = x002_get_unit_record(iVar7);
+      uVar8 = *(undefined1 *)(iVar1 + 0x7c);
+      iVar1 = (iVar7 + -0x80) * 4;
+      psVar5 = (short *)(iVar1 + 0x6065328);
+      iVar1 = (int)*(short *)(((u8 *)0x0606532A) + iVar1);
+LAB_060603a8:
+      (*(code *)0x2718480)
+                ((s16)(iVar7),param_2,param_3,param_4,param_5,(int)*psVar5,iVar1,uVar8,uVar4,uVar9,uVar10);
+      return 1;
+    }
+    iVar1 = 0x80;
+    do {
+      iVar2 = f_06062150(iVar1);
+      iVar3 = x002_get_unit_record(iVar1);
+      if (((ushort)*(byte *)(iVar3 + 0x7c) == *(ushort *)(iVar2 + 2)) &&
+         (iVar3 = x002_get_unit_record(iVar1),
+         (ushort)*(byte *)(iVar3 + 0x7e) == *(ushort *)(iVar2 + 4))) {
+        sVar6 = sVar6 + 1;
+      }
+      iVar1 = (int)(short)((short)iVar1 + 1);
+    } while (iVar1 < 0x86);
+    if (sVar6 == 6) {
+      x002_flag_set(0x249);
+      return 0;
+    }
+    iVar2 = f_06062150((s16)(iVar7));
+    iVar1 = x002_get_unit_record(iVar7);
+    if (((ushort)*(byte *)(iVar1 + 0x7c) != *(ushort *)(iVar2 + 2)) ||
+       (iVar1 = x002_get_unit_record(iVar7),
+       (ushort)*(byte *)(iVar1 + 0x7e) != *(ushort *)(iVar2 + 4))) {
+      uVar10 = 2;
+      uVar9 = 3;
+      iVar1 = x002_get_unit_record(iVar7);
+      uVar4 = (uint)*(byte *)(iVar1 + 0x7e);
+      iVar1 = x002_get_unit_record(iVar7);
+      uVar8 = *(undefined1 *)(iVar1 + 0x7c);
+      iVar1 = (int)*(short *)(iVar2 + 4);
+      psVar5 = (short *)(iVar2 + 2);
+      goto LAB_060603a8;
+    }
+    break;
+  default:
+    return 0;
+  case 0x95:
+    iVar1 = x002_get_unit_record(iVar7);
+    iVar2 = x002_get_unit_record(iVar7);
+    if ((*(short *)(iVar1 + 0x82) != *(short *)(iVar2 + 0x10)) &&
+       (iVar7 = x012_ai_strategy_magic((s16)(iVar7),param_2,param_3,(int)param_4,(int)param_5,0),
+       (short)iVar7 == 1)) {
+      return 1;
+    }
+    break;
+  case 0x96:
+    iVar1 = x002_flag_test(0x283);
+    if ((iVar1 != 0) && (iVar1 = x002_flag_test(0x284), iVar1 == 0)) {
+      sVar6 = 0;
+      iVar1 = 0x80;
+      do {
+        iVar2 = x002_get_unit_record(iVar1);
+        iVar3 = x002_get_unit_record(iVar1);
+        if (*(short *)(iVar2 + 0x82) != *(short *)(iVar3 + 0x10)) {
+          sVar6 = sVar6 + 1;
+        }
+        if (0 < sVar6) {
+          iVar7 = x002_get_unit_record(iVar7);
+          *param_4 = 3;
+          iVar1 = 0;
+          goto LAB_06060420;
+        }
+        iVar1 = (int)(short)((short)iVar1 + 1);
+      } while (iVar1 < 0x86);
+    }
+  }
+  *param_4 = 99;
+  param_4[3] = 0;
+  param_4 = param_4 + 4;
+LAB_060604f0:
+  *param_4 = 0xffff;
+  *param_5 = 0xffff;
+  param_5[1] = 0xffff;
+  return 1;
+  while( true ) {
+    sVar6 = sVar6 + 1;
+    iVar1 = (int)sVar6;
+    if (3 < iVar1) break;
+LAB_06060420:
+    sVar6 = (short)iVar1;
+    if (*(word *)(iVar1 * 2 + iVar7 + 0x2c) == 0xe6) break;
+  }
+  param_4[1] = sVar6;
+  param_4[3] = 6;
+  param_4[4] = 0x85;
+  param_4[5] = 0x80;
+  param_4[6] = 0x81;
+  param_4[7] = 0x82;
+  param_4[8] = 0x83;
+  param_4[9] = 0x84;
+  param_4[10] = 0xffff;
+  *param_5 = 0xffff;
+  param_5[1] = 0xffff;
+  f_060606C8(0,1);
+  return 1;
+}
+

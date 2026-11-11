@@ -57,10 +57,6 @@ s32 f_0605E714(void);
 #define DM_FILE_LIST     ((s32 (*)())0x060880CC)  /* X032 export 17: the files SFORCE3<n> listed */
 #define DM_SCENARIO      ((s32 (*)())0x06088120)  /* X032 export 24: the scenario digit kept */
 #define DM_COMPLETE_ANY  ((s32 (*)())0x06088138)  /* X032 export 26: complete saves of scenarios 1-3 */
-/* 0x0605E714 stays original (10 Nov 2026, round 10): the dream menu's C runs at another speed, so the new game's
- * stats are drawn on other frames and come out 1 apart (lockstep: states in order, 67 and 129 logic bytes differing
- * on rows 1 and 2): the stat-roll timing class, kept original for the base version's lockstep. */
-#if 0
 ORIG(0x0605E714) s32 f_0605E714(void)
 {
   s32 told = 0;                                 /* @(0,r15): the introduction to a new game told */
@@ -820,5 +816,4 @@ leave:                                          /* 0x0605FA78 */
   s1st_fade_wait();
   return 0;
 }
-#endif
 

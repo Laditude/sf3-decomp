@@ -58,6 +58,9 @@ class Facts:
         self.calls = collections.Counter(t for a in self.fs for t in self.flow(a).targets.values())
         self.words = collections.Counter(struct.unpack_from('>I', self.d, o)[0] for o in range(0, len(self.d) - 3, 2))
         code = {pc for f in self.fs.values() for pc in f['code']}
+        # a switch table's halfwords are no pointers either (S3 X1BTL309's `0606 0606` in 0x06060604's table, which
+        # made its second push look entered; 10 Nov 2026, as scenes.py's inner_words())
+        code |= {a for s in self.fs for a, sz in self.m.walk(s)[1].items() if sz == 2}
         self.pointers = collections.Counter(          # aligned words outside the code: tables, literal pools
             struct.unpack_from('>I', self.d, o)[0] for o in range(0, len(self.d) - 3, 4)
             if scenes.BASE + o not in code and scenes.BASE + o + 2 not in code)

@@ -142,3 +142,101 @@ ORIG(0x06061EF4) int f_06061EF4(int param_1,int param_2)
   } while( true );
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define f_0605F010 ((s32 (*)())0x0605F010)
+#define f_0605F0E8 ((s32 (*)())0x0605F0E8)
+int f_0605F518(int param_1);
+
+ORIG(0x0605F518) int f_0605F518(int param_1)
+{
+  /* funcdiff: --stub 0028C00C=0,0028C048=0,0028C018=-1,0028C024=0,060368A8=0,060369D4=0,06036914=0,0601276C=0 --nargs 0028C00C=1,0028C048=2,0028C018=3,0028C024=1,060368A8=4,060369D4=0,06036914=2,0601276C=0 */  /* X024 church menu is not loaded in the test state (the grid ran its junk bytes); answers -1 (cancel) */
+  u32 pipe_frame[35];   /* the stack locals: 124 bytes of member ids, then the shifted price, the full flag, the flag's old state */
+  short sVar2;
+  int iVar5;
+  int iVar6;
+  short *psVar8;
+  uint a0;
+  int iVar9;
+  uint a1;
+  int uVar10;
+
+  psVar8 = ((short *)((u8 *)pipe_frame + 0x0));
+  pipe_frame[32] = 0;
+  pipe_frame[33] = x002_flag_test(0x22e);
+  x002_flag_set(0x22e);
+  (*(code *)0x28c00c)(1);
+  (*(code *)0x28c048)(0x991,0x991);
+  iVar5 = (*(code *)0x2431270)(0,((short *)((u8 *)pipe_frame + 0x0)));
+  iVar9 = 0;
+  if (0 < iVar5) {
+    do {
+      iVar6 = x002_get_unit_record((int)*psVar8);
+      iVar9 = iVar9 + 1;
+      if (*(short *)(iVar6 + 0x36) == 0) {
+        pipe_frame[32] = 1;
+        break;
+      }
+      psVar8 = psVar8 + 1;
+    } while (iVar9 < iVar5);
+  }
+  f_0605F0E8(1);
+  iVar5 = 0;
+  do {
+    iVar9 = x002_get_unit_record(param_1);
+    a1 = (uint)*(short *)(iVar9 + iVar5 * 2 + 0x2c);
+    a0 = a1 & 0xff;
+    pipe_frame[31] = (*(u16 *)x002_item_data((u8)(a0))) >> 2;
+    iVar9 = x002_item_data((u8)(a0));
+    if ((*(byte *)(iVar9 + 3) & 1) != 0) {
+      uVar10 = x002_give_item(param_1,a1);
+      if (uVar10 == -1) {
+        if (pipe_frame[32] == 0) {
+          iVar9 = x002_get_unit_record(param_1);
+          *(undefined2 *)(iVar9 + iVar5 * 2 + 0x2c) = 0;
+          x002_depot_add(a1);
+          break;
+        }
+        x003_msg_window((*(volatile u32 *)0x060632D4) + 4,(int)(*(volatile s16 *)0x06062BB8),0x14,0x81);
+        x003_msg_arg_set((u8)(a0),2);
+        x003_msg_window((*(volatile u32 *)0x060632D4) + 5,(int)(*(volatile s16 *)0x06062BB8),0x14,0x81);
+        while( true ) {
+          iVar9 = (*(code *)0x28c018)(1,(u8)(*(undefined1 *)((*(volatile u32 *)0x0602A054) + 0x100)),a1 & 0xff);
+          x003_windows_close_all();
+          if (iVar9 == -1) {
+            (*(code *)0x28c024)(1);
+            x003_msg_window((*(volatile u32 *)0x060632D4) + 6,(int)(*(volatile s16 *)0x06062BB8),0x14,0x81);
+            x003_windows_close_all();
+            goto LAB_0605e97a;
+          }
+          sVar2 = ((short *)((u8 *)pipe_frame + 0x0))[iVar9];
+          iVar9 = x002_get_unit_record((int)sVar2);
+          if (*(short *)(iVar9 + 0x36) == 0) break;
+          (*(code *)0x2718098)();
+          s1st_sound_cmd(0x202);
+        }
+        (*(code *)0x28c024)(1);
+        x002_give_item((int)sVar2,a1);
+      }
+      iVar9 = x002_get_unit_record(param_1);
+      *(undefined2 *)(iVar5 * 2 + iVar9 + 0x2c) = 0;
+      f_0605F010(-pipe_frame[31]);
+    }
+    iVar5 = iVar5 + 1;
+  } while (iVar5 < 2);
+  iVar5 = x002_get_unit_record(param_1);
+  *(undefined1 *)(iVar5 + 0xa6) = 0;
+  x002_unit_recalc(param_1);
+  uVar10 = 0;
+  s1st_sound_cmd(0x101);
+  f_0605F03C(0xf0,0x98);
+  x003_msg_arg_set(param_1,1);
+  s1st_jingle_wait();
+  x003_msg_window((*(volatile u32 *)0x060632D4) + 3,0x5a,0x14,0x81);
+LAB_0605e97a:
+  if (pipe_frame[33] == 0) {
+    x002_flag_clear(0x22e);
+  }
+  return uVar10;
+}
+

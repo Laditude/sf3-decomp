@@ -84,10 +84,14 @@ PACK = os.environ.get('SCENES_PACK') == '1'
 WORK = os.path.normpath(os.path.join(ROOT, '..', '..', 'Work'))
 ORIGINALS = os.path.join(WORK, 'S3', 'scenes')
 OUT = os.environ.get('SCENES_OUT') or os.path.join(WORK, 'decomp_build', 'S3', 'scenes')
-CACHE = os.path.join(WORK, 'decomp_build', 'S3', 'scenes', 'cache')
+# SCENES_CACHE (10 Nov 2026): a folder of one's own for the analysis cache (a subfolder per disc), so that a session
+# trying a change to the analysis below leaves the shared cache, which every build and test reads, as it is
+CACHE_ROOT = os.environ.get('SCENES_CACHE')
+CACHE = os.path.join(CACHE_ROOT, 'S3') if CACHE_ROOT else os.path.join(WORK, 'decomp_build', 'S3', 'scenes', 'cache')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'scenes')
 PROLOGUES = {0x2F86, 0x2F96, 0x2FA6, 0x2FB6, 0x2FC6, 0x2FD6, 0x2FE6, 0x4F22}
-VERSION = 3                                    # of the analysis below (the cache is redone when it changes)
+VERSION = 4                                    # of the analysis below (the cache is redone when it changes; 4: 10 Nov
+                                               # 2026, tables, header stubs and words inside code left out)
 DISCS = ('S3', 'S1', 'S2', 'PD')
 DISC = 'S3'                                    # the disc worked on (set_disc); S3's paths stay in these:
 S3_ORIGINALS, S3_OUT, S3_CACHE = ORIGINALS, os.path.join(WORK, 'decomp_build', 'S3', 'scenes'), CACHE
@@ -115,7 +119,7 @@ def disc_src(disc):
 
 def _port_folders(disc):
     d = os.path.join(WORK, 'decomp_build', disc)
-    return os.path.join(d, 'originals'), os.path.join(d, 'scenes', 'cache')
+    return os.path.join(d, 'originals'), os.path.join(CACHE_ROOT, disc) if CACHE_ROOT else os.path.join(d, 'scenes', 'cache')
 
 
 def folders(disc):
@@ -206,24 +210,141 @@ def _clean(m, code, lits):
     return any(disasm.decode(m.w(pc), pc).mn in ('rts', 'jmp', 'rte', 'bra') for pc in code)
 
 
+TABLE_RARE = {'sett', 'sleep', 'trapa', 'ldtlb', 'rte', 'mac.l', 'mac.w', 'tas.b'}   # never in scene code
+MAC_ONLY = {'mul.l', 'muls.w', 'mulu.w', 'dmuls.l', 'dmulu.l'}        # instructions whose only result is MACH/MACL
+
+
+def _table_like(m, code):
+    """a start's walked bytes read as a table, not code (scene_lint.py's data check, which was calibrated on the
+    known tables, and one rule more): an invalid instruction; an instruction scene code never uses (TABLE_RARE); two
+    file addresses in its instruction stream; nearly all halfwords below 0x100 with two that aren't nop or rts, or
+    all of them below 0x100 and not only nop and rts (S2 X1FUNE_T 0x06060B48's `000B 000D`, a halfword list read
+    as `rts`: no SH-2 code but `rts; nop` is made only of such words); one halfword half of 8 bytes or more; a
+    multiply in a return's delay slot (S3 X1BTL308 0x06061C36, `000B 2FFF`: a table after a literal pool)"""
+    ins = [disasm.decode(m.w(pc), pc) for pc in sorted(code)]
+    ws = [m.w(pc) for pc in sorted(code)]
+    if not ws: return False
+    if any(i.kind == 'bad' or i.mn in TABLE_RARE for i in ins): return True
+    if sum(1 for pc in code if pc + 2 in code and m.inside(m.l(pc)) if m.inside(pc + 3)) >= 2: return True
+    if any(i.mn == 'rts' and k + 1 < len(ins) and ins[k + 1].mn in MAC_ONLY for k, i in enumerate(ins)):
+        return True                     # a multiply in a return's delay slot: its result, MACL, is lost on return
+    small = [w for w in ws if w < 0x100]
+    if len(small) >= 0.8 * len(ws) and sum(1 for w in small if w not in (0x0009, 0x000B)) >= 2: return True
+    if len(small) == len(ws) and any(w not in (0x0009, 0x000B) for w in ws): return True
+    return len(ws) >= 4 and collections.Counter(ws).most_common(1)[0][1] >= 0.5 * len(ws)
+
+
+_READ_RE = re.compile(r'@\(?(?:-?\w+,)?(r\d+)\)?\+?,')           # a load's source operand: @rN, @(d,rN), @rN+
+
+
+def _uses(m, code):
+    """(called, read): the in-file addresses this code calls or branches to (bsr, branches, jsr/jmp through a
+    register loaded from a literal) and those it reads through (a literal's value used as a load's address) -- the
+    registers followed in address order, a register forgotten when an instruction writes it"""
+    called, read, regs = set(), set(), {}
+    for pc in sorted(code):
+        ins = disasm.decode(m.w(pc), pc)
+        if ins.target is not None: called.add(ins.target)
+        if ins.mn in ('jsr', 'jmp') and ins.ops.strip('@') in regs: called.add(regs[ins.ops.strip('@')])
+        r = _READ_RE.match(ins.ops or '')
+        if r and r.group(1) in regs and ins.mn.startswith('mov'): read.add(regs[r.group(1)])
+        dst = (ins.ops or '').rsplit(',', 1)[-1]
+        if re.fullmatch(r'r\d+', dst): regs.pop(dst, None)
+        if ins.lit is not None and ins.litsize == 4 and m.inside(ins.lit) and ins.lit + 4 <= m.end:
+            regs[dst] = m.l(ins.lit)
+    return called, read
+
+
+def tables(m):
+    """the starts found that are tables, not code (10 Nov 2026): no code calls or branches to one (a bsr, a branch,
+    or a jsr/jmp through a register loaded with its address, in a start that isn't a table itself), and either its
+    bytes read as a table (_table_like()) or code reads through its address (a literal's value used as a load's
+    address: S2 X1FED45 0x06060E68, the constant 0xCCCCCCCD its function loads, whose walk ran on into that
+    function and hid its real start 0x06060E6C); and a start whose first instruction is invalid, whatever calls it
+    (S3 X1BTL99's code, linked for 0x2000 further on, calls 0x060612C0 in its table). The finder takes them for
+    functions because a word points at them (a header stub, a pointer passed as a callback's, a table's entry) or
+    they follow such a table: S3 X1BTL99's header stubs (into that table), the s16 lists and pointer tables of S3's
+    X1BTL305/309/310-313/316/325/327 battles, S1 X1BOCHIM, X1BTL105/108/114/115/122/125, X1END3, X1TURI01, S2
+    X1ANA, X1FUNE_T, X1BTL202/217/221/225, X1TURI21, PD X1BTLP08. A word in a table alone doesn't make a start data
+    (a table of handlers is code), so only the bytes and the code's use decide"""
+    like = {a for a, f in m.funcs.items() if _table_like(m, f['code'])}
+    called, read = set(), set()
+    for a, f in m.funcs.items():
+        if a in like: continue
+        c, r = _uses(m, f['code'])
+        called |= c; read |= r
+    bad = {a for a in m.funcs if disasm.decode(m.w(a), a).kind == 'bad'}
+    return (like | read & set(m.funcs)) - called | bad
+
+
+def inner_words(m):
+    """the addresses of the words that overlap found code or a switch table's halfwords (2-byte literals): an
+    instruction pair is no pointer (S3 X1BTL309: the halfwords `0606 0606` and `0606 05C8` of 0x06060604's switch
+    table read as pointers made a start of its second push 0x06060606 and of 0x060605C8, inside a library function
+    whose real start 0x06060594 it hid)"""
+    inner = set()
+    for f in m.funcs.values():
+        inner |= f['code']
+        inner |= {a for a, sz in f['lits'].items() if sz == 2}
+    pool4 = {a for f in m.funcs.values() for a, sz in f['lits'].items() if sz == 4}
+    return {a for a in range(BASE, m.end - 3, 2) if a not in pool4 and (a in inner or a + 2 in inner)
+            and m.inside(m.l(a)) and m.l(a) % 2 == 0}
+
+
 def find_functions(d):
     """{start: (code pcs, {literal address: size})}: disasm.Module's functions (header stubs, calls, pointers to
     prologues), then, until nothing new turns up, candidates in the gaps no code or pool covers (a prologue word, an
     address some word in the file points at, the first word after an rts/bra, its delay slot and padding) whose walk
-    is clean (no bad opcode, an rts/jmp/bra, literals inside the file) and touches no known code"""
+    is clean (no bad opcode, an rts/jmp/bra, literals inside the file) and touches no known code. Not functions (10
+    Nov 2026): tables (tables(): the search is run again without them, so that what they hid is found) and the
+    header's own jump stubs (`d001 402b 0009 0009 ADDR`: S2 X1BTL209 and X1BTL214 had five each taken for functions,
+    found after a call to one; relink.py rewrites them as the header); and words inside code, as pointers
+    (inner_words(): the search is run again with them left out)"""
+    skip, ignore = set(), set()
+    while True:
+        m = _find_functions(d, skip, ignore)
+        t, w = tables(m) - skip, inner_words(m) - ignore
+        if not t and not w: return m
+        skip |= t; ignore |= w
+
+
+def _module_functions(m, skip, ignore):
+    """disasm.Module.find_functions() without the starts in skip (as seeds, and so their walks seed nothing) and
+    without the words at the addresses in ignore as pointers"""
+    seeds = {t for _, t in disasm.exports(m.d) if m.inside(t)}
+    for off in range(0, len(m.d) - 3, 2):
+        v = struct.unpack_from('>I', m.d, off)[0]
+        if m.inside(v) and v % 2 == 0 and m.w(v) in m.PROLOGUES and BASE + off not in ignore: seeds.add(v)
+    done = set()
+    while seeds:
+        e = seeds.pop()
+        if e in done or not m.inside(e) or e in skip: continue
+        done.add(e)
+        code, lits, calls = m.walk(e)
+        m.funcs[e] = dict(code=code, lits=lits, calls=calls)
+        seeds.update(c for c in calls if c not in done)
+        for a, sz in lits.items():
+            if sz == 4:
+                v = m.l(a)
+                if m.inside(v) and v % 2 == 0 and m.w(v) in m.PROLOGUES: seeds.add(v)
+
+
+def _find_functions(d, skip, ignore):
     m = disasm.Module(d, BASE)
-    m.find_functions()
-    k, stubs = 0, set()
+    if skip or ignore: _module_functions(m, skip, ignore)
+    else: m.find_functions()
+    k, stubs, header = 0, set(), set()
     while 12 * k + 12 <= len(d):
         w = struct.unpack_from('>III', d, 12 * k)
         if w[0] == 0xD001402B:
-            stubs.add(w[2])
-            if m.inside(w[2]) and w[2] not in m.funcs:
+            stubs.add(w[2]); header.update(range(BASE + 12 * k, BASE + 12 * k + 12, 2))
+            if m.inside(w[2]) and w[2] not in m.funcs and w[2] not in skip:
                 c, l, ca = m.walk(w[2]); m.funcs[w[2]] = dict(code=c, lits=l, calls=ca)
         elif not BASE <= w[0] < BASE + len(d): break
         k += 1
+    skip = skip | header
     pools = _pools(m, d)
-    for e in [e for e in m.funcs if _in_delay_slot(m, e, pools) and e not in stubs]:
+    for e in [e for e in m.funcs if _in_delay_slot(m, e, pools) and e not in stubs or e in skip]:
         del m.funcs[e]
     for _ in range(8):
         cov = set()
@@ -240,10 +361,11 @@ def find_functions(d):
                     if m.inside(b) and b not in cov: cands.add(b)
         for off in range(0, len(d) - 3, 2):
             v = struct.unpack_from('>I', d, off)[0]
-            if m.inside(v) and v % 2 == 0 and v not in cov and v >= BASE + 0x6C: cands.add(v)
+            if m.inside(v) and v % 2 == 0 and v not in cov and v >= BASE + 0x6C and BASE + off not in ignore:
+                cands.add(v)
         added = 0
         for a in sorted(cands):
-            if a in m.funcs or a in cov or _in_delay_slot(m, a, pools): continue
+            if a in m.funcs or a in cov or a in skip or _in_delay_slot(m, a, pools): continue
             c, l, ca = m.walk(a)
             if not _clean(m, c, l) or c & cov: continue
             m.funcs[a] = dict(code=c, lits=l, calls=ca); added += 1
@@ -318,6 +440,7 @@ class Scenes:
 LIB_RE = re.compile(r'^LIB\(\s*(X1\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\)\s?(.*)$')
 SYM_RE = re.compile(r'^LIBSYM\(\s*(X1\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*\)\s?(.*)$')
 ORIG_RE = re.compile(r'^\s*ORIG\(\s*(0x[0-9A-Fa-f]+)\s*\)', re.M)
+TAIL_OWN_RE = re.compile(r'^\s*TAIL\(\s*(0x[0-9A-Fa-f]+)\s*\)', re.M)     # a TAIL() line in a scene's own C
 TAIL_RE = re.compile(r'^LIBTAIL\(\s*(X1\w+)\s*,\s*(0x[0-9A-Fa-f]+)\s*((?:,\s*\w+\s*)+)\)')
 
 
@@ -513,9 +636,13 @@ COPY_ALIASES = {}
 def tails(sc, lib, file, present):
     """the file's copies of the library's LIBTAIL functions that the C covers: every copy of their owner functions
     in the file is linked (present, from resolve()), and nothing else in the file refers into them (no word naming
-    an address inside one, no branch or mova into one from code that isn't an owner's)"""
-    out = set()
+    an address inside one, no branch or mova into one from code that isn't an owner's); and the TAIL() lines of the
+    file's own C (10 Nov 2026: S3 X1DREAM's two far blocks of 0x0605E714, entered only by its long jumps, whose C does
+    their work), which its author vouches for"""
     funcs, d = sc.funcs[file], sc.data[file]
+    p = own_source(file, sc.disc)
+    out = {a for a in map(lambda x: int(x, 16), TAIL_OWN_RE.findall(open(p, encoding='utf-8').read()) if p else [])
+           if a in funcs}
     by_name = {b['name']: i for i, b in enumerate(lib.blocks)}
     sig_of = lambda disc, f, a: (sc.model if disc == 'S3' else sc).funcs.get(f, {}).get(a, {}).get('sig')
     for t in lib.tails:
@@ -600,7 +727,8 @@ def source(sc, lib, file, present):
     mine = sc.funcs[file]
     out.append('/* the file\'s other functions, so that slots end where they start */')
     out += [f'ENTRY(0x{e:08X})' for e in sorted(mine) if e not in orig]
-    out += [f'TAIL(0x{e:08X})' for e in sorted(tails(sc, lib, file, present)) if e not in orig]   # sf3.h
+    own_tails = {int(x, 16) for x in TAIL_OWN_RE.findall(text)}                 # (the own C's are in the text)
+    out += [f'TAIL(0x{e:08X})' for e in sorted(tails(sc, lib, file, present)) if e not in orig | own_tails]   # sf3.h
     m = disasm.Module(sc.data[file], BASE); found = m.find_functions()
     inside = {}
     for e, f in mine.items():

@@ -244,6 +244,15 @@ ORIG(0x0605E6FC) void f_0605E6FC(void)
   int a5;
   int a6;
   
+  /* the list X022 0x06070030 reads through r4 (the original's halfwords at r15 + 0..8: units 20 and 21, each 1, then
+   * -1 ends it); it loads their files (0x40, 0x41) to 0x002D0000. 10 Nov 2026: this C computed the words but never
+   * stored them, so X022 read stale stack and loaded file 0x2C instead; found when the relink first ran this C (the
+   * packed build kept the original here) */
+  ((s16 *)pipe_frame)[0] = 20;
+  ((s16 *)pipe_frame)[1] = 1;
+  ((s16 *)pipe_frame)[2] = 21;
+  ((s16 *)pipe_frame)[3] = 1;
+  ((s16 *)pipe_frame)[4] = -1;
   a4 = 0x140001;
   a5 = 0x150001;
   a6 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)((*(undefined2 *)((u8 *)pipe_frame + 0xA))));

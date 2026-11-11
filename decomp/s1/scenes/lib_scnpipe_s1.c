@@ -9189,6 +9189,12 @@ LIB(X1MY_BAR, 0x060601A4) gh_undefined4 s1_my_bar_060601A4(int param_1,int param
   return 0;
 }
 
+/* the portrait word and the halfword set to 0x58 below, each through its own name (10 Nov 2026): in X1MY_BAR they
+ * lie 0x1C past s1s_my_bar_06062F8C and 0xC4 past s1s_my_bar_060631CC, in X1MY_RM, X1MY_RM2, X1RINOIN and X1SHOP_T
+ * elsewhere, so those copies stayed original while the block reached them as those names plus an offset */
+LIBSYM(X1MY_BAR, 0x06062FA8) extern u8 s1s_my_bar_06062FA8[];
+LIBSYM(X1MY_BAR, 0x06063290) extern u8 s1s_my_bar_06063290[];
+
 /* X1MY_BAR 0x060604E8: LIB, 5 files */
 LIB(X1MY_BAR, 0x060604E8) void s1_my_bar_060604E8(int param_1)
 {
@@ -9200,9 +9206,9 @@ LIB(X1MY_BAR, 0x060604E8) void s1_my_bar_060604E8(int param_1)
   (*(volatile u32 *)((u32)((u32)&s1s_my_bar_06062D74))) = 0;
   (*(volatile u32 *)((u32)((u32)&s1s_my_bar_06062D78))) = 0;
   if (param_1 == 0) {
-    x022_portrait_open((*(volatile u32 *)((u32)((u32)&s1s_my_bar_06062F8C + 0x1C))),0x2a,0x34,0x80);
+    x022_portrait_open((*(volatile u32 *)((u32)((u32)&s1s_my_bar_06062FA8))),0x2a,0x34,0x80);
   }
-  (*(volatile u16 *)((u32)((u32)&s1s_my_bar_060631CC + 0xC4))) = 0x58;
+  (*(volatile u16 *)((u32)((u32)&s1s_my_bar_06063290))) = 0x58;
   iVar1 = x002_flag_test(0x22e);
   (*(volatile u16 *)((u32)((u32)&s1s_my_bar_06063168))) = (*(gh_code *)0x2431270)(iVar1 == 0,((u32)((u32)&s1s_my_bar_060630BC)));
   (*(gh_code *)0x6088048)();
@@ -10883,6 +10889,299 @@ LIB(X1SAMPLE, 0x06060184) void s1_sample_06060184(int param_1,int param_2)
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
   return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BTL112 ---- */
+extern void s1_btl112_0605FB30(void);
+/* X1BTL112 0x0605FB30: LIB, 2 files */
+LIBSYM(X1BTL112, 0x06060890) extern u8 s1s_btl112_06060890[];
+LIBSYM(X1BTL112, 0x06060910) extern u8 s1s_btl112_06060910[];
+LIBSYM(X1BTL112, 0x06060C50) extern u8 s1s_btl112_06060C50[];
+LIBSYM(X1BTL112, 0x06060DA4) extern u8 s1s_btl112_06060DA4[];
+LIBSYM(X1BTL112, 0x06060E28) extern u8 s1s_btl112_06060E28[];
+LIBSYM(X1BTL112, 0x060610E4) extern u8 s1s_btl112_060610E4[];
+LIBSYM(X1BTL112, 0x06062E44) extern u8 s1s_btl112_06062E44[];
+LIBSYM(X1BTL112, 0x06062EF8) extern u8 s1s_btl112_06062EF8[];
+LIBSYM(X1BTL112, 0x060637D4) extern u8 s1s_btl112_060637D4[];
+LIBSYM(X1BTL112, 0x060638DC) extern u8 s1s_btl112_060638DC[];
+LIBSYM(X1BTL112, 0x060638E4) extern u8 s1s_btl112_060638E4[];
+LIBSYM(X1BTL112, 0x06063964) extern u8 s1s_btl112_06063964[];
+LIBSYM(X1BTL112, 0x06063A6C) extern u8 s1s_btl112_06063A6C[];
+LIBSYM(X1BTL112, 0x06063A74) extern u8 s1s_btl112_06063A74[];
+LIBSYM(X1BTL112, 0x06063A78) extern u8 s1s_btl112_06063A78[];
+LIBSYM(X1BTL112, 0x06063A7C) extern u8 s1s_btl112_06063A7C[];
+LIBSYM(X1BTL112, 0x06063A84) extern u8 s1s_btl112_06063A84[];
+LIBSYM(X1BTL112, 0x06063A94) extern u8 s1s_btl112_06063A94[];
+LIB(X1BTL112, 0x0605FB30) void s1_btl112_0605FB30(void)
+{
+  int iVar1;
+  gh_undefined2 uVar2;
+  gh_word *pwVar3;
+  short *psVar4;
+  gh_ushort *puVar5;
+  gh_undefined2 *puVar6;
+  int iVar7;
+  int iVar8;
+  int iVar9;
+  int iVar10;
+  
+  (*(char *volatile *)((u32)((u32)&s1s_btl112_06063A7C))) = (char *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)*(*(char *volatile *)((u32)((u32)&s1s_btl112_06063A7C))) & 2U) == 0) || (((int)*(*(char *volatile *)((u32)((u32)&s1s_btl112_06063A7C))) & 0x80U) != 0)) {
+    (*(volatile u32 *)((u32)((u32)&s1s_btl112_06063A74))) = 0x29210c;
+    (*(volatile u16 *)((u32)((u32)&s1s_btl112_060638DC))) = (*(volatile s16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)((u32)((u32)&s1s_btl112_06063A74))) = 0x60a000c;
+    (*(volatile u16 *)((u32)((u32)&s1s_btl112_060638DC))) = (*(volatile s16 *)0x060A0008);
+  }
+  iVar7 = 0;
+  ((s32 (*)())((u32)&s1s_btl112_06060890))();
+  ((s32 (*)())((u32)&s1s_btl112_06060910))(((u32)((u32)&s1s_btl112_06062E44)));
+  pwVar3 = (gh_word *)((u32)((u32)&s1s_btl112_06063A6C));
+  do {
+    *pwVar3 = 0x4210;
+    iVar7 = iVar7 + 1;
+    pwVar3 = pwVar3 + 1;
+  } while (iVar7 < 4);
+  iVar8 = 0;
+  iVar7 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)((u32)((u32)&s1s_btl112_06063A78))) = s1st_vdp1_slot_alloc((s16)((int)(short)iVar7),8,8,2,((u32)((u32)&s1s_btl112_06063A6C)),0);
+  pwVar3 = (gh_word *)((u32)((u32)&s1s_btl112_060638E4));
+  do {
+    *pwVar3 = 0x8000;
+    iVar8 = iVar8 + 1;
+    pwVar3 = pwVar3 + 1;
+  } while (iVar8 < 0x40);
+  iVar7 = s1st_vdp1_slot_find_free();
+  s1st_vdp1_slot_alloc((s16)((int)(short)iVar7),8,8,1,((u32)((u32)&s1s_btl112_060638E4)),0);
+  iVar8 = x002_flag_test(0x38c);
+  if (iVar8 == 1) {
+    x002_flag_set(0x280);
+    ((s32 (*)())((u32)&s1s_btl112_06060E28))(((u32)((u32)&s1s_btl112_06062EF8)));
+    iVar7 = x002_flag_test(0x42f);
+    if (iVar7 == 1) {
+      iVar7 = x002_flag_set(0x281);
+    }
+  }
+  else {
+    iVar10 = 0;
+    iVar8 = 0x29;
+    do {
+      iVar9 = 6;
+      puVar6 = (gh_undefined2 *)(iVar10 * 6 + ((u32)((u32)&s1s_btl112_06063A94)));
+      do {
+        puVar6[1] = (short)iVar9;
+        puVar6[2] = (short)iVar8;
+        uVar2 = ((s32 (*)())((u32)&s1s_btl112_06060DA4))((s16)((int)(short)iVar9),(s16)((int)(short)iVar8));
+        *puVar6 = uVar2;
+        puVar6 = puVar6 + 3;
+        iVar9 = iVar9 + 1;
+        iVar10 = iVar10 + 1;
+      } while (iVar9 < 0xd);
+      iVar8 = iVar8 + 1;
+    } while (iVar8 < 0x2f);
+    *(gh_undefined2 *)(iVar10 * 6 + ((u32)((u32)&s1s_btl112_06063A94))) = 0xffff;
+    iVar10 = 0;
+    iVar8 = 0x29;
+    do {
+      iVar9 = 6;
+      puVar5 = (gh_ushort *)(iVar10 * 6 + ((u32)((u32)&s1s_btl112_060637D4)));
+      do {
+        puVar5[1] = (gh_ushort)iVar9;
+        puVar5[2] = (gh_ushort)iVar8;
+        iVar1 = iVar9 * 2;
+        iVar10 = iVar10 + 1;
+        iVar9 = iVar9 + 1;
+        *puVar5 = (gh_ushort)*(gh_byte *)((0x3f - iVar8) * 0x80 + iVar1 + 0x60b6001);
+        puVar5 = puVar5 + 3;
+      } while (iVar9 < 0xd);
+      iVar8 = iVar8 + 1;
+    } while (iVar8 < 0x2f);
+    *(gh_undefined2 *)(iVar10 * 6 + ((u32)((u32)&s1s_btl112_060637D4))) = 0xffff;
+    iVar8 = x002_flag_test(0x280);
+    iVar10 = 0;
+    if (iVar8 == 0) {
+      iVar8 = 0x29;
+      do {
+        iVar9 = 6;
+        psVar4 = (short *)(iVar10 * 6 + ((u32)((u32)&s1s_btl112_06063964)));
+        do {
+          psVar4[1] = (short)iVar9;
+          psVar4[2] = (short)iVar8;
+          *psVar4 = (short)iVar7;
+          psVar4 = psVar4 + 3;
+          iVar9 = iVar9 + 1;
+          iVar10 = iVar10 + 1;
+        } while (iVar9 < 0xd);
+        iVar8 = iVar8 + 1;
+      } while (iVar8 < 0x2f);
+      *(gh_undefined2 *)(iVar10 * 6 + ((u32)((u32)&s1s_btl112_06063964))) = 0xffff;
+      ((s32 (*)())((u32)&s1s_btl112_06060E28))(((u32)((u32)&s1s_btl112_06063964)));
+      iVar7 = ((s32 (*)())((u32)&s1s_btl112_060610E4))(0,6,0x29,0xc,0x2e);
+    }
+    else {
+      ((s32 (*)())((u32)&s1s_btl112_06060C50))(99,20000,20000);
+      iVar7 = ((s32 (*)())((u32)&s1s_btl112_06060C50))(0x62,20000,20000);
+    }
+    (*(volatile u16 *)((u32)((u32)&s1s_btl112_06063A84 + 0x2))) = 0x10;
+    (*(volatile u16 *)((u32)((u32)&s1s_btl112_06063A84 + 0x4))) = 0x2e;
+    (*(volatile u16 *)((u32)((u32)&s1s_btl112_06063A84))) = 0xff;
+    (*(volatile u16 *)((u32)((u32)&s1s_btl112_06063A84 + 0x6))) = 0xffff;
+  }
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1OP102 ---- */
+extern void s1_op102_0605E074(int param_1);
+/* X1OP102 0x0605E074: LIB, 2 files */
+LIB(X1OP102, 0x0605E074) void s1_op102_0605E074(int param_1)
+{
+  /* funcdiff: --args 0x002D0000,0,0,0 */  /* the callback the port's file loader (02431248) calls with the address it loaded the sprite sheet to; the grid's junk sheet pointers make X005 turn words of the scene file's own gh_code into pointers in place */
+  x005_sprite_register_sheet(param_1);
+  asm volatile("");
+  return;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BOCHI ---- */
+extern int s1_bochi_06060034(short *param_1);
+/* X1BOCHI 0x06060034: LIB, 10 files */
+LIB(X1BOCHI, 0x06060034) int s1_bochi_06060034(short *param_1)
+{
+  /* funcdiff: --set 06030c50=00200005003f0041003f003ffffdfffb003d01010010003c00000001003f7ffe0003003effff00000000,060b4400=00200005003f0041003f003ffffdfffb003d01010010003c00000001003f7ffe0003003effff00000000 */  /* the grid's record pointer reads junk coordinates that write into the scene file's own gh_code; a short valid record list (value, x, y shorts, ffff ends) instead */
+  gh_undefined1 uVar1;
+  gh_uint uVar2;
+  gh_undefined1 *puVar3;
+  gh_uint uVar4;
+  int iVar5;
+  int iVar6;
+  volatile gh_ushort *puVar7;
+  gh_uint uVar8;
+  short *psVar9;
+  int iVar10;
+  short *psVar11;
+  int iVar12;
+  int iVar13;
+  
+  if ((*(*(s8 *volatile *)((u32)((u32)&s1s_bochi_06061290))) & 2) == 0) {
+    iVar6 = 0;
+  }
+  else {
+    iVar13 = 0;
+    psVar11 = param_1 + 1;
+    psVar9 = param_1 + 2;
+    do {
+      uVar2 = (gh_uint)*param_1;
+      if (uVar2 == 0xffffffff) {
+        return -1;
+      }
+      puVar7 = (volatile gh_ushort *)(((0x3f - *psVar9) * 0x40 + (int)*psVar11) * 2 + 0x60b6000);
+      *puVar7 = (gh_ushort)(((int)(uVar2 + ((uVar2 & 0x80000000) != 0)) >> 1 & 0xffffU) << 8) |
+                *puVar7 & 0xff;
+      uVar1 = (gh_undefined1)((int)*param_1 + (gh_uint)(((int)*param_1 & 0x80000000U) != 0) >> 1);
+      iVar6 = 0;
+      puVar3 = (gh_undefined1 *)(((0x3f - *psVar9) * 0x40 + (int)*psVar11) * 4 + 0x60b2000);
+      do {
+        *puVar3 = uVar1;
+        iVar6 = iVar6 + 1;
+        puVar3 = puVar3 + 1;
+      } while (iVar6 < 4);
+      iVar12 = (*(volatile u32 *)0x00292010) + 0xb600;
+      iVar6 = -(int)*psVar9;
+      uVar8 = iVar6 + 0x3f;
+      uVar2 = uVar8;
+      if ((int)uVar8 < 0) {
+        uVar2 = iVar6 + 0x42;
+      }
+      iVar10 = (int)*psVar11;
+      if (iVar10 < 0) {
+        iVar10 = iVar10 + 3;
+      }
+      uVar4 = uVar8;
+      if ((int)uVar8 < 0) {
+        uVar4 = iVar6 + 0x42;
+      }
+      iVar6 = (uVar8 - (uVar4 & 0xfffffffc)) * 4 + (int)(*psVar11 % 4);
+      iVar5 = iVar6;
+      if (iVar6 < 0) {
+        iVar5 = iVar6 + 3;
+      }
+      iVar6 = (((int)uVar2 >> 2) * 0x10 + (iVar10 >> 2)) * 0x19 + (iVar5 >> 2) + iVar6;
+      *(gh_undefined1 *)(iVar12 + iVar6) = uVar1;
+      iVar12 = iVar6 + iVar12;
+      *(gh_undefined1 *)(iVar12 + 1) = uVar1;
+      *(gh_undefined1 *)(iVar12 + 6) = uVar1;
+      *(gh_undefined1 *)(iVar12 + 5) = uVar1;
+      psVar11 = psVar11 + 3;
+      psVar9 = psVar9 + 3;
+      iVar13 = iVar13 + 1;
+      param_1 = param_1 + 3;
+    } while (iVar13 < 0x1000);
+  }
+  return iVar6;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BTL114 ---- */
+extern void s1_btl114_06061B68(int *param_1,int param_2);
+/* X1BTL114 0x06061B68: LIB, 4 files */
+LIB(X1BTL114, 0x06061B68) void s1_btl114_06061B68(int *param_1,int param_2)
+{
+  /* funcdiff: --set 060b4400=060e000000000000000000000000000000000000060e800000000000000000000000000800000008 */  /* the grid's pointer argument reads junk map sizes and the fill loop runs to the step limit; a valid structure instead (buffer pointers to scratch, an 8 by 8 map) */
+  int iVar1;
+  int a1;
+  gh_code *pcVar3;
+  int iVar4;
+  int uVar5;
+  int iVar6;
+  
+  uVar5 = param_1[8];
+  iVar6 = param_1[9];
+  if (param_2 == 0) {
+    for (iVar4 = 0; iVar4 < (uVar5 * iVar6); iVar4 = iVar4 + 1) {
+      iVar1 = s1st_rand16();
+      *(gh_ushort *)(*param_1 + iVar4 * 4) = ((gh_ushort)iVar1 & 0x3ff) - 2000;
+      *(gh_undefined2 *)(*param_1 + iVar4 * 4 + 2) = 0;
+    }
+    iVar4 = 0;
+    if (0 < (uVar5 * iVar6)) {
+      do {
+          iVar1 = iVar4 * 4;
+        iVar4 = iVar4 + 1;
+        *(gh_word *)(param_1[5] + iVar1) = 0xfa;
+        *(gh_word *)(param_1[5] + iVar1 + 2) = 0x17c;
+      } while (iVar4 < (uVar5 * iVar6));
+    }
+  }
+  else {
+    pcVar3 = (gh_code *)0x6020e14;
+    iVar6 = s1st___sdivsi3(0x1400,uVar5 * iVar6);
+    iVar4 = (*pcVar3)(param_2,iVar6);
+    iVar1 = 0;
+    if (param_2 == iVar4 * iVar6) {
+      do {
+        iVar6 = s1st_rand16();
+        a1 = uVar5 / 4;
+        iVar4 = s1st___sdivsi3(iVar6,a1);
+        iVar6 = iVar6 - iVar4 * a1;
+        iVar4 = s1st_rand16();
+        iVar1 = iVar1 + 1;
+        *(gh_ushort *)
+         ((iVar6 + uVar5 / 2 + (uVar5 / 4 + iVar6) * uVar5) * 4 + *param_1 + 2) =
+             ((gh_ushort)iVar4 & 0x1f) * 0x80 - 0x7c0;
+      } while (iVar1 < 1);
+    }
+  }
+  return;
+}
+
+/* ---- 10 Nov 2026, by hand: sc_view_rect_task (lib_town3.c) as 8 of S1's rooms (X1OP103, X1S_RM01-04, X1S_RM22, X1S_RM23, X1S_SHOP) have it ---- */
+/* Their rectangle is x0, z0, x1, z1, where S3's (and the disc's other rooms') is x0, x1, z0, z1: lib_town3.c's
+ * block, whose copy this is by its instructions, would bind its sc_view_rect at three addresses there and stays
+ * original, as this one does in the other rooms; each copy links to the block that binds its names once */
+LIBSYM(X1S_SHOP, 0x0605EEF0) extern void sc_view_set(s32 on, s32 a, s32 b, s32 c, s32 d);
+LIBSYM(X1S_SHOP, 0x06060564) extern s16 s1s_view_rect_xz[4];     /* x0, z0, x1, z1 */
+LIB(X1S_SHOP, 0x0605E3B4) void s1_view_rect_task_xz(void)
+{
+    x006_map_set_visible_rect(1, s1s_view_rect_xz[0], s1s_view_rect_xz[1], s1s_view_rect_xz[2], s1s_view_rect_xz[3]);
+    sc_view_set(1, s1s_view_rect_xz[0], s1s_view_rect_xz[1], s1s_view_rect_xz[2], s1s_view_rect_xz[3]);
 }
 
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */

@@ -11420,6 +11420,8 @@ LIBSYM(X1BTL206, 0x060650B0) extern u8 s2s_btl206_060650B0[];
 LIBSYM(X1BTL206, 0x0606597C) extern u8 s2s_btl206_0606597C[];
 LIBSYM(X1BTL206, 0x06065980) extern u8 s2s_btl206_06065980[];
 LIBSYM(X1BTL206, 0x06065984) extern u8 s2s_btl206_06065984[];
+/* pairs of words: a variable of its own (in X1HNSN00 not 0x40 past s2s_btl206_060659C0) */
+LIBSYM(X1BTL206, 0x06065A00) extern u8 s2s_btl206_06065A00[];
 LIB(X1BTL206, 0x0605F234) __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables"))) void s2_btl206_0605F234(void)
 {
   u32 pipe_frame[24];   /* the stack locals at Ghidra's offsets */
@@ -11514,7 +11516,7 @@ switchD_0605f35e_default:
         ((s32 (*)())0x06009A64)((s16)((int)(short)iVar3));
         iVar3 = s1st_rand16();
         ((s32 (*)())0x06009ADC)((s16)((int)(short)iVar3));
-        s1st_slCalcPoint(*(int *)(iVar7 + ((u32)((u32)&s2s_btl206_060659C0 + 0x40))),0,*(int *)(((u8 *)((u32)((u32)&s2s_btl206_060659C0 + 0x44))) + iVar7),
+        s1st_slCalcPoint(*(int *)(iVar7 + ((u32)((u32)&s2s_btl206_06065A00))),0,*(int *)(((u8 *)((u32)((u32)&s2s_btl206_06065A00 + 0x4))) + iVar7),
                          (int)((gh_undefined1 *)((u8 *)pipe_frame + 0x20)));
         iVar7 = iVar7 + 8;
         ((s32 (*)())0x06015650)();
@@ -12469,6 +12471,8 @@ LIB(X1SHOP_T, 0x06060958) gh_undefined4 s2_shop_t_06060958(int param_1,int param
 }
 
 /* X1SHOP_T 0x06060C90: LIB, 3 files */
+/* the portrait to open: a variable of its own (in X1STIN and X1S_RM51 not past s2s_shop_t_06065B50) */
+LIBSYM(X1SHOP_T, 0x06065B6C) extern u8 s2s_shop_t_06065B6C[];
 LIB(X1SHOP_T, 0x06060C90) void s2_shop_t_06060C90(int param_1, int param_2, int param_3, int param_4)
 {
   short sVar1;
@@ -12479,7 +12483,7 @@ LIB(X1SHOP_T, 0x06060C90) void s2_shop_t_06060C90(int param_1, int param_2, int 
   (*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E4))) = 0;
   (*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E8))) = 0;
   if (param_1 == 0) {
-    x022_portrait_open((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B50 + 0x1C))),0x2a,0x34,0x880);
+    x022_portrait_open((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B6C))),0x2a,0x34,0x880);
     param_3 = 0x34;
     param_4 = 0x880;
   }
@@ -12506,14 +12510,14 @@ LIB(X1SHOP_T, 0x06060C90) void s2_shop_t_06060C90(int param_1, int param_2, int 
 }
 
 /* X1SHOP_T 0x06060F1C: LIB, 3 files */
-LIBSYM(X1SHOP_T, 0x06060F40) extern u8 s2s_shop_t_06060F40[];
+extern void s2_shop_t_06060F40(gh_uint param_1,int param_2,int param_3,gh_undefined4 param_4);
 LIB(X1SHOP_T, 0x06060F1C) void s2_shop_t_06060F1C(gh_undefined4 param_1)
 {
   /* funcdiff: --steps 2000000 --set 06065B40=0000098a,06067210=0000098a,06067660=0000098a --stub 060390B0=0 */
   /* the shop text base (X1SHOP_T 06065B40, X1STIN 06067210, X1S_RM51 06067660: each file's own address, the others poke unrelated RAM in it) is set by the shop entry s2_shop_t_06062F6C (e.g. 98A); the grid's junk there made the engine's print loop on a junk message id and the two versions stopped mid-loop at different points; with a valid base they return and every call is compared. --steps 2000000 for the copy whose base address the list cannot name */
   gh_undefined4 uVar1;
   
-  ((s32 (*)())((u32)&s2s_shop_t_06060F40))(param_1,1,0,2);
+  ((s32 (*)())((u32)&s2_shop_t_06060F40))(param_1,1,0,2);
   ((s32 (*)())s2_shop_t_06061260)(0,0);
   return;
 }
@@ -12562,7 +12566,7 @@ LIB(X1SHOP_T, 0x06061260) void s2_shop_t_06061260(int param_1)
 }
 
 /* X1SHOP_T 0x06061428: LIB, 3 files */
-LIBSYM(X1SHOP_T, 0x06060F40) extern u8 s2s_shop_t_06060F40[];
+extern void s2_shop_t_06060F40(gh_uint param_1,int param_2,int param_3,gh_undefined4 param_4);
 LIB(X1SHOP_T, 0x06061428) int s2_shop_t_06061428(int param_1,gh_undefined4 param_2)
 {
   /* funcdiff: --steps 2000000 --set 06065B40=0000098a,06067210=0000098a,06067660=0000098a --stub 060390B0=0 --per-frame 060214AE=0000/8000/8000/4000/0000,060214B0=0000/0000/0000/0000/0000/ffff */
@@ -12656,14 +12660,14 @@ LIB(X1SHOP_T, 0x06061428) int s2_shop_t_06061428(int param_1,gh_undefined4 param
       }
       iVar4 = *piVar7;
     }
-    ((s32 (*)())((u32)&s2s_shop_t_06060F40))(*(gh_uint *)(iVar3 * 4 + ((u32)((u32)&s2s_shop_t_06065B50))) & 0x1ff,1,param_2,2);
+    ((s32 (*)())((u32)&s2_shop_t_06060F40))(*(gh_uint *)(iVar3 * 4 + ((u32)((u32)&s2s_shop_t_06065B50))) & 0x1ff,1,param_2,2);
     s1st_wait_frames(1);
     bVar2 = 0;
     while( 1 ) {
       if (!bVar2) {
         x003_window_clear((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06064400))));
         puVar9 = (gh_uint *)(iVar3 * 4 + ((u32)((u32)&s2s_shop_t_06065B50)));
-        ((s32 (*)())((u32)&s2s_shop_t_06060F40))(*puVar9,1,param_2,iVar3);
+        ((s32 (*)())((u32)&s2_shop_t_06060F40))(*puVar9,1,param_2,iVar3);
         x003_print_msg((*puVar9 & 0x1ff) + 0x3be,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_06064400))),0,-1);
         iVar4 = 4;
         if (1 < iVar3) {
@@ -12722,7 +12726,7 @@ LIB(X1SHOP_T, 0x06061428) int s2_shop_t_06061428(int param_1,gh_undefined4 param
     s1st_sound_cmd(0x201);
     return iVar4;
   }
-  ((s32 (*)())((u32)&s2s_shop_t_06060F40))(0xffffffff,1,param_2,2);
+  ((s32 (*)())((u32)&s2_shop_t_06060F40))(0xffffffff,1,param_2,2);
   do {
     s1st_wait_frames(1);
     ((s32 (*)())0x06011560)();
@@ -13476,6 +13480,8 @@ LIB(X1BTL212, 0x06061688) gh_undefined4 s2_btl212_06061688(void)
 extern void s2_btl227_0605F0C4(void);
 extern void s2_btl227_06061108(int param_1,gh_undefined4 param_2,int param_3,int param_4);
 /* X1BTL227 0x0605F0C4: LIB, 2 files */
+/* halfwords: a variable of its own (in X1CHIKA not 0x10 past s2s_btl227_060652F0) */
+LIBSYM(X1BTL227, 0x06065300) extern u8 s2s_btl227_06065300[];
 LIB(X1BTL227, 0x0605F0C4) void s2_btl227_0605F0C4(void)
 {
   u32 pipe_frame[19];   /* 76 bytes, as the prologue sets it */
@@ -13508,10 +13514,10 @@ LIB(X1BTL227, 0x0605F0C4) void s2_btl227_0605F0C4(void)
   if ((*(volatile u32 *)((u32)((u32)&s2s_btl227_060650A4))) < 0x6000000) {
     piVar5 = (int *)((gh_uint)(*(volatile u32 *)((u32)((u32)&s2s_btl227_060650A4))) | 0x20000000);
   }
-  (*(int *)((u8 *)pipe_frame + 0x24)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_060652F0 + 0x10))) * -0x10000;
-  (*(int *)((u8 *)pipe_frame + 0x28)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_060652F0 + 0x54))) * -0x10000;
-  (*(int *)((u8 *)pipe_frame + 0x2C)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_060652F0 + 0x18))) * -0x10000;
-  (*(int *)((u8 *)pipe_frame + 0x30)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_060652F0 + 0x1A))) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x24)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_06065300))) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x28)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_06065300 + 0x44))) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x2C)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_06065300 + 0x8))) * -0x10000;
+  (*(int *)((u8 *)pipe_frame + 0x30)) = (*(volatile s16 *)((u32)((u32)&s2s_btl227_06065300 + 0xA))) * -0x10000;
   iVar1 = (int)(*(volatile s16 *)((u32)((u32)&s2s_btl227_060650A0)));
   if (iVar1 != 0) {
     (*(short * *)((u8 *)pipe_frame + 0x34)) = &(*(short *)((u8 *)pipe_frame + 0xE));
@@ -13527,7 +13533,7 @@ LIB(X1BTL227, 0x0605F0C4) void s2_btl227_0605F0C4(void)
       (*(int *)((u8 *)pipe_frame + 0x4)) = (int)*psVar8 << 0x10;
       (*(int *)((u8 *)pipe_frame + 0x8)) = (int)*(short *)piVar7 << 0x10;
       if ((0 < *piVar5) &&
-         (((*(volatile s8 *)((u32)((u32)&s2s_btl227_060652F0 + 0x58))) != '\x01' ||
+         (((*(volatile s8 *)((u32)((u32)&s2s_btl227_06065300 + 0x48))) != '\x01' ||
           (((((*(int *)((u8 *)pipe_frame + 0x0)) <= (*(int *)((u8 *)pipe_frame + 0x24)) && ((*(int *)((u8 *)pipe_frame + 0x8)) <= (*(int *)((u8 *)pipe_frame + 0x28)))) && ((*(int *)((u8 *)pipe_frame + 0x2C)) <= (*(int *)((u8 *)pipe_frame + 0x0)))) &&
            ((*(int *)((u8 *)pipe_frame + 0x30)) <= (*(int *)((u8 *)pipe_frame + 0x8)))))))) {
         (*(gh_undefined2 *)((u8 *)pipe_frame + 0xC)) = *(*(gh_undefined2 * *)((u8 *)pipe_frame + 0x40));
@@ -14383,7 +14389,7 @@ LIB(X1BTL214, 0x06061554) int s2_btl214_06061554(void)
 extern gh_undefined4 s2_btl230_0605E49C(void);
 extern void s2_btl230_0605E568(void);
 /* X1BTL230 0x0605E49C: LIB, 7 files */
-LIBSYM(X1BTL230, 0x0605E4EC) extern u8 s2s_btl230_0605E4EC[];
+extern int s2_btl230_0605E4EC(void);
 LIB(X1BTL230, 0x0605E49C) gh_undefined4 s2_btl230_0605E49C(void)
 {
   /* funcdiff: --stub 0605E4EC=0 */  /* child cutscene stubbed, so only its call is compared */
@@ -14396,7 +14402,7 @@ LIB(X1BTL230, 0x0605E49C) gh_undefined4 s2_btl230_0605E49C(void)
       fn = x002_cutscene_end;
     }
     else {
-      fn = (s32 (*)())((s32 (*)())((u32)&s2s_btl230_0605E4EC));
+      fn = (s32 (*)())((s32 (*)())((u32)&s2_btl230_0605E4EC));
     }
     fn();
   }
@@ -16099,6 +16105,211 @@ LAB_0605e10a:
     *(*(u32 *volatile *)0x0602A06C) = 0x11;
   }
   return 1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BTL201 ---- */
+extern char s2_btl201_060609D0(int pa,int pb,int pc);
+/* X1BTL201 0x060609D0: LIB, 22 files */
+LIB(X1BTL201, 0x060609D0) char s2_btl201_060609D0(int pa,int pb,int pc)
+{
+  /* funcdiff: --nargs 060701EC=1,060718FC=1 */  /* x012 export 41 (unit trigger mask getter) reads r4 only; the original leaves the callee's r5-r7 there */
+  u32 pipe_frame[75];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  int iVar2;
+  gh_ushort uVar3;
+  char cVar4;
+  int a1;
+  int a0;
+  
+  short param_2 = (s16)pb;
+  a0 = (int)(s16)pa;
+  a1 = (int)(s16)pc;
+  iVar1 = ((s32 (*)())(&s2_btl201_06060884))((s16)(a0));
+  if (iVar1 == 0) {
+    cVar4 = '\0';
+  }
+  else {
+    iVar2 = x012_e41((s16)(a0));
+    uVar3 = (gh_ushort)iVar2;
+    cVar4 = '\0';
+    (*(short *)((u8 *)pipe_frame + 0x128)) = 0;
+    ((short *)((u8 *)pipe_frame + 0x12A))[0] = 0;
+    iVar2 = x012_AI((int)*(char *)(a1 * 4 + iVar1 + 0x13) & 0x7f,(int)((short *)((u8 *)pipe_frame + 0x0)),(int)&(*(short *)((u8 *)pipe_frame + 0x128)),
+                    (int)((short *)((u8 *)pipe_frame + 0x94)),(int)((short *)((u8 *)pipe_frame + 0x12A)));
+    if ((short)iVar2 == 1) {
+      iVar2 = 0;
+      if (0 < (*(short *)((u8 *)pipe_frame + 0x128))) {
+        do {
+          if (((short *)((u8 *)pipe_frame + 0x0))[iVar2] == param_2) {
+            cVar4 = '\x01';
+            break;
+          }
+          iVar2 = (int)(short)((short)iVar2 + 1);
+        } while (iVar2 < (*(short *)((u8 *)pipe_frame + 0x128)));
+      }
+    }
+    if (cVar4 == '\0') {
+      iVar2 = 0;
+      if (0 < ((short *)((u8 *)pipe_frame + 0x12A))[0]) {
+        do {
+          if (((short *)((u8 *)pipe_frame + 0x94))[iVar2] == param_2) {
+            cVar4 = '\x01';
+            break;
+          }
+          iVar2 = (int)(short)((short)iVar2 + 1);
+        } while (iVar2 < ((short *)((u8 *)pipe_frame + 0x12A))[0]);
+      }
+    }
+    if (cVar4 == '\x01') {
+      iVar1 = ((s32 (*)())0x06020C6C)(1,a1);
+      uVar3 = uVar3 | (gh_ushort)iVar1;
+    }
+    else if (((int)*(char *)(a1 * 4 + iVar1 + 0x13) & 0x80U) != 0) {
+      iVar1 = ((s32 (*)())0x06020C6C)(1,a1);
+      uVar3 = ~(gh_ushort)iVar1 & uVar3;
+    }
+    x012_unit_set_trigger_mask((s16)(a0),(s16)((int)(short)uVar3));
+  }
+  return cVar4;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BTL230 ---- */
+extern int s2_btl230_0605E4EC(void);
+/* X1BTL230 0x0605E4EC: LIB, 8 files */
+LIB(X1BTL230, 0x0605E4EC) int s2_btl230_0605E4EC(void)
+{
+  /* funcdiff: --stub 06070030=0,06070060=0,06070468=0,0605E568=0 --nargs 06070030=2,06070060=1,06070468=0 */  /* cutscene child stubbed, so only its call is compared */
+  u32 tbl1;
+  u32 tbl2;
+  int iVar1;
+
+  (*(gh_code *)0x2431210)(0x173,0);
+  s1st_fade_to_black(0x73,0x1e);
+  s1st_fade_wait();
+  x002_cutscene_begin();
+  ((s32 (*)())0x06070468)();
+  tbl1 = ((u32)((u32)&s2s_btl230_060622AC + 0x48));
+  x012_range_from_cost(tbl1,0x2d0000);
+  tbl2 = tbl1 - 0x30;   /* the second table is 0x30 below the first */
+  x012_battle_deploy(tbl2);  ((s32 (*)())(&s2_btl230_0605E568))();
+  iVar1 = x002_cutscene_end();
+  return iVar1;
+}
+
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1SHOP_T ---- */
+extern void s2_shop_t_06060F40(gh_uint param_1,int param_2,int param_3,gh_undefined4 param_4);
+/* X1SHOP_T 0x06060F40: LIB, 3 files */
+LIB(X1SHOP_T, 0x06060F40) void s2_shop_t_06060F40(gh_uint param_1,int param_2,int param_3,gh_undefined4 param_4)
+{
+  /* funcdiff: --steps 2000000 --set 06065B40=0000098a,06067210=0000098a,06067660=0000098a,060643E0=00000000,060656C0=00000000,06065AF4=00000000 --stub 060368D8=0,060368E4=0 --nargs 060368D8=4,060368E4=4 */
+  /* X003's print_msg and print_number stubbed, so their calls are compared by their arguments: in X1STIN's state 13 of the 18 grid runs never left X003's printing in the original either, and two stopped at other points of it (10 Nov 2026; with the two stubbed all 18 return and agree). The item window (X1SHOP_T 060643E0, X1STIN 060656C0, X1S_RM51 06065AF4) none yet, so the function opens its own, as when the shop starts. The shop text base (X1SHOP_T 06065B40, X1STIN 06067210, X1S_RM51 06067660: each file's own address, the others poke unrelated RAM in it) is set by the shop entry ((s32 (*)())(&s2_shop_t_06062F6C)) (e.g. 98A); the grid's junk there made the engine's print loop on a junk message id and the two versions stopped mid-loop at different points; with a valid base they return and every call is compared. --steps 2000000 for the copy whose base address the list cannot name */
+  gh_byte bVar1;
+  gh_ushort *puVar2;
+  gh_ushort uVar3;
+  int iVar4;
+  gh_byte *pbVar5;
+  
+  switch(param_3) {
+  default:
+    puVar2 = (gh_ushort *)x002_item_data(param_1 & 0x1ff);
+    uVar3 = *puVar2;
+    iVar4 = 0x58;
+    goto LAB_06061002;
+  case 1:
+    puVar2 = (gh_ushort *)x002_item_data(param_1 & 0x1ff);
+    param_2 = (gh_uint)*puVar2 * param_2 * 3;
+    if (param_2 < 0) {
+      param_2 = param_2 + 3;
+    }
+    param_2 = param_2 >> 2;
+    break;
+  case 2:
+    puVar2 = (gh_ushort *)x002_item_data(param_1 & 0x1ff);
+    param_2 = (gh_uint)*puVar2 * param_2;
+    if (param_2 < 0) {
+      param_2 = param_2 + 3;
+    }
+    param_2 = param_2 >> 2;
+    break;
+  case 4:
+    puVar2 = (gh_ushort *)x002_item_data(param_1 & 0x1ff);
+    uVar3 = *puVar2;
+    iVar4 = 0xa5;
+LAB_06061002:
+    param_2 = (gh_uint)uVar3 * param_2;
+    goto LAB_06061006;
+  case 5:
+  case 7:
+    ((s32 (*)())(&s2_shop_t_06062104))(param_1 & 0x1ff);
+    param_2 = (*(volatile u32 *)((u32)((u32)&s2s_shop_t_06064980)));
+  }
+  iVar4 = 0xa5;
+LAB_06061006:
+  if ((*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))) == 0) {
+    (*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))) = x003_window_open(iVar4,0x9b,0x9c,0x1e,0);
+    if ((*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))) == 0) {
+      return;
+    }
+  }
+  else {
+    x003_window_clear((*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))));
+  }
+  if (param_1 == 0xffffffff) {
+    return;
+  }
+  x003_print_msg((param_1 & 0x1ff) + 0x4fb,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0,0);
+  iVar4 = ((s32 (*)())(&s2_shop_t_06061930))(param_1,param_4,param_3);
+  if (iVar4 == 0) {
+    if (param_3 == 1) {
+      x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))) + 7,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),6,0x10);
+      return;
+    }
+    if (param_3 == 2) {
+      x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))) + 8,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),6,0x10);
+      return;
+    }
+    if ((param_3 - 4U < 2) || (param_3 == 7)) {
+      x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))) + 9,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),8,0x10);
+      return;
+    }
+  }
+  else {
+    if (iVar4 == 2) {
+      x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))) + 10,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),8,0x10);
+      return;
+    }
+    if (iVar4 == 3) {
+      x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))) + 0xb,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),8,0x10);
+      return;
+    }
+  }
+  x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))),(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0x46,0x10);
+  x003_print_number(param_2,7,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0x48,0x10);
+  x003_print_msg((*(volatile u32 *)((u32)((u32)&s2s_shop_t_06065B40))) + 4,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0x90,0x10);
+  iVar4 = x002_item_data(param_1);
+  if ((gh_byte)(*(char *)(iVar4 + 2) - 10U) < 0x5a) {
+    x003_print_msg(0xbc,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0,0x10);
+    pbVar5 = (gh_byte *)(iVar4 + 5);
+    bVar1 = *pbVar5;
+    x003_print_number((int)(char)bVar1 & 0xfU,1,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0x18,0x10);
+    if (((int)(char)bVar1 & 0xfU) != (gh_uint)(*pbVar5 >> 4)) {
+      x003_print_msg(0xbd,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0x2b,0x10);
+      x003_print_number((gh_uint)(*pbVar5 >> 4),1,(*(volatile u32 *)((u32)((u32)&s2s_shop_t_060643E0))),0x2c,0x10);
+    }
+  }
+  return;
+}
+
+/* ---- 10 Nov 2026, by hand: sc_view_rect_task (lib_town3.c) as 6 of S2's rooms (X1SERM21-23, X1S_RM51-53) have it ---- */
+/* Their rectangle is x0, z0, x1, z1, where S3's (and the disc's other rooms') is x0, x1, z0, z1: lib_town3.c's
+ * block, whose copy this is by its instructions, would bind its sc_view_rect at three addresses there and stays
+ * original, as this one does in the other rooms; each copy links to the block that binds its names once */
+LIBSYM(X1S_RM53, 0x0605F2B4) extern void sc_view_set(s32 on, s32 a, s32 b, s32 c, s32 d);
+LIBSYM(X1S_RM53, 0x06061C9C) extern s16 s2s_view_rect_xz[4];     /* x0, z0, x1, z1 */
+LIB(X1S_RM53, 0x0605E734) void s2_view_rect_task_xz(void)
+{
+    x006_map_set_visible_rect(1, s2s_view_rect_xz[0], s2s_view_rect_xz[1], s2s_view_rect_xz[2], s2s_view_rect_xz[3]);
+    sc_view_set(1, s2s_view_rect_xz[0], s2s_view_rect_xz[1], s2s_view_rect_xz[2], s2s_view_rect_xz[3]);
 }
 
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */

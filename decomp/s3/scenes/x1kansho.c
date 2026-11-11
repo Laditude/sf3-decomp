@@ -37,7 +37,7 @@
 #define f_0605EAD0 ((s32 (*)())FN(0x0605EAD0))
 #define f_0605EAFC ((s32 (*)())FN(0x0605EAFC))
 #define f_0605EB38 ((s32 (*)())FN(0x0605EB38))
-#define f_0605EBB8 ((s32 (*)())0x0605EBB8)
+#define f_0605EBB8 ((s32 (*)())FN(0x0605EBB8))
 #define f_0605ECD0 ((s32 (*)())FN(0x0605ECD0))
 #define f_0605ED00 ((s32 (*)())0x0605ED00)
 #define f_0605ED78 ((s32 (*)())0x0605ED78)
@@ -163,6 +163,13 @@ ORIG(0x0605EB5C) undefined4 f_0605EB5C(void)
     return uVar2;
   }
   return 0;
+}
+
+/* 12, the count f_0605EDBC compares f_0605ED30(0) with (its C is the original's two instructions, rts; mov #12,r0,
+ * which is why funcdiff listed no result for it: nothing differs to compare) */
+ORIG(0x0605EBB8) s32 kansho_count_12(void)
+{
+    return 12;
 }
 
 ORIG(0x0605EBBC) void f_0605EBBC(void)

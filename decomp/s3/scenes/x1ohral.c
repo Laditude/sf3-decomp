@@ -619,3 +619,17 @@ ORIG(0x06061D98) void f_06061D98(void)
   return;
 }
 
+
+/* object callback: the object's halfword +6 set to (cos(angle) + 1.0) / divisor, the angle stepping 0x200 a call;
+ * when it comes round to 0, a new divisor, 48 when rand_n(256) is over 160, else 64 (X1GUILD's two at 0x0605E9A8 and
+ * 0x0605EA18 alike, with their own variables) */
+ORIG(0x0605ECD4) void ohral_bob(u8 *o)
+{
+    s16 a;
+
+    MEM16(o + 6) = s1st___sdivsi3(s1st_cos(MEMS16(0x06062638)) + 0x10000, MEMS32(0x0606263C));
+    a = MEMS16(0x06062638) + 0x200;
+    MEMS16(0x06062638) = a;
+    if (a == 0)
+        MEMS32(0x0606263C) = s1st_rand_n(0x100) > 0xA0 ? 0x30 : 0x40;
+}

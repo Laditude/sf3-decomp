@@ -438,3 +438,29 @@ ORIG(0x060618B0) void f_060618B0(void)
   return;
 }
 
+
+/* Object callbacks with an angle and a divisor each (0x0605EA18 is named by the table at 0x06062210): the object's
+ * halfword +6 set to (cos(angle) + 1.0) / divisor, the angle stepping 0x200 a call; when it comes round to 0, a new
+ * divisor, 48 when rand_n(256) is over 160, else 64. X1OHRAL has a third (0x0605ECD4). Written as the file's own C:
+ * one library block can't serve them, since each copy in this file uses other variables. */
+ORIG(0x0605E9A8) void guild_bob_a(u8 *o)
+{
+    s16 a;
+
+    MEM16(o + 6) = s1st___sdivsi3(s1st_cos(MEMS16(0x060621D8)) + 0x10000, MEMS32(0x060621DC));
+    a = MEMS16(0x060621D8) + 0x200;
+    MEMS16(0x060621D8) = a;
+    if (a == 0)
+        MEMS32(0x060621DC) = s1st_rand_n(0x100) > 0xA0 ? 0x30 : 0x40;
+}
+
+ORIG(0x0605EA18) void guild_bob_b(u8 *o)
+{
+    s16 a;
+
+    MEM16(o + 6) = s1st___sdivsi3(s1st_cos(MEMS16(0x06062200)) + 0x10000, MEMS32(0x06062204));
+    a = MEMS16(0x06062200) + 0x200;
+    MEMS16(0x06062200) = a;
+    if (a == 0)
+        MEMS32(0x06062204) = s1st_rand_n(0x100) > 0xA0 ? 0x30 : 0x40;
+}

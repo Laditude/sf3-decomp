@@ -222,6 +222,16 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   (twins told apart by an address they use) link it once.
   The finder also searches the gaps between functions (code after debug strings, functions reached only through
   tables) and drops starts in a branch's delay slot (SHC puts a prologue's `sts.l pr` there).
+  Since 10 Nov 2026 (analysis cache VERSION 4) it also leaves out what only looked like code: tables (`tables()`: no
+  code calls or branches to the start, and its bytes read as a table by scene_lint.py's data rules, or code reads
+  through its address; a start whose first instruction is invalid whatever calls it), the header's own jump stubs,
+  and words inside code or a switch table as pointers (`inner_words()`); the search runs again without them, so the
+  starts they hid are found (S3 X1BTL309 0x06060594, S2 X1FED45 0x06060E6C). 70 starts went (S3 36: X1BTL99's 22
+  header targets, the battle files' s16 lists and pointer tables, X1BTL308's `rts` with a multiply in its delay slot;
+  S1 14, S2 19, PD 1), none in C but S3 X1BTL304's 0x06064EF4, whose empty C had written `rts; nop` over the first
+  record of a table its other functions read.
+  `SCENES_CACHE=FOLDER` keeps a session's analysis cache apart from the shared one (a subfolder per disc). A scene's
+  own C may mark original code that its C makes unreachable `TAIL(0x...)` (S3 X1DREAM's far blocks): tails() counts it.
 - **States**: `python -I emu/scene_states.py [ROWS]` makes `Work/runs/scenes/sc<N>_load.state` and `sc<N>_end.state`
   for every row of S3's scene table through the debug scene select (169 rows; 25 s each). `--save FILE:RECORD`
   applies a save's story progress first (game state, event flags, force, records, as X002's loader does), so the

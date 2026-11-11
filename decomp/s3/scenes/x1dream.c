@@ -20,7 +20,6 @@
 #define x022_portraits_close_all ((s32 (*)())0x060704E0)
 #define x022_portraits_reset ((s32 (*)())0x0607048C)
 #define FUN_06009906 ((s32 (*)())0x06009906)
-#define f_06060464 ((s32 (*)())0x06060464)
 #define f_06060584 ((s32 (*)())FN(0x06060584))
 void f_0605E0BC(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6);
 void f_0605E2B8(void);
@@ -155,10 +154,13 @@ ORIG(0x0605E5D0) void f_0605E5D0(void)
   return;
 }
 
-/* 0x060603D4 stays original (5 Nov 2026): a second entry into 0x0605E714 (4,146 bytes to 0x06060478, the dream
- * menu, not in C; the pointer to the entry is in it), running in that function's frame: its locals at @(0,r15) and
- * @(4,r15). Ghidra's draft of the entry copied the body in, so the C read those locals uninitialized: in scene
- * row 163 the hybrid stalled (lockstep: 7 logic changes against 1,358); rows 1 and 2 happened to match. */
+/* 0x060603D4 (to 0x060604D8) is no function: two far blocks of 0x0605E714, which jumps to them with SHC's long jump
+ * (push r13, its literal 0x060603D4 or 0x06060412, jmp @r13, pop r13) for scene rows 2 and 163, and whose code
+ * ends in their shared epilogue at 0x06060464. They run in its frame (its locals at @(0,r15) and @(4,r15)), and
+ * nothing else refers into them. 0x0605E714's C below does their work itself, so the original code is never run:
+ * TAIL (sf3.h, marked 10 Nov 2026), dropped by a relink. (5 Nov 2026: Ghidra's draft of the block as a function of
+ * its own read those locals uninitialized; in scene row 163 the hybrid stalled.) */
+TAIL(0x060603D4)
 
 ORIG(0x06061AF4) int f_06061AF4(byte *param_1,byte *param_2)
 {
@@ -325,7 +327,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     s1st_dma_copy(0x25C60000, 0x060B0000, 0x1c20);
     r = s1st_vdp1_slot_find_free();
     s1st_vdp1_slot_alloc(r, 0x78, 0x3c, 2, 0x060B0000, 0x40);
-    s1st_task_add(0x0605E06C, 0x100);
+    s1st_task_add(FN(0x0605E06C), 0x100);
     s1st_set_sys_byte(-5, 0x1f);
     s1st_wait_frames(1);
     for (i = 0; i <= 0x1f; i++) {
@@ -469,7 +471,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     x002_flag_set(0x113);
     ((s32 (*)())0x06010BA8)();
     DM_FILE_WAIT(DM_F_C2, 0x25C30000);
-    s1st_task_add(0x0605E094, 0x100);
+    s1st_task_add(FN(0x0605E094), 0x100);
     s1st_sound_cmd(0x46);
     x022_wait(1);
     s1st_fade_in(DM_FADE_A, DM_FADE_B);
@@ -486,7 +488,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
       s1st_set_sys_byte(-7, (u16)i);
       s1st_wait_frames(2);
     }
-    s1st_task_remove(0x0605E094);
+    s1st_task_remove(FN(0x0605E094));
     r = 0;
     for (i = 0; i <= 0x707; i++) {
       if (DM_PAD != 0) { r = 1; break; }

@@ -5389,4 +5389,273 @@ LIB(X1BTL399, 0x0605E38C) void sc_btl399_0605E38C(void)
   ((s32 (*)())((u32)&scs_btl399_0605E618 + 0x88))(0xcccc);
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: X1BORO ---- */
+extern void sc_boro_060600BC(void);
+extern void sc_boro_0606037C(void);
+extern void sc_boro_060615B0(gh_ushort *param_1);
+extern gh_undefined4 sc_boro_060616B4(short param_1,short param_2,short param_3,short param_4,short param_5,short param_6);
+extern void sc_boro_06061DF4(short *param_1);
+/* X1BORO 0x060600BC: PAIR with X1BTL313.BIN */
+LIBSYM(X1BORO, 0x0606020C) extern u8 scs_boro_0606020C[];
+LIBSYM(X1BORO, 0x06060F4C) extern u8 scs_boro_06060F4C[];
+LIBSYM(X1BORO, 0x06060FCC) extern u8 scs_boro_06060FCC[];
+LIBSYM(X1BORO, 0x06063E8C) extern u8 scs_boro_06063E8C[];
+LIBSYM(X1BORO, 0x06063EA0) extern u8 scs_boro_06063EA0[];
+LIBSYM(X1BORO, 0x06065010) extern u8 scs_boro_06065010[];
+LIBSYM(X1BORO, 0x06065014) extern u8 scs_boro_06065014[];
+LIBSYM(X1BORO, 0x06065018) extern u8 *sc_map_header;
+LIB(X1BORO, 0x060600BC) void sc_boro_060600BC(void)
+{
+  gh_undefined4 uVar1;
+  
+  (*(char *volatile *)((u32)((u32)&sc_map_header))) = (char *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)*(*(char *volatile *)((u32)((u32)&sc_map_header))) & 2U) == 0) || (((int)*(*(char *volatile *)((u32)((u32)&sc_map_header))) & 0x80U) != 0)) {
+    (*(volatile u32 *)((u32)((u32)&scs_boro_06065014))) = 0x29210c;
+    (*(volatile u16 *)((u32)((u32)&scs_boro_06065010))) = (*(volatile s16 *)0x00292108);
+  }
+  else {
+    (*(volatile u32 *)((u32)((u32)&scs_boro_06065014))) = 0x60a000c;
+    (*(volatile u16 *)((u32)((u32)&scs_boro_06065010))) = (*(volatile s16 *)0x060A0008);
+  }
+  ((s32 (*)())((u32)&scs_boro_06060F4C))();
+  ((s32 (*)())((u32)&scs_boro_06060FCC))(((u32)((u32)&scs_boro_06063E8C)));
+  ((s32 (*)())0x06043D24)(((u32)((u32)&scs_boro_06063EA0)));
+  uVar1 = ((s32 (*)())((u32)&scs_boro_0606020C))(10,9,8);
+  return;
+}
+
+/* X1BORO 0x0606037C: PAIR with X1BTL313.BIN */
+LIBSYM(X1BORO, 0x0606027C) extern u8 scs_boro_0606027C[];
+LIB(X1BORO, 0x0606037C) void sc_boro_0606037C(void)
+{
+  u32 pipe_frame[11];   /* the stack locals: the original's add #-44 */
+  int iVar1;
+  int iVar2;
+  short *psVar3;
+  gh_dword dVar4;
+  
+  iVar1 = x002_flag_test(0x111);
+  if (iVar1 == 1) {
+    ((s32 (*)())0x06043D84)();
+  }
+  ((gh_dword *)((u8 *)pipe_frame + 0xC))[0] = 0x10000;
+  ((gh_dword *)((u8 *)pipe_frame + 0xC))[1] = 0x10000;
+  ((gh_dword *)((u8 *)pipe_frame + 0xC))[2] = 0x10000;
+  (*(gh_undefined2 *)((u8 *)pipe_frame + 0x18)) = 0;
+  (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1A)) = 0;
+  (*(gh_undefined2 *)((u8 *)pipe_frame + 0x1C)) = 0;
+  iVar1 = 0;
+  dVar4 = 0x604af80;
+  psVar3 = (short *)0x604ad00;
+  do {
+    if ((-1 < *psVar3) && (psVar3[1] < 0x461)) {
+      ((int *)((u8 *)pipe_frame + 0x0))[0] = (int)psVar3[1] << 0x10;
+      if (psVar3[3] < 0x461) {
+        (*(int *)((u8 *)pipe_frame + 0x24)) = (int)psVar3[2] << 0x10;
+        ((int *)((u8 *)pipe_frame + 0x0))[2] = (int)psVar3[3] << 0x10;
+        ((int *)((u8 *)pipe_frame + 0x0))[1] = 0;
+        (*(int *)((u8 *)pipe_frame + 0x20)) = ((int *)((u8 *)pipe_frame + 0x0))[0];
+        (*(int *)((u8 *)pipe_frame + 0x28)) = ((int *)((u8 *)pipe_frame + 0x0))[2];
+        iVar2 = ((s32 (*)())0x0600C91C)((int)&(*(int *)((u8 *)pipe_frame + 0x20)),0xb40000);
+        if (-1 < iVar2) {
+          ((s32 (*)())((u32)&scs_boro_0606027C))(dVar4,((int *)((u8 *)pipe_frame + 0x0)),((gh_dword *)((u8 *)pipe_frame + 0xC)),&(*(gh_undefined2 *)((u8 *)pipe_frame + 0x18)));
+        }
+      }
+    }
+    dVar4 = dVar4 + 0x14;
+    iVar1 = iVar1 + 1;
+    psVar3 = psVar3 + 5;
+  } while (iVar1 < 0x40);
+  return;
+}
+
+/* X1BORO 0x060615B0: PAIR with X1BTL313.BIN */
+LIBSYM(X1BORO, 0x06065018) extern u8 *sc_map_header;
+LIB(X1BORO, 0x060615B0) void sc_boro_060615B0(gh_ushort *param_1)
+{
+  gh_ushort uVar1;
+  int iVar2;
+  gh_uint uVar3;
+  gh_uint uVar4;
+  gh_uint uVar5;
+  gh_ushort *puVar6;
+  int iVar7;
+  int iVar8;
+  gh_ushort *puVar9;
+  gh_ushort *puVar10;
+  gh_dword dVar11;
+  
+  if ((*(*(u8 *volatile *)((u32)((u32)&sc_map_header))) & 2) != 0) {
+    dVar11 = (*(volatile u32 *)0x00292010);
+    if ((*(*(u8 *volatile *)((u32)((u32)&sc_map_header))) & 0xc0) == 0x80) {
+      dVar11 = 0x60a0000;
+    }
+    iVar7 = 0;
+    puVar10 = param_1 + 1;
+    puVar9 = param_1 + 2;
+    do {
+      if (*param_1 == 0xffff) break;
+      iVar2 = -(int)(short)*puVar9;
+      uVar5 = iVar2 + 0x3f;
+      uVar3 = uVar5;
+      if ((int)uVar5 < 0) {
+        uVar3 = iVar2 + 0x42;
+      }
+      iVar8 = (int)(short)*puVar10;
+      if (iVar8 < 0) {
+        iVar8 = iVar8 + 3;
+      }
+      uVar4 = uVar5;
+      if ((int)uVar5 < 0) {
+        uVar4 = iVar2 + 0x42;
+      }
+      puVar6 = (gh_ushort *)
+               (((((int)uVar3 >> 2) * 0x10 + (iVar8 >> 2)) * 0x10 +
+                (uVar5 - (uVar4 & 0xfffffffc)) * 4 + (int)((short)*puVar10 % 4)) * 2 + dVar11);
+      puVar10 = puVar10 + 3;
+      uVar1 = *puVar6;
+      puVar9 = puVar9 + 3;
+      *puVar6 = uVar1 & 0xff00;
+      iVar7 = iVar7 + 1;
+      *puVar6 = uVar1 & 0xff00 | *param_1 & 0xff;
+      param_1 = param_1 + 3;
+    } while (iVar7 < 0x1000);
+    iVar7 = 0;
+    do {
+      *(gh_undefined1 *)(iVar7 + 0x60b9000) = 0xff;
+      iVar7 = iVar7 + 1;
+    } while (iVar7 < 0x1000);
+    ((s32 (*)())0x06043E38)();
+    ((s32 (*)())0x06043D48)(4);
+  }
+  return;
+}
+
+/* X1BORO 0x060616B4: PAIR with X1BTL313.BIN */
+LIBSYM(X1BORO, 0x06065018) extern u8 *sc_map_header;
+LIB(X1BORO, 0x060616B4) gh_undefined4 sc_boro_060616B4(short param_1,short param_2,short param_3,short param_4,short param_5,short param_6)
+{
+  int iVar1;
+  gh_undefined4 pipe_r0;
+  gh_undefined4 uVar2;
+  short sVar9;
+  gh_uint uVar3;
+  gh_uint uVar4;
+  gh_uint uVar5;
+  short sVar10;
+  gh_uint uVar6;
+  gh_uint uVar7;
+  gh_uint uVar8;
+  gh_ushort *puVar11;
+  int iVar12;
+  gh_dword dVar13;
+  int iVar14;
+  gh_uint uVar15;
+  gh_uint uVar16;
+  
+  if ((*(*(u8 *volatile *)((u32)((u32)&sc_map_header))) & 2) == 0) {
+    uVar2 = 0;
+  }
+  else {
+    iVar12 = 0;
+    dVar13 = (*(volatile u32 *)0x00292010);
+    if ((*(*(u8 *volatile *)((u32)((u32)&sc_map_header))) & 0xc0) == 0x80) {
+      dVar13 = 0x60a0000;
+    }
+    if (0 < param_6) {
+      do {
+        iVar14 = 0;
+        if (0 < param_5) {
+          do {
+            sVar9 = param_1 + (short)iVar14;
+            uVar3 = (gh_uint)sVar9;
+            iVar1 = -(int)(short)(param_2 + (short)iVar12);
+            uVar15 = iVar1 + 0x3f;
+            uVar4 = uVar15;
+            if ((int)uVar15 < 0) {
+              uVar4 = iVar1 + 0x42;
+            }
+            if ((int)uVar3 < 0) {
+              uVar3 = uVar3 + 3;
+            }
+            uVar5 = uVar15;
+            if ((int)uVar15 < 0) {
+              uVar5 = iVar1 + 0x42;
+            }
+            sVar10 = param_3 + (short)iVar14;
+            uVar6 = (gh_uint)sVar10;
+            iVar1 = -(int)(short)(param_4 + (short)iVar12);
+            uVar16 = iVar1 + 0x3f;
+            uVar7 = uVar16;
+            if ((int)uVar16 < 0) {
+              uVar7 = iVar1 + 0x42;
+            }
+            if ((int)uVar6 < 0) {
+              uVar6 = uVar6 + 3;
+            }
+            uVar8 = uVar16;
+            if ((int)uVar16 < 0) {
+              uVar8 = iVar1 + 0x42;
+            }
+            iVar14 = iVar14 + 1;
+            puVar11 = (gh_ushort *)
+                      (((((int)uVar7 >> 2) * 0x10 + (int)(short)((uVar6 & 0x3ffff) >> 2)) * 0x10 +
+                       (uVar16 - (uVar8 & 0xfffffffc)) * 4 + (int)(sVar10 % 4)) * 2 + dVar13);
+            *puVar11 = *puVar11 & 0xff00 |
+                       *(gh_ushort *)
+                        (dVar13 + ((((int)uVar4 >> 2) * 0x10 + (int)(short)((uVar3 & 0x3ffff) >> 2))
+                                   * 0x10 + (uVar15 - (uVar5 & 0xfffffffc)) * 4 + (int)(sVar9 % 4))
+                                  * 2) & 0xff;
+          } while (iVar14 < param_5);
+        }
+        iVar12 = iVar12 + 1;
+      } while (iVar12 < param_6);
+    }
+    iVar12 = 0;
+    do {
+      *(gh_undefined1 *)(iVar12 + 0x60b9000) = 0xff;
+      iVar12 = iVar12 + 1;
+    } while (iVar12 < 0x1000);
+    ((s32 (*)())0x06043E38)();
+    pipe_r0 = ((s32 (*)())((s32 (*)())0x06043D48))(4);
+    uVar2 = pipe_r0;
+  }
+  return uVar2;
+}
+
+/* X1BORO 0x06061DF4: PAIR with X1BTL313.BIN */
+LIBSYM(X1BORO, 0x06065018) extern u8 *sc_map_header;
+LIB(X1BORO, 0x06061DF4) void sc_boro_06061DF4(short *param_1)
+{
+  short *psVar1;
+  short *psVar2;
+  int iVar3;
+  short *psVar4;
+  int iVar5;
+  
+  iVar5 = 0;
+  if ((*(*(s8 *volatile *)((u32)((u32)&sc_map_header))) & 2) != 0) {
+    psVar2 = param_1 + 1;
+    do {
+      if (*param_1 == -1) break;
+      iVar3 = 0;
+      psVar1 = (short *)((*psVar2 * 0x40 + (int)*param_1) * 8 + 0x2c0000);
+      psVar4 = param_1;
+      do {
+        if (psVar4[2] != -1) {
+          *psVar1 = psVar4[2];
+        }
+        psVar1 = psVar1 + 1;
+        iVar3 = iVar3 + 1;
+        psVar4 = psVar4 + 1;
+      } while (iVar3 < 4);
+      psVar2 = psVar2 + 6;
+      iVar5 = iVar5 + 1;
+      param_1 = param_1 + 6;
+    } while (iVar5 < 0x1000);
+    ((s32 (*)())0x06043D48)(4);
+  }
+  return;
+}
+
 #pragma GCC diagnostic pop   /* scene_pipe.py adds its blocks above this line */
