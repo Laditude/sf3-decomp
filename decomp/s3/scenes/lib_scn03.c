@@ -7,26 +7,26 @@
 #define k03_new_obj         CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* X005 2: an object (sprite, x, y, z) */
 #define k03_obj_script      CALLF(0x0603C93C, void, (u8 *, u32))    /* X005 5 */
 #define k03_obj_goto        CALLF(0x0603C930, void, (u8 *, s32, s32, s32))   /* X005 4 */
-#define k03_divfx           CALLF(0x06005530, s32, (s32, s32))      /* slDivFX: (b << 16) / a */
-#define k03_mulfx           CALLF(0x0600A6AC, s32, (s32, s32))
+#define k03_divfx           CALLF(FN1ST(0x06005530), s32, (s32, s32))      /* slDivFX: (b << 16) / a */
+#define k03_mulfx           CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))
 #define k03_mtx_push        CALLF(0x06015620, void, (void))
 #define k03_mtx_pop         CALLF(0x06015650, void, (void))
 #define k03_mtx_unit        CALLF(0x0601568A, void, (s32))
 #define k03_rot_y           CALLF(0x06009ADC, void, (s32))
-#define k03_calc_point      CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))
+#define k03_calc_point      CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))
 #define k03_light_rec       CALLF(0x06043E5C, u8 *, (void))         /* X006 29 */
 #define k03_light_vector    CALLF(0x06043E44, void, (s32, s32, s32))   /* X006 27 */
 #define k03_map_hooks       CALLF(0x06043D24, void, (u32))          /* X006 3: the map's draw hooks */
 #define k03_map_state       CALLF(0x06043DD8, s32, (void))          /* X006 19 */
-#define k03_sys_09D0C       CALLF(0x06009D0C, void, (s32, s32))
-#define k03_sys_0CD5C       CALLF(0x0600CD5C, void, (s32))
-#define k03_sys_0DEC0       CALLF(0x0600DEC0, void, (u32))
-#define k03_sys_0E590       CALLF(0x0600E590, void, (s32))
-#define k03_sys_byte        CALLF(0x0600E59C, void, (s32, s32))
-#define k03_slot_free       CALLF(0x06013C38, s32, (void))          /* the first free VDP1 texture slot */
-#define k03_slot_set        CALLF(0x06013A80, u32, (s32, s32, s32, s32, u32, s32))  /* (i, w, h, shift, src, kind) */
+#define k03_sys_09D0C       CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define k03_sys_0CD5C       CALLF(FN1ST(0x0600CD5C), void, (s32))
+#define k03_sys_0DEC0       CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define k03_sys_0E590       CALLF(FN1ST(0x0600E590), void, (s32))
+#define k03_sys_byte        CALLF(FN1ST(0x0600E59C), void, (s32, s32))
+#define k03_slot_free       CALLF(FN1ST(0x06013C38), s32, (void))          /* the first free VDP1 texture slot */
+#define k03_slot_set        CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, u32, s32))  /* (i, w, h, shift, src, kind) */
 #define k03_gouraud_fill    CALLF(0x060135AC, void, (s32, u16 *))
-#define k03_task_add        CALLF(0x06010C64, s32, (u32, s32))
+#define k03_task_add        CALLF(FN1ST(0x06010C64), s32, (u32, s32))
 #define k03_region_check    CALLF(0x0607018C, s32, (s32, s16 *, s16 *, s16 *, s16 *))   /* X012 33 */
 
 LIBSYM(X1BTL305, 0x06063BD4) extern u32 sc_spark_script[];          /* the spark's X005 script */

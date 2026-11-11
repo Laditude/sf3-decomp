@@ -23,7 +23,7 @@
 #define END_SPRITES         0x060634C0
 #define END_ACTORS          0x060633E8
 
-#define s1st_debug_print_dec CALLF(0x06014354, void, (s32, s32, s32))
+#define s1st_debug_print_dec CALLF(FN1ST(0x06014354), void, (s32, s32, s32))
 #define x005_camera_shake   CALLF(0x0603CAB0, void, (s32, s32))    /* X005 export 36 */
 #define x006_map_request_refresh CALLF(0x06043D48, void, (s32))    /* X006 export 6 */
 #define x006_map_rebuild_blocks  CALLF(0x06043DB4, void, (void))   /* export 15 */

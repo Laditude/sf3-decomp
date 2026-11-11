@@ -4,11 +4,11 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CB28 ((s32 (*)())0x0600CB28)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_CCD4 ((s32 (*)())0x0600CCD4)
-#define s1st_E5EC ((s32 (*)())0x0600E5EC)
-#define s1st_FAE8 ((s32 (*)())0x0600FAE8)
+#define s1st_CB28 ((s32 (*)())FN1ST(0x0600CB28))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_CCD4 ((s32 (*)())FN1ST(0x0600CCD4))
+#define s1st_E5EC ((s32 (*)())FN1ST(0x0600E5EC))
+#define s1st_FAE8 ((s32 (*)())FN1ST(0x0600FAE8))
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x006_light_set_vector ((s32 (*)())0x06043E44)

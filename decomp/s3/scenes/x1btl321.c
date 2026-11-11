@@ -38,17 +38,17 @@
 #define LIGHT_SHIFT         MEMS32(0x06062DF4)      /* +4 cleared with it */
 #define CAMERA_KEPT         ((s32 *)0x06065208)
 
-#define s1st_05544          CALLF(0x06005544, void, (u32, s32))    /* a sprite command queued at a depth */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))
+#define s1st_05544          CALLF(FN1ST(0x06005544), void, (u32, s32))    /* a sprite command queued at a depth */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))
 #define s1st_rot_x          CALLF(0x06009A64, void, (s32))
 #define s1st_rot_y          CALLF(0x06009ADC, void, (s32))
-#define s1st_09D0C          CALLF(0x06009D0C, void, (s32, s32))
-#define s1st_to_screen      CALLF(0x0600C9F4, s32, (s32 *, s32 *)) /* a point to the screen (x, y): its depth */
-#define s1st_mtx_load       CALLF(0x0600CC60, void, (u8 *))        /* the matrix loaded */
-#define s1st_CD5C           CALLF(0x0600CD5C, void, (s32))
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells */
+#define s1st_09D0C          CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define s1st_to_screen      CALLF(FN1ST(0x0600C9F4), s32, (s32 *, s32 *)) /* a point to the screen (x, y): its depth */
+#define s1st_mtx_load       CALLF(FN1ST(0x0600CC60), void, (u8 *))        /* the matrix loaded */
+#define s1st_CD5C           CALLF(FN1ST(0x0600CD5C), void, (s32))
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, s32))    /* eight hex digits into text cells */
 #define s1st_mtx_push       CALLF(0x06015620, void, (void))
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the unit matrix pushed */

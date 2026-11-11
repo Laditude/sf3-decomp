@@ -21,10 +21,10 @@
 #define b7_cut_begin        CALLF(0x0602A330, s32, (void))
 #define b7_cut_end          CALLF(0x0602A33C, s32, (void))
 #define b7_set_ai_mode      CALLF(0x060701BC, s32, (s32, s32))     /* X012 37 (battle) */
-#define b7_fade_to_black    CALLF(0x0601423C, s32, (u32, u32))
-#define b7_fade_wait        CALLF(0x06014090, s32, (void))
-#define b7_text_cell        CALLF(0x06013C7C, s32, (s32, s32))     /* a text cell's address (x, y) */
-#define b7_hex_cells        CALLF(0x0600D2B4, void, (s32, s32))    /* eight hex digits into text cells (value, cell) */
+#define b7_fade_to_black    CALLF(FN1ST(0x0601423C), s32, (u32, u32))
+#define b7_fade_wait        CALLF(FN1ST(0x06014090), s32, (void))
+#define b7_text_cell        CALLF(FN1ST(0x06013C7C), s32, (s32, s32))     /* a text cell's address (x, y) */
+#define b7_hex_cells        CALLF(FN1ST(0x0600D2B4), void, (s32, s32))    /* eight hex digits into text cells (value, cell) */
 
 /* the scene's library code (lib_*.c) and others' */
 #define b7_obj_get          CALLF(FN(0x0605F3E4), u8 *, (s32))         /* sc_obj_get */

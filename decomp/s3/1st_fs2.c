@@ -28,64 +28,64 @@
 #define FS2_CMD(c, id)  do { ((u32 *)(c))[0] = 0; ((u32 *)(c))[1] = 0; FS2_B(c, 0) = (id); } while (0)
 
 /* functions of the CD access library and of the other parts, by address (the argument counts are the original's) */
-#define fs2_cd_send_reply   CALLF(0x0601FB30, s32, (s32, void *, void *))       /* send a command, read the reply */
-#define fs2_cd_send         CALLF(0x0601FB6C, s32, (s32, void *))               /* send a command, no reply */
-#define fs2_cd_send_status  CALLF(0x0601FBA8, s32, (s32, void *, void *, s32))  /* send a command, status reply */
-#define fs2_cd_status_fill  CALLF(0x0601FCA4, void, (void *, void *))           /* reply words to the status record */
-#define fs2_cd_status_call  CALLF(0x0601FC40, s32, (s32))
-#define fs2_cd_irq_flags    CALLF(0x06019304, u32, (void))                      /* the CD block's interrupt flags */
-#define fs2_cd_toc_read     CALLF(0x0601944C, s32, (u32, u32))                  /* the table of contents through the port */
-#define fs2_cd_words_read   CALLF(0x06019704, void, (void *))                   /* 8 status bytes from the registers */
-#define fs2_cd_irq_clear    CALLF(0x06019368, void, (s32))
-#define fs2_cd_reset_a      CALLF(0x06019390, void, (void))
-#define fs2_cd_reset_b      CALLF(0x060193C4, void, (u32))
-#define fs2_cd_reset_c      CALLF(0x0601FD14, void, (u32))
-#define fs2_cd_flag_wait    CALLF(0x0601964C, s32, (u32, u32 *))
-#define fs2_sr_get          CALLF(0x0601BEC4, u32, (void))                      /* hand-written: the status register */
-#define fs2_sr_set          CALLF(0x0601BEB4, void, (u32))
-#define fs2_op_run          CALLF(0x0601E194, s32, (u32, u32))
-#define fs2_file_info       CALLF(0x0601EC14, s32, (s32, void *))
-#define fs2_buffer_check    CALLF(0x0601DB98, s32, (void *))
-#define fs2_req_size        CALLF(0x0601DCCC, s32, (void *, s32, s32))
-#define fs2_pickup_state    CALLF(0x0601E8C8, s32, (void *))
-#define fs2_req_ready       CALLF(0x0601E138, s32, (void *))
-#define fs2_req_busy        CALLF(0x0601E110, s32, (void *))
-#define fs2_req_alive       CALLF(0x0601E0DC, s32, (void *))
-#define fs2_req_send        CALLF(0x0601E6E0, s32, (void *, s32))
-#define fs2_req_done        CALLF(0x0601E150, s32, (void *))
-#define fs2_req_cmd         CALLF(0x0601E0C0, s32, (void *, void *))
-#define fs2_req_flush       CALLF(0x0601FAE4, void, (void))
-#define fs2_req_clear       CALLF(0x0601DDE0, void, (void *))
-#define fs2_req_sectors     CALLF(0x0601DE08, s32, (void *))
-#define fs2_req_call3       CALLF(0x0601DE64, s32, (s32, s32, s32))
-#define fs2_drive_arm       CALLF(0x0601EF38, void, (u32))
-#define fs2_drive_ask       CALLF(0x0601EAA0, s32, (s32, s32, void *))
-#define fs2_drive_state     CALLF(0x0601EF4C, s32, (void))
-#define fs2_ready_chk       CALLF(0x0601ECEC, s32, (void))
-#define fs2_handle_flags    CALLF(0x06019EE4, s32, (void *, s32, s32, s32, void *))
-#define fs2_handle_check    CALLF(0x0601A294, s32, (void *, s32))
-#define fs2_dir_entry_next  CALLF(0x0601CD40, s32, (void *, void *))
-#define fs2_dir_entry_pack  CALLF(0x0601D0B0, void, (void *, void *))
+#define fs2_cd_send_reply   CALLF(FN(0x0601FB30), s32, (s32, void *, void *))       /* send a command, read the reply */
+#define fs2_cd_send         CALLF(FN(0x0601FB6C), s32, (s32, void *))               /* send a command, no reply */
+#define fs2_cd_send_status  CALLF(FN(0x0601FBA8), s32, (s32, void *, void *, s32))  /* send a command, status reply */
+#define fs2_cd_status_fill  CALLF(FN(0x0601FCA4), void, (void *, void *))           /* reply words to the status record */
+#define fs2_cd_status_call  CALLF(FN(0x0601FC40), s32, (s32))
+#define fs2_cd_irq_flags    CALLF(FN(0x06019304), u32, (void))                      /* the CD block's interrupt flags */
+#define fs2_cd_toc_read     CALLF(FN(0x0601944C), s32, (u32, u32))                  /* the table of contents through the port */
+#define fs2_cd_words_read   CALLF(FN(0x06019704), void, (void *))                   /* 8 status bytes from the registers */
+#define fs2_cd_irq_clear    CALLF(FN(0x06019368), void, (s32))
+#define fs2_cd_reset_a      CALLF(FN(0x06019390), void, (void))
+#define fs2_cd_reset_b      CALLF(FN(0x060193C4), void, (u32))
+#define fs2_cd_reset_c      CALLF(FN(0x0601FD14), void, (u32))
+#define fs2_cd_flag_wait    CALLF(FN(0x0601964C), s32, (u32, u32 *))
+#define fs2_sr_get          CALLF(FN(0x0601BEC4), u32, (void))                      /* hand-written: the status register */
+#define fs2_sr_set          CALLF(FN(0x0601BEB4), void, (u32))
+#define fs2_op_run          CALLF(FN(0x0601E194), s32, (u32, u32))
+#define fs2_file_info       CALLF(FN(0x0601EC14), s32, (s32, void *))
+#define fs2_buffer_check    CALLF(FN(0x0601DB98), s32, (void *))
+#define fs2_req_size        CALLF(FN(0x0601DCCC), s32, (void *, s32, s32))
+#define fs2_pickup_state    CALLF(FN(0x0601E8C8), s32, (void *))
+#define fs2_req_ready       CALLF(FN(0x0601E138), s32, (void *))
+#define fs2_req_busy        CALLF(FN(0x0601E110), s32, (void *))
+#define fs2_req_alive       CALLF(FN(0x0601E0DC), s32, (void *))
+#define fs2_req_send        CALLF(FN(0x0601E6E0), s32, (void *, s32))
+#define fs2_req_done        CALLF(FN(0x0601E150), s32, (void *))
+#define fs2_req_cmd         CALLF(FN(0x0601E0C0), s32, (void *, void *))
+#define fs2_req_flush       CALLF(FN(0x0601FAE4), void, (void))
+#define fs2_req_clear       CALLF(FN(0x0601DDE0), void, (void *))
+#define fs2_req_sectors     CALLF(FN(0x0601DE08), s32, (void *))
+#define fs2_req_call3       CALLF(FN(0x0601DE64), s32, (s32, s32, s32))
+#define fs2_drive_arm       CALLF(FN(0x0601EF38), void, (u32))
+#define fs2_drive_ask       CALLF(FN(0x0601EAA0), s32, (s32, s32, void *))
+#define fs2_drive_state     CALLF(FN(0x0601EF4C), s32, (void))
+#define fs2_ready_chk       CALLF(FN(0x0601ECEC), s32, (void))
+#define fs2_handle_flags    CALLF(FN(0x06019EE4), s32, (void *, s32, s32, s32, void *))
+#define fs2_handle_check    CALLF(FN(0x0601A294), s32, (void *, s32))
+#define fs2_dir_entry_next  CALLF(FN(0x0601CD40), s32, (void *, void *))
+#define fs2_dir_entry_pack  CALLF(FN(0x0601D0B0), void, (void *, void *))
 #define fs2_name_cmp        CALLF(0x060210CC, s32, (void *, void *, s32))       /* compare up to n characters, 0 equal */
 #define fs2_name_copy       CALLF(0x060210F0, void, (void *, void *, s32))
 #define fs2_div             CALLF(0x06020E14, s32, (s32, s32))                  /* the compiler's signed divide */
 
 /* functions of this part, by address */
-#define fs2_cd_cmd_checked  CALLF(0x0601B4AC, s32, (void *, void *))
-#define fs2_cd_pos_pack     CALLF(0x0601B744, void, (void *, void *))
-#define fs2_cd_transfer_end CALLF(0x0601BDC0, s32, (u32 *))
-#define fs2_status_stable   CALLF(0x0601B9E8, s32, (void *))
-#define fs2_ilevel_get      CALLF(0x0601BE30, u32, (void))
-#define fs2_ilevel_set      CALLF(0x0601BE68, void, (u32))
-#define fs2_sector_bytes    CALLF(0x0601C574, s32, (u32))
-#define fs2_cd_state        CALLF(0x0601C4DC, s32, (s32 *, s32 *))
-#define fs2_state_handle    CALLF(0x0601C5AC, s32, (void *, s32, s32 *))
-#define fs2_read_plan       CALLF(0x0601C668, s32, (void *, s32 *, s32 *))
-#define fs2_interleave_map  CALLF(0x0601C48C, s32, (void *, s32))
-#define fs2_dir_read_short  CALLF(0x0601C97C, s32, (void *, void *, s32))
-#define fs2_dir_read_named  CALLF(0x0601CA00, s32, (void *, void *, s32))
-#define fs2_dir_iter_init   CALLF(0x0601CAAC, void, (void *, void *))
-#define fs2_wait_ready_n    CALLF(0x0601C8EC, s32, (s32))
+#define fs2_cd_cmd_checked  CALLF(FN(0x0601B4AC), s32, (void *, void *))
+#define fs2_cd_pos_pack     CALLF(FN(0x0601B744), void, (void *, void *))
+#define fs2_cd_transfer_end CALLF(FN(0x0601BDC0), s32, (u32 *))
+#define fs2_status_stable   CALLF(FN(0x0601B9E8), s32, (void *))
+#define fs2_ilevel_get      CALLF(FN(0x0601BE30), u32, (void))
+#define fs2_ilevel_set      CALLF(FN(0x0601BE68), void, (u32))
+#define fs2_sector_bytes    CALLF(FN(0x0601C574), s32, (u32))
+#define fs2_cd_state        CALLF(FN(0x0601C4DC), s32, (s32 *, s32 *))
+#define fs2_state_handle    CALLF(FN(0x0601C5AC), s32, (void *, s32, s32 *))
+#define fs2_read_plan       CALLF(FN(0x0601C668), s32, (void *, s32 *, s32 *))
+#define fs2_interleave_map  CALLF(FN(0x0601C48C), s32, (void *, s32))
+#define fs2_dir_read_short  CALLF(FN(0x0601C97C), s32, (void *, void *, s32))
+#define fs2_dir_read_named  CALLF(FN(0x0601CA00), s32, (void *, void *, s32))
+#define fs2_dir_iter_init   CALLF(FN(0x0601CAAC), void, (void *, void *))
+#define fs2_wait_ready_n    CALLF(FN(0x0601C8EC), s32, (s32))
 
 /* ---- CD block commands ---- */
 

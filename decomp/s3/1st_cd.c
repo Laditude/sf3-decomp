@@ -11,8 +11,8 @@
 #include "1st_cdfs.h"
 
 #define CD_SEEN          (*(volatile u16 *)0x060239E4)  /* the flags seen and not yet consumed */
-#define cd_xfer_ready    CALLF(0x0601BD38, s32, (s32))   /* file system: wait for "data transfer ready" */
-#define cd_xfer_end      CALLF(0x0601BDC0, s32, (s32 *)) /* file system: end the transfer, the words it counted */
+#define cd_xfer_ready    CALLF(FN(0x0601BD38), s32, (s32))   /* file system: wait for "data transfer ready" */
+#define cd_xfer_end      CALLF(FN(0x0601BDC0), s32, (s32 *)) /* file system: end the transfer, the words it counted */
 
 ORIG(0x06019368) void cd_flags_write(u32 v);
 ORIG(0x0601964C) s32 cd_flags_wait(u32 mask, u32 *got);

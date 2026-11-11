@@ -14,28 +14,28 @@
 #define s1st_15650          CALLF(0x06015650, s32, (void))         /* the matrix popped */
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the unit matrix pushed */
 #define s1st_1568A          CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
-#define s1st_09D28          CALLF(0x06009D28, void, (void))
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
+#define s1st_09D28          CALLF(FN1ST(0x06009D28), void, (void))
 #define s1st_153F0          CALLF(0x060153F0, void, (void))
 #define s1st_153D8          CALLF(0x060153D8, void, (void))
-#define s1st_9BF8           CALLF(0x06009BF8, void, (u32, u32, s32))   /* the camera (position, target, roll) */
-#define s1st_FAE8           CALLF(0x0600FAE8, void, (void))
-#define s1st_0A274          CALLF(0x0600A274, void, (s32 *))       /* the matrix stored (out) */
-#define s1st_CC60           CALLF(0x0600CC60, void, (u32))         /* the matrix loaded */
-#define s1st_C91C           CALLF(0x0600C91C, s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
-#define s1st_15740          CALLF(0x06015740, void, (u32))         /* a model drawn */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
-#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (0x280: none) */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
+#define s1st_9BF8           CALLF(FN1ST(0x06009BF8), void, (u32, u32, s32))   /* the camera (position, target, roll) */
+#define s1st_FAE8           CALLF(FN1ST(0x0600FAE8), void, (void))
+#define s1st_0A274          CALLF(FN1ST(0x0600A274), void, (s32 *))       /* the matrix stored (out) */
+#define s1st_CC60           CALLF(FN1ST(0x0600CC60), void, (u32))         /* the matrix loaded */
+#define s1st_C91C           CALLF(FN1ST(0x0600C91C), s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
+#define s1st_15740          CALLF(FN1ST(0x06015740), void, (u32))         /* a model drawn */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
+#define s1st_E59C           CALLF(FN1ST(0x0600E59C), void, (s32, s32))
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle (0x280: none) */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
 #define x005_alloc          CALLF(0x0603C984, u8 *, (void))        /* X005 export 11: an object */
 #define x005_move_to        CALLF(0x0603C930, void, (u8 *, s32, s32, s32))   /* export 4 */
 #define x005_set_script     CALLF(0x0603C93C, void, (u8 *, u32))   /* export 5 */

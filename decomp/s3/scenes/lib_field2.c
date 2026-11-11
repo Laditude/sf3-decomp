@@ -22,24 +22,24 @@
 #define s1st_15620          CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_15650          CALLF(0x06015650, s32, (void))         /* the matrix popped */
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the unit matrix pushed */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
-#define s1st_FAE8           CALLF(0x0600FAE8, void, (void))
-#define s1st_CC60           CALLF(0x0600CC60, void, (u32))         /* the matrix loaded */
-#define s1st_15740          CALLF(0x06015740, void, (u32))         /* a model drawn */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* integer square root */
-#define s1st_sqrtfx         CALLF(0x0600A6E4, s32, (s32))          /* square root << 8 (of a 16.16 square) */
-#define s1st_copy           CALLF(0x06016ED4, void, (const void *, u32, s32))   /* (source, destination, bytes) */
-#define s1st_print_fixed    CALLF(0x0600CB34, void, (s32, u32))    /* a 16.16 number at a text cell (debug) */
-#define s1st_fade_in        CALLF(0x06014260, void, (u32, s32))    /* the colour offset back to 0 (layers, frames) */
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
+#define s1st_FAE8           CALLF(FN1ST(0x0600FAE8), void, (void))
+#define s1st_CC60           CALLF(FN1ST(0x0600CC60), void, (u32))         /* the matrix loaded */
+#define s1st_15740          CALLF(FN1ST(0x06015740), void, (u32))         /* a model drawn */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_E59C           CALLF(FN1ST(0x0600E59C), void, (s32, s32))
+#define s1st_isqrt          CALLF(FN1ST(0x0600A6B8), s32, (s32))          /* integer square root */
+#define s1st_sqrtfx         CALLF(FN1ST(0x0600A6E4), s32, (s32))          /* square root << 8 (of a 16.16 square) */
+#define s1st_copy           CALLF(FN1ST(0x06016ED4), void, (const void *, u32, s32))   /* (source, destination, bytes) */
+#define s1st_print_fixed    CALLF(FN1ST(0x0600CB34), void, (s32, u32))    /* a 16.16 number at a text cell (debug) */
+#define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (u32, s32))    /* the colour offset back to 0 (layers, frames) */
 #define x002_cut_begin      CALLF(0x0602A330, s32, (void))         /* X002 export 68 (cutscene_begin) */
 #define x002_cut_end        CALLF(0x0602A33C, s32, (void))         /* X002 export 69 (cutscene_end) */
 #define x006_light          CALLF(0x06043E5C, u8 *, (void))        /* X006 export 29: the light record */

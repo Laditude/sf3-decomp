@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_06060F2C ((s32 (*)())FN(0x06060F2C))
-#define f_06061F34 ((s32 (*)())0x06061F34)
+#define f_06061F34 ((s32 (*)())FN(0x06061F34))
 undefined4 f_0605E078(void);
 void f_0605E17C(void);
 undefined4 f_0605E724(void);

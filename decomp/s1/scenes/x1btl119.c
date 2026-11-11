@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define f_0605E794 ((s32 (*)())FN(0x0605E794))
 undefined4 f_0605E4B0(void);
@@ -482,7 +482,7 @@ ORIG(0x0605EDAC) void f_0605EDAC(void)
   x022_actor_turn_to(0x3d, -0x4000);
   x022_wait(0xa);
   s1st_sound_cmd(0x11);
-  ((s32 (*)())0x060142A8)((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
+  ((s32 (*)())FN1ST(0x060142A8))((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
   x022_wait(0xa);
   x022_actor_boing(0x3d, 2);
   x022_wait(0xa);
@@ -508,7 +508,7 @@ ORIG(0x0605EDAC) void f_0605EDAC(void)
   ((s32 (*)())0x603cab0)(0x30000, 3);
   s1st_sound_cmd(0x218);
   x022_flash_wait();
-  ((s32 (*)())0x060142A8)((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
+  ((s32 (*)())FN1ST(0x060142A8))((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));
   ((s32 (*)())0x2718428)(0x3d, 1);
   ((s32 (*)())0x603cab0)(0, 0);
   s1st_fade_in((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));

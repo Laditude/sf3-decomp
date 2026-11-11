@@ -102,9 +102,9 @@ KEEP(0x06004328)
 #define SGL_HOOK        MEM32(0x0600433C)     /* one-shot function the V-blank-out handler runs once */
 
 #define sgl_irq_set     ((void (*)(s32, u32))MEM32(0x06000300))   /* the BIOS: a function for an interrupt vector */
-#define sgl_dsp_irq     CALLF(0x060103EC, void, (void))
+#define sgl_dsp_irq     CALLF(FN(0x060103EC), void, (void))
 #define sgl_sound_poll  CALLF(0x0602137C, s32, (s32, s32))
-#define sgl_f5488       0x06005488
+#define sgl_f5488       FN(0x06005488)
 #define SGL_VT          MEM32(0x06000300)
 
 ORIG(0x060041A6) void sgl_dma1_start(u32 src, u32 dst, u32 count);

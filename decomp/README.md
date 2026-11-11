@@ -181,12 +181,124 @@ and a mutation that isn't caught can mean the random ranges miss the state (a re
   (S3 984, S1 568, S2 983, PD 103). In a slotted build it is the number itself, so packed builds are byte-identical
   (all four discs checked); relink.py compiles with `-DFN_LINKED`, where it is a symbol at the function's new
   address. Numbers inside a function (not at its start) are listed, not changed. verify_cache's test key reads
-  FN(0xADDR) as 0xADDR.
+  FN(0xADDR) as 0xADDR. FN() takes a number only: around a symbol (`FN((u32)&name)`) the relinked compile fails, and
+  a symbol moves with its function anyway (lib_xdisc.c's X1BTL329 blocks had three, 11 Nov 2026).
+- **What round 12's relink refused, 11 Nov 2026** (relink.py `--all` on all four discs; fully-C files relinked: S3
+  147 -> 166 of 167, S1 123 -> 154 of 159, S2 144 -> 193 of 194, PD 19 -> 25 of 25):
+  - *Numbers naming the file's code* (S3 14 files, S1 22, S2 42, PD 6): C written since symbolize.py's run of 9 Nov.
+    `symbolize.py --apply` on those files (233 numbers in 82 files; packed builds byte-identical), and FN() by hand
+    where the block move's main entry became a function (below: S3 X1BTL91, X1DESUTO, S1 X1BTL102, X1INKA00, X1RINO,
+    X1S_RM04, S2 X1SUWAN, X1SWND, X1S_DECK, X1S_ROYA). Two numbers weren't addresses: S3 X1DLMAN2/X1DLMANT's
+    `x022_actor_walk_to(7, 0x39c0000, 0x6060000)`, a 16.16 position, now `0x606 << 16`, and S2 X1BTL219's record
+    table base 0x06063C48 (inside 0x06063BC8's code; ids 224-229 only, whose records are data at 0x060646C8),
+    now `B219_TBL` written from there. Both had also ended a slot (hybrid.py's CKEEP): those slots are whole again,
+    so the packed builds' layout changed (X1BTL219: 4 functions kept original before now fit as C; their code and
+    every other function's is the same, function tests the same or better).
+  - *Original code branching into C that moves* (S3 4, S1 4, S2 4): SHC's block move's main entry, which the finder
+    now takes (analysis VERSION 5, `_branches_into()`): `sc_movmem` is C there in 31 files. relink.py's check now
+    also follows names (`hidden_code(..., named)`): where the C called `sc_movmem` by name and the file had no linked
+    copy, the name was the original routine, which a relink left where it was with its `bf` into the moved
+    remainder. 14 S3 files and PD X1PD_MAP had been relinked so in round 12 (the routine sits in debug code such as
+    X1BUBBLE's camera, so the pre-load tests never ran it); relinked again with it in C.
+  - *Code named as a LIBSYM plus an offset* (S3 X1BTL399, X1YSKI00; S2 X1BTL226, X1MGMA02 behind the numbers): a
+    LIBSYM at the function (`scs_btl399_0605E6A0`, `s2s_btl226_06061138`, `sc_wave_apply`/`sc_wave_scroll` there).
+  - *The code needs more than the region* (S1 10, S2 4 in round 12; now S1 10, S2 6, S3 1 with X1BTL91, X1BTL228
+    and X1SWND behind the other refusals). The C is already `-Os` (hybrid.CFLAGS); `-O2` is 3-8% bigger, `-Oz` the
+    same as `-Os`, single flags at most 0.6% smaller. Most of the shortfall was relink.py's placement in the
+    original's order, which leaves the gap before an island empty when the next function doesn't fit it: where that
+    order fails, relink.py now places the functions largest first into the lowest gap each fits (`first_fit()`; the
+    map says "first-fit"), so every file the order fits keeps its layout. That relinks 10 of the 17 (S1
+    X1BTL104/106/108/113/198, S2 X1BTL202/222/56/228, X1SWND). **The other 7 stay packed** (S1 X1BTL02, 101, 103,
+    107, 109, S2 X1BTL209, S3 X1BTL91: 188-1,116 bytes short, each with one large function the packed build keeps
+    original whose C is 25-45% bigger) until the whole-game link, where the data after the code can move with
+    symbols: growing the file into its last CD sector would hold all but X1BTL02, but every file's own variables
+    start right at its end, so they move too (symbols for every number naming them, pointer words in the data
+    relocated).
+  Checked: the packed builds of all four discs rebuilt and compared with round 12's, byte-identical but for the
+  new `sc_movmem` slots (31 files, that slot only), X1DLMAN2/X1DLMANT/X1BTL219's slot layout (every function's code
+  the same) and other sessions' edits; function tests of the changed files the same or better (`sc_movmem` against
+  the original main entry on counts 0-100: the same; the grid's negative counts run the original into the bytes
+  before its 16-word copy, the remainder's entry contract); pre-load lockstep of the 111 newly or differently
+  relinked files: all pass but S1 X1DREAM row 4 (the new game's stat rolls, as its packed build since 8 Nov) and S2
+  X1BTL220 row 26 (logic the same apart from speed, a flag set and clear a frame apart in the call order, as its
+  packed build). With first-fit, relink `--all` again on the four discs: every file relinked before byte-identical
+  (S3 166, S1 149, S2 188, PD 25), the 10 new ones' pre-load lockstep all pass (5 identical, 5 the same apart from
+  speed).
 - **Data after a function's code, inside its slot** (strings, a literal pool another function reads) is lost when
   the slot's C is written there: `KEEP(0xADDR)` at the data's start ends the slot so the original bytes stay. Found 9
   Nov 2026 by looking at numbers that point inside a slot: PD X1SEWIN's "Sound Effects"/"Jingle" labels were blank
   in the packed build. The S1 X1SARA3 / S2 X1SAR_W twins read literal-pool constants as bytes (Ghidra's DAT_ for an
   unfolded pool word): the flag 0x433 test and the store to 0x06023B04 were wrong.
+- **Normal linking of the engine modules (F2b), 11 Nov 2026: `python -I tools/decomp/relink_modules.py scan | build
+  [MODULE...]`** (output `Work/decomp_build/S3/modules_relinked`: each module at the original's size, its `.map`,
+  `manifest.json` in modules12p's shape with `relinked`, the code region and the old -> new map). **scan** first:
+  everything that names a module's code by address (`scan.txt`, `scan.json`): numbers in all the C (decomp/s3, every
+  disc's scene C, the headers), words in the S3 files' data and in the literal pools of code that stays original
+  (modules, 1ST, scene files, X5 banks), branches of a module's own original code into its C. Each reading is FIX (the
+  relink handles it), KEEP (original code that stays put), INFO (a module's variable past its file's end over
+  another's code, a coincidence: not a code reference), PIN (another file names a C function's start: it keeps its
+  address) or STALE (the middle of code: only the developer-test scenes). **build**: the module's C (and its "..."
+  includes) copied with every number naming one of its own C function starts written `FN(0x...)` (no repo change;
+  the scan's FIX own C: tasks, callbacks, CALLF wrappers, 1-184 a module), compiled with `-DFN_LINKED` (SAVEMAC
+  wrappers as hybrid.py's), the functions laid out in the original's order from the code region's start, each at its
+  section's alignment, around the islands (every byte of the region outside a C slot of the packed build: data
+  between functions, KEEP/POOL/CKEEP remainders, original code that stays) and the PINs (at their own addresses; a
+  PIN whose C exceeds its slot fails the build); a function only goes where the files that overwrite the module
+  there (hybrid.pack_parts: X012's end under X023 and the other 0x06078000 overlays, X005's under X046, X013's head
+  under combat data) are among those that overwrite its own slot. Then the export stubs and every 4-aligned word
+  outside the new code naming a C function's start (data, islands, the header) get the new address; one at 2 mod 4
+  or naming the middle of code is listed in the map, not changed. The packed build's KEPT functions are linked as C.
+  The relinked file is a drop-in: the code region less what the C needs is free (nops) at the end and between zones.
+  **Results (11 Nov):** 34 of 35 modules relink in their windows (none overruns; 497 KB of code in 587 KB of code
+  regions, the rest free at the regions' ends and between zones); every function's code is the packed build's but
+  for own-function addresses, except 35 that compile differently once a number is a symbol (register choice, a
+  branch's length: X007 1, X008 1, X009 9, X014 1, X025 1, X039 14, X049 8). Those 35 and the 24 the packed build
+  keeps original (so its tests never ran their C in place) were tested by funcdiff on the relinked build
+  (`emu/relink_funcdiff.py`: each function called where the relink put it; the state's RAM pointers to the module's
+  moved functions given the new layout first, as an install does; the outcome read at the original's layout, a value
+  equal to a moved function's new start counting as its old one, an old start marked): captures and the grid, 59
+  functions, identical but for differences the packed build shows too (X039 0x060C398C's restored SR, X049
+  0x06049690's r0 from the void error report, 0x0604DA2C's r7 on a junk-pointer call) and X035 0x060889B4, an
+  interactive pick that stops at the step limit elsewhere in each (identical with X021's pick answered, `--stub
+  0606806C=2/1/0/3/-1 --stub-captured`). Two harness lessons: X007 0x06056138 stores its callback (0x06056070, now
+  0x06055DA4) in an object, the same function; X039 0x060C113C's captured call jumped through the PCM handle's
+  callback, which the state holds at the old address, into freed space. Power-on (`bootstep.py --title --auto`,
+  12,000 frames, an image with the 34 relinked modules and the packed 1ST against the original disc): the same result
+  as the image with the 35 packed modules, byte for byte in the verdict (54/52 states, the new game's 441 stat bytes
+  drawn at another speed, equal on 803 frames); `--auto` alone, 6,000 frames: 28/28 states in order, equal on 803
+  frames, 331 stat bytes (packed 330). Whole-system lockstep with the 34 relinked modules installed whole
+  (`system_lockstep.py --modules .../modules_relinked`, all 169 files' states, `--freeze-rng --no-scene`, as
+  syslock12p): 21 files with different logic, as the packed baseline (syslock12p + syslock12p_rest: 21); 17 the
+  same files, all AI battles; X1BTL311, X1BTL322, X1BTL328 one logic byte each in an AI battle (X1BTL330, X1BTL331
+  the other way round), the runs parting from the original at the same frame as the packed ones: the AI-timing
+  class; X1DAIDAI's story state sc133_s0607 254 frames late where the packed run passed, but the relinked run keeps
+  within 13 frames of the packed one over 3,600 frames and both are ~250 behind the original from frame ~1,550 (the
+  packed verdict passed by the combined-states rule); X1RYUTA (developer test, its stale calls into X006's middle)
+  stalls packed and not relinked, by chance. Installed whole in 135-463 of the 463 states each (X003, X005, X006,
+  X008, X013, X015, X017, X021, X022, X023, X039 as the states load; X007, X011, X012, X014, X019, X031, X045 at a
+  battle's or combat's loads; X018, X024, X032, X033, X049 a few), X001 and X002 in 2 (running in the rest: power-on
+  covers them). With `--image` (the system run on a disc with the 34 relinked modules, the game loading them itself:
+  X007/X011/X012/X014 in 135 states, X045 113, X031 102, X019 76, X033 20, X024 11, X032 9, X009 and X049 2, and
+  X019 and X022's battle loads, which run in the frame their load ends, now covered): the same 21 files, the same
+  differences. Open: X1DAIDAI sc133_s0607 (packed and relinked both ~250 frames behind the original from frame
+  ~1,550; `Work/decomp_build/S3/modules_relinked/x1daidai_sc133_s0607_timeline.txt`).
+  PINs: X022 0x06072C3C (S2 X1BTL221 calls it directly; X1BTL304 now calls 0x06071A10 through export 96), X048/X049 0x06048D0C (S1/S2 X1ENDING's task: the first function, in place
+  anyway). The X011/X017/X021 strings marked ENTRY are KEEP now (packed builds byte-identical).
+  **1ST doesn't relink on its own** (`scan.txt`'s first section): it has no export table, so everything calls it by
+  address; 207 of its C functions are named from outside (2,870 numbers in the modules' and scenes' C, 227 literal
+  words in original code that stays, 33 data words, one branch of its own hand-written code), and 100 of those have C
+  larger than their slot (2,942 bytes over), so they can't keep their addresses. Its relink is the whole-system link
+  (the next stage): every module's and scene's C built against one symbol map, 1ST's callers included, and those
+  original code and data words relinked or rewritten. Until then 1ST stays packed.
+  **Tests.** `emu/system_lockstep.py --modules .../modules_relinked --log-dir ...` installs a relinked module whole
+  (`emu/relink_norm.py`): only when nothing runs inside its code (no word of either CPU's live stack, PC, PR or a
+  register in it, from the save state's SH-2 sections) and RAM holds the original's code; pointers elsewhere in RAM
+  naming one of its function starts move to the new address (code regions skipped: a literal there can equal a start
+  by chance, X002's 0x06037000); tried as the state loads, after each load from the disc and every 30 frames while it
+  runs. The logic comparison maps only the code pointers of X005's 80 objects (+0x58, +0x70): a new start read as the
+  function's old start, an old start of a moved function marked (a stale pointer differs). A planted fault (the
+  relinked X005's VM made to return at once) is caught: DIFFERS on 3,000 frames. X001 and X002 run in every state
+  (their exports are the main loop), so they are tested from power-on (bootstep on an image with the modules).
 
 ## Scene files (S3's 169 X1*.BIN, loaded at 0x0605E000; 2 Nov 2026)
 
@@ -230,7 +342,20 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
   header targets, the battle files' s16 lists and pointer tables, X1BTL308's `rts` with a multiply in its delay slot;
   S1 14, S2 19, PD 1), none in C but S3 X1BTL304's 0x06064EF4, whose empty C had written `rts; nop` over the first
   record of a table its other functions read.
-  `SCENES_CACHE=FOLDER` keeps a session's analysis cache apart from the shared one (a subfolder per disc). A scene's
+  Since 11 Nov 2026 (VERSION 5) a start whose walk touches known code only by branching to whole functions at their
+  start is taken too (`_branches_into()`): SHC's block move, whose main entry ends with `bf` to its remainder routine
+  0x60 before it. Where the remainder was found first (a gap's first word: S3 X1ASBRK3 0x06062580, the library's
+  `sc_movmem_tail`), the main entry was left out, so its bytes stayed original and the C's calls to `sc_movmem` went
+  to them. 31 starts came in (S3 22, S1 4, S2 4, PD 1; the code/data register's 30 "sc_movmem entries" and S3's
+  unused X1BTL399), each with `sc_movmem`'s signature (it includes the remainder's code, as X1AHIRU 0x06060DDC's
+  does), so the library links `sc_movmem` there; no other start changed on the four discs. `sc_movmem_tail`'s C is
+  now entered by nothing (only the original main entry branched to it).
+  `SCENES_CACHE=FOLDER` keeps a session's analysis cache apart from the shared one (a subfolder per disc). Since 11
+  Nov 2026 a cache file is written whole and then put in place, so a process reading it meanwhile never sees half
+  of one (several rebuild at once after a VERSION change). It doesn't explain S1 X1INKA00's one packed build of
+  that morning whose literal named a moved function's code instead of its slot (0x060609D4 for 0x06061B28): that
+  build read only a private cache nothing was writing, its slots and generated C were those of every later build,
+  and only hybrid.py's relocation fix had not happened; three rebuilds since gave the right bytes (unexplained). A scene's
   own C may mark original code that its C makes unreachable `TAIL(0x...)` (S3 X1DREAM's far blocks): tails() counts it.
 - **States**: `python -I emu/scene_states.py [ROWS]` makes `Work/runs/scenes/sc<N>_load.state` and `sc<N>_end.state`
   for every row of S3's scene table through the debug scene select (169 rows; 25 s each). `--save FILE:RECORD`
@@ -589,6 +714,54 @@ code, about 11,000 copies) and about 2,100 that belong to one scene or a pair. T
     overlay a scene loads, a valid structure instead of junk grid pointers. Test data built for it lives in
     `Work/decomp_build/<D>/scenes/testdata/`. The PD's fixers (5 Sonnet lists, 33 packets, 5 Nov) merged 19 and
     showed most of the rest equal only with such options.
+  - **The kept functions tested unpacked** (11 Nov 2026). The C of functions a packed build keeps original
+    (`kept original (no place)`) never runs there, so the files holding them (S3 26, S1 54, S2 34, PD 2) were built
+    unpacked into `scenes_unpacked/` (overflow in cartridge RAM) and tested; 21 faults in 14 files, most in kept
+    functions. What changed in the tools:
+    - scene_test's automatic stubs (`auto_directive`) read a function's body with the macros it names and the bodies
+      of the file's functions it calls, by name or address, those again likewise (`reached()`): X022 calls inside a
+      macro (S3 X1BTL319's `SWITCH_TURN`, X1BTL328/329's `b8_cut_begin`) or behind an in-file wrapper (X1BTL319's nine
+      `switch_N`) had run X012's code at X022's slots on leftover registers. X022's slot table covers its 107 slots
+      (it stopped at 96: `unit_sync_grid` is 96). A slot the C declares itself, `CALLF(addr, type, (params))`, and
+      names by no scene.h name is compared by those parameters (X1BTL329's AI hooks call X012's occ_get, two, where
+      X022's camera_rotate has four). Test options changed for 1,420 functions of the four discs' own C, 373 newly
+      stubbed. A function whose test only ever reached the step limit, or a junk path before, can now differ: the
+      new differences were real bugs (S3 X1BTL306's growl counter, S2 X1BTL228's rows) or a call needing its own
+      directive (S3 X1RYUTA 0x0601296C, the middle of 1ST's sound pump). After the FN1ST() wraps (round 13) scene.h's
+      names are read through `FN1ST(0x...)`/`FN(0x...)` too: unread, the 1ST waits (`s1st_wait_frames`, `fade_wait`
+      ...) went unstubbed in every function calling them by name (S3 X1BTL320 0x06061A14 ran past its wait into junk).
+      Reaching further found real C faults (PD X1BTLP02 0x0605E28C: one deployment table for the three branches; the
+      drafts' `(s16)((int)(short)(v >> 16) << 16)`, always 0, for an actor's z passed to camera_move or walk_to, where
+      the original passes the whole `swap.w; exts.w; shll16`: S2 X1GURABI, X1SAR_E5 twice, S1 X1HOME) and
+      two test artefacts: X1DREAM 0x0605E714 (S3, PD) calls X032 and X033, which it loads itself (loads stubbed: the
+      state's bytes ran), so its directive stubs their exports; the port's cart hooks 0x02718428 and 0x027180E0 read
+      two registers (funcdiff ARGS_READ; S1 X1BTL114, X1BTL119, X1OP103 compared leftover r7s); the battle AI's target
+      pickers (S1 X1BTL123, X1BTL128, S2 X1BTL217, PD X1BTLP06/08/09/10), whose only wait is a debug print's under flag
+      0x11e, reach X012's occ_get through an in-file helper, and the automatic rule compares X022's counts: they have
+      directives with X012's (a rule by the C's x012_ names would be wrong: the drafts give X012 names to X022's
+      cutscene calls, `x012_unit_slot_param` for `actor_turn_to`, `x012_e19` for `say`).
+    - verify_cache's test key includes the `/* funcdiff: */` directives (a directive added to C whose code didn't
+      change kept the old result). Its WORSE for a file with no earlier result means only "new, with differences".
+    - **Ghidra's frame arrays never stored**, the class most of the bugs were: a list the original builds in its
+      prologue at r15+0.. (actor ids walked or scripted together, X022 0x06070030's character list, a grid of rows)
+      reached the draft as stack-argument variables (`a4 = 0x1f; a5 = 0x3d; ...`) or as separate `asStackY_*`
+      arrays, while the call passes `&pipe_frame[0]`, which nothing wrote: the callee read stack junk. Found in S3
+      X1BTL91 (2), X1BTL92 (2), X1BTL95 (2), X1BTL96 (2; 0x0605E6CC was placed C in the packed build), S1 X1BTL101
+      (2), X1BTL103, S2 X1BTL228 0x0605F788 (as S2 X1BTL214 before). Look for it in every draft with `pipe_frame`:
+      the original's constant stores between `add #-N,r15` and its first call against the C's writes to pipe_frame.
+      Other faults found: a camera pointer typed `u32 *` (X1HNEND2: the yaw read from +4, the pitch stored as a word),
+      an argument read through a pointer Ghidra never set (S1 X1BTL108 `pbVar5`), a callee's dropped arguments (S1
+      X1BTL111 `f_060602C8(id, x, z)`, X1BTL117 the port's hook `0x027180E0(id, 1)`), s16 table entries read as bytes (S2 X1BTL228), an engine export called at its
+      code address instead of its slot (S3 X1BTL304, `x022_unit_sync_grid`), and a leftover register the original
+      passes (S1 X1BTL102: 1ST's frame wait leaves r5 = 3, which reaches `x007_unit_obj_replace`).
+    - The unpacked lockstep is not a reference for long cutscenes in the overflow: S1 X1BTL101 0x0605E2E0 (its battle's
+      opening) drifts from frame 239 (X003's text window opens about 66 frames earlier, sound 0x203 vs 0x201), and the
+      original's own code copied to the same cartridge address drifts the same way, to the frame: code in cartridge
+      RAM runs slower, and the engine's frame timing shows it. The same for the nine other battle openings whose
+      unpacked lockstep differed (S1 X1BTL105, 112, 115, 126; S2 X1BTL202, 203, 204, 209, 214): each verdict line
+      repeated exactly with the original's code in the kept functions' overflow places (the check is a scratch tool,
+      orig_in_cart.py: the hybrid's `.ovl` with each kept function's slot bytes of the original written at its
+      overflow address). The packed build keeps these functions original, so it is unaffected.
 - **The other discs** (4 Nov 2026): `scenes.py --disc S1|S2|PD` (or `SCENES_DISC`) builds the scene files the
   unified build carries for Scenario 1, 2 and the Premium Disc from the same library. Its originals are
   `port_scenes.py`'s bank files (`Work/port/<D>bank/mod/<prefix>S<id>.BIN`: retargeted to S3's engine, message ids
@@ -731,12 +904,14 @@ options on: `hybrid.py ... --profile decomp/profiles/definitive.txt` (or `--opt 
 
 | Option | Module, function | Fix | Checked |
 |---|---|---|---|
+| `FIX_ITEM_COUNTER` | X002 0x0602AB00 (x002_recompute) | item trait 20 (counter bonus) adds to record +0xAB, as trait 19 does to +0xAA; the original has no case for it, so "Counter +N" items did nothing (BUGS_AND_FIXES §1, 11 Nov 2026) | Reference build byte-identical (X002 equal to modules12p); funcdiff with a Counter Sword on character 0: only +0xAB differs (0 vs 20); characters 7 and 20 the same |
 | `FIX_EXP_TIERS` | X013 0x06082268 (damage EXP) | the attacker's effective level by S3's tiers (+10 above class 31, 20 more above 71, as X002 0x0602A7F8) instead of S1/S2's boundary 63 (BUGS_AND_FIXES §1) | Reference build byte-identical to the X013 hybrid; Definitive differs in two bytes (the two constants); funcdiff Definitive against X013 with SF3X build 42's two-constant patch: the same on the 31 captured calls (`x013p_s3_*`) and 3,600 runs with the attacker's class random (character 7, state 7), against the original X013 different (30 Oct 2026) |
 | `FIX_BOSS_RULES` | X013 0x0608030C (the snapshot), 0x06083AAC (the special a side shows) | the bosses' rules (classes 86, 106, 164) for enemy units only (id bit 0x80), not for party units with those class ids | Reference build byte-identical; funcdiff against X013 with SF3X build 42's two patches: the same for party character 7 in classes 86, 106 and 164 and an enemy in 86 and 164, with and without flag 0x135, against the original different for the party cases and the same for the enemies; the captured calls of the 7 battle folders the same (30 Oct 2026) |
 | `PD_FLYERS_STATUS40` | X013 0x06085D00 (status 0x40) | movement types 5 and 6 immune, not 6 alone (the PD's) | against X013 with SF3X build 52's patches: the same for movement types 4, 5, 6 and 400 random ones; against the original different for type 5 only (30 Oct 2026) |
 | `PD_SPELL68_CHECK` | X013 0x0608443C (a spell's hit) | spell 68's status 0x40 through that check with no terrain test, not set unconditionally (the PD's) | the same as SF3X's patch with the target's movement type 4, 5, 6 and 2,400 random runs; against the original different (30 Oct 2026) |
 | `PD_CONFUSE_LEVELS` | X013 0x06085458 (the Confuse family) | the level tests "above 0", so levels 3-4 act as level 2 (the PD's) | the same as SF3X's patch on 600 runs with the level random; against the original different (30 Oct 2026) |
 | `FIX_STAFF_SPARKS` | X014 0x060907B0 (a model's weapon kind) | item types 60-63 by one range test, so the Elbesem Staff (type 63: items 256 and 298) gets the staves' sparks | Reference build byte-identical; Definitive one byte other (the function was already in the overflow area at the same size); against X014 with SF3X build 42's patch the same for items 47, 55, 256, 298 and 300 random; against the original different for 256 and 298 only (30 Oct 2026) |
+| `SCENARIO_BANKS` | the scenario layer, `s3/banks.c` and `include/banks.h` (`docs/SCENARIO_BANKS.md`); not wired in: no module calls it, no scene C names it | four scene sets on one engine: the bank switch, per-force stores, the S1/S2/PD scene C's file loads without the cartridge's thunks | a prototype, off in every profile: `banks.c` compiles with it on (4,152 bytes of code, 2,636 of saved state) and to nothing with it off; the 35 packed modules rebuilt with it in `options.h` byte-identical to `modules12p`; `tools/decomp/unthunk.py`'s rewrite of the scene C (dry run, 483 sites) compiles to identical objects with it off (11 Nov 2026) |
 
 ## Status
 

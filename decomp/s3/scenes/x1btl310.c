@@ -10,8 +10,8 @@
  * 0x060673D8 is data, not a function. */
 #include "scene.h"
 
-#define s1st_debug_stop     CALLF(0x060143EC, void, (s32))
-#define s1st_fade_white     CALLF(0x06014284, void, (u32, u32))
+#define s1st_debug_stop     CALLF(FN1ST(0x060143EC), void, (s32))
+#define s1st_fade_white     CALLF(FN1ST(0x06014284), void, (u32, u32))
 #define x005_camera_shake   CALLF(0x0603CAB0, void, (s32, s32))    /* X005 export 36 */
 #define x006_map_rebuild_blocks  CALLF(0x06043DB4, void, (void))   /* X006 export 15 */
 #define x006_map_invalidate_stream CALLF(0x06043DC0, void, (void)) /* export 16 */

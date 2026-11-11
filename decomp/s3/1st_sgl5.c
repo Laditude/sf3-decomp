@@ -706,9 +706,9 @@ ORIG(0x0600FF94) u32 sgl_sr_level_get(void)
 ORIG(0x0600FFA0) s32 sgl_slave_start(void)
 {
     MEM32(0x06010014) = 0;
-    CALLF(0x06004EA0, s32, (s32, s32))(2, 1);
+    CALLF(FN(0x06004EA0), s32, (s32, s32))(2, 1);
     MEM32(0x06000250) = 0x0600FFC0;
-    return CALLF(0x06004EA0, s32, (s32, s32))(1, 0);
+    return CALLF(FN(0x06004EA0), s32, (s32, s32))(1, 0);
 }
 KEEP(0x0600FFC0)
 

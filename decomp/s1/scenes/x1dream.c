@@ -4,20 +4,20 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_fade_white ((s32 (*)())0x06014284)
-#define s1st_vdp_queue ((s32 (*)())0x0601700C)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
+#define s1st_vdp_queue ((s32 (*)())FN1ST(0x0601700C))
 #define x022_face_prefetch ((s32 (*)())0x060704A4)
 #define x022_portraits_close_all ((s32 (*)())0x060704E0)
 #define x022_portraits_reset ((s32 (*)())0x0607048C)
-#define f_0605E488 ((s32 (*)())0x0605E488)
-#define f_0605E518 ((s32 (*)())0x0605E518)
-#define f_06060784 ((s32 (*)())0x06060784)
+#define f_0605E488 ((s32 (*)())FN(0x0605E488))
+#define f_0605E518 ((s32 (*)())FN(0x0605E518))
+#define f_06060784 ((s32 (*)())FN(0x06060784))
 undefined4 f_0605E5D8(void);
 
 ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
@@ -37,7 +37,7 @@ ORIG(0x0605E5D8) undefined4 f_0605E5D8(void)
   
   bVar3 = false;
   puVar10 = (uint *)0x6024340;
-  (*(volatile u32 *)0x060214C8) = 0x6011684;
+  (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
   (*(code *)0x2431250)(0x9c,0x2d0000);
   iVar9 = 0;
   (*(code *)0x2431250)(0x161,0x6088000);
@@ -241,7 +241,7 @@ LAB_0605f0c8:
     s1st_dma_copy(0x25c60000,0x60b0000,0x1c20);
     iVar9 = s1st_vdp1_slot_find_free();
     s1st_vdp1_slot_alloc(iVar9,0x78,0x3c,2,0x60b0000,0x40);
-    s1st_task_add(0x605e074,0x100);
+    s1st_task_add(FN(0x0605E074),0x100);
     s1st_set_sys_byte(-5,0x1f);
     s1st_wait_frames(1);
     do {
@@ -504,7 +504,7 @@ LAB_0605f0c8:
       x002_flag_set(0x113);
       s1st_callbacks_reset();
       (*(code *)0x2431260)(0x9a,0x25c30000);
-      s1st_task_add(0x605e09c,0x100);
+      s1st_task_add(FN(0x0605E09C),0x100);
       s1st_sound_cmd(0x2c);
       x022_wait(1);
       s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
@@ -559,7 +559,7 @@ switchD_0605ee00_default:
   s1st_sound_cmd(0xf0);
   (*(code *)0x60880cc)((u8)(*(undefined1 *)((int)(*(u8 *volatile *)0x0602A054) + 0x102)));
   (*(code *)0x2431260)(0x158,0x6088000);
-  pcVar6 = (code *)0x6014090;
+  pcVar6 = (code *)FN1ST(0x06014090);
 LAB_0605f682:
   (*pcVar6)();
   return 0;

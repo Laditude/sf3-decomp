@@ -7,14 +7,14 @@
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_15676 ((s32 (*)())0x06015676)
-#define s1st_print_str ((s32 (*)())0x0600D298)
+#define s1st_print_str ((s32 (*)())FN1ST(0x0600D298))
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070480 ((s32 (*)())0x06070480)
 #define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
 #define f_0605ECDC ((s32 (*)())FN(0x0605ECDC))
 #define f_0605F184 ((s32 (*)())FN(0x0605F184))
-#define f_06061C48 ((s32 (*)())0x06061C48)
+#define f_06061C48 ((s32 (*)())FN(0x06061C48))
 #define f_06061D74 ((s32 (*)())FN(0x06061D74))
 undefined4 f_0605E534(int param_1);
 undefined4 f_0605E67C(int param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7, int param_8);
@@ -319,7 +319,7 @@ ORIG(0x06061580) undefined4 f_06061580(void)
 #define x006_request_refresh ((s32 (*)())0x06043D48)
 #define f_0605EBC8 ((s32 (*)())FN(0x0605EBC8))
 #define f_0605EC4C ((s32 (*)())FN(0x0605EC4C))
-#define f_06060130 ((s32 (*)())0x06060130)
+#define f_06060130 ((s32 (*)())FN(0x06060130))
 #define f_06060E98 ((s32 (*)())FN(0x06060E98))
 #undef f_0605ECDC
 #undef f_0605F184
@@ -921,9 +921,9 @@ ORIG(0x0605FF28) void f_0605FF28(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06060F30 ((s32 (*)())0x06060F30)
-#define f_06060FA8 ((s32 (*)())0x06060FA8)
-#define f_0606205C ((s32 (*)())0x0606205C)
+#define f_06060F30 ((s32 (*)())FN(0x06060F30))
+#define f_06060FA8 ((s32 (*)())FN(0x06060FA8))
+#define f_0606205C ((s32 (*)())FN(0x0606205C))
 bool f_0605E8F8(int param_1);
 void f_0605F79C(void);
 
@@ -1015,7 +1015,7 @@ ORIG(0x0605F79C) void f_0605F79C(void)
   x005_camera_shake(0,8);
   x012_cost_fill(0x10);
   x012_path_dirs(0x3d,0x6062198);
-  s1st_task_add(0x605f62c,0x100);
+  s1st_task_add(FN(0x0605F62C),0x100);
   x012_occ_clear();
   x012_unit_is_boss();
   if (a0 == 0xa0) {
@@ -1137,7 +1137,7 @@ ORIG(0x0605F79C) void f_0605F79C(void)
   x012_cost_fill(0x1e);
   ((s32 (*)())0x06070480)(a0);
   s1st_sound_cmd(0x11);
-  s1st_task_remove(0x605f62c);
+  s1st_task_remove(FN(0x0605F62C));
   ((s32 (*)())f_0605FDE8)();
   x002_cutscene_end();
   x002_flag_set(0x37f);

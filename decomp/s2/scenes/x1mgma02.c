@@ -12,7 +12,7 @@
 #define f_0605F054 ((s32 (*)())FN(0x0605F054))
 #define f_0605F1A8 ((s32 (*)())FN(0x0605F1A8))
 #define f_0605F22C ((s32 (*)())FN(0x0605F22C))
-#define f_0605F87C ((s32 (*)())0x0605F87C)
+#define f_0605F87C ((s32 (*)())FN(0x0605F87C))
 #define f_060605E4 ((s32 (*)())FN(0x060605E4))
 undefined4 f_0605E06C(void);
 int f_0605E0C8(void);

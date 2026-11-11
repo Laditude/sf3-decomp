@@ -41,9 +41,9 @@
 #define pcm_unlock       CALLF(0x060C451C, s32, (s32))
 #define pcm_service_a    CALLF(0x060C45E0, void, (void))
 #define pcm_service_b    CALLF(0x060C5F38, void, (void))
-#define pcm_hw_a         CALLF(0x0601A6C4, void, (s32, s32))
-#define pcm_hw_read      CALLF(0x0601A048, s32, (s32, s32, s32, s32))
-#define pcm_hw_mode      CALLF(0x0601A5F4, s32, (s32, s32))
+#define pcm_hw_a         CALLF(FN1ST(0x0601A6C4), void, (s32, s32))
+#define pcm_hw_read      CALLF(FN1ST(0x0601A048), s32, (s32, s32, s32, s32))
+#define pcm_hw_mode      CALLF(FN1ST(0x0601A5F4), s32, (s32, s32))
 
 ORIG(0x060C2370) s32 pcm_read_blocks(u32 *h, s32 want);
 ORIG(0x060C2498) s32 pcm_hw_mode_set(u32 *h, s32 mode);

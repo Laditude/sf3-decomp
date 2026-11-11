@@ -4,14 +4,14 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
 #define s1st_09A64 ((s32 (*)())0x06009A64)
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_15676 ((s32 (*)())0x06015676)
-#define s1st_C9F4 ((s32 (*)())0x0600C9F4)
-#define s1st_fade_white ((s32 (*)())0x06014284)
-#define s1st_print_hex ((s32 (*)())0x0600D2B4)
+#define s1st_C9F4 ((s32 (*)())FN1ST(0x0600C9F4))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
+#define s1st_print_hex ((s32 (*)())FN1ST(0x0600D2B4))
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
@@ -25,7 +25,7 @@
 #define f_060611CC ((s32 (*)())FN(0x060611CC))
 #define f_060614C0 ((s32 (*)())FN(0x060614C0))
 #define f_060614F4 ((s32 (*)())FN(0x060614F4))
-#define f_0606166C ((s32 (*)())0x0606166C)
+#define f_0606166C ((s32 (*)())FN(0x0606166C))
 #define f_060617A0 ((s32 (*)())FN(0x060617A0))
 undefined4 f_0605E534(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605E600(int param_1);
@@ -346,6 +346,9 @@ ORIG(0x0605F09C) void f_0605F09C(void)
 
 ORIG(0x0606047C) undefined4 f_0606047C(short param_1,undefined4 param_2,undefined4 param_3,undefined2 *param_4, undefined2 *param_5)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   int iVar1;
   undefined1 uVar4;
   undefined4 uVar2;
@@ -456,6 +459,9 @@ LAB_0606065a:
 
 ORIG(0x06060794) __attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) int f_06060794(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,int param_7,int param_8)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   code *pcVar1;
   short sVar2;
   
@@ -585,6 +591,9 @@ ORIG(0x060609B8) int f_060609B8(short param_1,short param_2,short param_3,short 
 
 ORIG(0x06060A88) int f_06060A88(short param_1,int param_2,undefined4 param_3)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   short sVar1;
   int iVar2;
   int a0;
@@ -891,8 +900,8 @@ ORIG(0x0605EC04) void f_0605EC04(undefined4 param_1,int param_2,int param_3,int 
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_clear_words ((s32 (*)())0x0601706C)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
+#define s1st_clear_words ((s32 (*)())FN1ST(0x0601706C))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define f_0605F034 ((s32 (*)())FN(0x0605F034))
 #define f_06060C2C ((s32 (*)())FN(0x06060C2C))
@@ -1041,6 +1050,9 @@ ORIG(0x060606E8) undefined4 f_060606E8(void)
 
 ORIG(0x060607F0) __attribute__((optimize("no-tree-switch-conversion,no-jump-tables"))) int f_060607F0(int param_1,int param_2,int param_3)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   s32 (*pcVar1)();
   u32 uVar3;
   int kind = (s16)param_2;

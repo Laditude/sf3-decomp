@@ -5,7 +5,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0D04C ((s32 (*)())0x0600D04C)
+#define s1st_0D04C ((s32 (*)())FN1ST(0x0600D04C))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define f_0605E06C ((s32 (*)())FN(0x0605E06C))
@@ -273,7 +273,7 @@ ORIG(0x0605E968) void f_0605E968(void)
   x022_actor_set_speed(7,0x20000,0x10000);
   s1st_sound_cmd(0x20c);
   x022_actor_set_anim(7,2);
-  x022_actor_walk_to(7,0x39c0000,0x6060000);
+  x022_actor_walk_to(7,0x39c0000,0x606 << 16);  /* 16.16 position, written as a shift: as 0x6060000 the build tools took it for an address in this file */
   x022_wait(10);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xe;
   x002_cutscene_end();

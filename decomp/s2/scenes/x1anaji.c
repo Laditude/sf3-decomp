@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_load_flush ((s32 (*)())0x06011F7C)
+#define s1st_load_flush ((s32 (*)())FN1ST(0x06011F7C))
 void f_0605E06C(void);
 int f_0605E148(void);
 int f_0605E4F8(int param_1,int param_2);

@@ -22,37 +22,37 @@
 #define FS1_COUNT        fs1_f(fs1_w(), 0x94)
 
 /* other parts of the library, by address */
-#define fs1_cd_start     CALLF(0x0601BEE0, s32, (s32))
-#define fs1_cwd_read     CALLF(0x0601C8EC, s32, (s32))
-#define fs1_dir_fill     CALLF(0x0601C7A8, s32, (u8 *, s32, s32))
-#define fs1_name_find    CALLF(0x0601C81C, s32, (s32, s32, s32))
-#define fs1_ent_plain    CALLF(0x0601C87C, u8 *, (s32, s32))     /* (number, entries) */
-#define fs1_ent_named    CALLF(0x0601C890, u8 *, (s32, s32))
-#define fs1_attr_plain   CALLF(0x0601C8A4, s32, (s32, s32))
+#define fs1_cd_start     CALLF(FN(0x0601BEE0), s32, (s32))
+#define fs1_cwd_read     CALLF(FN(0x0601C8EC), s32, (s32))
+#define fs1_dir_fill     CALLF(FN(0x0601C7A8), s32, (u8 *, s32, s32))
+#define fs1_name_find    CALLF(FN(0x0601C81C), s32, (s32, s32, s32))
+#define fs1_ent_plain    CALLF(FN(0x0601C87C), u8 *, (s32, s32))     /* (number, entries) */
+#define fs1_ent_named    CALLF(FN(0x0601C890), u8 *, (s32, s32))
+#define fs1_attr_plain   CALLF(FN(0x0601C8A4), s32, (s32, s32))
 #define fs1_attr_named   CALLF(0x0601C8BC, s32, (s32, s32))
-#define fs1_cd_fs_ready  CALLF(0x0601C8D4, s32, (void))
-#define fs1_c370         CALLF(0x0601C370, s32, (u8 *))
-#define fs1_c3ec         CALLF(0x0601C3EC, s32, (u8 *, s32))
-#define fs1_c10c         CALLF(0x0601C10C, void, (u8 *, s32, s32, u32 *, u32 *, s32, s32, u32 *))
-#define fs1_c0c0         CALLF(0x0601C0C0, void, (u8 *, s32))
-#define fs1_bf80         CALLF(0x0601BF80, s32, (u8 *, u32, s32))
-#define fs1_d11c         CALLF(0x0601D11C, void, (u8 *))
-#define fs1_d164         CALLF(0x0601D164, s32, (u8 *, s32))
-#define fs1_d184         CALLF(0x0601D184, void, (u8 *, s32))
-#define fs1_d1d0         CALLF(0x0601D1D0, s32, (u8 *, s32))
-#define fs1_d1dc         CALLF(0x0601D1DC, void, (u8 *))
-#define fs1_d1f4         CALLF(0x0601D1F4, void, (u8 *, s32))
-#define fs1_d2a8         CALLF(0x0601D2A8, s32, (u8 *, u32 *))
-#define fs1_d32c         CALLF(0x0601D32C, s32, (u8 *, u32 *))
-#define fs1_d3ac         CALLF(0x0601D3AC, void, (u8 *, u32 *))
-#define fs1_d9f0         CALLF(0x0601D9F0, s32, (u8 *))
-#define fs1_da6c         CALLF(0x0601DA6C, void, (u8 *, s32, s32, s32))
-#define fs1_da80         CALLF(0x0601DA80, void, (u8 *, u32, u8 *))
-#define fs1_dae8         CALLF(0x0601DAE8, s32, (u8 *))
-#define fs1_dca4         CALLF(0x0601DCA4, void, (u8 *))
-#define fs1_e034         CALLF(0x0601E034, void, (u8 *, u8 *))
-#define fs1_e168         CALLF(0x0601E168, void, (s32))
-#define fs1_cd_fad       CALLF(0x0601E4C8, s32, (void))
+#define fs1_cd_fs_ready  CALLF(FN(0x0601C8D4), s32, (void))
+#define fs1_c370         CALLF(FN(0x0601C370), s32, (u8 *))
+#define fs1_c3ec         CALLF(FN(0x0601C3EC), s32, (u8 *, s32))
+#define fs1_c10c         CALLF(FN(0x0601C10C), void, (u8 *, s32, s32, u32 *, u32 *, s32, s32, u32 *))
+#define fs1_c0c0         CALLF(FN(0x0601C0C0), void, (u8 *, s32))
+#define fs1_bf80         CALLF(FN(0x0601BF80), s32, (u8 *, u32, s32))
+#define fs1_d11c         CALLF(FN(0x0601D11C), void, (u8 *))
+#define fs1_d164         CALLF(FN(0x0601D164), s32, (u8 *, s32))
+#define fs1_d184         CALLF(FN(0x0601D184), void, (u8 *, s32))
+#define fs1_d1d0         CALLF(FN(0x0601D1D0), s32, (u8 *, s32))
+#define fs1_d1dc         CALLF(FN(0x0601D1DC), void, (u8 *))
+#define fs1_d1f4         CALLF(FN(0x0601D1F4), void, (u8 *, s32))
+#define fs1_d2a8         CALLF(FN(0x0601D2A8), s32, (u8 *, u32 *))
+#define fs1_d32c         CALLF(FN(0x0601D32C), s32, (u8 *, u32 *))
+#define fs1_d3ac         CALLF(FN(0x0601D3AC), void, (u8 *, u32 *))
+#define fs1_d9f0         CALLF(FN(0x0601D9F0), s32, (u8 *))
+#define fs1_da6c         CALLF(FN(0x0601DA6C), void, (u8 *, s32, s32, s32))
+#define fs1_da80         CALLF(FN(0x0601DA80), void, (u8 *, u32, u8 *))
+#define fs1_dae8         CALLF(FN(0x0601DAE8), s32, (u8 *))
+#define fs1_dca4         CALLF(FN(0x0601DCA4), void, (u8 *))
+#define fs1_e034         CALLF(FN(0x0601E034), void, (u8 *, u8 *))
+#define fs1_e168         CALLF(FN(0x0601E168), void, (s32))
+#define fs1_cd_fad       CALLF(FN(0x0601E4C8), s32, (void))
 #define fs1_udiv         CALLF(0x06021024, s32, (s32, s32))     /* unsigned divide (the compiler's helper) */
 #define fs1_sdiv         CALLF(0x06020E14, s32, (s32, s32))     /* signed divide */
 #define fs1_memcmp       CALLF(0x060210B0, s32, (u32, u32, s32))
@@ -240,7 +240,7 @@ ORIG(0x06019B74) void fs_close_all(void)
     for (i = 0; i < fs1_f(fs1_w(), 0); i++) {
         if (fs1_f(h, 0) == 1) {
             if (fs1_f(h, 0x6C + 0x38) == 4)
-                fs1_da80(h, 0x0601A994, h);
+                fs1_da80(h, FN(0x0601A994), h);
             fs_close(h);
         }
         h += 0xA8;
@@ -854,10 +854,10 @@ ORIG(0x0601A994) s32 fs_nop0(void)
 ORIG(0x0601A9A0) void fs_methods_init(void)
 {
     u32 *w = (u32 *)fs1_w();
-    w[1] = 0x0601C180;
-    w[2] = 0x0601C2D0;
-    w[3] = 0x0601C3D4;
-    w[4] = 0x0601C3BC;
+    w[1] = FN(0x0601C180);
+    w[2] = FN(0x0601C2D0);
+    w[3] = FN(0x0601C3D4);
+    w[4] = FN(0x0601C3BC);
 }
 
 /* the work area set up for max_open handles: the access method, the list, the server and error fields and the

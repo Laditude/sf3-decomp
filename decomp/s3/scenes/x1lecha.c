@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_11560 ((s32 (*)())0x06011560)
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_11560 ((s32 (*)())FN1ST(0x06011560))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x002_scenario ((s32 (*)())0x0602A3E4)
 #define x008_texts_free ((s32 (*)())0x06054590)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)

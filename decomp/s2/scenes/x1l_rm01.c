@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0CE84 ((s32 (*)())0x0600CE84)
+#define s1st_0CE84 ((s32 (*)())FN1ST(0x0600CE84))
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define f_0605E700 ((s32 (*)())FN(0x0605E700))
 #define f_0605E7B4 ((s32 (*)())FN(0x0605E7B4))
@@ -216,7 +216,7 @@ ORIG(0x0605E764) undefined4 f_0605E764(void)
 {
   int iVar1;
   
-  s1st_task_add(0x605e06c,0x100);
+  s1st_task_add(FN(0x0605E06C),0x100);
   iVar1 = x022_actor_get(0x45);
   *(byte *)(iVar1 + 0x61) = *(byte *)(iVar1 + 0x61) | 4;
   f_0605EA60((s8)((int)(char)*(undefined2 *)((*(volatile u32 *)0x0602A054) + 0x12)));
@@ -333,7 +333,7 @@ ORIG(0x0605E854) void f_0605E854(char param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_sqrtfx ((s32 (*)())0x0600A6E4)
+#define s1st_sqrtfx ((s32 (*)())FN1ST(0x0600A6E4))
 void f_0605E06C(void);
 
 ORIG(0x0605E06C) void f_0605E06C(void)

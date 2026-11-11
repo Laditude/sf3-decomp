@@ -6,15 +6,15 @@
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_170DC ((s32 (*)())0x060170DC)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_fade_white ((s32 (*)())0x06014284)
-#define f_0605E9D0 ((s32 (*)())0x0605E9D0)
-#define f_0605EC3C ((s32 (*)())0x0605EC3C)
+#define s1st_170DC ((s32 (*)())FN1ST(0x060170DC))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
+#define f_0605E9D0 ((s32 (*)())FN(0x0605E9D0))
+#define f_0605EC3C ((s32 (*)())FN(0x0605EC3C))
 #define f_0605FC6C ((s32 (*)())FN(0x0605FC6C))
 #define f_0605FD04 ((s32 (*)())FN(0x0605FD04))
 #define f_0606262C ((s32 (*)())FN(0x0606262C))
@@ -143,7 +143,7 @@ ORIG(0x0605E35C) void f_0605E35C(undefined4 param_1,int param_2,int param_3,int 
   s1st_fade_white((*(volatile u32 *)0x06023AF0),0x1e);
   s1st_fade_wait();
   s1st_sound_cmd(0xfb);
-  s1st_task_remove(0x605e918);
+  s1st_task_remove(FN(0x0605E918));
   s1st_task_remove(FN(0x0605EA2C));
   iVar2 = f_0605FC6C(0xca);
   *(undefined1 *)(iVar2 + 0x5c) = 3;
@@ -232,7 +232,7 @@ ORIG(0x0605E7B0) void f_0605E7B0(void)
   (*(volatile u8 *)0x06065C1A) = 0;
   (*(volatile u8 *)0x06065C1B) = 0;
   f_0605EC3C();
-  s1st_task_add(0x605e918,0x100);
+  s1st_task_add(FN(0x0605E918),0x100);
   f_0605E9D0();
   return;
 }
@@ -364,7 +364,7 @@ ORIG(0x06060FB4) undefined4 f_06060FB4(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605E2E0 ((s32 (*)())0x0605E2E0)
+#define f_0605E2E0 ((s32 (*)())FN(0x0605E2E0))
 bool f_0605E2B8(void);
 
 ORIG(0x0605E2B8) bool f_0605E2B8(void)

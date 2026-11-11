@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x006_texanim_pause ((s32 (*)())0x06043DE4)
@@ -22,8 +22,8 @@
 #define f_060602B0 ((s32 (*)())FN(0x060602B0))
 #define f_06060FA8 ((s32 (*)())FN(0x06060FA8))
 #define f_060611DC ((s32 (*)())FN(0x060611DC))
-#define f_06061FAC ((s32 (*)())0x06061FAC)
-#define f_06062354 ((s32 (*)())0x06062354)
+#define f_06061FAC ((s32 (*)())FN(0x06061FAC))
+#define f_06062354 ((s32 (*)())FN(0x06062354))
 #define f_060623DC ((s32 (*)())FN(0x060623DC))
 #define f_060628B0 ((s32 (*)())FN(0x060628B0))
 #define f_06062F4C ((s32 (*)())FN(0x06062F4C))
@@ -623,9 +623,10 @@ ORIG(0x0605F3A4) void f_0605F3A4(short param_1)
       iVar8 = 0;
       f_0605F788(1, 0x0);
       x012_cost_fill(0x10,iVar8,a2,iVar6,in_stack_ffffffe0,in_pr);
-      f_060611DC((int)(*(volatile u8 *)0x060632D0),0x6063614);
+      /* the table's s16 ids at 0x060632CC + 4 (mov.w; 11 Nov 2026: read as bytes, the high halves) */
+      f_060611DC((int)(*(volatile s16 *)0x060632D0),0x6063614);
       dVar5 = 0x6063760;
-      f_060611DC((int)(*(volatile u8 *)0x060632D2), 0x6063760);
+      f_060611DC((int)(*(volatile s16 *)0x060632D2), 0x6063760);
       x012_cost_fill(0x10,dVar5,a2,iVar6,in_stack_ffffffe0,in_pr);
     }
     else {
@@ -760,23 +761,26 @@ ORIG(0x0605F788) void f_0605F788(short param_1,short param_2)
          (iVar12 = x002_get_unit_record(iVar12), *(char *)(iVar12 + 0x98) == '\x02')) {
         if (*(byte *)(iVar12 + 0x7e) == uVar7) {
           if ((0x20 < *(byte *)(iVar12 + 0x7c)) && (*(byte *)(iVar12 + 0x7e) < 0x2b)) {
-            asStackY_ae[*(byte *)(iVar12 + 0x7c)] = sVar1;
+            /* the three rows of ten (columns x 33..42) are pipe_frame +0, +0x14, +0x28, as the loops below read
+             * them (the original writes r15 - 66 + 2x; 11 Nov 2026: Ghidra's arrays asStackY_ae, auStackY_9a and
+             * auStackY_86 were other stack, so no unit was ever placed in a row) */
+            ((short *)pipe_frame)[*(byte *)(iVar12 + 0x7c) - 0x21] = sVar1;
             goto LAB_0605f8a2;
           }
         }
         if (*(byte *)(iVar12 + 0x7e) == (*(undefined4 *)((u8 *)pipe_frame + 0x3C))) {
           uVar5 = (uint)*(byte *)(iVar12 + 0x7c);
           if ((uVar5 < 0x21) || (0x2a < *(byte *)(iVar12 + 0x7e))) goto LAB_0605f86e;
-          puVar4 = auStackY_9a;
+          puVar4 = (undefined1 *)pipe_frame + 0x14;
         }
         else {
 LAB_0605f86e:
           if ((((uint)*(byte *)(iVar12 + 0x7e) != (*(undefined4 *)((u8 *)pipe_frame + 0x3C)) + 1) ||
               (uVar5 = (uint)*(byte *)(iVar12 + 0x7c), uVar5 < 0x21)) ||
              (0x2a < *(byte *)(iVar12 + 0x7e))) goto LAB_0605f8a2;
-          puVar4 = auStackY_86;
+          puVar4 = (undefined1 *)pipe_frame + 0x28;
         }
-        *(undefined2 *)(puVar4 + uVar5 * 2) = 0xffff;
+        *(undefined2 *)(puVar4 + (uVar5 - 0x21) * 2) = 0xffff;
       }
 LAB_0605f8a2:
       iVar13 = iVar13 + 1;
@@ -1338,7 +1342,7 @@ ORIG(0x06061EC4) undefined1 f_06061EC4(short param_1,short param_2)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define f_0605F2EC ((s32 (*)())FN(0x0605F2EC))
 undefined4 f_0605E684(void);
 void f_0605EA30(int param_1);

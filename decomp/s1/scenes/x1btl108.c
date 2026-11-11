@@ -4,11 +4,11 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_print_hex ((s32 (*)())0x0600D2B4)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_print_hex ((s32 (*)())FN1ST(0x0600D2B4))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define f_0605E784 ((s32 (*)())FN(0x0605E784))
 #define f_06060630 ((s32 (*)())FN(0x06060630))
@@ -598,7 +598,8 @@ ORIG(0x0605F1BC) undefined4 f_0605F1BC(undefined4 param_1,undefined4 param_2,int
     if (cVar4 == '\x04') {
       cVar4 = *(char *)((*(volatile u32 *)0x0602A054) + 0x102);
     }
-    iVar1 = x012_find_boss(*(u8 *)(pbVar5 + 0x102));
+    iVar1 = x012_find_boss(*(u8 *)((*(volatile u32 *)0x0602A054) + 0x102));  /* the game state's group (11 Nov
+                                                            * 2026: read through pbVar5, never set) */
     iVar2 = x002_get_unit_record(iVar1);
     if ((*(short *)(iVar2 + 0x82) < 1) && (*(char *)(iVar2 + 0x99) != '\0')) {
       x002_cutscene_begin();

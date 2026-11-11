@@ -8,7 +8,7 @@ void f_0605E094(void);
 
 ORIG(0x0605E094) void f_0605E094(void)
 {
-  (*(volatile u32 *)0x060214C8) = 0x6011684;
+  (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
   return;
 }
 

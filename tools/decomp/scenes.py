@@ -90,7 +90,7 @@ CACHE_ROOT = os.environ.get('SCENES_CACHE')
 CACHE = os.path.join(CACHE_ROOT, 'S3') if CACHE_ROOT else os.path.join(WORK, 'decomp_build', 'S3', 'scenes', 'cache')
 SRC = os.path.join(ROOT, 'decomp', 's3', 'scenes')
 PROLOGUES = {0x2F86, 0x2F96, 0x2FA6, 0x2FB6, 0x2FC6, 0x2FD6, 0x2FE6, 0x4F22}
-VERSION = 4                                    # of the analysis below (the cache is redone when it changes; 4: 10 Nov
+VERSION = 5                                    # of the analysis below (the cache is redone when it changes; 4: 10 Nov
                                                # 2026, tables, header stubs and words inside code left out)
 DISCS = ('S3', 'S1', 'S2', 'PD')
 DISC = 'S3'                                    # the disc worked on (set_disc); S3's paths stay in these:
@@ -329,6 +329,21 @@ def _module_functions(m, skip, ignore):
                 if m.inside(v) and v % 2 == 0 and m.w(v) in m.PROLOGUES: seeds.add(v)
 
 
+def _branches_into(m, code, cov):
+    """a candidate's walk whose only known code is whole functions it branches to at their start (11 Nov 2026): SHC's
+    block move, whose main entry ends with `bf` to the remainder routine 0x60 before it. Where the finder takes the
+    remainder first (a gap's first word: S3 X1ASBRK3 0x06062580, the library's sc_movmem_tail), the main entry
+    (0x060625E0) touched known code and was left out: its bytes stayed original, the C's calls to sc_movmem went to
+    them, and relinked, their branch landed in moved code (31 files on the four discs; docs/CODE_DATA_REGISTER.md).
+    Such a start is a function whose code includes the routine's, as where the main entry is found first (X1AHIRU
+    0x06060DDC, which the remainder's code is part of): the same signature, so the library's sc_movmem links there"""
+    into = set()
+    for pc in code:
+        t = disasm.decode(m.w(pc), pc).target
+        if t in m.funcs and m.funcs[t]['code'] <= code: into |= m.funcs[t]['code']
+    return bool(into) and code & cov <= into
+
+
 def _find_functions(d, skip, ignore):
     m = disasm.Module(d, BASE)
     if skip or ignore: _module_functions(m, skip, ignore)
@@ -367,7 +382,7 @@ def _find_functions(d, skip, ignore):
         for a in sorted(cands):
             if a in m.funcs or a in cov or a in skip or _in_delay_slot(m, a, pools): continue
             c, l, ca = m.walk(a)
-            if not _clean(m, c, l) or c & cov: continue
+            if not _clean(m, c, l) or c & cov and not _branches_into(m, c, cov): continue
             m.funcs[a] = dict(code=c, lits=l, calls=ca); added += 1
             cov |= c
             for x, sz in l.items(): cov.update(range(x, x + sz, 2))
@@ -423,7 +438,10 @@ class Scenes:
                     fs[e] = dict(end=end, sig=signature(m, f['code']), size=2 * len(f['code']),
                                  code=sorted(f['code']), selfs=self_literals(m, f['code']))
                 js = dict(hash=h, version=VERSION, funcs={f'{e:08X}': v for e, v in fs.items()})
-                json.dump(js, open(p, 'w'))
+                tmp = p + f'.{os.getpid()}.tmp'                 # whole, then in place: a process reading it
+                with open(tmp, 'w') as fh: json.dump(js, fh)    # meanwhile never sees half of it (11 Nov 2026)
+                try: os.replace(tmp, p)
+                except OSError: os.remove(tmp)                  # held open elsewhere (Windows): the next run writes it
             self.funcs[n] = {int(e, 16): v for e, v in js['funcs'].items()}
         self.by_sig = collections.defaultdict(list)          # sig -> [(file, start)]
         for n, fs in self.funcs.items():

@@ -7,7 +7,7 @@
  * 0x97 walks a route of waypoints (table 0x06064034 by its +5, +6 the branch taken), the others by flags. */
 #include "scene.h"
 
-#define s1st_hex_cells      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells (value, cell) */
+#define s1st_hex_cells      CALLF(FN1ST(0x0600D2B4), void, (u32, s32))    /* eight hex digits into text cells (value, cell) */
 #define x007_appear         CALLF(0x060545C0, void, (s32, s32))    /* X007 export 16: a unit's appear effect */
 #define x011_status_open    CALLF(0x060680E4, s32, (s32, s32))     /* X011 slot 19: a unit's status window */
 #define x011_status_close   CALLF(0x060680F0, s32, (s32))          /* X011 slot 20 */

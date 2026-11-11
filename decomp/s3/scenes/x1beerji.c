@@ -3,7 +3,7 @@
  * "start a new game" question. Most functions are twins of X1ASPI_H's with other messages. */
 #include "scene.h"
 
-#define bji_load_flush      CALLF(0x06011F7C, void, (void))        /* 1ST: the loads given up */
+#define bji_load_flush      CALLF(FN1ST(0x06011F7C), void, (void))        /* 1ST: the loads given up */
 #define bji_yes_no          CALLF(0x0606809C, s32, (s32))          /* X021 export 0: the yes/no window, 0 yes */
 #define bji_ask_yes_no      CALLF(0x0607045C, s32, (s32, s32))     /* X022 93: 0 yes */
 #define bji_actor_emote     CALLF(0x06070474, s32, (s32, s32))     /* X022 95: a balloon over an actor */

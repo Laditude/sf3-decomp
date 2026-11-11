@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_isqrt ((s32 (*)())0x0600A6B8)
+#define s1st_isqrt ((s32 (*)())FN1ST(0x0600A6B8))
 #define x006_map_model_new ((s32 (*)())0x06043D3C)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
@@ -254,7 +254,7 @@ ORIG(0x0605EB38) void f_0605EB38(ushort param_1,short param_2,short param_3,shor
       *(int *)(iVar5 + 0x34) = iVar4;
       iVar7 = iVar7 << 0x10;
       iVar6 = iVar6 << 0x10;
-      f_060602C8((int)*psVar9);
+      f_060602C8((int)*psVar9, iVar6, iVar7);   /* the object moved to (x, z) (11 Nov 2026: x and z were left out) */
       iVar2 = iVar2 + 1;
     } while (iVar2 < 7);
     iVar2 = x012_unit_path_to(a1,iVar6,iVar7,a3,a0,a1);

@@ -15,7 +15,7 @@
 #define f_0606000C ((s32 (*)())FN(0x0606000C))
 #define f_060600A4 ((s32 (*)())FN(0x060600A4))
 #define f_0606011C ((s32 (*)())FN(0x0606011C))
-#define f_06060660 ((s32 (*)())0x06060660)
+#define f_06060660 ((s32 (*)())FN(0x06060660))
 #define f_06060D18 ((s32 (*)())FN(0x06060D18))
 undefined4 f_0605E534(void);
 undefined4 f_0605E598(int param_1,int param_2,int param_3,int param_4);

@@ -45,15 +45,15 @@
                                                                                     window, x, y) */
 #define x011_answer         CALLF(0x06068090, s32, (void))         /* export 12: the answer to the question shown (X002
                                                                       asks one the same way) */
-#define s1st_text_free      CALLF(0x060139F8, s32, (u32))          /* a text handle freed */
-#define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* a random 16-bit value */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (texts, gouraud tables) */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, s32, s32))
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
-#define s1st_137BC          CALLF(0x060137BC, s32, (s32))
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a text handle freed */
+#define s1st_clear_words    CALLF(FN1ST(0x0601706C), void, (u32, s32))    /* n words cleared */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_rand16         CALLF(FN1ST(0x0600E820), s32, (void))         /* a random 16-bit value */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle (texts, gouraud tables) */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, s32, s32))
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
+#define s1st_137BC          CALLF(FN1ST(0x060137BC), s32, (s32))
 #define UNIT_OBJ            ((u8 **)0x0605C5B0)    /* a unit's object by id (192: characters 0-59, the map's objects
                                                       60-90, monsters from 128) */
 #define TEXT_HANDLES        ((u32 *)0x0605CC90)    /* 4 text handles: the 8 x 8 icons (export 11) */
@@ -62,19 +62,19 @@
 #define OBJECTS             ((u8 **)0x0605CCA0)    /* the map objects by number (export 21 spawns them) */
 #define s1st_15676          CALLF(0x06015676, s32, (void))         /* the unit matrix pushed */
 #define s1st_15650          CALLF(0x06015650, s32, (void))         /* the matrix popped */
-#define s1st_9BF8           CALLF(0x06009BF8, void, (u32, u32, s32))   /* the camera (position, target, roll) */
-#define s1st_C9F4           CALLF(0x0600C9F4, void, (s32 *, s32 *))   /* a point's screen position */
-#define s1st_05544          CALLF(0x06005544, void, (s16 *, s32))  /* a sprite command drawn at a depth */
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* integer square root */
+#define s1st_9BF8           CALLF(FN1ST(0x06009BF8), void, (u32, u32, s32))   /* the camera (position, target, roll) */
+#define s1st_C9F4           CALLF(FN1ST(0x0600C9F4), void, (s32 *, s32 *))   /* a point's screen position */
+#define s1st_05544          CALLF(FN1ST(0x06005544), void, (s16 *, s32))  /* a sprite command drawn at a depth */
+#define s1st_isqrt          CALLF(FN1ST(0x0600A6B8), s32, (s32))          /* integer square root */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the
                                                                                matrix */
 #define x006_walls          CALLF(0x06043D54, u32 *, (void))       /* X006 export 7: the map's walls (0 none) */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_sqrtfx         CALLF(0x0600A6E4, s32, (s32))          /* square root << 8 */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_0D04C          CALLF(0x0600D04C, s32, (s32 *, s32, s32 *, s32))   /* two spheres (centre, radius):
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_sqrtfx         CALLF(FN1ST(0x0600A6E4), s32, (s32))          /* square root << 8 */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_0D04C          CALLF(FN1ST(0x0600D04C), s32, (s32 *, s32, s32 *, s32))   /* two spheres (centre, radius):
                                                                                >= 0 when they meet */
 #define x005_export26       CALLF(0x0603CA38, s32, (void))
 #define x005_obj_move_to    CALLF(0x0603C930, s32, (u8 *, s32, s32, s32))   /* export 4: non-blocking */
@@ -102,29 +102,29 @@
 #define x017_list           CALLF(0x06088000, s32, (s32))          /* X017 export 0: the member list */
 #define x017_pages          CALLF(0x0608800C, s32, (s32))          /* X017 export 1: a member's status pages */
 #define x018_options        CALLF(0x06088000, s32, (void))         /* X018 export 0 (loaded over X017): options */
-#define s1st_13814          CALLF(0x06013814, s32, (s32))
-#define s1st_debug_number   CALLF(0x06014354, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
-#define s1st_debug_value    CALLF(0x0601431C, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
-#define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
-#define s1st_fade_wait      CALLF(0x06014090, void, (void))
-#define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
-#define s1st_load_flush     CALLF(0x06011F7C, void, (void))        /* every queued read dropped */
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
-#define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
+#define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))
+#define s1st_debug_number   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_debug_value    CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))        /* every queued read dropped */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
 #define SCENE_HOOK(k)       CALLF(0x0605E000 + 12 * (k), s32, (void))   /* the scene file's slots */
 #define DEBUG_MODE          MEM8(0x06023A1E)
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))         /* export 37: 2 above class 71, 1 above 31 */
-#define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
+#define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
                                                                       offset, bytes) */
-#define s1st_load_cb        CALLF(0x06012238, s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
+#define s1st_load_cb        CALLF(FN1ST(0x06012238), s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
                                                                       address, offset, bytes, a function called
                                                                       with the address once it's there) */
 #define x003_window_close   CALLF(0x0603683C, s32, (u32))          /* export 5: a window closed */
 #define x003_window_clear   CALLF(0x06036848, s32, (u32))          /* export 6: its text removed */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_15740          CALLF(0x06015740, void, (u32))         /* a polygon model drawn (SGL's slPutPolygon) */
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a frame task (function, priority) */
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_15740          CALLF(FN1ST(0x06015740), void, (u32))         /* a polygon model drawn (SGL's slPutPolygon) */
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a frame task (function, priority) */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* SHC's signed division r4 / r5 */
 #define GUIDES              (*(u8 **)0x0605E060)   /* the scene's places (12 bytes: message (-1 ended, -2 none),
                                                       s16 flag (-1 none: done once set), s16 the event map id whose
@@ -171,14 +171,14 @@
 #define x002_agility_up     CALLF(0x0602A2DC, void, (s32, s32))  /* export 61: base agility + n */
 #define x002_move_up        CALLF(0x0602A2E8, void, (s32, s32))  /* export 62: base move + n (at most 9) */
 #define x002_luck_up        CALLF(0x0602A2F4, void, (s32, s32))  /* export 63: base luck + n (at most 9) */
-#define s1st_random         CALLF(0x060137BC, s32, (s32))          /* 0 .. n-1 */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))          /* 0 .. n-1 */
 #define x003_export32       CALLF(0x06036980, u32, (u32, s32, s32, s32, s32))   /* a window's cursor or arrow (window,
                                                                       kind, ...; the fifth on the stack) */
 #define x003_export33       CALLF(0x0603698C, void, (u32, s32, s32, s32))   /* its place (record, x, y, z) */
 #define x003_export34       CALLF(0x06036998, void, (u32))         /* it removed */
 #define x003_export9        CALLF(0x0603686C, s32, (u32, s32, s32, s32, s32, s32, s32))   /* an area scrolled (window,
                                                                       x0, y0, x1, y1, dx, dy) */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
 #define PAD_PRESSED         MEM16(0x060214AE)                      /* the buttons pressed this frame */
 #define LV_WIN              MEM32(0x0605C8C0)                      /* the level-up messages' window */
 #define LV_LINE             MEM8(0x0605B2B0)                       /* lines written in it (0-3) */
@@ -192,7 +192,7 @@
 #define x021_item_menu      CALLF(0x06068084, s32, (s32))          /* X021 export 11: use, give, equip, drop */
 #define x002_members_stub   CALLF(0x0602A0F0, s32, (s32, s16 *)) /* export 20: characters of a kind (3 in the group
                                                                     and in battle), -1 ended */
-#define s1st_dma_copy       CALLF(0x06016E04, void, (u32, u32, s32))   /* (destination, source, bytes) */
+#define s1st_dma_copy       CALLF(FN1ST(0x06016E04), void, (u32, u32, s32))   /* (destination, source, bytes) */
 #define FILL_BUF            MEM32(0x0605B370)                      /* an 8 KB buffer */
 #define FACE_ADDR           ((u32 *)0x0605B374)    /* a character portrait's offset in its file, by (face file, id,
                                                       class tier) */

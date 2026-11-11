@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605EF34 ((s32 (*)())0x0605EF34)
+#define f_0605EF34 ((s32 (*)())FN(0x0605EF34))
 #define f_06060504 ((s32 (*)())FN(0x06060504))
 #define f_0606057C ((s32 (*)())FN(0x0606057C))
 int f_0605E06C(void);
@@ -425,7 +425,7 @@ ORIG(0x0605EE24) undefined4 f_0605EE24(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define FUN_0600d1f4 ((s32 (*)())0x0600D1F4)
+#define FUN_0600d1f4 ((s32 (*)())FN1ST(0x0600D1F4))
 #undef f_0605EF34
 void f_0605EF34(void);
 
@@ -532,7 +532,7 @@ ORIG(0x0605EF34) void f_0605EF34(void)
   x022_camera_move(0x4a90000,0xff600000,0xf10000,0);
   (*(volatile u32 *)0x06065ED8) = x022_camera_obj();
   (*(volatile u8 *)0x06065ED4) = 5;
-  s1st_task_add(0x605f6d0,0x100);
+  s1st_task_add(FN(0x0605F6D0),0x100);
   pwVar1 = (*(s16 *volatile *)0x0603CA80);
   pwVar1[8] = 0;
   pwVar1[9] = 300;
@@ -621,7 +621,7 @@ ORIG(0x0605EF34) void f_0605EF34(void)
   x005_obj_wait_move((*(volatile u32 *)0x06065EDC));
   *(undefined1 *)((*(volatile u32 *)0x06065EDC) + 0x5d) = 3;
   x022_actor_set_anim(0x4e,1);
-  s1st_task_remove(0x605f6d0);
+  s1st_task_remove(FN(0x0605F6D0));
   x022_wait(0x14);
   x022_actor_set_speed(0x4e,0x20000,0x10000);
   x022_actor_set_anim(0x4e,2);

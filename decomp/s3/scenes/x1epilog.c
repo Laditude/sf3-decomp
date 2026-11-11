@@ -12,8 +12,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
-#define s1st_load_at ((s32 (*)())0x06012510)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
+#define s1st_load_at ((s32 (*)())FN1ST(0x06012510))
 void f_0605E06C(undefined2 *param_1,short param_2,short param_3,uint param_4,uint param_5, int param_6,ushort param_7);
 void f_0605E130(int param_1,int param_2);
 void f_0605E144(void);
@@ -64,8 +64,8 @@ ORIG(0x0605E480) void f_0605E480(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CB1C ((s32 (*)())0x0600CB1C)
-#define s1st_CB28 ((s32 (*)())0x0600CB28)
+#define s1st_CB1C ((s32 (*)())FN1ST(0x0600CB1C))
+#define s1st_CB28 ((s32 (*)())FN1ST(0x0600CB28))
 void f_0605E178(int param_1,int param_2,int param_3,int param_4);
 
 
@@ -76,7 +76,7 @@ void f_0605E2A4(int param_1,int param_2,int param_3,int param_4);
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define f_0605F230 ((s32 (*)())FN(0x0605F230))
 #define f_0605F2B0 ((s32 (*)())FN(0x0605F2B0))
 void f_0605E85C(void);
@@ -84,12 +84,12 @@ void f_0605E85C(void);
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_E580 ((s32 (*)())0x0600E580)
-#define s1st_E590 ((s32 (*)())0x0600E590)
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_E580 ((s32 (*)())FN1ST(0x0600E580))
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
 undefined4 f_0605E594(void);
 
 ORIG(0x0605E594) undefined4 f_0605E594(void)

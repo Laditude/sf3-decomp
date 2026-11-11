@@ -3,7 +3,7 @@
  * by the entry, and the visible rectangle from it). */
 #include "scene.h"
 
-#define rm01_screen_cells   CALLF(0x0600CE84, void, (s8 *))        /* SGL: the cells' bytes for the screen */
+#define rm01_screen_cells   CALLF(FN1ST(0x0600CE84), void, (s8 *))        /* SGL: the cells' bytes for the screen */
 #define RM01_GS             ((u8 *)MEM32(0x0602A054))   /* the game state: +18 the entry */
 #define RM01_CAM_BLOCK      MEM32(0x0603CA80)       /* X005 32: the camera block (+2 yaw) */
 #define RM01_CELLS          ((s8 *)0x06062814)      /* 4 x 4 cells: 1 shown */

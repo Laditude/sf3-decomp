@@ -17,10 +17,10 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
     return r4;
 }
 
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_task_pause     CALLF(0x06010D68, s32, (u32))          /* a task (0: all) held */
-#define s1st_task_resume    CALLF(0x06010DA4, s32, (u32))          /* and let run again */
-#define s1st_04EA0          CALLF(0x06004EA0, s32, (s32, s32))     /* a system call (12 before the BUP set-up, 11 after) */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_task_pause     CALLF(FN1ST(0x06010D68), s32, (u32))          /* a task (0: all) held */
+#define s1st_task_resume    CALLF(FN1ST(0x06010DA4), s32, (u32))          /* and let run again */
+#define s1st_04EA0          CALLF(FN1ST(0x06004EA0), s32, (s32, s32))     /* a system call (12 before the BUP set-up, 11 after) */
 #define x002_save           CALLF(0x0602A168, s32, (u8 *))         /* X002 export 30: a save made into a buffer */
 #define x003_say            CALLF(0x060368A8, void, (s32, s32, s32, s32))   /* X003 export 14: a message (id, x, y, flags) */
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* X003 export 23: a message argument (value, kind) */
@@ -29,14 +29,14 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define BUP_LIB             0x0609B4F0             /* where the BUP library is set up */
 #define BUP_WORK            0x06097C60             /* its work area */
 #define s1st_strncpy        CALLF(0x060210F0, u8 *, (u8 *, u32, s32))   /* strncpy (the rest zeroed) */
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
 #define GS                  ((u8 *)MEM32(0x0602A054))
 #define RECS                ((u8 *)0x06099CE0)     /* the list: 80 records of 76 bytes (+0 the file name, 0 the end) */
 #define ORDER               ((u8 **)0x06096A74)    /* the records newest first, ended by the empty one */
 #define DIR                 0x06096BBC             /* the BUP directory read: entries of 36 bytes */
 #define BROKEN              ((u16 *)0x06097C50)    /* broken files, per device */
-#define s1st_debug_value    CALLF(0x0601431C, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
-#define s1st_bcd            CALLF(0x0600D12C, s32, (u32))          /* a BCD number's value */
+#define s1st_debug_value    CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_bcd            CALLF(FN1ST(0x0600D12C), s32, (u32))          /* a BCD number's value */
 #define x002_load           CALLF(0x0602A174, s32, (u8 *))         /* X002 export 31: a save loaded from a buffer */
 #define NEW_NAME            ((u8 *)0x06096E8C)     /* a free file name made by export 23 */
 #define ICON_BUF            ((u8 *)0x0609FA50)      /* 24 x 24 bytes: an icon composed */
@@ -52,19 +52,19 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define V_ICON(m, k)        (((u8 *volatile *)(m))[k])
 #define V_S16(p)            (*(volatile s16 *)(p))
 #define V_W(m, off)         (*(volatile s32 *)((u8 *)(m) + (off)))
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out (handle, w,
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out (handle, w,
                                                                       h, 2, source, 64) */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_text_free      CALLF(0x060139F8, s32, (s32))          /* a handle freed */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (s32))          /* a handle freed */
 #define x003_cmd_link       CALLF(0x06036884, void, (u32, u8 *, s32))   /* export 11: (list, command, priority) */
 #define x003_cmd_new        CALLF(0x06036878, u8 *, (void))        /* export 10: a sprite command (0: none free) */
 #define x003_export6        CALLF(0x06036848, void, (u32))         /* a window's text cleared */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */
 #define x003_text_at        CALLF(0x060368D8, s32, (s32, u32, s32, s32))   /* export 18: a message at (x, y) */
-#define s1st_decompress     CALLF(0x06012FF8, void, (u32, u32))    /* (source, destination) */
-#define s1st_handle_free    CALLF(0x060139F8, s32, (s32))          /* a handle freed */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), void, (u32, u32))    /* (source, destination) */
+#define s1st_handle_free    CALLF(FN1ST(0x060139F8), s32, (s32))          /* a handle freed */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* X002 export 11: a character's record */
 #define x002_face           CALLF(0x0602A324, s32, (s32))          /* X002 export 67: an actor's face */
 #define x003_window_se      CALLF(0x06036818, u8 *, (s32, s32, s32, s32, s32))   /* X003 export 2: a window (x, y, w,
@@ -90,19 +90,19 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define x022_portraits_reset CALLF(0x0607048C, void, (void))      /* X022 export 97 */
 #define x022_face_prefetch  CALLF(0x060704A4, void, (s32))         /* X022 export 99 */
 #define x022_portraits_close_all CALLF(0x060704E0, void, (void))  /* X022 export 104 */
-#define s1st_load_flush     CALLF(0x06011F7C, void, (void))
+#define s1st_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))
 #define x003_text_clear     CALLF(0x06036848, void, (u32))         /* X003 export 6: a window's text cleared */
 #define x003_char           CALLF(0x060369A4, void, (u32, s32, s32, s32))   /* X003 export 35: a character (window,
                                                                                code, x, y) */
 #define PAD_PRESSED         (*(u16 *)0x060214AE)   /* newly pressed */
 #define x002_new_game       CALLF(0x0602A078, s32, (void))         /* X002 export 10 */
 #define x002_chapter_file   CALLF(0x0602A048, u32, (void))         /* X002 export 6: the chapter's file id */
-#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
                                                                                byte offset, bytes) */
 #define x003_palette        CALLF(0x060369EC, void, (u32))         /* X003 export 41: the windows' palette from a file */
 #define SCENARIO            0x0609F9F8             /* word: the version's scenario digit */
 #define x002_flag           CALLF(0x0602A090, s32, (s32))          /* X002 export 12: event flag n set */
-#define s1st_sound_wait     CALLF(0x0601276C, void, (void))        /* frames waited for the jingle */
+#define s1st_sound_wait     CALLF(FN1ST(0x0601276C), void, (void))        /* frames waited for the jingle */
 #define x003_close_all      CALLF(0x060369D4, void, (void))        /* X003 export 39: the open message windows closed */
 #define FILES               ((s8 *)0x0609F9F0)     /* files counted: the Saturn's memory, the cartridge, the total */
 #define FM_ACT              (*(s8 *)0x06090088)    /* the file menu: a file picked, to act on (0x0608B360, 0x0608B124) */
@@ -132,7 +132,7 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
                                                                                    window, x, y) */
 #define LABEL_WIN           MEM32(0x060900A8)      /* the label window over the menus */
 #define x032_copy           CALLF(0x0608DC3C, void, (u8 *, u8 *, s32))   /* the block copy (dst, src, longs - 6), kept */
-#define s1st_debug_number   CALLF(0x06014354, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_debug_number   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
 #define Q_DIR               (*(s8 *)0x060900B1)     /* the chosen icon's pulse: 0 growing, 1 shrinking */
 #define Q_CMD               ((u8 **)0x0609FA00)     /* the two icons' sprite commands */
 #define Q_LAY               ((s32 *)0x0609FA20)     /* the icons' layouts (yes 0, 1; no 2, 3: the blink's two) */
@@ -151,8 +151,8 @@ static inline __attribute__((always_inline)) s32 s1st_asr8(s32 v)
 #define SPELL_ICONS         ((u32 *)0x06090488)
 #define ITEM_ICONS          ((u32 *)0x060905B4)
 #define s1st_memset         CALLF(0x06020EB4, void *, (void *, s32, u32))
-#define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
-#define s1st_vdp_queue      CALLF(0x0601700C, s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_vdp_queue      CALLF(FN1ST(0x0601700C), s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
                                                                           destination, bytes); 0 when it can't be */
 #define FACES               ((u32 *)0x06097844)    /* the faces' offsets in the file at 0x002D0000: 64 characters by
                                                       4 class tiers */

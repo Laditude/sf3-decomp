@@ -20,13 +20,13 @@
 #define s1st_shl            CALLF(0x06020C6C, s32, (s32, s32))
 #define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))   /* r4 >> r5, unsigned */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))   /* signed a / b */
-#define s1st_random         CALLF(0x060137BC, s32, (s32))        /* 0 .. n-1 */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))        /* n frames */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))        /* 0 .. n-1 */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))        /* n frames */
 #define x002_flag_set_stub  CALLF(0x0602A09C, s32, (u32))        /* export 13: returns the flag's bit */
 #define x002_recompute_stub CALLF(0x0602A1B0, void, (s32))       /* export 36: a unit's current stats recomputed */
 #define x002_give_item_stub CALLF(0x0602A204, s32, (s32, s32))   /* export 43: an item into the first free slot */
-#define s1st_text_cell      CALLF(0x06013C7C, void *, (s32, s32)) /* the debug text layer's cell (x, y) */
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, void *)) /* a number in hex there, right-aligned */
+#define s1st_text_cell      CALLF(FN1ST(0x06013C7C), void *, (s32, s32)) /* the debug text layer's cell (x, y) */
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, void *)) /* a number in hex there, right-aligned */
 #define x002_flag_clear_stub CALLF(0x0602A0A8, s32, (u32))       /* export 14: returns the mask keeping the others */
 #define x002_members_stub   CALLF(0x0602A0F0, s32, (s32, s16 *)) /* export 20: characters of a kind (4 on the field) */
 #define x013_base_damage    CALLF(0x0608000C, s32, (s32, s32))    /* X013 export 1: an attack's base damage */

@@ -13,10 +13,10 @@
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                        test needs libgcc's __lshrsi3_r0, not linked; as x005.c) */
 
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
-#define s1st_debug_mark     CALLF(0x060146C4, void, (void))        /* a debug text window (debug mode only) */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_debug_mark     CALLF(FN1ST(0x060146C4), void, (void))        /* a debug text window (debug mode only) */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x003_export2        CALLF(0x06036818, u32, (s32, s32, s32, s32, s32))   /* a window (x, y, w, h, kind) */
@@ -29,29 +29,29 @@
 #define x003_export32       CALLF(0x06036980, u32, (u32, s32, s32, s32, s32))   /* a window's arrow */
 #define x003_export33       CALLF(0x0603698C, void, (u32, s32, s32, s32))   /* its place (record, x, y, z) */
 
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan) */
-#define s1st_09CC8          CALLF(0x06009CC8, void, (s32 *))
-#define s1st_E914           CALLF(0x0600E914, void, (u32, s32 *))
-#define s1st_FAE8           CALLF(0x0600FAE8, void, (void))
-#define s1st_9BF8           CALLF(0x06009BF8, void, (u32, u32, s32))   /* the camera (position, target, roll) */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan) */
+#define s1st_09CC8          CALLF(FN1ST(0x06009CC8), void, (s32 *))
+#define s1st_E914           CALLF(FN1ST(0x0600E914), void, (u32, s32 *))
+#define s1st_FAE8           CALLF(FN1ST(0x0600FAE8), void, (void))
+#define s1st_9BF8           CALLF(FN1ST(0x06009BF8), void, (u32, u32, s32))   /* the camera (position, target, roll) */
 #define s1st_1568A          CALLF(0x0601568A, void, (s32))
 #define s1st_16CE6          CALLF(0x06016CE6, void, (u32))
 
-#define s1st_09D0C          CALLF(0x06009D0C, void, (s32, s32))
-#define s1st_C7D4           CALLF(0x0600C7D4, void, (s32))
-#define s1st_CCF0           CALLF(0x0600CCF0, void, (s32))         /* the view angle */
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
-#define s1st_E2AC           CALLF(0x0600E2AC, void, (s32))
-#define s1st_E590           CALLF(0x0600E590, void, (s32))
-#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))
-#define s1st_E5EC           CALLF(0x0600E5EC, void, (s32, s32, s32, s32, s32, u32, u32))   /* the projection window */
-#define s1st_E6BC           CALLF(0x0600E6BC, void, (s32))
-#define s1st_task_add       CALLF(0x06010C64, void, (u32, s32))    /* (function, mode) */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
-#define s1st_13814          CALLF(0x06013814, s32, (s32))
-#define s1st_13C94          CALLF(0x06013C94, void, (void))
-#define s1st_fade_wait      CALLF(0x06014090, void, (void))
-#define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
+#define s1st_09D0C          CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define s1st_C7D4           CALLF(FN1ST(0x0600C7D4), void, (s32))
+#define s1st_CCF0           CALLF(FN1ST(0x0600CCF0), void, (s32))         /* the view angle */
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s1st_E2AC           CALLF(FN1ST(0x0600E2AC), void, (s32))
+#define s1st_E590           CALLF(FN1ST(0x0600E590), void, (s32))
+#define s1st_E59C           CALLF(FN1ST(0x0600E59C), void, (s32, s32))
+#define s1st_E5EC           CALLF(FN1ST(0x0600E5EC), void, (s32, s32, s32, s32, s32, u32, u32))   /* the projection window */
+#define s1st_E6BC           CALLF(FN1ST(0x0600E6BC), void, (s32))
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), void, (u32, s32))    /* (function, mode) */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
+#define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))
+#define s1st_13C94          CALLF(FN1ST(0x06013C94), void, (void))
+#define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))
+#define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
 #define s1st_memcpy         CALLF(0x06020F08, void, (void *, const void *, u32))
 #define x002_flag           CALLF(0x0602A090, s32, (s32))          /* export 12: event flag n set */
 #define x003_export0        CALLF(0x06036800, s32, (s32))
@@ -77,48 +77,48 @@
 #define S_ERROR_SEL         0x0607D900              /* "Error sel no" */
 
 #define PAD_HELD            MEM16(0x060214AC)
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))
-#define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* SGL's cosine (16.16 of an angle) */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))
+#define s1st_057E0          CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's cosine (16.16 of an angle) */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))
-#define s1st_0A274          CALLF(0x0600A274, void, (s32 *))       /* the matrix stored (out) */
-#define s1st_0CD64          CALLF(0x0600CD64, void, (u32, u32, u32, u32))  /* a polygon's normal from three points */
-#define s1st_0D198          CALLF(0x0600D198, void, (u32))
-#define s1st_11AA8          CALLF(0x06011AA8, s32, (s32))          /* a file opened: its handle */
-#define s1st_12144          CALLF(0x06012144, s32, (s32))          /* a queued load waited for */
-#define s1st_121B8          CALLF(0x060121B8, s32, (s32))          /* a queued read still pending (its entry) */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))
+#define s1st_0A274          CALLF(FN1ST(0x0600A274), void, (s32 *))       /* the matrix stored (out) */
+#define s1st_0CD64          CALLF(FN1ST(0x0600CD64), void, (u32, u32, u32, u32))  /* a polygon's normal from three points */
+#define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
+#define s1st_11AA8          CALLF(FN1ST(0x06011AA8), s32, (s32))          /* a file opened: its handle */
+#define s1st_12144          CALLF(FN1ST(0x06012144), s32, (s32))          /* a queued load waited for */
+#define s1st_121B8          CALLF(FN1ST(0x060121B8), s32, (s32))          /* a queued read still pending (its entry) */
 #define s1st_13274          CALLF(0x06013274, void, (u32, s32, s32, u32))
 #define s1st_13374          CALLF(0x06013374, void, (u32, u32))    /* a polygon list drawn lit (list, light) */
 #define s1st_133CC          CALLF(0x060133CC, void, (void))
 #define s1st_13424          CALLF(0x06013424, void, (u16 *))       /* the light's colour table for what follows */
-#define s1st_142CC          CALLF(0x060142CC, void, (s32, s32, s32))
-#define s1st_145B4          CALLF(0x060145B4, void, (u32, s32, s32))
+#define s1st_142CC          CALLF(FN1ST(0x060142CC), void, (s32, s32, s32))
+#define s1st_145B4          CALLF(FN1ST(0x060145B4), void, (u32, s32, s32))
 #define s1st_15620          CALLF(0x06015620, s32, (void))
 #define s1st_15650          CALLF(0x06015650, s32, (void))
 #define s1st_15676          CALLF(0x06015676, s32, (void))
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))
-#define s1st_19C98          CALLF(0x06019C98, void, (s32))         /* a file closed */
-#define s1st_19E84          CALLF(0x06019E84, void, (s32, s32 *, s32 *, s32 *))   /* its sector size, sectors, last
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))
+#define s1st_19C98          CALLF(FN1ST(0x06019C98), void, (s32))         /* a file closed */
+#define s1st_19E84          CALLF(FN1ST(0x06019E84), void, (s32, s32 *, s32 *, s32 *))   /* its sector size, sectors, last
                                                                                      sector's bytes */
-#define s1st_C7F0           CALLF(0x0600C7F0, void, (s32 *))       /* the matrix multiplied by a 3 x 4 */
-#define s1st_C90C           CALLF(0x0600C90C, void, (void))
-#define s1st_CC60           CALLF(0x0600CC60, void, (u32))
-#define s1st_D0C8           CALLF(0x0600D0C8, void, (u32, u32, s32))   /* a copy (destination, source, bytes) */
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
-#define s1st_dma_copy       CALLF(0x06016E04, s32, (u32, u32, s32))   /* (destination, source, bytes) */
-#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
+#define s1st_C7F0           CALLF(FN1ST(0x0600C7F0), void, (s32 *))       /* the matrix multiplied by a 3 x 4 */
+#define s1st_C90C           CALLF(FN1ST(0x0600C90C), void, (void))
+#define s1st_CC60           CALLF(FN1ST(0x0600CC60), void, (u32))
+#define s1st_D0C8           CALLF(FN1ST(0x0600D0C8), void, (u32, u32, s32))   /* a copy (destination, source, bytes) */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_dma_copy       CALLF(FN1ST(0x06016E04), s32, (u32, u32, s32))   /* (destination, source, bytes) */
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
                                                                       offset, bytes) */
-#define s1st_load_drop      CALLF(0x06012020, void, (s32))         /* one file's reads dropped */
-#define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file queued (id, address,
+#define s1st_load_drop      CALLF(FN1ST(0x06012020), void, (s32))         /* one file's reads dropped */
+#define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file queued (id, address,
                                                                       offset, bytes) */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_queue_load_r   CALLF(0x060124BC, s32, (s32, u32))     /* s1st_queue_load, its result kept */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_queue_load_r   CALLF(FN1ST(0x060124BC), s32, (s32, u32))     /* s1st_queue_load, its result kept */
 #define s1st_shl            CALLF(0x06020C6C, u32, (u32, s32))     /* r4 << r5 */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
-#define s1st_sqrtfx         CALLF(0x0600A6E4, s32, (s32))          /* square root << 8 */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
+#define s1st_sqrtfx         CALLF(FN1ST(0x0600A6E4), s32, (s32))          /* square root << 8 */
 #define x002_export64       CALLF(0x0602A300, s32, (s32))
 #define x002_tier           CALLF(0x0602A1BC, s32, (s32))          /* export 37: a unit's class tier (0-2) */
 

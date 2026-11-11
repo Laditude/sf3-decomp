@@ -260,7 +260,7 @@ ORIG(0x0605E5DC) void f_0605E5DC(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 void f_0605E8D4(void);
 
 ORIG(0x0605E8D4) void f_0605E8D4(void)
@@ -312,6 +312,6 @@ ORIG(0x0605E9DC) s32 f_0605E9DC(void)
   f_0605F448(0x06061C10);
   f_0605FA8C((s8)MEMS16(MEM32(MEM32(0x06062BB8) + 12) + 12));
   f_060603C4();
-  return ((s32 (*)())0x0600DEC0)(1);
+  return ((s32 (*)())FN1ST(0x0600DEC0))(1);
 }
 

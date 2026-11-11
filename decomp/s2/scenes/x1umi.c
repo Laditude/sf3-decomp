@@ -6,9 +6,9 @@
 #include "ghidra.h"
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define f_0605F69C ((s32 (*)())FN(0x0605F69C))
@@ -331,7 +331,7 @@ ORIG(0x0605E8B4) uint f_0605E8B4(void)
       x005_obj_set_script((*(int *)((u8 *)pipe_frame + 0xC)),0x6061828);
       *(undefined1 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x5d) = 0;
       *(undefined1 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x61) = 0;
-      *(dword *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x70) = 0x605ea50;
+      *(dword *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x70) = FN(0x0605EA50);
       *(undefined4 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x1c) = 0x4000;
       *(undefined4 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x20) = 0x4000;
       *(undefined4 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x24) = 0x4000;
@@ -354,7 +354,7 @@ ORIG(0x0605E8B4) uint f_0605E8B4(void)
       x005_obj_set_script((*(int *)((u8 *)pipe_frame + 0xC)),0x6061828);
       *(undefined1 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x5d) = 0;
       *(undefined1 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x61) = 0;
-      *(dword *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x70) = 0x605ea50;
+      *(dword *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x70) = FN(0x0605EA50);
       *(undefined4 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x1c) = 0x4000;
       *(undefined4 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x20) = 0x4000;
       *(undefined4 *)((*(int *)((u8 *)pipe_frame + 0xC)) + 0x24) = 0x4000;

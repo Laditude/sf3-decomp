@@ -40,21 +40,21 @@ KEEP(0x06049158)
                             __asm__ volatile("ldc %0,sr" : : "r"(s_) : "memory"); } while (0)
 
 /* the system's and the library's functions, by address */
-#define mvp_print     CALLF(0x060142E8, s32, (u32, s32, s32))      /* text at a screen position */
-#define mvp_f0E722    CALLF(0x0600E722, void, (void))
-#define mvp_f120D8    CALLF(0x060120D8, void, (void))
-#define mvp_reg_cb    CALLF(0x06010C64, void, (u32, s32))          /* registers a callback (function, priority) */
-#define mvp_unreg_cb  CALLF(0x06010D14, void, (u32))
-#define mvp_file_open CALLF(0x06011AA8, u32, (u32))                /* the file's handle, or 0 */
-#define mvp_file_pos  CALLF(0x06019CD0, void, (u32, u32, u32))     /* where in the file reading starts */
-#define mvp_file_go   CALLF(0x0601A7E0, void, (u32))
-#define mvp_file_end  CALLF(0x06019C98, void, (u32))               /* closes it */
-#define mvp_wait      CALLF(0x060111C0, void, (s32))               /* waits n frames */
-#define mvp_tex_new   CALLF(0x06013A80, u32, (s32, s32, s32, s32, s32, s32)) /* makes a texture: its address */
-#define mvp_tex_id    CALLF(0x06013C38, u32, (void))               /* a new texture id */
-#define mvp_tex_free  CALLF(0x060139F8, void, (u32))
+#define mvp_print     CALLF(FN1ST(0x060142E8), s32, (u32, s32, s32))      /* text at a screen position */
+#define mvp_f0E722    CALLF(FN1ST(0x0600E722), void, (void))
+#define mvp_f120D8    CALLF(FN1ST(0x060120D8), void, (void))
+#define mvp_reg_cb    CALLF(FN1ST(0x06010C64), void, (u32, s32))          /* registers a callback (function, priority) */
+#define mvp_unreg_cb  CALLF(FN1ST(0x06010D14), void, (u32))
+#define mvp_file_open CALLF(FN1ST(0x06011AA8), u32, (u32))                /* the file's handle, or 0 */
+#define mvp_file_pos  CALLF(FN1ST(0x06019CD0), void, (u32, u32, u32))     /* where in the file reading starts */
+#define mvp_file_go   CALLF(FN1ST(0x0601A7E0), void, (u32))
+#define mvp_file_end  CALLF(FN1ST(0x06019C98), void, (u32))               /* closes it */
+#define mvp_wait      CALLF(FN1ST(0x060111C0), void, (s32))               /* waits n frames */
+#define mvp_tex_new   CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, s32, s32)) /* makes a texture: its address */
+#define mvp_tex_id    CALLF(FN1ST(0x06013C38), u32, (void))               /* a new texture id */
+#define mvp_tex_free  CALLF(FN1ST(0x060139F8), void, (u32))
 #define mvp_f2A090    CALLF(0x0602A090, s32, (s32))
-#define mvp_cmd_put   CALLF(0x06005544, void, (u32, u32))          /* copies the command into the VDP1 list */
+#define mvp_cmd_put   CALLF(FN1ST(0x06005544), void, (u32, u32))          /* copies the command into the VDP1 list */
 #define mvp_fn_frame  0x06048D0C
 #define mvp_fn_vbl    0x060490D0
 #define mvp_fn_err    0x06049118

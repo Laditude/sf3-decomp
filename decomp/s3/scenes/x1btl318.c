@@ -8,10 +8,10 @@
 #define x022_ask_yes_no         CALLF(0x0607045C, s32, (s32, s32))  /* X022 93: 0 = yes */
 #define x006_light_tint         CALLF(0x06043E2C, void, (s32, s32, s32))   /* X006 export 25 */
 #define x006_set_hooks          CALLF(0x06043D24, void, (const void *))    /* X006 export 3: the map's hooks */
-#define s1st_hook_reset         CALLF(0x06010708, void, (void))
-#define s1st_task_off           CALLF(0x060150CC, void, (void))
-#define s1st_callbacks_reset    CALLF(0x06010BA8, void, (void))
-#define s1st_dsp_release        CALLF(0x060150F0, void, (void))
+#define s1st_hook_reset         CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_off           CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_callbacks_reset    CALLF(FN1ST(0x06010BA8), void, (void))
+#define s1st_dsp_release        CALLF(FN1ST(0x060150F0), void, (void))
 #define S318_FADE_MASK          MEM32(0x06023AF0)
 #define S318_FADE_FRAMES        MEM32(0x06023AF4)
 #define S318_MSG                MEM32(0x06023B04)                    /* the message X022 19 says next */

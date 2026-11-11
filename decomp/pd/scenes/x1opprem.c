@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
 void f_0605E164(void);
 void f_0605E5A4(void);
 void f_0605E5FC(int param_1,uint param_2);
@@ -113,9 +113,9 @@ ORIG(0x0605E5FC) void f_0605E5FC(int param_1,uint param_2)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_11560 ((s32 (*)())0x06011560)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_vdp_queue ((s32 (*)())0x0601700C)
+#define s1st_11560 ((s32 (*)())FN1ST(0x06011560))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_vdp_queue ((s32 (*)())FN1ST(0x0601700C))
 undefined4 f_0605E7E8(uint param_1);
 
 ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
@@ -129,7 +129,7 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
   uint uVar5;
   int iVar6;
   /* r14 is never set here; the caller (0605E36C) keeps the sound_cmd address in it, nonzero: a count of d-pad moves, tested for 0 at the loop top */
-  int pad_moves = 0x060128E8;
+  int pad_moves = FN1ST(0x060128E8);
   undefined4 local_24;
   
   iVar4 = 0;
@@ -152,7 +152,7 @@ ORIG(0x0605E7E8) undefined4 f_0605E7E8(uint param_1)
   } while (iVar3 < 6);
   s1st_11560();
   s1st_wait_frames(1);
-  s1st_task_add(0x605e1b4,0x100);
+  s1st_task_add(FN(0x0605E1B4),0x100);
   s1st_task_add(FN(0x0605E5A4),0x100);
   s1st_fade_in(0x73,0x1e);
   (*(code *)0x2431290)(0x19a,0x6070000);
@@ -253,8 +253,8 @@ LAB_0605ea42:
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_debug_mark ((s32 (*)())0x060146C4)
-#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define s1st_debug_mark ((s32 (*)())FN1ST(0x060146C4))
+#define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
 #define f_0605E078 ((s32 (*)())FN(0x0605E078))
 #define f_0605E098 ((s32 (*)())FN(0x0605E098))
 undefined4 f_0605E1F0(void);
@@ -290,7 +290,7 @@ ORIG(0x0605E1F0) undefined4 f_0605E1F0(void)
   }
   iVar4 = sVar1 + -5;
   do {
-    (*(volatile u32 *)0x060214C8) = 0x6011684;
+    (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
     iVar6 = 0;
     do {
       s1st_11560();
@@ -347,7 +347,7 @@ LAB_0605e282:
     (*(code *)0x24312a0)(0x15a,0x25c30000);
     s1st_sound_cmd(0x27);
     s1st_sound_pump();
-    s1st_task_add(0x605e1b4,0x100);
+    s1st_task_add(FN(0x0605E1B4),0x100);
     s1st_fade_in(0x73,0x1e);
     (*(code *)0x2431290)(0x99,0x25e40000);
     (*(code *)0x2431290)(0x189,0x6036800);
@@ -362,7 +362,7 @@ LAB_0605e282:
     bVar2 = bVar3;
 LAB_0605e300:
     iVar4 = 0;
-    (*(volatile u32 *)0x060214C8) = 0x6011684;
+    (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
     s1st_decompress(0x605fe10,0x60a0000);
     s1st_dma_copy(0x25c20000,0x60a0000,0x3000);
     f_0605E098(0x6064ff0,0,0x38,0xc0,0x20,0x25c20000,0);

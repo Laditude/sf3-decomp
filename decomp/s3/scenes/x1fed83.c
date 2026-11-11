@@ -214,7 +214,7 @@ ORIG(0x0605E4D0) void f_0605E4D0(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define f_0605F430 ((s32 (*)())FN(0x0605F430))
 #define f_0605F4B0 ((s32 (*)())FN(0x0605F4B0))

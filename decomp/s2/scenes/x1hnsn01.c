@@ -4,17 +4,17 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_C91C ((s32 (*)())0x0600C91C)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_FAE8 ((s32 (*)())0x0600FAE8)
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_C91C ((s32 (*)())FN1ST(0x0600C91C))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_FAE8 ((s32 (*)())FN1ST(0x0600FAE8))
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x006_4851C ((s32 (*)())0x06043E8C)
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
@@ -1353,8 +1353,8 @@ ORIG(0x0605E970) void f_0605E970(int param_1)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x006_gouraud_build ((s32 (*)())0x06043D84)
 void f_060603D8(void);
 void f_060606AC(void);

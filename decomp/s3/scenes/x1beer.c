@@ -7,7 +7,7 @@
 #define beer_ask_yes_no     CALLF(0x0607045C, s32, (s32, s32))     /* X022 93: 0 yes */
 #define beer_actor_emote    CALLF(0x06070474, s32, (s32, s32))     /* X022 95: a balloon over an actor */
 #define beer_unit_obj       CALLF(0x0605450C, u8 *, (s32))         /* X008: a unit's map object (0 none) */
-#define beer_screen_cells   CALLF(0x0600CE84, void, (s8 *))        /* SGL: the cells' bytes for the screen */
+#define beer_screen_cells   CALLF(FN1ST(0x0600CE84), void, (s8 *))        /* SGL: the cells' bytes for the screen */
 #define BEER_SAY_ID         MEM32(0x06023B04)       /* the message X022 19 says next */
 #define BEER_FADE_LAYERS    MEM32(0x06023AF0)
 #define BEER_FADE_FRAMES    MEM32(0x06023AF4)

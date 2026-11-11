@@ -6,11 +6,11 @@
  * (X002 68/69) are X022's; outside one (the AI hooks) X012's. */
 #include "scene.h"
 
-#define s1st_fade_white     CALLF(0x06014284, void, (u32, s32))     /* to white (layers, frames) */
-#define s1st_hooks_clear    CALLF(0x06010708, void, (void))
-#define s1st_task_stop      CALLF(0x060150CC, void, (void))
-#define s1st_jobs_clear     CALLF(0x06010BA8, void, (void))         /* the frame callbacks reset */
-#define s1st_dsp_stop       CALLF(0x060150F0, void, (void))
+#define s1st_fade_white     CALLF(FN1ST(0x06014284), void, (u32, s32))     /* to white (layers, frames) */
+#define s1st_hooks_clear    CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_stop      CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_jobs_clear     CALLF(FN1ST(0x06010BA8), void, (void))         /* the frame callbacks reset */
+#define s1st_dsp_stop       CALLF(FN1ST(0x060150F0), void, (void))
 #define x005_shake          CALLF(0x0603CAB0, void, (s32, s32))     /* X005 36: the camera shaken (strength, frames) */
 #define x006_light_rec      CALLF(0x06043E5C, u8 *, (void))         /* X006 29: the light record */
 #define x006_light_shift    CALLF(0x06043E2C, void, (s32, s32, s32))   /* X006 28: the light's colour stepped */
@@ -26,7 +26,7 @@
 #define x012_set_ai_mode    CALLF(0x060701BC, void, (s32, s32))     /* X012 37 */
 #define b305_cell_copy      CALLF(FN(0x0605F8D8), void, (s32, s32, s32, s32, s32, s32))   /* lib_scn02: a map block
                                                                     copied (sx, sy, dx, dy, w, h) */
-#define b305_place_test     CALLF(0x060612B0, s32, (s32, s32, s32)) /* lib_scn02: (kind, x, y) */
+#define b305_place_test     CALLF(FN(0x060612B0), s32, (s32, s32, s32)) /* lib_scn02: (kind, x, y) */
 
 #define MSG                 MEM32(0x06023B04)       /* the message X022 19 says next */
 #define FADE_MASK           MEM32(0x06023AF0)       /* the cutscene fade's layers and length */

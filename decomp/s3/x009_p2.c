@@ -33,7 +33,7 @@
 
 /* calls by address */
 #define mv2_err           CALLF(0x06038594, void, (u32))            /* reports an error code */
-#define mv2_c_ffa0        CALLF(0x0600FFA0, void, (s32))
+#define mv2_c_ffa0        CALLF(FN1ST(0x0600FFA0), void, (s32))
 #define mv2_c_b2c4        CALLF(0x0603B2C4, void, (void))
 #define mv2_c_a740        CALLF(0x0603A740, void, (void))
 #define mv2_c_b3dc        CALLF(0x0603B3DC, void, (void))
@@ -51,11 +51,11 @@
 #define mv2_ring_use      CALLF(0x06038CFC, void, (u8 **, u32))
 #define mv2_c_b1b4        CALLF(0x0603B1B4, s32, (u8 **, u32))
 #define mv2_c_7738        CALLF(0x06037738, s32, (u8 **))
-#define mv2_poll_a        CALLF(0x0600D0DC, s32, (void))
+#define mv2_poll_a        CALLF(FN1ST(0x0600D0DC), s32, (void))
 #define mv2_poll_b        CALLF(0x0603CBB0, s32, (void))
 #define mv2_slice         CALLF(0x06038E48, void, (u8 *, u8 *, u8 *))
 #define mv2_c_cb10        CALLF(0x0603CB10, void, (u8 **, u32))
-#define mv2_cmd_a         CALLF(0x0600D0F4, void, (u32, u32, u32))
+#define mv2_cmd_a         CALLF(FN1ST(0x0600D0F4), void, (u32, u32, u32))
 #define mv2_c_cb70        CALLF(0x0603CB70, void, (void))
 #define mv2_cmd_b         CALLF(0x0603CB8C, void, (u32, u32, u32))
 #define mv2_drain_h       CALLF(0x06039064, void, (u8 **))

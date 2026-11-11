@@ -62,27 +62,27 @@ ENTRY(0x06049ED0)
 #define MVP_PAD    (*(volatile u16 *)0x060214AC)  /* the pad's pressed buttons */
 
 /* foreign functions (the system, SGL, the CD library, the movie library) */
-#define mvp_f111C0   CALLF(0x060111C0, void, (s32))
-#define mvp_f0E6F2   CALLF(0x0600E6F2, void, (void))
-#define mvp_f0CF84   CALLF(0x0600CF84, void, (s32, s32, u32))
-#define mvp_f0DED0   CALLF(0x0600DED0, void, (u32, u32))
-#define mvp_f0E6E8   CALLF(0x0600E6E8, void, (void))
-#define mvp_f0D1A8   CALLF(0x0600D1A8, void, (s32))
-#define mvp_f0A2A0   CALLF(0x0600A2A0, void, (s32))
+#define mvp_f111C0   CALLF(FN1ST(0x060111C0), void, (s32))
+#define mvp_f0E6F2   CALLF(FN1ST(0x0600E6F2), void, (void))
+#define mvp_f0CF84   CALLF(FN1ST(0x0600CF84), void, (s32, s32, u32))
+#define mvp_f0DED0   CALLF(FN1ST(0x0600DED0), void, (u32, u32))
+#define mvp_f0E6E8   CALLF(FN1ST(0x0600E6E8), void, (void))
+#define mvp_f0D1A8   CALLF(FN1ST(0x0600D1A8), void, (s32))
+#define mvp_f0A2A0   CALLF(FN1ST(0x0600A2A0), void, (s32))
 #define mvp_f0A234   CALLF(0x0600A234, void, (s32, u32))
-#define mvp_f0D1C8   CALLF(0x0600D1C8, void, (u32, u32, u32, u32))
-#define mvp_f0D1E8   CALLF(0x0600D1E8, void, (s32))
-#define mvp_f09D0C   CALLF(0x06009D0C, void, (s32, s32))
-#define mvp_f0D108   CALLF(0x0600D108, void, (s32, s32))
-#define mvp_f0E722   CALLF(0x0600E722, void, (void))
-#define mvp_f120D8   CALLF(0x060120D8, void, (void))
-#define mvp_f10C64   CALLF(0x06010C64, void, (u32, s32))   /* registers a callback */
-#define mvp_f10D14   CALLF(0x06010D14, void, (u32))        /* unregisters it */
-#define mvp_f172DC   CALLF(0x060172DC, void, (s32, u32))   /* sets an interrupt vector */
-#define mvp_f11AA8   CALLF(0x06011AA8, u32 *, (u32))       /* opens the file: its handle */
-#define mvp_f19C98   CALLF(0x06019C98, void, (u32 *))      /* closes it */
-#define mvp_f1A84C   CALLF(0x0601A84C, void, (u32, u32))
-#define mvp_f16E04   CALLF(0x06016E04, void, (s32, s32, s32)) /* copies one line of the picture */
+#define mvp_f0D1C8   CALLF(FN1ST(0x0600D1C8), void, (u32, u32, u32, u32))
+#define mvp_f0D1E8   CALLF(FN1ST(0x0600D1E8), void, (s32))
+#define mvp_f09D0C   CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define mvp_f0D108   CALLF(FN1ST(0x0600D108), void, (s32, s32))
+#define mvp_f0E722   CALLF(FN1ST(0x0600E722), void, (void))
+#define mvp_f120D8   CALLF(FN1ST(0x060120D8), void, (void))
+#define mvp_f10C64   CALLF(FN1ST(0x06010C64), void, (u32, s32))   /* registers a callback */
+#define mvp_f10D14   CALLF(FN1ST(0x06010D14), void, (u32))        /* unregisters it */
+#define mvp_f172DC   CALLF(FN1ST(0x060172DC), void, (s32, u32))   /* sets an interrupt vector */
+#define mvp_f11AA8   CALLF(FN1ST(0x06011AA8), u32 *, (u32))       /* opens the file: its handle */
+#define mvp_f19C98   CALLF(FN1ST(0x06019C98), void, (u32 *))      /* closes it */
+#define mvp_f1A84C   CALLF(FN1ST(0x0601A84C), void, (u32, u32))
+#define mvp_f16E04   CALLF(FN1ST(0x06016E04), void, (s32, s32, s32)) /* copies one line of the picture */
 #define mvp_start    CALLF(0x0604932C, void, (void))
 #define mvp_c_libstart CALLF(0x06049468, s32, (void))
 #define mvp_c_run    CALLF(0x0604964C, void, (void))
@@ -91,7 +91,7 @@ ENTRY(0x06049ED0)
 #define mvp_cb_frame 0x06049300
 #define mvp_cb_err   0x0604931C
 #define mvp_cb_irq   0x06049458
-#define mvp_irq_old  0x0601032C
+#define mvp_irq_old  FN1ST(0x0601032C)
 #define mvp_scu_fn   (*(void (**)(s32, s32))0x06000344)   /* the system's interrupt-mask routine */
 
 /* the library */
@@ -149,15 +149,15 @@ ENTRY(0x06049ED0)
 #define mv_gfs_ahead  CALLF(0x0604A170, void, (u32 *))
 #define mv_gfs_pump   CALLF(0x0604A21C, void, (u32 *))
 #define mv_next_frame CALLF(0x0604C3EC, s32, (u32 *))
-#define cd_f19E84     CALLF(0x06019E84, s32, (u32, s32 *, s32 *, s32 *))  /* file info */
-#define cd_f1A6C4     CALLF(0x0601A6C4, s32, (u32, s32))
-#define cd_f1A5F4     CALLF(0x0601A5F4, s32, (u32, s32))
-#define cd_f1A294     CALLF(0x0601A294, s32, (u32, s32))
-#define cd_f1A188     CALLF(0x0601A188, s32, (u32, s32, s32, s32))
-#define cd_f1A45C     CALLF(0x0601A45C, s32, (u32))
-#define cd_f1A3B0     CALLF(0x0601A3B0, s32, (u32, s32 *, s32 *))
-#define cd_f1A048     CALLF(0x0601A048, s32, (u32, s32, s32, s32))
-#define cd_f19F58     CALLF(0x06019F58, s32, (u32))
+#define cd_f19E84     CALLF(FN1ST(0x06019E84), s32, (u32, s32 *, s32 *, s32 *))  /* file info */
+#define cd_f1A6C4     CALLF(FN1ST(0x0601A6C4), s32, (u32, s32))
+#define cd_f1A5F4     CALLF(FN1ST(0x0601A5F4), s32, (u32, s32))
+#define cd_f1A294     CALLF(FN1ST(0x0601A294), s32, (u32, s32))
+#define cd_f1A188     CALLF(FN1ST(0x0601A188), s32, (u32, s32, s32, s32))
+#define cd_f1A45C     CALLF(FN1ST(0x0601A45C), s32, (u32))
+#define cd_f1A3B0     CALLF(FN1ST(0x0601A3B0), s32, (u32, s32 *, s32 *))
+#define cd_f1A048     CALLF(FN1ST(0x0601A048), s32, (u32, s32, s32, s32))
+#define cd_f19F58     CALLF(FN1ST(0x06019F58), s32, (u32))
 
 /* the interrupt vector 0x43 handler: lets the waiting player go */
 ORIG(0x06049468) s32 mv_lib_start(void)
@@ -1005,7 +1005,7 @@ ORIG(0x0604A5B0) s32 mv_get_last_err(void)
 
 /* calls by address */
 #define mv2_err           CALLF(0x0604A548, void, (u32))            /* reports an error code */
-#define mv2_c_ffa0        CALLF(0x0600FFA0, void, (s32))
+#define mv2_c_ffa0        CALLF(FN1ST(0x0600FFA0), void, (s32))
 #define mv2_c_b2c4        CALLF(0x0604D278, void, (void))
 #define mv2_c_a740        CALLF(0x0604C6F4, void, (void))
 #define mv2_c_b3dc        CALLF(0x0604D390, void, (void))
@@ -1023,11 +1023,11 @@ ORIG(0x0604A5B0) s32 mv_get_last_err(void)
 #define mv2_ring_use      CALLF(0x0604ACB0, void, (u8 **, u32))
 #define mv2_c_b1b4        CALLF(0x0604D168, s32, (u8 **, u32))
 #define mv2_c_7738        CALLF(0x060496EC, s32, (u8 **))
-#define mv2_poll_a        CALLF(0x0600D0DC, s32, (void))
+#define mv2_poll_a        CALLF(FN1ST(0x0600D0DC), s32, (void))
 #define mv2_poll_b        CALLF(0x0604EB64, s32, (void))
 #define mv2_slice         CALLF(0x0604ADFC, void, (u8 *, u8 *, u8 *))
 #define mv2_c_cb10        CALLF(0x0604EAC4, void, (u8 **, u32))
-#define mv2_cmd_a         CALLF(0x0600D0F4, void, (u32, u32, u32))
+#define mv2_cmd_a         CALLF(FN1ST(0x0600D0F4), void, (u32, u32, u32))
 #define mv2_c_cb70        CALLF(0x0604EB24, void, (void))
 #define mv2_cmd_b         CALLF(0x0604EB40, void, (u32, u32, u32))
 #define mv2_drain_h       CALLF(0x0604B018, void, (u8 **))
@@ -1881,7 +1881,7 @@ ENTRY(0x0604BA04)
 #define mv_udiv       CALLF(0x06021024, u32, (u32, u32))
 #define mv_vacancy    CALLF(0x0604EA1C, void, (u32 *, u32 *, u32 *, u32 *, u32 *))
 #define mv_clear      CALLF(0x0604E194, void, (u32, u32, u32))      /* fill n halfwords with a value */
-#define mv_dma_a      CALLF(0x0600D0F4, void, (u32, u32, u32))
+#define mv_dma_a      CALLF(FN1ST(0x0600D0F4), void, (u32, u32, u32))
 #define mv_dma_b      CALLF(0x0604EB40, void, (u32, u32, u32))
 #define mv_dma_c      CALLF(0x0604E1CC, void, (u32, u32, u32))
 #define mv_dma_init   CALLF(0x0604EB24, void, (void))
@@ -3241,7 +3241,7 @@ KEEP(0x0604F39C)
 #define mv4_task_after  CALLF(0x0604D658, void, (u32))
 #define mv4_task_last   CALLF(0x0604D6B4, void, (u32))
 #define mv4_init        CALLF(0x0604D59C, void, (void))
-#define mv4_clear       CALLF(0x0600F0B4, void, (u32, u32))  /* (area, bytes) */
+#define mv4_clear       CALLF(FN1ST(0x0600F0B4), void, (u32, u32))  /* (area, bytes) */
 #define mv4_div         CALLF(0x06020E14, s32, (s32, s32))   /* signed a / b (the compiler's helper) */
 #define mv4_shr         CALLF(0x06020D3C, u32, (u32, s32))   /* a >> b, unsigned (the compiler's helper) */
 #define mv4_delay       CALLF(0x0604E414, void, (s32))
@@ -3250,9 +3250,9 @@ KEEP(0x0604F39C)
 #define mv4_snd_notify  CALLF(0x0604E428, void, (u32))
 #define mv4_pos         CALLF(0x0604E53C, void, (u32 *, s32 *, s32 *))
 #define mv4_latch       CALLF(0x0604E4A8, u32, (u32))
-#define mv4_cdcmd2      CALLF(0x060184B0, u8, (u8 *))        /* a CD command word set; 1: busy */
-#define mv4_cdcmd3      CALLF(0x06018230, u8, (u8 *, u8 *))
-#define mv4_cdcmd1      CALLF(0x06018424, u8, (u32))
+#define mv4_cdcmd2      CALLF(FN1ST(0x060184B0), u8, (u8 *))        /* a CD command word set; 1: busy */
+#define mv4_cdcmd3      CALLF(FN1ST(0x06018230), u8, (u8 *, u8 *))
+#define mv4_cdcmd1      CALLF(FN1ST(0x06018424), u8, (u32))
 #define mv4_log         CALLF(0x0604D35C, void, (u32))
 #define mv4_move8       CALLF(0x0604E278, void, (u32, u32, u32, u32))
 #define mv4_move32      CALLF(0x0604E2C4, void, (u32, u32, u32, u32))

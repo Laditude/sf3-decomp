@@ -9,8 +9,8 @@
 #define s1st_mtx_push       CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))        /* the matrix popped */
 #define s1st_mtx_unit       CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* a string at a text cell */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
+#define s1st_print_str      CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* a string at a text cell */
 #define x022_actor_emote    CALLF(0x06070474, void, (s32, s32))    /* X022 export 95 */
 #define x022_unit_sync_grid CALLF(0x06070480, void, (s32))         /* X022 export 96 */
 

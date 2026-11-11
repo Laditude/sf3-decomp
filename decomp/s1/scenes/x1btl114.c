@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
@@ -304,9 +304,9 @@ ORIG(0x0605EF34) void f_0605EF34(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_fade_142A8 ((s32 (*)())0x060142A8)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_fade_142A8 ((s32 (*)())FN1ST(0x060142A8))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #undef f_0605EFE8
 #undef f_0605F1D8
 int f_0605E4B0(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -1206,7 +1206,7 @@ ORIG(0x0605F338) __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tre
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_06062150 ((s32 (*)())0x06062150)
+#define f_06062150 ((s32 (*)())FN(0x06062150))
 undefined4 f_0605EB14(void);
 __attribute__((optimize("no-gcse,no-tree-pre,no-tree-fre,no-tree-dominator-opts,no-rerun-cse-after-loop,no-cse-follow-jumps,no-ira-share-spill-slots,no-caller-saves"))) undefined4 f_060600B8(short param_1,int param_2,int param_3,undefined2 *param_4,undefined2 *param_5);
 

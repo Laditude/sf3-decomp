@@ -59,7 +59,11 @@ s32 f_0605E714(void);
 #define DM_COMPLETE_ANY  ((s32 (*)())0x06088138)  /* X032 export 26: complete saves of scenarios 1-3 */
 ORIG(0x0605E714) s32 f_0605E714(void)
 {
-  s32 told = 0;                                 /* @(0,r15): the introduction to a new game told */
+  /* funcdiff: --stub 060111C0=0,060120D8=0,06014090=0,0602A330=0,0602A33C=0,06070000=0,060700E4=0,060700F0=0,060700FC=0,06070108=0,06070150=0x60e0000,0607015C=0,06070198=0,060701B0=0,060701EC=0,0607027C=0,0607048C=0,060704A4=0,060704E0=0,06078000=0,06088000=0,06088024=0,06088048=0,0608806C=0,06088078=0,06088084=0,060880CC=0,06088120=0,06088138=0 --nargs 060111C0=1,060120D8=0,06014090=0,0602A330=0,0602A33C=0,06070000=1,060700E4=2,060700F0=4,060700FC=1,06070108=2,06070150=1,0607015C=3,06070198=1,060701B0=2,060701EC=2,0607027C=4,0607048C=0,060704A4=1,060704E0=0,06078000=0,06088000=1,06088024=1,06088048=2,0608806C=0,06088078=2,06088084=0,060880CC=1,06088120=0,06088138=0 --stub-captured */
+  /* scene_test's automatic stubs, plus X032's exports (0x06088000) and X033's (0x06078000, through x002_new_game):
+   * the function loads both itself, the loads are stubbed, so the tests ran whatever the state held there and parted
+   * on leftover registers (11 Nov 2026, as S3's) */
+  s32 told = 0;                                /* @(0,r15): the introduction to a new game told */
   s32 started = 0;                              /* @(4,r15): a new game begun */
   s32 i, r, sel;
   u32 *task;
@@ -69,7 +73,7 @@ ORIG(0x0605E714) s32 f_0605E714(void)
   s32 (*fn)();
   s32 m;
 
-  (*(volatile u32 *)0x060214C8) = 0x06011684;
+  (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
   DM_FILE_LOAD(DM_F_X032, 0x06088000);
   DM_FILE_LOAD(DM_F_X033, 0x06078000);
   s1st_wait_frames(1);
@@ -79,14 +83,14 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     if ((s32)t >= 0x06043d00 && (s32)t < 0x06048d00) s1st_task_remove(*task);
   }
   s1st_wait_frames(1);
-  ((s32 (*)())0x0600DEC0)(1);
-  ((s32 (*)())0x0600DEC0)(0x10);
-  ((s32 (*)())0x06009D0C)(1, 2);
-  ((s32 (*)())0x06009D0C)(5, 1);
-  ((s32 (*)())0x0600CD5C)(0);
-  ((s32 (*)())0x06009D0C)(-7, 2);
-  ((s32 (*)())0x06009D0C)(-5, 1);
-  ((s32 (*)())0x06009D0C)(-6, 2);
+  ((s32 (*)())FN1ST(0x0600DEC0))(1);
+  ((s32 (*)())FN1ST(0x0600DEC0))(0x10);
+  ((s32 (*)())FN1ST(0x06009D0C))(1, 2);
+  ((s32 (*)())FN1ST(0x06009D0C))(5, 1);
+  ((s32 (*)())FN1ST(0x0600CD5C))(0);
+  ((s32 (*)())FN1ST(0x06009D0C))(-7, 2);
+  ((s32 (*)())FN1ST(0x06009D0C))(-5, 1);
+  ((s32 (*)())FN1ST(0x06009D0C))(-6, 2);
   ((s32 (*)())0x0600A234)(0, 0);
   s1st_task_add(0x0605E4A8, 0x100);
   for (i = 0; i <= 2; i++) {
@@ -155,8 +159,8 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     DM_WIN(0x9b5);
     DM_WIN(0x9b6);
     DM_WIN(0x9b7);
-    ((s32 (*)())0x0601700C)(0x060620D4, 0x25F00400, 0x200);
-    ((s32 (*)())0x06012FF8)(0x060622D4, 0x060B0000);
+    ((s32 (*)())FN1ST(0x0601700C))(0x060620D4, 0x25F00400, 0x200);
+    ((s32 (*)())FN1ST(0x06012FF8))(0x060622D4, 0x060B0000);
     s1st_dma_copy(0x25C60000, 0x060B0000, 0x1c20);
     r = s1st_vdp1_slot_find_free();
     s1st_vdp1_slot_alloc(r, 0x78, 0x3c, 2, 0x060B0000, 0x40);
@@ -296,13 +300,13 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     x022_wait(10);
     DM_FADE_B = 0x5a;
     s1st_sound_cmd(0xf0);
-    ((s32 (*)())0x06014284)(DM_FADE_A, DM_FADE_B);
+    ((s32 (*)())FN1ST(0x06014284))(DM_FADE_A, DM_FADE_B);
     s1st_fade_wait();
-    ((s32 (*)())0x06009D0C)(5, 0);
-    ((s32 (*)())0x06009D0C)(1, 0);
+    ((s32 (*)())FN1ST(0x06009D0C))(5, 0);
+    ((s32 (*)())FN1ST(0x06009D0C))(1, 0);
     x002_flag_set(0x10f);
     x002_flag_set(0x113);
-    ((s32 (*)())0x06010BA8)();
+    ((s32 (*)())FN1ST(0x06010BA8))();
     DM_FILE_WAIT(DM_F_C2, 0x25C30000);
     s1st_task_add(0x0605E094, 0x100);
     s1st_sound_cmd(0x46);
@@ -315,8 +319,8 @@ ORIG(0x0605E714) s32 f_0605E714(void)
     s1st_dma_copy(0x25F00800, 0x06090000, 0x200);
     s1st_dma_copy(0x25E00000, 0x06090200, 0x1e000);
     s1st_wait_frames(1);
-    ((s32 (*)())0x06009D0C)(5, 1);
-    ((s32 (*)())0x0600CD5C)(0);
+    ((s32 (*)())FN1ST(0x06009D0C))(5, 1);
+    ((s32 (*)())FN1ST(0x0600CD5C))(0);
     for (i = 0; i <= 0x1e; i++) {
       s1st_set_sys_byte(-7, (u16)i);
       s1st_wait_frames(2);

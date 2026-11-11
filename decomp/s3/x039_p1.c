@@ -63,15 +63,15 @@ ENTRY(0x060C1A64)
 #define pcm1_div       CALLF(0x06020E14, s32, (s32, s32))          /* 1ST's signed divide */
 #define pcm1_err       CALLF(0x060C25B4, s32, (s32))               /* report an error code */
 #define pcm1_state     CALLF(0x060C0DE0, s32, (u32))
-#define pcm1_sys120D8  CALLF(0x060120D8, void, (void))
-#define pcm1_wait      CALLF(0x060111C0, void, (s32))              /* wait a frame (n) */
-#define pcm1_f_open    CALLF(0x06011AA8, u32, (u32))               /* file system: open file id */
-#define pcm1_f_seek    CALLF(0x06019CD0, void, (u32, u32, u32))
-#define pcm1_f_close   CALLF(0x06019C98, void, (u32))
-#define pcm1_f_reset   CALLF(0x0601A344, void, (u32))
-#define pcm1_cb_set    CALLF(0x06010C64, void, (u32, u32))         /* register a frame callback */
-#define pcm1_cb_clr    CALLF(0x06010D14, void, (u32))
-#define pcm1_print     CALLF(0x060142E8, void, (u32, s32, s32))    /* text at (x, y) */
+#define pcm1_sys120D8  CALLF(FN1ST(0x060120D8), void, (void))
+#define pcm1_wait      CALLF(FN1ST(0x060111C0), void, (s32))              /* wait a frame (n) */
+#define pcm1_f_open    CALLF(FN1ST(0x06011AA8), u32, (u32))               /* file system: open file id */
+#define pcm1_f_seek    CALLF(FN1ST(0x06019CD0), void, (u32, u32, u32))
+#define pcm1_f_close   CALLF(FN1ST(0x06019C98), void, (u32))
+#define pcm1_f_reset   CALLF(FN1ST(0x0601A344), void, (u32))
+#define pcm1_cb_set    CALLF(FN1ST(0x06010C64), void, (u32, u32))         /* register a frame callback */
+#define pcm1_cb_clr    CALLF(FN1ST(0x06010D14), void, (u32))
+#define pcm1_print     CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))    /* text at (x, y) */
 #define pcm1_tab_reset CALLF(0x060C03DC, s32, (void))
 #define pcm1_lib_init  CALLF(0x060C19DC, s32, (void))
 #define pcm1_create    CALLF(0x060C1A9C, u32, (u32 *, u32))
@@ -134,15 +134,15 @@ ENTRY(0x060C1A64)
 #define pcm1_c50D8     CALLF(0x060C50D8, void, (void))
 #define pcm1_c2520     CALLF(0x060C2520, void, (u32))
 #define pcm1_c44B8     CALLF(0x060C44B8, s32, (void))
-#define pcm1_c19E84    CALLF(0x06019E84, void, (u32, s32 *, s32 *, s32 *))
-#define pcm1_sgl_D090  CALLF(0x0600D090, s32, (void))
+#define pcm1_c19E84    CALLF(FN1ST(0x06019E84), void, (u32, s32 *, s32 *, s32 *))
+#define pcm1_sgl_D090  CALLF(FN1ST(0x0600D090), s32, (void))
 #define pcm1_memcpy    CALLF(0x06020F08, void, (u32, u32, u32))
-#define pcm1_f_read    CALLF(0x0601A188, s32, (u32, s32, s32, s32))   /* file system: read n sectors (file, count, ?, bytes) */
-#define pcm1_f_poll    CALLF(0x0601A45C, s32, (u32))
-#define pcm1_f_stat    CALLF(0x0601A3B0, void, (u32, s32 *, s32 *))
-#define pcm1_f_flush   CALLF(0x0601A294, s32, (u32, s32))
-#define pcm1_f_mode    CALLF(0x0601A6C4, void, (u32, s32))
-#define pcm1_f_mode2   CALLF(0x0601A5F4, void, (u32, s32))
+#define pcm1_f_read    CALLF(FN1ST(0x0601A188), s32, (u32, s32, s32, s32))   /* file system: read n sectors (file, count, ?, bytes) */
+#define pcm1_f_poll    CALLF(FN1ST(0x0601A45C), s32, (u32))
+#define pcm1_f_stat    CALLF(FN1ST(0x0601A3B0), void, (u32, s32 *, s32 *))
+#define pcm1_f_flush   CALLF(FN1ST(0x0601A294), s32, (u32, s32))
+#define pcm1_f_mode    CALLF(FN1ST(0x0601A6C4), void, (u32, s32))
+#define pcm1_f_mode2   CALLF(FN1ST(0x0601A5F4), void, (u32, s32))
 
 ORIG(0x060C0140) s32 pcm_open(u32 file, u32 sector);
 ORIG(0x060C0274) void pcm_frame(void);

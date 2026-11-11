@@ -13,10 +13,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_kill ((s32 (*)())0x060152E8)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_kill ((s32 (*)())FN1ST(0x060152E8))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 #define x002_scenario ((s32 (*)())0x0602A3E4)
 int f_0605E078(void);
 void f_0605E08C(void);
@@ -34,7 +34,7 @@ ORIG(0x0605E08C) void f_0605E08C(void)
 {
   int iVar1;
   
-  (*(volatile u32 *)0x060214C8) = 0x6011684;
+  (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 5) {
     x002_scenario(1);
     iVar1 = (*(volatile u32 *)0x0602A054);

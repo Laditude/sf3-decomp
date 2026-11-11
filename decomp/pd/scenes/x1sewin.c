@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_11560 ((s32 (*)())0x06011560)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_tex_free ((s32 (*)())0x060139F8)
+#define s1st_11560 ((s32 (*)())FN1ST(0x06011560))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_tex_free ((s32 (*)())FN1ST(0x060139F8))
 #define f_0605E3A0 ((s32 (*)())FN(0x0605E3A0))
 #define f_0605E47C ((s32 (*)())FN(0x0605E47C))
 #define f_0605F03C ((s32 (*)())FN(0x0605F03C))
@@ -751,9 +751,9 @@ ORIG(0x0605F03C) void f_0605F03C(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_vdp_queue ((s32 (*)())0x0601700C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_vdp_queue ((s32 (*)())FN1ST(0x0601700C))
 undefined4 f_0605E06C(void);
 
 ORIG(0x0605E06C) undefined4 f_0605E06C(void)
@@ -764,7 +764,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   
   s1st_DEC0(1);
   s1st_09D0C(1,2);
-  s1st_task_add(0x605f288,0x100);
+  s1st_task_add(FN(0x0605F288),0x100);
   x002_cutscene_begin();
   (*(code *)0x2431290)(8,0x2d0000);
   s1st_vdp_queue(0x6061778,0x25f00600,0x200);

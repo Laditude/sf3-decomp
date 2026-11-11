@@ -6,11 +6,11 @@
  * inside a cutscene bracket are X022's, outside (the AI and placement hooks) X012's. */
 #include "scene.h"
 
-#define s1st_divfx_         CALLF(0x06005530, s32, (s32, s32))      /* slDivFX: (b << 16) / a */
-#define s1st_mulfx_         CALLF(0x0600A6AC, s32, (s32, s32))
-#define s1st_sqrtfx_        CALLF(0x0600A6E4, s32, (s32))
-#define s1st_task_on        CALLF(0x06010C64, s32, (u32, s32))      /* a frame task added (function, priority) */
-#define s1st_task_off       CALLF(0x06010D14, s32, (u32))
+#define s1st_divfx_         CALLF(FN1ST(0x06005530), s32, (s32, s32))      /* slDivFX: (b << 16) / a */
+#define s1st_mulfx_         CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))
+#define s1st_sqrtfx_        CALLF(FN1ST(0x0600A6E4), s32, (s32))
+#define s1st_task_on        CALLF(FN1ST(0x06010C64), s32, (u32, s32))      /* a frame task added (function, priority) */
+#define s1st_task_off       CALLF(FN1ST(0x06010D14), s32, (u32))
 #define x005_obj_goto       CALLF(0x0603C930, void, (u8 *, s32, s32, s32))   /* X005 4: an object moved to */
 #define x007_unit_appear    CALLF(0x060545C0, void, (s32, s32))     /* X007 16: a unit's appear effect */
 #define x021_e7             CALLF(0x060680F0, void, (s32))          /* X021 (the battle menu) export 7 */
@@ -375,7 +375,10 @@ ORIG(0x0605E8AC) s32 b306_flight(s32 turn)
                 GROWL = 1;
             }
             EYE_FOLLOW(0x2580000);
-            if (GROWL && ++GROWL > 60)
+            /* as the original compiles it (0x0605ED38: tst, bf/s past the store): the count goes on only from 0, so
+             * GROWL stops at 1 and the growl plays at most once (11 Nov 2026: was `GROWL && ++GROWL > 60`, a
+             * counter to 60 that let it play again) */
+            if (!GROWL && ++GROWL > 60)
                 GROWL = 0;
             s1st_wait_frames(1);
         }

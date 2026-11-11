@@ -12,11 +12,11 @@
                                                        kept as compares, no jump table in .rodata (as x008.c) */
 
 /* 1ST */
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* an ASCII string into text cells */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_text_cell      CALLF(0x06013C7C, u32, (s32, s32))     /* the debug text layer's cell (x, y) */
-#define s1st_debug_mark     CALLF(0x060146C4, void, (void))        /* a debug text window (debug mode only) */
+#define s1st_print_str      CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* an ASCII string into text cells */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_text_cell      CALLF(FN1ST(0x06013C7C), u32, (s32, s32))     /* the debug text layer's cell (x, y) */
+#define s1st_debug_mark     CALLF(FN1ST(0x060146C4), void, (void))        /* a debug text window (debug mode only) */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b */
 
 #define PAD_HOLD            MEM16(0x060214AC)       /* the pad: held */

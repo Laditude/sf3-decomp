@@ -2,11 +2,11 @@
  * editor and the light put each frame). */
 #include "scene.h"
 
-#define hiru2_DEC0          CALLF(0x0600DEC0, void, (u32))
-#define hiru2_CD5C          CALLF(0x0600CD5C, void, (s32))
-#define hiru2_09D0C         CALLF(0x06009D0C, void, (s32, s32))
-#define hiru2_E590          CALLF(0x0600E590, void, (s32))
-#define hiru2_sys_byte      CALLF(0x0600E59C, void, (s32, s32))
+#define hiru2_DEC0          CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define hiru2_CD5C          CALLF(FN1ST(0x0600CD5C), void, (s32))
+#define hiru2_09D0C         CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define hiru2_E590          CALLF(FN1ST(0x0600E590), void, (s32))
+#define hiru2_sys_byte      CALLF(FN1ST(0x0600E59C), void, (s32, s32))
 #define HIRU2_SCENERY_COUNT MEM16(0x06061F70)
 #define HIRU2_SCENERY       MEM32(0x06061F74)       /* the scenery records where X006 reads them */
 #define HIRU2_HEADER        MEM32(0x06061F78)       /* the map's header (MPD) */

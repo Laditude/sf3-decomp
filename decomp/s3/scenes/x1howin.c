@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x008_texts_free ((s32 (*)())0x06054590)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_face_load ((s32 (*)())0x060704B0)
@@ -285,7 +285,7 @@ ORIG(0x0605E828) undefined4 f_0605E828(void)
   
   (*(code *)((u32)0x0602A330))();
   (*(code *)((u32)0x06070030))(((u32)0x060630F0),((s32)0x00278000));
-  (*(code *)((u32)0x060120D8))();
+  (*(code *)((u32)FN1ST(0x060120D8)))();
   (*(code *)((u32)0x0607006C))(((u32)0x06063078));
   uVar1 = (*(code *)((u32)0x0602A33C))();
   return uVar1;
@@ -1077,10 +1077,10 @@ ORIG(0x06061970) undefined4 f_06061970(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_D108 ((s32 (*)())0x0600D108)
-#define s1st_E590 ((s32 (*)())0x0600E590)
+#define s1st_D108 ((s32 (*)())FN1ST(0x0600D108))
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
 #define f_0605FE00 ((s32 (*)())FN(0x0605FE00))
 #define f_0605FE70 ((s32 (*)())FN(0x0605FE70))
 #define f_060609B4 ((s32 (*)())FN(0x060609B4))

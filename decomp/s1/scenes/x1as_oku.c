@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
 #define f_0605E07C ((s32 (*)())FN(0x0605E07C))
 #define f_0605E0DC ((s32 (*)())FN(0x0605E0DC))
 #define f_0605F730 ((s32 (*)())FN(0x0605F730))

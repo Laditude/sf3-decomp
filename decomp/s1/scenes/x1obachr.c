@@ -158,8 +158,8 @@ switchD_060601f0_default:
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F18C ((s32 (*)())0x0605F18C)
-#define f_0605F264 ((s32 (*)())0x0605F264)
+#define f_0605F18C ((s32 (*)())FN(0x0605F18C))
+#define f_0605F264 ((s32 (*)())FN(0x0605F264))
 int f_0605F694(int param_1);
 
 ORIG(0x0605F694) int f_0605F694(int param_1)

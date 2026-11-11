@@ -4,13 +4,13 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define FUN_06070468 ((s32 (*)())0x06070468)
 #define f_0605F384 ((s32 (*)())FN(0x0605F384))

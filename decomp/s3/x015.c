@@ -18,14 +18,14 @@
 /* 1ST text-sprite routines (names to come): 0x06013A80 lays out a text sprite (handle, x, y, 2, arg, 64) and
  * returns its width; 0x060139F8 frees a handle; 0x06013C38 allocates one. 0x06012FF8 decompresses (source,
  * destination) and reads no other argument. */
-#define s1st_text_layout   CALLF(0x06013A80, s32, (s32, s32, s32, s32, s32, s32))
-#define s1st_text_free     CALLF(0x060139F8, s32, (s32))
-#define s1st_text_alloc    CALLF(0x06013C38, s32, (void))
-#define s1st_text_alloc4   CALLF(0x06013C38, s32, (s32, s32 *, u32, s32))   /* as called with r4..r7 passed on */
-#define s1st_decompress    CALLF(0x06012FF8, void, (u32, u32))
-#define s1st_wait_frames   CALLF(0x060111C0, void, (s32))
-#define s1st_task_add      CALLF(0x06010C64, s32, (u32, s32))          /* (function, priority) */
-#define s1st_task_remove   CALLF(0x06010D14, void, (u32))
+#define s1st_text_layout   CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, s32, s32))
+#define s1st_text_free     CALLF(FN1ST(0x060139F8), s32, (s32))
+#define s1st_text_alloc    CALLF(FN1ST(0x06013C38), s32, (void))
+#define s1st_text_alloc4   CALLF(FN1ST(0x06013C38), s32, (s32, s32 *, u32, s32))   /* as called with r4..r7 passed on */
+#define s1st_decompress    CALLF(FN1ST(0x06012FF8), void, (u32, u32))
+#define s1st_wait_frames   CALLF(FN1ST(0x060111C0), void, (s32))
+#define s1st_task_add      CALLF(FN1ST(0x06010C64), s32, (u32, s32))          /* (function, priority) */
+#define s1st_task_remove   CALLF(FN1ST(0x06010D14), void, (u32))
 
 /* X003 exports used for the HUD windows (roles to confirm) */
 #define x003_export3  CALLF(0x06036824, u32, (s32, s32, s32, s32, s32)) /* opens a window (x, y, w, h, 0): its handle */

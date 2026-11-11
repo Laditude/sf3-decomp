@@ -69,24 +69,26 @@ class Facts:
             for pc in f['code']: self.owners[pc].append(a)
 
     def data(self, a):
-        """the reasons a start looks like a table, or []"""
+        """the reasons a start looks like a table, or []. An address the analysis no longer takes for a start (scenes.py
+        leaves tables out since 10 Nov 2026: S1 X1BOCHIM 0x0605FDD2) is judged by its walk, as it was as a start"""
+        if self.calls[a]: return []
         f = self.fs.get(a)
-        if not f or self.calls[a]: return []
-        m, cs = self.m, set(f['code'])
-        ins = [disasm.decode(m.w(pc), pc) for pc in f['code']]
-        ws = [m.w(pc) for pc in f['code']]
+        code = sorted(f['code']) if f else sorted(self.m.walk(a)[0])
+        m, cs = self.m, set(code)
+        ins = [disasm.decode(m.w(pc), pc) for pc in code]
+        ws = [m.w(pc) for pc in code]
         why = []
         bad = sum(1 for i in ins if i.kind == 'bad')
         if bad: why.append(f'{bad} invalid instructions')
         rare = sorted({i.mn for i in ins if i.mn in RARE})
         if rare: why.append('instructions scene code does not use: ' + ', '.join(rare))
-        ptrs = sum(1 for pc in f['code'] if pc + 2 in cs and scenes.BASE <= m.l(pc) < scenes.BASE + len(self.d))
+        ptrs = sum(1 for pc in code if pc + 2 in cs and scenes.BASE <= m.l(pc) < scenes.BASE + len(self.d))
         if ptrs >= 2: why.append(f'{ptrs} file addresses in its instructions')
         small = [w for w in ws if w < 0x100]
         if ws and len(small) >= 0.8 * len(ws) and sum(1 for w in small if w not in (0x0009, 0x000B)) >= 2:
             why.append(f'{len(small)} of {len(ws)} halfwords below 0x100')
         top = collections.Counter(ws).most_common(1)[0][1] if ws else 0
-        if f['size'] >= 8 and top >= 0.5 * len(ws): why.append(f'one halfword {top} of {len(ws)} times')
+        if 2 * len(code) >= 8 and top >= 0.5 * len(ws): why.append(f'one halfword {top} of {len(ws)} times')
         return why
 
     def inner(self, a):

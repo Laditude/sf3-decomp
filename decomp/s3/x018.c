@@ -13,21 +13,21 @@
                                                        kept as compares, no jump table in .rodata (as x008.c) */
 
 /* 1ST */
-#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))    /* (0, the transparence option) */
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a frame task (function, priority) */
-#define s1st_task_remove    CALLF(0x06010D14, s32, (u32))          /* a task removed by its function */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
-#define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file queued (id, address,
+#define s1st_E59C           CALLF(FN1ST(0x0600E59C), void, (s32, s32))    /* (0, the transparence option) */
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a frame task (function, priority) */
+#define s1st_task_remove    CALLF(FN1ST(0x06010D14), s32, (u32))          /* a task removed by its function */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file queued (id, address,
                                                                       offset, bytes) */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
-#define s1st_text_free      CALLF(0x060139F8, s32, (s32))          /* a handle freed */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out (handle, w,
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (s32))          /* a handle freed */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out (handle, w,
                                                                       h, depth, source, 64): its VRAM address */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle */
-#define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle */
+#define s1st_clear_words    CALLF(FN1ST(0x0601706C), void, (u32, s32))    /* n words cleared */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b (0 for b = 0) */
 
 /* X002 (0x0602A000) */

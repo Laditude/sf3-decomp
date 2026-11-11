@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 undefined4 f_0605E0E4(void);
 void f_0605E140(void);
@@ -290,11 +290,11 @@ switchD_0605ea06_default:
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_D108 ((s32 (*)())0x0600D108)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_D108 ((s32 (*)())FN1ST(0x0600D108))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define f_0605F49C ((s32 (*)())FN(0x0605F49C))
 #define f_0605F51C ((s32 (*)())FN(0x0605F51C))
 #define f_0605FB60 ((s32 (*)())FN(0x0605FB60))

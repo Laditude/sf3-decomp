@@ -6,10 +6,10 @@
  * (the AI hook) X012's. */
 #include "scene.h"
 
-#define s1st_hooks_clear    CALLF(0x06010708, void, (void))
-#define s1st_task_stop      CALLF(0x060150CC, void, (void))
-#define s1st_jobs_clear     CALLF(0x06010BA8, void, (void))
-#define s1st_dsp_stop       CALLF(0x060150F0, void, (void))
+#define s1st_hooks_clear    CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_stop      CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_jobs_clear     CALLF(FN1ST(0x06010BA8), void, (void))
+#define s1st_dsp_stop       CALLF(FN1ST(0x060150F0), void, (void))
 #define x006_stream_reset   CALLF(0x06043DC0, void, (void))         /* X006 16 */
 #define x006_blocks_rebuild CALLF(0x06043DB4, void, (void))         /* X006 15 */
 #define x007_cutscene_open  CALLF(0x060545CC, s32, (s32))           /* X007 17 */

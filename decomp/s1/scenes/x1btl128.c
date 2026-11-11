@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
@@ -869,14 +869,14 @@ ORIG(0x0605ECAC) void f_0605ECAC(short param_1,int param_2,int param_3,int param
 #include "ghidra.h"
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
-#define s1st_C91C ((s32 (*)())0x0600C91C)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_C91C ((s32 (*)())FN1ST(0x0600C91C))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x006_request_refresh ((s32 (*)())0x06043D48)
 #define FUN_0607042c ((s32 (*)())0x0607042C)
-#define f_0605E8B0 ((s32 (*)())0x0605E8B0)
+#define f_0605E8B0 ((s32 (*)())FN(0x0605E8B0))
 #define f_060603C4 ((s32 (*)())FN(0x060603C4))
-#define f_0606049C ((s32 (*)())0x0606049C)
+#define f_0606049C ((s32 (*)())FN(0x0606049C))
 #define f_06060B90 ((s32 (*)())FN(0x06060B90))
 #define f_060619D0 ((s32 (*)())FN(0x060619D0))
 #undef f_0605E774
@@ -1093,6 +1093,10 @@ ORIG(0x0605EE28) undefined4 f_0605EE28(void)
 
 ORIG(0x0605F0B0) void f_0605F0B0(void)
 {
+  /* funcdiff: --stack-fill 0013 --stub 06014090=0,0602A330=0,0602A33C=0,06070000=0,06070060=0,060700E4=0,06070150=0x60e0000,06070168=0,06070180=0,0607018C=0,06070198=0,060701B0=0,060701E0=0,06070210=0,06070270=0,0607027C=0,06070288=0,06070294=0x60e0000,060702A0=0,060702B8=0,06070414=0,0607042C=0 --nargs 06014090=0,0602A330=0,0602A33C=0,06070000=1,06070060=1,060700E4=2,06070150=1,06070168=2,06070180=1,0607018C=3,06070198=1,060701B0=2,060701E0=2,06070210=2,06070270=0,0607027C=4,06070288=0,06070294=0,060702A0=4,060702B8=2,06070414=2,0607042C=1 --stub-captured */
+  /* the cutscene's stubs (scene_test's automatic ones) and a filled stack: the force list (port thunk 6) can hold
+   * fewer than three members besides 0x13, and the three-member list at +0x14 is then read unset, as the original
+   * does (the test states' list is empty: three stack words as actor ids in both versions; 11 Nov 2026) */
   u32 pipe_frame[16];   /* the stack locals at Ghidra's offsets */
   short sVar1;
   undefined2 *puVar2;
@@ -1422,6 +1426,9 @@ ORIG(0x0605F758) void f_0605F758(void)
 
 ORIG(0x0605FC4C) int f_0605FC4C(short param_1,undefined4 param_2,undefined4 param_3)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   short sVar2;
   int iVar1;
   
@@ -1549,7 +1556,7 @@ ORIG(0x0605E8B0) void f_0605E8B0(void)
   (*(volatile u32 *)0x06023B04) = 0x985;
   s1st_sound_cmd(0xf0);
   x012_cost_fill(0x1e);
-  s1st_task_add(0x605e7d8,0x100);
+  s1st_task_add(FN(0x0605E7D8),0x100);
   x012_cost_fill(0x3c);
   iVar1 = x012_occ_build();
   *(undefined4 *)(iVar1 + 0x38) = 0x3333;
@@ -1566,7 +1573,7 @@ ORIG(0x0605E8B0) void f_0605E8B0(void)
   x012_cost_fill(0x20);
   s1st_sound_cmd(0x16);
   x012_cost_fill(0x34);
-  s1st_task_remove(0x605e7d8);
+  s1st_task_remove(FN(0x0605E7D8));
   x012_ai_return_home_ex(0x1f80000,0xffd00000,0x1d80000,1);
   x012_occ_get(0x1a0000,0xffba0000,0x48,0);
   x012_occ_clear();
@@ -1629,10 +1636,10 @@ ORIG(0x0605E8B0) void f_0605E8B0(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15676 ((s32 (*)())0x06015676)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define f_06060938 ((s32 (*)())0x06060938)
+#define f_06060938 ((s32 (*)())FN(0x06060938))
 #undef f_0606049C
 __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables", "no-bit-tests"))) int f_0605F87C(short param_1,undefined4 param_2,undefined4 param_3,undefined2 *param_4,undefined2 *param_5);
 int f_0606049C(ushort *param_1,ushort *param_2,int param_3,int param_4,int param_5);

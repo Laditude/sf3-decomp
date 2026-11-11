@@ -68,6 +68,9 @@ def src_facts(text):
     t = re.sub(r'\bFN\((0x[0-9A-Fa-f]{8})\)', r'\1', text)
     out = sorted(set(re.findall(r'(?:ORIG|ENTRY)\((0x[0-9A-Fa-f]+)\)', t)))
     out += ['MIDDLE ' + x for x in re.findall(r'^\s*MIDDLE\((0x[0-9A-Fa-f]+)\)', t, re.M)]
+    # a function's own test options (scene_test.directives(); 11 Nov 2026: a directive added to C whose code didn't
+    # change kept the file's cached result)
+    out += ['funcdiff ' + x for x in re.findall(r'/\*\s*funcdiff:\s*(.*?)\s*\*/', t)]
     out += [m.group(0) for m in re.finditer(r'ORIG\((0x[0-9A-Fa-f]+)\)[^{;]*', t)]
     path, line = '', 0
     for ln in t.splitlines():

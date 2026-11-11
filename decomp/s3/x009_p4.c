@@ -49,7 +49,7 @@ KEEP(0x0603D3C4)
 #define mv4_task_after  CALLF(0x0603B6A4, void, (u32))
 #define mv4_task_last   CALLF(0x0603B700, void, (u32))
 #define mv4_init        CALLF(0x0603B5E8, void, (void))
-#define mv4_clear       CALLF(0x0600F0B4, void, (u32, u32))  /* (area, bytes) */
+#define mv4_clear       CALLF(FN1ST(0x0600F0B4), void, (u32, u32))  /* (area, bytes) */
 #define mv4_div         CALLF(0x06020E14, s32, (s32, s32))   /* signed a / b (the compiler's helper) */
 #define mv4_shr         CALLF(0x06020D3C, u32, (u32, s32))   /* a >> b, unsigned (the compiler's helper) */
 #define mv4_delay       CALLF(0x0603C460, void, (s32))
@@ -58,9 +58,9 @@ KEEP(0x0603D3C4)
 #define mv4_snd_notify  CALLF(0x0603C474, void, (u32))
 #define mv4_pos         CALLF(0x0603C588, void, (u32 *, s32 *, s32 *))
 #define mv4_latch       CALLF(0x0603C4F4, u32, (u32))
-#define mv4_cdcmd2      CALLF(0x060184B0, u8, (u8 *))        /* a CD command word set; 1: busy */
-#define mv4_cdcmd3      CALLF(0x06018230, u8, (u8 *, u8 *))
-#define mv4_cdcmd1      CALLF(0x06018424, u8, (u32))
+#define mv4_cdcmd2      CALLF(FN1ST(0x060184B0), u8, (u8 *))        /* a CD command word set; 1: busy */
+#define mv4_cdcmd3      CALLF(FN1ST(0x06018230), u8, (u8 *, u8 *))
+#define mv4_cdcmd1      CALLF(FN1ST(0x06018424), u8, (u32))
 #define mv4_log         CALLF(0x0603B3A8, void, (u32))
 #define mv4_move8       CALLF(0x0603C2C4, void, (u32, u32, u32, u32))
 #define mv4_move32      CALLF(0x0603C310, void, (u32, u32, u32, u32))

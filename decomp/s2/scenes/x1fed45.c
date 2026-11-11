@@ -1084,7 +1084,7 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   f_0606219C(0xb2,0x3910000,0x3d00000);
   (*(volatile u32 *)0x06064B50) = 0;
   (*(volatile u8 *)0x06064BA0) = 0;
-  s1st_task_add(0x6060e6c,0x100);
+  s1st_task_add(FN(0x06060E6C),0x100);
   s1st_sound_cmd(0x17);
   s1st_fade_in((*(volatile u32 *)0x06023AF0),(*(volatile u32 *)0x06023AF4));
   s1st_fade_wait();
@@ -1185,7 +1185,7 @@ ORIG(0x0605FDE8) void f_0605FDE8(void)
   s1st_fade_wait();
   x022_wait(0x1e);
   s1st_sound_cmd(0xfb);
-  s1st_task_remove(0x6060e6c);
+  s1st_task_remove(FN(0x06060E6C));
   x002_flag_set(0x113);
   x002_flag_set(0x10f);
   (*(volatile u32 *)0x06023AF4) = 0x1e;

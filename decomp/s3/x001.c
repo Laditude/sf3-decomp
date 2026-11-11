@@ -6,18 +6,18 @@
 #include "sf3.h"
 
 /* 1ST */
-#define s1st_09D0C          CALLF(0x06009D0C, void, (s32, s32))
-#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
-#define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
-#define s1st_load_file      CALLF(0x060124F4, void, (s32, u32))    /* a file loaded and waited for (id, address) */
-#define s1st_random         CALLF(0x060137BC, s32, (s32))          /* 0 .. n-1 */
-#define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
-#define s1st_debug_number   CALLF(0x06014354, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
-#define s1st_146F4          CALLF(0x060146F4, void, (void))
+#define s1st_09D0C          CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), void, (s32, u32))    /* a file loaded and waited for (id, address) */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))          /* 0 .. n-1 */
+#define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_debug_number   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_146F4          CALLF(FN1ST(0x060146F4), void, (void))
 
 /* X002 (0x0602A000) */
 #define x002_main           CALLF(0x0602A000, void, (s32))         /* export 0: the main loop (1 at boot, 0 a new game) */

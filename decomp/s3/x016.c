@@ -7,18 +7,18 @@
 #include "sf3.h"
 
 /* 1ST */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_text_free      CALLF(0x060139F8, s32, (u32))          /* a handle freed */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out in VDP1
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a handle freed */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out in VDP1
                                                                       memory (handle, w, h, depth, source, 64): its
                                                                       address, 0 no room */
-#define s1st_13BEC          CALLF(0x06013BEC, u32, (s32))          /* a sprite slot's VDP1 address */
-#define s1st_13C0C          CALLF(0x06013C0C, u32, (void))         /* the next free VDP1 address */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (0x280: none) */
-#define s1st_vdp_queue      CALLF(0x0601700C, s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
+#define s1st_13BEC          CALLF(FN1ST(0x06013BEC), u32, (s32))          /* a sprite slot's VDP1 address */
+#define s1st_13C0C          CALLF(FN1ST(0x06013C0C), u32, (void))         /* the next free VDP1 address */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle (0x280: none) */
+#define s1st_vdp_queue      CALLF(FN1ST(0x0601700C), s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
                                                                       destination, bytes) */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan) */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan) */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */

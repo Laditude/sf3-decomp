@@ -493,9 +493,9 @@ ORIG(0x06060918) void sc_card_end_draw(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_sin ((s32 (*)())0x06005804)
-#define f_06060974 ((s32 (*)())0x06060974)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
+#define f_06060974 ((s32 (*)())FN(0x06060974))
 undefined4 f_0605EFC4(void);
 void f_0605F1AC(void);
 

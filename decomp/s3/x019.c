@@ -7,10 +7,10 @@
 #include "sf3.h"
 
 /* 1ST */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_text_cell      CALLF(0x06013C7C, u32, (s32, s32))     /* the debug text layer's cell (x, y) */
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* an ASCII string into text cells */
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, u32))    /* a number in hex there, right-aligned */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_text_cell      CALLF(FN1ST(0x06013C7C), u32, (s32, s32))     /* the debug text layer's cell (x, y) */
+#define s1st_print_str      CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* an ASCII string into text cells */
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, u32))    /* a number in hex there, right-aligned */
 
 /* X002 (0x0602A000) */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */

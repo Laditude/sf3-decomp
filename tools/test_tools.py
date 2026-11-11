@@ -437,6 +437,40 @@ def _():
         scenes.set_disc(disc)
 
 
+@case('SHC\'s block move entered at its main entry where the remainder was found first: sc_movmem linked (11 Nov)')
+def _():
+    import scenes, relink
+    disc, wrapped = scenes.DISC, scenes.Scenes
+    try:
+        scenes.set_disc('S3')
+        scenes.Scenes = SCENES
+        sc, lib = scenes.Scenes(), scenes.Library()
+        f = sc.funcs['X1ASBRK3.BIN']
+        assert 0x06062580 in f and 0x060625E0 in f, 'no main entry: an analysis cache from before VERSION 5?'
+        assert f[0x060625E0]['sig'] == sc.funcs['X1AHIRU.BIN'][0x06060DDC]['sig']   # as where the entry came first
+        present, syms, problems, _ = scenes.resolve(sc, lib, 'X1ASBRK3.BIN')
+        i = next(i for i, b in enumerate(lib.blocks) if b['name'] == 'sc_movmem')
+        assert not problems and 0x060625E0 in present[i]
+        assert scenes.tails(sc, lib, 'X1ASBRK3.BIN', present) == {0x06062590}
+        # relink's check of original code the C reaches by a name, not a number (S3 X1BUBBLE before this)
+        orig = open(os.path.join(scenes.ORIGINALS, 'X1ASBRK3.BIN'), 'rb').read()
+        rep = '06062580  slot    12\n'
+        lines = lambda: re.finditer(r'^([0-9A-F]{8})\s+slot', rep, re.M)
+        assert relink.hidden_code(orig, lines(), '', {0x060625E0}) == ['060625E0 -> 06062580']
+        assert relink.hidden_code(orig, lines(), 'scs_btl329_060625E0', set()) == []   # a name, not a number
+    finally:
+        scenes.Scenes = wrapped
+        scenes.set_disc(disc)
+
+
+@case('relink first_fit: largest first into the lowest gap between the islands; None when one fits nowhere (11 Nov)')
+def _():
+    import relink
+    place, end = relink.first_fit([('.orig.0x06000010', 8), ('.orig.0x06000000', 20)], 0x100, 0x140, [(0x110, 0x118)])
+    assert place == {'.orig.0x06000000': 0x118, '.orig.0x06000010': 0x100} and end == 0x12C
+    assert relink.first_fit([('.orig.0x06000000', 0x50)], 0x100, 0x140, []) is None
+
+
 @case('scenes.py --pack: X1BTL319 packs with its 768-byte 0x0605EEAC kept original, its slot the original\'s bytes')
 def _():
     import scenes, tempfile, lockstep

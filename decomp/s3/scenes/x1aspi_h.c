@@ -3,7 +3,7 @@
  * HQ's figures, and the "start a new game" question. X1BEERJI's HQ has twins of most of these with other messages. */
 #include "scene.h"
 
-#define asph_load_flush     CALLF(0x06011F7C, void, (void))        /* 1ST: the loads given up */
+#define asph_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))        /* 1ST: the loads given up */
 #define asph_yes_no         CALLF(0x0606809C, s32, (s32))          /* X021 export 0: the yes/no window, 0 yes */
 #define asph_ask_yes_no     CALLF(0x0607045C, s32, (s32, s32))     /* X022 93: 0 yes */
 #define asph_actor_emote    CALLF(0x06070474, s32, (s32, s32))     /* X022 95: a balloon over an actor */

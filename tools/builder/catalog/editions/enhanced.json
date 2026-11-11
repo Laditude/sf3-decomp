@@ -34,6 +34,7 @@
   "defaults": [
     "fix-boss-rules",
     "fix-exp-tiers",
+    "fix-item-counter",
     "fix-staff-sparks",
     "pd-confuse-levels",
     "pd-flyers-status",

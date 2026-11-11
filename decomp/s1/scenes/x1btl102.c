@@ -6,11 +6,11 @@
 #include "ghidra.h"
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_fade_white ((s32 (*)())0x06014284)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x006_light_set_level ((s32 (*)())0x06043D9C)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
@@ -932,6 +932,10 @@ ORIG(0x06060504) int f_06060504(undefined4 param_1,undefined4 param_2,int param_
 
 ORIG(0x060606F0) int f_060606F0(int param_1,undefined4 param_2,int param_3,int param_4)
 {
+  /* funcdiff: --stub 060120D8=0,0602A330=0,0602A33C=0,06070000=0,06070030=0,060700E4=0,06070150=0x60e0000,0607018C=0,06070198=0,060701B0=0,060701BC=0,060701E0=0,060701F8=0,06070210=0,0607024C=0,0607027C=0,06070288=0,06070480=0 --nargs 060120D8=0,0602A330=0,0602A33C=0,06070000=1,06070030=2,060700E4=2,06070150=1,0607018C=3,06070198=1,060701B0=2,060701BC=1,060701E0=2,060701F8=2,06070210=2,0607024C=2,0607027C=4,06070288=0,06070480=1,060550BC=1,02718184=1 --stub-captured */
+  /* scene_test's automatic stubs, with x007_unit_obj_replace (0x060550BC) compared by the unit alone: its object
+   * argument is the r5 the original leaves from X022's wait(60), 3 (below), which the stubbed wait can't produce;
+   * the port's hook 0x02718184 reads r4 alone (its r5 is that 3 again) */
   int iVar1;
   int a2;
   dword a2_00;
@@ -998,7 +1002,11 @@ ORIG(0x060606F0) int f_060606F0(int param_1,undefined4 param_2,int param_3,int p
     x012_e36(0x8e,1);
     x012_cost_fill(0x3c,iVar1,a2_00,a3);
     FUN_06070480(0x8e);
-    x007_unit_obj_replace(0x8e,iVar1);
+    /* the original sets no r5 here: it passes what X022's wait(60) left, which is 1ST's frame wait's 3 (0x0601139E,
+     * the delay slot on its path with the debug display off 0x06023AC2; X022 0x0607053C waits unless 0x06023AF8 is
+     * set, and it and unit_sync_grid 0x06071A10 with its callees leave r5 alone). The unit is taken off the field
+     * right after, so the object is never used (11 Nov 2026: Ghidra's 1, the value r5 had before the wait) */
+    x007_unit_obj_replace(0x8e,3);
     iVar1 = x002_get_unit_record(0x8e);
     *(undefined1 *)(iVar1 + 0x99) = 0;
     iVar1 = x002_get_unit_record(0x8e);
@@ -1109,7 +1117,7 @@ ORIG(0x06061D4C) void f_06061D4C(int param_1,undefined2 *param_2,undefined2 para
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_decompress ((s32 (*)())0x06012FF8)
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define f_06061400 ((s32 (*)())FN(0x06061400))
 #define f_06061480 ((s32 (*)())FN(0x06061480))
@@ -1184,11 +1192,11 @@ ORIG(0x06061B80) int f_06061B80(int param_1,int param_2,int param_3)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-08: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x006_map_model_new ((s32 (*)())0x06043D3C)
-#define f_06061F68 ((s32 (*)())0x06061F68)
+#define f_06061F68 ((s32 (*)())FN(0x06061F68))
 #undef f_0605E470
 void f_0605E384(int param_1,int param_2,int param_3,int param_4);
 void f_0605E3DC(void);

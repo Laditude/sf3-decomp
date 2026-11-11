@@ -14,15 +14,15 @@
 #define x022_sprites_free_all   CALLF(0x06070468, void, (void))        /* X022 94 */
 #define x012_e66                CALLF(0x06070318, s32, (s32))          /* X012 66 */
 #define x012_e67                CALLF(0x06070324, s32, (s32))          /* X012 67 */
-#define s1st_hook_reset         CALLF(0x06010708, void, (void))
-#define s1st_task_off           CALLF(0x060150CC, void, (void))
-#define s1st_callbacks_reset    CALLF(0x06010BA8, void, (void))
-#define s1st_dsp_release        CALLF(0x060150F0, void, (void))
-#define s1st_sound_stop         CALLF(0x060128C8, void, (void))        /* 1ST 0x060128C8 */
-#define s1st_dec0               CALLF(0x0600DEC0, void, (s32))         /* 1ST 0x0600DEC0 */
-#define s317_bubbles_start      CALLF(0x0605F2F8, void, (void))        /* left original */
+#define s1st_hook_reset         CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_off           CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_callbacks_reset    CALLF(FN1ST(0x06010BA8), void, (void))
+#define s1st_dsp_release        CALLF(FN1ST(0x060150F0), void, (void))
+#define s1st_sound_stop         CALLF(FN1ST(0x060128C8), void, (void))        /* 1ST 0x060128C8 */
+#define s1st_dec0               CALLF(FN1ST(0x0600DEC0), void, (s32))         /* 1ST 0x0600DEC0 */
+#define s317_bubbles_start      CALLF(FN(0x0605F2F8), void, (void))        /* left original */
 #define S317_BUBBLE_TASK        FN(0x0605F5DC)                             /*   its task */
-#define s1st_text_print         CALLF(0x0600D298, void, (u32, s32))    /* 1ST 0x0600D298: a debug string at a cell */
+#define s1st_text_print         CALLF(FN1ST(0x0600D298), void, (u32, s32))    /* 1ST 0x0600D298: a debug string at a cell */
 #define x012_e68                CALLF(0x06070330, void, (s32))         /* X012 68 */
 #define x012_cell_taken4        CALLF(0x060702B8, s32, (s32, s32, s32, s32))   /* X012 58 */
 #define S317_ENTRANCES          MEM32(0x06065C80)                      /* per group: entrance flags per slot */
@@ -1264,12 +1264,12 @@ ORIG(0x06062948) s32 s317_place_arrival(s16 unit, u8 group, s16 ent)
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_170DC ((s32 (*)())0x060170DC)
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_170DC ((s32 (*)())FN1ST(0x060170DC))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define FUN_06020dfc ((s32 (*)())0x06020DFC)
 void f_0605F5DC(void);
 
@@ -1463,7 +1463,7 @@ ORIG(0x0605F2F8) void f_0605F2F8(void)
     piVar5 = piVar5 + 3;
     iVar1 = iVar1 + 2;
   } while (iVar6 < 0x1e);
-  s1st_task_add(0x605f5dc,0x100);
+  s1st_task_add(FN(0x0605F5DC),0x100);
   return;
 }
 

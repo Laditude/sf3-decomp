@@ -29,7 +29,7 @@ ORIG(0x0605E06C) undefined4 f_0605E06C(void)
   (*(volatile u8 *)0x060B894F) = 0x15;
   (*(volatile u8 *)0x060B8D11) = 0x22;
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 0xb) {
-    pcVar2 = (code *)0x605e760;
+    pcVar2 = (code *)FN(0x0605E760);
   }
   else {
     iVar1 = x002_flag_test(0x845);

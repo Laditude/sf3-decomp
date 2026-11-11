@@ -25,7 +25,7 @@ ORIG(0x0605E11C) void f_0605E11C(void)
   (*(undefined4 *)((u8 *)pipe_frame + 0x4)) = ((s32)0xFEF80000);
   (*(int *)((u8 *)pipe_frame + 0x8)) = ((s32)0x03D00000);
   (*(code *)((u32)0x06015620))();
-  puVar2 = ((u32)0x06009BCC);
+  puVar2 = ((u32)FN1ST(0x06009BCC));
   iVar7 = 0;
   iVar5 = 0;
   do {
@@ -37,7 +37,7 @@ ORIG(0x0605E11C) void f_0605E11C(void)
     (*(int *)((u8 *)pipe_frame + 0x14)) = (*(int *)((u8 *)pipe_frame + 0x14)) + iVar6;
     uVar4 = (*(code *)((u32)FN(0x06061CDC)))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
     *(undefined4 *)(((s32)0x060649F0) + iVar5 * 4) = uVar4;
-    puVar3 = ((u32)0x06009BCC);
+    puVar3 = ((u32)FN1ST(0x06009BCC));
     iVar1 = ((s32)0x03D00000);
     iVar7 = (int)(short)(((s16)0x4000) + (short)iVar7);
     iVar5 = iVar5 + 1;
@@ -52,7 +52,7 @@ ORIG(0x0605E11C) void f_0605E11C(void)
     (*(int *)((u8 *)pipe_frame + 0x14)) = (*(int *)((u8 *)pipe_frame + 0x14)) + iVar1;
     uVar4 = (*(code *)((u32)FN(0x06061CDC)))(&(*(int *)((u8 *)pipe_frame + 0x0)),&(*(int *)((u8 *)pipe_frame + 0xC)),2,1);
     *(undefined4 *)(((s32)0x06064A00) + iVar6 * 4) = uVar4;
-    puVar2 = ((u32)0x06009BCC);
+    puVar2 = ((u32)FN1ST(0x06009BCC));
     iVar5 = ((s32)0x03D00000);
     iVar7 = (int)(short)(((s16)0x4000) + (short)iVar7);
     iVar6 = iVar6 + 1;
@@ -471,6 +471,11 @@ ORIG(0x0605E6A0) void f_0605E6A0(void)
   int a6;
   int a7;
   
+  /* the four actors f_0605E554 walks to the places at +0x10 (r15+0..12 in the original; 11 Nov 2026: never set) */
+  pipe_frame[0] = 0x1f;
+  pipe_frame[1] = 0x28;
+  pipe_frame[2] = 0x3e;
+  pipe_frame[3] = 0x20;
   a4 = 0x1f;
   a5 = 0x28;
   a6 = 0x3e;
@@ -843,6 +848,12 @@ ORIG(0x0605F1BC) void f_0605F1BC(int param_1,int param_2,int param_3,int param_4
   int a5;
   int iVar4;
   
+  /* the four actors f_0605E638 runs the script for (r15+0..12 in the original; 11 Nov 2026: never set here, so the
+   * call passed stack junk as their ids) */
+  pipe_frame[0] = 0x1f;
+  pipe_frame[1] = 0x3e;
+  pipe_frame[2] = 0x28;
+  pipe_frame[3] = 0x20;
   a4 = 0x1f;
   a5 = 0x3e;
   iVar4 = 0x28;

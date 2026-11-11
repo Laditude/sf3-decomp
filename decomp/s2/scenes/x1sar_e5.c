@@ -454,7 +454,7 @@ ORIG(0x0605F028) void f_0605F028(void)
   uVar3 = *(undefined4 *)(iVar1 + 0x14);
   iVar1 = x022_actor_get(0x14);
   x022_camera_move((int)(short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) << 0x10,0,
-                   (s16)((int)(short)((uint)uVar3 >> 0x10) << 0x10),1);
+                   (int)(short)((uint)uVar3 >> 0x10) << 0x10,1);   /* whole: an s16 cast made it 0 */
   x022_camera_rotate(0xfff60000,0xff1f0000,0x82,0);
   x022_actor_wait_move(0x16);
   x022_actor_run_script(0x48,0x606336c);
@@ -659,7 +659,7 @@ ORIG(0x0605F028) void f_0605F028(void)
   uVar3 = *(undefined4 *)(iVar1 + 0x14);
   iVar1 = x022_actor_get(0x14);
   x022_actor_walk_to(0x16,(int)(short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) << 0x10,
-                     (s16)((int)(short)((uint)uVar3 >> 0x10) << 0x10));
+                     (int)(short)((uint)uVar3 >> 0x10) << 0x10);   /* whole: an s16 cast made it 0 */
   x022_actor_wait_move(0x16);
   x022_actor_set_anim(0x16,1);
   x022_wait(1);

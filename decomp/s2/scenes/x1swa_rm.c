@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0CE84 ((s32 (*)())0x0600CE84)
+#define s1st_0CE84 ((s32 (*)())FN1ST(0x0600CE84))
 #define f_0605E338 ((s32 (*)())FN(0x0605E338))
 #define f_0605E430 ((s32 (*)())FN(0x0605E430))
-#define f_0605E458 ((s32 (*)())0x0605E458)
+#define f_0605E458 ((s32 (*)())FN(0x0605E458))
 #define f_0605F880 ((s32 (*)())FN(0x0605F880))
 #define f_0605F918 ((s32 (*)())FN(0x0605F918))
 #define f_0605F990 ((s32 (*)())FN(0x0605F990))
@@ -451,7 +451,7 @@ ORIG(0x0605E458) void f_0605E458(int param_1)
   (*(volatile u32 *)0x06023AF4) = 0xf;
   s1st_fade_to_black((*(volatile u32 *)0x06023AF0),0xf);
   s1st_fade_wait();
-  s1st_task_remove(0x605e3d8);
+  s1st_task_remove(FN(0x0605E3D8));
   f_0605E430((s8)((int)(char)param_1));
   x022_actor_set_pos(0x14,(int)sVar1 << 0x10,(int)sVar2 << 0x10);
   x022_actor_turn_to(0x14,(int)sVar3);

@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x022_obj_set_script ((s32 (*)())0x06070414)
 #define f_0605E090 ((s32 (*)())FN(0x0605E090))
 #define f_0605E0F0 ((s32 (*)())FN(0x0605E0F0))
@@ -1217,7 +1217,7 @@ ORIG(0x06060B70) void sc_card_end_draw(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 void f_0605E150(int param_1);
 
 ORIG(0x0605E150) void f_0605E150(int param_1)

@@ -4,11 +4,11 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_print_str ((s32 (*)())0x0600D298)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_print_str ((s32 (*)())FN1ST(0x0600D298))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define f_060612C8 ((s32 (*)())FN(0x060612C8))
 void f_0605E258(int param_1,int param_2,int param_3,int param_4);
@@ -367,7 +367,7 @@ ORIG(0x0605F560) undefined4 f_0605F560(short param_1,int param_2,int param_3,und
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
 #define FUN_0607045c ((s32 (*)())0x0607045C)
 #define FUN_06070480 ((s32 (*)())0x06070480)

@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
-#define s1st_load_flush ((s32 (*)())0x06011F7C)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
+#define s1st_load_flush ((s32 (*)())FN1ST(0x06011F7C))
 #define s1st_memset ((s32 (*)())0x06020EB4)
 #define x008_field_levelup ((s32 (*)())0x060545E4)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
@@ -17,7 +17,7 @@
 #define f_060613D0 ((s32 (*)())FN(0x060613D0))
 #define f_0606142C ((s32 (*)())FN(0x0606142C))
 #define f_060615DC ((s32 (*)())FN(0x060615DC))
-#define f_0606160C ((s32 (*)())0x0606160C)
+#define f_0606160C ((s32 (*)())FN(0x0606160C))
 #define f_0606163C ((s32 (*)())FN(0x0606163C))
 void f_0605E078(void);
 int f_0605E154(void);

@@ -5,17 +5,17 @@
 #include "scene.h"
 
 #define bar_actor_emote     CALLF(0x06070474, s32, (s32, s32))     /* X022 95: a balloon over an actor */
-#define bar_fade_white      CALLF(0x06014284, void, (u32, s32))    /* 1ST: to white (layers, frames) */
-#define bar_DEC0            CALLF(0x0600DEC0, void, (u32))
-#define bar_cos             CALLF(0x060057E0, s32, (s32))          /* cosine of an angle (16.16) */
-#define bar_sin             CALLF(0x06005804, s32, (s32))
+#define bar_fade_white      CALLF(FN1ST(0x06014284), void, (u32, s32))    /* 1ST: to white (layers, frames) */
+#define bar_DEC0            CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define bar_cos             CALLF(FN1ST(0x060057E0), s32, (s32))          /* cosine of an angle (16.16) */
+#define bar_sin             CALLF(FN1ST(0x06005804), s32, (s32))
 #define bar_mtx_push        CALLF(0x06015620, void, (void))
 #define bar_mtx_pop         CALLF(0x06015650, void, (void))
 #define bar_1568A           CALLF(0x0601568A, void, (s32))
 #define bar_rot_x           CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
 #define bar_rot_y           CALLF(0x06009ADC, void, (s32))
-#define bar_rot_z           CALLF(0x06009B54, void, (s32))
-#define bar_model_draw      CALLF(0x060170DC, void, (u32))         /* 1ST: a model drawn through the matrix */
+#define bar_rot_z           CALLF(FN1ST(0x06009B54), void, (s32))
+#define bar_model_draw      CALLF(FN1ST(0x060170DC), void, (u32))         /* 1ST: a model drawn through the matrix */
 #define BAR_GS              ((u8 *)MEM32(0x0602A054))   /* the game state: +18 the entry */
 #define BAR_SAY_ID          MEM32(0x06023B04)       /* the message X022 19 says next */
 #define BAR_FADE_LAYERS     MEM32(0x06023AF0)

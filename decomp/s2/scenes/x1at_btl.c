@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x006_texanim_pause ((s32 (*)())0x06043DE4)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
@@ -443,7 +443,7 @@ ORIG(0x0605F64C) void f_0605F64C(short param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-08: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define f_0605F594 ((s32 (*)())FN(0x0605F594))
 #undef f_0605EB04
 #undef f_0605EFB4

@@ -59,27 +59,27 @@ ENTRY(0x06037F1C)
 #define MVP_PAD    (*(volatile u16 *)0x060214AC)  /* the pad's pressed buttons */
 
 /* foreign functions (the system, SGL, the CD library, the movie library) */
-#define mvp_f111C0   CALLF(0x060111C0, void, (s32))
-#define mvp_f0E6F2   CALLF(0x0600E6F2, void, (void))
-#define mvp_f0CF84   CALLF(0x0600CF84, void, (s32, s32, u32))
-#define mvp_f0DED0   CALLF(0x0600DED0, void, (u32, u32))
-#define mvp_f0E6E8   CALLF(0x0600E6E8, void, (void))
-#define mvp_f0D1A8   CALLF(0x0600D1A8, void, (s32))
-#define mvp_f0A2A0   CALLF(0x0600A2A0, void, (s32))
+#define mvp_f111C0   CALLF(FN1ST(0x060111C0), void, (s32))
+#define mvp_f0E6F2   CALLF(FN1ST(0x0600E6F2), void, (void))
+#define mvp_f0CF84   CALLF(FN1ST(0x0600CF84), void, (s32, s32, u32))
+#define mvp_f0DED0   CALLF(FN1ST(0x0600DED0), void, (u32, u32))
+#define mvp_f0E6E8   CALLF(FN1ST(0x0600E6E8), void, (void))
+#define mvp_f0D1A8   CALLF(FN1ST(0x0600D1A8), void, (s32))
+#define mvp_f0A2A0   CALLF(FN1ST(0x0600A2A0), void, (s32))
 #define mvp_f0A234   CALLF(0x0600A234, void, (s32, u32))
-#define mvp_f0D1C8   CALLF(0x0600D1C8, void, (u32, u32, u32, u32))
-#define mvp_f0D1E8   CALLF(0x0600D1E8, void, (s32))
-#define mvp_f09D0C   CALLF(0x06009D0C, void, (s32, s32))
-#define mvp_f0D108   CALLF(0x0600D108, void, (s32, s32))
-#define mvp_f0E722   CALLF(0x0600E722, void, (void))
-#define mvp_f120D8   CALLF(0x060120D8, void, (void))
-#define mvp_f10C64   CALLF(0x06010C64, void, (u32, s32))   /* registers a callback */
-#define mvp_f10D14   CALLF(0x06010D14, void, (u32))        /* unregisters it */
-#define mvp_f172DC   CALLF(0x060172DC, void, (s32, u32))   /* sets an interrupt vector */
-#define mvp_f11AA8   CALLF(0x06011AA8, u32 *, (u32))       /* opens the file: its handle */
-#define mvp_f19C98   CALLF(0x06019C98, void, (u32 *))      /* closes it */
-#define mvp_f1A84C   CALLF(0x0601A84C, void, (u32, u32))
-#define mvp_f16E04   CALLF(0x06016E04, void, (s32, s32, s32)) /* copies one line of the picture */
+#define mvp_f0D1C8   CALLF(FN1ST(0x0600D1C8), void, (u32, u32, u32, u32))
+#define mvp_f0D1E8   CALLF(FN1ST(0x0600D1E8), void, (s32))
+#define mvp_f09D0C   CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define mvp_f0D108   CALLF(FN1ST(0x0600D108), void, (s32, s32))
+#define mvp_f0E722   CALLF(FN1ST(0x0600E722), void, (void))
+#define mvp_f120D8   CALLF(FN1ST(0x060120D8), void, (void))
+#define mvp_f10C64   CALLF(FN1ST(0x06010C64), void, (u32, s32))   /* registers a callback */
+#define mvp_f10D14   CALLF(FN1ST(0x06010D14), void, (u32))        /* unregisters it */
+#define mvp_f172DC   CALLF(FN1ST(0x060172DC), void, (s32, u32))   /* sets an interrupt vector */
+#define mvp_f11AA8   CALLF(FN1ST(0x06011AA8), u32 *, (u32))       /* opens the file: its handle */
+#define mvp_f19C98   CALLF(FN1ST(0x06019C98), void, (u32 *))      /* closes it */
+#define mvp_f1A84C   CALLF(FN1ST(0x0601A84C), void, (u32, u32))
+#define mvp_f16E04   CALLF(FN1ST(0x06016E04), void, (s32, s32, s32)) /* copies one line of the picture */
 #define mvp_start    CALLF(0x06037378, void, (void))
 #define mvp_c_libstart CALLF(0x060374B4, s32, (void))
 #define mvp_c_run    CALLF(0x06037698, void, (void))
@@ -88,7 +88,7 @@ ENTRY(0x06037F1C)
 #define mvp_cb_frame 0x0603734C
 #define mvp_cb_err   0x06037368
 #define mvp_cb_irq   0x060374A4
-#define mvp_irq_old  0x0601032C
+#define mvp_irq_old  FN1ST(0x0601032C)
 #define mvp_scu_fn   (*(void (**)(s32, s32))0x06000344)   /* the system's interrupt-mask routine */
 
 /* the library */
@@ -146,15 +146,15 @@ ENTRY(0x06037F1C)
 #define mv_gfs_ahead  CALLF(0x060381BC, void, (u32 *))
 #define mv_gfs_pump   CALLF(0x06038268, void, (u32 *))
 #define mv_next_frame CALLF(0x0603A438, s32, (u32 *))
-#define cd_f19E84     CALLF(0x06019E84, s32, (u32, s32 *, s32 *, s32 *))  /* file info */
-#define cd_f1A6C4     CALLF(0x0601A6C4, s32, (u32, s32))
-#define cd_f1A5F4     CALLF(0x0601A5F4, s32, (u32, s32))
-#define cd_f1A294     CALLF(0x0601A294, s32, (u32, s32))
-#define cd_f1A188     CALLF(0x0601A188, s32, (u32, s32, s32, s32))
-#define cd_f1A45C     CALLF(0x0601A45C, s32, (u32))
-#define cd_f1A3B0     CALLF(0x0601A3B0, s32, (u32, s32 *, s32 *))
-#define cd_f1A048     CALLF(0x0601A048, s32, (u32, s32, s32, s32))
-#define cd_f19F58     CALLF(0x06019F58, s32, (u32))
+#define cd_f19E84     CALLF(FN1ST(0x06019E84), s32, (u32, s32 *, s32 *, s32 *))  /* file info */
+#define cd_f1A6C4     CALLF(FN1ST(0x0601A6C4), s32, (u32, s32))
+#define cd_f1A5F4     CALLF(FN1ST(0x0601A5F4), s32, (u32, s32))
+#define cd_f1A294     CALLF(FN1ST(0x0601A294), s32, (u32, s32))
+#define cd_f1A188     CALLF(FN1ST(0x0601A188), s32, (u32, s32, s32, s32))
+#define cd_f1A45C     CALLF(FN1ST(0x0601A45C), s32, (u32))
+#define cd_f1A3B0     CALLF(FN1ST(0x0601A3B0), s32, (u32, s32 *, s32 *))
+#define cd_f1A048     CALLF(FN1ST(0x0601A048), s32, (u32, s32, s32, s32))
+#define cd_f19F58     CALLF(FN1ST(0x06019F58), s32, (u32))
 
 /* the interrupt vector 0x43 handler: lets the waiting player go */
 ORIG(0x060374A4) void mvp_irq_cb(void)

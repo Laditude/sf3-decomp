@@ -26,25 +26,25 @@
 #define s1st_mtx_push       CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))        /* the matrix popped */
 #define s1st_mtx_unit       CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
-#define s1st_mtx_get        CALLF(0x0600A274, void, (s32 *))       /* the matrix stored */
-#define s1st_mtx_load       CALLF(0x0600CC60, void, (s32 *))       /* the matrix loaded */
-#define s1st_on_screen      CALLF(0x0600C91C, s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
-#define s1st_model_draw     CALLF(0x06015740, void, (u32))         /* a polygon model drawn (slPutPolygon) */
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL's cosine (16.16) */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
+#define s1st_mtx_get        CALLF(FN1ST(0x0600A274), void, (s32 *))       /* the matrix stored */
+#define s1st_mtx_load       CALLF(FN1ST(0x0600CC60), void, (s32 *))       /* the matrix loaded */
+#define s1st_on_screen      CALLF(FN1ST(0x0600C91C), s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
+#define s1st_model_draw     CALLF(FN1ST(0x06015740), void, (u32))         /* a polygon model drawn (slPutPolygon) */
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's cosine (16.16) */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_9BF8           CALLF(0x06009BF8, void, (u32, u32, s32))   /* the camera (position, target, roll) */
-#define s1st_09D0C          CALLF(0x06009D0C, void, (s32, s32))    /* SGL set-up (the platform scene's video modes) */
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
-#define s1st_E590           CALLF(0x0600E590, void, (s32))
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_9BF8           CALLF(FN1ST(0x06009BF8), void, (u32, u32, s32))   /* the camera (position, target, roll) */
+#define s1st_09D0C          CALLF(FN1ST(0x06009D0C), void, (s32, s32))    /* SGL set-up (the platform scene's video modes) */
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s1st_E590           CALLF(FN1ST(0x0600E590), void, (s32))
 #define s1st_0A234          CALLF(0x0600A234, void, (s32, s32))
-#define s1st_0D108          CALLF(0x0600D108, void, (s32, s32))
+#define s1st_0D108          CALLF(FN1ST(0x0600D108), void, (s32, s32))
 #define x006_map_request_refresh CALLF(0x06043D48, void, (s32))    /* X006 export 6 (4 after tiles were edited) */
 #define x006_map_rebuild_blocks  CALLF(0x06043DB4, void, (void))   /* export 15 */
 #define x006_map_invalidate_stream CALLF(0x06043DC0, void, (void)) /* export 16 */

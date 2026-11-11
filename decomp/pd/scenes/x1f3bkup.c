@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_vdp_queue ((s32 (*)())0x0601700C)
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_vdp_queue ((s32 (*)())FN1ST(0x0601700C))
 #define x022_face_prefetch ((s32 (*)())0x060704A4)
 #define x022_portraits_close_all ((s32 (*)())0x060704E0)
 #define x022_portraits_reset ((s32 (*)())0x0607048C)

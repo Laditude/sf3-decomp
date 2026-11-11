@@ -6,10 +6,10 @@
 #define x007_map_reset          CALLF(0x060545CC, void, (s32))      /* X007 export 17: HUD off, cutscene begun */
 #define x022_ask_yes_no         CALLF(0x0607045C, s32, (s32, s32))  /* X022 93: 0 = yes */
 #define x022_actor_balloon      CALLF(0x06070474, void, (s32, s32)) /* X022 95: an emote balloon */
-#define s1st_hook_reset         CALLF(0x06010708, void, (void))
-#define s1st_task_off           CALLF(0x060150CC, void, (void))
-#define s1st_callbacks_reset    CALLF(0x06010BA8, void, (void))
-#define s1st_dsp_release        CALLF(0x060150F0, void, (void))
+#define s1st_hook_reset         CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_off           CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_callbacks_reset    CALLF(FN1ST(0x06010BA8), void, (void))
+#define s1st_dsp_release        CALLF(FN1ST(0x060150F0), void, (void))
 #define S314_FADE_MASK          MEM32(0x06023AF0)
 #define S314_FADE_FRAMES        MEM32(0x06023AF4)
 #define S314_MSG                MEM32(0x06023B04)                    /* the message X022 19 says next */

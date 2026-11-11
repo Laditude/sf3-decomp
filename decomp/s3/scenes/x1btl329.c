@@ -21,13 +21,13 @@
 #define b9_cut_begin        CALLF(0x0602A330, s32, (void))
 #define b9_cut_end          CALLF(0x0602A33C, s32, (void))
 #define b9_set_scenario     CALLF(0x0602A3E4, s32, (s32))     /* X002 83 */
-#define b9_fade_in          CALLF(0x06014260, s32, (u32, u32))
-#define b9_fade_white       CALLF(0x06014284, s32, (u32, u32))
-#define b9_fade_wait        CALLF(0x06014090, s32, (void))
-#define b9_text_cell        CALLF(0x06013C7C, s32, (s32, s32))
-#define b9_hex_cells        CALLF(0x0600D2B4, void, (s32, s32))
-#define b9_rand_n           CALLF(0x060137BC, s32, (s32))
-#define b9_cos              CALLF(0x060057E0, s32, (s32))
+#define b9_fade_in          CALLF(FN1ST(0x06014260), s32, (u32, u32))
+#define b9_fade_white       CALLF(FN1ST(0x06014284), s32, (u32, u32))
+#define b9_fade_wait        CALLF(FN1ST(0x06014090), s32, (void))
+#define b9_text_cell        CALLF(FN1ST(0x06013C7C), s32, (s32, s32))
+#define b9_hex_cells        CALLF(FN1ST(0x0600D2B4), void, (s32, s32))
+#define b9_rand_n           CALLF(FN1ST(0x060137BC), s32, (s32))
+#define b9_cos              CALLF(FN1ST(0x060057E0), s32, (s32))
 #define b9_camera_shake     CALLF(0x0603CAB0, s32, (s32, s32))     /* X005 export 36 */
 #define b9_obj_set_script   CALLF(0x0603C93C, s32, (u8 *, u32))    /* X005 export 5 */
 #define b9_unit_obj         CALLF(0x0605450C, u8 *, (s32))         /* X007 1 */
@@ -47,7 +47,7 @@
 #define b9_spell_targets    CALLF(0x060700D8, s32, (s32, s32, s32, s16 *, u16 *))   /* X012 18 */
 
 /* the scene's library code (lib_*.c) and others' */
-#define b9_reach            CALLF(0x060600AC, s32, (s32, s32, s32, s32, s32, s32))   /* a unit within reach of one */
+#define b9_reach            CALLF(FN(0x060600AC), s32, (s32, s32, s32, s32, s32, s32))   /* a unit within reach of one */
 #define b9_ring_start       CALLF(FN(0x06060194), s32, (u8 *, s32))    /* sc_ring_start */
 #define b9_unit_effect      CALLF(FN(0x0605FD48), void, (s32))         /* sc_unit_effect */
 #define b9_map_tiles_copy   CALLF(FN(0x0605FDFC), void, (s32, s32, s32, s32, s32, s32))
@@ -1030,16 +1030,16 @@ ORIG(0x060619EC) s32 cross_targets(s32 unit, s16 *out, u8 *range)
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_170DC ((s32 (*)())0x060170DC)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_kill ((s32 (*)())0x060152E8)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_170DC ((s32 (*)())FN1ST(0x060170DC))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_kill ((s32 (*)())FN1ST(0x060152E8))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 void f_06061E44(undefined4 param_1,int param_2);
 void f_06061F70(void);
 void f_06062010(int param_1);

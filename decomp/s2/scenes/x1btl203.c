@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070474 ((s32 (*)())0x06070474)
@@ -618,7 +618,7 @@ ORIG(0x0606142C) undefined4 f_0606142C(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x006_light_set_level ((s32 (*)())0x06043D9C)
 undefined4 f_0605EAB8(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
 undefined4 f_0605EF40(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -809,7 +809,7 @@ ORIG(0x0605EF40) undefined4 f_0605EF40(undefined4 param_1,undefined4 param_2,int
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_sqrtfx ((s32 (*)())0x0600A6E4)
+#define s1st_sqrtfx ((s32 (*)())FN1ST(0x0600A6E4))
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #undef f_0605F67C
 bool f_0605F0D0(int param_1);
@@ -1059,7 +1059,7 @@ ORIG(0x0605F67C) void f_0605F67C(int param_1,int param_2,int param_3,int param_4
     do {
       iVar6 = s1st_slMulFX(a0_00,iVar5 << 0x10);
       o[3] = iVar6 + iVar1;
-      iVar6 = ((s32 (*)())0x060057E0)((int)(short)((iVar3 * iVar5 * 0x10000) / 360));
+      iVar6 = ((s32 (*)())FN1ST(0x060057E0))((int)(short)((iVar3 * iVar5 * 0x10000) / 360));
       iVar6 = s1st_slMulFX(iVar6,-iVar4);
       o[4] = iVar6 + iVar2;
       iVar6 = s1st_slMulFX(a0_01,iVar5 << 0x10);

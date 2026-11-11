@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
-#define s1st_debug_mark ((s32 (*)())0x060146C4)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
+#define s1st_debug_mark ((s32 (*)())FN1ST(0x060146C4))
 #define f_0605E2CC ((s32 (*)())FN(0x0605E2CC))
 int f_0605E06C(void);
 void f_0605E1B0(undefined2 *param_1,short param_2,short param_3,uint param_4,uint param_5,int param_6, ushort param_7);
@@ -420,10 +420,10 @@ ORIG(0x0605EEB4) void f_0605EEB4(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x007_unit_obj_slot ((s32 (*)())0x0605453C)
 undefined4 f_0605E45C(void);
 
@@ -444,7 +444,7 @@ ORIG(0x0605E45C) undefined4 f_0605E45C(void)
   puVar6 = (uint *)0x6024340;
   a4 = 0;
   a5 = 0;
-  (*(volatile u32 *)0x060214C8) = 0x6011684;
+  (*(volatile u32 *)0x060214C8) = FN1ST(0x06011684);
   iVar5 = 0;
   do {
     uVar4 = *puVar6 & 0xffff0000;

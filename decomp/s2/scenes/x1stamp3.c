@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0CE84 ((s32 (*)())0x0600CE84)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_0CE84 ((s32 (*)())FN1ST(0x0600CE84))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define f_0605E59C ((s32 (*)())FN(0x0605E59C))
 #define f_0605F848 ((s32 (*)())FN(0x0605F848))
 void f_0605E06C(void);
@@ -126,7 +126,7 @@ ORIG(0x0605E3B4) void f_0605E3B4(char param_1)
     if (iVar2 < 3) {
       (*(volatile u8 *)0x06061E33) = 1;
       s1st_task_remove(FN(0x0605E69C));
-      s1st_task_remove(0x605e7bc);
+      s1st_task_remove(FN(0x0605E7BC));
       s1st_DEC0(0x100000);
       *(*(u8 *volatile *)0x06062058) = 1;
     }
@@ -138,7 +138,7 @@ ORIG(0x0605E3B4) void f_0605E3B4(char param_1)
       (*(volatile u8 *)0x06061E29) = 1;
       (*(volatile u8 *)0x06061E2A) = 1;
       s1st_task_add(FN(0x0605E69C),0x100);
-      s1st_task_add(0x605e7bc,0x100);
+      s1st_task_add(FN(0x0605E7BC),0x100);
       s1st_DEC0(0x10);
       *(*(u8 *volatile *)0x06062058) = 5;
     }
@@ -238,11 +238,11 @@ ORIG(0x0605E5C4) void f_0605E5C4(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
 #define s1st_shl ((s32 (*)())0x06020C6C)
 #define s1st_shr ((s32 (*)())0x06020D3C)
 #define x008_unit_obj ((s32 (*)())0x0605450C)

@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_06061DB0 ((s32 (*)())0x06061DB0)
+#define f_06061DB0 ((s32 (*)())FN(0x06061DB0))
 int f_0605E098(void);
 int f_0605E680(void);
 int f_0605F2B0(void);

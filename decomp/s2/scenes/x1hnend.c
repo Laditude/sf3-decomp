@@ -4,12 +4,12 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CB28 ((s32 (*)())0x0600CB28)
-#define s1st_CCD4 ((s32 (*)())0x0600CCD4)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_E5EC ((s32 (*)())0x0600E5EC)
+#define s1st_CB28 ((s32 (*)())FN1ST(0x0600CB28))
+#define s1st_CCD4 ((s32 (*)())FN1ST(0x0600CCD4))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_E5EC ((s32 (*)())FN1ST(0x0600E5EC))
 #define x006_light_get ((s32 (*)())0x06043E5C)
-#define f_0605E134 ((s32 (*)())0x0605E134)
+#define f_0605E134 ((s32 (*)())FN(0x0605E134))
 #define f_060608B8 ((s32 (*)())FN(0x060608B8))
 undefined4 f_0605E06C(void);
 void f_0605EEA8(void);
@@ -63,7 +63,7 @@ ORIG(0x0605EEA8) void f_0605EEA8(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605FDCC ((s32 (*)())0x0605FDCC)
+#define f_0605FDCC ((s32 (*)())FN(0x0605FDCC))
 #undef f_0605E134
 void f_0605E134(void);
 
@@ -196,7 +196,7 @@ ORIG(0x0605E134) void f_0605E134(void)
     *(byte *)(iVar2 + 0x5c) = *(byte *)(iVar2 + 0x5c) | 0x40;
     uVar4 = uVar4 + 1 & 0xff;
   } while (uVar4 < 0x14);
-  s1st_task_add(0x605ef18,0x100);
+  s1st_task_add(FN(0x0605EF18),0x100);
   x022_wait(0x1e);
   x022_actor_set_anim(0x41,4);
   x022_actor_wait_anim(0x41);

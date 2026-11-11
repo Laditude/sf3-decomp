@@ -22,9 +22,9 @@ ORIG(0x0605E0E4) void f_0605E0E4(void)
   s32 ret34;
   s32 ret35;
   x002_cutscene_begin();
-  ((s32 (*)())0x0600DEC0)(0x10000);
+  ((s32 (*)())FN1ST(0x0600DEC0))(0x10000);
   ((s32 (*)())FN(0x060604F4))(6, 0);
-  ((s32 (*)())0x0600DEC0)(1);
+  ((s32 (*)())FN1ST(0x0600DEC0))(1);
   ret5 = x022_camera_obj();
   *(u8 *)((ret5 + 93)) = 0;
   x022_load_char_sprites(0x60620A8, 0x220000);

@@ -12,18 +12,18 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-03: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_C91C ((s32 (*)())0x0600C91C)
-#define s1st_CB28 ((s32 (*)())0x0600CB28)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_CCD4 ((s32 (*)())0x0600CCD4)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_E5EC ((s32 (*)())0x0600E5EC)
-#define s1st_sin ((s32 (*)())0x06005804)
-#define s1st_sprite ((s32 (*)())0x06015740)
+#define s1st_C91C ((s32 (*)())FN1ST(0x0600C91C))
+#define s1st_CB28 ((s32 (*)())FN1ST(0x0600CB28))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_CCD4 ((s32 (*)())FN1ST(0x0600CCD4))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_E5EC ((s32 (*)())FN1ST(0x0600E5EC))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
+#define s1st_sprite ((s32 (*)())FN1ST(0x06015740))
 #define x006_4851C ((s32 (*)())0x06043E8C)
 #define x006_gouraud_build ((s32 (*)())0x06043D84)
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
@@ -34,7 +34,7 @@
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x006_stream_busy ((s32 (*)())0x06043DA8)
 #define FUN_06020dda ((s32 (*)())0x06020DDA)
-#define f_0605ED5C ((s32 (*)())0x0605ED5C)
+#define f_0605ED5C ((s32 (*)())FN(0x0605ED5C))
 #define f_0605F9F4 ((s32 (*)())FN(0x0605F9F4))
 #define f_0605FA74 ((s32 (*)())FN(0x0605FA74))
 #define f_0605FD88 ((s32 (*)())FN(0x0605FD88))
@@ -218,7 +218,8 @@ ORIG(0x0605E32C) void f_0605E32C(void)
   pwVar1[1] = 0x17f4;
   *(*(u16 *volatile *)0x0603CA20) = *pwVar1;
   pwVar1 = (*(u32 *volatile *)0x0603CA80);
-  (*(u16 *volatile *)0x0603CA20)[1] = (*(u32 *volatile *)0x0603CA80)[1];
+  (*(u16 *volatile *)0x0603CA20)[1] = (*(u16 *volatile *)0x0603CA80)[1];  /* the yaw, s16 at +2 (was read as the
+                                                                           * u32 at +4: 11 Nov 2026) */
   *(dword *)(pwVar1 + 2) = 0xfd560000;
   *(*(u32 *volatile *)0x0603CA2C) = 0xfd560000;
   x022_camera_move(0xa10000,0,0x5530000,0);
@@ -268,7 +269,7 @@ ORIG(0x0605E32C) void f_0605E32C(void)
   pwVar1[9] = 0x3c;
   x022_camera_set_speed(0x30000,0x18000);
   pwVar1 = (*(u32 *volatile *)0x0603CA80);
-  *(*(u32 *volatile *)0x0603CA80) = 0xfdb0;
+  *(*(u16 *volatile *)0x0603CA80) = 0xfdb0;   /* the pitch, s16 at +0 (was stored as a u32 over the yaw: 11 Nov 2026) */
   pwVar1[1] = 0x7c48;
   *(dword *)(pwVar1 + 2) = 0xfce40000;
   x022_camera_move(0x870000,0xffa90000,0x46e0000,1);
@@ -448,7 +449,7 @@ ORIG(0x06060810) void sc_card_end_draw(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_06061004 ((s32 (*)())0x06061004)
+#define f_06061004 ((s32 (*)())FN(0x06061004))
 #undef f_0605ED5C
 void f_0605ED5C(void);
 

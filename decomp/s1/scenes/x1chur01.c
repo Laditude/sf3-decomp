@@ -165,9 +165,9 @@ ORIG(0x0605E490) undefined4 f_0605E490(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define f_0605F3C4 ((s32 (*)())0x0605F3C4)
-#define f_0605F3F0 ((s32 (*)())0x0605F3F0)
-#define f_0605F49C ((s32 (*)())0x0605F49C)
+#define f_0605F3C4 ((s32 (*)())FN(0x0605F3C4))
+#define f_0605F3F0 ((s32 (*)())FN(0x0605F3F0))
+#define f_0605F49C ((s32 (*)())FN(0x0605F49C))
 void f_0605F8CC(int param_1);
 
 ORIG(0x0605F8CC) void f_0605F8CC(int param_1)

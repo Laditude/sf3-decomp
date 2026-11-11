@@ -42,17 +42,17 @@ typedef unsigned long long u64;
 
 /* functions of other parts, by address */
 #define sgl_isqrt64      CALLF(0x0600FAB4, u32, (u32, u32))       /* square root of the 64-bit value hi:lo */
-#define sgl_tan          CALLF(0x060170A4, s32, (s32))            /* 1ST's tangent (1st.c s1st_tan) */
-#define sgl_mask_set     CALLF(0x0600FF3E, u32, (u32, u32))
+#define sgl_tan          CALLF(FN(0x060170A4), s32, (s32))            /* 1ST's tangent (1st.c s1st_tan) */
+#define sgl_mask_set     CALLF(FN(0x0600FF3E), u32, (u32, u32))
 #define sgl_pal_set_b    CALLF(0x0600FEAC, void, (u32))
-#define sgl_pal_set_a    CALLF(0x0600CEE4, void, (u32))
-#define sgl_dma_cfg      CALLF(0x0600DEDC, s32, (u32, u32, u32, u32))
-#define sgl_dma_copy     CALLF(0x0600D4D4, void, (u32, u32, u32))
-#define sgl_dma_copy_ln  CALLF(0x0600D470, void, (u32, u32, u32))
-#define sgl_font_1bpp    CALLF(0x0600D410, void, (const u8 *, u32, volatile u16 *, u32))
-#define sgl_font_4bpp    CALLF(0x0600D440, void, (const u8 *, u32, volatile u16 *, u32))
-#define sgl_cram_load    CALLF(0x0600D770, void, (void))
-#define sgl_df_init      CALLF(0x0600DFB0, s32, (u32 *, u32, u32))
+#define sgl_pal_set_a    CALLF(FN(0x0600CEE4), void, (u32))
+#define sgl_dma_cfg      CALLF(FN(0x0600DEDC), s32, (u32, u32, u32, u32))
+#define sgl_dma_copy     CALLF(FN(0x0600D4D4), void, (u32, u32, u32))
+#define sgl_dma_copy_ln  CALLF(FN(0x0600D470), void, (u32, u32, u32))
+#define sgl_font_1bpp    CALLF(FN(0x0600D410), void, (const u8 *, u32, volatile u16 *, u32))
+#define sgl_font_4bpp    CALLF(FN(0x0600D440), void, (const u8 *, u32, volatile u16 *, u32))
+#define sgl_cram_load    CALLF(FN(0x0600D770), void, (void))
+#define sgl_df_init      CALLF(FN(0x0600DFB0), s32, (u32 *, u32, u32))
 
 /* a logical shift right by a variable count (0-31) as the original does it: a test of each bit of the count */
 #define SGL_SHR(x, n)  ({ u32 x_ = (x), n_ = (n);         if (n_ & 16) x_ >>= 16; if (n_ & 8) x_ >>= 8; if (n_ & 4) x_ >>= 4; if (n_ & 2) x_ >>= 2; if (n_ & 1) x_ >>= 1; x_; })

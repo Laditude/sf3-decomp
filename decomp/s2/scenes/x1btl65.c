@@ -1018,13 +1018,13 @@ ORIG(0x0605E0E4) __attribute__((optimize("no-tree-switch-conversion,no-jump-tabl
 
   sVar1 = *(short *)((*(volatile u32 *)0x0602A054) + 0x12);
   if (sVar1 == 4) {
-    pcVar2 = (code *)0x605e150;
+    pcVar2 = (code *)FN(0x0605E150);
   }
   else if (sVar1 == 5) {
-    pcVar2 = (code *)0x605e860;
+    pcVar2 = (code *)FN(0x0605E860);
   }
   else if (sVar1 == 6) {
-    pcVar2 = (code *)0x605ecac;
+    pcVar2 = (code *)FN(0x0605ECAC);
   }
   if (pcVar2 != (code *)0) {
     (*pcVar2)();
