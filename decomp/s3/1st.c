@@ -1937,7 +1937,7 @@ ORIG(0x060130F0) void s1st_decompress2(u32 src, u32 dst)
 #define s1st_rand16         CALLF(FN(0x0600E820), s32, (void))         /* SGL: a 16-bit random number */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b (the compiler's helper) */
 #define s1st_dma_copy       CALLF(FN(0x06016E04), void, (u32, u32, s32))   /* (to, from, bytes) */
-#define s1st_dma_fill       CALLF(0x06016DFC, void, (u32, u32, s32))   /* (to, the address of a fill word, bytes) */
+#define s1st_dma_fill       CALLF(FN(0x06016DFC), void, (u32, u32, s32))   /* (to, the address of a fill word, bytes) */
 ORIG(0x0601700C) s32 s1st_vdp_queue(u32, u32, u32);
 #define s1st_print_number   CALLF(FN(0x0600CB34), void, (s32, u32))    /* SGL: a fixed-point number at a text cell */
 #define s1st_E950           CALLF(FN(0x0600E950), u32, (s32))          /* SGL: an angle converted for printing */

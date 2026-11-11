@@ -40,7 +40,6 @@ void f_06060904(int param_1,int param_2);
 undefined4 f_06060DD8(int param_1);
 int f_06061D24(int param_1,int param_2);
 void f_060626F4(int param_1,int param_2);
-void f_06063C04(void);
 
 ORIG(0x0605E0F0) undefined4 f_0605E0F0(void)
 {
@@ -88,7 +87,7 @@ ORIG(0x0605E0F0) undefined4 f_0605E0F0(void)
   }
   iVar2 = x002_flag_test(0x3d2);
   if (iVar2 != 0) {
-    x022_set_talk(FN(0x06063C04));
+    x022_set_talk(0x6063c04);           /* the talk table (data, below f_060626F4) */
     x022_actor_set_pos(0x3d,0x10000000,0x10000000);
     x022_actor_set_pos(0x3e,0x10000000,0x10000000);
     x022_actor_set_pos(0x3f,0x10000000,0x10000000);
@@ -716,10 +715,12 @@ ORIG(0x060626F4) void f_060626F4(int param_1,int param_2)
   return;
 }
 
-ORIG(0x06063C04) void f_06063C04(void)
-{
-  return;
-}
+/* 0x06063C04 is data, not a function: the late story's talk table (12-byte records {key, who, condition, 0,
+ * handler}, f_0605E0F0 hands it to X022 export 10 once flag 0x3D2 is set; X008's examine and talk read it). Its first
+ * record's key is 0x000B, an rts to the finder, so the drafts had it as an empty function: written over the record
+ * (who 0xC801 became 0x0009 in the packed build), and in the relinked one the pointer moved with that "function"
+ * into code, so examining a cell read code as events (game_lockstep row 45, 11 Nov 2026: "It's a gorgeous door"
+ * where the original opened the field menu, flag 0x141) */
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"

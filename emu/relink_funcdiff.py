@@ -14,6 +14,16 @@ to an old start that is no new start is marked so that it differs. Only such exa
 Before each relinked run the state's RAM is given the relinked layout (relocated()): words outside the module's file
 and outside code naming one of its moved functions' old start hold the new one, as relink_norm.install() does under a
 running game (X014 0x0608D4F4's captured call at frame 5802 copies a task entry the original registered earlier).
+
+1ST's file loads (11 Nov 2026): give --stack-fill (0000). sh2emu has no CD block, so a GFS command's reply is never
+written and the caller reads its reply buffer, a stack leftover, as the answer: s1st_load_cb 0x06012238 -> the GFS
+seek 0x06019CD0 -> fs_stream_seek 0x0601DE64 -> fs_stream_avail -> fs_cdq_step_k2 0x0601F1BC -> CD command 0x51
+(0x0601B354, the partition's sector count). The relinked seek pushes one register more (it compiles otherwise), so
+its frames sit 4 bytes lower and the leftover read was 3 where the packed build's C read 0 (the original, too, went on
+as with none held): the relinked run then asked the CD to drop those sectors and waited for an answer that never
+comes (the step limit on the 12 captured calls the original returned from). With the stack filled alike: 12 of
+st_town's 13 captured calls the same, the 13th (frame 2301) waiting in the same CD loop in both (its counter
+0x06022696 apart at the limit); with FFFF all 13 wait in both.
 """
 import os, sys, json
 HERE = os.path.dirname(os.path.abspath(__file__))

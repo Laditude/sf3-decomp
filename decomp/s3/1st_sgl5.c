@@ -1,12 +1,13 @@
 /* 1ST (S3 V1.001): the graphics library, part 5 (0x0600EFA8-0x06016F6C): the end of the SGL area and 1ST's other
  * hand-written pieces: the SCU DMA channel set-up (3 parameter blocks of 5 longs at 0x0600EFF0), the cache purge, the
  * peripheral (pad, mouse) report decoders and their press/release edges, the three SMPC input setters, the matrix
- * inverse, the status-register level, the slave CPU's start and idle loop, the screen set-up, the DMA copy (10 Nov 2026).
+ * inverse, the status-register level, the slave CPU's start and idle loop, the screen set-up, the DMA copy (10 Nov 2026)
+ * and fill (11 Nov 2026).
  *
  * Left as the original binary (reasons in the notes at each KEEP): the 64-bit square root (0x0600FAB4: callers keep
  * r6/r7 across it), the matrix-stack-section routine that reads r6 (0x0600FEAC), the polygon clipper after the SMPC
  * setters (0x0600F5F4-0x0600FAB3: never run, jump tables into its middle), the command dispatcher with its handlers
- * (0x060157E4-0x06016E03: the argument in r0, the stream pointer returned in r4), the cache-on routine 0x06015B80
+ * (0x060157E4-0x06016DFB: the argument in r0, the stream pointer returned in r4), the cache-on routine 0x06015B80
  * (callers keep r4), and 0x06016F6C (a failure exit that pops the caller's PR).
  *
  * The SGL work area (GBR = 0x060FFC00, 1st_sgl.h) fields used here: +28 the current matrix pointer, +185..189 the DMA
@@ -821,17 +822,20 @@ ORIG(0x06016ED4) void sgl_cpu_copy(u32 src, u32 dst, u32 n)
     if (dst < 0x20000000) SGL_CCR_PURGE();
 }
 
-/* ---- copy by the SCU's DMA (dst, src, bytes): falls back to the CPU copy when either end is in low work RAM
+/* ---- the SCU's DMA (dst, src, bytes) with the add value the halfword at 0x06016EA8 holds: the body the copy
+ * (0x06016E04: the default add value, 0x0101 from 0x06016EAA: source and destination advance) and the fill
+ * (0x06016DFC: 1, the source held) both enter once they have set it; the original's copy falls into it, its fill
+ * branches to it (11 Nov 2026: with no entry of its own here, the packed build's jump stub took the copy's slot and
+ * that branch landed in the stub's address word). Falls back to the CPU copy when either end is in low work RAM
  * (0x200000-0x2FFFFF or its mirror), else waits for the channel's status bits with interrupts masked, sets the
  * channel up (the write mode a halfword less when the destination is in the A/B bus area, 0x05A00000-0x05FDFFFF or
  * its mirror) and starts it; returns 3, or 1 after the fallback (also stored at GBR+184) ---- */
 KEEP(0x06016EA8)
 #define SGL_IN(x, lo, hi)  (((x) >= (lo) && (x) < (hi)) || ((x) >= (lo) + 0x20000000 && (x) < (hi) + 0x20000000))
-ORIG(0x06016E04) u32 sgl_scu_copy(u32 dst, u32 src, u32 n)
+ORIG(0x06016E0C) u32 sgl_scu_dma(u32 dst, u32 src, u32 n)
 {
     u32 sr, mode, w;
     volatile u32 *r;
-    MEM16(0x06016EA8) = MEM16(0x06016EAA);
     if (SGL_IN(src, 0x200000, 0x300000) || SGL_IN(dst, 0x200000, 0x300000)) {
         sgl_cpu_copy(src, dst, n);
         SGL_G8(184) = 1;
@@ -859,6 +863,23 @@ ORIG(0x06016E04) u32 sgl_scu_copy(u32 dst, u32 src, u32 n)
     SGL_G8(184) = 3;
     SGL_SR_SET(sr);
     return 3;
+}
+
+/* copy by the SCU's DMA (dst, src, bytes): the add value its default, then the body */
+ORIG(0x06016E04) u32 sgl_scu_copy(u32 dst, u32 src, u32 n)
+{
+    MEM16(0x06016EA8) = MEM16(0x06016EAA);
+    return sgl_scu_dma(dst, src, n);
+}
+
+/* fill by the SCU's DMA (dst, the address of the fill word, bytes): the add value 1 (the source address held), then
+ * the body, as the original does (the add value stays 1 until the next copy). The original's race kept: the frame
+ * interrupt's own copies (the gouraud tables, the transfer queue) set the add value back, so one taken between this
+ * store and the body's read of it turns the fill into a copy; and the body's fallback for low work RAM copies */
+ORIG(0x06016DFC) u32 sgl_scu_fill(u32 dst, u32 src, u32 n)
+{
+    MEM16(0x06016EA8) = 1;
+    return sgl_scu_dma(dst, src, n);
 }
 
 /* ---- the matrix stack and the command list (cursor at GBR+72, as in part 2) ---- */

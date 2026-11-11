@@ -1,7 +1,7 @@
 /* 1ST (S3 V1.001): shared definitions for Sega's graphics library (SGL) in 1ST, 0x06004000-0x06010003, and 1ST's
- * other hand-written pieces (0x0601001C, 0x0601566A, 0x060156F0-0x0602621F, the DMA copy 0x06016E04/ED4/F6C)
- * (10 Nov 2026). Mostly hand-written assembly: work variables through GBR (0x060FFC00 in 1ST), the status register for
- * interrupt masking, tables after the code (sine and others: KEEP marks in the batch files). Names are ours (sgl_),
+ * other hand-written pieces (0x0601001C, 0x0601566A, 0x060156F0-0x0602621F, the DMA fill and copy
+ * 0x06016DFC/E04/E0C/ED4/F6C) (10 Nov 2026). Mostly hand-written assembly: work variables through GBR (0x060FFC00 in
+ * 1ST), the status register for interrupt masking, tables after the code (sine and others: KEEP marks in the batch files). Names are ours (sgl_),
  * never the manuals'. The batches' files (1st_sgl1.c .. 1st_sgl5.c) include this header; 1st.c includes them. */
 #ifndef ST1_SGL_H
 #define ST1_SGL_H
@@ -242,7 +242,9 @@ ENTRY(0x060158DE)
 ENTRY(0x06015AF2)
 ENTRY(0x06015B80)
 ENTRY(0x06015D58)
+ENTRY(0x06016DFC)
 ENTRY(0x06016E04)
+ENTRY(0x06016E0C)
 ENTRY(0x06016ED4)
 ENTRY(0x06016F6C)
 
