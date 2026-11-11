@@ -2,18 +2,19 @@
 #include "scene.h"
 #include "ghidra.h"
 
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define x007_unit_obj ((s32 (*)())0x0605450C)
-#define x022_unit_sync_grid ((s32 (*)())0x06071A10)
+#define x022_unit_sync_grid ((s32 (*)())0x06070480)   /* X022 export 96 (its code 0x06071A10): the original
+                                                       * calls the slot */
 #define FUN_060631f4 ((s32 (*)())FN(0x060631F4))
-#define f_0605EEA4 ((s32 (*)())0x0605EEA4)
-#define f_0605F150 ((s32 (*)())0x0605F150)
+#define f_0605EEA4 ((s32 (*)())FN(0x0605EEA4))
+#define f_0605F150 ((s32 (*)())FN(0x0605F150))
 #define f_06060254 ((s32 (*)())FN(0x06060254))
 #define f_060603F0 ((s32 (*)())FN(0x060603F0))
 #define f_06060488 ((s32 (*)())FN(0x06060488))
-#define f_06061CBC ((s32 (*)())0x06061CBC)
-#define f_06061DA4 ((s32 (*)())0x06061DA4)
-#define f_06062848 ((s32 (*)())0x06062848)
+#define f_06061CBC ((s32 (*)())FN(0x06061CBC))
+#define f_06061DA4 ((s32 (*)())FN(0x06061DA4))
+#define f_06062848 ((s32 (*)())FN(0x06062848))
 #define f_06062974 ((s32 (*)())FN(0x06062974))
 #define f_06062ABC ((s32 (*)())FN(0x06062ABC))
 #define f_06062B34 ((s32 (*)())FN(0x06062B34))
@@ -196,7 +197,7 @@ undefined4 f_0605E24C(void)
       f_0605F150(1);
       s1st_sound_cmd(0x284);
       (*(volatile u8 *)0x06065FA4) = 1;
-      s1st_task_add(0x605ee40,0x100);
+      s1st_task_add(FN(0x0605EE40),0x100);
       x022_wait(0x3c);
       x022_actor_set_anim(0x80,3);
       x022_actor_wait_anim(0x80);
@@ -247,7 +248,7 @@ bool f_0605E774(undefined4 param_1)
     x022_camera_wait();
     x022_wait(0x1e);
     s1st_sound_cmd(0xfb);
-    s1st_task_remove(0x605ee40);
+    s1st_task_remove(FN(0x0605EE40));
     f_06060488(0x4000,0x6065284);
     (*(volatile u8 *)0x06065FA4) = 0xfe;
     f_0605F150(0);
@@ -366,7 +367,7 @@ undefined4 f_0605EA24(void)
   *(dword *)(iVar1 + 0x44) = 0x80000000;
   iVar1 = x002_flag_test(0x301);
   if (iVar1 == 0) {
-    s1st_task_add(0x605ee40,0x100);
+    s1st_task_add(FN(0x0605EE40),0x100);
   }
   iVar1 = x007_unit_obj(0x8d);
   if (iVar1 != 0) {
@@ -389,7 +390,7 @@ undefined4 f_0605EA24(void)
     (*(volatile u8 *)0x06065FA4) = 0xff;
     f_06060488(0x4000,0x6065284);
   }
-  s1st_task_add(0x605eefc,0x100);
+  s1st_task_add(FN(0x0605EEFC),0x100);
   s1st_task_add(FN(0x0605EFE8),0);
   (*(volatile u32 *)0x06065FB0) = x007_unit_obj(0x3e);
   (*(volatile u32 *)0x06065FB4) = x007_unit_obj(0x3f);

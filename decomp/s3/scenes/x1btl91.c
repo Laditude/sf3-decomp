@@ -85,7 +85,7 @@ ORIG(0x0605F15C) void f_0605F15C(void)
   puVar6 = *(undefined2 **)((u32)0x0603CA80);
   puVar6[1] = ((s16)0x6000);
   **(undefined2 **)puVar3 = *puVar6;
-  puVar4 = ((u32)0x060120D8);
+  puVar4 = ((u32)FN1ST(0x060120D8));
   *(undefined2 *)(*(int *)puVar3 + 2) = *(undefined2 *)(*(int *)puVar1 + 2);
   (*(code *)puVar4)();
   (*(code *)((u32)0x0607006C))(((u32)0x060633CC));
@@ -180,7 +180,7 @@ ORIG(0x060609A0) void f_060609A0(void)
   int iVar6;
   
   (*(code *)((u32)0x06070000))(0x28);
-  puVar2 = ((u32)0x060111C0);
+  puVar2 = ((u32)FN1ST(0x060111C0));
   puVar1 = ((u32)FN(0x06062CF8));
   iVar6 = 0;
   puVar5 = ((s32)0x06064360) + 4;
@@ -196,7 +196,7 @@ ORIG(0x060609A0) void f_060609A0(void)
     (*(code *)puVar2)(7 - iVar6);
     iVar6 = iVar6 + 1;
   } while (iVar6 < 4);
-  (*(code *)((u32)0x060128E8))((int)((s16)0x00FB));
+  (*(code *)((u32)FN1ST(0x060128E8)))((int)((s16)0x00FB));
   (*(code *)((u32)FN(0x06062D28)))();
   return;
 }
@@ -273,10 +273,10 @@ ORIG(0x06060B1C) void f_06060B1C(void)
 #define FUN_06070474 ((s32 (*)())0x06070474)
 #define f_0605E3EC ((s32 (*)())FN(0x0605E3EC))
 #define f_0605EA5C ((s32 (*)())FN(0x0605EA5C))
-#define f_06060740 ((s32 (*)())0x06060740)
+#define f_06060740 ((s32 (*)())FN(0x06060740))
 #define f_060608E0 ((s32 (*)())FN(0x060608E0))
 #define f_06062714 ((s32 (*)())FN(0x06062714))
-#define f_060630E8 ((s32 (*)())0x060630E8)
+#define f_060630E8 ((s32 (*)())FN(0x060630E8))
 undefined4 f_0605E06C(void);
 void f_0605F3E8(void);
 void f_0605FDB0(void);
@@ -1400,6 +1400,12 @@ ORIG(0x0605E3EC) void f_0605E3EC(undefined4 param_1,int param_2,int param_3,int 
   int a6;
   int a7;
   
+  /* the five actors f_0605E1B4 walks to the places at +0x14 (r15+0..16 in the original; 11 Nov 2026: never set) */
+  pipe_frame[0] = 0x1f;
+  pipe_frame[1] = 0x3d;
+  pipe_frame[2] = 0x28;
+  pipe_frame[3] = 0x2b;
+  pipe_frame[4] = 0x20;
   a4 = 0x1f;
   a5 = 0x3d;
   a6 = 0x28;
@@ -1671,6 +1677,13 @@ ORIG(0x0605EA5C) void f_0605EA5C(undefined4 param_1,int param_2,int param_3,int 
   int a6;
   int a7;
   
+  /* the six actors f_0605E1B4 walks to the places at +0x18 (r15+0..20 in the original; 11 Nov 2026: never set) */
+  pipe_frame[0] = 0x1f;
+  pipe_frame[1] = 0x3d;
+  pipe_frame[2] = 0x28;
+  pipe_frame[3] = 0x2b;
+  pipe_frame[4] = 0x20;
+  pipe_frame[5] = 0x2a;
   a4 = 0x1f;
   a5 = 0x3d;
   a6 = 0x28;
@@ -1948,12 +1961,12 @@ ORIG(0x0605EA5C) void f_0605EA5C(undefined4 param_1,int param_2,int param_3,int 
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define f_06062AB8 ((s32 (*)())0x06062AB8)
-#define f_06062CF8 ((s32 (*)())0x06062CF8)
+#define f_06062AB8 ((s32 (*)())FN(0x06062AB8))
+#define f_06062CF8 ((s32 (*)())FN(0x06062CF8))
 #undef f_06060740
 void f_06060740(void);
 

@@ -7,7 +7,7 @@
 #define s1st_memcpy ((s32 (*)())0x06020F08)
 #define f_0605FD90 ((s32 (*)())FN(0x0605FD90))
 #define f_0605FE08 ((s32 (*)())FN(0x0605FE08))
-#define f_06061134 ((s32 (*)())0x06061134)
+#define f_06061134 ((s32 (*)())FN(0x06061134))
 void f_0605E06C(void);
 undefined4 f_0605E148(void);
 void f_0605E3C8(void);
@@ -43,7 +43,7 @@ ORIG(0x0605E148) undefined4 f_0605E148(void)
   int iVar2;
   
   if (*(short *)((*(volatile u32 *)0x0602A054) + 0x12) == 10) {
-    pcVar1 = (code *)0x605ebec;
+    pcVar1 = (code *)FN(0x0605EBEC);
   }
   else {
     iVar2 = x002_flag_test(0x3bd);
@@ -283,7 +283,7 @@ ORIG(0x0605E4E8) undefined4 f_0605E4E8(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E188 ((s32 (*)())0x0605E188)
+#define f_0605E188 ((s32 (*)())FN(0x0605E188))
 undefined4 f_0605EBEC(void);
 
 ORIG(0x0605EBEC) undefined4 f_0605EBEC(void)

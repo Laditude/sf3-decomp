@@ -773,7 +773,7 @@ ORIG(0x0605E758) undefined4 f_0605E758(void)
   x002_flag_set(0x201);
   x002_flag_set(0x202);
   x002_cutscene_end();
-  (*(code *)0x2431248)(0x48b,0x260000,0x605e744,0x260000);
+  (*(code *)0x2431248)(0x48b,0x260000,FN(0x0605E744),0x260000);
   x002_flag_clear(0x12f);
   s1st_load_wait();
   return 0;

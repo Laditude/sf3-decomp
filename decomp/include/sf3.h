@@ -27,6 +27,16 @@ typedef signed int s32;
 #else
 #define FN(addr) ((s32)(addr))
 #endif
+/* a function of 1ST by its original address, named from another file (a module's or a scene's C; 11 Nov 2026,
+ * tools/decomp/symbolize_1st.py): the number itself in a slotted or packed build, so those stay byte-identical; in
+ * the whole-game link (tools/decomp/link_game.py, GAME_LINKED) the function's address in the linked 1ST, from the
+ * 1st_map.h that link writes into the build's source folder (FN1ST_0x... for each of 1ST's C functions) */
+#ifdef GAME_LINKED
+#include "1st_map.h"
+#define FN1ST(addr) ((s32)FN1ST_##addr)
+#else
+#define FN1ST(addr) ((s32)(addr))
+#endif
 
 #include "options.h"     /* named build options, all off unless a build profile turns them on */
 

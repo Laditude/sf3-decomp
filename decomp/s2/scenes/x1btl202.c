@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x006_light_set_level ((s32 (*)())0x06043D9C)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_obj_free ((s32 (*)())0x060545D8)

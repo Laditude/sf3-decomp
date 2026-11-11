@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 void f_0605E080(void);
 void f_06060458(void);
 void f_060605C4(int *param_1,uint param_2);
@@ -448,8 +448,8 @@ ORIG(0x06060A2C) void f_06060A2C(undefined4 param_1,uint param_2)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
 void f_06060C44(void);
 
 ORIG(0x06060C44) void f_06060C44(void)
@@ -463,7 +463,7 @@ ORIG(0x06060C44) void f_06060C44(void)
   a1 = 0x60621a8;
   iVar2 = 0;
   do {
-    s1st_dsp_job_new(0x11,iVar2 + 0x6062130,0x60605c4,1);
+    s1st_dsp_job_new(0x11,iVar2 + 0x6062130,FN(0x060605C4),1);
     iVar1 = s1st_tex_addr((u16)((int)*(undefined2 *)(iVar3 * 2 + 0x6062360)));
     *(int *)(a1 + 0x30) = iVar1;
     s1st_dsp_job_new(0x22,a1,0,1);
@@ -530,7 +530,7 @@ ORIG(0x06060C44) void f_06060C44(void)
     iVar2 = iVar2 + 1;
     iVar3 = iVar3 + 0x18;
   } while (5 >= iVar2);
-  s1st_dsp_job_new(0x33,0x606460c,0x6060a2c,((s32)(5 < iVar2)));
+  s1st_dsp_job_new(0x33,0x606460c,FN(0x06060A2C),((s32)(5 < iVar2)));
   iVar3 = 1;
   iVar2 = 0x18;
   do {
@@ -553,7 +553,7 @@ ORIG(0x06060C44) void f_06060C44(void)
     iVar2 = iVar2 + 0x18;
   } while (iVar3 < 0xc);
   f_06060458();
-  s1st_dsp_job_new(0x11,0x606225c,0x60606f8,1);
+  s1st_dsp_job_new(0x11,0x606225c,FN(0x060606F8),1);
   (*(volatile u32 *)0x060622B4) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06062368)));
   s1st_dsp_job_chain(0x22,0x6062284,0);
   (*(volatile u32 *)0x06064D48) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06062368)));
@@ -601,7 +601,7 @@ ORIG(0x06060C44) void f_06060C44(void)
   (*(volatile u32 *)0x06064DB4) = 2;
   (*(volatile u32 *)0x06064DB8) = 0;
   s1st_dsp_job_chain(0x33,0x6064da4,0);
-  s1st_dsp_job_new(0x11,0x60622fc,0x60608c8,1);
+  s1st_dsp_job_new(0x11,0x60622fc,FN(0x060608C8),1);
   (*(volatile u32 *)0x06062354) = s1st_tex_addr((u16)((int)(*(volatile u16 *)0x06062368)));
   s1st_dsp_job_chain(0x22,0x6062324,0);
   (*(volatile u32 *)0x0606563C) = s1st_tex_addr(0x21);

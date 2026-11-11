@@ -36,8 +36,8 @@
 #define x008_texts_free     CALLF(0x06054590, s32, (void))          /* X008 12 */
 #define x008_char_sprite    CALLF(0x060545F0, s32, (s32, s32))      /* X008 20: (character, async) */
 #define x032_save_game      CALLF(0x0608806C, s32, (void))          /* X032 9 (at 0x06088000): an s8, 0 saved */
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))           /* integer square root */
-#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* (file, to, offset, bytes), waited */
+#define s1st_isqrt          CALLF(FN1ST(0x0600A6B8), s32, (s32))           /* integer square root */
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* (file, to, offset, bytes), waited */
 
 /* ---- X1ASPI_C: the church ---- */
 LIBSYM(X1ASPI_C, 0x0605E098) extern void sc_gold_win_open(s32 x, s32 y);   /* the scene's: the gold window */

@@ -328,6 +328,10 @@ ARGS_READ = {0x0602A084: 1,     # X002 unit-record getter (export stub -> 0x0602
              0x0600CB1C: 1,     # 1ST: r4's top bit rotated into GBR +408 (scene.h s1st_CB1C): r4
              0x0600E580: 1,     # 1ST: r4 or'ed into GBR +428 under a mask (s1st_E580): r4
              0x060C0140: 2,     # X039 export 0 (0x060C0100, a voice clip: file, clip): r4, r5 (r6 set before use)
+             # the S1/S2 port's cart hooks, read off their code in the unified image (11 Nov 2026: S1 X1BTL114 and
+             # X1BTL119 cutscenes, newly stubbed through, compared their r7 leftovers; fixers had given them --nargs)
+             0x02718428: 2,     # r4 to the map export 1 (0x0605450C), r5 kept in r8: an actor's +0x58 record set
+             0x027180E0: 2,     # r4 to X002's unit getter (0x0602A084) and on, r5 kept in r11; r6, r7 set before use
              # 1ST's stubbed functions (harness.py COMMON_STUBS), recorded since 28 Oct 2026
              0x060111C0: 1,     # frames waited: r4 (kept at @(4,r15))
              0x060120D8: 0,     # the load queue waited for: no register

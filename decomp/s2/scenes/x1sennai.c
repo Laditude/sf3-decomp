@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define f_0605FFC0 ((s32 (*)())FN(0x0605FFC0))

@@ -44,17 +44,17 @@
 #define x003_export34       CALLF(0x06036998, void, (s32))
 
 /* 1ST */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out (handle, w,
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* an image laid out (handle, w,
                                                                       h, 2, source, 64) */
-#define s1st_text_free      CALLF(0x060139F8, s32, (s32))          /* a handle freed */
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
-#define s1st_task_remove    CALLF(0x06010D14, s32, (u32))          /* a task removed by its function */
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (s32))          /* a handle freed */
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
+#define s1st_task_remove    CALLF(FN1ST(0x06010D14), s32, (u32))          /* a task removed by its function */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
 
 #define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +0x104.. the button masks */
 #define PAD_PRESSED         (*(s16 *)0x060214AE)

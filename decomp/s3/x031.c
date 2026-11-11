@@ -21,8 +21,8 @@
 #define x002_recompute      CALLF(0x0602A1B0, void, (s32))         /* export 36: a character's current stats recomputed */
 #define x002_item_row       CALLF(0x0602A1EC, u8 *, (s32))         /* export 41: an item's row */
 #define x003_decode         CALLF(0x06036974, s32, (u32, u16 *))   /* X003 export 31: a message decoded into codes */
-#define s1st_random         CALLF(0x060137BC, s32, (s32))          /* 0 .. n-1 */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))          /* 0 .. n-1 */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
 #define GS                  ((u8 *)MEM32(0x0602A054))
 #define SKILL_STEPS         ((s32 *)0x0604D7E4)    /* a weapon skill's points for its next level: 70, 150, 250, 9999 */
 #define CLASS_ROWS          0x0604D7F4             /* 123-byte rows (+0 the character, -1 ends; +1 the class) */

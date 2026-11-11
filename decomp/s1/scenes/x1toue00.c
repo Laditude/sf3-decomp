@@ -4,13 +4,13 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define f_0605E830 ((s32 (*)())FN(0x0605E830))
-#define f_0605EFF4 ((s32 (*)())0x0605EFF4)
+#define f_0605EFF4 ((s32 (*)())FN(0x0605EFF4))
 #define f_0605FC08 ((s32 (*)())FN(0x0605FC08))
 #define f_0605FC88 ((s32 (*)())FN(0x0605FC88))
 #define f_06060030 ((s32 (*)())FN(0x06060030))

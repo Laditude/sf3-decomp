@@ -4,12 +4,12 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define f_0605F974 ((s32 (*)())FN(0x0605F974))
 void f_0605E0CC(void);
@@ -139,12 +139,12 @@ ORIG(0x0605F6FC) void f_0605F6FC(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_D108 ((s32 (*)())0x0600D108)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_E580 ((s32 (*)())0x0600E580)
-#define s1st_E590 ((s32 (*)())0x0600E590)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_D108 ((s32 (*)())FN1ST(0x0600D108))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_E580 ((s32 (*)())FN1ST(0x0600E580))
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
 #define x003_dim ((s32 (*)())0x060369BC)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define f_0605ECE4 ((s32 (*)())FN(0x0605ECE4))

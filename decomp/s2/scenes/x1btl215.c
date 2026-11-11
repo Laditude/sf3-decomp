@@ -4,12 +4,12 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_sin ((s32 (*)())0x06005804)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define FUN_06070480 ((s32 (*)())0x06070480)
@@ -655,7 +655,7 @@ ORIG(0x06061A9C) int f_06061A9C(word param_1,int param_2,int param_3,int param_4
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define FUN_06070468 ((s32 (*)())0x06070468)
-#define f_0605FAC8 ((s32 (*)())0x0605FAC8)
+#define f_0605FAC8 ((s32 (*)())FN(0x0605FAC8))
 #define f_060633A8 ((s32 (*)())FN(0x060633A8))
 void f_0605E66C(int param_1);
 undefined4 f_0605E830(void);
@@ -1404,7 +1404,7 @@ ORIG(0x0605FAC8) void f_0605FAC8(void)
     (*(volatile u16 *)0x060669FC) = 0x1b0;
     iVar1 = 0x100;
     (*(volatile u16 *)0x06066A04) = 0x1f0;
-    s1st_task_add(0x605f808,0x100);
+    s1st_task_add(FN(0x0605F808),0x100);
     x012_cost_fill(0x3c);
     (*(volatile u32 *)0x06066A00) = 0x20;
     x012_cost_fill(0x1e);
@@ -1474,7 +1474,7 @@ ORIG(0x0605FAC8) void f_0605FAC8(void)
     s1st_sound_cmd(0x241);
     iVar1 = 0x2f;
     f_06062618(0x1b,0x24,0xc,0x2f,3,3);
-    s1st_task_remove(0x605f808);
+    s1st_task_remove(FN(0x0605F808));
     do {
       dVar4 = 0x10000000;
       dVar5 = 0x10000000;

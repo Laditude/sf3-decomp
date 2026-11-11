@@ -391,7 +391,7 @@ ORIG(0x0605F7EC) void f_0605F7EC(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
 #define f_0605F3B8 ((s32 (*)())FN(0x0605F3B8))

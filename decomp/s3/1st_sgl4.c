@@ -33,7 +33,7 @@ KEEP(0x0600EF98)
 #define SGL4_SHL(x, n) do { if ((n) & 16) (x) <<= 16; if ((n) & 8) (x) <<= 8; if ((n) & 4) (x) <<= 4; \
                             if ((n) & 2) (x) <<= 2; if ((n) & 1) (x) <<= 1; } while (0)
 
-#define sgl4_rate_set  CALLF(0x0600FF3E, void, (u32, u32))
+#define sgl4_rate_set  CALLF(FN(0x0600FF3E), void, (u32, u32))
 
 ORIG(0x0600E230) void sgl_pair_merge(u32 sel, u32 o1, u32 o2);
 
@@ -367,7 +367,7 @@ ORIG(0x0600E722) void sgl_frame_synch(void)
     q = (u32 *)SGL4_QUEUE;
     q[2] = 0;
     q[0] = 48;
-    q[1] = 0x06016F42;
+    q[1] = FN(0x06016F42);
     q[3] = 4;
     q[4] = 44;
     q += 4;

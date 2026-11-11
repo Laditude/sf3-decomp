@@ -39,7 +39,7 @@ ENTRY(0x06039A50)
 #define mv_udiv       CALLF(0x06021024, u32, (u32, u32))
 #define mv_vacancy    CALLF(0x0603CA68, void, (u32 *, u32 *, u32 *, u32 *, u32 *))
 #define mv_clear      CALLF(0x0603C1E0, void, (u32, u32, u32))      /* fill n halfwords with a value */
-#define mv_dma_a      CALLF(0x0600D0F4, void, (u32, u32, u32))
+#define mv_dma_a      CALLF(FN1ST(0x0600D0F4), void, (u32, u32, u32))
 #define mv_dma_b      CALLF(0x0603CB8C, void, (u32, u32, u32))
 #define mv_dma_c      CALLF(0x0603C218, void, (u32, u32, u32))
 #define mv_dma_init   CALLF(0x0603CB70, void, (void))

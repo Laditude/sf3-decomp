@@ -12,7 +12,7 @@
 #define POSSESSED_COUNT     0xD00                   /* flag byte: their count */
 #define POSSESSED_ID(k)     (0xD08 + 8 * (k))       /* flag bytes: who they are */
 
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells */
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, s32))    /* eight hex digits into text cells */
 #define x007_unit_obj       CALLF(0x0605450C, u8 *, (s32))         /* X007 slot 1 */
 
 void possessed_fall(void);

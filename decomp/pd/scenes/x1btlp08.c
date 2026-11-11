@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_print_hex ((s32 (*)())0x0600D2B4)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_print_hex ((s32 (*)())FN1ST(0x0600D2B4))
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #define f_0605F8FC ((s32 (*)())FN(0x0605F8FC))
@@ -55,6 +55,9 @@ ORIG(0x0605E8E0) undefined4 f_0605E8E0(void)
 
 ORIG(0x06060C44) undefined4 f_06060C44(short param_1,int param_2,int param_3,int param_4,int param_5)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,060700D8=0,060701BC=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,060700D8=4,060701BC=2,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   undefined4 uVar1;
   int iVar2;
   short sVar3;
@@ -108,6 +111,9 @@ ORIG(0x06060D4C) void f_06060D4C(short param_1,undefined4 param_2,short param_3)
 
 ORIG(0x06060DD8) undefined4 f_06060DD8(short param_1,undefined4 param_2,int param_3,undefined2 *param_4,undefined2 *param_5)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,060700D8=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,060700D8=4,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   u32 pipe_frame[82];   /* the stack locals at Ghidra's offsets */
   undefined2 uVar1;
   bool bVar2;

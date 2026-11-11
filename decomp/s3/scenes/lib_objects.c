@@ -7,12 +7,12 @@
  * objects. Header slots 6 and 7 answer X022's scene-object lookups from these lists. */
 #include "scene.h"
 
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_debug_stop     CALLF(0x060143EC, void, (s32))         /* stops with an error number (debug) */
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_debug_stop     CALLF(FN1ST(0x060143EC), void, (s32))         /* stops with an error number (debug) */
 
 LIBSYM(X1AHIRU, 0x06062058) extern u8 *sc_map_header;         /* the map's header (MPD), *(*0x00290000) */
 LIBSYM(X1AHIRU, 0x06062220) extern s16 sc_view_a;

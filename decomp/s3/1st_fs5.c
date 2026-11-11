@@ -35,37 +35,37 @@ ENTRY(0x06020C6C)
 #define FS5_ONCE       (*(u32 *)0x06023A00)            /* 0x06020D14 has run */
 
 /* calls into the CD access library and the rest of the file system, by address */
-#define fs_hirq_read       CALLF(0x06019304, u32, (void))                       /* the interrupt flags */
-#define fs_hirq_ack        CALLF(0x06019320, void, (u32))                       /* clears the flags written as 0 */
-#define fs_hirq_arm        CALLF(0x060193C4, void, (u32))                       /* arms a command-end flag */
-#define fs_cd_file_info    CALLF(0x0601944C, s32, (u32, u32))
-#define fs_cd_exec         CALLF(0x060194E4, s32, (u32, void *, void *))        /* a command in, the response out */
-#define fs_cd_status       CALLF(0x0601B940, void, (u32 *))                     /* status, 12 bytes */
-#define fs_cd_status_cur   CALLF(0x0601E8C8, void, (u32 *))                     /* status, 12 bytes */
-#define fs5c_cmd_dir_change CALLF(0x0601FDF8, s32, (u32, u32))
-#define fs5c_cmd_dir_read CALLF(0x0601FE60, s32, (u32, u32))
-#define fs5c_cmd_dir_scope CALLF(0x0601FEC8, s32, (u32 *, u32 *, u32 *))
-#define fs5c_cmd_filter_conn CALLF(0x060207EC, s32, (u32, u32, u32, u32))
-#define fs5c_cmd_filter_mode_set CALLF(0x0602070C, s32, (u32, u32))
-#define fs5c_cmd_filter_mode_get CALLF(0x06020778, s32, (u32, u32 *))
-#define fs5c_cmd_sector_move CALLF(0x060203A8, s32, (u32, u32, u32, u32))
-#define fs5c_status_save CALLF(0x0601FA18, void, (void))
-#define fs5c_hirq_test CALLF(0x0601F974, s32, (u32))
-#define fs5c_subq_pending CALLF(0x0601FA60, s32, (void))
-#define fs5c_subq_ack CALLF(0x0601FA84, void, (void))
-#define fs5c_cmd_run CALLF(0x0601FB6C, s32, (u32, void *))
-#define fs5c_cmd_run_resp CALLF(0x0601FB30, s32, (u32, void *, void *))
-#define fs5c_cmd_exec_keep CALLF(0x0601FBA8, s32, (u32, void *, void *, s32))
-#define fs5c_resp_unpack CALLF(0x0601FCA4, void, (u8 *, u8 *))
-#define fs5c_irq_level_get CALLF(0x0601FD48, u32, (void))
-#define fs5c_irq_level_set CALLF(0x0601FD80, void, (u32))
-#define fs5c_sr_set CALLF(0x0601FDCC, void, (u32))
-#define fs5c_sr_get CALLF(0x0601FDDC, u32, (void))
-#define fs5c_fill_words CALLF(0x06020A90, void, (u32, u32, u32))
-#define fs5c_sound_reset CALLF(0x06020AAC, void, (void))
-#define fs5c_noop2 CALLF(0x06020D08, void, (void))
-#define fs5_sgl_cmd        CALLF(0x06004EA0, s32, (s32, s32))                   /* SGL: a system command */
-#define fs5_sgl_synch      CALLF(0x0600E722, void, (void))                      /* SGL: the frame's synch */
+#define fs_hirq_read       CALLF(FN(0x06019304), u32, (void))                       /* the interrupt flags */
+#define fs_hirq_ack        CALLF(FN(0x06019320), void, (u32))                       /* clears the flags written as 0 */
+#define fs_hirq_arm        CALLF(FN(0x060193C4), void, (u32))                       /* arms a command-end flag */
+#define fs_cd_file_info    CALLF(FN(0x0601944C), s32, (u32, u32))
+#define fs_cd_exec         CALLF(FN(0x060194E4), s32, (u32, void *, void *))        /* a command in, the response out */
+#define fs_cd_status       CALLF(FN(0x0601B940), void, (u32 *))                     /* status, 12 bytes */
+#define fs_cd_status_cur   CALLF(FN(0x0601E8C8), void, (u32 *))                     /* status, 12 bytes */
+#define fs5c_cmd_dir_change CALLF(FN(0x0601FDF8), s32, (u32, u32))
+#define fs5c_cmd_dir_read CALLF(FN(0x0601FE60), s32, (u32, u32))
+#define fs5c_cmd_dir_scope CALLF(FN(0x0601FEC8), s32, (u32 *, u32 *, u32 *))
+#define fs5c_cmd_filter_conn CALLF(FN(0x060207EC), s32, (u32, u32, u32, u32))
+#define fs5c_cmd_filter_mode_set CALLF(FN(0x0602070C), s32, (u32, u32))
+#define fs5c_cmd_filter_mode_get CALLF(FN(0x06020778), s32, (u32, u32 *))
+#define fs5c_cmd_sector_move CALLF(FN(0x060203A8), s32, (u32, u32, u32, u32))
+#define fs5c_status_save CALLF(FN(0x0601FA18), void, (void))
+#define fs5c_hirq_test CALLF(FN(0x0601F974), s32, (u32))
+#define fs5c_subq_pending CALLF(FN(0x0601FA60), s32, (void))
+#define fs5c_subq_ack CALLF(FN(0x0601FA84), void, (void))
+#define fs5c_cmd_run CALLF(FN(0x0601FB6C), s32, (u32, void *))
+#define fs5c_cmd_run_resp CALLF(FN(0x0601FB30), s32, (u32, void *, void *))
+#define fs5c_cmd_exec_keep CALLF(FN(0x0601FBA8), s32, (u32, void *, void *, s32))
+#define fs5c_resp_unpack CALLF(FN(0x0601FCA4), void, (u8 *, u8 *))
+#define fs5c_irq_level_get CALLF(FN(0x0601FD48), u32, (void))
+#define fs5c_irq_level_set CALLF(FN(0x0601FD80), void, (u32))
+#define fs5c_sr_set CALLF(FN(0x0601FDCC), void, (u32))
+#define fs5c_sr_get CALLF(FN(0x0601FDDC), u32, (void))
+#define fs5c_fill_words CALLF(FN(0x06020A90), void, (u32, u32, u32))
+#define fs5c_sound_reset CALLF(FN(0x06020AAC), void, (void))
+#define fs5c_noop2 CALLF(FN(0x06020D08), void, (void))
+#define fs5_sgl_cmd        CALLF(FN(0x06004EA0), s32, (s32, s32))                   /* SGL: a system command */
+#define fs5_sgl_synch      CALLF(FN(0x0600E722), void, (void))                      /* SGL: the frame's synch */
 
 /* one CD command: an 8-byte buffer (two words, zero), its byte 0 the command number; getters read the 8-byte
  * response from rs */
@@ -775,7 +775,7 @@ ORIG(0x06020B18) void fs_system_reinit(u32 p1, u32 p2, s32 p3)
 
     p1 = (u16)p1;
     p3 = (s8)p3;
-    CALLF(0x0600FF80, void, (u32))(15);
+    CALLF(FN(0x0600FF80), void, (u32))(15);
     *(u8 *)0x060FFCB0 = 0;
     mode = p1 & 0x1F;
     bit = (mode >> 2) & 1;
@@ -783,25 +783,25 @@ ORIG(0x06020B18) void fs_system_reinit(u32 p1, u32 p2, s32 p3)
         (*(void (**)(u32))0x06000320)(bit);
         flag = 1;
     }
-    CALLF(0x060047B4, void, (void))();
+    CALLF(FN(0x060047B4), void, (void))();
     fs5_sgl_cmd(11, 0);
-    CALLF(0x0600FFA0, void, (void))();
-    CALLF(0x0601566A, void, (void))();
-    CALLF(0x0600D2F0, void, (u32))(mode);
+    CALLF(FN(0x0600FFA0), void, (void))();
+    CALLF(FN(0x0601566A), void, (void))();
+    CALLF(FN(0x0600D2F0), void, (u32))(mode);
     *(u32 *)0x06010010 = 0x060157E4;
-    CALLF(0x0600438C, void, (u32, s32))(mode, p3);
-    CALLF(0x0601001C, void, (u32, u32))(mode, p2);
+    CALLF(FN(0x0600438C), void, (u32, s32))(mode, p3);
+    CALLF(FN(0x0601001C), void, (u32, u32))(mode, p2);
     MEM16(0x21000000) = 0xFFFF;
     (*(void (**)(u32))0x06000280)(0x060224E8);
     (*(void (**)(s32, s32))0x06000344)((s16)0xF17C, 0);
     *(u8 *)0x060FFC13 = 5;
     fl = *(s8 *)0x060FFCB0;
     *(u8 *)0x060FFCB0 = 0x7F & fl;
-    CALLF(0x0600FF80, void, (u32))(0);
+    CALLF(FN(0x0600FF80), void, (u32))(0);
     sw = flag;
     if (sw == 1)
         fs5c_sound_reset();
-    CALLF(0x0600E708, void, (void))();
+    CALLF(FN(0x0600E708), void, (void))();
     fs5_sgl_cmd(13, 0);
     fs5_sgl_synch();
     fs5_sgl_cmd(14, 0);

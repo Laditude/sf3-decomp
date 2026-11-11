@@ -5,10 +5,10 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_C91C ((s32 (*)())0x0600C91C)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_isqrt ((s32 (*)())0x0600A6B8)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_C91C ((s32 (*)())FN1ST(0x0600C91C))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_isqrt ((s32 (*)())FN1ST(0x0600A6B8))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define FUN_06010dc0 ((s32 (*)())0x06010DC0)
 #define FUN_0601296c ((s32 (*)())0x0601296C)
@@ -402,17 +402,21 @@ ORIG(0x0605FCEC) void f_0605FCEC(int param_1)
 #define FUN_060142c0 ((s32 (*)())0x060142C0)
 #define FUN_06014358 ((s32 (*)())0x06014358)
 #define FUN_06044538 ((s32 (*)())0x06044538)
-#define f_0605E9D0 ((s32 (*)())0x0605E9D0)
-#define f_06060110 ((s32 (*)())0x06060110)
+#define f_0605E9D0 ((s32 (*)())FN(0x0605E9D0))
+#define f_06060110 ((s32 (*)())FN(0x06060110))
 #define f_060601E8 ((s32 (*)())FN(0x060601E8))
 #define f_06060228 ((s32 (*)())FN(0x06060228))
-#define f_06060998 ((s32 (*)())0x06060998)
-#define f_06060BC8 ((s32 (*)())0x06060BC8)
+#define f_06060998 ((s32 (*)())FN(0x06060998))
+#define f_06060BC8 ((s32 (*)())FN(0x06060BC8))
 void f_0605E204(void);
 undefined4 f_06060304(void);
 
 ORIG(0x0605E204) void f_0605E204(void)
 {
+  /* funcdiff: --stub 0601296C=0,0602A330=0,0602A33C=0,06070000=0,06070138=0x060E0000,060701C8=0,060701D4=0,060701E0=0,06070204=0,0607045C=0 --nargs 0601296C=1,0602A330=0,0602A33C=0,06070000=1,06070138=1,060701C8=2,060701D4=2,060701E0=2,06070204=2,0607045C=2 --stub-captured */
+  /* scene_test's automatic stubs and, as in this file's other cutscenes, 0x0601296C: the original calls into the
+   * middle of 1ST's sound pump (0x0601293C), which then runs on the caller's r1, r8, r10 and r12 (f_0605E9D0's too;
+   * 11 Nov 2026) */
   int a1;
   
   x002_flag_set(0x138);
@@ -766,9 +770,9 @@ ORIG(0x0605E988) void f_0605E988(undefined4 param_1,int param_2)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define FUN_06011250 ((s32 (*)())0x06011250)
 #define FUN_06013800 ((s32 (*)())0x06013800)
 #define FUN_060140cc ((s32 (*)())0x060140CC)
@@ -776,9 +780,9 @@ ORIG(0x0605E988) void f_0605E988(undefined4 param_1,int param_2)
 #define FUN_060156c6 ((s32 (*)())0x060156C6)
 #define FUN_0601572c ((s32 (*)())0x0601572C)
 #define FUN_06016f10 ((s32 (*)())0x06016F10)
-#define f_0605ECEC ((s32 (*)())0x0605ECEC)
-#define f_060608E8 ((s32 (*)())0x060608E8)
-#define f_060615F8 ((s32 (*)())0x060615F8)
+#define f_0605ECEC ((s32 (*)())FN(0x0605ECEC))
+#define f_060608E8 ((s32 (*)())FN(0x060608E8))
+#define f_060615F8 ((s32 (*)())FN(0x060615F8))
 #undef f_0605E9D0
 #undef f_06060110
 #undef f_06060998
@@ -1186,8 +1190,8 @@ ORIG(0x0605ED68) undefined4 f_0605ED68(void)
   /* funcdiff: --stub 0605ECEC=0,06010D10=0 --nargs 0605ECEC=0,06010D10=2 */
   /* scene start (library) differs on its own in this state: its map header pointer is not set; stubbed, only the two calls here are compared */
   f_0605ECEC();
-  FUN_06010d10(0x605f7c4,0x100);
-  FUN_06010d10(0x6060304,0x100);
+  FUN_06010d10(FN(0x0605F7C4),0x100);
+  FUN_06010d10(FN(0x06060304),0x100);
   return 0;
 }
 
@@ -1695,7 +1699,7 @@ ORIG(0x06060E90) void f_06060E90(void)
   ((s32 (*)())0x060702D0)((*(volatile u32 *)0x060648D0),(*(volatile u32 *)0x060648D4),0);
   FUN_0601429c((*(volatile u32 *)0x06023A40),(*(volatile u32 *)0x06023A44));
   FUN_060140cc();
-  FUN_06010d10(0x6061208,0x100);
+  FUN_06010d10(FN(0x06061208),0x100);
   while (((*(volatile u16 *)0x060214E8) & 0x800) == 0) {
     FUN_06011250(1);
   }
@@ -1704,7 +1708,7 @@ ORIG(0x06060E90) void f_06060E90(void)
     FUN_06014324((*(u8 *volatile *)0x0606338C),0x10,iVar1);
     iVar1 = iVar1 + 1;
   } while (iVar1 < 0x19);
-  FUN_06010dc0(0x6061208);
+  FUN_06010dc0(FN(0x06061208));
   x022_camrig_start();
   x002_cutscene_end();
   return;
@@ -1830,7 +1834,7 @@ ORIG(0x060614F0) void f_060614F0(int param_1,int param_2,int param_3,int param_4
   (*(volatile u32 *)0x060648D0) = param_1;
   (*(volatile u32 *)0x060648D4) = param_2;
   ((s32 (*)())0x060702D0)(param_1,param_2,0);
-  FUN_06010d10(0x6061208,0x100);
+  FUN_06010d10(FN(0x06061208),0x100);
   while (((*(volatile u16 *)0x060214E8) & 0x800) == 0) {
     FUN_06011250(1);
   }
@@ -1839,7 +1843,7 @@ ORIG(0x060614F0) void f_060614F0(int param_1,int param_2,int param_3,int param_4
     FUN_06014324((*(u8 *volatile *)0x0606338C),0x10,iVar1);
     iVar1 = iVar1 + 1;
   } while (iVar1 < 0x19);
-  FUN_06010dc0(0x6061208);
+  FUN_06010dc0(FN(0x06061208));
   x022_camrig_start();
   return;
 }

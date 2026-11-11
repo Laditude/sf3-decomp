@@ -100,16 +100,18 @@ def export_slots():
         for m in re.finditer(r'^ORIG\(0x([0-9A-Fa-f]{8})\)\s+([^;{]*?)\b(\w+)\s*\(([^)]*)\)', src, re.M):
             ps = m.group(4).strip()
             sig[int(m.group(1), 16)] = (m.group(3), 0 if ps in ('', 'void') else ps.count(',') + 1)
-        out = {}
-        for i in range(96):
+        out, n = {}, 0                          # the slots `mov.l @(d,pc),r0; jmp @r0` from the base: X022 has 107
+        while d[12 * n] == 0xD0 and d[12 * n + 2:12 * n + 4] == b'\x40\x2b': n += 1   # (unit_sync_grid is 96)
+        for i in range(max(96, n)):
             pc = base + 12 * i; w = struct.unpack('>H', d[pc - base:pc - base + 2])[0]
             if w >> 8 != 0xD0: continue
             tgt = struct.unpack('>I', d[((pc + 4) & ~3) + (w & 0xFF) * 4 - base:][:4])[0]
             if tgt in sig: out[pc] = sig[tgt]
         return out
     h = open(os.path.join(root, 'decomp', 's3', 'scenes', 'scene.h'), encoding='utf-8').read()
+    # FN1ST()/FN() wraps (11 Nov 2026, round 13: s1st_fade_wait and the other 1ST waits went unmatched, unstubbed)
     names = {m.group(1): int(m.group(2), 16)
-             for m in re.finditer(r'#define\s+(\w+)\s+\(\(s32 \(\*\)\(\)\)0x([0-9A-Fa-f]{8})\)', h)}
+             for m in re.finditer(r'#define\s+(\w+)\s+\(\(s32 \(\*\)\(\)\)(?:FN(?:1ST)?\()?0x([0-9A-Fa-f]{8})\)?\)', h)}
     _SLOTS.update(x22=table('X022', 'x022.c'), x12=table('X012', 'x012.c'), names=names)
     return _SLOTS['x22'], _SLOTS['x12'], names
 
@@ -128,10 +130,17 @@ def auto_directive(file, body):
     real registers: X022's in a cutscene (it calls cutscene_begin) or a field/town file, X012's in battle code;
     cutscene begin/end answered; captured calls the same (--stub-captured). None when it doesn't apply"""
     x22, x12, names = export_slots()
-    called = set()
+    called, named = set(), set()
     for nm, a in names.items():
-        if 0x06070000 <= a < 0x06070480 or a in (BEGIN, END) or a in WAITS_1ST:
-            if re.search(r'\b' + re.escape(nm) + r'\b', body): called.add(a)
+        if 0x06070000 <= a < 0x06070504 or a in (BEGIN, END) or a in WAITS_1ST:
+            if re.search(r'\b' + re.escape(nm) + r'\b', body): called.add(a); named.add(a)
+    # a slot the C declares itself, CALLF(addr, type, (params)), and names by no scene.h name: compared by those
+    # parameters (11 Nov 2026: S3 X1BTL329's AI hooks call X012's occ_get, 2 parameters, through a macro; X022's
+    # camera_rotate at that slot compared their r7)
+    callf = {}
+    for m in re.finditer(r'CALLF\(0x([0-9A-Fa-f]{8}),\s*[^,()]+(?:\([^)]*\))?[^,()]*,\s*\(([^)]*)\)\)', body):
+        ps = m.group(2).strip()
+        callf[int(m.group(1), 16)] = 0 if ps in ('', 'void') else ps.count(',') + 1
     for m in re.finditer(r'0x(060704[0-7][0-9A-Fa-f]|0607[0-3][0-9A-Fa-f]{3}|0602A33[0C]|060111C0|060120D8|060124F4|'
                          r'0601276C|06014090)\b', body, re.I):
         called.add(int(m.group(1), 16))
@@ -145,19 +154,31 @@ def auto_directive(file, body):
             stubs.append(f'{a:08X}=0'); nargs.append(f'{a:08X}={WAITS_1ST.get(a, 0)}'); continue
         if a not in tab: continue
         stubs.append(f'{a:08X}={POINTERS.get(a, 0):#x}' if a in POINTERS else f'{a:08X}=0')
-        nargs.append(f'{a:08X}={min(4, tab[a][1])}')
+        nargs.append(f'{a:08X}={min(4, callf[a] if a in callf and a not in named else tab[a][1])}')
     return ['--stub', ','.join(stubs), '--nargs', ','.join(nargs), '--stub-captured'] if stubs else None
 
 
 def directives(text, file=None):
     """{'0xADDR' (as ORIG writes it): [funcdiff options]} from each ORIG function's first /* funcdiff: ... */
     comment; options outside DIRECTIVE_OPTS are refused (ValueError). With file, a function without one that waits
-    or starts a cutscene gets auto_directive's options"""
-    out, cur, bodies = {}, None, {}
+    or starts a cutscene gets auto_directive's options. It reads the function's body with the macros it names and the
+    bodies of the file's functions it calls (by name or address), those again likewise (reached())"""
+    out, cur, bodies, names = {}, None, {}, {}
     for ln in text.splitlines():
         m = re.match(r'(?:ORIG|LIB\(\s*\w+\s*,)\s*\(?(0x[0-9A-Fa-f]+)\)', ln.strip())
-        if m: cur = m.group(1); bodies[cur] = []; continue
+        if m:
+            cur = m.group(1); bodies[cur] = []
+            n = re.match(r'ORIG\(0x[0-9A-Fa-f]+\)[^(;{=/]*?(\w+)\s*\(',
+                         re.sub(r'__attribute__\s*\(\(.*?\)\)', '', ln.strip()))
+            if n: names[n.group(1)] = cur
+            if '{' in ln:                           # a body on the ORIG line (`{ switch_press(0); }`)
+                bodies[cur].append(ln[ln.index('{'):])
+                if ln.count('{') == ln.count('}'): cur = None
+            continue
         if cur is None: continue
+        if cur not in names.values() and not any('{' in x for x in bodies[cur]):  # a draft's declaration below
+            n = re.match(r'[\w\s*]*?\b(\w+)\s*\(', ln)                            # its ORIG line
+            if n: names[n.group(1)] = cur
         if ln.rstrip() == '}': cur = None; continue
         bodies[cur].append(ln)
         m = re.search(r'/\*\s*funcdiff:\s*(.*?)\s*\*/', ln)
@@ -169,11 +190,39 @@ def directives(text, file=None):
                     raise ValueError(f'{cur}: funcdiff option {x} not allowed in a directive')
             out[cur] = args
     if file and AUTO[0]:
-        for a, lines in bodies.items():
+        reach = reached(text, bodies, names)
+        for a in bodies:
             if a not in out:
-                opts = auto_directive(file, '\n'.join(lines))
+                opts = auto_directive(file, reach(a))
                 if opts: out[a] = opts
     return out
+
+
+def reached(text, bodies, names):
+    """a function's text as auto_directive reads it: its body, the macros it names (and theirs), and likewise the bodies
+    of the file's functions it calls by name or address (11 Nov 2026: S3 X1BTL319's switch_press makes its X022 calls
+    inside a macro, SWITCH_TURN, and its nine one-line wrappers call only it; X1BTL328/329's battle-end words start
+    their cutscene through a macro; all ran X012's code at X022's slots with their own leftovers, and differed)"""
+    macros = {m.group(1): m.group(2) for m in re.finditer(r'^[ \t]*#[ \t]*define[ \t]+(\w+)((?:.*\\\n)*.*)', text, re.M)}
+    by_addr = {int(a, 16): a for a in bodies}
+    own, refs = {}, {}
+    for a, lines in bodies.items():         # each body with its macros, and the functions that names
+        parts, todo, seen = [], ['\n'.join(lines)], set()
+        while todo:
+            t = todo.pop(); parts.append(t)
+            for w in set(re.findall(r'\b[A-Za-z_]\w*', t)) - seen:
+                seen.add(w)
+                if w in macros: todo.append(macros[w])
+        own[a] = '\n'.join(parts)
+        refs[a] = {names[w] for w in seen if w in names} | {by_addr[int(x, 16)] for x in re.findall(
+            r'\b0x(06[0-9A-Fa-f]{6})\b', own[a]) if int(x, 16) in by_addr}
+    def reach(a):
+        got, todo = [a], [a]
+        while todo:
+            for b in refs[todo.pop()] - set(got):
+                got.append(b); todo.append(b)
+        return '\n'.join(own[b] for b in got)
+    return reach
 
 
 AUTO = [True]                                       # --no-auto-directive: auto_directive off

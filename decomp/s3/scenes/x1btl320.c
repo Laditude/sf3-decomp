@@ -13,9 +13,9 @@
 #define STR_TURN            0x0605E22C              /* debug strings */
 #define STR_ROUTE           0x06061A0C
 
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, s32))    /* a string into text cells (string, cell) */
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells */
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
+#define s1st_print_str      CALLF(FN1ST(0x0600D298), void, (u32, s32))    /* a string into text cells (string, cell) */
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, s32))    /* eight hex digits into text cells */
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
 #define x007_unit_obj       CALLF(0x0605450C, u8 *, (s32))         /* X007 slot 1: a unit's object */
 #define cost_at             CALLF(FN(0x0606189C), u16, (s32, s32, u16 *))  /* the cost map's cell (x, y) */
 

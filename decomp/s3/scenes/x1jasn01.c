@@ -619,13 +619,13 @@ ORIG(0x0605FA4C) undefined1 f_0605FA4C(int param_1)
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_170DC ((s32 (*)())0x060170DC)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_170DC ((s32 (*)())FN1ST(0x060170DC))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #undef f_0605F260
 int f_0605F260(int param_1);
 void f_0605F2D0(void);

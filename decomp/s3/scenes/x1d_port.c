@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define x006_texanim_pause ((s32 (*)())0x06043DE4)
 #define x006_texanim_set_frame ((s32 (*)())0x06043DF0)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)

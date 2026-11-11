@@ -7,7 +7,7 @@
 #define bin_face_load       CALLF(0x060704B0, void, (s32))         /* X022 100: a face loaded */
 #define bin_portrait_face   CALLF(0x060704BC, s32, (s32, s32, s32, s32, u32))   /* X022 101 (face, x, y, mode, pflags) */
 #define bin_blacksmith      CALLF(0x06078000, s32, (s32))          /* X027 (file 0x1DC) export 0 (first message) */
-#define bin_screen_cells    CALLF(0x0600CE84, void, (s8 *))        /* SGL: the cells' bytes for the screen */
+#define bin_screen_cells    CALLF(FN1ST(0x0600CE84), void, (s8 *))        /* SGL: the cells' bytes for the screen */
 #define BIN_GS              ((u8 *)MEM32(0x0602A054))
 #define BIN_SAY_ID          MEM32(0x06023B04)       /* the message X022 19 says next */
 #define BIN_FADE_LAYERS     MEM32(0x06023AF0)

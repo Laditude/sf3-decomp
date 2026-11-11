@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_vdp_queue ((s32 (*)())0x0601700C)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_vdp_queue ((s32 (*)())FN1ST(0x0601700C))
 void f_0605E074(void);
 void f_0605E0E0(void);
 void f_0605E58C(int param_1,uint param_2,int param_3);
@@ -151,8 +151,8 @@ ORIG(0x0605E730) void f_0605E730(int param_1)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_11560 ((s32 (*)())0x06011560)
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
+#define s1st_11560 ((s32 (*)())FN1ST(0x06011560))
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
 int f_0605E1AC(uint param_1);
 void f_0605E418(void);
 undefined4 f_0605E478(void);
@@ -182,7 +182,7 @@ ORIG(0x0605E1AC) int f_0605E1AC(uint param_1)
   (*(code *)0x2431290)(0x19a,0x6070000);
   s1st_fade_in(0x73,0x1e);
   s1st_task_add(FN(0x0605E074),0x100);
-  s1st_task_add(0x605e178,0x100);
+  s1st_task_add(FN(0x0605E178),0x100);
   (*(volatile u32 *)0x06067BF4) = 1;
   s1st_11560();
   do {
@@ -224,7 +224,7 @@ LAB_0605e2ec:
         s1st_load_wait();
         s1st_fade_to_black(0x73,0x1e);
         s1st_wait_frames(0xf);
-        s1st_task_remove(0x605e178);
+        s1st_task_remove(FN(0x0605E178));
         s1st_task_remove(FN(0x0605E074));
         s1st_sound_cmd(0xf0);
         return iVar4;

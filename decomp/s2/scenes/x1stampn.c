@@ -772,13 +772,13 @@ ORIG(0x06061684) void sc_card_end_draw(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_E590 ((s32 (*)())0x0600E590)
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
-#define f_0605E06C ((s32 (*)())0x0605E06C)
-#define f_0605FA40 ((s32 (*)())0x0605FA40)
-#define f_0606107C ((s32 (*)())0x0606107C)
-#define f_060616E0 ((s32 (*)())0x060616E0)
+#define f_0605E06C ((s32 (*)())FN(0x0605E06C))
+#define f_0605FA40 ((s32 (*)())FN(0x0605FA40))
+#define f_0606107C ((s32 (*)())FN(0x0606107C))
+#define f_060616E0 ((s32 (*)())FN(0x060616E0))
 undefined4 f_0605E508(void);
 
 ORIG(0x0605E508) undefined4 f_0605E508(void)
@@ -811,7 +811,7 @@ ORIG(0x0605E508) undefined4 f_0605E508(void)
   iVar1 = x002_flag_test(0x870);
   if (iVar1 == 0) {
     f_060616E0(3,0);
-    pcVar2 = (code *)0x605e678;
+    pcVar2 = (code *)FN(0x0605E678);
   }
   else {
     x002_cutscene_begin();

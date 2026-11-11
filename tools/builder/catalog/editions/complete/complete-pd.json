@@ -43,10 +43,12 @@
   "defaults": [
     "fix-boss-rules",
     "fix-exp-tiers",
+    "fix-item-counter",
     "fix-staff-sparks",
     "pd-confuse-levels",
     "pd-flyers-status",
     "pd-spell68-check",
+    "tp-dantares-paladin-sprite-fix",
     "tp-difficulty-fix",
     "tp-difficulty-options-and-sound-test",
     "tp-english-artwork-pd",
@@ -54,7 +56,6 @@
     "tp-garosh-leveling-fix",
     "tp-irene-healer-xp-fix",
     "tp-kraken-support-and-slow-fix",
-    "tp-dantares-paladin-sprite-fix",
     "tp-thanatos-animation"
   ],
   "recipe": "complete-pd",

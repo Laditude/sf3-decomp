@@ -8,10 +8,10 @@
  * 0x060137BB), CDC, GFS, the compiler's helpers and ZSYS. Functions too big for their slots go to the cartridge at 0x025B0000 (hybrid.py --ovl 025B0000). */
 #include "sf3.h"
 
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* SGL: a string at a text cell */
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, u32))    /* SGL: a number in hex there */
+#define s1st_print_str      CALLF(FN(0x0600D298), void, (u32, u32))    /* SGL: a string at a text cell */
+#define s1st_print_hex      CALLF(FN(0x0600D2B4), void, (u32, u32))    /* SGL: a number in hex there */
 #define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned (the compiler's helper) */
-#define s1st_19304          CALLF(0x06019304, u32, (void))         /* CDC: the interrupt flags (HIRQ) */
+#define s1st_19304          CALLF(FN(0x06019304), u32, (void))         /* CDC: the interrupt flags (HIRQ) */
 
 /* the jobs run each frame: 20 records {function, state (-1 running, 0 paused), level (high byte) and priority} */
 #define JOBS                0x06024340
@@ -159,14 +159,14 @@ ORIG(0x06010E00) void s1st_jobs_run(s32 level)
         JOBS_SYNC = 0;
 }
 
-#define s1st_114E4          CALLF(0x060114E4, void, (void))        /* the pad's edges and repeat */
+#define s1st_114E4          CALLF(FN(0x060114E4), void, (void))        /* the pad's edges and repeat */
 ORIG(0x06013EB0) void s1st_fade_job(void);
 #define s1st_13EB0          s1st_fade_job
 ORIG(0x06013E7C) void s1st_gou_flush(void);
 #define s1st_13E7C          s1st_gou_flush
 ORIG(0x06016FB8) void s1st_dmaq_flush(void);
 #define s1st_16FB8          s1st_dmaq_flush
-#define s1st_17CA8          CALLF(0x06017CA8, void, (s32))         /* a sound channel stopped */
+#define s1st_17CA8          CALLF(FN(0x06017CA8), void, (s32))         /* a sound channel stopped */
 ORIG(0x06014FE8) void s1st_dsp_halt(void);
 #define s1st_14FE8          s1st_dsp_halt
 
@@ -243,11 +243,11 @@ ORIG(0x06010EDC) void s1st_frame_irq(void)
     } else if (PAD_HOLD == 0x0700)
         MEM32(0x0602152C) = 1;
     if (!MEM32(0x0600433C))
-        MEM32(0x0600433C) = 0x06011CA0;
+        MEM32(0x0600433C) = FN(0x06011CA0);
 }
 
-#define s1st_05544          CALLF(0x06005544, void, (u32, u32))    /* SGL */
-#define s1st_20D14          CALLF(0x06020D14, void, (void))
+#define s1st_05544          CALLF(FN(0x06005544), void, (u32, u32))    /* SGL */
+#define s1st_20D14          CALLF(FN(0x06020D14), void, (void))
 ORIG(0x06012724) void s1st_sound_lock(void);
 #define s1st_12724          s1st_sound_lock
 ORIG(0x0601706C) void s1st_clear_words(u32, s32);   /* n longs cleared */
@@ -257,7 +257,7 @@ ORIG(0x06010844) void s1st_display_init(void);
 #define s1st_10844          s1st_display_init
 ORIG(0x06011B54) s32 s1st_cd_init(void);
 #define s1st_11B54          s1st_cd_init
-#define s1st_int_func       CALLF(0x0600D288, void, (u32))         /* SGL: the frame interrupt's function */
+#define s1st_int_func       CALLF(FN(0x0600D288), void, (u32))         /* SGL: the frame interrupt's function */
 ORIG(0x0601249C) s32 s1st_load_cb_file(s32, u32, u32, u32);
 ORIG(0x060124BC) s32 s1st_queue_load(s32, u32);
 ORIG(0x0601252C) s32 s1st_sound_init(void);
@@ -274,7 +274,7 @@ ORIG(0x06010160) void s1st_10160(void)
 /* the callback of the boot's first file (0x19E into VDP1 RAM): the job above added */
 ORIG(0x06010180) void s1st_10180(void)
 {
-    s1st_task_add(0x06010160, 0x100);
+    s1st_task_add(FN(0x06010160), 0x100);
 }
 
 /* the program's main: the BSS (0x06022570-0x06029E2F) cleared, the debug byte and two flags off, 0x06021525 on;
@@ -299,8 +299,8 @@ ORIG(0x0601019C) void s1st_main(void)
     s1st_10844();
     s1st_11B54();
     s1st_callbacks_reset();
-    s1st_int_func(0x06010EDC);
-    s1st_load_cb_file(0x19E, 0x25C20000, 0x06010180, 0);
+    s1st_int_func(FN(0x06010EDC));
+    s1st_load_cb_file(0x19E, 0x25C20000, FN(0x06010180), 0);
     s1st_queue_load(0xB2, 0x25E40000);
     s1st_1252C();
     s1st_queue_load(0x1C5, 0x0602A000);
@@ -360,7 +360,7 @@ ORIG(0x060103E0) u32 s1st_103E0(u32 v)
     return old;
 }
 
-#define s1st_20B18          CALLF(0x06020B18, void, (s32, u32, s32))
+#define s1st_20B18          CALLF(FN(0x06020B18), void, (s32, u32, s32))
 ORIG(0x06016FAC) void s1st_dmaq_reset(void);
 #define s1st_16FAC          s1st_dmaq_reset
 ORIG(0x060172DC) s32 s1st_int_set(s32, u32);   /* an interrupt's function set */
@@ -461,63 +461,63 @@ ORIG(0x06010758) void s1st_hw_init(void)
     s1st_16FAC();
     s1st_10724(0);
     s1st_hook_reset();
-    s1st_int_set(67, 0x0601032C);
+    s1st_int_set(67, FN(0x0601032C));
     MEM32(0x25FE0090) = 0;
     MEM32(0x25FE0098) = 0x101;
     BIOS_SCU_MASK(-9, 0);
-    s1st_int_set(77, 0x06010340);
-    s1st_int_set(69, 0x060103EC);
+    s1st_int_set(77, FN(0x06010340));
+    s1st_int_set(69, FN(0x060103EC));
     BIOS_SCU_MASK((s16)0xDFDF, 0);
-    BIOS_SET_VECTOR(4, 0x06010610);
-    BIOS_SET_VECTOR(6, 0x06010664);
-    BIOS_SET_VECTOR(9, 0x0601056C);
-    BIOS_SET_VECTOR(10, 0x060105B8);
-    BIOS_SET_VECTOR(32, 0x060106B4);
+    BIOS_SET_VECTOR(4, FN(0x06010610));
+    BIOS_SET_VECTOR(6, FN(0x06010664));
+    BIOS_SET_VECTOR(9, FN(0x0601056C));
+    BIOS_SET_VECTOR(10, FN(0x060105B8));
+    BIOS_SET_VECTOR(32, FN(0x060106B4));
 }
 
 /* SGL's display functions the set-up calls (some are entries partway into SGL's routines) */
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
-#define s1st_DED0           CALLF(0x0600DED0, void, (u32, s32))
-#define s1st_dma            CALLF(0x0600DEDC, void, (u32, u32, u32, s32))
-#define s1st_16ED4          CALLF(0x06016ED4, void, (u32, u32, s32))
-#define s1st_CFA8           CALLF(0x0600CFA8, void, (s32, s32, u32))
-#define s1st_DF7C           CALLF(0x0600DF7C, void, (u32))
-#define s1st_DFEC           CALLF(0x0600DFEC, void, (u32))
-#define s1st_E06C           CALLF(0x0600E06C, void, (s32))
-#define s1st_E078           CALLF(0x0600E078, void, (u32, s32))
-#define s1st_E0EC           CALLF(0x0600E0EC, void, (s32))
-#define s1st_E0FC           CALLF(0x0600E0FC, void, (u32, s32))
-#define s1st_E158           CALLF(0x0600E158, void, (s32))
-#define s1st_E16C           CALLF(0x0600E16C, void, (s32, s32))
-#define s1st_E178           CALLF(0x0600E178, void, (s32, s32))
-#define s1st_E184           CALLF(0x0600E184, void, (s32, s32))
-#define s1st_E19A           CALLF(0x0600E19A, void, (s32, s32))
-#define s1st_E274           CALLF(0x0600E274, void, (s32))
-#define s1st_E280           CALLF(0x0600E280, void, (s32))
-#define s1st_E28C           CALLF(0x0600E28C, void, (s32))
-#define s1st_E29C           CALLF(0x0600E29C, void, (s32))
-#define s1st_E2AC           CALLF(0x0600E2AC, void, (s32))
-#define s1st_E2B8           CALLF(0x0600E2B8, void, (u32, u32, u32, u32))
-#define s1st_E368           CALLF(0x0600E368, void, (u32, u32, u32, u32))
-#define s1st_E41C           CALLF(0x0600E41C, void, (u32, u32, u32, u32))
-#define s1st_E4CC           CALLF(0x0600E4CC, void, (u32, u32, u32, u32))
-#define s1st_E1C8           CALLF(0x0600E1C8, void, (u32, s32, s32))
-#define s1st_E1D0           CALLF(0x0600E1D0, void, (u32, s32, s32))
-#define s1st_E1D8           CALLF(0x0600E1D8, void, (u32, s32, s32))
-#define s1st_E1E4           CALLF(0x0600E1E4, void, (u32, s32, s32))
-#define s1st_E580           CALLF(0x0600E580, void, (s32))
-#define s1st_E590           CALLF(0x0600E590, void, (s32))
-#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))
-#define s1st_E5A8           CALLF(0x0600E5A8, void, (s32))
-#define s1st_E5BC           CALLF(0x0600E5BC, void, (s32))
-#define s1st_E5CC           CALLF(0x0600E5CC, void, (s32, s32))
-#define s1st_E5DC           CALLF(0x0600E5DC, void, (s32, s32))
-#define s1st_A2A0           CALLF(0x0600A2A0, void, (s32))
-#define s1st_E5EC           CALLF(0x0600E5EC, void, (s32, s32, s32, s32, s32, u32, u32))   /* the projection window */
-#define s1st_CCD4           CALLF(0x0600CCD4, void, (s32, s32, u32, u32))   /* the 3D window (x0, y0, x1, y1) */
-#define s1st_CB28           CALLF(0x0600CB28, void, (s32, s32))
-#define s1st_E6BC           CALLF(0x0600E6BC, void, (s32))
-#define s1st_E6E8           CALLF(0x0600E6E8, void, (void))
+#define s1st_DEC0           CALLF(FN(0x0600DEC0), void, (u32))
+#define s1st_DED0           CALLF(FN(0x0600DED0), void, (u32, s32))
+#define s1st_dma            CALLF(FN(0x0600DEDC), void, (u32, u32, u32, s32))
+#define s1st_16ED4          CALLF(FN(0x06016ED4), void, (u32, u32, s32))
+#define s1st_CFA8           CALLF(FN(0x0600CFA8), void, (s32, s32, u32))
+#define s1st_DF7C           CALLF(FN(0x0600DF7C), void, (u32))
+#define s1st_DFEC           CALLF(FN(0x0600DFEC), void, (u32))
+#define s1st_E06C           CALLF(FN(0x0600E06C), void, (s32))
+#define s1st_E078           CALLF(FN(0x0600E078), void, (u32, s32))
+#define s1st_E0EC           CALLF(FN(0x0600E0EC), void, (s32))
+#define s1st_E0FC           CALLF(FN(0x0600E0FC), void, (u32, s32))
+#define s1st_E158           CALLF(FN(0x0600E158), void, (s32))
+#define s1st_E16C           CALLF(FN(0x0600E16C), void, (s32, s32))
+#define s1st_E178           CALLF(FN(0x0600E178), void, (s32, s32))
+#define s1st_E184           CALLF(FN(0x0600E184), void, (s32, s32))
+#define s1st_E19A           CALLF(FN(0x0600E19A), void, (s32, s32))
+#define s1st_E274           CALLF(FN(0x0600E274), void, (s32))
+#define s1st_E280           CALLF(FN(0x0600E280), void, (s32))
+#define s1st_E28C           CALLF(FN(0x0600E28C), void, (s32))
+#define s1st_E29C           CALLF(FN(0x0600E29C), void, (s32))
+#define s1st_E2AC           CALLF(FN(0x0600E2AC), void, (s32))
+#define s1st_E2B8           CALLF(FN(0x0600E2B8), void, (u32, u32, u32, u32))
+#define s1st_E368           CALLF(FN(0x0600E368), void, (u32, u32, u32, u32))
+#define s1st_E41C           CALLF(FN(0x0600E41C), void, (u32, u32, u32, u32))
+#define s1st_E4CC           CALLF(FN(0x0600E4CC), void, (u32, u32, u32, u32))
+#define s1st_E1C8           CALLF(FN(0x0600E1C8), void, (u32, s32, s32))
+#define s1st_E1D0           CALLF(FN(0x0600E1D0), void, (u32, s32, s32))
+#define s1st_E1D8           CALLF(FN(0x0600E1D8), void, (u32, s32, s32))
+#define s1st_E1E4           CALLF(FN(0x0600E1E4), void, (u32, s32, s32))
+#define s1st_E580           CALLF(FN(0x0600E580), void, (s32))
+#define s1st_E590           CALLF(FN(0x0600E590), void, (s32))
+#define s1st_E59C           CALLF(FN(0x0600E59C), void, (s32, s32))
+#define s1st_E5A8           CALLF(FN(0x0600E5A8), void, (s32))
+#define s1st_E5BC           CALLF(FN(0x0600E5BC), void, (s32))
+#define s1st_E5CC           CALLF(FN(0x0600E5CC), void, (s32, s32))
+#define s1st_E5DC           CALLF(FN(0x0600E5DC), void, (s32, s32))
+#define s1st_A2A0           CALLF(FN(0x0600A2A0), void, (s32))
+#define s1st_E5EC           CALLF(FN(0x0600E5EC), void, (s32, s32, s32, s32, s32, u32, u32))   /* the projection window */
+#define s1st_CCD4           CALLF(FN(0x0600CCD4), void, (s32, s32, u32, u32))   /* the 3D window (x0, y0, x1, y1) */
+#define s1st_CB28           CALLF(FN(0x0600CB28), void, (s32, s32))
+#define s1st_E6BC           CALLF(FN(0x0600E6BC), void, (s32))
+#define s1st_E6E8           CALLF(FN(0x0600E6E8), void, (void))
 ORIG(0x06013814) void s1st_tex_reset(s32);
 #define s1st_13814          s1st_tex_reset
 ORIG(0x06014260) void s1st_fade_in(u32, s32);
@@ -594,10 +594,10 @@ ORIG(0x06010844) void s1st_display_init(void)
     s1st_E6E8();
 }
 
-#define s1st_09D0C          CALLF(0x06009D0C, void, (s32, s32))    /* SGL */
-#define s1st_E722           CALLF(0x0600E722, void, (void))        /* SGL: the frame's synch */
-#define s1st_slave_func     CALLF(0x0600E86C, void, (u32, s32))    /* SGL: a function run on the slave CPU */
-#define s1st_11564          CALLF(0x06011564, void, (void))
+#define s1st_09D0C          CALLF(FN(0x06009D0C), void, (s32, s32))    /* SGL */
+#define s1st_E722           CALLF(FN(0x0600E722), void, (void))        /* SGL: the frame's synch */
+#define s1st_slave_func     CALLF(FN(0x0600E86C), void, (u32, s32))    /* SGL: a function run on the slave CPU */
+#define s1st_11564          CALLF(FN(0x06011564), void, (void))
 #define PAD_RAW             MEM16(0x06022578)       /* the pad as read, every button */
 #define LOAD_SHOW           MEM8(0x06023AC2)        /* the debug load display on */
 #define PAUSED              MEM8(0x06023B15)        /* the debug frame-step pause */
@@ -683,7 +683,7 @@ ORIG(0x060111C0) void s1st_frame_wait(s32 n)
         MEM16(0x060FFC88) = MEM16(0x06010152);
         s1st_E722();
         s1st_11198(1);
-        s1st_slave_func(0x06011188, 0);
+        s1st_slave_func(FN(0x06011188), 0);
         MEM32(0x06021530) = MEM32(0x0601583C | 0x20000000);
         if (LOAD_SHOW) {
             s1st_print_hex(MEM16(0x06024330), s1st_text_cell(0, 3));
@@ -708,9 +708,9 @@ ORIG(0x060111C0) void s1st_frame_wait(s32 n)
 #define PAD_AXIS            MEM16(0x060214B6)       /* the axis that direction came from (0xC000 left/right,
                                                        0x3000 up/down) */
 #define PAD_REPEAT          MEMS16(0x060214B8)      /* frames to the next repeat */
-#define s1st_17AF8          CALLF(0x06017AF8, void, (void))
+#define s1st_17AF8          CALLF(FN(0x06017AF8), void, (void))
 ORIG(0x060150CC) void s1st_task_off(void);
-#define s1st_C90C           CALLF(0x0600C90C, void, (void))        /* SGL */
+#define s1st_C90C           CALLF(FN(0x0600C90C), void, (void))        /* SGL */
 
 /* the pad's press word from the interrupt: a new set of buttons at once (repeat -1), none (repeat 20); the held word
  * kept; the second pad's words copied */
@@ -903,7 +903,7 @@ ORIG(0x06011878) s32 s1st_fb_copy_start(s32 off, u32 buf, s32 size, u32 dir)
         MEM32(0x06022584) = 2;
     }
     FBC_DIR = dir;
-    s1st_task_add(0x060119B8, 120);
+    s1st_task_add(FN(0x060119B8), 120);
     while (FBC_LEFT > 0) {
         s1st_frame_wait(1);
         if (++frames > 30) {
@@ -911,7 +911,7 @@ ORIG(0x06011878) s32 s1st_fb_copy_start(s32 off, u32 buf, s32 size, u32 dir)
             break;
         }
     }
-    s1st_task_remove(0x060119B8);
+    s1st_task_remove(FN(0x060119B8));
     return r;
 }
 
@@ -948,13 +948,13 @@ ORIG(0x060119B8) void s1st_fb_copy_job(void)
         s1st_debug_print(0x060119A4, 10, 10);
 end:
     if (FBC_LEFT <= 0)
-        s1st_task_remove(0x060119B8);
+        s1st_task_remove(FN(0x060119B8));
 }
 
-#define gfs_open            CALLF(0x06019BE8, s32, (s32))          /* GFS: a file opened by id, its handle */
-#define gfs_close           CALLF(0x06019C98, void, (s32))         /* GFS: a file closed */
-#define gfs_init            CALLF(0x06019828, s32, (s32, u32, u32))   /* GFS: the file system set up */
-#define gfs_1A344           CALLF(0x0601A344, void, (s32))         /* GFS: a file's reading stopped */
+#define gfs_open            CALLF(FN(0x06019BE8), s32, (s32))          /* GFS: a file opened by id, its handle */
+#define gfs_close           CALLF(FN(0x06019C98), void, (s32))         /* GFS: a file closed */
+#define gfs_init            CALLF(FN(0x06019828), s32, (s32, u32, u32))   /* GFS: the file system set up */
+#define gfs_1A344           CALLF(FN(0x0601A344), void, (s32))         /* GFS: a file's reading stopped */
 #define BIOS_RESET          (*(void (**)(void))0x0600026C)          /* the BIOS: back to the system menu */
 
 /* a file opened by its id: GFS's handle */
@@ -1017,12 +1017,12 @@ ORIG(0x06011C28) void s1st_cd_close(void)
     }
 }
 
-#define gfs_1A51C           CALLF(0x0601A51C, void, (s32 *))       /* GFS: the reading served (one out) */
-#define gfs_1B2D0           CALLF(0x0601B2D0, void, (s32 *, s32 *, s32 *))   /* GFS: three figures; the third 0 stops the loader */
-#define gfs_1A3B0           CALLF(0x0601A3B0, void, (s32, s32 *, s32 *))     /* GFS: a file's read state (status, bytes) */
-#define gfs_1A188           CALLF(0x0601A188, s32, (s32, s32, u32, s32))     /* GFS: a file's read started (sectors, to, bytes) */
-#define s1st_E884           CALLF(0x0600E884, void, (s32, u32))    /* a number as eight full-width digit codes */
-#define s1st_to_bcd         CALLF(0x0600E8B0, u32, (s32))          /* a number as 8 BCD digits */
+#define gfs_1A51C           CALLF(FN(0x0601A51C), void, (s32 *))       /* GFS: the reading served (one out) */
+#define gfs_1B2D0           CALLF(FN(0x0601B2D0), void, (s32 *, s32 *, s32 *))   /* GFS: three figures; the third 0 stops the loader */
+#define gfs_1A3B0           CALLF(FN(0x0601A3B0), void, (s32, s32 *, s32 *))     /* GFS: a file's read state (status, bytes) */
+#define gfs_1A188           CALLF(FN(0x0601A188), s32, (s32, s32, u32, s32))     /* GFS: a file's read started (sectors, to, bytes) */
+#define s1st_E884           CALLF(FN(0x0600E884), void, (s32, u32))    /* a number as eight full-width digit codes */
+#define s1st_to_bcd         CALLF(FN(0x0600E8B0), u32, (s32))          /* a number as 8 BCD digits */
 #define LOAD_BUSY           MEM32(0x06021548)      /* the loader's records being changed: its job skips the frame */
 #define LOAD_STOP           MEM32(0x0602154C)      /* the loader stopped (GFS's third figure 0) until a read starts */
 #define LOAD_ERRSHOWN       MEM8(0x06021550)       /* the CD error screen shown */
@@ -1130,20 +1130,20 @@ ORIG(0x06011F7C) void s1st_load_flush(void)
     LOAD_BUSY = 0;
 }
 
-#define gfs_1A6C4           CALLF(0x0601A6C4, void, (s32, s32))    /* GFS: a file setting (32 at open) */
-#define gfs_1A5F4           CALLF(0x0601A5F4, void, (s32, s32))    /* GFS: a file setting (3 at open) */
-#define gfs_19E84           CALLF(0x06019E84, void, (s32, s32 *, s32 *, s32 *))   /* GFS: a file's sector size, sectors, last bytes */
-#define gfs_19CD0           CALLF(0x06019CD0, void, (s32, s32, s32))   /* GFS: a file sought (sector, 0) */
-#define gfs_1A294           CALLF(0x0601A294, void, (s32, s32))    /* GFS: a file's reading length (sectors) */
-#define snd_17380           CALLF(0x06017380, void, (void *))      /* sound: the 68K driver and area map handed over */
-#define snd_175F8           CALLF(0x060175F8, void, (s32))
-#define snd_1755C           CALLF(0x0601755C, void, (u32, s32, s32, s32))
-#define snd_177E0           CALLF(0x060177E0, void, (s32, s32))    /* sound: a tone bank registered */
-#define snd_17754           CALLF(0x06017754, void, (s32))
-#define snd_18824           CALLF(0x06018824, void, (s32, s32))
-#define snd_188F8           CALLF(0x060188F8, void, (s32, s32))
-#define snd_176C8           CALLF(0x060176C8, void, (s32))
-#define snd_slot_volume     CALLF(0x06017E4C, void, (s32, s32, s32))   /* sound: a slot's volume (slot, volume, fade) */
+#define gfs_1A6C4           CALLF(FN(0x0601A6C4), void, (s32, s32))    /* GFS: a file setting (32 at open) */
+#define gfs_1A5F4           CALLF(FN(0x0601A5F4), void, (s32, s32))    /* GFS: a file setting (3 at open) */
+#define gfs_19E84           CALLF(FN(0x06019E84), void, (s32, s32 *, s32 *, s32 *))   /* GFS: a file's sector size, sectors, last bytes */
+#define gfs_19CD0           CALLF(FN(0x06019CD0), void, (s32, s32, s32))   /* GFS: a file sought (sector, 0) */
+#define gfs_1A294           CALLF(FN(0x0601A294), void, (s32, s32))    /* GFS: a file's reading length (sectors) */
+#define snd_17380           CALLF(FN(0x06017380), void, (void *))      /* sound: the 68K driver and area map handed over */
+#define snd_175F8           CALLF(FN(0x060175F8), void, (s32))
+#define snd_1755C           CALLF(FN(0x0601755C), void, (u32, s32, s32, s32))
+#define snd_177E0           CALLF(FN(0x060177E0), void, (s32, s32))    /* sound: a tone bank registered */
+#define snd_17754           CALLF(FN(0x06017754), void, (s32))
+#define snd_18824           CALLF(FN(0x06018824), void, (s32, s32))
+#define snd_188F8           CALLF(FN(0x060188F8), void, (s32, s32))
+#define snd_176C8           CALLF(FN(0x060176C8), void, (s32))
+#define snd_slot_volume     CALLF(FN(0x06017E4C), void, (s32, s32, s32))   /* sound: a slot's volume (slot, volume, fade) */
 #define SND_LOCK            MEM32(0x060238C4)      /* the request queues locked: the pump skips them */
 
 /* one file's reads dropped: its queued records and, when open, its load slot's file stopped and closed; 0 */
@@ -1427,14 +1427,14 @@ ORIG(0x06012724) void s1st_sound_lock(void)
     SND_LOCK = 1;
 }
 
-#define snd_start           CALLF(0x06017BA8, void, (s32, s32, s32, s32))   /* sound: a song started (slot, SEQ bank, song, priority) */
-#define snd_stop            CALLF(0x06017CA8, void, (s32))         /* sound: a slot stopped */
-#define snd_hold            CALLF(0x06017D34, void, (s32))         /* sound: a slot held (the music, while a jingle plays) */
-#define snd_release         CALLF(0x06017DC0, void, (s32))         /* sound: a held slot let go */
-#define snd_17A48           CALLF(0x06017A48, void, (void))        /* sound: reset (with 0x06017AF8) */
-#define snd_17AF8           CALLF(0x06017AF8, void, (void))
-#define snd_189C0           CALLF(0x060189C0, void, (void *, s32)) /* sound: a slot's state (u16 flags & 0xFF00, a byte) */
-#define cdc_1B6C0           CALLF(0x0601B6C0, void, (void *))      /* CDC: CD audio played (from, to, mode) */
+#define snd_start           CALLF(FN(0x06017BA8), void, (s32, s32, s32, s32))   /* sound: a song started (slot, SEQ bank, song, priority) */
+#define snd_stop            CALLF(FN(0x06017CA8), void, (s32))         /* sound: a slot stopped */
+#define snd_hold            CALLF(FN(0x06017D34), void, (s32))         /* sound: a slot held (the music, while a jingle plays) */
+#define snd_release         CALLF(FN(0x06017DC0), void, (s32))         /* sound: a held slot let go */
+#define snd_17A48           CALLF(FN(0x06017A48), void, (void))        /* sound: reset (with 0x06017AF8) */
+#define snd_17AF8           CALLF(FN(0x06017AF8), void, (void))
+#define snd_189C0           CALLF(FN(0x060189C0), void, (void *, s32)) /* sound: a slot's state (u16 flags & 0xFF00, a byte) */
+#define cdc_1B6C0           CALLF(FN(0x0601B6C0), void, (void *))      /* CDC: CD audio played (from, to, mode) */
 #define SND_JINGLE          MEM32(0x06028318)      /* frames left of the jingle: at 5 slot 1 stopped, at 1 the music let go */
 #define SND_JWATCH          MEM32(0x060238C8)      /* the jingle's slot watched: when it ends early the timer drops to 3 */
 #define SND_CUR(s)          MEM32(0x06023850 + (s) * 4)   /* a slot's current id (-1: none) */
@@ -1784,12 +1784,12 @@ ORIG(0x0601293C) void s1st_sound_pump(void)
         tone = MEM32(SND_GROUPS + group * 8 + 4);
         if (SND_TONE != (u32)tone && tone != 99) {
             snd_stop(0);
-            s1st_load_cb_file(MEM32(SND_TONS + tone * 4), 0x25A70800, 0x060128B4, 0);
+            s1st_load_cb_file(MEM32(SND_TONS + tone * 4), 0x25A70800, FN(0x060128B4), 0);
             SND_TONE = tone;
         }
         if (group && SND_GROUP != (u32)group) {
             snd_stop(0);
-            s1st_load_cb_file(MEM32(SND_GROUPS + group * 8), 0x25A6A800, 0x06012814, bank << 16 | song);
+            s1st_load_cb_file(MEM32(SND_GROUPS + group * 8), 0x25A6A800, FN(0x06012814), bank << 16 | song);
             SND_GROUP = group;
         } else
             s1st_song_start(bank << 16 | song);
@@ -1934,20 +1934,20 @@ ORIG(0x060130F0) void s1st_decompress2(u32 src, u32 dst)
     }
 }
 
-#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* SGL: a 16-bit random number */
+#define s1st_rand16         CALLF(FN(0x0600E820), s32, (void))         /* SGL: a 16-bit random number */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b (the compiler's helper) */
-#define s1st_dma_copy       CALLF(0x06016E04, void, (u32, u32, s32))   /* (to, from, bytes) */
+#define s1st_dma_copy       CALLF(FN(0x06016E04), void, (u32, u32, s32))   /* (to, from, bytes) */
 #define s1st_dma_fill       CALLF(0x06016DFC, void, (u32, u32, s32))   /* (to, the address of a fill word, bytes) */
 ORIG(0x0601700C) s32 s1st_vdp_queue(u32, u32, u32);
-#define s1st_print_number   CALLF(0x0600CB34, void, (s32, u32))    /* SGL: a fixed-point number at a text cell */
-#define s1st_E950           CALLF(0x0600E950, u32, (s32))          /* SGL: an angle converted for printing */
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL: cosine of an angle (16.16) */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL: sine */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* SGL: 16.16 product */
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* SGL: integer square root */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))
-#define s1st_color_mode     CALLF(0x0600E938, void, (u32))         /* SGL: colour offset use (the fade's mode) */
-#define s1st_color_offset   CALLF(0x0600E940, void, (s32, s32, s32))   /* SGL: colour offset (r, g, b) */
+#define s1st_print_number   CALLF(FN(0x0600CB34), void, (s32, u32))    /* SGL: a fixed-point number at a text cell */
+#define s1st_E950           CALLF(FN(0x0600E950), u32, (s32))          /* SGL: an angle converted for printing */
+#define s1st_cos            CALLF(FN(0x060057E0), s32, (s32))          /* SGL: cosine of an angle (16.16) */
+#define s1st_sin            CALLF(FN(0x06005804), s32, (s32))          /* SGL: sine */
+#define s1st_mulfx          CALLF(FN(0x0600A6AC), s32, (s32, s32))     /* SGL: 16.16 product */
+#define s1st_isqrt          CALLF(FN(0x0600A6B8), s32, (s32))          /* SGL: integer square root */
+#define s1st_055BC          CALLF(FN(0x060055BC), void, (s32, s32, s32))
+#define s1st_color_mode     CALLF(FN(0x0600E938), void, (u32))         /* SGL: colour offset use (the fade's mode) */
+#define s1st_color_offset   CALLF(FN(0x0600E940), void, (s32, s32, s32))   /* SGL: colour offset (r, g, b) */
 #define TEX_TABLE           MEM32(0x06021924)      /* SGL's texture table: per handle {width, height, CG address / 8,
                                                     * width / 8 << 8 | height}, 640 handles */
 #define TEX_KIND            MEM32(0x0602191C)      /* s8 per handle: its kind (-1: free) */
@@ -3012,8 +3012,8 @@ ORIG(0x06015018) s32 s1st_dsp_init(void)
     DSP_CUR = -1;
     DSP_SERIAL = 0;
     DSP_WATCH = 0;
-    s1st_103E0(0x06014CC4);
-    s1st_task_add(0x06014F04, 0x100);
+    s1st_103E0(FN(0x06014CC4));
+    s1st_task_add(FN(0x06014F04), 0x100);
     return 0;
 }
 
@@ -3021,7 +3021,7 @@ ORIG(0x06015018) s32 s1st_dsp_init(void)
 ORIG(0x060150CC) void s1st_task_off(void)
 {
     DSP_OFF = 1;
-    s1st_task_remove(0x06014F04);
+    s1st_task_remove(FN(0x06014F04));
 }
 
 /* up to 10 frames waited for the DSP, then it is taken as idle and its end interrupt cleared */
@@ -3158,10 +3158,10 @@ ORIG(0x060152E8) s32 s1st_dsp_job_kill(s32 id)
     return 0;
 }
 
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL: (b << 16) / a */
-#define s1st_15740          CALLF(0x06015740, s32, (u32))          /* SGL (assembly, its GBR area) */
-#define zsys_211BC          CALLF(0x060211BC, s32, (s32, u32))     /* ZSYS: an interrupt's function set */
-#define zsys_21248          CALLF(0x06021248, s32, (s32))
+#define s1st_divfx          CALLF(FN(0x06005530), s32, (s32, s32))     /* SGL: (b << 16) / a */
+#define s1st_15740          CALLF(FN(0x06015740), s32, (u32))          /* SGL (assembly, its GBR area) */
+#define zsys_211BC          CALLF(FN(0x060211BC), s32, (s32, u32))     /* ZSYS: an interrupt's function set */
+#define zsys_21248          CALLF(FN(0x06021248), s32, (s32))
 #define DMAQ_N              MEM32(0x060224E4)      /* transfers queued for the next frame (up to 20): */
 #define DMAQ_SRC(i)         MEM32(0x060238CC + (i) * 4)   /*  from, */
 #define DMAQ_DST(i)         MEM32(0x0602391C + (i) * 4)   /*  to, */

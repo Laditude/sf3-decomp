@@ -27,14 +27,14 @@
 #define b6_mtx_pop          CALLF(0x06015650, void, (void))
 #define b6_rot_x            CALLF(0x06009A64, void, (s32))
 #define b6_rot_y            CALLF(0x06009ADC, void, (s32))
-#define b6_project          CALLF(0x0600C9F4, s32, (s32 *, s32 *))  /* a point's screen position; its depth */
-#define b6_sprite_put       CALLF(0x06005544, void, (u16 *, s32))  /* a sprite command drawn at a depth */
-#define b6_calc_point       CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))
-#define b6_look_at          CALLF(0x06009BF8, void, (s32 *, s32 *, s32))
-#define b6_translate        CALLF(0x060055BC, void, (s32, s32, s32))
-#define b6_rand16           CALLF(0x0600E820, s32, (void))
-#define b6_rand_n           CALLF(0x060137BC, s32, (s32))
-#define b6_task_remove      CALLF(0x06010D14, s32, (void *))
+#define b6_project          CALLF(FN1ST(0x0600C9F4), s32, (s32 *, s32 *))  /* a point's screen position; its depth */
+#define b6_sprite_put       CALLF(FN1ST(0x06005544), void, (u16 *, s32))  /* a sprite command drawn at a depth */
+#define b6_calc_point       CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))
+#define b6_look_at          CALLF(FN1ST(0x06009BF8), void, (s32 *, s32 *, s32))
+#define b6_translate        CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))
+#define b6_rand16           CALLF(FN1ST(0x0600E820), s32, (void))
+#define b6_rand_n           CALLF(FN1ST(0x060137BC), s32, (s32))
+#define b6_task_remove      CALLF(FN1ST(0x06010D14), s32, (void *))
 #define b6_obj_create       CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))
 #define b6_obj_set_script   CALLF(0x0603C93C, s32, (u8 *, u32))
 

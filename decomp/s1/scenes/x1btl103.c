@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_obj_replace ((s32 (*)())0x06054638)
 #define FUN_06070474 ((s32 (*)())0x06070474)
@@ -37,6 +37,13 @@ ORIG(0x0605E520) undefined4 f_0605E520(void)
   int a5;
   int a6;
   
+  /* the list X022 0x06070030 reads through r4 (the original's halfwords at r15 + 0..8: characters 3 and 2, each 1,
+   * then -1; 11 Nov 2026: never stored) */
+  ((s16 *)pipe_frame)[0] = 3;
+  ((s16 *)pipe_frame)[1] = 1;
+  ((s16 *)pipe_frame)[2] = 2;
+  ((s16 *)pipe_frame)[3] = 1;
+  ((s16 *)pipe_frame)[4] = -1;
   a4 = 0x30001;
   a5 = 0x20001;
   a6 = ((u32)((u32)(u16)(0xffff) << 16) | (u32)(u16)((*(undefined2 *)((u8 *)pipe_frame + 0xA))));

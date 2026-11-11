@@ -154,8 +154,8 @@ ORIG(0x0605E5A0) void f_0605E5A0(int param_1,int param_2)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x008_texts_free ((s32 (*)())0x06054590)
-#define f_0605E574 ((s32 (*)())0x0605E574)
-#define f_0605E64C ((s32 (*)())0x0605E64C)
+#define f_0605E574 ((s32 (*)())FN(0x0605E574))
+#define f_0605E64C ((s32 (*)())FN(0x0605E64C))
 void f_0605EA74(int param_1);
 
 ORIG(0x0605EA74) void f_0605EA74(int param_1)

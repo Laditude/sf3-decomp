@@ -7,8 +7,8 @@
 
 /* 1ST */
 #define s1st_shl         CALLF(0x06020C6C, s32, (s32, s32))     /* r4 << r5 (the original compiler's shift helper) */
-#define s1st_debug_print CALLF(0x060142E8, void, (u32, s32, s32)) /* (text, x, y); only in debug mode */
-#define s1st_debug_value CALLF(0x0601431C, void, (s32, s32, s32)) /* (value, x, y); only in debug mode */
+#define s1st_debug_print CALLF(FN1ST(0x060142E8), void, (u32, s32, s32)) /* (text, x, y); only in debug mode */
+#define s1st_debug_value CALLF(FN1ST(0x0601431C), void, (s32, s32, s32)) /* (value, x, y); only in debug mode */
 #define s1st_shr         CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned */
 
 /* the game state (0x06030C50; ENGINE_NOTES "Game state") */
@@ -262,7 +262,7 @@ ORIG(0x0602A840) s32 x002_force_fit(s32 want)
         v = x002_nibble(best * 4);
         x002_nibble_set(best * 4, add ? v & 7 : v | 8);
     }
-    return CALLF(0x060142E8, s32, (u32, s32, s32))(0x0602A834, 1, 2);
+    return CALLF(FN1ST(0x060142E8), s32, (u32, s32, s32))(0x0602A834, 1, 2);
 }
 
 /* export 81: the monsters (0x80-0xBB) on side 0 (record +0x97) into out (s16, -1 ended; when not 0); returns how
@@ -431,7 +431,7 @@ ORIG(0x0602B304) s32 x002_save(u8 *buf)
 }
 
 /* 1ST: n words cleared */
-#define s1st_clear_words CALLF(0x0601706C, void, (u32, s32))
+#define s1st_clear_words CALLF(FN1ST(0x0601706C), void, (u32, s32))
 
 /* export 31: a save loaded from buf: the monster records cleared (0xA50 words: 60 records), the data (out of buf),
  * and game state +0xFD from the Saturn's sound setting (BIOS area word +0x10 bit 0x200, mono: 0; else 1; SF3X build
@@ -527,7 +527,7 @@ ORIG(0x0602B918) s32 x002_portrait(s32 id)
 }
 
 /* 1ST: a file loaded (id, address) and waited for */
-#define s1st_load_file CALLF(0x060124F4, s32, (s32, u32))
+#define s1st_load_file CALLF(FN1ST(0x060124F4), s32, (s32, u32))
 
 /* export 68: with flag 0x103 file 0x1D7 loaded to 0x06070000; then that module's export 1 (0x0607000C), whose result
  * it returns */
@@ -797,8 +797,8 @@ ORIG(0x0602C060) s32 x002_skill_add(s32 id, s32 n)
 #define RARE_INDEX ((u8 *)0x06036520)
 #define DEALS      ((u8 *)0x06030DF0)
 #define DEPOT      ((u8 *)0x060311A0)
-#define s1st_sound        CALLF(0x060128E8, void, (s32))
-#define s1st_debug_number CALLF(0x06014354, void, (s32, s32, s32))
+#define s1st_sound        CALLF(FN1ST(0x060128E8), void, (s32))
+#define s1st_debug_number CALLF(FN1ST(0x06014354), void, (s32, s32, s32))
 
 /* the rare-item index built (items 0-299); too many flagged items debug print "ERROR EXTENDED ITEMS TOO MANY." with
  * a sound; the count is debug printed */
@@ -1028,10 +1028,10 @@ ORIG(0x0602C6EC) void x002_scene_cache_clear(void)
 #define LOADED_X5   (*(s32 *)0x06036658)
 #define PREFETCHED  (*(s32 *)0x0603665C)
 
-#define s1st_queue_load  CALLF(0x060124BC, void, (s32, u32))   /* a file queued (id, address; 0 its own) */
-#define s1st_load_flush  CALLF(0x06011F7C, void, (void))
-#define s1st_load_wait   CALLF(0x060120D8, void, (void))
-#define s1st_sound_pump  CALLF(0x0601293C, void, (void))
+#define s1st_queue_load  CALLF(FN1ST(0x060124BC), void, (s32, u32))   /* a file queued (id, address; 0 its own) */
+#define s1st_load_flush  CALLF(FN1ST(0x06011F7C), void, (void))
+#define s1st_load_wait   CALLF(FN1ST(0x060120D8), void, (void))
+#define s1st_sound_pump  CALLF(FN1ST(0x0601293C), void, (void))
 
 /* export 2: the warp taken. 999 does nothing (the caller set the scene); 0x309 is scene 1 entry 2 (the title);
  * otherwise the current scene's section of its warp table (scene header +0x18, 0x0605E018: u32 words; a word with
@@ -1189,7 +1189,7 @@ ORIG(0x0602D088) void x002_area(s32 unused, s32 keep)
 ORIG(0x0602D120) s32 x002_scene_music(void)
 {
     s1st_sound(*(s16 *)(SCENE_ROW + 8));
-    return CALLF(0x0601293C, s32, (void))();
+    return CALLF(FN1ST(0x0601293C), s32, (void))();
 }
 
 /* export 70: the files of where warp leads prefetched (export 1 mode 0), the scene and entry kept; 999 when the warp
@@ -1206,18 +1206,18 @@ ORIG(0x0602D15C) s32 x002_prefetch_warp(s32 warp)
 /* the opening's task (registered by export 71): 1ST 0x06005544(0x060303E0, *0x06023A18 + 0xA0000) */
 ORIG(0x0602D1A8) s32 x002_opening_task(void)
 {
-    return CALLF(0x06005544, s32, (u32, u32))(0x060303E0, *(u32 *)0x06023A18 + 0xA0000);
+    return CALLF(FN1ST(0x06005544), s32, (u32, u32))(0x060303E0, *(u32 *)0x06023A18 + 0xA0000);
 }
 
-#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))   /* the frame callbacks (0x06024340, 20) cleared */
-#define s1st_task_off    CALLF(0x060150CC, void, (void))
-#define s1st_fade_black  CALLF(0x0601423C, void, (s32, s32))   /* (mask, frames) */
-#define s1st_fade_in     CALLF(0x06014260, void, (s32, s32))
-#define s1st_fade_white  CALLF(0x06014284, void, (s32, s32))
-#define s1st_wait_frames CALLF(0x060111C0, void, (s32))
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))   /* the frame callbacks (0x06024340, 20) cleared */
+#define s1st_task_off    CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_fade_black  CALLF(FN1ST(0x0601423C), void, (s32, s32))   /* (mask, frames) */
+#define s1st_fade_in     CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define s1st_fade_white  CALLF(FN1ST(0x06014284), void, (s32, s32))
+#define s1st_wait_frames CALLF(FN1ST(0x060111C0), void, (s32))
 #define s1st_memcpy      CALLF(0x06020F08, void, (void *, const void *, u32))
-#define s1st_task_add    CALLF(0x06010C64, void, (u32, s32))     /* (function, mode) */
-#define s1st_dma         CALLF(0x0600DEDC, void, (u32, u32, u32, s32))
+#define s1st_task_add    CALLF(FN1ST(0x06010C64), void, (u32, s32))     /* (function, mode) */
+#define s1st_dma         CALLF(FN1ST(0x0600DEDC), void, (u32, u32, u32, s32))
 #define movie            CALLF(0x06037000, void, (s32, s32))     /* file 0x1CC's entry: a movie */
 
 /* export 71: the opening: the movie player (0x1CC) to 0x06037000; unless the debug byte 0x060214D0 is set, movies
@@ -1229,16 +1229,16 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
     u8 *row = SCENE_ROW;
     s1st_callbacks_reset();
     s1st_task_off();
-    CALLF(0x060150F0, void, (void))();
+    CALLF(FN1ST(0x060150F0), void, (void))();
     s1st_queue_load(0x1CC, 0x06037000);
     s1st_fade_black(115, 1);
     s1st_wait_frames(2);
     s1st_memcpy(keep, (void *)0x060FFCC0, 0x120);
     if (!*(u8 *)0x060214D0) {
-        CALLF(0x0600DED0, void, (u32, s32))(0x25E59E00, 0);
+        CALLF(FN1ST(0x0600DED0), void, (u32, s32))(0x25E59E00, 0);
         *(u32 *)0x060B0000 = 0;
         s1st_dma(0x060B0000, 0x25E00000, 0x80000, 17);
-        CALLF(0x0600C90C, void, (void))();
+        CALLF(FN1ST(0x0600C90C), void, (void))();
         s1st_load_wait();
         s1st_fade_in(115, 1);
         if (*(s32 *)0x06036654) movie(0x1AD, 0);
@@ -1255,7 +1255,7 @@ ORIG(0x0602D1D0) s32 x002_opening(void)
     s1st_wait_frames(1);
     *(u32 *)0x060B0000 = 0;
     s1st_dma(0x060B0000, 0x25E40000, 0x20000, 17);
-    CALLF(0x0600C90C, void, (void))();
+    CALLF(FN1ST(0x0600C90C), void, (void))();
     s1st_wait_frames(1);
     s1st_fade_in(115, 30);
     s1st_memcpy((void *)0x060FFCC0, keep, 0x120);
@@ -1320,6 +1320,8 @@ ORIG(0x0602AB00) s32 x002_recompute(s32 id)
                 if (id <= 59) r[0xAE] = v;
             } else if (t == 19) {
                 r[0xAA] += v;
+            } else if (OPT_FIX_ITEM_COUNTER && t == 20) {
+                r[0xAB] += v;           /* the counter bonus the original never applied (options.h) */
             } else if (t == 21) {
                 r[0xA6] |= 0x80;
             }
@@ -1452,7 +1454,7 @@ ORIG(0x0602B3D4) s32 x002_carry_over(u8 *buf)
 #define X032(k)          (0x06088000 + 12 * (k))   /* X032's slots (file 0x1DE, the save menus) */
 #define SCENE_RUN        CALLF(0x06054500, s32, (s32))   /* X008 (rooms, the entry) / X007 (battles, 0): the scene
                                                             run to its end; the exit taken, 9999 ends the loop */
-#define s1st_fade_wait   CALLF(0x06014090, void, (void))
+#define s1st_fade_wait   CALLF(FN1ST(0x06014090), void, (void))
 
 /* export 0: the game's main loop (X001 calls it at boot; new != 0 starts at scene 0 entry 1).
  *  - set-up: the scene file caches forgotten, the play-time task off (0x060214C8), 99 at the system bytes +12
@@ -1503,7 +1505,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
         s1st_fade_black(115, 1);
         p = *CALLF(X032(17), u8 **, (u32))(GS[0x102]);
         if (*p && !CALLF(X032(25), s32, (s32))((s8)p[27])) {
-            *(u32 *)0x060214C8 = 0x06011684;
+            *(u32 *)0x060214C8 = FN1ST(0x06011684);
             CALLF(X003(41), void, (u32))(0x002E0000);
             s1st_sound(GS[0xFD] ? 0xF4 : 0xF5);
             *(u32 *)0x060214CC = *(u32 *)(GS + 4);
@@ -1518,7 +1520,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
     CALLF(X032(17), void, (s32))(9);
     s1st_callbacks_reset();
     s1st_wait_frames(1);
-    CALLF(0x06011718, void, (void))();
+    CALLF(FN1ST(0x06011718), void, (void))();
     for (;;) {
         if (x002_flag_stub(0x100)) s1st_fade_white(115, 30);
         else s1st_fade_black(115, 30);
@@ -1546,7 +1548,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             s1st_sound_pump();
             s1st_fade_wait();
             s1st_callbacks_reset();
-            CALLF(0x06009D0C, void, (s32, s32))(5, 0);
+            CALLF(FN1ST(0x06009D0C), void, (s32, s32))(5, 0);
             CALLF(X003(0), void, (s32))(0);
             s1st_wait_frames(1);
             s1st_fade_in(115, 1);
@@ -1594,7 +1596,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
             }
             x002_scene_files(1);
             s1st_load_wait();
-            CALLF(0x060150F0, void, (void))();
+            CALLF(FN1ST(0x060150F0), void, (void))();
             x002_flag_clear_stub(0x103);
             exit = SCENE_RUN(entry);
         } else {
@@ -1608,7 +1610,7 @@ ORIG(0x0602C7E4) s32 x002_main(s32 new)
                 s1st_queue_load(0x1D1, 0x0609D800);
             }
             s1st_load_wait();
-            CALLF(0x060150F0, void, (void))();
+            CALLF(FN1ST(0x060150F0), void, (void))();
             x002_flag_set_stub(0x103);
             exit = SCENE_RUN(0);
         }

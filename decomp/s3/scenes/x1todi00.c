@@ -4,8 +4,8 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_FAE8 ((s32 (*)())0x0600FAE8)
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_FAE8 ((s32 (*)())FN1ST(0x0600FAE8))
 #define x006_light_set_vector ((s32 (*)())0x06043E44)
 #define f_0605FCF8 ((s32 (*)())FN(0x0605FCF8))
 #define f_0605FDD0 ((s32 (*)())FN(0x0605FDD0))
@@ -356,8 +356,8 @@ LAB_06060534:
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x006_set_hooks ((s32 (*)())0x06043D24)
 #define f_0605EB60 ((s32 (*)())FN(0x0605EB60))

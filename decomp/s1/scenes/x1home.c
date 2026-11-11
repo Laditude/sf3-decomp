@@ -73,7 +73,7 @@ ORIG(0x0605E160) void f_0605E160(void)
   uVar4 = *(undefined4 *)(iVar1 + 0x14);
   iVar1 = f_0605EEE4(0xa6);
   f_0605F0AC(0xa6,((short)((uint)*(undefined4 *)(iVar1 + 0xc) >> 0x10) + -2000) * 0x10000,
-             (s16)((int)(short)((uint)uVar4 >> 0x10) << 0x10));
+             (int)(short)((uint)uVar4 >> 0x10) << 0x10);   /* whole (swap.w, exts.w, shll16); an s16 cast made it 0 */
   f_0605EF7C(0xa6,0x605f644);
   iVar1 = f_0605EEE4(0xa6);
   *(undefined2 *)(iVar1 + 0x66) = 0;

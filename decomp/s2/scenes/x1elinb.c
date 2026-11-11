@@ -4,12 +4,12 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_15676 ((s32 (*)())0x06015676)
-#define s1st_C9F4 ((s32 (*)())0x0600C9F4)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_C9F4 ((s32 (*)())FN1ST(0x0600C9F4))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
 #define x006_light_get ((s32 (*)())0x06043E5C)
 #define x006_light_tint ((s32 (*)())0x06043E2C)

@@ -4,11 +4,11 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_print_hex ((s32 (*)())0x0600D2B4)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_print_hex ((s32 (*)())FN1ST(0x0600D2B4))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define f_0605E680 ((s32 (*)())FN(0x0605E680))
 #define f_06060534 ((s32 (*)())FN(0x06060534))
@@ -84,6 +84,9 @@ ORIG(0x0605F528) undefined4 f_0605F528(void)
 
 ORIG(0x0605F564) int f_0605F564(short param_1,int param_2,int param_3,int param_4,int param_5,int param_6,int param_7,int param_8)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   byte bVar1;
   int iVar2;
   undefined2 uVar3;
@@ -136,6 +139,9 @@ LAB_0605f636:
 
 ORIG(0x0605F670) int f_0605F670(undefined4 param_1,undefined4 param_2,int param_3)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   int iVar1;
   undefined2 uVar2;
   short sVar3;
@@ -180,6 +186,9 @@ LAB_0605f734:
 
 ORIG(0x06061A14) int f_06061A14(short param_1,short param_2,short param_3,short param_4,short param_5,int param_6, int param_7)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   int iVar1;
   word pipe_r0;
   int iVar2;
@@ -250,7 +259,7 @@ ORIG(0x06061A14) int f_06061A14(short param_1,short param_2,short param_3,short 
 #define f_06060404 ((s32 (*)())FN(0x06060404))
 #define f_060604FC ((s32 (*)())FN(0x060604FC))
 #define f_06061298 ((s32 (*)())FN(0x06061298))
-#define f_06061374 ((s32 (*)())0x06061374)
+#define f_06061374 ((s32 (*)())FN(0x06061374))
 #define f_060617D4 ((s32 (*)())FN(0x060617D4))
 #undef f_0605E680
 undefined4 f_0605E3A4(void);
@@ -1002,6 +1011,9 @@ ORIG(0x0605F0FC) void f_0605F0FC(void)
 
 ORIG(0x0605F4F4) int f_0605F4F4(int param_1, int param_2, int param_3, int param_4, int param_5)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   param_1 = (s16)param_1;
   if (param_1 == 0x80) {
     return (s16)((s32 (*)())f_06060CB4)(param_1, param_2, param_3, param_4, param_5);
@@ -1011,6 +1023,9 @@ ORIG(0x0605F4F4) int f_0605F4F4(int param_1, int param_2, int param_3, int param
 
 ORIG(0x06060CB4) int f_06060CB4(int param_1, int param_2, int param_3, s16 *param_4, s16 *param_5)
 {
+  /* funcdiff: --stub 060111C0=0,0607000C=0,06070024=0,06070288=0,06070294=0x60e0000,060702A0=0 --nargs 060111C0=1,0607000C=1,06070024=3,06070288=0,06070294=2,060702A0=2 --stub-captured */
+  /* scene_test's automatic stubs with X012's register counts: an AI target picker (battle code, X012 at 0x06070000)
+   * whose only wait is a debug print's, so the automatic rule took X022's (11 Nov 2026: occ_get compared r6/r7) */
   s16 arr[72];
   s16 n0, n1, n2;
   s8 lista[4];

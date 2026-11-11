@@ -43,9 +43,9 @@ KEEP(0x060C7390)
 /* calls into other parts */
 #define pcm4_div        CALLF(0x06020E14, s32, (s32, s32))      /* signed a / b (the compiler's helper) */
 #define pcm4_shr        CALLF(0x06020D3C, u32, (u32, s32))      /* a >> b, unsigned (the compiler's helper) */
-#define pcm4_cd_cmd1    CALLF(0x06018424, u8, (u32))
-#define pcm4_cd_cmd2    CALLF(0x06018270, u8, (u8 *, u8 *))
-#define pcm4_cd_cmd3    CALLF(0x060184E8, u8, (u8 *))
+#define pcm4_cd_cmd1    CALLF(FN1ST(0x06018424), u8, (u32))
+#define pcm4_cd_cmd2    CALLF(FN1ST(0x06018270), u8, (u8 *, u8 *))
+#define pcm4_cd_cmd3    CALLF(FN1ST(0x060184E8), u8, (u8 *))
 #define pcm4_hdr_setup  CALLF(0x060C4480, s32, (u32))
 #define pcm4_slot       CALLF(0x060C41AC, u32 *, (u32))         /* object n of the 32, or 0 */
 #define pcm4_notify     CALLF(0x060C4694, void, (u32 *))

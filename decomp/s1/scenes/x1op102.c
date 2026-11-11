@@ -421,7 +421,7 @@ ORIG(0x0605E8C8) void f_0605E8C8(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
 undefined4 f_0605E088(void);
 
 #define CAMB (*(volatile u32 *)0x0603CA80)
@@ -457,7 +457,7 @@ ORIG(0x0605E088) undefined4 f_0605E088(void)
   (*(code *)0x2431250)(0x488,0);
   x022_actor_set_anim(3,5);
   f_0605E420();
-  (*(code *)0x2431248)(0x488,0x2d0000,0x605e074,0x2d0000);
+  (*(code *)0x2431248)(0x488,0x2d0000,FN(0x0605E074),0x2d0000);
   f_0605E6F4();
   s1st_sound_cmd(0x1a);
   s1st_sound_pump();

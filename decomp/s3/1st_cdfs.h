@@ -44,7 +44,7 @@
 /* the file system's state */
 #define FS_WORK      MEM32(0x06029D90)                   /* its work area (set up at start); +0x10: 16-byte entries of
                                                           * an access method's functions, a handle's +0x28 picks one */
-#define fs_error_set CALLF(0x0601ABAC, s32, (s32))      /* records an error code (0: none) and returns it */
+#define fs_error_set CALLF(FN(0x0601ABAC), s32, (s32))      /* records an error code (0: none) and returns it */
 
 /* every function start in the three libraries (tools/decomp/hybrid.py reads these marks from included files) */
 ENTRY(0x060192EC)

@@ -63,15 +63,15 @@ ORIG(0x06061AC8) undefined4 f_06061AC8(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
-#define s1st_09D28 ((s32 (*)())0x06009D28)
-#define s1st_09D50 ((s32 (*)())0x06009D50)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
+#define s1st_09D28 ((s32 (*)())FN1ST(0x06009D28))
+#define s1st_09D50 ((s32 (*)())FN1ST(0x06009D50))
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_15676 ((s32 (*)())0x06015676)
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_E590 ((s32 (*)())0x0600E590)
-#define s1st_fade_142A8 ((s32 (*)())0x060142A8)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
+#define s1st_fade_142A8 ((s32 (*)())FN1ST(0x060142A8))
 #define x007_unit_obj ((s32 (*)())0x0605450C)
 #define x007_unit_obj_free ((s32 (*)())0x060545D8)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
@@ -80,11 +80,11 @@ ORIG(0x06061AC8) undefined4 f_06061AC8(void)
 #define FUN_06070450 ((s32 (*)())0x06070450)
 #define FUN_06070474 ((s32 (*)())0x06070474)
 #define FUN_06070480 ((s32 (*)())0x06070480)
-#define f_0605E1EC ((s32 (*)())0x0605E1EC)
-#define f_0605E2D4 ((s32 (*)())0x0605E2D4)
-#define f_06061530 ((s32 (*)())0x06061530)
-#define f_0606228C ((s32 (*)())0x0606228C)
-#define f_0606295C ((s32 (*)())0x0606295C)
+#define f_0605E1EC ((s32 (*)())FN(0x0605E1EC))
+#define f_0605E2D4 ((s32 (*)())FN(0x0605E2D4))
+#define f_06061530 ((s32 (*)())FN(0x06061530))
+#define f_0606228C ((s32 (*)())FN(0x0606228C))
+#define f_0606295C ((s32 (*)())FN(0x0606295C))
 undefined4 f_0605E630(int param_1,int param_2);
 undefined4 f_0605E9B4(int param_1,undefined4 param_2,int param_3,short *param_4);
 undefined4 f_0605F31C(undefined4 param_1,undefined4 param_2,int param_3,int param_4);
@@ -127,7 +127,7 @@ ORIG(0x0605E630) undefined4 f_0605E630(int param_1,int param_2)
       iVar1 = x012_occ_build();
       *(undefined1 *)(iVar1 + 0x5d) = 0;
       *(word *)((*(volatile u32 *)0x0603CA80) + 0x14) = 0xc00;
-      s1st_task_add(0x605f910,0x100);
+      s1st_task_add(FN(0x0605F910),0x100);
       a2 = 0x3700000;
       a1_01 = 0xffd00000;
       a3 = 1;
@@ -201,7 +201,7 @@ ORIG(0x0605E630) undefined4 f_0605E630(int param_1,int param_2)
       *(undefined1 *)(iVar1 + 0x5c) = 3;
       iVar1 = f_06061530(0x14b);
       *(undefined1 *)(iVar1 + 0x5c) = 3;
-      s1st_task_remove(0x605f910);
+      s1st_task_remove(FN(0x0605F910));
       (*(volatile u32 *)0x06023AF4) = 0x3c;
       x012_unit_clear_status(0, 0x0, 0x0);
       s1st_fade_wait();
@@ -727,8 +727,8 @@ ORIG(0x0605F61C) void f_0605F61C(int param_1,int param_2,int param_3,int param_4
   s1st_09D0C(5,3);
   s1st_DEC0(0x10);
   iVar1 = 0x100;
-  s1st_task_add(0x605f910,0x100);
-  s1st_task_add(0x605fe18,0x100);
+  s1st_task_add(FN(0x0605F910),0x100);
+  s1st_task_add(FN(0x0605FE18),0x100);
   s1st_sound_cmd(0x21b);
   x012_cost_fill(3);
   x012_cost_fill(0x1e);
@@ -775,7 +775,7 @@ ORIG(0x0605F61C) void f_0605F61C(int param_1,int param_2,int param_3,int param_4
   *(dword *)(iVar2 + 0x40) = 0x80000000;
   iVar2 = f_06061530(0x14b);
   *(dword *)(iVar2 + 0x10) = 0xfddc0000;
-  a3 = 0x60128e8;
+  a3 = FN1ST(0x060128E8);
   *(dword *)(iVar2 + 0x40) = 0x80000000;
   s1st_sound_cmd(0xfb);
   iVar2 = x012_unit_path_to(0x93);
@@ -803,8 +803,8 @@ ORIG(0x0605F61C) void f_0605F61C(int param_1,int param_2,int param_3,int param_4
   FUN_06070480(0x93);
   FUN_06070480(0x94);
   s1st_DEC0(0x100000);
-  s1st_task_remove(0x605fe18);
-  s1st_task_remove(0x605f910);
+  s1st_task_remove(FN(0x0605FE18));
+  s1st_task_remove(FN(0x0605F910));
   (*(volatile u32 *)0x06023AF4) = 0xa0;
   iVar2 = 0;
   iVar1 = 0;
@@ -832,11 +832,11 @@ ORIG(0x0605F928) void f_0605F928(void)
   if ((iVar1 == 0) && (iVar1 = x002_flag_test(0x209), iVar1 == 0)) {
     iVar1 = s1st_rand_n(100);
     if (iVar1 < 0x32) {
-      pcVar2 = (code *)0x605f9a4;
+      pcVar2 = (code *)FN(0x0605F9A4);
     }
     else {
 LAB_0605f976:
-      pcVar2 = (code *)0x605f9e0;
+      pcVar2 = (code *)FN(0x0605F9E0);
     }
   }
   else {
@@ -846,7 +846,7 @@ LAB_0605f976:
       if (iVar1 != 0) goto LAB_0605f97c;
       goto LAB_0605f976;
     }
-    pcVar2 = (code *)0x605f9a4;
+    pcVar2 = (code *)FN(0x0605F9A4);
   }
   (*pcVar2)();
 LAB_0605f97c:

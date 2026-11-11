@@ -381,7 +381,7 @@ ORIG(0x0605E510) void f_0605E510(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0CE84 ((s32 (*)())0x0600CE84)
+#define s1st_0CE84 ((s32 (*)())FN1ST(0x0600CE84))
 void f_0605EA64(void);
 
 ORIG(0x0605EA64) void f_0605EA64(void)

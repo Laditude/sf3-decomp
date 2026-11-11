@@ -7,40 +7,40 @@
 #include "sf3.h"
 
 
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b (0 for b = 0) */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
 #define s1st_15620          CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_15650          CALLF(0x06015650, void, (void))        /* the matrix popped */
-#define s1st_CC60           CALLF(0x0600CC60, void, (u32))         /* the matrix loaded */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_CC60           CALLF(FN1ST(0x0600CC60), void, (u32))         /* the matrix loaded */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_15740          CALLF(0x06015740, s32, (u32))          /* a polygon list drawn */
-#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
-#define s1st_sound          CALLF(0x060128E8, void, (s32))
-#define s1st_sound_pump     CALLF(0x0601293C, void, (void))
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
-#define s1st_fade_wait      CALLF(0x06014090, void, (void))
-#define s1st_fade_black     CALLF(0x0601423C, void, (s32, s32))    /* (mask, frames) */
-#define s1st_load_file      CALLF(0x060124F4, void, (s32, u32))    /* a file loaded and waited for (id, address) */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_debug_mark     CALLF(0x060146C4, void, (void))        /* a debug text window (debug mode only) */
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_15740          CALLF(FN1ST(0x06015740), s32, (u32))          /* a polygon list drawn */
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), void, (s32))
+#define s1st_sound_pump     CALLF(FN1ST(0x0601293C), void, (void))
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))
+#define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))    /* (mask, frames) */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), void, (s32, u32))    /* a file loaded and waited for (id, address) */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_debug_mark     CALLF(FN1ST(0x060146C4), void, (void))        /* a debug text window (debug mode only) */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
 #define s1st_shl            CALLF(0x06020C6C, s32, (s32, s32))     /* r4 << r5 (the original compiler's shift helper) */
-#define s1st_load_drop      CALLF(0x06012020, void, (s32))         /* one file's reads dropped */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan) */
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* integer square root */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
-#define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* SGL's slCos */
+#define s1st_load_drop      CALLF(FN1ST(0x06012020), void, (s32))         /* one file's reads dropped */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan) */
+#define s1st_isqrt          CALLF(FN1ST(0x0600A6B8), s32, (s32))          /* integer square root */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
+#define s1st_057E0          CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's slCos */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) to the screen */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) to the screen */
 #define s1st_15676          CALLF(0x06015676, void, (void))
 #define s1st_16CE6          CALLF(0x06016CE6, void, (u32))
-#define s1st_09CC8          CALLF(0x06009CC8, void, (s32 *))        /* the matrix scaled (x, y, z) */
-#define s1st_text_cell      CALLF(0x06013C7C, u32, (s32, s32))     /* the debug text layer's cell (x, y) */
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, void *)) /* a number in hex there, right-aligned */
-#define s1st_print_number   CALLF(0x0600CB34, void, (u32, u16 *))  /* an SGL fixed-point number into text cells */
+#define s1st_09CC8          CALLF(FN1ST(0x06009CC8), void, (s32 *))        /* the matrix scaled (x, y, z) */
+#define s1st_text_cell      CALLF(FN1ST(0x06013C7C), u32, (s32, s32))     /* the debug text layer's cell (x, y) */
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, void *)) /* a number in hex there, right-aligned */
+#define s1st_print_number   CALLF(FN1ST(0x0600CB34), void, (u32, u16 *))  /* an SGL fixed-point number into text cells */
 #define x003_window_new     CALLF(0x06036824, u32, (s32, s32, s32, s32, s32))   /* export 3: (x, y, w, h, 0) */
 #define x003_window_close   CALLF(0x0603683C, s32, (u32))          /* export 5: a window closed */
 #define x003_style_reset    CALLF(0x06036920, void, (void))        /* export 24: the text style back to the default */

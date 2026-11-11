@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_nothing ((s32 (*)())0x060111A4)
+#define s1st_nothing ((s32 (*)())FN1ST(0x060111A4))
 #define FUN_06014148 ((s32 (*)())0x06014148)
 #define FUN_060141b4 ((s32 (*)())0x060141B4)
 dword f_0605EA38(void);
@@ -94,12 +94,12 @@ ORIG(0x0605EEA0) void f_0605EEA0(int param_1)
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_09B54 ((s32 (*)())0x06009B54)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
-#define s1st_C91C ((s32 (*)())0x0600C91C)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_isqrt ((s32 (*)())0x0600A6B8)
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_09B54 ((s32 (*)())FN1ST(0x06009B54))
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
+#define s1st_C91C ((s32 (*)())FN1ST(0x0600C91C))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_isqrt ((s32 (*)())FN1ST(0x0600A6B8))
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 #define FUN_0600fb90 ((s32 (*)())0x0600FB90)
 #define FUN_060138e0 ((s32 (*)())0x060138E0)
 #define FUN_06013a70 ((s32 (*)())0x06013A70)
@@ -602,14 +602,14 @@ ORIG(0x0605F18C) undefined4 f_0605F18C(int param_1)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define FUN_06010cdc ((s32 (*)())0x06010CDC)
-#define f_0605E088 ((s32 (*)())0x0605E088)
+#define f_0605E088 ((s32 (*)())FN(0x0605E088))
 undefined4 f_0605E0F4(void);
 
 ORIG(0x0605E0F4) undefined4 f_0605E0F4(void)
 {
   /* funcdiff: --stub 06010CDC=0 --nargs 06010CDC=2 --stub-captured */  /* S1's task_add(fn, prio): the test state's engine is S3's, where this address is the middle of another function and stores through leftover registers; the captured call has the same S3 engine, so it is stubbed there too */
   f_0605E088();
-  FUN_06010cdc(0x605eafc,0x100);
+  FUN_06010cdc(FN(0x0605EAFC),0x100);
   return 0;
 }
 

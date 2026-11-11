@@ -10,24 +10,24 @@
  * 128-colour ramps, VDP1 texture slots and DSP jobs, scrolled by a per-frame table update). */
 #include "scene.h"
 
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL's cosine (16.16) */
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's cosine (16.16) */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
 #define s1st_mtx_push       CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))        /* the matrix popped */
 #define s1st_mtx_unit       CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the unit matrix pushed */
-#define s1st_05544          CALLF(0x06005544, void, (u32, u32))    /* SGL */
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
+#define s1st_05544          CALLF(FN1ST(0x06005544), void, (u32, u32))    /* SGL */
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
 #define s1st_gouraud_fill   CALLF(0x060135AC, void, (s32, u16 *))  /* a Gouraud table built from a colour */
-#define s1st_tex_free       CALLF(0x060139F8, s32, (s32))          /* a VDP1 texture slot freed */
-#define s1st_tex_addr       CALLF(0x06013BEC, u32, (s32))          /* texture handle i's VRAM address */
-#define s1st_dsp_job_new    CALLF(0x06015174, s32, (u32, u32, u32, u32))    /* (program, params, callback, period) */
-#define s1st_dsp_job_chain  CALLF(0x060152A0, s32, (u32, u32, u32))         /* a job chained after the last one */
-#define s1st_clear_words    CALLF(0x0601706C, void, (void *, s32))  /* n longs cleared */
-#define s1st_decompress     CALLF(0x06012FF8, s32, (const void *, u32))
-#define s1st_CD5C           CALLF(0x0600CD5C, void, (s32))
-#define s1st_C9F4           CALLF(0x0600C9F4, s32, (s32 *, s32 *))  /* a point onto the screen (its depth) */
+#define s1st_tex_free       CALLF(FN1ST(0x060139F8), s32, (s32))          /* a VDP1 texture slot freed */
+#define s1st_tex_addr       CALLF(FN1ST(0x06013BEC), u32, (s32))          /* texture handle i's VRAM address */
+#define s1st_dsp_job_new    CALLF(FN1ST(0x06015174), s32, (u32, u32, u32, u32))    /* (program, params, callback, period) */
+#define s1st_dsp_job_chain  CALLF(FN1ST(0x060152A0), s32, (u32, u32, u32))         /* a job chained after the last one */
+#define s1st_clear_words    CALLF(FN1ST(0x0601706C), void, (void *, s32))  /* n longs cleared */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (const void *, u32))
+#define s1st_CD5C           CALLF(FN1ST(0x0600CD5C), void, (s32))
+#define s1st_C9F4           CALLF(FN1ST(0x0600C9F4), s32, (s32 *, s32 *))  /* a point onto the screen (its depth) */
 #define x006_hooks_set      CALLF(0x06043D24, void, (const void *))  /* X006 export 3: the map's hooks from a list */
 #define x006_light_set_vec  CALLF(0x06043E44, void, (s32, s32, s32))   /* X006 export 27 */
 #define x006_light          CALLF(0x06043E5C, u8 *, (void))        /* X006 export 29: the light record */

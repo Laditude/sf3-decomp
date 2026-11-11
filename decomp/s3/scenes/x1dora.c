@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
 #define x022_caminfo_track_off ((s32 (*)())0x0607030C)
@@ -1312,7 +1312,7 @@ ORIG(0x060609D4) uint f_060609D4(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_sin ((s32 (*)())0x06005804)
+#define s1st_sin ((s32 (*)())FN1ST(0x06005804))
 void f_0605FB24(int param_1);
 
 ORIG(0x0605FB24) void f_0605FB24(int param_1)

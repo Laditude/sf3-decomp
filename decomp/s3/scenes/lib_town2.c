@@ -27,27 +27,27 @@
 #define CAM_ANGLES          (*(u8 **)0x0603CA20)    /* X005 export 24: the camera's angles (+0 pitch, +2 yaw) */
 #define DRIFT_SIN()         s1st_mulfx(s1st_sin((s16)(MEM16(CAM_ANGLES + 2) - 0x2000)), 0x40000)
 
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* a string at a text cell */
-#define s1st_print_hex      CALLF(0x0600D2B4, void, (u32, u32))    /* eight hex digits at a text cell */
-#define s1st_text_cell      CALLF(0x06013C7C, u32, (s32, s32))     /* the debug text layer's cell (x, y) */
-#define s1st_slave_func     CALLF(0x0600E86C, void, (u32, s32))    /* a function run on the slave SH-2 */
-#define s1st_tex_top        CALLF(0x06013C0C, u32, (void))         /* where the free texture VRAM starts */
-#define s1st_tex_addr       CALLF(0x06013BEC, u32, (s32))          /* texture handle i's VRAM address */
-#define s1st_tex_set        CALLF(0x06013A80, u32, (s32, s32, s32, s32, u32, s32))  /* (i, w, h, shift, src, kind) */
-#define gfs_1B2D0           CALLF(0x0601B2D0, void, (s32 *, s32 *, s32 *))   /* GFS: three figures */
-#define s1st_dsp_job_new    CALLF(0x06015174, s32, (u32, u32, u32, u32))    /* (program, params, callback, period) */
-#define s1st_dsp_job_chain  CALLF(0x060152A0, s32, (u32, u32, u32))         /* a job chained after the last one */
-#define s1st_dsp_job_link   CALLF(0x06015254, s32, (s32, s32))              /* job b chained after job a */
-#define s1st_dsp_tick       CALLF(0x06014E20, s32, (s32))                   /* a job's callbacks, then started */
+#define s1st_print_str      CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* a string at a text cell */
+#define s1st_print_hex      CALLF(FN1ST(0x0600D2B4), void, (u32, u32))    /* eight hex digits at a text cell */
+#define s1st_text_cell      CALLF(FN1ST(0x06013C7C), u32, (s32, s32))     /* the debug text layer's cell (x, y) */
+#define s1st_slave_func     CALLF(FN1ST(0x0600E86C), void, (u32, s32))    /* a function run on the slave SH-2 */
+#define s1st_tex_top        CALLF(FN1ST(0x06013C0C), u32, (void))         /* where the free texture VRAM starts */
+#define s1st_tex_addr       CALLF(FN1ST(0x06013BEC), u32, (s32))          /* texture handle i's VRAM address */
+#define s1st_tex_set        CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, u32, s32))  /* (i, w, h, shift, src, kind) */
+#define gfs_1B2D0           CALLF(FN1ST(0x0601B2D0), void, (s32 *, s32 *, s32 *))   /* GFS: three figures */
+#define s1st_dsp_job_new    CALLF(FN1ST(0x06015174), s32, (u32, u32, u32, u32))    /* (program, params, callback, period) */
+#define s1st_dsp_job_chain  CALLF(FN1ST(0x060152A0), s32, (u32, u32, u32))         /* a job chained after the last one */
+#define s1st_dsp_job_link   CALLF(FN1ST(0x06015254), s32, (s32, s32))              /* job b chained after job a */
+#define s1st_dsp_tick       CALLF(FN1ST(0x06014E20), s32, (s32))                   /* a job's callbacks, then started */
 #define s1st_push_matrix    CALLF(0x06015620, void, (void))
 #define s1st_pop_matrix     CALLF(0x06015650, void, (void))
-#define s1st_load_matrix    CALLF(0x0600CC60, void, (u8 *))
-#define s1st_0FAE8          CALLF(0x0600FAE8, void, (void))        /* SGL: a matrix helper */
-#define s1st_calc_point     CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point through the matrix */
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* cosine of an angle (16.16) */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_0CE84          CALLF(0x0600CE84, void, (s8 *))        /* SGL: a screen step (the cells' bytes) */
+#define s1st_load_matrix    CALLF(FN1ST(0x0600CC60), void, (u8 *))
+#define s1st_0FAE8          CALLF(FN1ST(0x0600FAE8), void, (void))        /* SGL: a matrix helper */
+#define s1st_calc_point     CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point through the matrix */
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))          /* cosine of an angle (16.16) */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_0CE84          CALLF(FN1ST(0x0600CE84), void, (s8 *))        /* SGL: a screen step (the cells' bytes) */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* SHC's signed division r4 / r5 */
 #define x006_light_get      CALLF(0x06043E5C, u8 *, (void))        /* export 29: the light (+104 its matrix) */
 #define x006_light_vector   CALLF(0x06043E44, void, (s32, s32, s32))   /* export 27 */
@@ -63,9 +63,9 @@
 /* calls, declared with the registers they read (funcdiff compares only those) */
 #define x002_cut_begin      CALLF(0x0602A330, s32, (void))         /* X002 export 68 (cutscene_begin) */
 #define x002_cut_end        CALLF(0x0602A33C, s32, (void))         /* X002 export 69 (cutscene_end) */
-#define s1st_fade_out       CALLF(0x0601423C, void, (u32, s32))    /* to black (layers, frames) */
-#define s1st_fade_back      CALLF(0x06014260, void, (u32, s32))    /* back in (layers, frames) */
-#define s1st_fade_wait0     CALLF(0x06014090, void, (void))        /* until the fade is done */
+#define s1st_fade_out       CALLF(FN1ST(0x0601423C), void, (u32, s32))    /* to black (layers, frames) */
+#define s1st_fade_back      CALLF(FN1ST(0x06014260), void, (u32, s32))    /* back in (layers, frames) */
+#define s1st_fade_wait0     CALLF(FN1ST(0x06014090), void, (void))        /* until the fade is done */
 
 /* the scene objects' start (lib_objects.c) */
 LIBSYM(X1DLMAN2, 0x06064268) extern u8 *sc_map_header;         /* the map's header (MPD) */
@@ -364,8 +364,8 @@ LIB(X1DREAM, 0x060609F4) void sc_dma_level2(void)
 
     sc_dma_fn[0] = 0x060041D2;
     sc_dma_fn[1] = 0x0600405A;
-    sc_dma_fn[2] = 0x0600406C;
-    MEM16(0x0600406C + 8) = MEM16(0x0600405A + 8);
+    sc_dma_fn[2] = FN1ST(0x0600406C);
+    MEM16(FN1ST(0x0600406C) + 8) = MEM16(0x0600405A + 8);
 #pragma GCC unroll 1        /* else the four tests are unrolled past the slot */
     for (k = 0; k <= 3; k++)
         if (MEM32(p + (86 + k) * 4) == 0x25FE0020)

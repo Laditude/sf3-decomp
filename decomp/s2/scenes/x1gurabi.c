@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_0CE84 ((s32 (*)())0x0600CE84)
+#define s1st_0CE84 ((s32 (*)())FN1ST(0x0600CE84))
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define x022_ask_yes_no ((s32 (*)())0x0607045C)
-#define f_0605E420 ((s32 (*)())0x0605E420)
+#define f_0605E420 ((s32 (*)())FN(0x0605E420))
 #define f_06062A48 ((s32 (*)())FN(0x06062A48))
 undefined4 f_0605E06C(void);
 void f_0605E108(void);
@@ -618,7 +618,7 @@ ORIG(0x0605EA80) void f_0605EA80(void)
   uVar4 = *(undefined4 *)(iVar2 + 0x14);
   iVar2 = x022_actor_get(0x14);
   x022_camera_move((int)(short)((uint)*(undefined4 *)(iVar2 + 0xc) >> 0x10) << 0x10,0xffaa0000,
-                   (s16)((int)(short)((uint)uVar4 >> 0x10) << 0x10),1);
+                   (int)(short)((uint)uVar4 >> 0x10) << 0x10,1);   /* whole: an s16 cast made it 0 */
   x022_actor_set_anim(0x40,2);
   x022_actor_walk_to(0x40,0xf00000,0x5900000);
   x022_actor_wait_move(0x40);

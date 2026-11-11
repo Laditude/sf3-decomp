@@ -92,41 +92,41 @@ struct fs3_pend { u32 addr; s32 p4; s32 f8; s32 f12; s32 busy; };   /* +8 bytes,
 
 /* ---- calls out of this part ---- */
 
-#define fs3_sector_read     CALLF(0x0601A048, s32, (s32, s32, u8 *, s32))    /* (handle, 1, buffer, bytes): bytes read, or an error */
+#define fs3_sector_read     CALLF(FN(0x0601A048), s32, (s32, s32, u8 *, s32))    /* (handle, 1, buffer, bytes): bytes read, or an error */
 #define fs3_div             CALLF(0x06020E14, s32, (s32, s32))               /* signed divide (0 for a zero divisor) */
-#define fs3_scu_dma_set     CALLF(0x0600EFA8, void, (u32 *, s32))            /* SCU DMA: the parameter block */
-#define fs3_scu_dma_go      CALLF(0x0600F02C, void, (s32))
-#define fs3_scu_dma_run     CALLF(0x0600F0B4, void, (u32, u32))              /* (destination, size) */
-#define fs3_scu_dma_state   CALLF(0x0600F0D4, void, (s32 *, s32))
-#define fs3_cpudma_do       CALLF(0x0600DEDC, void, (u32, u32, s32, s32))    /* (source, destination, bytes, kind) */
-#define fs3_cpudma_busy     CALLF(0x0600F108, s32, (s32))
+#define fs3_scu_dma_set     CALLF(FN(0x0600EFA8), void, (u32 *, s32))            /* SCU DMA: the parameter block */
+#define fs3_scu_dma_go      CALLF(FN(0x0600F02C), void, (s32))
+#define fs3_scu_dma_run     CALLF(FN(0x0600F0B4), void, (u32, u32))              /* (destination, size) */
+#define fs3_scu_dma_state   CALLF(FN(0x0600F0D4), void, (s32 *, s32))
+#define fs3_cpudma_do       CALLF(FN(0x0600DEDC), void, (u32, u32, s32, s32))    /* (source, destination, bytes, kind) */
+#define fs3_cpudma_busy     CALLF(FN(0x0600F108), s32, (s32))
 
 /* calls into this part (by address) */
-#define fs3_stream_read     CALLF(0x0601CAD4, s32, (struct fs3_stream *, u8 *, s32))
-#define fs3_stream_u8       CALLF(0x0601CB94, u8, (struct fs3_stream *, s32 *))
-#define fs3_stream_u16      CALLF(0x0601CBC0, u16, (struct fs3_stream *, s32 *))
-#define fs3_stream_u16_both CALLF(0x0601CBEC, u16, (struct fs3_stream *, s32 *))
-#define fs3_stream_u32_both CALLF(0x0601CC40, u32, (struct fs3_stream *, s32 *))
-#define fs3_stream_u32      CALLF(0x0601CC8C, u32, (struct fs3_stream *, s32 *))
-#define fs3_stream_len_byte CALLF(0x0601CCB4, u8, (struct fs3_stream *, s32 *))
-#define fs3_xfer_set_unit   CALLF(0x0601D178, void, (struct fs3_xfer *, s32))
-#define fs3_xfer_set_mode   CALLF(0x0601D164, s32, (struct fs3_xfer *, s32))
-#define fs3_xfer_step       CALLF(0x0601D3AC, s32, (struct fs3_hnd *, s32 *))
-#define fs3_xfer_chunk_get  CALLF(0x0601D4B0, void, (struct fs3_hnd *))
-#define fs3_xfer_pend_make  CALLF(0x0601D538, u32, (struct fs3_xfer *))
-#define fs3_xfer_ready      CALLF(0x0601D81C, s32, (struct fs3_xfer *))
-#define fs3_xfer_start      CALLF(0x0601D884, s32, (struct fs3_hnd *))
-#define fs3_xfer_poll       CALLF(0x0601D954, s32, (struct fs3_xfer *))
-#define fs3_xfer_space      CALLF(0x0601D9F0, s32, (struct fs3_xfer *))
-#define fs3_copy_tail       CALLF(0x0601D9BC, void, (s32, u8 *, u32 *))
-#define fs3_pend_new        CALLF(0x0601DA04, u32, (struct fs3_xfer *, s32))
-#define fs3_pend_done       CALLF(0x0601DA3C, void, (struct fs3_xfer *, struct fs3_pend *))
-#define fs3_cpudma_start    CALLF(0x0601D678, void, (s32, u32, s32, u32, s32, s32))
-#define fs3_cpudma_poll     CALLF(0x0601D6E8, s32, (s32))
-#define fs3_cpudma_ready    CALLF(0x0601D66C, s32, (s32))
-#define fs3_chunk_new       CALLF(0x0601DB14, u32, (struct fs3_hnd *, s32))
-#define fs3_chunk_prep      CALLF(0x0601DB3C, s32, (struct fs3_chunk *, u32))
-#define fs3_chunk_put       CALLF(0x0601DB64, void, (struct fs3_hnd *, u32, s32))
+#define fs3_stream_read     CALLF(FN(0x0601CAD4), s32, (struct fs3_stream *, u8 *, s32))
+#define fs3_stream_u8       CALLF(FN(0x0601CB94), u8, (struct fs3_stream *, s32 *))
+#define fs3_stream_u16      CALLF(FN(0x0601CBC0), u16, (struct fs3_stream *, s32 *))
+#define fs3_stream_u16_both CALLF(FN(0x0601CBEC), u16, (struct fs3_stream *, s32 *))
+#define fs3_stream_u32_both CALLF(FN(0x0601CC40), u32, (struct fs3_stream *, s32 *))
+#define fs3_stream_u32      CALLF(FN(0x0601CC8C), u32, (struct fs3_stream *, s32 *))
+#define fs3_stream_len_byte CALLF(FN(0x0601CCB4), u8, (struct fs3_stream *, s32 *))
+#define fs3_xfer_set_unit   CALLF(FN(0x0601D178), void, (struct fs3_xfer *, s32))
+#define fs3_xfer_set_mode   CALLF(FN(0x0601D164), s32, (struct fs3_xfer *, s32))
+#define fs3_xfer_step       CALLF(FN(0x0601D3AC), s32, (struct fs3_hnd *, s32 *))
+#define fs3_xfer_chunk_get  CALLF(FN(0x0601D4B0), void, (struct fs3_hnd *))
+#define fs3_xfer_pend_make  CALLF(FN(0x0601D538), u32, (struct fs3_xfer *))
+#define fs3_xfer_ready      CALLF(FN(0x0601D81C), s32, (struct fs3_xfer *))
+#define fs3_xfer_start      CALLF(FN(0x0601D884), s32, (struct fs3_hnd *))
+#define fs3_xfer_poll       CALLF(FN(0x0601D954), s32, (struct fs3_xfer *))
+#define fs3_xfer_space      CALLF(FN(0x0601D9F0), s32, (struct fs3_xfer *))
+#define fs3_copy_tail       CALLF(FN(0x0601D9BC), void, (s32, u8 *, u32 *))
+#define fs3_pend_new        CALLF(FN(0x0601DA04), u32, (struct fs3_xfer *, s32))
+#define fs3_pend_done       CALLF(FN(0x0601DA3C), void, (struct fs3_xfer *, struct fs3_pend *))
+#define fs3_cpudma_start    CALLF(FN(0x0601D678), void, (s32, u32, s32, u32, s32, s32))
+#define fs3_cpudma_poll     CALLF(FN(0x0601D6E8), s32, (s32))
+#define fs3_cpudma_ready    CALLF(FN(0x0601D66C), s32, (s32))
+#define fs3_chunk_new       CALLF(FN(0x0601DB14), u32, (struct fs3_hnd *, s32))
+#define fs3_chunk_prep      CALLF(FN(0x0601DB3C), s32, (struct fs3_chunk *, u32))
+#define fs3_chunk_put       CALLF(FN(0x0601DB64), void, (struct fs3_hnd *, u32, s32))
 
 /* ---- the directory file's byte stream ---- */
 

@@ -14,16 +14,16 @@
  * 2026 (scenes.py inner_words()). */
 #include "scene.h"
 
-#define s1st_hook_reset     CALLF(0x06010708, void, (void))
-#define s1st_task_off       CALLF(0x060150CC, void, (void))
-#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))
-#define s1st_dsp_release    CALLF(0x060150F0, void, (void))
+#define s1st_hook_reset     CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_off       CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))
+#define s1st_dsp_release    CALLF(FN1ST(0x060150F0), void, (void))
 #define x007_e17            CALLF(0x060545CC, void, (s32))         /* X007 export 17 */
 #define x012_weapon_range   CALLF(0x060702C4, s32, (s32, s16 *, s16 *))   /* X012 export 59 */
 #define x012_attack_cell    CALLF(0x060700F0, s32, (s32, s32, s32, s32, s32, s16 *, s16 *, u16 *, u16 *))  /* 20 */
 #define x012_region_check   CALLF(0x0607018C, s32, (s32, s16 *, s16 *, s16 *, s16 *))   /* X012 export 33 */
 #define x012_block_hostiles CALLF(0x06070378, void, (u16 *, s32, s32))   /* X012 export 74 */
-#define s1st_hex_cells      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells (value, cell) */
+#define s1st_hex_cells      CALLF(FN1ST(0x0600D2B4), void, (u32, s32))    /* eight hex digits into text cells (value, cell) */
 
 #define FADE_LAYERS         MEM32(0x06023AF0)      /* the scene system's fade layers and length */
 #define FADE_FRAMES         MEM32(0x06023AF4)

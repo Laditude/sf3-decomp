@@ -10,13 +10,13 @@
                                                        in .rodata (0x06074450); set here so other modules build as
                                                        they were */
 
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))
-#define s1st_load_flush     CALLF(0x06011F7C, void, (void))
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
-#define s1st_task_remove    CALLF(0x06010D14, s32, (u32))          /* a task removed by its function */
-#define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address; 0 its own) */
-#define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))
+#define s1st_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
+#define s1st_task_remove    CALLF(FN1ST(0x06010D14), s32, (u32))          /* a task removed by its function */
+#define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address; 0 its own) */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address) */
 #define x002_scene_files    CALLF(0x0602A00C, s32, (s32))          /* export 1 */
 #define x002_flag           CALLF(0x0602A090, s32, (s32))          /* export 12: event flag n set */
 #define x002_flag_set       CALLF(0x0602A09C, void, (u32))         /* export 13 */
@@ -57,12 +57,12 @@
 #define x003_say            CALLF(0x060368A8, void, (s32, s32, s32, s32))   /* export 14: a message (id, x, y, flags) */
 #define x003_msg_arg_set    CALLF(0x06036914, s32, (s32, s32))     /* export 23: a message argument (value, kind) */
 #define x003_close_all      CALLF(0x060369D4, void, (void))        /* export 39: the message windows closed */
-#define s1st_sound          CALLF(0x060128E8, void, (s32))
-#define s1st_sound_wait     CALLF(0x0601276C, void, (void))        /* frames waited for the jingle */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), void, (s32))
+#define s1st_sound_wait     CALLF(FN1ST(0x0601276C), void, (void))        /* frames waited for the jingle */
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the unit matrix pushed */
 #define s1st_15650          CALLF(0x06015650, s32, (void))         /* the matrix popped */
-#define s1st_9BF8           CALLF(0x06009BF8, void, (u32, u32, s32))   /* the camera (position, target, roll) */
-#define s1st_C9F4           CALLF(0x0600C9F4, void, (s32 *, s32 *))   /* a point's screen position */
+#define s1st_9BF8           CALLF(FN1ST(0x06009BF8), void, (u32, u32, s32))   /* the camera (position, target, roll) */
+#define s1st_C9F4           CALLF(FN1ST(0x0600C9F4), void, (s32 *, s32 *))   /* a point's screen position */
 #define x002_face           CALLF(0x0602A324, s32, (s32))          /* export 67: an actor's portrait (face), -1 none */
 #define x021_yes_no         CALLF(0x0606809C, s32, (s32))          /* X021 export 13: the Yes/No window (0 Yes) */
 #define CAMERA_POS          0x06023AE0             /* the camera's position (16.16 x, y, z) */
@@ -130,13 +130,13 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
         *px = 280;
     *py = *y > 119 ? *y - 48 - h : *y + 48 + h;
 }
-#define s1st_fade           CALLF(0x0601417C, void, (u32, s32, s16 *))   /* a colour offset (mask, frames, RGB) */
-#define s1st_sequence       CALLF(0x060141A4, void, (u32, u32))    /* a colour sequence started (mask, table) */
+#define s1st_fade           CALLF(FN1ST(0x0601417C), void, (u32, s32, s16 *))   /* a colour offset (mask, frames, RGB) */
+#define s1st_sequence       CALLF(FN1ST(0x060141A4), void, (u32, u32))    /* a colour sequence started (mask, table) */
 #define COLOUR_BASE         ((s16 *)0x0602194C)    /* 1ST's fade-in target (R, G, B) */
 #define SEQUENCE            0x06021944             /* word: 1ST's colour sequence running (0 none) */
 #define FLASH_TABLE         0x06075CC8             /* the flash's sequence (its +18 the step) */
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
-#define s1st_14354          CALLF(0x06014354, void, (s32, s32, s32))   /* a number on the debug screen (value, x, y) */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_14354          CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* a number on the debug screen (value, x, y) */
 #define x005_obj_move_to    CALLF(0x0603C930, s32, (u8 *, s32, s32, s32))   /* export 4 */
 #define x005_obj_set_anim   CALLF(0x0603C948, s32, (u8 *, s32))    /* export 6 */
 #define x005_obj_wait_move  CALLF(0x0603C9F0, void, (u8 *))        /* export 20 */
@@ -149,22 +149,22 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
 #define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
 #define VANISH_SCRIPT       0x06075E74             /* parks an actor off the map */
 #define PUFF_SCRIPT         0x06075E60             /* the vanishing's effect */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (0x280: none) */
-#define s1st_handle_free    CALLF(0x060139F8, void, (s32))
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
-#define s1st_dma_copy       CALLF(0x06016E04, s32, (u32, u32, s32))    /* (destination, source, bytes) */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle (0x280: none) */
+#define s1st_handle_free    CALLF(FN1ST(0x060139F8), void, (s32))
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
+#define s1st_dma_copy       CALLF(FN1ST(0x06016E04), s32, (u32, u32, s32))    /* (destination, source, bytes) */
 #define TINT_VRAM           0x06077580             /* word: the Gouraud table's VDP1 address */
 #define TINT_HANDLE         0x06077584             /* s16: its handle */
 #define TINT_ACTORS         ((s16 *)0x06077540)    /* the 32 tinted actors (-1 free, -2 taken) */
 #define TINT_COLOURS        ((u16 *)0x06077590)    /* their four colours each */
-#define s1st_load_cb        CALLF(0x06012238, s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
+#define s1st_load_cb        CALLF(FN1ST(0x06012238), s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
                                                       address, offset, bytes, callback, its argument) */
 #define x002_class_tier     CALLF(0x0602A1BC, s32, (s32))          /* export 37: 2 above class 71, 1 above 31 */
 #define CHAR_SPRITES        0x06075EE0             /* 60 rows of 28 bytes: s16 id, s16 file, then {sector, size / 16}
                                                       by class tier x 2 + variant */
 #define scene_obj           CALLF(0x0605E048, u8 *, (s32))         /* the scene's slot 6: its object id (< 0x4000) */
 #define scene_obj2          CALLF(0x0605E054, u8 *, (s32))         /* the scene's slot 7: object id - 0x4000 */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
 #define x006_sky_redraw     CALLF(0x06043E50, void, (void))        /* X006 export 28 */
 #define ROT_LEFT            0x06076570             /* word: the rotation's frames left (0 none) */
 #define ROT_HALF            0x06077698             /* word: half its frames */
@@ -175,12 +175,12 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
 #define ROT_P               0x060776A8             /* word: the pitch x 360 */
 #define ROT_Y               0x060776A0             /* word: the yaw x 360 */
 #define ROT_MODE            0x060776B8             /* byte: 1 also rolls with the yaw's speed */
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* integer square root */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* SGL's slMulFX: a 16.16 product */
-#define s1st_sqrtfx         CALLF(0x0600A6E4, s32, (s32))          /* 0x0600A6B8's << 8: a 16.16 root */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
+#define s1st_isqrt          CALLF(FN1ST(0x0600A6B8), s32, (s32))          /* integer square root */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* SGL's slMulFX: a 16.16 product */
+#define s1st_sqrtfx         CALLF(FN1ST(0x0600A6E4), s32, (s32))          /* 0x0600A6B8's << 8: a 16.16 root */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle from (dz, dx) */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
 #define CAMINFO_EYE         0x060776B0             /* word: the object the camera looks from */
 #define CAMINFO_AT          0x06077694             /* word: the object it looks at */
 #define CAMINFO_TRACK       0x060776A4             /* byte: 1 the two objects follow the camera instead */
@@ -191,9 +191,9 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
 #define SPOT_SCRIPT         0x06076574             /* a spotlight's script */
 #define BALLOON_SCRIPT      0x06076578             /* a balloon's script (its frame 0x06072BD8) */
 #define x003_window_close_se CALLF(0x06036830, void, (u32))       /* X003 export 4: a window closed, with its sound */
-#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
                                                                                byte offset, bytes) */
-#define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
+#define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
                                                                                offset, bytes), address 0: read ahead */
 #define FACES               0x060765B0             /* faces 0-299: file, byte offset, bytes (file -1: none) */
 #define FACE_BUF            0x060B9000             /* where a face's file part is loaded */
@@ -206,7 +206,7 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
 #define PC0                 0x060778C0             /* byte: the mouth moves when set (every other frame) */
 #define PORTRAIT(i)         ((u8 *)PORTRAITS + (i) * 164)
 #define x003_cmd_link       CALLF(0x06036884, void, (u32, u8 *, s32))   /* X003 export 11: (list, command, priority) */
-#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* a random 16-bit value */
+#define s1st_rand16         CALLF(FN1ST(0x0600E820), s32, (void))         /* a random 16-bit value */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* SHC's signed division (0 for b = 0) */
 #define x022_mod(a, b)      ((a) - s1st_div((a), (b)) * (b))       /* a remainder the way SHC makes it (a for b = 0) */
 #define MOUTH               0x06023ADC             /* word: the speaker's mouth (X003's lip flap; its low byte) */
@@ -226,8 +226,8 @@ static inline __attribute__((always_inline)) s32 x022_blink_step(u8 *p, s32 base
     b = (m5 + m6) / 2;
     return (m1 + x022_mod(r4, b)) / 2;
 }
-#define s1st_decompress     CALLF(0x06012FF8, void, (u32, u32))    /* (source, destination) */
-#define s1st_vdp_queue      CALLF(0x0601700C, s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), void, (u32, u32))    /* (source, destination) */
+#define s1st_vdp_queue      CALLF(FN1ST(0x0601700C), s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
                                                                            destination, bytes; 0 refused) */
 #define x003_window         CALLF(0x06036818, u32, (s32, s32, s32, s32, s32))   /* X003 export 2: a window (x, y, w, h,
                                                                                     kind) */
@@ -237,7 +237,7 @@ static inline __attribute__((always_inline)) s32 x022_blink_step(u8 *p, s32 base
 #define CUR                 PORTRAIT((s8)MEM8(PCUR))   /* the current portrait */
 #define ALIAS5(t, a, b, c, d, e) (!(t)[a] ? ~(a) : !(t)[b] ? ~(b) : !(t)[c] ? ~(c) : !(t)[d] ? ~(d) : !(t)[e] ? ~(e) : -999)
 #define x003_init           CALLF(0x06036800, void, (s32))         /* X003 export 0: the text system reset (small) */
-#define s1st_debug_value    CALLF(0x0601431C, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_debug_value    CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
 #define PAD_PRESSED         0x060214B0             /* u16: the pad's buttons newly pressed */
 
 ORIG(0x06070504) void x022_task(void);

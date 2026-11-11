@@ -5,8 +5,8 @@
 #include "scene.h"
 
 #define S05_GS                  ((u8 *)MEM32(0x0602A054))              /* the game state: +0x101 the front */
-#define s05_cos                 CALLF(0x060057E0, s32, (s32))          /* SGL's slCos (16.16) */
-#define s05_mulfx               CALLF(0x0600A6AC, s32, (s32, s32))     /* SGL's slMulFX */
+#define s05_cos                 CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's slCos (16.16) */
+#define s05_mulfx               CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* SGL's slMulFX */
 #define s05_light_vector        CALLF(0x06043E44, void, (s32, s32, s32))   /* X006 export 27 */
 #define s05_set_hooks           CALLF(0x06043D24, void, (const void *))    /* X006 export 3: the map's hooks */
 #define S05_FRONT_ALT           4                                      /* the front with its own object lists */

@@ -8,7 +8,7 @@
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                        test needs libgcc's __lshrsi3_r0, not linked; as x005.c) */
 
-#define s1st_random         CALLF(0x060137BC, s32, (s32))          /* 0 .. n-1 */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))          /* 0 .. n-1 */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11: a unit's record */
 #define x002_spell          CALLF(0x0602A1D4, u8 *, (s32))         /* export 39: a spell's 20-byte row */
 #define x014_model          CALLF(0x0608836C, s32, (s32))          /* X014 export 73: a unit's combat model */

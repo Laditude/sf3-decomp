@@ -16,9 +16,9 @@ ORIG(0x0605FB44) void sc_card_end_draw(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_CC7C ((s32 (*)())0x0600CC7C)
-#define s1st_fade_white ((s32 (*)())0x06014284)
-#define f_0605FBA0 ((s32 (*)())0x0605FBA0)
+#define s1st_CC7C ((s32 (*)())FN1ST(0x0600CC7C))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
+#define f_0605FBA0 ((s32 (*)())FN(0x0605FBA0))
 undefined4 f_0605E1CC(void);
 
 ORIG(0x0605E1CC) undefined4 f_0605E1CC(void)

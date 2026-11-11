@@ -20,11 +20,11 @@
 
 #define s1st_rot_x          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
 #define s1st_rot_y          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
-#define s1st_rot_z          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
-#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
+#define s1st_rot_z          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file loaded now (id, address,
                                                                        byte offset, bytes) */
-#define s1st_tex_free       CALLF(0x060139F8, s32, (s32))          /* a VDP1 texture slot freed */
-#define s1st_E590           CALLF(0x0600E590, void, (s32))
+#define s1st_tex_free       CALLF(FN1ST(0x060139F8), s32, (s32))          /* a VDP1 texture slot freed */
+#define s1st_E590           CALLF(FN1ST(0x0600E590), void, (s32))
 #define x006_map_set_visible_rect   CALLF(0x06043E08, s32, (s32, s32, s32, s32, s32))   /* X006 22 (on, x0, z0,
                                                                        x1, z1): objects culled outside */
 #define x006_map_reload_backdrop    CALLF(0x06043E68, s32, (void))   /* X006 30 */

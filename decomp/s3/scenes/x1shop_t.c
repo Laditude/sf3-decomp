@@ -13,9 +13,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_11560 ((s32 (*)())0x06011560)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_tex_free ((s32 (*)())0x060139F8)
+#define s1st_11560 ((s32 (*)())FN1ST(0x06011560))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_tex_free ((s32 (*)())FN1ST(0x060139F8))
 #define x003_elem_attach ((s32 (*)())0x06036884)
 #define x008_texts_free ((s32 (*)())0x06054590)
 #define x022_face_load ((s32 (*)())0x060704B0)

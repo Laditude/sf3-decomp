@@ -24,8 +24,8 @@
 #define SL_SLOT      ((volatile u8 *)SL_CUR)
 #define SL_RAM       0x25A00000
 
-#define sl_sgl_cmd   CALLF(0x06004EA0, s32, (s32, s32))     /* SGL: a system command (4 before the driver copy, 3 after) */
-#define sl_sgl_synch CALLF(0x0600E722, void, (void))        /* SGL: the frame's synch (the command done) */
+#define sl_sgl_cmd   CALLF(FN(0x06004EA0), s32, (s32, s32))     /* SGL: a system command (4 before the driver copy, 3 after) */
+#define sl_sgl_synch CALLF(FN(0x0600E722), void, (void))        /* SGL: the frame's synch (the command done) */
 #define sl_memset    CALLF(0x06020EB4, void *, (u32, s32, u32))
 #define sl_memcpy    CALLF(0x06020F08, void, (u32, u32, u32))
 

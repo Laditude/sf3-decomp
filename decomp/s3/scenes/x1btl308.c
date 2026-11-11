@@ -6,7 +6,7 @@
  * outside (the AI, placement and targeting hooks) X012's. */
 #include "scene.h"
 
-#define s1st_fade_white     CALLF(0x06014284, void, (u32, s32))
+#define s1st_fade_white     CALLF(FN1ST(0x06014284), void, (u32, s32))
 #define b308_memcpy         CALLF(0x06020F08, void, (void *, const void *, u32))
 #define x005_new_obj        CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* X005 2: an object (sprite, x, y, z) */
 #define x005_script         CALLF(0x0603C93C, void, (u8 *, u32))    /* X005 5 */

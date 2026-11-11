@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
 #define s1st_05708 ((s32 (*)())0x06005708)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
 void f_0605E088(void);
 void f_0605E494(undefined2 *param_1,short param_2,short param_3,uint param_4,uint param_5, undefined2 param_6,ushort param_7);
 void f_0605E54C(void);
@@ -592,10 +592,10 @@ ORIG(0x0605FF44) void f_0605FF44(word *param_1,word *param_2,int param_3,int par
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define s1st_memset ((s32 (*)())0x06020EB4)
-#define FUN_0601566a ((s32 (*)())0x0601566A)
+#define FUN_0601566a ((s32 (*)())FN1ST(0x0601566A))
 undefined4 f_0605E148(void);
 
 ORIG(0x0605E148) undefined4 f_0605E148(void)
@@ -612,7 +612,7 @@ ORIG(0x0605E148) undefined4 f_0605E148(void)
   f_0605E9E8();
   bVar1 = false;
   f_0605ED48();
-  s1st_task_add(0x605e54c,0x100);
+  s1st_task_add(FN(0x0605E54C),0x100);
   s1st_wait_frames(1);
   s1st_fade_in(0x73,0x1e);
   s1st_fade_wait();
@@ -667,9 +667,9 @@ ORIG(0x0605E148) undefined4 f_0605E148(void)
     }
     if ((*(volatile s8 *)0x06060D58) == '\x02') {
       s1st_fade_white(0x73,1);
-      s1st_task_remove(0x605e54c);
+      s1st_task_remove(FN(0x0605E54C));
       (*(volatile u32 *)0x06060CE8) = 0x96;
-      s1st_task_add(0x605e088,0x100);
+      s1st_task_add(FN(0x0605E088),0x100);
       s1st_fade_wait();
       s1st_fade_in(0x73,0x3c);
       (*(volatile s8 *)0x06060D58) = '\x03';
@@ -698,8 +698,8 @@ LAB_0605e3f6:
   bVar1 = true;
   if ((*(volatile s8 *)0x06060D58) != '\x03') {
     s1st_fade_white(0x73,1);
-    s1st_task_remove(0x605e54c);
-    s1st_task_add(0x605e088,0x100);
+    s1st_task_remove(FN(0x0605E54C));
+    s1st_task_add(FN(0x0605E088),0x100);
     s1st_fade_wait();
     s1st_fade_in(0x73,0x3c);
     s1st_fade_wait();

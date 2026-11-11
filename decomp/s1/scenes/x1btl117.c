@@ -4,10 +4,10 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_object_id_alloc ((s32 (*)())0x06054530)
 #define x007_statics_place ((s32 (*)())0x06054518)
@@ -332,6 +332,9 @@ ORIG(0x0605ED6C) void f_0605ED6C(void)
 
 ORIG(0x0605F434) void f_0605F434(undefined4 param_1,undefined4 param_2,int param_3,int param_4)
 {
+  /* funcdiff: --stub 06070000=0,060700E4=0,0607018C=0,06070198=0,060701A4=0,060701B0=0,060701E0=0,060701F8=0,06070210=0,0607024C=0,06070288=0 --nargs 06070000=1,060700E4=2,0607018C=3,06070198=1,060701A4=3,060701B0=2,060701E0=2,060701F8=2,06070210=2,0607024C=2,06070288=0,027180E0=2 --stub-captured */
+  /* scene_test's automatic stubs, with the port's hook 0x027180E0 compared by the two registers it reads (r6 and r7
+   * are set inside before use) */
   int iVar1;
   dword dVar2;
   int a1;
@@ -396,7 +399,8 @@ ORIG(0x0605F434) void f_0605F434(undefined4 param_1,undefined4 param_2,int param
   x012_e19(0xf,0x80,dVar2,param_4);
   x012_cost_fill(10,iVar1,dVar2,param_4);
   iVar1 = 1;
-  (*(code *)0x27180e0)(0xf);
+  (*(code *)0x27180e0)(0xf,1);   /* the port's hook reads r5 too (its low nibble and a mask; every other file passes
+                                  * it); 11 Nov 2026: the 1 was left out */
   x012_cost_fill(10,iVar1,dVar2,param_4);
   x012_e19(0xf,0x80,dVar2,param_4);
   x012_cost_fill(10,a1,dVar2,param_4);

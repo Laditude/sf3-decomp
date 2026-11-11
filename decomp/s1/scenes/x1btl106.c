@@ -4,11 +4,11 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_print_str ((s32 (*)())0x0600D298)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_print_str ((s32 (*)())FN1ST(0x0600D298))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define x007_unit_vanish ((s32 (*)())0x060545C0)
 #define FUN_06070480 ((s32 (*)())0x06070480)
@@ -714,6 +714,10 @@ ORIG(0x0605F210) void f_0605F210(undefined4 param_1,undefined4 param_2,int param
 
 ORIG(0x0605F7D0) undefined4 f_0605F7D0(short param_1,int param_2,int param_3,undefined2 *param_4,undefined2 *param_5)
 {
+  /* funcdiff: --stub 060111C0=0,0607018C=0,060701B0=0,060701BC=0,060701C8=0,060701D4=0,060701EC=0,060701F8=0,060702D0=0 --nargs 060111C0=1,0607018C=3,060701B0=2,060701BC=1,060701C8=2,060701D4=2,060701EC=1,060701F8=2,060702D0=0 --stub-captured */
+  /* scene_test's automatic stubs, with export 41 (0x060701EC) compared by r4 alone: this AI hook runs with X012
+   * loaded, whose export 41 (x012_ai_trigger_mask, 0x06073D98) reads only the unit; the second call's r5 is what
+   * f_06060FE0 left (11 Nov 2026) */
   uint uVar1;
   undefined4 uVar2;
   short sVar3;

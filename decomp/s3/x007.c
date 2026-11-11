@@ -146,72 +146,72 @@
 #define x011_map_menu       CALLF(0x060680FC, s32, (s32))          /* export 21: the battle map's menu (-1 closed) */
 
 /* 1ST */
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
-#define s1st_task_remove    CALLF(0x06010D14, s32, (void *))       /* a task removed by its function */
-#define s1st_text_free      CALLF(0x060139F8, s32, (u32))          /* a text handle freed */
-#define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
-#define s1st_debug_value    CALLF(0x0601431C, void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
-#define s1st_debug_value2   CALLF(0x06014354, void, (s32, s32, s32))   /* the same, shorter */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_load_part      CALLF(0x060124DC, s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
+#define s1st_task_remove    CALLF(FN1ST(0x06010D14), s32, (void *))       /* a task removed by its function */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a text handle freed */
+#define s1st_clear_words    CALLF(FN1ST(0x0601706C), void, (u32, s32))    /* n words cleared */
+#define s1st_debug_value    CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* (value, x, y); only in debug mode */
+#define s1st_debug_value2   CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* the same, shorter */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_load_part      CALLF(FN1ST(0x060124DC), s32, (s32, u32, u32, u32))   /* part of a file (id, address, byte
                                                                               offset, size) */
-#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* a random 16-bit value */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
+#define s1st_rand16         CALLF(FN1ST(0x0600E820), s32, (void))         /* a random 16-bit value */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
 #define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (texts, gouraud tables) */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, s32, s32))
-#define s1st_15174          CALLF(0x06015174, s32, (s32, u32, u32, s32))   /* (17, list, function, 1) */
-#define s1st_152A0          CALLF(0x060152A0, s32, (s32, u32, s32))        /* (34, list, 0) */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle (texts, gouraud tables) */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, s32, s32))
+#define s1st_15174          CALLF(FN1ST(0x06015174), s32, (s32, u32, u32, s32))   /* (17, list, function, 1) */
+#define s1st_152A0          CALLF(FN1ST(0x060152A0), s32, (s32, u32, s32))        /* (34, list, 0) */
 /* 1ST's 3D helpers around a polygon list's draw (roles to come) */
 #define s1st_15620          CALLF(0x06015620, s32, (void))
-#define s1st_055BC          CALLF(0x060055BC, s32, (s32, s32, s32))
-#define s1st_156F0          CALLF(0x060156F0, s32, (s32, s32, s32))
-#define s1st_09B54          CALLF(0x06009B54, s32, (s32))
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), s32, (s32, s32, s32))
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), s32, (s32, s32, s32))
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), s32, (s32))
 #define s1st_09ADC          CALLF(0x06009ADC, s32, (s32))
 #define s1st_09A64          CALLF(0x06009A64, s32, (s32))
-#define s1st_170DC          CALLF(0x060170DC, s32, (u32))
+#define s1st_170DC          CALLF(FN1ST(0x060170DC), s32, (u32))
 #define s1st_15650          CALLF(0x06015650, s32, (void))
 #define s1st_15676          CALLF(0x06015676, s32, (void))
-#define s1st_09BCC          CALLF(0x06009BCC, s32, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), s32, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the
                                                                                     matrix into out */
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
 #define TEX_TABLE           (*(u16 **)0x06021924)  /* 1ST's texture entries: 4 words each */
 #define TEX_POS             (*(s16 **)0x06021920)  /* a word per texture */
 #define TEX_KIND            (*(u8 **)0x0602191C)   /* a byte per texture */
 #define DEBUG_MODE          MEM8(0x06023A1E)
 #define PAD                 (*(volatile s16 *)0x060214AC)  /* the buttons held */
-#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
-#define s1st_13814          CALLF(0x06013814, s32, (s32))
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
-#define s1st_137BC          CALLF(0x060137BC, s32, (s32))
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))       /* the frame callbacks (0x06024340, 20) cleared */
+#define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_137BC          CALLF(FN1ST(0x060137BC), s32, (s32))
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b */
-#define s1st_057E0          CALLF(0x060057E0, s32, (s32))          /* (an angle) */
-#define s1st_0A6AC          CALLF(0x0600A6AC, s32, (s32, s32))
-#define s1st_0A6F0          CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle from (dz, dx) */
-#define s1st_0A6B8          CALLF(0x0600A6B8, s32, (s32))          /* a length from its square */
-#define s1st_0A6E4          CALLF(0x0600A6E4, s32, (s32))          /* 0x0600A6B8's << 8 */
-#define s1st_15740          CALLF(0x06015740, s32, (u32))          /* a polygon list drawn */
-#define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
-#define s1st_load_cb        CALLF(0x06012238, s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
+#define s1st_057E0          CALLF(FN1ST(0x060057E0), s32, (s32))          /* (an angle) */
+#define s1st_0A6AC          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))
+#define s1st_0A6F0          CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle from (dz, dx) */
+#define s1st_0A6B8          CALLF(FN1ST(0x0600A6B8), s32, (s32))          /* a length from its square */
+#define s1st_0A6E4          CALLF(FN1ST(0x0600A6E4), s32, (s32))          /* 0x0600A6B8's << 8 */
+#define s1st_15740          CALLF(FN1ST(0x06015740), s32, (u32))          /* a polygon list drawn */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_load_cb        CALLF(FN1ST(0x06012238), s32, (s32, u32, s32, s32, u32, u32))   /* part of a file queued (id,
                                                                     address, byte offset, size, a function called when
                                                                     it is in, its argument) */
-#define s1st_load_at        CALLF(0x06012510, s32, (s32, u32, s32, s32))   /* part of a file (id, address, byte offset,
+#define s1st_load_at        CALLF(FN1ST(0x06012510), s32, (s32, u32, s32, s32))   /* part of a file (id, address, byte offset,
                                                                     size) */
-#define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
-#define s1st_fade_in        CALLF(0x06014260, void, (s32, s32))
-#define s1st_fade_black     CALLF(0x0601423C, void, (s32, s32))
-#define s1st_fade_white     CALLF(0x06014284, void, (s32, s32))
-#define s1st_fade_wait      CALLF(0x06014090, void, (void))
-#define s1st_10708          CALLF(0x06010708, void, (void))
-#define s1st_task_off       CALLF(0x060150CC, void, (void))
-#define s1st_150F0          CALLF(0x060150F0, void, (void))
-#define s1st_11560          CALLF(0x06011560, void, (void))
-#define s1st_128C8          CALLF(0x060128C8, void, (void))
-#define s1st_heap           CALLF(0x06011878, s32, (s32, u32, s32, s32))   /* the heap laid over an area (0xC000,
+#define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
+#define s1st_fade_in        CALLF(FN1ST(0x06014260), void, (s32, s32))
+#define s1st_fade_black     CALLF(FN1ST(0x0601423C), void, (s32, s32))
+#define s1st_fade_white     CALLF(FN1ST(0x06014284), void, (s32, s32))
+#define s1st_fade_wait      CALLF(FN1ST(0x06014090), void, (void))
+#define s1st_10708          CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_task_off       CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_150F0          CALLF(FN1ST(0x060150F0), void, (void))
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))
+#define s1st_128C8          CALLF(FN1ST(0x060128C8), void, (void))
+#define s1st_heap           CALLF(FN1ST(0x06011878), s32, (s32, u32, s32, s32))   /* the heap laid over an area (0xC000,
                                                                     base, size, 0 / 1 back); non-zero: modules lost */
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
-#define s1st_11718          CALLF(0x06011718, void, (void))
-#define s1st_load_flush     CALLF(0x06011F7C, void, (void))        /* the load queue flushed */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_11718          CALLF(FN1ST(0x06011718), void, (void))
+#define s1st_load_flush     CALLF(FN1ST(0x06011F7C), void, (void))        /* the load queue flushed */
 
 /* the battle overlay at 0x06088000 (combat scenes and the battle menus load there): its export k's stub */
 #define OVL88(k)            (0x06088000 + 12 * (k))

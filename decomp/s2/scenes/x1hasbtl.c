@@ -6,7 +6,7 @@
 #include "ghidra.h"
 #define s1st_memcpy ((s32 (*)())0x06020F08)
 #define s1st_memset ((s32 (*)())0x06020EB4)
-#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
 #define f_060604E4 ((s32 (*)())FN(0x060604E4))
 undefined4 f_0605E150(void);
 void f_0605E478(void);
@@ -421,13 +421,13 @@ ORIG(0x06061750) void f_06061750(void)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-08: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09ADC ((s32 (*)())0x06009ADC)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
 #define s1st_1568A ((s32 (*)())0x0601568A)
-#define s1st_C91C ((s32 (*)())0x0600C91C)
-#define s1st_CC60 ((s32 (*)())0x0600CC60)
-#define s1st_cos ((s32 (*)())0x060057E0)
+#define s1st_C91C ((s32 (*)())FN1ST(0x0600C91C))
+#define s1st_CC60 ((s32 (*)())FN1ST(0x0600CC60))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
 #define x022_actor_balloon ((s32 (*)())0x06070474)
 #define f_0606121C ((s32 (*)())FN(0x0606121C))
 #undef f_060604E4

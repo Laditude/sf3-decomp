@@ -4,11 +4,11 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_dsp_release ((s32 (*)())0x060150F0)
-#define s1st_hook_reset ((s32 (*)())0x06010708)
-#define s1st_task_off ((s32 (*)())0x060150CC)
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_dsp_release ((s32 (*)())FN1ST(0x060150F0))
+#define s1st_hook_reset ((s32 (*)())FN1ST(0x06010708))
+#define s1st_task_off ((s32 (*)())FN1ST(0x060150CC))
 #define x007_map_reset ((s32 (*)())0x060545CC)
 #define FUN_06070408 ((s32 (*)())0x06070408)
 #define FUN_06070414 ((s32 (*)())0x06070414)
@@ -405,7 +405,7 @@ ORIG(0x0605F92C) undefined4 f_0605F92C(short param_1,int param_2,int param_3,und
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_142A8 ((s32 (*)())0x060142A8)
+#define s1st_fade_142A8 ((s32 (*)())FN1ST(0x060142A8))
 #define x012_block_hostiles ((s32 (*)())0x06070378)
 #define f_0605F718 ((s32 (*)())FN(0x0605F718))
 undefined4 f_0605E964(undefined4 param_1,undefined4 param_2,int param_3);

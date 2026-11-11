@@ -28,9 +28,9 @@ ORIG(0x0605E168) void sc_card_end_draw(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x022_actor_balloon ((s32 (*)())0x06070474)
-#define f_0605E1C4 ((s32 (*)())0x0605E1C4)
+#define f_0605E1C4 ((s32 (*)())FN(0x0605E1C4))
 void f_0605E494(void);
 
 ORIG(0x0605E494) void f_0605E494(void)
@@ -56,10 +56,10 @@ ORIG(0x0605E494) void f_0605E494(void)
   fr.p[3][2] = 0x2bf0000;
   fr.ptr = fr.out[0];
   /* 0600D1F4(p0, p1, p2, p3, t, out): a point on the path at t (16.16); the fifth and sixth arguments are pushed */
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x1999,fr.ptr);
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x3333,fr.out[1]);
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x4ccc,fr.out[2]);
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x6666,fr.out[3]);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x1999,fr.ptr);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x3333,fr.out[1]);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x4ccc,fr.out[2]);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x6666,fr.out[3]);
   fr.p[0][0] = fr.p[1][0];
   fr.p[0][1] = fr.p[1][1];
   fr.p[0][2] = fr.p[1][2];
@@ -72,12 +72,12 @@ ORIG(0x0605E494) void f_0605E494(void)
   fr.p[3][0] = 0x36d0000;
   fr.p[3][1] = 0xff100000;
   fr.p[3][2] = 0x1b10000;
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x8000,fr.out[4]);
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x9999,fr.out[5]);
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0xb333,fr.out[6]);
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0xcccc,fr.ptr + 21);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x8000,fr.out[4]);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0x9999,fr.out[5]);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0xb333,fr.out[6]);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0xcccc,fr.ptr + 21);
   fr.ptr2 = fr.ptr + 24;
-  ((void (*)())0x0600D1F4)(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0xe666,fr.ptr2);
+  ((void (*)())FN1ST(0x0600D1F4))(fr.p[0],fr.p[1],fr.p[2],fr.p[3],0xe666,fr.ptr2);
   (*(volatile u32 *)0x060613A4) = x022_actor_get(0x3d);
   x022_actor_set_pos(0x3d,0x2110000,0x3d00000);
   iVar2 = (*(volatile u32 *)0x060613A4);
@@ -120,11 +120,11 @@ ORIG(0x0605E494) void f_0605E494(void)
   pwVar1[1] = 0x4000;
   x022_camera_follow(0x3d,1);
   x022_camera_wait();
-  s1st_task_add(0x605ebe0,0x100);
+  s1st_task_add(FN(0x0605EBE0),0x100);
   x002_prefetch_exit(0xf);
   x022_wait(0x1e);
   (*(volatile u8 *)0x060613A0) = 0x28;
-  s1st_task_add(0x605ec00,0x100);
+  s1st_task_add(FN(0x0605EC00),0x100);
   x022_actor_set_anim(0x3d,2);
   *(undefined1 *)((*(volatile u32 *)0x060613A4) + 0x5d) = 0;
   x005_obj_move_to((*(volatile u32 *)0x060613A4),0x2110000,0xfee80000,0x3d00000);
@@ -138,7 +138,7 @@ ORIG(0x0605E494) void f_0605E494(void)
     iVar3 = iVar3 + 1;
     iVar2 = iVar2 + 0xc;
   } while (iVar3 < 9);
-  s1st_task_remove(0x605ebe0);
+  s1st_task_remove(FN(0x0605EBE0));
   (*(s16 *volatile *)0x0603CA80)[10] = 0x800;
   x022_camera_set_speed(0x20000,0x10000);
   (*(s16 *volatile *)0x0603CA80)[1] = 0x9000;
@@ -217,7 +217,7 @@ ORIG(0x0605E494) void f_0605E494(void)
   (*(volatile u32 *)0x06023AF4) = 0x3c;
   s1st_fade_white((*(volatile u32 *)0x06023AF0),0x3c);
   s1st_fade_wait();
-  s1st_task_remove(0x605ec00);
+  s1st_task_remove(FN(0x0605EC00));
   x002_flag_set(0x100);
   x002_flag_set(0x11a);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xf;

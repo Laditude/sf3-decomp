@@ -22,44 +22,44 @@
 #define FS4_H(p, o) (*(s16 *)((u8 *)(p) + (o)))
 
 /* the CD access library and other callees, by address (names only say what they are known to do) */
-#define fs_cd_hirq_read   CALLF(0x06019304, u32, (void))                   /* the CD block's flag register */
-#define fs_cd_hirq_clear  CALLF(0x06019320, void, (s32))                   /* clears flags (the mask has 0s for those to clear) */
-#define fs_cd_port        CALLF(0x060192EC, u32, (void))                   /* the data-transfer port's address */
-#define fs_cdq_reset      CALLF(0x0601F998, void, (void))                  /* frees every partition and filter, clears the slots */
-#define fs_cd_flag_test   CALLF(0x0601F974, s32, (s32))                    /* a flag (mask) is set */
-#define fs_cd_status_save CALLF(0x0601FA18, void, (void))                  /* keeps the response's status byte at +0x40 */
-#define fs_cd_settle      CALLF(0x0601FAA0, s32, (void))                   /* waits for the block to settle */
-#define fs_cd_status_get  CALLF(0x0601B970, s32, (u8 *))
-#define fs_cd_status_more CALLF(0x0601B8D8, void, (u8 *))
-#define fs_cd_xfer_end    CALLF(0x0601B81C, void, (void *))
-#define fs_cd_op_B6C0     CALLF(0x0601B6C0, void, (s32))
-#define fs_cd_op_BC18     CALLF(0x0601BC18, s32, (s32, s32, s32, s32))
-#define fs_cd_op_BDC0     CALLF(0x0601BDC0, s32, (void *))
-#define fs_cd_op_BB28     CALLF(0x0601BB28, s32, (u32))
-#define fs_cd_op_BBA8     CALLF(0x0601BBA8, void, (u32, u32 *))
-#define fs_cd_op_B500     CALLF(0x0601B500, s32, (s32))
-#define fs_cd_op_B354     CALLF(0x0601B354, void, (s32, s32 *))
-#define fs_cd_op_B3C8     CALLF(0x0601B3C8, s32, (s32, s32, s32))
-#define fs_cd_op_B448     CALLF(0x0601B448, s32, (s32 *))
-#define fs_cd_op_BD38     CALLF(0x0601BD38, s32, (s32))
-#define fs_cd_op_20050    CALLF(0x06020050, void, (void))
-#define fs_cd_op_200AC    CALLF(0x060200AC, s32, (s32, s32))
-#define fs_cd_op_20118    CALLF(0x06020118, s32, (s32, s32, s32))
-#define fs_cd_op_2019C    CALLF(0x0602019C, s32, (s32, s32, s32))
-#define fs_cd_op_204A0    CALLF(0x060204A0, s32, (s32, s32, s32))
-#define fs_cd_op_20590    CALLF(0x06020590, s32, (s32, u8 *))
-#define fs_cd_op_20648    CALLF(0x06020648, s32, (s32, s32))
-#define fs_cd_op_2070C    CALLF(0x0602070C, s32, (s32, s32))
-#define fs_cd_op_20778    CALLF(0x06020778, s32, (s32, s32))
-#define fs_cd_op_20900    CALLF(0x06020900, s32, (s32, s32))
-#define fs_cd_op_2096C    CALLF(0x0602096C, s32, (s32))
-#define fs_cd_op_FE60     CALLF(0x0601FE60, s32, (s32, s32))
-#define fs_cd_op_FEC8     CALLF(0x0601FEC8, s32, (s32 *, s32 *, s32 *))
-#define fs_cd_op_FF4C     CALLF(0x0601FF4C, s32, (s32, u8 *))
-#define fs_handle_info    CALLF(0x0601C10C, void, (u8 *, s32, s32, s32 *, s32 *, s32 *, s32, s32))
-#define fs_cdq_step_k5    CALLF(0x0601F4DC, s32, (s32 *))
-#define fs_cdq_step_k6    CALLF(0x0601F83C, s32, (s32 *))
-#define fs_cdq_step_k7    CALLF(0x0601F640, s32, (s32 *))
+#define fs_cd_hirq_read   CALLF(FN(0x06019304), u32, (void))                   /* the CD block's flag register */
+#define fs_cd_hirq_clear  CALLF(FN(0x06019320), void, (s32))                   /* clears flags (the mask has 0s for those to clear) */
+#define fs_cd_port        CALLF(FN(0x060192EC), u32, (void))                   /* the data-transfer port's address */
+#define fs_cdq_reset      CALLF(FN(0x0601F998), void, (void))                  /* frees every partition and filter, clears the slots */
+#define fs_cd_flag_test   CALLF(FN(0x0601F974), s32, (s32))                    /* a flag (mask) is set */
+#define fs_cd_status_save CALLF(FN(0x0601FA18), void, (void))                  /* keeps the response's status byte at +0x40 */
+#define fs_cd_settle      CALLF(FN(0x0601FAA0), s32, (void))                   /* waits for the block to settle */
+#define fs_cd_status_get  CALLF(FN(0x0601B970), s32, (u8 *))
+#define fs_cd_status_more CALLF(FN(0x0601B8D8), void, (u8 *))
+#define fs_cd_xfer_end    CALLF(FN(0x0601B81C), void, (void *))
+#define fs_cd_op_B6C0     CALLF(FN(0x0601B6C0), void, (s32))
+#define fs_cd_op_BC18     CALLF(FN(0x0601BC18), s32, (s32, s32, s32, s32))
+#define fs_cd_op_BDC0     CALLF(FN(0x0601BDC0), s32, (void *))
+#define fs_cd_op_BB28     CALLF(FN(0x0601BB28), s32, (u32))
+#define fs_cd_op_BBA8     CALLF(FN(0x0601BBA8), void, (u32, u32 *))
+#define fs_cd_op_B500     CALLF(FN(0x0601B500), s32, (s32))
+#define fs_cd_op_B354     CALLF(FN(0x0601B354), void, (s32, s32 *))
+#define fs_cd_op_B3C8     CALLF(FN(0x0601B3C8), s32, (s32, s32, s32))
+#define fs_cd_op_B448     CALLF(FN(0x0601B448), s32, (s32 *))
+#define fs_cd_op_BD38     CALLF(FN(0x0601BD38), s32, (s32))
+#define fs_cd_op_20050    CALLF(FN(0x06020050), void, (void))
+#define fs_cd_op_200AC    CALLF(FN(0x060200AC), s32, (s32, s32))
+#define fs_cd_op_20118    CALLF(FN(0x06020118), s32, (s32, s32, s32))
+#define fs_cd_op_2019C    CALLF(FN(0x0602019C), s32, (s32, s32, s32))
+#define fs_cd_op_204A0    CALLF(FN(0x060204A0), s32, (s32, s32, s32))
+#define fs_cd_op_20590    CALLF(FN(0x06020590), s32, (s32, u8 *))
+#define fs_cd_op_20648    CALLF(FN(0x06020648), s32, (s32, s32))
+#define fs_cd_op_2070C    CALLF(FN(0x0602070C), s32, (s32, s32))
+#define fs_cd_op_20778    CALLF(FN(0x06020778), s32, (s32, s32))
+#define fs_cd_op_20900    CALLF(FN(0x06020900), s32, (s32, s32))
+#define fs_cd_op_2096C    CALLF(FN(0x0602096C), s32, (s32))
+#define fs_cd_op_FE60     CALLF(FN(0x0601FE60), s32, (s32, s32))
+#define fs_cd_op_FEC8     CALLF(FN(0x0601FEC8), s32, (s32 *, s32 *, s32 *))
+#define fs_cd_op_FF4C     CALLF(FN(0x0601FF4C), s32, (s32, u8 *))
+#define fs_handle_info    CALLF(FN(0x0601C10C), void, (u8 *, s32, s32, s32 *, s32 *, s32 *, s32, s32))
+#define fs_cdq_step_k5    CALLF(FN(0x0601F4DC), s32, (s32 *))
+#define fs_cdq_step_k6    CALLF(FN(0x0601F83C), s32, (s32 *))
+#define fs_cdq_step_k7    CALLF(FN(0x0601F640), s32, (s32 *))
 
 ORIG(0x0601DB8C) s32 fs_ret_one(void);
 ORIG(0x0601DB98) s32 fs_stream_open(u8 *h);
@@ -341,7 +341,7 @@ ORIG(0x0601E078) s32 fs_stream_rewind(u8 *h, u8 *a, s32 pos)
     s32 buf[1];
     s32 r;
 
-    ((s32 (*)(void *))0x0601E800)(buf);
+    ((s32 (*)(void *))FN(0x0601E800))(buf);
     if (pos == -1)
         pos = FS4_W(a, 0xC);
     r = fs_stream_seek(h, pos, 1);
@@ -967,7 +967,7 @@ ORIG(0x0601ECEC) s32 fs_cd_op_ECEC(void)
 {
     s32 a, b, c;
 
-    if (((s32 (*)(s32 *, s32 *, s32 *))0x0601B2D0)(&a, &b, &c) != 0)
+    if (((s32 (*)(s32 *, s32 *, s32 *))FN(0x0601B2D0))(&a, &b, &c) != 0)
         return -10;
     fs_cd_status_save();
     return c;

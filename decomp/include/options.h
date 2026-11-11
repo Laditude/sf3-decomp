@@ -62,4 +62,12 @@
 #define OPT_SCENARIO_BANKS 0
 #endif
 
+/* X002 0x0602AB00 (x002_recompute): item trait 20 (counter bonus) adds its value to record +0xAB, as trait 19 does to
+ * +0xAA (critical). The original has no case for trait 20, so every "Counter +N" item (44 in S3, S1's Spark Blade and
+ * Pulsar Shot) does nothing; the counter roll (X013 0x06082DDC) reads +0xAB. No item value changes. BUGS_AND_FIXES §1
+ * "Item counter bonuses do nothing" (found 11 Nov 2026). Definitive, on by default (a bug fix) */
+#ifndef OPT_FIX_ITEM_COUNTER
+#define OPT_FIX_ITEM_COUNTER 0
+#endif
+
 #endif

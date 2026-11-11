@@ -21,22 +21,22 @@
 
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL's cosine (16.16) */
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's cosine (16.16) */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
 #define s1st_memcpy         CALLF(0x06020F08, void, (void *, const void *, u32))
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
-#define s1st_170DC          CALLF(0x060170DC, void, (u8 *))        /* a model drawn */
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s1st_170DC          CALLF(FN1ST(0x060170DC), void, (u8 *))        /* a model drawn */
 #define s1st_mtx_push      CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))        /* the matrix popped */
 #define s1st_mtx_unit       CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
-#define s1st_mtx_get        CALLF(0x0600A274, void, (s32 *))       /* the matrix stored */
-#define s1st_mtx_load       CALLF(0x0600CC60, void, (s32 *))       /* the matrix loaded */
-#define s1st_on_screen      CALLF(0x0600C91C, s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
-#define s1st_light_dir      CALLF(0x06009CC8, void, (s32 *))       /* the light's direction (through the matrix) */
+#define s1st_mtx_get        CALLF(FN1ST(0x0600A274), void, (s32 *))       /* the matrix stored */
+#define s1st_mtx_load       CALLF(FN1ST(0x0600CC60), void, (s32 *))       /* the matrix loaded */
+#define s1st_on_screen      CALLF(FN1ST(0x0600C91C), s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
+#define s1st_light_dir      CALLF(FN1ST(0x06009CC8), void, (s32 *))       /* the light's direction (through the matrix) */
 #define s1st_16CE6          CALLF(0x06016CE6, void, (u32))         /* the Gouraud table at a VDP1 slot (/ 8) */
 #define s1st_16D00          CALLF(0x06016D00, void, (void))
-#define s1st_model_draw     CALLF(0x06015740, void, (u32))         /* a polygon model drawn (slPutPolygon) */
+#define s1st_model_draw     CALLF(FN1ST(0x06015740), void, (u32))         /* a polygon model drawn (slPutPolygon) */
 #define s1st_gouraud_fill   CALLF(0x060135AC, void, (s32, u16 *))  /* a Gouraud table built from a colour */
 #define x006_light_set_vec  CALLF(0x06043E44, void, (s32, s32, s32))   /* X006 export 27 */
 #define x006_light          CALLF(0x06043E5C, u8 *, (void))        /* X006 export 29: the light record */

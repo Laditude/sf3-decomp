@@ -4,9 +4,9 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_dsp_job_chain ((s32 (*)())0x060152A0)
-#define s1st_dsp_job_new ((s32 (*)())0x06015174)
-#define s1st_tex_addr ((s32 (*)())0x06013BEC)
+#define s1st_dsp_job_chain ((s32 (*)())FN1ST(0x060152A0))
+#define s1st_dsp_job_new ((s32 (*)())FN1ST(0x06015174))
+#define s1st_tex_addr ((s32 (*)())FN1ST(0x06013BEC))
 #define f_0606034C ((s32 (*)())FN(0x0606034C))
 #define f_060603C4 ((s32 (*)())FN(0x060603C4))
 int f_0605E0CC(void);
@@ -682,7 +682,7 @@ ORIG(0x06060AD4) void f_06060AD4(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define FUN_0600ff80 ((s32 (*)())0x0600FF80)
+#define FUN_0600ff80 ((s32 (*)())FN1ST(0x0600FF80))
 void f_06060914(undefined4 param_1,uint param_2);
 
 ORIG(0x06060914) void f_06060914(undefined4 param_1,uint param_2)
@@ -753,7 +753,7 @@ ORIG(0x06060914) void f_06060914(undefined4 param_1,uint param_2)
 /* ---- tools/decomp/scene_pipe.py, 2026-11-09: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define x005_camera_shake ((s32 (*)())0x0603CAB0)
-#define f_06060C2C ((s32 (*)())0x06060C2C)
+#define f_06060C2C ((s32 (*)())FN(0x06060C2C))
 void f_0605EE80(void);
 
 ORIG(0x0605EE80) void f_0605EE80(void)

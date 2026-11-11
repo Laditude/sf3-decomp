@@ -5,7 +5,7 @@
   "name": "Healer XP (Ratchet)",
   "status": "available",
   "order": 90,
-  "summary": "Ratchet's healer XP is fixed.",
+  "summary": "Ratchet no longer earns healing XP in his first promotion.",
   "applies_to": [
     "S1"
   ],
@@ -18,7 +18,7 @@
   "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
   "built_in": true,
   "description": [
-    "Healer XP: Ratchet's healer XP is fixed. Irene's innovator healing XP is the next item.",
+    "Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.",
     "In the translation patcher this is \"Ratchet Healing XP Fix\": Ratchet no longer earns the healing EXP meant for priests."
   ],
   "x-type": "Class XP"

@@ -4,7 +4,7 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
 #define x006_invalidate_stream ((s32 (*)())0x06043DC0)
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define x006_rebuild_blocks ((s32 (*)())0x06043DB4)
@@ -78,21 +78,25 @@ switchD_0605e2d2_default:
   x002_cutscene_begin();
   FUN_06070468();
   bVar1 = *(byte *)((*(volatile u32 *)0x0602A054) + 0x102);
+  /* each branch its own deployment table (the original's r4 at the shared call 0x0605E3E6; 11 Nov 2026: the draft
+   * had the last branch's for all three, as X1BTLP03's library copy has them apart) */
   if (bVar1 == 2) {
     a0 = 0x14;
     f_0605E73C(0x14);
+    x022_cutscene_start(0x06061AFC);
   }
   else if (bVar1 < 3) {
     if (bVar1 != 1) goto LAB_0605e3ec;
     a0 = 0;
     f_0605E73C(0);
+    x022_cutscene_start(0x06061ACC);
   }
   else {
     if (bVar1 != 3) goto LAB_0605e3ec;
     a0 = 7;
     f_0605E73C(7);
+    x022_cutscene_start(0x06061B2C);
   }
-  x022_cutscene_start(0x06061B2C);
 LAB_0605e3ec:
   x012_ai_strategy_item(a0,0x1300000,0x1b00000);
   iVar5 = 0;

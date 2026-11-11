@@ -27,16 +27,16 @@ ORIG(0x0605E328) void f_0605E328(void)
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_CB28 ((s32 (*)())0x0600CB28)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_E580 ((s32 (*)())0x0600E580)
-#define s1st_E590 ((s32 (*)())0x0600E590)
-#define s1st_callbacks_reset ((s32 (*)())0x06010BA8)
+#define s1st_CB28 ((s32 (*)())FN1ST(0x0600CB28))
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_E580 ((s32 (*)())FN1ST(0x0600E580))
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
+#define s1st_callbacks_reset ((s32 (*)())FN1ST(0x06010BA8))
 #define f_0605E418 ((s32 (*)())FN(0x0605E418))
-#define f_0605E480 ((s32 (*)())0x0605E480)
+#define f_0605E480 ((s32 (*)())FN(0x0605E480))
 #define f_0605E4E8 ((s32 (*)())FN(0x0605E4E8))
 undefined4 f_0605E594(void);
 
@@ -72,17 +72,17 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   x022_wait(0x96);
   s1st_sound_cmd(0xf2);
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x4e);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E480();
-  (*(code *)0x24312b8)(0x183,0x27,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0x27,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x59);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0x52,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0x52,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x32);
   f_0605E4E8();
   (*(code *)0x60c0118)();
@@ -90,19 +90,19 @@ ORIG(0x0605E594) undefined4 f_0605E594(void)
   x022_wait(0x3c);
   f_0605E4E8();
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0x6f,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0x6f,FN1ST(0x060128E8),0x6070000);
   (*(code *)0x60c0118)();
-  (*(code *)0x24312b8)(0x183,0xc6,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0xc6,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(100);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E480();
-  (*(code *)0x24312b8)(0x183,0xf5,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0xf5,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0xa7);
   f_0605E4E8();
   (*(code *)0x60c0118)();
   f_0605E418();
-  (*(code *)0x24312b8)(0x183,0x13c,0x60128e8,0x6070000);
+  (*(code *)0x24312b8)(0x183,0x13c,FN1ST(0x060128E8),0x6070000);
   s1st_wait_frames(0x111);
   x022_wait(0x1e);
   s1st_sound_cmd(0xf3);

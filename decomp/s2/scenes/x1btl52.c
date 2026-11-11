@@ -5,16 +5,16 @@
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
 #define s1st_09A64 ((s32 (*)())0x06009A64)
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
-#define s1st_09D28 ((s32 (*)())0x06009D28)
-#define s1st_09D50 ((s32 (*)())0x06009D50)
-#define s1st_0A274 ((s32 (*)())0x0600A274)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
+#define s1st_09D28 ((s32 (*)())FN1ST(0x06009D28))
+#define s1st_09D50 ((s32 (*)())FN1ST(0x06009D50))
+#define s1st_0A274 ((s32 (*)())FN1ST(0x0600A274))
 #define s1st_15620 ((s32 (*)())0x06015620)
 #define s1st_15650 ((s32 (*)())0x06015650)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_E590 ((s32 (*)())0x0600E590)
-#define s1st_cos ((s32 (*)())0x060057E0)
-#define s1st_decompress ((s32 (*)())0x06012FF8)
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_E590 ((s32 (*)())FN1ST(0x0600E590))
+#define s1st_cos ((s32 (*)())FN1ST(0x060057E0))
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
 #define s1st_memcpy ((s32 (*)())0x06020F08)
 #define x006_gouraud_set ((s32 (*)())0x06043E20)
 #define x006_light_get ((s32 (*)())0x06043E5C)
@@ -570,7 +570,7 @@ ORIG(0x060609CC) void f_060609CC(undefined4 param_1,undefined4 param_2,int param
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-06: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_fade_white ((s32 (*)())0x06014284)
+#define s1st_fade_white ((s32 (*)())FN1ST(0x06014284))
 #define x006_light_tint ((s32 (*)())0x06043E2C)
 #define FUN_060703e4 ((s32 (*)())0x060703E4)
 #define FUN_06070408 ((s32 (*)())0x06070408)

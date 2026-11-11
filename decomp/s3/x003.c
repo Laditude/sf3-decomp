@@ -20,47 +20,47 @@
                                                                       when empty) */
 
 /* 1ST */
-#define s1st_E59C           CALLF(0x0600E59C, void, (s32, s32))
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
+#define s1st_E59C           CALLF(FN1ST(0x0600E59C), void, (s32, s32))
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
 #define s1st_memcpy         CALLF(0x06020F08, void, (void *, const void *, u32))
-#define s1st_vdp_queue      CALLF(0x0601700C, s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
+#define s1st_vdp_queue      CALLF(FN1ST(0x0601700C), s32, (u32, u32, s32))    /* a copy to VDP memory queued (source,
                                                                       destination, bytes) */
-#define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
-#define s1st_dma_copy       CALLF(0x06016E04, s32, (u32, u32, s32))    /* (destination, source, bytes) */
-#define s1st_16ED4          CALLF(0x06016ED4, void, (u32, u32, s32))
-#define s1st_13814          CALLF(0x06013814, s32, (s32))
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out
+#define s1st_clear_words    CALLF(FN1ST(0x0601706C), void, (u32, s32))    /* n words cleared */
+#define s1st_dma_copy       CALLF(FN1ST(0x06016E04), s32, (u32, u32, s32))    /* (destination, source, bytes) */
+#define s1st_16ED4          CALLF(FN1ST(0x06016ED4), void, (u32, u32, s32))
+#define s1st_13814          CALLF(FN1ST(0x06013814), s32, (s32))
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out
                                                                       (handle, w, h, depth, source, 64) */
-#define s1st_print_str      CALLF(0x0600D298, void, (u32, u32))    /* an ASCII string into text cells */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) to the screen */
+#define s1st_print_str      CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* an ASCII string into text cells */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) to the screen */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_15620          CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_15650          CALLF(0x06015650, void, (void))        /* the matrix popped */
 #define s1st_15676          CALLF(0x06015676, void, (void))
-#define s1st_9D0C           CALLF(0x06009D0C, void, (s32, s32))
-#define s1st_14720          CALLF(0x06014720, void, (void))
+#define s1st_9D0C           CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define s1st_14720          CALLF(FN1ST(0x06014720), void, (void))
 #define s1st_171C4          CALLF(0x060171C4, void, (u8 *, s32))   /* a sprite command queued (command, depth) */
 #define s1st_shr            CALLF(0x06020D3C, u32, (u32, s32))     /* r4 >> r5, unsigned */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
-#define s1st_random         CALLF(0x060137BC, s32, (s32))          /* 0 .. n-1 */
-#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* a random 16-bit value */
-#define s1st_E884           CALLF(0x0600E884, void, (s32, u32))    /* a number as eight full-width digit codes */
-#define s1st_CB1C           CALLF(0x0600CB1C, void, (u32))
-#define s1st_CB28           CALLF(0x0600CB28, void, (s32, s32))
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_random         CALLF(FN1ST(0x060137BC), s32, (s32))          /* 0 .. n-1 */
+#define s1st_rand16         CALLF(FN1ST(0x0600E820), s32, (void))         /* a random 16-bit value */
+#define s1st_E884           CALLF(FN1ST(0x0600E884), void, (s32, u32))    /* a number as eight full-width digit codes */
+#define s1st_CB1C           CALLF(FN1ST(0x0600CB1C), void, (u32))
+#define s1st_CB28           CALLF(FN1ST(0x0600CB28), void, (s32, s32))
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* signed a / b (0 for b = 0) */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_15740          CALLF(0x06015740, s32, (u32))          /* a polygon list drawn */
-#define s1st_05544          CALLF(0x06005544, void, (u16 *, s32))  /* a sprite command drawn at a depth */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
-#define s1st_11560          CALLF(0x06011560, void, (void))        /* an empty function */
-#define s1st_load_wait      CALLF(0x060120D8, void, (void))        /* until the load queue is empty */
-#define s1st_load_file      CALLF(0x060124F4, s32, (s32, u32))     /* a file loaded (id, address) */
-#define s1st_queue_load     CALLF(0x060124BC, void, (s32, u32))    /* a file queued (id, address) */
+#define s1st_15740          CALLF(FN1ST(0x06015740), s32, (u32))          /* a polygon list drawn */
+#define s1st_05544          CALLF(FN1ST(0x06005544), void, (u16 *, s32))  /* a sprite command drawn at a depth */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
+#define s1st_11560          CALLF(FN1ST(0x06011560), void, (void))        /* an empty function */
+#define s1st_load_wait      CALLF(FN1ST(0x060120D8), void, (void))        /* until the load queue is empty */
+#define s1st_load_file      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, address) */
+#define s1st_queue_load     CALLF(FN1ST(0x060124BC), void, (s32, u32))    /* a file queued (id, address) */
 
 /* X002 */
 #define x002_flag           CALLF(0x0602A090, s32, (u32))          /* export 12: a story flag */

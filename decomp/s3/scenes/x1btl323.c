@@ -21,10 +21,10 @@
 #define GATE_ATTR           MEM8(0x060B70BF)        /* its attribute's low byte */
 #define AREAS               ((s16 *)0x06064E7C)     /* move areas {x, y, w, h} */
 
-#define s1st_10708          CALLF(0x06010708, void, (void))
-#define s1st_callbacks_reset CALLF(0x06010BA8, void, (void))
-#define s1st_150CC          CALLF(0x060150CC, void, (void))
-#define s1st_150F0          CALLF(0x060150F0, void, (void))
+#define s1st_10708          CALLF(FN1ST(0x06010708), void, (void))
+#define s1st_callbacks_reset CALLF(FN1ST(0x06010BA8), void, (void))
+#define s1st_150CC          CALLF(FN1ST(0x060150CC), void, (void))
+#define s1st_150F0          CALLF(FN1ST(0x060150F0), void, (void))
 #define x007_object_id_alloc CALLF(0x06054530, s32, (void))      /* X007 slot 4 */
 #define x007_unit_obj_slot  CALLF(0x0605453C, u32 *, (s32))      /* X007 slot 5 */
 #define x007_unit_vanish    CALLF(0x060545C0, s32, (s32, s32))   /* X007 slot 16 */

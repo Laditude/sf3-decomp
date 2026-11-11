@@ -41,26 +41,26 @@
 #define s1st_mtx_push       CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))        /* the matrix popped */
 #define s1st_mtx_unit       CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
-#define s1st_mtx_get        CALLF(0x0600A274, void, (s32 *))       /* the matrix stored */
-#define s1st_mtx_load       CALLF(0x0600CC60, void, (s32 *))       /* the matrix loaded */
-#define s1st_on_screen      CALLF(0x0600C91C, s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
-#define s1st_model_draw     CALLF(0x06015740, void, (u32))         /* a polygon model drawn (slPutPolygon) */
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL's cosine (16.16) */
+#define s1st_mtx_get        CALLF(FN1ST(0x0600A274), void, (s32 *))       /* the matrix stored */
+#define s1st_mtx_load       CALLF(FN1ST(0x0600CC60), void, (s32 *))       /* the matrix loaded */
+#define s1st_on_screen      CALLF(FN1ST(0x0600C91C), s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
+#define s1st_model_draw     CALLF(FN1ST(0x06015740), void, (u32))         /* a polygon model drawn (slPutPolygon) */
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's cosine (16.16) */
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the unit matrix pushed */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
-#define s1st_09D28          CALLF(0x06009D28, void, (void))
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
+#define s1st_09D28          CALLF(FN1ST(0x06009D28), void, (void))
 #define s1st_153F0          CALLF(0x060153F0, void, (void))
 #define s1st_153D8          CALLF(0x060153D8, void, (void))
-#define s1st_FAE8           CALLF(0x0600FAE8, void, (void))
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_hex_cells      CALLF(0x0600D2B4, void, (u32, s32))    /* eight hex digits into text cells (value, cell) */
+#define s1st_FAE8           CALLF(FN1ST(0x0600FAE8), void, (void))
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan: dz, dx) */
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_hex_cells      CALLF(FN1ST(0x0600D2B4), void, (u32, s32))    /* eight hex digits into text cells (value, cell) */
 #define x006_map_request_refresh CALLF(0x06043D48, void, (s32))    /* X006 export 6 (4 after tiles were edited) */
 #define x006_map_rebuild_blocks  CALLF(0x06043DB4, void, (void))   /* export 15 */
 #define x006_map_invalidate_stream CALLF(0x06043DC0, void, (void)) /* export 16 */

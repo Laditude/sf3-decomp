@@ -8,7 +8,7 @@
 #define f_06060DD8 ((s32 (*)())FN(0x06060DD8))
 #define f_06060E50 ((s32 (*)())FN(0x06060E50))
 #define f_06060F08 ((s32 (*)())FN(0x06060F08))
-#define f_060618AC ((s32 (*)())0x060618AC)
+#define f_060618AC ((s32 (*)())FN(0x060618AC))
 void f_0605E094(void);
 void f_0605E254(void);
 void f_0605E91C(void);

@@ -4,18 +4,18 @@
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-05: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_09D0C ((s32 (*)())0x06009D0C)
-#define s1st_9CF8 ((s32 (*)())0x06009CF8)
+#define s1st_09D0C ((s32 (*)())FN1ST(0x06009D0C))
+#define s1st_9CF8 ((s32 (*)())FN1ST(0x06009CF8))
 #define s1st_A234 ((s32 (*)())0x0600A234)
-#define s1st_CD5C ((s32 (*)())0x0600CD5C)
-#define s1st_CF84 ((s32 (*)())0x0600CF84)
-#define s1st_D108 ((s32 (*)())0x0600D108)
-#define s1st_DEC0 ((s32 (*)())0x0600DEC0)
-#define s1st_tex_free ((s32 (*)())0x060139F8)
+#define s1st_CD5C ((s32 (*)())FN1ST(0x0600CD5C))
+#define s1st_CF84 ((s32 (*)())FN1ST(0x0600CF84))
+#define s1st_D108 ((s32 (*)())FN1ST(0x0600D108))
+#define s1st_DEC0 ((s32 (*)())FN1ST(0x0600DEC0))
+#define s1st_tex_free ((s32 (*)())FN1ST(0x060139F8))
 #define x008_unit_obj_slot ((s32 (*)())0x0605453C)
-#define f_0605EBEC ((s32 (*)())0x0605EBEC)
+#define f_0605EBEC ((s32 (*)())FN(0x0605EBEC))
 #define f_0605ECD4 ((s32 (*)())FN(0x0605ECD4))
-#define f_0605EF20 ((s32 (*)())0x0605EF20)
+#define f_0605EF20 ((s32 (*)())FN(0x0605EF20))
 void f_0605F0A4(void);
 void f_0605F148(void);
 undefined4 f_0605F188(void);
@@ -358,7 +358,7 @@ ORIG(0x0605F928) void f_0605F928(int param_1,int param_2,undefined4 param_3)
     s1st_debug_print_hex(a0,0x13,0x16);
     s1st_wait_frames(0x5a);
   }
-  (*(code *)0x2431280)((int)psVar3[1],param_3,(uint)uVar1 << 0xb,a0,0x605f8fc,param_3);
+  (*(code *)0x2431280)((int)psVar3[1],param_3,(uint)uVar1 << 0xb,a0,FN(0x0605F8FC),param_3);
   s1st_load_wait();
   return;
 }
@@ -385,7 +385,7 @@ ORIG(0x0605FA08) undefined4 f_0605FA08(int param_1)
         (*(volatile u8 *)0x06061A58) = 0xff;
         return 0xffffffff;
       }
-      (*(code *)0x2431280)((int)*psVar3,param_1,(uint)*puVar1 * 0x800,a0,0x605f8fc,param_1);
+      (*(code *)0x2431280)((int)*psVar3,param_1,(uint)*puVar1 * 0x800,a0,FN(0x0605F8FC),param_1);
       param_1 = param_1 + a0;
       s1st_debug_print_dec(a0_01,0x13,0xe);
       s1st_debug_print_hex(a0,0x13,0xf);

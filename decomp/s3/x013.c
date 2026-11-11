@@ -47,13 +47,13 @@
 #define x003_say           CALLF(0x060368A8, void, (s32, s32, s32, s32)) /* export 14: a message (id, x, y, flags) */
 
 /* 1ST */
-#define s1st_random      CALLF(0x060137BC, s32, (s32))            /* 0 .. n-1 (0 for n <= 0) */
+#define s1st_random      CALLF(FN1ST(0x060137BC), s32, (s32))            /* 0 .. n-1 (0 for n <= 0) */
 #define s1st_div         CALLF(0x06020E14, s32, (s32, s32))       /* signed a / b */
-#define s1st_sound       CALLF(0x060128E8, void, (s32))           /* queues a sound command */
-#define s1st_debug_print CALLF(0x060142E8, void, (u32, s32, s32)) /* (text, x, y); only in debug mode */
-#define s1st_debug_value CALLF(0x0601431C, void, (s32, s32, s32))  /* (value, x, y); only in debug mode */
-#define s1st_debug_number CALLF(0x06014354, void, (s32, s32, s32)) /* (signed value, x, y) in decimal; debug mode */
-#define s1st_wait_frames CALLF(0x060111C0, void, (s32))
+#define s1st_sound       CALLF(FN1ST(0x060128E8), void, (s32))           /* queues a sound command */
+#define s1st_debug_print CALLF(FN1ST(0x060142E8), void, (u32, s32, s32)) /* (text, x, y); only in debug mode */
+#define s1st_debug_value CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))  /* (value, x, y); only in debug mode */
+#define s1st_debug_number CALLF(FN1ST(0x06014354), void, (s32, s32, s32)) /* (signed value, x, y) in decimal; debug mode */
+#define s1st_wait_frames CALLF(FN1ST(0x060111C0), void, (s32))
 #define DEBUG_MODE       MEM8(0x06023A1E)
 
 /* X013's own functions defined further down */
@@ -2865,10 +2865,10 @@ ORIG(0x060808A4) void x013_friend_end(void)
 }
 
 /* 1ST's file loading, and X014's model files */
-#define s1st_debug_mark    CALLF(0x060146C4, void, (void))      /* a debug text window (debug mode only) */
-#define s1st_load_flush    CALLF(0x06011F7C, void, (void))      /* the load queue flushed (half-read files closed) */
-#define s1st_queue_load    CALLF(0x060124BC, void, (s32, u32))  /* a file queued (id, address; 0 its own) */
-#define s1st_load_wait     CALLF(0x060120D8, void, (void))      /* until the queue is empty */
+#define s1st_debug_mark    CALLF(FN1ST(0x060146C4), void, (void))      /* a debug text window (debug mode only) */
+#define s1st_load_flush    CALLF(FN1ST(0x06011F7C), void, (void))      /* the load queue flushed (half-read files closed) */
+#define s1st_queue_load    CALLF(FN1ST(0x060124BC), void, (s32, u32))  /* a file queued (id, address; 0 its own) */
+#define s1st_load_wait     CALLF(FN1ST(0x060120D8), void, (void))      /* until the queue is empty */
 #define x014_model         CALLF(0x0608836C, s32, (s32))        /* export 73: a unit's combat model */
 #define x014_model_file    CALLF(0x06088378, s32, (s32))        /* export 74: a model's file */
 

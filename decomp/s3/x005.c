@@ -9,28 +9,28 @@
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                                       test needs libgcc's variable shift) */
 
-#define s1st_clear_words    CALLF(0x0601706C, void, (u32, s32))    /* n words cleared */
-#define s1st_handle_alloc   CALLF(0x06013C38, s32, (void))         /* a sprite handle (texts, gouraud tables) */
-#define s1st_handle_layout  CALLF(0x06013A80, s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
-#define s1st_text_free      CALLF(0x060139F8, s32, (u32))          /* a text handle freed */
-#define s1st_decompress     CALLF(0x06012FF8, s32, (u32, u32))     /* (source, destination) */
+#define s1st_clear_words    CALLF(FN1ST(0x0601706C), void, (u32, s32))    /* n words cleared */
+#define s1st_handle_alloc   CALLF(FN1ST(0x06013C38), s32, (void))         /* a sprite handle (texts, gouraud tables) */
+#define s1st_handle_layout  CALLF(FN1ST(0x06013A80), s32, (s32, s32, s32, s32, u32, s32))   /* a VDP1 texture slot laid out */
+#define s1st_text_free      CALLF(FN1ST(0x060139F8), s32, (u32))          /* a text handle freed */
+#define s1st_decompress     CALLF(FN1ST(0x06012FF8), s32, (u32, u32))     /* (source, destination) */
 #define x002_class_tier_stub CALLF(0x0602A1BC, s32, (s32))         /* export 37: 2 above class 71, 1 above 31 */
 
 #define INSTANCES           0x060418D0             /* the sprite instances: 64 x 68 bytes, +52 nonzero in use */
 #define SHADOW_CMD          0x06041850             /* the shadow sprite's VDP1 command (32 bytes) */
 #define DIR_SLOTS           ((u32 *)0x060429E0)    /* the sprite directory's 64 slots: an entry each, 0 free */
 #define DIR_IDS             ((s16 *)0x06042AF0)    /* sprite id (0-1023) -> slot, 63 none */
-#define s1st_sound          CALLF(0x060128E8, s32, (s32))          /* a sound command queued */
-#define s1st_debug_print    CALLF(0x060142E8, void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
-#define s1st_decompress2    CALLF(0x060130F0, s32, (u32, u32))     /* (source, destination): another format */
-#define s1st_13BEC          CALLF(0x06013BEC, u32, (s32))          /* a sprite slot's VDP1 address */
-#define s1st_156F0          CALLF(0x060156F0, void, (s32, s32, s32))   /* the matrix scaled */
-#define s1st_C9F4           CALLF(0x0600C9F4, s32, (s32 *, s32 *))   /* a point's screen position; its depth */
-#define s1st_05544          CALLF(0x06005544, void, (u16 *, s32))  /* a sprite command drawn at a depth */
+#define s1st_sound          CALLF(FN1ST(0x060128E8), s32, (s32))          /* a sound command queued */
+#define s1st_debug_print    CALLF(FN1ST(0x060142E8), void, (u32, s32, s32))   /* (text, x, y); only in debug mode */
+#define s1st_decompress2    CALLF(FN1ST(0x060130F0), s32, (u32, u32))     /* (source, destination): another format */
+#define s1st_13BEC          CALLF(FN1ST(0x06013BEC), u32, (s32))          /* a sprite slot's VDP1 address */
+#define s1st_156F0          CALLF(FN1ST(0x060156F0), void, (s32, s32, s32))   /* the matrix scaled */
+#define s1st_C9F4           CALLF(FN1ST(0x0600C9F4), s32, (s32 *, s32 *))   /* a point's screen position; its depth */
+#define s1st_05544          CALLF(FN1ST(0x06005544), void, (u16 *, s32))  /* a sprite command drawn at a depth */
 #define FRAMES_UPLOADED     0x06041870             /* compressed frames uploaded this frame */
-#define s1st_13C0C          CALLF(0x06013C0C, u32, (void))         /* the next free VDP1 address */
-#define s1st_CC7C           CALLF(0x0600CC7C, void, (u32))         /* the projection's distance */
-#define s1st_task_add       CALLF(0x06010C64, s32, (u32, s32))     /* a task (function, priority) */
+#define s1st_13C0C          CALLF(FN1ST(0x06013C0C), u32, (void))         /* the next free VDP1 address */
+#define s1st_CC7C           CALLF(FN1ST(0x0600CC7C), void, (u32))         /* the projection's distance */
+#define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
 #define VRAM_COLOURS        0x060414B4             /* the colour-table handle of the VRAM sheet (0x280 none) */
 #define GROUND_COUNT        0x060414B8             /* the ground quads drawn, 1-10 */
 #define CAMERA_TARGET       0x06041880             /* the object the camera follows */
@@ -39,24 +39,24 @@
 #define CAMERA_BOUNDS       ((s32 *)0x060418B0)    /* export 14: 4 bounds, 16.16 */
 #define PLAYER_BOUNDS       ((s32 *)0x06041890)    /* export 15: 4 bounds, 16.16 */
 #define OBJECTS             0x060FA000             /* the object pool: 80 x 0x74 bytes, +0 the script (0 free) */
-#define s1st_14354          CALLF(0x06014354, void, (s32, s32, s32))   /* a number on the debug screen (value, x, y) */
-#define s1st_D298           CALLF(0x0600D298, void, (u32, u32))    /* a debug text (text, where) */
-#define s1st_frame_wait     CALLF(0x060111C0, s32, (s32))          /* n frames */
+#define s1st_14354          CALLF(FN1ST(0x06014354), void, (s32, s32, s32))   /* a number on the debug screen (value, x, y) */
+#define s1st_D298           CALLF(FN1ST(0x0600D298), void, (u32, u32))    /* a debug text (text, where) */
+#define s1st_frame_wait     CALLF(FN1ST(0x060111C0), s32, (s32))          /* n frames */
 #define DEBUG_MODE          0x06023A1E             /* byte: debug mode */
 #define PAD_HELD            0x060214AC             /* the pad's buttons held */
 #define s1st_15620          CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_15650          CALLF(0x06015650, s32, (void))         /* the matrix popped */
-#define s1st_055BC          CALLF(0x060055BC, void, (s32, s32, s32))   /* the matrix translated */
+#define s1st_055BC          CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))   /* the matrix translated */
 #define s1st_09ADC          CALLF(0x06009ADC, void, (s32))         /* the matrix turned about y */
-#define s1st_09B54          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
+#define s1st_09B54          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
 #define s1st_09A64          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_0A274          CALLF(0x0600A274, void, (s32 *))       /* the matrix stored (out) */
+#define s1st_0A274          CALLF(FN1ST(0x0600A274), void, (s32 *))       /* the matrix stored (out) */
 #define s1st_1568A          CALLF(0x0601568A, void, (s32))         /* the matrix reset (identity) */
-#define s1st_9BF8           CALLF(0x06009BF8, void, (u32, u32, s32))   /* the camera (position, target, roll) */
-#define s1st_CC60           CALLF(0x0600CC60, void, (u32))         /* the matrix loaded */
-#define s1st_C91C           CALLF(0x0600C91C, s32, (u32, u32))     /* a point and radius on screen (> 0) */
-#define s1st_170DC          CALLF(0x060170DC, s32, (u32))          /* a model drawn */
-#define s1st_atan           CALLF(0x0600A6F0, s32, (s32, s32))     /* an angle (SGL's slAtan) */
+#define s1st_9BF8           CALLF(FN1ST(0x06009BF8), void, (u32, u32, s32))   /* the camera (position, target, roll) */
+#define s1st_CC60           CALLF(FN1ST(0x0600CC60), void, (u32))         /* the matrix loaded */
+#define s1st_C91C           CALLF(FN1ST(0x0600C91C), s32, (u32, u32))     /* a point and radius on screen (> 0) */
+#define s1st_170DC          CALLF(FN1ST(0x060170DC), s32, (u32))          /* a model drawn */
+#define s1st_atan           CALLF(FN1ST(0x0600A6F0), s32, (s32, s32))     /* an angle (SGL's slAtan) */
 #define x002_flag           CALLF(0x0602A090, s32, (s32))          /* export 12: event flag n set */
 #define x006_obj_model      CALLF(0x06043E74, s32, (u8 *, s32))    /* X006 export 31: a model object drawn */
 #define x006_obj_model2     CALLF(0x06043E80, s32, (u8 *))         /* X006 export 32 */
@@ -64,12 +64,12 @@
 #define CAMERA_AT           0x06023AD0             /* the point it looks at */
 #define CUR_OBJ             0x06042AE4             /* the object the script VM is running */
 #define CUR_ARGS            0x060429D0             /* its instruction's arguments */
-#define s1st_isqrt          CALLF(0x0600A6B8, s32, (s32))          /* integer square root */
-#define s1st_mulfx          CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s1st_sqrtfx         CALLF(0x0600A6E4, s32, (s32))          /* square root << 8 (of a 16.16 square) */
-#define s1st_divfx          CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
-#define s1st_1431C          CALLF(0x0601431C, void, (s32, s32, s32))   /* a number on the debug screen */
-#define s1st_1B2D0          CALLF(0x0601B2D0, void, (s32 *, s32 *, s32 *))   /* memory figures (three outs) */
+#define s1st_isqrt          CALLF(FN1ST(0x0600A6B8), s32, (s32))          /* integer square root */
+#define s1st_mulfx          CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s1st_sqrtfx         CALLF(FN1ST(0x0600A6E4), s32, (s32))          /* square root << 8 (of a 16.16 square) */
+#define s1st_divfx          CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX: (b << 16) / a, the divider */
+#define s1st_1431C          CALLF(FN1ST(0x0601431C), void, (s32, s32, s32))   /* a number on the debug screen */
+#define s1st_1B2D0          CALLF(FN1ST(0x0601B2D0), void, (s32 *, s32 *, s32 *))   /* memory figures (three outs) */
 #define VM_RUN              0x06042AE0             /* s16: the running object's script goes on while set */
 #define HANDLERS            ((u32 *)0x060415F4)    /* the script ops (47) */
 #define BOB_TABLE           ((s32 *)0x060416B0)    /* 32 values of a bob */
@@ -85,8 +85,8 @@
         MEM32((o) + 48) = s1st_mulfx(vz, q_);                                                                       \
     } while (0)
 #define s1st_15676          CALLF(0x06015676, void, (void))        /* the matrix pushed as the identity */
-#define s1st_09BCC          CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
-#define s1st_0D04C          CALLF(0x0600D04C, s32, (u32, s32, u32, s32))   /* two spheres (centre, radius) meet: >= 0 */
+#define s1st_09BCC          CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))   /* a point (x, y, z) through the matrix */
+#define s1st_0D04C          CALLF(FN1ST(0x0600D04C), s32, (u32, s32, u32, s32))   /* two spheres (centre, radius) meet: >= 0 */
 #define NEXT_ARG(v)                                                                                                 \
     do {                                                                                                            \
         u32 *a_ = (u32 *)MEM32(CUR_ARGS);                                                                           \
@@ -97,7 +97,7 @@
 #define x002_flag_set       CALLF(0x0602A09C, s32, (s32))          /* export 13: event flag n set */
 #define x002_flag_clear     CALLF(0x0602A0A8, s32, (s32))          /* export 14: event flag n cleared */
 #define CUR_ARG0            (*(u32 *)MEM32(CUR_ARGS))   /* the running op's first argument */
-#define s1st_rand16         CALLF(0x0600E820, s32, (void))         /* a random 16-bit value */
+#define s1st_rand16         CALLF(FN1ST(0x0600E820), s32, (void))         /* a random 16-bit value */
 #define s1st_div            CALLF(0x06020E14, s32, (s32, s32))     /* SHC's signed division r4 / r5 */
 #define x008_wall_hit       CALLF(0x060545A8, s32, (u8 *, s32 *))  /* X008/X007 export 14: o to p hits a wall */
 #define WHOLE(v)            ((s16)((s32)(v) / 0x10000))

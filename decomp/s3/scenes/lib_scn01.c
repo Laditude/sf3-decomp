@@ -13,18 +13,18 @@
 #define S01_SAY_ID          MEM32(0x06023B04)       /* the message X022 19 says (the fade block's +20) */
 #define S01_HDR_PTR         MEM32(0x00290000)       /* -> the map header (MPD) */
 #define S01_SND_ON          MEM8(0x06023A1E)        /* sounds on */
-#define s01_vdp1_slot_alloc CALLF(0x06013A80, u32, (s32, s32, s32, s32, u32, s32))   /* (i, w, h, shift, src, kind) */
-#define s01_vdp1_slot_free  CALLF(0x06013C38, s32, (void))      /* the first free texture slot */
-#define s01_tex_addr        CALLF(0x06013BEC, u32, (s32))       /* texture slot i's VRAM address */
-#define s01_dsp_job_new     CALLF(0x06015174, s32, (u32, u32, u32, u32))   /* (program, params, callback, period) */
-#define s01_dsp_job_chain   CALLF(0x060152A0, s32, (u32, u32, u32))        /* a job chained after the last one */
+#define s01_vdp1_slot_alloc CALLF(FN1ST(0x06013A80), u32, (s32, s32, s32, s32, u32, s32))   /* (i, w, h, shift, src, kind) */
+#define s01_vdp1_slot_free  CALLF(FN1ST(0x06013C38), s32, (void))      /* the first free texture slot */
+#define s01_tex_addr        CALLF(FN1ST(0x06013BEC), u32, (s32))       /* texture slot i's VRAM address */
+#define s01_dsp_job_new     CALLF(FN1ST(0x06015174), s32, (u32, u32, u32, u32))   /* (program, params, callback, period) */
+#define s01_dsp_job_chain   CALLF(FN1ST(0x060152A0), s32, (u32, u32, u32))        /* a job chained after the last one */
 #define s01_light_vector    CALLF(0x06043E44, void, (s32, s32, s32))       /* X006 export 27 */
 #define s01_map_hooks       CALLF(0x06043D24, void, (u32))      /* X006: the map's draw hooks */
-#define s01_DEC0            CALLF(0x0600DEC0, void, (u32))
-#define s01_CD5C            CALLF(0x0600CD5C, void, (s32))
-#define s01_09D0C           CALLF(0x06009D0C, void, (s32, s32))
-#define s01_E590            CALLF(0x0600E590, void, (s32))
-#define s01_sys_byte        CALLF(0x0600E59C, void, (s32, s32))
+#define s01_DEC0            CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s01_CD5C            CALLF(FN1ST(0x0600CD5C), void, (s32))
+#define s01_09D0C           CALLF(FN1ST(0x06009D0C), void, (s32, s32))
+#define s01_E590            CALLF(FN1ST(0x0600E590), void, (s32))
+#define s01_sys_byte        CALLF(FN1ST(0x0600E59C), void, (s32, s32))
 #define s01_texts_free      CALLF(0x06054590, s32, (void))      /* X008 12 */
 #define s01_church_list     CALLF(0x0028C00C, s32, (s32))       /* X024 1 */
 #define s01_church_member   CALLF(0x0028C018, s32, (s32, s32, s32))   /* X024 2: a member picked, -1 none */

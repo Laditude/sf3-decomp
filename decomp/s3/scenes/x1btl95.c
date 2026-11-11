@@ -171,6 +171,11 @@ ORIG(0x0605E230) void f_0605E230(undefined4 param_1,undefined4 param_2,int param
   int a6;
   int a7;
   
+  /* the four actors walked to the places at +0x10 (r15+0..12 in the original; 11 Nov 2026: never set) */
+  pipe_frame[0] = 0x1f;
+  pipe_frame[1] = 0x28;
+  pipe_frame[2] = 0x2b;
+  pipe_frame[3] = 0x20;
   a4 = 0x1f;
   a5 = 0x28;
   a6 = 0x2b;
@@ -362,6 +367,12 @@ ORIG(0x0605E6C0) void f_0605E6C0(void)
   int a6;
   int a7;
   
+  /* the five actors f_0605E1BC is given (r15+0..16 in the original; 11 Nov 2026: never set) */
+  pipe_frame[0] = 0x28;
+  pipe_frame[1] = 0x20;
+  pipe_frame[2] = 0x3d;
+  pipe_frame[3] = 0x2b;
+  pipe_frame[4] = 0x1f;
   a4 = 0x28;
   a5 = 0x20;
   a6 = 0x3d;

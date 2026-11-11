@@ -4,7 +4,7 @@
 #define b331_flag_test      CALLF(0x0602A090, s32, (s32))
 #define b331_unit_record    CALLF(0x0602A084, u8 *, (s32))
 #define b331_unit_recalc    CALLF(0x0602A1B0, s32, (s32))
-#define b331_rand_n         CALLF(0x060137BC, s32, (s32))
+#define b331_rand_n         CALLF(FN1ST(0x060137BC), s32, (s32))
 #define b331_follow_order   CALLF(0x06070264, s32, (s32, s32, s32, s16 *, s16 *))  /* X012 51: ai_follow_order */
 #define b331_ring_units     CALLF(FN(0x06060E60), s32, (s32, s32, s32, s32, s32, s16 *, u8 *))  /* sc_ring_units */
 #define b331_act_wait       CALLF(FN(0x06060E38), void, (s16 *, s16 *))                /* sc_act_wait */

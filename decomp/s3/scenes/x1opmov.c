@@ -11,14 +11,14 @@ undefined4 f_0605E078(undefined2 *param_1,short param_2,short param_3,uint param
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_05544 ((s32 (*)())0x06005544)
+#define s1st_05544 ((s32 (*)())FN1ST(0x06005544))
 void f_0605E144(void);
 
 
 /* ---- tools/decomp/scene_pipe.py, 2026-11-04: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
 #include "ghidra.h"
-#define s1st_decompress ((s32 (*)())0x06012FF8)
-#define s1st_sound_pump ((s32 (*)())0x0601293C)
+#define s1st_decompress ((s32 (*)())FN1ST(0x06012FF8))
+#define s1st_sound_pump ((s32 (*)())FN1ST(0x0601293C))
 undefined4 f_0605E194(void);
 
 ORIG(0x0605E194) undefined4 f_0605E194(void)

@@ -22,23 +22,23 @@
 #define BLOCK_ATTRS         0x002BE7D8                  /* their attributes, 12 bytes each */
 #define BLOCK_MODELS        0x002BEEE0                  /* their models, 20 bytes each */
 
-#define s1st_sin            CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
-#define s1st_cos            CALLF(0x060057E0, s32, (s32))          /* SGL's slCos */
+#define s1st_sin            CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
+#define s1st_cos            CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's slCos */
 #define s1st_rot_x          CALLF(0x06009A64, void, (s32))         /* the matrix turned about x */
-#define s1st_rot_z          CALLF(0x06009B54, void, (s32))         /* the matrix turned about z */
-#define s1st_09D28          CALLF(0x06009D28, void, (void))
-#define s1st_on_screen      CALLF(0x0600C91C, s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
-#define s1st_CD5C           CALLF(0x0600CD5C, void, (s32))
-#define s1st_DEC0           CALLF(0x0600DEC0, void, (u32))
-#define s1st_E06C           CALLF(0x0600E06C, void, (s32))
-#define s1st_tex_addr       CALLF(0x06013BEC, u32, (s32))          /* texture handle i's VRAM address */
-#define s1st_dsp_job_new    CALLF(0x06015174, s32, (u32, u32, u32, u32))    /* (program, params, callback, period) */
-#define s1st_dsp_job_chain  CALLF(0x060152A0, s32, (u32, u32, u32))         /* a job chained after the last one */
+#define s1st_rot_z          CALLF(FN1ST(0x06009B54), void, (s32))         /* the matrix turned about z */
+#define s1st_09D28          CALLF(FN1ST(0x06009D28), void, (void))
+#define s1st_on_screen      CALLF(FN1ST(0x0600C91C), s32, (s32 *, s32))   /* a point and radius on screen: < 0 off it */
+#define s1st_CD5C           CALLF(FN1ST(0x0600CD5C), void, (s32))
+#define s1st_DEC0           CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s1st_E06C           CALLF(FN1ST(0x0600E06C), void, (s32))
+#define s1st_tex_addr       CALLF(FN1ST(0x06013BEC), u32, (s32))          /* texture handle i's VRAM address */
+#define s1st_dsp_job_new    CALLF(FN1ST(0x06015174), s32, (u32, u32, u32, u32))    /* (program, params, callback, period) */
+#define s1st_dsp_job_chain  CALLF(FN1ST(0x060152A0), s32, (u32, u32, u32))         /* a job chained after the last one */
 #define s1st_153D8          CALLF(0x060153D8, void, (void))
 #define s1st_153F0          CALLF(0x060153F0, void, (void))
 #define s1st_mtx_push       CALLF(0x06015620, void, (void))        /* the matrix pushed */
 #define s1st_mtx_pop        CALLF(0x06015650, void, (void))        /* the matrix popped */
-#define s1st_model_draw     CALLF(0x06015740, void, (u32))         /* a polygon model drawn (slPutPolygon) */
+#define s1st_model_draw     CALLF(FN1ST(0x06015740), void, (u32))         /* a polygon model drawn (slPutPolygon) */
 #define x006_set_hooks      CALLF(0x06043D24, void, (const void *))    /* X006 export 3: {index, function} until -1 */
 #define x006_gouraud_build  CALLF(0x06043D84, void, (void))        /* export 11 */
 #define x006_map_get_block  CALLF(0x06043D90, u8 *, (s32, s32))    /* export 12: the block at cell (x, y) / 32 */

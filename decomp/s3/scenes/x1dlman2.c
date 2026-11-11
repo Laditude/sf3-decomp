@@ -235,7 +235,7 @@ ORIG(0x0605E874) void f_0605E874(void)
   x022_actor_set_speed(7,0x20000,0x10000);
   s1st_sound_cmd(0x20c);
   x022_actor_set_anim(7,2);
-  x022_actor_walk_to(7,0x39c0000,0x6060000);
+  x022_actor_walk_to(7,0x39c0000,0x606 << 16);  /* 16.16 position, written as a shift: as 0x6060000 the build tools took it for an address in this file */
   x022_wait(10);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 0xe;
   x002_cutscene_end();
@@ -339,7 +339,7 @@ ORIG(0x0605EB44) void f_0605EB44(void)
   *(undefined1 *)(iVar2 + 0x5c) = 0;
   iVar2 = x022_actor_get(10);
   *(undefined1 *)(iVar2 + 0x5c) = 0;
-  x022_actor_set_pos(0x20,0x39c0000,0x6060000);
+  x022_actor_set_pos(0x20,0x39c0000,0x606 << 16);
   x022_actor_turn_to(0x20,-0x1000);
   iVar2 = x022_actor_get(0x31);
   *(undefined1 *)(iVar2 + 0x5d) = 0;

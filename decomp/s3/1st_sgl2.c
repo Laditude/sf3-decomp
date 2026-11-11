@@ -13,16 +13,16 @@ typedef unsigned long long u64;
  * after it are variables the code rewrites */
 KEEP(0x06004EEC)
 
-#define sgl_smpc_check_a      CALLF(0x0600464C, s32, (void))          /* 0 when the first command group may run, else -1 */
-#define sgl_smpc_check_b      CALLF(0x0600468E, s32, (void))          /* 0 when the second group may run, else -1 */
-#define sgl_smpc_cmd_bits     CALLF(0x060046AC, u32, (u32))           /* the parameter with the unavailable-unit bits set */
-#define sgl_smpc_row          CALLF(0x060045F8, u8 *, (u32))          /* a command's row in the table */
-#define sgl_smpc_lock_take    CALLF(0x06004440, s32, (void))          /* 0 when the command lock was free (now taken) */
-#define sgl_smpc_lock_free    CALLF(0x0600444A, s32, (s32))           /* releases the lock, returns its argument */
-#define sgl_smpc_busy         CALLF(0x060048C6, s32, (void))          /* -1 when a command is in progress (flag bit 2) */
-#define sgl_smpc_flag_set     CALLF(0x060048FE, void, (void))         /* sets flag bit 1 */
-#define sgl_smpc_queue_put    CALLF(0x06004872, s32, (u8 *, u32))     /* queues the command, 0 or -1 when the queue is full */
-#define sgl_smpc_run          CALLF(0x06004C34, s32, (u8 *, u32))     /* issues the command now */
+#define sgl_smpc_check_a      CALLF(FN(0x0600464C), s32, (void))          /* 0 when the first command group may run, else -1 */
+#define sgl_smpc_check_b      CALLF(FN(0x0600468E), s32, (void))          /* 0 when the second group may run, else -1 */
+#define sgl_smpc_cmd_bits     CALLF(FN(0x060046AC), u32, (u32))           /* the parameter with the unavailable-unit bits set */
+#define sgl_smpc_row          CALLF(FN(0x060045F8), u8 *, (u32))          /* a command's row in the table */
+#define sgl_smpc_lock_take    CALLF(FN(0x06004440), s32, (void))          /* 0 when the command lock was free (now taken) */
+#define sgl_smpc_lock_free    CALLF(FN(0x0600444A), s32, (s32))           /* releases the lock, returns its argument */
+#define sgl_smpc_busy         CALLF(FN(0x060048C6), s32, (void))          /* -1 when a command is in progress (flag bit 2) */
+#define sgl_smpc_flag_set     CALLF(FN(0x060048FE), void, (void))         /* sets flag bit 1 */
+#define sgl_smpc_queue_put    CALLF(FN(0x06004872), s32, (u8 *, u32))     /* queues the command, 0 or -1 when the queue is full */
+#define sgl_smpc_run          CALLF(FN(0x06004C34), s32, (u8 *, u32))     /* issues the command now */
 
 #define SMPC_CMD_NO      MEM8(0x060FFFBC)      /* the command number being issued */
 #define SMPC_CMD_NO2     MEM8(0x060FFFBD)
@@ -330,7 +330,7 @@ ORIG(0x060055BC) void sgl_translate(s32 x, s32 y, s32 z)
 #define SGL_CMD_END(p)   do { SGL_G32(72) = (u32)(p); MEM16(0x21000000) = (u16)(u32)(p); } while (0)
 
 /* the current matrix's z column negated (after the library function at 0x0600FAE8); returns the matrix */
-#define sgl_matrix_prep  CALLF(0x0600FAE8, void, (void))
+#define sgl_matrix_prep  CALLF(FN(0x0600FAE8), void, (void))
 ORIG(0x06009D28) s32 *sgl_matrix_flip_z(void)
 {
     s32 *m;

@@ -14,17 +14,17 @@
 #define S7_MPD_TILES_COPY   0x060A000C                  /* the copy a streaming map uses */
 #define S7_MPD_TILE_COUNT_COPY MEMS16(0x060A0008)
 
-#define s7_cos              CALLF(0x060057E0, s32, (s32))          /* SGL's slCos */
-#define s7_sin              CALLF(0x06005804, s32, (s32))          /* SGL's slSin */
-#define s7_divfx            CALLF(0x06005530, s32, (s32, s32))     /* SGL's slDivFX */
-#define s7_mulfx            CALLF(0x0600A6AC, s32, (s32, s32))     /* 16.16 multiply */
-#define s7_09D0C            CALLF(0x06009D0C, void, (s32, s32))
+#define s7_cos              CALLF(FN1ST(0x060057E0), s32, (s32))          /* SGL's slCos */
+#define s7_sin              CALLF(FN1ST(0x06005804), s32, (s32))          /* SGL's slSin */
+#define s7_divfx            CALLF(FN1ST(0x06005530), s32, (s32, s32))     /* SGL's slDivFX */
+#define s7_mulfx            CALLF(FN1ST(0x0600A6AC), s32, (s32, s32))     /* 16.16 multiply */
+#define s7_09D0C            CALLF(FN1ST(0x06009D0C), void, (s32, s32))
 #define s7_A234             CALLF(0x0600A234, void, (s32, s32))
-#define s7_D108             CALLF(0x0600D108, void, (s32, s32))
-#define s7_DEC0             CALLF(0x0600DEC0, void, (u32))
-#define s7_E590             CALLF(0x0600E590, void, (s32))
-#define s7_set_sys_byte     CALLF(0x0600E59C, void, (s32, s32))
-#define s7_task_add         CALLF(0x06010C64, s32, (void (*)(void), s32))
+#define s7_D108             CALLF(FN1ST(0x0600D108), void, (s32, s32))
+#define s7_DEC0             CALLF(FN1ST(0x0600DEC0), void, (u32))
+#define s7_E590             CALLF(FN1ST(0x0600E590), void, (s32))
+#define s7_set_sys_byte     CALLF(FN1ST(0x0600E59C), void, (s32, s32))
+#define s7_task_add         CALLF(FN1ST(0x06010C64), s32, (void (*)(void), s32))
 #define s7_set_hooks        CALLF(0x06043D24, void, (const void *))    /* X006 export 3 */
 #define s7_light_set_vec    CALLF(0x06043E44, void, (s32, s32, s32))   /* X006 export 27 */
 #define s7_unit_record      CALLF(0x0602A084, u8 *, (s32))
@@ -248,14 +248,14 @@ LIB(X1BTL332, 0x06060B10) s32 sc_monsters_boost15(void)
 #define s7_mtx_push         CALLF(0x06015620, void, (void))
 #define s7_mtx_pop          CALLF(0x06015650, void, (void))
 #define s7_mtx_unit_push    CALLF(0x06015676, void, (void))
-#define s7_mtx_load         CALLF(0x0600CC60, void, (u8 *))
-#define s7_calc_point       CALLF(0x06009BCC, void, (s32, s32, s32, s32 *))
-#define s7_translate        CALLF(0x060055BC, void, (s32, s32, s32))
+#define s7_mtx_load         CALLF(FN1ST(0x0600CC60), void, (u8 *))
+#define s7_calc_point       CALLF(FN1ST(0x06009BCC), void, (s32, s32, s32, s32 *))
+#define s7_translate        CALLF(FN1ST(0x060055BC), void, (s32, s32, s32))
 #define s7_rot_x            CALLF(0x06009A64, void, (s32))
-#define s7_09D28            CALLF(0x06009D28, void, (void))
+#define s7_09D28            CALLF(FN1ST(0x06009D28), void, (void))
 #define s7_153F0            CALLF(0x060153F0, void, (void))
 #define s7_153D8            CALLF(0x060153D8, void, (void))
-#define s7_CD5C             CALLF(0x0600CD5C, void, (s32))
+#define s7_CD5C             CALLF(FN1ST(0x0600CD5C), void, (s32))
 #define S7_SGL_BUSY         MEM8(0x060FFC13)
 #define S7_CAM_ANGLES       ((s16 *)MEM32(0x0603CA20))  /* X005 export 24 (data): pitch, yaw, roll */
 #define S7_CAMERA_POS       ((s32 *)0x06023AE0)

@@ -8,6 +8,8 @@ f2b_pilot_plan.md has the plan; the file's C must name nothing inside the file b
 Original code that no longer runs is dropped (9 Nov 2026): a TAIL() function (sf3.h; SHC's block move's 16-word
 copy, entered only from sc_movmem and sc_movmem_tail, which are C) and a C function's instructions outside its slot;
 nothing may name them (the C, a variable, a word outside the code).
+The functions go in the original's order; where that doesn't fit the region, largest first into the lowest gap between
+the islands each fits (first_fit(), 11 Nov 2026; the map's first line says "first-fit").
 
     python -I tools/decomp/relink.py FILE [--disc D] [--out PATH]
 
@@ -34,14 +36,16 @@ def raw_refs(text, end):
     return [int(x, 16) for x in re.findall(r'\b0x0*(6[0-9a-fA-F]{6})\b', body) if BASE <= int(x, 16) < end]
 
 
-def hidden_code(orig, slot_lines, text):
+def hidden_code(orig, slot_lines, text, named=()):
     """original code the scene scan doesn't count as a function, which a relink would leave where it is while the C
     it branches into moves (10 Nov 2026: S2 X1S_DECK's SHC block move 0x06062064, called through a register and
     without a prologue, ends with bf 0x06062004 into sc_movmem_tail, which is C there; relinked, that bf landed in
     other code and the scene fell behind from its start). Register call targets (jsr @rN with rN loaded from the
-    literal pool a few instructions before) that are no C function's start and that the C still calls by number
-    (elsewhere the C calls its own copy, sc_movmem, and the original's is dead) are walked; ['TARGET -> C START'] for
-    each branch of theirs to a C function's start"""
+    literal pool a few instructions before) that are no C function's start and that the C still calls, by number or
+    by a name the build gives that address (NAMED: 11 Nov 2026, the C calls sc_movmem by name, and where the file has
+    no linked copy of it the name is the original's routine: S3 X1BUBBLE's debug camera, relinked and passed since
+    its test never ran it; the number was matched only by chance, inside another file's LIBSYM name in X1ASBRK3), are
+    walked; ['TARGET -> C START'] for each branch of theirs to a C function's start"""
     import disasm
     m = disasm.Module(bytes(orig), BASE)
     starts = {int(x.group(1), 16) for x in slot_lines}
@@ -58,13 +62,33 @@ def hidden_code(orig, slot_lines, text):
                 break
             if j.ops.endswith(',' + reg): break           # rN set otherwise
     for t in sorted(targets):
-        if t in starts or not m.inside(t) or t % 2 or not re.search(f'{t:08X}', text, re.I): continue
+        if t in starts or not m.inside(t) or t % 2: continue
+        if t not in named and not re.search(r'\b0x0*%X\b' % t, text, re.I): continue
         code = m.walk(t)[0]
         for pc in sorted(code):
             ins = disasm.decode(m.w(pc), pc)
             if ins.target is not None and ins.target in starts and not ins.target == t:
                 out.append(f'{t:08X} -> {ins.target:08X}')
     return out
+
+
+def first_fit(funcs, lo, hi, islands):
+    """funcs [(section, size)] placed largest first, each 4-aligned into the lowest gap of [lo, hi) between the
+    islands it fits ({section: address}, the end of the highest byte used), or None; equal sizes by address"""
+    gaps, cur = [], lo
+    for s, e in sorted(islands):
+        if s > cur: gaps.append([cur, s])
+        cur = max(cur, e)
+    if hi > cur: gaps.append([cur, hi])
+    place, end = {}, lo
+    for n, sz in sorted(funcs, key=lambda x: (-x[1], int(x[0].split('.')[2], 16))):
+        for g in gaps:
+            at = (g[0] + 3) & ~3
+            if at + sz <= g[1]:
+                place[n] = at; g[0] = at + sz; end = max(end, g[0]); break
+        else:
+            return None
+    return place, end
 
 
 def relink(file, disc='S3', out=None):
@@ -79,14 +103,14 @@ def relink(file, disc='S3', out=None):
     dropped = {int(x, 16) for x in re.findall(r'^\s*TAIL\((0x[0-9A-Fa-f]+)\)', text, re.M)}   # sf3.h TAIL
     if entries - dropped: sys.exit(f'{file}: functions not in C (ENTRY)')
     orig = bytearray(open(os.path.join(scenes.ORIGINALS, file), 'rb').read())
-    hidden = hidden_code(orig, re.finditer(r'^([0-9A-F]{8})\s+slot', rep, re.M), text)
-    if hidden: sys.exit(f'{file}: original code the scan missed branches into C that would move: {hidden[0]}')
     slots = sorted((int(m.group(1), 16), int(m.group(2))) for m in re.finditer(r'^([0-9A-F]{8})\s+slot\s+(\d+)', rep, re.M))
     inslot = lambda x: any(a <= x < a + n for a, n in slots)
     # the symbols the C needs (the file's variables at their addresses), as scenes.build gives hybrid.py
     sc, lib = scenes.Scenes(), scenes.Library()
     present, syms, problems, kept = scenes.resolve(sc, lib, file)
     if problems: sys.exit(f'{file}: {problems}')
+    hidden = hidden_code(orig, re.finditer(r'^([0-9A-F]{8})\s+slot', rep, re.M), text, set(syms.values()))
+    if hidden: sys.exit(f'{file}: original code the scan missed branches into C that would move: {hidden[0]}')
     # original code no longer run: a TAIL function (entered only from inside its owners, which are C) and a C
     # function's instructions outside its slot (SHC put sc_movmem's computed jump before its start): freed
     funcs = sc.funcs[file]
@@ -134,7 +158,15 @@ def relink(file, disc='S3', out=None):
                 if at < e and s < at + sz: at = (e + 3) & ~3
             place[n] = at
             at += sz
-        if at > hi: sys.exit(f'{file}: the code needs {at - lo} bytes, the region has {hi - lo}')
+        how = ''
+        if at > hi:
+            # the original's order leaves the gap before each island empty that the next function doesn't fit (11
+            # Nov 2026: S1 X1BTL104 needs 8,612 bytes so, 7,592 placed largest first): only where that order fails,
+            # so every file it fits keeps its layout
+            fit = first_fit(funcs, lo, hi, islands)
+            if fit is None: sys.exit(f'{file}: the code needs {at - lo} bytes, the region has {hi - lo} (nor first-fit)')
+            place, at = fit
+            how = ' (first-fit)'
         moved0 = {int(n.split('.')[2], 16): a for n, a in place.items()}
         # FN(0x...) (sf3.h): the function the original has at that address, where it now is (another file's or the
         # engine's: where it was)
@@ -144,7 +176,7 @@ def relink(file, disc='S3', out=None):
         # file's C may define under another name) where that function now is
         lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in {**hybrid.LIBGCC, **{'_' + k: moved0.get(v, v) for k, v in syms.items()},
                                                           **fns}.items()]
-        lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in place.items()]
+        lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in sorted(place.items(), key=lambda x: x[1])]
         lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
         ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
         elf = os.path.join(work, 'c.elf')
@@ -174,13 +206,13 @@ def relink(file, disc='S3', out=None):
         if not (os.path.exists(out) and open(out, 'rb').read() == bytes(data)):
             open(out, 'wb').write(data)
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
-            m.write(f'{file}: {len(place)} functions linked from {lo:08X}, {at - lo} of {hi - lo} bytes; islands '
+            m.write(f'{file}: {len(place)} functions linked{how} from {lo:08X}, {at - lo} of {hi - lo} bytes; islands '
                     + ', '.join(f'{s:08X}-{e:08X}' for s, e in islands)
                     + (f'; dropped {2 * len(free)} bytes of original code (TAIL ' + ' '.join(f'{t:08X}' for t in sorted(dropped))
                        + ')' if free else '') + '\n')
             for o, a in sorted(moved.items()): m.write(f'{o:08X} -> {a:08X}\n')
             for a, v, w in fixed: m.write(f'pointer at {a:08X}: {v:08X} -> {w:08X}\n')
-        print(f'{file}: {len(place)} functions linked in {at - lo} of {hi - lo} bytes from {lo:08X} '
+        print(f'{file}: {len(place)} functions linked{how} in {at - lo} of {hi - lo} bytes from {lo:08X} '
               f'({len(islands)} data islands kept); {len(fixed)} pointers outside the code updated -> {out}')
         return out
     finally:
