@@ -46,9 +46,10 @@ MODULES = {
 # wrote, i.e. stack leftovers, on streams that use them), so it is its speed: the character stats rolled at the new
 # game come out otherwise (other random draws within a frame), the AI battles' timing class. Kept original as in the
 # images so far; the other eleven not yet tried without it
+# 10 Nov 2026: emptied. The user made the base version equivalent rather than frame-lockstep (docs/STRUCTURE.md):
+# the stats drawn a few frames apart by s1st_decompress2's speed are equivalent, so the twelve go back to C
 KEEP_ORIGINAL = {
-    '1ST': [0x060142E8, 0x06011740, 0x060119B8, 0x060130F0, 0x060137BC, 0x060138C4, 0x06013C0C, 0x0601431C,
-            0x06014550, 0x06014820, 0x06014948, 0x06015174],
+    '1ST': [],
 }
 
 
