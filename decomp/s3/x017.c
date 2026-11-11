@@ -138,14 +138,15 @@
                                                        friends */
 #define PART_SEL            ((s8 *)0x0608F254)      /* the cursor in each part */
 
-/* text inside the code range (strings the text calls take; slot bounds) */
-ENTRY(0x060881C0)
-ENTRY(0x06088C9C)
-ENTRY(0x060894D0)
-ENTRY(0x0608B560)
-ENTRY(0x0608B9C0)
-ENTRY(0x0608BED4)
-ENTRY(0x0608D064)
+/* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
+ * bytes stay (ENTRY() until 11 Nov 2026, which made each a function start: code to relink) */
+KEEP(0x060881C0)
+KEEP(0x06088C9C)
+KEEP(0x060894D0)
+KEEP(0x0608B560)
+KEEP(0x0608B9C0)
+KEEP(0x0608BED4)
+KEEP(0x0608D064)
 #define S_LV                0x0608B560              /* "LV" */
 #define S_HP2               0x0608B564              /* "HP" */
 #define S_MP2               0x0608B568              /* "MP" */

@@ -98,8 +98,9 @@
 #define Q_LAY               ((s32 *)0x0606E150)     /* the icons' layouts (yes 0, 1; no 2, 3: the blink's two) */
 #define Q_HND               ((s32 *)0x0606E160)
 
-/* text inside the code range (strings the text calls take; slot bounds) */
-ENTRY(0x06068E38)
+/* text inside the code range (strings the text calls take): data, so KEEP() ends the slot before each and its
+ * bytes stay (ENTRY() until 11 Nov 2026, which made each a function start: code to relink) */
+KEEP(0x06068E38)
 
 s32 x021_slide(u8 *m, u32 w2, u32 w1, s32 st);
 s32 x021_desc(u8 *m, s32 sel);
