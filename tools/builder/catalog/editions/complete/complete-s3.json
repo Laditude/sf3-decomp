@@ -40,10 +40,13 @@
   "target": "none",
   "includes": [],
   "defaults": [
+    "elbesems-light",
     "fix-boss-rules",
+    "fix-counter-item-loss",
     "fix-exp-tiers",
     "fix-item-counter",
     "fix-staff-sparks",
+    "looping-music",
     "pd-confuse-levels",
     "pd-flyers-status",
     "pd-spell68-check",
@@ -59,7 +62,8 @@
     "tp-irene-healer-xp-fix",
     "tp-pd-portraits",
     "tp-ruins-of-the-wise-reward-fix",
-    "tp-sc3-unpromoted-music-fix"
+    "tp-sc3-unpromoted-music-fix",
+    "tp-walcuray-be-quiet"
   ],
   "recipe": "complete-s3",
   "output_name": "SF3Sync Complete (Scenario 3)",

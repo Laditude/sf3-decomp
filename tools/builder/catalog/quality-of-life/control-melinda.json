@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "control-melinda",
+  "kind": "mod",
+  "name": "Control Melinda",
+  "status": "planned",
+  "order": 50,
+  "summary": "Control Melinda when she deploys alongside your force.",
+  "applies_to": [
+    "S3"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "description": [
+    "Control Melinda when she deploys alongside your force.",
+    "Only the battles where she fights beside you as an ally change (Scenario 3's battle 9). If she falls, your force still has to withdraw, as in the original game."
+  ],
+  "x-type": "Battle"
+}

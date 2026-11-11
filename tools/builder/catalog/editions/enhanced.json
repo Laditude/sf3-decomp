@@ -32,10 +32,13 @@
     "new-opening-menu"
   ],
   "defaults": [
+    "elbesems-light",
     "fix-boss-rules",
+    "fix-counter-item-loss",
     "fix-exp-tiers",
     "fix-item-counter",
     "fix-staff-sparks",
+    "looping-music",
     "pd-confuse-levels",
     "pd-flyers-status",
     "pd-spell68-check",
@@ -67,6 +70,7 @@
     "tp-thanatos-animation",
     "tp-titan-defeatable-with-orb",
     "tp-titan-hp-fix",
+    "tp-walcuray-be-quiet",
     "widescreen"
   ],
   "targets": [
