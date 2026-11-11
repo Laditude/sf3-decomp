@@ -325,17 +325,11 @@ class Promotions(ListTable):
     def where(self, d): return PLACES[d.tag]['promo']
 
     def info_cols(self):
-        return [('character', info('character_name')), ('from_class', info('from_name')), ('to_class', info('to_name'))] + \
-            [('unused', info(f'{s}_bonus', f'{s} gained on this promotion: the to_class row\'s {s}_promo_bonus (read-only '
-                             'here: edit it in character_classes)')) for s in STATS]
+        return [('character', info('character_name')), ('from_class', info('from_name')), ('to_class', info('to_name'))]
 
     def info(self, d, rec):
-        out = dict(character_name=d.name('characters', rec[0]), from_name=d.name('classes', rec[1]),
-                   to_name=d.name('classes', rec[2]))
-        row = next((r for r in CharacterClasses().records(d) if r[0] == rec[0] and r[1] == rec[2]), None)
-        for k, s in enumerate(STATS):
-            out[f'{s}_bonus'] = str(row[2 + 8 * k]) if row else ''
-        return out
+        return dict(character_name=d.name('characters', rec[0]), from_name=d.name('classes', rec[1]),
+                    to_name=d.name('classes', rec[2]))
 
 
 class HeroList(ListTable):

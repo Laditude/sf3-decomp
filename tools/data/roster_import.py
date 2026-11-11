@@ -308,13 +308,11 @@ def main():
     ap.add_argument('--overrides', default=OVERRIDES)
     ap.add_argument('--originals', action='store_true')
     ap.add_argument('--dry-run', action='store_true')
-    ap.add_argument('--plan-only', action='store_true', help='write data/registry/character_plan.csv only')
+    ap.add_argument('--confirm', action='store_true', help='required: the sheet is a draft, imported only on request')
     a = ap.parse_args()
-    plan = character_plan(a.sheet)
-    if not a.dry_run:
-        write_csv(merge.PLAN, ['ref', 'type', 'imported', 'reason'] + [f'{t}_id' for t in ('S1', 'S2', 'S3', 'PD')], plan)
-        print('plan:', merge.PLAN, len(plan), 'rows,', sum(1 for r in plan if r['imported'] == 'yes'), 'imported')
-    if a.plan_only: return
+    if not a.confirm:
+        sys.exit('roster_import.py: refusing to run without --confirm. The roster sheet is a draft and nothing from it is '
+                 'used; it is imported only when the user asks for it.')
     out, report = build(a.sheet, Lookups(a.merged), a.originals)
     import diff_overrides
     for t, rows in out.items():

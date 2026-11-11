@@ -38,7 +38,6 @@ PLACEHOLDERS = {'', '?', '??', '???', '????', '?????', 'not set', 'remove', 'res
 # its Gracia 0x28, S3's 7 and 0x1F; S1 keeps S3's ids
 CANON = dict(characters={'S2': {0x1F: 7, 0x28: 0x1F}})
 SKIP = {}
-PLAN = os.path.join(REPO, 'data', 'registry', 'character_plan.csv')     # the roster's id plan (tools/data/roster_import.py)
 # per-disc art references that differ by disc: kept as '<column>@<disc>' like values
 INFO_DIFF = dict(weapon_types=('name',), characters=('battle_sprite', 'field_sprite', 'walk_sprite', 'dialogue_faces', 'combat_model_row'),
                  monster_types=('sprite_index', 'model'))
@@ -132,13 +131,11 @@ class Merge:
                     p = i               # type ids are the engine's (type / 10 decides the kind): the same on every disc
                 elif name == 'characters':
                     # identity, not slot: S3's slots are the project's ids; another disc's slot is the character of
-                    # the same name (the port's map first), else the roster plan's Ref for it, else a name slot
-                    plan = self.plan().get((tag, i))
+                    # the same name (the port's map first), else a name slot
                     same = [q for q in name_of if free(q) and norm_name(name_of[q]) == key] if tag != 'S3' else []
                     if tag == 'S3': p = i
                     elif i in name_of and free(i) and norm_name(name_of[i]) == key: p = i
                     elif same: p = min(same)
-                    elif plan is not None and free(plan): p = plan
                     elif i not in name_of and not is_ph(nm): p = i
                     else:
                         self.name_slots.append((tag, i, nm)); speakers.append(f'{tag} {i:#x} {nm}'); continue
@@ -157,19 +154,8 @@ class Merge:
         if appended: self.notes.append(f'{name}: appended (another thing at a taken id: no S3 entry of that name, values '
                                        'differ): ' + '; '.join(appended))
         if dropped: self.notes.append(f'{name}: unused slots left out (placeholder name, id taken): ' + ', '.join(dropped))
-        if speakers: self.notes.append(f'{name}: name slots, not characters (no character of that name, not on the roster '
-                                       'plan; in name_slots): ' + ', '.join(speakers))
-
-    def plan(self):
-        """{(disc, slot): Ref} from data/registry/character_plan.csv (the roster's id plan; empty without it)"""
-        if getattr(self, '_plan', None) is None:
-            self._plan = {}
-            if os.path.exists(PLAN):
-                for r in read_csv(PLAN)[1]:
-                    if r.get('imported') != 'yes': continue
-                    for t in TAGS:
-                        for v in (r.get(f'{t}_id') or '').split(): self._plan[t, number(v)] = number(r['ref'])
-        return self._plan
+        if speakers: self.notes.append(f'{name}: name slots, not characters (no character of that name; '
+                                       'in name_slots): ' + ', '.join(speakers))
 
     def name_slots_table(self):
         """the character slots that are no character: story speakers and names the text borrows, per disc"""
@@ -420,7 +406,7 @@ RENAMED = dict(items='id', spells='id', weapon_spells='row', specials='id', clas
 NATURAL = dict(character_classes=('character', 'class'), promotions=('character', 'from_class'),
                friendship_pairs=('a', 'b'), special_effects=('key',), special_chance=('eligible',),
                effect_types=('type',), support_bonuses=('type',), friendship_levels=('level',), weapon_ranks=('rank',),
-               hero_list=('position',), name_slots=('name',), promotion_view=('character', 'class'))
+               hero_list=('position',), name_slots=('name',))
 
 
 def key_of(name):
@@ -586,40 +572,11 @@ def validate(m):
     return problems
 
 
-def promotion_view(m):
-    """a read-only view of every character's class line: per tier the class, the class it is promoted from, the five
-    stat gains of that promotion (the row's <stat>_promo_bonus) and its level-1 curve values. Edit the values in
-    character_classes (and overrides/character_classes.csv); this file is made again by every merge"""
-    head, rows = m.out['character_classes']
-    chars = {norm(r['sf3sync_id']): r.get('name', '') for r in m.out['characters'][1]}
-    classes = {norm(r['sf3sync_id']): r for r in m.out['classes'][1]}
-    stats = ('hp', 'mp', 'attack', 'defence', 'agility')
-    by = collections.defaultdict(list)
-    for r in rows:
-        c = classes.get(norm(r['class']), {})
-        by[norm(r['character'])].append((number(c.get('tier') or '0'), number(r['class']), r))
-    out = []
-    for ch in sorted(by):
-        prev = ''
-        for tier, cls, r in sorted(by[ch]):
-            o = dict(sf3sync_id=r['sf3sync_id'], character=r['character'], character_name=chars.get(ch, ''), tier=str(tier),
-                     **{'class': r['class']},
-                     class_name=classes.get(cls, {}).get('name', ''), promoted_from=prev if tier else '')
-            for s in stats:
-                o[f'{s}_gain'] = r.get(f'{s}_promo_bonus', '') if tier else ''
-            for s in stats:
-                o[f'{s}_start'] = r.get(f'{s}_curve1', '')
-            out.append(o); prev = r['class']
-    h = ['sf3sync_id', 'character', 'character_name', 'tier', 'class', 'class_name', 'promoted_from'] +         [f'{s}_gain' for s in stats] + [f'{s}_start' for s in stats]
-    return h, out
-
-
 def build(data=WORK_DATA, tags=TAGS, odir=OVERRIDES):
     m = Merge(data, tags).run()
     report = ['Merged tables (project ids; per-disc id columns; values S3 > PD > S2 > S1, "@disc" where a disc differs)']
     onotes = apply_overrides(m, odir)
     problems = validate(m)
-    m.out['promotion_view'] = promotion_view(m)
     out = os.path.join(data, 'merged')
     for name, (head, rows) in m.out.items():
         write_csv(os.path.join(out, name + '.csv'), head, rows)

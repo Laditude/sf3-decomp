@@ -34,15 +34,16 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 
 | You want | Table and columns |
 |---|---|
-| a character's base stats | character_classes, the row of the class it joins in: `<stat>_curve1` (`promotion_view.csv`: `<stat>_start`) |
+| a character's base stats | character_classes, the row of the class it joins in: `<stat>_curve1` |
 | growth curves | character_classes `<stat>_curve1`-`7` (the levels each point is at: the row's `curve_levels`) |
-| **promotion stat gains** | character_classes `<stat>_promo_bonus` of the class promoted **into**; read-only views: `promotion_view.csv` (each character's class line, `<stat>_gain` per promotion) and promotions.csv (`<stat>_bonus` of the second promotion) |
+| **promotion stat gains** | character_classes `<stat>_promo_bonus` of the class promoted **into** (the only place) |
 | promotion paths | first promotion: classes `promotes_to` (class + 0x20); second: promotions.csv (character, from_class, to_class) |
 | spells learned | character_classes `learn1`-`12`: `_level` (character level), `_spell`, `_spell_level` |
 | specials learned | character_classes `slot1`-`4_special1`-`3` (weapon slot = `weapon_type1`-`4`) |
 | join data | characters `start_class`, `start_level`, equipment, `skill1`-`4` (when and where they join: the scenes) |
 | friendship | characters `support1`/`2`; support_bonuses; friendship_pairs; friendship_levels |
 | enemies | monster_types (one row per type, its id on each disc) |
+| model and sprite references | characters `battle_sprite`, `field_sprite`, `walk_sprite`, `dialogue_faces`, `combat_model_row`; monster_types `sprite_index`, `model` (`@disc` columns where discs differ) |
 
 ## 1. Tools
 
@@ -51,7 +52,6 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/extract.py` | every table of every disc to `Work/data/<disc>/`, each table's round trip, then the merge; `Work/data/report.txt` |
 | `tools/data/merge.py` | the merged tables (`Work/data/merged/`) with the overrides applied and checked; `--init` writes the missing header-only override files |
 | `tools/data/diff_overrides.py` | an edited copy of the merged tables -> override rows (§7); `--schema BASE`: what changed since an older copy |
-| `tools/data/roster_import.py` | the user's roster sheet -> `data/registry/character_plan.csv` and override rows (§8) |
 | `tools/data/schema_doc.py` | writes §11 from the tables' column definitions (`--check`: is this file current) |
 | `tools/data/common.py` | discs, text, column codecs, CSV, the round trip, `ArrayTable` (records by id) and `ListTable` (records to an end mark) |
 | `tools/data/items.py`, `spells.py`, `specials.py`, `classes.py`, `characters.py`, `monsters.py`, `friendship.py` | the tables: reader, writer, columns; `python -I <table>.py [DISC]` runs the round trip |
@@ -118,15 +118,16 @@ id** and keep each disc's own id beside it.
   spells, specials, items, types, modifiers, supports) or the value. Before comparing, every reference is translated to
   project ids (items, spells, specials, classes, characters, element rows, weapon-spell rows; an item modifier's value
   by its kind: 17 a weapon-spell row, 18 a special).
-- **Read-only views** made by every merge (no overrides): `name_slots.csv` (§4) and `promotion_view.csv` (each
-  character's class line: per tier the class, the class it came from, the five stat gains and the level-1 values).
+- **One place per value.** No table repeats another's values. `name_slots.csv` is a table of its own (the disc slots
+  that are no character). Name columns next to an id (`class_name`, `character_name`, `learn1_spell_name`, ...) are
+  **informational and ignored on import**.
 - **Matching** (how a disc's thing is found to be the same thing):
 
 | Table | Rule |
 |---|---|
 | items | the item registry (`data/registry/items.json`, `REGISTRY.md`): S3's ids, the PD's 0x12B, S1's and S2's own items from 0x12C |
 | spells, specials, classes | the same id with the same name (case, spacing and the item-spell `*` ignored), a near name (S2's "Sumonner") or the same values; else the same name at another id; else appended (S2's Pacify, Tsunami, Wind Wing, Holy Cane, Discharge: other spells at S3's ids). Unused slots ("Reserve", "???") are left out |
-| characters | **by identity**, not slot: S3's slots are the ids; another disc's slot is the port's map first (`tools/port/port_scenes.py` charmap: S2's Julian 0x1F -> 7, Gracia 0x28 -> 0x1F), then the character of the same name, then the roster plan's Ref (`data/registry/character_plan.csv`, §8: S1's Palsis 0x30 -> 62, Garvin S1 0x22 / S2 0x2F -> 100, ...). Every other slot is a **name slot** (`name_slots.csv`): a story speaker who never joins, or a name the text uses (Imperial, Republic, PC52, ...), with its id on each disc |
+| characters | **by identity**, not slot: S3's slots are the ids; another disc's slot is the port's map first (`tools/port/port_scenes.py` charmap: S2's Julian 0x1F -> 7, Gracia 0x28 -> 0x1F), then the character of the same name. Every other slot is a **name slot** (`name_slots.csv`): a story speaker who never joins, or a name the text uses (Imperial, Republic, PC52, ...), with its id on each disc |
 | weapon_types | the same id (the id decides the kind: type / 10) |
 | element_bonus, weapon_spells | by content |
 | monsters | enemy types (§5) |
@@ -193,8 +194,7 @@ the project's text (`name`, `description`), every stored column, `@disc` columns
 - Info columns are ignored, except `name` and `description` (the project's text: the text compiler takes it).
 - **Checks** (`merge.py`, in the report): ids in §4.1's ranges, not reserved; every reference names an entry of the
   merged table it refers to; every value within its column's size.
-- The files hold the project's data only: the roster import writes new characters, their class rows, new classes and
-  element rows; the user's edits come in through the diff tool.
+- The files hold the project's data only: they are empty until the user's edits come in through the diff tool.
 
 ## 7. Editing a copy of the merged tables
 
@@ -219,53 +219,9 @@ The user edits a copy (`Work/data_edit`, copied from `Work/data/merged` at 19:52
 
 ## 8. The roster sheet
 
-The user's sheet (`Work/incoming/roster_2026-10-29/sf3xpand roster.csv`, unchanged since) is the character id plan and
-the project's own character data. `tools/data/roster_import.py`:
-
-- writes **`data/registry/character_plan.csv`**: one row per sheet row: `ref` (column A, "Ref"), `type`, whether it is
-  imported and why not, and the slot each disc gives a character of that name (ids only: no names in the repository).
-  The merge pairs characters by it (§4).
-- imports the rows with a Ref the engine can hold, **61-126 (48 Story characters)**, as override rows: the character
-  (name, start class and level, sex, equipment, weapon skills, supports), a class row per tier (curves, spells learned,
-  specials, luck, move, turns, regen, resistances, element row, Slow/Boost %, movement, weapon and accessory types),
-  new classes (52 names the discs lack, ids 0x70 on, with tier and first promotion) and new element rows (1).
-- **Not imported:** Ref 60 (Benetram: the reserved id), Refs 200-407 (78 Monster, Soldier, SF1, SF2 and Holy Ark rows:
-  past 126), the two rows of Ref 301 (two Lukes).
-- **The 60 disc characters** (Ref 0-59) are compared, not imported: the user's rule is that the game's values win and a
-  difference is a sheet correction. 2,717 cells differ (mostly curves: the sheet's figures and the silent levelling
-  can't say every disc curve). `--originals` writes them as overrides.
-- Growth: base stats = the unpromoted curve's level 1; a promoted curve starts at the unpromoted level 10 value plus the
-  bonus, an Innovator one at the promoted level 20 value plus its bonus; each band's figure is a whole gain
-  (`tools/randomizer/roster.py` `gain()`).
-- The report, `Work/data/roster_import_report.csv`, lists every cell that doesn't map.
-
-| Sheet columns | Table columns |
-|---|---|
-| Ref | characters.id (the plan) |
-| Characters | characters.name (project text) |
-| Class UP, Class P1, Class P2 | character_classes.class per tier; new names -> classes |
-| Initial Class, Level, Sex, Weapon, Accessory, Item #1-4 | characters.start_class, start_level, sex, weapon, accessory, item1-4 |
-| Weapon #1-4, WXP #1-4 | character_classes.weapon_type1-4; characters.skill1-4_type, skill1-4_points |
-| Accessory #1-4 | character_classes.accessory_type1-4 |
-| Support #1, #2 | characters.support1, support2 (the type each name has on the 60 originals) |
-| HP/MP/Attack/Defence/Agility (Base), (P), (I); U-/P-/I-<stat>Curve1-6 | character_classes.<stat>_curve1-7, <stat>_promo_bonus |
-| Move, Luck, Turns, HP Regen, MP Regen, Slow %, Boost % | character_classes.move, luck, turns, hp_regen, mp_regen, slow_pct, boost_pct |
-| <Element> Resistance (tier) | character_classes.res_<element> |
-| <Element> Bonus (tier) | character_classes.element_row (a row of element_bonus with those values, or a new one) |
-| Movement Type | character_classes.movement_type |
-| Weapon N Special K | character_classes.slotN_specialK |
-| Learns N (tier) | character_classes.learnN_level, learnN_spell, learnN_spell_level |
-
-**Columns that don't map:** SF3XID, Scn1ID, Scn2ID, Scn3ID, MergedID, GaidenID, PDID (the sheet's own numbering, not
-the discs' ids); ScenarioInit, Joins at and the three join conditions (scene data); Archetype, Type; Sprite/Model and
-their notes (art: the asset manifest); Critical, Counter (no engine field); Promotion (derived, checked); Initial Spell
-and Spell #1-3 (derived from the learn tables); Guide, Notes.
-
-**Cells that don't map** (11 Nov): the weapon types Cane (68 cells) and Shield (28) and the items Wooden Cane, Demon
-Orb (no such type or item on any disc: the project must add them); nine specials no disc has (Pay Attention, Battle
-Drills, Final Lesson, Energy Shot, Bright Blast, Soul Blaze, Shield Charge, Brutal Slam, Press Crush; 0 for now); 144
-learned spell levels past the levels a spell has in the tables (imported; the spells need their levels 3-4,
-`spell-levels plan`); support names the originals give inconsistently (Resist: types 10 and 11; Counter: 10 and 11).
+**Nothing from the user's roster sheet is used.** The sheet is a draft; the overrides are empty and the merge does not
+read it. `tools/data/roster_import.py` is kept, and refuses to run without `--confirm`: it imports only on the user's
+request.
 
 ## 9. Unknowns (named, not silent)
 
@@ -281,7 +237,7 @@ learned spell levels past the levels a spell has in the tables (imported; the sp
 | character_classes.ai_class, ai_weight, ai_slot1-6 | characters' AI bytes: a few rows hold 1; the engine zeroes ai_class at every battle |
 | characters.skillN_unused | the start row's byte the new game doesn't read |
 | special_effects.key | keys past 0xFF (0x103): the engine's other uses of the list |
-| support_bonuses.type_name | only types 2, 4, 8, 10, 12 are named by code; the rest by the user's sheet (Succumb = Crit Evade, Evade = Dodge, Resist = Magic Def) |
+| support_bonuses.type_name | only types 2, 4, 8, 10, 12 are named by code; the rest are not named by code |
 | items.flags 0x20, 0x40 | names from the registry ("rare message only", "healing (higher tier)") are not confirmed |
 
 ## 10. Later work
@@ -720,11 +676,6 @@ Record: X024 second-promotion row (church decision 0x0028D628: 0x0028E1F4 + 4 x 
 | `to_class` | id/hex 8 | the class it is promoted into (level 20, flag 0x15F) (refers to classes) | +2 |
 | `to_name` | info |  |  |
 | `unused` | u8 | 0 | +3 |
-| `hp_bonus` | info | hp gained on this promotion: the to_class row's hp_promo_bonus (read-only here: edit it in character_classes) |  |
-| `mp_bonus` | info | mp gained on this promotion: the to_class row's mp_promo_bonus (read-only here: edit it in character_classes) |  |
-| `attack_bonus` | info | attack gained on this promotion: the to_class row's attack_promo_bonus (read-only here: edit it in character_classes) |  |
-| `defence_bonus` | info | defence gained on this promotion: the to_class row's defence_promo_bonus (read-only here: edit it in character_classes) |  |
-| `agility_bonus` | info | agility gained on this promotion: the to_class row's agility_promo_bonus (read-only here: edit it in character_classes) |  |
 
 ### hero_list
 
