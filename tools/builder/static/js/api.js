@@ -1,0 +1,44 @@
+// Everything the page asks of the builder goes through here. In a browser that is the local server (/api/...);
+// in a desktop window (pywebview, later) the native file dialogs come from the window's own API when it offers them.
+
+async function call(method, path, body) {
+  const r = await fetch(path, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try { data = await r.json(); } catch (e) { /* empty */ }
+  if (!r.ok) throw new Error((data && data.error) || `The builder answered ${r.status}`);
+  return data;
+}
+
+export const get = path => call('GET', path);
+export const post = (path, body = {}) => call('POST', path, body);
+
+const desktop = () => window.pywebview && window.pywebview.api;
+
+// a native dialog; resolves to the chosen path, or '' when cancelled
+export async function pick(kind, start = '', title = '') {
+  if (desktop() && desktop().pick) return (await desktop().pick(kind, start, title)) || '';
+  const r = await post('/api/pick', { kind, start, title });
+  if (r.error) throw new Error(r.error);
+  return r.path || '';
+}
+
+export const api = {
+  state: () => get('/api/state'),
+  plan: selection => post('/api/plan', { selection }),
+  saveSettings: changes => post('/api/settings', changes),
+  discs: () => get('/api/discs'),
+  disc: path => post('/api/disc', { path }),
+  scan: folder => post('/api/scan', { folder }),
+  patchFolder: path => post('/api/patchfolder', { path }),
+  build: (selection, replace) => post('/api/build', { selection, replace }),
+  job: since => get('/api/job?since=' + (since || 0)),
+  cancel: () => post('/api/job/cancel'),
+  tools: () => get('/api/tools'),
+  launch: tool => post('/api/launch', { tool }),
+  reveal: path => post('/api/reveal', { path }),
+  builds: () => get('/api/builds'),
+};

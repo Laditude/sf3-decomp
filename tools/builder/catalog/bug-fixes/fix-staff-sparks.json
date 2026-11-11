@@ -1,0 +1,23 @@
+{
+  "format": 2,
+  "id": "fix-staff-sparks",
+  "kind": "mod",
+  "name": "Fix staff sparks",
+  "status": "available",
+  "order": 12,
+  "summary": "The Elbesem Staff shows a staff's hit sparks, not a sword's.",
+  "description": "",
+  "changes": [
+    "The Elbesem Staff's hit effect in combat"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "options": [
+    "FIX_STAFF_SPARKS"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_STAFF_SPARKS"
+  }
+}

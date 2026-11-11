@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-penn-joins-at-level-9",
+  "kind": "mod",
+  "name": "Penn joins at level 9",
+  "status": "planned",
+  "order": 50,
+  "summary": "Penn joins at level 9 instead of level 1.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Penn Joins at Level 9",
+    "default_on": false
+  }
+}

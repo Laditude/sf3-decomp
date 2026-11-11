@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-reserves-available-in-town",
+  "kind": "mod",
+  "name": "Reserves in town",
+  "status": "planned",
+  "order": 50,
+  "summary": "The Reserves list can be opened from the town menu.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Reserves Available in Town",
+    "default_on": false
+  }
+}

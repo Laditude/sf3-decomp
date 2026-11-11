@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-reserves-available-in-shops",
+  "kind": "mod",
+  "name": "Reserves in shops",
+  "status": "planned",
+  "order": 50,
+  "summary": "Characters in reserve can use Scenario 1's shops and blacksmith.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Reserves Available in Shops",
+    "default_on": true
+  }
+}

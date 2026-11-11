@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "tp-60-character-limit",
+  "kind": "mod",
+  "name": "60-character limit (Premium Disc)",
+  "status": "planned",
+  "order": 80,
+  "summary": "The patcher's change to how many characters the Premium Disc's force can hold.",
+  "applies_to": [
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "60 Character Limit",
+    "default_on": true
+  },
+  "notes": "Extra characters replaces it.",
+  "conflicts": [
+    "extra-characters"
+  ]
+}

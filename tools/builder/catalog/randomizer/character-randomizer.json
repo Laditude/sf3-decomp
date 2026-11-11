@@ -1,0 +1,63 @@
+{
+  "format": 2,
+  "id": "character-randomizer",
+  "name": "Character randomizer",
+  "status": "planned",
+  "order": 10,
+  "summary": "Each character's place in the story goes to someone drawn from pools you choose.",
+  "description": "A newcomer plays the replaced character's part everywhere: scenes, battles, menus and names. Items and enemies can be shuffled too. Today the randomizer works on the original discs (Randomizer tab); this entry is the planned version for builder images.",
+  "changes": [
+    "The playable cast",
+    "Items (optional)",
+    "Enemies (optional)"
+  ],
+  "settings": [
+    {
+      "id": "mode",
+      "label": "Who can replace whom",
+      "type": "choice",
+      "default": "random",
+      "choices": [
+        {
+          "value": "random",
+          "label": "Anyone"
+        },
+        {
+          "value": "class",
+          "label": "Someone of a similar class"
+        },
+        {
+          "value": "scenario",
+          "label": "Someone from the same scenario"
+        }
+      ]
+    },
+    {
+      "id": "seed",
+      "label": "Seed",
+      "type": "seed",
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "help": "The same seed and choices give the same result. 0 picks one at random."
+    },
+    {
+      "id": "items",
+      "label": "Shuffle items",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "id": "enemies",
+      "label": "Shuffle enemies",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "id": "names",
+      "label": "Newcomers' names replace the old ones",
+      "type": "bool",
+      "default": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-gameshark-weapons",
+  "kind": "mod",
+  "name": "Cheat-only weapons obtainable",
+  "status": "planned",
+  "order": 80,
+  "summary": "Weapons that were only reachable with cheat codes in Scenario 1 (such as the Moogie Arrow) can be found.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Gameshark Weapons",
+    "default_on": true
+  }
+}

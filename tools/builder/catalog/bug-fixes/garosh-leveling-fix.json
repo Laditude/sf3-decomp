@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-garosh-leveling-fix",
+  "kind": "mod",
+  "name": "Garosh's levelling",
+  "status": "planned",
+  "order": 50,
+  "summary": "Garosh no longer loses stats at levels 20-29 after his final promotion.",
+  "applies_to": [
+    "S3",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Garosh Leveling Fix",
+    "default_on": true
+  }
+}

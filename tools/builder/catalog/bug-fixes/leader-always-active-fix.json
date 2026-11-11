@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-leader-always-active-fix",
+  "kind": "mod",
+  "name": "Leader always in the force",
+  "status": "planned",
+  "order": 50,
+  "summary": "The force's leader can't be left in reserve.",
+  "applies_to": [
+    "S1",
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Leader Always Active Fix v1.01",
+    "default_on": false
+  },
+  "notes": "Off by default in the patcher."
+}

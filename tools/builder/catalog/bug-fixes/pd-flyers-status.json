@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "pd-flyers-status",
+  "kind": "mod",
+  "name": "Flyers and status effects",
+  "status": "available",
+  "order": 30,
+  "summary": "Both kinds of flying unit are immune to the effect Blizzard can cause.",
+  "description": "The Premium Disc's fix: the original spared only one kind of flyer.",
+  "changes": [
+    "Which units Blizzard's extra effect can hit"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "options": [
+    "PD_FLYERS_STATUS40"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "PD_FLYERS_STATUS40",
+    "badge": "Premium Disc"
+  }
+}

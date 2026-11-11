@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SF3Sync Builder</title>
+<link rel="icon" href="/static/img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/css/builder.css">
+<script>
+  /* the theme before the first paint: auto (the system's), light or dark; ?theme= wins (screenshots) */
+  (function () {
+    var t = 'auto';
+    try { t = localStorage.getItem('sf3b.theme') || 'auto'; } catch (e) {}
+    var m = /[?&]theme=(light|dark)/.exec(location.search); if (m) t = m[1];
+    if (t !== 'auto') document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+</head>
+<body>
+<header class="appbar">
+  <a class="brand" href="#build" aria-label="SF3Sync Builder">
+    <img src="/static/img/icon.svg" alt="" width="26" height="26">
+    <span class="brand-name">SF3Sync</span><span class="brand-sub">Builder</span>
+  </a>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <a role="tab" href="#build" data-tab="build">Build</a>
+    <a role="tab" href="#randomizer" data-tab="randomizer">Randomizer</a>
+    <a role="tab" href="#editors" data-tab="editors">Editors</a>
+    <a role="tab" href="#discs" data-tab="discs">Discs <span class="tab-dot" id="discs-dot" hidden></span></a>
+    <a role="tab" href="#patch" data-tab="patch">Patch an image</a>
+  </nav>
+  <div class="appbar-end">
+    <span class="job-chip" id="job-chip" hidden></span>
+    <button class="icon-btn" id="theme-btn" type="button" title="Theme"></button>
+  </div>
+</header>
+<main id="views">
+  <section class="view view-build" id="view-build" data-tab="build" hidden></section>
+  <section class="view view-page" id="view-randomizer" data-tab="randomizer" hidden></section>
+  <section class="view view-editors" id="view-editors" data-tab="editors" hidden></section>
+  <section class="view view-page" id="view-discs" data-tab="discs" hidden></section>
+  <section class="view view-page" id="view-patch" data-tab="patch" hidden></section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "tp-difficulty-options-and-sound-test",
+  "kind": "mod",
+  "name": "Difficulty options and sound test",
+  "status": "planned",
+  "order": 50,
+  "summary": "The difficulty options and the sound test are open without finishing the game first.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Difficulty Options and Sound Test",
+    "default_on": true
+  }
+}

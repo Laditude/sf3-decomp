@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-storich-chicken-fix",
+  "kind": "mod",
+  "name": "Storich HQ",
+  "status": "planned",
+  "order": 50,
+  "summary": "The chicken at the Storich HQ no longer appears before it is earned, and Benetram shows up right on a revisit.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Storich Chicken Fix",
+    "default_on": true
+  }
+}

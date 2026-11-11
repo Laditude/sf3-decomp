@@ -1,0 +1,13 @@
+{
+  "format": 2,
+  "id": "rename-characters",
+  "kind": "mod",
+  "name": "Rename characters",
+  "status": "planned",
+  "order": 20,
+  "summary": "Change the names of characters other than the heroes, in the builder.",
+  "description": "A table in the builder lists the characters other than the heroes; type the name you want for each. The builder writes the new names into the game's text when it builds, so this works in every edition. The table is planned.",
+  "changes": [
+    "Names of characters other than the heroes"
+  ]
+}

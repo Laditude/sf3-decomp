@@ -314,3 +314,17 @@ copy:
    Confirm.
 8. **Renameable characters:** 0, 7 and 20, as the original's name entry. Should any other character be renameable
    (a Gaiden lead, for instance)? Each one costs 12 bytes.
+
+## 9. The user's answers (11 Nov 2026)
+
+**The compact layout is a proposal, not a decision.** The user decides field by field which are saved; the breakdown
+is `Work/saves_design/character_record_breakdown.xlsx`. Answers so far:
+- Items: S3's values everywhere; per-scenario values as listed options. S1's counter bonus: dropped, no option.
+  S1/S2 items at 0x12C and up. Bound Orb and Thunder Wand stay separate items. No reserved ids yet.
+- Character ids: Complete keeps 60; Definitive and Enhanced need more (one of the first engine changes).
+- Definitive writes its own format and reads original saves (carry-over of items is fundamental).
+- Mid-battle saves are essential. Only the heroes are renameable in game; a builder mod "Rename Characters" edits
+  other names.
+- Specials: they are often per character. Open: confirm that a character's specials always follow from its weapon
+  skills and class data, before deciding whether the save keeps them.
+- Storage and gold: separate per force (the HQ depot and the gold pool), as SF3X kept storage (the user, 11 Nov).

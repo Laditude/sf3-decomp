@@ -1,0 +1,116 @@
+{
+  "format": 2,
+  "id": "enhanced",
+  "kind": "preset",
+  "name": "Enhanced",
+  "status": "planned",
+  "order": 20,
+  "summary": "For emulators: Definitive with the limits pushed.",
+  "description": [
+    "Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with Extra characters and widescreen on.",
+    "The long-term plan is for the same build to become the PC version."
+  ],
+  "changes": [
+    "Everything in Definitive",
+    "Extra characters and widescreen to start with"
+  ],
+  "discs": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "accepts": "all",
+  "includes": [
+    "campaign-s1",
+    "campaign-s2",
+    "pd-content",
+    "extended-items"
+  ],
+  "defaults": [
+    "fix-boss-rules",
+    "fix-exp-tiers",
+    "fix-staff-sparks",
+    "pd-confuse-levels",
+    "pd-flyers-status",
+    "pd-spell68-check",
+    "tp-blacksmith-interface-update",
+    "tp-bookcase-ordered",
+    "tp-conrad-hp",
+    "tp-dantares-paladin-sprite-fix",
+    "tp-difficulty-fix",
+    "tp-difficulty-options-and-sound-test",
+    "tp-edmund-redemption-scene",
+    "tp-elbesem-orb-fix",
+    "tp-english-artwork-pd",
+    "tp-english-artwork-sc1-sc3",
+    "tp-english-translation-sc1",
+    "tp-english-translation-sc2-pd",
+    "tp-gameshark-weapons",
+    "tp-garosh-leveling-fix",
+    "tp-hagane-mp-curve-fix",
+    "tp-irene-healer-xp-fix",
+    "tp-jane-sprite-fix",
+    "tp-kraken-support-and-slow-fix",
+    "tp-pd-portraits",
+    "tp-reserves-available-in-shops",
+    "tp-rogan-sprite-fix",
+    "tp-ruins-of-the-wise-reward-fix",
+    "tp-sc1-character-stats-in-sc2-fix",
+    "tp-sc2-battle-27-barrel-fix",
+    "tp-sc2-syntesis-with-saraband-key-fix",
+    "tp-sc3-unpromoted-music-fix",
+    "tp-silver-beak-in-sc1",
+    "tp-storich-chicken-fix",
+    "tp-thanatos-animation",
+    "tp-titan-defeatable-with-orb",
+    "tp-titan-hp-fix",
+    "chronological-cut",
+    "extra-characters",
+    "widescreen"
+  ],
+  "targets": [
+    "emulator"
+  ],
+  "target": "emulator",
+  "recipe": "enhanced",
+  "output_name": "SF3Sync Enhanced",
+  "limits": [
+    {
+      "id": "characters",
+      "label": "Characters in the force",
+      "value": 60,
+      "max": 60,
+      "note": "The original 60. Turn on Extra characters for more."
+    },
+    {
+      "id": "save",
+      "label": "Save size",
+      "value": 26456,
+      "unit": "bytes",
+      "estimate": true,
+      "note": "The original layout plus room for the other campaigns' flags, resume points and gold: 457 of the internal memory's 510 blocks."
+    },
+    {
+      "id": "ram",
+      "label": "Spare memory used",
+      "value": 2048,
+      "estimate": true,
+      "note": "The other campaigns' flags and extra storage take about 2 KB."
+    },
+    {
+      "id": "disc",
+      "label": "Disc space",
+      "value": 100,
+      "max": 703,
+      "unit": "MiB",
+      "estimate": true,
+      "note": "Game data of the discs you include, with repeats and the videos left out (an upper bound, measured on the four discs). An 80-minute disc holds about 703 MiB."
+    },
+    {
+      "id": "items",
+      "label": "Items",
+      "text": "Every item of all four discs"
+    }
+  ]
+}

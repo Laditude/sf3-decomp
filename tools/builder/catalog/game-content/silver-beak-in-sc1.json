@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-silver-beak-in-sc1",
+  "kind": "mod",
+  "name": "Silver Beak in Scenario 1",
+  "status": "planned",
+  "order": 80,
+  "summary": "The Silver Beak can be made by Scenario 1's blacksmith.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Silver Beak in Sc1",
+    "default_on": true
+  }
+}

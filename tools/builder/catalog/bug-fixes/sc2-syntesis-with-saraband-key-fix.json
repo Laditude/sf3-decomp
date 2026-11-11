@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-sc2-syntesis-with-saraband-key-fix",
+  "kind": "mod",
+  "name": "Syntesis and the Saraband Key",
+  "status": "planned",
+  "order": 50,
+  "summary": "If Syntesis is in reserve when he is arrested, the Saraband Key is no longer lost.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Sc2 Syntesis with Saraband Key Fix",
+    "default_on": true
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-increase-centaur-movement-in-sand",
+  "kind": "mod",
+  "name": "Centaurs move further in sand",
+  "status": "planned",
+  "order": 80,
+  "summary": "Centaurs lose less movement on sand and desert.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Increase Centaur Movement in Sand v3",
+    "default_on": false
+  }
+}

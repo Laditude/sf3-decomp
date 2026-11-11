@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-sc3-unpromoted-music-fix",
+  "kind": "mod",
+  "name": "Battle music for unpromoted characters",
+  "status": "planned",
+  "order": 50,
+  "summary": "Scenario 3 plays the unpromoted battle music for unpromoted characters.",
+  "applies_to": [
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Sc3 Unpromoted Music Fix",
+    "default_on": true
+  }
+}

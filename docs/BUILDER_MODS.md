@@ -1,0 +1,218 @@
+# Builder mods: the manifest format
+
+The builder (`tools/builder/`, `builder.bat`; the player's guide is `BUILDER_GUIDE.md`) shows editions and mods from a
+**catalog**: one small JSON file per edition or mod, in a folder tree. This is format 2 (11 Nov 2026, design pass 2;
+format 1, from pass 1, is still read). The catalog is data: adding a mod, renaming a folder or changing an edition's
+defaults needs no code change.
+
+Check every manifest after editing:
+
+    python -I tools/builder/catalog.py --check      (--tree prints the tree as the app shows it)
+
+The app reads the catalog again whenever a manifest changes, so a running builder shows edits on its next refresh.
+
+## Where manifests live
+
+| Folder | What |
+|---|---|
+| `tools/builder/catalog/` | the project's editions and mods (shipped with the builder) |
+| `<data folder>/mods/` | the player's own mods, shown with a "Yours" badge. The data folder is `Work/builder` when the builder runs from the repo, else `%APPDATA%\SF3Sync Builder` (`SF3SYNC_BUILDER_DATA` overrides it) |
+
+Each folder under `catalog/` is a folder of the tree. A `folder.json` in it names and places it:
+
+```json
+{ "name": "Bug fixes", "order": 20, "description": "Mistakes in the original games, fixed." }
+```
+
+`order` sorts folders (lower first, default 50); without a `folder.json` the folder's own name is shown (dashes become
+spaces). `"developer": true` makes it a developer folder, shown only when the player turns on "Show developer items".
+Every other `.json` file in the tree is a manifest.
+
+The tree groups by what an item does. Today: Editions (with Complete inside), Game content, Gaidens, Bug fixes,
+Quality of life, Display, Text and art, Randomizer, Developer. Where an item comes from is not a folder: it is the
+badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
+
+## A mod
+
+```json
+{
+  "format": 2,
+  "id": "fix-exp-tiers",
+  "kind": "mod",
+  "name": "Fix EXP tiers",
+  "status": "available",
+  "summary": "EXP from damage counts first-promotion classes as first promotions.",
+  "description": "The original worked out the EXP bonus with ...",
+  "changes": ["Battle EXP for characters in their first promotion"],
+  "discs": ["S3"],
+  "options": ["FIX_EXP_TIERS"],
+  "source": {"type": "decomp-option", "item": "FIX_EXP_TIERS"}
+}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `format` | 1 or 2 | the manifest's format. Format 2 adds `files`, `built_in`, `target_notes` and the edition fields below |
+| `id` | text | unique: lowercase letters, digits and dashes (`tp-bookcase-ordered`) |
+| `kind` | `mod` / `preset` | default `mod`. A preset is an edition (below) |
+| `name` | text | what the player sees |
+| `category` | list of text | the folder path the item shows under. Optional: by default its folders' names (a player's mod with none shows under "Player mods"). The check warns when it differs from the folders |
+| `summary` | text | one line, shown under the name and as the tree's tooltip |
+| `description` | text, or a list of paragraphs | the details pane's text |
+| `changes` | list of text | "What it changes", in plain words |
+| `status` | `available` / `planned` | available: it exists and works in the source. Planned: shown and selectable (so players can plan and see limits), but a build with it can't start |
+| `built_in` | true / false | the rebuilt engine already does this. Shown as "Built in": locked on, greyed, never part of the plan. Used for the patcher items the engine makes redundant |
+| `discs` | list of `S1` `S2` `S3` `PD` | discs the build needs when this is on |
+| `disc_forms` | {disc: `original` / `translated` / `either`} | which form of a disc it needs (default `either`). The strictest choice wins; an original-versus-translated clash is reported |
+| `applies_to` | list of discs | the scenarios whose content it changes. An edition that holds none of them (Complete) doesn't offer it; in Definitive and Enhanced, with none of them in the build, the player is told it has no effect |
+| `patch_data` | true / false | it needs the SF3 Translation Project's patch folder (Discs tab) |
+| `options` | list of names | the build options it turns on: names `decomp/include/options.h` defines (without `OPT_`); the check refuses unknown names. They show only under "For mod makers" |
+| `settings` | list | the mod's own options (the "plugins"), below |
+| `requires` | list of ids | mods that must be on with it; the player gets a "Turn on" button |
+| `conflicts` | list of ids | mods it can't be used with (either side may list the other); the player gets a "Turn off" button for the side they can change |
+| `limits` | list | what it changes in the limits summary, below |
+| `target_notes` | {target: text} | a warning shown when the mod is on and the build's target is that one (`none`, `cart`, `emulator`) |
+| `files` | list | data files (format 2, player mods): below |
+| `notes` | text | a highlighted note |
+| `source` | {type, item, default_on, badge} | where it comes from: `decomp-option` (item = the option), `translation-patcher` (item = the patcher's folder name, which the patch folder check looks for; default_on = the patcher's own default), `project`. `badge` is the small label in the tree: by default "SF3Sync", or "Translation patcher" for the patcher; the Premium Disc's fixes set "Premium Disc" |
+| `developer` | true / false | a developer item (also true for everything in a developer folder) |
+| `order` | number | sorts items in a folder (default 50, then by name) |
+| `author`, `version` | text | for player-made mods |
+| `x-...` | anything | custom fields; any other unknown field is reported |
+
+### Settings
+
+Each setting: `{"id", "label", "type", "default", "help"}` and, by type:
+
+| Type | Control | Extra fields |
+|---|---|---|
+| `bool` | a switch | |
+| `choice` | radio buttons (up to 4 choices), else a list | `choices`: [{`value`, `label`}] |
+| `int` | a number | `min`, `max` |
+| `seed` | a number with a "New seed" button | `min`, `max` |
+| `text` | a text field | |
+| `folder` | a path with Browse | |
+
+The player's values are saved with their choices and go into the build plan (`plan.settings[id]`); a value that
+doesn't fit (a choice not listed, a number out of range) falls back to the default.
+
+### Limits and targets
+
+The player picks a **target** for the build: `none` (a Saturn without the 4 MB RAM cartridge), `cart` (with it) or
+`emulator`. The limits summary ("Your build") starts from the edition's `limits`, applies each mod's, then measures
+against the target's budget. Budgets are in `catalog.py` (`TARGETS`), from `SAVE_FORMAT.md` section 0 and
+`SAVES_AND_CAPACITY.md`:
+
+| Target | Spare main memory | One save |
+|---|---|---|
+| `none` | about 20,480 bytes (estimate: the zero-block audit) | 29,548 bytes (internal memory) |
+| `cart` | the same plus the cartridge's 4,194,304 bytes | 29,548 bytes (the cartridge keeps no saves) |
+| `emulator` | as `cart` (the emulator's cartridge option on) | about 524,288 bytes (estimate: an emulated 4 Mbit backup cartridge) |
+
+Limit entries:
+
+```json
+"limits": [
+  {"id": "disc", "add": 110},
+  {"id": "characters", "cost": "extra-characters"}
+]
+```
+
+`set` replaces the value, `add` adds to it; `max`, `text`, `note`, `unit`, `label` and `estimate` (shown as "about")
+replace the entry's. The ids `ram` (spare main memory used) and `save` (bytes of the biggest save) take their `max`
+from the target; the builder adds the "4 MB RAM cartridge" row itself (not used / needed / not needed). A value above
+its max is an error the Build button names; a `ram` over the target's budget offers "Use 4 MB RAM cartridge".
+
+`cost` names a calculator shipped with the builder (`catalog.py`, `COSTS`). Today `extra-characters` turns the mod's
+`count` setting (61-100) into the characters, save and RAM entries with the formulas of `SAVE_FORMAT.md` section 0,
+and warns when a no-cartridge build spends a quarter or more of the spare memory. Player mods can't bring calculators
+(no code); they use `set` and `add`.
+
+A preset's entry is `{"id", "label", "value", "max", "unit", "note"}`, `{"id", "label", "text"}` for a fact without a
+number, or `"from_disc": "S3"` for the size of the player's disc in MiB. Figures from a design not yet built are
+`"estimate": true`.
+
+## An edition (preset)
+
+An edition is a starting point: the mods it always includes, the ones it starts with, the target it is for, and how
+it's built.
+
+```json
+{
+  "format": 2, "id": "complete-s1", "kind": "preset", "name": "Complete: Scenario 1", "status": "planned",
+  "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2", "extra-characters"],
+  "targets": ["none"], "target": "none", "includes": [], "defaults": ["fix-exp-tiers"],
+  "recipe": "complete-s1", "output_name": "SF3Sync Complete (Scenario 1)",
+  "limits": [{"id": "save", "label": "Save size", "value": 24344, "unit": "bytes"}]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `includes` | mods always on with this edition (locked in the tree) |
+| `defaults` | mods on when the player first picks the edition; they can turn them off. The player's choices (and target) are kept per edition |
+| `accepts` | `all` (any mod can be added) or `none` (the edition keeps the original game) |
+| `scenarios` | the scenarios the disc holds (default: `discs`). A mod whose `applies_to` names none of them is hidden ("doesn't suit") |
+| `excludes` | mod ids this edition doesn't take (Complete leaves out the campaigns, Extra characters, the Gaidens ...). Hidden with a note, and a "Show them" link |
+| `targets`, `target` | the targets the edition is built for (default: all three) and the one it starts on |
+| `recipe` | how it's built: a name in `tools/builder/recipes.py`. An edition whose recipe isn't there shows as one the builder can't make yet |
+| `output_name` | the image's name (`<output folder>/<output_name>.cue`) |
+| `limits` | the limits summary's starting entries |
+
+The other mod fields (`discs`, `disc_forms`, `summary`, `description`, `changes`, `developer`) work as for a mod.
+
+### The editions today
+
+| Edition | What | Target | Status |
+|---|---|---|---|
+| Complete (one per scenario: S1, S2, S3, PD) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
+| Definitive | S1-S3 and the PD on one disc, for real hardware too; extras are options, with warnings | all three, starts on No cartridge | planned |
+| Enhanced | for emulators: Definitive with Extra characters and widescreen on to start | Emulator | planned |
+| Reference (Scenario 3), in Developer | the engine with every change off | No cartridge | builds |
+
+## Player mods (format 2)
+
+A player's mod may bring **options** (`options`), its own **settings** (`settings`) and **data files** (`files`). It
+may not bring code: no programs, scripts or source files. The check refuses a mod whose folder holds one
+(`.exe .dll .bat .cmd .ps1 .vbs .js .py .sh .jar .c .h .s .asm ...`, `CODE_EXT` in `catalog.py`).
+
+A mod with data files lives in its own folder under `<data folder>/mods/`, with the manifest named `mod.json`:
+
+    mods/cheaper-shops/mod.json
+    mods/cheaper-shops/data/prices.csv
+
+(`Work/builder/mods/cheaper-shops` is a worked example.) Without `mod.json` a manifest can sit anywhere under `mods/`
+and its `files` are found next to it.
+
+```json
+"files": [
+  {"path": "data/prices.csv", "category": "tables", "action": "replaces", "what": "the shop price table (item, price)"}
+]
+```
+
+| Field | Meaning |
+|---|---|
+| `path` | the file in the mod's folder: forward slashes, no `..`, not absolute, up to 64 MiB, not code |
+| `category` | what kind of data: `text` (script and menu text), `names`, `tables` (stats, prices, items), `portraits`, `art`, `sprites`, `models`, `music`, `sounds`, `maps` |
+| `action` | `replaces` (default) or `adds` |
+| `what` | in plain words, what it replaces or adds (shown to the player) |
+
+The check (`catalog.py --check`, and the app's problem list) reports: `files` in a format 1 manifest, an unknown
+category or action, a missing `what`, a path outside the folder, a file that isn't there, a file that is too big, a
+code file listed or anywhere in the mod's folder. The build plan lists the files of the mods that are on
+(`plan.files`); applying them to an image is part of the recipes, not built yet.
+
+## The build plan and the build record
+
+The server turns a selection (`{preset, enabled, settings, target}`) into a plan (`catalog.plan()`): the mods on,
+problems (requirements, conflicts, planned items, discs, warnings for the target), the discs and their state, the
+limits, the build options (the union of the mods' `options`: what a profile file lists today,
+`decomp/profiles/*.txt`), the mods the edition can't take (`unavailable`), the built-in ones, the data files, and the
+reasons the Build button can't run. Problem levels are `bad` (stops the build), `warn` and `info`. A finished image
+gets a build record beside its `.cue`, `<name>.sf3sync.json`: the edition, target, mods, options, settings and the
+identity of each disc it came from. The Discs tab recognises the builder's images by it, and Patch an image starts
+from it.
+
+Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand
+one; otherwise either does. With an original Japanese disc, the plan says the English text and art come from the
+translation's patch folder. Today the builder only identifies original discs; building from them comes later.

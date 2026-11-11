@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "tp-show-high-hp",
+  "kind": "mod",
+  "name": "Show high HP",
+  "status": "planned",
+  "order": 50,
+  "summary": "Enemies with 600 HP or more show their HP instead of ???.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Show High HP v2",
+    "default_on": false
+  }
+}

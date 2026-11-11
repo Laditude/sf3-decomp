@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-hagane-mp-curve-fix",
+  "kind": "mod",
+  "name": "Hagane's MP",
+  "status": "planned",
+  "order": 50,
+  "summary": "Hagane gains the MP he should at levels 21-30.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Hagane MP Curve Fix",
+    "default_on": true
+  },
+  "notes": "Scenario 3's character data, which SF3Sync builds use, already has the corrected numbers."
+}

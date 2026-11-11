@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-haggle-75-chance",
+  "kind": "mod",
+  "name": "Haggling: 75% chance",
+  "status": "planned",
+  "order": 50,
+  "summary": "Haggling in shops succeeds 75% of the time.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Haggle 75% Chance",
+    "default_on": false
+  }
+}

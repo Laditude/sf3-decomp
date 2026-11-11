@@ -55,3 +55,20 @@ So a sync battle needs no new deployment or save machinery. The open questions a
 5. Battle 3: what are the two new BX battles: separate fights just before S3 B30, or parts of one three-front
    battle? They need maps, enemies and scripts.
 6. Who gets the battle's gold and item rewards?
+
+## The user's answers (11 Nov 2026)
+
+- Sync battles are **optional** in the chronological cut; the standard cut runs without them (the editable order is
+  `Work/incoming/chrono_2026-11-11/chrono_cut_template.xlsx`).
+- Switching: per round and/or at trigger points set per sync battle (battle 2: Medion's pre-battle dialogue and first
+  turn start when Edmund's reinforcements appear). Never per unit's turn.
+- Each scenario's battle plays out in full, on its own map, as in the original scenario. So a sync battle alternates
+  between two battles (two maps), unlike S3's penultimate battle (one map, three forces): switching between maps
+  mid-battle, with each battle's state kept, is the new engine work this needs.
+- Forces must be able to arrive mid-battle by script. Deployment is standard, as in S3's pre-final battle.
+- Battle 3 ("BX") is the user's name for the three-part final battle; its conventions are the template for sync battles.
+- Gold and items go to the force that won them.
+- Measured 11 Nov: the paired battles take place at the same locations but on different maps. Railway Switching
+  Point: S1 `_SM011C` 253 KB, S2 `_2M001B` 133 KB. Suspension Bridge: S1 `_SM0144` 301 KB, S2 `_2M0158` 179 KB.
+  Options in the reply to the user: switch battlefields through the mid-battle save and resume path, a merged
+  map, or one scenario's map with both forces.

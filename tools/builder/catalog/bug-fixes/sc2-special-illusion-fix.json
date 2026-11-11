@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-sc2-special-illusion-fix",
+  "kind": "mod",
+  "name": "Illusion in Scenario 2",
+  "status": "available",
+  "order": 90,
+  "summary": "Illusion goes with Plasma Shell, as meant, not Penguin Flash.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Sc2 Special Illusion Fix",
+    "default_on": true
+  },
+  "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
+  "built_in": true
+}

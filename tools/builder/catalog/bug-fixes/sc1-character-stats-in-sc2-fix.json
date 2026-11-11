@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-sc1-character-stats-in-sc2-fix",
+  "kind": "mod",
+  "name": "Scenario 1 characters' stats in Scenario 2",
+  "status": "planned",
+  "order": 50,
+  "summary": "In Scenario 2's final battle, Scenario 1's characters count their equipment from the start, not only after their first turn.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Sc1 Character Stats in Sc2 Fix",
+    "default_on": true
+  }
+}

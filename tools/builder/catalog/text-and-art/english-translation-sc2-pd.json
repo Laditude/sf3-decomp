@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "tp-english-translation-sc2-pd",
+  "kind": "mod",
+  "name": "English translation: Scenarios 2, 3 and Premium Disc",
+  "status": "planned",
+  "order": 1,
+  "summary": "English text for Scenario 2, Scenario 3 and the Premium Disc.",
+  "applies_to": [
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "English Translation Sc2-PD",
+    "default_on": true
+  },
+  "x-translation": true,
+  "notes": "Needs the translation's patch folders: your own download from the SF3 Translation Project. The builder never supplies the translation's text or art. Point the Discs tab at the folder."
+}

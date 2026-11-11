@@ -1,0 +1,99 @@
+{
+  "format": 2,
+  "id": "complete-s3",
+  "kind": "preset",
+  "name": "Complete: Scenario 3",
+  "status": "planned",
+  "order": 33,
+  "summary": "Scenario 3 alone on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on. Runs without the 4 MB cartridge.",
+  "description": [
+    "Scenario 3 (Julian's story) as its own disc, on the rebuilt Scenario 3 engine. Fixes and quality-of-life changes start switched on; turn off any you don't want.",
+    "Only items that suit Scenario 3 are offered. The disc has to run on a Saturn without the 4 MB RAM cartridge, so it has no extra characters and keeps the original save."
+  ],
+  "changes": [
+    "Scenario 3's campaign on the rebuilt engine",
+    "The fixes and improvements you choose"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "scenarios": [
+    "S3"
+  ],
+  "accepts": "all",
+  "excludes": [
+    "campaign-s1",
+    "campaign-s2",
+    "pd-content",
+    "chronological-cut",
+    "sync-battles",
+    "extended-items",
+    "extra-characters",
+    "new-opening-menu",
+    "gaiden-prelude",
+    "gaiden-aspia",
+    "gaiden-destonia",
+    "gaiden-bulzome"
+  ],
+  "targets": [
+    "none"
+  ],
+  "target": "none",
+  "includes": [],
+  "defaults": [
+    "fix-boss-rules",
+    "fix-exp-tiers",
+    "fix-staff-sparks",
+    "pd-confuse-levels",
+    "pd-flyers-status",
+    "pd-spell68-check",
+    "tp-blacksmith-interface-update",
+    "tp-bookcase-ordered",
+    "tp-dantares-paladin-sprite-fix",
+    "tp-difficulty-fix",
+    "tp-difficulty-options-and-sound-test",
+    "tp-edmund-redemption-scene",
+    "tp-english-artwork-sc1-sc3",
+    "tp-english-translation-sc2-pd",
+    "tp-garosh-leveling-fix",
+    "tp-irene-healer-xp-fix",
+    "tp-jane-sprite-fix",
+    "tp-pd-portraits",
+    "tp-rogan-sprite-fix",
+    "tp-ruins-of-the-wise-reward-fix",
+    "tp-sc3-unpromoted-music-fix"
+  ],
+  "recipe": "complete-s3",
+  "output_name": "SF3Sync Complete (Scenario 3)",
+  "limits": [
+    {
+      "id": "characters",
+      "label": "Characters in the force",
+      "value": 60,
+      "max": 60,
+      "note": "As the original."
+    },
+    {
+      "id": "save",
+      "label": "Save size",
+      "value": 24344,
+      "unit": "bytes",
+      "note": "The original layout: 421 of the internal memory's 510 blocks."
+    },
+    {
+      "id": "ram",
+      "label": "Spare memory used",
+      "value": 0,
+      "note": "As the original."
+    },
+    {
+      "id": "disc",
+      "label": "Disc space",
+      "value": 100,
+      "max": 703,
+      "unit": "MiB",
+      "estimate": true,
+      "note": "Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB."
+    }
+  ]
+}

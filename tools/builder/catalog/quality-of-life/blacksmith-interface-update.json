@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-blacksmith-interface-update",
+  "kind": "mod",
+  "name": "Blacksmith like Scenario 1's",
+  "status": "planned",
+  "order": 50,
+  "summary": "Scenario 2's and 3's blacksmiths work like Scenario 1's and show your gold.",
+  "applies_to": [
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Blacksmith Interface Update v2.02",
+    "default_on": true
+  }
+}

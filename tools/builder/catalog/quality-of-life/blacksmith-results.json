@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-blacksmith-results",
+  "kind": "mod",
+  "name": "Blacksmith shows the result",
+  "status": "planned",
+  "order": 50,
+  "summary": "The blacksmith tells you the item he will make before you pay.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Blacksmith Results v1.4",
+    "default_on": false
+  }
+}

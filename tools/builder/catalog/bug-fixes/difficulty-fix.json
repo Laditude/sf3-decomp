@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "tp-difficulty-fix",
+  "kind": "mod",
+  "name": "Difficulty names and order",
+  "status": "planned",
+  "order": 50,
+  "summary": "The difficulty choices are in order and clearly named: Standard, Hard, Harder, Insane.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Difficulty Fix",
+    "default_on": true
+  }
+}
