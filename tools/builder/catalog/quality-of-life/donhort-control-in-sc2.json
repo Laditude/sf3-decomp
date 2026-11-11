@@ -9,15 +9,16 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Donhort Control in Sc2",
-    "default_on": false
+    "type": "sf3sync"
   },
   "description": [
     "You control Donhort when he joins your force.",
     "In the translation patcher this is \"Donhort Control in Sc2\": You control Donhort yourself in Scenario 2's battles."
   ],
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-reference": {
+    "translation_patcher_item": "Donhort Control in Sc2",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

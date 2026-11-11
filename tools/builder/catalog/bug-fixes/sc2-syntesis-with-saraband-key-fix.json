@@ -9,15 +9,16 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Sc2 Syntesis with Saraband Key Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Syntesis is forced into the main party in Saraband chapter 5 (C5) if he is in reserve.",
     "In the translation patcher this is \"Sc2 Syntesis with Saraband Key Fix\": If Syntesis is in reserve when he is arrested, the Saraband Key is no longer lost."
   ],
-  "x-type": "Reserves"
+  "x-type": "Reserves",
+  "x-reference": {
+    "translation_patcher_item": "Sc2 Syntesis with Saraband Key Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

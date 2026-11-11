@@ -9,10 +9,11 @@
   "applies_to": [
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Jane Equipable in PD",
-    "default_on": false
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Jane Equipable in PD",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

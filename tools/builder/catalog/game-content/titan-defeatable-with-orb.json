@@ -9,10 +9,11 @@
   "applies_to": [
     "S1"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Titan Defeatable with Orb",
-    "default_on": true
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Titan Defeatable with Orb",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

@@ -258,6 +258,16 @@ replaces each piece.
     translation's patch folders; the builder never supplies its text or art. With the original Japanese discs and
     that mod, the builder produces an English build.
   - **Testing:** a real Saturn at milestones, the emulator with the cartridge off day to day.
+- 11 Nov 2026, data and fixes (the user):
+  - **Game data tables:** characters, classes, items, specials, spells, enemies and so on, as CSV, the editable
+    source. The builder ships only the project's overrides. On the player's machine it generates the full tables
+    from their discs, then applies the project's data on top. Builder tabs will edit them, with icons.
+  - **The schema** is complete and sized for the expanded lists. Enemies have one row per type, with columns for its
+    S1/S2/S3/PD ids, and variations inherit from a base type. The user's roster sheet (29 Oct format, ids in "Ref")
+    is the character plan.
+  - **No content from the translation patcher.** Every bug fix and QoL change is the project's own, documented with
+    the values it changes and how it works. This supersedes §2's "applied with the patcher's result". The patcher's
+    item list is a reference for what to look at; only the English translation itself stays a player-supplied mod.
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
   Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
   possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind

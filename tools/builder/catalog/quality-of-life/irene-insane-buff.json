@@ -9,10 +9,11 @@
   "applies_to": [
     "S1"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Irene Insane Buff",
-    "default_on": false
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Irene Insane Buff",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

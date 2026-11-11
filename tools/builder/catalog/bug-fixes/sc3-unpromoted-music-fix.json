@@ -9,15 +9,16 @@
   "applies_to": [
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Sc3 Unpromoted Music Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Unpromoted characters get the appropriate battle music.",
     "In the translation patcher this is \"Sc3 Unpromoted Music Fix\": Scenario 3 plays the unpromoted battle music for unpromoted characters."
   ],
-  "x-type": "Music"
+  "x-type": "Music",
+  "x-reference": {
+    "translation_patcher_item": "Sc3 Unpromoted Music Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

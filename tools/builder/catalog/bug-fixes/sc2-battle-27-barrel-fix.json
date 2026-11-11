@@ -9,15 +9,16 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Sc2 Battle 27 Barrel Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Barrels with the same ID as enemies are reassigned to empty slots.",
     "In the translation patcher this is \"Sc2 Battle 27 Barrel Fix\": The barrels no longer vanish after you load a save."
   ],
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-reference": {
+    "translation_patcher_item": "Sc2 Battle 27 Barrel Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

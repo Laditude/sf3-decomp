@@ -10,15 +10,16 @@
     "S3",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Irene Healer XP Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Healer XP (the user's wording): removes Ratchet's healing XP in his first promotion, and adds Irene's healing XP in her second promotion.",
     "In the translation patcher this is \"Irene Healer XP Fix\": Irene keeps earning EXP for healing after her final promotion."
   ],
-  "x-type": "Class XP"
+  "x-type": "Class XP",
+  "x-reference": {
+    "translation_patcher_item": "Irene Healer XP Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

@@ -9,15 +9,16 @@
   "applies_to": [
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Ruins of the Wise Reward Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Bosses in the Scenario 3 heroes test now give their items properly if they die during their own action.",
     "In the translation patcher this is \"Ruins of the Wise Reward Fix\": The Ruins of the Wise give their reward even when the boss falls on its own turn."
   ],
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-reference": {
+    "translation_patcher_item": "Ruins of the Wise Reward Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

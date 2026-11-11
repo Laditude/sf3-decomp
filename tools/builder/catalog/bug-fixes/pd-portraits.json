@@ -9,15 +9,16 @@
   "applies_to": [
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "PD Portraits",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Replaces Scenario 3's portraits with the Premium Disc's portraits for Dantares, Irene and Edmund.",
     "In the translation patcher this is \"PD Portraits\": Scenario 3 uses the Premium Disc's portraits for final promotions (Synbios, Dantares, Irene, Julian, Medion, Edmund, Jane)."
   ],
-  "x-type": "Artwork"
+  "x-type": "Artwork",
+  "x-reference": {
+    "translation_patcher_item": "PD Portraits",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

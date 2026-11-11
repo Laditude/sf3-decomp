@@ -9,15 +9,16 @@
   "applies_to": [
     "S1"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Kahn Control in Graveyard",
-    "default_on": false
+    "type": "sf3sync"
   },
   "description": [
     "You control Kahn during battle 11.",
     "In the translation patcher this is \"Kahn Control in Graveyard\": You control Kahn yourself in Scenario 1's graveyard battle."
   ],
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-reference": {
+    "translation_patcher_item": "Kahn Control in Graveyard",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

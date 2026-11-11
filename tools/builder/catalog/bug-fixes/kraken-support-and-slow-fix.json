@@ -10,15 +10,16 @@
     "S2",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Kraken Support and Slow Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "The Kraken's head and arms are vulnerable to support and slow again (the vulnerability is restored).",
     "In the translation patcher this is \"Kraken Support and Slow Fix\": Support and Slow spells work on the Kraken's head and arms."
   ],
-  "x-type": "Battle"
+  "x-type": "Battle",
+  "x-reference": {
+    "translation_patcher_item": "Kraken Support and Slow Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

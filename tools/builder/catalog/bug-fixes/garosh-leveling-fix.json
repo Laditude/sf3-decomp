@@ -11,11 +11,8 @@
     "S3",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Garosh Leveling Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Garosh's HP reduction is fixed and Hagane's MP curve is adjusted.",
@@ -25,5 +22,9 @@
   "x-patcher-items": [
     "Garosh Leveling Fix",
     "Hagane MP Curve Fix"
-  ]
+  ],
+  "x-reference": {
+    "translation_patcher_item": "Garosh Leveling Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

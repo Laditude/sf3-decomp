@@ -12,11 +12,8 @@
     "S3",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Show High HP v2",
-    "default_on": false
+    "type": "sf3sync"
   },
   "description": [
     "Shows the actual HP if it is above 600.",
@@ -25,5 +22,9 @@
   "x-type": "Interface",
   "conflicts": [
     "hidden-hp"
-  ]
+  ],
+  "x-reference": {
+    "translation_patcher_item": "Show High HP v2",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

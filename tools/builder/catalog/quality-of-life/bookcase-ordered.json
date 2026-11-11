@@ -12,15 +12,16 @@
     "S3",
     "PD"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Bookcase Ordered",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Adds the bookcase to all scenarios, in alphabetical order.",
     "In the translation patcher this is \"Bookcase Ordered\": The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically."
   ],
-  "x-type": "Bookcase"
+  "x-type": "Bookcase",
+  "x-reference": {
+    "translation_patcher_item": "Bookcase Ordered",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

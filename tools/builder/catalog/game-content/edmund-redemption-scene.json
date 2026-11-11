@@ -9,10 +9,11 @@
   "applies_to": [
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Edmund Redemption Scene",
-    "default_on": true
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Edmund Redemption Scene",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }

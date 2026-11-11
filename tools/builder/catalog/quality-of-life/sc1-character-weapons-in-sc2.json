@@ -9,15 +9,16 @@
   "applies_to": [
     "S2"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Sc1 Character Weapons in Sc2",
-    "default_on": false
+    "type": "sf3sync"
   },
   "description": [
     "Characters keep all their equipment in each of their appearances, including Scenario 2's final battle.",
     "In the translation patcher this is \"Sc1 Character Weapons in Sc2\": Scenario 1's characters keep their own weapons in Scenario 2, including the final battle."
   ],
-  "x-type": "Weapons"
+  "x-type": "Weapons",
+  "x-reference": {
+    "translation_patcher_item": "Sc1 Character Weapons in Sc2",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

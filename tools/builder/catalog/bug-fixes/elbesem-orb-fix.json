@@ -9,15 +9,16 @@
   "applies_to": [
     "S1"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Elbesem Orb Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "description": [
     "Fixes the duplicate Elbesem Orb.",
     "In the translation patcher this is \"Elbesem Orb Fix\": If Kahn's inventory is full when the Elbesem Orb is returned, you still get a working Orb."
   ],
-  "x-type": "Item"
+  "x-type": "Item",
+  "x-reference": {
+    "translation_patcher_item": "Elbesem Orb Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

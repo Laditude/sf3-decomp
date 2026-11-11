@@ -9,11 +9,8 @@
   "applies_to": [
     "S1"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Weapon Bonus Effects Fix",
-    "default_on": true
+    "type": "sf3sync"
   },
   "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
   "built_in": true,
@@ -21,5 +18,9 @@
     "The secondary bonus of weapons is now registered properly.",
     "In the translation patcher this is \"Weapon Bonus Effects Fix\": Weapons' second and third bonus effects (against holy or demon foes and so on) work in Scenario 1."
   ],
-  "x-type": "Item"
+  "x-type": "Item",
+  "x-reference": {
+    "translation_patcher_item": "Weapon Bonus Effects Fix",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
+  }
 }

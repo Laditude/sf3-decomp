@@ -11,10 +11,11 @@
     "S2",
     "S3"
   ],
-  "patch_data": true,
   "source": {
-    "type": "translation-patcher",
-    "item": "Haggle Items Become Deals",
-    "default_on": false
+    "type": "sf3sync"
+  },
+  "x-reference": {
+    "translation_patcher_item": "Haggle Items Become Deals",
+    "note": "reference only: implemented by SF3Sync, nothing taken from the patcher"
   }
 }
