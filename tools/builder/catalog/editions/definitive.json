@@ -8,10 +8,13 @@
   "summary": "Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too.",
   "description": [
     "The project's first milestone. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, on the rebuilt engine, with an item list that holds every item of the four discs.",
-    "It starts at the original 60 characters and needs no cartridge. Anything bigger is an option, and the Your build panel warns when a choice needs the 4 MB cartridge or goes past it."
+    "The chronological cut is always part of it: the game's new opening menu offers Scenario 1, Scenario 2, Scenario 3 or the chronological cut (the three heroes' stories in the order they happen). Sync battles, its optional extra, stays up to you.",
+    "It starts at the original 60 characters and needs no cartridge. Anything bigger is an option (Extra characters goes up to 100 here), and the Your build panel shows the save size and warns when a choice needs the 4 MB cartridge, or an external backup cartridge for saves.",
+    "Original (untranslated) Japanese discs are accepted. Without the English translation items the build is in Japanese."
   ],
   "changes": [
     "The four discs' content on one disc",
+    "The chronological cut, always included",
     "The fixes and improvements you choose"
   ],
   "discs": [
@@ -25,7 +28,9 @@
     "campaign-s1",
     "campaign-s2",
     "pd-content",
-    "extended-items"
+    "extended-items",
+    "chronological-cut",
+    "new-opening-menu"
   ],
   "defaults": [
     "fix-boss-rules",
@@ -64,8 +69,7 @@
     "tp-storich-chicken-fix",
     "tp-thanatos-animation",
     "tp-titan-defeatable-with-orb",
-    "tp-titan-hp-fix",
-    "chronological-cut"
+    "tp-titan-hp-fix"
   ],
   "targets": [
     "none",
@@ -112,5 +116,12 @@
       "label": "Items",
       "text": "Every item of all four discs"
     }
-  ]
+  ],
+  "setting_ranges": {
+    "extra-characters": {
+      "count": {
+        "max": 100
+      }
+    }
+  }
 }

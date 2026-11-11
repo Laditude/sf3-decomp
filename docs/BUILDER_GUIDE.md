@@ -2,7 +2,8 @@
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
 date as it is built. Each section says what works today and what is still planned. Last updated 11 Nov 2026: design
-pass 2 (editions, targets, grouping by function, editors inside the builder, player mods with data files).
+pass 3 (the chronological cut always in, a Tweaks folder, the Debug menu as a mod, save size and where it saves, Extra
+characters to 126 in Enhanced).
 
 ## What the builder does
 
@@ -24,7 +25,7 @@ build; the project only supplies its own code, tools and data.
 | Premium Disc (Japan, 6106979) | the Premium Disc's content |
 | The SF3 Translation Project's patch folders (your own download, from the project's own download page) | the English translation's text and art, and the patcher's optional items. The builder never supplies or bundles them: the English translation and artwork are mods under Text and art that need these folders. The builder reads the folders' data directly; the patcher program isn't needed |
 
-An original Japanese disc with no English translation item builds in Japanese; the Build tab shows that as a plain note, not an error.
+Original (untranslated) Japanese discs are accepted. Without the English translation items for a scenario the build is in Japanese; the Build tab shows that as a plain note, not an error.
 
 Each disc slot takes **either the translation's English image of that disc or the original disc**. You only need the
 discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
@@ -61,8 +62,8 @@ and see its limits, but it can't be built yet.
 | Edition | What it is | Status |
 |---|---|---|
 | **Complete** (one for each scenario: 1, 2, 3 and the Premium Disc) | that scenario on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on by default (you can change them) and only the items that suit that scenario. It keeps the original 60 characters and save, so it runs on a Saturn **without** the 4 MB cartridge | planned |
-| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Extras (more characters, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or go past it | planned |
-| **Enhanced** | for emulators: Definitive with the limits pushed (it starts with Extra characters and widescreen on) | planned |
+| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. The **chronological cut is always included** (locked on): the game's new opening menu offers Scenario 1, 2, 3 or the chronological cut. Extras (more characters up to 100, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or an external backup cartridge, or go past it | planned |
+| **Enhanced** | for emulators: Definitive with the limits pushed (it starts with Extra characters and widescreen on, and Extra characters goes up to 126). The chronological cut is always included | planned |
 | **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
 | Reference (Scenario 3), in the Developer folder | the rebuilt engine with every change off, which plays like the original disc. A testing tool, not something to play. Shown when **Show developer items** (under the tree's search box) is on | **can be built** in the Build tab (from the English translation's Scenario 3 image) |
 
@@ -77,15 +78,25 @@ In **Your build** you choose what the build is for. The limits and warnings foll
 |---|---|
 | **No cartridge** | a Saturn without the 4 MB RAM cartridge. About 20 KB of the main memory is certainly free (an estimate), and one save has to fit the internal memory (29,548 bytes) |
 | **4 MB RAM cartridge** | a Saturn with the cartridge in its slot. It gives lots of spare memory, but keeps no saves, so the save size limit stays |
-| **Emulator** | an emulator with its cartridge option on and a large backup memory (an estimate: about 524,288 bytes for one save). The limits are pushed |
+| **Emulator** | an emulator with its cartridge option on. The limits are pushed |
+
+**Where it saves.** Save size is a limit like memory. In **Your build**, under **Saves to**, you choose where the game
+saves: the **internal memory** (one save has to fit 29,548 bytes, 510 blocks) or an **external backup cartridge** (512 KB,
+an estimate). No cartridge and Emulator let you choose; the 4 MB RAM cartridge target saves to the internal memory only,
+because the cartridge fills the Saturn's one slot and keeps no saves. The limits show your build's save size (the biggest
+save, in a battle with 60 enemies) against the one you chose, and a **Saves to** row says whether it fits the internal
+memory or needs the external cartridge. If it doesn't fit the one you chose, the builder says so and offers to switch.
 
 Complete is built for No cartridge only, and Enhanced for Emulator only; Definitive lets you pick, starting on No
 cartridge. Figures marked "about" are estimates: the designs they come from aren't built yet.
 
-Example: **Extra characters** (Game content, 61 to 100, you choose how many) shows what your number costs. With 100
-characters the save grows to about 27,356 bytes in the worst case (473 of 510 blocks) and about 12,288 bytes of the
-estimated 20,480 bytes of spare memory are used. On No cartridge the builder warns that this takes more than half
-of the spare memory and offers to switch the target to the 4 MB cartridge.
+Example: **Extra characters** (Game content; 61 to 100 in Definitive, up to 126 in Enhanced) shows what your number costs.
+Each character has one fixed record in the save, so a save is always the same size whatever you have done. Save sizes
+(a field save, then the biggest battle save): 61 characters 10,930 and 21,490 bytes; 80 characters 14,036 and 24,596;
+100 characters 17,696 and 28,256 (488 of 510 blocks: it fits the internal memory with 1,292 bytes to spare); 126
+characters 23,052 and 33,612. Up to 106 characters fit the internal memory; **107 to 126 need the external backup
+cartridge**. With 100 characters about 12,288 bytes of the estimated 20,480 bytes of spare memory are used; on No
+cartridge the builder warns that this takes more than half and offers to switch the target to the 4 MB cartridge.
 
 ## The tree
 
@@ -94,14 +105,15 @@ Items are grouped by what they do:
 | Folder | What is in it |
 |---|---|
 | **Editions** | the editions above (Complete has its own folder) |
-| **Game content** | the campaigns, the Premium Disc's content, the chronological cut, **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, **Extra characters**, and the patcher's story changes |
+| **Game content** | the campaigns, the Premium Disc's content, the chronological cut (always on in Definitive and Enhanced), **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, **Extra characters**, and the patcher's story changes |
 | **Gaidens** | the four side stories |
 | **Bug fixes** | fixes in the engine and the translation patcher's fixes |
-| **Quality of life** | the patcher's small improvements |
+| **Quality of life** | the patcher's small improvements, including Scenario 1 weapons in Scenario 2 |
+| **Tweaks** | changes to how the game plays, all off unless you tick them: **Centaurs move further in sand** (a patcher item) and the original game's debug buttons as separate items: **Instant win** (hold Z in a battle), **Instant defeat** (hold Y), **Defeat the first target** (hold X), **Defeat the current unit** (hold Start), **Walk through walls** (hold Z on the field), **Control monsters in combat scenes** (Start on controller 2) and **Scenario 2 battle 215's cutscenes on demand** (X, Y, Z on controller 2). All planned |
 | **Display** | widescreen and the **New opening menu** (a placeholder: its design comes later) |
 | **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every edition) |
 | **Randomizer** | the character randomizer |
-| **Developer** | for testing: Reference and Debug mode; hidden unless "Show developer items" is on |
+| **Developer** | for testing: Reference and the **Debug menu** (its own mod: the options button opens the developers' menu with Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P and Cfg); hidden unless "Show developer items" is on |
 
 Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
 whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself
@@ -163,14 +175,16 @@ Features asked for, kept here until they're planned or built:
 - **The original discs as inputs** (11 Nov 2026): with the English font and text from the translation's data. *Pass 2:
   the Discs tab identifies original discs; building from them comes later.*
 - Design in a few passes with the user (5-6 expected). *Pass 1 and pass 2 done 11 Nov 2026.*
-- **For pass 3** (the user, 11 Nov 2026):
+- **Pass 3** (the user, 11 Nov 2026), *done in the catalog and the Build tab (all still planned items)*:
   - The chronological cut is always included in Definitive and Enhanced (locked on). It takes little disc space,
-    and the game's new main menu offers starting from Scenario 1, 2 or 3, or the chronological cut.
-  - A **Tweaks** section for gameplay-altering content. The original debug mode's button-triggered functions go
-    there as separate tweaks (to be listed from the engine's debug code). The **Debug menu** is a separate mod.
+    and the game's new main menu offers starting from Scenario 1, 2 or 3, or the chronological cut. Sync battles
+    stays optional.
+  - A **Tweaks** folder for gameplay-altering content. The original debug mode's button-triggered functions are
+    separate tweaks, the centaur item moved there, and the **Debug menu** is a separate mod (Developer).
   - **Save size is treated like RAM:** the builder shows the save file size the build's choices produce, and
-    whether it fits the Saturn's internal memory or needs an external backup cartridge. On hardware both are
-    real limits.
+    whether it fits the Saturn's internal memory or needs an external backup cartridge, on every target. On
+    hardware both are real limits. The save target (internal memory or external cartridge) is your choice.
+  - Extra characters up to 126 in Enhanced (100 in Definitive); Scenario 1 weapons in Scenario 2 moved to Quality of life.
   - More on the builder's UI and the Gaidens to come from the user.
 
 ## Known limits
@@ -178,4 +192,4 @@ Features asked for, kept here until they're planned or built:
 - Unused areas the original discs left in (developer test rooms, unfinished maps) stay on the disc as they are.
   Normal play can't reach them, and they aren't tested; some crash, as they do on the original discs.
 - The memory and save figures for Extra characters and the merged campaigns are estimates until those designs are
-  built.
+  built (the campaign part of the save is still a guess).

@@ -1,0 +1,29 @@
+{
+  "format": 2,
+  "id": "debug-menu",
+  "kind": "mod",
+  "name": "Debug menu",
+  "status": "planned",
+  "order": 20,
+  "summary": "The developers' debug menu, opened from the options button. For modders and testers, not for playing.",
+  "description": [
+    "The original game's debug menu, as a mod of its own. It turns the debug mode on and opens the menu with the options button (Start in the default layout) on the field and in the battle map. It replaces the old \"Enable debug mode\" item.",
+    "Its nine tools: Scn (warp to any scene and entry), Flg (see, set or clear the story flags), Prm (characters 20-59: change the force, promote the class, give EXP, raise weapon skills), Itm (give items, set gold to 999,999, fill the depot), Sav (the save menu), Lod (the load menu), Snd (sound test: music, jingles, effects, voices), 12P (trim the party to 12), Cfg (the ordinary options window).",
+    "The menu also brings the original's other debug extras: the frame-step pause (hold X + Y + Z), the action editor and battle overrides that the Flg tool can switch on, and the new game's questions about earlier adventures. The button-triggered cheats (instant win and so on) are separate items under Tweaks."
+  ],
+  "changes": [
+    "Opens the debug menu with the options button",
+    "Scn, Flg, Prm, Itm, Sav, Lod, Snd, 12P, Cfg"
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project",
+    "item": "debug-menu",
+    "default_on": false
+  }
+}

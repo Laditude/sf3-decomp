@@ -5,11 +5,11 @@
   "name": "Extra characters",
   "status": "planned",
   "order": 60,
-  "summary": "More than 60 characters in the force (61 to 100), every one with friendship.",
+  "summary": "More than 60 characters in the force (61 to 100, or up to 126 in Enhanced), every one with friendship.",
   "description": [
-    "Room for more characters than the original 60: you choose how many, up to 100. Every character gets friendship bonuses with every other.",
-    "To keep a save inside the Saturn's internal memory the save becomes tighter: the parts that only change on promotion, and the names of characters other than the hero, are read from the game's data instead. The Limits panel shows what your number costs on the target you chose.",
-    "Complete keeps the original 60."
+    "Room for more characters than the original 60: you choose how many, up to 100 in Definitive and up to 126 in Enhanced. Every character gets friendship bonuses with every other.",
+    "To keep a save small the format becomes tighter: each character has one fixed record in the save (93 bytes, battle data included, so a save never changes size with play), and the parts that only change on promotion and the names of characters other than the heroes are read from the game's data. The Limits panel shows what your number costs.",
+    "Where it saves matters: up to 106 characters fit the Saturn's internal memory (29,548 bytes) even in the biggest battle; more need an external backup cartridge (512 KB). 100 fits internal memory with 1,292 bytes to spare. Complete keeps the original 60."
   ],
   "changes": [
     "The size of the force",
@@ -21,9 +21,9 @@
       "label": "How many characters",
       "type": "int",
       "min": 61,
-      "max": 100,
+      "max": 126,
       "default": 100,
-      "help": "Characters 61 up to this number are added. The Limits panel shows the memory and save cost."
+      "help": "Characters 61 up to this number are added. Definitive stops at 100; Enhanced goes to 126. The Limits panel shows the memory and save cost, and warns when the save needs the external backup cartridge."
     }
   ],
   "limits": [
@@ -35,5 +35,5 @@
   "conflicts": [
     "tp-60-character-limit"
   ],
-  "notes": "Memory and save figures here are estimates: the tighter save is designed, not built yet."
+  "notes": "Memory and save figures here are estimates: the tighter save is designed, not built yet (the campaign part of the save is still a guess)."
 }

@@ -172,7 +172,9 @@ function settingsForm(m) {
           s.choices.map(c => h('option', { value: c.value, selected: v(s) === c.value }, c.label)));
       }
     } else if (s.type === 'int' || s.type === 'seed') {
-      const inp = h('input', { id, class: 'input', type: 'number', value: v(s) ?? '', min: s.min, max: s.max, style: { maxWidth: '180px' },
+      const rg = ((store.plan && store.plan.setting_ranges || {})[m.id] || {})[s.id] || {};   // the edition's narrower range
+      const lo = rg.min !== undefined ? Math.max(rg.min, s.min ?? rg.min) : s.min, hi = rg.max !== undefined ? Math.min(rg.max, s.max ?? rg.max) : s.max;
+      const inp = h('input', { id, class: 'input', type: 'number', value: v(s) ?? '', min: lo, max: hi, style: { maxWidth: '180px' },
         onchange: e => set(s, e.target.value === '' ? null : Number(e.target.value)) });
       control = s.type === 'seed' ? h('div', { class: 'row' }, inp, h('button', { class: 'btn', type: 'button', onclick: () => {
         const x = 1 + Math.floor(Math.random() * Math.min(s.max || 2147483647, 2147483646)); inp.value = x; set(s, x);

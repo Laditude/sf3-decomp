@@ -23,22 +23,40 @@ keeps the original format byte for byte in any case.
 | Choice | Save format | Used by |
 |---|---|---|
 | **60 characters** | the original layout (§7's table), plus the campaign extension that any merged campaign needs | Reference, Complete, base Definitive |
-| **Extra characters: 61 to 100** (`CHAR_COUNT_EXTRA`, `registry_chars.h`) | the compact layout of §3 | the Definitive option; Enhanced |
+| **Extra characters: 61 to 100** (`CHAR_COUNT_EXTRA`, `registry_chars.h`) | the compact layout of §3 | the Definitive option (up to 100) |
+| **Extra characters: up to 126** (the engine's maximum) | the compact layout of §3 | Enhanced (107 and up need the external backup cartridge for battle saves) |
 
-**Save sizes** against one internal-memory file (29,548 bytes, 510 blocks):
+**Save sizes** against one internal-memory file (29,548 bytes, 510 blocks). Updated 11 Nov 2026 (later) for the
+user's decisions (§9): the compact record is now a **fixed 93 bytes** per character, battle data included, so the
+character part of a save never depends on play.
 
-| Choice | Field save | Blocks | Worst battle save | Blocks | Room left (worst) |
-|---|---|---|---|---|---|
-| 60, original layout (S3 alone) | 24,344 | 421 | 24,344 | 421 | 5,204 |
-| 60, original layout + campaign extension (3 banks' flags, resume points, per-force gold, 2 more depots) | 26,456 (*estimate*) | 457 | 26,456 | 457 | 3,092 |
-| 61, compact | 8,673 | 151 | 20,941 | 362 | 8,607 |
-| 80, compact | 11,076 | 192 | 23,876 | 413 | 5,672 |
-| 100, compact | 13,996 | 242 | 27,356 | 473 | 2,192 |
+| Choice | Field save | Blocks | Worst battle save | Blocks | Room left (worst) | Where it saves |
+|---|---|---|---|---|---|---|
+| 60, original layout (S3 alone) | 24,344 | 421 | 24,344 | 421 | 5,204 | internal memory |
+| 60, original layout + campaign extension (3 banks' flags, resume points, per-force gold, 2 more depots) | 26,456 (*estimate*) | 457 | 26,456 | 457 | 3,092 | internal memory |
+| *60, compact (for comparison, question 0)* | *10,776* | *187* | *21,336* | *369* | *8,212* | *internal memory* |
+| 61, compact | 10,930 | 189 | 21,490 | 372 | 8,058 | internal memory |
+| 80, compact | 14,036 | 243 | 24,596 | 425 | 4,952 | internal memory |
+| 100, compact | 17,696 | 306 | 28,256 | 488 | 1,292 | internal memory (tight) |
+| 126, compact | 23,052 | 398 | 33,612 | 581 | -4,064 | **external backup cartridge** (the worst battle save is 4,064 bytes too big) |
 
+- **Which counts fit internal memory.** 60 (either layout), 61, 80 and 100 fit, in the field and in the worst battle.
+  100 leaves only 1,292 bytes (22 blocks: the campaign block is still an estimate). The largest count that
+  still fits is **106** (worst battle 29,432 bytes, 508 blocks); 107 and above need an **external backup cartridge**
+  (512 KB, about 524,288 bytes: 126 characters leave 490,676 bytes spare). Only the worst battle save is too big at
+  107 to 126: the 126-character field save (23,052 bytes) fits internal memory, so a player without the backup
+  cartridge could save in the field but not mid-battle. The builder treats the worst battle save as the size.
+- **Saves per empty internal memory** (510 blocks), for the field save: 2 up to 80 characters (2 x 243 blocks), 1 for
+  100 and 126. A battle save takes 372 to 488 blocks, so only one fits.
+- **Fixed size.** The character part is the same in the field and in battle. A field save has the same size in every
+  game state (the user did not want a hardware player to find that a save "suddenly doesn't fit"). A battle save adds
+  the battle's enemy records (176 bytes each, up to 60), so it varies with the battle: the table's worst case is the
+  size to budget. Writing 60 enemy slots in every save would make that fixed as well (§10, point 6).
 - **The original layout** is the same size in the field and in battle, because it always stores 60 monster records.
-- **The compact layout** stores only the battle's enemies and the deployed characters' battle entries.
-- **Formulas.** Compact field save = 3,396 + N/2 (nibbles) + N(N-1)/2 (friendship) + 56 N. Worst battle = that +
-  28 N + 60 x 176. Blocks = (bytes + 32) / 58, rounded up.
+- **The compact layout** stores each character's record in full (including the battle data) and, in battle saves,
+  the battle's enemies.
+- **Formulas.** Compact field save = 3,396 + N/2 (nibbles) + N(N-1)/2 (friendship) + 93 N. Worst battle = that +
+  60 x 176. Blocks = (bytes + 32) / 58, rounded up. `tools/builder/catalog.py` computes the same.
 - **The merged item list fits both layouts.** The original 256-byte depot and deals tables hold 318 item nibbles
   (159 bytes) and S3's 22 byte counters (`ITEM_RARE_FIRST` moves from 150 to 159).
 
@@ -87,8 +105,10 @@ X024 (the church). The finding:
 **The kinds of field:**
 - **kept:** it changes in play and nothing rebuilds it.
 - **derived:** it is rebuilt on load from data (the class row, the start row, the item rows) or by the recompute.
-- **name:** it comes from data, unless the character is a hero the player can rename.
-- **battle:** it matters only in a battle (or holds a status that can outlast one); stored in a sparse block (§3).
+- **name:** it comes from data, unless the character is a hero the player can rename (heroes only).
+- **battle:** it matters only in a battle (or holds a status that can outlast one). **Always saved** in the
+  character's fixed record (§3), at a fixed size, whether or not it is set (11 Nov 2026, the user). It used to be a
+  sparse block written only when set.
 - **zero:** never set for a character.
 
 ## 2. The 176-byte record, field by field
@@ -96,20 +116,20 @@ X024 (the church). The finding:
 | Offset | Field | Kind | Rebuilt from / note |
 |---|---|---|---|
 | +0x00-+0x0E | name (12 used, +0x0E always 0) | name | Message 0x13A + id. The name entry offers characters **0, 20 and 7** (`x032_names_new_game@0x0608974C`): their names are saved (§3). The census was wrong to say only the hero |
-| +0x0F | sex | derived | start row +3 (equal in every record) |
+| +0x0F | sex | derived | start row +3 (equal in every record). Rebuilt (user, 11 Nov) |
 | +0x10-+0x18 | max HP (u16), max MP, level, attack, defence, agility, move, luck | kept | level-ups are random; items raise them (exports 57-63) |
-| +0x19-+0x23 | turns, HP regen, MP regen, 8 resistances | derived | class row +0x5C-+0x66 (set-class only) |
+| +0x19-+0x23 | turns, HP regen, MP regen, 8 resistances | kept | **Kept in the save (user, 11 Nov), for design freedom.** They were rebuilt from the class row (+0x5C-+0x66, set-class only); no play changes them, so the saved value equals the row today, but a mod may now give a character values the row doesn't. 11 bytes |
 | +0x24-+0x29 | 3 spells {id, level} | kept | |
 | +0x2A-+0x2B | weapon spell, its level | derived | recompute |
 | +0x2C-+0x37 | weapon, accessory, 4 items (item words) | kept | |
 | +0x38-+0x43 | weapon specials, 4 slots x 3 | derived | class row +0x4E + 3j + i for each i below the skill level of the weapon type in slot j (`x033_weapon_skill@0x06078E0C`). Holds only while each character's classes keep each weapon type in the same slot with the same specials, true on all four discs (question 6) |
-| +0x44, +0x46, +0x48-+0x4D | monster fields (caster kind, never missed, gold, slot items) | zero | |
-| +0x45 | AI and movement flags | battle | written into a character only when it takes a monster's place (S3 battle 324, S2 battle 229) |
-| +0x47 | monsters: reinforcement bits; S2's guest 32: the unit it escorts | kept | sparse: character 32 holds 30 in 112 saves (S2 history) |
+| +0x44, +0x46, +0x48-+0x4D | monster fields (caster kind, never missed, gold, slot items) | zero | **Monster-record fields.** Monsters come from the monster table and are never saved; a character who fights as an enemy keeps their own character record, so they need no caster kind or dropped gold (user's note, 11 Nov) |
+| +0x45 | AI and movement flags | battle | written into a character only when it takes a monster's place (S3 battle 324, S2 battle 229); always saved |
+| +0x47 | monsters: reinforcement bits; S2's guest 32: the unit it escorts | kept | **S2's guest/escort byte** (user's note, 11 Nov): character 32 holds 30 in 112 saves (S2 history). Kept for every character |
 | +0x4E-+0x61 | slow %, boost %, element row, movement type, AI class, AI weight, AI slots, weapon types (4), accessory types (4) | derived | class row +0x67-+0x7A. +0x52 (AI class) is zeroed at every battle and its only reader forces class 0 for characters, so the row's value is as good |
 | +0x62-+0x71 | weapon skills 4 x {type, level, u16 points} | kept | types are claimed first come |
 | +0x72-+0x73 | (SF3X's class shown) | zero | |
-| +0x74-+0x77 | AI word | battle | reset at every deployment |
+| +0x74-+0x77 | AI word | battle | reset at every deployment; always saved |
 | +0x78 | class | kept | the key for every derived field |
 | +0x79 | times defeated | kept | shown on the status page |
 | +0x7A-+0x7B | kills (u16) | kept | |
@@ -121,33 +141,37 @@ X024 (the church). The finding:
 | +0x95 | EXP | kept | |
 | +0x96 | AI-controlled | kept | it outlasts battles (544 records hold 1) |
 | +0x97 | side | kept | 81 records not 0 |
-| +0x98-+0x99 | battle group, on the field | battle | cleared for every character at each deployment |
+| +0x98-+0x99 | battle group, on the field | battle | cleared for every character at each deployment; always saved |
 | +0x9A | barrier / boss bits | zero | only classes no character has |
-| +0x9B-+0xA2, +0xA4, +0xA5, +0xA7-+0xA9, +0xAC | statuses, counters | battle | can outlast a battle for characters outside the current group: stored when not 0 |
+| +0x9B-+0xA2, +0xA4, +0xA5, +0xA7-+0xA9, +0xAC | statuses, counters | battle | can outlast a battle for characters outside the current group; always saved (8 + 2 + 3 + 1 bytes), whether or not they are 0 |
 | +0xA3 | poison | kept | outlasts a battle; cured at the church |
 | +0xA6 | cursed item worn (bit 0), effect-21 item (bit 7) | derived | recompute |
 | +0xAA, +0xAB, +0xAE | critical bonus, counter bonus, weapon-granted special | derived | recompute. +0xAB is 0 in S3 (effect 20 isn't handled), but S1-imported characters 0-19 keep S1's value (3 + effect 20) until their first recompute in S3: 878 records (question 2) |
 | +0xAD | | zero | |
-| +0xAF | the last unit to hit it | battle | 0xFF at deployment |
+| +0xAF | the last unit to hit it | battle | 0xFF at deployment; always saved |
 
-Counted over the 176 bytes: kept 55, derived 66, name 15, battle 27, zero 13.
+Counted over the 176 bytes: kept 66, derived 55, name 15, battle 27, zero 13. The saved record is the kept and the
+battle bytes: 66 + 27 = **93 bytes** (the name is saved only for the heroes, §3.3).
 
 **On load**, per character:
-1. Copy the class row's +0x5C-+0x66 to +0x19 and +0x67-+0x7A to +0x4E.
+1. Copy the class row's +0x67-+0x7A to +0x4E. (+0x19-+0x23 come from the save: they are kept.)
 2. Rebuild the specials from the row and the skill levels.
 3. Set +0x0F from the start row, and the name from the text (or the saved hero name).
-4. Restore the battle block, then call `x002_recompute(id)`. It rebuilds +0x2A/+0x2B, +0x85-+0x94, +0xA6, +0xAA, +0xAB
+4. Restore the battle bytes, then call `x002_recompute(id)`. It rebuilds +0x2A/+0x2B, +0x85-+0x94, +0xA6, +0xAA, +0xAB
    and +0xAE; claiming a skill entry is a no-op for a saved record.
 
 **Set-class must not be called:** it resets level and EXP and rolls promotion gains.
 
 ## 3. The compact layout (the option Extra characters)
 
-The tables below are sized for the maximum, 100 characters; a build with fewer scales by §0's formulas.
+The tables below are sized for the maximum; a build with fewer characters scales by §0's formulas.
 
-### 3.1 Character record: 56 bytes, one per slot
+### 3.1 Character record: 93 bytes, one per slot, fixed
 
-The slot is dense: `CHAR_SLOT(id)` = id below 60, id - 1 above (`registry_chars.h`, `REGISTRY.md` §2.1).
+The slot is dense: `CHAR_SLOT(id)` = id below 60, id - 1 above (`registry_chars.h`, `REGISTRY.md` §2.1). Every slot
+has the whole record, always (11 Nov 2026, the user): nothing is "saved only when set", so the size never depends on
+play. It is the old 56-byte record, plus the 11 kept bytes of +0x19-+0x23, plus the 27 battle bytes that used to be
+the sparse 28-byte entry (whose slot byte is no longer needed).
 
 | Offset | Size | Field | Record |
 |---|---|---|---|
@@ -168,32 +192,28 @@ The slot is dense: `CHAR_SLOT(id)` = id below 60, id - 1 above (`registry_chars.
 | 0x1A | 4 | weapon, accessory | +0x2C-+0x2F |
 | 0x1E | 8 | items | +0x30-+0x37 |
 | 0x26 | 16 | weapon skills | +0x62-+0x71 |
-| 0x36 | 1 | escort / reinforcement byte | +0x47 |
-| 0x37 | 1 | reserved (0) | |
+| 0x36 | 1 | escort / reinforcement byte (S2's guest) | +0x47 |
+| 0x37 | 11 | turns, HP regen, MP regen, 8 resistances (kept) | +0x19-+0x23 |
+| 0x42 | 1 | AI and movement flags | +0x45 |
+| 0x43 | 4 | AI word | +0x74 |
+| 0x47 | 3 | cell x, height, y | +0x7C-+0x7E |
+| 0x4A | 2 | facing | +0x80 |
+| 0x4C | 1 | battle group | +0x98 |
+| 0x4D | 1 | on the field | +0x99 |
+| 0x4E | 8 | statuses | +0x9B-+0xA2 |
+| 0x56 | 2 | charm, turn skipped | +0xA4-+0xA5 |
+| 0x58 | 3 | regen turns, berserk, +0xA9 | +0xA7-+0xA9 |
+| 0x5B | 1 | regen HP | +0xAC |
+| 0x5C | 1 | last to hit | +0xAF |
 
 Item words are stored with their flags (bit 0x4000 cracked). An original save's S1 or S2 ids go through the registry's
-remap (§7).
+remap (§7). The battle bytes are always written, with the values the game holds (the reset values, 0 and 0xFF for
++0xAF, when no battle has set them). On load the loader writes them back as they are.
 
-### 3.2 Battle entry: 28 bytes, only for characters that need one
+### 3.2 (folded in)
 
-A battle save stores one entry for each character that is deployed (group or on-field set). A field save stores one
-only for a character whose status bytes aren't 0. Without an entry, the loader writes the reset values: 0, and 0xFF
-for +0xAF.
-
-| Offset | Size | Field | Record |
-|---|---|---|---|
-| 0x00 | 1 | slot | |
-| 0x01 | 1 | battle group | +0x98 |
-| 0x02 | 1 | on the field | +0x99 |
-| 0x03 | 1 | AI and movement flags | +0x45 |
-| 0x04 | 4 | AI word | +0x74 |
-| 0x08 | 3 | cell x, height, y | +0x7C-+0x7E |
-| 0x0B | 2 | facing | +0x80 |
-| 0x0D | 8 | statuses | +0x9B-+0xA2 |
-| 0x15 | 2 | charm, turn skipped | +0xA4-+0xA5 |
-| 0x17 | 3 | regen turns, berserk, +0xA9 | +0xA7-+0xA9 |
-| 0x1A | 1 | regen HP | +0xAC |
-| 0x1B | 1 | last to hit | +0xAF |
+The 28-byte battle entry of the earlier draft is part of the record (§3.1). A battle save and a field save store the
+same character part.
 
 ### 3.3 The file
 
@@ -209,24 +229,28 @@ for +0xAF.
 | Deals | 192 | the same layout |
 | Hero names | 36 | 3 x 12 (characters 0, 7, 20) |
 | Friendship | 4,950 | one byte per pair, `FRIEND_INDEX` over slots; the first 60 slots keep S3's indices |
-| Character records | 5,600 | 100 x 56 |
-| Battle entries | n x 28 | §3.2 |
-| Enemy records | m x 176 | Battle saves only: the battle's monster records, verbatim (a monster's record isn't rebuildable from the monster table alone, because scenes boost them) |
+| Character records | 9,300 | 100 x 93 (§3.1, battle data included) |
+| Enemy records | m x 176 | Battle saves only: the battle's monster records, verbatim (a monster's record isn't rebuildable from the monster table alone, because scenes boost them). The only part of a save whose size depends on play; up to 60 |
 
 ### 3.4 Size against one internal-memory file (29,548 bytes)
 
 | Save | Bytes | Internal blocks (of 510) | Room left |
 |---|---|---|---|
-| Field save, 100 characters | 13,996 | 242 | 15,552 (53%): two such saves fit in an empty internal memory |
-| Battle save: 12 deployed, 3 with statuses, 30 enemies | 19,696 | 341 | 9,852 (33%) |
-| Battle save, worst case: 100 entries, 60 enemies (S3 X1BTL328/336) | 27,356 | 473 | 2,192 (7%) |
+| Field save, 100 characters | 17,696 | 306 | 11,852 (40%): one such save fits an empty internal memory, not two |
+| Battle save, 100 characters, 30 enemies | 22,976 | 397 | 6,572 (22%) |
+| Battle save, worst case: 60 enemies (S3 X1BTL328/336) | 28,256 | 488 | 1,292 (4%) |
+| Field save, 126 characters | 23,052 | 398 | 6,496: fits |
+| Battle save, 126 characters, worst case | 33,612 | 581 | doesn't fit internal memory: external backup cartridge |
 | *For comparison:* original S3 (60 characters) | 24,344 | 421 | 5,204 |
 | *For comparison:* original layout widened to 100 characters (176-byte records, full friendship) | 34,562 | 597 | doesn't fit |
 
-The worst case fits, but with little room. If the campaign block grows, there are two levers:
+The worst case at 100 fits, with 22 blocks of room, so the campaign block's final size decides whether 100 stays inside
+internal memory. If it grows there are three levers:
 - Enemy records without the recompute fields (22 bytes each, 1,320 in all), once the monster records' writers are
   checked as the characters' were.
 - Enemy records only for units still in the battle.
+- Dropping the 11 bytes of +0x19-+0x23 again (1,100 bytes at 100 characters), a decision the user has just made the
+  other way.
 
 Compression (SF3X's zero-run coding) stays unnecessary.
 
@@ -247,11 +271,13 @@ Compression (SF3X's zero-run coding) stays unnecessary.
 
 - **Hardware:** a Saturn has one cartridge slot. A build that uses the 4 MB RAM cartridge can only save to internal
   memory, because the RAM cart has no backup memory: its 4 MB is cleared at power-off.
-- **Why the RAM cart doesn't matter for saves:** the compact format fits internal memory uncompressed, so nothing
-  depends on it. (SF3X kept its extra records on the RAM cart and compressed the save to fit.)
-- **Backup carts:** without the RAM cart, a Power Memory (512 KB) holds dozens of these saves. X032 already offers the
+- **Why the RAM cart doesn't matter for saves:** the compact format fits internal memory uncompressed up to 106
+  characters, so nothing depends on it. (SF3X kept its extra records on the RAM cart and compressed the save to fit.)
+- **Backup carts:** without the RAM cart, a Power Memory (512 KB) holds dozens of these saves, and is where 107 to 126
+  characters have to save (§0). X032 already offers the
   cartridge as a device.
-- **Emulators** can have both a RAM cart and backup memory.
+- **Emulators** can have both a RAM cart and backup memory. The builder lets the player choose the save target there:
+  internal memory (29,548 bytes) or an external backup cartridge (512 KB).
 
 ## 6. Carry-over between scenarios
 
@@ -293,7 +319,7 @@ copy:
 ## 8. Questions for the user
 
 0. **The compact layout with 60 characters.** The base Definitive keeps the original layout (§0). The compact one
-   would also work at 60: a field save of 8,556 bytes instead of 26,456, so three saves fit in internal memory. It
+   would also work at 60: a field save of 10,776 bytes instead of 26,456, so two saves fit in internal memory. It
    also leaves room for later growth. Should the 60-character builds use it too, or keep the original layout?
 
 1. **The original discs can't read Definitive saves.** Definitive imports original S1, S2 and S3 saves but writes only
@@ -302,9 +328,9 @@ copy:
    20). S3's engine ignores both: S3's rows don't have them and its recompute sets the bonus to 0. S1 characters
    imported into S3 lose it at their first recompute. Keep S3's rule (proposed), or make S1's counter an option for
    the S1 campaign?
-3. **Character 32's escort byte (+0x47) and the AI-controlled flag (+0x96)** are kept, because S2's history leaves
+3. **Character 32's escort byte (+0x47) and the AI-controlled flag (+0x96)** are kept (answered: +0x47 is S2's guest/escort byte, kept, §9), because S2's history leaves
    them set. Confirm that a guest's state should carry over this way.
-4. **Mid-battle saves** need the battle block and up to 60 enemy records: about 13 KB of the worst case. Keep battle
+4. **Mid-battle saves** need up to 60 enemy records: 10,560 bytes of the worst case (answered: essential, §9). Keep battle
    saves (proposed), or allow saving only outside battle?
 5. **Storage per force** until the forces join (SF3X's rule) costs two more depots (384 bytes). Keep it?
 6. **Specials are rebuilt.** They are left out of the save because each character's classes keep each weapon type in
@@ -354,3 +380,22 @@ S3 6,396; PD has no saves):
   another slot, or other specials) would give a different result for a character who levelled the skill in the
   earlier class. It also means that editing a character's specials in the data changes existing saves at the next
   load, which is the wanted behaviour.
+
+## 10. The user's decisions of 11 Nov 2026 (later): fixed record, kept bytes
+
+1. **+0x19-+0x23 are kept in the save** (turns, HP regen, MP regen, the 8 resistances: 11 bytes). They were rebuilt
+   from the class row; now they are saved, for design freedom (a mod can give a character values its row doesn't).
+2. **No variable-size data.** Everything that was "saved only when set" (the battle data: +0x45, +0x74-+0x77,
+   +0x7C-+0x7E, +0x80-+0x81, +0x98-+0x99, the statuses and counters, +0xAF) is always saved, at a fixed size per
+   character. The 28-byte sparse battle entry is folded into the fixed 93-byte record (§3.1). The reason: a hardware
+   player must not find that a save suddenly doesn't fit. A field save is the same size in every game state; only a
+   battle save's enemy records (up to 60 x 176) vary, and the budget uses the worst.
+3. **Specials are rebuilt** (§9). **Names: heroes only** (characters 0, 7 and 20). **Sex: rebuilt** (start row +3).
+4. **Answers to the user's two notes** (in `character_record_breakdown_user_notes.xlsx`, column F):
+   - Caster kind and dropped gold are monster-record fields. Monsters come from the monster table and are never
+     saved; a character who fights as an enemy keeps their own character record, so they don't need these.
+   - +0x47 is S2's guest/escort byte (kept).
+5. **Sizes with the fixed record** are in §0 and §3.4. Internal memory holds 60 (both layouts), 61, 80 and 100
+   characters, in the field and in the worst battle (100 leaves 1,292 bytes), up to 106 at most. 107 to 126 (the
+   Enhanced edition's range) need the external backup cartridge for the worst battle save.
+6. **Decided:** a battle save always writes all 60 enemy slots, so every save of one build is exactly one size (the user's rule: no variable-size saves, 11 Nov 2026).

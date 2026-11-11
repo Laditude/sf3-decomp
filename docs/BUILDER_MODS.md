@@ -29,7 +29,9 @@ spaces). `"developer": true` makes it a developer folder, shown only when the pl
 Every other `.json` file in the tree is a manifest.
 
 The tree groups by what an item does. Today: Editions (with Complete inside), Game content, Gaidens, Bug fixes,
-Quality of life, Display, Text and art, Randomizer, Developer. Where an item comes from is not a folder: it is the
+Quality of life, Tweaks, Display, Text and art, Randomizer, Developer. Tweaks holds gameplay-altering content: the
+patcher's centaur item and the original debug mode's button functions (instant win and so on); the Debug menu itself
+is a mod in Developer. Where an item comes from is not a folder: it is the
 badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 
 ## A mod
@@ -103,11 +105,20 @@ The player picks a **target** for the build: `none` (a Saturn without the 4 MB R
 against the target's budget. Budgets are in `catalog.py` (`TARGETS`), from `SAVE_FORMAT.md` section 0 and
 `SAVES_AND_CAPACITY.md`:
 
-| Target | Spare main memory | One save |
+| Target | Spare main memory | One save goes to |
 |---|---|---|
-| `none` | about 20,480 bytes (estimate: the zero-block audit) | 29,548 bytes (internal memory) |
-| `cart` | the same plus the cartridge's 4,194,304 bytes | 29,548 bytes (the cartridge keeps no saves) |
-| `emulator` | as `cart` (the emulator's cartridge option on) | about 524,288 bytes (estimate: an emulated 4 Mbit backup cartridge) |
+| `none` | about 20,480 bytes (estimate: the zero-block audit) | the player's choice: internal memory (29,548 bytes) or an external backup cartridge (512 KB) |
+| `cart` | the same plus the cartridge's 4,194,304 bytes | internal memory only (the cartridge keeps no saves) |
+| `emulator` | as `cart` (the emulator's cartridge option on) | the player's choice, as `none` |
+
+**Where saves go.** Save size is a limit like RAM. Each target allows some **save targets** (`SAVE_TARGETS` in
+`catalog.py`): `internal` (the Saturn's internal memory, 29,548 bytes) or `external` (a backup cartridge, 512 KB,
+about 524,288 bytes: an estimate). `none` and `emulator` allow both; `cart` only `internal`, because the RAM
+cartridge fills the one slot and keeps no saves. The player picks one under "Saves to" (the selection's
+`save_target`; an edition's `save_target` is where it starts, default `internal`). The `save` limit is measured
+against it, a "Saves to" row says whether the save fits internal memory or needs the external cartridge, and a save
+over the chosen budget is a problem (with a "Use external backup cartridge" button where the target allows it).
+The plan returns `save_target`, `save_targets`, `fits_internal` and `needs_backup`.
 
 Limit entries:
 
@@ -124,8 +135,11 @@ from the target; the builder adds the "4 MB RAM cartridge" row itself (not used 
 its max is an error the Build button names; a `ram` over the target's budget offers "Use 4 MB RAM cartridge".
 
 `cost` names a calculator shipped with the builder (`catalog.py`, `COSTS`). Today `extra-characters` turns the mod's
-`count` setting (61-100) into the characters, save and RAM entries with the formulas of `SAVE_FORMAT.md` section 0,
-and warns when a no-cartridge build spends a quarter or more of the spare memory. Player mods can't bring calculators
+`count` setting (61-126; an edition can narrow it, below) into the characters, save and RAM entries with the formulas
+of `SAVE_FORMAT.md` section 0 (a fixed 93-byte record per character: field save = 3,396 + N/2 + N(N-1)/2 + 93 N,
+worst battle save = that + 60 x 176; 100 characters: 17,696 and 28,256 bytes, 126: 23,052 and 33,612), and warns when
+a no-cartridge build spends a quarter or more of the spare memory. The save entry is the worst battle save; whether
+it fits the chosen save target is the builder's check. Player mods can't bring calculators
 (no code); they use `set` and `add`.
 
 A preset's entry is `{"id", "label", "value", "max", "unit", "note"}`, `{"id", "label", "text"}` for a fact without a
@@ -149,10 +163,12 @@ it's built.
 
 | Field | Meaning |
 |---|---|
-| `includes` | mods always on with this edition (locked in the tree) |
+| `includes` | mods always on with this edition (locked in the tree). Definitive and Enhanced include `chronological-cut` |
 | `defaults` | mods on when the player first picks the edition; they can turn them off. The player's choices (and target) are kept per edition |
 | `accepts` | `all` (any mod can be added) or `none` (the edition keeps the original game) |
 | `scenarios` | the scenarios the disc holds (default: `discs`). A mod whose `applies_to` names none of them is hidden ("doesn't suit") |
+| `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this edition (Definitive holds Extra characters' `count` to 100, while the mod allows 126 for Enhanced). The plan returns it; the form and the clamp use it |
+| `save_target` | where saves go when the player hasn't chosen: `internal` (default) or `external` |
 | `excludes` | mod ids this edition doesn't take (Complete leaves out the campaigns, Extra characters, the Gaidens ...). Hidden with a note, and a "Show them" link |
 | `targets`, `target` | the targets the edition is built for (default: all three) and the one it starts on |
 | `recipe` | how it's built: a name in `tools/builder/recipes.py`. An edition whose recipe isn't there shows as one the builder can't make yet |
@@ -166,8 +182,8 @@ The other mod fields (`discs`, `disc_forms`, `summary`, `description`, `changes`
 | Edition | What | Target | Status |
 |---|---|---|---|
 | Complete (one per scenario: S1, S2, S3, PD) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
-| Definitive | S1-S3 and the PD on one disc, for real hardware too; extras are options, with warnings | all three, starts on No cartridge | planned |
-| Enhanced | for emulators: Definitive with Extra characters and widescreen on to start | Emulator | planned |
+| Definitive | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (locked); extras are options (Extra characters to 100), with warnings | all three, starts on No cartridge | planned |
+| Enhanced | for emulators: Definitive with Extra characters (to 126) and widescreen on to start | Emulator | planned |
 | Reference (Scenario 3), in Developer | the engine with every change off | No cartridge | builds |
 
 ## Player mods (format 2)
@@ -216,3 +232,7 @@ from it.
 Discs: each scenario slot takes either the translation's image or the original disc. A mod's `disc_forms` can demand
 one; otherwise either does. With an original Japanese disc, the plan says the English text and art come from the
 translation's patch folder. Today the builder only identifies original discs; building from them comes later.
+
+Original (untranslated) Japanese discs are accepted in the slots. Without an English translation item switched on for
+a scenario, the plan notes (level `info`) that the disc builds in Japanese; the translation items (`x-translation`)
+turn it into English from the translation's patch folder.

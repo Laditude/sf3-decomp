@@ -1,0 +1,28 @@
+{
+  "format": 2,
+  "id": "tweak-defeat-current-unit",
+  "kind": "mod",
+  "name": "Defeat the current unit (hold Start)",
+  "status": "planned",
+  "order": 23,
+  "summary": "Hold Start in a battle and the unit whose turn it is falls.",
+  "description": [
+    "The original game's debug function. While you hold Start, the unit whose turn it is (named by the battle's current-unit slot) is set to 0 HP.",
+    "Button: Start, held, during a battle (controller 1)."
+  ],
+  "changes": [
+    "Start in a battle: the unit taking its turn falls"
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project",
+    "item": "debug-function",
+    "default_on": false
+  },
+  "notes": "Which unit this picks was read from the code, not tried in play; it will be checked before this is built."
+}

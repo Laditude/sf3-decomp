@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "tweak-defeat-first-target",
+  "kind": "mod",
+  "name": "Defeat the first target (hold X)",
+  "status": "planned",
+  "order": 22,
+  "summary": "Hold X in a battle and the first target of each attack is set to 0 HP.",
+  "description": [
+    "The original game's debug function. While you hold X, the first target of every attack action is set to 0 HP, whoever it is.",
+    "Button: X, held, during a battle (controller 1)."
+  ],
+  "changes": [
+    "X in a battle: an attack's first target falls"
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project",
+    "item": "debug-function",
+    "default_on": false
+  }
+}
