@@ -10,12 +10,24 @@ index b0a80c3..e97124a 100644
  	$(CORE_EMU_DIR)/scu_dsp_gen.cpp \
  	$(CORE_EMU_DIR)/scu_dsp_mvi.cpp \
  	$(CORE_EMU_DIR)/scu_dsp_jmp.cpp \
+diff --git a/mednafen/ss/scu.inc b/mednafen/ss/scu.inc
+index c2060de..edae76a 100644
+--- a/mednafen/ss/scu.inc
++++ b/mednafen/ss/scu.inc
+@@ -1249,6 +1249,7 @@ static uint32_t DMA_ReadCBus(uint32_t offset)
+   * combination gives host-endian uint32_t on any host. */
+  {
+   const uint32_t idx_ = (offset & 0xFFFFC) >> 1;
++  if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, 0x06000000 | (offset & 0xFFFFC), 4);   // sf3trace: DMA read
+   return ((uint32_t)WorkRAMH[idx_] << 16) | WorkRAMH[idx_ + 1];
+  }
+ }
 diff --git a/mednafen/ss/sf3trace.cpp b/mednafen/ss/sf3trace.cpp
 new file mode 100644
-index 0000000..a4f2b7a
+index 0000000..108cbb4
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.cpp
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,189 @@
 +// sf3trace: see sf3trace.h. Exported functions are named retro_* so link.T keeps them.
 +#include "sf3trace.h"
 +#include <unordered_map>
@@ -32,6 +44,19 @@ index 0000000..a4f2b7a
 +uint32_t sf3trace_flags = 0;
 +uint8_t sf3trace_cov[0x60000];
 +uint8_t sf3trace_watch[0x10000];
++uint8_t sf3trace_scov[0x60000];
++uint8_t sf3trace_rd[4][0x40000];
++uint8_t sf3trace_copier[0x10000];
++uint32_t sf3trace_log_lo = 0, sf3trace_log_hi = 0;
++static std::vector<uint32_t> readlog;
++
++void sf3trace_logread(uint32_t pc, uint32_t A, unsigned n)
++{
++ if(readlog.size() < 3u * (1u << 20))
++ {
++  readlog.push_back(pc); readlog.push_back(A); readlog.push_back(n);
++ }
++}
 +
 +extern uint8_t WorkRAM[];                   // ss.cpp: L-WRAM then H-WRAM, each as host-order halfwords
 +
@@ -74,6 +99,52 @@ index 0000000..a4f2b7a
 +{
 + edges.clear();
 + memset(sf3trace_cov, 0, sizeof(sf3trace_cov));
++ memset(sf3trace_scov, 0, sizeof(sf3trace_scov));
++ memset(sf3trace_rd, 0, sizeof(sf3trace_rd));
++}
++
++// 10 Nov 2026: the bytes read as data (bit per byte; H-WRAM 0x06000000 then L-WRAM 0x00200000, 0x20000 bytes each):
++// who 0 the master SH-2 (flags bit 3), 1 the slave (bit 4), 2 DMA (bit 5: SCU, both SH-2 DMACs). PC-relative loads
++// don't count.
++SF3TRACE_API const uint8_t* retro_sf3trace_reads(unsigned who)
++{
++ return who < 4 ? sf3trace_rd[who] : NULL;
++}
++
++// mark (on = 1) or unmark the H-WRAM instructions [lo, hi) as a block copy's: their master reads go to reads(3)
++SF3TRACE_API void retro_sf3trace_copier(uint32_t lo, uint32_t hi, unsigned on)
++{
++ for(uint32_t pc = lo & ~1u; pc < hi; pc += 2)
++ {
++  uint32_t a = (pc & 0x1FFFFFFF) - 0x06000000u;
++  if(a >= 0x100000u) continue;
++  if(on) sf3trace_copier[a >> 4] |= 1 << ((a >> 1) & 7);
++  else sf3trace_copier[a >> 4] &= ~(1 << ((a >> 1) & 7));
++ }
++}
++
++// log the master's data reads of [lo, hi) (CPU addresses masked to 29 bits) with their PC; lo = hi: off
++SF3TRACE_API void retro_sf3trace_readlog_window(uint32_t lo, uint32_t hi)
++{
++ sf3trace_log_lo = lo; sf3trace_log_hi = hi;
++}
++
++// the logged reads as (pc, address, bytes) triples, up to max; returns how many there are; clear empties the log
++SF3TRACE_API size_t retro_sf3trace_readlog(uint32_t* out, size_t max, unsigned clear)
++{
++ size_t n = readlog.size() / 3;
++ for(size_t i = 0; i < n && i < max; i++)
++  for(unsigned k = 0; k < 3; k++)
++   out[3 * i + k] = readlog[3 * i + k];
++ if(clear)
++  readlog.clear();
++ return n;
++}
++
++// the slave SH-2's executed instructions (flags bit 4), laid out as retro_sf3trace_coverage()
++SF3TRACE_API const uint8_t* retro_sf3trace_slave_coverage(void)
++{
++ return sf3trace_scov;
 +}
 +
 +// Writes up to max (site, target, kind, count) records; returns how many there are.
@@ -148,20 +219,32 @@ index 0000000..a4f2b7a
 +}
 diff --git a/mednafen/ss/sf3trace.h b/mednafen/ss/sf3trace.h
 new file mode 100644
-index 0000000..77a9c61
+index 0000000..d2e7904
 --- /dev/null
 +++ b/mednafen/ss/sf3trace.h
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,88 @@
 +// sf3trace: call/jump edges and instruction coverage of the master SH-2 (SF3 decomp project tooling).
-+// Off unless retro_sf3trace_set() enables it; the slave SH-2 is never traced.
++// Off unless retro_sf3trace_set() enables it. Since 10 Nov 2026 also: the bytes each SH-2 reads as data (bit 3 master,
++// bit 4 slave, with the slave's instruction coverage) and the bytes DMA reads (bit 5: the SCU's and both SH-2s'
++// DMA controllers), in work RAM. A PC-relative load (mov.w/mov.l @(disp,PC)) is not a data read: functions' own
++// literal pools stay unmarked. Only bitmaps are written: emulation is unchanged.
 +#ifndef __MDFN_SS_SF3TRACE_H
 +#define __MDFN_SS_SF3TRACE_H
 +
 +#include <stdint.h>
 +
-+extern uint32_t sf3trace_flags;            // bit 0: call/jump edges, bit 1: instruction coverage, bit 2: argument capture
++extern uint32_t sf3trace_flags;            // bit 0: call/jump edges, bit 1: instruction coverage, bit 2: argument capture,
++                                           // bit 3: master data reads, bit 4: slave coverage and data reads, bit 5: DMA reads
 +extern uint8_t sf3trace_cov[0x60000];      // one bit per halfword: H-WRAM, L-WRAM, then the 4 MB cartridge
++extern uint8_t sf3trace_scov[0x60000];     // the same for the slave SH-2
 +extern uint8_t sf3trace_watch[0x10000];    // H-WRAM entry points whose arguments are captured (bit per halfword)
++extern uint8_t sf3trace_rd[4][0x40000];    // one bit per byte read as data: [master, slave, DMA, master in a copy
++                                           // routine]; H-WRAM 0x06000000 (0x20000 bytes), then L-WRAM 0x00200000 (0x20000)
++extern uint8_t sf3trace_copier[0x10000];   // H-WRAM instruction addresses (bit per halfword) whose reads are a block
++                                           // copy's (a module copied out whole): they go to sf3trace_rd[3]
++extern uint32_t sf3trace_log_lo, sf3trace_log_hi;   // master reads of [lo, hi) logged with their PC (finding copiers)
++
++void sf3trace_logread(uint32_t pc, uint32_t A, unsigned n);
 +
 +void sf3trace_edge(uint32_t site, uint32_t target, unsigned kind);
 +void sf3trace_capture(uint32_t pc, const uint32_t* r, uint32_t pr);
@@ -175,7 +258,7 @@ index 0000000..77a9c61
 +  sf3trace_capture(pc, r, pr);
 +}
 +
-+static inline void sf3trace_pc(uint32_t pc)
++static inline void sf3trace_pc_in(uint8_t* cov, uint32_t pc)
 +{
 + uint32_t a = pc & 0x1FFFFFFF, base;
 +
@@ -188,15 +271,99 @@ index 0000000..77a9c61
 + else
 +  return;
 +
-+ sf3trace_cov[base + (a >> 4)] |= 1 << ((a >> 1) & 7);
++ cov[base + (a >> 4)] |= 1 << ((a >> 1) & 7);
++}
++
++static inline void sf3trace_pc(uint32_t pc)
++{
++ sf3trace_pc_in(sf3trace_cov, pc);
++}
++
++// n bytes read as data at A (a CPU address: only the cached and cache-through areas count, H-WRAM's mirrors folded)
++static inline void sf3trace_read(unsigned who, uint32_t A, unsigned n)
++{
++ uint32_t a, base;
++
++ if((A >> 29) > 1)
++  return;
++ a = A & 0x1FFFFFFF;
++ if(a - 0x06000000u < 0x2000000u)
++  base = 0, a &= 0xFFFFF;
++ else if(a - 0x00200000u < 0x100000u)
++  base = 0x20000, a -= 0x00200000u;
++ else
++  return;
++
++ uint8_t* bm = sf3trace_rd[who] + base;
++ for(unsigned i = 0; i < n; i++, a = (a + 1) & 0xFFFFF)
++  bm[a >> 3] |= 1 << (a & 7);
++}
++
++// a master read: a block copy's when its instruction is a copier's; logged when it falls in the log window
++static inline void sf3trace_read_m(uint32_t pc, uint32_t A, unsigned n)
++{
++ uint32_t p = (pc & 0x1FFFFFFF) - 0x06000000u;
++ uint32_t a = A & 0x1FFFFFFF;
++
++ if(a - sf3trace_log_lo < sf3trace_log_hi - sf3trace_log_lo)
++  sf3trace_logread(pc, A, n);
++ sf3trace_read((p < 0x100000u && (sf3trace_copier[p >> 4] >> ((p >> 1) & 7) & 1)) ? 3 : 0, A, n);
 +}
 +
 +#endif
 diff --git a/mednafen/ss/sh7095.inc b/mednafen/ss/sh7095.inc
-index 7f4689b..06b1cc2 100644
+index 7f4689b..c243b6a 100644
 --- a/mednafen/ss/sh7095.inc
 +++ b/mednafen/ss/sh7095.inc
-@@ -3068,6 +3068,10 @@ NO_INLINE MDFN_HOT void SH7095::DoIDIF_NI(void)
+@@ -546,6 +546,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 	{
+ 	 uint8_t buffer;
+ 
++	 if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, sar & 0x07FFFFFF, 1);
+ 	 buffer = BSC_BusRead<uint8_t>(sar & 0x07FFFFFF, false, &DMA_Timestamp);
+ 	 BSC_BusWrite<uint8_t>(dar & 0x07FFFFFF, buffer, false, &DMA_Timestamp);
+ 
+@@ -559,6 +560,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 	{
+ 	 uint16_t buffer;
+ 
++	 if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, sar & 0x07FFFFFE, 2);
+ 	 buffer = BSC_BusRead<uint16_t>(sar & 0x07FFFFFE, false, &DMA_Timestamp);
+ 	 BSC_BusWrite<uint16_t>(dar & 0x07FFFFFE, buffer, false, &DMA_Timestamp);
+ 
+@@ -580,6 +582,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 	{
+ 	 uint32_t buffer;
+ 
++	 if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, sar & 0x07FFFFFC, 4);
+ 	 buffer = BSC_BusRead<uint32_t>(sar & 0x07FFFFFC, false, &DMA_Timestamp);
+ 	 BSC_BusWrite<uint32_t>(dar & 0x07FFFFFC, buffer, false, &DMA_Timestamp);
+ 
+@@ -611,6 +614,7 @@ INLINE void SH7095::DMA_DoTransfer(unsigned ch)
+ 
+ 	 for(unsigned i = 0; i < 4; i++)
+ 	 {
++	  if(MDFN_UNLIKELY(sf3trace_flags & 32)) sf3trace_read(2, (sar + (i << 2)) & 0x07FFFFFC, 4);
+ 	  buffer[i] = BSC_BusRead<uint32_t>((sar + (i << 2)) & 0x07FFFFFC, (bool)i, &DMA_Timestamp);
+ 	 }
+ 
+@@ -3043,9 +3047,12 @@ void SS_DumpOpPairProfile(void)
+ #define ExtBusWrite(T, A, V) ExtBusWrite_NI<which, false, T>(A, V)
+ 
+ #define MemReadInstr(A, outval) { outval = (MRFPI[(A) >> 29](A)); }
+-#define MemRead8(A, outval) { outval = (MRFP8[(A) >> 29](A)); }
+-#define MemRead16(A, outval) { outval = (MRFP16[(A) >> 29](A)); }
+-#define MemRead32(A, outval) { outval = (MRFP32[(A) >> 29](A)); }
++// sf3trace (10 Nov 2026): data reads, master (flags bit 3) or slave (bit 4); MemRead16_I/32_I (PC-relative loads) and
++// instruction fetches aren't marked
++#define SF3TRACE_READ(A_, n_) { if(MDFN_UNLIKELY(sf3trace_flags & (which ? 16 : 8))) { if(which) sf3trace_read(1, (A_), (n_)); else sf3trace_read_m(PC - 4, (A_), (n_)); } }
++#define MemRead8(A, outval) { SF3TRACE_READ((A), 1); outval = (MRFP8[(A) >> 29](A)); }
++#define MemRead16(A, outval) { SF3TRACE_READ((A), 2); outval = (MRFP16[(A) >> 29](A)); }
++#define MemRead32(A, outval) { SF3TRACE_READ((A), 4); outval = (MRFP32[(A) >> 29](A)); }
+ #define MemRead16_I(A, outval) { outval = (MRFP16_I[(A) >> 29](A)); }
+ #define MemRead32_I(A, outval) { outval = (MRFP32_I[(A) >> 29](A)); }
+ 
+@@ -3068,6 +3075,10 @@ NO_INLINE MDFN_HOT void SH7095::DoIDIF_NI(void)
   DoIDIF_INLINE<EmulateICache, IntPreventNext>();
  }
  
@@ -207,7 +374,7 @@ index 7f4689b..06b1cc2 100644
  template<unsigned which, bool EmulateICache>
  FORCE_INLINE void SH7095::Step(void)
  {
-@@ -3088,6 +3092,14 @@ FORCE_INLINE void SH7095::Step(void)
+@@ -3088,6 +3099,17 @@ FORCE_INLINE void SH7095::Step(void)
   const uint32_t instr = (uint16_t)Pipe_ID;
   const unsigned instr_nyb1 = (instr >> 4) & 0xF;
   const unsigned instr_nyb2 = (instr >> 8) & 0xF;
@@ -219,9 +386,20 @@ index 7f4689b..06b1cc2 100644
 +  if(sf3trace_flags & 4)
 +   sf3trace_entry(PC - 4, R, PR);
 + }
++ // the slave's coverage (flags bit 4; Step<1> runs the slave unless full cache emulation is on: RunSlaveUntil isn't traced)
++ if(which && MDFN_UNLIKELY(sf3trace_flags & 16) && !(Pipe_ID & 0x80000000))
++  sf3trace_pc_in(sf3trace_scov, PC - 4);
  // asm volatile("":: "a"(instr_nyb1), "d"(instr_nyb2));
   OP_PAIR_TICK(which);
   //
+@@ -3106,6 +3128,7 @@ FORCE_INLINE void SH7095::Step(void)
+ #undef MemRead32
+ #undef MemRead16_I
+ #undef MemRead32_I
++#undef SF3TRACE_READ
+ #undef MemWrite8
+ #undef MemWrite16
+ #undef MemWrite32
 diff --git a/mednafen/ss/sh7095_ops.inc b/mednafen/ss/sh7095_ops.inc
 index f599293..f787f9f 100644
 --- a/mednafen/ss/sh7095_ops.inc
