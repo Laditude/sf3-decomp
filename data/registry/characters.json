@@ -1,0 +1,62 @@
+{
+  "_about": "Character id registry (docs/REGISTRY.md). Structure only: capacity, the id plan, where each character's data comes from, and which fields the save keeps. No game data: names, stats, class rows and art come from the player's discs (characters 0-59) or from the project's own character files (the roster's new characters, not filled in yet). Hex numbers are strings.",
+  "format": 1,
+  "reference_count": 60,
+  "capacity": 100,
+  "_capacity": "The roster size is a build-time choice (11 Nov 2026, the user): the base Definitive keeps S3's 60 characters and the original save format; the option Extra characters raises it to any count from 61 to 'capacity' (100) and uses the compact save (docs/SAVE_FORMAT.md). Complete (S1 or S2 alone, no cartridge) keeps 60.",
+  "record_size": "0xB0",
+
+  "ids": {
+    "_about": "Engine unit ids: characters below 0x80, monsters 0x80-0xBB (60 battle slots), 127 the scratch record. Option A (proposed, docs/REGISTRY.md): 60 stays reserved, the 100 characters are ids 0-59 and 61-100. 'slot' is the dense index the save and the friendship triangle use.",
+    "plan": "A",
+    "first": 0,
+    "last": 100,
+    "reserved": {
+      "60": "the current leader as a speaker and portrait (X002 export 67, about 260 scene calls on the four discs) and the battle turn list's end-of-round mark (X007)",
+      "127": "the scratch record (X002 exports 34 and 35)"
+    },
+    "slot_of_id": "id < 60 ? id : id - 1",
+    "monster_first": "0x80",
+    "monster_count": 60,
+    "renameable": [0, 7, 20],
+    "_renameable": "the heroes the name entry offers (X032 export 1: characters 0, 20 and 7); their names are saved, every other name comes from data"
+  },
+
+  "ranges": [
+    {"first": 0, "last": 59, "from": "S3", "record": "same", "note": "S3's numbering: S1's characters 0-19, S2's 20-39, S3's own 40-58, 59 the PD's Jane (S3 has her record but no class or start row; the PD's X033 has them)"},
+    {"first": 61, "last": 100, "from": null, "note": "the roster sheet's characters (40): each gets a character file; the sheet's 'Ref' id maps to an engine id here"}
+  ],
+
+  "characters": [],
+  "_characters": "one entry per id in 61-100 once the user's roster is final: {\"id\": 61, \"ref\": <the sheet's Ref>, \"file\": \"data/characters/<key>.json\", \"origin\": {\"disc\": \"S2\", \"monster\": \"0x..\"} or null}. Left empty on purpose (task B1: no names yet).",
+
+  "sources": {
+    "_about": "Where a disc character's data is (S3 V1.001 addresses; the PD's shift as in docs/WEAPON_TYPES_AUDIT.md §7). The build reads these for ids 0-59.",
+    "name": {"text": "message 0x13A + id (every bank)"},
+    "class_rows": {"file": "X033.BIN", "addr": "0x06079030", "size": "0x7B", "key": "character, class", "copies": ["X031 0x0604D7F4", "X046"]},
+    "start_rows": {"file": "X033.BIN", "addr": "0x0607D4E6", "size": "0x20", "key": "character", "copies": ["X031 0x06051CAA"]},
+    "second_promotion": {"file": "X024", "addr": "0x0028E1F4", "key": "character, class", "copies": ["X018", "X023", "X027"]},
+    "pair_rates": {"file": "X013.BIN", "addr": "0x0608736C", "size": 1, "key": "pair (b-1)b/2+a, 60 ids"},
+    "support_types": {"file": "X013.BIN", "addr": "0x06087278", "size": 2, "key": "id"},
+    "combat_models": {"file": "X014.BIN", "addr": "0x0609AA00", "size": 12, "key": "id (59 rows)"},
+    "menu_models": {"file": "X044.BIN", "addr": "0x0607E304", "size": 12, "key": "id (59 rows)"},
+    "battle_sprites": {"file": "X007.BIN", "addr": "0x0605C650", "size": 28, "key": "searched by id (60 rows)", "files": "CBP00-59"},
+    "cutscene_sprites": {"file": "X022.BIN", "addr": "0x06075EE0", "size": 28, "key": "searched by id (60 rows)", "files": "CBF00-59"},
+    "field_sprites": {"file": "X008.BIN", "addr": "0x0605B0F4", "size": 28, "key": "searched (3 rows: the leaders)", "files": "CBW00/20/07"},
+    "portraits": {"files": "FACE64A-D", "table": "X017 0x0608D8C8 (X008 0x0605B374, X025 0x06079894)", "key": "file id/20, entry id, tier"},
+    "menu_faces": {"files": "FACE32A-D", "table": "X026 0x0607EDC0, X032 0x06097844", "key": "id*4 + tier (64 rows)"},
+    "dialogue_faces": {"file": "X022.BIN", "addr": "0x060765B0", "size": 12, "key": "id + 60 * tier (0-179); NPC faces from 180"},
+    "hero_list": {"file": "X002.BIN", "addr": "0x0602D544", "key": "0xFF-ended ids (item requirement 4)"},
+    "miss_kind": {"file": "X014.BIN", "addr": "0x0609AECA", "key": "-1-ended ids"},
+    "voices": {"file": "X045.BIN", "key": "id / model"}
+  },
+
+  "record": {
+    "_about": "The 0xB0-byte record (docs/SAVE_FORMAT.md §2): which bytes the compact save keeps, which the loader rebuilds and from what. kept = changes in play; derived = rebuilt from data on load; name = from data unless renameable; battle = kept only while the character is in a battle or holds a lasting status (a sparse block); zero = never set for characters.",
+    "kept":    ["0x10-0x18", "0x24-0x29", "0x2C-0x37", "0x47", "0x62-0x71", "0x78-0x7B", "0x82-0x84", "0x95-0x97", "0xA3"],
+    "derived": {"0x0F": "start row +3", "0x19-0x23": "class row +0x5C-+0x66", "0x4E-0x61": "class row +0x67-+0x7A", "0x38-0x43": "class row +0x4E-+0x59 by weapon skill level", "0x2A-0x2B, 0x85-0x94, 0xA6, 0xAA, 0xAB, 0xAE": "x002_recompute"},
+    "name": "0x00-0x0E",
+    "battle": ["0x45", "0x74-0x77", "0x7C-0x7E", "0x80-0x81", "0x98-0x99", "0x9B-0xA2", "0xA4-0xA5", "0xA7-0xA9", "0xAC", "0xAF"],
+    "zero": ["0x44", "0x46", "0x48-0x4D", "0x72-0x73", "0x7F", "0x9A", "0xAD"]
+  }
+}

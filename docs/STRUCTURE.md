@@ -212,6 +212,8 @@ replaces each piece.
 | Known bugs and fixes | `BUGS_AND_FIXES.md` |
 | Disc space | `DISC_BUDGET.md` |
 | Save layout, record census, enemy counts, save and RAM capacity | `SAVES_AND_CAPACITY.md` |
+| Item and character registries (ids, sources, the merged item table), the C that depends on the counts | `REGISTRY.md`, `REGISTRY_SITES.md` |
+| Definitive's compact save (100 characters), reading original saves | `SAVE_FORMAT.md` |
 | Function names (so far) | `docs/symbols/s3.csv` |
 
 ## 9. Decisions log
@@ -221,6 +223,24 @@ replaces each piece.
   (any order); "higher resolution" = widescreen and upscaling options; the patcher's items are applied
   with the patcher's result when selected and their data is present. The four Gaidens replace the
   earlier plan of one Gaiden per scenario in banks 4 and 5 (`MONSTER_BANKS.md`, `NEW_GAME.md`).
+- 11 Nov 2026 (the user): the first milestone is **Definitive**: one disc with the S1, S2 and S3 campaigns, the PD's
+  content and the chronological cut, made with the builder (a mod-manager style app, shared as one executable). This
+  replaces both "Definitive S1/S2/S3/PD" (one disc per scenario) and "Complete" in §4. Item list extended to hold
+  every S1/S2/S3/PD item; 100 characters, all with friendship, through a tighter save format (fields that change only
+  on promotion, e.g. elemental bonuses and equippable weapons, and the names of non-hero characters come from the
+  data files instead of the save). **SF3X (the patch builds on the original engine, `patches/sf3x`, `BUILDING.md`) is
+  deprecated**: research only. The milestone's features are written in the decomp's C.
+- 11 Nov 2026, later (the user; refines the entry above): **three editions.**
+  - **Complete:** one scenario per disc (S1 or S2) on the S3 engine; fixes and QoL on by default, customisable; only
+    mods compatible with that scenario. Must run on a Saturn without the 4 MB cartridge.
+  - **Definitive:** S1-S3 and the PD on one disc, for hardware too. Extra characters, battles and content are
+    options; the builder warns when the choices need the 4 MB cartridge or exceed it.
+  - **Enhanced:** for emulators, pushing the limits. The native PC version is Enhanced fully realised.
+  - Definitive and Enhanced get a new opening menu, designed later.
+  - Chronological cut (`Work/incoming/chrono_2026-11-11/chrono cut.xlsx`): the three campaigns interleaved, with
+    some events seen from both sides. One scene is removed: Medion's view of the talk with Synbios before the
+    train. Additions: a new intro with Gabriel, and Remotest changed so the PD battles open from the Ruins of the
+    Wise after Bulzome falls. The sync battles (S1 B8, S1 B15, the final battle) need a structure designed.
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
   Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
   possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind

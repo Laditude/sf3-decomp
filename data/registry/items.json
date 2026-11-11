@@ -1,0 +1,300 @@
+{
+  "_about": "Item id registry (docs/REGISTRY.md). It holds the project's structure only: the ids, the disc and record each item comes from, and the rules for values. No game data: names, descriptions, icons and every field value are read from the player's discs at build time (tools/registry/items.py). Hex numbers are strings.",
+  "format": 1,
+  "id_bits": 9,
+  "word_flags": {
+    "cracked": "0x4000"
+  },
+  "row_size": 24,
+  "reference_count": 300,
+  "sources": {
+    "S3": {
+      "disc": "GS-9203 V1.001",
+      "rows": {
+        "file": "X002.BIN",
+        "base": "0x0602A000",
+        "addr": "0x0602D54C",
+        "count": 300
+      },
+      "text": {
+        "bank": "X5SAMPLE.BIN",
+        "names": "0x51C",
+        "descs": "0x3A6",
+        "type_names": "0x81B"
+      },
+      "icons": {
+        "file": "ITEM_CG.DAT",
+        "offsets": {
+          "file": "X011.BIN",
+          "at": "0x3AAC"
+        }
+      }
+    },
+    "S1": {
+      "disc": "MK-81383 V1.001",
+      "rows": {
+        "file": "X002.BIN",
+        "base": "0x06028800",
+        "addr": "0x0602B328",
+        "count": 256
+      },
+      "text": {
+        "bank": "X5SAMPLE.BIN",
+        "names": "0x34A",
+        "descs": "0x216",
+        "type_names": "0x6ED"
+      },
+      "icons": {
+        "file": "ITEM_CG.DAT",
+        "offsets": {
+          "file": "X011.BIN",
+          "at": "0x3960"
+        }
+      }
+    },
+    "S2": {
+      "disc": "GS-9188 V2.000",
+      "rows": {
+        "file": "X002.BIN",
+        "base": "0x0602A000",
+        "addr": "0x0602CE9C",
+        "count": 256
+      },
+      "text": {
+        "bank": "X5SAMPLE.BIN",
+        "names": "0x4FB",
+        "descs": "0x3BE",
+        "type_names": "0x782"
+      },
+      "icons": {
+        "file": "ITEM_CG.DAT",
+        "offsets": {
+          "file": "X011.BIN",
+          "at": "0x3A78"
+        }
+      }
+    },
+    "PD": {
+      "disc": "6106979 V1.000",
+      "rows": {
+        "file": "X002.BIN",
+        "base": "0x0602A000",
+        "addr": "0x0602D5FC",
+        "count": 300
+      },
+      "text": {
+        "bank": "X5SAMPLE.BIN",
+        "names": "0x40D",
+        "descs": "0x294",
+        "type_names": "0x70C"
+      },
+      "icons": {
+        "file": "ITEM_CG.DAT",
+        "offsets": {
+          "file": "X011.BIN",
+          "at": "0x3AB4"
+        }
+      }
+    }
+  },
+  "_match": "How another disc's record maps to a merged id (tools/registry/items.py): an empty record (all zero) is absent; a record whose English name is S3's name at the same id is that S3 item (its fields may differ: the check lists them); a record with the name and the row of another S3 id is that id; anything else must be listed in 'items' below with its own id. The check fails when a disc disagrees with this file.",
+  "ranges": [
+    {
+      "first": "0x000",
+      "last": "0x12A",
+      "from": "S3",
+      "record": "same",
+      "note": "S3's ids as S3 has them: 0 = no item, 0xFF = the equip menus' Remove entry; S1, S2 and the PD use the same ids for the items they share with S3"
+    },
+    {
+      "first": "0x12B",
+      "last": "0x12B",
+      "from": "PD",
+      "record": "same",
+      "note": "a slot S3 leaves empty, filled by the PD: the PD's data needs no remap"
+    },
+    {
+      "first": "0x12C",
+      "last": "0x137",
+      "from": "S1",
+      "note": "S1-only items, appended in S1's record order"
+    },
+    {
+      "first": "0x138",
+      "last": "0x13D",
+      "from": "S2",
+      "note": "S2-only items, appended in S2's record order"
+    },
+    {
+      "first": "0x13E",
+      "last": "0x1FF",
+      "from": null,
+      "note": "free: the project's own items (new weapon types, Gaiden items)"
+    }
+  ],
+  "items": [
+    {
+      "id": "0x12B",
+      "key": "PD_THUNDER_WAND_BOUND",
+      "from": "PD",
+      "record": "0x12B"
+    },
+    {
+      "id": "0x12C",
+      "key": "S1_GLADIUS",
+      "from": "S1",
+      "record": "0x043"
+    },
+    {
+      "id": "0x12D",
+      "key": "S1_DARK_RAPIER",
+      "from": "S1",
+      "record": "0x07D"
+    },
+    {
+      "id": "0x12E",
+      "key": "S1_PULSAR_SHOT",
+      "from": "S1",
+      "record": "0x0C4"
+    },
+    {
+      "id": "0x12F",
+      "key": "S1_ELBESEM_ORB_BOUND",
+      "from": "S1",
+      "record": "0x0E5",
+      "note": "S1's Orb cannot be unequipped (X1Z_AS takes it from Kahn by clearing his accessory word); S3's is 0x0EF"
+    },
+    {
+      "id": "0x130",
+      "key": "S1_NEGATE_CANE",
+      "from": "S1",
+      "record": "0x0E7"
+    },
+    {
+      "id": "0x131",
+      "key": "S1_SPARK_BLADE",
+      "from": "S1",
+      "record": "0x0E8"
+    },
+    {
+      "id": "0x132",
+      "key": "S1_RUIN_MAP_1",
+      "from": "S1",
+      "record": "0x0E9",
+      "note": "tested in S1 battle 105"
+    },
+    {
+      "id": "0x133",
+      "key": "S1_RUIN_MAP_2",
+      "from": "S1",
+      "record": "0x0EA",
+      "note": "battle 107"
+    },
+    {
+      "id": "0x134",
+      "key": "S1_RUIN_MAP_3",
+      "from": "S1",
+      "record": "0x0EB",
+      "note": "battle 114"
+    },
+    {
+      "id": "0x135",
+      "key": "S1_RUIN_MAP_4",
+      "from": "S1",
+      "record": "0x0EC",
+      "note": "battle 117"
+    },
+    {
+      "id": "0x136",
+      "key": "S1_RUIN_MAP_5",
+      "from": "S1",
+      "record": "0x0ED",
+      "note": "battle 122"
+    },
+    {
+      "id": "0x137",
+      "key": "S1_RUIN_MAP_6",
+      "from": "S1",
+      "record": "0x0EE",
+      "note": "battle 127"
+    },
+    {
+      "id": "0x138",
+      "key": "S2_RUIN_MAP_1",
+      "from": "S2",
+      "record": "0x0E9",
+      "note": "battles 202, 203"
+    },
+    {
+      "id": "0x139",
+      "key": "S2_RUIN_MAP_2",
+      "from": "S2",
+      "record": "0x0EA",
+      "note": "battle 209"
+    },
+    {
+      "id": "0x13A",
+      "key": "S2_RUIN_MAP_3",
+      "from": "S2",
+      "record": "0x0EB",
+      "note": "battle 214"
+    },
+    {
+      "id": "0x13B",
+      "key": "S2_RUIN_MAP_4",
+      "from": "S2",
+      "record": "0x0EC",
+      "note": "battle 217"
+    },
+    {
+      "id": "0x13C",
+      "key": "S2_RUIN_MAP_5",
+      "from": "S2",
+      "record": "0x0ED",
+      "note": "battles 224 and X1AIRO's gift"
+    },
+    {
+      "id": "0x13D",
+      "key": "S2_RUIN_MAP_6",
+      "from": "S2",
+      "record": "0x0EE",
+      "note": "battle 227"
+    }
+  ],
+  "named": {
+    "_about": "S3-range ids the C names by number (docs/REGISTRY_SITES.md): our identifiers, written into registry_items.h",
+    "NONE": "0x000",
+    "REMOVE_ENTRY": "0x0FF",
+    "S3_RUIN_MAP_1": "0x0E9",
+    "S3_RUIN_MAP_2": "0x0EA",
+    "S3_RUIN_MAP_3": "0x0EB",
+    "S3_RUIN_MAP_4": "0x0EC",
+    "S3_RUIN_MAP_5": "0x0ED",
+    "S3_RUIN_MAP_6": "0x0EE",
+    "ELBESEM_ORB": "0x0EF"
+  },
+  "values": {
+    "rule": "S3",
+    "_rule": "An item S3 has takes S3's row in every scenario; an appended item takes its own disc's row. 'per_scenario' would give a scenario its own disc's row for listed fields while that scenario's content runs (e.g. {\"0x082\": {\"S1\": [\"price\", \"attack\"]}}): empty until the user decides (docs/REGISTRY.md, questions).",
+    "per_scenario": {}
+  },
+  "fingerprints": {
+    "_about": "CRC-32 of each source's item rows as read from the disc (tools/registry/items.py check --update writes them): a disc of another revision fails the check",
+    "S3": [
+      "2999AAF1"
+    ],
+    "S1": [
+      "4E50131D"
+    ],
+    "S2": [
+      "B431386F"
+    ],
+    "PD": [
+      "18B63C04"
+    ]
+  },
+  "counts": {
+    "_about": "capacities the project chooses (not game data): the depot and deals tables keep a byte counter (0-99) for each item with row flag 0x80 (S3: 22 items), the rest a nibble (0-9)",
+    "rare_max": 32
+  }
+}
