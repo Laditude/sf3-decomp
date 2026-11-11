@@ -3782,6 +3782,47 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   test of "X003 resident" by its first bytes still passes with X009 loaded (emu/classify_trace.py names X009's own
   sites "X003+..." for that reason; tools/decomp/classify_check.py re-attributes them).
 
+## Items on the four discs and the record's fields (code + data + saves, 11 Nov 2026; `REGISTRY.md`, `SAVE_FORMAT.md`)
+
+- **The item rows of the four discs** (`tools/registry/items.py`): the translated images and the original discs have
+  the same rows (CRC-32 S3 2999AAF1, S1 4E50131D, S2 B431386F, PD 18B63C04); only the text differs.
+  - **The PD** equals S3 except 0x12B, a bound Thunder Wand (S3's slot is empty).
+  - **S2** has S3's items at S3's ids, except its six ruin maps (0xE9-0xEE). 23 items differ:
+    - 21 lack flag 0x80 (S3's depot byte counter, `x002_rare_init`);
+    - Force Blade (0x82) and Kusanagi (0xC8) are weaker and need less. S3's Kusanagi also has the cursed flag.
+  - **S1** adds 12 items of its own and leaves 16 records absent. 190 of its 228 shared items differ:
+    - 167 weapons carry stat effect 20 +3 (the counter bonus);
+    - 20 lack flag 0x80;
+    - Force Blade and Kusanagi as in S2, and the Penguin Beak (no male requirement, can't be unequipped).
+
+  S3's recompute (`x002_recompute`, X002 0x0602AB00) handles effects 1-19 and 21 but not 20, and sets +0xAB to 0, so
+  S3 has no counter bonus. S1 characters imported into S3 keep S1's +0xAB (3 + the effect-20 sum) until their first
+  recompute.
+- **X002's item table** (300 x 24 bytes at 0x0602D54C) ends where the spell table starts (0x0602F16C).
+- **The record's last unknown bytes,** from every writer in the decomp's C and 114 of the user's S3 saves:
+
+  | Bytes | What |
+  |---|---|
+  | +0x38-+0x43 | weapon specials (4 slots x 3), written only by the weapon-skill level-up (X033 0x06078E0C: class row +0x4E + 3 slot + level - 1), never by set-class, so a promotion keeps them |
+  | +0x44, +0x46, +0x48-+0x4D | monster fields |
+  | +0x45 | AI and movement flags |
+  | +0x47 | monster reinforcement bits; S2's guest 32: the unit it escorts |
+  | +0x52 | AI class: zeroed for characters at every deployment, and its reader forces class 0 below 128 |
+  | +0x74 | AI word, set at deployment |
+  | +0x79 | times defeated |
+  | +0x7A | kills (u16) |
+  | +0x80 | facing (u16) |
+  | +0xAA, +0xAB, +0xAE | critical and counter bonus, weapon-granted special (recompute) |
+
+  Only set-class writes the class-row bytes (+0x19-+0x23, +0x4E-+0x61) of a character. Loading a save calls neither
+  set-class nor the recompute. The name entry offers characters 0, 20 and 7 (X032 0x0608974C).
+- **Small faults found on the way:**
+  - X002's new game clears 0x6EA *words* from the friendship table (four times its size; harmless, the regions after
+    it are cleared anyway).
+  - `x002_force_restore` (0x0602B7FC) and five X008 member menus give the member list 60 halfwords, which with 60
+    members overrun by the end mark.
+  - X026's party screen hangs (a debug print, then a loop) on a member id above 63.
+
 ## Scene files: the code Sega linked into every scene (code, from the decomp, 2 Nov 2026; `decomp/s3/scenes`)
 
 S3's 169 scene files (X1*.BIN at 0x0605E000) hold about 12,700 functions but only about 2,300 distinct ones: Sega

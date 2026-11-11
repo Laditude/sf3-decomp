@@ -121,8 +121,9 @@ code, dead code, the scene area past a short scene file, data packed tighter). 1
 
 ## 7. Open
 
-- Identify +0x38-+0x43, +0x74-+0x7B, +0x80/+0x81 before fixing the compact layout; check every writer of the class-row
-  fields (the decomp: none outside set-class so far).
+- Done 11 Nov 2026 (`SAVE_FORMAT.md` §2): every record byte identified and every writer checked (+0x38 specials, +0x74
+  AI word, +0x79 times defeated, +0x7A kills, +0x80 facing; nothing but set-class writes the class-row fields). The
+  compact record is 56 bytes; with 100 characters and full friendship a field save is 13,996 bytes.
 - S1's enemy counts (72-slot tables).
 - Friendship model for large rosters (full matrix agreed as the aim; factions later).
 - A write-watch RAM audit for the no-cart budget.
