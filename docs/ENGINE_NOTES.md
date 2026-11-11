@@ -637,7 +637,10 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
   X1DREAM 0x0605F37C): after the name entry X1DREAM asks 0x96E ("remind me what happened in your
   previous adventures?") only while byte 0x06023A1E (debug mode) is set; otherwise it goes straight
   to the farewell. X1DREAM 0x0605E3D8 turns debug mode on in Gabriel's room from a button code (pad
-  word 0x060214BA = 0x150; sets 0x06023AC2 too and plays effect 0x246). The same flag makes the
+  word 0x060214BA = 0x150; sets 0x06023AC2 too and plays effect 0x246). (code, 11 Nov 2026) X1DREAM only starts
+  that check (task 0x0605E3D8, x1dream.c) while 0x06023A10 is set, which X032's file list sets when it finds the
+  "Secret File" (SFORCE39_01, version 0xF390, "OVER MILLION" at +0x1AC); X032 export 12 writes that file, called
+  from X003's debug menu (entry 3). The same flag makes the
   battle load play effect 0x200 once per unit placed and the CD queue print its state (1ST
   0x06011D24), so builds with the Enable Debug Mode patch beep while battles load. Just before the
   question X1DREAM calls **X033 slot 6** (0x06078048 -> 0x06078354): unless flag 0x160 is set, it
@@ -1270,6 +1273,14 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
 - (code, 27 Oct 2026) Ported scenes load modules through the cart's thunks at 0x02431200 + 8 x (8 x source +
   loader) with the source disc's file ids: S1 X023 0x15D, X026 0x15F, X033 0x162; S2 X023 0x174, X025 0x176,
   X026 0x177, X033 0x17A; PD X023 0x19B, X025 0x19D, X026 0x19E, X027 0x19F, X033 0x1A2.
+- (code, 11 Nov 2026; `tools/decomp/unthunk.py`, `SCENARIO_BANKS.md` §9) Two port bugs in those thunk calls:
+  - `port_scenes.py`'s `redirect_loads` turns every literal 0x060C0100 into the voice thunk (X039's export 0 is at
+    its base). That includes three load destinations: PD X1ENDING 0x0605F8E8 and X1SEWIN 0x0605E32C/0x0605E944,
+    where the PD's disc has 0x060C0100. So the ported scenes load file 0x1A4 to cartridge 0x024312B8, over SF3X's
+    scene API (X1SEWIN's recorded fault from cart code 0x0243677C fits).
+  - Eight calls pass X002 export 6's chapter file, an S3-numbered id (0x2CA/0x2CB), through the source disc's map:
+    S1 X1DREAM, X1OPMOV; PD X1DREAM (2), X1F3BKUP, X1BTLPRE, X1OPMOV, X1OPPREM. S1's map makes 0x2CB 0xA04, the
+    PD's 0x3CD, so their 0x800-byte window palettes come from other files.
 
 ## Scenario 1's engine (US V1.001; `PORT_S1.md`)
 

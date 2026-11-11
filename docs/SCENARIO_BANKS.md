@@ -1,0 +1,475 @@
+# Scenario banks: four scene sets on one engine (design, 11 Nov 2026)
+
+Definitive is S1-S3 and the PD on one disc, with the chronological cut (`STRUCTURE.md` §9, 11 Nov 2026), and runs on a
+Saturn without the RAM cartridge. One engine (S3's, decompiled) runs four scene sets. This file designs the scenario
+layer that switches between them, and its prototype:
+- `decomp/include/banks.h` and `decomp/s3/banks.c`: the API, behind `OPT_SCENARIO_BANKS` (`options.h`, off in every
+  profile). No module calls it and no scene C names it yet.
+- `tools/decomp/unthunk.py`: the mechanical rewrite of the S1/S2/PD scene C's cartridge calls. Dry run only.
+
+SF3X's banks (`BANKS.md`, `patches/sf3x/src/cart/banks.c`, `cart/hooks.s`) are the research it builds on. None of
+their code is carried over.
+
+## 0. In brief
+
+- **A bank is one scenario's content:** its scene table, file numbers, story flags, monsters, portraits, shops and
+  new game. Bank 0 is S3's (the engine's own tables). Banks 1-3 are S1, S2 and the PD. Their scene C keeps its own
+  scene, file, flag and monster numbers.
+- **Little stays in RAM.** Only the active bank's resident part is kept: its scene table, file map, per-front maps,
+  NPC faces, transitions. Everything else comes from the disc:
+  - Tables of *overlay* modules (X007, X008, X013, X014, X017, X019, X022, X023, X033) come as per-bank builds of
+    those modules: the same C with the bank's tables. 1ST's loader swaps the file id.
+  - Only the resident modules (X002, X005) read bank tables through the layer.
+- **Switches** happen at New Game, at the cut's transitions, through portals and when a save is read.
+  - Per bank: the story flags 0x400-0xFFF and the game-state bytes +0x100..+0x103.
+  - Shared: the roster, battle results, the shared outcome flags.
+- **Gold and storage are per force:** four stores. Merging and splitting are a scene event or part of a transition.
+- **RAM on the no-cart target:** about 21 KB as prototyped, about 15-16 KB with the levers in §8. About 20 KB is
+  guaranteed free (`SAVES_AND_CAPACITY.md` §6).
+- **The scene C:** 483 call sites in 149 files become 23 names. With the option off every name is the old thunk
+  address. The rewritten C compiles to the same bytes (§9.3).
+- **The module rebuild:** with the option added, a packed rebuild of the 35 modules is byte-identical to
+  `modules12p` (§9.3).
+- **Two latent SF3X port bugs found:**
+  - PD X1ENDING and X1SEWIN load X039 into cartridge RAM over SF3X's scene API.
+  - 8 calls map S3-numbered chapter-file ids through the source disc's map (§9.2).
+
+## 1. What a bank holds
+
+| Piece | Bank 0 (S3) today | Banks 1-3 | Read by | On the disc | In RAM |
+|---|---|---|---|---|---|
+| **Scene table** (16-byte rows: area, X1, battle id, X5, music, MPD, front mode, CHR) | X002 0x0602F7D0, 169 rows, through the pointer 0x06030260 | S1 173 rows, S2 206, the PD 30 | X002 (scene loop, export 1, warps, export 5) | bank file | resident buffer (rows are written to by export 5) |
+| **File map** (the scene set's own file numbers to this disc's) | none | S1 1,194 ids, S2 1,280, the PD 820 (u16 each) | the scene C's loads (§9) | bank file | resident buffer, or none (build-time ids, §4.2) |
+| **Story flags** 0x400-0xFFF | live flags 0x06030FA0 | the same flags while active | every module and scene | (the save) | 384 bytes per inactive bank (`BankCampaign`) |
+| **Game-state bytes** +0x100 leader, +0x101 scenario, +0x102 force, +0x103 front mode | live game state | the same | X007, X012, menus, scenes | first-entry values in the bank file | 4 bytes per bank (`BankCampaign`) |
+| **Text banks** | each scene row's X5: S3's shared part + the scene's dialogue | the same layout: `x5port` rebuilt every ported X5 in S3's layout (`TEXT_BANKS.md` §7) | X003 | the scene sets' X5 files | the X5 buffer at 0x00200000 (as now) |
+| **Monster bank**: stats, names, battle music, sprite alias, HUD figures, sprite sets, models, scale, kind flags, categories, FACE64M portraits (`MONSTER_BANKS.md`) | X019, X007, X005, X014, X013, X017, X008 tables | the bank's own (S1 142 monsters, S2 191, the PD 212) | battle modules | per-bank builds of X019, X007, X014, X013, X017/X008 (§3.2); names in each X5 | the overlays' own space (no resident cost), X005's alias pointer |
+| **Portraits**: face table (300 x 12 bytes: file, offset, size; 0-119 the characters, 120-299 NPCs) | X022 0x060765B0 | the bank's NPC faces at 120-299, S3's character faces | X022 (dialogue) | per-bank X022 (§3.2) | X022's own space |
+| **NPC and leader faces** (X002 export 67: model/sprite key to face; the leader's face by force) | X002 0x0602D3B0, constants 0xF6/0xF0/0xB4/0xD9 | S1 416 bytes, S2 576 | X002 (resident) | bank file | resident buffer |
+| **Shops**: 41 item lists | X023 (literal 0x0607AF70) | S1 1,824 bytes, S2 1,800 | X023 | per-bank X023 | X023's space |
+| **New game**: start scene and entry, members, gold, X033's start rows (32 bytes each) | X033 export 0, X002 export 10 (scene 0x2B entry 4) | S1 21 rows (688 bytes), S2 39 (1,264), the PD 59 (1,912) | X002, X033 | bank file (start, members, gold) + per-bank X033 (rows) | read once at New Game |
+| **Per-front maps** (a battle row's map, music and sheet by force) | X002 0x06030264, 9 x 40 bytes | S1 8 entries, S2 11 | X002 export 5 | bank file | resident buffer |
+| **Combat scenery and models** (stage and background per battle map, model pairs, a bank's own model files) | X014 tables | S1 500 + 108 bytes, S2 996 + 116, the PD 372 + 72 | X014 | per-bank X014 | X014's space |
+| **Place names** (the file menu's save slots) | S3's text | S1 5,644 bytes, S2 7,208, the PD 864 | X032 | bank file | not resident: the save carries its place's name (§5) |
+| **Transitions and portals** (the cut, §7) | the cut's data | the same | the layer | bank file | resident buffer |
+| **S1's engine extras**: 13 S1 functions S3 lacks (9 for the scenes, 4 terrain rules the battle headers name) and their data (7,692 bytes, `transplant.py`) | - | S1 only | S1 scenes, X012 through S1's battle headers | S1's scene library C | in the scene files (§10) |
+
+## 2. Numbering: what is per bank and what is shared
+
+| Per bank (each scene set keeps its own) | Shared by all banks |
+|---|---|
+| scene numbers (8-bit immediates: `BANKS.md`) | the roster: force nibbles (flags 0x000-0x0EF) |
+| file numbers in the ported C (through the map) | system flags 0x100-0x1FF |
+| story flags 0x400-0xFFF (join flags 0x405-0x951 included) | battle-won flags 0x380-0x3FF and the rounds table (game state +0x120): one battle-id numbering (S1 0x01-0x21 and 0x79-0x7B, the PD 0x23-0x28 and 0x7C-0x7F, S2 0x29-0x4F, S3 0x51-0x77; free 0x22, 0x50, 0x78) |
+| area (location) ids: a switch makes the next area new | the outcome flags one scenario passes on (`CAMPAIGN.md`, about 35 ids in 0x400-0xFFF, listed in every bank file) |
+| monster ids (and names at 0x648 + id in that bank's X5) | character records, friendship, settings, play time |
+| face numbers 120-299, shop ids, front tables | item ids (the merged registry, `REGISTRY.md` §1) |
+| message ids (per scene file: each X5 is in S3's layout) | deals (items sold to shops): one table, proposed (question 3) |
+
+Flags 0x200-0x2FF (scene-local) and 0x300-0x37F (area) aren't kept. X002 clears them on scene entry (0x0602D088), and
+the switch marks the area unknown (0x060303DC = -1).
+
+## 3. On the disc
+
+### 3.1 The bank file
+
+Each bank has a file, `BankFile` in `banks.h`:
+- a head of 72 bytes, then blocks at offsets from it;
+- big-endian and 4-aligned, as the engine reads it;
+- written by the builder from the port data (§11).
+
+The *resident part* (the head up to `resident` bytes, padded to whole sectors) is read into the layer's buffer when the
+bank becomes active. The rest is read when needed: the new game at New Game, the place names (until the save carries
+them).
+
+| Block | Resident | Content |
+|---|---|---|
+| head | yes | magic 'BANK', version, bank, source scene set, the game-state bytes for the first entry, counts, offsets |
+| rows | yes | the scene table, this disc's file ids |
+| map | yes | {u16 count, u16 ids}: source file k is this disc's ids[k]; 0xFFFF not on this disc |
+| swaps | yes | {u16 engine file, u16 the bank's file}: X019, X007, X013, X014, X017, X022, X023, X033, FACE64M.DAT, ENEMY*.CHP, BTLENKEI.DAT ... |
+| fronts | yes | X002's per-front maps |
+| NPC faces, leader faces | yes | X002 export 67's tables |
+| transitions | yes | 16 bytes each (`BankTransition`): the cut's moves out of this bank |
+| portals | yes | 8 bytes each (`BankPortal`) |
+| shared | yes | the shared outcome flags (u16 ids) |
+| new game | no | start scene and entry, gold, members (`BankNewGame`) |
+| place names | no | {u16 count, u16 offset per scene}, code strings |
+
+### 3.2 Per-bank builds of the overlay modules
+
+Most bank tables belong to modules that are loaded for a battle, a shop or a dialogue and replaced afterwards: X007,
+X013, X014 and X019 in battle, X022 in the field, X023 in shops, X033 at New Game.
+- For those, the builder links the module once per bank with that bank's tables: the same C, other data.
+  `STRUCTURE.md` §3a already makes tables data that the build compiles.
+- The bank file's swap list tells 1ST's loader to load the bank's build instead.
+- Cost: no RAM, no new code in the modules, about 0.9 MB of disc for three extra copies of nine modules (X007, X008,
+  X013, X014, X017, X019, X022, X023, X033 total 314 KB; X033 and X008 only for the banks whose tables differ). The
+  disc budget is 540 MiB.
+- Where a bank's table is larger than S3's (S2's combat scenery: 996 bytes), its build is a few hundred bytes longer.
+  Each region has room: X014 ends at 0x0609CEF0, and X015 starts at 0x0609D800.
+
+The alternative, the bank's tables in RAM with the modules reading pointers (SF3X's way), costs about 9 KB of resident
+RAM for S2 and changes every reader.
+
+## 4. File ids and directories
+
+### 4.1 The directory table
+
+GFS keeps one 12-byte entry per file of the current directory in RAM. 1ST's table holds 1,300 entries (0x06024620,
+15,600 bytes, `s1st_cd_init`).
+- S3 has 1,184 files.
+- The ports add S1 579, S2 638 and the PD 208 (`Work/port/*bank/report.txt`).
+
+| Layout | Entries | RAM beyond 1ST's table | File ids |
+|---|---|---|---|
+| one directory with everything (SF3X: a 4,096-entry table in the cartridge) | 2,609 | +15,708 | as SF3X |
+| **a directory per bank** (proposed): S3's 1,184 files, then the bank's own. ISO 9660 records can point at the same extents, so S3's files are listed again without being stored again | at most 1,822 (S2) | +6,264 | S3's ids the same in every bank (its names sort first; the bank's files are named `_<set>...`) |
+| engine files shared, scene files per bank (later) | about 1,300-1,400 | about 0-1,200 | renumbers S3's engine file ids: needs the disc-file registry of `STRUCTURE.md` §3a |
+
+The switch reads the bank's directory: `bank_directory()` uses GFS's directory change (1ST 0x06019914) and table
+registration (0x060199BC), back to the root through the parent entry. That is one directory file, about 40 sectors for
+S2, so under a second with the bank file.
+
+### 4.2 How a load resolves
+
+- **Scene rows:** they hold this disc's ids, written by the builder.
+- **Engine loads** with S3's ids (X002's module loads, X007's X019 at 0x0605A264, ...): the bank's swap list, applied
+  in 1ST's loader (0x06012238, which every loader calls).
+- **The ported scene C's loads** with its own disc's numbers: `bank_file(set, id)`, through the bank's map (§9).
+  - 356 of the 374 calls that pass a source-numbered id pass a literal, and 7 more pass a named constant. The builder
+    can map those at compile time (a generated header), which drops the map from RAM.
+  - The other 11 compute the id: movie lists and the PD's chapter table, read from the scene file's data. They need
+    the runtime map until those tables are C data the builder also maps.
+- **Engine-numbered ids passed by ported scenes** (X002 export 6, the chapter file): no mapping
+  (`bank_<set>_s3_file_load...`).
+
+## 5. How the engine finds the active bank
+
+- **In RAM:** `bank_campaign.bank` (`BankCampaign`, 2,636 bytes) holds:
+  - the active bank and the mode (one scenario, or the cut);
+  - which banks were entered;
+  - every bank's game-state bytes and resume point;
+  - the transitions done;
+  - the inactive banks' story flags;
+  - the four stores and the force-to-store bindings.
+- The game-state bytes +0x100..+0x103 stay where the engine reads them; the layer swaps them on a switch.
+- **In the save:** the struct is the save's campaign block (`SAVE_FORMAT.md` §3.3; its estimate there was 1,600
+  bytes). X002's save and load call `bank_before_save()` and `bank_after_load()`. Loading then:
+  - reads the bank's resident part and directory;
+  - sets X002's scene-table pointer;
+  - marks the area unknown;
+  - binds the live store.
+- **An original save** (no campaign block): the bank comes from its version word (+8): 0xF31x S1, 0xF32x S2, else S3,
+  in single-scenario mode. PD saves are assumed to use S3's word and layout (`SAVE_FORMAT.md` §7: to check). The file
+  menu draws each slot from the save's own data. Proposed: the save carries its place name's text (about 24 bytes),
+  so X032 needs no bank data (question 7).
+
+## 6. How things resolve per bank
+
+- **Scene loads.** X002's scene loop (0x0602C7E4) calls `bank_scene_request()` before it reads the row:
+  - the cut's transitions for the move from the scene that ran last, and portals for the requested number;
+  - either can switch the bank and rewrite scene and entry;
+  - then the row is read from the bank's table, through the pointer 0x06030260 the layer set.
+  - Resolving before the row is read removes SF3X's portal rows (`BANKS.md`, build 78).
+  - Export 5 takes the bank's per-front maps.
+- **File loads:** §4.2.
+- **Message ids** need nothing per bank:
+  - every scene file names its own X5, which holds S3's shared ranges (with the merged names) and its dialogue at S3's
+    dialogue start;
+  - a bank's monster names are at 0x648 + id in its battles' X5 files;
+  - the merged item names need a 512-entry block in every bank's shared part (`REGISTRY.md` §1.6, a text-build item).
+- **Monster ids** are the bank's own (the port already moved the few that collide with S3's special cases:
+  `monster_swaps`):
+  - stats come from the bank's X019 (X012 0x0607534C reads them once per battle);
+  - music, sprites and HUD figures from its X007, models and scenery from its X014, categories from its X013;
+  - X005's alias pointer is set at battle start.
+  - Code that tests an S3 monster id (Titan 0x6A, Kraken 0xA4, X045's 0x3F and 0x8D-0x90: `MONSTER_BANKS.md`) tests
+    it in bank 0 only, unless the bank lists that id for the same behaviour (§10).
+- **Portraits:**
+  - faces 0-119 are S3's character faces in every bank (one roster); 120-299 are the bank's NPC faces, from its X022
+    build;
+  - the leader's face by force (X002 export 67's 0xF6/0xF0/0xB4/0xD9) goes through `bank_leader_face()`;
+  - NPCs by sprite key go through `bank_npc_faces()`;
+  - S1's portrait-only speakers (actor 0x18, Benetram) are in the leader/actor pairs;
+  - monster portraits: FACE64M.DAT through the swap list.
+- **Shops:** the bank's X023 build; shop ids stay the bank's.
+- **New game:** below.
+
+## 7. The switch
+
+### 7.1 When
+
+| Trigger | How |
+|---|---|
+| New Game | the new opening menu (to design) chooses a scenario or the cut: the bank's block is loaded (so its swaps apply to X033), X002's new game runs (export 10: the clear, then X033's start rows from the bank's build), then `bank_new_game(b, mode)` sets the bank's leader, scenario and force bytes, takes every character out of the forces, joins the bank's members, sets its gold, start scene and entry |
+| a transition of the cut | `bank_scene_request()`: the first time the game moves from scene A to B in a bank (a warp or a scripted change), it goes to another bank's scene and entry, or resumes that bank where it was left. A transition in the same bank is a detour (SF3X's Masked Mage scene). A flag can condition it. Each fires once (`done` bits) |
+| a portal | a scene number listed in the bank file leads to a bank, scene and entry (a warp table holds 9 bits, so warps can name one), optionally with that bank's new game |
+| a scene's call | `bank_enter(b, scene, entry)`: for new scenes (the opening menu, the Gabriel intro, debug) |
+| a save read | `bank_after_load()` (§5) |
+| sync battles (later) | switching between two battles' maps in two banks (`SYNC_BATTLES.md`, S1 B8 in bank 1 and S2 B5 in bank 2) is a bank switch plus the mid-battle suspend and resume; the switch already keeps +0x103 and nothing in it assumes the field |
+
+### 7.2 What is saved, reloaded and kept
+
+| | Bank A (leaving) | Bank B (entering) |
+|---|---|---|
+| story flags 0x400-0xFFF | saved to A's slot | B's slot, or all clear on its first entry; the shared outcome flags keep their live values |
+| game state +0x100..+0x103 | saved to A's slot | B's, or the bank file's first-entry values |
+| resume point | the move a transition replaced (scene + 1, entry) | read when a transition resumes B |
+| gold and storage | the live values written to the controlled force's store | the store of B's controlled force made live |
+| resident block | dropped | read from B's file (rows, map, swaps, fronts, faces, transitions, portals, shared list) |
+| X002's scene-table pointer | | B's rows, or X002's own for S3 without a bank file |
+| GFS directory | | B's (§4.1) |
+| area | | unknown (0x060303DC = -1): the next scene clears flags 0x300-0x37F, as for any new area |
+| **kept as they are** | the roster nibbles, flags 0x000-0x3FF, the rounds table, character records, friendship, deals, settings, play time | |
+
+If B's file is missing, the switch doesn't happen and A stays as it was (`bank_enter` returns -1).
+
+### 7.3 Gold and storage per force; merging and splitting
+
+The user's rule (11 Nov 2026): separate per force; merging when forces join is a scene event that scenes can trigger,
+end or split.
+- **Stores:** four stores of {gold, the 256-byte storage counts} in `BankCampaign`, one per force value 1-4 (force f's
+  own store is f - 1). `bind[f]` names the store force f uses.
+- **The live values** (game state +0x0C and the storage counts at 0x060311A0) are the controlled force's (+0x102).
+  `bank_store_sync()` swaps them after anything that changes +0x102: every scene request, a switch, the context calls.
+  S3's X1LECHA and the dreams change it.
+- **Merging** `bank_store_merge(a, b)`: b's store joins a's.
+  - Gold is added, up to 999,999 (X023's limit).
+  - Each item's count is added, up to X002's 9 (or 99 for flagged items).
+  - What doesn't fit stays in b's store, so nothing is lost.
+  - Every force bound to b's store then uses a's.
+- **Splitting** `bank_store_split(a, gold)`: force a gets its own store back, with whatever a merge left there, plus
+  the gold the scene names, taken from the shared store.
+- **Who triggers it:** a scene (an API call), or a transition's store action. A transition can carry
+  `BANK_STORE_MERGE` or `BANK_STORE_SPLIT` with two forces, so the cut's sheet places them.
+- **Single-scenario S3:** S3's own game has one gold value for all three forces. Its scenes switch forces at Remotest.
+  So a single S3 game binds forces 1-3 to one store from its new game. That is part of S3's bank data: the first-entry
+  bindings (question 4).
+
+### 7.4 Time
+
+A switch reads the bank file's resident part (3-4 sectors) and, with per-bank directories, the directory (about 40
+sectors for S2), during a scene change that loads files anyway.
+
+## 8. RAM on the no-cartridge target
+
+Measured: `banks.c` compiled with the project's flags (sh-gcc 14.2 -Os, as `hybrid.py`); the bank sizes come from
+the port's bank data and scene tables.
+
+| Item | Bytes | Note |
+|---|---|---|
+| the layer's code | 4,152 | .text 4,128 + .rodata 20 + .data 4; the 21 scene-facing wrappers are about 900 of it (3 unused could go) |
+| `BankCampaign` (saved) | 2,636 | 4 x 4 game-state bytes, 4 resume points, 128 transition bits, 4 x 384 story slots, 4 stores x 260 |
+| other state | 16 | |
+| the resident buffer | 8,192 | the largest resident part, S2's: head 72, rows 3,296, map 2,564, fronts 444, NPC faces 576, leader faces 24, transitions, portals and shared list about 500, swaps about 40 (about 7,500), padded to 4 sectors. S1 about 6,550, the PD about 2,450, S3 about 620 |
+| the GFS directory | +6,264 | per-bank directories (§4.1); +15,708 with one merged directory |
+| **total as prototyped** | **21,260** | |
+
+Levers:
+
+| Lever | Saves |
+|---|---|
+| build-time file ids for the ported C (§4.2): no map in the buffer, 3 sectors | 2,048 |
+| X002's own scene table and per-front maps moved into S3's bank file (bank 0 uses the buffer too), once X002 links normally | 3,064 |
+| no story slot for the active bank (rotate the slots) | 384 |
+| only the 18 wrappers the scene C calls | about 200 |
+| engine and scene files in separate directories (§4.1, with the file registry) | up to 6,264 |
+
+With the first four, about 15.6 KB, leaving about 4.4 KB of the guaranteed 20 KB. That fits the base Definitive (60
+characters). The option Extra characters (10 KB, `SAVE_FORMAT.md` §0) then needs the cartridge or the directory split.
+The builder should show that when the option is chosen.
+
+Where it lives: the layer and its state are resident. The candidates:
+- the 19 KB at 0x0020B400-0x0020FFFF that is zero in every scene state (work RAM-L; the layer runs only at scene
+  changes, so the slower RAM costs nothing that shows);
+- the space X002 frees when it links normally.
+
+## 9. SF3X's cartridge routines and the new API
+
+### 9.1 What the thunks did
+
+The ported scene C calls fixed addresses in cartridge RAM: 0x02431200 + 8 x (8 x source + routine), with source 0 S2,
+1 S1, 2 the PD (`cart/hooks.s` port_load).
+- Each thunk maps r4 (the file id) through the data file's port map, notes ids not on the merged disc (0x02462220),
+  and jumps to the routine with every other register and the stack untouched.
+- The brief counted 10 routines. The scene C names 18 thunk entries, for 8 routines: S1 7, S2 5, the PD 6.
+
+| Routine | Entries used (S2 / S1 / PD) | What it ran | The layer's name (`bank_<set>_...`) | With the option on |
+|---|---|---|---|---|
+| 0 | 0x02431200 / 0x02431240 / 0x02431280 | 1ST 0x06012238: part of a file with a callback (id, to, offset, bytes, callback, argument) | `file_load_cb` | 1ST's loader, id through `bank_file()` |
+| 1 | - / 0x02431248 / - | 1ST 0x0601249C: a whole file with a callback | `file_load_whole_cb` | the same |
+| 2 | 0x02431210 / 0x02431250 / 0x02431290 | 1ST 0x060124BC: a whole file queued (id, to) | `file_load` | the same |
+| 3 | - / - / 0x02431298 | 1ST 0x060124DC: part of a file queued | `file_load_part` | the same |
+| 4 | 0x02431220 / 0x02431260 / 0x024312A0 | 1ST 0x060124F4: a whole file loaded now | `file_load_wait` | the same |
+| 5 | 0x02431228 / 0x02431268 / 0x024312A8 | 1ST 0x06012510: part of a file loaded now | `file_load_part_wait` | the same |
+| 6 | 0x02431230 / 0x02431270 / - | not a loader: X002 export 20 (the force list) capped at 60 entries, no end mark when full (`enum_short`: the original's end mark overruns 60-entry buffers) | `force_list` | `bank_force_list()`: the same cap |
+| 7 | - / 0x02431278 / 0x024312B8 | X039 export 0, a voice clip (id, sector), so a ported scene streams its own VOICE.DAT | `voice_play` | X039 export 0, id through `bank_file()` |
+
+Two more names cover what the thunks got wrong:
+
+| Name | Sites | Off | On |
+|---|---|---|---|
+| `bank_<set>_s3_file_load(_wait, _part_wait)` | 8: S1 X1DREAM, X1OPMOV; the PD's X1DREAM (2, through its macro `DM_LOAD_AT`), X1F3BKUP, X1BTLPRE, X1OPMOV, X1OPPREM | the thunk, as now | 1ST's loader with the id as given |
+| `bank_<set>_x039_base` | 2: PD X1ENDING, X1SEWIN | 0x024312B8, as now | 0x060C0100 |
+
+### 9.2 Two port bugs the survey found
+
+- **The PD loads X039 over SF3X's scene API.** `port_scenes.py`'s `redirect_loads` turns every literal 0x060C0100 into
+  the voice thunk, because X039's export 0 is at its base. Two of those literals are a load's destination: PD X1ENDING
+  0x0605F8E8 and X1SEWIN 0x0605E32C/0x0605E944 (the PD's disc has 0x060C0100 there). So in SF3X those scenes load the
+  PD's file 0x1A4 to 0x024312B8, over the scene API and cart code. That fits the fault `decomp/README.md` records for
+  X1SEWIN (an undefined instruction at 0x060C25B4, from cart code 0x0243677C).
+- **Chapter files through the wrong map.** The 8 calls above pass X002 export 6's file id, which is S3's numbering
+  (0x2CA/0x2CB). The thunks map it as the source disc's: S1's map turns 0x2CB into 0xA04 (a port file), the PD's into
+  0x3CD. So those scenes' window palettes are read from other files.
+
+Both can be confirmed on unified131 by the test round. The layer's names fix both when the option is on.
+
+### 9.3 The rewrite and its checks
+
+`python -I tools/decomp/unthunk.py [--files] [--diff DIR] [--copies DIR] [--apply]` (dry run by default). It replaces
+the callee of each call, and nothing else:
+- `(*(code *)0x2431250)(0x153,0)` becomes `bank_s1_file_load(0x153,0)`;
+- `#define DM_FILE_LOAD ((s32 (*)())0x02431290)` becomes `#define DM_FILE_LOAD bank_pd_file_load`;
+- the arguments, junk ones included, stay as they are.
+
+`banks.h` defines each name as the thunk's own address while the option is off. `--apply` (not run: round 13 is
+testing the scene C) also adds `#include "banks.h"` to `decomp/s3/scenes/scene.h`, which every scene file and library
+block includes.
+
+**Dry run** (11 Nov 2026; the full per-file list is `Work/banks/unthunk_dryrun.txt`, diffs in
+`Work/banks/unthunk_diff/`). 483 sites in 149 files, 23 names: 472 direct calls, 9 calls through 3 macros (the PD's
+X1DREAM) and 2 values.
+
+| Routine | Sites | Files | S1 | S2 | PD |
+|---|---|---|---|---|---|
+| 0 file_load_cb | 6 | 5 | 1 | 2 | 3 |
+| 1 file_load_whole_cb | 2 | 2 | 2 | - | - |
+| 2 file_load | 250 | 99 | 104 | 95 | 51 |
+| 3 file_load_part | 1 | 1 | - | - | 1 |
+| 4 file_load_wait | 98 | 51 | 34 (1 engine-numbered) | 37 | 27 (2) |
+| 5 file_load_part_wait | 16 | 9 | 4 (1) | 3 | 9 (4) |
+| 6 force_list | 99 | 54 | 41 | 58 | - |
+| 7 voice_play | 9 | 3 | 1 | - | 8 |
+| X039's base as a value | 2 | 2 | - | - | 2 |
+| **total** | **483** | **149** | **187 in 69 files** | **195 in 64** | **101 in 16** |
+
+The files with the most sites:
+- lib_scnpipe_s2.c 35, lib_scnpipe_s1.c 24;
+- PD X1OPPREM 17, S2 X1STJI 11;
+- S1 and PD X1OPMOV 10 each;
+- PD X1MOVSEL, X1EPILOG, X1DREAM (all through its macros), X1BTLPRE 9 each.
+
+**Not rewritten:** the other cartridge addresses the S1 scene C names, which need the engine work in §10.
+- S1's transplanted engine functions, 81 calls:
+  - 0x02718000 (S1 X008 0x0605B5CC) 5;
+  - 0x02718098 (X008 0x0605B700) 17;
+  - 0x027180E0 (X022 0x0607082C) 20;
+  - 0x02718184 (X007 0x060566C4) 2;
+  - 0x027183D4 (X012 0x0607230C) 6;
+  - 0x02718428 (X022 0x0607140C) 22;
+  - 0x02718480 (X012 0x0607997C) 2;
+  - the port's return-0 stub 0x027191D4: 7.
+- One read of X008 slot 10's data pointer, 0x027191D8.
+- One call of SF3X's scene API 9 (`complete_ask`) in S1 X1DREAM.
+
+**Byte-identity checks:**
+- **Modules:** `build_modules.py --pack --pack-keep --out Work/decomp_build/S3/modules_banks`, with
+  `OPT_SCENARIO_BANKS` in `options.h`. All 35 modules are byte-identical to `modules12p`, and the manifests are
+  equal. The reports differ only in their output path.
+- **The rewritten scene C** (a scratch check; outputs in `Work/banks/scene_check` and `Work/banks/cover_check`). Every
+  file the rewrite changes was compiled as `hybrid.py` compiles, before and after the rewrite, with the option off:
+  - 133 of the 149 files compile on their own, and their objects are byte-identical.
+  - The other 16 compile only inside the build's generated sources (`Work/decomp_build/<D>/scenes/src` of round 13:
+    library blocks and the file's C in one source, as `scenes.py` hands them to `hybrid.py`). So the generated
+    sources were checked too: 151 of them hold every one of the 481 site positions of the repository's C (by their
+    `#line` marks; 478 there, the other 3 in S2 `x1ending.c`, which compiles on its own). All 151 are byte-identical.
+  - With the option on, every rewritten file and generated source compiles (the 133 with no new warnings).
+
+## 10. What the engine's C needs (module by module)
+
+All of it goes behind `OPT_SCENARIO_BANKS`, as `if (OPT_SCENARIO_BANKS) ...` with the original's code in the other
+branch, so the Reference build stays byte-identical.
+
+| Module | Function | Change |
+|---|---|---|
+| 1ST | `s1st_cd_init` 0x06011B54 | the directory table: the size of the largest bank directory (1,822 entries) at the layer's address |
+| 1ST | `s1st_load_cb` 0x06012238 | `id = bank_swap_file(id)` before the read (every loader calls it) |
+| X002 | `x002_main` 0x0602C7E4 | `bank_scene_request()` before `row = SCENE_ROW` |
+| X002 | `x002_front_row` 0x0602CDC0 (export 5) | the table and its count from `bank_fronts()` (0x06030264 and 9 now) |
+| X002 | `x002_portrait` 0x0602B918 (export 67) | leader faces through `bank_leader_face()`, the key table 0x0602D3B0 through `bank_npc_faces()` |
+| X002 | `x002_save_data` 0x0602B1D4, `x002_save` 0x0602B304, `x002_load` 0x0602B374 | the campaign block (`bank_before_save`, `bank_after_load`), with the save format of `SAVE_FORMAT.md` |
+| X002 | `x002_new_game` 0x0602BBB4 (export 10) | after X033: `bank_new_game()`; the start scene from the bank, not 0x2B entry 4 |
+| X002 | `x002_carry_over` 0x0602B3D4 (export 32) | not used in the cut: S1/S2 saves are read as imports (`SAVE_FORMAT.md` §7) |
+| X005 | export 39 (the monster's sprite alias, pairs at 0x06041824) | the bank's pairs (in its X007 build), set at battle start |
+| X006 | the display set-up 0x06045504 | S1's battle maps lack header bit 0x08 (combat backdrop): set it for a battle in bank 1 (SF3X build 59) |
+| X007 | the battle start (0x0605A1D0) | X005's alias pointer. X019, music, HUD and sprite tables come with the swaps |
+| X007 | the loss checks | the per-battle required units (`FORCE_CONTEXT.md` §2.3) instead of Gracia (unit 31) in banks 1-2 |
+| X012, X007 | the 4 battle-header stubs S3's battle files have and S1/S2's don't (X012's `scene_hook41/43/44`: 0x0605E1EC, 0x0605E204, 0x0605E210; X007's 0x0605E1F8) | in a ported S1/S2 battle the defaults (-1, -1/0, -1, the unit): their addresses are code there |
+| X012 | S1's battle-header slots 37-40 (terrain rules) | they point at S1's functions, which become S1 scene-library C in the battle files (below) |
+| X013 | creature categories (0x060817A8), special-case ids (Titan 0x6A, ...) | the bank's X013 build; special ids only in banks whose list names them |
+| X014 | scenery, model pairs, model files past S3's 0xD2 (0x06098CF0), scale, kind flags | the bank's X014 build (its tables, and its own model-file range in its C) |
+| X017, X008 | monster to FACE64M tables (0x0608E8C8, 0x0605C374) | the bank's builds |
+| X019 | the stats table | the bank's build |
+| X022 | the face table 0x060765B0 | the bank's build |
+| X023 | the shop lists (0x0607AF70) | the bank's build |
+| X032 | the file menu | slot place names from the save's own text; the campaign block in the file size; the version word of a Definitive save |
+| X033 | export 0 (0x0607807C) | the start rows from the bank's build. The S3-only rest (joins 7, 31, 32, 40, 42, leader 7, scenario 3) is overwritten by `bank_new_game()`, or read from the bank under the option |
+| X045 | special-case monster ids (0x3F, 0x8D-0x90) | bank 0 only, as X013 |
+| scenes | S1's 13 transplanted functions and their data (§9.3) | S1 scene-library C (`decomp/s1/scenes`, LIB blocks in the files that call them; the battle headers' slots 37-40 name the battle file's copies). The return-0 stub becomes a local function returning 0 |
+| scenes | `x1dream.c` (S1, S2: SF3X's code patches calling scene API 9 after the COMPLETE save) | the new opening menu's "go on to the next scenario" (`bank_enter` / `bank_new_game`) |
+| scenes | `scene.h` | `#include "banks.h"` (unthunk.py --apply) |
+| the builder | | the bank files, the modules' per-bank builds, per-bank directories, file ids, the cut's transitions from the sheet |
+
+## 11. What comes from the existing data
+
+The ported banks (`Work/port/S1bank`, `S2bank`, `PDbank`: `mod/<prefix>B0000.BIN` version 11 and `scenes.json`) hold
+most of it already, made from the player's discs by `tools/port/port_scenes.py`.
+
+| SF3X data | Becomes |
+|---|---|
+| `scenes.json` `banks` rows | the bank file's scene table (the PD needs only its 30 rows: SF3X padded to 64 for its portal rows) |
+| `scenes.json` `file_maps` | the bank file's map, or the builder's compile-time ids |
+| `scenes.json` `fronts` | the bank file's fronts |
+| bank data stats (S1 10,792 bytes, S2 14,516, the PD 16,112) | the bank's X019 build |
+| music by monster (S1 160, S2 172), alias (64, 72), HUD (768, 768), sprite sets (S2 768), ENEMY*.CHP ids | the bank's X007 build; the alias also for X005 |
+| faces (3,600 each) | the bank's X022 build |
+| NPC faces (S1 416, S2 576), leader and actor faces (24, 24) | the bank file's resident part |
+| scenery (S1 500, S2 996, the PD 372), models and model files | the bank's X014 build |
+| shops (S1 1,824, S2 1,800) | the bank's X023 build |
+| new game (S1 688, S2 1,264, the PD 1,912) | the bank file's new game + the bank's X033 build (start rows) |
+| place names (S1 5,644, S2 7,208, the PD 864) | the bank file (not resident), or the save's text |
+| S1's transplants (7,692 bytes at bank data +0x8000) | S1 scene-library C, decompiled like the scene files (13 functions, 3,860 bytes of code; 3,824 bytes of data: terrain tables 704, X008 slot 10's sprite parts 3,120) |
+| `campaign.json` `portals`, `handovers`, `shared_flags`, `banks` | the bank files' portals, transitions, shared list and first-entry bytes; the cut's sheet (`Work/incoming/chrono_2026-11-11/chrono_cut_template.xlsx`) replaces SF3X's handover list |
+| mixed banks 4-5 (Gaiden chapters) | not in Definitive. The format allows them: a bank's `source` names the scene set its map takes |
+
+What it doesn't have yet:
+- the S3 bank file (its transitions and the first-entry store bindings);
+- the cut's transitions;
+- the per-bank directory layout;
+- the opening menu.
+
+## 12. Questions for the user
+
+1. **Per-bank module builds:** X007, X013, X014, X017/X008, X019, X022, X023 and X033 written once per scenario on the
+   disc (the same code, each scenario's tables; about 0.9 MB). They keep the tables out of RAM. Agreed?
+2. **Directories:** a directory per scenario (+6.3 KB RAM, about half a second when the scenario changes) now, and
+   the split of engine and scene files (near zero RAM, but S3's engine file numbers change) once the disc-file
+   registry exists?
+3. **Deals** (items sold to shops that come back as special offers): one table for everyone, or per force like
+   storage?
+4. **Merging and splitting** (§7.3): a merge adds gold and items, and what doesn't fit (9 of an item, 999,999 gold)
+   stays with the merged force for a later split. A split gives the force back its own store plus gold the scene
+   names. In a single S3 game, Synbios's, Medion's and Julian's forces share one store from the start, as in the
+   original. In the cut, which points merge them: a transition into Remotest, or a scene you write?
+5. **File numbers at build time:** the builder maps 363 of the 374 file numbers in the S1/S2/PD scene code when it
+   compiles them, saving 2 KB of RAM. The other 11 come from the scenes' own data tables and keep a small table in RAM
+   until those tables are converted. OK?
+6. **Portals:** keep SF3X's portal scene numbers (a warp or a scene can name another scenario's place), or only the
+   cut's transitions and direct calls from new scenes?
+7. **The file menu:** each save carries its place name as text (about 24 bytes), so the file menu doesn't need any
+   scenario's data loaded. OK?
+8. **The two port bugs** (§9.2) show in SF3X/unified131 too: the PD's save window (X1SEWIN) and ending loading X039
+   into cartridge RAM, and wrong window palettes in 8 S1/PD scenes. Should round 13 or the next round check them on
+   unified131?

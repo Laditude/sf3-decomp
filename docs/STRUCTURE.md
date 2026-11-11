@@ -214,6 +214,7 @@ replaces each piece.
 | Save layout, record census, enemy counts, save and RAM capacity | `SAVES_AND_CAPACITY.md` |
 | Item and character registries (ids, sources, the merged item table), the C that depends on the counts | `REGISTRY.md`, `REGISTRY_SITES.md` |
 | Definitive's compact save (100 characters), reading original saves | `SAVE_FORMAT.md` |
+| Scenario banks for Definitive: the four scene sets on one engine, the switch, per-force stores, RAM cost, the scene C's cartridge calls | `SCENARIO_BANKS.md` (SF3X's banks, research only: `BANKS.md`) |
 | Function names (so far) | `docs/symbols/s3.csv` |
 
 ## 9. Decisions log

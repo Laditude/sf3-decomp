@@ -52,4 +52,14 @@
 #define OPT_FIX_STAFF_SPARKS 0
 #endif
 
+/* The scenario layer (decomp/s3/banks.c, include/banks.h; docs/SCENARIO_BANKS.md): one engine running the S3, S1, S2
+ * and Premium Disc scene sets, each in its own bank (scene table, file map, story flags, monsters, portraits, shops,
+ * new game), switched at New Game and at the chronological cut's transitions; the S1/S2/PD scene C's file loads and
+ * force lists go through it instead of SF3X's cartridge thunks (0x02431200 + 8 x (8 x source + routine)), so the
+ * scene sets run without the RAM cartridge. A prototype (11 Nov 2026): no module calls it yet and no scene C names it,
+ * so it is off in every profile. Definitive (once wired in) */
+#ifndef OPT_SCENARIO_BANKS
+#define OPT_SCENARIO_BANKS 0
+#endif
+
 #endif
