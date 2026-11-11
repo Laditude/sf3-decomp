@@ -311,7 +311,18 @@ def orig_branches(x):
         code, lits, _ = x.dm.walk(s)
         for pc in sorted(code):
             if not x.base <= pc < x.end - 1: continue
-            if x.where(pc)[0] in ('start', 'inside'): continue      # its walk ran into C (hybrid.pool_keep's rule)
+            if x.where(pc)[0] in ('start', 'inside'):               # its walk ran into C (hybrid.pool_keep's rule)
+                # falling into a C function's start from original code that stays (11 Nov 2026: 1ST's 0x06009A64 and
+                # 0x06009ADC, 10 bytes each, call the sine/cosine and fall into 0x06009A6E / 0x06009AE6, the matrix
+                # rotations; 0x0601C8BC's two instructions fall into 0x0601C8C0): the function keeps its address, as a
+                # branch's target does. The whole-game link had moved them: no rotation, no field map drawn
+                if x.where(pc)[0] == 'start' and pc - 2 in code and x.where(pc - 2)[0] not in ('start', 'inside'):
+                    prev = disasm.decode(x.dm.w(pc - 2), pc - 2)
+                    prev2 = disasm.decode(x.dm.w(pc - 4), pc - 4) if pc - 4 in code else None
+                    ends = prev.mn in ('bra', 'braf', 'jmp', 'rts', 'rte') or (
+                        prev2 is not None and prev2.mn in ('bra', 'braf', 'jmp', 'rts', 'rte'))   # its delay slot
+                    if not ends: out.append((pc - 2, 'falls into', pc, x.where(pc)))
+                continue
             ins = disasm.decode(x.dm.w(pc), pc)
             if ins.target is None or ins.mn not in ('bra', 'bsr', 'bt', 'bf', 'bt/s', 'bf/s', 'mova'): continue
             w = x.where(ins.target)
@@ -513,6 +524,9 @@ def save_mac_asm(x, obj, work):
     return o
 
 
+SOFT_PINS = set()                                    # relink(): pins only for a fall-through
+
+
 def layout(x, secs, pins, lo, hi, islands):
     """{section: address}: the C functions one after another in the original's order from lo, each at its section's
     alignment, around the islands (fixed bytes) and the pinned functions (at their own addresses). A function goes
@@ -528,6 +542,8 @@ def layout(x, secs, pins, lo, hi, islands):
         if a in pins:
             if a % al: raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C needs {al}-alignment')
             if sz > x.c[a]['slot'] - a:
+                if a in SOFT_PINS: print(f'{a:08X}: original code falls into it, but its C ({sz} bytes) is larger '
+                                         f'than its slot ({x.c[a]["slot"] - a}): not pinned'); continue
                 raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
                                   f'than its slot ({x.c[a]["slot"] - a})')
             place[n] = a
@@ -557,14 +573,79 @@ def layout(x, secs, pins, lo, hi, islands):
     return place
 
 
-def relink(name, out_dir, pins=(), verbose=False):
-    """the module linked normally; returns a dict for the manifest (raises RelinkError where it can't)"""
+def layout_fit(x, secs, pins, lo, hi, islands):
+    """{section: address} as layout()'s, but the functions placed biggest first, each into the free part (between
+    the islands and the pinned functions) it fits best: for a region cut into many parts by islands, where the
+    original's order leaves a gap before each island that the functions after it can't use (1ST: 84 islands, SGL's
+    hand-written code among its C). The same alignment and overwrite rules"""
+    parts = hybrid.pack_parts(x.base, len(x.data))
+    lab = lambda a, b: frozenset(w for s, e, w in parts if s < b and a < e)
+    fixed = sorted([(s, e) for s, e, _ in islands])
+    place = {}
+    for n, (sz, al) in secs.items():
+        a = int(n.split('.')[2], 16)
+        if a in pins:
+            if a % al: raise RelinkError(f'{a:08X} is pinned (named by address) but its C needs {al}-alignment')
+            if sz > x.c[a]['slot'] - a:
+                if a in SOFT_PINS: print(f'{a:08X}: original code falls into it, but its C ({sz} bytes) is larger '
+                                         f'than its slot ({x.c[a]["slot"] - a}): not pinned'); continue
+                raise RelinkError(f'{a:08X} is pinned (named by address) but its C ({sz} bytes) is larger than its slot '
+                                  f'({x.c[a]["slot"] - a})')
+            place[n] = a
+            fixed.append((a, a + sz))
+    fixed.sort()
+    # the free parts, cut where the files overwriting the module change (each part one overwrite set)
+    cuts = sorted({lo, hi} | {c for s, e, w in parts for c in (s, e) if lo < c < hi})
+    free, cur = [], lo
+    for s, e in fixed + [(hi, hi)]:
+        if s > cur:
+            for c0, c1 in zip(cuts, cuts[1:]):
+                a0, a1 = max(cur, c0), min(s, c1)
+                if a0 < a1: free.append([a0, a1])
+        cur = max(cur, e)
+    for n, (sz, al) in sorted(secs.items(), key=lambda kv: (-kv[1][0], int(kv[0].split('.')[2], 16))):
+        if n in place: continue
+        a = int(n.split('.')[2], 16)
+        own = lab(a, x.c[a]['slot'])
+        best = None
+        for g in free:
+            p = (g[0] + al - 1) // al * al
+            if p + sz > g[1] or not lab(g[0], g[1]) <= own: continue
+            k = (g[1] - p - sz, p)
+            if best is None or k < best[0]: best = (k, g, p)
+        if best is None:
+            raise RelinkError(f'{a:08X} ({sz} bytes) finds no free part: {sum(g[1] - g[0] for g in free)} bytes left in '
+                              f'{len(free)} parts, the largest {max((g[1] - g[0] for g in free), default=0)}')
+        _, g, p = best
+        place[n] = p
+        free.remove(g)
+        if p > g[0]: free.append([g[0], p])
+        if p + sz < g[1]: free.append([p + sz, g[1]])
+    return place
+
+
+def relink(name, out_dir, pins=(), verbose=False, game=None):
+    """the module linked normally; returns a dict for the manifest (raises RelinkError where it can't).
+    game (the whole-game link, tools/decomp/link_game.py): dict(map_dir=the folder holding 1st_map.h, first={old:
+    new} 1ST's functions): the C compiled with GAME_LINKED (sf3.h's FN1ST() names 1ST's functions at their linked
+    addresses), and words outside the new code naming a moved function of 1ST get its new address too"""
     x = mods()[name]
     lo = min(x.starts)
     hi = max(x.slot[a] for a in x.starts)
     _, _, isl = islands_of(x)
     islands = [(s, e, w) for s, e, w in isl]
-    pins = {p for p in pins if p in x.c}
+    # the C functions the module's own original code (hand-written, kept under option C) branches to: a bsr or bra
+    # can't be relocated, so they keep their addresses (1ST: SGL's 0x0600FEB2 bsr 0x0600FF3E)
+    ob = orig_branches(x)
+    pins = {p for p in pins if p in x.c} | {f for pc, mn, t, (wh, f) in ob if wh == 'start'}
+    # a fall-through pin whose C doesn't fit its slot is dropped with a note (1ST's 0x0601571A: two bytes nothing calls
+    # any more, 1st_sgl5.c), not an error
+    SOFT_PINS.clear(); SOFT_PINS.update(f for pc, mn, t, (wh, f) in ob if mn == 'falls into' and f not in
+                                        {g for pc2, mn2, t2, (wh2, g) in ob if mn2 != 'falls into'})
+    if verbose:
+        for pc, mn, t, (wh, f) in ob:
+            print(f'{name}: original code {pc:08X} {mn} {t:08X} ({wh} of C {f:08X})'
+                  + (': pinned' if wh == 'start' else ': the middle of C, left as it is (stale)'))
     first = min(x.c)                                   # the first function stays at the region's start anyway
     work = tempfile.mkdtemp(prefix='relinkmod_')
     try:
@@ -572,8 +653,10 @@ def relink(name, out_dir, pins=(), verbose=False):
         fn_h = os.path.join(work, '_fn.h')
         open(fn_h, 'w').write(''.join(f'extern char _fn_0x{t}[];\n' for t in fns))
         obj = os.path.join(work, 'c.o')
-        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DFN_LINKED', '-include', fn_h, '-I', os.path.join(ROOT, 'decomp', 'include'),
-                    '-I', work, '-I', os.path.dirname(x.c_file), '-c', main_c, '-o', obj])
+        gflags = ['-DGAME_LINKED'] if game and name != '1ST' else []
+        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DFN_LINKED', *gflags, '-include', fn_h,
+                    '-I', os.path.join(ROOT, 'decomp', 'include'), '-I', work, '-I', os.path.dirname(x.c_file),
+                    *(['-I', game['map_dir']] if gflags else []), '-c', main_c, '-o', obj])
         heads = hybrid.run([hybrid.tool('objdump'), '-h', obj])
         secs = {n: (int(sz, 16), 1 << int(al)) for n, sz, al in
                 re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+[0-9a-f]+\s+[0-9a-f]+\s+2\*\*(\d+)', heads, re.M)}
@@ -588,7 +671,10 @@ def relink(name, out_dir, pins=(), verbose=False):
         if missing: raise RelinkError(f'the packed build has functions this C doesn\'t: {" ".join(f"{a:08X}" for a in missing[:6])}')
         extra = sorted({int(n.split('.')[2], 16) for n in secs} - set(x.c))
         if extra: raise RelinkError(f'C functions the packed build doesn\'t have: {" ".join(f"{a:08X}" for a in extra[:6])}')
-        place = layout(x, secs, pins, lo, hi, islands)
+        try:
+            place, how = layout(x, secs, pins, lo, hi, islands), 'in the original\'s order'
+        except RelinkError:                            # the order wastes the gaps before the islands: fill them
+            place, how = layout_fit(x, secs, pins, lo, hi, islands), 'biggest first into the free parts (layout_fit)'
         new = {int(n.split('.')[2], 16): a for n, a in place.items()}
         lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
         lds += [f'PROVIDE(__fn_0x{t} = 0x{new.get(a, a):08X});' for t, a in fns.items()]
@@ -630,8 +716,24 @@ def relink(name, out_dir, pins=(), verbose=False):
                     fixed.append((a, v, new[v], a in stub_words))
                 elif a % 4 == 0 and x.where(v)[0] == 'inside' and v % 2 == 0:
                     middle.append((a, v))
+        # the whole-game link: words outside the new code naming a moved function of 1ST (the module's data and the
+        # original code that stays: X012 0x0607AE24/2C, X017 0x0608B384); and any word in the new code naming one,
+        # which would be a number the C still has (symbolize_1st.py turns them into FN1ST()): listed
+        first_fixed, first_left = [], []
+        if game and game.get('first') and name != '1ST':
+            moved1 = {o: n for o, n in game['first'].items() if o != n}
+            for s, e in outside:
+                for a in range((s + 3) & ~3, e - 3, 4):
+                    v = struct.unpack_from('>I', data, a - x.base)[0]
+                    if v in moved1:
+                        struct.pack_into('>I', data, a - x.base, moved1[v]); first_fixed.append((a, v, moved1[v]))
+            news = set(game['first'].values())        # (an old start that is another function's new one is a name)
+            for n, a in place.items():
+                for o in range((a + 3) & ~3, a + secs[n][0] - 3, 4):
+                    v = struct.unpack_from('>I', data, o - x.base)[0]
+                    if v in moved1 and v not in news and v not in new: first_left.append((o, v))
         # the original code that stays: a branch of its into a C function (it can't be rewritten)
-        br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if new.get(f, f) != f or wh == 'inside']
+        br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if (new.get(f, f) != f and not (mn == 'falls into' and f in SOFT_PINS)) or wh == 'inside']
         if br: raise RelinkError(f'original code that stays branches into C that moves: ' +
                                  ', '.join(f'{pc:08X} {mn} {t:08X}' for pc, mn, t in br[:4]))
         end = max(a + secs[n][0] for n, a in place.items())
@@ -642,12 +744,15 @@ def relink(name, out_dir, pins=(), verbose=False):
         free = (hi - lo) - sum(secs[n][0] for n in place) - sum(e - s for s, e, _ in islands)
         dead = sum(1 for s, e, w in islands if w.startswith('original code'))
         moved = sum(1 for o, a in new.items() if o != a)
-        head = (f'{name}: {len(place)} functions linked from {lo:08X} (the region {lo:08X}-{hi:08X}, {hi - lo} bytes; '
+        head = (f'{name}: {len(place)} functions linked {how} from {lo:08X} (the region {lo:08X}-{hi:08X}, {hi - lo} bytes; '
                 f'the code ends at {end:08X}, {hi - end} bytes free at the end, {free} free in all), {moved} at a new '
-                f'address, {len(pins & set(new))} pinned ({" ".join(f"{p:08X}" for p in sorted(pins & set(new)))}); '
+                f'address, {len({p_ for p_ in pins if new.get(p_) == p_})} pinned ({" ".join(f"{p:08X}" for p in sorted({p_ for p_ in pins if new.get(p_) == p_}))}); '
                 f'{len(islands)} islands kept ({sum(e - s for s, e, _ in islands)} bytes, {dead} of them original code '
                 f'that stays); {sum(1 for f in fixed if f[3])} export stubs and {sum(1 for f in fixed if not f[3])} '
-                f'other words updated; {len(symbolised)} numbers in the C symbolised')
+                f'other words updated; {len(symbolised)} numbers in the C symbolised'
+                + (f'; {len(first_fixed)} words naming 1ST updated' if game and name != '1ST' else '')
+                + (f'; {len(first_left)} words in the new code still name a moved 1ST function (numbers left?)'
+                   if first_left else ''))
         with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
             m.write(head + '\n')
             m.write('islands: ' + ', '.join(f'{s:08X}-{e:08X} {w}' for s, e, w in islands) + '\n')
@@ -658,12 +763,14 @@ def relink(name, out_dir, pins=(), verbose=False):
             for a, v in odd: m.write(f'not updated (2 mod 4): word at {a:08X} = {v:08X}\n')
             for a, v in middle: m.write(f'not updated (names the middle of a C function): word at {a:08X} = {v:08X}\n')
             for f, ln, v in symbolised: m.write(f'symbolised: {f}:{ln} 0x{v:08X}\n')
+            for a, v, w in first_fixed: m.write(f'1ST word at {a:08X}: {v:08X} -> {w:08X}\n')
+            for a, v in first_left: m.write(f'in the new code, a word naming 1ST\'s moved {v:08X} at {a:08X}\n')
         print(head, flush=True)
         if verbose:
             for a, v in odd: print(f'  2 mod 4: word at {a:08X} = {v:08X} (not updated)')
             for a, v in middle: print(f'  names the middle of a C function: word at {a:08X} = {v:08X}')
         return dict(module=name, base=x.base, size=len(x.data), ovl=None, relinked=True, lo=lo, hi=hi, end=end,
-                    free=free, pinned=sorted(pins & set(new)), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
+                    free=free, pinned=sorted({p_ for p_ in pins if new.get(p_) == p_}), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
                     islands=[[s, e] for s, e, _ in islands], odd=odd, middle=middle)
     finally:
         shutil.rmtree(work, ignore_errors=True)
