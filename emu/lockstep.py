@@ -41,12 +41,16 @@ registers (the tracing core's call captures). For what the logic memory doesn't 
 0x060128E8, r4), which a planted fault (S3 X1BTL304 playing sound 0xF1 for 0xF0) changed without changing the logic.
 With identical logic the two runs' sequences must be equal; otherwise one must be a subsequence of the other (as
 speed_only's values: the faster run gets further). A call difference makes the state count as DIFFERS.
-Speed has a limit (9 Nov 2026, stalled()): where the logic isn't identical, a run with under 90% of the other's
-logic states or calls (and more than 3 fewer) DIFFERS ("falls behind and stays behind"): a run that hangs had passed
-as the slower one. A run behind at the window's end gets half the window again (not with --visit): reaching the
-original's count of logic states by then, at most LATE_MAX (60) frames after the original did, is speed ("the
-hybrid N frames later"); later than that is a difference with its delay (9 Nov 2026: X007's C reached battle 301's
-states a few hundred frames late, which a player sees). With identical logic, calls left over in the last 150 frames after one run's calls are the start
+Speed has a limit (9 Nov 2026; in frames since 11 Nov 2026, behind()): where the logic isn't identical, a run that
+has stopped changing (frozen(): FREEZE frames still while the other goes on from the same state), or that is more
+than a tenth of the window behind (frame_lag(): the frame each run reaches the same whole-logic state, the best-match
+offset of the last window that moves; the counts of logic states it replaced misread a C run that was ahead as
+behind where the original splits some frames' writes across a V-blank, X1DAIDAI and X1DESUTO) DIFFERS ("falls behind
+and stays behind"): a run that hangs had passed as the slower one. A run behind at the window's end gets half the
+window again (not with --visit): reaching the original's last states by then, at most LATE_MAX (60) frames after
+the original did, is speed ("the hybrid N frames later"); later than that is a difference with its delay (9 Nov
+2026: X007's C reached battle 301's states a few hundred frames late, which a player sees). The watched calls keep
+their counts (calls_behind()). With identical logic, calls left over in the last 150 frames after one run's calls are the start
 of the other's are the cut-off run's, not a difference.
 --hybrid-cue IMAGE (9 Nov 2026): the second run plays IMAGE, the build on a disc of its own (tools/decomp/
 decomp_image.py), installed by nothing: the game reads it as it reads the original from CUE (a copy of the core DLL
@@ -54,7 +58,7 @@ runs it, second_core()). With --request ROW both runs ask for that scene row as 
 before the file is read (any field state where the field loop takes requests: emu/scene_states.py base.state) the
 whole scene runs from its start, set-up included, which a state saved with the file in RAM may have run already.
 """
-import os, re, sys, json, time, hashlib, argparse, ctypes as C
+import os, re, sys, json, time, hashlib, argparse, collections, ctypes as C
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from libretro_host import Host, PAD
@@ -406,13 +410,115 @@ def stalled(na, nb, ka=None, kb=None, ratio=0.9, slack=3):
 def bytes_behind(ta, tb, ratio=0.9, slack=3, active=20):
     """the logic bytes the hybrid's run (b) is behind on, from the runs' per-byte sequences of values (play()'s traj):
     bytes the original changes at least ACTIVE times whose sequence in b has under RATIO of a's values and more than
-    SLACK fewer. [(index, values in a, values in b)]. stalled() counts the runs' combined states, which misreads a
-    hybrid that writes two bytes within one frame where the original writes them a frame apart: fewer combined
-    states, every byte through the same values (10 Nov 2026: X1DESUTO with X005 and X006 in C, 3,842 states against
-    3,065, read as 794 frames late, while every logic byte was at most one value apart and each state came 1-2 frames
-    earlier). A run that really stops (X1AHIRU2's long name) is behind on every byte that moves."""
+    SLACK fewer. [(index, values in a, values in b)]. No verdict uses it since 11 Nov 2026 (behind() judges in frames;
+    this too counted values the original passes in between, X1DAIDAI); kept for scripts that call it"""
     return [(i, len(x), len(y)) for i, (x, y) in enumerate(zip(ta, tb))
             if len(x) >= active and len(y) < ratio * len(x) and len(x) - len(y) > slack]
+
+
+def _best_offsets(a, b, starts, win, span):
+    """for each window of a (starts: its first frames, win frames long): (the offset d at which b[f + d] equals a[f] on
+    most frames of the window, the share of the window's frames that match there); the smallest |d| among the best.
+    None where the window never matches within SPAN"""
+    pos = collections.defaultdict(list)
+    for g, x in enumerate(b): pos[x].append(g)
+    out = []
+    for s0 in starts:
+        cnt = collections.Counter()
+        for f in range(s0, min(s0 + win, len(a))):
+            for g in pos.get(a[f], ()):
+                if abs(g - f) <= span: cnt[g - f] += 1
+        if not cnt: out.append((s0, None, 0.0)); continue
+        top = max(cnt.values())
+        d = min((d for d, c in cnt.items() if c == top), key=abs)
+        out.append((s0, d, top / min(win, len(a) - s0)))
+    return out
+
+
+def frame_lag(la, lb, win=200, span=600, minshare=0.3):
+    """how many frames the second run is behind the first (negative: ahead), judged by the frame each reaches the
+    same whole-logic state (11 Nov 2026; the per-frame logic hashes, not their counts: X1DAIDAI's original splits
+    some frames' writes across a V-blank, so it has more in-between states, and a C run that reaches every state sooner
+    counted fewer states and read as 250 frames behind, while it was 2-7 ahead; X1DESUTO likewise). The last window
+    of la that changes (200 frames, at least two states) is looked for in lb: its best-match offset, when at least
+    MINSHARE of its frames match there; else the last window of lb that changes looked for in la (a run that has not
+    got as far as la's end: its last window is la's, earlier). None when neither window matches. Windows where a run
+    only waits are no evidence, and states shared by every offset (a long wait) do not move the best offset: the ties
+    go to the smallest |d|."""
+    def last(x):
+        ws = [s0 for s0 in range(0, len(x), win) if len(set(x[s0:s0 + win])) >= 2]
+        return ws[-1:] if ws else []
+    for w in last(la):
+        s0, d, r = _best_offsets(la, lb, [w], win, span)[0]
+        if d is not None and r >= minshare: return d
+    for w in last(lb):
+        s0, d, r = _best_offsets(lb, la, [w], win, span)[0]
+        if d is not None and r >= minshare: return -d
+    return None
+
+
+FREEZE = 150       # frames a run may sit still while the other still moves (a load or a wait) before it counts as stopped
+
+
+def frozen(la, lb, span=600):
+    """words for the log when the second run has stopped changing for good (11 Nov 2026; the strict stall check, which
+    does not depend on how the runs' states are counted): it last changed at frame gl, at least FREEZE frames before
+    the end, and the original (a) does not just reach where it stopped. Two ways to know: (1) la is in the second
+    run's last state at some point within SPAN of gl and leaves it at least FREEZE frames after gl (a run that is
+    merely ahead and waits in its last state for the other to get there has la arrive and stay; a lagging run is
+    still changing); (2) the values part ways (the combined state never occurs in la: S1 X1RYUTA's relinked run,
+    75 states to 1,384, stopped at frame 381 with no state in common after frame 235), and la still makes at least 10
+    changes more than SPAN + FREEZE frames after gl, which a run that is ahead by less than SPAN frames doesn't leave
+    to the original. None otherwise"""
+    gl = max((i for i in range(1, len(lb)) if lb[i] != lb[i - 1]), default=0)
+    if len(lb) - 1 - gl < FREEZE: return None
+    s = lb[-1]
+    f0 = next((f for f in range(len(la)) if la[f] == s and gl - span <= f <= gl + span), None)
+    if f0 is not None:
+        f1 = next((f for f in range(max(f0, gl + FREEZE), len(la)) if la[f] != s), None)
+        return f'stops changing at frame {gl}, the original goes on from frame {f1}' if f1 is not None else None
+    if not any(la[f] == s for f in range(len(la))):
+        n = sum(1 for f in range(gl + span + FREEZE + 1, len(la)) if la[f] != la[f - 1])
+        if n >= 10: return f'stops changing at frame {gl}, the original makes {n} more changes after frame {gl + span + FREEZE}'
+    return None
+
+
+def behind(la, lb, ratio=0.1):
+    """where the logic isn't identical: words for the log when the second run (the hybrid's) is behind for good
+    (11 Nov 2026, in frames: it replaces stalled()'s and bytes_behind()'s counts of logic states): it has stopped
+    changing (frozen()), or it is more than RATIO of the window (300 of 3,000 frames) behind (frame_lag()). None
+    otherwise: equal, ahead, or up to RATIO of the window later (the caller then plays the run on, below)"""
+    w = frozen(la, lb)
+    if w: return w
+    d = frame_lag(la, lb)
+    return f'{d} frames behind at the end' if d is not None and d > ratio * len(la) else None
+
+
+def lag_resolve(la, ext):
+    """(shifted, late, stop): a run found behind (behind()) played half the window again (ext): still frozen, or
+    never reaching the original's last window: stop (the words); reaching it LATE_MAX frames after the original did at
+    most: shifted (that many frames, 0 if not later); later: late (frames, the frame it got there). The caller sets
+    stop None when shifted is not None"""
+    w = frozen(la, ext)
+    if w: return None, None, w
+    d = frame_lag(la, ext)
+    if d is None: return None, None, "never reaches the original's last states"
+    if d <= LATE_MAX: return max(d, 0), None, None
+    return None, (d, len(la) - 1 + d), f'{d} frames behind'
+
+
+def calls_behind(ka, kb, ratio=0.9, slack=3):
+    """the second run's watched calls far fewer than the first's (as stalled(), for the calls): words, or None"""
+    return f'{ka}/{kb} calls' if kb < ratio * ka and ka - kb > slack else None
+
+
+def ahead_words(la, lb, ka=None, kb=None):
+    """the second run far ahead of the first (frame_lag() negative by more than 2 frames; the calls' counts as before):
+    words for the log, or None"""
+    d = frame_lag(la, lb)
+    out = ([f'{-d} frames ahead'] if d is not None and d < -2 else []) + (
+        [f'{ka}/{kb} calls'] if ka is not None and stalled(kb, ka) else [])
+    return ', '.join(out) or None
 
 
 LATE_MAX = 60      # frames a run may lag the other at the same logic and still count as speed (9 Nov 2026, the user:
@@ -420,7 +526,8 @@ LATE_MAX = 60      # frames a run may lag the other at the same logic and still 
 
 
 def reach(l, n):
-    """the frame at which per-frame logic list l has shown n distinct states in turn (changes()), or None"""
+    """the frame at which per-frame logic list l has shown n distinct states in turn (changes()), or None (11 Nov
+    2026: no verdict uses it any more, frame_lag() does)"""
     k, prev = 0, object()
     for f, x in enumerate(l):
         if x != prev:
@@ -464,17 +571,9 @@ def input_phase(play_orig, play_hyb, frames):
     finally:
         PRESS = 3
     ca, cb = changes(la), changes(lb)
-    if speed_only(ta, tb, len(ca), len(cb)): return None
-    fo, fh = reach(la, len(ca)), reach(lb, len(ca))
-    return fh - fo if fh is not None and fh - fo <= LATE_MAX else None
-
-
-def ahead(na, nb, ka=None, kb=None):
-    """the hybrid's run far ahead of the original's (stalled() the other way round): words for the log (original's
-    count first, as everywhere), or None"""
-    out = ([f'{na}/{nb} logic states'] if stalled(nb, na) else []) + (
-        [f'{ka}/{kb} calls'] if ka is not None and stalled(kb, ka) else [])
-    return ', '.join(out) or None
+    if speed_only(ta, tb, len(ca), len(cb)) or frozen(la, lb): return None
+    d = frame_lag(la, lb)
+    return max(d, 0) if d is not None and d <= LATE_MAX else None
 
 
 def second_core(core):
@@ -638,8 +737,9 @@ def main():
         ok = ca == cb
         lag = None if ok else timing_lag(la, lb)
         odd = None if ok or lag is not None else speed_only(ta, tb, len(ca), len(cb))
-        stop = None if ok or lag is not None else stalled(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))
-        if stop and not calls and not bytes_behind(ta, tb): stop = None     # behind in combined states only
+        stop = None if ok or lag is not None else behind(la, lb)           # in frames (11 Nov 2026), not states
+        if not (ok or lag is not None) and calls and calls_behind(len(ga), len(gb)):
+            stop = ', '.join(x for x in (stop, calls_behind(len(ga), len(gb))) if x)
         shifted = late = None
         if stop and not odd and not a.visit:
             # behind at the window's end, or only later? (9 Nov 2026: X007's C in battle 301 did the same turns a few
@@ -647,10 +747,10 @@ def main():
             # reaches the original's count of logic states (and calls) by then, it is a time shift, not a stall
             ext = play(hb, blob, hyb, orig, a.base, a.frames * 3 // 2, a.auto, None, a.freeze_rng, a.monkey, None, None,
                        calls, [] if calls else None, funcs, request=a.request, scene=scene, sgot=[] if scene else None)[0]
-            fo, fh = reach(la, len(ca)), reach(ext, len(ca))
-            if fh is not None:
-                if fh - fo <= LATE_MAX: shifted, stop = fh - fo, None
-                else: late = (fh - fo, fh)
+            shifted, late, why = lag_resolve(la, ext)
+            if shifted is not None:
+                if not (calls and calls_behind(len(ga), len(gb))): stop = None
+            elif why: stop = why
         phase = None
         if stop and not odd and not a.visit and a.auto and a.monkey is None:   # the auto input's short presses
                                                                                # missed by the frame's phase?
@@ -661,6 +761,7 @@ def main():
                 lambda n: play(hb, blob, hyb, orig, a.base, n, a.auto, None, a.freeze_rng, None, None, None, calls,
                                sub(), funcs, request=a.request, scene=scene, sgot=[] if scene else None), a.frames)
             if d6 is not None: phase, stop, late = (f'{late[0]} frames later' if late else 'behind', d6), None, None
+        far = None if ok or lag is not None else ahead_words(la, lb, *((len(ga), len(gb)) if calls else ()))
         call_note = calls_differ(ga, gb, ok, la, lb) if calls else None
         # the scene's own matrix calls (what it draws where, turned how): counted where the logic is the same (9 Nov
         # 2026: X1D_SAN's ship rolled over and over with identical logic); where the logic went apart, only reported
@@ -676,13 +777,12 @@ def main():
                    (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                     + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
                    if odd else
-                   f'DIFFERS (the hybrid {late[0]} frames later: it reaches the original\'s {len(ca)} states at frame '
+                   f'DIFFERS (the hybrid {late[0]} frames later: it reaches the original\'s last states at frame '
                    f'{late[1]})' if stop and late else
                    f'DIFFERS (the hybrid falls behind and stays behind: {stop})' if stop else
                    f'the same values apart from speed (for each of the {moved} logic bytes whose values differ in time, '
                    f'one run\'s sequence of values is part of the other\'s'
-                   + (f'; the hybrid far ahead: {ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ()))}'
-                      if ahead(len(ca), len(cb), *((len(ga), len(gb)) if calls else ())) else '')
+                   + (f'; the hybrid far ahead: {far}' if far else '')
                    + (f'; the hybrid {shifted} frames later' if shifted else '')
                    + (f'; input phase: the hybrid {phase[0]} with B held {PRESS} frames in 20, {phase[1]} frames later '
                       f'with {PRESS_LONG} (a screen reading the pad less often misses short presses by the frame\'s '

@@ -13,7 +13,7 @@ a function the saved stack is inside of stays original until the module is reloa
 --no-scene), and after every frame reinstalls any module the game has just loaded again from the disc (found by a
 few bytes where hybrid and original differ). Compared as lockstep.py compares: the logic per frame (records, game
 state, flags, X005's objects, the current message), timing, speed, and the system run falling behind and staying
-behind (lockstep.stalled(), 9 Nov 2026: before that a stalled run passed as speed here too). 1ST is left out (--leave): a
+behind (lockstep.behind(), 9 Nov 2026: before that a stalled run passed as speed here too). 1ST is left out (--leave): a
 packed 1ST installed under a running game hangs it (9 Nov 2026: every file's system run, the 8 Nov one's too, stopped
 at 2-3 logic states); bootstep.py tests 1ST from power-on. --auto input (confirm tapped, battles by the AI).
 Logs: <S3 build>/system_lockstep/<FILE>.txt, a summary line per file. S3 only (the modules are S3's).
@@ -268,21 +268,19 @@ def one(file, a):
         odd = None if ok or lag is not None else lockstep.speed_only(ta, tb, len(ca), len(cb))
         # the system run falling behind and staying behind is a difference, as in lockstep.py (9 Nov 2026: the speed
         # rule alone passed stalled runs; this tool's verdict hadn't the stall rule until then)
-        stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
-        if stop and not lockstep.bytes_behind(ta, tb): stop = None         # behind in combined states only
+        stop = None if ok or lag is not None else lockstep.behind(la, lb)  # in frames (11 Nov 2026), not states
         shifted = late = None
         if stop and not odd:                     # later, not behind? half the window again (lockstep.py's rule)
             ext = play(hs, blob, a.frames * 3 // 2, a.freeze_rng, mods, scene)[0]
-            fo, fh = lockstep.reach(la, len(ca)), lockstep.reach(ext, len(ca))
-            if fh is not None:
-                if fh - fo <= lockstep.LATE_MAX: shifted, stop = fh - fo, None
-                else: late = (fh - fo, fh)
+            shifted, late, why = lockstep.lag_resolve(la, ext)
+            if shifted is not None: stop = None
+            elif why: stop = why
         phase = None
         if stop and not odd:                     # the auto input's short presses missed by the frame's phase?
             d6 = lockstep.input_phase(lambda n: play(h, blob, n, a.freeze_rng, None, None),
                                       lambda n: play(hs, blob, n, a.freeze_rng, mods, scene), a.frames)
             if d6 is not None: phase, stop, late = (f'{late[0]} frames later' if late else 'behind', d6), None, None
-        far = None if ok or lag is not None else lockstep.ahead(len(ca), len(cb))
+        far = None if ok or lag is not None else lockstep.ahead_words(la, lb)
         bad += not ok and lag is None and (bool(odd) or bool(stop))
         addrs = [x for lo, n in lockstep.LOGIC for x in range(lo, lo + n)]
         drift = next((f for f, (x, y) in enumerate(zip(fa, fb)) if x != y), None)
@@ -300,7 +298,7 @@ def one(file, a):
                    (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                     + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
                    if odd else
-                   f'DIFFERS (the system run {late[0]} frames later: it reaches the original\'s {len(ca)} states at '
+                   f'DIFFERS (the system run {late[0]} frames later: it reaches the original\'s last states at '
                    f'frame {late[1]})' if stop and late else
                    f'DIFFERS (the system run falls behind and stays behind: {stop})' if stop else
                    'the same values apart from speed' + (f' (the system run far ahead: {far})' if far else '')
