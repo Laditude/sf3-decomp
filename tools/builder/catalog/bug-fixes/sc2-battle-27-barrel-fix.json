@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-sc2-battle-27-barrel-fix",
+  "kind": "mod",
+  "name": "Barrels in Scenario 2's battle 27",
+  "status": "planned",
+  "order": 50,
+  "summary": "The barrels no longer vanish after you load a save.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Sc2 Battle 27 Barrel Fix",
+    "default_on": true
+  }
+}

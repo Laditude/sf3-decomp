@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-haggle-items-become-deals",
+  "kind": "mod",
+  "name": "Haggled items become deals",
+  "status": "planned",
+  "order": 50,
+  "summary": "Items you win by haggling show up among the shop's deals.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Haggle Items Become Deals",
+    "default_on": false
+  }
+}

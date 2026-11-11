@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-edmund-redemption-scene",
+  "kind": "mod",
+  "name": "Edmund's redemption scene",
+  "status": "planned",
+  "order": 80,
+  "summary": "Restores a Scenario 3 scene in which Edmund lives, when Stella was spared in Scenario 2.",
+  "applies_to": [
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Edmund Redemption Scene",
+    "default_on": true
+  }
+}

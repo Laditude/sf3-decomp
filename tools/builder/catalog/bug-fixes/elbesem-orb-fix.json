@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-elbesem-orb-fix",
+  "kind": "mod",
+  "name": "Elbesem Orb",
+  "status": "planned",
+  "order": 50,
+  "summary": "If Kahn's inventory is full when the Elbesem Orb is returned, you still get a working Orb.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Elbesem Orb Fix",
+    "default_on": true
+  }
+}

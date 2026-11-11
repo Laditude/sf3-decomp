@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-penko-joins-at-level-9",
+  "kind": "mod",
+  "name": "Penko joins at level 9",
+  "status": "planned",
+  "order": 50,
+  "summary": "Penko joins at level 9 instead of level 1.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Penko Joins at Level 9",
+    "default_on": false
+  }
+}

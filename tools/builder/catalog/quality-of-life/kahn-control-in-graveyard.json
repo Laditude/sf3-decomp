@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-kahn-control-in-graveyard",
+  "kind": "mod",
+  "name": "Control Kahn in the graveyard",
+  "status": "planned",
+  "order": 50,
+  "summary": "You control Kahn yourself in Scenario 1's graveyard battle.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Kahn Control in Graveyard",
+    "default_on": false
+  }
+}

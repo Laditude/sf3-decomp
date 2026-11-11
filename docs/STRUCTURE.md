@@ -241,6 +241,22 @@ replaces each piece.
     some events seen from both sides. One scene is removed: Medion's view of the talk with Synbios before the
     train. Additions: a new intro with Gabriel, and Remotest changed so the PD battles open from the Ruins of the
     Wise after Bulzome falls. The sync battles (S1 B8, S1 B15, the final battle) need a structure designed.
+- 11 Nov 2026, answers (the user):
+  - **Sync battles** are optional in the chronological cut. Option A: each battle on its own map, switching by
+    suspending one battle (the mid-battle save path) and resuming the other, at trigger points and every N rounds
+    set per sync battle.
+  - **Gold and storage are separate per force.** Merging when forces join is a scene event that scenes can
+    trigger, end or split.
+  - **Base Definitive:** 60 characters, no cartridge; extras are options with warnings. Complete keeps 60.
+  - **Intro:** S1's Gabriel intro stays until the user's new script.
+  - **Inputs:** the original Japanese discs should also work, with the English font and text from the
+    translation's data (no re-translating of cutscenes).
+  - **The executable** bundles Python and the compilers.
+  - **The translation is a mod.** The builder ships English text only for the project's own mods (new scenes, the
+    Gaidens and so on). The English translation is a mod in the builder that needs the player's own download of the
+    translation's patch folders; the builder never supplies its text or art. With the original Japanese discs and
+    that mod, the builder produces an English build.
+  - **Testing:** a real Saturn at milestones, the emulator with the cartridge off day to day.
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
   Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
   possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind

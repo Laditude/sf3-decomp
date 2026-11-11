@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-bookcase-ordered",
+  "kind": "mod",
+  "name": "Bookcase in alphabetical order",
+  "status": "planned",
+  "order": 50,
+  "summary": "The HQ bookcase (the Biographical Encyclopedia) lists characters alphabetically.",
+  "applies_to": [
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Bookcase Ordered",
+    "default_on": true
+  }
+}

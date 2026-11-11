@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-kraken-support-and-slow-fix",
+  "kind": "mod",
+  "name": "Kraken and Support/Slow",
+  "status": "planned",
+  "order": 50,
+  "summary": "Support and Slow spells work on the Kraken's head and arms.",
+  "applies_to": [
+    "S2",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Kraken Support and Slow Fix",
+    "default_on": true
+  }
+}

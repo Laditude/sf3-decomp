@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-irene-insane-buff",
+  "kind": "mod",
+  "name": "Irene on Insane",
+  "status": "planned",
+  "order": 50,
+  "summary": "On Insane, Irene can survive Scenario 1's battle 6: she heals herself once and the ground gives her more defence.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Irene Insane Buff",
+    "default_on": false
+  }
+}

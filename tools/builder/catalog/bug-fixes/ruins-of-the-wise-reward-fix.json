@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-ruins-of-the-wise-reward-fix",
+  "kind": "mod",
+  "name": "Ruins of the Wise reward",
+  "status": "planned",
+  "order": 50,
+  "summary": "The Ruins of the Wise give their reward even when the boss falls on its own turn.",
+  "applies_to": [
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Ruins of the Wise Reward Fix",
+    "default_on": true
+  }
+}

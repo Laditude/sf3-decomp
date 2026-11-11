@@ -1,0 +1,20 @@
+{
+  "format": 2,
+  "id": "tp-ratchet-healing-xp-fix",
+  "kind": "mod",
+  "name": "Ratchet's healing EXP",
+  "status": "available",
+  "order": 90,
+  "summary": "Ratchet no longer earns the healing EXP meant for priests.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Ratchet Healing XP Fix",
+    "default_on": true
+  },
+  "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
+  "built_in": true
+}

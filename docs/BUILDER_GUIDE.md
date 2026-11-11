@@ -1,8 +1,8 @@
 # The SF3Sync builder: a guide for players
 
 **Status: in development, not yet released.** This guide describes the builder as it is planned and is kept up to
-date as it is built. Each section says what works today and what is still planned. Last updated 11 Nov 2026: the
-builder's first version (design pass 1 of several) runs.
+date as it is built. Each section says what works today and what is still planned. Last updated 11 Nov 2026: design
+pass 2 (editions, targets, grouping by function, editors inside the builder, player mods with data files).
 
 ## What the builder does
 
@@ -22,91 +22,151 @@ build; the project only supplies its own code, tools and data.
 | Scenario 2 (Japan, GS-9188) | anything with Scenario 2's story |
 | Scenario 3 (Japan, GS-9203) | every build: the rebuilt game runs on Scenario 3's engine |
 | Premium Disc (Japan, 6106979) | the Premium Disc's content |
-| The SF3 Translation Project's patch folders (optional) | English text and art for the Japanese discs, and the translation patcher's optional items. The builder reads the folders' data directly; the patcher program isn't needed |
+| The SF3 Translation Project's patch folders (your own download, from the project's own download page) | the English translation's text and art, and the patcher's optional items. The builder never supplies or bundles them: the English translation and artwork are mods under Text and art that need these folders. The builder reads the folders' data directly; the patcher program isn't needed |
 
-You only need the discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
+An original Japanese disc with no English translation item builds in Japanese; the Build tab shows that as a plain note, not an error.
+
+Each disc slot takes **either the translation's English image of that disc or the original disc**. You only need the
+discs for what you build. For example, a Scenario 3 build needs only Scenario 3.
 
 The builder checks each disc by what it is, not by its file name: the game and scenario, the product code and
-version written on the disc, and whether it's the English translation's image. Today's Reference build reads the
-English translation's Scenario 3 image (the one the project's tools use); later builds take the original discs plus
-the translation's patch folders.
+version written on the disc, and whether it's the English translation's image. Today the Discs tab only identifies
+original discs; building from them comes later. The Reference build reads the English translation's Scenario 3 image
+(the one the project's tools use).
 
 ## Starting the builder
 
 Run `builder.bat` (in the SF3Sync folder). It opens the builder in your web browser at `http://localhost:8730`. Keep
 its window open while you use the builder; closing it stops the builder. Later the builder becomes one program with
-its own window.
+its own window, and **that program will include the editors**, so there is no separate editor window to start.
 
 The builder has five tabs:
 
 | Tab | What it does today |
 |---|---|
-| **Build** | Left: the build presets (pick one) and the mods (tick the ones you want), in folders. Middle: the chosen item: what it changes, what it needs, its own settings, what it works with. Right: your build: the limits your choices add up to (characters a save holds, disc space and more), the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log. Items marked **Planned** can be ticked to plan with and to see their limits, but can't be built yet |
+| **Build** | Left: the editions (pick one) and the mods (tick the ones you want), grouped by what they do, each with a small badge for where it comes from. Middle: the chosen item: what it changes, what it needs, its own settings, what it works with. Right: your build: what it is **built for** (a Saturn without the cartridge, with the 4 MB cartridge, or an emulator), the limits your choices add up to on that target, the discs it needs, the folder the image goes to, and the Build button with the reasons it can't run yet. Bottom: the build's log |
 | **Randomizer** | Opens the randomizer's character importer. The form for making a randomized disc from here is planned |
-| **Editors** | Opens the project's editors in your browser: scenes, audio, the campaign map, maps and monsters. More are planned |
-| **Discs** | Where your four discs and the translation's patch folder are, and what each one is. "Find discs" looks through a folder and tells you which images are which |
+| **Editors** | The project's editors as tabs inside the builder: scenes, audio, campaign map, maps and monsters. They run on the scene editor's local server: press **Start editors** if they aren't running (a console window opens; keep it open). More editors are planned |
+| **Discs** | Where your four discs and the translation's patch folder are, and what each one is: the translation's image or the original disc. "Find discs" looks through a folder and tells you which images are which |
 | **Patch an image** | Planned: change the mods on an image the builder already made. Lists the images it has made |
 
 Each image the builder writes gets a small note beside it (`<name>.sf3sync.json`) saying what went into it: the
-preset, the mods and settings, and the discs it came from.
+edition, target, mods and settings, and the discs it came from.
 
-## What you can build
+## Editions
 
-| Build | What it is | Status |
+An edition is a starting point. Everything except Reference is **planned** for now: you can choose it, plan with it
+and see its limits, but it can't be built yet.
+
+| Edition | What it is | Status |
 |---|---|---|
-| **Definitive** (the first milestone) | one disc with the Scenario 1, 2 and 3 campaigns and the Premium Disc's content on the rebuilt engine, with the chronological cut (the heroes' stories in the order they happen), the extended item list, 100 characters with friendship, and the bug fixes and improvements you choose (below) | planned |
-| **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only | planned |
-| Reference (Scenario 3) | the rebuilt engine with every change off, which plays like the original disc. It's a testing tool, not something to play | **can be built** in the Build tab (from the English translation's Scenario 3 image) |
+| **Complete** (one for each scenario: 1, 2, 3 and the Premium Disc) | that scenario on the rebuilt Scenario 3 engine, with the fixes and quality-of-life changes on by default (you can change them) and only the items that suit that scenario. It keeps the original 60 characters and save, so it runs on a Saturn **without** the 4 MB cartridge | planned |
+| **Definitive** | Scenarios 1, 2 and 3 and the Premium Disc on one disc, for a real Saturn too. Extras (more characters, more battles, other content) are options, and the builder warns when your choices need the 4 MB cartridge or go past it | planned |
+| **Enhanced** | for emulators: Definitive with the limits pushed (it starts with Extra characters and widescreen on) | planned |
+| **Gaidens** | four new side stories (Prelude, Aspia, Destonia, Bulzome), playable in any order. Need Scenarios 1-3; English only. In the tree: Gaidens. Chapters are chosen per Gaiden; individual battles can be left out | planned |
+| Reference (Scenario 3), in the Developer folder | the rebuilt engine with every change off, which plays like the original disc. A testing tool, not something to play. Shown when **Show developer items** (under the tree's search box) is on | **can be built** in the Build tab (from the English translation's Scenario 3 image) |
 
 Planned targets: emulators first (Beetle Saturn / Mednafen, then SSF, Kronos, Yaba Sanshiro). A real Saturn with or
-without the 4 MB RAM cartridge comes next, and a native PC version is the long-term goal. The builder will show what
-each choice costs, such as how many characters a save can hold, before you build.
+without the 4 MB RAM cartridge comes next, and a native PC version is the long-term goal.
+
+## What your build is for (the target)
+
+In **Your build** you choose what the build is for. The limits and warnings follow it.
+
+| Target | What it means |
+|---|---|
+| **No cartridge** | a Saturn without the 4 MB RAM cartridge. About 20 KB of the main memory is certainly free (an estimate), and one save has to fit the internal memory (29,548 bytes) |
+| **4 MB RAM cartridge** | a Saturn with the cartridge in its slot. It gives lots of spare memory, but keeps no saves, so the save size limit stays |
+| **Emulator** | an emulator with its cartridge option on and a large backup memory (an estimate: about 524,288 bytes for one save). The limits are pushed |
+
+Complete is built for No cartridge only, and Enhanced for Emulator only; Definitive lets you pick, starting on No
+cartridge. Figures marked "about" are estimates: the designs they come from aren't built yet.
+
+Example: **Extra characters** (Game content, 61 to 100, you choose how many) shows what your number costs. With 100
+characters the save grows to about 27,356 bytes in the worst case (473 of 510 blocks) and about 12,288 bytes of the
+estimated 20,480 bytes of spare memory are used. On No cartridge the builder warns that this takes more than half
+of the spare memory and offers to switch the target to the 4 MB cartridge.
+
+## The tree
+
+Items are grouped by what they do:
+
+| Folder | What is in it |
+|---|---|
+| **Editions** | the editions above (Complete has its own folder) |
+| **Game content** | the campaigns, the Premium Disc's content, the chronological cut, **Sync battles** (optional, off by default: the battles two heroes fight at once are played from both sides), the extended item list, **Extra characters**, and the patcher's story changes |
+| **Gaidens** | the four side stories |
+| **Bug fixes** | fixes in the engine and the translation patcher's fixes |
+| **Quality of life** | the patcher's small improvements |
+| **Display** | widescreen and the **New opening menu** (a placeholder: its design comes later) |
+| **Text and art** | the English translation and artwork items (they need the translation's patch folders, your own download, set on the Discs tab), and **Rename characters** (change the names of characters other than the heroes in a table in the builder; written into the game's text when it builds, in every edition) |
+| **Randomizer** | the character randomizer |
+| **Developer** | for testing: Reference and Debug mode; hidden unless "Show developer items" is on |
+
+Each mod has a small badge: **SF3Sync** (the project's own), **Premium Disc** (a fix Sega made there, brought to the
+whole game) or **Translation patcher** (an item of the SF3 Translation Project's patcher). Mods you add yourself
+show **Yours**.
+
+Planned items stay visible (the **Show planned** switch hides them); a purple dot marks them. Five patcher items
+(critical hits and counters, party members and enemy weaknesses, Ratchet's healing EXP, Illusion in Scenario 2,
+weapons' bonus effects) are marked **Built in**: the rebuilt engine already does what they do, so they are locked
+on and greyed, with nothing to apply. An edition leaves out mods that don't suit it (Complete shows only what fits
+its scenario); a note under the tree says how many and lets you show them.
 
 ## Options
 
-Each change from the original game is a **mod** you can turn on or off in the Build tab. A **preset** is a starting
-point: the builder comes with **Definitive** (the recommended fixes and improvements on) and **Reference** (no
-changes). Your choices are kept for each preset. Mods with no effect on your chosen build say so.
+Each change from the original game is a **mod** you can turn on or off in the Build tab. Your choices are kept for
+each edition. Mods with no effect on your chosen build say so.
 
-Mods available in the source code today (all on in Definitive; under Bug fixes and Premium Disc fixes):
+Mods available in the source code today (under Bug fixes; on by default in Definitive):
 
 | Option | What it changes |
 |---|---|
 | Fix EXP tiers | EXP from damage counts first-promotion classes as first promotions (the original used Scenarios 1-2's level boundary, so some got a second promotion's bonus) |
 | Fix boss rules | the bosses' special combat rules apply only to enemies, not to party members whose class shares a boss's number (David's Commando, Unoma's Hermit) |
-| Premium Disc: flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
-| Premium Disc: spell 68's check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
-| Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |
 | Fix staff sparks | the Elbesem Staff shows a staff's hit sparks, not a sword's |
+| Premium Disc: Flyers and status effects | the Premium Disc's fix: both kinds of flying unit are immune to the effect Blizzard can cause (the original spared only one kind) |
+| Premium Disc: Spell 68's immunity check | the Premium Disc's fix: that spell's effect goes through the same immunity check as the others |
+| Premium Disc: Confuse levels | the Premium Disc's fix: levels 3 and 4 of the Confuse family work as level 2, not level 1 |
 
-Listed in the Build tab as planned: Definitive's content (the Scenario 1 and 2 campaigns, the Premium Disc's
-content, the chronological cut, the extended item list, 100 characters), widescreen, the character randomizer, and
-all 54 of the translation patcher's items (English text and art, Difficulty Options and Sound Test, Bookcase Ordered,
-haggling, Reserves in shops and towns, sprite fixes and more), each with what it changes and what the patcher does by
-default. Also planned: the rest of the bug fixes (`BUGS_AND_FIXES.md`) and the Premium Disc's other engine
-improvements.
+Everything else in the tree is planned: the campaigns and other game content, Extra characters, Sync battles,
+widescreen, the New opening menu, Rename characters, the Gaidens, the character randomizer, and the translation
+patcher's 54 items (each with what it changes and what the patcher does by default). Also planned: the rest of the
+bug fixes (`BUGS_AND_FIXES.md`) and the Premium Disc's other engine improvements.
 
-Mod makers: each mod is a small file the builder reads; the format is `BUILDER_MODS.md`.
+## Making your own mods
+
+A mod can bring its own options, settings and **data files** (text, names, tables, portraits, art, sprites, models,
+songs, sounds, maps), each saying what it replaces or adds. It can't bring code. Put it in a folder under `mods/` in
+the builder's data folder, with a `mod.json`; it shows in the tree with a "Yours" badge. The format, the check and an
+example are in `BUILDER_MODS.md`.
+
+Mod makers: each mod is a small file the builder reads. A mod's build option names are in the collapsed "For mod
+makers" section of its page.
 
 ## Ideas and requests for the builder
 
 Features asked for, kept here until they're planned or built:
 
-- **The first milestone preset, Definitive Edition** (11 Nov 2026): one disc with the Scenario 1, 2 and 3 campaigns,
-  the Premium Disc's content, the chronological cut (the heroes' stories in the order they happen, switching
-  perspective), and whichever other patches and mods the builder offers. The item list is extended so every item of
-  Scenarios 1-3 and the Premium Disc fits; the character list goes to 100, every character with friendship.
-  *Pass 1: the preset and its content are in the Build tab, marked planned.*
-- **A mod-manager layout:** build presets and other mods in a folder tree on the left; the selected one's details and
-  per-mod options on the right; tabs for the randomizer and other functions, possibly the editors.
-  *Pass 1: built (Build, Randomizer, Editors, Discs, Patch an image).*
-- **A patcher too:** the builder also applies mods to images it has already built. *Pass 1: the tab describes it and
-  lists the builder's images.*
-- **One executable** to share, if possible. *Later: the builder is written so it can run in its own window and be
-  packed as one program.*
-- Design in a few passes with the user (5-6 expected). *Pass 1 done 11 Nov 2026.*
+- **The first milestone, Definitive Edition** (11 Nov 2026): one disc with the Scenario 1, 2 and 3 campaigns, the
+  Premium Disc's content, the chronological cut (the heroes' stories in the order they happen), and whichever other
+  patches and mods the builder offers. The item list is extended so every item of the four discs fits. *Pass 2: the
+  editions are in the Build tab, marked planned; the base keeps 60 characters, with Extra characters (61-100) as an
+  option.*
+- **A mod-manager layout:** editions and other mods in a folder tree on the left; the selected one's details and
+  per-mod options on the right; tabs for the randomizer and the editors. *Built (Build, Randomizer, Editors, Discs,
+  Patch an image); pass 2 put the editors inside the builder.*
+- **A patcher too:** the builder also applies mods to images it has already built. *The tab describes it and lists
+  the builder's images.*
+- **One executable** to share, if possible, with the editors included. *Later: the builder is written so it can run
+  in its own window and be packed as one program.*
+- **The original discs as inputs** (11 Nov 2026): with the English font and text from the translation's data. *Pass 2:
+  the Discs tab identifies original discs; building from them comes later.*
+- Design in a few passes with the user (5-6 expected). *Pass 1 and pass 2 done 11 Nov 2026.*
 
 ## Known limits
 
 - Unused areas the original discs left in (developer test rooms, unfinished maps) stay on the disc as they are.
   Normal play can't reach them, and they aren't tested; some crash, as they do on the original discs.
+- The memory and save figures for Extra characters and the merged campaigns are estimates until those designs are
+  built.

@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-titan-defeatable-with-orb",
+  "kind": "mod",
+  "name": "Titan can be beaten with the Orb",
+  "status": "planned",
+  "order": 80,
+  "summary": "Titan can be defeated with the Orb, as in the Japanese release of Scenario 1.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Titan Defeatable with Orb",
+    "default_on": true
+  }
+}

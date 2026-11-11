@@ -1,0 +1,121 @@
+"""Where the builder finds its own files, the project, and the player's settings.
+
+The builder is meant to run three ways, and every path in it comes from here so the three stay one app:
+- from the repo (today): python tools/builder/server.py, builder.bat;
+- in a desktop window (pywebview, later): the same server in a thread, the window pointed at it;
+- packaged as one executable (PyInstaller, later): APP_DIR is the unpacked bundle (sys._MEIPASS), REPO is None
+  until the build steps run in-process.
+
+APP_DIR   static/ and catalog/ (shipped with the app)
+REPO      the SF3Sync repo when the app runs from it (decomp/include/options.h found), else None
+WORK      the project's Work folder (emu/paths.py's rule: SF3_WORK, else REPO/../../Work), else None
+DATA_DIR  the player's settings and the user mods folder: SF3SYNC_BUILDER_DATA, else WORK/builder from the repo,
+          else %APPDATA%/SF3Sync Builder (~/.sf3sync-builder elsewhere)
+"""
+import os, sys, json, threading
+
+FROZEN = getattr(sys, 'frozen', False)
+APP_DIR = getattr(sys, '_MEIPASS', None) or os.path.dirname(os.path.abspath(__file__))
+STATIC = os.path.join(APP_DIR, 'static')
+CATALOG = os.path.join(APP_DIR, 'catalog')
+VERSION = '0.2 (design pass 2)'
+
+
+def _repo():
+    r = os.path.normpath(os.path.join(APP_DIR, '..', '..'))
+    return r if os.path.isfile(os.path.join(r, 'decomp', 'include', 'options.h')) else None
+
+
+REPO = None if FROZEN else _repo()
+WORK = (os.environ.get('SF3_WORK') or os.path.normpath(os.path.join(REPO, '..', '..', 'Work'))) if REPO else None
+if WORK and not os.path.isdir(WORK): WORK = None
+
+
+def _data_dir():
+    d = os.environ.get('SF3SYNC_BUILDER_DATA')
+    if d: return d
+    if WORK: return os.path.join(WORK, 'builder')
+    base = os.environ.get('APPDATA')
+    return os.path.join(base, 'SF3Sync Builder') if base else os.path.join(os.path.expanduser('~'), '.sf3sync-builder')
+
+
+DATA_DIR = _data_dir()
+SETTINGS_FILE = os.path.join(DATA_DIR, 'settings.json')
+USER_MODS = os.path.join(DATA_DIR, 'mods')
+
+
+def repo_path(*p):
+    """a file of the repo, or None when the app doesn't run from it"""
+    return os.path.join(REPO, *p) if REPO else None
+
+
+def default_discs():
+    """{slot: path} the builder suggests before the player picks: the repo's tools/text/x5lib.py DISCS (the
+    translated discs the project's tools read), when the app runs from the repo"""
+    if not REPO: return {}
+    sys.path.insert(0, os.path.join(REPO, 'tools', 'text'))
+    try:
+        import x5lib
+        return {k: os.path.normpath(x5lib.DISCS[k]) for k in ('S1', 'S2', 'S3', 'PD') if k in x5lib.DISCS}
+    except Exception:
+        return {}
+    finally:
+        sys.path.pop(0)
+
+
+def default_patch_folder():
+    """the SF3 Translation Project's Patches folder (emu/paths.py WIZARD), when the app runs from the repo"""
+    if not REPO: return ''
+    w = os.environ.get('SF3_WIZARD') or os.path.normpath(os.path.join(REPO, '..', '..', 'Translator', 'SF3Translation',
+                                                                       'SF3PatchWizardV25.1'))
+    p = os.path.join(w, 'Patches')
+    return p if os.path.isdir(p) else ''
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the player's settings: discs, folders, the last selection. One JSON file; unknown keys are kept.
+
+_lock = threading.Lock()
+DEFAULTS = {
+    'discs': {},                 # slot -> path the player chose (empty: default_discs())
+    'patch_folder': '',          # '' -> default_patch_folder()
+    'output_dir': '',            # where builds go ('' -> WORK/builder/output from the repo)
+    'scan_dir': '',              # the folder "Find discs" looked in last
+    'selection': {},             # {preset, enabled: [ids], settings: {id: {key: value}}}
+    'theme': 'auto',
+    'show_developer': False,     # show the Developer folder of the Build tab's tree
+}
+
+
+def load_settings():
+    s = json.loads(json.dumps(DEFAULTS))
+    try:
+        with open(SETTINGS_FILE, encoding='utf-8') as f:
+            s.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    if not s.get('output_dir'):
+        s['output_dir'] = os.path.join(WORK, 'builder', 'output') if WORK else os.path.join(os.path.expanduser('~'), 'SF3Sync builds')
+    return s
+
+
+def save_settings(changes):
+    """merges CHANGES (top-level keys) into the settings file; returns the settings"""
+    with _lock:
+        s = load_settings()
+        for k, v in changes.items():
+            if k in DEFAULTS or k in s: s[k] = v
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = SETTINGS_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            json.dump(s, f, indent=1)
+        os.replace(tmp, SETTINGS_FILE)
+        return s
+
+
+def disc_paths(settings=None):
+    """{slot: path}: the player's choice, else the default"""
+    s = settings or load_settings()
+    d = default_discs()
+    d.update({k: v for k, v in (s.get('discs') or {}).items() if v})
+    return d

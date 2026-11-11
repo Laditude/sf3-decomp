@@ -1,0 +1,63 @@
+{
+  "format": 2,
+  "id": "reference",
+  "kind": "preset",
+  "name": "Reference (Scenario 3)",
+  "status": "available",
+  "order": 10,
+  "summary": "The rebuilt engine with every change off. It plays like the original Scenario 3 disc.",
+  "description": [
+    "A testing tool, not a version to play: the game rebuilt from the project's source code with no changes, so it can be compared with the original disc.",
+    "It is built from your Scenario 3 disc, the English translation's image, as the project's tools read it today."
+  ],
+  "changes": [
+    "Nothing: the rebuilt game with no changes from the original"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "disc_forms": {
+    "S3": "translated"
+  },
+  "accepts": "none",
+  "recipe": "s3-reference",
+  "output_name": "SF3Sync Reference (Scenario 3)",
+  "limits": [
+    {
+      "id": "characters",
+      "label": "Characters a save holds",
+      "value": 60,
+      "max": 60,
+      "note": "As the original."
+    },
+    {
+      "id": "save",
+      "label": "Save size",
+      "value": 24344,
+      "max": 29548,
+      "unit": "bytes",
+      "note": "One save takes 421 of the internal memory's 510 blocks, as the original."
+    },
+    {
+      "id": "ram",
+      "label": "Spare memory used",
+      "value": 0,
+      "note": "As the original."
+    },
+    {
+      "id": "disc",
+      "label": "Disc space",
+      "from_disc": "S3",
+      "max": 703,
+      "unit": "MiB",
+      "note": "The image keeps your Scenario 3 disc's layout and size."
+    }
+  ],
+  "scenarios": [
+    "S3"
+  ],
+  "targets": [
+    "none"
+  ],
+  "target": "none"
+}

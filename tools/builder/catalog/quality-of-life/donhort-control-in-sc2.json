@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-donhort-control-in-sc2",
+  "kind": "mod",
+  "name": "Control Donhort",
+  "status": "planned",
+  "order": 50,
+  "summary": "You control Donhort yourself in Scenario 2's battles.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Donhort Control in Sc2",
+    "default_on": false
+  }
+}

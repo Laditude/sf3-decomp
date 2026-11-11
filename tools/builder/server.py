@@ -1,0 +1,238 @@
+"""SF3Sync builder: the app players use to make their own Shining Force III disc images (docs/BUILDER_GUIDE.md).
+A local web app like the scene editor: this standard-library server and the plain HTML/CSS/JS in static/.
+
+    python tools/builder/server.py [--port 8730] [--no-browser]        (builder.bat at the repo root)
+
+then open http://localhost:8730. Tabs: Build (presets and mods from catalog/, docs/BUILDER_MODS.md; the summary of
+discs and limits; the Build button and its log), Randomizer, Editors, Discs, Patch an image.
+
+The page talks to the server through /api/... only (static/js/api.js), so a desktop window (pywebview) can later
+show the same page: start serve() in a thread and point the window at its URL. Settings live in app_paths.DATA_DIR.
+"""
+import os, sys, json, re, threading, traceback, argparse, webbrowser, urllib.request
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import app_paths, catalog, discs, recipes, launch, pickers
+from jobs import Runner
+
+DEFAULT_PORT = 8730
+TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+         '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+         '.woff2': 'font/woff2'}
+RUNNER = Runner()
+_cat = {'sig': None, 'cat': None}
+_cat_lock = threading.Lock()
+
+
+def get_catalog():
+    """the catalog, read again when a manifest changed (mod makers edit the JSON while the app runs)"""
+    sig = []
+    for root, _ in catalog.roots():
+        for d, _, files in os.walk(root):
+            sig += [(os.path.join(d, f), os.path.getmtime(os.path.join(d, f))) for f in files if f.endswith('.json')]
+    sig = tuple(sorted(sig))
+    with _cat_lock:
+        if sig != _cat['sig']:
+            _cat['cat'], _cat['sig'] = catalog.load(), sig
+        return _cat['cat']
+
+
+def disc_report(settings=None):
+    """{slot: identity + summary} for the discs the player chose (or the defaults)"""
+    s = settings or app_paths.load_settings()
+    paths = app_paths.disc_paths(s)
+    out = {}
+    for slot in catalog.SLOTS:
+        r = discs.identify(paths.get(slot, ''))
+        r['summary'] = discs.summary(r)
+        r['default'] = app_paths.default_discs().get(slot, '')
+        out[slot] = r
+    return out
+
+
+def patch_report(settings=None):
+    s = settings or app_paths.load_settings()
+    r = discs.patch_folder(s.get('patch_folder') or app_paths.default_patch_folder())
+    r['default'] = app_paths.default_patch_folder()
+    return r
+
+
+def make_plan(selection, settings=None):
+    s = settings or app_paths.load_settings()
+    cat = get_catalog()
+    p = catalog.plan(cat, selection, {'discs': disc_report(s), 'patch': patch_report(s), 'output_dir': s.get('output_dir'),
+                                      'recipes': recipes.checks()})
+    p['info'] = recipes.info(p.get('recipe'))
+    if p.get('output_dir') and p.get('output_name'):
+        prefix = os.path.join(p['output_dir'], p['output_name'])
+        p['output_prefix'] = prefix
+        p['output_exists'] = os.path.isfile(prefix + '.cue')
+    return p
+
+
+def start_build(body):
+    s = app_paths.load_settings()
+    sel = body.get('selection') or s.get('selection') or {}
+    plan = make_plan(sel, s)
+    if not plan['can_build']: return {'ok': False, 'reasons': plan['reasons']}
+    if plan.get('output_exists') and not body.get('replace'):
+        return {'ok': False, 'exists': True, 'image': plan['output_prefix'] + '.cue'}
+    r = recipes.RECIPES[plan['recipe']]
+    ctx = {'discs': disc_report(s), 'output_dir': plan['output_dir'], 'prefix': plan['output_prefix'],
+           'catalog': get_catalog()}
+    app_paths.save_settings({'selection': sel})
+    job = RUNNER.start(f'Building {plan["output_name"]}', lambda job: r['run'](job, plan, ctx))
+    if job is None: return {'ok': False, 'reasons': ['A build is already running.']}
+    return {'ok': True, 'job': job.snapshot()}
+
+
+def state():
+    s = app_paths.load_settings()
+    cat = get_catalog()
+    return {'version': app_paths.VERSION, 'from_repo': bool(app_paths.REPO), 'catalog': cat.public(), 'settings': s,
+            'defaults': {'discs': app_paths.default_discs(), 'patch_folder': app_paths.default_patch_folder()},
+            'data_dir': app_paths.DATA_DIR, 'user_mods': app_paths.USER_MODS, 'recipes': sorted(recipes.RECIPES),
+            'job': RUNNER.snapshot()}
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
+    def log_message(self, fmt, *args):            # quiet: only errors
+        pass
+
+    def send(self, code, body, ctype='application/json'):
+        if not isinstance(body, (bytes, str)): body = json.dumps(body)
+        if isinstance(body, str): body = body.encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', ctype); self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers(); self.wfile.write(body)
+
+    def file(self, path):
+        if not os.path.isfile(path): return self.send(404, {'error': 'not found'})
+        self.send(200, open(path, 'rb').read(), TYPES.get(os.path.splitext(path)[1].lower(), 'application/octet-stream'))
+
+    def body(self):
+        n = int(self.headers.get('Content-Length') or 0)
+        return json.loads(self.rfile.read(n) or b'{}')
+
+    def local(self, post=False):
+        """only this app's own pages: Host is this machine (no DNS rebinding); a POST has no other site's Origin and
+        a JSON body (a page elsewhere can't send one without asking first)"""
+        port = self.server.server_address[1]
+        hosts = {f'{h}:{port}' for h in ('localhost', '127.0.0.1', '[::1]')}
+        if self.headers.get('Host', '') not in hosts: return False
+        if not post: return True
+        o = self.headers.get('Origin')
+        if o is not None and o not in {f'http://{h}' for h in hosts}: return False
+        return (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() == 'application/json'
+
+    def do_GET(self):
+        u = urlparse(self.path); p = u.path; q = parse_qs(u.query)
+        if not self.local(): return self.send(403, {'error': 'the builder answers its own pages only (open it as http://localhost)'})
+        try:
+            if p == '/' or p == '/index.html': return self.file(os.path.join(app_paths.STATIC, 'index.html'))
+            if p.startswith('/static/'):
+                f = os.path.normpath(os.path.join(app_paths.STATIC, p[len('/static/'):]))
+                if not f.startswith(os.path.normpath(app_paths.STATIC) + os.sep): return self.send(403, {})
+                return self.file(f)
+            if p == '/api/state': return self.send(200, state())
+            if p == '/api/discs': return self.send(200, {'discs': disc_report(), 'patch': patch_report()})
+            if p == '/api/job':
+                return self.send(200, RUNNER.snapshot(int(q.get('since', ['0'])[0])) or {'status': 'none'})
+            if p == '/api/tools': return self.send(200, launch.status())
+            if p == '/api/builds':
+                s = app_paths.load_settings()
+                return self.send(200, {'folder': s.get('output_dir'), 'builds': recipes.builds(s.get('output_dir'))})
+            return self.send(404, {'error': 'not found'})
+        except Exception as ex:
+            traceback.print_exc()
+            return self.send(500, {'error': str(ex)})
+
+    def do_POST(self):
+        p = urlparse(self.path).path
+        if not self.local(post=True): return self.send(403, {'error': 'the builder takes requests from its own pages only'})
+        try:
+            b = self.body()
+            if p == '/api/plan': return self.send(200, make_plan(b.get('selection') or {}))
+            if p == '/api/settings':
+                changes = {k: v for k, v in b.items() if k in app_paths.DEFAULTS}
+                return self.send(200, app_paths.save_settings(changes))
+            if p == '/api/disc':                         # one image: what it is
+                r = discs.identify(b.get('path', ''))
+                r['summary'] = discs.summary(r)
+                return self.send(200, r)
+            if p == '/api/scan':
+                r = discs.scan(b.get('folder', ''))
+                for i in r['images']: i['summary'] = discs.summary(i)
+                return self.send(200, r)
+            if p == '/api/patchfolder': return self.send(200, discs.patch_folder(b.get('path', '')))
+            if p == '/api/pick':
+                try:
+                    return self.send(200, {'path': pickers.pick(b.get('kind', 'folder'), b.get('start', ''), b.get('title'))})
+                except RuntimeError as ex:
+                    return self.send(200, {'path': '', 'error': str(ex)})
+            if p == '/api/build': return self.send(200, start_build(b))
+            if p == '/api/job/cancel':
+                if RUNNER.job: RUNNER.job.cancel()
+                return self.send(200, {'ok': True})
+            if p == '/api/launch': return self.send(200, launch.launch(b.get('tool', ''), b.get('browser', True)))
+            if p == '/api/reveal':                       # show a folder (or a file in it) in the file manager
+                path = b.get('path') or app_paths.load_settings().get('output_dir')
+                folder = path if os.path.isdir(path) else os.path.dirname(path)
+                if not os.path.isdir(folder): return self.send(200, {'ok': False, 'message': 'Folder not found.'})
+                if os.name == 'nt': os.startfile(folder)
+                return self.send(200, {'ok': True})
+            return self.send(404, {'error': 'not found'})
+        except Exception as ex:
+            traceback.print_exc()
+            return self.send(400, {'error': str(ex)})
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'       # Windows: refuse a second server on the same port
+    daemon_threads = True
+
+
+def serve(port=DEFAULT_PORT):
+    """the running server (call serve_forever in a thread for a desktop window); IPv6 loopback too"""
+    srv = Server(('127.0.0.1', port), Handler)
+    try:
+        import socket
+        class Server6(Server): address_family = socket.AF_INET6
+        threading.Thread(target=Server6(('::1', port), Handler).serve_forever, daemon=True).start()
+    except OSError:
+        pass
+    return srv
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--port', type=int, default=DEFAULT_PORT)
+    ap.add_argument('--no-browser', action='store_true', help="don't open the page in the browser")
+    a = ap.parse_args()
+    url = f'http://localhost:{a.port}'
+    try:
+        srv = serve(a.port)
+    except OSError:
+        try:
+            urllib.request.urlopen(url + '/api/tools', timeout=3).read()
+            print(f'The builder is already running: {url}')
+            if not a.no_browser: webbrowser.open(url)
+            return
+        except Exception:
+            raise SystemExit(f'Port {a.port} is taken by another program: try --port {a.port + 1}')
+    print(f'SF3Sync builder: {url}  (keep this window open; closing it stops the builder)')
+    if not a.no_browser: threading.Timer(0.8, webbrowser.open, (url,)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-silver-ring-1-003-fix",
+  "kind": "mod",
+  "name": "Silver Ring (Scenario 2 version 1.003)",
+  "status": "planned",
+  "order": 50,
+  "summary": "The Silver Ring is no longer missing from the HQ when inventories are full.",
+  "applies_to": [
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Silver Ring 1.003 Fix",
+    "default_on": true
+  },
+  "notes": "Only for version 1.003 of Scenario 2. The builder uses version 2.000, which doesn't need it."
+}

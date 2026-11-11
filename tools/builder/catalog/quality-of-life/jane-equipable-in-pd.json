@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-jane-equipable-in-pd",
+  "kind": "mod",
+  "name": "Jane can change weapons",
+  "status": "planned",
+  "order": 50,
+  "summary": "Jane can change weapons on the Premium Disc.",
+  "applies_to": [
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Jane Equipable in PD",
+    "default_on": false
+  }
+}

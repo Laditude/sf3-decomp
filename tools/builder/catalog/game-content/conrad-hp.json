@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-conrad-hp",
+  "kind": "mod",
+  "name": "Conrad's HP in battle 20",
+  "status": "planned",
+  "order": 80,
+  "summary": "Conrad's HP in Scenario 1's battle 20 matches his condition in the story. Cosmetic.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Conrad HP",
+    "default_on": true
+  }
+}

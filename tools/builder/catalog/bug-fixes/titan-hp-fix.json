@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-titan-hp-fix",
+  "kind": "mod",
+  "name": "Titan's arms",
+  "status": "planned",
+  "order": 50,
+  "summary": "Titan's arms can be destroyed when their HP is exactly 5000 or 4000.",
+  "applies_to": [
+    "S1"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Titan HP Fix",
+    "default_on": true
+  }
+}

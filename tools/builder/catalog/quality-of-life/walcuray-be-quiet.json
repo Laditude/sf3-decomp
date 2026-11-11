@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-walcuray-be-quiet",
+  "kind": "mod",
+  "name": "Walcuray stays quiet",
+  "status": "planned",
+  "order": 50,
+  "summary": "Walcuray stays silent in Scenario 3's battles 4 and 28.",
+  "applies_to": [
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Walcuray Be Quiet",
+    "default_on": false
+  }
+}

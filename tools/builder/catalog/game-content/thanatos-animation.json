@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-thanatos-animation",
+  "kind": "mod",
+  "name": "Thanatos's combat animation",
+  "status": "planned",
+  "order": 80,
+  "summary": "Changes Thanatos's combat animation on the Premium Disc.",
+  "applies_to": [
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Thanatos Animation",
+    "default_on": true
+  }
+}

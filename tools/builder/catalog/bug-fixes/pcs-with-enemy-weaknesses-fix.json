@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "tp-pcs-with-enemy-weaknesses-fix",
+  "kind": "mod",
+  "name": "Party members and enemy weaknesses",
+  "status": "available",
+  "order": 90,
+  "summary": "Party members no longer suffer weaknesses meant for enemies (such as extra damage against undead).",
+  "applies_to": [
+    "S1",
+    "S2"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "PCs with Enemy Weaknesses Fix v1.1",
+    "default_on": true
+  },
+  "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
+  "built_in": true
+}

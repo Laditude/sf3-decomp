@@ -1,0 +1,18 @@
+{
+  "format": 2,
+  "id": "tp-dantares-paladin-sprite-fix",
+  "kind": "mod",
+  "name": "Dantares's Paladin sprite",
+  "status": "planned",
+  "order": 50,
+  "summary": "Dantares's field sprite changes after his final promotion (the Premium Disc's sprite).",
+  "applies_to": [
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Dantares Paladin Sprite Fix",
+    "default_on": true
+  }
+}

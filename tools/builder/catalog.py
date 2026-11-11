@@ -1,0 +1,583 @@
+"""The builder's mod catalog: one small JSON manifest per mod or preset under catalog/ (and the player's own mods
+folder), the folder tree the app shows, and the build plan for a selection. The format is docs/BUILDER_MODS.md.
+
+    python -I tools/builder/catalog.py --check     every manifest checked (exit 1 on a problem)
+    python -I tools/builder/catalog.py --tree      the tree as the app shows it
+
+A selection is {preset: id, enabled: [mod ids], settings: {mod id: {setting: value}}}. plan() turns it into what the
+Build tab shows: the mods that are on, problems (requirements, conflicts, planned items, discs), the discs needed and
+their state, the limits (characters per save, disc space ...) and whether the Build button can run.
+"""
+import os, re, sys, json
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import app_paths
+
+FORMAT = 2                      # the format written today; FORMATS are the ones read (1: pass 1, no data files)
+FORMATS = (1, 2)
+KINDS = ('mod', 'preset')
+STATUSES = ('available', 'planned')
+SLOTS = ('S1', 'S2', 'S3', 'PD')
+SLOT_NAMES = {'S1': 'Scenario 1', 'S2': 'Scenario 2', 'S3': 'Scenario 3', 'PD': 'Premium Disc'}
+FORMS = ('original', 'translated', 'either')
+SETTING_TYPES = ('bool', 'choice', 'int', 'seed', 'text', 'folder')
+ID_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
+TARGETS = {
+    # what a build is for. ram/save: the budget the limits panel measures against (bytes)
+    'none': {'name': 'No cartridge', 'ram': 20480, 'save': 29548,
+             'text': 'A Saturn without the 4 MB RAM cartridge. Every edition has to work here unless it says otherwise.',
+             'ram_note': "About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.",
+             'save_note': 'One save has to fit the internal memory: 510 blocks, 29,548 bytes.'},
+    'cart': {'name': '4 MB RAM cartridge', 'ram': 20480 + 4194304, 'save': 29548,
+             'text': 'A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves, so they still go to the internal memory.',
+             'ram_note': "The cartridge's 4 MB on top of the same estimated 20 KB.",
+             'save_note': 'The cartridge keeps no saves: one save still has to fit the internal memory, 29,548 bytes.'},
+    'emulator': {'name': 'Emulator', 'ram': 20480 + 4194304, 'save': 524288, 'save_estimate': True,
+                 'text': 'An emulator with its 4 MB cartridge option on and a large backup memory. For play on a computer, where the limits are pushed.',
+                 'ram_note': "Assumes the emulator's 4 MB cartridge option is on.",
+                 'save_note': 'An emulated 4 Mbit backup cartridge holds a file of about 524,288 bytes (an estimate); it is not on a real Saturn without that cartridge.'},
+}
+FILE_CATEGORIES = {      # what a player mod's data file may replace or add
+    'text': 'Script text and menu text', 'names': 'Names (characters, places, items)', 'tables': 'Stat, price and item tables',
+    'portraits': 'Portraits', 'art': 'Other pictures', 'sprites': 'Field and battle sprites', 'models': 'Combat models',
+    'music': 'Songs', 'sounds': 'Sound effects and voices', 'maps': 'Maps',
+}
+FILE_ACTIONS = ('replaces', 'adds')
+CODE_EXT = {'.exe', '.dll', '.com', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.wsf', '.js', '.mjs', '.jse', '.py', '.pyw',
+            '.pyc', '.sh', '.bash', '.jar', '.msi', '.scr', '.lnk', '.c', '.h', '.cpp', '.s', '.asm', '.so', '.dylib', '.app',
+            '.apk', '.cs', '.rb', '.pl', '.lua'}
+FILE_MAX_MIB = 64
+BADGES = ('SF3Sync', 'Premium Disc', 'Translation patcher')
+FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 'changes', 'discs', 'disc_forms',
+          'applies_to', 'patch_data', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
+          'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
+          'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer'}
+FOLDER_FILE = 'folder.json'
+MOD_FILE = 'mod.json'
+
+
+def option_names():
+    """the build option names decomp/include/options.h defines (None when the app doesn't run from the repo)"""
+    p = app_paths.repo_path('decomp', 'include', 'options.h')
+    if not p or not os.path.isfile(p): return None
+    return set(re.findall(r'#define\s+OPT_([A-Z0-9_]+)\s', open(p, encoding='utf-8').read()))
+
+
+class Catalog:
+    def __init__(self, items, folders, problems):
+        self.items = items              # id -> manifest (+ _file, _root, _user)
+        self.folders = folders          # tuple(category path) -> {name, order, description}
+        self.problems = problems        # [str]
+
+    def presets(self):
+        return sorted((m for m in self.items.values() if m['kind'] == 'preset'), key=lambda m: (m.get('order', 50), m['name']))
+
+    def tree(self):
+        """[{type: 'folder', name, path, description, children}, {type: 'item', id}], presets first"""
+        root = {'children': {}, 'items': []}
+        for m in self.items.values():
+            node = root
+            for i, part in enumerate(m['category']):
+                node = node['children'].setdefault(part, {'children': {}, 'items': [], 'path': m['category'][:i + 1]})
+            node['items'].append(m)
+
+        def out(node):
+            folders = []
+            for name, ch in node['children'].items():
+                meta = self.folders.get(tuple(ch['path']), {})
+                folders.append((meta.get('order', 50), name, {'type': 'folder', 'name': name, 'path': ch['path'],
+                                                             'description': meta.get('description', ''),
+                                                             'developer': bool(meta.get('developer')),
+                                                             'children': out(ch)}))
+            items = sorted(node['items'], key=lambda m: (m['kind'] != 'preset', m.get('order', 50), m['name'].lower()))
+            return [f for _, _, f in sorted(folders, key=lambda x: (x[0], x[1].lower()))] + \
+                   [{'type': 'item', 'id': m['id']} for m in items]
+        return out(root)
+
+    def public(self):
+        """what the page gets: the items (without private keys), the tree, the problems"""
+        items = {k: {kk: vv for kk, vv in m.items() if not kk.startswith('_') or kk in ('_file', '_user')}
+                 for k, m in self.items.items()}
+        return {'items': items, 'tree': self.tree(), 'problems': self.problems, 'slots': SLOT_NAMES,
+                'targets': {k: {'name': t['name'], 'text': t['text']} for k, t in TARGETS.items()},
+                'file_categories': FILE_CATEGORIES}
+
+
+def _folder_meta(root, d):
+    p = os.path.join(d, FOLDER_FILE)
+    if os.path.isfile(p):
+        try: return json.load(open(p, encoding='utf-8'))
+        except ValueError: return {}
+    return {}
+
+
+def _folder_path(root, d):
+    """the display names of D's folders below ROOT (folder.json "name", else the folder's own name)"""
+    rel = os.path.relpath(d, root)
+    if rel == '.': return []
+    parts, cur, out = rel.split(os.sep), root, []
+    for p in parts:
+        cur = os.path.join(cur, p)
+        out.append(_folder_meta(root, cur).get('name') or p.replace('-', ' ').capitalize())
+    return out
+
+
+def roots():
+    """(folder, is the player's own) the catalog is read from"""
+    r = [(app_paths.CATALOG, False)]
+    if os.path.isdir(app_paths.USER_MODS): r.append((app_paths.USER_MODS, True))
+    return r
+
+
+def load():
+    items, folders, problems = {}, {}, []
+    opts = option_names()
+    for root, user in roots():
+        for d, dirs, files in os.walk(root):
+            dirs.sort()
+            mod_dir = user and d != root and MOD_FILE in files      # a player's mod: its own folder, mod.json + data files
+            if mod_dir: dirs[:] = []
+            fpath = [] if mod_dir else _folder_path(root, d)
+            meta = {} if mod_dir else _folder_meta(root, d)
+            if fpath and meta: folders[tuple(fpath)] = meta
+            for f in sorted(files):
+                if not f.endswith('.json') or f == FOLDER_FILE: continue
+                if mod_dir and f != MOD_FILE: continue
+                p = os.path.join(d, f)
+                rel = os.path.relpath(p, root).replace(os.sep, '/')
+                try:
+                    m = json.load(open(p, encoding='utf-8'))
+                except ValueError as ex:
+                    problems.append(f'{rel}: not valid JSON ({ex})'); continue
+                if not isinstance(m, dict):
+                    problems.append(f'{rel}: not a JSON object'); continue
+                errs = check_manifest(m, opts, d if user else None, mod_dir)
+                if errs:
+                    problems += [f'{rel}: {e}' for e in errs]
+                    if any(e.startswith('!') for e in errs): continue
+                m = normalise(m, fpath, user)
+                if m['category'] != fpath and fpath:
+                    problems.append(f'{rel}: category {" / ".join(m["category"])} isn\'t its folder\'s ({" / ".join(fpath)})')
+                if m['id'] in items:
+                    problems.append(f'{rel}: id {m["id"]} is also {items[m["id"]]["_file"]}'); continue
+                m['_file'] = ('mods/' if user else '') + rel
+                m['_user'] = user
+                m['_dir'] = d
+                items[m['id']] = m
+    for m in items.values():                # developer items: in a developer folder, or marked
+        m['developer'] = bool(m.get('developer')) or any(
+            folders.get(tuple(m['category'][:i + 1]), {}).get('developer') for i in range(len(m['category'])))
+    for m in items.values():                # references between items
+        for key in ('requires', 'conflicts', 'includes', 'defaults', 'excludes'):
+            for x in m.get(key, []):
+                if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
+                elif key in ('includes', 'defaults', 'excludes') and items[x]['kind'] != 'mod':
+                    problems.append(f'{m["_file"]}: {key} names {x}, a preset')
+    return Catalog(items, folders, problems)
+
+
+def check_manifest(m, opts=None, base=None, mod_dir=False):
+    """problems of one manifest; a problem starting with '!' means it can't be used at all. BASE is the manifest's
+    folder when its data files can be looked at (a player's mod)"""
+    e = []
+    if m.get('format', FORMAT) not in FORMATS:
+        e.append(f'! format {m.get("format")}: this builder reads formats {", ".join(map(str, FORMATS))}')
+    if not isinstance(m.get('id'), str) or not ID_RE.fullmatch(m['id']):
+        e.append('! id: lowercase letters, digits and dashes, starting with a letter or digit')
+    if m.get('kind', 'mod') not in KINDS: e.append(f'! kind: one of {", ".join(KINDS)}')
+    if not isinstance(m.get('name'), str) or not m['name'].strip(): e.append('! name: missing')
+    if m.get('status', 'planned') not in STATUSES: e.append(f'status: one of {", ".join(STATUSES)}')
+    for k in m:
+        if k not in FIELDS and not k.startswith('x-'): e.append(f'unknown field {k} (custom fields start with x-)')
+    for k in ('discs', 'applies_to'):
+        for s in m.get(k, []):
+            if s not in SLOTS: e.append(f'{k}: {s} isn\'t a disc ({", ".join(SLOTS)})')
+    for s, f in (m.get('disc_forms') or {}).items():
+        if s not in SLOTS or f not in FORMS: e.append(f'disc_forms: {s}: {f} (discs {", ".join(SLOTS)}; {", ".join(FORMS)})')
+    if opts is not None:
+        for o in m.get('options', []):
+            if o not in opts: e.append(f'options: {o} isn\'t in decomp/include/options.h')
+    for s in m.get('settings', []):
+        if not isinstance(s, dict) or not s.get('id') or s.get('type') not in SETTING_TYPES:
+            e.append(f'settings: each needs an id and a type ({", ".join(SETTING_TYPES)})'); continue
+        if s['type'] == 'choice' and not s.get('choices'): e.append(f'settings: {s["id"]}: a choice needs choices')
+    if m.get('kind') == 'preset' and m.get('accepts', 'all') not in ('all', 'none'):
+        e.append('accepts: all or none')
+    for s in m.get('scenarios', []):
+        if s not in SLOTS: e.append(f"scenarios: {s} isn't a disc ({', '.join(SLOTS)})")
+    for t in m.get('targets', []):
+        if t not in TARGETS: e.append(f"targets: {t} isn't a target ({', '.join(TARGETS)})")
+    if m.get('target') is not None and (m['target'] not in TARGETS or
+                                        (m.get('targets') and m['target'] not in m['targets'])):
+        e.append(f"target: {m['target']} must be one of the targets ({', '.join(m.get('targets') or TARGETS)})")
+    for t in (m.get('target_notes') or {}):
+        if t not in TARGETS: e.append(f"target_notes: {t} isn't a target ({', '.join(TARGETS)})")
+    if m.get('built_in') and m.get('kind', 'mod') != 'mod': e.append('built_in: only a mod can be built in')
+    src = m.get('source')
+    if src is not None and not isinstance(src, dict): e.append('source: an object {type, item, ...}')
+    elif src and src.get('badge') is not None and not (isinstance(src['badge'], str) and 0 < len(src['badge']) <= 24):
+        e.append('source.badge: short text (24 letters at most)')
+    for lim in m.get('limits', []):
+        if not isinstance(lim, dict) or not lim.get('id'): e.append('limits: each needs an id')
+        elif lim.get('cost') and lim['cost'] not in COSTS:
+            e.append(f"limits: cost {lim['cost']} isn't one of {', '.join(COSTS)}")
+    e += check_files(m, base, mod_dir)
+    return e
+
+
+def check_files(m, base, mod_dir):
+    """the checks of a player mod's data files (format 2): the list, each file's place and category, and no code"""
+    e = []
+    files = m.get('files')
+    if files is None and not mod_dir: return e
+    if files is not None and m.get('format', FORMAT) < 2: e.append('files: data files need "format": 2')
+    if files is not None and not isinstance(files, list):
+        return e + ['files: a list of {path, category, action, what}']
+    if m.get('kind', 'mod') == 'preset' and files: e.append('files: only mods have data files')
+    seen = set()
+    for f in files or []:
+        if not isinstance(f, dict) or not isinstance(f.get('path'), str):
+            e.append("files: each needs a path (a file in the mod's folder)"); continue
+        p = f['path']
+        parts = p.replace('\\', '/').split('/')
+        if p.startswith(('/', '\\')) or re.match(r'[A-Za-z]:', p) or '..' in parts or '' in parts:
+            e.append(f"files: {p}: a path inside the mod's folder, with no '..', like data/names.csv"); continue
+        if p in seen: e.append(f'files: {p} is listed twice')
+        seen.add(p)
+        ext = os.path.splitext(p)[1].lower()
+        if ext in CODE_EXT:
+            e.append(f"! files: {p}: mods can't contain code ({ext})"); continue
+        if f.get('category') not in FILE_CATEGORIES:
+            e.append(f"files: {p}: category is one of {', '.join(FILE_CATEGORIES)}")
+        if f.get('action', 'replaces') not in FILE_ACTIONS: e.append(f'files: {p}: action is replaces or adds')
+        if not isinstance(f.get('what'), str) or not f['what'].strip():
+            e.append(f'files: {p}: "what" says in plain words what it replaces or adds')
+        for k in f:
+            if k not in ('path', 'category', 'action', 'what'): e.append(f'files: {p}: unknown field {k}')
+        if base:
+            full = os.path.join(base, *parts)
+            if not os.path.isfile(full): e.append(f"files: {p} isn't in the mod's folder")
+            elif os.path.getsize(full) > FILE_MAX_MIB * 2 ** 20: e.append(f'files: {p} is over {FILE_MAX_MIB} MiB')
+    if base and (files or mod_dir):                 # nothing in the mod's folder may be code
+        for d, _, names in os.walk(base):
+            for n in names:
+                if os.path.splitext(n)[1].lower() in CODE_EXT:
+                    rel = os.path.relpath(os.path.join(d, n), base).replace(os.sep, '/')
+                    e.append(f"! the mod's folder holds {rel}: mods can't contain code")
+    return e
+
+
+def normalise(m, fpath, user=False):
+    m = dict(m)
+    m.setdefault('kind', 'mod'); m.setdefault('status', 'planned'); m.setdefault('summary', '')
+    m['category'] = list(m.get('category') or fpath or (['Player mods'] if user else []))
+    if isinstance(m.get('description'), list): m['description'] = '\n\n'.join(m['description'])
+    m.setdefault('description', '')
+    for k in ('changes', 'discs', 'applies_to', 'options', 'settings', 'requires', 'conflicts', 'includes', 'defaults',
+              'limits', 'excludes', 'files'):
+        m.setdefault(k, [])
+    m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
+    m.setdefault('target_notes', {})
+    if m['kind'] == 'preset':
+        m.setdefault('accepts', 'all'); m.setdefault('recipe', None)
+        m['targets'] = list(m.get('targets') or TARGETS)
+        m['target'] = m.get('target') if m.get('target') in m['targets'] else m['targets'][0]
+        m['scenarios'] = list(m.get('scenarios') or m['discs'])
+    else:
+        src = m.get('source') or {}
+        m['badge'] = None if user else src.get('badge') or (
+            'Translation patcher' if src.get('type') == 'translation-patcher' else 'SF3Sync')
+    return m
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the plan for a selection
+
+def setting_values(m, given):
+    """the mod's settings with the player's values where valid, else the defaults"""
+    out = {}
+    for s in m.get('settings', []):
+        v, d = (given or {}).get(s['id'], s.get('default')), s.get('default')
+        t = s['type']
+        try:
+            if t == 'bool': v = bool(v)
+            elif t in ('int', 'seed'):
+                v = int(v) if v not in (None, '') else d
+                if v is not None and 'min' in s: v = max(s['min'], v)
+                if v is not None and 'max' in s: v = min(s['max'], v)
+            elif t == 'choice':
+                if v not in [c['value'] for c in s['choices']]: v = d
+            else: v = '' if v is None else str(v)
+        except (TypeError, ValueError):
+            v = d
+        out[s['id']] = v
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# costs: what a choice adds to the limits for a target. Named in a manifest's "limits" (`"cost": "extra-characters"`),
+# and shipped with the builder (a player's mod can't bring its own: mods have no code). Figures: docs/SAVE_FORMAT.md
+# section 0 and docs/SAVES_AND_CAPACITY.md. The compact save and the extra characters are designed, not built yet,
+# so these figures are estimates.
+
+def extra_ram(n):
+    """bytes of main memory the characters above 60 take: 176 for a record, a friendship byte per partner already
+    there, a half byte for the force list"""
+    return 176 * (n - 60) + (n * (n - 1) // 2 - 60 * 59 // 2) + (n - 60 + 1) // 2
+
+
+def compact_field_save(n):
+    return 3396 + (n + 1) // 2 + n * (n - 1) // 2 + 56 * n
+
+
+def compact_worst_save(n):
+    return compact_field_save(n) + 28 * n + 60 * 176
+
+
+def save_blocks(b):
+    return -(-(b + 32) // 58)
+
+
+def characters_that_fit(save_max):
+    n = 60
+    while n < 126 and compact_worst_save(n + 1) <= save_max: n += 1
+    return n
+
+
+def cost_extra_characters(settings, target):
+    n = settings.get('count')
+    n = max(61, min(100, int(n if n is not None else 100)))
+    t = TARGETS[target]
+    worst, field = compact_worst_save(n), compact_field_save(n)
+    ram = extra_ram(n)
+    changes = [
+        {'id': 'characters', 'set': n, 'max': characters_that_fit(t['save']), 'estimate': False,
+         'note': 'Every character has friendship with every other. The tighter save format holds up to '
+                 f'{characters_that_fit(t["save"])} on this target.'},
+        {'id': 'save', 'set': worst, 'estimate': True, 'unit': 'bytes',
+         'note': f'Worst case, in a big battle: {save_blocks(worst)} of the internal memory\'s 510 blocks. Outside battle '
+                 f'{field:,} bytes ({save_blocks(field)} blocks).'},
+        {'id': 'ram', 'add': ram, 'estimate': True},
+    ]
+    issues = []
+    spare = TARGETS['none']['ram']
+    if target == 'none' and ram >= spare * 0.25:
+        issues.append({'level': 'warn', 'fix': {'target': 'cart'},
+                       'text': f'{n} characters take about {ram:,} bytes of the roughly {spare:,} bytes of spare memory a Saturn '
+                               f'without the cartridge is sure to have (an estimate). The data files that grow with them aren\'t '
+                               f'counted yet. The 4 MB cartridge removes the worry.'})
+    return changes, issues
+
+
+COSTS = {'extra-characters': cost_extra_characters}
+
+
+def unavailable_for(cat, preset):
+    """{mod id: why not}: the mods this preset can't take (its own list, and mods for scenarios it doesn't include)"""
+    out = {}
+    if preset['accepts'] == 'none': return out
+    scen = set(preset['scenarios'])
+    for m in cat.items.values():
+        if m['kind'] != 'mod' or m['id'] in preset['includes']: continue
+        if m['id'] in preset['excludes']:
+            out[m['id']] = f'{preset["name"]} doesn\'t have this.'
+        elif m['applies_to'] and not scen & set(m['applies_to']):
+            out[m['id']] = (f'It changes {" and ".join(SLOT_NAMES[s] for s in m["applies_to"])}, '
+                            f'which {preset["name"]} doesn\'t include.')
+    return out
+
+
+def plan(cat, sel, env):
+    """ENV: {discs: {slot: discs.identify() result}, patch: discs.patch_folder() result, output_dir,
+    recipes: {name: check(plan) -> [problems]}}"""
+    sel = sel or {}
+    presets = cat.presets()
+    preset = cat.items.get(sel.get('preset'))
+    if not preset or preset['kind'] != 'preset':
+        preset = next((p for p in presets if p['status'] == 'available'), presets[0] if presets else None)
+    issues, reasons = [], []
+    if preset is None:
+        return {'preset': None, 'on': [], 'issues': [{'level': 'bad', 'text': 'The catalog has no presets.'}],
+                'can_build': False, 'reasons': ['The catalog has no presets.'], 'discs': [], 'limits': []}
+    target = sel.get('target') if sel.get('target') in preset['targets'] else preset['target']
+    unavailable = unavailable_for(cat, preset)
+    locked = [i for i in preset['includes'] if i in cat.items]
+    built_in = [i for i, m in cat.items.items() if m['built_in'] and m['kind'] == 'mod']
+    asked = [i for i in sel.get('enabled', []) if i in cat.items and cat.items[i]['kind'] == 'mod' and i not in locked
+             and i not in unavailable and i not in built_in]
+    ignored = []
+    if preset['accepts'] == 'none':
+        ignored, asked = asked, []
+        if ignored:
+            issues.append({'level': 'info', 'text': f'{preset["name"]} keeps the original game, so '
+                                                    + ('the mod you ticked isn\'t used.' if len(ignored) == 1 else
+                                                       f'the {len(ignored)} mods you ticked aren\'t used.')})
+    on = locked + [i for i in asked if i not in locked]
+    onset = set(on)
+    for i in on:
+        m = cat.items[i]
+        for r in m['requires']:
+            if r in cat.items and r not in onset:
+                issues.append({'level': 'bad', 'text': f'{m["name"]} needs {cat.items[r]["name"]}.', 'fix': {'enable': r},
+                               'item': i})
+        for c in m['conflicts']:
+            if c in onset and (c > i or i not in cat.items[c]['conflicts']):
+                off = i if i not in locked else c if c not in locked else None      # the side the player can turn off
+                issues.append({'level': 'bad', 'text': f'{m["name"]} can\'t be used with {cat.items[c]["name"]}.',
+                               'fix': {'disable': off} if off else None, 'item': i})
+        if m['target_notes'].get(target):
+            issues.append({'level': 'warn', 'item': i, 'text': f'{m["name"]}: {m["target_notes"][target]}'})
+    planned = [i for i in on if cat.items[i]['status'] == 'planned']
+    content = set(preset['scenarios']) | {s for i in on for s in cat.items[i]['discs']}
+    for i in on:
+        m = cat.items[i]
+        if m['applies_to'] and not content & set(m['applies_to']):
+            issues.append({'level': 'info', 'item': i, 'text': f'{m["name"]} changes '
+                           + ', '.join(SLOT_NAMES[s] for s in m['applies_to']) + ', which this build doesn\'t include.'})
+    # discs: the preset's and every mod's; the form (original or translated) the strictest asks
+    need, forms = {}, {}
+    for m in [preset] + [cat.items[i] for i in on]:
+        for s in m['discs']:
+            need.setdefault(s, []).append(m['id'])
+        for s, f in m['disc_forms'].items():
+            if f != 'either':
+                if forms.get(s, f) != f:
+                    issues.append({'level': 'bad', 'text': f'{SLOT_NAMES[s]}: one choice needs the original disc, '
+                                                           f'another the translated one.'})
+                forms[s] = f
+    dl, japanese_original = [], []
+    for s in SLOTS:
+        if s not in need: continue
+        d = (env.get('discs') or {}).get(s) or {'state': 'missing', 'message': 'No disc chosen.'}
+        want = forms.get(s, 'either')
+        got = 'translated' if d.get('translated') else 'original' if d.get('state') in ('ok', 'other-version') else None
+        ok = d.get('state') == 'ok' and d.get('slot') == s and (want == 'either' or want == got)
+        why = '' if ok else (d.get('message') or (f'This is {d.get("game") or "another disc"}.' if d.get('slot') != s else
+                             f'This build needs the {"English translation" if want == "translated" else "original"} '
+                             f'of {SLOT_NAMES[s]}.'))
+        if d.get('state') == 'ok' and d.get('slot') != s: why = f'This is {d.get("game")}, not {SLOT_NAMES[s]}.'
+        if ok and got == 'original' and d.get('region') == 'Japan': japanese_original.append(s)
+        dl.append({'slot': s, 'name': SLOT_NAMES[s], 'form': want, 'have': got, 'ok': ok, 'why': why, 'game': d.get('game'),
+                   'path': d.get('path'), 'for': need[s]})
+    patch = None
+    if any(cat.items[i]['patch_data'] for i in on):
+        p = env.get('patch') or {'state': 'missing'}
+        names = set(p.get('items', []))
+        missing = [cat.items[i]['name'] for i in on if cat.items[i]['patch_data'] and
+                   (cat.items[i].get('source') or {}).get('item') and cat.items[i]['source']['item'] not in names]
+        patch = {'ok': p.get('state') == 'ok' and not missing, 'path': p.get('path'), 'message': p.get('message'),
+                 'missing': missing}
+    # an original Japanese disc with no English translation item for it builds in Japanese: a plain note
+    for s_ in japanese_original:
+        if not any(cat.items[i].get('x-translation') and s_ in (cat.items[i]['applies_to'] or [s_]) for i in on):
+            issues.append({'level': 'info', 'text': f'{SLOT_NAMES[s_]} is the original Japanese disc and no English translation '
+                                                    f'item is on for it, so it builds in Japanese.'})
+    # limits: the preset's, then each mod's changes in order, then the target's budgets
+    limits, order, tinfo = {}, [], TARGETS[target]
+    for lim in preset['limits']:
+        limits[lim['id']] = dict(lim); order.append(lim['id'])
+    settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i)) for i in on}
+    for i in on:
+        changes = list(cat.items[i]['limits'])
+        for ch in list(changes):
+            if ch.get('cost'):
+                changes.remove(ch)
+                more, more_issues = COSTS[ch['cost']](settings[i], target)
+                changes += more
+                for x in more_issues: issues.append(dict(x, item=i))
+        for ch in changes:
+            cur = limits.get(ch['id'])
+            if cur is None:
+                cur = limits[ch['id']] = {'id': ch['id'], 'label': ch.get('label', ch['id'])}; order.append(ch['id'])
+            if 'set' in ch: cur['value'] = ch['set']
+            if 'add' in ch and isinstance(cur.get('value'), (int, float)): cur['value'] = cur['value'] + ch['add']
+            for k in ('max', 'text', 'note', 'unit', 'label', 'estimate'):
+                if k in ch: cur[k] = ch[k]
+            cur.setdefault('by', []).append(cat.items[i]['name'])
+    if 'ram' in limits:                                   # the target's budgets
+        limits['ram'].update(max=tinfo['ram'], unit='bytes', estimate=True)
+        limits['ram']['note'] = (limits['ram'].get('note', '') + ' ' + tinfo['ram_note']).strip()
+    if 'save' in limits:
+        sv = limits['save']
+        if isinstance(sv.get('value'), (int, float)):
+            sv['max'] = tinfo['save']; sv['unit'] = 'bytes'
+            if tinfo.get('save_estimate'): sv['estimate'] = True
+            if target != 'none': sv['note'] = (sv.get('note', '') + ' ' + tinfo['save_note']).strip()
+    ram_used = limits.get('ram', {}).get('value') or 0
+    needs_cart = ram_used > TARGETS['none']['ram']
+    cart_text = {'none': 'Not used' if not needs_cart else 'Needed, and this target has none',
+                 'cart': 'Needed' if needs_cart else 'Not needed',
+                 'emulator': 'Turn the emulator\'s on' if needs_cart else 'Not needed'}[target]
+    limits['cart'] = {'id': 'cart', 'label': '4 MB RAM cartridge', 'text': cart_text}
+    if 'cart' not in order: order.append('cart')
+    lout = []
+    for k in order:
+        lim = dict(limits[k])
+        src = lim.pop('from_disc', None)
+        if src:
+            d = (env.get('discs') or {}).get(src) or {}
+            lim['value'] = d.get('mib') if d.get('state') == 'ok' else None
+            if lim['value'] is None: lim['note'] = (lim.get('note', '') + ' Shown once your ' + SLOT_NAMES[src] + ' disc is found.').strip()
+        v, mx = lim.get('value'), lim.get('max')
+        lim['over'] = isinstance(v, (int, float)) and isinstance(mx, (int, float)) and v > mx
+        if lim['over']:
+            if k == 'ram':
+                cart_fix = {'target': 'cart'} if 'cart' in preset['targets'] else None
+                issues.append({'level': 'bad', 'fix': cart_fix,
+                               'text': f'This build needs more spare memory than {tinfo["name"].lower()} has '
+                                       f'({v:,.0f} of {mx:,.0f} bytes).' + (' Choose the 4 MB cartridge.' if cart_fix and target == 'none' else '')})
+            else:
+                issues.append({'level': 'bad', 'text': f'{lim["label"]}: {v:,.0f} is more than the {mx:,.0f} that fit.'})
+        lout.append(lim)
+    # can it build?
+    if preset['status'] != 'available': reasons.append(f'{preset["name"]} is planned: it can\'t be built yet.')
+    if planned:
+        reasons.append(f'{cat.items[planned[0]]["name"]} is planned, not ready yet.' if len(planned) == 1 else
+                       f'{len(planned)} of the chosen changes are planned, not ready yet (marked in the list).')
+    recipe = preset.get('recipe')
+    recipes = env.get('recipes') or {}
+    if preset['status'] == 'available' and recipe not in recipes:
+        reasons.append(f'This builder can\'t make {preset["name"]} yet.')
+    for d in dl:
+        if not d['ok']: reasons.append(f'{d["name"]}: {d["why"]}')
+    if patch and not patch['ok']:
+        reasons.append('The translation\'s patch folder: ' + (patch['message'] if patch['missing'] == [] else
+                       'it lacks ' + ', '.join(patch['missing'][:4])))
+    reasons += [x['text'] for x in issues if x['level'] == 'bad']
+    if not env.get('output_dir'): reasons.append('Choose a folder for the finished disc image.')
+    files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
+    result = {'preset': preset['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
+              'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': preset['targets'],
+              'needs_cart': needs_cart,
+              'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
+              'options': sorted({o for i in on for o in cat.items[i]['options']}),
+              'settings': settings,
+              'recipe': recipe, 'output_dir': env.get('output_dir'), 'output_name': preset.get('output_name') or preset['name']}
+    if not reasons and recipe in recipes:
+        reasons += recipes[recipe](result)
+    result['reasons'] = list(dict.fromkeys(reasons))
+    result['can_build'] = not result['reasons']
+    return result
+
+
+def main():
+    cat = load()
+    if '--tree' in sys.argv:
+        def show(nodes, ind=0):
+            for n in nodes:
+                if n['type'] == 'folder':
+                    print('  ' * ind + f'[{n["name"]}]'); show(n['children'], ind + 1)
+                else:
+                    m = cat.items[n['id']]
+                    print('  ' * ind + f'{"(o)" if m["kind"] == "preset" else "[ ]"} {m["name"]}  ({m["status"]})')
+        show(cat.tree())
+    n = len(cat.items)
+    print(f'{n} manifests ({sum(m["kind"] == "preset" for m in cat.items.values())} presets, '
+          f'{sum(m["status"] == "available" for m in cat.items.values())} available); {len(cat.problems)} problems')
+    for p in cat.problems: print('  ' + p)
+    return 1 if cat.problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

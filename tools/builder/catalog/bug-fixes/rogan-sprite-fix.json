@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "tp-rogan-sprite-fix",
+  "kind": "mod",
+  "name": "Rogan's sprite",
+  "status": "planned",
+  "order": 50,
+  "summary": "Rogan's sprite works when he is added to the force.",
+  "applies_to": [
+    "S3",
+    "PD"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Rogan Sprite Fix",
+    "default_on": true
+  }
+}

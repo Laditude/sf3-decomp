@@ -1,0 +1,24 @@
+{
+  "format": 2,
+  "id": "pd-confuse-levels",
+  "kind": "mod",
+  "name": "Confuse levels",
+  "status": "available",
+  "order": 30,
+  "summary": "Levels 3 and 4 of the Confuse family work as level 2, not level 1.",
+  "description": "The Premium Disc's fix. No unit on the original discs casts these spells above level 2, so it matters for mods and new battles.",
+  "changes": [
+    "The Confuse family of spells at levels 3 and 4"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "options": [
+    "PD_CONFUSE_LEVELS"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "PD_CONFUSE_LEVELS",
+    "badge": "Premium Disc"
+  }
+}

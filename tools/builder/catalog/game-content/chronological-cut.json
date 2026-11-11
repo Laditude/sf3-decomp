@@ -1,0 +1,16 @@
+{
+  "format": 2,
+  "id": "chronological-cut",
+  "name": "Chronological cut",
+  "status": "planned",
+  "order": 40,
+  "summary": "The heroes' stories in the order they happen, switching between them.",
+  "description": "Instead of playing Scenario 1, then 2, then 3, the story moves between Synbios, Medion and Julian in the order the events happen, as one campaign.",
+  "changes": [
+    "The order of the campaign"
+  ],
+  "requires": [
+    "campaign-s1",
+    "campaign-s2"
+  ]
+}
