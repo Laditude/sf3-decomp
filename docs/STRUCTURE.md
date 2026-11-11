@@ -216,6 +216,7 @@ replaces each piece.
 | Definitive's compact save (100 characters), reading original saves | `SAVE_FORMAT.md` |
 | Scenario banks for Definitive: the four scene sets on one engine, the switch, per-force stores, RAM cost, the scene C's cartridge calls | `SCENARIO_BANKS.md` (SF3X's banks, research only: `BANKS.md`) |
 | Function names (so far) | `docs/symbols/s3.csv` |
+| Every file format on the four discs, its status, editable form and the order of work; the portraits' CSV + PNG | `DATA_FORMATS.md` |
 
 ## 9. Decisions log
 

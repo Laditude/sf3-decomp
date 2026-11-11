@@ -4106,3 +4106,12 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
 - **Testing** (`decomp/README.md`): no state has X018 loaded outside debug mode. Setting region word 4 in a town
   state opens the debug menu with X018 loaded (the debug byte can't be patched in a state: the SH-2's data cache
   keeps the old value), and from there lockstep runs the tools with the hybrid installed.
+- (data, 11 Nov 2026) **SF3's word-LZSS encoder and the portrait files** (`DATA_FORMATS.md` §5, §6): the map tool's
+  rule (greedy, nearest of equal length, distance <= 2015, no source in the input's last 32 words) gives 1,203 of the
+  1,547 portrait streams of the four discs exactly; the others differ only in the last 66 words (SF3's tool took a
+  nearer source there; a binary-tree finder, zero / 0xFFFF / stale-ring data past the end and other windows were
+  tried and don't fit). `tools/data/lzss.py` keeps those end choices as a short tail note, and every portrait file
+  (532) rebuilds byte-identical from CSV + PNG. KAO blocks are one stream each padded with 0xFF to 0x800 bytes; the
+  pieces between the header's frame offsets are always one eye or one mouth frame (803 blocks). FACE32 tables have
+  256 entries (S1's FACE32.DAT 64). Every portrait colour has bit 15 set. No X8PC file holds SH-2 code (no function
+  end in any of 1,176).
