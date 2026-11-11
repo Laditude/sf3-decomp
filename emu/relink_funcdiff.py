@@ -47,7 +47,7 @@ def main():
             w = fix(v)
             if w != v:
                 for k in range(4): mem[a + k] = (w >> (24 - 8 * k)) & 0xFF
-        calls = [(t, tuple(fix(v) for v in args)) for t, args in calls]
+        calls = [(back.get(t, t) if isinstance(t, int) else t, tuple(fix(v) for v in args)) for t, args in calls]
         return r0, (mem, io), calls
 
     # the state's RAM as the relinked module would have left it: a word naming one of its moved functions' old start
@@ -80,10 +80,15 @@ def main():
     def run_relinked(self, module, fn, args, steps=None):
         if module == hyb:                              # the relinked file: its function where the relink put it
             self.relinked_run = True
+            # funcdiff's stubs (1ST's frame wait, loader, sound command...) sit at the original's addresses: in a
+            # relinked 1ST they are where the relink put those functions (a call recorded at the old address above)
+            saved = self.c.stubs
+            self.c.stubs = {fwd.get(k, k): v for k, v in saved.items()}
             try:
                 return at_old_layout(run(self, module, new.get(fn, fn), args, steps))
             finally:
                 self.relinked_run = False
+                self.c.stubs = saved
         return run(self, module, fn, args, steps)
     funcdiff.Runner.run = run_relinked
 
