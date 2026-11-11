@@ -1,0 +1,713 @@
+"""F2b for the engine modules and 1ST (11 Nov 2026): a module whose game functions are all C linked normally, its
+functions laid out one after another, with no ORIG slots and no original code bytes. The module counterpart of
+tools/decomp/relink.py (the scene files).
+
+    python -I tools/decomp/relink_modules.py scan [--out DIR]
+    python -I tools/decomp/relink_modules.py build [MODULE ...] [--out DIR] [--packed DIR]
+
+**scan** (the reference scan, first): everything that would go stale when a module's code moves.
+  - numbers in any C source (decomp/s3, the scene C of every disc, decomp/include) naming an address inside a
+    module's code that isn't an export stub (base + 12k in its export table): C function starts (fixable in the
+    module's own C by a symbol, FN() / the relink's own symbolisation; elsewhere the function must stay put), the
+    middle of code (a stale call: no fix), original code the build keeps;
+  - words in the original files' data (every module, 1ST, the S3 scene files, the S3 X5 banks) and in the literal
+    pools of their code that stays original, naming a module's code: export tables, task, callback and jump tables;
+  - code in other files calling into a module by direct address (a literal word of theirs, or a C number);
+  - what a module's own data needs at a fixed address (the islands: data between functions, KEEP/POOL/CKEEP words,
+    strings marked ENTRY).
+  Writes DIR/scan.txt and DIR/scan.json (default DIR Work/decomp_build/S3/modules_relinked).
+
+**build**: the relinked modules (relink()), DIR/<MODULE>.BIN (the original's size: a drop-in file), .map, and
+DIR/manifest.json in modules12p's shape (each entry: relinked true, the code region and the old -> new map). The
+module's C (and its "..." includes) is copied with every number naming one of its own C function starts written
+FN(0x...) (symbolise(); nothing in the repo changes) and compiled with -DFN_LINKED; the functions follow one another
+in the original's order from the code region's start (layout(): each at its section's alignment, around the islands
+and the PINs, which keep their addresses; a function only where the files that overwrite the module there are among
+those that overwrite its own slot, hybrid.pack_parts); then the export stubs and every 4-aligned word outside the new
+code naming a C function's start get the new address. A function the packed build keeps original is linked as C.
+1ST doesn't relink (scan.txt: 207 of its functions are named by address from outside it, 100 of them with C over
+their slot): its relink is the whole-system link.
+
+Tests: emu/system_lockstep.py --modules DIR [--image IMAGE.cue] (whole-file installs, emu/relink_norm.py), the
+power-on runs (emu/bootstep.py on an image with the modules), emu/relink_funcdiff.py (funcdiff on a relinked module).
+"""
+import os, re, sys, json, struct, bisect, argparse, collections, subprocess, tempfile, shutil
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+for p in (os.path.join(ROOT, 'tools', 'sh2'), HERE, os.path.join(ROOT, 'emu'), os.path.join(ROOT, 'tools', 'text')):
+    if p not in sys.path: sys.path.insert(0, p)
+import disasm, hybrid, build_modules
+from paths import WORK
+
+OUT = os.path.join(WORK, 'decomp_build', 'S3', 'modules_relinked')
+PACKED = os.path.join(WORK, 'decomp_build', 'S3', 'modules12p')       # the packed build the relink follows
+STUB = bytes.fromhex('d001402b00090009')
+MARK_RE = re.compile(r'^\s*(ENTRY|MIDDLE|KEEP|KEEPR0|SAVEMAC)\(\s*(0x[0-9A-Fa-f]+)\s*\)', re.M)
+REPORT_RE = re.compile(r'^([0-9A-F]{8})\s+slot\s+(\d+)\s+C\s+(\d+)\s+(\S+)(.*)$', re.M)
+POOL_RE = re.compile(r'^(pool|ckeep) ([0-9A-F]{8}) .*?ends the slot of ([0-9A-F]{8})', re.M)
+COMMENT_RE = re.compile(r'/\*.*?\*/|//[^\n]*', re.S)
+MARKER_CALL_RE = re.compile(r'\b(ORIG|ORIG_KEPT|ENTRY|KEEP|KEEPR0|MIDDLE|SAVEMAC|LIB|LIBSYM|LIBTAIL|TAIL)\s*\([^)]*\)')
+NUM_RE = re.compile(r'(?<![\w.])0[xX]([0-9A-Fa-f]{6,8})(?![\w.])')
+
+
+def _unused_re():
+    """the scene C of the developer-test files no row loads (classify_trace.UNUSED), by disc folder"""
+    from classify_trace import UNUSED
+    alts = [f'{d.lower()}/scenes/{n.lower()}' for d, ns in UNUSED.items() for n in ns]
+    return re.compile(r'decomp/(' + '|'.join(re.escape(a) for a in alts) + r')\.c$')
+UNUSED_RE = _unused_re()
+
+
+def ram(v):
+    """an address as work RAM names it (cache-through 0x2xxxxxxx folded), or None"""
+    if v >> 28 == 2: v &= 0x0FFFFFFF
+    return v if 0x06000000 <= v < 0x06100000 or 0x00200000 <= v < 0x00300000 else None
+
+
+def blank_comments(text):
+    """the text with comments replaced by spaces (newlines kept, so line numbers hold)"""
+    return COMMENT_RE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+
+
+def includes_of(c_file):
+    """[paths] of the C file and the files it includes with "..." from its folder, recursively (hybrid.local_includes)"""
+    out, todo = [], [os.path.normpath(c_file)]
+    while todo:
+        p = todo.pop(0)
+        if p in out or not os.path.exists(p): continue
+        out.append(p)
+        t = open(p, encoding='utf-8').read()
+        for n in re.findall(r'^\s*#\s*include\s+"([^"]+)"', t, re.M):
+            todo.append(os.path.normpath(os.path.join(os.path.dirname(p), n)))
+    return out
+
+
+class Mod:
+    """one module as the packed build splits it: export stubs, the C functions with their slots (the packed build's
+    report: KEEP, POOL and CKEEP already end them), original code that stays (starts the C doesn't define: SGL's and
+    the libraries' hand-written routines under option C, the compiler's helpers), and everything else (data)"""
+
+    def __init__(self, name, packed=PACKED):
+        self.name = name
+        self.base, _ = build_modules.MODULES[name]
+        self.data = open(os.path.join(WORK, 'S3', name + '.BIN'), 'rb').read()
+        self.end = self.base + len(self.data)
+        self.c_file = os.path.join(ROOT, 'decomp', 's3', name.lower() + '.c')
+        self.sources = includes_of(self.c_file)
+        marks = '\n'.join(open(p, encoding='utf-8').read() for p in self.sources)
+        mk = collections.defaultdict(set)
+        for k, v in MARK_RE.findall(marks): mk[k].add(int(v, 16))
+        self.marks = mk
+        rep = open(os.path.join(packed, name + '.BIN.txt'), encoding='utf-8').read()
+        self.report = rep
+        self.c = {}                               # C start -> dict(slot=end, size, sec, kept, moved)
+        for m in REPORT_RE.finditer(rep):
+            a = int(m.group(1), 16)
+            self.c[a] = dict(slot=a + int(m.group(2)), size=int(m.group(3)), sec=m.group(4),
+                             kept='kept original' in m.group(5), moved='-> moved' in m.group(5))
+        self.pools = [(k, int(w, 16), int(s, 16)) for k, w, s in POOL_RE.findall(rep)]
+        self.dm = disasm.Module(self.data, self.base)
+        found = self.dm.find_functions()
+        starts = (set(found) - mk['MIDDLE']) | set(self.c) | mk['ENTRY']
+        self.stubs = self.export_stubs(starts)
+        stub_at = {a for a, _ in self.stubs}
+        starts = {a for a in starts if self.base <= a < self.end and a not in stub_at}
+        self.starts = sorted(starts)
+        # every start's slot as hybrid.py makes it (code and pool, never past the next start; KEEP ends it); the C
+        # functions' from the report (the build's own, POOL and CKEEP included)
+        sl = hybrid.slots(self.data, self.base, sorted(set(self.c) | mk['ENTRY']), mk['MIDDLE'])
+        for k in mk['KEEP']:
+            for a in sl:
+                if a <= k < sl[a]: sl[a] = k
+        self.slot = {a: self.c[a]['slot'] if a in self.c else sl.get(a, a + 2) for a in self.starts}
+        self.orig_code = [a for a in self.starts if a not in self.c]          # code that stays original
+
+    def export_stubs(self, starts):
+        """[(stub address, target)]: the 12-byte entries d001 402b 0009 0009 ADDR from the first one disasm.exports()
+        finds up to the first function (classify_check.export_stubs' rule: X022's 107 entries)"""
+        out = disasm.exports(self.data)
+        if not out: return []
+        first = min((a - self.base for a in starts if a - self.base > out[0][0]), default=len(self.data))
+        have = {o for o, _ in out}
+        for off in range(out[0][0], first - 11, 12):
+            if off not in have and self.data[off:off + 8] == STUB:
+                out.append((off, struct.unpack_from('>I', self.data, off + 8)[0]))
+        return sorted((self.base + o, t) for o, t in out)
+
+    def where(self, v):
+        """what the module has at address v: ('stub', entry), ('start', a) a C function's start, ('inside', a) inside
+        a C function's slot, ('orig-start', a) / ('orig-inside', a) original code that stays, ('data', None)"""
+        for a, t in self.stubs:
+            if a <= v < a + 12: return ('stub', a)
+        i = bisect.bisect_right(self.starts, v) - 1
+        if i >= 0:
+            a = self.starts[i]
+            if v < self.slot[a]:
+                if a in self.c: return ('start' if v == a else 'inside', a)
+                return ('orig-start' if v == a else 'orig-inside', a)
+        return ('data', None)
+
+
+MODS = None
+
+
+def mods(packed=PACKED):
+    global MODS
+    if MODS is None: MODS = {m: Mod(m, packed) for m in sorted(build_modules.MODULES)}
+    return MODS
+
+
+def candidates(v, ms):
+    """[(module, where)] for the modules whose file holds v (overlays sharing a base: each one)"""
+    return [(m, x.where(v)) for m, x in ms.items() if x.base <= v < x.end]
+
+
+RANK = {'stub': 0, 'start': 1, 'orig-start': 1, 'data': 2, 'orig-inside': 3, 'inside': 3}
+
+
+def resolve(cands):
+    """the reading of an address that several overlays' files hold: an export stub of one is a call through its
+    exports (the C's and the original's usual call), a function start a call, data a variable; the middle of code
+    only when every file has code there. [(module, where)] of the best rank (several when equally good)"""
+    if not cands: return []
+    best = min(RANK[w[0]] for m, w in cands)
+    return [(m, w) for m, w in cands if RANK[w[0]] == best]
+
+
+# ---- the reference scan -------------------------------------------------------------------------------------------
+def c_sources():
+    """[(path, owners)]: every C source and header of the decomp, owners the modules whose build includes it (empty:
+    a scene file's C or a shared header)"""
+    owners = collections.defaultdict(set)
+    for m in build_modules.MODULES:
+        for p in includes_of(os.path.join(ROOT, 'decomp', 's3', m.lower() + '.c')): owners[p].add(m)
+    out = []
+    for d, _, fs in os.walk(os.path.join(ROOT, 'decomp')):
+        if 'drv68k' in d: continue
+        for f in sorted(fs):
+            if f.endswith(('.c', '.h')):
+                p = os.path.normpath(os.path.join(d, f))
+                out.append((p, owners.get(p, set())))
+    return out
+
+
+def scan_c(ms):
+    """[dict]: each number in the C naming an address inside a module's code (not a stub, not data)"""
+    out = []
+    for path, owners in c_sources():
+        text = open(path, encoding='utf-8', errors='replace').read()
+        body = blank_comments(text)
+        body = MARKER_CALL_RE.sub(lambda m: ' ' * len(m.group(0)), body)
+        rel = os.path.relpath(path, ROOT).replace('\\', '/')
+        for ln, line in enumerate(body.splitlines(), 1):
+            for mt in NUM_RE.finditer(line):
+                v = ram(int(mt.group(1), 16))
+                if v is None: continue
+                cands = candidates(v, ms)
+                if not cands: continue
+                if owners & {m for m, _ in cands}: cands = [(m, w) for m, w in cands if m in owners]
+                else: cands = resolve(cands)
+                code = [(m, w) for m, w in cands if w[0] not in ('stub', 'data')]
+                if not code: continue
+                fn = line[max(0, mt.start() - 3):mt.start()] == 'FN('
+                plus = bool(re.match(r'\s*\+', line[mt.end():]))
+                # a call (CALLF, a cast to a function pointer, a Ghidra FUN_ name) or a value / variable (a pointer
+                # to data: a module's variables past its file's end lie over another module's code, X008's at
+                # 0x0605C5B0 over X007's)
+                call = bool(re.search(r'CALLF\s*\(\s*$|\(\s*\*\s*\)\s*\([^()]*\)\s*\)\s*$', line[:mt.start()])
+                            or re.search(r'#\s*define\s+(FUN_|\w+_fn\b|x\d{3}_)\w*\s', line[:mt.start()]))
+                out.append(dict(file=rel, line=ln, value=v, own=bool(owners & {m for m, _ in cands}),
+                                owners=sorted(owners), fn=fn, plus=plus, call=call,
+                                text=text.splitlines()[ln - 1].strip()[:140],
+                                targets=[[m, w[0], w[1]] for m, w in cands]))
+    return out
+
+
+def file_units():
+    """[(name, kind, base, data, {start: dict(code, lits, in_c)} or None)]: the S3 files whose words can name a
+    module's code: the modules and 1ST (functions in C or kept original), the scene files (their packed build's C,
+    classify_check's reading), the X5 banks (data only)"""
+    import classify_check
+    out = []
+    for m, x in mods().items():
+        fs = {}
+        for a in x.starts:
+            code, lits, _ = x.dm.walk(a)
+            fs[a] = dict(code=code, lits=lits, in_c=a in x.c and not x.c[a]['kept'])
+        out.append((m, 'module', x.base, x.data, fs, x))
+    for u in classify_check.scene_units('S3'):
+        fs = {a: dict(code=u.f[a]['code'], lits=u.f[a]['lits'], in_c=a in u.in_c) for a in u.starts}
+        out.append((u.name[:-4], 'scene', u.base, u.d, fs, None))
+    x5 = os.path.join(WORK, 'S3', 'X5')
+    for n in sorted(os.listdir(x5)):
+        if n.endswith('.BIN'): out.append((n[:-4], 'x5', 0x00200000, open(os.path.join(x5, n), 'rb').read(), None, None))
+    return out
+
+
+def scan_words(ms):
+    """[dict]: words in the files naming a module's code (not its stubs, not data): from data (outside every code
+    walk and literal pool), or from a literal pool of code that stays original (in C: superseded by the C's numbers,
+    counted apart)"""
+    out = []
+    for name, kind, base, data, fs, own in file_units():
+        code_any, lit_owner = set(), {}
+        if fs:
+            for s, f in fs.items():
+                code_any |= f['code']
+                for la, sz in f['lits'].items():
+                    for k in range(sz): lit_owner.setdefault(la + k, s)
+        for off in range(0, len(data) - 3, 2):
+            a = base + off
+            v = ram(struct.unpack_from('>I', data, off)[0])
+            if v is None: continue
+            if a in code_any or a + 2 in code_any: continue
+            src = lit_owner.get(a)
+            if src is None and off % 4: kind_w = 'word2'               # a data word at 2 mod 4
+            elif src is None: kind_w = 'data'
+            else:
+                if fs[src]['lits'].get(a) != 4: continue
+                kind_w = 'lit-C' if fs[src]['in_c'] else 'lit-orig'
+            cands = candidates(v, ms)
+            if own is not None and name in {m for m, _ in cands}: cands = [(m, w) for m, w in cands if m == name]
+            else: cands = resolve(cands)
+            for m, w in cands:
+                if w[0] in ('stub', 'data'): continue
+                if kind_w == 'lit-C': continue          # code its C replaces: the C's numbers count (scan_c)
+                call = kind_w == 'lit-orig' and a in called_lits(data, base, fs[src])
+                out.append(dict(src=name, src_kind=kind, at=a, word=kind_w, func=src, value=v, module=m,
+                                where=w[0], target=w[1], same=(m == name), call=call))
+    return out
+
+
+def called_lits(data, base, f):
+    """the literal addresses of a function that a jsr or jmp uses (mov.l @(disp,pc),rN then jsr @rN)"""
+    if '_calls' in f: return f['_calls']
+    dm, regs, out = disasm.Module(data, base), {}, set()
+    for pc in sorted(f['code']):
+        if not base <= pc < base + len(data) - 1: continue
+        ins = disasm.decode(dm.w(pc), pc)
+        op = ins.ops or ''
+        if ins.mn in ('jsr', 'jmp') and op.strip('@') in regs: out.add(regs[op.strip('@')])
+        dst = op.rsplit(',', 1)[-1]
+        if re.fullmatch(r'r\d+', dst): regs.pop(dst, None)
+        if ins.lit is not None and ins.litsize == 4: regs[dst] = ins.lit
+    f['_calls'] = out
+    return out
+
+
+def overlap(a, b, ms):
+    """the files of modules a and b share bytes (overlays: a module's variables past its file's end, or a pointer
+    to an overlay that isn't resident, can name the other's code)"""
+    if a not in ms or b not in ms or a == b: return False
+    return ms[a].base < ms[b].end and ms[b].base < ms[a].end
+
+
+def orig_branches(x):
+    """[(pc, kind, target, where)]: branches (bra, bsr, bt, bf) and mova of the module's original code that stays
+    into a C function's slot: a branch can't be relocated by rewriting a word, so the function must stay where it is
+    (or the reference is stale)"""
+    out = []
+    for s in x.orig_code:
+        code, lits, _ = x.dm.walk(s)
+        for pc in sorted(code):
+            if not x.base <= pc < x.end - 1: continue
+            if x.where(pc)[0] in ('start', 'inside'): continue      # its walk ran into C (hybrid.pool_keep's rule)
+            ins = disasm.decode(x.dm.w(pc), pc)
+            if ins.target is None or ins.mn not in ('bra', 'bsr', 'bt', 'bf', 'bt/s', 'bf/s', 'mova'): continue
+            w = x.where(ins.target)
+            if w[0] in ('start', 'inside'): out.append((pc, ins.mn, ins.target, w))
+    return out
+
+
+def islands_of(x):
+    """[(lo, hi, what)]: the module's bytes inside its code region that aren't a C function's slot: data between
+    functions, KEEP/POOL/CKEEP remainders, original code that stays"""
+    lo, hi = min(x.starts), max(x.slot[a] for a in x.starts)
+    out, cur = [], lo
+    for a in sorted(x.c):
+        if a > cur: out.append((cur, a))
+        cur = max(cur, x.c[a]['slot'])
+    if cur < hi: out.append((cur, hi))
+    res = []
+    for s, e in out:
+        oc = [a for a in x.orig_code if s <= a < e]
+        res.append((s, e, f'original code {" ".join(f"{a:08X}" for a in oc[:6])}{" ..." if len(oc) > 6 else ""}'
+                    if oc else 'data'))
+    return lo, hi, res
+
+
+def scan(out_dir):
+    ms = mods()
+    nums = scan_c(ms)
+    words = scan_words(ms)
+    os.makedirs(out_dir, exist_ok=True)
+    js = dict(modules={})
+    lines = ['# Reference scan for the module relink (tools/decomp/relink_modules.py scan)', '',
+             'Per module: what names its code by address. FIX = the relink handles it (a symbol for the C\'s own '
+             'number, the word rewritten); KEEP = original code that stays where it is (option C), fine while it does; '
+             'PIN = another file (its C, its data, its original code) or a branch names a C function\'s start, so the '
+             'function keeps its address (or every such file is relinked against the new map); STALE = the middle of '
+             'a C function\'s code is named: no relink can keep that (the packed build doesn\'t either: its slot holds '
+             'other bytes). Overlays sharing a base: an address read as the stub, start or variable of the file that '
+             'has one there (resolve()); other readings in brackets.', '']
+    for m, x in ms.items():
+        lo, hi, isl = islands_of(x)
+        mine_n = [n for n in nums if any(t[0] == m for t in n['targets'])]
+        mine_w = [w for w in words if w['module'] == m]
+        br = orig_branches(x)
+        def tgt(n, m=m):
+            return [t for t in n['targets'] if t[0] == m][0]
+        cat = collections.defaultdict(list)          # (category, what) -> items
+        for n in mine_n:
+            t = tgt(n)
+            ovl = any(overlap(o, m, ms) for o in n['owners'])
+            note = ''
+            if t[1] in ('orig-start', 'orig-inside'): c = 'KEEP'
+            elif t[1] == 'inside' and not n['call']: c, note = 'INFO', ', a value or variable, not a call'
+            elif not n['own'] and not n['call'] and ovl:
+                c, note = 'INFO', f', a variable of {"/".join(n["owners"])} (a file over this one\'s code)'
+            elif t[1] == 'inside': c = 'STALE'
+            elif n['own']: c = 'FIX'
+            else: c = 'PIN'
+            unused = UNUSED_RE.search(n['file'])
+            cat[(c, ('own C' if n['own'] else 'other C') + (' FN()' if n['fn'] else '') + ', ' + t[1] + note
+                 + (' (base + offset)' if n['plus'] else '')
+                 + (' (a developer-test scene no row loads)' if unused else ''))].append(n)
+        for w in mine_w:
+            note = ''
+            if w['where'] in ('orig-start', 'orig-inside'): c = 'KEEP'
+            elif w['where'] == 'inside' and w['value'] % 2: continue           # odd: no code address
+            elif w['src_kind'] == 'x5': c, note = 'INFO', ' (a data bank: compressed or table bytes)'
+            elif not w['same'] and not w.get('call') and overlap(w['src'], m, ms):
+                c, note = 'INFO', f' (a variable of {w["src"]}\'s, a file over this one\'s code)'
+            elif w['same'] and w['where'] == 'inside' and any(lo <= w['value'] < hi for lo, hi, _ in hybrid.S3_DATA):
+                c, note = 'INFO', ' (into the combat data laid over the module\'s head during a combat scene)'
+            elif w['where'] == 'inside' and not w['same'] and w['word'] != 'lit-orig': c, note = 'INFO', ' (likely data)'
+            elif w['where'] == 'inside': c = 'STALE'
+            elif w['same']: c = 'FIX'
+            else: c = 'PIN'
+            cat[(c, ('own ' if w['same'] else 'other file\'s (' + w['src_kind'] + ') ') + w['word'] + ', '
+                 + w['where'] + note)].append(w)
+        for pc, mn, t, (wh, a) in br:
+            cat[('PIN' if wh == 'start' else 'STALE', f'own original code: {mn} into a C function, {wh}')].append(
+                dict(pc=pc, mn=mn, target=t, func=a))
+        pins = sorted({(n['value']) for k, v in cat.items() if k[0] == 'PIN' and 'developer-test' not in k[1]
+                       for n in v if 'value' in n}
+                      | {b['target'] for k, v in cat.items() if k[0] == 'PIN' for b in v if 'pc' in b})
+        fix_c = sorted({n['value'] for k, v in cat.items() if k[0] == 'FIX' and 'C' in k[1] for n in v if not n['fn']})
+        js['modules'][m] = dict(base=x.base, size=len(x.data), stubs=len(x.stubs), c=len(x.c),
+                                kept=sum(v['kept'] for v in x.c.values()), orig_code=x.orig_code, lo=lo, hi=hi,
+                                islands=isl, pins=pins, fix_c=fix_c,
+                                stale=[(it.get('file') or it.get('src') or 'own code', it.get('line') or it.get('at') or it.get('pc'),
+                                        it.get('value', it.get('target'))) for k, v in cat.items() if k[0] == 'STALE' for it in v],
+                                counts={f'{c}: {w}': len(v) for (c, w), v in cat.items()})
+        lines.append(f'## {m} (base {x.base:08X}, {len(x.data)} bytes): {len(x.stubs)} export stubs, {len(x.c)} C '
+                     f'functions ({sum(v["kept"] for v in x.c.values())} kept original in the packed build), '
+                     f'{len(x.orig_code)} original code starts the C doesn\'t define; code region {lo:08X}-{hi:08X}, '
+                     f'{len(isl)} islands ({sum(e - s for s, e, _ in isl)} bytes); '
+                     f'{len(pins)} C functions to PIN, {len(fix_c)} own numbers to symbolise')
+        for (c, what) in sorted(cat, key=lambda k: ('FIX', 'KEEP', 'INFO', 'PIN', 'STALE').index(k[0])):
+            items = cat[(c, what)]
+            lines.append(f'- {c} {what}: {len(items)}')
+            show = 12 if c in ('FIX', 'KEEP', 'INFO') else 60
+            for it in items[:show]:
+                if 'file' in it:
+                    t = tgt(it)
+                    lines.append(f'    {it["file"]}:{it["line"]} {it["value"]:08X} ({t[1]} {t[2]:08X})   `{it["text"]}`'
+                                 + (f' [other readings: {", ".join(f"{a} {b}" for a, b, _ in it["targets"] if a != m)}]'
+                                    if len(it['targets']) > 1 else ''))
+                elif 'src' in it:
+                    lines.append(f'    {it["src"]} {it["at"]:08X} ({it["word"]}' + (f' in {it["func"]:08X}' if it['func'] else '')
+                                 + f') = {it["value"]:08X} ({it["where"]} {it["target"]:08X})')
+                else:
+                    lines.append(f'    {it["pc"]:08X} {it["mn"]} {it["target"]:08X} (C function {it["func"]:08X})')
+            if len(items) > show: lines.append(f'    ... {len(items) - show} more')
+        # a pinned function keeps its address only if its C fits the original's slot there
+        over = [(p, x.c[p]['slot'] - p, x.c[p]['size']) for p in pins if p in x.c and x.c[p]['size'] > x.c[p]['slot'] - p]
+        js['modules'][m]['pins_over'] = over
+        if pins:
+            lines.append(f'- PINNED functions whose C is larger than their slot (they can\'t keep their address): '
+                         f'{len(over)} of {len(pins)}, {sum(c - s for _, s, c in over)} bytes over'
+                         + (': ' + ', '.join(f'{p:08X} {c}/{s}' for p, s, c in over) if over else ''))
+        lines.append('- islands: ' + ', '.join(f'{s:08X}-{e:08X} {w}' for s, e, w in isl[:40]) + (' ...' if len(isl) > 40 else ''))
+        lines.append('')
+    # 1ST: what its relink needs (the whole-system link, the next stage: every module's and scene's C built against one
+    # symbol map, 1ST's callers included)
+    f = js['modules'].get('1ST')
+    if f:
+        c = f['counts']
+        n_c = sum(v for k, v in c.items() if k.startswith('PIN: other C') and 'developer-test' not in k)
+        n_t = sum(v for k, v in c.items() if k.startswith('PIN: other C') and 'developer-test' in k)
+        n_lit = sum(v for k, v in c.items() if k.startswith('PIN: other file') and 'lit-orig' in k)
+        n_dat = sum(v for k, v in c.items() if k.startswith('PIN: other file') and ('data' in k or 'word2' in k))
+        n_br = sum(v for k, v in c.items() if k.startswith('PIN: own original code'))
+        head = ['## 1ST: what its relink needs', '',
+                f'1ST has no export table: everything calls it by address. {len(f["pins"])} of its C functions are named '
+                f'from outside it: {n_c} numbers in the C of the modules and scenes (and {n_t} in developer-test '
+                f'scenes no row loads), {n_lit} literal words in original code that stays (scene functions not in C, '
+                f'the packed modules\' kept functions), {n_dat} data words (X012 0x0607AE24/2C, X017 0x0608B384, the '
+                f'scenes\' tables), {n_br} branch of its own hand-written code. {len(f["pins_over"])} of those '
+                f'{len(f["pins"])} have C larger than their slot ({sum(cc - s for _, s, cc in f["pins_over"])} bytes '
+                f'over), so they can\'t keep their addresses and 1ST can\'t be relinked on its own. Its relink is the '
+                f'whole-system link: every module\'s and scene\'s C built against one symbol map (1ST\'s callers '
+                f'included), and the original code and data words above relinked or rewritten. The list of the '
+                f'functions: the PIN lines in its section below; the scan.json entry "pins" and "pins_over".', '']
+        lines[2:2] = head
+    open(os.path.join(out_dir, 'scan.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+    json.dump(js, open(os.path.join(out_dir, 'scan.json'), 'w'), indent=0)
+    print(f'scan: {len(nums)} numbers in the C, {len(words)} words in the files -> {out_dir}/scan.txt')
+
+
+# ---- the relink ----------------------------------------------------------------------------------------------------
+class RelinkError(Exception):
+    pass
+
+
+def symbolise(x, work):
+    """copies of the module's C and its "..." includes in WORK, each number naming one of the module's own C function
+    starts written FN(0x...) (sf3.h: a symbol under FN_LINKED, the number itself in a slotted build), as
+    tools/decomp/symbolize.py did for the scene files; returns (the main copy, {address text: address} of every FN,
+    [(file, line, address)] symbolised)"""
+    starts = set(x.c)
+    done, fns = [], {}
+    for p in x.sources:
+        text = open(p, encoding='utf-8').read()
+        blank = MARKER_CALL_RE.sub(lambda m: ' ' * len(m.group(0)), blank_comments(text))
+        out, last = [], 0
+        lines_at = [0] + [i + 1 for i, ch in enumerate(text) if ch == '\n']
+        for mt in NUM_RE.finditer(blank):
+            v = int(mt.group(1), 16)
+            if v not in starts: continue
+            ls = blank.rfind('\n', 0, mt.start()) + 1
+            if re.match(r'\s*#\s*(if|elif)\b', blank[ls:]): continue            # no symbols in #if
+            if blank[max(0, mt.start() - 3):mt.start()] == 'FN(': continue      # already one
+            out.append(text[last:mt.start()] + f'FN(0x{v:08X})')
+            last = mt.end()
+            done.append((os.path.relpath(p, ROOT).replace('\\', '/'), bisect.bisect_right(lines_at, mt.start()), v))
+        out.append(text[last:])
+        new = ''.join(out)
+        fns.update(hybrid.fn_refs(new))
+        dst = os.path.join(work, os.path.basename(p))
+        if os.path.exists(dst): raise RelinkError(f'two sources named {os.path.basename(p)}')
+        open(dst, 'w', encoding='utf-8', newline='\n').write(new)
+    return os.path.join(work, os.path.basename(x.c_file)), fns, done
+
+
+def save_mac_asm(x, obj, work):
+    """the SAVEMAC wrappers (hybrid.py's): MACH, MACL and PR pushed, the C called, popped; first in the function's
+    section. Returns the assembled object or None"""
+    if not x.marks['SAVEMAC']: return None
+    syms = {}
+    for m in re.finditer(r'^[0-9a-f]{8}\s.{6}F\s+(\S+)\s+[0-9a-f]+\s+(\S+)$', hybrid.run([hybrid.tool('objdump'), '-t', obj]), re.M):
+        syms[m.group(1)] = m.group(2)
+    asm = []
+    for a in sorted(x.marks['SAVEMAC']):
+        n = f'.orig.0x{a:08X}'
+        if n not in syms: raise RelinkError(f'SAVEMAC(0x{a:08X}): no function')
+        asm += [f'\t.section {n},"ax",@progbits', '\t.align 2', '\tsts.l\tmach,@-r15', '\tsts.l\tmacl,@-r15',
+                '\tsts.l\tpr,@-r15', f'\tmov.l\t.Lsavemac_{a:08X},r0', '\tjsr\t@r0', '\tnop', '\tlds.l\t@r15+,pr',
+                '\tlds.l\t@r15+,macl', '\trts', '\tlds.l\t@r15+,mach', '\t.align 2', f'.Lsavemac_{a:08X}:\t.long\t{syms[n]}']
+    s = os.path.join(work, 'savemac.s'); open(s, 'w').write('\n'.join(asm) + '\n')
+    o = os.path.join(work, 'savemac.o')
+    hybrid.run([hybrid.tool('as'), '-big', '-o', o, s])
+    return o
+
+
+def layout(x, secs, pins, lo, hi, islands):
+    """{section: address}: the C functions one after another in the original's order from lo, each at its section's
+    alignment, around the islands (fixed bytes) and the pinned functions (at their own addresses). A function goes
+    only where the files that overwrite the module there are among those that overwrite its own slot
+    (hybrid.pack_parts: X012's end under X023, X005's under X046, X013's head under combat data), so it is resident
+    whenever its old slot was"""
+    parts = hybrid.pack_parts(x.base, len(x.data))
+    lab = lambda a, b: frozenset(w for s, e, w in parts if s < b and a < e)
+    fixed = sorted([(s, e) for s, e, _ in islands])
+    place = {}
+    for n, (sz, al) in secs.items():
+        a = int(n.split('.')[2], 16)
+        if a in pins:
+            if a % al: raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C needs {al}-alignment')
+            if sz > x.c[a]['slot'] - a:
+                raise RelinkError(f'{a:08X} is pinned (named by address elsewhere) but its C ({sz} bytes) is larger '
+                                  f'than its slot ({x.c[a]["slot"] - a})')
+            place[n] = a
+            fixed.append((a, a + sz))
+    fixed.sort()
+    starts = [s for s, _ in fixed]
+    at = lo
+    for n, (sz, al) in sorted(secs.items(), key=lambda kv: int(kv[0].split('.')[2], 16)):
+        a = int(n.split('.')[2], 16)
+        if n in place: continue
+        own = lab(a, x.c[a]['slot'])
+        p = at
+        while True:
+            p = (p + al - 1) // al * al
+            if p + sz > hi:
+                raise RelinkError(f'{a:08X} ({sz} bytes) finds no place before {hi:08X}: the code needs more than the '
+                                  f'region holds')
+            i = bisect.bisect_right(starts, p + sz - 1) - 1
+            hit = next(((s, e) for s, e in fixed[max(0, i - 2):i + 1] if s < p + sz and p < e), None)
+            if hit: p = hit[1]; continue
+            bad = lab(p, p + sz) - own
+            if bad:                                     # past the part another file overwrites
+                p = min(e for s, e, w in parts if w in bad and s < p + sz and p < e); continue
+            break
+        place[n] = p
+        at = p + sz
+    return place
+
+
+def relink(name, out_dir, pins=(), verbose=False):
+    """the module linked normally; returns a dict for the manifest (raises RelinkError where it can't)"""
+    x = mods()[name]
+    lo = min(x.starts)
+    hi = max(x.slot[a] for a in x.starts)
+    _, _, isl = islands_of(x)
+    islands = [(s, e, w) for s, e, w in isl]
+    pins = {p for p in pins if p in x.c}
+    first = min(x.c)                                   # the first function stays at the region's start anyway
+    work = tempfile.mkdtemp(prefix='relinkmod_')
+    try:
+        main_c, fns, symbolised = symbolise(x, work)
+        fn_h = os.path.join(work, '_fn.h')
+        open(fn_h, 'w').write(''.join(f'extern char _fn_0x{t}[];\n' for t in fns))
+        obj = os.path.join(work, 'c.o')
+        hybrid.run([hybrid.tool('gcc'), *hybrid.CFLAGS, '-DFN_LINKED', '-include', fn_h, '-I', os.path.join(ROOT, 'decomp', 'include'),
+                    '-I', work, '-I', os.path.dirname(x.c_file), '-c', main_c, '-o', obj])
+        heads = hybrid.run([hybrid.tool('objdump'), '-h', obj])
+        secs = {n: (int(sz, 16), 1 << int(al)) for n, sz, al in
+                re.findall(r'^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+[0-9a-f]+\s+[0-9a-f]+\s+2\*\*(\d+)', heads, re.M)}
+        stray = [n for n, (sz, al) in secs.items() if sz and (n in ('.text', '.data', '.rodata', '.bss') or n.startswith('.rodata.'))]
+        if stray: raise RelinkError(f'code or data outside ORIG() sections: {stray}')
+        secs = {n: v for n, v in secs.items() if n.startswith('.orig.')}
+        wrap = save_mac_asm(x, obj, work)
+        if wrap:
+            for a in x.marks['SAVEMAC']:
+                n = f'.orig.0x{a:08X}'; secs[n] = (secs[n][0] + 24, max(4, secs[n][1]))
+        missing = sorted(set(x.c) - {int(n.split('.')[2], 16) for n in secs})
+        if missing: raise RelinkError(f'the packed build has functions this C doesn\'t: {" ".join(f"{a:08X}" for a in missing[:6])}')
+        extra = sorted({int(n.split('.')[2], 16) for n in secs} - set(x.c))
+        if extra: raise RelinkError(f'C functions the packed build doesn\'t have: {" ".join(f"{a:08X}" for a in extra[:6])}')
+        place = layout(x, secs, pins, lo, hi, islands)
+        new = {int(n.split('.')[2], 16): a for n, a in place.items()}
+        lds = [f'PROVIDE({k} = 0x{v:08X});' for k, v in hybrid.LIBGCC.items()]
+        lds += [f'PROVIDE(__fn_0x{t} = 0x{new.get(a, a):08X});' for t, a in fns.items()]
+        lds += ['SECTIONS {'] + [f'  {n} 0x{a:08X} : {{ *({n}) }}' for n, a in sorted(place.items(), key=lambda kv: kv[1])]
+        lds += ['  /DISCARD/ : { *(.comment) *(.note*) *(.eh_frame*) }', '}']
+        ld = os.path.join(work, 'c.ld'); open(ld, 'w').write('\n'.join(lds) + '\n')
+        elf = os.path.join(work, 'c.elf')
+        hybrid.run([hybrid.tool('ld'), '-EB', '-T', ld, '-o', elf, *([wrap] if wrap else []), obj])
+        img = os.path.join(work, 'c.bin')
+        hybrid.run([hybrid.tool('objcopy'), '-O', 'binary', '--wildcard', '-j', '.orig.*', elf, img])
+        code = open(img, 'rb').read()
+        vlo = min(place.values())
+        # an FN or a function the C calls by its own name that isn't in the module: a number left over
+        und = re.findall(r'^\s+U\s+(\S+)$', hybrid.run([hybrid.tool('nm'), elf]), re.M)
+        if und: raise RelinkError(f'undefined symbols: {und[:6]}')
+        data = bytearray(x.data)
+        isl_at = lambda a: any(s <= a < e for s, e, _ in islands)
+        for a in range(lo, hi, 2):                     # the code region: nop, but the islands keep their bytes
+            if not isl_at(a): data[a - x.base:a - x.base + 2] = b'\x00\x09'
+        used = bytearray(hi - lo)
+        for n, a in place.items():
+            sz = secs[n][0]
+            if a < lo or a + sz > hi: raise RelinkError(f'{n} placed outside the region')
+            if any(used[a - lo:a - lo + sz]) or any(isl_at(b) for b in range(a, a + sz, 2)):
+                raise RelinkError(f'{n} at {a:08X} overlaps other code or an island')
+            used[a - lo:a - lo + sz] = b'\1' * sz
+            data[a - x.base:a - x.base + sz] = code[a - vlo:a - vlo + sz]
+        # words outside the new code naming a C function's start: the export stubs and every pointer in data or in
+        # the original code that stays (4-aligned); one at 2 mod 4, or naming the middle of a C function, is listed
+        fixed, odd, middle = [], [], []
+        outside = [(x.base, lo)] + [(s, e) for s, e, _ in islands] + [(hi, x.end)]
+        stub_words = {a + 8 for a, _ in x.stubs}
+        for s, e in outside:
+            for a in range(s, e - 3, 2):
+                v = struct.unpack_from('>I', x.data, a - x.base)[0]
+                if v in new:
+                    if a % 4: odd.append((a, v)); continue
+                    if new[v] != v: struct.pack_into('>I', data, a - x.base, new[v])
+                    fixed.append((a, v, new[v], a in stub_words))
+                elif a % 4 == 0 and x.where(v)[0] == 'inside' and v % 2 == 0:
+                    middle.append((a, v))
+        # the original code that stays: a branch of its into a C function (it can't be rewritten)
+        br = [(pc, mn, t) for pc, mn, t, (wh, f) in orig_branches(x) if new.get(f, f) != f or wh == 'inside']
+        if br: raise RelinkError(f'original code that stays branches into C that moves: ' +
+                                 ', '.join(f'{pc:08X} {mn} {t:08X}' for pc, mn, t in br[:4]))
+        end = max(a + secs[n][0] for n, a in place.items())
+        os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, name + '.BIN')
+        if not (os.path.exists(out) and open(out, 'rb').read() == bytes(data)):
+            open(out, 'wb').write(data)
+        free = (hi - lo) - sum(secs[n][0] for n in place) - sum(e - s for s, e, _ in islands)
+        dead = sum(1 for s, e, w in islands if w.startswith('original code'))
+        moved = sum(1 for o, a in new.items() if o != a)
+        head = (f'{name}: {len(place)} functions linked from {lo:08X} (the region {lo:08X}-{hi:08X}, {hi - lo} bytes; '
+                f'the code ends at {end:08X}, {hi - end} bytes free at the end, {free} free in all), {moved} at a new '
+                f'address, {len(pins & set(new))} pinned ({" ".join(f"{p:08X}" for p in sorted(pins & set(new)))}); '
+                f'{len(islands)} islands kept ({sum(e - s for s, e, _ in islands)} bytes, {dead} of them original code '
+                f'that stays); {sum(1 for f in fixed if f[3])} export stubs and {sum(1 for f in fixed if not f[3])} '
+                f'other words updated; {len(symbolised)} numbers in the C symbolised')
+        with open(out + '.map', 'w', encoding='utf-8', newline='\n') as m:
+            m.write(head + '\n')
+            m.write('islands: ' + ', '.join(f'{s:08X}-{e:08X} {w}' for s, e, w in islands) + '\n')
+            for o, a in sorted(new.items()): m.write(f'{o:08X} -> {a:08X}  {secs[f".orig.0x{o:08X}"][0]:5d} bytes'
+                                                    + ('  pinned' if o in pins else '') + '\n')
+            for a, v, w, st in fixed:
+                if v != w: m.write(f'{"stub" if st else "word"} at {a:08X}: {v:08X} -> {w:08X}\n')
+            for a, v in odd: m.write(f'not updated (2 mod 4): word at {a:08X} = {v:08X}\n')
+            for a, v in middle: m.write(f'not updated (names the middle of a C function): word at {a:08X} = {v:08X}\n')
+            for f, ln, v in symbolised: m.write(f'symbolised: {f}:{ln} 0x{v:08X}\n')
+        print(head, flush=True)
+        if verbose:
+            for a, v in odd: print(f'  2 mod 4: word at {a:08X} = {v:08X} (not updated)')
+            for a, v in middle: print(f'  names the middle of a C function: word at {a:08X} = {v:08X}')
+        return dict(module=name, base=x.base, size=len(x.data), ovl=None, relinked=True, lo=lo, hi=hi, end=end,
+                    free=free, pinned=sorted(pins & set(new)), map=[[o, a, secs[f'.orig.0x{o:08X}'][0]] for o, a in sorted(new.items())],
+                    islands=[[s, e] for s, e, _ in islands], odd=odd, middle=middle)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def build(names, out_dir, verbose=False):
+    pins_js = {}
+    sj = os.path.join(out_dir, 'scan.json')
+    if not os.path.exists(sj):                       # the PINs come from the scan: without it nothing would keep
+        print(f'no {sj}: scanning first')            # its address (S2 X1BTL221 calls X022 0x06072C3C directly)
+        scan(out_dir)
+    pins_js = {m: v.get('pins', []) for m, v in json.load(open(sj))['modules'].items()}
+    man, bad = [], {}
+    for n in names:
+        try:
+            man.append(relink(n, out_dir, pins_js.get(n, ()), verbose))
+        except (RelinkError, SystemExit) as e:
+            bad[n] = str(e)
+            print(f'{n}: NOT RELINKED: {e}', flush=True)
+            for p in (os.path.join(out_dir, n + '.BIN'), os.path.join(out_dir, n + '.BIN.map')):
+                if os.path.exists(p): os.remove(p)
+    mf = os.path.join(out_dir, 'manifest.json')
+    old = [m for m in (json.load(open(mf)) if os.path.exists(mf) else []) if m['module'] not in names]
+    json.dump(sorted(old + man, key=lambda m: m['module']), open(mf, 'w'), indent=0)
+    print(f'{len(man)} relinked, {len(bad)} not: ' + '; '.join(f'{k}: {v[:160]}' for k, v in bad.items()))
+    return man, bad
+
+
+def main():
+    global PACKED
+    ap = argparse.ArgumentParser()
+    ap.add_argument('cmd', choices=['scan', 'build'])
+    ap.add_argument('modules', nargs='*')
+    ap.add_argument('--out', default=OUT)
+    ap.add_argument('--packed', default=PACKED)
+    ap.add_argument('-v', '--verbose', action='store_true')
+    a = ap.parse_args()
+    PACKED = a.packed
+    if a.cmd == 'scan':
+        mods(a.packed); scan(a.out)
+    else:
+        mods(a.packed)
+        build([m.upper() for m in a.modules] or sorted(build_modules.MODULES), a.out, a.verbose)
+
+
+if __name__ == '__main__':
+    main()

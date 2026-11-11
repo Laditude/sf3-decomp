@@ -23,6 +23,21 @@ a slot stays original (saved inside, or not the original in RAM) the functions w
 ("left original with them"). A module the game loads during the run goes in once the whole load is in (Mod.loaded():
 RAM equal to the file, lockstep.py's rule; 9 Nov 2026: X014 streams in over 15 frames and went in half-loaded); one
 seen loading but never equal to the file is reported ("loaded but never installed").
+Relinked modules (tools/decomp/relink_modules.py, 11 Nov 2026: manifest entries with "relinked"; --modules
+Work/decomp_build/S3/modules_relinked) go in whole (emu/relink_norm.py install()): their functions sit at other
+addresses, so no part of one can stay original. Only when nothing runs inside the code (no word of either CPU's live
+stack, PC, PR or register points into it; the registers from the save state's SH-2 sections) and RAM holds the
+original's code; pointers elsewhere in RAM naming one of its function starts move to the new address. Tried as the
+state loads, after a load from the disc (the whole file in, as above), and while one is refused for running, again
+every RETRY frames. The log line lists the relinked modules installed and those refused ("relinked: ..."). In the
+system run's logic memory the code pointers of X005's 80 objects (+0x58, +0x70: relink_norm.CODE_FIELDS), and only
+those, are read at the original's layout: one naming a resident relinked module's new function start as that
+function's old start, one still naming an old start of a moved function marked so that it differs
+(relink_norm.normalize()). --log-dir: the logs' folder (default <S3 build>/system_lockstep). --image IMAGE.cue: the
+system run plays a disc of its own (a second core, lockstep.second_core()), the modules on it, so a module the game
+loads during the run is the build as the game reads it; needed for the relinked modules that run in the frame
+their load ends (X019 at a battle's start, X022 for a battle's cutscene), which an install after the load can't
+reach (11 Nov 2026). The modules resident as the state loads are installed as without it.
 """
 import os, re, sys, json, hashlib, argparse, subprocess, concurrent.futures
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,14 +90,19 @@ def load_mods(folder, leave=('1ST',)):
     game hangs it, the earlier packed 1ST too, so every file's system run stopped at 2-3 logic states, which the old
     verdict passed as speed; without 1ST the same runs are identical. 1ST is tested from power-on: bootstep.py)"""
     from funcdiff import overflow
+    import relink_norm
     mods, ovl = [], []
     for m in json.load(open(os.path.join(folder, 'manifest.json'))):
         if m['module'] in leave: continue
         hyb = open(os.path.join(folder, m['module'] + '.BIN'), 'rb').read()
         orig = open(os.path.join(WORK, 'S3', m['module'] + '.BIN'), 'rb').read()
         mods.append(Mod(m['module'], m['base'], orig, hyb, m.get('funcs')))
+        if m.get('relinked'): mods[-1].rl = relink_norm.Relinked(m, orig, hyb)     # whole-file install
         ovl += overflow(os.path.join(folder, m['module'] + '.BIN'))
     return mods, ovl
+
+
+RETRY = 30                                       # frames between tries of a relinked module refused for running
 
 
 def install_packed(h, m):
@@ -118,11 +138,21 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
     shots: {frame: png path}, a screenshot after that frame (10 Nov 2026, --shots)"""
     import lockstep
     from libretro_host import PAD
+    import relink_norm
     h.load_state(blob)
     seed = h.read(lockstep.RNG_SEED, 4)
     left, dragged = [], []
+    rl_log, fno = {}, [0]                        # relinked modules: name -> what happened (installed, refused)
     def put(m, base):                            # a module's install, by its own rules (the stack's functions kept)
         nonlocal left, dragged
+        if getattr(m, 'rl', None) is not None:   # relinked: whole, or not at all (relink_norm.install)
+            others = [x.rl for x in mods if getattr(x, 'rl', None) is not None and x is not m]
+            ok, note = relink_norm.install(h, m.rl, relink_norm.skip_ranges(h, others))
+            m.rl_retry = None if ok or not note.startswith('running') else fno[0] + RETRY
+            if ok: m.rl_ever = True
+            rl_log.setdefault(m.name, []).append(f'{"in" if ok else "refused"} at frame {fno[0]} ({note})')
+            m.note_installed(h)
+            return
         if base == BASE:
             left += (lockstep.install(h, BASE, m.hyb, m.orig) if m.funcs is None
                      else lockstep.install_funcs(h, BASE, m.hyb, m.orig, m.funcs))
@@ -135,7 +165,11 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
     if mods is not None:
         for m in mods:                           # resident as the state loads (its data no longer the file's)
             m.inst_probes = []
-            if m.original_there(h): put(m, m.base)
+            m.rl_retry, m.rl_ever, m.rl_loaded = None, False, False
+            if m.original_there(h):
+                if getattr(m, 'rl', None) is not None: m.rl_loaded = m.loaded(h)
+                put(m, m.base)
+            if getattr(m, 'rl', None) is not None: m.rl_res = m.rl.resident(h)
         if scene:
             scene.inst_probes = []
             put(scene, BASE)
@@ -150,13 +184,36 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
         h.run(1)
         if shots and f in shots: h.screenshot(shots[f])
         if freeze: h.write(lockstep.RNG_SEED, seed)
+        fno[0] = f + 1
         if mods is not None:                      # loaded again from the disc: installed again, by the same rules
             for m in mods + ([scene] if scene else []):   # put in only once the whole load is in (loaded())
+                if getattr(m, 'rl', None) is not None:     # relinked: after a whole load, or a retry when it ran
+                    if m.rl.resident(h):
+                        m.rl_loaded = False; continue
+                    if not m.original_there(h):
+                        m.rl_loaded, m.rl_retry = False, None; continue  # gone: the next load is tried afresh
+                    ld = m.loaded(h)                       # a load from the disc just ended (the whole file in,
+                    if (ld and not m.rl_loaded) or (m.rl_retry is not None and f + 1 >= m.rl_retry):   # not before)
+                        put(m, m.base)
+                        if m.rl.resident(h): waiting.pop(m.name, None)
+                    elif not ld and m.rl_retry is None: waiting.setdefault(m.name, f)
+                    m.rl_loaded = ld
+                    continue
                 if m.reloaded(h) or (m is not scene and not getattr(m, 'inst_probes', None) and m.original_there(h)):
                     if m.loaded(h):
                         put(m, BASE if m is scene else m.base); waiting.pop(m.name, None)
                     else: waiting.setdefault(m.name, f)
         mem = b''.join(h.read(a, n) for a, n in lockstep.LOGIC)
+        if mods is not None:                      # relinked: their callback pointers read at the old layout's starts
+            rls = []
+            for m in mods:
+                if getattr(m, 'rl', None) is None: continue
+                res = m.rl.resident(h)
+                if res and not getattr(m, 'rl_res', False) and not rl_log.get(m.name, [''])[-1].startswith(f'in at frame {f + 1} '):
+                    rl_log.setdefault(m.name, []).append(f'loaded at frame {f + 1} (--image)')    # the game read it
+                m.rl_res = res
+                if res: rls.append(m.rl)
+            if rls: mem = relink_norm.normalize(mem, rls, lockstep.LOGIC)
         logic.append(hashlib.sha1(mem).digest())
         if traj is None: traj = [[v] for v in mem]
         elif mem != prev:
@@ -165,6 +222,7 @@ def play(h, blob, frames, freeze, mods, scene, shots=None):
         prev = mem
         full.append(hashlib.sha1(h.read(0x06000000, 0x100000)).digest() if f % 8 == 0 else full[-1])
     play.waiting = waiting                       # loads never installed (their data changed before the load ended)
+    play.relinked = rl_log
     return logic, full, left, traj, dragged
 
 
@@ -191,14 +249,19 @@ def one(file, a):
     from libretro_host import POKE_CORE          # writes the CPUs see (installs, the frozen seed)
     h = Host(core=POKE_CORE, options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
     h.load_game(os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue')
+    hs = h                                       # the system run's host: --image, a disc of its own (a second core)
+    if a.image:
+        hs = Host(core=lockstep.second_core(POKE_CORE), options={'beetle_saturn_cart': 'Extended RAM (4MB)'})
+        hs.load_game(a.image)
     out, bad = [], 0
     for st in sts:
         blob = blob_of(st)
         if blob[:7] == b'RASTATE': blob = state_patch.load_blob(st)
         blob = state_patch.patch(blob, ovl)
         la, fa, _, ta, _ = play(h, blob, a.frames, a.freeze_rng, None, None)
-        lb, fb, left, tb, dragged = play(h, blob, a.frames, a.freeze_rng, mods, scene)
+        lb, fb, left, tb, dragged = play(hs, blob, a.frames, a.freeze_rng, mods, scene)
         waiting = dict(play.waiting)
+        rl_log = dict(play.relinked)
         ca, cb = lockstep.changes(la), lockstep.changes(lb)
         ok = ca == cb
         lag = None if ok else lockstep.timing_lag(la, lb)
@@ -209,7 +272,7 @@ def one(file, a):
         if stop and not lockstep.bytes_behind(ta, tb): stop = None         # behind in combined states only
         shifted = late = None
         if stop and not odd:                     # later, not behind? half the window again (lockstep.py's rule)
-            ext = play(h, blob, a.frames * 3 // 2, a.freeze_rng, mods, scene)[0]
+            ext = play(hs, blob, a.frames * 3 // 2, a.freeze_rng, mods, scene)[0]
             fo, fh = lockstep.reach(la, len(ca)), lockstep.reach(ext, len(ca))
             if fh is not None:
                 if fh - fo <= lockstep.LATE_MAX: shifted, stop = fh - fo, None
@@ -217,7 +280,7 @@ def one(file, a):
         phase = None
         if stop and not odd:                     # the auto input's short presses missed by the frame's phase?
             d6 = lockstep.input_phase(lambda n: play(h, blob, n, a.freeze_rng, None, None),
-                                      lambda n: play(h, blob, n, a.freeze_rng, mods, scene), a.frames)
+                                      lambda n: play(hs, blob, n, a.freeze_rng, mods, scene), a.frames)
             if d6 is not None: phase, stop, late = (f'{late[0]} frames later' if late else 'behind', d6), None, None
         far = None if ok or lag is not None else lockstep.ahead(len(ca), len(cb))
         bad += not ok and lag is None and (bool(odd) or bool(stop))
@@ -226,13 +289,13 @@ def one(file, a):
         first = next((f for f, (x, y) in enumerate(zip(la, lb)) if x != y), None)
         shot_dir = None
         if a.shots and first is not None:        # both runs pictured around the first logic difference
-            shot_dir = os.path.join(BUILD, 'system_lockstep', 'shots', file[:-4])
+            shot_dir = os.path.join(a.log_dir, 'shots', file[:-4])
             os.makedirs(shot_dir, exist_ok=True)
             name = os.path.basename(st).replace('.state', '')
             fr = sorted({x for x in ([int(v) for v in a.shot_frames.split(',')] if a.shot_frames else
                                      (first - 30, first + 60, first + 300, first + 900, a.frames - 1)) if 0 <= x < a.frames})
             play(h, blob, a.frames, a.freeze_rng, None, None, {x: os.path.join(shot_dir, f'{name}_f{x:04d}_orig.png') for x in fr})
-            play(h, blob, a.frames, a.freeze_rng, mods, scene, {x: os.path.join(shot_dir, f'{name}_f{x:04d}_system.png') for x in fr})
+            play(hs, blob, a.frames, a.freeze_rng, mods, scene, {x: os.path.join(shot_dir, f'{name}_f{x:04d}_system.png') for x in fr})
         verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
                    (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
                     + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
@@ -253,10 +316,13 @@ def one(file, a):
                    + (f'; left original (saved inside): {" ".join(f"{x:08X}" for x in left[:12])}' if left else '')
                    + (f'; left original with them: {" ".join(f"{x:08X}" for x in dragged[:12])}' if dragged else '')
                    + (f'; loaded but never installed (its data changed before the load ended): '
-                      + ' '.join(f'{k} (frame {v})' for k, v in sorted(waiting.items())) if waiting else ''))
+                      + ' '.join(f'{k} (frame {v})' for k, v in sorted(waiting.items())) if waiting else '')
+                   + (f'; relinked: ' + '; '.join(f'{k} {v[0]}' + (f' ... {v[-1]}' if len(v) > 1 else '')
+                                                  + (f' ({len(v)} tries)' if len(v) > 2 else '')
+                                                  for k, v in sorted(rl_log.items())) if rl_log else ''))
     out.append(f'{len(sts)} states, {bad} with different logic')
-    os.makedirs(os.path.join(BUILD, 'system_lockstep'), exist_ok=True)
-    open(os.path.join(BUILD, 'system_lockstep', file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+    os.makedirs(a.log_dir, exist_ok=True)
+    open(os.path.join(a.log_dir, file + '.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
     return f'{file:14s} {out[-1]}'
 
 
@@ -274,6 +340,9 @@ def main():
     ap.add_argument('--shots', action='store_true', help='screenshots of both runs around the first logic difference')
     ap.add_argument('--only-state', help='only the states whose file name contains this')
     ap.add_argument('--shot-frames', help='with --shots: these frames (comma-separated) instead of around the difference')
+    ap.add_argument('--image', help='the system run plays this disc image (IMAGE.cue: the modules on its disc, so the '
+                    'game loads them itself), a second core beside the first')
+    ap.add_argument('--log-dir', default=os.path.join(BUILD, 'system_lockstep'), help="the logs' folder")
     a = ap.parse_args()
     files = [f.upper() if f.upper().endswith('.BIN') else f.upper() + '.BIN' for f in a.files] or sorted(
         f[:-2].upper() + '.BIN' for f in os.listdir(os.path.join(BUILD, 'src')) if f.endswith('.c'))
