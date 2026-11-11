@@ -15,6 +15,7 @@ export const store = {
   preset: null,           // the chosen preset's id
   enabledBy: {},          // preset id -> [mod ids on]
   targetBy: {},           // preset id -> the target chosen (none, cart, emulator)
+  saveTargetBy: {},       // preset id -> where it saves (internal, external)
   modSettings: {},        // mod id -> {setting: value}
   plan: null,
   selected: null,         // {type: 'item', id} or {type: 'folder', path: [...]}
@@ -44,6 +45,7 @@ export const store = {
     this.preset = this.item(sel.preset) && this.item(sel.preset).kind === 'preset' ? sel.preset : first && first.id;
     this.enabledBy = sel.enabled_by_preset || {};
     this.targetBy = sel.target_by_preset || {};
+    this.saveTargetBy = sel.save_target_by_preset || {};
     this.modSettings = sel.settings || {};
     if (!this.selected) this.selected = this.preset ? { type: 'item', id: this.preset } : null;
     this.job = state.job;
@@ -73,10 +75,17 @@ export const store = {
     const t = this.targetBy[p.id];
     return p.targets.includes(t) ? t : p.target;
   },
+  // where saves go: one of the target's save targets (internal memory or an external backup cartridge)
+  saveTarget() {
+    const p = this.presetItem();
+    const allowed = ((this.catalog && this.catalog.targets[this.target()]) || {}).saves || ['internal'];
+    const t = p && this.saveTargetBy[p.id];
+    return allowed.includes(t) ? t : (p && allowed.includes(p.save_target) ? p.save_target : allowed[0]);
+  },
   accepts() { const p = this.presetItem(); return !p || p.accepts !== 'none'; },
 
   selection() {
-    return { preset: this.preset, enabled: [...this.enabled()], settings: this.modSettings, target: this.target() };
+    return { preset: this.preset, enabled: [...this.enabled()], settings: this.modSettings, target: this.target(), save_target: this.saveTarget() };
   },
 
   setPreset(id) {
@@ -108,6 +117,13 @@ export const store = {
     this.targetBy[p.id] = t;
     this.changed();
   },
+  setSaveTarget(t) {
+    const p = this.presetItem();
+    const allowed = ((this.catalog && this.catalog.targets[this.target()]) || {}).saves || [];
+    if (!p || !allowed.includes(t) || this.saveTarget() === t) return;
+    this.saveTargetBy[p.id] = t;
+    this.changed();
+  },
   setSetting(id, key, value) {
     (this.modSettings[id] = this.modSettings[id] || {})[key] = value;
     this.changed();
@@ -131,7 +147,7 @@ export const store = {
 
   persist: debounce(function () {
     store.settings.selection = { preset: store.preset, enabled_by_preset: store.enabledBy, settings: store.modSettings,
-                                 target_by_preset: store.targetBy };
+                                 target_by_preset: store.targetBy, save_target_by_preset: store.saveTargetBy };
     api.saveSettings({ selection: store.settings.selection }).catch(() => {});
   }, 400),
 

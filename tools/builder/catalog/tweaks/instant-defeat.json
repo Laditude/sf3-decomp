@@ -1,0 +1,27 @@
+{
+  "format": 2,
+  "id": "tweak-instant-defeat",
+  "kind": "mod",
+  "name": "Instant defeat (hold Y)",
+  "status": "planned",
+  "order": 21,
+  "summary": "Hold Y in a battle and your whole force falls after every action.",
+  "description": [
+    "The original game's debug function. While you hold Y in a battle, every character in your force that still has HP is set to 0 HP after each action, so the battle is lost at once.",
+    "Button: Y, held, during a battle (controller 1). Useful for testing defeat scenes."
+  ],
+  "changes": [
+    "Y in a battle: your force falls after the next action"
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project",
+    "item": "debug-function",
+    "default_on": false
+  }
+}

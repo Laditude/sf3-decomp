@@ -7,12 +7,14 @@
   "order": 20,
   "summary": "For emulators: Definitive with the limits pushed.",
   "description": [
-    "Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with Extra characters and widescreen on.",
+    "Everything in Definitive, built for emulators, where the limits of a real Saturn don't apply. It starts with Extra characters and widescreen on, and Extra characters goes up to 126 here (Definitive stops at 100).",
+    "The chronological cut is always part of it, as in Definitive: the new opening menu offers Scenario 1, 2, 3 or the chronological cut.",
+    "Saves go to the emulator's internal memory by default; choose an external backup cartridge (512 KB) for the largest rosters. Original (untranslated) Japanese discs are accepted; without the English translation items the build is in Japanese.",
     "The long-term plan is for the same build to become the PC version."
   ],
   "changes": [
     "Everything in Definitive",
-    "Extra characters and widescreen to start with"
+    "Extra characters (up to 126) and widescreen to start with"
   ],
   "discs": [
     "S1",
@@ -25,7 +27,9 @@
     "campaign-s1",
     "campaign-s2",
     "pd-content",
-    "extended-items"
+    "extended-items",
+    "chronological-cut",
+    "new-opening-menu"
   ],
   "defaults": [
     "fix-boss-rules",
@@ -65,7 +69,6 @@
     "tp-thanatos-animation",
     "tp-titan-defeatable-with-orb",
     "tp-titan-hp-fix",
-    "chronological-cut",
     "extra-characters",
     "widescreen"
   ],

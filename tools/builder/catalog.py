@@ -24,19 +24,23 @@ FORMS = ('original', 'translated', 'either')
 SETTING_TYPES = ('bool', 'choice', 'int', 'seed', 'text', 'folder')
 ID_RE = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
 TARGETS = {
-    # what a build is for. ram/save: the budget the limits panel measures against (bytes)
-    'none': {'name': 'No cartridge', 'ram': 20480, 'save': 29548,
-             'text': 'A Saturn without the 4 MB RAM cartridge. Every edition has to work here unless it says otherwise.',
-             'ram_note': "About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced.",
-             'save_note': 'One save has to fit the internal memory: 510 blocks, 29,548 bytes.'},
-    'cart': {'name': '4 MB RAM cartridge', 'ram': 20480 + 4194304, 'save': 29548,
-             'text': 'A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves, so they still go to the internal memory.',
-             'ram_note': "The cartridge's 4 MB on top of the same estimated 20 KB.",
-             'save_note': 'The cartridge keeps no saves: one save still has to fit the internal memory, 29,548 bytes.'},
-    'emulator': {'name': 'Emulator', 'ram': 20480 + 4194304, 'save': 524288, 'save_estimate': True,
-                 'text': 'An emulator with its 4 MB cartridge option on and a large backup memory. For play on a computer, where the limits are pushed.',
-                 'ram_note': "Assumes the emulator's 4 MB cartridge option is on.",
-                 'save_note': 'An emulated 4 Mbit backup cartridge holds a file of about 524,288 bytes (an estimate); it is not on a real Saturn without that cartridge.'},
+    # what a build is for. ram: the budget the limits panel measures against (bytes). saves: where it may save
+    'none': {'name': 'No cartridge', 'ram': 20480, 'saves': ('internal', 'external'),
+             'text': 'A Saturn without the 4 MB RAM cartridge. Every edition has to work here unless it says otherwise. The cartridge slot is free, so saves can go to an external backup cartridge.',
+             'ram_note': "About 20 KB of the Saturn's main memory is free in every scene we measured; an estimate until the game's memory use is traced."},
+    'cart': {'name': '4 MB RAM cartridge', 'ram': 20480 + 4194304, 'saves': ('internal',),
+             'text': 'A Saturn with the 4 MB RAM cartridge in its slot. The cartridge holds no saves and fills the only slot, so saves go to the internal memory.',
+             'ram_note': "The cartridge's 4 MB on top of the same estimated 20 KB."},
+    'emulator': {'name': 'Emulator', 'ram': 20480 + 4194304, 'saves': ('internal', 'external'),
+                 'text': 'An emulator with its 4 MB cartridge option on. For play on a computer, where the limits are pushed. You choose where it saves: the internal memory or an emulated external backup cartridge.',
+                 'ram_note': "Assumes the emulator's 4 MB cartridge option is on."},
+}
+SAVE_TARGETS = {
+    # where a save goes: the file size it has to fit (bytes)
+    'internal': {'name': 'Internal memory', 'bytes': 29548, 'estimate': False,
+                 'text': "The Saturn's own memory: one save has to fit 510 blocks, 29,548 bytes."},
+    'external': {'name': 'External backup cartridge', 'bytes': 524288, 'estimate': True,
+                 'text': "A backup cartridge (512 KB, about 524,288 bytes; an estimate), real or emulated. On a real Saturn it takes the cartridge slot, so it can't be used with the 4 MB RAM cartridge."},
 }
 FILE_CATEGORIES = {      # what a player mod's data file may replace or add
     'text': 'Script text and menu text', 'names': 'Names (characters, places, items)', 'tables': 'Stat, price and item tables',
@@ -52,7 +56,8 @@ BADGES = ('SF3Sync', 'Premium Disc', 'Translation patcher')
 FIELDS = {'format', 'id', 'kind', 'name', 'category', 'summary', 'description', 'changes', 'discs', 'disc_forms',
           'applies_to', 'patch_data', 'options', 'settings', 'status', 'requires', 'conflicts', 'notes', 'source',
           'limits', 'order', 'includes', 'defaults', 'accepts', 'recipe', 'output_name', 'author', 'version', 'files',
-          'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer'}
+          'built_in', 'scenarios', 'excludes', 'targets', 'target', 'target_notes', 'developer', 'save_target',
+          'setting_ranges'}
 FOLDER_FILE = 'folder.json'
 MOD_FILE = 'mod.json'
 
@@ -100,7 +105,8 @@ class Catalog:
         items = {k: {kk: vv for kk, vv in m.items() if not kk.startswith('_') or kk in ('_file', '_user')}
                  for k, m in self.items.items()}
         return {'items': items, 'tree': self.tree(), 'problems': self.problems, 'slots': SLOT_NAMES,
-                'targets': {k: {'name': t['name'], 'text': t['text']} for k, t in TARGETS.items()},
+                'targets': {k: {'name': t['name'], 'text': t['text'], 'saves': list(t['saves'])} for k, t in TARGETS.items()},
+                'save_targets': {k: {'name': t['name'], 'text': t['text'], 'bytes': t['bytes']} for k, t in SAVE_TARGETS.items()},
                 'file_categories': FILE_CATEGORIES}
 
 
@@ -174,6 +180,9 @@ def load():
                 if x not in items: problems.append(f'{m["_file"]}: {key} names {x}, which isn\'t in the catalog')
                 elif key in ('includes', 'defaults', 'excludes') and items[x]['kind'] != 'mod':
                     problems.append(f'{m["_file"]}: {key} names {x}, a preset')
+    for m in items.values():
+        for x in (m.get('setting_ranges') or {}):
+            if x not in items: problems.append(f'{m["_file"]}: setting_ranges names {x}, which is not in the catalog')
     return Catalog(items, folders, problems)
 
 
@@ -213,6 +222,15 @@ def check_manifest(m, opts=None, base=None, mod_dir=False):
         e.append(f"target: {m['target']} must be one of the targets ({', '.join(m.get('targets') or TARGETS)})")
     for t in (m.get('target_notes') or {}):
         if t not in TARGETS: e.append(f"target_notes: {t} isn't a target ({', '.join(TARGETS)})")
+    if m.get('save_target') is not None and m['save_target'] not in SAVE_TARGETS:
+        e.append(f"save_target: {m['save_target']} isn't a save target ({', '.join(SAVE_TARGETS)})")
+    rng = m.get('setting_ranges')
+    if rng is not None:
+        if m.get('kind') != 'preset' or not isinstance(rng, dict): e.append("setting_ranges: an edition's {mod id: {setting: {min, max}}}")
+        else:
+            for mid, ss in rng.items():
+                if not isinstance(ss, dict) or any(not isinstance(v, dict) or set(v) - {'min', 'max'} for v in ss.values()):
+                    e.append(f'setting_ranges: {mid}: {{setting: {{min, max}}}}')
     if m.get('built_in') and m.get('kind', 'mod') != 'mod': e.append('built_in: only a mod can be built in')
     src = m.get('source')
     if src is not None and not isinstance(src, dict): e.append('source: an object {type, item, ...}')
@@ -280,7 +298,8 @@ def normalise(m, fpath, user=False):
     m.setdefault('disc_forms', {}); m.setdefault('patch_data', False); m.setdefault('built_in', False)
     m.setdefault('target_notes', {})
     if m['kind'] == 'preset':
-        m.setdefault('accepts', 'all'); m.setdefault('recipe', None)
+        m.setdefault('accepts', 'all'); m.setdefault('recipe', None); m.setdefault('setting_ranges', {})
+        m['save_target'] = m.get('save_target') or 'internal'
         m['targets'] = list(m.get('targets') or TARGETS)
         m['target'] = m.get('target') if m.get('target') in m['targets'] else m['targets'][0]
         m['scenarios'] = list(m.get('scenarios') or m['discs'])
@@ -294,18 +313,29 @@ def normalise(m, fpath, user=False):
 # ---------------------------------------------------------------------------------------------------------------
 # the plan for a selection
 
-def setting_values(m, given):
-    """the mod's settings with the player's values where valid, else the defaults"""
+def setting_range(s, ranges):
+    """the setting's (min, max), narrowed by the edition's setting_ranges ({setting: {min, max}})"""
+    r = (ranges or {}).get(s['id']) or {}
+    lo, hi = s.get('min'), s.get('max')
+    if r.get('min') is not None: lo = r['min'] if lo is None else max(lo, r['min'])
+    if r.get('max') is not None: hi = r['max'] if hi is None else min(hi, r['max'])
+    return lo, hi
+
+
+def setting_values(m, given, ranges=None):
+    """the mod's settings with the player's values where valid, else the defaults. RANGES: the edition's
+    narrower limits for them ({setting: {min, max}})"""
     out = {}
     for s in m.get('settings', []):
+        lo, hi = setting_range(s, ranges)
         v, d = (given or {}).get(s['id'], s.get('default')), s.get('default')
         t = s['type']
         try:
             if t == 'bool': v = bool(v)
             elif t in ('int', 'seed'):
                 v = int(v) if v not in (None, '') else d
-                if v is not None and 'min' in s: v = max(s['min'], v)
-                if v is not None and 'max' in s: v = min(s['max'], v)
+                if v is not None and lo is not None: v = max(lo, v)
+                if v is not None and hi is not None: v = min(hi, v)
             elif t == 'choice':
                 if v not in [c['value'] for c in s['choices']]: v = d
             else: v = '' if v is None else str(v)
@@ -321,6 +351,11 @@ def setting_values(m, given):
 # section 0 and docs/SAVES_AND_CAPACITY.md. The compact save and the extra characters are designed, not built yet,
 # so these figures are estimates.
 
+CHAR_MAX = 126                  # the engine's character limit (the Enhanced edition's top)
+RECORD_BYTES = 93               # the compact save's fixed record per character (SAVE_FORMAT.md section 3.1)
+ENEMY_RECORDS = 60 * 176        # the most a battle save adds: 60 enemy records
+
+
 def extra_ram(n):
     """bytes of main memory the characters above 60 take: 176 for a record, a friendship byte per partner already
     there, a half byte for the force list"""
@@ -328,11 +363,14 @@ def extra_ram(n):
 
 
 def compact_field_save(n):
-    return 3396 + (n + 1) // 2 + n * (n - 1) // 2 + 56 * n
+    """the field save of the compact layout: 3,396 bytes of fixed blocks, the force nibbles, the friendship triangle
+    and a fixed 93-byte record per character (the same in every game state)"""
+    return 3396 + (n + 1) // 2 + n * (n - 1) // 2 + RECORD_BYTES * n
 
 
 def compact_worst_save(n):
-    return compact_field_save(n) + 28 * n + 60 * 176
+    """the worst battle save: the field save plus 60 enemy records"""
+    return compact_field_save(n) + ENEMY_RECORDS
 
 
 def save_blocks(b):
@@ -341,32 +379,32 @@ def save_blocks(b):
 
 def characters_that_fit(save_max):
     n = 60
-    while n < 126 and compact_worst_save(n + 1) <= save_max: n += 1
+    while n < CHAR_MAX and compact_worst_save(n + 1) <= save_max: n += 1
     return n
 
 
-def cost_extra_characters(settings, target):
+def cost_extra_characters(settings, target, save_target='internal'):
     n = settings.get('count')
-    n = max(61, min(100, int(n if n is not None else 100)))
-    t = TARGETS[target]
+    n = max(61, min(CHAR_MAX, int(n if n is not None else 100)))
     worst, field = compact_worst_save(n), compact_field_save(n)
     ram = extra_ram(n)
+    fit_int = characters_that_fit(SAVE_TARGETS['internal']['bytes'])
     changes = [
-        {'id': 'characters', 'set': n, 'max': characters_that_fit(t['save']), 'estimate': False,
-         'note': 'Every character has friendship with every other. The tighter save format holds up to '
-                 f'{characters_that_fit(t["save"])} on this target.'},
+        {'id': 'characters', 'set': n, 'max': CHAR_MAX, 'estimate': False,
+         'note': 'Every character has friendship with every other. The tighter save holds up to '
+                 f'{fit_int} characters in the internal memory (worst battle save) and all {CHAR_MAX} in an external backup cartridge.'},
         {'id': 'save', 'set': worst, 'estimate': True, 'unit': 'bytes',
-         'note': f'Worst case, in a big battle: {save_blocks(worst)} of the internal memory\'s 510 blocks. Outside battle '
-                 f'{field:,} bytes ({save_blocks(field)} blocks).'},
+         'note': f"Worst case, a battle with 60 enemies: {worst:,} bytes, {save_blocks(worst)} of the internal memory's 510 blocks. "
+                 f'In the field it is always {field:,} bytes ({save_blocks(field)} blocks), whatever has happened.'},
         {'id': 'ram', 'add': ram, 'estimate': True},
     ]
     issues = []
     spare = TARGETS['none']['ram']
     if target == 'none' and ram >= spare * 0.25:
         issues.append({'level': 'warn', 'fix': {'target': 'cart'},
-                       'text': f'{n} characters take about {ram:,} bytes of the roughly {spare:,} bytes of spare memory a Saturn '
-                               f'without the cartridge is sure to have (an estimate). The data files that grow with them aren\'t '
-                               f'counted yet. The 4 MB cartridge removes the worry.'})
+                       'text': f"{n} characters take about {ram:,} bytes of the roughly {spare:,} bytes of spare memory a Saturn "
+                               f"without the cartridge is sure to have (an estimate). The data files that grow with them aren't "
+                               f"counted yet. The 4 MB cartridge removes the worry."})
     return changes, issues
 
 
@@ -401,6 +439,9 @@ def plan(cat, sel, env):
         return {'preset': None, 'on': [], 'issues': [{'level': 'bad', 'text': 'The catalog has no presets.'}],
                 'can_build': False, 'reasons': ['The catalog has no presets.'], 'discs': [], 'limits': []}
     target = sel.get('target') if sel.get('target') in preset['targets'] else preset['target']
+    save_targets = list(TARGETS[target]['saves'])         # where this target can save; the player picks one
+    save_target = sel.get('save_target') if sel.get('save_target') in save_targets else (
+        preset['save_target'] if preset['save_target'] in save_targets else save_targets[0])
     unavailable = unavailable_for(cat, preset)
     locked = [i for i in preset['includes'] if i in cat.items]
     built_in = [i for i, m in cat.items.items() if m['built_in'] and m['kind'] == 'mod']
@@ -472,18 +513,20 @@ def plan(cat, sel, env):
     for s_ in japanese_original:
         if not any(cat.items[i].get('x-translation') and s_ in (cat.items[i]['applies_to'] or [s_]) for i in on):
             issues.append({'level': 'info', 'text': f'{SLOT_NAMES[s_]} is the original Japanese disc and no English translation '
-                                                    f'item is on for it, so it builds in Japanese.'})
+                                                    f'item is on for it, so it builds in Japanese (the English translation items '
+                                                    f'under Text and art make it English).'})
     # limits: the preset's, then each mod's changes in order, then the target's budgets
     limits, order, tinfo = {}, [], TARGETS[target]
     for lim in preset['limits']:
         limits[lim['id']] = dict(lim); order.append(lim['id'])
-    settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i)) for i in on}
+    settings = {i: setting_values(cat.items[i], (sel.get('settings') or {}).get(i), preset['setting_ranges'].get(i))
+                for i in on}
     for i in on:
         changes = list(cat.items[i]['limits'])
         for ch in list(changes):
             if ch.get('cost'):
                 changes.remove(ch)
-                more, more_issues = COSTS[ch['cost']](settings[i], target)
+                more, more_issues = COSTS[ch['cost']](settings[i], target, save_target)
                 changes += more
                 for x in more_issues: issues.append(dict(x, item=i))
         for ch in changes:
@@ -498,12 +541,22 @@ def plan(cat, sel, env):
     if 'ram' in limits:                                   # the target's budgets
         limits['ram'].update(max=tinfo['ram'], unit='bytes', estimate=True)
         limits['ram']['note'] = (limits['ram'].get('note', '') + ' ' + tinfo['ram_note']).strip()
-    if 'save' in limits:
+    sinfo = SAVE_TARGETS[save_target]
+    fits_internal = None
+    if 'save' in limits:                                  # the chosen save target's budget: save size is a limit like RAM
         sv = limits['save']
         if isinstance(sv.get('value'), (int, float)):
-            sv['max'] = tinfo['save']; sv['unit'] = 'bytes'
-            if tinfo.get('save_estimate'): sv['estimate'] = True
-            if target != 'none': sv['note'] = (sv.get('note', '') + ' ' + tinfo['save_note']).strip()
+            sv['max'] = sinfo['bytes']; sv['unit'] = 'bytes'
+            if sinfo['estimate']: sv['estimate'] = True
+            sv['note'] = (sv.get('note', '') + ' ' + sinfo['text']).strip()
+            fits_internal = sv['value'] <= SAVE_TARGETS['internal']['bytes']
+            where = sinfo['name']
+            if fits_internal and save_target == 'internal': detail = f'fits, {save_blocks(sv["value"])} of 510 blocks'
+            elif fits_internal: detail = 'it would fit the internal memory too'
+            elif save_target == 'external': detail = "needed: it doesn't fit the internal memory"
+            else: detail = "doesn't fit: needs the external backup cartridge"
+            limits['save_where'] = {'id': 'save_where', 'label': 'Saves to', 'text': f'{where} ({detail})'}
+            order.insert(order.index('save') + 1, 'save_where')
     ram_used = limits.get('ram', {}).get('value') or 0
     needs_cart = ram_used > TARGETS['none']['ram']
     cart_text = {'none': 'Not used' if not needs_cart else 'Needed, and this target has none',
@@ -527,6 +580,21 @@ def plan(cat, sel, env):
                 issues.append({'level': 'bad', 'fix': cart_fix,
                                'text': f'This build needs more spare memory than {tinfo["name"].lower()} has '
                                        f'({v:,.0f} of {mx:,.0f} bytes).' + (' Choose the 4 MB cartridge.' if cart_fix and target == 'none' else '')})
+            elif k == 'save':
+                where = sinfo['name'].lower()
+                if save_target == 'internal' and 'external' in save_targets:
+                    fix = {'save_target': 'external'}
+                    why = (f"The save ({v:,.0f} bytes) doesn't fit the {where} ({mx:,.0f} bytes). It needs the external "
+                           f'backup cartridge: choose it under "Saves to", or use fewer characters.')
+                elif save_target == 'internal':
+                    fix = None
+                    why = (f"The save ({v:,.0f} bytes) doesn't fit the {where} ({mx:,.0f} bytes), and this target has no slot for "
+                           f"an external backup cartridge (the 4 MB RAM cartridge takes it). Use fewer characters, or build for "
+                           f"No cartridge or the emulator.")
+                else:
+                    fix = None
+                    why = f"The save ({v:,.0f} bytes) doesn't fit the {where} ({mx:,.0f} bytes)."
+                issues.append({'level': 'bad', 'text': why, 'fix': fix})
             else:
                 issues.append({'level': 'bad', 'text': f'{lim["label"]}: {v:,.0f} is more than the {mx:,.0f} that fit.'})
         lout.append(lim)
@@ -549,7 +617,9 @@ def plan(cat, sel, env):
     files = [dict(f, mod=i) for i in on for f in cat.items[i]['files']]
     result = {'preset': preset['id'], 'on': on, 'locked': locked, 'ignored': ignored, 'planned': planned,
               'built_in': built_in, 'unavailable': unavailable, 'target': target, 'targets': preset['targets'],
-              'needs_cart': needs_cart,
+              'needs_cart': needs_cart, 'save_target': save_target, 'save_targets': save_targets,
+              'fits_internal': fits_internal, 'needs_backup': fits_internal is False,
+              'setting_ranges': preset['setting_ranges'],
               'issues': issues, 'discs': dl, 'patch': patch, 'limits': lout, 'files': files,
               'options': sorted({o for i in on for o in cat.items[i]['options']}),
               'settings': settings,

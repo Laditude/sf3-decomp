@@ -3,7 +3,7 @@
   "format": 1,
   "reference_count": 60,
   "capacity": 100,
-  "_capacity": "The roster size is a build-time choice (11 Nov 2026, the user): the base Definitive keeps S3's 60 characters and the original save format; the option Extra characters raises it to any count from 61 to 'capacity' (100) and uses the compact save (docs/SAVE_FORMAT.md). Complete (S1 or S2 alone, no cartridge) keeps 60.",
+  "_capacity": "The roster size is a build-time choice (11 Nov 2026, the user): the base Definitive keeps S3's 60 characters and the original save format; the option Extra characters raises it to any count from 61 to 'capacity' (100) and uses the compact save (docs/SAVE_FORMAT.md). Complete (S1 or S2 alone, no cartridge) keeps 60. The Enhanced edition offers up to 126 (the engine's maximum; builder catalog, 11 Nov 2026): this registry's capacity (100) and the generated headers still stop at 100 until the engine work raises them.",
   "record_size": "0xB0",
 
   "ids": {
@@ -52,9 +52,10 @@
   },
 
   "record": {
-    "_about": "The 0xB0-byte record (docs/SAVE_FORMAT.md §2): which bytes the compact save keeps, which the loader rebuilds and from what. kept = changes in play; derived = rebuilt from data on load; name = from data unless renameable; battle = kept only while the character is in a battle or holds a lasting status (a sparse block); zero = never set for characters.",
-    "kept":    ["0x10-0x18", "0x24-0x29", "0x2C-0x37", "0x47", "0x62-0x71", "0x78-0x7B", "0x82-0x84", "0x95-0x97", "0xA3"],
-    "derived": {"0x0F": "start row +3", "0x19-0x23": "class row +0x5C-+0x66", "0x4E-0x61": "class row +0x67-+0x7A", "0x38-0x43": "class row +0x4E-+0x59 by weapon skill level", "0x2A-0x2B, 0x85-0x94, 0xA6, 0xAA, 0xAB, 0xAE": "x002_recompute"},
+    "_about": "The 0xB0-byte record (docs/SAVE_FORMAT.md §2): which bytes the compact save keeps, which the loader rebuilds and from what. kept = saved; derived = rebuilt from data on load; name = from data, saved only for the renameable heroes; battle = battle data, ALWAYS saved at a fixed size (decision 11 Nov 2026: nothing is saved only when set); zero = never set for characters (monster-record fields: monsters come from the monster table and are never saved). The saved record is kept + battle = 93 bytes, fixed (SAVE_FORMAT.md section 3.1). 0x47 is S2's guest/escort byte.",
+    "saved_bytes": 93,
+    "kept":    ["0x10-0x18", "0x19-0x23", "0x24-0x29", "0x2C-0x37", "0x47", "0x62-0x71", "0x78-0x7B", "0x82-0x84", "0x95-0x97", "0xA3"],
+    "derived": {"0x0F": "start row +3", "0x4E-0x61": "class row +0x67-+0x7A", "0x38-0x43": "class row +0x4E-+0x59 by weapon skill level", "0x2A-0x2B, 0x85-0x94, 0xA6, 0xAA, 0xAB, 0xAE": "x002_recompute"},
     "name": "0x00-0x0E",
     "battle": ["0x45", "0x74-0x77", "0x7C-0x7E", "0x80-0x81", "0x98-0x99", "0x9B-0xA2", "0xA4-0xA5", "0xA7-0xA9", "0xAC", "0xAF"],
     "zero": ["0x44", "0x46", "0x48-0x4D", "0x72-0x73", "0x7F", "0x9A", "0xAD"]

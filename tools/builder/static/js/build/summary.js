@@ -24,6 +24,7 @@ export function mountSummary(pane) {
         h('div', { class: 'muted small' }, p.summary)),
       // the target: what the build is for. The limits and warnings follow it
       targetBlock(plan, p, cat),
+      saveBlock(plan, cat),
       // limits, up front: they change as you choose
       plan.limits.length ? h('div', { class: 'sum-block' }, h('h4', null, `Limits: ${cat.targets[plan.target].name}`), plan.limits.map(meter)) : null,
       // what's on
@@ -91,8 +92,29 @@ function targetBlock(plan, p, cat) {
     one ? h('div', { class: 'muted small' }, `${p.name} is built for this target only.`) : null);
 }
 
+// where saves go: the internal memory or an external backup cartridge, as far as the target allows. The save size
+// (in the limits below) is measured against it
+function saveBlock(plan, cat) {
+  const allowed = plan.save_targets || ['internal'];
+  return h('div', { class: 'sum-block' },
+    h('h4', null, 'Saves to'),
+    h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Where the game saves' },
+      Object.keys(cat.save_targets).map(t => {
+        const ok = allowed.includes(t), on = plan.save_target === t;
+        return h('button', {
+          class: 'seg-btn', type: 'button', role: 'radio', 'aria-checked': String(on), disabled: !ok || undefined,
+          title: ok ? cat.save_targets[t].text : `${cat.targets[plan.target].name} can't save here.`,
+          onclick: () => store.setSaveTarget(t),
+        }, cat.save_targets[t].name);
+      })),
+    h('div', { class: 'muted small' }, cat.save_targets[plan.save_target].text),
+    allowed.length === 1 ? h('div', { class: 'muted small' }, `${cat.targets[plan.target].name} saves to the internal memory only.`) : null);
+}
+
 function issue(x) {
   const fix = x.fix && (x.fix.enable ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.toggle(x.fix.enable, true) }, 'Turn on')
+    : x.fix.save_target ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setSaveTarget(x.fix.save_target) },
+        'Use ' + store.catalog.save_targets[x.fix.save_target].name.toLowerCase())
     : x.fix.target ? h('button', { class: 'btn btn-sm', type: 'button', onclick: () => store.setTarget(x.fix.target) },
         'Use ' + store.catalog.targets[x.fix.target].name)
     : x.fix.disable ? h('button', { class: 'btn btn-sm', type: 'button', title: 'Turn off ' + ((store.item(x.fix.disable) || {}).name || ''),

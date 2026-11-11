@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-sc1-character-weapons-in-sc2",
   "kind": "mod",
-  "name": "Scenario 1 weapons in Scenario 2's finale",
+  "name": "Scenario 1 weapons in Scenario 2",
   "status": "planned",
-  "order": 80,
-  "summary": "Scenario 1's characters keep their own weapons in Scenario 2's final battle.",
+  "order": 60,
+  "summary": "Scenario 1's characters keep their own weapons in Scenario 2, including the final battle.",
   "applies_to": [
     "S2"
   ],

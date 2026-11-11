@@ -1,0 +1,28 @@
+{
+  "format": 2,
+  "id": "tweak-control-monsters",
+  "kind": "mod",
+  "name": "Control monsters in combat scenes (Start on controller 2)",
+  "status": "planned",
+  "order": 25,
+  "summary": "Press Start on the second controller during a combat scene to control every unit, monsters included.",
+  "description": [
+    "The original game's debug function (its Japanese name was \"Sousa\", operation). Pressing Start on the second controller during a combat scene switches player control of every unit on or off, monsters too; monsters can then use the free-look cursor. The game shows \"Sousa On\" or \"Sousa Off\".",
+    "Button: Start on controller 2, during a combat scene. The setting stays on, and is saved with the game, until you press it again."
+  ],
+  "changes": [
+    "Start on controller 2 in a combat scene: you control every unit"
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project",
+    "item": "debug-function",
+    "default_on": false
+  },
+  "notes": "The setting is saved with the game. The tweak will switch it off when a save is loaded, or show its on/off text, so it can't be left on by accident."
+}
