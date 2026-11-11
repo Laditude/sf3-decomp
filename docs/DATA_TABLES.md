@@ -54,7 +54,7 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/diff_overrides.py` | an edited copy of the merged tables -> override rows (§7); `--schema BASE`: what changed since an older copy |
 | `tools/data/schema_doc.py` | writes §11 from the tables' column definitions (`--check`: is this file current) |
 | `tools/data/common.py` | discs, text, column codecs, CSV, the round trip, `ArrayTable` (records by id) and `ListTable` (records to an end mark) |
-| `tools/data/items.py`, `spells.py`, `specials.py`, `classes.py`, `characters.py`, `monsters.py`, `friendship.py` | the tables: reader, writer, columns; `python -I <table>.py [DISC]` runs the round trip |
+| `tools/data/items.py`, `spells.py`, `specials.py`, `classes.py`, `characters.py`, `monsters.py`, `friendship.py`, `art.py` (§9a) | the tables: reader, writer, columns; `python -I <table>.py [DISC]` runs the round trip |
 
 Discs: `tools/text/x5lib.py` `DISCS` (the translated images: S1 MK-81383, S2 GS-9188, S3 GS-9203, PD 6106979). Run
 everything with `python -I`.
@@ -240,33 +240,41 @@ request.
 | support_bonuses.type_name | only types 2, 4, 8, 10, 12 are named by code; the rest are not named by code |
 | items.flags 0x20, 0x40 | names from the registry ("rare message only", "healing (higher tier)") are not confirmed |
 
-## 9a. Faces, sprites and models (`tools/data/refs.py`, 11 Nov 2026)
+## 9a. Art mappings: faces, portraits, sprites, icons, models (`tools/data/art.py`, 11 Nov 2026)
 
-The tables that say which file and where each portrait, sprite set and combat model comes from, in the same pattern
-(stored and info columns, per disc, raw ids, the round trip): `python -I tools/data/refs.py` writes
-`Work/data/<disc>/<table>.csv` and `Work/data/refs_report.txt`. Every table rebuilds its bytes on every disc that has
-it (38 table-disc pairs, all identical). Not yet in `extract.py` / the merge: per-disc tables for now.
+Which picture, sprite sheet or model belongs to which character, tier, NPC, monster, item or spell. Tables like the
+others (per disc, raw ids, the round trip; `extract.py` writes them, `merge.py` merges them under the project's ids).
+A cell names an **asset**: `<FILE>:<n>`, a KAO block, a FACE64 slot, an icon, a sprite sheet or a model's sub-model
+(the pictures are in `Work/data/<disc>/portraits`, `icons`, `sprites`: `DATA_FORMATS.md` §6-6b); in the merged tables
+`<disc>/<FILE>:<n>`, so a row whose discs use their own pictures shows them in its `@<disc>` cells. The module bytes
+hold file ids, offsets, sectors and sizes; the writers work them out from where the assets are in the built files
+(a bigger picture moves the ones after it, and nothing in the CSV changes). What is neither mapping nor derivable (the
+'none' form of a few entries, the sprite rows' order, S2's first model files) is in
+`Work/data/<disc>/art/<table>.json`, written when the table is read. Every table rebuilds its module bytes on every
+disc that has it (round trips in `Work/data/report.txt`).
 
-| Table | Where (file offsets; S3's address) | Rows | Discs | What |
+| Table | Key | Asset / values | Module bytes it writes (S3 address) | Discs |
 |---|---|---|---|---|
-| `faces` | X022's last 300 x 12 bytes (S1, S2: 256; 0x060765B0) | a face | all | face -> KAO file (directory index), offset, size; info: character and tier for faces c + 60 x tier |
-| `npc_faces` | X002 +0x33B0 (S3), +0x3460 (PD), +0x2D14 (S2), +0x2A0C (S1); -1 ended | a key | all | a sprite's key (its sprite data +0x22) -> face; 6-byte rows {s16 key, u16 face, u16 face_b} on S3 and the PD, 4-byte {s16, u8, u8} on S1 and S2. S3's `x002_portrait` reads only `face` |
-| `portrait_slots` | X017 +0x58C8 (0x0608D8C8) and its copies in X008 and X025 (S1: X008, X032) | 256: file x 64 + character | all | the FACE64 byte offset per tier [file][character][tier] (u32; x017_face_draw indexes face x 4 + file x 256 + tier); info: the slots |
-| `monster_portraits` | X017 +0x68C8 (0x0608E8C8) and its copy in X008 (S1: and X032) | a FACE64M slot | all | the monster classes (record +0x78) that show FACE64M slot n: s16 lists split by 999, -1 ended |
-| `party_sprites` | X007 +0x8150 (0x0605C650; PD +0x8110; S2 +0x7EAC, 38 rows) | 60 | S2, S3, PD | 28-byte rows {s16 character, u16 CBPnn file, per tier: map set, HUD figure {u16 sector, u16 size / 16}}; searched by character |
-| `field_sprites` | X022 +0x5EE0 (0x06075EE0; S2 +0x54E4, 20 rows) | 60 | S2, S3, PD | the same rows for CBFnn: per tier the small (variant 0) and the full (variant 1) set |
-| `leader_sprites` | X008 +0x6BF4 (0x0605B0F4; PD +0x6BFC; S2 +0x6B84); -1 ended | 3 (S2 1) | S2, S3, PD | the same rows for CBWnn (x008_char_sprite reads each tier's second set) |
-| `monster_figures` | X007 +0x87E0 (0x0605CCE0; PD +0x87A0; S2 +0x82D4) | 192 | S2, S3, PD | HUD figure in ENEMY.CHP by monster sprite index {u16 sector, u16 size / 16} |
-| `monster_sprites` | X007 +0x8AE0 (0x0605CFE0; PD +0x8AA0; S2 +0x85D4) | 192 | S2, S3, PD | map sprite set in ENEMYS.CHP / ENEMYS2.CHP, the same rows |
-| `model_packs` | X014 +0x12A00 (0x0609AA00; PD +0x12AB4) | S3 59, PD 60 | S3, PD | character -> {X8PCnnX file, bytes a sub-model takes, the sub-models present (bit tier x 4 + slot)}; S3's row 59 (Jane) would be the next table's bytes, the PD has its own |
-| `model_sets` | X014 +0x125C4 (S2 0x0609A5C4) | 40 | S2 | character -> {first X8PCnnA-H file, a nibble per tier x 4 + slot (slot k in bits 4k of the u32): file first + nibble, 15 none} |
-| `model_files` | X014 +0xF5A8 (S1 0x060975A8) | 313 | S1 | model -> X8PC file (u32): characters 8 a character (21 x 8), then the monster models from 168 (X8PC700-839, 900-904) |
-| `monster_models` | X014 +0x14ED0 (0x0609CED0; PD +0x14F78; S2 +0x12528) | 13-30 | S2, S3, PD | the monsters drawn with another monster's model: byte pairs to 0xFF (S2: u16 pairs to 0xFFFF); not listed: its own id |
+| `dialogue_faces` | face (c + 60 x tier for characters, NPC faces above) | `portrait`: a KAO block | X022's face table, its last 300 x 12 bytes (S1, S2: 256; 0x060765B0): {KAO file id, block offset, slot size} | all |
+| `npc_faces` | a sprite's key (its sprite data +0x22) | `face`, `face_b` (face ids; S3's code reads `face`) | X002 0x0602D3B0 list, -1 ended (S1 +0x2A0C, S2 +0x2D14 with 4-byte rows) | all |
+| `portrait_slots` | row = FACE64 file x 64 + index (character c: (c / 20) x 64 + c; FACE64D from 0xC0) | `tier0`-`tier3`: the slot in the row's FACE64 file | X017 0x0608D8C8 [4][64][4] u32 offsets, copies in X008 and X025 (S1: X032) | all |
+| `monster_portraits` | FACE64M slot | `classes` shown with it | X017 0x0608E8C8 (groups split by 999, -1 ended), copy in X008 (S1: X032) | all |
+| `character_sprites` | character, tier | `battle_sprite`, `hud_figure` (CBPnn), `field_sprite_small`, `field_sprite` (CBFnn), `walk_sprite_small`, `walk_sprite` (CBWnn): sheets | X007 0x0605C650, X022 0x06075EE0, X008 0x0605B0F4 rows {character, file, per tier two {sector, size / 16}} | S2, S3, PD |
+| `monster_sprite_sets` | monster sprite index | `hud_figure` (ENEMY.CHP), `map_sprite` (ENEMYS.CHP = ENEMYS2.CHP): sheets | X007 0x0605CCE0, 0x0605CFE0: 192 x {sector, size / 16} | S2, S3, PD |
+| `item_icons` | item | `icon`: an ITEM_CG picture | X011 0x0606BAAC u32 offsets, copies in X021 and X026 (S2 on) | all |
+| `spell_icons` | spell | `icon`: an ITEM_CG picture | X011 0x0606B980 u32 offsets from the first spell icon, copies in X021, X026 (S2 on), X032 | all |
+| `combat_models` | character, tier, slot | `model`: S3 / PD a sub-model (container) of the character's X8PCnnX pack (n counts the present ones in tier x 4 + slot order); S1 / S2 an X8PC file | X014 0x0609AA00 packs {file, stride (the file's container spacing), mask} (S3 59 rows, the PD 60); S2 0x0609A5C4 {first file, nibbles}; S1 0x060975A8 u32 files | all |
+| `monster_model_files` | monster model | `file`: an X8PC file | X014 S1 0x060975A8 + 4 x (168 + model) (the other discs find it by rule) | S1 |
+| `monster_models_s2` | monster (S2's id) | `model` | X014 S2 0x0609A528 u16 pairs to 0xFFFF (S3's and the PD's are `monster_aliases`) | S2 |
 
-Not on a disc: S1 keeps no party, field or leader rows of this layout (its X008 has 52-byte sprite rows, not done)
-and no ENEMY*.CHP; S1's monster -> model is a chain of compares in X014's code (0x06091ED4), not a table. The writers
-refuse a list that outgrows the disc's (npc_faces, leader_sprites, monster_portraits, monster_models): a longer one
-needs the builder to move it.
+Notes:
+- `item_icons` and the items table's `icon_offset` both write X011's item offsets (the items table's column predates
+  the mapping; it should become info: left to the items table's owner).
+- S1 keeps no party, field or leader rows of this layout (its X008 has 52-byte rows, not mapped) and no ENEMY*.CHP;
+  S1's monster -> model is a chain of compares in X014's code (0x06091ED4), not a table.
+- The writers refuse lists that outgrow the disc's (npc_faces, monster_portraits, monster_models_s2) and sprite rows
+  whose sets are in more than one file; an asset of another disc must be copied into this disc's file first.
+- Not in the overrides yet (`data/overrides`): the art tables are merged but not in `MERGED_TABLES`.
 
 ## 10. Later work
 
@@ -277,7 +285,7 @@ needs the builder to move it.
   ?, ?} rows before the effect list: meaning unknown), spell menu icons (X011 0x0606B980: the spell icons' offsets,
   `DATA_FORMATS.md` icons), item icon offset copies (X021, X026, X032), monster art tables not in §9a (X007 battle
   music, X014 unit kinds and scale: `MONSTER_BANKS.md`), friendship-level names, the difficulty multipliers. The NPC
-  faces, portraits, sprite rows and model tables are §9a.
+  faces, portraits, sprite rows, icons and model tables are §9a.
 - **The build side:** packing the merged tables into the engine's binaries (items: `items.pack_merged`), the per-disc
   id lookups (§4.2), the widened id fields.
 
@@ -893,5 +901,135 @@ Key: rank.
 | `magic_skill1` | u8 | magic bonus at weapon skill level 1 (by the weapon's spell_rank) | X013 0x06086D04 + 5 x skill level + rank (x013_weapon_table 0x06081A54) |
 | `magic_skill2` | u8 | magic bonus at weapon skill level 2 (by the weapon's spell_rank) | X013 0x06086D04 + 5 x skill level + rank (x013_weapon_table 0x06081A54) |
 | `magic_skill3` | u8 | magic bonus at weapon skill level 3 (by the weapon's spell_rank) | X013 0x06086D04 + 5 x skill level + rank (x013_weapon_table 0x06081A54) |
+
+### dialogue_faces
+
+Key: face.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `face` | id/hex 16 | face id: a character's c + 60 x tier (S1, S2: one promotion), NPC faces above | X022 say_face, X002 export 67 portrait_id |
+| `character` | info |  |  |
+| `tier` | info |  |  |
+| `character_name` | info |  |  |
+| `portrait` | raw 0 B | the dialogue face: a KAO block ('KAO005.DAT:1') (an asset name, '<FILE>:<n>'; empty: none) | X022 face table (the module's last 300 x 12 bytes on S3 and the PD, 256 on S1 and S2; 0x060765B0 on S3): {KAO file id, the block's offset, its slot size}, worked out from the asset |
+
+### npc_faces
+
+Key: key.
+
+Record: X002 NPC face list (x002_portrait 0x0602B918: 0x0602D3B0 on S3, -1 ended). The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `key` | id/hex 16 | the sprite's key (its sprite data +0x22: a room sprite code, a battle sprite 0xC8 + n, ...) | +0 |
+| `face` | id/hex 16 | its dialogue face (dialogue_faces) | +2 |
+| `face_b` | id/hex 16 | a second face (S3's portrait code reads only the first; on the discs the two are equal or 0) | +4 |
+
+### portrait_slots
+
+Key: row.
+
+Record: X017 FACE_OFF 0x0608D8C8 (S3) [file][character][tier] u32 byte offsets (copies X008, X025 / X032); x017_face_draw. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `row` | id/hex 16 | file x 64 + index: character c's status portrait is row (c / 20) x 64 + c (FACE64A-C); the rows from 0xC0 are FACE64D's |  |
+| `file` | info | the FACE64 file the row's offsets point into |  |
+| `index` | info |  |  |
+| `character_name` | info |  |  |
+| `tier0` | u8 | promotion tier 0: the slot in the row's FACE64 file (empty: none) | +0 |
+| `tier1` | u8 | promotion tier 1: the slot in the row's FACE64 file (empty: none) | +4 |
+| `tier2` | u8 | promotion tier 2: the slot in the row's FACE64 file (empty: none) | +8 |
+| `tier3` | u8 | promotion tier 3: the slot in the row's FACE64 file (empty: none) | +12 |
+
+### monster_portraits
+
+Key: slot.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `slot` | u8 | the FACE64M slot (portrait 0x80 \| slot) | X017 NPC_FACES 0x0608E8C8 (S3; s16 classes, a group per FACE64M slot split by 999, -1 ended; copy in X008) |
+| `classes` | raw 0 B | the monster classes (record +0x78) shown with it, space-separated hex | X017 NPC_FACES 0x0608E8C8 (S3; s16 classes, a group per FACE64M slot split by 999, -1 ended; copy in X008) |
+| `class_names` | info |  |  |
+
+### character_sprites
+
+Key: character, tier.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `character` | id/hex 8 | character id (refers to characters) |  |
+| `tier` | u8 | promotion tier (X002 export 37) |  |
+| `character_name` | info |  |  |
+| `battle_sprite` | raw 0 B | the battle map sprite set (party row, CBPnn sheet) (an asset name, '<FILE>:<n>'; empty: none) | sprite rows, 28 bytes {s16 character, u16 file, per tier two {u16 sector, u16 size / 16}}: X007 0x0605C650 (party), X022 0x06075EE0 (field), X008 0x0605B0F4 (leaders) on S3; sector and size from the sheet |
+| `hud_figure` | raw 0 B | the combat HUD figure (party row, CBPnn sheet) (an asset name, '<FILE>:<n>'; empty: none) | sprite rows, 28 bytes {s16 character, u16 file, per tier two {u16 sector, u16 size / 16}}: X007 0x0605C650 (party), X022 0x06075EE0 (field), X008 0x0605B0F4 (leaders) on S3; sector and size from the sheet |
+| `field_sprite_small` | raw 0 B | the small field set, variant 0 (field row, CBFnn sheet) (an asset name, '<FILE>:<n>'; empty: none) | sprite rows, 28 bytes {s16 character, u16 file, per tier two {u16 sector, u16 size / 16}}: X007 0x0605C650 (party), X022 0x06075EE0 (field), X008 0x0605B0F4 (leaders) on S3; sector and size from the sheet |
+| `field_sprite` | raw 0 B | the full field set, variant 1 (field row, CBFnn sheet) (an asset name, '<FILE>:<n>'; empty: none) | sprite rows, 28 bytes {s16 character, u16 file, per tier two {u16 sector, u16 size / 16}}: X007 0x0605C650 (party), X022 0x06075EE0 (field), X008 0x0605B0F4 (leaders) on S3; sector and size from the sheet |
+| `walk_sprite_small` | raw 0 B | the leader's first set (leader row, CBWnn sheet) (an asset name, '<FILE>:<n>'; empty: none) | sprite rows, 28 bytes {s16 character, u16 file, per tier two {u16 sector, u16 size / 16}}: X007 0x0605C650 (party), X022 0x06075EE0 (field), X008 0x0605B0F4 (leaders) on S3; sector and size from the sheet |
+| `walk_sprite` | raw 0 B | the leader's field-walk set (leader row, CBWnn sheet; x008_char_sprite) (an asset name, '<FILE>:<n>'; empty: none) | sprite rows, 28 bytes {s16 character, u16 file, per tier two {u16 sector, u16 size / 16}}: X007 0x0605C650 (party), X022 0x06075EE0 (field), X008 0x0605B0F4 (leaders) on S3; sector and size from the sheet |
+
+### monster_sprite_sets
+
+Key: sprite.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `sprite` | id/hex 8 | the monster sprite index (X005 export 39 of the class) |  |
+| `hud_figure` | raw 0 B | the HUD figure (an ENEMY.CHP sheet) (an asset name, '<FILE>:<n>'; empty: none) | X007 monster sprite sets, 192 x {u16 sector, u16 size / 16} (0x0605CCE0 HUD figures, 0x0605CFE0 map sets on S3) |
+| `map_sprite` | raw 0 B | the map sprite set (an ENEMYS.CHP sheet; ENEMYS2.CHP is the same file, loaded by turns) (an asset name, '<FILE>:<n>'; empty: none) | X007 monster sprite sets, 192 x {u16 sector, u16 size / 16} (0x0605CCE0 HUD figures, 0x0605CFE0 map sets on S3) |
+
+### item_icons
+
+Key: item.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `item` | id/hex 16 | item id (refers to items) |  |
+| `item_name` | info |  |  |
+| `icon` | raw 0 B | its icon ('ITEM_CG.DAT:<n>') (an asset name, '<FILE>:<n>'; empty: none) | X011 item icon offsets (u32, the picture's byte offset in ITEM_CG.DAT; copies in X021 and X026 (S2 on)) |
+
+### spell_icons
+
+Key: spell.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `spell` | id/hex 8 | spell id (refers to spells) |  |
+| `spell_name` | info |  |  |
+| `icon` | raw 0 B | its icon ('ITEM_CG.DAT:<n>') (an asset name, '<FILE>:<n>'; empty: none) | X011 spell icon offsets (u32 from the first spell icon, the picture after the item icons; copies in X021, X026 (S2 on), X032); the first spell icon's own offset is a literal in nine modules (the builder's) |
+
+### combat_models
+
+Key: character, tier, slot.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `character` | id/hex 8 | character id (refers to characters) |  |
+| `tier` | u8 | model tier (S3 / PD 0-2 by class tier; S1 / S2 0-1) |  |
+| `slot` | u8 | slot 0-3 (X002 export 64: the weapon's look) |  |
+| `character_name` | info |  |  |
+| `model` | raw 0 B | its combat model: S3 / PD a sub-model of the character's pack ('X8PC05X.BIN:<n>', n counting the present ones in tier x 4 + slot order); S1 / S2 a file ('X8PC05C.BIN:0') (an asset name, '<FILE>:<n>'; empty: none) | X014 combat models: S3 / PD packs 0x0609AA00 {X8PCnnX file, stride, a bit per tier x 4 + slot}, S2 sets 0x0609A5C4 {first X8PCnnA-H file, a nibble per tier x 4 + slot}, S1 0x060975A8 {u32 file per character x 8 + tier x 4 + slot} |
+
+### monster_model_files
+
+Key: model.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `model` | id/hex 8 | the monster model (0x2000 \| model reads entry 168 + model) |  |
+| `file` | raw 0 B | its X8PC file ('X8PC700.BIN:0') (an asset name, '<FILE>:<n>'; empty: none) | X014 S1 0x060975A8 + 4 x (168 + model); S2, S3 and the PD find the file by a rule (file id 0x353 + model on S3) |
+
+### monster_models_s2
+
+S2's monster -> model exceptions (u16 pairs to 0xFFFF; S3's and the PD's byte pairs are monster_aliases)
+
+Key: monster.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `monster` | id/hex 16 | the monster id (S2's own) | X014 S2 0x0609A528 (u16 pairs to 0xFFFF); not listed: the monster's own id +0 |
+| `monster_name` | info |  |  |
+| `model` | id/hex 16 | its model: X8PC(700 + model) | X014 S2 0x0609A528 (u16 pairs to 0xFFFF); not listed: the monster's own id +2 |
 
 <!-- columns:end -->

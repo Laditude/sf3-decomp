@@ -395,6 +395,9 @@ class Merge:
         for n, k in (('special_chance', ('eligible',)), ('effect_types', ('type',)), ('support_bonuses', ('type',)),
                      ('friendship_levels', ('level',)), ('weapon_ranks', ('rank',)), ('hero_list', ('position',))):
             o[n] = self.plain(n, k)
+        import art                      # the art mappings (portraits, sprites, icons, models: tools/data/art.py)
+        NATURAL.update(art.NATURAL)
+        o.update(art.merged(self))
         for n in list(o): o[n] = project_ids(n, *o[n])
         return self
 

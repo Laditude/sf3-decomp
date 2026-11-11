@@ -19,10 +19,12 @@ only when every file of every disc rebuilds byte-identical.
 | Tool | What |
 |---|---|
 | `tools/data/inventory.py` | every file of the four discs -> `Work/assets/inventory.csv` (one row per file per disc) and `Work/assets/formats.csv` (per format and disc) |
-| `tools/data/portraits.py` | the portraits (KAO, FACE32, FACE64) of every disc -> `Work/data/<disc>/portraits/` (CSV + PNG), the round trip, `Work/data/portraits_report.txt`; `--build SRC OUT` rebuilds the files from an edited copy |
-| `tools/data/icons.py` | the item and spell icons (ITEM_CG) and the PD's sound-test buttons (BOTAN_CG) -> `Work/data/<disc>/icons/` (CSV + PNG), the round trip, `Work/data/icons_report.txt` (§6a) |
-| `tools/data/sprites.py` | every CHR and CHP sprite file -> `Work/data/<disc>/sprites/` (CSV + a PNG per sheet), the round trip, `Work/data/sprites_report_<disc>.txt` (§6b) |
-| `tools/data/refs.py` | the face, portrait, sprite-row and model tables (`DATA_TABLES.md` §9a) |
+| `tools/data/portraits.py` | the portraits (KAO, FACE32, FACE64) of every disc -> `Work/data/<disc>/portraits/` (images + manifests), the round trip, `Work/data/portraits_report.txt`; `--build SRC OUT` rebuilds the files from an edited copy |
+| `tools/data/icons.py` | the item and spell icons (ITEM_CG) and the PD's sound-test buttons (BOTAN_CG) -> `Work/data/<disc>/icons/` (images + manifests), the round trip, `Work/data/icons_report.txt` (§6a) |
+| `tools/data/sprites.py` | every CHR and CHP sprite file -> `Work/data/<disc>/sprites/` (a PNG per sheet, the editable properties in CSV, manifests), the round trip, `Work/data/sprites_report_<disc>.txt` (§6b) |
+| `tools/data/models.py` | every X8PC combat model file -> `Work/data/<disc>/models/` (texture sheets, the mesh and animation chunks, manifests), the round trip, `Work/data/models_report_<disc>.txt` (§6c) |
+| `tools/data/art.py` | the art mappings: faces, portrait slots, sprite sheets, icons, combat models by character, tier, NPC, monster, item, spell (`DATA_TABLES.md` §9a; run by `extract.py`, merged by `merge.py`) |
+| `tools/data/manifest.py` | the machine files: one JSON manifest per original file (§7) |
 | `tools/data/lzss.py` | SF3's word-LZSS: decoder, the encoder that writes SF3's own streams byte for byte (§5) |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
@@ -83,9 +85,9 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 
 | Status | Formats |
 |---|---|
-| **Decoded with round trip** (CSV + files -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); the game-data tables inside the modules (`DATA_TABLES.md`, the face, sprite and model tables §9a there) |
+| **Decoded with round trip** (images + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container and the textures (§6c; meshes and animations kept as chunks); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
 | **Round trip without CSV** (a writer reproduces the bytes, the editable form is not CSV yet) | text (X5: `tools/text`, all 251 translated banks byte for byte); the word-LZSS streams of battle_bg, mpd chunk 5, the stage and model textures (§5: every stream on the discs) |
-| **Decoded one way, writer valid but not byte-identical** | model / model_char (`tools/randomizer/makepack.py`: 382 of 384 meshes byte for byte, textures recompressed); mpd (`tools/mpd/mpd_edit.py` edits in place); seq / ton (`tools/music/soundlib.py` builds new ones); battle_bg_s1 (converted to BTLENKEI entries) |
+| **Decoded one way, writer valid but not byte-identical** | model meshes (`tools/randomizer/makepack.py`: 382 of 384 meshes byte for byte); mpd (`tools/mpd/mpd_edit.py` edits in place); seq / ton (`tools/music/soundlib.py` builds new ones); battle_bg_s1 (converted to BTLENKEI entries) |
 | **Decoded one way** | battle_bg, stage (the port's converters), scene tables (`tools/decomp/scenes.py`, `tools/editor/original.py` edits battle tables and warps in place) |
 | **Partly understood** | sound_dat, voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
@@ -118,8 +120,9 @@ Synival's sf3tools covers (`...\Synival\sf3tools`, read for methods only); the s
   terrain, X2ST900-914); the PD's battles X2ST401-410.
 - **Shared:** all 58 of S3's are on the PD too; 22 of S2's become S3's byte for byte once converted.
 - **Known:** layout; `tools/port/port_scenes.py` converts S1's and S2's to S3's. **sf3tools:** none.
-- **Status:** decoded one way. **Editable form:** `stages.csv` (chunk list, placements as rows), the floor page and
-  each texture as PNG. **Missing:** placements' fields, a writer.
+- **Status:** decoded one way. **Editable form** (§7): the floor page and each texture as PNG, the placements as CSV
+  (what a user moves), the chunk list and paddings in the manifest; which stage a battle or terrain uses is a mapping
+  table (X014's stage tables). **Missing:** placements' fields, a writer.
 
 ### 4.3 battle_bg (BTLENKEI.DAT) and battle_bg_s1 (X4ENnnn.BIN): combat backgrounds
 
@@ -131,8 +134,9 @@ Synival's sf3tools covers (`...\Synival\sf3tools`, read for methods only); the s
 - **Known:** `ENGINE_NOTES.md` (battle backgrounds, X4EN); `tools/port/port_scenes.py` (S1 -> BTLENKEI entries),
   `tools/monsters/mixbank.py`. The encoder of §5 rewrites all 41 of S3's entries' streams byte for byte.
   **sf3tools:** BTLENKEI_File (read).
-- **Status:** decoded one way. **Editable form:** one indexed PNG per entry (its palette in the PNG), `backgrounds.csv`
-  (entry, size, tail note). Next after portraits: the same pattern. **Missing:** S2's header, the writer.
+- **Status:** decoded one way. **Editable form** (§7): one indexed PNG per entry (its palette in the PNG), the entries'
+  places and S2's header in the manifest; which background a battle uses is a mapping table (X014's background
+  records). The portraits' pattern. **Missing:** S2's header, the writer.
 
 ### 4.4 overlay_x4 (X4BLUE.BIN, X4SF3WK.BIN) and effect_table (X9EFFDAT.BIN)
 
@@ -165,13 +169,13 @@ Synival's sf3tools covers (`...\Synival\sf3tools`, read for methods only); the s
   The encoder of §5 reproduces every texture stream (chunk 1 is one stream a model: 973 of 973): textures can
   round-trip now. A character file X8PCnnX holds its sub-models at a fixed stride (`model_packs` entry size), each a
   container of its own; chunks start on sectors with 0xFF to the next. **sf3tools:** X8PC_File (read, write, chunk commit), X8AN_File, ModelConverter (glTF), X8PC_Analyzer.
-- **Status:** decoded one way; writer valid, not yet byte-identical as a whole.
-- **Editable form:** `models/<file>/`: `model.csv` (chunks), `textures.csv` + one PNG per texture (VDP1 RGB555, the
-  directory's sizes and modes in the CSV), `meshes.csv` / a geometry file per sub-model (glTF, or OBJ with the
-  polygon attributes in CSV: the SGL attribute words, colour, texture, sort mode), `bones.csv` (hierarchy, offsets),
-  `animations.csv` (one row per key: animation, bone, frame, values). The writer packs chunks in directory order.
-- **Missing:** a byte-identical container writer (start with chunks raw + textures, then meshes, then animations);
-  the geometry export and import; X8AN's layout (S1 only; dropped from builds, `S1_S2_GAPS.md`).
+- **Status:** the container and the textures decoded with round trip (§6c); meshes and animations kept as chunks.
+- **Editable form** (§6c, §7): texture sheets (PNG) and a manifest per file now; next a geometry file per sub-model
+  (glTF, or OBJ) with the polygon attributes the Saturn needs (SGL attribute words, colour, texture, sort mode) in the
+  manifest unless a user edits them, the animations as keys (a CSV only if users edit timings). Which model a
+  character or monster uses: `combat_models` (`DATA_TABLES.md` §9a).
+- **Missing:** the meshes (chunk 2) to glTF / OBJ and back, the animations (chunks 3 on); X8AN's layout (S1 only;
+  dropped from builds, `S1_S2_GAPS.md`).
 
 ### 4.7 chr (X<scene>.CHR) and chp (CBPnn, CBFnn, CBWnn, CBEnn, ENEMY*.CHP): sprite sheets
 
@@ -203,9 +207,9 @@ Decoded with round trip on all four discs: §6.
 - **Known:** `tools/mpd/mpd_edit.py` (chunk 5 and the surface: edits; its encoder rewrites 339 of 341 chunk-5 streams byte for byte),
   `mpd_render.py`, `tools/port/mpd.py` (S2 -> S3 header). **sf3tools:** the most complete reader and writer (MPD_File,
   MPD_Writer with binary-reproduction tests, MPD_Analyzer, TextureExtractor).
-- **Status:** decoded one way, partial writer. **Editable form:** `maps/<map>/`: `map.csv` (header, chunk list),
-  `cells.csv` (x, z, four corner heights, terrain, slope, event id), `tiles.csv` (x, z, texture, flips, rotation),
-  textures as PNG, models as geometry files like §4.6, `animations.csv`. **Missing:** the other chunks' fields (use
+- **Status:** decoded one way, partial writer. **Editable form** (§7): `maps/<map>/`: what a user edits as CSV
+  (`cells.csv`: x, z, four corner heights, terrain, slope, event id; `tiles.csv`: x, z, texture, flips, rotation),
+  textures as PNG, models as geometry files like §4.6; the header, chunk list and the rest in the manifest. **Missing:** the other chunks' fields (use
   sf3tools as the reference), a whole-file writer.
 
 ### 4.10 movie (*.CPK, S2's EDCPK.DAT)
@@ -213,7 +217,7 @@ Decoded with round trip on all four discs: §6.
 - Sega FILM 1.09 containers: Cinepak video, PCM audio (`ENGINE_NOTES.md` movies, `DISC_BUDGET.md`). Referenced by
   X009 / X049 tables (opening, endings; S1's END01-33; S2's endings as offsets into EDCPK.DAT).
 - **Status:** partly understood (a standard format; `tools/video/film.py` writes placeholder FILMs).
-- **Editable form:** the stream copied as it is plus `movies.csv` (file, frames, rate, size); an edited movie is
+- **Editable form:** the stream copied as it is, its frames, rate and size in the manifest; an edited movie is
   a video file the writer encodes to Cinepak (an outside encoder such as ffmpeg). Byte-identical only when unedited.
   Low priority.
 
@@ -221,15 +225,17 @@ Decoded with round trip on all four discs: §6.
 
 - **SEQ / TON:** songs and instrument banks (`MUSIC_AUDIT.md`, `AUDIO_EDITOR.md`); ids through 1ST's group and tone
   tables (0x06021558, 0x06021650) and the scene table's music column. Nearly all shared across discs. Tools:
-  `tools/music/seq.py`, `soundlib.py` (builds new SEQ/TON), the audio editor. **Editable form:** `songs/<seq>.csv`
-  (one row per event: track, tick, kind, values), `tones/<ton>.csv` (voices, envelopes) + one WAV per sample.
+  `tools/music/seq.py`, `soundlib.py` (builds new SEQ/TON), the audio editor. **Editable form** (§7): one WAV per sample; the
+  songs' events and the voices' envelopes as the audio editor's files (CSV where a user edits them by hand), the
+  banks' layout in manifests.
   **Missing:** a byte-identical writer of the disc's files.
 - **SOUND.ENV:** the 68000 sound driver plus its area map (boot loads it, GFS 0x1B4); code, decompiled
   (`tools/drv68k`).
 - **SOUND.DAT** (S2, S3, PD): the SCSP DSP program, tone bank 1 and SEQ banks 0-2 (`MUSIC_AUDIT.md` 1.3). The DSP
   program is effect microcode, not SH-2 or 68000 code. Partly understood.
 - **VOICE.DAT / VOICEEG.DAT:** PCM clips with a clip directory (X039's table 0x0608A00C; X045 picks combat voices).
-  **Editable form:** `voices.csv` (clip, rate, loop) + one WAV a clip. Partly understood.
+  **Editable form:** one WAV a clip, rate and loop in the manifest; which clip a character says is a mapping
+  table (X039, X045). Partly understood.
 
 ### 4.12 Pictures: spr, picture_bin, illust, jijijane, font_debug
 
@@ -238,7 +244,7 @@ Decoded with round trip on all four discs: §6.
 - **picture_bin** (S1): LOGOBG 320 x 240 raw; LOGOBLK, LOGONEW, NSLOGO(S) 68,096 bytes and THREE(S) 21,632: unknown.
 - **ILLUST.ILD** (PD, 14 MB, the illustration gallery): an offset table at the top; unknown inside.
   **JIJIJANE.DAT** (S3, PD; played after the ending): not word-LZSS; unknown. **DEBUG.FNT:** an 8 KB font.
-- **Editable form:** PNG per picture + `pictures.csv` (file, width, height, depth, palette). Low priority.
+- **Editable form:** a PNG per picture, sizes and depth in the manifest. Low priority.
 
 ### 4.13 icons (ITEM_CG.DAT, the PD's BOTAN_CG.DAT)
 
@@ -334,42 +340,31 @@ drops it). Every note is empty now.
 
 ### 6.2 The editable form (`Work/data/<disc>/portraits/`)
 
-**kao.csv**, one row per block, in file and block order:
+Images (what the user edits):
+- `kao/<FILE>_<block>.png`: a dialogue face's **sheet**, 8-bit indexed with the block's own 256 colours as its palette:
+  the face at (0, 0), its eye and mouth frames in a column to the right (4 pixels apart, 2 between frames).
+- `face32/<FILE>_<entry>.png`: a menu face, 32 x 32 indexed. The file's pictures share one palette; it is a machine
+  value (in the manifest: nobody edits it as a palette), each PNG carries a copy for viewing and the writer takes the
+  indices only.
+- `face64/<FILE>_<slot>.png`: a status portrait, 64 x 64 RGB (15-bit colours, bit 15 always set).
 
-| Column | Stored | Meaning |
-|---|---|---|
-| `file`, `block` | yes | the KAO file; the block's position in it (the file is its blocks in order) |
-| `offset` | info | the block's byte offset in the file (X022's face table points here) |
-| `slot_size` | info | bytes the block takes (stream + 0xFF padding to 0x800); the writer warns when an edit grows it |
-| `width`, `height` | yes | the face (64 x 64) |
-| `frame1`-`frame9` | yes | the header's frame words as they are (hex) |
-| `eye_w`, `eye_h`, `mouth_w`, `mouth_h` | yes | frame sizes |
-| `pos_a`, `pos_b` | yes | the two packed byte pairs (hex) |
-| `frames` | yes | each frame's rectangle on the sheet, `x,y,w,h;...`, in data order |
-| `png` | yes | the sheet: `kao/<FILE>_<block>.png` |
-| `lz_tail` | yes | the tail note (§5), usually empty |
-| `faces` | info | the face ids X022's table points at this block with |
+Machine files: `manifests/<FILE>.json`, one per original file. KAO: each block's PNG, its 17 header words (size, frame
+offsets and markers, frame sizes, the packed positions), the frames' rectangles on the sheet, the slot size, the LZSS
+note. FACE32: the table's size, `stored` (lzss / raw), the shared palette, each picture's entry and note. FACE64: the
+slots' PNGs in order.
 
-The **sheet** is an 8-bit indexed PNG: the face at (0, 0), the frames in a column to its right (4 pixels apart, 2
-between frames); its palette is the block's 256 colours (5 bits a channel: PNG value v << 3 | v >> 2, back v >> 3).
-
-**face32.csv** (`file`, `entry`, `offset` info, `png` = `face32/<FILE>_<entry>.png`, `lz_tail`, `character`,
-`tier`, `name` info), one row per picture in file order. **face32_files.csv** (`file`, `entries` = the table's size,
-`stored` = `lzss` or `raw`). **face32_palettes.csv** (`file`, `index`, `colour` = RGB555 hex, stored; `r`, `g`, `b`
-info): the shared palette, one place for it. The 32 x 32 PNGs carry a copy of it for viewing; the writer takes their
-indices only.
-
-**face64.csv** (`file`, `slot`, `png` = `face64/<FILE>_<slot>.png`; `character`, `tier`, `name` info by the slot
-rule above), one row per slot in order; the PNG is 24-bit RGB.
+Mappings (CSV, with the data tables, `DATA_TABLES.md` §9a): which face a character, tier or NPC speaks with
+(`dialogue_faces`, `npc_faces`), which FACE64 slot is a character's status portrait (`portrait_slots`), which slot a
+monster class shows (`monster_portraits`). Assets are named `KAO005.DAT:1` (a block), `FACE64A.DAT:6` (a slot). The
+menu faces have no mapping: FACE32 entry 4 c + t is character c's tier t by the engine's rule.
 
 ### 6.3 The writer
 
-`portraits.build(dir)` (or `--build DIR OUT`): KAO: per row, header words + the PNG's palette + face and frames
-(cut from the sheet by `frames`) -> words -> word-LZSS with the tail note -> 0xFF padding to 0x800; the file is its
-blocks in order. FACE32: an all -1 table of `entries` u32, the palette from the CSV, then each picture (packed, or raw
-when `stored` is raw) with its offset written into the table. FACE64: each slot's pixels | 0x8000. A KAO block that
-grows past `slot_size` moves the blocks after it: X022's face table must follow (the builder's job, as
-`tools/fixes/build_fixes.py` does for the PD's portraits).
+`portraits.build(dir)` (or `--build DIR OUT`): KAO: per block, the header words + the PNG's palette + the face and
+frames cut from the sheet -> words -> word-LZSS -> 0xFF padding to 0x800; the file is its blocks in order. FACE32: an
+all -1 table, the shared palette, then each picture (packed, or raw when `stored` is raw) with its offset in the table.
+FACE64: each slot's pixels | 0x8000. A block that grows moves the blocks after it; `dialogue_faces` works its offsets
+out from the built file, so nothing in the CSV changes.
 
 ### 6.4 Round trip (11 Nov 2026, `Work/data/portraits_report.txt`)
 
@@ -380,7 +375,7 @@ grows past `slot_size` moves the blocks after it: X022's face table must follow 
 | S3 | 167 | 6,257,260 | 167 | 279 | 367 | 527 | 646 (0) |
 | PD | 168 | 6,560,296 | 168 | 279 | 479 | 548 | 468 (0) |
 
-All 532 portrait files of the four discs rebuild byte-identical from the CSV and PNG files alone, without a tail note
+All 532 portrait files of the four discs rebuild byte-identical from the images and manifests alone, without a tail note
 since the end rule of §5 (before it: 344 notes). An edited sheet rebuilds to a valid stream that decodes to the edit;
 untouched files stay identical.
 
@@ -398,14 +393,16 @@ file 8) is the sound test's art: X1SEWIN loads it to 0x002D0000 and copies its p
 colours) to colour RAM +0x600: play, stop, back, forward (32 x 32, normal and lit), the tabs MUSIC, S.E., JINGLE,
 VOICE and EXIT (64 x 32, normal and lit), the panel (192 x 144).
 
-**The editable form** (`Work/data/<disc>/icons/`): `icons.csv`, one row per picture in file order: `file`, `entry`,
-`offset` (info), `width`, `height` (stored: the slot's size; the PNG must have it), `png`
-(`icons/<FILE>_<entry>.png`, 8-bit indexed with the file's palette for viewing; the writer takes the indices),
-`lz_tail`, and info `kind` (item, spell, sound test), `id`, `name`. `icon_palettes.csv`: each file's 256 colours
-(`colour` stored, 16 bits; `r`, `g`, `b`, `where` info), rebuilt into their module (X003, X1SEWIN) by the round trip.
+**The editable form** (`Work/data/<disc>/icons/`): `icons/<FILE>_<n>.png`, each picture 8-bit indexed (24 x 24;
+BOTAN_CG's sizes). The palette is shared and lives in a module (X003, X1SEWIN): a machine value in the manifest (the
+PNGs carry a copy for viewing; the writer takes the indices; the round trip rebuilds it into its module too).
+`manifests/<FILE>.json`: each picture's PNG, size and LZSS note, the palette with its module and offset, ITEM_CG's
+first spell picture. Which icon an item or a spell shows is the data tables' `item_icons` and `spell_icons`
+(`DATA_TABLES.md` §9a), as `ITEM_CG.DAT:<n>`; their writers work the offsets out from the built file.
 
-**The writer** packs each picture and puts the streams back to back. A picture that packs larger moves the ones
-after it: the offset tables above must follow (the builder's job, with the merged item table).
+**The writer** packs each picture and puts the streams back to back. A picture that packs larger moves the ones after
+it; the icon tables follow by themselves (their offsets come from the built file); the first spell icon's offset, a
+literal in nine modules, is the builder's.
 
 **Round trip** (`Work/data/icons_report.txt`): all five files (S1, S2, S3 ITEM_CG; the PD's ITEM_CG and BOTAN_CG,
 1,393 streams) rebuild byte-identical, no tail note; the palettes too. An edited icon (one pixel) rebuilds to a valid
@@ -434,61 +431,106 @@ entry. A sheet, offsets counted from its start:
 After a sheet: 0xFF to even, zeros to a multiple of 4, then 4 zero bytes; then, up to the next sheet's sector or the
 file's end, what the original tool's 0x800-byte sector buffer still held: **the bytes 0x800 before** (in a file's
 first sector: zeros so far). The pieces' order varies (frame table before or after the frames; room sheets mix sets),
-so the CSV keeps it.
+so the manifest keeps it.
 
 ### 6b.2 The editable form (`Work/data/<disc>/sprites/`)
 
-| File | One row per | Columns |
-|---|---|---|
-| `sprite_files.csv` | file | `file`, `length` (bytes), `sheets` (info), `head` (bytes before the first sheet, hex; none on the discs) |
-| `sprite_sheets.csv` | sheet | `file`, `sheet`, `offset` (its sector), `entries`, `end` (info), `layout` (the pieces in file order: `E` the entries, `S#` scripts, `A#` animation tables, `T#` frame tables, `F#` frames; `~hex` a gap that is not the fill, `X@Y+n` a piece inside another), `tail` ('' = the rule, else `raw:hex`), `png`, `end_raw` (the end entry's bytes when not zero) |
-| `sprite_entries.csv` | entry | `file`, `sheet`, `entry`, `id`, `width`, `height`, `directions`, `v_offset`, `unknown8`, `shadow`, `promotion`, `pad`, `scale`, `frames` (T#), `anims` (A#) |
-| `sprite_tables.csv` | table | `file`, `sheet`, `table`, `kind` (frames / anims), `size` (bytes it takes, its zero fill included), `items` (F# / S# in order) |
-| `sprite_scripts.csv` | script | `file`, `sheet`, `script`, `steps` (`frame:time` pairs, commands in hex: `0:6 4:4 8:4 4:4 0xFE:0`) |
-| `sprite_frames.csv` | frame | `file`, `sheet`, `frame`, `x`, `y`, `width`, `height` (its rectangle on the sheet's PNG), `bytes` (info), `raw` (a frame the encoder would not write the same; none) |
+| File | What |
+|---|---|
+| `sprites/<FILE>_<EXT>_<sheet>.png` | a sheet's frames in a row-wrapped grid, RGBA (the colours are 15-bit, no palette): alpha 255 for colours with bit 15, 0 for colour 0, 128 for a colour without bit 15 (none on the discs); 5 bits a channel |
+| `sprite_entries.csv` | what a user changes on a sprite, one row per entry: `file`, `sheet`, `entry`, `id` (the sprite id the set registers under: the Rogan fix's kind of change), `scale` (16.16), `v_offset`, `shadow`, `promotion` |
+| `sprite_animations.csv` | the animation scripts, one row per script: `file`, `sheet`, `script`, `used_by` (info: entry.animation), `steps` (`frame:time` pairs, commands in hex: `0:6 4:4 8:4 4:4 0xFE:0`) |
+| `manifests/<FILE>.json` | the machine file: the file's length and head, per sheet its offset (sector), end, `layout` (the pieces in file order: `E` the entries, `S#` scripts, `A#` animation tables, `T#` frame tables, `F#` frames; `~hex` a gap that is not the fill, `X@Y+n` a piece inside another), `tail` ('' = the sector rule, else `raw:hex`), the PNG, the end entry's bytes when not zero, each entry's width, height, directions, byte +8, pad and tables, the tables (size, items), each frame's rectangle on the PNG (and its bytes if the encoder would not write them the same: none) |
 
-`sprites/<FILE>_<EXT>_<sheet>.png`: the sheet's frames in a row-wrapped grid, RGBA: alpha 255 for colours with bit 15,
-0 for colour 0, 128 for a colour without bit 15 (none on the discs); 5 bits a channel. A frame's size is its first
-entry's width x height.
+Which sheet a character (tier) or a monster uses is the data tables' `character_sprites` and `monster_sprite_sets`
+(`DATA_TABLES.md` §9a), as `CBP05.CHP:2`; their writers work the sectors and sizes out from where the sheets are. A
+frame's size is its first entry's width x height.
 
-**The writer** builds each sheet from its rows: pieces in the layout's order with the fill (or the stored gap), the
-entries' and tables' offsets from where the pieces landed, frames encoded from the PNG; then each sheet at its sector
-and the tail rule. A sheet that grows past the next one's sector moves the next to the following free sector and says
-so: the sprite rows (§9a of `DATA_TABLES.md`) must follow.
+**The writer** builds each sheet: pieces in the layout's order with the fill (or the stored gap), the entries' and
+tables' offsets from where the pieces landed, frames encoded from the PNG, the entries' editable fields from the CSV;
+then each sheet at its sector and the tail rule. A sheet that grows past the next one's sector moves the next to the
+following free sector and says so; the sprite rows follow by themselves.
 
 ### 6b.3 Round trip (`Work/data/sprites_report_<disc>.txt`)
 
 | Disc | Files | Bytes | Rebuilt byte-identical | Sheets | Entries | Frames | Scripts | Gaps off the fill (bytes) | Tails stored |
 |---|---|---|---|---|---|---|---|---|---|
-| S1 | 174 | 40,728,492 | 174 | 504 | 1,336 | 32,869 | 4,611 | 430 (582) | 8 |
-| S2 | 191 | 57,487,448 | 191 | 1,059 | 2,115 | 47,095 | 7,443 | 673 (967) | 0 |
-| S3 | 244 | 67,592,984 | 244 | 1,432 | 2,407 | 53,050 | 8,255 | 530 (1,049) | 1 |
-| PD | 140 | 39,935,652 | 140 | 1,328 | 1,336 | 29,088 | 3,352 | 29 (42) | 0 |
+| S1 | 174 | 40,728,492 | 174 | 504 | 1,336 | 32,869 | 4,611 | 430 (1,012) | 8 |
+| S2 | 191 | 57,487,448 | 191 | 1,059 | 2,115 | 47,095 | 7,443 | 673 (1,640) | 0 |
+| S3 | 244 | 67,592,984 | 244 | 1,432 | 2,407 | 53,050 | 8,255 | 530 (1,579) | 1 |
+| PD | 140 | 39,935,652 | 140 | 1,328 | 1,336 | 29,088 | 3,352 | 29 (71) | 0 |
 
-All 749 sprite files of the four discs rebuild byte-identical from the CSV and PNG files alone; every frame comes out
+All 749 sprite files of the four discs rebuild byte-identical from the images, the two CSVs and the manifests; every frame comes out
 of the encoder (none kept raw). The gaps off the fill are a few bytes each (room sheets put sets on multiples of 4,
 some keep a stray word); the stored tails are sheets ending in a file's first sector (S1's small sheets), where the
 sector buffer held another file. An edited frame (one pixel of CBP00 set 1) rebuilds to a file whose other frames and
 sheets are unchanged and whose frame decodes to the edit. A run takes 2-4 minutes a disc.
 
+## 6c. Combat models: the container and the textures (11 Nov 2026)
+
+**The files** (X8PC*.BIN; S1's X8AN* animation files are another format, not here). A file holds one container (a
+monster's, a summon's, S1's and S2's character files) or several at a fixed stride (S3 and the PD: X8PCnnX, a
+character's sub-models; the stride is the model pack's, `combat_models`). A container: a 0x800-byte directory of
+16-byte entries {offset, size, room, 0} ended by an entry of -1 (S1: 0), the rest zero; the chunks back to back from
+0x800, each in its room (its size rounded up to 0x800, 0xFF after it; three S1 chunks have zeros). Chunk 0 is the
+texture directory {0x14, count, total bytes, 0, 0} + per texture {width, height, offset / 8, (width / 8) << 8 |
+height} (the offsets run on, the last field is VDP1's CMDSIZE: both follow from the sizes); chunk 1 the textures as one
+word-LZSS stream, 16-bit colours back to back in directory order (bit 15 set, or colour 0); chunk 2 the meshes, 3 the
+animation table, 4 on the animations. After the last container: zeros to the file's length (48 S3 / PD character
+files end with one 0xFF). S1's 96 and S2's 62 dummy files ("dummy", "0") are a few bytes of text.
+
+**The editable form** (`Work/data/<disc>/models/`): `textures/<FILE>_<container>.png`, a container's textures on one
+RGBA sheet (alpha 255 = bit 15 set, 0 = colour 0); `chunks/<FILE>_<container>_<chunk>.bin`, the chunks from 2 on as
+they are (meshes and animations, to be decoded: geometry files with their attributes, §7); `manifests/<FILE>.json`
+(containers' offsets, chunk sizes, each texture's size and place on the sheet, the end entry, odd paddings, the bytes
+after the last container, a dummy's content). No CSV: which model belongs to which character (tier, slot) or monster is
+the data tables' `combat_models`, `monster_model_files` and `monster_aliases`; a model is named `<FILE>:<container>`,
+and the packs' stride comes from the file.
+
+**The writer** builds each container: the texture directory from the sheet's rectangles, the textures packed (§5),
+the chunks from the .bin files, each in its room with 0xFF, the directory from the sizes; the containers at their
+offsets, zeros to the file's length. A container that outgrows the stride stops the writer (the pack's stride, X014,
+must grow with it: the builder's).
+
+**Round trip** (`Work/data/models_report_<disc>.txt`):
+
+| Disc | Files | Bytes | Rebuilt byte-identical | Containers | Dummy files | Textures | Containers kept whole | Tail notes |
+|---|---|---|---|---|---|---|---|---|
+| S1 | 275 | 13,806,728 | 275 | 179 | 96 | 14,071 | 0 | 0 |
+| S2 | 361 | 43,518,076 | 361 | 299 | 62 | 28,328 | 0 | 0 |
+| S3 | 270 | 98,406,452 | 270 | 569 | 26 | 62,192 | 0 | 0 |
+| PD | 270 | 99,780,646 | 270 | 576 | 19 | 63,418 | 0 | 0 |
+
+Every X8PC file of the four discs rebuilds byte-identical from its texture sheets, chunk files and manifest. An edited texture (one pixel of S2's X8PC700) rebuilds to a file whose texture stream decodes to the edit and whose other chunks are unchanged.
+
 ## 7. Editable forms: the conventions
 
-- **CSV for structure and metadata**, one place per value: one row per record (a block, a picture, a sprite, a
-  chunk), columns stored (written back) or info (names, offsets the writer recomputes), as `DATA_TABLES.md` §2: hex for
-  ids, offsets and bit words, decimal for sizes and counts, `raw` hex for bytes nothing reads yet.
-- **PNG for pixels**: indexed PNGs for 8-bit pictures, the palette in the PNG when the picture owns it, in a palette
-  CSV when pictures share it; 24-bit PNGs for 15-bit pictures. Colours convert exactly (5 bits: v << 3 | v >> 2).
-  Bit 15: the portraits set it on every colour (the writer sets it); palette CSVs keep all 16 bits (the icon palettes
-  have it clear); pictures where it varies per pixel are RGBA PNGs, alpha 255 = set, 0 = colour 0 (the sprites).
-- **Geometry files for models** (glTF or OBJ), with the attributes the Saturn needs (polygon attribute words,
-  sort modes, texture ids) in CSV next to them; bones and animation keys in CSV.
-- **WAV for sound samples, video files for movies**, with their tables in CSV.
-- **The CSV names its files** (a `png` column, ...); paths are relative to the CSV.
-- **The writer** rebuilds each file from the CSV and its files alone, in the CSV's order; compression through
-  `tools/data/lzss.py` with the stored tail notes; padding as the disc has it. The extractor proves the round trip on
-  every file of every disc before a format counts as done.
-- **References between files** (face tables, sprite rows, model tables) stay in the tables of the code files
-  (§4.16), as CSV; when a writer moves data (a bigger block), the builder updates them.
+The user's decision (11 Nov 2026): **CSV is only for the data the user edits and remaps, not for format internals.**
+Every format splits three ways:
+
+- **Images (and later geometry, sound, video) for the content.** Indexed PNG with its palette inside for 8-bit
+  pictures that own a palette (KAO sheets, BTLENKEI later); RGB PNG for 15-bit pictures with bit 15 always set
+  (FACE64); RGBA PNG for 15-bit pictures where bit 15 varies per pixel (sprites, model textures: alpha 255 = set, 0 =
+  colour 0, 128 = a colour without it). Colours convert exactly (5 bits: v << 3 | v >> 2). A **shared palette** is a
+  machine value unless the user would edit it as a palette: FACE32's and the icons' are machine values (in the
+  manifest; each PNG carries a copy for viewing, the writer takes the indices). Geometry: glTF or OBJ; sound: WAV;
+  video: video files.
+- **Mappings in CSV, with the data tables** (`tools/data/art.py`, `DATA_TABLES.md` §9a): which portrait, sprite sheet,
+  icon or model belongs to which character, tier, NPC, monster, item or spell, plus properties a user genuinely edits
+  (a sprite's id, scale and shadow, the animation timings: `sprite_entries.csv`, `sprite_animations.csv` beside the
+  sprites). Per disc with raw ids like the other tables (`Work/data/<disc>/<table>.csv`), merged by
+  `tools/data/merge.py` under the project's ids (`Work/data/merged/`). A mapping names an **asset**:
+  `<FILE>:<n>` (a KAO block, a FACE64 slot, an icon, a sprite sheet, a model's sub-model); in the merged tables
+  `<disc>/<FILE>:<n>`.
+- **Format internals in machine files**: one JSON manifest per original file beside its images
+  (`<format>/manifests/<FILE>.json`, `tools/data/manifest.py`): offsets, order, padding, the bytes nothing reads, the
+  stale sector bytes, compression notes, table layouts. The art tables' leftovers (the 'none' forms a few entries use,
+  row orders, model strides) are `Work/data/<disc>/art/<table>.json`. The tools read and write them; the user never
+  opens them.
+- **The writers** rebuild each file from the images and manifests (and the mapping CSVs) alone; compression through
+  `tools/data/lzss.py`; padding as the disc has it. Values a mapping implies (file ids, offsets, sectors, sizes) are
+  worked out from where the assets are in the built files, so moving or growing a picture needs no CSV edit. The
+  extractor proves the round trip on every file of every disc before a format counts as done.
 
 ## 8. Code still to decompile
 
@@ -508,15 +550,15 @@ Not processor code but a program: SOUND.DAT's DSP microcode (S2, S3, PD). The mo
 ## 9. Order of work
 
 Value to the user's editing and to the builder, against difficulty. Done (11 Nov 2026): the portraits (§6), the
-icons (§6a), the face, sprite and model reference tables (`DATA_TABLES.md` §9a), the sprite sheets (§6b), and SF3's
-LZSS end rule (§5).
+icons (§6a), the art mappings (`DATA_TABLES.md` §9a), the sprite sheets (§6b), the model containers and textures
+(§6c), and SF3's LZSS end rule (§5).
 
 | # | Format | Value | Difficulty | Why this place |
 |---|---|---|---|---|
 | ~~1~~ | icons (ITEM_CG, BOTAN_CG) | done | | §6a |
 | ~~2~~ | face and sprite reference tables | done | | `DATA_TABLES.md` §9a (S1's sprite rows not yet) |
 | ~~3~~ | chp / chr sprite sheets | done | | §6b |
-| 4 | model / model_char | very high: combat models | hard | container + textures first (every texture stream reproduces now), then meshes to glTF, then animations |
+| 4 | model / model_char meshes and animations | very high: combat models | hard | container and textures done (§6c); meshes to glTF next, then animations |
 | 5 | scene tables (battle tables, warps, NPC lists, talk tables), shops, scene table | high | medium | layouts known (`BATTLE_TABLES.md`, `SCENE_API.md`); in place editing exists (`tools/editor/original.py`) |
 | 6 | mpd maps | high | hard | biggest format; chunk 5 and surface done; sf3tools' writer as the reference |
 | 7 | battle_bg, stage | medium | easy-medium | backgrounds round-trip with the portraits' pattern; stages need their placements decoded |
