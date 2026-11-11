@@ -3793,6 +3793,24 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   test of "X003 resident" by its first bytes still passes with X009 loaded (emu/classify_trace.py names X009's own
   sites "X003+..." for that reason; tools/decomp/classify_check.py re-attributes them).
 
+## The scene loop's order, GFS's directory table, S1's engine extras (code + Beetle, 12 Nov 2026; `SCENARIO_BANKS.md` §13)
+
+- X002's scene loop (0x0602C7E4) reads the next row (`SCENE_ROW`) and prefetches its files *before* it turns the
+  scene before off: `s1st_task_off()` and `s1st_callbacks_reset()` come after. Code hooked at the row read runs while
+  the previous scene's tasks and callbacks still run every frame from its file at 0x0605E000, so that area isn't free
+  there (the scenario layer's first image wrote scratch data into it and the frame interrupt ran it: 1ST's exception
+  screen, the handler 0x06010610).
+- GFS reads a file's place from its 12-byte entry in the directory table (by file id: {FAD, bytes, flags}) when the
+  file is opened. Copying another file's entry over an id makes every loader read that file by the old id (the layer's
+  swaps); 1ST's load slots (0x060237E4, 8 x {id, sectors left, handle}) keep files open by id, so a slot with a
+  swapped id is closed first (GFS 0x0601A344 then 0x06019C98, as 1ST does).
+- A part read past a file's end (1ST 0x06012510 with more bytes than the file has) never completes.
+- S1's X008 0x0605B700 (4 textures freed, the handles at S1 0x0605E400) is S3's X008 export 12 (handles 0x0605CC90).
+  S1's X022 0x0607082C is a join with its message (S3 has the pieces as X002 export 23 and X003 exports 14/23/39), and
+  S1's X022 0x0607140C sets a sprite unit's frames (+4 0x42C/0x428, +28 0x1798/-1).
+- 1ST's game-frame counter (0x06029A18) stands still for long stretches outside the field (Gabriel's room's talk):
+  a "stopped" test needs another sign (the picture).
+
 ## Items on the four discs and the record's fields (code + data + saves, 11 Nov 2026; `REGISTRY.md`, `SAVE_FORMAT.md`)
 
 - **The item rows of the four discs** (`tools/registry/items.py`): the translated images and the original discs have
@@ -4115,3 +4133,17 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   pieces between the header's frame offsets are always one eye or one mouth frame (803 blocks). FACE32 tables have
   256 entries (S1's FACE32.DAT 64). Every portrait colour has bit 15 set. No X8PC file holds SH-2 code (no function
   end in any of 1,176).
+- (data, 11 Nov 2026, later) **The LZSS tool's end rule, found** (`DATA_FORMATS.md` §5): among the input's last 32
+  words a source may start only where an earlier item began (the tool indexes a position once its 33 words are read
+  and, at the end, only the positions it stops at). With it every word-LZSS stream of the four discs re-encodes byte
+  for byte (portraits, icons, BTLENKEI, map chunk 5, stage and model textures: 4,556 streams); no tail notes left.
+- (data + code, 11 Nov 2026) **Icons** (`DATA_FORMATS.md` §6a): ITEM_CG.DAT is the item icons then the spell icons,
+  streams back to back; the spell icons' offsets (X011 before the item offsets; X021, X026, X032) count from the
+  first spell icon, whose offset is a literal in nine modules. The PD's **BOTAN_CG.DAT** (file 8) is the sound test's
+  art: X1SEWIN loads it to 0x002D0000 (ITEM_CG's place, reloaded after) with its palette 0x06061778 at colour RAM
+  +0x600.
+- (data, 11 Nov 2026) **Sprite sheets** (`DATA_FORMATS.md` §6b): scripts end at F2 / FE / FF only (F1 sets the
+  directions and goes on; a few S1 / S2 scripts have no end); animation tables are zero-filled to 64 bytes, frame
+  tables end with two 0 words; frames on even offsets with 0xFF, the rest on multiples of 4; after a sheet the tool's
+  0x800-byte sector buffer leaves the previous sector's bytes. chpenc's frame encoder writes every frame of the discs
+  byte for byte (162,102 frames), and all 749 CHR / CHP files rebuild from CSV + PNG.

@@ -5,15 +5,18 @@ Stream: 16-bit big-endian words. A control word, then 16 items, its bits from th
 reference word v = (distance << 5) | (length - 2) copying `length` (2..33) words from `distance` words back
 (overlapping copies allowed); the reference word 0 ends the stream.
 
-The encoder (as tools/mpd/mpd_edit.py found it for the maps): greedy, the longest match, the nearest of equal length,
-distance at most 2015, and a source must start at least 32 words before the end of the input (the encoder's window
-never takes in the last 32 positions). That gives SF3's stream exactly for most data (78% of the portrait streams,
-KAO 87%); the rest differ only near the end, where SF3's tool sometimes took a nearer source we can't predict yet.
+The encoder (SF3's own tool's choices): greedy, the longest match, the nearest of equal length, distance at most 2015;
+a source may start anywhere before the input's last 32 words, and among the last 32 words only where an earlier item
+(literal or reference) began. (The original tool evidently indexes a position once its 33 words are read, and at the
+end of the input only adds the positions it stops at.) The end rule was found on the icons (11 Nov 2026); with it the
+encoder writes every stream tested byte for byte, without notes: all portrait streams (1,547), icons (1,393),
+BTLENKEI entries (126), map chunk 5 (341), stage textures (176), model textures (docs/DATA_FORMATS.md §5).
 
-A **tail note** records those few end decisions: '<position>:<item>,<item>,...', an item being 'L' (a literal) or
-'<distance>.<length>'. encode(words, tail) runs the encoder up to the position and then follows the note, checking
-every reference against the words; if the words changed (an edited picture), the note no longer fits and is ignored,
-so an edited picture still gets a valid stream. tail_note(words, stream) works the note out from a disc's stream."""
+A **tail note** stays as a safety net for a stream that would ever differ: '<position>:<item>,<item>,...', an item
+being 'L' (a literal) or '<distance>.<length>'. encode(words, tail) runs the encoder up to the position and then
+follows the note, checking every reference against the words; if the words changed (an edited picture), the note no
+longer fits and is ignored, so an edited picture still gets a valid stream. tail_note(words, stream) works the note
+out from a disc's stream ('' when the encoder already writes it)."""
 import struct, collections
 
 F, MAXD = 33, 2015
@@ -51,9 +54,11 @@ def _pack(items):
 
 
 def _items(words, stop=None):
-    """SF3's parse as items [(1, ref word) | (0, literal)], up to position `stop` (an item boundary) or the end"""
+    """SF3's parse as items [(1, ref word) | (0, literal)], up to position `stop` (an item boundary) or the end.
+    Sources: every position before the input's last 32 words (indexed by its first two words), and among the last 32
+    only the positions where an earlier item began (`late`); all of those are nearer than the indexed ones."""
     n = len(words); items = []; i = 0
-    idx = collections.defaultdict(list); added = 0
+    idx = collections.defaultdict(list); added = 0; late = []
     while i < n and (stop is None or i < stop):
         lim = min(i, n - F + 1)
         while added < lim:
@@ -61,14 +66,22 @@ def _items(words, stop=None):
             added += 1
         bl = bd = 0
         if i + 1 < n:
-            maxl = min(F, n - i)
-            for p in reversed(idx.get((words[i], words[i + 1]), ())):
-                d = i - p
-                if d > MAXD: break
+            maxl = min(F, n - i); w0, w1 = words[i], words[i + 1]; full = False
+            for p in reversed(late):
+                if words[p] != w0 or words[p + 1] != w1: continue
                 l = 2
                 while l < maxl and words[p + l] == words[i + l]: l += 1
-                if l > bl: bl, bd = l, d
-                if l == maxl: break
+                if l > bl: bl, bd = l, i - p
+                if l == maxl: full = True; break
+            if not full:
+                for p in reversed(idx.get((w0, w1), ())):
+                    d = i - p
+                    if d > MAXD: break
+                    l = 2
+                    while l < maxl and words[p + l] == words[i + l]: l += 1
+                    if l > bl: bl, bd = l, d
+                    if l == maxl: break
+        if i >= n - F + 1: late.append(i)
         if bl >= 2: items.append((1, bd << 5 | (bl - 2))); i += bl
         else: items.append((0, words[i])); i += 1
     return items, i
