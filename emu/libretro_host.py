@@ -2,12 +2,16 @@
 scripted input, take screenshots and states. No window; nothing on the user's desktop.
 
     python libretro_host.py GAME.cue --state FILE [--frames N] [--shot out.png] [--save out.state]
-                            [--press "A:10,START:5,..."]
+                            [--press "A:10,START:5,..."] [--wav out.wav]
 
 Library use:
     h = Host(core_dll, system_dir, save_dir, options)
     h.load_game(cue); h.load_state(path)
     h.run(60); h.hold('A', 4); h.screenshot('x.png'); h.save_state('y.state')
+
+Sound (10 Nov 2026): Host(audio=True) keeps the core's output (16-bit stereo) and h.write_wav('x.wav') writes what was
+kept since the start or the last write, at the core's sample rate. Off by default: the core is told "video only" and
+the samples are dropped, as before.
 
 The core and BIOS are private copies (Toolchain/libretro), so the user's RetroArch is untouched.
 States in RetroArch's format (RASTATE + MEM chunk) and raw core states both load.
@@ -66,14 +70,16 @@ class AVInfo(C.Structure):
 class Host:
     def __init__(self, core=os.path.join(TOOLS, 'mednafen_saturn_libretro.dll'),
                  system=os.path.join(TOOLS, 'system'), saves=os.path.join(TOOLS, 'saves'),
-                 options=None, verbose=False):
+                 options=None, verbose=False, audio=False):
         self.lib = C.CDLL(core)
+        self.audio = [] if audio else None            # the kept samples (bytes chunks), None: not kept
         self.options = dict(DEFAULT_OPTIONS, **(options or {}))
         self._opt_bufs = {}
         self._system = C.c_char_p(system.encode()); self._saves = C.c_char_p(saves.encode())
         self.pixfmt = 0; self.frame = None; self.size = (0, 0); self.buttons = set(); self.verbose = verbose
-        self._cbs = [ENV(self._env), VIDEO(self._video), AUDIO(lambda l, r: None),
-                     AUDIO_BATCH(lambda p, n: n), POLL(lambda: None), INPUT(self._input), LOG(self._log)]
+        if audio: a1, ab = AUDIO(self._sample), AUDIO_BATCH(self._batch)
+        else: a1, ab = AUDIO(lambda l, r: None), AUDIO_BATCH(lambda p, n: n)
+        self._cbs = [ENV(self._env), VIDEO(self._video), a1, ab, POLL(lambda: None), INPUT(self._input), LOG(self._log)]
         self._logcb = (C.c_void_p * 1)(C.cast(self._cbs[6], C.c_void_p))
         L = self.lib
         L.retro_set_environment(self._cbs[0]); L.retro_set_video_refresh(self._cbs[1])
@@ -116,8 +122,8 @@ class Host:
             C.memmove(data, self._logcb, C.sizeof(C.c_void_p)); return True
         if cmd == 52:                      # GET_CORE_OPTIONS_VERSION: legacy variables
             C.cast(data, C.POINTER(C.c_uint))[0] = 0; return True
-        if cmd == 47:                      # GET_AUDIO_VIDEO_ENABLE: video only
-            C.cast(data, C.POINTER(C.c_int))[0] = 1; return True
+        if cmd == 47:                      # GET_AUDIO_VIDEO_ENABLE: video (1), and audio (2) when it is kept
+            C.cast(data, C.POINTER(C.c_int))[0] = 3 if self.audio is not None else 1; return True
         if cmd in (11, 16, 35, 8, 44, 32, 37, 34, 42, 18, 36):   # descriptors, variables, info: accepted
             return True
         return False
@@ -126,6 +132,13 @@ class Host:
         if not data: return
         n = pitch * h
         self.frame = (C.string_at(data, n), w, h, pitch)
+
+    def _sample(self, left, right):
+        self.audio.append(struct.pack('<hh', left, right))
+
+    def _batch(self, data, frames):
+        self.audio.append(C.string_at(data, 4 * frames))     # frames of two int16 (little-endian, as WAV has them)
+        return frames
 
     def _input(self, port, device, index, id_):
         if port == 0 and device == 1:     # RETRO_DEVICE_JOYPAD
@@ -137,6 +150,7 @@ class Host:
         self._game = GameInfo(path.encode(), None, 0, None)
         if not self.lib.retro_load_game(C.byref(self._game)): raise RuntimeError('core refused the game')
         av = AVInfo(); self.lib.retro_get_system_av_info(C.byref(av)); self.fps = av.timing.fps
+        self.sample_rate = av.timing.sample_rate
 
     def run(self, frames=1):
         for _ in range(frames): self.lib.retro_run()
@@ -165,6 +179,16 @@ class Host:
         d = self.state_bytes()
         out = b'RASTATE\x01' + b'MEM ' + struct.pack('<I', len(d)) + d + b'\0' * ((8 - len(d) % 8) % 8) + b'END \0\0\0\0'
         open(path, 'wb').write(out)
+
+    def write_wav(self, path):
+        """the sound kept since the start or the last write (Host(audio=True)) as a 16-bit stereo WAV at the core's
+        sample rate; the kept samples are then dropped"""
+        import wave
+        if self.audio is None: raise RuntimeError('the host was made without audio=True')
+        with wave.open(path, 'wb') as w:
+            w.setnchannels(2); w.setsampwidth(2); w.setframerate(int(round(self.sample_rate)))
+            w.writeframes(b''.join(self.audio))
+        self.audio = []
 
     def screenshot(self, path):
         if not self.frame: raise RuntimeError('no frame yet')
@@ -225,9 +249,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('game'); ap.add_argument('--state'); ap.add_argument('--frames', type=int, default=60)
     ap.add_argument('--shot'); ap.add_argument('--save'); ap.add_argument('--press', default='')
+    ap.add_argument('--wav', help='write the sound of the run (after the state is loaded) to this WAV')
     ap.add_argument('-v', action='store_true')
     o = ap.parse_args()
-    h = Host(verbose=o.v)
+    h = Host(verbose=o.v, audio=bool(o.wav))
     h.load_game(o.game)
     if o.state: h.load_state(o.state)
     for step in filter(None, o.press.split(',')):
@@ -237,6 +262,7 @@ def main():
     h.run(o.frames)
     if o.shot: h.screenshot(o.shot); print('screenshot', o.shot, h.frame[1], 'x', h.frame[2])
     if o.save: h.save_state(o.save); print('state', o.save)
+    if o.wav: h.write_wav(o.wav); print('sound', o.wav)
     h.close()
 
 

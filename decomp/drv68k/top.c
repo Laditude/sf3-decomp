@@ -47,8 +47,8 @@ void drv_reset(void)
 {
     chip_init();
     work_area_init();
-    if (M32(DATA(drv_sega_tag)) != 0x53454741) drv_start();
-    M8(CHIP + 0x400) = 2;
+    if (V32(DATA(drv_sega_tag)) != 0x53454741) drv_start();
+    V8(CHIP + 0x400) = 2;
     driver_self_patch();
     host_marker_check();
     sr_set(0x2000);
@@ -66,33 +66,34 @@ void main_loop(void)
  * starts, so a slow pass slows timer A down (and the timer B interrupt resets timer A's pending bit too, 0x16E0: a
  * tick that comes just before it is lost unless a pass has polled it first). See README "The whole driver" */
 static void midi_queue_play(void) __attribute__((noinline));
-static void command_block(u32 blk) __attribute__((noinline));
+static void command_blocks(void) __attribute__((noinline));
 static void timer_a_work(void) __attribute__((noinline));
 
 /* 0x10BA-0x1166: one pass of the main loop. Two pass counters; the MIDI messages queued by command 09; the MIDI-out
  * ring sent (0x116A); the 8 command blocks at 0x700, each with a code taken (unless the host's option byte 0x4E1 has
  * bit 7 and 0x4E0 bit 7 is clear: the host is still filling them), then 0x4E0 bit 7 cleared; timer A's work when it
- * has come (the chip's word 0x420 bit 6) */
+ * has come (the chip's word 0x420 bit 6). Nothing is kept across the calls, so the pass saves no registers; the
+ * blocks' codes are looked at here first (eight tests) and the loop that takes them runs when one has a code */
 void main_loop_pass(void)
 {
-    u32 blk;
     M16(LOOP_COUNT_2) += 2;
     M16(LOOP_COUNT_1) += 1;
-    if (M8(MIDI_GET) != M8(MIDI_PUT)) midi_queue_play();
+    if (M8(MIDI_GET) != V8(MIDI_PUT)) midi_queue_play();
     midi_out_flush();
-    if (!(M8(HOST_OPTIONS + 1) & 0x80) || (M8(HOST_OPTIONS) & 0x80)) {
-        for (blk = CMD_BLOCKS; blk < CMD_BLOCKS + 8 * 16; blk += 16)
-            if (M8(blk) != 0) command_block(blk);
-        M8(HOST_OPTIONS) &= 0x7F;
+    if (!(V8(HOST_OPTIONS + 1) & 0x80) || (V8(HOST_OPTIONS) & 0x80)) {
+        if (V8(CMD_BLOCKS + 0x00) || V8(CMD_BLOCKS + 0x10) || V8(CMD_BLOCKS + 0x20) || V8(CMD_BLOCKS + 0x30)
+            || V8(CMD_BLOCKS + 0x40) || V8(CMD_BLOCKS + 0x50) || V8(CMD_BLOCKS + 0x60) || V8(CMD_BLOCKS + 0x70))
+            command_blocks();
+        V8(HOST_OPTIONS) &= 0x7F;
     }
-    if (M16(CHIP + 0x420) & 0x40) timer_a_work();
+    if (V16(CHIP + 0x420) & 0x40) timer_a_work();
 }
 
 /* 0x10C2-0x10D4: the MIDI messages queued by command 09 (and the song players) played until the get index catches up
  * with the put index (0x29C2) */
 static void midi_queue_play(void)
 {
-    while (M8(MIDI_GET) != M8(MIDI_PUT)) midi_message_play(M8(MIDI_GET));
+    while (M8(MIDI_GET) != V8(MIDI_PUT)) midi_message_play(M8(MIDI_GET));
 }
 
 /* 0x10F6-0x1112 (the main loop takes the 8 command blocks at 0x700 in turn, and 0x4E0 bit 7 is cleared afterwards):
@@ -101,12 +102,20 @@ static void midi_queue_play(void)
  * stays) */
 static void command_block(u32 blk)
 {
-    u32 first = M32(blk);
+    u32 first = V32(blk);
     cmd_dispatch((const u8 *)blk, first >> 24);
-    if (M32(blk) == first)
-        M16(blk) = 0;
+    if (V32(blk) == first)
+        V16(blk) = 0;
     else
-        M8(HOST_FLAGS_416) |= 0x08;
+        V8(HOST_FLAGS_416) |= 0x08;
+}
+
+/* 0x10E8-0x111A: the 8 blocks in turn, each with a code taken */
+static void command_blocks(void)
+{
+    u32 blk;
+    for (blk = CMD_BLOCKS; blk < CMD_BLOCKS + 8 * 16; blk += 16)
+        if (V8(blk) != 0) command_block(blk);
 }
 
 /* 0x112E-0x1166: timer A's work: the timer reloaded (0x418 = 0x4E) and its bit reset (0x422 = 0x40), its tick count
@@ -114,14 +123,14 @@ static void command_block(u32 blk)
  * host's output mode 0x483 differs from the one applied, the new mode (0x1212) */
 static void timer_a_work(void)
 {
-    M16(CHIP + 0x418) = 0x4E;
-    M16(CHIP + 0x422) = 0x40;
+    V16(CHIP + 0x418) = 0x4E;
+    V16(CHIP + 0x422) = 0x40;
     M8(TIMER_A_COUNT) += 1;
     player_fade_tick();
     slots_pitch_tick();
     if (M8(TIMER_A_COUNT) & 1) return;
     effect_fade_tick();
-    if (M8(HOST_OUT_MODE) != M8(MONO_FLAG)) output_mode_apply(M8(HOST_OUT_MODE));
+    if (V8(HOST_OUT_MODE) != M8(MONO_FLAG)) output_mode_apply(V8(HOST_OUT_MODE));
 }
 
 /* 0x16E0, vector 26 (level 2: the chip's timer B, about 501 times a second): the timer reloaded (0x41A = 0x1D4) and
@@ -129,8 +138,8 @@ static void timer_a_work(void)
  * registers it uses and returns with rte (the original saves all of D0-D7/A0-A6) */
 __attribute__((interrupt_handler)) void timer_b_interrupt(void)
 {
-    M16(CHIP + 0x41A) = 0x1D4;
-    M16(CHIP + 0x422) = 0xC0;
+    V16(CHIP + 0x41A) = 0x1D4;
+    V16(CHIP + 0x422) = 0xC0;
     M16(TICK_COUNT_C0) += 0xC0;
     M16(TICK_COUNT_DA) += 0xDA;
     M16(TICK_COUNT_1) += 1;
@@ -147,27 +156,27 @@ __attribute__((interrupt_handler)) void irq_level5(void)
  * isn't set up to raise level 6, so it never runs: kept as the original has it */
 void irq_level6(void)
 {
-    M8(HOST_FLAGS_417) |= 0x02;
+    V8(HOST_FLAGS_417) |= 0x02;
 }
 
 /* 0x1A02, vector 2 (bus error): host bit 0x420.6, then start again */
 void fault_bus(void)
 {
-    M8(HOST_FAULTS) |= 0x40;
+    V8(HOST_FAULTS) |= 0x40;
     drv_start();
 }
 
 /* 0x1A0C, vector 3 (address error): host bit 0x420.4, then start again */
 void fault_address(void)
 {
-    M8(HOST_FAULTS) |= 0x10;
+    V8(HOST_FAULTS) |= 0x10;
     drv_start();
 }
 
 /* 0x1A26, every other vector: host bit 0x420.5, then start again */
 void fault_other(void)
 {
-    M8(HOST_FAULTS) |= 0x20;
+    V8(HOST_FAULTS) |= 0x20;
     drv_start();
 }
 

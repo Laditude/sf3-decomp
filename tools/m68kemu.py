@@ -1,7 +1,13 @@
 """Small 68000 interpreter for testing the sound driver's routines against their C (10 Nov 2026; tools/sh2emu.py's
 counterpart for the sound CPU).
 
-Not cycle accurate. No interrupts unless called by hand (call_irq). The address space is the sound CPU's: sound RAM
+Not cycle accurate, but it keeps a cycle estimate (.cycles, 11 Nov 2026): 4 cycles per bus access (the instruction
+words it fetches, every byte or word read and written, 8 for a long) plus each instruction's internal cycles from the
+68000's timing tables (the M68000 user's manual, section 8: long register operations, -(An) and indexed operands,
+branches taken or not, DBcc, shifts by their count, MULU/MULS by their operand's bits, the extra read CLR, Scc and
+MOVEM make; DIVU/DIVS as their worst case less a little). No wait states, no prefetch subtleties; an interrupt's own
+entry (44 cycles for an autovector) is the caller's to add. Good for comparing two images' code, not for timing
+against real hardware. No interrupts unless called by hand (call_irq). The address space is the sound CPU's: sound RAM
 at 0x000000-0x07FFFF (512 KB) and the sound chip's registers at 0x100000-0x100FFF (kept as bytes; every write logged
 in .scsp_log as (address, size, value) when log_scsp is set). Addresses are 24 bits. Word and long accesses at odd
 addresses raise AddressError, as the 68000 does.
@@ -33,6 +39,85 @@ def sext(v, size):
     return v - (M[size] + 1) if v & MSB[size] else v
 
 
+def _eap(mode, reg):
+    """the internal cycles an operand's addressing mode adds: 2 for -(An), d8(An,Xn) and d8(PC,Xn)"""
+    return 2 if mode == 4 or mode == 6 or (mode == 7 and reg == 3) else 0
+
+
+def _internal(op):
+    """an instruction's internal cycles that depend on its opcode alone (beyond 4 per bus access; the parts that depend
+    on what it does, such as a branch taken or a shift's count, are added as it runs)"""
+    g, mode, reg, size = op >> 12, (op >> 3) & 7, op & 7, (op >> 6) & 3
+    ea = _eap(mode, reg)
+    if g == 0:
+        if op & 0x100 or op & 0xFF00 == 0x0800:                 # bit operations
+            kind = (op >> 6) & 3
+            if mode == 0: return (2, 4, 6, 4)[kind]
+            return ea
+        if mode == 7 and reg == 4: return 12                    # to CCR / SR
+        kind = (op >> 9) & 7
+        if mode == 0 and size == 2: return 2 if kind in (1, 6) else 4     # andi.l, cmpi.l 14; the others 16
+        return ea
+    if g in (1, 2, 3):                                          # move: the source's mode, an indexed destination
+        return ea + (2 if (op >> 6) & 7 == 6 else 0)
+    if g == 4:
+        if op in (0x4E75, 0x4E73, 0x4E77): return 4             # rts, rte, rtr
+        if op & 0xFF80 == 0x4E80:                               # jsr, jmp
+            return {2: 4, 5: 2, 6: 6}.get(mode, {0: 2, 1: 0, 2: 2, 3: 6}.get(reg, 0) if mode == 7 else 0)
+        if op & 0xF1C0 == 0x41C0 or op & 0xFFC0 == 0x4840 and mode >= 2:   # lea, pea
+            return 4 if mode == 6 or (mode == 7 and reg == 3) else 0
+        if op & 0xFB80 == 0x4880 and mode >= 2:                 # movem: memory to registers reads one word more
+            if op & 0x400: return 4 + (2 if mode == 6 or (mode == 7 and reg == 3) else 0)
+            return 2 if mode == 6 else 0
+        hi = op & 0xFF00
+        if size == 3:
+            if hi == 0x4000: return 2 if mode == 0 else 4 + ea   # move from SR
+            if hi in (0x4400, 0x4600): return 8                 # move to CCR / SR
+            return 0
+        if hi == 0x4200:                                        # clr reads before it writes
+            if mode == 0: return 2 if size == 2 else 0
+            return (8 if size == 2 else 4) + ea
+        if hi in (0x4000, 0x4400, 0x4600):                      # negx, neg, not
+            return (2 if size == 2 else 0) if mode == 0 else ea
+        if hi == 0x4A00: return ea                              # tst
+        return 0
+    if g == 5:
+        if size == 3:
+            if mode == 1: return 0                              # dbcc: as it runs
+            return 0 if mode == 0 else 4 + ea                   # scc (+2 more to Dn when true, as it runs)
+        if mode == 1: return 4                                  # addq/subq to An
+        if mode == 0: return 4 if size == 2 else 0
+        return ea
+    if g in (8, 9, 0xB, 0xC, 0xD):
+        if g in (8, 0xC) and size == 3:                         # divu/divs, mulu/muls (the rest as they run)
+            if g == 8: return ea + (154 if op & 0x100 else 132)
+            return ea + 34
+        if g == 0xC and op & 0xF130 == 0xC100 and size != 3 and op & 0xF1F8 not in (0xC100, 0xC108):
+            return 2                                            # exg
+        if size == 3:                                           # adda, suba, cmpa
+            if g == 0xB: return 2 + ea
+            if op & 0x100: return 4 if mode in (0, 1) or (mode == 7 and reg == 4) else 2 + ea
+            return 4 + ea
+        if g in (9, 0xD) and op & 0x130 == 0x100:               # addx, subx
+            return 2 if op & 8 else (4 if size == 2 else 0)
+        if g == 0xB and op & 0x100:
+            if mode == 1: return 0                              # cmpm
+            return (4 if size == 2 else 0) if mode == 0 else ea  # eor
+        if op & 0x100 and g != 0xB:                             # Dn op <ea> -> <ea>
+            return ea
+        if size == 2:                                           # long <ea> op Dn
+            if g == 0xB: return 2 + ea
+            return 4 if mode in (0, 1) or (mode == 7 and reg == 4) else 2 + ea
+        return ea
+    if g == 0xE:
+        if size == 3: return ea                                 # memory shifts by one
+        return 4 if size == 2 else 2                            # register shifts (+2 per bit, as they run)
+    return 0
+
+
+INTERNAL = bytes(min(255, _internal(op)) for op in range(0x10000))
+
+
 class M68K:
     def __init__(self, ram=b'', ram_size=0x80000):
         self.ram = bytearray(ram_size)
@@ -45,6 +130,7 @@ class M68K:
         self.log_scsp = False
         self.scsp_log = []
         self.steps = 0
+        self.cycles = 0                          # the estimate (module docstring)
         self.max_steps = 2_000_000
         self.write_hook = None                   # fn(address, size in bytes, value)
 
@@ -58,11 +144,13 @@ class M68K:
     def read(self, a, n):
         if n > 1 and a & 1: raise AddressError(f'odd {n}-byte read at {a:06X} (pc {self.pc:06X})')
         buf, o = self._loc(a)
+        self.cycles += 8 if n == 4 else 4
         return int.from_bytes(buf[o:o + n], 'big')
 
     def write(self, a, n, v):
         if n > 1 and a & 1: raise AddressError(f'odd {n}-byte write at {a:06X} (pc {self.pc:06X})')
         buf, o = self._loc(a)
+        self.cycles += 8 if n == 4 else 4
         buf[o:o + n] = (v & ((1 << (8 * n)) - 1)).to_bytes(n, 'big')
         if buf is self.scsp and self.log_scsp: self.scsp_log.append((a & 0xFFFFFF, n, v & ((1 << (8 * n)) - 1)))
         if self.write_hook: self.write_hook(a & 0xFFFFFF, n, v)
@@ -211,6 +299,7 @@ class M68K:
             getattr(self, f'_g{g:X}')(op)
         except (Illegal, AddressError) as e:
             raise type(e)(f'{e} [op {op:04X} at {at:06X}]') from None
+        self.cycles += INTERNAL[op]
 
     # group 0: bit operations, immediate arithmetic
     def _g0(self, op):
@@ -370,14 +459,19 @@ class M68K:
         mode, reg, size = (op >> 3) & 7, op & 7, (op >> 6) & 3
         if size == 3:
             cc = (op >> 8) & 15
-            if mode == 1:                                # dbcc
+            if mode == 1:                                # dbcc: 12 cycles when cc holds, 10 looping, 14 run out
                 disp = sext(self.fetch16(), 1); base = self.pc - 2
                 if not self.cond(cc):
                     v = (self.d[reg] - 1) & 0xFFFF
                     self.put(('d', reg), 1, v)
-                    if v != 0xFFFF: self.pc = (base + disp) & 0xFFFFFF
+                    if v != 0xFFFF:
+                        self.pc = (base + disp) & 0xFFFFFF; self.cycles += 2
+                    else: self.cycles += 6
+                else: self.cycles += 4
                 return
-            self.put(self.ea(mode, reg, 0), 0, 0xFF if self.cond(cc) else 0); return
+            t = self.cond(cc)
+            if t and mode == 0: self.cycles += 2
+            self.put(self.ea(mode, reg, 0), 0, 0xFF if t else 0); return
         q = (op >> 9) & 7 or 8
         if mode == 1:                                    # to an address register: whole register, no flags
             self.a[reg] = (self.a[reg] + (-q if op & 0x100 else q)) & 0xFFFFFFFF; return
@@ -388,12 +482,17 @@ class M68K:
     def _g6(self, op):
         base = self.pc
         disp = op & 0xFF
+        short = disp != 0
         if disp == 0: disp = sext(self.fetch16(), 1)
         else: disp = sext(disp, 0)
         cc = (op >> 8) & 15
-        if cc == 1:                                      # bsr
+        if cc == 1:                                      # bsr: 18 cycles
+            self.cycles += 6 if short else 2
             self.push32(self.pc); self.pc = (base + disp) & 0xFFFFFF; return
-        if cc == 0 or self.cond(cc): self.pc = (base + disp) & 0xFFFFFF
+        if cc == 0 or self.cond(cc):                     # taken: 10; not: 8 (.b), 12 (.w)
+            self.cycles += 6 if short else 2
+            self.pc = (base + disp) & 0xFFFFFF
+        else: self.cycles += 4
 
     # group 7: moveq
     def _g7(self, op):
@@ -443,6 +542,7 @@ class M68K:
         if op & 0xF1C0 in (0xC0C0, 0xC1C0):              # mulu, muls
             s = self.get(self.ea(mode, reg, 1), 1)
             d = self.d[dn] & 0xFFFF
+            self.cycles += 2 * (bin(((s << 1) ^ s) & 0xFFFF).count('1') if op & 0x100 else bin(s).count('1'))
             r = (sext(s, 1) * sext(d, 1)) if op & 0x100 else s * d
             r &= 0xFFFFFFFF
             self.d[dn] = r
@@ -513,6 +613,7 @@ class M68K:
         kind, left, reg = (op >> 3) & 3, bool(op & 0x100), op & 7
         cnt = (op >> 9) & 7
         cnt = (self.d[cnt] & 63) if op & 0x20 else (cnt or 8)
+        self.cycles += 2 * cnt
         self.put(('d', reg), size, self._shift(kind, left, self.d[reg] & M[size], cnt, size))
 
     def _shift(self, kind, left, v, cnt, size):

@@ -72,15 +72,15 @@ u32 area_find(u32 bank)
     bank &= 0xF;
     a = AREA_MAP;
     for (n = 0; n < 32; n++, a += 8) {
-        id = M8(a);
+        id = V8(a);
         if (id & 0x80) break;
         if ((id & 0x70) == 0 && (id & 0xF) == bank) {
-            addr = M32(a) & 0xFFFFF;
-            if (M8(a + 4) & 0x80) return addr;
+            addr = V32(a) & 0xFFFFF;
+            if (V8(a + 4) & 0x80) return addr;
             break;
         }
     }
-    M8(SYS_FLAGS) |= 4;
+    V8(SYS_FLAGS) |= 4;
     return 0xFFFFFFFF;
 }
 
@@ -106,7 +106,7 @@ void player_levels_to_chip(u32 off, u32 rec)
         for (s = 0; s < 32; s++) {
             if (M16(SLOT(s) + 6) == (u16)off && M8(SLOT(s) + 2) == chan &&
                 !(M8(SLOT(s) + 0x34) & 0x80) && (M8(SLOT(s) + 5) & 1))
-                M8(CHIP + 0xD + s * 0x20) = lv;
+                V8(CHIP + 0xD + s * 0x20) = lv;
         }
     }
 }
@@ -122,11 +122,11 @@ void cmd_cd_level(const u8 *p)
     d0 = (p[0] & 0xE0) | (M8(CD_LEVEL_L) & 0x1F);
     if (mute & 0x80) d0 &= 0xE0;
     M8(CD_LEVEL_L) = d0;
-    M8(CHIP + 0x217) = d0;
+    V8(CHIP + 0x217) = d0;
     d2 = (p[1] & 0xE0) | (M8(CD_LEVEL_R) & 0x1F);
     if (mute & 0x80) d2 &= 0xE0;
     M8(CD_LEVEL_R) = d2;
-    M8(CHIP + 0x237) = d2;
+    V8(CHIP + 0x237) = d2;
 }
 
 /* 0x20DA, command 84: does nothing (a bare return) */
@@ -138,7 +138,7 @@ void cmd_84(void)
  * registers (the number taken mod 32) */
 void chip_slot_ctl_10(u32 slot)
 {
-    M8(CHIP + (slot & 0x1F) * 0x20) = 0x10;
+    V8(CHIP + (slot & 0x1F) * 0x20) = 0x10;
 }
 
 /* 0x24DE (in: D0 a byte; out: carry set when it fails): writes the byte to the chip's register 0x407, waits for
@@ -148,9 +148,9 @@ u32 chip_handshake(u32 v)
 {
     u32 n;
 
-    M8(CHIP + 0x407) = (u8)v;
+    V8(CHIP + 0x407) = (u8)v;
     for (n = 0; n < 0x81; n++) {
-        if (M16(CHIP + 0x420) & 8) return M8(CHIP + 0x405) != (u8)v;
+        if (V16(CHIP + 0x420) & 8) return V8(CHIP + 0x405) != (u8)v;
     }
     return 1;
 }
@@ -180,7 +180,7 @@ void slots_stop_all(void)
     for (i = 0; i < 32; i++) {
         M16(SLOT(i) + 0x3A) = 0;
         M8(SLOT(i)) = 0;
-        M8(CHIP + i * 0x20) = (M8(CHIP + i * 0x20) & 7) | 0x10;
+        V8(CHIP + i * 0x20) = (V8(CHIP + i * 0x20) & 7) | 0x10;
     }
     for (i = 0; i < 128; i++) M8(WORK + i * 0x20 + 3) = 0;
 }
@@ -216,12 +216,12 @@ void areas_reset(void)
     for (p = 0; p < 7; p++) {
         rec = PLAYER(p);
         off = p * 0x200;
-        M16(rec + 0x40) = 0;
-        M16(rec + 0x42) = 0;
-        M16(rec + 0x44) = 0;
-        M16(rec + 0x46) = 0;
-        M16(rec + 0x48) = 0x80;
-        M16(rec + 0x4A) = 0;
+        V16(rec + 0x40) = 0;
+        V16(rec + 0x42) = 0;
+        V16(rec + 0x44) = 0;
+        V16(rec + 0x46) = 0;
+        V16(rec + 0x48) = 0x80;
+        V16(rec + 0x4A) = 0;
         for (c = 0; c < 16; c++) {
             M16(WORK + off + c * 0x20 + 0x10) = 0x7F;
             M16(WORK + off + c * 0x20 + 0x12) = 0x7F;
@@ -237,16 +237,16 @@ void areas_reset(void)
         if ((M8(a) & 0x70) == 0) break;
     }
     if (c == 32) {
-        M8(SYS_FLAGS) |= 4;
+        V8(SYS_FLAGS) |= 4;
         return;
     }
     addr = M32(a) & 0xFFFFF;
-    M16(rec + 0x40) = 0;
-    M16(rec + 0x42) = 0;
-    M16(rec + 0x44) = 0;
-    M16(rec + 0x46) = 0;
-    M16(rec + 0x48) = 0x80;
-    M16(rec + 0x4A) = 0;
+    V16(rec + 0x40) = 0;
+    V16(rec + 0x42) = 0;
+    V16(rec + 0x44) = 0;
+    V16(rec + 0x46) = 0;
+    V16(rec + 0x48) = 0x80;
+    V16(rec + 0x4A) = 0;
     for (c = 0; c < 16; c++) {
         M32(WORK + off + c * 0x20 + 4) = addr;
         M8(WORK + off + c * 0x20) = 0;
@@ -265,7 +265,7 @@ void chip_common_clear(void)
 {
     u32 i;
 
-    for (i = 0; i < 0x400; i += 4) M32(CHIP + i) = 0;
+    for (i = 0; i < 0x400; i += 4) V32(CHIP + i) = 0;
 }
 
 /* 0x3AC6: clears byte 0x15 of each of the 32 slots' chip registers */
@@ -273,7 +273,7 @@ void chip_slot_reg15_clear(void)
 {
     u32 i;
 
-    for (i = 0; i < 32; i++) M8(CHIP + 0x15 + i * 0x20) = 0;
+    for (i = 0; i < 32; i++) V8(CHIP + 0x15 + i * 0x20) = 0;
 }
 
 /* 0x3B08: clears 0x80 bytes of the chip's registers from 0x780 (0x3B10 and 0x3B18 are the same loop from 0x700 and
@@ -282,7 +282,7 @@ void chip_regs_780_clear(void)
 {
     u32 i;
 
-    for (i = 0; i < 0x80; i += 4) M32(CHIP + 0x780 + i) = 0;
+    for (i = 0; i < 0x80; i += 4) V32(CHIP + 0x780 + i) = 0;
 }
 
 /* 0x3B5A (the second half of 0x3B4A, entered with D0 = 0): fills the 4 x 8 word table at work + 0x18C0 (the word
@@ -329,15 +329,15 @@ void chip_fade_out(void)
     u32 i;
     volatile u32 wait;
 
-    v = M16(MASTER_FADE);
+    v = V16(MASTER_FADE);
     if (v) {
         do {
-            M8(CHIP + 0x401) = (u8)v;
+            V8(CHIP + 0x401) = (u8)v;
             v = (v & 0xFF00) | (u8)((u8)v - 1);
             for (wait = 0x80; wait; wait--) ;
         } while (v);
     }
-    for (i = 0; i < 32; i++) M8(CHIP + 0xB + i * 0x20) |= 0x1F;
+    for (i = 0; i < 32; i++) V8(CHIP + 0xB + i * 0x20) |= 0x1F;
 }
 
 /* 0x4F5A (out: A4, A5, A6): the original sets its three base registers to the work areas the song players' code
@@ -353,7 +353,7 @@ void player_bases(u32 *out)
  * byte at CUR_PLAYER) */
 void error_report(u32 code)
 {
-    M8(ERROR_BASE + M8(CUR_PLAYER)) = (u8)code;
+    V8(ERROR_BASE + M8(CUR_PLAYER)) = (u8)code;
 }
 
 /* 0x512E (in: A0 a word source, A1 a word that holds an average; out: D0 the new average): the average's new value
@@ -363,10 +363,10 @@ u32 level_average(u32 src, u32 dst)
 {
     u16 v;
 
-    v = M16(src);
+    v = V16(src);
     if (v & 0x8000) v = (u16)-v;
-    v = (u16)(v + M16(dst)) >> 1;
-    M16(dst) = v;
+    v = (u16)(v + V16(dst)) >> 1;
+    V16(dst) = v;
     return v;
 }
 
@@ -377,40 +377,40 @@ void drv_55f2(void)
 {
     u32 p, b, w;
 
-    p = M32(LEVEL_BLOCK);
+    p = V32(LEVEL_BLOCK);
     b = p + 8;
     w = p + 0x28;
-    M8(b + 0) = 0;
-    M8(b + 1) = 0;
-    M8(b + 2) = 0x20;
-    M8(b + 3) = 0;
-    M8(b + 4) = 0;
-    M8(b + 5) = 0;
-    M8(b + 6) = 0;
-    M8(b + 8) = 0;
-    M8(b + 9) = 0;
-    M8(b + 10) = 0x20;
-    M16(w + 0x00) = 0;
-    M16(w + 0x02) = 0;
-    M16(w + 0x04) = 0x2000;
-    M16(w + 0x06) = 0;
-    M16(w + 0x08) = 0;
-    M16(w + 0x0A) = 0;
-    M16(w + 0x26) = 0;
-    M16(w + 0x28) = 0;
-    M16(w + 0x2A) = 0;
-    M16(w + 0x0C) = 0;
-    M16(w + 0x0E) = 0;
-    M16(w + 0x10) = 0x2000;
-    M16(w + 0x12) = 0;
-    M16(w + 0x14) = 0;
-    M16(w + 0x16) = 0;
-    M16(w + 0x18) = 0;
-    M16(w + 0x2C) = 0;
-    M16(w + 0x1A) = 0;
-    M16(w + 0x1C) = 0;
-    M16(w + 0x1E) = 0;
-    M16(w + 0x20) = 0;
-    M16(w + 0x22) = 0;
-    M16(w + 0x24) = 0;
+    V8(b + 0) = 0;
+    V8(b + 1) = 0;
+    V8(b + 2) = 0x20;
+    V8(b + 3) = 0;
+    V8(b + 4) = 0;
+    V8(b + 5) = 0;
+    V8(b + 6) = 0;
+    V8(b + 8) = 0;
+    V8(b + 9) = 0;
+    V8(b + 10) = 0x20;
+    V16(w + 0x00) = 0;
+    V16(w + 0x02) = 0;
+    V16(w + 0x04) = 0x2000;
+    V16(w + 0x06) = 0;
+    V16(w + 0x08) = 0;
+    V16(w + 0x0A) = 0;
+    V16(w + 0x26) = 0;
+    V16(w + 0x28) = 0;
+    V16(w + 0x2A) = 0;
+    V16(w + 0x0C) = 0;
+    V16(w + 0x0E) = 0;
+    V16(w + 0x10) = 0x2000;
+    V16(w + 0x12) = 0;
+    V16(w + 0x14) = 0;
+    V16(w + 0x16) = 0;
+    V16(w + 0x18) = 0;
+    V16(w + 0x2C) = 0;
+    V16(w + 0x1A) = 0;
+    V16(w + 0x1C) = 0;
+    V16(w + 0x1E) = 0;
+    V16(w + 0x20) = 0;
+    V16(w + 0x22) = 0;
+    V16(w + 0x24) = 0;
 }

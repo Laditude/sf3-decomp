@@ -2,7 +2,7 @@
 (10 Nov 2026; decomp/drv68k/README.md "The whole driver").
 
     python -I tools/drv68k/beetle_check.py C_SOUND.ENV C_IMAGE.cue STATE [STATE ...] [--frames 600]
-                                           [--cue ORIGINAL.cue] [--out DIR] [--no-race]
+                                           [--cue ORIGINAL.cue] [--out DIR] [--no-race] [--wav]
     python -I tools/drv68k/beetle_check.py C_SOUND.ENV C_IMAGE.cue boot --frames 3000
 
 C_SOUND.ENV is a build of tools/drv68k/build_driver.py (its .syms.json next to it); C_IMAGE.cue an S3 image with it as
@@ -25,6 +25,8 @@ alike), so a timer A tick that comes shortly before it is lost unless the main l
 main-loop pass, the more are lost, and the C's passes are slower. --no-race is a diagnostic: both interrupts (in the
 run's sound RAM only) reset timer B's bit alone (0x80), so no tick is lost and the two runs can be compared beyond the
 first lost one. The frame dumps go to DIR (default P:/Projects/Modding - SF3 Project/Work/runs/drvtop/beetle).
+--wav: both runs' sound too, from the first frame on (emu/libretro_host.py audio=True), as DIR/NAME_A.wav (the
+original) and DIR/NAME_B.wav (the C driver), 16-bit stereo at the core's 44.1 kHz.
 """
 import os, sys, json, struct, argparse, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -73,10 +75,11 @@ def prepare(state, c_env, syms, no_race=False):
     return a, b, pc0, sr0
 
 
-def side(cue, blob_path, frames, out):
-    """one run: every frame's host and work areas and the 68000's PC, to OUT (.bin) and OUT.json"""
+def side(cue, blob_path, frames, out, wav=False):
+    """one run: every frame's host and work areas and the 68000's PC, to OUT (.bin) and OUT.json; with wav its sound
+    to OUT without .bin, .wav"""
     from libretro_host import Host
-    h = Host()
+    h = Host(audio=wav)
     h.load_game(cue)
     if blob_path != 'boot': h.load_state(open(blob_path, 'rb').read())
     raw = h.state_bytes()
@@ -93,6 +96,7 @@ def side(cue, blob_path, frames, out):
                 f.write(seg)
             pcs.append(struct.unpack('<I', raw[po:po + 4])[0])
     json.dump(pcs, open(out + '.json', 'w'))
+    if wav: h.write_wav(os.path.splitext(out)[0] + '.wav')
     h.close()
 
 
@@ -123,10 +127,11 @@ def main():
     ap.add_argument('--frames', type=int, default=600); ap.add_argument('--cue', default=ORIGINAL_CUE)
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--no-race', action='store_true', help='both interrupts reset timer B only (a diagnostic)')
+    ap.add_argument('--wav', action='store_true', help="both runs' sound as DIR/NAME_A.wav and DIR/NAME_B.wav")
     ap.add_argument('--side', nargs=4, metavar=('CUE', 'BLOB', 'FRAMES', 'OUT'), help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.side:
-        side(a.side[0], a.side[1], int(a.side[2]), a.side[3]); return
+        side(a.side[0], a.side[1], int(a.side[2]), a.side[3], a.wav); return
     os.makedirs(a.out, exist_ok=True)
     c_env = open(a.c_env, 'rb').read()
     syms = json.load(open(a.c_env + '.syms.json'))
@@ -145,7 +150,7 @@ def main():
                 open(bp, 'wb').write(blob)
             fo = os.path.join(a.out, f'{name}_{tag}.bin')
             runs.append(subprocess.Popen([sys.executable, '-I', __file__, 'x', 'x', 'x', '--side', cue, bp,
-                                          str(a.frames), fo]))
+                                          str(a.frames), fo] + (['--wav'] if a.wav else [])))
         for r in runs:
             if r.wait(): sys.exit(f'{name}: a run failed')
         first, bad, where, faults, pcr, out_of_c, ticks = compare(os.path.join(a.out, f'{name}_A.bin'),

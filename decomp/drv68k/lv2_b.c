@@ -108,17 +108,17 @@ void cmd_dispatch(const u8 *blk, u32 d0)
     const u8 *p = blk + 2;
     u32 i;
 
-    M16(e) = M16((u32)blk);
-    M32(e + 2) = M32((u32)blk + 2);
-    M32(e + 6) = M32((u32)blk + 6);
-    M32(e + 10) = M32((u32)blk + 10);
+    V16(e) = V16((u32)blk);
+    V32(e + 2) = V32((u32)blk + 2);
+    V32(e + 6) = V32((u32)blk + 6);
+    V32(e + 10) = V32((u32)blk + 10);
     pos = (pos & 0x7F0) + 0x10;
     M16(CMD_LOG_POS) = (u16)pos;
-    M16(CMD_LOG_POS_OUT) = (u16)pos;
-    M16(e + 14) = M16(CMD_LOG_EXTRA);
-    M16(CMD_LOG_EXTRA) = 0;
+    V16(CMD_LOG_POS_OUT) = (u16)pos;
+    V16(e + 14) = V16(CMD_LOG_EXTRA);
+    V16(CMD_LOG_EXTRA) = 0;
     e = CMD_LOG + (pos & 0x7F0);
-    for (i = 0; i < 16; i += 4) M32(e + i) = 0xFFFFFFFF;
+    for (i = 0; i < 16; i += 4) V32(e + i) = 0xFFFFFFFF;
 
     if (code & 0x80) {
         if (code >= 0x91) return;
@@ -174,10 +174,10 @@ u32 players_reset_all(void)
     u32 n, rec;
     for (n = 0; n < 8; n++) {
         rec = PLAYER(n);
-        M8(rec) = 0;
+        V8(rec) = 0;
         player_notes_release(rec, 1);
-        M8(rec + 2) = 0;
-        M8(rec + 3) = 0;
+        V8(rec + 2) = 0;
+        V8(rec + 3) = 0;
         player_status0_set(rec);
     }
     return PLAYER(8);
@@ -219,14 +219,14 @@ void cmd_hw_check(const u8 *p)
  * mark 0x5696 looks for), and the block's update runs (0x5696) */
 u32 mixer_request_set(u32 d0, u32 d1, u32 d2)
 {
-    if ((M8(HOST_MIXER_REQ + 4) & 0xC0) != 0) {
-        M8(HOST_MIXER_REQ + 8) = (u8)d0;
-        M8(HOST_MIXER_REQ + 9) = (u8)d1;
-        M8(HOST_MIXER_REQ + 10) = (u8)d2;
-        M8(HOST_MIXER_REQ + 11) = 0x80;
-        M8(HOST_MIXER_REQ + 12) = 0x7F;
-        M8(HOST_MIXER_REQ + 13) = 0x7F;
-        M8(HOST_MIXER_REQ + 14) = 0x7F;
+    if ((V8(HOST_MIXER_REQ + 4) & 0xC0) != 0) {
+        V8(HOST_MIXER_REQ + 8) = (u8)d0;
+        V8(HOST_MIXER_REQ + 9) = (u8)d1;
+        V8(HOST_MIXER_REQ + 10) = (u8)d2;
+        V8(HOST_MIXER_REQ + 11) = 0x80;
+        V8(HOST_MIXER_REQ + 12) = 0x7F;
+        V8(HOST_MIXER_REQ + 13) = 0x7F;
+        V8(HOST_MIXER_REQ + 14) = 0x7F;
         mixer_block_update();
     }
     return flags_from_word(d0);
@@ -249,6 +249,6 @@ void slots_level_ramp_start(u32 d0)
         M8(a4 + 5) &= ~0x08;
         M8(a4 + 5) &= ~0x02;
         if (M8(a4) & 0x40) slot_level_ramp_setup(a4, 0, 0, out);
-        M8(a5) = (u8)((M8(a5) & 7) | 0x10);
+        V8(a5) = (u8)((V8(a5) & 7) | 0x10);
     }
 }

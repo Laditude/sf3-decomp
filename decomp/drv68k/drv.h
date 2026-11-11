@@ -10,9 +10,20 @@ typedef signed short s16;
 typedef unsigned int u32;
 typedef signed int s32;
 
-#define M8(a)   (*(volatile u8 *)(a))
-#define M16(a)  (*(volatile u16 *)(a))
-#define M32(a)  (*(volatile u32 *)(a))
+/* sound RAM and the chip's registers by address (README "Volatile or plain"). V8/V16/V32 are volatile: the chip's
+ * registers, the host interface (0x100-0xFFF, which the SH-2 reads and writes whenever it likes) and, on the main
+ * loop's side, the work-area cells it shares with the timer B interrupt where a re-read or the order of the stores
+ * matters. M8/M16/M32 are plain: everything else (data one side owns, or the other can't touch meanwhile; the
+ * interrupt's own side, which the main loop can't interrupt). Both may alias anything: the driver reads the same
+ * bytes as bytes, words and longs */
+typedef u16 __attribute__((may_alias)) u16_any;
+typedef u32 __attribute__((may_alias)) u32_any;
+#define M8(a)   (*(u8 *)(a))
+#define M16(a)  (*(u16_any *)(a))
+#define M32(a)  (*(u32_any *)(a))
+#define V8(a)   (*(volatile u8 *)(a))
+#define V16(a)  (*(volatile u16_any *)(a))
+#define V32(a)  (*(volatile u32_any *)(a))
 
 /* the sound chip's registers as the sound CPU sees them */
 #define CHIP            0x100000
@@ -36,21 +47,28 @@ typedef signed int s32;
  * routine tests (rtest.py) put the symbols at the original's addresses. The C uses their addresses (DATA()) like the
  * other sound RAM addresses */
 #define DATA(sym)       ((u32)(sym))
-extern const u8 drv_marker[], drv_test_tone[], drv_chip_setup[], drv_pitch_octave[], drv_pitch_step[], drv_squares[],
-    drv_curve[], drv_mixer_presets[], drv_seq_add[], drv_tab_58f8[], drv_tab_599a[], drv_tab_5a6a[], drv_tab_5eac[],
-    drv_tab_61c8[], drv_sega_tag[];
-extern u8 drv_mixer_cells[], drv_note_cells[], drv_seq_streams[], drv_note_counter[];
+/* every one starts at an even address (as at the original's), so the C reads their words and longs whole: without
+ * the alignment GCC takes a byte array's word for two bytes */
+#define EVEN __attribute__((aligned(2)))
+extern const u8 drv_marker[] EVEN, drv_test_tone[] EVEN, drv_chip_setup[] EVEN, drv_pitch_octave[] EVEN,
+    drv_pitch_step[] EVEN, drv_squares[] EVEN, drv_curve[] EVEN, drv_mixer_presets[] EVEN, drv_seq_add[] EVEN,
+    drv_tab_58f8[] EVEN, drv_tab_599a[] EVEN, drv_tab_5a6a[] EVEN, drv_tab_5eac[] EVEN, drv_tab_61c8[] EVEN,
+    drv_sega_tag[] EVEN;
+extern u8 drv_mixer_cells[] EVEN, drv_note_cells[] EVEN, drv_seq_streams[] EVEN, drv_note_counter[] EVEN;
 
 /* start-up's decision (0x1714) whether the MIDI player copies each message to the log (lv0_a.c, lv3.c) */
 extern u8 drv_midi_log;
 
 /* kept out of line in the driver image (tools/drv68k/build_driver.py's stack check): inlined into the timer interrupt,
  * its locals would sit in the interrupt's frame on every path, and the deepest one (the mixer fade, 0x5842, in the
- * interrupt on top of the same in the main loop) would reach the note records at 0x9D74 */
-void player_tick(u32 rec) __attribute__((noinline));     /* lv2_a.c 0x48D6 */
+ * interrupt on top of the same in the main loop) would reach the note records at 0x9D74. (player_tick itself, the
+ * two tests in front of it, is small and inlined into the main tick: a stopped player costs no frame) */
+void player_tick_running(u32 rec) __attribute__((noinline));     /* lv2_a.c 0x48E2.. */
 
-/* the status register: one instruction each (the project's rule for SR access) */
+/* the status register: one instruction each (the project's rule for SR access). Setting it is also where the
+ * compiler may not move memory accesses across (the "memory" clobber): what is done with interrupts masked stays
+ * inside the masked stretch, plain accesses included */
 static inline u16 sr_get(void) { u16 v; __asm__ volatile ("move.w %%sr,%0" : "=d"(v)); return v; }
-static inline void sr_set(u16 v) { __asm__ volatile ("move.w %0,%%sr" : : "d"(v) : "cc"); }
+static inline void sr_set(u16 v) { __asm__ volatile ("move.w %0,%%sr" : : "d"(v) : "cc", "memory"); }
 
 #endif

@@ -25,9 +25,9 @@ static u32 w16(const u8 *p, u32 k) { return ((u32)p[k] << 8) | p[k + 1]; }
  * +0x1868) to the chip's MIDI-out register 0x407, while the chip's output buffer isn't full (reg 0x404 bit 4) */
 void midi_out_flush(void)
 {
-    u32 get = M16(WORK + 0x186A);
-    while (get != M16(WORK + 0x1868) && !(M8(CHIP + 0x404) & 0x10)) {
-        M8(CHIP + 0x407) = M8(WORK + 0x2000 + (s16)get);
+    u16 get = M16(WORK + 0x186A);
+    while (get != M16(WORK + 0x1868) && !(V8(CHIP + 0x404) & 0x10)) {
+        V8(CHIP + 0x407) = M8(WORK + 0x2000 + (s16)get);
         get = (get + 1) & 0x3FF;
         M16(WORK + 0x186A) = get;
     }
@@ -42,7 +42,7 @@ u8 drv_midi_log = 1;
  * a fault) doesn't bring the log back */
 void driver_self_patch(void)
 {
-    if (!(M8(HOST_OPTIONS + 1) & 0x40)) drv_midi_log = 0;
+    if (!(V8(HOST_OPTIONS + 1) & 0x40)) drv_midi_log = 0;
 }
 
 /* 0x1802: put the 16 effect-return level bytes (MIX_LEVELS) into the chip's reg 0x17 of slots 0-15, unless a fade
@@ -54,9 +54,9 @@ u32 mix_levels_load(u32 a0)
     u32 i;
     if (M8(FADE_COUNT) != 0) return a0;
     if (M8(MONO_FLAG) & 0x80) {
-        for (i = 0; i < 16; i++) M8(SLOT_REG(i) + 0x17) = M8(MIX_LEVELS + i) & 0xE0;
+        for (i = 0; i < 16; i++) V8(SLOT_REG(i) + 0x17) = M8(MIX_LEVELS + i) & 0xE0;
     } else {
-        for (i = 0; i < 16; i++) M8(SLOT_REG(i) + 0x17) = M8(MIX_LEVELS + i);
+        for (i = 0; i < 16; i++) V8(SLOT_REG(i) + 0x17) = M8(MIX_LEVELS + i);
     }
     return MIX_LEVELS + 16;
 }
@@ -82,8 +82,8 @@ void cmd_song_pan(const u8 *p)
     for (i = 0; i < 32; i++) {
         u32 s = SLOT(i);
         if (M16(s + 6) == base && !(M8(s + 0x34) & 0x80)) {
-            u8 r = (M8(SLOT_REG(i) + 0x16) & 0xE0) | d3;
-            M8(SLOT_REG(i) + 0x16) = r;
+            u8 r = (V8(SLOT_REG(i) + 0x16) & 0xE0) | d3;
+            V8(SLOT_REG(i) + 0x16) = r;
             M8(s + 4) = r;
         }
     }
@@ -97,11 +97,11 @@ void cmd_cd_pan(const u8 *p)
     u8 v = (p[0] & 0x1F) | (M8(MIX_LEVELS + 16) & 0xE0);
     if (mono) v &= 0xE0;
     M8(MIX_LEVELS + 16) = v;
-    M8(SLOT_REG(16) + 0x17) = v;
+    V8(SLOT_REG(16) + 0x17) = v;
     v = (p[1] & 0x1F) | (M8(MIX_LEVELS + 17) & 0xE0);
     if (mono) v &= 0xE0;
     M8(MIX_LEVELS + 17) = v;
-    M8(SLOT_REG(17) + 0x17) = v;
+    V8(SLOT_REG(17) + 0x17) = v;
 }
 
 /* 0x20DC, command 85 (in: A0 the parameters): start a PCM stream. Byte 0: bit 7 stereo (two slots, left and
@@ -130,63 +130,63 @@ void cmd_stream_start(const u8 *p)
         M8(SLOTS + d4 + 0x3B) |= 0x80;
         M8(SLOTS + d5 + 0x3B) |= 0x80;
         d4 >>= 1; d5 >>= 1;
-        M8(CHIP + d4) = 0x10;
-        M8(CHIP + d5) = 0x10;
-        M16(CHIP + d4 + 4) = 0;
-        M16(CHIP + d5 + 4) = 0;
+        V8(CHIP + d4) = 0x10;
+        V8(CHIP + d5) = 0x10;
+        V16(CHIP + d4 + 4) = 0;
+        V16(CHIP + d5 + 4) = 0;
         d0 = (w16(p, 2) << 4) | flags;
-        M32(CHIP + d4) = d0;
-        M8(CHIP + d4 + 0xC) = 0;
-        M8(CHIP + d4 + 0xD) = p[0xA];
-        M16(CHIP + d4 + 0xE) = 0;
-        M8(CHIP + d5 + 0xC) = 0;
-        M8(CHIP + d5 + 0xD) = p[0xA];
-        M16(CHIP + d5 + 0xE) = 0;
-        M16(CHIP + d4 + 0x12) = 0;
-        M16(CHIP + d5 + 0x12) = 0;
+        V32(CHIP + d4) = d0;
+        V8(CHIP + d4 + 0xC) = 0;
+        V8(CHIP + d4 + 0xD) = p[0xA];
+        V16(CHIP + d4 + 0xE) = 0;
+        V8(CHIP + d5 + 0xC) = 0;
+        V8(CHIP + d5 + 0xD) = p[0xA];
+        V16(CHIP + d5 + 0xE) = 0;
+        V16(CHIP + d4 + 0x12) = 0;
+        V16(CHIP + d5 + 0x12) = 0;
         d1 = (w16(p, 4) - 1) & 0xFFFF;
-        M16(CHIP + d4 + 6) = d1;
-        M16(CHIP + d5 + 6) = d1;
+        V16(CHIP + d4 + 6) = d1;
+        V16(CHIP + d5 + 6) = d1;
         d1 += 1;
         d0 += d1;
         if (!(flags & 0x100000)) d0 += d1;
-        M32(CHIP + d5) = d0;
+        V32(CHIP + d5) = d0;
         lv = (p[1] & 0xE0) | 0x0F;
         if (M8(MONO_FLAG) & 0x80) lv &= 0xF0;
-        M8(CHIP + d4 + 0x16) = lv;
+        V8(CHIP + d4 + 0x16) = lv;
         M8(SLOTS + d4 * 2 + 4) = lv;
         lv |= 0x10;
-        M8(CHIP + d5 + 0x16) = lv;
+        V8(CHIP + d5 + 0x16) = lv;
         M8(SLOTS + d5 * 2 + 4) = lv;
-        M32(CHIP + d4 + 8) = 0x001F001F;
-        M32(CHIP + d5 + 8) = 0x001F001F;
-        M8(CHIP + d4 + 0x15) = p[8];
-        M8(CHIP + d5 + 0x15) = p[9];
-        M16(CHIP + d4 + 0x10) = w16(p, 6);
-        M16(CHIP + d5 + 0x10) = w16(p, 6);
-        M8(CHIP + d4) = 0x08;
-        M8(CHIP + d5) = 0x18;
+        V32(CHIP + d4 + 8) = 0x001F001F;
+        V32(CHIP + d5 + 8) = 0x001F001F;
+        V8(CHIP + d4 + 0x15) = p[8];
+        V8(CHIP + d5 + 0x15) = p[9];
+        V16(CHIP + d4 + 0x10) = w16(p, 6);
+        V16(CHIP + d5 + 0x10) = w16(p, 6);
+        V8(CHIP + d4) = 0x08;
+        V8(CHIP + d5) = 0x18;
     } else {
         M8(SLOTS + d4 + 0x3B) |= 0x80;
         M8(SLOTS + d5 + 0x34) = 0;
         M8(SLOTS + d5 + 0x3B) &= 0x7F;
         d4 >>= 1; d5 >>= 1;
-        M8(CHIP + d4) = 0x10;
-        M8(CHIP + d5) = 0x10;
-        M16(CHIP + d4 + 4) = 0;
-        M32(CHIP + d4) = (w16(p, 2) << 4) | flags;
-        M8(CHIP + d4 + 0xC) = 0;
-        M8(CHIP + d4 + 0xD) = p[0xA];
-        M16(CHIP + d4 + 0xE) = 0;
-        M16(CHIP + d4 + 0x12) = 0;
-        M16(CHIP + d4 + 6) = (w16(p, 4) - 1) & 0xFFFF;
+        V8(CHIP + d4) = 0x10;
+        V8(CHIP + d5) = 0x10;
+        V16(CHIP + d4 + 4) = 0;
+        V32(CHIP + d4) = (w16(p, 2) << 4) | flags;
+        V8(CHIP + d4 + 0xC) = 0;
+        V8(CHIP + d4 + 0xD) = p[0xA];
+        V16(CHIP + d4 + 0xE) = 0;
+        V16(CHIP + d4 + 0x12) = 0;
+        V16(CHIP + d4 + 6) = (w16(p, 4) - 1) & 0xFFFF;
         lv = p[1];
         if (M8(MONO_FLAG) & 0x80) lv &= 0xF0;
-        M8(CHIP + d4 + 0x16) = lv;
-        M32(CHIP + d4 + 8) = 0x001F001F;
-        M8(CHIP + d4 + 0x15) = p[8];
-        M16(CHIP + d4 + 0x10) = w16(p, 6);
-        M8(CHIP + d4) = 0x18;
+        V8(CHIP + d4 + 0x16) = lv;
+        V32(CHIP + d4 + 8) = 0x001F001F;
+        V8(CHIP + d4 + 0x15) = p[8];
+        V16(CHIP + d4 + 0x10) = w16(p, 6);
+        V8(CHIP + d4) = 0x18;
         M8(SLOTS + d4 * 2 + 4) = lv;
     }
 }
@@ -198,7 +198,7 @@ void cmd_mixer_set(const u8 *p)
     u32 n = p[0];
     if (n >= 0x12) return;
     M8(MIX_LEVELS + n) = p[1];
-    M8(SLOT_REG(n) + 0x17) = p[1];
+    V8(SLOT_REG(n) + 0x17) = p[1];
 }
 
 /* 0x2518 (entries 0x2508/0x250E/0x2514 pass D2 = 0xE0/0xFF/0xEF): the output test tone. Loads slot 0's 24 chip
@@ -209,12 +209,12 @@ void chip_test_tone(u32 d2)
     u32 i;
     volatile u32 junk = 0;
     u32 a, b;
-    for (i = 0; i < 6; i++) M32(CHIP + i * 4) = M32(DATA(drv_test_tone) + i * 4);
-    M8(CHIP + 0x16) = d2;
-    M8(CHIP) = 0x18;
+    for (i = 0; i < 6; i++) V32(CHIP + i * 4) = M32(DATA(drv_test_tone) + i * 4);
+    V8(CHIP + 0x16) = d2;
+    V8(CHIP) = 0x18;
     for (a = 0; a <= 0x2000; a++)
         for (b = 0; b <= 0x10; b++) junk <<= 8;
-    M8(CHIP) = 0x10;
+    V8(CHIP) = 0x10;
 }
 
 /* 0x263A (in: D2 the sequence bank, D3 the song): find the bank in the area map (entries with type 1 in bits 4-6,
@@ -228,31 +228,31 @@ u32 area_song_find(u32 bank, u32 song, u32 *a2)
     u32 e = AREA_MAP, base, n;
     u8 b, st;
     for (n = 0; n < 32; n++, e += 8) {
-        b = M8(e);
+        b = V8(e);
         if (b & 0x80) break;
         if ((b & 0x70) == 0x10 && (b & 0xF) == (u8)bank) goto found;
     }
-    M8(0x423) |= 0x40;
+    V8(0x423) |= 0x40;
     *a2 = e;
     return 1;
 found:
-    M8(0x423) &= ~0x40;
-    base = M32(e);
-    st = M8(e + 4);
+    V8(0x423) &= ~0x40;
+    base = V32(e);
+    st = V8(e + 4);
     if (!(st & 0x80)) {
-        M8(0x422) |= 0x01;
+        V8(0x422) |= 0x01;
         *a2 = e + 5;
         return 1;
     }
-    M8(0x422) &= ~0x01;
+    V8(0x422) &= ~0x01;
     base &= 0xFFFFF;
     song &= 0xFF;
     if (song >= M16(base)) {
-        M8(HOST_FLAGS_421) |= 0x04;
+        V8(HOST_FLAGS_421) |= 0x04;
         *a2 = base;
         return 1;
     }
-    M8(HOST_FLAGS_421) &= ~0x04;
+    V8(HOST_FLAGS_421) &= ~0x04;
     *a2 = base + M32(base + 2 + song * 4);
     return 0;
 }
@@ -260,7 +260,7 @@ found:
 /* 0x2E74: raise host flag 0x422 bit 1 */
 void host_flag_422_bit1_set(void)
 {
-    M8(0x422) |= 0x02;
+    V8(0x422) |= 0x02;
 }
 
 /* 0x360C (in: D5 the note as key*256+fraction, A2 the tone record, A4 the slot record, A5 the slot's chip
@@ -288,7 +288,7 @@ u32 slot_pitch_set(u32 d5, u32 a2, u32 a4, u32 a5)
         }
     }
     d6 = (d6 | step) & 0xFFFF;
-    if (d6 != M16(a5 + 0x10)) M16(a5 + 0x10) = d6;
+    if (d6 != V16(a5 + 0x10)) V16(a5 + 0x10) = d6;
     return d2;
 }
 
@@ -296,21 +296,21 @@ u32 slot_pitch_set(u32 d5, u32 a2, u32 a4, u32 a5)
 void chip_reg0d_fill(void)
 {
     u32 i;
-    for (i = 0; i < 32; i++) M8(SLOT_REG(i) + 0x0D) = 0xFF;
+    for (i = 0; i < 32; i++) V8(SLOT_REG(i) + 0x0D) = 0xFF;
 }
 
 /* 0x3A9C: clear the song players' 16 status bytes at 0x780 */
 void player_flags_clear(void)
 {
     u32 i;
-    for (i = 0; i < 4; i++) M32(PLAYER_FLAGS + i * 4) = 0;
+    for (i = 0; i < 4; i++) V32(PLAYER_FLAGS + i * 4) = 0;
 }
 
 /* 0x3ADA: reg 0x17 (level/pan) of all 32 slots = 0, and the 16 stored level bytes MIX_LEVELS = 0 */
 void mix_levels_clear(void)
 {
     u32 i;
-    for (i = 0; i < 32; i++) M8(SLOT_REG(i) + 0x17) = 0;
+    for (i = 0; i < 32; i++) V8(SLOT_REG(i) + 0x17) = 0;
     for (i = 0; i < 4; i++) M32(MIX_LEVELS + i * 4) = 0;
 }
 
@@ -318,7 +318,7 @@ void mix_levels_clear(void)
 void chip_block_700_clear(void)
 {
     u32 i;
-    for (i = 0; i < 32; i++) M32(CHIP + 0x700 + i * 4) = 0;
+    for (i = 0; i < 32; i++) V32(CHIP + 0x700 + i * 4) = 0;
 }
 
 /* 0x426C (in: D0 a signed byte): its square as a 16-bit value with the sign of the byte (the original reads
@@ -349,11 +349,11 @@ u32 flags_from_word(u32 d0)
 void chip_fade_wait(void)
 {
     u32 i, k, d7, d5, w;
-    for (i = 0; i < 256; i++) M32(CHIP + 0x800 + i * 4) = 0;
+    for (i = 0; i < 256; i++) V32(CHIP + 0x800 + i * 4) = 0;
     d7 = 0xFFFE;
     do {
         u32 d1 = 0;
-        for (k = 0; k < 32; k++) d1 |= M16(SLOT(k) + 0x3A) & 0xF;
+        for (k = 0; k < 32; k++) d1 |= V16(SLOT(k) + 0x3A) & 0xF;
         if (!d1) break;
         d7 = (d7 - 1) & 0xFFFF;
     } while (d7 != 0xFFFF);
@@ -361,11 +361,11 @@ void chip_fade_wait(void)
     do {
         d5 = 0;
         for (k = 0; k < 16; k++) {
-            w = M16(CHIP + 0xEC0 + k * 2);
+            w = V16(CHIP + 0xEC0 + k * 2);
             if (w) {
                 d5 |= w;
                 w = (w + ((w < 0x8000) ? 0xFFFF : 1)) & 0xFFFF;
-                M16(CHIP + 0xEC0 + k * 2) = w;
+                V16(CHIP + 0xEC0 + k * 2) = w;
             }
         }
         if (!d5) break;
@@ -378,7 +378,7 @@ void chip_fade_wait(void)
 u32 player_status0_set(u32 rec)
 {
     u8 v = M8(rec + 2);
-    M8(PLAYER_FLAGS + (u32)M8(rec + 1) * 2) = v;
+    V8(PLAYER_FLAGS + (u32)M8(rec + 1) * 2) = v;
     return v;
 }
 
@@ -412,14 +412,14 @@ u32 stream_level_poll(u32 a0, u32 a1, u32 d0, u32 d1)
     u32 lvl;
     volatile u32 wait;
     if (!(M8(a0) & 0x80)) {
-        M8(a1) = 0;
+        V8(a1) = 0;
         return d1;
     }
-    M16(CHIP + 0x408) = (M8(a0) & 0x1F) << 11;
+    V16(CHIP + 0x408) = (M8(a0) & 0x1F) << 11;
     for (wait = 0; wait < 15; wait++) ;
-    lvl = (M16(CHIP + 0x408) >> 7) & 0xF;
-    if (lvl != M8(a1)) {
-        M8(a1) = lvl;
+    lvl = (V16(CHIP + 0x408) >> 7) & 0xF;
+    if (lvl != V8(a1)) {
+        V8(a1) = lvl;
         d1 |= 1u << (d0 & 31);
     }
     return d1;
@@ -435,51 +435,51 @@ void sweep_setup(u32 rec, u32 d5, u32 d6, u32 d7, u32 *out)
 {
     u8 a5 = d5, a6 = d6, a7 = d7;
     u8 d1, d2, d3, d4, d0;
-    M8(rec + 0x2C) |= 1;
-    d2 = M8(rec + 0x12);
-    d3 = M8(rec + 0x14);
-    d4 = M8(rec + 0x16);
-    d1 = M8(rec + 0x1A) & 0x7F;
-    M8(rec + 0x26) = d1;
+    V8(rec + 0x2C) |= 1;
+    d2 = V8(rec + 0x12);
+    d3 = V8(rec + 0x14);
+    d4 = V8(rec + 0x16);
+    d1 = V8(rec + 0x1A) & 0x7F;
+    V8(rec + 0x26) = d1;
     if (d2 >= a5) {
         d0 = d2 - a5;
-        M8(rec + 0x20) = d0;
-        M8(rec + 6) = d1;
+        V8(rec + 0x20) = d0;
+        V8(rec + 6) = d1;
     } else {
         d0 = a5 - d2;
-        M8(rec + 0x20) = d0;
+        V8(rec + 0x20) = d0;
         d1 = -d1;
-        M8(rec + 6) = d1;
+        V8(rec + 6) = d1;
     }
-    d1 = M8(rec + 0x1C);
-    M8(rec + 8) = d1;
+    d1 = V8(rec + 0x1C);
+    V8(rec + 8) = d1;
     if (d1 & 0x80) {
         d1 = -d1;
-        M8(rec + 0x28) = d1;
+        V8(rec + 0x28) = d1;
         d0 = a6 - d3;
         if (a6 < d3) d0 += 0x80;
     } else {
-        M8(rec + 0x28) = d1;
+        V8(rec + 0x28) = d1;
         d0 = d3 - a6;
         if (d3 < a6) d0 += 0x80;
     }
-    M8(rec + 0x22) = d0;
-    d1 = M8(rec + 0x1E);
-    M8(rec + 0xA) = d1;
+    V8(rec + 0x22) = d0;
+    d1 = V8(rec + 0x1E);
+    V8(rec + 0xA) = d1;
     if (d1 & 0x80) {
         d1 = -d1;
-        M8(rec + 0x2A) = d1;
+        V8(rec + 0x2A) = d1;
         d0 = a7 - d4;
         if (a7 < d4) d0 += 0x80;
     } else {
-        M8(rec + 0x2A) = d1;
+        V8(rec + 0x2A) = d1;
         d0 = d4 - a7;
         if (d4 < a7) d0 += 0x80;
     }
-    M8(rec + 0x24) = d0;
-    M8(rec + 0xC) = d2;
-    M8(rec + 0xE) = d3;
-    M8(rec + 0x10) = d4;
+    V8(rec + 0x24) = d0;
+    V8(rec + 0xC) = d2;
+    V8(rec + 0xE) = d3;
+    V8(rec + 0x10) = d4;
     out[0] = d1;
     out[1] = d2;
     out[2] = d3;

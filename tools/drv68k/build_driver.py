@@ -3,8 +3,9 @@
     python -I tools/drv68k/build_driver.py SOUND.ENV OUT.ENV [--cflags="-Os -flto"] [--work DIR]
 
 SOUND.ENV is the player's own (driver 2.2.0: S2, S3, the PD). Every decomp/drv68k C file and start.S are compiled
-with m68k-elf GCC (tools/drv68k/paths_drv.py; -m68000 and --cflags: -Os -flto by default, the smallest that fits;
--O2 is 4 KB too big) and linked with the layout:
+with m68k-elf GCC (tools/drv68k/paths_drv.py; -m68000 -fno-tree-loop-distribute-patterns (loops stay loops, not
+memset/memcpy calls) and --cflags: -Os -flto by default, the smallest that fits and as fast as -O2 here; -O2 is 3.4 KB
+too big: decomp/drv68k/README.md "Speed") and linked with the layout:
 
     0x0000-0x03FF  the 256 vectors (top.c; 64-255 are where the host interface starts, filled as the original does)
     0x0400-0x0FFF  the host interface: its initial bytes from SOUND.ENV
@@ -61,6 +62,9 @@ def run(cmd, env):
     return r
 
 
+# loops that clear or copy plain memory stay loops (GCC would turn them into memset/memcpy calls, which the driver
+# doesn't have)
+NO_LIBCALLS = ['-fno-tree-loop-distribute-patterns']
 DATA_END = 0x9D80               # the work area's last data: the 32 note records at 0x9C00 (12 bytes each)
 _REGS = re.compile(r'%([ad])(\d)(?:-%([ad])(\d))?')
 
@@ -78,8 +82,10 @@ def stack_depths(dis):
     """{function: the most stack it and its callees use, return addresses included}, from the image's disassembly.
     A linear walk of each function: pushes and pops of the stack pointer, the deepest point and every call on top
     (direct, or through a register: the function addresses the walk has seen loaded into registers and frame slots,
-    copied from one to another); after a return or a tail jump the walk goes on at the depth the prologue left (GCC's
-    code has one frame per function). Conservative for this code: no recursion, no calls through tables"""
+    copied from one to another; a register whose load the walk hasn't passed, in another branch or an earlier round
+    of a loop, stands for every function address it is loaded with anywhere in the function, the deepest counting);
+    after a return or a tail jump the walk goes on at the depth the prologue left (GCC's code has one frame per
+    function). Conservative for this code: no recursion, no calls through tables"""
     funcs, at, cur = {}, {}, None
     for ln in dis.splitlines():
         m = re.match(r'^([0-9a-f]+) <([\w.]+)>:$', ln)
@@ -95,10 +101,29 @@ def stack_depths(dis):
         m = re.match(r'#(\d+),', t)
         return at.get(int(m.group(1))) if m else None
 
+    def loads(f):
+        """{register: the function addresses it is loaded with anywhere in f} (for a call through a register whose
+        load the linear walk didn't pass on its way: another branch, an earlier round of a loop)"""
+        out = {}
+        for ins in funcs[f]:
+            op, _, arg = ins.partition(' ')
+            dst = arg.rsplit(',', 1)[-1] if ',' in arg else ''
+            if op in ('lea', 'moveal', 'movel') and re.fullmatch(r'%a\d', dst) and target(arg):
+                out.setdefault(dst, set()).add(target(arg))
+            if op in ('movel', 'moveal') and re.fullmatch(r'%[ad]\d', dst) and re.match(r'#\d+,', arg) and target(arg):
+                out.setdefault(dst, set()).add(target(arg))
+        for ins in funcs[f]:                            # copies from one register to another
+            op, _, arg = ins.partition(' ')
+            m = re.fullmatch(r'(%[ad]\d),(%a\d)', arg)
+            if op in ('moveal', 'movel') and m and m.group(1) in out:
+                out.setdefault(m.group(2), set()).update(out[m.group(1)])
+        return out
+
     def depth(f, seen=()):
         if f in memo: return memo[f]
         if f in seen or f not in funcs: return 0
         off, body, worst, val, slot, prologue = 0, 0, 0, {}, {}, True
+        anyload = None
         for ins in funcs[f]:
             op, _, arg = ins.partition(' ')
             push = 0
@@ -133,8 +158,13 @@ def stack_depths(dis):
                 slot[dst] = val.get(src)
             if op in ('jsr', 'bsrw', 'bsrs', 'bsrl', 'jbsr'):
                 t = target(arg) or (val.get(arg[:3]) if re.fullmatch(r'%a\d@', arg) else None)
-                if t is None: raise SystemExit(f'stack check: {f} calls {arg}, not followed')
-                if t != 'drv_start':                # start.S: the stack set anew (a restart)
+                ts = [t] if t else []
+                if t is None and re.fullmatch(r'%a\d@', arg):
+                    if anyload is None: anyload = loads(f)
+                    ts = sorted(anyload.get(arg[:3], ()))
+                if not ts: raise SystemExit(f'stack check: {f} calls {arg}, not followed')
+                for t in ts:
+                    if t == 'drv_start': continue  # start.S: the stack set anew (a restart)
                     d = off + 4 + depth(t, seen + (f,))
                     if d > worst: worst, why[f] = d, t
             elif op in ('jmp', 'braw', 'bras', 'bral', 'jra') and target(arg) and target(arg) != f:
@@ -158,7 +188,7 @@ def build(env_bytes, work, cflags='-Os -flto'):
     os.makedirs(work, exist_ok=True)
     env = dict(os.environ, PATH=MINGW_BIN + os.pathsep + os.environ['PATH'])
     opt = cflags.split()
-    common = ['-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall', '-Wno-array-bounds']
+    common = ['-m68000', '-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall', '-Wno-array-bounds'] + NO_LIBCALLS
     data_c = os.path.join(work, 'drvdata.c')
     open(data_c, 'w', newline='\n').write(drvdata.c_source(env_bytes))
     objs = []
