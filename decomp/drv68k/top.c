@@ -73,9 +73,12 @@ static void timer_a_work(void) __attribute__((noinline));
  * ring sent (0x116A); the 8 command blocks at 0x700, each with a code taken (unless the host's option byte 0x4E1 has
  * bit 7 and 0x4E0 bit 7 is clear: the host is still filling them), then 0x4E0 bit 7 cleared; timer A's work when it
  * has come (the chip's word 0x420 bit 6). Nothing is kept across the calls, so the pass saves no registers; the
- * blocks' codes are looked at here first (eight tests) and the loop that takes them runs when one has a code */
+ * blocks' codes are looked at here first (eight tests) and the loop that takes them runs when one has a code. First
+ * the pad that keeps the pass as slow as timer A's ticks need (drv.h DRV_IDLE_PAD_READS) */
 void main_loop_pass(void)
 {
+    u16 i;
+    for (i = DRV_IDLE_PAD_READS; i != 0; i--) (void)V16(HOST_OPTIONS);
     M16(LOOP_COUNT_2) += 2;
     M16(LOOP_COUNT_1) += 1;
     if (M8(MIDI_GET) != V8(MIDI_PUT)) midi_queue_play();

@@ -72,14 +72,16 @@ extern u32 chan_pos_bits(u32 id, u32 pos);                             /* 0x3266
 extern void slot_voice_start(u32 a3, u32 a4, u32 a5);                  /* 0x33C4 (lv2_a.c) */
 
 /* the 68000's divu (a 32-bit dividend by a 16-bit divisor): the remainder in the high half, the quotient in the
- * low half; when the quotient does not fit 16 bits the destination stays as it was */
+ * low half; when the quotient does not fit 16 bits the destination stays as it was (a divisor of 0 still divides,
+ * and traps as divu does). One division (libgcc's, two divu.w for a 16-bit divisor) and the remainder by a 16-bit
+ * multiply: a % would cost a second division and a 32-bit multiply */
 static u32 divu16(u32 dividend, u32 divisor)
 {
-    u32 q;
+    u16 q;
     divisor &= 0xFFFF;
-    q = dividend / divisor;
-    if (q > 0xFFFF) return dividend;
-    return ((dividend % divisor) << 16) | q;
+    if (divisor != 0 && (dividend >> 16) >= divisor) return dividend;
+    q = (u16)(dividend / divisor);
+    return ((dividend - (u32)q * (u16)divisor) << 16) | q;
 }
 
 /* 0x1F54's reset of the 128 channel records and the 8 song players' words, with its A6 as a parameter: the original

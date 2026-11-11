@@ -267,8 +267,9 @@ void slot_level_ramp_setup(u32 a4, u32 d5, u32 d6, u32 *out)
  * player's record it points to): play the event: its bytes +1, +2, +3 (the status's low nibble with 0x80, the
  * two data bytes) go to the main loop's MIDI queue (midi_enqueue_event); the record's bit 7 is cleared. The
  * player's countdown +0x20 takes one off; at zero, if bit 0 of its byte +0 is set, bytes +0, +2, +3 are cleared
- * and its status byte goes to the host's player table (player_status0_set) */
-void pending_event_fire(u32 a5, u32 a6)
+ * and its status byte goes to the host's player table (player_status0_set). Flattened, as player_tick_running is
+ * (lv2_a.c): a note's end costs no calls */
+__attribute__((flatten)) void pending_event_fire(u32 a5, u32 a6)
 {
     u32 out[2];
     u8 c;
