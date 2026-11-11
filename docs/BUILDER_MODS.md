@@ -29,7 +29,8 @@ spaces). `"developer": true` makes it a developer folder, shown only when the pl
 Every other `.json` file in the tree is a manifest.
 
 The tree groups by what an item does. Today: Editions (with Complete inside), Game content, Gaidens, Bug fixes,
-Quality of life, Tweaks, Display, Text and art, Randomizer, Developer. Tweaks holds gameplay-altering content: the
+Quality of life, Tweaks (with Headquarters, Blacksmith, Interface and Sound inside), Difficulty mods, Display, Text and art,
+Randomizers, Developer. Tweaks holds gameplay-altering content: the
 patcher's centaur item and the original debug mode's button functions (instant win and so on); the Debug menu itself
 is a mod in Developer. Where an item comes from is not a folder: it is the
 badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
@@ -72,6 +73,7 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 | `settings` | list | the mod's own options (the "plugins"), below |
 | `requires` | list of ids | mods that must be on with it; the player gets a "Turn on" button |
 | `conflicts` | list of ids | mods it can't be used with (either side may list the other); the player gets a "Turn off" button for the side they can change |
+| `adds_characters` | whole number, 1 to 66 | a character mod: how many characters it adds to the force (the cast is 60 plus the chosen mods' numbers, at most 126; see Limits and targets) |
 | `limits` | list | what it changes in the limits summary, below |
 | `target_notes` | {target: text} | a warning shown when the mod is on and the build's target is that one (`none`, `cart`, `emulator`) |
 | `files` | list | data files (format 2, player mods): below |
@@ -80,7 +82,7 @@ badge (`source`, below), so a Premium Disc fix sits among the bug fixes.
 | `developer` | true / false | a developer item (also true for everything in a developer folder) |
 | `order` | number | sorts items in a folder (default 50, then by name) |
 | `author`, `version` | text | for player-made mods |
-| `x-...` | anything | custom fields; any other unknown field is reported |
+| `x-...` | anything | custom fields; any other unknown field is reported. The catalog uses `x-type` (the user's grouping word for an item, such as Interface or Blacksmith), `x-patcher-items` (the patcher's names when one item stands for several) and `x-optional-disc` (an optional disc the builder's fixed disc list can't take yet) |
 
 ### Settings
 
@@ -125,7 +127,7 @@ Limit entries:
 ```json
 "limits": [
   {"id": "disc", "add": 110},
-  {"id": "characters", "cost": "extra-characters"}
+  {"id": "items", "text": "Every item of all four discs"}
 ]
 ```
 
@@ -134,13 +136,17 @@ replace the entry's. The ids `ram` (spare main memory used) and `save` (bytes of
 from the target; the builder adds the "4 MB RAM cartridge" row itself (not used / needed / not needed). A value above
 its max is an error the Build button names; a `ram` over the target's budget offers "Use 4 MB RAM cartridge".
 
-`cost` names a calculator shipped with the builder (`catalog.py`, `COSTS`). Today `extra-characters` turns the mod's
-`count` setting (61-126; an edition can narrow it, below) into the characters, save and RAM entries with the formulas
-of `SAVE_FORMAT.md` section 0 (a fixed 93-byte record per character: field save = 3,396 + N/2 + N(N-1)/2 + 93 N,
-worst battle save = that + 60 x 176; 100 characters: 17,696 and 28,256 bytes, 126: 23,052 and 33,612), and warns when
-a no-cartridge build spends a quarter or more of the spare memory. The save entry is the worst battle save; whether
-it fits the chosen save target is the builder's check. Player mods can't bring calculators
-(no code); they use `set` and `add`.
+**Characters have no fixed count.** The cast is the original 60 plus what the chosen mods add: each character mod
+declares `adds_characters` (one character, or the number it brings), and the list grows to fit. The builder then
+works out the characters, save and RAM entries itself with the formulas of `SAVE_FORMAT.md` section 0 (a fixed 93-byte
+record per character, battle saves always carrying 60 enemy slots: field save = 3,396 + N/2 + N(N-1)/2 + 93 N, battle
+save = that + 60 x 176; 100 characters: 17,696 and 28,256 bytes, 126: 23,052 and 33,612). It says plainly what the
+cast costs (main memory, the biggest save, whether it fits the internal memory or needs the external backup
+cartridge, whether the 4 MB RAM cartridge is needed) and warns when a no-cartridge build spends a quarter or more of
+the spare memory. The engine holds up to **126** characters (unit ids are one byte; more would need two-byte ids, a
+later Enhanced or PC change): the plan returns `characters` ({base, added, total, max, mods}), and a total above 126
+is a blocking problem. The save entry is the biggest save; whether it fits the chosen save target is the builder's
+check. Player mods can't bring calculators (no code); they use `set`, `add` and `adds_characters`.
 
 A preset's entry is `{"id", "label", "value", "max", "unit", "note"}`, `{"id", "label", "text"}` for a fact without a
 number, or `"from_disc": "S3"` for the size of the player's disc in MiB. Figures from a design not yet built are
@@ -154,7 +160,7 @@ it's built.
 ```json
 {
   "format": 2, "id": "complete-s1", "kind": "preset", "name": "Complete: Scenario 1", "status": "planned",
-  "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2", "extra-characters"],
+  "discs": ["S1", "S3"], "scenarios": ["S1"], "accepts": "all", "excludes": ["campaign-s2"], "fixed_cast": true,
   "targets": ["none"], "target": "none", "includes": [], "defaults": ["fix-exp-tiers"],
   "recipe": "complete-s1", "output_name": "SF3Sync Complete (Scenario 1)",
   "limits": [{"id": "save", "label": "Save size", "value": 24344, "unit": "bytes"}]
@@ -167,9 +173,10 @@ it's built.
 | `defaults` | mods on when the player first picks the edition; they can turn them off. The player's choices (and target) are kept per edition |
 | `accepts` | `all` (any mod can be added) or `none` (the edition keeps the original game) |
 | `scenarios` | the scenarios the disc holds (default: `discs`). A mod whose `applies_to` names none of them is hidden ("doesn't suit") |
-| `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this edition (Definitive holds Extra characters' `count` to 100, while the mod allows 126 for Enhanced). The plan returns it; the form and the clamp use it |
+| `setting_ranges` | `{mod id: {setting: {min, max}}}`: narrows a mod's setting range for this edition (no edition uses it today: character capacity is no longer a setting). The plan returns it; the form and the clamp use it |
+| `fixed_cast` | true on an edition that keeps the original 60 characters (Complete): mods with `adds_characters` aren't offered |
 | `save_target` | where saves go when the player hasn't chosen: `internal` (default) or `external` |
-| `excludes` | mod ids this edition doesn't take (Complete leaves out the campaigns, Extra characters, the Gaidens ...). Hidden with a note, and a "Show them" link |
+| `excludes` | mod ids this edition doesn't take (Complete leaves out the campaigns, the Gaidens ...). Hidden with a note, and a "Show them" link |
 | `targets`, `target` | the targets the edition is built for (default: all three) and the one it starts on |
 | `recipe` | how it's built: a name in `tools/builder/recipes.py`. An edition whose recipe isn't there shows as one the builder can't make yet |
 | `output_name` | the image's name (`<output folder>/<output_name>.cue`) |
@@ -182,8 +189,8 @@ The other mod fields (`discs`, `disc_forms`, `summary`, `description`, `changes`
 | Edition | What | Target | Status |
 |---|---|---|---|
 | Complete (one per scenario: S1, S2, S3, PD) | that scenario on the rebuilt S3 engine, fixes and quality of life on by default, only mods that suit it; the original 60 characters and save, so it runs without the cartridge | No cartridge | planned |
-| Definitive | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (locked); extras are options (Extra characters to 100), with warnings | all three, starts on No cartridge | planned |
-| Enhanced | for emulators: Definitive with Extra characters (to 126) and widescreen on to start | Emulator | planned |
+| Definitive | S1-S3 and the PD on one disc, for real hardware too; the chronological cut is always in (locked); character mods are options (up to the engine's 126), with warnings | all three, starts on No cartridge | planned |
+| Enhanced | for emulators: Definitive with widescreen on to start, for the largest casts | Emulator | planned |
 | Reference (Scenario 3), in Developer | the engine with every change off | No cartridge | builds |
 
 ## Player mods (format 2)

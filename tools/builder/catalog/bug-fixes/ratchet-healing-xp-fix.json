@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-ratchet-healing-xp-fix",
   "kind": "mod",
-  "name": "Ratchet's healing EXP",
+  "name": "Healer XP (Ratchet)",
   "status": "available",
   "order": 90,
-  "summary": "Ratchet no longer earns the healing EXP meant for priests.",
+  "summary": "Ratchet's healer XP is fixed.",
   "applies_to": [
     "S1"
   ],
@@ -16,5 +16,10 @@
     "default_on": true
   },
   "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
-  "built_in": true
+  "built_in": true,
+  "description": [
+    "Healer XP: Ratchet's healer XP is fixed. Irene's innovator healing XP is the next item.",
+    "In the translation patcher this is \"Ratchet Healing XP Fix\": Ratchet no longer earns the healing EXP meant for priests."
+  ],
+  "x-type": "Class XP"
 }

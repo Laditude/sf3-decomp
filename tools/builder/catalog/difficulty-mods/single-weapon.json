@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "single-weapon",
+  "kind": "mod",
+  "name": "Single Weapon",
+  "status": "planned",
+  "summary": "Each character can only use one randomly chosen weapon type.",
+  "description": "Each character can only use one randomly chosen weapon type.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Weapons",
+  "conflicts": [
+    "starting-weapon"
+  ]
+}

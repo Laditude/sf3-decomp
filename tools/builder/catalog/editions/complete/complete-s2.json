@@ -29,7 +29,6 @@
     "chronological-cut",
     "sync-battles",
     "extended-items",
-    "extra-characters",
     "new-opening-menu",
     "gaiden-prelude",
     "gaiden-aspia",
@@ -91,5 +90,6 @@
       "estimate": true,
       "note": "Game data of what you include, with the videos left out. An 80-minute disc holds about 703 MiB."
     }
-  ]
+  ],
+  "fixed_cast": true
 }

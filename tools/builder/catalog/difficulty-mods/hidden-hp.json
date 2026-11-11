@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "hidden-hp",
+  "kind": "mod",
+  "name": "Hidden HP",
+  "status": "planned",
+  "summary": "All enemies show ???/??? for HP.",
+  "description": "All enemies show ???/??? for HP.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Stats",
+  "conflicts": [
+    "tp-show-high-hp"
+  ]
+}

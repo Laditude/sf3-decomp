@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "item-randomizer",
+  "kind": "mod",
+  "name": "Item Randomizer",
+  "status": "planned",
+  "summary": "Randomizes items within various pools and tiers.",
+  "description": "Randomizes items within various pools and tiers.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Items"
+}

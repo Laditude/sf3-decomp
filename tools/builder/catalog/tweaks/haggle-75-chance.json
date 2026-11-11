@@ -1,0 +1,36 @@
+{
+  "format": 2,
+  "id": "tp-haggle-75-chance",
+  "kind": "mod",
+  "name": "Haggle Adjustment",
+  "status": "planned",
+  "order": 50,
+  "summary": "Change the haggle chance to any value.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3"
+  ],
+  "patch_data": true,
+  "source": {
+    "type": "translation-patcher",
+    "item": "Haggle 75% Chance",
+    "default_on": false
+  },
+  "description": [
+    "Changes the haggle chance to any value. The default in the original is 10% (to be confirmed).",
+    "In the translation patcher this is \"Haggle 75% Chance\": Haggling in shops succeeds 75% of the time."
+  ],
+  "x-type": "Shops",
+  "settings": [
+    {
+      "id": "chance",
+      "label": "Haggle chance (%)",
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 75,
+      "help": "The chance a haggle succeeds. The original's value is believed to be 10% (to be confirmed); the translation patcher's version uses 75%."
+    }
+  ]
+}

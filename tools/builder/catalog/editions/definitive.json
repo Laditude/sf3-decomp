@@ -9,7 +9,7 @@
   "description": [
     "The project's first milestone. The Scenario 1, 2 and 3 campaigns and the Premium Disc on one disc, on the rebuilt engine, with an item list that holds every item of the four discs.",
     "The chronological cut is always part of it: the game's new opening menu offers Scenario 1, Scenario 2, Scenario 3 or the chronological cut (the three heroes' stories in the order they happen). Sync battles, its optional extra, stays up to you.",
-    "It starts at the original 60 characters and needs no cartridge. Anything bigger is an option (Extra characters goes up to 100 here), and the Your build panel shows the save size and warns when a choice needs the 4 MB cartridge, or an external backup cartridge for saves.",
+    "It starts at the original 60 characters and needs no cartridge. Each character mod you add makes room for the characters it brings (the engine holds up to 126), and the Your build panel shows the save size and warns when a choice needs the 4 MB cartridge, or an external backup cartridge for saves.",
     "Original (untranslated) Japanese discs are accepted. Without the English translation items the build is in Japanese."
   ],
   "changes": [
@@ -53,13 +53,10 @@
     "tp-english-translation-sc2-pd",
     "tp-gameshark-weapons",
     "tp-garosh-leveling-fix",
-    "tp-hagane-mp-curve-fix",
     "tp-irene-healer-xp-fix",
-    "tp-jane-sprite-fix",
     "tp-kraken-support-and-slow-fix",
     "tp-pd-portraits",
     "tp-reserves-available-in-shops",
-    "tp-rogan-sprite-fix",
     "tp-ruins-of-the-wise-reward-fix",
     "tp-sc1-character-stats-in-sc2-fix",
     "tp-sc2-battle-27-barrel-fix",
@@ -84,8 +81,8 @@
       "id": "characters",
       "label": "Characters in the force",
       "value": 60,
-      "max": 60,
-      "note": "The original 60. Turn on Extra characters for more."
+      "max": 126,
+      "note": "The original 60. Each character mod adds its own; the engine holds up to 126."
     },
     {
       "id": "save",
@@ -116,12 +113,5 @@
       "label": "Items",
       "text": "Every item of all four discs"
     }
-  ],
-  "setting_ranges": {
-    "extra-characters": {
-      "count": {
-        "max": 100
-      }
-    }
-  }
+  ]
 }

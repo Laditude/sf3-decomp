@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-sc2-syntesis-with-saraband-key-fix",
   "kind": "mod",
-  "name": "Syntesis and the Saraband Key",
+  "name": "Secret Key",
   "status": "planned",
   "order": 50,
-  "summary": "If Syntesis is in reserve when he is arrested, the Saraband Key is no longer lost.",
+  "summary": "Syntesis is forced into the main party in Saraband chapter 5 if he is in reserve.",
   "applies_to": [
     "S2"
   ],
@@ -14,5 +14,10 @@
     "type": "translation-patcher",
     "item": "Sc2 Syntesis with Saraband Key Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "Syntesis is forced into the main party in Saraband chapter 5 (C5) if he is in reserve.",
+    "In the translation patcher this is \"Sc2 Syntesis with Saraband Key Fix\": If Syntesis is in reserve when he is arrested, the Saraband Key is no longer lost."
+  ],
+  "x-type": "Reserves"
 }

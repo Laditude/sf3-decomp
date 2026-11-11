@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-kraken-support-and-slow-fix",
   "kind": "mod",
-  "name": "Kraken and Support/Slow",
+  "name": "Kraken Slow",
   "status": "planned",
   "order": 50,
-  "summary": "Support and Slow spells work on the Kraken's head and arms.",
+  "summary": "The Kraken head and arms are vulnerable to support and slow again.",
   "applies_to": [
     "S2",
     "PD"
@@ -15,5 +15,10 @@
     "type": "translation-patcher",
     "item": "Kraken Support and Slow Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "The Kraken's head and arms are vulnerable to support and slow again (the vulnerability is restored).",
+    "In the translation patcher this is \"Kraken Support and Slow Fix\": Support and Slow spells work on the Kraken's head and arms."
+  ],
+  "x-type": "Battle"
 }

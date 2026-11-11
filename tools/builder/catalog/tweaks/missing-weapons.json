@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "missing-weapons",
+  "kind": "mod",
+  "name": "Missing Weapons",
+  "status": "planned",
+  "summary": "Adds items that were removed from SF3 back in appropriate places.",
+  "description": "Adds items that were removed from SF3 back in appropriate places.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Items"
+}

@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "hidden-stats",
+  "kind": "mod",
+  "name": "Hidden Stats",
+  "status": "planned",
+  "summary": "The enemy status page cannot be viewed.",
+  "description": "The enemy status page cannot be viewed.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Stats",
+  "conflicts": [
+    "enemy-status"
+  ]
+}

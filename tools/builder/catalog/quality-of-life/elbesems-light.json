@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "elbesems-light",
+  "kind": "mod",
+  "name": "Elbesem's Light",
+  "status": "planned",
+  "summary": "The Elbesem Orb and its animation no longer trigger photosensitivity.",
+  "description": "The Elbesem Orb and its animation no longer trigger photosensitivity.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Battle"
+}

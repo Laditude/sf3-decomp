@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "enemy-friendship",
+  "kind": "mod",
+  "name": "Enemy Friendship",
+  "status": "planned",
+  "summary": "Adds random friendships between enemies when a battle starts.",
+  "description": "Adds random friendships between enemies when a battle starts.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Friendship"
+}

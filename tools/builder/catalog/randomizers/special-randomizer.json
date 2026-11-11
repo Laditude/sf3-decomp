@@ -1,0 +1,39 @@
+{
+  "format": 2,
+  "id": "special-randomizer",
+  "kind": "mod",
+  "name": "Special Randomizer",
+  "status": "planned",
+  "summary": "Randomizes the allocation of special attacks.",
+  "description": [
+    "Randomizes the allocation of special attacks. There are Limited and Unlimited versions; the Unlimited version has some visual bugs."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Specials",
+  "settings": [
+    {
+      "id": "version",
+      "label": "Version",
+      "type": "choice",
+      "default": "limited",
+      "choices": [
+        {
+          "value": "limited",
+          "label": "Limited"
+        },
+        {
+          "value": "unlimited",
+          "label": "Unlimited (has some visual bugs)"
+        }
+      ]
+    }
+  ]
+}

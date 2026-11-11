@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-weapon-bonus-effects-fix",
   "kind": "mod",
-  "name": "Weapons' bonus effects",
+  "name": "Second Bonus",
   "status": "available",
   "order": 90,
-  "summary": "Weapons' second and third bonus effects (against holy or demon foes and so on) work in Scenario 1.",
+  "summary": "Weapons' secondary bonus is registered properly.",
   "applies_to": [
     "S1"
   ],
@@ -16,5 +16,10 @@
     "default_on": true
   },
   "notes": "The rebuilt engine already works this way (it is Scenario 3's), so there is nothing to turn on.",
-  "built_in": true
+  "built_in": true,
+  "description": [
+    "The secondary bonus of weapons is now registered properly.",
+    "In the translation patcher this is \"Weapon Bonus Effects Fix\": Weapons' second and third bonus effects (against holy or demon foes and so on) work in Scenario 1."
+  ],
+  "x-type": "Item"
 }

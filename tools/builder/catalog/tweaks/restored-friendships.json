@@ -1,0 +1,26 @@
+{
+  "format": 2,
+  "id": "restored-friendships",
+  "kind": "mod",
+  "name": "Restored Friendships",
+  "status": "planned",
+  "summary": "Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).",
+  "description": "Adds friendships for specific elemental resistance, HP regeneration, gold drop and XP bonus (more to come).",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Friendship",
+  "changes": [
+    "Friendships for elemental resistance",
+    "Friendships for HP regeneration",
+    "Friendships for gold drop",
+    "Friendships for an XP bonus",
+    "More to come"
+  ]
+}

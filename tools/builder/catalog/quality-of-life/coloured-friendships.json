@@ -1,0 +1,19 @@
+{
+  "format": 2,
+  "id": "coloured-friendships",
+  "kind": "mod",
+  "name": "Coloured Friendships",
+  "status": "planned",
+  "summary": "The friendship icon backgrounds change colour to show the level of friendship.",
+  "description": "The friendship icon backgrounds change colour to show the level of friendship.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Interface"
+}

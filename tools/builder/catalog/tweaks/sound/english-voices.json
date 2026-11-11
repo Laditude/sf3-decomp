@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "english-voices",
+  "kind": "mod",
+  "name": "English Voices",
+  "status": "planned",
+  "summary": "Uses the English voices.",
+  "description": "Uses the English voices.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Sound",
+  "conflicts": [
+    "japanese-voices"
+  ]
+}

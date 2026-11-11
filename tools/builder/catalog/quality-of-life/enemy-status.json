@@ -1,0 +1,22 @@
+{
+  "format": 2,
+  "id": "enemy-status",
+  "kind": "mod",
+  "name": "Enemy Status",
+  "status": "planned",
+  "summary": "Lets you see additional stats for enemies by pressing A or C on the status screen.",
+  "description": "Lets you see additional stats for enemies by pressing A or C on the status screen.",
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Interface",
+  "conflicts": [
+    "hidden-stats"
+  ]
+}

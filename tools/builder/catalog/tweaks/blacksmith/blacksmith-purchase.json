@@ -1,0 +1,21 @@
+{
+  "format": 2,
+  "id": "blacksmith-purchase",
+  "kind": "mod",
+  "name": "Blacksmith Purchase",
+  "status": "planned",
+  "summary": "Choose from the blacksmith, for a premium cost.",
+  "description": [
+    "You choose what to have made at the blacksmith, for a premium cost."
+  ],
+  "applies_to": [
+    "S1",
+    "S2",
+    "S3",
+    "PD"
+  ],
+  "source": {
+    "type": "project"
+  },
+  "x-type": "Blacksmith"
+}

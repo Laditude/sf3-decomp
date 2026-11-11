@@ -2,10 +2,10 @@
   "format": 2,
   "id": "tp-ruins-of-the-wise-reward-fix",
   "kind": "mod",
-  "name": "Ruins of the Wise reward",
+  "name": "Hero Test Drops",
   "status": "planned",
   "order": 50,
-  "summary": "The Ruins of the Wise give their reward even when the boss falls on its own turn.",
+  "summary": "Bosses in the Scenario 3 heroes test drop their items properly.",
   "applies_to": [
     "S3"
   ],
@@ -14,5 +14,10 @@
     "type": "translation-patcher",
     "item": "Ruins of the Wise Reward Fix",
     "default_on": true
-  }
+  },
+  "description": [
+    "Bosses in the Scenario 3 heroes test now give their items properly if they die during their own action.",
+    "In the translation patcher this is \"Ruins of the Wise Reward Fix\": The Ruins of the Wise give their reward even when the boss falls on its own turn."
+  ],
+  "x-type": "Battle"
 }
