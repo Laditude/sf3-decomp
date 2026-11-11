@@ -1,8 +1,8 @@
-"""Sprite sheets (docs/DATA_FORMATS.md "chr / chp"): every X*.CHR and *.CHP file of a disc as CSV plus one PNG per
-sheet, and the writer that rebuilds the files from them byte for byte.
+"""Sprite sheets (docs/DATA_FORMATS.md §6b): every X*.CHR and *.CHP file of a disc as one PNG per sheet, the
+editable properties in two CSVs and a machine manifest per file, and the writer that rebuilds the files byte for byte.
 
     python -I tools/data/sprites.py [--discs S1,S2,S3,PD] [--files PREFIX] [--out DIR]   # extract + round trip
-    python -I tools/data/sprites.py --build DIR/<disc>/sprites OUTDIR                     # rebuild from edited CSV/PNG
+    python -I tools/data/sprites.py --build DIR/<disc>/sprites OUTDIR                     # rebuild from edited files
 
 The format. A file holds sheets, each starting on a 0x800-byte sector (a CHR file: one sheet, the room's, cutscene's or
 battle's; a CHP file: one per set, X007 / X022 / X008 point at them by sector). A sheet: 0x18-byte entries {u16 sprite
@@ -18,20 +18,20 @@ Offsets count from the sheet's start. Between pieces: frames on even offsets (0x
 tool's sector buffer still held: the bytes 0x800 before (reproduced; in a file's first sector they are stored).
 
 The editable form, DIR/<disc>/sprites/ (DIR = Work/data; game data, never into the repository):
-  sprite_files.csv    file, length, head (bytes before the first sheet, hex; usually none)
-  sprite_sheets.csv   file, sheet, offset, layout (the pieces in file order; '~hex' a gap other than the fill rule,
-                      'X@Y+n' a piece inside another), tail ('' the rule, else 'raw:hex'), png, end_raw
-  sprite_entries.csv  one row per entry: id, size, directions, ..., its frame table (T#) and animation table (A#)
-  sprite_tables.csv   one row per table: kind (frames / anims), items (F# / S# in order), size (bytes taken)
-  sprite_scripts.csv  one row per script: steps 'frame:time ... 0xF2:0'
-  sprite_frames.csv   one row per frame: its rectangle on the sheet's PNG (x, y, width, height), raw (unused: the
-                      encoder writes every disc frame)
-  sprites/<FILE>_<sheet>.png   the sheet's frames, RGBA: alpha 255 = bit 15 set, 0 = colour 0, 128 = a colour
-                      without bit 15 (none on the discs so far); 5 bits a channel (v << 3 | v >> 2)."""
+  sprites/<FILE>_<EXT>_<sheet>.png   a sheet's frames, RGBA (the colours are 15-bit, not a palette): alpha 255 = bit
+                      15 set, 0 = colour 0, 128 = a colour without bit 15 (none on the discs); 5 bits a channel
+  sprite_entries.csv  what a user changes on a sprite: its id (the sprite id the set registers under), scale (16.16),
+                      vertical offset, shadow diameter, promotion
+  sprite_animations.csv  the animation scripts: 'frame:time ... 0xF2:0' (commands in hex), used_by = entry.animation
+  manifests/<FILE>.json  the machine file: sheets' sectors, the pieces' order and the gaps off the fill rule ('~hex'),
+                      pieces inside others ('X@Y+n'), the tails the sector rule does not give, each entry's size,
+                      directions and tables, the tables (size, items), each frame's rectangle on the PNG
+Which sheet belongs to which character (tier) or monster is in the data tables (tools/data/art.py: character_sprites,
+monster_sprite_sets); a sheet is named '<FILE>:<n>'."""
 import os, sys, struct, argparse, hashlib, zlib, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import common                                                           # noqa: E402
+import common, manifest                                                 # noqa: E402
 
 SECTOR = 0x800
 ENDS = (0xF2, 0xFE, 0xFF)
@@ -43,6 +43,25 @@ rd32 = lambda d, o: struct.unpack_from('>I', d, o)[0]
 
 
 # ------------------------------------------------------------------------------------------------ frame codec
+def frame_len(s, off):
+    """the bytes a frame takes, without expanding its pixels"""
+    feedp = rd32(s, off); pos = off + 4; end = off + feedp; runs = 0
+    while pos < end:
+        pos += 2 if s[pos] & 0x80 else 1; runs += 1
+    st, fp = 0x8000, feedp
+    for _ in range(runs):
+        n = 1
+        while True:
+            if st == 0x8000: st = (s[off + fp] << 8) | 0x80; fp += 1
+            b = st & 0x8000; st = (st << 1) & 0xFFFF
+            if not b: break
+            n += 1
+        for _ in range(n - 1):
+            if st == 0x8000: st = (s[off + fp] << 8) | 0x80; fp += 1
+            st = (st << 1) & 0xFFFF
+    return max(fp, end - off)
+
+
 def decode_frame(s, off):
     """-> (pixels, bytes the frame takes)"""
     feedp = rd32(s, off); pos = off + 4; end = off + feedp
@@ -192,7 +211,7 @@ def table_items(s, o):
 
 class Sheet:
     """one sheet: pieces with offsets relative to its start"""
-    def __init__(self, s, base):
+    def __init__(self, s, base, pixels=True):
         self.base = base
         sh = memoryview(s)[base:]
         o = 0; ents = []
@@ -210,7 +229,10 @@ class Sheet:
         self.px = {}
         for f in frames:
             if f in p: raise ValueError(f'frame at {f:#x} is also a {p[f][0]}')
-            px, n = decode_frame(sh, f); p[f] = ('F', n); self.px[f] = px
+            if pixels:
+                px, n = decode_frame(sh, f); self.px[f] = px
+            else: n = frame_len(sh, f)
+            p[f] = ('F', n)
         starts = sorted(set(p) | scripts)
         for sc in scripts:                  # to its end command, or to the next piece (a script running into another)
             if sc in p: continue
@@ -275,23 +297,18 @@ def filler(out, a, b, raw=None):
     return bytes(buf[a:b])
 
 
-def sheets_of(s):
+def sheets_of(s, pixels=True):
     out = []; o = 0; limit = 0
     while o + 0x18 <= len(s):
         if o >= limit and header_ok(s, o):
-            sh = Sheet(s, o); out.append(sh); limit = o + sh.end
+            sh = Sheet(s, o, pixels); out.append(sh); limit = o + sh.end
         o += SECTOR
     return out
 
 
-# ------------------------------------------------------------------------------------------------ CSV columns
-FILE_COLS = ['file', 'length', 'sheets', 'head']
-SHEET_COLS = ['file', 'sheet', 'offset', 'entries', 'end', 'layout', 'tail', 'png', 'end_raw']
-ENTRY_COLS = ['file', 'sheet', 'entry', 'id', 'width', 'height', 'directions', 'v_offset', 'unknown8', 'shadow',
-              'promotion', 'pad', 'scale', 'frames', 'anims']
-TABLE_COLS = ['file', 'sheet', 'table', 'kind', 'size', 'items']
-SCRIPT_COLS = ['file', 'sheet', 'script', 'steps']
-FRAME_COLS = ['file', 'sheet', 'frame', 'x', 'y', 'width', 'height', 'bytes', 'raw']
+# ------------------------------------------------------------------------------------------------ CSV and manifest
+ENTRY_COLS = ['file', 'sheet', 'entry', 'id', 'scale', 'v_offset', 'shadow', 'promotion']
+ANIM_COLS = ['file', 'sheet', 'script', 'used_by', 'steps']
 
 
 def fmt_steps(b):
@@ -315,20 +332,19 @@ def pack_png(dims):
     return out, W, (y + rowh) if dims else 1
 
 
-def read_file(tag, name, s, outdir, rows):
+def read_file(name, s, outdir, rows):
+    """-> the file's manifest; writes its sheets' PNGs, adds its entries' and scripts' CSV rows"""
     shs = sheets_of(s)
     head = s[:shs[0].base] if shs else s
-    rows['files'].append(dict(file=name, length=len(s), sheets=len(shs), head=head.hex()))
+    m = dict(format='sprites', file=name, length=len(s), head=head.hex(), sheets=[])
     for k, sh in enumerate(shs):
         nxt = shs[k + 1].base if k + 1 < len(shs) else len(s)
         a = sh.base + sh.end
         tail = '' if filler(s[:a], a, nxt) == s[a:nxt] else 'raw:' + s[a:nxt].hex()
-        # frames: size from the first entry whose table lists them
-        dims = {}
+        dims = {}                                  # a frame's size: its first entry's
         for r in sh.entries:
             w, h = struct.unpack_from('>HH', r, 2)
-            for f in sh.items(rd32(r, 0x10)):
-                dims.setdefault(f, (w, h))
+            for f in sh.items(rd32(r, 0x10)): dims.setdefault(f, (w, h))
         fr = [o for o in sh.order if sh.kind[o] == 'F']
         fd = []
         for f in fr:
@@ -336,125 +352,122 @@ def read_file(tag, name, s, outdir, rows):
             if w * h != len(sh.px[f]): w, h = len(sh.px[f]), 1
             fd.append((w, h))
         pos, W, H = pack_png(fd)
-        png = f'sprites/{name.replace(".", "_")}_{k}.png'
-        canvas = [0] * (W * H)
+        png = f'sprites/{name.replace(".", "_")}_{k}.png' if fr else ''
+        canvas = [0] * (W * H); frames = {}
         for f, (w, h), (x, y) in zip(fr, fd, pos):
             p = sh.px[f]
             for yy in range(h): canvas[(y + yy) * W + x:(y + yy) * W + x + w] = p[yy * w:(yy + 1) * w]
-            enc = encode_frame(p)
-            raw = '' if enc == sh.data[f:f + sh.size[f]] else sh.data[f:f + sh.size[f]].hex()
-            rows['frames'].append(dict(file=name, sheet=k, frame=sh.name[f], x=x, y=y, width=w, height=h,
-                                       bytes=sh.size[f], raw=raw))
+            raw = '' if encode_frame(p) == sh.data[f:f + sh.size[f]] else sh.data[f:f + sh.size[f]].hex()
+            frames[sh.name[f]] = [x, y, w, h] + ([raw] if raw else [])
         if fr: png_write(os.path.join(outdir, png), W, H, canvas)
-        rows['sheets'].append(dict(file=name, sheet=k, offset=hex(sh.base), entries=len(sh.entries), end=hex(sh.end),
-                                   layout=sh.layout(), tail=tail, png=png if fr else '',
-                                   end_raw='' if not any(sh.end_raw) else sh.end_raw.hex()))
+        used = collections.defaultdict(list)
+        ents = []
         for i, r in enumerate(sh.entries):
-            sid, w, h, dirs, vo, u8, shd, pro, pad, scale, ft, at = struct.unpack('>HHHBBBBBBIII', r)
-            rows['entries'].append(dict(file=name, sheet=k, entry=i, id=f'0x{sid:03X}', width=w, height=h,
-                                        directions=dirs, v_offset=vo, unknown8=u8, shadow=shd, promotion=pro, pad=pad,
-                                        scale=f'0x{scale:05X}', frames=sh.name[ft], anims=sh.name[at]))
+            sid, w, h, dirs, vo, u8, shd, pro, pd, scale, ft, at = struct.unpack('>HHHBBBBBBIII', r)
+            ents.append(dict(width=w, height=h, directions=dirs, unknown8=u8, pad=pd, frames=sh.name[ft], anims=sh.name[at]))
+            rows['entries'].append(dict(file=name, sheet=k, entry=i, id=f'0x{sid:03X}', scale=f'0x{scale:05X}',
+                                        v_offset=vo, shadow=shd, promotion=pro))
+            for j, sc in enumerate(sh.items(at)): used[sh.name[sc]].append(f'{i}.{j}')
+        tables = {}
         for o in sh.order:
             kd = sh.kind[o]
             if kd in 'AT':
-                rows['tables'].append(dict(file=name, sheet=k, table=sh.name[o], kind='frames' if kd == 'T' else 'anims',
-                                           size=sh.size[o], items=' '.join(sh.name[x] for x in sh.items(o))))
+                tables[sh.name[o]] = [sh.size[o]] + [sh.name[x] for x in sh.items(o)]
             elif kd == 'S':
-                rows['scripts'].append(dict(file=name, sheet=k, script=sh.name[o],
-                                            steps=fmt_steps(sh.data[o:o + sh.size[o]])))
-    return shs
+                rows['anims'].append(dict(file=name, sheet=k, script=sh.name[o], used_by=' '.join(used[sh.name[o]]),
+                                          steps=fmt_steps(sh.data[o:o + sh.size[o]])))
+        m['sheets'].append(dict(offset=sh.base, end=sh.end, layout=sh.layout(), tail=tail, png=png,
+                                end_raw=sh.end_raw.hex() if any(sh.end_raw) else '', entries=ents, tables=tables,
+                                frames=frames))
+    return m
+
+
+def sheet_places(m=None, data=None):
+    """[(offset, bytes the sprite rows' size counts)] of a file's sheets, from its manifest or its bytes: the rows'
+    sector is offset / 0x800, their size / 16 is the sheet with its end fill, rounded up to 16"""
+    ends = [(sh['offset'], sh['end']) for sh in m['sheets']] if m else [(sh.base, sh.end) for sh in sheets_of(data, False)]
+    return [(o, (e + len(std_tail(o + e)) + 15) // 16 * 16) for o, e in ends]
 
 
 # ------------------------------------------------------------------------------------------------ writer
-def build_sheet(srow, ents, tabs, scrs, frs, srcdir):
-    """one sheet's bytes from its rows"""
-    body = {}                                                         # piece name -> bytes (tables: size only)
-    for r in scrs: body[r['script']] = parse_steps(r['steps'])
-    if frs:
-        w, h, px = png_read(os.path.join(srcdir, srow['png']))
-        for r in frs:
-            x, y, fw, fh = (int(r[c]) for c in ('x', 'y', 'width', 'height'))
+def build_sheet(name, k, sm, ents, anims, srcdir):
+    """one sheet's bytes from its manifest entry, its entries' and scripts' rows and its PNG"""
+    body = {r['script']: parse_steps(r['steps']) for r in anims}
+    if sm['frames']:
+        w, h, px = png_read(os.path.join(srcdir, sm['png']))
+        for fn, fr in sm['frames'].items():
+            x, y, fw, fh = fr[:4]
             p = []
             for yy in range(fh): p += px[(y + yy) * w + x:(y + yy) * w + x + fw]
             enc = encode_frame(p)
-            if r['raw']:
-                old = bytes.fromhex(r['raw'])
+            if len(fr) > 4:
+                old = bytes.fromhex(fr[4])
                 if decode_frame(old, 0)[0] == p: enc = old
-            body[r['frame']] = enc
-    tsize = {r['table']: int(r['size']) for r in tabs}
-    n_ent = len(ents)
+            body[fn] = enc
+    n_ent = len(sm['entries'])
     body['E'] = bytes(0x18 * (n_ent + 1))
-    for t, sz in tsize.items(): body[t] = bytes(sz)
-    # positions
-    pos, at, last = 0, {}, None
-    toks = srow['layout'].split()
-    gap = None
-    for tok in toks:
+    for t, v in sm['tables'].items(): body[t] = bytes(v[0])
+    toks = sm['layout'].split()
+    at, pos, gap = {}, 0, None
+    for tok in toks:                                      # places
         if tok.startswith('~'): gap = bytes.fromhex(tok[1:]); continue
         if '@' in tok:
             nm, rest = tok.split('@'); hn, delta = rest.split('+')
             at[nm] = at[hn] + int(delta); pos = max(pos, at[nm] + len(body[nm])); continue
-        g = gap if gap is not None else rule_gap(pos, tok[0])
-        gap = None
+        g = gap if gap is not None else rule_gap(pos, tok[0]); gap = None
         at[tok] = pos + len(g); pos = at[tok] + len(body[tok])
-    out = bytearray(pos); gap = None; pos = 0
-    for tok in toks:
+    out = bytearray(pos); pos, gap = 0, None
+    for tok in toks:                                      # bytes
         if tok.startswith('~'): gap = bytes.fromhex(tok[1:]); continue
         if '@' in tok: continue
-        g = gap if gap is not None else rule_gap(pos, tok[0])
-        gap = None
+        g = gap if gap is not None else rule_gap(pos, tok[0]); gap = None
         out[pos:pos + len(g)] = g; pos += len(g)
         out[pos:pos + len(body[tok])] = body[tok]; pos += len(body[tok])
-    # entries and tables, now that the places are known
-    for r in sorted(ents, key=lambda r: int(r['entry'])):
-        i = int(r['entry'])
-        rec = struct.pack('>HHHBBBBBBIII', int(r['id'], 0), int(r['width']), int(r['height']), int(r['directions']),
-                          int(r['v_offset']), int(r['unknown8']), int(r['shadow']), int(r['promotion']), int(r['pad']),
-                          int(r['scale'], 0), at[r['frames']], at[r['anims']])
+    if len(ents) != n_ent: raise ValueError(f'{name} sheet {k}: {len(ents)} entry rows, the sheet has {n_ent}')
+    for r in ents:
+        i = int(r['entry']); e = sm['entries'][i]
+        rec = struct.pack('>HHHBBBBBBIII', int(r['id'], 0), e['width'], e['height'], e['directions'], int(r['v_offset']),
+                          e['unknown8'], int(r['shadow']), int(r['promotion']), e['pad'], int(r['scale'], 0),
+                          at[e['frames']], at[e['anims']])
         out[at['E'] + 0x18 * i:at['E'] + 0x18 * (i + 1)] = rec
-    end = bytes.fromhex(srow['end_raw']) if srow['end_raw'] else bytes(0x16)
+    end = bytes.fromhex(sm['end_raw']) if sm['end_raw'] else bytes(0x16)
     out[at['E'] + 0x18 * n_ent:at['E'] + 0x18 * (n_ent + 1)] = b'\xff\xff' + end
-    for r in tabs:
-        o = at[r['table']]
-        for k, it in enumerate(r['items'].split()): struct.pack_into('>I', out, o + 4 * k, at[it])
-    # pieces inside others must read the same bytes they did
-    for tok in toks:
+    for t, v in sm['tables'].items():
+        for j, it in enumerate(v[1:]): struct.pack_into('>I', out, at[t] + 4 * j, at[it])
+    for tok in toks:                                      # a piece inside another must still read the same
         if '@' in tok:
             nm = tok.split('@')[0]
-            if nm in body and nm[0] in 'SF' and bytes(out[at[nm]:at[nm] + len(body[nm])]) != body[nm]:
-                raise ValueError(f"{srow['file']} sheet {srow['sheet']}: {nm} no longer matches the piece it sits in")
+            if nm[0] in 'SF' and bytes(out[at[nm]:at[nm] + len(body[nm])]) != body[nm]:
+                raise ValueError(f'{name} sheet {k}: {nm} no longer matches the piece it sits in')
     return bytes(out)
+
+
+def _groups(rows):
+    g = collections.defaultdict(list)
+    for r in rows: g[(r['file'], int(r['sheet']))].append(r)
+    return g
 
 
 def build(srcdir):
     rd = lambda n: common.read_csv(os.path.join(srcdir, n))[1]
-    files, sheets, ents, tabs, scrs, frs = (rd(f'sprite_{n}.csv') for n in
-                                            ('files', 'sheets', 'entries', 'tables', 'scripts', 'frames'))
-    group = lambda rows: collections.defaultdict(list, {k: v for k, v in _groups(rows).items()})
-    E, T, S, F = group(ents), group(tabs), group(scrs), group(frs)
-    by_file = collections.defaultdict(list)
-    for r in sheets: by_file[r['file']].append(r)
+    E, A = _groups(rd('sprite_entries.csv')), _groups(rd('sprite_animations.csv'))
     out = {}
-    for f in files:
-        name = f['file']; length = int(f['length'])
-        b = bytearray(bytes.fromhex(f['head']))
-        shs = sorted(by_file[name], key=lambda r: int(r['sheet']))
-        prev = None
-        for r in shs:
-            key = (name, r['sheet'])
-            data = build_sheet(r, E[key], T[key], S[key], F[key], srcdir)
-            off = int(r['offset'], 0)
+    for name, m in manifest.all_in(srcdir).items():
+        b = bytearray(bytes.fromhex(m['head'])); prev = None
+        for k, sm in enumerate(m['sheets']):
+            data = build_sheet(name, k, sm, E[(name, k)], A[(name, k)], srcdir)
+            off = sm['offset']
             if prev is not None:
                 a = len(b)
                 if off < a + len(std_tail(a)):
                     off = (a + len(std_tail(a)) + SECTOR - 1) // SECTOR * SECTOR
-                    print(f'note: {name} sheet {r["sheet"]} moves to {off:#x} (its tables\' sectors must follow)')
+                    print(f'note: {name} sheet {k} moves to {off:#x} (the sprite rows\' sectors follow)')
                 b += filler(b, a, off, _raw(prev['tail'], off - a))
-            elif off != len(b): raise ValueError(f'{name}: the first sheet at {off:#x} but head ends {len(b):#x}')
-            b += data; prev = r
+            elif off != len(b): raise ValueError(f'{name}: the first sheet at {off:#x} but the head ends {len(b):#x}')
+            b += data; prev = sm
         if prev is not None:
-            a = len(b)
-            b += filler(b, a, max(length, a), _raw(prev['tail'], max(length, a) - a))
+            a = len(b); e = max(m['length'], a)
+            b += filler(b, a, e, _raw(prev['tail'], e - a))
         out[name] = bytes(b)
     return out
 
@@ -465,38 +478,35 @@ def _raw(tail, n):
     return raw[:n] + bytes(max(0, n - len(raw)))
 
 
-def _groups(rows):
-    g = collections.defaultdict(list)
-    for r in rows: g[(r['file'], r['sheet'])].append(r)
-    return g
-
-
 # ------------------------------------------------------------------------------------------------ driver
 def extract(tag, root, prefix=''):
     d = common.disc(tag); outdir = os.path.join(root, tag, 'sprites')
     os.makedirs(os.path.join(outdir, 'sprites'), exist_ok=True)
+    for f in os.listdir(outdir):                           # the first layout's CSVs (11 Nov): gone
+        if f.startswith('sprite_') and f.endswith('.csv') and f not in ('sprite_entries.csv', 'sprite_animations.csv'):
+            os.remove(os.path.join(outdir, f))
     rows = collections.defaultdict(list)
     names = sorted(n for n in d.files if n.endswith(('.CHR', '.CHP')) and n.startswith(prefix))
-    stats = collections.Counter()
+    st = collections.Counter()
     for n in names:
-        shs = read_file(tag, n, d.read(n), outdir, rows)
-        stats['sheets'] += len(shs)
-    for k, cols in (('files', FILE_COLS), ('sheets', SHEET_COLS), ('entries', ENTRY_COLS), ('tables', TABLE_COLS),
-                    ('scripts', SCRIPT_COLS), ('frames', FRAME_COLS)):
-        common.write_csv(os.path.join(outdir, f'sprite_{k}.csv'), cols, rows[k])
+        m = read_file(n, d.read(n), outdir, rows)
+        manifest.write(manifest.path(outdir, n), m)
+        st['sheets'] += len(m['sheets'])
+        for sm in m['sheets']:
+            st['frames'] += len(sm['frames']); st['raw'] += sum(1 for f in sm['frames'].values() if len(f) > 4)
+            toks = sm['layout'].split()
+            st['gaps'] += sum(1 for t in toks if t.startswith('~'))
+            st['gap_bytes'] += sum(len(t) // 2 for t in toks if t.startswith('~'))
+            st['inside'] += sum(1 for t in toks if '@' in t); st['tails'] += bool(sm['tail'])
+    common.write_csv(os.path.join(outdir, 'sprite_entries.csv'), ENTRY_COLS, rows['entries'])
+    common.write_csv(os.path.join(outdir, 'sprite_animations.csv'), ANIM_COLS, rows['anims'])
     built = build(outdir)
     bad = [n for n in names if built.get(n) != d.read(n)]
-    gaps = sum(r['layout'].count('~') for r in rows['sheets'])
-    gap_bytes = sum(len(t) // 2 - 1 for r in rows['sheets'] for t in r['layout'].split() if t.startswith('~'))
-    inside = sum(r['layout'].count('@') for r in rows['sheets'])
-    raw_tails = sum(1 for r in rows['sheets'] if r['tail'])
-    raw_frames = sum(1 for r in rows['frames'] if r['raw'])
     lines = [f'{tag}: {len(names)} files ({sum(len(d.read(n)) for n in names):,} bytes): {len(names) - len(bad)} rebuilt '
              f'byte-identical' + (f', DIFFERENT: {" ".join(bad[:20])}' if bad else ''),
-             f'    {stats["sheets"]} sheets, {len(rows["entries"])} entries, {len(rows["frames"])} frames '
-             f'({raw_frames} kept raw), {len(rows["scripts"])} scripts, {len(rows["tables"])} tables; '
-             f'{gaps} gaps off the fill rule ({gap_bytes:,} bytes), {inside} pieces inside others, '
-             f'{raw_tails} sheet tails stored']
+             f'    {st["sheets"]} sheets, {len(rows["entries"])} entries, {st["frames"]} frames ({st["raw"]} kept raw), '
+             f'{len(rows["anims"])} scripts; {st["gaps"]} gaps off the fill rule ({st["gap_bytes"]:,} bytes), '
+             f'{st["inside"]} pieces inside others, {st["tails"]} sheet tails stored']
     return lines, not bad
 
 
@@ -519,7 +529,7 @@ def main():
         lines, good = extract(tag, a.out, a.files); ok &= good
         print('\n'.join(lines), flush=True); report += lines
     with open(os.path.join(a.out, a.report), 'w', encoding='utf-8', newline='\n') as f:
-        f.write('Sprite sheets: CSV + PNG -> files, compared with the disc (tools/data/sprites.py)\n\n' +
+        f.write('Sprite sheets: images + manifests + CSV -> files, compared with the disc (tools/data/sprites.py)\n\n' +
                 '\n'.join(report) + '\n')
     sys.exit(0 if ok else 1)
 

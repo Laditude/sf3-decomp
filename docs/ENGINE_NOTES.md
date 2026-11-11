@@ -4146,7 +4146,11 @@ debug menu, whose Cfg, Flg, Snd, Prm (with X033 loaded), Itm and Scn run exports
   directions and goes on; a few S1 / S2 scripts have no end); animation tables are zero-filled to 64 bytes, frame
   tables end with two 0 words; frames on even offsets with 0xFF, the rest on multiples of 4; after a sheet the tool's
   0x800-byte sector buffer leaves the previous sector's bytes. chpenc's frame encoder writes every frame of the discs
-  byte for byte (162,102 frames), and all 749 CHR / CHP files rebuild from CSV + PNG.
+  byte for byte (162,102 frames), and all 749 CHR / CHP files rebuild from their images and manifests.
+- (data, 12 Nov 2026) **Combat model files** (`DATA_FORMATS.md` §6c): S3 / PD character files hold their sub-models
+  at a fixed stride, which is the model pack's entry size (X014 0x0609AA00 +4); a file with one container (the PD's
+  X8PC59X) gives its length there. The texture directory's offsets run on and its last word is VDP1's CMDSIZE of the
+  size; chunk 1 is one LZSS stream for all textures. S1's X8PC700 stops inside its last chunk's room.
 
 ## Builder-item checks (code + data, 11 Nov 2026; `Work/analysis/*.md`)
 
