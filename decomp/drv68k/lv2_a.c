@@ -114,7 +114,7 @@ void slot_voice_start(u32 a3, u32 a4, u32 a5)
     u8 b, x;
 
     M16(a4 + 0x3E) = M16(SLOT_LOAD_6250);
-    M8(a5) = (u8)((M8(a5) & 7) | 0x10);
+    V8(a5) = (u8)((V8(a5) & 7) | 0x10);
     M16(a4 + 6) = M16(CUR_PLAYER_L2);
     M16(a4 + 2) = M16(SEQ_NOTE_LOW);
     M8(a4 + 1) = M8(SEQ_NOTE_LOW + 3);
@@ -122,16 +122,16 @@ void slot_voice_start(u32 a3, u32 a4, u32 a5)
     a2 = M32(a3);
     d6 = M16(a2 + 0x10);
     M32(a4 + 8) = a2;
-    M32(a5) = M32(TONE_TABLE) + M32(a2 + 2);
-    M16(a5 + 0xE) = (u16)d6;
-    M32(a5 + 4) = M32(a2 + 6);
-    M32(a5 + 8) = M32(a2 + 0xA);
+    V32(a5) = M32(TONE_TABLE) + M32(a2 + 2);
+    V16(a5 + 0xE) = (u16)d6;
+    V32(a5 + 4) = M32(a2 + 6);
+    V32(a5 + 8) = M32(a2 + 0xA);
     b = M8(a2 + 0xE);
     w = M16(a2 + 0x14);
-    M8(a5 + 0xC) = b;
+    V8(a5 + 0xC) = b;
     if (b & 0x80) w &= 0xFF18;
-    M16(a5 + 0x12) = w;
-    M16(a5 + 0x14) = M16(a2 + 0x16);
+    V16(a5 + 0x12) = w;
+    V16(a5 + 0x14) = M16(a2 + 0x16);
 
     /* the pan/level byte */
     x = M8(a2 + 0x18);
@@ -141,7 +141,7 @@ void slot_voice_start(u32 a3, u32 a4, u32 a5)
         b = M8(WORK + 1 + IDX(M16(CUR_CHANNEL)));
         if (b & 0xC0) x = (u8)((x & 0xE0) | (b & 0x1F));
     }
-    if (x != M8(a5 + 0x16)) M8(a5 + 0x16) = x;
+    if (x != V8(a5 + 0x16)) V8(a5 + 0x16) = x;
     M8(a4 + 4) = x;
 
     if (!(M8(a2 + 2) & 0x20) && !(M8(a2 + 0x17) & 7) && !(M8(a2 + 0x18) & 0xE0)) {
@@ -222,7 +222,7 @@ void slot_voice_start(u32 a3, u32 a4, u32 a5)
         }
         x = (u8)~x;
     }
-    if (x != M8(a5 + 0xD)) M8(a5 + 0xD) = x;
+    if (x != V8(a5 + 0xD)) V8(a5 + 0xD) = x;
 
     M8(a4) &= 0xDF;
     if (M8(a2 + 2) & 0x40) slot_env_load(a2, a4);
@@ -233,7 +233,7 @@ void slot_voice_start(u32 a3, u32 a4, u32 a5)
     d5 = (d5 & 0xFFFF0000u) | (u16)(d5 + M16(WORK + 8 + IDX(d1)));
     M16(a4 + 0x38) = (u16)d5;
     slot_pitch_set(d5, a2, a4, a5);
-    M8(a5 + 0x12) &= 0x7F;
+    V8(a5 + 0x12) &= 0x7F;
 }
 
 /* 0x48D6 (in: A6 a song player's record; A5 = NOTES_L2 as the song players' code keeps it; the original leaves
@@ -252,10 +252,18 @@ void slot_voice_start(u32 a3, u32 a4, u32 a5)
  * Interrupts end up off when a note was queued (0x5014 leaves them so) */
 void player_tick(u32 rec)
 {
-    u32 o[5], d0, d1, d2, d3, d4, t, old;
-
     if (!(M8(rec) & 0x80)) return;
     if (M8(rec) & 0x40) return;
+    player_tick_running(rec);
+}
+
+/* 0x48E2 on: player_tick for a running player that isn't held. Out of line (drv.h): the checks above are inlined
+ * into the main tick's loop (lv3.c music_tick), so the 8 players' calls cost a frame (the registers this saves) only
+ * for the players that run, as the original's two tests at 0x48D6 cost it nothing more */
+void player_tick_running(u32 rec)
+{
+    u32 o[5], d0, d1, d2, d3, d4, t, old;
+
     if (M16(rec + 0x4A) == 0x8000) goto stop;
 
     d0 = M32(rec + 0x14);
@@ -307,7 +315,7 @@ after_values:
     if (old == 0) {
         M8(rec + 0x34) = 0x31;
         t = M32(rec + 0x38);
-        M16(t) = (u16)(M16(t) + 1);
+        V16(t) = (u16)(V16(t) + 1);
     }
     if (M8(rec) & 1) return;                            /* the sequence has ended: only the notes finish */
 

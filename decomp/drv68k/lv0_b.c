@@ -23,18 +23,18 @@ void chip_slots_keep_high_bits(void)
 {
     u32 i;
     for (i = 0; i < 18; i++)
-        M16(CHIP + 0x16 + i * 0x20) &= 0xE0E0;
+        V16(CHIP + 0x16 + i * 0x20) &= 0xE0E0;
     for (; i < 32; i++)
-        M8(CHIP + 0x16 + i * 0x20) &= 0xE0;
+        V8(CHIP + 0x16 + i * 0x20) &= 0xE0;
 }
 
 /* 0x1728: the four bytes at 0x1754 must be 0D 0A 0D 0A; if not, bit 4 of the host flag byte 0x421 is set (the
  * driver's start-up check: used at 0x10B2) */
 void host_marker_check(void)
 {
-    if (M8(DATA(drv_marker)) != 0x0D || M8(DATA(drv_marker) + 1) != 0x0A || M8(DATA(drv_marker) + 2) != 0x0D
-        || M8(DATA(drv_marker) + 3) != 0x0A)
-        M8(0x421) |= 0x10;
+    if (V8(DATA(drv_marker)) != 0x0D || V8(DATA(drv_marker) + 1) != 0x0A || V8(DATA(drv_marker) + 2) != 0x0D
+        || V8(DATA(drv_marker) + 3) != 0x0A)
+        V8(0x421) |= 0x10;
 }
 
 /* 0x1AC2 (in: D0): the common exit of the command dispatcher (0x1A30) and the target of the table entries for
@@ -56,7 +56,7 @@ void slots_and_players_reset(void)
     M16(WORK + 0x180A) = 0;
     for (p = PLAYERS; p < PLAYERS + 8 * 96; p += 96) {
         for (k = 0x40; k <= 0x4C; k += 2)
-            M16(p + k) = 0;
+            V16(p + k) = 0;
         for (i = 0; i < 16; i++, rec += 0x20) {
             M8(rec + 0) = 0;
             M8(rec + 1) = 0;
@@ -78,8 +78,8 @@ void slots_and_players_reset(void)
 void cmd_master_volume(const u8 *p)
 {
     u32 v = p[0] & 0xF;
-    M8(CHIP + 0x401) = (u8)v;
-    M16(0x7F6) = (u16)v;
+    V8(CHIP + 0x401) = (u8)v;
+    V16(0x7F6) = (u16)v;
 }
 
 /* 0x22E6, command 8A (in: A0 the parameter bytes): change a running PCM stream's settings. p[0] & 7 is the
@@ -102,28 +102,28 @@ void cmd_stream_params(const u8 *p)
         d0 = p[1] & 0xE0;
         if (!(M8(MIX_FLAGS) & 0x80))
             d0 |= 0x0F;
-        M8(CHIP + 0x16 + a) = (u8)d0;
-        M8(CHIP + 0x0D + a) = p[6];
+        V8(CHIP + 0x16 + a) = (u8)d0;
+        V8(CHIP + 0x0D + a) = p[6];
         M8(SLOTS + 4 + a * 2) = (u8)d0;
         d0 |= 0x10;
-        M8(CHIP + 0x16 + b) = (u8)d0;
-        M8(CHIP + 0x0D + b) = p[6];
+        V8(CHIP + 0x16 + b) = (u8)d0;
+        V8(CHIP + 0x0D + b) = p[6];
         M8(SLOTS + 4 + b * 2) = (u8)d0;
         d0 = ((u32)p[2] << 8) | p[3];
-        M16(CHIP + 0x10 + a) = (u16)d0;
-        M16(CHIP + 0x10 + b) = (u16)d0;
-        M8(CHIP + 0x15 + a) = p[4];
-        M8(CHIP + 0x15 + b) = p[5];
+        V16(CHIP + 0x10 + a) = (u16)d0;
+        V16(CHIP + 0x10 + b) = (u16)d0;
+        V8(CHIP + 0x15 + a) = p[4];
+        V8(CHIP + 0x15 + b) = p[5];
     } else {                                            /* mono: the first slot only */
         a = (s0 & 0x1F) << 5;
         d0 = p[1];
         if (M8(MIX_FLAGS) & 0x80)
             d0 &= 0xE0;
-        M8(CHIP + 0x16 + a) = (u8)d0;
-        M8(CHIP + 0x0D + a) = p[6];
+        V8(CHIP + 0x16 + a) = (u8)d0;
+        V8(CHIP + 0x0D + a) = p[6];
         M8(SLOTS + 4 + a * 2) = (u8)d0;
-        M16(CHIP + 0x10 + a) = (u16)(((u32)p[2] << 8) | p[3]);
-        M8(CHIP + 0x15 + a) = p[4];
+        V16(CHIP + 0x10 + a) = (u16)(((u32)p[2] << 8) | p[3]);
+        V8(CHIP + 0x15 + a) = p[4];
     }
 }
 
@@ -135,14 +135,14 @@ u32 ram_test_64k(u32 start, u32 *a0_out)
 {
     u32 a0 = start, n, saved;
     for (n = 0; n < 0x4000; n++) {
-        saved = M32(a0);
-        M32(a0) = 0x55555555;
-        if (M32(a0) != 0x55555555)
+        saved = V32(a0);
+        V32(a0) = 0x55555555;
+        if (V32(a0) != 0x55555555)
             goto fail;
-        M32(a0) = 0xAAAAAAAA;
-        if (M32(a0) != 0xAAAAAAAA)
+        V32(a0) = 0xAAAAAAAA;
+        if (V32(a0) != 0xAAAAAAAA)
             goto fail;
-        M32(a0) = saved;
+        V32(a0) = saved;
         a0 += 4;
     }
     *a0_out = a0;
@@ -194,7 +194,7 @@ void midi_msg_log(const u8 *msg)
 /* 0x2E84: set bit 3 of the host flag byte 0x422 */
 void drv_2e84(void)
 {
-    M8(0x422) |= 0x08;
+    V8(0x422) |= 0x08;
 }
 
 /* 0x3684 (in: A2 the tone/voice record, A4 the slot record): load a slot's envelope numbers from a 4-byte entry of
@@ -229,7 +229,7 @@ void chip_slots_write_0x10(void)
 {
     u32 i;
     for (i = 0; i < 32; i++)
-        M8(CHIP + i * 0x20) = 0x10;
+        V8(CHIP + i * 0x20) = 0x10;
 }
 
 /* 0x3AAC (the original also loads A5 = CHIP, which C has fixed): set the low 5 bits of chip register 0x0B of each of
@@ -238,7 +238,7 @@ void chip_slots_or_1f_at_0b(void)
 {
     u32 i;
     for (i = 0; i < 32; i++)
-        M8(CHIP + 0x0B + i * 0x20) |= 0x1F;
+        V8(CHIP + 0x0B + i * 0x20) |= 0x1F;
 }
 
 /* 0x3AFE: clear the chip's 0x400 bytes from 0x800 (the original shares its loop with 0x3B18) */
@@ -246,7 +246,7 @@ void chip_clear_0800(void)
 {
     u32 a;
     for (a = CHIP + 0x800; a < CHIP + 0xC00; a += 4)
-        M32(a) = 0;
+        V32(a) = 0;
 }
 
 /* 0x3B18: clear the chip's 0x200 bytes from 0xC00 */
@@ -254,7 +254,7 @@ void chip_clear_0c00(void)
 {
     u32 a;
     for (a = CHIP + 0xC00; a < CHIP + 0xE00; a += 4)
-        M32(a) = 0;
+        V32(a) = 0;
 }
 
 /* 0x428C (in: D0 a byte, out: D0): a word from the 0x42AA table by the byte's low 7 bits, negated if bit 7 of the
@@ -278,10 +278,10 @@ u32 drv_466c(void)
  * every value 1, 2, ... up to the target (target 0: 1..15 then 0) */
 void master_volume_ramp(void)
 {
-    u32 target = M16(0x7F6), v = 1;
+    u32 target = V16(0x7F6), v = 1;
     volatile u32 n;
     for (;;) {
-        M8(CHIP + 0x401) = (u8)v;
+        V8(CHIP + 0x401) = (u8)v;
         for (n = 0; n < 128; n++)
             ;
         if (v == target)
@@ -294,7 +294,7 @@ void master_volume_ramp(void)
  * (the player's number, +1) */
 void player_result_post(u32 rec)
 {
-    M8(0x781 + (u32)M8(rec + 1) * 2) = M8(rec + 3);
+    V8(0x781 + (u32)M8(rec + 1) * 2) = M8(rec + 3);
 }
 
 /* 0x505A (in: D0 status byte, D1 first data byte, D2 second data byte, A6 the song player's record; out: D0, D2):
@@ -517,11 +517,11 @@ static u32 fade_value(u32 rec, u32 k, u32 cur, u32 target)
     u8 sub, old;
     if (cur == target)
         return cur;
-    sub = M8(rec + 0x26 + k);
-    M8(rec + 0x2C) |= 1;
-    cur = (cur + M8(rec + 6 + k)) & 0xFF;
-    old = M8(rec + 0x20 + k);
-    M8(rec + 0x20 + k) = (u8)(old - sub);
+    sub = V8(rec + 0x26 + k);
+    V8(rec + 0x2C) |= 1;
+    cur = (cur + V8(rec + 6 + k)) & 0xFF;
+    old = V8(rec + 0x20 + k);
+    V8(rec + 0x20 + k) = (u8)(old - sub);
     if (!(old > sub))
         cur = target;
     return cur & 0x7F;
@@ -551,23 +551,23 @@ static u32 fade_triangle(u32 i, u32 peak)
  * The names of these three values (volume, pan, ...) aren't settled */
 void mixer_fade_step(u32 rec, u32 d2, u32 d3, u32 d4, u32 d5, u32 d6, u32 d7)
 {
-    u32 a2 = M32(POINTER_412);
-    u32 a4 = CHIP + 0x700 + M8(a2 + 6);
-    u32 a3 = CHIP + 0x780 + M8(a2 + 7);
+    u32 a2 = V32(POINTER_412);
+    u32 a4 = CHIP + 0x700 + V8(a2 + 6);
+    u32 a3 = CHIP + 0x780 + V8(a2 + 7);
     u32 d0, g, t1, t4, idx;
     d2 &= 0xFF; d3 &= 0xFF; d4 &= 0xFF; d5 &= 0xFF; d6 &= 0xFF; d7 &= 0xFF;
 
-    M8(rec + 0x2C) &= 0xFE;
+    V8(rec + 0x2C) &= 0xFE;
     d5 = fade_value(rec, 0, d5, d2);
     d6 = fade_value(rec, 2, d6, d3);
     d7 = fade_value(rec, 4, d7, d4);
-    M8(rec) = (u8)d5;
-    M8(rec + 2) = (u8)d6;
-    M8(rec + 4) = (u8)d7;
+    V8(rec) = (u8)d5;
+    V8(rec + 2) = (u8)d6;
+    V8(rec + 4) = (u8)d7;
 
-    M16(a4 + 0x5A) = (u16)((u32)M8(DATA(drv_tab_58f8) + d5) << 8);
+    V16(a4 + 0x5A) = (u16)((u32)M8(DATA(drv_tab_58f8) + d5) << 8);
     d0 = (d7 & 0x40) ? ((0x80 - d7) & 0xFF) : d7;
-    M16(a4 + 0x4C) = (u16)((u32)M8(DATA(drv_tab_599a) + d0) << 8);
+    V16(a4 + 0x4C) = (u16)((u32)M8(DATA(drv_tab_599a) + d0) << 8);
 
     t4 = d0 & 0x3F;                                     /* d0 still the folded third value */
     if (t4 & 0x20)
@@ -579,20 +579,20 @@ void mixer_fade_step(u32 rec, u32 d2, u32 d3, u32 d4, u32 d5, u32 d6, u32 d7)
     idx = (t1 * 0x20 + t1 + t4) & 0xFFFF;
     d0 = M8(DATA(drv_tab_5a6a) + idx);
     if (d6 & 0x40) {
-        d0 = (d0 + M16(a3)) & 0xFFFF;
-        M16(a3 + 8) = (u16)d0;
-        M16(a3 + 0xA) = M16(a3 + 2);
+        d0 = (d0 + V16(a3)) & 0xFFFF;
+        V16(a3 + 8) = (u16)d0;
+        V16(a3 + 0xA) = V16(a3 + 2);
     } else {
-        d0 = (d0 + M16(a3 + 2)) & 0xFFFF;
-        M16(a3 + 8) = M16(a3);
-        M16(a3 + 0xA) = (u16)d0;
+        d0 = (d0 + V16(a3 + 2)) & 0xFFFF;
+        V16(a3 + 8) = V16(a3);
+        V16(a3 + 0xA) = (u16)d0;
     }
 
     g = M8(DATA(drv_tab_5eac) + t4);
-    M16(a4 + 0x4E) = fade_word(fade_triangle(d6, 0x00), 0x20, g);
-    M16(a4 + 0x50) = fade_word(fade_triangle(d6, 0x20), 0x20, g);
-    M16(a4 + 0x52) = fade_word(fade_triangle(d6, 0x40), 0x20, g);
-    M16(a4 + 0x54) = fade_word(fade_triangle(d6, 0x60), 0x20, g);
-    M16(a4 + 0x58) = fade_word(M8(DATA(drv_tab_61c8) + d6), 0x50, g);
-    M16(a4 + 0x56) = fade_word(M8(DATA(drv_tab_61c8) + ((0x80 - d6) & 0xFF)), 0x50, g);
+    V16(a4 + 0x4E) = fade_word(fade_triangle(d6, 0x00), 0x20, g);
+    V16(a4 + 0x50) = fade_word(fade_triangle(d6, 0x20), 0x20, g);
+    V16(a4 + 0x52) = fade_word(fade_triangle(d6, 0x40), 0x20, g);
+    V16(a4 + 0x54) = fade_word(fade_triangle(d6, 0x60), 0x20, g);
+    V16(a4 + 0x58) = fade_word(M8(DATA(drv_tab_61c8) + d6), 0x50, g);
+    V16(a4 + 0x56) = fade_word(M8(DATA(drv_tab_61c8) + ((0x80 - d6) & 0xFF)), 0x50, g);
 }

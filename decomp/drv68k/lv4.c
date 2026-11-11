@@ -39,11 +39,11 @@ void cmd_song_start(const u8 *p)
         ch = CHAN_RECS(n);
         M16(CUR_PLAYER) = 0;
         M16(CUR_CHANNEL) = 0;
-        M16(rec + 0x40) = 0;
-        M16(rec + 0x42) = 0;
-        M16(rec + 0x44) = 0;
-        M16(rec + 0x46) = 0;
-        M16(rec + 0x4A) = 0;
+        V16(rec + 0x40) = 0;
+        V16(rec + 0x42) = 0;
+        V16(rec + 0x44) = 0;
+        V16(rec + 0x46) = 0;
+        V16(rec + 0x4A) = 0;
         for (k = 0; k < 16; k++, ch += 0x20) {
             M8(ch + 0) = 0;
             M8(ch + 1) = 0;
@@ -60,7 +60,7 @@ void cmd_song_start(const u8 *p)
         if (area_song_find(p[1], p[2], &song) == 0)
             player_command(n, p[3], p[4], song, 0);
     }
-    M16(HOST_CMD_RESULT) = 0;
+    V16(HOST_CMD_RESULT) = 0;
 }
 
 /* 0x1C42, command 02 (in: A0 the parameter bytes: the slot 0-7, then a byte whose bit 7 asks for the player's word +0x40
@@ -74,12 +74,12 @@ void cmd_song_stop(const u8 *p)
 {
     u32 n = p[0], a2;
     if (n > 7) return;
-    M8(HOST_PLAYER_ST + 1 + 2 * n) = 0;
+    V8(HOST_PLAYER_ST + 1 + 2 * n) = 0;
     player_clear_4c(n);
     slots_level_ramp_start(n);
     area_song_find(0, n, &a2);
     player_command(n, p[1], 0, a2, 8);
-    if (p[1] & 0x80) M16(PLAYER(n) + 0x40) = 0;
+    if (p[1] & 0x80) V16(PLAYER(n) + 0x40) = 0;
 }
 
 /* 0x1C90, command 03 (in: A0 the parameter bytes: the slot 0-7): a slot above 7 does nothing. Otherwise the player's
@@ -89,7 +89,7 @@ void cmd_song_pause(const u8 *p)
 {
     u32 n = p[0];
     if (n > 7) return;
-    M8(PLAYER(n) + 0x4C) = 0xFF;
+    V8(PLAYER(n) + 0x4C) = 0xFF;
     slots_level_ramp_start(n);
     player_command(n, 0, 0, 0, 0x10);
 }

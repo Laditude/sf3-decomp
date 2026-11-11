@@ -5,7 +5,7 @@
 /* 0x1CDC (in: D0 the player): clear byte +0x4C of a song player */
 void player_clear_4c(u32 n)
 {
-    M8(PLAYER(n & 0xFFFF) + 0x4C) = 0;
+    V8(PLAYER(n & 0xFFFF) + 0x4C) = 0;
 }
 
 /* 0x1E02, command 09 (in: A0 the message's 4 bytes): a MIDI message onto the queue the main loop plays, with

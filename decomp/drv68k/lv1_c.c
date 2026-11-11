@@ -46,7 +46,7 @@ void effect_fade_tick(void)
     if (M8(FADE_COUNT) == 0) return;
     for (i = 0; i < 16; i++) {
         r = CHIP + i * 0x20 + 0x17;
-        if (M8(r) & 0xE0) M8(r) = (u8)(M8(r) - 0x20);
+        if (V8(r) & 0xE0) V8(r) = (u8)(V8(r) - 0x20);
     }
     c = (u8)(M8(FADE_COUNT) - 1);
     M8(FADE_COUNT) = c;
@@ -85,7 +85,7 @@ void effect_bank_copy(u32 dest, u32 src, u32 b)
 void effect_bank_load(void)
 {
     u32 a, hdr, fill, n, d0, d5, d3, k;
-    for (a = CHIP + 0x800; a < CHIP + 0xE00; a += 4) M32(a) = 0;
+    for (a = CHIP + 0x800; a < CHIP + 0xE00; a += 4) V32(a) = 0;
     hdr = M32(EFFECT_HEADER);
     fill = M32(EFFECT_FILL);
     n = M32(EFFECT_FILL_LEN) >> 4;
@@ -101,21 +101,21 @@ void effect_bank_load(void)
         }
     }
     d0 = M8(hdr + 0x23);
-    M8(0x484) = (u8)d0;
+    V8(0x484) = (u8)d0;
     if (d0 != 0) {
         if (!(d0 & 0x80)) {
-            M8(0x485) = M8(hdr + 0x24);
+            V8(0x485) = M8(hdr + 0x24);
         } else {
-            M8(0x486) = M8(hdr + 0x24);
-            M8(0x487) = M8(hdr + 0x25);
+            V8(0x486) = M8(hdr + 0x24);
+            V8(0x487) = M8(hdr + 0x25);
         }
     }
-    for (a = CHIP + 0xEC0; a < CHIP + 0xEE0; a += 4) M32(a) = 0;
+    for (a = CHIP + 0xEC0; a < CHIP + 0xEE0; a += 4) V32(a) = 0;
     d5 = M32(EFFECT_FILL) << 3;
     d0 = ((M8(hdr + 0x20) & 3) << 7) | (d5 >> 16);
-    M16(CHIP + 0x402) = (u16)d0;
+    V16(CHIP + 0x402) = (u16)d0;
     M16(EFFECT_CTRL) = (u16)d0;
-    for (k = 0; k < 0x140; k++) M32(CHIP + 0x700 + k * 4) = M32(hdr + 0x40 + k * 4);
+    for (k = 0; k < 0x140; k++) V32(CHIP + 0x700 + k * 4) = M32(hdr + 0x40 + k * 4);
     d3 = 0x4000;
     if (M8(hdr + 0x20) & 3) d3 <<= (M8(hdr + 0x20) & 3);
     d5 = (d5 >> 3) + d3;
@@ -134,7 +134,7 @@ void mixer_bank_apply(void)
     u32 p = M32(BANK_PTR), d, a0, a1, i;
     u16 t;
     if (p == 0) {
-        M8(SYS_FLAGS) |= 0x01;
+        V8(SYS_FLAGS) |= 0x01;
         mix_levels_clear();
         return;
     }
@@ -146,7 +146,7 @@ void mixer_bank_apply(void)
     t = (u16)(t << 3);
     a0 += (u32)(s32)(s16)t;
     if (a0 >= a1) {
-        M8(SYS_FLAGS) |= 0x01;
+        V8(SYS_FLAGS) |= 0x01;
         mix_levels_clear();
         return;
     }
@@ -162,7 +162,7 @@ void mixer_bank_select(u32 d1, u32 d3)
     u32 d2 = (u16)(M16(CUR_PLAYER) + (u16)(d1 << 5));
     u32 p = M32(WORK + 4 + (u32)(s32)(s16)d2);
     if (p == 0) {
-        M8(SYS_FLAGS) |= 0x08;
+        V8(SYS_FLAGS) |= 0x08;
         error_report(0x89);
         mix_levels_clear();
         return;
@@ -189,7 +189,7 @@ void cmd_level_watch_off(void)
 {
     u32 b[3];
     player_bases(b);
-    M8(b[0] + 2) &= 0x7F;
+    V8(b[0] + 2) &= 0x7F;
 }
 
 /* 0x2440 (the shared body of 0x243A and 0x243E; in: D6 the number of 64 KB blocks to test, minus 1): with
@@ -200,13 +200,13 @@ void drv_2440(u32 d6)
     u16 sr = sr_get();
     u32 a, n, a0 = 0x10000, d3 = 0x7FFF;
     sr_set(0x2700);
-    for (a = CHIP + 0x700; a < CHIP + 0xC00; a += 4) M32(a) = 0;
+    for (a = CHIP + 0x700; a < CHIP + 0xC00; a += 4) V32(a) = 0;
     for (n = (d6 & 0xFFFF) + 1; n; n--) {
         if (ram_test_64k(a0, &a0)) goto done;
     }
     d3++;
 done:
-    M16(0x418) = (u16)d3;
+    V16(0x418) = (u16)d3;
     sr_set(sr);
 }
 
@@ -310,16 +310,16 @@ u32 player_tempo_set(u32 d0, u32 d2)
     player_bases(b);
     d0 &= 7;
     rec = b[2] + 0x60 * d0;
-    M16(rec + 0x36) = (u16)d2;
+    V16(rec + 0x36) = (u16)d2;
     d2 &= 0xFFFF;
     if (d2 & 0x8000) {
         div = (u16)((u16)(0 - d2) + 0x1000);
-        d7 = (M32(rec + 0x30) & 0xFFFF) * 0x1000;
-        M32(rec + 0x14) = (d7 / div) & 0xFFFF;
+        d7 = (V32(rec + 0x30) & 0xFFFF) * 0x1000;
+        V32(rec + 0x14) = (d7 / div) & 0xFFFF;
     } else {
         div = (u16)(d2 + 0x1000);
-        d7 = (M32(rec + 0x30) & 0xFFFF) * div;
-        M32(rec + 0x14) = d7 >> 12;
+        d7 = (V32(rec + 0x30) & 0xFFFF) * div;
+        V32(rec + 0x14) = d7 >> 12;
     }
     return d0;
 }
@@ -340,10 +340,10 @@ void stream_levels_report(u32 a4)
     a1 = 0x700 + 0xA0;
     for (d0 = 0; d0 < 8; d0++, a0 += 2, a1 += 2)
         d1 = stream_level_poll(a0, a1, d0, d1);
-    if (!(M8(0x480) & 0x80)) return;
+    if (!(V8(0x480) & 0x80)) return;
     if ((d1 & 0xFF) == 0) return;
-    M8(0x482) = (u8)d1;
-    M8(0x481) = 1;
-    M16(CHIP + 0x42A) = 0x20;
-    M16(CHIP + 0x42C) = 0x20;
+    V8(0x482) = (u8)d1;
+    V8(0x481) = 1;
+    V16(CHIP + 0x42A) = 0x20;
+    V16(CHIP + 0x42C) = 0x20;
 }

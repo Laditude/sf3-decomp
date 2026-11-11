@@ -59,7 +59,7 @@ void player_fade_tick(void)
         if (M8(rec + 0x4C) != 0) continue;
         step = M16(rec + 0x40);
         if (step == 0) continue;
-        if (M8(flag) != 0) M8(flag) |= 4;
+        if (V8(flag) != 0) V8(flag) |= 4;
         cnt = (u16)(M16(rec + 0x46) - 1);
         M16(rec + 0x46) = cnt;
         if (cnt != 0) continue;
@@ -69,7 +69,7 @@ void player_fade_tick(void)
         M16(rec + 0x48) = cur;
         if (cur == M16(rec + 0x42)) {
             M16(rec + 0x40) = 0;
-            M8(flag) &= ~4;
+            V8(flag) &= ~4;
             if (cur == 0) {
                 M16(rec + 0x4A) = 0x8000;
                 continue;
@@ -148,7 +148,7 @@ void area_activate(u32 area)
     slots_stop_all();
     chip_fade_out();
     chip_fade_wait();
-    for (i = 0; i < 256; i += 4) M32(AREA_MAP + i) = 0;
+    for (i = 0; i < 256; i += 4) V32(AREA_MAP + i) = 0;
     for (i = 0; i < 128; i++) M32(WORK + 4 + i * 0x20) = 0;
     for (i = 0; i < 32; i++) {
         u32 s = WORK + 0x1000 + i * 0x40;
@@ -167,14 +167,14 @@ void area_activate(u32 area)
             } else {
                 a0 += 8;
                 if (AREA_LISTS_END < a0) {
-                    M8(0x423) |= 2;
+                    V8(0x423) |= 2;
                     return;
                 }
             }
         }
     }
-    for (i = 0; i < 256; i++) M8(AREA_MAP + i) = M8(a0 + i);
-    for (i = 0; i < 0x500; i += 4) M32(CHIP + 0x700 + i) = 0;
+    for (i = 0; i < 256; i++) V8(AREA_MAP + i) = M8(a0 + i);
+    for (i = 0; i < 0x500; i += 4) V32(CHIP + 0x700 + i) = 0;
     master_volume_ramp();
 }
 
@@ -221,20 +221,20 @@ void cmd_song_volume(const u8 *p)
     if (n > 7) return;
     rec = PLAYER(n);
     target = p[1];
-    M16(rec + 0x42) = (u16)target;
+    V16(rec + 0x42) = (u16)target;
     rate = p[2];
     if (rate != 0) {
-        u32 cur = M16(rec + 0x48);
-        M16(rec + 0x44) = (u16)rate;
-        M16(rec + 0x46) = (u16)rate;
+        u32 cur = V16(rec + 0x48);
+        V16(rec + 0x44) = (u16)rate;
+        V16(rec + 0x46) = (u16)rate;
         if (target == cur) return;
-        M16(rec + 0x40) = (target < cur) ? 0xFFFF : 1;
+        V16(rec + 0x40) = (target < cur) ? 0xFFFF : 1;
         return;
     }
     if (target == 0) return;
-    M16(rec + 0x40) = 0;
-    M8(PLAYER_FLAGS + 2 * n) &= ~4;
-    M16(rec + 0x48) = M16(rec + 0x42);
+    V16(rec + 0x40) = 0;
+    V8(PLAYER_FLAGS + 2 * n) &= ~4;
+    V16(rec + 0x48) = V16(rec + 0x42);
     player_levels_to_chip(n << 9, rec);
 }
 
@@ -258,12 +258,12 @@ u32 hw_check_7(u32 d0)
 void hw_check_midi(void)
 {
     u32 r = 0x7FFF;
-    (void)M8(CHIP + 0x405);
-    (void)M8(CHIP + 0x405);
-    (void)M8(CHIP + 0x405);
-    (void)M8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
     if (chip_handshake(0x55) == 0 && chip_handshake(0xAA) == 0) r++;
-    M16(0x418) = (u16)r;
+    V16(0x418) = (u16)r;
 }
 
 /* 0x2EAC (in: D3 the bank number; the command 83's work, also reached from the MIDI status table at 0x2AC6): load
@@ -284,56 +284,56 @@ void effect_bank_prepare(u32 bank)
 {
     u32 b = bank & 0xFF, want, i, a = 0, hdr, size, base, need, d4;
     if (b >= 0x10) {
-        M8(HOST_FLAGS_421) |= 0x40;
+        V8(HOST_FLAGS_421) |= 0x40;
         return;
     }
     want = b | 0x20;
     for (i = 0; i < 32; i++) {
         a = AREA_MAP + i * 8;
-        if (M8(a) & 0x80) {
+        if (V8(a) & 0x80) {
             host_flag_422_bit1_set();
             return;
         }
-        if (M8(a) == want) break;
+        if (V8(a) == want) break;
     }
     if (i == 32) {
         host_flag_422_bit1_set();
         return;
     }
-    M8(HOST_FLAGS_422) &= ~2;
-    hdr = M32(a) & 0xFFFFF;
-    if (!(M32(a + 4) & 0x80000000u)) {
-        M8(HOST_FLAGS_422) |= 4;
+    V8(HOST_FLAGS_422) &= ~2;
+    hdr = V32(a) & 0xFFFFF;
+    if (!(V32(a + 4) & 0x80000000u)) {
+        V8(HOST_FLAGS_422) |= 4;
         return;
     }
-    M8(HOST_FLAGS_422) &= ~4;
+    V8(HOST_FLAGS_422) &= ~4;
     M32(WORK + 0x1858) = hdr;
     for (i = 0; i < 32; i++) {
         a = AREA_MAP + i * 8;
-        if (M8(a) & 0x80) {
+        if (V8(a) & 0x80) {
             drv_2e84();
             return;
         }
-        M8(HOST_FLAGS_422) &= ~8;
-        if ((M8(a) & 0x70) == 0x30) break;
+        V8(HOST_FLAGS_422) &= ~8;
+        if ((V8(a) & 0x70) == 0x30) break;
     }
     if (i == 32) {
         drv_2e84();
         return;
     }
-    base = M32(a);
+    base = V32(a);
     if ((base & 0x1FFF) != 0) {
-        M8(HOST_FLAGS_422) |= 0x10;
+        V8(HOST_FLAGS_422) |= 0x10;
         return;
     }
-    M8(HOST_FLAGS_422) &= ~0x10;
+    V8(HOST_FLAGS_422) &= ~0x10;
     base &= 0xFE000;
-    size = M32(a + 4) & 0xFFFFF;
+    size = V32(a + 4) & 0xFFFFF;
     if (size >= 0x20041) {
-        M8(HOST_FLAGS_421) |= 8;
+        V8(HOST_FLAGS_421) |= 8;
         return;
     }
-    M8(HOST_FLAGS_421) &= ~8;
+    V8(HOST_FLAGS_421) &= ~8;
     M32(WORK + 0x1850) = base;
     M32(WORK + 0x1854) = size;
     M8(WORK + 0x1830) = M8(hdr + 0x22);
@@ -344,10 +344,10 @@ void effect_bank_prepare(u32 bank)
     if (d4 != 0) d4 *= 0xA00;
     need += d4;
     if (size < need) {
-        M8(HOST_FLAGS_422) |= 0x20;
+        V8(HOST_FLAGS_422) |= 0x20;
         return;
     }
-    M8(HOST_FLAGS_422) &= ~0x20;
+    V8(HOST_FLAGS_422) &= ~0x20;
     M8(WORK + 0x1832) = 8;
 }
 
@@ -362,11 +362,11 @@ void effect_bank_prepare(u32 bank)
 void chip_init(void)
 {
     u32 i;
-    M8(CHIP + 0x400) = 2;
-    (void)M8(CHIP + 0x405);
-    (void)M8(CHIP + 0x405);
-    (void)M8(CHIP + 0x405);
-    (void)M8(CHIP + 0x405);
+    V8(CHIP + 0x400) = 2;
+    (void)V8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
+    (void)V8(CHIP + 0x405);
     chip_clear_0800();
     chip_regs_780_clear();
     chip_block_700_clear();
@@ -374,11 +374,11 @@ void chip_init(void)
     chip_common_clear();
     chip_reg0d_fill();
     chip_slots_write_0x10();
-    M8(CHIP + 0x401) = 0xF;
-    M16(0x7F6) = 0xF;
-    for (i = 0; i < 16; i++) M8(CHIP + 0x41A + i) = M8(DATA(drv_chip_setup) + i);
-    M16(CHIP + 0x418) = 0x4E;
-    M16(CHIP + 0x422) = 0x40;
+    V8(CHIP + 0x401) = 0xF;
+    V16(0x7F6) = 0xF;
+    for (i = 0; i < 16; i++) V8(CHIP + 0x41A + i) = M8(DATA(drv_chip_setup) + i);
+    V16(CHIP + 0x418) = 0x4E;
+    V16(CHIP + 0x422) = 0x40;
 }
 
 /* 0x4D72 (command 07's work; in: D0 the player (low 3 bits), D2 a signed word, the tempo relative to the song's own:
@@ -391,14 +391,14 @@ void player_tempo_apply(u32 player, u32 t)
     player_bases(bases);
     rec = bases[2] + (player & 7) * 0x60;
     d2 = t & 0xFFFF;
-    base = M32(rec + 0x30);
+    base = V32(rec + 0x30);
     if (d2 & 0x8000) {
         d2 = (0x10000 - d2) & 0xFFFF;
         d2 = (d2 + 0x1000) & 0xFFFF;
-        M32(rec + 0x14) = ((base & 0xFFFF) * 0x1000) / d2 & 0xFFFF;
+        V32(rec + 0x14) = ((base & 0xFFFF) * 0x1000) / d2 & 0xFFFF;
     } else {
         d2 = (d2 + 0x1000) & 0xFFFF;
-        M32(rec + 0x14) = ((base & 0xFFFF) * d2) >> 12;
+        V32(rec + 0x14) = ((base & 0xFFFF) * d2) >> 12;
     }
 }
 
@@ -412,10 +412,10 @@ void player_notes_release(u32 rec, u32 free_it)
     u32 i, out[2];
     for (i = 0; i < 32; i++) {
         u32 e = NOTES + i * 12;
-        if (!(M8(e) & 0x80)) continue;
-        if (M32(e + 8) != rec) continue;
-        if ((free_it & 0xFF) != 0) M8(e) &= 0x7F;
-        midi_enqueue_event((M8(e + 1) & 0xF) | 0x80, M8(e + 2), M8(e + 3), rec, out);
+        if (!(V8(e) & 0x80)) continue;
+        if (V32(e + 8) != rec) continue;
+        if ((free_it & 0xFF) != 0) V8(e) &= 0x7F;
+        midi_enqueue_event((V8(e + 1) & 0xF) | 0x80, V8(e + 2), V8(e + 3), rec, out);
     }
 }
 
@@ -429,35 +429,35 @@ void player_notes_release(u32 rec, u32 free_it)
  * and stepped. The current values (+0, +2, +4) are published to the host's block at +0x10 .. +0x12 */
 void mixer_block_update(void)
 {
-    u32 a2 = M32(MIXER_BLOCK_PTR), rec = a2 + 0x28, req = a2 + 8;
+    u32 a2 = V32(MIXER_BLOCK_PTR), rec = a2 + 0x28, req = a2 + 8;
     u32 d2, d3, d4, d5, d6, d7, out[4];
     u8 flags, v;
 
-    flags = M8(req + 3);
-    M8(req + 3) = flags & 0x7F;
+    flags = V8(req + 3);
+    V8(req + 3) = flags & 0x7F;
     if (flags & 0x80) {
-        M8(rec + 0x12) = M8(req + 0);
-        M8(rec + 0x14) = M8(req + 1);
-        M8(rec + 0x16) = M8(req + 2);
-        M8(rec + 0x18) = M8(req + 3);
-        v = M8(req + 4);
-        M8(rec + 0x1A) = v;
-        if (v == 0) M8(rec + 0x1A) = 1;
-        M8(rec + 0x1C) = M8(req + 5);
-        if ((M8(req + 5) & 0x7F) == 0) M8(rec + 0x1C) = 1;
-        M8(rec + 0x1E) = M8(req + 6);
-        if ((M8(req + 6) & 0x7F) == 0) M8(rec + 0x1E) = 1;
-        M8(rec + 0x2C) |= 2;
+        V8(rec + 0x12) = V8(req + 0);
+        V8(rec + 0x14) = V8(req + 1);
+        V8(rec + 0x16) = V8(req + 2);
+        V8(rec + 0x18) = V8(req + 3);
+        v = V8(req + 4);
+        V8(rec + 0x1A) = v;
+        if (v == 0) V8(rec + 0x1A) = 1;
+        V8(rec + 0x1C) = V8(req + 5);
+        if ((V8(req + 5) & 0x7F) == 0) V8(rec + 0x1C) = 1;
+        V8(rec + 0x1E) = V8(req + 6);
+        if ((V8(req + 6) & 0x7F) == 0) V8(rec + 0x1E) = 1;
+        V8(rec + 0x2C) |= 2;
     }
-    d2 = M8(rec + 0xC);
-    d3 = M8(rec + 0xE);
-    d4 = M8(rec + 0x10);
-    d5 = M8(rec + 0);
-    d6 = M8(rec + 2);
-    d7 = M8(rec + 4);
-    if (!(M8(rec + 0x2C) & 1)) {
-        flags = M8(rec + 0x2C);
-        M8(rec + 0x2C) = flags & ~2;
+    d2 = V8(rec + 0xC);
+    d3 = V8(rec + 0xE);
+    d4 = V8(rec + 0x10);
+    d5 = V8(rec + 0);
+    d6 = V8(rec + 2);
+    d7 = V8(rec + 4);
+    if (!(V8(rec + 0x2C) & 1)) {
+        flags = V8(rec + 0x2C);
+        V8(rec + 0x2C) = flags & ~2;
         if (flags & 2) {
             sweep_setup(rec, d5, d6, d7, out);
             d2 = out[1];
@@ -468,7 +468,7 @@ void mixer_block_update(void)
     } else {
         mixer_fade_step(rec, d2, d3, d4, d5, d6, d7);
     }
-    M8(req + 8) = M8(rec + 0);
-    M8(req + 9) = M8(rec + 2);
-    M8(req + 10) = M8(rec + 4);
+    V8(req + 8) = V8(rec + 0);
+    V8(req + 9) = V8(rec + 2);
+    V8(req + 10) = V8(rec + 4);
 }

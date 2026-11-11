@@ -105,13 +105,14 @@ GCC's `interrupt_handler`), the other handlers and the 256 vectors. `start.S` is
 0xA000, then `drv_reset` (the reset vector and the fault handlers' "start again" come here; C can't set the stack).
 
 `tools/drv68k/build_driver.py SOUND.ENV OUT.ENV` builds a complete SOUND.ENV from the player's own: every C file and
-start.S, **-Os -flto** (-O2 is 6 KB too big for 0x1000-0x6FFF; -Os alone about 2 KB), linked as:
+start.S, **-Os -flto** (-O2 -flto is 3.4 KB too big for 0x1000-0x6FFF, -Os alone 0.7 KB; -O2 isn't faster either:
+"Speed" below), linked as:
 
 | Range | What |
 |---|---|
 | 0x0000-0x03FF | the vectors (top.c): 26 the timer interrupt, 29 an empty one, 30 the original's rts quirk, 2/3/the rest the fault handlers |
 | 0x0400-0x0FFF | the host interface, SOUND.ENV's bytes |
-| 0x1000-0x6FFF | start.S, the code (about 19.7 KB), the tables the original keeps in its code range, the variables, the 'SEGA' tag last; about 250 bytes free |
+| 0x1000-0x6FFF | start.S, the code (about 18.1 KB), the tables the original keeps in its code range, the variables, the 'SEGA' tag last; about 1.8 KB free |
 | 0x7000-0x7DFF | SOUND.ENV's bytes (zeros) |
 | 0x7E00-0x7FFF | SOUND.ENV's area map |
 
@@ -125,7 +126,8 @@ own code, so the tests that scramble the mixer fade record keep its current valu
 `fix`). The original's self-patch at 0x29DC is `drv_midi_log`
 (lv0_a.c): on in the image, turned off at start-up when 0x4E1 bit 6 is clear, and never on again, like the nops.
 build_driver.py also walks the image's disassembly for the deepest stack (the main loop plus the timer interrupt on
-top: about 0xA000 - 620 = 0x9D92, above the note records' end 0x9D80; `player_tick` stays out of line for that).
+top: 0xA000 - 352 - 6 - 256 = 0x9D9A, above the note records' end 0x9D80; the body of `player_tick` stays out of
+line for that).
 
 **Checked:** the routine tests (rtest.py, every file; also built with `--cflags=-Os`), the tick bench from game states and from
 a cold reset (`tickbench.py STATE --against OUT.ENV`, `--boot`), and Beetle (`tools/drv68k/beetle_check.py`: a state
@@ -138,11 +140,97 @@ when its work starts, so the period is 178 samples plus the wait for the poll; a
 timers' pending bits (0x422 = 0xC0), so a timer A tick that comes just before it is lost. Timer A runs the players'
 fades and the slots' pitch modulation and envelopes. In Beetle (4 music states, 600 frames each, nominal 2478 ticks)
 the original gets 66-71% of the nominal rate as it is and 90-96% with the interrupt resetting timer B's bit only
-(beetle_check.py --no-race, a diagnostic); the C, slower (on the bench about 1.3x the instructions in the interrupt,
-1.55x in the main loop), gets 87-101% of the original's ticks as it is and 82-93% without the loss. So the C's
-timer A effects run up to about 10-15% slower than the original's in places. The two runs' work areas part from the
-first frames on for that reason (and frame ends falling at different points of the slower interrupt), not from what
-the C does: the bench, which has no such timing, keeps them alike.
+(beetle_check.py --no-race, a diagnostic). The C as first written was slower (on the bench 1.30x the original's
+instructions in the interrupt, 1.53x in the main loop) and got 87-101% of the original's ticks as it is, 82-93%
+without the loss. Made faster ("Speed" below; on the bench, 14 states, 0.83x the original's cycles in the interrupt,
+1.01x in the main loop with its MIDI work, an idle pass 0.78x) it gets 103-116% as it is and 96-98% without the
+loss (the race costs the original more ticks than the C):
+
+| State | original | C before | C after | without the loss: original, C before, C after |
+|---|---|---|---|---|
+| sc4_end | 1641 | 1655 (101%) | 1899 (116%) | 2310, 2084 (90%), 2264 (98%) |
+| sc30_end | 1649 | 1432 (87%) | 1697 (103%) | 2219, 1820 (82%), 2123 (96%) |
+| sc60_end | 1768 | 1719 (97%) | 1978 (112%) | 2378, 2211 (93%), 2341 (98%) |
+| sc168_end | 1704 | 1643 (96%) | 1895 (111%) | 2296, 2052 (89%), 2249 (98%) |
+
+So the C's timer A effects (fades, vibrato, envelopes) now run as fast as the original's or a little faster. The two
+runs' work areas part from the first frames on for that reason (and frame ends falling at different points of the
+interrupt), not from what the C does: the bench, which has no such timing, keeps them alike.
+
+**Timer B, the songs' tempo, depends on the interrupt's length** (seen in Beetle, `beetle_check.py --wav`): the
+interrupt reloads timer B as it starts, so one that runs past the next 88-sample period delays the next and the song
+falls behind. Over 20 s (1200 frames, the same 4 states) the original's interrupt ran 10,017-10,036 times (about
+10,043 nominal); the C first written 0.33-0.60% fewer, the C made faster 0.17-0.31% fewer (its songs 35-60 ms behind
+the original's after 20 s). The C's interrupt is faster on most ticks but slower on the busiest (several players'
+events in one tick: `seq_step` 2.7x the original's cycles, the MIDI queueing `midi_enqueue_event` 1.7x), and those
+are the ones that overrun: on the bench the periods lost to overruns are 0.00-0.10% for the original, 0.08-0.26% for
+the C (0.15-0.40% before). The recordings (Work/sound_driver/ab) show nothing else apart: lined up, every second
+differs about alike.
+
+## Volatile or plain (10 Nov 2026)
+
+drv.h has two kinds of access by address: `V8/V16/V32` volatile, `M8/M16/M32` plain (both `may_alias`: the driver
+reads the same bytes as bytes, words and longs). Volatile is for what something outside the C can see or change
+meanwhile; the timer B interrupt can't be interrupted by the main loop, so its own side is plain throughout, and so is
+anything done with interrupts masked (`sr_set` has a "memory" clobber: nothing moves across it). Each case:
+
+| What | Who touches it | Access |
+|---|---|---|
+| the chip's registers (0x100000-) | both sides | V |
+| the host interface 0x400-0xFFF: command blocks 0x700, option bytes 0x4E0/0x4E1, host flags 0x416-0x423, 0x418 results, the area map 0x500, the mixer block (0x480, through the pointer at 0x412), player status 0x780-0x78F, the counters 0x7B0-, levels 0x790-0x7AF, 0x7F4, 0x7F6, the command log 0x800- | the SH-2, both sides | V |
+| MIDI queue put index +0x1840 | put by the interrupt's queueing (0x505A) and command 09, both with interrupts masked; read by the main loop | V where the main loop reads it, plain in the masked stretches |
+| MIDI queue entries +0x1A00 | written as above; the main loop plays them | V where the main loop reads them (0x29C2) |
+| MIDI queue get index +0x1842 | main loop | M |
+| +0x1838 (timer B tick count, the command log's last word) | the interrupt counts it; the main loop's command log takes and clears it | V on the main loop's side |
+| song player records 0x9900 | the interrupt (player tick, pending notes); the main loop's commands 01-08, 10, 14, 15 and timer A's fade (+0x40-+0x4C) | interrupt M; commands V (a start publishes +0 last, a stop clears it first: the interrupt runs a player only with +0 bit 7); the fade M (the interrupt writes +0x40-+0x4A only on its stop path, after the fade has cleared its step and set +0x4A = 0x8000) |
+| the note table 0x9C00 | the interrupt adds, ticks and plays them; the commands release a player's notes (0x4F6E, also the interrupt's) | interrupt M; 0x4F6E V |
+| level report record 0x9800 | +2 bit 7 set and cleared by commands 0A/0B, read by the interrupt; +3, +4 interrupt only | V in the commands, else M |
+| sequence streams (drvdata `drv_seq_streams`) | the interrupt's player tick; a song start in the main loop, for a player the interrupt isn't running | M |
+| stream table +0x1890 | written by the stream commands, read by the interrupt's level poll | M (a stale read changes one level report at most) |
+| slot records +0x1000, channel records +0x0000, +0x1800 (current player, channel), layer list +0x1900, voice states +0x1E00, MIDI-out ring +0x2000, mixer levels +0x187E, timer A count +0x1827, mono flag +0x1831, pass counters, the code-range cells (note cells, note counter, mixer cells), `drv_midi_log` | main loop only | M |
+| timer B tick counts +0x181A, +0x183C | interrupt only | M |
+| tables (drvdata), sound data (banks, sequences, the area lists at 0xA000) | read only | M |
+| the start-up checks of the image's own bytes ('SEGA', 0D 0A 0D 0A); the RAM test (command 89); the slot wait of 0x4E28 | | V (every read has to happen) |
+
+## Speed (10 Nov 2026)
+
+The C was slower than the original, so it got fewer timer A ticks in Beetle ("Timer A" above). On the bench (14 game
+states, 3,000 ticks each, without commands; `tickbench.py` now also counts cycles: `tools/m68kemu.py`'s estimate from
+the 68000's timing tables), as the original's multiple:
+
+| | instructions before | after | cycles before | after |
+|---|---|---|---|---|
+| timer B interrupt | 1.30 | 0.99 | 1.29 | 0.83 (0.70-0.90 by state) |
+| main-loop passes | 1.53 | 1.08 | 1.27 | 1.01 (0.98-1.04) |
+| an idle pass (the C / the original) | 74 / 52 | 36 / 52 | 720 / 522 | 406 / 522 |
+
+(With each state's own commands: the interrupt 0.84, the main loop 1.06.) The rest of the main loop's excess is the
+MIDI note-on and voice start. What made the difference:
+
+- **Plain accesses** (above): every access had been volatile, and GCC's m68k port won't put an offset into a volatile
+  operand (each became `lea d(An),A0` + `(A0)`) nor use an instruction that works on memory (`addq.w #2,abs`, `tst.b
+  d(An)`, `clr.w`); also no single-instruction read-modify-writes, which the original's are (and so interrupt-proof).
+  The chip's registers keep the `lea`. (Loops over plain memory would become memset/memcpy calls: build_driver.py and
+  rtest.py compile with -fno-tree-loop-distribute-patterns.)
+- **No frame for a stopped player:** GCC doesn't shrink-wrap on m68k (the registers are saved before the first test), so
+  `player_tick`'s two tests are inlined into the main tick and the body (`player_tick_running`) is out of line: the 8
+  calls a tick had cost about 250 cycles each.
+- **The main loop's pass** saves no registers (the 8 command blocks' codes are tested in line, the loop that takes them
+  is out of line): an idle pass is 406 cycles (36 instructions) against the original's 522 (52); it was 720 (74).
+- **Word reads of the code-range data:** the symbols are declared aligned (`EVEN`, drv.h); as byte arrays GCC read
+  their words and longs byte by byte.
+- **The note-on's slot search** keeps its four candidates as four words instead of the halves of two longs.
+
+Tried and not kept:
+- **-O2** on the hot routines (`__attribute__((optimize("O2")))`): on the interrupt's 0.3% faster for 504 bytes; on
+  timer A's slot loop 8% slower (it walks six pointers instead of one). An optimize attribute also stops LTO inlining
+  across it (`no-ivopts` on four loops: the interrupt 1.36x the original). -O2 throughout doesn't fit (3.4 KB over).
+- **Base + offset addressing** for the work area (the original's d16(A6)): a struct or a local pointer at a constant
+  address folds back into absolute addresses; an opaque base (a pointer the compiler can't see through) gives d16(An)
+  but costs a load (20 cycles) and a register per function. A global register variable (measured only): A6 can't be
+  one, it is GCC's frame pointer ("frame pointer required, but reserved" in 7 routines); in A4 it saves 0.4% in the
+  interrupt and 1.2% in the main loop (72 bytes). Not worth tying the C to a register; 102 absolute-long work-area
+  references (204 bytes) remain.
 
 ## Order of work
 

@@ -39,7 +39,7 @@ void slot_levels_load(void)
 {
     u32 i;
     mix_levels_load(0);
-    for (i = 0; i < 32; i++) M8(SLOT_REG(i) + 0x16) = M8(SLOT(i) + 4);
+    for (i = 0; i < 32; i++) V8(SLOT_REG(i) + 0x16) = M8(SLOT(i) + 4);
 }
 
 /* 0x1758, command 87 (in: A0 two parameter bytes: the tone bank, the song/setting number 0-0x7F): find the bank in
@@ -57,7 +57,7 @@ void cmd_mixer_select(const u8 *p)
     M32(WORK + 0x184C) = n;
     a = M32(WORK + 0x184C);
     if (a == 0) {
-        M8(HOST_FLAGS_423) |= 0x01;
+        V8(HOST_FLAGS_423) |= 0x01;
         mix_levels_clear();
         return;
     }
@@ -67,7 +67,7 @@ void cmd_mixer_select(const u8 *p)
     a0 += n * 2;
     a0 += n * 16;
     if (a0 >= a1) {
-        M8(HOST_FLAGS_423) |= 0x01;
+        V8(HOST_FLAGS_423) |= 0x01;
         mix_levels_clear();
         return;
     }
@@ -89,13 +89,13 @@ void channel_program_set(u32 d2)
     hdr = M32(rec + 4);
     if (hdr == 0) {
         error_report(0x87);
-        M8(HOST_FLAGS_423) |= 0x10;
+        V8(HOST_FLAGS_423) |= 0x10;
         return;
     }
     d3 = (8 + d2 + d2) & 0xFFFF;
     if (d3 >= M16(hdr)) {
         error_report(0x86);
-        M8(HOST_FLAGS_423) |= 0x20;
+        V8(HOST_FLAGS_423) |= 0x20;
         return;
     }
     rec = WORK + (u32)(s32)(s16)M16(CUR_CHANNEL);
@@ -129,7 +129,7 @@ void cmd_level_watch_on(void)
 {
     u32 b[3];
     player_bases(b);
-    M8(b[0] + 2) |= 0x80;
+    V8(b[0] + 2) |= 0x80;
 }
 
 /* 0x23A4 (in: D7 the table offset of the stream: 2 per stream; the original also leaves D4 and A5): stop a stream's
@@ -160,14 +160,14 @@ static void ram_check(u32 d6)
     u16 sr = sr_get();
     u32 i, a0 = 0x10000, d3 = 0x8000;
     sr_set(0x2700);
-    for (i = 0; i < 0x140; i++) M32(CHIP + 0x700 + i * 4) = 0;
+    for (i = 0; i < 0x140; i++) V32(CHIP + 0x700 + i * 4) = 0;
     for (i = 0; i <= d6; i++) {
         if (ram_test_64k(a0, &a0)) {
             d3 = 0x7FFF;
             break;
         }
     }
-    M16(0x418) = d3;
+    V16(0x418) = d3;
     sr_set(sr);
 }
 
@@ -219,14 +219,14 @@ u32 slot_mod_load(u32 a2, u32 a4, u32 d5)
  * set) */
 void mixer_regs_load(u32 d0, u32 d1)
 {
-    u32 d2 = M8(HOST_MIXER_CTL) & 0x30, d3, a1, a2, i;
+    u32 d2 = V8(HOST_MIXER_CTL) & 0x30, d3, a1, a2, i;
     if (!d2) return;
     d3 = (d2 & 0x10) ? 7 : 3;
     d0 = (d0 & d3) << 3;
     d1 = (d1 & 0x1F) << 3;
-    a1 = CHIP + 0x700 + M8(HOST_MIXER_BASE) + d0;
+    a1 = CHIP + 0x700 + V8(HOST_MIXER_BASE) + d0;
     a2 = DATA(drv_mixer_presets) + d1;
-    for (i = 0; i < 4; i++) M16(a1 + i * 2) = M16(a2 + i * 2);
+    for (i = 0; i < 4; i++) V16(a1 + i * 2) = M16(a2 + i * 2);
 }
 
 /* 0x4DBE (command 14; in: D0 the song player 0-7, D1 a byte): byte +0x21 of the song player's record. Returns the
@@ -236,7 +236,7 @@ u32 player_byte21_set(u32 d0, u32 d1)
     u32 b[3];
     player_bases(b);
     d0 &= 7;
-    M8(b[2] + d0 * 0x60 + 0x21) = (u8)d1;
+    V8(b[2] + d0 * 0x60 + 0x21) = (u8)d1;
     return d0;
 }
 
@@ -254,9 +254,9 @@ void level_meter_update(u32 a4)
     level_average(CHIP + 0xEE0, 0x790);
     level_average(CHIP + 0xEE2, 0x792);
     d0 = level_average(CHIP + 0xED2, 0x794);
-    M16(0x796) = (u16)d0;
+    V16(0x796) = (u16)d0;
     d0 = level_average(CHIP + 0xED4, 0x798);
-    M16(0x79A) = (u16)d0;
+    V16(0x79A) = (u16)d0;
     d0 = level_average(CHIP + 0xED6, 0x79C);
-    M16(0x79E) = (u16)d0;
+    V16(0x79E) = (u16)d0;
 }

@@ -30,8 +30,8 @@ pending bit 6 of 0x421 set, as the chip would). Then one pass of the main loop: 
 in 2.2.0) until it comes back there; the C's main_loop_pass. Registers as the original keeps them: A5 = 0x100000
 (the chip), A6 = 0x7000 (its work area), SP 0x9F00 for each call. The chip is plain memory here (no timers, no slot
 playback): both images see the same chip, which is what the comparison needs; the chip's own behaviour is Beetle's to
-check. Also reported: the instructions each image ran (a rough cost) and its deepest stack below 0x9F00 for the
-interrupt and for a main-loop pass.
+check. Also reported: the instructions each image ran (a rough cost), its cycles (tools/m68kemu.py's estimate, plus 44
+for each interrupt's entry) and its deepest stack below 0x9F00 for the interrupt and for a main-loop pass.
 """
 import os, sys, json, argparse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +45,7 @@ import drvdata
 WORK_AREA = (0x7000, 0x9E00)
 HOST_AREA = (0x400, 0x1000)
 SP = 0x9F00
+IRQ_ENTRY = 44                       # the 68000's autovectored interrupt entry, in cycles (m68kemu's estimate leaves it out)
 ORIG_CODE = (0x1000, 0x6256)         # the original 2.2.0's code and tables
 
 
@@ -101,6 +102,7 @@ class Bench:
         self.pass_fn = syms['main_loop_pass'] if syms else None
         self.top = None if syms else self._loop_top()
         self.steps = {'irq': 0, 'pass': 0}
+        self.cycles = {'irq': 0, 'pass': 0}
         self.low = {'irq': SP, 'pass': SP}
         self.clock = self.next_a = self.next_b = 0
 
@@ -142,13 +144,14 @@ class Bench:
             c.a[7] = (c.a[7] - 2) & 0xFFFFFFFF
             c.write(c.a[7], 2, c.sr)
         c.pc = pc
-        lo, n = c.a[7], 0
+        lo, n, c0 = c.a[7], 0, c.cycles
         while True:
             c.step(); n += 1
             if c.a[7] < lo: lo = c.a[7]
             if c.pc == until or c.pc == MAGIC_RET: break
             if n > 2_000_000: raise RuntimeError(f'{what} did not end')
         self.steps[what] += n
+        self.cycles[what] += c.cycles - c0 + (IRQ_ENTRY if irq else 0)
         self.low[what] = min(self.low[what], lo)
 
     def tick(self):
@@ -269,6 +272,7 @@ def main():
           + (f' ({nmasked} ticks differ only in the masked bits)' if nmasked else ''))
     for name, X in (('A', A), ('B', B)):
         if X: print(f'  {name}: {X.steps["irq"]} instructions in interrupts, {X.steps["pass"]} in main-loop passes; '
+                    f'cycles {X.cycles["irq"]} / {X.cycles["pass"]}; '
                     f'stack {SP - X.low["irq"]} bytes (interrupt), {SP - X.low["pass"]} (pass)')
     sys.exit(1 if ndiff else 0)
 

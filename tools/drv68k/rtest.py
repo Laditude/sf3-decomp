@@ -50,7 +50,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 sys.path.insert(0, HERE)
 from m68kemu import M68K, Z, Stop, Illegal, AddressError
-import tickbench, drvdata
+import tickbench, drvdata, build_driver
 from paths_drv import TOOLBIN, MINGW_BIN
 
 SRC = os.path.join(ROOT, 'decomp', 'drv68k')
@@ -87,7 +87,8 @@ def build(srcs=None, code_at=CODE_AT, cflags='-O2'):
     objs = []
     for f in files:
         o = os.path.join(out, os.path.basename(f).replace('.', '_') + '.o')
-        r = subprocess.run([gcc, '-m68000'] + opt + ['-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall', '-c', f,
+        r = subprocess.run([gcc, '-m68000'] + opt + ['-ffreestanding', '-fno-builtin', '-nostdlib', '-Wall']
+                           + build_driver.NO_LIBCALLS + ['-c', f,
                             '-o', o], env=env, capture_output=True, text=True)
         if r.returncode: sys.exit(f'compile {f}:\n{r.stderr}')
         if r.stderr.strip(): print(r.stderr.strip())

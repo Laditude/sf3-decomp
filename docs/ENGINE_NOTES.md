@@ -3738,7 +3738,14 @@ past the name buffer, in the original too.
   the work, so the period is 178 samples plus the wait for the poll; and the timer B interrupt resets both timers'
   pending bits (writes 0xC0 to 0x422), so a timer A tick that comes just before it is lost. In Beetle the original
   gets 66-71% of the nominal 248 Hz (90-96% when the interrupt resets only its own bit). Timer A runs the players'
-  fades and the slots' pitch modulation and envelopes, so any change in the driver's speed changes those.
+  fades and the slots' pitch modulation and envelopes, so any change in the driver's speed changes those. The C driver,
+  made faster than the original (decomp/drv68k/README.md "Speed"), gets 103-116% of the original's ticks as it is
+  but 96-98% with the race taken out: the race costs the original more ticks than the C, so the count with the race
+  doesn't simply follow the speed.
+- **Timer B's rate (the songs' tempo) depends on the interrupt's length.** The interrupt reloads timer B as it starts
+  (0x16E0), so one that runs past its 88-sample period delays the next: in Beetle the original's interrupt runs
+  0.07-0.26% below the nominal rate over 20 s of music (4 scene states, the busiest ticks are a few players' events at
+  once), the C driver a further 0.17-0.31% (decomp/drv68k/README.md "Timer B").
 - **The song stop (0x1C42)** looks a song up with D2 as the bank, which it never sets: only host bits 0x421.2,
   0x422.0 and 0x423.6 come of it, depending on whatever D2 held.
 - Tables that are formulas: 0x42AA is i * i for all 256 words; 0x3BA6 is ((i / 12 + 8) & 15) << 4 | i % 12 for

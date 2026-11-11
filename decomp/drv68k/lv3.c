@@ -88,23 +88,23 @@ static u32 divu16(u32 dividend, u32 divisor)
 static void channels_reset_from(u32 base)
 {
     u32 rec = base, p, i, k;
-    M16(base + 0x1800) = 0;
-    M16(base + 0x180A) = 0;
+    V16(base + 0x1800) = 0;
+    V16(base + 0x180A) = 0;
     for (p = PLAYERS; p < PLAYERS + 8 * 96; p += 96) {
         for (k = 0x40; k <= 0x4C; k += 2)
-            M16(p + k) = 0;
+            V16(p + k) = 0;
         for (i = 0; i < 16; i++, rec += 0x20) {
-            M8(rec + 0) = 0;
-            M8(rec + 1) = 0;
-            M8(rec + 3) = 0;
-            M32(rec + 4) = 0;
-            M16(rec + 8) = 0;
-            M16(rec + 0x10) = 0x7F;
-            M16(rec + 0x12) = 0x7F;
-            M16(rec + 0x14) = 0x7F;
-            M16(rec + 0x18) = 0x7F;
-            M16(rec + 0x1A) = 0x7F;
-            M32(rec + 0x1C) = p & 0xFFFF;
+            V8(rec + 0) = 0;
+            V8(rec + 1) = 0;
+            V8(rec + 3) = 0;
+            V32(rec + 4) = 0;
+            V16(rec + 8) = 0;
+            V16(rec + 0x10) = 0x7F;
+            V16(rec + 0x12) = 0x7F;
+            V16(rec + 0x14) = 0x7F;
+            V16(rec + 0x18) = 0x7F;
+            V16(rec + 0x1A) = 0x7F;
+            V32(rec + 0x1C) = p & 0xFFFF;
         }
     }
 }
@@ -145,19 +145,19 @@ void cmd_10(const u8 *p)
     u16 sr = sr_get();
     u32 a = (u32)p, i;
     sr_set(0x2700);
-    if (M8(a++) == 1) {
+    if (V8(a++) == 1) {
         players_reset_all();
         chip_slots_or_1f_at_0b();
         player_flags_clear();
     }
-    if (M8(a++) == 1) {
+    if (V8(a++) == 1) {
         for (i = 0; i < 8; i++) stream_pair_stop(i * 2);
     }
-    if (M8(a++) == 1) {
-        M8(CHIP + 0x217) = 0;
-        M8(CHIP + 0x237) = 0;
+    if (V8(a++) == 1) {
+        V8(CHIP + 0x217) = 0;
+        V8(CHIP + 0x237) = 0;
     }
-    if (M8(a++) == 1) {
+    if (V8(a++) == 1) {
         chip_slot_reg15_clear();
         mix_levels_clear();
         chip_clear_0800();
@@ -166,7 +166,7 @@ void cmd_10(const u8 *p)
         chip_clear_0c00();
         a = mix_levels_load(a);
     }
-    if (M8(a++) == 1) {
+    if (V8(a++) == 1) {
         mix_levels_clear();
         channels_reset_from(WORK);
     }
@@ -213,7 +213,7 @@ static void midi_note_off(u32 chan, u32 note)
         if (M8(a4 + 0x34) & 0x80) continue;
         if (!(M8(WORK + IDX(M16(CUR_CHANNEL)) + 3) & 0x40)) {
             if (M8(a4) & 0x40) slot_level_ramp_setup(a4, 0, 0, o);
-            M8(a5) = (u8)((M8(a5) & 7) | 0x10);
+            V8(a5) = (u8)((V8(a5) & 7) | 0x10);
         }
         M8(a4 + 0x3B) &= ~0x08;
         M8(a4 + 0x3A) = 0;
@@ -272,7 +272,7 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
     d5 = IDX(M16(CUR_CHANNEL));
     d6 = M32(WORK + 4 + d5);
     if (d6 == 0) {
-        M8(HOST_FLAGS_421) |= 0x02;
+        V8(HOST_FLAGS_421) |= 0x02;
         return;
     }
     a2 = d6;
@@ -284,7 +284,7 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
     d6 = 0;
     d7 = M8(a2 + 2);
     if (d7 & 0x80) {
-        M8(HOST_FLAGS_417) |= 0x20;
+        V8(HOST_FLAGS_417) |= 0x20;
         return;
     }
     d7 &= 0x7F;
@@ -296,7 +296,7 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
             a1 += 8;
             d6 = (u16)(d6 + 1);
             if (d6 >= 0x21) {
-                M8(HOST_FLAGS_417) |= 0x40;
+                V8(HOST_FLAGS_417) |= 0x40;
                 return;
             }
         }
@@ -307,7 +307,7 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
     M16(LAYER_COUNT) = (u16)d6;
     M16(WORK + 0x1828) = (u16)d6;
     if (d6 == 0) {
-        M8(HOST_FLAGS_421) |= 0x01;
+        V8(HOST_FLAGS_421) |= 0x01;
         return;
     }
 
@@ -358,7 +358,7 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
             M16(a4 + 0x3A) |= 0xFF08;
             M16(a4 + 0x3C) = 0x1000;
             slot_voice_start(a3, a4, a5);
-            M8(a5 + 0x0B) |= 0x1F;
+            V8(a5 + 0x0B) |= 0x1F;
             a3 += 8;
             d7 = (u16)(d7 - 1);
         } while (d7 != 0);
@@ -377,47 +377,46 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
             d1 = M8(a2 + 0x1C);
             w = chan_pos_bits(d1, d4);
             d0 |= (w & 0xFFFF) >> 6;
-            M16(CHIP + 0x0E + d5) = (u16)d0;
-            M8(CHIP + d5) = (u8)((M8(CHIP + d5) & 7) | 0x18);
+            V16(CHIP + 0x0E + d5) = (u16)d0;
+            V8(CHIP + d5) = (u8)((V8(CHIP + d5) & 7) | 0x18);
             a3 += 8;
             d7 = (u16)(d7 - 1);
         } while (d7 != 0);
-        M8(CHIP) |= 0x10;
+        V8(CHIP) |= 0x10;
         return;
     }
 
-    /* the other layers: one slot each, the first free one, else a releasing slot of the same note, else the oldest */
+    /* the other layers: one slot each, the first free one, else a releasing slot of the same note, else the oldest.
+     * The search keeps four candidates, the last slot (its record's offset) of each kind, 0xFFFF for none (the
+     * original keeps them in the halves of D1 and D2): any slot whose +0x3A has none of bits 0xFFCC (D1 low); of
+     * the current player's slots with none of 0xFFC0, any (D2 low), those with none of 0xFFC8 (D2 high) and of
+     * those the ones holding this note (D1 high) */
     for (;;) {
         u32 j, use = 0, have = 0;
+        u16 cur = M16(CUR_PLAYER), note = M16(CODE_NOTE), off = 0, f;
+        u16 any_free = 0xFFFF, same_note = 0xFFFF, mine = 0xFFFF, mine_free = 0xFFFF;
         a4 = SLOTS;
-        d1 = 0xFFFFFFFF;
-        d2 = 0xFFFFFFFF;
-        d5 = M16(CODE_NOTE);
-        d4 = 0;
-        for (j = 0; j < 32; j++, d4 += 0x40, a4 += 0x40) {
-            d0 = M16(a4 + 0x3A);
-            if (d0 == 0) {
-                use = d4;
+        for (j = 0; j < 32; j++, off += 0x40, a4 += 0x40) {
+            f = M16(a4 + 0x3A);
+            if (f == 0) {
+                use = off;
                 have = 1;
                 break;
             }
-            d0 &= 0xFFCC;
-            if (d0 == 0) d1 = (d1 & 0xFFFF0000u) | d4;
-            if (M16(a4 + 6) != M16(CUR_PLAYER)) continue;
-            d0 &= 0xFFC0;
-            if (d0 != 0) continue;
-            d2 = (d2 & 0xFFFF0000u) | d4;
-            d0 = M16(a4 + 0x3A) & 0xFFC8;
-            if (d0 == 0) {
-                if (d5 == M16(a4 + 2)) d1 = (d1 & 0xFFFFu) | (d4 << 16);
-                d2 = (d2 & 0xFFFFu) | (d4 << 16);
+            if (!(f & 0xFFCC)) any_free = off;
+            if (M16(a4 + 6) != cur) continue;
+            if (f & 0xFFC0) continue;
+            mine = off;
+            if (!(f & 0xFFC8)) {
+                if (note == M16(a4 + 2)) same_note = off;
+                mine_free = off;
             }
         }
         if (!have) {
-            if (!(d1 & 0x8000)) { use = d1 & 0xFFFF; have = 1; }
-            else if (!((d1 >> 16) & 0x8000)) { use = d1 >> 16; have = 1; }
-            else if (!((d2 >> 16) & 0x8000)) { use = d2 >> 16; have = 1; }
-            else if (!(d2 & 0x8000)) { use = d2 & 0xFFFF; have = 1; }
+            if (!(any_free & 0x8000)) { use = any_free; have = 1; }
+            else if (!(same_note & 0x8000)) { use = same_note; have = 1; }
+            else if (!(mine_free & 0x8000)) { use = mine_free; have = 1; }
+            else if (!(mine & 0x8000)) { use = mine; have = 1; }
         }
         if (!have) {
             /* none of those: the slot with the oldest time word (+0x3E, compared with a bias when it is near the wrap) */
@@ -446,16 +445,16 @@ static void midi_note_on(u32 chan, u32 key, u32 vel)
         d4 = use;
         a4 = SLOTS + IDX(d4);
         a5 = CHIP + IDX((d4 & 0xFFFF) >> 1);
-        M8(a5 + 0x0B) |= 0x1F;
+        V8(a5 + 0x0B) |= 0x1F;
         M16(a4 + 0x3A) |= 0x08;
         M16(a4 + 0x3C) = 0x1000;
         slot_voice_start(a3, a4, a5);
-        M8(a5) = (u8)((M8(a5) & 7) | 0x18);
+        V8(a5) = (u8)((V8(a5) & 7) | 0x18);
         a3 += 8;
         d7 = (u16)(d7 - 1);
         if (d7 == 0) break;
     }
-    M8(CHIP) |= 0x10;
+    V8(CHIP) |= 0x10;
 }
 
 /* 0x2F92, status 0xEn (pitch bend; in: D1 the channel, D2 the low 7 bits, D3 the high 7 bits): the 14-bit value less
@@ -576,7 +575,7 @@ static void midi_level_set(u32 chan, u32 value, u32 which)
         d3 = (u16)(d3 + s);
         if ((d3 & 0x8000) || d3 >= 0x100) b = (d3 & 0x8000) ? 0xFF : 0x00;
         else b = (~d3) & 0xFF;
-        M8(CHIP + (d4 >> 1) + 0x0D) = (u8)b;
+        V8(CHIP + (d4 >> 1) + 0x0D) = (u8)b;
     }
 }
 
@@ -589,7 +588,7 @@ static void midi_return_pan(u32 chan, u32 value)
     d0 = M8(WORK + IDX(idx)) & 0xE0;
     d3 = (d3 | d0) & 0xFF;
     M8(WORK + IDX(idx)) = (u8)d3;
-    M8(CHIP + 0x17 + ((chan << 5) & 0xFFFF)) = (u8)d3;
+    V8(CHIP + 0x17 + ((chan << 5) & 0xFFFF)) = (u8)d3;
 }
 
 /* 0x2C08 (controller 0x47): the level bits (3) of an effect-return level byte */
@@ -602,7 +601,7 @@ static void midi_return_level(u32 chan, u32 value)
     d0 = M8(WORK + IDX(idx)) & 0x1F;
     d3 = (d3 | d0) & 0xFF;
     M8(WORK + IDX(idx)) = (u8)d3;
-    M8(CHIP + 0x17 + ((chan << 5) & 0xFFFF)) = (u8)d3;
+    V8(CHIP + 0x17 + ((chan << 5) & 0xFFFF)) = (u8)d3;
 }
 
 /* 0x2C32 (controller 0x01): for each slot of this channel and player (not +0x34 bit 7) whose tone record's byte +0xE
@@ -620,7 +619,7 @@ static void midi_modulation(u32 chan, u32 value)
         if (M8(a1 + 0xE) == 0) continue;
         d5 = M8(a1 + 0x15);
         if (!(d3 & 0x80)) d5 &= 0x18;
-        M8(CHIP + 0x13 + (d4 >> 1)) = (u8)d5;
+        V8(CHIP + 0x13 + (d4 >> 1)) = (u8)d5;
     }
 }
 
@@ -650,8 +649,8 @@ static void midi_pan(u32 chan, u32 value)
         if (M8(a0 + 2) != (chan & 0xFF)) continue;
         if (M16(a0 + 6) != (d0 & 0xFFFF)) continue;
         if (M8(a0 + 0x34) & 0x80) continue;
-        d5 = (M8(CHIP + 0x16 + (d4 >> 1)) & 0xE0) | (d3 & 0xFF);
-        M8(CHIP + 0x16 + (d4 >> 1)) = (u8)d5;
+        d5 = (V8(CHIP + 0x16 + (d4 >> 1)) & 0xE0) | (d3 & 0xFF);
+        V8(CHIP + 0x16 + (d4 >> 1)) = (u8)d5;
     }
 }
 
@@ -678,8 +677,8 @@ static void midi_hold_pedal(u32 chan, u32 value)
             slot_level_ramp_setup(a4, 0, d6, o);
             d6 = o[1];
         }
-        d5 = (M8(a5) & 7) | 0x10;
-        M8(a5) = (u8)d5;
+        d5 = (V8(a5) & 7) | 0x10;
+        V8(a5) = (u8)d5;
     }
 }
 
@@ -717,7 +716,7 @@ static void midi_control_change(u32 chan, u32 num, u32 value)
         error_report(0x91);
         slots_stop_all();
         break;
-    default: M8(HOST_FLAGS_422) |= 0x40; break;                     /* 0x2BC8 */
+    default: V8(HOST_FLAGS_422) |= 0x40; break;                     /* 0x2BC8 */
     }
 }
 
@@ -738,7 +737,7 @@ void midi_message_play(u32 d0)
     u32 msg = MIDI_QUEUE + ((d0 & 0xFF) << 2), d1, d2, d3, player, chan;
     M8(MIDI_GET) = (u8)(M8(MIDI_GET) + 1);
     if (drv_midi_log) midi_msg_log((const u8 *)msg);
-    d1 = M8(msg + 1);
+    d1 = V8(msg + 1);
     player = (d1 & 0xE0) << 4;
     M16(CUR_PLAYER) = (u16)player;
     chan = d1 & 0xF;
@@ -748,17 +747,17 @@ void midi_message_play(u32 d0)
     }
     M16(CUR_CHANNEL) = (u16)(player + (chan << 5));
     M16(CUR_CHAN_NO) = (u16)chan;
-    d2 = M8(msg + 2);
-    d3 = M8(msg + 3);
-    switch (M8(msg) & 7) {
+    d2 = V8(msg + 2);
+    d3 = V8(msg + 3);
+    switch (V8(msg) & 7) {
     case 0: midi_note_off(chan, d2); break;
     case 1: midi_note_on(chan, d2, d3); break;
-    case 2: M8(HOST_FLAGS_417) |= 0x04; break;
+    case 2: V8(HOST_FLAGS_417) |= 0x04; break;
     case 3: midi_control_change(chan, d2, d3); break;
     case 4: channel_program_set(d2); break;
-    case 5: M8(HOST_FLAGS_417) |= 0x08; break;
+    case 5: V8(HOST_FLAGS_417) |= 0x08; break;
     case 6: midi_pitch_bend(chan, d2, d3); break;
-    default: M8(HOST_FLAGS_417) |= 0x10; break;
+    default: V8(HOST_FLAGS_417) |= 0x10; break;
     }
 }
 
@@ -769,27 +768,27 @@ void midi_message_play(u32 d0)
  * +3 cleared and the status published (0x4FC0) */
 static void player_stop_now(u32 rec)
 {
-    M8(rec) = 0;
+    V8(rec) = 0;
     player_notes_release(rec, 1);
-    M8(rec + 2) = 0;
-    M8(rec + 3) = 0;
+    V8(rec + 2) = 0;
+    V8(rec + 3) = 0;
     player_status0_set(rec);
 }
 
 static void player_pause_state(u32 rec, u32 state)
 {
-    M8(rec + 2) = (u8)state;
-    M8(rec) |= 0x40;
+    V8(rec + 2) = (u8)state;
+    V8(rec) |= 0x40;
     player_notes_release(rec, 0);
-    M8(rec + 3) = 0;
+    V8(rec + 3) = 0;
     player_status0_set(rec);
 }
 
 static void player_resume_state(u32 rec, u32 state)
 {
-    M8(rec + 2) = (u8)state;
-    M8(rec) &= ~0x40;
-    M8(rec + 3) = 0;
+    V8(rec + 2) = (u8)state;
+    V8(rec) &= ~0x40;
+    V8(rec + 3) = 0;
     player_status0_set(rec);
 }
 
@@ -809,61 +808,61 @@ static void player_start(u32 rec, u32 d0, u32 d1, u32 d2, u32 a0)
     d0 &= 7;
     d1 &= 0x1F;
     d2 &= 1;
-    M8(rec + 1) = (u8)d0;
-    M8(rec + 4) = (u8)d1;
-    M8(rec + 5) = (u8)d2;
-    M32(rec + 0x10) = a0;
-    M8(rec + 2) = 1;
-    if (M8(rec) & 0x10) M8(rec + 2) = 5;
-    M8(rec + 3) = 0;
+    V8(rec + 1) = (u8)d0;
+    V8(rec + 4) = (u8)d1;
+    V8(rec + 5) = (u8)d2;
+    V32(rec + 0x10) = a0;
+    V8(rec + 2) = 1;
+    if (V8(rec) & 0x10) V8(rec + 2) = 5;
+    V8(rec + 3) = 0;
     player_status0_set(rec);
     a1 = SEQ_PLAYER_STAT + (d0 << 1);
-    M32(rec + 0x3C) = a1 + 0x80;
-    M32(rec + 0x38) = a1 + 0xB0;
-    M16(a1 + 0xB0) = 0;
+    V32(rec + 0x3C) = a1 + 0x80;
+    V32(rec + 0x38) = a1 + 0xB0;
+    V16(a1 + 0xB0) = 0;
     d0 = M16(a0);
     if (d0 < 0x18 || d0 >= 0x3C1) {
-        M8(rec + 3) = 0x80;
+        V8(rec + 3) = 0x80;
         goto fail;
     }
-    M16(rec + 6) = (u16)d0;
-    M8(rec + 0x20) = 0;
-    seq_step(2, M8(rec + 1), d2, 0, 0, M32(rec + 0x10), o);
+    V16(rec + 6) = (u16)d0;
+    V8(rec + 0x20) = 0;
+    seq_step(2, V8(rec + 1), d2, 0, 0, V32(rec + 0x10), o);
     if ((o[0] & 0xFF) != 0) {
-        M8(rec + 3) = (u8)o[0];
+        V8(rec + 3) = (u8)o[0];
         goto fail;
     }
     if (o[2] < 0x30D40 || o[2] >= 0x16E361) {
-        M8(rec + 3) = 0x83;
+        V8(rec + 3) = 0x83;
         goto fail;
     }
-    M32(rec + 0x0C) = o[1];
-    M32(rec + 8) = o[2];
-    M32(rec + 0x1C) = o[1] << 8;
-    t = divu16(o[2], M16(rec + 6));
+    V32(rec + 0x0C) = o[1];
+    V32(rec + 8) = o[2];
+    V32(rec + 0x1C) = o[1] << 8;
+    t = divu16(o[2], V16(rec + 6));
     t = divu16(0x7D000, t) & 0xFFFF;
-    M32(rec + 0x14) = t;
-    M32(rec + 0x30) = t;
-    M8(rec + 0x21) = 0;
-    M16(rec + 0x36) = 0;
-    seq_step(1, M8(rec + 1), 0, 0, 0, M32(rec + 0x10), o);
+    V32(rec + 0x14) = t;
+    V32(rec + 0x30) = t;
+    V8(rec + 0x21) = 0;
+    V16(rec + 0x36) = 0;
+    seq_step(1, V8(rec + 1), 0, 0, 0, V32(rec + 0x10), o);
     r = o[0] & 0xFF;
     if (r == 1) {
-        M8(rec + 3) = 0x82;
+        V8(rec + 3) = 0x82;
         goto fail;
     }
     if (r != 0) {
-        M8(rec + 3) = (u8)r;
+        V8(rec + 3) = (u8)r;
         goto fail;
     }
-    M8(rec + 0x2D) = (u8)(o[3] & 0xF0);
+    V8(rec + 0x2D) = (u8)(o[3] & 0xF0);
     d4 = o[4];
-    M8(rec + 0x2F) = (u8)d4;
-    M8(rec + 0x2E) = (u8)(d4 >> 16);
-    M32(rec + 0x18) = o[1] << 8;
-    M32(rec + 0x28) = o[2] << 8;
-    M8(rec + 0x2D) |= (u8)(((o[0] & 0xFFFF) >> 8) & 0xF);
-    M8(rec) = (u8)((M8(rec) & 0x10) | 0x80);
+    V8(rec + 0x2F) = (u8)d4;
+    V8(rec + 0x2E) = (u8)(d4 >> 16);
+    V32(rec + 0x18) = o[1] << 8;
+    V32(rec + 0x28) = o[2] << 8;
+    V8(rec + 0x2D) |= (u8)(((o[0] & 0xFFFF) >> 8) & 0xF);
+    V8(rec) = (u8)((V8(rec) & 0x10) | 0x80);
     return;
 fail:
     player_result_post(rec);
@@ -881,15 +880,15 @@ fail:
 void player_command(u32 d0, u32 d1, u32 d2, u32 a0, u32 d7)
 {
     u32 rec = PLAYERS + 3 * IDX((u16)(d0 << 5)), idx;
-    idx = ((d7 & 0xFFFFFF00u) | ((d7 + M8(rec + 2)) & 0xFF)) & 0xFFFF;
+    idx = ((d7 & 0xFFFFFF00u) | ((d7 + V8(rec + 2)) & 0xFF)) & 0xFFFF;
     switch (idx) {
     case 0: case 2: case 4: case 6:
         player_start(rec, d0, d1, d2, a0);
         break;
     case 1: case 3: case 5: case 7:
-        M8(rec) = 0;
+        V8(rec) = 0;
         player_notes_release(rec, 1);
-        M8(rec + 0x20) = 0;
+        V8(rec + 0x20) = 0;
         player_start(rec, d0, d1, d2, a0);
         break;
     case 9: case 11: case 13: case 15:
@@ -913,7 +912,7 @@ void player_command(u32 d0, u32 d1, u32 d2, u32 a0, u32 d7)
 void music_tick(void)
 {
     u32 k;
-    if (M8(HOST_MIXER_REQ + 4) & 0x80) mixer_block_update();
+    if (V8(HOST_MIXER_REQ + 4) & 0x80) mixer_block_update();
     if (M8(LEVEL_REC + 2) & 0x80) level_meter_update(LEVEL_REC);
     stream_levels_report(LEVEL_REC);
     for (k = 0; k < 32; k++) pending_event_tick(NOTES + k * 12);
