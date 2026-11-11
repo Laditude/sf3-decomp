@@ -242,3 +242,39 @@ ORIG(0x0605E92C) void f_0605E92C(int param_1,int param_2,int param_3,int param_4
   return;
 }
 
+/* ---- tools/decomp/scene_pipe.py, 2026-11-10: drafts from Ghidra (tools/decomp/ghidra2c.py) that passed the tests; to be named and read ---- */
+#include "ghidra.h"
+#define FUN_06070468 ((s32 (*)())0x06070468)
+undefined4 f_0605E5FC(void);
+
+ORIG(0x0605E5FC) undefined4 f_0605E5FC(void)
+{
+  /* funcdiff: --stub 06070468=0,06070030=0,06070060=0,0605E92C=0,02431250=0,0601423C=0,06014090=0,0602A330=0,0602A33C=0 --nargs 06070030=2,06070060=1,06070468=0,0605E92C=0,02431250=2,0601423C=2,06014090=0,0602A330=0,0602A33C=0 */  /* cutscene stubs: the calls' arguments are compared; the child cutscene and the waits would run both versions to the step limit */
+  u32 pipe_frame[5];   /* the stack locals at Ghidra's offsets */
+  int iVar1;
+  
+  (*(undefined2 *)((u8 *)pipe_frame + 0x0)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x2)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x4)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x6)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x8)) = 2;
+  (*(undefined2 *)((u8 *)pipe_frame + 0xA)) = 1;
+  (*(undefined2 *)((u8 *)pipe_frame + 0xC)) = 3;
+  (*(undefined2 *)((u8 *)pipe_frame + 0xE)) = 0;
+  (*(undefined2 *)((u8 *)pipe_frame + 0x10)) = 0xffff;
+  iVar1 = x002_flag_test(0x499);
+  if (iVar1 == 0) {
+    (*(code *)0x2431250)(0x15c,0);
+    s1st_fade_to_black(0x73,0x1e);
+    s1st_fade_wait();
+    x002_cutscene_begin();
+    FUN_06070468();
+    x012_range_from_cost((int)&(*(undefined2 *)((u8 *)pipe_frame + 0x0)),0x2d0000);
+    x012_battle_deploy(0x60606c4);
+    ((s32 (*)())f_0605E92C)();
+    x002_flag_set(0x499);
+    x002_cutscene_end();
+  }
+  return 0;
+}
+

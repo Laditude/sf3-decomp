@@ -8,8 +8,10 @@
  * the unit's record +5), the move-range hook (slot 35: units 0x81-0x83 kept in one rectangle while flag 0x248 is set),
  * and the AI of units 0x84-0x8F (header slot 19) with their region helpers.
  *
- * Not functions: 0x060605C8 is the tail of a copy of lib_field1.c's sc_scenery_gouraud whose start (0x06060594) the
- * finder misses; 0x060629F4 and 0x06063E04 are data. 0x06060606 is the second push of 0x06060604. */
+ * Not functions: 0x060629F4 and 0x06063E04 are data; 0x06060606 is the second push of 0x06060604. The halfwords
+ * of 0x06060604's switch table read as pointers made the function finder take 0x06060606 and 0x060605C8 (the
+ * tail of a copy of lib_field1.c's sc_scenery_gouraud, whose start 0x06060594 that hid) for starts until 10 Nov
+ * 2026 (scenes.py inner_words()). */
 #include "scene.h"
 
 #define s1st_hook_reset     CALLF(0x06010708, void, (void))
@@ -485,15 +487,13 @@ ORIG(0x0605F0B8) s32 btl309_slot16(void)
         GO_TO_CELL(cells, k);                                                                                       \
     } while (0)
 
-/* Held back (in C, built only with SCN04_HELD): 0x06060606, the second push of this function, is a start of the
- * finder's, and scenes.py writes ENTRY() for it, which overrides MIDDLE(), so the function's slot is 2 bytes. With
- * the ENTRY left out for an address the C marks MIDDLE, it builds and funcdiff finds it equal (see the report).
+/* 0x06060606, the second push of this function, is no start (MIDDLE below; held back until 10 Nov 2026, while the
+ * function finder took it for one and the slot ended there, 2 bytes on).
  *
  * header slot 19, the AI of this battle's units (flag 0x114: 0x84/0x85's states updated first): 0x84 and 0x85
  * guard their posts by state (flag 0x11E shows the state's pair index), 0x86 attacks in its rectangle, 0x8B and
  * 0x8C/0x8D switch AI mode when regions 10 / 4 empty or fill, 0x90 follows the leader and attacks (else waits) */
-#if SCN04_HELD
-ORIG_HELD(0x06060604) s32 btl309_ai(s32 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
+ORIG(0x06060604) s32 btl309_ai(s32 unit, u16 *cost, u16 *attr, s16 *act, s16 *ctx)
 {
     s16 list[74], n, i;
     s32 k;
@@ -555,8 +555,7 @@ ORIG_HELD(0x06060604) s32 btl309_ai(s32 unit, u16 *cost, u16 *attr, s16 *act, s1
     }
     return 0;
 }
-MIDDLE_HELD(0x06060606)
-#endif
+MIDDLE(0x06060606)
 
 /* header slot 27, after deployment: units 0x84 and 0x86 get +25 = 17, 0x85 +25 = 33; 0x84 and 0x85 state 2 */
 ORIG(0x06060CC8) s32 btl309_deployed(void)

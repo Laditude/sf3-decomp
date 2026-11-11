@@ -193,6 +193,15 @@ LIB(X1BEERIN, 0x0605E82C) void bin_doors_back(void)
     }
 }
 
+/* X1BEERIN 0x0605E7EC (S2 2 copies; x1beerin.c bin_doors_keep, by hand 10 Nov 2026 under the name lib_town3.c's
+ * LIBSYM gives that address): header slot 5, the doors' facings (object +8) kept */
+LIB(X1BEERIN, 0x0605E7EC) void sc_slot5_place(void)
+{
+    s32 k;
+    for (k = 0; k < 4; k++)
+        ((s16 *)scs_beerin_06063560)[k] = MEM16(sc_obj_get(((const s32 *)scs_beerin_06061FD8)[k]) + 8);
+}
+
 /* X1BTL303 0x06062190 (S1 3 copies; x1btl303.c btl303_gate_flags): the gate number in flags 0x24A-0x24D: read (get 1), else written from v (0) */
 LIB(X1BTL303, 0x06062190) s32 btl303_gate_flags(s32 get, s32 v)
 {
@@ -525,6 +534,10 @@ LIB(X1DREAM, 0x0605E424) void sc_dream_0605E424(void)
 /* X1D_SAN 0x0605F0B4 (S2 2 copies; x1d_san.c f_0605F0B4) */
 LIBSYM(X1D_SAN, 0x0605ED8C) extern u8 scs_d_san_0605ED8C[];
 LIBSYM(X1D_SAN, 0x060636A0) extern u8 scs_d_san_060636A0[];
+/* two more variables near it, each named (10 Nov 2026): S2's two copies (X1AT_BTL, X1BTL228) keep them at other
+ * distances from it (+0x30 and +0x6C where X1D_SAN has +0x40 and +0x70), so one name with offsets left them original */
+LIBSYM(X1D_SAN, 0x060636E0) extern u8 scs_d_san_060636E0[];
+LIBSYM(X1D_SAN, 0x06063710) extern u8 scs_d_san_06063710[];
 LIB(X1D_SAN, 0x0605F0B4) void sc_d_san_0605F0B4(void)
 {
   u32 pipe_frame[19]; /* the stack locals at Ghidra's offsets */
@@ -553,11 +566,11 @@ LIB(X1D_SAN, 0x0605F0B4) void sc_d_san_0605F0B4(void)
       (*(int *)((u8 *)pipe_frame + 0x24)) = (int)psVar3[2] << 0x10;
       ((int *)((u8 *)pipe_frame + 0x0))[2] = (int)psVar3[3] << 0x10;
       ((int *)((u8 *)pipe_frame + 0x0))[1] = 0;
-      if (((int *)((u8 *)pipe_frame + 0x0))[0] < (int)(*(volatile u16 *)((int)((u32)&scs_d_san_060636A0 + 0x70))) << 0x10) {
+      if (((int *)((u8 *)pipe_frame + 0x0))[0] < (int)(*(volatile u16 *)((int)((u32)&scs_d_san_06063710))) << 0x10) {
         a0 = ((int)((u32)&scs_d_san_060636A0));
       }
       else {
-        a0 = ((int)((u32)&scs_d_san_060636A0 + 0x40));
+        a0 = ((int)((u32)&scs_d_san_060636E0));
       }
       (*(int *)((u8 *)pipe_frame + 0x20)) = ((int *)((u8 *)pipe_frame + 0x0))[0];
       (*(int *)((u8 *)pipe_frame + 0x28)) = ((int *)((u8 *)pipe_frame + 0x0))[2];
@@ -588,7 +601,7 @@ LIB(X1D_SAN, 0x0605F32C) void sc_d_san_0605F32C(void)
   iVar1 = (*(volatile u32 *)((int)((u32)&scs_d_san_060636A0 + 0x30)));
   ((s32 (*)())0x0601568A)(0);
   s1st_slLookAt(0x6023ae0,0x6023ad0,(int)(*(volatile u16 *)0x06023A1C));
-  ((s32 (*)())0x0600A274)(((int)((u32)&scs_d_san_060636A0 + 0x40)));
+  ((s32 (*)())0x0600A274)(((int)((u32)&scs_d_san_060636E0)));
   s1st_slTranslate(0x38e0000,0xffc00000,0x38e0000);
   /* the ship's roll: its own angle (+10) and the rocking, the cosine / 256 (the original: + 0xFF when negative,
      then SHC's shift helper 0x06020DFC, which leaves its result in r4). Ghidra dropped the shift's result and read
@@ -618,6 +631,10 @@ LIB(X1D_SAN, 0x0605F32C) void sc_d_san_0605F32C(void)
 LIBSYM(X1ENDING, 0x06061958) extern u8 scs_ending_06061958[];
 LIBSYM(X1ENDING, 0x06062E7E) extern u8 scs_ending_06062E7E[];
 LIBSYM(X1ENDING, 0x06063070) extern u8 scs_ending_06063070[];
+/* two variables after it, each named (10 Nov 2026): the PD's X1ENDING keeps them at +0x1C and +0x24, so one name
+ * with offsets left its two copies original */
+LIBSYM(X1ENDING, 0x0606307C) extern u8 scs_ending_0606307C[];
+LIBSYM(X1ENDING, 0x06063080) extern u8 scs_ending_06063080[];
 LIB(X1ENDING, 0x0605EBE4) void sc_ending_0605EBE4(void)
 {
   int iVar1;
@@ -646,7 +663,7 @@ LIB(X1ENDING, 0x0605EBE4) void sc_ending_0605EBE4(void)
   if (99 < (*(volatile s32 *)((int)((u32)&scs_ending_06063070 + 0x4)))) {
     (*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0x4))) = 99;
   }
-  (*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0x10))) = 0;
+  (*(volatile u32 *)((int)((u32)&scs_ending_06063080))) = 0;
   ((s32 (*)())0x0601700C)(((int)((u32)&scs_ending_06062E7E)),0x25f00400,0x200);
   return;
 }
@@ -787,7 +804,7 @@ LIB(X1ENDING, 0x0605EF18) void sc_ending_0605EF18(int param_1,char param_2)
   iVar6 = 0;
   if (*pcVar3 == '*') {
     s1st_task_remove(((int)((u32)&scs_ending_0605F09C)));
-    (*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0xC))) = 1;
+    (*(volatile u32 *)((int)((u32)&scs_ending_0606307C))) = 1;
   }
   else {
     iVar5 = 0;
@@ -814,8 +831,8 @@ LIB(X1ENDING, 0x0605EF18) void sc_ending_0605EF18(int param_1,char param_2)
     while (cVar4 != '\0') {
       iVar5 = (int)*(char *)(iVar2 + *(int *)(param_1 * 4 + ((int)((u32)&scs_ending_0606083C))));
       if (iVar5 == 0x23) {
-        pcVar3 = (char *)((s32 (*)())((int)((u32)&sc_ending_0605EE34)))(*(gh_undefined4 *)((*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0x10))) * 4 + ((int)((u32)&scs_ending_06063070))));
-        if ((*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0x10))) == 2) {
+        pcVar3 = (char *)((s32 (*)())((int)((u32)&sc_ending_0605EE34)))(*(gh_undefined4 *)((*(volatile u32 *)((int)((u32)&scs_ending_06063080))) * 4 + ((int)((u32)&scs_ending_06063070))));
+        if ((*(volatile u32 *)((int)((u32)&scs_ending_06063080))) == 2) {
           pcVar3 = pcVar3 + 1;
         }
         cVar4 = *pcVar3;
@@ -825,7 +842,7 @@ LIB(X1ENDING, 0x0605EF18) void sc_ending_0605EF18(int param_1,char param_2)
           iVar6 = iVar6 + iVar5;
           cVar4 = *pcVar3;
         }
-        (*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0x10))) = (*(volatile u32 *)((int)((u32)&scs_ending_06063070 + 0x10))) + 1;
+        (*(volatile u32 *)((int)((u32)&scs_ending_06063080))) = (*(volatile u32 *)((int)((u32)&scs_ending_06063080))) + 1;
       }
       else if (iVar5 == 0x5e) {
         iVar6 = iVar6 + -0x20;
@@ -893,9 +910,16 @@ LIB(X1EPILOG, 0x0605E130) void sc_epilog_0605E130(int param_1,int param_2)
 
 /* X1EPILOG 0x0605E144 (PD 2 copies; x1epilog.c f_0605E144) */
 LIBSYM(X1EPILOG, 0x0605FF4C) extern u8 scs_epilog_0605FF4C[];
+/* the variables after it, each named (10 Nov 2026): the PD's X1EPILOG keeps the one at +0x94 at +0xA4, its
+ * X1MOVSEL the one at +0x98 elsewhere entirely, so one name with offsets left those copies original */
+LIBSYM(X1EPILOG, 0x0605FFE0) extern u8 scs_epilog_0605FFE0[];
+LIBSYM(X1EPILOG, 0x0605FFE4) extern u8 scs_epilog_0605FFE4[];
+LIBSYM(X1EPILOG, 0x06060000) extern u8 scs_epilog_06060000[];
+LIBSYM(X1EPILOG, 0x0606000C) extern u8 scs_epilog_0606000C[];
+LIBSYM(X1EPILOG, 0x06060014) extern u8 scs_epilog_06060014[];
 LIB(X1EPILOG, 0x0605E144) void sc_epilog_0605E144(void)
 {
-  if ((*(volatile u32 *)((int)((u32)&scs_epilog_0605FF4C + 0x98))) != 0) {
+  if ((*(volatile u32 *)((int)((u32)&scs_epilog_0605FFE4))) != 0) {
     ((s32 (*)())0x06005544)(((int)((u32)&scs_epilog_0605FF4C)),(*(volatile u32 *)0x06023A18) + 0xa0000);
   }
   return;
@@ -991,8 +1015,8 @@ LIB(X1EPILOG, 0x0605E418) void sc_epilog_0605E418(void)
   int iVar1;
   s1st_set_sys_byte(-7,0x1f);
   iVar1 = 0;
-  sc_epilog_0605E130(((int)((u32)&scs_epilog_0605FF4C)),(*(volatile u32 *)((int)((u32)&scs_epilog_0605FF4C + 0x94))));
-  (*(volatile u32 *)((int)((u32)&scs_epilog_0605FF4C + 0x98))) = 1;
+  sc_epilog_0605E130(((int)((u32)&scs_epilog_0605FF4C)),(*(volatile u32 *)((int)((u32)&scs_epilog_0605FFE0))));
+  (*(volatile u32 *)((int)((u32)&scs_epilog_0605FFE4))) = 1;
   s1st_wait_frames(1);
   do {
     s1st_set_sys_byte(-7,0x1fU - iVar1 & 0xffff);
@@ -1012,7 +1036,7 @@ LIB(X1EPILOG, 0x0605E4E8) void sc_epilog_0605E4E8(void)
     s1st_wait_frames(2);
     iVar1 = iVar1 + 1;
   } while (iVar1 < 0x18);
-  (*(volatile u32 *)((int)((u32)&scs_epilog_0605FF4C + 0x98))) = 0;
+  (*(volatile u32 *)((int)((u32)&scs_epilog_0605FFE4))) = 0;
   return;
 }
 
@@ -1021,18 +1045,18 @@ LIBSYM(X1EPILOG, 0x0605F230) extern u8 scs_epilog_0605F230[];
 LIBSYM(X1EPILOG, 0x0605F2B0) extern s32 scs_epilog_0605F2B0();   /* a function, named so (not the name above + an offset) so that relinking moves it (9 Nov 2026) */
 LIB(X1EPILOG, 0x0605E85C) void sc_epilog_0605E85C(void)
 {
-  (*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) = (gh_byte *)*(*(u32 *volatile *)0x00290000);
-  if ((((int)(char)*(*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) & 2U) == 0) || (((int)(char)*(*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) & 0x80U) != 0)) {
-    (*(volatile u32 *)((int)((u32)&scs_epilog_0605FF4C + 0xC0))) = 0x29210c;
-    (*(volatile u16 *)((int)((u32)&scs_epilog_0605FF4C + 0xB4))) = (*(volatile u16 *)0x00292108);
+  (*(u8 *volatile *)((int)((u32)&scs_epilog_06060014))) = (gh_byte *)*(*(u32 *volatile *)0x00290000);
+  if ((((int)(char)*(*(u8 *volatile *)((int)((u32)&scs_epilog_06060014))) & 2U) == 0) || (((int)(char)*(*(u8 *volatile *)((int)((u32)&scs_epilog_06060014))) & 0x80U) != 0)) {
+    (*(volatile u32 *)((int)((u32)&scs_epilog_0606000C))) = 0x29210c;
+    (*(volatile u16 *)((int)((u32)&scs_epilog_06060000))) = (*(volatile u16 *)0x00292108);
   }
   else {
-    (*(volatile u32 *)((int)((u32)&scs_epilog_0605FF4C + 0xC0))) = 0x60a000c;
-    (*(volatile u16 *)((int)((u32)&scs_epilog_0605FF4C + 0xB4))) = (*(volatile u16 *)0x060A0008);
+    (*(volatile u32 *)((int)((u32)&scs_epilog_0606000C))) = 0x60a000c;
+    (*(volatile u16 *)((int)((u32)&scs_epilog_06060000))) = (*(volatile u16 *)0x060A0008);
   }
   ((s32 (*)())((int)((u32)&scs_epilog_0605F230)))();
   scs_epilog_0605F2B0(((int)((u32)&scs_epilog_0605FB58 + 0x20)));
-  *(*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) = *(*(u8 *volatile *)((int)((u32)&scs_epilog_0605FF4C + 0xC8))) & 0xf7;
+  *(*(u8 *volatile *)((int)((u32)&scs_epilog_06060014))) = *(*(u8 *volatile *)((int)((u32)&scs_epilog_06060014))) & 0xf7;
   ((s32 (*)())0x0600DEC0)(1);
   s1st_0A234(0,0);
   return;
@@ -2530,6 +2554,8 @@ LIB(X1SHOP_T, 0x06061858) void sc_shop_t_06061858(int param_1,gh_uint param_2)
 
 /* X1SHOP_T 0x06061C20 (S2 1 copies; x1shop_t.c f_06061C20) */
 LIBSYM(X1SHOP_T, 0x06062D90) extern u8 scs_shop_t_06062D90[];
+/* named apart from the one before (10 Nov 2026): S2's X1SHOP_T keeps it elsewhere, not 4 bytes on */
+LIBSYM(X1SHOP_T, 0x06062D94) extern u8 scs_shop_t_06062D94[];
 LIB(X1SHOP_T, 0x06061C20) gh_undefined4 sc_shop_t_06061C20(void)
 {
   ((s32 (*)())0x06011560)();
@@ -2621,6 +2647,532 @@ LIB(X1SHOP_T, 0x06061F84) int sc_shop_t_06061F84(int param_1,int param_2)
     } while (iVar2 < 2);
   }
   return iVar3;
+}
+
+/* ---- tools/decomp/scene_promote.py ---- */
+extern gh_undefined4 sc_btl399_0605E2A4(gh_undefined4 param_1,gh_undefined4 param_2,int param_3,int param_4);
+extern gh_undefined4 sc_dream_0605E480(void);
+extern void sc_dream_0605E510(void);
+extern void sc_dream_0605E5D0(void);
+extern int sc_dream_06061AF4(gh_byte *param_1,gh_byte *param_2);
+
+/* X1BTL399 0x0605E2A4 (S2 1 copies; x1btl399.c f_0605E2A4) */
+LIB(X1BTL399, 0x0605E2A4) gh_undefined4 sc_btl399_0605E2A4(gh_undefined4 param_1,gh_undefined4 param_2,int param_3,int param_4)
+{
+  x002_cutscene_begin();
+  (*(volatile u32 *)0x06023B04) = 0x991;
+  x012_e19(0x3c,0x80);
+  x002_cutscene_end();
+  return 0;
+}
+
+/* X1DREAM 0x0605E480 (PD 1, S1 1, S2 1 copies; x1dream.c f_0605E480) */
+LIB(X1DREAM, 0x0605E480) gh_undefined4 sc_dream_0605E480(void)
+{
+  gh_undefined4 uVar1;
+  uVar1 = (*(gh_code *)0x6068090)();
+  x003_windows_close_all();
+  return uVar1;
+}
+
+/* X1DREAM 0x0605E510 (PD 2, S1 1, S2 1 copies; x1dream.c f_0605E510) */
+LIB(X1DREAM, 0x0605E510) void sc_dream_0605E510(void)
+{
+  int iVar1;
+  iVar1 = x022_actor_get(0x3f);
+  *(gh_dword *)(iVar1 + 0xc) = 0xffc00000;
+  *(gh_dword *)(iVar1 + 0x10) = 0xffd00000;
+  *(gh_undefined4 *)(iVar1 + 0x14) = 0;
+  *(gh_dword *)(iVar1 + 0x3c) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x40) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x44) = 0x80000000;
+  *(gh_undefined1 *)(iVar1 + 0x5d) = 4;
+  iVar1 = x022_actor_get(0x40);
+  *(gh_dword *)(iVar1 + 0xc) = 0xffc00000;
+  *(gh_dword *)(iVar1 + 0x10) = 0xffd00000;
+  *(gh_undefined4 *)(iVar1 + 0x14) = 0;
+  *(gh_dword *)(iVar1 + 0x3c) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x40) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x44) = 0x80000000;
+  *(gh_undefined1 *)(iVar1 + 0x5d) = 4;
+  x022_actor_set_anim(0x3f,1);
+  x022_actor_set_anim(0x40,1);
+  iVar1 = x022_actor_get(0x41);
+  *(gh_dword *)(iVar1 + 0xc) = 0xffc00000;
+  *(gh_dword *)(iVar1 + 0x10) = 0xe5000000;
+  *(gh_undefined4 *)(iVar1 + 0x14) = 0;
+  *(gh_dword *)(iVar1 + 0x3c) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x40) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x44) = 0x80000000;
+  iVar1 = x022_actor_get(0x42);
+  *(gh_dword *)(iVar1 + 0xc) = 0xffc00000;
+  *(gh_dword *)(iVar1 + 0x10) = 0xe5000000;
+  *(gh_undefined4 *)(iVar1 + 0x14) = 0;
+  *(gh_dword *)(iVar1 + 0x3c) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x40) = 0x80000000;
+  *(gh_dword *)(iVar1 + 0x44) = 0x80000000;
+  return;
+}
+
+/* X1DREAM 0x0605E5D0 (PD 1 copies; x1dream.c f_0605E5D0) */
+LIB(X1DREAM, 0x0605E5D0) void sc_dream_0605E5D0(void)
+{
+  int iVar1;
+  (*(volatile u32 *)0x06023B04) = 0x99e;
+  x022_say(0x3d,0x80);
+  iVar1 = sc_dream_0605E480();
+  if (iVar1 == 0) {
+    (*(volatile u32 *)0x06023B04) = 0x9a0;
+    x022_say(0x3d,0x80);
+    x022_say(0x3d,0x80);
+    (*(gh_code *)0x6088000)(1);
+    (*(gh_code *)0x6088000)(2);
+    (*(gh_code *)0x6088000)(3);
+    (*(gh_code *)0x6088000)(4);
+    (*(gh_code *)0x6088000)(5);
+    (*(gh_code *)0x6088000)(6);
+    (*(gh_code *)0x6088000)(8);
+    (*(gh_code *)0x6088000)(9);
+    (*(gh_code *)0x6088000)(10);
+    (*(gh_code *)0x6088000)(0xb);
+    (*(gh_code *)0x6088000)(0xc);
+    (*(gh_code *)0x6088000)(0xd);
+    (*(gh_code *)0x6088000)(0xe);
+    (*(gh_code *)0x6088000)(0xf);
+    (*(gh_code *)0x6088000)(0x10);
+    (*(gh_code *)0x6088000)(0x11);
+    (*(gh_code *)0x6088000)(0x12);
+    (*(gh_code *)0x6088000)(0x13);
+    x022_say(0x3d,0x80);
+    (*(gh_code *)0x6088000)(0x15);
+    (*(gh_code *)0x6088000)(0x16);
+    (*(gh_code *)0x6088000)(0x17);
+    (*(gh_code *)0x6088000)(0x18);
+    (*(gh_code *)0x6088000)(0x19);
+    (*(gh_code *)0x6088000)(0x1a);
+    (*(gh_code *)0x6088000)(0x1b);
+    (*(gh_code *)0x6088000)(0x1c);
+    (*(gh_code *)0x6088000)(0x1d);
+    (*(gh_code *)0x6088000)(0x1e);
+    (*(gh_code *)0x6088000)(0x21);
+    (*(gh_code *)0x6088000)(0x22);
+    (*(gh_code *)0x6088000)(0x23);
+    (*(gh_code *)0x6088000)(0x24);
+    (*(gh_code *)0x6088000)(0x25);
+    (*(gh_code *)0x6088000)(0x26);
+    (*(gh_code *)0x6088000)(0x27);
+    x022_say(0x3d,0x80);
+    (*(gh_code *)0x6088000)(0x1f);
+    (*(gh_code *)0x6088000)(0x20);
+    (*(gh_code *)0x6088000)(0x28);
+    (*(gh_code *)0x6088000)(0x2a);
+    (*(gh_code *)0x6088000)(0x2b);
+    (*(gh_code *)0x6088000)(0x2c);
+    (*(gh_code *)0x6088000)(0x2d);
+    (*(gh_code *)0x6088000)(0x2e);
+    (*(gh_code *)0x6088000)(0x2f);
+    (*(gh_code *)0x6088000)(0x30);
+    (*(gh_code *)0x6088000)(0x31);
+    (*(gh_code *)0x6088000)(0x32);
+    (*(gh_code *)0x6088000)(0x33);
+    (*(gh_code *)0x6088000)(0x34);
+    (*(gh_code *)0x6088000)(0x36);
+    (*(gh_code *)0x6088000)(0x35);
+    (*(gh_code *)0x6088000)(0x38);
+    (*(gh_code *)0x6088000)(0x37);
+    (*(gh_code *)0x6088000)(0x39);
+  }
+  x022_say(0x3d,0x80);
+  return;
+}
+
+/* X1DREAM 0x06061AF4 (PD 2, S1 1, S2 1 copies; x1dream.c f_06061AF4) */
+LIB(X1DREAM, 0x06061AF4) int sc_dream_06061AF4(gh_byte *param_1,gh_byte *param_2)
+{
+  gh_byte bVar1;
+  gh_byte bVar2;
+  do {
+    bVar1 = *param_1;
+    param_1 = param_1 + 1;
+    bVar2 = *param_2;
+    param_2 = param_2 + 1;
+    if (bVar1 != bVar2) break;
+  } while (bVar1 != 0);
+  return (gh_uint)bVar1 - (gh_uint)bVar2;
+}
+
+/* ---- tools/decomp/scene_promote.py ---- */
+extern void sc_btl329_06061F70(void);
+extern void sc_btl329_060624D0(void);
+extern void sc_btl329_06062584(void);
+extern void sc_btl329_060627E8(void);
+extern void sc_btl329_06062910(void);
+extern void sc_btl329_06062A3C(void);
+extern int sc_shop_t_060618C0(gh_undefined4 param_1,int param_2);
+
+/* X1BTL329 0x06061F70 (S2 1 copies; x1btl329.c f_06061F70) */
+LIBSYM(X1BTL329, 0x06065554) extern u8 scs_btl329_06065554[];
+LIB(X1BTL329, 0x06061F70) void sc_btl329_06061F70(void)
+{
+  gh_uint uVar1;
+  gh_uint uVar2;
+  gh_uint uVar3;
+  gh_uint uVar5;
+  gh_uint uVar6;
+  int iVar7;
+  gh_undefined2 uVar4;
+  iVar7 = 0;
+  uVar5 = 0xffffff10;
+  uVar6 = 0xffffff40;
+  do {
+    uVar1 = (int)(((uVar5 & 0x80000000) != 0) + uVar5) >> 1;
+    uVar3 = 0;
+    if (0x60 < iVar7) {
+      uVar3 = iVar7 - 0x60;
+    }
+    uVar2 = uVar6;
+    if ((int)uVar6 < 0) {
+      uVar2 = 0;
+    }
+    if (0x1f < (int)uVar2) {
+      uVar2 = 0x1f;
+    }
+    if (0x1f < (int)uVar1) {
+      uVar1 = 0x1f;
+    }
+    if ((int)uVar1 < 0) {
+      uVar1 = 0;
+    }
+    uVar3 = (uVar3 & 0x1f) << 10 | (uVar2 & 0x1f) << 5 | uVar1 & 0x1f | 0x8000;
+    uVar4 = (gh_undefined2)uVar3;
+    if (uVar3 == 0x8000) {
+      uVar4 = 0;
+    }
+    *(gh_undefined2 *)(iVar7 * 2 + ((int)((u32)&scs_btl329_06065554))) = uVar4;
+    uVar5 = uVar5 + 3;
+    iVar7 = iVar7 + 1;
+    uVar6 = uVar6 + 2;
+  } while (iVar7 < 0x80);
+  return;
+}
+
+/* X1BTL329 0x060624D0 (S2 1 copies; x1btl329.c f_060624D0) */
+LIBSYM(X1BTL329, 0x060665A2) extern u8 scs_btl329_060665A2[];
+/* the variables near it, each named (10 Nov 2026): S2's X1BTL237 keeps them at other distances from one another
+ * (its 0x060665A0 counter, the four sprite slots at +0xE and +0x2E and the one at +0x42 apart), so one name with
+ * offsets left three of its copies original */
+LIBSYM(X1BTL329, 0x060665A0) extern u8 scs_btl329_060665A0[];
+LIBSYM(X1BTL329, 0x060665B0) extern u8 scs_btl329_060665B0[];
+LIBSYM(X1BTL329, 0x060665D0) extern u8 scs_btl329_060665D0[];
+LIBSYM(X1BTL329, 0x060665E4) extern u8 scs_btl329_060665E4[];
+LIB(X1BTL329, 0x060624D0) void sc_btl329_060624D0(void)
+{
+  gh_dword a4;
+  if ((*(volatile s8 *)((int)((u32)&scs_btl329_060665A2))) != '\0') {
+    a4 = 0x2a5100;
+  }
+  else {
+    a4 = 0x2a6300;
+  }
+  (*(volatile s8 *)((int)((u32)&scs_btl329_060665A2))) = (*(volatile s8 *)((int)((u32)&scs_btl329_060665A2))) == '\0';
+  s1st_vdp1_slot_alloc((*(volatile u32 *)((int)((u32)&scs_btl329_060665E4))),0x30,0x30,1,a4,0);
+  s1st_vdp1_slot_alloc((*(volatile u32 *)((int)((u32)&scs_btl329_060665B0))),0x20,0x20,1,0x2a1100,0);
+  s1st_vdp1_slot_alloc((*(volatile u32 *)((int)((u32)&scs_btl329_060665B0 + 0x4))),0x20,0x20,1,0x2a1900,0);
+  s1st_vdp1_slot_alloc((*(volatile u32 *)((int)((u32)&scs_btl329_060665B0 + 0x8))),0x20,0x20,1,0x2a2100,0);
+  s1st_vdp1_slot_alloc((*(volatile u32 *)((int)((u32)&scs_btl329_060665B0 + 0xC))),0x20,0x20,1,0x2a2900,0);
+  return;
+}
+
+/* X1BTL329 0x06062584 (S2 1 copies; x1btl329.c f_06062584) */
+LIBSYM(X1BTL329, 0x060625E0) extern u8 scs_btl329_060625E0[];
+LIBSYM(X1BTL329, 0x06065418) extern u8 scs_btl329_06065418[];
+LIBSYM(X1BTL329, 0x06065E9C) extern u8 scs_btl329_06065E9C[];
+LIB(X1BTL329, 0x06062584) void sc_btl329_06062584(void)
+{
+  short sVar1;
+  int iVar2;
+  sVar1 = 0;
+  iVar2 = 0;
+  do {
+    *(int *)(iVar2 + ((int)((u32)&scs_btl329_06065E9C))) = *(int *)(iVar2 + ((int)((u32)&scs_btl329_06065418))) << 0x10;
+    *(int *)(iVar2 + ((int)((u32)&scs_btl329_06065E9C + 0x4))) = *(int *)((int)&(*(volatile u32 *)((int)((u32)&scs_btl329_06065418 + 0x4))) + iVar2) << 0x10;
+    *(int *)(iVar2 + ((int)((u32)&scs_btl329_06065E9C + 0x8))) = *(int *)((int)&(*(volatile u32 *)((int)((u32)&scs_btl329_06065418 + 0x8))) + iVar2) << 0x10;
+    sVar1 = sVar1 + 1;
+    iVar2 = sVar1 * 0xc;
+  } while (sVar1 < 0xb);
+  s1st_task_add(FN(((int)((u32)&scs_btl329_060625E0))),0x100);
+  return;
+}
+
+/* X1BTL329 0x060627E8 (S2 1 copies; x1btl329.c f_060627E8) */
+LIBSYM(X1BTL329, 0x060653D4) extern u8 scs_btl329_060653D4[];
+LIBSYM(X1BTL329, 0x06066580) extern u8 scs_btl329_06066580[];
+LIB(X1BTL329, 0x060627E8) void sc_btl329_060627E8(void)
+{
+  int iVar1;
+  int iVar2;
+  iVar2 = 0;
+  do {
+    iVar1 = 0;
+    do {
+      *(gh_undefined2 *)(iVar1 * 2 + iVar2 * 8 + ((unsigned)((u32)&scs_btl329_06066580))) = 0;
+      iVar1 = (int)(short)((short)iVar1 + 1);
+    } while (iVar1 < 4);
+    iVar2 = (int)(short)((short)iVar2 + 1);
+  } while (iVar2 < 4);
+  (*(volatile u16 *)((int)((u32)&scs_btl329_060665A0))) = 0x10;
+  iVar2 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0))) = s1st_vdp1_slot_alloc(iVar2,8,8,2,((int)((u32)&scs_btl329_06066580)),0);
+  iVar2 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0x4))) = s1st_vdp1_slot_alloc(iVar2,8,8,2,((int)((u32)&scs_btl329_06066580 + 0x8)),0);
+  iVar2 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0x8))) = s1st_vdp1_slot_alloc(iVar2,8,8,2,((int)((u32)&scs_btl329_06066580 + 0x10)),0);
+  iVar2 = s1st_vdp1_slot_find_free();
+  (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0xC))) = s1st_vdp1_slot_alloc(iVar2,8,8,2,((int)((u32)&scs_btl329_06066580 + 0x18)),0);
+  (*(volatile u16 *)((int)((u32)&scs_btl329_060653D4 + 0x8))) = (gh_undefined2)((*(volatile u32 *)((int)((u32)&scs_btl329_060665D0))) >> 3);
+  (*(volatile u16 *)((int)((u32)&scs_btl329_060653D4 + 0x14))) = (gh_undefined2)((*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0x4))) >> 3);
+  (*(volatile u16 *)((int)((u32)&scs_btl329_060653D4 + 0x20))) = (gh_undefined2)((*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0x8))) >> 3);
+  (*(volatile u16 *)((int)((u32)&scs_btl329_060653D4 + 0x2C))) = (gh_undefined2)((*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0xC))) >> 3);
+  s1st_task_add(FN(((int)((u32)&sc_btl329_06062910))),0x100);
+  s1st_task_add(FN(((int)((u32)&sc_btl329_06062A3C))),0x100);
+  return;
+}
+
+/* X1BTL329 0x06062910 (S2 1 copies; x1btl329.c f_06062910) */
+LIB(X1BTL329, 0x06062910) void sc_btl329_06062910(void)
+{
+  int iVar1;
+  int iVar2;
+  int iVar3;
+  int iVar4;
+  (*(volatile s16 *)((int)((u32)&scs_btl329_060665A0))) = (*(volatile s16 *)((int)((u32)&scs_btl329_060665A0))) + -1;
+  iVar4 = (int)(*(volatile s16 *)((int)((u32)&scs_btl329_060665A0)));
+  iVar2 = iVar4 + 4;
+  iVar1 = iVar2;
+  if (iVar2 < 0) {
+    iVar1 = iVar4 + 0x13;
+  }
+  iVar3 = *(int *)((iVar2 + (iVar1 >> 4) * -0x10) * 4 + ((int)((u32)&scs_btl329_06065418 + 0x84)));
+  iVar2 = iVar4 + 2;
+  iVar1 = iVar2;
+  if (iVar2 < 0) {
+    iVar1 = iVar4 + 0x11;
+  }
+  iVar2 = *(int *)((iVar2 + (iVar1 >> 4) * -0x10) * 4 + ((int)((u32)&scs_btl329_06065418 + 0x84)));
+  iVar1 = iVar4;
+  if (iVar4 < 0) {
+    iVar1 = iVar4 + 0xf;
+  }
+  iVar1 = *(int *)((short)((*(volatile s16 *)((int)((u32)&scs_btl329_060665A0))) + (short)(iVar1 >> 4) * -0x10) * 4 + ((int)((u32)&scs_btl329_06065418 + 0x84)));
+  if (iVar4 < 1) {
+    (*(volatile s16 *)((int)((u32)&scs_btl329_060665A0))) = 0x10;
+  }
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580))) = (gh_ushort)(iVar3 << 10) | (gh_ushort)(iVar3 << 5) | 0x8000 | (gh_ushort)iVar3;
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2))) = (gh_ushort)(iVar2 << 10) | (gh_ushort)(iVar2 << 5) | 0x8000 | (gh_ushort)iVar2;
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x4))) = (gh_ushort)(iVar1 << 10) | (gh_ushort)(iVar1 << 5) | 0x8000 | (gh_ushort)iVar1;
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x6))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x8))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0xA))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0xC))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0xE))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x4)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x10))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x12))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x4)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x14))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x16))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x18))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x4)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x1A))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x1C))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580)));
+  (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x1E))) = (*(volatile u16 *)((int)((u32)&scs_btl329_06066580 + 0x2)));
+  return;
+}
+
+/* X1BTL329 0x06062A3C (S2 1 copies; x1btl329.c f_06062A3C) */
+LIB(X1BTL329, 0x06062A3C) void sc_btl329_06062A3C(void)
+{
+  gh_undefined2 uVar1;
+  gh_undefined2 *puVar2;
+  int iVar3;
+  gh_undefined2 *puVar4;
+  gh_undefined2 *local_10;
+  gh_undefined2 *puStack_c;
+  gh_undefined2 *puStack_8;
+  gh_undefined2 *puStack_4;
+  iVar3 = 0;
+  local_10 = (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0)));
+  puStack_c = (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0x4)));
+  puVar2 = (gh_undefined2 *)((int)((u32)&scs_btl329_06066580));
+  puStack_8 = (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0x8)));
+  puStack_4 = (*(volatile u32 *)((int)((u32)&scs_btl329_060665D0 + 0xC)));
+  puVar4 = (gh_undefined2 *)&(*(volatile s16 *)((int)((u32)&scs_btl329_06066580 + 0x18)));
+  do {
+    uVar1 = *puVar2;
+    puVar2 = puVar2 + 1;
+    *local_10 = uVar1;
+    *puStack_c = *(gh_undefined2 *)(((u8 *)((int)((u32)&scs_btl329_06066580 + 0x8))) + iVar3 * 2);
+    *puStack_8 = *(gh_undefined2 *)(((u8 *)((int)((u32)&scs_btl329_06066580 + 0x10))) + iVar3 * 2);
+    uVar1 = *puVar4;
+    puVar4 = puVar4 + 1;
+    *puStack_4 = uVar1;
+    local_10 = local_10 + 1;
+    puStack_c = puStack_c + 1;
+    iVar3 = iVar3 + 1;
+    puStack_8 = puStack_8 + 1;
+    puStack_4 = puStack_4 + 1;
+  } while (iVar3 < 4);
+  return;
+}
+
+/* X1SHOP_T 0x060618C0 (S2 1 copies; x1shop_t.c f_060618C0) */
+LIB(X1SHOP_T, 0x060618C0) int sc_shop_t_060618C0(gh_undefined4 param_1,int param_2)
+{
+  u8 *p90 = (u8 *)((int)((u32)&scs_shop_t_06062D90));
+  u8 *p91 = (u8 *)((int)((u32)&scs_shop_t_06062D90 + 0x1));
+  int *g = (int *)((int)((u32)&scs_shop_t_06063490 + 0x80));
+  gh_bool bVar1;
+  gh_bool bVar2;
+  int iVar3;
+  int iVar4;
+  char cVar5;
+  char cVar7;
+  gh_dword dVar6;
+  int *piVar8;
+  int iVar9;
+  gh_uint a4;
+  gh_bool bVar10;
+  cVar7 = '\0';
+  *p90 = '\0';
+  *p91 = '\0';
+  bVar1 = 0;
+  bVar2 = 0;
+  g[0] = x003_element_alloc();
+  if ((g[0] == 0) || (g[1] = x003_element_alloc(), g[1] == 0)) {
+    iVar3 = -1;
+  }
+  else {
+    *(gh_undefined2 *)(g[0] + 8) = 0x10;
+    *(gh_undefined2 *)(g[0] + 10) = 0xc;
+    *(gh_undefined2 *)(g[1] + 8) = 0x10;
+    *(gh_undefined2 *)(g[1] + 10) = 0xc;
+    iVar3 = 0;
+    ((s32 (*)())0x06012FF8)(((int)((u32)&scs_shop_t_06062D94)),0x60be000);
+    do {
+      iVar9 = 0;
+      do {
+        iVar4 = s1st_vdp1_slot_find_free();
+        *(int *)(iVar3 * 8 + ((unsigned)((u32)&scs_shop_t_06063490 + 0xB0)) + iVar9 * 4) = iVar4;
+        iVar4 = s1st_vdp1_slot_alloc
+                          (iVar4,0x20,0x18,2,iVar3 * 0x600 + iVar9 * 0x300 + 0x60be000,0x40);
+        *(int *)(iVar3 * 8 + ((unsigned)((u32)&scs_shop_t_06063490 + 0xA0)) + iVar9 * 4) = iVar4;
+        iVar9 = (int)(char)((char)iVar9 + '\x01');
+      } while (1 >= iVar9);
+      iVar3 = (int)(char)((char)iVar3 + '\x01');
+      a4 = (gh_uint)(1 < iVar9);
+    } while ((int)a4 >= iVar3);
+    g[2] = x003_window_open_se(0x6b,param_2,0x20,0x18,(gh_uint)((int)a4 < iVar3));
+    g[3] = x003_window_open_se(0xd6,param_2,0x20,0x18,a4);
+    iVar9 = x003_window_open_se(0xa0,param_2,0x30,0x10,0);
+    iVar3 = g[2];
+    g[4] = iVar9;
+    *(gh_undefined2 *)(g[2] + 0x16) = 3;
+    *(gh_undefined2 *)(g[3] + 0x16) = 4;
+    *(gh_undefined2 *)(iVar9 + 0x16) = 5;
+    sc_shop_t_06061D34(iVar3,g[0],g[12],g[8],0x20,0x18,0x60be000,0,0x10000);
+    sc_shop_t_06061D34(g[3],g[1],g[14],g[10],0x20,0x18,0x60be600,0,0x10000
+              );
+    x003_window_clear(g[4]);
+    x003_text_style_reset();
+    x003_print_msg(0x77,g[4],8,0);
+    do {
+      cVar7 = cVar7 + '\x01';
+      if ('\x06' < cVar7) {
+        if (*p90 == '\0') {
+          bVar10 = !bVar1;
+          dVar6 = ((int)((u32)&scs_shop_t_06063490 + 0xA0));
+          iVar3 = g[0];
+          bVar1 = bVar10;
+LAB_06061afa:
+          *(short *)(iVar3 + 0x18) = (short)(*(int *)(dVar6 + (gh_uint)bVar10 * 4) >> 3);
+        }
+        else if (*p90 == '\x01') {
+          bVar10 = !bVar2;
+          dVar6 = ((int)((u32)&scs_shop_t_06063490 + 0xA8));
+          iVar3 = g[1];
+          bVar2 = bVar10;
+          goto LAB_06061afa;
+        }
+        cVar7 = '\0';
+      }
+      if (*p91 == '\0') {
+        iVar3 = g[*p90];
+        *(int *)(iVar3 + 0xc) = *(int *)(iVar3 + 0xc) + 0x1000;
+      }
+      if (*p91 == '\x01') {
+        iVar3 = g[*p90];
+        *(int *)(iVar3 + 0xc) = *(int *)(iVar3 + 0xc) + -0x1000;
+      }
+      iVar3 = (int)*p90;
+      piVar8 = &g[iVar3];
+      if ((int)0x14fff < *(int *)(*piVar8 + 0xc)) {
+        *p91 = '\x01';
+      }
+      if (*(int *)(*piVar8 + 0xc) < (int)0xffff) {
+        *p91 = '\0';
+      }
+      iVar9 = g[1];
+      if ((iVar3 == 0) || (iVar9 = g[0], iVar3 == 1)) {
+        *(gh_dword *)(iVar9 + 0xc) = 0x10000;
+      }
+      s1st_wait_frames(1);
+      cVar5 = sc_shop_t_06061C20();
+    } while (-1 < cVar5);
+    x003_window_close_se(g[2]);
+    x003_window_close_se(g[3]);
+    x003_window_close_se(g[4]);
+    s1st_wait_frames(1);
+    ((s32 (*)())0x060139F8)(g[12]);
+    ((s32 (*)())0x060139F8)(g[13]);
+    ((s32 (*)())0x060139F8)(g[14]);
+    ((s32 (*)())0x060139F8)(g[15]);
+    if (cVar5 == -1) {
+      iVar3 = (int)*p90;
+    }
+    else {
+      iVar3 = 0;
+      if (cVar5 == -2) {
+        iVar3 = 1;
+      }
+    }
+  }
+  return iVar3;
+}
+
+/* by hand, 10 Nov 2026: S3 own functions with copies on S2 that scene_promote.py doesn't make (a LIBSYM already at the
+ * address, or a new one it reckons too near another) */
+
+/* X1BTL301 0x0605E3DC (S2 2 copies; x1btl301.c btl301_wait_flag_task, under the name lib_battle1.c's LIBSYM gives
+ * it): a task: once flag 0x114 is set, the scene's far units set up (0x0605E368 in X1BTL301) and the task removed
+ * (r0 the removal's, else the flag test's) */
+LIBSYM(X1BTL301, 0x0605E368) extern void scs_btl301_0605E368(void);
+LIB(X1BTL301, 0x0605E3DC) s32 sc_wait_flag_task(void)
+{
+    s32 r = x002_flag_test(0x114);
+
+    if (r == 1) {
+        scs_btl301_0605E368();
+        r = s1st_task_remove(sc_wait_flag_task);
+    }
+    return r;
+}
+
+/* X1BTL319 0x0605E5E4 (S2 1 copy; x1btl319.c hdr_16): header slot 16, the floor and gate set up (0x0605EEAC in
+ * X1BTL319), then the region map's marks (0x0605E670) */
+LIBSYM(X1BTL319, 0x0605E670) extern void scs_btl319_0605E670(void);
+LIBSYM(X1BTL319, 0x0605EEAC) extern void scs_btl319_0605EEAC(void);
+LIB(X1BTL319, 0x0605E5E4) s32 sc_btl319_0605E5E4(void)
+{
+    scs_btl319_0605EEAC();
+    scs_btl319_0605E670();
+    return 0;
 }
 
 #pragma GCC diagnostic pop   /* scene_promote.py adds its blocks above this line */

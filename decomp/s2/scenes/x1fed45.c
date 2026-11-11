@@ -1216,3 +1216,160 @@ ORIG(0x0605E2BC) void sc_card_end_draw(void)
 {
     s1st_05544(0x06064AA8, MEM32(0x06023A18) + 0xA0000);
 }
+
+/* per frame (the count at 0x06064B50): the objects at 0x06064B60 bob on a four-frame beat, and the eight at
+ * 0x06064B80 rise from beside the first and grow, one more started every 10 or 4 frames by the mode at 0x06064BA0.
+ * It starts at 0x06060E6C: the word before it, 0x06060E68, is the constant 0xCCCCCCCD this code reads for its
+ * division by 10 (data; the function finder took it for the start until 10 Nov 2026). Ghidra's draft, from the
+ * packet X1FED45_06060E68 (an earlier fixer's) */
+ORIG(0x06060E6C) void f_06060E6C(void)
+{
+  int iVar2;
+  int *piVar3;
+  uint uVar4;
+  
+  if (((*(volatile u32 *)0x06064B50) & 3) == 0) {
+    *(dword *)((*(volatile u32 *)0x06064B60) + 0x10) = 0xff340000;
+    *(dword *)((*(volatile u32 *)0x06064B60) + 0x40) = 0xff340000;
+    if ((*(volatile u8 *)0x06064BA0) == '\x01') {
+      *(dword *)((*(volatile u32 *)0x06064B64) + 0x10) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B64) + 0x40) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B68) + 0x10) = 0xff340000;
+      *(dword *)((*(volatile u32 *)0x06064B68) + 0x40) = 0xff340000;
+      *(dword *)((*(volatile u32 *)0x06064B6C) + 0x10) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B6C) + 0x40) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B70) + 0x10) = 0xff340000;
+      *(dword *)((*(volatile u32 *)0x06064B70) + 0x40) = 0xff340000;
+    }
+  }
+  else if (((*(volatile u32 *)0x06064B50) & 1) == 0) {
+    *(dword *)((*(volatile u32 *)0x06064B60) + 0x10) = 0xff350000;
+    *(dword *)((*(volatile u32 *)0x06064B60) + 0x40) = 0xff350000;
+    if ((*(volatile u8 *)0x06064BA0) == '\x01') {
+      *(dword *)((*(volatile u32 *)0x06064B64) + 0x10) = 0xff340000;
+      *(dword *)((*(volatile u32 *)0x06064B64) + 0x40) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B68) + 0x10) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B68) + 0x40) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B6C) + 0x10) = 0xff340000;
+      *(dword *)((*(volatile u32 *)0x06064B6C) + 0x40) = 0xff340000;
+      *(dword *)((*(volatile u32 *)0x06064B70) + 0x10) = 0xff350000;
+      *(dword *)((*(volatile u32 *)0x06064B70) + 0x40) = 0xff350000;
+    }
+  }
+  if ((*(volatile u8 *)0x06064BA0) == '\0') {
+    uVar4 = 0;
+    if ((*(volatile u32 *)0x06064B50) % 10 == 0) {
+      do {
+        piVar3 = (int *)(uVar4 * 4 + 0x6064b80);
+        if (*(char *)(*piVar3 + 0x5c) == '\0') {
+          *(dword *)(*piVar3 + 0xc) = *(int *)((*(volatile u32 *)0x06064B60) + 0xc) - 0x80000;
+          *(dword *)(*piVar3 + 0x3c) = 0x80000000;
+          *(dword *)(*piVar3 + 0x10) = 0xff1a0000;
+          *(dword *)(*piVar3 + 0x40) = 0x80000000;
+          *(dword *)(*piVar3 + 0x14) = *(int *)((*(volatile u32 *)0x06064B60) + 0x14) - 0x60000;
+          *(dword *)(*piVar3 + 0x44) = 0x80000000;
+          *(undefined1 *)(*piVar3 + 0x5c) = 3;
+          break;
+        }
+        uVar4 = uVar4 + 1 & 0xff;
+      } while (uVar4 < 8);
+    }
+    uVar4 = 0;
+    do {
+      piVar3 = (int *)(uVar4 * 4 + 0x6064b80);
+      iVar2 = *piVar3;
+      if (*(char *)(iVar2 + 0x5c) == '\x03') {
+        *(dword *)(iVar2 + 0x10) = *(int *)(iVar2 + 0x10) - 0x20000;
+        *(dword *)(*piVar3 + 0x40) = 0x80000000;
+        iVar2 = *piVar3;
+        if (*(int *)(iVar2 + 0x10) < (int)0xfef20000) {
+          *(undefined1 *)(iVar2 + 0x5c) = 0;
+          *(dword *)(*piVar3 + 0x1c) = 0x8000;
+          *(dword *)(*piVar3 + 0x20) = 0x8000;
+          *(dword *)(*piVar3 + 0x24) = 0x8000;
+          break;
+        }
+        *(int *)(iVar2 + 0x1c) = *(int *)(iVar2 + 0x1c) + 0xc00;
+        *(int *)(*piVar3 + 0x20) = *(int *)(*piVar3 + 0x20) + 0xc00;
+        *(int *)(*piVar3 + 0x24) = *(int *)(*piVar3 + 0x24) + 0xc00;
+      }
+      uVar4 = uVar4 + 1 & 0xff;
+    } while (uVar4 < 8);
+  }
+  if ((*(volatile u8 *)0x06064BA0) == '\x01') {
+    uVar4 = 0;
+    if (((*(volatile u32 *)0x06064B50) & 3) == 0) {
+      do {
+        piVar3 = (int *)(uVar4 * 4 + 0x6064b80);
+        if (*(char *)(*piVar3 + 0x5c) == '\0') {
+          *(dword *)(*piVar3 + 0xc) = *(int *)((*(volatile u32 *)0x06064B60) + 0xc) - 0x80000;
+          *(dword *)(*piVar3 + 0x3c) = 0x80000000;
+          *(dword *)(*piVar3 + 0x10) = 0xff1a0000;
+          *(dword *)(*piVar3 + 0x40) = 0x80000000;
+          *(dword *)(*piVar3 + 0x14) = *(int *)((*(volatile u32 *)0x06064B60) + 0x14) - 0x60000;
+          *(dword *)(*piVar3 + 0x44) = 0x80000000;
+          *(undefined1 *)(*piVar3 + 0x5c) = 3;
+          break;
+        }
+        uVar4 = uVar4 + 1 & 0xff;
+      } while (uVar4 < 8);
+    }
+    uVar4 = 0;
+    do {
+      piVar3 = (int *)(uVar4 * 4 + 0x6064b80);
+      iVar2 = *piVar3;
+      if (*(char *)(iVar2 + 0x5c) == '\x03') {
+        *(dword *)(iVar2 + 0x10) = *(int *)(iVar2 + 0x10) - 0x22000;
+        *(dword *)(*piVar3 + 0x40) = 0x80000000;
+        iVar2 = *piVar3;
+        if (*(int *)(iVar2 + 0x10) < (int)0xfef20000) {
+          *(undefined1 *)(iVar2 + 0x5c) = 0;
+          *(dword *)(*piVar3 + 0x1c) = 0x8000;
+          *(dword *)(*piVar3 + 0x20) = 0x8000;
+          *(dword *)(*piVar3 + 0x24) = 0x8000;
+          break;
+        }
+        *(int *)(iVar2 + 0x1c) = *(int *)(iVar2 + 0x1c) + 0xc00;
+        *(int *)(*piVar3 + 0x20) = *(int *)(*piVar3 + 0x20) + 0xc00;
+        *(int *)(*piVar3 + 0x24) = *(int *)(*piVar3 + 0x24) + 0xc00;
+      }
+      uVar4 = uVar4 + 1 & 0xff;
+    } while (uVar4 < 8);
+  }
+  uVar4 = 0;
+  if ((*(volatile u8 *)0x06064BA0) == '\x02') {
+    do {
+      piVar3 = (int *)(uVar4 * 4 + 0x6064b80);
+      if (*(char *)(*piVar3 + 0x5c) == '\0') {
+        *(dword *)(*piVar3 + 0xc) = *(int *)((*(volatile u32 *)0x06064B60) + 0xc) - 0x80000;
+        *(dword *)(*piVar3 + 0x3c) = 0x80000000;
+        *(dword *)(*piVar3 + 0x10) = 0xff1a0000;
+        *(dword *)(*piVar3 + 0x40) = 0x80000000;
+        *(dword *)(*piVar3 + 0x14) = *(int *)((*(volatile u32 *)0x06064B60) + 0x14) - 0x60000;
+        *(dword *)(*piVar3 + 0x44) = 0x80000000;
+        *(undefined1 *)(*piVar3 + 0x5c) = 3;
+        break;
+      }
+      uVar4 = uVar4 + 1 & 0xff;
+    } while (uVar4 < 8);
+    uVar4 = 0;
+    do {
+      piVar3 = (int *)(uVar4 * 4 + 0x6064b80);
+      iVar2 = *piVar3;
+      if (*(char *)(iVar2 + 0x5c) == '\x03') {
+        *(dword *)(iVar2 + 0x10) = *(int *)(iVar2 + 0x10) - 0x32000;
+        *(dword *)(*piVar3 + 0x40) = 0x80000000;
+        if (*(int *)(*piVar3 + 0x10) < (int)0xff060000) {
+          *(undefined1 *)(*piVar3 + 0x5c) = 0;
+          *(dword *)(*piVar3 + 0x1c) = 0x8000;
+          *(dword *)(*piVar3 + 0x20) = 0x8000;
+          *(dword *)(*piVar3 + 0x24) = 0x8000;
+          break;
+        }
+      }
+      uVar4 = uVar4 + 1 & 0xff;
+    } while (uVar4 < 8);
+  }
+  (*(volatile u32 *)0x06064B50) = (*(volatile u32 *)0x06064B50) + 1;
+  return;
+}

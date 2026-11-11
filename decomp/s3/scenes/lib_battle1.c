@@ -79,7 +79,7 @@ LIBSYM(X1BTL19, 0x0605FA94) extern u32 sc_obj_get(s32 id);
 LIBSYM(X1BTL19, 0x0605FB2C) extern void sc_obj_script(s32 id, u32 script);
 LIBSYM(X1BTL19, 0x0605FBA4) extern void sc_obj_wait_script(s32 id);
 LIBSYM(X1BTL19, 0x0606284C) extern u8 sc_hop_script[];         /* the object script run by sc_obj_hop */
-LIBSYM(X1BTL301, 0x0605E3DC) extern void sc_wait_flag_task(void);   /* the scene's: a task waiting for flag 0x114 */
+LIBSYM(X1BTL301, 0x0605E3DC) extern s32 sc_wait_flag_task(void);    /* the scene's: a task waiting for flag 0x114 */
 LIBSYM(X1BTL301, 0x0605F1BC) extern const char sc_str_no_obj[];  /* "MODEL CANT GET OBJ" */
 LIBSYM(X1BTL301, 0x0605FA20) extern void sc_matrix_place(const s32 *pos, const s16 *ang, const s32 *scale);
 LIBSYM(X1BTL301, 0x0605FAB4) extern u8 *sc_mobj_alloc(void);

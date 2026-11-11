@@ -19,6 +19,9 @@
 #define f_06062B34 ((s32 (*)())FN(0x06062B34))
 #define f_06062EB4 ((s32 (*)())FN(0x06062EB4))
 #define f_06063558 ((s32 (*)())FN(0x06063558))
+#define B4_RECTS 0x06064EF4      /* five records of four s16 that f_06062974 is called with: data, which the
+                                   function finder took for a function until 10 Nov 2026 (its C, an empty
+                                   function, wrote `rts; nop` over the first record) */
 /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 
 undefined4 f_0605E24C(void);
@@ -54,7 +57,6 @@ undefined4 f_060623AC(void);
 int f_060623DC(short param_1,int param_2,int param_3,int param_4,short param_5,int param_6,word *param_7,int param_8);
 int f_060624C8(undefined4 param_1,short param_2,int param_3);
 void f_06062590(word param_1,undefined4 param_2,short param_3);
-void f_06064EF4(void);
 
 ORIG(0x0605E24C) /* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
 
@@ -703,9 +705,13 @@ f_06062158(short param_1,undefined4 param_2,undefined4 param_3,undefined2 *param
       if (iVar4 != 0) {
         iVar4 = 0;
         do {
-          sVar1 = f_06062974(0x8d,(int)*(short *)(iVar4 * 8 + FN(0x06064EF4)),
-                             (int)*(short *)(f_06064EF4 + iVar4 * 8 + 2),
-                             (int)(short)(&(*(volatile u8 *)0x06064EF8))[iVar4 * 4]);
+          /* sc_units_in_rect (lib_battle1.c): the rectangle's units into the list, as the original calls it (10 Nov
+           * 2026: the draft passed 3 of its 10 arguments, the third a byte of the table); the unit is 0x8D */
+          sVar1 = f_06062974((int)param_1,(int)*(short *)(iVar4 * 8 + B4_RECTS),
+                             (int)*(short *)(iVar4 * 8 + B4_RECTS + 2),
+                             (int)*(short *)(iVar4 * 8 + B4_RECTS + 4),
+                             (int)*(short *)(iVar4 * 8 + B4_RECTS + 6),
+                             local_b4 + iVar3,0,3,1,1);
           iVar3 = (int)(short)((short)iVar3 + sVar1);
           iVar4 = (int)(short)((short)iVar4 + 1);
         } while (iVar4 < 5);
@@ -810,10 +816,10 @@ ORIG(0x060623DC) int f_060623DC(short param_1,int param_2,int param_3,int param_
     x022_begin(param_8);
     iVar2 = 0;
     do {
-      sVar1 = f_06062974((int)param_1,(int)*(short *)(iVar2 * 8 + FN(0x06064EF4)),
-                         (int)*(short *)(iVar2 * 8 + FN(0x06064EF4) + 2),
-                         (int)*(short *)(iVar2 * 8 + FN(0x06064EF4) + 4),
-                         (int)*(short *)(iVar2 * 8 + FN(0x06064EF4) + 6),
+      sVar1 = f_06062974((int)param_1,(int)*(short *)(iVar2 * 8 + B4_RECTS),
+                         (int)*(short *)(iVar2 * 8 + B4_RECTS + 2),
+                         (int)*(short *)(iVar2 * 8 + B4_RECTS + 4),
+                         (int)*(short *)(iVar2 * 8 + B4_RECTS + 6),
                          local_b4 + iVar4,param_8,3,1,0);
       iVar4 = (int)(short)((short)iVar4 + sVar1);
       iVar2 = (int)(short)((short)iVar2 + 1);
@@ -849,9 +855,12 @@ ORIG(0x060624C8) int f_060624C8(undefined4 param_1,short param_2,int param_3)
     iVar4 = 0;
     iVar2 = 0;
     do {
-      sVar1 = f_06062974(0x8e,(int)*(short *)(iVar2 * 8 + FN(0x06064EF4)),
-                         (int)*(short *)(f_06064EF4 + iVar2 * 8 + 2),
-                         (int)(short)(&(*(volatile u8 *)0x06064EF8))[iVar2 * 4]);
+      /* sc_units_in_rect, as the original calls it (10 Nov 2026: the draft passed 3 of its 10 arguments) */
+      sVar1 = f_06062974(0x8e,(int)*(short *)(iVar2 * 8 + B4_RECTS),
+                         (int)*(short *)(iVar2 * 8 + B4_RECTS + 2),
+                         (int)*(short *)(iVar2 * 8 + B4_RECTS + 4),
+                         (int)*(short *)(iVar2 * 8 + B4_RECTS + 6),
+                         local_ac + iVar4,0,3,1,0);
       iVar4 = (int)(short)((short)iVar4 + sVar1);
       iVar2 = (int)(short)((short)iVar2 + 1);
     } while (iVar2 < 5);
@@ -888,12 +897,6 @@ ORIG(0x06062590) void f_06062590(word param_1,undefined4 param_2,short param_3)
       f_06062ABC(param_2,0,0,0x40,0x40);
     }
   }
-  return;
-}
-
-ORIG(0x06064EF4) void f_06064EF4(void)
-
-{
   return;
 }
 
