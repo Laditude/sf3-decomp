@@ -6,7 +6,7 @@ normally linked one (tools/decomp/relink.py) where its test passed, else the pac
 SCENES_PACK=1). Every file keeps its size, so the disc's layout stays.
 
     python -I tools/decomp/decomp_image.py [--disc D] [--out PREFIX] [--no-relinked] [--original NAMES] [--test]
-                                           [--stage-only]
+                                           [--stage-only] [--modules DIR]
 
 Stages the scene files in <scene build>/image (--test: image_test): packed hybrids with their reports, relinked ones
 without. Then writes PREFIX.cue and its tracks with tools/disc/build_disc.py (default Work/build/decomp_<D>/SF3 <D>
@@ -80,11 +80,15 @@ def main():
     ap.add_argument('--disc', default='S3', help='S3 (default), or S1, S2, PD in the unified image')
     ap.add_argument('--out', help='PREFIX of the image (default Work/build/decomp_<D>/SF3 <D> decomp)')
     ap.add_argument('--no-relinked', action='store_true', help='packed hybrids for every scene file')
+    ap.add_argument('--modules', help='DIR of the packed engine modules + manifest.json (default '
+                    'Work/decomp_build/S3/modules_packed); a build with options on passes a merged folder')
     ap.add_argument('--stage-only', action='store_true', help='stage the scene files, no image')
     ap.add_argument('--original', default='', help='NAME[,NAME...]: scene files left as the disc has them')
     ap.add_argument('--test', action='store_true', help='a test image: every relinked file, tested or not, the others '
                     'packed, no engine module replaced (so a difference is the scene files\'); staged in <build>/image_test')
     a = ap.parse_args()
+    global MODULES
+    if a.modules: MODULES = os.path.abspath(a.modules)
     disc = a.disc.upper()
     cue, names = set_disc(disc)
     orig = {x.strip().upper() + ('' if x.strip().upper().endswith('.BIN') else '.BIN') for x in a.original.split(',') if x.strip()}
