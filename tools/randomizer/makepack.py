@@ -25,6 +25,10 @@ A rule changes a 15-bit colour; the first rule that matches a colour decides it:
         greys (saturation <= smax): tinted to hue `to` at saturation s
     {"from": "#rrggbb", "to": "#rrggbb", "tol": 24}
         colours within tol (per channel, 0-255) of `from`: shifted by the same difference to `to`
+  A stage may take another character's parts on the base's rig: "body": {"base": "Dantares", "tier": 0, "slot": 1,
+  "parts": {"host part": donor part | "-n" (the donor's part n mirrored)}, "drop": [host parts folded away]}
+  (transplant_body: each part as it lies, for two characters of one skeleton: Dantares's armour on the Bow
+  Knight's centaur rig, so the base's animations and weapons move it).
   A stage may take another character's head: "U": {"base": "Synbios", "tier": 0, "head": {"base": "Julian",
   "tier": 0, "drop": [parts], "scale": 1.0, "lift": 0.0, "part": n, "host_part": n}} (transplant_head; models only).
   A part may be "largest" instead of a number (head_part: where the topmost part is a bun or a plume, as Jubei's,
@@ -383,6 +387,82 @@ def transplant_head(host, donor, host_part=None, donor_part=None, drop=(), scale
     return out, new_tex, hp
 
 
+def transplant_part(host, donor, hp, dp, mirror=False):
+    """host's sub-model with its part hp's geometry replaced by the donor's part dp as it lies (the same frame: two
+    characters of one skeleton, Dantares's centaur parts on the Bow Knight's), or mirrored left to right (mirror:
+    x negated, each polygon's corners the other way round so it still faces out) -> (bytes, its new textures).
+    The part keeps its slot, so the host's animations move it; textures put in as put_head does"""
+    import wlzss
+    D = x8view.Model(donor)
+    if not 0 <= dp < len(D.parts): raise ValueError(f'donor has no part {dp} ({len(D.parts)} parts)')
+    dc = x8view.chunks(donor)
+    dm = donor[dc[2]['off']:dc[2]['off'] + dc[2]['size']]
+    drecs, dwr = part_records(dm)
+    allrec = [r for _, r in drecs] + ([struct.unpack_from('>6I', dm, dwr)] if dwr is not None else [])
+    dpt, dnpt, dpl, dnpl, dat, dvn = allrec[dp]
+    sx = -1 if mirror else 1
+    pts = b''.join(struct.pack('>3i', sx * x, y, z) for x, y, z in
+                   (struct.unpack_from('>3i', dm, dpt + 12 * k) for k in range(dnpt)))
+    nrm = b''.join(struct.pack('>3h', sx * a, b, c) for a, b, c in
+                   (struct.unpack_from('>3h', dm, dvn + 6 * k) for k in range(dnpt))) if dvn else b''
+    polys = bytearray(dm[dpl:dpl + 20 * dnpl])
+    attrs = bytearray(dm[dat:dat + 12 * dnpl])
+    dwords, _ = wlzss.decompress(donor, dc[1]['off'])
+    do0 = dc[0]['off']
+    dhs, _, _ = struct.unpack_from('>III', donor, do0)
+    used = sorted({struct.unpack_from('>H', attrs, 12 * k + 2)[0] for k in range(dnpl)
+                   if struct.unpack_from('>H', attrs, 12 * k + 10)[0] & 0xF == 2})
+    textures = []
+    for tx in used:
+        w, h, off, size = struct.unpack_from('>HHHH', donor, do0 + dhs + 8 * tx)
+        px = list(dwords[off * 4:off * 4 + w * h]) + [0] * w * h
+        px = px[:w * h]
+        if mirror: px = [px[j * w + (w - 1 - i)] for j in range(h) for i in range(w)]   # turned over with the part
+        textures.append((w, h, px, size))
+    local = {tx: n for n, tx in enumerate(used)}
+    for k in range(dnpl):
+        a, b, c = struct.unpack_from('>3i', polys, 20 * k)
+        if mirror:
+            struct.pack_into('>3i', polys, 20 * k, -a, b, c)
+            v = struct.unpack_from('>4H', polys, 20 * k + 12)
+            # b a d c: the turning reversed and, for a texture, its left edge on the mirrored left (reversed rows)
+            struct.pack_into('>4H', polys, 20 * k + 12, v[1], v[0], v[3], v[2])
+        texno, dirr = struct.unpack_from('>H', attrs, 12 * k + 2)[0], struct.unpack_from('>H', attrs, 12 * k + 10)[0]
+        if dirr & 0xF == 2: struct.pack_into('>H', attrs, 12 * k + 2, local[texno])
+    return put_head(host, hp, (), dnpt, dnpl, (pts, nrm, bytes(polys), bytes(attrs)), textures)
+
+
+def transplant_body(host, donor, parts, drop=()):
+    """host's sub-model with several parts' geometry from the donor (transplant_part): parts {host part: donor part,
+    or "-n": the donor's part n mirrored}; drop: host parts folded away (rebuild_mesh's empty) -> (bytes, every new
+    texture number)"""
+    out, tex = host, set()
+    for hp, dp in sorted(parts.items(), key=lambda kv: int(kv[0])):
+        mir = isinstance(dp, str) and dp.startswith('-')
+        out, new = transplant_part(out, donor, int(hp), abs(int(dp)), mir)
+        tex |= new
+    if drop:
+        import wlzss
+        hc = x8view.chunks(out)
+        hm = rebuild_mesh(bytes(out[hc[2]['off']:hc[2]['off'] + hc[2]['size']]), {}, set(drop))
+        out = replace_chunk(out, 2, hm)
+    return out, tex
+
+
+def replace_chunk(d, i, body):
+    """a sub-model with chunk i's body replaced, the chunks after it moved (each starts on a 0x800 boundary)"""
+    cs = x8view.chunks(d)
+    out = bytearray(d[:0x800])
+    for k, c in enumerate(cs):
+        b = body if k == i else d[c['off']:c['off'] + c['size']]
+        off, room = len(out), (len(b) + 0x7FF) & ~0x7FF
+        struct.pack_into('>III', out, 16 * k, off, len(b), room)
+        out += b + bytes(room - len(b)); end = off + len(b)
+    out = bytes(out[:end])
+    x8view.Model(out)
+    return out
+
+
 def chin_anchor(pts, polys=None):
     """a head part's chin: among its points in the lowest quarter of its height (chin, jaw, the stub of neck) those
     in the front three tenths of their depth, the lowest of them; x the middle of its textured face's (polys
@@ -631,8 +711,12 @@ def build(disc, t, recipe, out_dir):
             orig = {w: w for w in subs}
         hd = s.get('head')                               # another character's head on the base's body
         donor = sub_models(disc, t, ids[hd['base']], hd['tier']) if hd and 'new' not in hd else None
+        bd = s.get('body')                               # another character's parts on the base's rig
+        bdonor = sub_models(disc, t, ids[bd['base']], bd['tier']) if bd else None
         for w, d in subs.items():
             head_tex = head_p = None
+            if bd:
+                d, _ = transplant_body(d, bdonor[bd.get('slot', min(bdonor) + 1) - 1], bd['parts'], bd.get('drop', ()))
             if hd:
                 try:
                     if 'new' in hd:                      # a head made from nothing (headmodel.py)

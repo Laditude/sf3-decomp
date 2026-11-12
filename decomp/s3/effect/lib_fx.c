@@ -1806,3 +1806,246 @@ LIB(E04, 0x0604B5B4) void fx_dsp_glow(u32 rec, s32 n)
         }
     }
 }
+
+/* ---- written from block 44's copies (the specials' effect type 0): LIB(E44, addr), LIBSYM(E44, addr) (the library's
+ * names again at block 44's addresses). Blocks 10, 44, 60 and 63 share a background in four colour modes (fx_bg_mode
+ * 1-4; block 44's Force Edge sets 3): a VDP2 plane (one of SGL's table bytes at 0x060FFDB8, 5, at 0 while it shows,
+ * but in mode 4) whose 512 x 8 byte bitmap of 0-127-0 ramps scrolls through the line table at 0x060B5000, waving
+ * across and in depth; a fan of 32 sprite wedges round the screen's middle in a 256 x 1 ramp texture; their 128
+ * colours each (CRAM 0x200, 0x500) by the mode, the fan's cycling in modes 3 and 4. Block 55 has fx_bg_tex only. */
+LIBSYM(E44, 0x06049B6C) extern void ef_zoom_to(s32 deg);
+LIBSYM(E44, 0x0604A858) extern s32 ef_handle_new(void);
+LIBSYM(E44, 0x0604AAD4) extern void ef_fit_both(void);
+LIBSYM(E44, 0x0604AAF0) extern void ef_cam_ease(s32 t, s32 lo, s32 step);
+LIBSYM(E44, 0x0604AE78) extern s32 ef_angle_xz(s32 *a, s32 *b);
+LIBSYM(E44, 0x0604D004) extern s16 fx_bg_mode;                 /* the colour mode (fx_bg_begin's) */
+LIBSYM(E44, 0x0604D008) extern s32 fx_bg_t;                    /* fx_bg_scroll's calls */
+LIBSYM(E44, 0x0604D00C) extern u8 fx_bg_fan_on;                /* the fan is drawn (the block sets it) */
+LIBSYM(E44, 0x0604D010) extern s32 fx_bg_cyc;                  /* the fan colours' cycle position (modes 3, 4) */
+LIBSYM(E44, 0x0604D014) extern s32 fx_bg_cam_t;                /* fx_bg_cam's calls */
+LIBSYM(E44, 0x0604D018) extern s16 fx_bg_yaw;                  /* its heading */
+LIBSYM(E44, 0x0604D01A) extern u8 fx_bg_yaw_set;               /* the heading taken from the camera */
+LIBSYM(E44, 0x0604F724) extern u16 fx_bg_fan_pal[128];         /* the fan's colours (CRAM 0x200) */
+LIBSYM(E44, 0x0604F824) extern u16 fx_bg_spr[5];               /* its sprite record: texture, 0x14A0, 0x4200, 0, 2 */
+LIBSYM(E44, 0x0604F834) extern u16 fx_bg_pal[128];             /* the plane's colours (CRAM 0x500) */
+LIBSYM(E44, 0x0604F934) extern u16 fx_bg_fan_tex;              /* the fan's texture handle (256 x 1) */
+
+#define FX_CL31(x)          ((x) < 0 ? 0 : (x) > 31 ? 31 : (x))
+
+/* the fan's 128 colours (CRAM 0x200), colour i from k = (t + i) & 127: mode 1 red k - 64, green k - 80, blue k - 96
+ * (0 to 31 each); mode 2 red and blue swapped; mode 3 red 12 (cos(k x 0x400) + 1), green the same of k x 0x800, blue 12
+ * (sin(k x 0xC00) + 1); else red and blue twice a 0-31-0 triangle of period 64 (at most 31), green 20 lower */
+LIB(E44, 0x0604C308) void fx_bg_fan_cols(s32 t)
+{
+    s32 i, k, r, g, b, m;
+    for (i = 0; i <= 127; i++) {
+        k = (t + i) & 127;
+        m = fx_bg_mode;
+        if (m == 1) {
+            r = FX_CL31(k - 64);
+            g = FX_CL31(k - 80);
+            b = FX_CL31(k - 96);
+        } else if (m == 2) {
+            r = FX_CL31(k - 96);
+            g = FX_CL31(k - 80);
+            b = FX_CL31(k - 64);
+        } else if (m == 3) {
+            r = sgl_mulfx(12, sgl_cos((s16)(k << 10)) + 0x10000);
+            g = sgl_mulfx(12, sgl_cos((s16)(k << 11)) + 0x10000);
+            b = sgl_mulfx(12, sgl_sin((s16)(k * 0xC00)) + 0x10000);
+        } else {
+            k = k > 95 ? 127 - k : k > 63 ? k - 64 : k > 31 ? 63 - k : k;
+            r = b = FX_CL31(2 * k);
+            g = FX_CL31(2 * (k - 10));
+        }
+        fx_bg_fan_pal[i] = (b & 31) << 10 | (g & 31) << 5 | (r & 31) | 0x8000;
+    }
+    s1st_cram_queue((u32)fx_bg_fan_pal, 0x200, 128);
+}
+
+/* the fan's colours (at position 0) and texture: 256 x 1 bytes, 0 to 127 and back, from a stack buffer */
+LIB(E44, 0x0604C4D4) void fx_bg_tex(void)
+{
+    u8 buf[256], *p = buf, *q = buf + 256;
+    s32 i, h;
+    fx_bg_fan_cols(0);
+    for (i = 0; p != q; i++) {
+        *p++ = i;
+        *--q = i;
+    }
+    h = ef_handle_new();
+    fx_bg_fan_tex = h;
+    s1st_tex_set((u16)h, 0x100, 1, 2, (u32)buf, 16);
+}
+
+/* the fan: 32 wedges (sprite quads: the screen's middle, a point, the one before, the middle) round the middle out to
+ * 320 across and 160 up and down, at SGL_DEPTH less 1.0, in the ramp texture */
+LIB(E44, 0x0604C538) void fx_bg_fan(void)
+{
+    s32 q[8], p[3], o[3], i, a;
+    u16 *s = fx_bg_spr;
+    s[0] = fx_bg_fan_tex;
+    s[1] = 0x14A0;
+    s[2] = 0x4200;
+    s[3] = 0;
+    s[4] = 2;
+    q[0] = q[1] = q[6] = q[7] = 0;
+    for (i = 0, a = 0; i <= 32; i++, a += 0x800) {
+        s1st_15676();
+        sgl_matrix_scale(0x20000, 0x10000, 0x10000);
+        sgl_rot_z((s16)a);
+        sgl_transform_point(0, -0xA00000, 0, p);
+        s1st_15650();
+        if (i) {
+            q[2] = p[0];
+            q[3] = p[1];
+            q[4] = o[0];
+            q[5] = o[1];
+            s1st_05708(q, SGL_DEPTH - 0x10000, (u32)s);
+        }
+        o[0] = p[0];
+        o[1] = p[1];
+    }
+}
+
+/* the plane's 128 colours (CRAM 0x500), each of red, green, blue 3/4 of (i - its offset), 0 to 31: offsets 8, 24, 64
+ * in mode 1 (orange), 64, 24, 8 in mode 2 (blue), 64, 16, 48 in mode 3 (green), else 16, 64, 16 (purple); then its
+ * bitmap in VDP2's VRAM (0x25E60000): 8 rows of 512 bytes, each (x & 255) folded at 127 (0-127-0, twice) */
+LIB(E44, 0x0604C628) __attribute__((optimize("no-tree-switch-conversion"))) void fx_bg_floor(void)  /* (the offsets
+                                                                 * not a table in .rodata) */
+{
+    s32 i, k, r, a, b, c, m = fx_bg_mode;
+    volatile u8 *v;
+    if (m == 1) {
+        a = 8; b = 24; c = 64;
+    } else if (m == 2) {
+        a = 64; b = 24; c = 8;
+    } else if (m == 3) {
+        a = 64; b = 16; c = 48;
+    } else {
+        a = 16; b = 64; c = 16;
+    }
+    for (i = 0; i <= 127; i++)
+        fx_bg_pal[i] = (FX_CL31((i - c) * 3 / 4) & 31) << 10 | (FX_CL31((i - b) * 3 / 4) & 31) << 5
+                       | (FX_CL31((i - a) * 3 / 4) & 31) | 0x8000;
+    s1st_cram_queue((u32)fx_bg_pal, 0x500, 128);
+    for (i = 0, v = (volatile u8 *)0x25E60000; i <= 0x1FF; i++, v++) {
+        k = i & 255;
+        if (k > 127)
+            k = 255 - k;
+        for (r = 0; r < 0x1000; r += 0x200)
+            v[r] = k;
+    }
+}
+
+/* the bitmap's 8 rows back from the row after them (0x25E61000) */
+LIB(E44, 0x0604C948) void fx_bg_restore(void)
+{
+    s32 i, r;
+    volatile u8 *v = (volatile u8 *)0x25E60000;
+    for (i = 0; i <= 0x1FF; i++, v++)
+        for (r = 0; r < 0x1000; r += 0x200)
+            v[r] = v[0x1000];
+}
+
+/* the plane's line table (0x060B5000, 240 rows {x, y, z}; the first call also fx_bg_floor): x 32.0 cos(0xC00 t +
+ * 0x200 row) less 80.0 sin(0x300 t) plus 3.0 t; y 4.0 less SGL_FFD34; z 0x28F plus 0xC4 a row in mode 4, else plus
+ * 16 (row / 4 x row / 4); the scene's +40 set (each row), +35 cleared */
+LIB(E44, 0x0604C9A8) void fx_bg_scroll(void)
+{
+    s32 i, x, n, *p = (s32 *)0x060B5000;
+    if (!fx_bg_t)
+        fx_bg_floor();
+    n = fx_bg_t;
+    for (i = 0; i <= 0xEF; i++, p += 3) {
+        x = sgl_mulfx(sgl_cos((s16)(n * 0xC00 + (i << 9))), 0x200000);
+        p[0] = x - sgl_mulfx(sgl_sin((s16)(n * 3 << 8)), 0x500000) + (n * 3 << 16);
+        if (fx_bg_mode == 4)
+            p[2] = i * 0xC4 + 0x28F;
+        else
+            p[2] = (i / 4 * i / 4 << 4) + 0x28F;
+        p[1] = 0x40000 - SGL_FFD34;
+        F8(EF_SCENE, 40) = 1;
+    }
+    F8(EF_SCENE, 35) = 0;
+    fx_bg_t++;
+}
+
+/* the background's start (mode 1-4): the fan's colours and texture; but in mode 4, the scene's +34 set and SGL's
+ * byte 5 at 0x060FFDB8 0 (X014 has it 2); both sides' models' +0x103 cleared; the zoom eased to 90 degrees */
+LIB(E44, 0x0604CAC0) void fx_bg_begin(s32 mode)
+{
+    u8 *m;
+    fx_bg_mode = mode;
+    fx_bg_tex();
+    if (fx_bg_mode != 4) {
+        F8(EF_SCENE, 34) = 1;
+        sgl_byte_ffdb8_set(5, 0);
+    }
+    m = EF_SIDE0;
+    F8(m, 0x103) = 0;
+    m = EF_SIDE1;
+    if (!m)
+        m = EF_SIDE0;
+    F8(m, 0x103) = 0;
+    ef_zoom_to(90);                 /* (the original passes a second argument, 2, that ef_zoom_to doesn't read) */
+}
+
+/* the background's end: the fan off, a frame, fx_bg_begin's settings back (+34 0, the byte 2, +0x103 1), the bitmap
+ * restored */
+LIB(E44, 0x0604CB38) void fx_bg_end(void)
+{
+    u8 *m;
+    fx_bg_fan_on = 0;
+    s1st_frame_wait(1);
+    if (fx_bg_mode != 4) {
+        F8(EF_SCENE, 34) = 0;
+        sgl_byte_ffdb8_set(5, 2);
+    }
+    m = EF_SIDE0;
+    F8(m, 0x103) = 1;
+    m = EF_SIDE1;
+    if (!m)
+        m = EF_SIDE0;
+    F8(m, 0x103) = 1;
+    fx_bg_restore();
+}
+
+/* the background's frame: the fan (when on), the line table, both sides' models' +0xEF and the near one's +0x107
+ * cleared; in modes 3 and 4 the fan's colours a step on */
+LIB(E44, 0x0604CBB4) void fx_bg_frame(void)
+{
+    u8 *m;
+    if (fx_bg_fan_on)
+        fx_bg_fan();
+    fx_bg_scroll();
+    m = EF_SIDE0;
+    F8(m, 0xEF) = 0;
+    m = EF_SIDE1;
+    if (!m)
+        m = EF_SIDE0;
+    F8(m, 0xEF) = 0;
+    F8(EF_SIDE0, 0x107) = 0;
+    if ((u16)(fx_bg_mode - 3) <= 1) {
+        fx_bg_fan_cols(fx_bg_cyc);
+        fx_bg_cyc++;
+    }
+}
+
+/* the camera (block 44 doesn't call it): X014's fit round both sides at pitch 0x1000 sin(0x180 calls) and the heading
+ * (the camera's the first time, then 0x140 more a call), x014_cam_fit(-50), the camera eased 0.15 of the way there */
+LIB(E44, 0x0604CC44) void fx_bg_cam(void)
+{
+    x014_fit_clear();
+    ef_fit_both();
+    if (!fx_bg_yaw_set) {
+        fx_bg_yaw_set = 1;
+        fx_bg_yaw = ef_angle_xz((s32 *)CAM_TARGET, (s32 *)CAM_POS);
+    }
+    x014_fit_angles((s16)sgl_mulfx(sgl_sin((s16)(fx_bg_cam_t * 0x180)), 0x1000), fx_bg_yaw);
+    x014_cam_fit(-50);
+    ef_cam_ease(0x2666, 0, 0x640000);
+    fx_bg_yaw += 0x140;
+    fx_bg_cam_t++;
+    F8(EF_SCENE, 28) = 1;
+}

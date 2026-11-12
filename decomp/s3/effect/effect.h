@@ -186,4 +186,12 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
 #define EF_VAR126           MEM16(X014_VAR(126))    /* X014 0x0609D36A: block 7 sets 0x25E, 0x218 (sound ids by their
                                                      * values) */
 
+/* ---- added for block 44 (lib_fx.c) ------------------------------------------------------------------------------- */
+#define SGL_DEPTH           MEMS32(0x06023A14)      /* 1ST: SGL_DEPTH0 << 16 + the zoom's bias (block 44's fan is drawn
+                                                     * at it less 1.0) */
+#define SGL_FFD34           MEMS32(0x060FFD34)      /* SGL's GBR+0x134 (the line table's y is 4.0 less it) */
+#define s1st_05708          CALLF(0x06005708, void, (s32 *, s32, u32))   /* (1ST's library, no C) a sprite quad drawn
+                                                                          * (4 screen points, depth, sprite record) */
+#define sgl_byte_ffdb8_set  CALLF(FN1ST(0x06009D0C), void, (s32, s32))  /* byte n of SGL's table at 0x060FFDB8 = v */
+
 #endif
