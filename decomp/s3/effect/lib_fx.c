@@ -2068,3 +2068,14 @@ LIB(E47, 0x0604B160) void fx_cycle_back(void)
     if (ef_circle_t > 15)
         fx_cycleb_pos -= 6;
 }
+
+/* ---- written from block 39's copies (Negative Flash and the specials' effect type 13): LIB(E39, addr), LIBSYM(E39,
+ * addr) */
+LIBSYM(E39, 0x0604B120) extern void fx_tree_fn(u8 *n);         /* the block's part tree walk (blocks 21, 22:
+                                                                 * fx_tree_skin; block 39: e39_tree_zero) */
+
+/* the block's tree walk (fx_tree_fn) on the near side's model's part tree (blocks 21, 22, 39) */
+LIB(E39, 0x0604B1CC) void fx_tree_near(void)
+{
+    fx_tree_fn((u8 *)F32(EF_SIDE0, 16));
+}
