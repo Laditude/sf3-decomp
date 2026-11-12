@@ -259,10 +259,10 @@ LAB_0605e8d8:
   return;
 }
 
-/* the strings f_0605E9E4 shows ("Sound Effects" at 0x0605E9AE, "Jingle" at 0x0605E9BC) and its literal pool sit
- * after f_0605E778's code: data, kept where they are (the slot ends here; 9 Nov 2026, the packed build had them
- * overwritten) */
-KEEP(0x0605E9AE)
+/* the two ASCII labels f_0605E9E4 shows (at 0x0605E9D0 and 0x0605E9D8) sit after f_0605E778's literal pool: data,
+ * kept where they are (the slot ends here; 9 Nov 2026, the packed build had them overwritten). The fan translation
+ * puts longer labels at 0x0605E9AE with the pool after them (docs/TRANSLATION_CHANGES.md); this is PDJP's layout */
+KEEP(0x0605E9D0)
 
 ORIG(0x0605E9E4) void f_0605E9E4(int param_1)
 {
@@ -297,13 +297,13 @@ ORIG(0x0605E9E4) void f_0605E9E4(int param_1)
     goto LAB_0605eaf6;
   case 1:
     x003_print_number(*(int *)((*(volatile s16 *)0x06060660) * 4 + 0x6060668) + 1,2,param_1,iVar6,0x6e);
-    dVar1 = 0x605e9ae;
+    dVar1 = 0x605e9d0;
     pcVar2 = (code *)0x60368c0;
     uVar5 = 0x12;
     break;
   case 2:
     x003_print_number(*(int *)((*(volatile s16 *)0x06060660) * 4 + 0x6060668) + 1,2,param_1,iVar6,0x6e);
-    dVar1 = 0x605e9bc;
+    dVar1 = 0x605e9d8;
     pcVar2 = (code *)0x60368c0;
     uVar5 = 0x12;
     break;
