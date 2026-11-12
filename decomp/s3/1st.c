@@ -977,8 +977,9 @@ ORIG(0x06011AF0) void s1st_cd_error(void)
 
 /* the loader set up: its queues and the 16 read records cleared, the 8 load slots emptied, GFS set up (9 open files,
  * the directory at 0x06024620, 0x514 entries) until it succeeds (error -23: back to the BIOS's menu); 0.
- * OPT_SCENARIO_BANKS: the directory at BANK_DIR_TABLE (work RAM-L, 1,621 entries: S3's files and a scenario's), its
- * old place the scenario layer's (banks.h) */
+ * OPT_SCENARIO_BANKS: the directory at BANK_DIR_TABLE (1,621 entries: S3's files and a scenario's; work RAM-L, or the
+ * RAM cartridge with BANK_DIR_ON_CART when the disc's text banks leave no room: banks.h), its old place the scenario
+ * layer's */
 ORIG(0x06011B54) s32 s1st_cd_init(void)
 {
     s32 i;

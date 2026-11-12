@@ -11,9 +11,13 @@ private copy and outputs it leaves alone.
     python -I tools/decomp/banks_build.py layer         the layer linked at BANK_LAYER_ADDR: Work/banks/layer/
                                                         _BANKL.BIN and banks_map.h (also into the new copy)
     python -I tools/decomp/banks_build.py banks         the bank files and the per-bank module builds for Complete S1
+    python -I tools/decomp/banks_build.py cart1st       1ST with the option and BANK_DIR_ON_CART (GFS's directory
+                                                        table on the RAM cartridge): Work/banks/new_opt/modules_cart
     python -I tools/decomp/banks_build.py image         the Complete S1 image: Work/banks/images/s1/SF3 Complete S1.cue
-      --base original: on the original S3 disc, S3JP (12 Nov 2026: such an image stops at boot, see base_cue); the
-      default is still the fan translation's S3 image
+      --base original (the default since 12 Nov 2026): on the original S3 disc, S3JP; --base translated: on the fan
+      translation's S3 image. The directory table's place follows the disc's text banks (text_room): work RAM-L when
+      every bank ends before 0x0020B400 (the translation's), else the RAM cartridge (the originals': the image then
+      needs the cartridge, and takes cart1st's 1ST)
       --scenario S2 (layer, banks, image): Complete S2 (12 Nov 2026: S2's opening fields; its own battle builds not yet):
       Work/banks/layer/S2, Work/banks/bankfiles_S2, Work/banks/images/s2/SF3 Complete S2.cue
 
@@ -465,15 +469,45 @@ def s3_files():
 
 
 def base_cue(which):
-    """the S3 image a Complete image is built on (12 Nov 2026): 'translated' (the default for now), the fan translation's
-    image x5lib.DISCS['S3']; 'original', the original disc S3JP (x5lib.original). An image on S3JP stops at its first scene
-    change (images s1p, s2h: 1ST's undefined-instruction report in scene 43.4): the original's text banks are 0xB5xx to
-    0xFFD0 bytes (the translation's at most 0xB35C), loaded at 0x00200000, and so overwrite GFS's directory table, which
-    OPT_SCENARIO_BANKS moves to 0x0020B400 (the 19 KB found free on the translated image; SCENARIO_BANKS.md 13.5). The
-    table needs another place before the original can be the base (Work/runs/sf3x_cleanup_notes.md)"""
+    """the S3 image a Complete image is built on: 'original' (the default since 12 Nov 2026), the original disc S3JP
+    (x5lib.original); 'translated', the fan translation's image x5lib.DISCS['S3']. (12 Nov 2026: images on S3JP, s1p
+    and s2h, stopped at their first scene change: the original's text banks, 0xB5xx to 0xFFD0 bytes, overwrote GFS's
+    directory table in work RAM-L; the table now goes to the RAM cartridge for such a disc: text_room,
+    SCENARIO_BANKS.md 13.11)"""
     sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
     import x5lib
     return os.path.splitext(x5lib.DISCS['S3'])[0] + '.cue' if which == 'translated' else x5lib.cue(x5lib.original('S3'))
+
+
+def base_bin(which):
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    return x5lib.DISCS['S3'] if which == 'translated' else x5lib.DISCS[x5lib.original('S3')]
+
+
+TEXT_AT, DIR_RAML, DIR_CART = 0x00200000, 0x0020B400, 0x22400000   # banks.h BANK_DIR_RAML, BANK_DIR_CART
+X5_HEADS = (TEXT_AT + 0x30, TEXT_AT + 0x24)                           # an X5 file's first word (x5lib.X5: S3's, S1's)
+
+
+def text_room(which, add):
+    """whether GFS's directory table fits in work RAM-L after the disc's text banks: (True or False, the largest bank,
+    its name). Text banks are the only files loaded into 0x00200000-0x0020FFFF (banks.h): S3's X5 files on the base
+    disc (every one counted, also those whose places the scenario's files take) and the added text files (the port's
+    banks: port_scenes.py KIND 'T', `_<scenario>T...`, with an X5 header; two of S2's CHP files start with the same
+    word). The translation's banks end by 0xB35C, the originals' reach 0xFFD0
+    (12 Nov 2026: no 19 KB elsewhere in RAM is free in every state, SCENARIO_BANKS.md 13.11): the table then goes to
+    the RAM cartridge"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'disc'))
+    import iso
+    sizes = [(f['size'], f['name']) for f in iso.Iso(base_bin(which)).walk() if f['name'].startswith('X5')]
+    for n, p in add.items():
+        if not (n.startswith('X5') or (n[:1] == '_' and n[2:3] == 'T')): continue
+        with open(p, 'rb') as f:
+            head = f.read(4)
+        if len(head) < 4 or struct.unpack('>I', head)[0] not in X5_HEADS: sys.exit(f'{n}: a text file without an X5 header')
+        sizes.append((os.path.getsize(p), n))
+    size, name = max(sizes)
+    return TEXT_AT + size <= DIR_RAML, size, name
 
 
 def s3_rows():
@@ -1136,6 +1170,16 @@ def image(a):
     for n in ids:
         if n in add: continue
         add[n] = scenes.get(n) or os.path.join(PORT, 'mod', n)
+    room, size, big = text_room(a.base, add)              # GFS's directory table: work RAM-L or the cartridge
+    if not room:
+        p = os.path.join(BANKS, 'new_opt', 'modules_cart', '1ST.BIN')
+        if not os.path.exists(p): sys.exit(f'{p}: the text banks leave no room in work RAM-L: run `cart1st` first')
+        replace['1ST.BIN'] = p
+    rep.append(f'GFS\'s directory table: ' + (f'work RAM-L 0x{DIR_RAML:08X} (the largest text bank, {big}, ends at '
+                                              f'0x{TEXT_AT + size:08X})' if room else
+                                              f'the RAM CARTRIDGE 0x{DIR_CART:08X} (the largest text bank, {big}, ends at '
+                                              f'0x{TEXT_AT + size:08X}, past 0x{DIR_RAML:08X}): the image needs the '
+                                              f'cartridge (1ST built with BANK_DIR_ON_CART)'))
     cart = {n: cart_words(p) for n, p in scenes.items()}
     cart = {n: w for n, w in cart.items() if w}
     rep.append(f'{SCEN} scene files: {len(scenes)} built ({sum(1 for p in scenes.values() if os.sep + "relink" + os.sep in p)} '
@@ -1191,7 +1235,7 @@ def order_root(track1, ids, reuse, s3):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', choices=['ref', 'copy', 'new', 'compare', 'layer', 'relink', 'banks', 'image'])
+    ap.add_argument('step', choices=['ref', 'copy', 'new', 'compare', 'layer', 'relink', 'banks', 'image', 'cart1st'])
     ap.add_argument('what', nargs='?')
     ap.add_argument('--opt', action='store_true', help='new: with OPT_SCENARIO_BANKS (and the layer\'s map)')
     ap.add_argument('--name', help='image: the folder under Work/banks/images (default s1)')
@@ -1201,9 +1245,9 @@ def main():
     ap.add_argument('--cache', help='the analysis cache folder under Work/banks (BANKS_CACHE)')
     ap.add_argument('--refout', help='the ref builds: folder under Work/banks (default ref)')
     ap.add_argument('--newout', help='the option-off new builds: folder under Work/banks (default new)')
-    ap.add_argument('--base', default='translated', choices=('original', 'translated'),
-                    help='image: the S3 disc the image is built on: the translated image (default) or the original, S3JP '
-                    '(not yet bootable: base_cue)')
+    ap.add_argument('--base', default='original', choices=('original', 'translated'),
+                    help='image: the S3 disc the image is built on: the original, S3JP (default; its text banks put GFS\'s '
+                    'directory table on the RAM cartridge: text_room), or the fan translation\'s image')
     ap.add_argument('--scenario', default='S1', choices=sorted(SCENARIOS),
                     help='layer, banks, image: the scenario the Complete image carries (default S1)')
     a = ap.parse_args()
@@ -1223,6 +1267,13 @@ def main():
         sys.exit(build(NEW, a.what, os.path.join(BANKS, 'new_opt' if a.opt else NEWOUT, a.what), a.opt))
     if a.step == 'compare':
         sys.exit(compare(a.what))
+    if a.step == 'cart1st':                       # 1ST with the directory table on the RAM cartridge (text_room)
+        if not os.path.exists(os.path.join(NEW, 'decomp', 'include', 'banks_map.h')): sys.exit('no new copy with the map')
+        out = os.path.join(BANKS, 'new_opt', 'modules_cart')
+        cmd = [sys.executable, '-I', os.path.join(NEW, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
+               '--out', out, '1ST']
+        sys.exit(run(cmd, os.path.join(out, 'build.log'),
+                     {'SCENES_CACHE': CACHE, 'HYBRID_EXTRA_CFLAGS': OPT_FLAGS + ' -DBANK_DIR_ON_CART=1'}))
     dict(layer=layer, relink=relink, banks=banks, image=image)[a.step](a)
 
 

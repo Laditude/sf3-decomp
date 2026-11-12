@@ -118,6 +118,10 @@ zero in **every** state: **0x0020B400-0x0020FFFF (19 KB, work RAM-L)**, plus 9 K
 zero block is a candidate, not proof (a buffer cleared after use looks the same); a write-watch trace is the next
 step. A no-cart build therefore has about 20 KB of guaranteed room unless the decomp frees more (debug modules and
 code, dead code, the scene area past a short scene file, data packed tighter). 126 records alone are 22 KB.
+**12 Nov 2026: only with the translation's text.** The 411 states were of the translated disc; the original Japanese
+text banks (0xC508-0xFFD0 bytes, each with its own kanji) fill 0x0020B400-0x0020FFFF, and over 1,458 states (364 of
+the original S3 disc) no other 1 KB of work RAM-L, sound RAM or VDP2 VRAM and nothing over 3.3 KB of work RAM-H is zero
+in all (SCENARIO_BANKS.md §13.11): with the original text a no-cart build has no guaranteed room at all.
 
 ## 7. Open
 

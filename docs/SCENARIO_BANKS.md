@@ -284,7 +284,8 @@ The builder should show that when the option is chosen.
 
 Where it lives: the layer and its state are resident. The candidates:
 - the 19 KB at 0x0020B400-0x0020FFFF that is zero in every scene state (work RAM-L; the layer runs only at scene
-  changes, so the slower RAM costs nothing that shows);
+  changes, so the slower RAM costs nothing that shows) (12 Nov 2026: only with the translation's text; the original
+  Japanese text banks fill it, and nothing else in RAM is free in every state: §13.11);
 - the space X002 frees when it links normally.
 
 ## 9. SF3X's cartridge routines and the new API
@@ -552,17 +553,18 @@ keeps such a cast and names only the number.)
 |---|---|---|
 | the layer's code and constants | 6,344 (12 Nov 2026, §13.9.1; of it the 45 entry stubs 540, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250, the map's look-up by runs about 90; the CD queue's stall watch, 216, retired) | 0x06024620, 1ST's old directory table |
 | its state | 9,116: the resident buffer 6,144 (3 sectors: S1's resident part is 4,384 with the map as runs, S2's 5,540; their new games 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 24 | the same |
-| **the layer, in all** | **15,440** of the old table's 15,600 (12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
-| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF (free on the translated discs only: the original Japanese discs' text banks reach 0x0020FFD0, §13.10) |
+| **the layer, in all** | **15,456** of the old table's 15,600 (12 Nov 2026: the table's place read from GFS's descriptor, §13.11; 15,440 on 12 Nov evening: `bank_s1_complete_save` retired, §13.10; 15,460 before; 15,420 before the module reload after a save read, 13.9.1; 15,592 with the stall watch and one map id a file; 15,056 before X007's reads) | |
+| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619, Complete S2 1,608 with its battle builds, §13.9) | work RAM-L 0x0020B400-0x0020FFFF when every text bank ends before it (the translation's); on the original discs, whose Japanese banks reach 0x0020FFD0, the RAM cartridge (§13.11) |
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
 | the scenarios' own items (§13.8.9-13.8.10) | 0 more: their rows (432) at the end of X002's relinked code region, their text (1,544) near the end of X003's, the icon tables' 72 more entries and moved spell tables in X011's, X021's and X026's; their 3 icons (734) after ITEM_CG.DAT's end, before 0x002E8000; their counts in bytes 238-255 of the depot and deals tables | |
 | stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
 
-New RAM against the original game: 15,440 + 19,452 - 15,600 = **19,292 bytes** (12 Nov evening; 19,312 before §13.10, 19,272 before 13.9.1; 19,444 with the stall
+New RAM against the original game: 15,456 + 19,452 - 15,600 = **19,308 bytes** (12 Nov 2026; 19,292 on 12 Nov evening; 19,312 before §13.10, 19,272 before 13.9.1; 19,444 with the stall
 watch; 18,908 before X007's reads), all of it the 19 KB of work RAM-L
-that is zero in every scene state; nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
+that is zero in every scene state of the translated discs (with the original discs' text the table goes to the RAM
+cartridge instead, §13.11); nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
 21,260.) The levers of §8 still apply: build-time file ids (the map: 716 bytes for S1 and 1,068 for S2 as runs, §13.9), the stubs
 (432) once the layer's link is settled, no story slot for the active bank (384).
 
@@ -1150,4 +1152,47 @@ original's text banks are larger (S3JP's X5 files 0xB5xx-0xFFD0 bytes, the trans
 at 0x00200000 and overwrite GFS's directory table, which the option moves to 0x0020B400 (§13.5: the 19 KB measured free
 on the translated image; checked in the stopped state: 17,692 of 17,692 bytes there equal X5SAMPLE.BIN's from +0xB400).
 The table needs another place (19,452 bytes) before the original disc can be the base; S2's and the PD's original banks
-are as large (S2JP to 0xFCF8, PDJP 0xE9D8).
+are as large (S2JP to 0xFCF8, PDJP 0xE9D8). (12 Nov 2026: §13.11.)
+
+### 13.11 The directory table on the original discs (12 Nov 2026)
+
+**No free place in RAM.** Every 256-byte block of work RAM-H and -L, sound RAM and VDP1/VDP2 VRAM was checked for
+being non-zero in 1,458 save states (scratch `Work/tmp/main/dirhome/ramscan.py`, `ramscan2.py`, `zeroruns.py`): 364 of
+the original S3 disc (`Work/states/s3jp`: boot, battle 1, captures), 879 scene states of the translated S3 (every scene
+row, `Work/runs/scenes`), 75 Complete S1 and 55 Complete S2 states (`Work/banks/test`), 85 of unified131. Zero in all of
+them: work RAM-H only 3,328 bytes (0x06001000-0x06001CFF, the slave stack's unused depth); work RAM-L, sound RAM and
+VDP2 VRAM nothing of 1 KB; VDP1 VRAM 10 KB (0x09400-0x0BBFF, the tail of the command table SGL sizes for 1,500
+polygons). What is free in some sets is a busy frame's buffer in others: SGL's polygon records (two halves, about 17 KB
+each at 0x060D7D00 and 0x060E5100, used by the scene states), the draw-job queue's slack (0x060F3B00-0x060F5FFF), X014's
+combat area in work RAM-L. The 19 KB at 0x0020B400 (SAVES_AND_CAPACITY.md §6, §13.5) is free only while the text banks
+are the translation's:
+- an original Japanese bank is its base font (5,824 bytes), the kanji it uses (15,552-22,128: each bank its own), the
+  trees (about 2.3 KB), the engine's shared messages (about 20 KB; X5JINMEI's names 30,914) and the scene's dialogue
+  (up to 12,612): S3JP 0xC508-0xFFD0 bytes, all 75 over 0xB400 (the translation's 0x88F8-0xB35C);
+- the 64 KB at 0x00200000 takes only text banks: X002's scene loader (the row's +6), 1ST's X5SAMPLE at boot (before
+  X002 runs: on S3JP 0xF91C bytes, so the table is lost before the first scene), X001's X5BTL99, X5JINMEI for X025-X027,
+  X1ASPI_H and X1BEERJI, X5KANSHO for X046; 1ST's start clears 0x00200000-0x002FFFFF;
+- the rest is as full by construction: S3JP's largest scene file 39,060 bytes of the scene area's 40,960 (the PD's
+  X1MOVSEL 39,924), its TON files 208,516 bytes of the tone area's 208,896 (SOUND.ENV's area map covers sound RAM from
+  0xB000 to its end).
+
+**Not by shrinking.** The engine's file ids are directory places: S3's 2-1185 stay where they are, so a table holds at
+least 1,186 entries (14,232 bytes) even with every place of a file only S3's rows load given to the scenario; 1ST's old
+table area (15,600) holds the layer (15,456); either of the two needs about 15 KB more than the original game leaves on
+the Japanese text. The reclaims looked at: one resident copy of the banks' shared part (little: the kanji are per bank),
+SGL's polygon limit 1,500 -> about 1,230 (19 KB, but models drop in busy frames: a visible change, the user's), the
+draw-job queue's slack (unbounded: BUGS_AND_FIXES §7).
+
+**Two places, chosen by the builder from the disc's text** (`banks.h` BANK_DIR_*, `banks_build.py text_room`):
+- work RAM-L 0x0020B400-0x0020FFFF when every text bank on the disc ends before it (S3's X5 files of the base disc,
+  all counted, and the port's `_?T` text files): the translation's text. By construction: the builder checks each one;
+- else the **RAM cartridge**, 0x22400000 (A-bus CS0, cache-through): the original discs. S3 never uses the cartridge,
+  and the option-on builds name no cartridge word (the image report's check). 1ST is built with `BANK_DIR_ON_CART`
+  (`banks_build.py cart1st`, Work/banks/new_opt/modules_cart): it differs from the work RAM-L build in one word, the table
+  in s1st_cd_init's pool (0x06011C08). The image then needs the cartridge (its report says so).
+The layer finds the table through GFS's descriptor (0x06024618, which s1st_cd_init fills): one layer build for both
+(15,456 bytes; `bank_directory`'s descriptor static, as GFS keeps its address). Same entry count (1,621) in both places.
+
+`banks_build.py image` builds on S3JP by default (`--base translated` for the translated image). Open: on real
+hardware the cartridge wants SCU's A-bus set-up before 1ST's GFS start (the values are in Sega's cartridge
+documentation; emulators don't need it); not done.

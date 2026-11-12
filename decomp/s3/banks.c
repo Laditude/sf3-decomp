@@ -130,7 +130,7 @@ static void slots_forget(const u16 *ids, u32 n)
  * build by the engine's id; off: the saved entries back */
 static void bank_swaps(u32 on)
 {
-    u8 *dir = (u8 *)BANK_DIR_TABLE;
+    u8 *dir = (u8 *)BANK_DIR_NOW;                           /* work RAM-L or the cartridge (banks.h) */
     const u16 *p = on && bank_block ? (const u16 *)at(bank_block->swaps_at) : 0;
     u32 k, j, n;
     for (k = 0; k < bank_nswapped; k++)
@@ -154,8 +154,11 @@ static void bank_swaps(u32 on)
  * file ids stay the same, then the bank's: section 4). Back to the root through the directory's parent entry (1) */
 static void bank_directory(u32 dir)
 {
-    static const u32 desc[3] = { 0, BANK_DIR_ENTRIES, BANK_DIR_TABLE };
+    static u32 desc[3];                                    /* GFS keeps the descriptor's address */
     if (dir == bank_dir_now) return;
+    desc[0] = 0;
+    desc[1] = BANK_DIR_ENTRIES;
+    desc[2] = BANK_DIR_NOW;
     if (bank_dir_now) fs_dir_change(1, desc);
     if (dir) fs_dir_change(dir, desc);
     fs_dirtab_set(desc);
