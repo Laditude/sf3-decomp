@@ -5,7 +5,11 @@
   "name": "Friendship Randomizer",
   "status": "planned",
   "summary": "Randomizes the friendship types.",
-  "description": "Randomizes the friendship types.",
+  "description": [
+    "Two parts, each on its own: the support types and the friendship growth rates.",
+    "Types: each character gets 1 or 2 types at random (nobody 0), drawn evenly from the types that work; the restored types only when Restored Friendships is installed.",
+    "Growth rates: each pair gets a new random rate between today's lowest and highest (not a shuffle of the existing ones)."
+  ],
   "applies_to": [
     "S1",
     "S2",
@@ -15,5 +19,6 @@
   "source": {
     "type": "project"
   },
-  "x-type": "Friendship"
+  "x-type": "Friendship",
+  "x-decided": "11-12 Nov 2026 (the user, item sheet): both parts separately; 1 or 2 types at random; uniform weighting; restored types only with Restored Friendships installed; rates redrawn at random within the lowest-highest range, not shuffled."
 }
