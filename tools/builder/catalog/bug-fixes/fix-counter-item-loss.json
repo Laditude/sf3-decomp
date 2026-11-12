@@ -7,10 +7,12 @@
   "order": 14,
   "summary": "A monster killed by a counter (or on an AI ally's turn) drops its item, and the Ruins of the Wise gifts reach the character who earned them.",
   "description": [
-    "In the original, a monster that dies on its own turn, for example to a counter, never drops its item, and the Ruins of the Wise boss gift goes into the dead boss's bag. With this fix the character who countered receives the item; in the Ruins of the Wise a full bag sends it to HQ."
+    "In the original, a monster that dies on its own turn, for example to a counter, never drops its item, and the Ruins of the Wise boss gift goes into the dead boss's bag. With this fix the character who countered receives the item; in the Ruins of the Wise a full bag sends it to HQ. If the boss dies on its own turn without a counter, the gift goes to HQ."
   ],
   "changes": [
-    "Item drops and the Ruins of the Wise gifts when a monster dies on its own turn"
+    "Item drops and the Ruins of the Wise gifts when a monster dies on its own turn",
+    "Ruins of the Wise: the gift goes to HQ when the receiver's bag is full",
+    "Ruins of the Wise: the gift goes to HQ when the boss dies on its own turn without a counter"
   ],
   "discs": [
     "S3"
