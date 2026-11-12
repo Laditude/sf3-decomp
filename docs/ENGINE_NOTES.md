@@ -1560,6 +1560,21 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     0x060821E8 Soul Steal (5); 0x0608428A Shining (9): damage + the caster's current MP; 0x06084454 /
     0x060845F2 *Orb (44); 0x0608447E / 0x060846B4 Drain (16); 0x060844FE Keppyoudo (68), Acid Breath (36);
     0x060868B6 *Raise 1/2 (26/27).
+  * **Blaze thaws frozen feet in S1 and S2, not in S3** (12 Nov 2026, read from the original discs' X013). The
+    spell's per-target hit (S3 x013_spell_hit 0x0608443C; S1 0x06084644, S2 0x06084808; same shape: command 33, the
+    damage command 23, then a switch on the spell id 0x06087E8A) has, after the damage, two frozen-feet cases that S3
+    lacks: **Blaze (1)**: if the target's record +0xA9 is non-zero, store 0 there (at once, no command 64) and show
+    message 0x7D7 (S1) / 0x86B (S2) through the message command (S1 0x06081498, S2 0x06081634; no command 36 first)
+    = "'s frozen feet thaw!". No level test, no roll, no test of the damage or of the target going down (the hit runs
+    before the down check), no element test: only the id. **Freeze (2)**: on a target whose terrain (X022
+    0x0607009C, from the target's map x/z) is 10, +0xA9 = 1 (stored directly), command 36, message 0x7C6 (S1) /
+    0x85A (S2) = "'s feet are frozen in place!". S3 has neither: Freeze (2) is plain damage and Keppyoudo (68) sets
+    the status (command 64) instead; the monster special 0x06085D00 reads terrain 11 (S1's copy 0x06085B04 has the
+    same shape). No other S1/S2 spell or fire attack clears +0xA9: the other X013 words 0x00A9 are the snapshot copy
+    (S1 0x06080684, S2 0x060806A6, S3 0x06080650) and the turn-end tick (S1 0x06080FDA, S2/S3 0x0608108C). S3's text
+    banks still carry the message at the same relative id, 0x904 (S1 0x7D7 + 0x12D; 0x8F3 "frozen in place" - 0x7C6
+    = 0x12D), unused by S3's code; 0x915 is the turn-end version with a pause. Option FIX_BLAZE_THAW puts the Blaze
+    case back (spell 1, +0xA9 non-zero -> 0, message 0x904); Freeze's is not restored.
   * before the handler, in the cast set-up 0x06083D7C: Fake Charm (59) picks another spell, Blessing (70)
     on a target of a side other than 0 and 8 becomes 73 (corrected 27 Oct from the decomp), Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
     are not reached by behaviour ids (below).

@@ -93,4 +93,14 @@
 #define OPT_FIX_KRAKEN_SLOW 0
 #endif
 
+/* X013 0x0608443C (x013_spell_hit): Blaze (spell 1) thaws a target's frozen feet (record +0xA9 cleared, message 0x904
+ * "'s frozen feet thaw!"). S1 (X013 0x06084644) and S2 (0x06084808) do it for Blaze at every level, on every target
+ * the spell hits, whether it goes down or not, with no chance roll; S3 dropped it and has Keppyoudo (68) freeze feet
+ * instead (S1/S2's Freeze (2) froze them on terrain 10). No other spell or fire attack thaws. The user's request,
+ * 12 Nov 2026. BUGS_AND_FIXES §1 "Blaze no longer thaws frozen feet"; catalog bug-fixes/blaze-thaw.json. Not in any
+ * profile yet (the user decides presets) */
+#ifndef OPT_FIX_BLAZE_THAW
+#define OPT_FIX_BLAZE_THAW 0
+#endif
+
 #endif
