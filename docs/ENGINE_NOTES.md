@@ -1687,6 +1687,20 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
     1ST 0x060124DC (X014 0x060896C6); the blocks are SH-2 code linked against X014 (~150 address words
     each). S3 has 69 blocks (slots to 67 used), the PD 72 (68-70 its own; every block differs from S3's,
     mostly X014 addresses; 33 and 65 also in code). A PD block needs its X014 addresses translated.
+    **Inside a block** (code, from the decomp, 12 Nov 2026; `decomp/s3/effect/`, `tools/decomp/effects.py`): three
+    stubs (0x06048D00 start with the effect code in r4, 0x06048D0C returns 0, 0x06048D18 the end), "EFC-ERR" (not
+    in block 2), then a library of 68 functions at the same addresses in 68 blocks (block 2's 0x4C8 on; 21 and 57
+    lack a few), the effect's own code, SHC's logical-shift helper and the variables after the code. The library:
+    the magic circle (MGCIRCLE.BIN 0x19C queued to 0x00290000 after X039's PCM wait and sound 0x213; its palette to
+    X014's palette 98, its picture unpacked to 0x060A0000 and into VDP2 VRAM 0x25E00000 as a rotation plane, a draw
+    task turning and pulsing it at the near side's position, lights tinted from its palette entry), the stage's
+    colour fade (ramps 15 -> 48, X014 export 40), a wave task writing 240 line rows at 0x060B5000, the summon's
+    model keep/give-back (X014 exports 0, 36, 37, 34), points on the two models (parts 32/17/48/0x81/9; far 9/1),
+    the camera's fit and ease (X014 0x0609D4D0/0x0609D4E0, exports 54, 88, 89), the view matrix towards the
+    target, the zoom eased to a view angle, sound once / every n, DSP jobs and texture handles 50-99 (EFC-ERR 1/2
+    past them), and the clean-up (tasks removed, floors reloaded, lights back). X014's variables are reached through
+    its export table's data words (exports 92-132). Its handle allocator returns the count before the increment
+    (handles 50-99 are the effect's own) and calls 1ST's only past 99.
   * Status functions the monster specials use (0x06083760..): poison 0x06085C74(r4: 0 weak 1 / 1 strong
     5; Luck roll table *0x06087264, skips a unit already as poisoned), paralysis 0x06085BEC (roll,
     +table turns, max 5, message 0x8EC), frozen feet 0x06085D00(r4: 0 only on terrain 11, 1 any; skips
