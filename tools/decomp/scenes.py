@@ -9,7 +9,7 @@ Scenario 2 and the Premium Disc that the unified build runs on S3's engine, buil
     python -I tools/decomp/scenes.py [--disc D] cover [FILE...]        how much of the files' code is C -> OUT/cover.txt
 
 D: S3 (the default; or SCENES_DISC), S1, S2 or PD. For S3, OUT is Work/decomp_build/S3/scenes and the originals come
-from the player's S3 disc (copied to Work/S3/scenes).
+from the original S3 disc, S3JP (copied to Work/S3/scenes; its scene files equal the translated image's).
 
 **The library** (decomp/s3/scenes/lib*.c): Sega linked the same object files (scene objects, the debug screens, the
 battle helpers...) into most scenes, each copy at another address. A library function is written once, marked
@@ -155,16 +155,43 @@ def port_files(disc):
     return out
 
 
+# scene files the fan translation changes (docs/TRANSLATION_CHANGES.md, 12 Nov 2026); the ports were made from the
+# translated images (tools/build_unified.py)
+TRANSLATED_SCENES = {'PD': ('X1SEWIN.BIN',)}
+
+
+def untranslate(disc, name, data):
+    """a ported scene file with the translation's changes undone: where the translated disc's file differs from the
+    original disc's (x5lib.original), the original's bytes; the port's own changes (retargeted words) must not fall
+    there (checked)"""
+    if name not in TRANSLATED_SCENES.get(disc, ()): return data
+    import x5lib
+    from iso import Iso
+    def read(tag):
+        iso = Iso(x5lib.DISCS[tag])
+        e = next(e for e in iso.walk() if e['name'].split('/')[-1] == name)
+        return iso.read(e['lba'], e['size'])
+    t, o = read(disc), read(x5lib.original(disc))
+    if len(t) != len(o) or len(data) != len(o): sys.exit(f'{disc} {name}: sizes differ, no in-place undo')
+    out = bytearray(data)
+    for i in range(len(o)):
+        if t[i] != o[i]:
+            if data[i] != t[i]: sys.exit(f'{disc} {name}: the port changes 0x{i:X}, which the translation changes too')
+            out[i] = o[i]
+    return bytes(out)
+
+
 def originals(disc=None):
-    """{name: bytes} of every X1*.BIN: S3's copied from the player's disc to Work/S3/scenes the first time; a ported
-    disc's from its bank (port_files), copied to Work/decomp_build/<disc>/originals when they differ"""
+    """{name: bytes} of every X1*.BIN: S3's copied from the original disc (S3JP; its scene files equal the translated
+    disc's) to Work/S3/scenes the first time; a ported disc's from its bank (port_files) with the translation's changes
+    undone (untranslate), copied to Work/decomp_build/<disc>/originals when they differ"""
     disc = disc or DISC
     folder = folders(disc)[0]
     if disc != 'S3':
         files = port_files(disc)
         os.makedirs(folder, exist_ok=True)
         for n, (p, _) in files.items():
-            d, q = open(p, 'rb').read(), os.path.join(folder, n)
+            d, q = untranslate(disc, n, open(p, 'rb').read()), os.path.join(folder, n)
             if not os.path.exists(q) or open(q, 'rb').read() != d: open(q, 'wb').write(d)
         for n in os.listdir(folder):                         # a scene the port no longer carries
             if n.startswith('X1') and n.endswith('.BIN') and n not in files: os.remove(os.path.join(folder, n))
@@ -176,7 +203,7 @@ def originals(disc=None):
         import x5lib
         from iso import Iso
         os.makedirs(folder, exist_ok=True)
-        iso = Iso(x5lib.DISCS['S3'])
+        iso = Iso(x5lib.DISCS[x5lib.original('S3')])
         for e in iso.walk():
             n = e['name'].split('/')[-1]
             if n.startswith('X1') and n.endswith('.BIN'):
