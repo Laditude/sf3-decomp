@@ -89,7 +89,7 @@ is not documented yet); lines and pages are line breaks. **Encoded** (machine si
 ## Columns
 
 Readable: Scene (place), Type, Who, Text / direction, Notes (the writer's), Literal names. Machine (grouped, collapsible with the
-outline button above column F; header in grey): Row id, Disc, Scene row, Event, Call, Arguments, Bank, Msg, Encoded,
+outline button above column G; header in grey): Row id, Disc, Scene row, Event, Call, Arguments, Bank, Msg, Encoded,
 Portrait, Flags, Target, Files, Entry points, Function, Depth, Source.
 
 **Row id** is stable across regenerations while the code does not change: `disc:bank:msg` for lines
