@@ -15,6 +15,8 @@ BEGIN, END = '<!-- columns:begin -->', '<!-- columns:end -->'
 def kind(c):
     if not c.stored: return 'info'
     if c.fmt == 'raw': return f'raw {c.size} B'
+    if c.fmt == 'text': return 'text'
+    if getattr(c, 'fixed', False): return 'fixed 16.16'
     sz = {0.5: 'nibble', 1: '8', 2: '16', 4: '32'}.get(c.size, str(c.size))
     return {'u': f'u{sz}', 's': f's{sz}', 'x': f'id/hex {sz}'}.get(c.fmt, c.fmt) if sz != 'nibble' else 'nibble'
 

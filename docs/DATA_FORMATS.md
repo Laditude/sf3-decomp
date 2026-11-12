@@ -287,12 +287,8 @@ Not yet CSV (all decoded somewhere; same pattern as `DATA_TABLES.md`):
 |---|---|---|---|
 | battle terrain costs and land effect, map objects, monster sets | each battle's X1 (header slots 37, 32, 42) | `ENGINE_NOTES.md` "Chests, barrels and map painting", `BATTLE_EDITOR_ORIGINAL.md` | high |
 | scene objects (places, objects) | each X1 (`lib_objects.c` lists) | `ENGINE_NOTES.md` "Scene files" | medium |
-| dialogue face table (face -> KAO file, offset, size) | X022's last 3,600 bytes (S1, S2: 3,072) | §6, `ENGINE_NOTES.md` | high (with the portraits) |
-| NPC face table (sprite code -> face) | X002 0x0602D3B0 | `ENGINE_NOTES.md` "KAO dialogue portraits" | high |
-| status portrait slots [file][character][tier], monster -> FACE64M | X017 0x0608D8C8, 0x0608E8C8 (copies in X008, X025) | `ENGINE_NOTES.md` | high |
 | sprite rows: party (CBP), field (CBF), leaders (CBW), monsters (ENEMY*.CHP) | X007 0x0605C650, X022 0x06075EE0, X008 0x0605B0F4, X007 0x0605CCE0 / 0x0605CFE0 | `ENGINE_NOTES.md` "Character sprite sets" | high |
 | combat model tables (monster -> model, character rows, summons) | X014 0x06099DE0 and the character rows | `ENGINE_NOTES.md`, `MONSTER_GRAPHICS_S2.md` | high |
-| stage and background tables | X014 0x06097BB0, 0x06097C64, 0x06097C28, background records | `ENGINE_NOTES.md` | medium |
 | music tables (groups, tones, battle music) | 1ST 0x06021558-0x0602190B, X007 | `MUSIC_AUDIT.md` | medium |
 | voice clip tables | X039 0x0608A00C, X045 | `ENGINE_NOTES.md` "combat voices" | low |
 | movie tables | X009, X049 | `ENGINE_NOTES.md` movies | low |

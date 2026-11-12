@@ -55,6 +55,7 @@ player's discs --extract.py--> Work/data/<disc>/*.csv --merge.py (+ data/overrid
 | `tools/data/schema_doc.py` | writes §11 from the tables' column definitions (`--check`: is this file current) |
 | `tools/data/common.py` | discs, text, column codecs, CSV, the round trip, `ArrayTable` (records by id) and `ListTable` (records to an end mark) |
 | `tools/data/items.py`, `spells.py`, `specials.py`, `classes.py`, `characters.py`, `monsters.py`, `friendship.py`, `art.py` (§9a) | the tables: reader, writer, columns; `python -I <table>.py [DISC]` runs the round trip |
+| `tools/data/scenefiles.py`, `battles.py`, `shops.py` (§9c) | the scene table, the scene files' tables, the battle placement tables, the shops: written back in place |
 
 Discs: `tools/text/x5lib.py` `DISCS` (the translated images: S1 MK-81383, S2 GS-9188, S3 GS-9203, PD 6106979). Run
 everything with `python -I`.
@@ -297,12 +298,113 @@ Info columns name the files (`map_name`, `stage_name`), the background asset (`B
 The merged copies stack the discs (`sf3sync_id` = `<disc>/<key>`: file ids are each disc's own); they are not in
 `MERGED_TABLES` yet (no override files).
 
+## 9c. Scenes: the scene table, the scene files' tables, battles, shops (12 Nov 2026)
+
+`tools/data/scenefiles.py` (X002's scene table and every X1*.BIN's field tables), `tools/data/battles.py` (the battle
+placement tables), `tools/data/shops.py` (X023's lists and the scenes' shop calls). Tables like the others: per disc
+(`Work/data/<disc>/<table>.csv`, raw values, nothing changed), the round trip (CSV -> the bytes, compared with the
+disc), `extract.py` writes them, `merge.py` stacks them. **Every table round-trips on all four discs** (12 Nov 2026,
+`Work/data/report.txt`; `python -I tools/data/<module>.py [DISC]` runs one module's).
+
+**The tables keep their places.** Each table is written back where it is in its file (the decomp's builds keep the data
+in place too): a list may get shorter (zeros after its end mark) but not longer than the bytes it has; a fixed array
+(the battle tables' 52 slots, 16 regions ...) holds what it holds. Where each table is, how much room it has and the
+bytes nothing reads (below) are machine values in one manifest per file: `Work/data/<disc>/scenes/manifests/<FILE>.json`
+(the scene files, S1's X002.BIN for its warps), `Work/data/<disc>/shops/manifests/X023.BIN.json` and `shop_calls.json`.
+The writers take the values from the CSV and the places from the manifests; they patch the original file.
+
+**Keys and merged copies.** Rows are keyed by the file (`X1BEER.BIN`), the list's address where a file has several
+(`list`: the address in the scene's memory, as the scene's code names it; the header's comes first), and the place in
+the list. Scene files, file ids, message ids, flags and monster ids are each disc's own, so the merged copies stack the
+discs: `sf3sync_id` = `<disc>/<key>` (`S3/X1BEER.BIN/0x060625C8/0`), `scenario` the disc, and the key again in that
+disc's `<disc>_id` column (blank on the others). Not in `MERGED_TABLES` yet (no override files).
+
+| Table | Key | One row is | Where | S1 | S2 | S3 | PD |
+|---|---|---|---|---|---|---|---|
+| `scenes` | row | a scene (room, town, battle, cutscene): location, X1 file, battle id, X5 bank, music, map, mode, sprite sheet | X002 16-byte rows (S3 0x0602F7D0) | 173 | 206 | 169 | 30 |
+| `scene_fronts` | entry | a battle row's map, music and sheet per front (1-4) | X002 40-byte entries after the scene table's pointer | 8 | 11 | 9 | - |
+| `warps` | file, index | a way out: the section (the row being left), exit, the scene and entry it leads to, the guard flag | header slot 2 (+0x18); S1: one table in X002 0x0602DBB8 | 631 | 865 | 888 | 62 |
+| `entries` | file, index | where the leader stands for an entry number | field header slot 4 (+0x30; S1 slot 3) | 844 | 759 | 605 | 19 |
+| `place_names` | file, index | a place the guide names (message, flag, map id or x, z) | field header slot 8 (+0x60) | - | 127 | 84 | 0 |
+| `actors` | file, list, index | a person or object placed (code, condition, script, x, y, z, angle) | field header slot 3 (S1 2); the casts passed to X022 exports 8 / 9 | 1546 | 2052 | 2064 | 53 |
+| `talk` | file, list, index | an event: talking to an actor, an item used on it, a chest or a cell examined (kind, who, condition, action) | header slot 1 (+0x0C); the tables passed to X022 export 10 | 2542 | 3037 | 2723 | 1 |
+| `battle_units` | file, table, slot | a unit placed: who, cell, item, arrival, AI mode, facing, side, flags | the placement tables (`BATTLE_TABLES.md` §1) through P (battle header slot 3, S1 slot 2) | 1404 | 1361 | 2392 | 229 |
+| `battle_ai_triggers` | file, table, slot, trigger | a trigger set (region, action, param, mode); the unset ones (0xFF) have no row | slot +19 | 543 | 407 | 538 | 20 |
+| `battle_ai_orders` | file, table, slot, mode | an order set (target, p1, p2); unset (0xFF 0xFF 0) no row | slot +35 | 617 | 928 | 945 | 45 |
+| `battle_regions` | file, table, region | a region (kind, 4 corners) | table +0xA9A (S1 +0xEAA) | 213 | 192 | 276 | 10 |
+| `battle_points` | file, table, point | an AI point | +0xBBA | 213 | 361 | 426 | 18 |
+| `battle_paths` | file, table, path | a path (stop, count, 4 points) | +0xC3A | 61 | 94 | 135 | 8 |
+| `battle_spawns` | file, table, spawn | a spawn point and its flag | +0xEFA, P+8's byte arrays | 325 | 339 | 204 | 0 |
+| `battle_sides` | file, side | per side: the sides it doesn't attack, the sides it supports | P+0x0C, P+0x10 u16[16] | 576 | 512 | 656 | 160 |
+| `shop_lists` | list | a shop's stock (items, space-separated) | X023's shop pointers (S3 0x0607D718) | 40 | 40 | 40 | 40 |
+| `shop_deals` | list | a town's deals (S3, PD: its flag) | X023 deal lists | 13 | 14 | 14 | 14 |
+| `shop_rare` | list | a town's rare items and their flags | X023 rare-item lists | 12 | 13 | 13 | 13 |
+| `shop_calls` | file, call | a scene's call that opens a shop: keeper, shop id, first line, first label | the scene's code (X023 exports 1, 2) | 30 | 27 | 24 | - |
+
+**How the tables are found.** A scene file's header is a row of 12-byte slots, each a jump stub or a data word; the
+layout tells field from battle (S2, S3, PD: field `SDDDDSSSD` = init, talk, warps, actors, entries, start, objects x2,
+places; battle `SDDDS...` = init, talk, warps, P, hooks; S1: field `SDDDSSS` = init, talk, actors, entries, start,
+objects x2, battle `SDDS...` = init, talk, P, hooks). More talk tables and actor lists are passed in code: to X022
+export 10 (set_talk: the HQs' and inns' tables by story stage), 8 (cutscene_start: a cast that replaces the scene's
+people) and 9 (actors_add), the same three slots on every disc; they are found from the scene code's calls (the
+register r4 at each call, followed through a helper that passes its own r4 on), and each must be well formed (a talk
+table: 12-byte records with +6 zero, ended by `FFFF0000` and 8 zero bytes; an actor list: 24-byte records ended by
+code -1). The library's cutscene openers copy a cast template to the stack (a block move with r4 = r15, r5 = the
+template) and pass the copy: the template is the list (`source` "cutscene_start (copied)"). Beside the header's: talk
+tables S1 38, S2 35, S3 35, PD 0; casts S1 106, S2 130, S3 296, PD 35. Calls left unresolved: S1 1 (X1S_RM04), S2 5
+(X1AIROJI, X1STJI, X1SUWAN, X1SWA_JI and X1BTL228's actors_add), S3 and PD 0 (`problems.txt`). Checked against S3's scene
+C: every table its calls name (23 set_talk, 123 cutscene_start / actors_add) is found (an empty list, as X1D_SAN's
+cast at 0x06062110, has no rows: its end mark is all it has).
+
+**What the ids refer to** (the column reference, §11, has every column):
+- `scene`, `section` / `from_scene`, `row`: rows of `scenes` (the disc's scene numbers). `entry`: the `entries.entry`
+  of the scene led to. `exit`: the way out the field takes (its exits, the scene's exit requests; a battle's 1 won, 2
+  lost, 62 egress); 63 any.
+- `x1`, `x5`, `mpd`, `chr`, `map1-4`, `chr1-4`: the disc's file ids (directory indexes; info columns name the files).
+- `music`: music ids (`MUSIC_AUDIT.md`). `location`: the place name, text `PLACE + location - 1` of every bank.
+- `battle`: the battle id (won: flag 0x380 + id). `mode`: game state +0x103 (1-3 fronts, 4 extra monster sets).
+- Message ids (`talk.action` 0x100-0xFFFF, `place_names.message`, `shop_calls.first_line` / `first_label`): the
+  row's dialogue bank (`scenes.x5`). Flags (`condition`, `flag`, `guard`, the battle `param` of flags 0x8 / 0x2000):
+  event flags (`tools/text/flagindex`, `TEXT_BANKS.md`); 0xFFFF none.
+- `actors.code`: 0-59 a character (`characters`), else a sprite id of the row's sheet (`scenes.chr`; `npc_faces`
+  maps a sprite's key to its portrait). `talk.who`: an actor id (61, 62 ... in the order of the scene's list; info
+  `actors.actor`) or a cell / chest id (the map's event grid, `DATA_FORMATS.md` §6e).
+- `battle_units.unit`: a monster id on that disc (`monsters`; X019 records), or the codes in §11. `character`: a
+  character id. `item` (and the shops' items, the chests' `talk.action` low 9 bits): `items` ids.
+- `script`, handler actions (0x06xxxxxx): addresses in the scene's code or data (the scene C names them).
+- `shop`: a shop id (its list: id % 100, + 20 from 100); `keeper`: an actor id.
+
+**Bytes nothing reads** (kept in the manifests, laid back by the writers): the battle tables' slots, regions, points,
+paths and spawn points past their counts (leftover placements on every disc, the most in S3's X1BTL330-339 and
+X1BTL399; 0xFFFF fill in the points), the spawn-flag bytes past the count, a warp table's end word (S2 X12BAL_2's
+table ends on 0xFFFFFFFF, which ends it for X002's resolver). Constant on every disc and kept as columns: `talk.unused`
+(0), `battle_units.unused47` (0), `battle_regions.unused` (0), `battle_paths.unused` (-1). `actors.unused` (+22) is
+not read by X008 but varies (kept as a column). The S3-layout tables' last 8 bytes (zero on every disc) are not written.
+
+**Disc notes.** S1 keeps its warps in X002 (one table, sections by scene) and has no place names; its battle tables
+have 72 slots (regions 0x410 later, no 8-byte tail); its actor ids count only the actors shown (`ENGINE_NOTES.md`
+"Scenario 1's engine"). X1BTL99 (the debug battle, the same file on S1, S2 and S3) is S1-shaped and loads at
+0x06060000. S2 X1SAR_S2.BIN has no header the tables use (no tables). The PD has no scene_fronts table and no shop
+calls (its X023 lists are S3's).
+
+**Writing order.** `battle_units` before `battle_ai_triggers` and `battle_ai_orders`: a unit added past the disc's
+count starts with no orders and no triggers (its stale slot's AI is not taken over); its rows in the AI tables then set
+them. Lists that share bytes (`shop_lists` whose `shared` names other lists) must stay equal.
+
+**Open.** The scene's other tables are not CSV yet: the battle files' terrain costs (header slot 37: 14 movement types x
+16 terrain bytes), map objects (slot 32), the monster sets of slot 42, the scene objects (`lib_objects.c` lists), the
+HQ bookcase entries (X025). `shop_calls` patches the call's literal or immediate in the original scene file; a decomp
+build has the values in its C (the C would take them from the CSV: not wired). Tables passed in code through a data
+table or a register no call site resolves are not found: the scan lists the calls whose r4 it could not resolve in
+`Work/data/<disc>/scenes/problems.txt` (in battle files the same three addresses are X012's exports, called without a
+table, so not every one there is a miss).
+
 ## 10. Later work
 
 - **Not located on S1 and S2:** the specials' status lists, the creature lists, the effect-slot tables (X014), the
   monster sprite and model aliases. Their columns are empty there.
-- **Linked tables not done yet:** shops (X023 shop, deal and haggle lists: `tools/randomizer/scenario.py` reads them),
-  terrain costs and land effect (per battle scene file: the battle editor), the X013 table at 0x06087A58 ({spell, level,
+- **Linked tables not done yet:** terrain costs and land effect (per battle scene file, header slot 37: the battle
+  editor; the shops and the scene files' other tables are §9c), the X013 table at 0x06087A58 ({spell, level,
   ?, ?} rows before the effect list: meaning unknown), monster art tables not in §9a (X007 battle music, X014 unit
   kinds and scale: `MONSTER_BANKS.md`), friendship-level names, the difficulty multipliers. The NPC faces, portraits,
   sprite rows, icons (items and spells, with their copies) and model tables are §9a.
@@ -1051,5 +1153,438 @@ Key: monster.
 | `monster` | id/hex 16 | the monster id (S2's own) | X014 S2 0x0609A528 (u16 pairs to 0xFFFF); not listed: the monster's own id +0 |
 | `monster_name` | info |  |  |
 | `model` | id/hex 16 | its model: X8PC(700 + model) | X014 S2 0x0609A528 (u16 pairs to 0xFFFF); not listed: the monster's own id +2 |
+
+### battle_scenery
+
+Key: map.
+
+Record: X014 battle scenery records (S3 0x06099EDC, S2 0x060999A0, PD 0x0609A110); x014_stage_of 0x06090468. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `map` | id/hex 32 | the battle map's file id (its MPD; the PD's battles 4401-4410 their own keys) | +0 |
+| `map_name` | info | the map file |  |
+| `stage` | id/hex 32 | the stage: an X2ST file id, or the address of a per-terrain list (terrain_stages) | +4 |
+| `stage_name` | info | the X2ST file, or "terrain list" |  |
+| `background` | u16 | the background: BTLENKEI.DAT entry | +8 |
+| `background_asset` | info | the picture (tools/data/stages.py) |  |
+| `mode` | u16 | how the background is drawn (x014_backdrop: 1 the first bank, 2 the second, 3 both; 0 none) | +10 |
+| `flag` | id/hex 16 | a flag word (0-3 on the discs) | +12 |
+| `end` | id/hex 16 | 0xFFFF on every record | +14 |
+
+### terrain_stages
+
+the per-terrain stage lists the records point at: 8 X2ST file ids each
+
+Key: list, terrain.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `list` | id/hex 32 | the list's address (battle_scenery.stage) |  |
+| `terrain` | u8 | the terrain type (0-7) |  |
+| `stage` | id/hex 32 | the X2ST file id for that terrain | X014 |
+| `stage_name` | info | the X2ST file |  |
+
+### s1_battle_scenery
+
+Key: map.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `map` | id/hex 32 | the battle map's file id | X014 S1 0x06097A8C pairs; 0x0609216C +0 |
+| `map_name` | info |  |  |
+| `scenery` | id/hex 32 | its scenery number (s1_scenery_stages; background X4ENnnn) | X014 S1 0x06097A8C pairs; 0x0609216C +4 |
+| `stage_name` | info |  |  |
+| `background_name` | info |  |  |
+
+### s1_scenery_stages
+
+Key: scenery.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `scenery` | id/hex 16 | the scenery number: n, 0x100 + n (the 100 series), 0x200 + terrain |  |
+| `stage` | id/hex 32 | its X2ST file id (0xFFFFFFFF none) | X014 S1 0x06097BB0 / 0x06097C64 / 0x06097C28 |
+| `stage_name` | info |  |  |
+| `background_name` | info | the X4EN file of that scenery (0x2nn: none) |  |
+
+### s1_gdi_terrain
+
+Key: terrain.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `terrain` | u8 | the terrain type |  |
+| `scenery` | id/hex 32 | the scenery number for that terrain on GDI.MPD | X014 S1 0x06097B70 (16 u32) |
+
+### scenes
+
+every scene (room, town, battle, cutscene): its files, music and battle
+
+Key: row.
+
+Record: X002 scene table (S3 0x0602F7D0, S2 0x0602EBD8, S1 0x0602CFA4, PD 0x0602F8BC), read at 0x0602CB2C / 0x0602CE78. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `row` | u16 | the scene number (game state +0x10; the warps' scene) |  |
+| `location` | u16 | the place (the save files' and the guide's name: text PLACE + location - 1; 0 none) | +0 |
+| `place` | info |  |  |
+| `x1` | id/hex 16 | the scene file (X1*.BIN) by file id | +2 |
+| `x1_name` | info |  |  |
+| `battle` | id/hex 16 | the battle id (0: not a battle; flag 0x380 + id when won); to game state +0x18 | +4 |
+| `x5` | id/hex 16 | the dialogue bank (X5*.BIN) by file id | +6 |
+| `x5_name` | info |  |  |
+| `music` | id/hex 16 | the music id | +8 |
+| `mpd` | id/hex 16 | the map (*.MPD) by file id; to game state +0x1A | +10 |
+| `mpd_name` | info |  |  |
+| `mode` | u16 | to game state +0x103: 1-3 the fronts a battle switches between (scene_fronts), 4 the monster sets of header slot 42 loaded beside the sheet | +12 |
+| `chr` | id/hex 16 | the sprite sheet (*.CHR) by file id | +14 |
+| `chr_name` | info |  |  |
+
+### scene_fronts
+
+a battle row's map, music and sprite sheet by the active front (S1, S2, S3)
+
+Key: entry.
+
+Record: X002 per-front table (S3 0x06030264, S2 0x0602F8BC, S1 0x0602DA78; x002_front_row 0x0602CDC0). The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `entry` | u8 | the entry's place in the table |  |
+| `scene` | u32 | the scene (row) it is for | +0 |
+| `music1` | id/hex 8 | front 1's music (0 keeps the row's; an unset front takes front 1's) | +4 |
+| `music2` | id/hex 8 | front 2's music (0 keeps the row's; an unset front takes front 1's) | +5 |
+| `music3` | id/hex 8 | front 3's music (0 keeps the row's; an unset front takes front 1's) | +6 |
+| `music4` | id/hex 8 | front 4's music (0 keeps the row's; an unset front takes front 1's) | +7 |
+| `map1` | id/hex 32 | front 1's map (MPD file id; 0 keeps) | +8 |
+| `map2` | id/hex 32 | front 2's map (MPD file id; 0 keeps) | +12 |
+| `map3` | id/hex 32 | front 3's map (MPD file id; 0 keeps) | +16 |
+| `map4` | id/hex 32 | front 4's map (MPD file id; 0 keeps) | +20 |
+| `chr1` | id/hex 32 | front 1's sprite sheet (CHR file id; 0 keeps) | +24 |
+| `chr2` | id/hex 32 | front 2's sprite sheet (CHR file id; 0 keeps) | +28 |
+| `chr3` | id/hex 32 | front 3's sprite sheet (CHR file id; 0 keeps) | +32 |
+| `chr4` | id/hex 32 | front 4's sprite sheet (CHR file id; 0 keeps) | +36 |
+
+### warps
+
+where each way out of a scene leads: sections by the scene being left, words {entry, guard, exit, scene}
+
+Key: file, index.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the scene file (S1: X002.BIN, one table for every scene) |  |
+| `index` | u16 | the warp's place in its file's table (0 first; the section words not counted) |  |
+| `section` | u16 | the section's place in the table (0 first): a new value starts a section |  |
+| `from_scene` | u16 | the scene (row) the section is for: its words are used when leaving that row (the first section for the row counts) | scene header slot 2 (+0x18; S1: X002 0x0602DBB8), X002 export 2 0x0602C6F8 |
+| `exit` | u8 | the way out (1-62; 63 any; the field's exits, the scenes' prefetch_exit and exit requests; a battle: 1 won, 2 lost, 62 egress) | scene header slot 2 (+0x18; S1: X002 0x0602DBB8), X002 export 2 0x0602C6F8 bits 9-14 |
+| `scene` | u16 | the scene (row) it leads to | scene header slot 2 (+0x18; S1: X002 0x0602DBB8), X002 export 2 0x0602C6F8 bits 0-8 |
+| `entry` | u8 | the entry number there (entries.entry) | scene header slot 2 (+0x18; S1: X002 0x0602DBB8), X002 export 2 0x0602C6F8 bits 27-31 |
+| `guard` | id/hex 16 | skipped while this event flag is set (0x7FF and 0xFFF: never); the first word of the exit that isn't skipped is taken | scene header slot 2 (+0x18; S1: X002 0x0602DBB8), X002 export 2 0x0602C6F8 bits 15-26 |
+| `scene_file` | info | the X1 file of the row it leads to |  |
+
+### entries
+
+where the leader stands when the scene is entered by each entry number
+
+Key: file, index.
+
+Record: scene header slot 4 (+0x30; S1 slot 3), X008 0x06055A74 scene_enter. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the scene file (X1*.BIN) |  |
+| `index` | u16 | the record's place in the list (0 first) |  |
+| `rows` | info | the scene table rows that use the file |  |
+| `entry` | u16 | the entry number a warp gives (game state +0x12); the first row that matches and whose flag is set is used, else the list's first | +0 |
+| `flag` | id/hex 16 | the event flag it needs (0xFFFF none) | +2 |
+| `x` | s16 | position (map units) | +4 |
+| `y` | s16 | height | +6 |
+| `z` | s16 | position | +8 |
+| `angle` | id/hex 16 | the leader's facing (game state +0x28) | +10 |
+| `camera` | id/hex 16 | the camera's angle from the leader's (game state +0x116 = angle + this) | +12 |
+| `camera_b` | id/hex 16 | to game state +0x114 (the camera) | +14 |
+
+### place_names
+
+the guide's places (the button that names the buildings and points at them)
+
+Key: file, index.
+
+Record: scene header slot 8 (+0x60), X008 0x06055BB4 the guide. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the scene file (X1*.BIN) |  |
+| `index` | u16 | the record's place in the list (0 first) |  |
+| `message` | id/hex 32 | the place's name (a message id); 0xFFFFFFFE a row passed over | +0 |
+| `flag` | id/hex 16 | passed over while this flag is set (0xFFFF never) | +4 |
+| `map_id` | id/hex 16 | the event map id whose cells' centre it is (0xFFFF: x and z below) | +6 |
+| `x` | s16 | position when no map id | +8 |
+| `z` | s16 | position when no map id | +10 |
+
+### actors
+
+the scene's people (the header's list) and the casts its events place
+
+Key: file, list, index.
+
+Record: scene header slot 3 (S1 slot 2), X022 exports 8 and 9 cutscene_start / actors_add; X008 export 2 0x06055FE8. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the scene file (X1*.BIN) |  |
+| `list` | id/hex 32 | the list's address (in the scene's memory: file offset + its base) |  |
+| `index` | u16 | the record's place in the list (0 first) |  |
+| `source` | info | header (the scene's people), cutscene_start (a cast that replaces them), actors_add; "(copied)": a template the code copies to the stack first |  |
+| `code` | id/hex 16 | who: 0-59 that character (the force member), else a sprite id (the NPC's sprite set); codes up to 0x2705 take the next actor id (61, 62 ...), higher ones keep the one before | +0 |
+| `actor` | info | the actor id it takes (S3's numbering: every NPC record takes one, shown or not; S1 numbers only the ones shown) |  |
+| `condition` | id/hex 16 | shown while: 0xFFFF always, 0x1000 \| f flag f set, f flag f clear | +2 |
+| `script` | id/hex 32 | its object script (an address in the scene; 0 none) | +4 |
+| `x` | fixed 16.16 | position (map units, 16.16 fixed) | +8 |
+| `y` | fixed 16.16 | height | +12 |
+| `z` | fixed 16.16 | position | +16 |
+| `angle` | id/hex 16 | facing (0x10000 a full turn) | +20 |
+| `unused` | id/hex 16 | not read by X008 (nonzero in some files) | +22 |
+
+### talk
+
+what talking to an actor or examining a cell does (the scene's talk tables)
+
+Key: file, list, index.
+
+Record: scene header slot 1 (+0x0C; X008 0x06023AB0 the current one), X022 export 10 set_talk. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the scene file (X1*.BIN) |  |
+| `list` | id/hex 32 | the list's address (in the scene's memory: file offset + its base) |  |
+| `index` | u16 | the record's place in the list (0 first) |  |
+| `source` | info | how the table is found: header (slot 1), set_talk (passed to X022 export 10) |  |
+| `kind` | id/hex 16 | the event kind in the low nibble (X008 0x06056418): 0 talking to the actor `who`, 1 an item used on it, 3 a chest (0x13 with its map cell), 8-11 cells examined; 0x0101 an HQ member (S1, S2 HQs) | +0 |
+| `who` | id/hex 16 | low byte: the actor id (61 on the scene's people, 0-59 characters) or the cell's or chest's id; bit 11: only while the leader faces within 0x17FF of bits 12-15 (x 0x1000) | +2 |
+| `condition` | id/hex 16 | the event flag the row waits on: 0xFFFF always, 0x1000 \| f while flag f is set, f while it is clear (X008 0x060563E4; the first row that holds is used) | +4 |
+| `unused` | id/hex 16 | 0 on every disc (nothing reads it) | +6 |
+| `action` | id/hex 32 | a message id (0x100-0xFFFF: said by the actor), a handler in the scene (0x06xxxxxx: its code), 0x01000000 \| item (a chest: 0x02000000 \| gold; \| 0x00010000 locked) | +8 |
+| `action_kind` | info | message, handler, item, gold, value |  |
+
+### battle_units
+
+who a battle places where: monsters, the force's places, guests
+
+Key: file, table, slot.
+
+Record: the placement table (BATTLE_TABLES.md §1; X012 0x06075818 the slot, 0x06074EC0 deployment). The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `slot` | u8 | the slot (0 first; monster units are numbered 0x80 + their order across fronts 1-4, guests 0x5B not counted) |  |
+| `unit` | id/hex 16 | who: a monster id (its X019 record), or 0xFFFF a force member's place (filled in order), 0xFFFE a placeholder, 0xFFFD an override slot (front 4: the character id at +12, or the n-th monster), 0x5B a guest (character +12), 0x5F a barrel (side 9) | +0 |
+| `unit_name` | info | the monster's or character's name |  |
+| `x` | s16 | the cell (0xFFFF in x: the slot unused) | +2 |
+| `y` | s16 | the cell | +4 |
+| `item` | id/hex 16 | the item it holds and drops (0 none; given to the unit at deployment, record +0x4A) | +6 |
+| `drop` | s16 | to record +0x4C: barrels 1 (it drops the item) | +8 |
+| `group` | s16 | the reinforcement group: once one of a group arrives in a round only its group follows | +10 |
+| `character` | id/hex 8 | the character of a 0x5B guest or 0xFFFD override slot | +12 |
+| `arrival` | id/hex 8 | low 7 bits: how it arrives (0 at the start; 1 again after falling, up to `returns` times; 2 when its triggers fire; 3 both; 4 and 5 when the scene's hook 22 says); bit 7: placed near its arrival_mode's target, not on its own cell (X012 export 24, 0x060755A0) | +13 |
+| `arrival_mode` | id/hex 8 | bits 5-7: the AI mode whose order target an arrival with bit 7 is placed near | +14 |
+| `ai_mode` | id/hex 8 | low nibble: the AI mode at the start (0-3 its orders; 15 free attack) -> record +0x74 | +15 |
+| `facing` | id/hex 8 | bits 5-7 the facing (record +0x80 = n x 0x2000); bit 4 a boss (skipped by the default-target search) | +16 |
+| `side` | u8 | the side (record +0x97; 0 an AI ally: +0x96 = 1); who fights whom: battle_sides | +17 |
+| `returns` | u8 | how often an arrival kind 1 or 3 comes back after falling | +18 |
+| `unused47` | id/hex 8 | 0 on every disc | +47 |
+| `flags` | id/hex 16 | AI flags: 0x40 inert (no turns, not counted for victory), 0x100 a guest keeps its place, 0x1000 no full heal at deployment, 0x8 no moves until flag `param`, 0x2 never moves, 0x4 / 0x400 / 0x10 target preferences, 0x80, 0x200, 0x800, 0x2000, 0x4000 (BATTLE_TABLES.md "Slot flags") | +48 |
+| `param` | id/hex 16 | with flag 0x8 / 0x2000 the event flag that wakes it; with 0x10 / 0x400 the preferred target; barrels the "broken" flag; target byte 2's unit | +50 |
+
+### battle_ai_triggers
+
+what switches a unit's AI mode: a player's unit in a region
+
+Key: file, table, slot, trigger.
+
+Record: slot. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `slot` | u8 | the unit's slot (battle_units) |  |
+| `trigger` | u8 | the trigger (0-3; fired ones are kept in the AI word's bits 8-11) |  |
+| `region` | id/hex 8 | low 7 bits: the region (battle_regions) a live side-0 unit must stand in; bit 7: fires again each time the region is entered anew (0xFF none) | +19 + 4 k (X012 0x06076740 region_check, 0x060768D0) +0 |
+| `action` | id/hex 8 | low nibble the action (1: the param is the new mode, followed by ai_decide); 0x10 switch to `mode` | +19 + 4 k (X012 0x06076740 region_check, 0x060768D0) +1 |
+| `param` | id/hex 8 | the action's value | +19 + 4 k (X012 0x06076740 region_check, 0x060768D0) +2 |
+| `mode` | id/hex 8 | the AI mode it switches to (0-3, 15) | +19 + 4 k (X012 0x06076740 region_check, 0x060768D0) +3 |
+
+### battle_ai_orders
+
+where a unit goes in each AI mode
+
+Key: file, table, slot, mode.
+
+Record: slot. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `slot` | u8 | the unit's slot (battle_units) |  |
+| `mode` | u8 | the AI mode (0-3) whose order this is |  |
+| `target` | id/hex 8 | the target byte: 0 the force leader's cell, 1 the unit's focus, 2 the unit in param, 3-49 a character, 50-82 an AI point (battle_points, n - 50), 128-160 monster unit 0x80 + n - 128, 192-224 a path (battle_paths, n - 192); 0xFF none (free attack) | +35 + 3 m (X012 0x06073954, ai_follow_order 0x060781CC) +0 |
+| `p1` | id/hex 8 | high nibble: the next mode when done; bits 2-3 when it is done (8 on arrival, 4 when the guarded monster fell, 0 never); bit 1 march (heads for the target itself) | +35 + 3 m (X012 0x06073954, ai_follow_order 0x060781CC) +1 |
+| `p2` | u8 | how far from the target it may fight: 0 no limit, 1 within 2 cells (4 when hurt), 2 within 4, 3 a move from it, 4 two moves | +35 + 3 m (X012 0x06073954, ai_follow_order 0x060781CC) +2 |
+
+### battle_regions
+
+the map areas the AI triggers test (and region flags 0x200 + r: a player's unit stood there)
+
+Key: file, table, region.
+
+Record: regions (S3 table +0xA9A, S1. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `region` | u8 | the region (0-15): AI triggers name it |  |
+| `kind` | u8 | 3 a triangle (corners 1-3), else a quad of the four corners (X012 tests it as two triangles; 4 on the discs) | +0xEAA; X012 region_check 0x06076130) +0 |
+| `unused` | u8 | 0 on every disc | +0xEAA; X012 region_check 0x06076130) +1 |
+| `x1` | s16 | corner 1 | +0xEAA; X012 region_check 0x06076130) |
+| `y1` | s16 | corner 1 | +0xEAA; X012 region_check 0x06076130) |
+| `x2` | s16 | corner 2 | +0xEAA; X012 region_check 0x06076130) |
+| `y2` | s16 | corner 2 | +0xEAA; X012 region_check 0x06076130) |
+| `x3` | s16 | corner 3 | +0xEAA; X012 region_check 0x06076130) |
+| `y3` | s16 | corner 3 | +0xEAA; X012 region_check 0x06076130) |
+| `x4` | s16 | corner 4 | +0xEAA; X012 region_check 0x06076130) |
+| `y4` | s16 | corner 4 | +0xEAA; X012 region_check 0x06076130) |
+
+### battle_points
+
+the AI points orders aim at
+
+Key: file, table, point.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `point` | u8 | the point (0-31): order target 50 + n |  |
+| `x` | s16 | the cell | AI points (S3 table +0xBBA; X012 0x06073ACC) |
+| `y` | s16 | the cell | AI points (S3 table +0xBBA; X012 0x06073ACC) |
+
+### battle_paths
+
+the routes orders follow
+
+Key: file, table, path.
+
+Record: paths (S3 table. The Engine column gives each field's offset in it.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `path` | u8 | the path (0-31): order target 192 + n |  |
+| `stop` | s16 | 1: the unit stops at the end; 0: back to the first point | +0xC3A; X012 0x0607AB88) +0 |
+| `unused` | s16 | -1 on every disc | +0xC3A; X012 0x0607AB88) +2 |
+| `count` | s16 | how many of the four points it has | +0xC3A; X012 0x0607AB88) +4 |
+| `x1` | s16 | point 1 | +0xC3A; X012 0x0607AB88) |
+| `y1` | s16 | point 1 | +0xC3A; X012 0x0607AB88) |
+| `x2` | s16 | point 2 | +0xC3A; X012 0x0607AB88) |
+| `y2` | s16 | point 2 | +0xC3A; X012 0x0607AB88) |
+| `x3` | s16 | point 3 | +0xC3A; X012 0x0607AB88) |
+| `y3` | s16 | point 3 | +0xC3A; X012 0x0607AB88) |
+| `x4` | s16 | point 4 | +0xC3A; X012 0x0607AB88) |
+| `y4` | s16 | point 4 | +0xC3A; X012 0x0607AB88) |
+
+### battle_spawns
+
+where units moved in from another front or held back appear (X012 export 25)
+
+Key: file, table, spawn.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file (X1*.BIN) |  |
+| `table` | u8 | the placement table: 1-4 the fronts (the active one: game state +0x101), 5 the alternate layout under flag 0x244 (S3 X1BTL311) | P+0 (Q[table - 1]) |
+| `spawn` | u8 | the spawn point (0-71) |  |
+| `x` | s16 | the cell | spawn points (S3 table +0xEFA; X012 export 25 0x06075D0C) |
+| `y` | s16 | the cell | spawn points (S3 table +0xEFA; X012 export 25 0x06075D0C) |
+| `flag` | id/hex 8 | who may appear there (P+8's byte array for the table; blank: the battle has none): low nibble a group, 0x20 any, 0x40 side-0 units, 0x80 others | P+8[table - 1][spawn] |
+
+### battle_sides
+
+who fights whom: per side, the sides it doesn't attack and the sides it supports
+
+Key: file, side.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the battle's scene file |  |
+| `side` | u8 | the side (slot +17) |  |
+| `no_attack` | id/hex 16 | bit s: side s is not a target of this side (side 3 never is) | P+0x0C / P+0x10 u16[16] (X012 0x06074038, 0x06074058; BATTLE_TABLES.md §2) |
+| `support` | id/hex 16 | bit s: this side heals and buffs side s (its own always) | P+0x0C / P+0x10 u16[16] (X012 0x06074038, 0x06074058; BATTLE_TABLES.md §2) |
+
+### shop_lists
+
+what each shop sells
+
+Key: list.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `list` | u8 | the list: shop id % 100, + 20 for shop ids from 100 (shop_calls.shop) |  |
+| `items` | text | the items for sale, in order (u32 item words, space-separated) | X023 (0x06078000) shop lists (S3 the pointers at 0x0607D718; X023 0x0607AF70 the literal) |
+| `item_names` | info |  |  |
+| `shared` | info | other lists whose bytes are the same list (they must stay equal) |  |
+| `opened_by` | info | the scene calls that open it (shop_calls) |  |
+
+### shop_deals
+
+the deals: items sold back to the shops, offered again (by town)
+
+Key: list.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `list` | u8 | the town (the shops of town k open deal lists 0 to k) |  |
+| `flag` | id/hex 32 | the story flag the list waits for (S3, PD; blank on S1 and S2) | X023 (0x06078000) deal lists (S3 0x0607D7BC) |
+| `items` | text | the items (u32 item words, space-separated) | X023 (0x06078000) deal lists (S3 0x0607D7BC) |
+| `item_names` | info |  |  |
+
+### shop_rare
+
+the rare items a town's shops may offer on leaving (one time in eight), each once
+
+Key: list.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `list` | u8 | the town (S3: town 14 uses list 7, town 15 list 10) |  |
+| `items` | text | the items (u32, space-separated) | X023 (0x06078000) rare-item lists (S3 0x0607D7F8; offered by 0x0607A004) |
+| `flags` | text | each item's flag, in the same order (set once it was offered) | X023 (0x06078000) rare-item lists (S3 0x0607D7F8; offered by 0x0607A004) |
+| `item_names` | info |  |  |
+
+### shop_calls
+
+the scenes' calls that open a shop: who keeps it, which shop, its lines
+
+Key: file, call.
+
+| Column | Kind | Meaning | Engine (S3) |
+|---|---|---|---|
+| `file` | text | the scene file |  |
+| `call` | id/hex 32 | the call's address (its jsr) in the scene |  |
+| `kind` | info | weapon (export 1) or item (export 2) |  |
+| `keeper` | s32 | the shopkeeper (an actor id: their portrait and lines) | the scene's call of X023 export 1 / 2 (0x0607800C / 0x06078018): r4-r7 r4 |
+| `shop` | s32 | the shop id (its list: shop_lists; 101 doesn't buy back) | the scene's call of X023 export 1 / 2 (0x0607800C / 0x06078018): r4-r7 r5 |
+| `first_line` | id/hex 32 | the first of the shop's lines (a message id; +0 greeting ... +45, ENGINE_NOTES.md) | the scene's call of X023 export 1 / 2 (0x0607800C / 0x06078018): r4-r7 r6 |
+| `first_label` | id/hex 32 | the first of its labels (a message id) | the scene's call of X023 export 1 / 2 (0x0607800C / 0x06078018): r4-r7 r7 |
+| `list` | info | the shop list it opens (shop id % 100, + 20 from 100) |  |
+| `sites` | info | where each value is: pool (a literal word; "shared" when other code loads it too) or imm (an 8-bit immediate: -128..127) |  |
 
 <!-- columns:end -->
