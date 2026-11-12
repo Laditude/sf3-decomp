@@ -35,7 +35,8 @@ pieces of decomp; from now on the decomp is the base, and the patches become C s
 
 ## 3. The engine: one codebase
 
-- **One engine, decompiled from S3 (GS-9203 V1.001)** (confirmed). The PD's engine changes become build
+- **One engine, decompiled from S3 (the original Japanese disc GS-9203 V1.001, x5lib 'S3JP'; until 12 Nov 2026 the
+  C of X003/X011/X017/X032 followed the fan translation's patched image, `TRANSLATION_CHANGES.md`)** (confirmed). The PD's engine changes become build
   switches (`ENGINE_S3_VS_PD.md`). S1 and S2 content runs on it, as the ports do now (`PORT_S1.md`,
   `PORT_S2.md`). Decompiling the S1 and S2 engines separately would roughly triple the work for discs
   that already exist.

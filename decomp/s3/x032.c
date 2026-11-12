@@ -2200,7 +2200,7 @@ ORIG(0x0608B85C) s32 x032_fm_rows(u8 **list, u32 w)
 }
 
 /* the picked file's details: broken, message 11 and the file's name; else by its version (+74): S1's (0xF310) and
- * S2's (0xF321) the leader's class (message 0x19F + class, +70), "Lv" and level (+71; S1's 16 further right),
+ * S2's (0xF321) the leader's class (message 0x19F + class, +70), "Lv" and level (+71),
  * COMPLETE (+34), message 0x2D and the scenario digit; S3's (0xF331) the class, level and the scene's name (message
  * 0x20A + scene, +72, right-aligned at 0xC4) in COMPLETE's place; the secret file (0xF390) "Secret File"; then its
  * device's icon (+27) */
@@ -2215,10 +2215,10 @@ ORIG(0x0608B948) void x032_fm_detail(u8 **list, u32 w)
         x003_string((u32)r, w, 12, 110);
     } else {
         v = *(u16 *)(r + 74);
-        if (v == 0xF310) {
-            x003_string(0x0608B920, w, 88, -2);
+        if (v == 0xF310) {                        /* the translation: "Lv" at 88, the level at 104 */
+            x003_string(0x0608B920, w, 72, -2);
             x003_text_at(r[70] + 0x19F, w, 12, -2);
-            x003_number(r[71], 2, w, 104, -2);
+            x003_number(r[71], 2, w, 88, -2);
             if (r[34])
                 x003_string(0x0608B924, w, 0x80, 13);
             x003_text_at(0x2D, w, 0x8A, -2);

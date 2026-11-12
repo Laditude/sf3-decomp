@@ -735,12 +735,12 @@ page2:
     if (mode <= 1) {
         x003_style_reset();
         row = 0;
-        x003_text_at(0x81, win, 84, 0);
-        x003_text_at(0x82, win, 121, 0);
-        x003_text_at(0x9F, win, 0x9E, 0);
+        x003_text_at(0x81, win, 80, 0);         /* the translation moves these columns: docs/TRANSLATION_CHANGES.md */
+        x003_text_at(0x82, win, 114, 0);
+        x003_text_at(0x9F, win, 0x95, 0);
         x003_text_at(0xA2, win, 0xC3, 0);
-        x003_text_at(0xA0, win, 0xE8, 0);
-        x003_text_at(0xA1, win, 0x10D, 0);
+        x003_text_at(0xA0, win, 0xD7, 0);
+        x003_text_at(0xA1, win, 0xFB, 0);
     }
     if (mode == 2) {
         scroll = last;
@@ -767,10 +767,10 @@ page2:
         x003_number_style(8);
         y = row * 14 + 14;
         x003_number(REC[0x85], 2, win, 82, y);
-        x003_number(REC[0x86], 2, win, 119, y);
-        x003_number(REC[0x87], 2, win, 0x9C, y);
-        x003_number(REC[0x89], 2, win, 0xC1, y);
-        x003_number(REC[0x88], 2, win, 0xE6, y);
+        x003_number(REC[0x86], 2, win, 116, y);
+        x003_number(REC[0x87], 2, win, 0xA3, y);
+        x003_number(REC[0x89], 2, win, 0xB7, y);
+        x003_number(REC[0x88], 2, win, 0xD9, y);
         x003_number(REC[0x95], 6, win, 0xEC, y);
     }
     return 0;
@@ -1528,9 +1528,9 @@ ORIG(0x0608B570) s32 x017_page_part(u32 win, s32 unit, u32 part)
         x003_style_reset();
         for (k = 0; k <= 3; k++) {
             x003_colour(5);
-            x += 13 + w;
+            x += 12 + w;                        /* the translation's: x += 13 + w, at (x - 11, -3) */
             if (PAGE_MODE == k) x003_style_reset();
-            x003_text_at(0x99 + k, win, x - 11, -3);
+            x003_text_at(0x99 + k, win, x, -2);
             w = x003_msg_width(0x99 + k);
         }
         break;
@@ -1729,7 +1729,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_export6(win);
         x003_style_reset();
         v = x013_pair_support(unit, LIST[FRIEND], sp);
-        if (COUNT > 0) x003_text_at(v + 0x185, win, 4, -1);
+        if (COUNT > 0) x003_text_at(v + 0x185, win, 4, 0);       /* y -1 in the translation, as below */
         break;
     case 4:
         if (COUNT == 1) break;
@@ -1737,7 +1737,7 @@ ORIG(0x0608BED8) s32 x017_page_friends(u32 win, s32 unit, u32 part)
         x003_export6(win);
         x003_style_reset();
         if (x013_pair_support(unit, LIST[FRIEND], sp) <= 0)
-            x003_text_at(0x18A, win, 0, -1);
+            x003_text_at(0x18A, win, 0, 0);
         else {
             m = sp[0];
             if (m == 11 && sp[2] == 12)
@@ -1841,7 +1841,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         if (PAGE_N[0] <= 0) break;
         x017_status_list(unit, st, 0);
         v = st[PART_SEL[0]];
-        if (v > 0) x003_text_at(v + 0xD8, win, 0, -1);
+        if (v > 0) x003_text_at(v + 0xD8, win, 0, 0);            /* y -1 in the translation, as below */
         break;
     case 1:
         for (k = n = 0; k <= 3; k++) {
@@ -1849,7 +1849,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
             if (v) ids[n++] = v;
         }
         v = ids[PART_SEL[1]];
-        if (v > 0) x003_text_at(v + 0x35C, win, 0, -1);
+        if (v > 0) x003_text_at(v + 0x35C, win, 0, 0);
         break;
     case 2:
         if (PART_SEL[2] >= PAGE_N[2])
@@ -1864,7 +1864,7 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
                 }
             v = worn[PART_SEL[2]];
         }
-        if (v > 0) x003_text_at(v + BANK_ITEM_DESC_MSG, win, 0, -1);
+        if (v > 0) x003_text_at(v + BANK_ITEM_DESC_MSG, win, 0, 0);
         break;
     }
     return 0;
