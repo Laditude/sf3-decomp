@@ -103,4 +103,15 @@
 #define OPT_FIX_BLAZE_THAW 0
 #endif
 
+/* X013 0x0608443C (x013_spell_hit): Freeze (spell 2) freezes feet on a target standing where the map-terrain function
+ * (X012 0x06070084) gives 10: record +0xA9 = 1, command 36, message 0x8F3 "'s feet are frozen in place!" (S1 0x7C6, S2
+ * 0x85A). S1 (X013 0x060846EC) and S2 (0x060848B0) do it at every level, with no alive test, no test of an existing
+ * +0xA9 and no chance roll; S3 dropped it (Freeze is plain damage). The original reads the cell from record +124 and
+ * +125 (S3's U_HEIGHT byte; every other terrain read in S1/S2 uses +124/+126): kept as it was. The user's decision,
+ * 12 Nov 2026 ("Restore it anyway - terrain 10 is fine for this purpose"). BUGS_AND_FIXES §1; catalog
+ * bug-fixes/freeze-feet.json */
+#ifndef OPT_FIX_FREEZE_FEET
+#define OPT_FIX_FREEZE_FEET 0
+#endif
+
 #endif

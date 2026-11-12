@@ -2267,7 +2267,8 @@ ORIG(0x0608418C) void x013_spell_damage(void)
  * 40 (the caster healed by it), at level 1 at most its MP, commands 28 (0x8DA), 2 (0x20F) and 41 (the caster's MP up by
  * it); else command 23 (0x8BE, damage) and the spell's extra: Keppyoudo (68) status 64 (command 36, message 0x8F3,
  * command 64; option PD_SPELL68_CHECK: through 0x06085D00 with no terrain test), Acid Breath (36) status 53 down, Panic
- * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet */
+ * (48) Confuse at level 1, Black Breath (57) at level 0; option FIX_BLAZE_THAW: Blaze (1) clears the target's frozen feet;
+ * option FIX_FREEZE_FEET: Freeze (2) freezes them on terrain 10 */
 ORIG(0x0608443C) void x013_spell_hit(void)
 {
     u8 *rt = s3_unit_record(ACT_TARGET);
@@ -2310,6 +2311,15 @@ ORIG(0x0608443C) void x013_spell_hit(void)
     if (OPT_FIX_BLAZE_THAW && ACT_SPELL == 1 && rt[0xA9]) {
         rt[0xA9] = 0;
         x013_cmd31(0x904);
+    }
+    /* option FIX_FREEZE_FEET: S1's (0x060846EC) and S2's (0x060848B0) Freeze (2), after the damage like the thaw: the
+     * terrain (X012 0x06070084, map 0x060B6000) of the cell (record +124, +125) is 10 -> +0xA9 = 1 (record), command 36,
+     * message 0x8F3 (S1's 0x7C6, S2's 0x85A, "'s feet are frozen in place!"). +125 is S3's height byte, not the z (+126)
+     * the other terrain reads use; S1/S2 read it so, and so does this. No level, alive, +0xA9 or chance test */
+    if (OPT_FIX_FREEZE_FEET && ACT_SPELL == 2 && (s16)x012_terrain(0x060B6000, U_MAPX(rt), U_HEIGHT(rt)) == 10) {
+        rt[0xA9] = 1;
+        x013_cmd2(36, ACT_TARGET);
+        x013_cmd31(0x8F3);
     }
 }
 

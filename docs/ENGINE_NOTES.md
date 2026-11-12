@@ -1574,7 +1574,19 @@ log collects the facts and points to them. Added 12 Oct 2026 unless dated otherw
     (S1 0x06080684, S2 0x060806A6, S3 0x06080650) and the turn-end tick (S1 0x06080FDA, S2/S3 0x0608108C). S3's text
     banks still carry the message at the same relative id, 0x904 (S1 0x7D7 + 0x12D; 0x8F3 "frozen in place" - 0x7C6
     = 0x12D), unused by S3's code; 0x915 is the turn-end version with a pause. Option FIX_BLAZE_THAW puts the Blaze
-    case back (spell 1, +0xA9 non-zero -> 0, message 0x904); Freeze's is not restored.
+    case back (spell 1, +0xA9 non-zero -> 0, message 0x904).
+    **Option FIX_FREEZE_FEET restores Freeze's** (the user, 12 Nov 2026: "Restore it anyway - terrain 10 is fine for
+    this purpose"), in the same order (after the damage command, after the Blaze case): the cell (map 0x060B6000, record
+    +124, **+125**) through X012 0x06070084 = 10, then +0xA9 = 1, command 36 (the target), message 0x8F3 (S3's text
+    is the same 19 characters as S1's 0x7C6: "'s feet are frozen in place!"; Keppyoudo already shows it). Checked
+    instruction by instruction against S1 0x060846D4-0x06084722 and S2 0x0608489A-0x060848EC. **+125 is the unit's
+    height byte, not its row**: every other terrain read in the three engines (the attack's land effect, S1's
+    0x06085B04 and S3's 0x06085D00 status function) takes the column from +124 and the row from +126, and the
+    distance test at S3 0x06085DC8 (|dx|, |height difference|, |dz|) reads +124, +125 and +126 as column, height,
+    row. S1's and S2's Freeze looks the terrain up at (column, height) (a cell of the map's first rows, nowhere
+    near the unit); the option keeps that, as the originals did. Terrain 10 is the "can't stay" ground: on the
+    original discs S1's Railway Switching Point has 378 such cells, S2's Elbesem Temple 2, S3's Great Cavern (X1BTL305)
+    30, the PD none (`Work/tmp/main/fz/terrain_counts.json`), so S3 and the PD never meet it in play.
   * before the handler, in the cast set-up 0x06083D7C: Fake Charm (59) picks another spell, Blessing (70)
     on a target of a side other than 0 and 8 becomes 73 (corrected 27 Oct from the decomp), Shining (9) costs all the caster's MP (0x06087E88 = unit +0x84). These
     are not reached by behaviour ids (below).
@@ -1730,6 +1742,26 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
     movement type 6; message 0x8F3). The PD's Poison Blow (76) calls its copy of the poison one with
     strength 5 after each hit (PD X013 0x06084560). Build 73 offers these as after-hit statuses
     (spells_ext.json "after"; cart/spells.c spell_hit wraps the per-target hit 0x0608443C).
+  * **How Ice Prison (Keppyoudo, spell 68) freezes feet in S3** (12 Nov 2026, read from the original S3 X013 and X014,
+    research only): the freeze is forced, the terrain-11 test never runs. Two things in X013 queue command 64
+    (X014 0x0608CCE8: `record[+0xA9] = value`, no tests; the only emitters, X013 0x06084520 and 0x06085D46):
+    (1) **the spell's own hit**, inline in x013_spell_hit 0x0608443C after the damage command: command 36 (the
+    target), message 0x8F3, command 64 (target, 1), with **no test at all**: no terrain, no movement type (fliers
+    freeze too), no existing +0xA9, no roll, and no level (the spell has the one level: range 1-3, area 3, MP 12,
+    power 20). It is reached for every target in the area that the damage loop 0x06084650 gives a hit: not one that
+    can't be hit (record +0x45 bit 1), not one the damage left with "no effect" (damage 0 and not barrier 7: message
+    0x8D1); a target going down is frozen too (the command runs before the down check and a dead unit's +0xA9 is
+    moot). Only monsters cast it (Yasha, monster 0x9D, in S3's table; the PD has Yasha too); the PD's option PD_SPELL68_CHECK
+    sends it through 0x06085D00 instead, which adds the movement-type exclusion. (2) **0x06085D00 called with r4 = 1**
+    from x013_special_status 0x06083590, the only call of 0x06085D00 in S3 (X013's only word 0x06085D00 is its
+    literal at 0x0608377C; no other module has one): a weapon special in the list at 0x06087150 = {12 Cold, 40 Ice
+    Breaker, 55 Flash Gazer, 100 Midas Strike, 107 Stone Circle} (the `freeze` column of specials.csv) that has fired,
+    on a target whose snapshot HP is not 0, with barrier other than 7 and snapshot byte 10 (its +0xA9 copy) 0, and
+    movement type other than 6; command 64 (target, 1), 36, message 0x8F3. The terrain-11 path (r4 = 0) has no
+    caller: S1's one call (X013 0x06083990) also passes 1, and S2 has no such function. Terrain 11 occurs on no map of
+    any disc, so it would not fire anyway. S1 and S2 have no Keppyoudo (their spell tables stop short of spell 68;
+    Freeze (2) is their freezing spell, on terrain 10 only, above). The user's belief that "the function is forced
+    somewhere" is right: both ways in pass the status unconditionally.
   * 0x0608443C (per target, after the damage roll): *Orb class 0x46; Drain L1 (level 0) caps the damage
     at the target's HP, cmd 23 + message 0x8D8, cmd 40 heals the caster; L2 caps at its MP, cmd 28 +
     0x8DA, cmd 41 gives the caster MP; other levels plain damage (cmd 23, 0x8BE); then Keppyoudo,
