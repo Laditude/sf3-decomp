@@ -4,6 +4,7 @@
  * helpers and an older item menu, unused, then X035's own), the icon images and BSS from 0x0608BA90. 11 functions, all
  * in C. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: the scenarios' own items' text (BANK_ITEM_NAME_MSG) */
 
 #pragma GCC optimize("no-tree-switch-conversion")   /* constants chosen by an if chain stay code, not a .rodata
                                                        table (as x022.c) */
@@ -195,7 +196,7 @@ ORIG(0x06088408) void x035_item_info(u32 win, u32 win2, s32 who, s32 k)
     s32 item = *(s16 *)(x002_record(who) + 44 + 2 * k) & 0x1FF, name, lo;
     u8 *row;
 
-    name = item ? item + 0x51C : 0x5E;
+    name = item ? item + BANK_ITEM_NAME_MSG : 0x5E;
     x003_style_reset();
     if (win != win2) {
         x003_export6(win);
@@ -278,7 +279,7 @@ ORIG(0x06088558) s32 x035_panel(s32 slot)
         x003_text_at(msg, win, 4, 59);
         return r;
     }
-    x003_text_at((item & 0x1FF) + 0x51C, win, 4, 59);
+    x003_text_at((item & 0x1FF) + BANK_ITEM_NAME_MSG, win, 4, 59);
     row = x002_item(item);
     if ((u8)(row[2] - 10) <= 89) {
         x003_text_at(0xBC, win, 12, 74);

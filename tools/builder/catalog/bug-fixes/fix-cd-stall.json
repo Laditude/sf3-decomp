@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "fix-cd-stall",
+  "kind": "mod",
+  "name": "No black screen in combat (stuck disc loads)",
+  "status": "available",
+  "order": 15,
+  "summary": "A combat scene no longer hangs on a black screen when the disc's read buffer fills up.",
+  "description": [
+    "The engine reads its files from the disc through a queue. A combat scene asks for its models and stage first and then only waits; when their read-ahead fills the CD drive's buffer before the next file in the queue gets its turn, the queue pauses and nothing ever lifts the pause, so the screen stays black for good. It happens in Scenario 1's battles (Dantares's attack in the first battle) and can happen in any combat. This fix notices a read that has waited 30 frames, closes the files that were only reading ahead (they are opened again when needed) and lets the queue go on. Nothing else changes."
+  ],
+  "changes": [
+    "A combat scene that would have stopped on a black screen goes on about half a second later"
+  ],
+  "discs": [
+    "S3"
+  ],
+  "options": [
+    "FIX_CD_STALL"
+  ],
+  "source": {
+    "type": "decomp-option",
+    "item": "FIX_CD_STALL"
+  }
+}

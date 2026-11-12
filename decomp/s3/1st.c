@@ -1037,6 +1037,15 @@ ORIG(0x06011C28) void s1st_cd_close(void)
                                                    * argument, +24 state (2 to open, 1 reading) */
 #define LOAD_SLOTS(i)       (0x060237E4 + (i) * 12)   /* load slot: +0 file id, +4 sectors left, +8 GFS handle */
 
+#if OPT_FIX_CD_STALL
+/* the stall watch (options.h OPT_FIX_CD_STALL), after s1st_sound_pump in its slot (the load job's slot has no room
+ * for it in the packed build); no_reorder keeps the two in this order, the pump first */
+#define CD_STALL_ORDER      __attribute__((no_reorder))
+static void s1st_load_unstall(void) __attribute__((section(".orig.0x0601293C"), noinline, used, no_reorder));
+#else
+#define CD_STALL_ORDER
+#endif
+
 /* the loader's frame job: GFS served; the current record's read checked (done: its callback, the slot's sectors
  * taken off, the next record; the CD error after 300 frames) and the next record's file read started (999 tries,
  * then the CD error and "Cannot OPEN") */
@@ -1044,8 +1053,13 @@ ORIG(0x06011CA0) void s1st_load_job(void)
 {
     s32 out[3], stat, bytes, i;
     u32 rec, cell;
+#if OPT_FIX_CD_STALL
+    if (LOAD_STOP)
+        s1st_load_unstall();                /* the stall watch: may lift the pause (options.h) */
+#else
     if (OPT_SCENARIO_BANKS && LOAD_STOP && BANK_LAYER_READY)
         bank_cd_stall();                    /* the layer's stall watch: may lift the pause (banks.c) */
+#endif
     if (LOAD_BUSY || MEM8(0x06024600) || LOAD_STOP)
         return;
     LOAD_BUSY = 1;
@@ -1076,7 +1090,11 @@ ORIG(0x06011CA0) void s1st_load_job(void)
                 LOAD_ERRSHOWN = 0;
             }
         }
+#if OPT_FIX_CD_STALL
+        if ((s32)(LOAD_FRAMES = (u16)LOAD_FRAMES + 1) > 300) {   /* the paused frames (the high half) dropped */
+#else
         if ((s32)++LOAD_FRAMES > 300) {
+#endif
             s1st_cd_error();
             LOAD_FRAMES = 0;
         }
@@ -1586,7 +1604,7 @@ out:
  * other id is music: its song found in group 0 or the loaded group, else any group, else resident song 0; in
  * overlay mode it plays on slot 1 when its group is resident or loaded (else overlay mode ends); otherwise on slot
  * 0: the group's TON and SEQ loaded first when they differ (their callbacks start it), else started now */
-ORIG(0x0601293C) void s1st_sound_pump(void)
+ORIG(0x0601293C) CD_STALL_ORDER void s1st_sound_pump(void)
 {
     struct { u16 flags; u8 b; } st;
     s32 n, id, slot, group, song, bank, tone, i;
@@ -1805,6 +1823,31 @@ ORIG(0x0601293C) void s1st_sound_pump(void)
 out:
     SND_LOCK = 0;
 }
+
+#if OPT_FIX_CD_STALL
+/* (options.h OPT_FIX_CD_STALL; in s1st_sound_pump's slot) the load job paused (LOAD_STOP) with a read pending: the
+ * paused frames counted in LOAD_FRAMES's high half (the job drops it when it next counts); at 31, every load slot open
+ * for read-ahead only (sectors left, no queued read of its file) dropped as s1st_load_drop drops a file (stopped,
+ * closed: a later read opens it again) and the pause lifted. SF3X build 55's watchdog (cart/boot.c cd_queue_tick)
+ * did the same; files with a queued read stay open (closing one under transfer overwrote work RAM in build 54) */
+static void s1st_load_unstall(void)
+{
+    u32 s, r, i;
+    if (LOAD_BUSY || !MEM32(LOAD_REC(LOAD_INDEX) + 24) || (LOAD_FRAMES += 0x10000) < 31 << 16)
+        return;
+    for (i = 0; i <= 7; i++) {
+        s = LOAD_SLOTS(i);
+        if (!MEM32(s + 8) || !MEM32(s + 4))
+            continue;
+        for (r = 0; r <= 15 && !(MEM32(LOAD_REC(r) + 24) && MEM32(LOAD_REC(r)) == MEM32(s)); r++)
+            ;
+        if (r > 15)
+            s1st_load_drop(MEM32(s));
+    }
+    LOAD_FRAMES = (u16)LOAD_FRAMES;
+    LOAD_STOP = 0;
+}
+#endif
 
 /* the word LZ decompressor (hand-written assembly in the original): flag words give 16 flags from the top (0: a
  * literal word, 1: a command word: offset in words << 5 | count - 2, copied from the output behind; 0 ends). A flag

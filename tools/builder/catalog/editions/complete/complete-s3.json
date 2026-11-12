@@ -42,6 +42,7 @@
   "defaults": [
     "elbesems-light",
     "fix-boss-rules",
+    "fix-cd-stall",
     "fix-counter-item-loss",
     "fix-exp-tiers",
     "fix-item-counter",

@@ -557,6 +557,7 @@ keeps such a cast and names only the number.)
 | S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
+| the scenarios' own items (§13.8.9-13.8.10) | 0 more: their rows (432) at the end of X002's relinked code region, their text (1,544) near the end of X003's, the icon tables' 72 more entries and moved spell tables in X011's, X021's and X026's; their 3 icons (734) after ITEM_CG.DAT's end, before 0x002E8000; their counts in bytes 238-255 of the depot and deals tables | |
 | stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
 
 New RAM against the original game: 15,592 + 19,452 - 15,600 = **19,444 bytes** (12 Nov: 18,908; 12 Nov before the
@@ -593,8 +594,7 @@ on), used only to test; the Complete S1 image runs with the cartridge off.
 ### 13.7 Not done yet
 
 (12 Nov 2026: S1's battles, the title return and S1's ending are §13.8.)
-- S1's 12 own items: the registry's ids and their rows are in (§13.8.9); their names, icons and depot counts are not
-  (§13.8.7).
+- S1's 12 own items: done (ids and rows §13.8.9; names, icons and counts §13.8.10, 12 Nov 2026).
 - The save: the file menu shows S3's place names for an S1 save (question 7); the campaign block and
   `bank_before_save` (the cut).
 - S2 and the PD: the same path (their bank files, transplants and their own engine differences).
@@ -758,29 +758,28 @@ X1BTL107) the loader thunks and the field functions name the layer's entry point
    SF3X makes one from its battle figure.
 6. **S1's battle functions are S1's own machine code** (the port's transplants, linked by the builder), not C yet:
    2,168 bytes in S1's X007 build, 1,920 in its X013 build.
-7. **The CD queue's stall watch (§13.8.8) comes with the scenario layer**, so only builds with `OPT_SCENARIO_BANKS`
-   have it; S3's own build keeps the original queue (the stall stays possible there, as on the original disc).
-   Definitive could take it as a fix of its own (`BUGS_AND_FIXES`'s row, SF3X build 55), but the code needs a home
-   outside the packed 1ST (its load job's slot is full with the call alone).
+7. ~~The CD queue's stall watch comes with the scenario layer.~~ Settled 12 Nov 2026: it is the engine's own bug fix,
+   `OPT_FIX_CD_STALL` (on by default, every edition; §13.8.8), and the Complete S1 builds compile with it.
 8. **Battle sheets past S3's largest** (§13.8.7) are left where they are: in a battle with 12 active members, the
    twelfth member's map sprites overwrite XBTL198's last 4,780 bytes (and XBTL102's with a twelfth member); battle 198
    then ends in 1ST's address-error report (with 11 active it runs to its end). Battle 198 goes to S1's title when it
-   ends and is in the register's unused list (`CODE_DATA_REGISTER.md`); battle 102 is S1's second battle.
+   ends and is in the register's unused list (`CODE_DATA_REGISTER.md`); battle 102 is S1's second battle. Where the
+   ~20 KB could go and the ways to do it: §13.8.7 (12 Nov 2026: no place shown free yet).
 9. **S1's own items take S1's own rows** (§13.8.9; `REGISTRY.md` §1.4's proposed rule), with the registry's ids
-   0x12C-0x137; their names and icons are still other items' (§13.8.7).
+   0x12C-0x137, and their own names, descriptions and icons (§13.8.10).
 10. **Combat stages for terrains 8-15 on S1's maps:** S3's X014 picks a stage by terrain 0-15, S1's per-terrain lists
     have 8; terrains 8-15 take S3's own stages (X2ST908-915, S3's default list), as the graphics fallback rule does.
     Before, they read past S1's list: X1BTL103's combat on terrain 12 took a sprite file for a stage and ended in 1ST's
     address-error report (x014_bounds_add, image s1g). SF3X's lists had the same 8 entries (whatever followed them in
     its bank data).
+11. **How many of S1's own items the depot and the deals hold:** 0-9 each, as S3 holds its items without row flag 0x80
+    (S1's rows have none), in the tables' last bytes (255 down), which S3 never writes, so S3's layout and its saves
+    stay as they are (§13.8.10). The registry's merged layout (`registry_items.h`: nibbles for every id, then the
+    counters) would move S3's counters. S1's own engine kept its depot otherwise; a byte would allow 99.
 
 #### 13.8.7 Not done
 
-- **S1's 12 own items: their names, icons and counts** (the ids and rows are in, §13.8.9). A name is message 0x51C + id,
-  so 0x12C-0x137 show S3's first monster names (0x648 on) from the S1 banks' shared text; they need the text banks'
-  512-name block (`REGISTRY.md` §1.6). The icon offset tables (X011 and its three copies) have 300 entries, so the
-  appended ids read the words after them. The depot's and the deals' counts cover ids 0-299 (`x002_count` returns -1
-  past 299), so these items can't be stored there yet (`REGISTRY_SITES.md` §1.2-1.3).
+- ~~S1's 12 own items: their names, icons and counts~~: done 12 Nov 2026 (§13.8.10).
 - **Battle sheets past S3's largest** (SF3X `chr_register`, the cartridge copy of their last frames): S1's
   XBTL102/XBTL198 sheets have their last frame at 0x5194C and 0x511AA (S3's largest 0x4B8AC), and end at 0x51DF4 and
   0x5175C from 0x00210000. Checked on the image (12 Nov 2026, `Work/banks/scratch/sheet_watch.py`): **combat scenes
@@ -794,6 +793,25 @@ X1BTL107) the loader thunks and the field functions name the layer's entry point
   need about 20 KB elsewhere (SF3X moved everything past 0x4A000 to the cartridge), and the layer is full. In S1's
   own play battle 102 is the second battle (a force of a few members); battle 198 (row 36) goes on to S1's scene 2
   when it ends, in the reference's run too.
+  **Where 20 KB could go** (12 Nov 2026, `Work/banks/scratch/sheet_room.py`: battles 198 and 102 on image s1h with 12
+  active, zero runs of 2 KB and more at frames 1,000, 6,000 and 12,000): work RAM-L has none outside X014's combat
+  area (0x002CA200-0x002CE1FF, 16 KB, is X014's while a combat scene runs) and the directory table now fills
+  0x0020B400-0x0020FFFF; work RAM-H stays zero at 0x060D5A00-0x060DC8FF (28 KB) and 0x060E5000-0x060E9CFF (19 KB) in
+  both battles, but no module's C names those places (SGL's work areas sit at the top of work RAM-H), so they would
+  need a check across combat scenes and other battles first. The member sheets themselves are each class tier's
+  own file part (15 KB for the twelfth here): no smaller form without other art. Options, none taken (provisional
+  choice 8): (a) leave it; (b) X007's sheet loading (`x007_sheets_load`, under the option) stops its descent at the
+  scene sheet's end and puts the rest in such a place, once it is shown free; (c) as SF3X, the scene sheet's frames
+  past S3's largest (about 22 KB) moved there and X005's frame table pointed at them. Neither battle can have 12
+  active members in S1's own play at that point (198 is unused), so nothing a player meets depends on it now.
+- **X013's packed build with the option fails** (`--pack-keep`: `x013_after_hit`, 0x06082584, an empty function in
+  the original, takes S1's Titan code and finds no place). The image uses the relinked X013, so nothing runs it; a
+  packed option-on build would need the Titan check moved (into the layer, which the stall watch's 216 bytes would
+  make room for, or after another X013 function in its slot, as 1ST's stall watch is) or that function's C shorter.
+- **Row 37's flags** (battle 199, in the register's unused list): 0x841, 0x8A4, 0x8DB, 0x8E7, 0x90A/B and 0x951 set
+  only in the reference's run: both win in round 9, then go to S1's scene 2 (X1OPMOV); the reference's run reaches
+  scene 0 within the 600 frames after the battle and the image's stays in scene 2, row 2's known difference (S1's own
+  title flow against SF3X's, §13.6). Not traced flag by flag.
 
 #### 13.8.8 1ST's CD queue stalls in a combat scene (the black pictures of battles 107-109)
 
@@ -815,6 +833,20 @@ state; 1ST's job is 732 bytes with the call, its slot's size, so the packed 1ST 
 off every build is byte-identical (12 Nov 2026: the 35 packed modules and manifest, S3 169, S1 159, S2 196, PD 28).
 Image s1e: battles 107-109 to their end as the reference (§13.8.5).
 
+**Since 12 Nov 2026 it is the engine's own bug fix**, `OPT_FIX_CD_STALL` (options.h; on by default in every edition,
+the builder's "No black screen in combat"; `BUGS_AND_FIXES.md` §1): the same watch in 1ST itself
+(`s1st_load_unstall`, after `s1st_sound_pump` in that function's slot, since the packed 1ST has no room in the
+job's; the paused frames counted in the high half of the read's frame count 0x06021554, the slots dropped as
+`s1st_load_drop` drops a file), so S3's own builds have it without the layer. The Complete S1 builds compile with
+it (`banks_build.py` OPT_FLAGS), so the layer's `bank_cd_stall` is no longer called (its 216 bytes can go at the
+layer's next change; its stub stays, the stubs are append-only). Checked: option off, byte-identical; on, S3's
+battles 301, 305, 311, 317, 323 and 329 from power-on against an image differing only in 1ST's option
+(`emu/game_lockstep.py`, tag cstall, 6,000 frames each): the same logic values (3 identical, 3 apart from speed,
+the packing's other layout: battle 311's watch never counts past 29, `Work/banks/scratch/stall_probe.py`). Image s1j
+(the layer and 1ST's fix, the layer's watch not called): battles 107-109 to their end as on s1e (107 won in round 16
+as the reference; 108 and 109 the forced win at the cap, the next scene the reference's), 127 and 129 the reference's
+values apart from speed.
+
 #### 13.8.9 S1's own items: the registry's ids and their rows
 
 The port's data and the S1 scene C named S1's 12 own items by SF3X's ids (0x1D0-0x1DB); X002 has rows for 0-299
@@ -835,4 +867,40 @@ defence 0). Now (12 Nov 2026), behind the option:
 - **Checked** (image s1f): the bosses of battles 127 and 129 have the reference's records (base attack and defence
   equal, the item word 0x130 / 0x131 where the reference has 0x1D4 / 0x1D5); option off, every build byte-identical
   (the 35 modules and manifest, S3 169, S1 159, S2 196, PD 28).
-- Not yet: names, icons, the depot and deals (§13.8.7).
+- Names, icons, the depot and deals: §13.8.10.
+
+#### 13.8.10 S1's own items: names, descriptions, icons, depot and deals (12 Nov 2026)
+
+All behind `OPT_SCENARIO_BANKS`; option off, every build is byte-identical (§13.4's round, 12 Nov 2026). Each item's
+text and icon is its source disc's own (`data/registry/items.json`'s sources), copied by the builder from the
+player's discs; nothing is written by hand.
+
+- **Text.** The text banks have no room for a block of their own: the largest end 148 bytes before 0x0020B400, where
+  the option puts GFS's directory table (§13.5; `REGISTRY.md` §1.6 had planned a 512-name block in every bank). So
+  the 29 item-name and description sites (X003's expander, X008, X011, X017, X021, X023, X026, X027, X032, X035) add
+  `BANK_ITEM_NAME_MSG` / `BANK_ITEM_DESC_MSG` (banks.h) to the id: S3's 0x51C / 0x3A6 without the option, marks
+  0x6000 / 0x6200 with it. X003's two message openings resolve a mark: an S3 id to S3's message, ids 300-317 to
+  their text in X003's table (`BANK_ITEM_TEXT_AT`, 0x0603A684, before the data the relink keeps at 0x0603ACA4: u16
+  offsets, then each text's 16-bit codes as the source bank holds them, 1,544 bytes for S1's 12 and S2's 6), which
+  the two readers return without decoding (a stream address in work RAM-H; a bank's is in work RAM-L). X003's
+  relinked code grows 280 bytes (it ends at 0x0603A540).
+- **Icons.** 15 of the 18 icons are byte for byte S3 icons (ENGINE_NOTES "Room for items past 299"): their entries
+  point at S3's. Gladius, Dark Rapier and Spark Blade (734 bytes from S1's ITEM_CG.DAT) follow S3's icons in the
+  image's ITEM_CG.DAT, which then ends at 0x002E7B5A, before the leader's field sprites at 0x002E8000. The offset
+  tables get 318 entries: the spells' table to the end of the module's code region, the items' table 72 bytes
+  earlier, ending where it ended; X011 and X021 by their data words 4 and 5 (the builder), X026 by its C
+  (`BANK_X026_SPELL_ICONS`, `BANK_X026_ITEM_ICONS`). X032's library copy has no item table (left as it is).
+- **Depot and deals.** `x002_count` / `x002_count_set` take ids 300-317 in the tables' bytes 255 down (S3's counters
+  end at 171), 0-9 as S3's items without row flag 0x80 (provisional choice 11); the lists that walk the ids (X023's
+  and X027's deals, X026's depot) run to `BANK_ITEM_LAST` (317). The bank's per-force stores copy the whole 256
+  bytes, so they hold them too. (X026's depot list has room for 301 kinds and X023's deals list for 311: both more
+  than any play can hold at once.)
+- **Checked** (image s1j, 12 Nov 2026; boot as s1d's: scenes 38, 39, 40 at frames 5353, 5881, 9495):
+  `Work/banks/scratch/items_check.py` runs the image's own resident X002 and X003 in the base state (S1's field) in
+  sh2emu: X003 export 31 gives all 36 names and descriptions of ids 300-317 as their discs' X5SAMPLE.BIN holds them
+  (Gladius / "Sword" ... Subsurface Map), and S3's ids through the marks the same as through 0x51C / 0x3A6 (items 5,
+  0xE9, 0x12B); the depot (X002 exports 73-75): 3 each of ids 300, 305 and 317 in bytes 255, 250 and 238, twelve of
+  301 stop at 9 (the add returns -1), a take leaves 2, id 318 reads -1, no other byte written; X021's data words name
+  the moved tables, S3's 300 item and 75 spell entries as on the disc, and ITEM_CG.DAT in RAM holds each of the 18
+  icons' bytes where its entry points. In play (`menu_shot.py`): Synbios given four of them, the field menu's Use
+  shows "Gladius", "Sword" and their icons (`Work/banks/test/s1j/menu_5.png`).

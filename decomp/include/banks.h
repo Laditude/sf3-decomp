@@ -45,6 +45,47 @@
 #define BANK_ITEM_ROWS_N    18                      /* S1's 12 (0x12C-0x137) and S2's 6 (0x138-0x13D) */
 #define BANK_ITEM_ROWS      (0x0602D38C - BANK_ITEM_ROWS_N * 24)   /* X002's relinked code region ends at 0x0602D38C */
 #define BANK_ITEM_S1(id)    (OPT_SCENARIO_BANKS ? (id) : (id) - 0x12C + 0x1D0)
+#define BANK_ITEM_LAST      (OPT_SCENARIO_BANKS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : 0x12B)   /* the lists' last */
+
+/* Their text (12 Nov 2026). S3's item names (0x51C + id) run into the monster names at 0x648 and its descriptions
+ * (0x3A6 + id) into the spell names, so the ids past 299 have no messages there; and the text banks can't take a
+ * block of their own (the largest end 148 bytes before 0x0020B400, where the option puts GFS's directory table).
+ * The name sites add BANK_ITEM_NAME_MSG to the id and the description sites BANK_ITEM_DESC_MSG: S3's bases without
+ * the option; with it, marks (0x6000 + id, 0x6200 + id) that X003's message opening resolves (x003_open, x003_open2):
+ * S3's ids to S3's messages, ids 300 on to the id's own text in X003's table, codes as they are (each its source
+ * disc's own text, the builder's copy), which X003's two readers then return without decoding (a stream address in
+ * work RAM-H, where a bank's is in work RAM-L). The table, near the end of X003's relinked code region (before the
+ * data the relink keeps at 0x0603ACA4): u16 offsets from
+ * its start of the names of ids 300-317, their descriptions, and an empty text (any later id); then the texts, each
+ * 0-ended */
+#define BANK_ITEM_NAME_MSG  (OPT_SCENARIO_BANKS ? 0x6000 : 0x51C)
+#define BANK_ITEM_DESC_MSG  (OPT_SCENARIO_BANKS ? 0x6200 : 0x3A6)
+#define BANK_ITEM_MARK      0x6000                  /* msg >= this: an item's text mark */
+#define BANK_ITEM_TEXT_AT   (0x0603ACA4 - 0x620)    /* before X003's data island 0x0603ACA4 (its relinked region) */
+#define BANK_ITEM_TEXT_N    (2 * BANK_ITEM_ROWS_N + 1)
+/* a mark's text: S3's message (msg changed, 0 returned) or the address of the id's codes */
+#define BANK_ITEM_OPEN(msg)                                                                                        \
+    ((u32)(((msg) & 0x1FF) - BANK_ITEM_FIRST) >= 0x200 - BANK_ITEM_FIRST                                          \
+     ? ((msg) = ((msg) & 0x1FF) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)                                            \
+     : BANK_ITEM_TEXT_AT + ((const u16 *)BANK_ITEM_TEXT_AT)[(u32)(((msg) & 0x1FF) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N \
+                                                             ? ((msg) & 0x1FF) - BANK_ITEM_FIRST + ((msg) & 0x200 ? BANK_ITEM_ROWS_N : 0) \
+                                                             : 2 * BANK_ITEM_ROWS_N])
+
+/* Their icons. ITEM_CG.DAT's offset tables (X011's and X021's, read through their data words 4 and 5, and X026's
+ * own) have 300 entries, each followed by the module's variables; the builder gives each table 318: the spells'
+ * table (300 bytes, just before the items') moves to the end of the module's code region and the items' table
+ * starts 72 bytes earlier, ending where it ended. X011 and X021 by their data words alone; X026 names both tables
+ * in its C (these addresses with the option). (X032's copy of the icon-menu library has no item table: its words
+ * there are X032's own data, and its item menu is unused.) The appended icons: each its source disc's own, from
+ * that disc's ITEM_CG.DAT; where S3's ITEM_CG.DAT has an icon with the same bytes the table points at it, the rest
+ * follow S3's icons in the image's ITEM_CG.DAT (to 0x002E8000, where the leader's field sprite sheet loads) */
+#define BANK_X026_SPELL_ICONS  (0x0607D5E4 - 300)   /* X026's code region ends at 0x0607D5E4 */
+#define BANK_X026_ITEM_ICONS   (0x0607D758 - 72)
+
+/* Their counts in the depot and the deals (256 bytes each: S3's nibbles for 0-299 in bytes 0-149, byte counters
+ * from 150 for the 22 items with row flag 0x80): ids 300 on take a byte each from the table's end down, 0-9 as
+ * S3's other items (S3's counters reach 171) */
+#define BANK_ITEM_COUNT_AT(k)  (255 + BANK_ITEM_FIRST - (k))
 
 /* ---- banks --------------------------------------------------------------------------------------------------- */
 

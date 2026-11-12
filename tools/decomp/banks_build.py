@@ -106,8 +106,114 @@ def item_rows():
         o = int(src['addr'], 16) - int(src['base'], 16) + 24 * int(it['record'], 16)
         out[24 * (i - ITEM_FIRST):24 * (i - ITEM_FIRST) + 24] = x[o:o + 24]
     return bytes(out)
+
+
+# their text and icons (12 Nov 2026; banks.h BANK_ITEM_TEXT_AT, BANK_X026_*): each from its source disc (the registry's
+# sources: the names and descriptions of its X5SAMPLE.BIN, its ITEM_CG.DAT through its X011's offset table)
+ITEM_TEXT_AT, ITEM_TEXT_ROOM = 0x0603ACA4 - 0x620, 0x620        # banks.h BANK_ITEM_TEXT_AT: before X003's island
+CG_ROOM = 0x002E8000 - 0x002D0000                  # ITEM_CG.DAT at 0x002D0000; the leader's field sprites at 0x002E8000
+# ITEM_CG.DAT's offset tables: (module base, the spells' table, the items' table, the code region's end; how the code
+# finds them: the data words 4 and 5 (+0x30, +0x3C), or its C (banks.h BANK_X026_*))
+ICON_TABLES = {'X011': (0x06068000, 0x0606B980, 0x0606BAAC, 'words'), 'X021': (0x06068000, 0x06069FF8, 0x0606A124, 'words'),
+               'X026': (0x06078000, 0x0607D62C, 0x0607D758, 'c')}
+
+
+def disc_file(disc, name):
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    iso, files = x5lib.disc_files(disc)
+    f = next(f for f in files if f['name'] == name)
+    return iso.read(f['lba'], f['size'])
+
+
+def appended_items():
+    reg = json.load(open(os.path.join(ROOT, 'data', 'registry', 'items.json'), encoding='utf-8'))
+    its = sorted((int(it['id'], 16), it) for it in reg['items'] if ITEM_FIRST <= int(it['id'], 16) < ITEM_FIRST + ITEM_ROWS_N)
+    if [i for i, _ in its] != list(range(ITEM_FIRST, ITEM_FIRST + ITEM_ROWS_N)): sys.exit('the registry lacks some of ids 300-317')
+    return reg, [it for _, it in its]
+
+
+def item_text_table():
+    """X003's table of the appended items' text (banks.h BANK_ITEM_TEXT_AT): u16 offsets of the 18 names, the 18
+    descriptions and an empty text, then each text's codes (as the source disc's bank holds them, 0-ended)"""
+    sys.path.insert(0, os.path.join(ROOT, 'tools', 'text'))
+    import x5lib
+    reg, its = appended_items()
+    banks_, names, descs = {}, [], []
+    for it in its:
+        t = reg['sources'][it['from']]['text']
+        if it['from'] not in banks_: banks_[it['from']] = x5lib.X5(disc_file(it['from'], t['bank']), t['bank'])
+        x, r = banks_[it['from']], int(it['record'], 16)
+        names.append(x.strings[int(t['names'], 16) + r]); descs.append(x.strings[int(t['descs'], 16) + r])
+    texts = names + descs + [[0]]
+    out = bytearray(2 * len(texts) + (2 * len(texts)) % 4)
+    for k, s in enumerate(texts):
+        s = list(s[:s.index(0)] if 0 in s else s) + [0]
+        struct.pack_into('>H', out, 2 * k, len(out))
+        out += b''.join(struct.pack('>H', c) for c in s)
+    out += bytes(-len(out) % 4)
+    if len(out) > ITEM_TEXT_ROOM: sys.exit(f'the items\' text is {len(out)} bytes, X003\'s room {ITEM_TEXT_ROOM}')
+    return bytes(out), [x5lib.codes_to_text(s) for s in names]
+
+
+def item_icons():
+    """(the image's ITEM_CG.DAT, [ITEM_CG offset of ids 300-317]): each appended item's icon from its source disc's
+    ITEM_CG.DAT (the bytes from its offset to the next one in that disc's X011 table); where S3's ITEM_CG.DAT holds
+    an icon with the same bytes, its offset, else the icon appended (2-aligned, as S3's offsets are)"""
+    reg, its = appended_items()
+    s3cg = open(os.path.join(WORK, 'S3', 'ITEM_CG.DAT'), 'rb').read()
+    def table(disc, n):
+        src = reg['sources'][disc]['icons']
+        x = open(os.path.join(WORK, disc, src['offsets']['file']), 'rb').read() if disc != 'S3' else None
+        x = x or open(os.path.join(WORK, 'S3', 'X011.BIN'), 'rb').read()
+        return list(struct.unpack_from(f'>{n}I', x, int(src['offsets']['at'], 16)))
+    s3t = table('S3', 300)
+    ends3 = sorted(set(s3t)) + [0x12A48]                   # S3's spells' icons from 0x12A48 (X011's readers add it)
+    have = {}
+    for o in s3t: have.setdefault(s3cg[o:next(v for v in ends3 if v > o)], o)
+    cg, offs, srcs = bytearray(s3cg), [], {}
+    for it in its:
+        d = it['from']
+        if d not in srcs: srcs[d] = (table(d, 256), disc_file(d, reg['sources'][d]['icons']['file']))
+        t, dcg = srcs[d]
+        o = t[int(it['record'], 16)]
+        nxt = [v for v in t if v > o]
+        if not nxt: sys.exit(f'{it["key"]}: its icon is the last of {d}\'s table (its end not known)')
+        b = dcg[o:min(nxt)]
+        if b not in have:
+            cg += bytes(len(cg) & 1)
+            have[b] = len(cg)
+            cg += b
+        offs.append(have[b])
+    if len(cg) > CG_ROOM: sys.exit(f'ITEM_CG.DAT with the appended icons is {len(cg)} bytes: past 0x002E8000')
+    return bytes(cg), offs
+
+
+def icon_tables(mod, name, offs, lo, hi, end):
+    """the module's ITEM_CG offset tables with ids 300-317: the spells' table to its code region's end, the items'
+    table (318 entries) ending where it ended (banks.h)"""
+    base, sp, itm, how = ICON_TABLES[name]
+    spells, items = bytes(mod[sp - base:sp - base + 300]), bytes(mod[itm - base:itm - base + 1200])
+    s3 = open(os.path.join(WORK, 'S3', name + '.BIN'), 'rb').read()
+    if spells != s3[sp - base:sp - base + 300] or items != s3[itm - base:itm - base + 1200]:
+        sys.exit(f'{name}: no icon tables at {sp:08X} / {itm:08X}')
+    nsp, nitm = hi - 300, itm - 4 * len(offs)        # the items' table into the spells' old place's last 72 bytes
+    if nsp & 3 or itm != sp + 300: sys.exit(f'{name}: the spells\' table is not right before the items\'')
+    put_in_region(mod, base, lo, hi, end, spells, nsp, f'{name}\'s spells\' icon table')
+    mod[nitm - base:itm - base + 1200] = items + b''.join(struct.pack('>I', o) for o in offs)
+    if how == 'words':
+        if struct.unpack_from('>I', mod, 0x30)[0] != sp or struct.unpack_from('>I', mod, 0x3C)[0] != itm:
+            sys.exit(f'{name}: its data words 4 and 5 don\'t name the tables')
+        struct.pack_into('>I', mod, 0x30, nsp)
+        struct.pack_into('>I', mod, 0x3C, nitm)
+    elif (nsp, nitm) != (0x0607D5E4 - 300, 0x0607D758 - 72):        # banks.h BANK_X026_SPELL_ICONS, BANK_X026_ITEM_ICONS
+        sys.exit(f'{name}: the tables\' places are not those banks.h names')
+    return nsp, nitm
 S1_PARTS, S1_PARTS_N = 0x0605AC58, 21                # banks.h BANK_S1_X008_PARTS: S1's characters 0-20
 LAYER_ID, BANK_S3_ID, BANK_S1_ID = 1186, 1187, 1188
+# the option-on builds: the layer, and the engine's bug fixes the layer once carried itself (12 Nov 2026: the CD queue's
+# stall watch, OPT_FIX_CD_STALL, in 1ST; the layer's bank_cd_stall is then never called)
+OPT_FLAGS = '-DOPT_SCENARIO_BANKS=1 -DOPT_FIX_CD_STALL=1'
 LAYER_ADDR, LAYER_BYTES = 0x06024620, 0x3CF0
 BUFFER_BYTES = 3 * 2048                           # Complete S1's largest resident part (S1's), whole sectors
 BOOT_ROWS = (0, 1, 2, 3, 0x2B)                    # S3's rows the boot, title, Gabriel's room and the attract use
@@ -147,7 +253,7 @@ def build(copy, what, out, opt=False):
     if opt:
         if not os.path.exists(os.path.join(copy, 'decomp', 'include', 'banks_map.h')):
             sys.exit('no banks_map.h in the copy: run the layer step (then copy) first')
-        extra['HYBRID_EXTRA_CFLAGS'] = '-DOPT_SCENARIO_BANKS=1'
+        extra['HYBRID_EXTRA_CFLAGS'] = OPT_FLAGS
     if what == 'modules':
         cmd = [sys.executable, '-I', os.path.join(copy, 'tools', 'decomp', 'build_modules.py'), '--pack', '--pack-keep',
                '--out', out]
@@ -260,7 +366,7 @@ def relink(a):
     """the 34 modules linked normally (tools/decomp/relink_modules.py, as Work/decomp_build/S3/modules_relinked) from the
     new copy's C with the option, following the option-off packed build (Work/banks/new/modules: the same functions);
     the packed build can't take X002's hooks (x002_load, x002_new_game ... outgrow their slots) -> new_opt/relinked"""
-    os.environ['HYBRID_EXTRA_CFLAGS'] = '-DOPT_SCENARIO_BANKS=1'
+    os.environ['HYBRID_EXTRA_CFLAGS'] = OPT_FLAGS
     sys.path.insert(0, os.path.join(NEW, 'tools', 'decomp'))
     import relink_modules, build_modules
     packed = os.path.join(BANKS, NEWOUT, 'modules')
@@ -656,6 +762,26 @@ def banks(a):
     open(os.path.join(OUT_BANKS, 'X002.BIN'), 'wb').write(x02)
     rep.append(f'X002: the rows of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {rows_at:08X} (its code ends at '
                f'{end02:08X})')
+    # X003 with their text, X011, X021 and X026 with their icons' offsets, ITEM_CG.DAT with their icons (every bank)
+    maps = relinked_maps(('X003', 'X011', 'X021', 'X026'))
+    x03 = bytearray(open(module_of('X003.BIN'), 'rb').read())
+    lo, hi, end, _ = maps['X003']
+    if ITEM_TEXT_AT + ITEM_TEXT_ROOM > hi: sys.exit(f'X003\'s code region ends at {hi:08X}, before the items\' text')
+    txt, shown = item_text_table()
+    put_in_region(x03, 0x06036800, lo, hi, end, txt, ITEM_TEXT_AT, 'the items\' text in X003')
+    open(os.path.join(OUT_BANKS, 'X003.BIN'), 'wb').write(x03)
+    rep.append(f'X003: the text of ids {ITEM_FIRST:#x}-{ITEM_FIRST + ITEM_ROWS_N - 1:#x} at {ITEM_TEXT_AT:08X} ({len(txt)} '
+               f'bytes; its code ends at {end:08X}): ' + ', '.join(shown))
+    cg, icon_offs = item_icons()
+    open(os.path.join(OUT_BANKS, 'ITEM_CG.DAT'), 'wb').write(cg)
+    for m in ('X011', 'X021', 'X026'):
+        mod = bytearray(open(module_of(m + '.BIN'), 'rb').read())
+        lo, hi, end, _ = maps[m]
+        nsp, nitm = icon_tables(mod, m, icon_offs, lo, hi, end)
+        open(os.path.join(OUT_BANKS, m + '.BIN'), 'wb').write(mod)
+        rep.append(f'{m}: the spells\' icon table at {nsp:08X}, the items\' (318) at {nitm:08X} (its code ends at {end:08X})')
+    rep.append(f'ITEM_CG.DAT: {len(cg)} bytes ({len(cg) - 96380} appended); ids {ITEM_FIRST:#x}-: offsets '
+               + ' '.join(f'{o:#x}' for o in icon_offs))
     rep.append(f'per-bank builds: X033 with S1\'s {len(rows33) // 32} start rows (of {room // 32}), X022 with S1\'s face '
                f'table (300 faces), X008 with S1\'s field sprite parts (characters 0-{S1_PARTS_N - 1} at '
                f'{S1_PARTS:08X}; its code ends at {end08:08X})')
@@ -814,8 +940,8 @@ def image(a):
     for p in sorted(glob.glob(os.path.join(BANKS, 'new_opt', 'relinked', '*.BIN'))) + ['1ST.BIN']:
         n = os.path.basename(p)
         if n in s3.values(): replace[n] = module_of(n)
-    if os.path.exists(os.path.join(OUT_BANKS, 'X002.BIN')):   # with the scenarios' own items' rows (`banks`)
-        replace['X002.BIN'] = os.path.join(OUT_BANKS, 'X002.BIN')
+    for n in ('X002.BIN', 'X003.BIN', 'X011.BIN', 'X021.BIN', 'X026.BIN', 'ITEM_CG.DAT'):   # with the scenarios' own
+        if os.path.exists(os.path.join(OUT_BANKS, n)): replace[n] = os.path.join(OUT_BANKS, n)  # items (`banks`)
     s3sc = os.path.join(BANKS, NEWOUT, 'S3')                    # S3's scene files (option off: the same as on)
     for i, n in s3.items():
         if n.startswith('X1') and i not in reuse and os.path.exists(os.path.join(s3sc, n)): replace[n] = os.path.join(s3sc, n)

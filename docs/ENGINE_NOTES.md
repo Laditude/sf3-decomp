@@ -3913,6 +3913,24 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   - `x002_force_restore` (0x0602B7FC) and five X008 member menus give the member list 60 halfwords, which with 60
     members overrun by the end mark.
   - X026's party screen hangs (a debug print, then a loop) on a member id above 63.
+- (code + data + Beetle, 12 Nov 2026; `SCENARIO_BANKS.md` §13.8.10) **Room for items past 299:**
+  - Every item name and description goes through X003's two message openings (`x003_open`, `x003_open2`) with
+    0x51C + id or 0x3A6 + id (29 sites in X003, X008, X011, X017, X021, X023, X026, X027, X032, X035, and X018's
+    debug item menu); the readers'
+    stream address is in work RAM-L (the bank at 0x00200000) for every message.
+  - The text banks are full for a merged table: S3's largest (X5FUTTO) is 45,916 bytes and S1's ported largest
+    45,932, 148 bytes short of 0x0020B400, where the scenario layer puts GFS's directory table (the free space of
+    the 64 KB area without the layer).
+  - ITEM_CG.DAT (96,380 bytes at 0x002D0000) ends at 0x002E787C; the leader's field sprite sheet loads at 0x002E8000
+    (X008 export 20), so 1,924 bytes lie between (nothing in the code names them; Beetle states show stale bytes).
+    Of S1's and S2's 18 own items, 15 icons are byte for byte S3 icons (Pulsar Shot = 0x41, the bound Elbesem Orb =
+    0xEF, Negate Cane = 0xE6, all twelve ruin maps = 0xE9); Gladius, Dark Rapier and Spark Blade (734 bytes) are not.
+  - The icon offset tables: X011's and X021's (read through their data words 4 and 5 by X008, X017, X023, X024, X026,
+    X027) and X026's own are 300 entries each, the spells' table (75) right before, the module's variables right
+    after. X032's copy of the icon-menu library has no item table: the words at 0x060905B4 are X032's own (106 to
+    the file's end, not icon offsets), its item menu unused.
+  - The depot and deals tables use byte counters 150-171 only (S3's 22 items with row flag 0x80); bytes 172-255
+    are never written.
 
 ## The game-data tables on the four discs (code + data, 11 Nov 2026; `DATA_TABLES.md`, `tools/data`)
 
@@ -4106,8 +4124,13 @@ as it is.
   (the combat's sound bank F_HONE.TON to sound RAM, callback 0x060128B4), that read gets no sectors: GFS has
   nothing it can serve, the processor sets 0x0602154C on the read and X014's steps only poll its state (1ST
   0x060121B8): black picture for good. Nothing in S3's engine lifts it; SF3X's watchdog (build 55, `cart/boot.c
-  cd_queue_tick`) closes the read-ahead-only files after 30 paused frames, and the decomp's scenario layer does the
-  same (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8).
+  cd_queue_tick`) closes the read-ahead-only files after 30 paused frames, and the decomp's scenario layer did the
+  same (`bank_cd_stall`, called by `s1st_load_job` under `OPT_SCENARIO_BANKS`; SCENARIO_BANKS.md 13.8). Since 12 Nov
+  2026 the engine's own bug fix `OPT_FIX_CD_STALL` does it in 1ST, with or without the layer (`s1st_load_unstall`:
+  the paused frames counted in the high half of the read's frame count 0x06021554, which only the load job uses; the
+  slots dropped as `s1st_load_drop` drops a file). The packed 1ST has no room for it in the job's slot (732 bytes,
+  the C 696, the largest free part 308): it sits after `s1st_sound_pump` in that function's slot (272 bytes free),
+  a static function in the same `.orig` section, kept second by `no_reorder`; the job only calls it.
 - **Battle Scenes off** (SF3X build 85, `cart/skip.c`): with game state +0xFD = 0 the hook `x007_scene_prep`
   leaves the read-ahead out, and `x014_scene` takes X007's scene call: it goes through the script itself and does
   each command's game changes as above, level-ups through SF3X's cartridge copy of X033 (0x02580D2C, 0x02580DD8,
