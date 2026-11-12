@@ -1,4 +1,4 @@
-"""Raw 15-bit pictures (the SPR files, S1's LOGOBG.BIN) and the debug font (DEBUG.FNT): one PNG each plus a machine
+"""Raw 15-bit pictures (the SPR files, S1's logo BIN files) and the debug font (DEBUG.FNT): one PNG each plus a machine
 manifest; the writer rebuilds every file byte for byte (docs/DATA_FORMATS.md §6i).
 
     python -I tools/data/pictures.py [--discs S1,S2,S3,PD] [--out DIR]     # extract + round trip
@@ -9,7 +9,9 @@ row after row, no header. The widths are measured (each width that divides the f
 neighbours at the right one, by far, and the pictures look whole): the loaders' draw sizes are not traced yet.
   320  LOGO, ENDLOGO (S2: 240 rows), MODESEL, MOVIESEL, MOVSEL2 (PD), HAJUNOMA (PD, 232 rows), ENDING (S3, PD:
        448 rows: two pictures of 224 rows one above the other, figures on a transparent ground), LOGOBG.BIN (S1, 240 rows)
+  304  S1's LOGOBLK, LOGONEW, NSLOGO (the Shining Force logo), NSLOGOS (all 112 rows)
   224  TOMEGA (S1, 896 rows)        192  NOWLOAD ("Now Loading ...", 34 rows)        40  KODERA (S1, 40 rows)
+  104  S1's THREE (the "III"), THREES (104 rows)
 STTL1.SPR (the chapter title cards, 288 wide below a block of another layout at the top) is not here yet.
 
 DEBUG.FNT (8,192 bytes, the same on every disc; 1ST's main loads it to VDP2 RAM): 128 cells of 8 x 8 pixels, one byte a
@@ -31,7 +33,8 @@ import common, manifest, pngio, sprites                             # noqa: E402
 
 WIDTHS = {'LOGO.SPR': 320, 'ENDLOGO.SPR': 320, 'MODESEL.SPR': 320, 'MOVIESEL.SPR': 320, 'MOVSEL2.SPR': 320,
           'HAJUNOMA.SPR': 320, 'ENDING.SPR': 320, 'LOGOBG.BIN': 320, 'TOMEGA.SPR': 224, 'NOWLOAD.SPR': 192,
-          'KODERA.SPR': 40}
+          'KODERA.SPR': 40, 'LOGOBLK.BIN': 304, 'LOGONEW.BIN': 304, 'NSLOGO.BIN': 304, 'NSLOGOS.BIN': 304,
+          'THREE.BIN': 104, 'THREES.BIN': 104}
 CELLS = {'DEBUG.FNT': (8, 8, 16)}                                   # cell width, height, cells a PNG row
 E = [(v << 3) | (v >> 2) for v in range(32)]
 CGA = [(0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170), (170, 85, 0), (170, 170, 170),
