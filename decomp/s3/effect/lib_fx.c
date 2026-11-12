@@ -1282,3 +1282,28 @@ LIB(E07, 0x0604C390) s32 fx_end_wait30(void)
     ef_end_fade2();
     return 0;
 }
+
+/* ---- written from block 51's copies (the specials' effect type 23): LIB(E51, addr), LIBSYM(E51, addr) (the
+ * library's names again at block 51's addresses) */
+LIBSYM(E51, 0x0604B508) extern void ef_attr_flat2(u8 *p);       /* (block 51's second copy of ef_attr_flat) */
+LIBSYM(E51, 0x0604C3F4) extern u16 fx_ramp_tbl[32];             /* a ramp of 32 colours (the block's data) */
+LIBSYM(E51, 0x0604C9F4) extern u16 fx_ramp_near[32];            /* fx_ramps_near's ramp */
+
+/* a colour ramp from a table (for ef_ramps_fn; blocks 51, 63): colour k of fx_ramp_tbl */
+LIB(E51, 0x0604B4F8) s32 fx_ramp_table(s32 k)
+{
+    return fx_ramp_tbl[k];
+}
+
+/* ef_ramps_fn for the near side (blocks 51, 68): colour ramps 16-31 set to a ramp of 32 made by fn(k) (none: left as
+ * it is), the near side's items made flat */
+LIB(E51, 0x0604B518) void fx_ramps_near(s32 (*fn)(s32))
+{
+    s32 k;
+    for (k = 16; k <= 31; k++)
+        x014_ramp_set(k, fx_ramp_near);
+    if (fn)
+        for (k = 0; k <= 31; k++)
+            fx_ramp_near[k] = fn(k);
+    x014_model_items(EF_SIDE0, (u32)ef_attr_flat2);
+}
