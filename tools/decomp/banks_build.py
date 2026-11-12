@@ -993,7 +993,7 @@ def link_scenes(scenes, rep):
         out[n] = q
     rep.append(f'{SCEN} scene files linked: {len(out)} files, ' + ', '.join(f'{v:08X} -> {to[v]:08X} x{c}'
                                                                       for v, c in sorted(count.items()))
-               + f'; treasure rows with S1\'s own items to the registry\'s ids: {treasure}')
+               + f'; treasure rows with {SCEN}\'s own items to the registry\'s ids: {treasure}')
     return out
 
 
