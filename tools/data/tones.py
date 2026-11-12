@@ -25,12 +25,14 @@ The editable form, DIR/<disc>/sound/ (DIR = Work/data; game data, never into the
   tone_layers.csv           file, voice, layer, the layer's fields (raw, the register's bit fields), sample (n)
   tone_tables.csv           file, table (mixer, velocity, peg, plfo), entry, data (the entry's bytes, hex)
   tones/manifests/<FILE>.json   the machine file: the samples' order with the bytes between and after them
+SOUND.DAT's tone bank (S2, S3, PD) is one more bank here, named SOUND.DAT.TONE1 (tones/SOUND.DAT.TONE1/); its area's
+bytes past the bank are its tail; sounddat.py puts it back into SOUND.DAT.
 The writer places the samples in the manifest's order (new WAV numbers after them) and works out every address,
 offset, the 8-bit flag and the loop registers from the WAVs."""
 import os, sys, struct, argparse, hashlib, collections, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import common, manifest, wavio                                      # noqa: E402
+import common, manifest, wavio, sounddat                            # noqa: E402
 from mpd import b64, unb64                                          # noqa: E402
 
 u16 = lambda b, o: struct.unpack_from('>H', b, o)[0]
@@ -123,7 +125,7 @@ def parse(b):
     return dict(tables=tables, voices=voices, samples=samples, layout=layout, header=pos)
 
 
-def stem(name): return name.rsplit('.', 1)[0]
+def stem(name): return name[:-4] if name.endswith('.TON') else name      # a SOUND.DAT part keeps its whole name
 
 
 def extract_file(name, b, outdir, rows):
@@ -248,11 +250,13 @@ def extract(tag, root):
     tdir = os.path.join(outdir, 'tones')
     if os.path.isdir(tdir): shutil.rmtree(tdir)
     os.makedirs(os.path.join(tdir, 'manifests'), exist_ok=True)
-    names = sorted(n for n in d.files if n.endswith('.TON'))
+    files = {n: d.read(n) for n in sorted(d.files) if n.endswith('.TON')}
+    files.update(sounddat.parts(d, 0))                              # SOUND.DAT's tone bank (S2, S3, PD)
+    names = list(files)
     rows = dict(voices=[], layers=[], tables=[])
     st = collections.Counter()
     for n in names:
-        m, t = extract_file(n, d.read(n), outdir, rows)
+        m, t = extract_file(n, files[n], outdir, rows)
         manifest.write(manifest.path(tdir, n), m)
         st['voices'] += len(t['voices']); st['layers'] += sum(len(v['layers']) for v in t['voices'])
         st['samples'] += len(t['samples']); st['bytes'] += sum(len(v) for k, v in t['layout'] if k == 'bytes')
@@ -260,10 +264,11 @@ def extract(tag, root):
     common.write_csv(os.path.join(outdir, 'tone_layers.csv'), LAYER_COLS, rows['layers'])
     common.write_csv(os.path.join(outdir, 'tone_tables.csv'), TABLE_COLS, rows['tables'])
     built = build(outdir)
-    bad = [n for n in names if built.get(n) != d.read(n)]
+    bad = [n for n in names if built.get(n) != files[n]]
     wav = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(tdir) for f in fs if f.endswith('.wav'))
-    total = sum(len(d.read(n)) for n in names)
-    lines = [f'{tag} tones: {len(names)} files ({total:,} bytes): {len(names) - len(bad)} rebuilt byte-identical'
+    total = sum(len(files[n]) for n in names)
+    lines = [f'{tag} tones: {len(names)} banks ({total:,} bytes; files and SOUND.DAT parts): '
+             f'{len(names) - len(bad)} rebuilt byte-identical'
              + (f', DIFFERENT: {" ".join(bad)}' if bad else ''),
              f'    {st["voices"]} voices, {st["layers"]} layers, {st["samples"]} samples ({wav:,} bytes of WAV), '
              f'{st["bytes"]:,} bytes between and after the samples kept in the manifests']

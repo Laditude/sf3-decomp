@@ -24,12 +24,14 @@ The editable form, DIR/<disc>/sound/ (DIR = Work/data; game data, never into the
                          kind and channel (info, from the status), v1-v3 (the data bytes; a reference's v1 is the
                          number of the event it replays from, v2 the count), step
   songs/manifests/<FILE>.json   the machine file: the bytes past the last song's padding
+SOUND.DAT's sequence banks (S2, S3, PD) are more banks here, named SOUND.DAT.SEQ0-2 (songs/SOUND.DAT.SEQ<n>.csv);
+their areas' bytes past the banks are their tails; sounddat.py puts them back into SOUND.DAT.
 The writer works out the offsets (songs, data, the tempo loop, references) from the rows. It takes the events in the
 order of their numbers: an inserted event takes a number between its neighbours (137.5), so references keep theirs."""
 import os, sys, struct, argparse, hashlib, collections, shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import common, manifest                                             # noqa: E402
+import common, manifest, sounddat                                   # noqa: E402
 
 u16 = lambda b, o: struct.unpack_from('>H', b, o)[0]
 u32 = lambda b, o: struct.unpack_from('>I', b, o)[0]
@@ -112,7 +114,7 @@ def parse(b):
     return dict(songs=songs, tail=b[end:])
 
 
-def stem(name): return name.rsplit('.', 1)[0]
+def stem(name): return name[:-4] if name.endswith('.SEQ') else name      # a SOUND.DAT part keeps its whole name
 
 
 def extract_file(name, b, outdir, rows):
@@ -228,20 +230,23 @@ def extract(tag, root):
     sdir = os.path.join(outdir, 'songs')
     if os.path.isdir(sdir): shutil.rmtree(sdir)
     os.makedirs(os.path.join(sdir, 'manifests'), exist_ok=True)
-    names = sorted(n for n in d.files if n.endswith('.SEQ'))
+    files = {n: d.read(n) for n in sorted(d.files) if n.endswith('.SEQ')}
+    files.update(sounddat.parts(d, 1))                              # SOUND.DAT's sequence banks (S2, S3, PD)
+    names = list(files)
     rows = dict(songs=[], tempos=[])
     st = collections.Counter()
     for n in names:
-        m, t = extract_file(n, d.read(n), outdir, rows)
+        m, t = extract_file(n, files[n], outdir, rows)
         manifest.write(manifest.path(sdir, n), m)
         st['songs'] += len(t['songs']); st['events'] += sum(len(s['events']) for s in t['songs'])
     common.write_csv(os.path.join(outdir, 'songs.csv'), SONG_COLS, rows['songs'])
     common.write_csv(os.path.join(outdir, 'song_tempos.csv'), TEMPO_COLS, rows['tempos'])
     built = build(outdir)
-    bad = [n for n in names if built.get(n) != d.read(n)]
+    bad = [n for n in names if built.get(n) != files[n]]
     csvb = sum(os.path.getsize(os.path.join(sdir, f)) for f in os.listdir(sdir) if f.endswith('.csv'))
-    total = sum(len(d.read(n)) for n in names)
-    lines = [f'{tag} songs: {len(names)} files ({total:,} bytes): {len(names) - len(bad)} rebuilt byte-identical'
+    total = sum(len(files[n]) for n in names)
+    lines = [f'{tag} songs: {len(names)} banks ({total:,} bytes; files and SOUND.DAT parts): '
+             f'{len(names) - len(bad)} rebuilt byte-identical'
              + (f', DIFFERENT: {" ".join(bad)}' if bad else ''),
              f'    {st["songs"]} songs, {st["events"]:,} events ({csvb:,} bytes of event CSV)']
     return lines, not bad
