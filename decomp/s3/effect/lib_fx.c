@@ -2476,3 +2476,77 @@ LIB(E42, 0x0604B4E0) void fx_streak2_init(void)
             fx_streak2_pts[2 * i + j][2] = 0;
         }
 }
+
+/* ---- written from block 35's copies (the "punch" effects, blocks 8, 35, 66): LIB(E35, addr), LIBSYM(E35, addr) (the
+ * library's names again at block 35's addresses; the block's own main task and variables as fx_pn_*) */
+LIBSYM(E35, 0x06049D90) extern void ef_hit_wait(s32 code);
+LIBSYM(E35, 0x0604A1A4) extern void ef_end_fade2(void);
+LIBSYM(E35, 0x0604B590) extern u8 fx_pn_started;
+LIBSYM(E35, 0x0604BA84) extern s16 fx_pn_state;                /* the main task's state */
+LIBSYM(E35, 0x0604BA86) extern s16 fx_pn_state2;               /* (cleared, never read) */
+LIBSYM(E35, 0x0604BAD0) extern s32 fx_pn_hits;                 /* the near side's hits (kept, never read) */
+LIBSYM(E35, 0x0604BAD4) extern s32 fx_pn_n;                    /* first hits seen */
+LIBSYM(E35, 0x0604B2D0) extern void fx_pn_main(void);          /* the block's main task */
+LIBSYM(E35, 0x0604B204) extern const u8 fx_pn_text[];          /* its debug text ("h_panch!!") */
+
+/* an X014 object (x014_obj_new: called with it and the model each frame) that carries the model round on a circle:
+ * each frame the model's position is moved to (0, 0, o+20) turned by the angle in o+16 about y, round where it was
+ * (blocks 35, 66; the model is moved on from its last position, so it winds out); freed at its frame 4 */
+LIB(E35, 0x0604B134) void fx_orbit_fn(u8 *o, u8 *m)
+{
+    s32 ang = (s16)F32(o, 16);
+    s32 dist = F32(o, 20);
+    if (F16(o, 8) == 1) {
+        s1st_15676();
+        sgl_translate(F32(m, 32), F32(m, 36), F32(m, 40));
+        sgl_rot_y(ang);
+        sgl_transform_point(0, 0, dist, (s32 *)(m + 32));
+        s1st_15650();
+        if (F16(o, 14) == 4)
+            x014_obj_free(o);
+    }
+}
+
+/* the object (above) on a model: angle = the model's +58, distance dist; sound 0x23E; 0 for no model or no object */
+LIB(E35, 0x0604B1B0) u8 *fx_orbit_new(u8 *model, s32 dist)
+{
+    u8 *o;
+    if (!model)
+        return 0;
+    o = x014_obj_new(model, (u32)fx_orbit_fn);
+    if (!o)
+        return 0;
+    F32(o, 16) = F16(model, 58);
+    F32(o, 20) = dist;
+    F16(o, 12) = 1;
+    s1st_sound(0x23E);
+    return o;
+}
+
+/* (stub 0; blocks 8, 35) the start, once (later calls -1): waits for the near side's hit; the scene's +35, +45 and
+ * +26 flags; the hits counted; the block's main task (order 0x100); its debug text at the layer's cell (2, 7); 0 */
+LIB(E35, 0x0604B210) s32 fx_pn_start(void)
+{
+    if (fx_pn_started)
+        return -1;
+    fx_pn_started = 1;
+    ef_hit_wait(EF_CODE);
+    F8(EF_SCENE, 35) = 1;
+    F8(EF_SCENE, 45) = 1;
+    fx_pn_n = 0;
+    fx_pn_hits = x014_hit_count(EF_SIDE0, EF_ANIM0);
+    F8(EF_SCENE, 26) = 1;
+    fx_pn_state = 0;
+    fx_pn_state2 = 0;
+    s1st_task_add((u32)fx_pn_main, 0x100);
+    sgl_text_to_cells(fx_pn_text, s1st_text_cell(2, 7));
+    return 0;
+}
+
+/* (stub 2; blocks 8, 35) the end: ef_end_fade2, the main task removed; 0 */
+LIB(E35, 0x0604B3FC) s32 fx_pn_end(void)
+{
+    ef_end_fade2();
+    s1st_task_remove((u32)fx_pn_main);
+    return 0;
+}
