@@ -41,6 +41,7 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/songs.py` | every sequence bank (SEQ) -> `Work/data/<disc>/sound/` (an event CSV per file, the songs' headers and tempo events as CSV, manifests), the round trip, `Work/data/songs_report.txt` (§6g) |
 | `tools/data/sounddat.py` | SOUND.DAT (S2, S3, PD) split by SOUND.ENV's area map: its tone bank and sequence banks go through `tones.py` and `songs.py` as `SOUND.DAT.TONE1`, `SOUND.DAT.SEQ0-2`; the DSP program a machine blob; the writer and the round trip, `Work/data/sounddat_report.txt` (§6g) |
 | `tools/data/voices.py` | VOICE.DAT, VOICEEG.DAT -> `Work/data/<disc>/sound/voices/` (a WAV per clip, manifests), the round trip, `Work/data/voices_report.txt` (§6h); the voice tables (`DATA_TABLES.md` §9g) |
+| `tools/data/pictures.py` | the raw 15-bit pictures (SPR files, S1's LOGOBG.BIN) -> `Work/data/<disc>/pictures/` (a PNG each, manifests), the round trip, `Work/data/pictures_report.txt` (§6i) |
 | `tools/data/wavio.py` | WAV files: mono 8-bit / 16-bit PCM with a `smpl` loop, lossless to and from the Saturn's signed big-endian samples |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
@@ -105,7 +106,8 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 | **Text as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9e) | the X5 banks of the original Japanese discs, one CSV per bank (`tools/data/textbanks.py`): all 251 banks byte for byte (S1 82, S2 85, S3 75, PD 9; the writer keeps each bank's own Huffman trees). The translated banks: `tools/text` (251 byte for byte), never read into the tables |
 | **Sound with round trip** (12 Nov 2026, §6g) | ton: a WAV per sample, voices / layers / tables as CSV (S1 11, S2 12, S3 12, PD 12 files byte for byte); seq: an event CSV per file, songs and tempo events as CSV (S1 20, S2 20, S3 30, PD 30); sound_dat: split into its banks (the same CSV and WAV form) and the DSP program (S2, S3, PD byte for byte); voice: a WAV per clip (§6h; VOICE.DAT on all four, VOICEEG.DAT on S3 and the PD, byte for byte). `tools/music/soundlib.py` (the audio editor's new one-song banks) is separate |
 | **Scene-file tables as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9c) | the scene table, warps, entry points, place names, actor lists, talk tables, the battle placement tables, the shops: written back in place into the scene files and X002 / X023 on all four discs; the battle files' terrain rules, AI lists, map objects and extra monster sets, the scene objects, the HQ bookcase (X025) (§9d) |
-| **Partly understood** | movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
+| **Raw pictures with round trip** (12 Nov 2026, §6i) | spr (all but STTL1) and S1's LOGOBG.BIN: a PNG each (S1 6, S2 3, S3 4, PD 8 files byte for byte) |
+| **Partly understood** | movie (standard Sega FILM / Cinepak, no decoder of ours), spr STTL1 and picture_bin (S1's logo files but LOGOBG), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
 | **Code** (decompiled or to decompile, §8) | boot, module, scene, effect, effect_s12, sound_env |
 
@@ -253,9 +255,10 @@ Decoded with round trip on all four discs: §6.
 
 ### 4.12 Pictures: spr, picture_bin, illust, jijijane, font_debug
 
-- **SPR:** raw 15-bit pixels: 143,360 bytes = 320 x 224 (LOGO, ENDLOGO, the PD's MODESEL / MOVIESEL), S2's ENDLOGO
-  153,600 = 320 x 240; STTL1, TOMEGA, NOWLOAD, KODERA, HAJUNOMA, ENDING: sizes to find in their loaders.
-- **picture_bin** (S1): LOGOBG 320 x 240 raw; LOGOBLK, LOGONEW, NSLOGO(S) 68,096 bytes and THREE(S) 21,632: unknown.
+- **SPR:** raw 15-bit pixels, no header. **Done (12 Nov 2026, §6i)** but STTL1: widths measured (LOGO, ENDLOGO,
+  MODESEL, MOVIESEL, MOVSEL2, HAJUNOMA, ENDING 320; TOMEGA 224; NOWLOAD 192; KODERA 40; S1's LOGOBG.BIN 320 x 240);
+  STTL1 (the chapter title cards, 288 wide below a block of another layout) open.
+- **picture_bin** (S1): LOGOBG 320 x 240 raw (§6i); LOGOBLK, LOGONEW, NSLOGO(S) 68,096 bytes and THREE(S) 21,632: unknown.
 - **ILLUST.ILD** (PD, 14 MB, the illustration gallery): an offset table at the top; unknown inside.
   **JIJIJANE.DAT** (S3, PD; played after the ending): not word-LZSS; unknown. **DEBUG.FNT:** an 8 KB font.
 - **Editable form:** a PNG per picture, sizes and depth in the manifest. Low priority.
@@ -817,6 +820,34 @@ otherwise identical; the four tables' sectors after clip 10 moved by two, their 
 
 Output: 67 MB for the four discs.
 
+## 6i. Raw pictures: SPR, S1's LOGOBG.BIN (12 Nov 2026, `tools/data/pictures.py`)
+
+Bare big-endian 15-bit words (bit 15, then blue, green, red, 5 bits each), row after row, no header. The widths are
+measured, not traced to the loaders: every width (multiples of 8 to 1,024) was tried and the rows match their
+neighbours far best at one width that divides the file (and the pictures look whole: NOWLOAD's "Now Loading ...",
+ENDING's two figures). LOGO.SPR goes to 0x25C30000 (X002's opening, S3 0x0602D1D0), NOWLOAD.SPR to 0x25C20000 (1ST's
+main): VDP1 RAM, drawn as sprites whose command sizes were not read.
+
+| File | Discs | Width x rows | PNG |
+|---|---|---|---|
+| LOGO.SPR | all | 320 x 224 | RGB |
+| ENDLOGO.SPR | all | 320 x 224 (S2 320 x 240) | RGB |
+| MODESEL, MOVIESEL, MOVSEL2.SPR | PD | 320 x 224 | RGB |
+| HAJUNOMA.SPR | PD | 320 x 232 | RGBA |
+| ENDING.SPR | S3, PD | 320 x 448 (two pictures of 224 rows) | RGBA |
+| TOMEGA.SPR | S1 | 224 x 896 | RGB |
+| NOWLOAD.SPR | all | 192 x 34 | RGBA |
+| KODERA.SPR | S1 | 40 x 40 | RGBA |
+| LOGOBG.BIN | S1 | 320 x 240 | RGB |
+
+**The editable form** (`Work/data/<disc>/pictures/`): `<FILE>.png`, RGB where every word has bit 15 set, else RGBA as
+the sprite sheets (alpha 255 bit 15 set, 0 the word 0, 128 a colour without bit 15); `manifests/<FILE>.json` the width,
+height, mode and checksum. The writer takes the pixels back to words; a different size is refused (the code draws
+the stored size). Round trip (`Work/data/pictures_report.txt`): S1 6, S2 3, S3 4, PD 8 files byte-identical (0.9 MB of
+PNG). Edit test (S3): one pixel of LOGO (RGB) and two of ENDING (a colour without bit 15, an opaque white) changed
+only their words; a picture a row short was refused. Not here: STTL1.SPR (442,368 bytes; the chapter title cards 288
+wide below a block of another layout at the top), S1's LOGOBLK, LOGONEW, NSLOGO(S), THREE(S).
+
 ## 7. Editable forms: the conventions
 
 The user's decision (11 Nov 2026): **CSV is only for the data the user edits and remaps, not for format internals.**
@@ -879,6 +910,6 @@ textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rul
 | ~~7~~ | battle_bg, stage | done | | §6f, `DATA_TABLES.md` §9b |
 | ~~8~~ | text as CSV | done | | `DATA_TABLES.md` §9e (the Japanese originals; kanji stay glyph codes) |
 | ~~9~~ | seq / ton, sound_dat, voice | done | | §6g, §6h, `DATA_TABLES.md` §9f, §9g |
-| 10 | spr, picture_bin, illust, jijijane, mgcircle, overlay_x4, effect_table, font_debug, BOTAN_CG | low | unknown | menus, logos and gallery art; find the loaders first |
+| 10 | spr, picture_bin, illust, jijijane, mgcircle, overlay_x4, effect_table, font_debug, BOTAN_CG | low | unknown | the SPR pictures and LOGOBG done (§6i), BOTAN_CG done (§6a); next: STTL1, font_debug, S1's logo files, then the unknown ones |
 | 11 | movies | low | standard format | copy unless edited; outside encoder |
 | - | EFFECT.BIN, X3 | (code) | - | decompile (§8), not a data format |
