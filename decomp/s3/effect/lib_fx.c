@@ -1674,3 +1674,135 @@ LIB(E29, 0x0604BD5C) void fx_dsp_flicker4(u32 rec, s32 n)
         fx_flick4[(p + 1) & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
     }
 }
+
+/* ---- written from block 4's copies (the specials' effect type 14): LIB(E04, addr), LIBSYM(E04, addr) */
+LIBSYM(E04, 0x0604B0D8) extern void fx_pal_hook4(void);        /* the block's own colours (block 4: e04_pal32) */
+LIBSYM(E04, 0x0604B1C4) extern void fx_tex_hook4(void);        /* and textures (block 4: e04_glow_tex) */
+LIBSYM(E04, 0x0604C8D4) extern s32 fx_chain_t;                 /* fx_chain_step's frames x 3 */
+LIBSYM(E04, 0x0604CFF4) extern u16 fx_chain_tex[8];            /* the chain's textures (two quads each) */
+LIBSYM(E04, 0x0604D004) extern u16 fx_dglow_cols[128];         /* fx_dsp_glow's colours (a DSP job's table) */
+LIBSYM(E04, 0x0604D104) extern s16 fx_dglow_a[16][2];          /* and its two 16-entry tables */
+LIBSYM(E04, 0x0604D144) extern s16 fx_dglow_b[16][2];
+LIBSYM(E04, 0x0604FB20) extern EfPoly fx_chain_poly[16];
+LIBSYM(E04, 0x0604FCB0) extern EfObj fx_chain_obj;             /* the chain: 16 quads */
+LIBSYM(E04, 0x0604FCD0) extern EfAttr fx_chain_attr[16];
+LIBSYM(E04, 0x0604FE30) extern s32 fx_chain_pts[64][3];
+LIBSYM(E04, 0x06050130) extern s32 fx_chain_vel[18][3];        /* its 18 links' speeds */
+LIBSYM(E04, 0x06050560) extern s32 fx_chain_pos[18][3];        /* and positions */
+
+/* the chain's set-up (blocks 4, 40): the block's textures and colours (its hooks), 16 quads (4i to 4i + 3) of its
+ * points, order 70 for the first two, 68 the others, quads 2k and 2k + 1 texture k, 0x14A0, 0x4100, dir 2; its 18
+ * links' positions and speeds 0 */
+LIB(E04, 0x0604B290) void fx_chain_init(void)
+{
+    s32 i;
+    EfPoly *q;
+    EfAttr *a;
+    EfObj *o = &fx_chain_obj;
+    fx_tex_hook4();
+    fx_pal_hook4();
+    for (i = 0, q = fx_chain_poly; i <= 15; i++, q++) {
+        q->v[0] = 4 * i;
+        q->v[1] = 4 * i + 1;
+        q->v[2] = 4 * i + 2;
+        q->v[3] = 4 * i + 3;
+    }
+    o->pts = (u32)fx_chain_pts;
+    o->npts = 64;
+    o->polys = (u32)fx_chain_poly;
+    o->npolys = 16;
+    o->attrs = (u32)fx_chain_attr;
+    for (i = 0, a = fx_chain_attr; i <= 15; i++, a++) {
+        a->flag = 1;
+        a->sort = i / 2 ? 68 : 70;
+        a->tex = fx_chain_tex[i / 2];
+        a->atr = 0x14A0;
+        a->col = 0x4100;
+        a->gou = 0;
+        a->dir = 2;
+    }
+    for (i = 0; i <= 17; i++) {
+        fx_chain_pos[i][0] = fx_chain_pos[i][1] = fx_chain_pos[i][2] = 0;
+        fx_chain_vel[i][0] = fx_chain_vel[i][1] = fx_chain_vel[i][2] = 0;
+    }
+}
+
+/* the chain's step (blocks 4, 40; block 4 never calls it): links 0 and 1 on Lissajous paths 100.0 out (x sin of 0x280
+ * t, z the same, y cos of 0x200 t; link 1 a step on); each other link moved by its speed, its speed then 0.82 of itself
+ * + 0.8 of the way to the link two before; each link's 8 x 8 square (in x, y) into the points, the last link first */
+LIB(E04, 0x0604B3A0) void fx_chain_step(void)
+{
+    s32 i, k, t, a0, a1, a2, *p, *v, *q;
+    for (i = 0, a0 = a1 = a2 = 0; i <= 1; i++, a0 += 0x3000, a1 += 0x1000, a2 += 0x2000) {
+        fx_chain_pos[i][0] = sgl_mulfx(sgl_sin((s16)(fx_chain_t * 0x280 + a0)), 0x640000);
+        fx_chain_pos[i][1] = sgl_mulfx(sgl_cos((s16)((fx_chain_t << 9) + a2)), 0x640000);
+        fx_chain_pos[i][2] = sgl_mulfx(sgl_sin((s16)(fx_chain_t * 0x280 + a1)), 0x640000);
+    }
+    fx_chain_t += 3;
+    for (i = 2; i <= 17; i++) {
+        p = fx_chain_pos[i];
+        v = fx_chain_vel[i];
+        q = fx_chain_pos[i - 2];
+        p[0] += v[0];
+        p[1] += v[1];
+        p[2] += v[2];
+        t = sgl_mulfx(v[0], 0xD1EB);
+        v[0] = sgl_mulfx(q[0] - p[0], 0xCCCC) + t;
+        t = sgl_mulfx(v[1], 0xD1EB);
+        v[1] = sgl_mulfx(q[1] - p[1], 0xCCCC) + t;
+        t = sgl_mulfx(v[2], 0xD1EB);
+        v[2] = sgl_mulfx(q[2] - p[2], 0xCCCC) + t;
+        k = 4 * (17 - i);
+        fx_chain_pts[k][0] = p[0] - 0x40000;
+        fx_chain_pts[k][1] = p[1] - 0x40000;
+        fx_chain_pts[k][2] = p[2];
+        fx_chain_pts[k + 1][0] = p[0] + 0x40000;
+        fx_chain_pts[k + 1][1] = p[1] - 0x40000;
+        fx_chain_pts[k + 1][2] = p[2];
+        fx_chain_pts[k + 2][0] = p[0] + 0x40000;
+        fx_chain_pts[k + 2][1] = p[1] + 0x40000;
+        fx_chain_pts[k + 2][2] = p[2];
+        fx_chain_pts[k + 3][0] = p[0] - 0x40000;
+        fx_chain_pts[k + 3][1] = p[1] + 0x40000;
+        fx_chain_pts[k + 3][2] = p[2];
+    }
+}
+
+/* a DSP job's callback (blocks 4, 40; in block 4 only e04_dglow_init, never called, sets it): the first call sets 128
+ * colours (k = |i - 64| at most 63, f = k/8, from 48 on 6 + 3(k - 48)/2; the first 64 blue and green k/2, red f, the
+ * others blue and red k/2, green f) and the two tables (a 0; b by i % 4: 2 {0x100, 64}, 1 {0x80, 0x200}, else {16,
+ * 0x400}); every later call table a's third entry's second word sin(n x 0x800) x 0xC80 */
+LIB(E04, 0x0604B5B4) void fx_dsp_glow(u32 rec, s32 n)
+{
+    s32 i, k, f, h, c;
+    if (n) {
+        fx_dglow_a[2][1] = sgl_mulfx(sgl_sin((s16)(n << 11)), 0xC80);
+        return;
+    }
+    for (i = 0; i <= 127; i++) {
+        k = i - 64 >= 0 ? i - 64 : 64 - i;
+        if (k > 63)
+            k = 63;
+        f = k > 47 ? (k - 48) * 3 / 2 + 6 : k / 8;
+        h = k / 2;
+        if (i > 63)
+            c = (h & 31) << 10 | (f & 31) << 5 | (h & 31);
+        else
+            c = (h & 31) << 10 | (h & 31) << 5 | (f & 31);
+        fx_dglow_cols[i] = c | 0x8000;
+    }
+    for (i = 0; i <= 15; i++) {
+        fx_dglow_a[i][0] = fx_dglow_a[i][1] = 0;
+        k = i % 4;
+        if (k == 2) {
+            fx_dglow_b[i][0] = 0x100;
+            fx_dglow_b[i][1] = 64;
+        } else if (k == 1) {
+            fx_dglow_b[i][0] = 0x80;
+            fx_dglow_b[i][1] = 0x200;
+        } else {
+            fx_dglow_b[i][0] = 16;
+            fx_dglow_b[i][1] = 0x400;
+        }
+    }
+}
