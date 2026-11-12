@@ -290,6 +290,15 @@ replaces each piece.
   input, audio) and an OpenGL renderer that draws what the game sends VDP1/VDP2. It is tested against the emulator
   with the same lockstep comparison. Later, Enhanced on PC uses Godot as the presentation layer, with the C as a native
   module and the decoded glTF models and assets. The game logic is never rewritten.
+- 12 Nov 2026 (the user): **the base is the raw original discs** (S1 US, S2/S3/PD Japanese images; x5lib.DISCS 'S1US',
+  'S2JP', 'S3JP', 'PDJP'), for the decomp's C and for the data tables. The translation's images differ from them in
+  X003/X011/X017/X032 code (PD also X044, X1SEWIN), the X5 text and 110 of S3's CHR sheets; those were the source of
+  some C and tables until 12 Nov and are being redone (`Work/runs/originals_notes.md`, `TRANSLATION_CHANGES.md`).
+  The translation is signposted, not required. Its engine changes come from the player's own translation patch at
+  build time (the changes are designed around that one translation; an own translation may come later). Bug fixes,
+  QoL, mod packages and character patches are tagged on; Complete, Definitive and Enhanced are presets the player
+  alters, seeing the RAM/memory impact and whether the build suits hardware. Nothing from SF3X (the earlier patch
+  builds) ships either: no code, fixes, patches or data; its images are test references only.
 - 3-4 Nov 2026 (the user, under review): native PC is the ultimate goal and the decomp keeps that path open; the
   Saturn without a cartridge and PC are the most valuable platforms; saves stay readable by the original discs where
   possible and are compressed only when needed; friendship for every recruitable character; the PD's content behind
