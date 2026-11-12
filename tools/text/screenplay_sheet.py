@@ -1964,7 +1964,7 @@ ABOUT = [
                           'and pause codes, kept so a line round-trips. Encoded (right) is the exact message as stored.'),
     ('Readable columns', 'Scene (place), Type, Who, Text / direction, Notes (yours), Literal names. The text is indented by depth: rows '
                          'under a condition or choice are one step in.'),
-    ('Machine columns', 'Grouped (the [-] above column F collapses them). Row id: stable (disc:bank:message for lines, '
+    ('Machine columns', 'Grouped (the [-] above column G collapses them). Row id: stable (disc:bank:message for lines, '
                         'disc:file:function:line for the rest), to diff an edited copy against the generated one. '
                         'Scene row (the scene table\'s), Event (the header slot or talk entry the row belongs to), Call (the '
                         'engine call, SCENE_API.md names) and its Arguments, Bank + Msg (the text bank and message id: what '
