@@ -2550,3 +2550,45 @@ LIB(E35, 0x0604B3FC) s32 fx_pn_end(void)
     s1st_task_remove((u32)fx_pn_main);
     return 0;
 }
+
+/* ---- written from block 67's copies (the effect type 34; blocks 22, 67): LIB(E67, addr), LIBSYM(E67, addr) */
+LIBSYM(E67, 0x0604B26C) extern void fx_strips_init4(void);
+LIBSYM(E67, 0x0604BB58) extern EfAttr fx_strip_attr4b[8];      /* fx_strips_init4's attributes: the strips' handles */
+LIBSYM(E67, 0x0604C2A0) extern s32 fx_ring4_pts[4][32][3];     /* 4 rings of 18 points (a row of 32) */
+LIBSYM(E67, 0x0604C8A0) extern EfAttr fx_ring4_attr[8];
+LIBSYM(E67, 0x0604CB00) extern EfObj fx_ring4_obj[4];
+LIBSYM(E67, 0x0604CB50) extern EfPoly fx_ring4_poly[8];
+
+/* the 4 rings' set-up (blocks 22, 67): the strips (fx_strips_init4), 8 quads (2i, 2i + 1, 2i + 3, 2i + 2), 4 objects of
+ * 18 points (rows 0x180 bytes apart) and the 8 quads sharing 8 attributes (the strips' textures, order 71) */
+LIB(E67, 0x0604B368) void fx_ring4_init(void)
+{
+    s32 i, v;
+    EfPoly *q;
+    EfAttr *t;
+    EfObj *o;
+    fx_strips_init4();
+    for (i = 0, q = fx_ring4_poly; i <= 7; i++, q++) {
+        v = (s16)(2 * i);
+        q->v[0] = v;
+        q->v[1] = v + 1;
+        q->v[2] = v + 3;
+        q->v[3] = v + 2;
+    }
+    for (i = 0, o = fx_ring4_obj; i <= 3; i++, o++) {
+        o->pts = (u32)fx_ring4_pts[i];
+        o->npts = 18;
+        o->polys = (u32)fx_ring4_poly;
+        o->npolys = 8;
+        o->attrs = (u32)fx_ring4_attr;
+    }
+    for (i = 0, t = fx_ring4_attr; i <= 7; i++, t++) {
+        t->flag = 1;
+        t->sort = 71;
+        t->tex = fx_strip_attr4b[i].tex;
+        t->atr = 0x14A0;
+        t->col = 0x4100;
+        t->gou = 0;
+        t->dir = 2;
+    }
+}
