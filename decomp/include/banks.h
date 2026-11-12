@@ -342,6 +342,40 @@ typedef struct {
     u8 ids[1];              /* (more follow, padded to 4) */
 } BankNewGame;
 
+/* ---- a bank's battle block (13 Nov 2026) -------------------------------------------------------------------------
+ * The monster tables the battle modules read that a bank replaces and that don't fit in place in its builds of those
+ * modules (docs/SCENARIO_BANKS.md section 13.8): in the bank's build of X007 (a swap; X007 runs every battle and stays
+ * in memory through it), at a fixed place at the end of its code region. The modules read it while its magic is there,
+ * so S3's own X007 (whose code region ends in nops there) and X008 in the field (its data there) leave every reader on
+ * the engine's tables. Pointers are absolute; 0 = the engine's own. Big-endian, 4-aligned (tools/decomp/banks_build.py
+ * `banks` writes it) */
+#define BANK_BATTLE_ADDR    0x0605C400      /* X007's code region ends at 0x0605C608: 520 bytes */
+#define BANK_BATTLE_MAGIC   0x42544C42      /* 'BTLB' */
+typedef struct {
+    u32 magic;              /* BANK_BATTLE_MAGIC */
+    u16 bank;               /* BANK_S1 .. */
+    u16 flags;              /* BANK_BT_* */
+    u16 hud_file;           /* 0 (the bank's own HUD figures are appended to its build of ENEMY.CHP, file 0xC3: a swap) */
+    u16 model_first;        /* the bank's own combat models: model_first .. + model_count - 1 (S3's are 0-0xD1, files
+                             * 0x353 + m) are files model_files_at[m - model_first] (X014 0x06098CC4, export 76) */
+    u16 model_count;
+    u16 pad;
+    u32 alias_at;           /* monster -> sprite alias byte pairs, 0xFF ends them (X005 export 39; S3's 0x06041824) */
+    u32 sounds_at;          /* monster -> sound byte pairs, 0xFF ends them (X007 0x06056698; S3's 0x0605D6D4) */
+    u32 models_at;          /* monster -> combat model byte pairs, 0xFF ends them (X014 0x06099DE0; S3's 0x0609CED0) */
+    u32 model_files_at;     /* model_count u16 file ids */
+} BankBattle;
+
+#define BANK_BT_S1_RULES    1       /* S1's battles on S3's engine, as SF3X ran them: actors numbered as S1 does (X007
+                                     * export 2), the key characters (0, 20, 31, 7) lose the battle only when deployed
+                                     * (X007), S1's Titan breaks its arms (X013), front mode 2 deploys and loads the
+                                     * whole force (X012, X007: S1's battle 28) */
+#define BANK_BT_NO_SETS     2       /* the bank has no sprite sets of its own (S1: no ENEMYS.CHP, every monster's map
+                                     * sprite is in its battle's sheet): no extra monsters preloaded (X007 0x06054A30) */
+#define BANK_BATTLE         ((const BankBattle *)BANK_BATTLE_ADDR)
+#define BANK_BATTLE_READY   (OPT_SCENARIO_BANKS && BANK_BATTLE->magic == BANK_BATTLE_MAGIC)
+#define BANK_BATTLE_S1      (BANK_BATTLE_READY && (BANK_BATTLE->flags & BANK_BT_S1_RULES))
+
 /* ---- the layer ------------------------------------------------------------------------------------------------- */
 
 #define BANK_SWAPS_MAX      16      /* engine files a bank replaces (their directory entries are swapped) */
@@ -360,6 +394,10 @@ typedef struct {
 #define BANKSYM_bank_s1_numbering   0
 #define BANKSYM_bank_s1_leave_out   0
 #define BANKSYM_bank_s1_left_out    0
+#define BANKSYM_bank_sound_pairs    0
+#define BANKSYM_bank_extra_monster  0
+#define BANKSYM_bank_sheet_members 0
+#define BANKSYM_bank_key_record     0
 #endif
 #if !defined(BANKS_SELF)
 /* the engine's calls (modules): the layer's functions at their link addresses, each called only once the layer is
@@ -376,6 +414,12 @@ typedef struct {
 #define bank_s1_numbering   ((s32 (*)(void))BANKSYM_bank_s1_numbering)
 #define bank_s1_leave_out   ((void (*)(u32, u32, u32))BANKSYM_bank_s1_leave_out)
 #define bank_s1_left_out    ((s32 (*)(u32, u32))BANKSYM_bank_s1_left_out)
+/* X007's battle reads (13 Nov 2026; through the layer, so X007's own code hardly grows: its relink keeps a function
+ * before each data island it fits) */
+#define bank_sound_pairs    ((const u8 *(*)(void))BANKSYM_bank_sound_pairs)
+#define bank_extra_monster  ((s32 (*)(s32))BANKSYM_bank_extra_monster)
+#define bank_sheet_members  ((s32 (*)(s32, s16 *))BANKSYM_bank_sheet_members)
+#define bank_key_record     ((u8 *(*)(s32))BANKSYM_bank_key_record)
 #endif
 
 #if OPT_SCENARIO_BANKS && defined(BANKS_SELF)
@@ -395,6 +439,16 @@ s32 bank_actor_face(u32 actor);
 s32 bank_s1_numbering(void);
 void bank_s1_leave_out(u32 list, u32 record, u32 left);
 s32 bank_s1_left_out(u32 list, u32 record);
+/* X007's battle reads (the bank's battle block, BANK_BATTLE): a unit's sound by monster, the pairs (X007 0x06056698;
+ * S3's 0x0605D6D4); the battle's extra monster kind k (X002 export 79; none in a bank without sprite sets of its own);
+ * the members whose sheets a battle of front mode 0-2 loads (0, 1: the active members; 2: none, S1 the whole force,
+ * benched too); a key character's
+ * record for X007's defeat checks (0, 20, 31, 7: in S1's battles one not deployed reads as standing) */
+const u8 *bank_sound_pairs(void);
+s32 bank_extra_monster(s32 k);
+s32 bank_sheet_members(s32 mode, s16 *list);
+u8 *bank_key_record(s32 id);
+s32 bank_s1_complete_save(void);
 /* the state (resident; banks.c) */
 extern BankCampaign bank_campaign;
 

@@ -5,6 +5,7 @@
  * (X046 0x0608009C, X048 0x06080090), which stay valid because every function keeps its address.
  * Functions not in this file are still the original machine code (tools/decomp/hybrid.py). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
 /* entry points the disassembler doesn't find (reached through registers, no prologue; from the traces' call edges
  * and the code no found function covers), not decompiled yet: slots end there (sf3.h ENTRY). Data among the code:
@@ -12,6 +13,7 @@
 
 /* X002 */
 #define x002_flag          CALLF(0x0602A090, s32, (s32))        /* export 12: event flag n set */
+#define x002_flag_set_bank CALLF(0x0602A09C, void, (s32))       /* export 13: event flag n set (OPT_SCENARIO_BANKS) */
 #define x002_members       CALLF(0x0602A0F0, s32, (s32, s16 *))  /* export 20: the force's ids by mode, -1 ended */
 #define x002_friend_points CALLF(0x0602A150, s32, (s32, s32))   /* export 28: friendship points of a pair */
 #define x002_friend_add    CALLF(0x0602A15C, void, (s32, s32, s32)) /* export 29: points of a pair changed by n */
@@ -557,6 +559,31 @@ ORIG(0x06082524) void x013_next_target(s32 x)
 __attribute__((noipa))     /* empty: GCC would otherwise drop the calls to it, and SF3X hooks them */
 ORIG(0x06082584) void x013_after_hit(void)
 {
+    s32 t, hp;
+    u8 *r;
+    /* OPT_SCENARIO_BANKS: S1's Titan (monster 0x6A, its battle 28) breaks its arms as S1's X013 0x0608256C does, in
+     * SF3X's form (its rules.c, build 40): the right arm at 5000 HP left after a hit, the left at 4000, each once
+     * (flags 0x2F0, 0x2F1: the scene shows the arms from them), with the cut-in (commands 26 and 36) and message
+     * 0x94E / 0x94F (S1's 0x820 / 0x821 as the port numbers them); the left arm raises S3's no-damage barrier (+0x9A
+     * low nibble 7), which the Orb clears. (S1 compares 4999 / 3999 against the HP before the hit, so one hit past
+     * both breaks only the right arm and the left one never: SF3X's community fix) */
+    if (!BANK_BATTLE_S1) return;
+    t = ACT_TARGET;
+    if (t < 0x80 || !(r = s3_unit_record(t)) || r[0x78] != 0x6A) return;
+    hp = SNAP_HP(x013_snap_find(t));
+    if (!x002_flag(0x2F0) && hp <= 5000) {
+        x002_flag_set_bank(0x2F0);
+        x013_cmd2(26, 1);
+        x013_cmd2(36, t);
+        x013_cmd31(0x94E);
+    }
+    if (!x002_flag(0x2F1) && hp <= 4000) {
+        x002_flag_set_bank(0x2F1);
+        x013_cmd2(26, 1);
+        x013_cmd2(36, t);
+        x013_cmd31(0x94F);
+        r[0x9A] = (r[0x9A] & 0xF0) | 7;
+    }
 }
 
 /* an effect handler that does nothing (0x0608687C's dispatch for some spells) */

@@ -5,6 +5,7 @@
  * (0x0603C900 + 12 k): docs/SCENE_API.md "1. X005" and "2.". All 130 functions are here: the 79 the disassembler
  * finds, the 39 accessors and 12 others it doesn't (tools/decomp/hybrid.py, overflow 0x02709000). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a set of values tested as such (GCC's bit
                                                                       test needs libgcc's variable shift) */
@@ -2869,11 +2870,13 @@ ORIG(0x060413F8) void x005_nothing38(void)
 {
 }
 
-/* export 39: a monster's sprite id through the alias pairs at 0x06041824 (0xFF ends them); id itself when none */
+/* export 39: a monster's sprite id through the alias pairs at 0x06041824 (0xFF ends them); id itself when none.
+ * OPT_SCENARIO_BANKS: the bank's pairs in a battle of a bank that has its own (banks.h BANK_BATTLE) */
 ORIG(0x060413FC) s32 x005_monster_alias(s32 id)
 {
     u8 *p = (u8 *)0x06041824;
     u32 a, b;
+    if (BANK_BATTLE_READY && BANK_BATTLE->alias_at) p = (u8 *)BANK_BATTLE->alias_at;
     for (;;) {
         a = *p++;
         b = *p++;

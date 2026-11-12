@@ -50,7 +50,9 @@ def header_addr(v, module):
     return s1layout.S3_BASE + 12 * m[k] + r if k in m else None
 
 
-def build(work, src, wanted, load_addr, min_conf=0.6, data=(), force=()):
+def build(work, src, wanted, load_addr, min_conf=0.6, data=(), force=(), remap=None):
+    """remap (13 Nov 2026, tools/decomp/banks_build.py): an S3 address the address map gives -> where it is in the
+    build the code runs with (the relinked modules move their functions); None: as the map gives it"""
     xl = Xlate.load(os.path.join(work, 'port', f'xlate_{src}_S3.json'))
     mods = _modules(work, src); parsed = {}
     def module_of(a, prefer=None):
@@ -118,6 +120,7 @@ def build(work, src, wanted, load_addr, min_conf=0.6, data=(), force=()):
             else:
                 h = xl.translate(v, ctx(n))
                 nv = h.dst if h.dst is not None and h.conf >= min_conf else None
+                if nv is not None and remap: nv = remap(nv)
             if nv is None: un.append(f'{v:08X}'); continue
             struct.pack_into('>I', blob, o, nv)
         rep.append(f'{src} {n} {e:08X} -> {at:08X} ({hi - lo} bytes)' + (f'; unresolved literals {", ".join(un)}' if un else ''))

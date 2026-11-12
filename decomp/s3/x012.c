@@ -7,6 +7,7 @@
  *
  * Exports return what the original leaves in r0 (battle scenes and X007/X013 call them; see X002's note). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
 /* X002 exports through their stubs (as the original calls them) */
 #define x002_record_stub    CALLF(0x0602A084, u8 *, (s32))      /* export 11: a unit's record */
@@ -2855,6 +2856,9 @@ ORIG(0x06074CD0) void x012_deploy_members(s16 g)
     n = x002_members_stub(5, ids);
     for (i = 0; i < n; i++) {
         v = x002_nibble_stub(ids[i] * 4);
+        /* OPT_SCENARIO_BANKS: with front mode 2, S1 deploys table 4 (the second front) from the controlled force's
+         * benched members (S1 X012 0x0607494C; its battle 28, the dam team; SF3X's rules.c did the same) */
+        if (BANK_BATTLE_S1 && g == 4 && GS[0x103] == 2 && (v & 8) && (v & 7) == GS[0x102]) v = 4;
         if (!(v & 8) && (s32)(v & 7) == g) mem[m++] = ids[i];
     }
     if (!m) return;

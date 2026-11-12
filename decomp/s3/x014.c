@@ -7,6 +7,7 @@
  * linked in the overflow area (`hybrid.py --ovl 02702000`, cartridge RAM), a jump left in the slot. Its slots in
  * SCENE_API 4.6, what it does in ENGINE_NOTES. */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
 /* 1ST */
 #define s1st_0D198          CALLF(FN1ST(0x0600D198), void, (u32))
@@ -8740,6 +8741,9 @@ ORIG(0x06098CC4) s32 x014_model_file(s32 id)
         f = x014_pack(id / 16)[0];
     else
         f = id + (s32)0xFFFFE353;
+    /* OPT_SCENARIO_BANKS: the bank's own monster models (past S3's 0xD2) are files of its own (banks.h BANK_BATTLE) */
+    if (BANK_BATTLE_READY && id > 0x1FFF && (u32)(id - 0x2000 - BANK_BATTLE->model_first) < BANK_BATTLE->model_count)
+        f = ((const u16 *)BANK_BATTLE->model_files_at)[id - 0x2000 - BANK_BATTLE->model_first];
     if (x014_file_size(f) > 10)
         return f;
     if (x002_flag(0x120))
@@ -8756,6 +8760,8 @@ ORIG(0x06098D34) s32 x014_const_3B0(void)
 /* export 76: the monster models (files 0x353-0x424) */
 ORIG(0x06098D3C) s32 x014_monster_models(void)
 {
+    if (BANK_BATTLE_READY && BANK_BATTLE->model_count)     /* OPT_SCENARIO_BANKS: and the bank's own after them */
+        return BANK_BATTLE->model_first + BANK_BATTLE->model_count;
     return 0x425 - 0x353;
 }
 
@@ -9266,6 +9272,7 @@ ORIG(0x06099DE0) s32 x014_monster_model(s32 kind)
 {
     u8 *p = (u8 *)0x0609CED0;
     u32 k, mdl;
+    if (BANK_BATTLE_READY && BANK_BATTLE->models_at) p = (u8 *)BANK_BATTLE->models_at;    /* OPT_SCENARIO_BANKS */
     for (;;) {
         k = *p++;
         mdl = *p++;

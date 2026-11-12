@@ -217,6 +217,316 @@ def row_worker(a, row):
     print(('BAD ' if bad else 'ok  ') + line, flush=True)
 
 
+CRASH = [(0x0601056C, 0x060105A0), (0x06010610, 0x06010636)]   # 1ST's error loops (an address error, an undefined
+CHARS, MONS = 0x06033BE0, 0x0602BAA0                           # instruction); the records (X002 export 11)
+ROSTER = range(21)                                             # S1's characters (its X033's 21 start rows)
+ACTIVE = 12                                                    # of them active, the rest in reserve: X007 loads every
+                                                               # active member's sheet at battle start, downwards from
+                                                               # 0x290000 (21 overran the battle's sheet: both images
+                                                               # faulted in X1BTL102/103, 13 Nov 2026)
+
+
+def master_pc(h):
+    from state_patch import offsets
+    st = h.state_bytes()
+    if st[:7] == b'RASTATE':
+        p = 8
+        while p + 8 <= len(st):
+            t_, ln = st[p:p + 4], struct.unpack('<I', st[p + 4:p + 8])[0]
+            if t_ == b'MEM ': st = st[p + 8:p + 8 + ln]; break
+            p += 8 + ((ln + 7) & ~7)
+    ad, n = offsets(st)[('SH2-M', 'PC')]
+    return struct.unpack_from('<I', st, ad)[0]
+
+
+def flag(h, n):
+    return h.read(0x06030FA0 + (n >> 3), 1)[0] >> (n & 7) & 1
+
+
+def battle_play(h, blob, row, bid, a, logic_from=None, shots=None):
+    """a battle row played to its end: requested from the base (the synthetic one: the reference's logic bytes, and
+    with --roster S1's 21 characters in force 1, 12 of them active), the auto input (lockstep.auto_buttons: B held while a text window
+    is open, else tapped) and every unit of the player's side on the field AI-led (record +0x96, as story_run.py),
+    the random seed the same every frame; it ends when the scene has left the battle row for 600 frames, at a fault
+    (1ST's error loops), when the picture stays the same for STILL frames, or after --cap frames (then, as
+    story_run.py does after its --ai frames, every enemy on the field drops to 0 HP: a forced win, and the run goes on
+    to the end of the battle, at most --cap / 4 frames more). Returns the logic per frame (hashes), the per-byte value
+    sequences, and the outcome"""
+    import lockstep
+    h.load_state(blob)
+    if logic_from:                                    # the synthetic base: the reference's logic bytes
+        keep = h.read(MASK[0][0], 4)
+        for (x, n), b in zip(lockstep.LOGIC, logic_from):
+            h.write(x, b)
+        h.write(MASK[0][0], keep)
+    if a.roster:                                      # S1's roster in force 1 (both sides alike)
+        f0 = bytearray(h.read(0x06030FA0, 30))
+        for i in ROSTER:
+            sh = 4 if i & 1 else 0
+            v = 1 if i < ACTIVE else 9                # 12 active, the rest in reserve (as the game keeps a force)
+            f0[i >> 1] = (f0[i >> 1] & ~(15 << sh) & 0xFF) | (v << sh)
+        h.write(0x06030FA0, bytes(f0))
+    h.write(lockstep.RNG_SEED, SEED)
+    request(h, row)
+    ranges = lockstep.LOGIC + WATCH
+    logic, traj, prev, scenes = [], None, None, []
+    left, still, lastpic, forced, stop, f = None, 0, None, None, None, 0
+    limit = a.cap
+    while f < limit:
+        h.buttons = lockstep.auto_buttons(h, f)
+        if f % 30 == 0:
+            for cid in range(60):
+                r = CHARS + 0xB0 * cid
+                if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] == 0 and h.r16(r + 0x82):
+                    h.write(r + 0x96, b'\x01')
+        h.run(1)
+        h.write(lockstep.RNG_SEED, SEED)
+        w = where(h)
+        if w and (not scenes or scenes[-1][1] != w[1]): scenes.append((f, w[1]))
+        if left is None and f > 60 and w and w[1] != row: left = f
+        if left is not None and f >= left + 600: break
+        if shots and f % 5000 == 4999:
+            try: h.screenshot(f'{shots}_{f + 1}.png')
+            except Exception: pass
+        pic = hashlib.sha1(bytes(h.frame[0])).digest() if getattr(h, 'frame', None) else None
+        still = still + 1 if pic == lastpic else 0
+        lastpic = pic
+        if f % 600 == 599:
+            pc = master_pc(h)
+            if any(lo <= pc <= hi for lo, hi in CRASH):
+                stop = f'fault (1ST error loop, PC {pc:08X}) at frame {f}'; break
+        if still >= STILL:
+            stop = f'stopped (the same picture for {STILL} frames) at frame {f}'; break
+        if forced is None and left is None and f == a.cap - 1:
+            ens = [MONS + 0xB0 * i for i in range(0x80, 0xBC)]
+            ens = [r for r in ens if h.read(r + 0x99, 1)[0] and h.read(r + 0x97, 1)[0] and h.r16(r + 0x82)]
+            for r in ens: h.write(r + 0x82, b'\x00\x00')
+            forced, limit = f, a.cap + a.cap // 4
+        mem = bytearray(b''.join(h.read(x, n) for x, n in ranges))
+        o = 0
+        for x, n in ranges:
+            for mx, mn in MASK:
+                if x <= mx < x + n: mem[o + mx - x:o + mx - x + mn] = bytes(mn)
+            o += n
+        mem = bytes(mem)
+        logic.append(hashlib.sha1(mem).digest())
+        if traj is None: traj = [[v] for v in mem]
+        elif mem != prev:
+            for i in range(len(mem)):
+                if mem[i] != prev[i]: traj[i].append(mem[i])
+        prev = mem
+        f += 1
+    if shots:
+        try: h.screenshot(f'{shots}_end.png')
+        except Exception: pass
+    gs = h.r32(GS)
+    out = dict(frames=f, left=left, forced=forced, stop=stop, won=bool(bid) and flag(h, 0x380 + bid),
+               rounds=h.read(gs + 0x120 + bid, 1)[0] if bid else None, scenes=[s for _, s in scenes][:8])
+    return logic, traj, out
+
+
+def battle_worker(a, row):
+    import lockstep
+    ra, rb = os.path.join(OUT, a.ref), os.path.join(OUT, a.image_tag)
+    ma = json.load(open(os.path.join(ra, 'meta.json')))
+    rows_ = json.load(open(os.path.join(WORK, 'port', 'S1bank', 'scenes.json'), encoding='utf-8'))['banks']['1']['rows']
+    bid = int(rows_[row]['chp'], 16)
+    import pickle
+    ba = open(os.path.join(ra, 'base.state'), 'rb').read()
+    # the reference's run, kept (its image, base and the run's settings don't change between rounds)
+    cache = os.path.join(ra, 'battles_cache', f'{row}_{a.cap}{"_roster" if a.roster else ""}.pkl')
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    played = not os.path.exists(cache)               # a second core only beside a first in this process
+    if not played:
+        ref_logic, la, ta, oa = pickle.load(open(cache, 'rb'))
+    else:
+        h = host(ma['image'], ma['cart'])
+        h.load_state(ba)
+        ref_logic = [h.read(x, n) for x, n in lockstep.LOGIC]
+        la, ta, oa = battle_play(h, ba, row, bid, a, shots=os.path.join(os.path.dirname(cache), f'{row}_ref'))
+        pickle.dump((ref_logic, la, ta, oa), open(cache, 'wb'), protocol=pickle.HIGHEST_PROTOCOL)
+        del h
+    if a.ref_only:
+        print(f'row {row}: reference run kept ({oa})', flush=True); return
+    d = os.path.join(rb, 'battles')
+    os.makedirs(d, exist_ok=True)
+    mb = json.load(open(os.path.join(rb, 'meta.json')))
+    hb = host(mb['image'], mb['cart'], second=played)
+    bb = open(os.path.join(rb, 'base.state'), 'rb').read()
+    lb, tb, ob = battle_play(hb, bb, row, bid, a, ref_logic, shots=os.path.join(d, f'{row}_image'))
+    n = min(len(la), len(lb))
+    ca, cb = lockstep.changes(la), lockstep.changes(lb)
+    ok = ca == cb
+    lag = None if ok else lockstep.timing_lag(la[:n], lb[:n])
+    odd = None if ok or lag is not None else lockstep.speed_only(ta, tb, len(ca), len(cb))
+    stop = None if ok or lag is not None else lockstep.stalled(len(ca), len(cb))
+    if stop and not lockstep.bytes_behind(ta, tb): stop = None
+    addrs = [x for lo, n_ in lockstep.LOGIC + WATCH for x in range(lo, lo + n_)]
+    verdict = ('identical' if ok else f'identical apart from timing (frames {lag})' if lag is not None else
+               (f'DIFFERS ({len(odd)} logic bytes take values the other run never does: '
+                + ' '.join(f'{addrs[i]:08X} {bytes(x[:6]).hex()}/{bytes(y[:6]).hex()}' for i, x, y in odd[:6]) + ')')
+               if odd else f'DIFFERS (the image falls behind and stays behind: {stop})' if stop else
+               'the same values apart from speed')
+    same_end = oa['won'] == ob['won'] and bool(oa['stop']) == bool(ob['stop'])
+    res = dict(row=row, battle=bid, verdict=verdict, states=[len(ca), len(cb)], ref=oa, image=ob, same_end=same_end)
+    json.dump(res, open(os.path.join(d, f'{row}.json'), 'w'), indent=1)
+    def end(o):
+        return ((o['stop'] or ('won' if o['won'] else 'not won')) + f' at frame {o["left"] if o["left"] is not None else o["frames"]}'
+                + (f' (forced win at {o["forced"]})' if o['forced'] is not None else '') + f', rounds {o["rounds"]}')
+    line = (f'row {row} battle {bid:#x}: logic {verdict} ({len(ca)}/{len(cb)} states); ref {end(oa)}; image {end(ob)}; '
+            f'scenes {oa["scenes"]}/{ob["scenes"]}; SYNTHETIC base (the reference\'s logic'
+            + (', S1\'s roster in force 1' if a.roster else '') + ')')
+    open(os.path.join(d, f'{row}.txt'), 'w', encoding='utf-8', newline='\n').write(line + '\n')
+    print(('ok  ' if same_end and not ob['stop'] else 'BAD ') + line, flush=True)
+
+
+def battles(a):
+    rows_ = json.load(open(os.path.join(WORK, 'port', 'S1bank', 'scenes.json'), encoding='utf-8'))['banks']['1']['rows']
+    todo = [int(x) for x in a.rows.split(',')] if a.rows else [r for r, x in enumerate(rows_) if int(x['chp'], 16)]
+    if a.reverse: todo.reverse()                      # (a round started beside the reference's: from the other end)
+    if a.one is not None:
+        battle_worker(a, a.one); return
+    argv = [sys.executable, '-I', os.path.abspath(__file__), 'battles', a.ref, a.image_tag, '--cap', str(a.cap)] + \
+           (['--roster'] if a.roster else []) + (['--ref-only'] if a.ref_only else [])
+    def go(r):
+        p = subprocess.run(argv + ['--one', str(r)], capture_output=True, text=True)
+        return r, (p.stdout + p.stderr).strip().splitlines()[-1:] or ['(no output)']
+    res = {}
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+        for r, ln in ex.map(go, todo):
+            res[r] = ln[0]; print(ln[0], flush=True)
+    rb = os.path.join(OUT, a.ref if a.ref_only else a.image_tag)
+    os.makedirs(rb, exist_ok=True)
+    open(os.path.join(rb, 'battles_ref.txt' if a.ref_only else 'battles.txt'), 'w', encoding='utf-8', newline='\n').write(
+        '\n'.join(res[r] for r in sorted(res)) + '\n')
+
+
+UNIT_OBJ = 0x0605C5B0                                          # X008: a unit's map object by id
+
+
+def save(a):
+    """Save in an S1 field scene and continue (13 Nov 2026): from the base (X1OP103), S1's Saraband church (row 44,
+    X1CHUR01) entered by a request; the leader put beside the priest (actor 0x3D) facing him, C (RetroPad R: talk);
+    his greeting and menu (Revive first: he checks the force), then Save: "make a record?" Yes, New, System memory,
+    saved; "continue now?" No: the church's quit, the warp 0x309, which in bank 1 is the portal to bank 0's title
+    flow (S3's Gabriel's room). There, Continue and the record: the bank comes back from the save's version word, and
+    the game goes on in the church. Checked: the scene and table at each step, the game state's version word, the
+    logic bytes (records, game state, flags) after the load against those saved (play time and the scene's own
+    bytes aside), the player's control in the church. OUT/TAG/save/*.png, save.txt"""
+    from libretro_host import PAD
+    import lockstep
+    out = os.path.join(OUT, a.tag, 'save')
+    os.makedirs(out, exist_ok=True)
+    meta = json.load(open(os.path.join(OUT, a.tag, 'meta.json')))
+    h = host(meta['image'], meta['cart'])
+    h.load_state(open(os.path.join(OUT, a.tag, 'base.state'), 'rb').read()); h.run(1)
+    lines, k = [], [0]
+    def say(t):
+        lines.append(t); print(t, flush=True)
+    def shot(name):
+        try: h.screenshot(os.path.join(out, f'{k[0]:02d}_{name}.png'))
+        except Exception: pass
+        k[0] += 1
+    def run(n, b=()):
+        for _ in range(n): h.buttons = {PAD[x] for x in b}; h.run(1)
+    def press(b, wait):
+        run(3, (b,)); run(wait)
+    def state(t):
+        w = where(h)
+        say(f'{t}: table {w[0]:08X} scene {w[1]} entry {w[2]}' if w else f'{t}: no game state')
+        return w
+    request(h, 44, 0); run(600); state('the church (row 44)'); shot('church')
+    lead = h.read(h.r32(GS) + 0x100, 1)[0]
+    lo, po = h.r32(UNIT_OBJ + 4 * lead), h.r32(UNIT_OBJ + 4 * 0x3D)
+    px, pz = (struct.unpack('>i', h.read(po + o, 4))[0] >> 16 for o in (12, 20))
+    h.write(lo + 12, struct.pack('>i', (px + 30) << 16)); h.write(lo + 20, struct.pack('>i', pz << 16))
+    h.write(lo + 8, struct.pack('>H', 0xC000)); h.write(lo + 104, struct.pack('>hh', px + 30, pz))
+    import npc_visit
+    def settle(limit=3000, idle=40):
+        """B held while a text window types or waits (npc_visit.text_state), until none has been open for `idle`
+        frames: a menu waits (or the talk ended)"""
+        n = 0
+        for f in range(limit):
+            st = npc_visit.text_state(h)
+            run(1, ('B',) if st else ())
+            n = 0 if st else n + 1
+            if n >= idle: return f
+        return None
+    def until_wait(limit=3000):
+        """no button until a text window waits for one"""
+        for f in range(limit):
+            if npc_visit.text_state(h) == 'wait': return f
+            run(1)
+        return None
+    run(30); press('R', 20)                                  # talk (Saturn C)
+    settle(); shot('menu')                                   # his greeting; the menu (Revive first)
+    press('DOWN', 20); press('B', 10)                        # Save: "make a record of your adventure?" Yes / No
+    settle(); shot('records')                                # Yes (B held through the question): the records, New
+    saved = [h.read(x, n) for x, n in lockstep.LOGIC]
+    for t in range(4):                                       # New, then the memory (System): B until a text opens
+        run(3, ('B',))                                       # ("Saving. Don't power down"; a press while a menu
+        if any(npc_visit.text_state(h) or run(1) for f in range(150)): break   # comes up is lost)
+    run(200); shot('saving')
+    press('B', 200); shot('saved')                           # past "Saving...": "saved ... continue now?" Yes / No
+    press('RIGHT', 20); press('B', 30); shot('no')           # No: the church's quit
+    w0 = None
+    for f in range(3000):                                    # the quit: the warp 0x309, the portal to bank 0
+        run(1, ('B',) if f % 40 in range(20, 23) else ())
+        w = where(h)
+        if w and w[1] == 1 and w[0] == 0x0602F7D0:
+            w0 = f; break
+    state(f'after "No" ({w0} frames)'); shot('title')
+    open(os.path.join(out, 'title.state'), 'wb').write(h.state_bytes())
+    ok_title = w0 is not None
+    # S3's scene 1 entry 2 goes on to the title (X1OPMOV, scene 0 entry 1): Start there (every 120 frames, as boot()),
+    # then Gabriel's room, his lines, the file menu (Continue first with a record), the record
+    loaded, menu, w = None, None, where(h)
+    for f in range(20000):
+        sc = (w[1], w[2]) if w else None
+        if sc == (1, 2):                                     # Gabriel's goodnight lines: B
+            b = ('B',) if f % 120 in range(60, 63) else ()
+        elif sc and sc[0] == 0:                              # the intro and the title: Start
+            b = ('START',) if f % 120 in range(60, 63) else ()
+        elif sc == (1, 1):                                   # his file menu: Continue, the record
+            if menu is None: menu = f; shot('file_menu')
+            b = ('B',) if (f - menu) % 150 in range(100, 103) else ()
+        else:
+            b = ()
+        run(1, b)
+        w = where(h)
+        if w and w[0] not in NOT_S1 and w[1] == 44:
+            loaded = f; break
+    state(f'after Continue ({loaded} frames)'); shot('continued')
+    gs = h.r32(GS)
+    ver = struct.unpack('>I', h.read(gs, 4))[0]
+    now = [h.read(x, n) for x, n in lockstep.LOGIC]           # the logic as the load left it
+    # the record is read at once (game state +0x10 is the church's), Gabriel's lines follow, then the church: B on his
+    # lines, then the field loop's own probe (a request taken = the player has control there)
+    control = None
+    for f in range(6000):
+        run(1, ('B',) if f % 60 in range(30, 33) and f < 4000 else ())
+        if f >= 4000 and f % 40 == 0:
+            cand = h.state_bytes()
+            request(h, 44, 0); run(3)
+            ok = taken(h)
+            h.load_state(cand)
+            if ok: control = f; break
+    shot('church_again')
+    say(f'the church with the player in control {f} frames after the load' if control is not None else
+        'NO player control in the church after the load')
+    diff = []
+    names = ['monster records', 'character records', 'game state', 'event flags']
+    for (x, n), s, b, nm in zip(lockstep.LOGIC, saved, now, names):
+        if nm == 'monster records': continue
+        d = [x + i for i in range(n) if s[i] != b[i]]
+        if nm == 'game state': d = [y for y in d if not 0x06030C54 <= y < 0x06030C58 and not 0x06030C60 <= y < 0x06030C78]
+        if nm == 'event flags': d = [y for y in d if not 0x06030FE0 <= y < 0x06031000]   # flags 0x200-0x2FF: the scene's
+        diff.append(f'{nm}: {len(d)} bytes differ' + (f' ({" ".join(f"{y:08X}" for y in d[:8])})' if d else ''))
+    say(f'version word after the load {ver:#x}; the logic saved / after the load: ' + '; '.join(diff))
+    say(f'title return {"ok" if ok_title else "NOT REACHED"}; continue {"ok" if loaded is not None and control is not None else "NOT REACHED"}')
+    open(os.path.join(out, 'save.txt'), 'w', encoding='utf-8', newline='\n').write('\n'.join(lines) + '\n')
+
+
 def rows(a):
     todo = [int(x) for x in a.rows.split(',')] if a.rows else list(range(173))
     if a.one is not None:
@@ -260,12 +570,16 @@ def summary(a):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('step', choices=['boot', 'base', 'rows', 'summary'])
+    ap.add_argument('step', choices=['boot', 'base', 'rows', 'battles', 'save', 'summary'])
     ap.add_argument('args', nargs='*')
     ap.add_argument('--tag'); ap.add_argument('--cart', default='none', choices=sorted(CARTS))
     ap.add_argument('--frames', type=int, default=None); ap.add_argument('--jobs', type=int, default=4)
     ap.add_argument('--start'); ap.add_argument('--probe', type=int, default=41)
     ap.add_argument('--one', type=int)
+    ap.add_argument('--cap', type=int, default=60000, help='battles: frames before the forced win')
+    ap.add_argument('--reverse', action='store_true', help='battles: the rows from the last')
+    ap.add_argument('--ref-only', action='store_true', help='battles: only the reference\'s runs (kept for the rounds)')
+    ap.add_argument('--roster', action='store_true', help='battles: the 21 characters of S1 in force 1 (both sides)')
     a = ap.parse_args()
     if a.step == 'boot':
         a.image = a.args[0]; a.frames = a.frames or 30000
@@ -275,6 +589,8 @@ def main():
     elif a.step == 'base':
         a.image = None
         base(a)
+    elif a.step == 'save':
+        save(a)
     elif a.step == 'summary':
         a.image_tag = a.args[0]
         summary(a)
@@ -282,7 +598,7 @@ def main():
         a.ref, a.image_tag = a.args[0], a.args[1]
         a.rows = a.args[2] if len(a.args) > 2 else None
         a.frames = a.frames or 3000
-        rows(a)
+        (battles if a.step == 'battles' else rows)(a)
 
 
 if __name__ == '__main__':

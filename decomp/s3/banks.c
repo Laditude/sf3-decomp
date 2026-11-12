@@ -366,6 +366,49 @@ s32 bank_s1_zero(void)
     return 0;
 }
 
+/* ---- X007's battle reads (banks.h; the bank's battle block in its X007 build, BANK_BATTLE) --------------------- */
+
+#define x002_group_counter  CALLF(0x0602A3B4, s32, (s32))          /* export 79 */
+#define BATTLE_HAS(f)       (BANK_BATTLE->magic == BANK_BATTLE_MAGIC && (BANK_BATTLE->flags & (f)))
+
+const u8 *bank_sound_pairs(void)
+{
+    if (BANK_BATTLE->magic == BANK_BATTLE_MAGIC && BANK_BATTLE->sounds_at) return (const u8 *)BANK_BATTLE->sounds_at;
+    return (const u8 *)0x0605D6D4;
+}
+
+s32 bank_extra_monster(s32 k)
+{
+    return BATTLE_HAS(BANK_BT_NO_SETS) ? 0 : x002_group_counter(k);
+}
+
+s32 bank_sheet_members(s32 mode, s16 *list)
+{
+    if (mode <= 1) return x002_members(1, list);
+    return BATTLE_HAS(BANK_BT_S1_RULES) ? x002_members(0, list) : 0;
+}
+
+/* S1's battles: a key character not deployed on the player's side (+0x98 0 or +0x97 not 0) reads as standing: a
+ * record whose +0x82 (HP) is 1 (the checks read nothing else of it) */
+static const s16 bank_standing[2] = { 1, 1 };
+
+u8 *bank_key_record(s32 id)
+{
+    u8 *r = x002_record(id);
+    if (BATTLE_HAS(BANK_BT_S1_RULES) && (!r[0x98] || r[0x97])) return (u8 *)bank_standing - 0x82;
+    return r;
+}
+
+/* S1's ending (X1DREAM 4.3): the COMPLETE save, X032 slot 9's save menu, as S1's own X1DREAM calls it; 0, so the
+ * scene goes on with its closing lines and the end logo, as S1 does. (SF3X's port made this call its scene API 9,
+ * which then asked whether to go on to Scenario 2 and cleared game state +0xFF; banks_build.py links the port's call
+ * here, 13 Nov 2026) */
+s32 bank_s1_complete_save(void)
+{
+    CALLF(0x0608806C, s32, (void))();
+    return 0;
+}
+
 /* ---- gold and storage per force ----------------------------------------------------------------------------- */
 
 static void store_out(u32 s)                                   /* the live values into store s */
@@ -610,8 +653,9 @@ void bank_new_game(u32 b, u32 mode)
     bank_campaign.entered = BIT8(b);
     bank_armed = 0;
     if (bank_load_block(b) < 0 || !bank_block || !(ofs = bank_block->new_game_at)) return;
-    if (ofs + sizeof(BankNewGame) + 64 > BANK_BUFFER_BYTES) return;   /* (the builder keeps it inside the buffer) */
+    if (ofs + sizeof(BankNewGame) > BANK_BUFFER_BYTES) return;        /* (the builder keeps it inside the buffer) */
     ng = (const BankNewGame *)((const u8 *)bank_block + ofs);
+    if (ofs + sizeof(BankNewGame) + ng->joins > BANK_BUFFER_BYTES + 1) return;
     if (ng->x033) {
         for (k = 0; k < 60; k++)
             for (r = x002_record(k), j = 0; j < NAME_BYTES; j++) names[k * NAME_BYTES + j] = r[j];
