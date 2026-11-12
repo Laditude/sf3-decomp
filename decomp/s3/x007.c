@@ -7,6 +7,7 @@
  * Exports return what the original leaves in r0 where a caller could read it (battle scenes call them; see X002's
  * note). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
 /* X005 (objects, base 0x0603C900) through its stubs */
 #define x005_obj_create     CALLF(0x0603C918, u8 *, (s32, s32, s32, s32))   /* export 2: (code, x, y, z) */
@@ -928,6 +929,9 @@ ORIG(0x06056620) s32 x007_unit_vanish(s32 id)
 /* a unit's sound (1ST 0x060128E8): a character's by its force nibble and class tier from 0x0605D714 (3 a force;
  * character 58: 56), a force member's monster by the leader's force, another monster's from the pairs 0x0605D6D4 by
  * its monster id (+0x78; 5 when not listed) */
+/* OPT_SCENARIO_BANKS: the bank's pairs in its battles (banks.h bank_sound_pairs) */
+#define UNIT_SOUNDS     ((const u8 *)(OPT_SCENARIO_BANKS ? (u32)bank_sound_pairs() : 0x0605D6D4))
+
 ORIG(0x06056698) s32 x007_unit_sound(s32 id)
 {
     const u8 *t = (const u8 *)0x0605D714, *p;
@@ -944,7 +948,7 @@ ORIG(0x06056698) s32 x007_unit_sound(s32 id)
         else {
             m = r[0x78];
             snd = 5;
-            for (p = (const u8 *)0x0605D6D4;; p += 2) {
+            for (p = UNIT_SOUNDS;; p += 2) {
                 k = p[0];
                 if (k == 0xFF) break;
                 if (k == m) {
@@ -1912,6 +1916,11 @@ ORIG(0x0605B67C) void x007_statics_place(u32 list, s32 id)
     if (e[0] == -1) return;
     for (;; e += 12) {
         if (id > 90) return;
+        /* OPT_SCENARIO_BANKS: S1's battles number their actors as S1 does (S1's placement tests an actor's condition
+         * before it takes an id: one left out takes none; X008 export 2 does the same in S1's fields) */
+        if (BANK_BATTLE_S1 && e[0] > 59 && e[1] != -1
+            && ((e[1] & 0x1000) ? !x002_flag_stub(e[1] & 0xFFF) : x002_flag_stub(e[1] & 0xFFF)))
+            goto next;
         if (e[0] <= 59)
             uid = e[0];
         else if (e[0] <= 0x2705)
@@ -2389,8 +2398,8 @@ ORIG(0x06054A30) void x007_sheets_load(void)
     for (i = 0; i <= 59; i++) SHEETS_CHAR[i] = 0;
     for (i = 0; i <= 15; i++) SHEETS_OTHER[i] = 0;
     mode = GS[0x103];
-    if ((u32)mode <= 1)
-        n = x002_members_stub(1, list);
+    if ((u32)mode <= (OPT_SCENARIO_BANKS ? 2 : 1))       /* OPT_SCENARIO_BANKS: and front mode 2 (banks.h) */
+        n = OPT_SCENARIO_BANKS ? bank_sheet_members(mode, list) : x002_members_stub(1, list);
     else if (mode == 4) {
         n = x002_members_stub(1, list);
         n += CALLF(SCENE_HOOK(42), s32, (s16 *))(list + n);
@@ -2413,7 +2422,7 @@ ORIG(0x06054A30) void x007_sheets_load(void)
         SHEETS_CHAR[id] = *top;
     }
     for (k = 0, cnt = 0; k <= 7; k++, cnt++) {
-        v = x002_export79(k);
+        v = OPT_SCENARIO_BANKS ? bank_extra_monster(k) : x002_export79(k);   /* banks.h */
         if (v) v |= 0x1000;
         list[k] = v;
     }
@@ -3506,6 +3515,10 @@ out:
  * The end: a loss (the leader's message 0x954 until a button, the key characters at 1 HP, half the gold), a win (slot
  * 9, the round count kept by battle (GS +0x120), flag 0x380 + the battle), 62 (slot 11), 61 (flag 0x109), X002
  * export 65 (-1) unless flag 0x10B, the group's front back, X002 export 5. Returns how it ended */
+/* OPT_SCENARIO_BANKS: the key characters' records (0, 20, 31, 7) through the layer, which in S1's battles gives one
+ * still standing for a character not deployed (banks.h bank_key_record) */
+#define KEY_RECORD(id)  (OPT_SCENARIO_BANKS ? bank_key_record(id) : x002_record_stub(id))
+
 ORIG(0x0605A1D0) s32 x007_battle(void)
 {
     s16 list[78];
@@ -3561,7 +3574,7 @@ loop:
     }
     res = 2;
     if (*(s16 *)(x002_record_stub(GS[0x100]) + 0x82) <= 0) goto done;
-    if (*(s16 *)(x002_record_stub(31) + 0x82) <= 0) goto done;
+    if (*(s16 *)(KEY_RECORD(31) + 0x82) <= 0) goto done;
     for (n = 0, id = 0x80; id <= 0xBB; id++) {
         q = x002_record_stub(id);
         if (*(s16 *)(q + 0x82) <= 0) continue;
@@ -3748,10 +3761,10 @@ after:
     res = CALLF(SCENE_HOOK(8), s32, (s32))(u);
     if (res) goto done;
     k = 0;
-    if (*(s16 *)(x002_record_stub(0) + 0x82) <= 0) k = 107;
-    if (*(s16 *)(x002_record_stub(20) + 0x82) <= 0) k = 0xC39;
-    if (*(s16 *)(x002_record_stub(31) + 0x82) <= 0) k = 0x1BC1;
-    if (*(s16 *)(x002_record_stub(7) + 0x82) <= 0) {
+    if (*(s16 *)(KEY_RECORD(0) + 0x82) <= 0) k = 107;
+    if (*(s16 *)(KEY_RECORD(20) + 0x82) <= 0) k = 0xC39;
+    if (*(s16 *)(KEY_RECORD(31) + 0x82) <= 0) k = 0x1BC1;
+    if (*(s16 *)(KEY_RECORD(7) + 0x82) <= 0) {
         k = 0x48A;
         if (*(s16 *)(x002_record_stub(40) + 0x82) && x002_record_stub(40)[0x98] == 3 && s1st_137BC(100) <= 19)
             k = 0x1C98;

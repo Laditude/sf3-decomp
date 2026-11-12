@@ -550,15 +550,16 @@ keeps such a cast and names only the number.)
 
 | Item | Bytes | Where |
 |---|---|---|
-| the layer's code and constants | 5,944 (of it the 39 entry stubs 468, S1's 5 engine functions and its actor numbering about 550) | 0x06024620, 1ST's old directory table |
-| its state | 9,112: the resident buffer 6,144 (3 sectors: S1's resident part is 6,016 and its new game 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 20 | the same |
-| **the layer, in all** | **15,056** of the old table's 15,600 | |
-| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,611) | work RAM-L 0x0020B400-0x0020FFFF |
+| the layer's code and constants | 6,244 (13 Nov 2026; of it the 44 entry stubs 528, S1's 5 engine functions and its actor numbering about 550, X007's battle reads and S1's COMPLETE save about 250) | 0x06024620, 1ST's old directory table |
+| its state | 9,112: the resident buffer 6,144 (3 sectors: S1's resident part is 6,060 and its new game 20), `BankCampaign` 2,636, the swaps' saved entries 224, S1's actor numbering 88, the rest 20 | the same |
+| **the layer, in all** | **15,356** of the old table's 15,600 (12 Nov: 15,056) | |
+| GFS's directory table | 19,452 (1,621 entries; Complete S1 uses 1,619) | work RAM-L 0x0020B400-0x0020FFFF |
+| S1's battle block and battle functions | 0 more: in S1's X007 and X013 builds, the free ends of their code regions (§13.8) | |
 | X002's hooks | in X002's own region (relinked: 828 bytes still free) | |
 | 1ST's hook | 0 (the same code size) | |
 | stack | about 1 KB once, at the new game (the names kept while X033 runs) | |
 
-New RAM against the original game: 15,056 + 19,452 - 15,600 = **18,908 bytes**, all of it the 19 KB of work RAM-L
+New RAM against the original game: 15,356 + 19,452 - 15,600 = **19,208 bytes** (12 Nov: 18,908), all of it the 19 KB of work RAM-L
 that is zero in every scene state; nothing in work RAM-H beyond what 1ST's table had. (The design's estimate, §8, was
 21,260.) The levers of §8 still apply: build-time file ids (the map, 2,392 bytes: the buffer to 2 sectors), the stubs
 (432) once the layer's link is settled, no story slot for the active bank (384).
@@ -590,14 +591,148 @@ on), used only to test; the Complete S1 image runs with the cartridge off.
 
 ### 13.7 Not done yet
 
-- **S1's battles:** the battle headers' terrain rules (slots 37-40: S1 X012 0x06070F4C, 0x06070FF4, 0x06071048,
-  0x060710A8 and their 704 bytes of tables, SF3X's 0x027181E8...) and S1's X012/X007 functions the battle scenes call
-  (0x0607230C, 0x0607997C, 0x060566C4); the monster bank as per-bank builds (§3.2); S1's battle placement numbering
-  (X007); X006's combat backdrop bit; the loss checks (§10). X1BTL101's packed build keeps two thunk calls in original
-  code (it doesn't fit its region relinked).
-- S1's 12 renumbered items (0x1D0-0x1DB) in X002's item table and the text banks' names (`REGISTRY.md`).
-- The save: a Continue of an S1 save (version 0xF310, bank 1 by `bank_after_load`) is untested; the file menu shows
-  S3's place names for it (question 7); the campaign block and `bank_before_save` (the cut).
-- Leaving bank 1 to S3's title (a game over, the warp 0x309: scene 1 entry 2 of S1's table) needs Complete's own
-  title flow (§13.3, 1).
+(13 Nov 2026: S1's battles, the title return and S1's ending are §13.8.)
+- S1's 12 renumbered items (`REGISTRY.md`: 0x12C-0x137; the port's data and the S1 scene C still hold SF3X's
+  0x1D0-0x1DB) in X002's item table and the text banks' names: §13.8.5.
+- The save: the file menu shows S3's place names for an S1 save (question 7); the campaign block and
+  `bank_before_save` (the cut).
 - S2 and the PD: the same path (their bank files, transplants and their own engine differences).
+
+### 13.8 S1's battles (13 Nov 2026)
+
+#### 13.8.1 The monster bank as per-bank builds
+
+The bank file's swaps (§13.2) now give 11 engine files S1's builds: X033, X022 and X008 (§13.1), and
+- **X019** with S1's 142 stat records where S3's 212 are (0x060A0EB0; X012 0x0607534C reads them once per battle);
+- **X007** with S1's HUD figure table in place (0x0605CCE0, 192 x 4, the same size), S1's battle functions after its
+  code (13.8.2) and the bank's **battle block** (`BankBattle`, banks.h) at the end of its code region,
+  `BANK_BATTLE_ADDR` 0x0605C400 (520 bytes): the tables that don't fit in place, with the flags of S1's rules. X007
+  runs every battle and stays in memory through it, so the battle modules read the block while its magic is there
+  (`BANK_BATTLE_READY`): S3's own X007 has nops there, X008 in the field its data;
+- **X013** with S1's battle AI search after its code (13.8.2);
+- **X014** with S1's combat scenery (28 maps, their per-terrain stage lists) in place of S3's table (0x06099EDC,
+  736 bytes), file ids to Complete S1's;
+- **X017** with S1's monster portrait list (S1 X017 0x0608E680) where S3's is (0x0608E8C8);
+- **X023** with S1's 41 shop lists in S3's place (lists 0x0607CED8, table 0x0607D718);
+- **BTLENKEI.DAT** -> the port's `_SK0000.DAT` (S1's combat backdrops), **FACE64M.DAT** -> S1's own (from the S1 disc),
+  **ENEMY.CHP** (file 0xC3, the HUD figures) -> S3's with S1's own figures appended (the port's `_SH0000.CHP`: Sniper
+  Elf, the Refugee, Garosh), S1's table entries for them rebased: no code for them.
+
+The module C reads the battle block behind the option (off, every object is the same as HEAD's):
+
+| Module | Function | With the block |
+|---|---|---|
+| X005 | export 39 (0x060413FC) | the monster -> sprite alias pairs (S1: 30) |
+| X007 | 0x06056698 (a unit's sound) | the monster -> sound pairs (S1: 79; S3's room holds 31): `bank_sound_pairs` |
+| X007 | 0x06054A30 (the battle's sheets) | `BANK_BT_NO_SETS`: no extra monsters preloaded (S1 has no ENEMYS.CHP: S3's campaign variables would name S3's sets through S1's alias; SF3X build 30 found battle 103 faulting on it): `bank_extra_monster` |
+| X014 | 0x06099DE0, 0x06098CC4, export 76 | the monster -> model pairs (S1: 43; S3's room 14, X014's variables follow its file); S1's own 8 models past S3's 0xD2 (Sniper Elf, the five Refugees, Elbesem Statue, Garosh) are files of their own |
+
+X007's reads go through the layer (`bank_sound_pairs`, `bank_extra_monster`, `bank_sheet_members`, `bank_key_record`),
+so X007's own code grows by 20 bytes: its relink places the functions in the original's order around two data
+islands, and `x007_battle` must still fit before the one at 0x0605A1CC (40 bytes spare); the first version, with the
+checks in X007's C, pushed it past the island and left 3.2 KB unused (500 bytes free at the region's end).
+
+#### 13.8.2 S1's battle functions and the cartridge words
+
+S1's battle files name S1 engine functions S3 lacks, which SF3X's port copied to cartridge RAM (0x02718000+,
+`tools/port/transplant.py`): the battle header's terrain rules (slots 37-40: S1 X012 0x06070F4C, 0x06070FF4,
+0x06071048, 0x060710A8, with their 704 bytes of tables), X007 slot 20 (a unit's map sprite refreshed, X1BTL102),
+X012 slot 20 (a spell's area, X1BTL111/112) with its inner routine 0x060724C4, X012 slot 47 (the battle AI's search,
+1,920 bytes, X1BTL114/115). `banks_build.py banks` links S1's own code of these (from the player's S1 disc, its engine
+references translated by the port's address map and then through the relinked modules' maps: `transplant.build`'s
+new `remap`) after the code of S1's X007 build (2,168 bytes) and, for the AI search, of S1's X013 build (X013, like
+X007, stays in memory through a battle; X012's place is X022's during a battle's cutscenes).
+
+`banks_build.py image` then links the built S1 scene files (`link_s1`, copies in `Work/banks/s1link`): every word
+naming SF3X's cartridge code becomes what replaces it. The headers' slots 37-40 (35 battle files) and the calls of the
+three battle functions name S1's code in X007 and X013; in the packed files' original code (X1BTL101, X1BTL103,
+X1BTL107) the loader thunks and the field functions name the layer's entry points; X1DREAM's call of SF3X's scene API
+9 names the layer's `bank_s1_complete_save` (13.8.4). No built S1 file names cartridge RAM any more.
+
+#### 13.8.3 S1's battle rules (`BANK_BT_S1_RULES`, as SF3X ran S1's battles)
+
+| Module | What |
+|---|---|
+| X007 export 2 (0x0605B67C) | S1's numbering of the battle's actors: one whose condition fails takes no id (SF3X's `objects.c` did it for X007's placement as for X008's) |
+| X007 battle (0x0605A1D0) | the key characters 0, 20, 31, 7 lose the battle only when deployed on the player's side (+0x98, +0x97 0), at the round's start and after each action (SF3X's `rules.c`, build 27): S1 loses with its leader, and a character an S1 game doesn't field keeps whatever its record says (one fallen and not revived lost every later battle). `bank_key_record` gives such a character's checks a record standing at 1 HP |
+| X012 0x06074CD0, X007 0x06054A30 | front mode 2 (S1's battle 28, the dam team): table 4 deployed from the controlled force's benched members, and the battle's sheets for the whole force (`bank_sheet_members`; S1 X012 0x0607494C, X007 0x060564FA; SF3X's rules B and E) |
+| X013 0x06082584 (after every hit) | S1's Titan (monster 0x6A) breaks its arms at 5,000 and 4,000 HP left, each once (flags 0x2F0, 0x2F1), with the cut-in and messages 0x94E / 0x94F; the left arm raises S3's no-damage barrier (+0x9A low nibble 7) |
+| X006 map init | an S1 battle's map gets header bit 0x08 in RAM (the combat backdrop's bitmap screen; SF3X build 59), by the layer (`bank_s1_numbering`) and the battle id, since X007 may not be in yet when the map loads |
+
+#### 13.8.4 The title, S1's ending
+
+- **The title** (the engine's warp 0x309, scene 1 entry 2): S1's bank file has a portal on its scene 1 (X1SHOP_T,
+  S1's debug shop, which no S1 scene requests) to bank 0's scene 1 entry 2, S3's Gabriel's room and file menu: the
+  title flow Complete S1 starts with (§13.3, 1). From there Begin starts S1's new game again (the portal on 0x2B),
+  Continue reads a save into its bank. S1's churches ask "quit?" after a save and take this warp.
+- **S1's ending** (X1DREAM 4.3, after the last battle): the COMPLETE save (X032 slot 9), then S1's closing lines and
+  logo, as S1 does (`bank_s1_complete_save`). SF3X's port asked there whether to go on to Scenario 2.
+
+#### 13.8.5 Tests (`emu/banks_s1test.py`, image `Work/banks/images/s1d`, outputs `Work/banks/test/s1d`)
+
+- **Power-on to S1's opening** (`boot`): as §13.6 (scenes 38, 39, 40 at frames 5,353, 5,881, 9,495).
+- **Save and continue** (`save --tag s1d`): from the field base (X1OP103), S1's Saraband church (row 44, X1CHUR01);
+  the leader beside the priest (actor 0x3D), C talks: his greeting and menu, Save, "make a record?" Yes, New, System
+  memory, saved; "continue now?" No: the church's quit (the warp 0x309) through the portal to bank 0's Gabriel's room
+  (51 frames), his goodnight, the intro and title (Start), his file menu, Continue, the record: bank 1 again (its
+  rows, the version word 0xF310), the character records, game state and event flags as they were saved (apart from
+  game state +0x28, the leader's facing the save writes, and flag byte 0x06030FC1: flags 0x108-0x10F), Gabriel's
+  continue lines, then the church with the player in control. Passed.
+- **S1's battles to their end** (`battles ref s1d [ROWS] --cap 60000 --roster`; `Work/banks/test/s1d/battles`, the
+  reference's runs kept in `Work/banks/test/ref/battles_cache`): each battle row requested from the field base on
+  both images, S1's 21 characters in force 1 (12 active, 9 in reserve; with all 21 active X007's sheets for them ran
+  over the battle's own sheet, and the reference faulted too), every unit of the player's side AI-led, the auto
+  input, the random seed the same every frame; to the end of the battle (the scene leaves the row), or at 60,000
+  frames every enemy on the field to 0 HP and on to the end (a forced win, as `story_run.py`). SYNTHETIC bases (the
+  reference's logic bytes). Results (rows done by 13 Nov 2026, 02:40; the rest still running):
+
+  | Row | Battle | Reference (unified131) | Complete S1 | Logic |
+  |---|---|---|---|---|
+  | 6 X1BTL101 | 0x01 | won, round 2, frame 8,845, then scene 51 | won, round 2, frame 8,707, scene 51 | the same values apart from speed |
+  | 7 X1BTL102 | 0x02 | won, round 11, frame 43,166, scene 54 | won, round 11, frame 41,858, scene 54 | the same values apart from speed |
+  | 8 X1BTL103 | 0x03 | stops at frame 17,475 (the same picture 3,000 frames: a wait the auto input doesn't answer) | stops at frame 17,350, the same way | the same values apart from speed |
+  | 9 X1BTL104 | 0x04 | won, round 20, frame 44,423, scene 10 | won, round 20, frame 41,979, scene 10 | 20 bytes of unit positions take other values (the AI's paths) |
+  | 10 X1BTL105 | 0x05 | won, round 12, frame 33,888, scene 102 | won, round 12, frame 32,056, scene 102 | only game state +4..+7, the play time, differs (speed) |
+  | 11 X1BTL106 | 0x06 | forced win at 60,000 (round 29), scene 102 | forced win (round 33), scene 102 | 2 bytes: the round count and a round flag (speed) |
+  | 12 X1BTL107 | 0x07 | won, round 16, frame 57,724, scene 70 | **black picture from about frame 46,000 (after a combat scene), stopped at 51,071** | the same values apart from speed until then |
+  | 13 X1BTL108 | 0x08 | forced win (round 14), scene 71 | **black picture after frame 55,000, stopped at 61,290** | 2 bytes |
+  | 14 X1BTL109 | 0x09 | forced win (round 8), scene 15 | **black picture from about frame 12,000, stopped at 17,419** | 2 bytes |
+  | 15 X1BTL110 | 0x0A | forced win (round 12), scene 72 | forced win (round 13), scene 72 | 1 byte: the round count (speed) |
+  | 16 X1BTL111 | 0x0B | won, round 8, frame 39,633, scene 90 | won, round 8, frame 36,259, scene 90 | 24 bytes of unit positions (the AI's paths) |
+
+  The three black pictures (the train battles 107-109) are a hang in X014 during a combat scene: the master CPU in
+  X014's code and 1ST's load wait, five of 1ST's load slots with sectors left that never come (X8PC01X, X8PC739,
+  F_HONE.TON, STAFF.SEQ, S1's `_SF0219`). Lead: S1's own models (the Refugees, 0xD3-0xD7, the train's) through
+  the battle block's model files, or S1's stage lists in X014's table. States to start from:
+  `Work/banks/test/drive/hang_14_*.state` (`Work/banks/scratch/hang.py`).
+- **Option off, byte-identical** (13 Nov 2026, the final C; `banks_build.py new/compare --newout new8m|new8 --refout
+  ref6`, the frozen copy `sf3sync_banks_ref2` = HEAD 476038f with scenes.py VERSION 6): the 35 packed modules and their
+  manifest, the packed scene builds of S3 169, S1 159, S2 196, PD 28.
+
+#### 13.8.6 Provisional choices (the user's to make)
+
+1. **The title from inside S1** (the warp 0x309: a church's quit, the battle map's free-look exit): back to S3's
+   Gabriel's room and title (bank 0), the way Complete S1 starts (§13.3, 1). S1's own engine goes to its X1DREAM
+   (scene 4 entry 2).
+2. **S1's Titan** breaks its arms in SF3X's form (5,000 / 4,000 HP left, each once by its flag; the left arm's barrier
+   S3's no-damage status). S1's own code compares 4,999 / 3,999 against the HP before the hit, so a hit past both
+   thresholds breaks only the right arm (ENGINE_NOTES).
+3. **Defeat in S1's battles:** the leader, and Synbios, Medion, Gracia, Julian only when deployed (SF3X's rule).
+4. **S1's ending:** the COMPLETE save, then S1's closing lines and logo (S1's flow); SF3X asked there whether to go
+   on to Scenario 2.
+5. **Monster portraits:** S1's own list and FACE64M.DAT: a monster S1 gives no portrait shows the game's empty frame.
+   SF3X makes one from its battle figure.
+6. **S1's battle functions are S1's own machine code** (the port's transplants, linked by the builder), not C yet:
+   2,168 bytes in S1's X007 build, 1,920 in its X013 build.
+
+#### 13.8.7 Not done
+
+- **S1's 12 own items.** The port's data (X019 records, X033 rows, shop lists, scene data) and 12 sites of the S1 scene
+  C hold SF3X's ids 0x1D0-0x1DB (`REGISTRY_SITES.md` §1.5); X002's 300 rows end before them and their names would be
+  messages 0x51C + id, S3's monster names in the S1 banks' shared part (0x6EC "Dark Kraken" ...). They need the
+  registry's ids (0x12C-0x137) through the port, rows in a new place and the text banks' 512-name block
+  (`REGISTRY.md` §1.6). Meanwhile an S1-only item (the six ruin maps battles 105-127 give, the bound Elbesem Orb
+  111/112/122 scan for) reads another row and shows another name.
+- **Battle sheets past S3's largest** (SF3X `chr_register`, the cartridge copy of their last frames): S1's
+  XBTL102/XBTL198 sheets have their last frame at 0x5194C and 0x511AA (S3's largest 0x4B8AC). Without a cartridge
+  their frames stay where they are; whether a combat scene's load reaches them is to be seen in the battle runs.

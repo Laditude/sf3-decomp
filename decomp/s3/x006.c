@@ -4,6 +4,7 @@
  * (0x06043D00 + 12 k): docs/SCENE_API.md "3. X006". All 86 functions are here: the 74 the disassembler finds and 12
  * it doesn't (tools/decomp/hybrid.py, overflow 0x0270C000). */
 #include "sf3.h"
+#include "banks.h"         /* OPT_SCENARIO_BANKS: a bank's battle block (BANK_BATTLE) */
 
 #define s1st_task_add       CALLF(FN1ST(0x06010C64), s32, (u32, s32))     /* a task (function, priority) */
 #define s1st_file_load      CALLF(FN1ST(0x060124F4), s32, (s32, u32))     /* a file loaded (id, destination) */
@@ -367,6 +368,12 @@ ORIG(0x06044040) void x006_map_init(void)
         x006_tint(o[0], o[1], o[2], (u16 *)MEM32(HDR + 4) + k);
     }
     x006_light_init();
+    /* OPT_SCENARIO_BANKS: S1's battle maps lack the header's bit 0x08 (the combat backdrop's bitmap screen, which X007
+     * loads to VDP2 0x60000 once at battle start: S1 drew it in its own combat code). In a battle of S1's scene set the
+     * bit is set for the map in RAM (27 of S1's 33 battle maps are field maps too, which must not have it; SF3X build
+     * 59 did the same) */
+    if (OPT_SCENARIO_BANKS && BANK_LAYER_READY && MEM16(MEM32(0x0602A054) + 0x18) && bank_s1_numbering())
+        HDR[0] |= 8;
     x006_screens_init();
     for (pass = 0; pass <= 5; pass++) {
         if (pass == 5) {
