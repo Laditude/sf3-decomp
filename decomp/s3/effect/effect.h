@@ -221,4 +221,12 @@ typedef struct { u8 flag, sort; u16 tex, atr, col, gou, dir; } EfAttr;
                                                                     * (colour, delay); its record (+0x44 the head's frames,
                                                                     * +0x48 the tail's lag) or 0 */
 
+/* ---- added for block 17 (e17.c) ---------------------------------------------------------------------------------- */
+#define sgl_matrix_apply    CALLF(FN1ST(0x0600E914), void, (const s32 *, s32 *))   /* a vector through the matrix's
+                                                                    * rotation (16.16) */
+#define s1st_13424          CALLF(0x06013424, void, (u16 *))      /* (1ST's library, no C) the light's colour table for
+                                                                   * what follows */
+#define s1st_13374          CALLF(0x06013374, void, (u32, u32))   /* (1ST's library, no C) a polygon list drawn lit (list,
+                                                                   * light) */
+
 #endif
