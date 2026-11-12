@@ -144,7 +144,18 @@ The user's draft plan (3 Nov) and the discussion after it; §4's names are kept 
 ## 5. Tools
 
 Battle/scene editor (beta, `SCENE_EDITOR.md`), model/sprite editor, items editor, character editor,
-specials/magic editor, and others as needed. All of them edit the same source data files the build
+specials/magic editor, and others as needed.
+
+**Future tool (the user, 12 Nov 2026; not started): a battle map editor and painter.** It imports or paints maps with
+the existing textures. Feasibility, from the decoded map format (DATA_FORMATS.md §6e):
+- **Derivable from a painted grid:** the ground surface mesh from per-cell heights and corner heights, the walls
+  between height steps, vertex normals (mpd_edit.py recomputes them already), the camera and battle bounds from the
+  painted extent, and a terrain type per cell from a texture-to-terrain table learned from the existing maps (movement
+  costs then follow from the terrain types).
+- **Placed by hand from a library:** 3D props (houses, trees, bridges: model instances), chests and barrels, and the
+  event grid (exits, examine spots).
+- **Settings with sensible defaults:** light direction, view distance, sky and ground planes.
+The scene editor's map pages and chest/barrel painting are the starting point. All of them edit the same source data files the build
 compiles (section 3), described by the decomp's headers. Synival's SF3Tools (develop branch) and
 sf3sprites are the format references and the one outside source the project may use (§7).
 
