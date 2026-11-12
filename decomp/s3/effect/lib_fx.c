@@ -1019,7 +1019,7 @@ LIB(E01, 0x0604CC88) s32 fx_end_far_back(void)
     return 0;
 }
 
-/* ---- written from block 50's copies (the specials' effect type 8): LIB(E50, addr), LIBSYM(E50, addr) */
+/* ---- written from block 50's copies (the specials' effect type 2): LIB(E50, addr), LIBSYM(E50, addr) */
 LIBSYM(E50, 0x0604D4A0) extern u16 fx_grey_pal[32];             /* fx_pal_grey's colours (CRAM 0x180) */
 
 /* 32 greys (blocks 18, 30, 50): black, then i in red, green and blue, to CRAM 0x180 */
@@ -1306,4 +1306,206 @@ LIB(E51, 0x0604B518) void fx_ramps_near(s32 (*fn)(s32))
         for (k = 0; k <= 31; k++)
             fx_ramp_near[k] = fn(k);
     x014_model_items(EF_SIDE0, (u32)ef_attr_flat2);
+}
+
+/* ---- written from block 3's copies (the specials' effect type 8): LIB(E03, addr), LIBSYM(E03, addr) (the library's
+ * names again at block 3's addresses) */
+LIBSYM(E03, 0x0604A1A4) extern void ef_end_fade2(void);
+LIBSYM(E03, 0x0604D108) extern u16 fx_skin3_a[8];              /* texture A's handle, [1] its top 120 rows, [2-5]
+                                                                 * four strips of 31 rows */
+LIBSYM(E03, 0x0604D118) extern u16 fx_skin3_b[8];              /* texture B's (the same) */
+LIBSYM(E03, 0x0604D128) extern u16 fx_ember_pal[128];          /* fx_pal_ember's colours (CRAM 0x100) */
+LIBSYM(E03, 0x0604D428) extern s16 fx_flick3[1024][2];         /* a DSP job's 1024 entries */
+LIBSYM(E03, 0x0604E428) extern s16 fx_flick3_b[1024][2];       /* (a second table, set once) */
+
+/* an object's quads given the effect's textures (blocks 3, 26; fx_obj_skin's kin, fx_tree_frost's callback in block 3,
+ * where nothing calls that): each quad's points through the matrix (sgl_transform_point), its corners turned so that
+ * the two lowest on the screen come first; a quad whose first and last points lie over 5.0 apart in height gets the
+ * textures' 120-row part, else one of the four strips by its first point's height (|y| / 0.125, cycling); A for even
+ * quads, B for odd; the other attributes left as they are */
+LIB(E03, 0x0604B0AC) void fx_obj_skin3(EfObj *o)
+{
+    s32 tp[4][3], k, hi, hi2, y1, y2, y, d, *p;
+    s16 sv[4];
+    u32 n;
+    u8 *pts = (u8 *)o->pts;
+    EfPoly *q = (EfPoly *)o->polys;
+    EfAttr *t = (EfAttr *)o->attrs;
+    for (n = 0; n < (u32)o->npolys; n++, q++, t++) {
+        for (k = 0; k <= 3; k++) {
+            sv[k] = q->v[k];
+            p = (s32 *)(pts + sv[k] * 12);
+            sgl_transform_point(p[0], p[1], p[2], tp[k]);
+        }
+        hi = hi2 = -1;
+        y1 = y2 = (s32)0xD8F00000;
+        for (k = 0; k <= 3; k++) {
+            y = tp[k][1];
+            if (y > y1) {
+                y2 = y1;
+                hi2 = hi;
+                y1 = y;
+                hi = k;
+            } else if (y > y2) {
+                y2 = y;
+                hi2 = k;
+            }
+        }
+        /* (the original first tests the pair 0, 1, left as it is) */
+        if ((hi == 1 && hi2 == 2) || (hi == 2 && hi2 == 1)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 1) & 3];
+        } else if ((hi == 2 && hi2 == 3) || (hi == 3 && hi2 == 2)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 2) & 3];
+        } else if ((hi == 3 && hi2 == 0) || (hi == 0 && hi2 == 3)) {
+            for (k = 0; k <= 3; k++)
+                q->v[k] = sv[(k + 3) & 3];
+        }
+        y = F32(pts, (u16)q->v[0] * 12 + 4);
+        d = y - F32(pts, (u16)q->v[3] * 12 + 4);
+        if (d < 0)
+            d = F32(pts, (u16)q->v[3] * 12 + 4) - y;
+        if (d > 0x4FFFF) {
+            t->tex = n & 1 ? fx_skin3_b[1] : fx_skin3_a[1];
+            continue;
+        }
+        if (y < 0)
+            y = -y;
+        k = y / 8192 % 4;
+        t->tex = n & 1 ? fx_skin3_b[2 + k] : fx_skin3_a[2 + k];
+    }
+}
+
+/* a model item's object given the effect's attributes (blocks 3, 26; x014_model_items's callback; not called in block
+ * 3): sort | 4, 0x4100, 0x14A0, flipped vertically (fx_item_attrs without its variant 3) */
+LIB(E03, 0x0604B3C0) void fx_item_attrs2(u8 *it)
+{
+    u32 i;
+    EfAttr *t;
+    if (!F32(it, 4))
+        return;
+    t = (EfAttr *)((EfObj *)F32(it, 4))->attrs;
+    for (i = 0; i < (u32)((EfObj *)F32(it, 4))->npolys; i++, t++) {
+        t->sort |= 4;
+        t->col = 0x4100;
+        t->atr = 0x14A0;
+        t->dir = 34;
+    }
+}
+
+/* 128 colours to CRAM 0x100 (blocks 3, 26, 46): red i/4 + i%2 + 8 (at most 31), green (i - 32)/2 (0-31), blue
+ * |i%32 - 16| (red/4 where 4 x that is not below red; 31 at i = 80, 90, 100, 110); each x 3/4; with map instead the
+ * table made a map, i (1 for 0) in both bytes, and nothing sent (block 3 calls it only so) */
+LIB(E03, 0x0604B498) __attribute__((optimize("no-bit-tests"))) void fx_pal_ember(s32 map)  /* (no bit mask for the
+                                                                 * four ==: it needs libgcc's variable shift) */
+{
+    s32 i, j, r, g, b;
+    u16 *p;
+    if (map) {
+        for (i = 0; i <= 127; i++) {
+            j = i ? i : 1;
+            fx_ember_pal[i] = j << 8 | j;
+        }
+        return;
+    }
+    for (j = 0, p = fx_ember_pal; j <= 0; j++, p += 128)
+        for (i = 0; i <= 127; i++) {
+            g = (i - 32) / 2;
+            if (g < 0)
+                g = 0;
+            if (g > 31)
+                g = 31;
+            r = i / 4 + i % 2 + 8;
+            if (r > 31)
+                r = 31;
+            b = i % 32 - 16;
+            if (b < 0)
+                b = 16 - i % 32;
+            if (b * 4 >= r)
+                b = r / 4;
+            if (i == 100 || i == 110 || i == 90 || i == 80)
+                b = 31;
+            p[i] = (b * 3 / 4 & 31) << 10 | (g * 3 / 4 & 31) << 5 | (r * 3 / 4 & 31) | 0x8000;
+        }
+    s1st_cram_queue((u32)fx_ember_pal, 0x100, 0x80);
+}
+
+/* a DSP job's callback (blocks 3, 26, 37; fx_dsp_flicker's kin): the first call sets the 1024 entries ({3i, 0}) and the
+ * second table ({255, 1024}, the last 64 {250, 16}, the first 32 200 in the first word); every later call twice: two
+ * neighbouring entries from 0x3C0 on (random, even) a random second word (0-31) << 6 + 0xD80, then two more a random
+ * first word */
+LIB(E03, 0x0604B87C) void fx_dsp_flicker3(u32 rec, s32 n)
+{
+    s32 i, p;
+    if (!n) {
+        for (i = 0; i <= 0x3FF; i++) {
+            fx_flick3[i & 0x3FF][0] = 3 * i;
+            fx_flick3[i & 0x3FF][1] = 0;
+        }
+        for (i = 0; i <= 0x3FF; i++) {
+            fx_flick3_b[i][0] = 0xFF;
+            fx_flick3_b[i][1] = 0x400;
+            if (i > 0x3BF) {
+                fx_flick3_b[i][0] = 0xFA;
+                fx_flick3_b[i][1] = 16;
+            }
+            if (i <= 31)
+                fx_flick3_b[i][0] = 0xC8;
+        }
+        return;
+    }
+    for (i = 0; i <= 1; i++) {
+        p = (sgl_rand16() & 30) + 0x3C0;
+        fx_flick3[p & 0x3FF][1] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        fx_flick3[(p + 1) & 0x3FF][1] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        p = (sgl_rand16() & 30) + 0x3C0;
+        fx_flick3[p & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
+        fx_flick3[(p + 1) & 0x3FF][0] = ((sgl_rand16() & 31) << 6) + 0xD80;
+    }
+}
+
+/* the near side's point (blocks 3, 4, 49): (0, 0, 0) without a model or with its +0x105 clear; else its part 17, 32, 48
+ * or 0x81's point, the first it has; else part 9's, put at the model's height - its +0x84 - 13.0; else the model's
+ * position + (+116, -(+0x84) - 13.0, +124); with part 9 or the position 10.0 further in z */
+LIB(E03, 0x0604BCF8) void fx_near_point(s32 *out)
+{
+    u8 **side = (u8 **)X014_VAR(95), *m = *side;
+    if (!m || !F8(m, 0x105)) {
+        out[2] = out[1] = out[0] = 0;
+        return;
+    }
+    if (x014_part_count(m, 17)) {
+        x014_model_pt(*side, 17, out);
+        return;
+    }
+    if (x014_part_count(*side, 32)) {
+        x014_model_pt(*side, 32, out);
+        return;
+    }
+    if (x014_part_count(*side, 48)) {
+        x014_model_pt(*side, 48, out);
+        return;
+    }
+    if (x014_part_count(*side, 0x81)) {
+        x014_model_pt(*side, 0x81, out);
+        return;
+    }
+    if (x014_part_count(*side, 9)) {
+        x014_model_pt(*side, 9, out);
+    } else {
+        out[0] = F32(*side, 32) + F32(*side, 116);
+        out[2] = F32(*side, 40) + F32(*side, 124);
+    }
+    m = *side;
+    out[1] = F32(m, 36) - F32(m, 0x84) - 0xD0000;
+    out[2] += 0xA0000;
+}
+
+/* the effect's end (stub 2; blocks 3, 36): 15 frames, ef_end_fade2; 0 */
+LIB(E03, 0x0604C940) s32 fx_end_wait15(void)
+{
+    s1st_frame_wait(15);
+    ef_end_fade2();
+    return 0;
 }
