@@ -1705,6 +1705,10 @@ Beetle (unified97/98): S3 test battle (scene 6), every monster given Sleep / Slo
     (`lockstep.py --freeze-rng`) gives a draw the number of its place among its frame's draws, so C running at
     another speed, which moves a draw across a V-blank, changes the numbers drawn after it in that frame (12 Nov
     2026: the user's states 4 and 15, blocks 32 and 37: the same draws by the same callers in the same order).
+    1ST's sgl_atan2 (0x0600A6F0) of (0, 0) divides by zero in the SH-2's divide unit and returns whatever that leaves
+    (12 Nov 2026, block 44's blades whose two points lie within 32 of each other: the same arguments gave 0x2776 in one
+    run and 0 in another with other code before it), so an effect drawing such a degenerate line gets an arbitrary
+    roll; a lockstep shows it as matrix calls apart with every engine call's arguments the same.
   * Status functions the monster specials use (0x06083760..): poison 0x06085C74(r4: 0 weak 1 / 1 strong
     5; Luck roll table *0x06087264, skips a unit already as poisoned), paralysis 0x06085BEC (roll,
     +table turns, max 5, message 0x8EC), frozen feet 0x06085D00(r4: 0 only on terrain 11, 1 any; skips
