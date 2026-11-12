@@ -40,6 +40,7 @@ only when every file of every disc rebuilds byte-identical.
 | `tools/data/tones.py` | every tone bank (TON) -> `Work/data/<disc>/sound/` (a WAV per sample, the voices, layers and tables as CSV, manifests), the round trip, `Work/data/tones_report.txt` (§6g) |
 | `tools/data/songs.py` | every sequence bank (SEQ) -> `Work/data/<disc>/sound/` (an event CSV per file, the songs' headers and tempo events as CSV, manifests), the round trip, `Work/data/songs_report.txt` (§6g) |
 | `tools/data/sounddat.py` | SOUND.DAT (S2, S3, PD) split by SOUND.ENV's area map: its tone bank and sequence banks go through `tones.py` and `songs.py` as `SOUND.DAT.TONE1`, `SOUND.DAT.SEQ0-2`; the DSP program a machine blob; the writer and the round trip, `Work/data/sounddat_report.txt` (§6g) |
+| `tools/data/voices.py` | VOICE.DAT, VOICEEG.DAT -> `Work/data/<disc>/sound/voices/` (a WAV per clip, manifests), the round trip, `Work/data/voices_report.txt` (§6h); the voice tables (`DATA_TABLES.md` §9g) |
 | `tools/data/wavio.py` | WAV files: mono 8-bit / 16-bit PCM with a `smpl` loop, lossless to and from the Saturn's signed big-endian samples |
 | `tools/data/pngio.py` | a small PNG reader and writer (zlib only: runs under `python -I`, no Pillow; indexed, RGB, RGBA) |
 
@@ -102,9 +103,9 @@ included (all 1,176 X8PC files: none), and MGCIRCLE.BIN, X9EFFDAT, X4BLUE and X4
 |---|---|
 | **Decoded with round trip** (images, geometry + manifests (+ mapping CSVs) -> the disc's bytes, all four discs) | kao, face32, face64 (§6); icons: ITEM_CG and BOTAN_CG (§6a); chr, chp (§6b); model and model_char: the container, the textures (§6c), the meshes, the bone hierarchy and the animations as glTF (§6d); mpd (§6e); stage, battle_bg, battle_bg_s1 (§6f); the game-data tables inside the modules (`DATA_TABLES.md`, the art mappings §9a there) |
 | **Text as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9e) | the X5 banks of the original Japanese discs, one CSV per bank (`tools/data/textbanks.py`): all 251 banks byte for byte (S1 82, S2 85, S3 75, PD 9; the writer keeps each bank's own Huffman trees). The translated banks: `tools/text` (251 byte for byte), never read into the tables |
-| **Sound with round trip** (12 Nov 2026, §6g) | ton: a WAV per sample, voices / layers / tables as CSV (S1 11, S2 12, S3 12, PD 12 files byte for byte); seq: an event CSV per file, songs and tempo events as CSV (S1 20, S2 20, S3 30, PD 30); sound_dat: split into its banks (the same CSV and WAV form) and the DSP program (S2, S3, PD byte for byte). `tools/music/soundlib.py` (the audio editor's new one-song banks) is separate |
+| **Sound with round trip** (12 Nov 2026, §6g) | ton: a WAV per sample, voices / layers / tables as CSV (S1 11, S2 12, S3 12, PD 12 files byte for byte); seq: an event CSV per file, songs and tempo events as CSV (S1 20, S2 20, S3 30, PD 30); sound_dat: split into its banks (the same CSV and WAV form) and the DSP program (S2, S3, PD byte for byte); voice: a WAV per clip (§6h; VOICE.DAT on all four, VOICEEG.DAT on S3 and the PD, byte for byte). `tools/music/soundlib.py` (the audio editor's new one-song banks) is separate |
 | **Scene-file tables as CSV with round trip** (12 Nov 2026, `DATA_TABLES.md` §9c) | the scene table, warps, entry points, place names, actor lists, talk tables, the battle placement tables, the shops: written back in place into the scene files and X002 / X023 on all four discs; the battle files' terrain rules, AI lists, map objects and extra monster sets, the scene objects, the HQ bookcase (X025) (§9d) |
-| **Partly understood** | voice, movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
+| **Partly understood** | movie (standard Sega FILM / Cinepak, no decoder of ours), spr and picture_bin (raw 15-bit pictures, sizes partly known), model_anim_s1, font_debug |
 | **Unknown** | overlay_x4, effect_table (X9EFFDAT), mgcircle, jijijane, illust |
 | **Code** (decompiled or to decompile, §8) | boot, module, scene, effect, effect_s12, sound_env |
 
@@ -245,11 +246,10 @@ Decoded with round trip on all four discs: §6.
 - **SOUND.DAT** (S2, S3, PD): the SCSP DSP program, tone bank 1 and SEQ banks 0-2 (`MUSIC_AUDIT.md` 1.3). The DSP
   program is effect microcode, not SH-2 or 68000 code. **Done (12 Nov 2026, §6g):** split by SOUND.ENV's area map;
   the banks in the TON and SEQ form, the DSP program a blob in the manifest (`tools/data/sounddat.py`).
-- **VOICE.DAT / VOICEEG.DAT:** a header {u32, u32 1, u32 8, 80-bit extended 22,050} (by its look channels, bits,
-  rate: mono 8-bit 22,050 Hz; to check) and PCM that X039 streams from a start sector; clip starts in the debug sound test's table (X018 0x0608A00C,
-  u16 sectors) and the scenes' calls; X045 picks combat voices.
-  **Editable form:** one WAV a clip, rate and loop in the manifest; which clip a character says is a mapping
-  table (X039, X045). Partly understood.
+- **VOICE.DAT / VOICEEG.DAT:** clips back to back on sectors, each a header sector {u32 frames, u32 channels 1, u32
+  bits 8, 80-bit extended rate} and signed 8-bit mono PCM, streamed by X039 from a start sector. **Done (12 Nov 2026,
+  §6h):** one WAV a clip, byte-identical writer (`tools/data/voices.py`); the tables that name clips (X018's sound
+  test, X045's combat voices) are data tables with clip references (`DATA_TABLES.md` §9g).
 
 ### 4.12 Pictures: spr, picture_bin, illust, jijijane, font_debug
 
@@ -298,7 +298,7 @@ Not yet CSV (all decoded somewhere; same pattern as `DATA_TABLES.md`):
 | sprite rows: party (CBP), field (CBF), leaders (CBW), monsters (ENEMY*.CHP) | X007 0x0605C650, X022 0x06075EE0, X008 0x0605B0F4, X007 0x0605CCE0 / 0x0605CFE0 | `ENGINE_NOTES.md` "Character sprite sets" | high |
 | combat model tables (monster -> model, character rows, summons) | X014 0x06099DE0 and the character rows | `ENGINE_NOTES.md`, `MONSTER_GRAPHICS_S2.md` | high |
 | ~~music tables (groups, tones, battle music)~~ | 1ST 0x06021558-0x0602190B, X007 | done 12 Nov 2026: `DATA_TABLES.md` §9f | |
-| voice clip tables | X018 0x0608A00C (the sound test's; X039 plays), X045 | `ENGINE_NOTES.md` "combat voices" | low |
+| ~~voice clip tables~~ | X018 0x0608A00C (the sound test's; X039 plays), X045 | done 12 Nov 2026: `DATA_TABLES.md` §9g (code literals: not yet) | |
 | movie tables | X009, X049 | `ENGINE_NOTES.md` movies | low |
 
 ## 5. Compression: SF3's word-LZSS, reproduced
@@ -781,6 +781,42 @@ all four discs; SOUND.DAT's banks counted with the files.
 
 Output: 14.1 MB for the four discs (`Work/data/<disc>/sound/`).
 
+## 6h. Voice clips: VOICE.DAT, VOICEEG.DAT (12 Nov 2026, `tools/data/voices.py`)
+
+X039 (Sega's PCM voice library) streams a clip from a start sector (export 0: file id, sector). The file is the clips
+back to back, each starting on a sector (0x800 bytes):
+
+- **The header sector:** {u32 frames, u32 channels (1), u32 bits (8), 80-bit extended sample rate}, zeros to 0x800
+  (X039's header parse takes 1-2 channels, 8 or 16 bits and the rate's integer part). The file's first sector is clip
+  0's header: there is no file header beyond it.
+- **The samples:** signed 8-bit mono PCM (silence 0x00), zero-filled to the sector's end.
+- **The gap:** one zero sector before the next clip, after every clip but one (S2, S3, PD VOICE.DAT clip 55: none).
+- **The rate:** 22,050 Hz, except S2, S3, PD VOICE.DAT clips 6 and 55: 22,254.545 Hz (the 80-bit value is kept in the
+  manifest; the WAV holds 22,254).
+- Clips: S1 134, S2 313, S3 and the PD 547 (VOICE.DAT), 7 (VOICEEG.DAT). X018's sound-test list is the clip starts in
+  order on every disc (S2's has one entry more, the 0 after it); every sector the tables and the code literals name
+  starts a clip.
+
+**The editable form** (`Work/data/<disc>/sound/voices/`): `<STEM>/<nnn>.wav` one per clip in file order (mono 8-bit,
+the header's rate); `manifests/<FILE>.json` the frames, gap and checksum of each clip, the exact rate where it is not
+an integer (and any non-zero bytes after a clip's samples or in its header: none on the discs). The writer lays the
+clips out from the WAVs: a clip may grow or shrink and the clips after it move by whole sectors; a new WAV number goes
+after the others, a removed WAV drops its clip; mono 8-bit WAVs only (X039's 2-channel and 16-bit layouts are not
+verified). The tables that name clips (`DATA_TABLES.md` §9g) hold `VOICE.DAT:<n>` and are written from the built
+file's starts. Edit test (12 Nov, S3): clip 10 two sectors shorter: the clips after it moved two sectors and are
+otherwise identical; the four tables' sectors after clip 10 moved by two, their lengths kept; a 16-bit WAV was refused.
+
+**Round trip** (`Work/data/voices_report.txt`): every file byte-identical.
+
+| Disc | File | Bytes | Clips | WAV bytes |
+|---|---|---|---|---|
+| S1 | VOICE.DAT | 4,792,320 | 134 | 4,124,994 |
+| S2 | VOICE.DAT | 14,096,384 | 313 | 12,518,474 |
+| S3, PD | VOICE.DAT | 25,839,616 | 547 | 23,084,060 |
+| S3, PD | VOICEEG.DAT | 870,400 | 7 | 833,298 |
+
+Output: 67 MB for the four discs.
+
 ## 7. Editable forms: the conventions
 
 The user's decision (11 Nov 2026): **CSV is only for the data the user edits and remaps, not for format internals.**
@@ -842,7 +878,7 @@ textures (§6c), meshes, hierarchy and animations (§6d), and SF3's LZSS end rul
 | ~~6~~ | mpd maps | done | | §6e |
 | ~~7~~ | battle_bg, stage | done | | §6f, `DATA_TABLES.md` §9b |
 | ~~8~~ | text as CSV | done | | `DATA_TABLES.md` §9e (the Japanese originals; kanji stay glyph codes) |
-| 9 | seq / ton, voice | medium | medium | seq, ton, SOUND.DAT done (§6g), the music tables (`DATA_TABLES.md` §9f); next: VOICE |
+| ~~9~~ | seq / ton, sound_dat, voice | done | | §6g, §6h, `DATA_TABLES.md` §9f, §9g |
 | 10 | spr, picture_bin, illust, jijijane, mgcircle, overlay_x4, effect_table, font_debug, BOTAN_CG | low | unknown | menus, logos and gallery art; find the loaders first |
 | 11 | movies | low | standard format | copy unless edited; outside encoder |
 | - | EFFECT.BIN, X3 | (code) | - | decompile (§8), not a data format |
