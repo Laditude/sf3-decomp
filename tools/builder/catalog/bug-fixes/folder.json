@@ -1,5 +1,6 @@
 {
   "name": "Bug fixes",
   "order": 20,
-  "description": "Mistakes in the original games, fixed. Each item says whose fix it is."
+  "collapsed": true,
+  "description": "Mistakes in the original games, fixed. Each item says whose fix it is. The fixes that suit an edition are on by default there (Reference has none). The section starts closed."
 }

@@ -42,6 +42,7 @@
   "includes": [],
   "defaults": [
     "elbesems-light",
+    "fix-blaze-thaw",
     "fix-boss-rules",
     "fix-cd-stall",
     "fix-counter-item-loss",

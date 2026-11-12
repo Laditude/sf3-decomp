@@ -48,7 +48,8 @@ export function mountTree(pane) {
     if (!cat) return;
     if (!open) {
       const saved = pref.get('openFolders', null);
-      open = new Set(saved || cat.tree.filter(n => n.type === 'folder').map(n => key(n.path)));
+      open = new Set(saved || cat.tree.filter(n => n.type === 'folder' && !n.collapsed).map(n => key(n.path)));
+      // a folder marked "collapsed" (Bug fixes) starts closed; a player's own saved open/closed choice stays
     }
     const q = search.value.trim();
     const top = list.scrollTop;
