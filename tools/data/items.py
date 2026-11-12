@@ -1,4 +1,5 @@
-"""items: every item row of a disc (X002, 24 bytes) with its icon offset (X011), and the merged 318-id table the item
+"""items: every item row of a disc (X002, 24 bytes) with its icon offset (X011, info: the art table item_icons writes
+those offsets), and the merged 318-id table the item
 registry defines (data/registry/items.json, tools/registry/items.py): S3's values, plus a column per scenario and
 field where that scenario's disc has another value (docs/DATA_TABLES.md "items").
 
@@ -90,8 +91,10 @@ class Items(ArrayTable):
                 ('mod1_kind', info('mod1_name')), ('mod2_kind', info('mod2_name')), ('mod3_kind', info('mod3_name')),
                 ('mod4_kind', info('mod4_name')),
                 ('use_spell', info('use_spell_name')),
-                ('use_level', Col('icon_offset', 'x', 4, desc='the icon\'s byte offset in ITEM_CG.DAT', where='X011 icon '
-                                  'offsets (u32 per item; copies in X021, X026, X032 not handled yet)', width=8))]
+                ('use_level', info('icon_offset', 'the icon\'s byte offset in ITEM_CG.DAT, for reading: the writer '
+                                   'ignores it; which icon an item shows is the art table item_icons (DATA_TABLES.md '
+                                   '§9a), whose writer works these offsets out from ITEM_CG.DAT as built',
+                                   'X011 icon offsets (u32 per item; copies in X021, X026)'))]
 
     def info(self, d, i, rec):
         v = LAYOUT.unpack(rec)
@@ -119,15 +122,6 @@ class Items(ArrayTable):
         data = d.read(ic['file'])
         o = h(ic['at'])
         return [int.from_bytes(data[o + 4 * k:o + 4 * k + 4], 'big') for k in range(n)]
-
-    def write(self, d, rows):
-        out = super().write(d, rows)
-        ic = REGISTRY['sources'][d.tag]['icons']['offsets']
-        by = {number(r['id']): r for r in rows}
-        n = self.where(d)[1]
-        icons = b''.join(number(by[i]['icon_offset']).to_bytes(4, 'big') for i in range(n))
-        return out + [Patch(ic['file'], h(ic['at']), icons)]
-
 
 def d_count(d): return Items().where(d)[1]
 
